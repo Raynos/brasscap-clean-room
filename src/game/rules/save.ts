@@ -7,7 +7,12 @@
 // exists for every version between, else dropped (its key removed), never half
 // loaded. A save of a NEWER version (written by a newer build: nine rooms share
 // one origin, and an older cached build can still run) is left alone: not
-// loaded, not removed, never written over, and Continue does not offer it. `world` is the world stamp (physics/stamp.ts) of the world it was
+// loaded, not removed, never written over, and Continue does not offer it.
+//
+// Two tabs (or one a phone froze and woke) share the slot. Every write counts
+// one up (`rev`) in this run of the game (`run`, a new one with each New game),
+// and a tab writes only over the save it read or wrote itself: one that has
+// fallen behind writes nothing (SaveMark). `world` is the world stamp (physics/stamp.ts) of the world it was
 // written in: under any other stamp the progress loads but the saved spot does
 // not (the drifter wakes at a hitching post instead).
 
@@ -23,7 +28,8 @@ import { newGame, SAVE_VERSION } from './player-state';
 export { SAVE_VERSION };
 
 /** The save's key. The version in it moved with the envelope: no save from before the world stamp is ever read. */
-export const SAVE_KEY = 'brasscap.save.v2';
+import { SAVE_KEY } from './slot';
+export { SAVE_KEY };
 const backupKey = (key: string) => `${key}.bak`;
 
 /**
@@ -214,7 +220,42 @@ export function normalizeSave(raw: unknown): SaveData {
 }
 
 /** A save as stored: the progress, its version, the stamp of the world it was written in, and when. */
-export type SaveEnvelope = SaveData & { v: number; world: string; savedAt: number };
+export type SaveEnvelope = SaveData & { v: number; world: string; savedAt: number; rev: number; run: string };
+
+/** Which save a tab holds: the run of the game, and how many times it had been written when the tab last read or wrote it. */
+export interface SaveMark {
+  run: string;
+  rev: number;
+}
+
+/** The run being played: a key of its own, so that a wiped slot still says which run wiped it. */
+const runKey = (key: string) => `${key}.run`;
+
+/** The count and the run of a stored save, whatever else is wrong with it (0 and '' for one from before they were kept). */
+function markOf(text: string | null): SaveMark | null {
+  if (text === null) return null;
+  try {
+    const raw = JSON.parse(text) as Record<string, unknown> | null;
+    if (!raw || typeof raw !== 'object') return null;
+    return { run: typeof raw.run === 'string' ? raw.run : '', rev: Math.max(0, Math.floor(num(raw.rev, 0))) };
+  } catch {
+    return null;
+  }
+}
+
+/** What the slot holds now. */
+export function readMark(storage: StorageLike, key = SAVE_KEY): SaveMark {
+  const at = markOf(storage.getItem(key)) ?? markOf(storage.getItem(backupKey(key)));
+  return { run: storage.getItem(runKey(key)) ?? at?.run ?? '', rev: at?.rev ?? 0 };
+}
+
+/** Has the game gone on somewhere else since `mark` was taken: another tab wrote, or began a new game? */
+export function isStale(storage: StorageLike, mark: SaveMark, key = SAVE_KEY): boolean {
+  const now = readMark(storage, key);
+  // (a slot emptied by the browser itself says nothing about a newer game)
+  if (storage.getItem(runKey(key)) === null && storage.getItem(key) === null && storage.getItem(backupKey(key)) === null) return false;
+  return now.run !== mark.run || now.rev > mark.rev;
+}
 
 interface Parsed {
   data: SaveData;
@@ -245,23 +286,26 @@ function parse(text: string | null): Parsed | null {
 /**
  * Write `data` as written in the world stamped `world`. Its pos must be open
  * ground (game/unstuck.ts gives it). False, and nothing written, when the slot
- * holds a newer build's save.
+ * holds a newer build's save, or one written since `mark` was taken; written,
+ * `mark` moves on with it. (No mark: a tool that means to write whatever is there.)
  */
-export function writeSave(storage: StorageLike, data: SaveData, world: string, key = SAVE_KEY): boolean {
-  if (isNewerSave(storage.getItem(key))) return false;
-  const env: SaveEnvelope = { ...data, version: SAVE_VERSION, v: SAVE_VERSION, world, savedAt: Date.now() };
+export function writeSave(storage: StorageLike, data: SaveData, world: string, key = SAVE_KEY, mark: SaveMark = readMark(storage, key)): boolean {
+  if (isNewerSave(storage.getItem(key)) || isStale(storage, mark, key)) return false;
+  const env: SaveEnvelope = { ...data, version: SAVE_VERSION, v: SAVE_VERSION, world, savedAt: Date.now(), run: mark.run, rev: mark.rev + 1 };
   const text = JSON.stringify(env);
   const previous = storage.getItem(key);
   if (previous !== null) {
-    // Only keep a backup that is itself readable.
+    // Only keep a backup that is itself readable, and never an older one than it holds.
     try {
       parse(previous);
-      storage.setItem(backupKey(key), previous);
+      const [was, bak] = [markOf(previous)!, markOf(storage.getItem(backupKey(key)))];
+      if (!bak || bak.run !== was.run || was.rev >= bak.rev) storage.setItem(backupKey(key), previous);
     } catch {
       // Leave the old backup alone.
     }
   }
   storage.setItem(key, text);
+  mark.rev = env.rev;
   return true;
 }
 
@@ -321,8 +365,9 @@ export function loadOrNew(storage: StorageLike, key = SAVE_KEY): SaveData {
   return readSave(storage, key).data ?? newGame();
 }
 
-/** Remove the save and its backup (New game), but never a newer build's. */
+/** Remove the save and its backup (New game), but never a newer build's. A new run begins: no tab still in the old one writes again. */
 export function deleteSave(storage: StorageLike, key = SAVE_KEY): void {
+  storage.setItem(runKey(key), Math.random().toString(36).slice(2, 10));
   for (const k of [key, backupKey(key)]) if (!isNewerSave(storage.getItem(k))) storage.removeItem(k);
 }
 
@@ -339,6 +384,12 @@ export interface AutosaveOptions {
   /** Longest a request may wait under constant requests (ms). */
   maxWaitMs?: number;
   key?: string;
+  /** The save the running game was read from (readMark at that moment); else what the slot holds now. */
+  mark?: SaveMark;
+  /** May this page write at all now? (The title may not: it only shows a save.) */
+  may?: () => boolean;
+  /** A write was refused: the game has gone on in another tab. */
+  onStale?: () => void;
 }
 
 /**
@@ -351,10 +402,19 @@ export class Autosave {
   private firstRequest = 0;
   private readonly delay: number;
   private readonly maxWait: number;
+  private readonly mark: SaveMark;
+  /** The progress as it was last written: closing a page tells it twice, and the second time there is nothing new. */
+  private wrote = '';
 
   constructor(private readonly opts: AutosaveOptions) {
     this.delay = opts.delayMs ?? 2000;
     this.maxWait = opts.maxWaitMs ?? 15000;
+    this.mark = opts.mark ?? readMark(opts.storage, opts.key);
+  }
+
+  /** Has the game gone on in another tab since this one last read or wrote it? */
+  get stale(): boolean {
+    return isStale(this.opts.storage, this.mark, this.opts.key);
   }
 
   get pending(): boolean {
@@ -370,13 +430,35 @@ export class Autosave {
     this.timer = setTimeout(() => this.flush(), wait);
   }
 
+  /** A page may close only after a persistent save. Leave play open on failure. */
+  saveNow(): string | null {
+    if (this.opts.storage instanceof MemoryStorage) return 'Progress lives only in this tab. Reloading will lose it.';
+    if (this.flush(true)) return null;
+    try {
+      if (this.stale) return 'Another tab saved first. Reload to use that save.';
+    } catch {
+      // Storage itself is unavailable.
+    }
+    return 'Could not save. Check browser storage and try again.';
+  }
+
   /** Write now (if anything is pending, or `force`). */
   flush(force = false): boolean {
     if (this.timer === null && !force) return false;
     if (this.timer !== null) clearTimeout(this.timer);
     this.timer = null;
+    if (this.opts.may && !this.opts.may()) return false;
     try {
-      if (!writeSave(this.opts.storage, this.opts.get(), this.opts.world, this.opts.key ?? SAVE_KEY)) return false;
+      if (this.stale) {
+        this.opts.onStale?.();
+        return false;
+      }
+      const key = this.opts.key ?? SAVE_KEY;
+      const data = this.opts.get();
+      const text = JSON.stringify(data);
+      if (text === this.wrote && this.opts.storage.getItem(key) !== null) return true;
+      if (!writeSave(this.opts.storage, data, this.opts.world, key, this.mark)) return false;
+      this.wrote = text;
     } catch {
       // Quota or blocked storage: the next request tries again.
       return false;

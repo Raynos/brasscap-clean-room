@@ -10,7 +10,12 @@ import { sunLine } from './haze';
 import { castsStatic } from '../render/shadows';
 import { Blocks, piece } from './blocks';
 
+import type { FarManifest } from './farland';
+import { loadGround } from './world-files';
+
 export interface TerrainManifest {
+  far?: FarManifest;
+  stream?: { first: number[]; rock: string; sizes: number[] };
   cell: number;
   origin: [number, number, number];
   dims: [number, number, number];
@@ -82,7 +87,7 @@ export function strataTexture(): THREE.DataTexture {
  * block's whole a coarser body: the error allowed, in metres, by how near the block may be drawn
  * whole (blocks-logic.ts LEVELS).
  */
-export const terrainBase: { far: Record<number, number> | null } = { far: null };
+export const terrainBase: { far: Record<number, number> | null; make?: () => THREE.Material } = { far: null };
 
 /**
  * A coarser body for each far block of the rock: its triangles simplified (meshoptimizer) to within
@@ -200,21 +205,16 @@ export class Terrain {
     this.material.uniforms.tRoads!.value = tex;
   }
 
-  async load(onProgress?: (f: number) => void): Promise<void> {
-    const base = `${import.meta.env.BASE_URL}world/`;
-    const bin = async (name: string) => (await fetch(base + name)).arrayBuffer();
-    this.manifest = (await (await fetch(base + 'manifest.json')).json()) as TerrainManifest;
+  /** Only a new game on the train can start before the rest of the rock arrives. */
+  finishGround?: () => Promise<void>;
+
+  async load(onProgress?: (f: number) => void, opening = false): Promise<void> {
     onProgress?.(0.1);
-    const [posBuf, attBuf, idxBuf, hBuf, probeBuf, westBuf] = await Promise.all([
-      bin('terrain.pos.bin'),
-      bin('terrain.att.bin'),
-      bin('terrain.idx.bin'),
-      bin('height.bin'),
-      bin('probe.bin'),
-      bin('terrain.west.bin'),
-    ]);
+    const { manifest: m, buffers, chunks, remainder } = await loadGround(undefined, opening);
+    this.manifest = m;
+    const hBuf = buffers['height.bin']!;
+    const probeBuf = buffers['probe.bin']!;
     onProgress?.(0.6);
-    const m = this.manifest;
     this.heights = new Float32Array(hBuf);
     {
       const { nx, nz, cell, x0, z0 } = m.height;
@@ -251,19 +251,29 @@ export class Terrain {
     lighting.uProbeO.value.set(p.x0 - p.cell / 2, p.y0 - p.cell / 2, p.z0 - p.cell / 2);
     lighting.uProbeInv.value.set(1 / (p.nx * p.cell), 1 / (p.ny * p.cell), 1 / (p.nz * p.cell));
 
-    // the rock's material is the render base's (loaded here, not imported, so the unit tests never load the base)
-    const { terrainNode } = await import('../base/mat');
-    this.material = terrainNode() as unknown as THREE.ShaderMaterial;
-    const pos = new Float32Array(posBuf);
-    const att = new Uint8Array(attBuf);
-    const idx = new Uint16Array(idxBuf);
+    // installBase already has the material. A second import made startup depend on a 48-byte re-export.
+    this.material = terrainBase.make!() as THREE.ShaderMaterial;
+    await this.addGround(buffers, chunks);
+    if (remainder) this.finishGround = async () => {
+      const rest = await remainder();
+      await this.addGround(buffers, rest);
+      this.chunks.sort((a, b) => a.positions.byteOffset - b.positions.byteOffset);
+      this.finishGround = undefined;
+    };
+    onProgress?.(1);
+  }
+
+  private async addGround(buffers: Record<string, ArrayBuffer>, chunks: TerrainManifest['chunks']): Promise<void> {
+    const pos = new Float32Array(buffers['terrain.pos.bin']!);
+    const att = new Uint8Array(buffers['terrain.att.bin']!);
+    const idx = new Uint16Array(buffers['terrain.idx.bin']!);
     const t0 = performance.now();
-    const sn = roundedNormals(pos, idx, m.chunks);
+    const sn = roundedNormals(pos, idx, chunks);
     // the fourth byte of the normal: how much of the bright quarter of the sky the point sees
-    const west = new Uint8Array(westBuf);
+    const west = new Uint8Array(buffers['terrain.west.bin']!);
     for (let i = 0; i < west.length; i++) sn[i * 4 + 3] = west[i]!;
     console.info(`terrain: rounded normals for ${pos.length / 3} vertices in ${Math.round(performance.now() - t0)} ms`);
-    for (const c of m.chunks) {
+    for (const c of chunks) {
       const positions = pos.subarray(c.vo * 3, (c.vo + c.v) * 3);
       const indices = idx.subarray(c.io, c.io + c.i);
       const geo = new THREE.BufferGeometry();
@@ -299,10 +309,13 @@ export class Terrain {
     }
     if (terrainBase.far) {
       const t0 = performance.now();
-      const saved = await coarsen(wholes, terrainBase.far);
-      console.info(`terrain: far blocks coarsened by ${Math.round(saved / 1000)}k triangles in ${Math.round(performance.now() - t0)} ms`);
+      try {
+        const saved = await coarsen(wholes, terrainBase.far);
+        console.info(`terrain: far blocks coarsened by ${Math.round(saved / 1000)}k triangles in ${Math.round(performance.now() - t0)} ms`);
+      } catch (error) {
+        console.warn('Terrain simplifier unavailable. Keeping full blocks.', error);
+      }
     }
-    onProgress?.(1);
   }
 
   /** Height of the highest surface at x, z (bilinear over the baked map). */

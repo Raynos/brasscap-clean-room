@@ -7,9 +7,10 @@ import { MeshBuilder, mixCol, shade, type Col } from '../../chars/build';
 import { Rng } from '../../core/noise';
 import type { Dresser } from '../dress';
 import { SHINGLE, TIN_ROOF, baulk, quad, roofPlane, slab } from '../props/joinery';
+import { CASING, DOOR, GLASS_DIM, GLASS_LIT, STEP, batwings, blindFoot, cornice, doorHole, doorIn, drift, eave, falseBack, holeOf, patch, plinth, raking, wall as boardUp, windowIn, type DoorKind, type Hole, type WindowSpec } from './facade';
 import { WOOD, lanternBody, wallLamp } from '../props/town';
-import { CASING, DOOR, GLASS_DIM, GLASS_LIT, STEP, cornice, doorHole, doorIn, drift, eave, falseBack, holeOf, patch, plinth, raking, wall as boardUp, windowIn, type Hole, type WindowSpec } from './facade';
 import { boardwalk, porch as raisePorch, settle, type Cover, type Finish, type PorchMade } from './porch';
+import { backHoles, hollow, hollowSolids, realSides, shell, type HollowSpec, type RoomKind } from './rooms';
 
 const IRON = 0x33302e;
 /** The floor of a two-storey porch's balcony (porch.ts `porch`, with its beam at 2.98 over the walk). */
@@ -34,7 +35,9 @@ export interface BuildingSpec {
   /** How its porch and trim are finished, and what its roof is laid in; left out, the seed picks. */
   finish?: Finish;
   cover?: Cover;
-  door?: 'single' | 'batwing' | 'double' | 'barn' | 'none';
+  door?: DoorKind;
+  /** A real room behind the front (rooms.ts), its door a way in. */
+  room?: RoomKind;
   /** Windows on the front, ground floor (split either side of the door). */
   windows?: number;
   /** Windows on the front, upper floor. */
@@ -67,7 +70,7 @@ export function building(d: Dresser, x: number, z: number, yaw: number, s: Build
   const deck = s.deck ?? 2.6;
   const fl = 0.34; // floor / boardwalk height
   const two = h > 5;
-  const doorKind = s.door ?? 'single';
+  const doorKind = s.room && (s.door ?? 'single') === 'single' ? 'shop' : (s.door ?? 'single');
   const doorHalf = doorKind === 'none' ? 0 : DOOR[doorKind].w / 2 + CASING + 0.08;
   const stepW = Math.min(w, doorHalf * 2 + 0.9);
   const lit = s.lit ?? 1;
@@ -81,6 +84,8 @@ export function building(d: Dresser, x: number, z: number, yaw: number, s: Build
     const l = r * 0.3 + g * 0.5 + b * 0.2;
     return mixCol(mixCol(c, [l, l, l], k), 0x9c8468, k * 0.4);
   };
+  /** What a building one can walk into needs to know of its own walls (filled in as they are built). */
+  const inside: HollowSpec | null = s.room ? { kind: s.room, x, z, yaw, gy, w, dep, h, fl, front: [], doors: [], left: [], right: [], leaf: 0, leaves: doorKind === 'double' ? 2 : doorKind === 'shop' ? 1 : 0, flue: [w * 0.22, -dep * 0.6], seed: (s.seed ?? 1) * 7 } : null;
   const trim = aged(s.trim, 0.1);
   const wall = aged(s.wall, 0.1);
   d.place(
@@ -127,22 +132,34 @@ export function building(d: Dresser, x: number, z: number, yaw: number, s: Build
         }
       }
       const holes: Hole[] = wins.map(holeOf);
-      if (doorKind !== 'none') holes.push(doorHole(doorKind, 0, fl, overDoor));
-      if (balcony) holes.push(doorHole('single', 0, BALCONY_Y, false));
+      const ways: Hole[] = [];
+      if (doorKind !== 'none') ways.push(doorHole(doorKind, 0, fl, overDoor));
+      if (balcony) ways.push(doorHole(inside ? 'shop' : 'single', 0, BALCONY_Y, false));
+      holes.push(...ways);
+      if (inside) {
+        inside.front = holes;
+        inside.doors = ways;
+        wins.forEach((o, i) => {
+          o.open = true;
+          if (o.glow) holes[i]!.blind = blindFoot(o);
+        });
+      }
 
       // ---- the front
       boardUp(m, { w, y0: fl, y1: top, crown: stepped ? 'stepped' : peak || !s.front ? 'peak' : undefined, rise: crownH, col: wall, style: clad, holes, seed });
       for (const o of wins) windowIn(m, o, near);
       const leafCol = aged(s.doorCol ?? (doorKind === 'barn' ? s.wall : WOOD.dark), 0.1);
-      doorIn(m, { kind: doorKind, x: 0, y: fl, trim, col: leafCol, glow: lit > 0 ? GLASS_DIM : null, finish: fin, over: overDoor }, near);
-      if (balcony) doorIn(m, { kind: 'single', x: 0, y: BALCONY_Y, trim, col: leafCol, glow: lit > 0 ? GLASS_DIM : null, finish: 'sawn', over: false }, near);
+      doorIn(m, { kind: doorKind, x: 0, y: fl, trim, col: leafCol, glow: lit > 0 ? GLASS_DIM : null, finish: fin, over: overDoor, open: !!inside }, near);
+      if (inside) inside.leaf = leafCol;
+      if (inside && doorKind === 'batwing') batwings(m, 0, fl, -0.05, DOOR.batwing.w, leafCol, 1.25);
+      if (balcony) doorIn(m, { kind: inside ? 'shop' : 'single', open: !!inside, x: 0, y: BALCONY_Y, trim, col: leafCol, glow: lit > 0 ? GLASS_DIM : null, finish: 'sawn', over: false }, near);
       // a skirting along the foot of the wall, up to the door and on from it
       for (const sx of [-1, 1]) {
         const a = doorKind === 'none' ? 0 : DOOR[doorKind].w / 2 + CASING;
         slab(m, (sx * (a + w / 2)) / 2, fl + 0.1, 0.035, w / 2 - a, 0.2, 0.07, shade(trim, 0.84), 'xXYZ');
       }
       if (s.front) {
-        falseBack(m, { w, h, top, crown: stepped ? 'stepped' : peak ? 'peak' : undefined, rise: crownH, col: wall, roofY, seed });
+        falseBack(m, { w, h, top, from: inside ? h + 0.02 : h - 0.5, crown: stepped ? 'stepped' : peak ? 'peak' : undefined, rise: crownH, col: wall, roofY, seed });
         if (peak) raking(m, w, top, crownH, trim, -0.2);
         else {
           cornice(m, -w / 2 - 0.02, w / 2 + 0.02, top + 0.1, trim, fin);
@@ -173,6 +190,17 @@ export function building(d: Dresser, x: number, z: number, yaw: number, s: Build
           ws.push({ x: x0, y: fl + 1.52, w: 1.0, h: 1.35, trim, glow: glassFor(), finish: 'sawn', seed: seed * 23 + i * 5 + (sx > 0 ? 2 : 0) });
           if (two) ws.push({ x: x0, y: fl + 4.45, w: 1.0, h: 1.3, trim, glow: glassFor(), finish: 'sawn', seed: seed * 31 + i * 5 + (sx > 0 ? 2 : 0) });
         }
+        if (inside) {
+          // (one that is not real is dark: there is no depth behind it for a lamp to stand in)
+          for (const o of ws) {
+            o.open = realSides(inside.kind) === 'all' || o.y > 3;
+            if (!o.open) {
+              o.glow = null;
+              o.shallow = true;
+            }
+          }
+          inside[sx < 0 ? 'left' : 'right'] = ws.filter((o) => o.open).map((o) => ({ ...holeOf(o), blind: o.glow ? blindFoot(o) : undefined }));
+        }
         const sv = seed * 3 + (sx > 0 ? 1 : 0);
         boardUp(m, { w: dep, y0: fl, y1: h, col: shade(wall, 0.94), style: clad, holes: ws.map(holeOf), seed: sv + 40 });
         for (const o of ws) windowIn(m, o, near);
@@ -182,7 +210,7 @@ export function building(d: Dresser, x: number, z: number, yaw: number, s: Build
         for (let i = 0; i < 3; i++) {
           const px = (rng.next() - 0.5) * (dep - 1.6);
           const py = fl + 0.35 + rng.next() * (h - 1.1);
-          if (rng.chance(0.55) && ws.every((o) => Math.abs(px - o.x) > 1.35 || Math.abs(py - o.y) > 1.2)) patch(m, px, py, 0.7 + rng.next() * 0.7, (rng.next() - 0.5) * 0.3, sv * 7 + i);
+          if (rng.chance(0.55) && ws.every((o) => Math.abs(px - o.x) > 1.35 || Math.abs(py - o.y) > 1.2)) patch(m, px, py, 0.7 + rng.next() * 0.7, (rng.next() - 0.5) * 0.12, sv * 7 + i, shade(wall, 0.94));
         }
         const xa = sx < 0 ? -dep / 2 - 0.42 : -dep / 2 - zf;
         const xb = sx < 0 ? dep / 2 + zf : dep / 2 + 0.42;
@@ -192,9 +220,12 @@ export function building(d: Dresser, x: number, z: number, yaw: number, s: Build
         m.pop();
       }
       m.push().translate(0, 0, -dep).rotate(0, Math.PI, 0);
-      boardUp(m, { w, y0: fl, y1: h, crown: 'peak', rise: ridge - h, col: shade(wall, 0.86), style: clad, holes: [], rough: true, seed: seed + 60 });
+      const hb = inside ? backHoles(inside.kind) : [];
+      boardUp(m, { w, y0: fl, y1: h, crown: 'peak', rise: ridge - h, col: shade(wall, 0.86), style: clad, holes: hb, rough: true, seed: seed + 60 });
+      for (const o of hb) windowIn(m, { x: (o.x0 + o.x1) / 2, y: (o.y0 + o.y1) / 2, w: o.x1 - o.x0, h: o.y1 - o.y0, trim, glow: null, finish: 'sawn', open: true, seed: 1 }, near);
       plinth(m, -w / 2 - 0.03, w / 2 + 0.03, fl, (lx) => lie(-lx, -dep), seed + 5);
       m.pop();
+      if (inside) shell(m, inside);
       if (deck <= 0) plinth(m, -w / 2, w / 2, fl, (lx) => lie(lx, 0), seed + 6);
       // dust banked along the feet of the walls the street does not sweep
       drift(m, -w / 2 - 0.04, -dep - 0.3, -w / 2 - 0.04, 0.1, (lx, lz) => lie(lx, lz), seed + 1);
@@ -295,9 +326,14 @@ export function building(d: Dresser, x: number, z: number, yaw: number, s: Build
         // over the porch roof, where the street can read it, and no taller than the front that carries it
         const foot = s.front && made && !two ? made.wallY + 0.12 : 0;
         const room = s.front ? h + s.front - 0.42 - foot : Infinity;
-        const sw = Math.min(w * 0.82, Math.max(3.2, s.sign.length * 0.42), room * 4);
+        // (a gable front with no porch, the livery's: a smaller one up in the gable, over the loft's window.
+        // At 3 m it hung across the head of a barn door.)
+        const bare = !s.front && two && !made;
+        const sw = Math.min(w * 0.82, Math.max(3.2, s.sign.length * 0.42), room * 4, bare ? 3.6 : Infinity);
         const sh = sw / 4;
-        const sy = s.front ? (foot ? foot + (room > sh ? (room - sh) / 2 : 0) + sh / 2 : h + (s.front - sh) / 2 + 0.06) : two ? fl + 3.0 : made ? made.edgeY + 0.16 + sh / 2 : h - sh / 2 - 0.2;
+        const up = fl + 5.45 + sh / 2;
+        const gable = bare && (w / 2) * (1 - (up + sh / 2 + 0.1 - h) / (ridge - h)) > sw / 2 + 0.2;
+        const sy = s.front ? (foot ? foot + (room > sh ? (room - sh) / 2 : 0) + sh / 2 : h + (s.front - sh) / 2 + 0.06) : gable ? up : two ? fl + 3.0 : made ? made.edgeY + 0.16 + sh / 2 : h - sh / 2 - 0.2;
         const sz = s.front ? 0.1 : made && !two ? made.edgeZ - 0.22 : 0.12;
         m.box(0, sy, sz - 0.04, sw + 0.16, sh + 0.16, 0.07, shade(trim, 0.6), 0);
         if (!s.front && made && !two)
@@ -312,8 +348,17 @@ export function building(d: Dresser, x: number, z: number, yaw: number, s: Build
     },
     gy,
   );
-  // ---- collision: the body, the boardwalk
-  d.solid(x, z, yaw, gy, 0, h / 2, -dep / 2, w / 2, h / 2 + 1, dep / 2);
+  // ---- collision: the body (or its walls, and the room in them), the boardwalk
+  if (inside) {
+    hollowSolids(d, inside);
+    hollow(d, inside);
+    if (two && s.porch === 'balcony') {
+      // its balcony can be walked out on: a floor, and the rail round it
+      d.solid(x, z, yaw, gy, 0, BALCONY_Y - 0.09, deck / 2, w / 2 + 0.3, 0.09, deck / 2);
+      d.solid(x, z, yaw, gy, 0, BALCONY_Y + 0.5, deck - 0.05, w / 2 + 0.3, 0.5, 0.06);
+      for (const sx of [-1, 1]) d.solid(x, z, yaw, gy, sx * (w / 2 + 0.24), BALCONY_Y + 0.5, deck / 2, 0.06, 0.5, deck / 2);
+    }
+  } else d.solid(x, z, yaw, gy, 0, h / 2, -dep / 2, w / 2, h / 2 + 1, dep / 2);
   if (deck > 0) {
     d.solid(x, z, yaw, gy, 0, fl / 2 - 0.3, deck / 2, w / 2 + 0.45, fl / 2 + 0.3, deck / 2);
     // the step, so a boot lands on it and not in it

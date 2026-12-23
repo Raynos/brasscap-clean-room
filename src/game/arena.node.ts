@@ -228,9 +228,9 @@ export function watchBlows(a: Arena): Blow[] {
     return ok;
   };
   const warn = mobs.warn.bind(mobs);
-  mobs.warn = (x: number, y: number, z: number, r: number, s: number, f: unknown) => {
+  mobs.warn = (x: number, y: number, z: number, r: number, s: number, f: unknown, d: unknown) => {
     rings.push({ x, z, r, t: g.time });
-    warn(x, y, z, r, s, f);
+    warn(x, y, z, r, s, f, d);
   };
   const p = a.player.pos;
   const ringed = () => Math.max(0, ...rings.filter((q) => g.time - q.t < 8 && Math.hypot(q.x - p.x, q.z - p.z) < q.r + 1).map((q) => g.time - q.t));

@@ -1,0 +1,185 @@
+"""What is worn on a head and is not a brimmed hat (those are wear.hat): a head-scarf, a miner's cap with its lamp, spectacles.
+Millimetres about the middle of the eyes, laid on the head's own skull. Each gives the same plain parts that wear.hat gives.
+"""
+import numpy as np
+
+from hair import C, way
+from kit import grid, tube
+from mesh import normals
+
+
+def part(P, T, N, U, c, weave, rough, metal=0., out=None):
+    """`out`: the middle that its right side looks away from"""
+    if out is not None and (N * (P - out)).sum() < 0:
+        T, N = T[:, ::-1], -N
+    ok = np.linalg.norm(np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]), axis=1) > 1e-6
+    c = np.asarray(c, float)
+    return dict(P=P, T=T[ok], N=N, U=U, c=np.broadcast_to(c, (len(P), 3)).copy() if c.ndim == 1 else c, weave=weave, rough=rough, metal=metal)
+
+
+def on(skull, az, y, lift):
+    """the place `lift` off the skull at a turn (degrees, 0 ahead, + to their left) and a height"""
+    az, y, lift = np.broadcast_arrays(np.asarray(az, float), np.asarray(y, float), np.asarray(lift, float))
+    r = 90. + 0 * y
+    for _ in range(8):
+        el = np.degrees(np.arcsin(np.clip((y - C[1]) / r, -.98, .98)))
+        r = skull(way(az, el)) + lift
+    return C + way(az, el) * r[..., None]
+
+
+# ---------------------------------------------------------------- Sam's head-scarf
+
+SCARF = (57., 38., 4.)  # the middle of the band ahead, over the ears, behind
+
+
+def scarf_height(az):
+    a = np.abs((np.asarray(az, float) + 180) % 360 - 180)
+    return np.interp(a, [0, 40, 90, 140, 180], [SCARF[0], SCARF[0] - 3, SCARF[1], SCARF[2] + 10, SCARF[2]])
+
+
+def headscarf(skull, colour, band, fine=1.):
+    """a cloth wound twice round the head and knotted at the left temple, its two ends standing out"""
+    n, k = (60, 9) if fine > .6 else (28, 5) if fine > .3 else (14, 2)
+    u, v = np.meshgrid(np.linspace(0, 1, n + 1), np.linspace(0, 1, k + 1))
+    az = u * 360 - 180
+    fold = np.sin(v * np.pi * 3.2 + .9 * np.sin(np.radians(az) * 2 + 1) + .5 * np.sin(np.radians(az) * 5))
+    wide = 17 * (1 + .12 * np.sin(np.radians(az) * 3)) * (1 - .35 * np.exp(-((az - 62) / 14) ** 2))
+    y = scarf_height(az) + (.5 - v) * 2 * wide
+    P = on(skull, az, y, 1.5 + 5.5 * np.sin(np.pi * np.clip(v, .02, .98)) ** .5 + 1.7 * fold * np.sin(np.pi * v)).reshape(-1, 3)
+    i, j = np.meshgrid(np.arange(n), np.arange(k))
+    a = (j * (n + 1) + i).ravel()
+    T = np.concatenate([np.stack([a, a + 1, a + n + 1], 1), np.stack([a + 1, a + n + 2, a + n + 1], 1)])
+    U = np.stack([u.ravel() * .55, v.ravel() * .05], 1)
+    out = [part(P, T, normals(P, T), U, np.outer((1 + .26 * fold * np.sin(np.pi * v)).ravel(), colour), 'linen', .88, out=C)]
+    c = on(skull, 62., float(scarf_height(62)) - 1, 10.)
+    o = way(62., 6.)
+    s = np.array([o[2], 0, -o[0]])
+    P, T, N, U = grid(12 if fine > .6 else 6, 7 if fine > .6 else 3, lambda p, q: c + s * 9 * np.sin(q * np.pi) * np.cos(p * 2 * np.pi) + np.array([0, 13 * np.cos(q * np.pi), 0]) + o * 9 * np.sin(q * np.pi) * np.sin(p * 2 * np.pi) * (1 + .15 * np.sin(q * 9)))
+    out.append(part(P, T, N, U * .05, np.outer(1 + .2 * np.sin(U[:, 1] * 22 + U[:, 0] * 6), colour), 'linen', .88, out=c))
+    m, k = (6, 10) if fine > .6 else (4, 5) if fine > .3 else (2, 2)
+    for up, long_, turn in ((.42, 88, .30), (-.50, 80, -.12)):
+        # each end: narrow at the knot, broad in the middle, a point at the tip
+        d = np.array([o[0], 0, o[2]]) + s * turn
+        d /= np.linalg.norm(d)
+        rows, shade = [], []
+        for t in np.linspace(0, 1, k + 1):
+            mid = c + o * 5 + d * long_ * t + np.array([0, up * long_ * t - 14 * t * t * (1 if up > 0 else -.4), 0])
+            w = 4 + 13 * np.sin(np.pi * min(1, t * .92 + .06)) ** 1.2 * (1 - .15 * t)
+            if t == 1:
+                w = .6
+            r = [mid + np.array([0, 1, 0]) * q * w * (1 if up > 0 else 1) - d * q * w * up * .8 + s * 3.5 * np.sin(q * 3.4 + t * 4) for q in np.linspace(-1, 1, m + 1)]
+            rows.append(r)
+            shade.append(1 + .25 * np.sin(np.linspace(-1, 1, m + 1) * 3.4 + t * 4))
+        P = np.array(rows).reshape(-1, 3)
+        i, j = np.meshgrid(np.arange(m), np.arange(k))
+        a = (j * (m + 1) + i).ravel()
+        T = np.concatenate([np.stack([a, a + 1, a + m + 1], 1), np.stack([a + 1, a + m + 2, a + m + 1], 1)])
+        N = normals(P, T)
+        if (N @ s).sum() > 0:
+            T, N = T[:, ::-1], -N
+        out.append(part(P, T, N, P[:, :2] / 1000, np.outer(np.concatenate(shade), colour), 'linen', .88))
+    return out
+
+
+# ---------------------------------------------------------------- Wen's cap, lamp and spectacles
+
+def cap_edge(P):
+    """how high the cap's edge lies over a place: above the brow, over the ears, low at the back"""
+    return np.interp(P[..., 2], [-180, -130, -76, -20, 30], [-22, -2, 24, 42, 50])
+
+
+def lamp_cap(skull, colour, band, fine=1.):
+    """a soft felt cap cut close, with a short peak, a band with a button to each side, and a brass oil lamp at its front"""
+    n, k = (48, 10) if fine > .6 else (24, 5) if fine > .3 else (12, 3)
+    az = np.linspace(-180, 180, n + 1)
+    low = np.array([float(cap_edge(on(skull, a, 25., 4.))) for a in az])
+    for _ in range(3):
+        low = cap_edge(on(skull, az, low, 4.))
+
+    def dome(u, v):
+        a = u * 360 - 180
+        y0 = np.interp(a, az, low)
+        # from the band up over a full crown that leans back; it puffs out over the band
+        p0 = on(skull, a, y0, 6.)
+        e0 = np.degrees(np.arcsin((p0[1] - C[1]) / np.linalg.norm(p0 - C)))
+        el = e0 + (90 - e0) * v
+        d = way(a, el)
+        puff = 6 + 13 * np.sin(np.pi * min(1, v * 1.25)) ** .7 * (1 - .4 * v) + 5 * v
+        return C + d * (float(skull(d)) + puff + 1.2 * np.sin(np.radians(a) * 8) * np.sin(np.pi * v))
+    P, T, N, U = grid(n, k, dome)
+    seam = .5 + .5 * np.cos(U[:, 0] * 2 * np.pi * 8)
+    out = [part(P, T, N, U * [.6, .15], np.outer(1 - .22 * np.maximum(0, seam - .93) / .07 * (U[:, 1] > .12), colour), 'felt', .95, out=C)]
+
+    def ring(u, v):
+        a = u * 360 - 180
+        return on(skull, a, np.interp(a, az, low) - 4 + 17 * v, 8.5 + 1.8 * np.sin(np.pi * v))
+    P, T, N, U = grid(n, 3 if fine > .6 else 1, ring)
+    out.append(part(P, T, N, U * [.6, .02], np.outer(1 - .3 * (np.abs(U[:, 1] - .5) > .45), band), 'leather', .7, out=C))
+    # the peak: a short stiff leaf, drooping
+    m, q = (18, 5) if fine > .6 else (10, 3) if fine > .3 else (5, 1)
+
+    def peak(u, v, under=0.):
+        a = (u - .5) * 2 * 62
+        p = on(skull, a, float(np.interp(a, az, low)) - 1, 7.5)
+        f = np.cos(np.radians(a) * 1.35).clip(0) ** .8
+        o = way(a * .55, 0.)
+        return p + o * 42 * f * v + np.array([0, -13 * f * v ** 1.6 - under, 0])
+    for under, flip in ((0., 1), (2.6, -1)):
+        P, T, N, U = grid(m, q, lambda u, v: peak(u, v, under), loop=False)
+        if N[:, 1].sum() * flip < 0:
+            T, N = T[:, ::-1], -N
+        out.append(part(P, T, N, U * [.2, .04], np.outer((1 + .1 * U[:, 1]) * (1 if flip > 0 else .5), colour), 'felt', .92))
+    brass = np.array([.52, .33, .09])
+    for s in (1, -1):
+        c = on(skull, s * 66., float(np.interp(s * 66, az, low)) + 4, 11.)
+        o = way(s * 66., 0.)
+        t_, u_ = np.array([o[2], 0, -o[0]]), np.array([0, 1., 0])
+        P, T, N, U = grid(10 if fine > .6 else 6, 3, lambda a, v: c + (t_ * np.cos(a * 2 * np.pi) + u_ * np.sin(a * 2 * np.pi)) * 7.5 * np.sin(v * np.pi / 2) + o * 3.4 * np.cos(v * np.pi / 2))
+        out.append(part(P, T, N, U * .01, brass, 'plain', .34, 1., out=c - o * 6))
+    # the lamp: a round pot with a lid, a spout that rises forward to the wick, a hook into the cap
+    c = on(skull, 0., float(np.interp(0, az, low)) + 27, 17.)
+    line = [(0, -13), (15, -13), (16, -11), (15.5, 2), (12.5, 8), (12.5, 10.5), (6, 12), (5, 15), (7, 17), (5, 20), (0, 21)]
+    if fine < .6:
+        line = [line[i] for i in (0, 1, 3, 4, 7, 10)]
+    P, T, N, U = grid(16 if fine > .6 else 8, len(line) - 1, lambda u, v: c + [line[int(round(v * (len(line) - 1)))][0] * np.sin(u * 2 * np.pi), line[int(round(v * (len(line) - 1)))][1], line[int(round(v * (len(line) - 1)))][0] * np.cos(u * 2 * np.pi)])
+    out.append(part(P, T, N, U * .05, np.outer(1 - .25 * (U[:, 1] < .15), brass), 'plain', .36, 1., out=c))
+    way_ = c + np.array([[-10, -4, 6], [-18, 0, 12], [-23, 9, 15], [-25, 20, 17], [-28, 28, 18]])
+    P, T, N, U = tube(way_, [6, 5, 4.2, 3.6, 4.2], 8 if fine > .6 else 5, up=(0, 0, 1))
+    out.append(part(P, T, N, U * .03, brass, 'plain', .36, 1.))
+    P, T, N, U = tube([way_[-1], way_[-1] + [-1, 5, 0], way_[-1] + [-2, 10, 0]], [3.2, 2.6, .6], 6, up=(0, 0, 1))
+    out.append(part(P, T, N, U * .02, np.array([.035, .025, .02]), 'linen', .95))
+    if fine > .3:
+        P, T, N, U = tube([c + [-15, 2, -2], c + [-13, 14, -6], c + [0, 18, -14], c + [13, 14, -6], c + [15, 2, -2]], 1.5, 5, up=(0, 0, 1))
+        out.append(part(P, T, N, U * .02, brass * .8, 'plain', .4, 1.))
+    return out
+
+
+def spectacles(info, colour, fine=1., crack=True):
+    """round wire spectacles that sit on the nose before the eyes; the left glass is cracked"""
+    r = 21.5
+    out = []
+    z = float(max(info['eyes'][0][2], info['eyes'][1][2]) + info['radius'] + 13)
+    k = 26 if fine > .6 else 14
+    wire = dict(weave='plain', rough=.3, metal=1.)
+    a = np.linspace(0, 2 * np.pi, k + 1)
+    ear = 72.
+    for s in (1, -1):
+        c = np.array([s * (abs(info['eyes'][0][0]) + .5), -3., z])
+        ring = c + np.stack([r * np.cos(a), r * np.sin(a), -s * np.cos(a) * 3.2], 1)
+        P, T, N, U = tube(ring, .95, 5 if fine > .6 else 3, up=(0, 0, 1), cap=False)
+        out.append(part(P, T, N, U * .02, colour, **wire))
+        P, T, N, U = tube([c + [s * r, 3, -3], c + [s * (r + 9), 4.5, -9], [s * ear, 4, -30], [s * (ear + 3), 3, -72], [s * (ear + 2), -5, -86]], .9, 4 if fine > .6 else 3, up=(0, 1, 0))
+        out.append(part(P, T, N, U * .02, colour, **wire))
+        if s > 0 and crack and fine > .6:
+            g = np.array([.80, .82, .84])
+            for line in ([(-14, -13), (-5, -4), (2, 3), (4, 15)], [(-5, -4), (6, -8), (15, -9)], [(2, 3), (12, 7)], [(-5, -4), (-16, 2)]):
+                L = np.array([c + [x, y, -s * x / r * 3.2 + .3] for x, y in line])
+                P, T, N, U = tube(L, .22, 3, up=(0, 0, 1), cap=False)
+                out.append(part(P, T, N, U * .02, g, 'plain', .25))
+    x = abs(info['eyes'][0][0]) + .5 - r
+    P, T, N, U = tube([[x, 1, z + 3], [x * .5, 5.5, z + 5], [-x * .5, 5.5, z + 5], [-x, 1, z + 3]], 1., 5 if fine > .6 else 3, up=(0, 0, 1))
+    out.append(part(P, T, N, U * .02, colour, **wire))
+    return out
+
+
+STYLES = dict(headscarf=headscarf, lampcap=lamp_cap)

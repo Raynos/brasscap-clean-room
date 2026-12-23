@@ -3147,14 +3147,15 @@ function buildNeedlesCamp(d: Dresser, keep: KeepOut[]): void {
   d.solid(430.8, 49.8, -0.5, g.heightAt(430.8, 49.8), 0, 0.7, 0, 1.3, 0.7, 1.5);
   keep.push({ x: 421.8, z: 50.4, r: 2.6 });
   keep.push({ x: 430.8, z: 49.8, r: 2.6 });
-  // ---- the remuda's rope corral, saddles on a rail, the grub box
-  poleFence(d, posts([[419.6, 52.9], [423.6, 52.7], [423.9, 55.4], [419.8, 55.6], [419.6, 52.9]], 2.1), { rails: [0.6, 1.1], postH: 1.4, col: 0x7c6a56 });
-  d.place(421.7, 54.2, 0.3, (m) => {
+  // ---- the remuda's rope corral, saddles on a rail, the grub box (a man's width and more from the tent: it stood
+  // against its corner, and the gap that looked like a way through stopped him dead)
+  poleFence(d, posts([[419.6, 54.4], [423.6, 54.2], [423.9, 56.9], [419.8, 57.1], [419.6, 54.4]], 2.1), { rails: [0.6, 1.1], postH: 1.4, col: 0x7c6a56 });
+  d.place(421.7, 55.7, 0.3, (m) => {
     hayBale(m, 0, 0, 0, 0.2);
     hayBale(m, 0.9, 0, 0.4, 1.2);
     m.cyl(-1.1, 0, 0.36, -0.6, 0.3, 0.26, 8, TIN, 0.5);
   });
-  keep.push({ x: 421.7, z: 54.2, r: 3 });
+  keep.push({ x: 421.7, z: 55.7, r: 3 });
   d.place(434.2, 53.6, 1.2, (m) => {
     for (const sx of [-1.2, 1.2]) tbox(m, sx, 0.5, 0, 0.1, 1.0, 0.1, WOOD.dark);
     m.rod([-1.4, 1.0, 0], [1.4, 1.0, 0], 0.06, 0.06, 5, WOOD.grey, 0);

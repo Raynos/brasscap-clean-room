@@ -58,6 +58,7 @@ const M = {
   canyon: { secs: 60, events: [...base('canyon', DEEP, ['canyon', 0]), [0, 'loop', 1, 'river', { pos: [18, -3, -12] }], ...walk(8, 40, 'step_sand')] },
   mine: { secs: 60, events: [...base('mine', { taps: [], tail: 0 }, ['mine', 0]), ...walk(6, 40, 'step_rock')] },
   mission: { secs: 60, events: [...base('mission', OPEN, ['graves', 0]), ...walk(6, 40, 'step_rock'), play(24, 'bell_toll', [20, 14, -20])] },
+  theme: { secs: 75, events: [ear(0), [0, 'music', 'theme', 0]] },
   storm: { secs: 40, events: [...base('storm', OPEN, ['explore', 0]), ...walk(6, 30, 'step_sand')] },
   opening: { secs: 60, events: [...base(moving(AMB.rain), DEEP, ['train', 0.5], 4), ...train(60, (t) => ({ x: -40, v: 12.8, riding: true, bore: t > 38 && t < 48 ? 1 : 0, hid: t > 36 && t < 46 ? 1 : 0 }))] },
   fight: { secs: 60, events: [...base(quiet(AMB.canyon), DEEP, ['combat', 0.25]), [12, 'music', 'combat', 1], ...fight(4, 52)] },
@@ -66,9 +67,10 @@ const M = {
   'train-ride': { secs: 50, events: [...base(moving(AMB.canyon), DEEP, null, 4), ...train(50, (t) => ({ x: -30, v: Math.min(12.8, 2 + t * 0.9), riding: true, bore: t > 28 && t < 38 ? 1 : 0, hid: t > 27 && t < 37 ? 1 : 0 }))] },
   'train-halt': { secs: 50, events: [...base(quiet(AMB.canyon), DEEP), ...train(50, (t) => { const v = t < 12 ? 12.8 : Math.max(5.2, 12.8 - (t - 12) * 0.9); const x = t < 12 ? -190 + 12.8 * t : -36 + 12.8 * Math.min(t - 12, 8.44) - 0.45 * Math.min(t - 12, 8.44) ** 2 + 5.2 * Math.max(0, t - 20.44); return { x, v }; })] },
   'talk-train': { secs: 24, events: [...base(moving(AMB.canyon), DEEP, ['train', 0.5], 4), ...train(24, () => ({ x: -30, v: 12.8, riding: true })), [6, 'call', 'speak', [VOICE, 1]]] },
+  'talk-opening': { secs: 26, events: [...base(moving(AMB.rain), DEEP, ['train', 0.5], 4), ...train(26, (t) => ({ x: -40, v: 12.8, riding: true, bore: t > 13 ? 1 : 0, hid: t > 12 ? 1 : 0 })), [2, 'call', 'speak', [VOICE, 1]], [14.5, 'call', 'speak', [VOICE, 1]]] },
   'talk-street': { secs: 24, events: [...base('street', OPEN, ['town', 0]), [0, 'loop', 1, 'saloon', { pos: [9, 0, -8] }], [6, 'call', 'speak', [VOICE, 1]]] },
   'talk-fight': { secs: 24, events: [...base(quiet(AMB.canyon), DEEP, ['combat', 1]), ...fight(1, 22), [6, 'call', 'speak', [VOICE, 1]]] },
 };
 const only = process.argv[2]?.split(',');
 const mute = process.argv[3]?.split(',');
-console.log(JSON.stringify(Object.entries(M).filter(([k]) => !only || only.includes(k)).map(([name, j]) => ({ name: mute ? `${name}-no-${mute.join('-')}` : name, mute, ...j }))));
+console.log(JSON.stringify(Object.entries(M).filter(([k]) => !only || only.includes(k)).map(([name, j]) => ({ name: name + (process.env.TAG ?? '') + (mute ? `-no-${mute.join('-')}` : ''), mute, ...j }))));

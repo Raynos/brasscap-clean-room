@@ -20,7 +20,7 @@ import { sackModel, seamModel, steerModel, wreckModel } from './art';
 import { Batch, beamGeometry, beamMaterial } from './batch';
 import { extrasMaterial, groundAt, onPlayerShot, payReward, requestSave, type ShotRay } from './common';
 import type { ExtrasHud } from './hud';
-import { alongRoute, clampLevel, eligibleHappenings, formatClock, mathRandom, pickSite, rayHitSphere, routeLength, weightedPick } from './logic';
+import { alongRoute, clampLevel, eligibleHappenings, formatClock, mathRandom, pickSite, rayHitSphere, SAME_LEVEL, routeLength, weightedPick } from './logic';
 
 /** Flag set when a quest-asked happening has been seen through once. */
 export const happeningDoneFlag = (id: string) => `hap_done:${id}`;
@@ -89,7 +89,7 @@ export class Happenings {
   private readonly forceAt = new Map<string, number>();
   private nextAuto = FIRST_AUTO;
   private checkT = 2;
-  private wantT = 0;
+  private readonly manual = new Set<string>();
   private storm = 0;
   private quake: LoopHandle | null = null;
   private hoofT = 0;
@@ -127,7 +127,7 @@ export class Happenings {
       bus.on('script', ({ key }) => {
         if (!key.startsWith('happening:')) return;
         const id = key.slice('happening:'.length);
-        if (getHappening(id)) this.ask(id);
+        if (getHappening(id)) this.wanted.add(id);
       }),
       onPlayerShot(g, (r) => this.shot(r)),
       bus.on('sfx', (e) => {
@@ -138,6 +138,7 @@ export class Happenings {
 
   /** Queue a happening (quests, scripts, the console): starts when the player is somewhere it can. */
   ask(id: string): void {
+    this.manual.add(id);
     this.wanted.add(id);
   }
 
@@ -157,7 +158,13 @@ export class Happenings {
 
   private refreshWanted(): void {
     const g = this.g;
-    for (const [qid, i, hid] of WANTED) if (g.rpg.quests.objectiveIndex(qid) === i) this.wanted.add(hid);
+    for (const [qid, i, hid] of WANTED) {
+      if (g.rpg.quests.objectiveIndex(qid) === i) this.wanted.add(hid);
+      else if (!this.manual.has(hid)) {
+        this.wanted.delete(hid);
+        this.forceAt.delete(hid);
+      }
+    }
     const sign = 'hap_wyrm_sign';
     if (g.state.getFlag(`script:happening:${sign}`) && !g.state.getFlag(happeningDoneFlag(sign))) this.wanted.add(sign);
   }
@@ -167,6 +174,11 @@ export class Happenings {
     if (this.run || g.state.dead || this.busy()) return;
     const region = g.rpg.region;
     if (!region) return;
+    // quest 1 has the stage to itself, and a minute's quiet after it
+    if (g.rpg.quests.stateOf('mq01') !== 'done') {
+      this.nextAuto = Math.max(this.nextAuto, this.time + 60);
+      return;
+    }
     // a quest's ask goes first, whatever the global gap
     for (const id of this.wanted) {
       const def = getHappening(id)!;
@@ -192,14 +204,14 @@ export class Happenings {
     if (def.sites === 'stampede') {
       const ok = STAMPEDE_ROUTES.filter((r) => {
         const d = Math.hypot(r[0]!.x - p.x, r[0]!.z - p.z);
-        return d > 25 && d < 160;
+        return d > 25 && d < 160 && Math.abs((r[0]!.y ?? h(r[0]!.x, r[0]!.z)) - p.y) < SAME_LEVEL;
       });
       route = ok[Math.floor(mathRandom.next() * ok.length)] ?? null;
       site = route?.[0] ?? null;
     } else if (def.sites === 'track') {
       const near = TRACKSIDE.filter(([, x, z, y]) => {
         const d = Math.hypot(x - p.x, z - p.z);
-        return d > 25 && d < 120 && Math.abs(y - p.y) < 25;
+        return d > 25 && d < 120 && Math.abs(y - p.y) < SAME_LEVEL;
       });
       for (const [, x, z, y] of near) {
         if (sacks.length >= def.count) break;
@@ -210,7 +222,7 @@ export class Happenings {
       const key = def.sites === 'region' ? g.rpg.region : def.sites;
       const list = HAPPENING_SITES[key] ?? [];
       const camp = this.beside();
-      site = pickSite(list, p, def.kind === 'raid' ? 20 : 30, 110, mathRandom, h, 25, camp) ?? pickSite(list, p, 22, 170, mathRandom, h, 25, camp);
+      site = pickSite(list, p, def.kind === 'raid' ? 20 : 30, 110, mathRandom, h, SAME_LEVEL, camp) ?? pickSite(list, p, 22, 170, mathRandom, h, SAME_LEVEL, camp);
     }
     if (!site) return false;
 
@@ -271,8 +283,9 @@ export class Happenings {
     this.nextAuto = this.time + GAP_MIN + mathRandom.next() * (GAP_MAX - GAP_MIN);
     if (success) {
       this.wanted.delete(def.id);
+      this.manual.delete(def.id);
       g.state.setFlag(happeningDoneFlag(def.id), 1);
-      const paid = payReward(g, def.reward, g.player.pos, g.rpg.region);
+      const paid = payReward(g, def.reward, g.player.pos, { region: g.rpg.region });
       bus.emit('banner', { title: def.name, sub: paid ? `Done. ${paid}` : 'Done' });
       g.sound.cue('quest_progress');
     } else {
@@ -388,7 +401,7 @@ export class Happenings {
     const g = this.g;
     const list = run.def.waves![run.wave]!;
     const p = g.player.pos;
-    const site = pickSite(HAPPENING_SITES.raid!, p, 18, 130, mathRandom, (x, z) => g.terrain.heightAt(x, z), 25, this.beside());
+    const site = pickSite(HAPPENING_SITES.raid!, p, 18, 130, mathRandom, (x, z) => g.terrain.heightAt(x, z), SAME_LEVEL, this.beside());
     if (site) run.site.set(site.x, groundAt(g, site.x, site.z, site.y), site.z);
     for (const id of list) this.spawn(run, id, run.site.x, run.site.y, run.site.z, 2.5 + mathRandom.next() * 2, true);
     if (run.wave > 0) {
@@ -489,6 +502,8 @@ export class Happenings {
 
   private tick(run: Run, dt: number): void {
     const g = this.g;
+    // Resolve the fall before a final wave or the end of the storm.
+    if (g.state.dead) return this.end(false, 'you went down');
     const p = g.player.pos;
     switch (run.def.kind) {
       case 'raid': {
@@ -507,7 +522,7 @@ export class Happenings {
         // the canyon spits a wyrm now and then while it blows
         if (run.phase < 2 && run.t > (run.phase === 0 ? 12 : 42)) {
           run.phase++;
-          const s = pickSite(HAPPENING_SITES[g.rpg.region] ?? [], p, 15, 70, mathRandom, (x, z) => g.terrain.heightAt(x, z), 25, this.beside());
+          const s = pickSite(HAPPENING_SITES[g.rpg.region] ?? [], p, 15, 70, mathRandom, (x, z) => g.terrain.heightAt(x, z), SAME_LEVEL, this.beside());
           const at = s ? _v.set(s.x, groundAt(g, s.x, s.z, s.y), s.z) : _v.set(p.x + 18, p.y, p.z);
           for (const id of run.def.enemies) this.spawn(run, id, at.x, at.y, at.z, 3, true);
         }
@@ -574,7 +589,6 @@ export class Happenings {
     }
     run.left -= dt;
     if (run.left <= 0) return this.end(false, 'out of time');
-    if (g.state.dead) return this.end(false, 'you went down');
     if (Math.hypot(run.site.x - p.x, run.site.z - p.z) > LEAVE && run.def.kind !== 'storm') return this.end(false, 'you left it behind');
     this.hud.setLine(this.line(run));
     this.hud.setValue(formatClock(run.left));
@@ -598,12 +612,11 @@ export class Happenings {
     for (const b of [this.herd, this.lead, this.wreck, this.seam, this.sack, this.beams]) b.update(dt, p.x, p.y, p.z);
     if (this.run) this.beamMat.uniforms.uT!.value = this.time;
 
-    if ((this.wantT -= dt) <= 0) {
-      this.wantT = 2;
-      this.refreshWanted();
-    }
     if ((this.checkT -= dt) <= 0) {
       this.checkT = 3;
+      // Reconcile immediately before scheduling, including the first
+      // check after an abandon or a failed run's retry timer.
+      this.refreshWanted();
       this.schedule();
     }
   }

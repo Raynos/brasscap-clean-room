@@ -6,7 +6,7 @@
 // (The country beyond the zone is farmat.ts.)
 import * as THREE from 'three/webgpu';
 import {
-  Fn, If, abs, atan, attribute, cameraPosition, clamp, cos, dot, float, floor, max, min, mix, modelViewProjection, modelWorldMatrix, normalView, normalWorld,
+  Fn, If, abs, atan, attribute, cameraPosition, clamp, cos, dot, exp, float, floor, max, min, mix, modelViewProjection, modelWorldMatrix, normalView, normalWorld,
   normalize, positionGeometry, positionLocal, reflect, positionViewDirection, positionWorld, pow, select, sin, smoothstep, sqrt, step, texture, uniform,
   uv, varying, vec2, vec3, vec4, vertexColor, cameraViewMatrix, cross, normalWorldGeometry, output, length, dFdx, dFdy, fract, mrt, normalFlat, screenCoordinate,
 } from 'three/tsl';
@@ -18,6 +18,8 @@ import { N, air, fall, fogAmount, horizon, srgb, veiledNormal } from './air';
 import { cloudTexture, detailTexture } from './detail';
 import { roofed, skyVis } from './light';
 import { hewn, lodeGlow, lodeRock } from './lode';
+import { keyRim } from './rim';
+import { keyHandles } from '../render/key';
 
 /** Plants lean with the gusts: the old vertex wind, in the model's own space after instancing. */
 const windPos = (amount: any) =>
@@ -127,8 +129,8 @@ const built = (gloss: any) => {
  * on a screen-door pattern, where they stand on the line from the lens to his chest or hard up
  * against the lens. Their shadows stay: this is the picture's mask, not the shadow's.
  */
-const lensMask = () => {
-  const g4 = attribute('grain', 'vec4');
+const lensMask = (timbers = true) => {
+  const timber = timbers ? max(attribute('grain', 'vec4').w, 0) : float(0);
   const eye = air.lensAt.xyz;
   const to = air.lensTo.sub(eye);
   const len = max(length(to), 1e-3);
@@ -141,7 +143,7 @@ const lensMask = () => {
   const atLens = float(1).sub(smoothstep(0.5, 1.0, length(rel)));
   // (and, when the camera director finds no better spot, anything built: a surface filling the lens, or a face hidden)
   const nearAny = float(1).sub(smoothstep(0.95, 1.3, length(rel))).mul(air.lensFade.x);
-  const gone = max(max(onLine, atLens).mul(max(g4.w, 0)).mul(air.lensAt.w), max(nearAny, float(1).sub(smoothstep(air.lensFade.z.add(0.45), air.lensFade.z.add(0.8), across)).mul(between).mul(air.lensFade.y)));
+  const gone = max(max(onLine, atLens).mul(timber).mul(air.lensAt.w), max(nearAny, float(1).sub(smoothstep(air.lensFade.z.add(0.45), air.lensFade.z.add(0.8), across)).mul(between).mul(air.lensFade.y)));
   const door = fract(fract(dot(screenCoordinate.xy, vec2(0.06711056, 0.00583715))).mul(52.9829189));
   return gone.mul(1.02).lessThanEqual(door);
 };
@@ -176,17 +178,19 @@ export function litNode(opts: any = {}): THREE.Material {
       uWrap: { value: opts.wrap ?? 0 },
       uRim: { value: opts.rim },
       uWind: { value: 0 },
+      ...keyHandles(),
     };
     let nodes = bodies.get(body);
     if (!nodes) {
       const u: any = {};
-      for (const [k, v] of Object.entries(h)) u[k] = ofBody(k, v.value instanceof THREE.Color ? v.value.clone() : v.value);
+      for (const [k, v] of Object.entries(h)) u[k] = ofBody(k, v.value?.clone ? v.value.clone() : v.value);
       const first = new THREE.MeshStandardNodeMaterial();
       litNodes(first, opts, u);
       const { colorNode, roughnessNode, metalnessNode, emissiveNode } = first;
       bodies.set(body, (nodes = { colorNode, roughnessNode, metalnessNode, emissiveNode }));
     }
     Object.assign(m, nodes);
+    if (opts.lens) m.maskNode = lensMask(false);
     m.side = opts.side ?? THREE.FrontSide;
     m.depthWrite = opts.depthWrite ?? true;
     m.uniforms = h;
@@ -245,8 +249,12 @@ function litNodes(m: any, opts: any, u: any): void {
     const vault = max(sin(R.x.mul(3.1).add(R.y.mul(2.3))).mul(sin(R.z.mul(2.7).sub(R.y.mul(1.9)))), 0);
     glow = glow.add(min(alb, vec3(1)).mul(3).add(0.12).mul(edge.add(vault.mul(vault))).mul(gloss).mul(under).mul(6));
   }
-  if (opts.rim) {
-    // a back-light rim from the low sun and the sky, so figures lift off the ground behind them
+  if (opts.rim && u.uKeyDir) {
+    // the edge the sun or the nearest lamp draws, on its own side, so a figure lifts off what is behind it
+    // (twice: half is what people and beasts ask for)
+    glow = glow.add(keyRim(u.uKeyDir, u.uKeyCol).mul(u.uRim).mul(2));
+  } else if (opts.rim) {
+    // plants, crates and the hand at the lens: a back-light from the low sun and the sky
     const V = normalize(cameraPosition.sub(positionWorld));
     const rim = pow(float(1).sub(max(dot(normalView, positionViewDirection), 0)), 3);
     const toward = max(dot(V.negate(), air.sunDir), 0);
@@ -414,7 +422,10 @@ export function terrainNode(): THREE.Material {
     const dirt = srgb(190, 142, 110).mul(scuff.mul(0.34).add(0.8));
     const w = smoothstep(0.08, 0.8, road.add(nMid.sub(0.5).mul(0.5)).add(nGrain.sub(0.5).mul(0.2))).mul(step(0.01, road));
     alb.assign(mix(alb, dirt, w.mul(0.72)));
-    const off = rd.b.sub(0.5).mul(12).add(N(wp.xz.div(29)).r.sub(0.5).mul(0.5));
+    // (and at the town well every wagon goes round by the same side: straight on, the ruts ran under it)
+    const atWell = wp.xz.sub(vec2(228, 88));
+    const round = exp(atWell.y.mul(atWell.y).div(-90)).mul(step(abs(atWell.x), 14));
+    const off = rd.b.sub(0.5).mul(12).add(N(wp.xz.div(29)).r.sub(0.5).mul(0.5)).add(round.mul(2.5));
     // wheel ruts: two thin worn lines a wheel's width, broken where the ground is hard (drawn half a
     // metre broad they were stains, not tracks)
     // (and drifts of loose dirt lie over them and eat their edges: whole and even, from the phone's
@@ -427,7 +438,7 @@ export function terrainNode(): THREE.Material {
     const off2 = abs(off.add(N(wp.xz.div(17).add(0.4)).g.sub(0.5).mul(0.9))).sub(2.7);
     const track2 = abs(abs(off2).sub(0.74));
     const worn2 = smoothstep(0.36, 0.66, N(wp.xz.div(7.3).add(0.31)).g.add(N(wp.xz.div(1.7)).b.mul(0.3)));
-    const rut = max(fall(0.04, 0.2, track).mul(worn), fall(0.04, 0.17, track2).mul(worn2).mul(0.8));
+    const rut = max(fall(0.04, 0.2, track).mul(worn), fall(0.04, 0.17, track2).mul(worn2).mul(0.8).mul(float(1).sub(round)));
     // the earth a wheel pushes out stands as a pale ridge either side of its rut
     const berm = fall(0.06, 0.2, abs(track.sub(0.36))).mul(worn);
     const crown = float(1).sub(smoothstep(0.15, 0.5, abs(off))).mul(scuff);
@@ -438,9 +449,10 @@ export function terrainNode(): THREE.Material {
     const inside = step(0.03, min(min(rb(0.8, 0), rb(-0.8, 0)), min(rb(0, 0.8), rb(0, -0.8))));
     // and where the ramp runs true, a metre to the metre: at a bend one stretch's ramp is cut off
     // by the next, and the jump drew lines and zigzags
-    const ramp = rd.b.mul(12);
-    const span = max(length(dFdx(wp.xz)), length(dFdy(wp.xz)));
-    const steady = fall(1.8, 3.2, max(abs(dFdx(ramp)), abs(dFdy(ramp))).div(max(span, 1e-4)));
+    // (over the same 1.6 m, never from one pixel to the next: close by, the map's 256 steps are wider
+    // than a pixel, and the ruts and prints under the lens came out in dots and stripes)
+    const over = vec2(rb(0.8, 0).sub(rb(-0.8, 0)), rb(0, 0.8).sub(rb(0, -0.8)));
+    const steady = fall(1.5, 2.4, length(over).mul(12 / 1.6));
     const onRoad = w.mul(step(0.03, rd.b)).mul(inside).mul(steady);
     alb.mulAssign(float(1).sub(onRoad.mul(rut.mul(0.36).add(crown.mul(0.1)))).add(onRoad.mul(berm).mul(0.12)));
     // Hoof prints down a road between its ruts: a horseshoe a hand across, open at the heel, one foot
@@ -449,7 +461,6 @@ export function terrainNode(): THREE.Material {
     // lit. Close by only: past a few strides they are part of the scuffed ground. They lie along the
     // road, whose way is the slope of its ramp, taken to the nearest of sixteen so that a line of them
     // does not shear as the road bends.
-    const over = vec2(rb(0.8, 0).sub(rb(-0.8, 0)), rb(0, 0.8).sub(rb(0, -0.8)));
     const turn = atan(over.y, over.x.add(1e-5)).mul(8 / Math.PI).add(0.5).floor().mul(Math.PI / 8);
     const side = vec2(cos(turn), sin(turn));
     const way = vec2(sin(turn).negate(), cos(turn));
@@ -467,14 +478,18 @@ export function terrainNode(): THREE.Material {
       const r = length(foot.mul(vec2(1.12, 1)));
       const toe = smoothstep(-0.03, 0.045, foot.y);
       const heel = float(1).sub(smoothstep(0.012, 0.03, foot.y.negate().sub(abs(foot.x).mul(0.4))).mul(fall(0.018, 0.036, abs(foot.x))));
-      const soft = smoothstep(0.4, 0.54, N(wp.xz.div(12).add(seed * 0.13 + 0.37)).g).mul(step(0.24, rnd)).mul(heel).mul(rnd.mul(0.4).add(0.65));
+      const soft = smoothstep(0.34, 0.48, N(wp.xz.div(12).add(seed * 0.13 + 0.37)).g).mul(step(0.24, rnd)).mul(heel).mul(rnd.mul(0.4).add(0.65));
       bit.addAssign(fall(0.008, 0.024, abs(r.sub(0.064))).mul(soft).mul(mix(crumb.mul(0.7), float(1), toe)));
       // (the way to the sun, in the print's own frame)
       const toSun = vec2(dot(sunG, side).mul(hand.mul(2).sub(1)), dot(sunG, way).mul(dir));
-      lip.addAssign(fall(0.006, 0.02, abs(r.sub(0.09))).mul(soft).mul(crumb).mul(smoothstep(0.1, 0.7, dot(foot, toSun).div(max(r, 1e-3)).negate())));
+      // (the earth the toe threw up: broad enough to see, and only on the side the sun strikes)
+      lip.addAssign(fall(0.008, 0.028, abs(r.sub(0.095))).mul(soft).mul(crumb.mul(0.5).add(0.5)).mul(smoothstep(-0.1, 0.6, dot(foot, toSun).div(max(r, 1e-3)).negate())));
+      // and the sole's own hollow, a shade under the ground round it
+      bit.addAssign(fall(0.03, 0.062, r).mul(soft).mul(0.3));
     }
-    const nearby = onRoad.mul(fall(4, 15, gd));
-    alb.mulAssign(float(1).sub(bit.min(1).mul(nearby).mul(0.6)).add(lip.min(1).mul(nearby).mul(0.36)));
+    // whole under the lens, gone in a dozen strides: a trail leads the eye in, it does not pave the street
+    const nearby = onRoad.mul(fall(3, 13, gd));
+    alb.mulAssign(float(1).sub(bit.min(1).mul(nearby).mul(0.72)).add(lip.min(1).mul(nearby).mul(0.62)));
     // (and all over a street or a yard, thinner: trodden earth is pocked wherever people walk)
     const trod = fall(0.37, 0.43, D(wp.xz.div(4.1).add(0.53)).b).mul(w).mul(fall(25, 70, length(wp.sub(cameraPosition))));
     alb.mulAssign(float(1).sub(trod.mul(0.3)));
@@ -510,7 +525,9 @@ export function terrainNode(): THREE.Material {
     // which is what makes it stand on the ground instead of being a spot of paint.
     const sunXZ = normalize(air.sunDir.xz);
     const near = fall(14, 60, length(wp.sub(cameraPosition))); // the small sizes only shimmer far off
-    const quiet = float(1).sub(w.mul(0.3));
+    // (where wheels and boots pass most are kicked aside: pale flecks all over a street outshone the
+    // hoof trail that runs up it)
+    const quiet = float(1).sub(w.mul(0.62));
     const patch = smoothstep(0.35, 0.6, N(wp.xz.div(17).add(0.63)).r); // stones lie in drifts, not evenly
     // x: a pale stone here, y: a dark one, z: its sunward edge, w: the shadow it throws on the ground
     const level = smoothstep(0.8, 0.93, up); // stones lie on ground, not up a wall or a bank
@@ -540,7 +557,9 @@ export function terrainNode(): THREE.Material {
     const small = stone(2.7, 0.41, 0.006).mul(near);
     const st = big.add(mid).add(small).mul(quiet).mul(flatness).mul(level).mul(lie).mul(step(vMat, 3.5)).mul(1.6);
     const grey = dot(alb, vec3(0.3, 0.5, 0.2));
-    alb.assign(mix(alb, vec3(grey).mul(vec3(1.12, 1.04, 0.96)).add(0.03), clamp(st.x, 0, 1).mul(0.7)));
+    // (a stone in the road wears the road's own dust: grey, the evening's violet made it a lilac spot)
+    const pale = mix(vec3(grey).mul(vec3(1.12, 1.04, 0.96)).add(0.03), alb.mul(1.22), w.mul(0.75));
+    alb.assign(mix(alb, pale, clamp(st.x, 0, 1).mul(0.7)));
     alb.mulAssign(float(1).sub(clamp(st.y, 0, 1).mul(0.25)));
     alb.mulAssign(float(1).add(clamp(st.z, 0, 0.5).mul(0.9)).sub(clamp(st.w, 0, 0.5).mul(0.9)));
     const fleck = D(wp.xz.div(6)).a.sub(0.5).mul(0.2).mul(near);

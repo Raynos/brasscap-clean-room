@@ -4,6 +4,9 @@
   measure.py each                    every effect and loop drawn by `bench.mjs each`
   measure.py mix a.wav b.wav ...     whole minutes: loudness, peaks, bands, what is left on a phone
   measure.py mask all.wav solo.wav   how far one bus stands out of the rest of the same render
+  measure.py clicks a.wav ...        the sharpest jumps in it, and holes
+  measure.py levels                  each recorded effect against the code-made one it stands in for
+  measure.py words clean.mp3 a.wav  how many of a line's words a speech recogniser still gets with all the rest going
 
 LUFS and true peak are ffmpeg's ebur128 (ITU BS.1770). "Phone" is a made-up small speaker: both channels summed,
 nothing under about 400 Hz, a bump at 3 kHz. It stands in for an iPhone held in the hand; it is not a measurement of one.
@@ -13,11 +16,12 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import numpy as np
 import soundfile as sf
-from scipy.signal import butter, iirpeak, lfilter, sosfilt
+from scipy.signal import butter, iirpeak, lfilter, resample_poly, sosfilt
 
 ROOT = Path(__file__).resolve().parents[2]
 WAV = ROOT / ".shots/audio/wav" / os.environ.get("BENCH_OUT", "")
@@ -150,6 +154,52 @@ def each():
         print(f"loop {p.stem[5:]:14} I {r['I']:6.1f}  TP {r['TP']:6.1f}  phone {lost:+5.1f}  " + " ".join(f"{v - b.max():4.0f}" for v in b))
 
 
+def clicks(files):
+    """Clicks: a jump in the wave far beyond what is going on round it, over in a few samples."""
+    for f in files:
+        x, sr = sf.read(f, always_2d=True)
+        d = np.abs(np.diff(mono(x), n=3))
+        w = int(0.002 * sr)
+        k = len(d) // w
+        top = d[: k * w].reshape(k, w).max(1)
+        near = np.array([np.median(top[max(0, i - 25) : i + 26]) for i in range(k)])
+        rise = 20 * np.log10((top + 1e-7) / (near + 1e-6))
+        at = np.argsort(-rise)[:6]
+        gaps = env_gaps(x, sr)
+        print(f"{Path(f).stem[:26]:26} sharpest: " + ", ".join(f"{i * w / sr:.2f} s +{rise[i]:.0f} dB" for i in sorted(at)) + f"   holes of 20 ms: {gaps}")
+
+
+def env_gaps(x, sr):
+    w = int(0.02 * sr)
+    m = mono(x)
+    e = 10 * np.log10((m[: len(m) // w * w].reshape(-1, w) ** 2).mean(1) + 1e-12)
+    mid = np.array([np.median(e[max(0, i - 25) : i + 26]) for i in range(len(e))])
+    return [round(float(i * w / sr), 2) for i in np.where((e < mid - 24) & (mid > -50))[0]][:8]
+
+
+def levels():
+    """Each effect with its recording, against what is written in code alone (`BENCH_BARE=1 BENCH_OUT=bare/ bench.mjs each`)."""
+    print(f"{'effect':17}{'code':>7}{'taken':>7}{'louder':>8}   phone{'code':>7}{'taken':>7}{'louder':>8}")
+    for p in sorted((WAV / "bare").glob("sfx-*.wav")):
+        q = WAV / p.name
+        if not q.exists():
+            continue
+        out = []
+        for f in (p, q):
+            x, sr = sf.read(f, always_2d=True)
+            for v in (x, phone(x, sr)):
+                # the loudest tenth of a second of each of the six plays (the first is not counted: the pack was not here yet)
+                w = int(0.1 * sr)
+                tops = []
+                for i in range(1, 6):
+                    y = v[i * 6 * sr : (i + 1) * 6 * sr]
+                    at = max(range(0, 3 * sr, w // 2), key=lambda a: float((y[a : a + w] ** 2).sum()))
+                    tops.append(loud(y[at : at + w], sr))
+                out.append(np.mean(tops))
+        a, ap, b, bp = out
+        print(f"{p.stem[4:]:17}{a:7.1f}{b:7.1f}{b - a:+8.1f}        {ap:7.1f}{bp:7.1f}{bp - ap:+8.1f}")
+
+
 def mix(files):
     print(f"{'file':26}{'I':>7}{'LRA':>6}{'M max':>7}{'S max':>7}{'TP':>6}{'phone':>7}  {BANDS} dB under the loudest")
     for f in files:
@@ -182,6 +232,41 @@ def mask(whole, solo):
         print(f"{name:11} " + " ".join(f"{c}:{v:+.0f}" for c, v in zip(BANDS, np.median(o, 0))) + f"   above the rest in 500-4000 Hz {clear:.0%} of the time")
 
 
+def heard(x, sr):
+    """What a speech recogniser makes of it (whisper.cpp, medium, on this Mac)."""
+    with tempfile.TemporaryDirectory() as t:
+        w = f"{t}/a.wav"
+        sf.write(w, resample_poly(x, 16000, sr) * 0.7 / (np.abs(x).max() + 1e-9), 16000)
+        text = subprocess.run(["whisper-cli", "-m", str(Path.home() / ".cache/whisper/ggml-medium.en.bin"), "-l", "en", "-nt", "-np", w],
+                              capture_output=True, text=True).stdout
+    # (figures are dropped: it writes "11" one time and "eleven" the next)
+    return re.sub(r"[^a-z ]", " ", re.sub(r"\[.*?\]|\(.*?\)", " ", text.lower()).replace("'", "")).split()
+
+
+def wrong(ref, got):
+    """Words wrong, missing or added, as a share of the words said."""
+    d = np.arange(len(got) + 1)
+    for i, a in enumerate(ref, 1):
+        p, d = d, np.empty_like(d)
+        d[0] = i
+        for j, b in enumerate(got, 1):
+            d[j] = min(p[j] + 1, d[j - 1] + 1, p[j - 1] + (a != b))
+    return d[-1] / max(1, len(ref))
+
+
+def words(clean, files):
+    # (line.mp3*2: it is said twice in there, and both must be heard)
+    clean, _, times = clean.partition("*")
+    x, sr = sf.read(clean, always_2d=True)
+    ref = heard(mono(x), sr) * int(times or 1)
+    print("said: " + " ".join(ref))
+    for f in files:
+        x, sr = sf.read(f, always_2d=True)
+        for name, y in (("full range", mono(x)), ("phone", phone(x, sr))):
+            got = heard(y, sr)
+            print(f"{Path(f).stem[:30]:30} {name:11} {wrong(ref, got):4.0%} of words wrong" + ("" if got == ref else "   " + " ".join(got)[:150]))
+
+
 if __name__ == "__main__":
     args = sys.argv[1:]
     if args[0] == "each":
@@ -190,3 +275,9 @@ if __name__ == "__main__":
         mix(args[1:])
     elif args[0] == "mask":
         mask(args[1], args[2])
+    elif args[0] == "clicks":
+        clicks(args[1:])
+    elif args[0] == "levels":
+        levels()
+    elif args[0] == "words":
+        words(args[1], args[2:])

@@ -24,6 +24,8 @@ export interface LitOpts {
   map?: THREE.Texture;
   /** Built things: timber takes a grain along each piece and masonry cracks (needs the builder's `grain` attribute). */
   grain?: boolean;
+  /** Built, and it moves (a train car): it leaves the picture as built things do where it is in the camera's way. `grain` has this already. */
+  lens?: boolean;
   /** Wrap lighting amount (soft terminator on characters / foliage). */
   wrap?: number;
   /** Back-light rim strength. */
@@ -55,6 +57,10 @@ export const indoors = {
   front: new THREE.Vector3(),
   /** x at the front, y at the back. */
   fill: new THREE.Vector2(1, 1),
+  /** The colour of that light once it has been round the walls. */
+  tint: new THREE.Vector3(1, 1, 1),
+  /** What the sun is multiplied by in there: an eye used to a dim room sees a window's light on its floor as bright and gold. */
+  beam: new THREE.Vector3(1, 1, 1),
 };
 
 /** Lighting for things held in first person, set by whoever owns the view model. */

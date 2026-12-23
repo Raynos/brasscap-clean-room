@@ -1,0 +1,109 @@
+/* Painted signboard and polished brass, like the shop fronts on Main Street.
+   Keep the controls and the type scale independent of the world render tier. */
+#ui .pn {
+  --trim: #6f241b;
+  --cream: #fff2d7;
+  --brass-hi: #ffe3a3;
+  --brass: #edc574;
+  --dim: #ddc9ac;
+  --down: #ff9986;
+  --up: #b6ed98;
+  --f-title: Georgia, 'Iowan Old Style', serif;
+  --f-body: 'Avenir Next', system-ui, sans-serif;
+  --f-read: Georgia, serif;
+  --rim: linear-gradient(160deg, #93652a, #ffe7a4 36%, #b37c38 60%, #ecc37c);
+  --polish: linear-gradient(#ffe3a3, #e2ae55);
+  --leather: var(--grain), radial-gradient(ellipse at 40% -25%, #43251b, #241510 63%, #170e0b);
+  --gutter: 16px;
+  font-family: var(--f-body);
+  font-variant-numeric: tabular-nums;
+}
+#ui .pn.pine { --trim: #124a48; }
+#ui.desktop .pn { --caption: 13px; --gutter: 24px; }
+#ui .pn-bar {
+  background: var(--grain), linear-gradient(#0001, #0004), var(--trim);
+  border-bottom: 2px solid var(--brass);
+  box-shadow: inset 0 -4px #15090280, inset 0 -5px #ffdf934d;
+}
+#ui .pn-title { color: var(--cream); letter-spacing: .065em; }
+#ui .pn-title::before {
+  content: '';
+  display: inline-block;
+  width: .46em;
+  height: .46em;
+  transform: rotate(45deg);
+  margin: 0 .6em .12em 3px;
+  border: 1px solid #ffdf93;
+  background: var(--rim);
+  box-shadow: 2px 2px #27150c;
+}
+#ui .pn-sub { color: #ffe4b8; letter-spacing: .04em; text-transform: none; }
+#ui .pn :is(button, .pn-h, .rw-t small, .dslot .sl, .qk, .dl-more) {
+  letter-spacing: .025em;
+}
+#ui .pn :is(button, [role=slider]) {
+  min-width: 48px;
+  min-height: 48px;
+  scroll-margin: 8px;
+}
+#ui .pn :is(button, [role=slider]):focus-visible,
+#ui .pn.pad :focus {
+  outline: 3px solid #fff4b8;
+  outline-offset: -4px;
+  box-shadow: inset 0 0 0 6px #23150e;
+}
+#ui .pn :is(.seg, .seg button, .pz-b, .pb, .row, .qc) { border-radius: 5px; }
+#ui .pn .seg button { text-transform: none; padding-inline: 3px; gap: 4px; }
+#ui .pn :is(.pb.pri, .pz-b.pri, .seg button.on) {
+  background: var(--polish);
+  color: #2a160d;
+  border-color: #ffebbc;
+}
+#ui .pn .seg button.on i { background: #fff2ca80; }
+#ui .pn :is(.pn-x, .pb:not(.pri, .danger), .pz-b:not(.pri, .quiet)) {
+  border: 2px solid transparent;
+  background: linear-gradient(#492c20, #21120d) padding-box, var(--rim) border-box;
+  box-shadow: inset 0 0 0 2px #1d100b, 0 2px 5px #0006;
+}
+#ui .pn .pb:disabled, #ui .pn .row.locked, #ui .pn .row:disabled,
+#ui .pn .pn-note { opacity: 1; }
+#ui .pn .pb:disabled { background: #33241d; border-color: #79624c; color: var(--dim); }
+#ui .pn .nv { text-transform: none; font-family: var(--f-body); letter-spacing: 0; }
+#ui .pn .nv.on { color: #fff5d4; background: #ffe4a315; }
+#ui.desktop .pn .nv { padding-inline: 8px; }
+#ui.desktop .pn .nv kbd { font-size: 12px; opacity: 1; }
+#ui.desktop .pn-x kbd { display: none; }
+#ui.desktop .pn-nav { gap: 0; overflow-x: auto; }
+#ui.desktop .pn .pn-title { font-size: 23px; }
+#ui.landscape .pn-nav { overflow-y: auto; justify-content: safe center; }
+#ui.landscape .pn .nv { min-height: 54px; }
+#ui.landscape .pn :is(.pn-ltop, .pn-dfoot) { padding-block: 6px; }
+#ui.landscape .pn .pn-dfoot { padding-bottom: calc(6px + var(--sb)); }
+#ui.landscape .pn .pn-scroll { padding-bottom: calc(22px + var(--sb)); }
+#ui.portrait .pn .nv { font-stretch: condensed; }
+#ui.portrait .pn-nav { overflow-x: auto; touch-action: pan-x; }
+#ui .pn .pn-h { color: var(--brass); }
+#ui .pn .qc-t > b { font-size: 18px; }
+#ui .pn .pn-scroll { scrollbar-width: thin; scrollbar-color: #b08955 transparent; }
+#ui .pn .pn-scroll::-webkit-scrollbar { display: block; width: 4px; }
+#ui .pn .pn-scroll::-webkit-scrollbar-thumb { background: #b08955; }
+#ui .pn :is(.qc.on, .row.on) {
+  border-color: var(--brass);
+  box-shadow: inset 4px 0 var(--brass);
+  background: #472b19;
+}
+#ui .pn .pn-grab { color: var(--cream); }
+#ui .pn .pn-grab i { background: var(--brass); }
+#ui .pn .pn-grab:focus-visible { background: var(--trim); }
+#ui .pn .ct-chip { padding-inline: 12px; }
+#ui .pn :is(.rc-s small, .rw-t small) { white-space: normal; overflow-wrap: anywhere; }
+#ui .pn .obj li.later { opacity: 1; color: var(--dim); }
+#ui .pn .rc-s span { letter-spacing: .025em; }
+#ui .pn .pn-sub:empty { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  #ui .pn *, #ui .pn *::before, #ui .pn *::after {
+    animation-iteration-count: 1 !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}

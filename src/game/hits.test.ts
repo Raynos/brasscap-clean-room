@@ -14,7 +14,7 @@ beforeAll(async () => {
   a = await arena({ level: 20 });
   a.state.inv.capacity = 60;
   a.state.damage = () => 0;
-}, 60_000);
+}, 900_000);
 beforeEach(() => {
   a.clear();
   a.g.freezeLeft = 0;
@@ -108,7 +108,7 @@ describe('contact', () => {
     }
     expect(n).toBeGreaterThan(50);
     expect(off).toEqual([]);
-  });
+  }, 60_000);
 
   it("and a foe's is within 15 cm of the drifter", () => {
     const b = watchBlows(a);

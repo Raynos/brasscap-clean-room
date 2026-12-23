@@ -1,0 +1,273 @@
+import { Euler, Group, Object3D, Quaternion, Vector3 } from 'three';
+import type { Humanoid } from './humanoid';
+import { B } from './skeleton';
+import { solveLimb } from './rig';
+import { Steed, STEEDS } from './steed';
+import { workTools, type Job } from './workTools';
+
+/** A named mark in the room or on the street. Position is the worker's
+ * floor point, facing is yaw in radians. Both distances are in metres. */
+export interface WorkSpot {
+  job: Job;
+  position: { x: number; y: number; z: number };
+  facing: number;
+  surfaceHeight: number; // above the floor
+  clearance: number; // free radius around the mark
+}
+
+const surfaces: Partial<Record<Job,number>> = {
+  wipe: 1.02, smoke: 1.07, hammer: 1.038, saw: 1.02, pump: 1.235, cards: .98,
+};
+export function needsSurface(job: Job): boolean { return job in surfaces; }
+
+const occupations: Record<string, Job> = {
+  'keeping an eye on the street': 'smoke', 'pinning up a notice': 'paper',
+  'at his bench': 'hammer', 'drawing water at the well': 'pump',
+  'squinting down a barrel': 'saw', 'watching the depot': 'cards',
+  'calling folk in': 'wipe', 'beating a rug on the rail': 'sweep', 'looking for the stage': 'cards',
+  'minding the counter': 'paper', 'stacking crates': 'crate', 'counting wagons': 'sweep',
+  'waiting on a reply': 'paper', 'watching the stage road': 'sweep',
+  'shoeing a horse': 'horse', 'checking the tack': 'saw', 'taking the air': 'smoke',
+};
+export const workLabel: Record<Job,string> = {
+  sweep:'sweeping the boards', crate:'carrying a crate', wipe:'wiping the bar',
+  smoke:'taking a smoke', paper:'reading the paper', hammer:'hammering a nail',
+  saw:'sawing a board', pump:'pumping water', cards:'dealing cards', horse:'brushing a horse',
+};
+export function occupation(label: string): Job | null {
+  return occupations[label] ?? null;
+}
+
+const rightPole = new Vector3(-.65,-1,-.65), leftPole = new Vector3(.65,-1,-.65);
+const wrist = new Vector3(), offset = new Vector3();
+const q = new Quaternion(), rootQ = new Quaternion(), angles = new Euler();
+const smooth = (x: number) => x <= 0 ? 0 : x >= 1 ? 1 : x*x*(3-2*x);
+
+/** A tool drives both hands, never the reverse. Grip points are in body space.
+ * Only the mare needs her own transform when the worker walks away. */
+export class TownWork {
+  readonly group = new Group();
+  readonly station = new Group();
+  private draw = 0;
+  readonly tool: Object3D;
+  readonly extra: Object3D;
+  readonly left = new Vector3();
+  readonly right = new Vector3();
+  readonly horse?: Steed;
+  phase = 0;
+  private pitch = -1.28;
+  private yaw = 0;
+  private roll = 0;
+  constructor(readonly job: Job, private h: Humanoid) {
+    const [tool, extra] = workTools(job);
+    this.tool = tool;
+    this.extra = extra;
+    this.group.name = 'work-' + job;
+    this.group.add(tool, extra);
+
+    if (job === 'horse') {
+      const horse = this.horse = new Steed(STEEDS.horse_wild, 18);
+      horse.root.position.set(0,0,.8125);
+      horse.root.rotation.y = Math.PI / 2;
+      this.station.add(horse.root);
+    }
+    if (this.station.children.length) this.group.add(this.station);
+    h.root.add(this.group);
+  }
+
+  /** Freeze the station in world space on arrival. Keep it under this actor
+   * for culling and cleanup while the worker goes on to their next stop. */
+  pin() {
+    if (this.station.parent !== this.group) return;
+    this.h.root.add(this.station);
+    this.h.root.updateWorldMatrix(true, false);
+    this.station.matrixWorld.copy(this.h.root.matrixWorld);
+    this.station.matrixWorldAutoUpdate = false;
+  }
+
+  spot: WorkSpot | null = null;
+  get dealing() {
+    return this.job === 'cards' && this.spot && this.spot.surfaceHeight < .88;
+  }
+
+  // Once at the end of the body layers, before planting the legs.
+  pose(dt: number, moving: number) {
+    const { job, left, right, tool, extra } = this;
+    const { rot, off } = this.h.rig;
+    const rate = job === 'hammer' ? 1.2 : job === 'smoke' ? .21 : job === 'paper' ? .26 : .64;
+    const u = this.phase = (this.phase + dt * rate) % 1;
+    const wave = Math.sin(u * Math.PI * 2), beat = .5 - .5 * Math.cos(u * Math.PI * 2);
+    // Shift the pelvis over the bearing boot. Its side rises and the free knee
+    // softens. The arm stroke comes from a hinge at the hip, not a squat.
+    let bend = .19, lower = .006, shift = .058 + .014 * wave, twist = .08 * wave, gaze = .29;
+    // Keep the two elbows on their own side, away from the handle.
+    this.pitch = -1.28;
+    this.yaw = .08;
+    this.roll = 0;
+    switch(job) {
+      case 'sweep': {
+        const x = .32 * wave;
+        tool.position.set(x,0,.745 - .07 * beat);
+
+        // The upper grip leads. The broom pivots about its straw foot.
+        tool.rotation.z = x * .62;
+        right.set(0,1.021,-.278).applyQuaternion(tool.quaternion).add(tool.position);
+        left.set(0,1.29,-.365).applyQuaternion(tool.quaternion).add(tool.position);
+        shift = .061 + .034 * wave; twist = .26 * wave; bend = .26 + .08 * beat;
+        break;
+      }
+      case 'crate':
+        // Retain the walking hips under the load during the delivery.
+        tool.position.set(.03 * wave + off[0] * moving,1.074 + .026 * beat + (off[1] + .03) * moving,.373);
+        tool.rotation.z = .047 * wave;
+        left.set(.288,0,0).applyQuaternion(tool.quaternion).add(tool.position);
+        right.set(-.288,0,0).applyQuaternion(tool.quaternion).add(tool.position);
+        lower = .012 - .005 * beat; bend = -.058; gaze = .18; twist *= .4;
+        this.roll = 1.15;
+        break;
+      case 'wipe':
+        tool.position.set(-.132 + .206 * wave,1.02,.423 + .085 * beat);
+        tool.rotation.y = -.41 * wave;
+        right.copy(tool.position).y += .059;
+        left.set(.336,1.056,.36);
+        bend = .36 + .115 * beat; shift = .068 + .027 * wave; twist = .17 + .15 * wave;
+        this.pitch = -.93;
+        break;
+      case 'smoke': {
+        // Elbow above the rail, left palm on it. Two beats to lift and a longer exhale.
+        const draw = this.draw = smooth((u-.09)/.17) * (1-smooth((u-.44)/.23));
+        left.set(.273,1.105,.416);
+        right.set(-.32,1.108,.355);
+        tool.position.copy(right);
+        tool.rotation.set(-.27 * (1-draw),-.32,0);
+
+        bend = .231; shift = .074; twist = -.055; gaze = .036 - .144 * draw;
+        this.pitch = -1.16 - 1.16 * draw;
+        break;
+      }
+      case 'paper':
+        tool.position.set(0,1.317+.026*wave,.461);
+        tool.rotation.set(.22+.05*wave,.09*wave,.042*wave);
+        left.set(.252,-.104,-.061).applyQuaternion(tool.quaternion).add(tool.position);
+        right.set(-.252,-.084,-.061).applyQuaternion(tool.quaternion).add(tool.position);
+        bend = .08; gaze = .31 + .14 * beat; twist = 0; this.roll = .71;
+        break;
+      case 'hammer': {
+        // Flat face of the head is at 1.038 on impact, on top of the nail.
+        const lift = smooth(u/.57) * (1-smooth((u-.57)/.135));
+        right.set(-.18,1.111+.234*lift,.34-.05*lift);
+        tool.position.copy(right);
+        tool.rotation.x = -1.07 * lift;
+        left.set(.228,1.048,.48);
+        bend = .36-.204*lift; lower = .014-.011*lift; twist = .116-.19*lift;
+        this.pitch = -1.18 - lift*.6;
+        break;
+      }
+      case 'saw':
+        tool.position.set(-.14,1.078,.307+.167*beat);
+        right.copy(tool.position).z -= .045;
+        left.set(.21,1.058,.491);
+        twist = .16 * wave; lower = .021 + .042 * beat; bend = .34+.17*beat; shift = -.067;
+        break;
+      case 'pump':
+        tool.position.set(0,1.235,.67);
+        tool.rotation.x = -.53+.97*beat;
+        left.set(.109,0,-.39).applyQuaternion(tool.quaternion).add(tool.position);
+        right.set(-.109,0,-.39).applyQuaternion(tool.quaternion).add(tool.position);
+        bend = .312-.213*beat; lower = .015-.01*beat; gaze = .19;
+
+        break;
+      case 'cards': {
+        const deal = smooth(u/.52) * (1-smooth((u-.61)/.39));
+        left.set(.133,1.199,.349);
+        extra.position.copy(left);
+        right.set(.058-.306*deal,1.23-.207*deal,.35+.224*deal);
+        // Release at the felt. An empty hand comes back to the pack.
+        const slide = smooth((u-.52)/.16);
+        tool.position.set(.058-.306*deal,1.228-.245*deal,.35+.224*deal);
+        if (u > .52) tool.position.set(-.248-.062*slide,.983,.574+.146*slide);
+        tool.rotation.y = -.45*deal*(1-slide);
+        tool.visible = u < .68;
+        bend = .18+.36*deal; shift = -.055-.023*deal; twist = .066+.11*deal;
+        this.pitch = -1.06;
+        break;
+      }
+      case 'horse': {
+        // A hand-keyed stroke down the flank. The near wall of the barrel
+        // is 31 cm out at the ribs, tapering to 28.5 by the withers.
+        const stroke = smooth(u/.65) * (1-smooth((u-.65)/.35));
+        this.horse!.update(dt);
+        // Round the upper facet before drawing straight down the broad ribs.
+        const reach = .457 - .024 * stroke + .027 * (1 - smooth(stroke / .21));
+        right.set(-.168+.182*stroke,1.333-.232*stroke,reach);
+        left.set(.238,1.259,.516);
+        tool.position.copy(right);
+        tool.rotation.z = -.31+.22*stroke;
+        bend = .219+.081*stroke; twist = .115; gaze = .09+.157*stroke;
+        break;
+      }
+    }
+    const reference = surfaces[job];
+    if (reference && this.spot) {
+      // Shift the tool and both grip targets together. Convert the fixed
+      // furniture height once to actor space, including a scaled worker.
+      const dy = this.spot.surfaceHeight / this.h.root.scale.y - reference;
+      left.y += dy;
+      right.y += dy;
+      tool.position.y += dy;
+      if (job === 'cards') extra.position.y += dy;
+      if (!this.dealing) bend -= dy * .94;
+      // Hold the board through the upswing at a low bench.
+      if (job === 'hammer' || job === 'saw') {
+        bend = Math.max(bend, .23 - 2.45 * dy);
+        if (job === 'hammer') lower += .31 * Math.max(0, -.09 - dy);
+        left.z += .46 * Math.min(dy, 0);
+      }
+    }
+    const carry = job === 'crate' ? moving : 0;
+    off[0] += (shift - off[0]) * (1 - carry);
+    off[1] += (-lower - off[1]) * (1 - carry);
+    off[2] += (.026 - off[2]) * (1 - carry);
+    rot[B.hips*3] = bend*.32;
+    rot[B.hips*3+1] = -.28*twist;
+    rot[B.hips*3+2] = Math.sign(shift) * .102 * (1 - carry);
+    if (this.dealing) {
+      rot[B.hips*3] = rot[B.hips*3+1] = rot[B.hips*3+2] = 0;
+    }
+    rot[B.spine*3] = bend * (this.dealing ? .77 : .45);
+    rot[B.spine*3+2] = -.92*shift;
+    rot[B.chest*3] = bend*.23;
+    rot[B.chest*3+1] = twist;
+    rot[B.chest*3+2] = -.51*shift;
+    rot[B.neck*3+1] = .34*twist;
+    rot[B.head*3+1] = job==='paper' ? -.14*wave : twist*.21;
+    rot[B.head*3] = gaze - bend*.47;
+  }
+
+  solve() {
+    const { root, rig } = this.h;
+    rig.bones[B.chest].updateWorldMatrix(true,false);
+    root.getWorldQuaternion(rootQ);
+    if (this.draw > 0) {
+      // At full draw the cigar follows the lips even during a glance.
+      const lips = rig.bones[B.head].localToWorld(wrist.set(0,.045,.11));
+      root.worldToLocal(lips).add(offset.set(0,0,.061).applyQuaternion(this.tool.quaternion));
+      this.right.lerp(lips, this.draw);
+      this.tool.position.copy(this.right);
+    }
+    this.hand(false, this.right);
+    this.hand(true, this.left);
+  }
+
+  private hand(left: boolean, grip: Vector3) {
+    const h = this.h, b = h.rig.bones, arm = left ? B.armL : B.armR;
+    const socket = left ? h.sockets.handL : h.sockets.handR;
+    const sign = left ? -1 : 1;
+    const pitch = left && this.job==='smoke' ? -1.07 : this.pitch;
+    q.setFromEuler(angles.set(pitch,sign*this.yaw,sign*this.roll,'YXZ'));
+    offset.copy(socket.position).applyQuaternion(q);
+    wrist.copy(grip).sub(offset).applyMatrix4(h.root.matrixWorld);
+    q.premultiply(rootQ);
+    solveLimb(b[B.chest], b[arm], b[arm+1], b[arm+2], wrist, left?leftPole:rightPole, q, 1);
+  }
+}

@@ -303,7 +303,10 @@ export class Duels implements System {
   /** The challenger's revolver, in the hand at last. */
   private arm(): void {
     const pl = this.g.player;
-    if (!this.gun) this.gun = buildWeapon('revolvers');
+    if (!this.gun) {
+      this.gun = buildWeapon('revolvers');
+      this.gun.mesh.userData.kept = true; // holstered between duels
+    }
     this.gun.mesh.traverse((o) => (o.layers.mask = pl.human.mesh.layers.mask));
     pl.human.sockets.handR.add(this.gun.mesh);
     pl.anim.weapon = this.gun;

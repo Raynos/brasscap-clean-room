@@ -270,8 +270,8 @@
       g.state.damage = (k, ...r) => {
         if (k < g.state.hp - 1) return hurt(k, ...r);
         Q.deaths++;
-        g.state.hp = g.state.maxHp;
-        last = g.state.hp;
+        // (`state.hp` can only be read: written to, it says nothing and does nothing)
+        g.state.save.hp = last = g.state.maxHp;
         return hurt(1, ...r);
       };
     }

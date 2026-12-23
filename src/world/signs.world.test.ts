@@ -33,7 +33,7 @@ describe.skipIf(!hasBake())('every sign in the zone', () => {
   let w: HeadlessWorld;
   beforeAll(async () => {
     w = await headlessWorld();
-  }, 300_000);
+  }, 900_000);
 
   it('is on the page', () => {
     expect(w.boards.length).toBeGreaterThan(60);

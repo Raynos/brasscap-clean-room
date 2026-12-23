@@ -20,6 +20,17 @@ describe('panel glyphs', () => {
   });
 });
 
+it('sets all daily jobs as illustrated notices and preserves other board messages', () => {
+  for (const p of POSTER_POOL) {
+    const bill = dailyNotice(`TODAY: ${p.text} 2/${p.need}. $45.`);
+    expect(bill).toContain(`2 of ${p.need}`);
+    expect(bill).toContain('$45');
+    expect(bill).toContain('<svg');
+    expect(bill).not.toContain('TODAY');
+  }
+  expect(dailyNotice('Fresh paper tomorrow.')).toBeNull();
+});
+
 describe('buildMarks', () => {
   it('names discovered and known places, and shops in a known town; the rest are "?"', () => {
     const marks = buildMarks(['perdition']);
@@ -43,3 +54,5 @@ describe('esc', () => {
     expect(esc(`<b a="1">Fitch's & co</b>`)).toBe('&lt;b a=&quot;1&quot;&gt;Fitch&#39;s &amp; co&lt;/b&gt;');
   });
 });
+import { POSTER_POOL } from '../game/rpg/daily-logic';
+import { dailyNotice } from './notices';

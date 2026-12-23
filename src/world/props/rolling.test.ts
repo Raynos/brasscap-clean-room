@@ -1,0 +1,139 @@
+import { expect, it } from 'vitest';
+import * as THREE from 'three';
+import { buildBoxcar, buildCaboose, buildCoach, buildFlatcar, buildLoco, buildTender } from './rolling';
+import { silhouette } from './rolling-view';
+import { Suspension } from './rolling-motion';
+import type { Game } from '../../game/game';
+import type { Vehicle } from '../../game/train';
+
+it('keeps the roof and both doors clear, with nine places inside the rear lens', () => {
+  const model = buildCoach(), interior = model.coach!;
+  expect(model.decks[0]).toMatchObject({ minX: -0.8, maxX: 0.8 });
+  expect(model.decks[0].y).toBeCloseTo(4.01);
+  expect(model.mesh.geometry.boundingBox!.max.y).toBeLessThanOrEqual(4.011);
+  expect(interior.seats).toHaveLength(9);
+  expect(interior.cuffs).toHaveLength(9);
+  const camera = new THREE.PerspectiveCamera(79, 402 / 874, 0.12, 15);
+  camera.position.set(0, 2.59, -5.55);
+  camera.lookAt(0, 2.05, 0);
+  camera.updateMatrixWorld();
+  for (const seat of interior.seats) {
+    const head = new THREE.Vector3(seat.x, seat.y + 0.8, seat.z);
+    const ray = new THREE.Raycaster(camera.position, head.clone().sub(camera.position).normalize(), 0, head.distanceTo(camera.position));
+    expect(ray.intersectObject(model.mesh, false)).toHaveLength(0);
+    const ndc = head.project(camera);
+    expect(Math.max(Math.abs(ndc.x), Math.abs(ndc.y))).toBeLessThan(1);
+  }
+  const ray = new THREE.Raycaster(new THREE.Vector3(0, 2.59, -6), new THREE.Vector3(0, 0, 1), 0, 12);
+  expect(ray.intersectObject(model.mesh, false)).toHaveLength(0);
+  for (let i = 0; i < 8; i++) {
+    ray.set(new THREE.Vector3(-2, 2.4, (i - 3.5) * 1.24), new THREE.Vector3(1, 0, 0));
+    expect(ray.intersectObject(model.mesh, false)).toHaveLength(0);
+  }
+  for (const state of ['bound', 'empty', 'free'] as const) {
+    interior.setState(state);
+    expect(interior.chain.visible).toBe(state !== 'free');
+    expect(interior.chain.children[1].visible).toBe(state === 'empty');
+  }
+  interior.swing(1, 12.8);
+  expect(interior.lamps.every(lamp => lamp.name && lamp.rotation.z !== 0)).toBe(true);
+});
+
+it('fits the simulated phone including a moving shadow pass and both cuff sets in memory', () => {
+  const cars = [buildLoco(), buildTender(), buildBoxcar(), buildFlatcar(), buildCoach(), buildBoxcar(0x8a6a30, 2), buildFlatcar(2), buildCaboose()];
+  let near = 18, draws = 1, far = 0, bytes = 1324; // headlamp beam
+  function measure(g: THREE.BufferGeometry) {
+    bytes += g.index!.array.byteLength;
+    for (const attr of Object.values(g.attributes)) bytes += attr.array.byteLength;
+  }
+  cars.forEach((car, i) => {
+    car.mesh.traverse(o => { if (o instanceof THREE.Mesh) measure(o.geometry); });
+    car.mesh.traverseVisible(o => {
+      if (o instanceof THREE.Mesh) {
+        near += o.geometry.index!.count / 3;
+        draws++;
+      }
+    });
+    const proxy = silhouette(car.kind, car.length, i).geometry();
+    far += proxy.index!.count / 3;
+    measure(proxy);
+  });
+  expect(near + far).toBeLessThanOrEqual(45000);
+  expect(draws + 1).toBeLessThanOrEqual(14);
+  expect(far * 2 + 18).toBeLessThanOrEqual(8000);
+  expect(bytes).toBeLessThan(5000000);
+});
+
+it('keeps the quartered rods on their crank pins and the crossheads on their guides', () => {
+  const loco = buildLoco(), gear = loco.mesh.getObjectByName('Running gear')!;
+  const r = loco.drivers[0].r;
+  for (let i = 0; i < 32; i++) {
+    const a = i * Math.PI / 16, y = Math.cos(a) * loco.crank, z = Math.sin(a) * loco.crank;
+    for (const d of loco.drivers) d.mesh.rotation.x = a;
+    loco.rods[0].position.set(0.93, r + y, 0.25 + z);
+    loco.rods[1].position.set(-0.93, r - z, 0.25 + y);
+    loco.gear!();
+    for (let side = 0; side < 2; side++) {
+      const pin = loco.rods[side].position;
+      const arm = gear.children[2 * side], piston = gear.children[2 * side + 1];
+      expect(arm.position.y).toBeCloseTo(pin.y);
+      expect(arm.position.z).toBeCloseTo(pin.z + 1.9);
+      expect(piston.position.y).toBeCloseTo(0.86);
+      const end = new THREE.Vector3(0, 0, 0.967).applyMatrix4(arm.matrix);
+      expect(end.y).toBeCloseTo(piston.position.y);
+      expect(end.z).toBeCloseTo(piston.position.z);
+    }
+  }
+});
+
+it('takes up slack and turns the trucks without accumulating errors in the wheel webs', () => {
+  const car = buildBoxcar();
+  const pos = car.mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+  const rest = pos.array.slice();
+  const sample = (i: number) => new THREE.Vector3().fromBufferAttribute(pos, i);
+  car.running(0.023, 0);
+  const bar = pos.updateRanges[0].start / 3;
+  expect(Math.abs(pos.getZ(bar) - rest[bar * 3 + 2])).toBeCloseTo(0.023);
+  const web = pos.updateRanges[2].start / 3;
+  const a = sample(web), r = 0.42, z = -car.length / 2 + 2 - 0.82;
+  car.running(-0.023, r * Math.PI / 2);
+  const b = sample(web);
+  expect(b.y - r).toBeCloseTo(z - a.z);
+  expect(b.z - z).toBeCloseTo(a.y - r);
+  car.running(0, 0);
+  expect(pos.array.every((value, i) => Math.abs(value - rest[i]) < 1e-6)).toBe(true);
+});
+
+it('passes brake load down the train and throws sparks at the rails only while slowing', () => {
+  const cars = [buildLoco(), buildTender(), buildCoach()].map((model, i) => ({
+    model, off: i * 10, rear: -5, front: 5, node: new THREE.Group(), pos: new THREE.Vector3(), yaw: 0.002, pyaw: 0,
+  })) as unknown as Vehicle[];
+  const hits: THREE.Vector3[] = [];
+  const g = {
+    train: { speed: 12, toWorld: (_v: Vehicle, p: THREE.Vector3) => p },
+    vfx: { sparks: (at: THREE.Vector3) => hits.push(at.clone()), star() {} },
+  } as unknown as Game;
+  const springs = new Suspension(cars);
+  const step = () => springs.update(g, 1 / 60, false);
+  step();
+  expect(hits).toHaveLength(0);
+  g.train.speed -= 2.6 / 60;
+  step();
+  expect(hits.map(p => p.x)).toEqual([-0.746, 0.746]);
+  expect(hits[0].y).toBeLessThan(0.1);
+  expect(Math.abs(cars[0].model.mesh.position.z)).toBeGreaterThan(Math.abs(cars[2].model.mesh.position.z));
+  for (let i = 0; i < 60; i++) step();
+  expect(hits).toHaveLength(2);
+  // Bend lean must dominate the periodic sway in either direction.
+  expect(cars[2].model.mesh.rotation.z).toBeGreaterThan(0);
+  for (const car of cars) car.yaw *= -1;
+  for (let i = 0; i < 60; i++) step();
+  expect(cars[2].model.mesh.rotation.z).toBeLessThan(0);
+  expect(cars[2].node.rotation.z).toBe(0);
+  expect(cars[2].node.position.length()).toBe(0);
+  g.train.speed = 0;
+  for (let i = 0; i < 180; i++) step();
+  expect(hits).toHaveLength(2);
+  expect(cars[2].model.mesh.rotation.z).toBeCloseTo(0, 5);
+  expect(cars[2].model.mesh.position.length()).toBeCloseTo(0, 5);
+});

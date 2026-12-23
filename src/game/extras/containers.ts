@@ -1,12 +1,13 @@
 // Chests, saddlebags, strongboxes and caches: open once per save (the
 // `box:<id>` flag holds the play-second it was opened, so a row with
 // `refill` can fill again). Loot rolls the container's table at the player's
-// level (kept within its band) and bursts out through game.pickups.drop.
+// level (kept within its band). Only refilling boxes leave loot on the ground.
 // Strongboxes are locked: a blast beside one pops it.
 import * as THREE from 'three';
 import { bus } from '../../core/events';
 import { BLAST_OPEN_RADIUS, CONTAINER_KINDS, CONTAINERS, containerFlag, containerTable, type ContainerDef, type ContainerKind } from '../data/containers';
 import type { Game } from '../game';
+import { grantLoot } from '../payout';
 import { rollLoot } from '../rules/loot-roll';
 import { cacheModel, chestModel, saddlebagModel, strongboxModel } from './art';
 import { Batch } from './batch';
@@ -115,11 +116,12 @@ export class Containers {
     if (!b || !b.closed || !this.available(b.def)) return false;
     const g = this.g;
     const st = g.state;
-    st.setFlag(containerFlag(id), Math.round(st.save.playSeconds));
-    this.setClosed(b, false);
     const drops = rollLoot(containerTable(b.def), lootLevel(b.def.band, st.level), mathRandom);
     _p.copy(b.pos).setY(b.pos.y + 0.5);
-    g.pickups.drop(_p, drops);
+    if ((b.def.refill ?? 0) > 0) g.pickups.drop(_p, drops);
+    else grantLoot(g, _p, drops);
+    st.setFlag(containerFlag(id), Math.round(st.save.playSeconds));
+    this.setClosed(b, false);
     g.vfx.glitter(_p, 30);
     g.vfx.dust(b.pos, 0.8);
     g.sound.cue(b.def.kind === 'cache' ? 'pick_clink' : 'chest_open', b.pos);
