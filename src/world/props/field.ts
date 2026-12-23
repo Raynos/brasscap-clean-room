@@ -12,12 +12,13 @@
 // (static, a mesh to a big square), and a soft shade laid on the ground under each piece near by,
 // because nothing seats a thing like the dark under it and the phone works out no occlusion.
 import * as THREE from 'three';
-import type { Dresser } from '../dress';
+import type { Dresser, SignStyle } from '../dress';
 import { makeLit } from '../../render/lit';
 import { LAYER_SHADOW_FAR, LAYER_SHADOW_NEAR, castsFarOnly, castsStatic } from '../../render/shadows';
 import { inRock, mesaHidden, rockSeen, storey } from '../cull-logic';
 import { smallBase } from '../small';
 import { PIECES, levelOf, packsLoaded, type PieceDef } from './packs';
+import { DENSE, PrintPage } from './prints';
 
 export interface Quality {
   /** Level reach against the phone's. */
@@ -37,6 +38,8 @@ export interface PlaceOpts {
   tint?: number | readonly [number, number, number];
   /** Place its colliders too (the default). */
   solid?: boolean;
+  /** What is lettered where the piece leaves room for it: a print's name (bills.ts), or a painted board. */
+  print?: string | ({ text: string } & SignStyle);
   /** No shade under it (it hangs, or stands on something that has one). */
   bare?: boolean;
 }
@@ -150,6 +153,7 @@ const _p = new THREE.Vector3();
 const _s = new THREE.Vector3();
 const _up = new THREE.Vector3(0, 1, 0);
 const _d = new THREE.Vector3();
+const _m2 = new THREE.Matrix4();
 
 export class PackField {
   readonly placed: Placed[] = [];
@@ -178,7 +182,12 @@ export class PackField {
   /** Not all of it could be written at the last look, or it was made before the view was known: look again. */
   private owing = false;
 
-  constructor(private d: Dresser) {}
+  /** Everything lettered, on one page and in one draw. */
+  readonly prints = new PrintPage();
+
+  constructor(private d: Dresser) {
+    this.prints.setDensity(smallBase.per > 500 ? DENSE.desktop : DENSE.phone);
+  }
 
   /** The packs' shapes are here: what stands in the field will be seen. */
   get ready(): boolean {
@@ -229,6 +238,14 @@ export class PackField {
       n: 0,
     };
     this.placed.push(p);
+    for (const q of def.prints ?? []) {
+      const [x, y] = [_d.fromArray(q.x), _p.fromArray(q.y)];
+      _m2.makeBasis(x, y, _s.crossVectors(x, y)).setPosition(q.p[0]!, q.p[1]!, q.p[2]!).premultiply(mm);
+      const what = q.n === '*' ? o.print : q.n;
+      if (!what) continue;
+      if (typeof what === 'string') this.prints.print(_m2, what, q.w, q.tone ?? 0.8, this.placed.length - 1);
+      else this.prints.hung(_m2, what.text, q.w, q.h ?? q.w / 2, what);
+    }
     for (const l of def.lamps ?? []) {
       const at = new THREE.Vector3(l.p[0], l.p[1], l.p[2]).applyMatrix4(mm);
       this.d.lamps.push({ pos: at, color: l.color, radius: l.radius, flicker: l.flicker ?? 0.06, intensity: l.intensity });
@@ -237,9 +254,17 @@ export class PackField {
     return p;
   }
 
+  /** Pin a print to a wall or a post: facing `yaw`, hung a little crooked by `tilt`. */
+  pin(name: string, x: number, y: number, z: number, yaw: number, w: number, tilt = 0, tone = 0.8): void {
+    _m2.makeRotationZ(tilt).premultiply(_m.makeRotationY(yaw)).setPosition(x, y, z);
+    this.prints.print(_m2, name, w, tone);
+  }
+
   /** Make the meshes. Without the packs' shapes (most tests) there is nothing to draw, and nothing is made. */
   build(): THREE.Group {
     this.group.name = 'packs';
+    const page = this.prints.build();
+    if (page) this.group.add(page);
     if (!packsLoaded() || !this.placed.length) return this.group;
     this.q = smallBase.per > 500 ? DESKTOP : PHONE;
     this.cast();
@@ -560,6 +585,7 @@ export class PackField {
     this.stat.tris = n / 3;
     this.stat.squeeze = k;
     this.layShades(cam);
+    this.prints.show((o) => this.placed[o]!.lod >= 0 && this.placed[o]!.lod < 2);
   }
 
   private drop(p: Placed): void {
