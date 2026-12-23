@@ -57,8 +57,7 @@ It flies through rock (`mob.ts`, Beasts).
 - Garbage: the goal of 50 KB a frame is not reached.
 - Set-back: tried at one rim only (the Needles), 8 falls, never with the mare.
 - A thin post between the lens and him keeps its lowest half metre.
-- Halt: the back stair's hand rails are not solid. View -2.21, where the coat
-  touched the picture's edge, is not looked at again yet.
+- Halt: the back stair's hand rails are not solid.
 - `unstuck.world.test.ts`, "every cage", failed once on a busy machine. Cause
   not found.
 - `?aim=third` has no reload on the body.
