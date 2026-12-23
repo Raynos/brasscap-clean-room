@@ -3,7 +3,7 @@
 // quests are played through the real quest log: each giver, each talk step and
 // each hand-in spoken to once, and what is said in between by heard.ts, the
 // scenes, the opening, the chase and the bosses.
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { bus } from '../core/events';
 import { getNpc, NPCS } from '../game/data';
@@ -36,6 +36,9 @@ const BOSSES: Record<string, string[]> = {
 
 /** The moments the Queen's fight calls out for somebody to speak at. */
 const QUEEN_KEYS = [...src('../game/queen.ts').matchAll(/emit\('script', \{ key: '(queen:\w+)' \}\)/g)].map((m) => m[1]!);
+/** And Crowe's, from his room. (Until crowe-room.ts is on this branch, the key it was agreed to call out; once it is, what it really does.) */
+const ROOM = '../game/crowe-room.ts';
+const CROWE_KEYS = existsSync(new URL(ROOM, import.meta.url)) ? [...src(ROOM).matchAll(/emit\('script', \{ key: '(crowe:\w+)' \}\)/g)].map((m) => m[1]!) : ['crowe:posts'];
 
 class Story13 {
   readonly said: { at: string; id: string }[] = [];
@@ -79,6 +82,7 @@ class Story13 {
     if (o.type === 'kill') {
       const id = [o.enemy].flat()[0]!;
       if (id === 'boss_silver_queen') for (const key of QUEEN_KEYS) bus.emit('script', { key });
+      if (id === 'boss_crowe') for (const key of CROWE_KEYS) bus.emit('script', { key });
       this.hear(BOSSES[id] ?? []);
       const p = (o.where ? poi(o.where) : { x: 0, y: 0, z: 0 });
       if (o.region) bus.emit('region:entered', { regionId: o.region });

@@ -35,6 +35,8 @@ export const HEARD: readonly Heard[] = [
   { on: 'use:section_crew_tags', say: ['11.10'], wait: 0.6 },
   // Crowe, down the last of the ladders, and when his armour is a wreck
   { on: 'mq12.6', say: ['12.30', '12.31'], wait: 2.5 },
+  // (his plate shut for the first time in a fight, and the lamps out: crowe-room.ts)
+  { on: 'script:crowe:posts', say: ['12.36'], wait: 0.6 },
   { on: 'mq12.8', say: ['12.35'], wait: 1 },
   // the platform at Underhalt (13.01 to 13.03 follow straight on from 12.52)
   { on: 'mq13.1', say: ['13.04'], wait: 1 },
