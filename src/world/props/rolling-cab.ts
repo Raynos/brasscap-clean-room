@@ -4,7 +4,7 @@ import { CORD } from '../../story/sets/marks';
 import { movingParts } from './rolling-batch';
 import { ironLoop } from './rolling-coach';
 
-const brass = 0xd59b48, copper = 0x98492d, red = 0xba3824, iron = 0x322d2e;
+const brass = 0xb29353, copper = 0x66513a, red = 0xb12418, iron = 0x19191c;
 const sides = [-1, 1];
 
 function dial(m: MeshBuilder, x: number, y: number, angle: number) {
@@ -21,15 +21,24 @@ function dial(m: MeshBuilder, x: number, y: number, angle: number) {
 }
 
 /** The close-up set has its own moving prop and fire. This insert comes
- * out for that shot. Its grip shares the set's mark in locomotive space. */
+ * out for that shot. The running cord hangs 15 cm inboard of the pulled grip. */
 export function cabInterior(material: THREE.Material) {
   const m = new MeshBuilder();
   m.poly([[-1.48, 3.51, -0.8], [-0.9, 3.84, -0.8], [0, 3.93, -0.8], [0.9, 3.84, -0.8], [1.48, 3.51, -0.8]], 0x42241c, 0, 0, true);
-  m.box(0, 2.48, -0.837, 2, 1.83, 0.145, 0x252628, 0.38);
-  m.box(0, 2.101, -0.927, 1.37, 1.042, 0.101, 0x493837, 0.43);
+  m.box(0, 2.14, -0.837, 2.12, 1.17, 0.145, iron, 0.33);
+  // The steam-space arch meets the plate at its spring line.
+  for (let i = 0; i < 16; i++) {
+    const a = Math.PI * i / 16, b = Math.PI * (i + 1) / 16;
+    const x = 1.06 * Math.cos(a), y = 2.725 + 0.793 * Math.sin(a);
+    const x1 = 1.06 * Math.cos(b), y1 = 2.725 + 0.793 * Math.sin(b);
+    m.poly([[0, 2.725, -0.91], [x, y, -0.91], [x1, y1, -0.91]], iron, 0.31, 0, true);
+    m.rod([x, y, -0.91], [x1, y1, -0.91], 0.047, 0.047, 5, 0x48413c, 0.63);
+    m.box(x * 0.919, 2.725 + (y - 2.725) * 0.9, -0.937, 0.034, 0.034, 0.052, 0x59504a, 0.54);
+  }
+  m.box(0, 2.101, -0.927, 1.37, 1.042, 0.101, 0x282729, 0.43);
   m.box(0, 1.995, -0.984, 0.85, 0.68, 0.09, iron, 0.38);
-  m.box(0, 2, -1.033, 0.655, 0.454, 0.033, [4.9, 1.35, 0.17]);
-  m.box(0, 1.921, -1.055, 0.558, 0.182, 0.021, [7, 3.22, 0.34]);
+  m.box(0, 2, -1.033, 0.655, 0.454, 0.033, [2.05, 0.55, 0.12]);
+  m.box(0, 1.921, -1.055, 0.558, 0.182, 0.021, [4, 1.84, 0.25]);
   for (let i = -2; i <= 2; i++) {
     m.box(i * 0.121, 1.99, -1.077, 0.033, 0.49, 0.042, iron, 0.36);
     m.box(i * 0.175, 2.295, -1.036, 0.033, 0.032, 0.024, brass, 0.55);
@@ -56,7 +65,8 @@ export function cabInterior(material: THREE.Material) {
   m.rod([-0.79, 3.335, -1], [0.79, 3.335, -1], 0.04, 0.04, 6, copper, 0.6);
   m.rod([0.48, 1.65, -1], [0.54, 2.31, -1.397], 0.027, 0.027, 5, brass, 0.54);
   m.blob(0.54, 2.32, -1.397, 0.065, 0.074, 0.065, 7, 3, 0x55251b, 0.24);
-  const { x, y, z } = CORD;
+  const { y, z } = CORD;
+  const x = CORD.x + 0.15;
   m.cyl(x, y - 0.347, 3.816, z, 0.014, 0.014, 6, 0xc38a47);
   m.cyl(x, y - 0.39, y - 0.239, z, 0.047, 0.024, 6, brass, 0.65);
   m.cyl(x, 3.68, 3.811, z, 0.054, 0.072, 6, brass, 0.63);

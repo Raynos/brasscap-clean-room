@@ -225,17 +225,18 @@ export function buildLoco(): VehicleModel {
   coupler(m, 5.5, 1);
   // flag staffs
   for (const sx of [-1, 1]) m.rod([sx * 1.2, 1.1, 5.4], [sx * 1.2, 1.9, 5.4], 0.02, 0.02, 4, BRASS, 0.55);
-  // ---- cab: timber, red and gold, open at the back
+  // ---- cab: pine green and dark oak, open at the back
+  const cabPaint = 0x1b322b;
   const CZ0 = -2.75;
   const CZ1 = -0.7;
   const cw = 2.86;
   for (const sx of [-1, 1]) {
     // side wall with a window let in
-    m.box((sx * cw) / 2, 1.9, (CZ0 + CZ1) / 2, 0.08, 0.9, CZ1 - CZ0, RED, 0.25);
-    m.box((sx * cw) / 2, 3.42, (CZ0 + CZ1) / 2, 0.08, 0.36, CZ1 - CZ0, RED, 0.25);
-    m.box((sx * cw) / 2, 2.8, CZ0 + 0.16, 0.08, 0.9, 0.32, RED, 0.25);
-    m.box((sx * cw) / 2, 2.8, CZ1 - 0.16, 0.08, 0.9, 0.32, RED, 0.25);
-    m.box((sx * cw) / 2, 2.8, (CZ0 + CZ1) / 2, 0.08, 0.9, 0.1, RED_DK, 0.25);
+    m.box((sx * cw) / 2, 1.9, (CZ0 + CZ1) / 2, 0.08, 0.9, CZ1 - CZ0, cabPaint, 0.18);
+    m.box((sx * cw) / 2, 3.42, (CZ0 + CZ1) / 2, 0.08, 0.36, CZ1 - CZ0, cabPaint, 0.18);
+    m.box((sx * cw) / 2, 2.8, CZ0 + 0.16, 0.08, 0.9, 0.32, cabPaint, 0.18);
+    m.box((sx * cw) / 2, 2.8, CZ1 - 0.16, 0.08, 0.9, 0.32, cabPaint, 0.18);
+    m.box((sx * cw) / 2, 2.8, (CZ0 + CZ1) / 2, 0.08, 0.9, 0.1, 0x372b21, 0.25);
     m.box(sx * (cw / 2 + 0.03), 2.33, (CZ0 + CZ1) / 2, 0.05, 0.07, CZ1 - CZ0 - 0.2, BRASS, 0.55);
     m.box(sx * (cw / 2 + 0.03), 3.27, (CZ0 + CZ1) / 2, 0.05, 0.05, CZ1 - CZ0 - 0.2, BRASS, 0.55);
     m.box(sx * (cw / 2 + 0.035), 1.9, (CZ0 + CZ1) / 2, 0.03, 0.42, 1.2, BRASS, 0.55);
@@ -244,12 +245,13 @@ export function buildLoco(): VehicleModel {
     m.box(sx * 1.25, 0.95, CZ0 + 0.3, 0.4, 0.05, 0.5, IRON, 0.2);
   }
   // front wall round the firebox with two spectacle windows
-  m.box(0, 3.3, CZ1, cw, 0.6, 0.08, RED, 0.25);
+  m.box(0, 3.3, CZ1, cw, 0.6, 0.08, cabPaint, 0.18);
   for (const sx of [-1, 1]) {
-    m.box(sx * 1.2, 2.4, CZ1, 0.46, 1.9, 0.08, RED, 0.25);
+    m.box(sx * 1.2, 2.4, CZ1, 0.46, 1.9, 0.08, cabPaint, 0.18);
     m.box(sx * 1.2, 2.86, CZ1 + 0.05, 0.3, 0.5, 0.03, GLASS_LIT, 0);
   }
-  m.box(0, 1.5, (CZ0 + CZ1) / 2, cw, 0.1, CZ1 - CZ0, TIMBER, 0);
+  m.box(0, 1.474, (CZ0 + CZ1) / 2, cw, 0.048, CZ1 - CZ0, 0x211d21);
+  for (let i = -5; i <= 5; i++) m.box(i * 0.256, 1.523, (CZ0 + CZ1) / 2, 0.248, 0.054, CZ1 - CZ0, shade(0x493a34, 0.66 + hash1(i + 11) * 0.53));
   // roof: three planes with an overhang, a ventilator on top
   const rz0 = CZ0 - 0.55;
   const rz1 = CZ1 + 0.25;
