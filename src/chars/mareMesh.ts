@@ -32,6 +32,7 @@ export const S = {
   hrc: 25,
   hrp: 26,
   rein: 27,
+  bight: 28,
 };
 type Point = [number, number, number];
 // centre, half width, depth ahead and behind, bone(s), pigment, section tilt
@@ -47,12 +48,12 @@ export function mareMesh(spec: SteedSpec, level: 0 | 1 | 2, stirrup: Point): Mes
   const near = level === 0,
     far = level === 2;
   const bay = spec.bay;
-  const coat = bay ? 0x89402a : spec.col;
+  const coat = bay ? 0x69321e : spec.col;
   const base = shade(coat, 0.64),
-    light = shade(coat, 1.17);
-  const black = bay ? 0x292025 : spec.points;
+    light = shade(coat, bay ? 1 : 1.17);
+  const black = bay ? 0x1d1718 : spec.points;
   const hair = bay ? 0x201a20 : spec.mane;
-  const grey = bay ? 0x554443 : spec.muzzle;
+  const grey = bay ? 0x4c403d : spec.muzzle;
   const leather = bay ? 0x783b25 : (spec.tack?.leather ?? shadow);
   const welt = shade(leather, 1.65),
     dark = shade(leather, 0.5);
@@ -68,7 +69,8 @@ export function mareMesh(spec: SteedSpec, level: 0 | 1 | 2, stirrup: Point): Mes
           v = Math.sin(t);
         const dx = w * Math.sign(u) * Math.abs(u) ** square;
         const d = (v > 0 ? a : b) * Math.sign(v) * Math.abs(v) ** square;
-        const value = 1 + 0.13 * v + 0.055 * Math.cos(t * 3);
+        const dorsal = bay && angle > 1 && y > 1 ? Math.max(0, v) ** 3 : 0;
+        const value = 1 + 0.08 * v + 0.035 * Math.cos(t * 3) - 0.49 * dorsal;
         m.vert(x + dx, y + d * Math.sin(angle), z + d * Math.cos(angle), shade(c, value), gloss, bone);
       }
     }
@@ -86,9 +88,34 @@ export function mareMesh(spec: SteedSpec, level: 0 | 1 | 2, stirrup: Point): Mes
   const rib: Skin = [S.body, S.chest, 0.48];
   const chest = S.chest,
     hip = S.body;
+  // Subdivide the broad planes with a cubic midpoint, preserving landmarks.
+  // Only split the fleshy part of the leg, never the hard edge of a shoe.
+  function round(rows: Section[], limit = rows.length): Section[] {
+    if (!near) return rows;
+    const out: Section[] = [];
+    for (let i = 0; i < rows.length; i++) {
+      const a = rows[i],
+        b = rows[i + 1];
+      out.push(a);
+      if (!b || i >= limit) continue;
+      const prev = rows[i - 1] ?? a,
+        next = rows[i + 2] ?? b;
+      const mid = (j: 0 | 1 | 2 | 3 | 4 | 5) => (9 * (a[j] + b[j]) - prev[j] - next[j]) / 16;
+      const A = a[6],
+        B = b[6];
+      const bone: Skin =
+        typeof A === 'number' && typeof B === 'number'
+          ? [A, B, 0.5]
+          : typeof A !== 'number' && typeof B !== 'number' && A[0] === B[0] && A[1] === B[1]
+            ? [A[0], A[1], (A[2] + B[2]) * 0.5]
+            : A;
+      out.push([mid(0), mid(1), mid(2), mid(3), mid(4), mid(5), bone, mixCol(a[7], b[7], 0.5)]);
+    }
+    return out;
+  }
   // Croup, loin, dip under the tree, withers, point of shoulder, brisket.
   form(
-    [
+    round([
       [0, 1.21, -0.856, 0.1, 0.105, 0.12, hip, base],
       [0, 1.21, -0.81, 0.229, 0.197, 0.212, hip, coat],
       [0, 1.21, -0.71, 0.321, 0.274, 0.27, hip, light],
@@ -104,8 +131,8 @@ export function mareMesh(spec: SteedSpec, level: 0 | 1 | 2, stirrup: Point): Mes
       [0, 1.17, 0.704, 0.251, 0.28, 0.255, chest, coat],
       [0, 1.174, 0.78, 0.175, 0.19, 0.205, chest, coat],
       [0, 1.18, 0.813, 0.076, 0.094, 0.115, chest, base],
-    ],
-    near ? 24 : far ? 6 : 14,
+    ]),
+    near ? 32 : far ? 6 : 14,
     Math.PI / 2,
     0.105,
   );
@@ -141,7 +168,7 @@ export function mareMesh(spec: SteedSpec, level: 0 | 1 | 2, stirrup: Point): Mes
         x = 0.215;
       const knee: Skin = [u, l, 0.55],
         hock: Skin = [l, cannon, 0.52];
-      const fade = mixCol(coat, black, 0.7);
+      const fade = mixCol(coat, black, 0.86);
       m.push().scale(sx, 1, 1);
       const upper: Section[] = front
         ? [
@@ -184,7 +211,7 @@ export function mareMesh(spec: SteedSpec, level: 0 | 1 | 2, stirrup: Point): Mes
         [x, 0.018, z + 0.044, 0.067, 0.078, 0.061, p, hoof],
         [x, 0, z + 0.045, 0.068, 0.082, 0.062, p, shade(hoof, 0.55)],
       ];
-      form(far ? leg.filter((_, i) => [1, 3, 5, 7, 9, 11, 13, 15, 17, 20].includes(i)) : leg, near ? 14 : far ? 4 : 8);
+      form(far ? leg.filter((_, i) => [1, 3, 5, 7, 9, 11, 13, 15, 17, 20].includes(i)) : round(leg, 7), near ? 20 : far ? 4 : 8);
       m.pop();
     }
   // The long axis of the face runs down from the poll. Keep enough width
@@ -199,8 +226,8 @@ export function mareMesh(spec: SteedSpec, level: 0 | 1 | 2, stirrup: Point): Mes
       [0, 0, 0.006, 0.111, 0.057, 0.155, H, coat],
       [0, 0, 0.085, 0.128, 0.071, 0.206, H, coat],
       [0, 0, 0.165, 0.128, 0.078, 0.222, H, light],
-      [0, 0, 0.216, 0.114, 0.074, 0.193, H, coat],
-      [0, 0, 0.284, 0.092, 0.066, 0.132, H, coat],
+      [0, 0, 0.216, 0.119, 0.074, 0.202, H, coat],
+      [0, 0, 0.284, 0.099, 0.066, 0.156, H, coat],
       [0, 0, 0.35, 0.079, 0.06, 0.097, H, light],
       [0, 0, 0.42, 0.074, 0.056, 0.084, H, coat],
       [0, 0, 0.476, 0.081, 0.054, 0.077, H, mixCol(coat, grey, 0.64)],
@@ -244,16 +271,17 @@ export function mareMesh(spec: SteedSpec, level: 0 | 1 | 2, stirrup: Point): Mes
   for (const sx of [-1, 1]) {
     m.push().scale(sx, 1, 1);
     if (!far) {
-      m.blob(0.12, 0.016, 0.177, 0.018, 0.028, 0.037, near ? 12 : 6, near ? 6 : 3, shadow, 0.12, H);
-      m.blob(0.134, 0.019, 0.177, 0.009, 0.019, 0.024, near ? 12 : 5, near ? 6 : 3, 0x512817, 0.46, H);
+      m.push().translate(-0.002, -0.015, -0.002);
+      m.blob(0.12, 0.016, 0.177, 0.018, 0.021, 0.034, near ? 12 : 6, near ? 6 : 3, shadow, 0.12, H);
+      m.blob(0.134, 0.019, 0.177, 0.009, 0.014, 0.022, near ? 12 : 5, near ? 6 : 3, 0x542e18, 0.38, H);
       if (near) {
         m.blob(0.142, 0.021, 0.177, 0.004, 0.009, 0.016, 10, 4, 0x110d11, 0.46, H);
-        m.blob(0.145, 0.029, 0.17, 0.003, 0.0045, 0.005, 6, 3, 0xffecd5, 0.45, H);
+        m.blob(0.145, 0.026, 0.171, 0.002, 0.0028, 0.0034, 6, 3, 0xffecd5, 0.45, H);
         cord(
           [
             [0.122, 0.008, 0.144],
             [0.134, 0.034, 0.156],
-            [0.132, 0.04, 0.177],
+            [0.136, 0.035, 0.177],
             [0.123, 0.033, 0.202],
             [0.108, 0.01, 0.221],
           ],
@@ -261,11 +289,12 @@ export function mareMesh(spec: SteedSpec, level: 0 | 1 | 2, stirrup: Point): Mes
           base,
           H,
         );
-        m.blob(0.103, 0.038, 0.153, 0.024, 0.021, 0.044, 10, 4, coat, 0.09, H);
+        m.blob(0.107, 0.04, 0.164, 0.025, 0.019, 0.046, 12, 5, coat, 0.09, H);
       }
+      m.pop();
       m.push().translate(0.071, 0.023, 0.534).rotate(0, 0, 0.61);
-      m.blob(0, 0, 0, 0.014, 0.026, 0.041, near ? 12 : 6, 4, shade(grey, 1.25), 0.1, H);
-      m.blob(0.009, 0, 0.004, 0.009, 0.02, 0.031, near ? 10 : 5, 4, 0x21191a, 0.05, H);
+      m.blob(0, 0, 0, 0.013, 0.027, 0.039, near ? 14 : 6, near ? 6 : 4, shade(grey, 1.08), 0.1, H);
+      m.blob(0.008, -0.003, 0.004, 0.008, 0.018, 0.028, near ? 12 : 5, near ? 6 : 4, 0x302323, 0.05, H);
       m.pop();
       cord(
         [
@@ -359,29 +388,40 @@ export function mareMesh(spec: SteedSpec, level: 0 | 1 | 2, stirrup: Point): Mes
     );
     m.pop();
   }
-  // Each lock has a broad root on the crest and a moving tip.
-  const locks = far ? 4 : near ? 13 : 8;
-  for (let i = 0; i < locks; i++) {
-    const t = i / (locks - 1),
-      y = 1.595 + 0.358 * Math.sin(t * 1.46),
-      z = 0.39 + 0.553 * t;
-    const side = i % 5 === 1 ? 1 : -1,
-      w = 0.218 - 0.086 * t;
-    const root = t < 0.51 ? S.neck1 : S.neck2,
-      tip = t < 0.51 ? S.mane1 : S.mane2;
-    const len = 0.206 + 0.056 * Math.sin(i * 4) + 0.079 * Math.sin(t * Math.PI);
-    const a = shade(hair, 1 + 0.28 * Math.sin(4 * i));
-    form(
-      [
-        [0, y - 0.026, z, 0.026, 0.048, 0.043, root, hair],
-        [side * 0.016, y + 0.025 + 0.009 * Math.sin(4 * i), z, 0.029, 0.043, 0.046, root, a],
-        [side * w * 0.48, y - 0.032, z - 0.041, 0.032, 0.069, 0.068, [root, tip, 0.26], shade(a, 1.39)],
-        [side * w * 0.88, y - len * 0.64, z - 0.055, 0.023, 0.048, 0.047, [root, tip, 0.64], a],
-        [side * w, y - len, z - 0.077, 0.002, 0.003, 0.004, tip, hair],
-      ],
-      far ? 3 : near ? 8 : 5,
-    );
+  // One continuous fall over her near shoulder. The root follows the crest,
+  // the hem separates into four scallops and trails behind the neck.
+  const sections = far ? 7 : near ? 32 : 16;
+  const curtain = [];
+  for (let i = 0; i <= sections; i++) {
+    const t = i / sections;
+    const y = 1.566 + 0.391 * Math.sin(t * 1.5),
+      z = 0.337 + 0.642 * t;
+    const w = 0.222 - 0.09 * t;
+    const root = t < 0.54 ? S.neck1 : S.neck2,
+      tip = t < 0.54 ? S.mane1 : S.mane2;
+    const len = 0.104 + 0.167 * Math.sin(t * 2.77) + 0.047 * Math.sin(t * 4 * Math.PI) ** 2;
+    const edge = 0.08 * Math.sin(t * Math.PI * 4) ** 4;
+    const fall = (x: number, h: number, d: number, k: number, v: number) => ({
+      p: [x, y + h, z - d] as Point,
+      skin: [root, tip, k] as Skin,
+      col: shade(hair, v * (1 + 0.15 * Math.cos(t * 44))),
+      gloss: 0.08,
+    });
+    const row = [
+      fall(-0.057, -0.067, 0, 0, 0.85),
+      fall(-0.033, 0.007, 0, 0, 1),
+      fall(0, 0.027, 0, 0, 1.52),
+      fall(0.045, 0.019, 0.009, 0.04, 1.22),
+      fall(0.096, -0.026, 0.036, 0.18, 1.42),
+      fall(w * 0.88, -len * 0.56, 0.052, 0.51, 1.2),
+      fall(w, -len * 0.87, 0.064, 0.77, 0.91),
+      fall(w * 0.98, -len - edge, 0.08 + edge * 0.5, 0.97, 0.73),
+      fall(w * 0.89, -len * 0.81, 0.056, 0.76, 0.66),
+      fall(0.052, -0.093, 0.026, 0.15, 0.72),
+    ];
+    curtain.push(far ? row.filter((_, j) => [0, 2, 5, 7, 9].includes(j)) : row);
   }
+  m.grid(curtain, true, false);
   for (let i = -1; i <= 1; i++)
     form(
       [
@@ -392,23 +432,28 @@ export function mareMesh(spec: SteedSpec, level: 0 | 1 | 2, stirrup: Point): Mes
       ],
       far ? 3 : 8,
     );
-  const tails = far ? 1 : near ? 7 : 4;
+  // The dock carries a convex arch. Hair fans out below it, then turns
+  // under at the hock with a few offset ends on the last spring.
+  const tails = far ? 1 : near ? 7 : 3;
   for (let i = 0; i < tails; i++) {
-    const x = Math.sin(i * 2.4) * 0.064,
-      dz = i ? Math.cos(i * 2.4) * 0.052 : 0;
-    const w = i ? 0.046 : 0.086,
-      c = shade(hair, 1 + 0.23 * Math.sin(i * 1.87));
+    const x = Math.sin(i * 2.4) * 0.073,
+      dz = i ? Math.cos(i * 2.4) * 0.041 : 0;
+    const w = i ? 0.042 : 0.089,
+      c = shade(hair, 1 + 0.27 * Math.sin(i * 1.87));
     form(
       [
-        [0, 1.422, -0.753, 0.044, 0.038, 0.047, hip, base],
-        [x * 0.39, 1.365, -0.841, 0.057, 0.05, 0.064, S.tail1, c],
-        [x * 0.89, 1.203, -0.902 + dz, w, w, w, [S.tail1, S.tail2, 0.6], c],
-        [x, 1, -0.929 + dz, w, w, w, S.tail2, shade(c, 1.35)],
-        [x * 1.2, 0.77, -0.941 + dz, w * 0.89, w, w, [S.tail2, S.tail3, 0.66], c],
-        [x * 1.11, 0.507, -0.955 + dz, w * 0.62, w * 0.59, w * 0.6, S.tail3, c],
-        [x * 1.42, 0.257 + 0.082 * Math.sin(i * 4), -0.99 + dz, 0.005, 0.008, 0.009, S.tail3, c],
+        [0, 1.425, -0.747, 0.037, 0.041, 0.047, hip, base],
+        [x * 0.19, 1.415, -0.81, 0.048, 0.052, 0.058, S.tail1, c],
+        [x * 0.42, 1.37, -0.875, 0.055, 0.05, 0.061, S.tail1, c],
+        [x * 0.64, 1.28, -0.926 + dz * 0.55, w * 0.78, w * 0.86, w * 0.86, [S.tail1, S.tail2, 0.26], c],
+        [x * 0.94, 1.128, -0.963 + dz, w, w, w, [S.tail1, S.tail2, 0.81], c],
+        [x + 0.009, 0.925, -0.98 + dz, w * 1.16, w * 1.09, w * 1.1, S.tail2, shade(c, 1.26)],
+        [x * 1.17 + 0.019, 0.746, -0.974 + dz, w * 1.07, w, w, [S.tail2, S.tail3, 0.66], c],
+        [x * 1.08 + 0.015, 0.54, -0.945 + dz, w * 0.81, w * 0.76, w * 0.76, S.tail3, c],
+        [x * 0.94, 0.393, -0.922 + dz, w * 0.52, w * 0.54, w * 0.54, S.tail3, c],
+        [x * 0.88 - 0.019, 0.26 + 0.082 * Math.sin(i * 4), -0.943 + dz, 0.003, 0.007, 0.006, S.tail3, c],
       ],
-      far ? 5 : near ? 9 : 5,
+      far ? 5 : near ? 10 : 5,
     );
   }
   if (!spec.tack) return m;
@@ -614,7 +659,11 @@ export function mareMesh(spec: SteedSpec, level: 0 | 1 | 2, stirrup: Point): Mes
     ];
     m.grid(
       line.map(([x, y, z, t]) =>
-        [-0.009, 0.009].map((d) => ({ p: [sx * x, y + d, z + d * 0.35] as Point, skin: [H, S.rein, t] as Skin, col: dark })),
+        [-0.009, 0.009].map((d) => ({
+          p: [sx * x, y + d, z + d * 0.35] as Point,
+          skin: (t < 0.5 ? [H, S.bight, 2 * t] : [S.bight, S.rein, 2 * t - 1]) as Skin,
+          col: dark,
+        })),
       ),
       false,
       false,

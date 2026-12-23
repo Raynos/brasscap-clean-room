@@ -41,3 +41,13 @@ are the next pass. At 30 and 60 Hz the worst straight-line drift at sole
 centre fell from 128.4 mm to 0.035 mm. The tests include turns at 0.55
 rad/s, an acceleration and deceleration, and two complete beat sequences.
 These are level-ground measurements. A deliberate skid is not a plant.
+
+## Second pass
+
+Bay compares the first and revised coat beneath the painting. Motion shows
+the longer wave through the tail and the single mane. The eye is smaller
+and lower. The arch at the dock is still angular against the sky. With
+the extra rings on the rump and the moving rein midpoint the meshes use
+807,358 bytes and 16,611 / 5,567 / 1,405 triangles. The colour draw measured
+0.143 ms on the same simulated setup. The idle update, matrices and bones
+took 0.007 ms median over 11 batches of 400 in that browser.
