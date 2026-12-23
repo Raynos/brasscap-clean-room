@@ -1,0 +1,39 @@
+{
+ "name": "pim",
+ "views": { "quarter": [1060, 90, 1555, 553] },
+ "mirror": true,
+ "shut": true,
+ "outline": [[105, 61], [72, 72], [34, 75], [0, 72], [-27, 71], [-56, 65], [-88, 51], [-114, 48], [-160, 62]],
+ "chin": [[-38, 61], [-65, 53], [-82, 40], [-99, 29], [-125, 43]],
+ "root": [0.122, 0.055, 0.020],
+ "hairline": 40,
+ "flatten": 0.85,
+ "lines": 0.12,
+ "skin": [0.54, 0.258, 0.135],
+ "brow": 27,
+ "beard": -60,
+ "freckles": 0.27,
+ "throat": 1.46,
+ "headgear": "canary",
+ "outfit": "pim",
+ "hair": { "cut": "curling", "many": 192, "grey": 0, "curl": 3.4, "low": [-38, -51], "start": 54, "seed": 94, "full": 1.28 },
+ "bare": 1.29,
+ "shape": { "0": -1.6, "1": -0.9, "2": 0.2 },
+ "colours": {
+  "hat": "69462e", "band": "3d281d", "shirt": "c7a07b", "brass": "c29350", "scarf": "f3b127",
+  "trousers": "593824", "patch": "985d3d", "belt": "452717", "boots": "422a20", "lace": "b27c45", "stocking": "c0a17e"
+ },
+ "look": {
+  "iris": [0.185, 0.095, 0.038], "ring": [0.046, 0.025, 0.014],
+  "hairRoot": [0.096, 0.038, 0.012], "hairTip": [0.51, 0.248, 0.078],
+  "grey": [0.57, 0.41, 0.21], "gloss": 0.53
+ },
+ "rest": { "smileL": 0.17, "smileR": 0.22, "squint": 0.07, "browOutL": 0.09 },
+ "parts": { "guns": 0 },
+ "tidy": true,
+ "levels": [
+  { "hands": 2440, "wear": 13500 },
+  { "flesh": 3600, "hands": 740, "hair": 2260, "wear": 6500 },
+  { "flesh": 570, "hands": 100, "hair": 245, "wear": 1090 }
+ ]
+}
