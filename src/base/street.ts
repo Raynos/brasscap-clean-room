@@ -1,9 +1,9 @@
 // @ts-nocheck
 // Main Street's own ground: a single pair of ruts up to the green cart,
-// a puddle in the right one, and straw by the boardwalks.
+// a puddle in the right one, and straw where horses stand.
 // Nothing here is solid and nothing is a draw. Of the prints, only their line: they walk between these ruts.
-import { Fn, If, abs, cameraPosition, clamp, cos, dot, exp, float, floor, fract, length, max, mix, normalize, sin, sqrt, smoothstep, step, vec2, vec3 } from 'three/tsl';
-import { N, fall, srgb } from './air';
+import { Fn, If, abs, cameraPosition, clamp, cos, dot, exp, float, floor, fract, length, max, min, mix, normalize, sin, sqrt, smoothstep, step, vec2, vec3 } from 'three/tsl';
+import { N, air, fall, srgb } from './air';
 
 /** The middle of the street (x), its two ends (z) and its height. */
 const MID = 228;
@@ -157,20 +157,8 @@ export const poolSky = Fn(([wp]: any) => {
   return c;
 });
 
-/**
- * A chance, 0 to 1, for a cell of the street and one of its questions. Small numbers all the way, no sine of a great
- * one: every graphics chip gives the same answer, so the straw lies where it was looked at. SEED puts a pinch either
- * side of the drifter's first steps.
- */
-const SEED = 930;
-const dice = (id: any, k: number) => {
-  const p = fract(vec3(id, k + SEED).mul(vec3(0.1031, 0.103, 0.0973))).toVar();
-  const q = p.add(dot(p, p.yzx.add(33.33))).toVar();
-  return fract(q.x.add(q.y).mul(q.z));
-};
-
 /** The street's marks over the ground's colour `alb0`. */
-export const streetMarks = (wp: any, alb0: any, far: any) => {
+export const streetMarks = (wp: any, alb0: any) => {
   const alb = alb0.toVar();
   const st = onStreet(wp);
   // Red dust caught in the street. Fade back to the mesa on all four
@@ -183,27 +171,53 @@ export const streetMarks = (wp: any, alb0: any, far: any) => {
 
   // ---- the puddle's bed, and the wet ground round it
   alb.mulAssign(wetBed(wagonPool(wp)));
-
-  // ---- straw: a pinch of it dropped here and there, more toward the porches
-  const cell = wp.xz.div(1.9).toVar();
-  const id = floor(cell).sub(vec2(100, 0));
-  const out = abs(wp.x.sub(MID));
-  const here = step(float(0.74).sub(smoothstep(2, 5, out).mul(0.24)), dice(id, 1)).mul(smoothstep(0.7, 0.95, out)).mul(fall(7, 18, far)).mul(st).toVar();
-  If(here.greaterThan(0.004), () => {
-    const q = fract(cell).sub(vec2(dice(id, 2), dice(id, 3)).mul(0.5).add(0.25)).mul(1.9).toVar();
-    const lie = dice(id, 4).mul(6.283).toVar();
-    // (no thinner than the eye can hold from here, or it crawls as one walks)
-    const thin = far.mul(0.00035).add(0.0012).toVar();
-    const straw = float(0).toVar();
-    for (let i = 0; i < 6; i++) {
-      const a = lie.add((i - 2.5) * 0.23).add(dice(id, 5 + i).sub(0.5).mul(0.5)).toVar();
-      const o = q.sub(vec2(dice(id, 11 + i), dice(id, 17 + i)).sub(0.5).mul(0.11)).toVar();
-      const run = o.x.mul(cos(a)).add(o.y.mul(sin(a)));
-      const aside = o.y.mul(cos(a)).sub(o.x.mul(sin(a)));
-      straw.assign(max(straw, fall(thin, thin.mul(2.6), abs(aside)).mul(fall(0.13, 0.15, abs(run)))));
-    }
-    straw.mulAssign(here);
-    alb.assign(alb.mul(float(1).sub(straw)).add(srgb(226, 170, 92).mul(straw)));
-  });
   return alb;
+};
+
+// Stable cell noise keeps each handful in the same spot on every device.
+const SEED = 930;
+const dice = (id: any, k: number) => {
+  const p = fract(vec3(id, k + SEED).mul(vec3(0.1031, 0.103, 0.0973))).toVar();
+  const q = p.add(dot(p, p.yzx.add(33.33))).toVar();
+  return fract(q.x.add(q.y).mul(q.z));
+};
+
+// Loose feed on level ground beside the rails and troughs, at the
+// livery doors and in the corral. All coordinates follow brasscap.ts.
+export const layStraw = (wp: any, alb: any, far: any) => {
+  If(far.lessThan(13).and(abs(wp.y.sub(250.4)).lessThan(0.6))
+    .and(abs(wp.x.sub(214)).lessThan(23)).and(abs(wp.z.sub(90)).lessThan(38)), () => {
+    const line = (z: number, half = 1.6) => max(abs(wp.z.sub(z)).sub(half), 0);
+    // The saloon and Fitch's have a trough next to the hitching post.
+    const west = min(line(56), min(line(81.5, 4.1), line(107)));
+    const east = min(line(70.5, 3.2), min(line(78.5), line(97)));
+    const rail = min(length(vec2(wp.x.sub(221.7), west)), length(vec2(wp.x.sub(234.3), east)));
+    const yard = min(length(wp.xz.sub(vec2(205.8, 112)).mul(0.42)), length(wp.xz.sub(vec2(193, 124)).mul(0.56)));
+    const local = fall(0.5, 1.13, min(rail, yard)).mul(fall(6, 13, far)).toVar();
+    If(local.greaterThan(0.004), () => {
+      const cell = wp.xz.div(0.86).toVar();
+      const id = floor(cell).sub(vec2(220, 60));
+      const q = fract(cell).sub(vec2(dice(id, 2), dice(id, 3)).mul(0.54).add(0.23)).mul(0.86).toVar();
+      If(length(q).lessThan(0.18).and(dice(id, 1).greaterThan(0.36)), () => {
+        // One handful of short, broken stalks. A soft shadow offset
+        // away from the low sun sits under the knot of stems.
+        const lie = dice(id, 4).mul(6.283).toVar();
+        const thin = far.mul(0.00038).add(0.0022).toVar();
+        const hay = float(0).toVar();
+        for (let i = 0; i < 6; i++) {
+          const r = dice(id, 5 + i).toVar();
+          const a = lie.add((i - 2.5) * 0.21).add(r.sub(0.5).mul(0.78)).toVar();
+          const o = q.sub(vec2(dice(id, 11 + i), dice(id, 17 + i)).sub(0.5).mul(0.095)).toVar();
+          const run = abs(o.x.mul(cos(a)).add(o.y.mul(sin(a))));
+          const aside = abs(o.y.mul(cos(a)).sub(o.x.mul(sin(a))));
+          const half = r.mul(0.043).add(0.032);
+          const blade = fall(thin, thin.mul(2.1), aside).mul(fall(half.mul(0.72), half, run));
+          hay.assign(max(hay, blade.mul(r.mul(0.35).add(0.65))));
+        }
+        const shade = fall(0.01, 0.12, length(q.add(air.sunDir.xz.mul(0.017))));
+        alb.mulAssign(float(1).sub(shade.mul(local).mul(0.23)));
+        alb.assign(mix(alb, srgb(172, 133, 83), hay.mul(local).mul(0.78)));
+      });
+    });
+  });
 };
