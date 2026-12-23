@@ -10,11 +10,11 @@ import { SHINGLE, TIN_ROOF, baulk, quad, roofPlane, slab } from '../props/joiner
 import { CASING, DOOR, GLASS_DIM, GLASS_LIT, STEP, batwings, blindFoot, cornice, doorHole, doorIn, drift, eave, falseBack, holeOf, patch, plinth, raking, wall as boardUp, windowIn, type DoorKind, type Hole, type WindowSpec } from './facade';
 import { WOOD, lanternBody, wallLamp } from '../props/town';
 import { boardwalk, porch as raisePorch, settle, type Cover, type Finish, type PorchMade } from './porch';
-import { backHoles, hollow, hollowSolids, realSides, shell, type HollowSpec, type RoomKind } from './rooms';
+import { backHoles, flueOf, hollow, hollowSolids, realSides, shell, type HollowSpec, type RoomKind } from './rooms';
 
 const IRON = 0x33302e;
 /** The floor of a two-storey porch's balcony (porch.ts `porch`, with its beam at 2.98 over the walk). */
-const BALCONY_Y = 3.75;
+export const BALCONY_Y = 3.75;
 
 export interface BuildingSpec {
   w: number;
@@ -85,7 +85,7 @@ export function building(d: Dresser, x: number, z: number, yaw: number, s: Build
     return mixCol(mixCol(c, [l, l, l], k), 0x9c8468, k * 0.4);
   };
   /** What a building one can walk into needs to know of its own walls (filled in as they are built). */
-  const inside: HollowSpec | null = s.room ? { kind: s.room, x, z, yaw, gy, w, dep, h, fl, front: [], doors: [], left: [], right: [], leaf: 0, leaves: doorKind === 'double' ? 2 : doorKind === 'shop' ? 1 : 0, flue: [w * 0.22, -dep * 0.6], seed: (s.seed ?? 1) * 7 } : null;
+  const inside: HollowSpec | null = s.room ? { kind: s.room, x, z, yaw, gy, w, dep, h, fl, front: [], doors: [], left: [], right: [], leaf: 0, leaves: doorKind === 'double' ? 2 : doorKind === 'shop' ? 1 : 0, flue: flueOf(s.room, w, dep), seed: (s.seed ?? 1) * 7 } : null;
   const trim = aged(s.trim, 0.1);
   const wall = aged(s.wall, 0.1);
   d.place(
@@ -297,8 +297,7 @@ export function building(d: Dresser, x: number, z: number, yaw: number, s: Build
         m.merge(r);
       }
       if (s.chimney) {
-        const cx = w * 0.22;
-        const cz = -dep * 0.6;
+        const [cx, cz] = flueOf(s.room, w, dep);
         const cy = roofY(cx);
         slab(m, cx, cy + 0.02, cz, 0.42, 0.24, 0.42, IRON, 'xXYzZ', 0.3);
         m.cyl(cx, cy, ridge + 1.3, cz, 0.12, 0.12, 7, IRON, 0.4);
