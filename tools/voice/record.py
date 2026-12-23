@@ -24,6 +24,10 @@ VOX = "--model ~/projects/weights/store/voxcpm2-mlx"
 TAKES = {"vox": 3, "drama": 2}
 # the quests whose words are final: only these are listened to, recorded and cut
 QUESTS = (1, 2, 3, 4, 14)
+# and single lines that are final before the rest of their quest is
+LINES = ("12.36",)
+# said in a shot that is over so many seconds later (src/story/held.test.ts)
+ROOM = {"4.11": 1.6}
 LOUD = re.compile(r"shout|yell|bellow|whoop|brassy|big, flat|urgent")
 
 
@@ -31,7 +35,7 @@ def script():
     raw = subprocess.run(["npx", "tsx", "tools/story/lines.ts"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
     out = []
     for l in json.loads(raw):
-        if int(l["id"].split(".")[0]) not in QUESTS:
+        if int(l["id"].split(".")[0]) not in QUESTS and l["id"] not in LINES:
             continue
         for who in ([f"player-{i}" for i in range(3)] if l["who"] == "player" else [l["who"]]):
             out.append({**l, "voice": who, "file": l["id"].replace(".", "_") + (who[6:] if who.startswith("player") else "")})
@@ -85,6 +89,7 @@ def norm(s):
     s = re.sub(r"[-–—]", " ", s)
     # (the same sounds, spelled another way by the listener)
     s = s.replace("alright", "all right").replace("practicing", "practising").replace("seto", "sato")
+    s = re.sub(r"\bcrowe\b", "crow", s).replace("scatter gun", "scattergun").replace("long rope", "longrope").replace("pharaoh", "faro")
     return [NUM.get(w, w) for w in re.sub(r"[^a-z0-9 ]", "", s).split()]
 
 
@@ -144,7 +149,7 @@ def check(kind):
             ratio = s["f0"] / base if base else 0
             pace = len(want) / max(0.1, s["secs"])
             hi = 2.3 if LOUD.search(l["mood"]) else 1.4
-            ok = wrong == 0 and 0.7 <= ratio <= hi and (len(want) < 4 or 1.3 <= pace <= 4.6)
+            ok = wrong == 0 and 0.7 <= ratio <= hi and (len(want) < 4 or 1.3 <= pace <= (5 if l["id"] in ROOM else 4.6)) and s["secs"] <= ROOM.get(l["id"], 99)
             score = (not ok, wrong, abs(ratio - (1.3 if hi > 2 else 1)) + abs(pace - 2.7) * 0.1)
             if best is None or score < best[0]:
                 best = (score, {"take": key, "ok": ok, "wrong": wrong, "ratio": round(ratio, 2), "pace": round(pace, 1), "secs": s["secs"], "heard": s["heard"]})
@@ -158,9 +163,32 @@ def check(kind):
         print(f"  {k} {v['voice']} words wrong {v['wrong']} pitch x{v['ratio']} pace {v['pace']} | {v['text']} | {v['heard']}")
 
 
-AF = ("silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.03,areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.12,areverse,"
-      "dynaudnorm=f=400:g=9:m=30,acompressor=threshold=-20dB:ratio=3:attack=5:release=120,loudnorm=I=-17:TP=-1.5:LRA=7")
+# (the model leaves a rumble under 80 Hz, at 12 to 50 Hz, below nearly every voice: first of all that goes, or no line has an end)
+# (the model is often in the middle of a sound at its very first sample: a fade too short to hear, so that it does not tick)
+AF = ("highpass=f=75:p=2,highpass=f=75:p=2,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.03,afade=t=in:d=0.008,areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.12,afade=t=in:d=0.04,areverse,"
+      "dynaudnorm=f=400:g=9:m=30,acompressor=threshold=-20dB:ratio=3:attack=5:release=120")
+LUFS = -17
 
+
+def level(path):
+    text = subprocess.run(["ffmpeg", "-nostats", "-hide_banner", "-i", path, "-af", "ebur128", "-f", "null", "-"], capture_output=True, text=True).stderr
+    return float(re.findall(r"I:\s+(-?[\d.]+) LUFS", text)[-1])
+
+
+def finish(take, af, dst):
+    """Trimmed and evened out, then brought to one loudness: measured, moved, held under the peak, and once more for what the holding took."""
+    with tempfile.TemporaryDirectory() as t:
+        w = f"{t}/a.wav"
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", take, "-af", af, "-c:a", "pcm_f32le", w], check=True)
+        gain = LUFS - level(w)
+        for _ in range(2):
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", w, "-af", f"volume={gain:.2f}dB,alimiter=limit=0.68:attack=2:release=60:level=0", "-ar", "32000", "-ac", "1", "-b:a", "56k", dst], check=True)
+            gain += min(4, LUFS - level(dst))
+
+
+# said down a pipe: no chest and no air in it, two notes that the pipe has, and the far end of it a moment later
+PIPE = re.compile(r"through a pipe|speaking tube")
+PIPED = "highpass=f=330:p=2,lowpass=f=3300:p=2,equalizer=f=870:t=q:w=4:g=6,equalizer=f=1740:t=q:w=5:g=5,aecho=0.9:0.8:13|26:0.32|0.16,"
 
 RATE = 20
 
@@ -185,12 +213,13 @@ def cut(kind, to=None):
         sys.exit("The Drama 3 set stays out of the repo until its licence question is answered.")
     ship.mkdir(parents=True, exist_ok=True)
     takes = {}
+    piped = {l["file"] for l in script() if PIPE.search(l["mood"])}
     for k, v in json.loads((OUT / f"{kind}.json").read_text()).items():
         if v["wrong"]:
             print("left out, words wrong:", k, v["text"], "|", v["heard"])
             continue
         dst = ship / f"{k}.mp3"
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", OUT / v["take"], "-af", AF, "-ar", "32000", "-ac", "1", "-b:a", "56k", dst], check=True)
+        finish(OUT / v["take"], (PIPED if k in piped else "") + AF, dst)
         loud, secs = loudness(dst)
         # (with the words it says: a line rewritten after this fails voices.test.ts, and the game leaves the file alone)
         takes[k] = {"secs": secs, "text": v["text"], "loud": loud}
