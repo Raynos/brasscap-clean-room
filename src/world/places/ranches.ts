@@ -3,14 +3,15 @@
 // Everything here stands on the mesa tops outside Brasscap. The game runs
 // routes through these yards (the stampede, the Rim Race, the wire ride, the
 // bottle fence), so each spread is laid out round its routes, never on them.
-import { mbox, tbox } from '../props/joinery';
+import { IRON_DARK, IRON_RUST, baulk, hoop, mbox, pane, planks, quad, roofPlane, staves, tbox, trod } from '../props/joinery';
 import type { MeshBuilder } from '../../chars/build';
 import { mixCol, shade, type Col } from '../../chars/build';
-import { Rng } from '../../core/noise';
+import { Rng, hash1 } from '../../core/noise';
 import type { Dresser } from '../dress';
 import type { KeepOut } from '../scatter';
 import { WOOD, barrel, campfire, cartWheel, crate, hitchingPost, lanternBody, tent, trough, well } from '../props/town';
 import { stairs } from './canyon';
+import { barn, house, stoneChimney } from './homestead';
 
 const E = Math.PI / 2; // facing east (+x)
 const W = -Math.PI / 2; // facing west
@@ -29,7 +30,6 @@ const CANVAS: Col = 0xcfc3a4;
 const DIRT: Col = 0x8a5a3c;
 const GLASS_LIT: Col = [3.4, 2.0, 0.75];
 const GLASS_DIM: Col = [1.5, 0.85, 0.34];
-const GLASS_DARK: Col = 0x2a3340;
 const FLAME: Col = [6.5, 3.4, 1.0];
 
 type V3 = [number, number, number];
@@ -60,6 +60,7 @@ function world(d: Dresser, cx: number, cz: number, fn: (m: MeshBuilder) => void)
 function boardsV(m: MeshBuilder, x0: number, x1: number, y0: number, y1: number, col: Col, bw = 0.3, topY?: (x: number) => number, z = 0): void {
   const n = Math.max(1, Math.round((x1 - x0) / bw));
   const w = (x1 - x0) / n;
+  m.grainPush(1, 0, 1, 0);
   for (let i = 0; i < n; i++) {
     const a = x0 + i * w;
     const b = a + w;
@@ -73,7 +74,39 @@ function boardsV(m: MeshBuilder, x0: number, x1: number, y0: number, y1: number,
     const i3 = m.vert(a, ya, z, c, 0);
     m.tri(i0, i1, i2);
     m.tri(i0, i2, i3);
+    // the joint between this board and the next: a line of dark
+    if (i > 0) pane(m, a - 0.007, a + 0.007, y0, Math.min(ya, topY ? topY(a - 0.01) : y1), z + 0.004, shade(col, 0.34));
   }
+  m.grainPop();
+}
+
+/**
+ * The roof of a lean-to, high in front and low behind, in the frame of its
+ * front: sheets of tin over rafters, boards seen from under, an edge to it.
+ */
+function leanRoof(m: MeshBuilder, w: number, y0: number, z0: number, y1: number, z1: number, col: Col): void {
+  const L = w;
+  const run = z1 - z0;
+  roofPlane(m, [L / 2, y0, z0], [-L, 0, 0], [0, y1 - y0, run], col, rg, true);
+  const at = (t: number): [number, number] => [y0 + (y1 - y0) * t - 0.02, z0 + run * t];
+  // boards laid across the rafters, no two of one tone
+  const n = Math.round(run / 0.34);
+  m.grainPush(1, 1, 0, 0);
+  for (let i = 0; i < n; i++) {
+    const [ya, za] = at(i / n);
+    const [yb, zb] = at((i + 1) / n);
+    const c = vary(mixCol(WOOD.raw, WOOD.dark, 0.5), 0.6, 0.3);
+    quad(m, [-L / 2, ya, za], [L / 2, ya, za], [L / 2, yb, zb], [-L / 2, yb, zb], c, c, shade(c, 1.12), shade(c, 1.12));
+  }
+  m.grainPop();
+  const nr = Math.max(3, Math.round(L / 0.85));
+  for (let i = 0; i <= nr; i++) {
+    const x = -L / 2 + 0.12 + ((L - 0.24) * i) / nr;
+    baulk(m, [x, y0 - 0.09, z0 + 0.05], [x, y1 - 0.09, z1 - 0.04], 0.07, 0.13, vary(WOOD.dark, 0.95, 0.25), { caps: 3 });
+  }
+  const edge = mixCol(WOOD.dark, WOOD.grey, 0.4);
+  baulk(m, [-L / 2, y1 - 0.02, z1], [L / 2, y1 - 0.02, z1], 0.04, 0.16, edge, { caps: 3 });
+  for (const sx of [-1, 1]) baulk(m, [(sx * L) / 2, y0 - 0.02, z0], [(sx * L) / 2, y1 - 0.02, z1], 0.04, 0.14, shade(edge, 0.9), { caps: 3 });
 }
 
 /** Horizontal clapboards, broken into lengths so no course is one flat strip. */
@@ -92,44 +125,6 @@ function boardsH(m: MeshBuilder, x0: number, x1: number, y0: number, y1: number,
       const i3 = m.vert(a, ya + h, z, c, 0);
       m.tri(i0, i1, i2);
       m.tri(i0, i2, i3);
-      a = b;
-    }
-  }
-}
-
-/** Stacked logs with the ends running past the corners; `half` staggers alternate walls so they notch. */
-function logsH(m: MeshBuilder, x0: number, x1: number, y0: number, y1: number, col: Col, half: boolean): void {
-  const r = 0.16;
-  m.poly(
-    [
-      [x0, y0, -0.06],
-      [x1, y0, -0.06],
-      [x1, y1, -0.06],
-      [x0, y1, -0.06],
-    ],
-    0xa39474,
-    0,
-  );
-  for (let y = y0 + (half ? r * 2 : r); y < y1 + r * 0.5; y += r * 2) {
-    const c = vary(col, 0.8, 0.36);
-    const over = 0.22 + rg.next() * 0.16;
-    m.rod([x0 - over, y, -0.02], [x1 + over, y, -0.02], r, r * 0.94, 6, c, 0);
-  }
-}
-
-/** Sod bricks laid in courses, grass side down, a little ragged. */
-function sodWall(m: MeshBuilder, x0: number, x1: number, y0: number, y1: number, thick = 0.5): void {
-  const bh = 0.24;
-  const n = Math.max(1, Math.round((y1 - y0) / bh));
-  for (let i = 0; i < n; i++) {
-    let a = x0 - (i % 2) * 0.3;
-    const y = y0 + (i + 0.5) * ((y1 - y0) / n);
-    const batter = 0.1 * (1 - i / n); // sod walls lean in as they rise
-    while (a < x1 - 0.05) {
-      const b = Math.min(x1, a + 0.8 + rg.next() * 0.7);
-      const aa = Math.max(x0, a);
-      const c = rg.chance(0.16) ? mixCol(0x6b5a3c, 0x7c8048, 0.5) : vary(0x6f5a3e, 0.78, 0.36);
-      m.box((aa + b) / 2, y, -thick / 2 + batter + (rg.next() - 0.5) * 0.05, b - aa - 0.02, (y1 - y0) / n - 0.02, thick, c, 0);
       a = b;
     }
   }
@@ -166,359 +161,10 @@ function slope(m: MeshBuilder, e0: V3, e1: V3, r0: V3, r1: V3, courses: number, 
   }
 }
 
-export interface Feat {
-  /** Position along the wall (0 = middle; + is to the wall's own right seen from outside). */
-  u: number;
-  k: 'door' | 'open' | 'win';
-  w?: number;
-  h?: number;
-  /** Sill height above the floor (windows). */
-  y?: number;
-  /** 0 dark, 1 dim, 2 lit. */
-  lit?: 0 | 1 | 2;
-  shut?: Col;
-  /** Planks nailed across it. */
-  boarded?: boolean;
-}
-
-function windowAt(m: MeshBuilder, u: number, y: number, w: number, h: number, trim: Col, f: Feat): void {
-  const glass = f.lit === 2 ? GLASS_LIT : f.lit === 1 ? GLASS_DIM : GLASS_DARK;
-  m.box(u, y, 0.03, w + 0.2, h + 0.2, 0.08, trim, 0);
-  m.box(u, y, 0.06, w, h, 0.05, glass, f.lit ? 0 : 0.8);
-  m.box(u, y, 0.09, 0.05, h, 0.02, trim, 0);
-  m.box(u, y, 0.09, w, 0.05, 0.02, trim, 0);
-  m.box(u, y - h / 2 - 0.13, 0.1, w + 0.34, 0.07, 0.18, trim, 0);
-  if (f.shut !== undefined) {
-    const sw = w * 0.5;
-    for (const sx of [-1, 1]) {
-      const cx = u + sx * (w / 2 + 0.12 + sw / 2);
-      m.box(cx, y, 0.04, sw, h + 0.12, 0.05, vary(f.shut, 0.9, 0.2), 0);
-      m.box(cx, y + h * 0.3, 0.07, sw, 0.07, 0.02, shade(f.shut, 0.7), 0);
-      m.box(cx, y - h * 0.3, 0.07, sw, 0.07, 0.02, shade(f.shut, 0.7), 0);
-    }
-  }
-  if (f.boarded) {
-    for (const [dy, a] of [
-      [0.28, 0.1],
-      [-0.05, -0.16],
-      [-0.36, 0.07],
-    ] as [number, number][]) {
-      m.push().translate(u, y + dy * h, 0.13).rotate(0, 0, a);
-      tbox(m, 0, 0, 0, w + 0.55, 0.17, 0.03, vary(WOOD.grey, 0.75, 0.3));
-      m.pop();
-    }
-  }
-}
-
-function doorAt(m: MeshBuilder, u: number, y0: number, w: number, h: number, col: Col, trim: Col, open: boolean): void {
-  m.box(u, y0 + h / 2, 0.03, w + 0.22, h + 0.12, 0.08, trim, 0);
-  if (open) {
-    m.box(u, y0 + h / 2, 0.06, w, h, 0.05, 0x120d0a, 0);
-    m.push().translate(u - w / 2, y0, 0.1).rotate(0, -1.9, 0);
-    m.box(w / 2, h / 2, 0, w, h - 0.06, 0.05, shade(col, 0.9), 0);
-    m.box(w / 2, h * 0.75, 0.03, w * 0.9, 0.1, 0.02, shade(col, 0.65), 0);
-    m.box(w / 2, h * 0.25, 0.03, w * 0.9, 0.1, 0.02, shade(col, 0.65), 0);
-    m.pop();
-    return;
-  }
-  const n = 4;
-  for (let i = 0; i < n; i++) m.box(u - w / 2 + ((i + 0.5) * w) / n, y0 + h / 2, 0.06, w / n - 0.015, h - 0.06, 0.05, vary(col, 0.85, 0.25), 0);
-  m.box(u, y0 + h * 0.82, 0.095, w * 0.92, 0.11, 0.025, shade(col, 0.62), 0);
-  m.box(u, y0 + h * 0.2, 0.095, w * 0.92, 0.11, 0.025, shade(col, 0.62), 0);
-  m.push().translate(u, y0 + h * 0.51, 0.095).rotate(0, 0, Math.atan2(h * 0.62, w * 0.92));
-  m.box(0, 0, 0, Math.hypot(h * 0.62, w * 0.92) * 0.96, 0.1, 0.025, shade(col, 0.62), 0);
-  m.pop();
-  m.box(u + w * 0.36, y0 + h * 0.47, 0.12, 0.05, 0.14, 0.05, IRON, 0.6);
-}
-
 /** A hanging lantern; lit ones join the light list. */
 function lantern(d: Dresser, m: MeshBuilder, x: number, y: number, z: number, lit = true, radius = 10): void {
   lanternBody(m, x, y - 0.1, z, lit, 0.11);
   if (lit) d.lamps.push({ pos: m.xf(x, y - 0.1, z), color: 0xffa040, radius, flicker: 0.12 });
-}
-
-export interface HouseSpec {
-  w: number;
-  dep: number;
-  /** Eave height above the ground. */
-  h: number;
-  fl?: number;
-  pitch?: number;
-  /** 'side': ridge runs along the front (the classic porch house). 'front': gable faces the yard. */
-  gable?: 'side' | 'front';
-  style: 'board' | 'clap' | 'log' | 'sod';
-  wall: Col;
-  trim: Col;
-  roof: Col;
-  roofGloss?: number;
-  roofRust?: number;
-  door?: Col;
-  /** Front porch depth (0 = none), and its clear height. */
-  porch?: number;
-  porchH?: number;
-  /** Wrap the porch round one side: -1 = the building's own left (seen from inside looking out the front, local -x). */
-  side?: -1 | 0 | 1;
-  sideD?: number;
-  rail?: boolean;
-  /** Where the porch steps are (front: u along the front; side: u along the side wall). */
-  steps?: number[];
-  sideSteps?: number[];
-  front?: Feat[];
-  back?: Feat[];
-  left?: Feat[];
-  right?: Feat[];
-}
-
-/**
- * A house. Local frame: origin on the ground at the middle of the front wall,
- * front facing +z, the body running back along -z. Returns the ground height.
- */
-export function house(d: Dresser, x: number, z: number, yaw: number, s: HouseSpec): number {
-  const gy = d.ground.heightAt(x, z);
-  const { w, dep, h } = s;
-  const fl = s.fl ?? 0.36;
-  const pitch = s.pitch ?? 0.5;
-  const sideGable = s.gable !== 'front';
-  const rise = ((sideGable ? dep : w) / 2) * pitch;
-  const pd = s.porch ?? 0;
-  const dir = s.side ?? 0;
-  const sd = dir ? (s.sideD ?? 2) : 0;
-  const ph = s.porchH ?? 2.3;
-  const xl = -w / 2 - (dir === -1 ? sd : 0);
-  const xr = w / 2 + (dir === 1 ? sd : 0);
-  const steps = s.steps ?? (pd ? [0] : []);
-  const sideSteps = s.sideSteps ?? [];
-  const doorCol = s.door ?? shade(s.wall, 0.6);
-  // posts along the porch fronts (shared by the model and the rail colliders)
-  const np = Math.max(2, Math.round((xr - xl) / 2.7));
-  const postX = (i: number) => xl + 0.14 + ((xr - xl - 0.28) * i) / np;
-  const ns = Math.max(1, Math.round(dep / 2.7));
-  const postZ = (j: number) => -dep + 0.14 + ((dep - 0.14) * j) / ns;
-
-  d.place(
-    x,
-    z,
-    yaw,
-    (m) => {
-      // ---- footing
-      mbox(m, 0, fl / 2 - 0.4, -dep / 2, w + 0.14, fl + 0.8, dep + 0.14, shade(STONE, 0.62));
-
-      // ---- four walls, each modelled in its own outward-facing frame
-      const walls = [
-        { f: s.front, len: w, tx: 0, tz: 0, ry: 0, gable: !sideGable },
-        { f: s.back, len: w, tx: 0, tz: -dep, ry: Math.PI, gable: !sideGable },
-        { f: s.left, len: dep, tx: -w / 2, tz: -dep / 2, ry: -Math.PI / 2, gable: sideGable },
-        { f: s.right, len: dep, tx: w / 2, tz: -dep / 2, ry: Math.PI / 2, gable: sideGable },
-      ];
-      walls.forEach((wd, wi) => {
-        m.push().translate(wd.tx, 0, wd.tz).rotate(0, wd.ry, 0);
-        const L = wd.len;
-        const top = (u: number) => h + Math.max(0, 1 - Math.abs(u) / (L / 2)) * rise;
-        if (s.style === 'board') boardsV(m, -L / 2, L / 2, fl, h, s.wall, 0.3, wd.gable ? top : undefined);
-        else {
-          if (s.style === 'clap') boardsH(m, -L / 2, L / 2, fl, h, s.wall);
-          else if (s.style === 'log') logsH(m, -L / 2, L / 2, fl, h, s.wall, wi >= 2);
-          else sodWall(m, -L / 2 - 0.25, L / 2 + 0.25, fl - 0.3, h);
-          if (wd.gable) boardsV(m, -L / 2, L / 2, h, h, s.style === 'clap' ? s.wall : shade(WOOD.grey, 0.9), 0.3, top);
-        }
-        if (s.style === 'board' || s.style === 'clap') {
-          for (const sx of [-1, 1]) m.box((sx * L) / 2, (fl + h) / 2, 0.02, 0.17, h - fl, 0.1, s.trim, 0);
-          m.box(0, fl + 0.07, 0.03, L, 0.16, 0.07, shade(s.trim, 0.85), 0);
-        }
-        const zOut = s.style === 'log' ? 0.08 : s.style === 'sod' ? 0.06 : 0;
-        for (const f of wd.f ?? []) {
-          m.push().translate(0, 0, zOut);
-          if (f.k === 'win') {
-            const wh = f.h ?? 1.25;
-            windowAt(m, f.u, fl + (f.y ?? 0.95) + wh / 2, f.w ?? 1.0, wh, s.trim, f);
-          } else doorAt(m, f.u, fl, f.w ?? 1.05, f.h ?? 2.15, doorCol, s.trim, f.k === 'open');
-          m.pop();
-        }
-        m.pop();
-      });
-
-      // ---- roof
-      const LIFT = 0.06;
-      const ovG = 0.45;
-      const ry = h + rise + LIFT;
-      if (sideGable) {
-        const ovF = pd ? 0.08 : 0.5;
-        const ovB = 0.5;
-        const cols = Math.max(3, Math.round(w / 1.3));
-        const courses = Math.max(3, Math.round(dep / 2 / 1.0));
-        slope(m, [-w / 2 - ovG, h - ovF * pitch + LIFT, ovF], [w / 2 + ovG, h - ovF * pitch + LIFT, ovF], [-w / 2 - ovG, ry, -dep / 2], [w / 2 + ovG, ry, -dep / 2], courses, cols, s.roof, s.roofGloss, s.roofRust);
-        slope(m, [w / 2 + ovG, h - ovB * pitch + LIFT, -dep - ovB], [-w / 2 - ovG, h - ovB * pitch + LIFT, -dep - ovB], [w / 2 + ovG, ry, -dep / 2], [-w / 2 - ovG, ry, -dep / 2], courses, cols, s.roof, s.roofGloss, s.roofRust);
-        m.box(0, ry + 0.06, -dep / 2, w + ovG * 2 + 0.1, 0.12, 0.3, shade(s.roof, 0.66), 0);
-        m.box(0, h - ovB * pitch - 0.03, -dep - ovB, w + ovG * 2, 0.14, 0.05, shade(s.trim, 0.9), 0);
-        if (!pd) m.box(0, h - ovF * pitch - 0.03, ovF, w + ovG * 2, 0.14, 0.05, shade(s.trim, 0.9), 0);
-        for (const sx of [-1, 1]) {
-          const gx = sx * (w / 2 + ovG);
-          m.rod([gx, h - ovF * pitch, ovF], [gx, ry - 0.02, -dep / 2], 0.07, 0.07, 4, s.trim, 0);
-          m.rod([gx, h - ovB * pitch, -dep - ovB], [gx, ry - 0.02, -dep / 2], 0.07, 0.07, 4, s.trim, 0);
-        }
-      } else {
-        const ovE = 0.45;
-        const cols = Math.max(3, Math.round(dep / 1.3));
-        const courses = Math.max(3, Math.round(w / 2 / 1.0));
-        const zf = pd ? ovG * 0.6 : ovG;
-        for (const sx of [-1, 1]) {
-          const ex = sx * (w / 2 + ovE);
-          slope(m, [ex, h - ovE * pitch + LIFT, -dep - ovG], [ex, h - ovE * pitch + LIFT, zf], [0, ry, -dep - ovG], [0, ry, zf], courses, cols, s.roof, s.roofGloss, s.roofRust);
-          m.box(ex, h - ovE * pitch - 0.03, (zf - dep - ovG) / 2, 0.05, 0.14, dep + ovG + zf, shade(s.trim, 0.9), 0);
-          for (const gz of [zf, -dep - ovG]) m.rod([ex, h - ovE * pitch, gz], [0, ry - 0.02, gz], 0.07, 0.07, 4, s.trim, 0);
-        }
-        m.box(0, ry + 0.06, (zf - dep - ovG) / 2, 0.3, 0.12, dep + ovG + zf + 0.1, shade(s.roof, 0.66), 0);
-      }
-
-      // ---- porch
-      const ey = fl + ph + 0.2;
-      const hy = Math.min(h - 0.04, ey + 0.75);
-      if (pd) {
-        const nb = Math.round((xr - xl) / 0.42);
-        const bw = (xr - xl) / nb;
-        for (let i = 0; i < nb; i++) tbox(m, xl + (i + 0.5) * bw, fl - 0.05, pd / 2, bw - 0.025, 0.1, pd, vary(WOOD.grey, 0.74, 0.34));
-        tbox(m, (xl + xr) / 2, fl / 2 - 0.25, pd - 0.07, xr - xl, fl + 0.3, 0.08, shade(WOOD.dark, 0.72));
-        for (const ex of [xl + 0.05, xr - 0.05]) tbox(m, ex, fl / 2 - 0.25, pd / 2, 0.08, fl + 0.3, pd, shade(WOOD.dark, 0.72));
-        for (let i = 0; i <= np; i++) {
-          const px = postX(i);
-          m.box(px, fl + ph / 2, pd - 0.14, 0.13, ph, 0.13, vary(s.trim, 0.9, 0.2), 0);
-          for (const sx of [-1, 1]) {
-            if ((i === 0 && sx < 0) || (i === np && sx > 0)) continue;
-            m.rod([px, fl + ph - 0.42, pd - 0.14], [px + sx * 0.4, fl + ph - 0.02, pd - 0.14], 0.035, 0.035, 4, shade(s.trim, 0.85), 0);
-          }
-          if (i < np && s.rail !== false) {
-            const a = px;
-            const b = postX(i + 1);
-            if (!steps.some((u) => u > a && u < b)) {
-              for (const [ry2, t] of [
-                [0.92, 0.08],
-                [0.55, 0.06],
-                [0.2, 0.06],
-              ] as [number, number][])
-                m.box((a + b) / 2, fl + ry2, pd - 0.14, b - a, t, t, shade(s.trim, 0.95), 0);
-            }
-          }
-        }
-        m.box((xl + xr) / 2, fl + ph + 0.07, pd - 0.14, xr - xl, 0.15, 0.15, shade(s.trim, 0.88), 0);
-        for (const u of steps) tbox(m, u, fl / 2 - 0.1, pd + 0.24, 1.7, fl / 2 + 0.2, 0.46, vary(WOOD.grey, 0.7, 0.2));
-        const e0: V3 = [xl - 0.3, ey, pd + 0.3];
-        const e1: V3 = [xr + 0.3, ey, pd + 0.3];
-        const r0: V3 = dir === -1 ? [-w / 2, hy, 0] : [xl - 0.3, hy, 0];
-        const r1: V3 = dir === 1 ? [w / 2, hy, 0] : [xr + 0.3, hy, 0];
-        slope(m, e0, e1, r0, r1, 3, Math.max(3, Math.round((xr - xl) / 1.3)), s.roof, s.roofGloss, s.roofRust);
-        m.box((xl + xr) / 2, ey - 0.06, pd + 0.3, xr - xl + 0.6, 0.12, 0.05, shade(s.trim, 0.9), 0);
-      }
-      if (dir) {
-        const x0 = (dir * w) / 2;
-        const x1 = dir * (w / 2 + sd);
-        const nb = Math.round(dep / 0.42);
-        const bw = dep / nb;
-        for (let i = 0; i < nb; i++) tbox(m, (x0 + x1) / 2, fl - 0.05, -dep + (i + 0.5) * bw, sd, 0.1, bw - 0.025, vary(WOOD.grey, 0.74, 0.34));
-        tbox(m, x1 - dir * 0.07, fl / 2 - 0.25, -dep / 2, 0.08, fl + 0.3, dep, shade(WOOD.dark, 0.72));
-        tbox(m, (x0 + x1) / 2, fl / 2 - 0.25, -dep + 0.05, sd, fl + 0.3, 0.08, shade(WOOD.dark, 0.72));
-        const px = x1 - dir * 0.14;
-        for (let j = 0; j <= ns; j++) {
-          const pz = postZ(j);
-          m.box(px, fl + ph / 2, pz, 0.13, ph, 0.13, vary(s.trim, 0.9, 0.2), 0);
-          if (j < ns && s.rail !== false) {
-            const a = pz;
-            const b = postZ(j + 1);
-            // side steps are given as u along the side wall (0 = its middle)
-            if (!sideSteps.some((u) => -dep / 2 - dir * u > a && -dep / 2 - dir * u < b)) {
-              for (const [ry2, t] of [
-                [0.92, 0.08],
-                [0.55, 0.06],
-                [0.2, 0.06],
-              ] as [number, number][])
-                m.box(px, fl + ry2, (a + b) / 2, t, t, b - a, shade(s.trim, 0.95), 0);
-            }
-          }
-        }
-        // the last bay, from the corner of the house out to the front porch's end post
-        if (pd && s.rail !== false) {
-          for (const [ry2, t] of [
-            [0.92, 0.08],
-            [0.55, 0.06],
-            [0.2, 0.06],
-          ] as [number, number][])
-            m.box(px, fl + ry2, (pd - 0.14) / 2, t, t, pd - 0.14, shade(s.trim, 0.95), 0);
-        }
-        m.box(px, fl + ph + 0.07, (-dep + pd) / 2, 0.15, 0.15, dep + pd, shade(s.trim, 0.88), 0);
-        for (const u of sideSteps) tbox(m, x1 + dir * 0.24, fl / 2 - 0.1, -dep / 2 - dir * u, 0.46, fl / 2 + 0.2, 1.7, vary(WOOD.grey, 0.7, 0.2));
-        const ex = x1 + dir * 0.3;
-        const zFront = pd ? pd + 0.3 : 0.3;
-        slope(m, [ex, ey, zFront], [ex, ey, -dep - 0.3], [x0, hy, pd ? 0 : 0.3], [x0, hy, -dep - 0.3], 3, Math.max(3, Math.round(dep / 1.3)), s.roof, s.roofGloss, s.roofRust);
-        m.box(ex, ey - 0.06, (zFront - dep - 0.3) / 2, 0.05, 0.12, dep + 0.3 + zFront, shade(s.trim, 0.9), 0);
-      }
-    },
-    gy,
-  );
-
-  // ---- collision: the body, the decks (walkable), the steps, the rails
-  d.solid(x, z, yaw, gy, 0, (h + rise) / 2, -dep / 2, w / 2 + (s.style === 'sod' ? 0.3 : 0), (h + rise) / 2 + 0.5, dep / 2 + (s.style === 'sod' ? 0.3 : 0));
-  if (pd) {
-    d.solid(x, z, yaw, gy, (xl + xr) / 2, fl / 2 - 0.3, pd / 2, (xr - xl) / 2, fl / 2 + 0.3, pd / 2);
-    for (const u of steps) d.solid(x, z, yaw, gy, u, fl / 4 - 0.3, pd + 0.24, 0.85, fl / 4 + 0.3, 0.23);
-    if (s.rail !== false) {
-      for (let i = 0; i < np; i++) {
-        const a = postX(i);
-        const b = postX(i + 1);
-        if (steps.some((u) => u > a && u < b)) continue;
-        d.solid(x, z, yaw, gy, (a + b) / 2, fl + 0.5, pd - 0.14, (b - a) / 2, 0.5, 0.06);
-      }
-    }
-  }
-  if (dir) {
-    const x1 = dir * (w / 2 + sd);
-    d.solid(x, z, yaw, gy, (dir * (w + sd)) / 2, fl / 2 - 0.3, -dep / 2, sd / 2, fl / 2 + 0.3, dep / 2);
-    for (const u of sideSteps) d.solid(x, z, yaw, gy, x1 + dir * 0.24, fl / 4 - 0.3, -dep / 2 - dir * u, 0.23, fl / 4 + 0.3, 0.85);
-    if (s.rail !== false) {
-      const px = x1 - dir * 0.14;
-      for (let j = 0; j < ns; j++) {
-        const a = postZ(j);
-        const b = postZ(j + 1);
-        if (sideSteps.some((u) => -dep / 2 - dir * u > a && -dep / 2 - dir * u < b)) continue;
-        d.solid(x, z, yaw, gy, px, fl + 0.5, (a + b) / 2, 0.06, 0.5, (b - a) / 2);
-      }
-      if (pd) d.solid(x, z, yaw, gy, px, fl + 0.5, (pd - 0.14) / 2, 0.06, 0.5, (pd - 0.14) / 2);
-    }
-  }
-  return gy;
-}
-
-/**
- * A fieldstone chimney built against a wall. Local frame: origin at the foot of
- * the wall, the stack standing out along +z. Smoke rises from it when `smoke`.
- */
-export function stoneChimney(d: Dresser, x: number, z: number, yaw: number, o: { w?: number; shoulder: number; top: number; smoke?: boolean; col?: Col }): void {
-  const gy = d.ground.heightAt(x, z);
-  const bw = o.w ?? 1.6;
-  const col = o.col ?? STONE;
-  d.place(
-    x,
-    z,
-    yaw,
-    (m) => {
-      const CH = 0.32;
-      for (let y = -0.4; y < o.top; y += CH) {
-        const t = y < o.shoulder ? 0 : Math.min(1, (y - o.shoulder) / 0.9);
-        const wv = bw + (0.85 - bw) * t;
-        const dv = 0.8 + (0.62 - 0.8) * t;
-        let a = -wv / 2;
-        while (a < wv / 2 - 0.05) {
-          const b = Math.min(wv / 2, a + 0.3 + rg.next() * 0.4);
-          const c = vary(rg.chance(0.3) ? 0x9a8468 : col, 0.74, 0.4);
-          m.box((a + b) / 2, y + CH / 2, dv / 2 - 0.04 + (rg.next() - 0.5) * 0.04, b - a + 0.01, CH + 0.01, dv, c, 0);
-          a = b;
-        }
-      }
-      m.box(0, o.top + 0.06, 0.27, 1.05, 0.14, 0.8, shade(col, 0.6), 0);
-      m.box(0, o.top + 0.2, 0.27, 0.6, 0.16, 0.44, 0x1a1512, 0);
-      if (o.smoke) d.fires.push(m.xf(0, o.top - 0.75, 0.27));
-    },
-    gy,
-  );
-  d.solid(x, z, yaw, gy, 0, o.top / 2, 0.36, bw / 2, o.top / 2 + 0.3, 0.4);
 }
 
 // ====================================================================== fences and yards
@@ -559,14 +205,23 @@ function poleFence(d: Dresser, pp: [number, number][], o: FenceOpts = {}): void 
       const [ax, az] = pp[i]!;
       const ay = g.heightAt(ax, az);
       const ph = postH + (rg.next() - 0.5) * 0.14;
-      m.box(ax, ay + ph / 2 - 0.25, az, 0.15, ph + 0.5, 0.15, vary(col, 0.7, 0.3), 0);
+      // a split post, dark where it goes into the ground, leaning a little as they all do
+      const lx = (rg.next() - 0.5) * 0.07;
+      const lz = (rg.next() - 0.5) * 0.07;
+      baulk(m, [ax, ay - 0.5, az], [ax + lx, ay + ph, az + lz], 0.17, 0.16, vary(col, 0.78, 0.26), { caps: 2, arris: true, k0: 0.6, k1: 1.08 });
       if (i === pp.length - 1 || o.gaps?.includes(i)) continue;
       const [bx, bz] = pp[i + 1]!;
       const by = g.heightAt(bx, bz);
+      // the rails run on past the posts they are let into
+      const len = Math.hypot(bx - ax, bz - az);
+      const ux = ((bx - ax) / len) * 0.13;
+      const uz = ((bz - az) / len) * 0.13;
+      const dy = ((by - ay) / len) * 0.13;
       for (const rh of rails) {
-        const j0 = (rg.next() - 0.5) * 0.07;
-        const j1 = (rg.next() - 0.5) * 0.07;
-        m.rod([ax, ay + rh + j0, az], [bx, by + rh + j1, bz], r, r * 0.85, 4, vary(col, 0.8, 0.34), 0);
+        const j0 = (rg.next() - 0.5) * 0.08;
+        const j1 = (rg.next() - 0.5) * 0.08;
+        const thin = rg.chance(0.5);
+        trod(m, [ax - ux, ay + rh + j0 - dy, az - uz], [bx + ux, by + rh + j1 + dy, bz + uz], r * (thin ? 0.95 : 1.18), r * (thin ? 1.18 : 0.95), vary(col, 0.82, 0.32));
       }
     }
   });
@@ -583,19 +238,101 @@ function poleFence(d: Dresser, pp: [number, number][], o: FenceOpts = {}): void 
 
 /** A plank gate leaf hinged at the origin, swung along local +x. */
 function gateLeaf(m: MeshBuilder, len: number, col: Col = WOOD.grey): void {
-  for (const y of [0.3, 0.72, 1.14]) m.box(len / 2, y, 0, len, 0.12, 0.04, vary(col, 0.8, 0.3), 0);
-  for (const x of [0.06, len - 0.06]) m.box(x, 0.72, 0, 0.1, 1.1, 0.06, shade(col, 0.75), 0);
-  m.push().translate(len / 2, 0.72, 0.03).rotate(0, 0, Math.atan2(0.84, len));
-  m.box(0, 0, 0, Math.hypot(0.84, len), 0.1, 0.03, shade(col, 0.85), 0);
-  m.pop();
+  for (const y of [0.3, 0.72, 1.14]) tbox(m, len / 2, y, 0, len, 0.13, 0.04, vary(col, 0.8, 0.3));
+  for (const x of [0.06, len - 0.06]) tbox(m, x, 0.72, 0, 0.1, 1.1, 0.07, shade(col, 0.8));
+  baulk(m, [0.1, 0.3, 0.035], [len - 0.1, 1.14, 0.035], 0.035, 0.11, shade(col, 0.88), { caps: 0, seed: 3 });
+  // strap hinges, and the hoop of wire that holds it to its post
+  for (const y of [0.3, 1.14]) m.box(0.2, y, 0.03, 0.44, 0.05, 0.02, IRON, 0.4);
 }
 
 // ====================================================================== ranch clutter
 
+/** A pressed bale, metre long: it swells between its two twines and is drawn in under them, its corners rubbed round, its cut ends darker. */
 function hayBale(m: MeshBuilder, x: number, y: number, z: number, yaw = 0, tilt = 0): void {
   m.push().translate(x, y, z).rotate(0, yaw, tilt);
-  m.box(0, 0.23, 0, 1.0, 0.46, 0.5, vary(HAY, 0.8, 0.34), 0);
-  for (const sx of [-0.28, 0.28]) m.box(sx, 0.23, 0, 0.03, 0.48, 0.52, shade(ROPE, 0.7), 0);
+  const base = vary(HAY, 0.92, 0.26);
+  // it is pressed in flakes a hand thick, each its own tone and a finger in or out of the next
+  const prof: [number, number][] = [
+    [-0.5, 0.92],
+    [-0.45, 1.0],
+    [-0.36, 1.03],
+    [-0.28, 0.94],
+    [-0.19, 1.03],
+    [-0.08, 1.05],
+    [0.03, 1.03],
+    [0.13, 1.05],
+    [0.21, 1.02],
+    [0.28, 0.94],
+    [0.37, 1.04],
+    [0.45, 1.0],
+    [0.5, 0.92],
+  ].map(([px, k], i): [number, number] => [px!, k! + (i % 3 ? (rg.next() - 0.5) * 0.035 : 0)]);
+  // round the section: the four faces and the rub between them, counter-clockwise seen from +x
+  const ring: [number, number][] = [
+    [0.19, -0.23],
+    [0.25, -0.17],
+    [0.25, 0.17],
+    [0.18, 0.23],
+    [-0.18, 0.23],
+    [-0.25, 0.17],
+    [-0.25, -0.17],
+    [-0.19, -0.23],
+  ];
+  const tone = [0.66, 0.92, 1.12, 1.16, 1.1, 0.9, 0.64, 0.5];
+  const at = (i: number, k: number): V3 => [prof[i]![0], 0.23 + ring[k % 8]![1] * (ring[k % 8]![1] < 0 ? 1 : prof[i]![1]), ring[k % 8]![0] * prof[i]![1]];
+  m.grainPush(1, 0.25, 1, 0.2);
+  for (let i = 0; i < prof.length - 1; i++) {
+    const flake = 0.8 + 0.4 * rg.next();
+    for (let k = 0; k < 7; k++) {
+      const c = shade(base, tone[k]! * flake * (0.94 + 0.12 * rg.next()));
+      const c2 = shade(c, 0.86 + 0.14 * rg.next());
+      quad(m, at(i, k), at(i + 1, k), at(i + 1, k + 1), at(i, k + 1), c, c2, c2, shade(c, 1.05));
+    }
+  }
+  m.grainPop();
+  m.grainPush(1, 0, 1, 0.3);
+  const end = shade(mixCol(HAY, 0x7a5c34, 0.4), 0.86);
+  m.poly(ring.map((_, k) => at(prof.length - 1, 7 - k)), end, 0);
+  m.poly(ring.map((_, k) => at(0, k)), shade(end, 0.92), 0);
+  // the cut ends of the stalks: short strokes every way, pale ones and dark ones
+  // (off the place and not the dice, so nothing after a bale moves)
+  for (const s of [-1, 1]) {
+    for (let q = 0; q < 14; q++) {
+      const h = (n: number): number => hash1(q * 7.3 + n * 3.1 + s * 11 + x * 5.7 + z * 2.9 + y);
+      const a = h(1) * Math.PI;
+      const l = 0.03 + 0.045 * h(2);
+      const [cy, cz] = [0.23 + (h(3) - 0.5) * 0.34, (h(4) - 0.5) * 0.36];
+      const [dy, dz] = [Math.sin(a), Math.cos(a)];
+      const w = 0.006 + 0.004 * h(5);
+      const px = s * 0.504;
+      const p = (u: number, v: number): V3 => [px, cy + dy * u + dz * v, cz + dz * u - dy * v];
+      const c = shade(0xd2b878, h(6) > 0.4 ? 0.8 + 0.4 * h(7) : 0.36);
+      if (s > 0) quad(m, p(-l, -w), p(-l, w), p(l, w), p(l, -w), c);
+      else quad(m, p(-l, w), p(-l, -w), p(l, -w), p(l, w), c);
+    }
+  }
+  m.grainPop();
+  // stalks that got away from the press
+  for (let q = 0; q < 18; q++) {
+    const i = 1 + Math.floor(rg.next() * (prof.length - 2));
+    const k = 1 + Math.floor(rg.next() * 5);
+    const [ax, ay, az] = at(i, k);
+    const [, by, bz] = at(i, k + 1);
+    const t = rg.next();
+    const py = ay + (by - ay) * t;
+    const pz = az + (bz - az) * t;
+    const s = 0.05 + 0.07 * rg.next();
+    const e = (rg.next() - 0.5) * 0.16;
+    m.poly([[ax - 0.006, py, pz * 0.99], [ax + 0.006, py, pz * 0.99], [ax + e, py + (py > 0.3 ? s * 0.7 : -s * 0.4), pz + Math.sign(pz || 1) * s * 0.6]], shade(0xd2b878, 0.8 + 0.4 * rg.next()), 0, 0, true);
+  }
+  for (const i of [3, 9]) {
+    for (let k = 0; k < 7; k++) {
+      const [ax, ay, az] = at(i, k);
+      const [, by, bz] = at(i, k + 1);
+      const o = (v: number, c: number): number => c + (v - c) * 1.035;
+      quad(m, [ax - 0.011, o(ay, 0.23), o(az, 0)], [ax + 0.011, o(ay, 0.23), o(az, 0)], [ax + 0.011, o(by, 0.23), o(bz, 0)], [ax - 0.011, o(by, 0.23), o(bz, 0)], shade(ROPE, 0.62));
+    }
+  }
   m.pop();
 }
 
@@ -733,15 +470,18 @@ function choppingBlock(m: MeshBuilder, x: number, z: number): void {
 
 /** A round stave stock tank brimming with water. */
 function stockTank(m: MeshBuilder, r: number, h: number): void {
-  const n = 14;
+  const n = 30;
+  staves(m, 0, 0, -0.2, h, r + 0.04, r + 0.04, n, WOOD.raw, 23, { k0: 0.66, k1: 1.06 });
+  for (const y of [0.16, h * 0.5, h - 0.12]) hoop(m, 0, 0, y, r + 0.055, n, 0.055, mixCol(IRON, IRON_RUST, 0.3));
+  // its rim, the wet boards inside, the water with the sky on it
+  const rim = mixCol(WOOD.tan, WOOD.grey, 0.5);
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2;
-    m.push().rotate(0, a, 0);
-    tbox(m, 0, h / 2 - 0.1, r, 2 * r * Math.tan(Math.PI / n) + 0.02, h + 0.2, 0.07, vary(WOOD.raw, 0.7, 0.36));
-    m.pop();
+    const b = ((i + 1) / n) * Math.PI * 2;
+    const p = (q: number, rr: number, y: number): V3 => [Math.cos(q) * rr, y, Math.sin(q) * rr];
+    quad(m, p(a, r + 0.04, h), p(a, r - 0.03, h), p(b, r - 0.03, h), p(b, r + 0.04, h), shade(rim, 0.9 + 0.2 * rg.next()));
+    quad(m, p(a, r - 0.03, h), p(a, r - 0.03, h - 0.16), p(b, r - 0.03, h - 0.16), p(b, r - 0.03, h), shade(WOOD.raw, 0.6), shade(WOOD.raw, 0.32), shade(WOOD.raw, 0.32), shade(WOOD.raw, 0.6));
   }
-  m.cyl(0, h * 0.25, h * 0.25 + 0.06, 0, r + 0.05, r + 0.05, n, IRON, 0.5);
-  m.cyl(0, h * 0.8, h * 0.8 + 0.06, 0, r + 0.05, r + 0.05, n, IRON, 0.5);
   m.cyl(0, h - 0.2, h - 0.12, 0, r - 0.02, r - 0.02, n, 0x3c5a66, 0.9);
 }
 
@@ -761,7 +501,11 @@ function ranchWindmill(d: Dresser, x: number, z: number, yaw: number, H = 10): v
         [1, 1],
         [-1, 1],
       ] as const;
-      for (const [sx, sz] of corners) m.rod([sx * B, -0.5, sz * B], [sx * T, H, sz * T], 0.1, 0.075, 4, vary(WOOD.grey, 0.75, 0.2), 0);
+      const TIMBER = mixCol(WOOD.grey, WOOD.dark, 0.42);
+      for (const [sx, sz] of corners) {
+        baulk(m, [sx * B, -0.5, sz * B], [sx * T, H, sz * T], 0.19, 0.19, vary(TIMBER, 0.86, 0.2), { caps: 2, arris: true, k0: 0.7, k1: 1.1 });
+        mbox(m, sx * B, 0.02, sz * B, 0.52, 0.34, 0.52, vary(STONE, 0.75, 0.25));
+      }
       const tiers = 4;
       for (let k = 0; k < tiers; k++) {
         const y0 = 0.5 + (k * (H - 1)) / tiers;
@@ -771,47 +515,67 @@ function ranchWindmill(d: Dresser, x: number, z: number, yaw: number, H = 10): v
         for (let c = 0; c < 4; c++) {
           const [ax, az] = corners[c]!;
           const [bx, bz] = corners[(c + 1) % 4]!;
-          m.rod([ax * r0, y0, az * r0], [bx * r1, y1, bz * r1], 0.035, 0.035, 3, vary(WOOD.grey, 0.8, 0.2), 0);
-          m.rod([ax * r1, y1, az * r1], [bx * r1, y1, bz * r1], 0.04, 0.04, 3, WOOD.grey, 0);
+          // a cross in every bay, a girt over it
+          const c0 = vary(TIMBER, 0.86, 0.24);
+          baulk(m, [ax * r0, y0, az * r0], [bx * r1, y1, bz * r1], 0.05, 0.1, c0, { caps: 0 });
+          baulk(m, [bx * r0, y0, bz * r0], [ax * r1, y1, az * r1], 0.05, 0.1, shade(c0, 0.9), { caps: 0 });
+          baulk(m, [ax * r1, y1, az * r1], [bx * r1, y1, bz * r1], 0.08, 0.12, shade(TIMBER, 1.05), { caps: 0 });
         }
       }
       // the platform under the head, and a ladder up one face
-      tbox(m, 0, H - 1.5, 0, 1.5, 0.07, 1.5, vary(WOOD.grey, 0.7, 0.2));
-      for (let y = 0.4; y < H - 1.6; y += 0.42) {
-        const rr = B - ((B - T) * (y + 0.5)) / (H + 0.5);
-        tbox(m, 0, y, rr + 0.02, 0.44, 0.04, 0.04, WOOD.dark);
+      const PY = H - 1.5;
+      planks(m, [0.8, PY, -0.8], [-1.6, 0, 0], [0, 0, 1.6], shade(WOOD.grey, 0.9), 3, { bw: 0.22, th: 0.06, uneven: 0.03, ends: 3, edges: true, under: true });
+      for (const sx of [-1, 1]) {
+        const foot = B - ((B - T) * 0.5) / (H + 0.5) + 0.06;
+        const head = B - ((B - T) * (PY + 0.5)) / (H + 0.5) + 0.06;
+        baulk(m, [sx * 0.23, 0, foot], [sx * 0.23, PY + 0.7, head - 0.06], 0.05, 0.07, shade(TIMBER, 1.1), { caps: 2 });
       }
-      // the wheel
-      m.push().translate(0, H + 0.25, 0.55);
-      const blades = 16;
+      for (let y = 0.4; y < H - 1.6; y += 0.36) {
+        const rr = B - ((B - T) * (y + 0.5)) / (H + 0.5);
+        tbox(m, 0, y, rr + 0.08, 0.5, 0.045, 0.045, shade(TIMBER, 1.2));
+      }
+      // ---- the wheel: eighteen curved vanes on two iron rings, the sky between them
+      m.push().translate(0, H + 0.25, 0.62);
+      const R0 = 0.62;
+      const R1 = 1.78;
+      const blades = 18;
+      const rust = mixCol(TIN, RUST, 0.55);
       for (let i = 0; i < blades; i++) {
         m.push().rotate(0, 0, (i / blades) * Math.PI * 2 + 0.1);
-        m.push().translate(0, 1.05, 0).rotate(0, 0.5, 0);
-        m.taper(0, 0, 0, 0.36, 1.3, 0.02, 0.45, 1, i % 4 === 3 ? mixCol(TIN, RUST, 0.5) : shade(TIN, i % 2 ? 1.05 : 0.85), 0.5);
-        m.pop();
+        const c = i % 5 === 3 ? rust : shade(mixCol(TIN, 0x5a4a46, 0.6), 0.66 + 0.26 * rg.next());
+        // each is set across the wind and dished: two flats with a bend up the middle
+        const wa = 0.085;
+        const wb = 0.235;
+        const p = (s: number, rr: number, w: number): V3 => [s * w, rr, s * w * 0.5 + (s === 0 ? -0.045 : 0)];
+        const lo = shade(c, 0.84);
+        m.poly([p(-1, R0, wa), p(0, R0, wa), p(0, R1, wb), p(-1, R1, wb)], c, 0.35, 0, true);
+        m.poly([p(0, R0, wa), p(1, R0, wa), p(1, R1, wb), p(0, R1, wb)], lo, 0.35, 0, true);
+        // a spoke to every third
+        if (i % 3 === 0) m.rod([0, 0.1, -0.06], [0, R1 - 0.1, -0.09], 0.02, 0.016, 4, IRON_DARK, 0.4);
         m.pop();
       }
+      for (const rr of [R0 + 0.06, R1 - 0.34]) {
+        const n = 24;
+        for (let i = 0; i < n; i++) {
+          const a = (i / n) * Math.PI * 2;
+          const b = ((i + 1) / n) * Math.PI * 2;
+          m.rod([Math.cos(a) * rr, Math.sin(a) * rr, -0.09], [Math.cos(b) * rr, Math.sin(b) * rr, -0.09], 0.018, 0.018, 3, i % 7 === 2 ? shade(RUST, 0.8) : IRON_DARK, 0.4);
+        }
+      }
       m.push().rotate(Math.PI / 2, 0, 0);
-      m.cyl(0, -0.02, 0.02, 0, 1.72, 1.72, 16, IRON, 0.4);
-      m.cyl(0, -0.03, 0.03, 0, 1.64, 1.64, 16, 0x15110f, 0);
-      m.cyl(0, -0.2, 0.25, 0, 0.13, 0.13, 6, IRON, 0.4);
+      m.cyl(0, -0.3, 0.12, 0, 0.13, 0.11, 8, IRON, 0.4);
+      m.cyl(0, 0.12, 0.17, 0, 0.07, 0.05, 8, 0xb8893a, 0.6);
       m.pop();
       m.pop();
-      m.box(0, H + 0.25, 0, 0.3, 0.34, 0.6, IRON, 0.4);
-      // tail vane
-      m.rod([0, H + 0.25, 0], [0, H + 0.25, -2.1], 0.03, 0.03, 3, IRON, 0.4);
-      m.poly(
-        [
-          [0, H - 0.3, -1.5],
-          [0, H + 0.8, -1.5],
-          [0, H + 0.55, -2.8],
-          [0, H - 0.05, -2.8],
-        ],
-        0x8c3a2a,
-        0.3,
-        0,
-        true,
-      );
+      // the gearbox on its turntable
+      m.box(0, H + 0.25, 0.02, 0.32, 0.4, 0.56, IRON, 0.4);
+      m.cyl(0, H - 0.06, H + 0.06, 0, 0.3, 0.3, 10, mixCol(IRON, IRON_RUST, 0.4), 0.3);
+      // the tail: a boom of two rods, a sheet of tin on ribs with a notch cut in its end
+      for (const y of [0.42, 0.1]) m.rod([0, H + y, -0.2], [0, H + 0.26 + (y - 0.26) * 1.4, -2.2], 0.022, 0.022, 4, IRON, 0.4);
+      const VANE: Col = 0x8c3a2a;
+      m.poly([[0, H - 0.18, -1.35], [0, H + 0.7, -1.35], [0, H + 0.86, -2.62], [0, H + 0.26, -2.36]], VANE, 0.25, 0, true);
+      m.poly([[0, H - 0.18, -1.35], [0, H + 0.26, -2.36], [0, H - 0.34, -2.62]], shade(VANE, 0.88), 0.25, 0, true);
+      for (const zz of [-1.42, -2.2]) tbox(m, 0, H + 0.26, zz, 0.035, zz < -2 ? 1.08 : 0.86, 0.04, shade(VANE, 0.7));
       // the sucker rod down to the pump
       m.rod([0, H, 0], [0, 0.9, 0], 0.02, 0.02, 3, IRON, 0.4);
       m.cyl(0, 0, 0.9, 0, 0.09, 0.07, 6, IRON, 0.5);
@@ -908,8 +672,7 @@ function smithy(d: Dresser, x: number, z: number, yaw: number, lit: boolean): vo
         m.rod([sx * (w / 2 - 0.1), hf - 0.9, -0.1], [sx * (w / 2 - 1.0), hf - 0.08, -0.1], 0.06, 0.06, 4, WOOD.dark, 0);
       }
       tbox(m, 0, hf, -0.1, w + 0.3, 0.2, 0.2, shade(WOOD.dark, 0.9));
-      for (let i = 0; i < 4; i++) m.rod([-w / 2 + 0.4 + i * ((w - 0.8) / 3), hf + 0.08, 0.2], [-w / 2 + 0.4 + i * ((w - 0.8) / 3), hb + 0.08, -dep - 0.1], 0.05, 0.05, 4, shade(WOOD.dark, 0.8), 0);
-      slope(m, [-w / 2 - 0.4, hb + 0.02, -dep - 0.45], [w / 2 + 0.4, hb + 0.02, -dep - 0.45], [-w / 2 - 0.4, hf + 0.24, 0.7], [w / 2 + 0.4, hf + 0.24, 0.7], 2, 7, TIN, 0.45, 0.4);
+      leanRoof(m, w + 0.8, hb + 0.06, -dep - 0.45, hf + 0.28, 0.7, TIN);
 
       // ---- the forge: a stone hearth, coals, an iron hood and flue
       const fx = -w / 2 + 1.25;
@@ -973,7 +736,7 @@ function smithy(d: Dresser, x: number, z: number, yaw: number, lit: boolean): vo
         m.rod([sx, 0, 0.35], [sx, 0.75, 0], 0.04, 0.04, 4, WOOD.dark, 0);
       }
       m.push().translate(0, 0.75, 0).rotate(0, 0, Math.PI / 2);
-      m.cyl(0, -0.07, 0.07, 0, 0.4, 0.4, 10, 0x9a9388, 0.2);
+      m.cyl(0, -0.07, 0.07, 0, 0.4, 0.4, 16, 0x7a7066, 0.1);
       m.cyl(0, -0.36, 0.36, 0, 0.03, 0.03, 4, IRON, 0.4);
       m.pop();
       m.pop();
@@ -990,199 +753,6 @@ function smithy(d: Dresser, x: number, z: number, yaw: number, lit: boolean): vo
   d.solid(x, z, yaw, gy, 0.5, 0.4, -2.1, 0.3, 0.5, 0.3);
 }
 
-/**
- * The big red barn: gambrel roof with a hay hood, half-open sliding doors,
- * loft door and hoist, a lean-to down one side. Local frame: origin at the
- * middle of the front wall, front facing +z; the lean-to is on local -x.
- */
-function barn(d: Dresser, x: number, z: number, yaw: number): void {
-  const gy = d.ground.heightAt(x, z);
-  const w = 10;
-  const dep = 14;
-  const h = 4.4;
-  const KX = 3.0;
-  const KY = 7.0;
-  const RY = 8.5;
-  const RED: Col = 0x8a3526;
-  const TRIM: Col = 0xd6caae;
-  const ROOF: Col = 0x4d4038;
-  const top = (u: number): number => {
-    const a = Math.abs(u);
-    return a >= KX ? h + ((w / 2 - a) / (w / 2 - KX)) * (KY - h) : KY + ((KX - a) / KX) * (RY - KY);
-  };
-  d.place(
-    x,
-    z,
-    yaw,
-    (m) => {
-      const F = 0.3;
-      mbox(m, 0, -0.2, -dep / 2, w + 0.2, 1.0, dep + 0.2, shade(STONE, 0.66));
-      // ---- walls
-      boardsV(m, -w / 2, w / 2, F, h, RED, 0.25, top);
-      m.push().translate(0, 0, -dep).rotate(0, Math.PI, 0);
-      boardsV(m, -w / 2, w / 2, F, h, shade(RED, 0.9), 0.25, top);
-      for (const sx of [-1, 1]) m.box((sx * w) / 2, (F + h) / 2, 0.02, 0.2, h - F, 0.1, TRIM, 0);
-      m.pop();
-      for (const sx of [-1, 1]) {
-        m.push().translate((sx * w) / 2, 0, -dep / 2).rotate(0, (sx * Math.PI) / 2, 0);
-        boardsV(m, -dep / 2, dep / 2, F, h, shade(RED, 0.93), 0.35);
-        for (const u of [-4.4, 0, 4.4]) {
-          if (sx < 0 && u < 3) continue; // the lean-to covers these
-          windowAt(m, u, 2.7, 0.8, 0.8, TRIM, { u, k: 'win', lit: 0 });
-        }
-        m.pop();
-      }
-      for (const sx of [-1, 1]) m.box((sx * w) / 2, (F + h) / 2, 0.02, 0.2, h - F, 0.1, TRIM, 0);
-      m.box(0, h + 0.05, 0.03, w, 0.16, 0.06, TRIM, 0);
-
-      // ---- the great doorway: one leaf shut, the other slid back along its rail
-      const DW = 3.6;
-      const DH = 3.5;
-      m.box(0, F + DH / 2, 0.02, DW, DH, 0.05, 0x0e0a08, 0);
-      m.box(0, F + DH + 0.1, 0.05, DW + 0.4, 0.2, 0.08, TRIM, 0);
-      for (const sx of [-1, 1]) m.box(sx * (DW / 2 + 0.1), F + DH / 2, 0.05, 0.2, DH, 0.08, TRIM, 0);
-      m.box(0.9, F + DH + 0.32, 0.16, DW * 2 + 0.2, 0.07, 0.07, IRON, 0.4);
-      const leaf = (cx: number, zz: number): void => {
-        const lw = DW / 2;
-        boardsV(m, cx - lw / 2, cx + lw / 2, F + 0.06, F + DH, shade(RED, 0.84), 0.3, undefined, zz);
-        for (const y of [F + 0.14, F + DH - 0.08]) m.box(cx, y, zz + 0.02, lw, 0.16, 0.04, TRIM, 0);
-        for (const sx of [-1, 1]) m.box(cx + sx * (lw / 2 - 0.08), F + DH / 2, zz + 0.02, 0.16, DH, 0.04, TRIM, 0);
-        for (const sx of [-1, 1]) {
-          m.push().translate(cx, F + DH / 2, zz + 0.025).rotate(0, 0, sx * Math.atan2(lw - 0.3, DH - 0.3));
-          m.box(0, 0, 0, 0.14, Math.hypot(lw - 0.3, DH - 0.3), 0.03, TRIM, 0);
-          m.pop();
-        }
-        for (const sx of [-0.5, 0.5]) m.box(cx + sx * lw * 0.7, F + DH + 0.2, zz + 0.03, 0.08, 0.3, 0.04, IRON, 0.4);
-      };
-      leaf(-DW / 4, 0.1);
-      leaf(DW / 2 + DW / 4 + 0.1, 0.17);
-      // what shows in the gap: bales stacked inside, a lantern burning low
-      hayBale(m, 0.7, F, -0.25, 0.1);
-      hayBale(m, 1.2, F + 0.46, -0.3, -0.1);
-      hayBale(m, 0.6, F + 0.92, -0.32, 0.05);
-      m.box(1.5, 2.3, 0.05, 0.12, 0.2, 0.04, FLAME, 0);
-
-      // ---- the loft door, thrown open, and the hoist
-      m.box(0, 5.75, 0.02, 1.5, 1.7, 0.05, 0x0e0a08, 0);
-      m.box(0, 4.86, 0.08, 1.9, 0.1, 0.2, TRIM, 0);
-      for (const sx of [-1, 1]) {
-        m.box(sx * 0.82, 5.75, 0.05, 0.12, 1.8, 0.08, TRIM, 0);
-        m.push().translate(sx * 0.88, 4.92, 0.08).rotate(0, sx * -0.35, 0);
-        m.box(sx * 0.38, 0.84, 0, 0.75, 1.66, 0.05, shade(RED, 0.8), 0);
-        m.box(sx * 0.38, 0.84, sx > 0 ? 0.03 : 0.03, 0.75, 0.12, 0.03, TRIM, 0);
-        m.pop();
-      }
-      m.blob(0.1, 5.1, 0.12, 0.62, 0.3, 0.3, 6, 3, vary(HAY, 0.9, 0.2), 0);
-      tbox(m, 0, RY - 0.62, 0.95, 0.2, 0.24, 2.5, WOOD.dark);
-      m.rod([0, RY - 1.9, 0.05], [0, RY - 0.72, 1.5], 0.06, 0.06, 4, WOOD.dark, 0);
-      m.push().translate(0, RY - 0.92, 1.95).rotate(0, 0, Math.PI / 2);
-      m.cyl(0, -0.05, 0.05, 0, 0.16, 0.16, 8, IRON, 0.5);
-      m.pop();
-      m.rod([0, RY - 1.0, 1.95], [0, 4.62, 1.95], 0.018, 0.018, 4, ROPE, 0);
-      hayBale(m, 0, 4.1, 1.95, 0.35);
-      for (const sx of [-0.28, 0.28]) m.rod([sx, 4.56, 1.95], [0, 4.86, 1.95], 0.014, 0.014, 3, ROPE, 0);
-
-      // ---- the roof: four planes, the ridge thrown forward into a hood
-      const L = 0.06;
-      const EX = w / 2 + 0.4;
-      const EY = h - 0.52 + L;
-      const ZB = -dep - 0.5;
-      const ZF = 0.5;
-      const ZH = 1.7;
-      for (const sx of [-1, 1]) {
-        slope(m, [sx * EX, EY, ZB], [sx * EX, EY, ZF], [sx * KX, KY + L, ZB], [sx * KX, KY + L, ZF], 3, 8, ROOF);
-        slope(m, [sx * KX, KY + L, ZB], [sx * KX, KY + L, ZF], [0, RY + L, ZB], [0, RY + L, ZH], 3, 8, ROOF);
-        m.rod([sx * EX, EY - 0.04, ZF], [sx * KX, KY, ZF], 0.08, 0.08, 4, TRIM, 0);
-        m.rod([sx * KX, KY, ZF], [0, RY, ZH], 0.08, 0.08, 4, TRIM, 0);
-        m.rod([sx * EX, EY - 0.04, ZB], [sx * KX, KY, ZB], 0.08, 0.08, 4, TRIM, 0);
-        m.rod([sx * KX, KY, ZB], [0, RY, ZB], 0.08, 0.08, 4, TRIM, 0);
-        m.box(sx * EX, EY - 0.08, (ZB + ZF) / 2, 0.06, 0.14, ZF - ZB, shade(TRIM, 0.9), 0);
-      }
-      m.box(0, RY + 0.12, (ZB + ZH) / 2, 0.34, 0.12, ZH - ZB, shade(ROOF, 0.7), 0);
-      // cupola and weather vane
-      const cz = -dep * 0.5;
-      m.box(0, RY + 0.55, cz, 1.1, 0.9, 1.1, shade(RED, 0.9), 0);
-      for (let i = 0; i < 3; i++) {
-        m.box(0, RY + 0.35 + i * 0.22, cz, 1.16, 0.06, 0.8, 0x1a1512, 0);
-        m.box(0, RY + 0.35 + i * 0.22, cz, 0.8, 0.06, 1.16, 0x1a1512, 0);
-      }
-      m.taper(0, RY + 1.4, cz, 1.6, 0.8, 1.6, 0.04, 0.04, ROOF, 0);
-      m.rod([0, RY + 1.7, cz], [0, RY + 2.9, cz], 0.02, 0.02, 4, IRON, 0.5);
-      m.box(0, RY + 2.3, cz, 0.7, 0.03, 0.03, IRON, 0.5);
-      m.box(0, RY + 2.3, cz, 0.03, 0.03, 0.7, IRON, 0.5);
-      m.push().translate(0, RY + 2.7, cz).rotate(0, 0.7, 0);
-      m.box(0, 0, 0, 1.0, 0.03, 0.03, IRON, 0.5);
-      m.taper(0.5, 0, 0, 0.2, 0.2, 0.02, 0.1, 1, 0xb8893a, 0.7);
-      m.box(-0.42, 0, 0, 0.26, 0.24, 0.02, 0xb8893a, 0.7);
-      m.pop();
-
-      // ---- the lean-to down the east side: a tin roof on posts, stalls under it
-      const LZ0 = -3;
-      const LW = 3.3;
-      const lx = -w / 2 - LW;
-      slope(m, [lx - 0.35, 2.4, ZB + 0.2], [lx - 0.35, 2.4, LZ0 + 0.35], [-w / 2, 3.75, ZB + 0.2], [-w / 2, 3.75, LZ0 + 0.35], 2, 7, TIN, 0.45, 0.4);
-      const npost = 4;
-      for (let i = 0; i < npost; i++) {
-        const pz = LZ0 - 0.1 + (i * (-dep - LZ0 + 0.2)) / (npost - 1);
-        tbox(m, lx + 0.1, 1.0, pz, 0.18, 3.0, 0.18, vary(WOOD.dark, 0.8, 0.25));
-        m.rod([lx + 0.1, 2.52, pz], [-w / 2, 3.6, pz], 0.06, 0.06, 4, shade(WOOD.dark, 0.85), 0);
-        if (i < npost - 1) m.rod([lx + 0.1, 1.75, pz], [lx + 0.1, 2.45, pz - 0.7], 0.045, 0.045, 4, WOOD.dark, 0);
-      }
-      tbox(m, lx + 0.1, 2.46, (LZ0 - dep) / 2, 0.16, 0.16, dep + LZ0 + 0.4, shade(WOOD.dark, 0.9));
-      m.push().translate(-w / 2 - LW / 2, 0, -dep + 0.08).rotate(0, Math.PI, 0);
-      boardsV(m, -LW / 2, LW / 2, 0, 2.4, shade(RED, 0.8), 0.33, (u) => 2.45 + ((u + LW / 2) / LW) * 1.25);
-      m.pop();
-      m.push().translate(-w / 2 - LW / 2, 0, -dep + 0.1);
-      boardsV(m, -LW / 2, LW / 2, 0, 2.4, shade(RED, 0.5), 0.33, (u) => 2.45 + ((LW / 2 - u) / LW) * 1.25);
-      m.pop();
-      // a stall rail, bales, sacks, a plough, a wheel against the wall
-      m.rod([lx + 0.1, 1.1, -dep + 0.1], [lx + 0.1, 1.1, -dep + 4.6], 0.05, 0.05, 4, WOOD.grey, 0);
-      m.rod([lx + 0.1, 0.6, -dep + 0.1], [lx + 0.1, 0.6, -dep + 4.6], 0.05, 0.05, 4, WOOD.grey, 0);
-      m.rod([lx + 0.1, 1.1, -dep + 4.6], [-w / 2, 1.1, -dep + 4.6], 0.05, 0.05, 4, WOOD.grey, 0);
-      hayHeap(m, -w / 2 - 1.5, 0, -dep + 2.2, 1.2, 1.3);
-      for (const [bx, by, bz, a] of [
-        [-0.8, 0, -6.0, 0.1],
-        [-0.8, 0, -7.1, -0.05],
-        [-0.8, 0.46, -6.5, 0.2],
-        [-1.9, 0, -6.4, 1.5],
-      ] as [number, number, number, number][])
-        hayBale(m, -w / 2 + bx, by, bz, Math.PI / 2 + a);
-      sack(m, -w / 2 - 0.5, 0, -4.2, 0.3);
-      sack(m, -w / 2 - 0.55, 0.3, -4.5, 1.2);
-      sack(m, -w / 2 - 1.2, 0, -4.4, -0.5, 0xbfae8a);
-      wheel(m, -w / 2 - 0.18, 0.6, -8.6, 0.62, 0.05, 0.2);
-      // the plough
-      m.push().translate(lx + 1.0, 0, -9.0).rotate(0, 0.25, 0);
-      m.rod([0, 0.35, -0.9], [0, 0.5, 0.9], 0.045, 0.045, 4, WOOD.raw, 0);
-      for (const sx of [-1, 1]) m.rod([0, 0.4, -0.5], [sx * 0.3, 0.95, -1.5], 0.03, 0.03, 4, WOOD.raw, 0);
-      m.taper(0.05, 0.16, 0.1, 0.2, 0.34, 0.6, 0.3, 0.6, IRON, 0.6);
-      m.pop();
-      // a lantern by the door, a fork and a barrel
-      m.box(-2.5, 3.1, 0.2, 0.06, 0.06, 0.4, IRON, 0.3);
-      lantern(d, m, -2.5, 2.8, 0.38, true, 11);
-      m.rod([2.9, 0, 0.45], [3.1, 1.75, 0.12], 0.025, 0.025, 4, WOOD.tan, 0);
-      for (const sx of [-0.07, 0, 0.07]) m.rod([3.1 + sx, 1.75, 0.12], [3.13 + sx * 1.5, 2.1, 0.1], 0.012, 0.012, 3, IRON, 0.5);
-      barrel(m, 4.3, 0.55);
-      hayBale(m, -3.5, 0, 0.9, 0.1);
-      hayBale(m, -3.6, 0, 1.5, -0.1);
-      hayBale(m, -3.5, 0.46, 1.2, 0.3);
-      hayBale(m, -4.6, 0, 1.1, 1.4);
-    },
-    gy,
-  );
-  d.solid(x, z, yaw, gy, 0, RY / 2, -dep / 2, w / 2, RY / 2 + 0.5, dep / 2);
-  for (let i = 0; i < 4; i++) {
-    const pz = -3.1 + (i * (-dep + 3 + 0.2)) / 3;
-    const c = Math.cos(yaw);
-    const s = Math.sin(yaw);
-    const lx = -w / 2 - 3.2;
-    d.post(x + lx * c + pz * s, gy, z - lx * s + pz * c, 0.14, 2.6);
-  }
-  d.solid(x, z, yaw, gy, -w / 2 - 1.65, 1.2, -dep + 0.08, 1.65, 1.4, 0.1);
-  d.solid(x, z, yaw, gy, -w / 2 - 0.9, 0.5, -6.5, 0.8, 0.5, 1.0);
-  d.solid(x, z, yaw, gy, -3.7, 0.45, 1.2, 1.0, 0.45, 0.6);
-}
-
 /** The ranch gate: two tall posts, a cross pole, the name board swinging under it, a skull over all. */
 function ranchGate(d: Dresser, x: number, z: number, yaw: number, name: string, sub: string): void {
   const gy = d.ground.heightAt(x, z);
@@ -1193,8 +763,10 @@ function ranchGate(d: Dresser, x: number, z: number, yaw: number, name: string, 
     yaw,
     (m) => {
       for (const sx of [-1, 1]) {
-        m.rod([sx * HW, -0.8, 0], [sx * HW * 0.99, 5.9, 0], 0.21, 0.15, 6, vary(0x6a5038, 0.85, 0.2), 0);
-        m.rod([sx * HW, 3.9, 0], [sx * (HW - 1.25), 5.1, 0], 0.07, 0.07, 4, 0x5a4330, 0);
+        m.rod([sx * HW, -0.8, 0], [sx * HW * 0.99, 5.9, 0], 0.22, 0.155, 9, vary(0x7a5c40, 0.85, 0.2), 0);
+        baulk(m, [sx * HW, 3.9, 0], [sx * (HW - 1.25), 5.1, 0], 0.13, 0.13, 0x6a4f38, { caps: 0 });
+        // an iron band where the ground damp stops
+        m.cyl(sx * HW, 0.7, 0.8, 0, 0.222, 0.222, 9, IRON, 0.4);
         // stones heaped at the foot
         m.blob(sx * HW + 0.3, 0.1, 0.25, 0.4, 0.26, 0.34, 5, 2, vary(STONE, 0.7, 0.3), 0);
         m.blob(sx * HW - 0.32, 0.08, -0.2, 0.34, 0.22, 0.3, 5, 2, vary(STONE, 0.7, 0.3), 0);
@@ -1202,7 +774,7 @@ function ranchGate(d: Dresser, x: number, z: number, yaw: number, name: string, 
         // rope lashings where the pole sits
         m.cyl(sx * HW * 0.99, 5.0, 5.3, 0, 0.19, 0.18, 6, ROPE, 0);
       }
-      m.rod([-HW - 0.9, 5.22, 0], [HW + 0.9, 5.14, 0], 0.15, 0.12, 6, vary(0x6a5038, 0.9, 0.2), 0);
+      m.rod([-HW - 0.9, 5.22, 0], [HW + 0.9, 5.14, 0], 0.16, 0.125, 9, vary(0x7a5c40, 0.9, 0.2), 0);
       // the board, on two chains
       for (const sx of [-1, 1]) m.rod([sx * 1.55, 5.1, 0], [sx * 1.55, 4.62, 0], 0.02, 0.02, 4, IRON, 0.5);
       tbox(m, 0, 4.12, 0, 3.7, 1.02, 0.08, shade(WOOD.dark, 0.8));
@@ -1223,6 +795,37 @@ function ranchGate(d: Dresser, x: number, z: number, yaw: number, name: string, 
   for (const sx of [-1, 1]) d.post(x + sx * HW * Math.cos(yaw), gy - 0.5, z - sx * HW * Math.sin(yaw), 0.24, 4);
 }
 
+/** What stands about the Lazy K's barn, in its frame (homestead.ts `barn`): the stalls under the lean-to, bales and a fork by the door. */
+function barnGear(m: MeshBuilder): void {
+  const lx = -8.3;
+  hayHeap(m, -6.5, 0, -11.8, 1.2, 1.3);
+  for (const [bx, by, bz, a] of [
+    [-0.8, 0, -6.0, 0.1],
+    [-0.8, 0, -7.1, -0.05],
+    [-0.8, 0.46, -6.5, 0.2],
+    [-1.9, 0, -6.4, 1.5],
+  ] as [number, number, number, number][])
+    hayBale(m, -5 + bx, by, bz, Math.PI / 2 + a);
+  sack(m, -5.5, 0, -4.2, 0.3);
+  sack(m, -5.55, 0.3, -4.5, 1.2);
+  sack(m, -6.2, 0, -4.4, -0.5, 0xbfae8a);
+  wheel(m, -5.18, 0.6, -8.6, 0.62, 0.05, 0.2);
+  // the plough
+  m.push().translate(lx + 1.0, 0, -9.0).rotate(0, 0.25, 0);
+  trod(m, [0, 0.35, -0.9], [0, 0.5, 0.9], 0.055, 0.05, WOOD.raw);
+  for (const sx of [-1, 1]) trod(m, [0, 0.4, -0.5], [sx * 0.3, 0.95, -1.5], 0.035, 0.03, WOOD.raw);
+  m.taper(0.05, 0.16, 0.1, 0.2, 0.34, 0.6, 0.3, 0.6, IRON, 0.6);
+  m.pop();
+  // a fork leaning by the door, a barrel at the corner, bales nobody has carried in
+  m.rod([2.9, 0, 0.55], [3.1, 1.75, 0.2], 0.022, 0.022, 5, WOOD.tan, 0);
+  for (const sx of [-0.07, 0, 0.07]) m.rod([3.1 + sx, 1.75, 0.2], [3.13 + sx * 1.5, 2.1, 0.16], 0.01, 0.008, 3, IRON, 0.5);
+  barrel(m, 4.3, 0.55);
+  hayBale(m, -3.5, 0, 0.9, 0.1);
+  hayBale(m, -3.6, 0, 1.5, -0.1);
+  hayBale(m, -3.5, 0.46, 1.2, 0.3);
+  hayBale(m, -4.6, 0, 1.1, 1.4);
+}
+
 // ====================================================================== The Lazy K
 
 function buildLazyK(d: Dresser, keep: KeepOut[]): void {
@@ -1241,8 +844,8 @@ function buildLazyK(d: Dresser, keep: KeepOut[]): void {
     style: 'clap',
     wall: WHITE,
     trim: RED,
-    roof: SHINGLE,
-    door: 0x6a2c22,
+    door: 0x8a3428,
+    age: 0.35,
     porch: 2.6,
     side: -1,
     sideD: 2,
@@ -1267,31 +870,31 @@ function buildLazyK(d: Dresser, keep: KeepOut[]): void {
       { u: 1.8, k: 'door', w: 0.95 },
     ],
   });
-  stoneChimney(d, HX + 5.25, HZ + 4.25, S, { shoulder: 2.5, top: 7.1, smoke: true });
+  stoneChimney(d, HX + 5.25, HZ + 4.25, S, { shoulder: 2.5, top: 7.1, smoke: true, brick: true });
   keep.push({ x: HX + 4, z: HZ - 0.6, r: 0, hx: 8, hz: 7.4, yaw: 0 });
   // the porch: Kessler's chair, a barricade of bales, two lanterns
   d.place(HX, HZ, W, (m) => {
     const FL = 0.36;
     lantern(d, m, -1.0, FL + 2.1, 2.3, true, 11);
     lantern(d, m, -5.4, FL + 2.1, -2.2, true, 9);
-    // rocking chair
-    m.push().translate(2.6, FL, 1.1).rotate(0, 0.35, 0);
-    tbox(m, 0, 0.42, 0, 0.5, 0.05, 0.46, WOOD.raw);
-    tbox(m, 0, 0.8, -0.22, 0.5, 0.7, 0.05, WOOD.raw);
-    for (const sx of [-0.24, 0.24]) {
-      tbox(m, sx, 0.24, 0, 0.05, 0.44, 0.05, WOOD.dark);
-      tbox(m, sx, 0.04, 0, 0.05, 0.05, 0.8, WOOD.dark);
-      tbox(m, sx, 0.62, 0.02, 0.05, 0.05, 0.5, WOOD.dark);
-    }
-    m.pop();
+    rockingChair(m, 2.6, FL, 1.1, 0.35);
     // the siege: bales stacked behind the rail, a table tipped on its side
     hayBale(m, -2.6, FL, 2.05, 0.05);
     hayBale(m, -1.6, FL, 2.1, -0.04);
     hayBale(m, -2.1, FL + 0.46, 2.08, 0.1);
     m.push().translate(1.6, FL, 2.05).rotate(0, 0.08, 0);
-    tbox(m, 0, 0.5, 0, 1.5, 1.0, 0.07, vary(WOOD.raw, 0.8, 0.2));
-    for (const sx of [-0.65, 0.65]) tbox(m, sx, 0.5, -0.36, 0.07, 0.07, 0.7, WOOD.dark);
+    for (const [z, u] of [[0.035, 1], [-0.035, -1]] as const) planks(m, [u * 0.75, 0, z], [0, 1, 0], [-u * 1.5, 0, 0], shade(WOOD.raw, u > 0 ? 0.95 : 0.7), 7, { bw: 0.2, th: 0.07, ends: 0 });
+    for (const y of [0, 1]) tbox(m, 0, y ? 0.99 : 0.01, 0, 1.5, 0.02, 0.075, shade(WOOD.raw, 0.8));
+    for (const sx of [-0.65, 0.65]) for (const y of [0.14, 0.86]) tbox(m, sx, y, -0.4, 0.07, 0.07, 0.72, WOOD.dark);
+    // three shots have come through it
+    for (const [hx, hy] of [[-0.3, 0.62], [0.12, 0.4], [0.44, 0.71]] as const) m.box(hx, hy, 0.037, 0.03, 0.03, 0.004, 0x14100d, 0);
     m.pop();
+    // and more of them stacked on the ground against its corner, toward the bridge: what the painting shows first
+    hayBale(m, -5.75, 0, 3.0, 0.03);
+    hayBale(m, -4.7, 0, 2.98, -0.05);
+    hayBale(m, -5.45, 0, 3.53, 0.08);
+    hayBale(m, -5.3, 0.46, 3.02, -0.04);
+    hayBale(m, -4.2, 0, 3.6, 0.7);
     crate(m, 3.4, 1.9, FL, 0.6, 0.3);
     barrel(m, -3.7, 0.5, FL);
     // a box of shells and a scattergun leaning by the door
@@ -1307,20 +910,24 @@ function buildLazyK(d: Dresser, keep: KeepOut[]): void {
     m.cyl(-4.75, FL + 0.8, FL + 0.92, -8.6, 0.2, 0.26, 8, 0xc8c8c0, 0.6);
   });
 
+  {
+    const y = g.heightAt(HX, HZ);
+    d.solid(HX, HZ, W, y, -5.22, 0.45, 2.98, 1.05, 0.47, 0.28);
+    d.solid(HX, HZ, W, y, -5.0, 0.23, 3.55, 1.0, 0.23, 0.32);
+  }
+
   // ------------------------------------------------ the bunkhouse on the north rim (empty now: dark windows)
   const BX = 445;
   const BZ = 231;
   house(d, BX, BZ, S, {
     w: 9,
     dep: 6.4,
-    h: 2.9,
+    h: 3.05,
     pitch: 0.42,
     style: 'board',
     wall: WOOD.raw,
     trim: WOOD.dark,
-    roof: TIN,
-    roofGloss: 0.45,
-    roofRust: 0.3,
+    tin: true,
     porch: 1.8,
     porchH: 2.15,
     rail: false,
@@ -1473,7 +1080,11 @@ function buildLazyK(d: Dresser, keep: KeepOut[]): void {
   d.solid(461.2, 254.6, 0.5, g.heightAt(461.2, 254.6), 0, 0.3, 0, 1.1, 0.4, 0.38);
 
   // ------------------------------------------------ the barn, south across the yard
-  barn(d, 422.5, 268, N);
+  barn(d, 422.5, 268, N, {
+    bale: (m, x, y, z, yaw) => hayBale(m, x, y, z, yaw),
+    lantern: (m, x, y, z) => lantern(d, m, x, y, z, true, 11),
+    dress: barnGear,
+  });
   keep.push({ x: 424, z: 275, r: 0, hx: 8.4, hz: 9, yaw: 0 });
 
   // ------------------------------------------------ the well in the yard
@@ -1494,13 +1105,13 @@ function buildLazyK(d: Dresser, keep: KeepOut[]): void {
   d.post(448.8, g.heightAt(448.8, 255.3), 255.3, 0.32, 0.5);
   d.place(444.3, 257.5, Math.PI + 0.25, (m) => hayWagon(m));
   d.solid(444.3, 257.5, Math.PI + 0.25, g.heightAt(444.3, 257.5), 0, 1.0, 0, 1.0, 1.1, 1.85);
-  // (on the wagon's far side from the yard: on the near one they made a pocket with it on the run from the post)
-  d.place(442.9, 259.75, 0.4, (m) => {
+  // (close against the wagon, clear of the lane between it and the rock: runs from the post go through there)
+  d.place(442.55, 257.2, 0.4, (m) => {
     hayBale(m, 0, 0, 0, 0);
     hayBale(m, 0.2, 0, 0.62, 0.15);
     hayBale(m, 0.1, 0.46, 0.3, 1.5);
   });
-  d.solid(442.9, 259.75, 0.4, g.heightAt(442.9, 259.75), 0.1, 0.45, 0.3, 0.6, 0.5, 0.6);
+  d.solid(442.55, 257.2, 0.4, g.heightAt(442.55, 257.2), 0.1, 0.45, 0.3, 0.6, 0.5, 0.6);
   keep.push({ x: 445.5, z: 256.5, r: 5.5 });
 
   // ------------------------------------------------ the west feed ground: haystack, racks, salt
@@ -1918,9 +1529,7 @@ export function shed(d: Dresser, x: number, z: number, yaw: number, o: { w: numb
         if (o.front !== 'door') m.rod([sx * (w / 2 - 0.1), hf - 0.8, -0.08], [sx * (w / 2 - 0.85), hf - 0.06, -0.08], 0.05, 0.05, 4, WOOD.dark, 0);
       }
       tbox(m, 0, hf, -0.08, w + 0.24, 0.17, 0.17, shade(WOOD.dark, 0.9));
-      const nr = Math.max(2, Math.round(w / 1.3));
-      for (let i = 0; i <= nr; i++) m.rod([-w / 2 + 0.2 + (i * (w - 0.4)) / nr, hf + 0.08, 0.3], [-w / 2 + 0.2 + (i * (w - 0.4)) / nr, hb + 0.08, -dep - 0.15], 0.045, 0.045, 4, shade(WOOD.dark, 0.8), 0);
-      slope(m, [-w / 2 - 0.35, hb + 0.03, -dep - 0.4], [w / 2 + 0.35, hb + 0.03, -dep - 0.4], [-w / 2 - 0.35, hf + 0.22, 0.6], [w / 2 + 0.35, hf + 0.22, 0.6], 2, Math.max(3, Math.round(w / 1.1)), o.roof ?? TIN, 0.45, 0.4);
+      leanRoof(m, w + 0.7, hb + 0.07, -dep - 0.4, hf + 0.26, 0.6, o.roof ?? TIN);
       if (o.front === 'door') {
         tbox(m, doorU, 2.1, 0.03, DW + 0.24, 0.14, 0.08, WOOD.dark);
         for (const sx of [-1, 1]) tbox(m, doorU + sx * (DW / 2 + 0.06), 1.0, 0.03, 0.12, 2.1, 0.08, WOOD.dark);
@@ -2356,12 +1965,11 @@ function buildPruitt(d: Dresser, keep: KeepOut[]): void {
   house(d, HX, HZ, E, {
     w: 7.6,
     dep: 5.4,
-    h: 2.7,
+    h: 3.0,
     pitch: 0.55,
     style: 'log',
     wall: LOG,
     trim: WOOD.dark,
-    roof: SHINGLE,
     door: GREEN,
     porch: 2.2,
     porchH: 2.15,
@@ -2831,13 +2439,12 @@ function buildHollis(d: Dresser, keep: KeepOut[]): void {
   house(d, HX, HZ, YAW, {
     w: Wd,
     dep: Dp,
-    h: FL + 2.55,
+    h: FL + 2.85,
     fl: FL,
     pitch: 0.55,
     style: 'clap',
     wall: WHITE,
     trim: shade(BLUE, 0.8),
-    roof: SHINGLE,
     door: BLUE,
     porch: PD,
     porchH: 2.25,

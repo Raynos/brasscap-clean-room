@@ -14,13 +14,14 @@ import { Rng, fbm2, noise2, smoothstep } from '../core/noise';
 import { COLLECTIBLES } from '../game/data/collectibles';
 import { CONTAINERS } from '../game/data/containers';
 import { SPAWNS } from '../game/data/spawns';
+import { dressHerd, type Stock } from '../chars/creaturesHerd';
 import type { MeshBuilder } from '../chars/build';
 import { mixCol, rgb, shade } from '../chars/build';
 import type { Dresser } from './dress';
 import { RIVER_Y, ZONE } from './layout';
 import { POIS } from './pois';
 import { findKitGround, layKit } from './props/kit-sheet';
-import { balancedRock, barrelCactus, bedColour, cairn, cholla, log, longhorn, pricklyPear, rock, saguaro, snag, steerSkull, stump, type RockOpts } from './props/nature';
+import { balancedRock, barrelCactus, bedColour, cairn, cholla, log, pricklyPear, rock, saguaro, snag, steerSkull, stump, type RockOpts } from './props/nature';
 import { notePlant } from './lens-logic';
 import { roadEdge } from './roads';
 
@@ -1179,11 +1180,12 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
   }
 
   // ---- cattle: the Lazy K's longhorns, at the feed in the pen and loose on the range beside the yard.
-  // They stand, graze and lie; none of them walks (see `longhorn`).
+  const cattle: Stock[] = [];
   const steer = (x: number, z: number, yaw: number, pose: 'graze' | 'stand' | 'lie'): void => {
     const y = g.heightAt(x, z);
-    build(x, z, y, (m) => longhorn(m, rng, pose), pose === 'lie' ? 1 : 0.35, yaw);
-    d.post(x, y, z, 0.5, pose === 'lie' ? 0.8 : 1.4);
+    const old = cattle.length === 1 || (cattle.length > 2 && rng.chance(0.09));
+    const hide = rng.pick([0xa65b34, 0x88482b, 0xa95129, 0x914529, 0x743823]);
+    cattle.push({ x, y, z, yaw, scale: old ? 1.04 : R(0.93, 1.04), pose, old, hide });
     claim(x, z, 1.1);
     count('steer');
   };
@@ -1191,7 +1193,7 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
     // in the pen (x 424.5..436.6, z 230.5..236): one at the trough, one at the rack, one lying by the gate
     steer(431.6, 233.2, Math.PI * 0.96, 'graze');
     steer(435.8, 233.5, -1.9, 'stand');
-    steer(426.4, 235.0, 1.2, 'lie');
+    steer(429.82, 234.2, 2.94, 'lie');
     // bunches on open ground: x, z, head count, how far they have spread
     for (const [bx, bz, n, spread] of [
       [425, 254, 5, 7],
@@ -1214,6 +1216,8 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
       }
     }
   }
+
+  dressHerd(d, cattle);
 
   if (typeof location !== 'undefined' && location.search.includes('natlog')) {
     (globalThis as unknown as { __country: unknown }).__country = TALLY;

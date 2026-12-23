@@ -21,7 +21,8 @@
   --sr: env(safe-area-inset-right, 0px);
   position: fixed;
   inset: 0;
-  overflow: hidden;
+  /* Only the panel's inner list may scroll when a poster asks for focus. */
+  overflow: clip;
   color: var(--cream);
   font-family: var(--f-body);
   font-size: 13px;
@@ -977,11 +978,17 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* (to the right of the drifter's knees, as on a phone: in the middle it lay across their chest) */
 #ui.desktop .prompt {
-  bottom: 30%;
+  left: calc(50% + 11vh);
+  bottom: 22%;
+  transform: translateY(8px);
   zoom: var(--k, 1);
   padding: 7px 16px 7px 8px;
   font-size: 15px;
+}
+#ui.desktop .prompt.on {
+  transform: none;
 }
 #ui.desktop .prompt .k {
   width: 26px;
@@ -1385,15 +1392,17 @@
   position: absolute;
   left: 0;
   top: 0;
-  width: 96px;
+  width: 124px;
   text-align: center;
   will-change: transform;
   transform-origin: 50% 100%;
 }
 .plate .nm {
   font-family: var(--f-title);
-  font-size: 10px;
-  letter-spacing: 0.08em;
+  font-size: 9px;
+  line-height: 1.25;
+  overflow: hidden;
+  letter-spacing: 0.045em;
   white-space: nowrap;
   color: var(--cream);
   text-shadow: 0 1px 2px #000, 0 0 5px rgba(0, 0, 0, 0.8);
@@ -1421,8 +1430,8 @@
   color: var(--brass);
 }
 .plate .hp {
-  height: 5px;
-  margin: 2px 12px 0;
+  height: 4px;
+  margin: 2px 32px 0;
   background: rgba(20, 8, 6, 0.8);
   border: 1px solid rgba(214, 169, 78, 0.55);
   transform: skewX(-18deg);
@@ -1442,10 +1451,10 @@
 }
 /* desktop: the label and its bar half as big again (they were 8 px caps over a hairline) */
 #ui.desktop .plates > .plate {
-  width: 150px;
+  width: 184px;
 }
 #ui.desktop .plates .nm {
-  font-size: 15px;
+  font-size: 13px;
   gap: 6px;
   text-shadow: 0 1px 0 #000, 0 0 4px rgba(0, 0, 0, 0.9), 0 0 9px rgba(0, 0, 0, 0.6);
 }
@@ -1454,7 +1463,7 @@
 }
 #ui.desktop .plates .hp {
   height: 8px;
-  margin: 3px 22px 0;
+  margin: 3px 41px 0;
   border-color: rgba(214, 169, 78, 0.8);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
 }
@@ -1462,12 +1471,27 @@
 #ui.desktop .plates .boss .hp {
   height: 11px;
 }
-/* a boss whose bar is across the top: only what is said stays over the head */
+/* A small brass point ties the top bar to its foe. */
+.plates .plate.barred::after {
+  content: '';
+  display: block;
+  margin: 0 auto 3px;
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+  background: var(--gold);
+  border: 1px solid #321d0d;
+  transform: rotate(45deg);
+  box-shadow: 0 0 3px #321d0d;
+}
 .plate.barred .nm,
 .plate.barred .hp {
   display: none;
 }
 .plate .say {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 11px;
   font-style: italic;
   color: var(--cream);

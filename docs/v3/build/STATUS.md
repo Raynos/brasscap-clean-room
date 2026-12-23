@@ -8,9 +8,9 @@ collection: read them before each merge. Update `lanes`, `phases`, `wall`,
 | Phase                          | State       |
 |--------------------------------|-------------|
 | 0 The truth                    | started     |
-| 1 Solid, whole road in grey    | started     |
-| 2 One perfect piece            | not started |
-| 3 The zone                     | not started |
+| 1 Solid, whole road in grey    | nearly done |
+| 2 One perfect piece            | started     |
+| 3 The zone                     | started     |
 | 4 Freeze                       | not started |
 | 5 Judge, ship, go again        | not started |
 
@@ -162,16 +162,92 @@ merges first, alone.
   opening is caught as a fall, 0 of 7 across (Story is on it); the edge light
   whitens cloth and uses the sun indoors (World is on it).
 
+**Sixth merge of 22 December, night**
+
+- **The new opening**: the cord, Bess, the fall, the bank and the lift, staged
+  and cut; 35 of 35 watched or skipped runs end right on the simulated phone.
+  From the coach roof the flat car can be reached, tested with a real body at
+  every gap from seven places (Scenes, Story).
+- No car between lens and drifter at the Halt: 0 frames in four headings, with
+  a train passing (Solid).
+- The Queen's bite and the brass plates; dynamite lands on its mark; no foe
+  strikes from outside the picture unannounced (Beasts).
+- Coyote, canyon wyrm and deep crawler, each with its rare form (Mare).
+- Ten people at work in five rooms (Motion, Town). Twelve bare sign backs
+  closed; a test looks behind every board (Town).
+- Six railway sites can be freed, twenty guards stay dead after a reload, and
+  what never comes back pays into the bag (Screens, Fixes).
+- Effects: guns, blades, dynamite, dust, steam; a near blast went from 59
+  layers to 8 (Train). Desert plants in place of block trees (Props).
+- The ride starts at 59.2 s and 8.4 MB at 1.6 Mbps with the CPU at full speed
+  (Fixes). With the CPU 4x slower, which is nearer to a phone, the fifth merge
+  took about 80 s, and 19 s with no limit on the line (Review; the Judge's own
+  numbers had an idle browser beside them and are being taken again). Aim: under 12 s.
+- Main Street on the simulated phone: 690,085 triangles, 299 draws, 180 MB as
+  the renderer counts it. Desktop: 1,052,110 and 391.
+- **Two faults that could cost a save, both on `main` until now**: one held
+  Enter on the title went through the warning and wiped a level 6 save; and the
+  warning itself was invisible and could not be pressed. Now a fresh press is
+  needed after the warning has stood 0.4 s (Review; checked by the lead on the
+  simulated phone).
+- **Beams up to 163 m long across the town**, in the path of quests 1 and 2,
+  because two placed pieces got the same corners (found by the Judge). Mended,
+  with a test that was red before.
+- By a rock the lens no longer looks down into it (Solid); at the Halt, 7 of 7
+  runs with a train passing are clean on the simulated phone.
+- The first full run had 5 failures of 1,408. All are mended: plant roots, hay
+  bales in a lane, the lens at Rosa's camp, and two tests that lagged behind.
+  The second full run, on 5f15478: 163 files, 1,409 passed, 2 skipped, none
+  failed; the build is clean.
+
+
+**Seventh merge** (23 December 2026):
+
+- Your arms, cloth sleeves and a hand that holds the gun; the Navy pair in
+  three looks (Train). Painted items in bag, shop, loot and rewards (Screens).
+- The Silver Queen's new head and silver ledges, at a sixth of the triangles;
+  rattler, scorpion, vulture, cougar, longhorns, new coats (Mare).
+- Three bosses warn with the whole body before a hazard (Motion). Raid in
+  three waves of four (Beasts).
+- The Halt and the Lazy K rebuilt (Town); the ride up the wall as a scene,
+  with a lever in the hand (Scenes, Props); eight new plants (Props).
+- Ada, Sam, Wen and Amos in their new bodies; the strap's red flash: 0 of 2,000
+  frames (People). Underhalt in violet rock; the storm dies over 30 s (World).
+- A scene that crashes three times is told in words and the quest goes on
+  (Story). What a quest asks for always fits in the bags.
+- Camera: whoever you fight never fades; a foe overhead stays in the picture,
+  vultures 56 of 56 looks on the simulated phone, 28 before (Solid).
+- **The first tap starts the sound** (Sound; on `main` since 3570af68). Before,
+  a new game was silent until the second tap. Desktop Chrome only, no iPhone.
+- **The land bake is the same for any number of threads** (Review, e69e3d1).
+  Every older bake differs from it: bake again after this merge.
+- Main Street on the simulated phone: 675,240 triangles, 301 draws, 182 MB.
+- **One test is red, and known.** Whole suite on 124bfbea: 1,628 passed, 2
+  skipped, 1 failed. `runs.world.test.ts`, "on foot: eighty start": 32 of the
+  80 walks end at something with no way past, against a limit of 31. None ends
+  on a snag. Town's new south stair at the Halt (2970441f) is better to walk
+  but does not lower the count. After it: tsc clean, 28 test files again, 148
+  passed and the same 1 failed, build clean. The limit stays; the cure is owed
+  in the eighth merge (Town, perhaps World's rock at the Lazy K).
+
 ## Open
 
-- A red glow on the courier's back at the satchel strap, in the fixed Main
-  Street view and while riding. With People.
-- Dynamite lands on its mark now (it bounced 1.2 m past it, and 5 of 47 sticks
-  hurt a player who had got clear); on v3/beasts, for the next merge.
-- First load: New Game is within its limit. The ride starts at 65.5 s at
-  1.6 Mbps; the limit of 60 s for it is not met yet.
-- Straight runs on foot are at 32 stops, the limit. Props is moving clutter to
-  bring it to 28 or lower; the limit stays 32.
+- **Amos's death does not show** (Judge, quest 4): at the shot Amos stands and
+  smiles, with the hat round the neck. Scenes, first of all.
+- **A foe 3 to 4 m below a lip is never in the picture** (0 of 60 looks). The
+  old test left those cases out. Solid.
+- Start at 4x slower CPU, no limit on the line, single runs: 21.4 s before,
+  11.2 s with the land built by a worker, 16 s when the graphics queue stalls
+  (Review; for the eighth merge).
+- Main Street sent 3.25 MB to the graphics chip in every frame, standing still.
+  61 kB on v3/fixes, for the eighth merge.
+- Crowe fell in 33 s in one bot run; 2 to 3 minutes are wanted. Beasts.
+- The edge light whitens cloth and takes the sun indoors. World, with measured
+  target colours.
+- The simulated phone's browser died twice near Underhalt: not the game but the
+  browser tool, which shuts down after two minutes without its own commands. 25
+  rounds there in 7 minutes held, memory flat at 185 to 193 MB (World). This
+  does not show what a real phone does when memory runs short.
 - Safari in the iOS simulator gives no WebGPU, so it runs the WebGL2 fallback.
   Only a real iPhone can give a WebGPU number.
 

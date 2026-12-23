@@ -1,5 +1,6 @@
 // The entry chunk may know the save envelope, never the quest or item tables.
 import { openTitle, type Title, type TitleAnswer } from '../title/title';
+import { openDoor } from '../audio/door';
 import { bootState } from './front-logic';
 import { titleSlot, slotSnapshot } from './rules/slot';
 
@@ -11,6 +12,7 @@ export interface Entry {
 
 export function entryTitle(root: HTMLElement): Entry | undefined {
   if (bootState(location.search) !== 'title') return;
+  openDoor(import.meta.env.BASE_URL + 'audio/door.mp3');
   const before = slotSnapshot();
   const { hasSave, msg } = titleSlot(before);
   let accept!: (a: TitleAnswer) => void;
