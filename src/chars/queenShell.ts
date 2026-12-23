@@ -150,7 +150,7 @@ function body(s: Skin) {
     const cord = cos(14 * a + 2.5 * sin(k * 0.97) + k * 2);
     const fold = sin(tau * k + 0.8 * cos(3 * a));
     const r = radius(k) * (0.88 + 0.026 * cord + 0.023 * fold);
-    s.v(...polar(a, k, r), k, abs(a) > 2.3 ? 0xa8847b : 0x5f5365, 0.74 + 0.18 * cord + 0.17 * fold);
+    s.v(...polar(a, k, r), k, abs(a) > 2.3 ? 0x534653 : 0x3a3748, 0.74 + 0.18 * cord + 0.17 * fold);
   });
   for (let i = 0; i < 27; i++) {
     // Crescent breast shields with a rolled shadow under the trailing edge.
@@ -160,8 +160,9 @@ function body(s: Skin) {
         t = abs(x);
       const k = i - 0.52 + 1.33 * v + 0.4 * t + 0.024 * sin(9 * x + i);
       const f = 0.87 + 0.165 * sin(2.15 * v) - 0.106 * pow(t, 5) - 0.17 * pow(v, 18) + 0.028 * cos(x * PI);
-      const c = v === 1 ? 0x705363 : t > 0.83 ? 0x99838b : 0xb6a2a5;
-      s.v(...polar(a, k, radius(i) * f), i, c, 0.28 + 0.71 * v + 0.09 * cos(x * 5 + i), 0.22);
+      const c = v === 1 ? 0x474253 : t > 0.83 ? 0x665e76 : 0xb7b7c4;
+      const chip = v === (s.near ? 2 / 3 : 0.5) && u === (s.near ? (2 + i % 3) / 6 : 0.5);
+      s.v(...polar(a, k, radius(i) * f), i, c, 0.34 + 0.77 * v + 0.09 * cos(x * 5 + i), chip ? 0.962 : v === 1 ? 0.38 : 0.76);
     });
     for (const side of [-1, 1]) {
       for (let row = 0; row < 3; row++) {
@@ -191,9 +192,10 @@ function body(s: Skin) {
           const v = cuts > 2 && !bevel ? (t * 0.94 * cuts) / (cuts - 1) : t;
           const sideEdge = abs(x) > 0.99;
           const ore = cos(x * 8 + 1.3 * sin(v * 6) + seed);
-          const c = bevel ? 0x756d80 : sideEdge ? 0x595467 : ledge ? (row === 2 ? 0xb6abb2 : 0xbab6ca) : row === 2 ? 0x877a80 : 0x83839a;
+          const c = bevel ? 0x4d4757 : sideEdge ? 0x423e52 : ledge ? 0xbdbccb : row === 2 ? 0x777683 : 0x808299;
           const tone = (0.54 + 0.32 * v + 0.14 * ore + 0.108 * jitter) * (bevel ? 0.65 : 1);
-          s.v(...at(x, v), bone, c, tone, sideEdge || bevel ? 0.36 : ledge ? 0.88 : 0.68);
+          const chip = ledge && !bevel && u === Math.round((0.5 + 0.19 * jitter) * cuts) / cuts;
+          s.v(...at(x, v), bone, c, tone, sideEdge || bevel ? 0.36 : chip ? 0.962 : ledge ? 0.855 : 0.68);
         });
         if (loose >= 0 || (row === 0 && i < 14 && (i + side) % 4 === 0)) s.split(start, cuts, cuts, bone, seed);
         if (!s.near || i > 17 || (row === 2 && (i + side) % 3)) continue;
@@ -210,7 +212,7 @@ function body(s: Skin) {
               py = s.sample(start, cuts, a, b, 1),
               pz = s.sample(start, cuts, a, b, 2);
             const k = 1.003 + 0.016 * w * sin(PI * u);
-            s.v(px * k, py * k, pz, bone, u === 0 ? iron : u === 1 ? silver : edge, 0.97, 0.94);
+            s.v(px * k, py * k, pz, bone, u === 0 ? iron : u === 1 ? silver : edge, 0.97, 0.886);
           });
         };
         vein(false);
@@ -225,7 +227,7 @@ function breadth(z: number) {
   return (2.63 - 0.18 * z) * Math.sqrt(max(0.0001, 1 - max(0, (z - 4.05) / 1.45) ** 2));
 }
 function lip(z: number) {
-  return 0.18 + 0.21 * sin(z * 0.87) - 0.11 * max(0, z - 4);
+  return 0.255 - 0.068 * z - 0.059 * max(0, z - 3.4);
 }
 function mouth(s: Skin) {
   for (const sign of [1, -1]) {
@@ -284,7 +286,7 @@ function mouth(s: Skin) {
       s.sweep(
         b,
         [side * 2.36, 0.06 * sign, -0.48],
-        [side * 2.7, sign * 0.42, 2.5],
+        [side * 2.7, sign * 0.19, 2.5],
         [side * 1.39, -0.05 * sign, 4.98 * size],
         0.25,
         1.3,
@@ -345,13 +347,13 @@ function skull(s: Skin) {
       });
     };
     eye(2.298, 1.18, 2.53, 0.72, 0.337, 0x211520, 0.15);
-    eye(2.493, 1.16, 2.59, 0.301, 0.183, 0xff930e, 1);
-    if (s.near) eye(2.591, 1.16, 2.595, 0.043, 0.151, 0x170e12, 0.17);
+    eye(2.515, 1.133, 2.59, 0.235, 0.126, 0xff930e, 1);
+    if (s.near) eye(2.591, 1.133, 2.595, 0.036, 0.11, 0x170e12, 0.17);
     for (const e of [-1, 1]) {
       s.grid(s.near ? 12 : 6, s.near ? 4 : 2, (u, v) => {
         const f = sin(PI * u),
           z = 1.48 + 1.98 * u;
-        const margin = 1.17 - 0.29 * (z - 2.52) + e * f * (0.16 + 0.42 * v);
+        const margin = 1.15 - 0.36 * (z - 2.52) + e * f * (0.113 + 0.465 * v);
         const x = 2.23 - 0.32 * (z - 2.52) + f * (0.39 + 0.12 * sin(PI * v) - 0.33 * v);
         s.v(d * x, margin, z, 0, v === 0 ? 0x29172b : e > 0 ? steel : 0x836773, 0.55 + 0.38 * sin(PI * v), 0.32);
       });
@@ -364,7 +366,7 @@ function skull(s: Skin) {
         const w = sin(PI * u) ** 0.63;
         const notch = 0.14 * sin(17 * u + 0.4) + 0.07 * sin(37 * u + d);
         const z = (high ? 3.57 : 2.06) - 4.29 * u - 0.46 * w * v;
-        const y = (high ? 1.07 + 1.03 * sin(u * 2.4) : 0.76 - 0.91 * u) + w * ((high ? 0.65 : 0.68) * v + notch);
+        const y = (high ? 0.87 + 1.04 * sin(u * 2.4) : 0.76 - 0.91 * u) + w * ((high ? 0.65 : 0.68) * v + notch);
         const x = (high ? 1.96 : 2.43) + (high ? 1.02 : 0.99) * u + w * (0.79 - 0.59 * v + 0.16 * sin(tau * v) + notch * 0.6);
         const c = v === 0 ? iron : v < 0.4 ? edge : v < 0.73 ? silver : steel;
         s.v(d * x, y, z, 0, c, 0.82 + 0.17 * sin(19 * u + d * 5 + 4 * v), v === 0 ? 0.32 : 0.83);
@@ -380,7 +382,7 @@ function skull(s: Skin) {
       s.v(d * x, y, z, 0, u < 0.15 ? iron : u > 0.87 ? silver : steel, 0.44 + 0.3 * f + 0.22 * sin(u * 9 + v * 5), 0.63);
     });
     s.sweep(0, [d * 2.06, 0.89, 3.08], [d * 3.33, 0.12, 1.18], [d * 3.56, 0.4, -1.54], 0.27, 0.61, steel, silver, 0.9, 0.16, 0.015, 0.19);
-    s.sweep(0, [d * 2.08, 1.04, 3.35], [d * 2.99, 2.15, 1.88], [d * 3.29, 1.89, -0.81], 0.254, 0.78, iron, silver, 0.87, 0.18, 0.035, 0.14);
+    s.sweep(0, [d * 2.08, 0.86, 3.35], [d * 2.99, 1.95, 1.88], [d * 3.29, 1.89, -0.81], 0.254, 0.78, iron, silver, 0.87, 0.18, 0.035, 0.14);
     s.sweep(0, [d * 1.86, 0.64, 3.5], [d * 2.67, 0.12, 1.88], [d * 2.85, -0.02, -1.25], 0.33, 0.92, hide, steel, 0.51, 0.28, 0.19);
     // Rings follow the surface of the muzzle. Recess the black centres
     // behind raised, bevelled rims and keep the bright edge on the nose.

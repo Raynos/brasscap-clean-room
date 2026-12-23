@@ -89,6 +89,13 @@ export class Opening {
     return this.on && this.wet;
   }
 
+  /** All the lookouts are alerted at once. A guard four cars away
+   * does not have the drifter in a fight on this roof. */
+  get guarding(): boolean {
+    const p = this.g.player.pos;
+    return this.fighters.some(m => !m.dead && !m.gone && m.wpos.distanceToSquared(p) < 36);
+  }
+
   /** How hard it is blowing where the drifter is, 0 to 1 (the sound asks). */
   get blowing(): number {
     return this.rain?.visible ? (this.on ? 1 : 1 - this.lull) : 0;
@@ -138,7 +145,8 @@ export class Opening {
     this.hang();
     this.storm(true);
     const cue = less(2.6);
-    this.st.later(cue + 0.6, () => this.st.page.hint('Go on', 'Get to Sam on the engine', 3.5));
+    this.st.later(cue + 0.6, () => this.st.page.hint('Go on',
+      g.hud.root.classList.contains('ph') ? 'Slide left thumb up' : 'Get to Sam on the engine', 3.5));
     this.st.later(cue + 2.9, () => this.st.bark('1.01'));
   }
 
@@ -253,7 +261,11 @@ export class Opening {
     const z = on2 ? tr.toLocal(on2, pl.pos, _v).z : 0;
     this.gain += ((Math.abs(z - this.wasZ) / Math.max(dt, 1e-3)) - this.gain) * Math.min(1, dt * 8);
     this.wasZ = z;
-    this.stopped = freight(on2) && input.moveY > 0.4 && this.gain < 0.8 ? this.stopped + dt : 0;
+    // At the end of the freight the hand on the ladder takes over.
+    // Never ask for Jump over a climb, including a jump already named.
+    const climb = this.g.rpg.climbOffered;
+    if (climb && this.st.page.names === 'jump') this.st.page.hush();
+    this.stopped = freight(on2) && !climb && input.moveY > 0.4 && this.gain < 0.8 ? this.stopped + dt : 0;
     if (this.stopped > 0.5 && this.t > this.tellAt) {
       this.tellAt = this.t + 8;
       this.st.page.hint('Over the top', this.st.keyName('jump'), 3, 'jump');

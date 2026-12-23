@@ -8,6 +8,8 @@ import {
   BESS,
   BESS_DOWN,
   BoardWatch,
+  KEEPS,
+  Wounds,
   CAPTURED,
   CAR,
   CREW,
@@ -214,5 +216,27 @@ describe('pacing', () => {
     expect(w.step(null, true, false)).toBeNull();
     expect(w.step(7, true, false)).toBe('boarded');
     expect(w.step(null, false, true)).toBe('left');
+  });
+});
+
+describe('Bess, left half beaten', () => {
+  const of = (now: number, frac: number, aggro: boolean, dead = false) => ({ now, frac, phase: frac < 0.6 ? 2 : 1, aggro, dead });
+  it('is as hurt as she was when the train comes round again, though she has gone back to her post and rested', () => {
+    const w = new Wounds();
+    expect(w.step(of(0, 1, true))).toBeNull();
+    expect(w.step(of(30, 0.4, true))).toBeNull();
+    expect(w.step(of(45, 1, false))).toBe(0.4);
+    expect(w.phase).toBe(2);
+    expect(w.step(of(130, 1, false))).toBe(0.4);
+    expect(KEEPS).toBeGreaterThan(120);
+  });
+  it('has mended if they stay away, or die', () => {
+    const w = new Wounds();
+    w.step(of(30, 0.4, true));
+    expect(w.step(of(31 + KEEPS, 0.4, false))).toBe(1);
+    expect(w.step(of(32 + KEEPS, 1, false))).toBeNull();
+    w.step(of(300, 0.4, true));
+    w.step(of(301, 0.4, true, true));
+    expect(w.step(of(302, 1, false))).toBeNull();
   });
 });

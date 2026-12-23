@@ -13,10 +13,19 @@
       "size": [0.99, 1.2, 1.71],
       "max": [2100, 420, 180]
     },
-    "ore_cart_full": {
-      "why": "the same, heaped",
-      "size": [0.99, 1.45, 1.71],
-      "max": [2400, 480, 180]
+    "ore_load": {
+      "why": "the ore heaped in a full cart (oreCart in workings.ts); it changes shape where the cart does",
+      "size": [0.88, 0.36, 1.42],
+      "max": [400, 90, 8],
+      "hangs": true,
+      "near": [7.9, 28.3],
+      "far": 220
+    },
+    "tarp": {
+      "why": "over a case of the Tin Hand's on Underhalt's platform (mines-south.ts)",
+      "size": [1.24, 0.91, 1.24],
+      "max": [960, 260, 50],
+      "hangs": true
     },
     "tool_rack": {
       "why": "in the camp of the first level down and the pump house: replaces toolRack(), a rack for each 1.9 m",

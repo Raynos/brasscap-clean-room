@@ -1,6 +1,9 @@
 import * as T from 'three';
 import { expect, it, vi } from 'vitest';
 import { bus } from '../core/events';
+import { B, buildHumanoid } from '../chars/humanoid';
+import { HumanAnim } from '../chars/humanAnim';
+import { lookFor } from '../chars/looks';
 import type { Game } from './game';
 import { Interactions } from './rpg/logic';
 import { TownDog } from './townDog';
@@ -27,6 +30,8 @@ function street() {
 it('trots clear of the well and the trough, sniffs the road and sits on both sides', () => {
   const { dog } = street();
   let sniff = 0,
+    crossing = false,
+    eastTrough = 100,
     west = false,
     east = false,
     closest = 100,
@@ -34,6 +39,8 @@ it('trots clear of the well and the trough, sniffs the road and sits on both sid
   for (let j = 0; j < 30 * 56; j++) {
     dog.update(1 / 30);
     const { x, z } = dog.pos;
+    crossing ||= x > 229 && x < 231 && z < 60 && dog.body.sniff > 0.85;
+    eastTrough = Math.min(eastTrough, Math.hypot(x - 234.2, Math.max(0, Math.abs(z - 68.5) - 1.15)));
     closest = Math.min(closest, Math.hypot(x - 228, z - 88));
     trough = Math.min(trough, Math.hypot(x - 221.8, Math.max(0, Math.abs(z - 84.5) - 1.15)));
     if (dog.body.sniff > 0.85) sniff++;
@@ -44,6 +51,8 @@ it('trots clear of the well and the trough, sniffs the road and sits on both sid
   }
   expect(closest).toBeGreaterThan(2);
   expect(trough).toBeGreaterThan(0.65);
+  expect(eastTrough).toBeGreaterThan(0.65);
+  expect(crossing).toBe(true);
   expect(west && east).toBe(true);
   expect(sniff).toBeGreaterThan(150);
   const c = dog.body;
@@ -131,4 +140,36 @@ it('ends the stroke if the player walks away', () => {
   pos.z -= 1;
   run(1);
   expect(dog.petting).toBe(false);
+});
+
+it('keeps the hand on the live crown through the step in, sit and wag', () => {
+  const hand = new T.Vector3(),
+    crown = new T.Vector3();
+  let gap = 0;
+  for (const hz of [30, 60]) {
+    const { dog, pos, interact, g } = street();
+    const human = buildHumanoid(lookFor('drifter'), 17);
+    const anim = new HumanAnim(human);
+    g.player.anim.pet.mockImplementation((d) => {
+      anim.pet(d);
+      return d.petting;
+    });
+    // Face the back of the trotting dog from just inside the prompt.
+    pos.copy(dog.pos);
+    pos.x += 1.85;
+    human.root.position.copy(pos);
+    human.root.rotation.y = -Math.PI / 2;
+    dog.update(1 / hz);
+    interact.pick(pos.x, pos.y, pos.z, -1, 0)!.use();
+    for (let i = 0; i < 3.5 * hz; i++) {
+      anim.update(1 / hz);
+      dog.update(1 / hz);
+      if (i / hz < 0.7 || i / hz >= 2.65) continue;
+      human.rig.bones[B.handR]!.localToWorld(hand.set(0.034, -0.065, 0));
+      gap = Math.max(gap, hand.distanceTo(dog.headAt(crown)));
+    }
+    expect(dog.petting).toBe(false);
+  }
+  if (process.env.MOTION) console.log('peak dog crown gap (m)', gap);
+  expect(gap).toBeLessThan(0.04);
 });

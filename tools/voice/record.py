@@ -27,7 +27,7 @@ QUESTS = (1, 2, 3, 4, 14)
 # and single lines that are final before the rest of their quest is
 LINES = ("5.20", "8.10", "9.10", "12.32", "12.33", "12.34", "12.35", "12.36", "13.13")
 # said in a shot that is over so many seconds later (src/story/held.test.ts)
-ROOM = {"4.11": 1.6}
+ROOM = {"4.11": 1.6, "5.20": 3.1, "8.10": 2.45, "9.10": 2.5, "12.32": 3.9, "12.33": 1.6}
 LOUD = re.compile(r"shout|yell|bellow|whoop|brassy|big, flat|urgent")
 
 
@@ -89,7 +89,7 @@ def norm(s):
     s = re.sub(r"[-–—]", " ", s)
     # (the same sounds, spelled another way by the listener)
     s = s.replace("alright", "all right").replace("practicing", "practising").replace("seto", "sato")
-    s = re.sub(r"\bcrowe\b", "crow", s).replace("scatter gun", "scattergun").replace("long rope", "longrope").replace("pharaoh", "faro")
+    s = re.sub(r"\bcrowe\b", "crow", s).replace("scatter gun", "scattergun").replace("long rope", "longrope").replace("pharaoh", "faro").replace("lampposts", "lamp posts")
     return [NUM.get(w, w) for w in re.sub(r"[^a-z0-9 ]", "", s).split()]
 
 
@@ -130,6 +130,16 @@ def pitch(path):
     return float(np.median(sr / pk[k])) if k.any() else 0.0, float((on[-1] - on[0]) * 0.02)
 
 
+def abrupt(path):
+    """The take stops in the middle of a sound: its last 60 ms are nearly as loud as anything in it."""
+    import numpy as np
+    import soundfile as sf
+    x, sr = sf.read(path, always_2d=True)
+    x, n = x.mean(1), sr // 50
+    e = np.sqrt((x[len(x) % n:].reshape(-1, n) ** 2).mean(1))
+    return bool(e[-3:].max() > 0.18 * e.max())
+
+
 def check(kind):
     home, picks, seen = {}, {}, {}
     cache = OUT / f"{kind}-heard.json"
@@ -149,7 +159,7 @@ def check(kind):
             ratio = s["f0"] / base if base else 0
             pace = len(want) / max(0.1, s["secs"])
             hi = 2.3 if LOUD.search(l["mood"]) else 1.4
-            ok = wrong == 0 and 0.7 <= ratio <= hi and (len(want) < 4 or 1.3 <= pace <= (5 if l["id"] in ROOM else 4.6)) and s["secs"] <= ROOM.get(l["id"], 99)
+            ok = wrong == 0 and 0.7 <= ratio <= hi and (len(want) < 4 or 1.3 <= pace <= (5 if l["id"] in ROOM else 4.6)) and s["secs"] <= ROOM.get(l["id"], 99) and not abrupt(wav)
             score = (not ok, wrong, abs(ratio - (1.3 if hi > 2 else 1)) + abs(pace - 2.7) * 0.1)
             if best is None or score < best[0]:
                 best = (score, {"take": key, "ok": ok, "wrong": wrong, "ratio": round(ratio, 2), "pace": round(pace, 1), "secs": s["secs"], "heard": s["heard"]})
@@ -207,14 +217,18 @@ def loudness(mp3):
     return [round(float(a), 2) for a in v], round(len(x) / sr, 2)
 
 
-def cut(kind, to=None):
+def cut(kind, to=None, *only):
+    # cut vox - 3_10 5_20: these alone, and the rest of voiced.json as it is
+    to = None if to == "-" else to
     ship = Path(to).resolve() if to else ROOT / "public/voice"
     if kind == "drama" and (not to or "brasscap-clean-room" in ship.parts):
         sys.exit("The Drama 3 set stays out of the repo until its licence question is answered.")
     ship.mkdir(parents=True, exist_ok=True)
-    takes = {}
+    takes = json.loads((ROOT / "src/story/voiced.json").read_text()) if only else {}
     piped = {l["file"] for l in script() if PIPE.search(l["mood"])}
     for k, v in json.loads((OUT / f"{kind}.json").read_text()).items():
+        if only and k not in only:
+            continue
         if v["wrong"]:
             print("left out, words wrong:", k, v["text"], "|", v["heard"])
             continue

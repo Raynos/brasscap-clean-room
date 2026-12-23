@@ -581,14 +581,16 @@ export function buildFlatcar(seed = 1): VehicleModel {
   const brake = brakeWheel(m, 0.9, 1.2, DL / 2 - 0.2);
   // freight lashed down: cover in a gunfight
   const boxes: VehicleModel['boxes'] = [{ c: [0, 1.06, 0], h: [W / 2, 0.14, L / 2 + 0.1] }];
-  const cargo: [number, number, number, number][] = [
-    [-0.55, -3.1, 1.1, 0.2],
-    [0.6, -2.2, 0.9, -0.3],
-    [-0.4, 1.9, 1.25, 0.1],
-    [0.7, 3.2, 0.95, 0.5],
+  // Low packing cases and half barrels. A short tap must clear each
+  // from a standstill, even against the face of the next piece.
+  const cargo: [number, number, number, number, number][] = [
+    [-0.55, -3.1, 1.1, 0.2, 0.61],
+    [0.6, -2.2, 0.9, -0.3, 0.53],
+    [-0.4, 1.9, 1.25, 0.1, 0.64],
+    [0.7, 3.2, 0.95, 0.5, 0.54],
   ];
-  for (const [x, z, s, yaw] of cargo) {
-    m.push().translate(x, 1.2, z).rotate(0, yaw, 0);
+  for (const [x, z, s, yaw, h] of cargo) {
+    m.push().translate(x, 1.2, z).rotate(0, yaw, 0).scale(1, h / s, 1);
     m.box(0, s / 2, 0, s, s, s, shade(0xa98860, 0.8 + 0.3 * hash1(z + seed)), 0);
     // Two hoops go right over the top. Fasten the diagonal to the end rails.
     for (const e of [-1, 1]) {
@@ -601,17 +603,17 @@ export function buildFlatcar(seed = 1): VehicleModel {
       m.box(0, 0, 0, 1.26 * s, 0.09 * s, 0.019, TIMBER).pop();
     }
     m.pop();
-    boxes.push({ c: [x, 1.2 + s / 2, z], h: [s / 2 + 0.05, s / 2, s / 2 + 0.05] });
+    boxes.push({ c: [x, 1.2 + h / 2, z], h: [s / 2 + 0.05, h / 2, s / 2 + 0.05] });
   }
   for (const [x, z] of [
     [0.75, 0.2],
     [-0.8, -0.4],
     [0.2, -0.9],
   ] as [number, number][]) {
-    m.cyl(x, 1.2, 2.1, z, 0.33, 0.33, 9, 0x8a6642, 0);
-    m.cyl(x, 1.42, 1.48, z, 0.345, 0.345, 9, IRON, 0.3);
-    m.cyl(x, 1.82, 1.88, z, 0.345, 0.345, 9, IRON, 0.3);
-    boxes.push({ c: [x, 1.65, z], h: [0.33, 0.45, 0.33] });
+    m.cyl(x, 1.2, 1.77, z, 0.33, 0.33, 9, 0x8a6642, 0);
+    m.cyl(x, 1.29, 1.35, z, 0.345, 0.345, 9, IRON, 0.3);
+    m.cyl(x, 1.62, 1.68, z, 0.345, 0.345, 9, IRON, 0.3);
+    boxes.push({ c: [x, 1.485, z], h: [0.33, 0.285, 0.33] });
   }
   return finish(m, {
     kind: 'flatcar',

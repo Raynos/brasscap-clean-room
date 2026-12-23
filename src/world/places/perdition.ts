@@ -6,9 +6,11 @@
 // gallows pier is on the south rim where the arriving rider sees it in the sun.
 import { baulk, mbox, plate, quad, slab, tbox, trod } from '../props/joinery';
 import { levelOf } from '../props/packs';
+import { GHOST, lapped, mound, oldDeck, oldLeaf, oldPorch, oldRoof, oldWindow, type Hole } from './derelict';
+import { casing, drift as banked, type Near } from './facade';
 import type { MeshBuilder } from '../../chars/build';
 import { mixCol, shade, type Col } from '../../chars/build';
-import { Rng, hash1, noise2 } from '../../core/noise';
+import { Rng, hash1 } from '../../core/noise';
 import type { Dresser } from '../dress';
 import type { KeepOut } from '../scatter';
 import { campfire, lanternBody, made, wagon } from '../props/town';
@@ -34,8 +36,6 @@ const SAND: Col = 0xe29562;
 const STONE: Col = 0x988268;
 const SHINGLE: Col = 0x62564c;
 const GLASS: Col = 0x26303a;
-/** The corpse-light that burns in Perdition's windows. */
-const GHOST: Col = [0.55, 1.7, 1.05];
 const GHOST_LIGHT = 0x9fe0b0;
 
 type P3 = [number, number, number];
@@ -88,21 +88,11 @@ function quad2(m: MeshBuilder, a: P3, b: P3, c: P3, e: P3, col: Col, col2: Col =
   m.tri(i0, i1, i2).tri(i0, i2, i3).tri(i0, i2, i1).tri(i0, i3, i2);
 }
 
-/** A low faceted mound of blown sand. */
-function drift(m: MeshBuilder, x: number, y: number, z: number, rx: number, rz: number, h: number, yaw = 0): void {
-  m.push().translate(x, y, z).rotate(0, yaw, 0);
-  m.blob(0, -h * 0.25, 0, rx, h * 1.25, rz, 7, 2, SAND, 0);
-  m.pop();
-}
+/** A low mound of blown sand, the red of the street (the pale SAND stood out on it as if painted). */
+const drift = (m: MeshBuilder, x: number, y: number, z: number, rx: number, rz: number, h: number, yaw = 0): void => mound(m, x, y, z, rx, rz, h, yaw, 0x9a5634);
 
 // ====================================================================== carpentry
 
-interface Hole {
-  a: number;
-  b: number;
-  y0: number;
-  y1: number;
-}
 interface PlankOpt {
   bw?: number;
   /** Chance a board is gone (or snapped off short). */
@@ -193,62 +183,6 @@ interface WallSpec {
   col?: Col;
 }
 
-function windowDress(m: MeshBuilder, rng: Rng, wn: Win, fl: number, trim: Col): void {
-  const w = wn.w ?? 1.0;
-  const h = wn.h ?? 1.3;
-  const y = wn.y ?? fl + 1.55;
-  const kind = wn.kind ?? 'open';
-  if (kind === 'boards' && levelOf('dead_sash', 0) && made(m, 'dead_sash', wn.u, y - h / 2, 0, 0, [w, h / 1.3, 1])) {
-    // Consume exactly the offsets, turns and tints of the old boards.
-    // The roof holes are drawn from this stream later in the build.
-    for (let i = 0; i < (h > 1.6 ? 12 : 9); i++) rng.next();
-    return;
-  }
-  for (const sx of [-1, 1]) m.box(wn.u + sx * (w / 2 + 0.04), y, 0, 0.1, h + 0.18, 0.16, trim, 0);
-  m.box(wn.u, y + h / 2 + 0.05, 0, w + 0.2, 0.1, 0.16, trim, 0);
-  m.box(wn.u, y - h / 2 - 0.06, 0.05, w + 0.34, 0.08, 0.26, trim, 0);
-  if (kind === 'glow') {
-    m.box(wn.u, y, -0.12, w, h, 0.03, GHOST, 0);
-    m.box(wn.u, y, -0.04, 0.065, h, 0.052, DARK, 0);
-    m.box(wn.u, y, -0.04, w, 0.06, 0.052, DARK, 0);
-  }
-  if (kind === 'glass') {
-    m.box(wn.u, y, 0, w, h, 0.04, GLASS, 0.8);
-    m.box(wn.u, y, 0, 0.05, h, 0.07, trim, 0);
-    m.box(wn.u, y, 0, w, 0.05, 0.07, trim, 0);
-  } else if (kind === 'boards' || kind === 'glow') {
-    const n = h > 1.6 ? 4 : 3;
-    for (let i = 0; i < n; i++) {
-      m.push().translate(wn.u + rng.range(-0.06, 0.06), y - h / 2 + (h * (i + 0.5)) / n, 0.1).rotate(0, 0, rng.range(-0.16, 0.16));
-      tbox(m, 0, 0, 0, w + 0.36, (h / n) * (kind === 'glow' ? 0.36 : 0.62), 0.035, shade(WEATHER, 0.7 + rng.next() * 0.4));
-      m.pop();
-    }
-  } else if (kind === 'shutter') {
-    const sx = rng.chance(0.5) ? -1 : 1;
-    m.push().translate(wn.u + sx * (w / 2 + 0.06), y + h / 2, 0.11).rotate(0, 0, sx * rng.range(0.12, 0.3));
-    m.box((sx * w) / 4, -h / 2, 0, w / 2, h, 0.035, shade(trim, 0.9), 0);
-    for (let i = 0; i < 4; i++) m.box((sx * w) / 4, -h * (0.14 + i * 0.24), 0.02, w / 2 - 0.1, 0.05, 0.02, shade(trim, 0.6), 0);
-    m.pop();
-  } else {
-    // a splinter of sash, a shard of glass in the corner
-    if (rng.chance(0.6)) m.box(wn.u + rng.range(-0.1, 0.1), y + h * 0.22, 0, 0.045, h * 0.5, 0.045, trim, 0);
-    if (rng.chance(0.7)) {
-      const sx = rng.chance(0.5) ? -1 : 1;
-      m.poly(
-        [
-          [wn.u + (sx * w) / 2, y - h / 2, 0.01],
-          [wn.u + sx * (w / 2 - 0.34), y - h / 2, 0.01],
-          [wn.u + (sx * w) / 2, y - h / 2 + 0.42, 0.01],
-        ],
-        GLASS,
-        0.85,
-        0,
-        true,
-      );
-    }
-  }
-}
-
 function doorSize(dr: Door): [number, number] {
   const kind = dr.kind ?? 'open';
   return [dr.w ?? (kind === 'barn' ? 3.0 : kind === 'batwing' ? 1.5 : 1.05), dr.h ?? (kind === 'barn' ? 3.1 : 2.2)];
@@ -257,43 +191,38 @@ function doorSize(dr: Door): [number, number] {
 function doorDress(m: MeshBuilder, rng: Rng, dr: Door, fl: number, wall: Col, trim: Col): void {
   const kind = dr.kind ?? 'open';
   const [w, h] = doorSize(dr);
-  for (const sx of [-1, 1]) m.box(dr.u + sx * (w / 2 + 0.05), fl + h / 2, 0, 0.12, h + 0.1, 0.18, trim, 0);
-  m.box(dr.u, fl + h + 0.06, 0, w + 0.24, 0.12, 0.18, trim, 0);
-  const leaf = (lw: number, lh: number) => {
-    m.box(lw / 2, lh / 2, 0, lw, lh, 0.05, shade(wall, 0.62), 0);
-    m.box(lw / 2, lh * 0.72, 0.03, lw * 0.7, lh * 0.3, 0.02, shade(wall, 0.48), 0);
-    m.box(lw / 2, lh * 0.28, 0.03, lw * 0.7, lh * 0.36, 0.02, shade(wall, 0.48), 0);
+  casing(m, { x0: dr.u - w / 2, x1: dr.u + w / 2, y0: fl, y1: fl + h }, shade(mixCol(trim, ASH, 0.35), 0.9), -0.12, shade(trim, 0.26), 'sawn', false);
+  tbox(m, dr.u, fl + 0.02, -0.02, w, 0.05, 0.24, shade(ASH, 0.7));
+  const plank = (x: number, y: number, z: number, len: number, wide: number, tilt: number, c: Col): void => {
+    m.push().translate(x, y, z).rotate(0, 0, tilt);
+    tbox(m, 0, 0, 0, len, wide, 0.035, c);
+    m.pop();
   };
   if (kind === 'shut' || kind === 'boarded') {
-    m.push().translate(dr.u - w / 2, fl, 0.03);
-    leaf(w, h - 0.04);
+    m.push().translate(dr.u - w / 2, fl + 0.03, -0.05);
+    oldLeaf(m, w, h - 0.03, shade(wall, 0.62));
     m.pop();
-    if (kind === 'boarded') {
-      for (const a of [0.5, -0.42, 0.08]) {
-        m.push().translate(dr.u, fl + h * (0.5 + a * 0.5), 0.1).rotate(0, 0, a);
-        m.box(0, 0, 0, w + 0.5, 0.17, 0.035, shade(ASH, 0.75 + rng.next() * 0.35), 0);
-        m.pop();
-      }
-    }
+    if (kind === 'boarded') for (const a of [0.5, -0.42, 0.08]) plank(dr.u, fl + h * (0.5 + a * 0.5), 0.085 + 0.012 * a, w + 0.5, 0.17, a, shade(ASH, 0.66 + rng.next() * 0.35));
   } else if (kind === 'hang') {
     // off its top hinge, swung out and sagging
-    m.push().translate(dr.u - w / 2, fl - 0.06, 0.08).rotate(0, -1.15, 0).rotate(0, 0, -0.09);
-    leaf(w - 0.06, h - 0.06);
+    m.push().translate(dr.u - w / 2, fl - 0.03, 0.08).rotate(0, -1.15, 0).rotate(0, 0, -0.09);
+    oldLeaf(m, w - 0.06, h - 0.06, shade(wall, 0.7));
     m.pop();
   } else if (kind === 'batwing') {
-    m.push().translate(dr.u - w / 2, fl + 0.62, 0.06).rotate(0, -0.7, 0).rotate(0, 0, -0.2);
-    m.box(w * 0.23, 0.42, 0, w * 0.46, 0.85, 0.04, shade(wall, 0.7), 0);
-    for (let i = 0; i < 3; i++) m.box(w * 0.23, 0.18 + i * 0.24, 0.025, w * 0.38, 0.05, 0.02, shade(wall, 0.5), 0);
+    m.push().translate(dr.u - w / 2, fl + 0.62, 0.0).rotate(0, -0.7, 0).rotate(0, 0, -0.2);
+    const c = shade(wall, 0.72);
+    for (const bx of [0.04, w * 0.46 - 0.04]) tbox(m, bx, 0.42, 0, 0.08, 0.88, 0.045, c);
+    for (const by of [0.04, 0.42, 0.8]) tbox(m, w * 0.23, by, 0, w * 0.46 - 0.16, 0.08, 0.04, c);
+    for (let i = 0; i < 7; i++) if (i !== 4) plank(w * 0.23, 0.13 + i * 0.1 - (i > 2 ? 0.02 : 0), 0, w * 0.46 - 0.16, 0.05, 0.02 * (i % 3), shade(c, 0.7));
     m.pop();
   } else if (kind === 'barn') {
     // one leaf hangs wide, the other lies where it fell
     const bleaf = () => {
-      m.box(w / 4, h / 2, 0, w / 2, h * 0.96, 0.05, shade(wall, 0.8), 0);
-      m.push().translate(w / 4, h / 2, 0.03).rotate(0, 0, 0.84);
-      m.box(0, 0, 0, 0.12, h * 1.02, 0.03, trim, 0);
-      m.pop();
-      m.box(w / 4, h * 0.94, 0.03, w / 2, 0.12, 0.03, trim, 0);
-      m.box(w / 4, h * 0.06, 0.03, w / 2, 0.12, 0.03, trim, 0);
+      const c = shade(wall, 0.8);
+      const n = 6;
+      for (let i = 0; i < n; i++) tbox(m, ((i + 0.5) * w) / 2 / n, h / 2, 0, w / 2 / n - 0.012, h * (0.93 + 0.04 * hash1(i * 7)), 0.03, shade(c, 0.82 + 0.3 * hash1(i * 3 + 1)));
+      for (const by of [h * 0.08, h * 0.5, h * 0.92]) tbox(m, w / 4, by, 0.035, w / 2, 0.14, 0.035, trim);
+      for (const [a, b] of [[0.08, 0.5], [0.5, 0.92]] as const) baulk(m, [0.08, h * a, 0.04], [w / 2 - 0.08, h * b, 0.04], 0.12, 0.03, shade(trim, 0.94), { caps: 0, seed: a, up: [0, 0, 1] });
     };
     m.push().translate(dr.u - w / 2, fl - 0.04, 0.08).rotate(0, -1.9, 0).rotate(0, 0, -0.05);
     bleaf();
@@ -304,31 +233,42 @@ function doorDress(m: MeshBuilder, rng: Rng, dr: Door, fl: number, wall: Col, tr
   }
 }
 
+interface FaceOpt {
+  upright?: boolean;
+  top?: (u: number) => number;
+  breaks?: number[];
+}
+
 /** One wall, in its own frame (along x, outside toward +z). Returns the spans a body can pass through. */
-function wallFace(m: MeshBuilder, rng: Rng, len: number, y0: number, h: number, fl: number, wall: Col, trim: Col, ws: WallSpec, top?: (u: number) => number): [number, number][] {
+function wallFace(m: MeshBuilder, rng: Rng, len: number, y0: number, h: number, fl: number, wall: Col, trim: Col, ws: WallSpec, near: Near, o: FaceOpt): [number, number][] {
   const holes: Hole[] = [];
   const pass: [number, number][] = [];
-  for (const wn of ws.wins ?? []) {
-    const w = wn.w ?? 1.0;
-    const wh = wn.h ?? 1.3;
-    const y = wn.y ?? fl + 1.55;
-    holes.push({ a: wn.u - w / 2, b: wn.u + w / 2, y0: y - wh / 2, y1: y + wh / 2 });
-  }
+  const wins = (ws.wins ?? []).map((wn) => ({ u: wn.u, y: wn.y ?? fl + 1.55, w: wn.w ?? 1.0, h: wn.h ?? 1.3, kind: wn.kind ?? 'open' }));
+  for (const q of wins) holes.push({ a: q.u - q.w / 2, b: q.u + q.w / 2, y0: q.y - q.h / 2, y1: q.y + q.h / 2 });
   for (const dr of ws.doors ?? []) {
     const kind = dr.kind ?? 'open';
-    if (kind === 'shut' || kind === 'boarded') continue;
     const [w, dh] = doorSize(dr);
     holes.push({ a: dr.u - w / 2, b: dr.u + w / 2, y0: y0 - 0.01, y1: fl + dh });
-    pass.push([dr.u - w / 2, dr.u + w / 2]);
+    if (kind !== 'shut' && kind !== 'boarded') pass.push([dr.u - w / 2, dr.u + w / 2]);
   }
   for (const g of ws.gaps ?? []) pass.push(g);
-  planks(m, rng, -len / 2, len / 2, y0, h, ws.col ?? wall, { miss: ws.miss, ragged: ws.ragged, holes, gaps: ws.gaps, top });
-  for (const wn of ws.wins ?? []) windowDress(m, rng, wn, fl, trim);
-  for (const dr of ws.doors ?? []) doorDress(m, rng, dr, fl, ws.col ?? wall, trim);
+  const col = ws.col ?? wall;
+  if (o.upright) planks(m, rng, -len / 2, len / 2, y0, h, col, { miss: ws.miss, ragged: ws.ragged, holes, gaps: ws.gaps, top: o.top });
+  else lapped(m, rng, -len / 2, len / 2, y0, h, col, { miss: ws.miss, ragged: ws.ragged, holes, gaps: ws.gaps, top: o.top, breaks: o.breaks }, near);
+  for (const q of wins) {
+    if (q.kind === 'boards' && levelOf('dead_sash', 0) && made(m, 'dead_sash', q.u, q.y - q.h / 2, 0, 0, [q.w, q.h / 1.3, 1])) continue;
+    oldWindow(m, rng, q.u, q.y, q.w, q.h, q.kind, trim, near);
+  }
+  for (const dr of ws.doors ?? []) doorDress(m, rng, dr, fl, col, trim);
   return pass;
 }
 
+/** How high a porch's beam stands over its deck. */
+const porchY = (s: { h: number; porch?: { h?: number } }): number => s.porch?.h ?? (s.h > 5 ? 3.25 : Math.min(3.0, s.h - 0.5));
+
 interface RuinSpec {
+  /** Boards set upright, a shack's or a barn's, not lapped. */
+  upright?: boolean;
   w: number;
   d: number;
   /** Wall height to the eave. */
@@ -400,12 +340,14 @@ function ruin(d: Dresser, x: number, z: number, yaw: number, s: RuinSpec, y?: nu
     z,
     yaw,
     (m) => {
+      const near: Near = (dist, fn) => d.far(dist, fn);
       // ---- foundation and floor
       if (!dirt) {
         const sk = s.skirt ?? 1.3;
-        m.box(0, fl - 0.08 - sk / 2, -dep / 2, w + 0.1, sk, dep + 0.1, s.skirtCol ?? shade(DARK, 0.85), 0);
-        if (s.footing) m.box(0, fl - 1.6, -s.footing / 2, w + 0.06, 3.0, s.footing, shade(DARK, 0.75), 0);
+        tbox(m, 0, fl - 0.08 - sk / 2, -dep / 2, w + 0.1, sk, dep + 0.1, s.skirtCol ?? shade(DARK, 0.85));
+        if (s.footing) tbox(m, 0, fl - 1.6, -s.footing / 2, w + 0.06, 3.0, s.footing, shade(DARK, 0.75));
         const nb = Math.round(dep / 0.5);
+        m.grainPush(1, 1, 0, 0);
         for (let i = 0; i < nb; i++) {
           if (rng.chance(s.floorMiss ?? 0.05)) continue;
           const za = (-dep * i) / nb - 0.02;
@@ -417,163 +359,74 @@ function ruin(d: Dresser, x: number, z: number, yaw: number, s: RuinSpec, y?: nu
           const i3 = m.vert(-w / 2 + 0.04, fl, zb, c, 0);
           m.tri(i0, i1, i2).tri(i0, i2, i3);
         }
+        m.grainPop();
       }
-      // ---- boardwalk: sprung and missing boards over a dark frame
-      if (deck > 0) {
-        const n = Math.round((w + 1) / 0.55);
-        const bw = (w + 1) / n;
-        for (let i = 0; i < n; i++) {
-          if (rng.chance(s.deckMiss ?? 0.12)) continue;
-          m.push().translate(-w / 2 - 0.5 + bw * (i + 0.5), fl - 0.06, deck / 2);
-          if (rng.chance(0.14)) m.rotate(rng.range(-0.09, 0.03), rng.range(-0.05, 0.05), 0);
-          m.box(0, 0, rng.range(-0.08, 0.08), bw - 0.04, 0.1, deck + rng.range(-0.25, 0.08), shade(ASH, 0.7 + rng.next() * 0.4), 0);
-          m.pop();
-        }
-        m.box(0, fl / 2 - 0.55, deck / 2 - 0.06, w + 0.86, fl + 0.8, deck - 0.2, shade(DARK, 0.7), 0);
-      }
+      if (deck > 0) oldDeck(m, rng, w, deck, fl, s.deckMiss ?? 0.09);
       // ---- walls
-      pass.f = wallFace(m, rng, w, y0, top, fl, s.wall, s.trim, s.f ?? {}, frontTop);
+      const face = (len: number, head: number, wall: Col, ws: WallSpec, topOf?: (u: number) => number, breaks?: number[]) =>
+        wallFace(m, rng, len, y0, head, fl, wall, s.trim, ws, near, { upright: s.upright, top: topOf, breaks });
+      pass.f = face(w, top, s.wall, s.f ?? {}, frontTop, s.frontStyle === 'stepped' && s.front ? [-w * 0.24, w * 0.24] : [0]);
       m.push().translate(0, 0, -dep).rotate(0, Math.PI, 0);
-      pass.b = wallFace(m, rng, w, y0, h, fl, shade(s.wall, 0.9), s.trim, s.b ?? {}, hasRoof ? gable : undefined);
+      pass.b = face(w, h, shade(s.wall, 0.9), s.b ?? {}, hasRoof ? gable : undefined, [0]);
       m.pop();
       m.push().translate(w / 2, 0, -dep / 2).rotate(0, Math.PI / 2, 0);
-      pass.r = wallFace(m, rng, dep, y0, h, fl, shade(s.wall, 0.94), s.trim, s.r ?? {});
+      pass.r = face(dep, h, shade(s.wall, 0.94), s.r ?? {});
       m.pop();
       m.push().translate(-w / 2, 0, -dep / 2).rotate(0, -Math.PI / 2, 0);
-      pass.l = wallFace(m, rng, dep, y0, h, fl, shade(s.wall, 0.94), s.trim, s.l ?? {});
+      pass.l = face(dep, h, shade(s.wall, 0.94), s.l ?? {});
       m.pop();
-      // corner posts and wall plates (where the wall under them still stands)
+      // corner boards and wall plates (where the wall under them still stands)
       const gone = (ws: WallSpec | undefined, u: number) => (ws?.gaps ?? []).some((g) => u > g[0] - 0.3 && u < g[1] + 0.3);
-      if (!gone(s.f, -w / 2) && !gone(s.l, dep / 2)) m.box(-w / 2, (y0 + h) / 2, 0, 0.2, h - y0, 0.2, s.trim, 0);
-      if (!gone(s.f, w / 2) && !gone(s.r, -dep / 2)) m.box(w / 2, (y0 + h) / 2, 0, 0.2, h - y0, 0.2, s.trim, 0);
-      if (!gone(s.b, w / 2) && !gone(s.l, -dep / 2)) m.box(-w / 2, (y0 + h) / 2, -dep, 0.2, h - y0, 0.2, s.trim, 0);
-      if (!gone(s.b, -w / 2) && !gone(s.r, dep / 2)) m.box(w / 2, (y0 + h) / 2, -dep, 0.2, h - y0, 0.2, s.trim, 0);
-      if (!s.l?.gaps && !s.l?.ragged) m.box(-w / 2, h, -dep / 2, 0.16, 0.14, dep, shade(s.trim, 0.85), 0);
-      if (!s.r?.gaps && !s.r?.ragged) m.box(w / 2, h, -dep / 2, 0.16, 0.14, dep, shade(s.trim, 0.85), 0);
+      const stile = shade(mixCol(s.trim, ASH, 0.35), 0.92);
+      const corner = (sx: number, z0: number, sz: number, to: number): void =>
+        baulk(m, [sx * (w / 2), y0, z0], [sx * (w / 2), to, z0], 0.17, 0.17, stile, { seed: sx + z0 + sz, caps: 2, arris: true, k0: 0.62, k1: 1 });
+      if (!gone(s.f, -w / 2) && !gone(s.l, dep / 2)) corner(-1, 0, 1, top);
+      if (!gone(s.f, w / 2) && !gone(s.r, -dep / 2)) corner(1, 0, 1, top);
+      if (!gone(s.b, w / 2) && !gone(s.l, -dep / 2)) corner(-1, -dep, -1, h);
+      if (!gone(s.b, -w / 2) && !gone(s.r, dep / 2)) corner(1, -dep, -1, h);
+      if (!s.l?.gaps && !s.l?.ragged) tbox(m, -w / 2, h, -dep / 2, 0.16, 0.14, dep, shade(s.trim, 0.8));
+      if (!s.r?.gaps && !s.r?.ragged) tbox(m, w / 2, h, -dep / 2, 0.16, 0.14, dep, shade(s.trim, 0.8));
       if (s.front) {
         const [ca, cb] = s.cornice ?? [-1, 1];
+        // a length of cornice from xa to xb: the crown board, the bed moulding under it, blocks to carry them
+        const crown = (xa: number, xb: number, y1: number): void => {
+          tbox(m, (xa + xb) / 2, y1 + 0.1, 0.09, xb - xa, 0.07, 0.4, stile);
+          tbox(m, (xa + xb) / 2, y1 + 0.02, 0.07, xb - xa - 0.06, 0.1, 0.28, shade(stile, 0.86));
+          tbox(m, (xa + xb) / 2, y1 - 0.26, 0.05, xb - xa - 0.12, 0.05, 0.08, shade(stile, 0.9));
+          const n = Math.max(2, Math.round((xb - xa) / 0.62));
+          near(60, () => {
+            for (let i = 0; i <= n; i++) if (hash1((s.seed ?? 1) * 3 + i * 7) > 0.16) tbox(m, xa + 0.12 + ((xb - xa - 0.24) * i) / n, y1 - 0.12, 0.11, 0.08, 0.2, 0.14, shade(stile, 0.95));
+          });
+        };
         if (cb > ca && s.frontStyle !== 'peak') {
-          const xa = (ca * (w + 0.36)) / 2;
-          const xb = (cb * (w + 0.36)) / 2;
-          m.box((xa + xb) / 2, top + 0.09, 0.06, xb - xa, 0.18, 0.42, s.trim, 0);
-          m.box((xa + xb) / 2, top - 0.14, 0.1, xb - xa - 0.16, 0.1, 0.3, shade(s.trim, 0.8), 0);
-          if (s.frontStyle === 'stepped') m.box(0, top + 0.79, 0.06, w * 0.48 + 0.3, 0.18, 0.42, s.trim, 0);
+          const W = w + 0.36;
+          const step = w * 0.24;
+          if (s.frontStyle === 'stepped') {
+            // (it breaks round the step, and goes over it)
+            if (ca * W < -2 * step) crown((ca * W) / 2, Math.min((cb * W) / 2, -step), top);
+            if (cb * W > 2 * step) crown(Math.max((ca * W) / 2, step), (cb * W) / 2, top);
+            crown(-step - 0.15, step + 0.15, top + 0.7);
+            for (const sx of [-1, 1]) tbox(m, sx * step, top + 0.35, 0.02, 0.14, 0.72, 0.12, stile);
+          } else crown((ca * W) / 2, (cb * W) / 2, top);
         }
-        // props behind the false front
-        for (const sx of [-0.3, 0.3]) m.rod([sx * w, top - 0.3, -0.05], [sx * w, h + (ridge - h) * 0.4, -1.6], 0.05, 0.05, 4, shade(s.trim, 0.8), 0);
+        // what holds the false front up from behind
+        for (const sx of [-0.32, 0, 0.32]) baulk(m, [sx * w, top - 0.3, -0.1], [sx * w, h + (ridge - h) * 0.4, -1.7], 0.07, 0.12, shade(TIMBER, 0.8), { seed: sx });
       }
-
-      // ---- roof: rafters, a ridge, and what shingle the wind has left
       if (s.roof) {
         const rf = s.roof;
-        const rc = rf.col ?? SHINGLE;
-        const keepR = rf.rafters ?? 0.85;
-        const nr = Math.max(2, Math.round((dep - 0.5) / 1.15));
-        const zk = (k: number) => -0.25 - ((dep - 0.5) * k) / nr;
-        const ex = w / 2 + 0.3;
-        const ey = h - 0.1 - (0.3 * (ridge - h)) / (w / 2);
-        const up: boolean[][] = [];
-        for (let k = 0; k <= nr; k++) {
-          up[k] = [];
-          for (const sx of [-1, 1]) {
-            const cov = sx < 0 ? rf.l : rf.r;
-            const stands = k === 0 || k === nr || cov > 0.75 || rng.chance(keepR);
-            up[k]!.push(stands);
-            const c = shade(TIMBER, 0.8 + rng.next() * 0.4);
-            if (stands) m.rod([sx * ex, ey, zk(k)], [0, ridge, zk(k)], 0.065, 0.065, 4, c, 0);
-            else if (rng.chance(0.6)) {
-              // snapped: a stub at the plate, the rest fallen inside
-              m.rod([sx * ex, ey, zk(k)], [sx * ex * 0.62, ey + (ridge - ey) * 0.38, zk(k)], 0.065, 0.065, 4, c, 0);
-              if (s.solid === 'walls') m.rod([sx * w * 0.12, fl + 0.06, zk(k) + rng.range(-0.5, 0.5)], [sx * (w / 2 - 0.12), h * rng.range(0.35, 0.8), zk(k) + rng.range(-0.3, 0.3)], 0.06, 0.06, 4, c, 0);
-            }
-          }
-          if (up[k]![0] && up[k]![1] && k % 2 === 1) tbox(m, 0, h + (ridge - h) * 0.55, zk(k), w * 0.45 + 0.1, 0.1, 0.07, shade(TIMBER, 0.9));
-        }
-        tbox(m, 0, ridge + 0.02, -dep / 2, 0.14, 0.18, dep - 0.3, shade(TIMBER, 0.8));
-        const C = 4;
-        const seed = (s.seed ?? 1) * 3.7;
-        for (let si = 0; si < 2; si++) {
-          const sx = si ? 1 : -1;
-          const cov = si ? rf.r : rf.l;
-          if (cov <= 0) continue;
-          for (let k = 0; k < nr; k++) {
-            for (let c = 0; c < C; c++) {
-              const n = 0.5 + 0.55 * noise2(k * 0.62 + seed + si * 17.3, c * 0.8 + seed * 1.3) + (hash1(k * 31 + c * 7 + si * 131 + (s.seed ?? 1) * 977) - 0.5) * 0.3;
-              if (cov < 1 && n > cov) continue;
-              const u0 = c / C;
-              const u1 = (c + 1) / C + 0.03;
-              const col = shade(rc, 0.76 + 0.4 * hash1(k * 13 + c * 5 + si * 71));
-              const za = k === 0 ? (s.front ? -0.14 : 0.3) : zk(k) + 0.02;
-              const zb = k === nr - 1 ? -dep - 0.3 : zk(k + 1) - 0.02;
-              const xa = sx * ex * (1 - u0);
-              const xb = sx * ex * (1 - u1);
-              const ya = ey + (ridge - ey) * u0 + 0.07 - (c === 0 ? 0.08 : 0);
-              const yb = ey + (ridge - ey) * u1 + 0.1;
-              quad2(m, [xa, ya, za], [xb, yb, za], [xb, yb, zb], [xa, ya, zb], col, shade(col, 0.9), rf.gloss ?? 0);
-            }
-          }
-        }
+        oldRoof(m, rng, { w, d: dep, h, ridge, front: !!s.front, l: rf.l, r: rf.r, rafters: rf.rafters ?? 0.85, col: rf.col ?? SHINGLE, gloss: rf.gloss ?? 0, seed: s.seed ?? 1, ...(s.solid === 'walls' ? { floor: fl } : {}) }, near);
       }
-
-      // ---- porch: leaning posts, a sagging beam, a roof in tatters
       if (s.porch) {
         const p = s.porch;
-        const pd = p.depth;
-        const py = (p.h ?? (h > 5 ? 3.25 : Math.min(3.0, h - 0.5))) + fl;
-        const n = Math.max(2, Math.round(w / 2.6));
-        const lean = p.lean ?? 0.08;
-        const tops: P3[] = [];
-        const feet: number[] = [];
-        for (let i = 0; i <= n; i++) {
-          const px = -w / 2 + 0.12 + ((w - 0.24) * i) / n;
-          const dropped = (p.drop === -1 && i === 0) || (p.drop === 1 && i === n);
-          const t: P3 = dropped ? [px, fl + 0.22, pd + 0.25] : [px + rng.range(-1, 1) * lean * 3, py - rng.next() * lean, pd - 0.16 + rng.range(-0.4, 1) * lean * 3];
-          if (dropped) m.rod([px + (i === 0 ? 0.3 : -0.3), fl + 0.08, pd - 0.5], [px + (i === 0 ? 2.7 : -2.7), fl + 0.1, pd - 0.1], 0.075, 0.075, 4, s.trim, 0);
-          else m.rod([px, fl - 0.05, pd - 0.16], t, 0.075, 0.075, 4, shade(s.trim, 0.85 + rng.next() * 0.3), 0);
-          tops.push(t);
-          feet.push(px);
-        }
-        for (let i = 0; i < n; i++) m.rod(tops[i]!, tops[i + 1]!, 0.075, 0.075, 4, shade(s.trim, 0.9), 0);
-        const yb = py + 0.72;
-        for (let i = 0; i < n; i++) {
-          const a = tops[i]!;
-          const b = tops[i + 1]!;
-          // joists back to the wall
-          for (const [t, px] of [
-            [a, feet[i]!],
-            [b, feet[i + 1]!],
-          ] as [P3, number][])
-            m.rod([t[0], t[1] + 0.05, t[2]], [px, yb, 0.04], 0.045, 0.045, 4, shade(s.trim, 0.8), 0);
-          if (p.balcony) continue;
-          for (let c = 0; c < 3; c++) {
-            const nz = 0.5 + 0.55 * noise2(i * 0.9 + (s.seed ?? 1) * 5.1, c * 0.7 + 3.3) + (rng.next() - 0.5) * 0.3;
-            if (nz > p.cover) continue;
-            const t0 = c / 3;
-            const t1 = (c + 1) / 3 + 0.04;
-            const col = shade(SHINGLE, 0.8 + rng.next() * 0.4);
-            const f = (q: P3, px: number, t: number): P3 => [q[0] + (px - q[0]) * t, q[1] + 0.12 + (yb - q[1]) * t, (q[2] + 0.3) * (1 - t) + 0.04 * t];
-            quad2(m, f(a, feet[i]!, t0), f(b, feet[i + 1]!, t0), f(b, feet[i + 1]!, t1), f(a, feet[i]!, t1), col, shade(col, 0.9));
-          }
-        }
-        if (p.balcony) {
-          // the gallery floor and what is left of its rail
-          const nb = Math.round(w / 0.55);
-          for (let i = 0; i < nb; i++) {
-            if (rng.chance(1 - p.cover)) continue;
-            const bx = -w / 2 + (w * (i + 0.5)) / nb;
-            m.box(bx, py + 0.12, pd / 2, w / nb - 0.04, 0.09, pd + rng.range(-0.3, 0.1), shade(ASH, 0.7 + rng.next() * 0.4), 0);
-          }
-          for (let i = 0; i < n; i++) {
-            if (rng.chance(0.4)) continue;
-            const xa = feet[i]!;
-            const xb = feet[i + 1]!;
-            const sag = rng.range(0, 0.25);
-            m.rod([xa, py + 1.1, pd - 0.12], [xb, py + 1.1 - sag, pd - 0.12], 0.04, 0.04, 4, s.trim, 0);
-            const nbal = Math.round((xb - xa) / 0.4);
-            for (let k = 1; k < nbal; k++) if (rng.chance(0.75)) m.box(xa + ((xb - xa) * k) / nbal, py + 0.62, pd - 0.12, 0.045, 0.9, 0.045, shade(s.trim, 0.9), 0);
-          }
-          for (let i = 0; i <= n; i++) if (tops[i]![1] > py - 0.5) m.box(feet[i]!, py + 0.6, pd - 0.14, 0.1, 1.1, 0.1, s.trim, 0);
-        }
+        oldPorch(m, rng, { w, depth: p.depth, fl, y: porchY(s) + fl, cover: p.cover, lean: p.lean ?? 0.08, drop: p.drop ?? 0, balcony: !!p.balcony, upper: h - 0.05, trim: s.trim, seed: s.seed ?? 1 }, near);
+      }
+      // what the wind has banked against the foot of it
+      if (!s.footing || deck > 0) {
+        const lie = (lx: number, lz: number): number => {
+          const [wx, wz] = loc({ x, z, yaw }, lx, lz);
+          return d.ground.heightAt(wx, wz) - gy;
+        };
+        banked(m, -w / 2 - 0.6, deck, w / 2 + 0.6, deck, lie, s.seed ?? 1, 0.17);
       }
 
       // ---- the sign: faded on the front, swinging by one chain, or face up in the dust
@@ -583,7 +436,7 @@ function ruin(d: Dresser, x: number, z: number, yaw: number, s: RuinSpec, y?: nu
         const sh = sw / 4;
         const st = { bg: sg.bg ?? SIGN_BG, ink: sg.ink ?? SIGN_INK, border: sg.ink ?? SIGN_INK, sub: sg.sub };
         const board = () => {
-          m.box(0, 0, -0.04, sw + 0.14, sh + 0.14, 0.06, shade(WEATHER, 0.8), 0);
+          tbox(m, 0, 0, -0.04, sw + 0.14, sh + 0.14, 0.06, shade(WEATHER, 0.8));
           d.sign(m, sg.text, 0, 0, 0.005, sw, sh, st);
         };
         if (sg.mode === 'front') {
@@ -598,7 +451,7 @@ function ruin(d: Dresser, x: number, z: number, yaw: number, s: RuinSpec, y?: nu
             // a bracket arm off the wall
             m.rod([hx - 0.2, hy + 0.08, hz], [hx - 0.2, hy + 0.08, 0], 0.05, 0.05, 4, s.trim, 0);
             m.rod([hx + sw + 0.2, hy + 0.08, hz], [hx + sw + 0.2, hy + 0.08, 0], 0.05, 0.05, 4, s.trim, 0);
-            m.box(hx + sw / 2, hy + 0.08, hz, sw + 0.5, 0.12, 0.12, s.trim, 0);
+            tbox(m, hx + sw / 2, hy + 0.08, hz, sw + 0.5, 0.12, 0.12, s.trim);
           }
           // One sound chain, one broken off short. A few links still
           // hang from the far corner of the weathered board.
@@ -830,10 +683,6 @@ function chapel(d: Dresser, keep: KeepOut[]): void {
         tbox(m,s*0.89,0.54,0.32,0.245,0.4,0.245,WEATHER);
         baulk(m,[s*0.45,4.83,0.1],[0,5.35,0.1],0.103,0.107,TIMBER,{up:[0,0,1]});
         tbox(m,s*0.445,4.42,0.095,0.089,0.88,0.095,TIMBER);
-        for (let i=0;i<10;i++) {
-          const y = 0.5+i*0.35;
-          slab(m,s*2.075,y,0.032,1.93,0.34,0.047,shade(0x8e7860,0.84+0.26*hash1(i+s*17)),'YZ');
-        }
         tbox(m,s*2.11,2.06,0.066,0.72,1.72,0.044,0x272129);
         for(const edge of [-1,1]) {
           tbox(m,s*2.11+edge*0.41,2.06,0.1,0.103,1.8,0.086,TIMBER);
@@ -858,11 +707,11 @@ function chapel(d: Dresser, keep: KeepOut[]): void {
         [1, 1],
         [-1, 1],
       ] as const) {
-        m.box(sx * B, 2.1, sz * B, 0.14, 4.2, 0.14, SILVER, 0);
+        tbox(m, sx * B, 2.1, sz * B, 0.14, 4.2, 0.14, SILVER);
         trod(m, [sx * (B + 0.12), 4.2, sz * (B + 0.12)], [0.08, 6.5, 0.05], 0.05, 0.05, shade(TIMBER, 1.1));
       }
-      m.box(0, 2.34, 0, 2 * B + 0.3, 0.1, 2 * B + 0.3, SILVER, 0);
-      m.box(0, 4.2, 0, 2 * B + 0.36, 0.14, 2 * B + 0.36, SILVER, 0);
+      tbox(m, 0, 2.34, 0, 2 * B + 0.3, 0.1, 2 * B + 0.3, SILVER);
+      tbox(m, 0, 4.2, 0, 2 * B + 0.36, 0.14, 2 * B + 0.36, SILVER);
       // two faces of the spire still shingled
       quad2(m, [-B - 0.12, 4.22, B + 0.12], [B + 0.12, 4.22, B + 0.12], [0.3, 5.6, 0.3], [-0.2, 5.6, 0.3], shade(SHINGLE, 0.95));
       quad2(m, [B + 0.12, 4.22, -B - 0.12], [B + 0.12, 4.22, B + 0.12], [0.3, 5.4, 0.25], [0.3, 5.4, -0.2], shade(SHINGLE, 0.8));
@@ -879,9 +728,9 @@ function chapel(d: Dresser, keep: KeepOut[]): void {
       const fl = 0.34;
       const pew = (px: number, pz: number, fallen: number) => {
         m.push().translate(px, fl, pz).rotate(fallen * 1.3, fallen * 0.4, 0);
-        m.box(0, 0.42, 0, 2.0, 0.06, 0.4, shade(WEATHER, 1.05), 0);
-        m.box(0, 0.72, -0.2, 2.0, 0.6, 0.05, WEATHER, 0);
-        for (const sx of [-0.95, 0.95]) m.box(sx, 0.4, -0.02, 0.06, 0.9, 0.46, shade(WEATHER, 0.8), 0);
+        tbox(m, 0, 0.42, 0, 2.0, 0.06, 0.4, shade(WEATHER, 1.05));
+        tbox(m, 0, 0.72, -0.2, 2.0, 0.6, 0.05, WEATHER);
+        for (const sx of [-0.95, 0.95]) tbox(m, sx, 0.4, -0.02, 0.06, 0.9, 0.46, shade(WEATHER, 0.8));
         m.pop();
       };
       // (pews face the altar at the back: local -z)
@@ -893,8 +742,8 @@ function chapel(d: Dresser, keep: KeepOut[]): void {
           m.pop();
         }
       }
-      m.box(0, fl + 0.5, -D + 1.0, 1.7, 1.0, 0.7, shade(FADED.white, 0.9), 0);
-      m.box(0, fl + 1.03, -D + 1.0, 1.9, 0.07, 0.84, SILVER, 0);
+      tbox(m, 0, fl + 0.5, -D + 1.0, 1.7, 1.0, 0.7, shade(FADED.white, 0.9));
+      tbox(m, 0, fl + 1.03, -D + 1.0, 1.9, 0.07, 0.84, SILVER);
       for (const sx of [-0.6, -0.2, 0.25, 0.62]) {
         const ch = 0.16 + 0.2 * hash1(sx * 77);
         m.box(sx, fl + 1.07 + ch / 2, -D + 1.0, 0.06, ch, 0.06, 0xd8d0b8, 0);
@@ -1008,11 +857,11 @@ function jail(d: Dresser, keep: KeepOut[]): void {
       m.pop();
       // a bunk on chains, a bucket, shackles on the back wall
       const bunkY = d.ground.heightAt(X + 1.4, Z - 3.9) - gy + 0.55;
-      m.box(1.35, bunkY, -D + T + 0.45, 1.9, 0.07, 0.75, WEATHER, 0);
+      tbox(m, 1.35, bunkY, -D + T + 0.45, 1.9, 0.07, 0.75, WEATHER);
       for (const sx of [0.45, 2.25]) m.rod([sx, bunkY, -D + T + 0.8], [sx, bunkY + 0.9, -D + T + 0.05], 0.015, 0.015, 3, IRON, 0.4);
       for (const sx of [-0.9, -0.3]) m.rod([sx, 2.3, -D + T + 0.03], [sx + 0.05, 1.5, -D + T + 0.07], 0.018, 0.018, 3, IRON, 0.4);
       // ---- the board over the door
-      m.box(DOOR, 2.82, 0.04, 2.3, 0.62, 0.06, shade(WEATHER, 0.8), 0);
+      tbox(m, DOOR, 2.82, 0.04, 2.3, 0.62, 0.06, shade(WEATHER, 0.8));
       d.sign(m, 'Jail', DOOR, 2.82, 0.075, 2.2, 0.55, { bg: SIGN_BG, ink: SIGN_INK, border: SIGN_INK, sub: 'Hon. A. Whitcomb · Presiding' });
       // ---- rubble thrown west out of the breach
       for (let i = 0; i < 16; i++) {
@@ -1098,8 +947,8 @@ function bank(d: Dresser, keep: KeepOut[]): void {
       // ---- the teller's counter and its cage, west half of the room
       const cz = -3.0;
       const cy = hAt(-1.3, cz);
-      m.box(-1.35, cy + 0.5, cz, 2.6, 1.1, 0.6, shade(WEATHER, 0.9), 0);
-      m.box(-1.35, cy + 1.08, cz, 2.8, 0.07, 0.76, SILVER, 0);
+      tbox(m, -1.35, cy + 0.5, cz, 2.6, 1.1, 0.6, shade(WEATHER, 0.9));
+      tbox(m, -1.35, cy + 1.08, cz, 2.8, 0.07, 0.76, SILVER);
       for (let i = 0; i < 12; i++) {
         if (i === 4 || i === 5) continue; // the wicket
         m.cyl(-2.55 + i * 0.22, cy + 1.1, cy + 2.2 - 0.3 * hash1(i * 5), cz + 0.25, 0.016, 0.016, 3, 0xb89b68, 0.6);
@@ -1141,7 +990,7 @@ function bank(d: Dresser, keep: KeepOut[]): void {
         const lx = Wd / 2 + 0.5 + rng.next() * 2.0;
         const lz = -0.9 - rng.next() * 2.6;
         m.push().translate(lx, hAt(lx, lz) + 0.05, lz).rotate(rng.range(-0.08, 0.08), rng.range(1.2, 1.9), 0);
-        m.box(0, 0, 0, 0.36, 0.04, rng.range(1.6, 3.2), shade(FADED.blue, 0.7 + rng.next() * 0.4), 0);
+        tbox(m, 0, 0, 0, 0.36, 0.04, rng.range(1.6, 3.2), shade(FADED.blue, 0.7 + rng.next() * 0.4));
         m.pop();
       }
       trod(m, [Wd / 2, hAt(Wd / 2, -2.6), -2.6], [Wd / 2 + 0.9, 2.9, -2.9], 0.07, 0.07, TIMBER);
@@ -1192,7 +1041,7 @@ function fallenTower(d: Dresser, keep: KeepOut[]): void {
       // sprung staves on the ground
       for (let i = 0; i < 5; i++) {
         m.push().translate(rng.range(-1.6, 1.2), 0.05, 2.1 + rng.next() * 1.3).rotate(0, rng.range(-0.5, 0.5), rng.range(-0.1, 0.1));
-        m.box(0, 0, 0, 3.2, 0.05, 0.3, shade(WEATHER, 0.8 + rng.next() * 0.4), 0);
+        tbox(m, 0, 0, 0, 3.2, 0.05, 0.3, shade(WEATHER, 0.8 + rng.next() * 0.4));
         m.pop();
       }
       // the legs: two stumps still standing, the rest thrown down with their bracing
@@ -1315,7 +1164,7 @@ function gallows(d: Dresser, keep: KeepOut[]): void {
         } else {
           for (const sx of [-1, 1]) {
             m.push().translate(sx * TH, -0.1, t).rotate(0, 0, sx * 0.12);
-            m.box(0, -TH / 2 - 0.03, 0, 0.07, TH, 2 * TH - 0.03, shade(WEATHER, 0.7), 0);
+            tbox(m, 0, -TH / 2 - 0.03, 0, 0.07, TH, 2 * TH - 0.03, shade(WEATHER, 0.7));
             m.pop();
           }
           for (const a of [0.5, -0.62]) {
@@ -1512,14 +1361,14 @@ function gallows(d: Dresser, keep: KeepOut[]): void {
       m.rod([-0.9, 0.62, 0], [0.9, 0.62, 0], 0.05, 0.05, 5, IRON, 0.4);
       // the bed tips back onto its tail, the shafts in the air
       m.push().translate(0, 0.74, 0).rotate(0.2, 0, 0);
-      for (let i = 0; i < 5; i++) m.box(-0.56 + i * 0.28, 0, 0, 0.26, 0.07, 2.3, shade(ASH, 0.7 + 0.4 * hash1(i * 3)), 0);
+      for (let i = 0; i < 5; i++) tbox(m, -0.56 + i * 0.28, 0, 0, 0.26, 0.07, 2.3, shade(ASH, 0.7 + 0.4 * hash1(i * 3)));
       for (const sx of [-1, 1]) {
-        for (const z of [-1.05, -0.35, 0.35, 1.05]) m.box(sx * 0.7, 0.5, z, 0.07, 1.0, 0.07, WEATHER, 0);
-        m.box(sx * 0.7, 0.95, 0, 0.06, 0.09, 2.3, shade(WEATHER, 1.1), 0);
-        m.box(sx * 0.7, 0.5, 0, 0.05, 0.08, 2.3, shade(WEATHER, 0.9), 0);
+        for (const z of [-1.05, -0.35, 0.35, 1.05]) tbox(m, sx * 0.7, 0.5, z, 0.07, 1.0, 0.07, WEATHER);
+        tbox(m, sx * 0.7, 0.95, 0, 0.06, 0.09, 2.3, shade(WEATHER, 1.1));
+        tbox(m, sx * 0.7, 0.5, 0, 0.05, 0.08, 2.3, shade(WEATHER, 0.9));
         m.rod([sx * 0.62, 0, 1.1], [sx * 0.5, 0.05, 3.3], 0.045, 0.04, 4, WEATHER, 0);
       }
-      m.box(0, 0.5, 1.12, 1.4, 1.0, 0.06, shade(WEATHER, 0.85), 0);
+      tbox(m, 0, 0.5, 1.12, 1.4, 1.0, 0.06, shade(WEATHER, 0.85));
       // leg irons and their ball, left on the boards
       m.blob(0.25, 0.2, -0.5, 0.15, 0.15, 0.15, 6, 3, IRON, 0.5);
       m.rod([0.25, 0.1, -0.4], [-0.2, 0.06, 0.2], 0.02, 0.02, 3, IRON, 0.4);
@@ -1573,7 +1422,7 @@ function benchTrail(d: Dresser, keep: KeepOut[]): void {
       m.push()
         .translate(WX - UX - 1.2, gy + 1.75, -1.4)
         .rotate(0, E, 0.05);
-      m.box(0, 0, -0.03, 1.5, 0.46, 0.04, shade(ASH, 0.9), 0);
+      tbox(m, 0, 0, -0.03, 1.5, 0.46, 0.04, shade(ASH, 0.9));
       d.sign(m, 'River Stair', 0, 0, 0.002, 1.44, 0.4, { bg: SIGN_BG, ink: SIGN_INK, border: SIGN_INK, sub: 'Mind the ninth flight' });
       m.pop();
       // a davit over the shelf gangway with a crate on its fall (how the squatters get their whiskey up)
@@ -1582,7 +1431,7 @@ function benchTrail(d: Dresser, keep: KeepOut[]): void {
       trod(m, [dv[0], YM + 3.1, dv[2]], [dv[0] + 1.9, YM + 3.5, dv[2] - 0.6], 0.07, 0.05, TIMBER);
       trod(m, [dv[0], YM + 1.6, dv[2]], [dv[0] + 1.2, YM + 3.36, dv[2] - 0.38], 0.04, 0.04, TIMBER);
       m.rod([dv[0] + 1.9, YM + 3.5, dv[2] - 0.6], [dv[0] + 1.9, YM - 9, dv[2] - 0.6], 0.014, 0.014, 3, ROPE, 0);
-      m.box(dv[0] + 1.9, YM - 9.3, dv[2] - 0.6, 0.6, 0.6, 0.6, shade(WEATHER, 1.1), 0);
+      tbox(m, dv[0] + 1.9, YM - 9.3, dv[2] - 0.6, 0.6, 0.6, 0.6, shade(WEATHER, 1.1));
       for (const s of [-0.3, 0.3]) m.rod([dv[0] + 1.9, YM - 8.6, dv[2] - 0.6], [dv[0] + 1.9 + s, YM - 9.0, dv[2] - 0.6 + s], 0.01, 0.01, 3, ROPE, 0);
     },
     0,
@@ -1595,7 +1444,7 @@ function benchTrail(d: Dresser, keep: KeepOut[]): void {
     m.rod([0, -0.5, 0], [0.08, 3.0, 0], 0.1, 0.08, 5, WEATHER, 0);
     for (let k = 0; k < 5; k++) m.blob(Math.cos(k * 1.3) * 0.3, 0.07, Math.sin(k * 1.3) * 0.3, 0.2, 0.15, 0.18, 5, 2, shade(STONE, 0.8 + 0.2 * hash1(k)), 0);
     m.push().translate(0.05, 2.2, 0.08).rotate(0, 0, -0.06);
-    m.box(0, 0, -0.03, 1.9, 0.6, 0.04, shade(ASH, 0.9), 0);
+    tbox(m, 0, 0, -0.03, 1.9, 0.6, 0.04, shade(ASH, 0.9));
     m.poly(
       [
         [0.95, 0.3, -0.03],
@@ -1621,7 +1470,7 @@ function benchTrail(d: Dresser, keep: KeepOut[]): void {
   solid(d, FX, FZ, 0, g.heightAt(FX, FZ), 0, 1.4, 0, 0.14, 1.4, 0.14);
   d.place(234.2, 277.2, 0.4, (m) => {
     // planks and a keg left at the foot, a broken ladder against the leg
-    for (let k = 0; k < 7; k++) m.box((hash1(k * 3.3) - 0.5) * 0.1, 0.04 + Math.floor(k / 3) * 0.06, (k % 3) * 0.27 - 0.27, 2.2 + (hash1(k) - 0.5) * 0.3, 0.05, 0.24, shade(WEATHER, 0.9 + 0.3 * hash1(k * 2.1)), 0);
+    for (let k = 0; k < 7; k++) tbox(m, (hash1(k * 3.3) - 0.5) * 0.1, 0.04 + Math.floor(k / 3) * 0.06, (k % 3) * 0.27 - 0.27, 2.2 + (hash1(k) - 0.5) * 0.3, 0.05, 0.24, shade(WEATHER, 0.9 + 0.3 * hash1(k * 2.1)));
     m.cyl(1.7, 0, 0.7, 0.6, 0.26, 0.26, 8, shade(TIMBER, 1.1), 0);
     m.cyl(1.7, 0.2, 0.26, 0.6, 0.275, 0.275, 8, IRON, 0.3);
     m.cyl(1.7, 0.5, 0.56, 0.6, 0.275, 0.275, 8, IRON, 0.3);
@@ -1664,33 +1513,43 @@ function coffin(m: MeshBuilder, col: Col, open = false): void {
     m.taper(0, 0.72, 0.13, 0.24, 1.3, 0.03, 1.95, 1, 0x1c1714, 0);
     m.taper(0, 1.6, 0.13, 0.47, 0.36, 0.03, 0.62, 1, 0x1c1714, 0);
   } else {
-    m.box(0, 1.0, 0.145, 0.035, 0.9, 0.012, shade(col, 0.6), 0);
-    m.box(0, 1.25, 0.145, 0.3, 0.035, 0.012, shade(col, 0.6), 0);
+    tbox(m, 0, 1.0, 0.145, 0.035, 0.9, 0.012, shade(col, 0.6));
+    tbox(m, 0, 1.25, 0.145, 0.3, 0.035, 0.012, shade(col, 0.6));
   }
 }
 
 /** The coach road down the wall from the Draw's mouth: a rail on the drop side, lamps, and the coach that missed the bend. */
 function coachRoad(d: Dresser, keep: KeepOut[]): void {
   const g = d.ground;
-  const EDGE: [number, number][] = [
-    [219.3, 227],
-    [217.4, 231],
-    [217.4, 235],
-    [217.4, 237.4],
-    [215.4, 239.4],
-    [215.4, 243],
-    [215.4, 247.4],
-    [213.4, 250.6],
-    [213.4, 253],
-    [211.4, 255.4],
-    [211.4, 259],
-    [211.4, 263],
+  // Along the brow of the bank, and not at its foot two metres down: whoever ran at it came off the brow into the air,
+  // down on top of the rail, and 30 m on. (x, z, and the height where the rock hangs over the road: `heightAt` is the
+  // top of that, ten metres up.)
+  const EDGE: [number, number, number?][] = [
+    [218.4, 224.4],
+    [217.0, 227.4],
+    [216.0, 230.9],
+    [214.7, 234.7],
+    [213.6, 237.4, 125.6],
+    [213.1, 241.0, 124.9],
+    [212.5, 244.0, 124.2],
+    [211.6, 247.0, 123.8],
+    [210.8, 249.6, 123.5],
+    [210.2, 252.0, 122.9],
+    [209.7, 254.2, 122.8],
+    [209.4, 256.6, 122.8],
+    [209.4, 259.2],
+    [209.4, 263.0],
+    [209.8, 266.0],
+    [211.3, 268.2],
   ];
-  const BROKEN = new Set([1, 6, 9]);
+  // (where the coach went through)
+  const BROKEN = new Set([2]);
+  const foot = ([x, z, y]: [number, number, number?]): number => y ?? g.heightAt(x, z);
   for (let i = 0; i < EDGE.length; i++) {
     const [x, z] = EDGE[i]!;
-    const y = g.heightAt(x, z);
+    const y = foot(EDGE[i]!);
     const nx = EDGE[i + 1];
+    const y1 = nx ? foot(nx) : y;
     d.place(
       x,
       z,
@@ -1702,7 +1561,7 @@ function coachRoad(d: Dresser, keep: KeepOut[]): void {
         if (!nx) return;
         const dx = nx[0] - x;
         const dz = nx[1] - z;
-        const dy = g.heightAt(nx[0], nx[1]) - y;
+        const dy = y1 - y;
         if (BROKEN.has(i)) {
           // the rails gone through: one hangs from its nail, one lies below
           m.rod([lean, 1.0, 0], [dx * 0.55, dy * 0.55 + 0.1, dz * 0.55], 0.04, 0.035, 4, shade(WEATHER, 0.9), 0);
@@ -1718,17 +1577,17 @@ function coachRoad(d: Dresser, keep: KeepOut[]): void {
     );
     d.post(x, y - 0.2, z, 0.1, 1.4);
     if (nx && !BROKEN.has(i)) {
-      const len = Math.hypot(nx[0] - x, nx[1] - z);
-      const y1 = g.heightAt(nx[0], nx[1]);
-      solid(d, (x + nx[0]) / 2, (z + nx[1]) / 2, Math.atan2(nx[0] - x, nx[1] - z), Math.min(y, y1), 0, 0.7 + Math.abs(y1 - y) / 2, 0, 0.05, 0.7 + Math.abs(y1 - y) / 2, len / 2);
+      // (a guard's solid, which nobody vaults with the stick held)
+      d.guard([x, y, z], [nx[0], y1, nx[1]]);
     }
   }
   // lamp posts on the wall side: two still tended, one dead
-  for (const [x, z, lit, yaw] of [
+  // (the last with its height, under the overhang: it stood on the rock five metres over the road)
+  for (const [x, z, lit, yaw, y = g.heightAt(x, z)] of [
     [213.8, 234.8, true, E],
     [207.0, 261.4, true, 2.2],
-    [213.4, 245.8, false, E],
-  ] as [number, number, boolean, number][]) {
+    [211.6, 245.8, false, E, 124.2],
+  ] as [number, number, boolean, number, number?][]) {
     d.place(x, z, yaw, (m) => {
       m.rod([0, -0.6, 0], [lit ? 0.04 : 0.3, 2.9, 0], 0.09, 0.07, 5, WEATHER, 0);
       m.push().translate(lit ? 0.04 : 0.3, 2.8, 0).rotate(0, 0, lit ? 0 : -0.12);
@@ -1737,8 +1596,8 @@ function coachRoad(d: Dresser, keep: KeepOut[]): void {
       hangLamp(d, m, 0, -0.4, 0.6, lit);
       m.pop();
       for (let k = 0; k < 4; k++) m.blob(Math.cos(k * 1.6) * 0.28, 0.07, Math.sin(k * 1.6) * 0.28, 0.2, 0.15, 0.18, 5, 2, shade(STONE, 0.8 + 0.2 * hash1(k + x)), 0);
-    });
-    d.post(x, g.heightAt(x, z) - 0.2, z, 0.11, 2.8);
+    }, y);
+    d.post(x, y - 0.2, z, 0.11, 2.8);
   }
   // ---- the Brasscap coach, through the rail and hung up on the lip
   const CX = 216.7;
@@ -1751,23 +1610,23 @@ function coachRoad(d: Dresser, keep: KeepOut[]): void {
     (m) => {
       m.push().translate(0, 0.62, 0).rotate(0.07, 0, -0.4);
       const RED = FADED.red;
-      m.box(0, 0.55, 0, 1.3, 0.7, 2.3, shade(RED, 0.9), 0);
+      tbox(m, 0, 0.55, 0, 1.3, 0.7, 2.3, shade(RED, 0.9));
       m.taper(0, 0.14, 0, 1.0, 0.14, 1.9, 1.3, 1.2, shade(RED, 0.7), 0);
-      m.box(0, 1.2, -0.05, 1.36, 0.62, 2.0, shade(FADED.ochre, 0.9), 0);
-      m.box(0, 1.56, 0, 1.5, 0.08, 2.5, DARK, 0);
+      tbox(m, 0, 1.2, -0.05, 1.36, 0.62, 2.0, shade(FADED.ochre, 0.9));
+      tbox(m, 0, 1.56, 0, 1.5, 0.08, 2.5, DARK);
       for (const sx of [-1, 1]) {
         for (const wz of [-0.6, 0.05, 0.62]) m.box(sx * 0.685, 1.24, wz, 0.02, 0.4, wz === 0.05 ? 0.5 : 0.36, GLASS, 0.3);
         m.rod([sx * 0.7, 1.64, -1.15], [sx * 0.7, 1.74, 1.15], 0.015, 0.015, 3, IRON, 0.4);
-        m.box(sx * 0.69, 0.75, 0.05, 0.02, 0.62, 0.56, shade(RED, 0.7), 0);
+        tbox(m, sx * 0.69, 0.75, 0.05, 0.02, 0.62, 0.56, shade(RED, 0.7));
       }
       // the door on the road side swung open and hanging
       m.push().translate(-0.68, 0.9, 0.33).rotate(0, -1.1, 0);
-      m.box(0, 0, -0.28, 0.03, 1.1, 0.56, shade(RED, 0.8), 0);
+      tbox(m, 0, 0, -0.28, 0.03, 1.1, 0.56, shade(RED, 0.8));
       m.pop();
       // the box seat and the boot
-      m.box(0, 1.18, 1.3, 1.2, 0.08, 0.5, DARK, 0);
-      m.box(0, 0.9, 1.5, 1.1, 0.5, 0.1, shade(RED, 0.75), 0);
-      m.box(0, 0.6, -1.4, 1.2, 0.6, 0.5, shade(0x4a3a2e, 0.9), 0);
+      tbox(m, 0, 1.18, 1.3, 1.2, 0.08, 0.5, DARK);
+      tbox(m, 0, 0.9, 1.5, 1.1, 0.5, 0.1, shade(RED, 0.75));
+      tbox(m, 0, 0.6, -1.4, 1.2, 0.6, 0.5, shade(0x4a3a2e, 0.9));
       // axles, three wheels, the pole
       for (const az of [-0.85, 0.95]) m.rod([-0.92, 0.0, az], [0.92, 0.0, az], 0.05, 0.05, 4, IRON, 0.3);
       for (const [sx, az, r] of [
@@ -1786,11 +1645,11 @@ function coachRoad(d: Dresser, keep: KeepOut[]): void {
       spokeWheel(m, 0.5, 0x5a3a2a);
       m.pop();
       m.push().translate(-1.9, 0, -1.3).rotate(0, 0.7, 0);
-      m.box(0, 0.2, 0, 0.8, 0.4, 0.5, 0x4a3a2e, 0);
-      m.box(0, 0.5, -0.3, 0.8, 0.5, 0.05, shade(0x4a3a2e, 0.8), 0);
-      m.box(0.1, 0.42, 0.02, 0.5, 0.06, 0.3, FADED.white, 0);
+      tbox(m, 0, 0.2, 0, 0.8, 0.4, 0.5, 0x4a3a2e);
+      tbox(m, 0, 0.5, -0.3, 0.8, 0.5, 0.05, shade(0x4a3a2e, 0.8));
+      tbox(m, 0.1, 0.42, 0.02, 0.5, 0.06, 0.3, FADED.white);
       m.pop();
-      for (let k = 0; k < 9; k++) m.box(-1.4 - hash1(k * 3.1) * 2.2, 0.02, -0.6 + (hash1(k * 5.7) - 0.5) * 3.4, 0.18, 0.005, 0.12, shade(FADED.white, 0.85 + 0.2 * hash1(k)), 0);
+      for (let k = 0; k < 9; k++) tbox(m, -1.4 - hash1(k * 3.1) * 2.2, 0.02, -0.6 + (hash1(k * 5.7) - 0.5) * 3.4, 0.18, 0.005, 0.12, shade(FADED.white, 0.85 + 0.2 * hash1(k)));
       crow(m, 0.1, 2.05, -0.6, 2.4, 0.5);
     },
     cy,
@@ -1844,22 +1703,38 @@ function rimRail(d: Dresser): void {
         0,
         (m) => {
           const lean = (hash1(k * 3.7 + 0.4) - 0.5) * 0.16;
-          m.rod([0, -0.6, 0], [lean, 1.15, lean * 0.6], 0.08, 0.065, 5, shade(WEATHER, 0.78 + 0.3 * hash1(k * 1.9)), 0);
-          m.blob(0.18, 0.06, -0.14, 0.2, 0.14, 0.18, 5, 2, shade(BONE, 0.88), 0);
+          const grey = (n: number): Col => shade(mixCol(WEATHER, SILVER, 0.35), 0.8 + 0.32 * hash1(n));
+          /** A kerb stone, whitewashed once, half sunk in what has blown against it. */
+          const kerb = (cx: number, cy: number, cz: number, q: number): void => {
+            m.push().translate(cx, cy + 0.05, cz).rotate(0.2 * (hash1(q) - 0.5), hash1(q * 1.7) * 2, 0.24 * (hash1(q * 2.3) - 0.5));
+            mbox(m, 0, 0, 0, 0.36 + 0.12 * hash1(q * 3.1), 0.22, 0.27, shade(BONE, 0.82 + 0.26 * hash1(q * 4.3)));
+            m.pop();
+          };
+          // a squared post gone round at the head, a cap of tin nailed on one in three
+          const head: P3 = [lean, 1.17 + 0.07 * hash1(k * 5.1), lean * 0.6];
+          baulk(m, [0, -0.6, 0], head, 0.155, 0.155, grey(k * 1.9), { caps: 2, arris: true, seed: k + 3, k0: 0.62, k1: 1.12 });
+          if (hash1(k * 2.9) < 0.34) tbox(m, head[0], head[1] + 0.012, head[2], 0.2, 0.024, 0.2, RUST, 0.25);
+          kerb(0.24, 0, -0.2, k + 0.5);
           if (!nx) return;
           const dx = nx[0] - x;
           const dz = nx[1] - z;
           const dy = (run.deck ?? g.heightAt(nx[0], nx[1])) - y;
-          m.rod([0, 0.55, 0], [dx, dy + 0.55, dz], 0.04, 0.035, 4, shade(WEATHER, 0.8 + 0.25 * hash1(k + 0.55)), 0);
+          const len = Math.hypot(dx, dz);
+          const [ux, uz] = [dx / len, dz / len];
+          // two split rails let through the posts, each a little past the far side, bowed under their own years
+          const rail = (h: number, q: number): void => {
+            const at = (u: number, d: number): P3 => [dx * u + ux * d, dy * u + h - 0.05 * Math.sin(u * Math.PI) * (0.5 + hash1(q)), dz * u + uz * d];
+            baulk(m, at(0, -0.16), at(0.5, 0), 0.055, 0.125, grey(q), { caps: 1, arris: true, seed: q });
+            baulk(m, at(0.5, 0), at(1, 0.16), 0.055, 0.125, grey(q + 0.1), { caps: 2, arris: true, seed: q });
+          };
+          rail(0.55, k + 0.55);
           if (run.sag.includes(i)) {
             // the top rail let go at the far post: it hangs from this one, its end in the dust
-            m.rod([lean, 1.0, 0], [dx * 0.62, dy * 0.62 + 0.12, dz * 0.62 - 0.25], 0.04, 0.035, 4, shade(WEATHER, 0.9), 0);
-          } else {
-            m.rod([0, 1.0, 0], [dx, dy + 1.0, dz], 0.04, 0.035, 4, shade(WEATHER, 0.8 + 0.25 * hash1(k + 1)), 0);
-          }
+            baulk(m, [lean - ux * 0.16, 1.02, -uz * 0.16], [dx * 0.62, dy * 0.62 + 0.12, dz * 0.62 - 0.25], 0.055, 0.125, grey(k + 0.9), { caps: 3, arris: true, seed: k + 40 });
+          } else rail(1.0, k + 1);
           // whitewashed kerb stones on the street side
-          const n = Math.max(1, Math.round(Math.hypot(dx, dz) / 1.4));
-          for (let j = 1; j < n; j++) m.blob((dx * j) / n, (dy * j) / n + 0.07, (dz * j) / n - 0.26, 0.2, 0.14, 0.17, 5, 2, shade(BONE, 0.8 + 0.25 * hash1(j * 3.1 + k)), 0);
+          const n = Math.max(1, Math.round(len / 1.4));
+          for (let j = 1; j < n; j++) kerb((dx * j) / n, (dy * j) / n, (dz * j) / n - 0.26, j * 3.1 + k);
         },
         y,
       );
@@ -1892,12 +1767,12 @@ function leavings(d: Dresser, keep: KeepOut[]): void {
       [-1.2, 1.9, 1.3, 0x6a6a4c],
     ] as [number, number, number, number][]) {
       m.push().translate(bx, 0, bz).rotate(0, yaw, 0);
-      m.box(0, 0.035, 0, 0.75, 0.07, 1.8, shade(col, 0.8), 0);
+      tbox(m, 0, 0.035, 0, 0.75, 0.07, 1.8, shade(col, 0.8));
       m.rod([-0.36, 0.15, -0.8], [0.36, 0.15, -0.8], 0.14, 0.14, 6, col, 0);
       m.pop();
     }
     for (let k = 0; k < 3; k++) m.rod([-1.4 + Math.cos(k * 2.1) * 0.3, 0, 0.9 + Math.sin(k * 2.1) * 0.3], [-1.4, 1.2, 0.9], 0.02, 0.016, 4, k ? 0x3a2c22 : IRON, 0.3);
-    m.box(1.4, 0.2, -1.0, 0.6, 0.4, 0.45, shade(WEATHER, 1.15), 0);
+    tbox(m, 1.4, 0.2, -1.0, 0.6, 0.4, 0.45, shade(WEATHER, 1.15));
     for (let k = 0; k < 4; k++) m.cyl(1.2 + (k % 2) * 0.3, 0.4, 0.66, -1.1 + Math.floor(k / 2) * 0.2, 0.04, 0.03, 5, k % 2 ? 0x4a5a3a : 0x6a4a2a, 0.7);
     // a tarp off the assay office's deck
     m.poly(
@@ -1940,7 +1815,7 @@ function leavings(d: Dresser, keep: KeepOut[]): void {
   );
   d.place(175.2, 279.8, 0.35, (m) => {
     for (const sz of [-0.55, 0.55]) {
-      m.box(0, 0.5, sz, 0.8, 0.06, 0.08, WEATHER, 0);
+      tbox(m, 0, 0.5, sz, 0.8, 0.06, 0.08, WEATHER);
       for (const sx of [-0.34, 0.34]) m.rod([sx, 0.5, sz], [sx * 1.25, 0, sz], 0.03, 0.03, 4, WEATHER, 0);
     }
     m.push().translate(0, 0.68, -0.95).rotate(Math.PI / 2, 0, 0);
@@ -1958,7 +1833,7 @@ function leavings(d: Dresser, keep: KeepOut[]): void {
   const WZ = 284.9;
   d.place(WX, WZ, N, (m) => {
     for (const sx of [-1.5, 0, 1.5]) m.rod([sx, -0.5, -0.06], [sx + (sx ? 0 : 0.03), 2.5, -0.06], 0.07, 0.06, 5, WEATHER, 0);
-    for (let k = 0; k < 9; k++) m.box(-1.36 + k * 0.34, 1.4 + (hash1(k * 3.1) - 0.5) * 0.08, 0, 0.32, 1.7 + (hash1(k * 5.3) - 0.5) * 0.2, 0.035, shade(k % 3 ? ASH : SILVER, 0.75 + 0.3 * hash1(k * 1.7)), 0);
+    for (let k = 0; k < 9; k++) tbox(m, -1.36 + k * 0.34, 1.4 + (hash1(k * 3.1) - 0.5) * 0.08, 0, 0.32, 1.7 + (hash1(k * 5.3) - 0.5) * 0.2, 0.035, shade(k % 3 ? ASH : SILVER, 0.75 + 0.3 * hash1(k * 1.7)));
     m.taper(0, 2.36, 0, 3.3, 0.08, 0.3, 0.9, 1, DARK, 0);
     d.sign(m, 'Wanted', 0, 2.02, 0.022, 1.7, 0.42, { bg: '#cbbf9f', ink: '#5a1c16', border: '#463a30', sub: 'Dead · Or dead' });
     // the bills: paper, a dark head on each, most of them torn
@@ -2017,7 +1892,7 @@ function leavings(d: Dresser, keep: KeepOut[]): void {
     m.push().translate(1.7, 0.08, 0.9).rotate(0, 0.5, Math.PI / 2 - 0.1);
     spokeWheel(m, 0.55, 0x5a3a2a);
     m.pop();
-    for (let k = 0; k < 3; k++) m.box(-1.5 - k * 0.5, 0.2, -1.0 + (hash1(k) - 0.5) * 0.8, 0.5, 0.4, 0.45, shade(WEATHER, 0.9 + 0.3 * hash1(k * 3)), 0);
+    for (let k = 0; k < 3; k++) tbox(m, -1.5 - k * 0.5, 0.2, -1.0 + (hash1(k) - 0.5) * 0.8, 0.5, 0.4, 0.45, shade(WEATHER, 0.9 + 0.3 * hash1(k * 3)));
   });
   solid(d, BX, BZ, 1.25, g.heightAt(BX, BZ), 0, 0.6, 0, 0.9, 0.6, 1.8);
   keep.push({ x: BX, z: BZ, r: 2.8 });
@@ -2057,7 +1932,7 @@ function leavings(d: Dresser, keep: KeepOut[]): void {
         m.push()
           .translate((hash1(k * 3.1) - 0.5) * 0.08, -0.1 - k * 0.24, 0.35 + k * 0.36)
           .rotate((hash1(k * 5.3) - 0.5) * 0.08 + k * 0.03, 0, (hash1(k * 7.7) - 0.5) * 0.08);
-        m.box(0, 0, 0, 1.6 - (k === 4 ? 0.7 : 0), 0.07, 0.34, shade(WEATHER, 0.75 + 0.35 * hash1(k * 2.3)), 0);
+        tbox(m, 0, 0, 0, 1.6 - (k === 4 ? 0.7 : 0), 0.07, 0.34, shade(WEATHER, 0.75 + 0.35 * hash1(k * 2.3)));
         m.pop();
       }
       for (const sx of [-1, 1]) {
@@ -2107,8 +1982,8 @@ function leavings(d: Dresser, keep: KeepOut[]): void {
       tbox(m, 3.1, FL + 0.52, -3.6, 0.6, 1.04, 4.4, shade(TIMBER, 0.9));
       m.box(3.05, FL + 1.07, -3.6, 0.8, 0.06, 4.6, shade(FADED.ochre, 0.7), 0.3);
       m.rod([2.72, FL + 0.2, -5.7], [2.72, FL + 0.2, -1.5], 0.022, 0.022, 4, 0x8a6a2a, 0.7);
-      m.box(4.18, FL + 1.6, -3.6, 0.22, 0.05, 4.0, WEATHER, 0);
-      m.box(4.18, FL + 2.05, -3.6, 0.22, 0.05, 4.0, WEATHER, 0);
+      tbox(m, 4.18, FL + 1.6, -3.6, 0.22, 0.05, 4.0, WEATHER);
+      tbox(m, 4.18, FL + 2.05, -3.6, 0.22, 0.05, 4.0, WEATHER);
       const rng = new Rng(8086);
       for (let k = 0; k < 13; k++) {
         const z = -5.4 + rng.next() * 3.6;
@@ -2136,7 +2011,7 @@ function leavings(d: Dresser, keep: KeepOut[]): void {
       // one table standing with the hand still on it, one thrown over
       m.cyl(-1.4, FL + 0.7, FL + 0.75, -2.7, 0.55, 0.55, 9, shade(WEATHER, 1.1), 0);
       m.cyl(-1.4, FL, FL + 0.7, -2.7, 0.07, 0.1, 5, TIMBER, 0);
-      for (let k = 0; k < 6; k++) m.box(-1.4 + Math.cos(k * 1.1) * 0.3, FL + 0.756, -2.7 + Math.sin(k * 1.1) * 0.3, 0.06, 0.004, 0.09, FADED.white, 0);
+      for (let k = 0; k < 6; k++) tbox(m, -1.4 + Math.cos(k * 1.1) * 0.3, FL + 0.756, -2.7 + Math.sin(k * 1.1) * 0.3, 0.06, 0.004, 0.09, FADED.white);
       m.cyl(-1.15, FL + 0.75, FL + 0.99, -2.5, 0.04, 0.035, 5, 0x6a4a2a, 0.7);
       m.push().translate(0.7, FL + 0.5, -4.9).rotate(0, 0.3, 1.45);
       m.cyl(0, 0.2, 0.25, 0, 0.55, 0.55, 9, shade(WEATHER, 1.0), 0);
@@ -2148,9 +2023,9 @@ function leavings(d: Dresser, keep: KeepOut[]): void {
         [1.3, -3.9, 0.4, true],
       ] as [number, number, number, boolean][]) {
         m.push().translate(cx, FL, cz).rotate(down ? 1.5 : 0, yaw, 0);
-        m.box(0, 0.44, 0, 0.4, 0.04, 0.4, WEATHER, 0);
+        tbox(m, 0, 0.44, 0, 0.4, 0.04, 0.4, WEATHER);
         for (const sx of [-0.17, 0.17]) for (const sz of [-0.17, 0.17]) tbox(m, sx, sz < 0 ? 0.5 : 0.22, sz, 0.04, sz < 0 ? 1.0 : 0.44, 0.04, TIMBER);
-        m.box(0, 0.86, -0.17, 0.38, 0.2, 0.03, WEATHER, 0);
+        tbox(m, 0, 0.86, -0.17, 0.38, 0.2, 0.03, WEATHER);
         m.pop();
       }
       // the wheel of lamps hanging by one chain
@@ -2190,7 +2065,7 @@ export function buildPerdition(d: Dresser, keep: KeepOut[]): void {
       w: 4.6,
       d: 4.0,
       h: 3.0,
-      wall: BONE,
+      upright: true, wall: BONE,
       trim: WEATHER,
       front: 1.25,
       frontStyle: 'square',
@@ -2334,7 +2209,7 @@ export function buildPerdition(d: Dresser, keep: KeepOut[]): void {
         w: 6.5,
         d: 6,
         h: 4.4,
-        wall: ASH,
+        upright: true, wall: ASH,
         trim: WEATHER,
         pitch: 0.3,
         roof: { l: 0.75, r: 0.4, rafters: 0.85, col: 0x8a7468, gloss: 0.3 },

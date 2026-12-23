@@ -10,7 +10,7 @@ import { disposeTree } from '../render/dispose';
 import { bus } from '../core/events';
 import type { Game, System } from '../game/game';
 import type { Shot } from '../game/director-logic';
-import type { NpcActor } from '../game/rpg/npcs';
+import { HIDE_RANGE, type NpcActor } from '../game/rpg/npcs';
 import { REGION_BANDS, REGION_NAMES, SCRIPT_SPOTS } from '../game/rpg/logic';
 import { RECAP_FLAG } from '../game/rules/migrate-v3';
 import { input } from '../input';
@@ -18,7 +18,7 @@ import { hintDevice } from '../ui/hint-device';
 import { poi } from '../world/pois';
 import { lookFor } from '../chars/looks';
 import { Cast } from './actors';
-import { pressed } from './calm';
+import { AT_YOUR_BACK, IN_THE_SADDLE, pressed } from './calm';
 import { Chase } from './chase';
 import { type Lens, type Look, SceneDirector, type Stage } from './director';
 import type { Pose } from './frame';
@@ -698,6 +698,13 @@ export class Story implements System, Stage {
     }
     // barks have the subtitle when no scene does
     if (!this.director.scene || this.director.scene.free) {
+      // A practice lesson can begin before aggro. Cut the recording too,
+      // without muting the tunnel warning, a boss tell or a directed line.
+      if (g.mobs.inCombat && !this.director.line) {
+        while (this.barks.length && scriptLine(this.barks[0]!.id).mood === 'teaching') {
+          if (this.barks.shift()!.said) this.say(null);
+        }
+      }
       const b = this.barks[0];
       if (b && !b.said && !this.director.line) {
         b.said = true;
@@ -832,6 +839,7 @@ export class Story implements System, Stage {
       if (id && !this.seen(id)) return this.insert(id);
     }
     this.walkHome();
+    this.heldUp(dt);
     if (!this.calm(dt)) return;
     if (this.wantRecap) {
       this.wantRecap = false;
@@ -864,6 +872,36 @@ export class Story implements System, Stage {
     }
   }
 
+  /** The scene a quest waits for, if you are where it plays. */
+  private awaited(): { quest: string; id: string } | null {
+    for (const quest of Object.keys(this.g.state.save.quests)) {
+      const id = this.due(quest);
+      if (!id) continue;
+      const there = id === 'rim' ? this.near('amos', 7) && atEnd(HOME_BY_THE_RIM, this.npcAt('amos')!.pos) : id === 'dollar' ? this.near('amos', 14) : id !== 'cord';
+      return there ? { quest, id } : null;
+    }
+    return null;
+  }
+
+  /** A scene that waits for a fight to be over, or for you to get off your horse, says so on the card. */
+  private heldUp(dt: number): void {
+    const g = this.g;
+    const free = !this.director.scene && !this.dead();
+    const why = !free ? null : pressed(g.mobs.list, g.player.pos) ? AT_YOUR_BACK : g.horse?.mounted ? IN_THE_SADDLE : null;
+    const by = why ? this.awaited() : null;
+    this.heldFor = by ? this.heldFor + dt : 0;
+    const text = this.heldFor > 0.5 ? why : null;
+    // (the card drops a line it has not heard again in ninety seconds)
+    if (text === this.told && !(text && this.heldFor - this.toldAt > 60)) return;
+    this.told = text;
+    this.toldAt = this.heldFor;
+    const title = by ? g.rpg.quests.def(by.quest)?.objectives[this.step(by.quest)]?.text : undefined;
+    bus.emit('task', { by: 'story', title, text });
+  }
+  private heldFor = 0;
+  private told: string | null = null;
+  private toldAt = 0;
+
   /** Amos walks home by the rim with you, and has a word to say on the way. */
   private walkHome(): void {
     const g = this.g;
@@ -877,7 +915,7 @@ export class Story implements System, Stage {
     const w = (this.walk = startWalk(HOME_BY_THE_RIM, g.player.pos));
     let said = SAID_AT.filter((m) => m < w.s).length;
     a.led = (dt) => {
-      const s = stepWalk(w, g.player.pos, dt, !inSight(g.gfx.camera, a.pos));
+      const s = stepWalk(w, g.player.pos, dt, a.dist > HIDE_RANGE || !inSight(g.gfx.camera, a.pos));
       if (s.waits) this.bark('2.28');
       if (said < SAID_AT.length && w.s >= SAID_AT[said]! && a.dist < 14 && !this.barks.length) bus.emit('script', { key: `home:${++said}` });
       return s;

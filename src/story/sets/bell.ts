@@ -15,7 +15,7 @@ import { drifterOf } from '../drifters';
 import { bell, Ledger } from '../props/book';
 import { Hand } from '../props/hand';
 import { Pool, shaft } from '../props/pool';
-import { feel } from './pose';
+import { feel, fingerOn } from './pose';
 import { SceneSet } from './set';
 
 /** Where it lies in the pool, from the middle of it, and which way its mouth has come round. (The well's own bucket hangs at 0.3, 0.2: the lens looks by it.) */
@@ -35,7 +35,6 @@ const READS = { x: 99.16, y: 336.46, z: 219.2, yaw: Math.PI / 2 } as const;
 
 const _v = new THREE.Vector3();
 const _w = new THREE.Vector3();
-const _m = new THREE.Matrix4();
 const ease = THREE.MathUtils.smoothstep;
 
 export class BellSet extends SceneSet {
@@ -158,26 +157,11 @@ export class BellSet extends SceneSet {
     }
   }
 
-  /** The tip of the first finger on a place of the page, the arm away over the reader's right. */
+  /** The tip of the first finger on a place of the page, `off` it. */
   private point(u: number, row: number, off: number): void {
-    const h = this.hand;
-    h.pose('point');
-    h.wrist(-0.25, 0.1);
-    // palm down, fingers up the page and to the left; the back of it to the lens
-    const f = _v.set(-0.52, -0.42, -0.74).normalize();
-    const palm = _w.set(-0.2, -0.86, 0.34);
-    palm.addScaledVector(f, -palm.dot(f)).normalize();
-    const y = f.clone().negate();
-    const z = palm.clone().cross(y).normalize();
-    h.root.quaternion.setFromRotationMatrix(_m.makeBasis(palm, y, z));
-    h.root.position.set(0, 0, 0);
-    h.root.updateMatrixWorld(true);
-    // (the last joint of that finger, and the length of its tip)
-    const tip = h.bones[4]!.localToWorld(_v.set(0, -0.021, 0));
-    this.spaces.get('desk')!.worldToLocal(tip);
     this.book.on(u, row, _w);
-    h.root.position.copy(_w).sub(tip);
-    h.root.position.y += 0.006 + off;
+    _w.y += 0.006 + off;
+    fingerOn(this.hand, _w, this.spaces.get('desk')!);
   }
 
   override leave(): void {

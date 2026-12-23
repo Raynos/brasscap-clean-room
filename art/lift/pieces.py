@@ -234,28 +234,24 @@ def lift_gate(k):
 
 @piece('lift_fence', seed=22)
 def lift_fence(k):
-    """Round a landing while the cage is away: four cast posts, a red bar on every side and a chain under it."""
+    """Round a landing while the cage is away, one side of four (rides.ts turns it): a cast post, a red bar, a chain under it."""
     k.dust_h = 0.3
     L0 = k.lod == 0
     e = HW + 0.22
     n = (9, 6, 4)[k.lod]
-    for sx in (-1, 1):
-        for sz in (-1, 1):
-            with k.at(sx * e, 0, sz * e):
-                if k.lod == 2:
-                    k.box(0, 0.5, 0, 0.07, 1.0, 0.07, BLACK, 'iron', 0.4)
-                    continue
-                k.box(0, 0.012, 0, 0.17, 0.024, 0.17, 0x443C38, 'iron', 0.35, ch=0.005)
-                k.lathe([(0.06, 0.02), (0.05, 0.06), (0.032, 0.1), (0.03, 0.86), (0.042, 0.9), (0.042, 1.0), (0.026, 1.02), (0.04, 1.055), (0.03, 1.09), (0.0, 1.1)] if L0 else [(0.05, 0.02), (0.031, 0.1), (0.031, 0.98), (0.04, 1.05), (0.0, 1.1)], n, 'iron', BLACK, 0.4, 46)
-    for a in range(4):
-        with k.at(0, 0, 0, ry=a * math.pi / 2):
-            k.rod((-e + 0.03, 0.95, e), (e - 0.03, 0.95, e), 0.024, None, (7, 4, 3)[k.lod], 'iron', RED, 0.35, 0)
-            m = (20, 6, 3)[k.lod]
-            path = [(-e + 2 * e * i / m, 0.44 + 0.22 * (2 * i / m - 1) ** 2, e) for i in range(m + 1)]
-            if L0:
-                chain(k, path, 0.14, BLACK)
-            else:
-                k.tube(path, 0.013, None, 3, 'iron', BLACK, 0.45)
+    with k.at(e, 0, e):
+        if k.lod == 2:
+            k.box(0, 0.5, 0, 0.07, 1.0, 0.07, BLACK, 'iron', 0.4)
+        else:
+            k.box(0, 0.012, 0, 0.17, 0.024, 0.17, 0x443C38, 'iron', 0.35, ch=0.005)
+            k.lathe([(0.06, 0.02), (0.05, 0.06), (0.032, 0.1), (0.03, 0.86), (0.042, 0.9), (0.042, 1.0), (0.026, 1.02), (0.04, 1.055), (0.03, 1.09), (0.0, 1.1)] if L0 else [(0.05, 0.02), (0.031, 0.1), (0.031, 0.98), (0.04, 1.05), (0.0, 1.1)], n, 'iron', BLACK, 0.4, 46)
+    k.rod((-e + 0.03, 0.95, e), (e - 0.03, 0.95, e), 0.024, None, (7, 4, 3)[k.lod], 'iron', RED, 0.35, 0)
+    m = (20, 6, 3)[k.lod]
+    path = [(-e + 2 * e * i / m, 0.44 + 0.22 * (2 * i / m - 1) ** 2, e) for i in range(m + 1)]
+    if L0:
+        chain(k, path, 0.14, BLACK)
+    else:
+        k.tube(path, 0.013, None, 3, 'iron', BLACK, 0.45)
 
 
 # --------------------------------------------------------------- the head of the Long Drop

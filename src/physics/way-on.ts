@@ -47,21 +47,36 @@ const cellOf = (v: number) => Math.round(v / WAY_ON.cell);
 /** Was this spot in a flood that got nowhere? */
 export const knownShut = (seen: Seen, at: V3): boolean => [-1, 0, 1].some((d) => seen.has(key(cellOf(at.x), cellOf(at.z), at.y + d)));
 
-/** Can a body go well away from `from`? `seen` gets every cell it tried, so that spots on the same ledge need no second flood. */
-export function wayOn(p: GroundProbe, from: V3, w: Walker, seen: Seen = new Set()): boolean {
+/**
+ * Can a body go well away from `from`? `seen` gets every cell it tried, so that spots on the same ledge need no second
+ * flood. It goes up and down `ladders` too, by where one stands to take each at its two ends: two decks with a ladder
+ * between them and no other way off are as shut as one.
+ */
+export function wayOn(p: GroundProbe, from: V3, w: Walker, seen: Seen = new Set(), ladders: readonly (readonly [V3, V3])[] = []): boolean {
   const ph = p.physics;
   ph.ensureTerrain(from, WAY_ON.away + 6);
   const ball = new RAPIER.Ball(w.radius);
   const steep = Math.cos((50 * Math.PI) / 180);
   const at = { x: 0, y: 0, z: 0 };
   const dir = { x: 0, y: 0, z: 0 };
-  const queue: { i: number; j: number; y: number }[] = [{ i: cellOf(from.x), j: cellOf(from.z), y: from.y }];
+  // (`x`, `z` where it stands off the middle of its cell: at the start, and at a ladder's end)
+  const queue: { i: number; j: number; y: number; x?: number; z?: number }[] = [{ i: cellOf(from.x), j: cellOf(from.z), y: from.y, x: from.x, z: from.z }];
   seen.add(key(queue[0]!.i, queue[0]!.j, from.y));
   for (let n = 0; n < queue.length; n++) {
     if (n > WAY_ON.most) return true;
     const c = queue[n]!;
-    const x = n ? c.i * WAY_ON.cell : from.x;
-    const z = n ? c.j * WAY_ON.cell : from.z;
+    const x = c.x ?? c.i * WAY_ON.cell;
+    const z = c.z ?? c.j * WAY_ON.cell;
+    for (const [foot, head] of ladders) {
+      for (const [here, there] of [[foot, head], [head, foot]] as const) {
+        if (Math.abs(here.y - c.y) > 0.8 || Math.hypot(here.x - x, here.z - z) > 1) continue;
+        const [i, j] = [cellOf(there.x), cellOf(there.z)];
+        if (seen.has(key(i, j, there.y))) continue;
+        seen.add(key(i, j, there.y));
+        ph.ensureTerrain(there, WAY_ON.away + 6);
+        queue.push({ i, j, y: there.y, x: there.x, z: there.z });
+      }
+    }
     for (const [di, dj] of SIDES) {
       const i = c.i + di;
       const j = c.j + dj;

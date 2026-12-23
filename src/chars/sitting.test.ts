@@ -8,6 +8,7 @@ import { stowOnBack } from './weapons';
 import { COACH_POSES } from './sitting';
 import { DRIFTERS } from '../story/drifters';
 import { load, rider } from './folk/rider.node';
+import { worn } from './worn.node';
 
 const sizes = [.92, 1, 1.08, 1, 1.06, .96, 1, 1, .86];
 
@@ -224,13 +225,12 @@ it('keeps the courier’s baked coat out of the coach bench at each detail level
   const sk = h.rig.skeleton;
   const transforms = sk.bones.map((b, i) => new Matrix4().multiplyMatrices(b.matrixWorld, sk.boneInverses[i]));
   for (const level of ['near.wear', 'mid.wear', 'far.all']) {
-    const { info, data } = await load('drifter-h', level === 'near.wear' ? '.near' : '');
-    const g = info.pieces[level], attrs = g.attributes;
-    const positions = floats(data, attrs.position), bones = view(data, attrs.skinIndex), weights = floats(data, attrs.skinWeight);
+    const file = await load('drifter-h', level === 'near.wear' ? '.near' : '');
+    const { positions, bones, weights } = worn(file, level);
     const rest = new Vector3(), posed = new Vector3(), scratch = new Vector3();
     let closest = Infinity;
-    for (let i = 0; i < g.points; i++) {
-      rest.fromArray(positions, i * attrs.position.size);
+    for (let i = 0; i < positions.length / 3; i++) {
+      rest.fromArray(positions, i * 3);
       posed.set(0,0,0);
       let panel = false;
       for (let j = 4*i; j < 4*i + 4; j++) {
