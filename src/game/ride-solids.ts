@@ -5,7 +5,7 @@
 import { GROUPS_PLATFORM, GROUPS_RAIL, GROUPS_WORLD, RAPIER } from '../physics/physics';
 import { HOUSES } from '../world/houses';
 import { SHAFTS } from '../world/mines';
-import { LONG_DROP } from '../world/places/canyon';
+import { LONG_DROP } from '../world/place-data';
 
 export interface LiftDef {
   id: string;

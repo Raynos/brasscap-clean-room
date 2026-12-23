@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest';
 import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Triangle, Vector3 } from 'three';
 import { NPCS } from '../../game/data/npcs';
+import { helpers, waitingPlaces } from '../../story/platform';
+import { DECK, station } from '../../story/underhalt';
 import { npcSpot, SCRIPT_SPOTS, TOWN_SPOTS } from '../../game/rpg/logic';
 import { poi } from '../pois';
 import { MeshBuilder } from '../../chars/build';
@@ -87,6 +89,23 @@ it.each([-1, 1] as const)('keeps the boarding strip and station door clear of fr
   stationEquipment(d as Dresser, s, side);
   expect(shapes).toHaveLength(halt ? 4 : 5);
   const half = halt ? 15.4 : 7.5, edge = side * (halt ? 1.9 : 1.95);
+  if (!halt) {
+    // Forty-nine passengers plus Sato. The three named speakers also
+    // have the full talk-camera clearance checked below.
+    const crowd = [...waitingPlaces().map(p => p.at), ...helpers(), station([-2, 3, DECK])];
+    for (const name of ['sam_platform', 'sato_platform', 'wen_platform']) {
+      const spot = SCRIPT_SPOTS[name]!, home = poi(spot.poi);
+      crowd.push(new Vector3(home.x + spot.dx, spot.y, home.z + spot.dz));
+    }
+    expect(crowd).toHaveLength(50);
+    for (const gap of shapes) {
+      for (const p of crowd) expect(gap(p.x, p.z), `passenger at ${p.x}, ${p.z}`).toBeGreaterThan(0.36);
+      for (const [a, o] of [[2.2, 11.8], [7.5, 7.4]]) {
+        const p = station([a, o, DECK]);
+        expect(gap(p.x, p.z), 'stair landing').toBeGreaterThanOrEqual(1.2);
+      }
+    }
+  }
   for (const clearance of shapes) {
     expect(clearance(door.x, door.z)).toBeGreaterThanOrEqual(1.2);
     let min = Infinity;

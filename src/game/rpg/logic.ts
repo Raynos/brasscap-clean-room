@@ -8,6 +8,7 @@ import type { Conversation, IQuestLog, QuestMarker, QuestView } from '../quests/
 import type { Poi } from '../../world/pois';
 import { SPAWN_REGIONS } from '../data/spawns';
 import { SAM_WINCH } from '../../world/props/hands-on';
+import { MINE_REGIONS } from './region-label';
 
 // ------------------------------------------------------------------ markers
 
@@ -240,10 +241,13 @@ export class RegionMap {
     return new RegionMap([...pois.map((p) => ({ region: p.region, x: p.x, z: p.z, y: p.y })), ...extra], groundAt);
   }
 
-  at(pos: V3): string {
-    let best = 0;
+  /** Only the map label asks for a particular layer. Combat and quest
+   * credit use the authored camp anchors regardless of what is overhead. */
+  at(pos: V3, below?: boolean): string {
+    let best = -1;
     let bestD = Infinity;
     for (let i = 0; i < this.ids.length; i++) {
+      if (below !== undefined && MINE_REGIONS.has(this.ids[i]!) !== below) continue;
       const dx = pos.x - this.xs[i]!;
       const dz = pos.z - this.zs[i]!;
       const dy = this.hasY[i] ? (pos.y - this.ys[i]!) * 2 : 0;
@@ -253,7 +257,7 @@ export class RegionMap {
         best = i;
       }
     }
-    return this.ids[best] ?? 'brasscap';
+    return this.ids[best] ?? (below === undefined ? 'brasscap' : '');
   }
 }
 
@@ -424,12 +428,16 @@ export const SCRIPT_SPOTS: Record<string, { poi: string; dx: number; dz: number;
   amos_porch: { poi: 'saloon', dx: -6.5, dz: 1.5 },
   // Sam at the winch in the cavern, on the Underhalt platform, and home at the Halt; Sato and Ada beside them
   sam_winch: { poi: 'mother_lode', dx: -4, dz: 3, yaw: SAM_WINCH.yaw },
-  sam_platform: { poi: 'underhalt', dx: 3, dz: 2.5 },
-  sato_platform: { poi: 'underhalt', dx: -3, dz: 2.5 },
-  wen_platform: { poi: 'underhalt', dx: 5, dz: 1 },
+  // (on the trackside strip, clear of its edge and of both stairs: docs/v3/build/underhalt.md)
+  sam_platform: { poi: 'underhalt', dx: -7.8, dz: 4.2, y: 21.75, yaw: 2.74 },
+  sato_platform: { poi: 'underhalt', dx: -9.4, dz: 5.1, y: 21.75, yaw: 2.41 },
+  wen_platform: { poi: 'underhalt', dx: -12, dz: 2.4, y: 21.75, yaw: 1.57 },
   sam_halt: { poi: 'brasscap_halt', dx: -5.5, dz: 4.5, y: 21.75 },
   larkin_halt: { poi: 'brasscap_halt', dx: -1.5, dz: 1.2, y: 21.75 },
 };
+
+/** On the strip at Underhalt, two metres from Sam and facing them: where the last ride begins, and a save from before the boarding wakes. */
+export const UNDERHALT_STRIP = { x: 323, y: 21.75, z: 472.4, yaw: -0.4 } as const;
 
 /**
  * Where an NPC stands: their town spot, else around their POI. People who

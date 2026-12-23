@@ -3,6 +3,7 @@
 // and where the named enemies you have put down come back. Pure: a SaveData
 // and the quest log in, plain rows out (mappins.test.ts).
 
+import { crossing, traveller } from '../game/boarding-logic';
 import { ACTIVITIES } from '../game/data/activities';
 import { getCollectible, getCollectSet, type CollectKind } from '../game/data/collectibles';
 import { DUNGEON_SPAWNS } from '../game/data/dungeon-spawns';
@@ -115,7 +116,8 @@ export function buildPins(save: SaveData, quests: Quests, out: MapPin[] = []): M
   // (the map draws in order, and folds a crowd into its last pin)
   const first = out.length;
   const state = (id: string) => quests.view(id)?.state ?? 'locked';
-  const places = new Map(NPCS.map((n) => [n.id, npcPlace(n, save.flags[npcFlag(n.id)], state)]));
+  const trip = crossing(save.quests);
+  const places = new Map(NPCS.map((n) => [n.id, traveller(n.id, trip) ?? npcPlace(n, save.flags[npcFlag(n.id)], state)]));
   for (const n of NPCS) {
     const kind = PIN_OF[quests.marker(n.id)];
     if (!kind) continue;

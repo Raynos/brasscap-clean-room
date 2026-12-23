@@ -10,7 +10,7 @@ import { lights, makeLit, type PointLight } from '../render/lit';
 import { castsDynamic } from '../render/shadows';
 import type { Game, System } from './game';
 import { homePost } from './rpg/posts';
-import { WINDING } from '../world/places/canyon';
+import { WINDING } from '../world/place-data';
 import { blockClear, CAGE_H, CAGE_HW, LANTERN, LEVER, LIFTS, liftSolids, syncLiftSolids, type LiftDef, type LiftSolids } from './ride-solids';
 import { Part, partMaterial } from '../world/props/part';
 import { BellRope, WinchDrum } from '../world/props/held';

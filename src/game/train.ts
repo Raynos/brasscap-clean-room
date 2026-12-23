@@ -1,4 +1,4 @@
-// The Brasscap & Sorrow: one train, round and round the loop, never stopping.
+// The Brasscap & Sorrow: one train, round and round the loop.
 // Every car is a kinematic platform the drifter can stand on, fight on and
 // jump between; the locomotive can be driven once it is yours.
 //
@@ -22,6 +22,7 @@ import type { Path } from '../world/spline';
 import type { Game, System } from './game';
 import type { MobFrame } from './mobs/mob';
 import { MOVE } from './player';
+import { HUNT, QUEEN } from './queen-logic';
 import { Holds, aloft, overDeck } from './train-hold';
 
 /** Query filter: platforms only. */
@@ -79,6 +80,9 @@ export class Train implements System {
   driving = false;
   /** Arc length of Brasscap Halt's platform. */
   readonly haltS: number;
+  /** Head marks on the Underhalt strip (s 775): the signal, then Sam's step. */
+  readonly underhaltA = 787.5;
+  readonly underhaltB = 820.5;
   /** Whole length of the consist. */
   readonly length: number;
 
@@ -101,6 +105,8 @@ export class Train implements System {
   private aboard = false;
   private fixed = -1;
   private holds = new Holds();
+  /** A stop still to make after losing the rider during the hunt. */
+  private returning = false;
   private smokeT = 0;
   /** A scene draws the engine's smoke and steam itself, and has its own lamps: no brakeman's lantern either (story/sets). */
   quiet = false;
@@ -194,19 +200,29 @@ export class Train implements System {
     const q = new URLSearchParams(location.search);
     if (q.get('train')) this.s = this.wrap(this.haltS + Number(q.get('train')));
     if (q.has('trainv')) this.fixed = Number(q.get('trainv'));
-    for (const v of this.vehicles) {
-      this.place(v, this.s);
-      v.pos.copy(v.tpos);
-      v.ppos.copy(v.tpos);
-      v.yaw = v.pyaw = v.tyaw;
-      _t3.x = v.pos.x;
-      _t3.y = v.pos.y;
-      _t3.z = v.pos.z;
-      v.body.setTranslation(_t3, true);
-      v.body.setRotation(this.quat(v.yaw), true);
-      v.node.position.copy(v.pos);
-      v.node.rotation.y = v.yaw;
-    }
+    // A save puts the rider on open ground, even in the middle of the hunt.
+    const start = this.underhaltStep();
+    if (start) this.waitAtUnderhalt(start === 'signal' ? this.underhaltA : this.underhaltB);
+    else this.jump(this.s);
+    const station = ({ questId }: { questId: string }) => {
+      if (questId !== 'mq12' && questId !== 'mq13') return;
+      const step = this.underhaltStep();
+      if (step === 'signal') this.waitAtUnderhalt(this.underhaltA);
+      else if (step === 'board') this.waitAtUnderhalt(this.underhaltB);
+      else if (questId === 'mq13' && !step) this.leaveUnderhalt();
+    };
+    bus.on('quest:accepted', station);
+    bus.on('quest:objective', station);
+    bus.on('train:boarded', () => {
+      if (this.underhaltStep() !== 'signal') this.leaveUnderhalt();
+    });
+    // TrainFight counts a landing on the dirt, never a leap between cars.
+    const returnForRider = () => {
+      if (this.underhaltStep() === 'hunt' && !this.holds.has('underhalt')) this.returning = true;
+    };
+    bus.on('train:left', returnForRider);
+    bus.on('player:died', returnForRider);
+    bus.on('player:respawned', returnForRider);
     // the headlamp's beam: a cone of lit dust ahead of the pilot
     const cone = new THREE.ConeGeometry(3.4, 30, 18, 1, true);
     cone.translate(0, -15, 0);
@@ -264,6 +280,7 @@ export class Train implements System {
             return top.y > _v.y + 1.3 && Math.abs(_v.x) < 1.7 && _v.z > v.rear - 2.4 && _v.z < v.front + 2.4;
           }
           it.label = v.model.kind === 'loco' ? 'Swing up into the cab' : 'Jump aboard';
+          if (v.model.kind === 'coach' && this.holds.has('underhalt') && this.underhaltStep() === 'board') it.label = "Take Sam's hand";
           return Math.abs(_v.x) < 5.2 && _v.y > -1.5 && _v.y < 6;
         },
         use: () => {
@@ -343,6 +360,58 @@ export class Train implements System {
     const L = this.path.length;
     s %= L;
     return s < 0 ? s + L : s;
+  }
+
+  private underhaltStep(): 'signal' | 'board' | 'hunt' | null {
+    const q = this.g.rpg.quests;
+    if (!q) return null;
+    const i = q.objectiveIndex('mq13');
+    if (i < 0) {
+      // mq12 also reaches Underhalt on the outward trip. Only the final
+      // return from the mine, including the hand-in to Sam, clears the line.
+      if (q.stateOf('mq12') === 'ready') return 'signal';
+      const j = q.objectiveIndex('mq12');
+      if (j < 0) return null;
+      const steps = q.def('mq12')!.objectives;
+      const reach = steps[j];
+      return j === steps.length - 1 && reach?.type === 'reach' && reach.poi === 'underhalt' ? 'signal' : null;
+    }
+    const o = q.def('mq13')?.objectives[i];
+    if (o?.type === 'collect' && o.item === 'switch_key') return 'signal';
+    if (o?.type === 'interact' && o.id === 'deep_line_points') return 'signal';
+    if (o?.type === 'event' && o.event === 'train:boarded' && o.where === 'underhalt') return 'board';
+    if (o?.type === 'event' && o.event === 'script' && o.key === 'queen:driven_off') return 'hunt';
+    return o?.type === 'kill' && o.enemy === QUEEN ? 'hunt' : null;
+  }
+
+  /** The refugees are visible in the freight doors from the throw through the hunt. */
+  get passengerDoorsOpen(): boolean {
+    if (this.g.state.save.quests.mq13?.state !== 'active') return false;
+    const step = this.underhaltStep();
+    return step === 'board' || step === 'hunt';
+  }
+
+  private waitAtUnderhalt(at: number): void {
+    this.hold('underhalt', 0);
+    // The boarding insert drives the train between these marks itself.
+    if (this.scripted) return;
+    this.speed = 0;
+    this.jump(at);
+    if (at !== this.underhaltB) return;
+    // The lever can be worked from the ballast. If the rider is inside
+    // the new train's width, step clear beside the stand on the yard side.
+    const pl = this.g.player;
+    const box = this.vehicles[2]!;
+    this.toLocal(box, pl.pos, _v);
+    if (!this.riding && Math.abs(_v.x) < 1.9 && Math.abs(_v.y) < 1 && Math.abs(_v.z) < box.front + 1) {
+      this.toWorld(box, _v.set(2.2, _v.y, -2.3), _w);
+      pl.carry(_w.x, _w.y, _w.z, 0);
+    }
+  }
+
+  private leaveUnderhalt(): void {
+    this.hold('underhalt', null);
+    this.returning = false;
   }
 
   private nearestS(x: number, z: number): number {
@@ -744,13 +813,22 @@ export class Train implements System {
       const ahead = toHalt < 140 || L - toHalt < this.length + 20;
       if (ahead) want = THREE.MathUtils.lerp(HALT_SPEED, CRUISE, THREE.MathUtils.smoothstep(near, 30, 140));
     }
-    if (this.fixed >= 0 && !this.driving) this.speed = want = this.fixed;
+    if (this.fixed >= 0 && !this.driving && !this.holds.has('underhalt') && !this.returning) this.speed = want = this.fixed;
     want = this.holds.speed ?? want;
-    const acc = want > this.speed ? 1.6 : 2.6;
+    // Give Sato his chance to haul the rider back. If the hunt lets go
+    // first, finish the lap and brake to the very same pair of doors.
+    const stop = this.returning && !this.scripted && !this.holds.has('queen') ? this.wrap(this.underhaltB - this.s) : Infinity;
+    if (stop < Infinity) want = Math.min(want, Math.sqrt(2 * HUNT.brake * 0.8 * stop));
+    const acc = want > this.speed ? 1.6 : HUNT.brake;
     this.speed += THREE.MathUtils.clamp(want - this.speed, -acc * dt, acc * dt);
-    const ds = this.speed * dt;
+    const ds = Math.min(stop, this.speed * dt);
     const s0 = this.s;
-    this.s = this.wrap(this.s + ds);
+    if (ds === stop) {
+      this.s = this.underhaltB;
+      this.returning = false;
+      this.speed = 0;
+      this.hold('underhalt', 0);
+    } else this.s = this.wrap(this.s + ds);
 
     // ---- ask physics to move every car
     for (const v of this.vehicles) {
