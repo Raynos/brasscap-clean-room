@@ -411,6 +411,7 @@ export class Mob implements MobView {
     if (a.kind === 'shot') {
       // a wink of light off the barrel: the tell
       this.host.vfx.glint(this.body.muzzle(_a), 0.3, 0.18, [4, 3.5, 2.5]);
+      this.body.signal?.(a.shots === 6 ? 'fan' : 'shot', a.windup);
     } else if (a.kind === 'aoe') {
       // (on itself, at the drifter's feet, or at a spot it has been called to)
       const c = a.at === 'self' ? this.pos : this.to;
@@ -1062,6 +1063,7 @@ export class Mob implements MobView {
 
   /** Drop the attack under way; one that had not landed gives its place in the queue of blows back. */
   private callOff(): void {
+    this.body.cancelWindup?.();
     if (this.cur && !this.fired && this.shots === 0) this.host.calledOff?.(this);
     this.cur = null;
   }
