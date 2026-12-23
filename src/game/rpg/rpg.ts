@@ -17,6 +17,7 @@ import { input } from '../../input';
 import { lights, type PointLight } from '../../render/lit';
 import { afterTalk } from '../director-logic';
 import { MINI_SPAN } from '../../ui/minimap';
+import { liftWalk } from '../../ui/map/long-drop';
 import { Panels } from '../../ui/panels';
 import { POIS, type Poi } from '../../world/pois';
 import type { Game, System } from '../game';
@@ -414,7 +415,11 @@ export class Rpg implements System {
     let best: Interactable | null = null;
     if (!this.panels.isOpen && !g.state.dead && !this.travelling && !g.story?.opening.busy) {
       const f = pl.forward;
-      best = this.interact.pick(pl.pos.x, pl.pos.y, pl.pos.z, f.x, f.z);
+      // A passing train can offer a jump right through the baggage cart.
+      // Keep the paid lift's walk clear, without losing Climb up aboard.
+      const skipBoarding = !g.train?.riding && this.quests.objectiveIndex('mq01') === 2 &&
+        Math.hypot(pl.pos.x - 264, pl.pos.z - 206) < 26;
+      best = this.interact.pick(pl.pos.x, pl.pos.y, pl.pos.z, f.x, f.z, skipBoarding);
     }
     pl.hasPrompt = best !== null;
     // A car can still be in reach when its action changes from boarding
@@ -515,6 +520,7 @@ export class Rpg implements System {
       return;
     }
     const id = a.def.id;
+    const onBench = id === 'sato' && a.sits && this.quests.objectiveIndex('mq01') === 1;
     this.npcs.beginTalk(a, chained);
     const conv = buildConversation(this.quests, id, g.state.level);
     const handIns = conv.turnIns.length > 0;
@@ -534,7 +540,11 @@ export class Rpg implements System {
       this.heard.set(a, g.time);
       if (this.talkWith === a) this.talkWith = null;
       // (seen by nobody: the talk's shot still has the picture)
-      if (g.cam.director.live('talk')) g.cam.director.cutTo(afterTalk(g.cam.yaw, Math.atan2(a.pos.x - g.player.pos.x, a.pos.z - g.player.pos.z)));
+      if (g.cam.director.live('talk')) {
+        const p = g.player.pos;
+        const first = onBench && this.quests.objectiveIndex('mq01') === 2 ? liftWalk(p)?.pts[0] : undefined;
+        g.cam.director.cutTo(first ? Math.atan2(first.x-p.x,first.z-p.z) : afterTalk(g.cam.yaw, Math.atan2(a.pos.x-p.x,a.pos.z-p.z)));
+      }
       g.cam.director.drop('talk');
       if (this.talkKey) lights.remove(this.talkKey);
       this.talkKey = null;
