@@ -160,3 +160,17 @@ phone fight. Six crops follow one pounce. Peaks were eight draws and
 The shared coyote and cat foot solver now releases a paw that would be
 pulled past its reach when speeds change abruptly. On a flat turning
 course at 30 and 60 Hz, planted paw drift was below 0.01 mm.
+
+## Main Street dog
+
+[The dog](dog-motion.jpg) shares the coyote skeleton and foot placement.
+A separate brown and white coat, floppy ears, white blaze and wagging tail
+fit in 1,352 triangles. The standing shoulder is 0.50 m high. There is one
+dog in Brasscap and one draw, with no extra shadow pass or combat body.
+
+[Simulated street views](dog-simulated.jpg) advance the patrol between
+shots. The dog crosses Main Street, sniffs and sits by the porch. F and
+the [touch prompt](dog-prompt.jpg) each started the wag. A nearby shot
+sent the dog behind the trough. The dog returns after the noise stops.
+The route leaves room for the fixed street furniture. Passing pedestrians
+can still overlap the dog.
