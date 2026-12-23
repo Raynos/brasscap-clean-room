@@ -68,6 +68,19 @@ def slim(p, keep, moves=True):
     on /= np.linalg.norm(on, axis=1, keepdims=True) + 1e-12
     ks = cKDTree(np.c_[old, on * .01])
     tri = ks.query(np.c_[c, fn * .01])[1]
+    # a new triangle asks only the garment it came from: a cuff beside a bag must not take the bag's bones
+    was, now = parts_of(F, len(Q)), parts_of(f, len(q))
+    of_old, of_new = was[w[p.T[:, 0]]], now[f[:, 0]]
+    vote = {}
+    for a, b in zip(of_new, of_old[tri]):
+        vote.setdefault(a, {}).setdefault(b, 0)
+        vote[a][b] += 1
+    home = {a: max(v, key=v.get) for a, v in vote.items()}
+    wrong = np.array([home[a] != b for a, b in zip(of_new, of_old[tri])])
+    for b in {home[a] for a in of_new[wrong]}:
+        mine = np.nonzero(of_old == b)[0]
+        ask = np.nonzero(wrong & np.array([home[a] == b for a in of_new]))[0]
+        tri[ask] = mine[cKDTree(np.c_[old, on * .01][mine]).query(np.c_[c, fn * .01][ask])[1]]
     # each corner reads the old triangle its own triangle lies on, so a seam in the picture stays a seam
     corner = q[f].reshape(-1, 3)
     t = np.repeat(tri, 3)
@@ -105,6 +118,24 @@ def slim(p, keep, moves=True):
     out = Piece(corner[one], inv.reshape(-1, 3), N[one], U[one], {k: tame(x)[one] for k, x in p.moves.items()} if moves else {}, **more)
     out.turns = {k: tame(x)[one] for k, x in p.turns.items()} if moves else {}
     return out
+
+
+def parts_of(T, n):
+    """a number for each point: which connected piece it belongs to"""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    e = np.concatenate([T[:, :2], T[:, 1:]])
+    return connected_components(coo_matrix((np.ones(len(e)), e.T), shape=(n, n)))[1]
+
+
+def sewn(p):
+    """points that share a place share their bones, or a seam opens when it moves"""
+    _, w = np.unique(np.round(p.P / 1e-4).astype(np.int64), axis=0, return_inverse=True)
+    w = w.ravel()
+    W, much = np.zeros((w.max() + 1, p.more['W'].shape[1])), np.bincount(w).astype(float)
+    np.add.at(W, w, p.more['W'])
+    p.more['W'] = (W / much[:, None])[w]
+    return p
 
 
 class File:
@@ -337,6 +368,7 @@ def main(person, kind, work, out):
             else:
                 worn = joined([slim(take(worn, ~own), n['wear'], moves=False), take(worn, own)])
         full = joined([worn] + felt[level]) if felt else worn
+        full = sewn(full)
         full.U = np.clip(full.U, -60, 60)
         flesh = joined([flesh, slim(bare, n['hands'], moves=level < 2)])
         print(kind, name, dict(flesh=len(flesh.T), hair=len(strands.T), wear=len(full.T)), 'whole', len(flesh.T) + len(strands.T) + len(full.T))

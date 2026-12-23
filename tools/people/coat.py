@@ -105,7 +105,7 @@ def coat(t, colour, level=0):
     L, R = opening(y)
     gap = np.where(a > 0, a - L, -a - R) * .14
     hole = np.where(y > 1.45, (np.hypot(x / .085, (z + .008) / .082) - 1) * .08, 1)
-    under = np.where(np.abs(x) > .168, y - np.interp(np.abs(x), [.168, .215], [1.02, 1.45]), 1)
+    under = np.where(np.abs(x) > .168, y - np.interp(np.abs(x), [.186, .215], [1.02, 1.45]), 1)
     out.append(hem(clip(q, np.minimum.reduce([gap, hole, y - 1.0, under])), .007, lip=.003))
     # the skirts
     drum = Drum(q.P, q.T, cz=-.01, low=.96, high=1.2, H=60).ease(4)
@@ -130,8 +130,8 @@ def coat(t, colour, level=0):
         rows = np.array(rows)
         F = rows.reshape(-1, 3)
         h = step(.98, .60, F[:, 1])  # (the seat of it stays with the hips: the tails part low down, not at the belt)
-        f = np.tile(step(.62, .30, back), k + 1)
-        l2 = step(.72, .58, F[:, 1])
+        f = np.tile(step(.75, .05, back), k + 1) * .5  # (the front edge goes half way with its tail, so no cloth is drawn out between them)
+        l2 = step(.80, .50, F[:, 1])
         w = np.zeros((len(F), 27))
         w[:, HIPS] = 1 - h
         w[:, COAT_L if s > 0 else COAT_R] = h * f
@@ -181,7 +181,7 @@ def coat(t, colour, level=0):
     # but it hangs from the upper chest: only the caps of the shoulders carry it with the arm, and those less than half way
     arms = [5, 6, 7, 8, 9, 10]
     share = w[:, arms].sum(1)
-    keep = .42 * step(.115, .20, np.abs(F[:, 0]))
+    keep = .36 * step(.09, .235, np.abs(F[:, 0]))
     w[:, arms] *= np.minimum(1, keep / np.maximum(share, 1e-6))[:, None]
     w[:, CHEST] += 1 - w.sum(1)
     out.append(sheet(rows, colour * 1.04, 'canvas', .9, t, both=True, shade=np.concatenate(shade), W=w))
@@ -278,6 +278,21 @@ def satchel(t, over, colour, brass, level=0):
         e = lambda x, k: np.sign(x) * abs(x) ** k
         x, y, z = e(np.cos(b), .22) * e(np.cos(a), .22), e(np.sin(b), .22), e(np.cos(b), .22) * e(np.sin(a), .22)
         return c + side * x * size[0] * (1 + .06 * -y) + np.array([0, 1, 0]) * y * size[1] + o * z * size[2] * (1.1 - .25 * y)
+    # the strap comes out over the half belt and down to the two top corners of the bag
+    for ahead in (1, -1):
+        end = q.P[(q.P[:, 2] * ahead > 0) & (q.P[:, 1] < q.P[:, 1].min() + .02)].mean(0)
+        to = c - side * ahead * size[0] * .74 + [0, size[1] * .86, 0]
+        v = np.linspace(-.12, 1, (9, 6, 4)[level])[:, None]
+        way = end + (to - end) * v
+        d = way - globe.c
+        skin = globe.at(d / np.linalg.norm(d, axis=1)[:, None], .022)
+        out_by = np.maximum(np.linalg.norm(skin[:, [0, 2]], axis=1), np.linalg.norm(way[:, [0, 2]], axis=1)) / np.linalg.norm(way[:, [0, 2]], axis=1)
+        way[:, [0, 2]] *= (1 + (out_by - 1) * (1 - np.clip(v[:, 0], 0, 1) ** 4))[:, None]
+        along = np.gradient(way, axis=0)
+        flat = np.cross(along, way * [1, 0, 1])
+        flat *= .021 / np.linalg.norm(flat, axis=1)[:, None]
+        r = [way - flat, way, way + flat]
+        out.append(sheet(r, colour * .85, 'leather', .55, t, both=True, shade=np.repeat([.85, 1.08, .85], len(way)), W=np.tile(bone((HIPS, 1)), (3 * len(way), 1))))
     W = bone((HIPS, 1))
     P, T, N, U = grid((20, 14, 8)[level], (12, 8, 4)[level], box)
     if (N * (P - c)).sum() < 0:

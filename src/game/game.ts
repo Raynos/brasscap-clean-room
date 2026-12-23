@@ -204,8 +204,10 @@ export class Game {
     // which of the three drifters: from the save, or as just chosen on the siding (front.ts)
     const pick = q.get('drifter') ?? saved?.data?.flags.drifter;
     const look = pick == null ? undefined : drifterOf(pick).look;
-    // `?courier`: the first drifter in the body of V3 (docs/v3/build/people.md)
-    const body = q.has('courier') && !Number(pick ?? 0) ? await (await import('../chars/folk/folk')).makeFolk('drifter-h', { tier: g.gfx.tier.name, look: look ?? lookFor('drifter') }) : undefined;
+    // the first drifter has the body of V3 (docs/v3/build/people.md); `?oldbody`, or a file that will not come, gives V2's
+    const body = q.has('oldbody') || drifterOf(pick).id !== 0 ? undefined : await import('../chars/folk/folk')
+      .then((m) => m.makeFolk('drifter-h', { tier: g.gfx.tier.name, look: look ?? lookFor('drifter') }))
+      .catch((e: unknown) => void console.warn('the courier could not be loaded; the old body stands in', e));
     g.player = new Player(physics, g.gfx.scene, look, body);
     g.cam = new CameraRig(g.gfx.camera, physics);
     g.cam.plants = new PlantLens(g.world.group, g.world.dresser);

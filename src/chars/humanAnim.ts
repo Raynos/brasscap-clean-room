@@ -1254,7 +1254,9 @@ export class HumanAnim {
         ax = THREE.MathUtils.clamp(ax, -0.22, lerp(1.4, 0.8, this.loose));
         // in the saddle the tails go back over the cantle and lie on the horse's rump, lifting as she runs
         const sat1 = this.seated;
-        if (sat1 > 0.001) ax = lerp(ax, 1.42 + THREE.MathUtils.clamp(s.ax * 0.35, -0.05, 0.5) + gust * 0.02 + this.post * 1.5 + this.forward * 0.25, sat1);
+        // (a long duster lies there and only stirs: lifted as V2's short tails were, it stood up behind the rider and hid their back)
+        const stir = 1 - 0.85 * this.loose;
+        if (sat1 > 0.001) ax = lerp(ax, 1.42 + (THREE.MathUtils.clamp(s.ax * 0.35, -0.05, 0.5) + this.post * 1.5 + this.forward * 0.25) * stir + gust * 0.02, sat1);
         // Going over in a roll the coat is not a board on the hips: each tail folds in two round its own
         // leg, the upper half over the seat and the lower half on along the back of the thigh, and is
         // let go as the body comes up (the spring throws it out behind).
@@ -1275,7 +1277,7 @@ export class HumanAnim {
         // (in the tuck the lower half goes on round with the thigh)
         if (tumble > 0.001) rot[b2 * 3] = lerp(rot[b2 * 3]!, THREE.MathUtils.clamp((thigh - tuck) * 0.95, -1.1, 0.2), tumble);
         // (seated: the lower half breaks over the bedroll and follows the slope of her croup)
-        if (sat1 > 0.001) rot[b2 * 3] = lerp(rot[b2 * 3]!, -0.85 + THREE.MathUtils.clamp(s.ax * 0.5, -0.1, 0.6) + this.forward * 0.3 + 0.03 * Math.sin(t * 9 + i * 2) * Math.min(1, Math.abs(s.ax) * 3), sat1);
+        if (sat1 > 0.001) rot[b2 * 3] = lerp(rot[b2 * 3]!, -0.85 + (THREE.MathUtils.clamp(s.ax * 0.5, -0.1, 0.6) + this.forward * 0.3) * stir + 0.03 * Math.sin(t * 9 + i * 2) * Math.min(1, Math.abs(s.ax) * 3), sat1);
         rot[b2 * 3 + 2] = side * open * 0.5 - swing * 0.02 + side * sat1 * 0.3;
       }
     }
