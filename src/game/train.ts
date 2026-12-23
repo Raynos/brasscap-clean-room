@@ -253,6 +253,7 @@ export class Train implements System {
           const saddle = pl.mode === 'ride' && !!g.horse?.mounted;
           if ((pl.mode !== 'move' && !saddle) || !pl.grounded || this.driving) return false;
           this.toLocal(v, pl.pos, _v);
+          it.icon = this.riding ? 'climb' : 'jump';
           if (this.riding) {
             // already aboard: the ladders at the car ends go up to the roofs
             const top = v.model.decks[0]!;
