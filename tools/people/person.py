@@ -22,6 +22,7 @@ import head
 import heads
 import heroes
 import jim
+import quest
 import town
 import wear
 import wicks
@@ -289,6 +290,7 @@ def drifter(t, c, level):
 
 OUTFITS = dict(sheriff=sheriff, drifter=drifter, amos=town.amos, sam=town.sam, wen=town.wen, bess=town.bess, sato=town.sato, jim=jim.jim)
 OUTFITS.update(heroes.OUTFITS)
+OUTFITS.update(quest.OUTFITS)
 OUTFITS.update(wicks=wicks.wicks, stranger=wicks.stranger)
 
 
