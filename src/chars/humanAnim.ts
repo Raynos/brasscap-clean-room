@@ -834,7 +834,7 @@ export class HumanAnim {
 
   /** A live handle stays on the prop. Its origin is the centre of the grip
    * and its local +Y runs along the shaft. Pass null on release or cut. */
-  grip(side: HandSide, handle: THREE.Object3D | null): void {
+  grip(side: HandSide, handle: THREE.Object3D | null, roll = 0): void {
     const current = side === 'L' ? this.holdL : this.holdR;
     if (!handle) {
       if (current?.grip) this.hold(side, null);
@@ -842,6 +842,7 @@ export class HumanAnim {
     }
     if (current?.grip) {
       current.grip.handle = handle;
+      current.grip.roll = roll;
       return;
     }
     // Folk closes its fingers on a child of the socket. Only this empty
@@ -857,7 +858,7 @@ export class HumanAnim {
       socket.userData.gripCurl = .60;
     }
     socket.add(marker);
-    const contact = { point: new THREE.Vector3(), wrist: false, grip: { handle, marker } };
+    const contact = { point: new THREE.Vector3(), wrist: false, grip: { handle, marker, roll } };
     if (side === 'L') this.holdL = contact;
     else this.holdR = contact;
   }

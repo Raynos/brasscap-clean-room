@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { Group, Texture, Vector3 } from 'three';
+import { Group, PerspectiveCamera, Texture, Vector3 } from 'three';
 import { unpack } from './folk/file';
 import { HumanAnim } from './humanAnim';
 import { ACTING_CLIPS } from './acting';
@@ -24,7 +24,9 @@ it.each(['drifter','amos','larkin'])('%s keeps contact through the whole scene, 
   h.root.scale.setScalar(id==='drifter'?1:id==='amos'?1.08:.92);
   a.loose=1;
   a.seed=19;
-  const oldMood=h.face.mood;
+  const oldMood=h.face.mood, camera=new PerspectiveCamera();
+  const carry=h.file.info.parts?.hang;
+  const prop=carry&&!carry.worn?h.rig.bones[carry.bone]:null;
   const p=new Vector3(), q=new Vector3();
   for (const [name,def] of Object.entries(ACTING_CLIPS)) {
     const events:string[]=[];
@@ -60,11 +62,16 @@ it.each(['drifter','amos','larkin'])('%s keeps contact through the whole scene, 
       expect(marks.right.position.distanceTo(marks.maul.position)).toBeLessThan(.001);
     }
     if(name==='deacon_count') {
+      h.update(0,camera);
+      expect(h.face.grip[0]).toBeGreaterThan(.85);
+      if(prop) expect(prop.scale.x).toBeLessThan(.001);
       expect(marks.upper.position.y-marks.lower.position.y).toBeCloseTo(.214);
       expect(marks.rope.position.y).toBeCloseTo(1.281);
     }
     a.stop(name);
     expect(a.acting).toBeNull();
+    h.update(0,camera);
+    if(prop) expect(prop.scale.x).toBeCloseTo(1);
     expect(h.face.mood).toBe(oldMood);
     a.play(name);
     a.scrub(name,2/dur);

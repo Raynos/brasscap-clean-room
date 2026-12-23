@@ -89,13 +89,13 @@ const shovel: Frame[] = [
   [1.11,-.154,.82,.42],[1.42,-.171,.80,.394],
 ];
 const maul: Frame[] = [
-  [1.93,-.385,.664,.276],[2.31,-.371,.734,.307],[2.73,-.405,1.126,.415],
-  [3.17,-.419,1.592,.235],[3.34,-.306,1.528,.233],[3.53,-.311,1.493,.24],
+  [1.93,-.385,.664,.276],[2.31,-.371,.734,.307],[2.73,-.544,1.126,.279],
+  [3.17,-.464,1.592,.192],[3.34,-.306,1.528,.233],[3.53,-.311,1.493,.24],
   [3.76,-.311,1.52,.239],
 ];
 const maulAxis: Frame[] = [
-  [1.93,-.24,-1,.24],[2.38,-.56,-.86,.2],[2.72,-.65,.49,.6],
-  [2.92,.04,.99,.11],[3.13,.63,.64,-.31],[3.34,.51,.042,-.85],[3.57,.49,.088,-.87],
+  [1.93,-.24,-1,.24],[2.38,-.56,-.86,.2],[2.72,-.88,.49,-.22],
+  [2.92,-.51,.8,-.34],[3.13,-.02,.56,-.91],[3.34,.51,.042,-.85],[3.57,.49,.088,-.87],
 ];
 const knot: Frame[] = [
   [0,0,1.563,.355],[.38,0,1.593,.355],[.74,0,1.524,.355],[1.59,0,1.136,.355],
@@ -134,10 +134,10 @@ export class Acting {
     return node;
   }
 
-  private hand(side:HandSide, target:Object3D | null) {
+  private hand(side:HandSide, target:Object3D | null, roll=0) {
     if ((this.hands[side] ?? null) === target) return;
     this.hands[side] = target ?? undefined;
-    this.anim.grip(side,target);
+    this.anim.grip(side,target,roll);
   }
 
   private eyes(yaw:number,pitch:number) {
@@ -157,8 +157,11 @@ export class Acting {
         const upper = this.node('upper',rope), lower = this.node('lower',rope);
         upper.position.y = .107;
         lower.position.y = -.107;
-        this.hand('L',upper);
+        this.hand('L',upper,-.86);
         this.hand('R',lower);
+        // The upper hand has to bear the weight, including through the count.
+        this.h.sockets.handL.userData.gripCurl=1;
+        this.h.sockets.handR.userData.gripCurl=.8;
         this.eyes(.36*(ease(t,3.46,3.66)-ease(t,3.8,4.2)),-.16+.19*ease(t,3.51,3.77));
         this.mood.squint=.51*ease(t,3.74,4.18);
         this.mood.press=.36*ease(t,3.58,3.92);
