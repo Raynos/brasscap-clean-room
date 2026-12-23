@@ -2,7 +2,7 @@
 // layout says (thumbs-logic.ts), shows those the moment calls for, and runs
 // the wheel. The buttons themselves are hud.ts's, shared with the desktop bar.
 import type { Game } from '../game/game';
-import { gapAhead } from '../game/gap';
+import { gapAhead, lowAhead } from '../game/gap';
 import { input } from '../input';
 import { bus } from '../core/events';
 import { icon } from './icons';
@@ -31,6 +31,7 @@ export class Thumbs {
   private gap = false;
   private gapT = 0;
   private gapHold = 0;
+  private lowHold = 0;
   private catcher: HTMLElement;
   private word: HTMLElement;
   private drag: { id: number; x: number; y: number; was: boolean } | null = null;
@@ -186,12 +187,18 @@ export class Thumbs {
     const st = g.state;
     const p = g.player;
     const ride = this.ride(g);
-    // the edge ahead, felt for ten times a second and held a moment, so the button does not flicker
+    // the edge or the crate ahead, felt for ten times a second and held a moment, so the button does not flicker
     this.gapT -= dt;
     this.gapHold -= dt;
+    this.lowHold -= dt;
     if (this.gapT <= 0) {
       this.gapT = 0.1;
-      if (ride === 'none' && p.mode === 'move' && p.grounded && gapAhead(g.physics, p.pos.x, p.pos.y, p.pos.z, Math.sin(p.yaw), Math.cos(p.yaw))) this.gapHold = 0.3;
+      if (ride === 'none' && p.mode === 'move' && p.grounded) {
+        if (gapAhead(g.physics, p.pos.x, p.pos.y, p.pos.z, Math.sin(p.yaw), Math.cos(p.yaw))) this.gapHold = 0.3;
+        // (ahead of the stick: in a fight he may face the foe and walk another way)
+        const at = Math.hypot(input.moveX, input.moveY) > 0.2 ? g.cam.yaw - Math.atan2(input.moveX, input.moveY) : p.yaw;
+        if (lowAhead(g.physics, p.pos.x, p.pos.y, p.pos.z, Math.sin(at), Math.cos(at))) this.lowHold = 0.3;
+      }
     }
     this.gap = this.gapHold > 0;
     const gun = g.cam.fpTarget > 0.5 || g.combat?.stance === 'gun';
@@ -201,7 +208,9 @@ export class Thumbs {
     f.fight = (g.mobs?.inCombat ?? 0) > 0;
     f.prompt = this.prompt.classList.contains('on');
     f.gap = this.gap;
-    // Keep a roll available in a fight on a moving train.
+    f.low = this.lowHold > 0;
+    f.hint = g.story?.page.names ?? null;
+    // Keep a roll available in a fight on a moving train (at an edge; a crate in the way is still jumped).
     f.marked = !!g.mobs?.underBlow || ((f.fight || !!g.queen?.mob) && !!g.train?.riding && g.train.speed > 3);
     f.hurt = !gun && !f.fight && st.hp < st.maxHp * 0.75;
     f.tonics = f.hurt && st.bestTonic() ? 1 : 0;

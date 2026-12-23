@@ -13,6 +13,7 @@ import { cellKey, inRock, mesaHidden, MESA_TOP, rockSeen } from './cull-logic';
 import { RAILS } from './rails-data';
 import { guardBox } from './rails-logic';
 import { PackField } from './props/field';
+import { PIECES, shapeOf } from './props/packs';
 import type { Board } from './props/prints';
 
 export const CELL = 50;
@@ -65,7 +66,14 @@ interface ScatterKind {
   /** Modelled into the cells as content not drawn past `maxDist` (see `bakeStill`), and its name in `?cost` then. */
   far?: boolean;
   source?: string;
+  /** A made kind's shapes, nearest first, how far the first two reach, and the box of them all. */
+  levels?: THREE.BufferGeometry[];
+  reach: readonly [number, number];
+  box?: THREE.Box3;
 }
+
+/** Which of a made kind's shapes to draw `dist` metres off, on a tier whose levels reach `q` times the phone's. */
+const levelAt = (k: ScatterKind, dist: number, q: number): THREE.BufferGeometry => k.levels![Math.min(k.levels!.length - 1, dist < k.reach[0] * q ? 0 : dist < k.reach[1] * q ? 1 : 2)]!;
 
 /** How a painted board is lettered. */
 export interface SignStyle {
@@ -272,8 +280,8 @@ export class Dresser {
   lens(name: string, x: number, y: number, z: number, yaw: number, scale: number, y0: number, y1: number, k = 1): void {
     const kind = this.kinds.get(name);
     if (!kind) return;
-    if (!kind.geo.boundingBox) kind.geo.computeBoundingBox();
-    const b = kind.geo.boundingBox!;
+    if (!kind.box && !kind.geo.boundingBox) kind.geo.computeBoundingBox();
+    const b = kind.box ?? kind.geo.boundingBox!;
     const ox = ((b.min.x + b.max.x) / 2) * scale;
     const oz = ((b.min.z + b.max.z) / 2) * scale;
     const s = Math.sin(yaw);
@@ -299,12 +307,29 @@ export class Dresser {
    * A still one (no sway, casting, no distance) is modelled into the cells
    * instead; with `far`, a still one with a distance is too, as content not
    * drawn past it, named `source` in `?cost` (see `bakeStill`).
+   *
+   * `made` names a piece of the packs (props/packs.ts) to draw in place of what `build` models, where
+   * the packs are here. `reach` is how far its first and its second level go, metres on the phone: a
+   * cell is drawn at the level its nearest point calls for, and so is a far block, and the shadow is
+   * cast by the shape drawn. `build` is run all the same: the kinds are modelled off one stream of chance.
    */
-  kind(name: string, build: (m: MeshBuilder) => void, sway: 'leaf' | 'grass' | 'stiff' | 'none' = 'none', shadow = true, maxDist = 1e9, cell = CELL, o: { far?: boolean; source?: string } = {}): void {
+  kind(name: string, build: (m: MeshBuilder) => void, sway: 'leaf' | 'grass' | 'stiff' | 'none' = 'none', shadow = true, maxDist = 1e9, cell = CELL, o: { far?: boolean; source?: string; made?: string; reach?: readonly [number, number] } = {}): void {
     const m = new MeshBuilder();
     build(m);
     const mat = sway === 'leaf' ? this.leafMat : sway === 'grass' ? this.grassMat : sway === 'stiff' ? this.stiffMat : this.propMat;
-    this.kinds.set(name, { geo: m.geometry(), mat, shadow, maxDist, cell, cells: new Map(), far: o.far, source: o.source });
+    const k: ScatterKind = { geo: m.geometry(), mat, shadow, maxDist, cell, cells: new Map(), far: o.far, source: o.source, reach: o.reach ?? [8, 30] };
+    if (o.made) {
+      const def = PIECES.get(o.made)!;
+      // (known without the shapes, so a test keeps the camera out of the same crown the game draws)
+      k.box = new THREE.Box3(new THREE.Vector3().fromArray(def.lo), new THREE.Vector3().fromArray(def.hi));
+      const levels = def.levels.map((_, l) => shapeOf(o.made!, l));
+      if (levels[0]) {
+        k.levels = levels as THREE.BufferGeometry[];
+        k.geo = levels[0];
+        for (const g of k.levels) g.userData.near = k.geo; // (game/lens.ts knows a plant by its near shape)
+      }
+    }
+    this.kinds.set(name, k);
   }
 
   /**
@@ -484,6 +509,7 @@ export class Dresser {
         const p = rock ? null : piece(im, im.boundingBox!);
         if (p) blocks.add(`kind:${name}`, p);
         this.watch(im, p, im.boundingSphere!, im.boundingBox!, k.maxDist < 1e8 ? k.maxDist : Infinity, rock);
+        if (k.levels) this.stepped.push({ o: im, box: im.boundingBox!, k });
         this.group.add(im);
         tris += (k.geo.index!.count / 3) * n;
       }
@@ -500,7 +526,12 @@ export class Dresser {
     )) {
       const geo = (whole as THREE.Mesh).geometry;
       whole.userData.cost = whole.userData.source ?? 'props';
-      for (const [name, k] of this.kinds) if (k.geo === geo) whole.userData.cost = `kind:${name}`;
+      for (const [name, k] of this.kinds) {
+        if (k.geo !== geo) continue;
+        whole.userData.cost = `kind:${name}`;
+        // (a block is drawn whole only when the nearest edge of it is this far off)
+        if (k.levels) (whole as THREE.Mesh).geometry = levelAt(k, whole.userData.block as number, this.packs.reach);
+      }
       this.group.add(whole);
     }
     this.group.add(this.packs.build());
@@ -510,6 +541,8 @@ export class Dresser {
   tris = 0;
   count = 0;
   private watched: Watched[] = [];
+  /** The cells of the made kinds, whose shape goes by how near they are. */
+  private stepped: { o: THREE.InstancedMesh; box: THREE.Box3; k: ScatterKind }[] = [];
   /** The far blocks of the cells and the scatter (blocks.ts). */
   readonly blocks = new Blocks();
 
@@ -540,6 +573,10 @@ export class Dresser {
         f.p.want = want;
         f.p.sees = sees;
       } else f.o.visible = want;
+    }
+    for (const { o, box, k } of this.stepped) {
+      const g = levelAt(k, box.distanceToPoint(cam), this.packs.reach);
+      if (o.geometry !== g) o.geometry = g;
     }
     this.packs.update(cam, sky);
     // then each block is shown whole or by its pieces, as they want

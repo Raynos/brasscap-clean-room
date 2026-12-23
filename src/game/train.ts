@@ -101,6 +101,8 @@ export class Train implements System {
   private fixed = -1;
   private holds = new Holds();
   private smokeT = 0;
+  /** A scene draws the engine's smoke and steam itself (story/sets). */
+  quiet = false;
   private landY = 0;
   /** Where the rider last stood, in the car's own space. */
   private safe = new THREE.Vector3();
@@ -427,16 +429,23 @@ export class Train implements System {
    * takes the gap in stride and lands on the next car's roof or deck. (The gap
    * is a fall under the wheels otherwise, and nobody means that.)
    */
-  private hopAcross(v: Vehicle, atEnd = false): boolean {
+  private hopAcross(v: Vehicle, how: 'deck' | 'end' | 'air' = 'deck'): boolean {
     const pl = this.g.player;
-    if (this.speed < 3 || this.driving || pl.mode !== 'move' || (!pl.grounded && !atEnd)) return false;
+    if (this.speed < 3 || this.driving || pl.mode !== 'move' || (!pl.grounded && how === 'deck')) return false;
     const l = this.safe;
     const deck = v.model.decks.find((d) => Math.abs(d.y - l.y) < 0.5 && l.z > d.minZ - 0.4 && l.z < d.maxZ + 0.4);
     if (!deck) return false;
     // their own speed along the car, toward its head (+) or its tail (-)
     const along = pl.vel.x * Math.sin(v.yaw) + pl.vel.z * Math.cos(v.yaw);
-    const reach = atEnd ? 1.6 : 0.5;
-    const dir = l.z > deck.maxZ - reach && along > 1.6 ? 1 : l.z < deck.minZ + reach && along < -1.6 ? -1 : 0;
+    const reach = how === 'end' ? 1.6 : 0.5;
+    let dir = l.z > deck.maxZ - reach && along > 1.6 ? 1 : l.z < deck.minZ + reach && along < -1.6 ? -1 : 0;
+    if (how === 'air') {
+      // jumped: over the end now, and going that way
+      this.toLocal(v, pl.pos, _v);
+      const across = pl.vel.x * Math.cos(v.yaw) - pl.vel.z * Math.sin(v.yaw);
+      if (Math.abs(across) > Math.abs(along) || _v.x < deck.minX - 0.3 || _v.x > deck.maxX + 0.3) return false;
+      dir = _v.z > deck.maxZ && along > 0.5 ? 1 : _v.z < deck.minZ && along < -0.5 ? -1 : 0;
+    }
     if (!dir) return false;
     // only the deck that runs out at the car's own end leads anywhere
     if (dir > 0 ? v.front - deck.maxZ > 2.2 : deck.minZ - v.rear > 2.2) return false;
@@ -453,6 +462,15 @@ export class Train implements System {
         best = score;
         to = d;
       }
+    }
+    if (how === 'air') {
+      // a jump that gets there by itself is left alone
+      const x = _v.x;
+      this.toLocal(next, pl.pos, _v);
+      const high = _v.y - to.y;
+      const t = high < 0 ? 0 : (pl.vel.y + Math.sqrt(Math.max(0, pl.vel.y ** 2 + 2 * MOVE.gravity * high))) / MOVE.gravity;
+      const z = _v.z + along * t;
+      if (high > 0 && x > to.minX && x < to.maxX && (dir > 0 ? z > to.minZ + 0.6 : z < to.maxZ - 0.6)) return false;
     }
     const tx = THREE.MathUtils.clamp(l.x, to.minX + 0.5, to.maxX - 0.5);
     const tz = this.clearZ(next, to, tx, dir > 0 ? to.minZ + 1.0 : to.maxZ - 1.0);
@@ -624,7 +642,7 @@ export class Train implements System {
       // Held to the edge, not stopped: they still go along it.
       on = this.riding;
       // (at an end with a stride on, the gap is taken after all)
-      if (how === 'end' && this.hopT <= 0 && this.hopAcross(on, true)) on = null;
+      if (how === 'end' && this.hopT <= 0 && this.hopAcross(on, 'end')) on = null;
     }
     if (on && how) {
       this.toLocal(on, pl.pos, _v);
@@ -672,7 +690,11 @@ export class Train implements System {
         this.aboard = false;
         g.cam.shake(0.3);
         g.vfx.dust(pl.pos, 3);
-      } else this.velocity(this.airborneFrom, pl.platformVel);
+      } else {
+        this.velocity(this.airborneFrom, pl.platformVel);
+        // a jump off the end of a car that would come down short is given the stride it lacks
+        if (this.safeOn === this.airborneFrom) this.hopAcross(this.airborneFrom, 'air');
+      }
     }
 
     // ---- the engineer
@@ -739,7 +761,7 @@ export class Train implements System {
     this.toWorld(loco, _v.set(...loco.model.stack!), _w);
     this.chuffAt -= ds;
     const hard = THREE.MathUtils.clamp((want - this.speed) / 3 + 0.5, 0.3, 1.2);
-    const view = g.gfx.camera.position.distanceTo(_w);
+    const view = this.quiet ? Infinity : g.gfx.camera.position.distanceTo(_w);
     this.smokeT -= dt;
     if (ds > 0 && this.chuffAt <= 0 && view < 420) {
       this.chuffAt += (Math.PI * 2 * dr) / 4;

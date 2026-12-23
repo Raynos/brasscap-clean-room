@@ -101,7 +101,16 @@ type Stance = 'melee' | 'gun';
 /** What brings a put-by weapon back to the hand. */
 const TAKE_OUT = ['attack', 'melee', 'ranged', 'holster', 'skill1', 'skill2'] as const;
 
+/** A thing that is no foe, and answers a blow or a ball: a plate of brass on a car's roof. */
+export interface Gong {
+  pos: THREE.Vector3;
+  radius: number;
+  struck: () => void;
+}
+
 export class Combat implements System {
+  /** By whoever hung them, who takes them down again. */
+  readonly gongs = new Map<object, Gong>();
   stance: Stance = 'melee';
   /** Hands empty: put by for a talk or a scene, out again at the first press that wants a weapon. */
   private empty = false;
@@ -582,6 +591,14 @@ export class Combat implements System {
     const st = g.state;
     const reach = o.reach ?? w.reach ?? 2;
     const list = o.radius ? g.mobs.inRadius(pl.center(_a), o.radius, _mobs) : g.mobs.inArc(pl.pos, pl.yaw, reach + 0.25, (o.arc ?? w.arc ?? 90) + 20, _mobs);
+    for (const q of [...this.gongs.values()]) {
+      const dx = q.pos.x - pl.pos.x;
+      const dz = q.pos.z - pl.pos.z;
+      const far = Math.hypot(dx, dz);
+      if (far - q.radius > (o.radius ?? reach + 0.25) || Math.abs(q.pos.y - pl.pos.y - 1) > 1.4) continue;
+      const off = Math.atan2(dx, dz) - pl.yaw;
+      if (o.radius || far < 0.7 || Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < (((o.arc ?? w.arc ?? 90) + 40) / 2) * DEG) q.struck();
+    }
     let n = 0;
     let crit = false;
     let kill = false;
@@ -1067,6 +1084,11 @@ export class Combat implements System {
           break;
         }
         from = dist + 0.6;
+      }
+      for (const q of [...this.gongs.values()]) {
+        _a.subVectors(q.pos, eye);
+        const on = _a.dot(dir);
+        if (on > 0 && on < end + 0.3 && _a.lengthSq() - on * on < q.radius * q.radius) q.struck();
       }
       _c.copy(eye).addScaledVector(dir, end);
       if (i < 5) g.vfx.tracer(muzzle, _c, special ? 0.05 : 0.028, special ? [8, 6, 3] : [6, 4.2, 2], true);

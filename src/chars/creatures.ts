@@ -9,6 +9,10 @@ import { MeshBuilder, mixCol, shade, type Col, type Skin } from './build';
 import { Base, hide, lerp, smooth, zloft } from './creature';
 import type { Creature } from './creature';
 import { Flyer } from './flyers';
+import { Coyote } from './creaturesCoyote';
+import { DeepCrawler } from './creaturesCrawler';
+import { canyonBones, canyonMesh, CanyonPose } from './creaturesWyrm';
+import { distances } from './creaturesLod';
 import type { BoneDef } from './rig';
 import { STEEDS, Steed } from './steed';
 
@@ -574,6 +578,7 @@ const WYRM_N = 9;
  * bites down. Bone 0 is the hole; the chain climbs from it.
  */
 export class Wyrm extends Base {
+  readonly canyon?: CanyonPose;
   private seg: number;
   /** Lean toward where it is travelling / who it is watching, radians. */
   lean = 0.5;
@@ -589,6 +594,18 @@ export class Wyrm extends Base {
     const m = new MeshBuilder();
     const seg = s.length / (WYRM_N - 1);
     this.seg = seg;
+    if (s === WYRMS.canyon_wyrm || s === WYRMS.river_wyrm) {
+      this.canyon = new CanyonPose();
+      const river = s === WYRMS.river_wyrm;
+      this.finish(canyonMesh(river, 0), canyonBones(), 0.74);
+      distances(this, (l) => canyonMesh(river, l), 1.7);
+      this.height = s.length * 0.82;
+      this.radius = s.radius * 1.25;
+      this.headBone = 11;
+      this.headOff.set(0, 0.26, 0);
+      this.sunk = 1;
+      return;
+    }
     const gl = s.gloss ?? 0.15;
     // the column: plated rings, each segment a little barrel
     const rings = [];
@@ -701,6 +718,10 @@ export class Wyrm extends Base {
     const O = r.off;
     r.clear();
     const s = this.spec;
+    if (this.canyon) {
+      this.canyon.update(dt, r, this.root, this.sunk, this.t + this.seed, this.turn, this.flinchX, this.dead, this.deadT, this.curve(dt));
+      return;
+    }
     // rise and sink: fast out, slower in
     this.sunkNow += (this.sunk - this.sunkNow) * Math.min(1, dt * (this.sunk < this.sunkNow ? 9 : 3.2));
     const c = this.curve(dt);
@@ -930,6 +951,7 @@ export const CRAWLERS: Record<string, CrawlerSpec> = {
 
 /** Build the body for an enemy look key (non-humanoid). Returns null if the key is not a creature. */
 export function buildCreature(look: string, seed = 1): Creature | null {
+  if (look === 'coyote' || look === 'ghost_coyote') return new Coyote(look === 'ghost_coyote', seed);
   if (STEEDS[look]) return new Steed(STEEDS[look]!, seed);
   if (QUADS[look]) return new Quadruped(QUADS[look]!, seed);
   if (look === 'rattler') return new Snake(2.0, 0x6c6850, seed);
@@ -940,6 +962,7 @@ export function buildCreature(look: string, seed = 1): Creature | null {
   if (look === 'bone_picker') return new Flyer('vulture', 0xcfc6b4, seed, [3.4, 0.7, 0.3]);
   if (look === 'cave_bat') return new Flyer('bat', 0x4a3a44, seed);
   if (look === 'ghost_bat') return new Flyer('bat', 0xd4d0dc, seed, [1.4, 2.4, 3.6]);
+  if (look === 'deep_crawler' || look === 'queensguard_crawler') return new DeepCrawler(look === 'queensguard_crawler', seed);
   if (CRAWLERS[look]) return new Crawler(CRAWLERS[look]!, seed);
   return null;
 }
