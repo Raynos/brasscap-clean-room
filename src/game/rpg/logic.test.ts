@@ -227,9 +227,11 @@ describe('interact picking', () => {
 
   it('leaves the paid lift walk clear of a passing train without losing the lever', () => {
     const train = mk('train:1', .1, 0, {kind:'train'});
+    const race = mk('race', .1, 0, {kind:'activity'});
+    const travel = mk('travel', .1, 0, {kind:'travel'});
     const lever = mk('lift:long_drop:up', 1, 0, {kind:'lift'});
     expect(pickInteractable([train], 0, 0, 0, 1, 0, true)).toBeNull();
-    expect(pickInteractable([train, lever], 0, 0, 0, 1, 0, true)).toBe(lever);
+    expect(pickInteractable([train, race, travel, lever], 0, 0, 0, 1, 0, true)).toBe(lever);
     expect(pickInteractable([train], 0, 0, 0, 1, 0)).toBe(train);
   });
 

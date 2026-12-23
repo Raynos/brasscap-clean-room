@@ -2,7 +2,7 @@
 // Most names roll by in half a second. Ada says ten aloud; Sato says his own
 // eleven, and each is given a silence. Yours is last, and it waits.
 import { ROSTER, rollOrder, type Bought } from './roster';
-import { SCRIPT } from './script';
+import { lineSecs, SCRIPT } from './script';
 
 export interface Call {
   t: number;
@@ -16,8 +16,8 @@ export interface Call {
 
 const ROLLS = 0.5;
 const ALOUD = 1.7;
-/** A name nobody answers to: the name, and then the quiet. */
-const DEAD = 2.0;
+/** After a name nobody answers to: this much quiet, however long the name was. */
+const QUIET = 1.35;
 /** His name, and "Here." */
 const SAM = 3.4;
 const SAID = new Map(SCRIPT.filter((l) => l.id.startsWith('13.')).map((l) => [l.text, l.id]));
@@ -26,8 +26,9 @@ export const CALLS: readonly Call[] = (() => {
   let t = 2.5;
   return rollOrder().map((who): Call => {
     const sam = who.lamp === 212;
-    const secs = who.dead ? DEAD : sam ? SAM : who.aloud ? ALOUD : ROLLS;
-    const c: Call = { t, secs, who, by: who.dead ? 'sato' : who.aloud ? 'larkin' : null, say: who.dead || who.aloud ? (SAID.get(`${who.name}.`) ?? null) : null };
+    const say = who.dead || who.aloud ? (SAID.get(`${who.name}.`) ?? null) : null;
+    const secs = who.dead ? (say ? lineSecs(say) : 1.1) + QUIET : sam ? SAM : who.aloud ? ALOUD : ROLLS;
+    const c: Call = { t, secs, who, by: who.dead ? 'sato' : who.aloud ? 'larkin' : null, say };
     t += secs;
     return c;
   });
@@ -38,8 +39,12 @@ const end = CALLS.at(-1)!;
 const more = end.t + end.secs + 0.6;
 const you = more + 3.4;
 /** The moments the shots cut on. `length` is when it asks for the one tap. */
+const crew = CALLS.filter((c) => c.who.dead);
 export const COUNT = {
-  dead: CALLS.find((c) => c.who.dead)!.t,
+  dead: crew[0]!.t,
+  /** The seventh of the eleven, and the ninth: the hats, and the row of tags. */
+  hats: crew[6]!.t,
+  row: crew[8]!.t,
   sam: end.t,
   more,
   you,

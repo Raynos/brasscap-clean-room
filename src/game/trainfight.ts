@@ -15,6 +15,7 @@ import * as THREE from 'three';
 import { bus } from '../core/events';
 import type { Deck, VehicleModel } from '../world/props/rolling';
 import type { Game, System } from './game';
+import { Barrels } from './bess-barrels';
 import type { Mob, MobFrame, FrameSolid } from './mobs/mob';
 import type { Train } from './train';
 
@@ -146,6 +147,35 @@ export function bessShielded(q: CrewQuest): boolean {
   return q.state === 'active' && q.objective >= 0 && q.objective < q.bessAt;
 }
 
+/** Seconds Bess stays as hurt as she was left: the train has been round (about 100 s) and past whoever fell off it. */
+export const KEEPS = 150;
+
+/** What was done to her is not undone by a fall: only by dying, or by staying away. */
+export class Wounds {
+  private left = 1;
+  private at = -Infinity;
+  phase = 1;
+  /** Her share of health and what stage she is at, now. Returns the share she should have if that is not it. */
+  step(o: { now: number; frac: number; phase: number; aggro: boolean; dead: boolean }): number | null {
+    if (o.dead) {
+      this.left = 1;
+      this.phase = 1;
+      return null;
+    }
+    if (o.aggro) {
+      this.left = o.frac;
+      this.phase = o.phase;
+      this.at = o.now;
+      return null;
+    }
+    if (this.left >= 1) return null;
+    if (o.now - this.at < KEEPS) return this.left;
+    this.left = 1;
+    this.phase = 1;
+    return 1;
+  }
+}
+
 /** What Bess has the firebox doing: harder as she gets angrier. */
 export function bessThrottle(cruise: number, phase: number): number {
   return phase >= 3 ? cruise * 1.5 : phase >= 2 ? cruise * 1.25 : cruise;
@@ -232,12 +262,16 @@ export class TrainFight implements System {
   private boosted = false;
   private boostPhase = 1;
   private shielding = false;
+  private readonly wounds = new Wounds();
   private barkT = 0;
+  readonly barrels: Barrels;
+  private barrelT = 0;
   private bessAt: number;
   private keyAt: number;
 
   constructor(g: Game) {
     this.g = g;
+    this.barrels = new Barrels(g);
     this.train = g.train;
     this.cruise = g.train.throttle;
     for (const v of this.train.vehicles) {
@@ -254,6 +288,7 @@ export class TrainFight implements System {
 
     // warnings, hazards, dynamite and spit that land on a car ride it
     g.mobs.frameAt = (p) => this.frameAt(p);
+    g.mobs.deckUnder = (p) => this.deckUnder(p);
     bus.on('enemy:killed', ({ uid, defId }) => {
       if (defId === BESS && this.slots.some((s) => s.mob?.uid === uid)) this.bessDown();
     });
@@ -276,6 +311,18 @@ export class TrainFight implements System {
       if (Math.abs(_l.x) > 1.55 || _l.y < -1.5 || _l.y > 7 || _l.z < v.rear - 0.2 || _l.z > v.front + 0.2) continue;
       const d = deckAt(v.model.decks, _l.x, _l.z, _l.y) ?? v.model.decks[0]!;
       return { node: v.node, y: v.pos.y + d.y };
+    }
+    return null;
+  }
+
+  /** The walkable frame of the deck under a world point, if any. */
+  private deckUnder(p: THREE.Vector3): MobFrame | null {
+    for (let i = 0; i < this.train.vehicles.length; i++) {
+      const v = this.train.vehicles[i]!;
+      this.train.toLocal(v, p, _l);
+      if (Math.abs(_l.x) > 1.55 || _l.z < v.rear - 0.2 || _l.z > v.front + 0.2) continue;
+      const d = deckAt(v.model.decks, _l.x, _l.z, _l.y);
+      if (d) return this.byCar[i]![v.model.decks.indexOf(d)] ?? null;
     }
     return null;
   }
@@ -420,6 +467,12 @@ export class TrainFight implements System {
     // her guards first, while the job still counts them
     const shield = !!b && bessShielded(q);
     if (b) {
+      const w = this.wounds.step({ now: g.time, frac: b.hp / b.maxHp, phase: b.mem.phase ?? 1, aggro: b.aggro, dead: g.state.dead });
+      if (w !== null) {
+        b.hp = Math.max(1, Math.round(w * b.maxHp));
+        // (she does not say again what she has said)
+        b.mem.phase = this.wounds.phase;
+      }
       b.blind = !(this.watch.aboard || !!train.riding) && !b.aggro;
       if (shield) {
         b.setInvulnerable(true);
@@ -435,6 +488,8 @@ export class TrainFight implements System {
         if (b.aggro) g.mobs.bark(b, "Just you and me now, drifter.");
       }
     } else this.shielding = false;
+    if (b && !b.dead && b.aggro && !shield && !train.driving) this.fallBack(b, dt);
+    this.barrels.update(dt);
 
     // she feeds the firebox as the fight turns on her
     if (b && b.aggro && !train.driving) {
@@ -451,6 +506,37 @@ export class TrainFight implements System {
       this.boostPhase = 1;
       if (!train.driving) train.throttle = this.cruise;
     }
+  }
+
+  /**
+   * She does not stand on the coal and be shot. Hurt enough, she goes back
+   * over the drifter's head to the far end of the red boxcar's roof and rolls
+   * barrels down it; hurt more, back to the tender with the fire roaring.
+   */
+  private fallBack(b: Mob, dt: number): void {
+    const g = this.g;
+    const mid = (b.mem.phase ?? 1) === 2;
+    const f = this.byCar[mid ? CAR.boxcar1 : CAR.tender]![0]!;
+    b.mem.perch = mid ? 1 : 0;
+    if (b.frame !== f) {
+      if (!b.frame || !this.frames.has(b.frame)) return;
+      if (b.hopTo(f, 0, mid ? f.minZ + 0.9 : 1.2)) {
+        this.barrelT = 2;
+        g.vfx.poof(b.center(_v), [0.9, 0.9, 0.92], 2.6);
+        g.cam.shake(0.3);
+        bus.emit('sfx', { name: 'steam_burst', pos: { x: b.wpos.x, y: b.wpos.y, z: b.wpos.z } });
+        bus.emit('toast', { text: mid ? 'Bess is on the boxcar roof. Jump her barrels, or shoot them.' : 'Bess is back on the tender.', kind: 'info' });
+      }
+      return;
+    }
+    if (!mid || (this.barrelT -= dt) > 0 || b.staggered || b.busy) return;
+    f.node.worldToLocal(_v.copy(g.player.pos));
+    const off = _v.z - b.pos.z;
+    // (up close she has the maul; and nothing is rolled at one who is not on the roof, or who has a blow coming already)
+    if (Math.abs(off) < 4 || Math.abs(_v.y - f.y) > 2.2 || _v.z < f.minZ - 1 || _v.z > f.maxZ + 1 || g.mobs.underBlow) return;
+    const way = off > 0 ? 1 : -1;
+    const x = Math.max(-0.7, Math.min(0.7, _v.x));
+    if (this.barrels.roll(b, f, x, b.pos.z + way * 0.9, way)) this.barrelT = 2.6;
   }
 
   private bessDown(): void {

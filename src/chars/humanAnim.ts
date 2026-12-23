@@ -10,6 +10,7 @@ import { HIT_CLIPS, onBack } from './hitClips';
 import { CHASE_CLIPS, Deed } from './chaseMotion';
 import { SiegePose, glanceBack } from './siegePose';
 import { supportRise } from './rise';
+import type { TrainClimb } from './trainClimb';
 import type { GangPose } from './gangPose';
 import type { StreetAlarm } from './shelter';
 import type { ShutterRun } from './shutters';
@@ -413,8 +414,8 @@ const C: Record<string, ClipDef> = {
     events: [{ t: 0.5, name: 'release' }],
     keys: [
       { t: 0, r: { chest: [-0.1, -0.4, 0], armR: [0.6, 0, -0.6], foreR: [-1.6, 0, 0], armL: [-1.0, 0, 0.3], foreL: [-0.5, 0, 0] } },
-      { t: 0.34, ease: 'out', r: { chest: [-0.35, -0.8, 0], spine: [-0.15, -0.3, 0], armR: [0.1, 0, -1.27], foreR: [-1.9, 0, 0], armL: [-1.3, 0, 0.2], foreL: [-0.3, 0, 0], head: [0, 0.5, 0] } },
-      { t: 0.55, ease: 'snap', r: { chest: [0.4, 0.6, 0], spine: [0.2, 0.25, 0], armR: [-1.82, 0, 0.05], foreR: [-0.23, 0, 0], armL: [0.5, 0, 0.5], foreL: [-0.8, 0, 0], head: [0, -0.4, 0] } },
+      { t: 0.34, ease: 'out', r: { chest: [-0.35, -0.8, 0], spine: [-0.15, -0.3, 0], armR: [0.05, 0, -1.27], foreR: [-1.9, 0, 0], armL: [-1.3, 0, 0.2], foreL: [-0.3, 0, 0], head: [0, 0.5, 0] } },
+      { t: 0.55, ease: 'snap', r: { chest: [0.4, 0.6, 0], spine: [0.2, 0.25, 0], armR: [-1.71, 0, -0.01], foreR: [-0.29, 0, 0], armL: [0.5, 0, 0.5], foreL: [-0.8, 0, 0], head: [0, -0.4, 0] } },
       { t: 1, r: { chest: [0.1, 0.2, 0], armR: [-0.5, 0, 0], foreR: [-0.6, 0, 0], armL: [0.1, 0, 0.3], foreL: [-0.6, 0, 0] } },
     ],
   },
@@ -819,6 +820,7 @@ export class HumanAnim {
   private playing: Playing[] = [];
   private air = 0;
   private reachingRoof = false;
+  trainClimb?: TrainClimb;
   private moveBlend = 0;
   private runBlend = 0;
   private aimSm = 0;
@@ -1424,7 +1426,9 @@ export class HumanAnim {
       set(B.shinR, 0, .75 - .3*fall + .42*drive + .49*reach);
       set(B.footL, 0, .35 - .52*reach);
       set(B.footR, 0, .45 + .22*drive);
-      set(B.armL, 0, lerp(-.4 - .5*fall + .93*drive, -2.86, pull));
+      // Once the ladder is below the palm, drive the elbow back past the hip.
+      const pushed = this.trainClimb?.pulled;
+      set(B.armL, 0, pushed ? .58 * pull : lerp(-.4 - .5*fall + .93*drive, -2.86, pull));
       set(B.armL, 2, .55 + .6*fall - .28*pull);
       set(B.armR, 0, -.2 - .6*fall + .88*reach - .93*drive + 1.19*pull);
       set(B.armR, 2, -.6 - .55*fall - .18*drive);
@@ -1607,7 +1611,7 @@ export class HumanAnim {
     }
     rot[B.hips * 3 + 1] += spin;
     if (this.fight) {
-      this.fight.pose(rig, dt);
+      this.fight.pose(rig, dt, !!this.human.update);
       legW *= 1 - this.fight.planting;
     }
 
@@ -1872,6 +1876,8 @@ export class HumanAnim {
       else this.deed.hands(take);
     }
     if (rise >= 0 && !this.surface?.fitted) supportRise(human, rise, riseWeight, riseMirror);
+    if (this.trainClimb && !this.trainClimb.pose(human, dt, this.vy <= 0 || this.isPlaying() ||
+      !!this.aim || !!this.holdL || !!this.weapon?.twoHanded)) this.trainClimb = undefined;
     this.work?.solve();
     if (sitting && this.human.sockets.back.children.length) this.sling ??= new LapSling();
     this.sling?.update(this.human, sitting > .5);

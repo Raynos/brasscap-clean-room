@@ -13,6 +13,7 @@ import { semaphore } from '../rail-fixtures';
 import { RIVER_Y } from '../layout';
 import type { KeepOut } from '../scatter';
 import { WOOD, barrel, campfire, cartWheel, crate, lanternBody, made, trough } from '../props/town';
+import { cup } from './furniture';
 import { stoneChimney } from './homestead';
 import { shed } from './ranches';
 
@@ -836,7 +837,7 @@ function buildRosa(d: Dresser, keep: KeepOut[]): void {
     m.blob(1.15, 0.06, 0.5, 0.26, 0.08, 0.22, 6, 2, 0x6e5a50, 0);
     m.taper(1.15, 0.28, 0.5, 0.2, 0.3, 0.2, 0.7, 0.7, 0x2c3a44, 0.6);
     m.rod([1.23, 0.3, 0.5], [1.36, 0.42, 0.52], 0.022, 0.014, 4, 0x2c3a44, 0.6);
-    m.cyl(1.0, 0.12, 0.2, 0.82, 0.045, 0.05, 6, 0x9aa0a4, 0.7);
+    cup(m, 1.0, 0.12, 0.82, 0.7, true);
     // a Saltillo rug to sit on, and the chopping block with the axe left in it
     for (let i = 0; i < 7; i++) m.box(-1.7 + i * 0.26, 0.025, 1.75, 0.26, 0.03, 1.5, SERAPE[[0, 1, 0, 2, 0, 1, 0][i]!]!, 0);
     m.cyl(-2.6, 0, 0.5, -0.5, 0.3, 0.27, 7, BARK, 0);
@@ -1144,6 +1145,7 @@ function handBoard(m: MeshBuilder, x: number, y: number, z: number, s = 1, gate 
 
 /** A skull (on a pike, a post or the ground). */
 function skull(m: MeshBuilder, x: number, y: number, z: number, yaw = 0): void {
+  if (made(m, 'skull', x, y, z, yaw)) return; // (art/mission)
   m.push().translate(x, y, z).rotate(0, yaw, 0);
   m.blob(0, 0.12, 0, 0.11, 0.12, 0.13, 6, 3, BONE, 0.1);
   m.box(0, 0.02, 0.06, 0.13, 0.08, 0.1, shade(BONE, 0.9), 0.1);

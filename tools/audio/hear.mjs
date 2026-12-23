@@ -4,6 +4,8 @@
 // scene's own clock, and something is then heard; there is silence where STILL says so; and a recorded line is over all
 // else: between 400 and 4000 Hz, where words are, nothing covers it for a third of a second or a sixth of its length.
 // -v prints the level ten times a second.
+// Nothing is drawn while the scene runs, so that it runs at its own speed on a busy Mac too: a voice goes at its own pace
+// whatever the frames do, and in a scene three times too slow it is over before the sounds that belong under it.
 // The level is measured on the sound thread, every 11 ms, so a busy Mac does not blur it.
 // Needs the dev server (npx vite --config tools/vite.nohmr.mjs on NOHMR_PORT=5309) and GROUND_URL.
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -49,7 +51,8 @@ for (const id of process.argv.slice(2).filter((a) => a !== '-v')) {
       const now = () => (__h.ctx ? __h.ctx.currentTime : 0);
       const was = audio.play;
       audio.play = function (name, o = {}) { __h.asked.push([now(), d.scene ? d.scene.id : '', d.t, name, o.vol ?? 1, !!o.scene]); return was.call(audio, name, o); };
-      const look = () => { const st = audioStats(); __h.rows.push([now(), d.scene ? d.scene.id : '', d.t, g.story.page.line ?? '', st.speaking]); requestAnimationFrame(look); };
+      let drawn = true;
+      const look = () => { const st = audioStats(); if (drawn && d.scene?.id === '${id}') { drawn = false; g.gfx.render = () => undefined; } __h.rows.push([now(), d.scene ? d.scene.id : '', d.t, g.story.page.line ?? '', st.speaking]); requestAnimationFrame(look); };
       look();
       window.STANDS = (() => {${stands}\nreturn STANDS; })();
       return 1; })()`);
@@ -75,6 +78,8 @@ for (const id of process.argv.slice(2).filter((a) => a !== '-v')) {
   const step = steps[Math.floor(steps.length * 0.95)];
   const [t0, t1] = [on[0][0], on.at(-1)[0]];
   console.log(`-- ${id}: ${on.at(-1)[2].toFixed(2)} s on its clock, ${(t1 - t0).toFixed(2)} s on the sound's; ${on.length} frames, load ${load}; ${mean(span(t0, t1)).toFixed(0)} dB on average, ${Math.max(...span(t0, t1)).toFixed(0)} at the loudest`);
+  const pace = on.at(-1)[2] / (t1 - t0);
+  if (pace < 0.9) { if (on.some((r) => r[4])) bad(`it ran at ${pace.toFixed(2)} of its speed: nothing can be said of its voices`); else console.log(`   (it ran at ${pace.toFixed(2)} of its speed)`); }
   const mine = got.asked.filter((a) => a[1] === id);
   const left = [...mine];
   for (const c of got.cues) {

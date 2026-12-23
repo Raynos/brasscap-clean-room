@@ -5,7 +5,7 @@
 import { type MeshBuilder, mixCol, shade, type Col } from '../../chars/build';
 import { hash1, Rng } from '../../core/noise';
 import { IRON_DARK, baulk, pane, quad, slab, wire, type V3 } from '../props/joinery';
-import { WOOD } from '../props/town';
+import { WOOD, made } from '../props/town';
 import { smallBase } from '../small';
 import { face } from './porch';
 
@@ -198,6 +198,13 @@ export function mug(m: MeshBuilder, x: number, y: number, z: number, col: Col = 
   wire(m, [0.042, 0.075, 0], [0.075, 0.06, 0], 0.007, col, 0.4);
   wire(m, [0.075, 0.06, 0], [0.042, 0.02, 0], 0.007, col, 0.4);
   m.pop();
+}
+
+/** What takes the blue out of the enamel and leaves tin (and of its coffee, an empty cup). */
+const TINNED = [6.6, 2.8, 1.15] as const;
+/** The saloon's enamel cup, its ear toward +x after `yaw`; or a tin one. */
+export function cup(m: MeshBuilder, x: number, y: number, z: number, yaw = 0, tin = false): void {
+  if (!made(m, 'enamel_cup', x, y, z, yaw, [0.85, 0.85, 0.85], tin ? TINNED : undefined)) mug(m, x, y, z, tin ? 0x9a9ea2 : 0x3d5a80);
 }
 
 export function coffeePot(m: MeshBuilder, x: number, y: number, z: number): void {

@@ -9,6 +9,7 @@ import { Rng } from '../../core/noise';
 import type { Fence } from '../../physics/fence';
 import type { Dresser } from '../dress';
 import { SHINGLE, TIN_ROOF, baulk, endGrain, hoop, pane, pickAt, planks, plate, quad, roofPlane, rope, slab, staves, strap, wire, type PlankOpts } from './joinery';
+import { shapeOf } from './packs';
 
 export const WOOD = {
   raw: 0x8a6642,
@@ -119,6 +120,15 @@ export function made(m: MeshBuilder, name: string, x: number, y: number, z: numb
   m.push().translate(x, y, z).rotate(0, yaw, 0).scale(...scale);
   m.field.add(name, m.matrix(), { tint, print });
   m.pop();
+  return true;
+}
+/** One level of a made piece written into the mesh being built, for a kind that is sown by the hundred (not level 0: that may not be here yet when the world is built). */
+export function modelled(m: MeshBuilder, name: string, level: 1 | 2): boolean {
+  const s = shapeOf(name, level);
+  if (!s) return false;
+  const p = s.getAttribute('position'), c = s.getAttribute('color'), at = s.index!.array;
+  const first = Array.from({ length: p.count }, (_, i) => m.vert(p.getX(i), p.getY(i), p.getZ(i), [c.getX(i), c.getY(i), c.getZ(i)], c.getW(i)));
+  for (let i = 0; i < at.length; i += 3) m.tri(first[at[i]!]!, first[at[i + 1]!]!, first[at[i + 2]!]!);
   return true;
 }
 /** What a crate says on its front (some say nothing), and a barrel on its head (bills.ts). */
