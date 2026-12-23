@@ -1546,6 +1546,7 @@ export class HumanAnim {
       return;
     }
     const tg = this.footAt;
+    const reach = this.work && this.speed < .1 ? HUMAN.thigh + HUMAN.shin - .0015 : REACH;
     // where each ankle must be (a foot rolls over its heel and then over the ball of the foot), and
     // how far the hips must come down for the ones on the ground to be within reach
     let need = 0;
@@ -1563,7 +1564,7 @@ export class HumanAnim {
       tg[i * 3] = dx;
       tg[i * 3 + 1] = dy;
       tg[i * 3 + 2] = dz;
-      if (f.down) need = Math.max(need, -dy - Math.sqrt(Math.max(REACH * REACH - dx * dx - dz * dz, 0.16)));
+      if (f.down) need = Math.max(need, -dy - Math.sqrt(Math.max(reach * reach - dx * dx - dz * dz, 0.16)));
     }
     // (no further than a braced knee: a foot left far behind by a dead stop trails until it steps up)
     // Absorb contact now, then extend smoothly on release.

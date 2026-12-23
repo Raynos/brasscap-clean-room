@@ -1,10 +1,11 @@
 // Run with a muted headless WebGPU MEDIA_SESSION, Vite on 5311 and the world baked.
-// node tools/look/motion.mjs walk|stand|hit|rest|work [before-ref]
+// node tools/look/motion.mjs walk|stand|hit|rest|work|tall [before-ref]
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { browserUrl, connect } from '../media/cdp.mjs';
 
-const [kind, ref = 'HEAD'] = process.argv.slice(2);
+const [series, ref = 'HEAD'] = process.argv.slice(2);
+const kind = series === 'tall' ? 'work' : series;
 const moments = {
   walk: ['push', 'walk', 'pass', 'jog', 'run', 'flight', 'turn', 'brake'],
   stand: ['0.5 s', '2 s', '4 s', '6 s', '8 s', '10 s', '12 s', '14 s'],
@@ -16,11 +17,14 @@ if (!moments || !process.env.MEDIA_SESSION) throw Error('Expected motion kind an
 const out = 'docs/v3/build/choices/motion';
 mkdirSync(out, { recursive: true });
 mkdirSync('.shots/motion', { recursive: true });
-for (const name of ['humanAnim', 'stride', 'hitClips']) {
+const snapshots = ['humanAnim', 'stride', 'hitClips'];
+if (series === 'tall') snapshots.push('workTools', 'townWork');
+for (const name of snapshots) {
   const ts = execFileSync('git', ['show', ref + ':src/chars/' + name + '.ts'], { encoding: 'utf8' });
   // Rewriting the same comparison source can trigger a Vite reload mid-shot.
   const file = '.shots/motion/' + name + '.ts';
-  const source = ts.replace(/from '\.\/(?!humanAnim|stride|hitClips)/g, "from '/src/chars/");
+  const source = ts.replace(/from '\.\/(\w+)/g, (s, mod) => snapshots.includes(mod) ? s : "from '/src/chars/" + mod)
+    .replaceAll("from '../render/", "from '/src/render/");
   if (!existsSync(file) || readFileSync(file, 'utf8') !== source) writeFileSync(file, source);
 }
 const kit = name => readFileSync('tools/media/' + name + '.js', 'utf8');
@@ -156,7 +160,7 @@ try {
       })()`);
     }
     const jpg=await P.eval("sheet.toDataURL('image/jpeg',.77).split(',')[1]");
-    const file=out+'/'+kind+'-'+view+'.jpg';
+    const file=out+'/'+series+'-'+view+'.jpg';
     if(!phone&&kind==='walk')writeFileSync(out+'/walk-outline.jpg',Buffer.from(await P.eval("trace.toDataURL('image/jpeg',.93).split(',')[1]"),'base64'));
     writeFileSync(file,Buffer.from(jpg,'base64'));
     console.log(file,Buffer.byteLength(jpg,'base64'));

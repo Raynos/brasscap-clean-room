@@ -77,7 +77,9 @@ export class TownWork {
     const rate = job === 'hammer' ? 1.2 : job === 'smoke' ? .21 : job === 'paper' ? .26 : .64;
     const u = this.phase = (this.phase + dt * rate) % 1;
     const wave = Math.sin(u * Math.PI * 2), beat = .5 - .5 * Math.cos(u * Math.PI * 2);
-    let bend = .19, lower = .048, shift = .026 * wave, twist = .08 * wave, gaze = .29;
+    // Shift the pelvis over the bearing boot. Its side rises and the free knee
+    // softens. The arm stroke comes from a hinge at the hip, not a squat.
+    let bend = .19, lower = .006, shift = .058 + .014 * wave, twist = .08 * wave, gaze = .29;
     // Keep the two elbows on their own side, away from the handle.
     this.pitch = -1.28;
     this.yaw = .08;
@@ -89,9 +91,9 @@ export class TownWork {
         extra.position.set(.24 * wave,0,tool.position.z + .042);
         // The upper grip leads. The broom pivots about its straw foot.
         tool.rotation.z = x * .62;
-        right.set(0,.935,-.252).applyQuaternion(tool.quaternion).add(tool.position);
+        right.set(0,1.021,-.278).applyQuaternion(tool.quaternion).add(tool.position);
         left.set(0,1.29,-.365).applyQuaternion(tool.quaternion).add(tool.position);
-        shift = .075 * wave; twist = .26 * wave; bend = .34 + .08 * beat; lower = .091;
+        shift = .061 + .034 * wave; twist = .26 * wave; bend = .26 + .08 * beat;
         break;
       }
       case 'crate':
@@ -100,7 +102,7 @@ export class TownWork {
         tool.rotation.z = .047 * wave;
         left.set(.288,0,0).applyQuaternion(tool.quaternion).add(tool.position);
         right.set(-.288,0,0).applyQuaternion(tool.quaternion).add(tool.position);
-        lower = .091 - .024 * beat; bend = -.079; gaze = .18; twist *= .4;
+        lower = .012 - .005 * beat; bend = -.058; gaze = .18; twist *= .4;
         this.roll = 1.15;
         break;
       case 'wipe':
@@ -108,7 +110,7 @@ export class TownWork {
         tool.rotation.y = -.41 * wave;
         right.copy(tool.position).y += .059;
         left.set(.336,1.056,.36);
-        bend = .34 + .097 * beat; shift = .072 * wave; lower = .102; twist = .17 + .15 * wave;
+        bend = .36 + .115 * beat; shift = .068 + .027 * wave; twist = .17 + .15 * wave;
         this.pitch = -.93;
         break;
       case 'smoke': {
@@ -120,7 +122,7 @@ export class TownWork {
         tool.rotation.set(-.27 * (1-draw),-.32,0);
         extra.position.set(-.03,1.62 + .26 * u,.405 + .132 * u);
         extra.visible = u>.46 && u<.85;
-        bend = .231; lower = .073; shift = .074; twist = -.055; gaze = .036 - .144 * draw;
+        bend = .231; shift = .074; twist = -.055; gaze = .036 - .144 * draw;
         this.pitch = -1.16 - 1.16 * draw;
         break;
       }
@@ -138,7 +140,7 @@ export class TownWork {
         tool.position.copy(right);
         tool.rotation.x = -1.07 * lift;
         left.set(.228,1.048,.48);
-        bend = .36-.204*lift; lower = .093-.041*lift; twist = .116-.19*lift;
+        bend = .36-.204*lift; lower = .014-.011*lift; twist = .116-.19*lift;
         this.pitch = -1.18 - lift*.6;
         break;
       }
@@ -146,14 +148,14 @@ export class TownWork {
         tool.position.set(-.14,1.078,.307+.167*beat);
         right.copy(tool.position).z -= .045;
         left.set(.21,1.058,.491);
-        twist = .16 * wave; lower = .103; bend = .32+.175*beat; shift = -.038;
+        twist = .16 * wave; lower = .021 + .042 * beat; bend = .34+.17*beat; shift = -.067;
         break;
       case 'pump':
         tool.position.set(0,1.235,.67);
         tool.rotation.x = -.53+.97*beat;
         left.set(.109,0,-.39).applyQuaternion(tool.quaternion).add(tool.position);
         right.set(-.109,0,-.39).applyQuaternion(tool.quaternion).add(tool.position);
-        bend = .312-.213*beat; lower = .111-.074*beat; gaze = .19;
+        bend = .312-.213*beat; lower = .015-.01*beat; gaze = .19;
         extra.visible = wave<0;
         break;
       case 'cards': {
@@ -167,7 +169,7 @@ export class TownWork {
         if (u > .52) tool.position.set(-.248-.062*slide,.983,.574+.146*slide);
         tool.rotation.y = -.45*deal*(1-slide);
         tool.visible = u < .68;
-        bend = .185+.24*deal; lower = .075+.05*deal; twist = .066+.11*deal;
+        bend = .18+.36*deal; shift = -.055-.023*deal; twist = .066+.11*deal;
         this.pitch = -1.06;
         break;
       }
@@ -192,7 +194,7 @@ export class TownWork {
     off[2] += (.026 - off[2]) * (1 - carry);
     rot[B.hips*3] = bend*.32;
     rot[B.hips*3+1] = -.28*twist;
-    rot[B.hips*3+2] = .56*shift;
+    rot[B.hips*3+2] = Math.sign(shift) * .102 * (1 - carry);
     rot[B.spine*3] = bend*.45;
     rot[B.spine*3+2] = -.92*shift;
     rot[B.chest*3] = bend*.23;

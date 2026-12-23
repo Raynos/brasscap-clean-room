@@ -57,6 +57,7 @@ for (const job of JOBS) it(job + ' keeps hands on the grips and boots on the gro
   a.setJob(job);
   const work = a['work']!;
   let gap = 0, slip = 0, contact = Infinity, brushGap = 0;
+  let support = 0, free = 0;
   const v = new Vector3();
   const foot = (i: number) => h.rig.bones[i].localToWorld(new Vector3(0,-.07,.15));
   const start = new Vector3();
@@ -64,6 +65,9 @@ for (const job of JOBS) it(job + ' keeps hands on the grips and boots on the gro
     a.update(1/60);
     h.root.updateMatrixWorld(true);
     const read = (p: Vector3) => h.root.worldToLocal(p);
+    const l = h.rig.rot[B.shinL * 3], r = h.rig.rot[B.shinR * 3];
+    support += Math.min(l, r) / 320;
+    free += Math.max(l, r) / 320;
     gap = Math.max(gap, read(h.sockets.handL.getWorldPosition(v)).distanceTo(work.left),
       read(h.sockets.handR.getWorldPosition(v)).distanceTo(work.right));
     if (!j) start.copy(foot(B.footR));
@@ -103,6 +107,8 @@ for (const job of JOBS) it(job + ' keeps hands on the grips and boots on the gro
     const {user,system} = process.threadCpuUsage(t);
     console.log(job, { gap, slip, contact, cpuMs: (user+system)/1200000 });
   }
+  expect(support).toBeLessThan(job === 'saw' ? .55 : .2);
+  expect(free).toBeGreaterThan(support + .12);
   expect(gap).toBeLessThan(.02);
   expect(slip).toBeLessThan(.002);
   expect(contact).toBeLessThan(.02);
