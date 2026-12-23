@@ -1,0 +1,4 @@
+The people in this folder contain shapes from MHR (Momentum Human Rig) v1.2.2,
+Copyright (c) Meta Platforms, Inc. and affiliates, under the Apache License 2.0
+(LICENSE-MHR.txt). They have been changed: reshaped to our own characters, cut,
+simplified, re-posed and bound to a different skeleton.

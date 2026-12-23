@@ -33,7 +33,12 @@ merges first, alone.
   133 s with no deaths, on desktop; Story did it on a simulated iPhone too.
   Quests 2 to 13 are not yet proved end to end.
 - Camera sight lines fixed (Solid).
-- 920 tests pass; one is an expected failure: the mare still snags.
+- The carved rock with bounced light, and hidden-rock culling (World). Main
+  Street on the simulated phone: 626,943 triangles, 269 draws, measured in the
+  combined build; ceiling 1,039,000.
+- People build tools and the `?people=` page (People). No new person is in the
+  game itself yet.
+- 929 tests pass; one is an expected failure: the mare still snags.
 
 ## Open
 
@@ -43,9 +48,8 @@ merges first, alone.
 
 ## Waiting
 
-- **World's carved rock** (`194ddf2`) looks superb and waits on two things:
-  Main Street at 1,096,782 triangles on the simulated phone, over 1,039,000,
-  and one hidden desktop camera spot in `camera.world.test.ts`.
-
+- **The mare's new ride** (`v3/beasts`): straight runs pass, but on the carved
+  rock 13 of 160 off-heading runs snag and the limit is 12. Beasts has the
+  spots. The limit stays.
 - `tmp/wt/integrate` (branch `v3/integrate`, port 5300) is where merges are
   tested before they reach `main`.
