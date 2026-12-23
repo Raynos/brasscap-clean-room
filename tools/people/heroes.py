@@ -348,6 +348,12 @@ def blanket(t, over, c, level):
         ridge = np.sin(27*v + 2.8*x + .9*np.sin(5*a)) * (1 - back*v)
         ripple = np.sin(11*a + 2*v) * back * v
         p += np.stack([x, .5*(1-v)*np.ones_like(x), z], 1) * (.008*ridge + .010*ripple)[:, None]
+        # Seen from the train roof the left elbow swings towards the camera.
+        # Give the rear fold enough ease to pass over the outside of the sleeve.
+        elbow = step(.13, .263, p[:, 0]) * step(1.48, 1.28, p[:, 1]) * step(.80, 1.10, p[:, 1])
+        wrap = elbow * step(.047, -.066, p[:, 2])
+        p[:, 0] += .028 * elbow
+        p[:, 2] -= .064 * wrap
         rows.append(p)
         shade.append(1 + .16*ridge + .10*ripple - .19*(v == 1))
         stripe = step(1.375, 1.255, low) if .82 <= v <= .936 else 0*x
@@ -418,6 +424,16 @@ def survey_layers(t, c, level, boot_top=.46):
     parts = legs + waist + compass(d, c, level)
     shirt = town.shirt(t, c['shirt'], c['brass'], level, open_to=1.457, low=1.027, wide=.018, band=False)[4:]
     over = jacket(t, c, level, [.40, .22, .285, .48], 'wool')
+    # The return of the blanket wraps the back of the upper arm. Cut it
+    # from the moving sleeve so that a bent elbow lifts the red cloth too.
+    sleeve = over[0]
+    x, y, z = sleeve.P.T
+    fold = clip(sleeve, np.minimum.reduce([y-1.053-.045*step(-.035,.045,z),
+                                         1.474-y, .020-z, x-.125]))
+    fold.P += fold.N * .009
+    fold.more['color'][:, :3] = c['blanket'] * .96
+    fold.more['stuff'][:, 0] = wear.WEAVE['wool'] / 255
+    fold.more['stuff'][:, 1] = .94
     over.append(town.flat_collar(t, over, c['shirt'], 'linen', level, broad=.072, stand=.041))
     over[-1].fine = True
     q = joined([Piece(p.P, p.T, p.N) for p in shirt[:2] + over[4:]])
@@ -442,7 +458,7 @@ def survey_layers(t, c, level, boot_top=.46):
     shirt += sleeves(t, c['shirt'])
     ease_shoulders(shirt + over)
     under = parts + shirt + [shirt_band(t, c['shirt'], level), tie]
-    return under, over + [blanket(t, shirt[:1] + over, c, level)] + map_case(c, level), boots
+    return under, over + [fold, blanket(t, shirt[:1] + over, c, level)] + map_case(c, level), boots
 
 
 def survey(t, c, level):

@@ -341,8 +341,10 @@ function walkOver(a: NpcActor, to: { x: number; z: number }, yaw: () => number, 
 
 /** After a talk: how long somebody the story moves on may stand there still, and how near the drifter must be for it (s, m). */
 const LINGER = 20;
-/** The Lazy K's front step: where Walt and June come out when the siege breaks, and how near it is seen from (m). */
-const DOORSTEP = { x: 447.1, z: 248.75 };
+/** June comes out of the Lazy K's door when the siege breaks: from the hall, after Walt (mobs/ranch-house.ts) and past him; how long after (s), and how near it is seen from (m). */
+const HALL = { x: 448.4, z: 248.75 };
+const PAST_WALT = { x: 441, z: 247.4 };
+const AFTER_WALT = 1.5;
 const DOOR_SEEN = 90;
 const LINGER_NEAR = 15;
 
@@ -414,7 +416,7 @@ export class NpcActors {
     if (!dirty.size) return;
     for (const a of this.list) {
       const place = places.get(a)!;
-      const shut = a.place.endsWith('_inside') && !place.endsWith('_inside');
+      const shut = a.place === 'june_inside' && place !== a.place;
       a.place = place;
       if (shut) a.led = null;
       if (!dirty.has(place)) continue;
@@ -429,11 +431,13 @@ export class NpcActors {
       if (!spot) continue;
       const y = spot.y ?? this.game.terrain.heightAt(spot.x, spot.z) + (spot.deck ? 0.34 : 0);
       const p = this.game.player.pos;
-      if (shut && Math.hypot(p.x - DOORSTEP.x, p.z - DOORSTEP.z) < DOOR_SEEN) {
-        // out of the door on their own feet, the one after the other, not up from the ground where they will stand
-        const x = DOORSTEP.x - (a.def.id === 'june' ? 1.1 : 0);
-        a.moveTo(x, this.game.terrain.heightAt(x, DOORSTEP.z) + 0.34, DOORSTEP.z, spot.yaw, this.game);
-        a.led = walkOver(a, spot, () => spot.yaw, () => (a.led = null));
+      if (shut && Math.hypot(p.x - HALL.x, p.z - HALL.z) < DOOR_SEEN) {
+        // out of the door on her own feet, not up from the ground where she will stand
+        a.moveTo(HALL.x, this.game.terrain.heightAt(HALL.x, HALL.z) + 0.36, HALL.z, -Math.PI / 2, this.game);
+        const home = walkOver(a, spot, () => spot.yaw, () => (a.led = null));
+        const out = walkOver(a, PAST_WALT, () => -Math.PI / 2, () => (a.led = home));
+        let wait = AFTER_WALT;
+        a.led = (dt) => ((wait -= dt) > 0 ? { x: a.pos.x, z: a.pos.z, yaw: -Math.PI / 2, speed: 0 } : out(dt));
       } else a.moveTo(spot.x, y, spot.z, spot.yaw, this.game);
       // a round at home only (a captive or a guest keeps still), and only along clear lines
       if (place === a.def.poi) {
@@ -551,6 +555,11 @@ export class NpcActors {
       const dz = p.z - a.pos.z;
       const dy = p.y - a.pos.y;
       a.dist = Math.abs(dy) > 30 ? Infinity : Math.sqrt(dx * dx + dz * dz);
+      if (a.place === 'kessler_inside' && a.anim?.weapon && a.dist < 55) {
+        a.dist = Infinity; // the siege poses him in the window, without a tag or greeting
+        a.seen(dt, g);
+        continue;
+      }
       if (a.dist > HIDE_RANGE || a.place.endsWith('_inside')) {
         if (a.human && a.human.root.visible) a.human.root.visible = false;
         if (a.human?.update) a.seen(dt, g);

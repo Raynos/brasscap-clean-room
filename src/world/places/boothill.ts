@@ -564,7 +564,7 @@ function registerMarkers(d: Dresser): void {
   d.kind('bh_cross', (m) => {
     cross(m, 1.42, 0.78, 0.13, BLEACHED);
     mound(m, 0.18, 2.0, 0.44, 0.19, EARTH);
-  }, 'none', true, FAR, CELL / 2, { made: 'grave_cross', reach: [4, 15] });
+  }, 'none', true, FAR, CELL / 2, { reach: [4, 15] });
   // the old leaning cross, arm knocked askew, mound sunk: 30 tris
   d.kind('bh_lean', (m) => {
     m.push().rotate(0.12, 0, 0.24);
@@ -599,7 +599,7 @@ function registerMarkers(d: Dresser): void {
     roundTop(m, 0.56, 0.98, 0.06, GREYWOOD);
     m.box(0, 0.6, 0.034, 0.34, 0.18, 0.01, shade(GREYWOOD, 0.55), 0);
     mound(m, 0.18, 2.0, 0.44, 0.16, EARTH);
-  }, 'none', true, FAR, CELL / 2, { made: 'grave_board', reach: [4, 15] });
+  }, 'none', true, FAR, CELL / 2, { reach: [4, 15] });
   // stone slab on a plinth: 40 tris
   d.kind('bh_stone', (m) => {
     mbox(m, 0, 0.02, 0, 0.7, 0.2, 0.28, shade(STONE, 0.85));
@@ -607,7 +607,7 @@ function registerMarkers(d: Dresser): void {
     roundTop(m, 0.56, 0.84, 0.14, STONE);
     m.pop();
     mound(m, 0.2, 2.0, 0.44, 0.13, shade(EARTH, 0.96));
-  }, 'none', true, FAR, CELL, { made: 'grave_stone', reach: [4, 15] });
+  }, 'none', true, FAR, CELL, { reach: [4, 15] });
   // a boot sticking up out of a shallow grave, a stick cross at its head: 54 tris
   d.kind('bh_boot', (m) => {
     mound(m, 0.15, 1.9, 0.42, 0.22, shade(EARTH, 1.05));
@@ -649,7 +649,7 @@ function registerMarkers(d: Dresser): void {
       m.box(0, 0, 0, w, 0.56, w * (0.7 + 0.5 * rnd(i * 8.3)), shade(i % 3 ? 0x8a6c5a : 0x9a8474, 0.78 + 0.3 * rnd(i * 7.7)), 0);
       m.pop();
     }
-  }, 'none', true, FAR, CELL, { made: 'cairn', reach: [4, 15] });
+  }, 'none', true, FAR, CELL, { reach: [4, 15] });
 }
 
 /** Sector density round the butte: densest in the east yard by the gate, thinner west. */

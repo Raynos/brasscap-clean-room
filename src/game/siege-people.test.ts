@@ -35,7 +35,7 @@ it('reconstructs the household on load, closes the race, then releases both on t
   }
 });
 
-it('has them come out of the door and walk to their places when you are there to see it', () => {
+it('has June come out of the door after Walt, and walk to her place, when you are there to see it', () => {
   const state = new PlayerState(newGame());
   const game = {
     state,
@@ -48,18 +48,19 @@ it('has them come out of the door and walk to their places when you are there to
   actors.placeAll(() => 'active');
   state.save.quests.mq03 = { state: 'active', objective: 3, count: 0 };
   actors.placeAll(() => 'active');
-  for (const [id, home] of [['kessler', { x: 443.6, z: 250.2 }], ['june', { x: 412, z: 258.6 }]] as const) {
-    const a = actors.get(id)!;
-    expect(Math.hypot(a.pos.x - 447.5, a.pos.z - 248.75), id).toBeLessThan(2);
-    expect(a.led, id).not.toBeNull();
+  const [june, walt] = [actors.get('june')!, actors.get('kessler')!];
+  // (Walt's own walk is ranch-house.ts's, which does nothing for somebody already led)
+  expect(walt.led).toBeNull();
+  expect(Math.hypot(june.pos.x - 448.4, june.pos.z - 248.75)).toBeLessThan(0.1);
+  let t = 0, near = Infinity;
+  for (; june.led && t < 60; t += 1 / 30) {
     // (a word from the chase re-seats nobody)
-    actors.placeAll(() => 'active');
-    let t = 0;
-    for (; a.led && t < 60; t += 1 / 30) {
-      const s = a.led(1 / 30);
-      a.pos.set(s.x, a.pos.y, s.z);
-    }
-    expect(Math.hypot(a.pos.x - home.x, a.pos.z - home.z), id).toBeLessThan(0.1);
-    expect(t, id).toBeLessThan(25);
+    if (Math.abs(t - 5) < 0.01) actors.placeAll(() => 'active');
+    const s = june.led(1 / 30);
+    june.pos.set(s.x, june.pos.y, s.z);
+    near = Math.min(near, Math.hypot(s.x - walt.pos.x, s.z - walt.pos.z));
   }
+  expect(Math.hypot(june.pos.x - 412, june.pos.z - 258.6)).toBeLessThan(0.1);
+  expect(near, 'past Walt, not through him').toBeGreaterThan(1.2);
+  expect(t).toBeLessThan(25);
 });

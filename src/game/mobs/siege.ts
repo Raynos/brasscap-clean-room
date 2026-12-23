@@ -4,6 +4,7 @@ import type { Game } from '../game';
 import { besieged } from '../siege-logic';
 import { RanchFire } from './siege-fire';
 import type { Mob } from './mob';
+import type { HumanBody } from './body';
 import type { SpawnDef } from './mobs';
 
 interface Post {
@@ -73,7 +74,7 @@ export class Siege {
     for (const post of this.posts) {
       const m = post.mob;
       if (!m) continue;
-      if (m.dead || m.hurt > 0 || (!g.state.dead && m.wpos.distanceToSquared(p) <= 12 * 12)) this.awake.add(m.camp);
+      if (m.dead || m.hurt > 0 || (!g.state.dead && !g.zipline?.on && m.wpos.distanceToSquared(p) <= 12 * 12)) this.awake.add(m.camp);
       if (m.dead) {
         this.clear(g, post);
         // Deaths on the approach (or outside the region) were not credited.
@@ -135,6 +136,7 @@ export class Siege {
       }
       if (m.mem.siegeHold) {
         m.mem.siegeHold = 0;
+        (m.body as HumanBody).anim.siege();
         m.body.aim(0, 0);
       }
       // The last one breaks for the open yard, still a real, vulnerable
@@ -147,6 +149,7 @@ export class Siege {
         m.body.signal?.('panic', 1.35);
       }
       m.mem.siegeRun = count === 7 && this.runUntil > g.time && !g.state.dead ? 1 : 0;
+      (m.body as HumanBody).anim.siegeRun(m.mem.siegeRun ? 1.7 - (this.runUntil - g.time) : undefined);
     }
     this.fire.update(g, dt, this.posts, range);
   }

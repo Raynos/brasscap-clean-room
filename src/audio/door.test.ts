@@ -59,13 +59,55 @@ describe('the first tap', () => {
     inEvent = false;
   };
 
-  it('makes and fetches nothing before it', async () => {
-    const { openDoor, doorContext } = await import('./door');
-    openDoor('door.mp3');
-    await settle();
-    expect(made.length).toBe(0);
-    expect(fetched).toEqual([]);
-    expect(doorContext()).toBeNull();
+  it('fetches and starts nothing before it, and has the slow part done', async () => {
+    vi.useFakeTimers();
+    try {
+      const { openDoor, doorContext } = await import('./door');
+      openDoor('door.mp3');
+      // (the title is painted first)
+      expect(made.length).toBe(0);
+      vi.advanceTimersByTime(2000);
+      expect(made.length).toBe(1);
+      expect(made[0]!.state).toBe('suspended');
+      expect(made[0]!.sources.length).toBe(0);
+      expect(fetched).toEqual([]);
+      tap('pointerup');
+      expect(made.length).toBe(1);
+      expect(made[0]!.resumedInEvent).toBe(true);
+      expect(doorContext()).toBe(made[0]);
+      expect(fetched).toEqual(['door.mp3']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('leaves Safari as it was: made inside the tap', async () => {
+    vi.stubGlobal('navigator', { vendor: 'Apple Computer, Inc.' });
+    vi.useFakeTimers();
+    try {
+      const { openDoor } = await import('./door');
+      openDoor('door.mp3');
+      vi.advanceTimersByTime(5000);
+      expect(made.length).toBe(0);
+      tap('touchend');
+      expect(made.length).toBe(1);
+      expect(made[0]!.resumedInEvent).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not make a second one for a finger that was quicker', async () => {
+    vi.useFakeTimers();
+    try {
+      const { openDoor } = await import('./door');
+      openDoor('door.mp3');
+      tap('pointerdown');
+      vi.advanceTimersByTime(5000);
+      expect(made.length).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   for (const type of ['pointerup', 'touchend', 'click', 'keydown']) {
