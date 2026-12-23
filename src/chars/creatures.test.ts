@@ -1,12 +1,14 @@
 import * as T from 'three';
 import { it, expect } from 'vitest';
 import { buildCreature, Wyrm } from './creatures';
+import { Vulture } from './creaturesVulture';
 import { Coyote } from './creaturesCoyote';
 const kinds: [string, string, number, number, number][] = [
   ['coyote', 'ghost_coyote', 0.67, 0.62 * 0.42, 6000],
   ['canyon_wyrm', 'river_wyrm', 3.4 * 0.82, 0.34 * 1.25, 9000],
   ['deep_crawler', 'queensguard_crawler', 1.05 * 0.75, 1.05 * 0.55, 6000],
   ['cave_bat', 'ghost_bat', 0.4, 0.4, 6000],
+  ['vulture', 'bone_picker', 0.7, 0.6, 6000],
 ];
 for (const [id, rare, height, radius, cap] of kinds)
   it(id + ' keeps its hurt volume, three levels and a distinct rare outline', () => {
@@ -211,4 +213,37 @@ it('keeps the lifting shale on the warning ring as the buried wyrm moves onto it
   expect(m.burrowed).toBe(true);
   expect(Math.hypot(m.pos.x, m.pos.z)).toBeLessThan(0.001);
   expect(worst).toBeLessThan(0.001);
+});
+
+it('narrows the vulture silhouette, reaches with the talons and lands on both feet', () => {
+  for (const picker of [false, true]) {
+    const c = new Vulture(picker, 1),
+      p = new T.Vector3();
+    const { position, skinIndex } = c.mesh.geometry.attributes;
+    const step = (frames: number) => {
+      for (let i = 0; i < frames; i++) c.update(1 / 60);
+      c.root.updateMatrixWorld(true);
+      const box = new T.Box3(),
+        toes = [new T.Box3(), new T.Box3()];
+      for (let i = 0; i < position.count; i++) {
+        p.fromBufferAttribute(position, i);
+        c.mesh.applyBoneTransform(i, p);
+        box.expandByPoint(p);
+        const name = c.rig.bones[skinIndex.getX(i)].name;
+        if (name.startsWith('claws')) toes[+name.endsWith('-1')].expandByPoint(p);
+      }
+      return { span: box.getSize(p).x, min: box.min.y, toes };
+    };
+    c.speed = 8;
+    const glide = step(75);
+    c.act('swoop', 1, 1);
+    const dive = step(59);
+    expect(dive.span).toBeLessThan(glide.span * 0.8);
+    for (let j = 0; j < 2; j++) expect(dive.toes[j].max.z - glide.toes[j].max.z).toBeGreaterThan(0.17);
+    step(75);
+    c.perched = true;
+    const perch = step(75);
+    expect(perch.min).toBeGreaterThan(-0.003);
+    for (const foot of perch.toes) expect(Math.abs(foot.min.y)).toBeLessThan(0.003);
+  }
 });

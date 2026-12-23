@@ -1,6 +1,6 @@
 // Everything that isn't a person: coyotes, cougars and cattle; rattlers and
 // the dust wyrms; scorpions and the silver crawlers of the deep mines.
-// (Horses are in steed.ts, vultures and bats in flyers.ts.) Each is one
+// (Horses are in steed.ts, birds and bats in creaturesVulture.ts and creaturesBat.ts.) Each is one
 // skinned mesh on a small skeleton whose bones all rest unrotated (so a pose
 // is plain pitch / yaw / roll in model axes), animated in code. Creatures
 // face +z, left is +x.
@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { MeshBuilder, mixCol, shade, type Col, type Skin } from './build';
 import { Base, hide, lerp, smooth, zloft } from './creature';
 import type { Creature } from './creature';
-import { Flyer } from './flyers';
+import { Vulture } from './creaturesVulture';
 import { CaveBat } from './creaturesBat';
 import { Coyote } from './creaturesCoyote';
 import { DeepCrawler } from './creaturesCrawler';
@@ -959,8 +959,7 @@ export function buildCreature(look: string, seed = 1): Creature | null {
   if (look === 'diamondback_king') return new Snake(2.3, 0x5e4a34, seed, 0x2a1c12);
   if (look === 'elite_grandfather_rattler') return new Snake(2.6, 0xd0c4a4, seed, 0x7a2a1c);
   if (WYRMS[look]) return new Wyrm(WYRMS[look]!, seed);
-  if (look === 'vulture') return new Flyer('vulture', 0x3a302a, seed);
-  if (look === 'bone_picker') return new Flyer('vulture', 0xcfc6b4, seed, [3.4, 0.7, 0.3]);
+  if (look === 'vulture' || look === 'bone_picker') return new Vulture(look === 'bone_picker', seed);
   if (look === 'cave_bat' || look === 'ghost_bat') return new CaveBat(look === 'ghost_bat', seed);
   if (look === 'deep_crawler' || look === 'queensguard_crawler') return new DeepCrawler(look === 'queensguard_crawler', seed);
   if (CRAWLERS[look]) return new Crawler(CRAWLERS[look]!, seed);

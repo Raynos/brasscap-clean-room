@@ -1,4 +1,4 @@
-# Four beasts
+# Beasts of the mesa
 
 The first row of each comparison comes from the cast sheet. Below it are
 the old and new rigs at the same scale, including the rare on the right.
@@ -78,3 +78,18 @@ and uses 162,772 bytes. In the simulated fight all four were drawn for
 Mean update was 0.011 ms over 512 samples. Two swoops began. After the
 first wide frame the strip crops in on the first attacker from 0.27 to
 1.37 seconds. The white parry cue briefly covers much of this small foe.
+
+## Vulture
+
+Six primaries on each hand spread in the glide. The wrists fold for the
+swoop, feet reach past the breast and the wings flare on the way out.
+The Bone Picker has a heavier ruff, pale coverts and a red eye. The extra
+strip shows the rig landing and lifting off. Combat AI stays airborne.
+The wingtips still bunch together when seen edge on during the turn.
+
+The old mesh had 474 triangles. The new one has 3,110 / 1,876 / 362 and
+uses 260,664 bytes. Four appeared together for 78 simulated phone frames,
+peaking at eight draws, two per bird, and 17,476 submitted triangles.
+Mean body time was 0.023 ms over 512 samples. The fight strip follows one
+bird through 1.28 s of the swoop. In rig space the span closed from
+2.28 m to 1.34 m. Both sets of talons settled within 3 mm of the ground.
