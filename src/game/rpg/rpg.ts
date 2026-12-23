@@ -9,6 +9,7 @@
 
 import { speak, VOICE_CREDIT } from '../../story/voices';
 import { DialogueMotion } from '../../chars/dialogueMotion';
+import { MUSIC_CREDIT } from '../../audio/score';
 import '../../ui/rpg.css';
 import * as THREE from 'three';
 import { bus, type GameEvents } from '../../core/events';
@@ -176,6 +177,7 @@ export class Rpg implements System {
         else this.gestures.cue(line, partner, game.player.anim);
       },
       voiceCredit: VOICE_CREDIT,
+      musicCredit: MUSIC_CREDIT,
       quit: () => quitToTitle(g),
       unstuck: () => g.unstuck.press(),
       // (the chat is made once the people are; the panel only asks once it is open)
