@@ -18,7 +18,7 @@ import type { Body } from './body';
 import { WARN_LEAD, assignSlots, edgeWarn, type SlotCandidate } from './slots-logic';
 import { BlowClock, GLINT, HAZARD_TICK, Unseen, WARN, attackersFor, inSight, restFor } from './fair-logic';
 import { inHaven } from './haven-logic';
-import { wonGround } from './won-logic';
+import { BACK, FALLEN, counted, mayRise, readFallen, writeFallen, type Fallen } from './fallen-logic';
 import type { Attack, Hazard, PlayerSense } from './types';
 import { POIS } from '../../world/pois';
 import type { Rect } from '../../ui/spread-logic';
@@ -247,6 +247,8 @@ export class Mobs implements System, MobHost {
 
   // ================================================================ spawns
   addSpawns(defs: SpawnDef[]): void {
+    this.recalled = false;
+    this.byId = null;
     for (const s of defs) {
       if (!getEnemy(s.def)) {
         console.warn(`spawn ${s.id}: unknown enemy ${s.def}`);
@@ -273,15 +275,42 @@ export class Mobs implements System, MobHost {
     return m;
   }
 
-  /** Who stays down because a quest has counted them (won-logic.ts), looked up again when the log changes. */
-  private won = new Set<string>();
-  private wonAt = -1;
-  private wonNow(): ReadonlySet<string> {
-    const log = this.game.rpg?.quests;
-    if (!log || log.revision === this.wonAt) return this.won;
-    this.wonAt = log.revision;
-    const on = [...log.list('active'), ...log.list('ready')];
-    return (this.won = wonGround(on.flatMap((v) => { const def = log.def(v.id); return def ? [{ objectives: def.objectives, at: v.current }] : []; })));
+  /** Whom a quest keeps down, and whom one is short of (fallen-logic.ts), looked up again when the log or the dead change. */
+  private tally: { held: Set<string>; wanted: Set<string> } = { held: new Set(), wanted: new Set() };
+  private tallyAt = '';
+  private recount(): void {
+    const g = this.game;
+    const log = g.rpg?.quests;
+    const at = `${log?.revision ?? 0} ${this.fallen.size} ${this.fallenRev}`;
+    if (at === this.tallyAt) return;
+    this.tallyAt = at;
+    const on = log ? [...log.list('active'), ...log.list('ready')] : [];
+    const quests = on.flatMap((v) => {
+      const def = log!.def(v.id);
+      return def ? [{ objectives: def.objectives, at: v.current, count: g.state.save.quests[v.id]?.count ?? 0 }] : [];
+    });
+    this.tally = counted(quests, new Set(this.fallen.keys()), (id) => this.foeAt(id) !== null);
+    for (const id of this.tally.held) this.fallen.get(id)!.counted = true;
+    g.state.save.flags[FALLEN] = writeFallen(this.fallen);
+  }
+
+  /** Those who are down and will come back, by spawn: kept in the save. */
+  private fallen = new Map<string, Fallen>();
+  private fallenRev = 0;
+  private recalled = false;
+  /** Whoever was down when the game was saved is down still. */
+  private recall(): void {
+    this.recalled = true;
+    const was = readFallen(this.game.state.save.flags[FALLEN]);
+    for (const st of this.spawns) {
+      const f = was.get(st.s.id);
+      if (!f) continue;
+      if (st.mob) this.remove(st.mob);
+      st.mob = null;
+      st.nextAt = Infinity;
+      st.ever = true;
+      this.fallen.set(st.s.id, f);
+    }
   }
 
   private scan(): void {
@@ -289,7 +318,11 @@ export class Mobs implements System, MobHost {
     const p = g.player.pos;
     const now = g.time;
     const daily = g.rpg?.daily;
-    const won = this.wonNow();
+    if (!this.recalled) this.recall();
+    this.recount();
+    const { held, wanted } = this.tally;
+    const played = g.state.save.playSeconds;
+    const here = this.fallen.size ? g.rpg?.regions?.at(p) : undefined;
     for (const st of this.spawns) {
       const s = st.s;
       const y = s.y ?? p.y;
@@ -301,8 +334,12 @@ export class Mobs implements System, MobHost {
           st.mob = null;
         } else if (st.mob.dead) {
           if (st.nextAt < 0) {
-            const r = s.respawn ?? (st.mob.def.boss ? 0 : st.mob.def.elite ? 300 : 75);
-            st.nextAt = r > 0 ? now + r : Infinity;
+            const r = s.respawn ?? (st.mob.def.boss ? 0 : BACK.after);
+            st.nextAt = Infinity;
+            if (r > 0) {
+              this.fallen.set(s.id, { due: played + Math.max(r, BACK.after), counted: false });
+              this.fallenRev++;
+            }
           }
         } else if (!st.mob.aggro && (d > 105 || Math.abs(y - p.y) > 70)) {
           this.remove(st.mob);
@@ -314,8 +351,17 @@ export class Mobs implements System, MobHost {
       // a daily dungeon's boss and his own, put away for good by the story, stand again for today's run
       // (once a day: today's clear shuts it until the day turns)
       if (st.nextAt === Infinity && s.unlessFlag && daily?.reopens(s)) st.nextAt = 0;
-      // (killed on ground a quest has won: not back till it has been handed in, and then not at once)
-      if (st.nextAt > 0 && won.has(s.id)) st.nextAt = Math.max(st.nextAt, now + 60);
+      // one of the fallen (fallen-logic.ts): once its time is up and they are far off, it is there for the next visit
+      const f = this.fallen.get(s.id);
+      if (f) {
+        const after = Math.max(s.respawn ?? BACK.after, BACK.after);
+        const country = here === s.id.slice(0, s.id.indexOf('.'));
+        if (!mayRise({ held: held.has(s.id), wanted: wanted.has(s.id), counted: f.counted, since: played - f.due + after, after, far: d, sameCountry: country })) continue;
+        this.fallen.delete(s.id);
+        this.fallenRev++;
+        st.nextAt = 0;
+        st.away = true;
+      }
       if (!near || now < st.nextAt) continue;
       if (s.ifFlag && !g.state.getFlag(s.ifFlag)) continue;
       if (s.unlessFlag && g.state.getFlag(s.unlessFlag) && !daily?.reopens(s)) continue;
@@ -952,6 +998,8 @@ export class Mobs implements System, MobHost {
     // (nor does any camp take up a drifter who is in a scene: calmed for it, one outside the bank saw them again
     // through the door, and was calmed again, and the music came and went with it)
     if (m.spawnId && !m.def.boss && this.game.story?.director.scene) return true;
+    // (and nobody at all starts on a drifter who is talking to somebody)
+    if (!m.aggro && this.game.rpg?.talkPartner) return true;
     const h = this.hush;
     return !!h && !m.aggro && !!m.spawnId && Math.hypot(m.wpos.x - h.x, m.wpos.z - h.z) < h.r;
   }
