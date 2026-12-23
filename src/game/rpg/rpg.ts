@@ -37,6 +37,7 @@ import {
   markerLook,
   recordWorldScript,
   arriving,
+  hidePlaces,
   regionWarning,
   REGION_NAMES,
   RegionMap,
@@ -385,14 +386,14 @@ export class Rpg implements System {
     if (this.placeT <= 0) {
       this.placeT = 0.25;
       // (half the canyon goes by in the opening's dark: none of it is found from there)
-      if (!g.story?.opening.on) {
+      if (!this.placesHidden()) {
         if (this.canArrive()) this.checkDiscovery();
         this.checkRegion();
         this.readyTalk();
       }
     }
     // the places found on a walk are said in one line, once the walk has gone a few seconds without another
-    if (this.found.length) {
+    if (this.found.length && !this.placesHidden()) {
       this.foundT += dt;
       this.foundAge += dt;
       if (this.foundT > FOUND_QUIET || this.foundAge > FOUND_MAX) this.sayFound();
@@ -640,12 +641,18 @@ export class Rpg implements System {
     this.fadeEl.classList.toggle('on', on);
   }
 
+  private placesHidden(): boolean {
+    const g = this.game;
+    return hidePlaces(!!g.story?.opening.on, !!g.story?.director.scene, !!g.train?.scripted, this.quests.objectiveIndex('mq01') === 0);
+  }
+
   private canArrive(): boolean {
     const g = this.game;
     return arriving(g.player.grounded, !!g.horse?.mounted, !!g.train?.riding, !!g.rides?.lifts.some(l => l.riding));
   }
 
   private checkRegion(now = false): void {
+    if (this.placesHidden()) return;
     const id = this.regions.at(this.game.player.pos);
     const pos = this.game.player.pos;
     const firstLift = id === 'sorrow' && Math.hypot(pos.x - 264, pos.z - 206) < 70 &&
@@ -713,8 +720,18 @@ export class Rpg implements System {
     }
   }
 
+  private hidingPlaces = false;
+
   private uiUpdate(dt: number): void {
     const g = this.game;
+    const hidden = this.placesHidden();
+    if (hidden && !this.hidingPlaces) {
+      g.hud.dropBanners(b => !!b.soft && (isRegionCard(b) || POIS.some(p => p.name === b.title)));
+      g.hud.setRegion('');
+      this.pendingN = 0;
+      this.inTransit = true;
+    }
+    this.hidingPlaces = hidden;
     // whoever is asking goes on living while the world waits for the answer
     if (this.pausedByUs && this.talkWith) {
       this.npcs.keep(this.talkWith, dt);
