@@ -51,11 +51,11 @@ the upper canine tips are 7.62 m forward and 1.46 m high for the bite,
 body radius, height, attack times and hit areas.
 
 [Simulated views](thunder-simulated.jpg) show a staged bite warning in the
-game and a live eruption. Right on top of the courier the camera fades
-the body, so the horns get lost against the sky. The close model grew
-from 1,048 triangles to 11,880. Mid and far have 3,604 and 740. Storage
-is 612,184 bytes across all three. The simulated encounter peaked at
-23,760 triangles and two draws. Animation averaged 0.038 ms in 105 ticks.
+game and a live eruption. The seventh camera keeps the enemy solid.
+At point-blank range his back can fill the view and hide the courier.
+The close model grew from 1,048 triangles to 11,880 before the rope.
+With the rope, the simulated encounter peaked at 23,780 triangles and
+two draws. Animation averaged 0.040 ms in 105 ticks.
 
 [The yellow rope](thunder-rope.jpg) follows the knot behind the skull.
 Eight links carry the drag to the tip and lie along the ground in the
