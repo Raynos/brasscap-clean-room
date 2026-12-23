@@ -128,9 +128,10 @@ export class MareSeat {
       for (const side of sides) {
         const arm = side > 0 ? B.armL : B.armR;
         const palm = anim.reinPalm(side > 0);
-        aim.set(side * 0.042, 0.325 + anim.post * 0.5 - anim.forward * 0.04, 0.315 + anim.reinGive + anim.forward * 0.1);
+        aim.set(side * (courier ? .076 : .042), .325 + anim.post * .5 - anim.forward * .04, .315 + anim.reinGive + anim.forward * .1);
         aim.applyMatrix4(seat.matrixWorld);
-        foot.setFromEuler(euler.set(-1.25, -side * 0.33, 0, 'YXZ')).premultiply(orientation);
+        // The thumb runs along hand +Z. Stand it up and leave daylight between the fists.
+        foot.setFromEuler(euler.set(courier ? -1.49 : -1.25, -side * .33, 0, 'YXZ')).premultiply(orientation);
         aim.sub(ball.copy(palm.position).applyQuaternion(foot));
         elbow.set(side * 0.54, -0.83, -0.32);
         solveLimb(bones[B.chest], bones[arm], bones[arm + 1], bones[arm + 2], aim, elbow, foot, anim.reinHold);
