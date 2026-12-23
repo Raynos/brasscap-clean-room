@@ -87,9 +87,12 @@ function queenMaterial(wet = uniform(0), flow = uniform(0), height = uniform(0),
   const shine = lip.mul(smoothstep(0.1, 0.82, band.add(fresnel))).mul(cloud.g.add(0.08));
   // The hollow of her mouth takes an eighth of the light and none of a blow's flash: a dark throat, and her teeth against it.
   const hollow = float(1).sub(smoothstep(0.006, 0.009, gloss.sub(inside).abs()));
-  m.colorNode = m.colorNode!.mul(grain).mul(fleck.b.mul(0.42).add(0.77)).add(worn.mul(0.12)).mul(float(1).sub(hollow.mul(0.88))).mul(vec4(damp.mul(silver), 1));
+  // Direct sun still lights the iris after its glow dies. Darken the
+  // glass as well, without changing the material's alpha.
+  const glass = float(1).sub(eye.mul(float(1).sub(light)).mul(0.98));
+  m.colorNode = m.colorNode!.mul(grain).mul(fleck.b.mul(0.42).add(0.77)).add(worn.mul(0.12)).mul(float(1).sub(hollow.mul(0.88))).mul(vec4(damp.mul(silver).mul(glass), 1));
   m.emissiveNode = vec3(m.emissiveNode as T.Node<'vec3'>)
-    .mul(float(1).sub(hollow.mul(0.94)))
+    .mul(float(1).sub(hollow.mul(0.94))).mul(glass)
     .add(sheen.mul(worn.mul(1.2).add(0.74)).mul(float(1).sub(eye)))
     .mul(damp)
     .add(vec3(0.69, 0.91, 1.17).mul(film).mul(runs.mul(0.87).add(glint.mul(1.6)).add(shine)))
