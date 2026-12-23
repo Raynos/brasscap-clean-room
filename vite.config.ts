@@ -1,8 +1,9 @@
 import { defineConfig } from 'vite';
+import { rapierAsset } from './tools/rapier-asset.ts';
 import { checkFiles } from './tools/check-files.ts';
 
 export default defineConfig({
-  plugins: [{
+  plugins: [rapierAsset(), {
     name: 'check-manifest-files',
     apply: 'build',
     configResolved(config) { checkFiles(config.publicDir); },

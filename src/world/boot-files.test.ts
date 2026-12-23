@@ -1,7 +1,8 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { gzipSync } from 'node:zlib';
+import { readFileSync } from 'node:fs';
 import { createFarland, type FarManifest } from './farland';
-import { farSizes, groundSizes, loadGround } from './world-files';
+import { farFile, farSizes, groundSizes, loadGround } from './world-files';
 import type { TerrainManifest } from './terrain';
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
@@ -28,6 +29,36 @@ it('uses the other copy for every single missing or truncated ground file', asyn
     expect(get, name).toHaveBeenCalledTimes(8);
     for (const [file, n] of Object.entries(ground)) expect(new Uint8Array(buffers[file]!)).toEqual(new Uint8Array(n).fill(n));
   }
+});
+
+it.each([true, false])('defers country only for the train opening (%s)', async opening => {
+  const get = vi.fn(async (url: string) => new Response(new Uint8Array(readFileSync('public' + url))));
+  vi.stubGlobal('fetch', get);
+  const result = await loadGround(true, opening);
+  const countryRequested = () => get.mock.calls.some(([url]) => url.endsWith('/country.bin.gz.bin'));
+  expect(countryRequested()).toBe(!opening);
+  if (opening) {
+    expect(result.chunks.length).toBe(result.manifest.stream!.first.length);
+    const rest = await result.remainder!();
+    expect(rest.length + result.chunks.length).toEqual(result.manifest.chunks.length);
+  } else {
+    expect(result.remainder).toBeUndefined();
+    expect(result.chunks).toEqual(result.manifest.chunks);
+  }
+  expect(countryRequested()).toBe(true);
+  for (const [name, data] of Object.entries(result.buffers)) expect(readFileSync('public/world/' + name).equals(new Uint8Array(data)), name).toBe(true);
+});
+
+it('takes the packed horizon first and can still read an old bake', async () => {
+  const map = new Uint8Array([31, 4, 25, 8]);
+  const get = vi.fn(async (url: string) => new Response(url.endsWith('.gz.bin') ? new Uint8Array(gzipSync(map)) : map));
+  vi.stubGlobal('fetch', get);
+  expect(new Uint8Array(await farFile('far.map.bin', 4))).toEqual(map);
+  expect(get).toHaveBeenCalledTimes(1);
+  expect(get.mock.calls[0]![0]).toMatch(/far\.map\.bin\.gz\.bin$/);
+  get.mockResolvedValueOnce(new Response(null, { status: 404 }));
+  expect(new Uint8Array(await farFile('far.map.bin', 4))).toEqual(map);
+  expect(get).toHaveBeenCalledTimes(3);
 });
 
 it('omits missing or truncated distant scenery without requesting a second manifest', async () => {

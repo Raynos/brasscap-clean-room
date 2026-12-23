@@ -38,7 +38,7 @@ export function rockDigest(chunks: readonly StampRock[]): string {
 }
 
 /** The stamp of the world `physics` holds now, its rock and its height map. */
-export function brasscapStamp(physics: Physics, heightAt: (x: number, z: number) => number, salt = STAMP_SALT): string {
+export function brasscapStamp(physics: Physics, heightAt: (x: number, z: number) => number, salt = STAMP_SALT, rock = rockDigest(physics.terrainChunks)): string {
   // the streamed rock is hashed from the bake; people move; neither is a static collider of the world
   const skip = (c: StampCollider) => {
     const h = (c as unknown as { handle: number }).handle;
@@ -46,7 +46,7 @@ export function brasscapStamp(physics: Physics, heightAt: (x: number, z: number)
   };
   return worldStamp(physics.world as unknown as StampWorld, {
     skip,
-    salt: `${salt}:rock:${rockDigest(physics.terrainChunks)}`,
+    salt: `${salt}:rock:${rock}`,
     fields: [{ minX: -APRON, maxX: ZONE + APRON, minZ: -APRON, maxZ: ZONE + APRON, n: 128, sample: heightAt }],
   });
 }

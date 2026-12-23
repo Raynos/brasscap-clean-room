@@ -6,11 +6,11 @@
 import * as THREE from 'three/webgpu';
 import {
   Fn, abs, attribute, cameraPosition, clamp, dot, float, floor, length, log, max, mix, modelViewProjection, mrt, normalFlat, normalWorldGeometry, normalize,
-  positionWorld, sign, sin, smoothstep, step, texture, varying, vec2, vec3, vec4, cameraViewMatrix,
+  positionWorld, sign, sin, smoothstep, step, texture, uniform, varying, vec2, vec3, vec4, cameraViewMatrix,
 } from 'three/tsl';
 import { FAR_C, MAP } from '../world/far';
 import { strataTexture } from '../world/terrain';
-import { N, air, cloudShade, fall, fogAmount, horizon, srgb, veiledNormal } from './air';
+import { N, air, cloudShade, fall, fogAmount, horizon, skyCol, srgb, veiledNormal } from './air';
 import { openLight } from './light';
 import { surface } from './mat';
 
@@ -50,6 +50,9 @@ const plainColour = (wp: any, m: any, away: any) => {
   return sand;
 };
 
+export const horizonFade = uniform(1);
+const arrive = (col: any) => mix(skyCol(normalize(positionWorld.sub(cameraPosition))), col, horizonFade);
+
 /** The haze over a far thing. By the horizon the plain is the sky's own colour, so the world has no edge. */
 const hazed = (col: any, away: any, plain: boolean) => {
   const f = fogAmount(positionWorld, cameraPosition);
@@ -74,7 +77,7 @@ export function farPlainNode(map: THREE.Texture): THREE.Material {
     // (told apart by asking the level plain's own share of it: more than that is a bank turned to the sun)
     const nl = max(t.r.mul(0.5), air.sunDir.y);
     const lit = alb.mul(openLight(vec3(0, 1, 0), nl.mul(cloudShade(wp)), t.r.mul(0.5).div(nl), 1));
-    return vec4(hazed(lit, away, true), 1);
+    return vec4(arrive(hazed(lit, away, true)), 1);
   })();
   m.vertexNode = Fn(() => {
     const p = modelViewProjection;
@@ -116,7 +119,7 @@ export function farRockNode(map: THREE.Texture): THREE.Material {
     alb.assign(mix(alb, vec3(0.05, 0.22, 0.22), step(vBed, -1.5)));
     const nl = max(dot(n, air.sunDir), 0);
     const lit = alb.mul(openLight(n, nl.mul(cloudShade(wp)), vAtt.y, vAtt.x));
-    return vec4(hazed(lit, away, false), 1);
+    return vec4(arrive(hazed(lit, away, false)), 1);
   })();
   if (surface.targets) m.mrtNode = mrt({ normal: veiledNormal(normalFlat) });
   return m;
