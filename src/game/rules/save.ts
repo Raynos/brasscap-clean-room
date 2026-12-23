@@ -429,6 +429,18 @@ export class Autosave {
     this.timer = setTimeout(() => this.flush(), wait);
   }
 
+  /** A page may close only after a persistent save. Leave play open on failure. */
+  saveNow(): string | null {
+    if (this.opts.storage instanceof MemoryStorage) return 'Progress lives only in this tab. Reloading will lose it.';
+    if (this.flush(true)) return null;
+    try {
+      if (this.stale) return 'Another tab saved first. Reload to use that save.';
+    } catch {
+      // Storage itself is unavailable.
+    }
+    return 'Could not save. Check browser storage and try again.';
+  }
+
   /** Write now (if anything is pending, or `force`). */
   flush(force = false): boolean {
     if (this.timer === null && !force) return false;
