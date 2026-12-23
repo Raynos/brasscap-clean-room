@@ -4,7 +4,7 @@
 import { mixCol, shade, type Col, type MeshBuilder } from '../../chars/build';
 import { hash1 } from '../../core/noise';
 import { IRON_DARK, baulk, pane, quad, slab, wire, type V3 } from '../props/joinery';
-import { WOOD } from '../props/town';
+import { WOOD, made } from '../props/town';
 import { cup, papers, put, turned } from './furniture';
 
 const PAPER: Col = 0xe0d2ae;
@@ -632,6 +632,372 @@ export function bushel(m: MeshBuilder, x: number, y: number, z: number, s = 1, f
   for (let i = 0; i < (full ? 15 : 0); i++) {
     const [r, t, v] = i < 9 ? [0.15, (i / 9) * 6.283, 0.225] : i < 14 ? [0.078, ((i - 9) / 5) * 6.283 + 0.4, 0.262] : [0, 0, 0.296];
     apple(m, Math.sin(t) * r, v, Math.cos(t) * r, i + x, 1, [hash1(i) * 0.7, i * 1.3, 0.4 * hash1(i * 3)]);
+  }
+  m.pop();
+}
+
+// ------------------------------------------------------------------ what a camp is strewn with
+
+type Tint = [number, number, number];
+/** What to multiply a piece of the colour `was` by for it to come out `col`. */
+const toned = (col: Col, was: Col): Tint => {
+  const [a, b] = [shade(col, 1), shade(was, 1)] as const;
+  return [0, 1, 2].map((i) => Math.min(1.7, Math.max(0.3, a[i]! / b[i]!))) as Tint;
+};
+const BURLAP: Col = 0xb8a57c;
+
+/** A full sack: stood up on its foot, or thrown down along the frame's x. False when the pieces are not here. */
+export function sackOf(m: MeshBuilder, x: number, y: number, z: number, yaw: number, col: Col = BURLAP, s = 1, lying = false): boolean {
+  const k = hash1(x * 7.3 + z * 5.1 + y * 3);
+  m.push().translate(x, y, z).rotate(0, yaw + (k - 0.5) * 0.3, 0);
+  if (lying) m.translate(0.36 * s, 0.155 * s, 0).rotate((k - 0.5) * 0.7, 0, Math.PI / 2);
+  const ok = made(m, 'sack', 0, 0, 0, lying ? 0 : k * 3, lying ? [0.92 * s, 1.08 * s, 1.36 * s] : [1.2 * s, 0.84 * s, 1.3 * s], toned(col, BURLAP));
+  m.pop();
+  return ok;
+}
+
+/** A bed on the ground, its head at -z: a canvas under, a blanket with its bands pushed half back, a bundle strapped up for the head. */
+export function groundBed(m: MeshBuilder, x: number, y: number, z: number, yaw: number, col: Col, band: Col, seed: number): void {
+  const r = (k: number): number => hash1(seed * 9.7 + k * 4.3);
+  m.push().translate(x, y, z).rotate(0, yaw, 0);
+  // the canvas: its edge turned up here and there
+  const canvas: Col = 0x9a8a68;
+  sheet(m, -0.42, 0.42, -1.02, 0.98, 4, 5, (u, v) => {
+    const e = Math.max(Math.abs(u - 0.5), Math.abs(v - 0.5)) > 0.49 ? 1 : 0;
+    return [0.03 * e * (r(Math.round(v * 8)) - 0.5), 0.014 + e * (0.012 + 0.03 * r(Math.round(u * 6) + Math.round(v * 8) * 7)) * (r(Math.round(v * 8) + 30) - 0.25), 0.04 * e * (r(Math.round(u * 6) + 60) - 0.5)];
+  }, () => canvas);
+  const side = r(1) < 0.5 ? 1 : -1;
+  const back = -0.5 + 0.35 * r(2);
+  sheet(m, -0.37, 0.37, back, 0.94, 6, 10, (u, v) => {
+    const s = side > 0 ? u : 1 - u;
+    const edge = u < 0.01 || u > 0.99 ? 1 : 0;
+    // one corner thrown back, long folds from the shoulder to the foot
+    const thrown = Math.max(0, 1 - v * 3.2) * s;
+    return [side * -0.2 * thrown, edge ? 0.014 : 0.045 + 0.028 * Math.sin(u * 9 + v * 5 + seed) * Math.sin(v * 7 + seed * 2) + 0.06 * thrown + (v < 0.09 ? 0.03 : 0), 0.18 * thrown + (v > 0.99 ? 0.03 * Math.sin(u * 8 + seed) : 0)];
+  }, (u, v) => (Math.abs(v - 0.2) < 0.05 || Math.abs(v - 0.84) < 0.05 ? band : col));
+  // the bundle: a coat rolled in a blanket, two straps
+  m.push().translate(-0.34, 0.135, -0.8).rotate(0, (r(5) - 0.5) * 0.3, -Math.PI / 2);
+  turned(m, [[0.03, 0, shade(col, 0.5)], [0.06, 0.012, shade(col, 0.9)], [0.085, 0.004, shade(col, 0.5)], [0.118, 0.014], [0.13, 0.06], [0.122, 0.17, shade(col, 0.8)], [0.134, 0.34], [0.122, 0.5, shade(col, 0.8)], [0.13, 0.62], [0.118, 0.665], [0.085, 0.676, shade(col, 0.5)], [0.05, 0.668, shade(col, 0.9)]], 9, shade(col, 0.86), 0);
+  for (const v of [0.17, 0.5]) turned(m, [[0.126, v - 0.022, LEATHER], [0.134, v - 0.02], [0.134, v + 0.02], [0.126, v + 0.022]], 9, LEATHER, 0.25, false, 0);
+  for (const v of [0.17, 0.5]) slab(m, 0.1, v, 0.1, 0.03, 0.05, 0.03, BRASS, 'xXyYZ', 0.6);
+  m.pop();
+  m.pop();
+}
+
+/** A log to sit on, along x, sunk a little: bark in long plates, its ends sawn, the top polished by breeches. */
+export function sitLog(m: MeshBuilder, x: number, z: number, yaw: number, len: number, r: number, bark: Col, cut: Col, y = 0): void {
+  m.push().translate(x, y + r * 0.8, z).rotate(0, yaw, 0);
+  const seed = x * 3.1 + z * 1.7;
+  const [n, k] = [10, 4];
+  const at = (i: number, j: number): V3 => {
+    const a = (i / n) * 6.283;
+    const taper = 1 - 0.08 * (j / k) + 0.035 * Math.sin(j * 2.3 + seed);
+    const q = r * taper * (1 + 0.075 * (hash1((i % n) * 5.3 + seed) - 0.5) * 2 + 0.03 * Math.sin(j * 3 + (i % n)));
+    return [-len / 2 + (len * j) / k, Math.cos(a) * q * (Math.cos(a) > 0.8 ? 0.95 : 1), Math.sin(a) * q];
+  };
+  const tone = (i: number, j: number): Col => {
+    const a = ((i % n) / n) * 6.283;
+    const worn = Math.max(0, Math.cos(a) - 0.72) * 2.6 * (1 - Math.abs(j / k - 0.5));
+    return shade(mixCol(bark, cut, Math.min(0.5, worn)), 0.78 + 0.4 * hash1((i % n) * 3.1 + seed));
+  };
+  for (let j = 0; j < k; j++) for (let i = 0; i < n; i++) quad(m, at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1), tone(i, j), tone(i, j), tone(i, j + 1), tone(i, j + 1));
+  // each end: the bark's thickness, then the rings
+  for (const j of [0, k]) for (const [q0, q1, c] of [[1, 0.88, shade(bark, 0.7)], [0.88, 0.5, cut], [0.5, 0.42, shade(cut, 0.72)], [0.42, 0, shade(cut, 1.08)]] as const) for (let i = 0; i < n; i++) {
+    const ring = (q: number, e: number): V3 => {
+      const p = at(e, j);
+      return [p[0], p[1] * q, p[2] * q];
+    };
+    const [a, b, d, e] = [ring(q0, i), ring(q0, i + 1), ring(q1, i + 1), ring(q1, i)];
+    if (j) quad(m, a, b, d, e, c);
+    else quad(m, b, a, e, d, c);
+  }
+  m.pop();
+}
+
+/** The Tin Hand's cloth, hung by its head from (x, y, z), facing +z: it bellies in the draught, its foot is in rags, the hand is a hand's print. */
+export function handCloth(m: MeshBuilder, x: number, y: number, z: number, w: number, h: number, cloth: Col, ink: Col, seed: number): void {
+  const r = (k: number): number => hash1(seed * 8.3 + k * 2.9);
+  const belly = (u: number, v: number): number => 0.05 * h * v * Math.sin(u * 7 + seed) * (0.4 + v) + 0.035 * Math.sin(v * 5 + u * 3 + seed * 2);
+  const P = (u: number, v: number, o = 0): V3 => [x + (u - 0.5) * w * (1 - 0.05 * Math.sin(v * 3)), y - v * h, z + belly(u, v) + o];
+  const [nu, nv] = [9, 9];
+  for (const back of [false, true]) for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
+    const foot = (e: number): number => (j === nv - 1 ? 0.82 + 0.3 * r(e * 3 + 1) : (j + 1) / nv);
+    const [a, b, c, d] = [P(i / nu, foot(i)), P((i + 1) / nu, foot(i + 0.7)), P((i + 1) / nu, j / nv), P(i / nu, j / nv)];
+    const t = (u: number, v: number): Col => shade(mixCol(cloth, 0x6a4a34, 0.35 * v * v), (back ? 0.7 : 1) * (0.9 + 0.22 * Math.cos(u * 7 + seed)));
+    if (back) quad(m, b, a, d, c, t((i + 1) / nu, (j + 1) / nv), t(i / nu, (j + 1) / nv), t(i / nu, j / nv), t((i + 1) / nu, j / nv));
+    else quad(m, a, b, c, d, t(i / nu, (j + 1) / nv), t((i + 1) / nu, (j + 1) / nv), t((i + 1) / nu, j / nv), t(i / nu, j / nv));
+  }
+  // the print: palm, four fingers, a thumb; each a strip that follows the cloth
+  const k = Math.min(w, h * 0.62);
+  const strip = (x0: number, y0: number, x1: number, y1: number, a: number, b: number): void => {
+    const n = 4;
+    const L = Math.hypot(x1 - x0, y1 - y0);
+    const [nx, ny] = [-(y1 - y0) / L, (x1 - x0) / L];
+    const at = (t: number, s: number): V3 => {
+      const q = (a + (b - a) * t) * (t > 0.95 || t < 0.05 ? 0.62 : 1) * s;
+      const [px, py] = [(x0 + (x1 - x0) * t + nx * q) * k, (y0 + (y1 - y0) * t + ny * q) * k];
+      return P(0.5 + px / w, 0.56 - py / h, 0.007);
+    };
+    for (let i = 0; i < n; i++) quad(m, at(i / n, 1), at(i / n, -1), at((i + 1) / n, -1), at((i + 1) / n, 1), shade(ink, 0.9 + 0.3 * r(i + x0 * 9)));
+  };
+  strip(0, -0.2, 0, 0.14, 0.15, 0.19);
+  for (const [fx, top, lean] of [[-0.135, 0.42, -0.05], [-0.045, 0.5, -0.015], [0.045, 0.48, 0.02], [0.132, 0.38, 0.06]] as const) strip(fx, 0.15, fx + lean, top, 0.041, 0.034);
+  strip(0.13, -0.06, 0.32, 0.14, 0.05, 0.036);
+}
+
+/** The sawn end of a log, on the plane z = 0 and facing +z: bark, pale sapwood, rings going darker to the heart, and the checks it opened as it dried. */
+export function endGrain(m: MeshBuilder, r: number, seed: number, col: Col = 0xb8905c, n = 9, bark: Col = shade(col, 0.45)): void {
+  const turn = hash1(seed) * 6.283;
+  const [ox, oy] = [(hash1(seed + 1.7) - 0.5) * 0.24 * r, (hash1(seed + 2.9) - 0.5) * 0.24 * r];
+  const k = 0.82 + 0.3 * hash1(seed + 4.1);
+  const at = (t: number, i: number): V3 => {
+    const a = (i / n) * 6.283;
+    return [ox * (1 - t) + Math.cos(a) * r * t, oy * (1 - t) + Math.sin(a) * r * t, 0.001];
+  };
+  const bands: [number, Col][] = [[1, bark], [0.9, shade(col, 1.12 * k)], [0.74, shade(col, 0.98 * k)], [0.7, shade(col, 0.74 * k)], [0.48, shade(col, 0.94 * k)], [0.44, shade(col, 0.7 * k)], [0.14, shade(col, 0.6 * k)]];
+  for (let b = 0; b + 1 < bands.length; b++) {
+    const [[t0, c0], [t1, c1]] = [bands[b]!, bands[b + 1]!];
+    for (let i = 0; i < n; i++) quad(m, at(t0, i), at(t0, i + 1), at(t1, i + 1), at(t1, i), c0, c0, c1, c1);
+  }
+  m.poly(Array.from({ length: n }, (_, i) => at(0.14, i)), shade(col, 0.55 * k), 0);
+  for (let i = 0; i < 2 + (hash1(seed + 5.3) > 0.5 ? 1 : 0); i++) {
+    const a = turn + i * (2.1 + hash1(seed + i) * 0.9);
+    const [f, w] = [0.6 + 0.3 * hash1(seed + i * 3.3), 0.035 * r + 0.002];
+    const [c, s] = [Math.cos(a), Math.sin(a)];
+    m.poly([[ox, oy, 0.003], [c * r * f + s * w, s * r * f - c * w, 0.003], [c * r * (f + 0.05), s * r * (f + 0.05), 0.003], [c * r * f - s * w, s * r * f + c * w, 0.003]], shade(col, 0.24), 0);
+  }
+}
+
+/** A stick of cordwood lying along z, its middle at (x, y, z): most of them split, the bark still on their backs, ends sawn. */
+export function stick(m: MeshBuilder, x: number, y: number, z: number, len: number, r: number, bark: Col, seed: number): void {
+  const split = hash1(seed * 1.3) > 0.32;
+  const wood = shade(mixCol(0xc09a62, 0x9a8a70, hash1(seed * 2.1)), 0.84 + 0.26 * hash1(seed * 3.7));
+  const turn = hash1(seed * 4.9) * 6.283;
+  m.push().translate(x, y, z).rotate(0, 0, turn);
+  if (!split) {
+    for (const s of [-1, 1]) {
+      m.push().translate(0, 0, (s * len) / 2).rotate(0, s > 0 ? 0 : Math.PI, 0);
+      endGrain(m, r * 0.9, seed, wood, 8, shade(bark, 0.7));
+      m.pop();
+    }
+    m.rod([0, 0, -len / 2], [0, 0, len / 2], r * 0.9, r * 0.9, 8, bark, 0);
+  } else {
+    // a quarter or a half of a round: the bark's arc, and the two clean faces the wedge left
+    const arc = 1.5 + 1.2 * hash1(seed * 5.9);
+    const n = 4;
+    const R = r * 1.5;
+    const back = R * (0.62 - 0.1 * arc);
+    const rim = Array.from({ length: n + 1 }, (_, i): [number, number] => [Math.sin((i / n - 0.5) * arc) * R, Math.cos((i / n - 0.5) * arc) * R - back - R * 0.12]);
+    const heart: [number, number] = [0, -back];
+    const [z0, z1] = [-len / 2, len / 2];
+    for (let i = 0; i < n; i++) {
+      const [p, q] = [rim[i]!, rim[i + 1]!];
+      quad(m, [p[0], p[1], z1], [q[0], q[1], z1], [q[0], q[1], z0], [p[0], p[1], z0], bark, shade(bark, 0.86), shade(bark, 0.86), bark);
+    }
+    for (const [p, q] of [[rim[n]!, heart], [heart, rim[0]!]] as const) quad(m, [p[0], p[1], z1], [q[0], q[1], z1], [q[0], q[1], z0], [p[0], p[1], z0], shade(wood, 1.05), shade(wood, 0.8), shade(wood, 0.8), shade(wood, 1.05));
+    for (const s of [-1, 1]) {
+      const zz = (s * len) / 2;
+      for (let i = 0; i < n; i++) {
+        const [p, q] = s > 0 ? [rim[i + 1]!, rim[i]!] : [rim[i]!, rim[i + 1]!];
+        const mix = (v: [number, number], t: number): V3 => [heart[0] + (v[0] - heart[0]) * t, heart[1] + (v[1] - heart[1]) * t, zz];
+        // (bark's edge, sapwood, a dark ring, the heart's wedge)
+        quad(m, mix(p, 1), mix(q, 1), mix(q, 0.9), mix(p, 0.9), shade(bark, 0.6), shade(bark, 0.6), shade(wood, 1.1), shade(wood, 1.1));
+        quad(m, mix(p, 0.9), mix(q, 0.9), mix(q, 0.6), mix(p, 0.6), shade(wood, 1.1), shade(wood, 1.1), shade(wood, 0.78), shade(wood, 0.78));
+        m.poly([mix(p, 0.6), mix(q, 0.6), mix(p, 0)], shade(wood, 0.92), 0);
+      }
+    }
+  }
+  m.pop();
+}
+
+// ------------------------------------------------------------------ by the line
+// (the camps stand along the opening ride, where a made piece must bring its near shape in the first download, props/
+// ride-detail.ts: these three are drawn here instead, so that they cost the ride nothing)
+
+/** A bottle standing on (x, y, z), or on its side there, with what is left of its label. */
+export function bottle(m: MeshBuilder, x: number, y: number, z: number, glass: Col, seed: number, over = false): void {
+  const s = 0.86 + 0.22 * hash1(seed * 1.9);
+  m.push().translate(x, y, z).rotate(0, hash1(seed * 3.7) * 6.28, 0).scale(s);
+  if (over) m.translate(0, 0.046, 0).rotate(0, 0, -Math.PI / 2);
+  const [dk, hi] = [shade(glass, 0.62), shade(glass, 1.35)];
+  const label = hash1(seed * 5.1) > 0.35;
+  turned(m, [[0.045, 0, dk], [0.046, 0.185, hi], [0.036, 0.215, glass], [0.016, 0.245, dk], [0.015, 0.3, glass], [0.021, 0.305, hi]], 6, glass, 0.85);
+  if (label) turned(m, [[0.0475, 0.06, 0xb8a67c], [0.0475, 0.15, 0xcdbd92]], 6, 0xc4b288, 0, false, 0);
+  m.pop();
+}
+
+/** A powder keg standing on the origin: staves, four hoops, and the red band that says what is in it. */
+export function powderKeg(m: MeshBuilder, seed: number, col: Col = 0x4a3a30): void {
+  const n = 12;
+  const prof: [number, number][] = [[0.2, 0], [0.258, 0.2], [0.258, 0.36], [0.2, 0.56]];
+  const P = (i: number, [r, y]: [number, number], out = 0): V3 => [Math.cos((i / n) * 6.283) * (r + out), y, Math.sin((i / n) * 6.283) * (r + out)];
+  for (let i = 0; i < n; i++) {
+    const c = shade(col, 0.74 + 0.5 * hash1(seed + i * 3.1));
+    for (let k = 0; k + 1 < prof.length; k++) {
+      const [a, b, e, d] = [P(i + 0.96, prof[k]!), P(i, prof[k]!), P(i, prof[k + 1]!), P(i + 0.96, prof[k + 1]!)];
+      quad(m, a, b, e, d, shade(c, k ? 1 : 0.6), shade(c, k ? 0.86 : 0.5), shade(c, 0.86), c, 0.08);
+    }
+  }
+  // the head, sunk behind the chime
+  m.poly(Array.from({ length: n }, (_, i): V3 => P(n - i, [0.19, 0.535])), shade(col, 1.12), 0);
+  for (let i = 0; i < n; i++) quad(m, P(i, [0.186, 0.535]), P(i + 1, [0.186, 0.535]), P(i + 1, [0.2, 0.56]), P(i, [0.2, 0.56]), shade(col, 0.5), shade(col, 0.5), shade(col, 0.9), shade(col, 0.9));
+  turned(m, [[0.026, 0.536], [0.024, 0.55], [0, 0.55]], 6, shade(col, 1.6), 0);
+  for (const [y0, y1, r0, r1, c, g] of [[0.03, 0.07, 0.215, 0.227, IRON_DARK, 0.45], [0.135, 0.17, 0.246, 0.256, IRON_DARK, 0.45], [0.235, 0.325, 0.264, 0.264, 0xa8322a, 0.1], [0.39, 0.425, 0.256, 0.246, IRON_DARK, 0.45], [0.49, 0.53, 0.227, 0.215, IRON_DARK, 0.45]] as const)
+    turned(m, [[r0, y0], [r1, y1]], n, c, g);
+}
+
+/** A tied sack slumped on (x, y, z): full below, its corners out, the neck gathered over the cord. */
+export function tiedSack(m: MeshBuilder, x: number, y: number, z: number, col: Col, s = 1): void {
+  const seed = x * 7.3 + z * 5.1;
+  const r = (k: number): number => hash1(seed + k * 3.7);
+  m.push().translate(x, y, z).rotate(0, r(1) * 6.28, 0).scale(s);
+  const lean: [number, number] = [(r(2) - 0.5) * 0.14, (r(3) - 0.5) * 0.14];
+  // height, girth, and how square it sits there
+  const rings: [number, number, number, number][] = [[0, 0.235, 0.6, 0.62], [0.05, 0.285, 0.5, 0.8], [0.18, 0.295, 0.3, 1], [0.32, 0.25, 0.16, 1.06], [0.41, 0.16, 0.05, 1.02], [0.46, 0.052, 0, 0.6], [0.54, 0.125, 0, 1.12]];
+  const n = 10;
+  const P = (i: number, k: number): V3 => {
+    const [h, g, sq] = rings[k]!;
+    const a = (i / n) * 6.283;
+    const [c, q] = [Math.cos(a), Math.sin(a)];
+    const corner = 1 + sq * 0.42 * Math.abs(Math.sin(2 * a)) ** 1.5;
+    const fold = 1 + (k > 2 ? 0.13 : 0.045) * (((i * 7 + k) % 3) - 1) + 0.07 * (hash1(seed + (i % n) * 2.3 + k * 9.1) - 0.5);
+    const t = h / 0.54;
+    return [c * g * 1.12 * corner * fold + lean[0] * t * t, h + (k > 1 && k < 5 ? 0.03 * (r((i % n) + 40) - 0.5) : 0) + (k === 6 ? 0.05 * (r((i % n) + 60) - 0.5) : 0), q * g * 0.86 * corner * fold + lean[1] * t * t];
+  };
+  for (let k = 0; k + 1 < rings.length; k++)
+    for (let i = 0; i < n; i++) {
+      const [lo, hi] = [rings[k]![3], rings[k + 1]![3]];
+      const c = shade(col, 0.92 + 0.13 * (((i * 7 + k) % 3) - 1) * (k > 1 ? 1 : 0.5));
+      quad(m, P(i + 1, k), P(i, k), P(i, k + 1), P(i + 1, k + 1), shade(c, lo), shade(c, lo), shade(c, hi), shade(c, hi));
+      if (k === rings.length - 2) quad(m, P(i, k), P(i + 1, k), P(i + 1, k + 1), P(i, k + 1), shade(c, 0.4), shade(c, 0.4), shade(c, 0.6), shade(c, 0.6));
+    }
+  m.pop();
+}
+
+/** A rope coiled flat about (x, y, z) (`up`: hung on edge, against the plane z): turns that do not quite lie on each other, three wraps to hold them, the end let hang. */
+export function ropeCoil(m: MeshBuilder, x: number, y: number, z: number, r: number, up: boolean, col: Col): void {
+  const seed = x * 5.3 + z * 3.1 + y;
+  const h = (k: number): number => hash1(seed + k * 2.7);
+  m.push().translate(x, y, z);
+  if (up) m.rotate(Math.PI / 2, 0, 0).rotate(0, h(0) * 0.5 - 0.25, 0);
+  const [turns, n, w] = [4, 12, 0.0145];
+  const P = (i: number): V3 => {
+    const k = i / n;
+    const a = k * 6.283;
+    // (hung, it falls into a long loop; laid, it is round)
+    const sag = up ? 1.16 + 0.1 * Math.sin(a) : 1;
+    const rr = r * (0.97 - 0.05 * (Math.floor(k * 1.0) % 3) + 0.035 * Math.sin(a * 0.8 + k * 2.1 + seed));
+    return [Math.cos(a) * rr * (up ? 0.74 + 0.09 * Math.sin(a) : 1), 0.013 + 0.017 * Math.floor(k * 0.999) * (0.75 + 0.25 * Math.sin(a * 1.3 + seed)), Math.sin(a) * rr * sag];
+  };
+  // (three sides to it, their corners shared turn to turn; the lay of the strands is the light and the dark)
+  const R = (i: number, k: number): V3 => {
+    const [p, a, t] = [P(i), (i / n) * 6.283, k * 2.094 + 0.5];
+    return [p[0] + Math.cos(a) * Math.cos(t) * w, p[1] + Math.sin(t) * w, p[2] + Math.sin(a) * Math.cos(t) * w];
+  };
+  for (let i = 0; i < turns * n; i++) {
+    const c = shade(col, (i % 2 ? 0.84 : 1.08) * (0.9 + 0.16 * h(Math.floor(i / n) + 20)));
+    for (let k = 0; k < 3; k++) quad(m, R(i, k), R(i, k + 1), R(i + 1, k + 1), R(i + 1, k), shade(c, k === 2 ? 0.6 : 1), shade(c, k === 1 ? 0.6 : 1), shade(c, k === 1 ? 0.6 : 1), shade(c, k === 2 ? 0.6 : 1));
+  }
+  // the wraps, at the head of it, and the end
+  const top = -Math.PI / 2;
+  for (let k = 0; k < 3; k++) {
+    const a = top + (k - 1) * (0.03 / r);
+    const half = 0.0135 / r;
+    const at = (q: number, y: number, s: number): V3 => [Math.cos(a + s * half) * q * (up ? 0.72 : 1), y, Math.sin(a + s * half) * q * (up ? 1.04 : 1)];
+    const [i0, i1, lo, hi] = [r * 0.8, r * 1.06, -0.006, 0.088];
+    const loop: [number, number][] = [[i0, lo], [i1, lo], [i1, hi], [i0, hi]];
+    for (let j = 0; j < 4; j++) {
+      const [p, q] = [loop[j]!, loop[(j + 1) % 4]!];
+      quad(m, at(p[0], p[1], 1), at(p[0], p[1], -1), at(q[0], q[1], -1), at(q[0], q[1], 1), shade(col, k % 2 ? 0.7 : 0.94));
+    }
+  }
+  // (hung, it falls from the wraps down past the coil's own side)
+  const e0: V3 = up ? [r * 0.14, 0.088, -r * 0.96] : [r * 0.1, 0.02, -r * 0.84];
+  const e1: V3 = up ? [r * 0.5, 0.1, -r * 0.1] : [r * 0.5, 0.014, -r * 0.3];
+  const e2: V3 = up ? [r * (0.42 + 0.2 * h(9)), 0.085, r * (1.25 + 0.4 * h(10))] : [r * 0.2, 0.014, r * 0.25];
+  m.rod(e0, e1, w, w, 3, shade(col, 0.95), 0);
+  m.rod(e1, e2, w, w * 0.9, 3, shade(col, 1.05), 0);
+  m.rod(e2, [e2[0], e2[1], e2[2] + 0.045], w * 1.5, w * 2.1, 5, shade(col, 1.2), 0);
+  m.pop();
+}
+
+/** Rope wound round a post about (x, y, z), turn on turn over `h`, its end tucked under and sticking out. */
+export function ropeWrap(m: MeshBuilder, x: number, y: number, z: number, r: number, h: number, col: Col): void {
+  const n = Math.max(2, Math.min(3, Math.round(h / 0.034)));
+  const t = h / n;
+  const prof: [number, number, Col][] = [[r * 0.82, -h / 2, shade(col, 0.4)]];
+  for (let i = 0; i < n; i++) {
+    const y0 = -h / 2 + i * t;
+    const k = 0.84 + 0.3 * hash1(x * 3 + z * 7 + y + i);
+    prof.push([r + t * 0.1, y0 + t * 0.5, shade(col, k * 1.1)], [r - t * 0.24, y0 + t, shade(col, 0.42)]);
+  }
+  m.push().translate(x, y, z).rotate(0.05, hash1(x + z * 3) * 6.28, 0.06);
+  turned(m, prof, 6, col, 0, false, 0);
+  m.poly([[r * 0.8, h * 0.12, r * 0.5], [r + 0.05, h * 0.05 - 0.05, r * 0.6 + 0.04], [r + 0.055, h * 0.05 - 0.028, r * 0.6 + 0.03], [r * 0.8, h * 0.12 + 0.024, r * 0.5]], shade(col, 1.05), 0, 0, true);
+  m.pop();
+}
+
+/** A blanket folded in four on y: its bands run across it, the folds rounded toward +z. */
+export function foldedBlanket(m: MeshBuilder, x: number, y: number, z: number, w: number, d: number, bands: readonly Col[], seed: number): void {
+  const T = 0.052;
+  const r = (k: number): number => hash1(seed * 7.1 + k * 3.3);
+  m.push().translate(x + (r(0) - 0.5) * 0.03, y, z + (r(1) - 0.5) * 0.03).rotate(0, (r(2) - 0.5) * 0.12, 0);
+  // widths of the stripes, broad in the ground's colour and narrow in the others
+  const parts = bands.map((c, i) => ({ c, w: i % 2 ? 0.45 : 1.25 }));
+  const sum = parts.reduce((q, p) => q + p.w, 0);
+  let x0 = -w / 2;
+  for (const [j, p] of parts.entries()) {
+    const x1 = x0 + (w * p.w) / sum;
+    for (let k = 0; k < 2; k++) {
+      const [lo, hi] = [k * T * 0.5, (k + 1) * T * 0.5];
+      const mid = (lo + hi) / 2;
+      const bulge = d / 2 + 0.012 + 0.006 * r(k + 5);
+      quad(m, [x0, lo, d / 2], [x1, lo, d / 2], [x1, mid, bulge], [x0, mid, bulge], shade(p.c, 0.45), shade(p.c, 0.45), shade(p.c, 0.98), shade(p.c, 0.98));
+      quad(m, [x0, mid, bulge], [x1, mid, bulge], [x1, hi, d / 2], [x0, hi, d / 2], shade(p.c, 0.98), shade(p.c, 0.98), shade(p.c, 0.74), shade(p.c, 0.74));
+    }
+    const dip = T - 0.006 * Math.sin((j + 0.5) * 1.3 + seed);
+    quad(m, [x0, T, d / 2], [x1, T, d / 2], [x1, dip, 0], [x0, dip, 0], shade(p.c, 0.9), shade(p.c, 0.9), p.c, p.c);
+    quad(m, [x0, dip, 0], [x1, dip, 0], [x1, T, -d / 2], [x0, T, -d / 2], p.c, p.c, shade(p.c, 0.94), shade(p.c, 0.94));
+    quad(m, [x1, 0, -d / 2], [x0, 0, -d / 2], [x0, T, -d / 2], [x1, T, -d / 2], shade(p.c, 0.6), shade(p.c, 0.6), shade(p.c, 0.85), shade(p.c, 0.85));
+    x0 = x1;
+  }
+  for (const s of [-1, 1]) for (let k = 0; k < 2; k++) {
+    const c = shade(s < 0 ? bands[0]! : bands[bands.length - 1]!, k ? 0.86 : 0.62);
+    const [lo, hi, X] = [k * T * 0.5 + 0.003, (k + 1) * T * 0.5, (s * w) / 2];
+    quad(m, [X, lo, s * d / 2], [X, lo, (-s * d) / 2], [X, hi, (-s * d) / 2], [X, hi, s * d / 2], shade(c, 0.6), shade(c, 0.6), c, c);
+  }
+  m.pop();
+}
+
+/** A pair of spurs laid in an open box on red cloth, the lid leant behind. */
+export function spurBox(m: MeshBuilder, x: number, y: number, z: number): void {
+  const col: Col = 0x5a3222;
+  m.push().translate(x, y, z).rotate(0, 0.14, 0);
+  slab(m, 0, 0.014, 0, 0.36, 0.028, 0.26, col, 'xXyYzZ', 0.2);
+  for (const s of [-1, 1]) {
+    slab(m, s * 0.173, 0.06, 0, 0.014, 0.075, 0.26, shade(col, 1.12), 'xXYzZ', 0.2);
+    slab(m, 0, 0.06, s * 0.123, 0.332, 0.075, 0.014, shade(col, 1.2), 'YzZ', 0.2);
+  }
+  slab(m, 0, 0.032, 0, 0.33, 0.01, 0.23, 0x8a2a24, 'Y');
+  m.push().translate(0, 0.095, -0.125).rotate(-0.32, 0, 0);
+  slab(m, 0, 0.13, 0, 0.36, 0.26, 0.016, shade(col, 0.95), 'xXyYzZ', 0.25);
+  slab(m, 0, 0.13, 0.009, 0.31, 0.21, 0.004, 0x7a241e, 'Z');
+  m.pop();
+  const steel: Col = 0xb4b8bc;
+  for (const s of [-1, 1]) {
+    m.push().translate(s * 0.075, 0.05, 0.015).rotate(0, s * 0.4, 0);
+    const heel: V3[] = Array.from({ length: 7 }, (_, i): V3 => {
+      const a = (i / 6) * Math.PI;
+      return [Math.cos(a) * 0.043, 0, -Math.sin(a) * 0.05 + 0.055];
+    });
+    for (let i = 0; i < 6; i++) m.rod(heel[i]!, heel[i + 1]!, 0.0055, 0.0055, 5, steel, 0.85);
+    m.rod([0, 0, 0.005], [0, 0.012, -0.045], 0.0055, 0.004, 5, steel, 0.85);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * 6.283;
+      m.poly([[0.002, 0.014, -0.05], [0.002, 0.014 + Math.sin(a - 0.24) * 0.011, -0.05 + Math.cos(a - 0.24) * 0.011], [0.002, 0.014 + Math.sin(a) * 0.026, -0.05 + Math.cos(a) * 0.026], [0.002, 0.014 + Math.sin(a + 0.24) * 0.011, -0.05 + Math.cos(a + 0.24) * 0.011]], BRASS, 0.8, 0, true);
+    }
+    for (const e of [0, 6]) m.blob(heel[e]![0], 0.002, heel[e]![2], 0.011, 0.011, 0.011, 6, 3, BRASS, 0.8);
+    m.pop();
   }
   m.pop();
 }

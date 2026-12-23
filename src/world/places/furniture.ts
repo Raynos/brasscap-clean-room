@@ -778,10 +778,16 @@ export function bars(m: MeshBuilder, a: number, b: number, h: number, straps: re
 }
 
 /** A cot: an iron frame, a straw tick in ticking, a grey blanket thrown back. */
-export function cot(m: MeshBuilder): void {
+export function cot(m: MeshBuilder, bed?: () => void): void {
   for (const x of [-0.92, 0.92]) for (const z of [-0.34, 0.34]) wire(m, [x, 0, z], [x, x < 0 ? 0.82 : 0.6, z], 0.016, 0x34302e, 0.4);
   for (const [x, y] of [[-0.92, 0.8], [-0.92, 0.6], [0.92, 0.58]] as const) wire(m, [x, y, -0.34], [x, y, 0.34], 0.014, 0x34302e, 0.4);
   slab(m, 0, 0.36, 0, 1.84, 0.05, 0.7, 0x3a3432, 'xXyzZ', 0.3);
+  if (bed) {
+    m.push().translate(0, 0.385, 0);
+    bed();
+    m.pop();
+    return;
+  }
   for (let i = 0; i < 9; i++) {
     const z0 = -0.34 + (i * 0.68) / 9;
     quad(m, [-0.9, 0.5, z0 + 0.0756], [0.9, 0.49, z0 + 0.0756], [0.9, 0.49, z0], [-0.9, 0.5, z0], i % 2 ? 0x5a6478 : 0xb0a68c);
@@ -902,6 +908,68 @@ export function wallMap(m: MeshBuilder, x: number, y: number, w = 1.2, h = 0.85)
   m.pop();
 }
 
+/** A hat, crown up: the brim curled at its sides, a band, the crown pinched in front. */
+export function hat(m: MeshBuilder, col: Col, k = 0): void {
+  const n = 14;
+  const ring = (rx: number, rz: number, y: number, curl: number, pinch = 0): V3[] => Array.from({ length: n + 1 }, (_, i): V3 => {
+    const a = (i / n) * 6.283;
+    const side = Math.sin(a) ** 2;
+    return [Math.sin(a) * rx * (1 - pinch * Math.max(0, Math.cos(a))), y + curl * side - pinch * 0.05 * Math.max(0, Math.cos(a)), Math.cos(a) * rz];
+  });
+  const rows = [ring(0.156, 0.185, -0.004, 0.05 + 0.02 * k), ring(0.125, 0.145, 0.0, 0.016), ring(0.084, 0.102, 0.012, 0), ring(0.085, 0.102, 0.036, 0), ring(0.078, 0.092, 0.1, 0, 0.3), ring(0.056, 0.07, 0.124, 0.008, 0.45)];
+  const tone = [1.12, 0.92, 0.8, 0.42, 1.04, 1.16];
+  for (let r = 0; r < rows.length - 1; r++) for (let i = 0; i < n; i++) {
+    const [p, q] = [rows[r]!, rows[r + 1]!];
+    const [c, e] = [r === 2 ? shade(col, 0.4) : shade(col, tone[r]!), shade(col, r === 2 ? 0.4 : tone[r + 1]!)];
+    quad(m, p[i]!, p[i + 1]!, q[i + 1]!, q[i]!, c, c, e, e);
+    if (r < 2) quad(m, p[i + 1]!, p[i]!, q[i]!, q[i + 1]!, shade(col, 0.6), shade(col, 0.6), shade(col, 0.5), shade(col, 0.5));
+  }
+  // the crown's crease, and the sweat band seen from under
+  const top = rows[5]!;
+  for (let i = 0; i < n; i++) m.tri(...([top[i]!, top[i + 1]!, [0, 0.098, -0.005] as V3].map((p, j) => m.vert(p[0], p[1], p[2], shade(col, j < 2 ? 1.1 : 0.72), 0)) as [number, number, number]));
+  for (let i = 0; i < n; i++) quad(m, rows[2]![i + 1]!, rows[2]![i]!, [0, 0.09, 0], [0, 0.09, 0], shade(col, 0.42));
+}
+
+/** A coat on a peg by its collar, facing +z, its top at y 0: the weight of the cloth in long folds, the sleeves hanging empty. */
+export function coat(m: MeshBuilder, col: Col, seed: number, len = 0.94): void {
+  const r = (k: number): number => hash1(seed * 7.7 + k * 3.3);
+  const n = 14;
+  const rows = [[0, 0.055, 0.035], [-0.05, 0.1, 0.06], [-0.13, 0.155, 0.085], [-0.36, 0.15, 0.1], [-0.66, 0.18, 0.115], [-len, 0.215, 0.125]] as const;
+  const at = (k: number, i: number): V3 => {
+    const [y, w, d] = rows[k]!;
+    const a = -Math.PI / 2 + (i / n) * Math.PI;
+    const deep = k / (rows.length - 1);
+    const f = 1 + deep * 0.24 * Math.sin(i * 2.05 + seed) + deep * 0.1 * (r(i) - 0.5);
+    return [Math.sin(a) * w * (1 + 0.05 * deep * (r(i + 20) - 0.5)), y - (k === rows.length - 1 ? 0.03 * r(i + 40) : 0), 0.012 + Math.cos(a) * d * f];
+  };
+  const tone = (k: number, i: number): Col => shade(col, (0.8 + 0.3 * Math.sin(i * 2.05 + seed) * (k / 5)) * (1.1 - 0.05 * k) * (i === 0 || i === n ? 0.7 : 1));
+  for (let k = 0; k < rows.length - 1; k++) for (let i = 0; i < n; i++) quad(m, at(k + 1, i), at(k + 1, i + 1), at(k, i + 1), at(k, i), tone(k + 1, i), tone(k + 1, i + 1), tone(k, i + 1), tone(k, i));
+  // the opening down its front, buttons, the collar turned over
+  const mid = n / 2;
+  for (let k = 1; k < rows.length - 1; k++) {
+    const [p, q] = [at(k, mid), at(k + 1, mid)];
+    quad(m, [q[0] - 0.004, q[1], q[2] + 0.004], [q[0] + 0.005, q[1], q[2] + 0.004], [p[0] + 0.005, p[1], p[2] + 0.004], [p[0] - 0.004, p[1], p[2] + 0.004], shade(col, 0.34));
+  }
+  for (const y of [-0.2, -0.32, -0.44, -0.56]) slab(m, 0.024, y, 0.104 + (-y - 0.2) * 0.05, 0.016, 0.016, 0.012, 0x9a8a62, 'xXyYZ', 0.5);
+  for (const s of [-1, 1]) {
+    const lapel: V3[] = [[s * 0.004, -0.26, 0.112], [s * 0.075, -0.13, 0.092], [s * 0.062, 0.005, 0.05], [s * 0.012, -0.02, 0.062]];
+    if (s < 0) lapel.reverse();
+    quad(m, lapel[0]!, lapel[1]!, lapel[2]!, lapel[3]!, shade(col, 1.24), shade(col, 1.12), shade(col, 1.3), shade(col, 1.2));
+    // a sleeve: five-sided, its elbow out, the cuff open
+    const line = [[0.135, -0.09, 0.055, 0.05], [0.185, -0.3, 0.065, 0.047], [0.2, -0.46, 0.085, 0.043], [0.188 + 0.02 * r(s + 5), -0.66, 0.11, 0.045]] as const;
+    const sl = (k: number, i: number): V3 => {
+      const [x, y, z, q] = line[k]!;
+      const a = (i / 6) * 6.283;
+      return [s * x + Math.sin(a) * q, y + 0.018 * Math.cos(a), z + Math.cos(a) * q * 0.8];
+    };
+    for (let k = 0; k < 3; k++) for (let i = 0; i < 6; i++) {
+      const c = shade(col, (0.76 + 0.3 * Math.max(0, Math.cos((i / 6) * 6.283))) * (k === 1 ? 1.08 : 1));
+      quad(m, sl(k + 1, i), sl(k + 1, i + 1), sl(k, i + 1), sl(k, i), shade(c, 0.94), shade(c, 0.94), c, c);
+    }
+    for (let i = 0; i < 6; i++) quad(m, sl(3, i + 1), sl(3, i), [s * 0.19, -0.64, 0.11], [s * 0.19, -0.64, 0.11], shade(col, 0.3));
+  }
+}
+
 /** Pegs along a board, with what was hung on them. */
 export function pegs(m: MeshBuilder, x: number, y: number, n: number, seed: number): void {
   m.push().translate(x, y, 0);
@@ -912,18 +980,13 @@ export function pegs(m: MeshBuilder, x: number, y: number, n: number, seed: numb
     wire(m, [px, 0, 0.02], [px, 0.03, 0.11], 0.012, WOOD.raw);
     const k = hash1(seed * 13 + i * 5);
     if (k < 0.4) {
-      // a hat
       m.push().translate(px, -0.02, 0.1).rotate(1.2, 0, (k - 0.2) * 0.8);
-      turned(m, [[0.17, 0], [0.16, 0.015], [0.088, 0.02], [0.082, 0.1], [0.05, 0.12]], 10, [0x6a4a30, 0x2a2422, 0x8a7450][i % 3]!);
+      hat(m, [0x6a4a30, 0x2a2422, 0x8a7450][i % 3]!, k);
       m.pop();
     } else if (k < 0.8) {
-      // a coat, hanging from its collar
-      const c = [0x5a4632, 0x34343c, 0x6a3020][i % 3]!;
-      const p = (sx: number, yy: number, z: number): V3 => [px + sx, yy, z];
-      quad(m, p(-0.16, -0.86, 0.05), p(0, -0.88, 0.12), p(0, 0.0, 0.1), p(-0.07, -0.03, 0.05), shade(c, 0.7), shade(c, 0.8), c, shade(c, 0.86));
-      quad(m, p(0, -0.88, 0.12), p(0.16, -0.85, 0.05), p(0.07, -0.03, 0.05), p(0, 0.0, 0.1), shade(c, 1.0), shade(c, 0.86), c, shade(c, 1.1));
-      quad(m, p(-0.21, -0.6, 0.06), p(-0.12, -0.62, 0.1), p(-0.05, -0.05, 0.085), p(-0.1, -0.08, 0.05), shade(c, 0.6), shade(c, 0.9), c, c);
-      quad(m, p(0.12, -0.61, 0.1), p(0.21, -0.6, 0.06), p(0.1, -0.08, 0.05), p(0.05, -0.05, 0.085), shade(c, 0.9), shade(c, 0.6), c, c);
+      m.push().translate(px, 0, 0);
+      coat(m, [0x5a4632, 0x34343c, 0x6a3020][i % 3]!, k * 9);
+      m.pop();
     }
   }
   m.pop();
