@@ -228,15 +228,19 @@ describe('Bess, left half beaten', () => {
     expect(w.step(of(45, 1, false))).toBe(0.4);
     expect(w.phase).toBe(2);
     expect(w.step(of(130, 1, false))).toBe(0.4);
-    expect(KEEPS).toBeGreaterThan(120);
+    expect(KEEPS).toBeGreaterThan(300);
   });
-  it('has mended if they stay away, or die', () => {
+  it('is no better for having killed them', () => {
+    const w = new Wounds();
+    w.step(of(300, 0.4, true));
+    expect(w.step(of(301, 0.4, true, true))).toBeNull();
+    expect(w.step(of(310, 1, false))).toBe(0.4);
+    expect(w.phase).toBe(2);
+  });
+  it('has mended if they stay away', () => {
     const w = new Wounds();
     w.step(of(30, 0.4, true));
     expect(w.step(of(31 + KEEPS, 0.4, false))).toBe(1);
     expect(w.step(of(32 + KEEPS, 1, false))).toBeNull();
-    w.step(of(300, 0.4, true));
-    w.step(of(301, 0.4, true, true));
-    expect(w.step(of(302, 1, false))).toBeNull();
   });
 });

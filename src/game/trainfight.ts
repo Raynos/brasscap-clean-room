@@ -147,21 +147,17 @@ export function bessShielded(q: CrewQuest): boolean {
   return q.state === 'active' && q.objective >= 0 && q.objective < q.bessAt;
 }
 
-/** Seconds Bess stays as hurt as she was left: the train has been round (about 100 s) and past whoever fell off it. */
-export const KEEPS = 150;
+/** Seconds Bess stays as hurt as she was left: time to walk to the Halt from anywhere on the line, where the train waits. */
+export const KEEPS = 600;
 
-/** What was done to her is not undone by a fall: only by dying, or by staying away. */
+/** What was done to her is not undone by a fall or a death: only by staying away. */
 export class Wounds {
   private left = 1;
   private at = -Infinity;
   phase = 1;
   /** Her share of health and what stage she is at, now. Returns the share she should have if that is not it. */
   step(o: { now: number; frac: number; phase: number; aggro: boolean; dead: boolean }): number | null {
-    if (o.dead) {
-      this.left = 1;
-      this.phase = 1;
-      return null;
-    }
+    if (o.dead) return null;
     if (o.aggro) {
       this.left = o.frac;
       this.phase = o.phase;

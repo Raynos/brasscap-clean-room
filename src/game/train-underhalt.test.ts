@@ -47,7 +47,7 @@ async function load(save: SaveData) {
   const interact = new Interactions();
   const noop = () => {};
   const g = {
-    state, physics: ph, player: pl, time: 0, mobs: { list: [] },
+    state, physics: ph, player: pl, time: 0, mobs: { list: [], spawn: () => null },
     terrain: { heightAt: () => UNDERHALT_Y },
     gfx: { scene, camera: new THREE.PerspectiveCamera() },
     world: { rail: { spans: [], portals: [], kindAt: () => 'tunnel' } },
@@ -252,4 +252,52 @@ it.each([['with everybody, by Sam, at the end of the coach', 2, 1.2], ['into the
   for (let i = 0; i < 90 && !(tr.riding && pl.grounded); i++) tick(1 / 30, true);
   expect(tr.riding).toBe(coach);
   expect(tr.toLocal(coach, pl.pos, new THREE.Vector3()).y).toBeCloseTo(floor, 0);
+});
+
+// Quest 8: off the train in the middle of the fight with Bess, nobody stands at the Halt and watches it go by.
+const HALT = poi('brasscap_halt')!;
+const haltAt = nearestTrackS(HALT.x, HALT.z) + 45;
+/** Seconds until the train stands still, or 200. */
+function untilStill(r: Awaited<ReturnType<typeof load>>): number {
+  let t = 0;
+  for (; t < 200 && r.tr.speed > 0; t += 1 / 30) r.tick();
+  return t;
+}
+
+it.each(['falls', 'dies'] as const)('comes round and waits at the Halt for whoever %s in the fight with Bess', async (how) => {
+  const r = await load(saveAt(3, 'mq08'));
+  const { tr, pl, tick, state, fight } = r;
+  const told: string[] = [];
+  bus.on('toast', (t) => told.push(t.text));
+  r.board();
+  for (let i = 0; i < 60; i++) tick();
+  tr.jump(haltAt + 300);
+  tick();
+  expect(tr.riding).not.toBeNull();
+  if (how === 'dies') state.damage(state.maxHp, 'boss_bess');
+  pl.teleport(HALT.x - 4, UNDERHALT_Y, HALT.z, 0, false);
+  if (how === 'dies') {
+    state.revive();
+    bus.emit('player:respawned', { pos: pl.pos });
+  }
+  tick();
+  expect(fight.aboard).toBe(false);
+  expect(told.some((t) => t.includes('waits at the Halt'))).toBe(how === 'falls');
+  // (from the tunnel, not from a lap of the canyon)
+  expect(untilStill(r)).toBeLessThan(35);
+  expect(tr.s).toBeCloseTo(haltAt, 3);
+  for (let i = 0; i < 900; i++) tick();
+  expect(tr.s).toBeCloseTo(haltAt, 3);
+  r.board();
+  for (let i = 0; i < 60; i++) tick();
+  expect(tr.speed).toBeGreaterThan(0);
+});
+
+it('is coming to the Halt when a save in the fight with Bess is loaded, and goes on once she is dealt with', async () => {
+  const r = await load(saveAt(3, 'mq08'));
+  expect(untilStill(r)).toBeLessThan(35);
+  expect(r.tr.s).toBeCloseTo(haltAt, 3);
+  r.state.save.quests.mq08 = { state: 'done', objective: 0, count: 0 };
+  for (let i = 0; i < 60; i++) r.tick();
+  expect(r.tr.speed).toBeGreaterThan(0);
 });
