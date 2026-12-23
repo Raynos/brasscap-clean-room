@@ -7,8 +7,30 @@ import { loadPacksFromDisk, packFile } from '../props/packs.node';
 import { shapeOf } from '../props/packs';
 import { buildPerdition, GALLOWS } from './perdition';
 
-describe('Perdition pier', () => {
+describe('Perdition', () => {
   beforeAll(loadPacksFromDisk);
+  it('keeps five broken places in the keyboard', () => {
+    const piano = new THREE.Mesh(shapeOf('broken_upright', 0)!, new THREE.MeshBasicMaterial());
+    const ray = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0));
+    const broken: number[] = [];
+    for (let i = 0; i < 52; i++) {
+      ray.ray.origin.set((i - 25.5) * 0.0246, 1, 0.395);
+      const [top] = ray.intersectObject(piano);
+      if (top.point.y < 0.75) broken.push(i);
+    }
+    expect(broken).toEqual([7, 12, 13, 39, 45]);
+  });
+  it.each([0, 1, 2])('keeps the well open and its street face solid at level %i', (i) => {
+    const well = new THREE.Mesh(shapeOf('dry_well', i)!, new THREE.MeshBasicMaterial());
+    const down = new THREE.Raycaster(new THREE.Vector3(0.4, 1.2, 0.13), new THREE.Vector3(0, -1, 0));
+    expect(down.intersectObject(well)[0].point.y).toBeCloseTo(0.035, 2);
+    for (let k = 0; k < 16; k++) {
+      const a = (k + 0.24) * Math.PI / 8;
+      const inward = new THREE.Vector3(-Math.cos(a), 0, -Math.sin(a));
+      const ray = new THREE.Raycaster(inward.clone().multiplyScalar(-2).setY(0.48), inward);
+      expect(ray.intersectObject(well)[0].distance).toBeLessThan(1.21);
+    }
+  });
   it('puts the frame on the two posts, with thirteen rises from the street', () => {
     const steps: number[] = [];
     const d = new Dresser(

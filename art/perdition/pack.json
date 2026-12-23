@@ -19,6 +19,46 @@
         55
       ],
       "far": 260
+    },
+    "dry_well": {
+      "why": "The well in the street, on the original circular post.",
+      "size": [
+        2.11,
+        2.41,
+        2.01
+      ],
+      "max": [
+        1500,
+        250,
+        110
+      ]
+    },
+    "broken_upright": {
+      "why": "The Last Drop has a piano with five missing keys and a broken case.",
+      "size": [
+        1.52,
+        1.27,
+        0.74
+      ],
+      "max": [
+        1000,
+        200,
+        80
+      ]
+    },
+    "dead_sash": {
+      "why": "Splintered windows boarded up in the chapel, the assay office and the shacks.",
+      "size": [
+        1.38,
+        1.48,
+        0.22
+      ],
+      "max": [
+        1000,
+        200,
+        80
+      ],
+      "hangs": true
     }
   }
 }
