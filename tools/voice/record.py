@@ -108,7 +108,8 @@ def jobs(kind, rnd="1", *who):
 ONES = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
 TENS = "zero ten twenty thirty forty fifty sixty seventy eighty ninety".split()
 # the same sounds, spelled another way by the listener
-SAME = {"wyrm": "worm", "wyrms": "worms", "spoor": "spore", "reata": "riata", "riatta": "riata", "matteo": "mateo", "wen": "when", "crowe": "crow", "seto": "sato", "alright": "all right", "practicing": "practising", "pharaoh": "faro", "scattergun": "scatter gun", "longrope": "long rope", "lampposts": "lamp posts", "grey": "gray", "ok": "okay"}
+SAME = {"wyrm": "worm", "wyrms": "worms", "spoor": "spore", "reata": "riata", "riatta": "riata", "matteo": "mateo", "wen": "when", "crowe": "crow", "seto": "sato", "alright": "all right", "practicing": "practising", "pharaoh": "faro", "scattergun": "scatter gun", "longrope": "long rope", "lampposts": "lamp posts", "grey": "gray", "ok": "okay",
+        "li": "lee", "bored": "board", "past": "pass", "mahob": "ma hobb", "mahab": "ma hobb", "mahop": "ma hobb"}
 
 
 def words(n):
@@ -177,7 +178,8 @@ def abrupt(path):
     return bool(e[-3:].max() > 0.18 * e.max())
 
 
-def check(kind):
+def check(kind, heard=None):
+    # check vox heard: choose among the takes listened to already, and wake no model
     home, picks, seen = {}, {}, {}
     cache = OUT / f"{kind}-heard.json"
     if cache.exists():
@@ -189,6 +191,8 @@ def check(kind):
         for wav in sorted(OUT.glob(f"{kind}-*/{l['file']}__t*.wav")):
             key = f"{wav.parent.name}/{wav.name}"
             if key not in seen:
+                if heard:
+                    continue
                 f0, secs = pitch(wav)
                 seen[key] = {"heard": hear(wav), "f0": round(f0), "secs": round(secs, 2)}
             s = seen[key]
@@ -196,7 +200,7 @@ def check(kind):
             ratio = s["f0"] / base if base else 0
             pace = len(want) / max(0.1, s["secs"])
             hi = 2.3 if LOUD.search(l["mood"]) else 1.4
-            ok = wrong == 0 and 0.7 <= ratio <= hi and (len(want) < 4 or 1.3 <= pace <= (5 if l["id"] in ROOM else 4.6)) and s["secs"] <= ROOM.get(l["id"], 99) and not abrupt(wav)
+            ok = wrong == 0 and 0.7 <= ratio <= hi and s["secs"] >= 0.3 and (len(want) < 4 or 1.3 <= pace <= (5 if l["id"] in ROOM else 4.6)) and s["secs"] <= ROOM.get(l["id"], 99) and not abrupt(wav)
             score = (not ok, wrong, abs(ratio - (1.3 if hi > 2 else 1)) + abs(pace - 2.7) * 0.1)
             if best is None or score < best[0]:
                 best = (score, {"take": key, "ok": ok, "wrong": wrong, "ratio": round(ratio, 2), "pace": round(pace, 1), "secs": s["secs"], "heard": s["heard"]})
