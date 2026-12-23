@@ -38,7 +38,9 @@ import { recap } from './recap';
 import { HOME_BY_THE_RIM, SAID_AT, startWalk, stepWalk, type Walk } from './walk';
 import { Hat, HAT_LIES, under } from './props/hat';
 import { makeSet } from './sets';
+import { inNave } from './sets/deacon';
 import { hatLies } from './sets/dollar';
+import { onLanding } from './sets/hobb';
 import type { SceneSet } from './sets/set';
 
 const _v = new THREE.Vector3();
@@ -97,6 +99,9 @@ const ASIDE = 0.32;
 const AMOS_BOTTLES = 10;
 /** The dollar has changed hands: 1 to you, -1 to Amos. Once. */
 const BET = 'bet:amos';
+
+/** Lines a boss would open the fight with, and the scene that has said them. */
+const SAID: Readonly<Record<string, string>> = { '8.10': 'bess', '12.32': 'crowe' };
 
 export class Story implements System, Stage {
   readonly page: StoryPage;
@@ -166,7 +171,10 @@ export class Story implements System, Stage {
       this.later(0.8, () => this.bark(won ? '2.20' : '2.21'));
     });
     bus.on('script', ({ key, value }) => {
-      if (key === 'say') for (const id of scriptIds(String(value)) ?? []) this.bark(id);
+      if (key === 'say') {
+        // (what a scene has said already is not said again when the fight begins)
+        for (const id of scriptIds(String(value)) ?? []) if (!(SAID[id] && this.seen(SAID[id]!))) this.bark(id);
+      }
       // (a warning: whoever is talking is talked over)
       else if (key === 'shout') {
         this.barks.length = 0;
@@ -393,7 +401,7 @@ export class Story implements System, Stage {
     this.held = on;
     g.state.sceneHeld = on;
     input.take('scene', on);
-    this.page.held(on && !this.fading);
+    this.page.held(on && !this.fading, this.director.scene?.yields);
     if (!changed) return;
     if (on) {
       if (g.horse?.mounted) g.horse.dismount();
@@ -488,6 +496,8 @@ export class Story implements System, Stage {
     const g = this.g;
     const pl = g.player;
     if (this.set?.act(e)) return;
+    // who this is, as the picture has room for it
+    if (e.startsWith('name:')) return this.page.card(e.slice(5));
     switch (e) {
       case 'whistle':
         return this.signal(this.mark('train', new THREE.Vector3())!);
@@ -615,6 +625,8 @@ export class Story implements System, Stage {
 
   /** Before anybody has looked where the drifter is standing: they may be about to stand somewhere else. */
   pre(): void {
+    // Before combat reads the input snapshot, so the blow also lands in play.
+    if (this.director.scene?.yields && input.sceneStrike) this.director.strike();
     if (this.booted) return;
     this.booted = true;
     this.boot();
@@ -750,7 +762,13 @@ export class Story implements System, Stage {
     // up the wall, the first time
     const drop = g.rides.lift('long_drop');
     if (drop && !this.director.scene && !this.seen('lift') && this.step('mq01') === 2 && drop.riding && drop.at < 0 && drop.target === 1) this.play('lift');
+    // through the great door of the mission, and there he is
+    if (!this.director.scene && !this.seen('deacon') && (this.step('mq05') === 4 || this.step('mq05') === 5) && inNave(g.player.pos) && g.mobs.list.some((m) => m.def.id === 'boss_deacon' && !m.dead)) return void this.play('deacon');
+    // off the last ladder, and there is Ma
+    if (!this.director.scene && !this.seen('hobb') && this.step('mq09') === 3 && onLanding(g.player.pos) && g.mobs.list.some((m) => m.def.id === 'boss_ma_hobb' && !m.dead)) return void this.play('hobb');
     const loco = g.train.riding;
+    // over the coal, and there she is at the fire
+    if (loco && !this.director.scene && !this.seen('bess') && this.step('mq08') === 3 && g.train.vehicles.indexOf(loco) === 1 && g.player.grounded && g.mobs.list.some((m) => m.def.id === 'boss_bess' && !m.dead)) return void this.play('bess');
     if (loco && this.step('mq08') === 2 && g.train.vehicles.indexOf(loco) <= 1) bus.emit('script', { key: 'train:engine' });
 
     // The hunt owns the stop and the kill. The Count must wait for the

@@ -98,6 +98,42 @@ const STANDS = {
       await playing(g, 'dollar');
     },
   },
+  deacon: {
+    title: '5  The Deacon (quest 5, yields)',
+    query: 'new&opening=none&poi=mission',
+    // (awake, he comes for you)
+    settle: 1.5,
+    async setup(g) {
+      quest(g, 'mq05', 5);
+      g.player.teleport(88.4, 336.2, 219.2, Math.PI / 2);
+      g.cam.yaw = Math.PI / 2;
+      await playing(g, 'deacon');
+    },
+  },
+  bess: {
+    title: '8  Boiler Bess (quest 8, yields)',
+    query: 'new&opening=none',
+    settle: 1.5,
+    async setup(g) {
+      quest(g, 'mq08', 3);
+      const tender = g.train.vehicles[1];
+      const v = g.player.pos.clone();
+      g.train.toWorld(tender, v.set(0, 2.8, -2.4), v);
+      g.player.teleport(v.x, v.y, v.z, tender.node.rotation.y);
+      await playing(g, 'bess');
+    },
+  },
+  hobb: {
+    title: '9  Ma Hobb (quest 9, yields)',
+    query: 'new&opening=none&poi=houses_river',
+    settle: 1.5,
+    async setup(g) {
+      quest(g, 'mq09', 3);
+      g.player.teleport(90, 18.3, 331, -Math.PI / 2);
+      g.cam.yaw = -Math.PI / 2;
+      await playing(g, 'hobb');
+    },
+  },
   // not a scene: the first fight, on a car's roof in the open, and the next in the tunnel
   roof: {
     title: '1  (play) the first lookout, in the open',

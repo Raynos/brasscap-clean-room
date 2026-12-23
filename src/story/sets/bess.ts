@@ -44,7 +44,11 @@ export class BessSet extends SceneSet {
 
   enter(): void {
     const g = this.g;
+    const { quiet, scripted } = g.train;
+    this.after(() => Object.assign(g.train, { quiet, scripted }));
+    g.train.quiet = g.train.scripted = true;
     this.cab = new Cab(this);
+    this.cab.cord.visible = false;
     const node = this.cab.node;
     this.foe = g.mobs.list.find((m) => m.def.id === 'boss_bess' && !m.dead);
     this.after(() => this.foe && (this.foe.body.root.visible = true));
@@ -108,7 +112,7 @@ export class BessSet extends SceneSet {
   }
 
   override leave(): void {
-    this.her.anim.stop(CLIP);
+    this.her?.anim.stop(CLIP);
     const g = this.g;
     const tender = g.train.vehicles[1]!;
     this.stand(tender.node, [COAL.x, COAL.y, COAL.z], 0);

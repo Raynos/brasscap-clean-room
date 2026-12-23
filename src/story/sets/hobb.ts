@@ -193,6 +193,6 @@ export class HobbSet extends SceneSet {
   }
 
   override leave(): void {
-    this.ma.anim.stop(CLIP);
+    this.ma?.anim.stop(CLIP);
   }
 }
