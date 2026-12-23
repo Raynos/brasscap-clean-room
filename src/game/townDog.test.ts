@@ -14,7 +14,7 @@ function street() {
     gfx: { scene },
     terrain: { heightAt: () => 0 },
     horse: { mounted: false },
-    player: { pos },
+    player: { pos, speed: 0 },
     mobs: { inCombat: 0 },
   };
   const dog = new TownDog(g as unknown as Game);
@@ -91,4 +91,40 @@ it('offers a pet through the ordinary interaction, gives way to gunfire and come
   expect(dog.pos.x).toBeLessThan(234);
   expect(offer!.enabled!()).toBe(true);
   expect(dog.body.dead).toBe(false);
+});
+
+it('cocks an ear at a stopped player and sits within reach facing either way', () => {
+  for (const offset of [1.89, -0.38]) {
+    const { g, pos, dog, run, interact } = street();
+    pos.copy(dog.pos);
+    pos.x += 1.2;
+    g.player.speed = 2;
+    run(15);
+    expect(dog.body.tilt).toBe(0);
+    g.player.speed = 0;
+    run(18);
+    expect(dog.body.rig.rot[8]).toBeGreaterThan(0.24);
+    pos.x = dog.pos.x + offset;
+    interact.pick(pos.x, pos.y, pos.z, -Math.sign(offset), 0)!.use();
+    run(18);
+    expect(dog.petting).toBe(true);
+    expect(dog.pos.distanceTo(pos)).toBeCloseTo(1.05, 1);
+    run(15);
+    const crown = dog.headAt(new T.Vector3());
+    expect(crown.y).toBeCloseTo(0.62, 1);
+    expect((crown.x - dog.pos.x) * Math.sign(offset)).toBeCloseTo(0.127, 2);
+    expect(dog.body.tilt).toBeLessThan(0.01);
+    run(68);
+    expect(dog.petting).toBe(false);
+  }
+});
+it('ends the stroke if the player walks away', () => {
+  const { pos, dog, run, interact } = street();
+  pos.copy(dog.pos);
+  pos.z -= 1.3;
+  run(2);
+  interact.pick(pos.x, pos.y, pos.z, 0, 1)!.use();
+  pos.z -= 1;
+  run(1);
+  expect(dog.petting).toBe(false);
 });

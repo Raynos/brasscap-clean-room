@@ -105,6 +105,7 @@ export class TownDogBody extends PawRig {
   sit = 0;
   sniff = 0;
   wag = 0;
+  tilt = 0;
   hide = 0;
   constructor() {
     super();
@@ -137,7 +138,7 @@ export class TownDogBody extends PawRig {
     R[4] = 0.11 * sin(t * 1.67) * (1 - move);
     R[6] = 0.08 * sit + 0.37 * sniff - 0.26 * this.hide - 0.24 * wag + 0.046 * sin(2 * phase) * move;
     R[7] = 0.22 * sniff * sin(7 * t) + 0.18 * wag * sin(3 * t);
-    R[8] = 0.19 * wag * sin(4.2 * t);
+    R[8] = 0.19 * wag * sin(4.2 * t) + this.tilt * (0.34 + 0.046 * sin(2 * t));
     R[9] = 0.064 + 0.235 * wag + 0.096 * move;
     for (let j = 0; j < 2; j++) R[12 + j * 3] = -0.22 * move + 0.31 * bob - 0.3 * this.hide + 0.16 * wag * sin(t * 11 + j);
     R[18] = 0.48 + 0.58 * sit - 0.84 * this.hide + 0.2 * wag + 0.08 * bob;

@@ -43,6 +43,14 @@ export class TownDog implements System {
   private leg = 0;
   private returning = false;
   private stopped: Stop[2];
+  private readonly petStart = new T.Vector3();
+  get petting() {
+    return this.affection > 0;
+  }
+  /** The top of the blaze between the ears, following the live head pose. */
+  headAt(out: T.Vector3) {
+    return this.body.rig.bones[2]!.localToWorld(out.set(0, 0.121, 0.015));
+  }
   private readonly prompt = new T.Vector3();
   constructor(private readonly g: Game) {
     this.pos.set(walk[0][0], g.terrain.heightAt(walk[0][0], walk[0][1]), walk[0][1]);
@@ -58,7 +66,9 @@ export class TownDog implements System {
       priority: -0.15,
       enabled: () => this.body.root.visible && !this.den && this.affection < 0.3 && !g.horse.mounted && g.mobs.inCombat <= 0,
       use: () => {
-        if (!this.den) this.affection = 3.3;
+        if (this.den) return;
+        this.petStart.copy(g.player.pos);
+        this.affection = 3.3;
       },
     });
     bus.on('sfx', ({ name, pos }) => {
@@ -85,12 +95,13 @@ export class TownDog implements System {
       r = this.pos.distanceToSquared(p);
     this.alarm = Math.max(0, this.alarm - dt);
     this.affection = Math.max(0, this.affection - dt);
+    if (this.petting && (g.horse.mounted || p.distanceToSquared(this.petStart) > 0.45 ** 2)) this.affection = 0;
     b.root.visible = r < 58 ** 2;
     if (!b.root.visible) return;
     if (g.mobs.inCombat > 0 && r < 32 ** 2) this.startle(p);
     let dest = walk[this.next],
       wait = false;
-    const pet = this.affection > 0,
+    const pet = this.petting,
       look = !this.den && (pet || (!g.horse.mounted && r < 1.55 ** 2));
     if (this.den) {
       if (!this.alarm && this.leg === 2 && !this.returning) {
@@ -102,12 +113,16 @@ export class TownDog implements System {
       this.pause = Math.max(0, this.pause - dt);
       wait = this.pause > 0 || look;
     }
+    // Step into reach during the kneel, backing up if the player is too close.
+    // Keep the patrol waypoint intact for the return to the street.
+    const range = Math.hypot(p.x - this.pos.x, p.z - this.pos.z);
+    const face = range > 0.001 ? Math.atan2(p.x - this.pos.x, p.z - this.pos.z) : b.root.rotation.y;
     const [x, z, stop] = dest,
-      dx = x - this.pos.x,
-      dz = z - this.pos.z;
+      dx = pet ? (range - 1.05) * Math.sin(face) : x - this.pos.x,
+      dz = pet ? (range - 1.05) * Math.cos(face) : z - this.pos.z;
     const dist = Math.hypot(dx, dz),
       arrived = dist < 0.035;
-    if (arrived && !wait) {
+    if (!pet && arrived && !wait) {
       if (this.den) {
         if (this.returning) {
           if (this.leg === 0) this.den = null;
@@ -120,17 +135,14 @@ export class TownDog implements System {
       }
     }
     const hiding = !!this.den && !this.returning;
-    const resting = wait || arrived;
-    const yaw = look
-      ? Math.atan2(p.x - this.pos.x, p.z - this.pos.z)
-      : wait && this.stopped === 'sit'
-        ? (this.pos.x < 228 ? 1 : -1) * Math.PI * 0.5
-        : Math.atan2(dx, dz);
+    const resting = (!pet && wait) || arrived;
+    const yaw = look ? face : wait && this.stopped === 'sit' ? (this.pos.x < 228 ? 1 : -1) * Math.PI * 0.5 : Math.atan2(dx, dz);
     const turn = yaw - b.root.rotation.y,
       delta = Math.atan2(Math.sin(turn), Math.cos(turn));
-    if (!arrived) b.root.rotation.y += T.MathUtils.clamp(delta, -dt * 6.4, dt * 6.4);
+    const turnStep = dt * (pet ? 12 : 6.4);
+    if (look || !arrived) b.root.rotation.y += T.MathUtils.clamp(delta, -turnStep, turnStep);
     const canMove = !resting && Math.abs(delta) < 0.54;
-    const step = canMove ? Math.min(dist, dt * (hiding ? 4.6 : 1.82)) : 0;
+    const step = canMove ? Math.min(dist, dt * (hiding ? 4.6 : pet ? 2.65 : 1.82)) : 0;
     if (step > 0) {
       this.pos.x += (dx * step) / dist;
       this.pos.z += (dz * step) / dist;
@@ -139,7 +151,8 @@ export class TownDog implements System {
     this.prompt.copy(this.pos).y += 0.39;
     b.speed = dt > 0 ? step / (dt * b.root.scale.x) : 0;
     b.wag = ease(b.wag, pet ? 1 : look ? 0.25 : 0, dt);
-    b.sit = ease(b.sit, !this.den && ((this.stopped === 'sit' && this.pause > 0) || pet) ? 1 : 0, dt);
+    b.tilt = ease(b.tilt, look && !pet && g.player.speed < 0.15 ? 1 : 0, dt);
+    b.sit = ease(b.sit, !this.den && (pet ? arrived : this.stopped === 'sit' && this.pause > 0) ? 1 : 0, dt);
     b.sniff = ease(b.sniff, !look && !this.den && this.stopped === 'sniff' && this.pause > 0 ? 0.93 + 0.07 * Math.sin(this.pause * 9) : 0, dt);
     b.hide = ease(b.hide, hiding ? (arrived ? 1 : 0.35) : 0, dt);
     b.update(dt);
