@@ -34,7 +34,33 @@ export function trackerHtml(qs: readonly QuestView[], level = Infinity, line1 = 
   return html;
 }
 
+export interface Task {
+  text: string;
+  title?: string;
+}
+
+/**
+ * What the slot under his health says: a set piece's instruction while it has
+ * one; else, with a boss up, the quest that is about the boss, or the boss
+ * itself; else the quests. One thing to do at a time: in a fight, "find the
+ * sheriff" is not it.
+ */
+export function slotOf(task: Task | null, boss: string | null, qs: readonly QuestView[]): { task: Task } | { quests: readonly QuestView[] } {
+  if (task) return { task };
+  if (!boss) return { quests: qs };
+  const name = boss.replace(/^The /, '').toLowerCase();
+  const about = qs.filter((q) => q.state === 'active' && q.objectives[q.current]?.text.toLowerCase().includes(name));
+  return about.length ? { quests: about } : { task: { text: `Bring down ${boss}` } };
+}
+
+/** A task nobody has renewed or ended is let go after this long, seconds. */
+export const TASK_LAPSE = 90;
+
+export const taskHtml = (t: Task): string => `<div class="q main task">${t.title ? `<h4>${esc(t.title)}</h4>` : ''}<p>${esc(t.text)}</p></div>`;
+
 export class Tracker {
+  private readonly tasks = new Map<string, Task & { at: number }>();
+  private says = '';
   private rev = -1;
   private max = 0;
   private lvl = 0;
@@ -51,7 +77,14 @@ export class Tracker {
     private readonly level: () => number = () => Infinity,
     /** At rest: one objective line (src/ui/quiet-logic.ts decides). */
     private readonly line1: () => boolean = () => false,
+    /** The boss who is up, by name, if any. */
+    private readonly boss: () => string | null = () => null,
   ) {
+    bus.on('task', ({ by, text, title }) => {
+      this.tasks.delete(by);
+      if (text) this.tasks.set(by, { text, title, at: performance.now() });
+    });
+    bus.on('player:died', () => this.tasks.clear());
     el.classList.add('rpg');
     input.bindButton(el, 'quests');
     const flash = ({ questId }: { questId: string }) => this.flashes.add(questId);
@@ -64,6 +97,20 @@ export class Tracker {
     const max = this.fits();
     const lvl = this.level();
     const one = this.line1();
+    let task: Task | null = null;
+    this.tasks.forEach((t, by) => {
+      if (performance.now() - t.at > TASK_LAPSE * 1000) this.tasks.delete(by);
+      else task = t;
+    });
+    const slot = task || this.boss() ? slotOf(task, this.boss(), this.quests.tracked()) : null;
+    if (slot) {
+      const html = 'task' in slot ? taskHtml(slot.task) : trackerHtml(slot.quests.slice(0, 1), lvl);
+      if (html !== this.says) this.el.innerHTML = this.says = html;
+      this.rev = -1; // (the quests are written again when it is over)
+      this.flashes.clear();
+      return;
+    }
+    this.says = '';
     if (this.quests.revision === this.rev && max === this.max && lvl === this.lvl && one === this.one && !this.flashes.size) return;
     if (this.quests.revision !== this.rev || max !== this.max || lvl !== this.lvl || one !== this.one) {
       this.rev = this.quests.revision;

@@ -103,6 +103,10 @@ export class Rpg implements System {
   private pausedByUs = false;
   private lastMode: string | null = null;
   private prompted: Interactable | null = null;
+  /** The person the prompt offers to talk to, where they stand (the camera sets the two side by side: fightcam.ts). */
+  get facing(): { x: number; y: number; z: number } | null {
+    return this.prompted?.kind === 'npc' ? this.prompted.pos : null;
+  }
   private placeT = 0;
   /** Seconds since a death on combat.ts's slowed clock, or -1 (the wake's fade). */
   private dyingT = -1;
@@ -224,6 +228,7 @@ export class Rpg implements System {
       () => st.level,
       // at rest, one objective line (src/ui/quiet-logic.ts)
       () => g.hud.quiet.tracker === 'line',
+      () => g.mobs?.boss?.def.name ?? null,
     );
     this.fadeEl = document.createElement('div');
     this.fadeEl.className = 'rpg-fade';
