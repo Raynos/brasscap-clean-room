@@ -32,7 +32,7 @@ import { heldSecs } from './held';
 import { scriptLine } from './script';
 import { DialogueMotion } from '../chars/dialogueMotion';
 import { linesAhead } from './ahead';
-import { HEARD, scriptIds } from './heard';
+import { HEARD, idleTalk, scriptIds } from './heard';
 import { callAt } from './roll';
 import { readyLines, speak } from './voices';
 import { recap } from './recap';
@@ -180,6 +180,7 @@ export class Story implements System, Stage {
         for (const id of scriptIds(String(value)) ?? []) {
           const intro = SAID[id];
           if (intro && (this.seen(intro[0]) || this.step(intro[1]) === intro[2])) continue;
+          if (idleTalk(id) && (this.barks.length || this.director.scene)) continue;
           this.bark(id);
         }
       }
@@ -219,7 +220,7 @@ export class Story implements System, Stage {
 
   private heard(on: string): void {
     if (on.startsWith('mq')) this.ready(linesAhead(on));
-    for (const h of HEARD) if (h.on === on) this.later(h.wait, () => h.say.forEach((id) => this.bark(id)));
+    for (const h of HEARD) if (h.on === on && !(h.unless && getScene(h.unless))) this.later(h.wait, () => h.say.forEach((id) => this.bark(id)));
   }
 
   /** Sam's signal, on the whistle. */
