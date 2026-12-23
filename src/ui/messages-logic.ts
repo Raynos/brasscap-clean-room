@@ -150,6 +150,12 @@ export class Messages {
     const key = `b:${b.title}|${b.sub ?? ''}`;
     if (this.saidWithin(key, SAID_BANNER) || this.bq.some((x) => x.title === b.title && (x.soft || x.sub === b.sub))) return;
     if (this.now?.kind === 'banner' && this.now.banner.title === b.title) return;
+    // A single payout emits a level event for every threshold crossed.
+    // Only its final level belongs beside the quest on the card.
+    if (b.level) {
+      for (let i = this.bq.length - 1; i >= 0; i--) if (this.bq[i]!.level) this.bq.splice(i, 1);
+      if (this.now?.kind === 'banner' && this.now.banner.level) this.end('gone');
+    }
     // a place card for a place already named (its region card, then its discovery card) says it once
     if (b.soft && this.saidWithin(`s:${b.title}`, SAID_BANNER)) return;
     // the line in the feed that says the same thing goes

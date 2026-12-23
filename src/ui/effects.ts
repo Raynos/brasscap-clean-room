@@ -11,9 +11,9 @@ export function riderEffects(buffs: readonly Buff[], desktop = false): string {
   }).join(' · ');
 }
 
-export function foeEffects(m?: Pick<Mob, 'dead' | 'bleeding' | 'sundered' | 'openT' | 'tiedUntil' | 'time' | 'staggered' | 'invulnerable'> | null): string {
+export function foeEffects(m?: Pick<Mob, 'dead' | 'bleeding' | 'sundered' | 'openT' | 'tiedUntil' | 'time' | 'staggered'> | null): string {
   if (!m || m.dead) return '';
-  return [m.invulnerable && 'Immune', m.tiedUntil > m.time && 'Bound',
+  return [m.tiedUntil > m.time && 'Bound',
     m.openT > 0 ? 'Exposed' : m.staggered && 'Staggered',
     m.bleeding && 'Bleeding', m.sundered && 'Sundered'].filter(Boolean).join(' · ');
 }

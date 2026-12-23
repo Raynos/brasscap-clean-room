@@ -5,6 +5,7 @@ import type { Dresser } from '../dress';
 import { GAUGE, nearestTrackS, trackFrame } from '../rail';
 import { roomSolids } from './railway-room';
 import { buildRailwayCar } from './railway-car';
+import { made } from './town';
 
 export function sidingFrame() {
   const halt = nearestTrackS(264, 206);
@@ -32,9 +33,25 @@ export function laySiding(d: Dresser) {
     m.push().translate(0, 0, -1.2);
     bed(20.4);
     m.pop();
-    for (const z of [-6, -3, 0, 3, 6]) {
-      for (const s of [-1, 1]) m.box(s * 0.78, -1.54, z, 0.24, 2.3, 0.24, wood);
+    const floor = (x: number, z: number) => d.ground.heightAt(f.x + f.tz * x + f.tx * z, f.z - f.tx * x + f.tz * z) - f.y;
+    for (const z of [-10.8, -8, -5, -2, 1, 4, 7, 9]) {
+      for (const s of [-1, 1]) {
+        const foot = Math.min(-0.84, floor(s * 0.78, z) - 0.23);
+        m.box(s * 0.78, (foot - 0.52) / 2, z, 0.24, -0.52 - foot, 0.24, wood);
+        if (foot < -1.46) m.rod([s * 0.78, foot + 0.15, z], [-s * 0.78, -0.56, z], 0.088, 0.088, 4, 0x734731);
+      }
       m.box(0, -0.526, z, 2.21, 0.22, 0.25, wood);
+    }
+    // Thin gravel and dry bunches on the shoulder. No props in either
+    // gauge, or on the approach to the boarding steps of the private car.
+    for (const [i, z] of [-11.1, -6.4, -4.9, -2.1, 1.24, 4.95, 6.1, 10.32, 12.7].entries()) {
+      const x = -2.52 - (i % 3) * 0.38;
+      const y = floor(x, z);
+      if (y > -0.25 || y < -1.1) continue;
+      const s = 0.66 + (i % 4) * 0.09;
+      made(m, 'fall_chips', x, y - 0.04, z, 1.2 + i * 0.13, [0.69, 0.55, 0.68], 0.88);
+      made(m, i % 3 ? 'grass_a' : 'sage_c', x, y - 0.03, z, i * 2.35, [s, s, s]);
+      made(m, 'grass_b', x + 0.28, floor(x + 0.28, z + 0.37) - 0.025, z + 0.37, i * 0.87);
     }
     const points = curve.getSpacedPoints(10);
     for (let i = 1; i < points.length; i++) {
