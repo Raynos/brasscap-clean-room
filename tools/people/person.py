@@ -19,6 +19,7 @@ import coat
 import hair
 import head
 import heads
+import heroes
 import town
 import wear
 from bases import loops
@@ -284,6 +285,7 @@ def drifter(t, c, level):
 
 
 OUTFITS = dict(sheriff=sheriff, drifter=drifter, amos=town.amos, sam=town.sam, wen=town.wen, bess=town.bess, sato=town.sato)
+OUTFITS.update(heroes.OUTFITS)
 
 
 def parted(pieces):
@@ -364,6 +366,8 @@ def main(person, kind, work, out):
     if gear == 'headscarf':
         style['band'] = lambda az: (float(heads.scarf_height(az)), 17.)
     locks = getattr(hair, style.pop('cut', 'tied_back'))(skull, edge, planes=planes, **style)
+    if who.get('whiskers'):
+        locks = joined([locks, heroes.beard(f, info)])
     if bares:
         locks = hair.pressed(locks, skull, edge)
     if style.get('shell'):
@@ -429,6 +433,9 @@ def main(person, kind, work, out):
         t.neck, t.neck_drum = neck, t_near.neck_drum
         worn, plait = (cloth, long_hair) if level == 0 else parted(outfit(t, who, level))
         # hands and forearms are the body's own
+        if who.get('playerHands'):  # all three players close the same fingers on the same grips
+            shape = json.load(open(os.path.join(here, 'drifter.json')))['shape']
+            P, T, W, G = body(f"{work}/mhr/a/{lod}.npz", f"{work}/mhr/a/rig.npz", shape)
         bare = Piece(P, T, normals(P, T), W=W, grip=G, part=head.part(0, len(P)))
         arm = W[:, [6, 7, 9, 10]].sum(1)
         # (and, in an open collar, the foot of the throat)

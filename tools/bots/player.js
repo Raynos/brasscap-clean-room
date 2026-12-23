@@ -229,7 +229,9 @@
     const y = m.def.rig === 'flyer' ? g.physics.groundY(m.wpos.x, m.wpos.y, m.wpos.z, 20) : m.wpos.y;
     return { x: m.wpos.x, y: y > -1e4 ? y : m.wpos.y, z: m.wpos.z };
   };
-  const aggro = (r = 34) => foes(r).filter((m) => m.aggro && Math.abs(m.wpos.y - pl().y) < 14);
+  /** Given up for now (on a ledge there is no way to): let be, unless he comes to hand. */
+  const left = (m) => (shy.get(m.uid) ?? 0) > secs() && m.wpos.distanceTo(pl()) > 4;
+  const aggro = (r = 34) => foes(r).filter((m) => m.aggro && Math.abs(m.wpos.y - pl().y) < 14 && !left(m));
   const sees = (m) => {
     const c = m.center(new THREE.Vector3());
     return g.physics.lineOfSight(new THREE.Vector3(pl().x, pl().y + 1.5, pl().z), c);
@@ -334,9 +336,9 @@
   const fight = async (max = 60) => {
     const t0 = secs();
     let blind = 0;
+    let on = { uid: -1, hp: 0, t: 0 };
     while (secs() - t0 < max && !g.state.dead) {
       const list = aggro()
-        .filter((m) => (shy.get(m.uid) ?? 0) < secs())
         // (aboard, the ones two cars off are for when he gets there)
         .filter((m) => m.def.boss || !g.train.riding || g.train.speed < 3 || m.wpos.distanceTo(pl()) < 12)
         .sort((a, b) => a.wpos.distanceTo(pl()) - b.wpos.distanceTo(pl()));
@@ -353,12 +355,19 @@
         }
         continue;
       }
+      // nothing he does tells on this one: on with the errand
+      if (on.uid !== m.uid || m.hp < on.hp) on = { uid: m.uid, hp: m.hp, t: secs() };
+      else if (secs() - on.t > 12 && !m.def.boss && !g.train.riding) {
+        shy.set(m.uid, secs() + 45);
+        log(`lets ${m.def.id} be: 12 s and not a scratch (${f0(m.wpos.y - pl().y)} m up)`);
+        continue;
+      }
       blind = sees(m) ? 0 : blind + 1;
       if (blind > 14) {
         blind = 0;
         still();
         await goto(() => (m.dead ? null : under(m)), 3, { run: true, max: 6, dy: 4, until: () => m.dead || sees(m) });
-        if (!m.dead && !sees(m)) shy.set(m.uid, secs() + 12);
+        if (!m.dead && !sees(m)) shy.set(m.uid, secs() + 30);
         continue;
       }
       beat(m);
