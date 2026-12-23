@@ -377,6 +377,32 @@ export class Duels implements System {
     g.cam.shake(fromFoe ? 0.5 : 0.35);
   }
 
+  /** The man who stood there is a foe from now on, in the same body and the same pose: nobody sees a change. */
+  private fights(st: Stand): Mob | null {
+    const g = this.g;
+    const { body } = st;
+    const m = g.mobs.spawn(st.def.enemy, st.pos.x, st.pos.y, st.pos.z, st.yaw, { rare: false, body });
+    if (!m) {
+      this.show(st, false);
+      return null;
+    }
+    this.hands.get(body)?.finish();
+    this.hands.delete(body);
+    body.anim.stop('duel_ready');
+    body.aim(0, 0);
+    if (st.def.boss && body.weapon) {
+      // (he fights on, so what he fights with is in his hand)
+      body.weapon.mesh.visible = true;
+      body.anim.gunsOut = 'auto';
+    }
+    // another waits out of sight for the next time he is called out
+    st.shown = false;
+    st.body = new HumanBody(getEnemy(st.def.enemy)!, 7);
+    st.body.root.visible = false;
+    g.gfx.scene.add(st.body.root);
+    return m;
+  }
+
   /** The draw is over: put the real man in the street and let the bullet land (or his). */
   private settle(won: boolean): void {
     const g = this.g;
@@ -387,8 +413,7 @@ export class Duels implements System {
     const def = r.def;
     const pl = g.player;
     if (won) {
-      this.show(st, false);
-      const m = g.mobs.spawn(def.enemy, st.pos.x, st.pos.y, st.pos.z, st.yaw, { rare: false });
+      const m = this.fights(st);
       if (m) {
         _c.set(st.pos.x - pl.pos.x, 0, st.pos.z - pl.pos.z).normalize();
         const head = r.shot === 'head';
@@ -419,8 +444,7 @@ export class Duels implements System {
       this.words(r.early ? 'Too soon' : 'Too slow', 'end bad', `${def.name}: "${def.gloat}"`);
       bus.emit('duel:finished', { duelId: def.id, won: false, reaction: r.time });
       if (def.boss && !g.state.dead) {
-        this.show(st, false);
-        const m = g.mobs.spawn(def.enemy, st.pos.x, st.pos.y, st.pos.z, st.yaw, { rare: false });
+        const m = this.fights(st);
         if (m) {
           m.setAggro(true);
           st.mob = m;
