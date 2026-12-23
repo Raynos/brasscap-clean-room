@@ -420,6 +420,10 @@ export class Game {
       }
       this.vfx.update(dt, this.gfx.camera, innerHeight);
       lights.update(dt, this.gfx.camera.position, this.time);
+    } else if (this.rpg.panels.asking) {
+      // the world waits on an answer; the shot of whoever asks still comes on, and the thumb still leans it
+      this.cam.look(real);
+      this.cam.update(real, this.player);
     }
     for (const s of this.uiSystems) s.update(real);
     this.hud.update(real);

@@ -162,7 +162,7 @@ const lensMask = () => {
   const atLens = float(1).sub(smoothstep(0.5, 1.0, length(rel)));
   // (and, when the camera director finds no better spot, anything built: a surface filling the lens, or a face hidden)
   const nearAny = float(1).sub(smoothstep(0.95, 1.3, length(rel))).mul(air.lensFade.x);
-  const gone = max(max(onLine, atLens).mul(max(g4.w, 0)).mul(air.lensAt.w), max(nearAny, onLine.mul(air.lensFade.y)));
+  const gone = max(max(onLine, atLens).mul(max(g4.w, 0)).mul(air.lensAt.w), max(nearAny, float(1).sub(smoothstep(air.lensFade.z.add(0.45), air.lensFade.z.add(0.8), across)).mul(between).mul(air.lensFade.y)));
   const door = fract(fract(dot(screenCoordinate.xy, vec2(0.06711056, 0.00583715))).mul(52.9829189));
   return gone.mul(1.02).lessThanEqual(door);
 };

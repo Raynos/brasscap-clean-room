@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { DrawnNear } from './drawn';
+import { clear, DrawnNear } from './drawn';
 
 const all = () => true;
 
@@ -47,5 +47,32 @@ describe('rays at what is drawn', () => {
     wall.visible = false;
     d.cast(new THREE.Vector3(), [0, 0, 1], 1, 5, out);
     expect(out[0]).toBe(5);
+  });
+
+  it('answers for every ray, however many', () => {
+    const root = new THREE.Group();
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(20, 20, 0.1), new THREE.MeshBasicMaterial());
+    wall.position.z = -2;
+    root.add(wall);
+    root.updateMatrixWorld(true);
+    const d = new DrawnNear();
+    d.add(root, all);
+    const n = 200;
+    const dirs = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) dirs[i * 3 + 2] = -1;
+    const out = new Float32Array(n);
+    d.cast(new THREE.Vector3(), dirs, n, 9, out);
+    expect([...out].filter((v) => Math.abs(v - 1.95) < 1e-4)).toHaveLength(n);
+  });
+
+  it('a ray that meets nothing is clear at any length', () => {
+    const d = new DrawnNear();
+    const out = new Float32Array(1);
+    for (let i = 0; i < 500; i++) {
+      const far = 1 + i * 0.01234567;
+      d.cast(new THREE.Vector3(), [0, 0, 1], 1, far, out);
+      expect(clear(out[0]!, far), `${far}`).toBe(true);
+      expect(clear(far - 1e-3, far)).toBe(false);
+    }
   });
 });
