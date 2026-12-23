@@ -26,6 +26,7 @@ export class DeaconSet extends SceneSet {
   private him!: Actor;
   private foe: Mob | undefined;
   private readonly nave: Mob[] = [];
+  private gloves!: ReturnType<typeof bellGloves>;
   private speak!: ReturnType<typeof portrait>;
 
   enter(): void {
@@ -52,7 +53,8 @@ export class DeaconSet extends SceneSet {
       face: { cheek: -0.009, browTilt: 0.005, eyeSize: 1.1, noseHook: 0.004 },
     }, 51, at, this.foe?.body.speaker?.()).at(0, 0, 0, 0);
     this.speak = portrait(this.him.human);
-    bellGloves(this.him.human);
+    this.gloves = bellGloves();
+    this.after(this.gloves.dispose);
     this.after(() => g.rides.bellRope.hang());
     this.player();
     // the low sun through the west door on his face; the candles behind him on one edge
@@ -80,6 +82,7 @@ export class DeaconSet extends SceneSet {
     for (const m of this.nave) m.body.root.visible = false;
     if (t < this.cut(1) && t + dt >= this.cut(1)) this.him.changeAtCut();
     this.him.stage(CLIP, Math.min(0.999, t / LONG));
+    this.gloves.fit(this.him.human);
     const acting = this.him.anim.acting!;
     const open = vowels(t, [2.73, 2.92, 3.14, 3.47, 3.72]);
     if ('face' in this.him.human) acting.mood.jaw = open * .47;

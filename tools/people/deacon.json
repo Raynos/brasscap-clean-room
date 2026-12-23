@@ -19,7 +19,7 @@
  "outfit": "deacon",
  "hat": "flat",
  "hair": {"cut":"curling", "many":115, "grey":0.42, "curl":2.3, "low":[-77,-96], "start":52, "seed":39, "full":1.24},
- "bare": 0.965,
+ "bare": 1.055,
  "shape": {"0":-1.55,"1":-1.1,"2":-0.8},
  "colours": {
   "hat":"292426", "band":"b63125", "coat":"30292d", "shirt":"493633", "bandage":"dec9a2",

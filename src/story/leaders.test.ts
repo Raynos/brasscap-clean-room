@@ -8,11 +8,35 @@ import { B } from '../chars/skeleton';
 import { getEnemy } from '../game/data/enemies';
 import { HumanBody } from '../game/mobs/body';
 import { Actor, Cast } from './actors';
+import { bellGloves } from './props/bell-gloves';
 
 const roles = [
   ['boss_deacon', 'deacon', 'deacon_count', 'rope'],
   ['boss_ma_hobb', 'hobb', 'hobb_fuse', 'cigar'],
 ] as const;
+
+it('fits the bell gloves to the rope without cutting the fighter’s hands out of the shared file', async () => {
+  const fighter = await rider('deacon-h');
+  const actor = fighter.forStage({});
+  const gloves = bellGloves();
+  const before = fighter.cost('mid').tris;
+  try {
+    gloves.fit(actor);
+    const after = actor.cost('mid').tris;
+    expect(after).toBeLessThan(before);
+    gloves.fit(actor);
+    expect(actor.cost('mid').tris).toBe(after);
+    expect(fighter.cost('mid').tris).toBe(before);
+    for (const side of ['handL', 'handR'] as const) {
+      expect(actor.sockets[side].children).toHaveLength(1);
+      expect(fighter.sockets[side].children).toHaveLength(0);
+    }
+  } finally {
+    gloves.dispose();
+    actor.dispose();
+    fighter.dispose();
+  }
+});
 
 it.each(roles)('%s keeps the two grips and the moving prop through the cut', async (id, name, clip, prop) => {
   expect(LEADERS[id]).toBe(name);
