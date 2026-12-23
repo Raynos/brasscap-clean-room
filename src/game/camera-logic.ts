@@ -168,6 +168,13 @@ export const aimThird = (search: string): boolean => new URLSearchParams(search)
 export const TALL_ARM = { near: 1.08, far: 1.71, farUp: 0.9 } as const;
 export const walkFar = (search: string): boolean => new URLSearchParams(search).get('walk') === 'far';
 
+/**
+ * On a tall phone a short arm has him big and low, his hands behind the thumbs. From an arm of `from` metres down,
+ * and all of it `over` metres shorter, his middle sits no lower than `below` of half the picture under its middle.
+ */
+export const TALL_TIGHT = { below: 0.02, from: 4.4, over: 1 } as const;
+export const tallShort = (boom: number): number => Math.min(1, Math.max(0, (TALL_TIGHT.from - boom) / TALL_TIGHT.over));
+
 /** How tight the shot is, 0..1: 1 with the arm craned or a short arm, 0 at a comfortable length. */
 export function tightness(crane: number, boom: number): number {
   const c = Math.min(1, crane / 0.45);

@@ -92,7 +92,6 @@ export class Opening {
       this.wet = true;
       this.st.later(3.4, () => {
         this.st.commit('hand');
-        this.bank();
       });
       return;
     }
@@ -230,7 +229,7 @@ export class Opening {
     this.stopped = freight(on2) && input.moveY > 0.4 && this.gain < 0.8 ? this.stopped + dt : 0;
     if (this.stopped > 0.5 && this.t > this.tellAt) {
       this.tellAt = this.t + 8;
-      this.st.page.hint('Over the top', this.st.keyName('jump'), 3);
+      this.st.page.hint('Over the top', this.st.keyName('jump'), 3, 'jump');
     }
 
     // ---- the tunnel
@@ -242,7 +241,7 @@ export class Opening {
       if (!this.warned && away < RUN * WARN) {
         this.warned = true;
         this.st.bark('1.02');
-        this.st.page.hint('GET DOWN', this.st.keyName('dodge'), WARN);
+        this.st.page.hint('GET DOWN', this.st.keyName('dodge'), WARN, 'dodge');
       }
       if (this.warned && away > tr.path.length / 2) {
         this.through = true;
@@ -322,15 +321,20 @@ export class Opening {
 
   /** The hand on the whistle cord. The train is over the river when Bess swings. */
   private hand(): void {
+    if (!this.st.play('hand')) return;
     for (const m of this.fighters) m.gone = true;
     this.fighters.length = 0;
     this.wet = true;
-    if (!this.st.play('hand')) this.st.commit('hand');
   }
 
   /** The bank, by Sato: out of the river, and the quest goes on from there. */
   bank(): void {
     const g = this.g;
+    if (!this.st.fadeTo('river', 3, () => {
+      this.st.page.black(0, 1.2);
+      this.on = false;
+      g.train.scripted = false;
+    })) return;
     this.on = true;
     this.wet = true;
     this.st.page.black(1, 0);
@@ -346,12 +350,6 @@ export class Opening {
     g.state.revive(1);
     pl.iframes = 2;
     this.st.page.title('Brasscap Mesa', 'End of the Line', 2.6);
-    this.st.later(3, () => {
-      this.st.page.black(0, 1.2);
-      this.on = false;
-      g.train.scripted = false;
-      this.st.play('river');
-    });
   }
 
   // ---------------------------------------------------------------- weather

@@ -224,9 +224,12 @@ export class PlayerState {
 
   // ------------------------------------------------------------ health & stamina
 
+  /** Story owns this only while it holds the controls. Never saved. */
+  sceneHeld = false;
+
   /** Take damage. Returns the HP actually lost. */
   damage(amount: number, source = 'unknown'): number {
-    if (this.dead) return 0;
+    if (this.dead || this.sceneHeld) return 0;
     const n = Math.max(0, Math.round(amount));
     if (n === 0) return 0;
     const lost = Math.min(n, this.save.hp);

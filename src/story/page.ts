@@ -29,7 +29,7 @@ export class StoryPage {
     this.root.id = 'story';
     this.root.innerHTML = `<div class="bars"></div><div class="black"></div><div class="roll"><div class="up"></div><div class="trade"></div><div class="n"></div></div>
       <div class="hint"></div><div class="sub" aria-live="polite"></div><button type="button" class="tap"></button>
-      <button type="button" class="skip"><i></i><span></span></button><div class="sheet"></div>`;
+      <div class="sheet"></div><button type="button" class="skip"><i></i><span></span></button>`;
     const q = (s: string) => this.root.querySelector<HTMLElement>(s)!;
     this.el = { black: q('.black'), sub: q('.sub'), hint: q('.hint'), skip: q('.skip'), tap: q('.tap'), sheet: q('.sheet'), roll: q('.roll') };
     hud.append(this.root);
@@ -104,8 +104,15 @@ export class StoryPage {
     this.el.sub.append(who, l.text);
   }
 
-  /** Words up the middle for a moment ("Get down!"). */
-  hint(text: string, sub = '', secs = 2.5): void {
+  /** What the words up now tell the player to press: the phone's one jump and dodge button is that while they stand. */
+  get names(): 'jump' | 'dodge' | null {
+    return this.hintLeft > 0 ? this.hintNames : null;
+  }
+  private hintNames: 'jump' | 'dodge' | null = null;
+
+  /** Words up the middle for a moment ("Get down!"); `names`, the action they tell the player to press. */
+  hint(text: string, sub = '', secs = 2.5, names: 'jump' | 'dodge' | null = null): void {
+    this.hintNames = names;
     this.el.hint.replaceChildren(text);
     if (sub) {
       const s = document.createElement('small');

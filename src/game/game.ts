@@ -39,6 +39,7 @@ import { Coach } from './coach';
 import { Eye } from './eye';
 import { Vistas } from './vistas';
 import { FightCam } from './fightcam';
+import { Gauge } from './gauge';
 import { guardDevice } from './lost';
 import { WorldKeep } from '../render/letgo';
 import { Governor } from './governor';
@@ -246,9 +247,10 @@ export class Game {
       location.replace(location.pathname);
       return g;
     }
-    if (answer?.what === 'new') deleteSave(defaultStorage());
-    const mark = readMark(defaultStorage());
-    const saved = q.has('new') || answer?.what === 'new' ? null : readSave(defaultStorage(), undefined, g.worldStamp);
+    const storage = defaultStorage();
+    if (answer?.what === 'new') deleteSave(storage);
+    const saved = q.has('new') || answer?.what === 'new' ? null : readSave(storage, undefined, g.worldStamp);
+    const mark = readMark(storage);
     if (answer?.what === 'continue' && !saved?.data) {
       location.replace(location.pathname);
       return g;
@@ -335,13 +337,17 @@ export class Game {
     g.systems.push(g.combat, g.mobs, g.pickups);
     g.sound = new AudioBridge(g);
     g.systems.push(g.sound);
-    g.rpg = new Rpg(g);
+    g.rpg = new Rpg(g, storage);
     g.systems.push(g.rpg);
     g.uiSystems.push(g.rpg.ui);
     g.train = new Train(g);
     g.systems.push(g.train);
     // (the cars are built things too, and a lens can be too near to one)
     for (const v of g.train.vehicles) drawn.add(v.node, () => true, true);
+    // (and nobody on a platform is looked at from over the line with a train on it)
+    const gauge = new Gauge(g.train);
+    g.cam.keepOff = gauge.room;
+    g.systems.push({ update: (dt) => gauge.update(dt, g.player.pos) });
     g.extras = new Extras(g);
     g.systems.push(g.extras);
     g.trainFight = new TrainFight(g);
@@ -412,10 +418,19 @@ export class Game {
     show();
     await paint();
     // shader warm-up: compile every material in the scene now, not on the first frames of play
+    const warm = performance.now();
+    let result = 'fallback';
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      await Promise.race([g.gfx.renderer.compileAsync(g.gfx.scene, g.gfx.camera), new Promise((r) => setTimeout(r, 6000))]);
+      result = await Promise.race([
+        g.gfx.renderer.compileAsync(g.gfx.scene, g.gfx.camera).then(() => 'ready'),
+        new Promise<string>((resolve) => { timer = setTimeout(() => resolve('timeout'), 6000); }),
+      ]);
     } catch {
-      // (a driver without async compile compiles on first use, as before)
+      // A driver without async compile compiles on first use.
+    } finally {
+      clearTimeout(timer);
+      performance.measure('startup:shaders', { start: warm, detail: result });
     }
     load.done('warmup');
     show();
