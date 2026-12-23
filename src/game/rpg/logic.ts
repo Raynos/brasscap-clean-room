@@ -362,7 +362,8 @@ export const TOWN_SPOTS: Record<string, Spot> = {
   doc: { x: 219.3, z: 108.5, yaw: E, deck: true },
   mags: { x: 236.7, z: 77.6, yaw: W, deck: true },
   odalys: { x: 236.8, z: 99.6, yaw: W, deck: true },
-  wicks: { x: 236.8, z: 53.6, yaw: W, deck: true },
+  // (before the middle of their dark door, a way round them on both sides: at 53.6 they stood against a porch post)
+  wicks: { x: 236.8, z: 52.0, yaw: W, deck: true },
   tobias: { x: 205.2, z: 106.4, yaw: E },
   // Brasscap Halt: on the platform by the station door, watching the line
   sato: { x: 260.9, z: 208.2, y: 21.75, yaw: 0.93 },
