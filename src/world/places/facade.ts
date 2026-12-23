@@ -737,7 +737,7 @@ export function doorIn(m: MeshBuilder, s: DoorSpec, near: Near): void {
   if (s.kind === 'barn') {
     // two sliding leaves hung from an iron rail: one stands open on the dark
     const w = x1 - x0;
-    const back = shade(s.col, 0.12);
+    const back = shade(s.col, s.size ? 0.035 : 0.12);
     pane(m, x0, x1, y0, y1, -0.7, back, shade(back, 0.7));
     quad(m, [x0, y0, zd], [x0, y0, -0.7], [x0, y1, -0.7], [x0, y1, zd], back);
     quad(m, [x1, y0, -0.7], [x1, y0, zd], [x1, y1, zd], [x1, y1, -0.7], back);

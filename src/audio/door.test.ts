@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // a page with a finger on it: enough of one for the first tap
 let made: FakeContext[] = [];
 let inEvent = false;
+let letAtOnce = false;
 class FakeContext {
   state = 'suspended';
   currentTime = 0;
@@ -11,7 +12,9 @@ class FakeContext {
   destination = {};
   resumedInEvent = false;
   sources: { loop?: boolean; started?: boolean }[] = [];
+  addEventListener(): void {}
   constructor() {
+    if (letAtOnce) this.state = 'running';
     made.push(this);
   }
   resume(): Promise<void> {
@@ -39,6 +42,7 @@ describe('the first tap', () => {
   beforeEach(() => {
     vi.resetModules();
     made = [];
+    letAtOnce = false;
     fetched = [];
     prefs = null;
     page = new EventTarget();
@@ -81,6 +85,29 @@ describe('the first tap', () => {
       expect(doorContext()).toBe(made[0]);
     });
   }
+
+  it('sounds at once on a page loaded by a new game, where the browser allows it', async () => {
+    letAtOnce = true;
+    const { openDoor } = await import('./door');
+    openDoor('door.mp3', true);
+    await settle();
+    await settle();
+    expect(fetched).toEqual(['door.mp3']);
+    expect(made[0]!.sources.filter((s) => s.loop && s.started).length).toBe(1);
+  });
+
+  it('waits there for a tap where the browser does not', async () => {
+    const { openDoor } = await import('./door');
+    openDoor('door.mp3', true);
+    await settle();
+    expect(fetched).toEqual([]);
+    tap('touchend');
+    await settle();
+    await settle();
+    expect(made.length).toBe(1);
+    expect(made[0]!.resumedInEvent).toBe(true);
+    expect(made[0]!.sources.filter((s) => s.loop && s.started).length).toBe(1);
+  });
 
   it('is quiet for a player who turned the music off, and still lets the game sound', async () => {
     prefs = '{"music":0}';

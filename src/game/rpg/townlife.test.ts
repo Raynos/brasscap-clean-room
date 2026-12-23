@@ -32,6 +32,7 @@ import {
   type RoundInput,
   type Station,
   giveWay,
+  passDog,
   BERTH,
 } from './townlife-logic';
 
@@ -247,7 +248,7 @@ describe('a town with hours: drifters on the roads', () => {
 
 describe('a town with hours: giving the drifter room', () => {
   /** A walker from (0, 0) to (0, 20) at walking pace, the drifter standing at (sx, sz). */
-  function pass(sx: number, sz: number) {
+  function pass(sx: number, sz: number, dog = false) {
     let x = 0;
     let z = 0;
     let near = Infinity;
@@ -255,7 +256,9 @@ describe('a town with hours: giving the drifter room', () => {
     const dt = 1 / 30;
     for (; t < 40 && Math.hypot(x, 20 - z) > 0.1; t += dt) {
       const d = Math.hypot(-x, 20 - z);
-      const w = giveWay(-x / d, (20 - z) / d, sx - x, sz - z);
+      const w = dog
+        ? passDog({ x: -x / d, z: (20 - z) / d, wait: false }, { x, z }, { x: sx, z: sz })
+        : giveWay(-x / d, (20 - z) / d, sx - x, sz - z);
       if (!w.wait) {
         x += w.x * WALK * dt;
         z += w.z * WALK * dt;
@@ -264,6 +267,14 @@ describe('a town with hours: giving the drifter room', () => {
     }
     return { t, near, x, z };
   }
+
+  it('steps clear of the dog on either side and rejoins the street', () => {
+    for (const sx of [0, 0.3, -0.5, 0.9]) {
+      const r = pass(sx, 8, true);
+      expect(r.near).toBeGreaterThan(0.75);
+      expect(r.t).toBeLessThan(20 / WALK + 3);
+    }
+  });
 
   it('walks round someone standing square in the way, never up to his nose', () => {
     for (const sx of [0, 0.3, -0.5, 0.9]) {

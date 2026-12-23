@@ -44,16 +44,24 @@ async function tune(c: AudioContext, url: string): Promise<void> {
   src.start(0, LEAD);
 }
 
-/** Wait for the first tap or key. */
-export function openDoor(url: string): void {
+/**
+ * Wait for the first tap or key. `now`: the player has just tapped on the page before this one (a new game begun from a
+ * running one loads the page again), and some browsers count that: try at once, and wait for a tap if it is not enough.
+ */
+export function openDoor(url: string, now = false): void {
   if (typeof window === 'undefined') return;
   const w = window as unknown as { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext };
   const C = w.AudioContext ?? w.webkitAudioContext;
   if (!C) return;
+  let playing = false;
+  const play = (c: AudioContext): void => {
+    if (playing) return;
+    playing = true;
+    void tune(c, url).catch(() => undefined);
+  };
   const tap = (): void => {
     if (shut) return;
     try {
-      const first = !ctx;
       const c = (ctx ??= new C({ latencyHint: 'interactive' }));
       // (inside the event, every time until it takes: Safari counts a finger lifted, not one put down)
       if (c.state !== 'running') {
@@ -63,16 +71,26 @@ export function openDoor(url: string): void {
         s.connect(c.destination);
         s.start(0);
       }
-      if (!first) return;
+      if (playing) return;
       // a game, not a noise a page makes: the ring switch leaves it alone (iOS 16.4 on)
       const session = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
       if (session) session.type = 'playback';
-      void tune(c, url).catch(() => undefined);
+      play(c);
     } catch {
       /* no sound here: the engine will find that out for itself */
     }
   };
   for (const e of EVENTS) window.addEventListener(e, tap, { capture: true, passive: true });
+  if (now) {
+    try {
+      const c = (ctx = new C({ latencyHint: 'interactive' }));
+      const go = (): void => void (c.state === 'running' && !shut && play(c));
+      c.addEventListener('statechange', go);
+      go();
+    } catch {
+      ctx = null;
+    }
+  }
   if (typeof document !== 'undefined') {
     document.addEventListener('visibilitychange', () => {
       if (!shut && ctx) void (document.hidden ? ctx.suspend() : ctx.resume()).catch(() => undefined);

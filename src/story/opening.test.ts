@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { Opening } from './opening';
 import { trackPath } from '../world/layout';
 import { BLOWN, FAST, HOLD, pace, REACH, RUN as RANGE, runAt } from './chase-logic';
 import { ahead, CAUGHT, ducked, lost, openingFor, RUN, startS, TO_TUNNEL } from './opening-logic';
@@ -8,6 +9,20 @@ import { liftSpeed } from '../game/rides';
 import { LONG_DROP } from '../world/places/canyon';
 
 describe('the opening', () => {
+  it('holds an early cut to the bank under black until its ground is present', () => {
+    const black = vi.fn(), fadeTo = vi.fn(() => false);
+    const terrain: { finishGround?: () => void } = { finishGround() {} };
+    const opening: Opening = Object.assign(Object.create(Opening.prototype), {
+      g: { terrain }, st: { page: { black }, fadeTo },
+    });
+    opening.bank();
+    expect(black).toHaveBeenCalledWith(1, 0);
+    expect(fadeTo).not.toHaveBeenCalled();
+    delete terrain.finishGround;
+    opening.bank();
+    expect(fadeTo).toHaveBeenCalledWith('river', 3, expect.any(Function));
+  });
+
   it('starts on the roof for a new game, on the bank by the switch, and never for a tool or an old hand', () => {
     expect(openingFor('', 0)).toBe('roof');
     expect(openingFor('?new', 0)).toBe('roof');

@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { MeshBuilder, mixCol, shade, type Col } from '../../chars/build';
 import { Rng } from '../../core/noise';
+import type { Fence } from '../../physics/fence';
 import type { Dresser } from '../dress';
 import { SHINGLE, TIN_ROOF, baulk, endGrain, hoop, pane, pickAt, planks, plate, quad, roofPlane, rope, slab, staves, strap, wire, type PlankOpts } from './joinery';
 
@@ -456,6 +457,28 @@ export function wagon(m: MeshBuilder, x: number, z: number, yaw: number, covered
     barrel(m, -0.3, 0.4, y0);
   }
   m.pop();
+}
+
+/** The bays of `fence` from (x0, z0) to (x1, z1), post to post, and what a bullet meets of each (physics/fence.ts): its two boards and its posts. */
+export function fenceBays(x0: number, z0: number, x1: number, z1: number, ground: (x: number, z: number) => number): Fence[] {
+  const len = Math.hypot(x1 - x0, z1 - z0);
+  const n = Math.max(1, Math.round(len / 2.4));
+  const at = (i: number): [number, number, number] => {
+    const x = x0 + ((x1 - x0) * i) / n;
+    const z = z0 + ((z1 - z0) * i) / n;
+    return [x, ground(x, z), z];
+  };
+  const out: Fence[] = [];
+  for (let i = 0; i < n; i++) {
+    const [a, b] = [at(i), at(i + 1)];
+    out.push({
+      a,
+      b,
+      rails: [[1.0, 1.0, 0.065], [0.52, pickAt(b[0], 0, b[2], 3) > 0.9 ? 0.08 : 0.55, 0.065]],
+      stakes: [[0, 0.065, 1.2], [len / n, 0.065, 1.2]],
+    });
+  }
+  return out;
 }
 
 /** A board fence over the ground from (x0, z0) to (x1, z1): posts stained dark at the foot, two rails nailed to their faces, sawn a little long. */

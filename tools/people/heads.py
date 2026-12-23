@@ -88,8 +88,10 @@ def cap_edge(P):
     return np.interp(P[..., 2], [-180, -130, -76, -20, 30], [-22, -2, 24, 42, 50])
 
 
-def lamp_cap(skull, colour, band, fine=1.):
-    """a soft felt cap cut close, with a short peak, a band with a button to each side, and a brass oil lamp at its front"""
+def lamp_cap(skull, colour, band, fine=1., lamp=True, peak_=42., drop=13., full=13., square=0., panels=8, weave="felt", stiff=None, tall=0., top_=5.):
+    """a soft felt cap cut close, with a short peak, a band with a button to each side, and a brass oil lamp at its front.
+    Other caps are cut from it: how far the peak goes and drops, how `full` the crown is, how `square` its shoulder, and what
+    colour of leather a `stiff` peak is; a `tall` crown goes straight up to that height above the eyes, and is flat on top"""
     n, k = (48, 10) if fine > .6 else (24, 5) if fine > .3 else (12, 3)
     az = np.linspace(-180, 180, n + 1)
     low = np.array([float(cap_edge(on(skull, a, 25., 4.))) for a in az])
@@ -99,22 +101,33 @@ def lamp_cap(skull, colour, band, fine=1.):
     def dome(u, v):
         a = u * 360 - 180
         y0 = np.interp(a, az, low)
+        if tall:
+            p0 = on(skull, a, y0, 7.)
+            o, w = way(a, 0.), min(1, v / .6)
+            top = p0 + o * 7 * w + np.array([0, (tall - 4 - y0) * w, 0])
+            if v <= .6:
+                return top
+            s = (v - .6) / .4
+            mid = np.array([0, tall, C[2] + 4])
+            q = top + (mid - top) * [s, 0, s]
+            q[1] = tall - 4 + 4 * np.sin(np.pi / 2 * min(1, s * 5)) - 3 * s ** 2
+            return q
         # from the band up over a full crown that leans back; it puffs out over the band
         p0 = on(skull, a, y0, 6.)
         e0 = np.degrees(np.arcsin((p0[1] - C[1]) / np.linalg.norm(p0 - C)))
         el = e0 + (90 - e0) * v
         d = way(a, el)
-        puff = 6 + 13 * np.sin(np.pi * min(1, v * 1.25)) ** .7 * (1 - .4 * v) + 5 * v
-        return C + d * (float(skull(d)) + puff + 1.2 * np.sin(np.radians(a) * 8) * np.sin(np.pi * v))
+        puff = 6 + full * np.sin(np.pi * min(1, v * 1.25)) ** .7 * (1 - .4 * v) + top_ * v + square * np.exp(-((el - 56) / 15) ** 2)
+        return C + d * (float(skull(d)) + puff + 1.2 * np.sin(np.radians(a) * panels) * np.sin(np.pi * v))
     P, T, N, U = grid(n, k, dome)
-    seam = .5 + .5 * np.cos(U[:, 0] * 2 * np.pi * 8)
-    out = [part(P, T, N, U * [.6, .15], np.outer(1 - .22 * np.maximum(0, seam - .93) / .07 * (U[:, 1] > .12), colour), 'felt', .95, out=C)]
+    seam = (.5 + .5 * np.cos(U[:, 0] * 2 * np.pi * panels)) * (panels > 0)
+    out = [part(P, T, N, U * [.6, .15], np.outer(1 - .22 * np.maximum(0, seam - .93) / .07 * (U[:, 1] > .12), colour), weave, .95, out=C)]
 
     def ring(u, v):
         a = u * 360 - 180
         return on(skull, a, np.interp(a, az, low) - 4 + 17 * v, 8.5 + 1.8 * np.sin(np.pi * v))
     P, T, N, U = grid(n, 3 if fine > .6 else 1, ring)
-    out.append(part(P, T, N, U * [.6, .02], np.outer(1 - .3 * (np.abs(U[:, 1] - .5) > .45), band), 'leather', .7, out=C))
+    out.append(part(P, T, N, U * [.6, .02], np.outer(1 - .3 * (np.abs(U[:, 1] - .5) > .45), band), 'leather' if lamp or stiff is not None else weave, .7 if lamp or stiff is not None else .95, out=C))
     # the peak: a short stiff leaf, drooping
     m, q = (18, 5) if fine > .6 else (10, 3) if fine > .3 else (5, 1)
 
@@ -123,12 +136,12 @@ def lamp_cap(skull, colour, band, fine=1.):
         p = on(skull, a, float(np.interp(a, az, low)) - 1, 7.5)
         f = np.cos(np.radians(a) * 1.35).clip(0) ** .8
         o = way(a * .55, 0.)
-        return p + o * 42 * f * v + np.array([0, -13 * f * v ** 1.6 - under, 0])
+        return p + o * peak_ * f * v + np.array([0, -drop * f * v ** 1.6 - under, 0])
     for under, flip in ((0., 1), (2.6, -1)):
         P, T, N, U = grid(m, q, lambda u, v: peak(u, v, under), loop=False)
         if N[:, 1].sum() * flip < 0:
             T, N = T[:, ::-1], -N
-        out.append(part(P, T, N, U * [.2, .04], np.outer((1 + .1 * U[:, 1]) * (1 if flip > 0 else .5), colour), 'felt', .92))
+        out.append(part(P, T, N, U * [.2, .04], np.outer((1 + .1 * U[:, 1]) * (1 if flip > 0 else .5), colour if stiff is None else stiff), weave if stiff is None else 'plain', .92 if stiff is None else .34))
     brass = np.array([.52, .33, .09])
     for s in (1, -1):
         c = on(skull, s * 66., float(np.interp(s * 66, az, low)) + 4, 11.)
@@ -136,6 +149,8 @@ def lamp_cap(skull, colour, band, fine=1.):
         t_, u_ = np.array([o[2], 0, -o[0]]), np.array([0, 1., 0])
         P, T, N, U = grid(10 if fine > .6 else 6, 3, lambda a, v: c + (t_ * np.cos(a * 2 * np.pi) + u_ * np.sin(a * 2 * np.pi)) * 7.5 * np.sin(v * np.pi / 2) + o * 3.4 * np.cos(v * np.pi / 2))
         out.append(part(P, T, N, U * .01, brass, 'plain', .34, 1., out=c - o * 6))
+    if not lamp:
+        return out
     # the lamp: a round pot with a lid, a spout that rises forward to the wick, a hook into the cap
     c = on(skull, 0., float(np.interp(0, az, low)) + 27, 17.)
     line = [(0, -13), (15, -13), (16, -11), (15.5, 2), (12.5, 8), (12.5, 10.5), (6, 12), (5, 15), (7, 17), (5, 20), (0, 21)]
@@ -182,4 +197,16 @@ def spectacles(info, colour, fine=1., crack=True):
     return out
 
 
-STYLES = dict(headscarf=headscarf, lampcap=lamp_cap)
+def rail_cap(skull, colour, band, fine=1.):
+    """a stoker's cap of blue drill: a full eight-panelled crown and a broad peak of the same cloth"""
+    return lamp_cap(skull, colour, band, fine, lamp=False, peak_=54., drop=13., full=19., top_=-2., square=0., weave='canvas')
+
+
+def guard_cap(skull, colour, band, fine=1.):
+    """a railway guard's round cap: straight sides, a flat top, a short peak of black patent leather"""
+    tall = float(skull(np.array([0, 1., 0]))) + C[1] + 6  # (just clear of the hair on top)
+    return lamp_cap(skull, colour, band, fine, lamp=False, peak_=40., drop=14., tall=tall, panels=0, weave='wool', stiff=np.array([.018, .015, .014]))
+
+
+STYLES = dict(headscarf=headscarf, lampcap=lamp_cap, railcap=rail_cap, guardcap=guard_cap)
+CAPS = {'lampcap', 'railcap', 'guardcap'}  # these come off the head whole, and need the hair cut to their edge

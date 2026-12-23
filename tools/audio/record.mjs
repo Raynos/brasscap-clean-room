@@ -13,11 +13,9 @@ writeFileSync(out, '');
 const tap = readFileSync(`${root}tools/audio/record.js`, 'utf8');
 const put = save ? `try { if (!sessionStorage.put) { sessionStorage.put = 1; localStorage.setItem("brasscap.save.v2", ${JSON.stringify(readFileSync(save, 'utf8'))}); } } catch {}` : '';
 const init = `${put}\nif (location.pathname === '/') ${tap}`;
-const p = await open({ screen: process.env.REC_SCREEN ?? 'desktop', query, session: 'bc-sound', init });
+const p = await open({ sound: true, screen: process.env.REC_SCREEN ?? 'desktop', query, session: 'bc-sound', init });
 console.log((await p.eval('!!window.__rec')) ? 'recording' : 'NOT recording');
-await p.eval('window.dispatchEvent(new PointerEvent("pointerdown")); 1');
 // (a save begins on the title page)
-await p.eval('[...document.querySelectorAll("button")].find((b) => /continue/i.test(b.textContent))?.click(); 1');
 await sleep(1500);
 if (existsSync(`${root}.shots/nav.bin`)) console.log(await p.eval(readFileSync(`${root}tools/bots/player.js`, 'utf8')));
 const end = Date.now() + Number(minutes) * 60000;

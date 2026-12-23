@@ -139,6 +139,7 @@ class Kit:
         k.dust_h = 0.35
         k.dust_top = 0.28
         k.wear = 1.0
+        k.rust = 1.0
         k.ground = True  # it stands on something (its underside is not seen)
         k.dust_col = col(DUST)
         k.prints = []
@@ -368,6 +369,8 @@ class Kit:
         path = [np.asarray(q, float) for q in path]
         r1 = r0 if r1 is None else r1
         n = len(path)
+        if r0 < 0.02:
+            limit = max(limit, 360 / sides + 6)  # thin and round: light goes round it however few its sides
         p = k.part(mat, c, gloss, path[-1] - path[0] if not closed else None, limit)
         prev = None
         for i, q in enumerate(path):
@@ -388,7 +391,10 @@ class Kit:
             for j in range(sides):
                 q = (j + 1) % sides
                 a0, b0 = i * sides, ((i + 1) % n) * sides
-                p.f.append(((a0 + j, a0 + q, b0 + q, b0 + j), False, None if tones is None else (tones[i % len(tones)],) * 4, None))
+                # (by corner and on the slant, as strands lie: a tone a face shared no corner with the next)
+                e = (i + 1) % n
+                lay = None if tones is None else tuple(tones[(g + h) % len(tones)] for g, h in ((i, j), (i, q), (e, q), (e, j)))
+                p.f.append(((a0 + j, a0 + q, b0 + q, b0 + j), False, lay, None))
         if not closed:
             if ends & 1:
                 p.f.append((tuple(reversed(range(sides))), False, None, None))
@@ -586,7 +592,7 @@ class Kit:
                 for q in f:
                     around.setdefault(q, []).append(i)
         cp, cn, cc, cg, cm, cax, cedge, ctone, cw, cd, cglow, cseed, tris = [], [], [], [], [], [], [], [], [], [], [], [], []
-        ca = []
+        ca, cq = [], []
         ao_seen = {}
         for i, f in enumerate(F):
             if not seen[i]:
@@ -615,6 +621,7 @@ class Kit:
                     for pull, wt in (((near, 0.45), (0.4, 0.55)) if k.lod == 0 else ((0.3, 0.5), (0.7, 0.5))):
                         a += wt * open_(P[q] + dd * pull + N[i] * (0.002 + fold[i] * 1.05), N[i], D24, k.reach)
                     ao_seen[key] = a
+                cq.append(q)
                 cp.append(P[q])
                 cn.append(n)
                 ca.append(a)
@@ -641,6 +648,11 @@ class Kit:
                     tris.append((base, base + j, base + j + 1))
         cp, cn, cc = np.array(cp), np.array(cn), np.array(cc)
         ca, cg, cedge, ctone, cw, cd, cglow, cseed = map(np.array, (ca, cg, cedge, ctone, cw, cd, cglow, cseed))
+        # A corner that light goes smoothly round has one shade, not one a face: the faces of a sack or a
+        # rope each said their own, a hair apart, and every such corner was sent once for each of them.
+        _, smooth = np.unique(np.concatenate([np.array(cq)[:, None], np.round(cn * 100)], 1).astype(np.int64), axis=0, return_inverse=True)
+        smooth = np.asarray(smooth).reshape(-1)
+        ca = (np.bincount(smooth, ca) / np.bincount(smooth))[smooth]
         cax = np.array(cax)
         mat = np.array(cm)
         lit = cglow > 0
@@ -658,7 +670,7 @@ class Kit:
         c = np.where(iron[:, None], c + (col(STEEL) - c) * (w * 0.7)[:, None], c)
         cg = np.where(iron, np.clip(cg + w * 0.25, 0, 1), cg)
         # rust where iron is sheltered or low, in patches
-        ru = np.where(iron, np.clip(noise(cp + off, 7.0) * 1.7 - 0.62 + (1 - ca) * 0.35, 0, 0.85), 0)
+        ru = np.where(iron, np.clip(noise(cp + off, 7.0) * 1.7 - 0.62 + (1 - ca) * 0.35, 0, 0.85) * k.rust, 0)
         c = c + (col(RUST) * (0.7 + 0.5 * n2)[:, None] - c) * ru[:, None]
         cg = cg * (1 - ru * 0.8)
         # dust: thrown up from the road, and settled on what looks at the sky

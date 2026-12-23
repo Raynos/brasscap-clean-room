@@ -5,7 +5,7 @@ import { getEnemy } from '../game/data/enemies';
 import type { Game } from '../game/game';
 import { RiderBody } from '../game/mobs/body';
 import { HOLD, pace, REACH, runAt, startFor } from './chase-logic';
-import { lineSecs } from './script';
+import { heldSecs } from './held';
 import type { Story } from './story';
 
 export class Chase {
@@ -45,7 +45,7 @@ export class Chase {
     }
     if (!this.body) {
       if (this.told < 0) {
-        this.told = lineSecs('3.10');
+        this.told = heldSecs('3.10');
         this.st.bark('3.10');
       }
       if ((this.told -= dt) > 0) return;

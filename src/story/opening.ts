@@ -13,6 +13,7 @@ import { input } from '../input';
 import { lookFor } from '../chars/looks';
 import { atmo } from '../render/atmosphere';
 import { lights, type PointLight } from '../render/lit';
+import { rideSpeed } from '../world/ride-path';
 import { ahead, ducked, FLOOR, lost, type OpeningMode, RUN, startS, TELL, WARN } from './opening-logic';
 import type { Story } from './story';
 
@@ -46,6 +47,7 @@ export class Opening {
   private flash = 0;
   private strikeIn = 4;
   private mouth = 0;
+  private waitingFrom: number | null = null;
   /** Pushing at the freight on a flatcar and getting nowhere (s). */
   private stopped = 0;
   private tellAt = 0;
@@ -101,6 +103,7 @@ export class Opening {
     tr.speed = RUN;
     const last = tr.vehicles[7]!;
     tr.jump(startS(this.mouth, last.off, tr.path.length));
+    this.waitingFrom = g.terrain.finishTrack ? tr.s : null;
     const top = last.model.decks[0]!;
     this.put(last, _v.set(0, top.y + 0.06, top.maxZ - 0.8));
     g.player.yaw = g.cam.yaw = last.yaw;
@@ -215,6 +218,10 @@ export class Opening {
     this.sinceRoll += dt;
     this.weather(dt);
     this.lamplight();
+    if (this.waitingFrom !== null) {
+      tr.hold('story', g.terrain.finishTrack ? rideSpeed(this.waitingFrom, tr.s, tr.path.length) : RUN);
+      if (!g.terrain.finishTrack) this.waitingFrom = null;
+    }
     if (this.wet) return;
     // nobody dies up here
     g.state.save.hp = Math.max(g.state.save.hp, Math.ceil(g.state.maxHp * FLOOR));
@@ -332,6 +339,12 @@ export class Opening {
   /** The bank, by Sato: out of the river, and the quest goes on from there. */
   bank(): void {
     const g = this.g;
+    // Keep the cut to black until the bank is solid. The saved opening:bank
+    // trigger retries this transition when the country has arrived.
+    if (g.terrain.finishGround) {
+      this.st.page.black(1, 0);
+      return;
+    }
     if (!this.st.fadeTo('river', 3, () => {
       this.st.page.black(0, 1.2);
       this.on = false;

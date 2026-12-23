@@ -112,10 +112,8 @@ it.each(['drifter','amos','larkin'])('%s keeps contact through the whole scene, 
 it('returns the hat to its band after every cut and bows when there is no hat bone', async()=>{
   const h=await actor('larkin'), a=new HumanAnim(h);
   const head=h.rig.bones[B.head];
-  const hat=new Group(),base=new Vector3(0,.165,.008), p=new Vector3(),q=new Vector3();
-  hat.name='hat';
-  hat.position.copy(base);
-  head.add(hat);
+  const hat=h.rig.bones[h.rig.index.hat], base=hat.position.clone(), p=new Vector3(),q=new Vector3();
+  expect(hat.parent).toBe(h.rig.bones[B.head]);
   for(const name of [...HATS,'sato_tags']){
     const dur=a.play(name);
     let gap=0;
@@ -132,6 +130,7 @@ it('returns the hat to its band after every cut and bows when there is no hat bo
     expect(hat.quaternion.w).toBeCloseTo(1);
   }
   hat.removeFromParent();
+  delete h.rig.index.hat;
   a.play('hat_off');a.update(0);
   const start=head.getWorldPosition(p).y;
   a.scrub('hat_off',1);a.update(0);
@@ -164,4 +163,42 @@ it('gives every crew member a tag and keeps the last empty line open for the pla
   expect(breath).toBeGreaterThan(.003);
   expect(breath).toBeLessThan(.018);
   expect(a.isPlaying('ada_wait')).toBe(true);
+});
+
+it('on every third courier roll, waits for quiet and reaches over the shoulder to the moving brim', async()=>{
+  for(const id of ['drifter','amos','larkin']){
+    const h=await actor(id), a=new HumanAnim(h);
+    a.seed=17; a.loose=1;
+    const hat=h.rig.bones[h.rig.index.hat], rest=h.rig.rest[h.rig.index.hat];
+    const advance=(n:number)=>{for(let i=0;i<n;i++)a.update(1/60)};
+    advance(70);
+    for(let roll=1;roll<=6;roll++){
+      a.play('roll');
+      advance(56);
+      if(id!=='drifter'||roll%3){
+        expect(hat.position.distanceTo(rest)).toBeLessThan(.001);
+        continue;
+      }
+      const back = h.rig.bones[B.chest].worldToLocal(hat.getWorldPosition(new Vector3()));
+      expect(back.z).toBeLessThan(-.19);
+      expect(back.y).toBeLessThan(.16);
+      a.aim=1;
+      advance(120);
+      a.aim=0;
+      advance(89);
+      expect(hat.position.distanceTo(rest)).toBeGreaterThan(.32);
+      let gap=0, high=0;
+      for(let i=0;i<76;i++){
+        advance(1);
+        if(i<20||i>50)continue;
+        const brim=hat.localToWorld(new Vector3(.237,-.01,.064));
+        gap=Math.max(gap,brim.distanceTo(h.sockets.handL.getWorldPosition(new Vector3())));
+        high=Math.max(high,hat.position.y-rest.y);
+      }
+      if(process.env.MOTION)console.log('brim gap, lift',gap,high);
+      expect(gap).toBeLessThan(.02);
+      expect(high).toBeGreaterThan(.05);
+      expect(hat.position.distanceTo(rest)).toBeLessThan(.001);
+    }
+  }
 });

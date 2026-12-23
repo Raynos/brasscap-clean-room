@@ -56,6 +56,8 @@ export const CAGE_H = 2.5;
  * 32 mm through and 150 mm long, its middle `grip` above the pin: 1.28 m off the floor (agreed with Motion and Scenes).
  */
 export const LEVER = { x: 1.04, y: 1.1, z: 0.25, grip: 0.19, swing: (22 * Math.PI) / 180 } as const;
+/** The hook over the south-west corner that the cage's lantern hangs from, and how far under it the flame is. */
+export const LANTERN = { x: -0.905, y: 2.425, z: 0.905, drop: 0.325 } as const;
 /** A landing's block (in the shaft while the cage is away) reaches this far from the shaft's axis, and is this tall. */
 export const BLOCK_HW = CAGE_HW + 0.3;
 export const BLOCK_H = 1.4;
