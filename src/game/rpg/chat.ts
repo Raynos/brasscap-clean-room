@@ -90,7 +90,7 @@ export class Chat {
   /** The world's tick (not while paused): passing remarks and people calling the drifter over. */
   update(_dt: number): void {
     // about one passing remark a minute, from someone near enough to hear
-    if (this.clock.due(this.t) && !this.game.story?.hushed) {
+    if (this.clock.due(this.t) && !this.game.story?.hushed && !this.game.rpg.quests.quiet) {
       const v = pickSpeaker(this.voices(), rand);
       if (v) {
         const talk = this.game.extras.talk;

@@ -412,7 +412,7 @@ export class QuestLog implements IQuestLog {
     }
 
     // 4. Small talk.
-    const idle = npc ? idleOf(npc, this.past) : [];
+    const idle = npc && !this.quiet ? idleOf(npc, this.past) : [];
     if (idle.length) conv.lines.push({ who: npcId, text: idle[Math.floor(this.rng() * idle.length) % idle.length]! });
     return conv;
   }
@@ -870,13 +870,20 @@ export class QuestLog implements IQuestLog {
     return out;
   }
 
-  /** Index of the current objective of an active quest (-1 otherwise); for world scripts. */
+  /** Set by the world: something is going on that nobody chats through (a raid). */
+  hush: () => boolean = () => false;
+  /** No small talk: from the shot that kills Amos until Ada has been told, and in a raid. */
+  get quiet(): boolean {
+    return this.hush() || (this.past('mq04', 2) && this.stateOf('mq04') !== 'done');
+  }
+
   /** Is that step of that quest behind the player? */
   readonly past = (id: string, step: number): boolean => {
     const e = this.save[id];
     return !!e && (e.state === 'done' || e.state === 'ready' || (e.state === 'active' && e.objective >= step));
   };
 
+  /** Index of the current objective of an active quest (-1 otherwise); for world scripts. */
   objectiveIndex(id: string): number {
     const e = this.save[id];
     return e && e.state === 'active' ? e.objective : -1;

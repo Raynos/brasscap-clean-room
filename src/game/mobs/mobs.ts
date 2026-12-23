@@ -787,7 +787,7 @@ export class Mobs implements System, MobHost {
     // a daily run is fought for the pay and the loot: the story's quest items were had the first time
     if (m.rule) drops = drops.filter((x) => getItem(x.id)?.kind !== 'quest');
     this.onDrops(m, drops);
-    bus.emit('enemy:killed', { uid: m.uid, defId: d.id, level: m.level, pos: { x: m.wpos.x, y: m.wpos.y, z: m.wpos.z }, rare: !!d.rareOf, elite: !!d.elite, boss: !!d.boss });
+    bus.emit('enemy:killed', { uid: m.uid, defId: d.id, level: m.level, pos: { x: m.wpos.x, y: m.wpos.y, z: m.wpos.z }, rare: !!d.rareOf, elite: !!d.elite, boss: !!d.boss, camp: m.camp });
     // a rare or better goes down with ceremony
     if (d.boss) {
       g.slow(0.25, 1.4);

@@ -24,7 +24,7 @@ const FOES: (FoeSite & { gated: boolean })[] = [...SPAWNS, ...DUNGEON_SPAWNS].ma
   const d = getEnemy(s.def)!;
   // a common may roll up as one of its rares
   const lv = Math.max(rollEnemyLevel(d, top), ...raresOf(d.id).map((r) => rollEnemyLevel(r, top)));
-  return { id: s.id, def: s.def, gated: s.ifFlag === 'lift_long_drop', top: lv, elite: !!d.elite, x: s.x, z: s.z, y: groundY(s.x, s.z, s.y) };
+  return { id: s.id, def: s.def, gated: s.ifFlag === 'lift_long_drop' || s.ifFlag === 'script:queen:wakes', top: lv, elite: !!d.elite, x: s.x, z: s.z, y: groundY(s.x, s.z, s.y) };
 });
 
 function at(poiId: string): { x: number; z: number; y: number } | null {
@@ -85,7 +85,7 @@ describe('bands round the early quests', () => {
   });
 
   it(`keeps foes two bands up ${BAND_CLEAR} m from every early quest step`, () => {
-    // (what waits for the Long Drop job is not there for anything before it)
+    // (what waits for the Long Drop job, or for the Queen to wake, is not there for anything before it)
     const early = STEPS.filter((s) => s.level < 8);
     expect(early.length).toBe(STEPS.length);
     expect(bandLeaks(STEPS, FOES.filter((f) => !f.gated))).toEqual([]);
