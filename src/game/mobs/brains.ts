@@ -222,6 +222,9 @@ class Core implements MobBrain {
 
   think(m: MobView, dt: number): void {
     if (m.mem.ready !== 1) this.setup(m);
+    // The Lazy K's firing line has no player target until called into the fight.
+    if (m.mem.siegeHold) return faceHome(m);
+    if (m.mem.siegeRun && !m.busy) return m.move(m.mem.escapeX, m.mem.escapeZ, m.def.speed);
     switch (m.state) {
       case IDLE:
       case NOTICE:
