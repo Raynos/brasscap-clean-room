@@ -51,6 +51,8 @@ export interface Body {
   die(from: number, weak?: boolean): void;
   /** How far in front of its middle the blow under way lands, m (undefined: it does not step to fit). */
   contact?(): number | undefined;
+  /** A beast: how far its middle stops from a drifter's, so that from their eyes, on a phone, its head and its mouth are in the picture (`resting`: when it is not biting). */
+  stand?(resting?: boolean): number | undefined;
   /** And how far off its facing (`askew`). */
   skew?(): number;
   /** Where its weapon is, for a glint. */
@@ -73,6 +75,15 @@ const CARRY: Partial<Record<WeaponClass, Carry>> = { knife: 'blade', sabre: 'bla
 export const RISE = 0.8;
 
 const _e = new THREE.Euler();
+const _h = new THREE.Vector3();
+
+/**
+ * Metres from a drifter's eyes to a small beast's head: as it bites, and as it
+ * stands about. Nearer than this a phone's picture has only its back in it.
+ */
+export const SEEN = { bite: 1.3, rest: 1.25 } as const;
+/** How far its bite carries its head out past where it stands, m at its natural size (measured: beast-stand.test.ts). */
+export const BITES: Record<string, number> = { beast: 0.04, snake: 0.79, crawler: 0.13, lode_crawler: 0.26, gilded_crawler: 0.26, elite_old_scratch: 0.31 };
 
 export class HumanBody implements Body {
   readonly root: THREE.Object3D;
@@ -329,6 +340,25 @@ export class CreatureBody implements Body {
     this.fallback = def.rig === 'crawler' ? 'claw' : 'bite';
     this.walks = def.rig !== 'serpent' && !(c instanceof Wyrm);
     castsDynamic(this.root);
+    // (wyrms and what flies have ways of their own)
+    this.bites = c instanceof Wyrm || def.rig === 'flyer' ? 0 : (BITES[def.id] ?? BITES[def.brain] ?? 0) * def.scale;
+    if (this.bites) {
+      c.root.updateMatrixWorld(true);
+      c.head(_h);
+      this.nose = _h.z - c.root.position.z;
+    }
+  }
+
+  /** Where its head is, in front of its middle, when it is only standing there, m. */
+  private nose = 0;
+  private readonly bites: number;
+  stand(resting = false): number | undefined {
+    if (!this.bites) return undefined;
+    return resting ? this.nose + SEEN.rest : this.nose + this.bites + SEEN.bite;
+  }
+  contact(): number | undefined {
+    const s = this.stand();
+    return s === undefined ? undefined : s - 0.34;
   }
 
   setMove(speed: number, turn: number): void {

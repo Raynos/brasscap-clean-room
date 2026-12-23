@@ -48,6 +48,8 @@ export interface MobHost {
   mayAttack?(m: Mob, a: Attack): boolean;
   /** Keeps out of somebody else's fight (a happening beside its camp) unless it is hit itself. */
   hushed?(m: Mob): boolean;
+  /** Standing on something built (a roof, a stack of crates), not on the lie of the land. */
+  perched?(m: Mob): boolean;
   /** An attack that was booked will not land after all. */
   calledOff?(m: Mob): void;
 }
@@ -126,6 +128,15 @@ const CORPSE_SINKS = 3.2;
 /** How far under its own spot a boss will step down, m. */
 const BOSS_FLOOR = 2.5;
 const KNEE = 0.55;
+/** This far over its own ground it is up on something, m, and after this long there it jumps down. */
+const HIGH = 2.2;
+const HIGH_FOR = 4;
+/** How far past where it lands a beast's leap still catches somebody, m: as far as when it landed on their feet. */
+const LEAP_GIVE = 0.6;
+/** How wide of a drifter's middle a swoop goes by, m, besides its own half. */
+const PASS = 0.55;
+/** How fast a small beast backs off somebody who walks onto it, m/s. */
+const GIVE = 3.2;
 /** Whoever's feet are this far over the roof is over the Queen's tail, m. */
 const TAIL_TOP = 0.75;
 
@@ -872,7 +883,8 @@ export class Mob implements MobView {
     if (this.strain > 0 && this.time > this.mendAt) this.strain = Math.max(0, this.strain - MEND * dt);
     let lockMove = false;
     let scripted = false;
-    if (this.cur) {
+    if (this.getDown(dt)) lockMove = scripted = true;
+    else if (this.cur) {
       const r = this.runAttack(dt);
       lockMove = r !== 'free';
       scripted = r === 'scripted';
@@ -937,6 +949,53 @@ export class Mob implements MobView {
     // Plant feet and anchor the eruption ridge against this frame's root.
     this.sync();
     this.body.update(dt);
+  }
+
+  /** How long it has been up on something over its own ground and over whoever it is after, and the jump down it is making. */
+  private highT = 0;
+  private hop: { from: THREE.Vector3; to: THREE.Vector3; t: number; s: number } | null = null;
+
+  /** Up on a roof with no way off but the eave, it goes to the edge and jumps: true while it is in the air. */
+  private getDown(dt: number): boolean {
+    const h = this.hop;
+    if (h) {
+      h.t += dt;
+      const u = Math.min(1, h.t / h.s);
+      this.pos.lerpVectors(h.from, h.to, u);
+      this.pos.y = h.from.y + (h.to.y - h.from.y) * u * u + 1.6 * u * (1 - u);
+      this.vel.set(0, 0, 0);
+      if (u < 1) return true;
+      this.hop = null;
+      this.body.setAir(false);
+      this.host.vfx.dust(_a.copy(this.pos), 1.5);
+      return true;
+    }
+    const p = this.player;
+    const up = !this.frame && !this.flying && !this.wyrm && !this.def.boss && this.pos.y > this.home.y + HIGH && (!this.aggro || this.pos.y > p.y + HIGH * 0.7) && !!this.host.perched?.(this);
+    this.highT = up ? this.highT + dt : 0;
+    if (this.highT < HIGH_FOR || this.cur || this.staggerT > 0) return false;
+    // the nearest clear drop, toward whoever it is after first
+    this.highT = HIGH_FOR - 1;
+    const to = this.aggro ? p : this.home;
+    const ahead = Math.atan2(to.x - this.pos.x, to.z - this.pos.z);
+    const ph = this.host.physics;
+    for (let d = 1; d <= 10; d += 0.75) {
+      for (let i = 0; i < 12; i++) {
+        const a = ahead + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (Math.PI / 6);
+        const x = this.pos.x + Math.sin(a) * d;
+        const z = this.pos.z + Math.cos(a) * d;
+        const g = ph.groundY(x, this.pos.y + 1, z, 16);
+        if (g === -Infinity || g > this.pos.y - 1.5) continue;
+        _a.set(x, this.pos.y + 1.2, z);
+        if (!ph.lineOfSight(_b.copy(this.pos).setY(this.pos.y + 1.2), _a) || !ph.lineOfSight(_a, _b.set(x, g + 0.5, z))) continue;
+        this.hop = { from: this.pos.clone(), to: new THREE.Vector3(x, g, z), t: 0, s: Math.max(0.55, Math.sqrt((this.pos.y - g) / 9) + d * 0.04) };
+        this.highT = 0;
+        this.yaw = a;
+        this.body.setAir(true);
+        return true;
+      }
+    }
+    return false;
   }
 
   /** Seconds until the attack under way does its harm (Infinity if none, negative once it has). */
@@ -1110,6 +1169,21 @@ export class Mob implements MobView {
     this.body.setAir(false);
   }
 
+  /** A blow's reach, or a little over where its body stops to give it, whichever is more. */
+  private reaching(reach: number, give = 0.1): number {
+    const s = this.body.stand?.();
+    return s === undefined ? reach : Math.max(reach, s + give - 0.35 - this.body.radius * 0.5);
+  }
+
+  /** Too near for its head to be seen: it gives ground at a walk, if there is any behind it. */
+  giveRoom(dt: number): void {
+    const s = this.body.stand?.(true);
+    if (s === undefined || this.busy || this.dist >= s || this.dist < 1e-3) return;
+    const p = this.player;
+    const v = Math.min(GIVE, (s - this.dist) / dt) / this.dist;
+    this.step(dt, (this.pos.x - p.x) * v, (this.pos.z - p.z) * v);
+  }
+
   private playerInArc(reach: number, arcDeg: number): boolean {
     const p = this.player;
     const dx = p.x - this.pos.x;
@@ -1141,12 +1215,14 @@ export class Mob implements MobView {
           // the last of it is a step that brings the blade to the drifter and no further: short of
           // them it cut air, and past them it cut through
           const want = this.wyrm || this.flying ? undefined : this.body.contact?.();
+          // (a beast that ran in pulls up there: it slid on under their chin)
+          if (want !== undefined && this.body.stand && this.dist - MAN < want + 0.9) this.vel.multiplyScalar(Math.exp(-dt * 16));
           if (want !== undefined) {
             const left = a.windup - t;
             const from = Math.max(0.3, a.lunge ? a.windup * 0.45 : 0);
             const gap = this.dist - MAN;
             if (left < from && gap < a.reach + (a.lunge ?? 0) + 1) {
-              const v = closeSpeed(gap, want, left, a.lunge ? Math.max(6, a.lunge / from) : 4.5);
+              const v = closeSpeed(gap, want, left, this.body.stand ? (a.lunge ?? 0.45) / from : a.lunge ? Math.max(6, a.lunge / from) : 4.5);
               if (left > 0.14) this.yaw += THREE.MathUtils.clamp(wrap(Math.atan2(p.x - this.pos.x, p.z - this.pos.z) - (this.body.skew?.() ?? 0) - this.yaw), -9 * dt, 9 * dt);
               const way = this.yaw + (this.body.skew?.() ?? 0);
               this.step(dt, Math.sin(way) * v, Math.cos(way) * v);
@@ -1165,7 +1241,7 @@ export class Mob implements MobView {
         } else if (!this.fired) {
           this.fired = true;
           const want = this.wyrm || this.flying ? undefined : this.body.contact?.();
-          if ((want === undefined || this.dist - MAN < want + 0.45) && this.playerInArc(a.reach, a.arc)) host.hurtPlayer(this, a.mult, { knockback: a.knockback, kind: 'melee' });
+          if ((want === undefined || this.dist - MAN < want + 0.45) && this.playerInArc(this.reaching(a.reach), a.arc)) host.hurtPlayer(this, a.mult, { knockback: a.knockback, kind: 'melee' });
         }
         done(a.windup + a.recover);
         return 'hold';
@@ -1215,7 +1291,8 @@ export class Mob implements MobView {
         if (u < 1) {
           const d = Math.hypot(this.to.x - this.from.x, this.to.z - this.from.z);
           // land a body short so the two don't end up inside each other
-          const k = Math.max(0, 1 - (this.body.radius + 0.5) / Math.max(d, 0.01));
+          // (a beast lands where its head is seen)
+          const k = Math.max(0, 1 - (this.body.stand?.() ?? this.body.radius + 0.5) / Math.max(d, 0.01));
           this.pos.x = this.from.x + (this.to.x - this.from.x) * k * u;
           this.pos.z = this.from.z + (this.to.z - this.from.z) * k * u;
           this.pos.y = this.from.y + (this.to.y - this.from.y) * u + (0.5 + d * 0.16) * 4 * u * (1 - u);
@@ -1231,7 +1308,7 @@ export class Mob implements MobView {
             if (gy > -Infinity) this.pos.y = gy;
           }
           host.vfx.dust(_a.copy(this.wpos), 1.5);
-          if (this.playerInArc(a.reach, 200)) host.hurtPlayer(this, a.mult, { knockback: a.knockback, kind: 'melee' });
+          if (this.playerInArc(this.reaching(a.reach, LEAP_GIVE), 200)) host.hurtPlayer(this, a.mult, { knockback: a.knockback, kind: 'melee' });
         }
         done(a.windup + a.air + a.recover);
         return 'hold';
@@ -1343,7 +1420,9 @@ export class Mob implements MobView {
         if (t < a.windup) {
           this.facePlayer();
           this.from.copy(this.pos);
-          this.to.set(p.x, p.y + 1.1, p.z);
+          // past their ear, on one side or the other, not through their eyes: it is seen going by with its mouth open
+          const off = (this.uid % 2 ? 1 : -1) * (this.body.radius + PASS);
+          this.to.set(p.x + Math.cos(this.yaw) * off, p.y + 1.1, p.z - Math.sin(this.yaw) * off);
           return 'hold';
         }
         const len = this.from.distanceTo(this.to) * 2;

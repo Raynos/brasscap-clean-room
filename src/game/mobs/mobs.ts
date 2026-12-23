@@ -519,7 +519,7 @@ export class Mobs implements System, MobHost {
     b.radius = radius;
     b.mult = mult;
     b.mesh.visible = true;
-    if (m) this.warn(to.x, to.y, to.z, radius, fuse, b.frame);
+    if (m) this.warn(to.x, to.y, to.z, radius, fuse, b.frame, undefined, m);
   }
 
   spit(m: Mob, from: THREE.Vector3, vel: THREE.Vector3, radius: number, mult: number, gravity: number): void {
@@ -563,7 +563,7 @@ export class Mobs implements System, MobHost {
     this.hazards.push(z);
     const pp = this.game.player.pos;
     if (Math.hypot(pp.x - p.x, pp.z - p.z) < h.radius + 0.3 && Math.abs(pp.y - p.y) < 2.6) this.blows.bookHazard(this.game.time, h);
-    this.warn(p.x, p.y, p.z, h.radius, h.delay, z.frame);
+    this.warn(p.x, p.y, p.z, h.radius, h.delay, z.frame, undefined, m);
   }
 
   spawnAdd(m: Mob, defId: string, x: number, z: number): void {
@@ -934,6 +934,7 @@ export class Mobs implements System, MobHost {
         b.pos.z += dz * k;
       }
       if (!a.frame && !a.def.boss) {
+        if (a.aggro && Math.abs(a.pos.y - pl.pos.y) < 1.6) a.giveRoom(dt);
         const dx = a.pos.x - pl.pos.x;
         const dz = a.pos.z - pl.pos.z;
         const min = a.radius + 0.32;
@@ -968,6 +969,10 @@ export class Mobs implements System, MobHost {
     return true;
   }
   private readonly unseen = new Unseen();
+
+  perched(m: Mob): boolean {
+    return m.wpos.y > this.game.terrain.heightAt(m.wpos.x, m.wpos.z) + 1.5;
+  }
 
   calledOff(): void {
     this.blows.cancel(this.game.time);

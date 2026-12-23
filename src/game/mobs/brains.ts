@@ -685,7 +685,9 @@ const coyoteFight: Fight = (m) => {
       } else if (mem.leapy === 1 && m.los && m.dist >= 3.5 && m.dist <= 6) {
         if (fire(m, { kind: 'leap', windup: 0.5, recover: 0.6, air: 0.45, reach: 1.4, mult: 1.0 })) return;
       }
-      approach(m, sp);
+      // (not its turn yet: it waits where they can see its teeth, not on their boots)
+      if (m.dist > r + 0.7) approach(m, sp);
+      else m.facePlayer();
       if (m.stateTime > 2.5) m.setState('circle');
       return;
     }
