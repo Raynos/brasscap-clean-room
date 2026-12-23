@@ -92,6 +92,7 @@ export async function people(): Promise<PeoplePage> {
     }
     if (q.has('draw')) {
       const gun = buildWeapon('revolvers');
+      gun.mesh.userData.kept = true; // the same pistol is drawn again
       castsDynamic(gun.mesh);
       draws.push({ body: new BodyDraw(f, anim), gun });
     }
