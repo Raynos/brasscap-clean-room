@@ -3,6 +3,7 @@
 // download to place one; its shape is in public/packs/<pack>.pack, fetched before the world is built.
 import * as THREE from 'three';
 import { detailRuns, later, splitPacks } from './ride-detail';
+import graves from './packs/graves.json';
 import halt from './packs/halt.json';
 import lamps from './packs/lamps.json';
 import lift from './packs/lift.json';
@@ -12,6 +13,7 @@ import mission from './packs/mission.json';
 import paper from './packs/paper.json';
 import perdition from './packs/perdition.json';
 import plants from './packs/plants.json';
+import saloon from './packs/saloon.json';
 import scree from './packs/scree.json';
 import street from './packs/street.json';
 import wagons from './packs/wagons.json';
@@ -42,7 +44,7 @@ interface Pack {
   pieces: Record<string, PieceDef>;
 }
 
-const PACKS = [street, wagons, lamps, plants, lift, halt, scree, livery, mine, mission, paper, perdition] as unknown as Pack[];
+const PACKS = [street, wagons, lamps, plants, lift, halt, scree, livery, mine, mission, paper, perdition, graves, saloon] as unknown as Pack[];
 
 /** Every piece by name, and the pack it is in. */
 export const PIECES = new Map<string, PieceDef & { pack: string }>();

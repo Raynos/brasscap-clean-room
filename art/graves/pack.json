@@ -1,0 +1,83 @@
+{
+  "place": "Mission Butte, the cloister and the graves under it at Boot Hill.",
+  "licence": "ours: art/graves/pieces.py",
+  "pieces": {
+    "belfry": {
+      "why": "the Brass Bell and its four arches on the skyline above the east end of the church",
+      "size": [6.0, 10.16, 6.0],
+      "max": [4500, 900, 300],
+      "near": [30, 101],
+      "far": 720
+    },
+    "cloister_arch": {
+      "why": "vault over a bay of the east walk, resting on the capitals of the shared columns",
+      "size": [3.54, 2.38, 0.71],
+      "max": [1500, 250, 110]
+    },
+    "nave_door": {
+      "why": "the leaf still hanging on the west front and its fallen mate",
+      "size": [1.24, 3.1, 0.18],
+      "max": [1500, 250, 110]
+    },
+    "pew": {
+      "why": "the benches along the nave walls and the one at the campfire",
+      "size": [2.52, 1.16, 0.59],
+      "max": [1500, 250, 110]
+    },
+    "high_altar": {
+      "why": "altar with the Deacon’s ledger, red silk and a gold fringe",
+      "size": [3.1, 1.18, 1.29],
+      "max": [1500, 250, 110]
+    },
+    "praying_saint": {
+      "why": "carved limestone in the west niche and the retablo",
+      "size": [0.51, 1.29, 0.45],
+      "max": [1500, 250, 110]
+    },
+    "votive": {
+      "why": "wax candle on a turned brass foot above the altar",
+      "size": [0.17, 0.37, 0.16],
+      "max": [500, 100, 30]
+    },
+    "grave_cross": {
+      "why": "the nailed crosses over Boot Hill’s plain graves",
+      "size": [0.86, 1.57, 2.26],
+      "max": [240, 54, 32]
+    },
+    "grave_board": {
+      "why": "three planks cut as one round headboard in the east yard",
+      "size": [0.86, 1.07, 2.25],
+      "max": [280, 94, 40]
+    },
+    "grave_stone": {
+      "why": "a cross cut in the stone at the head of the mound",
+      "size": [0.86, 1.02, 2.25],
+      "max": [300, 85, 49]
+    },
+    "grave_iron": {
+      "why": "forged crosses with ball finials in the padres’ garden",
+      "size": [0.82, 1.24, 0.45],
+      "max": [1500, 250, 110]
+    },
+    "obelisk": {
+      "why": "the father’s white obelisk behind the family rail",
+      "size": [1.1, 3.23, 1.1],
+      "max": [1500, 250, 110]
+    },
+    "cairn": {
+      "why": "roadside graves on ground too hard to dig",
+      "size": [1.14, 1.44, 1.95],
+      "max": [480, 180, 60]
+    },
+    "grave_rail": {
+      "why": "spearhead pales between the existing corner posts of the family plot",
+      "size": [2.16, 1.28, 0.12],
+      "max": [1500, 250, 110]
+    },
+    "open_grave": {
+      "why": "a shallow black cut surrounded by freshly spaded heaps in Boot Hill",
+      "size": [1.96, 0.76, 3.2],
+      "max": [1500, 250, 110]
+    }
+  }
+}
