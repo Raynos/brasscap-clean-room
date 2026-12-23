@@ -346,6 +346,12 @@ land holds.
   places looked at on the simulated phone; dearest view, Main Street, 694,142
   triangles.
 
+**After the tenth**, on main by itself (23 December 2026): quest 2 could hang at
+the rim. Amos took no step while more than 100 m from the player, so after a
+reload there, or a trip there by the map, he never came. It was on main since
+the ninth. 5 cases tested, 209 story and quest tests passed; the whole suite was
+not run for it.
+
 ## Open
 
 - On desktop the porch lamp burns out Amos's face in his last scene. Scenes.
