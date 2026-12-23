@@ -444,6 +444,14 @@ export function wakesAtUnderhalt(q: { stateOf(id: string): string; objectiveInde
   return q.stateOf('mq13') === 'active' && q.objectiveIndex('mq13') <= 4;
 }
 
+/** On the ledge over Crowe's hall, looking down into it. */
+export const CROWE_LEDGE = { x: 371.3, y: 32.25, z: 420.9, yaw: 1.53 } as const;
+
+/** Whoever dies at Crowe wakes on that ledge: the nearest post is Underhalt's, and all his men between there and here stand again. */
+export function wakesAtCrowe(q: { stateOf(id: string): string; objectiveIndex(id: string): number }, p: { x: number; y: number; z: number }): boolean {
+  return q.stateOf('mq12') === 'active' && q.objectiveIndex('mq12') === 7 && p.y < 60 && Math.hypot(p.x - 393, p.z - 422) < 45;
+}
+
 /**
  * Where an NPC stands: their town spot, else around their POI. People who
  * share a POI (Candlewick) stand in a loose ring facing outward.

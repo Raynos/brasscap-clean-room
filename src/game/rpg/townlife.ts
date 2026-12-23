@@ -21,7 +21,7 @@ import { riderPost } from '../horse-logic';
 import type { Tag, Tags } from './tags';
 import {
   alongTrip,
-  chainRoads,
+  lineFor,
   DOORS,
   DRIFTERS,
   drifterShown,
@@ -137,7 +137,7 @@ export class TownLife {
       });
     }
     for (const def of DRIFTERS) {
-      const line = chainRoads(def.route, ROADS);
+      const line = lineFor(def, ROADS);
       const L = lineLength(line);
       const pos = new THREE.Vector3();
       const at = alongTrip(line, L, def.phase * 2 * L);

@@ -221,7 +221,8 @@ export class Thumbs {
     const f = this.facts;
     f.gun = gun;
     f.ride = ride;
-    f.fight = (g.mobs?.inCombat ?? 0) > 0;
+    // (a shooting gallery too: "shoot the tins", it said, and there was a sword to press)
+    f.fight = (g.mobs?.inCombat ?? 0) > 0 || g.extras?.activities.run?.def.weapon === 'ranged';
     f.prompt = this.prompt.classList.contains('on');
     f.gap = this.gap;
     // (or one of Bess's barrels, rolling at them)
