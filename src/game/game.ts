@@ -157,6 +157,9 @@ export class Game {
   static async boot(canvas: HTMLCanvasElement, ui: HTMLElement, entry?: Entry): Promise<Game> {
     const g = new Game();
     performance.mark('boot:game code');
+    // Let a title tap paint between module evaluation, HUD layout and GPU setup.
+    const paint = () => new Promise<void>((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+    if (entry) await paint();
     // the builds before the world stamp saved a raw spot under other keys: gone, before anything reads a save
     nukeLegacySaves(defaultStorage());
     const hud = new Hud(ui);
@@ -167,11 +170,11 @@ export class Game {
       hud.loading(load.fraction, load.label);
       entry?.screen.wait(load.label, load.fraction);
     };
-    // (a synchronous stage only shows if the page gets a frame to paint before it)
-    const paint = () => new Promise<void>((r) => requestAnimationFrame(() => setTimeout(r, 0)));
     show();
+    if (entry) await paint();
     g.gfx = newGfx();
     performance.mark('boot:graphics');
+    if (entry) await paint();
     const [physics] = await Promise.all([Physics.create()]);
     g.physics = physics;
     load.done('physics');
