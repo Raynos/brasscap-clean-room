@@ -217,11 +217,41 @@ is delivered or how it is encoded. This lower bound applies only to these
 files. The rest of JavaScript includes the game (693,680), human animation
 (104,682), the Three.js module (90,279) and 163,653 in other scripts.
 
+### Rider picture check
+
+In `22c15ab1`, the chosen drifter's three opening textures total 102,884
+bytes, down from 375,018. The body still costs 247,624. The 255 live pixels
+occupy 43 six-pixel ASTC blocks. WebGPU rejected a width of 255, so the
+texture exposes 258 pixels and the shader samples the live area. As the
+remaining blocks arrive, filtering restores detail over 0.32 s of updates.
+A late base texture cannot replace a live close-up.
+
+These pairs show the original files on the left and staged files on the
+right. The simulated phone ran at 1× with a controlled clock. Both profiles
+used the placement worker. Neither produced a WebGPU or page error.
+
+- [Chooser](choices/fixes/choice.jpg) — all three 480 × 600 portraits
+  decoded. The two original screenshots matched byte for byte.
+- [First roof frame](choices/fixes/first.jpg) — the camera sees the braid
+  from behind. All three detail downloads were held on the right.
+- [First update after delivery](choices/fixes/swap.jpg) — no visible jump
+  in the braid. The base maps returned to 510, 510 and 1,020 pixels.
+- [First close shot](choices/fixes/close.jpg) — the director's `hand`
+  scene at 3.4 s. Both profiles bound the two 1,024-pixel close maps and
+  1,020-pixel hair. The gameplay captures differ slightly at pixel level.
+
+To repeat after a production build, with the port free, run
+
+```sh
+JUDGE_URL=http://127.0.0.1:5314/ node docs/v3/checks/ride-pictures.mjs
+```
+
+The check writes original pairs to `.shots/checks/ride-pictures`. It
+selects the first drifter and calls the real scene directly after the
+swap. Unit tests reconstruct the original blocks for all three drifters.
+
 ### What else could move
 
-- Saving one more mip on each 510-pixel face atlas and on the hair takes
-  the three opening files from 375,018 to 102,884 bytes. Full portraits
-  stay on the chooser. The 247,624-byte body stays on the roof.
 - Repacking only the final shape of every replaceable prop would save
   271,758 bytes. It loses close street and plant shapes seen from the train.
   Shortening the initial terrain to seven seconds saves nothing. At five
