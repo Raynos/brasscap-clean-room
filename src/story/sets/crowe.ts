@@ -82,12 +82,23 @@ export class CroweSet extends SceneSet {
     this.spaces.get('armor')!.visible = !picks && !winch;
     this.steam.mesh.visible = !picks && now < this.cut(2);
     const light = this.keyLight;
-    light.on = this.spaces.get(picks ? 'line' : winch ? 'crank' : 'armor')!;
-    if (picks) light.at.set(-1.25 + Math.min(now, 1.98) * 0.37, 1.52, 1.34);
-    else if (winch) light.at.set(-0.75, 1.38, 1);
-    else light.at.set(-0.86, 2.23, 2.51);
-    light.light.intensity = winch ? 2.45 : picks ? 0.33 + 0.47 * THREE.MathUtils.smoothstep(now, 1.53, 2.07) : 0.69;
-    if (picks) this.miners.forEach((a, i) => a.anim.scrub('miner_stop_' + (i + 1), t / 3.1));
+    if (picks) {
+      this.miners.forEach((a, i) => a.anim.scrub('miner_stop_' + (i + 1), t / 3.1));
+      // Cool bounce from the seam under the brim. Keep it close to the
+      // middle face so the other two still read against the furnace.
+      light.on = this.miners[1]!.human.sockets.head;
+      light.at.set(-0.19, 0.1, 0.46);
+      light.light.color.setHex(0xbcdcff);
+      light.light.radius = 1.25;
+      light.light.intensity = 1.42 * THREE.MathUtils.smoothstep(now, 0.9, 1.48);
+    } else {
+      light.on = this.spaces.get(winch ? 'crank' : 'armor')!;
+      if (winch) light.at.set(-0.75, 1.38, 1);
+      else light.at.set(-0.86, 2.23, 2.51);
+      light.light.color.setHex(0xffb979);
+      light.light.radius = 3.4;
+      light.light.intensity = winch ? 2.45 : 0.69;
+    }
     this.boss.anim.scrub('crowe_steam', t / 12);
     // The cylinder turns with his head. The reflected lamp stays put.
     this.brow.visible = this.shine.visible = now >= this.cut(2) && now < this.cut(3);
