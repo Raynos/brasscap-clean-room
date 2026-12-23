@@ -25,18 +25,7 @@ def read(path):
     return [(m['name'], {k: acc(i) for k, i in m['primitives'][0]['attributes'].items()}, acc(m['primitives'][0]['indices']).reshape(-1, 3)) for m in d['meshes']]
 
 
-def render(path, out, width=1500, turn=28, pitch=17):
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    s = bpy.context.scene
-    ls = read(path)[:3]
-    ph, th = math.radians(pitch), math.radians(turn)
-    d = np.array([math.sin(th) * math.cos(ph), -math.cos(th) * math.cos(ph), math.sin(ph)])
-    right = np.array([math.cos(th), math.sin(th), 0])
-    upv = np.cross(d, right)
-    P = ls[0][1]['POSITION']
-    P = np.stack([P[:, 0], -P[:, 2], P[:, 1]], 1)
-    rx, ry = P @ right, P @ upv
-    w, h = float(np.ptp(rx)), float(np.ptp(ry))
+def material():
     mat = bpy.data.materials.new('m')
     mat.use_nodes = True
     nt = mat.node_tree
@@ -50,31 +39,35 @@ def render(path, out, width=1500, turn=28, pitch=17):
     inv.inputs[2].default_value = 1
     nt.links.new(at.outputs['Alpha'], inv.inputs[0])
     nt.links.new(inv.outputs[0], bs.inputs['Roughness'])
-    # the first level large, the others beside it (stacked when the piece is wide)
-    k = [1.0, 0.62, 0.62]
-    beside = w < h * 1.7
-    x0 = [0.0, w * 0.86, w * 1.52] if beside else [0.0, w * 0.86, w * 0.86]
-    dz = [0, 0, 0] if beside else [0, h * 0.42, -h * 0.42]
-    for i, (name, a, f) in enumerate(ls):
-        p = a['POSITION']
-        me = bpy.data.meshes.new(name)
-        me.from_pydata(np.stack([p[:, 0], -p[:, 2], p[:, 1]], 1).tolist(), [], f.tolist())
-        c = me.color_attributes.new('c', 'FLOAT_COLOR', 'POINT')
-        c.data.foreach_set('color', np.clip(a['COLOR_0'], 0, 4).astype('f4').reshape(-1))
-        n = a['NORMAL']
-        me.polygons.foreach_set('use_smooth', [True] * len(f))
-        me.normals_split_custom_set_from_vertices(np.stack([n[:, 0], -n[:, 2], n[:, 1]], 1).tolist())
-        me.materials.append(mat)
-        o = bpy.data.objects.new(name, me)
-        o.scale = (k[i],) * 3
-        o.location = Vector(right * x0[i] + np.array([-d[0], -d[1], 0]) * (dz[i] / max(0.2, math.sin(ph))))
-        s.collection.objects.link(o)
-    W = x0[2] + w * 0.31 + w / 2 if beside else w * 0.86 + w * 0.31 + w / 2
-    H = h if beside else max(h, h * 1.5)
-    ctr = right * (float(rx.min() + rx.max()) / 2 + (W - w) / 2) + upv * float(ry.min() + ry.max()) / 2
+    return mat
+
+
+def stand(s, mat, name, a, f, at, k):
+    p = a['POSITION']
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(np.stack([p[:, 0], -p[:, 2], p[:, 1]], 1).tolist(), [], f.tolist())
+    c = me.color_attributes.new('c', 'FLOAT_COLOR', 'POINT')
+    c.data.foreach_set('color', np.clip(a['COLOR_0'], 0, 4).astype('f4').reshape(-1))
+    n = a['NORMAL']
+    me.polygons.foreach_set('use_smooth', [True] * len(f))
+    me.normals_split_custom_set_from_vertices(np.stack([n[:, 0], -n[:, 2], n[:, 1]], 1).tolist())
+    me.materials.append(mat)
+    o = bpy.data.objects.new(name, me)
+    o.scale = (k,) * 3
+    o.location = Vector(at)
+    s.collection.objects.link(o)
+
+
+def view(turn, pitch):
+    ph, th = math.radians(pitch), math.radians(turn)
+    d = np.array([math.sin(th) * math.cos(ph), -math.cos(th) * math.cos(ph), math.sin(ph)])
+    right = np.array([math.cos(th), math.sin(th), 0])
+    return ph, d, right, np.cross(d, right)
+
+
+def shot(s, out, d, ctr, W, H, z, width, aspect, samples=20):
     g = bpy.data.meshes.new('g')
     G = 80
-    z = min(0, float(P[:, 2].min()))
     g.from_pydata([(-G, -G, z), (G, -G, z), (G, G, z), (-G, G, z)], [], [(0, 1, 2, 3)])
     gm = bpy.data.materials.new('g')
     gm.use_nodes = True
@@ -96,8 +89,7 @@ def render(path, out, width=1500, turn=28, pitch=17):
     bg.inputs[1].default_value = 0.8
     cam = bpy.data.cameras.new('c')
     cam.type = 'ORTHO'
-    aspect = min(1.0, max(0.34, H * 1.12 / (W * 1.06)))
-    cam.ortho_scale = max(W * 1.06, H * 1.12 / aspect)
+    cam.ortho_scale = max(W, H / aspect)
     cam.clip_end = 400
     co = bpy.data.objects.new('c', cam)
     s.collection.objects.link(co)
@@ -105,7 +97,7 @@ def render(path, out, width=1500, turn=28, pitch=17):
     co.location = Vector(ctr + d * 60)
     co.rotation_euler = Vector(-d).to_track_quat('-Z', 'Y').to_euler()
     s.render.engine = 'CYCLES'
-    s.cycles.samples = 20
+    s.cycles.samples = samples
     s.cycles.use_denoising = True
     s.cycles.max_bounces = 3
     s.render.threads_mode = 'FIXED'
@@ -115,3 +107,48 @@ def render(path, out, width=1500, turn=28, pitch=17):
     s.view_settings.exposure = 0.3
     s.render.filepath = out
     bpy.ops.render.render(write_still=True)
+
+
+def box(P, right, upv):
+    P = np.stack([P[:, 0], -P[:, 2], P[:, 1]], 1)
+    rx, ry = P @ right, P @ upv
+    return P, rx, ry, float(np.ptp(rx)), float(np.ptp(ry))
+
+
+def render(path, out, width=1500, turn=28, pitch=17):
+    """One piece: its first level large, the others beside it (stacked when the piece is wide)."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    s = bpy.context.scene
+    ls = read(path)[:3]
+    ph, d, right, upv = view(turn, pitch)
+    P, rx, ry, w, h = box(ls[0][1]['POSITION'], right, upv)
+    mat = material()
+    k = [1.0, 0.62, 0.62]
+    beside = w < h * 1.7
+    x0 = [0.0, w * 0.86, w * 1.52] if beside else [0.0, w * 0.86, w * 0.86]
+    dz = [0, 0, 0] if beside else [0, h * 0.42, -h * 0.42]
+    for i, (name, a, f) in enumerate(ls):
+        stand(s, mat, name, a, f, right * x0[i] + np.array([-d[0], -d[1], 0]) * (dz[i] / max(0.2, math.sin(ph))), k[i])
+    W = x0[2] + w * 0.31 + w / 2 if beside else w * 0.86 + w * 0.31 + w / 2
+    H = h if beside else max(h, h * 1.5)
+    ctr = right * (float(rx.min() + rx.max()) / 2 + (W - w) / 2) + upv * float(ry.min() + ry.max()) / 2
+    shot(s, out, d, ctr, W * 1.06, H * 1.12, min(0, float(P[:, 2].min())), width, min(1.0, max(0.34, H * 1.12 / (W * 1.06))))
+
+
+def sheet(paths, out, cols=6, lod=0, width=1900, turn=28, pitch=26):
+    """Many pieces, each as big as its square allows, left to right and top to bottom as listed."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    s = bpy.context.scene
+    ph, d, right, upv = view(turn, pitch)
+    mat = material()
+    back = np.array([-d[0], -d[1], 0]) / math.cos(ph)
+    rows = math.ceil(len(paths) / cols)
+    for i, path in enumerate(paths):
+        ls = read(path)
+        name, a, f = ls[min(lod, len(ls) - 1)]
+        P, rx, ry, w, h = box(a['POSITION'], right, upv)
+        k = 0.86 / max(w, h)
+        x, y = i % cols + 0.5, rows - 1 - i // cols + 0.5
+        at = right * (x - k * float(rx.min() + rx.max()) / 2) + back * ((y - k * float(ry.min() + ry.max()) / 2) / math.sin(ph))
+        stand(s, mat, name, a, f, at, k)
+    shot(s, out, d, right * cols / 2 + upv * rows / 2, cols, rows, 0, width, rows / cols, 24)

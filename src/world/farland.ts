@@ -2,6 +2,7 @@
 // from far.ts), in slices by bearing, so what the lens is turned from costs nothing.
 import * as THREE from 'three';
 import { MAP_N } from './far';
+import { farFile, farSizes } from './world-files';
 import { standFor } from './unseen';
 
 export interface FarManifest {
@@ -43,20 +44,31 @@ export function seeFarland(fr: THREE.Frustum): void {
     });
 }
 
-export async function createFarland(): Promise<THREE.Group> {
-  const base = `${import.meta.env.BASE_URL}world/`;
-  const bin = async (name: string) => (await fetch(base + name)).arrayBuffer();
-  const [man, posB, attB, idxB, mapB, mat] = await Promise.all([
-    fetch(base + 'manifest.json').then((r) => r.json() as Promise<{ far: FarManifest }>),
+export async function createFarland(far?: FarManifest): Promise<THREE.Group> {
+  const group = new THREE.Group();
+  group.name = 'farland';
+  if (!far) return group;
+  const start = slices.length;
+  try {
+    await fill(group, far);
+  } catch (error) {
+    slices.length = start;
+    group.clear();
+    console.warn('Distant scenery unavailable.', error);
+  }
+  return group;
+}
+
+async function fill(group: THREE.Group, far: FarManifest): Promise<void> {
+  const sizes = farSizes(far);
+  const bin = (name: keyof typeof sizes) => farFile(name, sizes[name]);
+  const [posB, attB, idxB, mapB, mat] = await Promise.all([
     bin('far.pos.bin'),
     bin('far.att.bin'),
     bin('far.idx.bin'),
     bin('far.map.bin'),
     import('../base/farmat'),
   ]);
-  const far = man.far;
-  const group = new THREE.Group();
-  group.name = 'farland';
 
   const map = new THREE.DataTexture(new Uint8Array(mapB), MAP_N, MAP_N, THREE.RGBAFormat);
   map.minFilter = THREE.LinearMipmapLinearFilter;
@@ -88,5 +100,4 @@ export async function createFarland(): Promise<THREE.Group> {
     mesh.renderOrder = -900;
     group.add(mesh);
   }
-  return group;
 }

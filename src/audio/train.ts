@@ -10,6 +10,8 @@ const RAIL = 11.9;
 /** Two beats to a turn of a 0.72 m driver. */
 const BEAT = Math.PI * 0.72;
 const AHEAD = 0.2;
+/** How loud she is to someone standing on her, against someone by the line. */
+const ABOARD = 0.42;
 /** She is heard this far off, m. */
 export const TRAIN_RANGE = 650;
 
@@ -135,17 +137,18 @@ export class TrainVoice {
     const e = far(d, 14);
     // her in the rock and us not: it comes out of the mouth of the hole
     const shut = tr.hid * (1 - tr.bore);
-    this.place(this.eng, now, tr.loco, ear, right, e.gain * lerp(1, 0.4, shut), Math.min(e.cut, lerp(18000, 900, shut)) * (tr.riding ? 0.8 : 1), 0.35 + 0.65 * tr.bore, d);
+    this.place(this.eng, now, tr.loco, ear, right, e.gain * lerp(1, 0.4, shut) * (tr.riding ? ABOARD : 1.2), Math.min(e.cut, lerp(18000, 900, shut)) * (tr.riding ? 0.8 : 1), 0.35 + 0.65 * tr.bore, d);
     // ---- the wheels under us, or going by
-    const c = tr.riding ? { gain: 0.9, cut: 15000 } : far(dc, 7, 420);
+    // (a ride lasts minutes and has talk and shooting on it: it is held under them)
+    const c = tr.riding ? { gain: ABOARD * 0.9, cut: 15000 } : far(dc, 7, 420);
     this.place(this.run, now, tr.car, ear, right, c.gain * lerp(1, 0.45, shut), Math.min(c.cut, lerp(18000, 1200, shut)), 0.2 + 0.7 * tr.bore, dc);
 
     const k = v / 12.8;
     const close = tr.riding ? 1 : 0.85;
     b.low.frequency.setTargetAtTime(70 + 75 * Math.min(k, 2) + 60 * tr.bore, now, 0.2);
-    b.rum.gain.setTargetAtTime((0.06 + 0.36 * Math.min(1.3, k)) * close * (1 + 0.6 * tr.bore), now, 0.2);
+    b.rum.gain.setTargetAtTime((0.06 + 0.36 * Math.min(1.3, k)) * close * (1 + (tr.riding ? 0.25 : 0.6) * tr.bore), now, 0.2);
     b.humF.frequency.setTargetAtTime((430 + 230 * Math.min(k, 2)) * dop, now, 0.2);
-    b.hum.gain.setTargetAtTime((0.03 + 0.21 * Math.min(1.4, k)) * close * (1 + 0.8 * tr.bore), now, 0.2);
+    b.hum.gain.setTargetAtTime((0.03 + 0.21 * Math.min(1.4, k)) * close * (1 + (tr.riding ? 0.35 : 0.8) * tr.bore), now, 0.2);
     b.wind.gain.setTargetAtTime(tr.riding ? 0.34 * Math.min(1.8, k * k) * (1 - 0.55 * tr.bore) * tr.open : 0, now, 0.35);
     b.windF.frequency.setTargetAtTime(520 + 420 * Math.min(2, k), now, 0.3);
     b.fire.gain.setTargetAtTime(0.1 + 0.05 * k, now, 0.3);
@@ -236,11 +239,13 @@ export class TrainVoice {
     E.p = pitch * (0.96 + Math.random() * 0.08);
     const p = E.pan(pan);
     p.connect(E.out);
+    E.loose = 0.8;
     if (E.smp('clack', { amp: amp * 0.9, to: p })) {
-      E.tone({ f: 120, f1: 70, d: 0.07, amp: amp * 0.3, to: p });
+      // (nine tenths of the recorded knock is too low for a phone to play: the edge of it is made here)
+      E.nz({ ft: 'bandpass', f: 1250, q: 1.4, a: 0.0008, d: 0.045, amp: amp * 0.9, to: p });
+      E.nz({ k: 'pink', ft: 'bandpass', f: 620, q: 1.8, a: 0.001, d: 0.07, amp, to: p });
       return;
     }
-    E.loose = 0.8;
     E.nz({ ft: 'bandpass', f: 1250, q: 1.4, a: 0.0008, d: 0.05, amp: amp * 1.25, to: p });
     E.nz({ k: 'pink', ft: 'bandpass', f: 620, q: 1.8, a: 0.001, d: 0.08, amp: amp * 1.5, to: p });
     E.nz({ k: 'brown', ft: 'bandpass', f: 330, q: 1.4, a: 0.001, d: 0.09, amp: amp * 0.7, to: p });

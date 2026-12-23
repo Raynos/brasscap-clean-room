@@ -35,63 +35,70 @@ def straws(k, n, where, lift=0.3, lo=0.06, hi=0.15, c=0xD0AC60, w=0.0035):
         m.f += [((0, 1, 2, 3), False, None, None), ((3, 2, 1, 0), False, None, None)]
 
 
-def crate_box(k, W, H, D, c=PINE, rows=4, brace=True, lid=True, straw=False, t=0.02):
-    """A shipping crate about the origin, its long side to the front."""
-    gap = 0.005
+def crate_box(k, W, H, D, c=PINE, rows=4, brace=True, lid=True, straw=False):
+    """A shipping crate about the origin, W x H x D over all: planks in two tones let in behind a heavy
+    frame, a brace across each face, a few large bolts (docs/v3/art/packs/a-proof.jpg)."""
+    s = min(1.0, max(0.62, min(W, H, D) / 0.95))
+    fw, ft, t = 0.108 * s, 0.036 * s, 0.018  # the frame's width, how proud it stands, a plank
+    fr = shade(c, 1.1)
     if k.lod >= 2:
-        b = k.box(0, H / 2, 0, W - 0.02, H - 0.01, D - 0.02, shade(c, 0.94))
-        for sz in (-1, 1):
-            for sx in (-1, 1):
-                k.box(sx * (W / 2 - 0.045), H / 2, sz * D / 2, 0.09, H, 0.035, shade(c, 1.1))
-        return b
-    bh = H / rows
-    # the sides the boards run along, then the ends between them
-    for sz in (-1, 1):
-        z = sz * (D / 2 - t * 1.5)
-        for i in range(rows):
-            y = bh * (i + 0.5)
-            bd = k.board((-W / 2, y, z), (W / 2, y, z), bh - gap, t, (0, 0, sz), c, seg=2, ends=3)
-            if k.r() < 0.4:
-                s = k.rnd.choice([-1, 1])
-                k.split((s * (W / 2 - 0.004), y + k.r(-0.3, 0.3) * bh, z + sz * t / 2), (-s, 0.03, 0), (0, 0, sz), k.r(0.08, 0.2), 0.005, bd.col)
+        k.box(0, H / 2 - 0.005, 0, W - ft * 2, H - 0.012, D - ft * 2, shade(c, 0.86) if not straw else 0xB08E48)
+        for y in (fw / 2, H - fw / 2) if lid else (fw / 2,):
+            k.box(0, y, 0, W, fw, D, fr)
         for sx in (-1, 1):
-            x = sx * (W / 2 - 0.04)
-            bt = k.board((x, 0.0, z + sz * t), (x, H, z + sz * t), 0.078, t, (0, 0, sz), shade(c, 1.06), seg=2, endch=True)
-            for i in range(rows):
-                for q in (-0.24, 0.24):
-                    k.nail((x + k.r(-0.018, 0.018), bh * (i + 0.5 + q), z + sz * t * 1.5), (0, 0, sz), 0.0055, 0.05, bt.col)
-    for sx in (-1, 1):
-        x = sx * (W / 2 - t / 2)
-        for i in range(rows):
-            y = bh * (i + 0.5)
-            k.board((x, y, D / 2 - t * 2), (x, y, -D / 2 + t * 2), bh - gap, t, (sx, 0, 0), shade(c, 0.97), seg=1, ends=0)
-        xo = x + sx * t
-        for sz in (-1, 1):
-            z = sz * (D / 2 - 0.045)
-            bt = k.board((xo, 0.0, z), (xo, H, z), 0.07, t, (sx, 0, 0), shade(c, 1.05), seg=2, endch=True)
-            for i in range(rows):
-                k.nail((xo + sx * t / 2, bh * (i + 0.5) + k.r(-0.03, 0.03), z), (sx, 0, 0), 0.0055, 0.05, bt.col)
-        for y in (0.04, H - 0.04):
-            k.board((xo, y, D / 2 - 0.082), (xo, y, -D / 2 + 0.082), 0.07, t, (sx, 0, 0), shade(c, 1.02), seg=1, ends=0)
+            for sz in (-1, 1):
+                k.box(sx * (W / 2 - fw / 2 - 0.004), H / 2, sz * (D / 2 - fw / 2 - 0.004), fw, H - 0.008, fw, fr)
         if brace:
-            up = 1 if sx > 0 else -1
-            k.board((xo - sx * 0.002, 0.085, up * (D / 2 - 0.09)), (xo - sx * 0.002, H - 0.085, -up * (D / 2 - 0.09)), 0.062, t * 0.9, (sx, 0, 0), shade(c, 0.98), seg=1, ends=0)
-    n = 4
-    if lid:
-        for i in range(n):
-            z = (i + 0.5) / n * D - D / 2
-            bd = k.board((-W / 2 - 0.004, H + t / 2, z), (W / 2 + 0.004, H + t / 2, z), D / n - gap, t, (0, 1, 0), shade(c, 1.04), seg=2, endch=True)
+            for a, w, d in ((0, W, D), (math.pi, W, D), (math.pi / 2, D, W), (-math.pi / 2, D, W)):
+                with k.at(ry=a):
+                    x, z, e = w / 2 - fw, d / 2 - 0.006, fw * 0.62
+                    k.mesh([(-x, fw, z), (-x + e, fw, z), (x, H - fw - e, z), (x, H - fw, z), (x - e, H - fw, z), (-x, fw + e, z)], [(0, 1, 2, 3), (0, 3, 4, 5)], 'wood', shade(c, 1.04))
+        return
+    top = H - ft * 0.8 if lid else H
+    bh = top / rows
+    for a, w, d, front in ((0, W, D, True), (math.pi, W, D, True), (math.pi / 2, D, W, False), (-math.pi / 2, D, W, False)):
+        hw = w / 2 if front else w / 2 - ft
+        zf, zp = d / 2 - ft / 2, d / 2 - ft - t / 2
+        pw = fw if front else fw - ft
+        with k.at(ry=a):
+            for i in range(rows):
+                y = bh * (i + 0.5)
+                bd = k.board((-hw + 0.012, y, zp), (hw - 0.012, y, zp), bh - 0.006, t, (0, 0, 1), shade(c, 0.98 if (i + front) % 2 else 0.84), seg=1, ends=0, tint=0.1)
+                if k.r() < 0.35:
+                    q = k.rnd.choice([-1, 1])
+                    k.split((q * (hw - pw), y + k.r(-0.3, 0.3) * bh, zp + t / 2), (-q, 0.03, 0), (0, 0, 1), k.r(0.08, 0.2), 0.005, bd.col)
+            for y in (fw / 2, top - fw / 2):
+                k.board((-hw, y, zf), (hw, y, zf), fw, ft, (0, 0, 1), fr, seg=2, ch=0.009 * s, ends=3 if front else 0, endch=front, rough=1.5)
             for sx in (-1, 1):
-                for q in (-0.25, 0.25):
-                    k.nail((sx * (W / 2 - 0.02), H + t, z + q * D / n), (0, 1, 0), 0.0055)
-            if k.r() < 0.5:
-                s = k.rnd.choice([-1, 1])
-                k.split((s * (W / 2), H + t, z + k.r(-0.03, 0.03)), (-s, 0, 0.04), (0, 1, 0), k.r(0.1, 0.25), 0.006, bd.col)
-    else:
+                k.board((sx * (hw - pw / 2), fw, zf - 0.002), (sx * (hw - pw / 2), top - fw, zf - 0.002), pw, ft, (0, 0, 1), fr, seg=1, ch=0.009 * s, ends=0, rough=1.5)
+                for y in (fw * 0.5, top - fw * 0.5):
+                    for q in ((0.3, 1.02) if front and a == 0 else (0.42,)):
+                        k.nail((sx * (hw - fw * q), y, d / 2), (0, 0, 1), 0.0145 * s, h=0.008 * s)
+                for y in (fw * 1.45, top - fw * 1.45):
+                    k.nail((sx * (hw - pw / 2), y, d / 2 - 0.002), (0, 0, 1), 0.0145 * s, h=0.008 * s)
+            if brace:
+                x, e = hw - pw * 0.8, fw * 0.92
+                p, q = v3(-x, fw * 0.8, zf - 0.005), v3(x, top - fw * 0.8, zf - 0.005)
+                k.board(p, q, e, ft, (0, 0, 1), shade(c, 1.05), seg=2, ch=0.009 * s, ends=0, rough=1.5)
+                for m in (0.13, 0.87):
+                    k.nail(p + (q - p) * m + v3(0, 0, ft / 2), (0, 0, 1), 0.0145 * s, h=0.008 * s)
+    if lid:
+        n = 4 if min(W, D) > 0.7 else 3
+        y = top - 0.006
+        for i in range(n):
+            z = ((i + 0.5) / n - 0.5) * (D - fw * 1.4)
+            bd = k.board((-W / 2 + fw * 0.7, y, z), (W / 2 - fw * 0.7, y, z), (D - fw * 1.4) / n - 0.006, t, (0, 1, 0), shade(c, 1.0 if i % 2 else 0.88), seg=1, ends=0, tint=0.1)
+            if k.r() < 0.4:
+                q = k.rnd.choice([-1, 1])
+                k.split((q * (W / 2 - fw), y + t / 2, z), (-q, 0, 0.04), (0, 1, 0), k.r(0.1, 0.25), 0.006, bd.col)
+        yr = H - ft * 0.4
         for sz in (-1, 1):
-            k.board((-W / 2, H, sz * (D / 2 - 0.03)), (W / 2, H, sz * (D / 2 - 0.03)), 0.05, 0.02, (0, 1, 0), shade(c, 1.05), seg=2)
+            k.board((-W / 2, yr, sz * (D / 2 - fw / 2)), (W / 2, yr, sz * (D / 2 - fw / 2)), fw, ft * 0.8, (0, 1, 0), fr, seg=2, ch=0.008 * s, endch=True, rough=1.5)
+            k.board((sz * (W / 2 - fw / 2), yr - 0.003, -D / 2 + fw), (sz * (W / 2 - fw / 2), yr - 0.003, D / 2 - fw), fw, ft * 0.8, (0, 1, 0), fr, seg=1, ch=0.008 * s, ends=0, rough=1.5)
+            for sx in (-1, 1):
+                k.nail((sx * (W / 2 - fw / 2), H, sz * (D / 2 - fw / 2)), (0, 1, 0), 0.0145 * s, h=0.008 * s)
     if straw:
-        packing(k, W / 2 - 0.05, H - 0.07, D / 2 - 0.05)
+        packing(k, W / 2 - ft - t, H - 0.07, D / 2 - ft - t)
 
 
 # ------------------------------------------------------------------ poles
@@ -481,3 +488,140 @@ def chain(k, path, link=0.045, c=IRON):
         w = s if i % 2 else u
         pts = [a + f * (math.cos(q / 5 * math.tau) * link * 0.5) + w * (math.sin(q / 5 * math.tau) * link * 0.27) for q in range(5)]
         k.tube(pts, link * 0.085, None, 3, 'iron', c, 0.4, closed=True)
+
+
+# ------------------------------------------------------------------ stone, earth and weeds
+STONE = 0x9A7A62
+
+
+def stone(k, x, y, z, w, h, d, c=STONE, ry=0.0, rough=0.16, mat='stone', full=False):
+    """A field stone sitting at (x, y, z): its middle, its foot at y. Flat enough to lay, no corner square."""
+    c = k.tint(c, 0.16)
+    j = lambda q: q * (1 + k.r(-rough, rough))
+    with k.at(x, y, z, ry=ry):
+        X, Z = w / 2, d / 2
+        if k.lod >= 2:
+            k.box(0, h / 2, 0, w, h, d, c, mat)
+            return
+        base = [(-j(X), 0, j(Z)), (j(X), 0, j(Z)), (j(X), 0, -j(Z)), (-j(X), 0, -j(Z))]
+        if k.lod == 1:
+            top = [(q[0] * 0.86, j(h), q[2] * 0.84) for q in base]
+            k.mesh(base + top, [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 6, 7)], mat, c, limit=40)
+            return
+        # each side bulges, and its top is let down at the edges
+        mid = [(q[0] * k.r(1.0, 1.1), h * k.r(0.45, 0.62), q[2] * k.r(1.0, 1.1)) for q in base]
+        top = [(q[0] * k.r(0.66, 0.84), h * k.r(0.88, 1.06), q[2] * k.r(0.62, 0.82)) for q in base]
+        f = []
+        for i in range(4):
+            n = (i + 1) % 4
+            f += [(i, n, 4 + n, 4 + i), (4 + i, 4 + n, 8 + n, 8 + i)]
+        f.append((8, 9, 10, 11))
+        if full:
+            f.append((3, 2, 1, 0))
+        k.mesh(base + mid + top, f, mat, c, limit=34)
+
+
+def blade(k, at, a, L, w, lean, c, droop=0.35, mat='leaf'):
+    """A leaf or a stalk of grass from `at`, going out at angle a, seen from both sides."""
+    d = v3(math.cos(a), 0, math.sin(a))
+    s = v3(-math.sin(a), 0, math.cos(a)) * w / 2
+    p0 = v3(*at)
+    p1 = p0 + d * L * lean * 0.45 + v3(0, L * 0.62, 0)
+    p2 = p0 + d * L * lean + v3(0, L * (1 - droop * lean), 0)
+    q = k.part(mat, k.tint(c, 0.16), 0.08, None, 80)
+    q.decal = True
+    q.dusty = 0.45
+    if k.lod == 0 and L > 0.14:
+        k.put(q, [p0 - s, p0 + s, p1 + s * 0.8, p1 - s * 0.8, p2])
+        q.f += [((0, 1, 2, 3), False, (0.55, 0.55, 1, 1), None), ((3, 2, 4), False, (1, 1, 1.2), None), ((3, 2, 1, 0), False, (1, 1, 0.55, 0.55), None), ((4, 2, 3), False, (1.2, 1, 1), None)]
+    else:
+        k.put(q, [p0 - s, p0 + s, p2])
+        q.f += [((0, 1, 2), False, (0.55, 0.55, 1.15), None), ((2, 1, 0), False, (1.15, 0.55, 0.55), None)]
+
+
+def tuft(k, x, z, r, h, n, c, lean=(0.3, 1.0), w=0.012, y=0.0):
+    """Dry grass in a clump."""
+    n = n if k.lod == 0 else max(4, n // 3) if k.lod == 1 else max(3, n // 7)
+    g = 1 if k.lod == 0 else 1.9 if k.lod == 1 else 3.2
+    for i in range(n):
+        a = k.r(0, math.tau)
+        q = k.r(0, r)
+        blade(k, (x + math.cos(a) * q, y, z + math.sin(a) * q), a + k.r(-0.5, 0.5), h * k.r(0.6, 1.1), w * g, k.r(*lean), c)
+
+
+def sagebrush(k, x, z, r, h, c=0x93A080, y=0.0):
+    """A sage: grey twisted stems, and small leaves in bunches at their ends."""
+    m = 7 if k.lod == 0 else 5 if k.lod == 1 else 4
+    for i in range(m):
+        a = i / m * math.tau + k.r(-0.3, 0.3)
+        top = v3(x + math.cos(a) * r * k.r(0.35, 0.72), y + h * k.r(0.5, 0.85), z + math.sin(a) * r * k.r(0.35, 0.72))
+        if k.lod == 0:
+            mid = v3(x, y, z) * 0.55 + top * 0.45 + v3(k.r(-0.03, 0.03), -0.02, k.r(-0.03, 0.03))
+            k.tube([(x, y - 0.01, z), mid, top], 0.013, 0.006, 4, 'wood', 0x7A6A5A, 0, 0)
+        elif k.lod == 1:
+            k.tube([(x, y - 0.01, z), top], 0.016, 0.01, 3, 'wood', 0x7A6A5A, 0, 0)
+        n = 11 if k.lod == 0 else 5 if k.lod == 1 else 2
+        g = 1 if k.lod == 0 else 1.7 if k.lod == 1 else 3.0
+        for j in range(n):
+            b = k.r(0, math.tau)
+            o = top + v3(math.cos(b) * r * 0.2 * k.r(0, 1), k.r(-0.16, 0.05) * h, math.sin(b) * r * 0.2 * k.r(0, 1))
+            blade(k, o, b, h * k.r(0.24, 0.4), 0.03 * g, k.r(0.25, 1.0), c, 0.2)
+
+
+def curve(pts, n=3):
+    """A smooth line through points, `n` steps between each two: bent iron."""
+    p = [v3(*q) for q in pts]
+    out = []
+    for i in range(len(p) - 1):
+        a, b, c, d = p[max(0, i - 1)], p[i], p[i + 1], p[min(len(p) - 1, i + 2)]
+        for j in range(n):
+            t = j / n
+            out.append(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
+    return out + [p[-1]]
+
+
+def bar8(k, st, mat='wood', c=PINE, gloss=0.0, caps=3, cut=0.28, limit=50):
+    """A bar along x with its corners cut off, through stations (x, y, height, width): gun stocks, beams, barrels."""
+    rows = []
+    for x, y, h, w in st:
+        H, W = h / 2, w / 2
+        e = min(h, w) * cut
+        if k.lod == 0:
+            q = [(H, -W + e), (H, W - e), (H - e, W), (-H + e, W), (-H, W - e), (-H, -W + e), (-H + e, -W), (H - e, -W)]
+        else:
+            q = [(H, -W), (H, W), (-H, W), (-H, -W)]
+        rows.append([(x, y + a, b) for a, b in q])
+    p = k.sheet(rows, mat, c, gloss, closed=True, both=False, limit=limit, axis=(1, 0, 0))
+    m = len(rows[0])
+    if caps & 1:
+        p.f.append((tuple(reversed(range(m))), False, None, None))
+    if caps & 2:
+        p.f.append((tuple((len(rows) - 1) * m + i for i in range(m)), False, None, None))
+    return p
+
+
+def prism(k, poly, t, mat='iron', c=IRON, gloss=0.35, ch=0.004, z=0.0, axis=None):
+    """A plate cut to a convex outline in x and y (counter-clockwise), `t` thick about z, its edges broken at level 0."""
+    poly = [v3(x, y, 0) for x, y in poly]
+    n = len(poly)
+    mid = sum(poly) / n
+    if k.lod or ch <= 0:
+        rings = [(poly, -t / 2), (poly, t / 2)]
+    else:
+        inn = [q + norm(mid - q) * ch * 1.4 for q in poly]
+        rings = [(inn, -t / 2), (poly, -t / 2 + ch), (poly, t / 2 - ch), (inn, t / 2)]
+    p = k.part(mat, c, gloss, axis, 50)
+    for r_, zz in rings:
+        k.put(p, [(q[0], q[1], z + zz) for q in r_])
+    for j in range(len(rings) - 1):
+        for i in range(n):
+            q = (i + 1) % n
+            p.f.append(((j * n + i, j * n + q, (j + 1) * n + q, (j + 1) * n + i), len(rings) == 4 and j != 1, None, None))
+    p.f.append((tuple(reversed(range(n))), False, None, None))
+    p.f.append((tuple((len(rings) - 1) * n + i for i in range(n)), False, None, None))
+    return p
+
+
+def handle(k, a, b, r=0.016, c=0x9A7648, sides=7):
+    """A tool's handle, worn smooth."""
+    return stick(k, a, b, r, r * 0.9, c, sides, 3, 0.006, wob=0.03)

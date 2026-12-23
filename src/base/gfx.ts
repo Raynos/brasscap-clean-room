@@ -25,9 +25,10 @@ import { SUN_DIR, atmo } from '../render/atmosphere';
 import { litBase } from '../render/lit';
 import { Blocks } from '../world/blocks';
 import { lean } from '../render/lean';
-import { letGo, type WorldKeep } from '../render/letgo';
+import { checkDetached, type WorldKeep } from '../render/letgo';
 import { seeFarland } from '../world/farland';
 import { boundMovers, footprints } from '../render/movers';
+import { keyAir, keyHere } from '../render/key';
 import { smallBase } from '../world/small';
 import { terrainBase } from '../world/terrain';
 import { air, fall, fogAmount, haze, inMesaShade, placeHaze, skyBackground, syncAir, veiledNormal } from './air';
@@ -35,7 +36,7 @@ import { LAYER_SHADOW_FAR, LAYER_SHADOW_MOVE, LAYER_SHADOW_NEAR } from '../rende
 import { Lamps, MesaAmbient, makeSun, skyAtPoint, syncProbe, type ShadowTier } from './light';
 import { CostMeter } from './cost';
 import { lens, throughLens } from './focus';
-import { litNode, surface } from './mat';
+import { litNode, surface, terrainNode } from './mat';
 import { poolTier } from './pools';
 import { frame, fxLight, installPorts, particleTwin, unported } from './ports';
 
@@ -602,13 +603,14 @@ export class BaseGfx {
     }
     // the skinned bodies culled by a bound about their bones (render/movers.ts)
     if (!q.has('nobound')) {
-      boundMovers(this.scene, stat.frames);
+      keyHere(this.shadowFocus, stat.frames, dt);
+      boundMovers(this.scene, stat.frames, dt);
       if (!this.feet.parent) this.scene.add(this.feet, this.lee);
       this.placeFeet();
     }
     this.cost?.begin();
     this.pipeline.render();
-    letGo(this.renderer, this.scene, t0 / 1000);
+    if (import.meta.env.DEV) checkDetached(this.renderer, this.scene, t0 / 1000);
     this.keep?.update(this.renderer, t0 / 1000);
     if (stat.frames % 8 === 4) this.meter();
     this.cost?.end();
@@ -638,6 +640,9 @@ export async function installBase(canvas: HTMLCanvasElement): Promise<void> {
   // the phone lights its fixed lamps from the baked map and keeps real lights for what moves or dies
   poolTier.on = q.has('pools') ? q.get('pools') !== '0' : pickTier().name === 'phone';
   litBase.make = litNode;
+  terrainBase.make = terrainNode;
+  keyAir.sky = skyAtPoint;
+  keyAir.shaded = inMesaShade;
   // the phone draws far blocks of rock coarser (?farlod=a,b: the error allowed past 75 and 150 m; 0 for none)
   const farlod = (q.get('farlod') ?? '0.15,0.3').split(',').map(Number);
   terrainBase.far = pickTier().name === 'phone' && farlod[0]! > 0 ? { 75: farlod[0]!, 150: farlod[1] ?? farlod[0]! } : null;

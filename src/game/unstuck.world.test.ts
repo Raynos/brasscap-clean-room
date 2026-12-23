@@ -45,7 +45,7 @@ function run(seconds: number): void {
 
 /** A fresh watch on the one drifter (the world is costly to build: one for the file). */
 function fresh(): void {
-  u = new Unstuck({ physics: ph, terrain: { heightAt: w.heightAt }, player: pl, state: { dead: false, save: { discovered: [] } }, cam: { yaw: 0, arrive() {}, director: { cutTo() {} } } } as unknown as Game);
+  u = new Unstuck({ physics: ph, terrain: { heightAt: w.heightAt }, player: pl, state: { dead: false, save: { discovered: [], quests: {} } }, cam: { yaw: 0, arrive() {}, director: { cutTo() {} } } } as unknown as Game);
   u.posts = () => POST;
   pl.mode = 'move';
 }

@@ -106,7 +106,45 @@ merges first, alone.
   fair fights and the camera, ran again alone after their time limits were
   mended; the code was the same. `npm test` allows 300 s a test, 900 s to set up.
 
+**Fourth merge of 22 December, night**
+
+- Beaten foes leave memory at once, and a check warns in development if any are
+  kept (Fixes). The Judge measured three tours on a simulated phone without
+  growth, on the merge before this one.
+- All 16 faults of the first code review, and the two serious ones of the
+  second: a quest that could lock with full bags, and one-off prizes that could
+  vanish (Fixes). The save fault is also in the live V2.
+- The dead end in quest 1, the lift's mark, the script edit; every step of all
+  13 quests can be reached on foot, by ladder, lift or wire (Story). The bot
+  has not yet played all 13 from an empty save.
+- The Queen's bite staged afresh; her last blow holds until The Count (Beasts).
+- Five rooms lit like the paintings (Town). Crates, sacks and shop pieces, with
+  no pocket that stops a runner (Props).
+- The mare's new body, four gaits and a rider who sits, rises and leans (Mare).
+- The coach, freight cars, engine, cab and station pieces (Train). Carts and
+  signals beside the track are not solid yet.
+- Ten jobs in town, falls and straighter knees (Motion).
+- Shop, bags, skills, job board, talk window, rider page and the pocketbook
+  menus (Screens). The last step, loading and death pages, is in part.
+- Amos in the game (People).
+- Main Street on the simulated phone: 676,527 triangles, 290 draws, 179 MB as
+  the renderer counts it. Desktop: 1,058,249 and 379.
+- Full run of 1,239 tests: 1,230 passed, 2 skipped, 7 failed in three files.
+  Six had a stand-in save with no quests, one had a groom's brush 4 mm off the
+  new mare. After the repair those three files passed, 49 of 49; the whole
+  suite was not run again. The build works.
+
 ## Open
+
+- **First load is too long.** Limit: New Game within 60 s at 1.6 Mbps and
+  150 ms, and under 10 MB. Before: 113.6 s and 21.3 MB. On v3/fixes, not yet
+  merged: 82.0 s and 15.1 MB. Simulated phone.
+- Straight runs on foot are at 32 stops, the limit. Props is moving clutter to
+  bring it to 28 or lower; the limit stays 32.
+- Five smaller faults from the second review (happenings and bounties), with
+  Screens.
+- Safari in the iOS simulator gives no WebGPU, so it runs the WebGL2 fallback.
+  Only a real iPhone can give a WebGPU number.
 
 - `unstuck.world.test.ts`, "every cage, at every stop", failed once in a full
   run on a busy machine, then passed in two full runs and three alone. Cause
@@ -115,11 +153,6 @@ merges first, alone.
 
 - The Queen may die too fast: a touch bot took 56% of her health in 40 s, and
   the plan asks for 2 to 4 minutes. Beasts is timing every boss.
-- **Foes that die stay in memory**, found by the Judge on 9f7101b. Measured on
-  a simulated phone over two tours of seven camps, letting go at once ends at
-  276.7 MiB with 238 loose objects, a 25 s sweep at 278.0 with 509, both
-  together at 275.7 with 216. Letting go at once stays (branch v3/fixes); the
-  sweep, which is in this merge, becomes a warning in development only.
 
 ## Waiting
 

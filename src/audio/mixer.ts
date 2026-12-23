@@ -75,20 +75,22 @@ export class Mixer {
 
     // ---- the way out
     const glue = ctx.createDynamicsCompressor();
-    glue.threshold.value = -20;
-    glue.knee.value = 14;
-    glue.ratio.value = 2.6;
+    glue.threshold.value = -14;
+    glue.knee.value = 10;
+    glue.ratio.value = 2;
     glue.attack.value = 0.012;
     glue.release.value = 0.28;
-    const drive = g(1);
+    // (a browser's compressor turns itself up by its own rule, so this is set by measuring what comes out: a fight and a
+    // ride at about -16 LUFS, a quiet street at about -21)
+    const drive = g(1.2);
     const limit = ctx.createDynamicsCompressor();
-    limit.threshold.value = -5;
+    limit.threshold.value = -2.5;
     limit.knee.value = 0;
     limit.ratio.value = 20;
     limit.attack.value = 0.001;
     limit.release.value = 0.09;
-    // (a browser's compressor turns itself up by its own rule; this takes that back)
-    const undo = g(0.72);
+    // (and this one 1.4 dB)
+    const undo = g(0.85);
     const pre = g(0.25);
     const stop = ctx.createWaveShaper();
     stop.curve = ceilingCurve();
@@ -107,11 +109,11 @@ export class Mixer {
     // ---- effects
     this.sfxFader = g(1);
     this.sfxFader.connect(glue);
-    this.world = g(1);
+    this.world = g(1.45);
     this.worldTalk = g(1);
     this.world.connect(this.worldTalk);
     this.worldTalk.connect(dip()).connect(this.sfxFader);
-    this.beds = g(1);
+    this.beds = g(1.35);
     this.bedsTalk = g(1);
     this.beds.connect(this.bedsTalk);
     this.bedsTalk.connect(dip()).connect(this.sfxFader);
@@ -146,7 +148,9 @@ export class Mixer {
     edge.gain.value = 3;
     this.voiceFader = g(1);
     this.voice.connect(hp).connect(level).connect(edge).connect(this.voiceFader);
-    this.voiceFader.connect(glue);
+    // (a line stands at about -15 LUFS while it is spoken)
+    const say = g(0.6);
+    this.voiceFader.connect(say).connect(glue);
   }
 
   volumes(v: Volumes): void {

@@ -1,11 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { bus, type GameEvents, type V3 } from '../../core/events';
 import type { QuestDef, SaveData } from '../defs';
-import { getNpc } from '../data';
+import { getItem, getNpc } from '../data';
 import { QUESTS } from '../data/quests';
+import { collectiblesOf } from '../data/collectibles';
 import { poi } from '../../world/pois';
 import { newGame, PlayerState } from '../rules/player-state';
 import { killXp, totalXpAt } from '../rules/leveling';
+import { SPAWNS } from '../data/spawns';
+import { DUELS } from '../duel-logic';
+import { BOSS_GATES } from './boss-items';
 import { QuestLog } from './questlog';
 import { trackerHtml } from '../rpg/tracker';
 import { getActivity } from '../data/activities';
@@ -309,6 +313,26 @@ describe('turn-in, rewards and scripts', () => {
     expect(st.owed()).toEqual([]);
   });
 
+  it('full bags never keep a quest item out, and one takes no room from anything else', () => {
+    // (reloaded with full bags, the spectacles and the switch key were never given back, whatever was sold after)
+    for (const [def, id, i, item] of [['mq09', 'mq10', 6, 'engineers_spectacles'], ['mq12', 'mq13', 0, 'switch_key']] as const) {
+      const save = newGame();
+      save.quests[def] = { state: 'done', objective: 99, count: 0 };
+      save.quests[id] = { state: 'active', objective: i, count: 0 };
+      const st = stateAt(20, save);
+      while (st.inv.free > 0) st.giveItem('tonic', 1);
+      const log = new QuestLog(st);
+      expect(st.inv.has(item), item).toBe(true);
+      expect(log.objectiveIndex(id), id).not.toBe(i);
+      expect(st.inv.used, 'slots').toBe(st.inv.capacity);
+      log.dispose();
+    }
+    const st = stateAt(1);
+    st.inv.capacity = st.inv.used;
+    for (const q of QUESTS) for (const o of q.objectives) if (o.type === 'collect' && getItem(o.item)?.kind === 'quest') expect(st.giveItem(o.item, 1), o.item).toBe(0);
+    expect(st.inv.free).toBe(0);
+  });
+
   it('a quest gift of a gun goes into an empty hand, and waits if the bags are full', () => {
     const st = stateAt(2);
     const log = new QuestLog(st, [base({ id: 'g', onAccept: ['give:rev_navy'] })]);
@@ -340,6 +364,55 @@ describe('turn-in, rewards and scripts', () => {
     const log = new QuestLog(stateAt(1), defs);
     log.accept('main');
     expect(log.view('poster')!.state).toBe('active');
+  });
+
+  it("settles a poster taken again after its one kill was spent, on taking it or on loading the save", () => {
+    // lose the first draw, give the poster up, win the duel, take the poster again
+    const save = newGame();
+    for (const id of ['mq01', 'mq02', 'mq03']) save.quests[id] = { state: 'done', objective: 99, count: 0 };
+    save.quests.mq04 = { state: 'active', objective: 1, count: 0 };
+    const st = stateAt(10, save);
+    const log = new QuestLog(st);
+    bus.emit('script', { key: 'scene:dollar' });
+    expect(log.stateOf('bounty_dandy_jim')).toBe('active');
+    expect(log.abandon('bounty_dandy_jim')).toBe(true);
+    kill('elite_dandy_jim', at('saloon'));
+    st.setFlag('duel:done:act_duel_dandy_jim', 1);
+    bus.emit('duel:finished', { won: true, duelId: 'act_duel_dandy_jim' } as never);
+    expect(log.stateOf('mq04')).toBe('ready');
+    const purse = st.money;
+    expect(log.accept('bounty_dandy_jim')).toBe(true);
+    expect(log.stateOf('bounty_dandy_jim')).toBe('done');
+    // (his hat; the county's forty is paid once, across Ada's desk)
+    expect(st.money).toBe(purse);
+    expect(st.hasItem('hat_drummer_bowler')).toBe(true);
+    log.turnIn('mq04', 'rev_peacemaker');
+    expect(st.money).toBe(purse + 40);
+
+    // a save already hung up on it
+    const stuck = structuredClone(st.save);
+    stuck.quests.bounty_dandy_jim = { state: 'active', objective: 0, count: 0 };
+    log.dispose();
+    expect(new QuestLog(new PlayerState(stuck)).stateOf('bounty_dandy_jim')).toBe('done');
+  });
+
+  it('every poster for somebody who dies only once can still be settled after they have', () => {
+    for (const q of QUESTS.filter((x) => x.kind === 'bounty')) {
+      const o = q.objectives[0]!;
+      if (o.type !== 'kill') continue;
+      const id = [o.enemy].flat()[0]!;
+      const duel = DUELS.find((d) => d.enemy === id);
+      const gate = BOSS_GATES.get(id);
+      if (!duel && !gate) continue;
+      const save = newGame();
+      for (const d of QUESTS) if (d.kind === 'main') save.quests[d.id] = { state: 'done', objective: 99, count: 0 };
+      const st = stateAt(20, save);
+      st.setFlag(duel ? `duel:done:${duel.id}` : gate!, 1);
+      const log = new QuestLog(st);
+      expect(log.accept(q.id), q.id).toBe(true);
+      expect(log.stateOf(q.id), q.id).toBe('done');
+      log.dispose();
+    }
   });
 
   it('does not offer a quest another takes along before that one is taken', () => {
@@ -443,7 +516,10 @@ describe('tracking and waypoints', () => {
     const log = new QuestLog(stateAt(1), [def, next]);
     expect(log.waypoints()[0]).toMatchObject({ questId: 'w', npc: 'larkin', poi: 'sheriff_office' });
     log.accept('w');
-    expect(log.waypoints()).toEqual([{ questId: 'w', label: 'Coyote', x: 250, z: 8, poi: 'north_trailhead' }]);
+    // (on the nearest of them, not on the gate they are said to be near)
+    const pack = log.waypoints()[0]!;
+    expect(pack).toMatchObject({ questId: 'w', label: 'Coyote', poi: 'north_trailhead' });
+    expect(Math.min(...SPAWNS.filter((x) => x.def === 'coyote').map((x) => Math.hypot(x.x - pack.x, x.z - pack.z)))).toBeLessThan(0.1);
     kill('coyote', at('north_trailhead'));
     expect(log.waypoints()[0]).toMatchObject({ poi: 'mission_gate', label: 'Gate' });
     bus.emit('interact', { id: 'gate', kind: 'door' });
@@ -585,6 +661,7 @@ describe('the whole catalogue plays through the engine', () => {
           break;
         }
         case 'collect':
+          if (o.item === 'brass_cap') st.save.collected.push(...collectiblesOf(o.item).slice(0, o.count).map(c => c.id));
           st.giveItem(o.item, o.count - st.inv.count(o.item));
           break;
         case 'talk':
