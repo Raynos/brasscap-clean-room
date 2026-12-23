@@ -2,6 +2,7 @@
 // containers, happenings and activities, plus their HUD. game.ts makes one
 // after the train and ticks it. Console: __bc.game.extras (see goto / journal).
 import { ACTIVITIES, getActivity } from '../data/activities';
+import { loadPortraits } from '../../world/props/portraits';
 import { COLLECT_SETS, getCollectible } from '../data/collectibles';
 import { CONTAINERS, containerFlag, getContainer } from '../data/containers';
 import { HAPPENINGS, HAPPENING_SITES, getHappening } from '../data/happenings';
@@ -44,6 +45,7 @@ export interface Journal {
 }
 
 export class Extras implements System {
+  private inkRequested = false;
   readonly railway: Railway;
   readonly payroll: Payroll;
   readonly talk: TownTalk;
@@ -69,6 +71,11 @@ export class Extras implements System {
   }
 
   update(dt: number): void {
+    if (!this.inkRequested && this.g.frames > 20) {
+      this.inkRequested = true;
+      const prints = this.g.world.dresser.packs.prints;
+      void loadPortraits().then(ready => { if (ready) prints.reprint?.('wanted-'); });
+    }
     this.railway.update(dt);
     this.payroll.update(dt);
     this.collect.update(dt);

@@ -155,6 +155,16 @@
 #ui .pn .poster > span { font: 16px/1.15 var(--f-body); }
 #ui .pn .poster svg { width: 50px; height: 32px; flex-shrink: 0; }
 #ui .pn .poster b { font: bold 26px/1 Georgia, serif; margin-top: auto; }
+.woodcut { display: flex; justify-content: center; width: 100%; }
+.portraits #ui .pn .woodcut svg.ic { display: none; }
+.portraits .woodcut i {
+  width: min(200px, 100%);
+  aspect-ratio: 1;
+  background: url('/wanted.png') no-repeat;
+  background-size: 400% 400%;
+}
+.portraits .paper .woodcut { mix-blend-mode: multiply; }
+.portraits .pn:not(.paper) .woodcut i { filter: invert(1); mix-blend-mode: screen; }
 .poster .tally { display: flex; gap: 8px; align-items: center; padding: 3px; }
 .tally i { display: inline-block; width: 10px; height: 10px; border: 1.5px solid; border-radius: 50%; margin: 0 2px; }
 .tally i.filled { background: currentColor; box-shadow: 0 0 0 1px #42220f55; }

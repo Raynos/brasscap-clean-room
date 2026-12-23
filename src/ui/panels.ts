@@ -14,6 +14,7 @@ import { PanelFocus } from './panel-focus';
 import { bus } from '../core/events';
 import { railMask } from '../game/extras/rail-sites';
 import { PAYROLL, type Payroll } from '../game/extras/payroll';
+import { PORTRAITS } from '../world/props/portraits';
 import { buyCarStage, CAR_STAGES, railwayCarStage } from '../game/extras/car';
 import { buyFit, FITS, fitName, fittings, fittedGun } from '../game/extras/fittings';
 import { formatClock } from '../game/extras/logic';
@@ -36,6 +37,13 @@ import { buildRecords, playTime, trackRecords, type RecordSection, type RecordsV
 /** The word for pressing on screen, in the device in hand's terms. */
 function tapWord(): string {
   return input.device === 'touch' ? 'Tap' : 'Click';
+}
+
+function woodcut(id: string): string {
+  const faces = PORTRAITS[id];
+  if (!faces) return icon('hat');
+  const cuts = faces.map(i => `<i style="background-position:${i % 4 * 100 / 3}% ${(i >> 2) * 100 / 3}%"></i>`).join('');
+  return `<div class="woodcut" aria-hidden="true">${icon('hat')}${cuts}</div>`;
 }
 
 function stockSummary(def: AnyItemDef, st: PlayerState): string {
@@ -2594,7 +2602,7 @@ export class Panels {
     if (board && s.k === 'line') {
       const daily = t.conv.lines.slice(1).map(l => dailyNotice(l.text) ?? `<p class="poster">${esc(l.text)}</p>`).join('');
       const jobs = t.conv.offers.map(q =>
-        `<button type="button" class="poster" data-act="poster" data-arg="${esc(q.id)}"><small>WANTED</small>${icon('hat')}<strong>${esc(q.name)}</strong><b>$${q.rewards.money}</b></button>`).join('');
+        `<button type="button" class="poster" data-act="poster" data-arg="${esc(q.id)}"><small>WANTED</small>${woodcut(q.id)}<strong>${esc(q.name.replace(/^Wanted: /, ''))}</strong><b>${q.rewards.money ? '$' + q.rewards.money : 'Reward'}</b></button>`).join('');
       const st = this.deps.state;
       const i = railwayCarStage(st.save) + 1;
       const stage = CAR_STAGES[i];
