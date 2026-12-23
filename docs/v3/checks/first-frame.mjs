@@ -43,14 +43,25 @@ function observe() {
     picked = performance.now();
     if (last) gap = Math.max(gap, picked - last);
   }, true);
+  function wire() {
+    const frame = performance.getEntriesByName('boot:frame')[0].startTime;
+    const completed = performance.getEntries().filter(e => ['resource', 'navigation'].includes(e.entryType)
+      && e.encodedBodySize && e.responseEnd <= frame).sort((a, b) => a.startTime - b.startTime);
+    let network = 0, end = 0, encodedCompleted = 0;
+    for (const e of completed) {
+      network += Math.max(0, e.responseEnd - Math.max(end, e.startTime));
+      end = Math.max(end, e.responseEnd);
+      encodedCompleted += e.encodedBodySize;
+    }
+    return { encodedCompleted, networkMs: Math.round(network) };
+  }
   window.firstFrame = () => ({
     pickMs: Math.round(picked),
     longestInteractiveGapMs: Math.round(gap),
     // A response finishing after GPU readiness never counts as a whole file.
     // Includes worker scripts, which CDP reports on separate targets.
-    encodedCompleted: performance.getEntries().filter(e =>
-      ['resource', 'navigation'].includes(e.entryType) && e.responseEnd <= performance.getEntriesByName('boot:frame')[0].startTime
-    ).reduce((sum, e) => sum + e.encodedBodySize, 0),
+    ...wire(),
+    shadersMs: Math.round(performance.getEntriesByName('startup:shaders')[0].duration),
     used: used.size,
     misses: [...used].filter(p => !prepared.has(p)).map(p => p.label),
     marks: Object.fromEntries(performance.getEntriesByType('mark').filter(m => m.name.startsWith('boot:'))
@@ -74,6 +85,10 @@ try {
   if (slow) await p.send('Network.emulateNetworkConditions', {
     offline: false, latency: 150, downloadThroughput: 200000, uploadThroughput: 125000,
   });
+  await p.send('Performance.enable', { timeDomain: 'threadTicks' });
+  const thread = async () => (await p.send('Performance.getMetrics')).metrics.find(m => m.name === 'TaskDuration').value;
+  const baseline = await thread();
+  const loadBefore = load();
   await p.nav('');
   await p.press("document.querySelector('[data-front=new]')", 'New game');
   await sleep(slow ? Math.max(0, 15000 - await p.eval('performance.now()')) : 250);
@@ -84,9 +99,13 @@ try {
     await sleep(20);
   }
   const wait = Date.now() - start;
+  const mainThreadMs = Math.round(1000 * ((await thread()) - baseline));
   const r = await p.eval('firstFrame()');
-  console.log('Simulated phone, 4× CPU', slow ? '1.6 Mbit/s' : 'unlimited line',
-    { load: load(), pollWaitMs: wait, choiceToFrameMs: r.marks.frame - r.pickMs, ...r });
+  const sample = {
+    device: 'Simulated phone, 4× CPU', line: slow ? '1.6 Mbit/s' : 'unlimited',
+    loadBefore, loadAfter: load(), pollWaitMs: wait, choiceToFrameMs: r.marks.frame - r.pickMs, mainThreadMs, ...r,
+  };
+  console.log(process.argv.includes('--json') ? JSON.stringify(sample) : sample);
   if (r.tier !== 'phone' || !r.roof || !r.used) throw Error('Missing train colour pass');
   if (r.misses.length) throw Error('Cold pipelines on first draw: ' + r.misses.join(', '));
   if (!(r.marks['gpu ready'] >= r.marks.submitted && r.marks.frame >= r.marks['gpu ready']))

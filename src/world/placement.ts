@@ -35,13 +35,16 @@ class Signs extends PrintPage {
 }
 
 type Solid = { at: number[]; group?: number } & (
-  { half: number[]; turn?: number[]; fence?: Fence } | { height: number; radius: number } | { mesh: Float32Array; index: Uint32Array }
+  { half: number[]; turn?: number[]; fence?: Fence } | { points: Float32Array; turn?: number[] } | { height: number; radius: number } | { mesh: Float32Array; index: Uint32Array }
 );
 
 export class Solids implements StaticSolids {
   list: Solid[] = [];
   addBox(c: THREE.Vector3, h: THREE.Vector3, q?: THREE.Quaternion, group?: number, fence?: Fence) {
     this.list.push({ at: c.toArray(), half: h.toArray(), turn: q?.toArray(), group, fence });
+  }
+  addHull(c: THREE.Vector3, points: Float32Array, q?: THREE.Quaternion, group?: number) {
+    this.list.push({ at: c.toArray(), points: points.slice(), turn: q?.toArray(), group });
   }
   addCylinder(c: THREE.Vector3, height: number, radius: number, group?: number) {
     this.list.push({ at: c.toArray(), height, radius, group });
@@ -62,6 +65,12 @@ export function construct(input: ReturnType<typeof survey>, progress: (f: number
   const solids = new Solids();
   const signs = new Signs();
   const d = new Dresser(solids, terrain, signs);
+  // Only the packet crosses to the renderer. A builder attaching a draw
+  // directly here would silently drop it from the worker's result.
+  d.group.add = (...objects) => {
+    const names = objects.map(o => o.name || o.type).join(', ');
+    throw new Error(`d.group.add(${names}) in world worker: send placement data and assemble the draw on the main thread`);
+  };
   const { kinds, portals, spans } = placeWorld(d, progress);
   const meshes = d.prepare();
   const batches = d.batches();
@@ -84,6 +93,7 @@ export function assemble(p: Placement, terrain: Terrain, physics: StaticSolids, 
     pos.fromArray(s.at);
     if ('mesh' in s) physics.addTrimesh(s.mesh, s.index, s.group);
     else if ('half' in s) physics.addBox(pos, half.fromArray(s.half), s.turn ? turn.fromArray(s.turn) : undefined, s.group, s.fence);
+    else if ('points' in s) physics.addHull(pos, s.points, s.turn ? turn.fromArray(s.turn) : undefined, s.group);
     else physics.addCylinder(pos, s.height, s.radius, s.group);
   }
   for (const l of p.lamps) d.lamps.push({ ...l, pos: new THREE.Vector3().copy(l.pos) });

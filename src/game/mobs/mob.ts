@@ -289,10 +289,12 @@ export class Mob implements MobView {
     brain: MobBrain,
     private host: MobHost,
     seed: number,
+    /** the body that already stands there (a duel, a scene): the foe goes on in it */
+    standing?: Body,
   ) {
     this.random = new Rng(seed * 2654435761 + 17);
     this.brain = brain;
-    this.body = buildBody(def, seed);
+    this.body = standing ?? buildBody(def, seed);
     this.plate = plateOf(def, this.body.armored);
     this.maxHp = Math.max(1, Math.round(enemyBaseHp(level) * def.hpMult * (1 - this.plate)));
     this.hp = this.maxHp;

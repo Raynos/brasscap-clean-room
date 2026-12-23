@@ -26,6 +26,7 @@ class Skin {
   ids: number[] = [];
   weights: number[] = [];
   indices: number[] = [];
+  readonly scars: number[] = [];
   constructor(readonly near: boolean) {}
   v(x: number, y: number, z: number, b: number, color: number, k = 1, gloss = 0.13, web = 0) {
     this.p.push(x, y, z);
@@ -68,6 +69,35 @@ class Skin {
       this.v(p.x, p.y, p.z, b, v < 0.38 ? c : d, (0.64 + 0.44 * v) * (1 + q), g);
     });
   }
+  // Sample the actual diagonal of a skin quad. A point on the ideal
+  // analytic surface would float over its coarser triangular face.
+  sample(first: number, width: number, x: number, y: number, k: number) {
+    const i = Math.floor(x), j = Math.floor(y);
+    const a = x - i, b = y - j;
+    const stride = (width + 1) * 3;
+    const t = first + i * 3 + j * stride + k;
+    return a + b < 1
+      ? this.p[t] * (1 - a - b) + this.p[t + 3] * a + this.p[t + stride] * b
+      : this.p[t + 3 + stride] * (a + b - 1) + this.p[t + 3] * (1 - b) + this.p[t + stride] * (1 - a);
+  }
+  // Split a ribbon down a face of the existing grid. Follow both triangles
+  // of every quad so the black cut and torn silver rims flex with the plate.
+  // These indices are appended together, hidden until she is scarred.
+  split(first: number, width: number, height: number, bone: number, seed: number, head = false) {
+    const n = this.near ? (head ? 10 : 8) : 4;
+    const begin = this.indices.length;
+    this.grid(4, n, (u, v) => {
+      const split = 0.27 + v * 0.45 + 0.085 * sin(seed + 19 * v) + 0.038 * cos(37 * v);
+      const w = (0.02 + 0.067 * sin(PI * v)) * (0.91 + 0.21 * cos(17 * v + seed));
+      const x = (split + (u * 2 - 1) * w) * width;
+      const y = (0.09 + 0.87 * v) * height;
+      const sample = (k: number) => this.sample(first, width, x, y, k);
+      const rim = u === 0 || u === 1;
+      const lift = rim ? 1.024 : 1.012;
+      this.v(sample(0) * lift, sample(1) * lift, sample(2), bone, rim ? (u ? edge : 0x95745a) : u === 0.5 ? 0x201622 : 0x4d3539, 1, rim ? 0.92 : 0.15);
+    });
+    this.scars.push(...this.indices.splice(begin));
+  }
   finish() {
     const geo = new T.BufferGeometry();
     geo.setAttribute('position', new T.Float32BufferAttribute(this.p, 3));
@@ -83,7 +113,9 @@ class Skin {
     const packed = new T.InterleavedBuffer(joint, 8);
     geo.setAttribute('skinIndex', new T.InterleavedBufferAttribute(packed, 4, 0));
     geo.setAttribute('skinWeight', new T.InterleavedBufferAttribute(packed, 4, 4, true));
-    geo.setIndex(this.indices);
+    geo.userData.whole = this.indices.length;
+    geo.setIndex(this.indices.concat(this.scars));
+    geo.setDrawRange(0, this.indices.length);
     // Faceted shading derives the normal from the posed triangle.
     return geo;
   }
@@ -163,6 +195,7 @@ function body(s: Skin) {
           const tone = (0.54 + 0.32 * v + 0.14 * ore + 0.108 * jitter) * (bevel ? 0.65 : 1);
           s.v(...at(x, v), bone, c, tone, sideEdge || bevel ? 0.36 : ledge ? 0.88 : 0.68);
         });
+        if (loose >= 0 || (row === 0 && i < 14 && (i + side) % 4 === 0)) s.split(start, cuts, cuts, bone, seed);
         if (!s.near || i > 17 || (row === 2 && (i + side) % 3)) continue;
         // Native silver threads out from a seam, branching along a chip.
         // Use the same surface samples as the plate so it travels with it.
@@ -173,24 +206,9 @@ function body(s: Skin) {
             const w = sin(v * PI) ** 0.6;
             const a = (x + 1) * 0.5 * cuts;
             const b = ((y + (u - 0.5) * w * (branch ? 0.076 : 0.113)) * (cuts - 1)) / 0.94;
-            const col = Math.floor(a),
-              row = Math.floor(b);
-            const du = a - col,
-              dv = b - row,
-              stride = 3 * (cuts + 1);
-            const index = start + row * stride + col * 3;
-            // Follow the grid's actual diagonal. An analytic sample would
-            // float above a coarse, flat face partway along the curve.
-            const sample = (n: number) => {
-              const j = index + n,
-                p = s.p;
-              return du + dv < 1
-                ? p[j]! * (1 - du - dv) + p[j + 3]! * du + p[j + stride]! * dv
-                : p[j + 3 + stride]! * (du + dv - 1) + p[j + 3]! * (1 - dv) + p[j + stride]! * (1 - du);
-            };
-            const px = sample(0),
-              py = sample(1),
-              pz = sample(2);
+            const px = s.sample(start, cuts, a, b, 0),
+              py = s.sample(start, cuts, a, b, 1),
+              pz = s.sample(start, cuts, a, b, 2);
             const k = 1.003 + 0.016 * w * sin(PI * u);
             s.v(px * k, py * k, pz, bone, u === 0 ? iron : u === 1 ? silver : edge, 0.97, 0.94);
           });
@@ -341,6 +359,7 @@ function skull(s: Skin) {
     // A pair of split flanges. A pale arris turns sharply into the
     // shadow over the eye, then runs back along the crest of the cheek.
     for (const high of [true, false]) {
+      const first = s.p.length;
       s.grid(s.near ? 15 : 6, s.near ? 6 : 3, (u, v) => {
         const w = sin(PI * u) ** 0.63;
         const notch = 0.14 * sin(17 * u + 0.4) + 0.07 * sin(37 * u + d);
@@ -350,6 +369,7 @@ function skull(s: Skin) {
         const c = v === 0 ? iron : v < 0.4 ? edge : v < 0.73 ? silver : steel;
         s.v(d * x, y, z, 0, c, 0.82 + 0.17 * sin(19 * u + d * 5 + 4 * v), v === 0 ? 0.32 : 0.83);
       });
+      if (high) s.split(first, s.near ? 15 : 6, s.near ? 6 : 3, 0, d * 4.1, true);
     }
     // Flared cheekbone returning around the joint and into the neck armour.
     s.grid(s.near ? 11 : 5, s.near ? 7 : 4, (u, v) => {
@@ -441,10 +461,10 @@ function skull(s: Skin) {
 export function queenGeometry(near: boolean) {
   const s = new Skin(near);
   body(s);
-  const bodyIndices = s.indices.length;
+  const bodyIndices = s.indices.length + s.scars.length;
   mouth(s);
   skull(s);
   const geo = s.finish();
-  geo.userData.headTriangles = (s.indices.length - bodyIndices) / 3;
+  geo.userData.headTriangles = (s.indices.length + s.scars.length - bodyIndices) / 3;
   return geo;
 }

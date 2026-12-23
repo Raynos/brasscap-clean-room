@@ -13,7 +13,7 @@ import { GROUPS_RAIL } from '../../physics/physics';
 import type { Dresser } from '../dress';
 import { RAILS, type RailKind, type RailSegment } from '../rails-data';
 import { HAND_RAILS } from '../rails-hand';
-import { guardBox } from '../rails-logic';
+import { guardBox, UNBUILT } from '../rails-logic';
 import { baulk, endGrain, quad, rope, type V3 } from './joinery';
 import { bedColour, rock } from './nature';
 
@@ -562,5 +562,5 @@ export function buildGuards(d: Dresser): void {
     200,
     { far: true, source: 'guards' },
   );
-  dressGuards(d, [...RAILS, ...HAND_RAILS], LEFT_BARE);
+  dressGuards(d, [...RAILS.filter((s) => !UNBUILT.has(s.id)), ...HAND_RAILS], LEFT_BARE);
 }

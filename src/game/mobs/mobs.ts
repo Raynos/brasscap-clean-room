@@ -14,6 +14,7 @@ import type { Game, System } from '../game';
 import { enemyHit, killXp, levelColor, resolveStagger, rollEnemyLevel, rollEnemyLoot } from '../rules';
 import { brainFor } from './brains';
 import { Mob, type MobFrame, type MobHost } from './mob';
+import type { Body } from './body';
 import { WARN_LEAD, assignSlots, edgeWarn, type SlotCandidate } from './slots-logic';
 import { BlowClock, GLINT, HAZARD_TICK, Unseen, WARN, attackersFor, bladeReaches, inSight, restFor } from './fair-logic';
 import { inHaven } from './haven-logic';
@@ -258,7 +259,7 @@ export class Mobs implements System, MobHost {
   }
 
   /** Put one enemy in the world right now (quests, bosses, adds, the train). */
-  spawn(defId: string, x: number, y: number, z: number, yaw = 0, o: { camp?: string; frame?: MobFrame; level?: number; rare?: boolean } = {}): Mob | null {
+  spawn(defId: string, x: number, y: number, z: number, yaw = 0, o: { camp?: string; frame?: MobFrame; level?: number; rare?: boolean; body?: Body } = {}): Mob | null {
     let def: EnemyDef | undefined = getEnemy(defId);
     if (!def) return null;
     if (o.rare !== false && !def.boss && !def.elite && !def.rareOf) {
@@ -266,7 +267,7 @@ export class Mobs implements System, MobHost {
       for (const r of raresOf(def.id)) if (this.rng.chance(r.rareChance ?? 0.06)) def = r;
     }
     const level = o.level ?? rollEnemyLevel(def, this.rand);
-    const m = new Mob(def, level, brainFor(def), this, Math.floor(this.rng.next() * 1e6) + 1);
+    const m = new Mob(def, level, brainFor(def), this, Math.floor(this.rng.next() * 1e6) + 1, o.body);
     m.camp = o.camp ?? '';
     m.place(x, y, z, yaw, o.frame ?? null);
     if (!o.frame) this.game.gfx.scene.add(m.body.root);

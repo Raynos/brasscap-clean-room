@@ -1,0 +1,22 @@
+{
+  "place": "Quint's store on Main Street: its porch, its side wall and its window; the livery and the Halt.",
+  "licence": "ours: art/paper/pieces.py",
+  "pieces": {
+    "crate_label": {
+      "why": "on the store's porch and by its side wall, one kind of goods a crate: beans, peaches, coffee, soap",
+      "size": [0.66, 0.4, 0.46],
+      "max": [900, 160, 90],
+      "solids": [[0, 0.2, 0, 0.33, 0.2, 0.23]]
+    },
+    "tins": {
+      "why": "a pyramid of tins on top of a crate or a shelf",
+      "size": [0.41, 0.35, 0.12],
+      "max": [700, 160, 72]
+    },
+    "seed_rack": {
+      "why": "leans by the store's door: Pruitt's sunflower and radish",
+      "size": [0.56, 0.93, 0.21],
+      "max": [600, 380, 110]
+    }
+  }
+}
