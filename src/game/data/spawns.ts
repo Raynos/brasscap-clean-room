@@ -198,7 +198,7 @@ export const SPAWN_REGIONS: SpawnRegion[] = [
     camp('pruitt_rustlers', 122, 98, [RGN, RUS, RGN]),
     pack('chimney_rattlers', 172, 8, [RAT, RAT, RAT], { r: 6 }),
     // (well off the bottle fence at (150, 84): they broke up the shooting match)
-    pack('cellar_rattlers', 160, 34, [RAT, RAT, RAT], { r: 4 }),
+    pack('cellar_rattlers', 154, 114, [RAT, RAT, RAT], { r: 4 }),
   ]),
 
   // ======================================================== The Needles, 4-6
