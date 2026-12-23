@@ -1232,7 +1232,14 @@
       if (await alive()) continue;
       if (!g.train.riding) {
         still();
-        await board(id);
+        // (between two cars nobody rides: down on something first, and only then off the train)
+        for (let t = 0; t < 40 && !g.train.riding && !g.state.dead && (!g.player.grounded || t < 8); t++) await sleep(80);
+        if (!g.train.riding && !g.state.dead) {
+          const off = secs();
+          log(`off the train at ${pl().toArray().map(f0)}`);
+          await board(id);
+          log(`${g.train.riding ? 'aboard again' : 'still off'} after ${f0(secs() - off)} s`);
+        }
         continue;
       }
       if (g.story.director.scene && !g.story.director.scene.free) {
