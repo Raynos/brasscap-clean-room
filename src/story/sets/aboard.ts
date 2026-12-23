@@ -66,12 +66,12 @@ export class AboardSet extends SceneSet {
       setPose(h, { spine: [0.29, 0.06, -0.09], chest: [0.12, 0, -0.08], head: [0.24, -0.6, 0] }, k);
       if (this.grip) handTo(h, 'R', this.grip, pole.set(-1, -0.9, -0.3), k);
     }));
-    this.sato = this.bring('sato', lookFor('sato'), 42, engine).at(1.22, 1.55, -2.07, 1.31);
+    this.sato = this.bring('sato', lookFor('sato'), 42, engine).at(1.24, 1.55, -2.07, 1.43);
     lastWord(this.sato, () => {
       const h = this.sato.human;
-      setPose(h, { spine: [0.31, 0, 0], chest: [0.21, -0.16, 0.064], head: [-0.23, -0.57 + 0.77 * ease(this.t, 4.4, 8.2), 0] });
+      setPose(h, { spine: [0.56, 0, 0], chest: [0.22, -0.16, 0.064], head: [-0.51, -0.57 + 0.77 * ease(this.t, 4.4, 8.2), 0] });
       for (const s of [-1, 1]) handTo(h, s > 0 ? 'L' : 'R',
-        engine.localToWorld(v.set(1.43, 2.39, -2.07 - 0.38 * s)), pole.set(s, 0, -1));
+        engine.localToWorld(v.set(1.575, 2.385, -2.07 - 0.205 * s)), pole.set(0.25 * s, -0.26, -1));
     });
     this.add(this.walking);
     // These are the ones hidden behind the door jamb in the last shot.
@@ -128,7 +128,10 @@ export class AboardSet extends SceneSet {
     this.swing.visible = now >= M.rear && now < M.wait;
     for (const mesh of p.inside) mesh.visible = !before;
     p.ashore(before ? this.platform.root : null);
-    p.pull = close ? ease(now, M.pull - 0.25, 12.75) : 0;
+    p.helping = close;
+    // We cut away with Will's wrist against Sam's chest. See that same
+    // hand open and come out again, this time for the player.
+    p.pull = close ? ease(now, M.pull - 0.25, 12.75) : now >= M.rear ? 1 - ease(now, M.wait, M.wait + 0.68) : 0;
     if (this.walking.visible) {
       this.platform.carriers.approach(MathUtils.clamp((now - M.brake) / (M.hands - M.brake), 0, 1));
     }

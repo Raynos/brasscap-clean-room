@@ -425,3 +425,23 @@ it('keeps the yellow rope knotted to the elder as it hangs and goes slack', () =
   }
   expect(fall).toBeGreaterThan(4);
 });
+
+it('lifts eight chipped slabs with separate bed colours in the elder’s one skin', () => {
+  const c = buildCreature('boss_old_thunder') as Wyrm;
+  const g = c.mesh.geometry;
+  const { skinIndex, color, position } = g.attributes;
+  const heights = Array.from({ length: 8 }, () => new Set<number>());
+  const colours = heights.map(() => new Set<number>());
+  for (let v = 0; v < position.count; v++) {
+    const i = skinIndex.getX(v) - 16;
+    if (i < 0 || i >= 8) continue;
+    heights[i].add(Math.round(position.getY(v) * 4.5 * 100));
+    colours[i].add(Math.round(color.getX(v) * 255));
+  }
+  for (let i = 0; i < 8; i++) {
+    expect(heights[i].size).toBeGreaterThan(12);
+    expect(colours[i].size).toBeGreaterThan(8);
+  }
+  if (process.env.QUEEN) console.log('Old Thunder triangles', g.index!.count / 3);
+  expect(g.index!.count / 3).toBeLessThanOrEqual(12000);
+});

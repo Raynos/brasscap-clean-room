@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fitTag, TAG_GAP, type Box } from './tags-logic';
+import { fitTag, nearestFirst, TAG_GAP, type Box } from './tags-logic';
 
 // a phone held upright, 402 x 874, with its column of menu buttons on the right
 const safe: Box = { left: 6, top: 6, right: 396, bottom: 868 };
@@ -48,5 +48,25 @@ describe('fitTag', () => {
     const b: Box = { left: 0, top: 200, right: 95, bottom: 240 };
     const c: Box = { left: 205, top: 200, right: 400, bottom: 240 };
     expect(fitTag(150, 230, 60, 30, safe, [a, b, c], true, 500).hide).toBe(true);
+  });
+});
+
+describe('two names side by side', () => {
+  it('puts the second beside the first, or out, never over it', () => {
+    const first: Box = { left: 140, top: 470, right: 260, bottom: 500 };
+    for (let x = 100; x <= 300; x += 5) {
+      const f = fitTag(x, 505, 90, 30, safe, [first], true, 63);
+      if (!f.hide) expect(f.x + 45 <= first.left - TAG_GAP || f.x - 45 >= first.right + TAG_GAP).toBe(true);
+    }
+  });
+
+  it('places the nearest first and does not let two at one distance trade places', () => {
+    const a = { dist: 5 }, b = { dist: 4.8 }, c = { dist: 2 };
+    const list = [a, b, c];
+    nearestFirst(list, 0.5);
+    expect(list).toEqual([c, a, b]);
+    a.dist = 5.6;
+    nearestFirst(list, 0.5);
+    expect(list).toEqual([c, b, a]);
   });
 });

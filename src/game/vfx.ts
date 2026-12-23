@@ -46,6 +46,8 @@ void main() {
 type Cut = 'steam' | 'dust' | 'smoke' | 'fire' | 'soil' | 'chip' | 'splinter' | 'drop' | 'spark' | 'gold';
 interface P {
   shape?: Cut;
+  /** Height of the contact that raised the dust, including a moving deck. */
+  floor: number;
   x: number;
   y: number;
   z: number;
@@ -120,8 +122,8 @@ const CAMP: Burst[] = [
   { n: 1, speed: [0.1, 0.4], life: [1.6, 3], size: [0.35, 0.5], grow: 3.4, color: [0.26, 0.22, 0.22], alpha: 0.2, up: 1.4, drag: 0.3 },
 ];
 type Travel = 'hoof' | 'boot' | 'wheel' | 'dodge';
-const travel: Burst = { shape: 'dust', n: 1, dir: back, cone: 0.49, speed: [0, 0], life: [0, 0], size: [0, 0], grow: 2.1, color: [0,0,0], alpha: 0.64, drag: 2.6, spread: 0.055 };
-const grit: Burst = { shape: 'soil', n: 2, dir: back, cone: 0.54, speed: [1.3, 3.9], life: [0.2, 0.42], size: [0.023, 0.048], color: travel.color, up: 0.95, gravity: 10 };
+const travel: Burst = { shape: 'dust', n: 1, dir: back, cone: 0.49, speed: [0, 0], life: [0, 0], size: [0, 0], grow: 1.84, color: [0,0,0], drag: 2.6, spread: 0.055 };
+const grit: Burst = { shape: 'soil', n: 2, dir: back, cone: 0.54, speed: [1.3, 3.9], life: [0.2, 0.42], size: [0.015, 0.032], alpha: 0.38, color: travel.color, up: 0.95, gravity: 10 };
 function widthAt(w: number, scale: number, d: number, lo: number, hi: number, k: number) {
   return THREE.MathUtils.clamp(w * scale * k / d, lo, hi) * d / scale;
 }
@@ -147,6 +149,25 @@ const hash = (i: number, seed: number) => {
 // those cuts into the scene's single triangle draw, retaining standalone use.
 const writers = new WeakMap<THREE.Scene, Facets[]>();
 
+// Unit rim in the plane of the lens. The same coordinates travel with
+// the puff as it grows, so its noise never slides over the ground.
+const rim = Array.from({ length: 6 }, (_, i) => new THREE.Vector2(Math.cos(i * Math.PI / 3), Math.sin(i * Math.PI / 3)));
+
+const NO_FEET: THREE.Vector3[] = [];
+
+// A short capsule up each boot or pastern. Sample at the fan's centre
+// and rim instead of copying the whole scene's depth on the phone.
+function clearOfLegs(p: THREE.Vector3, feet: THREE.Vector3[], n: number) {
+  let d2 = 1;
+  for (let i = 0; i < n; i++) {
+    const f = feet[i]!;
+    const x = p.x - f.x, z = p.z - f.z, y = p.y - f.y;
+    const dy = y < 0 ? y : Math.max(0, y - 0.48);
+    d2 = Math.min(d2, x * x + z * z + dy * dy);
+  }
+  return 0.1 + 0.9 * sstep(0.065 ** 2, 0.235 ** 2, d2);
+}
+
 /**
  * Hard-edged triangles in flat colour: the blade's arc, the star of a blow, a
  * muzzle flash, a bullet's streak. The world here is cut from flat facets, and
@@ -159,6 +180,7 @@ export class Facets {
   readonly mesh: THREE.Mesh;
   private pos: Float32Array;
   private col: Float32Array;
+  private dust: Uint8Array;
   private n = 0;
   /** `lie`: drawn lying on a surface (marks on the ground), pulled a hair toward the eye so it does not fight it. */
   constructor(
@@ -169,9 +191,11 @@ export class Facets {
   ) {
     this.pos = new Float32Array(max * 9);
     this.col = new Float32Array(max * 12);
+    this.dust = new Uint8Array(max * 12);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.StreamDrawUsage));
     g.setAttribute('color', new THREE.BufferAttribute(this.col, 4).setUsage(THREE.StreamDrawUsage));
+    g.setAttribute('dust', new THREE.BufferAttribute(this.dust, 4, true).setUsage(THREE.StreamDrawUsage));
     this.mesh = new THREE.Mesh(
       g,
       new THREE.ShaderMaterial({
@@ -201,11 +225,16 @@ export class Facets {
   append(src: Facets): void {
     const count = Math.min(this.max - this.n, src.n);
     for (let i = 0; i < count * 9; i++) this.pos[this.n * 9 + i] = src.pos[i];
-    for (let i = 0; i < count * 12; i++) this.col[this.n * 12 + i] = src.col[i];
+    for (let i = 0; i < count * 12; i++) {
+      this.col[this.n * 12 + i] = src.col[i];
+      this.dust[this.n * 12 + i] = src.dust[i];
+    }
     this.n += count;
   }
 
   begin(): void {
+    // A flash or a blade can reuse last frame's dust vertices.
+    this.dust.fill(0, 0, this.n * 12);
     this.n = 0;
   }
 
@@ -236,12 +265,42 @@ export class Facets {
     this.n++;
   }
 
+  /** Four bytes per vertex: local xy, noise seed (zero for ordinary
+   * facets), height above contact biased by half a metre. */
+  private dustVertex(offset: number, x: number, y: number, seed: number, height: number): void {
+    const d = this.dust;
+    d[offset] = Math.round(127 * x) + 128;
+    d[offset + 1] = Math.round(127 * y) + 128;
+    d[offset + 2] = seed;
+    d[offset + 3] = Math.min(255, Math.max(0, Math.round(255 * height) + 128));
+  }
+
+  dustFan(at: THREE.Vector3, r: number, floor: number, seed: number, col: Rgb, alpha: number, feet: THREE.Vector3[], n: number): void {
+    if (this.n + 6 > this.max) return;
+    const centre = alpha * clearOfLegs(at, feet, n);
+    _p0.copy(at).addScaledVector(_r, r);
+    let a = alpha * clearOfLegs(_p0, feet, n);
+    for (let i = 0; i < 6; i++) {
+      const u = rim[i]!, v = rim[(i + 1) % 6]!;
+      _p1.copy(at).addScaledVector(_r, v.x * r).addScaledVector(_u, v.y * r * 0.65);
+      const b = alpha * clearOfLegs(_p1, feet, n);
+      const k = this.n * 12;
+      this.tri(at, _p0, _p1, col, centre, a, b);
+      this.dustVertex(k, 0, 0, seed, at.y - floor);
+      this.dustVertex(k + 4, u.x, u.y, seed, _p0.y - floor);
+      this.dustVertex(k + 8, v.x, v.y, seed, _p1.y - floor);
+      _p0.copy(_p1);
+      a = b;
+    }
+  }
+
   end(): void {
     this.mesh.visible = this.n > 0;
     if (!this.n) return;
     this.mesh.geometry.setDrawRange(0, this.n * 3);
     changedPrefix(this.mesh.geometry.attributes.position as THREE.BufferAttribute, this.n * 3);
     changedPrefix(this.mesh.geometry.attributes.color as THREE.BufferAttribute, this.n * 3);
+    changedPrefix(this.mesh.geometry.attributes.dust as THREE.BufferAttribute, this.n * 3);
   }
 }
 
@@ -491,10 +550,14 @@ export class Vfx {
   private fires: THREE.Vector3[] = [];
   private fireAcc = 0;
   private readonly writers: Facets[] = [];
+  /** Read the posed feet only once, on a frame that actually has nearby dust. */
+  dustFeet?: (out: THREE.Vector3[]) => number;
+  private readonly feet = Array.from({ length: 6 }, () => new THREE.Vector3());
+  private footCount = -1;
 
   constructor(scene: THREE.Scene) {
     for (let i = 0; i < MAX; i++) {
-      this.ps.push({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 0, max: 1, s0: 1, s1: 1, r: 1, g: 1, b: 1, a: 1, add: false, grav: 0, drag: 0 });
+      this.ps.push({ x: 0, y: 0, z: 0, floor: 0, vx: 0, vy: 0, vz: 0, life: 0, max: 1, s0: 1, s1: 1, r: 1, g: 1, b: 1, a: 1, add: false, grav: 0, drag: 0 });
       this.free[i] = i;
     }
     this.pos = new Float32Array(MAX * 3);
@@ -551,6 +614,7 @@ export class Vfx {
       const id = this.free[this.alive];
       const p = this.ps[id]!;
       p.shape = o.shape;
+      p.floor = at.y;
       // direction
       let dx: number;
       let dy: number;
@@ -664,14 +728,14 @@ export class Vfx {
     back.y = directed ? (hoof ? 0.46 : 0.16) : 1;
     travel.cone = directed ? 0.43 : 1.44;
     const speed = boot ? 2.8 : hoof ? 4.1 : dodge ? 9.4 : kind === 'wheel' ? 6.6 : 1.8 * size;
-    travel.alpha = hoof ? 0.425 : 0.64;
+    travel.alpha = hoof ? 0.52 : boot ? 0.62 : 0.45;
     travel.n = Math.max(2, Math.round(5 * amount));
     travel.speed[0] = speed * 0.29;
     travel.speed[1] = speed;
     travel.size[0] = 0.09 * size;
     travel.size[1] = 0.17 * size + 0.045;
     travel.up = hoof ? 0.68 : boot ? 0.38 : 0.51;
-    travel.life[1] = boot ? 0.65 : dodge ? 0.9 : 1.1;
+    travel.life[1] = boot ? 0.6 : hoof ? 0.77 : 0.88;
     travel.life[0] = travel.life[1] * 0.58;
     travel.spread = boot ? 0.075 : 0.133;
     this.burst(at, travel);
@@ -1050,13 +1114,23 @@ export class Vfx {
       }
       return;
     }
+    if (p.shape === 'dust') {
+      // Grow and disperse. Limit both the area and the opacity near the lens.
+      const size = p.s0 + (p.s1 - p.s0) * (1 - (1 - u) ** 3);
+      const r = Math.min(z * 0.055, size * 0.87) * (1 - sstep(0.62, 1, u) * 0.5);
+      const a = p.a * sstep(0.5, 1.45, z) * sstep(0, 0.095, u) * (1 - sstep(0.16, 0.98, u));
+      if (r < 0.006 || a < 0.01) return;
+      if (z < 14 && this.footCount < 0) this.footCount = this.dustFeet?.(this.feet) ?? 0;
+      this.facets.dustFan(_v, r, p.floor, 1 + (id * 157) % 255, rgb(tint, p.r, p.g, p.b), a, this.feet, z < 14 ? this.footCount : 0);
+      return;
+    }
     const steam = p.shape === 'steam';
-    if (steam || p.shape === 'dust' || p.shape === 'fire' || p.shape === 'smoke') {
-      const dust = p.shape === 'dust', fire = p.shape === 'fire';
-      const r = Math.min(z * (dust ? 0.074 : 0.128), p.s0 + (p.s1 - p.s0) * Math.min(1, u * 2.3))
-        * (1 - sstep(dust ? 0.55 : 0.43, 1, u)) * sstep(0.45, 1.22, z);
+    if (steam || p.shape === 'fire' || p.shape === 'smoke') {
+      const fire = p.shape === 'fire';
+      const r = Math.min(z * 0.128, p.s0 + (p.s1 - p.s0) * Math.min(1, u * 2.3))
+        * (1 - sstep(0.43, 1, u)) * sstep(0.45, 1.22, z);
       if (r < 0.006) return;
-      const a = steam ? p.a * (1 - u) : dust ? p.a * (1 - u * u) : 1;
+      const a = steam ? p.a * (1 - u) : 1;
       const light = fire ? 1 : fxLight.value;
       const sun = atmo.uSunDir.value;
       const sx = sun.dot(_r), sy = sun.dot(_u);
@@ -1069,7 +1143,7 @@ export class Vfx {
       }
       if (fire) rgb(shade, 2.4, 0.39, 0.038);
       const turn = id * 2.4 + u * 0.46;
-      const h = dust ? 0.59 : fire ? 0.63 : 0.91;
+      const h = fire ? 0.63 : 0.91;
       _p0.copy(_v).addScaledVector(_r, Math.cos(turn) * r).addScaledVector(_u, Math.sin(turn) * r * h);
       for (let j = 1; j <= 6; j++) {
         const angle = turn + j * Math.PI / 3;
@@ -1135,6 +1209,7 @@ export class Vfx {
 
     const fc = this.facets;
     fc.begin();
+    this.footCount = -1;
     const eye = this.eye.copy(camera.position);
     camera.getWorldDirection(_f);
     _r.setFromMatrixColumn(camera.matrixWorld, 0);
@@ -1244,9 +1319,9 @@ export class Vfx {
     }
     // gun smoke, in the light it hangs in: paler than the ground and a little of its colour
     const gc = atmo.uGroundCol.value;
-    const day = Math.min(1, Math.max(gc.r, gc.g, gc.b) * 1.45) * (0.35 + 0.65 * fxLight.value);
+    // (the shading of the soft cut lights it and dims it below the mesa)
+    const day = Math.min(1, Math.max(gc.r, gc.g, gc.b) * 1.45);
     const top = rgb(tint, day * (0.78 + 0.16 * gc.r), day * (0.74 + 0.12 * gc.g), day * (0.7 + 0.1 * gc.b));
-    const low = rgb(shade, top[0] * 0.74, top[1] * 0.7, top[2] * 0.72);
     const drift = 0.25 + atmo.uDust.value * 3;
     for (const p of this.puffs) {
       if (!p.live) continue;
@@ -1269,18 +1344,9 @@ export class Vfx {
       const al = p.a * Math.min(1, u * 9) * (1 - u * u * u) * sstep(0.5, 0.8 + p.r1 * 5, dist);
       if (al <= 0.004) continue;
       const rad = p.r0 + (p.r1 - p.r0) * (1 - (1 - u) * (1 - u));
-      const sides = 5 + Math.floor(p.seed * 3);
-      const turn = p.seed * 6.2832 + p.t * (p.seed - 0.5) * 1.6;
-      for (let i = 0; i < sides; i++) {
-        const b0 = turn + (i / sides) * 6.2832;
-        const b1 = turn + ((i + 1) / sides) * 6.2832;
-        const k0 = rad * (0.8 + 0.2 * hash(i, p.seed));
-        const k1 = rad * (0.8 + 0.2 * hash((i + 1) % sides, p.seed));
-        _p0.copy(_a).addScaledVector(_r, Math.cos(b0) * k0).addScaledVector(_u, Math.sin(b0) * k0);
-        _p1.copy(_a).addScaledVector(_r, Math.cos(b1) * k1).addScaledVector(_u, Math.sin(b1) * k1);
-        // lit from above: the facets that face up are the pale ones
-        fc.tri(_a, _p0, _p1, Math.sin((b0 + b1) * 0.5) > -0.2 ? top : low, al, al * 0.8, al * 0.8);
-      }
+      // The dust's soft cut, well off any floor: flat polygons hung before the target like panes of glass.
+      // (its edge is worn away inside the fan, so the fan is wider than the puff and starts denser)
+      fc.dustFan(_a, rad * 1.7, p.y - 1, 1 + Math.floor(p.seed * 254), top, Math.min(0.8, al * 1.9), NO_FEET, 0);
     }
     for (const s of this.stars) {
       if (!s.live) continue;

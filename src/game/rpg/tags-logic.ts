@@ -58,3 +58,13 @@ export function fitTag(x: number, y: number, w: number, h: number, safe: Box, bl
   }
   return { x: cx, y: by, hide: true };
 }
+
+/** Sort by distance in place. Two trade places only when the nearer is so by more than `slack` metres. */
+export function nearestFirst(list: { dist: number }[], slack: number): void {
+  for (let i = 1; i < list.length; i++) {
+    const t = list[i]!;
+    let j = i;
+    for (; j > 0 && t.dist < list[j - 1]!.dist - slack; j--) list[j] = list[j - 1]!;
+    list[j] = t;
+  }
+}

@@ -32,6 +32,9 @@ const near = (g: Game, r: number): boolean => {
   return false;
 };
 
+// On the phone the ammunition takes the corner from the round map.
+const mapHidden = (g: Game): boolean => g.cam.fpTarget > .5 && g.hud.root.classList.contains('ph');
+
 export const LESSONS: Lesson[] = [
   {
     id: 'move',
@@ -62,7 +65,7 @@ export const LESSONS: Lesson[] = [
     touch: 'Hurt: tap the bottle to drink a tonic.',
     keys: 'Hurt: H drinks a tonic.',
     when: (g) => !g.state.dead && g.state.hp < g.state.maxHp * 0.45 && !!g.state.bestTonic(),
-    done: (g) => g.state.hp > g.state.maxHp * 0.6,
+    done: (g) => g.state.hp > g.state.maxHp * 0.6 || !g.state.bestTonic(),
     secs: 8,
   },
   {
@@ -77,7 +80,8 @@ export const LESSONS: Lesson[] = [
     id: 'map',
     touch: 'Tap the round map for the whole mesa, your bags and everything else.',
     keys: 'M opens the map of the whole mesa and where the work is.',
-    when: (g, c) => c.age > 40 && g.state.level >= 2 && !near(g, 20),
+    when: (g, c) => c.age > 40 && g.state.level >= 2 && !mapHidden(g) && !near(g, 20),
+    done: mapHidden,
     secs: 7,
   },
 ];
@@ -148,7 +152,8 @@ export class Coach implements System {
     this.lastZ = p.z;
 
     const busy = !!g.cam.cine || g.rpg.panels.isOpen || g.state.dead || g.paused || !!g.mobs.inCombat ||
-      !!g.story?.page.speaking || !!g.story?.page.names;
+      !!g.story?.page.coversBanner || !!g.story?.opening.on || !!g.train?.riding ||
+      !!g.rides?.lifts.some(l => l.riding || l.aboard());
     if (this.now) {
       // the hand moved to another device: say it in that device's words
       if (hintDevice(input.device, g.hud.root) !== this.shownFor) this.show(this.now);

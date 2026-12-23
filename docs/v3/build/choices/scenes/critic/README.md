@@ -76,6 +76,34 @@ showing the band to the lamp and turning the brim edge-on. During the
 insert of the fist the game releases that detail level. At 13.83 s it
 has loaded the same clothing again.
 
+### Underhalt
+
+| Scene | Framing | Light | Acting | Cut | /40 | What changed and what remains |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| [All aboard](../aboard.jpg) | 8 | 8 | 8 | 9 | **33** | Sato leans out of the cab with both hands on the sill. Will’s blue sleeve stands out against Sam’s red. We see that hand again, reaching for us after the empty cars. The phone loses the drifter at the lever and Will’s face is still angular beside Sam’s. |
+
+The [long strip](../aboard-moves.jpg) follows the light changing, the
+approach and the pull. The [wide view](../aboard-desktop.jpg) takes in
+both sides of the platform. At [15.5 seconds](../aboard-hand.jpg) Sam
+holds the rail while the drifter is still at the foot of the stairs.
+The [station measurements](../../../underhalt.md) include the whole view.
+
+### Live exits on the twelfth
+
+The [60 results](retake-exits.json) cover all eight second-half scenes,
+the knock, the catch, the deed and the boarding. Each has a complete
+watch, three attempts to skip or reclaim the free lens, and a death with
+revival. All passed on the simulated phone. These runs used the twelfth
+at `1590b75d` with the catch stand and boarding changes through `5cbe1cce`.
+The checks ran in one muted browser at a time.
+
+The old catch stand waited motionless on the route. The foreman now
+checks his horse before he gets there. The new stand resumes at 82 m
+and holds the stick forward until the rider comes off. All five exits
+left a usable saddlebag with the deed still in it.
+All five takes awarded exactly one deed. The boarding exits left the
+drifter on the ground and the train waiting for the player.
+
 ## What the camera could test
 
 The stands set up individual scenes. The tutorial on the lift and the

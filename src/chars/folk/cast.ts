@@ -6,6 +6,13 @@ import type { Humanoid, HumanLook } from '../humanoid';
 /** NpcDef.look to the name of the files in public/people */
 const BODIES: Record<string, string> = {
   amos: 'amos-h',
+  fitch: 'fitch-h',
+  doc: 'doc-h',
+  rosa: 'rosa-h',
+  odalys: 'odalys-h',
+  pim: 'pim-h',
+  deacon: 'deacon-h',
+  hobb: 'hobb-h',
   sam: 'sam-h',
   wen: 'wen-h',
   larkin: 'larkin-h',

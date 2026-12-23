@@ -680,6 +680,8 @@ export class Panels {
     this.mode = name;
     this.resetTransient();
     if (name === 'map') {
+      // Opening the sheet teaches the lesson, even before the coach speaks.
+      if (!this.deps.state.getFlag('coach:map')) this.deps.state.setFlag('coach:map', 1);
       this.view.layer = 'All';
       this.map.survey.unfold();
       this.map.survey.load(() => { this.mapDirty = true; });

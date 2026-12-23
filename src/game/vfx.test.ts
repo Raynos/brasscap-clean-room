@@ -184,7 +184,7 @@ describe('blade and body cues', () => {
 });
 
 describe('travel and blast', () => {
-  it.each([['boot', 0.65], ['dodge', 0.9], ['hoof', 1.1], ['wheel', 1.1]] as const)('throws %s dust back from contact and clears on time', (kind, life) => {
+  it.each([['boot', 0.65], ['dodge', 0.9], ['hoof', 0.8], ['wheel', 0.9]] as const)('throws %s dust back from contact and clears on time', (kind, life) => {
     const { fx, mesh, step, count } = stage();
     fx.dust(at, 1, undefined, along, kind);
     step(0.15);
@@ -195,6 +195,47 @@ describe('travel and blast', () => {
     expect(x).toBeLessThan(0);
     step(life - 0.15 + 0.001);
     expect(count()).toBe(0);
+  });
+
+  it('lands in the same draw, then gives clean vertices back to a flash', () => {
+    const { fx, mesh, scene, step, count } = stage();
+    const d = mesh.geometry.getAttribute('dust');
+    fx.dust(at, 2);
+    step(0.1);
+    expect(count()).toBe(10 * 6);
+    expect(scene.children).toHaveLength(2);
+    expect(d.normalized).toBe(true);
+    expect(d.array).toBeInstanceOf(Uint8Array);
+    expect(d.getZ(0)).toBeGreaterThan(0);
+    const seed = d.getZ(0);
+    step(0.05);
+    expect(d.getZ(0)).toBe(seed);
+    step(0.75);
+    expect(count()).toBe(0);
+    fx.glint(at, 0.44, 0.11, [9, 0.7, 0.35]);
+    step(0.01);
+    expect(count()).toBe(8);
+    for (let i = 0; i < count() * 3; i++) expect(d.getZ(i)).toBe(0);
+  });
+
+  it('limits near coverage, thins across a leg and remembers the deck height', () => {
+    const { fx, mesh, step, count } = stage();
+    const here = new THREE.Vector3(0, 1, 3);
+    let samples = 0;
+    fx.dustFeet = out => { samples++; out[0]!.copy(here); return 1; };
+    fx.burst(here, { shape: 'dust', n: 2, speed: [0, 0], life: [0.8, 0.8], size: [1, 1], color: [1, 1, 1] });
+    step(0.1);
+    expect(count()).toBe(12);
+    expect(samples).toBe(1);
+    const { color, dust, position } = mesh.geometry.attributes;
+    expect(color.getW(0)).toBeLessThan(color.getW(1));
+    expect(dust.getW(0)).toBeCloseTo(128 / 255);
+    expect(dust.getW(2)).toBeGreaterThan(dust.getW(0));
+    expect(dust.getW(14)).toBeLessThan(dust.getW(0));
+    expect(position.getX(1)).toBeCloseTo(2 * 0.055);
+    fx.dustFeet = () => 0;
+    step(0);
+    expect(color.getW(0)).toBeCloseTo(1);
   });
 
   it('bounds the buffers, recycles a full pool and shrinks blast smoke to nothing', () => {

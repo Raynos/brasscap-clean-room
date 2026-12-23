@@ -55,7 +55,7 @@ export const LOOKS: Record<string, HumanLook> = {
   sato: { skin: SKIN.tan, hair: 0x14100e, moustache: true, shirt: 0x4a5a6a, pants: 0x3a3a40, boots: 0x231a14, hat: 'engineer', hatCol: 0x5a6a7a, hatBand: 0x2a3340, coat: 'vest', coatCol: 0x2a2a30, gloves: 0x3a2a1e, bandana: 0xa8322a },
   wen: { skin: SKIN.tan, hair: 0x14100e, hairStyle: 'bun', female: true, shirt: 0x6a7a8a, pants: 0x4a4038, boots: 0x30201a, hat: 'miner', hatCol: 0x7a6a50, coat: 'vest', coatCol: 0x5a4a3a, gloves: 0x3a2a1e },
   agnes: { skin: SKIN.dark, hair: 0x2a2420, hairStyle: 'bun', female: true, bulk: 1.12, shirt: 0x7a5a48, pants: 0x4a4038, boots: 0x30201a, hat: 'miner', hatCol: 0x5a4a3a, coat: 'apron', coatCol: 0x4a3a2c },
-  pim: { skin: SKIN.fair, hair: 0xc9a25a, height: 0.72, shirt: 0x8a7a62, pants: 0x55483a, boots: 0x33241a, hat: 'miner', hatCol: 0x6a5a48, bandana: 0x4a6a8a },
+  pim: { skin: SKIN.fair, hair: 0xc9a25a, height: 0.82, shirt: 0x8a7a62, pants: 0x55483a, boots: 0x33241a, hat: 'miner', hatCol: 0x6a5a48, bandana: 0xf0c83a },
   miner: { skin: SKIN.tan, hair: 0x3a2a1c, beard: true, shirt: 0x7a6a58, pants: 0x4a4038, boots: 0x30201a, hat: 'miner', hatCol: 0x6a5a48 },
 
   // ---- outlaws without plate

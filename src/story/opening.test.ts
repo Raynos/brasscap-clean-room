@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Opening } from './opening';
+import { input } from '../input';
 import { trackPath } from '../world/layout';
 import { BLOWN, FAST, HOLD, pace, REACH, RUN as RANGE, runAt } from './chase-logic';
 import { ahead, CAUGHT, ducked, lost, openingFor, RUN, startS, TO_TUNNEL } from './opening-logic';
@@ -10,6 +11,43 @@ import { liftSpeed } from '../game/rides';
 import { LONG_DROP } from '../world/places/canyon';
 
 describe('the opening', () => {
+  it.each([2,4])('times the button to a usable roll on a roof, never on a low deck (y=%i)', y => {
+    const hint = vi.fn(), hush = vi.fn(), bark = vi.fn();
+    const car = {off:0,model:{kind:'coach'}};
+    const train = {riding:car,vehicles:[null,null,car],path:{length:900},s:70,
+      toLocal: (_v:unknown,_p:unknown,out:{y:number;z:number}) => Object.assign(out,{y,z:0})};
+    const opening: Opening = Object.assign(Object.create(Opening.prototype), {
+      on:true,waitingFrom:null,t:20,wasZ:0,gain:0,mouth:100,
+      g:{player:{},rpg:{},state:{save:{hp:10},maxHp:10},train},
+      st:{director:{},page:{hint,hush},bark,keyName:()=> 'Roll now'},
+      weather() {}, lamplight() {}, behind() {}, fall() {},
+    });
+    opening.update(.05);
+    expect(bark).toHaveBeenCalledOnce();
+    expect(hint.mock.calls.some(call => call[1])).toBe(false);
+    train.s = 85;
+    opening.update(.05);
+    opening.update(.05);
+    expect(hint.mock.calls.filter(call => call[1]==='Roll now')).toHaveLength(y>3 ? 1 : 0);
+    expect(ducked((100-train.s)/RUN,true)).toBe(true);
+    if (y<3) expect(hint).not.toHaveBeenCalled();
+  });
+
+  it('dismisses only the movement cue on a forward stroke, even if the stick stays down', () => {
+    const move = vi.spyOn(input,'moveY','get').mockReturnValue(.8);
+    const hush = vi.fn();
+    const opening: Opening = Object.assign(Object.create(Opening.prototype), {
+      on:true,waitingFrom:null,g:{player:{},rpg:{},state:{save:{hp:10},maxHp:10},train:{}},
+      st:{director:{},page:{hush}},
+      weather() {}, lamplight() {}, behind() {}, fall() {},
+    });
+    try {
+      opening.update(.05);
+      opening.update(.05);
+      expect(hush.mock.calls).toEqual([['move']]);
+    } finally { move.mockRestore(); }
+  });
+
   it.each(['jump','dodge'] as const)('a ladder cancels a freight jump but preserves the tunnel warning (%s)', names => {
     const hush = vi.fn(), hint = vi.fn();
     const car = { model: { kind:'flatcar' } };

@@ -175,8 +175,12 @@ export class NpcActor {
   /** Tell a body of V3 where it is seen from, once it is posed: its level, its face, and whom it looks at. */
   seen(dt: number, game: Game): void {
     const h = this.human;
-    if (h && 'pin' in h && this.place.endsWith('_platform')) h.pin = this.talking ? null : 'mid';
-    if (h?.update) h.update(dt, game.gfx.camera, h.root.visible && this.dist < 11 ? _a.copy(game.player.pos).setY(game.player.pos.y + 1.6) : null);
+    if (!h?.update) return;
+    if ('pin' in h && this.place.endsWith('_platform')) h.pin = this.talking ? null : 'mid';
+    // Scripted scenes hold several actors still at once. Only the open dialogue
+    // has one partner who keeps the close pictures between lines.
+    const shot = game.rpg?.talkPartner === this ? 'talk' : this.talking ? undefined : 'street';
+    h.update(dt, game.gfx.camera, h.root.visible && this.dist < 11 ? _a.copy(game.player.pos).setY(game.player.pos.y + 1.6) : null, shot);
   }
 
   /** Put the feet on whatever is solid under the spot (boardwalks, mine floors). */
