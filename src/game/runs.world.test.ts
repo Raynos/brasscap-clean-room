@@ -65,10 +65,17 @@ describe.skipIf(!hasBake())('straight runs from every post, in the world as buil
       expect(r.missing).toEqual([]);
     });
 
-    // Known fault until horse.ts moves her through physics/stride.ts (the Beasts
-    // lane): 42 of 80 on 2026-12-22. When she does, this goes red: make it `it`.
-    it.fails('none ends on a snag', () => {
-      expect(snags(r).length).toBeLessThanOrEqual(2);
+    // (42 of 80 on 2026-12-22, before horse.ts moved her through physics/stride.ts)
+    it('no more than two end on a snag', () => {
+      expect(snags(r).length, snags(r).join('\n')).toBeLessThanOrEqual(2);
     });
+
+    // headings nobody tuned on: 6 of 160 on 2026-12-22 in the carved rock, all in tight corners (13 before: an edge that turned
+    // her off the stick's way had her reined to a walk, as if the rider had hauled her round)
+    it('off other headings, no more than one run in twenty', () => {
+      const w2 = mareRunner(w.physics, w.heightAt);
+      const s = [0, 0.45].flatMap((skew) => snags(straightRuns(w.physics, w.heightAt, w2, undefined, skew)));
+      expect(s.length, s.join('\n')).toBeLessThanOrEqual(8);
+    }, 240_000);
   });
 });

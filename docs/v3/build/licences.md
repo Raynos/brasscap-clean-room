@@ -1,4 +1,4 @@
-# Licences: what the new people are made from
+# Licences: what V3 is made from
 
 Each licence below was read at its source in December 2026, before any file was
 used. "Ships" means some of it, changed, is in the files the player downloads.
@@ -18,6 +18,12 @@ not chosen, nothing of it ships.
 
 **VoxCPM2** (OpenBMB). Apache 2.0. Run on this Mac; the voice line it spoke
 ships as sound. The voice was described in words, not copied from a person.
+
+**animaJS** (Max Liebscher). MIT. github.com/maxliebscher/animaJS, as noted in
+`docs/v3/research/x-sweep.md`. Four numbers only: when a galloping horse's
+hooves land (0, 17, 30 and 50% of the stride), in one row of `OFFS` in
+`src/chars/gait.ts`. No code, table file or model of it is in the game. If any
+is ever copied in, its MIT notice has to be copied here with it.
 
 **Our own.** Ada's painted sheet (`tools/people/larkin-sheet.jpg`) and the cast
 paintings were made for this project. Head F, the hair, hat, clothes, teeth,

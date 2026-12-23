@@ -109,6 +109,8 @@ const S = {
   rein: 27,
 };
 
+const PASTERN = [S.flp, S.frp, S.hlp, S.hrp];
+
 type YZ = [number, number];
 const BODY: YZ = [1.2, -0.1];
 const CHEST: YZ = [1.2, 0.3];
@@ -1083,6 +1085,11 @@ export class Steed extends Base {
     }
   }
 
+  /** Where hoof `i` (near fore, off fore, near hind, off hind) is, in the world as last drawn. */
+  hoof(i: number, out: THREE.Vector3): THREE.Vector3 {
+    return this.rig.bones[PASTERN[i]!]!.getWorldPosition(out);
+  }
+
   /** The stride clock: whole numbers are strides, and the near hind lands on each. */
   get stride(): number {
     return this.st.clock;
@@ -1185,7 +1192,7 @@ export class Steed extends Base {
     const cant = Math.cos(TAU * (c - 0.92));
     const gal = Math.cos(TAU * (c - 0.95));
     const gather = mc * 0.5 * Math.cos(TAU * (c - 0.65)) + mg * Math.cos(TAU * (c - 0.77));
-    let bob = mw * moving * -0.012 * w2 + mt * (0.032 * t2 - 0.012) + mc * (0.045 * Math.cos(TAU * (c - 0.65)) - 0.02) + mg * (0.05 * Math.cos(TAU * (c - 0.77)) - 0.03);
+    let bob = mw * moving * (-0.012 * w2 - 0.012) + mt * (0.032 * t2 - 0.012) + mc * (0.045 * Math.cos(TAU * (c - 0.65)) - 0.02) + mg * (0.05 * Math.cos(TAU * (c - 0.77)) - 0.03);
     bob *= 1 - air;
     let pitch = (mc * -0.075 * cant + mg * -0.055 * gal) * (1 - air);
     const nod = mw * moving * 0.075 * Math.cos(2 * TAU * (c - 0.25)) + mt * 0.016 * t2;
@@ -1282,14 +1289,16 @@ export class Steed extends Base {
     const liftF = (mw * 0.1 + mt * 0.2 + mc * 0.27 + mg * 0.34) * moving;
     const liftH = (mw * 0.07 + mt * 0.15 + mc * 0.2 + mg * 0.26) * moving;
     const half = g.duty * g.stride * 0.5;
+    const plant = smooth(0.02, 0.25, sp);
     for (let i = 0; i < 4; i++) {
       const fore = i < 2;
       const left = i % 2 === 0;
       const u = fore ? (left ? S.flu : S.fru) : left ? S.hlf : S.hrf;
       const fet = fore ? FFET : HFET;
-      const A = Math.min(fore ? 0.52 : 0.5, half) * moving;
+      // (as far as the ground goes by while it is down, so that it stays where it landed)
+      const A = half * plant;
       const ci = st.cycle(i);
-      let tz = fet[2] + (fore ? 0.05 : 0.02 + 0.1 * run) * moving;
+      let tz = fet[2] + (fore ? -0.012 * mw - 0.06 * (1 - mw) : 0.02 + 0.1 * run) * moving;
       let ty: number = fet[1];
       let curl = 0;
       if (ci < g.duty) {
