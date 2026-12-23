@@ -1325,35 +1325,35 @@ const BLADE_AT = [6, 36] as const;
 export function registerNature(d: Dresser): void {
   const rng = new Rng(4242);
   // ---- ground cover, near ring: no shadows, gone past a stone's throw
-  d.kind('grass_a', (m) => grassTuft(m, rng, 0.5, 11, GRASS, GRASS_D, GRASS_L, 1), 'grass', false, NEAR, 25, { made: 'grass_a', reach: GRASS_AT });
+  d.kind('grass_a', (m) => grassTuft(m, rng, 0.5, 11, GRASS, GRASS_D, GRASS_L, 1), 'grass', false, NEAR, 25, { reach: GRASS_AT });
   // (the sown country uses grass_a alone, and bunches past it: the other two are for a place that wants a short or a green tuft)
   // (dry straw, not cream: at 0xd8c890 with tips of 0xece2b8 it was the palest thing on the ground,
   // and where the evening's rose light fell on red earth a tuft of it read as lit from inside)
-  d.kind('grass_b', (m) => grassTuft(m, rng, 0.34, 10, 0xb39a5e, 0x7a6238, 0xc9b177, 1), 'grass', false, NEAR, 25, { made: 'grass_b', reach: GRASS_AT });
-  d.kind('grass_c', (m) => grassTuft(m, rng, 0.6, 7, 0x9aa04e, 0x5f6a30, 0xbcbf6c, 1), 'grass', false, NEAR, 25, { made: 'grass_c', reach: GRASS_AT });
+  d.kind('grass_b', (m) => grassTuft(m, rng, 0.34, 10, 0xb39a5e, 0x7a6238, 0xc9b177, 1), 'grass', false, NEAR, 25, { reach: GRASS_AT });
+  d.kind('grass_c', (m) => grassTuft(m, rng, 0.6, 7, 0x9aa04e, 0x5f6a30, 0xbcbf6c, 1), 'grass', false, NEAR, 25, { reach: GRASS_AT });
   d.kind('stones', (m) => stones(m, rng, 4, 0.5, 0.12), 'none', false, NEAR, 25);
   // ---- mid ring
-  d.kind('bunch', (m) => grassBunch(m, rng), 'grass', false, MID, CELL, { made: 'bunch', reach: GRASS_AT });
+  d.kind('bunch', (m) => grassBunch(m, rng), 'grass', false, MID, CELL, { reach: GRASS_AT });
   // (a hat-sized stone, for a place to set by hand; the sown ones are modelled into the cells)
   d.kind('stone', (m) => stone(m, rng), 'none', false, MID);
-  d.kind('tumble', (m) => tumbleweed(m, rng), 'leaf', false, 110, 100, { made: 'tumbleweed', reach: SAGE_AT });
+  d.kind('tumble', (m) => tumbleweed(m, rng), 'leaf', false, 110, 100, { reach: SAGE_AT });
   d.kind('reeds', (m) => reeds(m, rng), 'leaf', false, 130);
   // ---- scrub: the dome, the broom, the mat. Sage by default; the tint makes rabbitbrush, greasewood, blackbrush
   // (no shadow of their own: a bush is too small for the map, and each kind in a cell would be drawn again by it)
-  d.kind('sage_a', (m) => scrub(m, rng, { r: 0.5, h: 0.56, lift: 0.07, leaves: 18, len: 0.16, up: 0.25, col: SAGE, dark: SAGE_D, tip: SAGE_L }), 'grass', false, SCRUB, CELL, { made: 'sage_a', reach: SAGE_AT });
-  d.kind('sage_b', (m) => scrub(m, rng, { r: 0.36, h: 0.64, lift: 0.2, leaves: 16, len: 0.2, up: 0.7, col: SAGE, dark: SAGE_D, tip: 0xc4c08e, stems: 3 }), 'grass', false, SCRUB, CELL, { made: 'sage_b', reach: SAGE_AT });
-  d.kind('sage_c', (m) => scrub(m, rng, { r: 0.56, h: 0.3, lift: 0.02, leaves: 16, len: 0.13, up: 0.35, col: SAGE, dark: SAGE_D, tip: SAGE_L, stems: 1 }), 'grass', false, SCRUB, CELL, { made: 'sage_c', reach: SAGE_AT });
-  d.kind('yucca', (m) => yucca(m, rng), 'leaf', true, 200, CELL, { made: 'yucca', reach: BLADE_AT });
-  d.kind('agave', (m) => agave(m, rng), 'leaf', false, 130, 100, { made: 'agave', reach: BLADE_AT });
-  d.kind('ocotillo', (m) => ocotillo(m, rng), 'leaf', true, 220, CELL, { made: 'ocotillo', reach: BLADE_AT });
+  d.kind('sage_a', (m) => scrub(m, rng, { r: 0.5, h: 0.56, lift: 0.07, leaves: 18, len: 0.16, up: 0.25, col: SAGE, dark: SAGE_D, tip: SAGE_L }), 'grass', false, SCRUB, CELL, { reach: SAGE_AT });
+  d.kind('sage_b', (m) => scrub(m, rng, { r: 0.36, h: 0.64, lift: 0.2, leaves: 16, len: 0.2, up: 0.7, col: SAGE, dark: SAGE_D, tip: 0xc4c08e, stems: 3 }), 'grass', false, SCRUB, CELL, { reach: SAGE_AT });
+  d.kind('sage_c', (m) => scrub(m, rng, { r: 0.56, h: 0.3, lift: 0.02, leaves: 16, len: 0.13, up: 0.35, col: SAGE, dark: SAGE_D, tip: SAGE_L, stems: 1 }), 'grass', false, SCRUB, CELL, { reach: SAGE_AT });
+  d.kind('yucca', (m) => yucca(m, rng), 'leaf', true, 200, CELL, { reach: BLADE_AT });
+  d.kind('agave', (m) => agave(m, rng), 'leaf', false, 130, 100, { reach: BLADE_AT });
+  d.kind('ocotillo', (m) => ocotillo(m, rng), 'leaf', true, 220, CELL, { reach: BLADE_AT });
   // ---- trees: they sway, so they are instanced. In the cell's own square: a wide one would put a whole
   // grove in the near shadow map for one tree in reach (far ones are merged by the Dresser's far blocks)
-  for (const v of ['a', 'b', 'c']) d.kind(`juniper_${v}`, (m) => juniper(m, rng), 'leaf', true, 1e9, CELL, { made: `juniper_${v}`, reach: TREE_AT });
-  d.kind('cottonwood_a', (m) => cottonwood(m, rng, LEAF), 'leaf', true, 1e9, CELL, { made: 'cottonwood_a', reach: TREE_AT });
-  d.kind('cottonwood_b', (m) => cottonwood(m, rng, LEAF_GOLD), 'leaf', true, 1e9, CELL, { made: 'cottonwood_b', reach: TREE_AT });
-  d.kind('cottonwood_c', (m) => cottonwood(m, rng, mixCol(LEAF, LEAF_GOLD, 0.45)), 'leaf', true, 1e9, CELL, { made: 'cottonwood_a', reach: TREE_AT });
-  d.kind('mesquite_a', (m) => mesquite(m, rng), 'leaf', true, 1e9, CELL, { made: 'mesquite_a', reach: TREE_AT });
-  d.kind('mesquite_b', (m) => mesquite(m, rng), 'leaf', true, 1e9, CELL, { made: 'mesquite_b', reach: TREE_AT });
+  for (const v of ['a', 'b', 'c']) d.kind(`juniper_${v}`, (m) => juniper(m, rng), 'leaf', true, 1e9, CELL, { reach: TREE_AT });
+  d.kind('cottonwood_a', (m) => cottonwood(m, rng, LEAF), 'leaf', true, 1e9, CELL, { reach: TREE_AT });
+  d.kind('cottonwood_b', (m) => cottonwood(m, rng, LEAF_GOLD), 'leaf', true, 1e9, CELL, { reach: TREE_AT });
+  d.kind('cottonwood_c', (m) => cottonwood(m, rng, mixCol(LEAF, LEAF_GOLD, 0.45)), 'leaf', true, 1e9, CELL, { reach: TREE_AT });
+  d.kind('mesquite_a', (m) => mesquite(m, rng), 'leaf', true, 1e9, CELL, { reach: TREE_AT });
+  d.kind('mesquite_b', (m) => mesquite(m, rng), 'leaf', true, 1e9, CELL, { reach: TREE_AT });
   d.kind('willow_a', (m) => willow(m, rng), 'leaf', true, 260);
   d.kind('willow_b', (m) => willow(m, rng), 'leaf', true, 260);
   // ---- kept for the places: what the sown country models afresh each time, as fixed kinds
@@ -1381,5 +1381,5 @@ export function registerNature(d: Dresser): void {
   }, 'none', false, 70);
   d.kind('skull', (m) => steerSkull(m), 'none', false, 90);
   // (off a stream of its own, so the kinds above stay as they were dealt)
-  d.kind('mesquite_c', (m) => mesquite(m, new Rng(63)), 'leaf', true, 1e9, CELL, { made: 'mesquite_c', reach: TREE_AT });
+  d.kind('mesquite_c', (m) => mesquite(m, new Rng(63)), 'leaf', true, 1e9, CELL, { reach: TREE_AT });
 }
