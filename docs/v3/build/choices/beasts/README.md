@@ -179,7 +179,9 @@ the dog and take the kneeling pair together. The walker tests leave over
 
 [The yard gate](yard-simulated.jpg) adds a 1.40 m pied steer facing
 the rail and a dark steer under the lean-to. All eleven cattle share
-one skin. The simulated inspection submitted 6,712 triangles per pass
+one skin. The simulated inspection submitted 6,720 triangles per pass
 beside the gate. Some views also drew the moving shadow pass. A sage
 bush 35 cm from the pied steer's root was cleared without moving the
-other nine animals.
+other nine animals. [The shoulder](shoulder-simulated.jpg) follows the
+blade down to the elbow. The pale patch crosses the joint. The change
+brings a standing steer to 896 triangles near and a lying one to 744.
