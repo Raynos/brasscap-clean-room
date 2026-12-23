@@ -10,7 +10,6 @@
 // it in this frame's step, so next frame the drifter's own controller stands
 // on it: grounded, no fall, no landings, exactly where the seat is.
 import * as THREE from 'three';
-import { audio } from '../audio';
 import { B } from '../chars/humanoid';
 import { forwardSeat } from '../chars/gait';
 import { STEED, STEEDS, Steed } from '../chars/steed';
@@ -1324,7 +1323,7 @@ export class Horse implements System {
   }
 
   private hoof(i: number, vol: number, pitch: number): void {
-    audio.play('hoof', { pos: this.hoofAt(i, _w), vol, pitch: pitch * (0.96 + Math.random() * 0.08) });
+    this.g.sound.hoof(this.hoofAt(i, _w), vol, pitch * (0.96 + Math.random() * 0.08));
   }
 
   /** Under hoof `i` as she has it now. */

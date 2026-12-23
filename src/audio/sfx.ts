@@ -1,6 +1,7 @@
 // One-shot sound recipes. Each recipe writes into `S.out`; frequencies given
 // to the composite helpers are scaled by the per-play pitch automatically.
 import { Fx } from './core';
+import { REC, recorded } from './recorded';
 import type { SfxName } from './types';
 import {
   brass, churchBell, cymbalCrash, heart, mtof, pluck, strum, timpani, timpRoll, tom, tubular, whistle, choir,
@@ -10,6 +11,8 @@ type Recipe = (S: Fx) => void;
 
 export interface SfxDef {
   fn: Recipe;
+  /** A tune: it is played in the key of whatever music is on. */
+  tuned?: boolean;
   /** 0..10, higher steals lower when the voice cap is hit. */
   prio: number;
   /** Metres; beyond this the sound is skipped. */
@@ -23,6 +26,8 @@ export interface SfxDef {
   pv: number;
   /** Duck music by this fraction. */
   duck: number;
+  /** How far one play strays from the next, 0..1 (Fx.loose). */
+  loose: number;
 }
 
 // ---------------------------------------------------------------- helpers
@@ -34,6 +39,15 @@ function click(S: Fx, t: number, f: number, amp: number, d = 0.012, to?: AudioNo
 function thud(S: Fx, t: number, f0: number, f1: number, d: number, amp: number, to?: AudioNode): void {
   S.tone({ t, f: f0, f1, sw: d * 0.5, a: 0.002, d, amp, to });
   S.nz({ t, k: 'brown', ft: 'lowpass', f: f0 * 2.5, a: 0.002, d: d * 0.6, amp: amp * 0.6, to });
+}
+
+/**
+ * What a blow sounds like on a small speaker. A phone plays nothing under about 400 Hz, so a thump alone is not there
+ * at all: this is its knock, two short bands where a phone is loudest, driven a little so that they have an edge.
+ */
+function body(S: Fx, f: number, d: number, amp: number, t = 0, to?: AudioNode): void {
+  S.nz({ t, k: 'pink', ft: 'bandpass', f, f1: f * 0.6, q: 1.6, a: 0.001, d, amp: amp * 1.5, to });
+  S.nz({ t, ft: 'bandpass', f: f * 2.7, f1: f * 1.7, q: 1.2, a: 0.0006, d: d * 0.45, amp: amp * 0.55, to });
 }
 
 function whoosh(S: Fx, t: number, d: number, f0: number, fm: number, f1: number, amp: number, q = 1.2, to?: AudioNode): void {
@@ -155,30 +169,29 @@ interface Gun {
   /** tail: dur, amp */
   tail: readonly [number, number];
   drive: number;
-  echoes: number;
 }
 
-/** Layered gunshot: click + thump + crack + boom through saturation, then air tail and canyon slaps. */
+/** Layered gunshot: click + thump + crack + boom through saturation, then the air. What it comes back from is space.ts's. */
 function gun(S: Fx, g: Gun): void {
+  // black powder measured by hand: one shot cracks, the next one booms
+  const hot = S.r(0.62, 1.38);
+  const slow = 2 - hot;
   const sat = S.shaper(g.drive);
-  const bus = S.gain(0.72);
-  S.con(sat, bus, S.out);
-  S.nz({ ft: 'highpass', f: 2200, amp: g.click, a: 0.0003, d: 0.014, to: sat });
-  S.tone({ f: g.th[0], f1: g.th[1], sw: g.th[2] * 0.5, amp: g.th[3], a: 0.001, d: g.th[2], to: sat });
-  S.tone({ type: 'triangle', f: g.th[0] * 0.5, f1: g.th[1] * 0.6, sw: g.th[2] * 0.6, amp: g.th[3] * 0.55, a: 0.002, d: g.th[2] * 1.3, to: sat });
-  S.nz({ ft: 'bandpass', f: g.crack[0] * S.r(0.9, 1.1), q: 0.6, amp: g.crack[2], a: 0.0005, d: g.crack[1], to: sat });
+  const low = S.gain(0.5);
+  S.con(sat, S.filter('highpass', 45), low, S.out);
+  S.nz({ ft: 'highpass', f: 2200, amp: g.click * hot, a: 0.0003, d: 0.014, to: sat });
+  S.tone({ f: g.th[0], f1: g.th[1], sw: g.th[2] * 0.5, amp: g.th[3] * slow, a: 0.001, d: g.th[2], to: sat });
+  S.tone({ type: 'triangle', f: g.th[0] * 0.5, f1: g.th[1] * 0.6, sw: g.th[2] * 0.6, amp: g.th[3] * 0.55 * slow, a: 0.002, d: g.th[2] * 1.3, to: sat });
+  S.nz({ ft: 'bandpass', f: g.crack[0] * S.r(0.9, 1.1), q: 0.6, amp: g.crack[2] * hot, a: 0.0005, d: g.crack[1], to: sat });
   S.nz({ k: 'pink', ft: 'lowpass', f: g.boom[0], f1: g.boom[0] * 0.3, amp: g.boom[2], a: 0.002, d: g.boom[1], to: sat });
-  S.nz({ t: 0.01, k: 'brown', ft: 'lowpass', f: 750, f1: 180, amp: g.tail[1], a: 0.02, d: g.tail[0] });
-  // Rolling slaps off the canyon walls, alternating sides.
-  let t = 0.16 + S.r(0, 0.12);
-  let a = 0.42;
-  for (let i = 0; i < g.echoes; i++) {
-    const side = S.pan((i % 2 ? 0.55 : -0.55) * S.r(0.6, 1));
-    side.connect(S.out);
-    S.nz({ t, k: 'pink', ft: 'bandpass', f: 1150 - i * 140, q: 0.8, amp: g.tail[1] * a * 2.4, a: 0.005, d: 0.22 + i * 0.09, to: side });
-    t += S.r(0.2, 0.42) + i * 0.07;
-    a *= 0.64;
-  }
+  S.nz({ t: 0.01, k: 'brown', ft: 'lowpass', f: 750, f1: 180, amp: g.tail[1] * 0.8, a: 0.02, d: g.tail[0] });
+  // the part of it a phone has: the report itself, above its thump, and outside the squeeze so that it stays uneven
+  const hard = S.shaper(1.6);
+  hard.connect(S.out);
+  body(S, (500 + g.crack[0] * 0.09) * Math.sqrt(hot), 0.05 + g.boom[1] * 0.3 * slow, 1 + g.boom[2] * 1.1, 0.001, hard);
+  S.nz({ ft: 'bandpass', f: g.crack[0] * 0.8, q: 0.7, amp: g.crack[2] * 0.75 * hot, a: 0.0004, d: g.crack[1] * 1.2, to: hard });
+  // and the ground under the shooter gives it straight back
+  body(S, S.r(420, 900), 0.05, S.r(0.15, 0.7), S.r(0.014, 0.045));
 }
 
 function explosionCore(S: Fx, scale: number): void {
@@ -189,6 +202,7 @@ function explosionCore(S: Fx, scale: number): void {
   S.tone({ f: 78, f1: 22, sw: 0.8, a: 0.003, d: 1.4, amp: 1.2 * scale, to: sat });
   S.nz({ k: 'brown', ft: 'lowpass', f: 1800, f1: 120, fd: 2, a: 0.005, d: 2.6, amp: 1.2 * scale, to: sat });
   S.nz({ k: 'pink', ft: 'lowpass', f: 3800, f1: 400, fd: 0.8, a: 0.003, d: 0.9, amp: 0.85 * scale, to: sat });
+  body(S, 620, 0.7, 1.4 * scale);
 }
 
 function rollingEchoes(S: Fx, times: readonly number[], amp: number, f: number, d: number): void {
@@ -224,20 +238,20 @@ function chime(S: Fx, t: number, notes: readonly number[], d: number): void {
 const R: Record<SfxName, Recipe> = {
   // ---- guns
   shot_revolver: (S) => {
-    gun(S, { click: 0.7, th: [200, 52, 0.14, 1.0], crack: [3000, 0.09, 0.85], boom: [1100, 0.32, 0.75], tail: [1.5, 0.32], drive: 2.5, echoes: 3 });
+    gun(S, { click: 0.7, th: [200, 52, 0.14, 1.0], crack: [3000, 0.09, 0.85], boom: [1100, 0.32, 0.75], tail: [1.5, 0.32], drive: 2.5 });
     S.metal({ t: 0.004, f: S.r(2900, 3300), r: [1, 1.5, 2.2], amp: 0.04, d: 0.12 });
   },
   shot_lever: (S) => {
-    gun(S, { click: 0.8, th: [170, 48, 0.17, 1.05], crack: [4200, 0.075, 1.0], boom: [1300, 0.36, 0.7], tail: [1.9, 0.38], drive: 3, echoes: 4 });
+    gun(S, { click: 0.8, th: [170, 48, 0.17, 1.05], crack: [4200, 0.075, 1.0], boom: [1300, 0.36, 0.7], tail: [1.9, 0.38], drive: 3 });
     S.metal({ t: 0.004, f: S.r(3900, 4300), r: [1, 1.38, 2.4], amp: 0.035, d: 0.15 });
   },
   shot_coachgun: (S) => {
-    gun(S, { click: 0.6, th: [125, 36, 0.26, 1.25], crack: [1900, 0.16, 1.0], boom: [850, 0.6, 1.05], tail: [2.4, 0.5], drive: 4, echoes: 4 });
+    gun(S, { click: 0.6, th: [125, 36, 0.26, 1.25], crack: [1900, 0.16, 1.0], boom: [850, 0.6, 1.05], tail: [2.4, 0.5], drive: 4 });
     S.nz({ t: 0.004, ft: 'highpass', f: 4500, amp: 0.3, a: 0.002, d: 0.3 });
   },
   shot_buffalo: (S) => {
     S.nz({ ft: 'highpass', f: 6500, amp: 0.7, a: 0.0002, d: 0.01 });
-    gun(S, { click: 1.0, th: [150, 27, 0.42, 1.3], crack: [5200, 0.06, 1.1], boom: [720, 0.85, 1.15], tail: [3.4, 0.6], drive: 5, echoes: 6 });
+    gun(S, { click: 1.0, th: [150, 27, 0.42, 1.3], crack: [5200, 0.06, 1.1], boom: [720, 0.85, 1.15], tail: [3.4, 0.6], drive: 5 });
     S.tone({ f: 48, f1: 24, sw: 0.8, a: 0.003, d: 1.1, amp: 0.6 });
     S.nz({ t: 0.3, k: 'brown', ft: 'lowpass', f: 300, a: 0.4, d: 2.5, amp: 0.3 });
   },
@@ -336,9 +350,13 @@ const R: Record<SfxName, Recipe> = {
     S.nz({ t: 0.01, ft: 'bandpass', f: 2500, f1: 1200, q: 2, a: 0.01, d: 0.3, amp: 0.08 });
   },
   impact_flesh: (S) => {
-    thud(S, 0, 110, 50, 0.12, 0.5);
-    S.nz({ ft: 'bandpass', f: 700, q: 1.5, a: 0.001, d: 0.09, amp: 0.45 });
-    S.nz({ t: 0.01, ft: 'bandpass', f: 1600, f1: 500, q: 4, a: 0.003, d: 0.08, amp: 0.2 });
+    thud(S, 0, 110, 50, 0.12, 0.4);
+    // three ways to be hit: a smack, a dull one, one through a coat
+    const way = S.r();
+    body(S, way < 0.4 ? 820 : way < 0.75 ? 520 : 650, way < 0.4 ? 0.07 : 0.11, 1.15);
+    S.nz({ t: 0.01, ft: 'bandpass', f: 1600, f1: 500, q: 4, a: 0.003, d: 0.08, amp: 0.4 });
+    if (way > 0.75) S.nz({ t: 0.012, ft: 'bandpass', f: 2700, q: 1, a: 0.004, d: 0.07, amp: 0.25 });
+    if (way < 0.3) debris(S, 0.02, 0.12, 2, 0.1, 1500, 3500);
   },
   impact_tin: (S) => {
     const f = S.r(480, 620);
@@ -353,10 +371,11 @@ const R: Record<SfxName, Recipe> = {
     debris(S, 0.02, 0.35, 5, 0.12, 2000, 6000);
   },
   impact_wood: (S) => {
-    S.nz({ ft: 'bandpass', f: 520, q: 3, a: 0.001, d: 0.12, amp: 0.7 });
-    S.tone({ f: 240, f1: 170, d: 0.1, amp: 0.35 });
-    S.nz({ ft: 'bandpass', f: 1300, q: 5, d: 0.05, amp: 0.2 });
-    debris(S, 0.01, 0.12, 3, 0.1, 2500, 5000);
+    S.nz({ ft: 'bandpass', f: 560, q: 3, a: 0.001, d: 0.12, amp: 0.8 });
+    S.tone({ f: 240, f1: 170, d: 0.1, amp: 0.25 });
+    S.nz({ ft: 'bandpass', f: S.r(1100, 1700), q: 4, d: 0.05, amp: 0.7 });
+    // the plank splits, or only takes it
+    debris(S, 0.008, S.r(0.08, 0.22), 2 + Math.floor(S.r(0, 5)), 0.28, 1800, 5000);
   },
 
   // ---- melee
@@ -368,15 +387,17 @@ const R: Record<SfxName, Recipe> = {
   hit_slash: (S) => {
     S.nz({ ft: 'highpass', f: 2500, a: 0.001, d: 0.1, amp: 0.45 });
     S.tone({ f: S.r(4200, 5200), f1: S.r(3000, 3500), d: 0.25, amp: 0.06 });
-    thud(S, 0, 140, 70, 0.08, 0.35);
-    S.nz({ ft: 'bandpass', f: 900, q: 2, d: 0.08, amp: 0.3 });
+    thud(S, 0, 140, 70, 0.08, 0.3);
+    body(S, 780, 0.07, 0.45);
   },
   hit_blunt: (S) => {
     const sat = S.shaper(2.5);
     sat.connect(S.out);
-    thud(S, 0, 120, 42, 0.18, 0.8, sat);
-    S.nz({ k: 'pink', ft: 'lowpass', f: 1200, a: 0.001, d: 0.1, amp: 0.6, to: sat });
-    S.nz({ t: 0.005, ft: 'bandpass', f: 1500, q: 2, d: 0.06, amp: 0.3 });
+    thud(S, 0, 120, 48, 0.16, 0.22, sat);
+    body(S, S.r(460, 720), 0.13, 2);
+    S.nz({ t: 0.005, ft: 'bandpass', f: 1500, q: 2, d: 0.06, amp: 0.7 });
+    // now and then something gives
+    if (S.v > 0.65) debris(S, 0.012, 0.07, 4, 0.3, 900, 2600);
   },
   hit_pick: (S) => {
     S.metal({ f: 1900, r: [1, 2.3, 3.7], amp: 0.25, d: 0.25, click: 0.4 });
@@ -386,7 +407,8 @@ const R: Record<SfxName, Recipe> = {
   maul_slam: (S) => {
     const sat = S.shaper(3);
     sat.connect(S.out);
-    thud(S, 0, 95, 28, 0.45, 1.1, sat);
+    thud(S, 0, 95, 30, 0.4, 0.45, sat);
+    body(S, 480, 0.26, 2.2);
     S.nz({ k: 'pink', ft: 'lowpass', f: 1500, f1: 200, a: 0.002, d: 0.5, amp: 0.9, to: sat });
     S.metal({ f: 310, r: [1, 2.1, 3.3, 4.9], amp: 0.25, d: 0.8, click: 0.6 });
     debris(S, 0.03, 0.8, 10, 0.2, 1200, 5000);
@@ -400,20 +422,29 @@ const R: Record<SfxName, Recipe> = {
 
   // ---- movement
   step_sand: (S) => {
-    S.nz({ k: 'pink', ft: 'bandpass', f: 1400, q: 0.9, a: 0.006, d: 0.07, amp: 0.35 });
-    S.nz({ t: 0.03 + S.r(0, 0.02), ft: 'bandpass', f: 2600, q: 1.2, a: 0.004, d: 0.06, amp: 0.2 });
-    S.nz({ k: 'brown', ft: 'lowpass', f: 200, a: 0.003, d: 0.06, amp: 0.3 });
+    // heel, then toe; how much sand is dragged is never the same
+    const toe = S.r(0.025, 0.07);
+    S.nz({ k: 'pink', ft: 'bandpass', f: S.r(1000, 1700), q: 0.9, a: 0.005, d: 0.06, amp: 0.36 });
+    S.nz({ t: toe, ft: 'bandpass', f: S.r(2000, 3400), q: 1.1, a: S.r(0.004, 0.02), d: S.r(0.04, 0.1), amp: 0.19 });
+    S.nz({ k: 'brown', ft: 'lowpass', f: 230, a: 0.003, d: 0.06, amp: 0.28 });
+    // a stone turns under it
+    if (S.v > 0.6) debris(S, S.r(0, 0.04), 0.09, 1 + Math.floor(S.r(0, 3)), 0.12, 2400, 5200);
   },
   step_rock: (S) => {
     S.nz({ ft: 'highpass', f: 2500, a: 0.0005, d: 0.02, amp: 0.25 });
-    S.nz({ k: 'pink', ft: 'bandpass', f: 1000, q: 1.5, a: 0.002, d: 0.05, amp: 0.3 });
-    S.tone({ f: 160, f1: 110, d: 0.05, amp: 0.2 });
-    debris(S, 0.01, 0.08, 2, 0.05, 3000, 7000);
+    S.nz({ k: 'pink', ft: 'bandpass', f: S.r(850, 1300), q: 1.5, a: 0.002, d: 0.05, amp: 0.42 });
+    S.tone({ f: 160, f1: 110, d: 0.05, amp: 0.14 });
+    S.nz({ t: S.r(0.03, 0.07), ft: 'bandpass', f: S.r(1800, 3000), q: 1.2, a: 0.003, d: 0.04, amp: 0.16 });
+    debris(S, 0.01, 0.09, Math.floor(S.r(0, 4)), 0.09, 3000, 7000);
   },
   step_wood: (S) => {
-    S.tone({ f: 150, f1: 115, d: 0.12, amp: 0.35 });
-    S.nz({ ft: 'bandpass', f: 600, q: 2.5, a: 0.002, d: 0.09, amp: 0.35 });
-    S.nz({ ft: 'bandpass', f: 230, q: 6, d: 0.12, amp: 0.25 });
+    // each plank has a note of its own
+    const plank = S.pick([0.84, 0.93, 1, 1.09, 1.2]);
+    S.tone({ f: 150 * plank, f1: 115 * plank, d: 0.11, amp: 0.15 });
+    S.nz({ ft: 'bandpass', f: 640 * plank, q: 3, a: 0.0015, d: 0.09, amp: 0.95 });
+    S.nz({ ft: 'bandpass', f: 1500 * plank, q: 2, a: 0.001, d: 0.035, amp: 0.3 });
+    S.nz({ ft: 'bandpass', f: 230 * plank, q: 6, d: 0.12, amp: 0.2 });
+    S.nz({ t: S.r(0.04, 0.08), ft: 'bandpass', f: 1000 * plank, q: 2, a: 0.002, d: 0.04, amp: 0.2 });
     if (S.v > 0.85) creak(S, 0.02, 0.18, 40, 0.05);
   },
   step_metal: (S) => {
@@ -425,14 +456,16 @@ const R: Record<SfxName, Recipe> = {
     S.nz({ k: 'pink', ft: 'bandpass', f: 1800, q: 1, a: 0.003, d: 0.08, amp: 0.2 });
   },
   land: (S) => {
-    thud(S, 0, 110, 55, 0.12, 0.5);
-    S.nz({ k: 'pink', ft: 'bandpass', f: 1200, q: 0.8, a: 0.003, d: 0.12, amp: 0.3 });
+    thud(S, 0, 110, 55, 0.12, 0.35);
+    body(S, 560, 0.09, 0.4);
+    S.nz({ k: 'pink', ft: 'bandpass', f: 1200, q: 0.8, a: 0.003, d: 0.12, amp: 0.4 });
     S.nz({ t: 0.02, ft: 'highpass', f: 3000, a: 0.02, d: 0.15, amp: 0.06 });
   },
   land_hard: (S) => {
     const sat = S.shaper(2);
     sat.connect(S.out);
-    thud(S, 0, 95, 35, 0.22, 0.85, sat);
+    thud(S, 0, 95, 38, 0.2, 0.3, sat);
+    body(S, 520, 0.16, 1.7);
     S.nz({ k: 'pink', ft: 'lowpass', f: 1400, a: 0.002, d: 0.2, amp: 0.55 });
     debris(S, 0.02, 0.3, 5, 0.1, 1500, 5000);
     S.metal({ t: 0.02, f: 2400, r: [1, 1.3, 1.9], amp: 0.04, d: 0.15 });
@@ -449,6 +482,11 @@ const R: Record<SfxName, Recipe> = {
     S.tone({ f: 320, f1: 260, d: 0.07, amp: 0.2 });
     S.nz({ t: 0.02, ft: 'bandpass', f: 2000, q: 1.5, a: 0.005, d: 0.06, amp: 0.08 });
     if (S.v > 0.6) creak(S, 0.03, 0.25, 45, 0.06);
+  },
+  step_water: (S) => {
+    S.nz({ ft: 'bandpass', f: S.r(900, 1500), f1: 600, q: 0.8, a: 0.012, d: 0.16, amp: 0.4 });
+    S.nz({ k: 'brown', ft: 'lowpass', f: 320, a: 0.006, d: 0.09, amp: 0.4 });
+    bubbles(S, 0.03, 0.2, 4, 0.05);
   },
   splash: (S) => {
     S.nz({ ft: 'lowpass', f: 3000, f1: 600, a: 0.005, d: 0.6, amp: 0.5 });
@@ -468,7 +506,6 @@ const R: Record<SfxName, Recipe> = {
     explosionCore(S, 1);
     debris(S, 0.15, 2.2, 18, 0.22, 900, 5000);
     S.nz({ t: 0.2, k: 'brown', ft: 'lowpass', f: 350, a: 0.3, d: 4.5, amp: 0.5 });
-    rollingEchoes(S, [0.55, 1.15, 1.9, 2.8], 0.4, 700, 0.8);
   },
   explosion_far: (S) => {
     S.tone({ f: 52, f1: 25, a: 0.01, d: 1.5, amp: 0.6 });
@@ -490,10 +527,25 @@ const R: Record<SfxName, Recipe> = {
 
   // ---- horse
   hoof: (S) => {
-    S.nz({ ft: 'bandpass', f: S.r(650, 900), q: 3.5, a: 0.001, d: 0.07, amp: 0.55 });
-    S.tone({ f: S.r(260, 320), f1: 180, d: 0.07, amp: 0.35 });
-    S.nz({ k: 'pink', ft: 'lowpass', f: 900, a: 0.002, d: 0.08, amp: 0.3 });
-    S.nz({ t: 0.012, k: 'brown', ft: 'lowpass', f: 200, a: 0.002, d: 0.07, amp: 0.35 });
+    S.nz({ ft: 'bandpass', f: S.r(600, 980), q: 3, a: 0.001, d: 0.07, amp: 0.95 });
+    S.nz({ ft: 'bandpass', f: S.r(1500, 2300), q: 1.5, a: 0.001, d: 0.03, amp: 0.3 });
+    S.tone({ f: S.r(260, 320), f1: 180, d: 0.07, amp: 0.22 });
+    S.nz({ t: 0.012, k: 'brown', ft: 'lowpass', f: 200, a: 0.002, d: 0.07, amp: 0.25 });
+    // dirt thrown up behind it
+    if (S.v > 0.4) debris(S, 0.03, S.r(0.08, 0.2), 1 + Math.floor(S.r(0, 4)), 0.14, 1600, 4200);
+  },
+  hoof_rock: (S) => {
+    S.nz({ ft: 'bandpass', f: S.r(1300, 1900), q: 4, a: 0.0006, d: 0.045, amp: 0.65 });
+    S.metal({ f: S.r(1900, 2500), r: [1, 1.7, 2.6], amp: 0.1, d: 0.09, click: 0.15 });
+    S.tone({ f: S.r(330, 390), f1: 240, d: 0.05, amp: 0.3 });
+    S.nz({ t: 0.03, ft: 'highpass', f: 3000, a: 0.002, d: 0.03, amp: 0.08 });
+  },
+  hoof_wood: (S) => {
+    const plank = S.pick([0.86, 0.95, 1, 1.1, 1.22]);
+    S.tone({ f: 168 * plank, f1: 118 * plank, d: 0.14, amp: 0.26 });
+    S.nz({ ft: 'bandpass', f: 560 * plank, q: 2.6, a: 0.001, d: 0.1, amp: 1.3 });
+    S.nz({ ft: 'bandpass', f: S.r(1300, 1900), q: 2, a: 0.0008, d: 0.035, amp: 0.6 });
+    S.nz({ k: 'brown', ft: 'bandpass', f: 230 * plank, q: 5, d: 0.13, amp: 0.25 });
   },
   whinny: (S) => {
     vox(S, {
@@ -516,6 +568,16 @@ const R: Record<SfxName, Recipe> = {
     S.nz({ t: 0.15, k: 'pink', ft: 'lowpass', f: 600, a: 0.01, d: 0.15, amp: 0.35 });
     for (let i = 0; i < 4; i++) S.tone({ t: 0.05 + i * 0.06 + S.r(0, 0.03), f: S.r(5000, 7000), d: 0.08, amp: 0.03 });
     thud(S, 0.2, 120, 70, 0.1, 0.3);
+  },
+
+  // a saddle and a bridle, going along
+  tack: (S) => {
+    creak(S, 0, S.r(0.08, 0.16), S.r(50, 85), 0.06);
+    for (let i = 0; i < 2; i++) S.tone({ t: S.r(0, 0.09), f: S.r(4200, 7200), a: 0.001, d: S.r(0.04, 0.09), amp: S.r(0.012, 0.03) });
+  },
+  breath: (S) => {
+    S.nz({ k: 'pink', ft: 'bandpass', f: S.r(620, 760), q: 1.3, a: 0.05, d: 0.16, amp: 0.3 });
+    S.nz({ ft: 'bandpass', f: 2300, q: 0.8, a: 0.05, d: 0.12, amp: 0.06 });
   },
 
   // ---- train
@@ -720,6 +782,12 @@ const R: Record<SfxName, Recipe> = {
     S.nz({ t: 0.62, ft: 'bandpass', f: 500, q: 2, d: 0.12, amp: 0.5 });
     click(S, 0.66, 2600, 0.25);
   },
+  batwing: (S) => {
+    for (const [t, a] of [[0, 1], [0.42, 0.6], [0.78, 0.36], [1.08, 0.2]] as const) {
+      creak(S, t, 0.28, 48, 0.12 * a);
+      S.nz({ t: t + 0.2, ft: 'bandpass', f: 640, q: 2.5, a: 0.001, d: 0.06, amp: 0.4 * a });
+    }
+  },
   chest_open: (S) => {
     S.metal({ f: 900, r: [1, 2.2, 3.5], amp: 0.15, d: 0.2, click: 0.4 });
     creak(S, 0.1, 0.5, 45, 0.2);
@@ -831,7 +899,7 @@ const R: Record<SfxName, Recipe> = {
 
 // ---------------------------------------------------------------- metadata
 
-const base = { prio: 5, range: 60, ref: 4, send: 0.2, vol: 1, pv: 0.05, duck: 0 };
+const base = { prio: 5, range: 60, ref: 4, send: 0.2, vol: 1, pv: 0.05, duck: 0, loose: 0.7 };
 type Meta = Partial<Omit<SfxDef, 'fn'>>;
 const GUN: Meta = { prio: 9, range: 250, ref: 12, send: 0.6, pv: 0.04, duck: 0.3 };
 const MECH: Meta = { prio: 6, range: 25, ref: 2, send: 0.1, pv: 0.04, vol: 0.8 };
@@ -840,8 +908,8 @@ const MELEE: Meta = { prio: 7, range: 40, ref: 3, send: 0.15, pv: 0.08 };
 const STEP: Meta = { prio: 2, range: 30, ref: 2.5, send: 0.06, pv: 0.1, vol: 0.7 };
 const CREATURE: Meta = { prio: 6, range: 160, ref: 10, send: 0.45, pv: 0.08 };
 const PERSON: Meta = { prio: 6, range: 60, ref: 4, send: 0.2, pv: 0.12 };
-const UI: Meta = { prio: 10, range: 1e9, ref: 1e9, send: 0, pv: 0, vol: 0.8 };
-const STINGER: Meta = { ...UI, send: 0.25, duck: 0.6 };
+const UI: Meta = { prio: 10, range: 1e9, ref: 1e9, send: 0, pv: 0, vol: 0.8, loose: 0 };
+const STINGER: Meta = { ...UI, send: 0.25, duck: 0.6, tuned: true };
 
 const META: Partial<Record<SfxName, Meta>> = {
   shot_revolver: GUN,
@@ -864,12 +932,14 @@ const META: Partial<Record<SfxName, Meta>> = {
   explosion: { prio: 10, range: 250, ref: 25, send: 0.9, pv: 0.06, duck: 0.6 },
   explosion_far: { prio: 7, range: 250, ref: 60, send: 0.7, pv: 0.1 },
   lariat_throw: MELEE, lariat_snap: MELEE,
-  hoof: { ...STEP, prio: 3, range: 60, ref: 4, vol: 0.8 },
+  step_water: { ...STEP, vol: 0.8 },
+  hoof: { ...STEP, prio: 3, range: 60, ref: 4, vol: 0.8 }, hoof_rock: { ...STEP, prio: 3, range: 80, ref: 4, vol: 0.8, send: 0.12 }, hoof_wood: { ...STEP, prio: 3, range: 80, ref: 4, vol: 0.85, send: 0.1 },
   whinny: { ...CREATURE, range: 120 }, snort: { ...CREATURE, range: 40, ref: 3 }, mount: { ...MECH, range: 30 },
-  whistle_long: { prio: 9, range: 250, ref: 40, send: 0.9, pv: 0, duck: 0.15 }, whistle_short: { prio: 9, range: 250, ref: 40, send: 0.9, pv: 0, duck: 0.1 },
-  knock_iron: { prio: 9, range: 60, ref: 12, send: 1, pv: 0.02 },
-  whistle: { prio: 9, range: 250, ref: 40, send: 0.9, pv: 0.01, duck: 0.15 },
-  train_bell: { prio: 7, range: 150, ref: 15, send: 0.5, pv: 0.01 },
+  tack: { ...STEP, prio: 1, range: 14 }, breath: { ...STEP, prio: 1, range: 18, pv: 0.12 },
+  whistle_long: { prio: 9, range: 250, ref: 40, send: 0.9, pv: 0, duck: 0.15, loose: 0 }, whistle_short: { prio: 9, range: 250, ref: 40, send: 0.9, pv: 0, duck: 0.1, loose: 0 },
+  knock_iron: { prio: 9, range: 60, ref: 12, send: 1, pv: 0.02, loose: 0.15 },
+  whistle: { prio: 9, range: 250, ref: 40, send: 0.9, pv: 0.01, duck: 0.15, loose: 0 },
+  train_bell: { prio: 7, range: 150, ref: 15, send: 0.5, pv: 0.01, loose: 0.1 },
   brake_screech: { prio: 7, range: 200, ref: 20, send: 0.5, pv: 0.03 },
   coupler_clank: { prio: 6, range: 120, ref: 10, send: 0.4 },
   steam_burst: { prio: 6, range: 120, ref: 10, send: 0.3 },
@@ -883,7 +953,7 @@ const META: Partial<Record<SfxName, Meta>> = {
   cougar_snarl: CREATURE,
   queen_roar: { prio: 10, range: 250, ref: 50, send: 0.9, pv: 0.03, vol: 1, duck: 0.5 },
   grunt: PERSON, pain: PERSON, death: PERSON, shout: { ...PERSON, range: 100, send: 0.35 },
-  bell_toll: { prio: 7, range: 250, ref: 40, send: 0.8, pv: 0.005 },
+  bell_toll: { prio: 7, range: 250, ref: 40, send: 0.8, pv: 0.005, loose: 0.1 },
   crow: { ...CREATURE, range: 150, send: 0.5 },
   wind_gust: { prio: 3, range: 1e9, ref: 1e9, send: 0.1, pv: 0.15 },
   thunder_far: { prio: 6, range: 1e9, ref: 1e9, send: 0.5, pv: 0.15 },
@@ -891,18 +961,23 @@ const META: Partial<Record<SfxName, Meta>> = {
   pick_clink: { prio: 4, range: 80, ref: 5, send: 0.4, pv: 0.08 },
   drip: { prio: 2, range: 50, ref: 3, send: 0.7, pv: 0.15 },
   rockfall: { prio: 6, range: 200, ref: 15, send: 0.6, pv: 0.1 },
-  door: { prio: 5, range: 40, ref: 3, send: 0.2 },
+  door: { prio: 5, range: 40, ref: 3, send: 0.2 }, batwing: { prio: 5, range: 40, ref: 3, send: 0.1 },
   chest_open: { prio: 7, range: 30, ref: 3, send: 0.2 },
   glass_break: { ...IMPACT, prio: 8, range: 120, send: 0.35 },
   target_ding: { ...IMPACT, prio: 8, range: 200, send: 0.5, pv: 0.03 },
   ui_click: UI, ui_open: UI, ui_close: UI, ui_equip: UI, ui_error: UI,
-  coin: { ...UI, pv: 0.03 }, loot: UI, loot_rare: { ...UI, duck: 0.3 },
-  quest_accept: { ...STINGER, duck: 0.3 }, quest_progress: UI, quest_complete: STINGER,
+  coin: { ...UI, pv: 0.03 }, loot: { ...UI, tuned: true }, loot_rare: { ...UI, duck: 0.3, tuned: true },
+  quest_accept: { ...STINGER, duck: 0.3 }, quest_progress: { ...UI, tuned: true }, quest_complete: STINGER,
   level_up: STINGER, discover: STINGER,
-  duel_bell: { ...STINGER, send: 0.6 }, duel_draw: { ...STINGER, send: 0.4, duck: 0.8 },
+  duel_bell: { ...STINGER, send: 0.6, tuned: false }, duel_draw: { ...STINGER, send: 0.4, duck: 0.8, tuned: false },
   heartbeat: { ...UI, vol: 0.9 }, heal: UI, xp_tick: { ...UI, vol: 0.5 },
 };
 
+/** The recording if it is here, the code-made sound if it is not. */
+function withRec(rec: (typeof REC)[SfxName], made: Recipe): Recipe {
+  return rec ? (S) => void (recorded(S, rec) || made(S)) : made;
+}
+
 export const SFX: Record<SfxName, SfxDef> = Object.fromEntries(
-  (Object.keys(R) as SfxName[]).map((k) => [k, { ...base, ...META[k], fn: R[k] }]),
+  (Object.keys(R) as SfxName[]).map((k) => [k, { ...base, ...META[k], fn: withRec(REC[k], R[k]) }]),
 ) as Record<SfxName, SfxDef>;
