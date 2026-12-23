@@ -5,6 +5,8 @@
 // indoors, drifters past range or beyond the nearest few.
 
 import * as THREE from 'three';
+import { bus } from '../../core/events';
+import { StreetAlarm } from '../../chars/shelter';
 import { forwardSeat } from '../../chars/gait';
 import { HumanAnim } from '../../chars/humanAnim';
 import { roomStaff, type ShopWorkers } from '../../chars/shopWorkers';
@@ -92,6 +94,7 @@ export interface Drifter {
 }
 
 export class TownLife {
+  private readonly alarm = new StreetAlarm();
   private workers?: ShopWorkers;
   readonly folk: Folk[] = [];
   readonly drifters: Drifter[] = [];
@@ -104,6 +107,11 @@ export class TownLife {
     private readonly game: Game,
     tags: Tags,
   ) {
+    bus.on('sfx', ({name,pos}) => {
+      if (name !== 'enemy_shot' && name !== 'explosion' && !name.startsWith('shot_')) return;
+      const at = pos ?? game.player.pos;
+      if (Math.abs(at.y-TOWN.y)<25 && Math.hypot(at.x-TOWN.x, at.z-TOWN.z)<65) this.alarm.shot(at);
+    });
     for (let i = 0; i < TOWNSFOLK; i++) {
       this.folk.push({
         look: TOWNSFOLK_LOOKS[i % TOWNSFOLK_LOOKS.length]!,
@@ -154,9 +162,11 @@ export class TownLife {
     this.frame++;
     const fighting = (g.mobs?.inCombat ?? 0) > 0;
     const inTown = Math.abs(p.y - TOWN.y) < 30 && Math.hypot(p.x - TOWN.x, p.z - TOWN.z) < TOWN.r;
+    this.alarm.tick(dt, fighting && inTown ? p : undefined);
+    const alarm = inTown && this.alarm.remaining ? this.alarm : undefined;
     this.workers ??= roomStaff();
-    this.workers?.update(g.gfx.scene, p, dt, fighting && inTown);
-    this.updateFolk(dt, inTown, fighting && inTown);
+    this.workers?.update(g.gfx.scene, p, dt, !!alarm, alarm);
+    this.updateFolk(dt, inTown, !!alarm);
     this.updateDrifters(dt, fighting);
   }
 
@@ -192,12 +202,19 @@ export class TownLife {
     const p = g.player.pos;
     for (const f of this.folk) {
       if (!f.out) {
-        f.wait -= dt;
+        // Keep returns staggered even if the last shot came long after the first.
+        if (fight) f.wait = .24 * ((f.seed-401) % 13);
+        else f.wait -= dt;
         if (f.wait <= 0 && mayGoOut(this.outCount, fight)) this.goOut(f, doors);
         continue;
       }
-      // a fight: make for the nearest door
-      if (fight && f.leg < f.path.length - 1 && f.path.length > 2) this.headIn(f, doors);
+      // Pick the nearest door once. Replanning on every tick used to
+      // strand a fleeing walker on the first corner for the entire fight.
+      if (fight && !f.anim!.shelter) {
+        this.headIn(f,doors);
+        f.anim!.shelter = this.alarm;
+      }
+      const pace = f.anim!.shelter?.pace(f.anim!.seed) ?? f.pace;
       const tgt = f.path[f.leg]!;
       const dx = tgt.x - f.pos.x;
       const dz = tgt.z - f.pos.z;
@@ -216,7 +233,7 @@ export class TownLife {
         room = BERTH.room + Math.hypot(talk.pos.x - p.x, talk.pos.z - p.z) / 2 + 0.6;
       }
       const way = d > 1e-4 && Math.abs(p.y - f.pos.y) < 3 ? giveWay(dx / d, dz / d, ox, oz, room) : { x: dx / (d || 1), z: dz / (d || 1), wait: false };
-      const step = way.wait ? 0 : f.pace * dt;
+      const step = way.wait ? 0 : pace * dt;
       if (d <= step) {
         f.pos.x = tgt.x;
         f.pos.z = tgt.z;
@@ -229,7 +246,7 @@ export class TownLife {
         f.pos.x += way.x * step;
         f.pos.z += way.z * step;
       }
-      f.yaw = turnToward(f.yaw, Math.atan2(way.x, way.z), 7, dt);
+      if (pace) f.yaw = turnToward(f.yaw, Math.atan2(way.x, way.z), 7, dt);
       f.groundT -= dt;
       if (f.groundT <= 0) {
         f.groundT = 0.25;
@@ -239,7 +256,7 @@ export class TownLife {
       f.pos.y += (f.groundY - f.pos.y) * Math.min(1, dt * 10);
       const h = f.human!;
       const a = f.anim!;
-      a.speed = step > 0 ? f.pace : 0;
+      a.speed = step > 0 ? pace : 0;
       a.moveAngle = 0;
       const dist = Math.hypot(px, pz);
       // far ones animate at a fraction of the frame rate
@@ -300,7 +317,8 @@ export class TownLife {
 
   private goIn(f: Folk): void {
     f.out = false;
-    f.wait = 8 + rand() * 22;
+    f.wait = f.anim?.shelter ? 0 : 8 + rand() * 22;
+    if (f.anim) f.anim.shelter = undefined;
     if (f.human) f.human.root.visible = false;
   }
 
