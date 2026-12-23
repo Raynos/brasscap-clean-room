@@ -2,6 +2,7 @@
 // behind the face every enemy has. The hunt (game/queen.ts) says where she
 // stands and, under the rock, lays her along the train.
 import * as THREE from 'three';
+import { silverBead } from '../../chars/queenSilver';
 import { BITE_PITCH, QUEEN_SIZE, QueenBody, jawAgainst, restingPose, type QueenPose } from '../../chars/queenBody';
 import { BY_TAIL, type QueenMove } from '../../chars/queenMoves';
 import { castsDynamic } from '../../render/shadows';
@@ -92,7 +93,7 @@ export class QueenFoe implements Body {
   /** Which way along the train she works from: it changes every time. */
   private way: 1 | -1 = 1;
   /** The drop at her lips before she spits. */
-  private readonly drop = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.32, 2.1, 1.9) }));
+  private readonly drop = silverBead();
   private hurt = 0;
   private deadT = -1;
 

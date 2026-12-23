@@ -2,6 +2,7 @@
 // player's blows find them, the warnings they paint on the ground, the
 // things they throw, and what falls out of their pockets.
 import { siteOf } from '../../chars/impact';
+import { SilverVolley } from '../../chars/queenSilver';
 import { scriptIds } from '../../story/heard';
 import { cameFrom, PARRY, PERFECT, reactionOf, REPRIEVE, strainOf } from '../blows-logic';
 import * as THREE from 'three';
@@ -154,6 +155,7 @@ export class Mobs implements System, MobHost {
   private warns: Warn[] = [];
   private bombs: Bomb[] = [];
   private spits: Spit[] = [];
+  private silver?: SilverVolley;
   private hazards: Haz[] = [];
   private plates: Plate[] = [];
   readonly plateRects: Rect[] = [];
@@ -601,7 +603,7 @@ export class Mobs implements System, MobHost {
     const hot = m.def.rig === 'humanoid';
     (s.mesh.material as THREE.MeshBasicMaterial).color.setRGB(hot ? 5 : 2.6, hot ? 2.2 : 3.2, hot ? 0.5 : 4.4);
     s.mesh.scale.setScalar(Math.max(0.16, radius * 0.5));
-    s.mesh.visible = true;
+    s.mesh.visible = m.def.id !== 'boss_silver_queen';
   }
 
   hazard(m: Mob, h: Hazard): void {
@@ -1387,6 +1389,7 @@ export class Mobs implements System, MobHost {
   private hazardHurt = -9;
   private updateSpits(dt: number): void {
     const g = this.game;
+    this.silver?.reset();
     for (const s of this.spits) {
       if (!s.live) continue;
       s.life -= dt;
@@ -1411,7 +1414,10 @@ export class Mobs implements System, MobHost {
       s.mesh.rotation.x += dt * 9;
       s.mesh.rotation.z += dt * 7;
       const col = (s.mesh.material as THREE.MeshBasicMaterial).color;
-      this.vfx.burst(s.pos, { n: 1, speed: [0, 0.6], life: [0.2, 0.45], size: [s.radius * 0.5, s.radius * 0.8], grow: 0.2, color: [col.r, col.g, col.b], add: true });
+      if (s.owner.def.id === 'boss_silver_queen') {
+        if (!end) (this.silver ??= new SilverVolley(g.gfx.scene)).add(s.mesh, _n);
+        this.vfx.burst(s.pos, { shape: 'drop', n: 1, speed: [0.2, 1], life: [0.1, 0.26], size: [0.12, 0.37], color: [1.45, 2.3, 3], gravity: 8 });
+      } else this.vfx.burst(s.pos, { n: 1, speed: [0, 0.6], life: [0.2, 0.45], size: [s.radius * 0.5, s.radius * 0.8], grow: 0.2, color: [col.r, col.g, col.b], add: true });
       if (end) {
         s.live = false;
         s.mesh.visible = false;
