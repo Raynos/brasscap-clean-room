@@ -5,14 +5,14 @@
 // reaches out there and no lamp does, so they cost a phone very little.
 import * as THREE from 'three/webgpu';
 import {
-  Fn, abs, attribute, cameraPosition, clamp, dot, float, floor, length, log, max, mix, modelViewProjection, mrt, normalFlat, normalWorldGeometry, normalize,
+  Fn, abs, attribute, cameraPosition, clamp, dot, float, floor, fract, length, log, max, mix, modelViewProjection, mrt, normalFlat, normalWorldGeometry, normalize,
   positionWorld, sign, sin, smoothstep, step, texture, uniform, varying, vec2, vec3, vec4, cameraViewMatrix,
 } from 'three/tsl';
 import { FAR_C, MAP } from '../world/far';
 import { strataTexture } from '../world/terrain';
 import { N, air, cloudShade, fall, fogAmount, horizon, skyCol, srgb, veiledNormal } from './air';
 import { openLight } from './light';
-import { surface } from './mat';
+import { ROCK_BANDS, surface } from './mat';
 
 /** A place on the plain, on its map (far.ts `mapU`). */
 const mapUv = (p: any) => {
@@ -103,8 +103,13 @@ export function farRockNode(map: THREE.Texture): THREE.Material {
     const roll = sin(wp.x.mul(0.012).add(wp.z.mul(0.007))).mul(1.6);
     const rock = texture(strata, vec2(0.5, vBed.add(roll).div(512))).rgb.toVar();
     rock.mulAssign(vAtt.w.sub(0.5).mul(0.24).add(1));
-    // stains down the face, where the screen can still draw them
     const along = wp.x.mul(0.8).add(wp.z.mul(0.6));
+    // the beds of ochre between two of mauve, as in the near rock (mat.ts `LOOK.bands`)
+    const band = fract(vBed.add(roll).add(N(vec2(along.div(700), 0.43)).g.sub(0.5).mul(9)).add(vAtt.w.sub(0.5).mul(1.1)).div(47));
+    const mauve = smoothstep(0.3, 0.32, band).mul(fall(0.48, 0.5, band));
+    const ochre = smoothstep(0.36, 0.375, band).mul(fall(0.42, 0.436, band));
+    rock.assign(mix(rock, mix(srgb(132, 82, 86), srgb(190, 118, 62), ochre), mauve.mul(ROCK_BANDS)));
+    // stains down the face, where the screen can still draw them
     rock.mulAssign(float(1).sub(smoothstep(0.52, 0.7, N(vec2(along.div(170), wp.y.div(900))).g).mul(0.24)));
     // scree is the cliff's own rubble, paler, and lower down it is the plain's earth
     const scree = mix(srgb(150, 88, 62), srgb(176, 108, 76), N(wp.xz.div(140)).g).mul(0.82);
