@@ -112,6 +112,7 @@ export class Story implements System, Stage {
   private anchor = { x: 0, y: -999, z: 0 };
   private hat: THREE.Mesh | null = null;
   private ending = 0;
+  private signalled = false;
   private rollFrom = -1;
   private held = false;
   private booted = false;
@@ -328,7 +329,7 @@ export class Story implements System, Stage {
       if (!this.director.play(def)) return false;
       this.page.hush();
       this.set = makeSet(def, this.g, this);
-      this.g.combat.putAway();
+      if (id !== 'rises') this.g.combat.putAway();
       readyLines((def.lines ?? []).map((l) => l.id), Number(this.g.state.getFlag('drifter') ?? 0));
       // everybody in it stands still for it, whatever work they were about
       this.still = this.g.rpg.npcs.list.filter((n) => def.shots.some((s) => s.frame.some((m) => m.split('+')[0] === n.def.id)));
@@ -639,6 +640,10 @@ export class Story implements System, Stage {
       if (g.mobs.inCombat) g.mobs.calm();
     }
     try {
+      if (this.director.scene?.id === 'falls' && this.director.t >= 6.28 && !this.signalled) {
+        this.signalled = true;
+        this.signal();
+      }
       this.set?.tick(this.director.t, dt);
       this.director.update(dt, g.gfx.camera.aspect);
     } catch (error) {
@@ -748,6 +753,13 @@ export class Story implements System, Stage {
     const loco = g.train.riding;
     if (loco && this.step('mq08') === 2 && g.train.vehicles.indexOf(loco) <= 1) bus.emit('script', { key: 'train:engine' });
 
+    // The hunt owns the stop and the kill. The Count must wait for the
+    // river, even if the fight ended while the player still had the free lens.
+    if (this.step('mq13') === 5 && this.director.scene?.id === 'rises') this.director.stop('end');
+    if (!this.director.scene && !this.dead()) {
+      if (this.step('mq13') === 4 && g.queen.atStand && !this.seen('rises')) return void this.play('rises');
+      if (this.step('mq13') === 5 && g.queen.mob?.dead && !this.seen('falls')) return void this.play('falls');
+    }
     // Sam has finished talking at the winch. The quest already points at the
     // escape, even if the player skips the picture or its set cannot be built.
     if (this.step('mq12') === 10 && !this.seen('wakes') && !this.director.scene && !g.rpg.panels.isOpen && !this.dead()) return void this.play('wakes');
@@ -862,7 +874,7 @@ export class Story implements System, Stage {
     })) return;
     this.page.black(1, 0.8);
     // in the dark, Sam on the cord: it is what brings Ada down to the Halt
-    this.later(0.3, () => this.signal());
+    if (!this.signalled) this.later(0.3, () => this.signal());
   }
 
   /** "Here." is said: down onto the platform, beside Ada, and the train goes round again. */

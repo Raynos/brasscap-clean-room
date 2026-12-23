@@ -16,7 +16,35 @@ const quest = (g, id, step) => {
   for (let i = 1; i <= step; i++) q.scripts(def.onStep?.[i]);
 };
 
+// Start at the middle of the hunt's own surveyed span. For the last shot
+// take the real kill, so both the quest and the dead body's clock are running.
+const trestle = async (g, kill) => {
+  const q = g.queen, tr = g.train, car = tr.vehicles[4];
+  if (kill) g.state.setFlag('script:scene:rises', 1);
+  q.survey();
+  const near = tr.path.nearestXZ(232, 317).s;
+  const mid = q.trestles.map(t => (t.s0 + t.s1) / 2).sort((a, b) => Math.abs(a - near) - Math.abs(b - near))[0];
+  tr.speed = 0;
+  q.along = car.off;
+  tr.jump(mid + car.off);
+  g.story.opening.put(car, g.player.pos.clone().set(0, car.model.decks[0].y + 0.06, 0));
+  quest(g, 'mq13', 4);
+  if (kill) {
+    await until(() => q.atStand && !q.mob.burrowed && q.mob.body.p.raised > 0.95);
+    g.mobs.damage(q.mob, q.mob.maxHp * 4, { dir: g.player.pos.clone().set(1, 0, 0), kind: 'bullet' });
+  }
+  await playing(g, kill ? 'falls' : 'rises');
+};
+
 const STANDS = {
+  rises: {
+    title: '13  She rises (quest 13, free)', query: 'new&opening=none&peace', settle: 0.5,
+    async setup(g) { await trestle(g, false); },
+  },
+  falls: {
+    title: '14  She falls (quest 13)', query: 'new&opening=none&peace', settle: 0.8,
+    async setup(g) { await trestle(g, true); },
+  },
   wakes: {
     title: '12  She wakes (quest 12)',
     query: 'new&opening=none&poi=mother_lode',

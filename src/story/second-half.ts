@@ -11,3 +11,20 @@ export const WAKES: SceneDef = {
     { t: 13, frame: ['sam+1.6'], laid: { in: 'hands', from: [0.04, 1.78, 1.77], look: [0, 1.47, 0] }, fov: 31, tall: { fov: 52 } },
   ],
 };
+
+export const RISES: SceneDef = {
+  id: 'rises', length: 6, free: true,
+  shots: [
+    { t: 0, frame: ['train'], laid: { in: 'span', from: [7, 54, -1.2], look: [7, 0, 0] }, fov: 39, tall: { fov: 56 } },
+    { t: 2.5, frame: ['queen'], laid: { in: 'span', from: [-10, 19.2, -6.6], look: [15, 9, 0], lookTo: [14, 20, 0] }, fov: 42, tall: { fov: 61 } },
+  ],
+};
+
+export const FALLS: SceneDef = {
+  id: 'falls', length: 8,
+  shots: [
+    { t: 0, frame: ['queen'], laid: { in: 'span', from: [10.5, 46, 0], look: [10, 0, 0] }, fov: 49, tall: { fov: 65 } },
+    { t: 3, frame: ['wave'], laid: { in: 'span', from: [17, 1.37, -5.8], look: [10, 1.9, 0], to: [22, 1.65, -10.4], ease: 'even' }, fov: 52, tall: { fov: 61 } },
+    { t: 6, frame: ['river'], laid: { in: 'span', from: [22, 1.65, -10.4], look: [10, 0.52, 0] }, fov: 41, tall: { fov: 53 } },
+  ],
+};

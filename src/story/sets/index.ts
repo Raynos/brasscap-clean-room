@@ -6,12 +6,15 @@ import type { Story } from '../story';
 import { DollarSet } from './dollar';
 import { HandSet } from './hand';
 import { LiftSet } from './lift';
+import { TrestleSet } from './trestle';
 import { WakesSet } from './wakes';
 import { RiverSet } from './river';
 import type { SceneSet } from './set';
 
 const SETS: Record<string, new (g: Game, st: Story, def: SceneDef) => SceneSet> = {
   wakes: WakesSet,
+  rises: TrestleSet,
+  falls: TrestleSet,
   hand: HandSet,
   river: RiverSet,
   lift: LiftSet,

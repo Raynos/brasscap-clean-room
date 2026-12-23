@@ -115,7 +115,8 @@ it.each(SCENES)('$id, if it throws every time, is told in words the fourth time 
   st.say = (id: string | null) => { if (id) said.push(id); };
   st.page.black = (to: number) => { black.push(to); };
   // everything it is played with is broken: putting it on, its lens and its marks
-  st['g'].combat.putAway = () => { throw Error('broken'); };
+  // Even a free shot that leaves a drawn gun alone needs the cast.
+  Object.defineProperty(st['g'].rpg.npcs, 'list', { get() { throw Error('broken'); } });
   st.mark = () => { throw Error('broken'); };
   for (let n = 1; n <= CRASHES; n++) {
     expect(() => st.play(def.id)).toThrow('broken');
