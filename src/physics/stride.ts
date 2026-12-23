@@ -105,11 +105,14 @@ export class Stride {
   private nx = 0;
   private nz = 0;
   private lane: RAPIER.Capsule;
+  /** The lane from his boots to a step's height, for guard rails alone: one is never stepped up on, however low its top. */
+  private low: RAPIER.Capsule;
   private hip: RAPIER.Capsule;
   private foot: RAPIER.Ball;
   private stand: RAPIER.Capsule;
   private whole: RAPIER.Capsule;
   private laneUp: number;
+  private lowUp: number;
   /** What the last `walk` made: how far on, how far up, and the flat normal of what stopped it (0, 0 nothing). */
   private wGot = 0;
   private wUp = 0;
@@ -126,6 +129,8 @@ export class Stride {
     const tall = b.centre + b.half + b.radius - b.stepUp - 0.04;
     this.lane = new RAPIER.Capsule(Math.max(0.05, tall / 2 - r), r);
     this.laneUp = b.stepUp + 0.04 + tall / 2;
+    this.low = new RAPIER.Capsule(b.stepUp / 2, r);
+    this.lowUp = 0.1 + r + b.stepUp / 2;
     // going over, it is tucked up: a metre of it over the top
     this.hip = new RAPIER.Capsule(0.18, b.radius * 0.8);
     this.foot = new RAPIER.Ball(b.radius * 0.7);
@@ -195,7 +200,11 @@ export class Stride {
     _v.y = 0;
     _v.z = dz;
     const b = this.body;
-    const h = this.ph.world.castShape(_o, IDENT, _v, this.lane, 0, SLIDE.ahead, true, undefined, groups, b.collider, undefined, b.skip);
+    let h = this.ph.world.castShape(_o, IDENT, _v, this.lane, 0, SLIDE.ahead, true, undefined, groups, b.collider, undefined, b.skip);
+    if (!h) {
+      _o.y = p.y + this.lowUp;
+      h = this.ph.world.castShape(_o, IDENT, _v, this.low, 0, SLIDE.ahead, true, undefined, QUERY_RAIL, b.collider, undefined, b.skip);
+    }
     if (!h) return false;
     this.turnTo(h.normal1.x, h.normal1.z, dx, dz);
     return true;
@@ -230,18 +239,23 @@ export class Stride {
     return h ? h.time_of_impact : len;
   }
 
+  /** How far the lane is clear that way: for his trunk over a step's height, and for his boots of any guard rail. */
+  private clear(x: number, y: number, z: number, vx: number, vz: number, len: number, groups: number): number {
+    const on = this.free(this.lane, x, y + this.laneUp, z, vx, vz, len, groups);
+    return on > 0 ? this.free(this.low, x, y + this.lowUp, z, vx, vz, on, QUERY_RAIL) : 0;
+  }
+
   /** Room to go round on side `s`: metres sideways to the first place with a clear lane on, or none. */
   private way(p: { x: number; y: number; z: number }, dx: number, dz: number, s: -1 | 1, groups: number, out: Way): void {
     const b = this.body;
-    const y = p.y + this.laneUp;
     // (a hand back off the face)
     const ox = p.x - dx * 0.08;
     const oz = p.z - dz * 0.08;
     const need = b.radius * 2 + 0.4;
-    out.side = this.free(this.lane, ox, y, oz, -dz * s, dx * s, SLIDE.way, groups);
+    out.side = this.clear(ox, p.y, oz, -dz * s, dx * s, SLIDE.way, groups);
     out.ahead = 0;
     for (let a = 0.3; a <= out.side + 1e-6; a += 0.22) {
-      const on = this.free(this.lane, ox - dz * s * a, y, oz + dx * s * a, dx, dz, need, groups);
+      const on = this.clear(ox - dz * s * a, p.y, oz + dx * s * a, dx, dz, need, groups);
       if (on >= need - 1e-3) {
         out.side = a;
         out.ahead = on;

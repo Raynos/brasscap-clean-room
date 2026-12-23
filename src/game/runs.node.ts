@@ -80,10 +80,13 @@ function lane(ph: Physics, p: THREE.Vector3, dx: number, dz: number, s: number, 
   const cap = new RAPIER.Capsule(half, r);
   // (a hand back from the face, or the sideways cast starts against it)
   const o = { x: p.x - dx * 0.12, y: p.y + lift + r + half, z: p.z - dz * 0.12 };
+  // (a guard rail is never stepped over, however low it stands on the slope inside it: that one is felt for from the feet)
+  const low = new RAPIER.Capsule(lift / 2, r);
   const cast = (v: { x: number; y: number; z: number }, len: number) => {
     if (len <= 0) return 0;
     const h = ph.world.castShape(o, IDENT, v, cap, 0, len, true, undefined, GROUPS_PLAYER);
-    return h ? h.time_of_impact : len;
+    const g = ph.world.castShape({ x: o.x, y: p.y + 0.1 + r + lift / 2, z: o.z }, IDENT, v, low, 0, len, true, undefined, QUERY_RAIL);
+    return Math.min(h ? h.time_of_impact : len, g ? g.time_of_impact : len);
   };
   const a = Math.abs(s);
   const sg = Math.sign(s);
