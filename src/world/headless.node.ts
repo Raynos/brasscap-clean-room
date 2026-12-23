@@ -61,6 +61,8 @@ export interface HeadlessWorld {
   heightAt(x: number, z: number): number;
   /** Every distinct painted board (dress.ts `boards`). */
   boards: readonly { text: string; style: { sub?: string } }[];
+  /** Everything it draws, to measure furniture by. */
+  group: THREE.Group;
   /** What the builders complained of while they built. */
   warnings: string[];
 }
@@ -77,12 +79,12 @@ export async function headlessWorld(dir = BAKE_DIR): Promise<HeadlessWorld> {
   const quiet = console.warn;
   const warnings: string[] = [];
   console.warn = (...a: unknown[]) => void warnings.push(a.join(' '));
-  let boards: HeadlessWorld['boards'];
+  let world: import('./world').World;
   try {
-    boards = buildWorld({ heightAt, setRoadMask() {}, skyAt: () => 1 } as never, physics, () => {}).dresser.boards;
+    world = buildWorld({ heightAt, setRoadMask() {}, skyAt: () => 1 } as never, physics, () => {});
   } finally {
     console.warn = quiet;
   }
   physics.step();
-  return { physics, heightAt, boards, warnings };
+  return { physics, heightAt, boards: world.dresser.boards, group: world.group, warnings };
 }
