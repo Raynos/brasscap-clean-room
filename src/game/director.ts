@@ -99,7 +99,7 @@ export class Director {
 
   // ---- the arm: each part from the highest rank that names it
 
-  private named<K extends 'arm' | 'lift' | 'second'>(k: K): Shot[K] | undefined {
+  private named<K extends 'arm' | 'lift' | 'second' | 'round'>(k: K): Shot[K] | undefined {
     return topShot(this.asks.values(), (s) => !isSet(s) && s[k] !== undefined)?.shot[k];
   }
   get arm(): number {
@@ -111,6 +111,10 @@ export class Director {
   /** Who is kept beside him in the picture. */
   get second(): P3 | null {
     return this.named('second') ?? null;
+  }
+  /** How far round from the line to them the arm stands at least, signed by the side they are on; 0 as far as it needs. */
+  get round(): number {
+    return this.named('round') ?? 0;
   }
 
   // ---- turning the view
@@ -311,8 +315,10 @@ export class Director {
   private tryPose = { from: new THREE.Vector3(), at: new THREE.Vector3() };
 
   private want(): void {
-    this.wantNear = this.seen.soon > JUDGE.soonMost;
-    this.wantLine = this.seen.sight < 0.99;
+    const whole = !!this.liveAsk?.shot.whole;
+    this.wantNear = !whole && this.seen.soon > JUDGE.soonMost;
+    // (what crosses a big face need not cross the middle of it: the way to it is kept open)
+    this.wantLine = !whole && (this.seen.sight < 0.99 || this.round !== 0);
   }
 
   /**

@@ -18,6 +18,7 @@ import { POIS } from '../../world/pois';
 import type { QuestDef } from '../defs';
 import { DUELS } from '../duel-logic';
 import { QUEEN } from '../queen-logic';
+import { downGuard } from '../extras/clearance';
 import type { SpawnDef } from '../mobs/mobs';
 import { EXTRA_ANCHORS, isRecordedScript, parseNpcScript, RegionMap } from '../rpg/logic';
 import { CREW } from '../trainfight';
@@ -122,6 +123,10 @@ const WRITTEN: ReadonlySet<string> = (() => {
       if (v && isRecordedScript(v)) out.add(`script:${v}`);
     }
   }
+  // the railway's guards: what killing each of them writes (extras/railway.ts calls it on a kill)
+  const killed: Record<string, number> = {};
+  for (const s of SPAWNS) downGuard(killed, s.id);
+  for (const k of Object.keys(killed)) out.add(k);
   return out;
 })();
 
@@ -145,8 +150,8 @@ const READ: readonly { flag: string; by: string }[] = (() => {
 function problems(): Map<string, string> {
   const out = new Map<string, string>();
   const gameText = SOURCES.find((f) => f.path.endsWith('game/game.ts'))!.text;
-  const propsText = SOURCES.find((f) => f.path.endsWith('rpg/props.ts'))!.text;
-  const postsBlock = /const QUEST_POSTS[^{]*\{([\s\S]*?)\n\};/.exec(propsText)?.[1] ?? '';
+  const propsText = SOURCES.find((f) => f.path.endsWith('rpg/props.ts'))!.text;  const postsText = SOURCES.find((f) => f.path.endsWith('rpg/posts.ts'))!.text;
+  const postsBlock = /const QUEST_POSTS[^{]*\{([\s\S]*?)\n\};/.exec(postsText)?.[1] ?? '';
   const posts = new Set([...postsBlock.matchAll(/^\s+([a-z0-9_]+):/gm)].map((m) => m[1]!));
   const built = new Set([.../const BUILT = new Set\(\[([^\]]*)\]/.exec(propsText)?.[1]?.matchAll(/'([^']+)'/g) ?? []].map((m) => m[1]!));
 
@@ -169,7 +174,7 @@ function problems(): Map<string, string> {
         case 'interact': {
           if (posts.has(o.id)) break;
           const system = built.has(o.id) && SOURCES.some((f) => !f.path.endsWith('rpg/props.ts') && emitters('interact').includes(f) && hasLiteral(f.text, o.id));
-          if (!system) add(`interact ${o.id}`, 'no placed post (rpg/props.ts QUEST_POSTS) and no system emits it');
+          if (!system) add(`interact ${o.id}`, 'no placed post (rpg/posts.ts QUEST_POSTS) and no system emits it');
           break;
         }
         case 'event': {

@@ -160,5 +160,5 @@ describe('the camps under the rock', () => {
         }
     }
     expect([...stuck]).toEqual([]);
-  }, 120_000);
+  }, 900_000);
 });

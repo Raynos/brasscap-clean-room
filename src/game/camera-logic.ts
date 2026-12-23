@@ -133,6 +133,48 @@ export function bodyAlpha(lens: number, across: boolean): number {
   return across ? Math.min(a, BODY.across) : a;
 }
 
+/**
+ * And in first person, with the guns out: a man at arm's length filled half
+ * the picture, and one who leaned into his blow had his hat brim nearer the
+ * eye than the gun in hand, a black slab up to the aim mark. Whoever is inside
+ * `whole` of the eye is seen through, but not lost: he is what is being shot
+ * at. Only what is against the eye itself goes altogether.
+ */
+export const EYE = { gone: 0.1, least: 0.5, whole: 1.1, faint: 0.42 } as const;
+export function eyeAlpha(near: number): number {
+  const s = (a: number, b: number): number => {
+    const t = Math.min(1, Math.max(0, (near - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  };
+  return near < EYE.least ? EYE.faint * s(EYE.gone, EYE.least) : EYE.faint + (1 - EYE.faint) * s(EYE.least, EYE.whole);
+}
+
+/**
+ * `?aim=third`, to be picked or not: with the guns out the lens stays outside,
+ * close over his right shoulder, he left of the middle and his hands above
+ * the buttons. (The other way, and the one the game has without it, is through
+ * his own eyes.) `side` and `arm` are metres, `lift` over his hat brim.
+ */
+export const OVER = { arm: 2.3, armWide: 2.5, armAim: 1.7, side: 0.4, sideWide: 0.62, lift: 0.12, rate: 9 } as const;
+/** The query's `aim`: 'third', or the eyes. */
+export const aimThird = (search: string): boolean => new URLSearchParams(search).get('aim') === 'third';
+
+/**
+ * How long the walking arm is on a tall phone, as a share of what is asked for:
+ * he is a quarter of the picture's height (24.7%), boots 72% down. `?walk=far`,
+ * to be picked or not, has him at 16% with more of the street round him,
+ * the lens `farUp` metres higher so his boots are as far down.
+ */
+export const TALL_ARM = { near: 1.08, far: 1.71, farUp: 0.9 } as const;
+export const walkFar = (search: string): boolean => new URLSearchParams(search).get('walk') === 'far';
+
+/**
+ * On a tall phone a short arm has him big and low, his hands behind the thumbs. From an arm of `from` metres down,
+ * and all of it `over` metres shorter, his middle sits no lower than `below` of half the picture under its middle.
+ */
+export const TALL_TIGHT = { below: 0.02, from: 4.4, over: 1 } as const;
+export const tallShort = (boom: number): number => Math.min(1, Math.max(0, (TALL_TIGHT.from - boom) / TALL_TIGHT.over));
+
 /** How tight the shot is, 0..1: 1 with the arm craned or a short arm, 0 at a comfortable length. */
 export function tightness(crane: number, boom: number): number {
   const c = Math.min(1, crane / 0.45);

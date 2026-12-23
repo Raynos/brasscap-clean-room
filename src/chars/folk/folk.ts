@@ -1,6 +1,7 @@
 // A person of V3: the game's own skeleton, a real head, three levels of detail. Everything that drives a Humanoid
 // (HumanAnim, sockets, weapons) drives this as it is.
 import * as THREE from 'three';
+import { retire } from '../../render/dispose';
 import { B, BONES } from '../skeleton';
 import { Rig } from '../rig';
 import type { Humanoid } from '../humanoid';
@@ -102,6 +103,7 @@ export class Folk implements Humanoid {
   private big: [THREE.Texture, THREE.Texture] | null = null;
   private gone = false;
   private noBig = false;
+  private pendingFace: ReturnType<typeof closeUp> | null = null;
   private facing = 1;
   /** the revolver that waits in the holster: shown while the holster's bone says it is there */
   readonly iron = buildWeapon('revolvers').mesh;
@@ -132,7 +134,7 @@ export class Folk implements Humanoid {
     this.mesh = new THREE.SkinnedMesh(this.levels.mid[0]!.geometry, this.mats.flesh);
     castsDynamic(this.mesh);
     // the old bodies' blow and tint go by these names; the materials hold the same handles
-    this.material = { uniforms: { uFlash: this.h.uFlash, uFlashCol: this.h.uFlashCol, uTint: this.h.uTint, uOpacity: this.h.uOpacity } } as unknown as THREE.ShaderMaterial;
+    this.material = { uniforms: { uFlash: this.h.uFlash, uFlashCol: this.h.uFlashCol, uTint: this.h.uTint, uOpacity: this.h.uOpacity, uRole: this.h.uRole } } as unknown as THREE.ShaderMaterial;
     const socket = (bone: number, x: number, y: number, z: number, rx = 0) => {
       const s = new THREE.Object3D();
       s.position.set(x, y, z);
@@ -194,7 +196,7 @@ export class Folk implements Humanoid {
     this.away = want || (seen && far < BRING.gone) ? 0 : this.away + dt;
     if (this.near === 'here' && this.away > BRING.after) {
       for (const m of this.levels.near) {
-        this.root.remove(m);
+        retire(m);
         m.geometry.dispose();
       }
       this.levels.near = [];
@@ -207,13 +209,15 @@ export class Folk implements Humanoid {
     if (close && !this.noBig && inCloseUp !== this && (!inCloseUp || (says && !inCloseUp.face.line))) {
       inCloseUp?.letGo();
       inCloseUp = this;
-      closeUp(this.file).then((p) => {
+      const request = this.pendingFace = closeUp(this.file);
+      request.then((p) => {
         if (!p) return;
-        if (inCloseUp !== this || this.big || this.gone) return p.forEach((t) => t.dispose());
+        if (this.pendingFace !== request || this.big || this.gone) return p.forEach((t) => t.dispose());
         this.big = p;
         this.mats.flesh.face.value = p[0];
         this.mats.flesh.lines.value = p[1];
       }).catch((e: unknown) => {
+        if (this.pendingFace !== request) return;
         // (not asked for again by this one: the plain pictures do)
         this.noBig = true;
         if (inCloseUp === this) inCloseUp = null;
@@ -223,6 +227,7 @@ export class Folk implements Humanoid {
   }
 
   private letGo(): void {
+    this.pendingFace = null;
     if (inCloseUp === this) inCloseUp = null;
     if (!this.big) return;
     this.mats.flesh.face.value = this.file.color;
@@ -234,6 +239,9 @@ export class Folk implements Humanoid {
   /** for whoever takes this person out of the world */
   dispose(): void {
     this.gone = true;
+    retire(this.root);
+    this.iron.geometry.dispose();
+    this.rig.skeleton.dispose();
     this.letGo();
     for (const l of Object.values(this.levels)) for (const m of l) m.geometry.dispose();
     for (const m of Object.values(this.mats)) m.dispose();
@@ -270,7 +278,8 @@ export class Folk implements Humanoid {
     this.iron.visible = this.parts.guns > 0 && this.rig.bones[B.gunR]!.scale.x > 0.5;
     // a hand hangs half curled, and shuts on what it is given
     const q = 1 - Math.exp(-dt * 40);
-    for (const [i, s] of [this.sockets.handL, this.sockets.handR].entries()) this.face.grip[i] = this.face.grip[i]! + ((s.children.length || (i && this.holds) ? 1 : 0.28) - this.face.grip[i]!) * (dt ? q : 1);
+    const curl = .28 + .54 * (this.root.userData.runningGrip ?? 0);
+    for (const [i, s] of [this.sockets.handL, this.sockets.handR].entries()) this.face.grip[i] = this.face.grip[i]! + ((s.children.length || (i && this.holds) ? 1 : curl) - this.face.grip[i]!) * (dt ? q : 1);
     _m.copy(head.matrixWorld).invert();
     this.h.toHead.value.copy(_m);
     const far = this.eyes(_eye).distanceTo(camera.position);

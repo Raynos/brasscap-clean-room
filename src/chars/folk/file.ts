@@ -156,11 +156,15 @@ function picture(url: string, colour: boolean, astc: boolean): Promise<THREE.Tex
 }
 /** the face at twice the size, for the one person in close-up; whoever asks frees it */
 export async function closeUp(file: FolkFile): Promise<[THREE.Texture, THREE.Texture] | null> {
-  return file.astc ? Promise.all([fresh(`${file.base}-color-close`, true, true), fresh(`${file.base}-detail-close`, false, true)]) : null;
+  if (!file.astc) return null;
+  const [color, detail] = await Promise.allSettled([fresh(`${file.base}-color-close`, true, true), fresh(`${file.base}-detail-close`, false, true)]);
+  if (color.status === 'fulfilled' && detail.status === 'fulfilled') return [color.value, detail.value];
+  for (const t of [color, detail]) if (t.status === 'fulfilled') t.value.dispose();
+  throw color.status === 'rejected' ? color.reason : (detail as PromiseRejectedResult).reason;
 }
 
 /** A person without the level for talk. `astc`: this card reads ASTC (every phone of the plan does); others get plain pictures. */
-export async function loadFolk(id: string, astc = false, dir = '/people'): Promise<FolkFile> {
+export async function loadFolk(id: string, astc = false, dir = `${import.meta.env?.BASE_URL ?? '/'}people`): Promise<FolkFile> {
   const base = `${dir}/${id}`;
   const [{ info, data }, color, detail, locks] = await Promise.all([
     got(`${base}.bin`).then(unpack), picture(`${base}-color`, true, astc), picture(`${base}-detail`, false, astc), picture(`${dir}/locks`, false, astc),

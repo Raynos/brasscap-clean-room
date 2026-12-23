@@ -5,6 +5,7 @@ import type { MeshBuilder } from '../../chars/build';
 import { shade, type Col } from '../../chars/build';
 import { hash1 } from '../../core/noise';
 import type { Dresser } from '../dress';
+import { nameBoard } from './boards';
 import { chamber, galleryPath } from '../mines';
 import type { KeepOut } from '../scatter';
 import { WOOD, barrel, bench, crate, lanternBody } from '../props/town';
@@ -644,6 +645,8 @@ function tenement(d: Dresser, FY: number): void {
       else if (kind === 'lamps') solid(xc, y + 0.6, -0.1, BAY / 2, 0.6, 0.16);
       else if (kind === 'bunks' || kind === 'tank') {
         solid(xc, y + 1.4, -1.6, BAY / 2, 1.4, 0.8);
+        // (each stack of bunks to its front edge: he stood in the middle of one)
+        if (kind === 'bunks') for (const sx of [-1, 1]) solid(xc + sx * 0.95, y + 1.4, -1.13, 0.42, 1.4, 1.07);
         if (lv === 1) solid(xc, y - 0.12, -0.5, BAY / 2, 0.12, 0.5);
       }
     }
@@ -1082,7 +1085,7 @@ function chapel(d: Dresser, FY: number): void {
       }
       tbox(m, 0, 0.86, 0.14, 1.9, 0.05, 0.26, shade(PLANK, 0.85));
       for (let i = 0; i < 7; i++) put(d, m, i % 3 ? 'mn_candle' : 'mn_candles', -0.8 + i * 0.27, 0.89, 0.15, 0.7 + 0.3 * R(i));
-      d.sign(m, 'Gone Below', 0, 2.4, 0.06, 1.7, 0.42, { bg: '#2c2420', ink: '#d8ccb4', border: '#6a5a4a' });
+      nameBoard(d, m, 'Gone Below', 0, 2.4, 0.06, 1.7, 0.42, { bg: '#2c2420', ink: '#d8ccb4', border: '#6a5a4a' });
       m.pop();
       d.lamps.push({ pos: m.xf(0, 1.7, 0.9), color: 0xffb060, radius: 10, flicker: 0.2 });
     },

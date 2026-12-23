@@ -3,6 +3,7 @@
 // ground beside the train, and under the rock with her chin on the roofs and
 // the rest of her back along the cars. Metres; her own scale.
 import * as T from 'three/webgpu';
+import { retire } from '../render/dispose';
 import {
   cameraPosition,
   dot,
@@ -25,7 +26,7 @@ import type { ShaderMaterial } from 'three';
 import { makeLit } from '../render/lit';
 import { cloudTexture } from '../base/detail';
 import { air } from '../base/air';
-import { count, pitch, queenGeometry } from './queenShell';
+import { count, inside, pitch, queenGeometry } from './queenShell';
 
 // Gloss doubles as a material selector. Reserve 255 for the iris.
 // Reflect the two hemispheres and a thin band of bright horizon in native silver.
@@ -51,8 +52,11 @@ function queenMaterial() {
   // A close frequency of flaking metal. Both samples stay in rest space.
   const fleck = texture(cloudTexture(), vec2(p.x.add(p.y.mul(0.45)), p.z.sub(p.y.mul(0.71))).mul(1.27));
   const worn = smoothstep(0.62, 0.81, fleck.g).mul(metal);
-  m.colorNode = m.colorNode!.mul(grain).mul(fleck.b.mul(0.42).add(0.77)).add(worn.mul(0.12));
+  // The hollow of her mouth takes an eighth of the light and none of a blow's flash: a dark throat, and her teeth against it.
+  const hollow = float(1).sub(smoothstep(0.006, 0.009, gloss.sub(inside).abs()));
+  m.colorNode = m.colorNode!.mul(grain).mul(fleck.b.mul(0.42).add(0.77)).add(worn.mul(0.12)).mul(float(1).sub(hollow.mul(0.88)));
   m.emissiveNode = vec3(m.emissiveNode as T.Node<'vec3'>)
+    .mul(float(1).sub(hollow.mul(0.94)))
     .add(sheen.mul(worn.mul(1.6).add(1)))
     .add(vec3(1.45, 0.124, 5.3).mul(eye));
   return m as unknown as ShaderMaterial;
@@ -110,6 +114,8 @@ export interface QueenPose {
   bore: boolean;
   /** The line's bend there, 1/m, + to her left. */
   bend: number;
+  /** Her head turned across the line, radians, + to her left. */
+  look: number;
   /** The roofs she comes over stand this far above the deck she bites at. */
   over: number;
   /** Metres back from her mouth to the end of the train. */
@@ -117,7 +123,7 @@ export interface QueenPose {
 }
 
 export function restingPose(): QueenPose {
-  return { t: 0, raised: 0, snap: 0, jaw: 0, aim: new T.Vector3(0, 5, 19), toss: 0, limp: 0, bore: false, bend: 0, over: 0, end: 30 };
+  return { t: 0, raised: 0, snap: 0, jaw: 0, aim: new T.Vector3(0, 5, 19), toss: 0, limp: 0, bore: false, bend: 0, look: 0, over: 0, end: 30 };
 }
 
 export class QueenBody {
@@ -146,7 +152,7 @@ export class QueenBody {
   }
 
   dispose(): void {
-    this.mesh.removeFromParent();
+    retire(this.mesh);
     this.mesh.skeleton.dispose();
     this.material.dispose();
     this.near.dispose();
@@ -205,16 +211,19 @@ export class QueenBody {
     // the skull goes up by what the jaw comes down, so her chin stays where it lies
     const up = p.jaw * 0.92 * (1 - limp);
     const head = this.spine[0]!;
-    head.position.set(0.12 * sin(t * 1.9) * (1 - p.snap), chin + 0.35 * p.jaw + p.toss, -mouth);
+    // (turned about the middle of her mouth, which stays where the bite is)
+    const look = p.look * (1 - limp);
+    head.position.set(0.12 * sin(t * 1.9) * (1 - p.snap) - mouth * sin(look), chin + 0.35 * p.jaw + p.toss, -mouth * cos(look));
     this.mandible.rotation.x = shut + p.jaw;
-    head.rotation.set(-up, p.toss * 0.5 + 0.05 * sin(t * 1.3), 0.06 * sin(t * 1.7) + p.toss * 0.4 + limp * 0.35, 'YXZ');
+    head.rotation.set(-up, look + p.toss * 0.5 + 0.05 * sin(t * 1.3), 0.06 * sin(t * 1.7) + p.toss * 0.4 + limp * 0.35, 'YXZ');
     for (let i = 1; i < count; i++) {
       const d = mouth + i * pitch;
       const m = d * bore;
       // (behind the last roof she is down on the track)
       const drop = smooth(p.end - 1, p.end + 7, m) * (p.over + 2.9);
       const y = mixN(chin, 2.2, smooth(0, 3, i)) + (p.over * smooth(1, 5, i) - drop) / bore + 0.22 * sin(i * 0.7 - t * 3.4) * smooth(1, 5, i);
-      const x = (0.5 * p.bend * m * m) / bore + 0.3 * sin(i * 0.55 - t * 2.3) * smooth(0, 6, i);
+      // (the neck curves out to where the hinge has gone, and back to the line)
+      const x = (0.5 * p.bend * m * m) / bore - mouth * sin(look) * 1.25 * (1 - smooth(1, 7, i)) + 0.3 * sin(i * 0.55 - t * 2.3) * smooth(0, 6, i);
       this.spine[i]!.position.set(x, y, -d);
     }
     for (let i = 1; i < count; i++) {

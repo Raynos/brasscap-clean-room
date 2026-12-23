@@ -2,11 +2,11 @@
 // layout says (thumbs-logic.ts), shows those the moment calls for, and runs
 // the wheel. The buttons themselves are hud.ts's, shared with the desktop bar.
 import type { Game } from '../game/game';
-import { gapAhead } from '../game/gap';
+import { gapAhead, lowAhead } from '../game/gap';
 import { input } from '../input';
 import { bus } from '../core/events';
 import { icon } from './icons';
-import { aimDoes, dodgeDoes, LAYOUTS, pickLayout, placeOf, THUMBS, thumbsShown, WHEEL, WHEEL_AT, wheelPick, type Place, type Ride, type ThumbId, type WheelId } from './thumbs-logic';
+import { aimDoes, dodgeDoes, LAYOUTS, pickLayout, placeOf, THUMBS, thumbsShown, WHEEL, WHEEL_AT, wheelPick, type Place, type Ride, type ThumbFacts, type ThumbId, type WheelId } from './thumbs-logic';
 
 /** Which elements stand at a place (two where the blade's and the gun's differ). */
 const ELS: Record<Exclude<ThumbId, 'prompt'>, readonly string[]> = {
@@ -31,10 +31,15 @@ export class Thumbs {
   private gap = false;
   private gapT = 0;
   private gapHold = 0;
+  private lowHold = 0;
   private catcher: HTMLElement;
   private word: HTMLElement;
   private drag: { id: number; x: number; y: number; was: boolean } | null = null;
-  private key = '';
+  private key = -1;
+  private readonly facts: ThumbFacts = {
+    gun: false, fight: false, prompt: false, gap: false, hurt: false, tonics: 0,
+    hasGun: false, skill1: false, skill2: false, ride: 'none',
+  };
 
   constructor(
     private root: HTMLElement,
@@ -128,7 +133,7 @@ export class Thumbs {
     this.on = kind !== 'desktop';
     this.root.classList.toggle('ph', this.on);
     this.root.classList.remove('lk-disc', 'lk-square', 'lk-plate');
-    this.key = '';
+    this.key = -1;
     this.shut();
     if (!this.on) {
       for (const e of this.btns.values()) {
@@ -182,35 +187,42 @@ export class Thumbs {
     const st = g.state;
     const p = g.player;
     const ride = this.ride(g);
-    // the edge ahead, felt for ten times a second and held a moment, so the button does not flicker
+    // the edge or the crate ahead, felt for ten times a second and held a moment, so the button does not flicker
     this.gapT -= dt;
     this.gapHold -= dt;
+    this.lowHold -= dt;
     if (this.gapT <= 0) {
       this.gapT = 0.1;
-      if (ride === 'none' && p.mode === 'move' && p.grounded && gapAhead(g.physics, p.pos.x, p.pos.y, p.pos.z, Math.sin(p.yaw), Math.cos(p.yaw))) this.gapHold = 0.3;
+      if (ride === 'none' && p.mode === 'move' && p.grounded) {
+        if (gapAhead(g.physics, p.pos.x, p.pos.y, p.pos.z, Math.sin(p.yaw), Math.cos(p.yaw))) this.gapHold = 0.3;
+        // (ahead of the stick: in a fight he may face the foe and walk another way)
+        const at = Math.hypot(input.moveX, input.moveY) > 0.2 ? g.cam.yaw - Math.atan2(input.moveX, input.moveY) : p.yaw;
+        if (lowAhead(g.physics, p.pos.x, p.pos.y, p.pos.z, Math.sin(at), Math.cos(at))) this.lowHold = 0.3;
+      }
     }
     this.gap = this.gapHold > 0;
     const gun = g.cam.fpTarget > 0.5 || g.combat?.stance === 'gun';
-    const has = (n: string) => !this.btns.get(n)?.classList.contains('hide');
-    const tonic = st.bestTonic();
-    const f = {
-      gun,
-      fight: (g.mobs?.inCombat ?? 0) > 0,
-      prompt: this.prompt.classList.contains('on'),
-      gap: this.gap,
-      marked: !!g.mobs?.underBlow,
-      hurt: st.hp < st.maxHp * 0.75,
-      tonics: tonic ? st.inv.count(tonic) : 0,
-      hasGun: has('holster'),
-      skill1: has('skill1'),
-      skill2: has('skill2'),
-      ride,
-    };
+    const f = this.facts;
+    f.gun = gun;
+    f.ride = ride;
+    f.fight = (g.mobs?.inCombat ?? 0) > 0;
+    f.prompt = this.prompt.classList.contains('on');
+    f.gap = this.gap;
+    f.low = this.lowHold > 0;
+    f.hint = g.story?.page.names ?? null;
+    // Keep a roll available in a fight on a moving train (at an edge; a crate in the way is still jumped).
+    f.marked = !!g.mobs?.underBlow || ((f.fight || !!g.queen?.mob) && !!g.train?.riding && g.train.speed > 3);
+    f.hurt = !gun && !f.fight && st.hp < st.maxHp * 0.75;
+    f.tonics = f.hurt && st.bestTonic() ? 1 : 0;
+    f.hasGun = !this.btns.get('holster')?.classList.contains('hide');
+    f.skill1 = !this.btns.get('skill1')?.classList.contains('hide');
+    f.skill2 = !this.btns.get('skill2')?.classList.contains('hide');
     this.dodge = dodgeDoes(f) as 'dodge' | 'jump';
-    this.shown = thumbsShown(f);
-    const key = `${[...this.shown].join()}|${gun}|${this.dodge}`;
+    const key = +gun | (+f.fight << 1) | (+f.prompt << 2) | (f.tonics << 3) | (+f.hasGun << 4) |
+      (+f.skill1 << 5) | (+f.skill2 << 6) | (this.dodge === 'jump' ? 128 : 0);
     if (key === this.key) return;
     this.key = key;
+    this.shown = thumbsShown(f);
     for (const id of THUMBS) if (id !== 'prompt') for (const n of ELS[id]) this.btns.get(n)?.classList.toggle('off-glass', !this.shown.has(id) || (n === 'draw' && aimDoes(gun) !== 'holster') || (n === 'aim' && aimDoes(gun) !== 'aim'));
     const d = this.btns.get('dodge');
     if (d && d.dataset.does !== this.dodge) {

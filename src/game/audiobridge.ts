@@ -3,14 +3,20 @@
 // state, ambience beds, positioned loops (river, campfires) and the
 // low-health heartbeat from where the player is.
 import * as THREE from 'three';
-import { audio, SFX_NAMES, type LoopHandle, type MusicState, type SfxName } from '../audio';
+import { audio, SFX_NAMES, type LoopHandle, type LoopName, type MusicState, type SfxName } from '../audio';
 import { bus, type V3 } from '../core/events';
-import { MESA_Y, riverPath } from '../world/layout';
+import { hushOf, isUnder, soundscape, type Threat } from '../audio/place';
+import { echoes, feel } from '../audio/space';
+import type { Ambience, TrainSound } from '../audio/types';
+import { GROUP, QUERY_SOLID, QUERY_WORLD_ONLY } from '../physics/physics';
+import { atmo } from '../render/atmosphere';
+import { RIVER_Y, riverPath } from '../world/layout';
 import { poi } from '../world/pois';
 import { getDef } from './data';
 import { getEnemy } from './data/enemies';
 import type { EnemyDef, WeaponClass } from './defs';
 import type { Game, System } from './game';
+import { groundOf, type Ground } from './underfoot';
 
 // ================================================================ cues
 
@@ -137,29 +143,69 @@ export interface MusicInputs {
   townDist: number;
   /** A quick-draw stand-off is on: everything else waits. */
   duel?: boolean;
+  /** Which boss it is, when one with music of their own is fighting. */
+  bossId?: string;
+  /** Riding the train. */
+  riding?: boolean;
+  /** How high the player stands. */
+  y?: number;
+  /** Horizontal metres to Boot Hill or the mission, whichever is nearer. */
+  gravesDist?: number;
+  /** What the story is doing: everybody out of the mine, the count at the halt, or a place for the main theme. */
+  story?: 'run' | 'count' | 'theme' | null;
 }
+
+/** Bosses with a track of their own. Boiler Bess has the train's. */
+const THEIRS: Record<string, MusicState> = { boss_deacon: 'flock', boss_crowe: 'tinplate', boss_silver_queen: 'queen', boss_old_thunder: 'queen', boss_bess: 'train' };
+const FIGHTS: ReadonlySet<MusicState> = new Set<MusicState>(['combat', 'boss', 'flock', 'tinplate', 'queen', 'train']);
+/** Below this the walls stand over you. */
+const DEEP = 150;
 
 /** How long combat music holds after the last enemy lets go. */
 export const COMBAT_HOLD = 4;
 
-/** Pure music choice with hysteresis (combat hold, mine and town edges). */
+/** Pure music choice with hysteresis (combat hold, mine, town, canyon and graveyard edges). */
 export function decideMusic(i: MusicInputs): MusicState {
   if (i.dead) return 'silence';
   if (i.duel) return 'duel';
   if (i.victory > 0) return 'victory';
-  if (i.boss) return 'boss';
-  if (i.combat) return 'combat';
-  if ((i.prev === 'combat' || i.prev === 'boss') && i.sinceCombat < COMBAT_HOLD) return i.prev;
+  if (i.boss) return THEIRS[i.bossId ?? ''] ?? 'boss';
+  if (i.story && i.story !== 'theme') return i.story;
+  if (i.combat) return i.riding ? 'train' : 'combat';
+  if (FIGHTS.has(i.prev) && i.sinceCombat < COMBAT_HOLD) return i.prev;
+  if (i.story) return i.story;
   if (i.overhead > 12 || (i.prev === 'mine' && i.overhead > 6)) return 'mine';
   if (i.townDist < 70 || (i.prev === 'town' && i.townDist < 90)) return 'town';
+  const graves = i.gravesDist ?? Infinity;
+  if (graves < 45 || (i.prev === 'graves' && graves < 65)) return 'graves';
+  const y = i.y ?? Infinity;
+  if (y < DEEP || (i.prev === 'canyon' && y < DEEP + 25)) return 'canyon';
   return 'explore';
+}
+
+/**
+ * Seconds of the main theme still owed to the ending. The names are called and everybody is home: it begins there, and
+ * goes on a little after the sheriff has said her thanks. Only as it happens: a save made after it is an ordinary day.
+ */
+export function endingTheme(was: string | null, is: string, left: number): number {
+  if (was === 'active' && is === 'ready') return 150;
+  if ((was === 'active' || was === 'ready') && is === 'done') return 45;
+  return left;
+}
+
+/** How hard it is going, 0..1: how many are at you, how near, and how hurt you are. The drums come in with it. */
+export function pushOf(threats: readonly Threat[], hp: number, galloping: boolean): number {
+  let n = 0;
+  for (const t of threats) if (t.aware) n += THREE.MathUtils.clamp(1.3 - t.d / 70, 0.15, 1);
+  if (n === 0) return galloping ? 1 : 0;
+  return THREE.MathUtils.clamp(n / 2.5 + (hp < 0.4 ? 0.35 : 0), 0, 1);
 }
 
 // ================================================================ rate limits
 
 /** Minimum seconds between two plays of the same sound. */
 const GAP: Partial<Record<SfxName, number>> = {
-  step_sand: 0.1, step_rock: 0.1, step_wood: 0.1, step_metal: 0.1, hoof: 0.08,
+  step_sand: 0.1, step_rock: 0.1, step_wood: 0.1, step_metal: 0.1, step_water: 0.1, tack: 0.2, breath: 0.25,
   coin: 0.07, loot: 0.12, loot_rare: 0.3, xp_tick: 0.25,
   impact_flesh: 0.05, impact_tin: 0.05, impact_rock: 0.05, hit_slash: 0.05, hit_blunt: 0.05,
   pain: 0.7, grunt: 0.5, heartbeat: 0.5, heal: 0.4, shout: 0.8,
@@ -177,6 +223,12 @@ function nowSec(): number {
 
 const _pos = new THREE.Vector3();
 const _fwd = new THREE.Vector3();
+const _v = new THREE.Vector3();
+const DOWN = new THREE.Vector3(0, -1, 0);
+const STEP: Record<Ground, SfxName> = { sand: 'step_sand', rock: 'step_rock', wood: 'step_wood', metal: 'step_metal', water: 'step_water' };
+const HOOF: Record<Ground, SfxName> = { sand: 'hoof', rock: 'hoof_rock', wood: 'hoof_wood', metal: 'hoof_wood', water: 'step_water' };
+/** Heard for a long way: what puts the birds up. */
+const LOUD = /^(shot_|enemy_shot|explosion|dynamite)/;
 
 export class AudioBridge implements System {
   private readonly last = new Map<string, number>();
@@ -185,6 +237,8 @@ export class AudioBridge implements System {
   private listener: V3 = { x: 0, y: 0, z: 0 };
 
   private music: MusicState = 'silence';
+  private push = 0;
+  private pushed = 0;
   private sinceCombat = 99;
   private victory = 0;
   private dead = false;
@@ -192,12 +246,29 @@ export class AudioBridge implements System {
   private overhead = 0;
 
   private envT = 0;
-  private readonly amb = { wind: 0.3, canyon: 0, cave: 0, town: 0 };
+  private readonly amb: Ambience = { wind: 0.2, canyon: 0, cave: 0, storm: 0, town: 0, river: 0, mission: 0, rain: 0, birds: 0, insects: 0 };
   private readonly town: { x: number; z: number; y: number } | null;
+  private readonly mission: { x: number; z: number; y: number } | null;
+  private readonly graves: { x: number; z: number; y: number } | null;
+  private townDist = Infinity;
+  private riverDist = Infinity;
+  private sinceShot = 99;
+  private spaceT = 0;
+  private readonly rider: TrainSound = { loco: { x: 0, y: 0, z: 0 }, car: { x: 0, y: 0, z: 0 }, speed: 0, riding: false, bore: 0, hid: 0, open: 1, rail: 99, trucks: 8 };
+  private railPts: [number, number, number][] | null = null;
+  private hooves = 0;
+  /** Seconds left of the main theme over the ending, and how the last quest stood when last looked at. */
+  private ending = 0;
+  private lastQuest: string | null = null;
+  /** The nearest thing that goes under the ground: which it is, whether it is under, and the sound it makes there. */
+  private readonly under = { uid: -1, down: false, name: '', loop: null as LoopHandle | null };
 
   private river: LoopHandle | null = null;
   private riverPts: [number, number, number][] | null = null;
   private readonly fires = new Map<THREE.Vector3, LoopHandle>();
+  private saloon: LoopHandle | null = null;
+  /** The saloon's doors. */
+  private readonly bar: V3 | null;
 
   private hbT = 0;
   private stepSide = false;
@@ -205,14 +276,19 @@ export class AudioBridge implements System {
   private raf = 0;
 
   constructor(private readonly game: Game) {
-    let town: AudioBridge['town'] = null;
-    try {
-      const p = poi('brasscap');
-      town = { x: p.x, z: p.z, y: game.terrain.heightAt(p.x, p.z) };
-    } catch {
-      /* no town poi */
-    }
-    this.town = town;
+    const at = (id: string): AudioBridge['town'] => {
+      try {
+        const p = poi(id);
+        return { x: p.x, z: p.z, y: (p as { y?: number }).y ?? game.terrain.heightAt(p.x, p.z) };
+      } catch {
+        return null;
+      }
+    };
+    this.town = at('brasscap');
+    this.mission = at('mission');
+    this.graves = at('boot_hill');
+    const bar = at('saloon');
+    this.bar = bar && { x: bar.x, y: bar.y + 1.6, z: bar.z };
     this.bindUnlock();
     this.bindEvents();
     // The engine schedules music ahead from its own clock; keep it fed even
@@ -222,6 +298,8 @@ export class AudioBridge implements System {
       const tick = () => {
         this.raf = requestAnimationFrame(tick);
         const t = nowSec();
+        // (the title: nothing else in here runs yet)
+        if (this.game.titleCam && this.music !== 'theme') audio.music((this.music = 'theme'), 0);
         audio.update(Math.min(0.1, t - prev));
         prev = t;
         this.frameCount = 0;
@@ -245,6 +323,7 @@ export class AudioBridge implements System {
   /** Play a gameplay cue (same mapping as the 'sfx' event). */
   cue(name: string, pos?: V3, vol = 1): void {
     const g = this.game;
+    if (LOUD.test(name)) this.sinceShot = 0;
     let weapon: WeaponClass | null | undefined;
     if (name === 'reload' || name === 'reload_done') weapon = g.combat?.current?.cls;
     else if (name === 'enemy_shot' && pos) weapon = this.shooterWeapon(pos);
@@ -261,12 +340,25 @@ export class AudioBridge implements System {
     if (name === 'enemy_shot' && pos) this.whiz(pos);
   }
 
+  /** One of the mare's hooves comes down at `pos` (horse.ts knows when). */
+  hoof(pos: V3, vol: number, pitch: number): void {
+    const n = this.hooves++;
+    audio.play(HOOF[this.ground(pos, true)], { pos, vol, pitch });
+    // what she wears creaks and rings, and at a run she blows
+    if (n % 3 === 0) this.play('tack', { pos, vol: 0.5 + 0.5 * vol });
+    if (vol > 0.7 && n % 4 === 1) this.play('breath', { pos, vol: vol * 0.8 });
+  }
+
   dispose(): void {
     for (const off of this.offs) off();
     this.offs = [];
     if (this.raf && typeof cancelAnimationFrame !== 'undefined') cancelAnimationFrame(this.raf);
     this.river?.stop(0.5);
     this.river = null;
+    this.saloon?.stop(0.5);
+    this.saloon = null;
+    this.under.loop?.stop(0.5);
+    this.under.loop = null;
     for (const h of this.fires.values()) h.stop(0.5);
     this.fires.clear();
   }
@@ -288,6 +380,7 @@ export class AudioBridge implements System {
     if (mobs && mobs.inCombat > 0) this.sinceCombat = 0;
     else this.sinceCombat += dt;
     if (this.victory > 0) this.victory -= dt;
+    if (this.ending > 0) this.ending -= dt;
 
     // low health heartbeat
     const st = g.state;
@@ -300,6 +393,9 @@ export class AudioBridge implements System {
       }
     } else this.hbT = 0;
 
+    this.sinceShot += dt;
+    audio.setTrain(this.trainNow());
+    this.wyrms();
     this.envT -= dt;
     if (this.envT <= 0) {
       this.envT = 0.25;
@@ -307,20 +403,61 @@ export class AudioBridge implements System {
     }
   }
 
+  /** The ground shakes over a wyrm, breaks when it comes up or goes under, and above it the Queen's plates grind. */
+  private wyrms(): void {
+    const u = this.under;
+    const l = this.listener;
+    let near = null;
+    let best = 130;
+    for (const m of this.game.mobs?.list ?? []) {
+      if (m.dead || !m.aggro || !/wyrm|queen|thunder/.test(m.def.id)) continue;
+      const d = Math.hypot(m.wpos.x - l.x, m.wpos.y - l.y, m.wpos.z - l.z);
+      if (d < best) {
+        best = d;
+        near = m;
+      }
+    }
+    if (near && near.uid === u.uid && near.burrowed !== u.down) this.play('wyrm_burst', { pos: near.wpos, vol: near.burrowed ? 0.55 : 1, pitch: near.def.boss ? 0.8 : 1 });
+    const name = !near ? '' : near.burrowed ? 'wyrm_rumble' : near.def.id === 'boss_silver_queen' ? 'queen_plates' : '';
+    if (name !== u.name || near?.uid !== u.uid) {
+      u.loop?.stop(0.4);
+      u.loop = name && near ? audio.loop(name as LoopName, { pos: near.wpos }) : null;
+      u.name = name;
+    }
+    u.uid = near?.uid ?? -1;
+    u.down = near?.burrowed ?? false;
+    if (near) u.loop?.setPos(near.wpos);
+  }
+
   /** ~4x a second: where are we, what should it sound like. */
   private environment(): void {
     const g = this.game;
     const p = g.player.pos;
     this.overhead = g.terrain.heightAt(p.x, p.z) - p.y;
-    this.underground = this.overhead > 12 || (this.underground && this.overhead > 6);
+    this.underground = isUnder(this.overhead, this.underground);
 
-    let townDist = Infinity;
-    if (this.town && !this.underground && p.y > this.town.y - 25) townDist = Math.hypot(p.x - this.town.x, p.z - this.town.z);
+    const flat = (o: { x: number; z: number; y: number } | null): number => (o && !this.underground && Math.abs(p.y - o.y) < 25 ? Math.hypot(p.x - o.x, p.z - o.z) : Infinity);
+    const townDist = (this.townDist = flat(this.town));
 
     // music
     let boss = false;
-    if (g.mobs) for (const m of g.mobs.list) if (m.aggro && !m.dead && (m.def.boss || m.def.elite)) boss = true;
+    let bossId: string | undefined;
+    const threats: Threat[] = [];
+    if (g.mobs) {
+      for (const m of g.mobs.list) {
+        if (m.dead) continue;
+        threats.push({ d: Math.hypot(m.wpos.x - p.x, m.wpos.y - p.y, m.wpos.z - p.z), aware: m.aggro });
+        if (!m.aggro || !(m.def.boss || m.def.elite)) continue;
+        boss = true;
+        if (m.def.boss) bossId = m.def.id;
+      }
+    }
     const next = decideMusic({
+      bossId,
+      riding: !!g.train?.riding,
+      y: p.y,
+      gravesDist: Math.min(flat(this.mission), flat(this.graves)),
+      story: this.storyBeat(),
       duel: !!this.game.duels?.active,
       prev: this.music,
       dead: this.dead,
@@ -331,36 +468,148 @@ export class AudioBridge implements System {
       overhead: this.overhead,
       townDist,
     });
-    if (next !== this.music) {
+    // (rises at once, dies away over some seconds)
+    const push = pushOf(threats, g.state.maxHp > 0 ? g.state.hp / g.state.maxHp : 1, !!g.horse?.mounted && g.horse.speed > 9);
+    this.push = Math.max(push, this.push - 0.04);
+    const step = Math.round(this.push * 4) / 4;
+    if (next !== this.music || step !== this.pushed) {
       this.music = next;
-      audio.music(next);
+      this.pushed = step;
+      audio.music(next, step);
     }
 
     // ambience beds, eased
-    const under = this.underground;
-    const tgt = {
-      wind: under ? 0.04 : THREE.MathUtils.clamp(0.2 + ((p.y - 150) / 100) * 0.6, 0.15, 0.85),
-      canyon: under ? 0 : THREE.MathUtils.clamp((MESA_Y - 30 - p.y) / 100, 0, 1),
-      cave: under ? THREE.MathUtils.clamp((this.overhead - 4) / 12, 0.5, 1) : 0,
-      town: THREE.MathUtils.clamp(1 - (townDist - 30) / 50, 0, 1),
-    };
+    this.loops(p);
+    const hush = hushOf(threats, this.sinceShot);
+    audio.readyPacks(this.packs(threats));
+    const tgt = soundscape({
+      y: p.y,
+      overhead: this.overhead,
+      under: this.underground,
+      town: townDist,
+      river: this.riverDist,
+      mission: flat(this.mission),
+      // the dust a storm raises is what the air is drawn with, so what is seen is what is heard; the opening has rain
+      dust: atmo.uDust.value,
+      rain: g.story?.opening.blowing ?? 0,
+      train: g.train?.riding ? g.train.speed : 0,
+      hush,
+    });
     const a = this.amb;
-    for (const k of ['wind', 'canyon', 'cave', 'town'] as const) a[k] += (tgt[k] - a[k]) * 0.35;
+    for (const k of Object.keys(a) as (keyof Ambience)[]) a[k] += (tgt[k] - a[k]) * (tgt[k] < a[k] && (k === 'birds' || k === 'insects') ? 0.9 : 0.35);
     audio.setAmbience(a);
 
-    this.loops(p);
+    // what a shot comes back from here
+    this.spaceT -= 0.25;
+    if (this.spaceT <= 0) {
+      this.spaceT = 0.5;
+      const under = this.underground ? 1 : 0;
+      audio.setSpace(echoes(under ? [] : feel((x, z) => g.terrain.heightAt(x, z), p.x, p.y, p.z), { street: 1 - THREE.MathUtils.smoothstep(townDist, 30, 60), under }));
+    }
+  }
+
+  /** The recordings about to be wanted here: fetched before the first shot, not at it. */
+  private packs(near: readonly Threat[]): string[] {
+    const g = this.game;
+    const out = ['steps', 'guns', 'world'];
+    if (g.horse && Math.hypot(g.horse.pos.x - g.player.pos.x, g.horse.pos.z - g.player.pos.z) < 60) out.push('horse');
+    if (g.train?.vehicles.length && !this.underground) out.push('train');
+    if (!near.some((t) => t.d < 110)) return out;
+    out.push('hits', 'blast');
+    const kinds = new Set<string>();
+    for (const m of g.mobs.list) {
+      if (m.dead || Math.abs(m.wpos.x - g.player.pos.x) > 110 || Math.abs(m.wpos.z - g.player.pos.z) > 110) continue;
+      kinds.add(m.def.id === 'boss_silver_queen' ? 'queen' : m.def.rig === 'humanoid' ? 'people' : /wyrm|thunder/.test(m.def.id) ? 'wyrm' : 'beasts');
+    }
+    return [...out, ...kinds];
+  }
+
+  /** The two stretches of the story that have music of their own, wherever they happen. */
+  private storyBeat(): 'run' | 'count' | 'theme' | null {
+    const g = this.game;
+    const q = g.state.save.quests;
+    if (q['mq12']?.state === 'active' && q['mq12'].objective === 10) return 'run';
+    const end = q['mq13'];
+    this.ending = endingTheme(this.lastQuest, end?.state ?? 'none', this.ending);
+    this.lastQuest = end?.state ?? 'none';
+    if (end?.state === 'active' && end.objective === 5) return 'count';
+    // the opening (it rains there and nowhere else; a tunnel stops the rain, not the tune), and the ending
+    const opening = (g.story?.opening.blowing ?? 0) > 0 || (this.music === 'theme' && !!g.train?.riding);
+    return opening || this.ending > 0 ? 'theme' : null;
+  }
+
+  /** The train as the ear has it (null: too far off, or none). */
+  private trainNow(): TrainSound | null {
+    const g = this.game;
+    const tr = g.train;
+    if (!tr?.vehicles.length) return null;
+    const r = this.rider;
+    const l = this.listener;
+    const loco = tr.vehicles[0]!;
+    if (!tr.riding && Math.hypot(loco.pos.x - l.x, loco.pos.z - l.z) > 760) return null;
+    const put = (o: V3, v: { x: number; y: number; z: number }, up: number) => {
+      o.x = v.x;
+      o.y = v.y + up;
+      o.z = v.z;
+    };
+    put(r.loco, loco.pos, 2.5);
+    let car = tr.riding ?? loco;
+    if (!tr.riding) {
+      let best = Infinity;
+      for (const v of tr.vehicles) {
+        const d = (v.pos.x - l.x) ** 2 + (v.pos.y - l.y) ** 2 + (v.pos.z - l.z) ** 2;
+        if (d < best) {
+          best = d;
+          car = v;
+        }
+      }
+    }
+    put(r.car, car.pos, 0.6);
+    r.trucks = Math.max(3, car.zb - car.za);
+    r.speed = tr.speed;
+    r.riding = !!tr.riding;
+    const rail = g.world.rail;
+    const in_ = r.riding && rail.kindAt(tr.s - car.off) === 'tunnel' ? 1 : 0;
+    r.bore += (in_ - r.bore) * 0.12;
+    r.hid += ((rail.kindAt(tr.s) === 'tunnel' ? 1 : 0) - r.hid) * 0.08;
+    const up = g.player.pos.y - car.pos.y;
+    r.open = up > 3 || car.model.kind === 'flatcar' ? 1 : car.model.kind === 'coach' ? 0.25 : 0.7;
+    return r;
+  }
+
+  /** Metres to the nearest rail (four times a second is enough). */
+  private railDist(p: THREE.Vector3): number {
+    const path = this.game.train?.path;
+    if (!path) return 99;
+    if (!this.railPts) {
+      this.railPts = [];
+      for (let s = 0; s < path.length; s += 5) this.railPts.push(path.at(s, [0, 0, 0]) ?? [0, 0, 0]);
+    }
+    let best = Infinity;
+    for (const q of this.railPts) best = Math.min(best, (q[0] - p.x) ** 2 + (q[1] - p.y) ** 2 + (q[2] - p.z) ** 2);
+    return Math.sqrt(best);
   }
 
   private loops(p: THREE.Vector3): void {
     // river: one loop that slides along the bank with you
     const r = this.riverNearest(p);
-    const rd = Math.hypot(r.x - p.x, r.y - p.y, r.z - p.z);
+    const rd = (this.riverDist = Math.hypot(r.x - p.x, r.y - p.y, r.z - p.z));
+    this.rider.rail = this.railDist(p);
     if (rd < 60) {
       if (!this.river) this.river = audio.loop('river', { pos: r });
       else this.river.setPos(r);
     } else if (rd > 70 && this.river) {
       this.river.stop(1.5);
       this.river = null;
+    }
+
+    // the saloon, from its doors
+    const bar = this.bar;
+    const bd = bar && !this.underground ? Math.hypot(bar.x - p.x, bar.y - p.y, bar.z - p.z) : Infinity;
+    if (bar && bd < 46) this.saloon ??= audio.loop('saloon', { pos: bar });
+    else if (bd > 52 && this.saloon) {
+      this.saloon.stop(1);
+      this.saloon = null;
     }
 
     // the two nearest campfires
@@ -462,10 +711,23 @@ export class AudioBridge implements System {
     return null;
   }
 
-  private stepSound(): SfxName {
-    if (this.game.player.mode === 'ride') return 'hoof';
-    if (this.underground || this.game.player.pos.y < MESA_Y - 50) return 'step_rock';
-    return 'step_sand';
+  /** What is under a foot at `p`. `horse`: look past her own back at the world. */
+  private ground(p: V3, horse = false): Ground {
+    const g = this.game;
+    const ph = g.physics;
+    const tr = horse ? null : g.train?.riding;
+    let on: 'land' | 'train' | 'platform' | 'built' | 'none' = 'none';
+    let up = 1;
+    if (tr) on = 'train';
+    else {
+      const h = ph?.raycast(_v.set(p.x, p.y + 0.4, p.z), DOWN, 1.6, horse ? QUERY_WORLD_ONLY : QUERY_SOLID);
+      if (h) {
+        up = h.normal.y;
+        on = ph.terrainHandles.has(h.collider.handle) ? 'land' : (h.collider.collisionGroups() >>> 16) & GROUP.PLATFORM ? 'platform' : 'built';
+      }
+    }
+    const m = this.mission;
+    return groundOf({ on, car: tr?.model.kind, deck: tr ? p.y - tr.pos.y : 0, up, under: this.underground, y: p.y, water: RIVER_Y, stone: !!m && Math.hypot(p.x - m.x, p.z - m.z) < 40 });
   }
 
   private bindUnlock(): void {
@@ -474,7 +736,8 @@ export class AudioBridge implements System {
       if (!audio.ready) audio.unlock();
     };
     const opts = { capture: true, passive: true } as const;
-    for (const ev of ['pointerdown', 'touchend', 'keydown'] as const) {
+    // (Safari counts a finger lifted, not one put down)
+    for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'] as const) {
       window.addEventListener(ev, unlock, opts);
       this.offs.push(() => window.removeEventListener(ev, unlock, opts));
     }
@@ -489,7 +752,7 @@ export class AudioBridge implements System {
     on.push(
       bus.on('player:step', ({ speed }) => {
         this.stepSide = !this.stepSide;
-        this.play(this.stepSound(), {
+        this.play(STEP[this.ground(g.player.pos)], {
           vol: THREE.MathUtils.clamp(0.35 + speed / 12, 0.35, 1),
           pitch: this.stepSide ? 0.96 : 1.04,
         });

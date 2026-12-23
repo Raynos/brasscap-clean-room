@@ -28,6 +28,11 @@ export interface Shot {
   lift?: number;
   /** Kept in the picture beside him: the arm swings round so he does not hide it. */
   second?: P3 | null;
+  /**
+   * A big `second`: the arm stands at least this far round from the line to it, radians, so he is on one
+   * side of the picture and all of its head on the other (+ its head on the left, - on the right).
+   */
+  round?: number;
 
   // ---- a set shot: the lens is placed. Any of these makes it one
   /** What it is a picture of, usually a face. Read again every frame. */
@@ -50,6 +55,8 @@ export interface Shot {
   from?: P3;
   /** It moves as it was laid out (a crane): nothing shifts it, and what blocks it only fades. */
   fixed?: boolean;
+  /** Laid out by hand to the last thing in it (a scene): what is near the lens is meant to be, so nothing fades, he least of all. */
+  whole?: boolean;
   /** Metres over the subject the lens looks (under: negative), on a wide screen and on a tall one, whose bottom is thumbs and words. */
   aim?: number;
   aimTall?: number;
@@ -208,13 +215,13 @@ export function pairTurn(sep: number, half: number): number {
   return Math.sign(sep) * Math.min(a / 2, most) * keep;
 }
 
-export function partSwing(off: number, dist: number, arm: number, side: -1 | 1): { swing: number; side: -1 | 1 } {
-  if (dist > SWING.far) return { swing: 0, side };
+export function partSwing(off: number, dist: number, arm: number, side: -1 | 1, least = 0): { swing: number; side: -1 | 1 } {
+  if (dist > SWING.far && !least) return { swing: 0, side };
   // (held on the side he is on until he is well over to the other: crossing takes the lens right round behind)
   const s: -1 | 1 = off * side > -SWING.hold ? side : side === 1 ? -1 : 1;
   const need = (SWING.widths * SWING.body) / arm;
   // how far round he must be for that: the angle grows with phi up to well past square
-  let phi = 0;
+  let phi = least;
   while (phi < 1.9 && partAngle(phi, dist, arm) < need) phi += 0.02;
   const have = off * s;
   if (have >= phi) return { swing: 0, side: s };

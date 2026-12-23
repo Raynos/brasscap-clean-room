@@ -10,12 +10,14 @@ import { BASE_BAG_SLOTS, type EquipResult, type EquipSlot, Inventory } from './i
 import { MAX_LEVEL, playerBaseHp, playerBaseStamina, xpToNext } from './leveling';
 
 /** The save's version (rules/save.ts): 2 is the enveloped save with its world stamp. */
-export const SAVE_VERSION = 3;
+import { SAVE_VERSION } from './slot';
+export { SAVE_VERSION };
 
 /** Flag key holding the extra saddlebag slots from used upgrades. */
 export const BAG_SLOTS_FLAG = 'bag_slots';
 /** Flag prefix for rewards held while the bags are full. */
 const OWED = 'owed:';
+const GEAR_SLOTS = ['hat', 'coat', 'boots', 'charm'] as const;
 
 export type BuffStat = NonNullable<ItemDef['buff']>['stat'];
 
@@ -124,7 +126,7 @@ export class PlayerState {
   /** Equipped hat / coat / boots / charm. */
   gear(): GearDef[] {
     const out: GearDef[] = [];
-    for (const slot of ['hat', 'coat', 'boots', 'charm'] as const) {
+    for (const slot of GEAR_SLOTS) {
       const id = this.save.equipped[slot];
       const def = id ? getGear(id) : undefined;
       if (def) out.push(def);
@@ -139,7 +141,10 @@ export class PlayerState {
 
   private gearSum(key: 'armor' | 'maxHp' | 'maxStamina' | 'power' | 'crit' | 'moveSpeed' | 'reloadSpeed'): number {
     let n = 0;
-    for (const g of this.gear()) n += g[key] ?? 0;
+    for (const slot of GEAR_SLOTS) {
+      const id = this.save.equipped[slot];
+      if (id) n += getGear(id)?.[key] ?? 0;
+    }
     return n;
   }
 

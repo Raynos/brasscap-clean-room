@@ -24,6 +24,8 @@ export interface LoopDef {
   range: number;
   ref: number;
   send: number;
+  /** Its recording, how loud, and how much of the code-made one is left under it. */
+  rec?: { clip: string; amp: number; under: number };
   build(L: LoopCtx): LoopImpl;
 }
 
@@ -73,39 +75,26 @@ function clack(E: Fx, t: number, f: number, amp: number): void {
 }
 
 export const LOOPS: Record<LoopName, LoopDef> = {
-  train_chuff: {
-    vol: 1, range: 220, ref: 15, send: 0.4,
+  // The Brass Bell from its porch: a roomful of people behind a pair of batwing doors. (No piano: the town's music has it.)
+  saloon: {
+    vol: 0.75, range: 48, ref: 4, send: 0.15, rec: { clip: 'bed_saloon', amp: 0.8, under: 0.3 },
     build(L) {
-      const [, hiss] = bed(L.S, 'white', 'highpass', 3500, 0.7, 0.04);
-      const tick = pulses(L, () => (L.pitch() < 0.03 ? 1e9 : 1 / (3.2 * sp(L))), (E, i) => {
-        const p = sp(L);
-        const acc = [1, 0.55, 0.8, 0.5][i % 4];
-        const d = Math.min(0.24, 0.6 / (3.2 * p));
-        E.nz({ ft: 'bandpass', f: 800 + 300 * (i % 2), q: 0.9, a: 0.008, d, amp: 0.5 * acc });
-        E.nz({ k: 'pink', ft: 'highpass', f: 2500, a: 0.005, d: d * 0.7, amp: 0.15 * acc });
-        E.nz({ k: 'brown', ft: 'lowpass', f: 160, a: 0.005, d: d * 0.8, amp: 0.45 * acc });
-      });
-      return { tick, setPitch: (p, now) => hiss.gain.setTargetAtTime(0.02 + 0.03 * clamp(p, 0, 2), now, 0.2) };
-    },
-  },
-  train_wheels: {
-    vol: 0.8, range: 200, ref: 15, send: 0.3,
-    build(L) {
-      const [lp, rum] = bed(L.S, 'brown', 'lowpass', 160, 0.7, 0.5);
-      const [, hum] = bed(L.S, 'pink', 'bandpass', 420, 3, 0.08);
-      const pat = [0, 0.1, 0.42, 0.52];
-      const tick = pulses(L, () => (L.pitch() < 0.03 ? 1e9 : 1.5 / sp(L)), (E) => {
-        const p = sp(L);
-        pat.forEach((dt, j) => clack(E, dt / p, r(1100, 1400), (j % 2 ? 0.28 : 0.36) * clamp(p, 0.4, 1.3)));
+      const S = L.S;
+      const wall = S.filter('lowpass', 1500, 0.6);
+      wall.connect(S.out);
+      const src = S.noise('pink', 0);
+      [[310, 4, 4.3], [620, 5, 3.1], [1150, 5, 5.2], [480, 6, 2.3]].forEach(([f, q, rate]) => {
+        const g = S.gain(0.16);
+        S.lfo(rate!, 0.13, 0).connect(g.gain);
+        S.con(src, S.filter('bandpass', f!, q!), g, wall);
       });
       return {
-        tick,
-        setPitch: (p, now) => {
-          const k = clamp(p, 0, 2);
-          lp.frequency.setTargetAtTime(90 + 90 * k, now, 0.2);
-          rum.gain.setTargetAtTime(0.15 + 0.35 * Math.min(1, k), now, 0.2);
-          hum.gain.setTargetAtTime(0.08 * Math.min(1, k), now, 0.2);
-        },
+        tick: pulses(L, () => r(0.7, 3.4), (E) => {
+          const x = Math.random();
+          if (x < 0.55) for (let i = 0; i < 2; i++) E.metal({ t: i * r(0.05, 0.12), f: r(2100, 3300), r: [1, 2.7], amp: r(0.012, 0.03), d: 0.14 });
+          else if (x < 0.8) E.nz({ k: 'brown', ft: 'bandpass', f: r(140, 240), q: 1, a: 0.004, d: 0.12, amp: 0.4 });
+          else for (let i = 0; i < 4; i++) E.nz({ t: i * 0.13, k: 'pink', ft: 'bandpass', f: r(500, 760), q: 5, a: 0.02, d: 0.07, amp: 0.5 - i * 0.09 });
+        }),
       };
     },
   },
@@ -118,23 +107,51 @@ export const LOOPS: Record<LoopName, LoopDef> = {
       return { tick: pulses(L, () => r(0.02, 0.09), (E) => E.nz({ ft: 'bandpass', f: r(3000, 8000), q: 3, a: 0.0005, d: 0.008, amp: r(0.1, 0.25) })) };
     },
   },
+  // the Queen above the ground: silver plates as big as doors, sliding over each other, and her breath under them
+  queen_plates: {
+    vol: 0.9, range: 160, ref: 16, send: 0.45,
+    build(L) {
+      const S = L.S;
+      const breath = S.gain(0.5);
+      S.lfo(0.31, 0.45, 0).connect(breath.gain);
+      breath.connect(S.out);
+      bed(S, 'pink', 'bandpass', 460, 1.1, 0.4, breath);
+      bed(S, 'brown', 'lowpass', 130, 0.8, 0.35, breath);
+      const am = amStage(S, 0.47, 0.7);
+      bed(S, 'white', 'bandpass', 1900, 7, 0.1, am.g);
+      return {
+        tick: pulses(L, () => r(0.35, 1.5) / sp(L), (E) => {
+          if (E.smp('queen_plates', { amp: r(0.4, 0.8) })) return;
+          // one plate over the next: a scrape with a ring in it, that ends in a knock
+          const d = r(0.25, 0.8);
+          const f = r(520, 1300);
+          E.nz({ ft: 'bandpass', f, f1: f * r(0.7, 1.5), q: 9, a: d * 0.4, d: d * 0.6, amp: 0.8 });
+          E.nz({ ft: 'bandpass', f: f * 2.7, f1: f * 2.2, q: 12, a: d * 0.5, d: d * 0.5, amp: 0.4 });
+          E.metal({ t: d, f: r(260, 480), r: [1, 2.4, 4.1, 6.3], amp: r(0.06, 0.16), d: 0.6, click: 0.12 });
+        }),
+      };
+    },
+  },
   wyrm_rumble: {
     vol: 1, range: 120, ref: 10, send: 0.3,
     build(L) {
       const S = L.S;
-      const [lp] = bed(S, 'brown', 'lowpass', 110, 0.9, 0.7);
+      const [lp] = bed(S, 'brown', 'lowpass', 110, 0.9, 0.5);
       const am = amStage(S, 0.7, 0.6);
       bed(S, 'pink', 'lowpass', 400, 0.7, 0.25, am.g);
-      S.con(S.osc('sine', 34, 0), S.gain(0.3), S.out);
+      // the ground grinding: all of it that a phone can play
+      bed(S, 'pink', 'bandpass', 620, 1.1, 0.5, am.g);
+      bed(S, 'pink', 'bandpass', 1300, 1.6, 0.18, am.g);
+      S.con(S.osc('sine', 34, 0), S.gain(0.22), S.out);
       const tick = pulses(L, () => r(0.08, 0.3) / sp(L), (E) => {
-        E.nz({ k: 'pink', ft: 'bandpass', f: r(500, 1500), q: 2, a: 0.01, d: r(0.08, 0.25), amp: r(0.05, 0.15) });
+        E.nz({ k: 'pink', ft: 'bandpass', f: r(500, 1500), q: 2, a: 0.01, d: r(0.08, 0.25), amp: r(0.2, 0.5) });
         if (Math.random() < 0.1) E.tone({ f: 60, f1: 35, d: 0.3, amp: 0.3 });
       });
       return { tick, setPitch: (p, now) => lp.frequency.setTargetAtTime(80 + 40 * clamp(p, 0, 3), now, 0.2) };
     },
   },
   lift_winch: {
-    vol: 0.7, range: 60, ref: 5, send: 0.3,
+    vol: 0.7, range: 60, ref: 5, send: 0.3, rec: { clip: 'lift', amp: 0.8, under: 0.4 },
     build(L) {
       const S = L.S;
       const motor = S.osc('sawtooth', 48, 0);
@@ -160,7 +177,7 @@ export const LOOPS: Record<LoopName, LoopDef> = {
     },
   },
   ore_cart: {
-    vol: 0.8, range: 80, ref: 5, send: 0.3,
+    vol: 0.8, range: 80, ref: 5, send: 0.3, rec: { clip: 'cart', amp: 0.8, under: 0.5 },
     build(L) {
       const S = L.S;
       const [lp] = bed(S, 'brown', 'lowpass', 220, 0.8, 0.45);
@@ -200,7 +217,7 @@ export const LOOPS: Record<LoopName, LoopDef> = {
     },
   },
   river: {
-    vol: 0.7, range: 120, ref: 15, send: 0.2,
+    vol: 0.7, range: 120, ref: 15, send: 0.2, rec: { clip: 'bed_river', amp: 0.9, under: 0.3 },
     build(L) {
       const S = L.S;
       for (const side of [-0.6, 0.6]) {
@@ -235,21 +252,6 @@ export const LOOPS: Record<LoopName, LoopDef> = {
           }
         }),
       };
-    },
-  },
-  storm_wind: {
-    vol: 0.8, range: 1e9, ref: 1e9, send: 0.05,
-    build(L) {
-      const S = L.S;
-      const [lp, g] = bed(S, 'pink', 'lowpass', 1200, 0.7, 0.5);
-      S.lfo(0.09, 500, 0).connect(lp.frequency);
-      S.lfo(0.13, 0.25, 0).connect(g.gain);
-      const [, sand] = bed(S, 'white', 'highpass', 3000, 0.7, 0.12);
-      S.lfo(0.21, 0.06, 0).connect(sand.gain);
-      const [howl] = bed(S, 'white', 'bandpass', 500, 10, 0.12);
-      S.lfo(0.06, 200, 0).connect(howl.frequency);
-      bed(S, 'brown', 'lowpass', 120, 0.7, 0.35);
-      return {};
     },
   },
   handcar: {

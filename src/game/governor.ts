@@ -6,6 +6,7 @@
 import { input } from '../input';
 import type { Game, System } from './game';
 import { GOV, govStart, govern } from './governor-logic';
+import { startScale } from './lost';
 
 export class Governor implements System {
   private s = govStart();
@@ -20,6 +21,13 @@ export class Governor implements System {
 
   constructor(g: Game) {
     this.g = g;
+    // (the graphics chip was taken away a minute ago: ask less of it)
+    const scale = startScale();
+    if (scale < 1) {
+      this.s = { ...this.s, scale };
+      g.gfx.resScale = scale;
+      g.gfx.resize();
+    }
   }
 
   update(_dt: number): void {

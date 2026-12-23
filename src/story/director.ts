@@ -15,17 +15,26 @@
 // director in by writing another Lens (three methods).
 import { Vector3 } from 'three';
 import { frameShot, type Pose, type Subject } from './frame';
-import type { Mark, SceneDef, Shot } from './scene-def';
+import type { Laid, Mark, P3, SceneDef, Shot } from './scene-def';
 import { lineSecs } from './script';
 
 /** The camera, as thinly as a scene can use it. */
 export interface Lens {
   /** Hold this pose for this frame. `cut`: it is a new shot, do not ease from the last. */
-  show(pose: Pose, cut: boolean): void;
+  show(pose: Pose, cut: boolean, o?: Look): void;
   /** Give the lens back to play. `cut` after a skip. */
   release(cut: boolean): void;
   /** Is there nothing solid between a lens here and what it looks at? */
   clear(from: Vector3, to: Vector3): boolean;
+}
+
+/** How a shot is taken, beyond where from. */
+export interface Look {
+  /** Laid out by hand: what is near the lens is meant to be there, and nothing fades. */
+  laid?: boolean;
+  /** Metres from the lens to what is sharp (0: all of it), and how shallow it is. */
+  focus?: number;
+  open?: number;
 }
 
 export interface Stage {
@@ -33,6 +42,12 @@ export interface Stage {
   hold(on: boolean): void;
   /** Where a mark is now, or null if they are not here. Heights are added by the director. */
   mark(name: string, out: Vector3): Vector3 | null;
+  /** A point of one of the scene's own places, in the world; null if there is no such place now. */
+  place?(space: string, p: P3, out: Vector3): Vector3 | null;
+  /** Has the player moved or looked round since the last frame? (free scenes with shots) */
+  reins?(): boolean;
+  /** They have the lens back. */
+  taken?(): void;
   /** The way the scene faces (radians). */
   yaw(def: SceneDef): number;
   /** Something happens (the scene's events). */
@@ -65,6 +80,8 @@ export class SceneDirector {
   waiting = false;
   /** It has been given. */
   tapped = false;
+  /** A free scene's lens has been taken back by the player. */
+  taken = false;
   last: { id: string; why: Why } | null = null;
   private did = 0;
   private shot = -1;
@@ -86,6 +103,7 @@ export class SceneDirector {
     this.held = 0;
     this.waiting = false;
     this.tapped = false;
+    this.taken = false;
     if (!def.free) this.stage.hold(true);
     return true;
   }
@@ -107,7 +125,7 @@ export class SceneDirector {
       if (!s.free) {
         this.lens.release(why === 'skip' || why === 'yield');
         this.stage.hold(false);
-      }
+      } else if (s.shots.length && !this.taken) this.lens.release(false);
       this.stage.commit(s.id);
     }
   }
@@ -159,7 +177,24 @@ export class SceneDirector {
     this.say(s);
     if (s.tap && !this.tapped && this.t >= s.tap.t) this.waiting = true;
     if (!s.free) this.frame(s, aspect);
+    else if (s.shots.length && !this.taken) {
+      // the player's own hands are on the reins: the first step or look takes the lens back for good
+      if (this.stage.reins?.()) this.take();
+      else this.frame(s, aspect);
+    }
     if (this.t >= s.length && !this.waiting) this.stop('end');
+  }
+
+  /** A free scene has the lens just now (and will give it up at a touch). */
+  get filming(): boolean {
+    const s = this.scene;
+    return !!s?.free && !this.taken && !!s.shots[this.shot] && !s.shots[this.shot]!.own;
+  }
+
+  private take(): void {
+    this.taken = true;
+    this.lens.release(false);
+    this.stage.taken?.();
   }
 
   private say(s: SceneDef): void {
@@ -182,7 +217,20 @@ export class SceneDirector {
     while (i + 1 < s.shots.length && this.t >= s.shots[i + 1]!.t) i++;
     const cut = i !== this.shot;
     const base = s.shots[i]!;
-    const d: Shot = { ...base, ...(aspect < 1 ? base.tall : null) };
+    if (base.own) {
+      if (cut) this.lens.release(false);
+      this.shot = i;
+      return;
+    }
+    const d: Shot = { ...base, ...(aspect < 1 ? base.tall : null), laid: base.laid && { ...base.laid, ...(aspect < 1 ? base.tall?.laid : null) } };
+    const end = s.shots[i + 1]?.t ?? s.length;
+    const u = Math.min(1, Math.max(0, (this.t - base.t) / Math.max(0.01, end - base.t)));
+    if (d.laid) {
+      const pose = this.laid(d.laid, d.fov, u);
+      if (!pose) return;
+      this.shot = i;
+      return this.lens.show(pose, cut, { laid: true, focus: this.sharp(d, pose), open: d.open });
+    }
     const subjects: Subject[] = [];
     for (const m of d.frame) {
       const at = this.at(m, new Vector3());
@@ -190,8 +238,6 @@ export class SceneDirector {
     }
     // (nobody in it is here: the last shot holds rather than looking at nothing)
     if (!subjects.length) return;
-    const end = s.shots[i + 1]?.t ?? s.length;
-    const u = Math.min(1, Math.max(0, (this.t - base.t) / Math.max(0.01, end - base.t)));
     const push = 1 + ((d.push ?? 1) - 1) * u * u * (3 - 2 * u);
     if (d.from) {
       const from = this.at(d.from, new Vector3());
@@ -199,11 +245,12 @@ export class SceneDirector {
       const look = new Vector3();
       for (const q of subjects) look.addScaledVector(q.at, 1 / subjects.length);
       if (cut) this.shot = i;
-      this.lens.show({ pos: from, look, fov: aspect < 1 ? Math.min(75, d.fov * 1.35) : d.fov }, cut);
+      const pose = { pos: from, look, fov: aspect < 1 ? Math.min(75, d.fov * 1.35) : d.fov };
+      this.lens.show(pose, cut, { focus: this.sharp(d, pose), open: d.open });
       return;
     }
     const yaw = this.stage.yaw(s);
-    const pose = (swing: number) => frameShot(subjects, yaw + (d.az + swing) * RAD, d.el * RAD, d.fov, aspect, push);
+    const pose = (swing: number) => frameShot(subjects, yaw + ((d.az ?? 0) + swing) * RAD, (d.el ?? 0) * RAD, d.fov, aspect, push);
     if (cut) {
       this.shot = i;
       this.swing = 0;
@@ -211,6 +258,32 @@ export class SceneDirector {
       for (const q of subjects) this.subject.addScaledVector(q.at, 1 / subjects.length);
       this.swing = SWINGS.find((w) => this.lens.clear(pose(w).pos, this.subject)) ?? 0;
     }
-    this.lens.show(pose(this.swing), cut);
+    const at = pose(this.swing);
+    this.lens.show(at, cut, { focus: this.sharp(d, at), open: d.open });
+  }
+
+  /** The lens where it was laid, `u` of the way through its move. */
+  private laid(l: Laid, fov: number, u: number): Pose | null {
+    const k = l.ease === 'even' ? u : l.ease === 'out' ? 1 - (1 - u) ** 3 : u * u * (3 - 2 * u);
+    const mix = (a: P3, b: P3 | undefined): P3 => (b ? [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k] : a);
+    const pos = this.stage.place?.(l.in, mix(l.from, l.to), new Vector3());
+    const look = this.stage.place?.(l.in, mix(l.look, l.lookTo), new Vector3());
+    if (!pos || !look) return null;
+    if (l.sway) {
+      // (slow, and never the same way twice: three swings that do not keep step)
+      const w = this.t;
+      const s = l.sway;
+      pos.x += s * (Math.sin(w * 1.7) + 0.5 * Math.sin(w * 3.1 + 1));
+      pos.y += s * (Math.sin(w * 2.3 + 2) * 0.8 + 0.4 * Math.sin(w * 4.7));
+      pos.z += s * (Math.sin(w * 1.3 + 4) + 0.5 * Math.sin(w * 3.7 + 3));
+    }
+    return { pos, look, fov: l.fovTo === undefined ? fov : fov + (l.fovTo - fov) * k };
+  }
+
+  private sharp(d: Shot, p: Pose): number {
+    if (d.focus === undefined) return 0;
+    if (typeof d.focus === 'number') return d.focus;
+    const at = this.at(d.focus, new Vector3());
+    return at ? at.distanceTo(p.pos) : 0;
   }
 }

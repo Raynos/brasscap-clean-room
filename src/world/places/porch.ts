@@ -108,12 +108,18 @@ export function boardwalk(m: MeshBuilder, s: WalkSpec): void {
     else quad(m, [x, lo, 0], [x, lo, zr], [x, yt, zr], [x, yt, 0], cl, cl, ch, ch);
   }
   m.grainPop();
-  // the dark under it, and the footings the posts stand over
-  pane(m, x0 + 0.06, x1 - 0.06, -0.3, yb + 0.02, D - 0.42, VOID);
-  for (const x of [x0 + 0.2, ...at.slice(1, -1), x1 - 0.2]) {
+  // the shade under it, dirt at its foot and not a black slot, and under every post a short pier: a sawn
+  // block standing out from the rim up to the boards, on a flat stone in the dirt (without them the walk floated)
+  pane(m, x0 + 0.06, x1 - 0.06, -0.3, yb + 0.02, D - 0.42, shade(DUST, 0.34), VOID);
+  for (const x of at) {
     const g = Math.min(0, s.lie(x, D)) - 0.15;
-    const k = 0.24 + rng.next() * 0.1;
-    mbox(m, x + (rng.next() - 0.5) * 0.06, (g + yb) / 2, D - 0.27, k, yb - g + 0.01, 0.34, shade(STONE, 0.84 + rng.next() * 0.3));
+    const k = 0.24 + rng.next() * 0.05;
+    const pad = Math.max(g + 0.1, s.lie(x, D) + 0.045);
+    const c = shade(mixCol(rim, WOOD.grey, 0.5), 0.95 + rng.next() * 0.2);
+    mbox(m, x + (rng.next() - 0.5) * 0.04, (g + pad) / 2, D - 0.17, k + 0.17, pad - g, 0.36, shade(STONE, 0.84 + rng.next() * 0.3));
+    m.grainPush(1, 0, 1, 0);
+    slab(m, x, (pad + yt) / 2, D - 0.13, k, yt - pad, 0.18, c, 'xXZ');
+    m.grainPop();
   }
   if (s.step) {
     // one step down: two boards on three blocks, the front one worn hollow and pale
@@ -208,7 +214,7 @@ function bracket(m: MeshBuilder, x: number, z: number, y: number, s: 1 | -1, col
  * (zt, yt) along its top, `h` deep, its end cut back underneath. Its top is
  * under the boards and is not drawn.
  */
-function rafter(m: MeshBuilder, x: number, zt: number, yw: number, yt: number, h: number, col: Col, end: Col): void {
+export function rafter(m: MeshBuilder, x: number, zt: number, yw: number, yt: number, h: number, col: Col, end: Col): void {
   const hw = 0.036;
   const slope = (yt - yw) / zt;
   const zk = zt - 0.2;
@@ -287,8 +293,9 @@ export interface PorchMade {
   beamZ: number;
   /** Where a lantern's hook goes in, behind the beam, clear of a hat. */
   hookY: number;
-  /** The outer edge of all of it. */
+  /** The outer edge of all of it, and the top of its roof there. */
   edgeZ: number;
+  edgeY: number;
 }
 
 /** How far a porch's ends run out past the house front. */
@@ -336,7 +343,7 @@ export function porch(m: MeshBuilder, s: PorchSpec): PorchMade {
     rafter(m, x, zt + (rng.next() - 0.5) * 0.03, yw, yt, 0.13, shade(raw, 0.84 + rng.next() * 0.3), shade(tip, 0.8 + rng.next() * 0.34));
   }
   // the ledger they sit on at the wall
-  slab(m, 0, yw - 0.17, 0.045, x1 - x0 - 0.12, 0.13, 0.09, shade(raw, 0.8), 'xXyZ');
+  slab(m, 0, yw - 0.12, 0.045, x1 - x0 - 0.12, 0.23, 0.09, shade(raw, 0.8), 'xXyZ');
   // boards over the rafters, seen from under: each its own tone, the light from the street on the outer ones
   const nb = bal ? 7 : 8;
   m.grainPush(1, 1, 0, 0);
@@ -350,7 +357,7 @@ export function porch(m: MeshBuilder, s: PorchSpec): PorchMade {
     quad(m, [x0, ya, za], [x1, ya, za], [x1, yc, zc], [x0, yc, zc], shade(c, 0.7), shade(c, 0.7), shade(c, 1.1), shade(c, 1.1));
   }
   m.grainPop();
-  if (bal) return { ...balcony(m, s, rng, { x0, x1, zt, zb, y: yt, at }), beamY: y0, beamZ: zb, hookY: yB, edgeZ: zt + 0.05 };
+  if (bal) return { ...balcony(m, s, rng, { x0, x1, zt, zb, y: yt, at }), beamY: y0, beamZ: zb, hookY: yB, edgeZ: zt + 0.05, edgeY: yt };
 
   // ---- the roof: its edge first, as deep as boards and two courses of shingle are
   const ze = zt + 0.07;
@@ -397,7 +404,7 @@ export function porch(m: MeshBuilder, s: PorchSpec): PorchMade {
   // where it meets the wall: a board bedded on the joint
   const wallY = yw + thick;
   slab(m, 0, wallY + 0.035, 0.05, x1 - x0 - 0.1, 0.12, 0.07, shade(edge, 0.84), 'xXYZ');
-  return { wallY: wallY + 0.1, beamY: y0, beamZ: zb, hookY: yB + 0.04, edgeZ: ze };
+  return { wallY: wallY + 0.1, beamY: y0, beamZ: zb, hookY: yB + 0.04, edgeZ: ze, edgeY: ye + thick };
 }
 
 const pick = (seed: number): number => {
@@ -417,7 +424,7 @@ interface Frame {
 }
 
 /** A rail between two posts: a bevelled hand rail that sheds rain, a foot rail, and square balusters set cornerwise so each has a lit side and a dark one. */
-function rail(m: MeshBuilder, a: V3, b: V3, col: Col): void {
+export function rail(m: MeshBuilder, a: V3, b: V3, col: Col): void {
   const dx = b[0] - a[0];
   const dz = b[2] - a[2];
   const len = Math.hypot(dx, dz);
@@ -447,7 +454,8 @@ function rail(m: MeshBuilder, a: V3, b: V3, col: Col): void {
   m.grainPop();
 }
 
-function newel(m: MeshBuilder, x: number, z: number, y: number, col: Col): void {
+/** The post a rail ends on, capped. */
+export function newel(m: MeshBuilder, x: number, z: number, y: number, col: Col): void {
   baulk(m, [x, y - 0.05, z], [x, y + 1.06, z], 0.115, 0.115, col, { caps: 0, arris: true, k0: 0.84, seed: 9 });
   // a cap with four falls to it
   slab(m, x, y + 1.08, z, 0.17, 0.04, 0.17, shade(col, 1.04), 'xXyzZ');

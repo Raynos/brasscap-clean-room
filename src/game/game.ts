@@ -7,13 +7,15 @@ import { newGfx, type BaseGfx } from '../base/gfx';
 import { SUN_DIR } from '../render/atmosphere';
 import { lights } from '../render/lit';
 import { Hud } from '../ui/hud';
-import { LoadProgress } from './front-logic';
-import { openFrontDoor } from './front';
+import { bootState, LoadProgress } from './front-logic';
+import { openFrontDoor, rideAddress } from './front';
+import type { Entry } from './entry';
 import { APRON, ZONE } from '../world/layout';
 import { poi } from '../world/pois';
-import { createFarland } from '../world/farland';
+import { createFarland, streamFarland } from '../world/farland';
 import { Terrain } from '../world/terrain';
 import { buildWorld, type World } from '../world/world';
+import { loadPacks } from '../world/props/packs';
 import { AudioBridge } from './audiobridge';
 import { CameraRig } from './camera';
 import { built, DrawnNear } from './drawn';
@@ -26,6 +28,7 @@ import { Extras } from './extras';
 import { Mobs } from './mobs/mobs';
 import { Horse } from './horse';
 import { Pickups } from './pickups';
+import { payEnemyLoot } from './payout';
 import { Vfx } from './vfx';
 import { Player } from './player';
 import { Carts } from './carts';
@@ -36,16 +39,20 @@ import { Coach } from './coach';
 import { Eye } from './eye';
 import { Vistas } from './vistas';
 import { FightCam } from './fightcam';
+import { Gauge } from './gauge';
+import { guardDevice } from './lost';
+import { WorldKeep } from '../render/letgo';
 import { Governor } from './governor';
 import { Handcar } from './handcar';
 import { QueenHunt } from './queen';
 import { Ziplines } from './zipline';
 import { Mission } from './mission';
 import { Rides } from './rides';
+import { giveRoles } from './roles';
 import { Train } from './train';
 import { TrainFight } from './trainfight';
 import { Rpg } from './rpg/rpg';
-import { PlayerState, defaultStorage, newGame, nukeLegacySaves, readSave } from './rules';
+import { PlayerState, defaultStorage, deleteSave, newGame, nukeLegacySaves, readMark, readSave, type SaveMark } from './rules';
 import { brasscapStamp } from '../physics/stamp';
 import { Unstuck } from './unstuck';
 import { lookFor } from '../chars/looks';
@@ -98,12 +105,27 @@ export class Game {
   /** The stamp of the world as built at boot (physics/stamp.ts): a save's spot is kept only under the same stamp. */
   worldStamp = '';
   /** The loaded save's spot, when written in this very world (still to be checked for open ground), and the spot it held at all. */
-  loaded: { spot: [number, number, number] | null; was: [number, number, number] | null; stale: boolean } = { spot: null, was: null, stale: false };
+  loaded: { spot: [number, number, number] | null; was: [number, number, number] | null; stale: boolean; mark?: SaveMark } = { spot: null, was: null, stale: false };
   /** Never stuck in the world: the safe spot, the stuck watch, the Unstuck button. */
   unstuck!: Unstuck;
   /** Game clock (seconds), stops while paused. */
   time = 0;
-  paused = false;
+  private readonly stops = new Set<string>();
+  /**
+   * Stop the world, or let it go, by name: it goes on when nobody holds it, so a panel that closes over
+   * the title or a page of the story does not set it going behind them.
+   */
+  stop(who: string, on: boolean): void {
+    if (on) this.stops.add(who);
+    else this.stops.delete(who);
+  }
+  get paused(): boolean {
+    return this.stops.size > 0;
+  }
+  /** (By no name: the title, a lost device, the tools.) */
+  set paused(on: boolean) {
+    this.stop('game', on);
+  }
   /** Hit-stop: seconds of near-frozen time left. */
   private freezeLeft = 0;
   /** Slow motion multiplier (duels, killing blows); eases back to 1. */
@@ -129,7 +151,7 @@ export class Game {
   /** Smoothed CPU ms per frame, for the adaptive resolution. */
   ms = 0;
 
-  static async boot(canvas: HTMLCanvasElement, ui: HTMLElement): Promise<Game> {
+  static async boot(canvas: HTMLCanvasElement, ui: HTMLElement, entry?: Entry): Promise<Game> {
     const g = new Game();
     // the builds before the world stamp saved a raw spot under other keys: gone, before anything reads a save
     nukeLegacySaves(defaultStorage());
@@ -137,7 +159,10 @@ export class Game {
     g.hud = hud;
     // the bar follows the load as it really goes (front-logic.ts): each stage says how far it has got
     const load = new LoadProgress();
-    const show = () => hud.loading(load.fraction, load.label);
+    const show = () => {
+      hud.loading(load.fraction, load.label);
+      entry?.screen.wait(load.label, load.fraction);
+    };
     // (a synchronous stage only shows if the page gets a frame to paint before it)
     const paint = () => new Promise<void>((r) => requestAnimationFrame(() => setTimeout(r, 0)));
     show();
@@ -146,27 +171,45 @@ export class Game {
     g.physics = physics;
     load.done('physics');
     show();
+    const answer = await entry?.answer;
+    if (answer?.what === 'new') history.replaceState(null, '', rideAddress(answer.drifter));
+    const q = new URLSearchParams(location.search);
+    const roof = answer?.what === 'new' && !q.has('opening');
+    // Once a new drifter has been chosen their download can overlap building
+    // the world. Continue still waits for a validated save before picking.
+    const courier = (look: ReturnType<typeof lookFor> | undefined) => import('../chars/folk/folk')
+      .then((m) => m.makeFolk('drifter-h', { tier: g.gfx.tier.name, look: look ?? lookFor('drifter'), renderer: g.gfx.renderer }))
+      .catch((e: unknown) => void console.warn('the courier could not be loaded; the old body stands in', e));
+    let chosen: ReturnType<typeof courier> | undefined;
+    const packs = loadPacks();
     g.terrain = new Terrain();
     // the terrain says 0.1 with its manifest, 0.6 with its data fetched, 1 with its mesh built
     await g.terrain.load((f) => {
+      // Use the connection during mesh assembly, after the terrain bytes are in.
+      if (f >= 0.6 && answer?.what === 'new' && answer.drifter === 0 && !q.has('oldbody'))
+        chosen ??= courier(drifterOf(answer.drifter).look);
       if (f <= 0.6) load.set('fetch', f / 0.6);
       else load.set('terrain', (f - 0.6) / 0.4);
       show();
-    });
+    }, roof);
     load.done('terrain');
     g.gfx.scene.add(g.terrain.group);
-    g.gfx.scene.add(await createFarland());
+    // Tool cameras expect the whole horizon on frame one. Players can start without it.
+    const streamFar = bootState(location.search) !== 'play';
+    if (!streamFar) g.gfx.scene.add(await createFarland(g.terrain.manifest.far));
     physics.setTerrain(g.terrain.chunks);
     load.set('world', 0);
     show();
     await paint();
+    await packs;
     g.world = buildWorld(g.terrain, physics, (f) => {
       load.set('world', f);
       show();
     });
     load.done('world');
     // the world stamp: every static solid buildWorld placed and the baked rock, before a save is read
-    g.worldStamp = brasscapStamp(physics, (x, z) => g.terrain.heightAt(x, z));
+    g.worldStamp = brasscapStamp(physics, (x, z) => g.terrain.heightAt(x, z), undefined,
+      g.terrain.finishGround ? g.terrain.manifest.stream!.rock : undefined);
     show();
     await paint();
     // the render base bakes fixed lamp light onto the floor under each lamp: tell it where that floor is
@@ -199,24 +242,33 @@ export class Game {
     g.gfx.scene.add(g.world.group);
     g.gfx.shadows.farDirty = true;
 
-    const q = new URLSearchParams(location.search);
-    const saved = q.has('new') ? null : readSave(defaultStorage(), undefined, g.worldStamp);
+    if (entry && !entry.unchanged()) {
+      // A different tab played on during the download. Show its current slot.
+      location.replace(location.pathname);
+      return g;
+    }
+    if (answer?.what === 'new') deleteSave(defaultStorage());
+    const mark = readMark(defaultStorage());
+    const saved = q.has('new') || answer?.what === 'new' ? null : readSave(defaultStorage(), undefined, g.worldStamp);
+    if (answer?.what === 'continue' && !saved?.data) {
+      location.replace(location.pathname);
+      return g;
+    }
     // which of the three drifters: from the save, or as just chosen on the siding (front.ts)
     const pick = q.get('drifter') ?? saved?.data?.flags.drifter;
     const look = pick == null ? undefined : drifterOf(pick).look;
-    // the first drifter has the body of V3 (docs/v3/build/people.md); `?oldbody`, or a file that will not come, gives V2's
-    const body = q.has('oldbody') || drifterOf(pick).id !== 0 ? undefined : await import('../chars/folk/folk')
-      .then((m) => m.makeFolk('drifter-h', { tier: g.gfx.tier.name, look: look ?? lookFor('drifter'), renderer: g.gfx.renderer }))
-      .catch((e: unknown) => void console.warn('the courier could not be loaded; the old body stands in', e));
+    const body = q.has('oldbody') || drifterOf(pick).id !== 0 ? undefined : await (chosen ?? courier(look));
     g.player = new Player(physics, g.gfx.scene, look, body);
     g.cam = new CameraRig(g.gfx.camera, physics);
     g.cam.plants = new PlantLens(g.world.group, g.world.dresser);
     // what the director judges a picture by: everything built (plants fade of themselves, lens.ts)
     const drawn = (g.cam.director.drawn = new DrawnNear());
     drawn.add(g.world.group, built);
+    g.gfx.keep = new WorldKeep(g.world.group, g.terrain.group);
+    guardDevice(g);
     g.state = new PlayerState(saved?.data ?? newGame());
     if (q.has('drifter')) g.state.setFlag('drifter', drifterOf(q.get('drifter')!).id);
-    g.loaded = { spot: saved?.spot ?? null, was: saved?.data?.pos ?? null, stale: !!saved?.stale };
+    g.loaded = { spot: saved?.spot ?? null, was: saved?.data?.pos ?? null, stale: !!saved?.stale, mark };
     const at = q.get('at');
     const start = poi(q.get('poi') ?? 'north_trailhead');
     let sx = start?.x ?? 250;
@@ -280,7 +332,7 @@ export class Game {
     if (!q.has('peace')) g.mobs.addSpawns([...SPAWNS, ...DUNGEON_SPAWNS]);
     g.pickups = new Pickups(g);
     g.combat = new Combat(g);
-    g.mobs.onDrops = (m, drops) => g.pickups.drop(m.wpos, drops);
+    g.mobs.onDrops = (m, drops) => payEnemyLoot(g, m, drops);
     g.systems.push(g.combat, g.mobs, g.pickups);
     g.sound = new AudioBridge(g);
     g.systems.push(g.sound);
@@ -289,6 +341,12 @@ export class Game {
     g.uiSystems.push(g.rpg.ui);
     g.train = new Train(g);
     g.systems.push(g.train);
+    // (the cars are built things too, and a lens can be too near to one)
+    for (const v of g.train.vehicles) drawn.add(v.node, () => true, true);
+    // (and nobody on a platform is looked at from over the line with a train on it)
+    const gauge = new Gauge(g.train);
+    g.cam.keepOff = gauge.room;
+    g.systems.push({ update: (dt) => gauge.update(dt, g.player.pos) });
     g.extras = new Extras(g);
     g.systems.push(g.extras);
     g.trainFight = new TrainFight(g);
@@ -328,9 +386,9 @@ export class Game {
     g.rpg.placeSaved();
     const feet = new THREE.Vector3();
     bus.on('player:step', ({ speed }) => {
-      if (speed > 4.5) g.vfx.dust(feet.copy(g.player.pos), speed > 7 ? 0.7 : 0.35);
+      if (speed > 4.5) g.vfx.dust(feet.copy(g.player.pos), speed > 7 ? 0.7 : 0.35, undefined, g.player.vel, 'boot');
     });
-    bus.on('player:roll', () => g.vfx.dust(feet.copy(g.player.pos), 1.6));
+    bus.on('player:roll', () => g.vfx.dust(feet.copy(g.player.pos), 1.6, undefined, g.player.forward, 'dodge'));
     bus.on('player:jump', () => g.vfx.dust(feet.copy(g.player.pos), 0.6));
     bus.on('player:levelup', ({ level }) => {
       g.hud.showBanner(`Level ${level}`, 'You feel the mesa give a little', true);
@@ -369,10 +427,45 @@ export class Game {
     (window as unknown as { __bc: unknown }).__bc = { game: g, input, THREE, bus };
     g.last = performance.now();
     requestAnimationFrame(g.frame);
-    setTimeout(() => hud.loaded(), 350);
+    setTimeout(() => {
+      entry?.screen.close();
+      hud.loaded();
+    }, 350);
     // the title, the ride in, or (a tool's address) straight to play
-    openFrontDoor(g);
+    openFrontDoor(g, answer?.what === 'continue');
+    if (streamFar) void g.finishLandscape();
     return g;
+  }
+
+  private async finishLandscape(): Promise<void> {
+    const terrain = this.terrain;
+    if (terrain.finishGround) {
+      // There is rock under the whole circuit. Do not let even an early skip
+      // leave that circuit for free play before the other colliders are ready.
+      const gate = { update: () => {
+        if (this.story.opening.on && !this.story.opening.busy) return;
+        if (this.frames < 2) return;
+        this.stop('terrain', true);
+        this.hud.showBanner('Riding in the maps', 'Waiting for the rest of the country');
+        this.uiSystems.splice(this.uiSystems.indexOf(gate), 1);
+      } };
+      this.uiSystems.push(gate);
+      try {
+        await terrain.finishGround();
+        this.physics.setTerrain(terrain.chunks);
+        this.gfx.shadows.farDirty = true;
+        this.gfx.keep = new WorldKeep(this.world.group, terrain.group);
+      } catch (error) {
+        console.error(error);
+        this.stop('terrain', true);
+        this.hud.showBanner('The maps could not load', 'Reconnect and reload to continue', true);
+        return;
+      }
+      const i = this.uiSystems.indexOf(gate);
+      if (i !== -1) this.uiSystems.splice(i, 1);
+      this.stop('terrain', false);
+    }
+    await streamFarland(this.gfx.scene, terrain.manifest.far, () => this.story.opening.on);
   }
 
   resize(): void {
@@ -459,6 +552,7 @@ export class Game {
     (this.gfx as { portrait?: THREE.Vector3 | null }).portrait = partner ? this.face.copy(partner.pos).setY(partner.pos.y + 1.6) : null;
     this.terrain.cull(this.gfx.camera.position);
     this.player.human.update?.(dt, this.gfx.camera);
+    giveRoles(this.player.human.material, this.horse.body.material, this.player.mode === 'ride', this.mobs.list, this.mobs.focus);
     this.gfx.render(dt, this.time + this.drift);
     input.endFrame();
     this.ms = this.ms * 0.95 + (performance.now() - t0) * 0.05;

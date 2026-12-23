@@ -1,10 +1,12 @@
 // The south workings under the High Rim: Underhalt, the Deep Workings, the Mother Lode.
 import { baulk, planks as boards, tbox } from '../props/joinery';
+import { stationEquipment } from '../props/rolling-stops';
 import * as THREE from 'three';
 import type { MeshBuilder, Ring } from '../../chars/build';
 import { mixCol, shade, type Col } from '../../chars/build';
 import { fbm3, hash1 } from '../../core/noise';
 import type { Dresser } from '../dress';
+import { nameBoard } from './boards';
 import { UNDERHALT_Y, chamber, galleryPath, type Chamber } from '../mines';
 import { WOOD, barrel, bench, crate, lanternBody, telegraphPole } from '../props/town';
 import { nearestTrackS, trackFrame } from '../rail';
@@ -293,6 +295,7 @@ function chandelier(d: Dresser, x: number, y: number, z: number, chain: number, 
 function underhalt(d: Dresser): void {
   const FY = UNDERHALT_Y;
   const sm = nearestTrackS(317, 478);
+  stationEquipment(d, sm, 1);
   const f = trackFrame(sm);
   // In the track's frame local +x is north (into the cavern) and +z is east along the line.
   const fl = FY - f.y; // the cavern floor
@@ -419,7 +422,7 @@ function underhalt(d: Dresser): void {
         m.cyl(0.9, HH, HH + 1.5, -0.8, 0.09, 0.09, 6, IRON, 0.3);
         m.cyl(0.9, HH + 1.5, HH + 1.62, -0.8, 0.15, 0.12, 6, IRON, 0.3);
         m.push().translate(0, HH - 0.3, HD / 2 + 0.05);
-        d.sign(m, 'TELEGRAPH', 0, 0, 0, 1.5, 0.34, { bg: '#2c2420', ink: '#e8c060', border: '#b8893a' });
+        nameBoard(d, m, 'TELEGRAPH', 0, 0, 0.03, 1.5, 0.34, { bg: '#2c2420', ink: '#e8c060', border: '#b8893a' });
         m.pop();
         m.pop();
         // the wire: a pole by the hut, and the line running off along the tunnel roof
@@ -2645,7 +2648,7 @@ function deepCamp(d: Dresser): void {
     for (const sx of [-1, 1]) tbox(m, sx * 0.8, 1.15, 0, 0.1, 2.3, 0.1, TIM_D);
     m.box(0, 1.4, 0.02, 1.7, 0.95, 0.05, 0x2c2420, 0);
     m.box(0, 1.4, 0.05, 0.02, 0.9, 0.01, 0xcfc3a4, 0);
-    d.sign(m, 'Section Gang No. 7', 0, 2.08, 0.06, 1.7, 0.32, { bg: '#2c2420', ink: '#e8c060', border: '#b8893a' });
+    nameBoard(d, m, 'Section Gang No. 7', 0, 2.08, 0.06, 1.7, 0.32, { bg: '#2c2420', ink: '#e8c060', border: '#b8893a' });
     for (let i = 0; i < 11; i++) {
       const tx = -0.7 + (i % 4) * 0.19;
       const ty = 1.72 - Math.floor(i / 4) * 0.27;

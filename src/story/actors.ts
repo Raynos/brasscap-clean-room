@@ -3,6 +3,7 @@
 // the world for good is an NPC: game/rpg/npcs.ts.)
 import * as THREE from 'three';
 import { bodyOf, newBody } from '../chars/folk/cast';
+import { disposeTree } from '../render/dispose';
 import { HumanAnim } from '../chars/humanAnim';
 import { buildHumanoid, type Humanoid, type HumanLook } from '../chars/humanoid';
 import { castsDynamic } from '../render/shadows';
@@ -36,8 +37,7 @@ export class Actor {
     this.anim.seed = this.seed * 1.7;
     this.anim.loose = 1;
     for (const n of HELD) if (was.isPlaying(n)) this.anim.play(n, { exclusive: false });
-    old.root.removeFromParent();
-    old.mesh.geometry.dispose();
+    disposeTree(old.root, [old.material]);
   }
   get root(): THREE.Object3D {
     return this.human.root;
@@ -53,9 +53,10 @@ export class Actor {
   }
   dispose(): void {
     this.gone = true;
-    this.root.removeFromParent();
-    if (this.human.dispose) this.human.dispose();
-    else this.human.mesh.geometry.dispose();
+    if (this.human.dispose) {
+      this.root.removeFromParent();
+      this.human.dispose();
+    } else disposeTree(this.root, [this.human.material]);
   }
 }
 

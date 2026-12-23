@@ -4,6 +4,7 @@
 #     minutes  give up after this many (default 90)
 #     query    default 'new'
 #   PL_SAVE=file   put a save in first and carry on from it
+#   PL_PHONE=1     a simulated iPhone, played by its own touch controls (thumbs.js)
 # Log: .shots/player.log. The game's own save at every new step: .shots/player.<step>.json and .shots/player.last.json.
 # If the browser goes away under it, it opens another, carries on from the last save, and says so in the log.
 set -u
@@ -23,7 +24,8 @@ ev() { agent-browser eval --stdin 2>/dev/null; }
 # begin <save file or nothing> <query>
 begin() {
   agent-browser close >/dev/null 2>&1
-  agent-browser set viewport 1280 720 1 >/dev/null 2>&1
+  if [ -n "${PL_PHONE:-}" ]; then agent-browser set device "iPhone 16 Pro" >/dev/null 2>&1
+  else agent-browser set viewport 1280 720 1 >/dev/null 2>&1; fi
   if [ -n "$1" ]; then
     agent-browser open "${BASE}package.json" >/dev/null 2>&1
     python3 -c 'import json,sys; print("localStorage.setItem(\"brasscap.save.v2\", " + json.dumps(open(sys.argv[1]).read()) + "); 1")' "$1" | ev >/dev/null
@@ -34,6 +36,7 @@ begin() {
     agent-browser wait 500 >/dev/null 2>&1
   done
   echo "== player $(date '+%F %T') $2 $1" | tee -a "$SHOTS/player.log"
+  [ -z "${PL_PHONE:-}" ] || ev < "$ROOT/tools/bots/thumbs.js" >/dev/null
   ev < "$ROOT/tools/bots/player.js"
 }
 
@@ -72,7 +75,7 @@ sys.exit(1 if v["done"] else 0)
       ;;
   esac
 done
-echo 'JSON.stringify({done: __pl.done, now: __pl.now, deaths: __pl.deaths, stalls: __pl.stalls, steps: __pl.steps})' | ev | tee -a "$SHOTS/player.log"
+echo 'JSON.stringify({done: __pl.done, now: __pl.now, deaths: __pl.deaths, stalls: __pl.stalls, miss: __pl.miss, steps: __pl.steps})' | ev | tee -a "$SHOTS/player.log"
 agent-browser screenshot "$SHOTS/player-end.png" >/dev/null 2>&1
 agent-browser errors 2>/dev/null | head -5 | tee -a "$SHOTS/player.log"
 agent-browser close >/dev/null 2>&1

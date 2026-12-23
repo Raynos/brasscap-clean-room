@@ -3,6 +3,9 @@ import { trackPath } from '../world/layout';
 import { BLOWN, FAST, HOLD, pace, REACH, RUN as RANGE, runAt } from './chase-logic';
 import { ahead, CAUGHT, ducked, lost, openingFor, RUN, startS, TO_TUNNEL } from './opening-logic';
 import { CALLS, callAt, COUNT } from './roll';
+import { LIFT } from './sets/marks';
+import { liftSpeed } from '../game/rides';
+import { LONG_DROP } from '../world/places/canyon';
 
 describe('the opening', () => {
   it('starts on the roof for a new game, on the bank by the switch, and never for a tool or an old hand', () => {
@@ -24,6 +27,24 @@ describe('the opening', () => {
     }
   });
 
+  it('is in the open, over the river, for the first of them', () => {
+    // a rider on the last car comes out of the tunnel before the picture comes up, with the first trestle under them
+    const L = trackPath().length;
+    const rider = (((startS(527, 75, L) - 75) % L) + L) % L;
+    expect(rider + RUN * 2.6).toBeGreaterThan(22);
+    expect(rider).toBeLessThan(150);
+  });
+
+  it('the lens is at the top of the wall when the cage is', () => {
+    const { bottom, top } = LONG_DROP;
+    let y: number = bottom;
+    let t = 0;
+    for (; y < top; t += 1 / 60) y += liftSpeed(top - y, y - bottom, 17) / 60;
+    expect(t).toBeGreaterThan(LIFT.top - 0.6);
+    expect(t).toBeLessThan(LIFT.top + 1);
+    expect(LIFT.end).toBeGreaterThan(t + 2);
+  });
+
   it('down means a roll just now, or a deck that is low already', () => {
     expect(ducked(0.4, true)).toBe(true);
     expect(ducked(5, true)).toBe(false);
@@ -31,14 +52,17 @@ describe('the opening', () => {
   });
 
   it('catches every fall and leaves a jump alone', () => {
-    expect(lost({ riding: true, offFor: 9, under: 9, grounded: true })).toBe(false);
+    expect(lost({ riding: true, offFor: 9, under: 9, away: 0, grounded: true })).toBe(false);
     // in the air between two cars
-    expect(lost({ riding: false, offFor: 0.6, under: 0.4, grounded: false })).toBe(false);
-    expect(lost({ riding: false, offFor: CAUGHT.secs + 0.1, under: 0, grounded: false })).toBe(true);
-    expect(lost({ riding: false, offFor: 0.2, under: 3, grounded: false })).toBe(true);
+    expect(lost({ riding: false, offFor: 0.6, under: 0.4, away: 0, grounded: false })).toBe(false);
+    expect(lost({ riding: false, offFor: CAUGHT.secs + 0.1, under: 0, away: 0, grounded: false })).toBe(true);
+    expect(lost({ riding: false, offFor: 0.2, under: 3, away: 0, grounded: false })).toBe(true);
     // on the ground beside the line, and stood on a crate
-    expect(lost({ riding: false, offFor: 0.1, under: 3, grounded: true })).toBe(true);
-    expect(lost({ riding: false, offFor: 9, under: -1, grounded: true })).toBe(false);
+    expect(lost({ riding: false, offFor: 0.1, under: 3, away: 0, grounded: true })).toBe(true);
+    expect(lost({ riding: false, offFor: 9, under: -1, away: 8, grounded: true })).toBe(false);
+    // on a ledge over the line, with the train gone on: nobody is left up there
+    expect(lost({ riding: false, offFor: 9, under: -4, away: 60, grounded: true })).toBe(true);
+    expect(lost({ riding: false, offFor: 0.5, under: -4, away: 60, grounded: true })).toBe(false);
   });
 });
 

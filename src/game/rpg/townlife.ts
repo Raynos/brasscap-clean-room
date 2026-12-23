@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { forwardSeat } from '../../chars/gait';
 import { HumanAnim } from '../../chars/humanAnim';
+import { roomStaff, type ShopWorkers } from '../../chars/shopWorkers';
 import { B, buildHumanoid, type Humanoid } from '../../chars/humanoid';
 import { lookFor } from '../../chars/looks';
 import { STEED, STEEDS, Steed } from '../../chars/steed';
@@ -42,6 +43,9 @@ const TOWN = { x: 228, z: 88, y: 250, r: 120 };
 /** A drifter on the road stops for the drifter this close, and for a fight this close. */
 const PASS_STOP = 1.6;
 const FIGHT_NEAR = 40;
+const WALKS: Record<string, HumanAnim['walk']> = {
+  townsman_a: 'old', townswoman_a: 'brisk', townsman_b: 'heavy', miner: 'tired',
+};
 
 const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
@@ -88,6 +92,7 @@ export interface Drifter {
 }
 
 export class TownLife {
+  private workers?: ShopWorkers;
   readonly folk: Folk[] = [];
   readonly drifters: Drifter[] = [];
   /** Doors whose way to the street is clear (checked once the world is solid). */
@@ -149,6 +154,8 @@ export class TownLife {
     this.frame++;
     const fighting = (g.mobs?.inCombat ?? 0) > 0;
     const inTown = Math.abs(p.y - TOWN.y) < 30 && Math.hypot(p.x - TOWN.x, p.z - TOWN.z) < TOWN.r;
+    this.workers ??= roomStaff();
+    this.workers?.update(g.gfx.scene, p, dt, fighting && inTown);
     this.updateFolk(dt, inTown, fighting && inTown);
     this.updateDrifters(dt, fighting);
   }
@@ -237,9 +244,9 @@ export class TownLife {
       const dist = Math.hypot(px, pz);
       // far ones animate at a fraction of the frame rate
       const every = dist < 30 ? 1 : dist < 60 ? 2 : 4;
-      if ((this.frame + f.seed) % every === 0) a.update(dt * every);
       h.root.position.copy(f.pos);
       h.root.rotation.y = f.yaw;
+      if ((this.frame + f.seed) % every === 0) a.update(dt * every);
     }
   }
 
@@ -265,6 +272,7 @@ export class TownLife {
       f.human = h;
       f.anim = new HumanAnim(h);
       f.anim.seed = f.seed * 0.37;
+      f.anim.walk = WALKS[f.look] ?? 'regular';
       castsDynamic(h.root);
       g.gfx.scene.add(h.root);
     }

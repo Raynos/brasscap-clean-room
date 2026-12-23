@@ -1,6 +1,7 @@
 // Entry point. `?cam=` / `?show=` open the art-review fly camera; anything
 // else is the game.
 import './ui/hud.css';
+import { entryTitle } from './game/entry';
 
 const q = new URLSearchParams(location.search);
 
@@ -11,15 +12,24 @@ function fail(e: unknown): void {
 }
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
+const root = document.getElementById('ui') as HTMLElement;
+const entry = !q.has('cam') && !q.has('show') ? entryTitle(root) : undefined;
 // The render base (src/base) draws everything, on three's WebGPURenderer.
-const base = import('./base/gfx').then((b) => b.installBase(canvas));
+const painted = entry ? new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))) : Promise.resolve();
+const base = painted.then(() => import('./base/gfx')).then((b) => b.installBase(canvas));
 
 if (q.has('cam') || q.has('show')) {
   base.then(() => import('./debug/flycam')).catch(fail);
 } else {
   base
     .then(() => import('./game/game'))
-    .then(({ Game }) => Game.boot(canvas, document.getElementById('ui') as HTMLElement))
+    .then(({ Game }) => Game.boot(canvas, root, entry))
     .then(() => (q.has('people') ? import('./debug/people') : undefined))
-    .catch(fail);
+    .catch(async (e) => {
+      // (soon after the graphics chip was taken away: a card and a button, not a page of code)
+      entry?.screen.close();
+      const { lostAtBoot } = await import('./game/lost');
+      if (lostAtBoot()) console.error(e);
+      else fail(e);
+    });
 }

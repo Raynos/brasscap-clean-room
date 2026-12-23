@@ -83,7 +83,8 @@ export const POIS: Poi[] = [
   { id: 'tin_camp_east', name: 'Tin Camp: The Narrows', kind: 'camp', region: 'sorrow', x: 392, z: 186, y: 19 },
   { id: 'tin_camp_basin', name: 'Tin Camp: Widow\'s Bend', kind: 'camp', region: 'sorrow', x: 262, z: 262, y: 19 },
   { id: 'tin_camp_west', name: 'Tin Camp: Gate Rock', kind: 'camp', region: 'sorrow', x: 148, z: 364, y: 19 },
-  { id: 'widow', name: "The Widow's Needle", kind: 'landmark', region: 'sorrow', x: 292, z: 244, y: 19 },
+  // (on the flat between the Needle and the line, where the train is still slow from the Halt: quest 8 boards it here)
+  { id: 'widow', name: "The Widow's Needle", kind: 'landmark', region: 'sorrow', x: 256, z: 247, y: 17.2 },
   { id: 'east_portal', name: 'East Portal', kind: 'landmark', region: 'sorrow', x: 447, z: 191, y: 20 },
   { id: 'west_portal', name: 'West Portal', kind: 'landmark', region: 'sorrow', x: 97, z: 396, y: 20 },
   { id: 'houses_river', name: 'Hanging Houses Landing', kind: 'dungeon', region: 'hanging_houses', x: 84, z: 338, y: 18.2 },

@@ -22,6 +22,10 @@ export const HUNT = {
   brake: 2.6,
   /** Off the train this long and she gives up the chase, s. */
   lose: 8,
+  /** Off it this long, and not gone far, and they are hauled back up: a fall is a mistake, not the end of the hunt. */
+  haul: 1.4,
+  /** Farther from every car than this they have gone of their own will (a map ride, a waking at the doctor's), m. */
+  gone: 90,
   /** Seconds after she falls before the train moves again. */
   after: 6,
 } as const;
@@ -37,18 +41,83 @@ export const BORE = {
   /** The drifter this far into the tunnel before she comes, and this far from its end when she leaves, m. */
   into: 24,
   out: 60,
+  /** Her teeth meet the roof this far short of the middle of the mark, on her side of it, m. */
+  short: 1.1,
   /** The share of her health the trestle is owed. */
   keep: 0.12,
+  /** The lens under the rock: its arm, m; how far off the middle of the line the timbers leave room for it; how near its own side they come before it goes to the other. */
+  arm: 4.8,
+  elbow: 2.1,
+  cross: 0.6,
+  /** Her head is turned this far across the car, radians, so the lens sees the side of it. */
+  look: 0.72,
+  /** And between bites she lies this far over from the middle of the line, away from the lens, m. */
+  lie: 0.8,
 } as const;
 
+/** The brass on the cars: she strikes next at the plate that was rung. */
+export const BRASS = {
+  /** She minds a ring this long: time enough to cross under the train and rear up again, s. */
+  minds: 14,
+  /** Called, she is there this soon, s; with brass between her teeth she is this long getting free, s. */
+  soon: 0.5,
+  lodged: 3.6,
+  /** A plate stands this far in from the eave, m. */
+  eave: 0.16,
+} as const;
+
+/**
+ * Where a deck's two plates hang: one a side, and a good bite apart along the
+ * car, so that whoever stands by the one is clear of her teeth at the other.
+ */
+export function plateSpots(d: { minX: number; maxX: number; minZ: number; maxZ: number }): { x: number; z: number; side: 1 | -1 }[] {
+  const len = d.maxZ - d.minZ;
+  return [
+    { x: d.maxX - BRASS.eave, z: d.minZ + len * 0.18, side: 1 },
+    { x: d.minX + BRASS.eave, z: d.minZ + len * 0.82, side: -1 },
+  ];
+}
+
+/** Which plate she was last called to, if she still minds it. */
+export class Lure {
+  private id: number | null = null;
+  private at = 0;
+  /** How often she has been called in this hunt. */
+  rung = 0;
+
+  ring(id: number, time: number): void {
+    this.id = id;
+    this.at = time;
+    this.rung++;
+  }
+
+  target(time: number): number | null {
+    if (this.id !== null && time - this.at > BRASS.minds) this.id = null;
+    return this.id;
+  }
+
+  clear(): void {
+    this.id = null;
+  }
+}
+
+/** How far round from the line to her the lens stands, radians, for someone `x` metres off the middle toward its side. */
+export function boreRound(x: number): number {
+  return Math.min(0.95, Math.asin(Math.min(1, Math.max(0.1, (BORE.elbow - x) / (BORE.arm * 1.08)))));
+}
+
 /** Is there room for her on the roofs: the drifter well inside, and the way out not too near? */
-export function boreRoom(tunnels: readonly Span[], s: number, length: number): { in: boolean; left: number } {
+export function boreRoom(tunnels: readonly Span[], s: number, length: number, out = { in: false, left: 0 }) {
   for (const t of tunnels) {
     const p = s < t.s0 ? s + length : s;
     if (p < t.s0 || p > t.s1) continue;
-    return { in: p - t.s0 > BORE.into && t.s1 - p > BORE.out, left: t.s1 - p };
+    out.left = t.s1 - p;
+    out.in = p - t.s0 > BORE.into && out.left > BORE.out;
+    return out;
   }
-  return { in: false, left: 0 };
+  out.in = false;
+  out.left = 0;
+  return out;
 }
 
 export interface Span {
@@ -96,7 +165,7 @@ export function ahead(s: number, to: number, length: number): number {
  * The speed to hold so as to stop at the middle of the next trestle: full
  * running speed until the brakes are needed, then down to nothing.
  */
-export function standSpeed(s: number, trestles: Span[], length: number, run: number): { speed: number; on: boolean } {
+export function standSpeed(s: number, trestles: Span[], length: number, run: number, out = { speed: 0, on: false }) {
   let best = Infinity;
   for (const t of trestles) {
     const mid = (t.s0 + t.s1) / 2;
@@ -105,9 +174,9 @@ export function standSpeed(s: number, trestles: Span[], length: number, run: num
     const near = d > length - 4 ? 0 : d;
     if (near < best) best = near;
   }
-  if (best === Infinity) return { speed: run, on: false };
-  if (best < 1.5) return { speed: 0, on: true };
-  return { speed: Math.min(run, Math.sqrt(2 * HUNT.brake * 0.8 * best) + 0.6), on: false };
+  out.on = best < 1.5;
+  out.speed = out.on ? 0 : Math.min(run, Math.sqrt(2 * HUNT.brake * 0.8 * best) + 0.6);
+  return out;
 }
 
 /** What is left of her when a hunt is picked up again: all, two thirds, or the last third. */

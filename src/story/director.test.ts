@@ -108,12 +108,49 @@ describe('the scene director', () => {
     expect(happened()).toEqual(['shot', 'fall', 'commit test']);
   });
 
-  it('a free scene never takes the player or the lens', () => {
-    d.play({ ...DEF, free: true });
+  it('a free scene never takes the player, and gives up the lens at the first step or look', () => {
+    d.play({ ...DEF, free: true, shots: [] });
     run(7);
     expect(f.poses.length).toBe(0);
-    expect(f.log).not.toContain('release true');
+    expect(f.held).toBe(0);
     expect(happened()).toEqual(['shot', 'fall', 'commit test']);
+
+    f = new Fake();
+    d = new SceneDirector(f, f);
+    let moved = false;
+    let told = 0;
+    Object.assign(f, { reins: () => moved, taken: () => told++ });
+    d.play({ ...DEF, free: true });
+    run(1);
+    expect(d.filming).toBe(true);
+    const n = f.poses.length;
+    expect(n).toBeGreaterThan(20);
+    // (holding a skip does nothing: there is nothing to skip)
+    d.hold(true, SKIP_HOLD);
+    expect(d.scene).not.toBeNull();
+    moved = true;
+    run(0.1);
+    moved = false;
+    run(7);
+    expect(d.filming).toBe(false);
+    expect(f.poses.length).toBe(n);
+    expect(told).toBe(1);
+    expect(f.log.filter((x) => x.startsWith('release'))).toEqual(['release false']);
+    expect(f.held).toBe(0);
+    expect(happened()).toEqual(['shot', 'fall', 'commit test']);
+  });
+
+  it('a stretch of a free scene can be the player\'s own, and the lens comes back after it', () => {
+    d.play({ ...DEF, free: true, shots: [DEF.shots[0]!, { t: 2, frame: ['a'], own: true, fov: 40 }, { ...DEF.shots[1]!, t: 4 }] });
+    run(2.5);
+    const n = f.poses.length;
+    expect(d.filming).toBe(false);
+    run(1);
+    expect(f.poses.length).toBe(n);
+    expect(f.log.filter((x) => x.startsWith('release')).length).toBe(1);
+    run(1);
+    expect(f.poses.length).toBeGreaterThan(n);
+    expect(f.poses.filter((p) => p.cut).length).toBe(2);
   });
 
   it('cuts between shots, and holds the last when nobody is there to look at', () => {
@@ -144,8 +181,10 @@ describe('the scenes', () => {
         expect(scriptLine(l.id), s.id).toBeTruthy();
         expect(l.t, `${s.id} ${l.id} talks over the line before`).toBeGreaterThanOrEqual(end - 0.01);
         end = l.t + lineSecs(l.id);
+        // (what is said before the tap is finished before it; the answer comes after)
+        if (s.tap && l.t < s.tap.t) expect(end, `${s.id} ${l.id}: it asks before the line is out`).toBeLessThanOrEqual(s.tap.t + 0.01);
       }
-      expect(end, `${s.id}: the last line is cut off`).toBeLessThanOrEqual((s.tap?.t ?? s.length) + 0.01);
+      expect(end, `${s.id}: the last line is cut off`).toBeLessThanOrEqual(s.length + 0.01);
       for (const e of s.events ?? []) expect(e.t, s.id).toBeLessThanOrEqual(s.length);
       expect(getScene(s.id)).toBe(s);
     }

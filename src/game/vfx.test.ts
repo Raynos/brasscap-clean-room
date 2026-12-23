@@ -1,0 +1,190 @@
+import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import type { Physics, RayHit } from '../physics/physics';
+import { atmo } from '../render/atmosphere';
+import { lights } from '../render/lit';
+import { SHAFTS } from '../world/mines';
+import { stackSparks, steamJet } from '../world/props/rolling-exhaust';
+import { RIVER_Y } from '../world/layout';
+import { Trail, Vfx } from './vfx';
+import { strikeSurface } from './vfx-surface';
+
+const at = new THREE.Vector3(0, 1, 0);
+const up = new THREE.Vector3(0, 1, 0);
+const along = new THREE.Vector3(1, 0, 0);
+
+function stage() {
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera();
+  camera.position.set(0, 1, 5);
+  const fx = new Vfx(scene);
+  const step = (dt: number) => fx.update(dt, camera, 874);
+  step(0);
+  const mesh = scene.children.find(o => o instanceof THREE.Mesh) as THREE.Mesh;
+  const count = () => mesh.visible ? mesh.geometry.drawRange.count / 3 : 0;
+  return { scene, fx, camera, step, count, mesh };
+}
+
+describe('bullet strikes', () => {
+  it('reads collider tags first, then water, ground slope and moving bodies', () => {
+    const ph = { userData: new Map(), terrainHandles: new Set([1]) } as Physics;
+    const hit = { collider: { handle: 1, parent: () => null }, normal: up.clone(), point: new THREE.Vector3() } as unknown as RayHit;
+    expect(strikeSurface(ph, hit)).toBe('water');
+    hit.point.y = RIVER_Y + 1;
+    expect(strikeSurface(ph, hit)).toBe('dirt');
+    hit.normal.copy(along);
+    expect(strikeSurface(ph, hit)).toBe('rock');
+    ph.terrainHandles.clear();
+    expect(strikeSurface(ph, hit)).toBe('wood');
+    hit.collider = { handle: 2, parent: () => ({}) } as unknown as RayHit['collider'];
+    expect(strikeSurface(ph, hit)).toBe('metal');
+    ph.userData.set(2, 'wood');
+    expect(strikeSurface(ph, hit)).toBe('wood');
+  });
+  it.each(['rock', 'wood', 'metal', 'water', 'dirt'] as const)('clears %s fragments and reserves pocks for rock and wood', kind => {
+    const { fx, step, count, scene } = stage();
+    fx.impact(at, up, kind);
+    step(0.04);
+    expect(count()).toBeGreaterThan(10);
+    expect(scene.children.length).toBe(2);
+    step(2);
+    expect(count()).toBe(kind === 'wood' || kind === 'rock' ? 8 : 0);
+    step(13);
+    expect(count()).toBe(0);
+  });
+  it('splits the coach gun flash and reuses the vertex storage', () => {
+    const { fx, step, count, mesh } = stage();
+    const pos = mesh.geometry.attributes.position.array;
+    fx.muzzle(at, along, 1, true, 'lever');
+    step(0.02);
+    const rifle = count();
+    step(2);
+    fx.muzzle(at, along, 1.6, true, 'coachgun');
+    step(0.02);
+    expect(count()).toBeGreaterThan(rifle);
+    expect(mesh.geometry.attributes.position.array).toBe(pos);
+  });
+});
+
+describe('blade and body cues', () => {
+  it('shares the blade batch, narrowing to the tip and expiring after 85 ms', () => {
+    const { scene, fx, step, count, mesh } = stage();
+    const trail = new Trail(scene);
+    trail.on = true;
+    trail.update(0.01, at, new THREE.Vector3(1, 1, 0));
+    trail.update(0.01, at, new THREE.Vector3(1, 1.1, 0));
+    step(0.01);
+    expect(scene.children.length).toBe(2);
+    expect(count()).toBe(2);
+    expect(mesh.geometry.attributes.position.getX(1)).toBeGreaterThan(0.75);
+    trail.on = false;
+    trail.update(0.086, at, along);
+    step(0.086);
+    expect(count()).toBe(0);
+    fx.hit(at, along);
+    step(0.02);
+    expect(count()).toBe(1);
+    step(1);
+    fx.hit(at, along, true, false, true);
+    step(0.02);
+    expect(count()).toBeGreaterThan(10);
+  });
+  it('keeps the red diagonal warning opaque through a refresh, white upright and additive', () => {
+    const { fx, step, count, mesh } = stage();
+    const { position, color } = mesh.geometry.attributes;
+    fx.glint(at, 0.44, 0.11, [9, 0.7, 0.35]);
+    step(0.07);
+    fx.glint(at, 0.44, 0.11, [9, 0.7, 0.35]);
+    step(0.01);
+    expect(count()).toBe(16);
+    expect(color.getW(0)).toBeGreaterThan(0);
+    expect(color.getY(0)).toBeLessThan(0.04);
+    expect(position.getY(5)).toBeGreaterThan(1.12);
+    step(0.11);
+    expect(count()).toBe(0);
+    fx.glint(at, 0.44, 0.11, [7, 7.4, 8]);
+    step(0.04);
+    expect(position.getY(5)).toBeCloseTo(1);
+    expect(color.getW(0)).toBeLessThan(0);
+  });
+});
+
+describe('travel and blast', () => {
+  it.each([['boot', 0.65], ['dodge', 0.9], ['hoof', 1.1], ['wheel', 1.1]] as const)('throws %s dust back from contact and clears on time', (kind, life) => {
+    const { fx, mesh, step, count } = stage();
+    fx.dust(at, 1, undefined, along, kind);
+    step(0.15);
+    expect(count()).toBeGreaterThan(12);
+    const pos = mesh.geometry.attributes.position;
+    let x = 0;
+    for (let i = 0; i < count() * 3; i++) x += pos.getX(i);
+    expect(x).toBeLessThan(0);
+    step(life - 0.15 + 0.001);
+    expect(count()).toBe(0);
+  });
+
+  it('bounds the buffers, recycles a full pool and shrinks blast smoke to nothing', () => {
+    const { fx, scene, step, count, mesh } = stage();
+    const points = scene.children.find(o => o instanceof THREE.Points) as THREE.Points;
+    for (let i = 0; i < 2; i++) {
+      fx.burst(at, { n: 3100, speed: [0,0], life: [0.1,0.1], size: [0.1,0.2], color: [1,1,1] });
+      step(0.02);
+      expect(points.geometry.drawRange.count).toBe(2600);
+      expect(mesh.geometry.attributes.position.count / 3 + points.geometry.drawRange.count * 2).toBeLessThan(12000);
+      step(0.11);
+    }
+    fx.explosion(at);
+    step(0.08);
+    expect(count()).toBeGreaterThan(90);
+    expect(points.geometry.drawRange.count).toBe(0);
+    step(2.2);
+    expect(count()).toBe(0);
+  });
+});
+
+describe('light and air', () => {
+  it('uses the light position and drops both nested cards as soon as the lamp goes out', () => {
+    const { step, count } = stage();
+    const lamp = lights.add(at, 0xffa550, 11, { flicker: 0.12 });
+    try {
+      step(0.02);
+      expect(count()).toBe(16);
+      lamp.intensity = 0;
+      step(0.02);
+      expect(count()).toBe(0);
+    } finally {
+      lights.remove(lamp);
+    }
+  });
+
+  it('keeps motes at open shafts and grit in the storm', () => {
+    const { camera, step, count } = stage();
+    const s = SHAFTS[0];
+    camera.position.set(s.x, s.stops.at(-1)! - 2, s.z + 3);
+    step(0.04);
+    expect(count()).toBeGreaterThan(10);
+    camera.position.set(0, 1, 5);
+    step(0.04);
+    expect(count()).toBe(0);
+    const prev = atmo.uDust.value;
+    try {
+      atmo.uDust.value = 1;
+      step(0.04);
+      expect(count()).toBeGreaterThan(0);
+    } finally {
+      atmo.uDust.value = prev;
+    }
+  });
+
+  it('lets glitter, exhaust and falling embers share the same cuts and expire', () => {
+    const { fx, step, count, scene } = stage();
+    steamJet(fx, at, along);
+    stackSparks(fx, at, 0);
+    fx.glitter(at, 8);
+    step(0.08);
+    expect(scene.children.length).toBe(2);
+    expect(count()).toBe(4 * 6 + 3 * 2 + 8 * 4);
+    step(1.1);
+    expect(count()).toBe(0);
+  });
+});

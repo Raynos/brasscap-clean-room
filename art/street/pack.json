@@ -1,0 +1,562 @@
+{
+  "place": "Main Street: porches, wall feet, the road's edge. Crates, trough and rail also at every camp and yard in the zone.",
+  "licence": "ours: art/street/pieces.py",
+  "pieces": {
+    "crate": {
+      "why": "stacked on the boardwalks and at every camp: replaces crate() in props/town.ts",
+      "size": [
+        1.05,
+        1.01,
+        1.01
+      ],
+      "max": [
+        1400,
+        260,
+        90
+      ],
+      "solids": [
+        [
+          0,
+          0.49,
+          0,
+          0.51,
+          0.5,
+          0.51
+        ]
+      ]
+    },
+    "crate_low": {
+      "why": "under and beside the crate on Quint's porch and at wall feet, so a stack is not one shape three times",
+      "size": [
+        1.05,
+        0.5,
+        0.62
+      ],
+      "max": [
+        1200,
+        220,
+        90
+      ],
+      "solids": [
+        [
+          0,
+          0.24,
+          0,
+          0.51,
+          0.24,
+          0.29
+        ]
+      ]
+    },
+    "crate_open": {
+      "why": "by the mercantile and the depot doors, just prised open",
+      "size": [
+        0.87,
+        0.53,
+        0.7
+      ],
+      "max": [
+        1300,
+        260,
+        90
+      ],
+      "solids": [
+        [
+          0,
+          0.26,
+          0.03,
+          0.42,
+          0.26,
+          0.31
+        ]
+      ]
+    },
+    "hitch": {
+      "why": "the six rails out front on Main Street: replaces hitchingPost()",
+      "size": [
+        3.5,
+        1.23,
+        0.39
+      ],
+      "max": [
+        1500,
+        220,
+        60
+      ],
+      "solids": [
+        [
+          0,
+          0.55,
+          0,
+          1.72,
+          0.55,
+          0.09
+        ]
+      ]
+    },
+    "trough": {
+      "why": "two on Main Street, one at Reed's corral, the ranches: replaces trough()",
+      "size": [
+        2.2,
+        0.59,
+        0.86
+      ],
+      "max": [
+        900,
+        220,
+        90
+      ],
+      "solids": [
+        [
+          0,
+          0.29,
+          0,
+          1.1,
+          0.29,
+          0.38
+        ]
+      ]
+    },
+    "barrel": {
+      "why": "every barrel on the boardwalks and in the yards: replaces barrel()",
+      "size": [
+        0.72,
+        0.93,
+        0.72
+      ],
+      "max": [
+        1500,
+        200,
+        80
+      ],
+      "posts": [
+        [
+          0,
+          0,
+          0.36,
+          0.92
+        ]
+      ]
+    },
+    "barrel_water": {
+      "why": "under the downspouts at the corners of the fronts, and by the livery door",
+      "size": [
+        0.7,
+        0.95,
+        0.7
+      ],
+      "max": [
+        1400,
+        220,
+        80
+      ],
+      "posts": [
+        [
+          0,
+          0,
+          0.36,
+          0.92
+        ]
+      ]
+    },
+    "keg": {
+      "why": "nails outside the mercantile and the depot",
+      "size": [
+        0.34,
+        0.45,
+        0.34
+      ],
+      "max": [
+        1200,
+        210,
+        80
+      ],
+      "posts": [
+        [
+          0,
+          0,
+          0.18,
+          0.44
+        ]
+      ]
+    },
+    "sack": {
+      "why": "flour and feed by the mercantile, the livery and the depot",
+      "size": [
+        0.49,
+        0.69,
+        0.35
+      ],
+      "max": [
+        600,
+        110,
+        50
+      ],
+      "posts": [
+        [
+          0,
+          0,
+          0.22,
+          0.62
+        ]
+      ]
+    },
+    "sack_open": {
+      "why": "dried corn for sale on the mercantile walk",
+      "size": [
+        0.47,
+        0.47,
+        0.39
+      ],
+      "max": [
+        500,
+        130,
+        80
+      ],
+      "posts": [
+        [
+          0,
+          0,
+          0.21,
+          0.45
+        ]
+      ]
+    },
+    "sacks": {
+      "why": "the stack at the depot door and in the livery yard",
+      "size": [
+        1.24,
+        0.66,
+        0.96
+      ],
+      "max": [
+        1700,
+        420,
+        190
+      ],
+      "solids": [
+        [
+          0.05,
+          0.3,
+          -0.2,
+          0.52,
+          0.3,
+          0.44
+        ]
+      ]
+    },
+    "bench": {
+      "why": "the porch benches of Main Street: replaces bench()",
+      "size": [
+        1.72,
+        1.03,
+        0.62
+      ],
+      "max": [
+        1100,
+        170,
+        140
+      ]
+    },
+    "well": {
+      "why": "the middle of Main Street: replaces well()",
+      "size": [
+        2.88,
+        3.32,
+        2.3
+      ],
+      "max": [
+        4800,
+        700,
+        220
+      ]
+    },
+    "notice_board": {
+      "why": "the bounty board outside the sheriff's",
+      "size": [
+        2.52,
+        2.7,
+        0.68
+      ],
+      "max": [
+        1700,
+        180,
+        140
+      ]
+    },
+    "shovel": {
+      "why": "by the depot door, the assay office and the livery",
+      "size": [
+        0.24,
+        1.43,
+        0.31
+      ],
+      "max": [
+        200,
+        100,
+        50
+      ]
+    },
+    "pick": {
+      "why": "by the assay office and the mine road",
+      "size": [
+        0.61,
+        0.9,
+        0.24
+      ],
+      "max": [
+        200,
+        90,
+        60
+      ]
+    },
+    "broom": {
+      "why": "on Mags's porch and at the mercantile door",
+      "size": [
+        0.19,
+        1.4,
+        0.34
+      ],
+      "max": [
+        350,
+        90,
+        60
+      ]
+    },
+    "ladder": {
+      "why": "against the side wall by the water tower and the livery",
+      "size": [
+        0.5,
+        2.91,
+        0.83
+      ],
+      "max": [
+        380,
+        360,
+        110
+      ]
+    },
+    "barrow": {
+      "why": "at the assay office yard and the livery",
+      "size": [
+        0.73,
+        0.73,
+        1.79
+      ],
+      "max": [
+        1200,
+        280,
+        200
+      ],
+      "solids": [
+        [
+          0,
+          0.3,
+          0.05,
+          0.34,
+          0.3,
+          0.8
+        ]
+      ]
+    },
+    "chopping_block": {
+      "why": "the yards behind the west row, by the woodpiles",
+      "size": [
+        1.41,
+        1.19,
+        1.42
+      ],
+      "max": [
+        450,
+        180,
+        50
+      ],
+      "posts": [
+        [
+          0,
+          0,
+          0.29,
+          0.5
+        ]
+      ]
+    },
+    "firewood": {
+      "why": "along the bare side walls, where a black strip shows",
+      "size": [
+        2.01,
+        1,
+        0.51
+      ],
+      "max": [
+        750,
+        380,
+        50
+      ],
+      "solids": [
+        [
+          0,
+          0.4,
+          0,
+          0.98,
+          0.4,
+          0.25
+        ]
+      ]
+    },
+    "lumber": {
+      "why": "by the depot and the half-built end of the east row",
+      "size": [
+        2.94,
+        0.35,
+        1.07
+      ],
+      "max": [
+        1000,
+        110,
+        60
+      ],
+      "solids": [
+        [
+          0,
+          0.15,
+          0,
+          1.4,
+          0.15,
+          0.34
+        ]
+      ]
+    },
+    "coil": {
+      "why": "on the depot walk and by the livery",
+      "size": [
+        0.74,
+        0.08,
+        0.45
+      ],
+      "max": [
+        700,
+        120,
+        50
+      ]
+    },
+    "wheel_lean": {
+      "why": "against the livery's side and Fitch's",
+      "size": [
+        1.22,
+        1.21,
+        0.32
+      ],
+      "max": [
+        1000,
+        270,
+        130
+      ],
+      "solids": [
+        [
+          0,
+          0.6,
+          0,
+          0.6,
+          0.6,
+          0.14
+        ]
+      ]
+    },
+    "wheel_broken": {
+      "why": "dropped in the weeds behind the livery",
+      "size": [
+        1.12,
+        0.33,
+        1.12
+      ],
+      "max": [
+        950,
+        220,
+        90
+      ]
+    },
+    "tub": {
+      "why": "wash day at the hotel's side door",
+      "size": [
+        1,
+        1,
+        0.6
+      ],
+      "max": [
+        850,
+        170,
+        130
+      ],
+      "solids": [
+        [
+          0,
+          0.4,
+          0,
+          0.5,
+          0.4,
+          0.2
+        ]
+      ]
+    },
+    "milk_can": {
+      "why": "at the hotel's kitchen door and the depot",
+      "size": [
+        0.42,
+        0.68,
+        0.33
+      ],
+      "max": [
+        350,
+        120,
+        60
+      ],
+      "posts": [
+        [
+          0,
+          0,
+          0.18,
+          0.66
+        ]
+      ]
+    },
+    "weeds": {
+      "why": "at the feet of posts, rails, steps and corners",
+      "size": [
+        0.92,
+        0.39,
+        0.63
+      ],
+      "max": [
+        400,
+        50,
+        30
+      ]
+    },
+    "sage": {
+      "why": "at the corners of the side walls and the yard fences",
+      "size": [
+        0.83,
+        0.63,
+        0.73
+      ],
+      "max": [
+        700,
+        90,
+        40
+      ]
+    },
+    "tumbleweed": {
+      "why": "caught under porch ends and by the corral",
+      "size": [
+        0.67,
+        0.62,
+        0.65
+      ],
+      "max": [
+        500,
+        120,
+        70
+      ]
+    }
+  }
+}
