@@ -1,6 +1,7 @@
 // Every enemy in the zone: where they stand, when they wake, how the
 // player's blows find them, the warnings they paint on the ground, the
 // things they throw, and what falls out of their pockets.
+import { siteOf } from '../../chars/impact';
 import { scriptIds } from '../../story/heard';
 import { cameFrom, PARRY, PERFECT, reactionOf, REPRIEVE, strainOf } from '../blows-logic';
 import * as THREE from 'three';
@@ -720,7 +721,9 @@ export class Mobs implements System, MobHost {
     amount = Math.max(1, Math.round(amount * m.through(o.pierceArmor)));
     const shove = resolveStagger({ stagger: o.stagger ?? 0.2, poise: m.poise, mult: o.staggerMult, crit: o.crit });
     if (o.flat && !shove.knockdown && !m.def.boss) Object.assign(shove, { flinch: true, knockdown: true, seconds: Math.max(1.4, shove.seconds) });
-    const killed = m.takeHit(amount, shove, o.dir);
+    const impact = m.def.rig === 'humanoid' && o.kind === 'bullet' && o.point
+      ? siteOf(m.body.root, o.point, !!o.head) : undefined;
+    const killed = m.takeHit(amount, shove, o.dir, impact);
     if (o.push) m.shove(o.dir, o.push);
     if (o.finish) m.shut();
     else if (!killed && m.strainBy(strainOf({ stagger: o.stagger ?? 0.2, mult: o.staggerMult, crit: o.crit, poise: m.poise, kind: o.kind ?? 'blast', elite: m.def.elite || !!m.def.rareOf, boss: m.def.boss }))) this.opened(m);
@@ -763,6 +766,12 @@ export class Mobs implements System, MobHost {
   private killed(m: Mob): void {
     const g = this.game;
     const d = m.def;
+    if (d.boss || d.elite || d.rareOf) {
+      for (const other of this.list) {
+        if (!other.dead && other.aggro && other.camp === m.camp && other.wpos.distanceToSquared(m.wpos) < 24*24)
+          other.body.signal?.('panic', 1.35);
+      }
+    }
     if (m.aggro) {
       m.aggro = false;
       if (this.boss === m) this.boss = null;

@@ -2,6 +2,7 @@
 // brain's intentions (types.ts) into movement, telegraphed attacks and hurt.
 import * as THREE from 'three';
 import { bus } from '../../core/events';
+import type { Impact } from '../../chars/impact';
 import { Rng } from '../../core/noise';
 import type { Physics } from '../../physics/physics';
 import type { EnemyDef } from '../defs';
@@ -360,6 +361,7 @@ export class Mob implements MobView {
   setState(s: string): void {
     if (s !== this.state) {
       this.state = s;
+      if (s === 'notice' && this.mem.spot) this.body.signal?.('shout', .62);
       this.stateTime = 0;
     }
   }
@@ -643,7 +645,7 @@ export class Mob implements MobView {
    * Take damage from the player. `shove` is the resolved stagger; `dir` the
    * world direction the blow travels. Returns true if this killed it.
    */
-  takeHit(amount: number, shove: { amount: number; flinch: boolean; knockdown: boolean; seconds: number }, dir: THREE.Vector3): boolean {
+  takeHit(amount: number, shove: { amount: number; flinch: boolean; knockdown: boolean; seconds: number }, dir: THREE.Vector3, impact?: Impact): boolean {
     if (this.dead || this.invulnerable) return false;
     if (this.frame) {
       // the blow travels in the world; the body moves in its frame
@@ -655,7 +657,7 @@ export class Mob implements MobView {
     this.hitAt = this.time;
     this.mendAt = this.time + MEND_AFTER;
     const from = cameFrom(this.yaw, dir.x, dir.z);
-    this.body.flinch(Math.max(0.2, shove.amount), from);
+    this.body.flinch(Math.max(0.2, shove.amount), from, impact);
     if (this.hp <= 0) {
       this.hp = 0;
       this.dead = true;
@@ -663,7 +665,7 @@ export class Mob implements MobView {
       this.staggerT = 0;
       this.openT = 0;
       // fall away from the blow; with no weight in it, straight down
-      this.body.die(from, shove.amount < 0.05);
+      this.body.die(from, shove.amount < 0.05, impact?.site === 'head');
       this.body.aim(0, 0);
       this.push.set(dir.x, 0, dir.z).multiplyScalar(this.flying ? 2 : 3.2);
       return true;
@@ -699,6 +701,7 @@ export class Mob implements MobView {
    */
   private lie(dt: number): void {
     if (this.frame || this.def.rig === 'serpent') return;
+    this.body.surface?.update(this.pos, this.host.physics, this.deadT, dt);
     // sounded as the body slides to rest, then left alone
     if (this.deadT < 1.4 && this.deadT - this.leanAt > 0.2) {
       this.leanAt = this.deadT;
@@ -759,7 +762,7 @@ export class Mob implements MobView {
         if (gy > -Infinity && this.pos.y > gy) this.pos.y = Math.max(gy, this.pos.y - (4 + this.deadT * 14) * dt);
       }
       // (one killed in the air comes down, and one that slides on a slope stays on it)
-      if (!this.frame && !this.flying && this.deadT < 1.5) {
+      if (!this.frame && !this.flying && (this.deadT < 1.5 || this.body.surface?.falling)) {
         const gy = host.physics.groundY(this.pos.x, this.pos.y + 0.6, this.pos.z, 30);
         if (gy > -Infinity) this.settle(gy, dt);
       }
@@ -913,7 +916,7 @@ export class Mob implements MobView {
     }
     // Plant feet and anchor the eruption ridge against this frame's root.
     this.sync();
-    this.body.update(dt);
+    this.body.update(dt, this.dist, this.aggro && !this.los && !this.busy);
   }
 
   /** Seconds until the attack under way does its harm (Infinity if none, negative once it has). */
@@ -1159,6 +1162,7 @@ export class Mob implements MobView {
             this.shots++;
             this.shotT += a.interval;
             this.fireShot(a);
+            if (this.shots === a.shots) this.body.signal?.('reload', a.recover);
           }
           if (this.shots >= a.shots) done(a.windup + (a.shots - 1) * a.interval + a.recover);
         }
