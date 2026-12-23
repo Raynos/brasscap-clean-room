@@ -14,5 +14,6 @@ export default {
   root,
   cacheDir: `${root}node_modules/.vite-nohmr${port === 5199 ? '' : `-${port}`}`,
   server: { host: '127.0.0.1', port, strictPort: true, hmr: false, watch: null },
+  optimizeDeps: { exclude: ['three'] }, // (one copy of three: vite.config.ts)
   build: { target: 'es2022' },
 };

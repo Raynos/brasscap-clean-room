@@ -26,6 +26,9 @@ export default defineConfig({
     },
   }],
   server: { host: true, port: 5173 },
+  // Served as it is, so that three, three/webgpu, three/tsl and the addons share one core. Packed ahead by the
+  // dev server there were two, no shader could be built, and the game was black behind its screens.
+  optimizeDeps: { exclude: ['three'] },
   build: { target: 'es2022', chunkSizeWarningLimit: 4000 },
   // how long a test may hang, not how fast it must be: whole-world tests take
   // minutes when many builds share one machine
