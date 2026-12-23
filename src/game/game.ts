@@ -4,13 +4,15 @@ import { bus } from '../core/events';
 import { input } from '../input';
 import { Physics } from '../physics/physics';
 import { newGfx, type BaseGfx } from '../base/gfx';
+import { SUN_DIR } from '../render/atmosphere';
 import { lights } from '../render/lit';
 import { Hud } from '../ui/hud';
 import { LoadProgress } from './front-logic';
 import { openFrontDoor } from './front';
 import { APRON, ZONE } from '../world/layout';
 import { poi } from '../world/pois';
-import { Terrain, createFarGround } from '../world/terrain';
+import { createFarland } from '../world/farland';
+import { Terrain } from '../world/terrain';
 import { buildWorld, type World } from '../world/world';
 import { AudioBridge } from './audiobridge';
 import { CameraRig } from './camera';
@@ -46,6 +48,7 @@ import { Rpg } from './rpg/rpg';
 import { PlayerState, defaultStorage, newGame, nukeLegacySaves, readSave } from './rules';
 import { brasscapStamp } from '../physics/stamp';
 import { Unstuck } from './unstuck';
+import { lookFor } from '../chars/looks';
 import { drifterOf } from '../story/drifters';
 import { Story } from '../story/story';
 
@@ -152,7 +155,7 @@ export class Game {
     });
     load.done('terrain');
     g.gfx.scene.add(g.terrain.group);
-    g.gfx.scene.add(await createFarGround(-APRON, ZONE + APRON));
+    g.gfx.scene.add(await createFarland());
     physics.setTerrain(g.terrain.chunks);
     load.set('world', 0);
     show();
@@ -191,6 +194,8 @@ export class Game {
       found.set(key, low);
       return low;
     };
+    // and whether a house or a rock close by has taken the sun from a figure (it lays a softer shade then)
+    (g.gfx as { sunBlocked?: (p: THREE.Vector3) => boolean }).sunBlocked = (p) => !!physics.raycast(from.copy(p).addScaledVector(SUN_DIR, 0.8), SUN_DIR, 40);
     g.gfx.scene.add(g.world.group);
     g.gfx.shadows.farDirty = true;
 
@@ -198,7 +203,10 @@ export class Game {
     const saved = q.has('new') ? null : readSave(defaultStorage(), undefined, g.worldStamp);
     // which of the three drifters: from the save, or as just chosen on the siding (front.ts)
     const pick = q.get('drifter') ?? saved?.data?.flags.drifter;
-    g.player = new Player(physics, g.gfx.scene, pick == null ? undefined : drifterOf(pick).look);
+    const look = pick == null ? undefined : drifterOf(pick).look;
+    // `?courier`: the first drifter in the body of V3 (docs/v3/build/people.md)
+    const body = q.has('courier') && !Number(pick ?? 0) ? await (await import('../chars/folk/folk')).makeFolk('drifter-h', { tier: g.gfx.tier.name, look: look ?? lookFor('drifter') }) : undefined;
+    g.player = new Player(physics, g.gfx.scene, look, body);
     g.cam = new CameraRig(g.gfx.camera, physics);
     g.cam.plants = new PlantLens(g.world.group, g.world.dresser);
     // what the director judges a picture by: everything built (plants fade of themselves, lens.ts)
@@ -448,6 +456,7 @@ export class Game {
     const partner = this.rpg.talkPartner;
     (this.gfx as { portrait?: THREE.Vector3 | null }).portrait = partner ? this.face.copy(partner.pos).setY(partner.pos.y + 1.6) : null;
     this.terrain.cull(this.gfx.camera.position);
+    this.player.human.update?.(dt, this.gfx.camera);
     this.gfx.render(dt, this.time + this.drift);
     input.endFrame();
     this.ms = this.ms * 0.95 + (performance.now() - t0) * 0.05;

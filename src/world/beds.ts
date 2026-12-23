@@ -33,7 +33,7 @@ export const BEDS: Bed[] = [
   { y: 84, run: 1.4, lip: -1.0, c: 0x663b2d },
   { y: 90, run: HARD, lip: 0.7, c: 0x7e482f },
   // the pale bed under the bench
-  { y: 109, run: 0.5, lip: -0.6, c: 0xa57c5c },
+  { y: 109, run: 0.5, lip: -0.6, c: 0x8a5a40 },
   { y: 112, run: HARD, lip: 1.1, c: 0x824a33 },
   { y: 123, run: 0.95, lip: -0.7, c: 0x6d4130 },
   { y: 131, run: HARD, lip: 0.9, c: 0x864e37 },
@@ -46,8 +46,9 @@ export const BEDS: Bed[] = [
   { y: 240.5, run: HARD, lip: 1.5, c: 0x966045 },
   { y: 249, run: 0.8, lip: 0, c: 0x7c4b38 },
   { y: 262, run: HARD, lip: 0.7, c: 0x84492f },
-  // one thin pale bed on a ledge: the line that ties every butte and needle to the next
-  { y: 285, run: 1.3, lip: 0.2, c: 0xbd9470 },
+  // one thin pale bed on a ledge: the broken line that ties every butte and needle to the next
+  // (its white is painted by the rock's material in lenses, `SEAMS`: here is the sandstone between them)
+  { y: 285, run: 1.3, lip: 0.2, c: 0x96603f },
   { y: 288.5, run: HARD, lip: 0.9, c: 0x8a5038 },
   { y: 311, run: 1.6, lip: -1.1, c: 0x6d4030 },
   { y: 315, run: HARD, lip: 1.0, c: 0x8f563e },
@@ -63,6 +64,12 @@ export const BEDS: Bed[] = [
   { y: 444, run: HARD, lip: 0.9, c: 0x8b5037 },
   { y: 470, run: 1.4, lip: -0.9, c: 0x6a3c2e },
   { y: 474, run: HARD, lip: 1.0, c: 0x8f543d },
+];
+
+/** The pale beds: middle and greatest thickness, metres. They swell and pinch out along a wall, so none is a stripe. */
+export const SEAMS = [
+  { y: 286.8, t: 4.6 },
+  { y: 110.5, t: 3.6 },
 ];
 
 /** Top of the table. */

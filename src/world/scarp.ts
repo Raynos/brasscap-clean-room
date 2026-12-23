@@ -9,6 +9,10 @@
 //    of those into small ones (a column, 4 to 9 m). A cell takes the wall's
 //    line at its own middle, as a plane, turned a little and set forward or
 //    back. Where two cells meet the face steps: that is the joint.
+//  - each storey of a buttress is a prow: two broad flat faces that meet at an
+//    upright edge (or, one in three, lean in to a notch), turned well to either
+//    side. The low light comes along these walls, so one face of a prow takes it
+//    and the other does not: that is what a wall is seen by from a mile off.
 //  - `profile` lays the beds (beds.ts) down the wall: each soft bed a ledge,
 //    wide in one buttress and pinched out in the next, so none is a shelf
 //    running all along the cliff.
@@ -51,6 +55,8 @@ interface Big {
   gz: number;
   /** Set forward (+) or back, by storey. */
   off: Float32Array;
+  /** Its prow, by storey: where along it the edge stands, how fast each side falls away from it, how it leans. */
+  prow: Float32Array;
   /** Width of the ledge at each soft bed, 1 the table's own. */
   ledge: Float32Array;
   /** An alcove in each thick hard bed: depth (0: none), how far along, half width, height. */
@@ -76,6 +82,8 @@ const NC = COURSES.length;
 const NB = BEDS.length;
 /** The storeys a buttress may change at: it seldom runs the whole height of a wall. */
 const STOREY = BEDS.map((b) => (b.y < 109 ? 0 : b.y < 170 ? 1 : b.y < 249 ? 2 : b.y < 311 ? 3 : b.y < 372 ? 4 : b.y < 436 ? 5 : 6));
+/** The middle of each storey. */
+const STOREY_MID = [55, 140, 210, 280, 342, 404, 474, 500];
 
 const bigs = new Map<number, Big>();
 const smalls = new Map<number, Small>();
@@ -140,9 +148,9 @@ function bigAt(f: Field, x: number, z: number): Big {
   let gx = f.raw(sx + e, sz) - f.raw(sx - e, sz);
   let gz = f.raw(sx, sz + e) - f.raw(sx, sz - e);
   const l = Math.hypot(gx, gz) || 1;
-  // turned one way or the other, never square to the wall: a face that takes the sun beside one that does not
+  // (turned a little: the prow below is what turns its faces to the light and from it)
   const way = h(id, 1) < 0.5 ? -1 : 1;
-  turn(gx / l, gz / l, way * (0.16 + 0.4 * h(id, 2)));
+  turn(gx / l, gz / l, way * 0.2 * h(id, 2));
   gx = turned.x;
   gz = turned.z;
   const off = new Float32Array(8);
@@ -151,6 +159,16 @@ function bigAt(f: Field, x: number, z: number): Big {
   for (let s = 0; s < 8; s++) {
     const o = f.stand * (0.62 * own + 0.38 * stand(h(id, 10 + s), h(id, 20 + s)));
     off[s] = o > 0 ? o * f.lead : o;
+  }
+  // The storeys of one buttress keep its habit (which side is the broad one), and each its own measure of it.
+  const prow = new Float32Array(8 * 4);
+  const notch = h(id, 330) < 0.3 ? -1 : 1;
+  const skew = (h(id, 331) - 0.5) * 0.44;
+  for (let s = 0; s < 8; s++) {
+    prow[s * 4] = f.j1 * (skew + (h(id, 340 + s) - 0.5) * 0.2);
+    prow[s * 4 + 1] = notch * (0.34 + 0.5 * h(id, 350 + s));
+    prow[s * 4 + 2] = notch * (0.34 + 0.5 * h(id, 360 + s));
+    prow[s * 4 + 3] = (h(id, 370 + s) - 0.6) * 0.12;
   }
   const ledge = new Float32Array(NB);
   const arch = new Float32Array(NB * 4);
@@ -168,7 +186,7 @@ function bigAt(f: Field, x: number, z: number): Big {
   const a = f.raw(sx, sz);
   // a spire is a sheaf of columns, and all but the stoutest have lost their tops
   const drop = f.spire && a > -f.j1 * 0.62 && h(id, 5) < 0.86 && !f.held(sx, sz, f.j1) ? f.spire * (0.07 + 0.42 * h(id, 6) ** 1.4) : 0;
-  c = { id, sx, sz, a, gx, gz, off, ledge, arch, drop };
+  c = { id, sx, sz, a, gx, gz, off, prow, ledge, arch, drop };
   bigs.set(k, c);
   return c;
 }
@@ -182,7 +200,7 @@ function smallAt(f: Field, x: number, z: number): Small {
   const { edge, ox, oz } = near;
   const id = k | 0;
   const big = bigAt(f, sx, sz);
-  turn(big.gx, big.gz, (h(id, 1) - 0.5) * 0.62);
+  turn(big.gx, big.gz, (h(id, 1) - 0.5) * 0.3);
   const off = new Float32Array(NC);
   const lean = new Float32Array(NC);
   const s = clamp(f.j2 / 9, 0.5, 1);
@@ -190,8 +208,8 @@ function smallAt(f: Field, x: number, z: number): Small {
     const r = h(id, 20 + i);
     const hard = isHard(COURSES[i]!.bed);
     // most blocks stand within a metre of their neighbours, some have dropped out and left their socket
-    off[i] = hard ? s * (r < 0.13 ? -2.2 - 1.4 * h(id, 90 + i) : (r - 0.5) * 2.6) : (r - 0.5) * s;
-    lean[i] = hard ? (h(id, 160 + i) - 0.62) * 0.16 : 0;
+    off[i] = hard ? s * (r < 0.1 ? -2.2 - 1.4 * h(id, 90 + i) : (r - 0.5) * 1.7) : (r - 0.5) * s;
+    lean[i] = hard ? (h(id, 160 + i) - 0.6) * 0.1 : 0;
   }
   // (a face is flat, and the wall's line is not: at a bend it may not run on more than a few metres past it)
   const own = f.raw(sx, sz);
@@ -265,6 +283,18 @@ export class Scarp {
     return a;
   }
 
+  /** The two faces of the buttress's storey `st`, about its line: metres out, at a height in the rock. */
+  private prow(st: number, hh: number): number {
+    const { prow } = this.small.big;
+    const f = this.field;
+    const d = this.u - prow[st * 4]!;
+    const k = prow[st * 4 + (d < 0 ? 1 : 2)]!;
+    // (as much out as in, over the width of it; and no deeper than the ground before it will take)
+    const most = 2.2 + f.j1 * 0.17;
+    const p = clamp(k * (f.j1 * 0.24 - Math.abs(d)), -most, most) * Math.min(1, f.stand) + prow[st * 4 + 3]! * (hh - STOREY_MID[st]!);
+    return p > 0 ? p * f.lead : p;
+  }
+
   /** How far the face stands proud of the profile at world height y, in course `ci`. */
   proud(y: number, ci: number): number {
     const c = this.small;
@@ -273,7 +303,8 @@ export class Scarp {
     const b = co.bed;
     const bed = BEDS[b]!;
     const top = bedTop(b);
-    let p = c.big.off[STOREY[b]!]! + c.off[ci]! - this.crack;
+    const st = STOREY[b]!;
+    let p = c.big.off[st]! + c.off[ci]! - this.crack + this.prow(st, hh);
     p += c.lean[ci]! * (hh - co.y);
     const s = Math.min(1, 0.35 + 0.65 * this.field.stand);
     if (isHard(b)) {

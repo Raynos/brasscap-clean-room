@@ -86,8 +86,8 @@ export interface Arena {
 const noop = (): void => {};
 export const DT = 1 / 60;
 
-/** Build one. `physics` and `heightAt`: the built world instead of a bare floor. */
-export async function arena(o: { level?: number; gear?: string[]; physics?: Physics; heightAt?: (x: number, z: number) => number } = {}): Promise<Arena> {
+/** Build one. `physics` and `heightAt`: the built world instead of a bare floor; `floor`: how high the bare one is (the river runs at 8.2, and a horse will not go into it). */
+export async function arena(o: { level?: number; gear?: string[]; floor?: number; physics?: Physics; heightAt?: (x: number, z: number) => number } = {}): Promise<Arena> {
   const el = stubBrowser();
   await RAPIER.init();
   const physics = o.physics ?? (await Physics.create());
@@ -96,7 +96,7 @@ export async function arena(o: { level?: number; gear?: string[]; physics?: Phys
     const pos: number[] = [];
     const idx: number[] = [];
     const N = 25;
-    for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) pos.push((i - N / 2) * 12, 0, (j - N / 2) * 12);
+    for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) pos.push((i - N / 2) * 12, o.floor ?? 0, (j - N / 2) * 12);
     for (let j = 0; j < N; j++)
       for (let i = 0; i < N; i++) {
         const k = j * (N + 1) + i;
@@ -121,7 +121,7 @@ export async function arena(o: { level?: number; gear?: string[]; physics?: Phys
   const g: Any = {
     gfx: { scene, camera },
     physics,
-    terrain: { heightAt: o.heightAt ?? (() => 0) },
+    terrain: { heightAt: o.heightAt ?? (() => o.floor ?? 0) },
     vfx: soft,
     sound: soft,
     hud,
@@ -149,7 +149,7 @@ export async function arena(o: { level?: number; gear?: string[]; physics?: Phys
   g.mobs = new Mobs(g);
   g.mobs.atPost = () => false;
   g.combat = new Combat(g);
-  g.player.teleport(0, 0, 0, 0);
+  g.player.teleport(0, o.floor ?? 0, 0, 0);
   const A: Arena = {
     g,
     game: g,

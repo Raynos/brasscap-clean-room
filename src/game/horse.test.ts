@@ -8,6 +8,8 @@ import {
   isWinded,
   jumpApex,
   jumpRange,
+  leapHeight,
+  leapY,
   pickSide,
   refusesDrop,
   reins,
@@ -267,5 +269,21 @@ describe('the rider', () => {
     expect(riderPost(HORSE.trot, Math.PI / 2)).toBeGreaterThan(0.03);
     expect(riderPost(HORSE.trot, -Math.PI / 2)).toBeCloseTo(0, 3);
     expect(riderPost(HORSE.gallop, 0)).toBeGreaterThan(0.03);
+  });
+});
+
+describe('going over a low thing by herself', () => {
+  it('her arc clears the top by a hand, from its near edge to its far one', () => {
+    for (const [top, y1, on, off] of [
+      [1.1, 0, 0.35, 0.65],
+      [0.8, 0.6, 0.3, 0.8],
+      [0.4, -1, 0.5, 0.55],
+    ] as const) {
+      const l = { x0: 0, y0: 0, z0: 0, x1: 0, y1, z1: 5, top, on, off };
+      const h = leapHeight(l);
+      for (let u = on; u <= off; u += 0.01) expect(leapY(l, h, u)).toBeGreaterThan(top + 0.1);
+      expect(leapY(l, h, 0)).toBe(0);
+      expect(leapY(l, h, 1)).toBeCloseTo(y1);
+    }
   });
 });
