@@ -621,8 +621,9 @@ export class Train implements System {
       const s = Math.sin(dyaw);
       pl.carry(was.pos.x + rx * c + rz * s, pl.pos.y + (was.pos.y - was.ppos.y), was.pos.z - rx * s + rz * c, dyaw);
       this.g.cam.director.carry(dyaw);
-    } else if (this.airborneFrom && pl.mode === 'move') {
-      // (in the air over a car on a bend: round with it, as well as along)
+    } else if (this.airborneFrom && pl.mode === 'move' && this.g.trainFight?.bess) {
+      // Follow the bend over Bess's barrels. On the opening run the
+      // departing car's turn can sweep a jump off the next car's edge.
       const v = this.airborneFrom;
       const dyaw = Math.atan2(Math.sin(v.yaw - v.pyaw), Math.cos(v.yaw - v.pyaw));
       const o = aloft(pl.pos.x - v.ppos.x, pl.pos.z - v.ppos.z, dyaw);
