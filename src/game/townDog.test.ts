@@ -1,6 +1,9 @@
 import * as T from 'three';
 import { expect, it, vi } from 'vitest';
 import { bus } from '../core/events';
+import { B, buildHumanoid } from '../chars/humanoid';
+import { HumanAnim } from '../chars/humanAnim';
+import { lookFor } from '../chars/looks';
 import type { Game } from './game';
 import { Interactions } from './rpg/logic';
 import { TownDog } from './townDog';
@@ -131,4 +134,36 @@ it('ends the stroke if the player walks away', () => {
   pos.z -= 1;
   run(1);
   expect(dog.petting).toBe(false);
+});
+
+it('keeps the hand on the live crown through the step in, sit and wag', () => {
+  const hand = new T.Vector3(),
+    crown = new T.Vector3();
+  let gap = 0;
+  for (const hz of [30, 60]) {
+    const { dog, pos, interact, g } = street();
+    const human = buildHumanoid(lookFor('drifter'), 17);
+    const anim = new HumanAnim(human);
+    g.player.anim.pet.mockImplementation((d) => {
+      anim.pet(d);
+      return d.petting;
+    });
+    // Face the back of the trotting dog from just inside the prompt.
+    pos.copy(dog.pos);
+    pos.x += 1.85;
+    human.root.position.copy(pos);
+    human.root.rotation.y = -Math.PI / 2;
+    dog.update(1 / hz);
+    interact.pick(pos.x, pos.y, pos.z, -1, 0)!.use();
+    for (let i = 0; i < 3.5 * hz; i++) {
+      anim.update(1 / hz);
+      dog.update(1 / hz);
+      if (i / hz < 0.7 || i / hz >= 2.65) continue;
+      human.rig.bones[B.handR]!.localToWorld(hand.set(0.034, -0.065, 0));
+      gap = Math.max(gap, hand.distanceTo(dog.headAt(crown)));
+    }
+    expect(dog.petting).toBe(false);
+  }
+  if (process.env.MOTION) console.log('peak dog crown gap (m)', gap);
+  expect(gap).toBeLessThan(0.04);
 });
