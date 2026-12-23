@@ -230,7 +230,7 @@ export class Lift {
           c.box(s * (HW + 0.22), 0.95, 0, 0.05, 0.05, 2 * HW + 0.5, RED, 0.2);
           for (const t of [-1, 1]) c.box(s * (HW + 0.22), 0.5, t * (HW + 0.22), 0.07, 1.0, 0.07, IRON, 0.3);
         }
-      });
+      }, 4);
       chain.position.set(def.x, sy, def.z);
       g.gfx.scene.add(chain);
       this.chains.push(chain);

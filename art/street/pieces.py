@@ -451,66 +451,6 @@ def barrow(k):
             k.sheet(rows, 'dirt', 0xA0603A, both=False, limit=50)
 
 
-@piece('chopping_block', seed=8)
-def chopping_block(k):
-    """A round of cottonwood with an axe left in it, and what it has split."""
-    n = 14 if k.lod == 0 else 9 if k.lod == 1 else 6
-    rr = [0.27 * (1 + k.r(-0.05, 0.06)) for _ in range(n)]
-    q = k.part('wood', 0x6E5844, 0, (0, 1, 0), 40)
-    ys = [(0, 1.1), (0.08, 1.0), (0.5, 0.98)] if k.lod < 2 else [(0, 1.05), (0.5, 0.98)]
-    for y, s in ys:
-        k.put(q, [(math.cos(i / n * math.tau) * rr[i] * s, y, math.sin(i / n * math.tau) * rr[i] * s) for i in range(n)])
-    for j in range(len(ys) - 1):
-        for i in range(n):
-            m = (i + 1) % n
-            q.f.append(((j * n + i, (j + 1) * n + i, (j + 1) * n + m, j * n + m), False, None, None))
-    t = k.part('wood', 0xB89468, 0, None)
-    if k.lod < 2:
-        for s in (0.98, 0.62, 0.3):
-            k.put(t, [(math.cos(i / n * math.tau) * rr[i] * s, 0.5, math.sin(i / n * math.tau) * rr[i] * s) for i in range(n)])
-        for j in range(2):
-            for i in range(n):
-                m = (i + 1) % n
-                t.f.append(((j * n + i, (j + 1) * n + i, (j + 1) * n + m, j * n + m), False, (0.8, 1.06, 1.06, 0.8), None))
-        t.f.append((tuple(reversed(range(2 * n, 3 * n))), False, None, None))
-        for a in (0.4, 2.2, 3.4, 5.1):
-            k.split((math.cos(a) * 0.26, 0.5, math.sin(a) * 0.26), (-math.cos(a), 0, -math.sin(a)), (0, 1, 0), k.r(0.12, 0.2), 0.008, 0xB89468)
-    else:
-        k.put(t, [(math.cos(i / n * math.tau) * rr[i] * 0.98, 0.5, math.sin(i / n * math.tau) * rr[i] * 0.98) for i in range(n)])
-        t.f.append((tuple(reversed(range(n))), False, None, None))
-    # the axe
-    with k.at(0.03, 0.5, 0.02, ry=0.7, rz=0.42):
-        handle(k, (0.0, 0.05, 0.0), (0.0, 0.72, 0.03), 0.016, 0xA07C4E)
-        k.mesh([(-0.02, -0.0, 0.075), (0.02, -0.0, 0.075), (0.0, -0.05, 0.1), (-0.018, 0.09, 0.05), (0.018, 0.09, 0.05), (-0.022, 0.09, -0.05), (0.022, 0.09, -0.05), (-0.022, 0.0, -0.05), (0.022, 0.0, -0.05), (0.0, -0.05, -0.09)],
-               [(3, 0, 1, 4), (0, 2, 1), (5, 7, 0, 3), (4, 1, 8, 6), (7, 9, 2, 0), (1, 2, 9, 8), (5, 3, 4, 6), (6, 8, 7, 5), (8, 9, 7)], 'iron', 0x6A645E, 0.5, limit=30)
-    if k.lod < 2:
-        for i in range(7 if k.lod == 0 else 4):
-            a = k.r(0, 6.28)
-            billet(k, math.cos(a) * k.r(0.42, 0.7), 0.05, math.sin(a) * k.r(0.42, 0.7), k.r(0.07, 0.1), 0.4, k.r(0, 3.1), k.r(-0.08, 0.08))
-    if k.lod == 0:
-        straws(k, 16, lambda: (k.r(-0.6, 0.6), 0.006, k.r(-0.6, 0.6)), 0.05, 0.03, 0.07, 0xC2A070, 0.009)
-
-
-def billet(k, x, y, z, s, L, ry=0.0, rx=0.0, c=None):
-    """A stick of split firewood about (x, y, z), along its own z: bark on the round side, pale where it split."""
-    c = c or k.rnd.choice([0xB08A5C, 0xA07A50, 0xBC9668])
-    a0 = k.r(0, 6.28)
-    with k.at(x, y, z, ry=ry, rx=rx):
-        pts = []
-        an = [a0, a0 + 1.0, a0 + 2.0, a0 + 3.6] if k.lod == 0 else [a0, a0 + 2.1, a0 + 4.1]
-        m = len(an)
-        for zz in (-L / 2, L / 2):
-            pts += [(math.cos(a) * s * 0.62 * (0.9 if i == m - 1 else 1), math.sin(a) * s * 0.62, zz + (k.r(-0.01, 0.01) if k.lod == 0 else 0)) for i, a in enumerate(an)]
-        f, cols = [], []
-        for i in range(m):
-            j = (i + 1) % m
-            f.append((i, j, m + j, m + i))
-            cols.append(col(0x5E4838) if i < m - 2 else col(c))
-        f += [tuple(range(m))[::-1], tuple(range(m, 2 * m))]
-        cols += [mix(c, 0xD0AE80, 0.5), mix(c, 0xD0AE80, 0.5)]
-        k.mesh(pts, f, 'wood', c, axis=(0, 0, 1), limit=30, cols=cols)
-
-
 @piece('firewood', seed=5)
 def firewood(k):
     """A stack of split wood 1.9 m long against a wall (behind it, at z = -0.24), cut ends out, held by two stakes."""
