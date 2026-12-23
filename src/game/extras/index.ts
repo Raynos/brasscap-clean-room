@@ -12,6 +12,7 @@ import { groundAt } from './common';
 import { Containers } from './containers';
 import { Happenings, happeningDoneFlag } from './happenings';
 import { ExtrasHud } from './hud';
+import { Railway } from './railway';
 import { formatScore, medalFor, type Medal } from './logic';
 
 export interface JournalSet {
@@ -41,6 +42,7 @@ export interface Journal {
 }
 
 export class Extras implements System {
+  readonly railway: Railway;
   readonly hud: ExtrasHud;
   readonly collect: Collect;
   readonly containers: Containers;
@@ -48,6 +50,7 @@ export class Extras implements System {
   readonly activities: Activities;
 
   constructor(private readonly g: Game) {
+    this.railway = new Railway(g);
     this.hud = new ExtrasHud(g.hud.root);
     this.collect = new Collect(g);
     this.containers = new Containers(g);
@@ -59,6 +62,7 @@ export class Extras implements System {
   }
 
   update(dt: number): void {
+    this.railway.update(dt);
     this.collect.update(dt);
     this.containers.update(dt);
     this.happenings.update(dt);
