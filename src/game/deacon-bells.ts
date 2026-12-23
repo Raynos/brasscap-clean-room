@@ -101,7 +101,8 @@ export class DeaconBells implements System {
     const ph = m.mem.phase ?? 1;
     if (m.aggro && ph > this.phase) {
       this.phase = ph;
-      this.start();
+      // (hurt that far with the great bell still to come down, it is that one's turn: deacon-fall.ts)
+      if (ph < 3 || !m.least) this.start();
     }
     if (this.tolling) this.call(m, dt);
     this.tell(this.tolling ? `Shoot the bells silent: ${this.tolling} left` : null);
@@ -120,7 +121,8 @@ export class DeaconBells implements System {
     this.toll = 0;
   }
 
-  private stop(): void {
+  /** All of them, at once. */
+  stop(): void {
     for (const b of this.bells) {
       b.tolling = false;
       this.g.combat.gongs.delete(b);

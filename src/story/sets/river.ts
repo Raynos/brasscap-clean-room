@@ -106,7 +106,7 @@ export class RiverSet extends SceneSet {
     soak(pl.human, 1);
     soak(this.sato.human, 1);
     // on the ground, knees up; the feet of the body are the seat less the height of a hip
-    this.stand(this.bank, [0, -0.76, 0], t < this.cut(1) ? 0.55 : 0.12);
+    this.stand(this.bank, [0, -0.8, 0], t < this.cut(1) ? 0.55 : 0.12);
     feel(pl.human, t < this.cut(2) ? MOODS.hard! : { ...MOODS.sad, browDownL: 0.3, browDownR: 0.3, press: 0.2 }, [t < this.cut(2) ? 0.3 : 0.16, 0.05]);
     const on = this.cut(3);
     this.cab.reach(ease(t, on - 0.1, on + 0.55), 0.05 * ease(t, on + 0.55, on + 0.72));
@@ -145,8 +145,9 @@ export class RiverSet extends SceneSet {
     const up = ease(t, this.cut(2) - 0.35, this.cut(2) + 0.1); // the head comes up to say it
     setPose(h, {
       hips: [0, 0, 0], spine: [0.24 - 0.12 * up + breath * 0.03, 0, 0], chest: [0.2 - 0.12 * up + breath * 0.05, 0.05, 0], neck: [-0.05 - 0.12 * up, 0, 0], head: [0.2 - 0.44 * up, 0.1, 0.03],
-      thighL: [-1.95, 0, 0.16], shinL: [2.0, 0, 0], footL: [-0.1, 0, 0], thighR: [-1.75, 0, -0.2], shinR: [1.9, 0, 0], footR: [-0.1, 0, 0],
-      armL: [-1.0, 0, 0.18], foreL: [-0.35, 0, -0.4], armR: [-0.95, 0, -0.18], foreR: [-0.4, 0, 0.4],
+      // (the hips are 0.18 off the ground: the knees come up to half a metre, and both soles are flat on it)
+      thighL: [-2.35, 0, 0.16], shinL: [1.96, 0, 0], footL: [0.39, 0, 0], thighR: [-2.2, 0, -0.2], shinR: [1.56, 0, 0], footR: [0.64, 0, 0],
+      armL: [-1.42, 0, 0.18], foreL: [-0.27, 0, -0.4], armR: [-1.36, 0, -0.18], foreR: [-0.32, 0, 0.4],
       tailL: [0.5, 0, 0.5], tailR: [0.5, 0, -0.5], tailL2: [0.2, 0, 0], tailR2: [0.2, 0, 0],
     });
   }
@@ -155,7 +156,9 @@ export class RiverSet extends SceneSet {
   private wring(): void {
     const h = this.sato.human;
     const k = Math.sin(this.t * 2.3) * 0.03;
-    setPose(h, { spine: [0.1, 0, 0], chest: [0.12, 0, 0], head: [0.3, 0.12, 0] });
+    // (the hands know what they are doing: he looks at the one on the ground)
+    setPose(h, { spine: [0.08, 0, 0], chest: [0.1, -0.06, 0], neck: [0.1, -0.08, 0], head: [0.2, -0.16, 0.03] });
+    feel(h, MOODS.warm!, [-0.1, -0.22]);
     handTo(h, 'R', fromChest(h, -0.07, -0.06 + k, 0.34, _v), _w.set(-0.7, -0.7, 0));
     handTo(h, 'L', fromChest(h, 0.06, -0.1 - k, 0.32, _v), _w.set(0.7, -0.7, 0));
   }

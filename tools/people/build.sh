@@ -5,6 +5,7 @@
 #     fit    bend the free heads to the painted person (needs WORK/<name>-target.npz: see fetch.sh)
 #     paint  lay the painted sheet over them
 #     pack   put the person together and write public/people/
+#     see    draw what was packed, without a browser: WORK/tmp/seen-<name>.jpg (and tmp/mouths.jpg: are there teeth on the lips?)
 #   WORK=/some/dir tools/people/build.sh gang tin-hand      a whole gang (gangs/<name>.json, docs/v3/build/people-parts.md)
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -36,6 +37,7 @@ for h in "${heads[@]}"; do
   case "$step" in
     fit) [ "$h" = F ] || { "$PY" "$HERE/fit.py" "$WORK/$h.npz" "$WORK/$TARGET-target.npz" "$WORK/$h-$PERSON.npz" 2>"$LOG"; "$PY" "$HERE/outline.py" "$HERE/$PERSON.json" "$WORK/$h-$PERSON.npz"; } ;;
     paint) [ "$h" = F ] || "$PY" "$HERE/paint.py" "$HERE/$PERSON.json" "$SHEET" "$WORK/$h-$PERSON.npz" "$WORK/out/$h-$PERSON" 2>"$LOG" ;;
+    see) "$PY" "$HERE/seen.py" "$PERSON"; "$PY" "$HERE/mouth.py" "$PERSON" ;;
     pack) "$PY" "$HERE/person.py" "$HERE/$PERSON.json" "$h" "$WORK" "$HERE/../../public/people" 2>"$LOG"
       id="$PERSON-$(echo "$h" | tr A-Z a-z)"
       node "$HERE/squeeze.mjs" "$WORK/out" "$HERE/../../public/people" "$id"

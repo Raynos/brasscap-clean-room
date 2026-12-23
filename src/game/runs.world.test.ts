@@ -178,7 +178,9 @@ describe.skipIf(!hasBake())('straight runs from every post, in the world as buil
       expect(s.drop, say(s)).toBeGreaterThan(GUARD.drop);
     }
     // (2500 until 2026-12-23, for the same reason: 2466 with the rims closed, 2496 without the new guards)
-    expect(r.metres).toBeGreaterThan(2440);
+    // (2440 till the twelfth, 2430 now. Compared run by run: from the Needles at 322 she no longer goes over the rim, 27 m
+    // down; from Candlewick at 322 and Underhalt at 97 she meets something solid sooner. The other 77 are the same.)
+    expect(r.metres).toBeGreaterThan(2420);
   }, 900_000);
 
   describe('on the mare', () => {

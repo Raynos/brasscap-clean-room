@@ -711,6 +711,12 @@ const riderFight: Fight = (m) => {
 /** Lou on his feet: seconds before he whistles, and how fast he backs off. */
 const WHISTLES = 6;
 const ON_FOOT = 4.4;
+/** He circles further off than a rope goes: when it is time for the loop he rides in for it. */
+function closeIn(m: MobView): boolean {
+  if (m.state !== 'gallop' || m.time < (m.mem.ropeAt ?? Infinity) || m.dist < 15 || m.dist >= 30 || m.blocked || m.player.mounted || m.staggered) return false;
+  orbit(m, 11, m.def.speed, false);
+  return true;
+}
 const LOU_THROWN = ['57.01', '57.02'];
 
 /**
@@ -769,17 +775,27 @@ const louFight: Fight = (m, dt) => {
       return;
     }
   }
-  // (he circles further off than a rope goes: when it is time for the loop he rides in for it)
-  if (m.state === 'gallop' && m.time >= mem.ropeAt && m.dist >= 15 && m.dist < 30 && !m.blocked && !m.player.mounted && !m.staggered) {
-    orbit(m, 11, m.def.speed, false);
-    return;
-  }
+  if (closeIn(m)) return;
   // (the loop is off, and they are getting up: round he comes)
   if (m.attackEnded && m.lastAttack === 'rope') {
     // (from where he is: he has room enough, and a wide swing would lose them)
     mem.chargeAt = m.time + rand(m, 9, 14);
     mem.pt = 0.3;
     m.setState('peel');
+  }
+  riderFight(m, dt);
+};
+
+/** The rider Lou calls in (`mem.hand`, see lou.ts): any rider, with a rope of his own. */
+const handFight: Fight = (m, dt) => {
+  const mem = m.mem;
+  if (mem.hand === 1) {
+    mem.ropeAt ??= m.time + rand(m, 2, 4);
+    if (m.state === 'gallop' && m.time >= mem.ropeAt && ready(m) && m.los && m.dist > 5 && m.dist < 17 && !m.player.mounted && fire(m, { ...loop })) {
+      mem.ropeAt = m.time + rand(m, 8, 11);
+      return;
+    }
+    if (closeIn(m)) return;
   }
   riderFight(m, dt);
 };
@@ -1120,7 +1136,7 @@ function specFor(d: EnemyDef): Spec {
     case 'thrower':
       return { fight: throwerFight, start: 'hold', idle: 'wander', barks: spotLines(d) };
     case 'rider':
-      return { fight: d.id === 'elite_lariat_lou' ? louFight : riderFight, start: 'gallop', idle: 'wander', barks: spotLines(d) };
+      return { fight: d.id === 'elite_lariat_lou' ? louFight : handFight, start: 'gallop', idle: 'wander', barks: spotLines(d) };
     case 'beast':
       return d.look === 'cougar'
         ? { fight: cougarFight, start: 'stalk', idle: 'wander', barks: ['*hiss*', '*low growl*'] }
@@ -1177,6 +1193,12 @@ const deaconFight: Fight = (m) => {
     }
     mem.bellAt = m.time + 1.5;
   });
+  // (at the bottom of the well he waits till whoever comes after him has their feet on the stones: deacon-fall.ts)
+  if (mem.below === 1 && mem.met !== 1) {
+    m.facePlayer();
+    mem.bellAt = m.time + 5;
+    return;
+  }
   mem.bellAt ??= m.time + 6;
   mem.sermon ??= m.time + rand(m, 8, 12);
   if (m.time >= mem.sermon) {
@@ -1189,7 +1211,9 @@ const deaconFight: Fight = (m) => {
     // the toll rippling out from where he stands
     mem.bellAt = m.time + (ph >= 3 ? 8 : 12);
     say(m, ['*BONG*'], 1, 0);
-    for (let k = 1; k <= 3; k++) {
+    // (down the well it is the bell in the pool that answers him: a ring round the water, with room between)
+    if (mem.below === 1) ring(m, mem.poolX!, mem.poolZ!, 4.3, 5, { kind: 'bell', radius: 1.5, delay: 1.5, mult: 0.9, knockback: 3 });
+    else for (let k = 1; k <= 3; k++) {
       ring(m, m.x, m.z, 4 * k, 4 + 3 * k, { kind: 'bell', radius: 1.7, delay: 1.0 + 0.55 * k, mult: 0.9, knockback: 3 });
     }
   }
@@ -1202,7 +1226,10 @@ const deaconFight: Fight = (m) => {
     if (fire(m, a)) return;
   }
   if (pistolWhip(m)) return;
-  holdRange(m, 9, 18, m.def.speed, m.def.speed * 0.5);
+  if (mem.below === 1) holdRange(m, 3.5, 8, m.def.speed * 0.7, m.def.speed * 0.35);
+  // (he keeps to his church: backing off as a gunman does, he went out at the door and round the walls, and half the fight was looking for him)
+  else if (Math.abs(m.x - m.homeX + 2.8) > 6.4 || Math.abs(m.z - m.homeZ) > 3.3) m.moveTo(m.homeX - 2.8, m.homeZ, m.def.speed);
+  else holdRange(m, 5, 13, m.def.speed, m.def.speed * 0.5);
 };
 
 const BESS_LINES = ['8.10', '8.11', '8.12'];

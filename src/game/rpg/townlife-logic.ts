@@ -78,6 +78,20 @@ const ROUNDS: Record<string, Stop[]> = {
     [209.6, 103.2, E, 'idle', 'looking up the lane', 6, 9],
     [210.8, 109.6, S, 'interact', 'checking the tack', 7, 10],
   ],
+  // Walt coils a lariat, then carries feed across his yard and back
+  kessler: [
+    [443.6, 250.2, W, 'idle', 'at his own rail', 12, 18],
+    [436.4, 253.4, N, 'work', 'stacking crates', 7, 10],
+    [441.0, 244.0, W, 'idle', 'counting his horses', 9, 13],
+    [446.8, 246.4, S, 'work', 'stacking crates', 6, 9],
+  ],
+  // Sam sweeps the platform, then shifts freight along it (whichever way it runs clear: rpg/npcs.ts tries each stop)
+  sam: [
+    [0, 0, W, 'idle', 'sweeping the platform', 12, 18],
+    [3.6, -3.6, N, 'work', 'stacking crates', 7, 10],
+    [-3.6, 3.6, S, 'idle', 'listening for the whistle', 8, 12],
+    [3.2, 3.2, E, 'work', 'stacking crates', 7, 10],
+  ],
 };
 
 const dist = (a: P, b: P) => Math.hypot(a.x - b.x, a.z - b.z);

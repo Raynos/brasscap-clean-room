@@ -15,7 +15,7 @@ import { hand } from '../render/lit';
 import { RIVER_Y } from '../world/layout';
 import { SEAMS } from '../world/beds';
 import { strataTexture } from '../world/terrain';
-import { N, air, fall, fogAmount, horizon, srgb, veiledNormal } from './air';
+import { N, air, fall, fogAmount, horizon, overGround, srgb, veiledNormal } from './air';
 import { cloudTexture, detailTexture } from './detail';
 import { boreAt, fromMouth, rockAtt, rockSn, roofed, skyVis } from './light';
 import { hewn, lodeGlow, lodeRock } from './lode';
@@ -317,17 +317,19 @@ function litNodes(m: any, opts: any, u: any): void {
 }
 
 /**
- * The rock's look, for the owner to choose (docs/v3/build/choices/world): `?rock=calm`, whole walls of one red with the
- * marks held down; `?rock=rich`, more between block and block, and here and there a bed of ochre between two of mauve
- * (docs/v3/art/packs/b03-horizon.jpg). `tone`: how far apart the blocks are; `mark`: leaves, lips and stains; `hue`: some
+ * The rock's look. The owner chose `rich` (docs/v3/build/choices/world/rock-rich-phone.jpg): more between block and
+ * block, and here and there a bed of ochre between two of mauve (docs/v3/art/packs/b03-horizon.jpg). `?rock=calm`, whole
+ * walls of one red with the marks held down, and `?rock=plain` are still there to look at. `tone`: how far apart the blocks are; `mark`: leaves, lips and stains; `hue`: some
  * blocks to ochre, some to plum; `bands`: the mauve and ochre beds; `even`: all toward one red.
  */
 const ROCK_LOOKS = {
-  now: { tone: 1, mark: 1, hue: 0, bands: 0, even: 0 },
+  plain: { tone: 1, mark: 1, hue: 0, bands: 0, even: 0 },
   calm: { tone: 0.5, mark: 0.45, hue: 0, bands: 0, even: 0.4 },
   rich: { tone: 1.35, mark: 1.1, hue: 0.75, bands: 0.62, even: 0 },
 };
-const LOOK = ROCK_LOOKS[(typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('rock')) as 'now'] ?? ROCK_LOOKS.now;
+const LOOK = ROCK_LOOKS[(typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('rock')) as 'rich'] ?? ROCK_LOOKS.rich;
+/** How strong the bands are: the far mesas (farmat.ts) wear the same. */
+export const ROCK_BANDS = LOOK.bands;
 
 /** A die thrown for two whole numbers, 0 to 1; `k`: which throw. */
 const die = (a: any, b: any, k: number) => fract(sin(a.mul(12.9898).add(b.mul(78.233)).add(k * 37.719)).mul(43758.5453));
@@ -414,14 +416,16 @@ export function terrainNode(): THREE.Material {
     rock.assign(mix(rock, srgb(208, 150, 92), max(capBed, step(6.5, vMat).mul(0.92))));
     // each block weathers to a tone of its own (baked with it), and broad stains lie over many
     if (LOOK.even) rock.assign(mix(rock, srgb(166, 84, 56).mul(dot(rock, vec3(0.3, 0.6, 0.1)).div(0.172)), LOOK.even));
+    // (behind a street or an arena people stand before the rock: there its lowest six metres are held calm)
+    const loud = LOOK.bands || LOOK.hue ? smoothstep(5, 9, overGround(wp, n)).mul(0.75).add(0.25).toVar() : float(1);
     if (LOOK.bands) {
       // three beds together, mauve, ochre, mauve, that rise and dip and are broken at each joint; then plain red again
       const bed = fract(yy.add(sin(along.div(23)).mul(1.3)).add(N(vec2(along.div(210), 0.43)).g.sub(0.5).mul(9)).add(vTone.sub(0.5).mul(1.1)).div(47));
       const mauve = smoothstep(0.3, 0.306, bed).mul(fall(0.5, 0.506, bed));
       const ochre = smoothstep(0.36, 0.366, bed).mul(fall(0.43, 0.436, bed));
-      rock.assign(mix(rock, mix(srgb(132, 82, 86), srgb(190, 118, 62), ochre), mauve.mul(LOOK.bands).mul(step(vMat, 1.5))));
+      rock.assign(mix(rock, mix(srgb(132, 82, 86), srgb(190, 118, 62), ochre), mauve.mul(LOOK.bands).mul(loud).mul(step(vMat, 1.5))));
     }
-    if (LOOK.hue) rock.mulAssign(mix(vec3(1), mix(vec3(1.14, 1.12, 0.84), vec3(0.84, 0.74, 1.12), smoothstep(0.2, 0.8, vTone)), LOOK.hue));
+    if (LOOK.hue) rock.mulAssign(mix(vec3(1), mix(vec3(1.14, 1.12, 0.84), vec3(0.84, 0.74, 1.12), smoothstep(0.2, 0.8, vTone)), loud.mul(LOOK.hue)));
     rock.mulAssign(vTone.sub(0.5).mul(0.3 * LOOK.tone).add(1));
     rock.mulAssign(float(1).sub(smoothstep(0.56, 0.78, nFace).mul(0.2 * LOOK.mark)));
     rock.mulAssign(nFine.mul(0.28).add(0.86));
@@ -648,10 +652,9 @@ export function terrainNode(): THREE.Material {
         const wall = mix(rock.mul(vec3(0.8, 0.7, 0.7)), vec3(0.4, 0.46, 0.92).mul(dot(rock, vec3(0.3, 0.5, 0.2))).mul(vTone.mul(0.7).add(0.65)), bore);
         const bed = mix(srgb(78, 63, 62), srgb(50, 56, 84), bore).mul(nGrain.mul(0.3).add(0.8));
         alb.assign(mix(alb, mix(wall, bed, flatness), under));
-        // The cut through Underhalt shares a wall with the cavern. Its
-        // mixed faces span x 293..353, z 469..482. Carry the same joints
-        // right across the cut and lose them gradually along the track.
-        worked.assign(fall(32, 48, abs(wp.x.sub(323))).mul(smoothstep(455, 467, wp.z)));
+        // The bore and Underhalt share a wall, and it is one rock: the same blocks (density.ts `hewnBlock`), joints
+        // and colour from the mouth to the cavern and on, whichever of the two each triangle was given to.
+        worked.assign(bore.mul(under));
       })
       .ElseIf(vMat.greaterThan(2.5).and(vMat.lessThan(3.5)), () => {
         worked.assign(1);
@@ -666,10 +669,11 @@ export function terrainNode(): THREE.Material {
     If(worked.greaterThan(0), () => {
       const cold = boreAt(vMat, wp);
       const grey = dot(rock, vec3(0.3, 0.5, 0.2));
-      const mrock = mix(mix(rock, vec3(grey), 0.5).mul(vec3(0.6, 0.54, 0.52)), vec3(0.36, 0.33, 1.0).mul(grey).mul(vTone.mul(0.6).add(0.7)), cold);
+      const mrock = mix(mix(rock, vec3(grey), 0.5).mul(vec3(0.6, 0.54, 0.52)), vec3(0.38, 0.34, 0.94).mul(grey).mul(vTone.mul(1.0).add(0.52)), cold);
       const face = mix(mrock, mix(srgb(84, 68, 66), srgb(66, 60, 82), cold).mul(nGrain.mul(0.35).add(0.75)), flatness);
       // a hewn wall is blocks and the fractures between them (lode.ts); only where no sky is seen
-      const joints = mix(float(1), hewn(vec2(along, wp.y), D), float(1).sub(flatness).mul(float(1).sub(smoothstep(0, 0.3, skyVis))));
+      // (under the cold rock's real planes and clefts the drawn ones are only its grain)
+      const joints = mix(float(1), hewn(vec2(along, wp.y), D), mix(float(1), float(0.42), cold).mul(float(1).sub(flatness)).mul(float(1).sub(smoothstep(0, 0.3, skyVis))));
       alb.assign(mix(alb, face.mul(joints), worked));
     });
     // (after the authored materials, so a mine floor has its rubble too; no wind underground)

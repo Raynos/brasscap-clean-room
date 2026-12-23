@@ -1,0 +1,39 @@
+{
+ "name": "pruitt",
+ "views": { "quarter": [1050, 0, 1610, 520] },
+ "mirror": true,
+ "root": [0.20, 0.175, 0.155],
+ "hairline": 50,
+ "flatten": 0.6,
+ "lines": 0.55,
+ "freckles": 0.75,
+ "tint": [1, 1, 1],
+ "shut": true,
+ "lashes": { "upper": 18, "lower": 5, "length": 4.5 },
+ "hat": "straw",
+ "outfit": "hester",
+ "gloves": "7a5a34",
+ "hair": { "cut": "tied_back", "seed": 7, "size": 1.12, "loose": 9, "grey": 1.0, "curl": 1.3, "full": 1.15 },
+ "bare": 1.24,
+ "shape": { "0": -2.1, "1": 1.2 },
+ "colours": {
+  "hat": "b08a58", "band": "3a2a22", "dress": "4a5678", "print": "b9a884", "linen": "c9b896", "button": "8a8478", "glove": "7a5a34",
+  "boots": "4a3022", "cord": "3a2a1e", "iron": "7a7670"
+ },
+ "look": {
+  "iris": [0.16, 0.24, 0.33],
+  "ring": [0.03, 0.045, 0.07],
+  "hairRoot": [0.15, 0.135, 0.12],
+  "hairTip": [0.30, 0.275, 0.25],
+  "grey": [0.42, 0.39, 0.36],
+  "gloss": 0.45
+ },
+ "rest": { "smileL": 0.10, "smileR": 0.20, "squint": 0.16, "press": 0.08 },
+ "parts": { "tails": false, "skirt": true, "guns": 0 },
+ "tidy": true,
+ "levels": [
+  { "hands": 2200, "wear": 9300 },
+  { "flesh": 3600, "hands": 700, "hair": 2400, "wear": 6400 },
+  { "flesh": 540, "hands": 120, "hair": 330, "wear": 900 }
+ ]
+}

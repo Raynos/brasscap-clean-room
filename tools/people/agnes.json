@@ -1,0 +1,36 @@
+{
+ "name": "agnes",
+ "views": { "quarter": [1090, 90, 1610, 610] },
+ "mirror": true,
+ "shut": true,
+ "root": [0.045, 0.036, 0.032],
+ "hairline": 46,
+ "flatten": 0.65,
+ "lines": 0.45,
+ "tint": [0.95, 0.97, 0.98],
+ "soot": [[-50, -16, 14, 18, 0.5], [44, 34, 12, 9, 0.35]],
+ "lashes": { "upper": 20, "lower": 6, "length": 5.5 },
+ "headgear": "dishcap",
+ "gloves": "2f2723",
+ "outfit": "agnes",
+ "hair": { "cut": "curling", "many": 190, "grey": 0.70, "curl": 2.9, "low": [-26, -58], "start": 62, "seed": 45, "full": 1.45 },
+ "bare": 1.29,
+ "shape": { "0": 0.5, "1": 0.2, "2": 0.1 },
+ "colours": {
+  "hat": "35302e", "band": "2a2523", "shirt": "85502f", "apron": "3a312d", "belt": "33261f", "brass": "b98f4d", "trousers": "38332f",
+  "boots": "33271f", "lace": "6e5238", "glove": "2f2723", "scarf": "96281f", "pouch": "4e3022", "ash": "a7783f", "iron": "6f6a64"
+ },
+ "look": {
+  "iris": [0.075, 0.04, 0.018], "ring": [0.018, 0.012, 0.009],
+  "hairRoot": [0.05, 0.043, 0.04], "hairTip": [0.19, 0.175, 0.165],
+  "grey": [0.50, 0.475, 0.45], "gloss": 0.28
+ },
+ "rest": { "smileL": 0.30, "smileR": 0.16, "browOutR": 0.15, "squint": 0.08 },
+ "parts": { "guns": 0, "skirt": true, "tails": true, "hang": { "bone": 25, "at": [-0.203, 0.835, 0.03] } },
+ "tidy": true,
+ "levels": [
+  { "hands": 2300, "wear": 12800 },
+  { "flesh": 3600, "hands": 700, "hair": 2300, "wear": 6500 },
+  { "flesh": 560, "hands": 110, "hair": 300, "wear": 1050 }
+ ]
+}

@@ -13,8 +13,10 @@ import * as THREE from 'three';
 import type { MeshBuilder } from '../../chars/build';
 import { shade, type Col } from '../../chars/build';
 import { hash1 } from '../../core/noise';
+import type { Hinges } from '../hinges';
 import type { Dresser } from '../dress';
 import { MISSION } from '../mission';
+import { TOWER_BELL } from '../mission-bell';
 import type { KeepOut } from '../scatter';
 import { lanternBody } from '../props/town';
 import { gravePiece } from './graves';
@@ -473,7 +475,6 @@ function church(d: Dresser, y: number): void {
 }
 
 // ====================================================================== the bell tower
-
 function tower(d: Dresser, y: number): void {
   const T = MISSION_TOP.tower;
   const W = T.half * 2;
@@ -513,13 +514,15 @@ function tower(d: Dresser, y: number): void {
         mbox(m, 0, by + 4.85, 0, bw + 0.5, 0.22, bw + 0.5, STONE_L);
         // the bell: headstock, crown, waist, lip, and the low sun on its shoulder
         m.box(0, by + 3.35, 0, bw - 1.2, 0.3, 0.34, TIMBER, 0);
-        m.cyl(0, by + 2.95, by + 3.25, 0, 0.3, 0.2, 8, shade(BRASS, 0.8), 0.5);
-        m.cyl(0, by + 1.85, by + 2.95, 0, 0.72, 0.42, 10, BRASS, 0.5);
-        m.cyl(0, by + 1.3, by + 1.85, 0, 1.0, 0.72, 10, shade(BRASS, 1.1), 0.5);
-        m.cyl(0, by + 1.18, by + 1.3, 0, 1.06, 1.0, 10, shade(BRASS, 0.9), 0.5);
-        m.blob(-0.66, by + 2.2, 0.3, 0.1, 0.34, 0.08, 4, 3, [3.4, 2.4, 0.8], 0);
-        m.blob(-0.9, by + 1.5, 0.36, 0.07, 0.16, 0.06, 4, 2, [3.0, 2.0, 0.6], 0);
-        m.cyl(0, by + 0.9, by + 1.3, 0, 0.09, 0.05, 5, IRON, 0.4);
+        d.hinges.piece(TOWER_BELL, m, true, () => {
+          m.cyl(0, by + 2.95, by + 3.25, 0, 0.3, 0.2, 8, shade(BRASS, 0.8), 0.5);
+          m.cyl(0, by + 1.85, by + 2.95, 0, 0.72, 0.42, 10, BRASS, 0.5);
+          m.cyl(0, by + 1.3, by + 1.85, 0, 1.0, 0.72, 10, shade(BRASS, 1.1), 0.5);
+          m.cyl(0, by + 1.18, by + 1.3, 0, 1.06, 1.0, 10, shade(BRASS, 0.9), 0.5);
+          m.blob(-0.66, by + 2.2, 0.3, 0.1, 0.34, 0.08, 4, 3, [3.4, 2.4, 0.8], 0);
+          m.blob(-0.9, by + 1.5, 0.36, 0.07, 0.16, 0.06, 4, 2, [3.0, 2.0, 0.6], 0);
+          m.cyl(0, by + 0.9, by + 1.3, 0, 0.09, 0.05, 5, IRON, 0.4);
+        });
         // the dome and its cross; a corner of the cornice gone
         m.cyl(0, by + 4.96, by + 6.3, 0, bw / 2 - 0.1, bw / 2 - 0.9, 8, shade(TILE, 0.95), 0);
         m.cyl(0, by + 6.3, by + 7.2, 0, bw / 2 - 0.9, 0.5, 8, TILE, 0);

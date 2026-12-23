@@ -9,7 +9,6 @@
 import * as THREE from 'three';
 import { MOODS } from '../../chars/folk/face';
 import { lookFor } from '../../chars/looks';
-import type { HumanLook } from '../../chars/humanoid';
 import { MISSION, OCULUS, room as rooms } from '../../world/mission';
 import type { Actor } from '../actors';
 import { drifterOf } from '../drifters';
@@ -23,10 +22,11 @@ import { SceneSet } from './set';
 const LIES = { at: [-0.4, 0.1, -0.5], mouth: [0.74, 0.34, 0.58] } as const;
 /** Three on Main Street, looking up; the lens goes by them northward. */
 const STREET = { x: 223.6, z: 98, yaw: Math.PI } as const;
-const THREE_OF_THEM: readonly { who: string; look: () => HumanLook; x: number; z: number; yaw: number; clip: string }[] = [
-  { who: 'tobias', look: () => lookFor('tobias'), x: 0.42, z: 2.1, yaw: Math.PI - 0.3, clip: 'hat_off_heart' },
+const THREE_OF_THEM: readonly { who: string; look: () => ReturnType<typeof lookFor>; x: number; z: number; yaw: number; clip: string }[] = [
+  // (the wire's own man: he set the town's clock by it every noon)
+  { who: 'wicks', look: () => lookFor('wicks'), x: 0.42, z: 2.1, yaw: Math.PI - 0.3, clip: 'hat_off_heart' },
   { who: 'mags', look: () => lookFor('mags'), x: -0.3, z: 3.2, yaw: Math.PI - 0.1, clip: '' },
-  { who: 'old_hand', look: () => ({ skin: 0xb97a50, hair: 0xd8d2c8, beard: true, height: 0.97, shirt: 0x8a7a5c, pants: 0x3a332e, boots: 0x2a1c14, hat: 'bowler', hatCol: 0x4a3a2a, coat: 'vest', coatCol: 0x4a4a3c }), x: -1.15, z: 4.8, yaw: Math.PI + 0.25, clip: 'hat_off_slow' },
+  { who: 'doc', look: () => lookFor('doc'), x: -1.15, z: 4.8, yaw: Math.PI + 0.25, clip: 'hat_off_slow' },
 ];
 /** Ada at the door of her office (the west side of the street: it faces east). */
 const ADA = { x: 218.55, z: 62.1, yaw: Math.PI / 2 } as const;
@@ -88,7 +88,7 @@ export class BellSet extends SceneSet {
     // ---- her porch
     const up = g.physics.groundY(ADA.x, g.terrain.heightAt(ADA.x, ADA.z) + 2, ADA.z, 5);
     const porch = this.space('office', ADA.x, up, ADA.z, ADA.yaw);
-    this.away('larkin', 'tobias', 'mags');
+    this.away('larkin', 'wicks', 'mags', 'doc');
     this.noWalkers();
     // (the Cistern's torches and its cold well light are for walking in it; the picture has one light, from above)
     this.torches = this.worldLamps(new THREE.Vector3(OCULUS.x, c.floorY + 1, OCULUS.z), 12);
@@ -144,11 +144,19 @@ export class BellSet extends SceneSet {
       a.root.visible = s >= -0.2 && t < ada;
       if (clip && s >= 0) {
         if (a.anim.acting?.name !== clip) a.anim.play(clip);
+        a.anim.lookYaw = 0;
         // (as far as the hat on the chest: they look up still, nobody bows)
-        a.anim.scrub(clip, Math.min(i ? 2.55 : 2.31, 0.35 + s * 0.95) / 4);
-      } else feel(a.human, MOODS.plain!, [0, 0.34 - 0.05 * i]);
+        a.anim.scrub(clip, (i ? Math.min(2.55, 1.35 + s * 1.1) : Math.min(2.31, 0.35 + s * 0.95)) / 4);
+      } else {
+        // (at the hat beside her first, and only then up)
+        const after = ease(s, 0.5, 1.4);
+        feel(a.human, MOODS.plain!, [0.25 * (1 - after), 0.3 * after]);
+        a.anim.lookYaw = 0.5 * (1 - after);
+        a.anim.lookPitch = 0.7 * after - 0.05;
+        continue;
+      }
       // up, to where it would come from (and against the clip's own bow)
-      a.anim.lookPitch = 0.42 - 0.06 * i + (clip ? 0.75 * ease(s, 1.0, 2.0) : 0);
+      a.anim.lookPitch = 0.42 - 0.06 * i + 0.75 * ease(s, 1.0, 2.0);
     }
     // ---- Ada: waiting for the next, and it does not come
     this.ada.root.visible = t >= ada - 0.2 && t < page;
