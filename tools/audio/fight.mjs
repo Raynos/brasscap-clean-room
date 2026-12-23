@@ -45,8 +45,8 @@ const FIGHTS = {
   },
   // (thrown twice from the saddle; the first time he calls for a rope, and later he whistles his horse back)
   lou: {
-    boss: 'elite_lariat_lou', query: 'new&opening=none&poi=tin_camp_east', step: ['bounty_lariat_lou', 0], way: [[0.95, 5], [0.6, 24], [0.3, 7]], say: ['57.01', '57.03', '57.02'],
-    start: `quest(g, 'bounty_lariat_lou', 0); g.state.save.level = 13; g.player.teleport(305, g.physics.groundY(305, 24, 233, 12) + 0.1, 233, Math.PI / 2);
+    boss: 'elite_lariat_lou', query: 'new&opening=none&lvl=13&gear', step: ['bounty_lariat_lou', 0], way: [[0.95, 5], [0.6, 24], [0.3, 7]], say: ['57.01', '57.03', '57.02'],
+    start: `quest(g, 'bounty_lariat_lou', 0); g.state.save.level = 13; g.state.setFlag('lift_long_drop', 1); g.player.teleport(312, 18, 233, Math.PI / 2);
       for (let i = 0; i < 40 && !g.mobs.list.some((m) => m.def.id === 'elite_lariat_lou'); i++) await new Promise((ok) => setTimeout(ok, 250));`,
   },
 };
