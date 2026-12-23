@@ -48,6 +48,11 @@ const sunLineMap = texture(lineDummy);
 const lineO = uniform(new THREE.Vector2());
 const lineInv = uniform(new THREE.Vector2(1, 1));
 const lineAt = (p: any) => sunLineMap.sample(p.xz.sub(lineO).mul(lineInv)).level(0).rg;
+/** How high a place on a wall stands over the ground before it, metres; far more than any wall where there is no level ground seven metres out. */
+export const overGround = (p: any, n: any) => {
+  const g = lineAt(p.add(vec3(n.x, 0, n.z).div(max(length(n.xz), 0.05)).mul(7))).g;
+  return p.y.sub(g);
+};
 /** Whether the air at a point has the sun in it: 1, or 0 where some mesa stands in the way. */
 export const airLit = (p: any) => smoothstep(-7, 9, p.y.sub(lineAt(p).r));
 
