@@ -65,7 +65,10 @@ export class CarExchange {
     } else {
       const skin = buildBoxcar(stage < 2 ? 0x674737 : 0x244434, 2, roadPanels(stage));
       m.mesh.geometry = skin.mesh.geometry;
-      m.running = skin.running;
+      m.running = (...args) => {
+        skin.brakeWheel!.rotation.y = m.brakeWheel!.rotation.y;
+        skin.running(...args);
+      };
     }
   }
 }

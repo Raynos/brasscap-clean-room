@@ -10,7 +10,7 @@ const phone=format==='phone',width=phone?402:1440,height=phone?874:900
 try{
 await p.send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:phone?3:1,mobile:phone})
 await p.initScript('window.__MEDIA_OPTS={fresh:true,touch:'+phone+'};'+readFileSync('tools/media/init.js','utf8'))
-await p.open('http://127.0.0.1:5315/?media&new&opening=none&train=512&trainv=0&drifter=2&'+(phone?'touch&tier=phone':'tier=desktop'))
+await p.open('http://127.0.0.1:5315/?media&new&opening=none&train='+(shots.includes('wheel')?112:512)+'&trainv=0&drifter=2&'+(phone?'touch&tier=phone':'tier=desktop'))
 for(let attempt=0;attempt<3;attempt++){
   try {
     await p.eval(`new Promise((ok,fail)=>{let n=0; const t=setInterval(()=>{if(window.__bc?.game?.frames>4){clearInterval(t);ok(true)}else if(++n>450){clearInterval(t);fail(document.body.innerText.slice(-500))}},300)})`,150000)
@@ -102,6 +102,19 @@ if(shots.includes('walk')){
   }
 }
 await p.eval("document.getElementById('ui').style.display='none';true")
+if(shots.includes('wheel')){
+  for (const i of [3,5]) for(const a of [0,1.57]){
+    console.log('Brake',i,a,await p.eval(`(()=>{
+      const t=G.train, v=t.vehicles[${i}], wheel=v.model.brakeWheel;
+      const w=(x,y,z)=>t.toWorld(v,wheel.position.clone().add(new __bc.THREE.Vector3(x,y,z)),new __bc.THREE.Vector3());
+      G.titleCam=(_,c)=>{c.position.copy(w(${i===3?0.62:-0.62},.71,${i===3?-.55:.55}));c.lookAt(w(0,-.06,0));c.fov=78;c.updateProjectionMatrix();return w(0,0,0)};
+      wheel.rotation.y=${a};
+      return wheel.grip_r.getWorldPosition(new __bc.THREE.Vector3()).toArray();
+    })()`));
+    await p.eval('advance(5)');
+    writeFileSync('.shots/'+step+'-'+format+'-'+i+'-'+a+'.jpg',await p.shot(width,height,phone?.6:1,90));
+  }
+}
 if(shots.includes('exchange')){
   await p.eval(`(()=>{
     const t=G.train, c=t.vehicles[5], T=__bc.THREE;
@@ -140,7 +153,7 @@ if(shots.includes('exchange')){
     if(!['out','home'].includes(name))writeFileSync('.shots/'+step+'-'+format+'-'+name+'.jpg',await p.shot(width,height,phone?.6:1,90));
   }
 }
-for(const name of shots.filter(n=>n!=='walk'&&n!=='exchange')){
+for(const name of shots.filter(n=>n!=='walk'&&n!=='exchange'&&n!=='wheel')){
 for(const i of name==='outside'?[-1,0,1,2,3,4]:['across','porch','tools'].includes(name)?[4]:[0,1,2,3,4]){
   await p.eval('G.state.setFlag("rail:car",'+i+');view(...'+JSON.stringify(views[name])+');true')
   await p.eval('advance('+(i<=0?10:4)+')',90000)

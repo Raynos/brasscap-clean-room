@@ -137,3 +137,31 @@ it('passes brake load down the train and throws sparks at the rails only while s
   expect(cars[2].model.mesh.rotation.z).toBeCloseTo(0, 5);
   expect(cars[2].model.mesh.position.length()).toBeCloseTo(0, 5);
 });
+
+it('turns the red rim with grip_r even at rest, in the car draw', () => {
+  for (const model of [buildBoxcar(), buildFlatcar()]) {
+    const wheel = model.brakeWheel!, grip = wheel.grip_r;
+    expect(grip.parent).toBe(wheel);
+    expect(model.mesh.getObjectByName('grip_r')).toBe(grip);
+    if (model.kind === 'boxcar') expect(wheel.position.z - 0.261).toBeGreaterThan(model.decks[0].maxZ + 0.035);
+    const pos = model.mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const initial = pos.array.slice();
+    const p = new THREE.Vector3(), tangent = new THREE.Vector3();
+    for (const angle of [0.23, Math.PI / 2, Math.PI, Math.PI * 2]) {
+      wheel.rotation.y = angle;
+      model.running(0, 0);
+      grip.getWorldPosition(p);
+      expect(p.distanceTo(wheel.position)).toBeCloseTo(0.24);
+      tangent.set(0, 1, 0).transformDirection(grip.matrixWorld);
+      expect(tangent.distanceTo(new THREE.Vector3(-Math.sin(angle), 0, -Math.cos(angle)))).toBeLessThan(1e-5);
+      const rim = p.clone().sub(wheel.position).multiplyScalar(0.261 / 0.24).add(wheel.position);
+      let best = Infinity;
+      for (let i = 0; i < pos.count; i++) best = Math.min(best, rim.distanceTo(p.fromBufferAttribute(pos, i)));
+      expect(best).toBeLessThan(1e-5);
+    }
+    expect(pos.array.every((value, i) => Math.abs(value - initial[i]) < 1e-6)).toBe(true);
+    let draws = 0;
+    model.mesh.traverseVisible(o => { if (o instanceof THREE.Mesh) draws++; });
+    expect(draws).toBe(1);
+  }
+});
