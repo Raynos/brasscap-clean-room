@@ -5,6 +5,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { browserUrl, connect } from '../media/cdp.mjs';
 
 const shots = {
+  dialogue: ['dialogue',[.38,2.57,10.83,11.42,11.93,12.37,12.82,13.4]],
   step_careful: ['the-count',[0,.49,.85,1.2,1.83,2.33,2.89,3.46]],
   ada_read: ['the-count',[0,.29,.53,.72,.89,1.19,1.46,1.69]],
   ada_wait: ['the-count',[0,.98,1.39,2.65,3.29,4.31,6.93,10.37]],
@@ -128,6 +129,12 @@ function studio(A,M,build,lit,HumanAnim,models) {
     anim.loose=1;
     anim.seed=i+11;
     clock=0;
+    if(name==='dialogue'){
+      anim.seed=2;
+      anim.say({who:i===2?'larkin':'amos',text:'Eleven days a deputy. Thirty years a cook.',seconds:3});
+      body.root.position.z-=1.72;
+      return;
+    }
     duration=anim.play(name);
     if(!anim.acting)throw Error('No acting track for '+name);
     props(anim.acting.marks);
@@ -179,6 +186,14 @@ function studio(A,M,build,lit,HumanAnim,models) {
         other.update(dt);neighbor.face.update(dt);
       }
       clock+=dt;
+    }
+    if(name==='dialogue'){
+      anim.inDialogue=window.inDialogue;
+      anim.update(0);
+      g.rpg.frameTalk({pos:body.root.position});
+      body.update(0,g.gfx.camera);
+      await M.step(4);
+      return;
     }
     anim.scrub(name,t/duration);
     anim.update(0);
@@ -232,6 +247,12 @@ function studio(A,M,build,lit,HumanAnim,models) {
     ctx.fillText(name.replaceAll('_',' ').toUpperCase()+'    /    SIMULATED    402 × 874    3×',10,29);
     ctx.font='bold 17px system-ui';ctx.fillText('BOARD',10,60);
     times.forEach((t,i)=>ctx.fillText(t.toFixed(2)+' s',(i+1)*166+9,60));
+    if(name==='dialogue'){
+      ctx.fillStyle='#1c1715';ctx.fillRect(0,40,166,38);
+      ctx.font='bold 18px system-ui';ctx.fillStyle='#ffe2b2';
+      ['BEFORE','AFTER','LARKIN'].forEach((label,j)=>ctx.fillText(label,10,250+361*j));
+      return;
+    }
     const img=new Image();img.src='/docs/v3/art/scenes/'+file+'.jpg';await img.decode();
     const w=img.width/4;
     for(let j=0;j<3;j++){
@@ -247,7 +268,7 @@ function studio(A,M,build,lit,HumanAnim,models) {
     const img=new Image();img.src='data:image/jpeg;base64,'+data;await img.decode();
     const x=166*(1+i),y=69+j*361;
     ctx.drawImage(img,x+1,y,164,359);
-    if(!i){
+    if(!i&&!window.dialogue){
       ctx.fillStyle='#211b18dd';ctx.fillRect(x+1,y+330,164,29);
       ctx.fillStyle='#ffe2b2';ctx.font='bold 16px system-ui';
       ctx.fillText(['COURIER','AMOS','LARKIN'][j],x+10,y+351);
@@ -277,6 +298,10 @@ try {
     await P.eval(`board('${name}','${file}',${JSON.stringify(times)})`);
     for(let j=0;j<3;j++){
       let prev;
+      if(name==='dialogue'){
+        prev=name;
+        await P.eval("window.dialogue=true;window.inDialogue="+(j>0)+";start('dialogue',"+(j===2?2:1)+");MEDIA.A.g.rpg.frameTalk({pos:MEDIA.A.g.player.pos.clone().add(new MEDIA.A.THREE.Vector3(0,0,-1.72))});MEDIA.step(36)");
+      }
       for(const [i,t] of times.entries()){
         const track=name==='step_careful'?['step_careful','step_helped','step_look'][j]:
           name==='hat_off'?['hat_off','hat_off_slow','hat_off_heart'][j]:

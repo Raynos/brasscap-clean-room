@@ -1,9 +1,12 @@
 // The hands and guns in first person: arms, draw, recoil, reload, sway.
 import * as THREE from 'three';
 import { disposeTree } from '../render/dispose';
-import { MeshBuilder, mixCol, type Col } from '../chars/build';
+import { MeshBuilder, type Col } from '../chars/build';
 import { buildWeapon, type WeaponModel } from '../chars/weapons';
 import { makeLit } from '../render/lit';
+import { buildArm } from './arms';
+import type { FolkFile } from '../chars/folk/file';
+import type { Humanoid } from '../chars/humanoid';
 import type { WeaponClass } from './defs';
 import { aimAt, DRAW_FIRE, drawPose, feedPhase, reloadLength, type Reload } from './hands-logic';
 
@@ -20,34 +23,6 @@ function handMaterial(): THREE.ShaderMaterial {
     handMat.uniforms.uTint!.value.setScalar(1);
   }
   return handMat;
-}
-
-/** A gloved fist round the grip, the glove's short gauntlet, the coat's turned cuff, and its sleeve running down out of frame. */
-function buildArm(sleeve: Col, skin: Col, toX: number, toY: number, toZ: number, rake = 0): THREE.Mesh {
-  const m = new MeshBuilder();
-  // the fist lies along the grip it holds: a revolver's is raked back (chars/weapons.ts), and a fist
-  // set upright left the grip standing out behind it
-  m.push();
-  if (rake) m.translate(0, -0.012, -0.012).rotate(rake, 0, 0);
-  m.blob(0, -0.05, -0.004, 0.03, 0.05, 0.04, 7, 4, skin, 0);
-  m.box(0, -0.028, 0.03, 0.044, 0.026, 0.03, skin, 0);
-  m.blob(-Math.sign(toX) * 0.026, -0.03, 0.006, 0.014, 0.03, 0.02, 5, 3, skin, 0);
-  const w0 = m.xf(0, -0.07, -0.012);
-  m.pop();
-  // (the sleeve starts a hand's breadth under the fist: with a long glove and the sleeve out of frame
-  // the arm was all glove, and the hero's cream coat was nowhere in his own hands)
-  const wx = w0.x + toX * 0.07;
-  const wy = w0.y - 0.008 + toY * 0.045;
-  const wz = w0.z - 0.004 + toZ * 0.07;
-  m.rod([w0.x, w0.y, w0.z], [wx, wy, wz], 0.03, 0.035, 7, skin, 0);
-  // The coat's cloth, paled toward the cream it shows in the sun on his back: a hand from the eye and
-  // turned from the light, the coat's own dust colour came out brick orange.
-  const cloth = mixCol(sleeve, 0xe6d8bc, 0.32);
-  m.rod([wx, wy, wz], [wx + toX * 0.035, wy + toY * 0.035, wz + toZ * 0.035], 0.045, 0.047, 8, cloth, 0);
-  m.rod([wx + toX * 0.03, wy + toY * 0.03, wz + toZ * 0.03], [toX, toY, toZ], 0.043, 0.058, 8, cloth, 0);
-  const mesh = new THREE.Mesh(m.geometry(), handMaterial());
-  mesh.frustumCulled = false;
-  return mesh;
 }
 
 interface Pose {
@@ -95,10 +70,14 @@ export class Viewmodel {
   private leverT = -1;
   /** Which revolver fires next. */
   side = 0;
+  private grips: ReturnType<typeof buildArm>[] = [];
+  private pull = [0, 0];
+  private file?: FolkFile;
   private sleeve: Col;
   private skin: Col;
 
-  constructor(camera: THREE.Camera, sleeve: Col, skin: Col) {
+  constructor(camera: THREE.Camera, sleeve: Col, skin: Col, body?: Humanoid) {
+    if (body && 'file' in body) this.file = body.file as FolkFile;
     this.sleeve = sleeve;
     this.skin = skin;
     this.root.scale.setScalar(0.22);
@@ -107,10 +86,13 @@ export class Viewmodel {
     camera.add(this.root);
   }
 
-  set(cls: WeaponClass | null): void {
-    if (cls === this.cls) return;
+  private fittings = 0;
+  set(cls: WeaponClass | null, fittings = 0): void {
+    if (cls === this.cls && this.fittings === fittings) return;
+    this.fittings = fittings;
     this.cls = cls;
-    this.round.length = 0;
+    this.round.length = this.grips.length = 0;
+    this.pull.fill(0);
     this.support = null;
     for (const g of [this.right, this.left, this.feedR, this.feedL]) {
       for (const c of [...g.children]) {
@@ -120,7 +102,7 @@ export class Viewmodel {
     this.gunR = this.gunL = null;
     if (!cls) return;
     const mk = (g: THREE.Group, mirror: boolean): WeaponModel => {
-      const w = buildWeapon(cls);
+      const w = buildWeapon(cls, undefined, fittings);
       // weapons point +z; the camera looks down -z
       const turn = new THREE.Group();
       turn.rotation.y = Math.PI;
@@ -128,7 +110,9 @@ export class Viewmodel {
       w.mesh.frustumCulled = false;
       w.mesh.material = handMaterial();
       const s = mirror ? 1 : -1;
-      turn.add(buildArm(this.sleeve, this.skin, s * (cls === 'revolvers' ? 0.02 : 0.13), -0.4, -0.34, cls === 'revolvers' ? 0.42 : 0));
+      const hand = buildArm(this.file, this.sleeve, this.skin, cls, 'grip', s);
+      this.grips.push(hand);
+      turn.add(hand);
       g.add(turn);
       return w;
     };
@@ -137,7 +121,7 @@ export class Viewmodel {
     else {
       // the off hand under the fore-end
       const turn = this.right.children[0]!;
-      const arm = buildArm(this.sleeve, this.skin, 0.44, -0.62, -0.2);
+      const arm = buildArm(this.file, this.sleeve, this.skin, cls, 'support', 1);
       arm.position.copy(this.gunR.support);
       arm.position.y -= 0.01;
       turn.add(arm);
@@ -147,7 +131,7 @@ export class Viewmodel {
     for (const [g, s] of cls === 'revolvers' ? ([[this.feedL, 1], [this.feedR, -1]] as const) : ([[this.feedL, 1]] as const)) {
       const turn = new THREE.Group();
       turn.rotation.y = Math.PI;
-      turn.add(buildArm(this.sleeve, this.skin, s * 0.16, -0.34, -0.22));
+      turn.add(buildArm(this.file, this.sleeve, this.skin, cls, 'feed', s));
       const m = new MeshBuilder();
       const [r, l] = cls === 'coachgun' ? [0.011, 0.055] : cls === 'buffalo' ? [0.008, 0.07] : [0.0065, 0.036];
       m.rod([0, 0.004, 0.034], [0, 0.004, 0.034 + l * 0.7], r, r, 7, cls === 'coachgun' ? 0x9c2f22 : 0xd9a441, 0.9);
@@ -194,6 +178,7 @@ export class Viewmodel {
     if (aimed) this.side = 0;
     const i = this.cls === 'revolvers' ? this.side : 0;
     this.kickV[i]! += 13 * strength;
+    this.pull[i] = 0.17;
     if (this.cls === 'revolvers') this.side = 1 - this.side;
     if (this.cls === 'lever') this.leverT = 0;
   }
@@ -224,6 +209,8 @@ export class Viewmodel {
     const def = VM[this.cls] ?? VM.revolvers!;
     // springs
     for (let i = 0; i < 2; i++) {
+      this.pull[i] = Math.max(0, this.pull[i] - dt);
+      this.grips[i]?.trigger(THREE.MathUtils.smoothstep(this.pull[i], 0, 0.11));
       this.kickV[i] = this.kickV[i]! + (-this.kick[i]! * 210 - this.kickV[i]! * 17) * dt;
       this.kick[i] = this.kick[i]! + this.kickV[i]! * dt;
     }
@@ -305,22 +292,33 @@ export class Viewmodel {
     const from = pair && filling < 0 ? this.right : this.left;
     const g = pair && filling < 0 ? this.feedR : this.feedL;
     this.feedR.visible = this.feedL.visible = false;
+    this.right.visible = true;
+    this.left.visible = k < 0.99 || rl > 0;
     if (rl > 0.35 && (feed >= 0 || !pair)) {
       g.visible = true;
+      if (pair) from.visible = false;
       const s = pair && filling < 0 ? 1 : -1;
       const u = feed < 0 ? 0 : feed;
       const ease = (t: number) => t * t * (3 - 2 * t);
-      const near = u < 0.55 ? ease(u / 0.55) : u < 0.75 ? 1 : 1 - ease((u - 0.75) / 0.25) * 0.8;
-      // the gate, in the hands' space
-      (from === this.left ? this.right : this.left).updateMatrix();
-      _gate.set(0, pair ? 0.03 : 0.022, pair ? -0.045 : 0.03);
-      _gate.set(-_gate.x, _gate.y, -_gate.z).applyMatrix4((from === this.left ? this.right : this.left).matrix);
-      g.position.set(s * 0.15, -halfH * 0.9 - 0.05, -0.34).lerp(_gate, near);
-      g.rotation.set(0.25, -0.5 * s, 0.2 * s);
+      const near = u < 0.52 ? ease(u / 0.52) : u < 0.72 ? 1 : 1 - ease((u - 0.72) / 0.28);
+      // Bring the cartridge up beside the receiver, then seat its nose
+      // before releasing it. Anchor the case, not the wrist, to the gate.
+      const insert = ease(THREE.MathUtils.clamp((u - 0.52) / 0.15, 0, 1));
+      const gun = from === this.left ? this.right : this.left;
+      gun.updateMatrix();
+      const gap = (1 - insert) * 0.06;
+      _gate.set(s * ((pair ? 0.016 : 0.026) + gap), pair ? 0.031 : 0.023, (pair ? 0.02 : -0.024) + gap);
+      _gate.applyMatrix4(gun.matrix);
+      _gate.y += gap * 0.8;
+      g.rotation.set(0.24, 0.66 * s, 0.18 * s);
+      g.quaternion.slerp(gun.quaternion, insert);
+      const roundLength = this.cls === 'coachgun' ? 0.055 : this.cls === 'buffalo' ? 0.07 : 0.036;
+      _tip.set(0, 0.004, -0.034 - roundLength * (1 - insert)).applyQuaternion(g.quaternion);
+      g.position.set(s * 0.15, -halfH * 0.9 - 0.05, -0.34).lerp(_gate.sub(_tip), near);
       const held = this.round[g === this.feedL ? 0 : 1];
       if (held) held.visible = u < 0.68;
     }
   }
 }
 
-const _gate = new THREE.Vector3();
+const _gate = new THREE.Vector3(), _tip = new THREE.Vector3();

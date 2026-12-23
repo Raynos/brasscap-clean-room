@@ -1,0 +1,168 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { Vector3 } from 'three';
+import { input } from '../input';
+import { PlayerState } from '../game/rules/player-state';
+import { MemoryStorage, readSave, writeSave } from '../game/rules/save';
+import { SceneDirector } from './director';
+import { SCENES } from './scenes';
+import { CRASHES, Story } from './story';
+
+vi.mock('./sets', () => ({ makeSet: () => null }));
+vi.mock('./voices', () => ({ readyLines: () => {} }));
+
+// Real calls, input, damage, clock and save. Stand-ins for the picture and sound.
+function stage(state = new PlayerState()) {
+  const noop = () => {};
+  const g = {
+    state, player: { vel: new Vector3(), mode: 'move' }, combat: { putAway: noop },
+    mobs: { calm: noop }, rpg: { panels: { close: noop }, npcs: { list: [] } },
+  };
+  const st: Story = Object.assign(Object.create(Story.prototype), {
+    g, page: { held: noop, subtitle: noop, hush: noop, black: noop, closeSheet: noop, roll: noop },
+    crashes: new Map(),
+    barks: [], queue: [], clock: 0, still: [], held: false, ending: 0,
+    act: noop, say: noop, signal: noop, commit: (id: string) => state.setFlag('script:' + (id === 'hand' ? 'opening:hand' : 'scene:' + id), 1),
+  });
+  Object.assign(st, { director: new SceneDirector({ release: noop, show: noop, clear: () => true }, st) });
+  return { st, state };
+}
+
+afterEach(() => {
+  input.take('scene', false);
+  vi.restoreAllMocks();
+});
+
+it.each(SCENES)('$id cannot be lost at the call, in a fade or on reload', def => {
+  const { st, state } = stage();
+  state.damage(state.hp);
+  expect(st.play(def.id)).toBe(false);
+  expect(st.seen(def.id)).toBe(false);
+  expect(input.heldBy('scene')).toBe(false);
+  state.revive();
+  expect(st.fadeTo(def.id, 1, () => {})).toBe(true);
+  expect(input.heldBy('scene')).toBe(true);
+  expect(state.damage(state.hp, 'train')).toBe(0);
+  const disk = new MemoryStorage();
+  writeSave(disk, state.save, 'test');
+  // Force death independently of damage to test refusal at the end of the fade.
+  state.save.hp = 0;
+  st['advance'](1.1);
+  expect(st.director.scene).toBeNull();
+  expect(st.seen(def.id)).toBe(false);
+  expect(input.heldBy('scene')).toBe(false);
+  state.revive();
+  expect(st.play(def.id)).toBe(true);
+  st.director.stop('skip');
+  expect(st.seen(def.id)).toBe(true);
+  expect(state.damage(1)).toBe(1);
+
+  const back = stage(new PlayerState(readSave(disk).data!));
+  expect(back.state.damage(1)).toBe(1);
+  expect(back.st.seen(def.id)).toBe(false);
+  expect(back.st.fadeTo(def.id, 1, () => {})).toBe(true);
+  back.st['advance'](1.1);
+  expect(back.st.director.scene?.id).toBe(def.id);
+  expect(input.heldBy('scene')).toBe(!def.free);
+  expect(back.state.damage(1)).toBe(def.free ? 1 : 0);
+  back.st.director.stop('skip');
+  expect(input.heldBy('scene')).toBe(false);
+  expect(back.state.damage(1)).toBe(1);
+  expect(back.st.play(def.id)).toBe(false);
+});
+
+it('protects the actual Count fade and never records a failed start', () => {
+  const { st, state } = stage();
+  st['count'](3.1);
+  expect(state.damage(state.hp, 'fall')).toBe(0);
+  state.save.hp = 0;
+  st['advance'](3.5);
+  expect(st.seen('count')).toBe(false);
+  expect(input.heldBy('scene')).toBe(false);
+  state.revive();
+  st['count'](3.1);
+  expect(input.heldBy('scene')).toBe(true);
+});
+
+it('releases the controls when placement fails before the first shot', () => {
+  const { st, state } = stage();
+  st.fadeTo('count', 1, () => { throw Error('placement'); });
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  expect(() => st['advance'](1)).toThrow('placement');
+  expect(st.seen('count')).toBe(false);
+  expect(input.heldBy('scene')).toBe(false);
+  expect(state.damage(1)).toBe(1);
+});
+
+it('releases damage and movement even when scene setup throws', () => {
+  const { st, state } = stage();
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  st.page.hush = () => { throw Error('setup'); };
+  expect(() => st.play('count')).toThrow('setup');
+  expect(st.seen('count')).toBe(false);
+  expect(st.director.scene).toBeNull();
+  expect(input.heldBy('scene')).toBe(false);
+  expect(state.damage(1)).toBe(1);
+});
+
+it.each(SCENES)('$id, if it throws every time, is told in words the fourth time and its quest goes on', def => {
+  const { st, state } = stage();
+  const loud = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const said: string[] = [];
+  const black: number[] = [];
+  st.say = (id: string | null) => { if (id) said.push(id); };
+  st.page.black = (to: number) => { black.push(to); };
+  // everything it is played with is broken: putting it on, its lens and its marks
+  st['g'].combat.putAway = () => { throw Error('broken'); };
+  st.mark = () => { throw Error('broken'); };
+  for (let n = 1; n <= CRASHES; n++) {
+    expect(() => st.play(def.id)).toThrow('broken');
+    expect(st.seen(def.id), 'not counted as seen').toBe(false);
+    expect(input.heldBy('scene')).toBe(false);
+    expect(String(loud.mock.calls.at(-1)![0])).toContain(`SCENE CRASH ${def.id}, ${n} of ${CRASHES}`);
+  }
+  black.length = 0;
+  expect(st.play(def.id)).toBe(true);
+  expect(input.heldBy('scene')).toBe(!def.free);
+  if (!def.free) expect(black).toEqual([1]);
+  const d = st.director;
+  for (let t = 0; t < 400 && d.scene; t += 0.1) {
+    d.update(0.1, 0.5);
+    // the one tap is still asked for, and nothing goes past it
+    if (d.waiting) {
+      d.update(5, 0.5);
+      expect(d.scene?.id).toBe(def.id);
+      d.tap();
+    }
+  }
+  expect(d.scene).toBeNull();
+  expect(d.tapped).toBe(!!def.tap);
+  expect(said).toEqual((def.lines ?? []).map((l) => l.id));
+  expect(st.seen(def.id)).toBe(true);
+  expect(input.heldBy('scene')).toBe(false);
+  expect(state.damage(1)).toBe(1);
+});
+
+it('a scene told in words can be skipped, up to its one tap', () => {
+  const { st } = stage();
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  st['g'].combat.putAway = () => { throw Error('broken'); };
+  for (let n = 0; n < CRASHES; n++) expect(() => st.play('count')).toThrow();
+  st.play('count');
+  st.director.hold(true, 1);
+  expect(st.director.scene?.id).toBe('count');
+  st.director.update(0.1, 1);
+  expect(st.director.waiting).toBe(true);
+  st.director.tap();
+  st.director.hold(true, 1);
+  expect(st.seen('count')).toBe(true);
+});
+
+it('the cage in quest 10 is let go again when its scene throws', () => {
+  const { st } = stage();
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const cage = { riding: true, v: -3, y: 10, stuck: false, def: { stops: [0, 40] } };
+  Object.assign(st['g'], { rides: { lift: (id: string) => (id === 'consolidated_cage' ? cage : null) } });
+  Object.assign(st, { jim: () => {}, bark: () => {}, step: (q: string) => (q === 'mq10' ? 1 : -1), play: () => { throw Error('broken'); } });
+  expect(() => st['triggers'](0.1)).toThrow('broken');
+  expect(cage.stuck).toBe(false);
+});

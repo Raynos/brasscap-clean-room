@@ -7,6 +7,7 @@
 
 import * as THREE from 'three';
 import { bodyAlpha, eyeAlpha, segDist, segSegDist } from './camera-logic';
+import { foeAlpha } from './fightview-logic';
 import type { Game } from './game';
 
 /** Someone who can stand in the way: the body's root, its own materials, its feet and its height. */
@@ -146,6 +147,9 @@ export class BodyLens {
     return false;
   }
 
+  /** Where the foe the fight is with stands, or null (set by the rig each frame). */
+  fight: { x: number; z: number } | null = null;
+
   private veiled = false;
 
   /** Keep the people's colliders, and the world's undrawn edge walls, out of the camera's arm (physics.ts `people`, `veils`). */
@@ -211,7 +215,10 @@ export class BodyLens {
         // (not one he stands against: someone at his elbow is beside him in the picture, not in front)
         const toHim = Math.hypot(w.x - cx, w.z - cz);
         const across = toHim > w.r + 0.45 && segSegDist(_p, _q) < w.r + 0.12;
-        this.toward(w, bodyAlpha(surf, across), dt);
+        // (whom he is fighting is the picture: the arm goes round him, he does not go to a ghost)
+        const f = this.fight;
+        const alpha = f && Math.abs(w.x - f.x) + Math.abs(w.z - f.z) < 0.05 ? foeAlpha(surf) : bodyAlpha(surf, across);
+        this.toward(w, alpha, dt);
       }
     }
     for (const [root, f] of this.faded) {
@@ -253,7 +260,7 @@ export class BodyLens {
       });
     }
     // what is not the body's own (a gun from a shared rack) goes while the body is faint
-    const faint = a < 0.5;
+    const faint = a < 0.6;
     for (const o of f.others) {
       if (faint) o.layers.disable(0);
       else if (!hide) o.layers.enable(0);

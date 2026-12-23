@@ -50,6 +50,8 @@ export class Opening {
   private stopped = 0;
   private tellAt = 0;
   private called = false;
+  /** The storm blowing itself out, 0 to 1 from when he is free on the bank. A save loaded there finds it over. */
+  private lull = 1;
   private wasZ = 0;
   private gain = 0;
   caught = 0;
@@ -76,7 +78,7 @@ export class Opening {
 
   /** How hard it is blowing where the drifter is, 0 to 1 (the sound asks). */
   get blowing(): number {
-    return this.rain?.visible ? 1 : 0;
+    return this.rain?.visible ? (this.on ? 1 : 1 - this.lull) : 0;
   }
 
   start(mode: OpeningMode): void {
@@ -92,7 +94,6 @@ export class Opening {
       this.wet = true;
       this.st.later(3.4, () => {
         this.st.commit('hand');
-        this.bank();
       });
       return;
     }
@@ -322,15 +323,21 @@ export class Opening {
 
   /** The hand on the whistle cord. The train is over the river when Bess swings. */
   private hand(): void {
+    if (!this.st.play('hand')) return;
     for (const m of this.fighters) m.gone = true;
     this.fighters.length = 0;
     this.wet = true;
-    if (!this.st.play('hand')) this.st.commit('hand');
   }
 
   /** The bank, by Sato: out of the river, and the quest goes on from there. */
   bank(): void {
     const g = this.g;
+    if (!this.st.fadeTo('river', 3, () => {
+      this.st.page.black(0, 1.2);
+      this.on = false;
+      g.train.scripted = false;
+      this.lull = 0;
+    })) return;
     this.on = true;
     this.wet = true;
     this.st.page.black(1, 0);
@@ -346,14 +353,6 @@ export class Opening {
     g.state.revive(1);
     pl.iframes = 2;
     this.st.page.title('Brasscap Mesa', 'End of the Line', 2.6);
-    this.st.later(3, () => {
-      // (asked for twice, when a save picks up at the river: the second would hand the train back under the scene)
-      if (this.st.director.scene || this.st.seen('river')) return;
-      this.st.page.black(0, 1.2);
-      this.on = false;
-      g.train.scripted = false;
-      this.st.play('river');
-    });
   }
 
   // ---------------------------------------------------------------- weather
@@ -367,6 +366,7 @@ export class Opening {
       g.gfx.fx.desat = 0;
       atmo.uFogDensity.value = this.clear;
       atmo.uDust.value = 0;
+      atmo.uDustCool.value = 0;
       return;
     }
     // grit on the wind, streaming past the lens: long and level, a few of them glowing
@@ -390,22 +390,27 @@ export class Opening {
     g.gfx.scene.add(this.rain);
   }
 
-  /** On the bank it is still blowing; the lift comes up out of the top of it. */
+  /** On the bank it is still blowing, and dies down in half a minute: the violet shade and the lift come out of the dust. */
   private under(dt: number): void {
-    if (!this.rain) this.storm(true);
     if (!this.called) {
       // paid for, and waiting: nobody stands a quarter of a minute in the rain for a cage
       this.called = true;
       this.g.rides.lift('long_drop')?.park(0);
     }
     this.t += dt;
+    if (!this.st.director.scene) this.lull = Math.min(1, this.lull + dt / 30);
+    if (this.lull === 1) return void (this.rain && this.storm(false));
+    if (!this.rain) this.storm(true);
+    const over = THREE.MathUtils.smoothstep(this.lull, 0, 1);
+    const cam = this.g.gfx.camera.position;
     const up = THREE.MathUtils.smoothstep(this.g.player.pos.y, 60, 190);
     this.weather(dt);
     const fx = this.g.gfx.fx;
     fx.exposure = THREE.MathUtils.lerp(Math.max(BANK, fx.exposure), 1, up);
-    atmo.uFogDensity.value = THREE.MathUtils.lerp(HAZE, this.clear, up);
-    atmo.uDust.value = DUST * (1 - up);
-    this.rain!.visible = up < 0.6;
+    atmo.uFogDensity.value = THREE.MathUtils.lerp(HAZE, this.clear, Math.max(up, over));
+    atmo.uDust.value = DUST * (1 - up) * (1 - over);
+    atmo.uDustCool.value = over;
+    this.rain!.visible = up < 0.6 && over < 0.7 && this.g.gfx.skyAt(cam.x, cam.y, cam.z) > 0.1;
   }
 
   private weather(dt: number): void {

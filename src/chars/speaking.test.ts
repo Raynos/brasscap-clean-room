@@ -105,6 +105,8 @@ it('hands a line to its speaker, then releases both bodies on a skip', () => {
   d.cut();
   expect(a.anim['speech']).toBeNull();
   expect(c.anim['speech']).toBeNull();
+  expect(a.anim.inDialogue).toBe(false);
+  expect(c.anim.inDialogue).toBe(false);
 });
 
 it('uses Story’s exact 20 Hz samples only for a matching read', () => {
@@ -140,4 +142,48 @@ it('times an active speaker', () => {
     anim.stop('talk');
     step(40);
   }
+});
+
+it('keeps both hands below the face through both accents and while waiting for the next line', {timeout:60000},()=>{
+  const {h,anim}=actor(), dialogue=new DialogueMotion();
+  anim.loose=1;
+  const face=new Vector3(), tip=new Vector3(),lens=new Vector3();
+  let lowest=Infinity, offender='',amos=Infinity,active=Infinity,activeAmos=Infinity;
+  for(const who of Object.keys(SPEAKERS)){
+    for(const seed of [0,3,7,11]){
+      anim.seed=seed;
+      dialogue.cue({...words,who,loudAt:()=>1},anim);
+      // The last words can stay up until the player taps. Sample a whole
+      // idle cycle after the voice stops, including the look under the brim.
+      for(let i=0;i<260;i++){
+        anim.update(i<90?1/30:.115);
+        const b=h.rig.bones;
+        b[B.head].localToWorld(face.set(0,-.018,.086));
+        for(const hand of [B.handL,B.handR]){
+          for(const y of [-.055,-.177]){
+            b[hand].localToWorld(tip.set(0,y,.025));
+            // Test the two camera shoulders and both ends of the conversation boom.
+            for(const s of [-1,1]){
+              lens.set(s*.2,1.6,s<0?1.55:1.9);
+              const t=(tip.z-lens.z)/(face.z-lens.z);
+              const dx=Math.abs(tip.x-lens.x-t*(face.x-lens.x));
+              if(dx>.153)continue;
+              const clearance=lens.y+t*(face.y-lens.y)-tip.y-.052;
+              if(clearance<lowest){lowest=clearance;offender=who+' '+seed+' '+i+' '+hand}
+              if(who==='amos')amos=Math.min(amos,clearance);
+              if(i<89){
+                active=Math.min(active,clearance);
+                if(who==='amos')activeAmos=Math.min(activeAmos,clearance);
+              }
+            }
+          }
+        }
+      }
+      expect(anim.inDialogue).toBe(true);
+      dialogue.cut();
+      expect(anim.inDialogue).toBe(false);
+    }
+  }
+  if(process.env.MOTION)console.log('talk clearance',{lowest,offender,amos,active,activeAmos});
+  expect(lowest,offender).toBeGreaterThan(.02);
 });

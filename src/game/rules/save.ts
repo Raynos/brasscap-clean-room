@@ -82,9 +82,20 @@ export function defaultStorage(): StorageLike {
     const ls = (globalThis as { localStorage?: StorageLike }).localStorage;
     if (ls) {
       const probe = '__brasscap_probe__';
-      ls.setItem(probe, '1');
-      ls.removeItem(probe);
-      return ls;
+      try {
+        ls.setItem(probe, '1');
+        ls.removeItem(probe);
+        return ls;
+      } catch {
+        // A full store can still be read. Continue from the same slots the
+        // title saw. Cleanup and autosaves must only change the tab's copy.
+        const copy = new MemoryStorage();
+        for (const key of [SAVE_KEY, backupKey(SAVE_KEY), runKey(SAVE_KEY)]) {
+          const value = ls.getItem(key);
+          if (value !== null) copy.setItem(key, value);
+        }
+        return copy;
+      }
     }
   } catch {
     // Blocked storage (Safari private mode etc).
@@ -298,8 +309,16 @@ export function writeSave(storage: StorageLike, data: SaveData, world: string, k
     // Only keep a backup that is itself readable, and never an older one than it holds.
     try {
       parse(previous);
-      const [was, bak] = [markOf(previous)!, markOf(storage.getItem(backupKey(key)))];
-      if (!bak || bak.run !== was.run || was.rev >= bak.rev) storage.setItem(backupKey(key), previous);
+      const backup = storage.getItem(backupKey(key));
+      const [was, bak] = [markOf(previous)!, markOf(backup)];
+      if (backup && isNewerSave(backup)) {
+        // One protected copy per slot. If it is occupied or the copy fails,
+        // leave the newer data in .bak and only update the main slot.
+        const archive = key + '.newer';
+        const kept = storage.getItem(archive);
+        if (kept === null) storage.setItem(archive, backup);
+        if (kept === null || kept === backup) storage.setItem(backupKey(key), previous);
+      } else if (!bak || bak.run !== was.run || was.rev >= bak.rev) storage.setItem(backupKey(key), previous);
     } catch {
       // Leave the old backup alone.
     }
@@ -390,6 +409,8 @@ export interface AutosaveOptions {
   may?: () => boolean;
   /** A write was refused: the game has gone on in another tab. */
   onStale?: () => void;
+  /** One quiet warning per session, withdrawn after a successful write. */
+  onStorageWarning?: (show: boolean) => void;
 }
 
 /**
@@ -405,6 +426,8 @@ export class Autosave {
   private readonly mark: SaveMark;
   /** The progress as it was last written: closing a page tells it twice, and the second time there is nothing new. */
   private wrote = '';
+  private warning: 'unused' | 'pending' | 'shown' | 'cleared' = 'unused';
+  private hidden = false;
 
   constructor(private readonly opts: AutosaveOptions) {
     this.delay = opts.delayMs ?? 2000;
@@ -433,7 +456,7 @@ export class Autosave {
   /** A page may close only after a persistent save. Leave play open on failure. */
   saveNow(): string | null {
     if (this.opts.storage instanceof MemoryStorage) return 'Progress lives only in this tab. Reloading will lose it.';
-    if (this.flush(true)) return null;
+    if (this.write(true, true)) return null;
     try {
       if (this.stale) return 'Another tab saved first. Reload to use that save.';
     } catch {
@@ -442,8 +465,34 @@ export class Autosave {
     return 'Could not save. Check browser storage and try again.';
   }
 
+  /** A hidden page can still write, but nobody can see the warning yet. */
+  hide(): void {
+    this.hidden = true;
+    this.flush(true);
+  }
+
+  resume(): void {
+    this.hidden = false;
+    if (this.warning === 'pending') {
+      this.warning = 'shown';
+      this.opts.onStorageWarning?.(true);
+    }
+  }
+
   /** Write now (if anything is pending, or `force`). */
   flush(force = false): boolean {
+    return this.write(force, false);
+  }
+
+  private failed(manual: boolean): false {
+    if (!manual && this.warning === 'unused') {
+      this.warning = 'pending';
+      if (!this.hidden) this.resume();
+    }
+    return false;
+  }
+
+  private write(force: boolean, manual: boolean): boolean {
     if (this.timer === null && !force) return false;
     if (this.timer !== null) clearTimeout(this.timer);
     this.timer = null;
@@ -457,11 +506,15 @@ export class Autosave {
       const data = this.opts.get();
       const text = JSON.stringify(data);
       if (text === this.wrote && this.opts.storage.getItem(key) !== null) return true;
-      if (!writeSave(this.opts.storage, data, this.opts.world, key, this.mark)) return false;
+      if (!writeSave(this.opts.storage, data, this.opts.world, key, this.mark)) return this.failed(manual);
       this.wrote = text;
     } catch {
-      // Quota or blocked storage: the next request tries again.
-      return false;
+      return this.failed(manual);
+    }
+    if (this.warning === 'pending') this.warning = 'unused';
+    if (this.warning === 'shown') {
+      this.warning = 'cleared';
+      this.opts.onStorageWarning?.(false);
     }
     bus.emit('save:written', {});
     return true;

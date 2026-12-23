@@ -1,9 +1,9 @@
 // Down in the Sorrow: Brasscap Halt on the line, and the Long Drop that
 // hangs its cage off the rim above it.
-import { baulk, tbox, trod } from '../props/joinery';
+import { baulk, plate, quad, tbox, trod } from '../props/joinery';
 import { stationEquipment } from '../props/rolling-stops';
 import type { MeshBuilder } from '../../chars/build';
-import { shade, type Col } from '../../chars/build';
+import { mixCol, shade, type Col } from '../../chars/build';
 import { hash1 } from '../../core/noise';
 import type { Dresser } from '../dress';
 import { haltWindows } from '../rail-fixtures';
@@ -11,7 +11,7 @@ import { nameBoard } from './boards';
 import { trackPath } from '../layout';
 import { nearestTrackS, trackFrame, type Railroad } from '../rail';
 import type { KeepOut } from '../scatter';
-import { building } from './frontier';
+import { PLATFORM, deckRail, luggageTruck, noticeBoard, platform, platformFloor, stationHouse, stationWire } from './halt';
 import { WOOD, barrel, bench, crate, lampPost, lanternBody, waterTower } from '../props/town';
 
 /** The Long Drop's shaft of air: where the cage hangs, and its two stops (floor heights). */
@@ -23,6 +23,9 @@ const DEEP_LAMP = 20;
 const IRON: Col = 0x2f2c2a;
 const PLANK: Col = 0x58392f;
 const TIMBER: Col = 0x3c2421;
+/** A flight of steps: its treads, and the timber either side of them. */
+const TREAD: Col = 0x80624a;
+const STRINGER: Col = 0x6d5540;
 
 type Frame = ReturnType<typeof trackFrame>;
 
@@ -35,7 +38,7 @@ function loc(f: { x: number; z: number; yaw: number }, lx: number, lz: number): 
 
 /**
  * A flight of steps from (x, z) at height yTop, going down along `yaw` until
- * it meets the ground. Solid, with stringers and a rail on one side.
+ * it meets the ground. Solid, between two stringers, with a hand rail either side.
  */
 export function stairs(d: Dresser, x: number, z: number, yaw: number, yTop: number, width = 2, maxSteps = 40): void {
   const RISE = 0.24;
@@ -53,20 +56,42 @@ export function stairs(d: Dresser, x: number, z: number, yaw: number, yTop: numb
     z,
     yaw,
     (m) => {
+      // treads with a nose to them, hollowed pale down the middle by the boots
       for (let i = 0; i < n; i++) {
         const y = -(i + 1) * RISE;
-        tbox(m, 0, y - 0.04, (i + 0.5) * RUN, width, 0.08, RUN + 0.04, shade(PLANK, 0.8 + 0.3 * hash1(i * 3.1 + x)));
+        const z0 = i * RUN - 0.03;
+        const z1 = (i + 1) * RUN + 0.03;
+        const c = shade(TREAD, 0.82 + 0.3 * hash1(i * 3.1 + x));
+        const worn = shade(mixCol(c, WOOD.grey, 0.3), 1.14);
+        const w = width / 2 - 0.04;
+        m.grainPush(1, 1, 0, 0);
+        for (const [a, b, ca, cb] of [
+          [-w, 0, c, worn],
+          [0, w, worn, c],
+        ] as const) {
+          quad(m, [a, y, z1], [b, y, z1], [b, y, z0], [a, y, z0], ca, cb, shade(cb, 0.86), shade(ca, 0.86));
+          quad(m, [a, y - 0.06, z1], [b, y - 0.06, z1], [b, y, z1], [a, y, z1], shade(ca, 0.62), shade(cb, 0.62), shade(cb, 1.02), shade(ca, 1.02));
+        }
+        quad(m, [-w, y - 0.06, z0], [w, y - 0.06, z0], [w, y - 0.06, z1], [-w, y - 0.06, z1], shade(c, 0.4));
+        m.grainPop();
       }
       const zEnd = n * RUN;
       const yEnd = -n * RISE;
+      const slope = yEnd / zEnd;
       for (const sx of [-1, 1]) {
-        baulk(m, [(sx * width) / 2, -0.2, 0], [(sx * width) / 2, yEnd - 0.2, zEnd], 0.09, 0.26, TIMBER);
-        tbox(m, (sx * width) / 2, yEnd / 2 - 1.2, zEnd * 0.5, 0.12, Math.abs(yEnd) + 0.6, 0.12, TIMBER);
+        const rx = (sx * width) / 2;
+        baulk(m, [rx, -0.16, -0.05], [rx, yEnd - 0.16, zEnd], 0.08, 0.3, shade(STRINGER, 0.96), { seed: 5 + sx, caps: 3 });
+        baulk(m, [rx, yEnd - 0.5, zEnd * 0.5], [rx, yEnd / 2 - 0.28, zEnd * 0.5], 0.12, 0.12, shade(STRINGER, 0.8), { seed: 8 + sx, caps: 0 });
+        // a hand rail each side, its newels bolted to the stringer
+        const posts = Math.max(1, Math.round(zEnd / 1.5));
+        for (let i = 0; i <= posts; i++) {
+          const z = 0.1 + ((zEnd - 0.2) * i) / posts;
+          baulk(m, [rx, z * slope - 0.24, z], [rx, z * slope + 1.02, z], 0.1, 0.1, STRINGER, { seed: 11 + i, up: [0, 0, 1], arris: true, caps: 2, k0: 0.76, k1: 1.1 });
+          plate(m, [rx + sx * 0.052, z * slope - 0.14, z], [sx, 0, 0], [0, 0, 1], 0.08, 0.14, 2);
+        }
+        baulk(m, [rx, 0.94, 0.02], [rx, yEnd + 0.94, zEnd + 0.02], 0.07, 0.11, shade(STRINGER, 1.14), { seed: 17 + sx, caps: 3 });
+        baulk(m, [rx, 0.44, 0.1], [rx, yEnd + 0.44, zEnd - 0.1], 0.045, 0.1, shade(STRINGER, 0.96), { seed: 19 + sx, caps: 0 });
       }
-      // hand rail
-      const rx = width / 2;
-      baulk(m, [rx, 0.95, 0], [rx, yEnd + 0.95, zEnd], 0.1, 0.07, shade(TIMBER, 1.2));
-      for (let i = 0; i <= n; i += 4) tbox(m, rx, -i * RISE + 0.45, i * RUN, 0.08, 1.0, 0.08, TIMBER);
     },
     yTop,
   );
@@ -88,79 +113,22 @@ export function buildHalt(d: Dresser, keep: KeepOut[]): void {
   const s0 = nearestTrackS(264, 206);
   stationEquipment(d, s0, -1);
   const f = trackFrame(s0);
-  const DECK = 1.15; // above the rail: level with the cars' end platforms
+  const { floor: DECK, x0: X0, x1: X1, z0: Z0, z1: Z1 } = PLATFORM;
   const top = f.y + DECK;
 
-  // ---- the trackside strip follows the curve of the line, a hand's width off the cars
-  for (let i = -3; i <= 3; i++) {
-    const fs: Frame = trackFrame(s0 + i * 4.4);
-    d.place(
-      fs.x,
-      fs.z,
-      fs.yaw,
-      (m) => {
-        for (let k = 0; k < 15; k++) {
-          const z = -2.2 + (k + 0.5) * (4.4 / 15);
-          tbox(m, -4.25, DECK - 0.05, z, 4.7, 0.1, 4.4 / 15 - 0.02, shade(PLANK, 0.78 + 0.3 * hash1(i * 17.3 + k * 3.7)));
-        }
-        // edge timber with a worn white line, and the joists
-        tbox(m, -2.0, DECK - 0.2, 0, 0.24, 0.3, 4.5, shade(TIMBER, 0.9));
-        m.box(-2.02, DECK + 0.005, 0, 0.16, 0.012, 4.5, 0xcfc3a4, 0);
-        for (const lx of [-2.3, -4.3, -6.3]) {
-          const [wx, wz] = loc(fs, lx, 0);
-          const gy = Math.min(g.heightAt(wx, wz) - fs.y, DECK - 0.6);
-          tbox(m, lx, (DECK - 0.15 + gy) / 2 - 0.15, 0, 0.2, DECK - 0.15 - gy + 0.3, 0.2, TIMBER);
-        }
-        tbox(m, -4.3, DECK - 0.24, 0, 4.2, 0.22, 0.2, TIMBER);
-        trod(m, [-2.3, DECK - 0.4, 0], [-4.3, -1.2, 0], 0.05, 0.05, shade(TIMBER, 0.85));
-        trod(m, [-6.3, DECK - 0.4, 0], [-4.3, -1.2, 0], 0.05, 0.05, shade(TIMBER, 0.85));
-      },
-      fs.y,
-    );
-    d.solid(fs.x, fs.z, fs.yaw, fs.y, -4.25, DECK - 0.15, 0, 2.35, 0.15, 2.4);
-  }
-
-  // ---- the yard deck behind it, square to the station house
-  const X0 = -15.6;
-  const X1 = -6.0;
-  const Z0 = -10.5;
-  const Z1 = 10.5;
+  // ---- the platform: a strip that follows the curve of the line, a hand's width off the cars, and a square yard behind it
   d.place(
     f.x,
     f.z,
     f.yaw,
     (m) => {
-      const nb = Math.round((X1 - X0) / 0.44);
-      for (let k = 0; k < nb; k++) {
-        const x = X0 + (k + 0.5) * ((X1 - X0) / nb);
-        tbox(m, x, DECK - 0.05, 0, (X1 - X0) / nb - 0.02, 0.1, Z1 - Z0, shade(PLANK, 0.76 + 0.3 * hash1(k * 5.9)));
-      }
-      // the frame underneath: posts to the ground, girts and braces
-      for (let ix = 0; ix < 4; ix++) {
-        const x = X0 + 0.3 + (ix * (X1 - X0 - 0.6)) / 3;
-        for (let iz = 0; iz < 6; iz++) {
-          const z = Z0 + 0.3 + (iz * (Z1 - Z0 - 0.6)) / 5;
-          const [wx, wz] = loc(f, x, z);
-          const gy = Math.min(g.heightAt(wx, wz) - f.y, DECK - 0.8);
-          tbox(m, x, (DECK - 0.15 + gy) / 2 - 0.2, z, 0.22, DECK - 0.15 - gy + 0.4, 0.22, shade(TIMBER, 0.85 + 0.2 * hash1(ix * 3 + iz)));
-          if (iz < 5 && (ix === 0 || ix === 3)) {
-            const z2 = Z0 + 0.3 + ((iz + 1) * (Z1 - Z0 - 0.6)) / 5;
-            trod(m, [x, DECK - 0.4, z], [x, gy + 0.2, z2], 0.05, 0.05, shade(TIMBER, 0.8));
-            trod(m, [x, gy + 0.2, z], [x, DECK - 0.4, z2], 0.05, 0.05, shade(TIMBER, 0.8));
-          }
-        }
-        tbox(m, x, DECK - 0.26, 0, 0.2, 0.26, Z1 - Z0, TIMBER);
-      }
-      for (const z of [Z0 + 0.3, Z1 - 0.3]) tbox(m, (X0 + X1) / 2, -1.0, z, X1 - X0, 0.16, 0.12, shade(TIMBER, 0.9));
+      platform(m, f, s0, (x, z) => g.heightAt(...loc(f, x, z)) - f.y);
       // rails round the open sides (gaps for the two stairs)
-      railing(m, X0 + 0.08, DECK, Z0, -7.2);
-      railing(m, X0 + 0.08, DECK, -4.8, Z1);
-      m.push().rotate(0, Math.PI / 2, 0);
-      // (after the turn, local z runs along the old x)
-      railing(m, -Z0 - 0.08, DECK, X0, X1 - 0.2);
-      railing(m, -Z1 + 0.08, DECK, X0, -12.2);
-      railing(m, -Z1 + 0.08, DECK, -9.8, X1 - 0.2);
-      m.pop();
+      deckRail(m, [X0 + 0.08, Z0 + 0.08], [X0 + 0.08, -7.2], DECK);
+      deckRail(m, [X0 + 0.08, -4.8], [X0 + 0.08, Z1 - 0.08], DECK);
+      deckRail(m, [X0 + 0.08, Z0 + 0.08], [X1 - 0.2, Z0 + 0.08], DECK);
+      deckRail(m, [X0 + 0.08, Z1 - 0.08], [-12.2, Z1 - 0.08], DECK);
+      deckRail(m, [-9.8, Z1 - 0.08], [X1 - 0.2, Z1 - 0.08], DECK);
 
       // ---- furniture
       bench(m, -7.6, -6.6, Math.PI / 2, DECK);
@@ -174,35 +142,31 @@ export function buildHalt(d: Dresser, keep: KeepOut[]): void {
       crate(m, -4.9, 12.6, DECK, 0.8, 0.1, WOOD.raw);
       crate(m, -5.4, 13.6, DECK, 0.6, 0.7);
       barrel(m, -4.4, -13.2, DECK);
-      // a baggage barrow
-      m.push().translate(-5.2, DECK, -9.2).rotate(0, 0.3, 0);
-      tbox(m, 0, 0.62, 0, 1.0, 0.08, 1.9, PLANK);
-      tbox(m, 0, 0.95, -0.92, 1.0, 0.7, 0.06, shade(PLANK, 0.9));
-      for (const sx of [-1, 1]) {
-        m.push().translate(sx * 0.56, 0.34, 0.1).rotate(0, 0, Math.PI / 2);
-        m.cyl(0, -0.03, 0.03, 0, 0.34, 0.34, 8, WOOD.dark, 0);
-        m.pop();
-        m.rod([sx * 0.4, 0.62, 0.9], [sx * 0.42, 0.85, 1.7], 0.03, 0.03, 4, WOOD.dark, 0);
-      }
-      m.box(0, 0.86, 0, 0.7, 0.4, 0.5, 0x5a3a2a, 0.1);
-      m.box(0.1, 1.15, 0.3, 0.5, 0.2, 0.36, 0x7a6a4a, 0);
+      m.push().translate(-3.9, DECK, -11.2).rotate(0, -0.25, 0);
+      luggageTruck(m);
       m.pop();
+      m.push().translate(-7.9, DECK, -9.2).rotate(0, Math.PI / 2, 0);
+      noticeBoard(d, m);
+      m.pop();
+      stationWire(d, m, f);
       // lamps along the back of the strip
       for (const z of [-13, -4.2, 6.6, 14.5]) lampPost(d, m.push().translate(-6.1, DECK, z), 0, 0, false, DEEP_LAMP), m.pop();
-      // name boards at both ends, lettered for the driver and for the platform
-      for (const [z, turn] of [
-        [-15.2, Math.PI],
-        [15.2, 0],
-      ] as [number, number][]) {
-        m.push().translate(-4.2, DECK, z).rotate(0, turn, 0);
-        for (const sx of [-1, 1]) tbox(m, sx * 1.5, 1.25, 0, 0.12, 2.5, 0.12, WOOD.dark);
-        nameBoard(d, m, 'BRASSCAP HALT', 0, 2.05, 0.03, 3.2, 0.7, { bg: '#e8dcc0', ink: '#2c2420', border: '#2c2420' }, true);
+      // name boards at both ends, lettered for the driver and for the platform. The board itself, 14 cm
+      // thick, is in rolling-stops.ts: the lettering stands clear of it, both sides
+      for (const z of [-15.2, 15.2]) {
+        m.push().translate(-4.2, DECK, z);
+        for (const sx of [-1, 1]) baulk(m, [sx * 1.5, -0.1, 0], [sx * 1.5, 2.5, 0], 0.12, 0.12, WOOD.dark, { up: [0, 0, 1], arris: true, k0: 0.7, k1: 1.1 });
+        for (const turn of [0, Math.PI]) {
+          m.push().rotate(0, turn, 0);
+          d.sign(m, 'BRASSCAP HALT', 0, 2.05, 0.08, 3.2, 0.7, { bg: '#e8dcc0', ink: '#2c2420', border: '#2c2420' });
+          m.pop();
+        }
         m.pop();
       }
     },
     f.y,
   );
-  d.solid(f.x, f.z, f.yaw, f.y, (X0 + X1) / 2, DECK - 0.15, 0, (X1 - X0) / 2, 0.15, (Z1 - Z0) / 2);
+  platformFloor(d, f, s0);
   // rails are solid too
   d.solid(f.x, f.z, f.yaw, f.y, X0 + 0.08, DECK + 0.55, (Z0 - 7.2) / 2, 0.07, 0.55, (-7.2 - Z0) / 2);
   d.solid(f.x, f.z, f.yaw, f.y, X0 + 0.08, DECK + 0.55, (Z1 - 4.8) / 2, 0.07, 0.55, (Z1 + 4.8) / 2);
@@ -212,15 +176,7 @@ export function buildHalt(d: Dresser, keep: KeepOut[]): void {
 
   // ---- the station house, facing the line
   const [bx, bz] = loc(f, -8.3, -0.8);
-  building(
-    d,
-    bx,
-    bz,
-    f.yaw + Math.PI / 2,
-    { w: 11.5, d: 6.4, h: 3.6, wall: WOOD.white, trim: WOOD.green, roof: 0x6a3a2c, porch: 'roof', door: 'single', windows: 2, lit: 0, sign: 'Brasscap Halt', signSub: 'Brasscap & Sorrow R.R.', signBg: '#2c2420', chimney: true, deck: 0, seed: 31 },
-    top - 0.3,
-  );
-
+  stationHouse(d, bx, bz, f.yaw + Math.PI / 2, top - 0.3);
   d.place(bx, bz, f.yaw + Math.PI / 2, (m) => d.retire.record('brasscap_halt', m, () => haltWindows(m, false)), top - 0.3);
 
   // ---- ways down: off the back toward the Long Drop, and off the south end

@@ -16,6 +16,8 @@ export const atmo = {
   uTime: { value: 0 },
   /** 0 = clear evening, 1 = inside a dust storm. */
   uDust: { value: 0 },
+  /** 0 = a storm of one amber, 1 = its tail: what of it stands in a mesa's shade is violet, and only what the sun reaches is gold. */
+  uDustCool: { value: 0 },
   uFogDensity: { value: 0.00046 },
   /** Where the lens is, and w: 1 while it follows the drifter from behind (0 at the eye, in a talk, in a scene). */
   uLensAt: { value: new THREE.Vector4(0, 0, 0, 0) },

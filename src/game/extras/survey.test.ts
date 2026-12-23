@@ -42,19 +42,17 @@ it('counts only unique, real cap IDs at acceptance and advances on the tenth fin
   expect(log.stateOf(survey)).toBe('ready');
 });
 
-it.each(['brass_cap', 'novel'])('leaves a %s where it was if the item will not fit', set => {
+// (what a quest may ask for takes no room: rules/inventory.ts, roomless)
+it.each(['brass_cap', 'novel'])('a %s is taken even with full bags, and only once', set => {
   const st = new PlayerState(newGame());
   const collect = places(st);
   const id = collectiblesOf(set)[0]!.id;
   const found = vi.fn();
   bus.on('collectible:found', found);
   st.inv.capacity = st.inv.used;
-  expect(collect.take(id)).toBe(false);
-  expect(collect.has(id)).toBe(false);
-  expect(st.save.collected).not.toContain(id);
-  expect(found).not.toHaveBeenCalled();
-  st.inv.capacity++;
   expect(collect.take(id)).toBe(true);
+  expect(collect.has(id)).toBe(true);
+  expect(st.save.collected).toContain(id);
   expect(collect.take(id)).toBe(false);
   expect(found).toHaveBeenCalledOnce();
 });

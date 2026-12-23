@@ -5,6 +5,7 @@
   measure.py mix a.wav b.wav ...     whole minutes: loudness, peaks, bands, what is left on a phone
   measure.py mask all.wav solo.wav   how far one bus stands out of the rest of the same render
   measure.py clicks a.wav ...        the sharpest jumps in it, and holes
+  measure.py echo gun-*.wav          how the canyon answers each gun (places.mjs)
   measure.py levels                  each recorded effect against the code-made one it stands in for
   measure.py words clean.mp3 a.wav  how many of a line's words a speech recogniser still gets with all the rest going
 
@@ -169,6 +170,25 @@ def clicks(files):
         print(f"{Path(f).stem[:26]:26} sharpest: " + ", ".join(f"{i * w / sr:.2f} s +{rise[i]:.0f} dB" for i in sorted(at)) + f"   holes of 20 ms: {gaps}")
 
 
+def echo(files):
+    """places.mjs's guns: how loud each comes back, against itself, and for how long it can be heard."""
+    print(f"{'place':12}" + "".join(f"{g:>34}" for g in ("revolver", "lever rifle", "coach gun", "buffalo rifle")))
+    print(f"{'':12}" + f"{'shot   back  at s  gone  phone':>34}" * 4)
+    for f in files:
+        x, sr = sf.read(f, always_2d=True)
+        row = f"{Path(f).stem[4:]:12}"
+        for i in range(4):
+            seg = x[int((2 + 8 * i) * sr) : int((9.8 + 8 * i) * sr)]
+            w = int(0.05 * sr)
+            level = lambda v: np.array([loud(v[a : a + w], sr) for a in range(0, len(v) - w, w)])
+            e, p = level(seg), level(phone(seg, sr))
+            # the shot itself is over in a quarter of a second; what is louder than its own fading after that is the answer
+            late = 5 + int(np.argmax(e[5:]))
+            gone = np.where(e > -50)[0]
+            row += f"{e[:5].max():9.1f}{e[late] - e[:5].max():7.1f}{late * 0.05:6.2f}{(gone[-1] + 1) * 0.05 if len(gone) else 0:6.1f}{p[5:].max() - p[:5].max():6.1f}"
+        print(row)
+
+
 def env_gaps(x, sr):
     w = int(0.02 * sr)
     m = mono(x)
@@ -275,6 +295,8 @@ if __name__ == "__main__":
         mix(args[1:])
     elif args[0] == "mask":
         mask(args[1], args[2])
+    elif args[0] == "echo":
+        echo(args[1:])
     elif args[0] == "clicks":
         clicks(args[1:])
     elif args[0] == "levels":

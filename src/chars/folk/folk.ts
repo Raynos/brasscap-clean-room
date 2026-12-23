@@ -9,6 +9,7 @@ import type { HumanLook } from '../humanoid';
 import { castsDynamic } from '../../render/shadows';
 import { buildWeapon } from '../weapons';
 import { Face, Soft } from './face';
+import { prepareGrain } from './grain';
 import { closeUp, geometry, loadFolk, loadNear, type FolkFile } from './file';
 import { lips } from './lips';
 import { fleshMaterial, hairMaterial, handles, wearMaterial } from './mats';
@@ -225,7 +226,7 @@ export class Folk implements Humanoid {
         if (inCloseUp === this) inCloseUp = null;
         console.warn(`${this.file.info.name} has no close-up pictures`, e);
       });
-    } else if (inCloseUp === this && !says && (!seen || far > CLOSE * 1.4 || this.facing < -0.2)) this.letGo();
+    } else if (inCloseUp === this && (!seen || (!says && (far > CLOSE * 1.4 || this.facing < -0.2)))) this.letGo();
   }
 
   private letGo(): void {
@@ -269,6 +270,11 @@ export class Folk implements Humanoid {
 
   /** after the skeleton is posed: choose the level, move the face, tell the materials where the head is */
   update(dt: number, camera: THREE.Camera, lookAt: THREE.Vector3 | null = null): void {
+    // A hidden speaker still ages out even a late delivery. Skip the entire pose.
+    if (!this.root.visible) {
+      if (this.near !== 'none' || inCloseUp === this) this.keepNear(dt, Infinity);
+      return;
+    }
     const head = this.rig.bones[B.head]!;
     this.root.updateWorldMatrix(true, true);
     this.hang?.update(dt, this.root, this.holds && this.sockets.handR.userData.gripCurl !== undefined);
@@ -329,5 +335,6 @@ export class Folk implements Humanoid {
 }
 
 export async function makeFolk(id: string, o: FolkOpts = {}): Promise<Folk> {
-  return new Folk(await loadFolk(id, !!o.renderer?.hasFeature('texture-compression-astc')), o);
+  const [file] = await Promise.all([loadFolk(id, !!o.renderer?.hasFeature('texture-compression-astc')), prepareGrain()]);
+  return new Folk(file, o);
 }
