@@ -757,6 +757,8 @@ export class HumanAnim {
   private crouchVel = 0;
   private landingTime = -1;
   private landingWeight = 0;
+  /** Seconds since the boots touched, -1 when that is over: they stay where they touched. */
+  private touch = -1;
   /** Whole-body pitch applied by roll clips (read by the owner to rotate the root). */
   flipAngle = 0;
   /** Personal rhythm so a crowd doesn't breathe in step. */
@@ -1100,7 +1102,7 @@ export class HumanAnim {
   getUp(): void {
     this.stopAll();
     this.playing.length = 0;
-    this.landingTime = -1;
+    this.landingTime = this.touch = -1;
     this.air = this.crouch = this.crouchVel = 0;
     this.grounded = true;
     this.play('rise_back', { speed: clipDuration('rise_back') / .8, fadeIn: 0 });
@@ -1113,8 +1115,9 @@ export class HumanAnim {
       this.landingTime=0;
       this.landingWeight=sat((impact-6)/8);
     }
+    if (impact > 3 && !this.seated && !this.isPlaying()) this.touch = 0;
     // (the knees take it: the planted legs fold as far as the hips come down)
-    this.crouchVel -= Math.min(5.5, impact * 0.45);
+    this.crouchVel -= Math.min(6.5, impact * 0.6);
     // cloth carries on down, then flies up
     const k = Math.min(7, impact * 0.5);
     for (const s of this.tails) s.kick(-k, 0);
@@ -1165,7 +1168,12 @@ export class HumanAnim {
     this.moveBlend += (moving - this.moveBlend) * k;
     this.runBlend += (sat((speed - 2.2) / 2.6) - this.runBlend) * k;
     const sprint = sat((speed - 5.4) / 2.2);
-    this.air += ((this.grounded ? 0 : 1) - this.air) * (1 - Math.exp(-dt * (this.grounded ? 14 : 9)));
+    // (the owner says so a few ticks late, for the sake of kerbs: going up this fast is no kerb)
+    const climb = !!this.trainClimb || this.vy > 9.2 || this.reachingRoof;
+    const aloft = !this.grounded || (!climb && this.vy > 3 && this.touch < 0);
+    this.air += ((aloft ? 1 : 0) - this.air) * (1 - Math.exp(-dt * (!aloft ? 14 : climb ? 9 : 20)));
+    if (aloft) this.touch = -1;
+    else if (this.touch >= 0 && (this.touch += dt) > .4) this.touch = -1;
     this.aimSm += (this.aim - this.aimSm) * (1 - Math.exp(-dt * 14));
     this.yawSm += (this.lookYaw - this.yawSm) * (1 - Math.exp(-dt * 7));
     this.pitchSm += (this.lookPitch - this.pitchSm) * (1 - Math.exp(-dt * 7));
@@ -1217,6 +1225,7 @@ export class HumanAnim {
       // The foot gets there before the blade. On the move the normal stride owns it.
       const cut = travel < .25 && this.playing.some(p => (p.name === 'slash_1' || p.name === 'slash_3') && !p.done);
       const lead = recoil ? (recoil.impact!.site === 'chest' ? -.33 : -.238) : cut ? Math.max(.28, this.lunge) : this.lunge;
+      st.grounded = this.grounded;
       st.update(dt, this.phase, travel, heading, dyaw, hipYaw, run, sprint, lead, style, !!this.shelter && this.human.look.coat === 'dress');
       if (this.landingTime===0) st.land(heading);
       this.stepped = st.stepped;
@@ -1409,37 +1418,69 @@ export class HumanAnim {
     else if (this.vy > 9.2) this.reachingRoof = true;
     if (this.air > 0.001) {
       const a = this.air;
-      const rise = sat(this.vy / 7);
-      const fall = sat(-this.vy / 12);
       const set = (bone: number, c: number, v: number) => {
         rot[bone * 3 + c] = lerp(rot[bone * 3 + c]!, v, a);
       };
-      // Scissor over a gap, then open the leading knee to meet the deck.
-      // On the high arc reach with the free hand first, haul down through
-      // the elbow as the knee comes over and keep the blade outside.
-      const pull = this.reachingRoof ? easeInOut(sat((this.vy + 2) / 7)) : 0;
-      const drive = Math.max(run, pull) * (1 - easeInOut(sat(fall * 1.9)));
-      const reach = fall * run;
-      set(B.thighL, 0, -.55 + .2*fall - .44*rise - .87*drive - .16*pull - .22*reach);
-      set(B.shinL, 0, .95 - .4*fall + .42*rise + .22*drive);
-      set(B.thighR, 0, .2 - .3*fall + .14*drive);
-      set(B.shinR, 0, .75 - .3*fall + .42*drive + .49*reach);
-      set(B.footL, 0, .35 - .52*reach);
-      set(B.footR, 0, .45 + .22*drive);
-      // Once the ladder is below the palm, drive the elbow back past the hip.
-      const pushed = this.trainClimb?.pulled;
-      set(B.armL, 0, pushed ? .58 * pull : lerp(-.4 - .5*fall + .93*drive, -2.86, pull));
-      set(B.armL, 2, .55 + .6*fall - .28*pull);
-      set(B.armR, 0, -.2 - .6*fall + .88*reach - .93*drive + 1.19*pull);
-      set(B.armR, 2, -.6 - .55*fall - .18*drive);
-      set(B.foreL, 0, -.7 + .42*pull);
-      set(B.foreR, 0, -.8 - .24*drive);
-      set(B.chest, 0, -.08 + .24*fall + .15*drive);
-      set(B.hips, 0, .05 + .07*fall + .17*drive);
-      rot[B.spine*3] += a * drive * .12;
-      rot[B.chest*3+1] += a * (.26*drive - .54*pull);
-      rot[B.head*3] -= a * (.25*drive + .28*pull);
-      off[1] = lerp(off[1]!, 0, a);
+      if (this.reachingRoof || this.trainClimb) {
+        const rise = sat(this.vy / 7);
+        const fall = sat(-this.vy / 12);
+        // Scissor over a gap, then open the leading knee to meet the deck.
+        // On the high arc reach with the free hand first, haul down through
+        // the elbow as the knee comes over and keep the blade outside.
+        const pull = this.reachingRoof ? easeInOut(sat((this.vy + 2) / 7)) : 0;
+        const drive = Math.max(run, pull) * (1 - easeInOut(sat(fall * 1.9)));
+        const reach = fall * run;
+        set(B.thighL, 0, -.55 + .2*fall - .44*rise - .87*drive - .16*pull - .22*reach);
+        set(B.shinL, 0, .95 - .4*fall + .42*rise + .22*drive);
+        set(B.thighR, 0, .2 - .3*fall + .14*drive);
+        set(B.shinR, 0, .75 - .3*fall + .42*drive + .49*reach);
+        set(B.footL, 0, .35 - .52*reach);
+        set(B.footR, 0, .45 + .22*drive);
+        // Once the ladder is below the palm, drive the elbow back past the hip.
+        const pushed = this.trainClimb?.pulled;
+        set(B.armL, 0, pushed ? .58 * pull : lerp(-.4 - .5*fall + .93*drive, -2.86, pull));
+        set(B.armL, 2, .55 + .6*fall - .28*pull);
+        set(B.armR, 0, -.2 - .6*fall + .88*reach - .93*drive + 1.19*pull);
+        set(B.armR, 2, -.6 - .55*fall - .18*drive);
+        set(B.foreL, 0, -.7 + .42*pull);
+        set(B.foreR, 0, -.8 - .24*drive);
+        set(B.chest, 0, -.08 + .24*fall + .15*drive);
+        set(B.hips, 0, .05 + .07*fall + .17*drive);
+        rot[B.spine*3] += a * drive * .12;
+        rot[B.chest*3+1] += a * (.26*drive - .54*pull);
+        rot[B.head*3] -= a * (.25*drive + .28*pull);
+        off[1] = lerp(off[1]!, 0, a);
+      } else {
+        // By the speed up or down, never by the clock, so a hop, a jump and a long drop each get what
+        // they have time for: the leg that pushes is long behind the body, both knees come up over the
+        // top, and the legs are let down again to find the ground.
+        const push = easeInOut(sat((this.vy - 2) / 4));
+        const reach = easeInOut(sat((-this.vy - 1) / 5.5));
+        const over = 1 - push - reach;
+        const three = (p: number, o: number, r: number) => p * push + o * over + r * reach;
+        const both = (standing: number, running: number) => lerp(standing, running, run);
+        // at a run one knee drives and the other leg trails: a stride drawn out over the gap
+        set(B.thighL, 0, both(three(.12, -1.32, -.46), three(-1.22, -1.55, -.62)));
+        set(B.shinL, 0, both(three(.14, 1.72, .5), three(1.35, 1.42, .42)));
+        set(B.footL, 0, both(three(.72, .3, -.04), three(.3, .22, .16)));
+        set(B.thighR, 0, both(three(.2, -1.02, -.3), three(.52, .12, .2)));
+        set(B.shinR, 0, both(three(.1, 1.58, .42), three(.1, 1.5, .85)));
+        set(B.footR, 0, both(three(.8, .42, -.12), three(.8, .55, .42)));
+        // thrown up by the push, gathered at the top, spread wide and low to land
+        set(B.armL, 0, both(three(-1.35, -.8, -.35), three(.62, .38, -.5)));
+        set(B.armL, 2, three(.4, .62, 1.08));
+        set(B.armR, 0, both(three(-.75, -.45, -.3), three(-1.1, -.85, -.1)));
+        set(B.armR, 2, three(-.42, -.62, -1.05));
+        set(B.foreL, 0, three(-.5, -1.05, -.6));
+        set(B.foreR, 0, three(-.7, -1.1, -.65));
+        // the back opens with the push, folds over the knees and looks for the ground
+        set(B.hips, 0, both(three(-.02, .16, .12), three(.2, .24, .12)));
+        set(B.chest, 0, both(three(-.1, .22, .14), three(.04, .2, .14)));
+        rot[B.spine * 3] += a * three(0, .16, .06);
+        rot[B.chest * 3 + 1] += a * run * three(.26, .2, 0);
+        rot[B.head * 3] -= a * three(.02, .4, .12);
+        off[1] = lerp(off[1]!, 0, a);
+      }
     }
 
     // ---------------------------------------------------- carried weapon (lowest-priority arm pose)
@@ -1677,7 +1718,7 @@ export class HumanAnim {
     // ---------------------------------------------------- landing crouch
     if (Math.abs(this.crouch) > 0.001) {
       const c = Math.max(0, -this.crouch);
-      off[1] += -c * 0.5;
+      off[1] += -c * 0.85;
       rot[B.thighL * 3] += -c * 1.3;
       rot[B.thighR * 3] += -c * 1.3;
       rot[B.shinL * 3] += c * 2.4;
@@ -1727,7 +1768,7 @@ export class HumanAnim {
     // itself (a roll, a fall, a lunge) keeps them; one that only moves the hips gets the knees for free.
     // (hips that a clip throws forward take the left foot with them, a step into the blow: next frame's mark)
     this.lunge = this.acting ? 0 : 2.2 * Math.max(0, off[2]! - 0.02) * hipW;
-    this.plantLegs(dt, (1 - legW) * (landing ? 1 : 1 - this.air) * (this.seated > 0.001 ? 0 : 1));
+    this.plantLegs(dt, (1 - legW) * (landing || this.touch >= 0 ? 1 : 1 - this.air) * (this.seated > 0.001 ? 0 : 1));
 
     // ---------------------------------------------------- cloth
     const human = this.human;

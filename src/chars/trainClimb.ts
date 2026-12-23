@@ -98,7 +98,7 @@ export class TrainClimb {
       if (!step) continue;
       const i = left ? B.thighL : B.thighR, side = left ? 1 : -1;
       // Clear the riser with the toe before laying the sole on the bar.
-      const lift = bar === ladders.boxcar ? (left ? .28 : .17)*Math.sin(Math.PI*step) : 0;
+      const lift = bar === ladders.boxcar ? (left ? .33 : .22)*Math.sin(Math.PI*step) : 0;
       car.localToWorld(target.set(s*(bar.x-side*.115),height+bar.lip,s*(bar.z+lift)));
       target.sub(offset.set(0,-.0555,.105).multiplyScalar(scale).applyQuaternion(facing));
       const reach = b[i].getWorldPosition(offset).distanceTo(target)/scale;
