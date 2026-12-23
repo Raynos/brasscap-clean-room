@@ -1,17 +1,21 @@
 // Offline world bake: density volume -> surface-nets mesh -> AO -> chunk files.
-//   npx tsx tools/bake/bake.ts [--if-stale] [--cell 2.5]
+//   npx tsx tools/bake/bake.ts [--if-stale] [--cell 2.5] [--as-built] [--out dir]
 import { Worker } from 'node:worker_threads';
 import { cpus } from 'node:os';
 import { mkdirSync, writeFileSync, statSync, readdirSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deflateSync } from 'node:zlib';
+import { freeAt, useAsBuilt } from '../../src/world/density';
 import { APRON, INTERIOR_MATS, ZONE, trackPath, riverPath } from '../../src/world/layout';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '../..');
-const outDir = join(root, 'public/world');
 const args = process.argv.slice(2);
+const outDir = args.includes('--out') ? args[args.indexOf('--out') + 1]! : join(root, 'public/world');
+/** The rock before it was carved (density.ts): what tools/world/pins.ts reads. */
+const asBuilt = args.includes('--as-built');
+useAsBuilt(asBuilt);
 const argVal = (name: string, def: number) => {
   const i = args.indexOf(name);
   return i >= 0 ? Number(args[i + 1]) : def;
@@ -25,7 +29,7 @@ if (args.includes('--if-stale') && existsSync(join(outDir, 'manifest.json'))) {
     ...readdirSync(here).map((f) => join(here, f)),
     join(root, 'src/core/noise.ts'),
   ];
-  const BAKE_INPUTS = /(layout|density|spline|noise|bake|worker)\.ts$/;
+  const BAKE_INPUTS = /(layout|density|scarp|beds|pins|mines|houses|mission|spline|noise|bake|worker)\.ts$/;
   const stale = srcs.some((f) => BAKE_INPUTS.test(f) && statSync(f).mtimeMs > outTime);
   if (!stale) {
     console.log('[bake] up to date');
@@ -48,6 +52,7 @@ const grid = { nx, ny, nz, cell, x0, y0, z0 };
 const N = nx * ny * nz;
 const volSab = new SharedArrayBuffer(N * 4);
 const matSab = new SharedArrayBuffer(N);
+const sunSab = new SharedArrayBuffer(N);
 const vol = new Float32Array(volSab);
 const mats = new Uint8Array(matSab);
 const vi = (ix: number, iy: number, iz: number) => (iz * nx + ix) * ny + iy;
@@ -58,11 +63,11 @@ const workers = Array.from(
   { length: nWorkers },
   () =>
     new Worker(join(here, 'worker.ts'), {
-      workerData: { grid, vol: volSab, mats: matSab },
+      workerData: { grid, vol: volSab, mats: matSab, sun: sunSab, asBuilt },
       execArgv: ['--import', 'tsx'],
     }),
 );
-function runJobs(jobs: any[]): Promise<void> {
+function runJobs(jobs: any[], got?: (m: any) => void): Promise<void> {
   return new Promise((resolve, reject) => {
     let next = 0;
     let done = 0;
@@ -74,7 +79,8 @@ function runJobs(jobs: any[]): Promise<void> {
       w.removeAllListeners('message');
       w.removeAllListeners('error');
       w.on('error', reject);
-      w.on('message', () => {
+      w.on('message', (m: any) => {
+        got?.(m);
         done++;
         if (done === jobs.length) resolve();
         else feed();
@@ -107,9 +113,14 @@ async function main() {
   }
   lap(`density ${nx}x${ny}x${nz} @ ${cell}m`);
 
-  // ---- 2. surface nets: full detail inside the cube, half detail on the apron
+  // ---- 2. the mesh: full detail inside the cube, half detail on the apron. Dual contouring: one
+  // vertex to a lattice cell the surface passes through, put where the planes of the faces that cross
+  // the cell meet, so a ledge has an edge and a block a corner (a vertex at the mean of the crossings,
+  // as surface nets have it, rounds every one of them off by most of a metre).
   let pos: number[] = [];
   let vmat: number[] = [];
+  /** By vertex: how free the rock was to be carved there. */
+  const vfree: number[] = [];
   const tris: number[] = [];
   const triCell: number[] = []; // owning lattice sample (fine coords) per triangle vertex
   const corner = new Float32Array(8);
@@ -119,7 +130,58 @@ async function main() {
     [0, 2], [1, 3], [4, 6], [5, 7], // y
     [0, 4], [1, 5], [2, 6], [3, 7], // z
   ];
-  const extract = (S: number, include: (wx: number, wz: number) => boolean) => {
+  const EDGE = 24; // fine detail runs this far past the cube
+  const Q = new Float64Array(12 * 6);
+  const V = [0, 0, 0];
+  /** The point nearest all the planes through the `n` crossings in Q, held near their mean and inside the cell: into V. */
+  const corner3 = (n: number, mx: number, my: number, mz: number): void => {
+    const hold = 0.035 * n;
+    let a = hold, b = 0, c = 0, d = hold, e = 0, f = hold;
+    let r0 = 0, r1 = 0, r2 = 0;
+    for (let i = 0; i < n; i++) {
+      const q = i * 6;
+      const X = Q[q + 3]!, Y = Q[q + 4]!, Z = Q[q + 5]!;
+      const w = X * (Q[q]! - mx) + Y * (Q[q + 1]! - my) + Z * (Q[q + 2]! - mz);
+      a += X * X;
+      b += X * Y;
+      c += X * Z;
+      d += Y * Y;
+      e += Y * Z;
+      f += Z * Z;
+      r0 += X * w;
+      r1 += Y * w;
+      r2 += Z * w;
+    }
+    const A = d * f - e * e, B = c * e - b * f, C = b * e - c * d;
+    const det = a * A + b * B + c * C || 1;
+    const D = a * f - c * c, E = b * c - a * e, F = a * d - b * b;
+    V[0] = Math.min(0.97, Math.max(0.03, mx + (A * r0 + B * r1 + C * r2) / det));
+    V[1] = Math.min(0.97, Math.max(0.03, my + (B * r0 + D * r1 + E * r2) / det));
+    V[2] = Math.min(0.97, Math.max(0.03, mz + (C * r0 + E * r1 + F * r2) / det));
+  };
+  const crossed = async (S: number): Promise<{ at: Map<number, number>; H: Float64Array }> => {
+    const parts: Float64Array[] = [];
+    // (a cell past the region each way: a cell asks for edges on all its sides)
+    const fine = S === 1;
+    const lo = fine ? -EDGE - 5 : -EDGE + 7;
+    const hi = fine ? ZONE + EDGE + 5 : ZONE + EDGE - 7;
+    await runJobs(
+      ranges(Math.floor((nz - 1) / S) + 1, nWorkers * 8).map(([zFrom, zTo]) => ({ type: 'cross', S, zFrom, zTo, lo, hi, inside: fine })),
+      (m) => parts.push(m.got),
+    );
+    const H = new Float64Array(parts.reduce((s, p) => s + p.length, 0));
+    let o = 0;
+    for (const p of parts) {
+      H.set(p, o);
+      o += p.length;
+    }
+    const at = new Map<number, number>();
+    for (let i = 0; i < H.length; i += 5) at.set(H[i]!, i);
+    lap(`crossings @ ${S * cell}m: ${at.size}`);
+    return { at, H };
+  };
+  const extract = async (S: number, include: (wx: number, wz: number) => boolean) => {
+    const { at: crossAt, H } = await crossed(S);
     const cnx = Math.floor((nx - 1) / S);
     const cny = Math.floor((ny - 1) / S);
     const cnz = Math.floor((nz - 1) / S);
@@ -140,20 +202,50 @@ async function main() {
             if (d > 0) mask |= 1 << c;
           }
           if (mask === 0 || mask === 255) continue;
-          let sx = 0;
-          let sy = 0;
-          let sz = 0;
+          // the crossings of this cell's edges, and their mean
           let n = 0;
-          for (const [a, b] of EDGES) {
-            const da = corner[a!]!;
-            const db = corner[b!]!;
-            if (da > 0 === db > 0) continue;
-            const t = da / (da - db);
-            sx += (a! & 1) + ((b! & 1) - (a! & 1)) * t;
-            sy += ((a! >> 1) & 1) + (((b! >> 1) & 1) - ((a! >> 1) & 1)) * t;
-            sz += ((a! >> 2) & 1) + (((b! >> 2) & 1) - ((a! >> 2) & 1)) * t;
+          let mx = 0;
+          let my = 0;
+          let mz = 0;
+          let wx0 = 0;
+          let wy0 = 0;
+          let wz0 = 0;
+          for (let e = 0; e < 12; e++) {
+            const [a, b] = EDGES[e]!;
+            if (corner[a!]! > 0 === corner[b!]! > 0) continue;
+            const ax = e >> 2;
+            const cx = x + (a! & 1);
+            const cy = y + ((a! >> 1) & 1);
+            const cz = z + ((a! >> 2) & 1);
+            const k = crossAt.get(sv(cx, cy, cz) * 3 + ax);
+            // (the crossing as the samples alone put it, for the rock kept as it was)
+            const t0 = corner[a!]! / (corner[a!]! - corner[b!]!);
+            const t = k === undefined ? t0 : H[k + 1]!;
+            wx0 += (a! & 1) + (ax === 0 ? t0 : 0);
+            wy0 += ((a! >> 1) & 1) + (ax === 1 ? t0 : 0);
+            wz0 += ((a! >> 2) & 1) + (ax === 2 ? t0 : 0);
+            const q = n * 6;
+            Q[q] = (a! & 1) + (ax === 0 ? t : 0);
+            Q[q + 1] = ((a! >> 1) & 1) + (ax === 1 ? t : 0);
+            Q[q + 2] = ((a! >> 2) & 1) + (ax === 2 ? t : 0);
+            Q[q + 3] = k === undefined ? 0 : H[k + 2]!;
+            Q[q + 4] = k === undefined ? 0 : H[k + 3]!;
+            Q[q + 5] = k === undefined ? 0 : H[k + 4]!;
+            mx += Q[q]!;
+            my += Q[q + 1]!;
+            mz += Q[q + 2]!;
             n++;
           }
+          mx /= n;
+          my /= n;
+          mz /= n;
+          corner3(n, mx, my, mz);
+          // (near a pin the rock is meshed as it always was, to the centimetre: decks and rails were set on that)
+          const free = freeAt(x0 + (x + mx) * step, y0 + (y + my) * step, z0 + (z + mz) * step);
+          V[0] = wx0 / n + (V[0]! - wx0 / n) * free;
+          V[1] = wy0 / n + (V[1]! - wy0 / n) * free;
+          V[2] = wz0 / n + (V[2]! - wz0 / n) * free;
+          vfree.push(free);
           // material: the solid corner nearest the surface
           let bm = 0;
           let bd = Infinity;
@@ -164,19 +256,38 @@ async function main() {
             }
           }
           cellVert[ci(x, y, z)] = pos.length / 3;
-          pos.push(x0 + (x + sx / n) * step, y0 + (y + sy / n) * step, z0 + (z + sz / n) * step);
+          pos.push(x0 + (x + V[0]!) * step, y0 + (y + V[1]!) * step, z0 + (z + V[2]!) * step);
           vmat.push(bm);
         }
       }
     }
-    const quad = (a: number, b: number, c: number, d: number, flip: boolean, x: number, y: number, z: number) => {
+    /** How well a triangle faces the way (nx, ny, nz) the rock faces at the quad's own crossing: 1 to -1. */
+    const facing = (a: number, b: number, c: number, k: number): number => {
+      const ux = pos[b * 3]! - pos[a * 3]!, uy = pos[b * 3 + 1]! - pos[a * 3 + 1]!, uz = pos[b * 3 + 2]! - pos[a * 3 + 2]!;
+      const vx = pos[c * 3]! - pos[a * 3]!, vy = pos[c * 3 + 1]! - pos[a * 3 + 1]!, vz = pos[c * 3 + 2]! - pos[a * 3 + 2]!;
+      const X = uy * vz - uz * vy, Y = uz * vx - ux * vz, Z = ux * vy - uy * vx;
+      const l = Math.hypot(X, Y, Z);
+      return l < 1e-6 ? 0 : (X * H[k + 2]! + Y * H[k + 3]! + Z * H[k + 4]!) / l;
+    };
+    const quad = (a: number, b: number, c: number, d: number, flip: boolean, x: number, y: number, z: number, ax: number) => {
       if (a < 0 || b < 0 || c < 0 || d < 0) return;
       if (flip) {
         const t = b;
         b = d;
         d = t;
       }
-      // split along the shorter diagonal
+      // split so that neither half folds back over a corner; else along the shorter diagonal
+      const k = crossAt.get(sv(x, y, z) * 3 + ax);
+      if (k !== undefined && vfree[a]! + vfree[b]! + vfree[c]! + vfree[d]! > 2) {
+        const ac = Math.min(facing(a, b, c, k), facing(a, c, d, k));
+        const bd = Math.min(facing(a, b, d, k), facing(b, c, d, k));
+        if (Math.abs(ac - bd) > 0.12) {
+          if (ac > bd) tris.push(a, b, c, a, c, d);
+          else tris.push(a, b, d, b, c, d);
+          triCell.push(x * S, y * S, z * S, x * S, y * S, z * S);
+          return;
+        }
+      }
       const dac = (pos[a * 3]! - pos[c * 3]!) ** 2 + (pos[a * 3 + 1]! - pos[c * 3 + 1]!) ** 2 + (pos[a * 3 + 2]! - pos[c * 3 + 2]!) ** 2;
       const dbd = (pos[b * 3]! - pos[d * 3]!) ** 2 + (pos[b * 3 + 1]! - pos[d * 3 + 1]!) ** 2 + (pos[b * 3 + 2]! - pos[d * 3 + 2]!) ** 2;
       if (dac <= dbd) tris.push(a, b, c, a, c, d);
@@ -188,26 +299,51 @@ async function main() {
         for (let y = 1; y < cny; y++) {
           const d0 = vol[sv(x, y, z)]! > 0;
           if (d0 !== vol[sv(x + 1, y, z)]! > 0)
-            quad(cellVert[ci(x, y - 1, z - 1)]!, cellVert[ci(x, y, z - 1)]!, cellVert[ci(x, y, z)]!, cellVert[ci(x, y - 1, z)]!, !d0, x, y, z);
+            quad(cellVert[ci(x, y - 1, z - 1)]!, cellVert[ci(x, y, z - 1)]!, cellVert[ci(x, y, z)]!, cellVert[ci(x, y - 1, z)]!, !d0, x, y, z, 0);
           if (d0 !== vol[sv(x, y + 1, z)]! > 0)
-            quad(cellVert[ci(x - 1, y, z - 1)]!, cellVert[ci(x - 1, y, z)]!, cellVert[ci(x, y, z)]!, cellVert[ci(x, y, z - 1)]!, !d0, x, y, z);
+            quad(cellVert[ci(x - 1, y, z - 1)]!, cellVert[ci(x - 1, y, z)]!, cellVert[ci(x, y, z)]!, cellVert[ci(x, y, z - 1)]!, !d0, x, y, z, 1);
           if (d0 !== vol[sv(x, y, z + 1)]! > 0)
-            quad(cellVert[ci(x - 1, y - 1, z)]!, cellVert[ci(x, y - 1, z)]!, cellVert[ci(x, y, z)]!, cellVert[ci(x - 1, y, z)]!, !d0, x, y, z);
+            quad(cellVert[ci(x - 1, y - 1, z)]!, cellVert[ci(x, y - 1, z)]!, cellVert[ci(x, y, z)]!, cellVert[ci(x - 1, y, z)]!, !d0, x, y, z, 2);
         }
       }
     }
   };
-  const EDGE = 24; // fine detail runs this far past the cube
-  extract(1, (wx, wz) => wx > -EDGE - 2 && wx < ZONE + EDGE + 2 && wz > -EDGE - 2 && wz < ZONE + EDGE + 2);
+  await extract(1, (wx, wz) => wx > -EDGE - 2 && wx < ZONE + EDGE + 2 && wz > -EDGE - 2 && wz < ZONE + EDGE + 2);
   const fineTris = tris.length / 3;
-  extract(2, (wx, wz) => !(wx > -EDGE + 3 && wx < ZONE + EDGE - 3 && wz > -EDGE + 3 && wz < ZONE + EDGE - 3));
+  await extract(2, (wx, wz) => !(wx > -EDGE + 3 && wx < ZONE + EDGE - 3 && wz > -EDGE + 3 && wz < ZONE + EDGE - 3));
+  // Where a canyon runs out through the edge of the baked country the mesher shuts its mouth with a
+  // wall. Its mouth shows the country beyond, so that wall is left out. (The rock's shader used to
+  // throw it away pixel by pixel, on every pixel of rock there is.)
+  {
+    const lo = -APRON + 6.5;
+    const hi = ZONE + APRON - 6.5;
+    let o = 0;
+    for (let t = 0; t < tris.length; t += 3) {
+      const [a, b, c] = [tris[t]! * 3, tris[t + 1]! * 3, tris[t + 2]! * 3];
+      const cx = (pos[a]! + pos[b]! + pos[c]!) / 3;
+      const cz = (pos[a + 2]! + pos[b + 2]! + pos[c + 2]!) / 3;
+      const ux = pos[b]! - pos[a]!, uy = pos[b + 1]! - pos[a + 1]!, uz = pos[b + 2]! - pos[a + 2]!;
+      const vx = pos[c]! - pos[a]!, vy = pos[c + 1]! - pos[a + 1]!, vz = pos[c + 2]! - pos[a + 2]!;
+      const X = uy * vz - uz * vy, Y = uz * vx - ux * vz, Z = ux * vy - uy * vx;
+      const l = Math.hypot(X, Y, Z) || 1;
+      const inward = Math.max(cx < lo ? X : 0, cx > hi ? -X : 0, cz < lo ? Z : 0, cz > hi ? -Z : 0) / l;
+      const end = cx < lo - 2 || cx > hi + 2 || cz < lo - 2 || cz > hi + 2;
+      if ((inward > 0.45 || end) && Math.abs(Y) / l < 0.7) continue;
+      for (let i = 0; i < 3; i++) {
+        tris[o + i] = tris[t + i]!;
+        triCell[o + i] = triCell[t + i]!;
+      }
+      o += 3;
+    }
+    tris.length = triCell.length = o;
+  }
   const nVerts = pos.length / 3;
   const posSab = new SharedArrayBuffer(nVerts * 12);
   const P = new Float32Array(posSab);
   P.set(pos);
   pos = [];
   console.log(`[bake] fine tris ${fineTris}, apron tris ${tris.length / 3 - fineTris}`);
-  lap(`surface nets: ${nVerts} verts, ${tris.length / 3} tris`);
+  lap(`mesh: ${nVerts} verts, ${tris.length / 3} tris`);
 
   // ---- 3. normals from the density gradient, then AO + sky visibility
   const nrmSab = new SharedArrayBuffer(nVerts * 12);
@@ -248,9 +384,53 @@ async function main() {
     Nrm[i * 3 + 2] = gz;
   }
   const aoSab = new SharedArrayBuffer(nVerts * 2);
-  await runJobs(ranges(nVerts, nWorkers * 8).map(([from, to]) => ({ type: 'ao', pos: posSab, nrm: nrmSab, out: aoSab, from, to })));
+  const toneSab = new SharedArrayBuffer(nVerts);
+  const Tone = new Uint8Array(toneSab);
+  await runJobs(ranges(nVerts, nWorkers * 8).map(([from, to]) => ({ type: 'ao', pos: posSab, nrm: nrmSab, out: aoSab, tone: toneSab, from, to })));
   const AO = new Uint8Array(aoSab);
   lap('ao + sky visibility');
+
+  // ---- 3b. bounced sunlight: into the probes twice (light off one wall, then off two), then onto the mesh
+  const pcell = 10;
+  const pnx = Math.round((ZONE + 2 * APRON) / pcell) + 1;
+  const pnz = pnx;
+  const pny = Math.round(ZONE / pcell) + 1;
+  const bounceOf = async (before: SharedArrayBuffer | null): Promise<SharedArrayBuffer> => {
+    const out = new SharedArrayBuffer(pnx * pny * pnz * 12);
+    await runJobs(ranges(pnz, nWorkers * 4).map(([from, to]) => ({ type: 'bounce', out, before, from, to, pcell, pnx, pny, pnz })));
+    // a probe inside the rock takes the light of its open neighbours, so a face near it is not darkened by it
+    const B = new Float32Array(out);
+    for (let pass = 0; pass < 3; pass++) {
+      const src = B.slice();
+      for (let k = 0; k < pnz; k++)
+        for (let j = 0; j < pny; j++)
+          for (let i = 0; i < pnx; i++) {
+            const o = ((k * pny + j) * pnx + i) * 3;
+            if (src[o]! >= 0) continue;
+            const s = [0, 0, 0];
+            let n = 0;
+            for (const [a, b, c] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) {
+              const ii = i + a!;
+              const jj = j + b!;
+              const kk = k + c!;
+              if (ii < 0 || jj < 0 || kk < 0 || ii >= pnx || jj >= pny || kk >= pnz) continue;
+              const q = ((kk * pny + jj) * pnx + ii) * 3;
+              if (src[q]! < 0) continue;
+              for (let e = 0; e < 3; e++) s[e]! += src[q + e]!;
+              n++;
+            }
+            if (n) for (let e = 0; e < 3; e++) B[o + e] = s[e]! / n;
+          }
+    }
+    for (let i = 0; i < B.length; i++) if (B[i]! < 0) B[i] = 0;
+    return out;
+  };
+  const bounceSab = await bounceOf(await bounceOf(null));
+  const Bounce = new Float32Array(bounceSab);
+  const shineSab = new SharedArrayBuffer(nVerts);
+  const Shine = new Uint8Array(shineSab);
+  await runJobs(ranges(nVerts, nWorkers * 8).map(([from, to]) => ({ type: 'shine', pos: posSab, nrm: nrmSab, out: shineSab, before: bounceSab, from, to, pcell, pnx, pny, pnz })));
+  lap('bounced sunlight');
 
   // ---- 4. chunking
   const CH = 32;
@@ -306,9 +486,9 @@ async function main() {
         if (v > max[c]!) max[c] = v;
       }
       a[i * 4] = AO[g * 2]!;
-      a[i * 4 + 1] = AO[g * 2 + 1]!;
+      a[i * 4 + 1] = Shine[g]!;
       a[i * 4 + 2] = vmat[g]!;
-      a[i * 4 + 3] = 0;
+      a[i * 4 + 3] = Tone[g]!;
       remap[g] = -1;
     });
     posParts.push(p);
@@ -362,10 +542,6 @@ async function main() {
   writeFileSync(join(outDir, 'height.bin'), buf(H));
 
   // ---- 6. sky-visibility probe volume
-  const pcell = 10;
-  const pnx = Math.round((ZONE + 2 * APRON) / pcell) + 1;
-  const pnz = pnx;
-  const pny = Math.round(ZONE / pcell) + 1;
   const probeSab = new SharedArrayBuffer(pnx * pny * pnz);
   await runJobs(
     ranges(pnz, nWorkers * 4).map(([from, to]) => ({ type: 'probe', out: probeSab, px0: x0, py0: y0, pz0: z0, pcell, pnx, pny, pnz, from, to })),
@@ -396,12 +572,19 @@ async function main() {
         }
   }
   for (let i = 0; i < probe.length; i++) if (probe[i] === 255) probe[i] = 0;
-  writeFileSync(join(outDir, 'probe.bin'), Buffer.from(probe));
+  // four bytes a probe: the sky it sees, then the bounced light a face takes there turned from the
+  // sun, turned down, and any other way (as square roots: most of it is dim)
+  const four = new Uint8Array(probe.length * 4);
+  for (let i = 0; i < probe.length; i++) {
+    four[i * 4] = probe[i]!;
+    for (let e = 0; e < 3; e++) four[i * 4 + 1 + e] = Math.round(Math.sqrt(Math.min(1, Bounce[i * 3 + e]!)) * 255);
+  }
+  writeFileSync(join(outDir, 'probe.bin'), Buffer.from(four));
   lap('heightmap + probes');
 
   // ---- 7. manifest + debug map
   const manifest = {
-    version: 1,
+    version: 2,
     cell,
     origin: [x0, y0, z0],
     dims: [nx, ny, nz],

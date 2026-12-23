@@ -14,6 +14,7 @@ import { Terrain, createFarGround } from '../world/terrain';
 import { buildWorld, type World } from '../world/world';
 import { AudioBridge } from './audiobridge';
 import { CameraRig } from './camera';
+import { built, DrawnNear } from './drawn';
 import { PlantLens } from './lens';
 import { Combat } from './combat';
 import { DUNGEON_SPAWNS } from './data/dungeon-spawns';
@@ -188,6 +189,9 @@ export class Game {
     g.player = new Player(physics, g.gfx.scene, pick == null ? undefined : drifterOf(pick).look);
     g.cam = new CameraRig(g.gfx.camera, physics);
     g.cam.plants = new PlantLens(g.world.group, g.world.dresser);
+    // what the director judges a picture by: everything built (plants fade of themselves, lens.ts)
+    const drawn = (g.cam.director.drawn = new DrawnNear());
+    drawn.add(g.world.group, built);
     g.state = new PlayerState(saved?.data ?? newGame());
     if (q.has('drifter')) g.state.setFlag('drifter', drifterOf(q.get('drifter')!).id);
     g.loaded = { spot: saved?.spot ?? null, was: saved?.data?.pos ?? null, stale: !!saved?.stale };
@@ -226,7 +230,7 @@ export class Game {
       }
     }
     g.player.teleport(sx, sy, sz, yaw);
-    g.cam.yaw = yaw;
+    g.cam.director.cutTo(yaw);
     g.unstuck = new Unstuck(g);
 
     // ---- cheats for testing: ?lvl=8&gear (the kit a well-geared drifter has at that level, data/kit.ts) or ?gear=id,id
@@ -416,6 +420,10 @@ export class Game {
       }
       this.vfx.update(dt, this.gfx.camera, innerHeight);
       lights.update(dt, this.gfx.camera.position, this.time);
+    } else if (this.rpg.panels.asking) {
+      // the world waits on an answer; the shot of whoever asks still comes on, and the thumb still leans it
+      this.cam.look(real);
+      this.cam.update(real, this.player);
     }
     for (const s of this.uiSystems) s.update(real);
     this.hud.update(real);

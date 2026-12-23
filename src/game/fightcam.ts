@@ -6,6 +6,8 @@
 import { input } from '../input';
 import { BodyLens } from './bodies';
 import { FC, frameFor, shoulder, turnBy, weigh, wrap } from './fightcam-logic';
+import { BASE } from './director';
+import type { Shot } from './director-logic';
 import type { Game, System } from './game';
 import type { Mob } from './mobs/mob';
 import { QUEEN } from './queen-logic';
@@ -13,13 +15,14 @@ import { QUEEN } from './queen-logic';
 export class FightCam implements System {
   /** Who the camera is keeping in frame, if anybody. */
   foe: Mob | null = null;
-  private quiet = 9;
+  private view: Shot | null = null;
   private g: Game;
 
   constructor(g: Game) {
     this.g = g;
     // (people fade out of the camera's way rather than hold its arm off: bodies.ts)
     g.cam.bodies = new BodyLens(g);
+    g.cam.director.people = g.cam.bodies;
   }
 
   /** Bodies are solid: nobody stands inside a foe (a roll still goes through, that is what it is for). */
@@ -56,8 +59,6 @@ export class FightCam implements System {
     const g = this.g;
     const cam = g.cam;
     const pl = g.player;
-    this.quiet = Math.abs(input.lookX) + Math.abs(input.lookY) > 0.002 ? 0 : this.quiet + dt;
-
     const afoot = pl.mode !== 'ride' && pl.mode !== 'dead';
     const on = afoot && g.combat.stance === 'melee' && !cam.cine && !g.state.dead;
     let foe: Mob | null = null;
@@ -70,7 +71,9 @@ export class FightCam implements System {
         const d = Math.hypot(m.wpos.x - pl.pos.x, m.wpos.z - pl.pos.z);
         if (d > (m.def.boss ? FC.bossReach : FC.reach) || Math.abs(m.wpos.y - pl.pos.y) > 12) continue;
         // the one already in frame keeps it unless another is clearly the better
-        const w = weigh(d, !!m.def.boss, m.busy) * (m === this.foe ? 0.8 : 1);
+        // (nor one he is not facing: a swing turns him to the foe it will hit)
+        const ahead = Math.cos(Math.atan2(m.wpos.x - pl.pos.x, m.wpos.z - pl.pos.z) - pl.yaw);
+        const w = weigh(d, !!m.def.boss, m.busy) * (m === this.foe ? 0.8 : 1) * (1.15 - 0.25 * ahead);
         if (w < best) {
           best = w;
           foe = m;
@@ -79,21 +82,23 @@ export class FightCam implements System {
       }
     }
     this.foe = foe;
-    // the rig frames the fight from the side on this one (camera-logic.ts `SIDE`); a boss frames itself
-    cam.foe = foe && !foe.def.boss && !foe.burrowed ? foe.wpos : null;
-
-    let back = 0;
-    let up = 0;
-    if (foe) {
-      ({ back, up } = frameFor(foe.height, foe.radius, dist));
+    if (!foe) {
+      cam.director.drop('fight');
+      this.view = null;
+    } else {
+      // kept beside him in the picture, bosses too, with room for a big one (director.ts eases it)
+      const { back, up } = frameFor(foe.height, foe.radius, dist);
+      const v = (this.view ??= { rank: 'fight' });
+      v.rank = foe.def.boss ? 'boss' : 'fight';
+      v.arm = BASE.arm + back;
+      v.lift = up;
+      v.second = foe.burrowed ? null : foe.wpos;
+      cam.director.ask('fight', v);
       // a foe right underfoot has no bearing worth turning for
       if (input.device === 'touch' && dist > (foe.burrowed ? 2.5 : 0.6)) {
         const off = wrap(Math.atan2(foe.wpos.x - pl.pos.x, foe.wpos.z - pl.pos.z) - cam.yaw);
-        cam.yaw = wrap(cam.yaw + turnBy(off, this.quiet, dt));
+        cam.director.carry(turnBy(off, cam.director.idle, dt));
       }
     }
-    const k = 1 - Math.exp(-dt * (back > cam.boomAdd ? 2.6 : 1.2));
-    cam.boomAdd += (back - cam.boomAdd) * k;
-    cam.pivotAdd += (up - cam.pivotAdd) * k;
   }
 }

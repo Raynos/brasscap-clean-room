@@ -26,13 +26,30 @@ merges first, alone.
 - Walking that slides, rounds and vaults, proved by 80 runs; Talk beats Mount
   (Solid, first part).
 - Hand-keyed gun draw, barrels on the mark, reload round by round (Beasts).
-- 862 tests pass; one is marked as an expected failure.
+- One camera director with ranks (Solid); the body's own gun draw (Beasts).
+- The Count, all 13 quests in data, with the playable roof opening, three
+  drifters, scene director, voice auditions and a safe Long Drop (Story). A
+  bot with only player controls went from an empty save to quest 1 done in
+  133 s with no deaths, on desktop; Story did it on a simulated iPhone too.
+  Quests 2 to 13 are not yet proved end to end.
+- Camera sight lines fixed (Solid).
+- The carved rock with bounced light, and hidden-rock culling (World). Main
+  Street on the simulated phone: 626,943 triangles, 269 draws, measured in the
+  combined build; ceiling 1,039,000.
+- People build tools and the `?people=` page (People). No new person is in the
+  game itself yet.
+- 929 tests pass; one is an expected failure: the mare still snags.
+
+## Open
+
+- `unstuck.world.test.ts`, "every cage, at every stop", failed once in a full
+  run on a busy machine, then passed in two full runs and three alone. Cause
+  not found. Solid owns it.
 
 ## Waiting
 
-- **Story waits for a full fresh start.** The roof run was played by the lead
-  and works; roof to quest 2 with real controls is not proved yet. Faults sent
-  back: message over quest text, hint over health, canyon too dark, one face
-  too dark. `v3/story` conflicts with Solid in `player.ts` (imports only).
+- **The mare's new ride** (`v3/beasts`): straight runs pass, but on the carved
+  rock 13 of 160 off-heading runs snag and the limit is 12. Beasts has the
+  spots. The limit stays.
 - `tmp/wt/integrate` (branch `v3/integrate`, port 5300) is where merges are
   tested before they reach `main`.

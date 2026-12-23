@@ -6,6 +6,7 @@ import { bus } from '../core/events';
 import { Rng } from '../core/noise';
 import { mixCol } from '../chars/build';
 import { clipDuration, type Carry } from '../chars/humanAnim';
+import { B } from '../chars/humanoid';
 import { buildWeapon, stowOnBack, type WeaponModel } from '../chars/weapons';
 import { input } from '../input';
 import { atmo } from '../render/atmosphere';
@@ -21,6 +22,7 @@ import { COMBO_CHAIN, playerHit, reloadSeconds, TRIGGER_REPEAT } from './rules';
 import { Trail } from './vfx';
 import { Climb, planReload, reloadLength, roundsIn, type Reload } from './hands-logic';
 import { Viewmodel } from './viewmodel';
+import { BodyDraw } from './body-draw';
 import { wakePost } from './rpg/posts';
 
 const SKILL: Record<string, SkillDef> = Object.fromEntries(SKILLS.map((s) => [s.id, s]));
@@ -177,6 +179,7 @@ export class Combat implements System {
     });
     bus.on('player:died', () => this.onDeath());
     bus.on('item:equipped', () => this.refreshHands(true));
+    this.bodyDraw = new BodyDraw(g.player.human, g.player.anim);
     this.refreshHands(true);
   }
 
@@ -192,6 +195,67 @@ export class Combat implements System {
     return this.stance === 'gun' ? this.gun() : this.melee();
   }
 
+  /** The body's own draw, and the blade put by while it lasts. */
+  bodyDraw!: BodyDraw;
+  private blade: WeaponModel | null = null;
+
+  /** Lay a blade by: a long-hafted one in the off hand, a short one through the belt behind the holster. */
+  private layBy(m: WeaponModel): void {
+    const h = this.game.player.human;
+    if (m.twoHanded) {
+      h.sockets.handL.add(m.mesh);
+      m.mesh.position.set(0, 0, 0);
+      m.mesh.rotation.set(0, 0, 0);
+    } else {
+      h.rig.bones[B.hips]!.add(m.mesh);
+      m.mesh.position.set(-0.17, 0.02, -0.1);
+      m.mesh.rotation.set(1.85, 0, 0);
+    }
+  }
+
+  private dropBlade(): void {
+    if (!this.blade) return;
+    this.blade.mesh.removeFromParent();
+    this.blade.mesh.geometry.dispose();
+    this.blade = null;
+  }
+
+  /** The body draws (or puts up) the gun while the view goes in (or comes out). */
+  private drawBody(to: Stance, was: WeaponDef | undefined): void {
+    const pl = this.game.player;
+    const w = this.current;
+    if (to === 'gun') {
+      if (!this.held) return;
+      if (was) {
+        this.blade = buildWeapon(was.cls);
+        this.blade.mesh.layers.mask = pl.human.mesh.layers.mask;
+        this.layBy(this.blade);
+      }
+      this.bodyDraw.draw(this.held);
+      return;
+    }
+    if (!was) return;
+    const gun = buildWeapon(was.cls);
+    gun.mesh.layers.mask = pl.human.mesh.layers.mask;
+    const slung = was.cls !== 'revolvers' ? pl.human.stowed : undefined;
+    if (slung) slung.mesh.visible = false;
+    if (this.held) this.layBy(this.held);
+    pl.anim.weapon = null;
+    pl.anim.carry = 'none';
+    this.bodyDraw.away(gun, () => {
+      gun.mesh.removeFromParent();
+      gun.mesh.geometry.dispose();
+      if (slung) slung.mesh.visible = true;
+      if (!this.held) return;
+      pl.human.sockets.handR.add(this.held.mesh);
+      this.held.mesh.position.set(0, 0, 0);
+      this.held.mesh.rotation.set(0, 0, 0);
+      pl.anim.weapon = this.held;
+      pl.anim.carry = w ? (CARRY[w.cls] ?? 'none') : 'none';
+      this.trail.reset(pl.pos);
+    });
+  }
+
   /** Put the right model in the body's hand. */
   private refreshHands(force = false): void {
     const g = this.game;
@@ -200,6 +264,8 @@ export class Combat implements System {
     if (!force && id === this.heldId) return;
     this.heldId = id;
     const pl = g.player;
+    this.bodyDraw.finish();
+    this.dropBlade();
     if (this.held) {
       this.held.mesh.removeFromParent();
       this.held.mesh.geometry.dispose();
@@ -215,7 +281,7 @@ export class Combat implements System {
     pl.anim.carry = w ? (CARRY[w.cls] ?? 'none') : 'none';
     // what is not in hand is worn: revolvers in the holsters (empty if none are owned), a long gun slung on the back
     const guns = [g.state.weapon('ranged'), g.state.weapon('ranged2')];
-    pl.anim.gunsOut = w?.cls === 'revolvers' || !guns.some((x) => x?.cls === 'revolvers') ? 2 : 0;
+    pl.anim.gunsOut = !guns.some((x) => x?.cls === 'revolvers') ? 2 : w?.cls === 'revolvers' ? 1 : 0;
     const slung = guns.find((x) => x && x !== w && x.cls !== 'revolvers');
     stowOnBack(pl.human, slung ? slung.cls : null);
     this.vm.set(this.stance === 'gun' && w ? w.cls : null);
@@ -228,6 +294,7 @@ export class Combat implements System {
       s = 'melee';
     }
     if (s === this.stance) return;
+    const was = this.current;
     this.stance = s;
     this.endSwing();
     this.endEye();
@@ -236,9 +303,9 @@ export class Combat implements System {
     this.vm.cancelReload();
     this.adsOn = false;
     this.burst = null;
-    this.game.player.anim.play('draw', { speed: 1.3 });
     bus.emit('sfx', { name: s === 'gun' ? 'draw' : 'holster' });
     this.refreshHands(true);
+    this.drawBody(s, was);
   }
 
   // ---------------------------------------------------------------- frame
@@ -273,6 +340,9 @@ export class Combat implements System {
     const busy = pl.mode === 'roll' || pl.mode === 'dead';
     // in the saddle blades swing and skills work; at a train's throttle they do not
     const riding = pl.mode === 'ride' && !g.horse?.mounted;
+    // a roll does not wait for a gun to be seated; and once it is out the blade laid by is out of the way
+    if (busy) this.bodyDraw.finish();
+    if (this.blade && !this.bodyDraw.busy) this.dropBlade();
     // ---- stance switches
     if (input.pressed('holster')) this.setStance(this.stance === 'gun' ? 'melee' : 'gun');
     if (input.pressed('melee')) this.setStance('melee');
@@ -283,7 +353,7 @@ export class Combat implements System {
         this.loading = null;
         this.refreshHands(true);
         this.vm.draw();
-        g.player.anim.play('draw', { speed: 1.3 });
+        if (this.held) this.bodyDraw.draw(this.held);
       }
     }
     if (this.stance === 'gun' && !this.gun()) this.setStance('melee');
@@ -407,6 +477,7 @@ export class Combat implements System {
   }
 
   private startSwing(w: WeaponDef): void {
+    this.bodyDraw.finish();
     const g = this.game;
     const pl = g.player;
     const clips = MELEE_CLIPS[w.cls] ?? MELEE_CLIPS.knife!;
@@ -546,6 +617,7 @@ export class Combat implements System {
 
   /** The held blow let go: it lands HEAVY.strike seconds from now, worth what it was held for. */
   private beginHeavy(w: WeaponDef, held: number, at?: Mob): void {
+    this.bodyDraw.finish();
     const pl = this.game.player;
     const clip = HEAVY_CLIP[w.cls] ?? 'slash_3';
     const wasDrawn = this.drawn >= 0;

@@ -244,7 +244,7 @@ export function buildArm(m: MeshBuilder, body: Body, look: HumanLook, side: numb
  * weapon socket sits at (0, -0.085, 0.03) from the wrist with its handle
  * running back along z, so the fingers curl round that line.
  */
-export function buildHand(m: MeshBuilder, body: Body, side: number, col: Col, gloss: number, gloved: boolean): void {
+export function buildHand(m: MeshBuilder, body: Body, side: number, col: Col, gloss: number, gloved: boolean): [number, number] {
   const hand = side > 0 ? B.handL : B.handR;
   const fore = side > 0 ? B.foreL : B.foreR;
   const ox = side * body.armX;
@@ -291,6 +291,7 @@ export function buildHand(m: MeshBuilder, body: Body, side: number, col: Col, gl
         [-0.0225, -0.0045, 0.95, 0.002],
         [-0.04, -0.023, 0.8, 0.006],
       ];
+  const start = m.count;
   for (const [z0, z1, len, drop] of fingers) {
     // the right hand is closed for a grip; the left hangs looser, each finger a little more open than the last
     const o = side > 0 ? 0.5 + z0 * 4 : 0;
@@ -316,6 +317,7 @@ export function buildHand(m: MeshBuilder, body: Body, side: number, col: Col, gl
     });
     links(m, st, (p, n) => facing(n[1] > 0.6 ? dark : col, n, 0.12, 0.26), gloss, hand);
   }
+  const end = m.count;
   // the thumb: from the heel of the hand forward and over the top of the grip
   const tp: [number, number, number, number][] = [
     [0.014, -0.022, 0.024, 0.013],
@@ -342,6 +344,7 @@ export function buildHand(m: MeshBuilder, body: Body, side: number, col: Col, gl
     });
     tube(m, cuff, false, true);
   }
+  return [start, end];
 }
 
 /** A leg, hip to ankle, in trousers; the knee is three rings so it bends without folding flat. */

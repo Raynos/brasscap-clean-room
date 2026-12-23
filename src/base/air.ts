@@ -24,6 +24,8 @@ export const air = {
   /** the lens (w: 1 while it follows the drifter) and his chest: timbers on the line between them are not drawn */
   lensAt: uniform(atmo.uLensAt.value),
   lensTo: uniform(atmo.uLensTo.value),
+  /** what the camera director wants out of the picture (atmosphere.ts `uLensFade`) */
+  lensFade: uniform(atmo.uLensFade.value),
 };
 
 /** Copy the numbers the game animates (vectors and colours are shared by reference). */
