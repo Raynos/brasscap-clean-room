@@ -1,4 +1,4 @@
-import { Vector3, MathUtils } from 'three';
+import { Vector3, type Vector4, MathUtils } from 'three';
 import { QUERY_LENS } from '../physics/physics';
 import type { Shot } from './director-logic';
 import type { Game } from './game';
@@ -17,13 +17,29 @@ export class ThunderView {
   private from = new Vector3();
   private back = new Vector3();
 
+  private target?: Vector4;
+
+  release() {
+    if (this.target) this.target.w = 0;
+    this.target = undefined;
+    this.side = 0;
+  }
+
   frame(g: Game, foe: Mob, dist: number, shot: Shot) {
     // Shots are reused when the player changes target.
     shot.round = undefined;
     if (dist >= reach + extra || foe.burrowed) {
-      this.side = 0;
+      this.release();
       return;
     }
+    // CameraRig redirects the scenery mask to the boss's face during a
+    // swing. The animal's own mask must stay on the player throughout.
+    const human = g.player.human;
+    human.rig.bones[0]!.getWorldPosition(this.from);
+    human.sockets.head.getWorldPosition(this.back);
+    const centre = this.from.lerp(this.back, 0.5);
+    this.target = foe.body.materials[0]!.uniforms.uThunderChest!.value;
+    this.target!.set(centre.x, centre.y, centre.z, 1);
     const p = g.player.pos;
     const near = 1 - MathUtils.smoothstep(dist, reach, reach + extra);
     const heading = Math.atan2(foe.wpos.x - p.x, foe.wpos.z - p.z);

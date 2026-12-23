@@ -86,6 +86,7 @@ export class FightCam implements System {
         }
       }
     }
+    if (this.foe !== foe) this.thunder?.release();
     this.foe = foe;
     // stopped in front of somebody to talk to: the arm swings round until the two stand side by side (from
     // straight behind him his hat was all there was to see of them)

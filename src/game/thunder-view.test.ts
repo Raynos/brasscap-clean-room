@@ -19,6 +19,7 @@ it('swings away from the blocked shoulder and releases the side on the dive', as
   m.burrow(true);
   view.frame(a.game, m, 4, shot);
   expect(shot.round).toBeUndefined();
+  expect(m.body.materials[0]!.uniforms.uThunderChest!.value.w).toBe(0);
   m.body.dispose();
   a.physics.world.free();
 });
@@ -54,6 +55,8 @@ it.each([
   const chest = human.rig.bones[0]!.getWorldPosition(new Vector3()).lerp(human.sockets.head.getWorldPosition(new Vector3()), 0.5);
   const skin = mesh.geometry.attributes.skinIndex!;
   const last = m.body.materials[0]!.uniforms.uLastCoil!;
+  const target = m.body.materials[0]!.uniforms.uThunderChest!.value;
+  const drawn = new Vector3();
   let opaque = 0;
   const clear = () => {
     ray.ray.origin.copy(lens.position);
@@ -75,6 +78,8 @@ it.each([
     a.cam.update(dt, a.player);
     lens.updateMatrixWorld(true);
     if (i < 0) continue;
+    expect(target.w).toBe(1);
+    expect(drawn.copy(target).distanceTo(chest)).toBeLessThan(0.001);
     if ((i + 1) * dt < 1.4) expect(last.value).toBeLessThan(11);
     const hat = a.player.pos.clone();
     hat.y += 1.8 * a.player.human.root.scale.y;
@@ -90,6 +95,9 @@ it.each([
   if (process.env.QUEEN) console.log(report);
   expect(fight.foe).toBe(m);
   expect(good / frames, JSON.stringify(report)).toBeGreaterThanOrEqual(0.9);
+  m.setAggro(false);
+  fight.update(dt);
+  expect(target.w).toBe(0);
   m.body.attack({ kind: 'melee', anim: 'bite', windup: 0.85, recover: 0.8, reach: 6, arc: 70, mult: 1.15 });
   for (let i = 0; i < 1.65 * hz; i++) {
     m.body.update(dt, distance);
