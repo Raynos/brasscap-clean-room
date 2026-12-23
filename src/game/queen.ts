@@ -263,7 +263,7 @@ export class QueenHunt implements System {
     const f = (this.framing ??= { rank: 'boss' });
     f.arm = this.g.train.driving ? undefined : bore ? BORE.arm : up ? 8.4 : 6;
     f.lift = this.g.train.driving ? undefined : bore ? -0.15 : up ? 1.5 : 0.6;
-    f.second = up ? (bore ? this.face : this.mob!.wpos) : null;
+    f.second = up ? (bore ? this.face : this.herself(this.mob!, dt)) : null;
     f.round = undefined;
     if (bore && up) {
       // three-quarter on: they are on one side of the picture and all of her head on the other, the lens as
@@ -274,6 +274,25 @@ export class QueenHunt implements System {
     }
     cam.director.ask('queen', f);
   }
+  /**
+   * Where she is, for the lens: her head while a blow is made with it. For the breath it is at the end of the car
+   * and the rest of her out at the side, and framed with the rest of her the drifter was in the corner.
+   */
+  private herself(m: Mob, dt: number): THREE.Vector3 {
+    const move = m.body instanceof QueenFoe ? m.body.act?.kind : undefined;
+    const byHead = move === 'spit' || move === 'slam' || move === 'breath' || move === 'below';
+    this.headW += ((byHead ? 1 : 0) - this.headW) * (1 - Math.exp(-dt * 3));
+    if (byHead) (m.body as QueenFoe).head(this.headOff).sub(m.wpos);
+    // (level with the rest of her: only the way to look is the head's)
+    this.seen.copy(m.wpos);
+    this.seen.x += this.headOff.x * this.headW;
+    this.seen.z += this.headOff.z * this.headW;
+    return this.seen;
+  }
+  private headW = 0;
+  /** From the rest of her to her head (kept from the last blow while the view goes back: the train has moved on). */
+  private headOff = new THREE.Vector3();
+  private seen = new THREE.Vector3();
   /** Which side the lens stands on under the rock (+1 the train's left, her head then on the right of the picture). */
   private lens: -1 | 1 = 1;
   private lantern = new THREE.Vector3();
