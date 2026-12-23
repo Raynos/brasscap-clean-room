@@ -14,6 +14,7 @@ import { POIS } from '../../world/pois';
 import { idleOf, NPCS } from '../data/npcs';
 import type { NpcDef } from '../defs';
 import type { Game } from '../game';
+import { besieged } from '../siege-logic';
 import { GONE, npcFlag, npcPlace, npcSpot } from './logic';
 import { NPC_LOOKS } from './looks';
 import { ATTEND, BECKON, ringStations, roundFor, startRound, stepRound, turnStation, type Act, type RoundState, type Station } from './townlife-logic';
@@ -95,7 +96,7 @@ export class NpcActor {
 
   /** Can you talk to them where they are? (Wen in her cage cannot.) */
   get free(): boolean {
-    return this.place !== 'wen_cage' && this.place !== GONE;
+    return this.place !== 'wen_cage' && this.place !== GONE && !this.place.endsWith('_inside');
   }
 
   get built(): boolean {
@@ -395,8 +396,9 @@ export class NpcActors {
   placeAll(questState: (id: string) => string = this.questState): void {
     this.questState = questState;
     const st = this.game.state;
+    const siege = besieged(st.save.quests.mq03);
     const places = new Map<NpcActor, string>();
-    for (const a of this.list) places.set(a, a.place && this.stays(a) ? a.place : npcPlace(a.def, st.getFlag(npcFlag(a.def.id)), questState));
+    for (const a of this.list) places.set(a, a.place && this.stays(a) ? a.place : npcPlace(a.def, st.getFlag(npcFlag(a.def.id)), questState, siege));
     // places someone left or arrived at get re-seated (the ring at Candlewick changes)
     const dirty = new Set<string>();
     for (const a of this.list) {
@@ -538,7 +540,7 @@ export class NpcActors {
       const dz = p.z - a.pos.z;
       const dy = p.y - a.pos.y;
       a.dist = Math.abs(dy) > 30 ? Infinity : Math.sqrt(dx * dx + dz * dz);
-      if (a.dist > HIDE_RANGE) {
+      if (a.dist > HIDE_RANGE || a.place.endsWith('_inside')) {
         if (a.human && a.human.root.visible) a.human.root.visible = false;
         if (a.human?.update) a.seen(dt, g);
         if (a.barkLeft > 0) a.tickBark(dt);
