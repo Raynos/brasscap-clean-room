@@ -740,7 +740,7 @@ export function barn(d: Dresser, x: number, z: number, yaw: number, parts: BarnP
       parts.bale(m, 0.95, F + 0.92, -0.46, 0.05);
 
       // ---- the loft's door, thrown open, its hay, and the hoist under the hood
-      const dark = shade(RED, 0.12);
+      const dark = 0x100916;
       pane(m, loft.x0, loft.x1, loft.y0, loft.y1, -0.75, shade(dark, 0.8), dark);
       for (const sx of [-1, 1]) {
         const xx = sx * 0.75;
@@ -797,7 +797,7 @@ export function barn(d: Dresser, x: number, z: number, yaw: number, parts: BarnP
       // ---- the roof: four slopes, the upper two run forward into the hood
       const r = new MeshBuilder();
       const rng = new Rng(977);
-      const ROOF = shade(SHINGLE, 0.9);
+      const ROOF = 0x494260;
       const kl = KY + 0.06;
       const top = RY + 0.06;
       for (const sx of [-1, 1] as const) {
@@ -851,7 +851,7 @@ export function barn(d: Dresser, x: number, z: number, yaw: number, parts: BarnP
       const za = ZB + 0.2;
       const zb = LZ0 + 0.35;
       const slope = (3.75 - 2.4) / (LW + 0.35);
-      roofPlane(m, [lx - 0.35, 2.4, za], [0, 0, zb - za], [LW + 0.35, 1.35, 0], TIN_ROOF, rng, true, true);
+      roofPlane(m, [lx - 0.35, 2.4, za], [0, 0, zb - za], [LW + 0.35, 1.35, 0], ROOF, rng, true, true);
       for (let i = 0; i < 8; i++) {
         const pz = lerp(za + 0.15, zb - 0.15, i / 7);
         baulk(m, [lx - 0.25, 2.33, pz], [-w / 2, 2.33 + slope * (LW + 0.25), pz], 0.07, 0.12, shade(WOOD.dark, 1.05), { caps: 1, seed: i });
