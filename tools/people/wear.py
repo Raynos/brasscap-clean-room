@@ -2,7 +2,7 @@
 a sleeve or a trouser leg folds, trimmed along drawn lines and given a turned edge. Metres, in the game's rest pose.
 
 A Wear is a kit.Piece whose points carry `color` (linear rgb, and w: open to the sky), `stuff` (weave, rough, metal, worn) and
-`W` (27 bones).
+`W` (28 bones).
 """
 import numpy as np
 from scipy.ndimage import distance_transform_edt, gaussian_filter
@@ -26,7 +26,7 @@ def step(a, b, x):
 
 
 def bone(*pairs):
-    w = np.zeros(27)
+    w = np.zeros(28)
     for b, k in pairs:
         w[b] += k
     return w / w.sum()
@@ -38,7 +38,7 @@ def made(P, T, N, U, colour, weave, rough, W, metal=0., worn=0., cloth=.06):
     c = np.broadcast_to(np.asarray(colour, float), (n, 3))
     col = np.concatenate([c, np.ones((n, 1))], 1)
     stuff = np.stack([np.full(n, WEAVE[weave] / 255)] + [np.broadcast_to(np.asarray(v, float), n) for v in (rough, metal, worn)], 1)
-    return Piece(P, T, N, np.asarray(U) / cloth, color=col, stuff=stuff, W=np.broadcast_to(np.asarray(W, float), (n, 27)))
+    return Piece(P, T, N, np.asarray(U) / cloth, color=col, stuff=stuff, W=np.broadcast_to(np.asarray(W, float), (n, 28)))
 
 
 class Drum:
@@ -356,7 +356,7 @@ def waistcoat(t, colour, star=True, brass=None):
     arm = (np.interp(y, [1.27, 1.30, 1.335, 1.38, 1.43, 1.49, 1.60], [.40, .22, .172, .156, .152, .160, .166]) - x) / .07
     v = np.where(front, x - np.interp(y, [1.235, 1.30, 1.40, 1.50], [-.01, .030, .062, .088]), 1)
     low = np.where(front, y - np.interp(x, [0, .012, .05, .16], [1.03, 1.0, .985, 1.035]), y - 1.03)
-    f = np.minimum.reduce([arm * .07, v, low, np.where(y > 1.46, np.hypot(x / .101, (z + .012) / .096) - 1, 1) * .08])
+    f = np.minimum.reduce([arm * .07, v, low, np.where(y > 1.46 + .082 * step(0., -.05, z), np.hypot(x / .101, (z + .012) / .096) - 1, 1) * .08])
     q = clip(q, f)
     # the seam down the front and the long darts
     xx = q.P[:, 0]
@@ -612,7 +612,7 @@ def neckerchief(t, over, colour, front=1.268):
 
 
 def kerchief_bones(P):
-    w = np.zeros((len(P), 27))
+    w = np.zeros((len(P), 28))
     k = step(1.44, 1.56, P[:, 1]) * .6
     w[:, 2], w[:, 3] = 1 - k, k
     return w

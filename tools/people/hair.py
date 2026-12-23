@@ -381,3 +381,105 @@ def tied_back(skull, hat, seed=5, planes=False, size=1., bun=True, loose=8, grey
                 line = top + np.array([side * 2., -r.uniform(18, 34), -5]) * s + x0 * 4 * s ** 2
                 out.append(strip(line, np.tile(x0, (6, 1)), r.uniform(7, 13), r.choice((5, 6)), r.uniform(), .08, across=1, bend=0))
     return joined(out)
+
+
+def pressed(p, skull, hat):
+    """hair as a hat leaves it: what reaches up under the felt lies close to the head, for the hat may come off"""
+    q = p.P - C
+    r = np.linalg.norm(q, axis=1)
+    d = q / r[:, None]
+    under = np.clip((p.P[:, 1] - hat(p.P) + 9) / 12, 0, 1)
+    most = skull(d) + 26 * (1 - under) ** 2 + 2.2
+    p.P = C + d * np.where(under > 0, np.minimum(r, most), r)[:, None]
+    return p
+
+
+def crown(skull, hat, seed=5, grey=.2):
+    """the hair under a hat: a close cap of it, closed over the top, and flat locks combed back on that, from the hat's edge in
+    front to its edge behind"""
+    r = np.random.default_rng(seed + 100)
+
+    def cap(u, v):
+        a, lo, hi = u * 360 - 180, -40., 80.
+        for _ in range(14):  # where the hat's edge crosses this side of the head
+            m = (lo + hi) / 2
+            d = way(a, m)
+            p = C + d * skull(d)
+            foot = float(hat(p[None])[0]) + np.interp(d[2], [-.8, -.3, .1, .3], [-32, -20, -9, 3])
+            lo, hi = (m, hi) if p[1] < max(foot, -26.) else (lo, m)
+        d = way(a, hi + (90 - hi) * v)
+        return C + d * (skull(d) + np.interp(v, [0, .12, 1], [.4, 2.6, 2.8]))
+    P, T, N, U = grid(28, 7, cap)
+    if (N * (P - C)).sum() < 0:
+        T, N = T[:, ::-1], -N
+    n = P - C
+    n /= np.linalg.norm(n, axis=1, keepdims=True)
+    back = np.array([0, 0, -1.]) + n * n[:, 2:]
+    out = [Piece(P, T, n, U[:, ::-1], lock=np.tile([8 / 255, .4, .62, .14 * grey], (len(P), 1)), along=back / (np.linalg.norm(back, axis=1, keepdims=True) + 1e-6))]
+    for layer, (many, wide, up, cols) in enumerate(((17, 24, 4.6, (0, 1, 2)), (17, 17, 6.2, (1, 2, 3)))):
+        for i in range(many):
+            f = np.linspace(-78, 78, many)[i] + r.normal(0, 2)
+            t = np.radians(np.linspace(12, 192, 40))
+            g = np.radians(f + 5 * np.sin(t * 2 + r.uniform(0, 6)))
+            d = np.stack([np.sin(t) * np.sin(g), np.sin(t) * np.cos(g), np.cos(t)], 1)
+            d[:, 0] += .10 * np.sign(f) * np.cos(t)
+            d /= np.linalg.norm(d, axis=1, keepdims=True)
+            line = C + d * (skull(d) + up + .7 * np.sin(t * 5 + i))[:, None]
+            k = np.nonzero(line[:, 1] > np.maximum(hat(line) + np.interp(d[:, 2], [-.8, -.3, .1, .3], [-34, -22, -12, 1]), -28))[0]
+            if len(k) < 6:
+                continue
+            k = np.unique(np.linspace(k[0], k[-1], 10).astype(int))
+            s = np.linspace(0, 1, len(k))
+            line[k] -= d[k] * ((up + 1) * (1 - np.clip(s * 6, 0, 1)))[:, None]  # (the roots start in the skin)
+            q = strip(line[k], d[k], r.uniform(.85, 1.15) * wide * np.interp(s, [0, .15, .8, 1], [.8, 1, 1, .7]), r.choice(cols), r.uniform(), float(np.clip(r.beta(1.2, 3), .03, .8)) * grey, across=1, v0=.03, v1=.95, bend=.02)
+            q.more['lock'][:, 2] = .72 + .12 * layer
+            out.append(q)
+    return joined(out)
+
+
+def moustache(f, info, many=150, wide=33., drop=11., thick=6.2, up=10.5, full=4., grey=.2, seed=3):
+    """a combed moustache: the skin under it swells, and short locks lie on it from the middle out and down. Both go with the
+    lip when it moves. `up`: how far its middle line lies above the line of the lips, mm; `drop`: how far its ends come down"""
+    r = np.random.default_rng(seed)
+    mx, my, mz = info['mouth']
+    mid = lambda x: my + up - drop * (np.abs(x) / wide) ** 1.8
+    half = lambda x: thick * np.clip(1 - (np.abs(x) / (wide + 3)) ** 2.4, 0, 1) ** .6
+
+    def swell(P):
+        x, y = P[:, 0] - mx, P[:, 1]
+        h = np.clip(1 - np.abs(y - mid(x)) / np.maximum(half(x) + 1.2, .1), 0, 1)
+        return full * np.sin(h * np.pi / 2) ** .7 * (P[:, 2] > mz - 34) * (np.abs(x) < wide + 3) * (np.clip(np.abs(x) / 3, .55, 1))
+    skin = np.round(f.more['part'][:, 0] * 255) == 0
+    up_ = f.N * np.array([.5, .15, 1])
+    up_ /= np.linalg.norm(up_, axis=1, keepdims=True) + 1e-9
+    f.P = f.P + up_ * (swell(f.P) * skin * (f.N[:, 2] > .1))[:, None]
+    f.N = np.where((swell(f.P) > .05)[:, None] & skin[:, None], normals(f.P, f.T), f.N)
+    P, moves = f.P[skin], {k: v[skin] for k, v in f.moves.items()}
+    near = (np.abs(P[:, 0] - mx) < wide + 12) & (np.abs(P[:, 1] - my) < 30) & (P[:, 2] > mz - 40) & (f.N[skin][:, 2] > 0)
+    P, N, moves = P[near], f.N[skin][near], {k: v[near] for k, v in moves.items()}
+    from scipy.spatial import cKDTree
+    flat = cKDTree(P[:, :2])
+
+    def at(xy, a):  # a place on the lip as seen from in front
+        d, i = flat.query(xy, k=4)
+        w = 1 / (d + .3)
+        w /= w.sum(1, keepdims=True)
+        return (a[i] * w[..., None]).sum(1)
+    out = []
+    for i in range(many):
+        s = 1 if i % 2 else -1
+        x0 = s * wide * (.03 + .86 * r.uniform() ** 1.05)
+        v = r.uniform(-.85, .95)
+        L = r.uniform(9, 15)
+        t = np.linspace(0, 1, 5)
+        x = x0 + s * L * t * np.interp(abs(x0), [0, wide], [.62, .9])
+        y = mid(x0) + v * half(x0) * .85 - L * t * np.interp(abs(x0), [0, wide], [.62, .55]) * (.6 + .4 * t) + r.normal(0, .5)
+        xy = np.stack([mx + x, np.maximum(y, my + 1.2 - drop * 1.1 * (np.abs(x) / wide) ** 2)], 1)
+        d = at(xy, N)
+        d /= np.linalg.norm(d, axis=1, keepdims=True)
+        line = at(xy, P) + d * (.5 + 1.1 * np.sin(np.pi * np.clip(t * .8 + .1, 0, 1)) + (i % 3) * .35)[:, None]
+        q = strip(line, d, r.uniform(2.6, 4.6) * np.array([.7, 1, 1, .8, .25]), r.choice((3, 4, 5, 6)), r.uniform(), float(np.clip(r.beta(1.2, 3), .02, .8)) * grey, across=1, v0=.1, v1=.97)
+        q.more['lock'][:, 2] = .62 + .3 * (v > 0)
+        q.moves = {k: np.repeat(at(xy, m), 2, 0) for k, m in moves.items()}
+        out.append(q)
+    return joined(out)

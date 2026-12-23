@@ -80,7 +80,7 @@ def body(lod, rig, shape=None, curl=.32, hand=1.0):
     rest = closed({f: (curl * c, curl * c * 1.1, curl * c * .7) for f, c in (('index', .75), ('middle', 1.), ('ring', 1.2), ('pinky', 1.3))}, (.1, .16, .16))
     fist = closed({'index': (.75, 1.05, .7), 'middle': (1.35, 1.45, .9), 'ring': (1.4, 1.45, .9), 'pinky': (1.4, 1.45, .9)}, (.25, .5, .55))
     # the big bones, each taken to where the game has it
-    W = np.zeros((len(P), 27))
+    W = np.zeros((len(P), 28))
     for i, n in enumerate(names):
         W[:, bone_of(n)] += M[:, i]
     ends = {5: ('l_uparm', 'l_lowarm', 6), 6: ('l_lowarm', 'l_wrist', 7), 7: ('l_wrist', 'l_middle1', None), 8: ('r_uparm', 'r_lowarm', 9), 9: ('r_lowarm', 'r_wrist', 10), 10: ('r_wrist', 'r_middle1', None),

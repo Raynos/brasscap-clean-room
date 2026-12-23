@@ -28,6 +28,7 @@ from tidy import outward, real, tidied
 from wear import Tailor, WEAVE, bone, buckle, clip, hexa, made, step, strap, take
 
 EYES = np.array([0, 1.705, .078])  # where the middle of the eyes lies in the game's rest pose, metres
+HAT = 27  # the bone a whole hat rides on (src/chars/skeleton.ts)
 IRIS = 30.6  # half the way between the eyes, mm, once the head is its full size
 
 
@@ -37,7 +38,7 @@ def neck_bones(P):
     t = y + .55 * np.clip(-(z - .01), -.02, .06)  # (the nape bends higher than the throat)
     h = step(1.545, 1.605, t)
     c = step(1.535, 1.475, y)
-    w = np.zeros((len(P), 27))
+    w = np.zeros((len(P), 28))
     w[:, 4] = h
     w[:, 3] = (1 - h) * (1 - c)
     w[:, 2] = (1 - h) * c
@@ -281,7 +282,7 @@ def drifter(t, c, level):
     return parts + over + coat.rag(t, c['scarf'], level) + coat.satchel(t, cover, c['satchel'], c['brass'], level, turn=2.15) + ties + [hairs]
 
 
-OUTFITS = dict(sheriff=sheriff, drifter=drifter, amos=town.amos, sam=town.sam, wen=town.wen)
+OUTFITS = dict(sheriff=sheriff, drifter=drifter, amos=town.amos, sam=town.sam, wen=town.wen, bess=town.bess, sato=town.sato)
 
 
 def parted(pieces):
@@ -328,28 +329,34 @@ def main(person, kind, work, out):
     f, info = head.flesh(kind, d)
     size = IRIS / abs(info['eyes'][0][0]) if kind != 'F' else .985
     lash = head.lashes(info, planes=planes, **who.get('lashes', {}))
+    if who.get('moustache'):
+        whisk = hair.moustache(f, info, **who['moustache'])
+        lash = joined([lash, whisk])
     skull = hair.Skull(info['P'], info['T'])
     hatted = who.get('hat')
     edge = (lambda P: np.where(np.abs(P[:, 0]) < 200, 52 + 3 * (P[:, 2] + 76) / 110, 52)) if hatted else (lambda P: np.full(len(P), 1e3))
     style = dict(who.get('hair', {})) if not planes else {}
     gear = who.get('headgear')  # (what is worn on a head and has no brim)
-    if gear == 'lampcap':
+    bares = bool(hatted) or gear in heads.CAPS  # (there is a hat, and it comes off)
+    if gear in heads.CAPS:
         edge = lambda P: heads.cap_edge(P) + 2
     if gear == 'headscarf':
         style['band'] = lambda az: (float(heads.scarf_height(az)), 17.)
     locks = getattr(hair, style.pop('cut', 'tied_back'))(skull, edge, planes=planes, **style)
+    if bares:
+        locks = hair.pressed(locks, skull, edge)
     if style.get('shell'):
-        f = joined([f, hair.shell(f)])
+        f = joined([f, hair.pressed(hair.shell(f), skull, edge) if bares else hair.shell(f)])
     felt = []
     if hatted:
         for fine in (1., .5, .25):
-            felt.append([made(q['P'], q['T'], q['N'], q['U'], q['c'], q['weave'], q['rough'], bone((4, 1))) for q in wear.hat(hexa(int(who['colours']['hat'], 16)), hexa(int(who['colours']['band'], 16)), hatted, fine)])
+            felt.append([made(q['P'], q['T'], q['N'], q['U'], q['c'], q['weave'], q['rough'], bone((HAT, 1))) for q in wear.hat(hexa(int(who['colours']['hat'], 16)), hexa(int(who['colours']['band'], 16)), hatted, fine)])
     if gear or who.get('spectacles'):
         for fine in (1., .5, .25):
-            worn = heads.STYLES[gear](skull, hexa(int(who['colours']['hat'], 16)), hexa(int(who['colours']['band'], 16)), fine) if gear else []
+            worn, cap = [], heads.STYLES[gear](skull, hexa(int(who['colours']['hat'], 16)), hexa(int(who['colours']['band'], 16)), fine) if gear else []
             if who.get('spectacles') and fine > .25:  # (a wire that thin is less than a pixel, far off)
-                worn += heads.spectacles(info, hexa(int(who['spectacles'], 16)), fine)
-            felt.append([made(q['P'], q['T'], q['N'], q['U'], q['c'], q['weave'], q['rough'], bone((4, 1)), metal=q['metal']) for q in worn])
+                worn = heads.spectacles(info, hexa(int(who['spectacles'], 16)), fine)
+            felt.append([made(q['P'], q['T'], q['N'], q['U'], q['c'], q['weave'], q['rough'], bone((b_, 1)), metal=q['metal']) for b_, qs in ((HAT if gear in heads.CAPS else 4, cap), (4, worn)) for q in qs])
     # --- how open to the sky each place about the head is
     neck = Piece(f.P * size / 1000 + EYES, f.T, f.N)
     neck = take(neck, (neck.P[:, 1] < 1.60) & (np.hypot(neck.P[:, 0], neck.P[:, 2] + .01) < .085))
@@ -359,10 +366,18 @@ def main(person, kind, work, out):
     cloth, long_hair = parted(outfit(t_near, who, 0))
     solid = [(f.P, f.T), (locks.P, locks.T)] + [(q.P, q.T) for q in (felt[0] if felt else [])] + [((cloth.P - EYES) * 1000 / size, cloth.T[(cloth.P[cloth.T][..., 1] > 1.3).all(1)])]
     sky = Solid(solid, cell=2.6, room=170)
-    f.more['part'][:, 1] = sky.open(f.P, f.N) ** .8
+    n_felt = len(felt[0]) if felt else 0
+    bare_ = Solid(solid[:2] + solid[2 + n_felt:], cell=2.6, room=170) if bares else None  # (a hat that comes off leaves no dark behind it)
+
+    def open_(P, N, **k):
+        a = sky.open(P, N, **k)
+        return a if bare_ is None else np.where(P[:, 1] > edge(P) - 5, bare_.open(P, N, **k), a)
+    f.more['part'][:, 1] = open_(f.P, f.N) ** .8
     f.more['part'][:, 2] = np.maximum(f.more['part'][:, 2] * .3, .9 * step(66, 72, np.abs(f.P[:, 0])) * (np.abs(f.P[:, 1] + 20) < 45) * (np.abs(f.P[:, 2] + 76) < 40) + .5 * np.exp(-((np.linalg.norm(f.P - [0, -36, 38], axis=1)) / 14) ** 2)) * (f.more['part'][:, 0] < .5 / 255)
     hn = locks.N / np.linalg.norm(locks.N, axis=1, keepdims=True)
-    locks.more['lock'][:, 2] = sky.open(locks.P, hn, off=2.6) ** .7 * step(-1, 9, skull_height(skull, locks.P)) ** .35
+    locks.more['lock'][:, 2] = open_(locks.P, hn, off=2.6) ** .7 * step(-1, 9, skull_height(skull, locks.P)) ** .35
+    if bares:
+        locks = joined([locks, hair.crown(skull, edge, style.get('seed', 5), style.get('grey', 1.))])
     for q in sum(felt, []):
         q.more['color'][:, 3] = sky.open(q.P, q.N, off=2.)
         place(q, size)
@@ -397,7 +412,9 @@ def main(person, kind, work, out):
         # (and, in an open collar, the foot of the throat)
         throat = (np.hypot(P[:, 0], P[:, 2] + .01) < .12) & (P[:, 1] > who.get('throat', 9)) & (P[:, 1] < 1.56) & (P[:, 2] > -.01)
         bare = take(bare, throat | ((W[:, 5:11].sum(1) > .3) & (P[:, 1] < who.get('bare', 1.29)) & (np.abs(P[:, 0]) > .12)))
-        bare.U = arm_uv(bare.P)
+        bare.U = arm_uv(bare.P, who.get('gloves'), who.get('gloved', 'LR'))
+        if who.get('gloves'):
+            bare.more['part'][bare.U[:, 0] < .12, 2] = 0  # (no blood shows through leather)
         # closing a hand is one more move
         if level < 2:
             for side, k in ((1, 'gripL'), (-1, 'gripR')):
@@ -445,6 +462,9 @@ def main(person, kind, work, out):
     if b:
         k = size / 1000
         meta['brim'] = dict(y=EYES[1] + b['y'] * k - j, z=EYES[2] + b['z'] * k, rx=b['rx'] * k, rz=b['rz'] * k, dip=0)
+    if bares:  # where the hat's bone sits: the middle of its band
+        at = np.array([0, EYES[1] + (b['y'] + 8) * k, EYES[2] + b['z'] * k]) if hatted else felt[0][1].P.mean(0) * [0, 1, 1]
+        meta['hat'] = [round(float(v), 4) for v in at]
     os.makedirs(out, exist_ok=True)
     name = f"{who['name']}-{kind.lower()}"
     h = json.dumps(meta, separators=(',', ':')).encode()
@@ -484,12 +504,20 @@ def keep_above(p, f):
     return q
 
 
-def arm_uv(P):
-    """forearms and hands take their skin from the plain strip of the neck at the foot of the head's picture"""
+GLOVE = .955  # the wrist: a gloved hand is leather up to here, and a cuff goes over the join
+
+
+def arm_uv(P, gloves=None, hands='LR'):
+    """forearms and hands take their skin from the plain strip of the neck at the foot of the head's picture; gloves take
+    theirs from the corner of it that paint.py lays out in leather, so a gloved hand closes as a bare one does"""
     s = np.sign(P[:, 0])
     a = np.arctan2(P[:, 0] - s * .215, P[:, 2])
     # (nearly as many pores to a centimetre along the arm as round it, or they draw out into streaks)
-    return np.stack([.5 + .16 * np.sin(a), .955 + .020 * np.sin((P[:, 1] - .8) * 45)], 1)
+    U = np.stack([.5 + .16 * np.sin(a), .955 + .020 * np.sin((P[:, 1] - .8) * 45)], 1)
+    if gloves:
+        on = (P[:, 1] < GLOVE) & np.where(P[:, 0] > 0, 'L' in hands, 'R' in hands)
+        U = np.where(on[:, None], np.stack([.055 + .036 * np.sin(a), .945 + .036 * np.sin((P[:, 1] - .8) * 45)], 1), U)
+    return U
 
 
 def thin_out(p, keep, level):
