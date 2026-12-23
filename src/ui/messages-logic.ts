@@ -113,6 +113,14 @@ export class Messages {
     return t !== undefined && this.clock - t < secs;
   }
 
+  /** A death cuts through even a quest card or the gap left by closing a
+   * panel. Two falls in quick succession both need their card. */
+  fall(b: Banner): void {
+    this.clear();
+    this.gap = 0;
+    this.bq.push(b);
+  }
+
   private say(key: string): void {
     this.said.set(key, this.clock);
     if (this.said.size > 400) for (const [k, t] of this.said) if (this.clock - t > SAID_BANNER) this.said.delete(k);
