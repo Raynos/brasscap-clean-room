@@ -718,7 +718,7 @@ export class Mobs implements System, MobHost {
     this.alert(m, 14);
     this.focus = m;
     this.focusT = 6;
-    g.hud.number(_b.copy(m.wpos).setY(m.wpos.y + m.height + 0.34), String(amount), o.crit ? 'crit' : '');
+    g.hud.number(_b.copy(m.wpos).setY(m.wpos.y + m.body.height + 0.34), String(amount), o.crit ? 'crit' : '');
     _n.copy(o.dir).multiplyScalar(-1);
     if (m.body.armored && !o.head && o.kind === 'bullet') this.vfx.clang(point, _n);
     else this.vfx.hit(point, o.dir, !!o.crit || killed, false, !!o.finish);
@@ -744,7 +744,7 @@ export class Mobs implements System, MobHost {
     // the drop that kills goes in by the same door as any other blow: refused, it is no death and pays nothing
     const killed = amount >= m.hp && m.takeHit(amount, resolveStagger({ stagger: 0, poise: 1 }), _n.set(0, 0, 1));
     if (!killed) m.hp = Math.max(1, m.hp - amount);
-    this.game.hud.number(_b.copy(m.wpos).setY(m.wpos.y + m.height + 0.34), String(amount));
+    this.game.hud.number(_b.copy(m.wpos).setY(m.wpos.y + m.body.height + 0.34), String(amount));
     this.vfx.burst(_b.setY(m.wpos.y + m.height * 0.8), { n: 5, speed: [0.5, 2], life: [0.2, 0.5], size: [0.03, 0.08], color: [0.45, 0.03, 0.02], gravity: 9 });
     bus.emit('enemy:damaged', { uid: m.uid, defId: m.def.id, amount, crit: false, pos: { x: m.wpos.x, y: m.wpos.y + 1, z: m.wpos.z }, killed });
     if (killed) this.killed(m);
@@ -1325,7 +1325,7 @@ export class Mobs implements System, MobHost {
       const d = m.wpos.distanceTo(pp);
       if (d > 46) continue;
       if (!(m.aggro || d < 16 || m === this.focus || this.barks.has(m.uid))) continue;
-      _a.copy(m.wpos).setY(m.wpos.y + m.height + 0.28).project(cam);
+      _a.copy(m.wpos).setY(m.wpos.y + m.body.height + 0.28).project(cam);
       if (Math.abs(_a.z) > 1 || Math.abs(_a.x) > 1.1 || Math.abs(_a.y) > 1.1) continue;
       want.push(m);
     }
@@ -1356,7 +1356,7 @@ export class Mobs implements System, MobHost {
         if (pl.el.style.display !== 'none') pl.el.style.display = 'none';
         continue;
       }
-      _a.copy(m.wpos).setY(m.wpos.y + m.height + 0.28).project(cam);
+      _a.copy(m.wpos).setY(m.wpos.y + m.body.height + 0.28).project(cam);
       const d = m.wpos.distanceTo(pp);
       const sc = THREE.MathUtils.clamp(1.05 - d / 55, 0.7, 1);
       const text = this.barks.get(m.uid)?.text ?? '';
