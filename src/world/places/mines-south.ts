@@ -738,9 +738,10 @@ function underhalt(d: Dresser): void {
     d.post(cx, FY, cz, 0.3, 4);
   }
 
-  // ---- the rock held back where one runs into it: the ledge that juts into the yard, hollow underneath (he ran in under
-  // it and stood there), and the foot of the wall past the points
-  shore(d, 341.3, 468.6, 343.1, 472.0, 21.2, 2.0, 0.7, 5);
+  // ---- the rock held back where one runs into it: the ledge that juts into the yard, hollow underneath (the floor rises
+  // under it, and he stood there with his head against it: boards from the rock beside it, slanting to where the yard is
+  // open), and the foot of the wall past the points
+  shore(d, 343.3, 467.6, 341.0, 471.6, 21.2, 2.0, 0.7, 5);
   shore(d, 340.2, 479.0, 333.2, 479.4, 21.2, 1.9, 0.5, 9);
   // ---- stacked rail and ties, and the Tin Hand's freight
   d.place(
