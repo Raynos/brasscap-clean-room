@@ -21,3 +21,13 @@ export const COACH = {
   tall: 72,
   secs: 4.6,
 } as const;
+
+// Sound reads the same clock as the picture. Events also fire on a skip.
+export const DEACON = { hemp: 0.38, knot: 1.59, bell: 1.86, counting: 2.64, decay: 4.5 } as const;
+export const BESS = { firebox: 0, shovel: 0.83, coal: 1.06, haft: 1.93, recognition: 2.35, maul: 3.34 } as const;
+export const HOBB = { rocker: 0.51, cigar: 1.04, fuse: 2.09, hiss: 2.5, greeting: 3.24, cage: 4.5 } as const;
+export const SCALES = { valve: 0.47, drain: 0.65, gulp: 3, bail: 3.36, water: 6.44, breath: 7.68, gasp: 8.11, skid: 8.94, still: 9.4, grit: 9.47 } as const;
+export const CROWE = { picks: [0.62, 1.45, 2.36], valve: 3, boots: [3.75, 4.55, 5.36], pressure: 5.87, glass: 6.05, chain: 9.44, ratchet: 11 } as const;
+export const WAKES = { knocks: [0.08, 1.03, 1.43, 1.83, 2.78], wicks: 3.83, thin: 5.38, seam: 6.32, plates: 7.12, seen: 8.68, glass: 10.82, mine: 13, breath: 14.2 } as const;
+export const RISES = { brakes: 0, swell: 1.2, breach: 2.52, sheets: 3.5, growl: 5.1 } as const;
+export const FALLS = { hit: 0, teeth: 0.23, beams: 1.25, head: 2.3, wave: 3, wash: 5.7, river: 6, notes: 6.28 } as const;
