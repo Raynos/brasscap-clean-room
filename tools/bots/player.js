@@ -1122,6 +1122,9 @@
   };
   P.poll = () => {
     const p = pl();
+    // (a boss by the second: wall s, who, health, of, phase, mine, metres off, seen, game s)
+    for (const b of (P.boss ?? []).slice(P.bossAt ?? 0)) P.out.push(`    boss ${b.join(' ')}`);
+    P.bossAt = P.boss?.length ?? 0;
     return JSON.stringify({ out: P.out.splice(0), done: P.done, now: P.now, pos: [f0(p.x), f0(p.y), f0(p.z)], hp: f0(g.state.hp), t: f0(secs()) });
   };
   P.start(window.__plo).catch((e) => {
