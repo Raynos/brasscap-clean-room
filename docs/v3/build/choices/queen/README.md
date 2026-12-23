@@ -103,3 +103,30 @@ fixed lamps. In play the river depth lifts the dead body off the bed.
 11,844 triangles. Both levels and the skeleton use 633,584 bytes.
 The stage and bite checks set the damage stage directly. Under the
 timbers the brow still gets lost in the glare from the left.
+
+## At the trestle
+
+[Same sun, before and after](silver-simulated.jpg) shows the lower
+brow, smaller eye and flatter lip. All 189 shields have one high point
+in the existing gloss channel. The cracks and rolled edges stay dark.
+
+[The last stand](trestle-simulated.jpg) starts the live hunt in phase
+three at rail metre 342. The first two views track the breach. The
+riverbed is at 4.02 m and the water at 8.2 m. The first ring rose at a
+radius of 3.06 m. During the breath the far coil crosses a bank at
+18 m. The wake checks the surface under that coil. The inspection
+camera moves up for the last two views. I triggered the killing hit
+to see the fall. The hinge settled at 8.35 m. All 28 joints finished
+over the river, with the tail nearly 52 m from the head.
+
+[Spat silver before and after](spit-simulated.jpg) shows the bead in
+the mouth and the volley in flight. [The roof](volley-simulated.jpg)
+shows the same volley from ahead, the warning and the breath. I chose
+these two attacks on the stopped train and used inspection cameras.
+The six projectiles share one draw and each follows its own trajectory.
+The peak for her body, moving shadow and volley went from eight draws
+and 27,048 triangles to three draws and 27,408 triangles. The two
+drop meshes and 24 instance matrices add 13,056 bytes to the model,
+bringing the total to 646,640 bytes, excluding the shared projectile
+and particle pools. The breath uses nine steam puffs and five glints
+per burst. The drifter can be hard to see at its densest.
