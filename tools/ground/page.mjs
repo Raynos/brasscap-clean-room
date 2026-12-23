@@ -22,8 +22,8 @@ const URL_ = process.env.GROUND_URL ?? 'http://127.0.0.1:5301/';
 
 export const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
-export async function open({ screen = 'phone', query = '', session = 'bc-solid', slow = 1, init = '' } = {}) {
-  process.env.AGENT_BROWSER_ARGS = '--mute-audio,--js-flags=--expose-gc,--enable-precise-memory-info,--autoplay-policy=no-user-gesture-required';
+export async function open({ screen = 'phone', query = '', session = 'bc-solid', slow = 1, init = '', args = '' } = {}) {
+  process.env.AGENT_BROWSER_ARGS = '--mute-audio,--js-flags=--expose-gc,--enable-precise-memory-info,--autoplay-policy=no-user-gesture-required' + (args ? `,${args}` : '');
   const P = await connect(await browserUrlAsync(session));
   const [w, h, dpr] = SCREENS[screen];
   const lines = [];

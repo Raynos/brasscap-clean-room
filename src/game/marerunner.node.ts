@@ -21,7 +21,7 @@ export function mareGame(ph: Physics, heightAt: (x: number, z: number) => number
     gfx: { scene: new THREE.Scene() },
     cam: { yaw: 0, pitch: 0, boom: 4.3, fpTarget: 0, fovPunch: 0, shake: nop, land: nop, director: { ask: nop, drop: nop, follow: nop } },
     vfx: { dust: nop, impact: nop, ring: nop },
-    sound: { cue: nop },
+    sound: { cue: nop, hoof: nop },
     hud: { cooldown: nop },
     train: { riding: null, driving: false, vehicles: [] },
     mobs: { inCombat: 0, list: [] },

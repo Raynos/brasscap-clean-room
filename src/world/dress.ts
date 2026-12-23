@@ -5,12 +5,14 @@ import * as THREE from 'three';
 import { MeshBuilder } from '../chars/build';
 import { GROUPS_LENS, GROUPS_RAIL, GROUPS_WORLD, type Physics } from '../physics/physics';
 import { makeLit } from '../render/lit';
-import { castsFarOnly, castsStatic } from '../render/shadows';
+import { castsDynamic, castsFarOnly, castsStatic } from '../render/shadows';
 import { Blocks, piece, type BoxBand, type Piece } from './blocks';
 import { bySize } from './small';
 import { cellKey, inRock, mesaHidden, MESA_TOP, rockSeen } from './cull-logic';
 import { RAILS } from './rails-data';
 import { guardBox } from './rails-logic';
+import { SIGN_H, SIGN_ROOM, SIGN_W, letterSign, signFont } from './signs';
+import { PackField } from './props/field';
 
 export const CELL = 50;
 
@@ -97,6 +99,8 @@ export class Dresser {
   readonly fires: THREE.Vector3[] = [];
   /** Pieces that move after the build (water that drains, what floats on it), by name; filled by `finish`. */
   readonly movers = new Map<string, THREE.Mesh>();
+  /** The loose things made in art/: all of them one draw, wherever they stand (props/field.ts). */
+  readonly packs = new PackField(this);
   private moving = new Map<string, MeshBuilder>();
 
   constructor(
@@ -119,6 +123,7 @@ export class Dresser {
     const key = cellKey(x, z, this.rockAt(x, gy, z, top), CELL, gy);
     let m = this.cells.get(key);
     if (!m) this.cells.set(key, (m = new MeshBuilder()));
+    m.field = this.packs;
     m.push().translate(x, gy, z).rotate(0, yaw, 0);
     if (scale !== 1) m.scale(scale);
     return m;
@@ -133,6 +138,20 @@ export class Dresser {
     if (!m) this.moving.set(name, (m = new MeshBuilder()));
     return m;
   }
+
+  /**
+   * The inside of a building at a spot, as one mesh of its own, drawn (and casting) only while the
+   * camera is within `sight` metres of its bounds: nobody reads a shop's shelves from down the
+   * street, and in the cells one room near enough to see would bring in every other in its cell.
+   */
+  room(name: string, sight: number, x: number, z: number, yaw: number, y: number, fn: (m: MeshBuilder) => void): void {
+    const m = new MeshBuilder();
+    m.push().translate(x, y, z).rotate(0, yaw, 0);
+    fn(m);
+    m.pop();
+    this.inner.push({ name, m, sight });
+  }
+  private inner: { name: string; m: MeshBuilder; sight: number }[] = [];
 
   /**
    * A far level for what is modelled into the cells: everything `fn` models
@@ -338,12 +357,17 @@ export class Dresser {
     this.signCell.push(cell);
   }
 
-  /** Letter every distinct board into the atlas, sized to what was asked for. */
+  /** Every distinct board in the zone, for a check that its words fit it (signs.world.test.ts). */
+  get boards(): readonly { text: string; style: SignStyle }[] {
+    return this.signCells;
+  }
+
+  /** Letter every distinct board into the atlas, each line sized to its board (signs.ts). */
   private paintSigns(): number[] {
     const COLS = SIGN_COLS;
     const ROWS = Math.ceil(this.signCells.length / COLS);
-    const CW = 512;
-    const CH = 128;
+    const CW = SIGN_W;
+    const CH = SIGN_H;
     this.signCanvas = document.createElement('canvas');
     this.signCanvas.width = COLS * CW;
     this.signCanvas.height = ROWS * CH;
@@ -367,21 +391,19 @@ export class Dresser {
       // lettering
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      const label = text.toUpperCase();
-      let size = style.sub ? 58 : 74;
-      const font = (px: number) => `700 ${px}px Copperplate, "Copperplate Gothic Bold", Rockwell, Georgia, serif`;
-      ctx.font = font(size);
-      while (ctx.measureText(label).width > CW - 56 && size > 20) ctx.font = font((size -= 3));
-      const ty = oy + (style.sub ? CH * 0.42 : CH * 0.54);
-      ctx.fillStyle = 'rgba(0,0,0,0.55)';
-      ctx.fillText(label, ox + CW / 2 + 3, ty + 4);
-      ctx.fillStyle = style.ink ?? '#f3e2b5';
-      ctx.fillText(label, ox + CW / 2, ty);
-      if (style.sub) {
-        ctx.font = font(24);
-        ctx.fillStyle = style.border ?? '#e9d3a0';
-        ctx.fillText(style.sub.toUpperCase(), ox + CW / 2, oy + CH * 0.8);
-      }
+      const lines = letterSign(text, style.sub, (words, px) => {
+        ctx.font = signFont(px);
+        return ctx.measureText(words).width;
+      });
+      lines.forEach((l, k) => {
+        ctx.font = signFont(l.size);
+        if (k === 0) {
+          ctx.fillStyle = 'rgba(0,0,0,0.55)';
+          ctx.fillText(l.text, ox + CW / 2 + 3, oy + l.y + 4, SIGN_ROOM);
+        }
+        ctx.fillStyle = k === 0 ? (style.ink ?? '#f3e2b5') : (style.border ?? '#e9d3a0');
+        ctx.fillText(l.text, ox + CW / 2, oy + l.y, SIGN_ROOM);
+      });
     });
     const uv: number[] = [];
     for (const i of this.signCell) {
@@ -535,6 +557,15 @@ export class Dresser {
       tris += m.idx.length / 3;
     }
     this.moving.clear();
+    for (const { name, m, sight } of this.inner.splice(0)) {
+      const mesh = new THREE.Mesh(m.geometry(), this.propMat);
+      mesh.name = name;
+      mesh.userData.cost = 'rooms';
+      castsDynamic(mesh);
+      this.watch(mesh, null, mesh.geometry.boundingSphere!, mesh.geometry.boundingBox!, sight, false);
+      this.group.add(mesh);
+      tris += m.idx.length / 3;
+    }
     for (const [name, k] of this.kinds) {
       for (const [key, cell] of k.cells) {
         const n = cell.m.length / 16;
@@ -571,6 +602,7 @@ export class Dresser {
       this.group.add(whole);
     }
     this.buildSigns();
+    this.group.add(this.packs.build());
     this.tris = tris;
     return this.group;
   }
@@ -585,6 +617,7 @@ export class Dresser {
    * above: nothing ever reads it, cull-logic.ts. The far, static map keeps it.)
    */
   private watch(o: THREE.Object3D, p: Piece | null, s: THREE.Sphere, b: THREE.Box3, d: number, rock: boolean): void {
+    if (rock) o.userData.deep = true; // (render/letgo.ts gives its graphics memory back)
     const mesa = !rock && b.min.y >= MESA_TOP;
     if (d === Infinity && !rock && !mesa) return;
     this.watched.push({ o, p, c: s.center.clone(), r: s.radius, d, rock, mesa, minY: b.min.y });
@@ -607,6 +640,7 @@ export class Dresser {
         f.p.sees = sees;
       } else f.o.visible = want;
     }
+    this.packs.update(cam, sky);
     // then each block is shown whole or by its pieces, as they want
     this.blocks.update(cam);
   }
