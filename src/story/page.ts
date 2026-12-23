@@ -116,6 +116,11 @@ export class StoryPage {
     this.el.sub.append(who, l.text);
   }
 
+  /** The HUD lets a spoken line finish before showing a quest card. */
+  get speaking(): boolean {
+    return this.line !== null;
+  }
+
   /** What the words up now tell the player to press: the phone's one jump and dodge button is that while they stand. */
   get names(): 'jump' | 'dodge' | null {
     return this.hintLeft > 0 ? this.hintNames : null;

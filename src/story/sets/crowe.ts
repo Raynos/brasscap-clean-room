@@ -29,8 +29,9 @@ export class CroweSet extends SceneSet {
     this.away('sam');
     this.hideDrifter();
     for (const m of this.g.mobs.list) {
-      if (m.dead || Math.hypot(m.pos.x - 399, m.pos.z - 422) > 6) continue;
+      if (m.dead || (m.def.id !== 'boss_crowe' && Math.hypot(m.pos.x - 399, m.pos.z - 422) > 6)) continue;
       const root = m.body.root, was = root.visible;
+      this.after(m.waitForEntrance());
       this.hiddenFoes.push(root);
       this.after(() => { root.visible = was; });
     }

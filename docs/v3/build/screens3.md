@@ -65,3 +65,14 @@ TypeScript and 136 tests across 23 files passed, covering the title,
 front door, UI, touch, mesh pack and boot files. The last changes affect
 no world tests. The lead runs the full suite on the merged tree.
 Next, check each drifter's colours when the detailed wardrobe lands.
+
+## Flatcar
+
+In `tools/screens/climb.sh`, Jump lands back on the flatcar and the hand
+lifts the rider to the next roof. All three layouts passed on the simulated
+phone [upright](choices/screens3/climb.jpg) and
+[sideways](choices/screens3/climb-side.jpg). A car offering a new action
+now refreshes the prompt in place. With `BESS=1` the same check follows
+[Bess's line and the quest card](choices/screens3/bess.jpg) in order.
+Loading and speech hold the banner queue. An interrupted card keeps its
+remaining time. TypeScript and 187 focused tests passed for this follow-up.

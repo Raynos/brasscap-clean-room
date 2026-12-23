@@ -31,6 +31,11 @@
 #ui.portrait:not(.story-soft):has(.target.on, .bossbar.on) #story:not(.held) .hint.on + .sub {
   top: calc(var(--st) + var(--row-say, 205px) + 84px);
 }
+/* Pause the card's fade along with its time in the HUD queue. */
+#ui .banner.held { visibility: hidden; animation-play-state: paused; }
+#ui.ph.portrait:not(.story-soft, .fallen):has(.target.on, .bossbar.on):has(#story:not(.held) .sub.on) > :is(.feed, .coach) {
+  top: calc(var(--st) + var(--row-say) + 84px);
+}
 #ui:not(.story-on):has(.target.on, .bossbar.on) #story .hint.on { top: calc(var(--st) + var(--row-say, 20%)) !important; }
 #ui:not(.story-on) #story .hint.on:has(small) { animation: tuck-heading 0s 3s forwards; }
 @keyframes tuck-heading { to { font-size: 0; line-height: 0; } }
@@ -89,6 +94,7 @@
   color: #fff1d0;
 }
 #ui.desktop .prompt { min-height: 48px; }
+#ui.desktop .prompt.ride-quiet { visibility: hidden; pointer-events: none; }
 #ui .target .nm, #ui .bossbar .nm { background: #1d100dea; font-family: Georgia, serif; }
 #ui.ph.portrait .target.on { width: 75vw; }
 #ui.ph.portrait .bossbar.on { top: calc(124px + var(--st)); }

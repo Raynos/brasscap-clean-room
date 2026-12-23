@@ -1311,17 +1311,23 @@ function lodeKinds(d: Dresser): void {
         const dx = Math.cos(a) * Math.cos(el);
         const dz = Math.sin(a) * Math.cos(el);
         const dy = Math.sin(el);
-        const c = mixCol(lode(0.7), [0.56, 0.36, 0.95], R(i * 7));
-        // a needle is one taper from root to spark: the waist it used to have cost half the spray and showed from nowhere
-        m.loft(
-          [
-            { p: [dx * 0.05, -0.1, dz * 0.05], rx: 0.085, rz: 0.085, col: shade(c, 0.55 + 0.3 * R(i)) },
-            { p: [dx * len, dy * len, dz * len], rx: 0.008, rz: 0.008, col: i % 3 ? GLINT : GLINT_HOT },
-          ],
-          3,
-          false,
-          false,
-        );
+        // The colour interpolates along the whole needle. A lamp's glint
+        // at this vertex bleached most of the shaft, even at a distance.
+        const root = shade([0.035, 0.061, 0.2], 0.8 + 0.4 * R(i));
+        const tip = shade([0.98, 1.39, 1.83], 0.88 + 0.2 * R(i * 7));
+        // Stand the section square to the needle, including the nearly
+        // horizontal ones. A closed root and four facets meeting at a
+        // point cost the same six triangles as the old open-ended taper.
+        const run = (len - 0.05) * Math.cos(el);
+        const rise = dy * len + 0.1;
+        m.push().translate(dx * 0.05, -0.1, dz * 0.05).rotate(Math.atan2(run, rise), Math.PI / 2 - a, 0);
+        const x = m.vert(0.078, 0, 0, root);
+        const z = m.vert(0, 0, 0.078, root);
+        const nx = m.vert(-0.078, 0, 0, root);
+        const nz = m.vert(0, 0, -0.078, root);
+        const p = m.vert(0, Math.hypot(run, rise), 0, tip);
+        m.quadI(x, z, nx, nz).tri(x, p, z).tri(z, p, nx).tri(nx, p, nz).tri(nz, p, x);
+        m.pop();
       }
     },
     'none',
@@ -1420,6 +1426,12 @@ function strongbox(m: MeshBuilder, x: number, y: number, z: number, yaw: number,
     m.box(0, 0.55, 0, 0.94, 0.07, 0.6, 0x1f2824, 0.3);
   }
   m.pop();
+}
+
+/** Keep the same 345 mm rise in the layered stacks, including without the pack. */
+function silverBars(d: Dresser, x: number, y: number, z: number, yaw: number, tint: number): void {
+  if (levelOf('cast_silver', 0)) d.packs.place('cast_silver', x, z, yaw, y, 1, { solid: false, bare: true, tint });
+  else d.put('ml_ingots', x, y, z, yaw, 1, tint);
 }
 
 /** The dais at the east end: plate over cribbing, the throne of machinery against the silver wall, his table and his boxes. */
@@ -1619,7 +1631,12 @@ function croweDais(d: Dresser, c: Chamber): void {
         );
       }
       for (let i = 0; i < 6; i++) m.rod([-0.72, 0.853, -0.36 + i * 0.14], [0.2 + 0.03 * i, 0.853, -0.05 + i * 0.02], 0.005, 0.005, 3, 0x1a1614, 0);
-      m.box(-0.55, 0.875, 0.25, 0.28, 0.05, 0.2, 0x3a2a20, 0);
+      if (!levelOf('assay_tray', 0) || !made(m, 'assay_tray', -0.57, 0.85, 0.265, -0.12))
+        m.box(-0.55, 0.875, 0.25, 0.28, 0.05, 0.2, 0x3a2a20, 0);
+      else {
+        made(m, 'split_geode', -0.41, 0.85, -0.12, 0.1);
+        made(m, 'silver_dust', -0.135, 0.85, 0.266, 0);
+      }
       m.push().translate(0.75, 0.87, -0.28).rotate(0, 0, Math.PI / 2);
       m.cyl(0, -0.3, 0.3, 0, 0.045, 0.045, 6, [0.78, 0.72, 0.55], 0);
       m.pop();
@@ -1678,7 +1695,7 @@ function croweDais(d: Dresser, c: Chamber): void {
   ];
   piles.forEach(([lx, ly, lz], i) => {
     const [ix, iz] = at(lx, lz);
-    d.put('ml_ingots', ix, FY + H + ly, iz, (R(i) - 0.5) * 0.3, 1, 0.9 + 0.3 * R(i * 3));
+    silverBars(d, ix, FY + H + ly, iz, (R(i) - 0.5) * 0.3, 0.9 + 0.3 * R(i * 3));
   });
   // ---- what can be stood on, and what can't be walked through
   for (const sx of [-1, 1]) d.solid(X, Z, YAW, FY, (sx * (SW + HW)) / 2, H / 2, (FRONT + BACK) / 2, (HW - SW) / 2, H / 2, (FRONT - BACK) / 2);
@@ -1801,7 +1818,7 @@ function croweFurnace(d: Dresser, c: Chamber): void {
   // the day's ingots along the front of the deck
   for (let i = 0; i < 7; i++) {
     const [ix, iz] = loc(fr, -2.0 + (i % 4) * 0.9 + (i > 3 ? 0.45 : 0), Z1 - 0.42);
-    d.put('ml_ingots', ix, FY + HF + (i > 3 ? 0.345 : 0), iz, fr.yaw + (R(i * 3) - 0.5) * 0.25, 1, 0.9 + 0.3 * R(i));
+    silverBars(d, ix, FY + HF + (i > 3 ? 0.345 : 0), iz, fr.yaw + (R(i * 3) - 0.5) * 0.25, 0.9 + 0.3 * R(i));
   }
   d.solid(fr.x, fr.z, fr.yaw, FY, (X0 + X1) / 2, HF / 2, (Z0 + Z1) / 2, (X1 - X0) / 2, HF / 2, (Z1 - Z0) / 2);
   d.solid(fr.x, fr.z, fr.yaw, FY, FX, HF + 1.3, FZ, 1.4, 1.3, 1.1);
@@ -1812,7 +1829,11 @@ function croweDrill(d: Dresser, c: Chamber): void {
   const FY = c.floorY;
   const fr = { x: 402.4, z: 431.4, yaw: 0.921 }; // local +z runs out to the boss it is cutting
   const base = (bowlY(c, fr.x, fr.z) || FY) - FY;
-  const TOP: V3 = [0, 6.6, 1.3];
+  const TOP: V3 = [0, 6.6, 1.7];
+  // Retract the cylinder along the steel. Leave a length of bare steel
+  // in the light between the nose of the slide and the face it cuts.
+  const feedY = 1.99 - 0.68 * Math.sin(0.2);
+  const feedZ = -0.27 - 0.68 * Math.cos(0.2);
   d.place(
     fr.x,
     fr.z,
@@ -1834,23 +1855,32 @@ function croweDrill(d: Dresser, c: Chamber): void {
         [1.7, 0, -0.5],
         [0, 0.6, 3.6],
       ];
-      for (const f of feet) m.rod(f, TOP, 0.14, 0.1, 5, TIM, 0);
-      for (const u of [0.3, 0.62]) {
-        const p = feet.map((f) => [f[0] + (TOP[0] - f[0]) * u, f[1] + (TOP[1] - f[1]) * u, f[2] + (TOP[2] - f[2]) * u] as V3);
-        for (let i = 0; i < 3; i++) m.rod(p[i]!, p[(i + 1) % 3]!, 0.06, 0.06, 4, shade(TIM, 1.15), 0);
+      // Rack the frame back over its original footings. The head sits
+      // on three braced shoulders so there is daylight across the bit.
+      const shoulders: V3[] = [
+        [-1.48, 4, 0.66],
+        [1.48, 4, 0.66],
+        [0, 4, 2.52],
+      ];
+      for (let i = 0; i < 3; i++) {
+        const p = shoulders[i]!;
+        m.rod(feet[i]!, p, 0.14, 0.12, 5, TIM, 0);
+        m.rod(p, TOP, 0.12, 0.1, 5, TIM, 0);
+        m.rod(p, shoulders[(i + 1) % 3]!, 0.08, 0.08, 4, shade(TIM, 1.15), 0);
+        m.box(...p, 0.28, 0.28, 0.28, IRON, 0.45);
       }
       m.box(TOP[0], TOP[1] + 0.1, TOP[2], 0.5, 0.36, 0.5, IRON, 0.4);
       // chain fall down to the drill's cradle
-      sagLine(m, [0, TOP[1] - 0.1, TOP[2]], [0, 2.33, -0.17], 0, 0.028, IRON, 0.3);
+      sagLine(m, [0, TOP[1] - 0.1, TOP[2]], [0, feedY + 0.34, feedZ + 0.1], 0, 0.028, IRON, 0.3);
       m.box(0, TOP[1] - 0.5, TOP[2], 0.22, 0.4, 0.3, IRON, 0.5);
       // ---- the drill: a steam cylinder on a slide, the steel run into the silver
-      m.push().translate(0, 1.99, -0.27).rotate(-0.2, 0, 0);
-      m.box(0, -0.22, 0.4, 0.2, 0.12, 2.6, STEEL, 0.5);
+      m.push().translate(0, feedY, feedZ).rotate(-0.2, 0, 0);
+      m.box(0, -0.22, 0.63, 0.2, 0.12, 3.06, STEEL, 0.5);
       m.push().rotate(Math.PI / 2, 0, 0);
       m.cyl(0, -0.5, 0.7, 0, 0.24, 0.24, 8, 0x4a4642, 0.5);
       for (const y of [-0.5, 0.05, 0.6]) m.cyl(0, y, y + 0.1, 0, 0.27, 0.27, 8, BRASS, 0.6);
       m.cyl(0, 0.7, 0.95, 0, 0.14, 0.09, 6, IRON, 0.5);
-      m.cyl(0, 0.95, 4.6, 0, 0.035, 0.03, 5, STEEL, 0.6);
+      m.cyl(0, 0.95, 4.6, 0, 0.05, 0.045, 6, SILV, 0.9);
       m.cyl(0, -0.72, -0.5, 0, 0.1, 0.2, 6, IRON, 0.5);
       m.pop();
       // valve chest and feed crank
@@ -1860,8 +1890,9 @@ function croweDrill(d: Dresser, c: Chamber): void {
       m.cyl(0, -0.015, 0.015, 0, 0.16, 0.16, 8, 0xa82a20, 0.3);
       m.pop();
       m.pop();
-      // the column it is clamped to
-      m.cyl(0, 0.1, 2.9, 1.1, 0.09, 0.08, 6, STEEL, 0.5);
+      // Seat the column against the underside of the slide, below the bit.
+      m.cyl(0, 0.1, 1.97, 1.1, 0.09, 0.08, 6, STEEL, 0.5);
+      m.box(0, 1.97, 1.1, 0.31, 0.14, 0.24, IRON, 0.45);
       m.cyl(0, 0.1, 0.24, 1.1, 0.3, 0.2, 6, IRON, 0.4);
       // ---- the boiler on its skid
       m.push().translate(-2.7, 0.1, 0.5);
@@ -1890,7 +1921,7 @@ function croweDrill(d: Dresser, c: Chamber): void {
         [-1.5, 0.5, 0.9],
         [-0.9, 0.22, 1.5],
         [-0.3, 0.6, 1.9],
-        [0, 2.1, -0.27],
+        [0, feedY + 0.1, feedZ],
       ];
       for (let i = 0; i < hose.length - 1; i++) m.rod(hose[i]!, hose[i + 1]!, 0.05, 0.05, 5, i % 2 ? 0x2a2622 : 0x3a322a, 0);
       const hose2: V3[] = [
@@ -1906,9 +1937,19 @@ function croweDrill(d: Dresser, c: Chamber): void {
       // coal, and what the steel has shaken loose
       m.blob(-3.9, 0.35, 0.9, 0.6, 0.3, 0.5, 6, 2, 0x0e0c0c, 0.2);
       m.rod([-3.4, 0.1, 1.3], [-3.2, 1.2, 0.9], 0.02, 0.02, 4, 0x8a6a48, 0);
-      for (let k = 0; k < 9; k++) {
-        const a = k * 1.9;
-        m.blob(Math.cos(a) * (0.5 + 0.8 * R(k)), 0.5 + 0.1 * R(k * 3), 4.3 + Math.sin(a) * 0.7, 0.16 + 0.2 * R(k * 5), 0.12 + 0.1 * R(k), 0.2, 5, 2, shade(SILV, 0.5 + 0.5 * R(k * 7)), 0);
+      if (levelOf('seam_chip', 0)) {
+        // What falls from the drill lands on the sleepers, at the foot
+        // of the slope. The old spoil 4.3 m out lay in solid rock.
+        tbox(m, -1.03, 0.21, -0.5, 1.16, 0.22, 0.58, TIM);
+        made(m, 'seam_chip', -1.17, 0.32, -0.46, Math.PI + 0.28, [0.86, 0.86, 0.86]);
+        made(m, 'native_ore', -0.72, 0.32, -0.58, 0.31);
+        made(m, 'native_ore', 0.72, 0.1, -0.45, 1.7, [1.35, 1.35, 1.35]);
+        made(m, 'native_ore', 1.14, 0.1, -0.21, 0.4, [0.77, 0.77, 0.77]);
+      } else {
+        for (let k = 0; k < 9; k++) {
+          const a = k * 1.9;
+          m.blob(Math.cos(a) * (0.5 + 0.8 * R(k)), 0.17, -0.33 + Math.sin(a) * 0.28, 0.16 + 0.2 * R(k * 5), 0.12 + 0.1 * R(k), 0.2, 5, 2, shade(SILV, 0.5 + 0.5 * R(k * 7)), 0);
+        }
       }
       // a tub half full of it
       oreCart(m, 1.9, 0.08, 1.6, 0.5, false);
@@ -1920,7 +1961,7 @@ function croweDrill(d: Dresser, c: Chamber): void {
       // picks and steels against a leg, and the lamp they work by
       for (let k = 0; k < 4; k++) m.rod([1.55 + k * 0.12, 0.1, -0.35], [1.35 + k * 0.05, 1.9 + 0.3 * R(k), -0.42], 0.018, 0.018, 4, k % 2 ? STEEL : RUST, 0.5);
       tbox(m, 1.25, 4.0, 0.3, 0.7, 0.06, 0.06, TIM_D);
-      m.rod([0.68, 4, 0.59], [1.04, 4, 0.3], 0.046, 0.046, 5, TIM_D, 0);
+      m.rod([1.48, 4, 0.66], [1.48, 4, 0.3], 0.046, 0.046, 5, TIM_D, 0);
       hang(d, m, 1.5, 3.7, 0.3, 15);
     },
     FY,
@@ -2004,7 +2045,10 @@ function silverStand(d: Dresser, c: Chamber, x: number, z: number, h: number, se
           const cx = px + Math.cos(ca) * cr;
           const cz = pz + Math.sin(ca) * cr;
           const cy = bowlY(c, cx, cz);
-          if (!Number.isNaN(cy)) shard(m, cx, cy - FY, cz, 0.1 + 0.06 * R(seed + j * 5), 0.5 + 0.5 * R(seed * 5 + j), seed * 17 + j, { sides: 4, lx: Math.cos(ca) * 0.3, lz: Math.sin(ca) * 0.3 });
+          if (Number.isNaN(cy)) continue;
+          const cluster = ['quartz_sprout', 'quartz_fan', 'quartz_spear'][(seed + j) % 3];
+          if (levelOf(cluster, 0) && made(m, cluster, cx, cy - FY - 0.055, cz, -ca)) continue;
+          shard(m, cx, cy - FY, cz, 0.1 + 0.06 * R(seed + j * 5), 0.5 + 0.5 * R(seed * 5 + j), seed * 17 + j, { sides: 4, lx: Math.cos(ca) * 0.3, lz: Math.sin(ca) * 0.3 });
         }
       }
     }
@@ -2293,8 +2337,14 @@ function motherLode(d: Dresser): void {
       [380.3, 433.0, 0, 0.9],
     ];
     spots.forEach(([x, z, l, yaw], i) => d.put('ms_tincrate', x, (bowlY(c, x, z) || FY) + l * 0.86, z, yaw, 1, 0.8 + 0.3 * R(i * 3.7)));
-    d.put('ml_ingots', 382.9, bowlY(c, 382.9, 431.7) || FY, 431.7, 0.7, 1, 1.1);
-    d.put('ml_ingots', 381.55, (bowlY(c, 381.5, 432.2) || FY) + 1.72, 432.2, 0.2, 1, 1.0);
+    // Two crib timbers give the bars a level shelf above the sloping rock.
+    const ledge = (bowlY(c, 382.9, 431.7) || FY) + 0.4;
+    d.place(382.9, 431.7, 0.7, (m) => {
+      for (const x of [-0.32, 0.32]) tbox(m, x, -0.48, 0, 0.19, 0.72, 0.48, TIM_D);
+      tbox(m, 0, -0.06, 0, 1.02, 0.12, 0.54, TIM);
+    }, ledge);
+    silverBars(d, 382.9, ledge, 431.7, 0.7, 1.1);
+    silverBars(d, 381.55, (bowlY(c, 381.5, 432.2) || FY) + 1.72, 432.2, 0.2, 1);
     d.solid(381.5, 432.3, 0.4, FY, 0, 0.9, 0, 1.0, 0.9, 0.7);
     const px = 379.8;
     const pz = 431.3;

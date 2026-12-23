@@ -44,6 +44,8 @@ export interface MsgFacts {
   /** A conversation is open (the speaker's face fills the screen). */
   talk: boolean;
   fight: boolean;
+  /** The loading screen or a spoken line still has the player's attention. */
+  holdBanners?: boolean;
 }
 
 /** A banner holds the middle this long (it fades over its last 0.75 s: hud.css `banner`). */
@@ -101,6 +103,10 @@ export class Messages {
   private readonly tq: Toast[] = [];
   private clock = 0;
   private gap = 0;
+  private bannerGap = 0;
+  get bannersHeld(): boolean {
+    return this.bannerGap > 0;
+  }
   /** Seconds with nothing on screen. */
   private quiet = 0;
   private lastBannerEnd = -Infinity;
@@ -118,6 +124,7 @@ export class Messages {
   fall(b: Banner): void {
     this.clear();
     this.gap = 0;
+    this.bannerGap = 0;
     this.bq.push(b);
   }
 
@@ -143,6 +150,12 @@ export class Messages {
     const key = `b:${b.title}|${b.sub ?? ''}`;
     if (this.saidWithin(key, SAID_BANNER) || this.bq.some((x) => x.title === b.title && (x.soft || x.sub === b.sub))) return;
     if (this.now?.kind === 'banner' && this.now.banner.title === b.title) return;
+    // A single payout emits a level event for every threshold crossed.
+    // Only its final level belongs beside the quest on the card.
+    if (b.level) {
+      for (let i = this.bq.length - 1; i >= 0; i--) if (this.bq[i]!.level) this.bq.splice(i, 1);
+      if (this.now?.kind === 'banner' && this.now.banner.level) this.end('gone');
+    }
     // a place card for a place already named (its region card, then its discovery card) says it once
     if (b.soft && this.saidWithin(`s:${b.title}`, SAID_BANNER)) return;
     // the line in the feed that says the same thing goes
@@ -250,6 +263,7 @@ export class Messages {
 
   tick(dt: number, f: MsgFacts): void {
     this.clock += dt;
+    this.bannerGap = f.holdBanners ? GAP : Math.max(0, this.bannerGap - dt);
     if (f.talk) {
       // what is up goes at once, place cards waiting go, and the rest waits for the talk to close
       if (!this.talking) {
@@ -266,6 +280,9 @@ export class Messages {
       if (n?.kind === 'banner' && n.banner.soft && this.left > 0.9) this.end('cut');
       for (let i = this.bq.length - 1; i >= 0; i--) if (this.bq[i]!.soft) this.bq.splice(i, 1);
     }
+    // Speech can start partway through a card. Save the remaining reading
+    // time and resume the same card without announcing it a second time.
+    if (this.bannersHeld && this.now?.kind === 'banner') return;
     if (this.now) {
       this.age += dt;
       this.left -= dt;
@@ -281,7 +298,7 @@ export class Messages {
     }
     this.quiet += dt;
     this.gap -= dt;
-    if (this.gap > 0) return;
+    if (this.gap > 0 || (this.bannersHeld && this.bq.length)) return;
     const b = this.takeBanner();
     if (b) {
       this.put({ kind: 'banner', banner: b }, BANNER_HOLD);

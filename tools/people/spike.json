@@ -38,7 +38,7 @@
  "parts": { "guns": 1, "hammer": [0.113, 0.83, -0.177] },
  "tidy": true,
  "levels": [
-  { "hands": 2200, "wear": 12500 },
+  { "hands": 2200, "wear": 11450 },
   { "flesh": 3600, "hands": 700, "hair": 1480, "wear": 6550 },
   { "flesh": 560, "hands": 100, "hair": 210, "wear": 1190 }
  ]

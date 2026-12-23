@@ -6,7 +6,7 @@
 import type { SceneDef } from './scene-def';
 import { CROWE, FALLS, RISES, SCALES, WAKES } from './second-half';
 import { COUNT } from './roll';
-import { BESS, COACH, CORD, DEACON, HAND, HOBB, LIFT } from './sets/marks';
+import { BESS, COACH, CORD, DAYLIGHT, DEACON, EMPTY, HAND, HOBB, LIFT } from './sets/marks';
 import { lineSecs } from './script';
 
 /** Lines one after another from `t`, each given its time and a gap. */
@@ -139,14 +139,18 @@ export const SCENES: readonly SceneDef[] = [
     lines: [{ t: DEACON.counting, id: '5.20' }],
     events: [{ t: 4.7, do: 'name:The Deacon' }],
   },
-  // 5. The page
+  // 5. The bell, and what it was for (sets/bell.ts): nobody speaks
   {
     id: 'ledger',
-    length: 13,
+    length: 14,
     shots: [
-      { t: 0, frame: ['you+1.2'], room: 0.6, az: 180, el: 12, fov: 40, push: 0.85 },
+      { t: 0, frame: ['bell'], laid: { in: 'cistern', from: [-1.62, 0.5, 1.62], look: [-0.36, 0.4, -0.5], to: [-1.52, 0.46, 1.48], sway: 0.004 }, fov: 40, tall: { fov: 58 } },
+      { t: 3, frame: ['tobias+1.5'], laid: { in: 'street', from: [0.56, 1.05, -1.2], look: [-0.05, 1.62, 3], to: [0.5, 1.05, -0.85], ease: 'even', sway: 0.004 }, fov: 40, tall: { fov: 50 } },
+      { t: 6, frame: ['larkin+1.5'], laid: { in: 'office', from: [0.3, 1.5, 1.3], look: [0, 1.55, 0], to: [0.28, 1.5, 1.2], sway: 0.003 }, fov: 28, focus: 'larkin+1.6', open: 0.5, tall: { fov: 40 } },
+      { t: 8, frame: ['page'], laid: { in: 'desk', from: [0.05, 0.5, 0.27], look: [0.112, 0, 0.0], to: [0.07, 0.42, 0.24], lookTo: [0.115, 0, 0.02], sway: 0.002 }, fov: 38, focus: 'page', open: 0.1, tall: { fov: 54 } },
+      { t: 12, frame: ['sold'], laid: { in: 'desk', from: [0.078, 0.34, 0.11], look: [0.078, 0, 0.03], to: [0.082, 0.315, 0.1], lookTo: [0.082, 0, 0.031], ease: 'even' }, fov: 32, focus: 'sold', open: 0.09, tall: { fov: 46 } },
     ],
-    events: [{ t: 0, do: 'hush' }, { t: 2.5, do: 'page' }, { t: 12.6, do: 'page_off' }],
+    events: [{ t: 0, do: 'hush' }],
   },
   // 8. Boiler Bess at her fire (sets/bess.ts); a blow ends it
   {
@@ -161,16 +165,32 @@ export const SCENES: readonly SceneDef[] = [
     lines: [{ t: BESS.recognition, id: '8.10' }],
     events: [{ t: 4.15, do: 'name:Boiler Bess' }],
   },
-  // 8. The empty chain, and the cord
+  // 6. Daylight (sets/daylight.ts): the first ride down. Free, as the ride up was
+  {
+    id: 'daylight',
+    length: DAYLIGHT.end,
+    free: true,
+    shots: [
+      // the lens stays, and the cage goes
+      { t: 0, frame: ['you+1'], laid: { in: 'rim', from: [-4.5, 2.2, 2.5], look: [0, -6, 0.6], to: [-4.2, 2.0, 2.2], lookTo: [0, -24, 0.6], sway: 0.006 }, fov: 46, tall: { fov: 60 } },
+      // out over the river: the wall, and one small box going down it
+      { t: DAYLIGHT.out, frame: ['you+1'], laid: { in: 'rim', from: [-24, -44, 44], look: [0, -44, 0], to: [-32, -58, 38], lookTo: [0, -68, 0], ease: 'even', sway: 0.006 }, fov: 48, tall: { fov: 62 } },
+      // and round to where the line comes out of the rock
+      { t: DAYLIGHT.train, frame: ['mouth'], laid: { in: 'mouth', from: [8.5, 3.4, 26], look: [0, 2.6, 2], to: [7.6, 2.6, 21], sway: 0.008 }, fov: 40, tall: { fov: 56 } },
+    ],
+  },
+  // 8. The empty chain, and the cord (sets/empty.ts): nobody speaks, and nobody answers
   {
     id: 'cord',
-    length: 12,
+    length: EMPTY.end,
     shots: [
-      { t: 0, frame: ['cuff+0.1'], room: 0.4, az: 25, el: 10, fov: 32, push: 0.9 },
-      { t: 3.4, frame: ['you+1.5'], room: 0.4, az: 200, el: 2, fov: 32 },
-      { t: 8.2, frame: ['train+3'], room: 10, az: 60, el: 16, fov: 40, tall: { room: 7 } },
+      { t: 0, frame: ['coach'], laid: COACH.laid, fov: COACH.fov, tall: { fov: COACH.tall } },
+      { t: EMPTY.door, frame: ['latch'], laid: { in: 'cab', from: [-0.46, 2.92, -3.62], look: [-0.16, 2.66, -2.6], to: [-0.4, 2.9, -3.3], sway: 0.004 }, fov: 38, tall: { fov: 52 } },
+      { t: EMPTY.cuff, frame: ['cuff'], laid: { in: 'cab', from: [-0.24, 2.7, -2.3], look: [-0.24, 2.74, -1.72], sway: 0.002 }, fov: 32, focus: 'cuff', open: 0.6, tall: { fov: 46 } },
+      { t: EMPTY.you, frame: ['you+1.5'], laid: { in: 'cab', from: [-0.5, 3.02, -1.4], look: [0.02, 3.14, -2.12], to: [-0.47, 3.03, -1.44], sway: 0.003 }, fov: 34, focus: 'you+1.6', open: 0.6, tall: { fov: 48 } },
+      { t: EMPTY.out, frame: ['hand', 'you+1.5'], laid: { in: 'cab', from: [-3.6, 3.1, -5.2], look: [0.55, 3.3, 1.65], to: [-3.52, 3.13, -4.95], ease: 'even', sway: 0.006 }, fov: 28, tall: { fov: 38 } },
     ],
-    events: [{ t: 3.6, do: 'whistle' }],
+    events: [{ t: EMPTY.out + EMPTY.call, do: 'whistle' }, { t: EMPTY.out + EMPTY.echo, do: 'echo' }],
   },
   // 9. Ma Hobb at home (sets/hobb.ts); a blow ends it
   {
@@ -180,7 +200,7 @@ export const SCENES: readonly SceneDef[] = [
     shots: [
       { t: 0, frame: ['hobb+1.1'], laid: { in: 'chair', from: [-0.62, 1.12, 2.04], look: [-0.14, 1.0, 0.18], to: [-0.68, 1.18, 1.68], lookTo: [-0.26, 0.95, 0.33], sway: 0.004 }, fov: 32, focus: 'face', open: 0.5, tall: { fov: 48 } },
       { t: HOBB.hiss, frame: ['spark'], laid: { in: 'wharf', from: [92.45, 3.25, 328.55], look: [94.3, 0.24, 331.55], to: [92.36, 6.7, 330.22], lookTo: [94.43, 0.22, 336.2], sway: 0.004 }, fov: 44, tall: { fov: 60 } },
-      { t: HOBB.cage, frame: ['hobb+1.4'], laid: { in: 'bars', from: [0.22, 1.5, 1.75], look: [0.02, 1.42, 0], to: [0.2, 1.5, 1.68], sway: 0.003 }, fov: 32, tall: { fov: 46 } },
+      { t: HOBB.cage, frame: ['hobb+1.4'], laid: { in: 'bars', from: [0.22, 1.5, 1.75], look: [0.185, 1.42, 0], to: [0.2, 1.5, 1.68], sway: 0.003 }, fov: 32, tall: { fov: 49 } },
     ],
     lines: [{ t: HOBB.greeting, id: '9.10' }],
     events: [{ t: 4.75, do: 'name:Ma Hobb' }],

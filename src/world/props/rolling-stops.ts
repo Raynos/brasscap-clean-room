@@ -85,12 +85,14 @@ function cart(m: MeshBuilder) {
 }
 
 /** Knee braces and strapped scarf joints on the existing platform fascia. */
-function edge(m: MeshBuilder, length: number) {
+function edge(m: MeshBuilder, length: number, halt: boolean) {
   for (const s of sides) {
-    m.rod([0.3, -1.24, 0], [0.3, -0.24, s * 1.06], 0.093, 0.093, 4, 0x785236);
+    // At the Halt the knees run from the platform's own curved bents.
+    if (!halt) m.rod([0.3, -1.24, 0], [0.3, -0.24, s * 1.06], 0.093, 0.093, 4, 0x785236);
     m.box(-0.024, -0.198, s * (length / 2 - 0.21), 0.04, 0.29, 0.105, iron);
     for (const y of [-0.12, -0.27]) m.box(-0.047, y, s * (length / 2 - 0.21), 0.028, 0.042, 0.042, brass);
   }
+  if (halt) m.box(0.075, -0.22, 0, 0.14, 0.27, length - 0.03, 0x916747);
   m.box(-0.022, -0.051, 0, 0.052, 0.08, length - 0.03, 0xd3b891);
   m.box(0.123, -0.36, 0, 0.176, 0.058, length - 0.03, 0x522e20);
 }
@@ -153,7 +155,7 @@ export function stationEquipment(d: Dresser, s: number, side: -1 | 1) {
     if (radius) d.post(f.x + side * x * Math.cos(f.yaw), f.y + 1.15, f.z - side * x * Math.sin(f.yaw), radius, height);
   };
   const length = side < 0 ? 4.4 : 3.75, half = side < 0 ? 3 : 1.5;
-  for (let i = -half; i <= half; i++) stand(m => edge(m, length), 1.88, i * length, side < 0 ? Math.PI : 0);
+  for (let i = -half; i <= half; i++) stand(m => edge(m, length, side < 0), 1.88, i * length, side < 0 ? Math.PI : 0);
   // The Halt takes water from the tank. Underhalt has a swivelling jib.
   if (side > 0) stand(water, 3.96, -3.91, Math.PI / 2, 0.24, 3.48);
   if (side < 0) {

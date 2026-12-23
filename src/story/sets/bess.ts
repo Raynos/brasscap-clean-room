@@ -52,6 +52,7 @@ export class BessSet extends SceneSet {
     this.cab.cord.visible = false;
     const node = this.cab.node;
     this.foe = g.mobs.list.find((m) => m.def.id === 'boss_bess' && !m.dead);
+    if (this.foe) this.after(this.foe.waitForEntrance());
     this.after(() => this.foe && (this.foe.body.root.visible = true));
     this.her = this.bring('bess', lookFor('boss_bess'), 9, node);
     const tools = shovel();
@@ -96,7 +97,11 @@ export class BessSet extends SceneSet {
     this.shovel.visible = !up;
     this.maul.visible = up;
     this.cab.firebox.visible = !up;
-    this.onFace[0]!.light.intensity = up ? 1.5 : 0;
+    // (the fire is live on a phone too: at the cab's own strength it washes out the drawing of her face, and the
+    // blade, which is a dark edge against it)
+    this.cab.fire.intensity = up ? 0.45 : 0;
+    this.grade({ warm: { in: this.cab.node, from: [-0.1, -0.35, 1], color: up ? [2.6, 0.95, 0.24] : [0.55, 0.2, 0.05] } });
+    this.onFace[0]!.light.intensity = up ? 0.6 : 0;
     this.onFace[1]!.light.intensity = up ? 1.3 : 0;
 
     // ---- the blade on the iron of the door, and the coal off it
