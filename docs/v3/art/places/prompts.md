@@ -322,3 +322,86 @@ across center including thin edge of standing flywheel left, open circular
 blue water pit right, horizontal beam over both. Red pipe turns down along
 right edge to lower right drain, tool bench at bottom. Southwest gallery
 entering lower left. Overhead shapes clear and compact.
+
+## sump
+
+Paint a new location for Brasscap Mesa in the exact triptych format, same
+woman courier, rendering and colors as the reference. ONE very wide
+landscape 2.55:1 sheet. Narrow ivory gutters. LEFT 19% portrait phone view,
+MIDDLE 59% landscape desktop gameplay view and RIGHT 22% strictly top-down
+small overhead painted orthographic map. This is a DIFFERENT cavern far
+underground, THE SUMP when the water has dropped by 0.64 m. No engine, no
+wheels, no big circular pit, no fire, no daylight. Low poly game art with
+gorgeous deliberately cut planes of midnight blue, plum, rust, warm amber
+oil light and glancing wet teal reflections. No letters, numbers, text, UI,
+caption or border decoration.
+Story focal point in BOTH perspective pictures: ELEVEN small flat golden
+BRASS MINERS' TAGS, laid by hand in a SINGLE STRAIGHT HORIZONTAL ROW on a
+low jet-dark flat natural stone shelf in foreground close to the camera.
+This count is sacred. Arrange them as FOUR tags, a little space, THREE tags,
+a little space, FOUR tags, total ELEVEN. All eleven visible separately
+shining on black wet slate. Each a plain oblong rectangular yellow brass
+check with a SINGLE punched hole through one end, lying flat face up, no
+inscriptions. No other gold objects. Light grazes the row, strongest
+contrast in the painting. Quiet, haunting, personal. This is what remains of
+a lost crew.
+In both views: slightly elevated camera looking down past a whole fully
+clothed adult courier at the lower LEFT margin, turned away from viewer,
+dark broad flat hat, braid, red scarf, tan duster, oxblood left hip satchel,
+boots. She has paused on the floor at the ledge, looking down. Leave room
+beside her for the complete row across the middle foreground. The tags must
+be separately countable even on the narrow phone panel. Same place in both,
+wide shot extends to the sides.
+Beyond: cavern floor now exposed, flat dark grey wet silt with a few
+isolated small inky shallow puddles only. A distinct razor level pale
+turquoise mineral tide mark at KNEE height wraps around the bases of the
+angular rock walls and old posts, dark glossy wet band below the mark with
+thin trickles down it, dusty violet stone above. On left middle distance, a
+little grounded wooden rowboat holding an amber lantern beside broken timber
+plank jetty, rusted pipe rising into shadow on the bank behind it. In the
+right distance one abandoned tipped mine cart on short broken rails in mud
+by crooked half collapsed timber supports. Cool mist in distance, scene
+fully enclosed, air still, subdued depth. Silhouette of overlapping dark
+scales barely hinted in rock. No other people.
+Right overhead map looks STRAIGHT DOWN onto an oval cave. A wide wooden
+landing along WEST (left) wall reached from upper left, branches to a short
+broken jetty eastward across top with a little boat just below it. Thin
+plank walk goes south from landing. Pump pipe at top. Show a single slim
+golden dash at ledge by bow, exposed gray mud, six small scattered blue
+puddles, broken timbers and short diagonal mine track with tipped cart in
+lower middle, rubble rim. Keep it simple and legible.
+
+## sump-correction
+
+Precise continuity correction of this game art triptych. Preserve canvas
+shape 2.55:1, composition, borders, colors and lighting. The central
+landscape illustration is PERFECT. Lock it. Do not change anything in it. It
+has the correct row of exactly ELEVEN separated punched brass tags in groups
+of 4 + 3 + 4.
+First priority: leftmost narrow portrait panel, replace the seven large tags
+beside the courier with a MINIATURE COPY of the exact row of ELEVEN tags in
+the middle panel, fitting between her right elbow and the right edge of the
+small frame. Reduce EACH tag width to 13 pixels. Count FOUR tiny gold
+rectangles then THREE then FOUR. One straight line, 11 rectangular tabs all
+within the portrait picture. Keep her unchanged and show all of her.
+Second priority: rightmost bird's eye map panel only, REMOVE the bottom
+ledge with gold dots completely, instead show ONE tiny continuous thin glint
+of amber on a stone lip right at the bow of the boat near the top of the
+map. Keep six pools, rails, blue mineral line, timber walkway and boat.
+Absolutely no typography or symbols anywhere.
+
+## sump-phone
+
+OUTPAINT VERTICALLY into a single very tall portrait 9:20 image for a phone
+held upright. This precise existing wide painting should occupy a horizontal
+band across the lower middle of the tall new canvas. Preserve its ENTIRE
+WIDTH. Keep the source panel INTACT across the full width especially the
+complete row of exactly eleven brass tags (four then three then four). Just
+extend upwards with the high dark underground blue violet faceted stone
+ceiling, continuation of the rust pipe into the shadows, a few warm bounced
+light edges, soft wisps of blue haze in the upper cavern, and a little more
+damp uneven rocky ground below the boots at the bottom. Same art style. No
+lamps added, no daylight, no lettering or UI. Preserve position of full
+figure and all objects exactly. Preserve the count and spacing of every
+single golden rectangle on the ledge. No crops. This is a clean edge to edge
+portrait game image.
