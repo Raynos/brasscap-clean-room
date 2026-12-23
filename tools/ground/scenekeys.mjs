@@ -23,7 +23,7 @@ const say = (ok, text) => {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${text}`);
   if (!ok) bad.push(text);
 };
-const state = async () => JSON.parse(await p.eval(`JSON.stringify((() => { const g = __bc.game, r = document.querySelector('#ui > .pn'); const s = r && getComputedStyle(r); return { panel: g.rpg.panels.current, open: g.rpg.panels.isOpen, paused: g.paused, scene: g.story.director.scene?.id ?? null, t: g.story.director.t, play: __bc.input.enabled, seen: !!r && r.classList.contains('open') && +s.opacity > 0.9 && s.visibility !== 'hidden', nav: getComputedStyle(document.querySelector('.pn-nav')).display !== 'none' }; })())`));
+const state = async () => JSON.parse(await p.eval(`JSON.stringify((() => { const g = __bc.game, r = document.querySelector('#ui > .pn'); const s = r && getComputedStyle(r); return { panel: g.rpg.panels.current, open: g.rpg.panels.isOpen, paused: g.paused, scene: g.story.director.scene?.id ?? null, t: g.story.director.t, play: __bc.input.enabled, seen: !!r && r.classList.contains('open') && +s.opacity > 0.9 && s.visibility !== 'hidden' && +s.zIndex > +getComputedStyle(document.getElementById('story')).zIndex, nav: getComputedStyle(document.querySelector('.pn-nav')).display !== 'none' }; })())`));
 const VK = { KeyM: 77, KeyB: 66, KeyI: 73, KeyJ: 74, KeyK: 75, KeyL: 76, Escape: 27, Space: 32, Enter: 13 };
 const down = (code) => p.P.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', code, key: code === 'Space' ? ' ' : code.replace('Key', '').toLowerCase(), windowsVirtualKeyCode: VK[code] });
 const up = (code) => p.P.send('Input.dispatchKeyEvent', { type: 'keyUp', code, key: code === 'Space' ? ' ' : code.replace('Key', '').toLowerCase(), windowsVirtualKeyCode: VK[code] });
