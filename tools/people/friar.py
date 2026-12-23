@@ -211,10 +211,10 @@ def medal(d, tin, string, level):
     if level == 2:
         return []
     out = []
-    foot = d.at_x(0., 1.345, .010)
+    foot = d.at_x(0., 1.290, .012)
     for s in (1, -1):
         x = np.linspace(1, 0, 7)
-        L = np.array([d.at_x(s * .060 * q ** .8, 1.345 + .125 * q, .007) for q in x])
+        L = np.array([d.at_x(s * .060 * q ** .8, 1.290 + .120 * q, .009) for q in x])
         P, T, N, U = tube(L, .0016, 3, cap=False)
         out.append(made(P, T, N, U * .02, string, 'leather', .8, trunk_bones(P)))
     c = foot - [0, .020, 0]

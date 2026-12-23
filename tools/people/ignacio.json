@@ -3,7 +3,7 @@
  "views": { "quarter": [1080, 5, 1600, 545] },
  "mirror": true,
  "shut": true,
- "root": [0.045, 0.032, 0.025],
+ "root": [0.035, 0.025, 0.02],
  "hairline": 160,
  "tonsure": 62,
  "flatten": 0.7,
@@ -11,10 +11,10 @@
  "skin": [0.46, 0.215, 0.125],
  "brow": 32,
  "beard": -112,
- "full beard": { "much": 0.86, "grey": 0.55, "many": 640, "long": [13, 30], "side": true, "back": 60, "seed": 17 },
- "moustache": { "grey": 0.35, "wide": 33, "drop": 14, "thick": 6, "many": 110 },
+ "full beard": { "much": 0.86, "grey": 0.30, "many": 640, "long": [13, 30], "side": true, "back": 60, "seed": 17 },
+ "moustache": { "grey": 0.10, "wide": 33, "drop": 14, "thick": 6, "many": 110 },
  "outfit": "ignacio",
- "hair": { "cut": "curling", "many": 120, "grey": 0.30, "curl": 2.5, "low": [-6, -30], "start": 48, "seed": 71, "full": 0.8 },
+ "hair": { "cut": "curling", "many": 120, "grey": 0.10, "curl": 2.5, "low": [-6, -30], "start": 48, "seed": 71, "full": 0.8 },
  "bare": 1.10,
  "shape": { "0": 1.0, "1": 0.3, "2": 1.0 },
  "colours": {
@@ -23,7 +23,7 @@
  "look": {
   "iris": [0.075, 0.042, 0.022], "ring": [0.018, 0.012, 0.009],
   "hairRoot": [0.035, 0.026, 0.021], "hairTip": [0.12, 0.092, 0.075],
-  "grey": [0.48, 0.44, 0.39], "gloss": 0.3
+  "grey": [0.40, 0.36, 0.32], "gloss": 0.3
  },
  "rest": { "smileL": 0.16, "smileR": 0.20, "browUp": 0.35, "squint": 0.10 },
  "parts": { "guns": 0, "skirt": true, "tails": false },
