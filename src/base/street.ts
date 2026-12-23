@@ -71,14 +71,11 @@ export const rutLean = (wp: any, far: any) => vec3(ruts(wp).z.mul(0.42), 0, 0).m
  * The puddle, in the western rut of the last wagon (the right one, coming up the street). x: water here, y: how far out
  * from its middle, 1 at the edge, z: the wet ground round it, two hands wide. Its edge goes in slow lobes.
  */
-const inPool = (wp: any) => {
-  const d = acrossTrack(wp);
-  const e = d.add(HALF);
-  const z = wp.z.sub(POOL.z);
-  const p = vec2(e.div(POOL.wide), z.div(POOL.long));
+const inPool = (e: any, z: any, { wide, long }: typeof POOL) => {
+  const p = vec2(e.div(wide), z.div(long));
   const lobes = sin(p.y.mul(3.3).add(p.x.mul(1.4)).add(0.5)).mul(0.22).add(sin(p.x.mul(2.9).sub(p.y.mul(5.6)).add(2.2)).mul(0.17)).add(sin(p.y.mul(11).add(p.x.mul(3))).mul(0.05));
   const edge = length(p).add(lobes);
-  const damp = length(vec2(e.div(POOL.wide + 0.2), z.div(POOL.long + 0.2))).add(lobes.mul(0.5));
+  const damp = length(vec2(e.div(wide + 0.2), z.div(long + 0.2))).add(lobes.mul(0.5));
   return vec3(fall(0.96, 1, edge), edge, fall(0.66, 1.04, damp));
 };
 
@@ -87,20 +84,79 @@ const inPool = (wp: any) => {
  * at the near side and rose toward the far one, where the eye meets the lower sky; one small glint of gold cloud, and
  * a hair of light on the rim.
  */
+const skyIn = (wp: any, mid: any, long: number, pool: any) => {
+  const from = wp.xz.sub(mid);
+  const view = normalize(mid.sub(cameraPosition.xz).add(vec2(0.00001, 0)));
+  const away = dot(from, view).div(long).toVar();
+  const side = dot(from, vec2(view.y.negate(), view.x)).div(long).toVar();
+  const t = smoothstep(-0.9, 1, away.add(sin(side.mul(5).add(away.mul(2))).mul(0.16)));
+  const sky = mix(srgb(146, 112, 158), srgb(196, 138, 162), t);
+  const glint = fall(0.35, 1, length(vec2(side.sub(0.08).div(0.17), away.sub(0.26).sub(side.mul(0.25)).div(0.06))));
+  const rim = smoothstep(0.88, 0.96, pool.y).mul(fall(-0.3, 0.3, away)).mul(0.3);
+  return mix(mix(sky, vec3(0.85, 0.42, 0.24), rim), vec3(1.5, 0.78, 0.27), glint);
+};
+
+const wagonPool = (wp: any) => inPool(acrossTrack(wp).add(HALF), wp.z.sub(POOL.z), POOL);
+const wetBed = (pool: any) => float(1).sub(pool.z.mul(0.5)).mul(float(1).sub(pool.x.mul(0.97)));
+
+// The narrow flat between the two grades, 3.34 m across and 7.54 m
+// along the Halt frame. Take the heavy work only inside its small box.
+const HOLLOW = { x: 263.863, z: 216.56, wide: 0.54, long: 1.26 };
+export const nearHollow = (wp: any) => abs(wp.x.sub(HOLLOW.x)).lessThan(2.2)
+  .and(abs(wp.z.sub(HOLLOW.z)).lessThan(2.2)).and(abs(wp.y.sub(20.18)).lessThan(0.24));
+const hollowOffset = (wp: any) => {
+  const d = wp.xz.sub(vec2(HOLLOW.x, HOLLOW.z));
+  return vec2(dot(d, vec2(0.718947, 0.695065)), dot(d, vec2(-0.695065, 0.718947)));
+};
+// A soft transition from water to wet grit. Leave the sand texture
+// showing through the shallows, with no bright line round the perimeter.
+const hollow = (q: any) => {
+  const p = inPool(q.x, q.y, HOLLOW);
+  return vec3(fall(0.69, 1.03, p.y), p.y, max(p.z, fall(0.83, 1.22, p.y)));
+};
+export const hollowBed = (wp: any) => {
+  const pool = hollow(hollowOffset(wp));
+  return float(1).sub(pool.z.mul(0.67)).mul(float(1).sub(pool.x.mul(0.94)));
+};
+
+// A painted reflection for the low view across the rails. The underside
+// of the platform lies at the far bank, then the dark doorway, the lit
+// glass and finally the eave at our feet. The post crosses all four.
+// Keep the ripples thin and let them deflect the picture sideways.
+const stationInWater = (wp: any, q: any) => {
+  const eye = normalize(cameraPosition.xz.sub(wp.xz).add(vec2(0, 0.0001)));
+  const toward = dot(eye, vec2(0.178, 0.984));
+  const turn = dot(eye, vec2(-0.984, 0.178));
+  const v = dot(q, vec2(0.812, 0.584)).toVar();
+  const u0 = dot(q, vec2(-0.584, 0.812)).sub(turn.mul(0.24)).toVar();
+  const line = v.add(u0.mul(0.051)).add(sin(u0.mul(13)).mul(0.008));
+  const folds = fall(0.002, 0.017, abs(line.add(0.29)))
+    .add(fall(0.002, 0.012, abs(line.sub(0.055))))
+    .add(fall(0.001, 0.011, abs(line.sub(0.213).add(u0.mul(0.04))))).toVar();
+  const u = u0.add(folds.mul(0.052)).add(sin(v.mul(17)).mul(0.009)).toVar();
+  const wall = smoothstep(-0.58, -0.38, v).mul(fall(0.28, 0.42, v.add(u.mul(0.08))));
+  const post = fall(0.038, 0.079, abs(u.add(0.31)));
+  const door = fall(0.16, 0.23, abs(u));
+  const timber = mix(vec3(0.049, 0.028, 0.033), vec3(0.24, 0.143, 0.099), wall)
+    .mul(float(1).sub(door.mul(0.64))).mul(float(1).sub(post.mul(0.87)));
+  const shaft = fall(0.037, 0.125, abs(u)).add(fall(0.05, 0.235, abs(u)).mul(0.26));
+  const glass = shaft.mul(smoothstep(-0.56, -0.07, v)).mul(fall(0.23, 0.48, v))
+    .mul(float(1).sub(folds.mul(0.68)));
+  const dusk = vec3(0.13, 0.096, 0.117).add(v.mul(0.032));
+  return mix(dusk, timber.add(vec3(1.08, 0.49, 0.12).mul(glass)), smoothstep(0.19, 0.82, toward));
+};
+
 export const poolSky = Fn(([wp]: any) => {
   const c = vec3(0).toVar();
   If(onStreet(wp).mul(fall(1.4, 1.5, abs(wp.z.sub(POOL.z)))).mul(fall(1, 1.1, abs(acrossTrack(wp).add(HALF)))).greaterThan(0.004), () => {
-    const pool = inPool(wp);
+    const pool = wagonPool(wp);
     const mid = vec2(track(float(POOL.z)).sub(HALF), POOL.z);
-    const from = wp.xz.sub(mid);
-    const view = normalize(mid.sub(cameraPosition.xz));
-    const away = dot(from, view).div(POOL.long).toVar();
-    const side = dot(from, vec2(view.y.negate(), view.x)).div(POOL.long).toVar();
-    const t = smoothstep(-0.9, 1, away.add(sin(side.mul(5).add(away.mul(2))).mul(0.16)));
-    const sky = mix(srgb(146, 112, 158), srgb(196, 138, 162), t);
-    const glint = fall(0.35, 1, length(vec2(side.sub(0.08).div(0.17), away.sub(0.26).sub(side.mul(0.25)).div(0.06))));
-    const rim = smoothstep(0.88, 0.96, pool.y).mul(fall(-0.3, 0.3, away)).mul(0.3);
-    c.assign(mix(mix(sky, vec3(0.85, 0.42, 0.24), rim), vec3(1.5, 0.78, 0.27), glint).mul(pool.x));
+    c.assign(skyIn(wp, mid, POOL.long, pool).mul(pool.x));
+  });
+  If(nearHollow(wp), () => {
+    const q = hollowOffset(wp).toVar();
+    const pool = hollow(q);
+    c.assign(stationInWater(wp, q).mul(pool.x));
   });
   return c;
 });
@@ -127,9 +183,7 @@ export const streetMarks = (wp: any, alb0: any, far: any) => {
   alb.assign(alb.mul(vec3(1).sub(vec3(0.02, 0.06, 0).mul(r.x))));
 
   // ---- the puddle's bed, and the wet ground round it
-  const pool = inPool(wp);
-  alb.mulAssign(float(1).sub(pool.z.mul(0.5)));
-  alb.assign(alb.mul(float(1).sub(pool.x.mul(0.97))));
+  alb.mulAssign(wetBed(wagonPool(wp)));
 
   // ---- straw: a pinch of it dropped here and there, more toward the porches
   const cell = wp.xz.div(1.9).toVar();

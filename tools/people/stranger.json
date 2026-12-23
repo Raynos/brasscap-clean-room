@@ -1,0 +1,35 @@
+{
+ "name": "stranger",
+ "views": { "quarter": [1130, 0, 1640, 510] },
+ "root": [0.05, 0.034, 0.022],
+ "throat": 1.45,
+ "hairline": 50,
+ "flatten": 0.7,
+ "lines": 0.45,
+ "tint": [0.80, 0.72, 0.66],
+ "moustache": { "grey": 0.3, "wide": 34, "drop": 15, "thick": 7.4, "many": 190 },
+ "hat": "flat",
+ "outfit": "stranger",
+ "hair": { "cut": "curling", "many": 150, "whiskers": 170, "grey": 0.4, "curl": 0.8, "low": [-30, -44], "start": 64, "seed": 33, "full": 0.8 },
+ "bare": 1.29,
+ "shape": { "0": -0.4, "1": -1.2, "2": -0.4 },
+ "colours": {
+  "hat": "4a3c2e", "band": "2a211a", "shirt": "8a7a60", "vest": "343842", "trousers": "4c3f35", "boots": "3a2a20", "scarf": "5d4a3a", "tie": "191718", "brass": "8a6a34"
+ },
+ "look": {
+  "iris": [0.09, 0.055, 0.03],
+  "ring": [0.02, 0.014, 0.01],
+  "hairRoot": [0.035, 0.024, 0.016],
+  "hairTip": [0.12, 0.08, 0.05],
+  "grey": [0.24, 0.18, 0.13],
+  "gloss": 0.4
+ },
+ "rest": { "browDownL": 0.3, "browDownR": 0.2, "frown": 0.3, "squint": 0.2 },
+ "parts": { "tails": false, "skirt": false, "guns": 0 },
+ "tidy": true,
+ "levels": [
+  { "hands": 2600, "wear": 12500 },
+  { "flesh": 3600, "hands": 700, "hair": 2000, "wear": 5800 },
+  { "flesh": 560, "hands": 120, "hair": 260, "wear": 840 }
+ ]
+}

@@ -210,3 +210,24 @@ def guard_cap(skull, colour, band, fine=1.):
 
 STYLES = dict(headscarf=headscarf, lampcap=lamp_cap, railcap=rail_cap, guardcap=guard_cap)
 CAPS = {'lampcap', 'railcap', 'guardcap'}  # these come off the head whole, and need the hair cut to their edge
+
+
+def hat_cord(skull, colour, fine=1.):
+    """a thin cord from the brim down behind the jaw to a slide under the chin. Its top belongs to the hat and the rest to the
+    head, so when the hat falls back the cord is drawn straight between them"""
+    out = []
+    side = np.array([(92, 16, 7), (90, 2, 6), (84, -18, 5), (70, -40, 4), (44, -57, 4), (0, -66, 5)], float)  # turn, slope, how far off the skin
+    t = np.linspace(0, 1, 9 if fine > .6 else 6)
+    at = [np.interp(t, np.linspace(0, 1, len(side)), side[:, k]) for k in range(3)]
+    for s in (1, -1):
+        d = way(s * at[0], at[1])
+        P, T, N, U = tube(C + d * (skull(d) + at[2])[:, None], 1.1, 4 if fine > .6 else 3, up=(0, 0, 1), cap=False)
+        q = part(P, T, N, U * .02, colour, 'leather', .7)
+        q['on hat'] = P[:, 1] > 14
+        out.append(q)
+    d = way(np.array([0.]), np.array([-66.]))
+    c = (C + d * (skull(d) + 7)[:, None])[0]
+    P, T, N, U = tube([c + [0, 5, 0], c + [0, 2, 0], c - [0, 4, 0], c - [0, 8, 0]], [2, 3.4, 3.2, 1.6], 6 if fine > .6 else 4, up=(0, 0, 1))
+    q = part(P, T, N, U * .02, colour * .8, 'leather', .5)
+    q['on hat'] = np.zeros(len(P), bool)
+    return out + [q]

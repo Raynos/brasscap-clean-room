@@ -19,7 +19,7 @@ import { cloudTexture, detailTexture } from './detail';
 import { boreAt, fromMouth, roofed, skyVis } from './light';
 import { hewn, lodeGlow, lodeRock } from './lode';
 import { keyRim } from './rim';
-import { acrossTrack, onStreet, poolSky, rutLean, streetMarks } from './street';
+import { acrossTrack, hollowBed, nearHollow, onStreet, poolSky, rutLean, streetMarks } from './street';
 import { keyHandles } from '../render/key';
 
 /** Plants lean with the gusts: the old vertex wind, in the model's own space after instancing. */
@@ -313,6 +313,19 @@ function litNodes(m: any, opts: any, u: any): void {
   if (opts.wind) m.positionNode = windPos(u.uWind);
 }
 
+/**
+ * The rock's look, for the owner to choose (docs/v3/build/choices/world): `?rock=calm`, whole walls of one red with the
+ * marks held down; `?rock=rich`, more between block and block, and here and there a bed of ochre between two of mauve
+ * (docs/v3/art/packs/b03-horizon.jpg). `tone`: how far apart the blocks are; `mark`: leaves, lips and stains; `hue`: some
+ * blocks to ochre, some to plum; `bands`: the mauve and ochre beds; `even`: all toward one red.
+ */
+const ROCK_LOOKS = {
+  now: { tone: 1, mark: 1, hue: 0, bands: 0, even: 0 },
+  calm: { tone: 0.5, mark: 0.45, hue: 0, bands: 0, even: 0.4 },
+  rich: { tone: 1.35, mark: 1.1, hue: 0.75, bands: 0.62, even: 0 },
+};
+const LOOK = ROCK_LOOKS[(typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('rock')) as 'now'] ?? ROCK_LOOKS.now;
+
 /** The ground: strata on the faces, sand on the flats, roads, the mines' rock and silver, the river bed. */
 export function terrainNode(): THREE.Material {
   const m = new THREE.MeshPhysicalNodeMaterial();
@@ -394,8 +407,17 @@ export function terrainNode(): THREE.Material {
     const capBed = fall(18, 46, fromMouth(wp)).mul(smoothstep(14.5, 17.5, fromMouth(wp))).mul(fall(0.8, 1.15, abs(wp.y.sub(35).add(vTone.sub(0.5).mul(2.4))))).mul(0.45);
     rock.assign(mix(rock, srgb(208, 150, 92), max(capBed, step(6.5, vMat).mul(0.92))));
     // each block weathers to a tone of its own (baked with it), and broad stains lie over many
-    rock.mulAssign(vTone.sub(0.5).mul(0.3).add(1));
-    rock.mulAssign(float(1).sub(smoothstep(0.56, 0.78, nFace).mul(0.2)));
+    if (LOOK.even) rock.assign(mix(rock, srgb(166, 84, 56).mul(dot(rock, vec3(0.3, 0.6, 0.1)).div(0.172)), LOOK.even));
+    if (LOOK.bands) {
+      // three beds together, mauve, ochre, mauve, that rise and dip and are broken at each joint; then plain red again
+      const bed = fract(yy.add(sin(along.div(23)).mul(1.3)).add(N(vec2(along.div(210), 0.43)).g.sub(0.5).mul(9)).add(vTone.sub(0.5).mul(1.1)).div(47));
+      const mauve = smoothstep(0.3, 0.306, bed).mul(fall(0.5, 0.506, bed));
+      const ochre = smoothstep(0.36, 0.366, bed).mul(fall(0.43, 0.436, bed));
+      rock.assign(mix(rock, mix(srgb(132, 82, 86), srgb(190, 118, 62), ochre), mauve.mul(LOOK.bands).mul(step(vMat, 1.5))));
+    }
+    if (LOOK.hue) rock.mulAssign(mix(vec3(1), mix(vec3(1.14, 1.12, 0.84), vec3(0.84, 0.74, 1.12), smoothstep(0.2, 0.8, vTone)), LOOK.hue));
+    rock.mulAssign(vTone.sub(0.5).mul(0.3 * LOOK.tone).add(1));
+    rock.mulAssign(float(1).sub(smoothstep(0.56, 0.78, nFace).mul(0.2 * LOOK.mark)));
     rock.mulAssign(nFine.mul(0.28).add(0.86));
     // The wall is built of beds (the sibling study's recipe 2, from Signal Dunes): thin pale and dark
     // leaves about a metre apart in some beds and not others. They run along the strata, so the eye reads laid rock, not paving.
@@ -407,14 +429,14 @@ export function terrainNode(): THREE.Material {
     // (not within a few paces, and not on worked rock underground: a hand-width lamination seen
     // close on a sloping face read as rain running down it)
     const lamOn = smoothstep(12, 45, length(wp.sub(cameraPosition))).mul(step(vMat, 1.5));
-    rock.mulAssign(float(1).add(lam.mul(0.12).mul(smoothstep(0.42, 0.66, b2)).mul(nearBed).mul(lamOn)));
+    rock.mulAssign(float(1).add(lam.mul(0.12 * LOOK.mark).mul(smoothstep(0.42, 0.66, b2)).mul(nearBed).mul(lamOn)));
     // Here and there a course stands a hand out over its parting: a lip that takes the light, and the
     // hollow under it. It runs a few blocks and stops, and every fracture shifts it by a hand, for
     // a line that goes round the whole tower is a ruler's.
     // (chipped every few hands, and not by the fine grain that frays the beds' colours: a lip is stone, that was fur)
     const chip = N(vec2(along.div(11), yy.div(47))).g.sub(0.5).mul(0.5);
     const brow = row.a.sub(0.5).mul(4).sub(nFine.sub(0.5).mul(0.5)).sub(0.4).sub(vTone.sub(0.5).mul(0.4)).add(chip).toVar();
-    const lipOn = smoothstep(0.47, 0.53, N(vec2(along.div(33), yy.div(19))).g).mul(step(vMat, 1.5)).mul(fall(0.35, 0.6, sn.y)).mul(fall(170, 420, length(wp.sub(cameraPosition))));
+    const lipOn = smoothstep(0.47, 0.53, N(vec2(along.div(33), yy.div(19))).g).mul(step(vMat, 1.5)).mul(fall(0.35, 0.6, sn.y)).mul(fall(170, 420, length(wp.sub(cameraPosition)))).mul(Math.min(1, LOOK.mark));
     rock.mulAssign(mix(vec3(1), vec3(1.9, 2.2, 1.25), smoothstep(-0.02, 0.03, brow).mul(fall(0.13, 0.22, brow)).mul(lipOn)));
     rock.mulAssign(mix(vec3(1), vec3(0.52, 0.44, 0.68), smoothstep(-0.5, -0.06, brow).mul(fall(-0.03, 0.01, brow)).mul(lipOn)));
     // (varnish runs down a cliff that stands under the sky. Underground, and on any face that leans
@@ -629,6 +651,9 @@ export function terrainNode(): THREE.Material {
     alb.mulAssign(mix(float(1), fleck.add(ripple).add(1), flatness.mul(smoothstep(0.82, 0.96, up)).mul(lie)));
     If(onStreet(wp).greaterThan(0.004), () => {
       alb.assign(streetMarks(wp, alb, gd));
+    });
+    If(nearHollow(wp), () => {
+      alb.mulAssign(hollowBed(wp));
     });
     // the river bed, wet and dark near the waterline
     If(vMat.lessThan(1.5).or(vMat.greaterThan(4.5)), () => {

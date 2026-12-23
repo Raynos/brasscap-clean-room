@@ -23,6 +23,9 @@ export interface Volumes {
 /** How far each steps back for a voice. */
 export const FOR_VOICE = { music: 0.4, world: 0.62, beds: 0.6, dip: -5 } as const;
 
+/** How far all that goes on by itself sinks, for a moment, before a small sound that has to be heard (8 dB). */
+export const FOR_SMALL = 0.4;
+
 /** Straight up to 0.6, then bends, and never goes over the ceiling. Drawn over -4..4. */
 export function ceilingCurve(n = 4096, over = 4): Float32Array<ArrayBuffer> {
   const c = new Float32Array(n);
@@ -38,6 +41,8 @@ export function ceilingCurve(n = 4096, over = 4): Float32Array<ArrayBuffer> {
 export class Mixer {
   /** Effects in the world. */
   readonly world: GainNode;
+  /** What goes on by itself in the world: the train, and every loop that stands somewhere. */
+  readonly goesOn: GainNode;
   readonly beds: GainNode;
   /** Clicks, chimes and stingers: never held down. */
   readonly ui: GainNode;
@@ -55,6 +60,8 @@ export class Mixer {
   private readonly bedsTalk: GainNode;
   private readonly dips: BiquadFilterNode[] = [];
   private until = 0;
+  /** What makes room for a small sound. */
+  private readonly rooms: AudioParam[];
 
   constructor(readonly ctx: BaseAudioContext, core: Core) {
     void core;
@@ -113,9 +120,12 @@ export class Mixer {
     this.worldTalk = g(1);
     this.world.connect(this.worldTalk);
     this.worldTalk.connect(dip()).connect(this.sfxFader);
+    this.goesOn = g(1);
+    this.goesOn.connect(this.world);
     this.beds = g(1.35);
+    const bedsRoom = g(1);
     this.bedsTalk = g(1);
-    this.beds.connect(this.bedsTalk);
+    this.beds.connect(bedsRoom).connect(this.bedsTalk);
     this.bedsTalk.connect(dip()).connect(this.sfxFader);
     this.ui = g(1);
     this.ui.connect(this.sfxFader);
@@ -125,7 +135,9 @@ export class Mixer {
     this.musicHit = g(1);
     this.musicTalk = g(1);
     this.musicFader = g(0.55);
-    this.music.connect(this.musicHit);
+    const musicRoom = g(1);
+    this.music.connect(musicRoom).connect(this.musicHit);
+    this.rooms = [this.goesOn.gain, bedsRoom.gain, musicRoom.gain];
     this.musicHit.connect(this.musicTalk);
     this.musicTalk.connect(dip()).connect(this.musicFader);
     this.musicFader.connect(glue);
@@ -199,6 +211,16 @@ export class Mixer {
     p.cancelScheduledValues(t);
     p.setTargetAtTime(1 - k, t, 0.02);
     p.setTargetAtTime(1, t + 0.25, 0.7);
+  }
+
+  /** Something small is about to be heard: all that goes on by itself sinks for `secs`, and comes back. */
+  room(secs: number): void {
+    const now = this.ctx.currentTime;
+    for (const p of this.rooms) {
+      p.cancelScheduledValues(now);
+      p.setTargetAtTime(FOR_SMALL, now, 0.06);
+      p.setTargetAtTime(1, now + secs, 0.3);
+    }
   }
 
   /** The whole stage dark or lit (the tab goes away, or comes back). */

@@ -10,6 +10,7 @@ import { GROUPS_WORLD } from '../../physics/physics';
 import type { Dresser } from '../dress';
 import { haltWindows } from '../rail-fixtures';
 import { nameBoard } from './boards';
+import { longDropWay } from './halt-way';
 import { trackPath } from '../layout';
 import { nearestTrackS, trackFrame, type Railroad } from '../rail';
 import type { KeepOut } from '../scatter';
@@ -148,7 +149,8 @@ export function buildHalt(d: Dresser, keep: KeepOut[]): void {
       deckRail(m, [-13.22, Z1 - 0.08], [X1 - 0.2, Z1 - 0.08], DECK);
 
       // ---- furniture
-      bench(m, -7.6, -6.6, Math.PI / 2, DECK);
+      // Leave a walking lane past the near leg of the notice board.
+      bench(m, -7.6, -6.05, Math.PI / 2, DECK);
       bench(m, -7.6, 4.6, Math.PI / 2, DECK);
       crate(m, -11.3, 9.5, DECK, 0.9, 0.2);
       crate(m, -10.2, 9.7, DECK, 0.7, -0.3);
@@ -164,6 +166,8 @@ export function buildHalt(d: Dresser, keep: KeepOut[]): void {
       m.pop();
       m.push().translate(-7.9, DECK, -9.2).rotate(0, Math.PI / 2, 0);
       noticeBoard(d, m);
+      m.pop();
+      longDropWay(d, m.push().translate(0, DECK, 0));
       m.pop();
       stationWire(d, m, f);
       // lamps along the back of the strip

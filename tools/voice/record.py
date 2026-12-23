@@ -25,7 +25,7 @@ TAKES = {"vox": 3, "drama": 2}
 # the quests whose words are final: only these are listened to, recorded and cut
 QUESTS = (1, 2, 3, 4, 14)
 # and single lines that are final before the rest of their quest is
-LINES = ("12.36",)
+LINES = ("5.20", "8.10", "9.10", "12.32", "12.33", "12.34", "12.35", "12.36", "13.13")
 # said in a shot that is over so many seconds later (src/story/held.test.ts)
 ROOM = {"4.11": 1.6}
 LOUD = re.compile(r"shout|yell|bellow|whoop|brassy|big, flat|urgent")

@@ -121,7 +121,7 @@ export function markFor(o: ObjectiveDef, w: MarkWorld = {}, from?: V3 | null): M
       if (o.id === 'mission_gate') return { x: MISSION_DOOR.x + 0.9, y: MISSION_DOOR.y, z: MISSION_DOOR.z };
       return place && questPostAt(o.id, place);
     case 'collect': {
-      const lying = w.drop?.(o.item);
+      const lying = o.item === 'lazy_k_deed' ? w.running?.('foreman:caught') : w.drop?.(o.item);
       if (lying) return spot(lying);
       const from = LOOT.filter((t) => [...t.rolls, ...(t.oneOf ?? [])].some((e) => e.id === o.item)).map((t) => t.id);
       if (!from.length) return place && pickupAt(o.item, place);
