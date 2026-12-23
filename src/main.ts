@@ -16,13 +16,22 @@ const root = document.getElementById('ui') as HTMLElement;
 const entry = !q.has('cam') && !q.has('show') ? entryTitle(root) : undefined;
 // The render base (src/base) draws everything, on three's WebGPURenderer.
 const painted = entry ? new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))) : Promise.resolve();
-const base = painted.then(() => import('./base/gfx')).then((b) => b.installBase(canvas));
+const base = painted.then(() => {
+  performance.mark('boot:paint');
+  return import('./base/gfx');
+}).then((b) => {
+  performance.mark('boot:base code');
+  return b.installBase(canvas);
+});
 
 if (q.has('cam') || q.has('show')) {
   base.then(() => import('./debug/flycam')).catch(fail);
 } else {
   base
-    .then(() => import('./game/game'))
+    .then(() => {
+      performance.mark('boot:device');
+      return import('./game/game');
+    })
     .then(({ Game }) => Game.boot(canvas, root, entry))
     .then(() => (q.has('people') ? import('./debug/people') : undefined))
     .catch(async (e) => {

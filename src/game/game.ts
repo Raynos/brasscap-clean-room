@@ -15,6 +15,9 @@ import { poi } from '../world/pois';
 import { createFarland, streamFarland } from '../world/farland';
 import { Terrain } from '../world/terrain';
 import { buildWorld, type World } from '../world/world';
+import { assemble } from '../world/placement';
+import { prepareWorld } from '../world/prepare-world';
+import { buildRoadMask } from '../world/roads';
 import { loadPacks } from '../world/props/packs';
 import { AudioBridge } from './audiobridge';
 import { CameraRig } from './camera';
@@ -153,6 +156,7 @@ export class Game {
 
   static async boot(canvas: HTMLCanvasElement, ui: HTMLElement, entry?: Entry): Promise<Game> {
     const g = new Game();
+    performance.mark('boot:game code');
     // the builds before the world stamp saved a raw spot under other keys: gone, before anything reads a save
     nukeLegacySaves(defaultStorage());
     const hud = new Hud(ui);
@@ -167,11 +171,14 @@ export class Game {
     const paint = () => new Promise<void>((r) => requestAnimationFrame(() => setTimeout(r, 0)));
     show();
     g.gfx = newGfx();
+    performance.mark('boot:graphics');
     const [physics] = await Promise.all([Physics.create()]);
     g.physics = physics;
     load.done('physics');
+    performance.mark('boot:physics');
     show();
     const answer = await entry?.answer;
+    performance.mark('boot:choice ready');
     if (answer?.what === 'new') history.replaceState(null, '', rideAddress(answer.drifter));
     const q = new URLSearchParams(location.search);
     const roof = answer?.what === 'new' && !q.has('opening');
@@ -182,34 +189,58 @@ export class Game {
       .catch((e: unknown) => void console.warn('the courier could not be loaded; the old body stands in', e));
     let chosen: ReturnType<typeof courier> | undefined;
     const packs = loadPacks();
+    performance.mark('boot:packs started');
     g.terrain = new Terrain();
+    const onWorld = (f: number) => {
+      load.set('world', f);
+      performance.mark('boot:world ' + f);
+      show();
+    };
+    let placement: ReturnType<typeof prepareWorld> | undefined;
+    let worldProgress = 0, showingWorld = false;
     // the terrain says 0.1 with its manifest, 0.6 with its data fetched, 1 with its mesh built
     await g.terrain.load((f) => {
       // Use the connection during mesh assembly, after the terrain bytes are in.
       if (f >= 0.6 && answer?.what === 'new' && answer.drifter === 0 && !q.has('oldbody'))
         chosen ??= courier(drifterOf(answer.drifter).look);
+      performance.mark('boot:ground ' + f);
       if (f <= 0.6) load.set('fetch', f / 0.6);
       else load.set('terrain', (f - 0.6) / 0.4);
       show();
-    }, roof);
+    }, roof, () => {
+      if (entry && !q.has('kit') && !q.has('cost') && !q.has('natoff') && !q.has('natlog'))
+        placement = prepareWorld(g.terrain, packs, f => {
+          worldProgress = f;
+          if (showingWorld) onWorld(f);
+        });
+    });
     load.done('terrain');
+    performance.mark('boot:terrain');
     g.gfx.scene.add(g.terrain.group);
     // Tool cameras expect the whole horizon on frame one. Players can start without it.
     const streamFar = bootState(location.search) !== 'play';
     if (!streamFar) g.gfx.scene.add(await createFarland(g.terrain.manifest.far));
     physics.setTerrain(g.terrain.chunks);
-    load.set('world', 0);
+    performance.mark('boot:rock index');
+    showingWorld = true;
+    load.set('world', worldProgress);
     show();
     await paint();
     await packs;
-    g.world = buildWorld(g.terrain, physics, (f) => {
-      load.set('world', f);
-      show();
-    });
+    performance.mark('boot:packs');
+    const packet = await placement;
+    placement = undefined;
+    if (packet) {
+      performance.mark('boot:worker ready');
+      g.terrain.setRoadMask(buildRoadMask((x, z) => g.terrain.heightAt(x, z)));
+      g.world = assemble(packet, g.terrain, physics, onWorld);
+    } else g.world = buildWorld(g.terrain, physics, onWorld);
     load.done('world');
+    performance.mark('boot:world ready');
     // the world stamp: every static solid buildWorld placed and the baked rock, before a save is read
     g.worldStamp = brasscapStamp(physics, (x, z) => g.terrain.heightAt(x, z), undefined,
       g.terrain.finishGround ? g.terrain.manifest.stream!.rock : undefined);
+    performance.mark('boot:stamp');
     show();
     await paint();
     // the render base bakes fixed lamp light onto the floor under each lamp: tell it where that floor is
@@ -267,6 +298,7 @@ export class Game {
     drawn.add(g.world.group, built);
     g.gfx.keep = new WorldKeep(g.world.group, g.terrain.group);
     guardDevice(g);
+    performance.mark('boot:player');
     g.state = new PlayerState(saved?.data ?? newGame());
     if (q.has('drifter')) g.state.setFlag('drifter', drifterOf(q.get('drifter')!).id);
     g.loaded = { spot: saved?.spot ?? null, was: saved?.data?.pos ?? null, stale: !!saved?.stale, mark };
@@ -325,6 +357,7 @@ export class Game {
     if (q.has('lvl') || q.has('gear')) g.state.revive(1);
 
     input.attach(canvas);
+    performance.mark('boot:teleport');
     hud.bind(g);
     g.vfx = new Vfx(g.gfx.scene);
     g.vfx.setFires(g.world.dresser.fires);
@@ -339,9 +372,11 @@ export class Game {
     g.systems.push(g.sound);
     g.rpg = new Rpg(g, storage);
     g.systems.push(g.rpg);
+    performance.mark('boot:combat and rpg');
     g.uiSystems.push(g.rpg.ui);
     g.train = new Train(g);
     g.systems.push(g.train);
+    performance.mark('boot:train');
     // (the cars are built things too, and a lens can be too near to one)
     for (const v of g.train.vehicles) drawn.add(v.node, () => true, true);
     // (and nobody on a platform is looked at from over the line with a train on it)
@@ -415,10 +450,12 @@ export class Game {
     });
 
     load.done('systems');
+    performance.mark('boot:systems');
     show();
     await paint();
     // shader warm-up: compile every material in the scene now, not on the first frames of play
     const warm = performance.now();
+    performance.mark('boot:warm start');
     let result = 'fallback';
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
@@ -433,10 +470,12 @@ export class Game {
       performance.measure('startup:shaders', { start: warm, detail: result });
     }
     load.done('warmup');
+    performance.mark('boot:warm end');
     show();
     (window as unknown as { __bc: unknown }).__bc = { game: g, input, THREE, bus };
     g.last = performance.now();
     requestAnimationFrame(g.frame);
+    performance.mark('boot:ready');
     setTimeout(() => {
       entry?.screen.close();
       hud.loaded();
@@ -563,7 +602,9 @@ export class Game {
     this.terrain.cull(this.gfx.camera.position);
     this.player.human.update?.(dt, this.gfx.camera);
     giveRoles(this.player.human.material, this.horse.body.material, this.player.mode === 'ride', this.mobs.list, this.mobs.focus);
+    if (!this.frames) performance.mark('boot:first render');
     this.gfx.render(dt, this.time + this.drift);
+    if (!this.frames) performance.mark('boot:frame');
     input.endFrame();
     this.ms = this.ms * 0.95 + (performance.now() - t0) * 0.05;
     this.frames++;
