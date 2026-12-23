@@ -67,6 +67,11 @@ function camp(name: string, x: number, z: number, defs: string[], o: Opts = {}):
   return { name, members };
 }
 
+/** Fixed firing line, facing the two windows of the west porch. IDs and weapon order survive a reload. */
+function siege(name: string, windowZ: number, posts: [number, number][]): Group {
+  return { name, members: posts.map(([x, z], i) => ({ def: i % 2 ? GUN : CUT, x, z, yaw: facing(x, z, 448, windowZ) })) };
+}
+
 /** A loose bunch of beasts heading one way. */
 function pack(name: string, x: number, z: number, defs: string[], o: Opts = {}): Group {
   const r = o.r ?? 5;
@@ -222,8 +227,9 @@ export const SPAWN_REGIONS: SpawnRegion[] = [
   // range, vultures over the Sisters.
   region('lazy_k', '4-6', [
     // (eight between the two siege camps: mq03 asks for eight, and nobody should wait on a grave)
-    camp('siege_north', 480, 232, [CUT, GUN, CUT, GUN]),
-    camp('siege_south', 420, 300, [CUT, GUN, CUT, GUN]),
+    // Pen rail and gate, then the well's trough and the hay wagon on the barn side.
+    siege('siege_north', 246.05, [[437.7, 228.65], [438.95, 230.32], [432.35, 235.25], [433.95, 234.15]]),
+    siege('siege_south', 251.45, [[434.4, 267.5], [433.95, 264.05], [435.7, 265.65], [432.25, 264.3]]),
     pack('range_wyrmlings', 408, 336, [WYL, WYL], { r: 6 }),
     pack('sisters_vultures', 452, 350, [VUL, VUL, VUL], { r: 6 }),
     camp('south_camp', 456, 400, [GUN, CUT, GUN]),
