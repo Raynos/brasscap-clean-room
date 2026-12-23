@@ -58,6 +58,16 @@ describe('stretches of a buffer', () => {
     s.give(b, 40);
     expect(s.take(100)).toBe(0);
   });
+
+  it('are claimed back exactly where they were, out of the middle of a hole too', () => {
+    const s = new Stretches(100);
+    s.take(100);
+    s.give(20, 40);
+    expect(s.claim(30, 10)).toBe(true);
+    expect(s.claim(30, 10)).toBe(false);
+    expect(s.left).toBe(30);
+    expect([s.take(20), s.take(10), s.take(1)]).toEqual([40, 20, -1]);
+  });
 });
 
 describe('the field', () => {
@@ -103,6 +113,25 @@ describe('the field', () => {
     // no two pieces hold the same corners
     const at = f.placed.filter((p) => p.lod >= 0).sort((a, b) => a.at - b.at);
     for (let i = 1; i < at.length; i++) expect(at[i]!.at).toBeGreaterThanOrEqual(at[i - 1]!.at + at[i - 1]!.n);
+  });
+
+  it('never gives two pieces the same corners on a long walk through a store that is nearly full', () => {
+    const { f } = stand();
+    const names = [...PIECES.keys()];
+    for (let i = 0; i < 900; i++) f.place(names[(i * 7) % names.length]!, (i % 30) * 3, Math.floor(i / 30) * 3, i, undefined, 1, { solid: false });
+    f.build();
+    // (as broken up as it gets in play, only sooner: a third of the store is held by nobody we know)
+    const room = (f as unknown as { room: Stretches }).room;
+    room.take(Math.floor(room.left * 0.6));
+    let refused = 0;
+    for (let i = 0; i < 260; i++) {
+      const a = i * 0.19;
+      f.update(new THREE.Vector3(45 + Math.cos(a) * 38, 11, 45 + Math.sin(a * 0.63) * 38));
+      const held = f.placed.filter((p) => p.lod >= 0).sort((p, q) => p.at - q.at);
+      for (let j = 1; j < held.length; j++) expect(held[j]!.at, `look ${i}: ${held[j - 1]!.name} and ${held[j]!.name}`).toBeGreaterThanOrEqual(held[j - 1]!.at + held[j - 1]!.n);
+      if (room.left < 4000) refused++;
+    }
+    expect(refused).toBeGreaterThan(0);
   });
 
   it('reaches further for a bigger thing', () => {
