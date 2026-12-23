@@ -224,6 +224,8 @@ const STAND = 8;
 const TOO_FAR = 2;
 /** It mends once it is home and nobody has struck it for this long. */
 const MENDS = 5;
+/** A boss gives a fight up, and mends, only once the player is dead or this far off (or out of its sight, if that is further). */
+const GONE = 40;
 
 class Core implements MobBrain {
   constructor(private readonly s: Spec) {}
@@ -253,11 +255,9 @@ class Core implements MobBrain {
           startReturn(m, this.s);
           return;
         }
-        if (m.los) m.mem.seen = m.time;
-        // (twice, and after that he gives them up like any other: they are where he can never come)
-        else if (this.s.stays && (m.mem.put ?? 0) < 2 && m.blocked && !m.busy && homeDist(m) > 2 && m.time - (m.mem.seen ?? m.time) > 7) {
+        if (m.los || (m.def.boss && m.hurt > 0)) m.mem.seen = m.time;
+        else if (this.s.stays && m.blocked && !m.busy && homeDist(m) > 2 && m.time - (m.mem.seen ?? m.time) > 7) {
           m.putHome();
-          m.mem.put = (m.mem.put ?? 0) + 1;
           m.mem.seen = m.time;
         }
         if (waiting(m)) holdOff(m);
@@ -375,7 +375,7 @@ class Core implements MobBrain {
     if (homeDist(m) > m.def.leash) return m.time >= (m.mem.stand ?? 0);
     // lost them: no sight for a long while and out of range
     const lost = m.time - (m.mem.seen ?? m.time);
-    if (lost > 12 && m.dist > m.def.sight) return true;
+    if (lost > 12 && m.dist > (m.def.boss ? Math.max(GONE, m.def.sight) : m.def.sight)) return true;
     // or near, and no way to them: off the lip of a shelf it cannot climb back up
     return lost > 20 && m.blocked && !m.burrowed;
   }
@@ -397,9 +397,15 @@ class Core implements MobBrain {
     if (!arrived && m.stateTime < (m.blocked ? 6 : 25)) return;
     // (no way back on foot: nobody can get at it down there, so it is put back)
     if (!arrived) m.putHome();
+    m.setInvulnerable(false);
+    // a boss who was drawn off his ground, or shut off from them by a wall, is as hurt as he was
+    // and in the same fight: nothing mended, nothing said twice
+    if (m.def.boss && m.mem.over !== 1 && !m.player.dead && !m.calledHome && m.dist <= Math.max(GONE, m.def.sight)) {
+      this.enterFight(m);
+      return;
+    }
     if (m.def.boss) m.heal(1);
     else m.mem.mend = 1;
-    m.setInvulnerable(false);
     m.setAggro(false);
     faceHome(m);
     m.mem.letGo = m.time + LET_GO;
@@ -441,8 +447,11 @@ function faceHome(m: MobView): void {
 
 function startReturn(m: MobView, s: Spec): void {
   // (only a boss cannot be hurt on the way: anything else runs with its back to them, and pays for it)
-  if (m.def.boss) m.setInvulnerable(true);
-  if (m.def.rig === 'humanoid' && !m.player.dead) say(m, RETURN_LINES, 0.5, 0);
+  if (m.def.boss) {
+    m.setInvulnerable(true);
+    // (once dead, they are up again somewhere else before he is home)
+    m.mem.over = m.player.dead || m.calledHome ? 1 : 0;
+  } else if (m.def.rig === 'humanoid' && !m.player.dead) say(m, RETURN_LINES, 0.5, 0);
   m.setState(RETURN);
   s.onReturn?.(m);
 }

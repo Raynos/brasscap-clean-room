@@ -646,6 +646,43 @@ describe('leash', () => {
     expect(m.hp).toBe(0.5);
   });
 
+  it.each(['boss_deacon', 'boss_bess', 'boss_crowe', 'boss_ma_hobb', 'boss_hanged_judge'])('%s does not mend behind a wall, however long, nor say his first line twice', (id) => {
+    const { m, b } = setup(id);
+    m.player.z = 10;
+    run(m, b, 2);
+    m.hp = 0.9;
+    m.x = 9;
+    m.player.x = 11;
+    const said = m.barks.length;
+    const first = m.barks.slice();
+    run(m, b, 90, (mm) => {
+      mm.los = false;
+      mm.blocked = true;
+    });
+    expect(m.heals).toEqual([]);
+    expect(m.hp).toBe(0.9);
+    expect(m.aggro).toBe(true);
+    expect(m.barks.slice(said).filter((l) => first.includes(l))).toEqual([]);
+    // drawn off past his leash with the player at his heels: the same
+    m.z = m.def.leash + 3;
+    run(m, b, 40, (mm) => {
+      mm.los = true;
+      mm.blocked = false;
+      mm.player.x = mm.x + 12;
+      mm.player.z = mm.z;
+    });
+    expect(m.heals).toEqual([]);
+    expect(m.invulnerable).toBe(false);
+    // gone for good: he is whole again
+    m.player.x = 300;
+    run(m, b, 60, (mm) => {
+      mm.los = false;
+      mm.blocked = false;
+    });
+    expect(m.heals).toEqual([1]);
+    expect(m.aggro).toBe(false);
+  });
+
   it('gives up when the player dies, and never attacks a corpse', () => {
     const { m, b } = setup('tin_cutthroat');
     m.player.z = 3;
@@ -689,13 +726,12 @@ describe('bosses', () => {
   }
 
   it('one that has got down where nobody can reach it gives up, and is put back at its post', () => {
-    const { m, b } = setup('boss_deacon');
+    const { m, b } = setup('tin_cutthroat');
     m.player.z = 6;
     run(m, b, 5);
     expect(m.aggro).toBe(true);
     // off the lip: it cannot see them, and it cannot move
     m.x = 30;
-    // (put back twice as he was, and then he gives them up)
     run(m, b, 45, (mm) => {
       mm.los = false;
       mm.blocked = true;
