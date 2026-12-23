@@ -113,7 +113,10 @@ export function seatCloth(h: Humanoid, w: number, stool: boolean) {
     rot[tail+2] = mix(rot[tail+2], .075 * side, w);
     rot[tail+3] = mix(rot[tail+3], stool ? -.18 : 1.46, w);
     rot[tail+5] *= 1 - w;
-    off[tail+1] += (stool ? .012 : .122) * w;
+    // The repainted courier's waist seam now holds more of the pelvis.
+    // Lift the fold at the seat, giving the same amount back at the knee.
+    off[tail+1] += (stool ? .012 : .305) * w;
+    if (!stool) off[tail+5] -= .172 * w;
     off[tail+2] += (stool ? -.16 : .245) * w;
     // Closed skirts use increasing panel weights from waist to hem. Bring
     // the pleats forward as a tube. A rigid 90-degree rotation sends the
