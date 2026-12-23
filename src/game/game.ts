@@ -7,11 +7,11 @@ import { newGfx, type BaseGfx } from '../base/gfx';
 import { SUN_DIR } from '../render/atmosphere';
 import { lights } from '../render/lit';
 import { Hud } from '../ui/hud';
-import { LoadProgress } from './front-logic';
+import { bootState, LoadProgress } from './front-logic';
 import { openFrontDoor } from './front';
 import { APRON, ZONE } from '../world/layout';
 import { poi } from '../world/pois';
-import { createFarland } from '../world/farland';
+import { createFarland, streamFarland } from '../world/farland';
 import { Terrain } from '../world/terrain';
 import { buildWorld, type World } from '../world/world';
 import { loadPacks } from '../world/props/packs';
@@ -175,7 +175,9 @@ export class Game {
     });
     load.done('terrain');
     g.gfx.scene.add(g.terrain.group);
-    g.gfx.scene.add(await createFarland(g.terrain.manifest.far));
+    // Tool cameras expect the whole horizon on frame one. Players can start without it.
+    const streamFar = bootState(location.search) !== 'play';
+    if (!streamFar) g.gfx.scene.add(await createFarland(g.terrain.manifest.far));
     physics.setTerrain(g.terrain.chunks);
     load.set('world', 0);
     show();
@@ -398,6 +400,7 @@ export class Game {
     setTimeout(() => hud.loaded(), 350);
     // the title, the ride in, or (a tool's address) straight to play
     openFrontDoor(g);
+    if (streamFar) void streamFarland(g.gfx.scene, g.terrain.manifest.far, () => g.story.opening.on);
     return g;
   }
 

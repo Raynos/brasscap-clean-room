@@ -324,6 +324,7 @@ export class Combat implements System {
     const was = this.current;
     this.empty = empty;
     this.stance = s;
+    this.assist = null;
     this.endSwing();
     this.endEye();
     this.loading = null;
@@ -338,6 +339,10 @@ export class Combat implements System {
 
   // ---------------------------------------------------------------- frame
   update(dt: number): void {
+    // Ray and arc results are scratch space. Aim is recomputed by updateGun.
+    _hit.mob = null as unknown as Mob;
+    _mobs.length = 0;
+    this.assist = null;
     const g = this.game;
     const pl = g.player;
     const st = g.state;
