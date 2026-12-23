@@ -44,7 +44,7 @@ export function winchStand(d: Dresser, at = SAM_WINCH): void {
       m.rod([0.7, 1.78, lz], [0.84, 1.9, lz], 0.014, 0.013, 5, IRON, 0.4);
       m.rod([0.84, 1.9, lz], [lx, 1.86, lz], 0.013, 0.011, 5, IRON, 0.4);
       lanternBody(m, lx, ly, lz, true, 0.02, 1, [3.2, 1.7, 0.6]);
-      d.lamps.push({ pos: m.xf(lx, ly, lz), color: 0xffa050, radius: 7, flicker: 0.08 });
+      d.lamps.push({ pos: m.xf(lx, ly, lz), color: 0xffa050, radius: 7, flicker: 0.08, haloScale: 1 / 3 });
       if (made(m, 'winch', 0, 0, 0, 0)) return;
       m.box(0.05, 0.28, 0, 1.6, 0.56, 1.06, 0x6e5a54, 0.05);
       for (const sx of [-1, 1]) m.box(sx * 0.52, 0.88, 0, 0.11, 0.64, 0.5, IRON, 0.3);
