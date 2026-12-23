@@ -4,13 +4,13 @@ import { slotsFor, type Equipped, type EquipSlot } from '../game/rules/inventory
 
 export type GearLook = Record<GearSlot, string | null>;
 
-/** Piece names for the dresser. The catalogue uses a single generic look
- * for charms, so their piece names are the actual pendants. */
+/** The dresser needs the item's own colour as well as its shape. Several
+ * Stetsons share a pattern but have different felt and bands. */
 export function gearLook(slots: Pick<Equipped, GearSlot>): GearLook {
   function piece(slot: GearSlot) {
     const item = getDef(slots[slot] ?? '');
     if (item?.type !== 'gear' || item.slot !== slot) return null;
-    return slot === 'charm' ? item.id : item.look;
+    return item.id;
   }
   return { hat: piece('hat'), coat: piece('coat'), boots: piece('boots'), charm: piece('charm') };
 }
