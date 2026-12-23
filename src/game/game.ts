@@ -453,35 +453,25 @@ export class Game {
     performance.mark('boot:systems');
     show();
     await paint();
-    // shader warm-up: compile every material in the scene now, not on the first frames of play
-    const warm = performance.now();
+    // Pose once using the same simulation and camera as every subsequent
+    // frame. The first picture doubles as warm-up. Keep the clock stopped
+    // until the GPU has finished it, including when returning to a save.
+    openFrontDoor(g, answer?.what === 'continue');
+    g.last = performance.now();
+    const dt = g.advance(await new Promise<number>(resolve => requestAnimationFrame(resolve)));
+    input.endFrame();
     performance.mark('boot:warm start');
-    let result = 'fallback';
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    try {
-      result = await Promise.race([
-        g.gfx.renderer.compileAsync(g.gfx.scene, g.gfx.camera).then(() => 'ready'),
-        new Promise<string>((resolve) => { timer = setTimeout(() => resolve('timeout'), 6000); }),
-      ]);
-    } catch {
-      // A driver without async compile compiles on first use.
-    } finally {
-      clearTimeout(timer);
-      performance.measure('startup:shaders', { start: warm, detail: result });
-    }
+    await g.gfx.firstRender(dt, g.time + g.drift);
     load.done('warmup');
-    performance.mark('boot:warm end');
     show();
+    g.frames++;
+    entry?.screen.close();
+    hud.loaded();
+    performance.mark('boot:frame');
     (window as unknown as { __bc: unknown }).__bc = { game: g, input, THREE, bus };
     g.last = performance.now();
     requestAnimationFrame(g.frame);
     performance.mark('boot:ready');
-    setTimeout(() => {
-      entry?.screen.close();
-      hud.loaded();
-    }, 350);
-    // the title, the ride in, or (a tool's address) straight to play
-    openFrontDoor(g, answer?.what === 'continue');
     if (streamFar) void g.finishLandscape();
     return g;
   }
@@ -535,10 +525,18 @@ export class Game {
 
   private frame = (now: number): void => {
     requestAnimationFrame(this.frame);
+    const t0 = performance.now();
+    const dt = this.advance(now);
+    this.gfx.render(dt, this.time + this.drift);
+    input.endFrame();
+    this.ms = this.ms * 0.95 + (performance.now() - t0) * 0.05;
+    this.frames++;
+  };
+
+  private advance(now: number): number {
     const real = Math.min(0.05, Math.max(0.0005, (now - this.last) / 1000));
     this.last = now;
     this.realDt = real;
-    const t0 = performance.now();
     input.beginFrame(real);
 
     let dt = real;
@@ -602,11 +600,6 @@ export class Game {
     this.terrain.cull(this.gfx.camera.position);
     this.player.human.update?.(dt, this.gfx.camera);
     giveRoles(this.player.human.material, this.horse.body.material, this.player.mode === 'ride', this.mobs.list, this.mobs.focus);
-    if (!this.frames) performance.mark('boot:first render');
-    this.gfx.render(dt, this.time + this.drift);
-    if (!this.frames) performance.mark('boot:frame');
-    input.endFrame();
-    this.ms = this.ms * 0.95 + (performance.now() - t0) * 0.05;
-    this.frames++;
-  };
+    return dt;
+  }
 }
