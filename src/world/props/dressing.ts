@@ -141,7 +141,8 @@ export function dressMainStreet(d: Dresser): void {
   by.saloon.side('sage', 1, 11.2, 0.5, 1);
 
   by.mercantile.side('barrow', -1, 2.4, 0.55, Math.PI / 2 + 0.12);
-  by.mercantile.side('sacks', -1, 4.6, 0.66);
+  // (hard up against the crate: with 0.7 m between them a runner sliding along the wall dropped in and stopped)
+  by.mercantile.side('sacks', -1, 5.24, 0.66);
   by.mercantile.side('crate', -1, 6.2, 0.5, 0.2, { s: 0.8, print: 'st-merc' });
   by.mercantile.side('crate_low', -1, 7.4, 0.38, -0.06, { print: 'st-nails' });
   by.mercantile.side('sage', -1, 9.6, 0.48, 2.2);
