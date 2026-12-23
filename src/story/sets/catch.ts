@@ -29,7 +29,13 @@ export class CatchSet extends SceneSet {
     this.st.chase.advanceFall(Math.min(1, (t + dt) / this.def.length));
   }
 
-  override leave(): void { this.st.chase.land(); }
+  override leave(): void {
+    this.st.chase.land();
+    // The bay is still hidden. Clear the line to the stopped saddle before
+    // the lens returns, including when the player held skip during the fall.
+    const bag = this.st.chase.at;
+    if (bag) this.g.horse.clearSaddle(bag);
+  }
 }
 
 /** The player chose the flap. Take the near side, draw the paper, then tuck it away. */

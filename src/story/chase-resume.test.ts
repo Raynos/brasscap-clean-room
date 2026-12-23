@@ -6,6 +6,8 @@ import { QuestLog } from '../game/quests/questlog';
 import { PlayerState } from '../game/rules/player-state';
 import { MemoryStorage, readSave, writeSave } from '../game/rules/save';
 import { Chase } from './chase';
+import { getScene } from './scenes';
+import { CatchSet } from './sets/catch';
 import type { Story } from './story';
 
 afterEach(() => bus.clear());
@@ -58,7 +60,12 @@ it('restores the pursuit, a half-finished throw and the empty saddle before taki
   const c = reload(b.state);
   c.chase.update(1 / 60);
   expect(c.chase.caught).toBe(true);
-  c.chase.land();
+  const clearSaddle = vi.fn((p: Vector3) => p.clone());
+  const cut = new CatchSet({ horse: { clearSaddle } } as unknown as Game, { chase: c.chase } as Story, getScene('catch')!);
+  cut.strike();
+  cut.strike();
+  expect(clearSaddle).toHaveBeenCalledOnce();
+  expect(clearSaddle.mock.results[0]!.value).toEqual(c.chase.at);
   bus.emit('script', { key: 'foreman:caught' });
   expect(c.state.save.quests.mq03!.objective).toBe(4);
   expect(c.state.inv.has('lazy_k_deed')).toBe(false);
