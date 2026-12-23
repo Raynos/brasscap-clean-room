@@ -7,6 +7,7 @@
 // on the mesh, so the game keeps poking its uniforms and its blend state as
 // before. When the old renderer is deleted these move to where they are used.
 import * as THREE from 'three/webgpu';
+import { changedPrefix } from '../render/stream';
 import {
   Fn, abs, atan, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, clamp, cos, dot, float, floor, fract, instanceIndex, max, min, mix, mrt, normalView, normalize, positionGeometry,
   positionView, positionViewDirection, positionWorld, pow, reflect, screenSize, select, sin, smoothstep, step, texture, uniform, uv, varying, vec2, vec3, vec4, packNormalToRGB,
@@ -266,9 +267,9 @@ export function particleTwin(points: THREE.Points): THREE.Mesh {
   g.setIndex([0, 1, 2, 0, 2, 3]);
   const mk = (name: string, size: number) => {
     const a = new THREE.InstancedBufferAttribute(src.attributes[name].array, size);
-    a.setUsage(THREE.DynamicDrawUsage);
+    a.setUsage(THREE.StreamDrawUsage);
     g.setAttribute('i' + name, a);
-    return a;
+    return { a, source: src.attributes[name], seen: -1 };
   };
   const attrs = [mk('position', 3), mk('aCol', 4), mk('aSize', 1)];
   const old: any = points.material;
@@ -327,7 +328,11 @@ export function particleTwin(points: THREE.Points): THREE.Mesh {
   mesh.onBeforeRender = () => {
     const n = Math.min(src.drawRange.count, src.attributes.aSize.count);
     g.instanceCount = Number.isFinite(n) ? n : 0;
-    for (const a of attrs) a.needsUpdate = true;
+    for (const item of attrs) {
+      if (item.seen === item.source.version) continue;
+      changedPrefix(item.a, g.instanceCount);
+      item.seen = item.source.version;
+    }
   };
   return mesh;
 }
