@@ -167,6 +167,7 @@ export class Rpg implements System {
       state: st,
       quests: this.quests,
       terrain: g.terrain,
+      locomotive: () => g.train?.loco,
       player: g.player,
       onOpenChange: () => this.syncPause(),
       travel: (id) => this.travel(id),

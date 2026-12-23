@@ -140,6 +140,7 @@ export class Story implements System, Stage {
     bus.on('npc:talked', ({ npcId }) => {
       if (npcId === 'amos' && g.state.getFlag('name') === undefined) this.wantName = true;
     });
+    bus.on('mount:changed', ({ mounted }) => { if (mounted) this.page.hush('mount'); });
     bus.on('player:damaged', () => (this.quiet = 0));
     bus.on('quest:objective', ({ questId, objective }) => this.heard(`${questId}.${objective + 1}`));
     bus.on('quest:accepted', ({ questId }) => this.heard(`${questId}.0`));
@@ -205,7 +206,7 @@ export class Story implements System, Stage {
     const touch = hintDevice(input.device, this.g.hud.root) === 'touch';
     if (a === 'jump') return touch ? 'Tap the tall arrow to jump' : input.device === 'pad' ? 'Press A to jump' : 'Press Space to jump';
     if (a === 'dodge') return touch ? 'Tap the double arrow to roll' : input.device === 'pad' ? 'Press B to roll' : 'Press C to roll';
-    return touch ? 'Tap the saddle' : input.device === 'pad' ? 'Mount' : 'Press V beside the bay';
+    return touch ? 'Tap Mount' : input.device === 'pad' ? 'Mount' : 'Press V beside the bay';
   }
 
   /** Set the player down an arm's length from somebody, on the same floor, face to face, with nothing between. */

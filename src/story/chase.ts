@@ -89,7 +89,7 @@ export class Chase {
     this.yaw = runAt(this.s).yaw;
     this.g.horse.call();
     this.st.bark('3.11');
-    this.st.page.hint('Ride him down', this.st.keyName('mount'), 4);
+    this.st.page.hint('Ride him down', this.st.keyName('mount'), 4, null, 'mount');
   }
 
   private catch(): void {
