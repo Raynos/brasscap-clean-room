@@ -130,7 +130,7 @@ const MAIN_QUESTS: QuestDef[] = [
     ],
     complete: say('1.40', '1.41', '1.42', '1.43', '1.44', '1.45', '1.46'),
     objectives: [
-      event('script', 'opening:hand', 'Cross the roofs to the engine'),
+      event('script', 'opening:hand', 'Reach Sam on the engine'),
       talk('sato', 'Talk to Kenji Sato'),
       event('ride:ended', 'long_drop', 'Ride the lift behind the station', { where: 'brasscap_halt' }),
       talk('amos', 'Take the coffee'),

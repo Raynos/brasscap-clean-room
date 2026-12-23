@@ -136,7 +136,7 @@ export class Opening {
     const dark = less(2.6);
     this.st.later(dark, () => this.st.page.black(0, dark < 2 ? 1 : 1.4));
     this.st.later(dark + 0.6, () => this.st.page.hint('Go on',
-      g.hud.root.classList.contains('ph') ? 'Slide your left thumb up to reach Sam' : 'Get to Sam on the engine', 3.5));
+      g.hud.root.classList.contains('ph') ? 'Slide left thumb up' : 'Get to Sam on the engine', 3.5));
     this.st.later(dark + 2.9, () => this.st.bark('1.01'));
   }
 
