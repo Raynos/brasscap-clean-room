@@ -27,7 +27,7 @@ if (cmd !== 'start') {
   const [screen = 'desktop', query = ''] = rest;
   const B = await launch();
   const P = await B.page({ screen, before: process.env.SEAT_BEFORE ?? '' });
-  const H = hands(P);
+  let H = hands(P);
   const shot = (n, o) => P.shot(join(DIR, n + '.jpg'), o);
   const film = async (n, secs, k = 6, o = {}) => {
     const files = [];
@@ -36,7 +36,10 @@ if (cmd !== 'start') {
     for (const f of files) rmSync(f);
     return join(DIR, n + '.jpg');
   };
-  await P.nav(query);
+  // (`start phone new`: the way a stranger comes in, held from the game's first frame)
+  if (query === 'new') await P.front({ drifter: +(process.env.DRIFTER ?? 0), at: (n) => n === 'game' && shot('front-game') });
+  else if (query) await P.open(query);
+  else await P.nav('');
   if (existsSync(SOCK)) rmSync(SOCK);
   const AF = Object.getPrototypeOf(async () => {}).constructor;
   let busy = Promise.resolve();
@@ -52,6 +55,7 @@ if (cmd !== 'start') {
         const say = (...a) => c.write(a.map((x) => (typeof x === 'string' ? x : JSON.stringify(x))).join(' ') + '\n');
         const n = P.lines.length;
         try {
+          H = (await import('./lib/player.mjs?' + Date.now())).hands(P, { st: H.st }); // (as it stands on disk now)
           const r = await new AF('P', 'H', 'shot', 'film', 'say', 'B', js)(P, H, shot, film, say, B);
           if (r !== undefined) say(r);
         } catch (e) { say('ERROR ' + (e.stack ?? e)); }

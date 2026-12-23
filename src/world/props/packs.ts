@@ -1,0 +1,121 @@
+// The packs: every model made in art/ and brought in by tools/packs/make.mjs. What a piece is (its
+// size, its colliders, its lamps) is in the .json beside this and always known, so a test needs no
+// download to place one; its shape is in public/packs/<pack>.pack, fetched before the world is built.
+import * as THREE from 'three';
+import lamps from './packs/lamps.json';
+import plants from './packs/plants.json';
+import street from './packs/street.json';
+import wagons from './packs/wagons.json';
+
+export interface PieceDef {
+  /** The piece's box, every level in it. */
+  lo: number[];
+  hi: number[];
+  /** Level by level: where its corners start (bytes), how many, where its triangles start (bytes), how many numbers. */
+  levels: number[][];
+  /** Which way timber runs (x, y, z, kind; -127..127), by number. */
+  grains: number[][];
+  /** Boxes: centre and half sizes. Round posts: x, z, radius, height, foot. */
+  solids?: number[][];
+  posts?: number[][];
+  /** How far level 0 and level 1 reach, and past where it is not drawn, in place of the rule by size. */
+  near?: number[];
+  far?: number;
+  /** What touches the ground: rectangles x0, z0, x1, z1. */
+  foot?: number[][];
+  /** What is lettered on it: a print (bills.ts), its middle, its right and its up, how wide and high. */
+  prints?: { n: string; p: number[]; x: number[]; y: number[]; w: number; h?: number; tone?: number }[];
+  lamps?: { p: number[]; color: number; radius: number; flicker?: number; intensity?: number; fire?: boolean }[];
+}
+
+interface Pack {
+  pack: string;
+  pieces: Record<string, PieceDef>;
+}
+
+const PACKS = [street, wagons, lamps, plants] as unknown as Pack[];
+
+/** Every piece by name, and the pack it is in. */
+export const PIECES = new Map<string, PieceDef & { pack: string }>();
+for (const p of PACKS)
+  for (const [name, def] of Object.entries(p.pieces)) {
+    if (PIECES.has(name)) throw new Error(`two pieces are called ${name}`);
+    PIECES.set(name, { ...def, pack: p.pack });
+  }
+export const PACK_NAMES = PACKS.map((p) => p.pack);
+
+/** The shapes, by pack; empty until they are read (and in a test that does not ask for them). */
+const shapes = new Map<string, ArrayBuffer>();
+export const packsLoaded = (): boolean => shapes.size > 0;
+
+/** Hand over a pack's shapes, unpacked. */
+export function giveShapes(pack: string, raw: ArrayBuffer): void {
+  shapes.set(pack, raw);
+}
+
+/** Fetch and unpack every pack. A pack that does not come leaves its places bare, and says so once. */
+export async function loadPacks(base = `${import.meta.env.BASE_URL}packs/`): Promise<void> {
+  // (?packs=off: the street as it was before them, for before and after)
+  if (new URLSearchParams(location.search).get('packs') === 'off') return;
+  await Promise.all(
+    PACK_NAMES.map(async (name) => {
+      try {
+        const r = await fetch(`${base}${name}.pack`);
+        if (!r.ok || !r.body) throw new Error(`${r.status}`);
+        giveShapes(name, await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+      } catch (e) {
+        console.warn(`packs: ${name} did not come (${e instanceof Error ? e.message : e})`);
+      }
+    }),
+  );
+}
+
+export interface Level {
+  n: number;
+  /** x, y, z in the piece's box, 0..65535; eight numbers a corner. */
+  u16: Uint16Array;
+  /** Sixteen bytes a corner (see make.mjs). */
+  i8: Int8Array;
+  u8: Uint8Array;
+  idx: Uint16Array;
+}
+
+const levels = new Map<string, Level | null>();
+
+/** One level of a piece, or null when its shapes are not here. */
+export function levelOf(name: string, lod: number): Level | null {
+  const key = `${name}.${lod}`;
+  let l = levels.get(key);
+  if (l !== undefined) return l;
+  const def = PIECES.get(name);
+  const raw = def && shapes.get(def.pack);
+  if (!def || !raw) return null;
+  const [v, n, i, k] = def.levels[Math.min(lod, def.levels.length - 1)]! as [number, number, number, number];
+  l = { n, u16: new Uint16Array(raw, v, n * 8), i8: new Int8Array(raw, v, n * 16), u8: new Uint8Array(raw, v, n * 16), idx: new Uint16Array(raw, i, k) };
+  levels.set(key, l);
+  return l;
+}
+
+/** One level of a piece as a plain shape, for what is instanced and not stood in the field (a tuft of grass); null when its pack is not here. */
+export function shapeOf(name: string, lod: number): THREE.BufferGeometry | null {
+  const l = levelOf(name, lod);
+  if (!l) return null;
+  const def = PIECES.get(name)!;
+  const pos = new Float32Array(l.n * 3);
+  const col = new Float32Array(l.n * 4);
+  for (let i = 0; i < l.n; i++) {
+    for (let e = 0; e < 3; e++) {
+      pos[i * 3 + e] = def.lo[e]! + (l.u16[i * 8 + e]! / 65535) * (def.hi[e]! - def.lo[e]!);
+      col[i * 4 + e] = (l.u8[i * 16 + 10 + e]! / 255) ** 2;
+    }
+    col[i * 4 + 3] = Math.min(1, l.u8[i * 16 + 13]! / 250);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 4));
+  g.setAttribute('grain', new THREE.BufferAttribute(new Int8Array(l.n * 4), 4, true));
+  g.setIndex(new THREE.BufferAttribute(Uint16Array.from(l.idx), 1));
+  g.computeBoundingSphere();
+  g.computeBoundingBox();
+  return g;
+}

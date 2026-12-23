@@ -1,93 +1,45 @@
-// Letting go of what has left the world. three.js r188 keeps a record of
-// every mesh it has ever drawn, in a plain list, until the mesh or its
-// material says it is disposed of; a disposed geometry is not enough. A gun's
-// material is shared by every gun, so nobody disposes of it: each outlaw put
-// away left the gun in his hand on that list, the gun held his hand, and the
-// hand held the rest of him. Some 230 bodies after one tour, 135 MB.
-//
-// So rather than ask every maker of bodies to remember, the list is gone
-// through now and then, a little at a time: a mesh that has been out of the
-// scene for `AWAY` seconds is forgotten. If it comes back it is drawn as if
-// new (its shader is kept while others of its kind share it).
+// Three r188 holds a draw until either its object or its material says
+// dispose. Check for forgotten draws in development. Owners release them
+// immediately (dispose.ts), or mark a detached prop kept for reuse.
 import * as THREE from 'three';
 
-interface Used {
-  usedTimes: number;
-}
-interface Pipeline extends Used {
-  vertexProgram?: Used;
-  fragmentProgram?: Used;
-}
 interface RenderObject {
   object: THREE.Object3D;
   scene: THREE.Object3D;
-  dispose(): void;
 }
-/** The parts of r188's renderer this reads. */
+
 interface Insides {
   _objects?: { _renderObjects?: Set<RenderObject> };
-  _pipelines?: { get(o: RenderObject): { pipeline?: Pipeline } };
-  _nodes?: { get(o: RenderObject): { nodeBuilderState?: Used } };
   _attributes?: { get(a: object): { version?: number } };
   _geometries?: { has(g: THREE.BufferGeometry): boolean };
 }
 
-/** Seconds out of the scene before a mesh is forgotten: folk indoors for a moment are not. */
-export const AWAY = 25;
-/** Seconds between looks. */
 const EVERY = 3;
-
+export const AWAY = 25;
 const since = new WeakMap<RenderObject, number>();
-const pinned = new WeakSet<object>();
 let next = 0;
-let warned = false;
 
-const topOf = (o: THREE.Object3D): THREE.Object3D => {
-  while (o.parent) o = o.parent;
-  return o;
-};
-
-/** A shader that several share outlives the last of them: the next to come along would be built it again, a dropped frame. */
-function pin(u: Used | undefined, by: number): void {
-  if (!u || pinned.has(u) || by < 2) return;
-  pinned.add(u);
-  u.usedTimes++;
-}
-
-/** Call once a frame, between frames. `now` in seconds. Returns how many were let go. */
-export function letGo(renderer: unknown, scene: THREE.Scene, now: number): number {
-  if (now < next) return 0;
+/** Warn once per detached draw. Log strings only, so the console never holds the mesh. */
+export function checkDetached(renderer: unknown, scene: THREE.Scene, now: number): void {
+  if (now < next) return;
   next = now + EVERY;
-  const r = renderer as Insides;
-  const all = r._objects?._renderObjects;
-  if (!all) {
-    if (!warned && r._objects) console.warn('render/letgo.ts: this three.js keeps its render objects elsewhere; what leaves the world stays in memory');
-    warned = !!r._objects;
-    return 0;
-  }
-  let gone = 0;
-  all.forEach((o) => {
-    if (o.scene !== scene || topOf(o.object) === scene) {
-      if (since.has(o)) since.delete(o);
-      return;
+  const all = (renderer as Insides)._objects?._renderObjects;
+  if (!all) return;
+  for (const draw of all) {
+    if (draw.scene !== scene) continue;
+    let root = draw.object;
+    while (root.parent) root = root.parent;
+    if (root === scene || root.userData.kept) {
+      since.delete(draw);
+      continue;
     }
-    const t = since.get(o);
-    if (t === undefined) since.set(o, now);
+    const t = since.get(draw);
+    if (t === undefined) since.set(draw, now);
     else if (now - t > AWAY) {
-      const p = r._pipelines?.get(o).pipeline;
-      if (p) {
-        const n = p.usedTimes;
-        pin(p, n);
-        pin(p.vertexProgram, n);
-        pin(p.fragmentProgram, n);
-      }
-      const s = r._nodes?.get(o).nodeBuilderState;
-      pin(s, s?.usedTimes ?? 0);
-      o.dispose();
-      gone++;
+      console.warn(`Detached draw still held by Three: ${draw.object.name || draw.object.type} #${draw.object.id} in ${root.name || root.type} #${root.id}`);
+      since.set(draw, Infinity);
     }
-  });
-  return gone;
+  }
 }
 
 /**

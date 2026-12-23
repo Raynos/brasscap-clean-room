@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { SFX_NAMES } from '../audio/types';
-import { CUES, decideMusic, enemyVoice, missingCues, resolveCue, type MusicInputs } from './audiobridge';
+import { CUES, decideMusic, endingTheme, enemyVoice, missingCues, pushOf, resolveCue, type MusicInputs } from './audiobridge';
 import { ENEMIES } from './data/enemies';
 import type { WeaponClass } from './defs';
 
@@ -108,6 +108,44 @@ describe('music state', () => {
     expect(m({ combat: true, boss: true })).toBe('boss');
     expect(m({ victory: 3, combat: true })).toBe('victory');
     expect(m({ dead: true, combat: true })).toBe('silence');
+  });
+
+  it('gives a place, a boss, the train and the story their own', () => {
+    expect(m({ y: 20 })).toBe('canyon');
+    expect(m({ y: 160 })).toBe('explore');
+    expect(m({ prev: 'canyon', y: 160 })).toBe('canyon');
+    expect(m({ gravesDist: 30 })).toBe('graves');
+    expect(m({ combat: true, riding: true })).toBe('train');
+    expect(m({ combat: true, boss: true, bossId: 'boss_deacon' })).toBe('flock');
+    expect(m({ combat: true, boss: true, bossId: 'boss_silver_queen', story: 'count' })).toBe('queen');
+    expect(m({ combat: true, boss: true, bossId: 'boss_ma_hobb' })).toBe('boss');
+    expect(m({ story: 'run', combat: true, overhead: 60 })).toBe('run');
+    expect(m({ prev: 'queen', sinceCombat: 2 })).toBe('queen');
+    // the main theme: over the place, under a fight
+    expect(m({ story: 'theme', overhead: 60, y: 20 })).toBe('theme');
+    expect(m({ story: 'theme', combat: true, riding: true })).toBe('train');
+  });
+
+  it('plays the theme over the ending as it happens, and not over a save made after it', () => {
+    expect(endingTheme(null, 'done', 0)).toBe(0);
+    expect(endingTheme(null, 'ready', 0)).toBe(0);
+    expect(endingTheme('none', 'active', 0)).toBe(0);
+    expect(endingTheme('active', 'active', 0)).toBe(0);
+    expect(endingTheme('active', 'ready', 0)).toBeGreaterThan(60);
+    expect(endingTheme('ready', 'done', 80)).toBe(45);
+    expect(endingTheme('done', 'done', 12)).toBe(12);
+  });
+
+  it('brings the drums in with the danger', () => {
+    expect(pushOf([], 1, false)).toBe(0);
+    expect(pushOf([], 1, true)).toBe(1);
+    expect(pushOf([{ d: 20, aware: false }], 1, false)).toBe(0);
+    const one = pushOf([{ d: 40, aware: true }], 1, false);
+    const three = pushOf([10, 20, 15].map((d) => ({ d, aware: true })), 1, false);
+    expect(one).toBeGreaterThan(0.1);
+    expect(one).toBeLessThan(0.5);
+    expect(three).toBe(1);
+    expect(pushOf([{ d: 40, aware: true }], 0.2, false)).toBeGreaterThan(one);
   });
 
   it('holds combat for a few seconds after the fight', () => {

@@ -113,6 +113,14 @@ export class Messages {
     return t !== undefined && this.clock - t < secs;
   }
 
+  /** A death cuts through even a quest card or the gap left by closing a
+   * panel. Two falls in quick succession both need their card. */
+  fall(b: Banner): void {
+    this.clear();
+    this.gap = 0;
+    this.bq.push(b);
+  }
+
   private say(key: string): void {
     this.said.set(key, this.clock);
     if (this.said.size > 400) for (const [k, t] of this.said) if (this.clock - t > SAID_BANNER) this.said.delete(k);
@@ -190,6 +198,12 @@ export class Messages {
     if (this.now && this.now.kind !== 'hint') this.end('gone');
     this.bq.length = 0;
     this.tq.length = 0;
+  }
+
+  /** A line whose moment is over: off the screen, or never put up if it was still waiting. */
+  unsay(text: string): void {
+    for (let i = this.tq.length - 1; i >= 0; i--) if (this.tq[i]!.text === text) this.tq.splice(i, 1);
+    if (this.now?.kind === 'toast' && this.now.toast.text === text) this.end('cut');
   }
 
   /** Make way: a line, a hint or a place card on screen goes now, so what comes next (a death's card) is up at once. */

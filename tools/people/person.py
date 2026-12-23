@@ -18,6 +18,8 @@ import base_planes
 import coat
 import hair
 import head
+import heads
+import town
 import wear
 from body import body
 from kit import MOVES, Piece, Solid, joined
@@ -274,10 +276,10 @@ def drifter(t, c, level):
     drum = wear.Drum(cover.P, cover.T, cz=-.01, low=1.0, high=1.62)
     hairs, ties = coat.braid(drum, c, level)
     hairs.more['plait'] = np.ones((len(hairs.P), 1))
-    return parts + over + coat.rag(t, c['scarf'], level) + coat.satchel(t, cover, c['satchel'], c['brass'], level) + ties + [hairs]
+    return parts + over + coat.rag(t, c['scarf'], level) + coat.satchel(t, cover, c['satchel'], c['brass'], level, turn=2.15) + ties + [hairs]
 
 
-OUTFITS = dict(sheriff=sheriff, drifter=drifter)
+OUTFITS = dict(sheriff=sheriff, drifter=drifter, amos=town.amos, sam=town.sam, wen=town.wen)
 
 
 def parted(pieces):
@@ -328,13 +330,24 @@ def main(person, kind, work, out):
     hatted = who.get('hat')
     edge = (lambda P: np.where(np.abs(P[:, 0]) < 200, 52 + 3 * (P[:, 2] + 76) / 110, 52)) if hatted else (lambda P: np.full(len(P), 1e3))
     style = dict(who.get('hair', {})) if not planes else {}
-    locks = hair.tied_back(skull, edge, planes=planes, **style)
+    gear = who.get('headgear')  # (what is worn on a head and has no brim)
+    if gear == 'lampcap':
+        edge = lambda P: heads.cap_edge(P) + 2
+    if gear == 'headscarf':
+        style['band'] = lambda az: (float(heads.scarf_height(az)), 17.)
+    locks = getattr(hair, style.pop('cut', 'tied_back'))(skull, edge, planes=planes, **style)
     if style.get('shell'):
         f = joined([f, hair.shell(f)])
     felt = []
     if hatted:
         for fine in (1., .5, .25):
             felt.append([made(q['P'], q['T'], q['N'], q['U'], q['c'], q['weave'], q['rough'], bone((4, 1))) for q in wear.hat(hexa(int(who['colours']['hat'], 16)), hexa(int(who['colours']['band'], 16)), hatted, fine)])
+    if gear or who.get('spectacles'):
+        for fine in (1., .5, .25):
+            worn = heads.STYLES[gear](skull, hexa(int(who['colours']['hat'], 16)), hexa(int(who['colours']['band'], 16)), fine) if gear else []
+            if who.get('spectacles'):
+                worn += heads.spectacles(info, hexa(int(who['spectacles'], 16)), fine)
+            felt.append([made(q['P'], q['T'], q['N'], q['U'], q['c'], q['weave'], q['rough'], bone((4, 1)), metal=q['metal']) for q in worn])
     # --- how open to the sky each place about the head is
     neck = Piece(f.P * size / 1000 + EYES, f.T, f.N)
     neck = take(neck, (neck.P[:, 1] < 1.60) & (np.hypot(neck.P[:, 0], neck.P[:, 2] + .01) < .085))
@@ -370,7 +383,9 @@ def main(person, kind, work, out):
         # hands and forearms are the body's own
         bare = Piece(P, T, normals(P, T), W=W, grip=G, part=head.part(0, len(P)))
         arm = W[:, [6, 7, 9, 10]].sum(1)
-        bare = take(bare, (W[:, 5:11].sum(1) > .3) & (P[:, 1] < who.get('bare', 1.29)) & (np.abs(P[:, 0]) > .12))
+        # (and, in an open collar, the foot of the throat)
+        throat = (np.hypot(P[:, 0], P[:, 2] + .01) < .12) & (P[:, 1] > who.get('throat', 9)) & (P[:, 1] < 1.56) & (P[:, 2] > -.01)
+        bare = take(bare, throat | ((W[:, 5:11].sum(1) > .3) & (P[:, 1] < who.get('bare', 1.29)) & (np.abs(P[:, 0]) > .12)))
         bare.U = arm_uv(bare.P)
         # closing a hand is one more move
         if level < 2:

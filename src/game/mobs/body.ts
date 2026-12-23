@@ -1,6 +1,7 @@
 // One face for every kind of enemy body, so the mob runtime never cares
 // whether it is driving a tin-plated outlaw, a coyote or a wyrm.
 import * as THREE from 'three';
+import { disposeTree } from '../../render/dispose';
 import { buildCreature, Wyrm, type Creature, type CreatureAct } from '../../chars/creatures';
 import { HumanAnim, type Carry } from '../../chars/humanAnim';
 import { B, buildHumanoid, type Humanoid } from '../../chars/humanoid';
@@ -37,6 +38,7 @@ export interface Body {
   fire(): void;
   setAir(on: boolean): void;
   setSunk(v: number): void;
+  warnEruption?(at: THREE.Vector3, seconds: number): void;
   /** Struck. `from`: where the blow came from against its facing, radians (0 in front, + on its left). */
   flinch(strength: number, from?: number): void;
   stagger(from?: number): void;
@@ -65,17 +67,6 @@ const CARRY: Partial<Record<WeaponClass, Carry>> = { knife: 'blade', sabre: 'bla
 export const RISE = 0.8;
 
 const _e = new THREE.Euler();
-
-function disposeTree(o: THREE.Object3D): void {
-  o.removeFromParent();
-  o.traverse((c) => {
-    const m = c as THREE.Mesh;
-    if (m.isMesh) {
-      // weapon materials are shared; geometry is per instance
-      m.geometry.dispose();
-    }
-  });
-}
 
 export class HumanBody implements Body {
   readonly root: THREE.Object3D;
@@ -290,8 +281,7 @@ export class HumanBody implements Body {
   }
 
   dispose(): void {
-    disposeTree(this.root);
-    this.human.material.dispose();
+    disposeTree(this.root, [this.human.material]);
   }
 }
 
@@ -362,8 +352,13 @@ export class CreatureBody implements Body {
     this.c.sunk = v;
   }
 
+  warnEruption(at: THREE.Vector3, seconds: number): void {
+    if (this.c instanceof Wyrm) this.c.canyon?.warn(at, seconds);
+  }
+
   flinch(strength: number, from = 0): void {
     this.c.flinch(Math.min(1, strength * 1.6));
+    if (this.c instanceof Wyrm && this.c.canyon) this.c.canyon.side = Math.sin(from);
     // rocked away from it: over onto the far side, or back on its haunches
     if (this.walks && !this.over) {
       const k = Math.min(1, strength * 1.4) * 3.4;
@@ -375,6 +370,7 @@ export class CreatureBody implements Body {
 
   stagger(from = 0): void {
     this.c.flinch(1.6);
+    if (this.c instanceof Wyrm && this.c.canyon) this.c.canyon.side = Math.sin(from);
     if (this.walks && !this.over) this.tipV[0]! += Math.sin(from) * 4;
   }
 
@@ -418,8 +414,7 @@ export class CreatureBody implements Body {
   }
 
   dispose(): void {
-    disposeTree(this.root);
-    this.c.material.dispose();
+    disposeTree(this.root, [this.c.material]);
   }
 }
 
@@ -539,9 +534,7 @@ export class RiderBody implements Body {
   }
 
   dispose(): void {
-    disposeTree(this.root);
-    this.horse.material.dispose();
-    this.man.human.material.dispose();
+    disposeTree(this.root, [this.horse.material, this.man.human.material]);
   }
 }
 

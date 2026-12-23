@@ -7,13 +7,14 @@
 // moment. A set of its own only says where the drifter stands when it is over
 // (`leave`), and that is the same place whether the scene was watched or not.
 import * as THREE from 'three';
+import { disposeTree } from '../../render/dispose';
 import type { Game } from '../../game/game';
 import type { Vehicle } from '../../game/train';
 import type { HumanLook } from '../../chars/humanoid';
 import { atmo } from '../../render/atmosphere';
 import { lights, type PointLight } from '../../render/lit';
 import type { Actor } from '../actors';
-import type { P3 } from '../scene-def';
+import type { P3, SceneDef } from '../scene-def';
 import type { Story } from '../story';
 import { room } from '../props/stuff';
 
@@ -29,7 +30,7 @@ export interface Grade {
   /** The eye does not open and shut with what is in the picture: one opening for the scene. */
   eye?: number;
   /** The drifter's hands and everybody's metal: the way the fire is and what it gives, and the sky. */
-  warm?: { from: P3; color: P3 };
+  warm?: { from: P3; color: P3; /** `from` is said in this place's own space. */ in?: THREE.Object3D };
   cool?: P3;
   sun?: P3;
   sky?: P3;
@@ -57,7 +58,13 @@ export abstract class SceneSet {
   constructor(
     readonly g: Game,
     readonly st: Story,
+    readonly def: SceneDef,
   ) {}
+
+  /** When shot `i` begins. */
+  cut(i: number): number {
+    return this.def.shots[i]?.t ?? this.def.length;
+  }
 
   /** Before the first frame: build it, put everybody on their mark. */
   abstract enter(): void;
@@ -71,6 +78,8 @@ export abstract class SceneSet {
   mark(_name: string, _out: THREE.Vector3): THREE.Vector3 | null {
     return null;
   }
+  /** A free scene: the player has taken the lens back, and the drifter with it. */
+  reins(): void {}
   /** It is over: the drifter where they are to be found, whatever was watched. */
   leave(): void {}
 
@@ -132,14 +141,7 @@ export abstract class SceneSet {
   /** A thing that is only there for the scene. */
   add<T extends THREE.Object3D>(o: T, to: THREE.Object3D = this.g.gfx.scene): T {
     to.add(o);
-    this.after(() => {
-      o.removeFromParent();
-      o.traverse((m) => {
-        const geo = (m as THREE.Mesh).geometry as THREE.BufferGeometry | undefined;
-        // (sculpted things are kept for the next time: props/ marks them)
-        if (geo && !geo.userData.kept) geo.dispose();
-      });
-    });
+    this.after(() => disposeTree(o));
     return o;
   }
 
@@ -195,6 +197,7 @@ export abstract class SceneSet {
     if (o.ground) atmo.uGroundCol.value.setRGB(...(o.ground as [number, number, number]));
     if (o.warm) {
       room.warmDir.value.set(...(o.warm.from as [number, number, number])).normalize();
+      if (o.warm.in) room.warmDir.value.transformDirection(o.warm.in.matrixWorld);
       room.warm.value.setRGB(...(o.warm.color as [number, number, number]));
     }
     if (o.cool) room.cool.value.setRGB(...(o.cool as [number, number, number]));

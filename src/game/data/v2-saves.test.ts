@@ -106,7 +106,7 @@ describe('V2 saves', () => {
         "mq01 2": "ready",
         "mq02 0": "Walk out to the Pruitt place",
         "mq02 1": "Ask Hester Pruitt for the use of her fence",
-        "mq02 2": "Outshoot Amos: the bottles on the fence",
+        "mq02 2": "Shoot bottles with Amos for a dollar",
         "mq02 3": "Rustlers! Keep them off the Pruitt place",
         "mq03 0": "Head east past the Needles to the Longrope",
         "mq03 1": "Cross the Longrope to the Lazy K",

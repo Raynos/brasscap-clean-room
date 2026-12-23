@@ -136,6 +136,13 @@ export interface HappeningCtx {
   readyAt: ReadonlyMap<string, number>;
 }
 
+/**
+ * How far above or below the drifter a happening may be (m). Regions are read
+ * off the map from above, so the foot of a cliff and the town on top of it are
+ * one place to them; a clock must not start on something up a lift.
+ */
+export const SAME_LEVEL = 12;
+
 /** Happenings that may start on their own here and now. */
 export function eligibleHappenings(defs: readonly HappeningDef[], c: HappeningCtx): HappeningDef[] {
   return defs.filter((d) => d.auto && c.level >= d.minLevel && d.regions.includes(c.region) && (c.readyAt.get(d.id) ?? 0) <= c.now);
@@ -158,7 +165,7 @@ export function weightedPick<T extends { weight: number }>(list: readonly T[], r
  * [minD, maxD], within `maxDy` metres of their height, and not where `avoid`
  * says (beside a living camp). Random among those.
  */
-export function pickSite<T extends ExtraSite>(sites: readonly T[], p: P3, minD: number, maxD: number, rng: RandomLike, groundAt: (x: number, z: number) => number, maxDy = 25, avoid?: (x: number, z: number) => boolean): T | null {
+export function pickSite<T extends ExtraSite>(sites: readonly T[], p: P3, minD: number, maxD: number, rng: RandomLike, groundAt: (x: number, z: number) => number, maxDy = SAME_LEVEL, avoid?: (x: number, z: number) => boolean): T | null {
   const ok: T[] = [];
   for (const s of sites) {
     const d = Math.hypot(s.x - p.x, s.z - p.z);

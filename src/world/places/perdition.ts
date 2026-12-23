@@ -737,7 +737,7 @@ function chapel(d: Dresser, keep: KeepOut[]): void {
   const X = 160.8;
   const Z = 276.3;
   const Wd = 6.2;
-  const D = 7;
+  const D = 6.96; // (at 7 its back wall stood 3 cm into the space round the spawn at 152.2, 275.2)
   const FLOOR = 124.95;
   const y = FLOOR - 0.34;
   const H = 4.1;

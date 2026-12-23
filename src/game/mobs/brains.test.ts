@@ -492,8 +492,9 @@ describe('attacks', () => {
     const v = setup('vulture');
     v.m.player.z = 12;
     run(v.m, v.b, 15);
-    expect(v.m.altitude).toBeGreaterThanOrEqual(6);
-    expect(v.m.altitude).toBeLessThanOrEqual(9);
+    // (low enough to be in the picture: it was 6 to 9, over the top of it)
+    expect(v.m.altitude).toBeGreaterThanOrEqual(3);
+    expect(v.m.altitude).toBeLessThanOrEqual(4);
     expect(v.m.attacks.some((x) => x.a.kind === 'swoop')).toBe(true);
     const bat = setup('cave_bat');
     bat.m.player.z = 8;
@@ -711,6 +712,34 @@ describe('bosses', () => {
       expect(x.a).toMatchObject({ kind: 'aoe', anim: 'bite' });
       expect(x.a.windup).toBeGreaterThanOrEqual(1.5);
       expect(x.a.recover).toBeGreaterThan(2);
+    }
+  });
+
+  it('the Silver Queen goes for the brass that was rung, not for the drifter, and her teeth stay in it longer', () => {
+    for (const bore of [0, 1]) {
+      const { m, b } = setup('boss_silver_queen');
+      m.player.x = 15;
+      m.mem.bore = bore;
+      m.mem.near = 1;
+      run(m, b, 12);
+      const own = Math.max(...m.attacks.filter((x) => x.a.kind === 'aoe').map((x) => x.a.recover ?? 0));
+      // rung on the side she is not on: out in the open she crosses under the train for it first
+      const side = -(m.mem.side ?? 1);
+      Object.assign(m.mem, { lure: 1, lureX: 3, lureY: 4, lureZ: -5, lureSide: side });
+      const n = m.attacks.length;
+      let dived = false;
+      run(m, b, 12, (mm) => {
+        dived ||= mm.burrowed;
+        if (mm.attacks.length > n) mm.mem.lure = 0;
+      });
+      const a = m.attacks[n]!.a;
+      expect(a).toMatchObject({ kind: 'aoe', at: { x: 3, y: 4, z: -5 } });
+      expect(a.windup).toBeGreaterThanOrEqual(1);
+      expect(a.recover!).toBeGreaterThan(own + 1);
+      if (!bore) {
+        expect(dived).toBe(true);
+        expect(m.mem.side).toBe(side);
+      }
     }
   });
 

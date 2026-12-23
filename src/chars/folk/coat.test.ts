@@ -82,16 +82,17 @@ function body() {
   const h = buildHumanoid(lookFor('drifter'), 1);
   const a = new HumanAnim(h);
   a.loose = 1;
+  a.seed = 0;
   return { h, a };
 }
 /** run the animator on and take the worst of what it shows */
-function through(seconds: number, set: (a: HumanAnim, t: number, h: ReturnType<typeof buildHumanoid>) => void) {
+function through(seconds: number, set: (a: HumanAnim, t: number, h: ReturnType<typeof buildHumanoid>) => void, stride = 3) {
   const { h, a } = body();
   const worst = { gape: 0, long: 0, where: '' };
   for (let f = 0; f < seconds * 30; f++) {
     set(a, f / 30, h);
     a.update(1 / 30);
-    if (f % 3) continue;
+    if (f % stride) continue;
     const s = strain(h);
     worst.gape = Math.max(worst.gape, s.gape);
     if (s.long > worst.long) Object.assign(worst, { long: s.long, where: s.where });
@@ -112,13 +113,22 @@ describe("the courier's coat holds together", () => {
     ['rolling', 1.2, once('roll')],
     ['falling', 1.2, (a) => ((a.grounded = false), (a.vy = -11))],
     ['going down', 2, once('death_back')],
-    ['throwing', 1, once('throw')],
+    // Include the phase that used to pull the yoke furthest (34.4).
+    ...Array.from({ length: 20 }, (_, i): typeof moves[number] => [
+      'throwing, phase ' + i, 1, (a, t) => {
+        if (t === 0) {
+          a.seed = i * 4.3;
+          a.play('throw');
+        }
+      },
+    ]),
   ];
   it.each(moves)('%s', (name, seconds, set) => {
-    const s = through(seconds, set);
-    if (process.env.COAT) console.log(name.padEnd(34), 'seam', (s.gape * 1000).toFixed(1), 'mm, stretch', (s.long * 1000).toFixed(0), 'mm', s.where);
+    const s = through(seconds, set, name.startsWith('throwing') ? 1 : 3);
+    if (process.env.COAT) console.log(name.padEnd(34), 'seam', (s.gape * 1000).toFixed(1), 'mm, stretch', (s.long * 1000).toFixed(3), 'mm', s.where);
     expect(s.gape).toBeLessThan(0.004);
     expect(s.long, s.where).toBeLessThan(STRETCH);
+    if (name.startsWith('throwing')) expect(s.long, s.where).toBeLessThan(STRETCH - .004);
   });
 
   it('lies down behind the saddle at a gallop, and does not stand up over the back', () => {

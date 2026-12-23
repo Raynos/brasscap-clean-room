@@ -1,7 +1,35 @@
 import { describe, expect, it } from 'vitest';
 import { loadHeightField } from '../world/heightfield.node';
 import { RAIL_Y, trackPath } from '../world/layout';
-import { HUNT, ahead, healthFor, inSpan, phaseFor, spans, standSpeed } from './queen-logic';
+import { buildBoxcar, buildCaboose, buildCoach, buildFlatcar, buildTender } from '../world/props/rolling';
+import { BRASS, HUNT, Lure, ahead, healthFor, inSpan, phaseFor, plateSpots, spans, standSpeed } from './queen-logic';
+
+describe('the brass on the cars', () => {
+  it('keeps the last ring in mind, for a while', () => {
+    const l = new Lure();
+    expect(l.target(0)).toBe(null);
+    l.ring(3, 10);
+    l.ring(5, 11);
+    expect(l.target(11 + BRASS.minds - 0.1)).toBe(5);
+    expect(l.target(11 + BRASS.minds + 0.1)).toBe(null);
+    expect(l.rung).toBe(2);
+  });
+
+  it('hangs one a side on every car, and whoever stands by the one is out of reach of her teeth at the other', () => {
+    for (const car of [buildTender(), buildBoxcar(), buildFlatcar(), buildCoach(), buildCaboose()]) {
+      const d = car.decks[0]!;
+      const [a, b] = plateSpots(d);
+      expect(a!.x, car.kind).toBeGreaterThan(0);
+      expect(b!.x, car.kind).toBeLessThan(0);
+      for (const p of [a!, b!]) {
+        expect(p.x > d.minX && p.x < d.maxX, car.kind).toBe(true);
+        expect(p.z > d.minZ && p.z < d.maxZ, car.kind).toBe(true);
+      }
+      // (3.4 m is her slam in the open, the wider of the two)
+      expect(Math.hypot(a!.x - b!.x, a!.z - b!.z), car.kind).toBeGreaterThan(3.6);
+    }
+  });
+});
 
 describe('queen hunt: the line', () => {
   it('finds stretches, and joins one that runs through the start', () => {

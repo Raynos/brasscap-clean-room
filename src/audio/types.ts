@@ -14,25 +14,25 @@ export const SFX_NAMES = [
   // melee
   'swing_light', 'swing_heavy', 'hit_slash', 'hit_blunt', 'hit_pick', 'maul_slam', 'block_clang',
   // movement
-  'step_sand', 'step_rock', 'step_wood', 'step_metal',
+  'step_sand', 'step_rock', 'step_wood', 'step_metal', 'step_water',
   'jump', 'land', 'land_hard', 'roll', 'ladder', 'splash',
   // dynamite
   'fuse_light', 'explosion', 'explosion_far',
   // lariat
   'lariat_throw', 'lariat_snap',
   // horse
-  'hoof', 'whinny', 'snort', 'mount',
+  'hoof', 'hoof_rock', 'hoof_wood', 'whinny', 'snort', 'mount', 'tack', 'breath',
   // train
   'whistle', 'whistle_long', 'whistle_short', 'knock_iron', 'train_bell', 'brake_screech', 'coupler_clank', 'steam_burst',
   // creatures
   'coyote_howl', 'coyote_yip', 'growl', 'rattle', 'snake_hiss',
   'wyrm_roar', 'wyrm_burst', 'vulture_screech', 'bat_squeak',
-  'crawler_chitter', 'cougar_snarl', 'queen_roar',
+  'crawler_chitter', 'cougar_snarl', 'queen_roar', 'queen_bite',
   // people
   'grunt', 'pain', 'death', 'shout',
   // world
   'bell_toll', 'crow', 'wind_gust', 'thunder_far', 'creak', 'pick_clink',
-  'drip', 'rockfall', 'door', 'chest_open', 'glass_break', 'target_ding',
+  'drip', 'rockfall', 'door', 'batwing', 'chest_open', 'glass_break', 'target_ding',
   // ui
   'ui_click', 'ui_open', 'ui_close', 'ui_equip', 'ui_error',
   'coin', 'loot', 'loot_rare',
@@ -43,14 +43,23 @@ export const SFX_NAMES = [
 export type SfxName = (typeof SFX_NAMES)[number];
 
 export const LOOP_NAMES = [
-  'train_chuff', 'train_wheels', 'fuse_hiss', 'wyrm_rumble', 'lift_winch',
-  'ore_cart', 'zipline', 'river', 'campfire', 'storm_wind', 'handcar',
+  'saloon',
+  'fuse_hiss', 'wyrm_rumble', 'queen_plates', 'lift_winch',
+  'ore_cart', 'zipline', 'river', 'campfire', 'handcar',
   'lariat_whirl', 'quake',
 ] as const;
 export type LoopName = (typeof LOOP_NAMES)[number];
 
-export const MUSIC_STATES = [
+/** What the score written in code can play: it keeps the duel, the wheels and the wins, and stands in for the rest. */
+export const MADE_STATES = [
   'silence', 'explore', 'town', 'combat', 'boss', 'duel', 'mine', 'victory',
+] as const;
+export type MadeState = (typeof MADE_STATES)[number];
+
+/** Every occasion for music. score.ts says which track, or which made state, each has. */
+export const MUSIC_STATES = [
+  ...MADE_STATES,
+  'theme', 'canyon', 'graves', 'train', 'flock', 'tinplate', 'queen', 'run', 'count',
 ] as const;
 export type MusicState = (typeof MUSIC_STATES)[number];
 
@@ -72,10 +81,37 @@ export interface LoopHandle {
   stop(fade?: number): void;
 }
 
+/** How much of each bed is heard, 0..1 (place.ts works it out). */
 export interface Ambience {
   wind: number;
   canyon: number;
   cave: number;
   storm: number;
   town: number;
+  /** The water, from too far off to have a place of its own. */
+  river: number;
+  mission: number;
+  rain: number;
+  birds: number;
+  insects: number;
+}
+
+/** The train, as the ear has it this frame. */
+export interface TrainSound {
+  /** Her stack, and the car ridden, or the one nearest the ear. */
+  loco: V3;
+  car: V3;
+  /** m/s */
+  speed: number;
+  riding: boolean;
+  /** 0..1: the ear is in the rock with her. */
+  bore: number;
+  /** 0..1: she is in the rock, and may be alone in it. */
+  hid: number;
+  /** 0..1: how much of the wind gets at a rider: a roof, or a seat inside. */
+  open: number;
+  /** Metres from the ear to the nearest rail. */
+  rail: number;
+  /** Metres between the two trucks of a car. */
+  trucks: number;
 }

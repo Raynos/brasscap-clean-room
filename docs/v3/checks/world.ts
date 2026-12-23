@@ -32,6 +32,21 @@ const { arena: arenaOf, watchBlows } = await S('game/arena.node.ts');
 // (something above leaves half a page behind; the arena brings its own)
 const arena = (o: Any): Promise<Any> => { delete (globalThis as Any).document; return arenaOf(o); };
 
+// where each run starts, and which runs stopped, for stops.mjs to go and look at
+if (on('spots')) {
+  const { straightRuns } = await S('game/runs.node.ts');
+  const { POSTS, travelSpotAt } = await S('game/rpg/posts.ts');
+  const { footRunner } = await S('game/footrunner.node.ts');
+  const { mareRunner } = await S('game/marerunner.node.ts');
+  const { writeFileSync } = await import('node:fs');
+  const { fileURLToPath } = await import('node:url');
+  const spots = Object.fromEntries(POSTS.map((p: Any) => { const s = travelSpotAt(p.id, w.heightAt); return [p.id, s ? [s.x, s.y, s.z] : null]; }));
+  const foot = straightRuns(w.physics, w.heightAt, footRunner(w.physics)).stops;
+  const mare = straightRuns(w.physics, w.heightAt, mareRunner(w.physics, w.heightAt)).stops;
+  writeFileSync(fileURLToPath(new URL('../../../.shots/stops.json', import.meta.url)), JSON.stringify({ spots, foot, mare }));
+  console.log('spots', Object.keys(spots).length, 'foot', foot.length, 'mare', mare.length);
+}
+
 if (on('runs') || on('mare')) {
   const { straightRuns, say } = await S('game/runs.node.ts');
   const sum = (r: Any) => ({ asked: r.asked, missing: r.missing.length, stopped: r.stops.length, snags: r.stops.filter((s: Any) => s.kind === 'snag').length, barriers: r.stops.filter((s: Any) => s.kind === 'barrier').length, stops: r.stops.map(say) });

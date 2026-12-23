@@ -3,10 +3,10 @@
 // and a tucked belly, hindquarters with stifles and hocks, fetlocks and
 // hooves, an arched neck, a head with a jaw and ears that move, a mane and
 // a tail that fly, and a western rig (blanket, saddle with horn and cantle,
-// fenders and stirrups, two cinches, a breast collar, saddlebags, a bedroll,
-// a rope on the horn, a bridle, and reins that go to the rider's hand).
+// fenders and stirrups, two cinches, a breast collar, saddlebags, a bridle,
+// and reins that go to the rider's hand). ?oldmare keeps the V2 comparison.
 //
-// One skinned mesh, one material, bones resting unrotated like every other
+// One skinned mesh per distance, one material, bones resting unrotated like every other
 // creature. Her feet are placed, not swung: each hoof follows the gait clock
 // (gait.ts) along the ground and the leg is solved back to the hip, so a
 // walk is four beats, a trot is diagonal pairs, and a gallop gathers and
@@ -15,6 +15,8 @@ import * as THREE from 'three';
 import { MeshBuilder, mixCol, shade, type Col, type Skin } from './build';
 import { Base, lerp, smooth } from './creature';
 import { Stride } from './gait';
+import { HoofPlant, MareStride } from './mareGait';
+import { mareMesh, S } from './mareMesh';
 import type { BoneDef } from './rig';
 
 export interface SteedTack {
@@ -26,6 +28,8 @@ export interface SteedTack {
 }
 
 export interface SteedSpec {
+  /** The Lazy K mare, with a star and indigo saddle cloth. */
+  bay?: boolean;
   col: Col;
   /** Along the spine. */
   back: Col;
@@ -50,7 +54,7 @@ const GREY: [Col, Col, Col, Col] = [0x5a5650, 0xa89c80, 0x8a2f22, 0x1c1614];
 
 export const STEEDS: Record<string, SteedSpec> = {
   // Kessler's bay: red-brown with black points, a blaze and one white sock
-  horse_bay: { col: 0x66391e, back: 0x522c16, belly: 0x744528, points: 0x1a1412, mane: 0x15100e, muzzle: 0x241a16, hoof: 0x1c1816, blaze: true, socks: 4, tack: { leather: 0x5a3a22, blanket: RED, roll: 0x56626e } },
+  horse_bay: { bay: true, col: 0x66391e, back: 0x522c16, belly: 0x744528, points: 0x1a1412, mane: 0x15100e, muzzle: 0x241a16, hoof: 0x1c1816, blaze: true, socks: 4, tack: { leather: 0x5a3a22, blanket: RED, roll: 0x56626e } },
   horse_palomino: { col: 0xae8848, back: 0x9c783c, belly: 0xbc9a5c, points: 0xa47e42, mane: 0xd6cab0, muzzle: 0x8a6a4a, hoof: 0x6a5a48, socks: 3, tack: { leather: 0x4a2a1a, blanket: BLUE, roll: 0x8a7a5a } },
   horse_black: { col: 0x231c1a, back: 0x191413, belly: 0x2c2422, points: 0x120e0d, mane: 0x0c0a09, muzzle: 0x161110, hoof: 0x100d0c, tack: { leather: 0x3a2618, blanket: OCHRE, roll: 0x6a5a48 } },
   horse_grey: { col: 0x8a857c, back: 0x76716a, belly: 0x9e9990, points: 0x4a4744, mane: 0x3a3836, muzzle: 0x3a3634, hoof: 0x2a2826, blaze: true, tack: { leather: 0x5a3a22, blanket: GREY, roll: 0x4a5a4a } },
@@ -78,36 +82,6 @@ export const STEED = {
   ankle: [0.36, 0.353, 0.09] as [number, number, number],
 };
 
-const S = {
-  body: 0,
-  chest: 1,
-  neck1: 2,
-  neck2: 3,
-  head: 4,
-  jaw: 5,
-  earL: 6,
-  earR: 7,
-  mane1: 8,
-  mane2: 9,
-  tail1: 10,
-  tail2: 11,
-  tail3: 12,
-  flu: 13,
-  fll: 14,
-  flp: 15,
-  fru: 16,
-  frl: 17,
-  frp: 18,
-  hlf: 19,
-  hlg: 20,
-  hlc: 21,
-  hlp: 22,
-  hrf: 23,
-  hrg: 24,
-  hrc: 25,
-  hrp: 26,
-  rein: 27,
-};
 
 const PASTERN = [S.flp, S.frp, S.hlp, S.hrp];
 
@@ -285,12 +259,7 @@ function band(m: MeshBuilder, z0: number, z1: number, angles: number[], out: num
   }
 }
 
-interface Built {
-  m: MeshBuilder;
-  bones: BoneDef[];
-}
-
-function build(s: SteedSpec): Built {
+function legacyMesh(s: SteedSpec): MeshBuilder {
   const m = new MeshBuilder();
   const col = s.col;
 
@@ -620,6 +589,10 @@ function build(s: SteedSpec): Built {
   legs(-1, false, !!(socks & 8));
 
   if (s.tack) tack(m, s.tack);
+  return m;
+}
+
+function steedBones(legacy: boolean): BoneDef[] {
 
   const rel = (a: YZ, b: YZ, x = 0): [number, number, number] => [x, a[0] - b[0], a[1] - b[1]];
   const rel3 = (a: readonly [number, number, number], b: readonly [number, number, number], sx: number): [number, number, number] => [sx * (a[0] - b[0]), a[1] - b[1], a[2] - b[2]];
@@ -655,8 +628,9 @@ function build(s: SteedSpec): Built {
     bones.push({ name: `h${o}c`, parent: f + 1, pos: rel3(HOCK, STIFLE, sx) });
     bones.push({ name: `h${o}p`, parent: f + 2, pos: rel3(HFET, HOCK, sx) });
   }
-  bones.push({ name: 'rein', parent: S.body, pos: rel(REIN, BODY) });
-  return { m, bones };
+  bones.push({ name: 'rein', parent: S.body, pos: rel(legacy ? REIN : [1.693,.214], BODY) });
+  if (!legacy) bones.push({ name: 'bight', parent: S.body, pos: rel([1.26,.73],BODY) });
+  return bones;
 }
 
 /** The western rig. */
@@ -1036,8 +1010,13 @@ export class Steed extends Base {
   /** Metres her mouth has gone forward (+) of where a steady hand would be: a rider's rein hand follows it. */
   reinGive = 0;
   readonly spec: SteedSpec;
+  readonly legacy = typeof location !== 'undefined' && new URLSearchParams(location.search).has('oldmare');
 
   private st: Stride;
+  /** Bits in hoof order for load-bearing feet. The skid is deliberately free. */
+  contacts = 0;
+  private plants = PASTERN.map(() => new HoofPlant());
+  private targetZ = new Float64Array(4);
   private rearK = 0;
   private wasUp = false;
   private air = 0;
@@ -1052,6 +1031,16 @@ export class Steed extends Base {
   private heat = 0;
   // idle business
   private restSide = 0;
+  private resting = false;
+  private earTarget = 0;
+  private attention = 0;
+  private listening = [0, 0];
+
+  /** Bearing in mare space. One ear follows the source, one guards ahead. */
+  listen(bearing: number, strength = 1) {
+    this.earTarget = THREE.MathUtils.clamp(bearing, -2.45, 2.45);
+    this.attention = THREE.MathUtils.clamp(strength, 0, 1);
+  }
   private restK = 0;
   private restT = 3;
   private ear = [0, 0];
@@ -1069,11 +1058,23 @@ export class Steed extends Base {
     super();
     this.spec = spec;
     this.seed = seed;
-    this.st = new Stride(seed * 0.37);
+    this.st = this.legacy ? new Stride(seed * 0.37) : new MareStride(seed * 0.37);
     this.restT = 2 + ((seed * 7) % 5);
     this.selfSnort = 6 + ((seed * 3) % 7);
-    const b = build(spec);
-    this.finish(b.m, b.bones, 0.7);
+    this.finish(this.legacy ? legacyMesh(spec) : mareMesh(spec, 0, STEED.stirrup), steedBones(this.legacy), 0.7);
+    if (!this.legacy) {
+      const lod = new THREE.LOD();
+      lod.addLevel(this.mesh, 0);
+      for (const level of [1, 2] as const) {
+        const geo = mareMesh(spec, level, STEED.stirrup).geometry({ skinned: true });
+        const mesh = new THREE.SkinnedMesh(geo, this.material);
+        mesh.bind(this.rig.skeleton, this.mesh.bindMatrix);
+        mesh.frustumCulled = false;
+        mesh.visible = false;
+        lod.addLevel(mesh, level === 1 ? 11 : 29, 0.1);
+      }
+      this.root.add(lod);
+    }
     this.height = 1.85;
     this.radius = 0.525;
     this.headBone = S.head;
@@ -1096,6 +1097,7 @@ export class Steed extends Base {
   }
   set stride(v: number) {
     this.st.set(v, this.speed);
+    for (const plant of this.plants) plant.reset();
   }
 
   /** 0 running free .. 1 sat back on her hocks in a slide. */
@@ -1125,13 +1127,18 @@ export class Steed extends Base {
    * is where they will be drawn; `w` is how firmly the hand has them (0 drops
    * them back on her neck).
    */
-  reinTo(hand: THREE.Object3D, rider: THREE.Object3D, w: number): void {
+  reinTo(hand: THREE.Object3D, rider: THREE.Object3D, w: number, other?: THREE.Object3D): void {
     this.reinW = w;
     this.reinHeld = true;
     if (w <= 0.001) return;
     // where the hand is on the rider as last posed, carried to where the rider is now
     _m4.copy(rider.matrixWorld).invert();
-    _v3.setFromMatrixPosition(hand.matrixWorld).applyMatrix4(_m4);
+    _v3.setFromMatrixPosition(hand.matrixWorld);
+    if (other) {
+      const m = other.matrixWorld.elements;
+      _v3.set((_v3.x + m[12]) / 2, (_v3.y + m[13]) / 2, (_v3.z + m[14]) / 2);
+    }
+    _v3.applyMatrix4(_m4);
     rider.updateWorldMatrix(true, false);
     _v3.applyMatrix4(rider.matrixWorld);
     const body = this.rig.bones[S.body]!;
@@ -1141,6 +1148,7 @@ export class Steed extends Base {
     const rein = this.rig.bones[S.rein]!;
     const rest = this.rig.rest[S.rein]!;
     rein.position.set(lerp(rest.x, this.reinAt.x, w), lerp(rest.y, this.reinAt.y, w), lerp(rest.z, this.reinAt.z, w));
+    if (!this.legacy && this.spec.tack) this.drapeReins();
   }
 
   update(dt: number): void {
@@ -1195,7 +1203,8 @@ export class Steed extends Base {
     let bob = mw * moving * (-0.012 * w2 - 0.012) + mt * (0.032 * t2 - 0.012) + mc * (0.045 * Math.cos(TAU * (c - 0.65)) - 0.02) + mg * (0.05 * Math.cos(TAU * (c - 0.77)) - 0.03);
     bob *= 1 - air;
     let pitch = (mc * -0.075 * cant + mg * -0.055 * gal) * (1 - air);
-    const nod = mw * moving * 0.075 * Math.cos(2 * TAU * (c - 0.25)) + mt * 0.016 * t2;
+    const nod = mw * moving * (this.legacy ? .075 : .143) * Math.cos(2 * TAU * (c - 0.25)) + mt * (this.legacy ? .016 : .052) * t2
+      + (this.legacy ? 0 : .086 * mc * Math.cos(TAU * (c - .35)));
     const sway = mw * moving * 0.022 * Math.sin(TAU * c) + mt * 0.012 * Math.sin(TAU * c);
     const breath = Math.sin(t * (1.5 + this.heat * 2.6));
     const bobVel = dt > 0 ? (bob - this.lastBob) / dt : 0;
@@ -1206,10 +1215,15 @@ export class Steed extends Base {
     this.restT -= dt;
     if (this.restT <= 0) {
       this.restT = 6 + ((this.t * 13 + this.seed * 5) % 7);
-      this.restSide = this.restSide === 0 ? (Math.floor(this.t * 3 + this.seed) % 2 ? 1 : -1) : 0;
+      if (this.legacy) this.restSide = this.restSide === 0 ? (Math.floor(this.t * 3 + this.seed) % 2 ? 1 : -1) : 0;
+      else {
+        this.resting = !this.resting;
+        if (this.resting) this.restSide = this.restSide ? -this.restSide : (this.seed % 2 ? 1 : -1);
+      }
     }
     const wantRest = sp < 0.1 && rear < 0.05 && bk < 0.05 && !this.airborne ? 1 : 0;
-    this.restK += (wantRest * Math.abs(this.restSide) - this.restK) * (1 - Math.exp(-dt * (wantRest ? 2.2 : 9)));
+    const weight = this.legacy ? Math.abs(this.restSide) : Number(this.resting);
+    this.restK += (wantRest * weight - this.restK) * (1 - Math.exp(-dt * (wantRest ? 2.2 : 9)));
     const rest = this.restK;
     const restSide = this.restSide || 1;
 
@@ -1218,7 +1232,19 @@ export class Steed extends Base {
     R[S.body * 3 + 2] = lean + sway + restSide * rest * 0.03 + this.flinchX * 0.3;
     O[S.body * 3 + 1] = bob + sag + Math.sin(t * 1.7) * 0.004 * idle - rest * 0.012 - bk * 0.1;
     O[S.body * 3 + 2] = -bk * 0.09;
+    if (!this.legacy) {
+      O[S.body * 3] = -0.04 * restSide * rest;
+      O[S.chest * 3] = 0.031 * restSide * rest;
+      R[S.body * 3 + 2] += 0.026 * restSide * rest;
+    }
     R[S.chest * 3] = gather * 0.07 - pitch * 0.2;
+    if (!this.legacy) {
+      // Rock onto the trailing hind, lift the forehand, then fold the loin
+      // as the hind feet pass underneath in suspension.
+      R[S.chest * 3] += mc * .039 * cant + mg * .05 * gal;
+      O[S.chest * 3 + 2] = -.042 * gather;
+      O[S.body * 3 + 1] -= .032 * bk;
+    }
     R[S.chest * 3 + 1] = THREE.MathUtils.clamp(this.turn * 0.1, -0.24, 0.24);
     R[S.chest * 3 + 2] = -sway * 1.6;
     // the ribs spread as she breathes, harder when she is blown
@@ -1246,7 +1272,7 @@ export class Steed extends Base {
       this.snort();
       this.snorted = true;
     }
-    const reachOut = mc * 0.07 * Math.cos(TAU * (c - 0.35)) + mg * 0.1 * Math.cos(TAU * (c - 0.3));
+    const reachOut = mc * 0.07 * Math.cos(TAU * (c - 0.35)) + mg * (this.legacy ? .1 : .169) * Math.cos(TAU * (c - 0.3));
     const lp = this.lookPitch;
     const ly = this.lookYaw;
     const turnLook = THREE.MathUtils.clamp(this.turn * 0.14, -0.35, 0.35);
@@ -1258,6 +1284,26 @@ export class Steed extends Base {
     R[S.head * 3 + 1] = ly * 0.25 + shake * 0.07;
     R[S.head * 3 + 2] = shake * 0.16 - turnLook * 0.3;
     R[S.jaw * 3] = rear * 0.34 + Math.max(0, shake) * 0.12 + bk * 0.14;
+    // With the drifter away Horse.idle eases lookPitch up to 1.5. Fold
+    // the neck at its root, open the poll and crop close to the ground.
+    const graze = this.legacy ? 0 : idle * smooth(0.12, 1.5, lp) * (1 - rear);
+    if (graze > 0) {
+      R[S.neck1 * 3] += graze * (0.68 + 0.024 * Math.sin(t * 2.7));
+      R[S.neck2 * 3] += graze * 0.07;
+      R[S.head * 3] -= graze * 1.39;
+      // Let the shoulder slide down over the leading foreleg. The neck
+      // stretches along its own axis, keeping the lips clear of the toe.
+      O[S.neck1 * 3 + 2] += 0.08 * graze;
+      O[S.neck1 * 3 + 1] -= 0.055 * graze;
+      O[S.neck2 * 3 + 2] += 0.10 * graze;
+      O[S.head * 3 + 2] += 0.062 * graze;
+      R[S.jaw * 3] += graze * (0.06 + 0.045 * Math.sin(t * 9));
+      O[S.chest * 3 + 1] -= 0.05 * graze;
+    }
+    if (!this.legacy) {
+      O[S.neck2*3+2] = .046*mg + .23*reachOut;
+      R[S.head*3] -= .105*mg + .48*reachOut;
+    }
     this.reinGive = THREE.MathUtils.clamp(R[S.neck1 * 3]! * 0.18 - bk * 0.12, -0.1, 0.12);
 
     // ---- ears: forward when something has her eye, flat back at a run or in a temper, and never still for long
@@ -1276,7 +1322,17 @@ export class Steed extends Base {
       R[b * 3] = lerp(0.12 + this.alert * 0.22, -0.95, flat) + this.ear[i]! * 0.5 * (1 - flat);
       R[b * 3 + 1] = side * (this.ear[i]! * -1.1 * (1 - flat) + shake * 0.2);
       R[b * 3 + 2] = side * (-0.1 - flat * 0.25) + shake * 0.3;
+      if (!this.legacy) {
+        const a = this.earTarget;
+        const follow = side * a > 0 ? 1 : 0.18;
+        const goal = this.attention * a * follow * (1 - flat * 0.72);
+        this.listening[i] += (goal - this.listening[i]) * (1 - Math.exp(-dt * 12));
+        R[b * 3 + 1] += this.listening[i];
+        R[b * 3 + 2] -= 0.16 * this.listening[i];
+        R[b * 3] -= Math.abs(this.listening[i]) * 0.14;
+      }
     }
+    this.attention *= Math.exp(-dt * 2.4);
 
     // ---- the legs: each hoof on its own beat, on the ground while its cycle is under the duty
     const thb = R[S.body * 3]!;
@@ -1290,6 +1346,7 @@ export class Steed extends Base {
     const liftH = (mw * 0.07 + mt * 0.15 + mc * 0.2 + mg * 0.26) * moving;
     const half = g.duty * g.stride * 0.5;
     const plant = smooth(0.02, 0.25, sp);
+    this.contacts = 0;
     for (let i = 0; i < 4; i++) {
       const fore = i < 2;
       const left = i % 2 === 0;
@@ -1300,19 +1357,35 @@ export class Steed extends Base {
       const ci = st.cycle(i);
       let tz = fet[2] + (fore ? -0.012 * mw - 0.06 * (1 - mw) : 0.02 + 0.1 * run) * moving;
       let ty: number = fet[1];
+      if (fore) {
+        tz += (left ? 0.16 : -0.10) * graze;
+        ty += Math.sin(graze * Math.PI) * 0.05;
+      }
       let curl = 0;
       if (ci < g.duty) {
         const k = ci / g.duty;
         tz += A * (1 - 2 * k);
-        ty -= 0.012 * Math.sin(Math.PI * k) * moving;
-        curl = smooth(0.78, 1, k) * 0.45 * moving;
+        if (this.legacy) {
+          ty -= 0.012 * Math.sin(Math.PI * k) * moving;
+          curl = smooth(0.78, 1, k) * 0.45 * moving;
+        }
       } else {
         const k = (ci - g.duty) / (1 - g.duty);
         tz += -A + 2 * A * (k * k * (3 - 2 * k));
         const up = Math.sin(Math.PI * Math.pow(k, 0.8));
         ty += (fore ? liftF : liftH) * up;
         curl = (fore ? 1.0 : 0.7) * up * moving + 0.45 * moving * (1 - smooth(0, 0.2, k));
+        if (!this.legacy) {
+          // Break over the toe AFTER release, fold early and reach out
+          // before touchdown. The hind limbs gather under the barrel.
+          const sweep = Math.sin(TAU * k);
+          tz -= sweep * (fore ? .09 + .145 * run : .055 + .105 * run) * moving;
+          curl = (fore ? .96 : .68) * up * moving * (1 - smooth(.58,.94,k));
+          ty += .04 * run * Math.sin(Math.PI*k);
+        }
       }
+      this.targetZ[i] = tz;
+      if (grounded && ci < g.duty && rear < .01 && bk < .01 && air < .01 && sp >= .25) this.contacts |= 1 << i;
       if (!fore && rest > 0.001 && (left ? 1 : -1) === restSide) {
         // the resting leg: hock bent, the toe tipped on the ground
         ty += 0.045 * rest;
@@ -1391,8 +1464,8 @@ export class Steed extends Base {
     for (let i = 0; i < 2; i++) {
       const b = i === 0 ? S.mane1 : S.mane2;
       const fl = (Math.sin(t * (8.7 + i * 2.3) + i * 1.9) * 0.6 + Math.sin(t * 14.1 + i)) * 0.018 * fly;
-      const back = this.maneB[i]!.step(-0.27 * fly - 0.1 * rear + bk * 0.12, dt);
-      const up = this.maneU[i]!.step(0.23 * smooth(3.5, 13, sp) + fl - bobVel * 0.035 + 0.02 * Math.sin(t * 0.8 + i) * idle, dt);
+      const back = this.maneB[i]!.step((this.legacy ? -0.27 : -0.14) * fly - 0.1 * rear + bk * 0.12, dt);
+      const up = this.maneU[i]!.step((this.legacy ? 0.23 : 0.093) * smooth(3.5, 13, sp) + fl - bobVel * 0.035 + 0.02 * Math.sin(t * 0.8 + i) * idle, dt);
       const side = this.maneS[i]!.step(-this.turn * 0.05 * (0.3 + fly) + 0.07 * fly + shake * 0.03, dt);
       O[b * 3] = side;
       O[b * 3 + 1] = Math.max(-0.03, up);
@@ -1405,8 +1478,8 @@ export class Steed extends Base {
       this.swishT = 2.5 + ((this.t * 9 + this.seed * 2) % 5);
       this.swish = (Math.floor(this.t * 5) % 2 ? 1 : -1) * 0.9;
     }
-    this.swish *= Math.exp(-dt * 3.2);
-    const stream = 1.3 * smooth(2, 12, sp) + rear * 0.5 + bk * 0.5 + air * 0.3;
+    this.swish *= Math.exp(-dt * (this.legacy ? 3.2 : 2.3));
+    const stream = (this.legacy ? 1.3 : .91) * smooth(2, 12, sp) + rear * 0.5 + bk * 0.5 + air * 0.3;
     const sk = Math.min(1, stream);
     const whip = Math.sin(t * (2.2 + fly * 9)) * (0.05 + fly * 0.09);
     const inside = THREE.MathUtils.clamp(this.turn * 0.22, -0.6, 0.6);
@@ -1417,6 +1490,9 @@ export class Steed extends Base {
       const px = this.tailP[i]!.step(stream * share[i]! + (i === 0 ? 0.06 : 0) - bobVel * 0.05 * (i + 1), dt);
       const lat = this.tailS[i]!.step(inside * (0.5 + i * 0.3) + this.swish * idle * (0.3 + i * 0.35) + whip * (i + 1) * 0.5 + this.flinchX, dt);
       R[b * 3] = px + Math.sin(t * (5 + fly * 6) - i * 1.3) * 0.05 * fly;
+      if (!this.legacy) {
+        R[b*3] += fly * ((i===0 ? .11 : i===1 ? -.055 : -.27) + (.11+.04*i)*Math.sin(TAU*c-i*1.55));
+      }
       R[b * 3 + 1] = -lat * sk;
       R[b * 3 + 2] = lat * (1 - sk);
     }
@@ -1448,6 +1524,18 @@ export class Steed extends Base {
       R[S.neck2 * 3] = lerp(R[S.neck2 * 3]!, 0.2, k);
     }
     r.apply();
+    if (!this.legacy) {
+      if (grounded && rear < .01 && bk < .01 && air < .01 && sp >= .25) {
+        this.root.updateWorldMatrix(true, true);
+        for (let i = 0; i < 4; i++) {
+          const p = PASTERN[i];
+          this.plants[i].solve(this.root, r.bones[p - (i < 2 ? 2 : 3)], r.bones[p],
+            this.targetZ[i], i % 2 === 0, st.cycle(i), g.duty);
+        }
+      } else {
+        for (const plant of this.plants) plant.reset();
+      }
+    }
     // with nobody holding them the reins fall back on her neck (whoever has them calls reinTo after this)
     if (!this.reinHeld) this.reinW *= Math.exp(-dt * 9);
     this.reinHeld = false;
@@ -1456,5 +1544,23 @@ export class Steed extends Base {
       const rs = r.rest[S.rein]!;
       rein.position.set(lerp(rs.x, this.reinAt.x, this.reinW), lerp(rs.y, this.reinAt.y, this.reinW), lerp(rs.z, this.reinAt.z, this.reinW));
     }
+    if (!this.legacy && this.spec.tack) this.drapeReins();
+  }
+
+  /** Keep slack below the midpoint of bit and hand. As she reaches forward
+   * the span increases and the two reins pull straight. */
+  private drapeReins(): void {
+    const {bones,rest}=this.rig;
+    const head=bones[S.head];
+    head.updateWorldMatrix(true,false);
+    _m4.copy(bones[S.body].matrixWorld).invert();
+    const bit = _v3.set(0,-.375,.24).applyMatrix4(head.matrixWorld).applyMatrix4(_m4);
+    const hand=bones[S.rein].position;
+    const slack = .035 + .25*(1-smooth(.89,1.26,bit.distanceTo(hand)));
+    const mid=bones[S.bight].position;
+    mid.copy(bit).lerp(hand,.5);
+    mid.y -= slack;
+    mid.x *= .65;
+    mid.z = lerp(mid.z,rest[S.bight].z,.1);
   }
 }

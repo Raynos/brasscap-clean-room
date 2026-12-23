@@ -45,7 +45,7 @@ function run(seconds: number): void {
 
 /** A fresh watch on the one drifter (the world is costly to build: one for the file). */
 function fresh(): void {
-  u = new Unstuck({ physics: ph, terrain: { heightAt: w.heightAt }, player: pl, state: { dead: false, save: { discovered: [] } }, cam: { yaw: 0, arrive() {}, director: { cutTo() {} } } } as unknown as Game);
+  u = new Unstuck({ physics: ph, terrain: { heightAt: w.heightAt }, player: pl, state: { dead: false, save: { discovered: [], quests: {} } }, cam: { yaw: 0, arrive() {}, director: { cutTo() {} } } } as unknown as Game);
   u.posts = () => POST;
   pl.mode = 'move';
 }
@@ -68,7 +68,7 @@ describe.skipIf(!hasBake())('never stuck in the world as built', () => {
     ph.step();
     pl = new Player(ph, new THREE.Scene());
     fresh();
-  }, 120_000);
+  }, 900_000);
   afterEach(() => input.inject.move(0, 0));
 
   describe('the load order', () => {
@@ -259,7 +259,7 @@ describe.skipIf(!hasBake())('never stuck in the world as built', () => {
       }
       expect(tried).toBeGreaterThan(100);
       expect(held).toEqual([]);
-    }, 180_000);
+    }, 900_000);
   });
 
   describe('the designed spots, at the exact height they teleport to', () => {

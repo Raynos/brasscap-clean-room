@@ -3,14 +3,18 @@
 // vegetation and clutter are instanced per cell so they can sway and cull.
 import * as THREE from 'three';
 import { MeshBuilder } from '../chars/build';
+import { Retire } from './retire';
 import { GROUPS_LENS, GROUPS_RAIL, GROUPS_WORLD, type Physics } from '../physics/physics';
 import { makeLit } from '../render/lit';
-import { castsFarOnly, castsStatic } from '../render/shadows';
+import { castsDynamic, castsFarOnly, castsStatic } from '../render/shadows';
 import { Blocks, piece, type BoxBand, type Piece } from './blocks';
 import { bySize } from './small';
 import { cellKey, inRock, mesaHidden, MESA_TOP, rockSeen } from './cull-logic';
 import { RAILS } from './rails-data';
 import { guardBox } from './rails-logic';
+import { PackField } from './props/field';
+import { PIECES, shapeOf } from './props/packs';
+import type { Board } from './props/prints';
 
 export const CELL = 50;
 
@@ -62,7 +66,14 @@ interface ScatterKind {
   /** Modelled into the cells as content not drawn past `maxDist` (see `bakeStill`), and its name in `?cost` then. */
   far?: boolean;
   source?: string;
+  /** A made kind's shapes, nearest first, how far the first two reach, and the box of them all. */
+  levels?: THREE.BufferGeometry[];
+  reach: readonly [number, number];
+  box?: THREE.Box3;
 }
+
+/** Which of a made kind's shapes to draw `dist` metres off, on a tier whose levels reach `q` times the phone's. */
+const levelAt = (k: ScatterKind, dist: number, q: number): THREE.BufferGeometry => k.levels![Math.min(k.levels!.length - 1, dist < k.reach[0] * q ? 0 : dist < k.reach[1] * q ? 1 : 2)]!;
 
 /** How a painted board is lettered. */
 export interface SignStyle {
@@ -72,11 +83,8 @@ export interface SignStyle {
   sub?: string;
 }
 
-/** The sign atlas: 512 x 128 cells, four across, up to 4096 px tall. */
-const SIGN_COLS = 4;
-const SIGN_MAX_ROWS = 32;
-
 export class Dresser {
+  readonly retire = new Retire();
   readonly group = new THREE.Group();
   private cells = new Map<string, MeshBuilder>();
   /** What of each cell is not drawn far (see `far`): by cell, by distance, its triangles' indices. */
@@ -97,6 +105,8 @@ export class Dresser {
   readonly fires: THREE.Vector3[] = [];
   /** Pieces that move after the build (water that drains, what floats on it), by name; filled by `finish`. */
   readonly movers = new Map<string, THREE.Mesh>();
+  /** The loose things made in art/: all of them one draw, wherever they stand (props/field.ts). */
+  readonly packs = new PackField(this);
   private moving = new Map<string, MeshBuilder>();
 
   constructor(
@@ -119,6 +129,7 @@ export class Dresser {
     const key = cellKey(x, z, this.rockAt(x, gy, z, top), CELL, gy);
     let m = this.cells.get(key);
     if (!m) this.cells.set(key, (m = new MeshBuilder()));
+    m.field = this.packs;
     m.push().translate(x, gy, z).rotate(0, yaw, 0);
     if (scale !== 1) m.scale(scale);
     return m;
@@ -133,6 +144,20 @@ export class Dresser {
     if (!m) this.moving.set(name, (m = new MeshBuilder()));
     return m;
   }
+
+  /**
+   * The inside of a building at a spot, as one mesh of its own, drawn (and casting) only while the
+   * camera is within `sight` metres of its bounds: nobody reads a shop's shelves from down the
+   * street, and in the cells one room near enough to see would bring in every other in its cell.
+   */
+  room(name: string, sight: number, x: number, z: number, yaw: number, y: number, fn: (m: MeshBuilder) => void): void {
+    const m = new MeshBuilder();
+    m.push().translate(x, y, z).rotate(0, yaw, 0);
+    fn(m);
+    m.pop();
+    this.inner.push({ name, m, sight });
+  }
+  private inner: { name: string; m: MeshBuilder; sight: number }[] = [];
 
   /**
    * A far level for what is modelled into the cells: everything `fn` models
@@ -255,8 +280,8 @@ export class Dresser {
   lens(name: string, x: number, y: number, z: number, yaw: number, scale: number, y0: number, y1: number, k = 1): void {
     const kind = this.kinds.get(name);
     if (!kind) return;
-    if (!kind.geo.boundingBox) kind.geo.computeBoundingBox();
-    const b = kind.geo.boundingBox!;
+    if (!kind.box && !kind.geo.boundingBox) kind.geo.computeBoundingBox();
+    const b = kind.box ?? kind.geo.boundingBox!;
     const ox = ((b.min.x + b.max.x) / 2) * scale;
     const oz = ((b.min.z + b.max.z) / 2) * scale;
     const s = Math.sin(yaw);
@@ -282,12 +307,29 @@ export class Dresser {
    * A still one (no sway, casting, no distance) is modelled into the cells
    * instead; with `far`, a still one with a distance is too, as content not
    * drawn past it, named `source` in `?cost` (see `bakeStill`).
+   *
+   * `made` names a piece of the packs (props/packs.ts) to draw in place of what `build` models, where
+   * the packs are here. `reach` is how far its first and its second level go, metres on the phone: a
+   * cell is drawn at the level its nearest point calls for, and so is a far block, and the shadow is
+   * cast by the shape drawn. `build` is run all the same: the kinds are modelled off one stream of chance.
    */
-  kind(name: string, build: (m: MeshBuilder) => void, sway: 'leaf' | 'grass' | 'stiff' | 'none' = 'none', shadow = true, maxDist = 1e9, cell = CELL, o: { far?: boolean; source?: string } = {}): void {
+  kind(name: string, build: (m: MeshBuilder) => void, sway: 'leaf' | 'grass' | 'stiff' | 'none' = 'none', shadow = true, maxDist = 1e9, cell = CELL, o: { far?: boolean; source?: string; made?: string; reach?: readonly [number, number] } = {}): void {
     const m = new MeshBuilder();
     build(m);
     const mat = sway === 'leaf' ? this.leafMat : sway === 'grass' ? this.grassMat : sway === 'stiff' ? this.stiffMat : this.propMat;
-    this.kinds.set(name, { geo: m.geometry(), mat, shadow, maxDist, cell, cells: new Map(), far: o.far, source: o.source });
+    const k: ScatterKind = { geo: m.geometry(), mat, shadow, maxDist, cell, cells: new Map(), far: o.far, source: o.source, reach: o.reach ?? [8, 30] };
+    if (o.made) {
+      const def = PIECES.get(o.made)!;
+      // (known without the shapes, so a test keeps the camera out of the same crown the game draws)
+      k.box = new THREE.Box3(new THREE.Vector3().fromArray(def.lo), new THREE.Vector3().fromArray(def.hi));
+      const levels = def.levels.map((_, l) => shapeOf(o.made!, l));
+      if (levels[0]) {
+        k.levels = levels as THREE.BufferGeometry[];
+        k.geo = levels[0];
+        for (const g of k.levels) g.userData.near = k.geo; // (game/lens.ts knows a plant by its near shape)
+      }
+    }
+    this.kinds.set(name, k);
   }
 
   /**
@@ -309,111 +351,17 @@ export class Dresser {
   }
 
   // ------------------------------------------------------------ painted signs
-  private signCanvas: HTMLCanvasElement | null = null;
-  /** One atlas cell per distinct board (same words, same paint): boards that match share a cell. */
-  private signCells: { text: string; style: SignStyle }[] = [];
-  private signCellOf = new Map<string, number>();
-  private signPos: number[] = [];
-  /** The atlas cell of each board, in the order built. */
-  private signCell: number[] = [];
-
   /**
    * A painted board facing local +z, centred at (cx, cy, cz) in the frame the
-   * builder `m` is currently in. Text is lettered into a shared atlas.
+   * builder `m` is currently in. All lettering is on one page (props/prints.ts).
    */
   sign(m: MeshBuilder, text: string, cx: number, cy: number, cz: number, w: number, h: number, style: SignStyle = {}): void {
-    const key = `${text}|${style.bg ?? ''}|${style.ink ?? ''}|${style.border ?? ''}|${style.sub ?? ''}`;
-    let cell = this.signCellOf.get(key);
-    if (cell === undefined) {
-      if (this.signCells.length >= SIGN_COLS * SIGN_MAX_ROWS) return;
-      cell = this.signCells.length;
-      this.signCells.push({ text, style });
-      this.signCellOf.set(key, cell);
-    }
-    const a = m.xf(cx - w / 2, cy - h / 2, cz);
-    const b = m.xf(cx + w / 2, cy - h / 2, cz);
-    const c = m.xf(cx + w / 2, cy + h / 2, cz);
-    const e = m.xf(cx - w / 2, cy + h / 2, cz);
-    this.signPos.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z, a.x, a.y, a.z, c.x, c.y, c.z, e.x, e.y, e.z);
-    this.signCell.push(cell);
+    this.packs.prints.board(m, text, cx, cy, cz, w, h, style);
   }
 
-  /** Letter every distinct board into the atlas, sized to what was asked for. */
-  private paintSigns(): number[] {
-    const COLS = SIGN_COLS;
-    const ROWS = Math.ceil(this.signCells.length / COLS);
-    const CW = 512;
-    const CH = 128;
-    this.signCanvas = document.createElement('canvas');
-    this.signCanvas.width = COLS * CW;
-    this.signCanvas.height = ROWS * CH;
-    const ctx = this.signCanvas.getContext('2d')!;
-    this.signCells.forEach(({ text, style }, i) => {
-      const ox = (i % COLS) * CW;
-      const oy = Math.floor(i / COLS) * CH;
-      // board
-      ctx.fillStyle = style.bg ?? '#6b4a2c';
-      ctx.fillRect(ox, oy, CW, CH);
-      for (let k = 0; k < 90; k++) {
-        ctx.fillStyle = `rgba(${k % 2 ? 0 : 255},${k % 2 ? 0 : 240},${k % 2 ? 0 : 200},${0.03 + 0.05 * Math.random()})`;
-        // the grain stays on its own board
-        const gw = 20 + Math.random() * 120;
-        const gx = Math.random() * (CW - gw);
-        ctx.fillRect(ox + gx, oy + Math.random() * (CH - 3), gw, 1 + Math.random() * 2);
-      }
-      ctx.strokeStyle = style.border ?? '#e9d3a0';
-      ctx.lineWidth = 5;
-      ctx.strokeRect(ox + 9, oy + 9, CW - 18, CH - 18);
-      // lettering
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      const label = text.toUpperCase();
-      let size = style.sub ? 58 : 74;
-      const font = (px: number) => `700 ${px}px Copperplate, "Copperplate Gothic Bold", Rockwell, Georgia, serif`;
-      ctx.font = font(size);
-      while (ctx.measureText(label).width > CW - 56 && size > 20) ctx.font = font((size -= 3));
-      const ty = oy + (style.sub ? CH * 0.42 : CH * 0.54);
-      ctx.fillStyle = 'rgba(0,0,0,0.55)';
-      ctx.fillText(label, ox + CW / 2 + 3, ty + 4);
-      ctx.fillStyle = style.ink ?? '#f3e2b5';
-      ctx.fillText(label, ox + CW / 2, ty);
-      if (style.sub) {
-        ctx.font = font(24);
-        ctx.fillStyle = style.border ?? '#e9d3a0';
-        ctx.fillText(style.sub.toUpperCase(), ox + CW / 2, oy + CH * 0.8);
-      }
-    });
-    const uv: number[] = [];
-    for (const i of this.signCell) {
-      const u0 = (i % COLS) / COLS;
-      const u1 = u0 + 1 / COLS;
-      const v0 = Math.floor(i / COLS) / ROWS;
-      const v1 = v0 + 1 / ROWS;
-      uv.push(u0, v1, u1, v1, u1, v0, u0, v1, u1, v0, u0, v0);
-    }
-    return uv;
-  }
-
-  private buildSigns(): void {
-    if (!this.signCells.length) return;
-    const signUv = this.paintSigns();
-    if (!this.signCanvas) return;
-    const tex = new THREE.CanvasTexture(this.signCanvas);
-    tex.flipY = false;
-    tex.colorSpace = THREE.NoColorSpace;
-    tex.anisotropy = 4;
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.signPos), 3));
-    geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(signUv), 2));
-    const col = new Float32Array((this.signPos.length / 3) * 4);
-    for (let i = 0; i < col.length; i += 4) {
-      col[i] = col[i + 1] = col[i + 2] = 0.8;
-      col[i + 3] = 0;
-    }
-    geo.setAttribute('color', new THREE.BufferAttribute(col, 4));
-    const mesh = new THREE.Mesh(geo, makeLit({ map: tex, side: THREE.DoubleSide }));
-    mesh.frustumCulled = false;
-    this.group.add(mesh);
+  /** Every distinct board in the zone, for a check that its words fit it (signs.world.test.ts). */
+  get boards(): readonly Board[] {
+    return this.packs.prints.boards;
   }
 
   /**
@@ -510,6 +458,7 @@ export class Dresser {
       sphere.radius = Math.sqrt(sphere.radius);
       const reach = { base, bands, box, sphere };
       const mesh = new THREE.Mesh(m.geometry(), this.propMat);
+      this.retire.bind(m, mesh);
       const rock = key.endsWith(',r');
       const source = key.includes('|') ? key.slice(0, key.indexOf('|')) : null;
       mesh.userData.cost = source ?? 'props';
@@ -535,6 +484,15 @@ export class Dresser {
       tris += m.idx.length / 3;
     }
     this.moving.clear();
+    for (const { name, m, sight } of this.inner.splice(0)) {
+      const mesh = new THREE.Mesh(m.geometry(), this.propMat);
+      mesh.name = name;
+      mesh.userData.cost = 'rooms';
+      castsDynamic(mesh);
+      this.watch(mesh, null, mesh.geometry.boundingSphere!, mesh.geometry.boundingBox!, sight, false);
+      this.group.add(mesh);
+      tris += m.idx.length / 3;
+    }
     for (const [name, k] of this.kinds) {
       for (const [key, cell] of k.cells) {
         const n = cell.m.length / 16;
@@ -551,6 +509,7 @@ export class Dresser {
         const p = rock ? null : piece(im, im.boundingBox!);
         if (p) blocks.add(`kind:${name}`, p);
         this.watch(im, p, im.boundingSphere!, im.boundingBox!, k.maxDist < 1e8 ? k.maxDist : Infinity, rock);
+        if (k.levels) this.stepped.push({ o: im, box: im.boundingBox!, k });
         this.group.add(im);
         tris += (k.geo.index!.count / 3) * n;
       }
@@ -567,16 +526,23 @@ export class Dresser {
     )) {
       const geo = (whole as THREE.Mesh).geometry;
       whole.userData.cost = whole.userData.source ?? 'props';
-      for (const [name, k] of this.kinds) if (k.geo === geo) whole.userData.cost = `kind:${name}`;
+      for (const [name, k] of this.kinds) {
+        if (k.geo !== geo) continue;
+        whole.userData.cost = `kind:${name}`;
+        // (a block is drawn whole only when the nearest edge of it is this far off)
+        if (k.levels) (whole as THREE.Mesh).geometry = levelAt(k, whole.userData.block as number, this.packs.reach);
+      }
       this.group.add(whole);
     }
-    this.buildSigns();
+    this.group.add(this.packs.build());
     this.tris = tris;
     return this.group;
   }
   tris = 0;
   count = 0;
   private watched: Watched[] = [];
+  /** The cells of the made kinds, whose shape goes by how near they are. */
+  private stepped: { o: THREE.InstancedMesh; box: THREE.Box3; k: ScatterKind }[] = [];
   /** The far blocks of the cells and the scatter (blocks.ts). */
   readonly blocks = new Blocks();
 
@@ -608,6 +574,11 @@ export class Dresser {
         f.p.sees = sees;
       } else f.o.visible = want;
     }
+    for (const { o, box, k } of this.stepped) {
+      const g = levelAt(k, box.distanceToPoint(cam), this.packs.reach);
+      if (o.geometry !== g) o.geometry = g;
+    }
+    this.packs.update(cam, sky);
     // then each block is shown whole or by its pieces, as they want
     this.blocks.update(cam);
   }

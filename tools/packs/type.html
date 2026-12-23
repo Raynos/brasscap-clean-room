@@ -1,0 +1,9 @@
+<!doctype html><meta charset=utf8><body style="margin:0;background:#d8c9a4"><canvas id=c width=1500 height=1100></canvas>
+<script type=module>
+import { set } from '/src/world/props/letters.ts';
+const x = document.getElementById('c').getContext('2d');
+const rows = ['ABCDEFGHIJKLM', 'NOPQRSTUVWXYZ', '0123456789&$¢.,’-—·:!?%★☞'];
+let y = 20;
+for (const face of ['slab', 'tuscan', 'gothic', 'stencil']) for (const r of rows) { set(x, r, { x: 20, y, h: 62, max: 1460, face, ink: '#2a1a10', align: 'left' }); y += 88; }
+document.title = 'ok';
+</script>

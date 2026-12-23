@@ -65,6 +65,11 @@ export class StoryPage {
     if (on) this.el.skip.querySelector('span')!.textContent = input.device === 'touch' ? 'Hold to skip' : 'Hold Space to skip';
   }
 
+  /** A free scene has the lens: the HUD is out of the picture, but every button still answers. */
+  soft(on: boolean): void {
+    this.hud.classList.toggle('story-soft', on);
+  }
+
   /** Something is up over the scene (the pause menu): its keys are not ours, and none is held through it. */
   set away(on: boolean) {
     if (on && !this.isAway) {
@@ -117,6 +122,12 @@ export class StoryPage {
     this.el.hint.classList.add('on');
     this.hintLeft = secs;
     this.clearOf();
+  }
+
+  /** Whatever was being said to the player before a scene began is gone when it does. */
+  hush(): void {
+    this.el.hint.classList.remove('on');
+    this.hintLeft = 0;
   }
 
   /**
@@ -202,7 +213,7 @@ export class StoryPage {
   ledger(name: string): void {
     const i = ROSTER.findIndex((r) => r.lamp === 212);
     const rows = ROSTER.slice(i - 3, i + 3);
-    const p = this.sheet('<h3>Received at the Mission, for J. T. Crowe</h3><table><tbody></tbody></table><div class="sold"><span>Sold by</span><em></em></div>');
+    const p = this.sheet('<h3>Received at the Mission for C. Crowe</h3><table><tbody></tbody></table>');
     const body = p.querySelector('tbody')!;
     for (const r of rows) {
       const tr = document.createElement('tr');
@@ -214,8 +225,14 @@ export class StoryPage {
         tr.append(td);
       }
       body.append(tr);
+      if (r.lamp !== 212) continue;
+      // under his name and no other: this is who sold Sam, not who sold them all
+      const by = document.createElement('tr');
+      by.className = 'sam sold';
+      by.innerHTML = '<td colspan="3"><span>Sold by</span> <em></em></td>';
+      by.querySelector('em')!.textContent = name;
+      body.append(by);
     }
-    p.querySelector('em')!.textContent = name;
     setTimeout(() => p.querySelector('.sold')?.classList.add('on'), 3200);
   }
 

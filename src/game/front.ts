@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { defaultStorage, readSave } from './rules/save';
 import { input } from '../input';
-import { showSiding } from '../story/siding';
+import { openTitle, type TitleAnswer } from '../title/title';
 import { bootState, frontNext, type FrontEvent, type FrontState } from './front-logic';
 import type { Game } from './game';
 
@@ -24,6 +24,11 @@ export interface TitleView {
 /** Where the front door is (for tests and bots). */
 export function frontState(): FrontState {
   return state;
+}
+
+/** Is a game being played on this page: not loading, not at the title? Only then may it write the save. */
+export function inPlay(): boolean {
+  return state === 'play' && card === null;
 }
 
 function move(game: Game, e: FrontEvent, hasSave: boolean): FrontState {
@@ -58,81 +63,44 @@ function titleDrift(): (real: number, cam: THREE.PerspectiveCamera) => THREE.Vec
   };
 }
 
-export function showTitle(game: Game, view: TitleView, onChoice: (c: 'continue' | 'new') => void): void {
+export function showTitle(game: Game, view: TitleView, onChoice: (a: TitleAnswer) => void): void {
   if (card) return;
   document.exitPointerLock?.();
-  const el = document.createElement('div');
-  el.className = 'boot front';
-  el.style.zIndex = '90';
-  el.innerHTML = `<h1>Brasscap<small>Mesa</small></h1>
-    <div style="display:flex;flex-direction:column;align-items:stretch;gap:12px;width:min(72vw,300px)">
-      <div class="msg" style="text-align:center;margin-bottom:6px"></div>
-      <button type="button" class="pb pri" data-front="continue">Continue</button>
-      <button type="button" class="pb" data-front="new">New game</button>
-    </div>`;
-  el.querySelector('.msg')!.textContent = view.msg;
-  const cont = el.querySelector<HTMLButtonElement>('[data-front="continue"]')!;
-  const fresh = el.querySelector<HTMLButtonElement>('[data-front="new"]')!;
-  if (!view.hasSave) {
-    cont.remove();
-    fresh.classList.add('pri');
-  }
-  card = el;
-  game.hud.root.append(el);
-  // the card is glass: behind it the town, from a camera that drifts slowly up Main Street
-  game.hud.root.classList.add('at-title');
+  const root = game.hud.root;
+  const title = openTitle({
+    root, ...view, touch: input.device === 'touch',
+    still: { p: import.meta.env.BASE_URL + 'loading-p.jpg', d: import.meta.env.BASE_URL + 'loading-d.jpg' },
+    onPage: page => title.live(page === 'title'),
+    onAnswer(a) {
+      title.close();
+      card = null;
+      root.classList.remove('at-title');
+      input.take('title', false);
+      game.titleCam = null;
+      onChoice(a);
+    },
+  });
+  card = title.el;
+  root.classList.add('at-title');
   input.take('title', true);
   game.titleCam = titleDrift();
-
-  const close = () => {
-    removeEventListener('keydown', key, true);
-    el.remove();
-    card = null;
-    game.hud.root.classList.remove('at-title');
-    input.take('title', false);
-    game.titleCam = null;
-  };
-  const go = (what: string | undefined) => {
-    if (what === 'continue' && view.hasSave) {
-      close();
-      onChoice('continue');
-    } else if (what === 'new') {
-      // with a save to lose: one tap to arm, a second to wipe; a stray tap must not lose it
-      if (view.hasSave && fresh.dataset.armed !== '1') {
-        fresh.dataset.armed = '1';
-        fresh.textContent = `${input.device === 'touch' ? 'Tap' : 'Click'} again: the old save is lost`;
-        fresh.classList.add('danger');
-        return;
-      }
-      close();
-      onChoice('new');
-    }
-  };
-  el.addEventListener('click', (e) => go((e.target as Element).closest<HTMLElement>('[data-front]')?.dataset.front));
-  // the game's own keys stay quiet under the card; Enter or Escape carries on
-  const key = (e: KeyboardEvent) => {
-    e.stopPropagation();
-    if (e.key === 'Enter' || e.key === 'Escape') {
-      e.preventDefault();
-      go(view.hasSave ? 'continue' : 'new');
-    }
-  };
-  addEventListener('keydown', key, true);
-  (view.hasSave ? cont : fresh).focus({ preventScroll: true });
+  title.live(true);
 }
 
-/** The title's choices: continue where the world stands, or wipe and ride in fresh. */
-function choose(game: Game, c: 'continue' | 'new', hasSave: boolean): void {
-  if (c === 'continue') {
+function choose(game: Game, a: TitleAnswer, hasSave: boolean): void {
+  if (game.rpg.reloadIfStale()) return;
+  if (a.what === 'continue') {
     move(game, 'continue', hasSave);
     return;
   }
-  // who is it? then a clean world, and the roof of the train (src/story/opening.ts)
-  showSiding(game, (id) => {
-    move(game, 'new', hasSave);
-    game.rpg.forgetSave();
-    location.replace(`${location.pathname}?ride&drifter=${id}${keep()}`);
-  });
+  // A running world needs a reset. At cold boot there is no world to tear down.
+  move(game, 'new', hasSave);
+  game.rpg.forgetSave();
+  location.replace(rideAddress(a.drifter));
+}
+
+export function rideAddress(id: number): string {
+  return `${location.pathname}?ride&drifter=${id}${keep()}`;
 }
 
 /** What the address keeps across the reload: a forced touch layout, and the opening's switch. */
@@ -142,18 +110,19 @@ function keep(): string {
 }
 
 /** Save, stop the world and show the front door ("Save & Quit to Title"). */
-export function quitToTitle(game: Game): void {
+export function quitToTitle(game: Game): string | void {
   if (card) return;
-  game.rpg.saveNow();
+  const warning = game.rpg.saveNow();
+  if (warning) return warning;
   game.rpg.panels.close();
   state = 'play';
   move(game, 'quit', true);
-  showTitle(game, { msg: 'Saved where you stood', hasSave: true }, (c) => choose(game, c, true));
+  showTitle(game, { msg: 'Progress saved', hasSave: true }, (c) => choose(game, c, true));
 }
 
 /** Once the game has loaded: the title, a new game's first minute, or straight to play. */
-export function openFrontDoor(game: Game): void {
-  state = bootState(location.search);
+export function openFrontDoor(game: Game, continuing = false): void {
+  state = continuing ? 'play' : bootState(location.search);
   if (state === 'play') return;
   if (state === 'ridein') {
     // (the address loses `ride`: a reload comes to the title. story.ts has the opening from here)

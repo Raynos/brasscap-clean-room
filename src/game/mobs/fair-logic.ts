@@ -23,9 +23,13 @@ export const NEW_LEVEL = 3;
 /** The wink on the weapon comes this long before the blow lands (the parry's cue). */
 export const GLINT = 0.5;
 
-/** Seconds from the start of an attack to its first harm. */
+/**
+ * Seconds from the start of an attack to the first moment it could do harm. A
+ * stoop and a gob of spit cross no ground at all to somebody close by, so
+ * their flight is not counted as warning (a bat overhead was on them in 0.03 s).
+ */
 export function warningOf(a: Attack): number {
-  return landsIn(a, 0);
+  return a.kind === 'swoop' || a.kind === 'spit' ? a.windup : landsIn(a, 0);
 }
 
 /** The same attack with its wind-up stretched so the warning is a full WARN. */
@@ -93,6 +97,51 @@ export class BlowClock {
 export const HAZARD_TICK = 1.0;
 
 // ------------------------------------------------------------------ where a wyrm comes up
+
+/**
+ * May this be begun from where the lens has it (its place in the picture, -1 .. 1
+ * across and up, z under 1 in front)? A dive is all the warning there is of a
+ * bird, and 8 in 11 began behind the drifter or over the top of the picture: it
+ * waits until it has wheeled round into it, clear of the bars along the top.
+ * Anyone else has only to be in front and between the sides (a big one close to
+ * goes out over the top); a mark painted on the ground is its own warning.
+ */
+export function inSight(a: Attack, at: { x: number; y: number; z: number }): boolean {
+  if (a.kind === 'erupt' || (a.kind === 'aoe' && a.at !== 'self')) return true;
+  const ahead = at.z < 1 && at.z > -1;
+  if (a.kind === 'swoop') return ahead && Math.abs(at.x) < 0.9 && at.y < 0.6 && at.y > -0.9;
+  return ahead && Math.abs(at.x) < 1;
+}
+
+/** Out of the picture a foe on the ground holds its blow this long, s: time to turn and look. Then it may (the arrow at the edge says who). */
+export const LOOK = 2.5;
+
+/** How long each foe has wanted to strike from where it could not be seen. */
+export class Unseen {
+  private readonly since = new Map<number, { from: number; last: number }>();
+
+  /** May foe `id` begin `a` now, seen or not? */
+  may(id: number, a: Attack, seen: boolean, now: number): boolean {
+    if (seen) {
+      this.since.delete(id);
+      return true;
+    }
+    if (a.kind === 'swoop') return false;
+    const w = this.since.get(id);
+    // (one that gave up asking for a while begins again)
+    if (!w || now - w.last > 1.5) {
+      this.since.set(id, { from: now, last: now });
+      return false;
+    }
+    w.last = now;
+    return now - w.from >= LOOK;
+  }
+
+  /** It has begun, or is gone. */
+  done(id: number): void {
+    this.since.delete(id);
+  }
+}
 
 /** Metres of clear ground round the place a wyrm surfaces. */
 export const CLEAR = 2;

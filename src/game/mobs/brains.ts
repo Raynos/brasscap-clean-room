@@ -4,6 +4,7 @@
 // telegraph: basic 0.45-0.8 s, heavy 0.9-1.3 s, so a phone player can read
 // and roll. brainFor(def) hands out a fresh brain per mob.
 import type { EnemyDef } from '../defs';
+import { BRASS } from '../queen-logic';
 import { HOLD_FAR, HOLD_NEAR } from './slots-logic';
 import type { Attack, Hazard, MobBrain, MobView } from './types';
 
@@ -387,7 +388,7 @@ function holdOff(m: MobView): void {
     m.facePlayer();
     return;
   }
-  if (d.rig === 'flyer') m.setAltitude(mem.alt || 7);
+  if (d.rig === 'flyer') m.setAltitude(Math.min(mem.alt || 7, FIGHT_ALT));
   if (d.brain === 'wyrm' && !m.burrowed) m.burrow(true);
   maybeFlip(m, 2.5, 5);
   const off = Math.abs(m.dist - mem.hr);
@@ -869,12 +870,18 @@ function wyrmOnFight(m: MobView): void {
 
 // ------------------------------------------------------------------ flyer
 
+/**
+ * A flyer in a fight comes down to where the camera has it in the picture: at
+ * the seven metres it wheels at, its swoop began over the top edge of a phone.
+ */
+const FIGHT_ALT = 3.4;
+
 const flyerFight: Fight = (m) => {
   const mem = m.mem;
   const bat = m.def.look === 'cave_bat';
   const sp = m.def.speed;
   mem.r ??= bat ? rand(m, 4, 6) : rand(m, 8, 10);
-  m.setAltitude(mem.alt || 7);
+  m.setAltitude(Math.min(mem.alt || 7, FIGHT_ALT));
   if (m.busy || m.staggered) return;
   if (bat && m.time >= (mem.jt ?? 0)) {
     // erratic: new jitter and sometimes a reversal every few tenths
@@ -1193,6 +1200,8 @@ const BORE_BITE: Attack = { kind: 'aoe', anim: 'bite', windup: 1.5, recover: 2.2
 const queenFight: Fight = (m) => {
   const mem = m.mem;
   mem.side ??= 1;
+  // brass rung on a car (game/queen-brass.ts): she goes for that and nobody else, and her teeth stay in it
+  const brass = mem.lure === 1 ? { x: mem.lureX ?? 0, y: mem.lureY ?? 0, z: mem.lureZ ?? 0 } : null;
   const ph = bossPhase(m, [0.66, 0.33], QUEEN_LINES, (m, p) => {
     if (p < 2) return;
     mem.off = 1;
@@ -1205,7 +1214,8 @@ const queenFight: Fight = (m) => {
     m.facePlayer();
     if (mem.near === 1 && m.burrowed) m.burrow(false);
     // (the next is a breath after she has drawn back, not on the heels of it)
-    if (mem.near === 1 && mem.off !== 1 && ready(m) && fire(m, BORE_BITE)) mem.cd = m.time + BORE_BITE.windup + BORE_BITE.recover + rand(m, 0.9, 1.7);
+    const bite: Attack = brass ? { ...BORE_BITE, at: brass, recover: BRASS.lodged } : BORE_BITE;
+    if (mem.near === 1 && mem.off !== 1 && ready(m) && fire(m, bite)) mem.cd = m.time + bite.windup + bite.recover + rand(m, 0.9, 1.7);
     return;
   }
   if (mem.off === 1) {
@@ -1214,6 +1224,14 @@ const queenFight: Fight = (m) => {
     mem.off = 2;
     mem.upAt = m.time + 4;
     mem.side = -mem.side;
+  }
+  // called from the other side of the train: under it, and up over there
+  if (brass && mem.off !== 2 && mem.blocked !== 1 && (mem.lureSide ?? 1) !== mem.side) {
+    if (!m.burrowed) m.burrow(true);
+    if (!m.burrowed) return;
+    mem.side = mem.lureSide ?? 1;
+    mem.off = 2;
+    mem.upAt = m.time + 1.5;
   }
   if (mem.off === 2 && m.time >= (mem.upAt ?? 0)) mem.off = 0;
   if (mem.off === 2 || mem.blocked === 1 || m.player.dead) {
@@ -1229,6 +1247,10 @@ const queenFight: Fight = (m) => {
   m.facePlayer();
   if (!ready(m)) return;
   const e = ph >= 3 ? 0.8 : 1;
+  if (brass) {
+    fire(m, { kind: 'aoe', anim: 'slam', windup: 1.45 * e, recover: BRASS.lodged, radius: 3.4, mult: 1.6, at: brass, knockback: 2.5, armored: true });
+    return;
+  }
   const a = choose(m, [
     // silver, lobbed onto the roofs
     { a: { kind: 'spit', windup: 1, recover: 0.8, speed: 20, radius: 1.5, mult: 0.7, count: 3 + ph, fan: 28 + 8 * ph, arc: true }, w: 3, max: 1e3 },
