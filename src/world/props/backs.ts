@@ -325,7 +325,11 @@ export function back(d: Dresser, b: BackOf, seed = 1): void {
   }
   if (kit.leanTo) {
     const [xc, lw] = kit.leanTo;
-    solid(fit(xc, lw / 2), 1.2, 1.15, lw / 2, 1.5, 1.15);
+    // its body to the low edge, and the roof up to the wall
+    const xm = fit(xc, lw / 2);
+    const ly = Math.min(0, lie(xc, 1.2));
+    solid(xm, 0.8 + ly, 1.15, lw / 2, 1.2, 1.15);
+    d.prism(x, z, yaw, gy + ly, [[-dep - 2.3, 1.9], [-dep, 1.9], [-dep, 2.91], [-dep - 2.3, 2.1]], -xm - lw / 2, -xm + lw / 2, true);
   }
   if (kit.woodpile !== undefined) solid(kit.woodpile, 0.4 + lie(kit.woodpile, 0.3), 0.3, 0.95, 0.45, 0.28);
   if (kit.crates !== undefined) {
@@ -339,7 +343,9 @@ export function back(d: Dresser, b: BackOf, seed = 1): void {
   }
   if (kit.privy) {
     const [px, out] = kit.privy;
-    solid(px, 1.05 + lie(px, out), out, 0.6, 1.2, 0.6);
+    solid(px, 0.88 + lie(px, out), out, 0.6, 1.03, 0.6);
+    // (the roof rises to the door's side, +x of this frame, which is -x of the building's)
+    d.prism(x, z, yaw, gy + lie(px, out), [[-px - 0.6, 1.8], [-px + 0.6, 1.8], [-px + 0.6, 1.98], [-px - 0.6, 2.32]], -dep - out - 0.6, -dep - out + 0.6);
   }
   if (flight) {
     // the flight is one ramp, the landing one floor; the rail on the open side stops a body walking off
