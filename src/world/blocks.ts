@@ -261,7 +261,8 @@ function banded(o: THREE.Object3D, reach: BoxReach, eye: THREE.Vector3): void {
       r = drawnRange(reach, base, (b) => b.box.distanceToPoint(eye) <= b.far && boxInView(_fr, b.box) > 0);
     }
     g.drawRange.start = start + r[0];
-    g.drawRange.count = r[1] - r[0];
+    // (nothing of it: less than none, for which three makes no draw at all; for none it asks the chip to draw nothing)
+    g.drawRange.count = r[1] > r[0] ? r[1] - r[0] : -1;
   };
 }
 
