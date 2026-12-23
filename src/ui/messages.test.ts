@@ -182,6 +182,16 @@ describe('one queue for what the HUD says', () => {
     expect(run(m, 6, { talk: false, fight: true })).toEqual([]);
   });
 
+  it('clears an active discovery and holds the next one until the fight ends', () => {
+    const m = new Messages();
+    m.toast({text:'Discovered: The Halt',kind:'info'});
+    m.tick(.05, calm);
+    expect(m.now?.kind).toBe('toast');
+    m.toast({text:'Discovered: The Draw',kind:'info'});
+    expect(run(m, 6, {...calm, fight:true})).toEqual([]);
+    expect(run(m, 4)).toEqual(['t:Discovered: The Draw']);
+  });
+
   it('lets a hint speak only into quiet, and gives way to what waits', () => {
     const m = new Messages();
     m.toast({ text: 'a', kind: 'info' });
