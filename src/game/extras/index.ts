@@ -15,6 +15,7 @@ import { Happenings, happeningDoneFlag } from './happenings';
 import { ExtrasHud } from './hud';
 import { Railway } from './railway';
 import { Payroll } from './payroll';
+import { Bugle } from './bugle';
 import { TownTalk } from './town-talk';
 import { formatScore, medalFor, type Medal } from './logic';
 
@@ -48,6 +49,7 @@ export class Extras implements System {
   private inkRequested = false;
   readonly railway: Railway;
   readonly payroll: Payroll;
+  readonly bugle: Bugle;
   readonly talk: TownTalk;
   readonly hud: ExtrasHud;
   readonly collect: Collect;
@@ -61,6 +63,7 @@ export class Extras implements System {
     this.railway = new Railway(g);
     this.hud = new ExtrasHud(g.hud.root);
     this.payroll = new Payroll(g, this.hud);
+    this.bugle = new Bugle(g);
     this.collect = new Collect(g);
     this.containers = new Containers(g);
     this.happenings = new Happenings(g, this.hud);
@@ -77,6 +80,7 @@ export class Extras implements System {
       void loadPortraits().then(ready => { if (ready) prints.reprint?.('wanted-'); });
     }
     this.railway.update(dt);
+    this.bugle.update(dt);
     this.payroll.update(dt);
     this.collect.update(dt);
     this.containers.update(dt);

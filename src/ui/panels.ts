@@ -8,6 +8,8 @@ import './signs.css';
 import './paper.css';
 import './talk.css';
 import './trade.css';
+import './bugle.css';
+import { BUGLE, cutUrl, issues } from '../game/extras/editions';
 import './timetable.css';
 import { dailyNotice } from './notices';
 import { PanelFocus } from './panel-focus';
@@ -484,6 +486,7 @@ export class Panels {
   private cTab: 'gear' | 'skills' | 'records' = 'gear';
   private selRec: RecordSection | null = null;
   private qTab: 'active' | 'available' | 'done' = 'active';
+  private edition = -1;
   private chatTab: ChatTab = 'talk';
   private chatRev = -1;
   private chatOn = false;
@@ -822,6 +825,10 @@ export class Panels {
   }
 
   private hideSheet(): void {
+    if (this.edition >= 0) {
+      this.body.replaceChildren();
+      this.edition = -1;
+    }
     this.mode = null;
     this.riderCanvas = undefined;
     this.root.classList.remove('open');
@@ -967,7 +974,12 @@ export class Panels {
         if (arg === this.mode) return;
         this.open(arg as PanelName);
         return;
+      case 'bugle':
+        if (this.mode !== 'quests') return;
+        this.openPaper(Number(arg));
+        return;
       case 'tab':
+        this.edition = -1;
         if (this.mode === 'quests') this.qTab = arg as typeof this.qTab;
         if (this.mode === 'shop') this.shop.tab = arg as typeof this.shop.tab;
         if (this.mode === 'character') this.cTab = arg as typeof this.cTab;
@@ -1364,6 +1376,19 @@ export class Panels {
         break;
       case 'quests': {
         title = 'Journal';
+        if (this.edition >= 0) {
+          title = 'Brasscap Bugle';
+          const archive = issues(st.save);
+          const at = archive.indexOf(this.edition);
+          const link = (n: number, label: string) => `<button type="button" data-act="bugle" data-arg="${archive[n] ?? -1}" ${archive[n] === undefined ? 'disabled' : ''}>${label}</button>`;
+          tabs = `<div class="seg">${link(at + 1, this.edition === 8 ? 'Back page' : 'Older')}<button type="button" data-act="tab" data-arg="${this.qTab}">Journal</button>${link(at - 1, this.edition === 7 ? 'Front page' : 'Newer')}</div>`;
+          const e = BUGLE[this.edition]!;
+          html = `<div class="pn-scroll bugle-scroll"><article class="bugle-page">
+            <h2>Brasscap Bugle</h2><header>No. ${this.edition + 1} · Brasscap Mesa · Five cents</header>
+            <h3>${e.headline}</h3><img src="${cutUrl(e)}" alt=""><div><p>${e.left}</p><p>${e.right}</p></div>
+            <footer>All that is fit and some that is not</footer></article></div>`;
+          break;
+        }
         const ql = this.deps.quests;
         const na = ql.list('active').length + ql.list('ready').length;
         const nv = ql.list('available').length;
@@ -1807,6 +1832,14 @@ export class Panels {
 
   // ------------------------------------------------------------------ quests
 
+  openPaper(index = issues(this.deps.state.save)[0]): void {
+    if (index === undefined || !issues(this.deps.state.save).includes(index)) return;
+    this.open('quests');
+    if (this.mode !== 'quests') return;
+    this.edition = index;
+    this.render(true);
+  }
+
   private questsHtml(): string {
     const ql = this.deps.quests;
     const st = this.deps.state;
@@ -1850,7 +1883,7 @@ export class Panels {
     }
     return this.split({
       cls: 'quests',
-      list: html,
+      list: (issues(st.save).length ? '<button type="button" class="qc bugle-link" data-act="bugle" data-arg="' + issues(st.save)[0] + '">Read the Brasscap Bugle</button>' : '') + html,
       detail: q ? this.questCard(q) : '',
       key: q?.id ?? '',
       foot,
