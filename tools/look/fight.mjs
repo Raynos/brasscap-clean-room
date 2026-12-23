@@ -16,7 +16,11 @@ const hero=(action,times)=>take('drifter',action,times);
 const pet=['drifter','amos','larkin'].map(id=>take(id,'pet',[0,.31,.65,1.18,1.82,2.63,2.99,3.3]));
 const street=['townswoman_a','townsman_b','miner'].map(id=>take(id,'shots',[0,.15,.27,.54,.73,.98,1.33,1.79]));
 const duel=['elite_dandy_jim','amos','drifter'].map(id=>take(id,'duel',[0,.2,.48,1.2,2.39,2.62,3.06,3.76]));
+const leads=['drifter','amos','larkin'];
+const roof=leads.map(id=>take(id,'roof',[0,.65,.9,.95,1,1.067,1.167,1.35]));
+const recovery=leads.map(id=>take(id,'recovery',[0,.105,.22,.32,.42,.54,.67,.8]));
 const shots={
+  roof,profileRoof:roof,recovery,profileRecovery:recovery,
   pass:['old','brisk','heavy','regular','tired'].map((walk,i)=>take(
     ['townsman_a','townswoman_a','townsman_b','townswoman_b','miner'][i],walk,[0,.12,.24,.36,.48,.6,.72,.84])),
   saddle:['front','left','right'].map(side=>take('tin_rider',side,[0,.1,.15,.25,.39,.56,.75,1.25])),
@@ -52,7 +56,7 @@ const shots={
 function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildWeapon,fairAttack,reactionOf,Mob) {
   const T=A.THREE,g=A.g,p=g.player;
   const tick=g.cam.update.bind(g.cam);
-  let dog,alarm,draw,passing,rider;
+  let dog,alarm,draw,passing,rider,roofTick;
   let body,h,anim,clock,action,ground,gun,who,corpse,profile,baseline,release,ledge;
   g.cam.update=(dt,pl)=>{
     tick(dt,pl);
@@ -129,6 +133,28 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
       root.position.z-=anim.speed*1.5;
     }
     if(rider){body.setMove(6,0);body.aim(.9,0)}
+    if(act==='roof'){
+      const m=new build.MeshBuilder();
+      m.box(0,1.75,-2.45,4,3.5,4.8,0x814525);
+      m.box(0,3.55,-2.45,4.3,.10,4.9,0xb97941);
+      for(let i=0;i<12;i++)m.box(0,3.60,-.2-.4*i,4.32,.018,.37,0xbd8649);
+      ground=new T.Mesh(m.geometry(),lit.makeLit({rim:.12,grain:true}));
+      ground.position.copy(flat);
+      g.gfx.scene.add(ground);
+      anim.seed=0;
+      let k=0;
+      roofTick=at=>{
+        const arc=window.roofArc;
+        while(k<=arc.jump+Math.round(at*60)){
+          const f=arc.frames[k++];
+          h.root.position.set(flat.x,flat.y+f.y,flat.z+f.z);
+          anim.speed=f.speed;anim.vy=f.vy;anim.grounded=f.grounded;
+          if(f.impact)anim.land(f.impact);
+          anim.update(1/60);
+        }
+      };
+      roofTick(0);clock=0;return;
+    }
     const floor=['slope','step','edge'].includes(act);
     corpse=null;
     if(floor){
@@ -183,7 +209,7 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
       draw=new BodyDraw(h,anim);
       anim.play('lean',{exclusive:false});
     }
-    if(act==='rise')anim.play('death_back');
+    if(act==='rise'||act==='recovery')anim.play('death_back');
     if(act==='moving reload'||act==='retreat'){anim.speed=2;anim.moveAngle=act==='retreat'?Math.PI:0}
     if(act==='landing'){anim.grounded=false;anim.vy=-3}
     if(act==='holster')anim.aim=1;
@@ -207,7 +233,10 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
       }
       anim.play('roll');
     }
-    if(act==='rise')anim.play('rise_back',{speed:.95/.8});
+    if(act==='rise'||act==='recovery'){
+      if(act==='recovery'&&!baseline)anim.getUp();
+      else anim.play('rise_back',{speed:.95/.8});
+    }
     if(act==='last')anim.play('death_back');
     if(act==='fall')anim.play('death_fwd');
     if(rider){
@@ -233,6 +262,7 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
     }
   };
   window.frame=async t=>{
+    if(action==='roof'){roofTick(t);clock=t}
     while(clock<t-1e-6){
       const dt=Math.min(1/60,t-clock);
       clock+=dt;
@@ -310,6 +340,8 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
     if(profile){angle=-Math.PI/2;d=4.04;rise=.1}
     if(dog){angle=profile?-Math.PI/2:-1.06;up=.88;d=4.66;ahead=.46;rise=.48}
     if(ledge){angle=0;d=5.86;rise=.22}
+    if(action==='roof'){angle=profile?-Math.PI/2:2.65;d=profile?3.94:3.55;rise=.34;up=.93;ahead=.045}
+    if(action==='recovery'){angle=profile?Math.PI/2:.78;d=profile?5.03:4.2;rise=.69;up=.72;ahead=-.34}
     at.y+=up*s;at.z+=ahead*s;
     const from=at.clone().add(new T.Vector3(d*Math.sin(angle)*s,rise,d*Math.cos(angle)*s));
     g.cam.director.ask('study',{rank:'scene',from,subject:at,fov:53,fovTall:53,fixed:true,blend:0});
@@ -386,6 +418,12 @@ try {
       (await import('/src/game/mobs/mob.ts')).Mob);
   })()`,120000);
   const [take,...names]=process.argv.slice(2);
+  if(names.some(n=>/roof|all/i.test(n))){
+    await import('tsx/esm');
+    const {roofArc}=await import('./roof.ts');
+    const arc=await roofArc();
+    await P.eval(`window.roofArc=${JSON.stringify(arc)}; void 0`);
+  }
   if(take==='cost'){
     for(const [id,act] of [[crowe,'steam'],[gun,'reload'],['drifter','moving reload'],['townswoman_a','shots']]){
       console.log(await P.eval(`start('${id}','${act}',[0,1.4]);timePose()`,60000));

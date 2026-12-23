@@ -994,6 +994,25 @@
   box-shadow: inset 0 -2px 0 rgba(90, 58, 18, 0.55), 0 1px 3px rgba(0, 0, 0, 0.5);
   font-family: var(--f-body);
 }
+/* a desk whose mouse the browser has not given back: one quiet line, over the hotbar and under the prompt */
+.look-line {
+  position: absolute;
+  left: 50%;
+  bottom: 18%;
+  transform: translateX(-50%);
+  zoom: var(--k, 1);
+  white-space: nowrap;
+  font-family: var(--f-body);
+  font-size: 16px;
+  color: var(--cream);
+  text-shadow: 0 1px 2px rgba(20, 11, 8, 0.95), 0 0 8px rgba(20, 11, 8, 0.8);
+  pointer-events: none;
+  opacity: 0;
+}
+.look-line.on {
+  opacity: 0.88;
+  transition: opacity 0.25s;
+}
 .cross {
   position: absolute;
   left: 50%;
