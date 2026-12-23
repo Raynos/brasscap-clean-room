@@ -2,6 +2,7 @@ import { laySiding } from './railway-siding';
 import { MeshBuilder, shade } from '../../chars/build';
 import type { Dresser } from '../dress';
 import { trackFrame } from '../rail';
+import { UNDERHALT_Y } from '../mines';
 import { made } from './town';
 
 const iron = 0x373234, red = 0xb42e1c, brass = 0xc18742, wood = 0x804628;
@@ -142,22 +143,21 @@ export function stationEquipment(d: Dresser, s: number, side: -1 | 1) {
     haltFittings(d, s);
     laySiding(d);
   }
-  const stand = (build: (m: MeshBuilder) => void, x: number, z: number, yaw = 0, radius = 0, height = 0) => {
+  const stand = (build: (m: MeshBuilder) => void, x: number, z: number, yaw = 0, radius = 0, height = 0, floor?: number) => {
     const f = trackFrame(s + z);
+    const y = floor ?? f.y + 1.15;
     d.place(f.x, f.z, f.yaw, m => {
-      m.push().translate(side * x, 1.15, 0).rotate(0, yaw, 0);
+      m.push().translate(side * x, y - f.y, 0).rotate(0, yaw, 0);
       // (the cart and the mail are models; the plain shapes stand in when the pack does not come)
       const piece = build === cart ? 'baggage_cart' : build === mail ? 'mail_crane' : null;
       if (!piece || !made(m, piece, 0, 0, 0, 0)) d.far(88, () => build(m), 'railway equipment');
       m.pop();
     }, f.y);
-    if (build === cart) d.solid(f.x, f.z, f.yaw, f.y, side * x, 1.15 + 0.72, 0, 0.54, 0.72, 1.09);
-    if (radius) d.post(f.x + side * x * Math.cos(f.yaw), f.y + 1.15, f.z - side * x * Math.sin(f.yaw), radius, height);
+    if (build === cart) d.solid(f.x, f.z, f.yaw, y, side * x, 0.72, 0, 0.54, 0.72, 1.09);
+    if (radius) d.post(f.x + side * x * Math.cos(f.yaw), y, f.z - side * x * Math.sin(f.yaw), radius, height);
   };
   const length = side < 0 ? 4.4 : 3.75, half = side < 0 ? 3 : 1.5;
   for (let i = -half; i <= half; i++) stand(m => edge(m, length, side < 0), 1.88, i * length, side < 0 ? Math.PI : 0);
-  // The Halt takes water from the tank. Underhalt has a swivelling jib.
-  if (side > 0) stand(water, 3.96, -3.91, Math.PI / 2, 0.24, 3.48);
   if (side < 0) {
     // Beyond Sam and Sato, clear of the approach from the hitching rail.
     stand(signal, 4.05, 9.8, 0, 0.18, 4.16);
@@ -165,9 +165,13 @@ export function stationEquipment(d: Dresser, s: number, side: -1 | 1) {
     stand(cart, 4.04, 11.61);
     stand(points, 3.86, 13.66, 0, 0.24, 1.55);
   } else {
-    stand(signal, 4.21, 4.88, Math.PI, 0.18, 4.16);
-    stand(mail, 5.46, 3.47, Math.PI, 0.12, 2.7);
-    stand(points, 4.26, 2.32, 0, 0.24, 1.55);
-    stand(cart, 4.34, 0.57);
+    // Freight to the west, away from the stair landings and the people
+    // at the coach steps. The cave floor climbs at the end of the deck,
+    // so park the cart on the level ground beside the ore incline.
+    stand(signal, 3.6, -7, Math.PI, 0.18, 4.16);
+    stand(mail, 5.83, -3.4, -Math.PI / 2, 0.12, 2.7);
+    stand(points, 5.14, -7.21, 0, 0.24, 1.55);
+    stand(water, 4.06, -4.7, Math.PI / 2, 0.24, 3.48);
+    stand(cart, 11.9, -9.25, 0, 0, 0, UNDERHALT_Y);
   }
 }

@@ -352,16 +352,56 @@ reload there, or a trip there by the map, he never came. It was on main since
 the ninth. 5 cases tested, 209 story and quest tests passed; the whole suite was
 not run for it.
 
+**Eleventh merge** (23 December 2026): sixteen lanes, a new bake (05:23).
+
+- Fights: the bosses' new moves and lengths; Bess on her tender (205 s in one
+  bot run), Old Thunder one creature that slams, the Queen fought from the train
+  on the river. At most four foes at once on the first roads. Foes come out from
+  under a stair; a surfaced wyrm lies still. The siege of the Lazy K, and the
+  end of the chase.
+- Falls: nobody runs off a rim beside the ten travel posts any more (720 runs,
+  every fifth degree). One 8 m gap by Boot Hill let him over in that fan; it was
+  shut after it. A fall that would kill sets him back in from the edge, a
+  quarter of his health gone.
+- Places: Cistern, Underhalt, the Pump House, the Hanging Houses, Perdition, the
+  ranches, the mission's well-head and garth; the Halt's block signals; eight
+  rockfalls of real rubble; a plain rock wall has storeys and blocks.
+- Bake: loose rock in the air is dropped. One flake past the south rim still
+  hangs; its cause is found and mended for the twelfth (843c4c1b), because it
+  needs a new bake. World's test for hanging rock is not in the eleventh: it
+  went out with the first try at that flake, and is in the twelfth.
+- People: nineteen townsfolk at work, nobody's hand in a face, Jim's body,
+  Agnes, Wicks and the stranger. Old bodies still: the Deacon, Ma Hobb and
+  others; Heroes and People have them.
+- Camera: under a porch the lens stays under the roof; what he stands on is
+  never faded; hands and boots hold the moving ladder.
+- Scenes: seven filmed again (Deacon, Hobb, Bess, the knock, the scales, She
+  rises, She falls), the count of the dead, the lift. The hand's face was white
+  from the brakeman's lantern, not from the sun.
+- Voices: every line of the scenes, fetched before it is wanted; nothing lies
+  over a voice. Quests 5 to 13 have no voices in their talks yet.
+- Screens: the choice of drifter in three looks (cabinet cards by default,
+  `?title&cards=tintype|cameo`), the way to the lift. A newcomer (agents only)
+  was at the lift's lever after 3:28; it was 5:44.
+- Packs together 2.23 MB of the 3 MB allowed, every byte the same unpacked.
+- Whole suite, the long walks on the land included: 2,419 passed, 2 skipped,
+  none failed. Type check and build are clean. Two floors in the test of runs
+  were lowered on purpose (2,000 to 1,950 and 2,500 to 2,440 m): they counted
+  metres of people flying off a rim, and nobody does that now.
+- Start (Review; simulated, page and workers 4x slower, one core of this Mac
+  busy with music, middle of three): 8.4 s from the choice on a fast line, 8.9 s
+  from opening; 39.5 s from opening at 1.6 Mbit/s; 7.59 MB. The ninth's 7.5 s
+  was held differently: with the same hold the ninth, eleventh and twelfth come
+  to 7.5, 7.4 and 7.4 s, computed and not run again. No gain on a fast line.
+- Known: the Queen's spit and breath look poor, Old Thunder's trunk hides the
+  drifter in part of his slam, the plain by the west canyon lets one see through
+  it. All three are being mended for the twelfth.
+
 ## Open
 
 - On desktop the porch lamp burns out Amos's face in his last scene. Scenes.
-- Start, measured by the Judge on 973c8e84 on a quiet Mac (simulated, 4x, middle
-  of three): 4.7 s from the choice on a fast line, 7.5 s with worker threads
-  slowed too; 44 s from opening at 1.6 Mbit/s, tapped early or late. 9.11 MB in
-  45 files by then; the aim is under 4. Playable at 4.6 s, but black until 5.3
-  and fully lit at 6.5. Review.
-- A newcomer on the simulated phone did not find the lift in ten minutes
-  (`choices/screens3/first-ten.md`). Screens and Train.
+- Start: 7.59 MB before the first picture, the aim is under 4 (the twelfth has
+  6.16 so far). On a slow line that is 39.5 s from opening. Review.
 - Crowe fell in 33 s in one bot run; 2 to 3 minutes are wanted. Beasts.
 - The edge light whitens cloth and takes the sun indoors. World, with measured
   target colours.

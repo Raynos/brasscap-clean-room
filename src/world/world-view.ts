@@ -1,14 +1,28 @@
 // Renderer-side assembly shared by the worker and synchronous fallback paths.
-import type * as THREE from 'three';
+import * as THREE from 'three';
 import { lights } from '../render/lit';
 import { LonghornHerd } from '../chars/creaturesHerd';
-import { apronMesh } from './places/talus';
-import { SUMP_DRAIN_S, SUMP_DROP, SUMP_MOVERS } from './places/mines-north';
-import { lightRooms } from './places/rooms';
+import { castsStatic } from '../render/shadows';
+import { SUMP_DRAIN_S, SUMP_DROP, SUMP_MOVERS } from './place-data';
+import { lightRooms } from './room-view';
 import { buildRiver } from './water';
-import type { Dresser } from './dress';
+import type { Apron, Dresser } from './dress';
 import type { Railroad } from './rail';
 import type { Terrain } from './terrain';
+
+/** The drawn half of a bank. Apart from it, because the banks are laid by a worker with no renderer. */
+function apronMesh(a: Apron, material: THREE.Material): THREE.Mesh {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(a.pos, 3));
+  geo.setAttribute('att', new THREE.BufferAttribute(a.att, 4, true));
+  geo.setAttribute('sn', new THREE.BufferAttribute(a.sn, 4, true));
+  geo.setIndex(new THREE.BufferAttribute(a.index, 1));
+  geo.computeBoundingSphere();
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.userData.cost = 'terrain';
+  castsStatic(mesh, geo.boundingSphere!);
+  return mesh;
+}
 
 export interface World {
   dresser: Dresser;

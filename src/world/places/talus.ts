@@ -1,31 +1,16 @@
 // A sloping bed of gravel, from the fracture in the cliff to the level wash.
 // Each cross-section runs down the fall line. Both the collision skin and the
 // resting angles of the loose stones come from the same triangles as the dirt.
-import { BufferAttribute, BufferGeometry, Matrix4, Mesh, Vector3, type Material } from 'three';
-import { castsStatic } from '../../render/shadows';
+import { Matrix4, Vector3 } from 'three';
 import { Rng } from '../../core/noise';
 import { MeshBuilder, mixCol, shade, type Col } from '../../chars/build';
 import { bedColour, rock } from '../props/nature';
-import type { Apron, Dresser } from '../dress';
+import type { Dresser } from '../dress';
 import { fracture } from './fracture';
 import type { V3 } from '../props/joinery';
 
 type Section = [rim: V3, foot: V3];
 type Seat = { p: Vector3; normal: Vector3; across: Vector3 };
-
-/** The drawn half of a bank. Apart from it, because the banks are laid by a worker with no renderer. */
-export function apronMesh(a: Apron, material: Material): Mesh {
-  const geo = new BufferGeometry();
-  geo.setAttribute('position', new BufferAttribute(a.pos, 3));
-  geo.setAttribute('att', new BufferAttribute(a.att, 4, true));
-  geo.setAttribute('sn', new BufferAttribute(a.sn, 4, true));
-  geo.setIndex(new BufferAttribute(a.index, 1));
-  geo.computeBoundingSphere();
-  const mesh = new Mesh(geo, material);
-  mesh.userData.cost = 'terrain';
-  castsStatic(mesh, geo.boundingSphere!);
-  return mesh;
-}
 
 export function bank(d: Dresser, sections: Section[], seed: number) {
   const r = new Rng(seed);

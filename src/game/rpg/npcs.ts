@@ -15,6 +15,7 @@ import { POIS } from '../../world/pois';
 import { idleOf, NPCS } from '../data/npcs';
 import type { NpcDef } from '../defs';
 import type { Game } from '../game';
+import { crossing, traveller } from '../boarding-logic';
 import { besieged } from '../siege-logic';
 import { GONE, npcFlag, npcPlace, npcSpot } from './logic';
 import { NPC_LOOKS } from './looks';
@@ -126,7 +127,9 @@ export class NpcActor {
     this.baseY = y;
     this.groundY = y;
     this.homeYaw = this.yaw = yaw;
-    this.settled = false;
+    // The three at Underhalt stand on surveyed boards. A ray can hit
+    // freight, and a cylinder here would block the stairs or the key.
+    this.settled = this.place.endsWith('_platform');
     this.settleTries = 0;
     this.dropCollider(game);
     if (this.human) {
@@ -173,6 +176,7 @@ export class NpcActor {
   seen(dt: number, game: Game): void {
     const h = this.human;
     if (!h?.update) return;
+    if ('pin' in h && this.place.endsWith('_platform')) h.pin = this.talking ? null : 'mid';
     // Scripted scenes hold several actors still at once. Only the open dialogue
     // has one partner who keeps the close pictures between lines.
     const shot = game.rpg?.talkPartner === this ? 'talk' : this.talking ? undefined : 'street';
@@ -424,7 +428,12 @@ export class NpcActors {
     const st = this.game.state;
     const siege = besieged(st.save.quests.mq03);
     const places = new Map<NpcActor, string>();
-    for (const a of this.list) places.set(a, a.place && this.stays(a) ? a.place : npcPlace(a.def, st.getFlag(npcFlag(a.def.id)), questState, siege));
+    const trip = crossing(st.save.quests);
+    for (const a of this.list) {
+      const to = traveller(a.def.id, trip);
+      const stays = to !== GONE && a.place && this.stays(a);
+      places.set(a, stays ? a.place : to ?? npcPlace(a.def, st.getFlag(npcFlag(a.def.id)), questState, siege));
+    }
     // places someone left or arrived at get re-seated (the ring at Candlewick changes)
     const dirty = new Set<string>();
     for (const a of this.list) {
@@ -438,6 +447,7 @@ export class NpcActors {
     for (const a of this.list) {
       const place = places.get(a)!;
       const shut = a.place === 'june_inside' && place !== a.place;
+      if (a.place !== place && a.place.endsWith('_platform') && a.human && 'pin' in a.human) a.human.pin = null;
       a.place = place;
       if (shut) a.led = null;
       if (!dirty.has(place)) continue;

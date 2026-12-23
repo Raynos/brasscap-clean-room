@@ -28,6 +28,7 @@ import { BORE, BRASS, HUNT, QUEEN, boreRoom, boreRound, healthFor, inSpan, phase
 
 /** Set when the main quest's last chapter is taken (mq13 onAccept, a recorded script). */
 const HUNT_FLAG = 'script:queen:hunt';
+const UNDERHALT = 775; // middle of the 15 m strip in mines-south
 const FOLLOWED = 'Sato: She has followed us in. Behind you, on the roofs!';
 const _p: [number, number, number] = [0, 0, 0];
 const _t: [number, number, number] = [0, 0, 0];
@@ -365,6 +366,10 @@ export class QueenHunt implements System {
     this.survey();
     if (!this.mob) {
       if (!aboard) return;
+      // On a first boarding or a reload Sato drives away unopposed.
+      // Measure from the last coupler. Train.length includes a spare gap.
+      const caboose = tr.vehicles.at(-1)!;
+      if (tr.s >= UNDERHALT - 7.5 && tr.s < UNDERHALT + 7.5 + 40 + (caboose.off - caboose.rear)) return;
       this.spawn(stage === 2 ? 2 : this.test ? this.testOff : g.state.save.quests.mq13!.count);
       if (!this.mob) return;
     }
