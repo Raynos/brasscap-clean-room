@@ -7,6 +7,7 @@ import type { HumanLook } from '../humanoid';
 const BODIES: Record<string, string> = {
   amos: 'amos-h',
   sam: 'sam-h',
+  wen: 'wen-h',
 };
 
 /** the files of somebody's new body, or null */
