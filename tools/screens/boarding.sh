@@ -24,6 +24,9 @@ window.readTicket=()=>{
   const cards=[...document.querySelectorAll('.boarding')].filter(el=>el.checkVisibility({visibilityProperty:true}));
   if(cards.length!==1)return;
   const el=cards[0],msg=el.querySelector('.msg'),bar=el.querySelector('.bar'),n=+bar.getAttribute('aria-valuenow');
+  if(n===100 && +q('#story .black')?.style.opacity>0) {
+    window.covered=getComputedStyle(q('.journey')).backgroundImage.includes('loading-');
+  }
   if(steps.at(-1)?.[0]!==n)steps.push([n,msg.textContent,window.__bc?.game.frames??0,bar.querySelector('i').style.width===msg.dataset.percent]);
 };
 window.logTicket=new MutationObserver(readTicket);
@@ -40,18 +43,36 @@ JS
   snap start
   browser wait --fn 'steps.at(-1)[0]>=6'
   snap wait
-  for n in 1 2 3 4; do if browser wait --fn 'window.__bc?.game.frames>0'; then break; fi; done
-  snap arrive
+  # Capture on the next paint. A second CLI round trip can miss the fade.
+  nice -n 15 node --input-type=module - "$size" <<'JS'
+import { writeFileSync } from 'node:fs';
+import { browserUrl, connect } from './tools/media/cdp.mjs';
+const page=await connect(browserUrl(process.env.AGENT_BROWSER_SESSION));
+try {
+  await page.eval('new Promise(ok=>{function tick(){if(window.__bc?.game.frames>0)ok(true);else requestAnimationFrame(tick)}tick()})',120000);
+  const {data}=await page.send('Page.captureScreenshot',{format:'jpeg',quality:87});
+  writeFileSync('.shots/ride-'+process.argv[2]+'-arrive.jpg',Buffer.from(data,'base64'));
+} finally { page.close(); }
+JS
   browser eval --stdin <<'JS'
 logTicket.disconnect();
 check(steps.length>1 && steps.at(-1)[0]===100 && steps.at(-1)[2]>=1,JSON.stringify(steps));
 check(steps.every(([pct,,frames,match],i)=>match && (!i||pct>steps[i-1][0]) && (pct<100||frames>0)),'bad progress');
 check(!q('.title-screen') && performance.getEntriesByName('boot:frame').length,'handoff');
+check(window.covered!==false,'ticket left on black');
 [innerWidth,innerHeight,devicePixelRatio,steps]
 JS
   browser wait --fn '!q(".journey") && __bc.game.frames>12'
-  # The train scene begins under its own black fade after GPU completion.
-  browser wait --fn '!__bc.game.story.opening?.on || __bc.game.story.opening.t>4.1'
+  # Catch the lookout's actual line after the train fades into view.
+  if [ "$size" = portrait ] && browser eval '__bc.game.story.opening.on' | grep -q true; then
+    browser wait --fn 'q("#story .sub.on") && +getComputedStyle(q("#story .sub")).opacity>.95'
+    browser eval --stdin <<'JS'
+const words=q('#story .sub').getBoundingClientRect(), hint=q('#story .hint.on')?.getBoundingClientRect();
+check(window.covered===true,'no Main Street under ticket');
+check(words.top>(hint?.bottom??0) && words.bottom<innerHeight*.43,'speech crosses the rider or goal');
+[hint?.bottom,words.top,words.bottom,innerHeight]
+JS
+  fi
   snap playing
   browser errors
 done

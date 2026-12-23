@@ -323,8 +323,10 @@ export class Hud {
       requestAnimationFrame(() => this.loaded());
       return;
     }
-    // Game.boot has waited for the GPU. Reveal that actual frame, including
-    // the story's own fade if the opening starts in the dark.
+    // A scene may still be holding black over the first rendered frame.
+    // Keep Main Street behind the ticket until the ink has faded away.
+    const shade = this.root.querySelector<HTMLElement>('#story .black');
+    if (Number(shade?.style.opacity) > 0) this.boot.classList.add('curtain');
     this.progress(1, 'Ride out', this.game.frames);
     this.boot.classList.add('arrived');
     setTimeout(() => this.boot.classList.add('gone'), 480);
