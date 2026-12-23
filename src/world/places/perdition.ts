@@ -1521,25 +1521,33 @@ function coffin(m: MeshBuilder, col: Col, open = false): void {
 /** The coach road down the wall from the Draw's mouth: a rail on the drop side, lamps, and the coach that missed the bend. */
 function coachRoad(d: Dresser, keep: KeepOut[]): void {
   const g = d.ground;
-  // Along the brow of the bank, and not at its foot two metres down: whoever ran at it came off the brow into the air,
-  // down on top of the rail, and 30 m on. (x, z, and the height where the rock hangs over the road: `heightAt` is the
-  // top of that, ten metres up.)
+  // Along the crest of the bank, and not at its foot two metres down: whoever ran at it came off the brow into the air,
+  // down on top of the rail, and 30 m on. Nor just past the crest: where the ground rose inside it, whoever ran along
+  // it was lifted over. (x, z, and the height where the rock hangs over the road: `heightAt` is the top of that, ten
+  // metres up.)
   const EDGE: [number, number, number?][] = [
-    [218.4, 224.4],
-    [217.0, 227.4],
-    [216.0, 230.9],
-    [214.7, 234.7],
-    [213.6, 237.4, 125.6],
-    [213.1, 241.0, 124.9],
-    [212.5, 244.0, 124.2],
-    [211.6, 247.0, 123.8],
-    [210.8, 249.6, 123.5],
-    [210.2, 252.0, 122.9],
-    [209.7, 254.2, 122.8],
-    [209.4, 256.6, 122.8],
-    [209.4, 259.2],
-    [209.4, 263.0],
-    [209.8, 266.0],
+    [217.4, 224.4],
+    [216.3, 227.2],
+    [215.1, 230.4],
+    [214.5, 233.6],
+    [213.9, 235.2],
+    [213.4, 236.6, 126.2],
+    [212.5, 238.6, 126.3],
+    [212.2, 240.2, 126.25],
+    [212.0, 241.8, 126.1],
+    [212.1, 243.0, 124.95],
+    [211.8, 245.0, 124.4],
+    [210.7, 247.8, 124.1],
+    [210.2, 250.0, 123.95],
+    [209.6, 251.6, 123.3],
+    [209.3, 254.2, 123.0],
+    [209.1, 256.0, 123.05],
+    [208.6, 258.0, 123.75],
+    [208.5, 259.8, 123.7],
+    [208.9, 261.8],
+    [209.1, 264.0],
+    [209.9, 266.0],
+    [210.6, 267.2],
     [211.3, 268.2],
   ];
   // (where the coach went through)
@@ -1576,10 +1584,9 @@ function coachRoad(d: Dresser, keep: KeepOut[]): void {
       y,
     );
     d.post(x, y - 0.2, z, 0.1, 1.4);
-    if (nx && !BROKEN.has(i)) {
-      // (a guard's solid, which nobody vaults with the stick held)
-      d.guard([x, y, z], [nx[0], y1, nx[1]]);
-    }
+    // (a guard's solid, which nobody vaults with the stick held; where the rail is gone the coach fills the gap but for
+    // its corners, and he went over those)
+    if (nx) d.guard([x, y, z], [nx[0], y1, nx[1]]);
   }
   // lamp posts on the wall side: two still tended, one dead
   // (the last with its height, under the overhang: it stood on the rock five metres over the road)
@@ -1599,9 +1606,9 @@ function coachRoad(d: Dresser, keep: KeepOut[]): void {
     }, y);
     d.post(x, y - 0.2, z, 0.11, 2.8);
   }
-  // ---- the Brasscap coach, through the rail and hung up on the lip
-  const CX = 216.7;
-  const CZ = 233.1;
+  // ---- the Brasscap coach, through the rail and hung up on the lip (it fills the gap it made)
+  const CX = 215.2;
+  const CZ = 232.5;
   const cy = g.heightAt(CX, CZ);
   d.place(
     CX,
@@ -1654,7 +1661,8 @@ function coachRoad(d: Dresser, keep: KeepOut[]): void {
     },
     cy,
   );
-  solid(d, CX, CZ, 0.5, cy, 0.1, 1.0, 0, 1.0, 1.0, 1.5);
+  // (as high as its roof stands, tilted: from the crest of the bank a lower one was a thing to hop over)
+  solid(d, CX, CZ, 0.5, cy, 0.1, 1.2, 0, 1.0, 1.2, 1.5);
   keep.push({ x: CX - 0.8, z: CZ, r: 3 });
   // ---- a rockfall off the wall where the road widens, a way trodden round it
   const RX = 203.6;
