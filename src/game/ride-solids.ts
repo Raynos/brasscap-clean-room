@@ -96,13 +96,20 @@ export function liftSolids(world: RAPIER.World, def: LiftDef, y: number): LiftSo
   return { body, floor, gates, blocks };
 }
 
-/** Gates and blocks for a cage standing at stop `at` (-1: moving): the open side's gate up, every other landing blocked. */
-export function syncLiftSolids(s: LiftSolids, def: LiftDef, at: number): boolean[] {
+/** Is a cage whose floor is at `y` clear of the block at a landing `sy`, rider and all? */
+export const blockClear = (y: number, sy: number): boolean => y > sy + BLOCK_H + 0.1 || y < sy - 2.0;
+
+/**
+ * Gates and blocks for a cage standing at stop `at` (-1: moving): the open side's gate up, every other landing
+ * blocked. A landing the cage is still leaving, or coming in to (its floor at `y`), is not blocked yet: the block
+ * would stand in the rider, and the never-stuck watch would lift him out of a cage that is working.
+ */
+export function syncLiftSolids(s: LiftSolids, def: LiftDef, at: number, y = at >= 0 ? def.stops[at]! : Infinity): boolean[] {
   const side = at >= 0 ? (def.sides[at] ?? 0) : 2;
   // gate 0 is the north side, gate 1 the south
   const shut = [side === 2 || side === 1, side === 2 || side === -1];
   for (let i = 0; i < 2; i++) s.gates[i]!.setEnabled(shut[i]!);
-  for (let i = 0; i < s.blocks.length; i++) s.blocks[i]!.setEnabled(at !== i);
+  for (let i = 0; i < s.blocks.length; i++) s.blocks[i]!.setEnabled(at !== i && blockClear(y, def.stops[i]!));
   return shut;
 }
 

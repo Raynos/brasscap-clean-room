@@ -1,6 +1,6 @@
 // The front door. A bare address opens on the title (Continue / New game);
-// a new game reloads and rides in, a few seconds down the stage road that any
-// tap or key skips; "Save & Quit to Title" comes back here. Test and tool
+// a new game asks which drifter, reloads, and begins on the roof of the train
+// (src/story/opening.ts); "Save & Quit to Title" comes back here. Test and tool
 // URLs (any query) go straight to play. The states are in front-logic.ts.
 //
 // The title is a glass card over the live town: showTitle() puts the name in
@@ -8,8 +8,8 @@
 import * as THREE from 'three';
 import { defaultStorage, readSave } from './rules/save';
 import { input } from '../input';
-import { ROADS } from '../world/roads';
-import { bootState, frontNext, RIDE_IN, rideHeading, type FrontEvent, type FrontState } from './front-logic';
+import { showSiding } from '../story/siding';
+import { bootState, frontNext, type FrontEvent, type FrontState } from './front-logic';
 import type { Game } from './game';
 
 let card: HTMLElement | null = null;
@@ -125,15 +125,18 @@ function choose(game: Game, c: 'continue' | 'new', hasSave: boolean): void {
     move(game, 'continue', hasSave);
     return;
   }
-  move(game, 'new', hasSave);
-  game.rpg.forgetSave();
-  // a clean world, then the ride in (a forced touch layout stays forced)
-  location.replace(`${location.pathname}?ride${keepTouch()}`);
+  // who is it? then a clean world, and the roof of the train (src/story/opening.ts)
+  showSiding(game, (id) => {
+    move(game, 'new', hasSave);
+    game.rpg.forgetSave();
+    location.replace(`${location.pathname}?ride&drifter=${id}${keep()}`);
+  });
 }
 
-/** `&touch` if the address forces the touch layout. */
-function keepTouch(): string {
-  return new URLSearchParams(location.search).has('touch') ? '&touch' : '';
+/** What the address keeps across the reload: a forced touch layout, and the opening's switch. */
+function keep(): string {
+  const q = new URLSearchParams(location.search);
+  return `${q.has('touch') ? '&touch' : ''}${q.get('opening') ? `&opening=${encodeURIComponent(q.get('opening')!)}` : ''}`;
 }
 
 /** Save, stop the world and show the front door ("Save & Quit to Title"). */
@@ -146,61 +149,19 @@ export function quitToTitle(game: Game): void {
   showTitle(game, { msg: 'Saved where you stood', hasSave: true }, (c) => choose(game, c, true));
 }
 
-/** Once the game has loaded: the title, the ride in, or straight to play. */
+/** Once the game has loaded: the title, a new game's first minute, or straight to play. */
 export function openFrontDoor(game: Game): void {
   state = bootState(location.search);
   if (state === 'play') return;
   if (state === 'ridein') {
-    // (the address loses `ride`, so a reload does not ride in again)
-    history.replaceState(null, '', `${location.pathname}${keepTouch() ? '?touch' : ''}`);
-    rideIn(game);
+    // (the address loses `ride`: a reload comes to the title. story.ts has the opening from here)
+    history.replaceState(null, '', `${location.pathname}${new URLSearchParams(location.search).has('touch') ? '?touch' : ''}`);
+    move(game, 'arrived', false);
     return;
   }
   const hasSave = readSave(defaultStorage()).source !== 'none';
   game.paused = true;
   showTitle(game, { msg: hasSave ? 'Your horse is saddled' : 'A long way from Fort Mercy', hasSave }, (c) => choose(game, c, hasSave));
-}
-
-/**
- * The ride in: a few seconds of the drifter walking in down the stage road
- * toward Brasscap, the game's own body and camera, any tap or key ending it.
- */
-const STAGE_ROAD = ROADS.find((r) => r.id === 'stage_north')!.pts;
-/** How fast the ride in's camera turns with the road (radians a second). */
-const RIDE_TURN = 0.9;
-
-function rideIn(game: Game): void {
-  state = 'ridein';
-  game.paused = false;
-  game.hud.showBanner('Brasscap Mesa', input.device === 'touch' ? 'Tap to take the reins' : 'Press any key to take the reins', true);
-  let t = 0;
-  let last = performance.now();
-  const end = (e: FrontEvent) => {
-    if (state !== 'ridein') return;
-    move(game, e, false);
-    input.inject.move(0, 0);
-    removeEventListener('keydown', skip, true);
-    removeEventListener('pointerdown', skip, true);
-  };
-  const skip = () => end('skip');
-  addEventListener('keydown', skip, true);
-  addEventListener('pointerdown', skip, true);
-  const tick = () => {
-    if (state !== 'ridein') return;
-    const now = performance.now();
-    const dt = Math.min(0.1, (now - last) / 1000);
-    t += dt;
-    last = now;
-    // walk on down the stage road the way the camera looks, the camera turning with the road
-    const p = game.player.pos;
-    const want = rideHeading(p.x, p.z, STAGE_ROAD);
-    const d = Math.atan2(Math.sin(want - game.cam.yaw), Math.cos(want - game.cam.yaw));
-    game.cam.yaw += Math.max(-RIDE_TURN * dt, Math.min(RIDE_TURN * dt, d));
-    input.inject.move(0, 1);
-    if (t >= RIDE_IN) end('arrived');
-    else requestAnimationFrame(tick);
-  };
-  requestAnimationFrame(tick);
 }
 
 /** Is the title up (for tests and bots). */

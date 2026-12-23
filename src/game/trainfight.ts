@@ -361,6 +361,8 @@ export class TrainFight implements System {
 
   private scan(q: CrewQuest): void {
     const g = this.g;
+    // (a set piece brings its own people)
+    if (this.train.scripted) return;
     const done = crewDone(q);
     const pl = g.player.pos;
     let nearest = Infinity;

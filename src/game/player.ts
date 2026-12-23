@@ -2,6 +2,7 @@
 // with run / sprint / jump / dodge-roll and the body that shows it.
 import * as THREE from 'three';
 import { buildHumanoid, type Humanoid } from '../chars/humanoid';
+import type { HumanLook } from '../chars/humanoid';
 import { clipDuration, HumanAnim } from '../chars/humanAnim';
 import { lookFor } from '../chars/looks';
 import { input } from '../input';
@@ -97,7 +98,7 @@ export class Player {
   private ctrl: RAPIER.KinematicCharacterController;
   private physics: Physics;
 
-  constructor(physics: Physics, scene: THREE.Scene) {
+  constructor(physics: Physics, scene: THREE.Scene, look: HumanLook = lookFor('drifter')) {
     this.physics = physics;
     const w = physics.world;
     this.body = w.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
@@ -112,7 +113,7 @@ export class Player {
     this.ctrl = c;
     this.stride = new Stride(physics, { ctrl: c, collider: this.collider, radius: RADIUS, half: HALF, centre: CENTER, stepUp: 0.46, over: MOVE.vault });
 
-    this.human = buildHumanoid(lookFor('drifter'), 1);
+    this.human = buildHumanoid(look, 1);
     this.anim = new HumanAnim(this.human);
     this.anim.seed = 0;
     castsDynamic(this.human.root);

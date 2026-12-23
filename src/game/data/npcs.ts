@@ -18,6 +18,30 @@ export const NPCS: NpcDef[] = [
     ],
   },
   {
+    id: 'amos',
+    name: 'Amos Clay',
+    role: 'Deputy',
+    look: 'amos',
+    poi: 'cliff_lift_top',
+    idle: [
+      "Coffee's on at six. It's on at seven as well. I don't sleep.",
+      'Eleven days a deputy. Thirty years a cook. Nobody ever saluted a stew.',
+      "She lets me polish the star. It isn't dirty. It's just nice.",
+    ],
+  },
+  {
+    id: 'sam',
+    name: 'Sam Reddick',
+    role: 'Stoker',
+    look: 'sam',
+    poi: 'brasscap_halt',
+    idle: [
+      'You still owe me forty dollars.',
+      "I whistle in my sleep now. Ask Kenji. He's started answering.",
+      'A year of coal. I keep looking up to check that the sky kept going.',
+    ],
+  },
+  {
     id: 'fitch',
     name: 'Gideon Fitch',
     role: 'Gunsmith',

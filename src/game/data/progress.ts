@@ -15,12 +15,12 @@ import type { QuestDef } from '../defs';
 import { ELITE_LEVEL_BONUS } from '../rules/enemy-level';
 import { bandLevels, killXp, MAX_LEVEL, questRewardXp, totalXpAt, xpToNext } from '../rules/leveling';
 import { BOSS_LEVELS, ELITE_LEVELS, getEnemy } from './enemies';
-import { QUESTS } from './quests';
+import { QUESTS, questScripts } from './quests';
 
 export const MAINS = QUESTS.filter((q) => q.kind === 'main');
 /** Bounties a main quest takes on for you (the same kill pays both). */
 export const RIDERS = new Map(
-  MAINS.map((m) => [m.id, (m.onAccept ?? []).filter((k) => k.startsWith('accept:')).map((k) => QUESTS.find((q) => q.id === k.slice(7))!)]),
+  MAINS.map((m) => [m.id, questScripts(m).filter((k) => k.startsWith('accept:')).map((k) => QUESTS.find((q) => q.id === k.slice(7))!)]),
 );
 const RIDING = new Set([...RIDERS.values()].flat().map((q) => q.id));
 /** The side work: side quests, bounties off the board, activity intros. */
@@ -114,7 +114,8 @@ export function walk(taste: Taste): Run {
   const seen = new Set<string>();
   let nth = 0;
   const run: Run = { arrive: [], sides: [], final: 0, steps: [] };
-  for (const m of MAINS) {
+  // (null is the time after the Queen: the hunts)
+  for (const m of [...MAINS, null]) {
     let did = 0;
     for (let more = true; more; ) {
       more = false;
@@ -130,6 +131,7 @@ export function walk(taste: Taste): Run {
         more = true;
       }
     }
+    if (!m) break;
     run.arrive.push(fracLevel(xp));
     run.sides.push(did);
     xp = play(xp, m, run.steps);

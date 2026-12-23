@@ -1,0 +1,88 @@
+import { describe, expect, it } from 'vitest';
+import { trackPath } from '../world/layout';
+import { BLOWN, FAST, HOLD, pace, REACH, RUN as RANGE, runAt } from './chase-logic';
+import { ahead, CAUGHT, ducked, lost, openingFor, RUN, startS, TO_TUNNEL } from './opening-logic';
+import { CALLS, callAt, COUNT } from './roll';
+
+describe('the opening', () => {
+  it('starts on the roof for a new game, on the bank by the switch, and never for a tool or an old hand', () => {
+    expect(openingFor('', 0)).toBe('roof');
+    expect(openingFor('?new', 0)).toBe('roof');
+    expect(openingFor('?ride&drifter=2', 0)).toBe('roof');
+    expect(openingFor('?new&opening=river', 0)).toBe('river');
+    expect(openingFor('?new&opening=none', 0)).toBeNull();
+    expect(openingFor('?at=1,2,3', 0)).toBeNull();
+    expect(openingFor('?lvl=8&gear', 0)).toBeNull();
+    for (const step of [-1, 1, 5]) expect(openingFor('', step)).toBeNull();
+  });
+
+  it('brings the tunnel mouth to somebody halfway along the roofs, when it says', () => {
+    const L = trackPath().length;
+    for (const behind of [20, 50, 78]) {
+      const s = startS(527, behind, L);
+      expect(ahead(s - behind, 527, L)).toBeCloseTo(RUN * TO_TUNNEL, 5);
+    }
+  });
+
+  it('down means a roll just now, or a deck that is low already', () => {
+    expect(ducked(0.4, true)).toBe(true);
+    expect(ducked(5, true)).toBe(false);
+    expect(ducked(5, false)).toBe(true);
+  });
+
+  it('catches every fall and leaves a jump alone', () => {
+    expect(lost({ riding: true, offFor: 9, under: 9, grounded: true })).toBe(false);
+    // in the air between two cars
+    expect(lost({ riding: false, offFor: 0.6, under: 0.4, grounded: false })).toBe(false);
+    expect(lost({ riding: false, offFor: CAUGHT.secs + 0.1, under: 0, grounded: false })).toBe(true);
+    expect(lost({ riding: false, offFor: 0.2, under: 3, grounded: false })).toBe(true);
+    // on the ground beside the line, and stood on a crate
+    expect(lost({ riding: false, offFor: 0.1, under: 3, grounded: true })).toBe(true);
+    expect(lost({ riding: false, offFor: 9, under: -1, grounded: true })).toBe(false);
+  });
+});
+
+describe('the foreman', () => {
+  it('outruns a drifter on foot, not a horse, and never for ever', () => {
+    expect(FAST).toBeGreaterThan(7.5);
+    expect(pace(0, 20)).toBe(FAST);
+    expect(pace(0, 80)).toBeLessThan(FAST);
+    expect(pace(300, 5)).toBe(BLOWN);
+    // somebody walking after him from the porch has him in the end
+    let s = 0;
+    const me: [number, number] = [430, 250];
+    let near = 0;
+    let t = 0;
+    for (; t < 240 && near < HOLD; t += 0.1) {
+      const p = runAt(s);
+      const [dx, dz] = [p.x - me[0], p.z - me[1]];
+      const gap = Math.hypot(dx, dz);
+      s += pace(t, gap) * 0.1;
+      const step = Math.min(gap, 0.5);
+      me[0] += (dx / (gap || 1)) * step;
+      me[1] += (dz / (gap || 1)) * step;
+      near = gap < REACH ? near + 0.1 : 0;
+    }
+    expect(t).toBeLessThan(120);
+  });
+  it('keeps to the range he was measured on', () => {
+    for (let s = 0; s < 400; s += 5) {
+      const p = runAt(s);
+      expect(Math.min(...RANGE.map(([x, z]) => Math.hypot(x - p.x, z - p.z)))).toBeLessThan(25);
+    }
+  });
+});
+
+describe('the count', () => {
+  it('gives every name its turn, once, and leaves yours for last', () => {
+    expect(CALLS.length).toBe(60);
+    CALLS.forEach((c, i) => { if (i) expect(c.t).toBeCloseTo(CALLS[i - 1]!.t + CALLS[i - 1]!.secs, 5); });
+    expect(callAt(0)).toEqual({ n: 0, call: null });
+    expect(callAt(COUNT.sam + 0.1).call?.who.name).toBe('Samuel Reddick');
+    expect(callAt(COUNT.length).n).toBe(60);
+    expect(CALLS.filter((c) => c.by === 'sato').length).toBe(11);
+    // about a minute: long enough to feel, short enough to stay for
+    expect(COUNT.length).toBeGreaterThan(50);
+    expect(COUNT.length).toBeLessThan(75);
+  });
+});
