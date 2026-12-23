@@ -10,7 +10,8 @@ export function ironLook(): IronLook {
 
 type Point = [number, number, number];
 export const blue = 0x30303f, worn = 0x878597, black = 0x181521;
-const walnut = 0x984826;
+// About #4a2818 in the swatch. Keep the heel dark even in the sunset.
+const walnut = 0x4a2818;
 
 // Eight corners and two bevels. Leave the broad flats dark enough for
 // the sky to catch on the thinner edges.
@@ -47,12 +48,12 @@ export function turned(m: MeshBuilder, x: number, y: number, sides: number, prof
 // the rounded heel. A pair of escutcheons is let into the cheeks.
 function handle(m: MeshBuilder, wood: Col, brass: Col, grain: boolean) {
   const rings = [
-    [-0.113, 0.016, 0.025, -0.006], [-0.107, 0.019, 0.028, -0.006],
-    [-0.102, 0.019, 0.028, -0.005], [-0.086, 0.017, 0.025, -0.003],
-    [-0.052, 0.0155, 0.022, 0.001], [-0.024, 0.015, 0.021, 0.002], [0.006, 0.016, 0.024, 0],
+    [-0.084, 0.014, 0.021, 0.013], [-0.08, 0.017, 0.024, 0.012],
+    [-0.076, 0.017, 0.025, 0.009], [-0.064, 0.016, 0.023, 0.004],
+    [-0.043, 0.0145, 0.021, -0.001], [-0.02, 0.014, 0.02, 0], [0.006, 0.016, 0.023, 0],
   ];
   const count = grain ? 16 : 8;
-  m.push().translate(0, -0.012, -0.012).rotate(0.42, 0, 0);
+  m.push().translate(0, -0.012, -0.012).rotate(0.29, 0, 0);
   const start = m.count;
   m.loft(rings.map(([y, rx, rz, z], i) => ({
     p: [0, y, z], rx, rz, col: i < 2 ? brass : wood, gloss: i < 2 ? 0.74 : 0.18,
@@ -60,10 +61,10 @@ function handle(m: MeshBuilder, wood: Col, brass: Col, grain: boolean) {
   })), count);
   if (grain) {
     for (let j = 2; j < rings.length; j++) for (let i = 0; i < count; i++) {
-      const tone = 0.91 + 0.32 * Math.cos(i * 2.86 + j * 0.45);
+      const tone = 0.94 + 0.57 * Math.cos(i * 2.86 + j * 0.45);
       for (let k = 0; k < 3; k++) m.col[4 * (start + j * count + i) + k] *= tone;
     }
-    m.rod([-0.018, -0.064, 0], [0.018, -0.064, 0], 0.0048, 0.0048, 8, brass, 0.68);
+    m.rod([-0.0165, -0.025, -0.009], [0.0165, -0.025, -0.009], 0.0048, 0.0048, 8, brass, 0.68);
   }
   m.pop();
 }
@@ -98,6 +99,8 @@ export function navy(m: MeshBuilder, accent: Col, look: IronLook) {
     [0.077, 0.014, black], [0.092, 0.013, blue], [0.269, 0.0115, 0x424055],
     [0.277, 0.0115, worn], [0.28, 0.0095, worn], [0.28, 0.0069, black], [0.275, 0.0068, black],
   ]);
+  // Narrow polished ridge. It catches the sky above the bluing.
+  m.poly([[-0.002, 0.0535, 0.088], [0.001, 0.0535, 0.088], [0.001, 0.0514, 0.27], [-0.001, 0.0514, 0.27]], 0xb1acb4, 0.55, 0, true);
   m.rod([0, 0.021, 0.084], [0, 0.021, 0.203], 0.007, 0.0055, 8, blue, 0.67);
   lock(m, 0, 0.058, 0.262, 0.006, 0.014, 0.015, brass, shine);
   for (const s of [-1, 1]) m.box(s * 0.008, 0.06, -0.015, 0.007, 0.006, 0.01, blue, 0.55);
