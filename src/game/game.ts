@@ -42,6 +42,7 @@ import { QueenHunt } from './queen';
 import { Ziplines } from './zipline';
 import { Mission } from './mission';
 import { Rides } from './rides';
+import { giveRoles } from './roles';
 import { Train } from './train';
 import { TrainFight } from './trainfight';
 import { Rpg } from './rpg/rpg';
@@ -459,6 +460,7 @@ export class Game {
     (this.gfx as { portrait?: THREE.Vector3 | null }).portrait = partner ? this.face.copy(partner.pos).setY(partner.pos.y + 1.6) : null;
     this.terrain.cull(this.gfx.camera.position);
     this.player.human.update?.(dt, this.gfx.camera);
+    giveRoles(this.player.human.material, this.horse.body.material, this.player.mode === 'ride', this.mobs.list, this.mobs.focus);
     this.gfx.render(dt, this.time + this.drift);
     input.endFrame();
     this.ms = this.ms * 0.95 + (performance.now() - t0) * 0.05;
