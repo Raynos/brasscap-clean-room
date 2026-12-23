@@ -99,6 +99,7 @@ export class DollarSet extends SceneSet {
   private hat!: Hat;
   private gun!: THREE.Object3D;
   private smoke!: Steam;
+  private world!: (k: number) => void;
   private next!: THREE.Mesh;
   private third!: Actor;
   private street!: THREE.Group;
@@ -187,6 +188,7 @@ export class DollarSet extends SceneSet {
     this.bang = this.lamp([JIM.x - 0.25, 0.92, JIM.z - 0.1], 0xffc070, 3.6, { on: this.porch, intensity: 0 });
     // and the sun, along the ground
     this.low = this.lamp([-0.9, 0.5, 1.5], 0xff9a50, 4, { on: this.street, intensity: 0 });
+    this.world = this.worldLamps(this.porch.localToWorld(_v.set(0.8, 2.2, 1.4)), 5);
     this.grade({ exposure: 1, eye: 1, vignette: 1.05, warm: { in: this.porch, from: [-0.5, 0.35, 0.85], color: [2.2, 1.05, 0.42] } });
   }
 
@@ -220,6 +222,9 @@ export class DollarSet extends SceneSet {
     pl.human.root.visible = t < him || (t >= faces && t < street);
     if (since >= 0) feel(pl.human, { ...MOODS.startled! }, [0.25, 0.05]);
     else feel(pl.human, t < this.cut(1) ? MOODS.plain! : MOODS.hard!, t < this.cut(1) ? [0.1, -0.35] : t < him ? [-0.45, 0] : [0.3, -0.05]);
+
+    // (the saloon's own lantern hangs a hand from their face when they say it)
+    this.world(t >= him && t < post ? 0.3 : 1);
 
     // ---- Amos: at the end of the table; the hat; the steps; and then not
     const go = t - post;

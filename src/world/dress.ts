@@ -14,7 +14,7 @@ import { Blocks, piece, type BoxBand, type Piece } from './blocks';
 import { bySize } from './small';
 import { cellKey, inRock, mesaHidden, MESA_TOP, rockSeen } from './cull-logic';
 import { RAILS } from './rails-data';
-import { guardBox, UNBUILT } from './rails-logic';
+import { guardSolid, UNBUILT } from './rails-logic';
 import { PackField } from './props/field';
 import { PIECES, shapeOf } from './props/packs';
 import { instancePieces } from './props/instance-pieces';
@@ -495,11 +495,16 @@ export class Dresser {
   guards(): void {
     for (const s of RAILS) {
       if (UNBUILT.has(s.id)) continue;
-      const b = guardBox(s.a, s.b);
-      _c.set(...b.center);
-      _h.set(...b.half);
-      this.physics.addBox(_c, _h, _q.set(...b.quat), GROUPS_RAIL);
+      this.guard(s.a, s.b);
     }
+  }
+
+  /** The solid of one guard: stops a body, never the lens or a bullet. */
+  guard(a: readonly number[], b: readonly number[]): void {
+    const g = guardSolid(a, b);
+    _c.set(...g.center);
+    if (g.points) this.physics.addHull(_c, g.points, undefined, GROUPS_RAIL);
+    else this.physics.addBox(_c, _h.set(...g.half), _q.set(...g.quat), GROUPS_RAIL);
   }
 
   /** All the arithmetic that depends on the builders, before the render objects exist. */

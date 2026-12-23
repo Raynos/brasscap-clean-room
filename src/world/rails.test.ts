@@ -8,7 +8,8 @@ import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { BAKE_DIR } from './heightfield.node';
 import { RAIL_GAPS, RAILS, type RailSegment } from './rails-data';
-import { GUARD, guardBox, segDistance, segLength } from './rails-logic';
+import { HAND_RAILS } from './rails-hand';
+import { GUARD, guardBox, guardSolid, segDistance, segLength, type GuardSolid } from './rails-logic';
 
 // The drifter's body and stride, as src/game/player.ts has them.
 const RADIUS = 0.3;
@@ -111,9 +112,12 @@ describe('a guard', () => {
   /** Run (or jump) a capsule at a guard square on from `back` m off; returns where it ends, across the line or not. */
   function charge(s: Pick<RailSegment, 'a' | 'b'>, jump: boolean, back = 1.6): { crossed: boolean; side: number } {
     const world = new RAPIER.World({ x: 0, y: 0, z: 0 });
-    const g = guardBox(s.a, s.b);
-    const q = { x: g.quat[0], y: g.quat[1], z: g.quat[2], w: g.quat[3] };
-    world.createCollider(RAPIER.ColliderDesc.cuboid(...g.half).setTranslation(...g.center).setRotation(q));
+    const g = guardSolid(s.a, s.b);
+    const desc = g.points ? RAPIER.ColliderDesc.convexHull(g.points)! : RAPIER.ColliderDesc.cuboid(...g.half).setRotation({ x: g.quat[0], y: g.quat[1], z: g.quat[2], w: g.quat[3] });
+    world.createCollider(desc.setTranslation(...g.center));
+    // (the ground tilts with the line, as a box of one piece would)
+    const tilt = guardBox(s.a, s.b).quat;
+    const q = { x: tilt[0], y: tilt[1], z: tilt[2], w: tilt[3] };
     // the ground: a slab whose top is the line from a to b, pitched with it
     const mid = [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2, (s.a[2] + s.b[2]) / 2];
     const ux = 2 * (q.x * q.y - q.w * q.z);
@@ -163,6 +167,46 @@ describe('a guard', () => {
     const through = RAILS.filter((s) => charge(s, false).crossed).map((s) => s.id);
     expect(through).toEqual([]);
   }, 900_000);
+
+  /** How high the solid stands over the line at `t` of the way from a to b, and how far past its ends it reaches in plan (m). */
+  function cover(s: Pick<RailSegment, 'a' | 'b'>, b: GuardSolid): { least: number; past: number } {
+    const run = segLength(s);
+    const ux = (s.b[0] - s.a[0]) / run;
+    const uz = (s.b[2] - s.a[2]) / run;
+    let least = Infinity;
+    let past = 0;
+    // its outline on the upright plane through a and b, as four corners in turn: (along, up)
+    const [qx, qy, qz, qw] = b.quat;
+    const up = [2 * (qx * qy - qw * qz), 1 - 2 * (qx * qx + qz * qz), 2 * (qy * qz + qw * qx)] as const;
+    const on = [2 * (qx * qz + qw * qy), 2 * (qy * qz - qw * qx), 1 - 2 * (qx * qx + qy * qy)] as const;
+    const corner = (i: number, j: number) => {
+      const k = ((i + 1) / 2) * 6 + (j + 1) / 2;
+      const p = [0, 1, 2].map((n) => b.center[n]! + (b.points ? b.points[k * 3 + n]! : on[n]! * b.half[2] * i + up[n]! * b.half[1] * j));
+      return [(p[0]! - s.a[0]) * ux + (p[2]! - s.a[2]) * uz, p[1]!] as const;
+    };
+    const quads = [[corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)]];
+    for (const q of quads) for (const [l] of q) past = Math.max(past, -l, l - run);
+    for (let i = 0; i <= 40; i++) {
+      const l = (run * i) / 40;
+      let top = -Infinity;
+      for (const q of quads)
+        for (let k = 0; k < 4; k++) {
+          const [l0, y0] = q[k]!;
+          const [l1, y1] = q[(k + 1) % 4]!;
+          if (l < Math.min(l0, l1) || l > Math.max(l0, l1) || Math.abs(l1 - l0) < 1e-9) continue;
+          top = Math.max(top, y0 + ((y1 - y0) * (l - l0)) / (l1 - l0));
+        }
+      least = Math.min(least, top - (s.a[1] + ((s.b[1] - s.a[1]) * i) / 40));
+    }
+    return { least, past };
+  }
+
+  // a tilted box leans back from its upper end: perdition-28 (41 degrees) stood 0.1 m high at its upper post, and there he climbed over
+  it('stands a metre high from end to end, however steep its line, and reaches no more than a hand past either end', () => {
+    const low = [...RAILS, ...HAND_RAILS].map((s) => ({ id: s.id, ...cover(s, guardSolid(s.a, s.b)) }));
+    expect(low.filter((c) => c.least < 1).map((c) => `${c.id} ${c.least.toFixed(2)}`)).toEqual([]);
+    expect(low.filter((c) => c.past > 0.21).map((c) => `${c.id} ${c.past.toFixed(2)}`)).toEqual([]);
+  });
 
   it('can be jumped on purpose, on the flat and on a grade', () => {
     expect(GUARD.height).toBeLessThan((JUMP * JUMP) / (2 * GRAVITY));

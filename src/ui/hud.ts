@@ -159,6 +159,8 @@ export class Hud {
   private promptText!: HTMLElement;
   private promptKey!: HTMLElement;
   private promptIc = 'interact';
+  private sinceMount = Infinity;
+  private quietRide = false;
   private cross!: HTMLElement;
   private ammo!: HTMLElement;
   private feed!: HTMLElement;
@@ -310,6 +312,7 @@ export class Hud {
     bus.on('player:died', () => root.classList.add('fallen'));
     bus.on('player:respawned', () => root.classList.remove('fallen'));
     bus.on('banner', (b) => this.showBanner(b.title, b.sub, b.now, b.soft));
+    bus.on('mount:changed', ({ mounted }) => { this.sinceMount = mounted ? 0 : Infinity; });
     this.messages.onShow = (kind, text) => {
       this.said.push({ t: Math.round(performance.now()) / 1000, kind, text });
       if (this.said.length > 400) this.said.splice(0, 100);
@@ -625,10 +628,18 @@ export class Hud {
     if (!g) return;
     const fp = g.cam.fpTarget > 0.5;
     this.thumbs.update(dt, g);
-    // a mouse the browser has not given back does not turn the view, and nothing else says so (after a breath:
-    // most times it is back at once)
-    this.looseT = input.mouseLoose ? this.looseT + dt : 0;
-    this.lookLine.classList.toggle('on', this.looseT > 0.4);
+    this.sinceMount += dt;
+    // The key still works at speed. Only put away the reminder.
+    const quietRide = this.layoutKind === 'desktop' && this.promptIc === 'mount' && !!g.horse?.mounted &&
+      (g.story?.page.speaking || (this.sinceMount > 3 && g.horse.gait !== 'stand' && g.horse.gait !== 'walk'));
+    if (quietRide !== this.quietRide) {
+      this.quietRide = quietRide;
+      this.promptEl.classList.toggle('ride-quiet', quietRide);
+    }
+    // a mouse the browser has not given back does not turn the view, and nothing else says so (after half a second:
+    // most times it is back at once; and not in a browser that a script drives, which may never be given it)
+    this.looseT = input.mouseLoose && !navigator.webdriver ? this.looseT + dt : 0;
+    this.lookLine.classList.toggle('on', this.looseT > 0.5);
     const canvas = g.rpg?.panels.riderCanvas;
     if (canvas !== this.portrait?.canvas) {
       this.portrait?.dispose();
