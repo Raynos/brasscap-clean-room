@@ -62,7 +62,7 @@ export class RollingView {
   constructor(private readonly g: Game, private readonly cars: Vehicle[]) {
     this.coach = cars.find(v => v.model.coach)!;
     // A finite life keeps travelling lights out of the stationary lamp bake.
-    this.lamps = this.coach.model.coach!.lamps.map(() => lights.add(new THREE.Vector3(0, -9999, 0), 0xffa04b, 4.5,
+    this.lamps = this.coach.model.coach!.lamps.map(() => lights.add(new THREE.Vector3(0, -9999, 0), 0xffc488, 4.1,
       { ttl: 60, life: 60, flicker: 0.14, priority: 0.45 }));
     this.distant = movingParts(cars.map(({ model, node }, i) => ({
       shape: silhouette(model.kind, model.length, i), node,
@@ -96,7 +96,7 @@ export class RollingView {
     for (let i = 0; i < this.lamps.length; i++) {
       const p = this.lamps[i], lamp = interior.lamps[i];
       p.ttl = p.life;
-      p.intensity = dark ? 1.25 : 0.6;
+      p.intensity = dark ? 0.93 : 0.36;
       if (this.far) p.pos.y = -9999;
       else {
         p.pos.set(0, -0.35, 0).applyMatrix4(lamp.matrix);

@@ -4,8 +4,8 @@ import { hash1 } from '../../core/noise';
 import { movingParts } from './rolling-batch';
 
 const gold = 0xd89a46;
-const oak = 0x884728;
-const walnut = 0x522b20;
+const oak = 0x594132;
+const walnut = 0x35292a;
 const iron = 0x28242b;
 const sides = [-1, 1];
 const bay = 10.2 / 8;
@@ -21,7 +21,7 @@ export function coachBody(m: MeshBuilder, paint: Col, seed: number) {
     for (let i = 0; i <= 8; i++) {
       const z = (i - 4) * bay;
       m.box(s * 1.395, 2.54, z * 0.973, 0.11, 1.18, i === 0 || i === 8 ? 0.28 : 0.13, paint);
-      m.box(s * 1.325, 2.53, z * 0.973, 0.06, 1.18, 0.14, oak);
+      m.box(s * 1.325, 2.53, z * 0.973, 0.06, 1.18, 0.14, walnut);
       if (i === 8) break;
       const centre = (z + bay / 2) * 0.973;
       for (const edge of sides) {
@@ -44,7 +44,7 @@ export function coachBody(m: MeshBuilder, paint: Col, seed: number) {
     }
     // Long benches, rolled front edge and iron legs.
     for (let i = 0; i < 3; i++) {
-      m.box(s * (0.85 + i * 0.186), 1.613, 0.5, 0.18, 0.094, 6.6, shade(0xac6131, 1 - i * 0.12));
+      m.box(s * (0.85 + i * 0.186), 1.613, 0.5, 0.18, 0.094, 6.6, shade(0x785842, 1 - i * 0.12));
       m.box(s * 1.297, 1.77 + i * 0.158, 0.5, 0.058, 0.149, 6.6, shade(oak, 1 + i * 0.15));
     }
     m.box(s * 0.78, 1.54, 0.5, 0.065, 0.08, 6.6, walnut);
@@ -55,7 +55,7 @@ export function coachBody(m: MeshBuilder, paint: Col, seed: number) {
 
     // A flat running surface exactly between the deck limits. The roof over
     // each platform stops below it, outside the jump.
-    m.box(s * 0.78, 3.686, 0, 0.1, 0.515, 10.2, paint);
+    m.box(s * 0.78, 3.686, 0, 0.1, 0.515, 10.2, walnut);
     m.box(s * 0.85, 3.921, 0, 0.094, 0.061, 10.2, gold, 0.5);
     for (let i = -4; i < 4; i++) {
       m.box(s * 0.833, 3.758, (i + 0.5) * bay, 0.018, 0.172, 1.1, [1.53, 0.79, 0.26]);
@@ -68,7 +68,7 @@ export function coachBody(m: MeshBuilder, paint: Col, seed: number) {
     m.box(s * 0.769, 3.991, 0, 0.045, 0.038, 10.2, gold, 0.65);
     for (let j = -2; j <= 2; j++) m.box(s * 0.69, 4, j * 2.42, 0.105, 0.019, 0.09, 0x513529, 0.3);
   }
-  for (let i = 0; i < 13; i++) m.box((i - 6) * 0.21, 1.147, 0, 0.204, 0.078, 10.2, shade(0x663424, 0.68 + hash1(seed + i) * 0.66));
+  for (let i = 0; i < 13; i++) m.box((i - 6) * 0.21, 1.147, 0, 0.204, 0.078, 10.2, shade(0x443736, 0.68 + hash1(seed + i) * 0.66));
   m.box(0, 3.912, 0, 1.71, 0.076, 10.2, iron);
   for (let i = -3; i <= 3; i++) {
     m.box(0, 3.817, i * bay, 1.48, 0.111, 0.099, walnut);
@@ -93,7 +93,7 @@ export function coachBody(m: MeshBuilder, paint: Col, seed: number) {
       m.box(0.963 * e, 2.25, z, 0.926, 2.28, 0.088, paint);
       m.box(0.519 * e, 2.25, z, 0.068, 2.19, 0.135, walnut);
       m.box(0.415 * e, 2.59, z, 0.047, 1.052, 0.115, gold, 0.52);
-      m.box(0, 2.59 + e * 0.54, z, 0.87, 0.046, 0.115, gold, 0.52);
+      m.box(0, 2.59 + e * 0.54, z, 0.87, 0.046, 0.115, walnut, 0.09);
       for (const x of [0.47, 0.88, 1.32]) m.box(e * x, 1.65, s * 6.21, 0.048, 0.931, 0.048, gold, 0.5);
       m.box(e * 0.9, 2.124, s * 6.21, 0.924, 0.059, 0.06, gold, 0.55);
       for (let i = 0; i < 3; i++) {
@@ -126,7 +126,7 @@ export function ironLoop(m: MeshBuilder, r: number, ry: number, width: number, o
     m.idx.push(j, b, b + 1, j, b + 1, j + 1, j, b + 1, b, j, j + 1, b + 1);
     if (band) m.idx.push(j, j + 2, b, b, j + 2, b + 2, j, b, j + 2, b, b + 2, j + 2);
   }
-  if (band) m.box(r, 0, -0.018, 0.042, 0.041, 0.062, 0xb58347, 0.61);
+  if (band) m.box(r, 0, -0.018, 0.027, 0.026, 0.049, 0x796242, 0.61);
 }
 
 function lampShape() {
@@ -145,7 +145,7 @@ export function furnishCoach(root: THREE.Mesh, material: THREE.Material) {
   const seats = Array.from({ length: 9 }, (_, i) => ({
     x: i < 5 ? -1.04 : 1.04, y: 1.66, z: i < 5 ? i - 2 : 7.5 - i, yaw: i < 5 ? Math.PI / 2 : -Math.PI / 2,
   }));
-  const cuffs = seats.map(p => new THREE.Vector3(Math.sign(p.x) * 0.65, 1.95, p.z));
+  const cuffs = seats.map(p => new THREE.Vector3(Math.sign(p.x) * 0.69, 1.915, p.z));
   const chain = new THREE.Group();
   chain.name = 'One chain';
   root.add(chain);
@@ -157,12 +157,12 @@ export function furnishCoach(root: THREE.Mesh, material: THREE.Material) {
       const shape = new MeshBuilder();
       if (open) {
         const s = Math.sign(p.x);
-        links.rod([p.x + s * 0.19, 1.64, p.z], [p.x + s * 0.09, 1.944, p.z], 0.023, 0.018, 5, iron, 0.45);
-        links.box(p.x + s * 0.047, 1.943, p.z, 0.136, 0.034, 0.049, gold, 0.56);
+        links.rod([p.x + s * 0.19, 1.64, p.z], [p.x + s * 0.09, p.y, p.z], 0.019, 0.014, 5, iron, 0.45);
+        links.box(p.x + s * 0.047, p.y, p.z, 0.115, 0.024, 0.035, 0x73543a, 0.56);
         links.box(p.x + s * 0.19, 1.668, p.z, 0.104, 0.026, 0.107, iron);
       }
-      shape.translate(0, open ? -0.077 : 0, 0).rotate(open ? 0 : 0.45, 0.45 * Math.sign(p.x), 0);
-      ironLoop(shape, 0.084, 0.083, 0.023, open, true);
+      shape.translate(0, open ? -0.046 : 0, 0).rotate(open ? 0 : 0.45, 0.45 * Math.sign(p.x), 0);
+      ironLoop(shape, 0.052, 0.051, 0.012, open, true);
       if (i) {
         const a = cuffs[i - 1];
         const n = Math.ceil(p.distanceTo(a) / 0.106);

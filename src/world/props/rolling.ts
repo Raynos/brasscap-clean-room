@@ -412,7 +412,7 @@ export function buildBoxcar(color: Col = 0x7a2e22, seed = 1): VehicleModel {
   underframe(m, L);
   // sheathed sides: boards of slightly different weather
   const BL = L - 0.7;
-  const N = 14;
+  const N = 26;
   for (const sx of [-1, 1]) {
     for (let i = 0; i < N; i++) {
       const z = -BL / 2 + (i + 0.5) * (BL / N);
@@ -424,9 +424,24 @@ export function buildBoxcar(color: Col = 0x7a2e22, seed = 1): VehicleModel {
     m.box(sx * (W / 2 + 0.09), Y1 - 0.08, 0.6, 0.04, 0.07, 4.4, IRON, 0.3);
     m.box(sx * (W / 2 + 0.09), (Y0 + Y1) / 2, -0.7, 0.03, 0.26, 0.08, IRON_LT, 0.4);
     for (const dz of [-0.75, 1.15]) m.box(sx * (W / 2 + 0.085), (Y0 + Y1) / 2 - 0.05, dz, 0.03, Y1 - Y0 - 0.3, 0.07, shade(color, 0.6), 0.05);
-    // a pale stripe and the road's initials as blocks
-    m.box(sx * (W / 2 + 0.04), Y1 - 0.5, -3.1, 0.02, 0.2, 2.2, 0xd9c9a0, 0);
-    m.box(sx * (W / 2 + 0.04), Y1 - 0.5, 3.4, 0.02, 0.2, 1.6, 0xd9c9a0, 0);
+    // Diagonal door battens, roller hangers and a black hasp.
+    m.push().translate(sx * 1.528, 2.35, 0.2).rotate(0.7, 0, 0);
+    m.box(0, 0, 0, 0.04, 2.81, 0.116, shade(color, 1.47)).pop();
+    for (const z of [-0.63, 1.03]) {
+      m.box(sx * 1.544, 3.45, z, 0.05, 0.285, 0.1, IRON);
+      m.rod([sx * 1.52, 3.61, z], [sx * 1.589, 3.61, z], 0.08, 0.08, 6, IRON_LT, 0.52);
+    }
+    m.box(sx * 1.56, 2.35, -0.824, 0.055, 0.073, 0.483, IRON);
+    m.box(sx * 1.58, 2.272, -0.966, 0.033, 0.152, 0.099, BRASS, 0.46);
+    for (const z of [-4.89, -3.05, -1.19, 1.53, 3.21, 4.89]) {
+      m.box(sx * 1.477, 2.392, z, 0.085, 2.54, 0.128, shade(color, 0.59));
+      for (const y of [1.29, 3.5]) m.box(sx * 1.518, y, z, 0.043, 0.288, 0.146, IRON, 0.36);
+    }
+    for (const y of [1.18, 3.64]) m.box(sx * 1.46, y, 0, 0.133, 0.11, BL + 0.1, shade(color, 0.46));
+    m.box(sx * 1.47, 2.9, -3.959, 0.04, 0.6, 1.39, 0xe2be83);
+    m.box(sx * 1.493, 2.9, -3.959, 0.02, 0.47, 1.26, color);
+    m.push().translate(sx * 1.508, 2.9, -3.959).rotate(Math.PI / 4, 0, 0);
+    m.box(0, 0, 0, 0.022, 0.275, 0.275, 0xf4c975).pop();
   }
   for (const sz of [-1, 1]) {
     m.box(0, (Y0 + Y1) / 2, (sz * BL) / 2, W, Y1 - Y0, 0.07, shade(color, 0.9), 0.05);
@@ -457,8 +472,23 @@ export function buildBoxcar(color: Col = 0x7a2e22, seed = 1): VehicleModel {
       true,
     );
   }
-  for (let i = 0; i < 12; i++) m.box(0, peak + 0.06, -BL / 2 + (i + 0.5) * (BL / 12), 0.62, 0.05, BL / 12 - 0.03, shade(0x8a6a48, 0.8 + 0.3 * hash1(i * 2.9 + seed)), 0);
-  brakeWheel(m, 0.5, peak, BL / 2 - 0.25);
+  for (const side of [-1, 1]) {
+    m.push().translate(side * 0.78, peak - 0.15, 0).rotate(0, 0, -side * 0.208);
+    for (let i = 0; i < 12; i++) {
+      const z = (i - 5.5) * (BL / 12);
+      m.box(0, 0, z, 1.52, 0.038, BL / 12 - 0.007, shade(0x464045, 0.82 + hash1(i + seed) * 0.4), 0.24);
+      m.box(0, 0.023, z + 0.401, 1.52, 0.034, 0.034, IRON, 0.4);
+    }
+    m.pop();
+    m.box(side * 0.29, peak + 0.058, 0, 0.04, 0.056, BL, BRASS, 0.5);
+  }
+  for (let i = 0; i < 12; i++) {
+    const z = (i - 5.5) * BL / 12;
+    m.box(0, peak + 0.06, z, 0.57, 0.06, BL / 12 - 0.018, shade(0x8a6041, 0.72 + 0.47 * hash1(i * 2.9 + seed)));
+    for (const sx of [-1, 1]) m.box(sx * 0.209, peak + 0.089, z - 0.29, 0.037, 0.004, 0.037, IRON, 0.43);
+  }
+  // End-mounted instead of a mast in the middle of the jump.
+  brakeWheel(m, -1.01, 2.548, BL / 2 + 0.144);
   return finish(m, {
     kind: 'boxcar',
     length: L,
@@ -492,9 +522,15 @@ export function buildFlatcar(seed = 1): VehicleModel {
   for (const [x, z, s, yaw] of cargo) {
     m.push().translate(x, 1.2, z).rotate(0, yaw, 0);
     m.box(0, s / 2, 0, s, s, s, shade(0xa98860, 0.8 + 0.3 * hash1(z + seed)), 0);
+    // Two hoops go right over the top. Fasten the diagonal to the end rails.
     for (const e of [-1, 1]) {
-      m.box((e * s) / 2, s / 2, 0, 0.04, s * 1.02, s * 1.02 * 0.12, shade(TIMBER, 0.6), 0);
-      m.box(0, s / 2, (e * s) / 2, s * 1.02, s * 0.12, 0.04, shade(TIMBER, 0.6), 0);
+      m.box(0, s + 0.007, e * s * 0.33, s, 0.022, 0.068, IRON_LT, 0.44);
+      for (const d of [-1, 1]) {
+        m.box(e * s * 0.5, s / 2, d * s * 0.33, 0.024, s, 0.068, IRON_LT, 0.44);
+        m.box(0, s * (0.5 + d * 0.437), e * s * 0.5, s, s * 0.11, 0.033, TIMBER);
+      }
+      m.push().translate(0, s / 2, e * (s * 0.5 + 0.019)).rotate(0, 0, e * 0.76);
+      m.box(0, 0, 0, 1.26 * s, 0.09 * s, 0.019, TIMBER).pop();
     }
     m.pop();
     boxes.push({ c: [x, 1.2 + s / 2, z], h: [s / 2 + 0.05, s / 2, s / 2 + 0.05] });
@@ -557,19 +593,37 @@ export function buildCaboose(): VehicleModel {
   coupler(m, L / 2 - 0.25, 1);
   coupler(m, -L / 2 + 0.25, -1);
   const BL = L - 2.4;
-  const C: Col = 0x9a2d22;
-  const N = 9;
+  const C: Col = 0xa73322;
+  const N = 17;
   for (const sx of [-1, 1]) {
     for (let i = 0; i < N; i++) {
       const z = -BL / 2 + (i + 0.5) * (BL / N);
-      const win = i === 2 || i === 6;
+      const win = i === 3 || i === 4 || i === 12 || i === 13;
       if (win) {
         m.box((sx * W) / 2, Y0 + 0.5, z, 0.07, 1.0, BL / N - 0.015, C, 0.05);
         m.box((sx * W) / 2, Y1 - 0.25, z, 0.07, 0.5, BL / N - 0.015, C, 0.05);
         m.box(sx * (W / 2 - 0.02), Y0 + 1.35, z, 0.03, 0.72, BL / N - 0.1, GLASS_LIT, 0);
       } else m.box((sx * W) / 2, (Y0 + Y1) / 2, z, 0.07, Y1 - Y0, BL / N - 0.015, shade(C, 0.86 + 0.26 * hash1(i * 2.1 + sx)), 0.05);
     }
-    m.box(sx * (W / 2 + 0.03), Y0 + 0.5, 0, 0.02, 0.18, BL * 0.7, 0xd9c9a0, 0);
+    for (const e of [-1, 1]) {
+      const z = e * 4.5 * BL / N;
+      m.box(sx * 1.411, 2.46, z, 0.06, 0.69, 0.65, [2.05, 1.03, 0.38]);
+      for (const d of [-1, 1]) {
+        m.box(sx * 1.459, 2.46, z + d * 0.357, 0.087, 0.8, 0.082, RED_DK);
+        m.box(sx * 1.467, 2.46 + d * 0.389, z, 0.113, 0.077, 0.846, 0x58251a);
+      }
+      m.box(sx * 1.455, 2.534, z, 0.035, 0.045, 0.665, RED_DK);
+      m.box(sx * 1.422, 2.21, e * 3.03, 0.119, 2.21, 0.16, RED_DK);
+    }
+    for (const y of [1.19, 3.23]) m.box(sx * 1.443, y, 0, 0.082, 0.124, BL, RED_DK);
+    // Brass side grabs and a ladder from each platform, outside the cupola.
+    ladder(m, sx * 0.95, sx * 3.28, 1.17, 3.42, sx);
+    for (const x of [0.75, 1.15]) m.box(sx * x, 2.34, sx * 3.28, 0.055, 2.3, 0.056, 0xe0a045, 0.6);
+    m.box(sx * 0.965, 3.914, 0.2, 0.06, 0.497, 0.082, RED_DK);
+    m.box(sx * 0.965, 3.914, sx * 0.962 + 0.2, 0.068, 0.821, 0.081, RED_DK);
+    m.box(0, 3.914, sx * 0.962 + 0.2, 0.078, 0.482, 0.069, RED_DK);
+    m.box(sx * 1.46, 3.367, 0, 0.126, 0.138, 8.35, IRON);
+    for (let i = 0; i < 6; i++) m.box(sx * 1.18, 3.427, (i - 2.5) * 1.19, 0.572, 0.026, 0.046, IRON_LT);
   }
   for (const sz of [-1, 1]) {
     m.box(0, (Y0 + Y1) / 2, (sz * BL) / 2, W, Y1 - Y0, 0.07, shade(C, 0.9), 0.05);
