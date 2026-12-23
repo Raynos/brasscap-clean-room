@@ -54,8 +54,14 @@
   bus.on('quest:completed', ({ questId }) => log(`handed in ${questId}, $${g.state.save.money}`));
   bus.on('player:levelup', ({ level }) => log(`level ${level}`));
 
+  /** A stall is logged once per step and reason; again only counts. */
   const stall = (why) => {
-    P.stalls.push({ at: P.now, why, t: f0(secs()), pos: [f0(pl().x), f0(pl().y), f0(pl().z)] });
+    const same = P.stalls.find((s) => s.at === P.now && s.why.replace(/[\d.-]+/g, '#') === why.replace(/[\d.-]+/g, '#'));
+    if (same) {
+      same.times++;
+      return;
+    }
+    P.stalls.push({ at: P.now, why, times: 1, t: f0(secs()), pos: [f0(pl().x), f0(pl().y), f0(pl().z)] });
     log(`STALL ${P.now}: ${why} (at ${f0(pl().x)},${f0(pl().y)},${f0(pl().z)})`);
   };
 
@@ -250,13 +256,25 @@
     } else still();
     if (d < 2.7) hands.tap('attack');
   };
-  /** Fight until nobody is after you. */
+  /** Fight until nobody is after you. Somebody he cannot get a line on is walked round to, or let be a while. */
+  const shy = new Map();
   const fight = async (max = 60) => {
     const t0 = secs();
+    let blind = 0;
     while (secs() - t0 < max && !g.state.dead) {
-      const list = aggro().sort((a, b) => a.wpos.distanceTo(pl()) - b.wpos.distanceTo(pl()));
+      const list = aggro()
+        .filter((m) => (shy.get(m.uid) ?? 0) < secs())
+        .sort((a, b) => a.wpos.distanceTo(pl()) - b.wpos.distanceTo(pl()));
       const m = list.find(sees) ?? list[0];
       if (!m || (!sees(m) && m.wpos.distanceTo(pl()) > 16)) break;
+      blind = sees(m) ? 0 : blind + 1;
+      if (blind > 14) {
+        blind = 0;
+        still();
+        await goto(() => (m.dead ? null : { x: m.wpos.x, y: m.wpos.y, z: m.wpos.z }), 3, { run: true, max: 6, dy: 4, until: () => m.dead || sees(m) });
+        if (!m.dead && !sees(m)) shy.set(m.uid, secs() + 12);
+        continue;
+      }
       beat(m);
       await sleep(70);
     }
@@ -695,6 +713,30 @@
     return !!won;
   };
 
+  /** The bottles on a fence: stand at the post, press it, and shoot what is still up, one after another. */
+  const shoot = async (id, oi, act) => {
+    const A = g.extras.activities;
+    for (let tries = 0; tries < 6 && at(id) === oi; tries++) {
+      if (!(await useProp(`extras:act:${act}`))) return false;
+      await sleep(600);
+      for (let t = 0; t < 1200 && A.run && at(id) === oi; t++) {
+        if (g.combat.stance !== 'gun' && t % 8 === 0) hands.tap('ranged');
+        const e = g.gfx.camera.position;
+        const b = A.run.targets.filter((x) => !x.hit).sort((p, q) => flat(p, pl()) - flat(q, pl()))[0];
+        if (b) {
+          const [dx, dy, dz] = [b.x - e.x, b.y + 0.22 - e.y, b.z - e.z];
+          const [yaw, pitch] = [Math.atan2(dx, dz), Math.atan2(dy, Math.hypot(dx, dz))];
+          turn(yaw, pitch, 0.35);
+          if (Math.abs(wrap(yaw - g.cam.yaw)) < 0.012 && Math.abs(pitch - g.cam.pitch) < 0.012 && A.run.phase === 'run') hands.tap('attack');
+        }
+        await sleep(60);
+      }
+      await sleep(1200);
+      if (at(id) === oi) log(`${act}: not good enough, going again`);
+    }
+    return at(id) !== oi;
+  };
+
   const chase = async (id, oi) => {
     const F = g.story.chase;
     const t0 = secs();
@@ -901,6 +943,10 @@
             return at(id) !== oi;
           }
         }
+        if (o.event === 'activity:finished') {
+          if (w) await goto(w, 12, { max: 500, dy: 9 });
+          return shoot(id, oi, key);
+        }
         if (o.event === 'train:boarded') return board(id);
         if (o.event === 'duel:finished') return duel(key);
       }
@@ -951,7 +997,9 @@
         else if (s === 'available') await talk(def.giver);
         else if (s === 'ready' && def.turnIn !== 'auto') await talk(def.turnIn);
         if (at(id) !== oi || Q.stateOf(id) !== s) P.steps.push({ key, secs: f0(secs() - P.since) });
-        await sleep(200);
+        // a step it cannot do at all: no use trying it five times a second
+        const stuck = P.stalls.find((x) => x.at === key);
+        await sleep(stuck ? Math.min(5000, 400 * stuck.times) : 200);
       }
       log(`== ${id} done in ${f0(secs() - began)} s, level ${g.state.level}, ${P.deaths} deaths so far`);
     }

@@ -197,8 +197,8 @@ export const SPAWN_REGIONS: SpawnRegion[] = [
     pack('draw_rim_coyotes', 94, 86, [COY, COY, COY, COY], { yaw: NE }),
     camp('pruitt_rustlers', 122, 98, [RGN, RUS, RGN]),
     pack('chimney_rattlers', 172, 8, [RAT, RAT, RAT], { r: 6 }),
-    // on the rise behind Pruitt's root cellar (sq_root_cellar)
-    pack('cellar_rattlers', 152, 96, [RAT, RAT, RAT], { r: 4 }),
+    // (well off the bottle fence at (150, 84): they broke up the shooting match)
+    pack('cellar_rattlers', 160, 34, [RAT, RAT, RAT], { r: 4 }),
   ]),
 
   // ======================================================== The Needles, 4-6
