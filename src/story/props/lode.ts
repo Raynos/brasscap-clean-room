@@ -9,10 +9,11 @@ import { metal } from './stuff';
 const { sin, cos, PI, abs, max } = Math;
 const ease = THREE.MathUtils.smoothstep;
 
+const rings = [0, 0.58, 0.86, 0.96, 1, 1.01];
+const facets = 12;
+
 export function scales(rows: number, cols: number, lid = 0): THREE.Mesh {
   const xyz: number[] = [], rgb: number[] = [], faces: number[] = [];
-  const rings = [0, 0.58, 0.86, 0.96, 1, 1.01];
-  const facets = 12;
   for (let j = 0; j < rows; j++) {
     for (let i = 0; i < cols; i++) {
       const seed = 83 * j + 71 * i;
@@ -53,6 +54,39 @@ export function scales(rows: number, cols: number, lid = 0): THREE.Mesh {
     mat.emissiveNode = mat.emissiveNode.add(vec3(1, 0.27, 0.037).mul(attribute('spill', 'float')));
   }
   return new THREE.Mesh(g, mat);
+}
+
+/** The side view with Pim looks left along the wall. Keep the plates in
+ * the lamp beam whole. Further down the seam use alternate spokes of the
+ * same fans, with the same normals, and omit what lies behind the lens. */
+export function sumpWall() {
+  const rows = 18, cols = 17;
+  const mesh = scales(rows, cols);
+  const g = mesh.geometry;
+  const whole = g.index!.count;
+  const index = Array.from(g.index!.array);
+  const stride = facets + 1;
+  // The first course is below the drained waterline.
+  for (let j = 1; j < rows; j++) {
+    for (let i = 0; i <= 10; i++) {
+      const at = (j * cols + i) * rings.length * stride;
+      const lit = i >= 5 && i <= 9 && j <= 8;
+      const step = lit ? 1 : 2;
+      let prev = at;
+      for (const k of lit ? [1, 2, 3, 4, 5] : [2, 3, 5]) {
+        const next = at + k * stride;
+        for (let n = step; n <= facets; n += step) {
+          if (prev !== at) index.push(prev + n - step, next + n, prev + n);
+          index.push(prev + n - step, next + n - step, next + n);
+        }
+        prev = next;
+      }
+    }
+  }
+  const side = index.length - whole;
+  g.setIndex(index);
+  g.setDrawRange(0, whole);
+  return { mesh, profile(on: boolean) { g.setDrawRange(on ? whole : 0, on ? side : whole); } };
 }
 
 // A domed amber iris. Threads spread from a ragged collarette to the black

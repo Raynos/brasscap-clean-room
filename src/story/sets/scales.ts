@@ -5,7 +5,7 @@ import { lookFor } from '../../chars/looks';
 import { B } from '../../chars/skeleton';
 import type { Actor } from '../actors';
 import { Lantern } from '../props/lamp';
-import { scales } from '../props/lode';
+import { sumpWall } from '../props/lode';
 import { at, forge, painted } from '../props/plate';
 import { metal } from '../props/stuff';
 import { Sump } from '../props/sump';
@@ -22,7 +22,7 @@ export class ScalesSet extends SceneSet {
   private pool!: Sump;
   private runoff!: THREE.InstancedMesh;
   private readonly bead = new THREE.Matrix4();
-  private hide!: THREE.Mesh;
+  private wall!: ReturnType<typeof sumpWall>;
   private keyLight!: ReturnType<SceneSet['lamp']>;
   private bounce!: ReturnType<SceneSet['lamp']>;
 
@@ -34,15 +34,14 @@ export class ScalesSet extends SceneSet {
       painted(new THREE.BoxGeometry(14, 8.8, 0.41), 0x262730, 0.19, at(0, 3.87, -0.32)),
       painted(new THREE.BoxGeometry(9, 0.54, 2.37), 0x413632, 0.27, at(0, 0.27, 0.94)),
     ]);
-    this.hide = scales(18, 17);
-    this.hide.scale.set(1.67, 1.53, 1.4);
-    this.hide.position.y = 3.92;
-    this.pool = new Sump(this.hide);
+    this.wall = sumpWall();
+    this.wall.mesh.scale.set(1.67, 1.53, 1.4);
+    this.wall.mesh.position.y = 3.92;
+    this.pool = new Sump(this.wall.mesh);
     this.runoff = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0x98afbb }), 42);
     this.runoff.frustumCulled = false;
-    bank.add(cliff, this.hide, this.pool.mesh, this.runoff);
+    bank.add(cliff, this.wall.mesh, this.pool.mesh, this.runoff);
     this.pim = this.bring('pim', { ...lookFor('pim'), plume: 0xd9a13a, scarfTails: true }, 126, bank).at(0, 0.54, 1.04, Math.PI - 0.23);
-    this.pim.anim.play('pim_lantern');
     this.lantern = new Lantern(0.85);
     bank.add(this.lantern.root);
     this.grade({ ...MINE, exposure: 0.68 });
@@ -55,8 +54,22 @@ export class ScalesSet extends SceneSet {
   override update(t: number, dt: number): void {
     const now = t + dt, water = now < SCALES.gulp;
     this.bounce.light.intensity = 2.09 * ease(now, 6.92, 7.18);
-    this.pim.anim.scrub('pim_lantern', t / 10);
+    // A streamed body arrives with a fresh animator. Pose it on this
+    // frame, before reading the bail, so the lantern stays in the hand.
+    const anim = this.pim.anim;
+    const arrived = anim.acting?.name !== 'pim_lantern';
+    if (arrived) anim.play('pim_lantern');
+    anim.scrub('pim_lantern', t / this.def.length);
+    if (arrived) anim.update(0);
     this.pim.root.visible = this.lantern.root.visible = !water;
+    const body = this.pim.human;
+    // Cast.update still saw the previous camera on the cut. Give the
+    // triangles back to the wall as soon as the lens is behind Pim.
+    if ('pin' in body && now >= this.cut(2) && body.pin !== 'mid') {
+      body.pin = 'mid';
+      body.update?.(0, this.g.gfx.camera, null);
+    }
+    this.wall.profile(!water && now < this.cut(2));
     const level = 1.71 - 1.163 * ease(now, SCALES.drain, SCALES.gulp);
     this.pool.mesh.position.y = level;
     this.keyLight.light.intensity = water ? 0.32 : 0.59;
@@ -100,10 +113,10 @@ export class ScalesSet extends SceneSet {
     this.runoff.count = n;
     this.runoff.instanceMatrix.needsUpdate = true;
     const inhale = ease(t, SCALES.breath, SCALES.skid - 0.42) - ease(t, SCALES.skid - 0.42, SCALES.still);
-    this.hide.position.z = 0.36 * inhale;
-    this.hide.position.y = 3.92 + 0.12 * inhale;
-    this.pool.middle.value = origin.y + this.hide.position.y;
-    this.hide.scale.x = 1.67 + 0.08 * inhale;
+    this.wall.mesh.position.z = 0.36 * inhale;
+    this.wall.mesh.position.y = 3.92 + 0.12 * inhale;
+    this.pool.middle.value = origin.y + this.wall.mesh.position.y;
+    this.wall.mesh.scale.x = 1.67 + 0.08 * inhale;
   }
 
   override leave(): void { this.pim?.anim.stop('pim_lantern'); }

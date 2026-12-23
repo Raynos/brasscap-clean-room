@@ -16,7 +16,7 @@ import { assemble, Solids, survey, type Placement } from './placement';
 import { WORK_SPOTS } from './places/spots';
 import { ROOM_BOXES } from './places/rooms';
 import { PIECES } from './props/packs';
-import { later, splitPacks } from './props/ride-detail';
+import { firstLevel, splitPacks } from './props/ride-detail';
 import { reachOf } from './props/field';
 import { ridePath } from './ride-path';
 import { splitOpening } from '../../tools/ride-ground';
@@ -110,8 +110,11 @@ it.skipIf(!hasBake())('the real worker returns the same world and every solid in
   const missed = new Set<string>();
   for (const { name, c, r } of p.placed) {
     const def = PIECES.get(name)!;
-    if (!splitPacks.includes(def.pack) || !later(name, def)) continue;
-    const reach = reachOf(def, 0, r) + r * 0.5 + 16;
+    if (!splitPacks.includes(def.pack)) continue;
+    const first = firstLevel(def.pack, name, def);
+    if (!first) continue;
+    // A silhouette-only piece must also be outside the middle level's reach.
+    const reach = Math.max(5, reachOf(def, first - 1, r)) + r * 0.5 + 16;
     if (route.some(([x, y, z]) => Math.hypot(c.x - x, c.y - y - 4, c.z - z) < reach)) missed.add(name);
   }
   expect(p.placed.length).toBeGreaterThan(500);

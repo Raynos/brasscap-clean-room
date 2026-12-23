@@ -66,7 +66,7 @@ import { SetBack } from './setback';
 import { harm } from './setback-logic';
 import { Unstuck } from './unstuck';
 import { Wardrobe } from './wardrobe';
-import { bringGangs, rankFoes } from '../chars/folk/foe';
+import { bringGangs, bringLookout, rankFoes } from '../chars/folk/foe';
 import { bringLeaders } from '../chars/folk/leaders';
 import { drifterOf, type Drifter } from '../story/drifters';
 import { Story } from '../story/story';
@@ -225,11 +225,14 @@ export class Game {
     const q = new URLSearchParams(location.search);
     // Once a new drifter has been chosen their download can overlap building
     // the world. Continue still waits for a validated save before picking.
+    const staged = stageRide && answer?.what === 'new' && !q.has('opening') && !q.has('oldbody');
+    // The train only spawns cutthroats. Continue can start beside any foe.
+    const lookout = staged ? bringLookout() : undefined;
     const loadRider = async ({ body, look }: Drifter) => {
       try {
         const { makeFolk } = await import('../chars/folk/folk');
         const rider = await makeFolk(body, { tier: g.gfx.tier.name, look, renderer: g.gfx.renderer,
-          ride: stageRide && answer?.what === 'new' && !q.has('opening') });
+          ride: staged });
         rider.who = 'player';
         return rider;
       } catch (e) {
@@ -249,8 +252,7 @@ export class Game {
       show();
     });
     load.done('terrain');
-    // (the gangs' new bodies come while the town is built; until they are in, the old ones stand in)
-    if (!q.has('oldbody')) bringGangs();
+    const foes = lookout ?? (q.has('oldbody') ? undefined : bringGangs());
     bringLeaders(g.gfx);
     performance.mark('boot:terrain');
     g.gfx.scene.add(g.terrain.group);
@@ -314,6 +316,7 @@ export class Game {
     g.gfx.scene.add(g.world.group);
     g.gfx.shadows.farDirty = true;
 
+    if (staged || answer?.what === 'continue') await foes;
     if (entry && !entry.unchanged()) {
       // A different tab played on during the download. Show its current slot.
       location.replace(location.pathname);
@@ -532,6 +535,7 @@ export class Game {
     performance.mark('boot:ready');
     if (streamFar) void g.finishLandscape();
     void body?.finishLocks();
+    if (staged) void bringGangs();
     return g;
   }
 
