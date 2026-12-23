@@ -444,11 +444,10 @@ export class Rpg implements System {
     if (this.panels.isOpen) return;
     const g = this.game;
     const id = a.def.id;
-    if (!chained) bus.emit('npc:talked', { npcId: id });
+    this.npcs.beginTalk(a, chained);
     const conv = buildConversation(this.quests, id, g.state.level);
     const handIns = conv.turnIns.length > 0;
     this.talkWork = handIns || conv.offers.length > 0;
-    a.talking = true;
     g.combat.putAway();
     this.talkWith = a;
     this.talkStart.copy(g.player.pos);
@@ -460,7 +459,7 @@ export class Rpg implements System {
     g.player.yaw = Math.atan2(a.pos.x - g.player.pos.x, a.pos.z - g.player.pos.z);
     this.frameTalk(a);
     this.panels.openDialogue(conv, () => {
-      a.talking = false;
+      this.npcs.endTalk(a);
       this.heard.set(a, g.time);
       if (this.talkWith === a) this.talkWith = null;
       g.cam.director.drop('talk');
