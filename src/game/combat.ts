@@ -42,6 +42,8 @@ const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
 const _c = new THREE.Vector3();
 const _d = new THREE.Vector3();
+const _aimD = new THREE.Vector3();
+const _aimO = new THREE.Vector3();
 const _dir = new THREE.Vector3();
 const _hit: HitInfo = { mob: null as unknown as Mob, dist: 0, point: new THREE.Vector3(), head: false };
 const _mobs: Mob[] = [];
@@ -380,7 +382,7 @@ export class Combat implements System {
       pl.anim.aimPitch = cam.pitch;
       pl.anim.aimYaw = 0;
     } else if (!this.swinging) pl.anim.aim = 0;
-    this.vm.update(dt, { on: gunOut && !busy, ads: cam.ads, speed: pl.speed, lookX: input.lookX, lookY: input.lookY, sprint: false, air: !pl.grounded, tanY: Math.tan((g.gfx.camera.fov * DEG) / 2), aspect: g.gfx.camera.aspect, far: this.markFar(dt) });
+    this.vm.update(dt, { on: gunOut && !busy, seen: !cam.third, ads: cam.ads, speed: pl.speed, lookX: input.lookX, lookY: input.lookY, sprint: false, air: !pl.grounded, tanY: Math.tan((g.gfx.camera.fov * DEG) / 2), aspect: g.gfx.camera.aspect, far: this.markFar(dt) });
     if (gunOut) {
       // light the hands as the head is lit: in the sun unless something stands between the eye and it
       const cg = g.gfx.camera;
@@ -759,10 +761,20 @@ export class Combat implements System {
       this.farT = 0.1;
       const cg = this.game.gfx.camera;
       const m = this.assist;
-      const h = m ? null : this.game.physics.raycast(cg.position, cg.getWorldDirection(_d), 60);
+      const h = m ? null : this.game.physics.raycast(this.aimFrom(), cg.getWorldDirection(_d), 60);
       this.far = Math.max(4, m ? m.wpos.distanceTo(cg.position) : h ? h.dist : 60);
     }
     return this.far;
+  }
+
+  /** Where a shot sets out along the lens's own line: the eye, or with the lens over his shoulder (`?aim=third`) level with him, so nothing behind him stops it. */
+  private aimFrom(): THREE.Vector3 {
+    const cg = this.game.gfx.camera;
+    if (!this.game.cam.third) return cg.position;
+    const p = this.game.player.pos;
+    cg.getWorldDirection(_aimD);
+    const d = (p.x - cg.position.x) * _aimD.x + (p.y + 1.4 - cg.position.y) * _aimD.y + (p.z - cg.position.z) * _aimD.z;
+    return _aimO.copy(cg.position).addScaledVector(_aimD, Math.max(0, d));
   }
 
   private updateGun(dt: number, w: WeaponDef, busy: boolean): void {
@@ -794,7 +806,7 @@ export class Combat implements System {
 
     // ---- aim assist: slow the thumb on a target, lean toward it, pull on scope-in
     const fwd = _dir.copy(cam.forward);
-    const eye = g.gfx.camera.position;
+    const eye = this.aimFrom();
     let best: Mob | null = null;
     let bestAng = (touch ? 9 : 4) * DEG;
     for (const m of g.mobs.list) {
@@ -913,7 +925,7 @@ export class Combat implements System {
     const cg = g.gfx.camera;
     const st = g.state;
     const touch = input.device === 'touch';
-    const eye = cg.position;
+    const eye = this.aimFrom();
     cg.getWorldDirection(_dir);
     if (at) _dir.copy(at);
     const base = _dir.clone();
@@ -924,7 +936,7 @@ export class Combat implements System {
     const shoved = new Set<Mob>();
     if (this.steadyT > 0) mult *= SKILL.buffalo_steady!.mult;
     this.vm.fire(Math.min(2.2, 0.6 + (w.recoil ?? 2) * 0.16), cam.ads > 0.5);
-    const muzzle = this.vm.muzzle(cg, new THREE.Vector3());
+    const muzzle = cam.third && this.held ? new THREE.Vector3().copy(this.held.tip).applyMatrix4(this.held.mesh.matrixWorld) : this.vm.muzzle(cg, new THREE.Vector3());
     g.vfx.muzzle(muzzle, base, w.cls === 'coachgun' || w.cls === 'buffalo' ? 1.6 : 1, false);
     const right = new THREE.Vector3().crossVectors(base, cg.up).normalize();
     const up = new THREE.Vector3().crossVectors(right, base);
