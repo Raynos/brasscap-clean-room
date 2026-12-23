@@ -1979,6 +1979,10 @@ ul.leg li {
   height: 62%;
   filter: none;
 }
+.pg.reopened {
+  background: #16503c;
+  color: #fff4cd;
+}
 .pg.tr {
   background: var(--brass);
   border-color: #2a160d;

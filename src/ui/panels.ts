@@ -12,6 +12,7 @@ import './timetable.css';
 import { dailyNotice } from './notices';
 import { PanelFocus } from './panel-focus';
 import { bus } from '../core/events';
+import { railMask } from '../game/extras/rail-sites';
 import type { AnyItemDef, GearDef, ItemDef, WeaponClass, WeaponDef } from '../game/defs';
 import { BAG_UPGRADE_SLOTS, getDef, getNpc, getShop, getSkill, RARITY_COLOR, RARITY_NAME } from '../game/data';
 import type { Conversation, IQuestLog, QuestView, Waypoint } from '../game/quests/types';
@@ -491,6 +492,7 @@ export class Panels {
   private view: MapView;
   private marks: MapMark[] = [];
   private marksN = -1;
+  private railOpen = 0;
   private wps: Waypoint[] = [];
   private wpRev = -1;
   private pins: MapPin[] = [];
@@ -1841,9 +1843,11 @@ export class Panels {
 
   private syncMarks(): void {
     const disc = this.deps.state.save.discovered;
-    if (disc.length !== this.marksN) {
+    const mask = railMask(this.deps.state.save.flags);
+    if (disc.length !== this.marksN || mask !== this.railOpen) {
       this.marksN = disc.length;
-      buildMarks(disc, this.marks);
+      this.railOpen = mask;
+      buildMarks(disc, this.marks, this.deps.state.save.flags);
       this.mapDirty = true;
     }
     const rev = this.deps.quests.revision;
@@ -1897,6 +1901,7 @@ export class Panels {
         <div class="poi-h"><span class="pg ${m.named ? (m.travel ? 'tr' : m.kind) : 'unk'}">${m.named ? icon(poiGlyph(m)) : '?'}</span><div><h3>${m.named ? esc(m.name) : 'Unexplored'}</h3><p>${m.named ? `${kind} · ` : ''}${esc(reg?.[0] ?? '')}${reg ? ` <span class="dim">${reg[1]}</span>` : ''}</p></div></div>
         <p class="poi-d">${here ? `${icon('compass')}You are here` : `${icon('compass')}${Math.round(dist)} m ${this.bearing(poi.x - p.x, poi.z - p.z)}`}</p>
         ${!m.named ? `<p class="pn-none">Something is out here. Ride closer to find out.</p>` : ''}
+        ${m.reopened ? `<p class="poi-q">${icon('flag')}${esc(m.reopened)}</p>` : ''}
         ${wpHere.map((w) => `<p class="poi-q">${icon('bang')}${esc(w.label)}</p>`).join('')}
         ${m.named && m.kind === 'activity' ? activitiesAt(poi.x, poi.z).map((a) => this.bestHtml(a.id)).join('') : ''}
         ${m.travel && !m.discovered ? `<p class="pn-none">Find this hitching post on horseback to ride here from any other.</p>` : ''}
@@ -1974,6 +1979,7 @@ export class Panels {
       ${item('qp offer', '!', 'Work offered')}
       ${item('qp handin', '?', 'Pay waiting')}
       ${item('tr', 'horseshoe', 'Hitching post')}
+      ${this.railOpen ? item('reopened', 'flag', 'Line reopened') : ''}
       ${item('activity', 'aim', 'Pastime')}
     </ul><h6 class="leg-h">The country</h6><ul class="leg">
       ${item('town', 'town', 'Town')}
