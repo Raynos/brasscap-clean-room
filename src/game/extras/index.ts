@@ -3,6 +3,7 @@
 // after the train and ticks it. Console: __bc.game.extras (see goto / journal).
 import { ACTIVITIES, getActivity } from '../data/activities';
 import { loadPortraits } from '../../world/props/portraits';
+import { loadCuts } from '../../world/props/jobs';
 import { COLLECT_SETS, getCollectible } from '../data/collectibles';
 import { CONTAINERS, containerFlag, getContainer } from '../data/containers';
 import { HAPPENINGS, HAPPENING_SITES, getHappening } from '../data/happenings';
@@ -89,6 +90,7 @@ export class Extras implements System {
       this.inkRequested = true;
       const prints = this.g.world.dresser.packs.prints;
       void loadPortraits().then(ready => { if (ready) prints.reprint?.('wanted-'); });
+      if (prints.has('job-')) void loadCuts().then(ready => { if (ready) prints.reprint?.('job-'); });
     }
     this.railway.update(dt);
     this.bugle.update(dt);

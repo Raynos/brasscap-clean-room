@@ -2,7 +2,8 @@
 // landscape phone and desktop. Panels (bags, map, quests ...) live elsewhere.
 import * as THREE from 'three';
 import { bus } from '../core/events';
-import { hudShow, type HudShow } from './quiet-logic';
+import { deskIdle, hudShow, LINGER, type HudShow } from './quiet-logic';
+import { getSkill } from '../game/data/skills';
 import { Messages, TOAST_HOLD, type Banner } from './messages-logic';
 import { clearDamage } from './fight-labels';
 import { clampLabel, placeNumber } from './spread-logic';
@@ -38,7 +39,7 @@ const BUTTONS: BtnSpec[] = [
   { act: 'skill2', cls: 'b-skill2', ic: 'star', key: 'E' },
   { act: 'reload', cls: 'b-reload', ic: 'reload', key: 'R', size: 'small', only: 'fp' },
   { act: 'dodge', cls: 'b-dodge', ic: 'dodge', key: 'C' },
-  { act: 'jump', cls: 'b-jump', ic: 'jump', key: 'Spc' },
+  { act: 'jump', cls: 'b-jump', ic: 'jump', key: 'Space' },
   { act: 'holster', cls: 'b-holster', ic: 'holster', key: 'X', size: 'small' },
   { act: 'ranged', cls: 'b-swap', ic: 'swap', key: '2', size: 'small', only: 'fp' },
   { act: 'heal', cls: 'b-heal', ic: 'heal', key: 'H', size: 'small' },
@@ -74,6 +75,12 @@ const SKILL_ICON: Record<string, string> = {
 
 /** Buttons whose cooldown keeps the quiet desktop HUD up. */
 const STIRS = new Set(['skill1', 'skill2', 'heal', 'dynamite', 'lariat']);
+
+const ACTION_NAMES: Partial<Record<Action, string>> = {
+  attack: 'Attack', aim: 'Aim', reload: 'Reload', dodge: 'Dodge', jump: 'Jump',
+  holster: 'Switch weapon', ranged: 'Swap guns', heal: 'Drink tonic', dynamite: 'Dynamite',
+  lariat: 'Lariat', mount: 'Mount', skill1: 'First skill', skill2: 'Second skill', confirm: 'Wheel',
+};
 
 /** `key` is the desktop key cap. On phones the minimap stands in for the map button. */
 const MENU: { act: Action; ic: string; key: string; label: string }[] = [
@@ -238,7 +245,7 @@ export class Hud {
     this.tGhost = this.target.querySelector('.bar-hp b')!;
     root.append(this.tracker, this.target);
     root.append(this.riderFx, this.foeFx);
-    const wake = () => { this.awakeUntil = performance.now() + 4000; };
+    const wake = () => { this.awakeUntil = performance.now() + LINGER * 1000; };
     for (const event of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'focusin']) {
       window.addEventListener(event, wake, { passive: true });
     }
@@ -268,6 +275,9 @@ export class Hud {
         `${icon(b.ic)}<i class="cd"></i><span class="cdn"></span><span class="n"></span><span class="key">${b.key}</span>`,
       );
       e.dataset.act = b.act;
+      const name = b.ic === 'fire' ? 'Fire' : b.cls === 'b-draw' ? 'Draw' : ACTION_NAMES[b.act]!;
+      e.setAttribute('aria-label', name);
+      if (b.key) e.dataset.title = `${name} (${b.key})`;
       // (the wheel runs its own finger: thumbs.ts)
       if (b.cls !== 'b-wheel') input.bindButton(e, b.act, { lookWhileHeld: !!b.look, repeat: b.repeat, as: b.act === 'dodge' ? () => (this.layoutKind === 'desktop' ? 'dodge' : this.thumbs.dodgeAct()) : undefined });
       actions.append(e);
@@ -339,6 +349,7 @@ export class Hud {
     this.root.classList.remove('portrait', 'landscape', 'desktop');
     this.root.classList.add(kind);
     this.thumbs?.place(kind);
+    for (const b of this.btns.values()) b.title = kind === 'desktop' ? b.dataset.title ?? '' : '';
     this.root.style.setProperty('--k', String(kind === 'desktop' ? desktopScale(w, h) : 1));
     if (this.promptEl?.classList.contains('on')) this.promptKey.innerHTML = kind === 'desktop' ? 'F' : icon(this.promptIc);
   }
@@ -495,7 +506,16 @@ export class Hud {
   /** The picture on a skill's button: by the skill. */
   skill(name: string, id: string | undefined): void {
     this.show(name, !!id);
-    if (id) this.setIcon(name, SKILL_ICON[id] ?? 'star');
+    const b = this.btns.get(name);
+    if (!id || !b || b.dataset.skill === id) return;
+    b.dataset.skill = id;
+    this.setIcon(name, SKILL_ICON[id] ?? 'star');
+    const skill = getSkill(id);
+    if (skill) {
+      b.setAttribute('aria-label', skill.name);
+      b.dataset.title = `${skill.name} (${name === 'skill1' ? 'Q' : 'E'}) · ${skill.desc}`;
+      if (this.layoutKind === 'desktop') b.title = b.dataset.title;
+    }
   }
 
   show(name: string, on: boolean): void {
@@ -609,8 +629,9 @@ export class Hud {
     }
     this.portrait?.draw(dt);
     if (this.layoutKind === 'desktop') {
-      if (input.moveX || input.moveY || input.lookX || input.lookY) this.awakeUntil = performance.now() + 4000;
-      const idle = performance.now() > this.awakeUntil && !g.mobs?.inCombat;
+      const now = performance.now();
+      if (input.moveX || input.moveY || input.lookX || input.lookY) this.awakeUntil = now + LINGER * 1000;
+      const idle = deskIdle(now, this.awakeUntil, !!g.mobs?.inCombat, this.stirT);
       if (idle !== this.idle) {
         this.idle = idle;
         this.root.classList.toggle('bar-idle', idle);
@@ -618,8 +639,15 @@ export class Hud {
     }
     if ((this.effectT -= dt) <= 0) {
       this.effectT = 0.1;
-      const own = riderEffects(g.state.buffs);
+      const own = riderEffects(g.state.buffs, this.layoutKind === 'desktop');
       const other = foeEffects(g.mobs?.focus ?? g.mobs?.boss);
+      const mount = this.btns.get('mount')!;
+      const ride = g.horse?.mounted ? 'Dismount' : 'Mount';
+      if (mount.getAttribute('aria-label') !== ride) {
+        mount.setAttribute('aria-label', ride);
+        mount.dataset.title = ride + ' (V)';
+        if (this.layoutKind === 'desktop') mount.title = mount.dataset.title;
+      }
       if (own !== this.riderFx.textContent) this.riderFx.textContent = own;
       if (other !== this.foeFx.textContent) this.foeFx.textContent = other;
     }

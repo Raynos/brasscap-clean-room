@@ -197,7 +197,9 @@ const river: Port = (m, u) => {
     const ridge = float(1).sub(abs(vnoise(bent).mul(2).sub(1)));
     const patch = smoothstep(0.42, 0.7, vnoise(cq.mul(0.6).add(3.1)));
     const crest = smoothstep(0.9, 0.97, ridge).mul(patch).mul(smoothstep(0.4, 1.4, d)).mul(0.55);
-    col.assign(mix(col, vec3(0.9, 0.88, 0.82).mul(lit.mul(0.9).add(0.05)), clamp(foam.mul(0.85).add(streak).add(crest), 0, 1)));
+    // At grazing angles the white lines collapse to bars across the river.
+    const facing = smoothstep(0.12, 0.54, abs(V.y));
+    col.assign(mix(col, vec3(0.9, 0.88, 0.82).mul(lit.mul(0.9).add(0.05)), clamp(foam.mul(0.85).add(streak.add(crest).mul(facing)), 0, 1)));
     // it writes no depth, so it hazes itself
     const f = fogAmount(wp, cameraPosition);
     col.assign(mix(col, f.rgb, f.a));

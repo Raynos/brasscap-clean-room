@@ -115,7 +115,8 @@ it.each(SCENES)('$id, if it throws every time, is told in words the fourth time 
   st.say = (id: string | null) => { if (id) said.push(id); };
   st.page.black = (to: number) => { black.push(to); };
   // everything it is played with is broken: putting it on, its lens and its marks
-  st['g'].combat.putAway = () => { throw Error('broken'); };
+  // Even a free shot that leaves a drawn gun alone needs the cast.
+  Object.defineProperty(st['g'].rpg.npcs, 'list', { get() { throw Error('broken'); } });
   st.mark = () => { throw Error('broken'); };
   for (let n = 1; n <= CRASHES; n++) {
     expect(() => st.play(def.id)).toThrow('broken');
@@ -180,4 +181,31 @@ it.each(['skip', 'end', 'dead'] as const)('4.19 is said however the scene at the
   // (watched to the end, the scene says it itself, once it has that line)
   const own = why === 'end' && getScene('dollar')!.lines!.some((l) => l.id === '4.19');
   expect(said).toEqual(own ? [] : ['4.19']);
+});
+
+const entrances = [
+  ['deacon', 'mq05', 5], ['bess', 'mq08', 3], ['hobb', 'mq09', 3], ['scales', 'mq11', 5],
+  ['crowe', 'mq12', 7], ['wakes', 'mq12', 10], ['rises', 'mq13', 4], ['falls', 'mq13', 5],
+] as const;
+
+it.each(entrances)('%s cannot hold up %s if its set fails', (id, quest, step) => {
+  const { st, state } = stage();
+  const p = id === 'deacon' ? [90, 336.15, 219.2] : id === 'hobb' ? [90, 18.3, 331] : [386, 6, 422];
+  const tender = {};
+  Object.assign(st['g'].player, { pos: new Vector3(...p), grounded: true });
+  Object.assign(st['g'].mobs, { list: ['boss_deacon', 'boss_bess', 'boss_ma_hobb', 'boss_crowe'].map(id => ({ def: { id } })) });
+  Object.assign(st['g'], { train: { riding: tender, vehicles: [{}, tender] }, queen: { atStand: true, mob: { dead: step === 5 } } });
+  state.save.quests[quest] = { state: 'active', objective: step, count: 0 };
+  expect(st['entrance']()).toBe(id);
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  st.page.hush = () => { throw Error('setup'); };
+  const released = vi.spyOn(st.director['lens'], 'release');
+  st['insert'](id);
+  expect(st.seen(id)).toBe(true);
+  expect(st.director.scene).toBeNull();
+  expect(st.step(quest)).toBe(step);
+  expect(input.heldBy('scene')).toBe(false);
+  expect(released).toHaveBeenCalledOnce();
+  expect(state.damage(1)).toBe(1);
+  expect(st.play(id)).toBe(false);
 });

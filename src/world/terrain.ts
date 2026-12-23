@@ -67,7 +67,9 @@ export function strataTexture(): THREE.DataTexture {
     data[i * 4] = Math.round(Math.min(1, c.r) * 255);
     data[i * 4 + 1] = Math.round(Math.min(1, c.g) * 255);
     data[i * 4 + 2] = Math.round(Math.min(1, c.b) * 255);
-    data[i * 4 + 3] = 255;
+    // how far the nearest parting of the courses is, below (+) or above (-), to two metres: the rock's lips are drawn by it
+    const over = co + 1 < COURSES.length ? COURSES[co + 1]!.y - y : 99;
+    data[i * 4 + 3] = Math.round((Math.max(-2, Math.min(2, inC < over ? inC : -over)) / 4 + 0.5) * 255);
   }
   const tex = new THREE.DataTexture(data, 1, N, THREE.RGBAFormat);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -219,6 +221,7 @@ export class Terrain {
   }
 
   /** Only a new game on the train can start before the rest of the rock arrives. */
+  finishTrack?: () => Promise<void>;
   finishGround?: () => Promise<void>;
 
   private requested?: ReturnType<typeof loadGround>;
@@ -231,7 +234,7 @@ export class Terrain {
       this.heights = new Float32Array(height);
       this.sky = new Uint8Array(probe);
       onFields();
-    });
+    }, import.meta.env.PROD);
     // A connection can fail while the player is still choosing. load awaits
     // the original promise and reports the error through the usual path.
     void this.requested.catch(() => {});
@@ -239,7 +242,7 @@ export class Terrain {
 
   async load(onProgress?: (f: number) => void): Promise<void> {
     onProgress?.(0.1);
-    const { manifest: m, buffers, chunks, remainder } = await (this.requested ?? loadGround());
+    const { manifest: m, buffers, chunks, track, remainder } = await (this.requested ?? loadGround());
     this.requested = undefined;
     this.manifest = m;
     const hBuf = buffers['height.bin']!;
@@ -284,7 +287,12 @@ export class Terrain {
     // installBase already has the material. A second import made startup depend on a 48-byte re-export.
     this.material = terrainBase.make!() as THREE.ShaderMaterial;
     await this.addGround(buffers, chunks);
+    if (track) this.finishTrack = async () => {
+      await this.addGround(buffers, await track());
+      this.finishTrack = undefined;
+    };
     if (remainder) this.finishGround = async () => {
+      await this.finishTrack?.();
       const rest = await remainder();
       await this.addGround(buffers, rest);
       this.chunks.sort((a, b) => a.positions.byteOffset - b.positions.byteOffset);

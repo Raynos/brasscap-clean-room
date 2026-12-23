@@ -517,16 +517,12 @@
 #ui.calm:not(.desktop) > .plate .pips {
   padding-left: 0;
 }
-/* A desktop at rest (calm: full health, no fight, the gun put away) shows what the street's painting
-   shows: the map and the tracker, the menu, a line when there is one. The plate and the hotbar ease
-   out, and come back with a fight, a hurt, a coin or a skill used. (At rest they were two of seven
-   groups on the glass, and the full bar lay across the drifter's boots.) */
-#ui.desktop > .plate,
-#ui.desktop .actions {
+/* The plate follows health and stamina. Keyboard shortcuts follow input
+   and cooldowns independently (play.css). */
+#ui.desktop > .plate {
   transition: opacity 0.35s ease, translate 0.35s ease;
 }
-#ui.desktop.calm > .plate,
-#ui.desktop.calm .actions {
+#ui.desktop.calm > .plate {
   opacity: 0;
   translate: 0 8px;
   pointer-events: none;

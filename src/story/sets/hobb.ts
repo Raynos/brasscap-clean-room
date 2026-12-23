@@ -17,6 +17,7 @@ import { Sparks } from '../props/sparks';
 import { Steam } from '../props/steam';
 import { ember } from '../props/stuff';
 import { feel, handTo, lastWord } from './pose';
+import { HOBB } from './marks';
 import { SceneSet } from './set';
 
 const CLIP = 'hobb_fuse';
@@ -43,7 +44,7 @@ export const onLanding = (p: { x: number; y: number; z: number }): boolean => {
 export class HobbSet extends SceneSet {
   private ma!: Actor;
   private wen!: Actor;
-  private foe: Mob | undefined;
+  private readonly foes: Mob[] = [];
   private chair!: THREE.Mesh;
   private smoke!: ReturnType<typeof cigar>;
   private inHand!: THREE.Mesh;
@@ -58,8 +59,13 @@ export class HobbSet extends SceneSet {
 
   enter(): void {
     const g = this.g;
-    this.foe = g.mobs.list.find((m) => m.def.id === 'boss_ma_hobb' && !m.dead);
-    this.after(() => this.foe && (this.foe.body.root.visible = true));
+    // Ma's guard stands directly in front of the chair, between us and the fuse.
+    for (const m of g.mobs.list) {
+      if (m.dead || (m.def.id !== 'boss_ma_hobb' && Math.hypot(m.pos.x - CHAIR.x, m.pos.z - CHAIR.z) > 3.5)) continue;
+      const was = m.body.root.visible;
+      this.foes.push(m);
+      this.after(() => { m.body.root.visible = was; });
+    }
     this.away('wen');
 
     const deck = this.space('wharf', 0, Y, 0, 0);
@@ -96,7 +102,7 @@ export class HobbSet extends SceneSet {
       cord.push([x - 0.5, 0.02, z - 0.7], [x - 0.36, 0.02, z]);
     }
     this.row = this.add(kegs(at), deck);
-    this.add(match(cord), deck);
+    this.add(match(cord), this.row);
     this.run = new THREE.CatmullRomCurve3(cord.map((p) => new THREE.Vector3(...p)), false, 'catmullrom', 0.4);
     this.point = this.add(new THREE.Mesh(new THREE.SphereGeometry(0.02, 10, 8), ember(0xffd28a, 9)), deck);
 
@@ -124,9 +130,13 @@ export class HobbSet extends SceneSet {
   }
 
   override update(t: number, dt: number): void {
-    if (this.foe) this.foe.body.root.visible = false;
+    for (const m of this.foes) m.body.root.visible = false;
     const [, wharf, bars] = [0, 1, 2].map((i) => this.cut(i)) as [number, number, number];
-    const shot = t < wharf ? 0 : t < bars ? 1 : 2;
+    const shot = t + dt < wharf ? 0 : t + dt < bars ? 1 : 2;
+    this.row.visible = shot === 1;
+    this.chair.visible = shot === 0;
+    // Wen is seen at a distance through the bars, behind Ma.
+    if ('pin' in this.wen.human) this.wen.human.pin = 'mid';
     for (const { l, k, shot: s } of this.lit) l.light.intensity = s === shot ? k : 0;
 
     // ---- her
@@ -159,7 +169,7 @@ export class HobbSet extends SceneSet {
       this.steam.puff({ at: _v, vel: _w.set((Math.random() - 0.5) * 0.05, 0.2, 0.03), size: 0.022, grow: 7, life: 1.7, alpha: 0.32, rise: 0.05, drag: 0.6, swell: 0.12 });
     }
     this.burnAt -= dt;
-    if (shot === 0 && t > 2.05 && this.burnAt <= 0) {
+    if (shot === 0 && t >= HOBB.fuse && this.burnAt <= 0) {
       this.burnAt = 0.035;
       marks?.fuse?.getWorldPosition(_v);
       this.spaces.get('wharf')!.worldToLocal(_v);
@@ -193,6 +203,6 @@ export class HobbSet extends SceneSet {
   }
 
   override leave(): void {
-    this.ma.anim.stop(CLIP);
+    this.ma?.anim.stop(CLIP);
   }
 }

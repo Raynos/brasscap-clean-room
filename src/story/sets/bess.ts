@@ -15,6 +15,7 @@ import { at, forge, painted, rivets } from '../props/plate';
 import { Sparks } from '../props/sparks';
 import { metal } from '../props/stuff';
 import { Cab } from './cab';
+import { BESS } from './marks';
 import { SceneSet } from './set';
 
 const CLIP = 'bess_firebox';
@@ -44,7 +45,11 @@ export class BessSet extends SceneSet {
 
   enter(): void {
     const g = this.g;
+    const { quiet, scripted } = g.train;
+    this.after(() => Object.assign(g.train, { quiet, scripted }));
+    g.train.quiet = g.train.scripted = true;
     this.cab = new Cab(this);
+    this.cab.cord.visible = false;
     const node = this.cab.node;
     this.foe = g.mobs.list.find((m) => m.def.id === 'boss_bess' && !m.dead);
     this.after(() => this.foe && (this.foe.body.root.visible = true));
@@ -76,9 +81,11 @@ export class BessSet extends SceneSet {
 
   override update(t: number, dt: number): void {
     if (this.foe) this.foe.body.root.visible = false;
-    const up = t >= this.cut(1);
+    const up = t + dt >= this.cut(1);
     const m = up ? RISES : AT_FIRE;
     this.her.at(m.x, m.y, m.z, m.yaw);
+    // Only the hand and shovel are in the first picture.
+    if ('pin' in this.her.human) this.her.human.pin = up ? null : 'mid';
     const a = this.her.anim;
     if (a.acting?.name !== CLIP) a.play(CLIP);
     a.scrub(CLIP, Math.min(0.999, t / LONG));
@@ -87,6 +94,8 @@ export class BessSet extends SceneSet {
     if (marks?.maul && this.maul.parent !== marks.maul) marks.maul.add(this.maul);
     // (she has left it in the fire)
     this.shovel.visible = !up;
+    this.maul.visible = up;
+    this.cab.firebox.visible = !up;
     this.onFace[0]!.light.intensity = up ? 1.5 : 0;
     this.onFace[1]!.light.intensity = up ? 1.3 : 0;
 
@@ -95,11 +104,11 @@ export class BessSet extends SceneSet {
     this.coal.position.set(0, 0.36 * off, 0);
     this.coal.position.z = -0.1 * off * off;
     this.coal.visible = t < 1.14;
-    if (!this.struck1 && t >= 0.83) {
+    if (!this.struck1 && t >= BESS.shovel) {
       this.struck1 = true;
       this.sparks.burst(26, _v.set(THROAT[0] + 0.02, THROAT[1] - 0.24, THROAT[2] - 0.04), _w.set(-0.5, 1.5, -1.5), 2.6, 0.6);
     }
-    if (!this.threw && t >= 1.06) {
+    if (!this.threw && t >= BESS.coal) {
       this.threw = true;
       this.sparks.burst(40, _v.set(THROAT[0], THROAT[1] + 0.06, THROAT[2] + 0.1), _w.set(-0.1, 1.9, -1.2), 2.2, 1.1);
     }
@@ -108,7 +117,7 @@ export class BessSet extends SceneSet {
   }
 
   override leave(): void {
-    this.her.anim.stop(CLIP);
+    this.her?.anim.stop(CLIP);
     const g = this.g;
     const tender = g.train.vehicles[1]!;
     this.stand(tender.node, [COAL.x, COAL.y, COAL.z], 0);
@@ -140,7 +149,7 @@ function shovel(): { root: THREE.Group; coal: THREE.Mesh } {
   // what is on it
   const lumps: THREE.BufferGeometry[] = [];
   const r = (i: number): number => ((Math.sin(i * 127.1) * 43758.5) % 1 + 1) % 1;
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0; i < 12; i++) {
     const g = new THREE.IcosahedronGeometry(0.021 + 0.017 * r(i), 0);
     g.scale(1, 0.72 + 0.5 * r(i + 50), 0.8);
     lumps.push(painted(g, i % 4 ? 0x1c1a1e : 0x2a2628, 0.62, at((r(i + 9) - 0.5) * 0.19, 0.67 + 0.19 * r(i + 23), 0.032 + 0.05 * r(i + 31), r(i) * 6, r(i + 3) * 6, 0)));

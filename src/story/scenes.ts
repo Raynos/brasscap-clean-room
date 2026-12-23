@@ -4,8 +4,9 @@
 // Marks: 'you' is the player; an NPC's id is that person where they stand;
 // anything else is a mark story.ts sets (the hand on the cord, a hat, a car).
 import type { SceneDef } from './scene-def';
+import { CROWE, FALLS, RISES, SCALES, WAKES } from './second-half';
 import { COUNT } from './roll';
-import { COACH, CORD, HAND, LIFT } from './sets/marks';
+import { BESS, COACH, CORD, DEACON, HAND, HOBB, LIFT } from './sets/marks';
 import { lineSecs } from './script';
 
 /** Lines one after another from `t`, each given its time and a gap. */
@@ -125,6 +126,19 @@ export const SCENES: readonly SceneDef[] = [
     lines: [...dollar, ...named, ...deal],
     events: [{ t: SHOT, do: 'amos_shot' }],
   },
+  // 5. The Deacon (sets/deacon.ts), counting; a blow ends it
+  {
+    id: 'deacon',
+    length: 6,
+    yields: true,
+    shots: [
+      { t: 0, frame: ['rope'], laid: { in: 'hold', from: [-0.81, 0.079, 1.03], look: [0, 0, 0.355], to: [-0.76, 0.045, 1.03], sway: 0.002 }, fov: 32, focus: 'rope', open: 0.5, tall: { fov: 43 } },
+      { t: 2.5, frame: ['deacon+1.6'], laid: { in: 'nave', from: [0.44, 1.65, 0.98], look: [0, 1.67, 0.05], to: [0.42, 1.65, 0.93], sway: 0.003 }, fov: 26, focus: 'deacon+1.6', open: 0.5, tall: { fov: 32 } },
+      { t: DEACON.decay, frame: ['you+1.2'], laid: { in: 'nave', from: [-0.51, 1.86, -0.08], look: [7.01, 1.05, 9.56], to: [-0.48, 1.86, -0.06], sway: 0.003 }, fov: 30, tall: { fov: 40 } },
+    ],
+    lines: [{ t: DEACON.counting, id: '5.20' }],
+    events: [{ t: 4.7, do: 'name:The Deacon' }],
+  },
   // 5. The page
   {
     id: 'ledger',
@@ -133,6 +147,19 @@ export const SCENES: readonly SceneDef[] = [
       { t: 0, frame: ['you+1.2'], room: 0.6, az: 180, el: 12, fov: 40, push: 0.85 },
     ],
     events: [{ t: 0, do: 'hush' }, { t: 2.5, do: 'page' }, { t: 12.6, do: 'page_off' }],
+  },
+  // 8. Boiler Bess at her fire (sets/bess.ts); a blow ends it
+  {
+    id: 'bess',
+    length: 5,
+    yields: true,
+    shots: [
+      { t: 0, frame: ['fire'], laid: { in: 'cab', from: [-1.26, 2.78, -1.8], look: [-0.36, 2.62, -1.3], to: [-1.08, 2.74, -1.68], sway: 0.004 }, fov: 40, focus: 'fire', open: 0.4, tall: { fov: 58 } },
+      { t: 2, frame: ['bess+1.2'], laid: { in: 'cab', from: [-0.24, 2.19, -1.23], look: [-0.19, 2.68, -3.0], to: [-0.17, 2.48, -1.22], lookTo: [-0.15, 3.04, -3.0], sway: 0.004 }, fov: 48, tall: { fov: 66 } },
+      { t: 4, frame: ['bess+1.7'], laid: { in: 'cab', from: [0.18, 3.32, -1.96], look: [-0.06, 3.31, -3.0], to: [0.17, 3.33, -2.01], sway: 0.004 }, fov: 34, focus: 'bess+1.8', open: 0.5, tall: { fov: 44 } },
+    ],
+    lines: [{ t: BESS.recognition, id: '8.10' }],
+    events: [{ t: 4.15, do: 'name:Boiler Bess' }],
   },
   // 8. The empty chain, and the cord
   {
@@ -145,6 +172,19 @@ export const SCENES: readonly SceneDef[] = [
     ],
     events: [{ t: 3.6, do: 'whistle' }],
   },
+  // 9. Ma Hobb at home (sets/hobb.ts); a blow ends it
+  {
+    id: 'hobb',
+    length: 6,
+    yields: true,
+    shots: [
+      { t: 0, frame: ['hobb+1.1'], laid: { in: 'chair', from: [-0.62, 1.12, 2.04], look: [-0.14, 1.0, 0.18], to: [-0.68, 1.18, 1.68], lookTo: [-0.26, 0.95, 0.33], sway: 0.004 }, fov: 32, focus: 'face', open: 0.5, tall: { fov: 48 } },
+      { t: HOBB.hiss, frame: ['spark'], laid: { in: 'wharf', from: [92.45, 3.25, 328.55], look: [94.3, 0.24, 331.55], to: [92.36, 6.7, 330.22], lookTo: [94.43, 0.22, 336.2], sway: 0.004 }, fov: 44, tall: { fov: 60 } },
+      { t: HOBB.cage, frame: ['hobb+1.4'], laid: { in: 'bars', from: [0.22, 1.5, 1.75], look: [0.02, 1.42, 0], to: [0.2, 1.5, 1.68], sway: 0.003 }, fov: 32, tall: { fov: 46 } },
+    ],
+    lines: [{ t: HOBB.greeting, id: '9.10' }],
+    events: [{ t: 4.75, do: 'name:Ma Hobb' }],
+  },
   // the cage, halfway down, in the dark
   {
     id: 'knock',
@@ -153,6 +193,7 @@ export const SCENES: readonly SceneDef[] = [
     events: [{ t: 0, do: 'dark' }, { t: 2.4, do: 'knock' }, { t: 7.7, do: 'knock_back' }, { t: 12.2, do: 'light' }],
     tap: { t: 7.6, label: 'Knock back' },
   },
+  SCALES, CROWE, WAKES, RISES, FALLS,
   // 13. The train stops at the Halt. Sixty names, then yours
   {
     id: 'count',

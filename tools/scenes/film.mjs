@@ -10,6 +10,7 @@
 //   node tools/scenes/film.mjs hand --at 0.5,1.5,9 --keep    stills at these seconds
 //   --q "people=new"   more of the address   --every 1   a strip's seconds apart
 //   --cols 6  --cell 268   a strip's columns and a frame's width on it
+//   --board   a single row at the stand's frames, with set costs by shot
 //   --js "..."   run in the page once the scene is set up (before it plays)
 //
 // How to set each scene up is in stands.js. The page runs on the media kit's
@@ -41,6 +42,7 @@ const FPS = Number(opt('fps', 20));
 const TAG = opt('tag', '');
 const MP4 = flag('mp4');
 const KEEP = flag('keep');
+const BOARD = flag('board');
 const SESSION = process.env.SCENES_SESSION ?? 'bc-scenes';
 const SCREENS = { phone: [402, 874, 2], desktop: [1280, 720, 1] };
 const [W, H, DPR] = SCREENS[SCREEN];
@@ -95,6 +97,7 @@ async function film(id) {
     await sleep(300);
   }
   await P.eval('window.STANDS = (() => {' + readFileSync(join(HERE, 'stands.js'), 'utf8') + '\nreturn STANDS; })(); 1');
+  if (BOARD) await P.eval('(' + readFileSync(join(HERE, 'coverage.js'), 'utf8') + ')(__bc.game)');
   await P.eval('__media.fast = true; 1');
   await P.eval(`(async () => { const g = __bc.game; window.S = STANDS['${id}']; await S.setup(g); ${JS}; })()`);
   await P.eval('__media.freeze(); 1');
@@ -103,10 +106,10 @@ async function film(id) {
   mkdirSync(OUT, { recursive: true });
   const name = `${id}${SCREEN === 'phone' ? '' : '-desktop'}${TAG ? '-' + TAG : ''}`;
   const waitTap = `(() => { const d = __bc.game.story.director; if (d.waiting && !window.__tapT) { window.__tapT = __media.frame; } if (window.__tapT && __media.frame - window.__tapT > 90) { window.__tapT = 0; d.tap(); } })()`;
-  let f = 0;
+  let f = BOARD ? await P.eval('Math.round(__bc.game.story.director.t * 60)') : 0;
   const go = async (to) => { const n = Math.round(to * 60) - f; if (n > 0) { await step(n); f += n; } await P.eval(waitTap); };
   const files = [];
-  const times = AT ? AT.split(',').map(Number) : [];
+  const times = AT ? AT.split(',').map(Number) : BOARD ? (s.frames ?? []) : [];
   if (!times.length && MP4) for (let t = 0.05; t < len + (s.tail ?? 0); t += 1 / FPS) times.push(t);
   else if (!times.length) { const ev = EVERY || Math.max(0.5, len / 12); for (let t = Math.min(0.3, ev / 2); t < len + (s.tail ?? 0); t += ev) times.push(t); }
   for (const [i, t] of times.entries()) {
@@ -123,11 +126,16 @@ async function film(id) {
   }
   if (!KEEP && !MP4) {
     const cell = CELL || (SCREEN === 'phone' ? 268 : 480);
-    const cols = COLS || (SCREEN === 'phone' ? 7 : 4);
+    const cols = COLS || (BOARD ? times.length : SCREEN === 'phone' ? 7 : 4);
     const sheet = join(OUT, `${name}.jpg`);
     for (const [i, x] of files.entries()) execFileSync('magick', [x, '-resize', `${cell}x`, '-gravity', 'NorthWest', '-font', FONT, '-pointsize', '15', '-fill', 'white', '-undercolor', '#0009', '-annotate', '+4+4', ` ${times[i].toFixed(1)} s `, '-quality', '92', x]);
     execFileSync('magick', ['montage', ...files, '-tile', `${cols}x`, '-geometry', '+3+3', '-background', '#111', '-quality', '82', sheet]);
     console.log(sheet);
+  }
+  if (BOARD) {
+    const costs = await P.eval('JSON.stringify(window.costs)');
+    console.log(name + ' per shot ' + costs);
+    writeFileSync(join(OUT, name + '.json'), costs);
   }
   rmSync(work, { recursive: true, force: true });
   const after = await P.eval(`(() => { const g = __bc.game; return JSON.stringify({ scene: g.story.director.scene?.id ?? null, last: g.story.director.last, eye: +g.gfx.eye?.toFixed(2), tris: g.gfx.stat.tris, draws: g.gfx.stat.draws }); })()`);

@@ -161,6 +161,15 @@ export class Physics {
   /** The boxes that are fences, and what a bullet meets of each (fence.ts). */
   readonly fences = new Map<number, Fence>();
 
+  /** A convex solid round `points` (x, y, z in turn, metres about `at`, turned by `quat`): a roof to its slopes. */
+  addHull(at: THREE.Vector3, points: Float32Array, quat?: THREE.Quaternion, group = GROUPS_WORLD): RAPIER.Collider {
+    const desc = RAPIER.ColliderDesc.convexHull(points);
+    if (!desc) throw new Error('addHull: the points enclose nothing');
+    desc.setTranslation(at.x, at.y, at.z).setCollisionGroups(group);
+    if (quat) desc.setRotation(quat);
+    return this.world.createCollider(desc);
+  }
+
   addCylinder(center: THREE.Vector3, halfHeight: number, radius: number, group = GROUPS_WORLD): RAPIER.Collider {
     const c = this.world.createCollider(
       RAPIER.ColliderDesc.cylinder(halfHeight, radius).setTranslation(center.x, center.y, center.z).setCollisionGroups(group),
