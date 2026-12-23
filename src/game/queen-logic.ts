@@ -41,9 +41,20 @@ export const BORE = {
   /** The drifter this far into the tunnel before she comes, and this far from its end when she leaves, m. */
   into: 24,
   out: 60,
+  /** Her teeth meet the roof this far short of the middle of the mark, on her side of it, m. */
+  short: 1.1,
   /** The share of her health the trestle is owed. */
   keep: 0.12,
+  /** The lens under the rock: its arm, m; how far off the middle of the line the timbers leave room for it; how near its own side they come before it goes to the other. */
+  arm: 3.8,
+  elbow: 2.1,
+  cross: 0.6,
 } as const;
+
+/** How far round from the line to her the lens stands, radians, for someone `x` metres off the middle toward its side. */
+export function boreRound(x: number): number {
+  return Math.min(0.95, Math.asin(Math.min(1, Math.max(0.1, (BORE.elbow - x) / (BORE.arm * 1.08)))));
+}
 
 /** Is there room for her on the roofs: the drifter well inside, and the way out not too near? */
 export function boreRoom(tunnels: readonly Span[], s: number, length: number, out = { in: false, left: 0 }) {

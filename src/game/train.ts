@@ -87,6 +87,8 @@ export class Train implements System {
   private lamp: PointLight;
   private lantern: PointLight;
   private lanternK = 0;
+  /** Where a set piece wants the brakeman's lantern held (world), or null: over the middle of the car. */
+  lanternAt: THREE.Vector3 | null = null;
   private fire: PointLight;
   private whistled = -1;
   private whistleAt: number[] = [];
@@ -793,8 +795,9 @@ export class Train implements System {
     this.lanternK += ((under ? 1 : 0) - this.lanternK) * Math.min(1, dt * 2.5);
     if (car && this.lanternK > 0.02) {
       // (at roof height, not above it: over the rider's head it would be up in the rock of a low bore)
-      this.toWorld(car, _v.set(0, 4.8, 0), this.lantern.pos);
-      this.lantern.intensity = this.lanternK * 2.1;
+      if (this.lanternAt) this.lantern.pos.copy(this.lanternAt);
+      else this.toWorld(car, _v.set(0, 4.8, 0), this.lantern.pos);
+      this.lantern.intensity = this.lanternK * (this.lanternAt ? 1.5 : 2.1);
     } else this.lantern.pos.set(0, -9999, 0);
 
     // ---- sound (the wheels and the engine are src/audio/train.ts's: the bridge tells it where she is)
