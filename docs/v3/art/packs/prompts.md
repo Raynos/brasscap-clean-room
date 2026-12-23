@@ -607,3 +607,155 @@ tips, split open geode in two halves, heap of metallic dust, shallow divided
 wood assay tray with several stone samples. Show sharp difference in
 silhouette between ragged gleaming metallic silver and straight translucent
 blue crystal prisms. No labels, stamps, runes or treasure effects.
+
+## d14-camps
+
+Design ONE handsome production model sheet for builders of Brasscap Mesa,
+original 1880s frontier game. Wide landscape 2048 × 1250. A completely plain
+light warm bone backdrop with no texture or grid. Tight elegant assembly of
+isolated game models. No typography at all. NO lettering, words, numbers,
+labels, watermarks, graphics, scale ticks or arrows. All signs and papers
+blank. No existing designs, brands or famous characters. TOP LEFT large hero
+in three quarter view, full silhouette, 50% width. TOP RIGHT the exact SAME
+piece in strict orthographic SIDE PROFILE with a simple thin graphite outline
+of a standing 1.75 m adult beside it on same baseline for scale, no overlap.
+Single small rectangular vignette at right below profile, containing this set
+in use at golden sunset, copper sandstone mesas, rose sky and long violet
+shadows. BOTTOM full width is an orderly inventory row of the other
+individually separated pieces in side view, consistent relative scale on
+shared baseline with breathing gaps, no omissions, never cropped. Main models
+in flat even studio light with short contact shadows. Art-directed warm rich
+low polygon 3D game models, big precise flat-shaded planes, sculpted angular
+silhouettes, restrained tiny bright bevels on edges, vertex color pooling in
+creases and corners, selective cold glints on metal. No photographic texture,
+sketch lines, grain or grunge, no random triangles or clutter. Hero: Tin Hand
+leader's sagging wall tent, pitched roof in patched soot brown and charcoal
+canvas, pale hand-stitching at the panel seams, dusty terracotta repair
+patches, simple red painted handprint, plain tin patch riveted to one corner.
+Irregular tucked flap half laced back, soft amber wick lantern inside by a
+folded bedroll, front and rear ridge poles, slack roof interrupted by tension
+where each guy rope pulls to a real peg. 3.8 m wide 4.4 m deep, low 1.15 m
+sidewalls and 2.65 m ridge, outline two thirds ridge. Side elevation has five
+side panels. Inset: basin camp with tower by gate, two smaller A tents,
+leader's tent across open lane, silhouetted spires at sunset. Inventory:
+smaller sagging A-frame field tent, rolled bedroll with straps, pointed bark
+log palisade section tied with rawhide, crossbraced timber lookout with plank
+roof and ladder, pile of stolen pine shipping crates with blank cream labels,
+rifle rack, stone ring cook fire with spit, tattered dark flag on pole with a
+single red handprint in paint, one bare prisoner post with iron band and
+short loose chain. Empty camp. No people beyond outline.
+
+## d17-ranch
+
+Design ONE handsome production model sheet for builders of Brasscap Mesa,
+original 1880s frontier game. Wide landscape 2048 × 1250. A completely plain
+light warm bone backdrop with no texture or grid. Tight elegant assembly of
+isolated game models. No typography at all. NO lettering, words, numbers,
+labels, watermarks, graphics, scale ticks or arrows. All signs and papers
+blank. No existing designs, brands or famous characters. TOP LEFT large hero
+in three quarter view, full silhouette, 50% width. TOP RIGHT the exact SAME
+piece in strict orthographic SIDE PROFILE with a simple thin graphite outline
+of a standing 1.75 m adult beside it on same baseline for scale, no overlap.
+Single small rectangular vignette at right below profile, containing this set
+in use at golden sunset, copper sandstone mesas, rose sky and long violet
+shadows. BOTTOM full width is an orderly inventory row of the other
+individually separated pieces in side view, consistent relative scale on
+shared baseline with breathing gaps, no omissions, never cropped. Main models
+in flat even studio light with short contact shadows. Art-directed warm rich
+low polygon 3D game models, big precise flat-shaded planes, sculpted angular
+silhouettes, restrained tiny bright bevels on edges, vertex color pooling in
+creases and corners, selective cold glints on metal. No photographic texture,
+sketch lines, grain or grunge, no random triangles or clutter. Hero: open
+Lazy K ranch gateway. A very wide tall gateway without door leaves. Two rough
+slender cedar posts 6.8m apart, height 5.9 m, stones heaped at feet, two
+short diagonal knee braces. One long slightly crooked crosspole lashed with
+rope 5.2 m above trail, cream bleached longhorn steer skull with dark horn
+tips at top center, and one dark brown utterly BLANK wide rectangular 3.7 by
+1 m name board thin brass edge hanging on two iron chains below beam. Keep
+entire board empty for branding later. No letters, icon or name. Show true
+THIN EDGE side view from one end looking down cross pole, outline just under
+a third of post height. Sunset inset: through gateway to stock tank,
+windmill, low ranch house with horse and glowing mesas. Bottom lineup
+separately: three-rail fence bay, low wooden water trough, many vaned iron
+windmill head with red tail vane, narrow plank-sided cattle chute, slatted V
+hay feed rack, porch grouping rocking chair pail boots and milk can, isolated
+longhorn steer skull, dark iron branding tool edge-on. No text whatsoever.
+
+## d18-perdition
+
+Design ONE handsome production model sheet for builders of Brasscap Mesa,
+original 1880s frontier game. Wide landscape 2048 × 1250. A completely plain
+light warm bone backdrop with no texture or grid. Tight elegant assembly of
+isolated game models. No typography at all. NO lettering, words, numbers,
+labels, watermarks, graphics, scale ticks or arrows. All signs and papers
+blank. No existing designs, brands or famous characters. TOP LEFT large hero
+in three quarter view, full silhouette, 50% width. TOP RIGHT the exact SAME
+piece in strict orthographic SIDE PROFILE with a simple thin graphite outline
+of a standing 1.75 m adult beside it on same baseline for scale, no overlap.
+Single small rectangular vignette at right below profile, containing this set
+in use at golden sunset, copper sandstone mesas, rose sky and long violet
+shadows. BOTTOM full width is an orderly inventory row of the other
+individually separated pieces in side view, consistent relative scale on
+shared baseline with breathing gaps, no omissions, never cropped. Main models
+in flat even studio light with short contact shadows. Art-directed warm rich
+low polygon 3D game models, big precise flat-shaded planes, sculpted angular
+silhouettes, restrained tiny bright bevels on edges, vertex color pooling in
+creases and corners, selective cold glints on metal. No photographic texture,
+sketch lines, grain or grunge, no random triangles or clutter. Hero: the
+deserted weather-battered gallows pier projecting off the south rim in the
+ghost town of Perdition. A long narrow weathered grey timber wharf 12.4 m
+long 4.2 wide on tall crossbraced legs. Thirteen entrance steps up at one
+short end. Railing on both long sides with one snapped. Two tall posts along
+the LONG CENTERLINE support one longitudinal beam 4.7 m above deck, three
+empty hanging rope loops spaced apart, one slightly windblown. A small stolen
+chapel bell on an extension of the first post over the steps. Sun-split
+silvery timber, bent rails, violet crevices, sparse rust, all empty,
+abandoned. Side view shows full length with stairs left. Inset: empty dusk
+street of leaning crooked false fronts receding to an isolated gallows
+silhouette against a thin last band of copper light on canyon horizon, deep
+indigo storm sky, faint sickly green light in a few windows. Lower lineup:
+squat ruined stone jail with bars, weathered empty timber chapel with broken
+steeple, pair of leaning shacks with different collapsing roofs, dead hanging
+sign with a broken chain and blank weathered panel, broken upright piano with
+missing keys, diagonal boards nailed over a smashed sash, dry stone well with
+cracked coping. No figures except plain scale outline.
+
+## d19-mission
+
+Design ONE handsome production model sheet for builders of Brasscap Mesa,
+original 1880s frontier game. Wide landscape 2048 × 1250. A completely plain
+light warm bone backdrop with no texture or grid. Tight elegant assembly of
+isolated game models. No typography at all. NO lettering, words, numbers,
+labels, watermarks, graphics, scale ticks or arrows. All signs and papers
+blank. No existing designs, brands or famous characters. TOP LEFT large hero
+in three quarter view, full silhouette, 50% width. TOP RIGHT the exact SAME
+piece in strict orthographic SIDE PROFILE with a simple thin graphite outline
+of a standing 1.75 m adult beside it on same baseline for scale, no overlap.
+Single small rectangular vignette at right below profile, containing this set
+in use at golden sunset, copper sandstone mesas, rose sky and long violet
+shadows. BOTTOM full width is an orderly inventory row of the other
+individually separated pieces in side view, consistent relative scale on
+shared baseline with breathing gaps, no omissions, never cropped. Main models
+in flat even studio light with short contact shadows. Art-directed warm rich
+low polygon 3D game models, big precise flat-shaded planes, sculpted angular
+silhouettes, restrained tiny bright bevels on edges, vertex color pooling in
+creases and corners, selective cold glints on metal. No photographic texture,
+sketch lines, grain or grunge, no random triangles or clutter. Hero:
+detachable square belfry module atop the Mission of the Brass Bell. Four
+corner piers, four open round arches. Weathered pale apricot lime plaster
+broken away in broad designed patches to expose red adobe brick. Corner
+missing from projecting cornice, low faceted terracotta dome with a slender
+iron cross. One huge 2.12 m diameter polished bronze bell, dark interior and
+heavy clapper, suspended centrally from thick walnut yoke with THREE
+conspicuous iron pin heads in a row. Adult beside belfry module is slightly
+shorter than bell alone. Profile through side arch shows yoke end and bell
+depth. Vignette: the belfry atop a tall, tapering three-stage tower over a
+ruined cloister, torn dark red banner, agave and broken roof beams against
+distant lilac mesas at sunset. Lower inventory: freestanding crumbled plaster
+wall exposing adobe, arch module, loose bell and yoke, arched plank church
+door, wood pew, stone altar with red cloth and closed plain ledger, small
+carved robed adult saint, candles, SIX distinct blank grave markers (plain
+wooden cross for Amos, slat headboard, stone roundtop, iron cross, stone
+obelisk, cairn), iron fence, open rectangular grave with earth mound. Use two
+tidy tiers within lower strip if needed. No writing, blank stones, no bodies,
+no people except adult outline.

@@ -164,3 +164,39 @@ floor is 2.4 m square, with 2.5 m uprights. The cart is painted loaded.
 Keep the Mother Lode underground. The seam looks almost white near the
 lamp. Reserve that value for sharp reflections. Use the game's blue
 roots and icy tips for crystal, with less violet than the row shows.
+
+## D · Camps, ranch, Perdition and Mission Butte
+
+| Sheet | Pieces |
+| --- | --- |
+| [14 Camp](d14-camps.jpg) | Leader's wall tent, field tent, bedroll |
+| | Lashed palisade, lookout, stolen crates, gun rack |
+| | Cook fire, flag, prisoner post |
+| [17 Ranch](d17-ranch.jpg) | Gate, name board, fence, trough, windmill |
+| | Chute, feed rack, rocker, pail, boots, can, skull, iron |
+| [18 Ruins](d18-perdition.jpg) | Gallows pier, jail, chapel, two shacks |
+| | Dead sign, broken piano, boarded window, dry well |
+| [19 Mission](d19-mission.jpg) | Belfry, plaster wall, arch, bell, yoke |
+| | Door, pew, altar, ledger, saint, candles, fence, grave |
+| | Wood cross, headboard, round stone, iron cross |
+| | Obelisk, cairn |
+
+**14** The stitches are exaggerated and the lookout is short. Keep the
+wall tent 3.8 × 4.4 m, ridge at 2.65 m, walls at 1.15 m. Use the 7.2 m
+lookout from the basin. Keep guys clear of the fight lane. The fire in
+camp carries a spit where the painting shows a pot.
+
+**17** The figure is too large. Space the posts 6.8 m apart and take
+them up to 5.9 m. Move the diagonal braces to the top corners, lash
+the bar at 5.2 m and hang the 3.7 × 1.02 m name board on both chains.
+Apply the Lazy K mark in the print pass. Fit a skull to each face.
+
+**18** The pier is too low beside the figure. Preserve the 4.2 × 12.4 m
+deck, 13 steps and 4.7 m beam height above deck. Restore the trap seams
+and the crossed repair over the far opening. The bell belongs higher
+on the first post. The buildings are reduced beside the piano.
+
+**19** The side view compresses the dome and omits the shaft. Set the
+belfry on four piers at 14 m above the tower base. The bell lip spans
+2.12 m. Use the large view for all three pins. Keep the fall path clear.
+The six grave markers are alternatives. Amos gets the plain wood cross.
