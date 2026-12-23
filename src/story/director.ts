@@ -276,6 +276,7 @@ export class SceneDirector {
 
   /** The lens where it was laid, `u` of the way through its move. */
   private laid(l: Laid, fov: number, u: number): Pose | null {
+    if (l.hold) u = Math.max(0, u - l.hold) / (1 - l.hold);
     const k = l.ease === 'even' ? u : l.ease === 'out' ? 1 - (1 - u) ** 3 : u * u * (3 - 2 * u);
     const mix = (a: P3, b: P3 | undefined): P3 => (b ? [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k] : a);
     const pos = this.stage.place?.(l.in, mix(l.from, l.to), new Vector3());
