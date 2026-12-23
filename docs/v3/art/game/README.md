@@ -864,3 +864,230 @@ Do not move any other landmark. Entire edge-to-edge sheet. Strictly no
 writing, labels, numerals or letters anywhere. No legend or inset.
 
 </details>
+
+## Icons, share picture and drifter selection
+
+| Picture | File | Pixels |
+| --- | --- | --- |
+| Sun in the lamp | [icon.png](icon.png) | 1024 × 1024 |
+| Lift at the rim | [icon-mesa.png](icon-mesa.png) | 1024 × 1024 |
+| High loop | [share.jpg](share.jpg) | 1200 × 630 |
+| Courier | [drifter-1.jpg](drifter-1.jpg) | 1024 × 1820 |
+| Spike driver | [drifter-2.jpg](drifter-2.jpg) | 1024 × 1820 |
+| Surveyor | [drifter-3.jpg](drifter-3.jpg) | 1024 × 1820 |
+
+The cap is the first choice at 48 px. The light in its reflector survives
+a rounded mask. The second design shows the lift cage against the sun.
+Both are full bleed. Let the platform apply its own corners.
+
+Keep the share title in the left third, ideally between x = 36 and 388
+and y = 180 and 455. Keep the Queen’s silver ridge and the engine in frame.
+The three selectors share the same camera height and light. The dispatch
+key, maul and map case are above the caption area. Start names around
+y = 1480 with space below for text. The last traces of belt and cloak
+fade near the top of the lower quarter.
+
+<details>
+<summary>Icon, share and character prompts</summary>
+
+References start at `docs/v3/art`. The last two portraits take the
+finished courier as the lighting reference.
+
+**icon** — cast/pim.jpg.
+
+Paint an original Western game icon for a mobile home screen: ONLY ONE HUGE
+burnished BRASS MINER'S CAP at a jaunty tilt, seen close in three-quarter
+profile, with the SETTING SUN in its lamp. Square 1:1, artwork full bleed to
+all edges. The cap shape has the floppy high crown and short curved bill of
+the 1880s miner’s cap in the reference, sculpted entirely in broad bevelled
+brass plates with a dark russet leather hatband. A large antique circular
+brass reflector on the front, facing almost at us, forms ONE bold graphic gold
+sun disk, bright creamy yellow top half, a simplified flat-topped red mesa
+silhouette cuts across the bottom of the disk in reflection. No rays outside
+the round lens. Read the chunky silhouette immediately at 48px. Crown up at
+left, bill projects toward lower right. Fill 83 percent of square, no
+clipping. Deep midnight plum seamless background, a quiet dark red halo behind
+the cap. Big bold exquisitely designed planes of ochre, molten amber, paprika,
+dark chocolate and warm glints. Polished stylised 3D low-poly relief with
+angular facets, beautifully placed highlights, four or five main shapes only.
+No person or mannequin, no modern helmet, no tools, straps sticking out,
+letters, crest, text, logo, insignia, extra lamps, frame, tile itself, border
+or rounded corners. No scene, the one cap alone.
+
+**icon-mesa** — packs/c15-lift.jpg, look-a-4-rim.jpg.
+
+A striking original square app icon, full bleed all four edges, sharp square
+corners. ONE emblem made by the silhouette of an immense flat-topped red
+sandstone MESA with the old timber CLIFF LIFT on the right rim of the mesa.
+This is a graphic enamel-colour Western print, not a landscape view. A massive
+golden yellow setting sun disc behind the mesa and lift, taking 76 percent of
+the canvas width, its gold cleanly silhouettes them against a smooth rich
+plum-purple and coral sky. One monolithic mesa projects from lower LEFT, sheer
+chiselled rust orange sunlit strata, deep aubergine shadow plane, a single
+vertical cliff edge just right of centre. One very dark chunky projecting
+timber lift gantry on the cliff rim, a simple triangular pair of heavy beams
+and clear round pulley, its horizontal arm protrudes beyond the brink. ONE
+dangling dark square cross-braced elevator cage with a single bold gold
+X-shaped cutout suspended by a short dark straight cable in front of the sun
+just to RIGHT of cliff. Give the big cage daylight all around it. Radically
+reduce shapes and details until readable at 48 pixels. A handful of crisp
+facets of solid gouache, beautiful negative space, deep purple base to the
+bottom edge. Entirely fill the square. No distant scenery, people, train,
+trees, birds, confetti, grunge, lettering, words, borders, UI, mockup, badges,
+branding or logo. Only the graphic design itself.
+
+**share** — cast/hero-1.jpg, cast/queen.jpg, look-a-4-rim.jpg,
+packs/c10-train.jpg.
+
+Create ONE breathtaking, original richly coloured 1880s Western game key art
+panorama. WIDE 1.905:1 LANDSCAPE. No text, lettering, panel divisions,
+graphics, watermark or border. Layered stylised vividly sculpted low-poly
+painting with sunlit faceted relief, large bold shapes, razor-sharp amber rim
+light and deliberate silhouettes, simplified shadow planes. Rich scarlet mesas
+against lavender recession and the game's permanent rose violet sunset
+streaked with amber clouds. 
+Asymmetric art direction: LEFT 36 percent of the entire picture is VERY QUIET
+and dark low-contrast deep purple shadow falling across a big near canyon
+wall, losing itself in violet atmospheric haze, very sparse detail, reserved
+space for the game's title. Absolutely nothing important in that third, no
+focal light, no train, no silhouette. Blend this darkness naturally into the
+sweeping vista that opens to the RIGHT. 
+Action on RIGHT TWO THIRDS: Camera just above a moving coach roof on an
+incredibly high looping timber railway trestle, looking past one single adult
+woman drifter toward the steaming locomotive. In close foreground slightly
+right of centre at 59% of width, the only human, our fully visible
+head-to-boots woman courier as in first reference, seen from behind in three
+quarter view, black flat broad-brim hat, heavy dark braid, wind-red trailing
+scarf, sand storm-yoke duster billowing back, work boots planted wide on the
+roof, leather dispatch satchel and little brass key. Her outline is clear and
+rim-lit against glowing canyon air, she is half the image HEIGHT. The train
+sweeps from bottom centre toward far RIGHT and round the great red mesa in a
+hooked curve; golden windows, smoky black locomotive and tall timber trestle
+supports clearly visible. Far below the railway a bright turquoise river
+catches the setting sun. In the open water to RIGHT of the courier, between us
+and that high bridge, a great curving length of the Silver Queen's wet plated
+BACK heaves out through white spray like a surfacing whale, one continuous
+arcing ridge of broad overlapping jagged gleaming silver ore scutes edged in
+sunlight, half submerged. NO head, eyes or tail tip above water. Keep the
+distant engine, drifter and the shining ridge distinct and separated. A moment
+of terrible discovery and exhilarating scale. No floating elements, no UI, NO
+title or lettering even on train. Whole landscape fills image edge to edge.
+
+**drifter-1** — cast/hero-1.jpg, game/share.jpg.
+
+Paint a single cinematic vertical character-select portrait for an original
+Western game. Tall PORTRAIT 9:16, full bleed. Only one fully clothed fictional
+adult. Faithfully preserve the identity, age, facial asymmetries, build, hat,
+hair and clothing in reference ONE. Render a finely sculpted stylised 3D
+Western character, confident clean facets and chunky cloth folds, beautifully
+modelled eyes with catchlights, luminous skin and deliberate brushlike shapes.
+A little rugged, honest and lived in. No photo skin texture. Head and
+shoulders to belt, strong posture. The whole hat fits in frame, crown near 9%
+down, eyes at 30%, face fully readable. Behind, a soft atmospheric layered
+silhouette of red sandstone mesas beneath violet and rose sky streaked in
+amber, the setting sun just outside frame on the LEFT. Bright honey-orange rim
+from upper LEFT tracing hat, cheek and shoulder, warm face fill, cool plum
+shadows on the right. No buildings, no bright sun disc. Deep plum evening
+shadow envelopes the waist and gradually fills the entire bottom quarter: that
+area must be QUIET deep dark damson without object, hands, high contrast,
+texture or hard horizontal edge, room for type drawn later. No vignette
+border, words, logo, names, text, symbols, UI or writing anywhere. One
+intimate heroic portrait only, no contact sheet. The courier. Sun-browned
+Mexican American woman, 36. A strong hooked nose, tiny lip notch, one raised
+questioning eyebrow and knowing half-smile, holding eye contact over the
+viewer's right shoulder. She knows a shortcut. Wide flat dark charcoal hat
+with LOW round crown and fine ochre band. Braid of black hair tied with red,
+wind-red neck rag swept to right, pale biscuit duster with short storm yoke
+and open indigo shirt. Body angled slightly away to our right, head turns back
+to us. Feature her dispatch satchel as her ONE signature item: she draws the
+upper corner of the square oxblood leather mail satchel up to her ribs on its
+broad diagonal leather strap. Show the flap with a single bright brass MAIL
+KEY dangling from its buckle, key at about 64 percent height, above the bottom
+shadow. Keep bag below face, show believable grip. No gun. Reference 2 for
+light and scenery only.
+
+Second pass using the first portrait.
+
+Preserve this gorgeous original female courier portrait, her exact face, hat,
+sunset, hair, braid and scarlet scarf, composition, colour and pose. Surgical
+change for the character selector: RAISE both her hand and the oxblood satchel
+by one full bag-height up the strap so she is gripping the strap near her
+collarbone, carrying this small dispatch case high by her chest, the dangling
+gold key halfway down the whole picture, just below her fist. Put the TOP of
+the satchel at 49 percent down image, the gold key at 58 percent, bottom of
+the satchel at 67 percent. DEEPEN THE WAIST SHADOW: bottom 30% of entire
+picture fades smoothly into near-solid unbroken very dark muted aubergine plum
+shadow for typography. Start the gradient of darkness already at 62 percent
+down. No objects or details stand out anywhere in the lower quarter.
+Absolutely no text or interface printed. Keep the same full bleed upright
+9:16.
+
+**drifter-2** — cast/hero-2.jpg, game/drifter-1.jpg.
+
+Paint a single cinematic vertical character-select portrait for an original
+Western game. Tall PORTRAIT 9:16, full bleed. Only one fully clothed fictional
+adult. Faithfully preserve the identity, age, facial asymmetries, build, hat,
+hair and clothing in reference ONE. Render a finely sculpted stylised 3D
+Western character, confident clean facets and chunky cloth folds, beautifully
+modelled eyes with catchlights, luminous skin and deliberate brushlike shapes.
+A little rugged, honest and lived in. No photo skin texture. Head and
+shoulders to belt, strong posture. The whole hat fits in frame, crown near 9%
+down, eyes at 30%, face fully readable. Behind, a soft atmospheric layered
+silhouette of red sandstone mesas beneath violet and rose sky streaked in
+amber, the setting sun just outside frame on the LEFT. Bright honey-orange rim
+from upper LEFT tracing hat, cheek and shoulder, warm face fill, cool plum
+shadows on the right. No buildings, no bright sun disc. Deep plum evening
+shadow envelopes the waist and gradually fills the entire bottom quarter: that
+area must be QUIET deep dark damson without object, hands, high contrast,
+texture or hard horizontal edge, room for type drawn later. No vignette
+border, words, logo, names, text, symbols, UI or writing anywhere. One
+intimate heroic portrait only, no contact sheet. The spike driver.
+Square-shouldered Black railroad worker, 47, broad bumpy nose once broken,
+close cropped salt-and-pepper beard, one small gold hoop. Warm tired eyes and
+a wry crooked grin, turned three-quarter to our left and looking straight at
+us with a little mischief. High battered caramel coloured Montana peak cowboy
+hat with sharply upturned sides. Squared tobacco suede coat with broad cream
+shearling collar, smoky blue collarless shirt. A single heavy railway spike
+maul resting on his right shoulder, on the LEFT side of the picture, big
+rectangular blunt iron hammer head and a short length of hickory haft gripped
+with one strong hand high on his chest. Clear head against sky, never
+overlapping face or hat. Signature prop above bottom shadow. Reference two is
+the companion portrait. Match its light, camera, eye line, background and dark
+lower quarter very closely; completely different individual and costume, no
+satchel, no scarf, no braid.
+
+**drifter-3** — cast/hero-3.jpg, game/drifter-1.jpg.
+
+Paint a single cinematic vertical character-select portrait for an original
+Western game. Tall PORTRAIT 9:16, full bleed. Only one fully clothed fictional
+adult. Faithfully preserve the identity, age, facial asymmetries, build, hat,
+hair and clothing in reference ONE. Render a finely sculpted stylised 3D
+Western character, confident clean facets and chunky cloth folds, beautifully
+modelled eyes with catchlights, luminous skin and deliberate brushlike shapes.
+A little rugged, honest and lived in. No photo skin texture. Head and
+shoulders to belt, strong posture. The whole hat fits in frame, crown near 9%
+down, eyes at 30%, face fully readable. Behind, a soft atmospheric layered
+silhouette of red sandstone mesas beneath violet and rose sky streaked in
+amber, the setting sun just outside frame on the LEFT. Bright honey-orange rim
+from upper LEFT tracing hat, cheek and shoulder, warm face fill, cool plum
+shadows on the right. No buildings, no bright sun disc. Deep plum evening
+shadow envelopes the waist and gradually fills the entire bottom quarter: that
+area must be QUIET deep dark damson without object, hands, high contrast,
+texture or hard horizontal edge, room for type drawn later. No vignette
+border, words, logo, names, text, symbols, UI or writing anywhere. One
+intimate heroic portrait only, no contact sheet. The surveyor. Lean
+ANDROGYNOUS 32-year-old adult of ambiguous gender. Luminous hazel eyes, olive
+skin, freckles, high cheekbones, low straight brows, clean smooth jaw, tousled
+dark ear-length curls, no makeup or beard. A small moss green bowler with a
+narrow curled brim, a single brick-red wool cape over ONE shoulder with a
+broad cream woven border over short bottle-green riding jacket. Eyes
+watchfully off to the viewer's right, lips just parted as though listening.
+Body three-quarter towards the right. Clear signature prop HIGH at viewer
+RIGHT: the brass-capped top end of a long cylinder of russet brown leather, a
+narrow map case slung diagonally across their back, emerging above and behind
+shoulder, stiff and round, bright end cap and brass rim. The personality is
+quiet and defiant. No other equipment visible. Reference two is the companion
+portrait. Match its lighting, camera, eye line, background and dark lower
+quarter closely. Absolutely no broad brim, braid, satchel, neckerchief or gun.
+
+</details>
