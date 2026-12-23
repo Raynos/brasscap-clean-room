@@ -10,6 +10,7 @@ import { aimThird, ARM, armPlan, DEATH, deathEl, deathWeight, heroAlpha, keepPit
 import type { BodyLens } from './bodies';
 import { BASE, Director, type Pose } from './director';
 import { partSwing, SWING, type P3, PAIR, pairTurn } from './director-logic';
+import { armFor, foeTop, TILT, tiltFor } from './fightview-logic';
 import type { PlantLens } from './lens';
 import type { Player } from './player';
 
@@ -289,6 +290,7 @@ export class CameraRig {
     const foe = this.fp < 0.5 && !this.shot && player.mode !== 'dead' ? dir.second : null;
     const fighting = foe !== null && dir.top !== 'play';
     const portrait = cam.aspect < 1;
+    const tall = dir.tall;
     let rate: number = SWING.rate;
     if (foe) {
       const off = wrap(Math.atan2(foe.x - player.pos.x, foe.z - player.pos.z) - this.yaw);
@@ -328,7 +330,16 @@ export class CameraRig {
     if (far) _pivot.y += Math.max(0, this.physics.sphereCast(_pivot, _UP, ARM_R, TALL_ARM.farUp, QUERY_SOLID, true) - ARM_SKIN);
     // looking down pulls the pivot back so the body doesn't fill a tall screen
     const aimArm = THREE.MathUtils.lerp(portrait ? OVER.arm : OVER.armWide, OVER.armAim, this.ads);
-    const want = THREE.MathUtils.lerp(this.arm * dir.pull * (portrait ? (far ? TALL_ARM.far : TALL_ARM.near) : 1) * (1 + Math.max(0, pitch) * 0.25), aimArm, over);
+    // (a foe high over him, or far under: the arm grows until both are in the picture)
+    let longer = 0;
+    if (fighting) {
+      const len = this.arm * (portrait ? TALL_ARM.near : 1);
+      const d = Math.hypot(foe.x - player.pos.x, foe.z - player.pos.z);
+      const off = Math.atan2(foe.x - player.pos.x, foe.z - player.pos.z) - yaw;
+      longer = armFor(len, THREE.MathUtils.clamp(this.crane - pitch, -1, 1.35), 1.7 * h, foe.y - player.pos.y, foeTop(tall), d * Math.cos(off), d * Math.sin(off), THREE.MathUtils.degToRad(this.baseFov()) / 2, portrait) - this.arm * (portrait ? TALL_ARM.near : 1);
+    }
+    this.longer += (longer - this.longer) * (1 - Math.exp(-dt * (longer > this.longer ? 4 : 1.5)));
+    const want = THREE.MathUtils.lerp((this.arm * (portrait ? (far ? TALL_ARM.far : TALL_ARM.near) : 1) + this.longer) * dir.pull * (1 + Math.max(0, pitch) * 0.25), aimArm, over);
     // over the shoulder, then a hand up: each only as far as there is room
     this.shoulderNow += (this.shoulderSide - this.shoulderNow) * (1 - Math.exp(-dt * (this.curBoom < 1.2 ? SHOULDER.rate * 3 : SHOULDER.rate)));
     this.armRoot(_tp, shoulder * this.shoulderNow);
@@ -463,6 +474,32 @@ export class CameraRig {
       // (and on a tall phone, his hands above the thumbs)
       p2 = THREE.MathUtils.lerp(p2, keepPitch(p2, elev, half, TALL_TIGHT.below), short);
     }
+    // and in a fight it tilts to a foe over his head or under his feet, as little as will do (fightview-logic.ts)
+    let tiltWant = 0;
+    if (fighting) {
+      const half = THREE.MathUtils.degToRad(cam.fov) / 2;
+      const top = foeTop(tall);
+      let low = Infinity;
+      let high = -Infinity;
+      let lowHim = 0;
+      let highHim = 0;
+      for (let i = 0; i < 5; i++) {
+        const p = i < 3 ? player.pos : foe;
+        const y = p.y + (i === 0 ? 1.0 * h : i === 1 ? 1.8 * h : i === 2 ? 0.5 : i === 3 ? top * 0.3 : top) - cam.position.y;
+        const az = Math.atan2(p.x - cam.position.x, p.z - cam.position.z) - y2;
+        // (off to the side a thing stands higher in the picture, or lower, than its angle says)
+        const e2 = Math.atan2(y, Math.max(0.3, Math.hypot(p.x - cam.position.x, p.z - cam.position.z) * Math.max(0.3, Math.cos(az))));
+        if (i === 0) lowHim = e2;
+        if (i === 1) highHim = e2;
+        low = Math.min(low, e2);
+        high = Math.max(high, e2);
+      }
+      // (and whatever the foe asks for, the drifter from the belt up is in the picture)
+      tiltWant = tiltFor(tiltFor(p2, low, high, half, portrait).pitch, lowHim, highHim, half, portrait).pitch - p2;
+    }
+    // (the thumb has the view while it moves: what was given stays, and no more is given)
+    if (!fighting || dir.idle > TILT.rest) this.tilt += (tiltWant - this.tilt) * (1 - Math.exp(-dt * TILT.rate));
+    p2 = THREE.MathUtils.clamp(p2 + this.tilt * (1 - e) * (1 - over), -1.45, 1.45);
     const c2 = Math.cos(p2);
     _look.set(cam.position.x + Math.sin(y2) * c2, cam.position.y + Math.sin(p2), cam.position.z + Math.cos(y2) * c2);
     cam.up.set(0, 1, 0);
@@ -561,13 +598,14 @@ export class CameraRig {
       p.push(_head, _hips);
       dir.wideWant = 0;
       if (foe) {
-        p.push(this.foeAt.set(foe.x, foe.y + 1.1, foe.z));
+        const fy = foe.y + (fighting ? foeTop(tall) * 0.6 : 1.1);
+        p.push(this.foeAt.set(foe.x, fy, foe.z));
         // (what fades is on the line to the middle of the two, and wide enough for both)
         const d = Math.hypot(foe.x - player.pos.x, foe.z - player.pos.z);
         // (of a big one it is all of its face that is to be seen: the line goes to that)
         const big = dir.round !== 0;
         const w = big ? 1 : Math.min(0.5, 2 / Math.max(0.1, d));
-        atmo.uLensTo.value.set(player.pos.x + (foe.x - player.pos.x) * w, big ? this.foeAt.y : player.pos.y + 1.1, player.pos.z + (foe.z - player.pos.z) * w);
+        atmo.uLensTo.value.set(player.pos.x + (foe.x - player.pos.x) * w, big ? fy : player.pos.y + 1.1 + (fy - player.pos.y - 1.1) * w, player.pos.z + (foe.z - player.pos.z) * w);
         dir.wideWant = big ? 1.1 : Math.min(1.2, 0.3 + d * w * 0.5);
       }
       dir.judgeArm(dt, _look, fov, p, e < 0.5 && player.mode !== 'dead');
@@ -590,6 +628,11 @@ export class CameraRig {
   private shotFrom = 1;
   private armPoints: P3[] = [];
   private foeAt = new THREE.Vector3();
+
+  // ---- a foe over his head, or under his feet (fightview-logic.ts)
+  /** The tilt given to the view for the foe, radians, and the metres given to the arm (eased). */
+  private tilt = 0;
+  private longer = 0;
 
   /** What is no wall yet but no place for the lens: a line with a train due on it (gauge.ts). How far an arm `len` long may go. */
   keepOff: ((o: THREE.Vector3, d: THREE.Vector3, len: number) => number) | null = null;

@@ -67,7 +67,7 @@ describe('off a roof to the car in front', () => {
     const rest = new THREE.Box3();
     const v = new THREE.Vector3();
     cam.pitch = -0.12;
-    cam.director.ask('fight', { rank: 'fight', arm: 4.3, lift: 0, second: { x: 0.3, y: 3.6, z: cars[1]![1] + 9 } });
+    cam.director.ask('fight', { rank: 'fight', arm: 4.3, lift: 0, second: { x: 0.3, y: 3.6, z: cars[1]![1] + 9 }, tall: 1.8 });
     for (let i = 0; i < 300; i++) {
       const dt = 1 / 60;
       if (i > 90 && z < cars[1]![1] - 4.2) z += 4.6 * dt;

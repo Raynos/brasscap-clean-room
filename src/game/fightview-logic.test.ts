@@ -1,6 +1,37 @@
 import { describe, expect, it } from 'vitest';
 import { partAngle, partSwing, SWING } from './director-logic';
-import { FOE, foeAlpha } from './fightview-logic';
+import { armFor, FOE, foeAlpha, foeTop, TILT, tiltFor } from './fightview-logic';
+
+const rad = (d: number) => (d * Math.PI) / 180;
+
+describe('the view tilts for a foe over his head or under his feet', () => {
+  for (const [name, half, tall] of [['a phone', rad(38), true], ['a desktop', rad(28), false]] as const)
+    it(`leaves it alone while both are in it, and gives the least that will do, on ${name}`, () => {
+      // (a man two metres off on the level, seen from the arm)
+      expect(tiltFor(-0.12, rad(-20), rad(-3), half, tall).pitch).toBe(-0.12);
+      for (let low = -60; low < 20; low += 5)
+        for (let high = low + 2; high < 60; high += 5) {
+          const t = tiltFor(-0.12, rad(low), rad(high), half, tall);
+          if (t.over > 0) continue;
+          const y = (e: number) => Math.tan(rad(e) - t.pitch) / Math.tan(half);
+          expect(y(high), `${low} to ${high}`).toBeLessThanOrEqual((tall ? TILT.topTall : TILT.top) + 1e-6);
+          expect(y(low), `${low} to ${high}`).toBeGreaterThanOrEqual(-(tall ? TILT.bottomTall : TILT.bottom) - 1e-6);
+        }
+    });
+
+  it('shares out what does not fit', () => {
+    const t = tiltFor(0, rad(-50), rad(50), rad(28), false);
+    expect(t.over).toBeGreaterThan(0);
+    expect(Math.abs(t.pitch)).toBeLessThan(0.1);
+  });
+
+  it('gives no more arm for a man on the level, some for a vulture overhead, and never more than it may', () => {
+    expect(armFor(4.3, 0.12, 1.7, 0, foeTop(1.8), 2, 0.5, rad(28), false)).toBe(4.3);
+    const bird = armFor(4.3, 0.12, 1.7, 4.5, foeTop(1), 1, 0.4, rad(28), false);
+    expect(bird).toBeGreaterThan(4.3);
+    expect(armFor(4.3, 0.12, 1.7, 30, foeTop(1), 1, 0.4, rad(28), false)).toBeCloseTo(4.3 + TILT.longer, 5);
+  });
+});
 
 describe('a foe at his back', () => {
   it('is swung clear of him and of the lens, not looked through', () => {

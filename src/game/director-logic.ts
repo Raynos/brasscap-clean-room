@@ -33,6 +33,8 @@ export interface Shot {
    * side of the picture and all of its head on the other (+ its head on the left, - on the right).
    */
   round?: number;
+  /** How tall `second` is, metres: in a fight the view tilts, and the arm grows, to have all of them in it. */
+  tall?: number;
 
   // ---- a set shot: the lens is placed. Any of these makes it one
   /** What it is a picture of, usually a face. Read again every frame. */
