@@ -533,6 +533,14 @@ export class Blocks {
     for (const b of Blocks.all) b.see(fr);
   }
 
+  /**
+   * The picture is cut to another place: ask of everything at once, however near that is. (Two steps from
+   * behind a rim to over it, and the canyon's floor was missing for a quarter of a second.)
+   */
+  static cut(): void {
+    for (const b of Blocks.all) b.next = -1;
+  }
+
   private hideInside(n: Node): void {
     n.shut = true;
     for (let i = 0; i < n.kids.length; i++) {

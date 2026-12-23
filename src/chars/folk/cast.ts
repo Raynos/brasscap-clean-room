@@ -6,6 +6,13 @@ import type { Humanoid, HumanLook } from '../humanoid';
 /** NpcDef.look to the name of the files in public/people */
 const BODIES: Record<string, string> = {
   amos: 'amos-h',
+  fitch: 'fitch-h',
+  doc: 'doc-h',
+  rosa: 'rosa-h',
+  odalys: 'odalys-h',
+  pim: 'pim-h',
+  deacon: 'deacon-h',
+  hobb: 'hobb-h',
   sam: 'sam-h',
   wen: 'wen-h',
   larkin: 'larkin-h',
@@ -14,6 +21,7 @@ const BODIES: Record<string, string> = {
   sato_bank: 'sato-h',
   jim: 'jim-h',
   wicks: 'wicks-h',
+  mags: 'mags-h',
   // (whoever sits with their back to the street at the card table: nobody anybody knows)
   third: 'stranger-h',
 };

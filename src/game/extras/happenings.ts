@@ -194,6 +194,11 @@ export class Happenings {
 
   // ================================================================ scheduling
 
+  /** A race, a scene, the Queen or any boss who is awake: they have the stage to themselves. */
+  static stage(g: Pick<Game, 'story' | 'queen' | 'mobs'>): boolean {
+    return !!g.story?.director.scene || !!g.queen?.mob || g.mobs.list.some((m) => m.def.boss && m.aggro && !m.dead);
+  }
+
   private refreshWanted(): void {
     const g = this.g;
     for (const [qid, i, hid] of WANTED) {
@@ -215,6 +220,12 @@ export class Happenings {
     // quest 1 has the stage to itself, and a minute's quiet after it
     if (g.rpg.quests.stateOf('mq01') !== 'done') {
       this.nextAuto = Math.max(this.nextAuto, this.time + 60);
+      return;
+    }
+    // and nothing at all calls the drifter away from the end of the story: what was asked for comes after it
+    if (g.rpg.quests.finale()) {
+      this.nextAuto = Math.max(this.nextAuto, this.time + 60);
+      for (const id of this.wanted) this.forceAt.set(id, this.time + 60);
       return;
     }
     // a quest's ask goes first, whatever the global gap

@@ -2,8 +2,9 @@
 // player's blows find them, the warnings they paint on the ground, the
 // things they throw, and what falls out of their pockets.
 import { siteOf } from '../../chars/impact';
-import { SilverVolley } from '../../chars/queenSilver';
+import { riverSpray, SilverVolley } from '../../chars/queenSilver';
 import { scriptIds } from '../../story/heard';
+import { scriptLine } from '../../story/script';
 import { cameFrom, PARRY, PERFECT, reactionOf, REPRIEVE, strainOf } from '../blows-logic';
 import * as THREE from 'three';
 import { bus } from '../../core/events';
@@ -20,6 +21,7 @@ import { keptNow, onKept } from './kept-ground';
 import { WARN_LEAD, assignSlots, edgeWarn, type SlotCandidate } from './slots-logic';
 import { BlowClock, GLINT, HAZARD_TICK, Unseen, WARN, attackersFor, bladeReaches, inSight, restFor } from './fair-logic';
 import { inHaven } from './haven-logic';
+import { isCommon } from './shouts';
 import { Siege } from './siege';
 import { BACK, FALLEN, counted, mayRise, readFallen, writeFallen, type Fallen } from './fallen-logic';
 import type { Attack, Hazard, PlayerSense } from './types';
@@ -171,6 +173,9 @@ export class Mobs implements System, MobHost {
   /** The boss whose bar is up (the tracker makes room for it). */
   boss: Mob | null = null;
   private barks = new Map<number, { text: string; t: number }>();
+  /** Common shouts heard in this fight, and how long it has been over. */
+  private readonly shouted = new Set<string>();
+  private calmFor = 0;
   /** Enemies fighting the player right now (music, regen, saving). */
   inCombat = 0;
   /** Called for every drop of a kill; the pickups system makes them real. */
@@ -641,6 +646,12 @@ export class Mobs implements System, MobHost {
   }
 
   bark(m: Mob, text: string): void {
+    if (isCommon(text)) {
+      if (this.shouted.has(text)) return;
+      this.shouted.add(text);
+      this.barks.set(m.uid, { text: scriptLine(text).text, t: 3 });
+      return bus.emit('enemy:shout', { id: text, uid: m.uid, pos: { x: m.wpos.x, y: m.wpos.y + m.height, z: m.wpos.z } });
+    }
     if (scriptIds(text)) return bus.emit('script', { key: 'say', value: text });
     this.barks.set(m.uid, { text, t: 3 });
   }
@@ -1421,14 +1432,15 @@ export class Mobs implements System, MobHost {
       s.mesh.rotation.x += dt * 9;
       s.mesh.rotation.z += dt * 7;
       const col = (s.mesh.material as THREE.MeshBasicMaterial).color;
-      if (s.owner.def.id === 'boss_silver_queen') {
+      const river = s.owner.def.id === 'boss_silver_queen';
+      if (river) {
         if (!end) (this.silver ??= new SilverVolley(g.gfx.scene)).add(s.mesh, _n);
-        this.vfx.burst(s.pos, { shape: 'drop', n: 1, speed: [0.2, 1], life: [0.1, 0.26], size: [0.12, 0.37], color: [1.45, 2.3, 3], gravity: 8 });
+        riverSpray(this.vfx, s.pos, end);
       } else this.vfx.burst(s.pos, { n: 1, speed: [0, 0.6], life: [0.2, 0.45], size: [s.radius * 0.5, s.radius * 0.8], grow: 0.2, color: [col.r, col.g, col.b], add: true });
       if (end) {
         s.live = false;
         s.mesh.visible = false;
-        this.vfx.burst(s.pos, { n: 12, speed: [1, 6], life: [0.2, 0.5], size: [0.06, 0.16], color: [col.r, col.g, col.b], add: true, gravity: 9 });
+        if (!river) this.vfx.burst(s.pos, { n: 12, speed: [1, 6], life: [0.2, 0.5], size: [0.06, 0.16], color: [col.r, col.g, col.b], add: true, gravity: 9 });
         // the splash is for a near miss: a gob that struck has already done its work
         if (!struck && s.volley !== this.volleyHurt && s.radius > 0.6 && _a.distanceTo(s.pos) < s.radius * 1.6 && this.hurtPlayer(s.owner, s.mult * 0.6, { kind: 'blast' })) this.volleyHurt = s.volley;
       }
@@ -1502,6 +1514,8 @@ export class Mobs implements System, MobHost {
     const W = innerWidth;
     const H = innerHeight;
     const pp = g.player.pos;
+    this.calmFor = this.inCombat ? 0 : this.calmFor + dt;
+    if (this.calmFor > 8) this.shouted.clear();
     for (const [uid, b] of this.barks) {
       b.t -= dt;
       if (b.t <= 0) this.barks.delete(uid);

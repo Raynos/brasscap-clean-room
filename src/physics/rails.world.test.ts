@@ -119,6 +119,52 @@ describe.skipIf(!hasBake())('a guard where the ground rises just inside it', () 
     expect(fan(x, top, z, 90, 270)).toEqual([]);
   }, 240_000);
 
+  // the stair towers: over the rail of a landing he hopped with the stick held, fifty metres up
+  // (`k`: how far up from the shelf at 50 m to the bench)
+  const benchTop = (): number => w.heightAt(209.4, 277.15) + 0.08;
+  it.each([
+    ['the shelf under Perdition', 230.6, 0],
+    ['half way up the upper tower', 222.6, 0.5],
+    ['the head of the upper tower', 222.6, 1],
+  ])('%s: he stays on the stairs', (_, x, k) => {
+    expect(fan(x, 51.5 + (benchTop() - 50) * k, 277.15, 0, 345)).toEqual([]);
+  }, 240_000);
+
+  it("the head of the lineman's stair: he stays on it", () => {
+    expect(fan(93.8, w.heightAt(93.8, 39.6) + 1.5, 45.4, 0, 345)).toEqual([]);
+  }, 240_000);
+
+  it('and a flight still takes him up, in either lane', () => {
+    const H = (benchTop() - 50) / 24;
+    const climb = (x: number, y: number, z: number, deg: number): number => {
+      const me = footRunner(w.physics);
+      w.physics.ensureTerrain({ x, y, z });
+      w.physics.step();
+      expect(me.place(x, w.physics.groundY(x, y + 1.5, z, 9), z, (deg * Math.PI) / 180), `stand at ${x}, ${y}, ${z}`).toBe(true);
+      const from = me.pos.y;
+      for (let i = 0; i < 90; i++) me.frame(DT, (deg * Math.PI) / 180, true);
+      const up = me.pos.y - from;
+      me.leave();
+      return up;
+    };
+    expect(climb(222.6 + 1.52, 50 + 12 * H, 276.9, 180)).toBeGreaterThan(H * 0.9);
+    expect(climb(222.6 - 1.52, 50 + 13 * H, 271.7, 0)).toBeGreaterThan(H * 0.9);
+  }, 240_000);
+
+  // (where a hand-set guard meets the next: end to end he climbed the seam)
+  it.each([
+    ['the Needles, where the rope turns up the bank', 440.4, 254, 65],
+    ['the Needles, half way up it', 441.6, 254.5, 64],
+    ['Perdition, between 17 and 18', 172.4, 123, 285.8],
+    ['Perdition, by the head of the River Stair', 209, 122.8, 276.9],
+    ['the Draw, at the lip over the coach road', 217.6, 134, 211.5],
+    ['Boot Hill, by the pit', 149.6, 252, 210.2],
+    ['the Boot Hill road, by the first lap', 129.6, 252.5, 200.6],
+    ['the Boot Hill road, at the corner', 120.4, 252, 192.2],
+  ] as const)('the joint at %s holds', (_, x, top, z) => {
+    expect(fan(x, top, z, 0, 345)).toEqual([]);
+  }, 240_000);
+
   // (from the livery's corner to the River Stair, and the gangway he hopped off with the stick held)
   it.each([
     [205, 125, 273],

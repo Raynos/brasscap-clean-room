@@ -71,15 +71,49 @@ function chair(): THREE.Mesh {
 }
 
 /** A body of V3 whose hat has a bone of its own (People pack them so one by one). The others keep it on. */
-const loose = (h: Humanoid): boolean => !!(h as { file?: { info?: { hat?: unknown } } }).file?.info?.hat;
+export const loose = (h: Humanoid): boolean => !!(h as { file?: { info?: { hat?: unknown } } }).file?.info?.hat;
 /** Put that hat somewhere in the world, for this frame: `on`'s place, `at` and `turn` in it. The animator has it back on the head by the next. */
-function hatTo(h: Humanoid, on: THREE.Object3D, at: THREE.Vector3Tuple, turn: THREE.Vector3Tuple): void {
+export function hatTo(h: Humanoid, on: THREE.Object3D, at: THREE.Vector3Tuple, turn: THREE.Vector3Tuple): void {
   const b = h.rig.bones[B.hat]!;
   const head = b.parent!;
   head.updateWorldMatrix(true, false);
   on.updateWorldMatrix(true, false);
   _m.compose(_v.set(...at), _q.setFromEuler(_e.set(...turn)), _w.set(1, 1, 1)).premultiply(on.matrixWorld).premultiply(_n.copy(head.matrixWorld).invert());
   _m.decompose(b.position, b.quaternion, _w);
+}
+
+/**
+ * Its cord runs from the brim to the jaw, in one skin with both: off the head it was a line drawn across the
+ * street. The few triangles that hold the two together are folded away until the returned function is called.
+ */
+export function untie(h: Humanoid): () => void {
+  const undo: (() => void)[] = [];
+  h.root.traverse((o) => {
+    const m = o as THREE.SkinnedMesh;
+    const { index, attributes } = m.geometry ?? {};
+    if (!m.isSkinnedMesh || !index || !attributes?.skinIndex || !attributes.skinWeight) return;
+    const hat = m.skeleton.bones.indexOf(h.rig.bones[B.hat]!);
+    const [si, sw] = [attributes.skinIndex, attributes.skinWeight];
+    const on = (v: number): boolean => {
+      let w = 0;
+      for (let k = 0; k < 4; k++) if (si.getComponent(v, k) === hat) w += sw.getComponent(v, k);
+      return w > 0.5;
+    };
+    const was: [number, number, number][] = [];
+    if (hat >= 0) for (let i = 0; i < index.count; i += 3) {
+      const [a, b, c] = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+      const n = +on(a) + +on(b) + +on(c);
+      if (n === 1 || n === 2) was.push([i, b, c]);
+    }
+    if (!was.length) return;
+    for (const [i] of was) index.setX(i + 1, index.getX(i)).setX(i + 2, index.getX(i));
+    index.needsUpdate = true;
+    undo.push(() => {
+      for (const [i, b, c] of was) index.setX(i + 1, b).setX(i + 2, c);
+      index.needsUpdate = true;
+    });
+  });
+  return () => undo.forEach((f) => f());
 }
 
 /** Where the hat lies when the scene is over (story.ts leaves it there until Jim is seen to). */

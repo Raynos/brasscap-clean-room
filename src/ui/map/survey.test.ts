@@ -1,17 +1,42 @@
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { newGame } from '../../game/rules';
 import { POIS, poi } from '../../world/pois';
 import { buildMarks, goalSlip, MapRenderer } from '../minimap';
 import { accessible } from './directions';
 import { encode, RouteMap } from './route';
-import { doorway, fitScale, lookouts, northScale, placeLevel } from './survey';
+import { doorway, fitScale, localLevel, lookouts, northScale, placeLevel, seeTrain, workings } from './survey';
 
 const terrain = { heightAt: () => 250 };
 const start = {x:264,y:19,z:206};
 
 describe('the railway survey', () => {
+  it('follows the rider under the rim, through an open shaft and past the rails at Underhalt', () => {
+    const sky = {heightAt: () => 20};
+    expect(localLevel({x:316,z:438,y:160},sky)).toBe('Below');
+    expect(localLevel({x:316,z:438,y:250},sky)).toBe('Rim');
+    expect(localLevel({x:330,z:477,y:25},terrain)).toBe('Below');
+    expect(localLevel({x:330,z:477,y:25},sky)).toBe('Floor');
+    expect(localLevel({x:258,z:184,y:125},terrain)).toBe('Ledges');
+    expect(seeTrain('Below',20)).toBe(true);
+    expect(seeTrain('Floor',25)).toBe(true);
+    expect(seeTrain('Below',40)).toBe(false);
+    expect(seeTrain('Below',80)).toBe(false);
+    expect(seeTrain('Rim',250)).toBe(false);
+  });
+  it('separates the west and east exits of Consolidated without cutting the paper survey', () => {
+    const lineTo = vi.fn();
+    const c = new Proxy({lineTo},{get: (o,k) => k === 'lineTo' ? o.lineTo : () => {}});
+    const exits = (floor?:number) => {
+      lineTo.mockClear();
+      workings(c as unknown as CanvasRenderingContext2D,0,0,1,floor);
+      return [175,214].map(x => lineTo.mock.calls.some(([a,b]) => Math.abs(a-x)<2 && Math.abs(b-100)<8));
+    };
+    expect(exits(120)).toEqual([true,false]);
+    expect(exits(60)).toEqual([false,true]);
+    expect(exits()).toEqual([true,true]);
+  });
   it('keeps the paper tag off the goal and rider, from the Halt out to the edge of the sheet', () => {
     for (const [x, y, px, py] of [[207,269,212,274],[234,92,253,108],[120,600,120,600],
       [397,690,390,682],[12,6,25,23],[180,153,189,188],[200,320,195,684]]) {

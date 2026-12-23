@@ -79,7 +79,12 @@ const STANDS = {
       g.state.setFlag('chase:shots', 1);
       g.player.teleport(428.2, g.terrain.heightAt(428.2, 321.9), 321.9, 0);
       fight(g, 'mq03', 3);
-      await playing(g, 'catch');
+      // A stationary drifter no longer catches a passing foreman. Keep
+      // running alongside on the straight until the real catch takes over.
+      g.cam.yaw = 0;
+      window.__bc.input.inject.move(0, 1);
+      try { await playing(g, 'catch'); }
+      finally { window.__bc.input.inject.move(0, 0); }
     },
     settle: 1.2,
     also(g) {
@@ -157,6 +162,28 @@ const STANDS = {
       g.player.teleport(392, 6.1, 424, 0);
       quest(g, 'mq12', 10);
       await playing(g, 'wakes');
+    },
+  },
+  aboard: {
+    title: '13  All aboard (quest 13)', query: 'new&opening=none&poi=underhalt&peace',
+    frames: [0.65, 6.92, 10.27, 11.97, 14.21, 15.43],
+    async setup(g) {
+      quest(g, 'mq13', 1);
+      g.rpg.props.refresh();
+      const points = g.rpg.interact.get('deep_line_points'), p = points.pos;
+      g.player.teleport(p.x - 0.89, p.y + 0.11, p.z, Math.PI / 2);
+      await until(() => g.player.grounded);
+      const { x, y, z } = g.player.pos;
+      if (g.rpg.interact.pick(x, y, z, 1, 0) !== points) throw Error('points out of reach');
+      points.use();
+      await playing(g, 'aboard');
+    },
+    also(g) {
+      const tr = g.train, bad = [];
+      if (g.story.step('mq13') !== 2 || tr.riding) bad.push('boarded without the player');
+      if (tr.scripted || tr.speed || Math.abs(tr.s - tr.underhaltB) > 0.04) bad.push('coach left the side stairs');
+      if (g.story.boarding.platform || !g.story.boarding.passengers?.sam.root.visible) bad.push('nobody waiting on the step');
+      return bad;
     },
   },
   hand: {
@@ -243,6 +270,19 @@ const STANDS = {
       await playing(g, 'hobb');
     },
   },
+  hat: {
+    title: '1c Jim and the hat (quest 1, up Main Street)',
+    // (it is play: the drifter stands in the street with the thumb off the stick, looking up it at the sheriff's)
+    query: 'new&opening=none&poi=saloon',
+    async setup(g) {
+      const [x, z] = [230.5, 90];
+      const yaw = Math.atan2(214 - x, 62 - z);
+      g.player.teleport(x, g.terrain.heightAt(x, z) + 0.05, z, yaw);
+      g.cam.yaw = yaw;
+      quest(g, 'mq01', 5);
+      await playing(g, 'hat');
+    },
+  },
   rim: {
     title: '2b The rim, on the way home (quest 2)',
     query: 'new&opening=none&poi=cliff_lift_top',
@@ -260,6 +300,26 @@ const STANDS = {
       quest(g, 'mq05', 7);
       for (const m of [...g.mobs.list]) if (m.def.id === 'boss_deacon' || m.wpos.distanceTo(g.player.pos) < 80) g.mobs.dismiss(m);
       await playing(g, 'ledger');
+    },
+  },
+  // The same page, for one who beat him at the bottom of the well: they are put back beside what he dropped.
+  well: {
+    scene: 'ledger',
+    title: '5  The bell, won in the Cistern (quest 5)',
+    query: 'new&opening=none&poi=mission',
+    async setup(g) {
+      for (const m of [...g.mobs.list]) if (m.def.id === 'boss_deacon' || m.wpos.distanceTo(g.player.pos) < 80) g.mobs.dismiss(m);
+      g.player.teleport(95.2, 326.4, 247, 2.4);
+      await wait(0.3);
+      await until(() => g.player.grounded);
+      for (const m of [...g.mobs.list]) if (m.wpos.distanceTo(g.player.pos) < 40) g.mobs.dismiss(m);
+      g.wonAt = g.player.pos.clone();
+      quest(g, 'mq05', 7);
+      await playing(g, 'ledger');
+    },
+    also(g) {
+      const off = g.player.pos.distanceTo(g.wonAt);
+      return off > 1 ? [`${off.toFixed(1)} m from where the fight was won`] : [];
     },
   },
   daylight: {

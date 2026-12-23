@@ -16,6 +16,7 @@ import type { PlantLens } from './lens';
 import type { Player } from './player';
 
 const _pivot = new THREE.Vector3();
+const _root = new THREE.Vector3();
 const _dir = new THREE.Vector3();
 const _right = new THREE.Vector3();
 const _tp = new THREE.Vector3();
@@ -51,6 +52,8 @@ const ASIDE = 0.35;
 const KEPT = { in: 6, out: 1.2 } as const;
 /** How far round him the slope he stands on is felt for, metres, and the steepest that is a slope, a metre a metre (Main Street's roofs are 0.39, a stair 0.6 and more). */
 const FOOTING = { off: 0.6, most: 0.5 } as const;
+/** How far the arm's root is moved out of a wall his head has gone into, metres. */
+const ROOT_OUT = 1;
 /** The drifter's body as the lens keeps off it: a capsule round hips to head, this thick. */
 const BODY_R = 0.3;
 
@@ -352,12 +355,19 @@ export class CameraRig {
     const shoulder = THREE.MathUtils.lerp(portrait ? 0.2 : 0.42, portrait ? OVER.side : OVER.sideWide, over);
     this.pivotUpNow += (dir.lift - this.pivotUpNow) * (1 - Math.exp(-dt * 4));
     const head = 1.5 * h + this.dip * 0.5;
-    // up from the middle of the capsule (always clear) to the head: a beam or a low roof stops it
+    // up from the middle of the capsule to the head: a beam or a low roof stops it
     _arm.set(player.pos.x, player.pos.y + ARM_FROM, player.pos.z);
+    // (that middle is clear but for one thing: going up over an edge he passes through the wall under it. Then the arm
+    // starts from the last free place behind him, and comes back to him by and by: by the nearest face alone it hopped
+    // from the wall to the roof)
+    _root.copy(_arm);
+    _arm.add(this.rootOut.multiplyScalar(Math.exp(-dt * 10)).clampLength(0, ROOT_OUT));
+    this.physics.clearOf(_arm, ARM_R + ARM_SKIN, ROOT_OUT);
+    this.rootOut.subVectors(_arm, _root);
     const rise = Math.max(0, head - ARM_FROM);
     const upFree = rise > 0 ? this.physics.sphereCast(_arm, _UP, ARM_R, rise, QUERY_LENS, true) : 0;
     // (a lifted look point, as over the locomotive's cab, is placed, not swept)
-    _pivot.set(player.pos.x, player.pos.y + ARM_FROM + Math.min(rise, Math.max(0, upFree - ARM_SKIN)) + this.pivotUpNow + OVER.lift * over, player.pos.z);
+    _pivot.set(_arm.x, _arm.y + Math.min(rise, Math.max(0, upFree - ARM_SKIN)) + this.pivotUpNow + OVER.lift * over, _arm.z);
     const far = this.far && portrait && dir.top === 'play';
     if (far) _pivot.y += Math.max(0, this.physics.sphereCast(_pivot, _UP, ARM_R, TALL_ARM.farUp, QUERY_LENS, true) - ARM_SKIN);
     // looking down pulls the pivot back so the body doesn't fill a tall screen
@@ -815,6 +825,8 @@ export class CameraRig {
     atmo.uLensFoot.value.set(g.x, g.y, p.y - g.x * p.x - g.y * p.z);
   }
   private slope = new THREE.Vector2();
+  /** How far the arm's root stands from him just now, clear of a wall his head is in. */
+  private readonly rootOut = new THREE.Vector3();
   private footT = 0;
 
   /** On a walk: no arm worth the name straight back or craned up, and it cannot turn aside: the view is in the player's hand, or (under a porch) no side has room. */

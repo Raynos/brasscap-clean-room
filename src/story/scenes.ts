@@ -4,7 +4,7 @@
 // Marks: 'you' is the player; an NPC's id is that person where they stand;
 // anything else is a mark story.ts sets (the hand on the cord, a hat, a car).
 import type { SceneDef } from './scene-def';
-import { CROWE, FALLS, RISES, SCALES, WAKES } from './second-half';
+import { ABOARD, CROWE, FALLS, RISES, SCALES, WAKES } from './second-half';
 import { COUNT } from './roll';
 import { BESS, COACH, CORD, DAYLIGHT, DEACON, EMPTY, HAND, HOBB, KNOCK, LIFT } from './sets/marks';
 import { lineSecs } from './script';
@@ -98,11 +98,12 @@ export const SCENES: readonly SceneDef[] = [
     id: 'rim',
     length: until(rim2) + 0.8,
     shots: [
-      { t: 0, frame: ['amos+1.4', 'you+1.4'], room: 0.8, az: 0, el: 10, fov: 46, push: 0.92 },
-      { t: until(rim) + 0.2, from: 'you+1.7', frame: ['train+2'], az: 0, el: 0, fov: 22 },
-      { t: rim2[0]!.t - 0.3, frame: ['amos+1.5'], room: 0.4, az: 150, el: 2, fov: 34 },
-      { t: rim2[2]!.t - 0.1, frame: ['you+1.5'], room: 0.4, az: 205, el: 2, fov: 34 },
-      { t: rim2[3]!.t - 0.1, frame: ['amos+1.4', 'you+1.4'], room: 0.7, az: 180, el: 6, fov: 42 },
+      // from behind the two of them, the canyon in front; the train; the two faces; the one that answers; and back
+      { t: 0, frame: ['amos+1.4', 'you+1.4'], laid: { in: 'rim', from: [0.5, 1.75, -4.75], look: [-0.02, 1.02, 0], to: [0.4, 1.7, -4.35], lookTo: [-0.12, 1.02, 0], ease: 'even', sway: 0.004 }, fov: 42, tall: { fov: 56 } },
+      { t: until(rim) + 0.2, from: 'lip', frame: ['train+2'], az: 0, el: 0, fov: 18 },
+      { t: rim2[0]!.t - 0.3, frame: ['amos+1.5', 'you+1.5'], laid: { in: 'rim', from: [-1.5, 1.5, -0.08], look: [0.56, 1.16, -0.82], to: [-1.42, 1.48, -0.1], sway: 0.004 }, fov: 32, tall: { fov: 44 } },
+      { t: rim2[2]!.t - 0.4, frame: ['you+1.5'], laid: { in: 'rim', from: [-1.25, 1.55, 0.7], look: [-0.46, 1.6, -0.72], to: [-1.18, 1.55, 0.6], sway: 0.003 }, fov: 30, focus: 'you+1.6', open: 0.5, tall: { fov: 44 } },
+      { t: rim2[3]!.t - 0.1, frame: ['amos+1.4', 'you+1.4'], laid: { in: 'rim', from: [0.42, 1.62, -4.1], look: [-0.12, 1.0, 0], to: [0.8, 2.3, -5.4], lookTo: [0.0, 0.9, 1], sway: 0.004 }, fov: 42, tall: { fov: 56 } },
     ],
     lines: [...rim, ...rim2],
     events: [{ t: until(rim) + 1.2, do: 'whistle_plain' }],
@@ -116,10 +117,10 @@ export const SCENES: readonly SceneDef[] = [
       { t: 0, frame: ['jim+1.2', 'amos+1.3', 'you+1.3'], laid: { in: 'porch', from: [4.3, 1.72, 1.62], look: [2.0, 1.0, 1.16], to: [4.14, 1.68, 1.58], sway: 0.004 }, fov: 44, tall: { fov: 62 } },
       { t: dollar[1]!.t - 0.1, frame: ['you+1.2'], laid: { in: 'porch', from: [2.75, 1.12, 0.62], look: [2.28, 1.12, 2.05], sway: 0.003 }, fov: 30, focus: 'face', open: 0.6, tall: { fov: 44 } },
       { t: dollar[2]!.t - 0.1, frame: ['amos+1.5'], laid: { in: 'porch', from: [2.12, 1.38, 1.12], look: [0.8, 1.45, 1.27], sway: 0.004 }, fov: 30, focus: 'amos+1.6', open: 0.5, tall: { fov: 44 } },
-      // the hat off its nail, and away down the steps
-      { t: dollar[3]!.t - 0.1, frame: ['amos+1.4'], laid: { in: 'porch', from: [2.6, 1.45, 0.62], look: [1.2, 1.4, 2.3], sway: 0.004 }, fov: 40, tall: { fov: 54 } },
+      // the hat off its nail, and away down the steps (this side of the post: from the other it stood across his walk)
+      { t: dollar[3]!.t - 0.1, frame: ['amos+1.4'], laid: { in: 'porch', from: [1.9, 1.5, 0.5], look: [0.97, 1.4, 2.36], sway: 0.004 }, fov: 42, tall: { fov: 56 } },
       // from Jim's elbow, at the others. The shot is this side of the lens.
-      { t: SHOT - 0.95, frame: ['you+1.2'], laid: { in: 'porch', from: [2.92, 1.32, 0.14], look: [2.02, 1.12, 1.92], sway: 0.003 }, fov: 40, focus: 'face', open: 0.4, tall: { fov: 60 } },
+      { t: SHOT - 0.95, frame: ['you+1.2'], laid: { in: 'porch', from: [2.92, 1.32, 0.14], look: [2.02, 1.15, 1.92], sway: 0.003 }, fov: 33, focus: 'face', open: 0.4, tall: { fov: 46 } },
       { t: STREET, frame: ['hat'], laid: { in: 'street', from: [0.02, 0.33, -1.4], look: [-0.1, 0.11, 0.2] }, fov: 24, focus: 'hat', open: 0.35, tall: { laid: { from: [0.16, 0.36, -1.35], look: [0.13, 0.13, 0.2] }, fov: 50 } },
       { t: deal[0]!.t - 0.12, frame: ['card'], laid: { in: 'porch', from: [1.86, 1.36, 1.5], look: [3.04, 1.2, 1.16], to: [1.96, 1.34, 1.46], sway: 0.003 }, fov: 44, focus: 'jim+1', open: 0.25, tall: { laid: { look: [3.04, 1.04, 1.16] }, fov: 50 } },
     ],
@@ -160,7 +161,7 @@ export const SCENES: readonly SceneDef[] = [
     length: 14,
     shots: [
       { t: 0, frame: ['bell'], laid: { in: 'cistern', from: [-1.62, 0.5, 1.62], look: [-0.36, 0.4, -0.5], to: [-1.52, 0.46, 1.48], sway: 0.004 }, fov: 40, tall: { fov: 58 } },
-      { t: 3, frame: ['tobias+1.5'], laid: { in: 'street', from: [0.56, 1.05, -1.2], look: [-0.05, 1.62, 3], to: [0.5, 1.05, -0.85], ease: 'even', sway: 0.004 }, fov: 40, tall: { fov: 50 } },
+      { t: 3, frame: ['wicks+1.5'], laid: { in: 'street', from: [0.56, 1.05, -1.2], look: [-0.05, 1.62, 3], to: [0.5, 1.05, -0.85], ease: 'even', sway: 0.004 }, fov: 40, tall: { fov: 50 } },
       { t: 6, frame: ['larkin+1.5'], laid: { in: 'office', from: [0.3, 1.5, 1.3], look: [0, 1.55, 0], to: [0.28, 1.5, 1.2], sway: 0.003 }, fov: 28, focus: 'larkin+1.6', open: 0.5, tall: { fov: 40 } },
       { t: 8, frame: ['page'], laid: { in: 'desk', from: [0.05, 0.5, 0.27], look: [0.112, 0, 0.0], to: [0.07, 0.42, 0.24], lookTo: [0.115, 0, 0.02], sway: 0.002 }, fov: 38, focus: 'page', open: 0.1, tall: { fov: 54 } },
       { t: 12, frame: ['sold'], laid: { in: 'desk', from: [0.078, 0.34, 0.11], look: [0.078, 0, 0.03], to: [0.082, 0.315, 0.1], lookTo: [0.082, 0, 0.031], ease: 'even' }, fov: 32, focus: 'sold', open: 0.09, tall: { fov: 46 } },
@@ -188,8 +189,8 @@ export const SCENES: readonly SceneDef[] = [
     shots: [
       // the lens stays, and the cage goes
       { t: 0, frame: ['you+1'], laid: { in: 'rim', from: [-4.5, 2.2, 2.5], look: [0, 0.6, 0.6], to: [-4.2, 2.0, 2.2], lookTo: [0, -24, 0.6], sway: 0.006 }, fov: 46, tall: { fov: 60 } },
-      // out over the river: the wall, and one small box going down it
-      { t: DAYLIGHT.out, frame: ['you+1'], laid: { in: 'rim', from: [-24, -44, 44], look: [0, -44, 0], to: [-32, -58, 38], lookTo: [0, -68, 0], ease: 'even', sway: 0.006 }, fov: 48, tall: { fov: 62 } },
+      // beside the shaft, looking west along the wall: one small box coming down across the sky (it is 25 m down by now, and 58 at the cut)
+      { t: DAYLIGHT.out, frame: ['you+1'], laid: { in: 'rim', from: [20, -50, 6], look: [0, -26, 0], to: [20, -53, 6.5], lookTo: [0, -57, 0], ease: 'even', sway: 0.006 }, fov: 34, tall: { fov: 46 } },
       // and round to where the line comes out of the rock
       { t: DAYLIGHT.train, frame: ['mouth'], laid: { in: 'mouth', from: [8.5, 3.4, 26], look: [0, 2.6, 2], to: [7.6, 2.6, 21], sway: 0.008 }, fov: 40, tall: { fov: 56 } },
     ],
@@ -200,9 +201,9 @@ export const SCENES: readonly SceneDef[] = [
     length: EMPTY.end,
     shots: [
       { t: 0, frame: ['coach'], laid: COACH.laid, fov: COACH.fov, tall: { fov: COACH.tall } },
-      { t: EMPTY.door, frame: ['latch'], laid: { in: 'cab', from: [-0.46, 2.92, -3.62], look: [-0.16, 2.66, -2.6], to: [-0.4, 2.9, -3.3], sway: 0.004 }, fov: 38, tall: { fov: 52 } },
+      { t: EMPTY.door, frame: ['latch'], laid: { in: 'cab', from: [-0.36, 2.76, -3.28], look: [-0.235, 2.63, -2.79], to: [-0.42, 2.76, -2.64], lookTo: [-0.48, 2.67, -2.12], ease: 'in', sway: 0.003 }, fov: 38, tall: { fov: 50 } },
       { t: EMPTY.cuff, frame: ['cuff'], laid: { in: 'cab', from: [-0.24, 2.7, -2.3], look: [-0.24, 2.74, -1.72], sway: 0.002 }, fov: 32, focus: 'cuff', open: 0.6, tall: { fov: 46 } },
-      { t: EMPTY.you, frame: ['you+1.5'], laid: { in: 'cab', from: [-0.5, 3.02, -1.4], look: [0.02, 3.14, -2.12], to: [-0.47, 3.03, -1.44], sway: 0.003 }, fov: 34, focus: 'you+1.6', open: 0.6, tall: { fov: 48 } },
+      { t: EMPTY.you, frame: ['you+1.5'], laid: { in: 'cab', from: [-0.5, 3.02, -1.4], look: [0.02, 3.14, -2.12], to: [-0.47, 3.03, -1.44], sway: 0.003 }, fov: 34, focus: 'you+1.6', open: 0.6, tall: { fov: 48, laid: { look: [0.12, 3.12, -2.05] } } },
       { t: EMPTY.out, frame: ['hand', 'you+1.5'], laid: { in: 'cab', from: [-3.6, 3.1, -5.2], look: [0.55, 3.3, 1.65], to: [-3.52, 3.13, -4.95], ease: 'even', sway: 0.006 }, fov: 28, tall: { fov: 38 } },
     ],
     events: [{ t: EMPTY.out + EMPTY.call, do: 'whistle' }, { t: EMPTY.out + EMPTY.echo, do: 'echo' }],
@@ -233,7 +234,7 @@ export const SCENES: readonly SceneDef[] = [
     events: [{ t: 0, do: 'dark' }, { t: KNOCK.call, do: 'knock' }, { t: KNOCK.reply, do: 'knock_back' }, { t: 12.2, do: 'light' }],
     tap: { t: 7.6, label: 'Knock back', autoAfter: 6 },
   },
-  SCALES, CROWE, WAKES, RISES, FALLS,
+  SCALES, CROWE, WAKES, ABOARD, RISES, FALLS,
   // 13. The train stops at the Halt (sets/count.ts). Sixty names, then yours
   {
     id: 'count',

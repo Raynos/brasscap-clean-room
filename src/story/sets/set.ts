@@ -11,6 +11,7 @@ import { disposeTree } from '../../render/dispose';
 import type { Game } from '../../game/game';
 import type { Vehicle } from '../../game/train';
 import type { HumanLook } from '../../chars/humanoid';
+import type { Folk } from '../../chars/folk/folk';
 import { atmo } from '../../render/atmosphere';
 import { lights, type PointLight } from '../../render/lit';
 import type { Actor } from '../actors';
@@ -172,8 +173,8 @@ export abstract class SceneSet {
   }
 
   /** Somebody who is only here for this. */
-  bring(key: string, look: HumanLook, seed: number, to: THREE.Object3D = this.g.gfx.scene): Actor {
-    const a = this.st.cast.bring(key, look, seed, to);
+  bring(key: string, look: HumanLook, seed: number, to: THREE.Object3D = this.g.gfx.scene, speaker?: Folk): Actor {
+    const a = this.st.cast.bring(key, look, seed, to, speaker);
     // (they do what the scene says and nothing else)
     a.anim.still = true;
     this.after(() => {

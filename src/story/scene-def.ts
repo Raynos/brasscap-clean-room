@@ -22,8 +22,8 @@ export interface Laid {
   fovTo?: number;
   /** Fraction of the shot held still before the move begins. */
   hold?: number;
-  /** How it goes there: eased at both ends (the default), at one speed, or arriving. */
-  ease?: 'both' | 'even' | 'out';
+  /** How it goes there: eased at both ends (the default), at one speed, arriving, or setting off. */
+  ease?: 'both' | 'even' | 'out' | 'in';
   /** The lens breathes in somebody's hands: metres (0.004 is a held camera). */
   sway?: number;
 }

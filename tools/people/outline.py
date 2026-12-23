@@ -54,9 +54,10 @@ def pull(P, ys, have, table, hold):
 
 def main(person, path):
     who = json.load(open(person))
-    if 'outline' not in who:
+    if 'outline' not in who and 'broad' not in who:
         return
     d = dict(np.load(path))
+    who = {'outline': [[0, 999], [1, 999]], 'chin': [[0, 999], [1, 999]], **who}   # (only another nose or jaw: the rest stays)
     if 'was' in d:
         d['P'] = d['was']
         for k in [k for k in d if k.startswith('was_')]:
@@ -87,6 +88,16 @@ def main(person, path):
         press = lambda y: np.where(y > 45, 45 + (y - 45) * (who['top'] - 45) / (high - 45), y)
         whole_ = whole
         whole = lambda q: whole_(q) * [1, 0, 1] + np.stack([0 * q[:, 1], press(q[:, 1]), 0 * q[:, 1]], 1)
+    if who.get('broad'):  # another nose and jaw than the painter's: how much wider each is (.1 a tenth), and how far the tip of the nose goes in, mm
+        nose, jaw, tip = who['broad']
+        taper_ = taper
+
+        def taper(q):
+            q = taper_(q)
+            x, y, z = q.T
+            wing = np.exp(-(x / 21) ** 4) * np.exp(-((y + 40) / np.where(y > -40, 22, 11)) ** 2) * step(2, 16, z)
+            side = step(-46, -70, y) * step(-128, -106, y) * step(-92, -60, z)
+            return q * np.stack([1 + nose * wing + jaw * side, 1 + 0 * y, 1 + 0 * y], 1) - np.stack([0 * y, 0 * y, tip * wing * np.exp(-(x / 9) ** 2)], 1)
     new = taper(whole(P))
     # the bend itself is evened out over the skin, so the jaw's edge stays one clean line
     T = d['T']
@@ -100,6 +111,10 @@ def main(person, path):
         d[k] = taper(whole(P + v)) - new
     new = P + by
     d['P'] = new
+    if who.get('young'):
+        import canary
+        canary.young_face(d, A)
+        new = d['P']
     t, now = np.array(sorted(who['outline'])), edge(new, ys, skin)
     for y in (0, -36, -64, -76, -112):
         i = np.argmin(abs(ys - y))

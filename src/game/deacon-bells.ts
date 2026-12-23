@@ -143,7 +143,7 @@ export class DeaconBells implements System {
     const m = g.mobs.list.find((o) => o.def.id === 'boss_deacon' && !o.dead);
     if (!m || m.invulnerable) return;
     m.knockOpen(LISTENS);
-    g.mobs.bark(m, 'Who... who stopped the bell?');
+    g.mobs.bark(m, '51.04');
     g.hud.number(m.center(_v).setY(m.wpos.y + m.body.height + 0.35), 'OPEN', 'crit');
     g.cam.shake(0.3);
   }

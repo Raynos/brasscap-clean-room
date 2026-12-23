@@ -28,6 +28,7 @@ import { BORE, BRASS, HUNT, QUEEN, boreRoom, boreRound, healthFor, inSpan, phase
 
 /** Set when the main quest's last chapter is taken (mq13 onAccept, a recorded script). */
 const HUNT_FLAG = 'script:queen:hunt';
+const UNDERHALT = 775; // middle of the 15 m strip in mines-south
 const FOLLOWED = 'Sato: She has followed us in. Behind you, on the roofs!';
 const _p: [number, number, number] = [0, 0, 0];
 const _t: [number, number, number] = [0, 0, 0];
@@ -365,6 +366,10 @@ export class QueenHunt implements System {
     this.survey();
     if (!this.mob) {
       if (!aboard) return;
+      // On a first boarding or a reload Sato drives away unopposed.
+      // Measure from the last coupler. Train.length includes a spare gap.
+      const caboose = tr.vehicles.at(-1)!;
+      if (tr.s >= UNDERHALT - 7.5 && tr.s < UNDERHALT + 7.5 + 40 + (caboose.off - caboose.rear)) return;
       this.spawn(stage === 2 ? 2 : this.test ? this.testOff : g.state.save.quests.mq13!.count);
       if (!this.mob) return;
     }
@@ -640,13 +645,11 @@ export class QueenHunt implements System {
         }
       } else if (a.kind === 'breath' && a.t < a.windup + 1.1) {
         // and out again, all down the car
-        const u = Math.random() * 2 - 1;
-        at(foe.mark.x + (Math.random() - 0.5) * 2, foe.mark.y + 0.7, foe.mark.z + k * u * half);
-        g.vfx.poof(_w, [0.62, 0.78, 0.86], 2.6);
         foe.head(_w);
-        this.node.localToWorld(_v.set(foe.mark.x, foe.mark.y + 0.9, foe.mark.z - k * half)).sub(_w).normalize();
-        g.vfx.burst(_w, { shape: 'steam', n: 9, spread: 0.46, speed: [19, 29], dir: _v, cone: 0.13, life: [0.52, 0.8], size: [0.5, 0.94], grow: 2.3, alpha: 0.65, color: [1.25, 1.4, 1.65] });
-        g.vfx.burst(_w, { shape: 'drop', n: 5, spread: 0.55, speed: [20, 31], dir: _v, cone: 0.2, life: [0.38, 0.7], size: [0.45, 0.92], color: [1.78, 2.75, 3.4], gravity: 4 });
+        this.node.localToWorld(_v.set(foe.mark.x, foe.mark.y + 0.9, foe.mark.z - k * half));
+        foe.body.exhale(_w, _v, g.player.pos, a.t - a.windup);
+        _v.sub(_w).normalize();
+        g.vfx.burst(_w, { shape: 'drop', n: 5, spread: 0.42, speed: [20, 31], dir: _v, cone: 0.17, life: [0.38, 0.7], size: [0.14, 0.42], color: [0.96, 1.95, 2.35], gravity: 4 });
       }
     }
     if (foe.struck.n === this.struck) return;

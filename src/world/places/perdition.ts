@@ -1190,6 +1190,8 @@ function gallows(d: Dresser, keep: KeepOut[]): void {
           trod(m, [sx * (HW - 0.08 + lean * 0.5), 0.55, z], [sx * (HW - 0.08 + lean2 * 0.5), 0.55, z2], 0.035, 0.035, shade(TIMBER, 0.9));
         }
       }
+      // (and from the head of the steps to the corners)
+      for (const sx of [-1, 1]) for (const [y, r] of [[1.0, 0.045], [0.5, 0.035]] as const) trod(m, [sx * 0.9, y, 0.02], [sx * (HW - 0.08), y + 0.06, 0.15], r, r, shade(TIMBER, 1.05));
       trod(m, [-HW + 0.08, 1.06, L - 0.15], [HW - 0.08, 1.06, L - 0.15], 0.045, 0.045, shade(TIMBER, 1.15));
       trod(m, [-HW + 0.08, 0.55, L - 0.15], [HW - 0.08, 0.55, L - 0.15], 0.035, 0.035, shade(TIMBER, 0.9));
 
@@ -1334,6 +1336,15 @@ function gallows(d: Dresser, keep: KeepOut[]): void {
     for (const [z0, z1] of [[0, L / 2], [L / 2, (L * 2) / 3], [(L * 2) / 3, L]] as const)
       d.rails(X, Z0, 0, DECK, sx * (HW - 0.06), 0.55, (z0 + z1) / 2, 0.07, 0.6, (z1 - z0) / 2, sx < 0 && z0 === L / 2 ? [0.6] : [0.6, 1.11], 0.042);
   d.rails(X, Z0, 0, DECK, 0, 0.55, L - 0.1, HW, 0.6, 0.07, [0.6, 1.11], 0.042);
+  // (whoever runs on with the stick held goes over none of them, nor off the side of the steps: from up there he
+  // cleared the guards along the rim)
+  for (const sx of [-1, 1]) {
+    const at = (lx: number, y: number, lz: number): [number, number, number] => [X + sx * lx, DECK + y, Z0 + lz];
+    d.guard(at(0.9, -(STEPS - 1) * 0.24, -(STEPS - 1) * 0.34), at(0.9, 0, 0));
+    d.guard(at(0.9, 0, 0), at(HW - 0.06, 0, 0.1));
+    d.guard(at(HW - 0.06, 0, 0.1), at(HW - 0.06, 0, L - 0.1));
+  }
+  d.guard([X - HW, DECK, Z0 + L - 0.1], [X + HW, DECK, Z0 + L - 0.1]);
   d.solid(X, Z0, 0, DECK, 0, 2.4, P0, 0.15, 2.4, 0.15);
   d.solid(X, Z0, 0, DECK, 0, 2.4, P1, 0.15, 2.4, 0.15);
   // the rim posts under the deck's root
@@ -1764,8 +1775,10 @@ function leavings(d: Dresser, keep: KeepOut[]): void {
   d.place(166, 278, 0, (m) => {
     campfire(d, m, 0, 0);
     // a coffee pot on a flat stone, a skillet, a spit
-    m.cyl(0.62, 0.06, 0.3, 0.2, 0.1, 0.075, 6, 0x3a3e44, 0.6);
-    m.cyl(-0.5, 0.05, 0.08, -0.5, 0.17, 0.17, 7, IRON, 0.5);
+    if (!made(m, 'coffee_pot', 0.62, 0.02, 0.2, 0.5)) m.cyl(0.62, 0.06, 0.3, 0.2, 0.1, 0.075, 6, 0x3a3e44, 0.6);
+    // (the ground rises on that side)
+    const up = d.ground.heightAt(165.5, 277.5) - d.ground.heightAt(166, 278) + 0.04;
+    if (!made(m, 'skillet', -0.5, up, -0.5, 2.2)) m.cyl(-0.5, up, up + 0.03, -0.5, 0.17, 0.17, 7, IRON, 0.5);
     for (const sx of [-0.75, 0.75]) m.rod([sx, 0, -0.1], [sx * 0.93, 0.75, -0.05], 0.025, 0.02, 4, WEATHER, 0);
     m.rod([-0.74, 0.72, -0.05], [0.74, 0.72, -0.05], 0.014, 0.014, 3, IRON, 0.4);
     // bedrolls, saddlebags, rifles stacked
@@ -1910,7 +1923,8 @@ function leavings(d: Dresser, keep: KeepOut[]): void {
     [171.2, 281.6, 0.42],
     [181.3, 278.2, 0.5],
     [190.4, 283.3, 0.36],
-    [198.4, 280.6, 0.46],
+    // (off the very lip, where the ground's height is read half a metre low and it lay sunk)
+    [196.7, 279.3, 0.46],
     [177.4, 273.2, 0.38],
     [205.6, 269.4, 0.5],
     [158.6, 281.8, 0.4],

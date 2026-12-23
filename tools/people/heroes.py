@@ -15,7 +15,7 @@ wear.HATS.update(
 )
 
 
-def beard(face, info):
+def beard(face, info, short=False):
     """Short, wiry locks rooted on the cheeks and chin. The grey comes up from below.
     The roots follow the fitted jaw, including when a line is spoken."""
     rng = np.random.default_rng(92)
@@ -29,29 +29,29 @@ def beard(face, info):
     # A continuous dark undercoat. Taper it where it grows out of the skin.
     tris = face.T[mask[face.T].all(1)]
     ids, t = np.unique(tris, return_inverse=True)
-    rise = step(0, 13, np.minimum(top - y, y - lower)) * (5 + 5 * step(-44, -94, y))
+    rise = step(0, 13, np.minimum(top - y, y - lower)) * ((2.6 + 2.4 * step(-44, -94, y)) if short else (5 + 5 * step(-44, -94, y)))
     normal = face.N[ids]
     base = face.P[ids] + normal * rise[ids, None]
     grey = step(-44, -102, y[ids])
     cap = Piece(base, t.reshape(-1, 3), U=face.U[ids] * 5,
-                lock=np.stack([0*grey + 8/255, .26 + .18*grey, .68 + 0*grey, .15 + .41*grey], 1),
+                lock=np.stack([0*grey + 8/255, .26 + .18*grey, .68 + 0*grey, (.15 + .41*grey) * (.2 if short else 1)], 1),
                 along=np.tile([0, -1, 0], (len(ids), 1)))
     cap.moves = {'jaw': face.moves['jaw'][ids]}
     parts = [cap]
     # Sample by area, or the dense topology of the lips gets most of the hair.
     a, b, c = face.P[tris].transpose(1, 0, 2)
     area = np.linalg.norm(np.cross(b-a, c-a), axis=1)
-    for tri in tris[rng.choice(len(tris), 355, p=area / area.sum())]:
+    for tri in tris[rng.choice(len(tris), 300 if short else 355, p=area / area.sum())]:
         w = rng.dirichlet([1, 1, 1])
         p, n = w @ face.P[tri], w @ face.N[tri]
         n /= np.linalg.norm(n)
         u = np.linspace(0, 1, 5)[:, None]
         side = np.array([n[2], 0, -n[0]])
-        fall = np.array([-.2 * np.sign(p[0]), -1, .13]) * rng.uniform(8, 15)
+        fall = np.array([-.2 * np.sign(p[0]), -1, .13]) * (rng.uniform(4, 8) if short else rng.uniform(8, 15))
         curl = np.sin(u * 7 + rng.uniform(0, 6.28))
-        line = p + n * (w @ rise[tri] - 2 + 6 * np.sin(u * 2.1)) + fall*u + side*curl*1.2
+        line = p + n * (w @ rise[tri] - (1 if short else 2) + (2.6 if short else 6) * np.sin(u * 2.1)) + fall*u + side*curl*1.2
         q = hair.strip(line, np.tile(n, (5, 1)), [2, 4, 5, 3, 1], rng.integers(2, 6), rng.uniform(),
-                       rng.uniform(.27, .68) * (.38 + .62 * step(-42, -86, p[1])), across=1)
+                       rng.uniform(.27, .68) * (.38 + .62 * step(-42, -86, p[1])) * (.2 if short else 1), across=1)
         q.moves['jaw'] = np.tile(w @ face.moves['jaw'][tri], (len(q.P), 1))
         parts.append(q)
     return joined(parts)
@@ -139,8 +139,13 @@ def driver_kit(t, c, level, belt_drum):
         hammer.append(rod([at + [0, y, 0], at + [0, y+h, 0]], r, c['iron'] * tint, w, n, metal=.7))
     hammer.append(rod([at + [x, .226, 0] for x in (-.093, -.086, -.065, -.037, .037, .065, .086, .093)],
                       [.031, .038, .038, .033, .033, .038, .038, .031], c['iron'], w, 8, metal=.68))
+    if level == 2:
+        # Preserve a closed shaft through the fist even at the coarsest distance.
+        hammer = [rod([at + [0, -.08, 0], at + [0, .24, 0]], .019, c['wood'], w, 4, 'leather'),
+                  rod([at + [-.093, .226, 0], at + [.093, .226, 0]], .037, c['iron'], w, 4, metal=.7)]
     for q in hammer:
         q.fine = True
+        q.apart = level == 2
     loop = rod([at + [0, y, 0] for y in (.141, .172)], .029, c['belt'], bone((0, 1)), n, 'leather', cap=False)
     lug = rod([belt_drum.at(2.55, .988, .006), at + [0, .156, .024]], [(.028, .017)] * 2,
               c['belt'], bone((0, 1)), 6, 'leather')
@@ -246,8 +251,9 @@ def cuff_lining(t, side, colour, level):
 def spike_layers(t, c, level):
     legs = wear.trousers(t, c['trousers'], into=.174, top=1.05, room=.008)
     boots = town.work_boots(t, c, level, .215)
-    parts = list(legs)
-    parts += town.turn_ups(t, legs[0], c['trousers'] * 1.35, level, .205, .059)
+    # Both cuts of replacement boots come with their own tucked trousers.
+    cuffs = town.turn_ups(t, legs[0], c['trousers'] * 1.35, level, .205, .059)
+    parts = wear.off('legs', legs + cuffs)
     waist, d = belt(t, legs, c, level)
     parts += waist + driver_kit(t, c, level, d)
     shirt = town.shirt(t, c['shirt'], c['brass'], level, open_to=1.46, low=1.005, wide=.018, band=False)[4:]
@@ -290,14 +296,14 @@ def spike_layers(t, c, level):
     band = joined([band, sheet(neck, c['shirt']*.86, 'linen', .92, t, loop=True,
                                W=wear.kerchief_bones(np.vstack(neck)))])
     band.fine = True
-    under = parts + shirt + [band]
+    under = parts + wear.off('front', shirt + [band])
     return under, over + fleece, boots
 
 
 def spike(t, c, level):
     # Hats are already separate in person.py (felt). Skin is packed with the face.
     under, outer, boots = spike_layers(t, c, level)
-    return under + outer + boots
+    return under + wear.off('coat', outer) + wear.off('boots', boots)
 
 
 OUTFITS = dict(spike=spike)
@@ -421,7 +427,7 @@ def survey_layers(t, c, level, boot_top=.46):
         z *= taper
     boots = wear.boots(t, c['boots'], top=boot_top)
     waist, d = belt(t, legs, c, level)
-    parts = legs + waist + compass(d, c, level)
+    parts = wear.off('legs', legs) + waist + compass(d, c, level)
     shirt = town.shirt(t, c['shirt'], c['brass'], level, open_to=1.457, low=1.027, wide=.018, band=False)[4:]
     over = jacket(t, c, level, [.40, .22, .285, .48], 'wool')
     # Keep the shoulder cuts below the rolled scarf, even as the head turns.
@@ -465,13 +471,14 @@ def survey_layers(t, c, level, boot_top=.46):
         x, y, _ = sleeve.P.T
         shirt.append(clip(sleeve, 1.462 + .032*step(.115, .174, abs(x)) - y))
     ease_shoulders(shirt + over)
-    under = parts + shirt + [shirt_band(t, c['shirt'], level), tie]
-    return under, over + [fold, blanket(t, shirt[:1] + over, c, level)] + map_case(c, level), boots
+    # The compass and tube belong to the surveyor, even in a different coat.
+    under = parts + wear.off('front', shirt + [shirt_band(t, c['shirt'], level), tie]) + map_case(c, level)
+    return under, over + [fold, blanket(t, shirt[:1] + over, c, level)], boots
 
 
 def survey(t, c, level):
     under, outer, boots = survey_layers(t, c, level)
-    return under + outer + boots
+    return under + wear.off('coat', outer) + wear.off('boots', boots)
 
 
 OUTFITS['survey'] = survey

@@ -10,7 +10,7 @@ import { nameBoard } from './boards';
 import { hopper, kneeBrace, stagePost, stageRail, steps as treads } from './candlewick';
 import { luggageTruck } from './halt';
 import { house } from './homestead';
-import { deckFrame, gantry, handWheel, strip, wheelOfLamps } from './underhalt';
+import { POINTS, deckFrame, gantry, handWheel, shore, strip, wheelOfLamps } from './underhalt';
 import { UNDERHALT_Y, chamber, galleryPath, type Chamber } from '../mines';
 import { WOOD, barrel, bench, crate, lanternBody, made, telegraphPole } from '../props/town';
 import { cup } from './furniture';
@@ -643,17 +643,27 @@ function underhalt(d: Dresser): void {
         m.pop();
         m.box(2.5, 1.85, 0, 0.05, 0.22, 0.8, 0xd8ccb4, 0.2);
         m.box(2.5, 3.02, 0, 0.26, 0.3, 0.26, IRON, 0.4);
-        m.box(2.5, 3.02, 0.14, 0.14, 0.16, 0.03, RED_LENS, 0);
+        // (the glass toward the yard goes green when they are thrown: `setPoints`)
+        d.hinges.part(POINTS.lever, m, { to: 0.5 }, () => m.box(2.5, 3.02, 0.14, 0.14, 0.16, 0.03, RED_LENS, 0));
+        d.hinges.part(POINTS.lever, m, { from: 0.5 }, () => m.box(2.5, 3.02, 0.14, 0.14, 0.16, 0.03, GREEN_LENS, 0));
         m.box(2.5, 3.02, -0.14, 0.14, 0.16, 0.03, GREEN_LENS, 0);
         m.cyl(2.5, 3.17, 3.3, 0, 0.1, 0.03, 6, IRON, 0.4);
-        // the lever, thrown over, with its ball weight
-        m.rod([2.5, 0.4, 0], [3.25, 1.35, 0.35], 0.04, 0.035, 5, STEEL, 0.5);
-        m.blob(3.02, 1.05, 0.25, 0.17, 0.17, 0.17, 6, 3, IRON, 0.5);
-        m.box(3.3, 1.42, 0.37, 0.07, 0.24, 0.07, 0x8a2a20, 0.2);
-        // rodding to the blades, and the blades themselves inside the gauge
-        m.rod([2.3, -0.06, 0], [0.5, -0.06, 0], 0.03, 0.03, 4, STEEL, 0.5);
-        for (const s of [-1, 1]) m.rod([s * 0.6, -0.04, 0], [s * 0.69, -0.04, 5.5], 0.035, 0.02, 4, STEEL, 0.6);
-        m.box(0, -0.1, 0.4, 1.3, 0.04, 0.1, STEEL, 0.5);
+        // the lever with its ball weight, up; thrown, it comes down away from the rails to the height of a hand
+        d.hinges.part(POINTS.lever, m, { turn: { at: [2.5, 0.4, 0], axis: [0, 0, 1], angle: -0.7 }, hand: [3.3, 1.42, 0.37] }, () => {
+          m.rod([2.5, 0.4, 0], [3.25, 1.35, 0.35], 0.04, 0.035, 5, STEEL, 0.5);
+          m.blob(3.02, 1.05, 0.25, 0.17, 0.17, 0.17, 6, 3, IRON, 0.5);
+          m.box(3.3, 1.42, 0.37, 0.07, 0.24, 0.07, 0x8a2a20, 0.2);
+        });
+        // rodding to the blades, and the blades themselves inside the gauge: the one lies against its rail, and thrown,
+        // the other. The toes go over by the 0.1 m there is, the heels stay where they are.
+        const SLIP = 0.05;
+        d.hinges.part(POINTS.blades, m, { by: [2 * SLIP, 0, 0] }, () => {
+          m.rod([2.3, -0.06, 0], [0.5, -0.06, 0], 0.03, 0.03, 4, STEEL, 0.5);
+          m.box(-SLIP, -0.1, 0.4, 1.3, 0.04, 0.1, STEEL, 0.5);
+        });
+        for (const s of [-1, 1])
+          d.hinges.part(POINTS.blades, m, { turn: { at: [s * 0.69, 0, 5.5], axis: [0, 1, 0], angle: -Math.atan((2 * SLIP) / 5.5) } }, () =>
+            m.rod([s * 0.6 - SLIP, -0.04, 0], [s * 0.69, -0.04, 5.5], 0.035, 0.02, 4, STEEL, 0.6));
       },
       fsw.y,
     );
@@ -670,16 +680,23 @@ function underhalt(d: Dresser): void {
         m.rod([0, -0.3, 0], [0, 6.4, 0], 0.15, 0.1, 6, TIM_D, 0);
         for (let y = 0.5; y < 5.4; y += 0.4) m.box(0.2, y, 0, 0.3, 0.035, 0.035, IRON, 0.3);
         m.rod([0.33, 0.2, 0], [0.33, 5.5, 0], 0.02, 0.02, 3, IRON, 0.3);
-        // the arm, at danger, and its spectacle
-        m.box(0.85, 5.85, 0.08, 1.5, 0.26, 0.04, 0xa82a20, 0.2);
-        m.box(1.3, 5.85, 0.09, 0.16, 0.27, 0.045, 0xd8ccb4, 0.2);
-        m.box(-0.22, 5.85, 0.08, 0.4, 0.34, 0.05, IRON, 0.4);
-        m.box(-0.22, 5.85, 0.11, 0.2, 0.2, 0.02, RED_LENS, 0);
-        m.box(-0.22, 5.85, 0.05, 0.2, 0.2, 0.02, RED_LENS, 0);
+        // the arm, at danger, and its spectacle: both drop with the points, and the glass goes from red to green
+        const turn = { at: [0, 5.85, 0.08], axis: [0, 0, 1], angle: -Math.PI / 4 } as const;
+        d.hinges.part(POINTS.signal, m, { turn }, () => {
+          m.box(0.85, 5.85, 0.08, 1.5, 0.26, 0.04, 0xa82a20, 0.2);
+          m.box(1.3, 5.85, 0.09, 0.16, 0.27, 0.045, 0xd8ccb4, 0.2);
+          m.box(-0.22, 5.85, 0.08, 0.4, 0.34, 0.05, IRON, 0.4);
+        });
+        for (const [glass, seen] of [[RED_LENS, { to: 0.5 }], [GREEN_LENS, { from: 0.5 }]] as const)
+          d.hinges.part(POINTS.signal, m, { turn, ...seen }, () => {
+            for (const z of [0.11, 0.05]) m.box(-0.22, 5.85, z, 0.2, 0.2, 0.02, glass, 0);
+          });
         m.cyl(0, 6.4, 6.6, 0, 0.13, 0.02, 6, IRON, 0.4);
-        // balance weight and the wire down to the lever frame
-        m.rod([0, 1.0, 0.12], [0.5, 0.9, 0.12], 0.03, 0.03, 4, IRON, 0.4);
-        m.box(0.55, 0.9, 0.12, 0.2, 0.2, 0.12, IRON, 0.4);
+        // balance weight (it lifts as the arm drops) and the wire down to the lever frame
+        d.hinges.part(POINTS.signal, m, { turn: { at: [0, 1, 0.12], axis: [0, 0, 1], angle: 0.45 } }, () => {
+          m.rod([0, 1.0, 0.12], [0.5, 0.9, 0.12], 0.03, 0.03, 4, IRON, 0.4);
+          m.box(0.55, 0.9, 0.12, 0.2, 0.2, 0.12, IRON, 0.4);
+        });
         m.rod([0.1, 1.0, 0.12], [0.1, 5.7, 0.12], 0.01, 0.01, 3, IRON, 0.3);
       },
       fsg.y,
@@ -721,6 +738,11 @@ function underhalt(d: Dresser): void {
     d.post(cx, FY, cz, 0.3, 4);
   }
 
+  // ---- the rock held back where one runs into it: the ledge that juts into the yard, hollow underneath (the floor rises
+  // under it, and he stood there with his head against it: boards from the rock beside it, slanting to where the yard is
+  // open), and the foot of the wall past the points
+  shore(d, 343.3, 467.6, 341.0, 471.6, 21.2, 2.0, 0.7, 5);
+  shore(d, 340.2, 479.0, 333.2, 479.4, 21.2, 1.9, 0.5, 9);
   // ---- stacked rail and ties, and the Tin Hand's freight
   d.place(
     336.2,
@@ -794,9 +816,10 @@ function underhalt(d: Dresser): void {
       463.6,
       0,
       (m) => {
-        barrel(m, 0, 0, 0, WOOD.dark);
-        barrel(m, -0.8, 0.2, 0);
-        barrel(m, -0.4, -0.6, 0, WOOD.dark);
+        // (a way between them and the crates: they stood a hand apart, and he ran into the notch)
+        barrel(m, -0.9, -0.4, 0, WOOD.dark);
+        barrel(m, -1.7, -0.2, 0);
+        barrel(m, -1.3, -1.0, 0, WOOD.dark);
         // a tarpaulin thrown over the low end of the stack
         if (!made(m, 'tarp', 334.9 - 330.4, 0, 465.8 - 463.6, 0.7)) m.taper(3.9, 0.5, 2.3, 1.2, 0.95, 1.1, 0.8, 0.8, 0x5a5c4a, 0);
         // an open case: rifles in straw
@@ -811,7 +834,7 @@ function underhalt(d: Dresser): void {
       },
       FY,
     );
-    d.post(330.2, FY, 463.5, 0.7, 0.9);
+    d.post(329.1, FY, 463.05, 0.7, 0.9);
   }
 
   // ---- the blacksmith's corner, against the north-east wall
@@ -2387,6 +2410,7 @@ export function potStove(m: MeshBuilder, x: number, y: number, z: number, pipeTo
   m.cyl(x, y + 1.18, pipeTop, z - 0.1, 0.075, 0.075, 6, IRON, 0.3);
   m.cyl(x, y + 2.2, y + 2.28, z - 0.1, 0.09, 0.09, 6, 0x4a4642, 0.3);
   // the kettle
+  if (made(m, 'coffee_pot', x + 0.08, y + 1.18, z + 0.12, 0.4)) return;
   m.blob(x + 0.08, y + 1.3, z + 0.02, 0.13, 0.11, 0.13, 6, 3, 0x1e1c1c, 0.4);
   m.rod([x + 0.18, y + 1.3, z + 0.02], [x + 0.3, y + 1.38, z + 0.02], 0.02, 0.012, 4, 0x1e1c1c, 0.4);
 }

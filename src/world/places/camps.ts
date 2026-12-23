@@ -13,7 +13,7 @@ import { semaphore } from '../rail-fixtures';
 import { RIVER_Y } from '../layout';
 import type { KeepOut } from '../scatter';
 import { WOOD, barrel, campfire, cartWheel, crate, lanternBody, made, trough } from '../props/town';
-import { cup } from './furniture';
+import { coffeePot, cup, hungPan, plates } from './furniture';
 import { stoneChimney } from './homestead';
 import { shed } from './ranches';
 
@@ -384,6 +384,7 @@ function cookTripod(m: MeshBuilder): void {
   }
   lash(m, 0, 1.86, 0, 0.07, 0.08);
   m.rod([0, 1.84, 0], [0, 0.98, 0], 0.012, 0.012, 3, IRON, 0.5);
+  if (made(m, 'stew_pot', 0, 0.5, 0, 0)) return; // (art/street)
   m.loft(
     [
       { p: [0, 0.5, 0], rx: 0.2, rz: 0.2, col: 0x1c1a19, gloss: 0.4 },
@@ -514,16 +515,19 @@ function chuckWagon(d: Dresser, m: MeshBuilder): void {
   tbox(m, 0, 0.0, -0.75, 1.5, 0.06, 1.0, shade(PLANK, 0.95));
   trod(m, [0, -0.02, -1.15], [0, -1.0, -1.05], 0.035, 0.03, TIMBER);
   // on the table: the coffee pot, tin plates, a dutch oven
-  m.taper(-0.42, 0.2, -0.8, 0.22, 0.34, 0.22, 0.7, 0.7, 0x2c3a44, 0.6);
-  m.rod([-0.34, 0.24, -0.8], [-0.2, 0.36, -0.8], 0.025, 0.015, 4, 0x2c3a44, 0.6);
-  for (let i = 0; i < 4; i++) m.cyl(0.1, 0.035 + i * 0.022, 0.05 + i * 0.022, -0.95, 0.15, 0.15, 8, 0x9aa0a4, 0.7);
-  m.cyl(0.46, 0.03, 0.2, -0.62, 0.2, 0.2, 8, 0x1c1a19, 0.4);
-  m.cyl(0.46, 0.2, 0.24, -0.62, 0.22, 0.22, 8, 0x242120, 0.4);
+  coffeePot(m, -0.42, 0.03, -0.8, 0);
+  plates(m, 0.1, 0.03, -0.95, 4);
+  if (!made(m, 'stockpot', 0.46, 0.03, -0.62, 0.5, [1.15, 0.8, 1.15])) {
+    m.cyl(0.46, 0.03, 0.2, -0.62, 0.2, 0.2, 8, 0x1c1a19, 0.4);
+    m.cyl(0.46, 0.2, 0.24, -0.62, 0.22, 0.22, 8, 0x242120, 0.4);
+  }
   m.pop();
   // water barrel lashed to the near side, a skillet and a lantern off the bows
   barrel(m, -1.12, -0.2, 0.95, WOOD.dark);
   tbox(m, -1.12, 0.92, -0.2, 0.7, 0.07, 0.7, TIMBER);
-  m.cyl(-0.94, 1.5, 1.54, 1.0, 0.17, 0.17, 8, 0x1c1a19, 0.4);
+  m.push().translate(-0.94, 1.78, 1.0).rotate(0, -Math.PI / 2, 0);
+  hungPan(m, 0, 0, 0);
+  m.pop();
   // the fly: striped canvas from the bows out to two poles on the right
   const FX = 3.7;
   const fz0 = -2.1;
@@ -835,8 +839,7 @@ function buildRosa(d: Dresser, keep: KeepOut[]): void {
     cookTripod(m);
     // a coffee pot keeping warm on a flat stone, tin cups
     m.blob(1.15, 0.06, 0.5, 0.26, 0.08, 0.22, 6, 2, 0x6e5a50, 0);
-    m.taper(1.15, 0.28, 0.5, 0.2, 0.3, 0.2, 0.7, 0.7, 0x2c3a44, 0.6);
-    m.rod([1.23, 0.3, 0.5], [1.36, 0.42, 0.52], 0.022, 0.014, 4, 0x2c3a44, 0.6);
+    coffeePot(m, 1.15, 0.13, 0.5, -0.2);
     cup(m, 1.0, 0.12, 0.82, 0.7, true);
     // a Saltillo rug to sit on, and the chopping block with the axe left in it
     for (let i = 0; i < 7; i++) m.box(-1.7 + i * 0.26, 0.025, 1.75, 0.26, 0.03, 1.5, SERAPE[[0, 1, 0, 2, 0, 1, 0][i]!]!, 0);

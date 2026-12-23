@@ -1,6 +1,8 @@
 // Ways across and things on the skyline: the bridges, the telegraph line, the
 // trail heads, the vistas. Everything here stands on the mesa tops (y ~250 and
 // up) and is surveyed against the baked ground at build time.
+import { PRUITT_LINE, LONGROPE } from '../place-data';
+export { PRUITT_LINE, LONGROPE } from '../place-data';
 import { baulk, beam, mbox, plate, tbox, trod } from '../props/joinery';
 import * as THREE from 'three';
 import type { MeshBuilder } from '../../chars/build';
@@ -11,7 +13,7 @@ import type { Dresser } from '../dress';
 import type { KeepOut } from '../scatter';
 import { WOOD, barrel, crate, hitchingPost, lanternBody, trough } from '../props/town';
 import { house } from './homestead';
-import { PRUITT_WIRE, shed } from './ranches';
+import { shed } from './ranches';
 
 type V3 = [number, number, number];
 interface Frame {
@@ -1014,8 +1016,12 @@ function world(d: Dresser, cx: number, cz: number, fn: (m: MeshBuilder) => void)
   );
 }
 
-/** A post-and-two-rail guard from a to b (world points on the deck), with its collision. */
-function guard(d: Dresser, m: MeshBuilder, a: V3, b: V3, col: Col = TIMBER): void {
+/**
+ * A post-and-two-rail guard from a to b (world points on the deck), with its collision. `held`: nobody hops over it with
+ * the stick held, for these stand on stairs and landings up to a hundred metres high.
+ */
+function guard(d: Dresser, m: MeshBuilder, a: V3, b: V3, col: Col = TIMBER, held = true): void {
+  if (held) d.guard(a, b);
   const len = Math.hypot(b[0] - a[0], b[2] - a[2]);
   const n = Math.max(1, Math.round(len / 1.7));
   for (let k = 0; k <= n; k++) {
@@ -1379,9 +1385,6 @@ function poleLine(d: Dresser, pts: [number, number][], seed: number, first = POL
   return poles;
 }
 
-/** The old wire down to the Pruitt place (the wire ride): its two ends and the sag of its belly (see sagPts). */
-export const PRUITT_LINE = { top: [106.4, 260.1, 59.3] as V3, bottom: [PRUITT_WIRE.x, 254.24, PRUITT_WIRE.z] as V3, sag: 1.0 };
-
 /**
  * The Western Territorial's wire: out of Brasscap west to the relay under
  * Telegraph Hill and up the cliff to the mast, and east along the rim road to
@@ -1718,16 +1721,6 @@ function telegraphLine(d: Dresser, keep: KeepOut[]): void {
 }
 
 // ====================================================================== the Longrope
-
-/**
- * The Longrope's carrying cable, the zone's long wire ride: `top` is the saddle
- * over the loading deck of the tower on the north rim, `bottom` the lintel of
- * the landing frame on the Lazy K rim. The curve is sagPts(): the point a
- * fraction t of the way along is lerp(top, bottom, t) with its y lowered by
- * 4 * sag * t * (1 - t). With sag under a quarter of the drop it runs downhill
- * all the way and comes in level.
- */
-export const LONGROPE = { top: [376.02, 263.85, 77.87] as V3, bottom: [436.29, 253.5, 225.66] as V3, sag: 2.4 };
 
 /** A big rag pennant knotted on a cable at (x, y, z), hanging and blown toward local +x. */
 function pennant(m: MeshBuilder, x: number, y: number, z: number, seed: number, s = 1): void {
@@ -2141,8 +2134,9 @@ function longrope(d: Dresser, keep: KeepOut[]): void {
     for (let k = 0; k < 3; k++) m.blob(-0.3 + k * 0.3, LY + 0.36, ZPB - 0.16, 0.2, 0.26, 0.14, 6, 2, shade(0xb8a27a, 0.8 + 0.12 * k), 0);
     // raking struts behind the posts (no room for guys: the bunkhouse is at their backs)
     for (const sx of [-1, 1]) trod(m, [sx * 1.04, deck(LB0) + 2.7, ZPB], [sx * 1.25, gAt(sx * 1.25, ZPB + 2.2) - 0.3, ZPB + 2.2], 0.08, 0.08, TIMBER_LT);
-    // a cairn with rags, the ranch's own warning nailed to a stake
-    m.push().translate(-2.4, gAt(-2.4, LEN + 0.6), LEN + 0.6);
+    // a cairn with rags, the ranch's own warning nailed to a stake (well inside the rim's fence: from a cairn against it he
+    // jumped over)
+    m.push().translate(-2.4, gAt(-2.4, LEN + 2.6), LEN + 2.6);
     let y = 0;
     for (let k = 0; k < 6; k++) {
       const r = 0.42 - k * 0.055;
@@ -2223,7 +2217,7 @@ function longrope(d: Dresser, keep: KeepOut[]): void {
   for (const sx of [-1, 1]) d.solid(tx, tz, f.yaw, Y0, sx * 3.8, gAt(sx * 3.8, -12.6) + 0.2, -12.6, 0.7, 0.35, 0.5);
   d.solid(tx, tz, f.yaw, Y0, -3.15, gAt(-3.15, -2) + 0.5, -2, 0.45, 0.5, 0.9);
   {
-    const [cx, cz] = loc(f, -2.4, LEN + 0.6);
+    const [cx, cz] = loc(f, -2.4, LEN + 2.6);
     d.post(cx, g.heightAt(cx, cz), cz, 0.4, 0.9);
   }
   const kn = loc(f, 0, -5);
@@ -2423,8 +2417,6 @@ export function gangway(d: Dresser, a: V3, b: V3, hw = 0.75, rails: 'both' | 'no
         const oz = -ux * sx * (hw + 0.03);
         const [p, q]: [V3, V3] = [[a[0] + ox, a[1], a[2] + oz], [b[0] + ox, b[1], b[2] + oz]];
         guard(d, m, p, q);
-        // (and a guard's solid in it: these hang fifty metres up, and he hopped over the rail with the stick held)
-        d.guard(p, q);
       }
     }
   });
@@ -2440,7 +2432,7 @@ function edgeFence(d: Dresser, pts: [number, number][], col: Col = WOOD.grey): v
     for (let i = 0; i < pts.length - 1; i++) {
       const [ax, az] = pts[i]!;
       const [bx, bz] = pts[i + 1]!;
-      guard(d, m, [ax, g.heightAt(ax, az), az], [bx, g.heightAt(bx, bz), bz], col);
+      guard(d, m, [ax, g.heightAt(ax, az), az], [bx, g.heightAt(bx, bz), bz], col, false);
     }
   });
 }

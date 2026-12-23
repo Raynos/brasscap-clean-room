@@ -16,6 +16,7 @@ import { MISSION_TOP, setTowerBell } from '../world/places/mission-top';
 import type { DeaconBells } from './deacon-bells';
 import type { Game, System } from './game';
 import type { Mob } from './mobs/mob';
+import { DEACON_FALL } from './mobs/shouts';
 import { aheadFlag } from './quests/questlog';
 
 const SILENCED = 'script:mission:bell_silenced';
@@ -150,7 +151,7 @@ export class DeaconFall implements System {
     this.home.yaw = m.homeYaw;
     m.invulnerable = true;
     this.build();
-    g.mobs.bark(m, 'Let it come down. Let it ALL come down!');
+    g.mobs.bark(m, DEACON_FALL);
     g.sound.cue('bell_toll', _v.set(T.x, TOP + 15, T.z), 2);
     g.cam.shake(0.35);
     // out over the fallen stretch of the south wall, over the garth, and in at the ring when the bell has gone before him

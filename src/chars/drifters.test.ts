@@ -1,5 +1,6 @@
 import { Box3, PerspectiveCamera, Vector3 } from 'three';
-import { expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { expect, it, vi } from 'vitest';
 import { BodyDraw } from '../game/body-draw';
 import { DRIFTERS } from '../story/drifters';
 import { floats, view } from './folk/file';
@@ -43,6 +44,7 @@ it('the driver carries the maul by its shaft, leaving the right hand free to cli
   a.loose = 1;
   let gap = 0;
   for (let i = 0; i < 120; i++) {
+    h.parts.tails = i >= 60; // The maul swings wider with a duster.
     a.speed = i < 30 ? 0 : 3;
     h.root.rotation.y = i * .012;
     a.update(1/60);
@@ -65,11 +67,20 @@ it('the driver carries the maul by its shaft, leaving the right hand free to cli
 });
 
 it.each(DRIFTERS.slice(1))('$name fits in three draws and 44,000 triangles up close', async ({body}) => {
-  const near = await load(body, '.near');
-  const pieces = Object.values(near.info.pieces);
-  expect(pieces).toHaveLength(3);
-  expect(pieces.reduce((n, p) => n + p.tris, 0)).toBeLessThanOrEqual(44000);
-});
+  // Replaceable clothes ship in pieces. Count what the renderer draws after dressing.
+  const h = await rider(body);
+  h.file.base = 'public/people/' + body;
+  vi.stubGlobal('fetch', async (url: string) => new Response(new Uint8Array(readFileSync(url))));
+  try {
+    h.pin = 'near';
+    h.update(0, new PerspectiveCamera());
+    await vi.waitFor(() => expect(h.cost('near').draws).toBe(3), { timeout: 10000 });
+    expect(h.cost('near').tris).toBeLessThanOrEqual(44000);
+  } finally {
+    vi.unstubAllGlobals();
+    h.dispose();
+  }
+}, 30000);
 
 it.each(DRIFTERS.slice(1))('$name draws and aims with the same hands and reach as the courier', {timeout:60000}, async ({body}) => {
   const { buildWeapon } = await import('./weapons');

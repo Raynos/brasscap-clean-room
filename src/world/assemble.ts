@@ -5,7 +5,7 @@ import { lighting } from '../render/lit';
 import { Dresser, type StaticSolids } from './dress';
 import { BUILT_PLANTS } from './lens-logic';
 import type { Placement } from './placement';
-import { ROOM_BOXES } from './places/rooms';
+import { ROOM_BOXES } from './room-view';
 import { WORK_SPOTS, type SpotPlace } from './places/spots';
 import { packShapes, PIECES } from './props/packs';
 import { trackKinds } from './rail';

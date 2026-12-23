@@ -11,8 +11,10 @@ import { saddleFall } from '../../chars/saddleFall';
 import { GangPose } from '../../chars/gangPose';
 import { FightPose } from '../../chars/fightPose';
 import { B, buildHumanoid, type Humanoid } from '../../chars/humanoid';
-import { foeFor, type Foe } from '../../chars/folk/foe';
+import { foeFor, foeReady, type Foe, GANG_OF } from '../../chars/folk/foe';
 import { handOver } from '../../chars/folk/cast';
+import type { Folk } from '../../chars/folk/folk';
+import { awaits, engaged, forget, goOn } from '../../chars/folk/late';
 import { LEADERS, leaderFor, leads, lens, SENT_FOR } from '../../chars/folk/leaders';
 import { lookForEnemy } from '../../chars/looks';
 import { STEED, STEEDS, Steed } from '../../chars/steed';
@@ -26,6 +28,8 @@ import { QueenFoe } from './queen-foe';
 import type { Attack } from './types';
 
 export interface Body {
+  /** A named fighter already loaded for an entrance. */
+  speaker?(): Folk | undefined;
   readonly root: THREE.Object3D;
   /** Hit capsule, already scaled. */
   readonly height: number;
@@ -94,9 +98,6 @@ const MOUNTS = 1.6;
 /** Seconds to get up off the ground. */
 export const RISE = 0.8;
 
-/** What somebody may be in the middle of when a new body comes: it is taken up again in that one. */
-const HELD = ['lean', 'duel_ready'];
-
 const _e = new THREE.Euler();
 const _at = new THREE.Vector3();
 const _h = new THREE.Vector3();
@@ -154,11 +155,18 @@ export class HumanBody implements Body {
     this.materials = (this.human as Partial<Foe>).materials ?? [this.human.material];
     this.armored = (look.tin ?? 0) >= 2;
     if (LEADERS[def.id]) this.own = 'no';
+    else if (GANG_OF[def.id] && !(this.human as Partial<Foe>).materials) this.own = 'gang';
+    if (this.own !== 'on') awaits(this);
     castsDynamic(this.root);
   }
 
-  /** Their own body (chars/folk/leaders.ts): not asked for, on its way, here but waiting for a quiet moment, or on. */
-  private own: 'no' | 'coming' | 'on' | Humanoid = 'on';
+  /** Their own body (chars/folk/leaders.ts): not asked for, on its way, here but waiting to be put on unseen (chars/folk/late.ts), or on;
+   *  or one of a gang's, whose file is on its way. */
+  private own: 'no' | 'coming' | 'gang' | 'on' | Humanoid = 'on';
+  speaker(): Folk | undefined {
+    const h = typeof this.own === 'object' ? this.own : this.human;
+    return 'forStage' in h ? h as Folk : undefined;
+  }
   private gone = false;
 
   /** Send for the body of somebody who has one of their own. Asked twice it does nothing. */
@@ -166,17 +174,25 @@ export class HumanBody implements Body {
     if (this.own !== 'no' || !leads(this.def.id)) return;
     this.own = 'coming';
     void leaderFor(this.def.id, lookForEnemy(this.def), this.seed).then((h) => {
-      if (!h) return;
+      if (!h) return forget(this);
       if (this.gone) return h.dispose();
       this.own = h;
-      if (!this.busy()) this.become(h);
     });
   }
 
   /** In the middle of something that a change of body would show. */
   private busy(): boolean {
     // (whoever has fallen dead keeps the body they fell in)
-    return !!this.lying || !!this.anim.surface || this.dropT >= 0 || this.aimAmt > 0.05 || (this.anim.isPlaying() && !HELD.some((n) => this.anim.isPlaying(n)));
+    return !!this.lying || !!this.anim.surface || this.dropT >= 0 || this.aimAmt > 0.05 || engaged(this.anim);
+  }
+
+  /** (late.ts asks) */
+  ready(): boolean {
+    return !this.gone && (typeof this.own === 'object' || (this.own === 'gang' && foeReady(this.def.id))) && !this.busy();
+  }
+  change(): void {
+    const h = typeof this.own === 'object' ? this.own : foeFor(this.def.id, lookForEnemy(this.def), this.seed);
+    if (h) this.become(h);
   }
 
   /** Go on in another body, where and as they were. */
@@ -190,13 +206,13 @@ export class HumanBody implements Body {
     root.parent?.add(h.root);
     this.human = h;
     this.root = h.root;
-    this.materials = [h.material];
+    this.materials = (h as Partial<Foe>).materials ?? [h.material];
+    if (this.weapon) (h as Partial<Foe>).carries?.(this.weapon);
     const a = (this.anim = new HumanAnim(h));
-    for (const k of ['seed', 'weapon', 'carry', 'speed', 'moveAngle', 'lookYaw', 'grounded', 'gunsOut'] as const) (a as unknown as Record<string, unknown>)[k] = was[k];
     FightPose.dress(a, this.def.id);
     a.gang = was.gang;
     handOver(old, h);
-    for (const n of HELD) if (was.isPlaying(n)) a.play(n, { exclusive: false });
+    goOn(was, a);
     castsDynamic(h.root);
     this.own = 'on';
     a.update(0);
@@ -397,7 +413,6 @@ export class HumanBody implements Body {
     if (camera) {
       this.human.update?.(dt, camera);
       if (this.own === 'no' && this.root.getWorldPosition(_at).distanceTo(camera.position) < SENT_FOR) this.bring();
-      else if (typeof this.own === 'object' && !this.busy()) this.become(this.own);
     }
     if (this.dropT >= 0) this.drop(dt);
   }
@@ -413,6 +428,7 @@ export class HumanBody implements Body {
 
   dispose(): void {
     this.gone = true;
+    forget(this);
     if (typeof this.own === 'object') this.own.dispose?.();
     if (!this.human.dispose) return disposeTree(this.root, this.materials);
     this.weapon?.mesh.geometry.dispose();
@@ -576,10 +592,16 @@ export class CreatureBody implements Body {
 
 /** A gunhand on horseback: the horse does the moving, the man does the shooting. */
 export class RiderBody implements Body {
+  private worn: THREE.ShaderMaterial[] = [];
+  private all: THREE.ShaderMaterial[] = [];
+  /** (his own may change under way: his body may come late) */
+  get materials(): THREE.ShaderMaterial[] {
+    if (this.worn !== this.man.materials) this.all = [this.horse.material, ...(this.worn = this.man.materials)];
+    return this.all;
+  }
   readonly root = new THREE.Object3D();
   height: number;
   radius: number;
-  readonly materials: THREE.ShaderMaterial[];
   readonly armored: boolean;
   readonly horse: Steed;
   readonly man: HumanBody;
@@ -600,7 +622,6 @@ export class RiderBody implements Body {
     this.scale = def.scale;
     this.height = 2.5 * def.scale;
     this.radius = 0.75 * def.scale;
-    this.materials = [this.horse.material, ...this.man.materials];
     this.armored = this.man.armored;
     castsDynamic(this.root);
   }
@@ -785,6 +806,7 @@ export class RiderBody implements Body {
   }
 
   dispose(): void {
+    forget(this.man);
     disposeTree(this.root, this.materials);
   }
 }

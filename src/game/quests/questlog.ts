@@ -822,6 +822,12 @@ export class QuestLog implements IQuestLog {
   private extra: Waypoint | null = null;
   private on: string | null = null;
 
+  /** From Sam's "Get everyone up to the platform" until the count is over: the last of the story, told in one piece. */
+  finale(): boolean {
+    if (this.stateOf('mq12') === 'done') return this.stateOf('mq13') !== 'done';
+    return this.stateOf('mq12') === 'ready' || this.objectiveIndex('mq12') >= 10;
+  }
+
   /**
    * Does the main story have the stage, so that nothing may start by chance? A
    * chase and a walk with somebody have it wherever they go; a fight, a match,

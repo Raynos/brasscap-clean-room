@@ -40,6 +40,8 @@ export interface FolkInfo {
   parts?: {
     tails?: boolean;
     skirt?: boolean;
+    /** A powder keg tied to the spare scarf joint during the fight. */
+    keg?: boolean;
     guns?: 0 | 1 | 2;
     /** Centre of the work hammer's grip while it hangs at the belt. */
     hammer?: [number, number, number];
@@ -94,11 +96,12 @@ async function unzipped(raw: ArrayBuffer): Promise<ArrayBuffer> {
 }
 
 /** what tools/people/squeeze.mjs packed, as it was: what is known, and one block of numbers that the runs point into */
-export async function unpack(raw: ArrayBuffer): Promise<{ info: FolkInfo; data: ArrayBuffer }> {
+export async function unpack(raw: ArrayBuffer, into?: ArrayBuffer): Promise<{ info: FolkInfo; data: ArrayBuffer }> {
   const [b] = await Promise.all([unzipped(raw), MeshoptDecoder.ready]);
   const n = new DataView(b).getUint32(0, true);
   const { packed, size, ...info } = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))) as FolkInfo & { packed: [number, number, number, 'v' | 'i' | 's', number][]; size: number };
-  const data = new ArrayBuffer(size);
+  if (into && into.byteLength !== size) throw Error('Mismatched gang parts');
+  const data = into ?? new ArrayBuffer(size);
   let from = 4 + n;
   for (const [at, count, stride, mode, bytes] of packed) {
     const source = new Uint8Array(b, from, bytes);
@@ -188,9 +191,11 @@ export async function rideLocks(url: string): Promise<Pick<FolkFile, 'locks' | '
 }
 
 /** the face at twice the size, for the one person in close-up; whoever asks frees it */
-export async function closeUp(file: FolkFile): Promise<[THREE.Texture, THREE.Texture] | null> {
-  if (!file.astc) return null;
-  const [color, detail] = await Promise.allSettled([fresh(`${file.base}-color-close`, true, true), fresh(`${file.base}-detail-close`, false, true)]);
+export async function closeUp(file: FolkFile): Promise<[THREE.Texture, THREE.Texture]> {
+  const [color, detail] = await Promise.allSettled([
+    fresh(`${file.base}-color-close`, true, file.astc),
+    fresh(`${file.base}-detail-close`, false, file.astc),
+  ]);
   if (color.status === 'fulfilled' && detail.status === 'fulfilled') return [color.value, detail.value];
   for (const t of [color, detail]) if (t.status === 'fulfilled') t.value.dispose();
   throw color.status === 'rejected' ? color.reason : (detail as PromiseRejectedResult).reason;

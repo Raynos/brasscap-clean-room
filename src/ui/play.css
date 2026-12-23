@@ -15,6 +15,14 @@
   font-family: Georgia, serif;
 }
 #ui:not(.story-on) #story .hint small { font-size: 16px; }
+/* The one physical disc can mean jump or roll. Light the one visible
+   match only, including in the left-handed layout. No flashing. */
+#ui.ph:has(#story .hint.on[data-action="dodge"]) .b-dodge[data-does="dodge"],
+#ui.ph:has(#story .hint.on[data-action="jump"]) .b-dodge[data-does="jump"] {
+  outline: 3px solid #ffe395;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 8px #301a0d, 0 0 18px 6px #e8a947a6;
+}
 #ui.portrait:not(.story-on) #story .hint.on { top: calc(var(--st) + 44px) !important; max-width: 65%; left: 38%; }
 /* Let the rider see over their hat. Spoken lines in play sit under the
    objective. Leave the director's letterboxed scenes in their own layout. */

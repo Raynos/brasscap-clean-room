@@ -57,7 +57,19 @@ def sleeves(g, c):
 
 
 def duster(g, c):
-    return foes.long_coat(g, c, g.level, hem=.40, flare=.085, weave='canvas')
+    parts = foes.long_coat(g, c, g.level, hem=.40, flare=.095, weave='canvas')
+    for panel in parts[5:7]:
+        # Bring the two leading edges forward over the knees. On the inside of
+        # each split let the advancing thigh lift its own front as well.
+        x, y, z = panel.P.T
+        knee = wear.step(.96, .66, y) * wear.step(.00, .13, z)
+        z += .043 * knee
+        side = np.where(x > 0, 11, 14)
+        w = panel.more['W']
+        take = .32 * knee
+        w *= 1 - take[:, None]
+        w[np.arange(len(w)), side] += take
+    return parts
 
 
 def jacket(g, c):
@@ -69,10 +81,16 @@ def jacket(g, c):
     over[4] = wear.hem(wear.clip(body, body.P[:, 1] - 1.035 + .03 * (body.P[:, 2] > 0) * np.exp(-(body.P[:, 0] / .05) ** 2)), .010, lip=.004)
     d = town.cover_of([over[4]], low=1.03).ease(2)
     out = list(over)
-    k, m = (12, 6, 3)[level], (3, 2, 1)[level]
-    y = np.linspace(1.045, 1.465, k + 1)
-    rows = [[d.at_x(.018 + u, v, .004) for v in y] for u in np.linspace(-.012, .012, m + 1)]
-    out.append(town.outward(wear.sheet(rows, c['accent'], 'wool', .8, t, both=True, W=town.trunk_bones(np.array(rows).reshape(-1, 3)))))
+    # The piping runs in the button seam from the hem into the collar. Keep
+    # its rows together and take their weights from the coat beneath them.
+    if level < 2:
+        y = np.linspace(1.012, 1.503, (24, 13)[level])
+        rows = [d.at_x(x, y, gap) for x, gap in ((.009, .003), (.014, .006), (.019, .003))]
+        piping = wear.sheet(rows, c['accent'], 'wool', .8, t,
+                            W=town.nearest_bones(over[4], np.vstack(rows)))
+        piping = town.outward(town.clear_of(piping, [over[4]], gap=.004))
+        piping.apart = True
+        out.append(piping)
     nk = t.neck_drum
     a = np.linspace(.10, 2 * np.pi - .10, (40, 22, 10)[level] + 1)
     rows = [nk.c * [1, 0, 1] + np.stack([np.sin(a) * (nk.rad(a, 0 * a + 1.55) + o), 0 * a + h, np.cos(a) * (nk.rad(a, 0 * a + 1.55) + o)], 1) for h, o in ((1.482, .024), (1.505, .016), (1.545, .013), (1.549, .010), (1.535, .006))]
@@ -173,7 +191,12 @@ def cut(t, level, skull, placed, own, solid):
         p = joined(q)
         sky = Solid(solid + [(p.P, p.T)], cell=.012, room=.6)
         p.more['color'][:, 3] = np.maximum(.42, sky.open(p.P, p.N, rays=40, off=1.5) ** .8)
-        p = slim(p, TRIS[name][level], moves=False)
+        keep = np.concatenate([np.full(len(item.P), getattr(item, 'apart', False)) for item in q])
+        if keep.any():
+            trim = wear.take(p, keep)
+            p = joined([slim(wear.take(p, ~keep), TRIS[name][level]-len(trim.T), moves=False), trim])
+        else:
+            p = slim(p, TRIS[name][level], moves=False)
         p = sewn(outward(p))
         p.U = np.clip(p.U, -60, 60)
         yield name, p

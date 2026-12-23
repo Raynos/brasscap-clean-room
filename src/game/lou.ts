@@ -12,6 +12,7 @@ import { Strand } from './lariat';
 import { sag } from './lariat-logic';
 import { RiderBody } from './mobs/body';
 import type { Mob } from './mobs/mob';
+import { LOU_ROPE } from './mobs/shouts';
 
 const LOU = 'elite_lariat_lou';
 /** Points along the rope, and round the loop. */
@@ -85,7 +86,7 @@ export class LouRope implements System {
       m.transient = true;
       m.setAggro(true);
       this.hand = m;
-      g.mobs.bark(lou, "Tully! Get a rope on 'em!");
+      g.mobs.bark(lou, LOU_ROPE);
       g.sound.cue('lariat_throw', lou.wpos);
       return;
     }

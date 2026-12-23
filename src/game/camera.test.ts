@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { GROUPS_PLATFORM, Physics } from '../physics/physics';
+import { GROUPS_PLATFORM, Physics, QUERY_LENS } from '../physics/physics';
 import { KNEE, atmo } from '../render/atmosphere';
 import { buildCaboose, buildFlatcar, type VehicleModel } from '../world/props/rolling';
 import { buildCreature, type Wyrm } from '../chars/creatures';
@@ -129,10 +129,12 @@ describe('on a moving roof, at any frame rate', () => {
     };
     ph.lead.set(0, 0, ahead);
     expect(least()).toBeGreaterThan(3);
-    // (and it is the lead that does it)
+    // (and the lead does its part: without it the solid is on him. The arm would now step out of it, `clearOf`, and so is not asked)
     if (fps === 20) {
+      const room = (): number => ph.sphereCast(new THREE.Vector3(0, roof.y + 1, 2), new THREE.Vector3(0, 0, -1), 0.24, 2, QUERY_LENS, true);
+      expect(room()).toBeGreaterThan(0.3);
       ph.lead.set(0, 0, 0);
-      expect(least()).toBeLessThan(0.5);
+      expect(room()).toBeLessThan(0.01);
     }
   }, 120_000);
 });
@@ -347,5 +349,45 @@ describe('what he stands on stays in the picture', () => {
     }, [3, 10.05, 4]);
     expect(over(3, 10.05, 0)).toBeCloseTo(0, 2);
     expect(over(3.5, 11.2, 4)).toBeGreaterThan(KNEE + 0.15);
+  });
+});
+
+// Screens' first ten minutes: up from the flat car onto a boxcar his head goes into the end of it, and the arm that
+// started in there had no length: for a fifth of a second and more there was no drifter in the picture.
+describe('climbing the end of a car', () => {
+  it.each([
+    ['on a phone', 402 / 874],
+    ['on a desktop', 1440 / 900],
+  ])('the lens stays behind him while his head is in the wall %s', async (_, aspect) => {
+    const ph = await Physics.create();
+    ph.addBox(new THREE.Vector3(0, 0.6, -4), new THREE.Vector3(1.4, 0.6, 4), undefined, GROUPS_PLATFORM);
+    // (the boxcar: its end is at z 0.6, its roof 4.06 up)
+    ph.addBox(new THREE.Vector3(0, 2.63, 5.6), new THREE.Vector3(1.4, 1.43, 5), undefined, GROUPS_PLATFORM);
+    ph.step();
+    const pl = new Player(ph, new THREE.Scene());
+    const lens = new THREE.PerspectiveCamera(60, aspect, 0.12, 500);
+    const cam = new CameraRig(lens, ph);
+    cam.pitch = -0.2;
+    pl.teleport(0, 1.2, -0.1, 0, false);
+    pl.grounded = true;
+    for (let i = 0; i < 90; i++) cam.update(1 / 60, pl);
+    expect(cam.boomNow).toBeGreaterThan(3.5);
+    pl.mode = 'leap';
+    pl.grounded = false;
+    // (the way his boots went, as it was traced in the game: metres up, metres along)
+    let was = lens.position.clone();
+    const way = [[1.64, 0.1], [2.23, 0.4], [2.59, 0.35], [2.93, 0.45], [3.23, 0.5], [3.51, 0.55], [3.76, 0.6], [4.06, 0.9]] as const;
+    for (const [y, z] of way)
+      for (let k = 0; k < 3; k++) {
+        pl.pos.set(0, y, z);
+        cam.update(1 / 60, pl);
+        const at = `boots at ${y}, ${z}`;
+        expect(cam.boomNow, at).toBeGreaterThan(1.5);
+        // (nor is it in the car itself)
+        expect(lens.position.z > 0.6 && lens.position.y < 4.06, at).toBe(false);
+        // (and it never goes along by more than a step: he goes 0.4 m at most here)
+        expect(Math.abs(lens.position.z - was.z), at).toBeLessThan(0.35);
+        was = lens.position.clone();
+      }
   });
 });

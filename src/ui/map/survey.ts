@@ -1,9 +1,10 @@
 // The guide is an illustration, not a projection. Its little cuts are
 // registered individually to the survey. All distances stay in world metres.
 import { DOORS } from '../../game/rpg/townlife-logic';
+import { inWorkings, MINE_REGIONS } from '../../game/rpg/region-label';
 import { MISSION_DOOR } from '../../game/ride-solids';
-import { riverPath, trackPath } from '../../world/layout';
-import { CHAMBERS, GALLERIES, galleryPath } from '../../world/mines';
+import { RAIL_Y, riverPath, trackPath } from '../../world/layout';
+import { CHAMBERS, GALLERIES, galleryPath, SHAFTS } from '../../world/mines';
 import { poi } from '../../world/pois';
 import { ROADS } from '../../world/roads';
 import type { MapMark } from '../minimap';
@@ -14,15 +15,33 @@ type Ground = { heightAt(x: number, z: number): number };
 type Point = { x: number; z: number; y?: number };
 export const LAYERS = ['All', 'Rim', 'Ledges', 'Floor', 'Below'] as const;
 export type Layer = typeof LAYERS[number];
-const mines = new Set(['hollow', 'consolidated', 'underhalt', 'deep_workings', 'mother_lode']);
 export function level(y: number): Layer {
   return y >= 200 ? 'Rim' : y >= 60 ? 'Ledges' : 'Floor';
 }
 export function placeLevel(p: Point & {region?: string}, ground: Ground): Layer {
-  if (p.region && mines.has(p.region)) return 'Below';
+  if (p.region && MINE_REGIONS.has(p.region)) return 'Below';
   const surface = ground.heightAt(p.x, p.z);
   if (!p.region && p.y !== undefined && p.y < surface - 9) return 'Below';
   return level(p.y ?? surface);
+}
+
+/** A shaft can be open to the sky. The railway tunnel continues beyond
+ * Underhalt, but a shelf of rock over a street isn't a mine. */
+export function localLevel(p: Point, ground: Ground): Layer {
+  const surface = ground.heightAt(p.x, p.z);
+  if (p.y === undefined) return level(surface);
+  if (inWorkings({x:p.x,y:p.y,z:p.z}, surface)) return 'Below';
+  if (p.y < surface - 9 && Math.abs(p.y - RAIL_Y) < 9 && trackPath().nearestXZ(p.x,p.z).dist < 7) return 'Below';
+  return level(p.y);
+}
+
+// The stacked winzes are 40 m apart. On an incline let the next stretch
+// come into view as the last one falls away.
+export function sameFloor(y: number | undefined, other: number | undefined): boolean {
+  return y === undefined || other === undefined || Math.abs(other - y) <= 20;
+}
+export function seeTrain(layer: Layer, y: number | undefined): boolean {
+  return (layer === 'Floor' || layer === 'Below') && (y === undefined || Math.abs(y - RAIL_Y) < 12);
 }
 
 // Not all the painted fronts on Main Street let a person inside.
@@ -101,19 +120,43 @@ export function inkGround(canvas: HTMLCanvasElement, ground: Ground): void {
   }
   c.restore();
 }
-export function workings(c: Brush, ox: number, oy: number, s: number): void {
+export function workings(c: Brush, ox: number, oy: number, s: number, floor?: number): void {
   c.save();
   c.translate(ox,oy); c.scale(s,s);
   c.lineCap = c.lineJoin = 'round';
   c.beginPath();
   for (const g of GALLERIES) {
-    c.moveTo(g.pts[0]![0], g.pts[0]![2]);
-    for (const [x,,z] of galleryPath(g.id).pts) c.lineTo(x,z);
+    let joining = false;
+    for (const [x,y,z] of galleryPath(g.id).pts) {
+      if (!sameFloor(floor,y)) { joining = false; continue; }
+      if (joining) c.lineTo(x,z);
+      else c.moveTo(x,z);
+      joining = true;
+    }
   }
   stroke(c, '#503225', 8); stroke(c, '#efb974', 4);
-  for (const {c: [x,,z]} of CHAMBERS) {
-    c.beginPath(); c.ellipse(x,z,7,5,-.4,0,2*Math.PI);
+  for (const {c: [x,,z],floorY,r} of CHAMBERS) {
+    if (!sameFloor(floor,floorY)) continue;
+    c.beginPath();
+    if (floor === undefined) c.ellipse(x,z,7,5,-.4,0,2*Math.PI);
+    else c.ellipse(x,z,r[0],r[2],0,0,2*Math.PI);
     c.fillStyle = '#f5ce8f'; c.fill(); stroke(c, '#593420', 1.7);
+  }
+  if (floor !== undefined) {
+    if (seeTrain('Below',floor)) {
+      c.beginPath();
+      for (const [x,,z] of trackPath().pts) c.lineTo(x,z);
+      c.closePath();
+      stroke(c,'#dfad69',7); stroke(c,'#351f14',4);
+      c.setLineDash([3,2]); stroke(c,'#fff2c7',2); c.setLineDash([]);
+    }
+    for (const {x,z,stops} of SHAFTS) {
+      if (floor < stops[0]! - 1 || floor > stops.at(-1)! + 1) continue;
+      c.fillStyle = '#442718'; c.fillRect(x-5,z-7,10,14);
+      c.strokeStyle = '#ffe5a6'; c.lineWidth = 1.5;
+      c.strokeRect(x-3,z-5,6,10);
+      c.fillStyle = '#ffe5a6'; c.fillRect(x-3,z-1,6,2);
+    }
   }
   c.restore();
 }

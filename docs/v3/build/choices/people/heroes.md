@@ -42,15 +42,15 @@ a tracking camera. The last panel of each sheet shows the starting coat.
 
 | Body | Near triangles | Middle | Far | kB by the first picture | kB with near mesh |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Courier | 42,995 | 14,752 | 2,482 | 503 | 986 |
-| Spike driver | 43,045 | 13,971 | 2,395 | 554 | 1,095 |
-| Surveyor | 39,971 | 13,970 | 2,390 | 510 | 965 |
+| Courier | 43,166 | 14,837 | 2,492 | 510 | 999 |
+| Spike driver | 43,037 | 13,962 | 2,461 | 559 | 1,102 |
+| Surveyor | 39,973 | 13,965 | 2,391 | 516 | 974 |
 
 Triangle counts come from the shipped binaries after packing.
 The two new bodies draw in three pieces up close and at middle distance,
 one at the far level. Both hats ride on bone 27. The table counts only
-the chosen body's files in a cold New game, using the browser's encoded
-body sizes in decimal kB. The first picture is the game's `boot:frame`
+the chosen body's files in a cold New game, using packed file sizes
+in decimal kB for an ASTC phone. The first picture is the game's `boot:frame`
 mark. The first pose uses the middle mesh already in the main file. The
 two phone textures and that file are the only body requests before the
 mark. The next update can ask for the near mesh. In the roof opening,
@@ -72,10 +72,21 @@ still meet the sleeve in extreme poses. These views come from a simulated phone.
 `spike_layers` and `survey_layers` return the shirt and trousers with belt
 gear, the outer coat, and the boots as separate lists. The surveyor's
 trousers tuck into the selected shaft height. The bare hands belong to the
-skin mesh. The hat travels separately with bone 27. The current pack joins
-all the clothing into one draw. The driver uses the spare back skirt bone
-for the hammer, so a replacement long coat needs to leave that bone free
-or move the hammer.
+skin mesh. The hat travels separately with bone 27. The game joins the
+selected clothing into one draw. The driver's hammer uses the spare back
+skirt bone. The duster follows the two side bones, leaving that one free.
+
+Each drifter fetches a single wardrobe on the first change from the starting
+clothes. The driver’s file is 481,375 bytes, the surveyor’s 484,422 and the
+courier’s 498,499. A preview dresses a separate copy. Returning to the
+original outfit restores the pieces from the starting file. The heaviest
+near combinations use 43,048 triangles for the driver and 41,239 for the
+surveyor. Both keep their own belt equipment through every change.
+
+The [driver](spike-worn.jpg) and [surveyor](survey-worn.jpg) wear their
+starting clothes, jacket, vest, canvas duster, serape and breastplate in
+that order. In the duster the driver holds his upper arm farther out to
+clear the coat while his grip stays in the same place on the shaft.
 
 The existing climb clip still moves the torso. After it runs, the hands
 and feet follow the three rungs in each metre of the built ladder. A slide
