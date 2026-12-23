@@ -153,13 +153,13 @@ export class Opening {
     this.hang();
     this.storm(true);
     const cue = less(2.6);
-    this.st.later(cue + 5, () => comesOn('sato_bank', this.g.gfx));
     this.st.later(cue + 0.6, () => {
       this.waitingForCue = false;
       if (!this.walked && !this.st.page.names)
         this.st.page.hint('Go on', g.hud.root.classList.contains('ph') ? 'Slide left thumb up' : 'Get to Sam on the engine', 3.5, null, 'move');
     });
     this.st.later(cue + 2.9, () => this.st.bark('1.01'));
+    this.st.later(cue + 5, () => comesOn('sato_bank', this.g.gfx));
   }
 
   private hang(): void {

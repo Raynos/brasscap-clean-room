@@ -42,7 +42,7 @@ export const bodyOf = (look: string): string | null => (new URLSearchParams(glob
 export function comesOn(who: string, gfx: { renderer: unknown }): void {
   const id = bodyOf(who);
   if (!id) return;
-  const astc = (gfx.renderer as { hasFeature(name: string): boolean }).hasFeature('texture-compression-astc');
+  const astc = (gfx.renderer as { hasFeature(name: string): boolean } | undefined)?.hasFeature('texture-compression-astc') ?? false;
   void import('./file').then((f) => f.loadFolk(id, astc)).then((f) => {
     for (const t of [f.color, f.detail, f.locks]) t.dispose();
   }).catch(() => {});
