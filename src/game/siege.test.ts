@@ -111,6 +111,16 @@ it('plays the crossing, an early kill, both lines and all eight credited deaths 
     tick(15);
     expect(live()).toHaveLength(0);
     for (const p of posts) expect(a.mobs.foeAt(p.id)).toBeNull();
+
+    // After hand-in even leaving the region for an hour cannot restart the siege.
+    q.state = 'done';
+    a.state.save.playSeconds += 3600;
+    stand(430, 80);
+    tick(30);
+    stand(430, 250);
+    tick(60);
+    expect(live()).toHaveLength(0);
+    for (const p of posts) expect(a.mobs.foeAt(p.id)).toBeNull();
   } finally {
     done();
   }
