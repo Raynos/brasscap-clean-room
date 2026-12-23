@@ -48,7 +48,7 @@
 #story .roll .n { margin-top: 4px; font-size: 13px; letter-spacing: .12em; color: var(--brass-hi); }
 .story-on:not(.at-title) > *:not(#story):not(.pn.open) { opacity: 0 !important; pointer-events: none !important; transition: opacity .25s; }
 /* (the pause menu, over the bars and the words) */
-.story-on > .pn.open { z-index: 61; }
+#ui.story-on > .pn.open { z-index: 61; }
 /* the three on the siding */
 #ui.at-title > .siding { visibility: visible !important; }
 .siding { position: absolute; inset: 0; z-index: 91; display: grid; grid-template-columns: repeat(3, 1fr); font-family: var(--f-body); }
