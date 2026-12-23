@@ -8,6 +8,7 @@ const BODIES: Record<string, string> = {
   amos: 'amos-h',
   sam: 'sam-h',
   wen: 'wen-h',
+  larkin: 'larkin-h',
 };
 
 /** the files of somebody's new body, or null */
