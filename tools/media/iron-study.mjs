@@ -34,7 +34,7 @@ window.pose=(cls,action,iron)=>{
   url.searchParams.set('iron',iron);
   history.replaceState(null,'',url);
   v.set(null);
-  v.set(cls);
+  v.set(cls,0,iron==='rare'?{id:cls==='revolvers'?'rev_psalm_and_verse':'display',rarity:'rare'}:undefined);
   v.draw(); v.side=0;v.kick.fill(0);v.kickV.fill(0);v.bob=0;v.leverT=-1;
   const ads=action==='aim'?1:0;
   const cam=G.gfx.camera;
@@ -56,12 +56,12 @@ window.pose=(cls,action,iron)=>{
   let tris=0,draws=0,arms=0;
   v.root.traverseVisible(m=>{
     if(!m.isMesh)return;
-    const n=(m.geometry.index?.count??m.geometry.attributes.position.count)/3;
+    const n=Math.min(m.geometry.drawRange.count,m.geometry.index?.count??m.geometry.attributes.position.count)/3;
     draws++;tris+=n;
     if(['grip','support','feed','sleeve'].includes(m.name))arms+=n;
   });
   if(arms>=7000 || draws>6 || !G.cam.heroHidden || G.combat.held?.mesh.layers.mask!==8 || v.gunR.mesh.layers.mask!==1 || v.gunR.fittings!==0)throw Error('viewmodel budget, layers or fittings');
-  return {tris,draws,arms,iron:v.gunR.mesh.geometry.index.count/3};
+  return {tris,draws,arms,iron:v.gunR.near??v.gunR.mesh.geometry.index.count/3};
 };
 return true;
 })()`)

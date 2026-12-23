@@ -7,6 +7,7 @@ import { makeLit } from '../render/lit';
 import { buildArm } from './arms';
 import type { FolkFile } from '../chars/folk/file';
 import type { Humanoid } from '../chars/humanoid';
+import type { Finish } from '../chars/iron-finish';
 import type { WeaponClass } from './defs';
 import { aimAt, DRAW_FIRE, drawPose, feedPhase, reloadLength, type Reload } from './hands-logic';
 
@@ -87,8 +88,8 @@ export class Viewmodel {
   }
 
   private fittings = 0;
-  set(cls: WeaponClass | null, fittings = 0): void {
-    if (cls === this.cls && this.fittings === fittings) return;
+  set(cls: WeaponClass | null, fittings = 0, item?: Finish): void {
+    if (cls === this.cls && this.fittings === fittings && this.gunR?.item === item?.id) return;
     this.fittings = fittings;
     this.cls = cls;
     this.round.length = this.grips.length = 0;
@@ -102,7 +103,7 @@ export class Viewmodel {
     this.gunR = this.gunL = null;
     if (!cls) return;
     const mk = (g: THREE.Group, mirror: boolean): WeaponModel => {
-      const w = buildWeapon(cls, undefined, fittings);
+      const w = buildWeapon(cls, undefined, fittings, item);
       // weapons point +z; the camera looks down -z
       const turn = new THREE.Group();
       turn.rotation.y = Math.PI;
