@@ -471,7 +471,7 @@ function ladder(m: MeshBuilder, x: number, z: number, y0: number, y1: number, fa
   for (let y = y0 + 0.2; y < y1; y += 0.36) m.rod([x - 0.2, y, z + facing * 0.02], [x + 0.2, y, z + facing * 0.02], 0.02, 0.02, 4, IRON_LT, 0.4);
 }
 
-export function buildBoxcar(color: Col = 0x7a2e22, seed = 1): VehicleModel {
+export function buildBoxcar(color: Col = 0x7a2e22, seed = 1, panels?: MeshBuilder): VehicleModel {
   const m = new MeshBuilder();
   const L = 10.6;
   const W = 2.84;
@@ -481,7 +481,8 @@ export function buildBoxcar(color: Col = 0x7a2e22, seed = 1): VehicleModel {
   // sheathed sides: boards of slightly different weather
   const BL = L - 0.7;
   const N = 26;
-  for (const sx of [-1, 1]) {
+  if (panels) m.merge(panels);
+  else for (const sx of [-1, 1]) {
     for (let i = 0; i < N; i++) {
       const z = -BL / 2 + (i + 0.5) * (BL / N);
       const t = 0.84 + 0.3 * hash1(seed * 5.3 + i * 1.7 + sx);

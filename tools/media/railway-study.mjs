@@ -10,7 +10,7 @@ const phone=format==='phone',width=phone?402:1440,height=phone?874:900
 try{
 await p.send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:phone?3:1,mobile:phone})
 await p.initScript('window.__MEDIA_OPTS={fresh:true,touch:'+phone+'};'+readFileSync('tools/media/init.js','utf8'))
-await p.open('http://127.0.0.1:5315/?media&new&opening=none&train=112&trainv=0&drifter=2&'+(phone?'touch&tier=phone':'tier=desktop'))
+await p.open('http://127.0.0.1:5315/?media&new&opening=none&train=512&trainv=0&drifter=2&'+(phone?'touch&tier=phone':'tier=desktop'))
 for(let attempt=0;attempt<3;attempt++){
   try {
     await p.eval(`new Promise((ok,fail)=>{let n=0; const t=setInterval(()=>{if(window.__bc?.game?.frames>4){clearInterval(t);ok(true)}else if(++n>450){clearInterval(t);fail(document.body.innerText.slice(-500))}},300)})`,150000)
@@ -38,6 +38,7 @@ const views={
   across:[[13,5,-11],[0,1.9,0],phone?91:37],
   inside:[[0,2.7,-4.93],[0,2,0],phone?91:68],
   back:[[0,2.7,4.93],[0,1.98,0],phone?91:68],
+  tools:[[-1.07,2.48,3.17],[1.16,2.174,3.277],phone?112:61],
   porch:[[-2.2,2.75,-10.5],[0,2,-5.1],phone?96:60],
 }
 if (shots.includes('far')) {
@@ -101,8 +102,46 @@ if(shots.includes('walk')){
   }
 }
 await p.eval("document.getElementById('ui').style.display='none';true")
-for(const name of shots.filter(n=>n!=='walk')){
-for(const i of name==='outside'?[-1,0,1,2,3,4]:['across','porch'].includes(name)?[4]:[0,1,2,3,4]){
+if(shots.includes('exchange')){
+  await p.eval(`(()=>{
+    const t=G.train, c=t.vehicles[5], T=__bc.THREE;
+    G.state.setFlag('rail:car',4);
+    G.state.setFlag('train_owned',1);
+    if(G.state.save.quests.mq01)G.state.save.quests.mq01.state='done';
+    t.jump(t.haltS+112);
+    window.plain=c.model.mesh.geometry;
+    window.hidePass=(distance)=>{
+      const a=w([0,2,distance]);
+      G.player.placeUnchecked(a.x,a.y,a.z);
+      view([0,8,distance],[0,8,distance+60],71);
+      G.titleCam(0,G.gfx.camera);
+      G.gfx.camera.updateMatrixWorld();
+    };
+    window.seeCar=()=>{
+      const at=p=>t.toWorld(c,new T.Vector3(...p),new T.Vector3());
+      G.titleCam=(_,cam)=>{cam.position.copy(at([-11.8,3.9,-1.8]));cam.lookAt(at([0,2,0]));cam.fov=innerWidth<500?102:43;cam.updateProjectionMatrix();return at([0,2,0])};
+    };
+    window.report=()=>[t.vehicles.length,t.rolling.exchange.stage,S.car?.mesh.visible,c.model.mesh.geometry===plain,c.model.mesh.geometry.index.count/3,t.rolling.distant.mesh.geometry.index.count/3];
+    seeCar();
+    return true;
+  })()`);
+  for(const [name,cmd] of [
+    ['plain','seeCar()'],['out','hidePass(182);G.train.jump(G.train.haltS+G.train.vehicles[5].off)'],['road','G.train.jump(G.train.haltS+112);seeCar()'],
+    ['away','G.train.jump(G.train.haltS+116);view(...'+JSON.stringify(views.outside)+')'],
+    ['home','hidePass(42);G.train.jump(G.train.haltS+G.train.vehicles[5].off)'],
+    ['back','G.train.jump(G.train.haltS+112);view(...'+JSON.stringify(views.outside)+')']
+  ]){
+    await p.eval(cmd+';true');
+    await p.eval('advance(6)',60000);
+    const state=await p.eval('report()');
+    console.log(name,state);
+    if(name==='road'&&(state[0]!==8||state[1]!==4||state[2]||state[3]))throw Error('did not leave the siding');
+    if(name==='back'&&(state[1]!==-1||!state[2]||!state[3]))throw Error('did not return');
+    if(!['out','home'].includes(name))writeFileSync('.shots/'+step+'-'+format+'-'+name+'.jpg',await p.shot(width,height,phone?.6:1,90));
+  }
+}
+for(const name of shots.filter(n=>n!=='walk'&&n!=='exchange')){
+for(const i of name==='outside'?[-1,0,1,2,3,4]:['across','porch','tools'].includes(name)?[4]:[0,1,2,3,4]){
   await p.eval('G.state.setFlag("rail:car",'+i+');view(...'+JSON.stringify(views[name])+');true')
   await p.eval('advance('+(i<=0?10:4)+')',90000)
   console.log(name,i,await p.eval('[S.car?.mesh.visible,S.car?.far.visible,G.gfx.camera.position.toArray()]'))

@@ -55,10 +55,15 @@ export class RailwaySiding {
     this.update();
   }
 
-  update() {
+  get stage() {
+    const stage = this.g.state.getFlag('rail:car');
+    return typeof stage === 'number' && stage >= 0 && stage <= 4 && Number.isInteger(stage) ? stage : -1;
+  }
+
+  update(away = false) {
     const g = this.g, f = this.frame;
-    const stage = g.state.getFlag('rail:car');
-    if (typeof stage !== 'number' || stage < 0 || stage > 4 || !Number.isInteger(stage)) {
+    const stage = away ? -1 : this.stage;
+    if (stage < 0) {
       if (this.car) this.car.mesh.visible = false;
       this.solids?.(-1);
       if (this.lamp) {

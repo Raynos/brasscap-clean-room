@@ -151,3 +151,31 @@ export function buildRailwayCar(stage: number) {
     },
   };
 }
+
+// Car five keeps the boxcar roof, ladders, trucks, deck and solid volumes.
+// Its road panels carry the same eight bays over the shorter 9.9 m body.
+export function roadPanels(stage: number) {
+  const m = new MeshBuilder();
+  const trim = stage >= 3 ? brass : 0x996437;
+  for (const s of sides) {
+    m.box(s * 1.42, 1.566, 0, 0.08, 0.915, 9.9, stage ? green : timber);
+    m.box(s * 1.42, 2.838, 0, 0.08, 1.69, 9.9, stage >= 2 ? green : timber);
+    for (const y of [1.247, 1.941, 3.416]) m.box(s * 1.47, y, 0, 0.052, stage >= 2 && y === 1.941 ? 0.12 : 0.048, 9.9, stage >= 2 && y === 1.941 ? cream : trim, 0.46);
+    for (let i = 0; i < 8; i++) {
+      const z = (i - 3.5) * 9.9 / 8;
+      m.box(s * 1.463, 2.679, z, 0.043, 1.197, 1.086, trim, 0.46);
+      m.box(s * 1.49, 2.679, z, 0.033, 1.105, 0.987, lit(stage, i) ? [2.44, 0.92, 0.22] : 0x352b31);
+      if (stage >= 3) for (const e of sides) {
+        m.push().translate(s * 1.522, 2.75, z + e * 0.375).rotate(-e * 0.23, 0, 0);
+        m.box(0, 0, 0, 0.029, 1.038, 0.236, 0x902027).pop();
+      }
+      m.box(s * 1.544, 2.985, z, 0.03, 0.042, 1, 0x382929);
+    }
+    if (stage === 4) {
+      sun(m.push().translate(s * 1.514, 1.266, 0).rotate(0, s < 0 ? Math.PI : 0, 0));
+      m.pop();
+      for (const e of sides) m.box(s * 1.493, 2.8, e * 4.9, 0.224, 0.266, 0.175, glow);
+    }
+  }
+  return m;
+}

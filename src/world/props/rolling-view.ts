@@ -6,6 +6,8 @@ import { LAYER_SHADOW_MOVE } from '../../render/shadows';
 import { lights } from '../../render/lit';
 import { rollingMaterial, type VehicleKind } from './rolling';
 import { movingParts } from './rolling-batch';
+import { CarExchange, ROAD_CAR } from './railway-exchange';
+import { homeSilhouette } from './railway-car';
 import { RailwaySiding } from './railway-siding';
 import { Suspension } from './rolling-motion';
 
@@ -59,28 +61,44 @@ export function silhouette(kind: VehicleKind, length: number, index: number) {
 export class RollingView {
   readonly siding: RailwaySiding;
   private readonly suspension: Suspension;
-  private readonly distant;
+  private readonly exchange: CarExchange;
+  private distant: ReturnType<typeof movingParts>;
   private readonly coach;
   private readonly lamps;
   private lastState = '';
   private far = false;
   constructor(private readonly g: Game, private readonly cars: Vehicle[]) {
     this.siding = new RailwaySiding(g);
+    this.exchange = new CarExchange(cars[ROAD_CAR], this.siding);
     this.suspension = new Suspension(cars);
     this.coach = cars.find(v => v.model.coach)!;
     // A finite life keeps travelling lights out of the stationary lamp bake.
     this.lamps = this.coach.model.coach!.lamps.map(() => lights.add(new THREE.Vector3(0, -9999, 0), 0xffc488, 4.1,
       { ttl: 60, life: 60, flicker: 0.14, priority: 0.45 }));
-    this.distant = movingParts(cars.map(({ model, node }, i) => ({
-      shape: silhouette(model.kind, model.length, i), node,
+    this.distant = this.distanceModel();
+  }
+
+  private distanceModel() {
+    const stage = this.exchange.stage;
+    const model = movingParts(this.cars.map(({ model, node }, i) => ({
+      shape: i === ROAD_CAR && stage >= 0
+        ? new MeshBuilder().scale(1, 1, model.length / 12.8).merge(homeSilhouette(stage))
+        : silhouette(model.kind, model.length, i),
+      node,
     })), rollingMaterial());
-    this.distant.mesh.name = 'Distant train';
-    this.distant.mesh.layers.set(LAYER_SHADOW_MOVE);
-    g.gfx.scene.add(this.distant.mesh);
+    model.mesh.name = 'Distant train';
+    model.mesh.layers.set(LAYER_SHADOW_MOVE);
+    this.g.gfx.scene.add(model.mesh);
+    return model;
   }
 
   update(dt: number) {
-    this.siding.update();
+    if (this.exchange.update(this.g, this.siding.stage)) {
+      this.distant.mesh.removeFromParent();
+      this.distant.mesh.geometry.dispose();
+      this.distant = this.distanceModel();
+    }
+    this.siding.update(this.exchange.stage >= 0);
     const eye = this.g.gfx.camera.position;
     let range = Infinity;
     for (const v of this.cars) range = Math.min(range, eye.distanceToSquared(v.pos));
