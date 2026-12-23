@@ -63,14 +63,52 @@ it.each(DRIFTERS)('$name keeps a closed hand square to the lift lever through bo
   expect(angle).toBeLessThan(.001);
 });
 
-it('fits a 32 mm shaft inside the courier’s curled fingers and opens on release', { timeout: 60000 }, async () => {
+async function load(suffix: string) {
+  const bytes = readFileSync('public/people/drifter-h' + suffix + '.bin');
+  return unpack(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset + bytes.byteLength));
+}
+async function courier() {
   const { Folk } = await import('./folk/folk');
-  const load = async (suffix: string) => {
-    const bytes = readFileSync('public/people/drifter-h' + suffix + '.bin');
-    return unpack(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset + bytes.byteLength));
-  };
   const h = new Folk({ ...await load(''), base:'', astc:false, color:new Texture(), detail:new Texture(), locks:new Texture() });
   h.pin = 'mid';
+  return h;
+}
+
+it('gives up the reins for a weapon, throw or dismount, leaving scene grips alone', {timeout:60000}, async () => {
+  const h = await courier(), a = new HumanAnim(h), camera = new PerspectiveCamera();
+  const { buildWeapon } = await import('./weapons');
+  const check = (l:number, r:number) => {
+    a.update(1/60);
+    h.update(0,camera);
+    expect(h.face.grip[0]).toBeCloseTo(l);
+    expect(h.face.grip[1]).toBeCloseTo(r);
+  };
+  a.reins = a.seated = 1;
+  a.play('ride');
+  check(.79,.79);
+  expect(a.reinPalm(true).parent).toBe(h.rig.bones[B.handL]);
+  expect(a.reinPalm(false).parent).toBe(h.rig.bones[B.handR]);
+  a.weapon = buildWeapon('revolvers');
+  check(.79,.28);
+  a.weapon = buildWeapon('lever');
+  check(.28,.28);
+  a.weapon = null;
+  a.play('throw');
+  check(.28,.28);
+  a.stopAll();
+  check(.79,.79);
+  const handle = new Group();
+  handle.position.set(-.2,1.18,.32);
+  a.grip('R',handle);
+  check(.79,.6);
+  a.grip('R',null);
+  check(.79,.79);
+  a.reins = a.seated = 0;
+  check(.28,.28);
+});
+
+it('fits a 32 mm shaft inside the courier’s curled fingers and opens on release', { timeout: 60000 }, async () => {
+  const h = await courier();
   const a = new HumanAnim(h), camera = new PerspectiveCamera();
   const grip = new Group();
   grip.position.set(-.215,1.28,.42);

@@ -734,6 +734,36 @@ export class HumanAnim {
   reinGive = 0;
   /** How firmly the hand has the reins right now, 0..1 (read by whoever draws them). */
   reinHold = 0;
+  private reinHands = 0;
+  private reinL?: THREE.Object3D;
+  private reinR?: THREE.Object3D;
+
+  /** A strap passes through the curled fingers, closer to the wrist
+   * than a gun handle. The older body already has closed hands. */
+  reinPalm(left: boolean): THREE.Object3D {
+    const h = this.human;
+    if (!h.update) return left ? h.sockets.handL : h.sockets.handR;
+    const point = left ? this.reinL : this.reinR;
+    if (point) return point;
+    const palm = new THREE.Object3D();
+    palm.position.set(left ? -.041 : .041, -.057, 0);
+    h.rig.bones[left ? B.handL : B.handR].add(palm);
+    if (left) this.reinL = palm;
+    else this.reinR = palm;
+    return palm;
+  }
+
+  private curlReins(hold: number): void {
+    // The left hand gives up the leather to support a long gun. The right
+    // is free to draw or cast. An explicit scene grip owns its own curl.
+    const left = hold > .01 && !this.holdL && !this.weapon?.twoHanded;
+    const right = hold > .01 && !this.holdR && !this.weapon && !this.isPlaying() && !this.isPlaying('lasso_spin');
+    const hands = (left ? 1 : 0) | (right ? 2 : 0);
+    const changed = this.reinHands ^ hands;
+    this.reinHands = hands;
+    if (changed & 1 && !this.holdL?.grip) this.human.sockets.handL.userData.gripCurl = left ? .79 : undefined;
+    if (changed & 2 && !this.holdR?.grip) this.human.sockets.handR.userData.gripCurl = right ? .79 : undefined;
+  }
   /** Phase of the stride, 0..1. `stepped` fires once per footfall. */
   phase = 0;
   stepped: 0 | 1 | 2 = 0;
@@ -1686,6 +1716,7 @@ export class HumanAnim {
   private solveSeat(dt: number): void {
     const hold = this.reins * this.seated * (1 - this.supportW) * (this.isPlaying('throw') ? 0 : 1);
     this.reinHold += (hold - this.reinHold) * (1 - Math.exp(-dt * 10));
+    if (this.human.update && (this.reinHands || hold > .01)) this.curlReins(hold);
     if (this.seated < 0.002) return;
     const root = this.human.root;
     const bones = this.rig.bones;
