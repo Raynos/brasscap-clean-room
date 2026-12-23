@@ -11,8 +11,9 @@ export interface Entry {
 }
 
 export function entryTitle(root: HTMLElement): Entry | undefined {
-  if (bootState(location.search) !== 'title') return;
-  openDoor(import.meta.env.BASE_URL + 'audio/door.mp3');
+  const at = bootState(location.search);
+  if (at !== 'play') openDoor(import.meta.env.BASE_URL + 'audio/door.mp3', at === 'ridein');
+  if (at !== 'title') return;
   const before = slotSnapshot();
   const { hasSave, msg } = titleSlot(before);
   let accept!: (a: TitleAnswer) => void;

@@ -13,7 +13,7 @@ import { buildMinesNorth } from './mines-north';
 import { buildMinesSouth } from './mines-south';
 import type { KeepOut } from '../scatter';
 import { building } from './frontier';
-import { WOOD, barrel, crate, lanternBody } from '../props/town';
+import { WOOD, barrel, crate, lanternBody, made } from '../props/town';
 
 const TIM: Col = 0x5a4130;
 const TIM_D: Col = 0x46321f;
@@ -53,6 +53,8 @@ function kinds(d: Dresser): void {
     'none',
     false,
     110,
+    undefined,
+    { made: 'mine_set', reach: [9, 26] },
   );
   // cribbing round a shaft: a square of timbers wedged against the rock
   d.kind(
@@ -84,6 +86,7 @@ function kinds(d: Dresser): void {
 
 /** An ore cart standing on the frame's origin, running along local z. */
 export function oreCart(m: MeshBuilder, x: number, y: number, z: number, yaw: number, full = true): void {
+  if (made(m, full ? 'ore_cart_full' : 'ore_cart', x, y, z, yaw)) return; // (art/mine)
   m.push().translate(x, y, z).rotate(0, yaw, 0);
   for (const sz of [-1, 1]) {
     for (const sx of [-1, 1]) {
@@ -427,7 +430,7 @@ function headframe(d: Dresser, s: MineShaft, top: number, head: number, keep: Ke
     [1.6, 10.3],
     [-1.6, 10.3],
   ] as [number, number][]) d.post(s.x + lx * c + lz * sn, gy - 0.5, s.z - lx * sn + lz * c, 0.3, 3.2);
-  d.solid(s.x, s.z, yaw, gy, -7.4, 1.6, 2.0, 1.7, 1.6, 1.5);
+  d.solid(s.x, s.z, yaw, gy, -7.4, 1.75, 2.0, 1.8, 1.75, 1.6);
   // and what stands in the yard: the timber stack, the two carts, the barrel and the crate
   d.solid(s.x, s.z, yaw, gy, 5.54, 0.41, -0.95, 0.5, 0.41, 2.35);
   const yard = (lx: number, lz: number): [number, number] => [s.x + lx * c + lz * sn, s.z - lx * sn + lz * c];

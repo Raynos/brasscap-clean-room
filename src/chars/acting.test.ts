@@ -112,10 +112,8 @@ it.each(['drifter','amos','larkin'])('%s keeps contact through the whole scene, 
 it('returns the hat to its band after every cut and bows when there is no hat bone', async()=>{
   const h=await actor('larkin'), a=new HumanAnim(h);
   const head=h.rig.bones[B.head];
-  const hat=new Group(),base=new Vector3(0,.165,.008), p=new Vector3(),q=new Vector3();
-  hat.name='hat';
-  hat.position.copy(base);
-  head.add(hat);
+  const hat=h.rig.bones[h.rig.index.hat], base=hat.position.clone(), p=new Vector3(),q=new Vector3();
+  expect(hat.parent).toBe(h.rig.bones[B.head]);
   for(const name of [...HATS,'sato_tags']){
     const dur=a.play(name);
     let gap=0;
@@ -132,6 +130,7 @@ it('returns the hat to its band after every cut and bows when there is no hat bo
     expect(hat.quaternion.w).toBeCloseTo(1);
   }
   hat.removeFromParent();
+  delete h.rig.index.hat;
   a.play('hat_off');a.update(0);
   const start=head.getWorldPosition(p).y;
   a.scrub('hat_off',1);a.update(0);
@@ -164,4 +163,100 @@ it('gives every crew member a tag and keeps the last empty line open for the pla
   expect(breath).toBeGreaterThan(.003);
   expect(breath).toBeLessThan(.018);
   expect(a.isPlaying('ada_wait')).toBe(true);
+});
+
+it('on every third courier roll, waits for quiet and reaches over the shoulder to the moving brim', async()=>{
+  for(const id of ['drifter','amos','larkin']){
+    const h=await actor(id), a=new HumanAnim(h);
+    a.seed=17; a.loose=1;
+    const hat=h.rig.bones[h.rig.index.hat], rest=h.rig.rest[h.rig.index.hat];
+    const advance=(n:number)=>{for(let i=0;i<n;i++)a.update(1/60)};
+    advance(70);
+    for(let roll=1;roll<=6;roll++){
+      a.play('roll');
+      advance(56);
+      if(id!=='drifter'||roll%3){
+        expect(hat.position.distanceTo(rest)).toBeLessThan(.001);
+        continue;
+      }
+      const back = h.rig.bones[B.chest].worldToLocal(hat.getWorldPosition(new Vector3()));
+      expect(back.z).toBeLessThan(-.19);
+      expect(back.y).toBeLessThan(.16);
+      a.aim=1;
+      advance(120);
+      a.aim=0;
+      advance(89);
+      expect(hat.position.distanceTo(rest)).toBeGreaterThan(.32);
+      let gap=0, high=0;
+      for(let i=0;i<76;i++){
+        advance(1);
+        if(i<20||i>50)continue;
+        const brim=hat.localToWorld(new Vector3(.237,-.01,.064));
+        gap=Math.max(gap,brim.distanceTo(h.sockets.handL.getWorldPosition(new Vector3())));
+        high=Math.max(high,hat.position.y-rest.y);
+      }
+      if(process.env.MOTION)console.log('brim gap, lift',gap,high);
+      expect(gap).toBeLessThan(.02);
+      expect(high).toBeGreaterThan(.05);
+      expect(hat.position.distanceTo(rest)).toBeLessThan(.001);
+    }
+  }
+});
+
+// A duelist already waiting in the street has a looping lean. Calling him
+// out keeps the same body. A direct start skips the wait entirely.
+it('plants both heels and toes from the street through Steady, the draw and the shot', async () => {
+  const { HumanBody } = await import('../game/mobs/body');
+  const { getEnemy } = await import('../game/data/enemies');
+  const { REST } = await import('./skeleton');
+  const { BodyDraw } = await import('../game/body-draw');
+  const { buildWeapon } = await import('./weapons');
+  const jim = new HumanBody(getEnemy('elite_dandy_jim')!, 7);
+  for (const id of ['jim', 'amos', 'drifter']) {
+    const h = id === 'jim' ? jim.human : await actor(id);
+    const a = id === 'jim' ? jim.anim : new HumanAnim(h);
+    if (id !== 'jim') a.loose = 1;
+    a.seed = 7 * 1.37;
+    h.root.position.set(228, 11, 59);
+    h.root.rotation.y = .54;
+    const gun = jim.human === h ? jim.weapon! : buildWeapon('revolvers');
+    h.sockets.handR.add(gun.mesh);
+    a.weapon = gun;
+    a.carry = 'pistol';
+    const draw = new BodyDraw(h, a);
+    const update = (dt:number) => id === 'jim' ? jim.update(dt) : a.update(dt);
+    for (const wait of [false, true]) {
+      if (wait) a.play('lean', {exclusive:false});
+      for (let i=0; i<90; i++) update(1/60);
+      a.play('duel_ready', {exclusive:false});
+      const p = new Vector3(), marks:Vector3[] = [];
+      let height = 0, drift = 0;
+      for (let i=0; i<=390; i++) {
+        if (i === 300) {
+          a.stop('duel_ready');
+          if (id === 'jim') jim.aim(1, 0);
+          else a.aim = 1;
+        }
+        if (i >= 300 && i < 378) draw.at(gun, 33 * (i - 300) / (78 * .96));
+        if (i === 378) {
+          draw.finish();
+          a.fire();
+        }
+        update(1/60);
+        let j = 0;
+        for (const foot of [B.footL, B.footR]) for (const z of [-.06, .15]) {
+          h.rig.bones[foot].localToWorld(p.set(0, -REST.ankleY, z));
+          marks[j] ??= p.clone();
+          drift = Math.max(drift, p.distanceTo(marks[j++]));
+          height = Math.max(height, Math.abs(p.y - h.root.position.y));
+        }
+      }
+      if (process.env.MOTION) console.log('duel', id, {wait, height, drift});
+      expect.soft(height, id+' off ground').toBeLessThan(.002);
+      expect.soft(drift, id+' moved').toBeLessThan(.002);
+      expect.soft(a.isPlaying('lean')).toBe(false);
+      jim.aim(0, 0);
+      a.aim = 0;
+    }
+  }
 });

@@ -2,10 +2,12 @@
 // the steel live in the same draw as the lock. Measurements are in metres.
 import { MeshBuilder, mixCol, shade, type Col } from './build';
 
+import type { Stock, Works } from './iron-finish';
+
 export type IronLook = 'a' | 'b' | 'c';
-export function ironLook(): IronLook {
+export function ironLook(grade = 0): IronLook {
   const look = typeof location !== 'undefined' && new URLSearchParams(location.search).get('iron');
-  return look === 'a' || look === 'c' ? look : 'b';
+  return look === 'a' || look === 'b' || look === 'c' ? look : grade >= 2 ? 'c' : 'b';
 }
 
 type Point = [number, number, number];
@@ -82,12 +84,13 @@ export function stamp(m: MeshBuilder, y: number, z: number, width: number, lengt
   m.box(0, y, z, 0.002, 0.0008, length * 0.72, color, 0.6);
 }
 
-export function navy(m: MeshBuilder, accent: Col, look: IronLook) {
+export function navy(m: MeshBuilder, accent: Col, look: IronLook, stock?: Stock, work: Works = {}) {
+  const blue = stock?.steel ?? 0x30303f;
   const round = look !== 'a';
   const brass = round ? shade(accent, 0.67) : accent;
   const shine = mixCol(accent, 0xffe9b9, 0.29);
   const patina = shade(brass, round ? 0.31 : 0.76);
-  handle(m, walnut, brass, round);
+  handle(m, stock?.wood ?? walnut, brass, round);
   // Standing breech, upper strap and bottom rail.
   lock(m, 0, 0.024, -0.008, 0.035, 0.053, 0.025, blue, worn, 0.003);
   lock(m, 0, 0.054, 0.029, 0.026, 0.01, 0.109, blue, 0x656477);
@@ -115,12 +118,25 @@ export function navy(m: MeshBuilder, accent: Col, look: IronLook) {
   if (look === 'c') {
     stamp(m, 0.0592, 0.027, 0.009, 0.025, shine);
     stamp(m, 0.0529, 0.139, 0.0035, 0.031, brass);
-    for (const s of [-1, 1]) {
+    if (stock?.id !== 'rev_psalm_and_verse') for (const s of [-1, 1]) {
       m.push().translate(s * 0.0177, 0.025, -0.008).rotate(0, 0, -s * Math.PI / 2);
       stamp(m, 0, 0, 0.016, 0.008, brass);
       m.pop();
     }
   }
+  if (stock?.id === 'rev_psalm_and_verse') {
+    // Matched sheet-music inlay. Two notes joined by a single beam.
+    for (const side of [-1, 1]) {
+      m.push().translate(side * 0.018, 0.025, -0.008).rotate(0, 0, -side * Math.PI / 2);
+      m.box(0.009, 0, 0, 0.0025, 0.001, 0.012, shine, 0.56);
+      for (const z of [-0.005, 0.005]) {
+        m.box(0.001, 0, z, 0.016, 0.001, 0.0015, shine, 0.56);
+        m.rod([-0.007, 0, z], [-0.007, 0.001, z], 0.003, 0.0027, 6, shine, 0.6);
+      }
+      m.pop();
+    }
+  }
+  const wheel = m.count;
   // The cylinder face and the six recessed chambers.
   turned(m, 0, 0.026, round ? 18 : 8, [
     [0.005, 0.024, black], [0.007, 0.027, brass], [0.01, 0.027, patina],
@@ -136,10 +152,13 @@ export function navy(m: MeshBuilder, accent: Col, look: IronLook) {
     }
     m.pop();
   }
+  work.cylinder = [wheel, m.count, 0.026, 0];
+  const hammer = m.count;
   m.push().translate(0, 0.044, -0.02).rotate(-0.6, 0, 0);
   lock(m, 0, 0.017, 0, 0.011, 0.037, 0.012, 0x4c495a, worn);
   lock(m, 0, 0.032, -0.004, 0.013, 0.008, 0.017, 0x555265, worn);
   if (round) for (let i = 0; i < 3; i++) m.box(0, 0.0362, -0.01 + i * 0.004, 0.01, 0.001, 0.0015, black, 0.2);
   m.pop();
+  work.hammer = [hammer, m.count, 0.044, -0.02];
   return { tip: 0.28 };
 }

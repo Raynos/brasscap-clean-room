@@ -18,6 +18,7 @@ import { HorseRefuge } from './horse-refuge';
 import { MareHearing } from '../chars/mareLife';
 import { bus } from '../core/events';
 import { input } from '../input';
+import { hintDevice } from '../ui/hint-device';
 import { GROUPS_PLATFORM, GROUPS_PLAYER, QUERY_WORLD_ONLY, RAPIER } from '../physics/physics';
 import { castsDynamic } from '../render/shadows';
 import { RIVER_Y } from '../world/layout';
@@ -231,6 +232,14 @@ export class Horse implements System {
       priority: 0.25,
       enabled: () => this.canMount(false),
       use: () => this.mount(),
+    });
+
+    // Keep the horse-head action in the same place on the ride. Every
+    // nearby interaction still wins, including the person being chased.
+    g.rpg.interact.add({
+      id: 'horse:dismount', pos: g.player.pos, radius: 1, kind: 'horse',
+      label: 'Dismount', icon: 'mount', priority: -3,
+      enabled: () => this.mounted, use: () => this.dismount(),
     });
 
     this.wasOwned = this.owned;
@@ -762,7 +771,9 @@ export class Horse implements System {
     if (!this.wasOwned) {
       this.wasOwned = true;
       if (this.bringIn(false)) {
-        bus.emit('toast', { text: 'The bay is yours. Whistle (V / horseshoe) and she comes.', kind: 'quest' });
+        const device = hintDevice(input.device, g.hud.root);
+        const call = device === 'touch' ? 'Slide the wheel to Mount.' : device === 'kbm' ? 'Press V to call her.' : 'Use Mount to call her.';
+        bus.emit('toast', { text: 'The bay is yours. ' + call, kind: 'quest' });
         return;
       }
     }

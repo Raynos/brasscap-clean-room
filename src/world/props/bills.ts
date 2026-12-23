@@ -21,7 +21,7 @@ const RED = '#8a2418';
 
 // ------------------------------------------------------------ paper
 /** A sheet: its colour uneven, foxed, creased where it was folded, its edge torn. */
-function sheet(c: Ctx, W: number, H: number, r: R, tone = '#e2d3ab', torn = 1): void {
+export function sheet(c: Ctx, W: number, H: number, r: R, tone = '#e2d3ab', torn = 1): void {
   c.beginPath();
   const n = 14;
   const j = () => (r() < 0.16 * torn ? r() * W * 0.045 : r() * W * 0.009) * torn;
@@ -63,7 +63,7 @@ function sheet(c: Ctx, W: number, H: number, r: R, tone = '#e2d3ab', torn = 1): 
 }
 
 /** Ink that did not take everywhere. */
-function dry(c: Ctx, W: number, H: number, r: R, paper = 'rgba(226,211,171,0.55)', much = 1): void {
+export function dry(c: Ctx, W: number, H: number, r: R, paper = 'rgba(226,211,171,0.55)', much = 1): void {
   c.fillStyle = paper;
   for (let i = 0; i < W * 0.5 * much; i++) c.fillRect(r() * W, r() * H, 0.6 + r() * 1.6, 0.6 + r());
 }

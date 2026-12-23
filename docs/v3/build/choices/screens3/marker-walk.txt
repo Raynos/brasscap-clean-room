@@ -1,0 +1,96 @@
+mq01.0 no walking mark Cross the roofs to free Sam
+mq01.1 ok 41m from 266.0,18.0,190.0 to 260.9,21.8,208.2 Sit with the one who pulled you out
+mq01.2 ok 27m from 260.9,21.8,208.2 to 258.0,22.6,187.0 Ride the lift up, while it is paid for
+mq01.3 ok 33m from 258.0,250.4,184.3 to 252.0,250.8,151.4 Take the coffee
+mq01.4 ok 78m from 252.0,250.8,151.4 to 229.0,250.4,74.0 Go up Main Street to the sheriff
+mq01.5 ok 18m from 229.0,250.4,74.0 to 219.4,250.4,57.2 Tell the sheriff what Sato counted
+mq01.6 ok 0m from 219.4,250.4,57.2 to 219.4,250.4,57.2 End of the Line: return to Ada Larkin
+mq02.0 ok 106m from 219.3,250.4,88.0 to 279.1,248.9,22.1 Try the Navies on the coyotes north of town
+mq02.1 ok 155m from 279.1,248.9,22.1 to 142.0,251.4,72.0 Walk out to the Pruitt place
+mq02.2 ok 1m from 142.0,251.4,72.0 to 144.4,251.4,69.2 Ask Hester Pruitt for the use of her fence
+mq02.3 ok 11m from 144.4,251.4,69.2 to 150.0,250.5,78.0 Shoot bottles with Amos for a dollar
+mq02.4 ok 33m from 150.0,250.5,78.0 to 121.9,252.6,94.0 Rustlers! Keep them off the Pruitt place
+mq02.5 ok 147m from 121.9,252.6,94.0 to 244.0,250.6,153.0 Walk home by the rim with Amos
+mq02.6 ok 105m from 244.0,250.6,153.0 to 219.4,250.4,57.2 A Dollar a Day: return to Ada Larkin
+mq03.0 ok 174m from 219.4,250.4,57.2 to 374.0,249.2,75.0 Head east past the Needles to the Longrope
+mq03.1 ok 21m from 374.0,249.2,75.0 to 430.0,250.6,250.0 Cross the Longrope to the Lazy K
+mq03.2 ok 51m from 430.0,250.6,250.0 to 423.1,249.7,297.5 Break the Tin Hand siege on the ranch house
+mq03.3 ok 52m from 423.1,249.7,297.5 to 430.0,250.6,250.0 Take the bay and run the foreman down
+mq03.4 ok 2m from 430.0,250.6,250.0 to 429.1,250.6,253.9 Take Kessler's deed out of the foreman's saddlebag
+mq03.5 ok 15m from 429.1,250.6,253.9 to 443.6,250.6,250.2 The Lazy K: return to Walt Kessler
+mq04.0 ok 24m from 219.4,250.4,57.2 to 236.7,250.4,77.6 Ask Big Mags where Dandy Jim is dealing
+mq04.1 ok 0m from 236.7,250.4,77.6 to 235.5,250.4,75.5 Sit in at the porch table
+mq04.2 ok 21m from 235.5,250.4,75.5 to 228.0,250.4,59.0 Dandy Jim
+mq04.3 ok 7m from 228.0,250.4,59.0 to 219.4,250.4,57.2 Sundown on Main Street: return to Ada Larkin
+mq05.0 ok 268m from 219.4,250.4,57.2 to 148.0,250.2,233.4 Find Brother Ignacio on Boot Hill
+mq05.1 ok 4m from 148.0,250.2,233.4 to 142.3,250.2,230.4 Lift the gate key from under the altar stone in the Boot Hill chapel
+mq05.2 ok 70m from 142.3,250.2,230.4 to 99.7,250.2,181.7 Clear the grave robbers off the path up Mission Butte
+mq05.3 ok 124m from 99.7,250.2,181.7 to 122.9,264.9,237.9 Unlock the Mission Gate
+mq05.4 ok 220m from 122.9,264.9,237.9 to 95.6,336.1,242.6 Fight through the Deacon's flock
+mq05.5 ok 43m from 95.6,336.1,242.6 to 96.8,336.1,219.2 Silence the Deacon
+mq05.6 ok 0m from 96.8,336.1,219.2 to 96.8,336.1,219.2 Take the Deacon's ledger
+mq05.7 ok 34m from 96.8,336.1,219.2 to 92.0,336.0,236.0 Read the page
+mq05.8 ok 530m from 92.0,336.0,236.0 to 219.4,250.4,57.2 The Brass Bell: return to Ada Larkin
+mq06.0 ok 102m from 236.8,250.4,52.0 to 250.0,250.6,150.0 Take the lift key to the Long Drop winding house
+mq06.1 ok 38m from 250.0,250.6,150.0 to 258.0,250.4,187.0 Ride the cliff lift down to Brasscap Halt
+mq06.2 ok 24m from 258.0,22.6,189.7 to 260.9,21.8,208.2 Ask the section boss at Brasscap Halt the way to Perdition
+mq06.3 ok 384m from 260.9,21.8,208.2 to 196.0,123.0,278.0 Climb the bench trail to Perdition
+mq06.4 ok 0m from 196.0,123.0,278.0 to 198.0,123.0,279.4 Find Old Jubal among the empty houses
+mq06.5 ok 19m from 198.0,123.0,279.4 to 179.8,123.0,274.1 Hunt the dust wyrms circling Perdition
+mq06.6 ok 18m from 179.8,123.0,274.1 to 197.4,123.0,274.3 Pick up fresh wyrm spoor where one broke ground
+mq06.7 ok 3m from 197.4,123.0,274.3 to 198.0,123.0,279.4 The Long Drop: return to Old Jubal
+mq07.0 ok 12m from 332.0,19.0,293.4 to 325.2,16.8,305.8 Throw a loop over Rosa's snubbing posts
+mq07.1 ok 29m from 325.2,16.8,305.8 to 354.4,20.6,311.2 Haul yourself up the bluff on the lariat
+mq07.2 ok 91m from 354.4,20.6,311.2 to 320.8,17.0,236.6 Rope a Tin Hand rider out of the saddle at Widow's Bend
+mq07.3 ok 0m from 320.8,17.0,236.6 to 320.8,17.0,236.6 Kill five Tin Hand riders
+mq07.4 ok 65m from 320.8,17.0,236.6 to 332.0,19.0,293.4 Rope and Iron: return to Rosa Vega
+mq08.0 ok 51m from 260.9,21.8,208.2 to 256.0,17.2,247.0 Wait for the train at the Widow's Needle
+mq08.1 ok 11m from 256.0,17.2,247.0 to 246.7,20.6,244.2 Gallop alongside the train and leap aboard
+mq08.2 no walking mark Fight car to car to the engine
+mq08.3 no walking mark Take the locomotive from Boiler Bess
+mq08.4 no walking mark Take the throttle key from Bess's belt
+mq08.5 no walking mark Open the throttle and run the gauntlet past the Tin camps
+mq08.6 no walking mark Pull the whistle cord
+mq08.7 ok 0m from 261.0,21.8,209.0 to 260.9,21.8,208.2 Running the Gauntlet: return to Kenji Sato
+mq09.0 ok 548m from 332.0,19.0,293.4 to 96.0,260.0,276.0 Find the way in at the rim above the Hanging Houses
+mq09.1 ok 20m from 96.0,260.0,276.0 to 97.8,215.1,276.9 Fight down the cliff dwelling, ladder by ladder
+mq09.2 ok 709m from 97.8,215.1,276.9 to 84.0,18.2,338.0 Reach the river landing at the foot of the houses
+mq09.3 ok 4m from 84.0,18.2,338.0 to 84.6,18.3,332.4 Put down Black-Powder Ma Hobb
+mq09.4 ok 4m from 84.6,18.3,332.4 to 89.2,18.2,335.5 Cut Wen Li loose
+mq09.5 ok 276m from 89.2,18.2,335.5 to 332.0,19.0,293.4 The Hanging Houses: return to Rosa Vega
+mq10.0 ok 65m from 219.4,250.4,57.2 to 186.0,250.3,98.7 Go to the Consolidated No. 1 Shaft at the edge of town
+mq10.1 ok 0m from 186.0,250.3,98.7 to 186.0,250.3,96.0 Ride the cage down into the dark
+mq10.2 ok 0m from 186.0,120.0,93.3 to 186.0,120.0,93.3 Something is knocking on the rail. Knock back
+mq10.3 ok 46m from 186.0,120.0,93.3 to 163.6,120.0,70.9 Fight through the drift into the Hollow
+mq10.4 ok 26m from 163.6,120.0,70.9 to 132.0,120.0,52.0 Find the lamps of Candlewick
+mq10.5 ok 2m from 132.0,120.0,52.0 to 127.4,120.0,51.5 Report to Agnes Thorne, shift boss
+mq10.6 ok 20m from 127.4,120.0,51.5 to 147.5,120.0,57.5 Going Down: return to Wen Li
+mq10.7 ok 0m from 147.5,120.0,57.5 to 147.5,120.0,57.5 Going Down: return to Wen Li
+mq11.0 ok 13m from 147.5,120.0,57.5 to 152.8,119.6,43.0 Ride the ore railway to the Pump House
+mq11.1 ok 196m from 152.8,119.6,43.0 to 300.0,60.0,60.0 Get inside the Pump House
+mq11.2 ok 4m from 300.0,60.0,60.0 to 303.5,60.0,65.5 Drive the sappers off the pump floor
+mq11.3 ok 245m from 303.5,60.0,65.5 to 161.0,10.4,79.9 Fish the valve wheel out of the Sump
+mq11.4 ok 261m from 161.0,10.4,79.9 to 304.9,60.0,58.0 Fit the wheel and restart the main pump
+mq11.5 ok 257m from 304.9,60.0,58.0 to 168.5,10.4,74.5 Clear the galleries as the water drops
+mq11.6 ok 1m from 168.5,10.4,74.5 to 165.0,10.4,74.0 See what the water left on the ledge
+mq11.7 ok 213m from 165.0,10.4,74.0 to 127.4,120.0,51.5 Ore and Thunder: return to Agnes Thorne
+mq12.0 ok 231m from 147.5,120.0,57.5 to 260.9,21.8,208.2 Put the eleven tags in Sato's hand
+mq12.1 ok 4m from 260.9,21.8,208.2 to 266.7,20.6,208.8 Board your train at Brasscap Halt
+mq12.2 ok 575m from 266.7,20.6,208.8 to 330.0,20.0,470.0 Drive her through the south tunnel to Underhalt
+mq12.3 ok 13m from 330.0,20.0,470.0 to 320.5,20.4,459.0 Take the Underhalt platforms from Crowe's Own
+mq12.4 ok 69m from 320.5,20.4,459.0 to 366.0,160.0,434.0 Go down shaft by shaft into the Deep Workings
+mq12.5 ok 21m from 366.0,160.0,434.0 to 380.3,160.0,416.0 Fight through what is crawling up from below
+mq12.6 ok 305m from 380.3,160.0,416.0 to 394.0,6.0,422.0 Reach the cavern walled in raw silver
+mq12.7 ok 2m from 394.0,6.0,422.0 to 399.0,6.0,422.0 End Tinplate Crowe
+mq12.8 ok 0m from 399.0,6.0,422.0 to 399.0,6.0,422.0 Take Crowe's survey from the wreck of his armour
+mq12.9 ok 8m from 399.0,6.0,422.0 to 390.0,6.0,425.0 Sam is at the winch
+mq12.10 ok 389m from 390.0,6.0,425.0 to 330.0,20.0,470.0 She is awake. Get everyone up to the platform
+mq12.11 ok 1m from 330.0,20.0,470.0 to 333.0,20.0,472.5 The Mother Lode: return to Sam Reddick
+mq13.0 ok 6m from 333.0,20.0,472.5 to 337.4,20.0,475.2 Throw the points at Underhalt onto the high loop
+mq13.1 ok 0m from 337.4,20.0,475.2 to 337.4,20.0,475.2 Throw the points at Underhalt onto the high loop
+mq13.2 ok 5m from 337.4,20.0,475.2 to 330.8,20.6,476.9 Get aboard with everybody
+mq13.3 no walking mark Drive her off the cars from the roofs with rifle and dynamite
+mq13.4 no walking mark Finish the Silver Queen on the high trestle
+mq13.5 ok 6m from 261.0,21.8,209.0 to 264.0,19.0,206.0 Take them home to the Halt
+mq13.6 ok 0m from 264.0,19.0,206.0 to 262.5,21.8,207.2 The Silver Queen: return to Ada Larkin
+{ walked: 87, failed: 0, metres: 7808, rides: 21 }

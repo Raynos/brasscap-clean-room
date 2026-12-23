@@ -65,6 +65,12 @@ export function mareRunner(ph: Physics, heightAt: (x: number, z: number) => numb
       return horse.mounted && horse.grounded && Math.hypot(horse.pos.x - x, horse.pos.z - z) < 1.5;
     },
     frame,
+    leave() {
+      if (horse.mounted) horse.leapFrom();
+      pl.teleport(0, -900, 0, 0);
+      h.warp(0, -900, 0, 0);
+      ph.step();
+    },
   };
 }
 
@@ -139,6 +145,11 @@ export function mareBody(ph: Physics): Runner & { jumps: number } {
           time = vaultTime(v.top - v.y0, Math.hypot(v.x1 - v.x0, v.z1 - v.z0));
         }
       }
+      sync();
+      ph.step();
+    },
+    leave() {
+      pos.set(0, -900, 0);
       sync();
       ph.step();
     },

@@ -164,10 +164,10 @@ export const glaze = (): any =>
   });
 
 /** Paper with something written on it (a canvas the scene draws). */
-export const paper = (map: THREE.Texture, o: { rough?: number } = {}): any => {
+export const paper = (map: THREE.Texture, o: { rough?: number; /** How white: a card in the low sun is not a lamp. */ white?: number } = {}): any => {
   const m = base({ side: THREE.DoubleSide });
   const t = texture(map, uv());
-  const ink = pow(t.rgb, vec3(2.2));
+  const ink = pow(t.rgb, vec3(2.2)).mul(o.white ?? 1);
   const fib = noise(300).mul(0.5).add(noise(900, 3).mul(0.5));
   m.normalNode = relief(fib.mul(0.00022).mul(near));
   const col = ink.mul(fib.mul(0.08).add(1));

@@ -60,6 +60,8 @@ export interface Input {
    */
   take(who: Holder, on: boolean): void;
   heldBy(who: Holder): boolean;
+  /** Only the scene may read this edge, before returning the controls. */
+  readonly sceneStrike: boolean;
   /** The nameless holder (tests, tools): false swallows gameplay actions, UI actions still fire. */
   setEnabled(gameplay: boolean): void;
   readonly enabled: boolean;
@@ -248,6 +250,10 @@ class InputImpl implements Input, Core {
 
   setEnabled(gameplay: boolean): void {
     this.take('other', !gameplay);
+  }
+
+  get sceneStrike(): boolean {
+    return this.holders.size === 1 && this.heldBy('scene') && this.actions.pressed('attack');
   }
 
   heldBy(who: Holder): boolean {

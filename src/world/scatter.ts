@@ -10,7 +10,12 @@
 // off them, and they gather a skirt of grass and stones at their feet.
 // Thickets, clearings and meadows come from noise; clumps from parents that
 // drop children beside them.
-import { Rng, fbm2, noise2, smoothstep } from '../core/noise';
+//
+// Every spot has a chance of its own, made from its layer and its place on the
+// grid (`spot`): a keep-out, a house or a new bake changes what is sown there and
+// beside it, and nothing further off. (All layers drew from one stream before, so
+// a keep-out in the north rolled a boulder across a path in the south.)
+import { Rng, fbm2, hash3, noise2, smoothstep } from '../core/noise';
 import { COLLECTIBLES } from '../game/data/collectibles';
 import { CONTAINERS } from '../game/data/containers';
 import { SPAWNS } from '../game/data/spawns';
@@ -47,6 +52,8 @@ const LOOKOUTS = [
   430, 228, 228, 28, 365, 203, 440, 24, 411, 489, 244, 130, 97, 374, 197, 279, 276, 152, 343, 309, 192, 214, 247, 144, 400, 478, 178, 279, 356, 332, 264, 206, 236, 282, 227, 277, 336, 300,
   344, 300, 376, 196, 392, 186, 250, 252, 447, 191, 97, 396, 150, 60, 140, 58, 300, 60, 330, 470,
 ];
+/** The layers, by the number their spots draw from: a new one takes a new number, and the others stay as they are. */
+const LAYER = { sentinel: 1, mark: 2, markSet: 3, tree: 4, rock: 5, talus: 6, scrub: 7, ground: 8, bone: 9, bar: 10, wood: 11, bank: 12, steer: 13, bunch: 14 };
 /** Where a giant saguaro is wanted by name (x then z pairs): by the Lazy K's hay rack. */
 const SENTINELS = [436, 248];
 const ROCK_TAN = rgb(0xb07d5c);
@@ -113,6 +120,55 @@ interface Fields {
   SHADE: Uint8Array;
   MEADOW: Float32Array;
   STONY: Float32Array;
+}
+
+/** How much of the way out of a place is kept clear, m. */
+const WAY_OUT = 40;
+/**
+ * The way out of each place on foot: the shortest over ground one can walk to the nearest road, its first WAY_OUT
+ * metres, as x, z pairs. (A boulder 2.7 m wide lay across the only way out of the Needles camp.)
+ */
+function waysOut(F: Fields, from: { x: number; z: number; y?: number }[]): number[] {
+  // from every road outward: what it costs to come from there (5 a cell, 7 across a corner), and the cell before
+  const cost = new Int32Array(N * N).fill(1e9);
+  const back = new Int32Array(N * N).fill(-1);
+  const due: number[][] = [[]];
+  for (let j = 0; j < N; j++) {
+    for (let i = 0; i < N; i++) {
+      const k = j * N + i;
+      if (F.ZN[k]! < STEEP || roadEdge(i * STEP - M, j * STEP - M) > 0.5) continue;
+      cost[k] = 0;
+      due[0]!.push(k);
+    }
+  }
+  for (let c = 0; c < due.length; c++) {
+    for (const k of due[c] ?? []) {
+      if (cost[k] !== c) continue;
+      const i = k % N;
+      const j = (k - i) / N;
+      for (let dj = -1; dj <= 1; dj++) {
+        for (let di = -1; di <= 1; di++) {
+          const ii = i + di;
+          const jj = j + dj;
+          if ((!di && !dj) || ii < 0 || jj < 0 || ii >= N || jj >= N) continue;
+          const q = jj * N + ii;
+          const step = c + (di && dj ? 7 : 5);
+          if (step >= cost[q]! || F.ZN[q]! < STEEP || Math.abs(F.H[q]! - F.H[k]!) > 2) continue;
+          cost[q] = step;
+          back[q] = k;
+          (due[step] ??= []).push(q);
+        }
+      }
+    }
+  }
+  const out: number[] = [];
+  for (const p of from) {
+    let k = Math.round((p.z + M) / STEP) * N + Math.round((p.x + M) / STEP);
+    // (one that lies under the ground is no camp of the open country)
+    if (F.H[k] === undefined || (p.y !== undefined && Math.abs(F.H[k]! - p.y) > 3)) continue;
+    for (let n = 0; n < WAY_OUT / STEP && k >= 0 && cost[k]! < 1e9; n++, k = back[k]!) out.push((k % N) * STEP - M, Math.floor(k / N) * STEP - M);
+  }
+  return out;
 }
 
 function readLand(g: { heightAt(x: number, z: number): number }, keep: KeepOut[]): Fields {
@@ -215,6 +271,10 @@ function readLand(g: { heightAt(x: number, z: number): number }, keep: KeepOut[]
   for (const s of CONTAINERS) clear(s.x, s.z, 3);
   for (const p of POIS) clear(p.x, p.z, 7);
   for (let i = 0; i < LOOKOUTS.length; i += 2) clear(LOOKOUTS[i]!, LOOKOUTS[i + 1]!, 6);
+  const camps = new Map<string, { x: number; z: number; y?: number }>();
+  for (const s of SPAWNS) if (s.camp && !camps.has(s.camp)) camps.set(s.camp, s);
+  const ways = waysOut(F, [...camps.values(), ...POIS]);
+  for (let i = 0; i < ways.length; i += 2) clear(ways[i]!, ways[i + 1]!, 3);
   // the low sun: 14.4 degrees up in the west-south-west, and it never moves
   const sx = -0.8 / Math.hypot(0.8, 0.45);
   const sz = 0.45 / Math.hypot(0.8, 0.45);
@@ -262,8 +322,20 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
   const F = readLand(g, keep);
   // ?natoff=trees,rock,scrub,ground: leave a layer unsown, to weigh what each costs
   const off = typeof location !== 'undefined' ? (new URLSearchParams(location.search).get('natoff') ?? '').split(',') : [];
-  const rng = new Rng(90210);
+  // The pair in the view from the yard gate. Keep the feed ground free
+  // of scrub without changing the random stream for the rest of the map.
+  const yardCattle = off.includes('sib') ? [] : [
+    [425.45, 258.3, 2.02, 1.052, 0x924024, 2],
+    [429.65, 271.95, Math.PI, 1, 0x46251d, 0],
+  ] as const;
+  let rng = new Rng(1);
   const R = (a: number, b: number): number => rng.range(a, b);
+  /** Begin the draws of one spot: all that is drawn until the next call depends on its layer and its number alone. */
+  const spot = (layer: number, i: number, j = 0): void => {
+    rng = new Rng(hash3(layer, i, j) * 4294967296);
+  };
+  /** The number of a grid line. */
+  const nth = (v: number, step: number): number => Math.floor(v / step + 0.5);
   const at = (x: number, z: number): number => {
     const i = Math.min(N - 1, Math.max(0, Math.round((x + M) / STEP)));
     const j = Math.min(N - 1, Math.max(0, Math.round((z + M) / STEP)));
@@ -313,12 +385,44 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
     }
     return roadEdge(x, z) >= roadPad;
   };
+  /**
+   * Is this the middle of a path less than PATH metres wide? A path: one can walk on through it, and to both sides,
+   * nearer together than that, there is a wall, a drop, the river or something built. (The foot of a wall is none,
+   * nor is a blind corner: rock may lie there.)
+   */
+  const PATH = 6;
+  const free = new Float64Array(16);
+  const narrow = (x: number, z: number): boolean => {
+    const y0 = g.heightAt(x, z);
+    for (let a = 0; a < 16; a++) {
+      const dx = Math.cos((a * Math.PI) / 8);
+      const dz = Math.sin((a * Math.PI) / 8);
+      let y = y0;
+      let n = 0;
+      for (; n < PATH; n++) {
+        const px = x + dx * (n + 1);
+        const pz = z + dz * (n + 1);
+        const h = g.heightAt(px, pz);
+        if (Math.abs(h - y) > 1 || h < RIVER_Y + 0.25 || F.KEEP[at(px, pz)]! <= 0) break;
+        y = h;
+      }
+      free[a] = n;
+    }
+    for (let a = 0; a < 8; a++) if (free[a]! + free[a + 8]! < PATH && free[a + 4]! >= 3 && free[(a + 12) % 16]! >= 3) return true;
+    return false;
+  };
+  /** Does the ground fall away beside a trunk here, so that it would stand over an edge? (A hollow of 60 cm it can be sunk into.) */
+  const hangs = (x: number, z: number): boolean => {
+    const y = g.heightAt(x, z) - 0.62;
+    for (let a = 0; a < 8; a++) if (g.heightAt(x + 0.8 * Math.cos((a * Math.PI) / 4), z + 0.8 * Math.sin((a * Math.PI) / 4)) < y) return true;
+    return false;
+  };
   /** Ground a solid thing may stand on. */
   const openBig = (x: number, z: number, r: number, roadPad: number): boolean => {
     const k = at(x, z);
     if (F.CLR[k]) return false;
     if (!open(x, z, roadPad + Math.min(r, 1), 1.5 + Math.min(r, 1.5))) return false;
-    return !taken(x, z, r);
+    return !taken(x, z, r) && !(r >= 0.9 && narrow(x, z));
   };
 
   // ---- colours
@@ -414,7 +518,10 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
     const v = R(0.86, 1.12);
     const t: RGB = [tint[0] * v, tint[1] * v, tint[2] * v];
     const yaw = R(0, 6.3);
-    d.put(kind, x, y - F.SL[k]! * 0.2, z, yaw, s, t, s * R(0.8, 1.25), R(-0.1, 0.1));
+    const tall = s * R(0.8, 1.25), lean = R(-0.1, 0.1);
+    // Still seed the rest of the clump beyond the feet of the steer.
+    if (yardCattle.some(([cx, cz]) => (cx - x) ** 2 + (cz - z) ** 2 < 1.55 ** 2)) return true;
+    d.put(kind, x, y - F.SL[k]! * 0.2, z, yaw, s, t, tall, lean);
     count(kind);
     // (a bush claims no ground, but what is set down last should not stand in one)
     const b = bucket(x, z);
@@ -512,6 +619,7 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
   };
   // a giant saguaro stands sentinel where a yard wants one, a young one in its lee: the nearest open ground to each spot
   for (let i = 0; i < SENTINELS.length && !off.includes('trees'); i += 2) {
+    spot(LAYER.sentinel, i);
     for (let t = 0; t < 90; t++) {
       const a = t * 2.4;
       const dd = 0.2 * t;
@@ -537,62 +645,77 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
       break;
     }
   }
+  // Their places are found first and set in the order of a chance each has of its own. (Set from north to
+  // south, each kept the next one off: one more in the north could move every one down the map.)
+  const finds: { x: number; z: number; i: number; j: number; kind: 'cairn' | 'balanced' | 'fall'; turn: number }[] = [];
   for (let gz = 0; gz < (off.includes('rock') ? 0 : ZONE); gz += 9) {
     for (let gx = 0; gx < ZONE; gx += 9) {
+      const i = nth(gx, 9);
+      const j = nth(gz, 9);
+      spot(LAYER.mark, i, j);
       const x = gx + R(0, 9);
       const z = gz + R(0, 9);
+      const u = rng.next();
+      const turn = rng.next();
       const k = at(x, z);
       const zn = F.ZN[k]!;
       if (zn < FLOOR || F.SL[k]! > 0.28) continue;
       const edge = roadEdge(x, z);
-      const u = rng.next();
-      if (edge > 1.3 && edge < 2.8 && u < 0.5 && F.KEEP[k]! > 4 && farFromMarks(x, z, 70) && openBig(x, z, 0.5, 0.6)) {
-        // a trail cairn at the roadside
-        const y = g.heightAt(x, z);
-        const h = R(0.65, 1.05);
-        build(x, z, y, (m) => cairn(m, rng, h, rockCol(k, y)));
-        d.post(x, y, z, h * 0.26, h * 0.8);
-        claim(x, z, h * 0.35);
-        skirt(x, z, h * 0.3, 3, 3);
-        marks.push(x, z);
-        count('cairn');
-      } else if ((zn === TOP || zn === BENCH || zn === HIGH) && edge > 7 && edge < 13.9 && u < 0.35 && F.KEEP[k]! > 12 && F.RIM[k]! > 9 && F.FOOT[k]! > 12 && farFromMarks(x, z, 85) && openBig(x, z, 2, 4)) {
-        // a balanced rock, in sight of the road but not on it
-        const y = g.heightAt(x, z);
-        const h = R(3.4, 5.6);
-        build(x, z, y, (m) => balancedRock(m, rng, h, y));
-        d.post(x, y, z, h * 0.22, h);
-        // and its foot: the two lowest beds stand out to 0.4 h, twice the waist (a body walked into them)
-        d.post(x, y - 0.3, z, h * 0.36, h * 0.27 + 0.3);
-        claim(x, z, h * 0.34);
-        for (let i = 0; i < 5; i++) {
-          const a = R(0, 6.3);
-          const dd = h * R(0.35, 0.8);
-          if (open(x + Math.cos(a) * dd, z + Math.sin(a) * dd, 3, 2)) rockGroup(x + Math.cos(a) * dd, z + Math.sin(a) * dd, R(0.3, 0.8), { style: 'block' });
-        }
-        skirt(x, z, h * 0.3, 6, 5);
-        marks.push(x, z);
-        count('balanced');
-      } else if (F.FOOT[k]! > 5 && F.FOOT[k]! < 11 && F.WALL[k]! - F.H[k]! > 25 && u < 0.3 && edge > 9 && F.KEEP[k]! > 10 && farFromMarks(x, z, 95) && openBig(x, z, 3, 5)) {
-        // a great block come down off the wall, its litter round it
-        rockGroup(x, z, R(2.0, 3.1), { style: 'block', solid: true, sink: 0.25, roadPad: 4 });
-        for (let i = 0; i < 4; i++) {
-          const a = R(0, 6.3);
-          const dd = R(3, 6.5);
-          const cx = x + Math.cos(a) * dd;
-          const cz = z + Math.sin(a) * dd;
-          const cr = R(0.6, 1.3);
-          if (openBig(cx, cz, cr, 4)) rockGroup(cx, cz, cr, { style: 'block', solid: true, roadPad: 4 });
-        }
-        marks.push(x, z);
-        count('fall');
+      if (edge > 1.3 && edge < 2.8 && u < 0.5 && F.KEEP[k]! > 4) finds.push({ x, z, i, j, kind: 'cairn', turn });
+      else if ((zn === TOP || zn === BENCH || zn === HIGH) && edge > 7 && edge < 13.9 && u < 0.35 && F.KEEP[k]! > 12 && F.RIM[k]! > 9 && F.FOOT[k]! > 12) finds.push({ x, z, i, j, kind: 'balanced', turn });
+      else if (F.FOOT[k]! > 5 && F.FOOT[k]! < 11 && F.WALL[k]! - F.H[k]! > 25 && u < 0.3 && edge > 9 && F.KEEP[k]! > 10) finds.push({ x, z, i, j, kind: 'fall', turn });
+    }
+  }
+  finds.sort((a, b) => a.turn - b.turn);
+  for (const { x, z, i, j, kind } of finds) {
+    spot(LAYER.markSet, i, j);
+    if (kind === 'cairn') {
+      // a trail cairn at the roadside
+      if (!farFromMarks(x, z, 70) || !openBig(x, z, 0.5, 0.6)) continue;
+      const k = at(x, z);
+      const y = g.heightAt(x, z);
+      const h = R(0.65, 1.05);
+      build(x, z, y, (m) => cairn(m, rng, h, rockCol(k, y)));
+      d.post(x, y, z, h * 0.26, h * 0.8);
+      claim(x, z, h * 0.35);
+      skirt(x, z, h * 0.3, 3, 3);
+    } else if (kind === 'balanced') {
+      // a balanced rock, in sight of the road but not on it
+      if (!farFromMarks(x, z, 85) || !openBig(x, z, 2, 4)) continue;
+      const y = g.heightAt(x, z);
+      const h = R(3.4, 5.6);
+      build(x, z, y, (m) => balancedRock(m, rng, h, y));
+      d.post(x, y, z, h * 0.22, h);
+      // and its foot: the two lowest beds stand out to 0.4 h, twice the waist (a body walked into them)
+      d.post(x, y - 0.3, z, h * 0.36, h * 0.27 + 0.3);
+      claim(x, z, h * 0.34);
+      for (let n = 0; n < 5; n++) {
+        const a = R(0, 6.3);
+        const dd = h * R(0.35, 0.8);
+        if (open(x + Math.cos(a) * dd, z + Math.sin(a) * dd, 3, 2)) rockGroup(x + Math.cos(a) * dd, z + Math.sin(a) * dd, R(0.3, 0.8), { style: 'block' });
+      }
+      skirt(x, z, h * 0.3, 6, 5);
+    } else {
+      // a great block come down off the wall, its litter round it
+      if (!farFromMarks(x, z, 95) || !openBig(x, z, 3, 5)) continue;
+      rockGroup(x, z, R(2.0, 3.1), { style: 'block', solid: true, sink: 0.25, roadPad: 4 });
+      for (let n = 0; n < 4; n++) {
+        const a = R(0, 6.3);
+        const dd = R(3, 6.5);
+        const cx = x + Math.cos(a) * dd;
+        const cz = z + Math.sin(a) * dd;
+        const cr = R(0.6, 1.3);
+        if (openBig(cx, cz, cr, 4)) rockGroup(cx, cz, cr, { style: 'block', solid: true, roadPad: 4 });
       }
     }
+    marks.push(x, z);
+    count(kind);
   }
 
   // ================================================================ trees and cactus
   const TREE_STEP = 4;
   const trees = (name: string, x: number, z: number, y: number, s: number, trunkR: number, trunkH: number, crown: number): void => {
+    if (hangs(x, z)) return;
     const v = R(0.9, 1.1);
     // (drawn in the same order as ever: the turn is the first draw after v)
     const yaw = R(0, 6.3);
@@ -610,6 +733,7 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
   };
   for (let gz = -M; gz < (off.includes('trees') ? -M : ZONE + M); gz += TREE_STEP) {
     for (let gx = -M; gx < ZONE + M; gx += TREE_STEP) {
+      spot(LAYER.tree, nth(gx, TREE_STEP), nth(gz, TREE_STEP));
       const x = gx + R(0, TREE_STEP);
       const z = gz + R(0, TREE_STEP);
       const u = rng.next() / (TREE_STEP * TREE_STEP); // compare against densities per square metre
@@ -735,7 +859,7 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
           count('stump');
         }
       } else if (u < (acc += sag)) {
-        if (sl > 0.4 || !openBig(x, z, 1.1, 3.5)) continue;
+        if (sl > 0.4 || !openBig(x, z, 1.1, 3.5) || hangs(x, z)) continue;
         const yy = g.heightAt(x, z);
         const h = rng.chance(0.07) ? R(7, 8.6) : R(0, 1) < 0.3 ? R(1.6, 3.2) : R(3.6, 6.4);
         build(x, z, yy, (m) => plant(m, () => saguaro(m, rng, h)));
@@ -746,7 +870,7 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
           const a = R(0, 6.3);
           const cx = x + Math.cos(a) * R(1.8, 3.5);
           const cz = z + Math.sin(a) * R(1.8, 3.5);
-          if (openBig(cx, cz, 0.6, 3.5)) {
+          if (openBig(cx, cz, 0.6, 3.5) && !hangs(cx, cz)) {
             const ch = R(1.2, 2.6);
             const cy = g.heightAt(cx, cz);
             build(cx, cz, cy, (m) => plant(m, () => saguaro(m, rng, ch, 0)));
@@ -799,6 +923,7 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
   const ROCK_STEP = 3;
   for (let gz = -M; gz < (off.includes('rock') ? -M : ZONE + M); gz += ROCK_STEP) {
     for (let gx = -M; gx < ZONE + M; gx += ROCK_STEP) {
+      spot(LAYER.rock, nth(gx, ROCK_STEP), nth(gz, ROCK_STEP));
       const x = gx + R(0, ROCK_STEP);
       const z = gz + R(0, ROCK_STEP);
       const u = rng.next() / (ROCK_STEP * ROCK_STEP);
@@ -824,6 +949,7 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
   const TALUS_STEP = 1.7;
   for (let gz = -M; gz < (off.includes('rock') ? -M : ZONE + M); gz += TALUS_STEP) {
     for (let gx = -M; gx < ZONE + M; gx += TALUS_STEP) {
+      spot(LAYER.talus, nth(gx, TALUS_STEP), nth(gz, TALUS_STEP));
       const x = gx + R(0, TALUS_STEP);
       const z = gz + R(0, TALUS_STEP);
       const u = rng.next();
@@ -852,6 +978,7 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
   const SCRUB_STEP = 1.6;
   for (let gz = -M; gz < (off.includes('scrub') ? -M : ZONE + M); gz += SCRUB_STEP) {
     for (let gx = -M; gx < ZONE + M; gx += SCRUB_STEP) {
+      spot(LAYER.scrub, nth(gx, SCRUB_STEP), nth(gz, SCRUB_STEP));
       const x = gx + R(0, SCRUB_STEP);
       const z = gz + R(0, SCRUB_STEP);
       const u = rng.next() / (SCRUB_STEP * SCRUB_STEP);
@@ -919,6 +1046,7 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
   const GM = 14;
   for (let gz = -GM; gz < (off.includes('ground') ? -GM : ZONE + GM); gz += G_STEP) {
     for (let gx = -GM; gx < ZONE + GM; gx += G_STEP) {
+      spot(LAYER.ground, nth(gx, G_STEP), nth(gz, G_STEP));
       const x = gx + R(0, G_STEP);
       const z = gz + R(0, G_STEP);
       const u = rng.next() / (G_STEP * G_STEP);
@@ -1023,7 +1151,8 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
   }
 
   // ---- bones: a steer's skull here and there on the dry ground
-  for (let i = 0; i < 260 && (TALLY.skull ?? 0) < 70; i++) {
+  for (let i = 0; i < 260; i++) {
+    spot(LAYER.bone, i);
     const x = R(0, ZONE);
     const z = R(0, ZONE);
     const k = at(x, z);
@@ -1070,6 +1199,7 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
       const zn = F.ZN[k]!;
       const wet = zn === WATER;
       if (wet ? !shoal(i, j) : zn === CLIFF || F.WET[k]! > 5 || F.H[k]! - RIVER_Y > 4) continue;
+      spot(LAYER.bar, nth(gx, BAR_STEP), nth(gz, BAR_STEP));
       const x = gx + R(0, BAR_STEP);
       const z = gz + R(0, BAR_STEP);
       const u = rng.next();
@@ -1093,6 +1223,7 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
   }
   for (let gz = 0; gz < (sib ? ZONE : 0); gz += 3) {
     for (let gx = 0; gx < ZONE; gx += 3) {
+      spot(LAYER.wood, nth(gx, 3), nth(gz, 3));
       const x = gx + R(0, 3);
       const z = gz + R(0, 3);
       const u = rng.next();
@@ -1132,6 +1263,7 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
   const BANK_STEP = 1.3;
   for (let gz = -M; gz < (sib ? ZONE + M : -M); gz += BANK_STEP) {
     for (let gx = -M; gx < ZONE + M; gx += BANK_STEP) {
+      spot(LAYER.bank, nth(gx, BANK_STEP), nth(gz, BANK_STEP));
       const x = gx + R(0, BANK_STEP);
       const z = gz + R(0, BANK_STEP);
       const u = rng.next();
@@ -1161,6 +1293,7 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
       const big = 0.12 * (1 - t) * (1 - t);
       const r = p < big ? R(0.8, 1.5) : p < big + 0.36 ? R(0.38, 0.8) : R(0.16, 0.38);
       if (taken(x, z, r * 0.5)) continue;
+      if (r >= 0.95 && (F.CLR[foot] || narrow((foot % N) * STEP - M, Math.floor(foot / N) * STEP - M))) continue;
       // under the bed it fell from, dusted more the smaller it has broken
       const col = fallen(shade(mixCol(bedColour(y + R(0, 1) ** 1.6 * Math.min(tall, 90)), F.ZN[foot]! === FLOOR ? DUST_FLOOR : ROCK_TAN, R(0.35, 0.6) + (r < 0.4 ? 0.12 : 0)), R(0.88, 1.08)));
       build(
@@ -1182,6 +1315,7 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
   // ---- cattle: the Lazy K's longhorns, at the feed in the pen and loose on the range beside the yard.
   const cattle: Stock[] = [];
   const steer = (x: number, z: number, yaw: number, pose: 'graze' | 'stand' | 'lie'): void => {
+    spot(LAYER.steer, cattle.length);
     const y = g.heightAt(x, z);
     const old = cattle.length === 1 || (cattle.length > 2 && rng.chance(0.09));
     const hide = rng.pick([0xa65b34, 0x88482b, 0xa95129, 0x914529, 0x743823]);
@@ -1194,6 +1328,12 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
     steer(431.6, 233.2, Math.PI * 0.96, 'graze');
     steer(435.8, 233.5, -1.9, 'stand');
     steer(429.82, 234.2, 2.94, 'lie');
+    // Authored coats by the hitching rail and in the first shaded stall.
+    const yard: Stock[] = [];
+    for (const [x, z, yaw, scale, hide, pattern] of yardCattle) {
+      yard.push({ x, y: g.heightAt(x, z), z, yaw, scale, pose: 'stand', old: false, hide, pattern });
+      claim(x, z, 1.55);
+    }
     // bunches on open ground: x, z, head count, how far they have spread
     for (const [bx, bz, n, spread] of [
       [425, 254, 5, 7],
@@ -1201,9 +1341,11 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
       [491, 262, 5, 10],
     ] as const) {
       // a bunch grazes one way, more or less
+      spot(LAYER.bunch, bx, bz);
       const face = R(0, 6.3);
       let got = 0;
       for (let t = 0; t < 140 && got < n; t++) {
+        spot(LAYER.bunch, bx * 1000 + t, bz);
         const a = R(0, 6.3);
         const dd = spread * Math.sqrt(R(0.02, 1));
         const x = bx + Math.cos(a) * dd;
@@ -1215,6 +1357,8 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
         got++;
       }
     }
+    cattle.push(...yard);
+    count('steer', yard.length);
   }
 
   dressHerd(d, cattle);

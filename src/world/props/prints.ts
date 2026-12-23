@@ -12,6 +12,7 @@ import type { SignStyle } from '../dress';
 import { SIGN_H, SIGN_ROOM, letterSign } from '../signs';
 import { lineWidth, set, type Face } from './letters';
 import { PRINTS, type Painter } from './bills';
+import { JOBS } from './jobs';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -231,6 +232,10 @@ export class PrintPage {
   get count(): number {
     return this.of.length;
   }
+  /** Does anything hung in the world start with this name? */
+  has(prefix: string): boolean {
+    return [...this.cells.keys()].some((k) => k.startsWith('print:' + prefix));
+  }
 
   private cell(key: string, w: number, h: number, paint: Cell['paint']): Cell {
     let c = this.cells.get(key);
@@ -278,7 +283,7 @@ export class PrintPage {
 
   /** A print by name (bills.ts), `w` wide, facing +z in the frame `m`; `owner` is the thing it is on. */
   print(m: THREE.Matrix4, name: string, w: number, tone = 0.8, owner = -1, h?: number): void {
-    const p: Painter | undefined = PRINTS[name];
+    const p: Painter | undefined = PRINTS[name] ?? JOBS[name];
     if (!p) throw new Error(`no print called ${name}`);
     const hh = h ?? w / p.shape;
     const k = this.dense.paper * (p.fine ?? 1);
@@ -310,7 +315,8 @@ export class PrintPage {
   }
 
   build(): THREE.Mesh | null {
-    if (!this.of.length) return null;
+    // (no document, as in a test: nothing to paint the letters on, and things stand unlettered)
+    if (!this.of.length || typeof document === 'undefined') return null;
     const area = [...this.cells.values()].reduce((s, c) => s + (c.w + 3) * (c.h + 3), 0);
     const W = area > 2.4e6 ? 2048 : 1024;
     let H = this.lay(W);
@@ -364,7 +370,7 @@ export class PrintPage {
     g.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
     g.setAttribute('color', new THREE.BufferAttribute(col, 4));
     this.idx = new THREE.BufferAttribute(new Uint32Array(n * 6), 1);
-    this.idx.setUsage(THREE.DynamicDrawUsage);
+    this.idx.setUsage(THREE.StreamDrawUsage);
     g.setIndex(this.idx);
     // (a board goes from in front of the lens: what is painted on it goes with it)
     const mat = makeLit({ map: tex, side: THREE.DoubleSide, lens: true });

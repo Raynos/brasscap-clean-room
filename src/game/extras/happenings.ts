@@ -21,7 +21,7 @@ import { sackModel, seamModel, steerModel, wreckModel } from './art';
 import { Batch, beamGeometry, beamMaterial } from './batch';
 import { extrasMaterial, groundAt, onPlayerShot, payReward, requestSave, type ShotRay } from './common';
 import type { ExtrasHud } from './hud';
-import { alongRoute, clampLevel, eligibleHappenings, formatClock, mathRandom, pickSite, rayHitSphere, SAME_LEVEL, routeLength, weightedPick } from './logic';
+import { alongRoute, clampLevel, eligibleHappenings, formatClock, mathRandom, pickSite, rayHitSphere, SAME_LEVEL, routeLength, weightedPick, PassedBy } from './logic';
 
 /** Flag set when a quest-asked happening has been seen through once. */
 export const happeningDoneFlag = (id: string) => `hap_done:${id}`;
@@ -70,6 +70,8 @@ interface Run {
   d: number;
   pause: number;
   sacks: { x: number; y: number; z: number; i: number; got: boolean }[];
+  /** Has the drifter passed it by? */
+  passed?: PassedBy;
 }
 
 const _v = new THREE.Vector3();
@@ -89,6 +91,10 @@ export class Happenings {
   readonly wanted = new Set<string>();
   /** Set by the facade: true while an activity is running. */
   busy: () => boolean = () => false;
+  /** Set by the facade: somebody is talking to the drifter. */
+  talking: () => boolean = () => false;
+  /** Set by the facade: the drifter is being carried (the train, a lift, a cart). */
+  carried: () => boolean = () => false;
 
   private readonly readyAt = new Map<string, number>();
   private readonly forceAt = new Map<string, number>();
@@ -173,6 +179,17 @@ export class Happenings {
     if (this.run) this.end(success, success ? '' : 'Called off');
   }
 
+  /** What is on, and where it is now: whoever leads it, else the nearest of them, else where it was staged. */
+  where(): { name: string; x: number; z: number } | null {
+    const run = this.run;
+    if (!run) return null;
+    const p = this.g.player.pos;
+    const far = (m: Mob) => m.wpos.distanceToSquared(p);
+    const live = run.mobs.filter((m) => !m.dead && !m.gone).sort((a, b) => far(a) - far(b));
+    const at = (run.leader && !run.leader.dead ? run.leader : live[0])?.wpos ?? run.sacks.find((s) => !s.got) ?? run.site;
+    return { name: run.def.name, x: at.x, z: at.z };
+  }
+
   // ================================================================ scheduling
 
   private refreshWanted(): void {
@@ -190,7 +207,7 @@ export class Happenings {
 
   private schedule(): void {
     const g = this.g;
-    if (this.run || g.state.dead || this.busy()) return;
+    if (this.run || g.state.dead || this.busy() || this.talking()) return;
     const region = g.rpg.region;
     if (!region) return;
     // quest 1 has the stage to itself, and a minute's quiet after it
@@ -204,6 +221,11 @@ export class Happenings {
       if (!def.regions.includes(region) || (this.forceAt.get(id) ?? 0) > this.time) continue;
       if (this.begin(def, true)) return;
       this.forceAt.set(id, this.time + 20);
+    }
+    // nor does chance walk in on the story
+    if (this.carried() || g.rpg.quests.mainHolds(g.player.pos)) {
+      this.nextAuto = Math.max(this.nextAuto, this.time + 20);
+      return;
     }
     if (this.time < this.nextAuto || mathRandom.next() > 0.35) return;
     const list = eligibleHappenings(HAPPENINGS, { region, level: g.state.level, now: this.time, readyAt: this.readyAt });
@@ -279,7 +301,7 @@ export class Happenings {
     return (x, z) => this.g.mobs.campNear(x, z);
   }
 
-  private end(success: boolean, why = ''): void {
+  private end(success: boolean, why = '', quiet = false): void {
     const run = this.run;
     if (!run) return;
     const g = this.g;
@@ -309,7 +331,7 @@ export class Happenings {
       g.sound.cue('quest_progress');
     } else {
       if (this.wanted.has(def.id)) this.forceAt.set(def.id, this.time + 20);
-      bus.emit('toast', { text: `${def.name}: ${why || 'it got away from you'}`, kind: 'warn' });
+      if (!quiet) bus.emit('toast', { text: `${def.name}: ${why || 'it got away from you'}`, kind: 'warn' });
     }
     bus.emit('happening:ended', { id: def.id, success });
     requestSave(g);
@@ -629,6 +651,15 @@ export class Happenings {
     run.left -= dt;
     if (run.left <= 0) return this.end(false, 'out of time');
     if (Math.hypot(run.site.x - p.x, run.site.z - p.z) > LEAVE && run.def.kind !== 'storm') return this.end(false, 'you left it behind');
+    // (a storm is everywhere)
+    if (run.def.kind !== 'storm') {
+      const at = this.where()!;
+      const d = Math.hypot(at.x - p.x, at.z - p.z);
+      const been = (run.passed ??= new PassedBy()).step(d, d < 30 || run.mobs.some((m) => m.aggro && !m.dead), dt);
+      this.hud.fold(been !== 'open');
+      // (one a quest asked for stays until its clock runs out)
+      if (been === 'over' && !run.forced) return this.end(false, '', true);
+    }
     this.hud.setLine(this.line(run));
     this.hud.setValue(formatClock(run.left));
     this.hud.setUrgent(run.left < 15);

@@ -95,7 +95,18 @@ the directional light hidden, then the control. With clothes hidden peak
 white fell from 255 to 171. Bisecting the index range until just one
 triangle remained isolated vertices 3945, 3942 and 3946 on the back of
 the courier's leather strap at middle distance. Damage flash was zero.
-People has the findings. The precise shader cause is still open.
+[Repeat after the seventh merge](strap-replay.jpg) compares the sixth
+and seventh builds, top to bottom. Each row shows frame 96 live, the
+same pose paused, then the brightest sample in the 520-frame sweep.
+The earlier flash moved from frame 332 to 78 between two runs. Both
+peaked at 255. With the clothing guard and lighting changes, the peak
+was 137 and frame 96 measured 126 in motion and paused. The measure is
+the highest minimum of the three colour channels in the back crop.
+[Rear strip after the fix](ride-rear-recheck.jpg) repeats the original
+walk, trot and gallop with the simulated game camera.
+
+With Vite on port 5312, run `nice -n 15 node tools/media/mare-strap.mjs`.
+An optional JPEG path saves the three samples. A peak above 225 fails.
 
 ## At rest
 

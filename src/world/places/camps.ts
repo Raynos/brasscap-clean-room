@@ -3,6 +3,7 @@
 // Everything down in the Sorrow that is not the railroad or the Halt. Each
 // prop stands on the baked ground at its own spot; positions are surveyed
 // against the height map and the game's spawn / chest / post tables.
+import { bankRun, hewn, scree, towerRoll, woodpile } from './stockade';
 import { beam, mbox, tbox, trod } from '../props/joinery';
 import type { MeshBuilder } from '../../chars/build';
 import { shade, type Col } from '../../chars/build';
@@ -11,7 +12,7 @@ import type { Dresser } from '../dress';
 import { semaphore } from '../rail-fixtures';
 import { RIVER_Y } from '../layout';
 import type { KeepOut } from '../scatter';
-import { WOOD, barrel, campfire, cartWheel, crate, lanternBody, trough } from '../props/town';
+import { WOOD, barrel, campfire, cartWheel, crate, lanternBody, made, trough } from '../props/town';
 import { stoneChimney } from './homestead';
 import { shed } from './ranches';
 
@@ -347,7 +348,13 @@ function saddleRail(m: MeshBuilder, len: number, saddles: Col[][]): void {
     lash(m, x, y - 0.02, 0, 0.09, 0.1);
   }
   m.rod([-len / 2, y, 0], [len / 2, y, 0], 0.075, 0.07, 6, TIMBER_LT, 0);
-  saddles.forEach((st, i) => saddle(m, -len / 2 + ((i + 0.5) * len) / saddles.length + (i % 2 ? 0.05 : -0.04), y + 0.08, 0, i % 2 ? 0.06 : -0.05, st));
+  saddles.forEach((st, i) => {
+    const x = -len / 2 + ((i + 0.5) * len) / saddles.length + (i % 2 ? 0.05 : -0.04);
+    const yaw = i % 2 ? 0.06 : -0.05;
+    // (art/livery: its horn is at +z and its origin is the rail's middle; a dark outfit's is a darker one)
+    const dark = st[0]! === SOOT;
+    if (!made(m, 'saddle', x, y, 0, yaw + Math.PI / 2, [1, 1, 1], dark ? [0.6, 0.55, 0.55] : undefined)) saddle(m, x, y + 0.08, 0, yaw, st);
+  });
   // a bridle hung off the end
   rope(m, [[len / 2 - 0.08, y, 0.02], [len / 2 - 0.02, y - 0.5, 0.06], [len / 2 - 0.14, y - 0.52, 0.05], [len / 2 - 0.1, y, -0.02]], 0.014, LEATHER);
 }
@@ -407,6 +414,7 @@ function sack(m: MeshBuilder, x: number, z: number, y = 0, col: Col = 0xb8a57c, 
 }
 
 function hayBale(m: MeshBuilder, x: number, z: number, y: number, yaw: number): void {
+  if (made(m, 'hay_bale', x, y, z, yaw)) return;
   m.push().translate(x, y, z).rotate(0, yaw, 0);
   m.box(0, 0.26, 0, 1.0, 0.5, 0.55, STRAW, 0);
   m.box(0, 0.53, 0, 0.9, 0.06, 0.48, shade(STRAW, 1.12), 0);
@@ -692,15 +700,21 @@ function tower(d: Dresser, x: number, z: number, yaw: number, s: TowerSpec): voi
         m.grid(rows.slice(0, s.flag.length), false, true);
       }
       if (s.hand !== undefined) {
-        // rags off the front edge of the floor, the mark on the middle one
-        for (let i = 0; i < 3; i++) {
-          const px = -e + 0.4 + i * 0.85 - 0.5;
-          const len = 1.3 + rng.next() * 0.9;
-          const c = i === 1 ? 0x2a2422 : shade(s.hand, 0.8 + rng.next() * 0.3);
-          const wv = 0.28;
-          m.poly([[px - wv, H - 0.02, e + 0.07], [px + wv, H - 0.02, e + 0.07], [px + wv * 0.8, H - len, e + 0.14], [px, H - len - 0.25, e + 0.16], [px - wv * 0.9, H - len + 0.1, e + 0.12]], c, 0, 0, true);
-          if (i === 1) handMark(m, (hx, hy) => [px + hx, H - len * 0.5 + hy, e + 0.14 + 0.02], 0.62, s.hand);
+        // The Narrows tower presents its west side to the path. The
+        // other two look down their ladders. Leave the climb clear.
+        m.push().translate(0, H, 0).rotate(0, s.seed === 21 ? -Math.PI / 2 : 0, 0);
+        towerRoll(m, e);
+        const px = s.seed === 21 ? 0.65 : -0.52;
+        const edge = e + 0.066;
+        m.push().translate(px, 0, edge);
+        m.poly([[-0.35, 0.08, 0], [0.35, 0.08, 0], [0.34, -1.48, 0.084],
+          [0.12, -1.22, 0.074], [-0.08, -1.59, 0.09], [-0.31, -1.28, 0.078]], 0x9e241f, 0, 0, true);
+        for (const sx of [-1, 1]) {
+          m.rod([sx * 0.29, 0.09, -0.22], [sx * 0.29, 0.08, 0.021], 0.023, 0.023, 4, ROPE);
+          m.poly([[sx * 0.34, 0.08, 0.014], [sx * 0.27, -1.17, 0.089], [sx * 0.23, 0.08, 0.016]], 0x701d21, 0, 0, true);
         }
+        handMark(m, (hx, hy) => [hx, hy - 0.51, 0.052 - hy * 0.054], 0.52, 0x2b1921);
+        m.pop().pop();
       }
     },
     gy,
@@ -753,7 +767,7 @@ function ropeCorral(d: Dresser, cx: number, cz: number, r: number, n: number, ga
       const b = pts[i + 1]!;
       const mx = cx + (p[0] + b[0]) / 2;
       const mz = cz + (p[2] + b[2]) / 2;
-      d.solid(mx, mz, toward(p[0], p[2], b[0], b[2]), gy + (p[1] + b[1]) / 2, 0, 0.65, 0, 0.05, 0.65, Math.hypot(b[0] - p[0], b[2] - p[2]) / 2);
+      d.rails(mx, mz, toward(p[0], p[2], b[0], b[2]), gy + (p[1] + b[1]) / 2, 0, 0.65, 0, 0.05, 0.65, Math.hypot(b[0] - p[0], b[2] - p[2]) / 2, []); // (rope stops no bullet)
     }
   });
 }
@@ -1090,21 +1104,11 @@ const TIN: Col = 0xa9aeb2;
 const PATCHES: Col[] = [0x6a2a22, 0x6a5a3a, 0x24262c, 0x7a6a52];
 const BONE: Col = 0xd8ccb0;
 
-/** A palisade log: warm brown bark (a cold grey wall with chalk-white points read as plastic) and an axe-cut point in raw wood. */
-const PALE_BARK: Col = 0x3d241b;
-const PALE_CUT: Col = 0x815b41;
-
-/** Instanced pieces: palisade logs and the sharpened stakes in front of them. */
-function registerCampKinds(d: Dresser): void {
-  d.kind('cc_pale', (m) => {
-    m.cyl(0, -0.7, 3.0, 0, 0.21, 0.17, 6, PALE_BARK, 0);
-    m.cyl(0, 3.0, 3.6, 0, 0.17, 0.02, 6, PALE_CUT, 0);
-    m.cyl(0, 2.2, 2.34, 0, 0.19, 0.185, 6, shade(BARK, 0.6), 0);
-  });
-  d.kind('cc_stake', (m) => {
+export function registerCampKinds(d: Dresser): void {
+  d.kind('cc_pale', m => hewn(m));
+  d.kind('cc_stake', m => {
     m.push().rotate(0.95, 0, 0);
-    m.cyl(0, -0.5, 1.5, 0, 0.075, 0.06, 5, shade(BARK, 1.15), 0);
-    m.cyl(0, 1.5, 1.95, 0, 0.06, 0.01, 5, CUT, 0);
+    hewn(m, true);
     m.pop();
   });
 }
@@ -1413,6 +1417,7 @@ function palisadeArc(d: Dresser, cx: number, cz: number, r: number, a0: number, 
       run = [];
       return;
     }
+    bankRun(d, run, seed);
     // solid in chords of about two metres, with two lashing rails on the inside
     const per = 5;
     for (let i = 0; i < run.length - 1; i += per) {
@@ -1629,6 +1634,8 @@ function buildNarrows(d: Dresser, keep: KeepOut[]): void {
   const R = 13.5;
   const N = -Math.PI / 2;
   palisadeArc(d, CX, CZ, R, N - 1.95, N + 1.95, [N], 11);
+  scree(d, 413, 175.35, -0.32, 11);
+  woodpile(d, 377.78, 192.99, -1.79);
   campGate(d, CX, CZ, R, N);
   tinFire(d, CX, CZ, 1, 'tin_camp_east');
   // the tower inside the wall, west of the gate, its ladder toward the fire
@@ -1684,6 +1691,8 @@ function buildWidowsBend(d: Dresser, keep: KeepOut[]): void {
   const R = 12.6;
   const GATE = -0.72; // north-east, toward the Needle and the footbridge
   palisadeArc(d, CX, CZ, R, -2.75, 0.3, [GATE], 12);
+  scree(d, 279.5, 253, -1.14, 12);
+  woodpile(d, 260.48, 256.86, -2.85);
   campGate(d, CX, CZ, R, GATE);
   // The torn standard is visible from the cook fire as well as the approach.
   d.place(271, 261, 2.5, m => d.retire.record('tin_camp_basin', m, () => banner(m, 6.2, SOOT, BLOOD, 18)));
@@ -1735,6 +1744,8 @@ function buildGateRock(d: Dresser, keep: KeepOut[]): void {
   const R = 13;
   const GATE = -0.61; // toward Gate Rock and the ford road
   palisadeArc(d, CX, CZ, R, -3.6, 0.25, [GATE], 13);
+  scree(d, 130.4, 390.9, -2.91, 13);
+  woodpile(d, 126.9, 364.45, -3.06);
   campGate(d, CX, CZ, R, GATE);
   tinFire(d, CX, CZ, 3, 'tin_camp_west');
   tower(d, 134.4, 386.2, toward(134.4, 386.2, CX, CZ), { H: 6.4, base: 3.0, top: 2.1, wood: 0x3f2e24, roof: 'plank', roofCol: 0x4a403a, lamp: true, hand: BLOOD, seed: 23 });
@@ -1978,7 +1989,7 @@ function footbridge(d: Dresser, keep: KeepOut[], ax: number, az: number, bx: num
   const rl = (tB - tA) / nr;
   for (let i = 0; i < nr; i++) {
     const t = tA + (i + 0.5) * rl;
-    for (const sx of [-1, 1]) d.solid(ax, az, yaw, y0, sx * (hw + 0.14), deckY(t) + 0.55, t, 0.05, 0.75, rl / 2);
+    for (const sx of [-1, 1]) d.rails(ax, az, yaw, y0, sx * (hw + 0.14), deckY(t) + 0.55, t, 0.05, 0.75, rl / 2, []);
   }
   keep.push({ x: w0[0], z: w0[1], r: 3 }, { x: w1[0], z: w1[1], r: 3 });
 }
@@ -2903,12 +2914,12 @@ function buildFloor(d: Dresser, keep: KeepOut[]): void {
   tinPicket(d, keep, 24, 434, 50, 425, 56);
 }
 
+export const tinCamps = [buildNarrows, buildWidowsBend, buildGateRock] as const;
+
 export function buildCanyonCamps(d: Dresser, keep: KeepOut[]): void {
   registerCampKinds(d);
   buildRosa(d, keep);
-  buildNarrows(d, keep);
-  buildWidowsBend(d, keep);
-  buildGateRock(d, keep);
+  for (const camp of tinCamps) camp(d, keep);
   buildFloor(d, keep);
   // Widow's Needle to Rosa's terrace, and the ford under Gate Rock
   footbridge(d, keep, 298.8, 268.3, 323.2, 295.0, { e0: 1.8, e1: 1.0, lamps: [true, false], seed: 1 });

@@ -1,0 +1,256 @@
+diff --git a/src/story/heard.ts b/src/story/heard.ts
+index 024e918..a45c93f 100644
+--- a/src/story/heard.ts
++++ b/src/story/heard.ts
+@@ -20,8 +20,6 @@ export const HEARD: readonly Heard[] = [
+   { on: 'script:home:1', say: ['2.25'], wait: 0 },
+   { on: 'script:home:2', say: ['2.26'], wait: 0 },
+   { on: 'script:home:3', say: ['2.27'], wait: 0 },
+-  // the Deacon, counting his flock up in the tower
+-  { on: 'mq05.5', say: ['5.20'], wait: 0.6 },
+   // Jubal, after you
+   { on: 'mq06.5', say: ['6.22'], wait: 2 },
+   // Rosa, from beside her posts, and as you come up over the bluff
+diff --git a/src/story/page.ts b/src/story/page.ts
+index 057690c..015df6e 100644
+--- a/src/story/page.ts
++++ b/src/story/page.ts
+@@ -169,6 +169,20 @@ export class StoryPage {
+     setTimeout(() => el.remove(), secs * 1000);
+   }
+ 
++  /** Whose fight this is: a name under the picture, until the scene is over. */
++  card(name: string): void {
++    this.uncard();
++    const el = (this.carded = document.createElement('div'));
++    el.className = 'name';
++    el.textContent = name;
++    this.root.append(el);
++  }
++  uncard(): void {
++    this.carded?.remove();
++    this.carded = null;
++  }
++  private carded: HTMLElement | null = null;
++
+   /** Fade to black (1) or out of it (0) over `secs`. */
+   black(to: number, secs = 0.4): void {
+     this.blackTo = to;
+diff --git a/src/story/scenes.ts b/src/story/scenes.ts
+index dfbd1a7..1b64b69 100644
+--- a/src/story/scenes.ts
++++ b/src/story/scenes.ts
+@@ -122,6 +122,19 @@ export const SCENES: readonly SceneDef[] = [
+     lines: [...dollar, ...named, ...deal],
+     events: [{ t: SHOT, do: 'amos_shot' }],
+   },
++  // 5. The Deacon (sets/deacon.ts), counting; a blow ends it
++  {
++    id: 'deacon',
++    length: 6,
++    yields: true,
++    shots: [
++      { t: 0, frame: ['rope'], laid: { in: 'nave', from: [-0.68, 1.22, 0.94], look: [0.02, 0.98, 0.3], to: [-0.64, 1.36, 0.92], lookTo: [0.02, 1.36, 0.3], sway: 0.002 }, fov: 26, focus: 'rope', open: 0.5, tall: { fov: 38 } },
++      { t: 2.5, frame: ['deacon+1.6'], laid: { in: 'nave', from: [0.44, 1.6, 0.98], look: [0, 1.6, 0.05], to: [0.42, 1.6, 0.93], sway: 0.003 }, fov: 26, focus: 'deacon+1.6', open: 0.5, tall: { fov: 32 } },
++      { t: 4.5, frame: ['you+1.2'], laid: { in: 'nave', from: [-0.95, 1.72, -0.33], look: [5.77, 1.0, 5.54], to: [-0.9, 1.72, -0.29], sway: 0.003 }, fov: 30, tall: { fov: 40 } },
++    ],
++    lines: [{ t: 2.64, id: '5.20' }],
++    events: [{ t: 4.7, do: 'name:The Deacon' }],
++  },
+   // 5. The page
+   {
+     id: 'ledger',
+@@ -131,6 +144,19 @@ export const SCENES: readonly SceneDef[] = [
+     ],
+     events: [{ t: 0, do: 'hush' }, { t: 2.5, do: 'page' }, { t: 12.6, do: 'page_off' }],
+   },
++  // 8. Boiler Bess at her fire (sets/bess.ts); a blow ends it
++  {
++    id: 'bess',
++    length: 5,
++    yields: true,
++    shots: [
++      { t: 0, frame: ['fire'], laid: { in: 'cab', from: [-1.26, 2.78, -1.8], look: [-0.36, 2.62, -1.3], to: [-1.08, 2.74, -1.68], sway: 0.004 }, fov: 40, focus: 'fire', open: 0.4, tall: { fov: 58 } },
++      { t: 2, frame: ['bess+1.2'], laid: { in: 'cab', from: [0.12, 2.02, -1.3], look: [-0.12, 2.0, -3.0], to: [0.1, 2.3, -1.28], lookTo: [-0.12, 2.86, -3.0], sway: 0.004 }, fov: 48, tall: { fov: 66 } },
++      { t: 4, frame: ['bess+1.7'], laid: { in: 'cab', from: [0.2, 3.02, -2.12], look: [-0.06, 3.1, -3.0], to: [0.19, 3.03, -2.16], sway: 0.004 }, fov: 34, focus: 'bess+1.8', open: 0.5, tall: { fov: 44 } },
++    ],
++    lines: [{ t: 4, id: '8.10' }],
++    events: [{ t: 4.15, do: 'name:Boiler Bess' }],
++  },
+   // 8. The empty chain, and the cord
+   {
+     id: 'cord',
+@@ -142,6 +168,19 @@ export const SCENES: readonly SceneDef[] = [
+     ],
+     events: [{ t: 3.6, do: 'whistle' }],
+   },
++  // 9. Ma Hobb at home (sets/hobb.ts); a blow ends it
++  {
++    id: 'hobb',
++    length: 6,
++    yields: true,
++    shots: [
++      { t: 0, frame: ['hobb+1.1'], laid: { in: 'chair', from: [0.5, 1.05, 1.75], look: [-0.06, 1.0, 0.1], to: [0.3, 1.0, 1.35], sway: 0.004 }, fov: 32, focus: 'face', open: 0.5, tall: { fov: 48 } },
++      { t: 2.5, frame: ['spark'], laid: { in: 'wharf', from: [93.1, 0.9, 326.9], look: [94.3, 0.5, 333], to: [92.7, 2.7, 326.5], lookTo: [94.6, 0.2, 336], sway: 0.004 }, fov: 44, tall: { fov: 60 } },
++      { t: 4.5, frame: ['hobb+1.4'], laid: { in: 'bars', from: [0.22, 1.5, 1.75], look: [0.02, 1.42, 0], to: [0.2, 1.5, 1.68], sway: 0.003 }, fov: 32, tall: { fov: 46 } },
++    ],
++    lines: [{ t: 4.62, id: '9.10' }],
++    events: [{ t: 4.75, do: 'name:Ma Hobb' }],
++  },
+   // the cage, halfway down, in the dark
+   {
+     id: 'knock',
+diff --git a/src/story/sets/index.ts b/src/story/sets/index.ts
+index d037259..334f634 100644
+--- a/src/story/sets/index.ts
++++ b/src/story/sets/index.ts
+@@ -3,8 +3,11 @@
+ import type { Game } from '../../game/game';
+ import type { SceneDef } from '../scene-def';
+ import type { Story } from '../story';
++import { BessSet } from './bess';
++import { DeaconSet } from './deacon';
+ import { DollarSet } from './dollar';
+ import { HandSet } from './hand';
++import { HobbSet } from './hobb';
+ import { LiftSet } from './lift';
+ import { RiverSet } from './river';
+ import type { SceneSet } from './set';
+@@ -14,6 +17,9 @@ const SETS: Record<string, new (g: Game, st: Story, def: SceneDef) => SceneSet>
+   river: RiverSet,
+   lift: LiftSet,
+   dollar: DollarSet,
++  deacon: DeaconSet,
++  bess: BessSet,
++  hobb: HobbSet,
+ };
+ 
+ export const makeSet = (def: SceneDef, g: Game, st: Story): SceneSet | null => (SETS[def.id] ? new SETS[def.id]!(g, st, def) : null);
+diff --git a/src/story/story.css b/src/story/story.css
+index 4eeaedf..d28253f 100644
+--- a/src/story/story.css
++++ b/src/story/story.css
+@@ -18,6 +18,9 @@
+ #story .hint small { display: block; font: 500 14px/1.5 var(--f-body); letter-spacing: .02em; color: var(--cream); }
+ #story .title { position: absolute; left: 0; right: 0; top: 40%; text-align: center; font: 600 clamp(34px, 9vw, 84px)/1.05 var(--f-title); letter-spacing: .04em; color: var(--brass-hi); animation: storyTap .7s both; }
+ #story .title small { display: block; margin-top: .5em; font: 500 18px/1.2 var(--f-title); letter-spacing: .12em; color: var(--cream); }
++#story .name { position: absolute; left: 0; right: 0; bottom: 24%; text-align: center; font: 600 clamp(34px, 6vw, 76px)/1 var(--f-title); letter-spacing: .03em; color: #fff2c8; text-shadow: 0 2px 0 #5a1c10, 0 0 26px rgba(0,0,0,.85); animation: storyTap .35s both; }
++#ui.portrait #story .name { bottom: calc(var(--sb) + 33%); font-size: 40px; }
++#ui.landscape #story .name { bottom: calc(var(--sb) + 26%); font-size: 34px; }
+ #story button { pointer-events: auto; font-family: var(--f-body); color: var(--cream); background: rgba(27,15,11,.7); border: 1px solid var(--brass-lo); border-radius: 6px; min-height: 44px; padding: 0 18px; font-size: 15px; }
+ #story .skip { position: absolute; right: calc(var(--sr) + 16px); bottom: calc(var(--sb) + 16px); display: none; overflow: hidden; touch-action: none; }
+ #story.held .skip { display: block; }
+diff --git a/src/story/story.ts b/src/story/story.ts
+index 67f29d4..b609f74 100644
+--- a/src/story/story.ts
++++ b/src/story/story.ts
+@@ -38,7 +38,9 @@ import { recap } from './recap';
+ import { HOME_BY_THE_RIM, SAID_AT, startWalk, stepWalk, type Walk } from './walk';
+ import { Hat, HAT_LIES, under } from './props/hat';
+ import { makeSet } from './sets';
++import { inNave } from './sets/deacon';
+ import { hatLies } from './sets/dollar';
++import { onLanding } from './sets/hobb';
+ import type { SceneSet } from './sets/set';
+ 
+ const _v = new THREE.Vector3();
+@@ -98,6 +100,9 @@ const AMOS_BOTTLES = 10;
+ /** The dollar has changed hands: 1 to you, -1 to Amos. Once. */
+ const BET = 'bet:amos';
+ 
++/** Lines a boss would open the fight with, and the scene that has said them. */
++const SAID: Readonly<Record<string, string>> = { '8.10': 'bess', '9.10': 'hobb' };
++
+ export class Story implements System, Stage {
+   readonly page: StoryPage;
+   readonly cast = new Cast(() => this.g.gfx);
+@@ -165,7 +170,10 @@ export class Story implements System, Stage {
+       this.later(0.8, () => this.bark(won ? '2.20' : '2.21'));
+     });
+     bus.on('script', ({ key, value }) => {
+-      if (key === 'say') for (const id of scriptIds(String(value)) ?? []) this.bark(id);
++      if (key === 'say') {
++        // (what a scene has said already is not said again when the fight begins)
++        for (const id of scriptIds(String(value)) ?? []) if (!(SAID[id] && this.seen(SAID[id]!))) this.bark(id);
++      }
+       // (a warning: whoever is talking is talked over)
+       else if (key === 'shout') {
+         this.barks.length = 0;
+@@ -487,6 +495,8 @@ export class Story implements System, Stage {
+     const g = this.g;
+     const pl = g.player;
+     if (this.set?.act(e)) return;
++    // who this is, as the picture has room for it
++    if (e.startsWith('name:')) return this.page.card(e.slice(5));
+     switch (e) {
+       case 'whistle':
+         return this.signal(this.mark('train', new THREE.Vector3())!);
+@@ -543,6 +553,7 @@ export class Story implements System, Stage {
+     const set = this.set;
+     this.set = null;
+     set?.strike();
++    this.page.uncard();
+     if (id === 'hand') {
+       // The hand is saved before the bank. A reload here must still reach Sato.
+       g.state.setFlag('opening:bank', 1);
+@@ -745,7 +756,13 @@ export class Story implements System, Stage {
+     // up the wall, the first time
+     const drop = g.rides.lift('long_drop');
+     if (drop && !this.director.scene && !this.seen('lift') && this.step('mq01') === 2 && drop.riding && drop.at < 0 && drop.target === 1) this.play('lift');
++    // through the great door of the mission, and there he is
++    if (!this.director.scene && !this.seen('deacon') && (this.step('mq05') === 4 || this.step('mq05') === 5) && inNave(g.player.pos) && g.mobs.list.some((m) => m.def.id === 'boss_deacon' && !m.dead)) return void this.play('deacon');
++    // off the last ladder, and there is Ma
++    if (!this.director.scene && !this.seen('hobb') && this.step('mq09') === 3 && onLanding(g.player.pos) && g.mobs.list.some((m) => m.def.id === 'boss_ma_hobb' && !m.dead)) return void this.play('hobb');
+     const loco = g.train.riding;
++    // over the coal, and there she is at the fire
++    if (loco && !this.director.scene && !this.seen('bess') && this.step('mq08') === 3 && g.train.vehicles.indexOf(loco) === 1 && g.player.grounded && g.mobs.list.some((m) => m.def.id === 'boss_bess' && !m.dead)) return void this.play('bess');
+     if (loco && this.step('mq08') === 2 && g.train.vehicles.indexOf(loco) <= 1) bus.emit('script', { key: 'train:engine' });
+ 
+     this.walkHome();
+diff --git a/tools/scenes/stands.js b/tools/scenes/stands.js
+index 2f4ae45..7773c80 100644
+--- a/tools/scenes/stands.js
++++ b/tools/scenes/stands.js
+@@ -61,6 +61,42 @@ const STANDS = {
+       await playing(g, 'dollar');
+     },
+   },
++  deacon: {
++    title: '5  The Deacon (quest 5, yields)',
++    query: 'new&opening=none&poi=mission',
++    // (awake, he comes for you)
++    settle: 1.5,
++    async setup(g) {
++      quest(g, 'mq05', 5);
++      g.player.teleport(88.4, 336.2, 219.2, Math.PI / 2);
++      g.cam.yaw = Math.PI / 2;
++      await playing(g, 'deacon');
++    },
++  },
++  bess: {
++    title: '8  Boiler Bess (quest 8, yields)',
++    query: 'new&opening=none',
++    settle: 1.5,
++    async setup(g) {
++      quest(g, 'mq08', 3);
++      const tender = g.train.vehicles[1];
++      const v = g.player.pos.clone();
++      g.train.toWorld(tender, v.set(0, 2.8, -2.4), v);
++      g.player.teleport(v.x, v.y, v.z, tender.node.rotation.y);
++      await playing(g, 'bess');
++    },
++  },
++  hobb: {
++    title: '9  Ma Hobb (quest 9, yields)',
++    query: 'new&opening=none&poi=houses_river',
++    settle: 1.5,
++    async setup(g) {
++      quest(g, 'mq09', 3);
++      g.player.teleport(90, 18.3, 331, -Math.PI / 2);
++      g.cam.yaw = -Math.PI / 2;
++      await playing(g, 'hobb');
++    },
++  },
+   // not a scene: the first fight, on a car's roof in the open, and the next in the tunnel
+   roof: {
+     title: '1  (play) the first lookout, in the open',

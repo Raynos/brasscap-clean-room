@@ -11,6 +11,7 @@
 // there, so her brain (mobs/brains.ts queenFight) fights from a standstill
 // while the world goes by.
 import { scriptIds } from '../story/heard';
+import { RISES } from '../story/sets/marks';
 import * as THREE from 'three';
 import type { Shot } from './director-logic';
 import { bus } from '../core/events';
@@ -55,6 +56,9 @@ export class QueenHunt implements System {
   private dustT = 0;
   private shakeT = 0;
   private stood = false;
+  /** Sato has brought the train to rest on the span. The scene uses the
+   * hunt's decision, including a stop after a fall and a change of side. */
+  get atStand(): boolean { return this.stood && !!this.mob && !this.mob.dead; }
   /** Under the rock: how far behind the drifter her head is, m; and whether she is going. */
   private gap: number = BORE.far;
   private going = false;
@@ -66,6 +70,7 @@ export class QueenHunt implements System {
   private brass: QueenBrass;
   private rung = 0;
   private glow: PointLight;
+  private glowX = 0;
   private setAt = 0;
   private said = new Set<string>();
   private fellT = -1;
@@ -85,7 +90,7 @@ export class QueenHunt implements System {
     this.brass = new QueenBrass(g);
     this.frame = { node: this.node, y: 0, minX: -1, maxX: 1, minZ: -1, maxZ: 1, vel: this.vel };
     g.gfx.scene.add(this.node);
-    this.glow = lights.add(new THREE.Vector3(0, -9999, 0), 0xa58cff, 13, { priority: 2, flicker: 0.2 });
+    this.glow = lights.add(new THREE.Vector3(0, -9999, 0), 0xb8c8ff, 24, { priority: 3, moves: true });
     this.test = new URLSearchParams(location.search).has('queen');
     bus.on('script', ({ key }) => {
       if (key === 'queen:driven_off') {
@@ -111,7 +116,8 @@ export class QueenHunt implements System {
       }
       this.job(null);
       bus.emit('banner', { title: 'The Silver Queen Falls', sub: 'The rails are quiet' });
-      bus.emit('sfx', { name: 'whistle' });
+      // In the story the four notes wait for empty water.
+      if (g.state.save.quests.mq13?.state !== 'active') bus.emit('sfx', { name: 'whistle' });
     });
   }
 
@@ -206,6 +212,7 @@ export class QueenHunt implements System {
     m.mem.blocked = 1;
     m.alerted = true;
     this.mob = m;
+    this.glow.edges = (m.body.materials[0] as THREE.ShaderMaterial).uniforms;
     this.stood = false;
     this.brass.hang(true);
     this.say('rails', 'The rails are singing.');
@@ -377,7 +384,12 @@ export class QueenHunt implements System {
     const wall = inTunnel || ground > RAIL_Y + HUNT.wall;
     // on the last of it she waits for the trestle
     const blocked = wall || Math.abs(Math.abs(this.lat) - HUNT.lateral) > 2.5 || (last && !this.stood);
-    m.mem.blocked = blocked ? 1 : 0;
+    // Let the water rise first. Taking the lens back cancels the wait on
+    // this very frame. Her normal brain still surfaces her and chooses a blow.
+    const film = g.story?.director;
+    const rising = film?.scene?.id === 'rises' && film.filming;
+    m.mem.blocked = blocked || (rising && film.t < RISES.breach) ? 1 : 0;
+    if (rising) m.mem.cd = Math.max(m.mem.cd ?? 0, m.time + 0.12);
     // (nor does she ride up and down with the ground while a blow is coming, or it lands over or under the roof)
     if (!wall && !m.busy) this.gy += (Math.min(ground, RAIL_Y - 0.6) - this.gy) * Math.min(1, dt * (m.burrowed ? 8 : 2.5));
     this.node.position.set(x, this.gy, z);
@@ -501,12 +513,14 @@ export class QueenHunt implements System {
     // ---- the lantern is held up behind them, on the far side from the lens: an edge of light down their coat
     // and on her teeth, and none of it inside her mouth (over the middle of the car it was between her jaws)
     this.node.worldToLocal(_v.copy(g.player.pos));
-    this.node.localToWorld(this.lantern.set(-this.lens * 1.7, f.y + 2.1, _v.z + 1.7));
+    this.node.localToWorld(this.lantern.set(-this.lens * 1.7, f.y + 2.1, _v.z + 2.2));
     tr.lanternAt = this.lantern;
-    // ---- a light of her own, so that it is a head and not a hole in the dark
-    foe.head(_v);
-    this.glow.pos.copy(_v).setY(_v.y + 0.4);
-    this.glow.intensity = 0.6 * THREE.MathUtils.smoothstep(BORE.far - this.gap, 4, 26);
+    // ---- a light of her own, and a cold one: by the wall on the lens's side and short of her nose, so that her
+    // silver is silver and the rock behind her blue. It sinks as she comes down: it is close upon them both then
+    this.node.worldToLocal(foe.head(_v));
+    this.glowX += (this.lens * 2.5 - this.glowX) * Math.min(1, dt * 3);
+    this.node.localToWorld(this.glow.pos.set(this.glowX, f.y + 1.3, _v.z + 3.5));
+    this.glow.intensity = (0.95 - 0.5 * THREE.MathUtils.clamp(k, 0, 1)) * THREE.MathUtils.smoothstep(BORE.far - this.gap, 4, 26);
     // the timbers go by over her brow, and when her head is up they do not all miss it
     const place = Math.floor((s + z) / 7);
     if (place !== this.setAt) {

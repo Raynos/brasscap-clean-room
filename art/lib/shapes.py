@@ -438,7 +438,7 @@ def wheel(k, r, c=0x7A3A26, spokes=12, w=0.055, hub=None, tyre=IRON, sp=None, fe
         dish = 0.018
         if k.lod < 2:
             sd = 5 if k.lod == 0 else 3
-            p = k.part('wood', k.tint(sp, 0.08), 0.05, (0, ca, sa), 62)
+            p = k.part('wood', k.tint(sp, 0.08), 0.05, (0, ca, sa), 360 / sd + 6)  # shaved round
             wid = v3(0, -sa, ca)
             stages = ((r0, 0.024, 0.017), (r0 + (ri - r0) * 0.22, 0.021, 0.014), (ri + 0.01, 0.015, 0.012)) if k.lod == 0 else ((r0, 0.024, 0.016), (ri, 0.016, 0.013))
             for R, wx, ww in stages:

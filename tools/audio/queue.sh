@@ -18,6 +18,8 @@ else
 fi
 FAILS=0
 while :; do
+  # the owner's own gate for starting a model on this Mac (swap, memory pressure): shut means wait, however long
+  until bash "$HOME/ml/music/mem-ok2.sh" >> "$LOG" 2>&1; do sleep 60; done
   : > "$LOG.last"
   # the wrapper waits up to five minutes for the lock, then for memory (it keeps the whole Mac under its limit), and
   # stops a batch that runs over

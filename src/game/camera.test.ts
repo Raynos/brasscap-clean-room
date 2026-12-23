@@ -102,6 +102,39 @@ describe('off a roof to the car in front', () => {
   }, 120_000);
 });
 
+// A new game's first picture, on the caboose before its cupola: the cars' solids are set a frame's travel ahead of him,
+// and at 30 frames a second the cupola was on him: the arm shut into his collar and the picture was the inside of a coat.
+describe('on a moving roof, at any frame rate', () => {
+  it.each([60, 30, 20])('the cupola behind him does not shut the arm at %i frames a second', async (fps) => {
+    const ph = await Physics.create();
+    const m = buildCaboose();
+    const dt = 1 / fps;
+    const ahead = 12.8 * dt;
+    for (const b of m.boxes) ph.addBox(new THREE.Vector3(b.c[0], b.c[1], b.c[2] + ahead), new THREE.Vector3(...b.h), undefined, GROUPS_PLATFORM);
+    ph.step();
+    const cam = new CameraRig(new THREE.PerspectiveCamera(60, 402 / 874, 0.12, 500), ph);
+    const pl = new Player(ph, new THREE.Scene());
+    const roof = m.decks[0]!;
+    pl.teleport(0, roof.y + 0.06, 2, 0, false); // (where he stands in the game: 0.8 m from the cupola)
+    cam.pitch = -0.12;
+    const least = (): number => {
+      let l = Infinity;
+      for (let i = 0; i < fps * 2; i++) {
+        cam.update(dt, pl);
+        l = Math.min(l, cam.boomNow);
+      }
+      return l;
+    };
+    ph.lead.set(0, 0, ahead);
+    expect(least()).toBeGreaterThan(3);
+    // (and it is the lead that does it)
+    if (fps === 20) {
+      ph.lead.set(0, 0, 0);
+      expect(least()).toBeLessThan(0.5);
+    }
+  }, 120_000);
+});
+
 // The Judge's vultures with the thumb turning the view up at them: the lens lay on the ground in the sage, over 15% of
 // the picture in 5 looks of 28.
 describe('looking up at a foe overhead', () => {
