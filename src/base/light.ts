@@ -118,13 +118,15 @@ export function syncProbe(): void {
 
 /** The two mouths of the train's bore, from `lighting.uMouths`. */
 const mouths = uniform(new THREE.Vector4(1e6, 1e6, 1e6, 1e6));
+/** Metres across the map to the nearer mouth. */
+export const fromMouth = (wp: any) => min(length(wp.xz.sub(mouths.xy)), length(wp.xz.sub(mouths.zw)));
 /**
  * How far this rock is the train's bore, 0 to 1: tunnel rock (`mat` is layout.ts `MAT`) down at the
  * rails. It comes on over the first metres in: cut off where tunnel rock meets the cliff's, triangle
  * by triangle, it was a row of blue teeth round the inside of the arch.
  */
 export const boreAt = (mat: any, wp: any) => {
-  const din = min(length(wp.xz.sub(mouths.xy)), length(wp.xz.sub(mouths.zw)));
+  const din = fromMouth(wp);
   return float(1).sub(smoothstep(0.2, 0.6, abs(mat.sub(2)))).mul(float(1).sub(smoothstep(55, 70, wp.y))).mul(smoothstep(7, 24, din));
 };
 

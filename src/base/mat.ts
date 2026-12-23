@@ -16,7 +16,7 @@ import { SEAMS } from '../world/beds';
 import { strataTexture } from '../world/terrain';
 import { N, air, fall, fogAmount, horizon, srgb, veiledNormal } from './air';
 import { cloudTexture, detailTexture } from './detail';
-import { boreAt, roofed, skyVis } from './light';
+import { boreAt, fromMouth, roofed, skyVis } from './light';
 import { hewn, lodeGlow, lodeRock } from './lode';
 import { keyRim } from './rim';
 import { keyHandles } from '../render/key';
@@ -358,6 +358,10 @@ export function terrainNode(): THREE.Material {
       const lens = float(1).sub(smoothstep(thick.mul(0.5).sub(0.5), thick.mul(0.5).add(0.12), off)).mul(smoothstep(0.35, 1.3, thick));
       rock.assign(mix(rock, srgb(178, 134, 104), lens.mul(0.72)));
     }
+    // The pale cap over each mouth of the train's bore (world/ledges.ts), and the bed it grows out of,
+    // which runs back into the cliff on either side and is lost within a stone's throw.
+    const capBed = fall(16, 46, fromMouth(wp)).mul(fall(0.85, 1.05, abs(wp.y.sub(35).add(vTone.sub(0.5).mul(2.4)).add(nFine.sub(0.5).mul(0.3))))).mul(0.5);
+    rock.assign(mix(rock, srgb(208, 150, 92), max(capBed, step(6.5, vMat).mul(0.92))));
     // each block weathers to a tone of its own (baked with it), and broad stains lie over many
     rock.mulAssign(vTone.sub(0.5).mul(0.3).add(1));
     rock.mulAssign(float(1).sub(smoothstep(0.56, 0.78, nFace).mul(0.2)));
