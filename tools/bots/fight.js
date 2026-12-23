@@ -22,6 +22,16 @@
   const pe = (el, type, x, y, id) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: id, pointerType: 'touch', clientX: x, clientY: y }));
   const under = (x, y) => document.elementFromPoint(x, y) || document.body;
 
+  // (outside the nave and the Deacon in it: round by the great door, as anybody would. It walked at the wall between
+  // them for a hundred seconds.) places/mission-top.ts has the measures.
+  const toNave = (p, q) => {
+    const inside = (v) => v.x > 85.8 && v.x < 102 && v.z > 215 && v.z < 223.6;
+    if (inside(p) || !inside(q)) return null;
+    const at = p.x < 84.6 ? (Math.abs(p.z - 219.2) < 0.9 ? [89, 219.2] : [83, 219.2]) : Math.abs(p.z - 219.2) < 1 && p.x < 87 ? [89, 219.2] : p.z < 219 ? (p.z > 212.6 ? [p.x - 0.5, 211.8] : [83.4, 212]) : p.z < 226.4 ? [p.x - 0.5, 227] : [83.4, 226.8];
+    const x = at[0] - p.x, z = at[1] - p.z, k = Math.hypot(x, z) || 1;
+    return [x / k, z / k];
+  };
+
   // ---- the left thumb
   const stick = { on: false, x: 0, y: 0, el: null };
   const move = (sx, sy) => {
@@ -340,7 +350,9 @@
     const home = o.leash;
     if (!rd) {
       const k = home ? Math.hypot(home[0] - pl.pos.x, home[1] - pl.pos.z) : 0;
-      if (home && k > home[2]) go((home[0] - pl.pos.x) / k, (home[1] - pl.pos.z) / k);
+      const back = BOSS === 'boss_deacon' ? toNave(pl.pos, boss.wpos) : null;
+      if (back) go(back[0], back[1]);
+      else if (home && k > home[2]) go((home[0] - pl.pos.x) / k, (home[1] - pl.pos.z) / k);
       else if (wantGun) {
         if (Math.random() < 0.06) side = -side;
         move(side * 0.6, d > 18 ? 0.8 : d < 7 ? -0.8 : 0);
