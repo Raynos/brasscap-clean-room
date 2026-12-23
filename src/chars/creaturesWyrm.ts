@@ -37,14 +37,16 @@ export function canyonMesh(river: boolean, l: Level) {
     const cuts = j === 10 ? [0] : near ? [0, 0.17, 0.56, 0.91] : far ? [0] : [0, 0.3];
     for (const k of cuts) {
       const y = (j + k) * gap;
-      const w = r * (k === 0 ? 0.91 : 1.01);
+      // Recess the continuous hide under the scales. A projecting rim here
+      // caught direct sun across every joint, even with the rim light off.
+      const w = r * (j === 10 || far ? 0.91 : 0.864);
       const skin: Skin = [bone, Math.min(bone + 1, crown), k];
       const band = [];
       for (let i = 0; i < n; i++) {
         const a = (i * tau) / n;
         const belly = Math.cos(a);
         const col = belly > 0.53 ? sand : belly > -0.28 ? base : back;
-        band.push({ p: radial(a, y, w), skin, col: shade(col, k === 0 ? 0.71 : 1), gloss: 0.12 });
+        band.push({ p: radial(a, y, w), skin, col: shade(col, far ? 0.8 : 0.48), gloss: 0.015 });
       }
       rows.push(band);
     }
@@ -79,7 +81,7 @@ export function canyonMesh(river: boolean, l: Level) {
           const v = (t * 2) / (count - 1) - 1;
           const angle = a + v * w * (0.67 + 0.45 * Math.sin(Math.PI * u));
           const h = y - 0.071 + 0.371 * u + Math.abs(v) * (0.128 - 0.158 * u);
-          const width = r * (1.145 - 0.25 * u + 0.052 * Math.cos(v * Math.PI)) + spike * (1 - u) ** 3 * (1 - Math.abs(v));
+          const width = r * (1.145 - 0.176 * u + 0.052 * Math.cos(v * Math.PI)) + spike * (1 - u) ** 3 * (1 - Math.abs(v));
           band.push({
             p: radial(angle, h, width),
             skin: [bone, bone + 1, u * 0.84] as Skin,
@@ -150,7 +152,7 @@ export function canyonMesh(river: boolean, l: Level) {
       for (let j = 0; j < steps; j++) {
         const u = j / (steps - 1),
           w = 0.082 * (1 - u) + 0.002;
-        horn.push([radial(a, Y + 0.085 + 0.73 * u, 0.25 + 0.56 * Math.sin(u * 2.06)), w, w, u < 0.2 ? 0xd3ac72 : ivory, b]);
+        horn.push([radial(a, Y + 0.085 + 0.974 * u, 0.25 + 0.745 * Math.sin(u * 2.06)), w, w, u < 0.2 ? 0xd3ac72 : ivory, b]);
       }
       sections(m, horn, near ? 9 : far ? 3 : 5, 0.25);
     }
@@ -233,7 +235,7 @@ export class CanyonPose {
     const sway = (1 - fall) * out;
     const sweep = c.name === 'tail' ? load * 0.088 - snap * 0.12 : 0;
     const stiff = 1 - out;
-    O[4] = -3.96 * stiff - 0.025 * fall;
+    O[4] = -4.14 * stiff - 0.025 * fall;
     for (let j = 1; j <= crown; j++) {
       const u = j / crown,
         h = j * 3;
