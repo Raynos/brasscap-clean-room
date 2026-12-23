@@ -5,7 +5,13 @@
 export const CORD = { x: -0.3, y: 3.02, z: -1.62 } as const;
 
 /** 2. Up the wall, seconds from the lever: the lever, the cage from the side, the player's own look, the street (the ride takes 17.2: a test). */
-export const LIFT = { side: 3.9, own: 7.8, top: 17.6, end: 21.8 } as const;
+export const LIFT = { side: 3.9, own: 7.8, crest: 14.8, top: 17.6, end: 23.6 } as const;
+
+/** 6. Daylight: the lens at the rim, out over the river, round to the portal; the ride is the player's again. */
+export const DAYLIGHT = { out: 3, train: 5, end: 8.6 } as const;
+
+/** 8. The empty chain, seconds: the coach, the cab door, the cuff, the drifter, outside; then, after that cut, their call and the canyon's. */
+export const EMPTY = { door: 3.0, cuff: 5.8, you: 9.1, out: 11.6, end: 18.0, call: 0.45, echo: 3.1 } as const;
 
 /** 1. Thrown off the train: when each picture comes. */
 export const HAND = { you: 2.9, sam: 4.1, bess: 5.5, blow: 7.5, drop: 8.5, black: 10.5 } as const;

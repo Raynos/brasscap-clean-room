@@ -624,9 +624,16 @@ export class Story implements System, Stage {
     for (let i = this.queue.length - 1; i >= 0; i--) if (this.queue[i]!.at <= this.clock) this.queue.splice(i, 1)[0]!.fn();
   }
 
+  /** What a scene set going and the world has now: run until it says it is done. */
+  goOn(x: { update(dt: number): boolean; dispose(): void }): void {
+    this.going.push(x);
+  }
+  private readonly going: { update(dt: number): boolean; dispose(): void }[] = [];
+
   update(dt: number): void {
     const g = this.g;
     this.advance(dt);
+    for (let i = this.going.length - 1; i >= 0; i--) if (!this.going[i]!.update(dt)) this.going.splice(i, 1)[0]!.dispose();
     if (g.state.getFlag('opening:bank') && !this.fading && !this.director.scene && !this.dead() && !this.seen('river')) this.opening.bank();
     this.cast.update(dt);
     this.opening.update(dt);
