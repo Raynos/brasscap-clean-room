@@ -1,11 +1,13 @@
 // The north workings under Brasscap: the Hollow and Candlewick, the Pump House, the Sump, the Singing Cave.
-import { tbox, trod } from '../props/joinery';
+import { baulk, mixCol, quad, roofPlane, tbox, trod } from '../props/joinery';
 import * as THREE from 'three';
 import type { MeshBuilder } from '../../chars/build';
 import { shade, type Col } from '../../chars/build';
-import { hash1 } from '../../core/noise';
+import { Rng, hash1 } from '../../core/noise';
 import type { Dresser } from '../dress';
 import { nameBoard } from './boards';
+import { awning, boardWalk, boardWalkFloor, campRock, hopper, kneeBrace, messBoard, ringBench, rockFloor, shanty, stageDeck, stagePost, stageRail, steps } from './candlewick';
+import { doorHole, doorIn, holeOf, wall, windowIn, type Near, type WindowSpec } from './facade';
 import { chamber, galleryPath } from '../mines';
 import type { KeepOut } from '../scatter';
 import { WOOD, barrel, bench, crate, lanternBody } from '../props/town';
@@ -125,17 +127,7 @@ function flight(d: Dresser, x: number, y: number, z: number, yaw: number, rise: 
     z,
     yaw,
     (m) => {
-      for (let i = 0; i < n; i++) tbox(m, 0, (i + 1) * RISE - 0.04, (i + 0.5) * RUN, width, 0.08, RUN + 0.05, shade(PLANK, 0.72 + 0.36 * R(seed * 9 + i * 3.1)));
-      for (const sx of [-1, 1]) {
-        trod(m, [(sx * width) / 2, -0.12, -0.1], [(sx * width) / 2, rise - 0.14, n * RUN], 0.09, 0.09, TIM);
-        tbox(m, (sx * width) / 2, rise * 0.25 - 0.2, n * RUN * 0.5, 0.11, rise * 0.5 + 0.4, 0.11, TIM_D);
-        tbox(m, (sx * width) / 2, rise * 0.5 - 0.2, n * RUN - 0.1, 0.12, rise + 0.3, 0.12, TIM_D);
-      }
-      if (rail !== 0) {
-        const rx = (rail * width) / 2;
-        trod(m, [rx, 0.95, 0], [rx, rise + 0.98, n * RUN], 0.04, 0.04, shade(TIM, 1.2));
-        for (let i = 0; i <= n; i += 4) tbox(m, rx, i * RISE + 0.45, i * RUN, 0.07, 1.0, 0.07, TIM);
-      }
+      steps(m, n, RISE, RUN, width, rail, seed);
     },
     y,
   );
@@ -328,35 +320,13 @@ function kinds(d: Dresser): void {
 /** A shanty front on the frame's XY plane, facing +z: boards, a painted door, a lit window. */
 function shackFront(d: Dresser, m: MeshBuilder, w: number, h: number, seed: number): void {
   const r = (k: number) => R(seed * 13.7 + k);
-  const wall = pick(WALLS, r(1));
-  boards(m, -w / 2, w / 2, 0, h, wall, seed, 0.24 + 0.1 * r(2));
-  const side = r(3) < 0.5 ? -1 : 1;
-  const dx = side * w * 0.22;
-  const dc = pick(DOORS, r(4));
-  tbox(m, dx, 1.0, 0.02, 1.0, 2.06, 0.05, TIM_D);
-  if (r(5) < 0.25) {
-    // no door at all: a blanket hung in the hole
-    m.box(dx, 0.98, 0.04, 0.84, 1.96, 0.03, 0x14100e, 0);
-    m.box(dx - 0.08, 1.05, 0.07, 0.62, 1.8, 0.03, shade(pick(CLOTH, r(6)), 0.7), 0);
-  } else {
-    m.box(dx, 0.98, 0.05, 0.84, 1.96, 0.04, shade(dc, 0.85), 0);
-    for (const y of [0.4, 1.0, 1.6]) m.box(dx, y, 0.075, 0.84, 0.1, 0.02, shade(dc, 0.62), 0);
-    m.box(dx + side * -0.3, 1.02, 0.09, 0.05, 0.12, 0.04, BRASS, 0.8);
-  }
-  // window
-  const wx = -side * w * 0.24;
-  const lit = r(7) < 0.72;
-  tbox(m, wx, 1.55, 0.02, 0.8, 0.8, 0.05, TIM_D);
-  m.box(wx, 1.55, 0.045, 0.64, 0.64, 0.03, lit ? (r(8) < 0.5 ? GLOW : GLOW_DIM) : 0x1a2028, lit ? 0 : 0.7);
-  tbox(m, wx, 1.55, 0.065, 0.04, 0.64, 0.02, TIM_D);
-  tbox(m, wx, 1.55, 0.065, 0.64, 0.04, 0.02, TIM_D);
-  m.box(wx, 1.13, 0.08, 0.9, 0.05, 0.14, shade(wall, 0.7), 0);
-  // patches: tin over a hole, a strip of canvas
-  if (r(9) < 0.6) m.box(wx + (r(10) - 0.5) * 0.5, 2.3 + 0.2 * r(11), 0.02, 0.6 + 0.4 * r(12), 0.4, 0.02, r(13) < 0.5 ? shade(TIN, 0.8) : shade(RUST, 1.1), 0.3);
-  if (r(14) < 0.45) m.box(dx, 2.22, 0.2, 1.1, 0.03, 0.4, shade(TIN, 0.7), 0.3);
+  const { door, side } = shanty(m, w, h, seed, { wall: pick(WALLS, r(1)), door: pick(DOORS, r(4)), cloth: pick(CLOTH, r(6)), lit: r(7) < 0.78, blanket: r(5) < 0.25 }, nearOf(d));
   // a lantern on a nail by the door
-  put(d, m, 'mn_bulb', dx + side * 0.62, 2.05, 0.16, 0.9);
+  put(d, m, 'mn_bulb', door + side * 0.66, 2.05, 0.18, 0.9);
 }
+
+/** The far cut of a window's small parts, for a builder that has no dresser of its own. */
+const nearOf = (d: Dresser): Near => (dist, fn) => d.far(dist, fn);
 
 /** An open bay of bunks three high. Frame: bay centre, floor of the level, z = 0 at the front. */
 function bunkBay(d: Dresser, m: MeshBuilder, w: number, h: number, seed: number): void {
@@ -497,6 +467,9 @@ function tenement(d: Dresser, FY: number): void {
     ['shack', 'wash', 'shack', 'bunks', 'shack', ''],
   ];
   const world = (lx: number, lz: number): [number, number] => [OX + lz, OZ - lx];
+  const near = nearOf(d);
+  /** The store's awning: from, to, and how far out its poles stand. (Agnes keeps shop at 6, 2.8.) */
+  const SHOP = [3.3, 8.7, 3.3] as const;
 
   d.place(
     OX,
@@ -507,45 +480,49 @@ function tenement(d: Dresser, FY: number): void {
       for (let i = 0; i <= NB; i++) {
         const x = X0 + i * BAY;
         const levels = i === NB ? 2 : 3;
-        const top = levels * H + (i % 3 === 0 ? 2.0 : 0.3 + 0.3 * R(i));
-        tbox(m, x, top / 2 - 0.15, WALK, 0.2, top + 0.3, 0.2, shade(TIM, 0.85 + 0.3 * R(i + 3)));
-        tbox(m, x, (levels * H) / 2 - 0.1, -0.03, 0.16, levels * H + 0.2, 0.16, shade(TIM_D, 0.9 + 0.3 * R(i + 9)));
+        // (one in three runs on up for the washing lines; the rest stop under the roof they carry)
+        stagePost(m, x, WALK, i % 3 === 0 ? levels * H + 2.0 : levels * H - 0.24, 0.23, shade(TIM, 1.0 + 0.25 * R(i + 3)), i + 60);
+        baulk(m, [x, -0.2, 0.02], [x, levels * H - 0.1, 0.02], 0.17, 0.14, shade(TIM_D, 1.05 + 0.3 * R(i + 9)), { caps: 0, seed: i, k0: 0.7 });
         for (let lv = 1; lv <= Math.min(2, levels); lv++) {
           if (lv === 2 && i === NB) continue;
-          tbox(m, x, lv * H - 0.2, (WALK - DEPTH) / 2, 0.16, 0.24, WALK + DEPTH + 0.3, TIM_D);
-          trod(m, [x, lv * H - 1.0, WALK], [x, lv * H - 0.3, WALK - 0.75], 0.05, 0.05, shade(TIM, 0.8));
+          // the joist runs out past the beam, sawn off by eye
+          baulk(m, [x + 0.13, lv * H - 0.31, -0.1], [x + 0.13, lv * H - 0.31, WALK + 0.3 + 0.14 * R(i * 3 + lv)], 0.13, 0.2, shade(TIM, 0.95), { caps: 2, seed: i * 5 + lv });
+          kneeBrace(m, [x, lv * H - 1.05, WALK - 0.05], [x, lv * H - 0.32, WALK - 0.85], shade(TIM, 1.05), i * 7 + lv);
+          for (const s of [-1, 1]) if (i + s >= 0 && i + s <= NB - (lv === 2 ? 1 : 0)) kneeBrace(m, [x + s * 0.06, lv * H - 0.95, WALK], [x + s * 0.72, lv * H - 0.27, WALK], shade(TIM, 1.1), i * 9 + lv + s);
         }
       }
       // ---- floors, plank walks and rails
       for (let lv = 1; lv <= 2; lv++) {
         const nb = lv === 1 ? NB : NB - 1;
         const len = nb * BAY;
-        tbox(m, X0 + len / 2, lv * H - 0.17, WALK, len + 0.3, 0.26, 0.16, shade(TIM, 1.05));
-        tbox(m, X0 + len / 2, lv * H - 0.17, 0, len + 0.2, 0.22, 0.14, TIM_D);
+        // the beam along the front, in lengths scarfed over the posts
+        for (let b = 0; b < nb; b += 2) baulk(m, [X0 + b * BAY - (b ? 0 : 0.2), lv * H - 0.17, WALK], [X0 + Math.min(nb, b + 2) * BAY + (b + 2 >= nb ? 0.2 : 0), lv * H - 0.17, WALK], 0.17, 0.27, shade(TIM, 1.2), { arris: true, caps: 3, seed: lv * 11 + b });
+        baulk(m, [X0 - 0.1, lv * H - 0.17, 0.02], [X0 + len + 0.1, lv * H - 0.17, 0.02], 0.12, 0.24, shade(TIM_D, 1.1), { caps: 3, seed: lv });
         tbox(m, X0 + len / 2, lv * H - 0.09, -DEPTH / 2, len, 0.12, DEPTH, shade(TIM_D, 0.8));
+        stageDeck(m, X0, X0 + len, lv * H, -0.02, WALK, lv * 13);
         for (let b = 0; b < nb; b++) {
-          const xc = X0 + (b + 0.5) * BAY;
-          for (let k = 0; k < 6; k++) tbox(m, xc + (R(b * 7 + k + lv) - 0.5) * 0.06, lv * H - 0.035, 0.16 + k * 0.315, BAY - 0.03, 0.07, 0.3, shade(PLANK, 0.7 + 0.38 * R(b * 13 + k * 5 + lv * 31)));
           if (lv === 1 && b === 1) continue; // the stair comes up here
-          tbox(m, xc, lv * H + 1.0, WALK, BAY - 0.2, 0.08, 0.1, shade(TIM, 1.2));
-          tbox(m, xc, lv * H + 0.52, WALK, BAY - 0.2, 0.06, 0.06, shade(TIM, 0.9));
-          tbox(m, xc, lv * H + 0.5, WALK, 0.07, 1.0, 0.07, TIM);
+          stageRail(m, [X0 + b * BAY + 0.1, lv * H, WALK], [X0 + (b + 1) * BAY - 0.1, lv * H, WALK], shade(TIM, 1.15), lv * 17 + b);
         }
-        for (const xe of [X0, X0 + len]) {
-          tbox(m, xe, lv * H + 1.0, WALK / 2, 0.08, 0.08, WALK, shade(TIM, 1.2));
-          tbox(m, xe, lv * H + 0.52, WALK / 2, 0.06, 0.06, WALK, shade(TIM, 0.9));
-        }
+        for (const xe of [X0, X0 + len]) stageRail(m, [xe, lv * H, 0.12], [xe, lv * H, WALK - 0.1], shade(TIM, 1.1), lv * 19 + Math.round(xe));
       }
       // ---- the ends of the block, boarded up
-      m.push().translate(X0, 0, -DEPTH / 2).rotate(0, -Math.PI / 2, 0);
-      boards(m, -DEPTH / 2, DEPTH / 2, 0, 3 * H + 0.4, WOOD.grey, 41, 0.3, 0.5, true);
-      m.pop();
-      m.push().translate(X0 + NB * BAY, 0, -DEPTH / 2).rotate(0, Math.PI / 2, 0);
-      boards(m, -DEPTH / 2, DEPTH / 2, 0, 2 * H, WOOD.raw, 43, 0.3, 0, true);
-      m.pop();
-      m.push().translate(X0 + (NB - 1) * BAY, 2 * H, -DEPTH / 2).rotate(0, Math.PI / 2, 0);
-      boards(m, -DEPTH / 2, DEPTH / 2, 0, H + 0.4, 0x7a5a44, 47, 0.3, 0.4, true);
-      m.pop();
+      // (the south end is the first of it anybody sees, coming in: two of its rooms have a window there)
+      for (const [x, y, h, face, col, seed, lights] of [
+        [X0, 0, 3 * H + 0.36, -1, WOOD.grey, 41, [[-0.5, H + 1.6], [0.35, 2 * H + 1.6]]],
+        [X0 + NB * BAY, 0, 2 * H, 1, WOOD.raw, 43, []],
+        [X0 + (NB - 1) * BAY, 2 * H, H + 0.36, 1, 0x7a5a44, 47, [[0.3, 1.6]]],
+      ] as [number, number, number, 1 | -1, Col, number, [number, number][]][]) {
+        m.push().translate(x, y, -DEPTH / 2).rotate(0, (face * Math.PI) / 2, 0);
+        const wins = lights.map(([wx, wy], k): WindowSpec => ({ x: wx, y: wy, w: 0.8, h: 0.9, trim: shade(WOOD.dark, 1.15), glow: k ? [1.35, 0.68, 0.22] : [2.3, 1.22, 0.4], finish: 'sawn', shallow: true, seed: seed + k }));
+        wall(m, { w: DEPTH, y0: 0, y1: h, col, style: 'batten', holes: wins.map(holeOf), seed, age: 0.8 });
+        for (const w of wins) windowIn(m, w, near);
+        m.pop();
+        // (and its other face, from the rooms' side)
+        m.push().translate(x - face * 0.05, y, -DEPTH / 2).rotate(0, (-face * Math.PI) / 2, 0);
+        boards(m, -DEPTH / 2, DEPTH / 2, 0, h, shade(col, 0.5), seed, 0.6);
+        m.pop();
+      }
 
       // ---- what is in each bay
       for (let lv = 0; lv < 3; lv++) {
@@ -597,11 +574,21 @@ function tenement(d: Dresser, FY: number): void {
           m.pop();
           continue;
         }
-        for (let k = 0; k < 4; k++) {
-          const r = R(b * 7.7 + k * 3.1);
-          m.push().translate(xc - BAY / 2 + (k + 0.5) * (BAY / 4), 3 * H + 0.14 + r * 0.05, (WALK + 0.4 - DEPTH) / 2).rotate(0.108, 0, 0);
-          m.box(0, 0, 0, BAY / 4 + 0.04, 0.03, DEPTH + WALK + 0.5 - r * 0.5, r < 0.35 ? shade(RUST, 0.9 + r) : shade(TIN, 0.6 + 0.5 * r), 0.3);
-          m.pop();
+        {
+          // each shanty roofed by whoever had it: no two at one height or one pitch, on rafters that show their ends
+          const lift = 0.22 * R(b * 3.7 + 1);
+          const [zf, zb] = [WALK + 0.42 + 0.2 * R(b * 5.1), -DEPTH - 0.05];
+          const [yf, yb] = [3 * H - 0.12 + lift, 3 * H + 0.42 + lift + 0.2 * R(b * 9.3)];
+          const y = (z: number): number => yb + ((yf - yb) * (z - zb)) / (zf - zb);
+          const [xa, xb] = [xc - BAY / 2 - 0.05, xc + BAY / 2 + 0.05];
+          roofPlane(m, [xa, yf, zf], [xb - xa, 0, 0], [0, yb - yf, zb - zf], R(b * 7.7) < 0.4 ? shade(RUST, 1.15) : shade(TIN, 0.72 + 0.2 * R(b * 2.1)), new Rng(b * 31 + 5), true, true);
+          for (let k = 0; k <= 3; k++) {
+            const x = xa + 0.12 + ((xb - xa - 0.24) * k) / 3;
+            baulk(m, [x, y(zf - 0.12) - 0.1, zf - 0.12], [x, y(-0.1) - 0.1, -0.1], 0.07, 0.13, shade(TIM, 1.1), { caps: 1, seed: b * 4 + k });
+          }
+          baulk(m, [xa, y(WALK) - 0.24, WALK], [xb, y(WALK) - 0.24, WALK], 0.13, 0.17, shade(TIM, 1.15), { caps: 3, arris: true, seed: b + 70 });
+          // what closes the wall up to it
+          quad(m, [xa + 0.05, 3 * H - 0.3, 0.01], [xb - 0.05, 3 * H - 0.3, 0.01], [xb - 0.05, y(0) - 0.03, 0.01], [xa + 0.05, y(0) - 0.03, 0.01], shade(TIM_D, 0.7));
         }
         // a stove pipe through every other roof
         if (b % 2 === 0) {
@@ -612,9 +599,8 @@ function tenement(d: Dresser, FY: number): void {
       {
         const xc = X0 + (NB - 0.5) * BAY;
         for (const [px, pz] of [[-1.3, -0.1], [1.35, -0.1], [-1.3, -2.6], [1.35, -2.6]] as [number, number][]) tbox(m, xc + px, H + 1.35, pz, 0.1, 2.7, 0.1, TIM_D);
-        m.push().translate(xc, H + 2.75, -1.2).rotate(0.16, 0, 0);
-        for (let k = 0; k < 4; k++) m.box(-1.2 + k * 0.8, 0, 0, 0.82, 0.03, 3.4, k % 2 ? shade(RUST, 1.1) : shade(TIN, 0.8), 0.3);
-        m.pop();
+        roofPlane(m, [xc - 1.6, H + 2.48, 0.5], [3.2, 0, 0], [0, 0.55, -3.4], shade(RUST, 1.1), new Rng(97), true, true);
+        for (const x of [-1.3, 0, 1.35]) baulk(m, [xc + x, H + 2.42, 0.42], [xc + x, H + 2.92, -2.7], 0.07, 0.12, shade(TIM, 1.1), { caps: 1, seed: 81 + x });
       }
 
       // ---- the long ladder up the face, and washing strung between the tall posts
@@ -628,9 +614,15 @@ function tenement(d: Dresser, FY: number): void {
       tbox(m, 0, 0, -0.03, 4.5, 0.86, 0.05, TIM_D);
       d.sign(m, 'Company Store', 0, 0, 0.01, 4.3, 0.74, { bg: '#2c2420', ink: '#e8c060', border: '#b8893a', sub: 'A. Thorne, Shift Boss · Company prices' });
       m.pop();
+      // and the canvas she stands under, held out from the beam on two poles
+      awning(m, SHOP[0], SHOP[1], { y: H - 0.3, z: WALK + 0.1 }, { y: H - 0.52, z: SHOP[2] }, 0);
     },
     FY,
   );
+  for (const x of [SHOP[0], SHOP[1]]) {
+    const [wx, wz] = world(x, SHOP[2]);
+    d.post(wx, FY, wz, 0.07, 2.4);
+  }
 
   // ---- what you can stand on and bump into
   const solid = (cx: number, cy: number, cz: number, hx: number, hy: number, hz: number) => d.solid(OX, OZ, YAW, FY, cx, cy, cz, hx, hy, hz);
@@ -673,12 +665,15 @@ function tenement(d: Dresser, FY: number): void {
     OZ,
     YAW,
     (m) => {
-      planks(m, xl0, xl1, WALK + 0.1, WALK + 0.2 + SW, H, true, 71);
-      for (const x of [xl0 + 0.1, xl1 - 0.1]) tbox(m, x, H / 2 - 0.1, WALK + 0.15 + SW, 0.14, H + 0.2, 0.14, TIM);
-      tbox(m, (xl0 + xl1) / 2, H - 0.18, WALK + 0.15 + SW, xl1 - xl0, 0.2, 0.12, TIM_D);
-      tbox(m, (xl0 + xl1) / 2, H + 1.0, WALK + 0.15 + SW, xl1 - xl0, 0.08, 0.08, shade(TIM, 1.2));
-      tbox(m, xl1, H + 0.5, WALK + 0.15 + SW / 2, 0.08, 1.0, 0.08, TIM);
-      tbox(m, xl1, H + 1.0, WALK + 0.15 + SW / 2, 0.08, 0.08, SW, shade(TIM, 1.2));
+      stageDeck(m, xl0, xl1, H, WALK + 0.1, WALK + 0.17 + SW, 71);
+      const zo = WALK + 0.15 + SW;
+      for (const x of [xl0 + 0.12, xl1 - 0.1]) {
+        stagePost(m, x, zo, H - 0.05, 0.16, shade(TIM, 1.1), Math.round(x * 3) + 90);
+        kneeBrace(m, [x, H - 0.95, zo - 0.04], [x, H - 0.24, zo - 0.75], shade(TIM, 1.05), 93);
+      }
+      baulk(m, [xl0 - 0.06, H - 0.18, zo], [xl1 + 0.1, H - 0.18, zo], 0.13, 0.22, shade(TIM, 1.15), { arris: true, seed: 95 });
+      stageRail(m, [xl0 + 0.05, H, zo], [xl1, H, zo], shade(TIM, 1.15), 96);
+      stageRail(m, [xl1, H, zo - 0.1], [xl1, H, WALK + 0.2], shade(TIM, 1.1), 97);
     },
     FY,
   );
@@ -709,17 +704,27 @@ function cookhouse(d: Dresser, FY: number): void {
         m.pop();
       }
       // front: the kitchen door on the left, the serving hatch on the right
-      boards(m, -W / 2, -0.5, 0, 2.78, WOOD.tan, 75, 0.28, 0, true);
-      tbox(m, -2.35, 1.0, 0.02, 1.0, 2.06, 0.05, TIM_D);
-      m.box(-2.35, 0.98, 0.05, 0.84, 1.96, 0.04, 0x4f6b54, 0);
-      for (const y of [0.4, 1.0, 1.6]) m.box(-2.35, y, 0.075, 0.84, 0.1, 0.02, shade(0x4f6b54, 0.65), 0);
+      const near = nearOf(d);
+      const KD = -2.35 + 2;
+      m.push().translate(-2, 0, 0);
+      wall(m, { w: 3, y0: 0, y1: 2.78, col: WOOD.tan, style: 'batten', holes: [doorHole('single', KD, 0.02, false)], seed: 75, age: 0.8 });
+      doorIn(m, { kind: 'single', x: KD, y: 0.02, trim: shade(WOOD.dark, 1.1), col: 0x4f6b54, glow: [2.3, 1.22, 0.4], finish: 'sawn', over: false }, near);
+      m.pop();
+      boards(m.push().translate(0, 0, -0.06).rotate(0, Math.PI, 0), 0.5, W / 2, 0, 2.78, 0x5a4636, 75, 0.4), m.pop();
       // the bill of fare, chalked
-      m.box(-1.15, 1.55, 0.03, 0.8, 1.0, 0.04, 0x1c1c1e, 0);
-      for (let i = 0; i < 5; i++) m.box(-1.15 - 0.08 * R(i), 1.9 - i * 0.17, 0.055, 0.5 - 0.2 * R(i + 4), 0.035, 0.01, 0xd8d4c8, 0);
-      boards(m, -0.5, W / 2, 0, 1.02, WOOD.red, 77, 0.26, 0, true);
-      tbox(m, 1.5, 1.05, 0.14, 4.15, 0.07, 0.66, shade(PLANK, 1.08));
-      boards(m, -0.5, W / 2, 2.3, 2.78, WOOD.tan, 79, 0.28);
-      for (const x of [-W / 2, -0.5, W / 2]) tbox(m, x, 1.4, 0, 0.16, 2.8, 0.16, TIM);
+      for (const [w, h, z, c] of [[0.9, 1.1, 0.03, shade(TIM, 1.2)], [0.8, 1.0, 0.042, 0x1c1c1e]] as [number, number, number, Col][]) m.box(-1.08, 1.55, z, w, h, 0.03, c, 0);
+      for (let i = 0; i < 5; i++) m.box(-1.08 - 0.08 * R(i), 1.9 - i * 0.17, 0.06, 0.5 - 0.2 * R(i + 4), 0.035, 0.01, 0xd8d4c8, 0);
+      m.push().translate(1.5, 0, 0);
+      wall(m, { w: 4, y0: 0, y1: 1.02, col: WOOD.red, style: 'clap', holes: [], seed: 77, age: 0.7 });
+      wall(m, { w: 4, y0: 2.3, y1: 2.78, col: WOOD.tan, style: 'clap', holes: [], seed: 79, age: 0.7 });
+      m.pop();
+      boards(m.push().translate(0, 0, -0.05).rotate(0, Math.PI, 0), -W / 2, 0.5, 0, 1.02, 0x5a4636, 77, 0.4), m.pop();
+      // the counter: two boards, their front edge worn pale by forty pairs of elbows
+      for (const [z, k] of [[-0.03, 1.0], [0.31, 1.12]] as const) tbox(m, 1.5, 1.05, z, 4.2, 0.07, 0.33, shade(PLANK, k));
+      baulk(m, [-0.58, 0.99, 0.42], [3.58, 0.99, 0.42], 0.05, 0.08, shade(TIM, 1.1), { seed: 78 });
+      for (const x of [-0.3, 1.5, 3.3]) kneeBrace(m, [x, 0.62, 0.05], [x, 0.98, 0.4], shade(TIM, 1.1), 78 + x);
+      for (const x of [-W / 2, -0.5, W / 2]) baulk(m, [x, -0.1, 0.02], [x, 2.84, 0.02], 0.18, 0.18, shade(TIM, 1.1), { arris: true, caps: 0, seed: 80 + x, k0: 0.7 });
+      baulk(m, [-W / 2 - 0.12, 2.86, 0.02], [W / 2 + 0.12, 2.86, 0.02], 0.16, 0.18, shade(TIM, 1.15), { arris: true, seed: 83 });
       // the shutter, propped open
       m.push().translate(1.5, 2.32, 0.08).rotate(-1.15, 0, 0);
       boards(m, -1.95, 1.95, -1.25, 0, WOOD.grey, 81, 0.3, 0, true);
@@ -733,11 +738,17 @@ function cookhouse(d: Dresser, FY: number): void {
       m.box(2.78, 1.3, 0.16, 0.14, 0.04, 0.04, 0x3d5a80, 0.5);
       m.blob(1.9, 1.17, 0.2, 0.2, 0.09, 0.13, 6, 3, 0xb8894a, 0);
       // roof of tin sheets, sloping to the front
-      for (let k = 0; k < 9; k++) {
-        const r = R(k * 3.3 + 5);
-        m.push().translate(-W / 2 + (k + 0.5) * (W / 9), 3.22 + r * 0.04, -D / 2 + 0.25).rotate(0.2, 0, 0);
-        m.box(0, 0, 0, W / 9 + 0.05, 0.03, D + 1.0 - r * 0.3, r < 0.3 ? shade(RUST, 1.0 + r) : shade(TIN, 0.6 + 0.45 * r), 0.3);
-        m.pop();
+      {
+        const [zf, zb] = [0.72, -D - 0.28];
+        const slope = 0.203;
+        const y = (z: number): number => 3.22 - (z + D / 2 - 0.25) * slope;
+        const cut = 0.9;
+        roofPlane(m, [-W / 2 - 0.22, y(zf), zf], [W / 2 + 0.22 + cut, 0, 0], [0, y(zb) - y(zf), zb - zf], shade(TIN, 0.78), new Rng(301), true, true);
+        roofPlane(m, [cut, y(zf) + 0.02, zf], [W / 2 + 0.22 - cut, 0, 0], [0, y(zb) - y(zf), zb - zf], shade(RUST, 1.2), new Rng(303), true, true);
+        for (let k = 0; k <= 6; k++) {
+          const x = -W / 2 - 0.12 + ((W + 0.24) * k) / 6;
+          baulk(m, [x, y(zf - 0.12) - 0.09, zf - 0.12], [x, y(-0.15) - 0.09, -0.15], 0.07, 0.12, shade(TIM, 1.1), { caps: 1, seed: k + 60 });
+        }
       }
       // ---- inside: the range, its pots, pans on a rail
       m.box(1.7, 0.47, -3.0, 2.3, 0.86, 0.95, 0x1e1c1c, 0.4);
@@ -811,17 +822,7 @@ function cookhouse(d: Dresser, FY: number): void {
 
 /** A long mess table with benches down both sides, laid for supper. Frame origin: the middle of the table. */
 function messTable(d: Dresser, m: MeshBuilder, len: number, seed: number): void {
-  for (let k = 0; k < 3; k++) tbox(m, (R(seed + k) - 0.5) * 0.1, 0.78, -0.3 + k * 0.3, len, 0.06, 0.29, shade(PLANK, 0.8 + 0.3 * R(seed * 3 + k)));
-  for (const sx of [-1, 1]) {
-    const x = sx * (len / 2 - 0.5);
-    trod(m, [x, 0, -0.4], [x, 0.76, 0.3], 0.05, 0.05, TIM_D);
-    trod(m, [x, 0, 0.4], [x, 0.76, -0.3], 0.05, 0.05, TIM_D);
-    for (const sz of [-1, 1]) {
-      tbox(m, 0, 0.44, sz * 0.82, len - 0.2, 0.06, 0.28, shade(PLANK, 0.75 + 0.2 * R(seed + sz)));
-      tbox(m, x * 0.9, 0.21, sz * 0.82, 0.1, 0.42, 0.24, TIM_D);
-    }
-  }
-  tbox(m, 0, 0.4, 0, len - 1.2, 0.07, 0.07, TIM_D);
+  messBoard(m, len, seed);
   const n = Math.floor(len / 0.75);
   for (let i = 0; i < n; i++) {
     const x = -len / 2 + 0.45 + i * 0.75;
@@ -900,20 +901,15 @@ function oreDock(d: Dresser, FY: number): void {
 
       // ---- the tipple: four legs, a hopper, a chute over the cart
       for (const sx of [-1, 1]) {
-        for (const sz of [-1, 1]) tbox(m, sx * 1.35, 3.55, TZ + sz * 1.45, 0.26, 7.3, 0.26, shade(TIM, 0.9 + 0.15 * sx * sz));
-        tbox(m, sx * 1.35, 2.75, TZ, 0.18, 0.22, 3.1, TIM_D);
-        tbox(m, sx * 1.35, 5.95, TZ, 0.18, 0.22, 3.1, TIM_D);
-        trod(m, [sx * 1.35, 0.3, TZ - 1.45], [sx * 1.35, 2.7, TZ + 1.45], 0.05, 0.05, shade(TIM, 0.8));
-        trod(m, [sx * 1.35, 0.3, TZ + 1.45], [sx * 1.35, 2.7, TZ - 1.45], 0.05, 0.05, shade(TIM, 0.8));
-        tbox(m, 0, 2.75, TZ + sx * 1.45, 2.9, 0.22, 0.18, TIM_D);
-        tbox(m, 0, 5.95, TZ + sx * 1.45, 2.9, 0.22, 0.18, TIM_D);
+        for (const sz of [-1, 1]) stagePost(m, sx * 1.35, TZ + sz * 1.45, 7.2, 0.27, shade(TIM, 1.05 + 0.15 * sx * sz), 20 + sx * 2 + sz);
+        for (const y of [2.75, 5.95]) {
+          baulk(m, [sx * 1.35, y, TZ - 1.72], [sx * 1.35, y, TZ + 1.72], 0.17, 0.24, shade(TIM, 1.1), { arris: true, seed: 24 + sx + y });
+          baulk(m, [-1.6, y + 0.02, TZ + sx * 1.45], [1.6, y + 0.02, TZ + sx * 1.45], 0.17, 0.22, shade(TIM, 1.0), { seed: 27 + sx + y });
+        }
+        baulk(m, [sx * 1.44, 0.3, TZ - 1.4], [sx * 1.44, 2.66, TZ + 1.4], 0.07, 0.16, shade(TIM, 1.05), { caps: 0, seed: 30 + sx });
+        baulk(m, [sx * 1.37, 0.3, TZ + 1.4], [sx * 1.37, 2.66, TZ - 1.4], 0.07, 0.16, shade(TIM, 0.95), { caps: 0, seed: 32 + sx });
       }
-      m.taper(0, 3.55, TZ, 0.7, 1.5, 0.8, 3.5, 3.3, shade(PLANK, 0.7), 0);
-      tbox(m, 0, 5.0, TZ, 2.46, 1.4, 2.66, shade(PLANK, 0.82));
-      for (let k = 0; k < 4; k++) {
-        tbox(m, 0, 4.45 + k * 0.36, TZ, 2.52, 0.05, 2.72, shade(TIM_D, 0.8));
-      }
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) tbox(m, sx * 1.22, 5.0, TZ + sz * 1.32, 0.12, 1.5, 0.12, TIM);
+      hopper(m, TZ, 2.8, 4.3, 5.75, [0.36, 0.42], [1.2, 1.3]);
       m.blob(0.2, 5.75, TZ, 1.0, 0.36, 1.1, 6, 3, ORE, 0);
       m.blob(-0.3, 5.95, TZ + 0.3, 0.3, 0.2, 0.3, 5, 2, 0x9a9aa8, 0.4);
       m.box(0, 2.45, TZ, 0.62, 0.8, 0.7, 0x3a3634, 0.4);
@@ -1201,6 +1197,12 @@ function candleLedges(d: Dresser, FY: number, cx: number, cz: number, sites: [nu
 const POOL = 1.3;
 const WALL_GLOW = 1.0;
 
+/** The great rock in the middle of the camp, and the ring of seats round it (from, to). */
+const ROCK_AT = [144.6, 55.2] as const;
+const BENCH = [1.72, 2.34] as const;
+/** The board walk: in from the drift, round the seats at a stride's distance, on to the store. */
+const WAY_IN: [number, number][] = [[160.6, 67.4], [156.4, 64.2], [151.8, 62.4], [147.4, 60.6], [143.2, 59.0], [140.2, 56.2], [136.4, 53.4]];
+
 function buildHollow(d: Dresser): void {
   const c = chamber('hollow');
   const FY = c.floorY;
@@ -1220,20 +1222,17 @@ function buildHollow(d: Dresser): void {
     m.pop();
 
     // the big one in the middle wears a mast for the lantern strings, and a bench round its foot
-    stalagmite(m, 144.6, 55.2, 1.25, 5.2, 1);
-    tbox(m, 144.6, 6.2, 55.2, 0.14, 4.4, 0.14, TIM_D);
-    tbox(m, 144.6, 8.3, 55.2, 0.9, 0.08, 0.08, TIM_D);
-    tbox(m, 144.6, 8.3, 55.2, 0.08, 0.08, 0.9, TIM_D);
-    for (let i = 0; i < 3; i++) m.cyl(144.6, 1.9 + i * 1.1, 2.0 + i * 1.1, 55.2, 1.0 - i * 0.28, 1.0 - i * 0.28, 7, IRON, 0.4);
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2 + 0.3;
-      m.push().translate(144.6 + Math.sin(a) * 1.75, 0, 55.2 + Math.cos(a) * 1.75).rotate(0, a, 0);
-      tbox(m, 0, 0.45, 0, 1.6, 0.07, 0.4, shade(PLANK, 0.8 + 0.25 * R(i)));
-      tbox(m, 0, 0.22, -0.1, 0.1, 0.44, 0.1, TIM_D);
-      m.pop();
+    m.push().translate(ROCK_AT[0], 0, ROCK_AT[1]);
+    campRock(m, 8.3);
+    ringBench(m, BENCH[0], BENCH[1]);
+    m.pop();
+    // two lanterns on irons let into it, and candles where the seats meet the stone
+    for (const [a, y, r] of [[1.05, 2.75, 1.28], [4.1, 3.35, 1.14]] as V3[]) {
+      const [sx, sz] = [Math.sin(a), Math.cos(a)];
+      m.rod([ROCK_AT[0] + sx * r * 0.6, y - 0.08, ROCK_AT[1] + sz * r * 0.6], [ROCK_AT[0] + sx * r, y + 0.04, ROCK_AT[1] + sz * r], 0.02, 0.02, 4, IRON, 0.4);
+      put(d, m, 'mn_bulb', ROCK_AT[0] + sx * r, y + 0.03, ROCK_AT[1] + sz * r, 1.3);
     }
-    put(d, m, 'mn_bulb', 145.5, 2.6, 55.7, 1.3);
-    put(d, m, 'mn_bulb', 143.9, 3.3, 54.5, 1.3);
+    for (const a of [0.3, 2.2, 3.4, 5.4]) put(d, m, 'mn_candles', ROCK_AT[0] + Math.sin(a) * 1.88, 0.47, ROCK_AT[1] + Math.cos(a) * 1.88, 0.8);
 
     stalagmite(m, 137.4, 63.6, 0.9, 3.5, 2);
     stalagmite(m, 138.5, 64.5, 0.45, 1.5, 3);
@@ -1252,21 +1251,7 @@ function buildHollow(d: Dresser): void {
     m.pop();
 
     // duckboards from the drift mouth into the camp
-    const walk: V3[] = [[160.6, 0, 67.4], [156.6, 0, 63.6], [151.6, 0, 61.6], [146.2, 0, 59.4], [140.6, 0, 55.6], [136.4, 0, 53.4]];
-    for (let i = 0; i < walk.length - 1; i++) {
-      const a = walk[i]!;
-      const b = walk[i + 1]!;
-      const L = Math.hypot(b[0] - a[0], b[2] - a[2]);
-      const yaw = Math.atan2(b[0] - a[0], b[2] - a[2]);
-      m.push().translate(a[0], 0, a[2]).rotate(0, yaw, 0);
-      const n = Math.floor(L / 0.42);
-      for (let k = 0; k < n; k++) {
-        if (R(i * 31 + k) < 0.12) continue;
-        tbox(m, (R(i * 7 + k) - 0.5) * 0.12, 0.035, (k + 0.5) * (L / n), 1.5 + 0.2 * R(k + i), 0.05, 0.34, shade(PLANK, 0.55 + 0.35 * R(i * 13 + k * 3)));
-      }
-      for (const sx of [-1, 1]) tbox(m, sx * 0.55, 0.01, L / 2, 0.12, 0.04, L, TIM_D);
-      m.pop();
-    }
+    boardWalk(m, WAY_IN);
 
     // the board at the way in
     m.push().translate(159.6, 0, 62.4).rotate(0, 2.35, 0);
@@ -1280,7 +1265,9 @@ function buildHollow(d: Dresser): void {
     // timber stacked for the sets, by the east wall
     for (let i = 0; i < 9; i++) trod(m, [160.2 + (i % 4) * 0.34, 0.16 + Math.floor(i / 4) * 0.3, 57.6], [160.6 + (i % 4) * 0.34, 0.16 + Math.floor(i / 4) * 0.3, 61.4 + 0.3 * R(i)], 0.15, 0.15, shade(TIM, 0.8 + 0.4 * R(i * 3)));
   });
-  for (const [x, z, r, h] of [[144.6, 55.2, 1.0, 3], [137.4, 63.6, 0.7, 2.4], [131.6, 64.6, 0.5, 2], [158.6, 56.6, 0.65, 2.2], [153.4, 68.4, 0.6, 2], [159.4, 51.6, 0.45, 1.6]] as [number, number, number, number][]) d.post(x, FY, z, r, h);
+  rockFloor(d, ROCK_AT[0], ROCK_AT[1], FY, BENCH[0], BENCH[1]);
+  boardWalkFloor(d, WAY_IN, FY);
+  for (const [x, z, r, h] of [[137.4, 63.6, 0.7, 2.4], [131.6, 64.6, 0.5, 2], [158.6, 56.6, 0.65, 2.2], [153.4, 68.4, 0.6, 2], [159.4, 51.6, 0.45, 1.6]] as [number, number, number, number][]) d.post(x, FY, z, r, h);
   d.solid(139.6, 50.7, 0.06, FY, 0, 0.4, 0, 2.4, 0.4, 0.45);
   d.solid(140.6, 62.4, 1.1, FY, 0, 0.4, 0, 1.5, 0.4, 0.45);
   d.solid(161.0, 59.6, 0.1, FY, 0, 0.4, 0, 0.8, 0.4, 2.0);
