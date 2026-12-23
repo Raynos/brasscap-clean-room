@@ -769,3 +769,21 @@ describe('the whole catalogue plays through the engine', () => {
     expect(leftovers).toEqual([]);
   });
 });
+
+it('nobody makes small talk between the shot that kills Amos and telling Ada, nor in a raid', () => {
+  const save = newGame();
+  save.level = 6;
+  for (const id of ['mq01', 'mq02', 'mq03']) save.quests[id] = { state: 'done', objective: 9, count: 0 };
+  save.quests.mq04 = { state: 'active', objective: 1, count: 0 };
+  const log = new QuestLog(new PlayerState(save));
+  const idles = (id: string) => log.talk(id).lines.filter((l) => getNpc(id)!.idle.includes(l.text ?? '')).length;
+  expect(idles('odalys')).toBe(1);
+  save.quests.mq04 = { state: 'active', objective: 2, count: 0 };
+  expect(idles('odalys')).toBe(0);
+  save.quests.mq04 = { state: 'ready', objective: 3, count: 0 };
+  expect(idles('odalys')).toBe(0);
+  save.quests.mq04 = { state: 'done', objective: 3, count: 0 };
+  expect(idles('odalys')).toBe(1);
+  log.hush = () => true;
+  expect(idles('odalys')).toBe(0);
+});
