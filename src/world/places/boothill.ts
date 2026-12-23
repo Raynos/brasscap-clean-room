@@ -25,7 +25,7 @@ import { WOOD, barrel, crate, lanternBody, made } from '../props/town';
 import { familyRail, gravePiece } from './graves';
 import { roadEdge } from '../roads';
 import type { KeepOut } from '../scatter';
-import { ashlar } from './used';
+import { ashlar, plaster } from './used';
 
 /** The butte the graveyard rings. */
 const CX = 92;
@@ -1425,8 +1425,8 @@ function buildChapel(d: Dresser): void {
       // paving, worn and heaved
       flags(m, -2.0, 2.0, BZ + 0.02, 0.45, 0.05, STONE_D, 7, 1.0);
       // plaster still clinging to the gable, and the shadow where the cross hung
-      m.poly([[-1.9, 0.5, BZ + 0.06], [0.4, 0.3, BZ + 0.06], [0.9, 2.2, BZ + 0.06], [-0.2, 3.4, BZ + 0.06], [-1.7, 2.9, BZ + 0.06]], PLASTER, 0, 0);
-      m.poly([[0.5, 3.7, BZ + 0.06], [1.9, 3.3, BZ + 0.06], [1.8, 4.2, BZ + 0.06], [0.7, 5.2, BZ + 0.06], [0.1, 4.6, BZ + 0.06]], shade(PLASTER, 0.92), 0, 0);
+      plaster(m, [[-1.9, 0.5], [0.4, 0.3], [0.9, 2.2], [-0.2, 3.4], [-1.7, 2.9]], BZ + 0.045, PLASTER, ADOBE, 3);
+      plaster(m, [[0.5, 3.7], [1.9, 3.3], [1.8, 4.2], [0.7, 5.2], [0.1, 4.6]], BZ + 0.045, shade(PLASTER, 0.92), ADOBE, 5);
       // a round window, blind
       m.push().translate(-0.05, 5.55, BZ + 0.05).rotate(Math.PI / 2, 0, 0);
       m.cyl(0, 0, 0.06, 0, 0.4, 0.4, 8, shade(ADOBE, 0.7), 0);

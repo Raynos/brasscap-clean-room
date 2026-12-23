@@ -361,7 +361,7 @@ export function stationHouse(d: Dresser, x: number, z: number, yaw: number, y: n
       wire(m, [-1.2, 3.2, 0.04], [-1.2, 3.22, 0.27], 0.013, IRON_DARK, 0.4);
       wire(m, [-1.2, 3.08, 0.04], [-1.2, 3.21, 0.2], 0.01, IRON_DARK, 0.4);
       // ---- what the agent uses, along the front: the desk by the door with the freight book open under its lantern, the
-      // count on the boards over it; the hours in their place; the fire buckets; a broom
+      // count on the boards over it; the hours in their place; the fire buckets
       m.push().translate(-1.62, FL + 1.06, 0.045);
       wallShelf(m, 0, 0, 0.98, 0.34, shade(WOOD.dark, 1.15));
       tallyBook(m, 0.12, 0, 0.18, 0.12);
@@ -371,7 +371,6 @@ export function stationHouse(d: Dresser, x: number, z: number, yaw: number, y: n
       billsOnNail(m, -1.24, FL + 1.98, 0.045, 5, 4);
       fireBuckets(m, 4.62, FL + 1.72);
       billsOnNail(m, 2.05, FL + 1.72, 0.045, 9, 2);
-      made(m, 'broom', -4.35, FL, 0.12, 0);
       // ---- the stove pipe: out through a sheet of lead, a collar, a band, a hat on three legs
       const [px, pz] = [2.53, -3.84];
       const iron = mixCol(IRON_DARK, 0x5a4a44, 0.35);

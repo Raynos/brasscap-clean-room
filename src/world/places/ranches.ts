@@ -14,7 +14,8 @@ import type { Dresser } from '../dress';
 import type { KeepOut } from '../scatter';
 import { WOOD, barrel, campfire, cartWheel, crate, fence, fenceBays, hitchingPost, lanternBody, made, tent, trough, well } from '../props/town';
 import { coffeePot, cup, plates, turned } from './furniture';
-import { ashlar, basin, bushel, drunk, plankBench, rocker, towel, wallShelf } from './used';
+import { apple, ashlar, basin, bushel, drunk, plankBench, rocker, towel, wallShelf } from './used';
+import { shapeOf } from '../props/packs';
 import { stairs } from './canyon';
 import { barn, house, stoneChimney } from './homestead';
 import { ranchPost, ranchRail, ranchYard } from './ranch-yard';
@@ -2465,23 +2466,21 @@ function buildPruitt(d: Dresser, keep: KeepOut[]): void {
 
 // ====================================================================== the Hollis homestead
 
-/** An apple tree in fruit: a forked trunk and three clumps. */
-function appleTree(m: MeshBuilder, seed: number, s = 1): void {
+/** An apple tree in fruit: a broad small crown on a forked trunk, and the fruit hung where its leaves are. */
+function appleTree(d: Dresser, x: number, z: number, yaw: number, seed: number, s: number): void {
+  const kind = seed % 2 ? 'cottonwood_a' : 'cottonwood_b';
+  d.put(kind, x, d.ground.heightAt(x, z), z, yaw, s, [0.94, 0.98, 0.72]);
+  const at = shapeOf(kind, 2)?.getAttribute('position');
+  if (!at) return;
   const r = new Rng(seed * 131 + 7);
-  const bark: Col = 0x5a4636;
-  m.rod([0, -0.2, 0], [0.1 * s, 1.3 * s, 0.05], 0.14 * s, 0.1 * s, 5, bark, 0);
-  for (const [x, y, z, q] of [
-    [-0.6, 2.2, 0.2, 0.95],
-    [0.65, 2.45, -0.3, 1.0],
-    [0.1, 2.95, 0.45, 0.8],
-  ] as [number, number, number, number][]) {
-    m.rod([0.1 * s, 1.25 * s, 0.05], [x * s * 0.8, (y - 0.3) * s, z * s * 0.8], 0.07 * s, 0.04 * s, 4, bark, 0);
-    m.blob(x * s, y * s, z * s, q * s, q * 0.72 * s, q * 0.95 * s, 6, 3, shade(0x5d7a3c, 0.82 + 0.3 * r.next()), 0);
-    for (let k = 0; k < 5; k++) {
-      const a = r.next() * Math.PI * 2;
-      m.blob(x * s + Math.cos(a) * q * s * 0.86, y * s - q * 0.3 * s + (r.next() - 0.5) * 0.5 * s, z * s + Math.sin(a) * q * s * 0.82, 0.075, 0.075, 0.075, 4, 2, k % 3 ? 0xb8402a : 0xc9a03a, 0.3);
+  d.place(x, z, yaw, (m) => {
+    for (let k = 0, n = 0; k < 400 && n < 16; k++) {
+      const i = Math.floor(r.next() * at.count);
+      const [px, py, pz] = [at.getX(i), at.getY(i), at.getZ(i)];
+      if (py < 2.6 || py > 6.4 || Math.hypot(px, pz) < 1.3) continue;
+      apple(m, px * s * 1.02, py * s - 0.05, pz * s * 1.02, seed * 20 + n++, 1.15);
     }
-  }
+  });
 }
 
 /**
@@ -2642,12 +2641,11 @@ function buildHollis(d: Dresser, keep: KeepOut[]): void {
       d.place(x, z, 0.7, (m) => {
         m.cyl(0, -0.1, 0.35, 0, 0.15, 0.13, 6, 0x5a4636, 0);
         m.cyl(0, 0.35, 0.36, 0, 0.13, 0.13, 6, 0xc9b088, 0);
-        m.rod([0.3, 0.12, 0.2], [1.9, 0.2, 0.9], 0.1, 0.06, 5, 0x5a4636, 0);
-        m.blob(2.2, 0.4, 1.0, 0.7, 0.4, 0.6, 6, 3, shade(0x5d7a3c, 0.7), 0);
       });
+      d.put('cottonwood_b', x + 0.5, g.heightAt(x, z) + 0.16, z + 0.2, 0.7, 0.33, [0.86, 0.8, 0.56], 0.33, 1.45);
       return;
     }
-    d.place(x, z, k * 1.7, (m) => appleTree(m, k + 1, sc));
+    appleTree(d, x, z, k * 1.7, k + 1, sc * 0.44);
     d.post(x, g.heightAt(x, z), z, 0.16, 1.4);
   });
   paling(
@@ -2674,11 +2672,14 @@ function buildHollis(d: Dresser, keep: KeepOut[]): void {
       [1.5, 1.1, false],
       [-1.6, 2.6, true],
     ] as [number, number, boolean][]) {
-      m.cyl(bx, 0, 0.3, bz, 0.2, 0.27, 8, 0xa88a58, 0);
-      if (full) for (let k = 0; k < 6; k++) m.blob(bx + Math.cos(k) * 0.12, 0.31, bz + Math.sin(k) * 0.12, 0.07, 0.07, 0.07, 4, 2, k % 3 ? 0xb8402a : 0xc9a03a, 0.3);
+      bushel(m, bx, 0, bz, 1.2, full);
     }
     const r = new Rng(77);
-    for (let k = 0; k < 16; k++) m.blob(-2.2 + r.next() * 5.5, 0.05, -1.4 + r.next() * 5.4, 0.065, 0.06, 0.065, 4, 2, k % 3 ? 0xa8382a : 0xb89a3a, 0.2);
+    for (let k = 0; k < 16; k++) {
+      const [ax, az] = [-2.2 + r.next() * 5.5, -1.4 + r.next() * 5.4];
+      const p = m.xf(ax, 0, az);
+      apple(m, ax, g.heightAt(p.x, p.z) - p.y + 0.035, az, k, 1.1, [r.next() * 3, k, r.next() * 3]);
+    }
   });
   keep.push({ x: 303.4, z: 437.4, r: 0, hx: 4.4, hz: 4.4, yaw: 0 });
 

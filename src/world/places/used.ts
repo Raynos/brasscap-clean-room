@@ -536,8 +536,83 @@ export function chain(m: MeshBuilder, at: V3, n: number, lean = 0): void {
   }
 }
 
+/** One apple, its middle at (x, y, z): most of them red, some still green. */
+export function apple(m: MeshBuilder, x: number, y: number, z: number, seed: number, s = 1, lie: V3 = [0, seed, 0]): void {
+  const c = hash1(seed * 5.1 + 3) < 0.74 ? shade(0xa82c1e, 0.85 + 0.35 * hash1(seed * 2.3)) : shade(0xb0a040, 0.95);
+  m.push().translate(x, y, z).rotate(...lie).scale(s);
+  turned(m, [[0.016, -0.034, shade(c, 0.7)], [0.036, -0.018], [0.041, 0.006, shade(c, 1.08)], [0.032, 0.028, shade(c, 1.15)], [0.012, 0.03, shade(c, 0.8)]], 7, c, 0.5);
+  wire(m, [0, 0.026, 0], [0.006, 0.05, 0], 0.003, 0x4a3422);
+  m.pop();
+}
+
+/**
+ * Plaster still holding to a wall that faces +z: the patch `pts` (seen from in front, against the clock) with its edge
+ * broken off by the finger, its own thickness along the foot, two cracks, and a hole or two through to the wall.
+ */
+export function plaster(m: MeshBuilder, pts: readonly (readonly [number, number])[], z: number, col: Col, wall: Col, seed: number): void {
+  const r = (k: number): number => hash1(seed * 17.3 + k * 3.1);
+  const T = 0.022;
+  const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length;
+  const cy = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+  const rim: [number, number][] = [];
+  let k = 0;
+  pts.forEach((p, i) => {
+    const q = pts[(i + 1) % pts.length]!;
+    const L = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    const n = Math.max(2, Math.round(L / 0.13));
+    // (the break wanders: a slow bend with a finger's roughness on it)
+    const [nx, ny] = [(q[1] - p[1]) / L, -(q[0] - p[0]) / L];
+    for (let j = 0; j < n; j++, k++) {
+      const t = j / n;
+      const o = 0.16 * Math.sin(t * 9 + r(i) * 6) * Math.sin(t * Math.PI) + 0.09 * (r(k + 40) - 0.5);
+      rim.push([p[0] + (q[0] - p[0]) * t + nx * o, p[1] + (q[1] - p[1]) * t + ny * o]);
+    }
+  });
+  const N = rim.length;
+  // three rings to the middle, each its own tone: the edge is stained, the middle holds the wash
+  const ring = (f: number, j: number): V3 => {
+    const p = rim[j % N]!;
+    return [cx + (p[0] - cx) * f, cy + (p[1] - cy) * f, z + T];
+  };
+  const tone = (f: number, j: number): Col => shade(mixCol(col, wall, f > 0.95 ? 0.42 : 0.22 * f * r((j % N) + 300)), 0.9 + 0.12 * r((j % N) * 3 + Math.round(f * 7)));
+  for (let j = 0; j < N; j++) {
+    for (const [a, b] of [[1, 0.86], [0.86, 0.5]] as const) quad(m, ring(a, j), ring(a, j + 1), ring(b, j + 1), ring(b, j), tone(a, j), tone(a, j + 1), tone(b, j + 1), tone(b, j));
+    m.tri(...([ring(0.5, j), ring(0.5, j + 1), [cx, cy, z + T] as V3].map((p, i) => m.vert(p[0], p[1], p[2], tone(i < 2 ? 0.5 : 0, j + i), 0)) as [number, number, number]));
+    const [p, q] = [rim[j]!, rim[(j + 1) % N]!];
+    quad(m, [p[0], p[1], z], [q[0], q[1], z], [q[0], q[1], z + T], [p[0], p[1], z + T], shade(col, q[0] > p[0] ? 0.42 : 1.1));
+  }
+  for (let c = 0; c < 3; c++) {
+    let [x, y] = rim[Math.floor(r(c + 500) * N)]!;
+    const [ex, ey] = [cx + (r(c + 510) - 0.5) * 0.5, cy + (r(c + 520) - 0.5) * 0.7];
+    const n = 9;
+    for (let i = 0; i < n; i++) {
+      const f = 1 / (n - i);
+      const nx = x + (ex - x) * f + (i < n - 1 ? 0.1 * (r(c * 20 + i + 530) - 0.5) : 0);
+      const ny = y + (ey - y) * f + (i < n - 1 ? 0.12 * (r(c * 20 + i + 540) - 0.5) : 0);
+      const L = Math.hypot(nx - x, ny - y) || 1;
+      const w = 0.005 * (1 - i / n) + 0.0012;
+      const [ox, oy] = [(-(ny - y) / L) * w, ((nx - x) / L) * w];
+      const v = z + T + 0.0025;
+      quad(m, [x - ox, y - oy, v], [nx - ox, ny - oy, v], [nx + ox, ny + oy, v], [x + ox, y + oy, v], shade(wall, 0.42));
+      [x, y] = [nx, ny];
+    }
+  }
+  for (let c = 0; c < 2; c++) {
+    const [hx, hy] = [cx + (r(c + 700) - 0.5) * 1.1, cy + (r(c + 710) - 0.5) * 1.4];
+    const n = 11;
+    const at = (i: number, f: number): V3 => {
+      const a = (i / n) * 6.283;
+      const q = f * (0.07 + 0.1 * r(c * 30 + (i % n) + 720)) * (1 + 0.6 * r(c + 740));
+      return [hx + Math.cos(a) * q * 1.3, hy + Math.sin(a) * q, z + T + 0.002];
+    };
+    for (let i = 0; i < n; i++) {
+      m.tri(...([at(i, 1), at(i + 1, 1), [hx, hy, z + T + 0.002] as V3].map((p, j) => m.vert(p[0], p[1], p[2], shade(wall, j < 2 ? (Math.sin((i / n) * 6.283) > 0 ? 0.5 : 0.78) : 0.8), 0)) as [number, number, number]));
+    }
+  }
+}
+
 /** A bushel basket of apples: splints up and down, two hoops, wire handles, the fruit heaped over the rim. */
-export function bushel(m: MeshBuilder, x: number, y: number, z: number, s = 1): void {
+export function bushel(m: MeshBuilder, x: number, y: number, z: number, s = 1, full = true): void {
   m.push().translate(x, y, z).scale(s);
   const splint: Col = 0xb0905c;
   const n = 14;
@@ -548,18 +623,15 @@ export function bushel(m: MeshBuilder, x: number, y: number, z: number, s = 1): 
     quad(m, P(a, 0.165, 0), P(b, 0.165, 0), P(b, 0.222, 0.22), P(a, 0.222, 0.22), shade(c, 0.72), shade(c, 0.72), c, c);
     for (const [v, r] of [[0.02, 0.176], [0.105, 0.198], [0.196, 0.222]] as const) quad(m, P((i / n) * 6.283, r, v), P(((i + 1) / n) * 6.283, r, v), P(((i + 1) / n) * 6.283, r + 0.006, v + 0.026), P((i / n) * 6.283, r + 0.006, v + 0.026), shade(splint, 0.98), shade(splint, 0.98), shade(splint, 1.2), shade(splint, 1.2));
   }
-  turned(m, [[0.215, 0.2, shade(splint, 0.5)], [0.02, 0.215, 0x4a2a1a]], 12, 0x4a2a1a, 0, false, 2);
+  if (full) turned(m, [[0.215, 0.2, shade(splint, 0.5)], [0.02, 0.215, 0x4a2a1a]], 12, 0x4a2a1a, 0, false, 2);
+  else turned(m, [[0.16, 0.012, shade(splint, 0.4)], [0.216, 0.22, shade(splint, 0.86)]], 14, splint, 0, true);
   for (const q of [-1, 1]) {
     wire(m, [q * 0.222, 0.19, -0.05], [q * 0.262, 0.225, 0], 0.0045, 0x3a3634, 0.4);
     wire(m, [q * 0.262, 0.225, 0], [q * 0.222, 0.19, 0.05], 0.0045, 0x3a3634, 0.4);
   }
-  for (let i = 0; i < 15; i++) {
+  for (let i = 0; i < (full ? 15 : 0); i++) {
     const [r, t, v] = i < 9 ? [0.15, (i / 9) * 6.283, 0.225] : i < 14 ? [0.078, ((i - 9) / 5) * 6.283 + 0.4, 0.262] : [0, 0, 0.296];
-    const c = hash1(i * 5.1 + x) < 0.72 ? shade(0xa82c1e, 0.85 + 0.35 * hash1(i * 2.3)) : shade(0xb8a040, 0.95);
-    m.push().translate(Math.sin(t) * r, v, Math.cos(t) * r).rotate(hash1(i) * 0.7, i * 1.3, 0.4 * hash1(i * 3));
-    turned(m, [[0.016, -0.034, shade(c, 0.7)], [0.036, -0.018], [0.041, 0.006, shade(c, 1.08)], [0.032, 0.028, shade(c, 1.15)], [0.012, 0.03, shade(c, 0.8)]], 7, c, 0.5);
-    wire(m, [0, 0.026, 0], [0.006, 0.046, 0], 0.003, 0x4a3422);
-    m.pop();
+    apple(m, Math.sin(t) * r, v, Math.cos(t) * r, i + x, 1, [hash1(i) * 0.7, i * 1.3, 0.4 * hash1(i * 3)]);
   }
   m.pop();
 }

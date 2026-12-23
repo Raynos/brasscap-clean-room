@@ -867,7 +867,7 @@ function jail(d: Dresser, keep: KeepOut[]): void {
       bedding(m, 1.8, 0.7, 41, 0x5a5648);
       m.pop();
       boot(m, 1.9, bunkY - 0.55, -D + T + 1.05, 2.2, 0x33231b, true);
-      chalkTally(m, 0.62, bunkY + 0.62, -D + T + 0.024, 47, 1.0, 5, 0xc8c0ae);
+      chalkTally(m, 0.62, bunkY + 0.62, -D + T + 0.062, 47, 1.0, 5, 0xc8c0ae);
       for (const sx of [-0.9, -0.3]) {
         plate(m, [sx, 1.62, -D + T + 0.03], [0, 0, 1], [1, 0, 0], 0.13, 0.13, 1);
         chain(m, [sx, 1.6, -D + T + 0.06], 12, sx < -0.5 ? 0.35 : -0.2);
