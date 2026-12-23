@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { SFX_NAMES } from '../audio/types';
-import { CUES, decideMusic, enemyVoice, missingCues, pushOf, resolveCue, type MusicInputs } from './audiobridge';
+import { CUES, decideMusic, endingTheme, enemyVoice, missingCues, pushOf, resolveCue, type MusicInputs } from './audiobridge';
 import { ENEMIES } from './data/enemies';
 import type { WeaponClass } from './defs';
 
@@ -124,6 +124,16 @@ describe('music state', () => {
     // the main theme: over the place, under a fight
     expect(m({ story: 'theme', overhead: 60, y: 20 })).toBe('theme');
     expect(m({ story: 'theme', combat: true, riding: true })).toBe('train');
+  });
+
+  it('plays the theme over the ending as it happens, and not over a save made after it', () => {
+    expect(endingTheme(null, 'done', 0)).toBe(0);
+    expect(endingTheme(null, 'ready', 0)).toBe(0);
+    expect(endingTheme('none', 'active', 0)).toBe(0);
+    expect(endingTheme('active', 'active', 0)).toBe(0);
+    expect(endingTheme('active', 'ready', 0)).toBeGreaterThan(60);
+    expect(endingTheme('ready', 'done', 80)).toBe(45);
+    expect(endingTheme('done', 'done', 12)).toBe(12);
   });
 
   it('brings the drums in with the danger', () => {
