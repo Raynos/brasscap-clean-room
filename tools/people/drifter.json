@@ -92,6 +92,7 @@
   "tails": true,
   "skirt": true
  },
+ "tidy": true,
  "levels": [
   {
    "hands": 2200,
@@ -104,10 +105,10 @@
    "wear": 6000
   },
   {
-   "flesh": 640,
-   "hands": 110,
-   "hair": 360,
-   "wear": 1000
+   "flesh": 560,
+   "hands": 100,
+   "hair": 230,
+   "wear": 750
   }
  ],
  "outline": [

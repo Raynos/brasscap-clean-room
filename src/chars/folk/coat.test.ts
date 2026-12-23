@@ -9,12 +9,11 @@ import { HumanAnim } from '../humanAnim';
 import { B, buildHumanoid } from '../humanoid';
 import { lookFor } from '../looks';
 import { buildWeapon } from '../weapons';
-import { floats, view, type FolkFile, type FolkInfo } from './file';
+import { floats, unpack, view, type FolkFile } from './file';
 
-const read = (id: string) => {
+const read = async (id: string) => {
   const b = readFileSync(`public/people/${id}.bin`);
-  const n = b.readUInt32LE(0);
-  return { info: JSON.parse(b.subarray(4, 4 + n).toString('utf8')) as FolkInfo, data: new Uint8Array(b.subarray(4 + n)).slice().buffer };
+  return unpack(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer);
 };
 
 /** How far past 1.6 times its own length an edge may go. With both arms straight up the yoke rides up with the
@@ -48,9 +47,9 @@ function cloth(file: Pick<FolkFile, 'info' | 'data'>, name: string) {
   return { P, bones, weights, seams: [...places.values()].filter((g) => g.length > 1), edges };
 }
 
-const file = read('drifter-h');
+const [file, talk] = [await read('drifter-h'), await read('drifter-h.near')];
 const LEVELS = ['near.wear', 'mid.wear', 'far.all'];
-const cloths = LEVELS.map((n) => cloth(file, n));
+const cloths = LEVELS.map((n) => cloth(n.startsWith('near') ? talk : file, n));
 
 /** pose, then skin: how far the worst seam gapes and how far the worst edge is drawn out, metres */
 function strain(h: ReturnType<typeof buildHumanoid>) {
