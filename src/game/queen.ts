@@ -11,6 +11,7 @@
 // there, so her brain (mobs/brains.ts queenFight) fights from a standstill
 // while the world goes by.
 import { scriptIds } from '../story/heard';
+import { RISES } from '../story/sets/marks';
 import * as THREE from 'three';
 import type { Shot } from './director-logic';
 import { bus } from '../core/events';
@@ -387,7 +388,7 @@ export class QueenHunt implements System {
     // this very frame. Her normal brain still surfaces her and chooses a blow.
     const film = g.story?.director;
     const rising = film?.scene?.id === 'rises' && film.filming;
-    m.mem.blocked = blocked || (rising && film.t < 2.52) ? 1 : 0;
+    m.mem.blocked = blocked || (rising && film.t < RISES.breach) ? 1 : 0;
     if (rising) m.mem.cd = Math.max(m.mem.cd ?? 0, m.time + 0.12);
     // (nor does she ride up and down with the ground while a blow is coming, or it lands over or under the roof)
     if (!wall && !m.busy) this.gy += (Math.min(ground, RAIL_Y - 0.6) - this.gy) * Math.min(1, dt * (m.burrowed ? 8 : 2.5));

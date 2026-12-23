@@ -6,6 +6,7 @@ import { HUNT } from '../../game/queen-logic';
 import { RIVER_Y } from '../../world/layout';
 import { Surge } from '../props/surge';
 import { Steam } from '../props/steam';
+import { FALLS, RISES } from './marks';
 import { SceneSet } from './set';
 
 const ease = THREE.MathUtils.smoothstep;
@@ -53,18 +54,18 @@ export class TrestleSet extends SceneSet {
   override update(t: number, dt: number): void {
     if (this.off) return;
     const fall = this.falling;
-    const age = t - (fall ? 2.3 : 2.54);
+    const age = t - (fall ? FALLS.head : RISES.breach);
     if (this.foe) {
       const { body, p } = this.foe;
-      body.mesh.visible = t < 3;
-      if (t < 3) {
-        const loose = ease(t, 0.23, 2.97);
-        body.pose({ ...p, t, raised: 1, limp: loose, snap: (1 - ease(t, 0, 1.25)) * 0.92,
+      body.mesh.visible = t < FALLS.wave;
+      if (t < FALLS.wave) {
+        const loose = ease(t, FALLS.teeth, FALLS.wave);
+        body.pose({ ...p, t, raised: 1, limp: loose, snap: (1 - ease(t, FALLS.hit, FALLS.beams)) * 0.92,
           aim: v.set(0, 16, HUNT.lateral - 1.3), jaw: 0.09 + 0.58 * ease(t, 0.14, 1.1), toss: 0.24 * Math.sin(loose * Math.PI) });
       }
     }
-    const h = fall ? 3.05 * ease(age, -0.4, 0.84) * (1 - ease(age, 1.48, 3.66))
-      : (0.19 + 1.64 * ease(t, 0, 2.68)) * (1 - ease(t, 2.7, 4.65));
+    const h = fall ? 3.05 * ease(age, -0.4, 0.84) * (1 - ease(t, FALLS.wave + 0.78, FALLS.wash))
+      : (0.19 + 1.64 * ease(t, RISES.swell, RISES.breach)) * (1 - ease(t, RISES.breach + 0.18, RISES.growl - 0.45));
     const radius = fall ? 2.35 + 3.34 * Math.max(age, 0) : 1.9 + 1.69 * t;
     this.surge.update(t, radius, h);
     this.puff -= dt;

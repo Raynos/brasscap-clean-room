@@ -17,6 +17,7 @@ import { Sparks } from '../props/sparks';
 import { Steam } from '../props/steam';
 import { ember } from '../props/stuff';
 import { feel, handTo, lastWord } from './pose';
+import { HOBB } from './marks';
 import { SceneSet } from './set';
 
 const CLIP = 'hobb_fuse';
@@ -159,7 +160,7 @@ export class HobbSet extends SceneSet {
       this.steam.puff({ at: _v, vel: _w.set((Math.random() - 0.5) * 0.05, 0.2, 0.03), size: 0.022, grow: 7, life: 1.7, alpha: 0.32, rise: 0.05, drag: 0.6, swell: 0.12 });
     }
     this.burnAt -= dt;
-    if (shot === 0 && t > 2.05 && this.burnAt <= 0) {
+    if (shot === 0 && t >= HOBB.fuse && this.burnAt <= 0) {
       this.burnAt = 0.035;
       marks?.fuse?.getWorldPosition(_v);
       this.spaces.get('wharf')!.worldToLocal(_v);

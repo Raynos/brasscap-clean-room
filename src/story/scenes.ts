@@ -6,7 +6,7 @@
 import type { SceneDef } from './scene-def';
 import { FALLS, RISES, WAKES } from './second-half';
 import { COUNT } from './roll';
-import { COACH, CORD, HAND, LIFT } from './sets/marks';
+import { BESS, COACH, CORD, DEACON, HAND, HOBB, LIFT } from './sets/marks';
 import { lineSecs } from './script';
 
 /** Lines one after another from `t`, each given its time and a gap. */
@@ -131,9 +131,9 @@ export const SCENES: readonly SceneDef[] = [
     shots: [
       { t: 0, frame: ['rope'], laid: { in: 'nave', from: [-0.68, 1.22, 0.94], look: [0.02, 0.98, 0.3], to: [-0.64, 1.36, 0.92], lookTo: [0.02, 1.36, 0.3], sway: 0.002 }, fov: 26, focus: 'rope', open: 0.5, tall: { fov: 38 } },
       { t: 2.5, frame: ['deacon+1.6'], laid: { in: 'nave', from: [0.44, 1.6, 0.98], look: [0, 1.6, 0.05], to: [0.42, 1.6, 0.93], sway: 0.003 }, fov: 26, focus: 'deacon+1.6', open: 0.5, tall: { fov: 32 } },
-      { t: 4.5, frame: ['you+1.2'], laid: { in: 'nave', from: [-0.95, 1.72, -0.33], look: [5.77, 1.0, 5.54], to: [-0.9, 1.72, -0.29], sway: 0.003 }, fov: 30, tall: { fov: 40 } },
+      { t: DEACON.decay, frame: ['you+1.2'], laid: { in: 'nave', from: [-0.95, 1.72, -0.33], look: [5.77, 1.0, 5.54], to: [-0.9, 1.72, -0.29], sway: 0.003 }, fov: 30, tall: { fov: 40 } },
     ],
-    lines: [{ t: 2.64, id: '5.20' }],
+    lines: [{ t: DEACON.counting, id: '5.20' }],
     events: [{ t: 4.7, do: 'name:The Deacon' }],
   },
   // 5. The page
@@ -155,7 +155,7 @@ export const SCENES: readonly SceneDef[] = [
       { t: 2, frame: ['bess+1.2'], laid: { in: 'cab', from: [0.12, 2.02, -1.3], look: [-0.12, 2.0, -3.0], to: [0.1, 2.3, -1.28], lookTo: [-0.12, 2.86, -3.0], sway: 0.004 }, fov: 48, tall: { fov: 66 } },
       { t: 4, frame: ['bess+1.7'], laid: { in: 'cab', from: [0.2, 3.02, -2.12], look: [-0.06, 3.1, -3.0], to: [0.19, 3.03, -2.16], sway: 0.004 }, fov: 34, focus: 'bess+1.8', open: 0.5, tall: { fov: 44 } },
     ],
-    lines: [{ t: 2.35, id: '8.10' }],
+    lines: [{ t: BESS.recognition, id: '8.10' }],
     events: [{ t: 4.15, do: 'name:Boiler Bess' }],
   },
   // 8. The empty chain, and the cord
@@ -176,10 +176,10 @@ export const SCENES: readonly SceneDef[] = [
     yields: true,
     shots: [
       { t: 0, frame: ['hobb+1.1'], laid: { in: 'chair', from: [0.5, 1.05, 1.75], look: [-0.06, 1.0, 0.1], to: [0.3, 1.0, 1.35], sway: 0.004 }, fov: 32, focus: 'face', open: 0.5, tall: { fov: 48 } },
-      { t: 2.5, frame: ['spark'], laid: { in: 'wharf', from: [93.1, 0.9, 326.9], look: [94.3, 0.5, 333], to: [92.7, 2.7, 326.5], lookTo: [94.6, 0.2, 336], sway: 0.004 }, fov: 44, tall: { fov: 60 } },
-      { t: 4.5, frame: ['hobb+1.4'], laid: { in: 'bars', from: [0.22, 1.5, 1.75], look: [0.02, 1.42, 0], to: [0.2, 1.5, 1.68], sway: 0.003 }, fov: 32, tall: { fov: 46 } },
+      { t: HOBB.hiss, frame: ['spark'], laid: { in: 'wharf', from: [93.1, 0.9, 326.9], look: [94.3, 0.5, 333], to: [92.7, 2.7, 326.5], lookTo: [94.6, 0.2, 336], sway: 0.004 }, fov: 44, tall: { fov: 60 } },
+      { t: HOBB.cage, frame: ['hobb+1.4'], laid: { in: 'bars', from: [0.22, 1.5, 1.75], look: [0.02, 1.42, 0], to: [0.2, 1.5, 1.68], sway: 0.003 }, fov: 32, tall: { fov: 46 } },
     ],
-    lines: [{ t: 3.24, id: '9.10' }],
+    lines: [{ t: HOBB.greeting, id: '9.10' }],
     events: [{ t: 4.75, do: 'name:Ma Hobb' }],
   },
   // the cage, halfway down, in the dark

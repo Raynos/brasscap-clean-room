@@ -1,6 +1,7 @@
 // The silver in the Sump and at the winch is one hide. Each plate is a
 // scalloped fan with a rolled lip, a tarnished root and a ridge down its back.
 // +z faces the lens. Around the eye two courses part along the same seam.
+import { WAKES } from '../sets/marks';
 import * as THREE from 'three';
 import { metal } from './stuff';
 
@@ -89,11 +90,15 @@ export class LodeEye {
     this.open(0);
   }
 
+  private lastGap = -1;
+
   open(seconds: number): void {
-    const gap = 0.13 * ease(seconds, 0.32, 1.14) + 0.87 * ease(seconds, 1.12, 2.62);
-    const look = ease(seconds, 2.68, 3.03);
+    const gap = 0.13 * ease(seconds, WAKES.seam, WAKES.plates) + 0.87 * ease(seconds, WAKES.plates, WAKES.seen - 0.06);
+    const look = ease(seconds, WAKES.seen, WAKES.seen + 0.35);
     this.gaze.position.x = -0.13 * (1 - look);
-    this.pupil.scale.set(0.235 - 0.148 * ease(seconds, 2.45, 3.49), 0.495, 0.048);
+    this.pupil.scale.set(0.235 - 0.148 * ease(seconds, WAKES.seen - 0.23, WAKES.seen + 0.81), 0.495, 0.048);
+    if (gap === this.lastGap) return;
+    this.lastGap = gap;
     for (const [i, m] of this.lids.entries()) {
       const rest = this.rest[i], p = m.geometry.getAttribute('position');
       for (let n = 0; n < p.count; n++) {

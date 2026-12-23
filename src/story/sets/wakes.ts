@@ -9,6 +9,7 @@ import { LodeEye, scales } from '../props/lode';
 import { at, forge, painted, rivets } from '../props/plate';
 import { glass, glaze, metal } from '../props/stuff';
 import { feel, lastWord, setPose } from './pose';
+import { WAKES } from './marks';
 import { SceneSet } from './set';
 
 const ease = THREE.MathUtils.smoothstep;
@@ -57,7 +58,7 @@ export class WakesSet extends SceneSet {
   private tray!: THREE.Group;
   private knock = 0;
   private shot = -1;
-  private light!: ReturnType<SceneSet['lamp']>;
+  private keyLight!: ReturnType<SceneSet['lamp']>;
 
   enter(): void {
     this.hideDrifter();
@@ -85,29 +86,29 @@ export class WakesSet extends SceneSet {
       const a = this.bring(i ? 'hand' + i : 'sam', i ? { ...lookFor('miner'), lean: true } : SAM_ABOARD, 212 + i, hands);
       a.at(x, 0, -0.79 * i, -x * 0.43);
       lastWord(a, () => {
-        const turn = ease(this.t, 13.23 + 0.14 * i, 13.97 + 0.24 * i);
+        const turn = ease(this.t, 13.23 + 0.14 * i, WAKES.breath - 0.23 + 0.24 * i);
         setPose(a.human, { head: [-0.37 * (1 - turn) + 0.07 * turn, -0.84 * (1 - turn), 0.04], chest: [-0.11 + 0.21 * turn, -0.42 * (1 - turn), 0] });
         feel(a.human, { wide: 0.52, browUp: 0.4, jaw: 0.14 }, [0, 0.12 - turn * 0.12]);
       });
     }
     this.grade(MINE);
-    this.light = this.lamp([0, 0, 0], 0xff9d47, 3.6, { flicker: 0.045 });
+    this.keyLight = this.lamp([0, 0, 0], 0xff9d47, 3.6, { flicker: 0.045 });
   }
 
   override update(t: number, dt: number): void {
     const now = t + dt;
-    const shot = now < 3 ? 0 : now < 6 ? 1 : now < 10 ? 2 : now < 13 ? 3 : 4;
+    const shot = now < 3 ? 0 : now < 6 ? 1 : now < 10 ? 2 : now < WAKES.mine ? 3 : 4;
     if (shot !== this.shot) {
       this.shot = shot;
       const where = ['stone', 'lamps', 'seam', 'rail', 'hands'][shot];
       for (const [name, place] of this.spaces) place.visible = name === where;
-      this.light.on = this.spaces.get(where)!;
-      this.light.at.fromArray([[-0.31, 0.14, 0.22], [-0.43, 0.38, 0.24], [-1.44, -0.22, 0.94], [-0.68, 0.54, 0.54], [-0.78, 1.57, 0.89]][shot]);
-      this.light.light.intensity = [0.61, 0.38, 0.26, 0.48, 1.32][shot];
+      this.keyLight.on = this.spaces.get(where)!;
+      this.keyLight.at.fromArray([[-0.31, 0.14, 0.22], [-0.43, 0.38, 0.24], [-1.44, -0.22, 0.94], [-0.68, 0.54, 0.54], [-0.78, 1.57, 0.89]][shot]);
+      this.keyLight.light.intensity = [0.61, 0.38, 0.26, 0.48, 1.32][shot];
       this.grade(shot === 3 ? { sun: [2.4, 1.32, 0.76], sky: [0.46, 0.52, 0.65], ground: [0.44, 0.28, 0.23], cool: [0.62, 0.64, 0.8] } : MINE);
     }
     if (shot === 0) {
-      const beats = [0.08, 1.03, 1.43, 1.83, 2.78];
+      const beats = WAKES.knocks;
       if (now >= beats[this.knock]) {
         this.g.sound.cue('knock_iron', undefined, 0.86);
         this.knock++;
@@ -120,10 +121,10 @@ export class WakesSet extends SceneSet {
     if (shot === 1) for (const [i, l] of this.lanterns.entries()) {
       l.update(this.g.gfx.camera.position);
       const u = (l.flame.material as THREE.ShaderMaterial).uniforms;
-      u.uLean.value = 0.46 * ease(now - i * 0.07, 3.83, 5.38);
+      u.uLean.value = 0.46 * ease(now - i * 0.07, WAKES.wicks, WAKES.thin);
       u.uSeed.value = i * 18.2;
     }
-    if (shot === 2) this.eye.open(now - 6);
-    if (shot === 3) this.tray.position.x = -0.026 * ease(now, 10.82, 11.56) + 0.001 * Math.sin(62 * now) * ease(now, 10.4, 11.12) * (1 - ease(now, 11.51, 12.24));
+    if (shot === 2) this.eye.open(now);
+    if (shot === 3) this.tray.position.x = -0.026 * ease(now, WAKES.glass, WAKES.glass + 0.74) + 0.001 * Math.sin(62 * now) * ease(now, 10.4, 11.12) * (1 - ease(now, 11.51, 12.24));
   }
 }

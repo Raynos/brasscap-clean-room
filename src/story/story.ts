@@ -38,6 +38,7 @@ import { recap } from './recap';
 import { HOME_BY_THE_RIM, SAID_AT, startWalk, stepWalk, type Walk } from './walk';
 import { Hat, HAT_LIES, under } from './props/hat';
 import { makeSet } from './sets';
+import { FALLS } from './sets/marks';
 import { inNave } from './sets/deacon';
 import { hatLies } from './sets/dollar';
 import { onLanding } from './sets/hobb';
@@ -652,7 +653,7 @@ export class Story implements System, Stage {
       if (g.mobs.inCombat) g.mobs.calm();
     }
     try {
-      if (this.director.scene?.id === 'falls' && this.director.t >= 6.28 && !this.signalled) {
+      if (this.director.scene?.id === 'falls' && this.director.t >= FALLS.notes && !this.signalled) {
         this.signalled = true;
         this.signal();
       }

@@ -15,6 +15,7 @@ import { at, forge, painted, rivets } from '../props/plate';
 import { Sparks } from '../props/sparks';
 import { metal } from '../props/stuff';
 import { Cab } from './cab';
+import { BESS } from './marks';
 import { SceneSet } from './set';
 
 const CLIP = 'bess_firebox';
@@ -99,11 +100,11 @@ export class BessSet extends SceneSet {
     this.coal.position.set(0, 0.36 * off, 0);
     this.coal.position.z = -0.1 * off * off;
     this.coal.visible = t < 1.14;
-    if (!this.struck1 && t >= 0.83) {
+    if (!this.struck1 && t >= BESS.shovel) {
       this.struck1 = true;
       this.sparks.burst(26, _v.set(THROAT[0] + 0.02, THROAT[1] - 0.24, THROAT[2] - 0.04), _w.set(-0.5, 1.5, -1.5), 2.6, 0.6);
     }
-    if (!this.threw && t >= 1.06) {
+    if (!this.threw && t >= BESS.coal) {
       this.threw = true;
       this.sparks.burst(40, _v.set(THROAT[0], THROAT[1] + 0.06, THROAT[2] + 0.1), _w.set(-0.1, 1.9, -1.2), 2.2, 1.1);
     }
