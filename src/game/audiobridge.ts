@@ -15,7 +15,7 @@ import { poi } from '../world/pois';
 import { getDef } from './data';
 import { getEnemy } from './data/enemies';
 import type { EnemyDef, WeaponClass } from './defs';
-import { NOT_HERE, NO_MUSIC, airIn, blowCues, cutShort, due, worldIn, type Air } from './foley';
+import { NOT_HERE, NO_MUSIC, airIn, blowCues, cutShort, due, stillIn, worldIn, type Air } from './foley';
 import type { Game, System } from './game';
 import type { Mob } from './mobs/mob';
 import { groundOf, type Ground } from './underfoot';
@@ -272,6 +272,8 @@ export class AudioBridge implements System {
   private readonly scene = { id: '', t: -1 };
   /** The air of the picture, while that is somewhere else (foley.ts). */
   private air: Air = null;
+  /** Nothing is to be heard just now (foley.ts, STILL). */
+  private still = false;
   /** Of each creature: which of its attacks was last heard, and how far into it. */
   private readonly blows = new WeakMap<Mob, { n: number; t: number }>();
   private scuttleT = 0;
@@ -483,6 +485,15 @@ export class AudioBridge implements System {
       if (s.id && cutShort(s.id, s.t)) audio.strike();
       s.id = id;
       s.t = -1;
+      if (stillIn(id, 0)) {
+        this.still = true;
+        audio.strike(true);
+        audio.still(true);
+      }
+    }
+    if (this.still && !stillIn(id, d?.t ?? 0)) {
+      this.still = false;
+      audio.still(false);
     }
     if (d && id && d.t > s.t) {
       for (const c of due(id, s.t, d.t)) this.play(c.name, { vol: c.vol, pitch: c.pitch, scene: true });
@@ -763,6 +774,7 @@ export class AudioBridge implements System {
   // ------------------------------------------------------------ plumbing
 
   private play(name: SfxName, o: { pos?: V3; vol?: number; pitch?: number; delay?: number; scene?: boolean } = {}): void {
+    if (this.still && !o.scene) return;
     const t = nowSec();
     const gap = GAP[name] ?? DEFAULT_GAP;
     const prev = this.last.get(name);
@@ -925,7 +937,8 @@ export class AudioBridge implements System {
     );
 
     // ---- progression, loot, quests
-    on.push(bus.on('player:levelup', () => this.play('level_up')));
+    // (a breath after the blow that earned it: a scene that begins with that blow takes it away unheard)
+    on.push(bus.on('player:levelup', () => this.play('level_up', { delay: 0.2 })));
     on.push(bus.on('xp:gained', () => this.play('xp_tick', { vol: 0.6 })));
     on.push(
       bus.on('money:changed', ({ delta }) => {

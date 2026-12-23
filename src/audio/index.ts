@@ -109,10 +109,19 @@ export const audio = {
     }
   },
 
-  /** Stop what is still sounding of a scene (PlayOpts.scene): it was skipped. */
-  strike(): void {
+  /** Stop what is still sounding of a scene (PlayOpts.scene): it was skipped. Or everything there is. */
+  strike(everything = false): void {
     try {
-      eng?.strike();
+      eng?.strike(everything);
+    } catch {
+      /* ignore */
+    }
+  },
+
+  /** Nothing is heard at all, music, voices and places included; or everything again. */
+  still(on: boolean): void {
+    try {
+      eng?.mix.curtain(!on, on ? 0.08 : 0.03);
     } catch {
       /* ignore */
     }

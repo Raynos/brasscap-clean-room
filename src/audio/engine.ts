@@ -289,11 +289,11 @@ export class Engine {
   }
 
   /** The scene was skipped, and its set is struck: what is still sounding of it goes too. */
-  strike(): void {
+  strike(everything = false): void {
     const now = this.ctx.currentTime;
     for (let i = this.voices.length - 1; i >= 0; i--) {
       const v = this.voices[i];
-      if (!v.scene) continue;
+      if (!v.scene && !everything) continue;
       v.head.gain.cancelScheduledValues(now);
       v.head.gain.setTargetAtTime(0, now, 0.03);
       v.S.end = now + 0.2;

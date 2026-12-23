@@ -35,6 +35,8 @@ const DRAIN = 2.35;
 const SWELL = 1.32;
 /** The valve is home this long into its sound (sfx.ts, steam_shut). */
 const SHUT = 0.27;
+/** The wave is past us this long into its sound (sfx.ts, wave). */
+const GONE_BY = 2.18;
 const BAR = getScene('wakes')?.shots.find((s) => s.frame.includes('glasses'))?.t ?? 10;
 
 export const SCENE_CUES: Readonly<Record<string, readonly Cue[]>> = {
@@ -121,13 +123,20 @@ export const SCENE_CUES: Readonly<Record<string, readonly Cue[]>> = {
   ],
   // (the four notes over the river are Story's)
   falls: [
-    { t: FALLS.hit, name: 'block_clang', vol: 1.3, pitch: 0.55 },
-    { t: FALLS.teeth, name: 'teeth' },
     { t: FALLS.beams, name: 'beams' },
     { t: FALLS.head, name: 'breach', vol: 0.9, pitch: 0.85 },
-    { t: FALLS.wave, name: 'wave' },
+    { t: FALLS.wash - GONE_BY, name: 'wave' },
   ],
 };
+
+/**
+ * Until when in a scene there is nothing to hear: no gun still ringing, no music, and none of the game's own good news.
+ * The Queen has been killed, and we look her in the eye while it goes out.
+ */
+const STILL: Readonly<Record<string, number>> = { falls: FALLS.beams };
+export function stillIn(id: string, t: number): boolean {
+  return t < (STILL[id] ?? -Infinity);
+}
 
 /** Skipped, and not run to its end (whose last sound may ring on into what follows). */
 export function cutShort(id: string, t: number): boolean {

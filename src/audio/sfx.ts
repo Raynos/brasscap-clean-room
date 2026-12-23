@@ -1093,15 +1093,7 @@ const R: Record<SfxName, Recipe> = {
       S.tone({ t: 0.1 + 1.7 * k, f, f1: f * 1.8, sw: 0.03, a: 0.001, d: S.r(0.02, 0.05), amp: S.r(0.04, 0.13) * (1 - 0.7 * k) });
     }
   },
-  // she falls: her teeth on the timbers; the timbers coming back up; and the wave, 2.7 seconds, over us two thirds in
-  teeth: (S) => {
-    for (let i = 0; i < 10; i++) {
-      const t = 0.95 * Math.pow(i / 10, 0.8) + S.r(0, 0.05);
-      const a = S.r(0.5, 1) * (1 - 0.05 * i);
-      S.metal({ t, f: S.r(780, 1500), r: [1, 1.9, 3.3], amp: 0.14 * a, d: S.r(0.05, 0.16), click: 0.5 * a });
-      body(S, S.r(500, 800), 0.04, 0.6 * a, t);
-    }
-  },
+  // she falls: the timbers coming back up; and the wave, at its loudest over us at 1.8 seconds and gone by at 2.2
   beams: (S) => {
     const sat = S.shaper(1.8);
     sat.connect(S.out);
@@ -1113,10 +1105,10 @@ const R: Record<SfxName, Recipe> = {
     }
   },
   wave: (S) => {
-    S.nz({ k: 'brown', ft: 'lowpass', f: 150, f1: 460, fd: 1.8, a: 1.8, d: 0.9, amp: 0.95 });
-    S.nz({ k: 'pink', ft: 'bandpass', f: 420, f1: 1500, fd: 1.8, q: 0.6, a: 1.75, h: 0.1, d: 0.85, amp: 0.85 });
-    S.nz({ t: 1.6, ft: 'bandpass', f: 3600, f1: 1700, q: 0.6, a: 0.2, h: 0.15, d: 0.9, amp: 0.35 });
-    debris(S, 1.75, 0.9, 16, 0.18, 900, 3000);
+    S.nz({ k: 'brown', ft: 'lowpass', f: 150, f1: 460, fd: 1.8, a: 1.78, d: 0.55, amp: 0.95 });
+    S.nz({ k: 'pink', ft: 'bandpass', f: 420, f1: 1500, fd: 1.8, q: 0.6, a: 1.75, h: 0.08, d: 0.5, amp: 0.85 });
+    S.nz({ t: 1.6, ft: 'bandpass', f: 3600, f1: 1700, q: 0.6, a: 0.2, h: 0.08, d: 0.6, amp: 0.35 });
+    debris(S, 1.72, 0.6, 14, 0.18, 900, 3000);
   },
 
   // ---- ui
@@ -1295,7 +1287,7 @@ const META: Partial<Record<SfxName, Meta>> = {
   gasp: { ...STAGE, send: 0.5 }, skid: { ...STAGE, send: 0.4 }, grit: { ...STAGE, send: 0.5 },
   steam_shut: { ...STAGE, send: 0.3 }, ratchet: { ...STAGE, send: 0.6 },
   rails: STAGE, swell: STAGE, breach: { ...STAGE, send: 0.6, duck: 0.4 }, sheets: { ...STAGE, send: 0.3 },
-  teeth: { ...STAGE, send: 0.3 }, beams: { ...STAGE, send: 0.4 }, wave: { ...STAGE, send: 0.2 },
+  beams: { ...STAGE, send: 0.4 }, wave: { ...STAGE, send: 0.2 },
   ui_click: UI, ui_open: UI, ui_close: UI, ui_equip: UI, ui_error: UI,
   coin: { ...UI, pv: 0.03 }, loot: { ...UI, tuned: true }, loot_rare: { ...UI, duck: 0.3, tuned: true },
   quest_accept: { ...STINGER, duck: 0.3 }, quest_progress: { ...UI, tuned: true }, quest_complete: STINGER,
