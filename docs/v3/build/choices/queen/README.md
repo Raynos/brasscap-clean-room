@@ -171,6 +171,20 @@ The eight loose slabs have separate broken edges. They sample the rock’s
 joints and grain in their own coordinates as they turn. The near skin went
 from 11,890 to 11,962 triangles and still draws in one piece.
 
+[The eruption at 3.5 m](shale-simulated.jpg) follows the stones from
+the first heave until the trunk clears the ground. [The slam at 5.5 m](slam-simulated.jpg)
+shows the swing, impact and recovery in the High Rim meadow. Both use
+the simulated phone. I placed the drifter at the chosen distance and
+kept damage off. For the slam I set the starting pitch to +0.46 and
+called the phase-three attack. The fight camera took it from there.
+
+In the seventh frame the head briefly hides the drifter. In the eighth
+the coat shows through beside the horn. The soft cut tracks the point
+halfway between the hips and head, even when the camera turns to clear
+scenery around Old Thunder’s face. The chest target stayed within 1 mm
+of that point throughout the 56 rendered slam frames. The table above
+uses the separate fixed-rate test for visibility.
+
 ## Spit and breath over the trestle
 
 [Before above, after below](river-comparison-simulated.jpg) shows the
