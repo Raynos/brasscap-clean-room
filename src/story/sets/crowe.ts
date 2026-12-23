@@ -7,6 +7,7 @@ import { SAM_ABOARD } from '../drifters';
 import { boiler, pick, visor } from '../props/crowe';
 import { Steam } from '../props/steam';
 import { CROWE } from './marks';
+import { lastWord, setPose } from './pose';
 import { SceneSet } from './set';
 import { MINE } from './wakes';
 
@@ -19,6 +20,7 @@ export class CroweSet extends SceneSet {
   private sam!: Actor;
   private steam!: Steam;
   private shine!: THREE.Mesh;
+  private brow!: THREE.Mesh;
   private keyLight!: ReturnType<SceneSet['lamp']>;
   private next = 0;
   private side = 1;
@@ -39,6 +41,12 @@ export class CroweSet extends SceneSet {
       a.anim.play(clip);
       a.update(0);
       this.add(pick(), a.anim.acting!.marks.pick);
+      // One of the three hears Crowe before the last pick falls. Keep
+      // his hands on the shaft as he lifts his eyes towards the lamp.
+      if (i === 1) lastWord(a, () => {
+        const up = THREE.MathUtils.smoothstep(this.t, CROWE.picks[1] + 0.1, 1.98);
+        setPose(a.human, { head: [-0.32, -0.8, -0.04] }, up);
+      });
       this.miners.push(a);
     }
     const armor = this.space('armor', 400.55, 6, 422, -Math.PI / 2);
@@ -49,6 +57,7 @@ export class CroweSet extends SceneSet {
     const helm = visor();
     this.add(helm.mask, this.boss.human.sockets.head);
     this.shine = helm.shine;
+    this.brow = helm.brow;
     this.spaces.set('visor', this.boss.human.sockets.head);
     this.steam = new Steam();
     this.add(this.steam.mesh);
@@ -74,14 +83,14 @@ export class CroweSet extends SceneSet {
     this.steam.mesh.visible = !picks && now < this.cut(2);
     const light = this.keyLight;
     light.on = this.spaces.get(picks ? 'line' : winch ? 'crank' : 'armor')!;
-    if (picks) light.at.set(-0.8 + now * 0.84, 1.35, 1.34);
+    if (picks) light.at.set(-1.25 + Math.min(now, 1.98) * 0.37, 1.52, 1.34);
     else if (winch) light.at.set(-0.75, 1.38, 1);
     else light.at.set(-0.86, 2.23, 2.51);
-    light.light.intensity = winch ? 2.45 : picks ? 0.33 : 0.69;
+    light.light.intensity = winch ? 2.45 : picks ? 0.33 + 0.47 * THREE.MathUtils.smoothstep(now, 1.53, 2.07) : 0.69;
     if (picks) this.miners.forEach((a, i) => a.anim.scrub('miner_stop_' + (i + 1), t / 3.1));
     this.boss.anim.scrub('crowe_steam', t / 12);
     // The cylinder turns with his head. The reflected lamp stays put.
-    this.shine.visible = now >= this.cut(2) && now < this.cut(3);
+    this.brow.visible = this.shine.visible = now >= this.cut(2) && now < this.cut(3);
     if (this.shine.visible) {
       const head = this.boss.human.sockets.head;
       const axis = this.spaces.get('armor')!;

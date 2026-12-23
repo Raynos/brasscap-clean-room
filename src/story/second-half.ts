@@ -34,11 +34,11 @@ export const FALLS: SceneDef = {
 export const CROWE: SceneDef = {
   id: 'crowe', length: 12,
   shots: [
-    { t: 0, frame: ['picks'], laid: { in: 'line', from: [-3.4, 1.38, 2.29], look: [-0.67, 1.13, 0.36], to: [-1.2, 1.45, 2.22], lookTo: [1.03, 1.29, 0.39], ease: 'even' }, fov: 37, tall: { fov: 56, laid: { from: [-3.32, 1.42, 1.48], to: [-1.48, 1.49, 1.38] } } },
+    { t: 0, frame: ['picks'], laid: { in: 'line', from: [-3.4, 1.38, 2.29], look: [-0.67, 1.13, 0.36], to: [-1.28, 1.36, 2.22], lookTo: [0.24, 1.36, 0.3], ease: 'even' }, fov: 37, tall: { fov: 56, laid: { from: [-3.32, 1.42, 1.48], to: [-1.35, 1.36, 1.63] } } },
     { t: marks.CROWE.valve, frame: ['crowe'], laid: { in: 'armor', from: [-0.42, 0.17, 1.91], look: [0, 0.36, 0.36], to: [-0.41, 0.54, 4.63], lookTo: [0, 1.41, 1.51] }, fov: 39, tall: { fov: 58 } },
     { t: 6, frame: ['crowe+2.13'], laid: { in: 'visor', from: [0.018, 0.03, 0.48], look: [0, 0.026, 0.112], to: [0.009, 0.03, 0.432] }, fov: 24, tall: { fov: 62 } },
     { t: 9, frame: ['sam+1.4'], laid: { in: 'crank', from: [-1.52, 1.55, 1.32], look: [-0.05, 1.27, 0.18], to: [-1.18, 1.51, 1.05], lookTo: [-0.08, 1.4, 0.18] }, fov: 38, tall: { fov: 61, laid: { look: [0.07, 1.29, 0.29], lookTo: [0.04, 1.35, 0.27] } } },
-    { t: marks.CROWE.ratchet, frame: ['crowe'], laid: { in: 'armor', from: [0.24, 0.79, 5.64], look: [0, 1.24, 1.57] }, fov: 39, tall: { fov: 52 } },
+    { t: marks.CROWE.ratchet, frame: ['crowe'], laid: { in: 'armor', from: [-0.1, 0.29, 5.64], look: [-0.04, 1.22, 1.47] }, fov: 39, tall: { fov: 52 } },
   ],
   lines: [{ t: marks.CROWE.glass, id: '12.32' }, { t: 10.18, id: '12.33' }],
   events: [{ t: marks.CROWE.ratchet, do: 'name:Tinplate Crowe' }],
