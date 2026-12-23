@@ -624,6 +624,7 @@ export function terrainNode(): THREE.Material {
     // (less of it up a bank: there the rock's own facets come through the packed earth's edge)
     const earthK = smoothstep(0.32, 0.68, vEarth.add(nGrain.sub(0.5).mul(0.5)).add(N(wp.xz.div(9).add(0.17)).g.sub(0.5).mul(0.5)));
     alb.assign(mix(alb, srgb(176, 128, 92).mul(nGrain.mul(0.26).add(0.86)), earthK.mul(flatness.mul(smoothstep(0.7, 0.95, up).mul(0.7).add(0.3)))));
+    const worked = float(0).toVar();
     If(vMat.greaterThan(1.5).and(vMat.lessThan(2.5)), () => {
         // (where a passage breaks out under the sky its rock is the mesa's own again: the stair's head
         // on Mission Butte lay as charcoal slabs across the courtyard)
@@ -636,14 +637,13 @@ export function terrainNode(): THREE.Material {
         const wall = mix(rock.mul(vec3(0.8, 0.7, 0.7)), vec3(0.4, 0.46, 0.92).mul(dot(rock, vec3(0.3, 0.5, 0.2))).mul(vTone.mul(0.7).add(0.65)), bore);
         const bed = mix(srgb(78, 63, 62), srgb(50, 56, 84), bore).mul(nGrain.mul(0.3).add(0.8));
         alb.assign(mix(alb, mix(wall, bed, flatness), under));
+        // The cut through Underhalt shares a wall with the cavern. Its
+        // mixed faces span x 293..353, z 469..482. Carry the same joints
+        // right across the cut and lose them gradually along the track.
+        worked.assign(fall(32, 48, abs(wp.x.sub(323))).mul(smoothstep(455, 467, wp.z)));
       })
       .ElseIf(vMat.greaterThan(2.5).and(vMat.lessThan(3.5)), () => {
-        const cold = boreAt(vMat, wp);
-        const grey = dot(rock, vec3(0.3, 0.5, 0.2));
-        const mrock = mix(mix(rock, vec3(grey), 0.5).mul(vec3(0.6, 0.54, 0.52)), vec3(0.36, 0.33, 1.0).mul(grey).mul(vTone.mul(0.6).add(0.7)), cold);
-        alb.assign(mix(mrock, mix(srgb(84, 68, 66), srgb(66, 60, 82), cold).mul(nGrain.mul(0.35).add(0.75)), flatness));
-        // a hewn wall is blocks and the fractures between them (lode.ts); only where no sky is seen
-        alb.mulAssign(mix(float(1), hewn(vec2(along, wp.y), D), float(1).sub(flatness).mul(float(1).sub(smoothstep(0, 0.3, skyVis)))));
+        worked.assign(1);
       })
       .ElseIf(vMat.greaterThan(3.5).and(vMat.lessThan(4.5)), () => {
         // the Mother Lode's rock, slabs and veins and the light the veins throw on it: lode.ts
@@ -652,6 +652,15 @@ export function terrainNode(): THREE.Material {
         alb.assign(lode.alb);
         glossV.assign(lode.gloss);
       });
+    If(worked.greaterThan(0), () => {
+      const cold = boreAt(vMat, wp);
+      const grey = dot(rock, vec3(0.3, 0.5, 0.2));
+      const mrock = mix(mix(rock, vec3(grey), 0.5).mul(vec3(0.6, 0.54, 0.52)), vec3(0.36, 0.33, 1.0).mul(grey).mul(vTone.mul(0.6).add(0.7)), cold);
+      const face = mix(mrock, mix(srgb(84, 68, 66), srgb(66, 60, 82), cold).mul(nGrain.mul(0.35).add(0.75)), flatness);
+      // a hewn wall is blocks and the fractures between them (lode.ts); only where no sky is seen
+      const joints = mix(float(1), hewn(vec2(along, wp.y), D), float(1).sub(flatness).mul(float(1).sub(smoothstep(0, 0.3, skyVis))));
+      alb.assign(mix(alb, face.mul(joints), worked));
+    });
     // (after the authored materials, so a mine floor has its rubble too; no wind underground)
     // Stones and grit on the flats, fewer where wheels and boots pass. Three sizes: cobbles a hand
     // across, pebbles, and a fine fleck; each stone is lit on its sunward edge and dark on the other,
