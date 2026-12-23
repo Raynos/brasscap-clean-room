@@ -8,7 +8,7 @@ import { makeLit } from '../../render/lit';
 import { coachBody, furnishCoach } from './rolling-coach';
 import { movingParts } from './rolling-batch';
 import { cabInterior } from './rolling-cab';
-import { coupler, drawGear, markAxle } from './rolling-motion';
+import { brakeWheel, coupler, drawGear, markAxle, type BrakeWheel } from './rolling-motion';
 
 export type VehicleKind = 'loco' | 'tender' | 'boxcar' | 'flatcar' | 'coach' | 'caboose';
 
@@ -37,6 +37,8 @@ export interface VehicleModel {
   rods: THREE.Object3D[];
   gear?: () => void;
   running: ReturnType<typeof drawGear>;
+  /** Rotate about local Y. The rim socket follows it without an extra draw. */
+  brakeWheel?: BrakeWheel;
   fittings?: ReturnType<typeof cabInterior>;
   coach?: ReturnType<typeof furnishCoach>;
   /** Crank radius of the rods. */
@@ -135,6 +137,7 @@ function lantern(m: MeshBuilder, x: number, y: number, z: number, s = 1): void {
 function finish(m: MeshBuilder, v: Omit<VehicleModel, 'mesh' | 'drivers' | 'rods' | 'crank' | 'running'> & Partial<VehicleModel>): VehicleModel {
   const mesh = new THREE.Mesh(m.geometry(), rollingMaterial());
   mesh.frustumCulled = false;
+  if (v.brakeWheel) mesh.add(v.brakeWheel);
   return { drivers: [], rods: [], crank: 0, ...v, mesh, running: drawGear(m, mesh.geometry) };
 }
 
@@ -461,17 +464,12 @@ function underframe(m: MeshBuilder, L: number): void {
   coupler(m, -L / 2 + 0.25, -1);
 }
 
-function brakeWheel(m: MeshBuilder, x: number, y: number, z: number): void {
-  m.rod([x, y, z], [x, y + 0.9, z], 0.025, 0.025, 4, IRON, 0.3);
-  m.cyl(x, y + 0.88, y + 0.92, z, 0.24, 0.24, 8, IRON_LT, 0.4);
-}
-
 function ladder(m: MeshBuilder, x: number, z: number, y0: number, y1: number, facing: number): void {
   for (const dx of [-0.2, 0.2]) m.rod([x + dx, y0, z], [x + dx, y1, z], 0.022, 0.022, 4, IRON, 0.3);
   for (let y = y0 + 0.2; y < y1; y += 0.36) m.rod([x - 0.2, y, z + facing * 0.02], [x + 0.2, y, z + facing * 0.02], 0.02, 0.02, 4, IRON_LT, 0.4);
 }
 
-export function buildBoxcar(color: Col = 0x7a2e22, seed = 1): VehicleModel {
+export function buildBoxcar(color: Col = 0x7a2e22, seed = 1, panels?: MeshBuilder): VehicleModel {
   const m = new MeshBuilder();
   const L = 10.6;
   const W = 2.84;
@@ -481,7 +479,8 @@ export function buildBoxcar(color: Col = 0x7a2e22, seed = 1): VehicleModel {
   // sheathed sides: boards of slightly different weather
   const BL = L - 0.7;
   const N = 26;
-  for (const sx of [-1, 1]) {
+  if (panels) m.merge(panels);
+  else for (const sx of [-1, 1]) {
     for (let i = 0; i < N; i++) {
       const z = -BL / 2 + (i + 0.5) * (BL / N);
       const t = 0.84 + 0.3 * hash1(seed * 5.3 + i * 1.7 + sx);
@@ -556,9 +555,10 @@ export function buildBoxcar(color: Col = 0x7a2e22, seed = 1): VehicleModel {
     for (const sx of [-1, 1]) m.box(sx * 0.209, peak + 0.089, z - 0.29, 0.037, 0.004, 0.037, IRON, 0.43);
   }
   // End-mounted instead of a mast in the middle of the jump.
-  brakeWheel(m, -1.01, 2.548, BL / 2 + 0.144);
+  const brake = brakeWheel(m, -1.01, 2.548, BL / 2 + 0.349);
   return finish(m, {
     kind: 'boxcar',
+    brakeWheel: brake,
     length: L,
     boxes: [{ c: [0, (Y0 + peak + 0.08) / 2, 0], h: [W / 2 + 0.02, (peak + 0.08 - Y0) / 2, BL / 2] }],
     decks: [{ y: peak + 0.09, minX: -1.25, maxX: 1.25, minZ: -BL / 2, maxZ: BL / 2 }],
@@ -578,7 +578,7 @@ export function buildFlatcar(seed = 1): VehicleModel {
     m.box((sx * W) / 2, 1.08, 0, 0.1, 0.24, DL, shade(TIMBER, 0.7), 0);
     for (let k = 0; k < 5; k++) m.box(sx * (W / 2 + 0.04), 1.3, -DL / 2 + 0.9 + k * ((DL - 1.8) / 4), 0.1, 0.44, 0.12, IRON, 0.2);
   }
-  brakeWheel(m, 0.9, 1.2, DL / 2 - 0.2);
+  const brake = brakeWheel(m, 0.9, 1.2, DL / 2 - 0.2);
   // freight lashed down: cover in a gunfight
   const boxes: VehicleModel['boxes'] = [{ c: [0, 1.06, 0], h: [W / 2, 0.14, L / 2 + 0.1] }];
   const cargo: [number, number, number, number][] = [
@@ -615,6 +615,7 @@ export function buildFlatcar(seed = 1): VehicleModel {
   }
   return finish(m, {
     kind: 'flatcar',
+    brakeWheel: brake,
     length: L,
     boxes,
     decks: [{ y: 1.21, minX: -1.3, maxX: 1.3, minZ: -DL / 2, maxZ: DL / 2 }],
@@ -622,7 +623,7 @@ export function buildFlatcar(seed = 1): VehicleModel {
   });
 }
 
-export function buildCoach(color: Col = 0x2f4a3a, seed = 1): VehicleModel {
+export function buildCoach(color: Col = 0x2f4a3a, seed = 1, home = false): VehicleModel {
   const m = new MeshBuilder();
   const L = 12.8;
   const W = 2.9;
@@ -630,7 +631,7 @@ export function buildCoach(color: Col = 0x2f4a3a, seed = 1): VehicleModel {
   const Y1 = 3.4;
   underframe(m, L);
   const BL = L - 2.6;
-  coachBody(m, color, seed);
+  coachBody(m, color, seed, home);
   const v = finish(m, {
     kind: 'coach',
     length: L,
@@ -645,7 +646,7 @@ export function buildCoach(color: Col = 0x2f4a3a, seed = 1): VehicleModel {
     ],
     board: [0, 1.24, BL / 2 + 0.6],
   });
-  v.coach = furnishCoach(v.mesh, rollingMaterial());
+  if (!home) v.coach = furnishCoach(v.mesh, rollingMaterial());
   return v;
 }
 

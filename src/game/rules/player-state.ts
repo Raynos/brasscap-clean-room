@@ -3,6 +3,7 @@
 // the rest of the game cares about goes out on the bus.
 
 import { bus } from '../../core/events';
+import { fittedGun } from '../extras/fittings';
 import type { GearDef, ItemDef, SaveData, WeaponDef } from '../defs';
 import { BAG_UPGRADE_SLOTS, cooldownGroup, getDef, getGear, getItem, getWeapon, STARTER_WEAPON } from '../data';
 import { poi } from '../../world/pois';
@@ -136,7 +137,7 @@ export class PlayerState {
 
   weapon(slot: 'melee' | 'ranged' | 'ranged2' | 'thrown' | 'tool'): WeaponDef | undefined {
     const id = this.save.equipped[slot];
-    return id ? getWeapon(id) : undefined;
+    return id ? fittedGun(getWeapon(id), this.save) : undefined;
   }
 
   private gearSum(key: 'armor' | 'maxHp' | 'maxStamina' | 'power' | 'crit' | 'moveSpeed' | 'reloadSpeed'): number {

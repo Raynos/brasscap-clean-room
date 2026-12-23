@@ -22,6 +22,44 @@ export function coupler(m: MeshBuilder, z: number, dir: number, reach = 0.4) {
   knuckles.set(m, ranges);
 }
 
+export type BrakeWheel = THREE.Object3D & { grip_r: THREE.Object3D };
+interface Brake { start: number; end: number; wheel: BrakeWheel }
+const brakes = new WeakMap<MeshBuilder, Brake>();
+
+/** The post stays fixed. The wheel and grip share its own local frame.
+ * Positive yaw carries the grip at +X toward -Z, along its local +Y. */
+export function brakeWheel(m: MeshBuilder, x: number, y: number, z: number): BrakeWheel {
+  const wheel = Object.assign(new THREE.Object3D(), { grip_r: new THREE.Object3D() });
+  wheel.name = 'Brake wheel';
+  wheel.position.set(x, y + 0.9, z);
+  wheel.grip_r.name = 'grip_r';
+  wheel.grip_r.position.x = 0.24;
+  wheel.grip_r.rotation.x = -Math.PI / 2;
+  wheel.add(wheel.grip_r);
+  m.cyl(x, y, y + 0.9, z, 0.029, 0.024, 6, 0x302e30, 0.35);
+  const start = m.count;
+  m.push().translate(x, y + 0.9, z);
+  const n = 14;
+  for (let i = 0; i < n; i++) {
+    const a = i * Math.PI * 2 / n;
+    const c = Math.cos(a), s = Math.sin(a);
+    const col = i === 0 || i === n - 1 ? 0xd99a48 : 0x9b3024;
+    for (const [r, h] of [[0.261, 0], [0.24, 0.022], [0.219, 0], [0.24, -0.022]]) m.vert(c * r, h, -s * r, col, 0.56);
+    for (let j = 0; j < 4; j++) {
+      const k = (j + 1) % 4, p = start + 4 * i, q = start + 4 * ((i + 1) % n);
+      m.quadI(p + j, q + j, q + k, p + k);
+    }
+  }
+  for (let i = 0; i < 3; i++) {
+    m.push().rotate(0, i * Math.PI / 3, 0);
+    m.box(0, 0, 0, 0.457, 0.023, 0.025, 0x493e39, 0.37).pop();
+  }
+  m.cyl(0, -0.034, 0.036, 0, 0.051, 0.046, 7, 0xc48a3f, 0.54);
+  m.pop();
+  brakes.set(m, { start, end: m.count, wheel });
+  return wheel;
+}
+
 interface Axle { start: number; end: number; z: number; r: number }
 const wheels = new WeakMap<MeshBuilder, Axle[]>();
 
@@ -39,9 +77,12 @@ export function drawGear(m: MeshBuilder, geometry: THREE.BufferGeometry) {
   pos.setUsage(THREE.DynamicDrawUsage);
   const bars = ranges.map(({ start, end }) => pos.array.slice(start * 3, end * 3));
   const webs = axles.map(({ start, end }) => pos.array.slice(start * 3, end * 3));
-  let last = Infinity, travelled = 0, lead = 0, tail = 0;
+  const brake = brakes.get(m);
+  const rim = brake && pos.array.slice(brake.start * 3, brake.end * 3);
+  let last = Infinity, travelled = 0, lead = 0, tail = 0, angle = 0;
   return (slack: number, distance: number, front = 0, rear = 0) => {
-    if (Math.abs(last - slack) < 0.0005 && travelled === distance && front === lead && rear === tail) return;
+    const turn = brake && brake.wheel.rotation.y !== angle;
+    if (!turn && Math.abs(last - slack) < 0.0005 && travelled === distance && front === lead && rear === tail) return;
     last = slack;
     travelled = distance;
     lead = front;
@@ -66,6 +107,18 @@ export function drawGear(m: MeshBuilder, geometry: THREE.BufferGeometry) {
         const y0 = rest[p + 1] - r, z0 = rest[p + 2] - z;
         pos.setY(j, r + y0 * cos - z0 * sin);
         pos.setZ(j, z + y0 * sin + z0 * cos);
+      }
+      pos.addUpdateRange(start * 3, (end - start) * 3);
+    }
+    if (turn && brake && rim) {
+      const { start, end, wheel } = brake;
+      const { x, z } = wheel.position;
+      angle = wheel.rotation.y;
+      const c = Math.cos(angle), s = Math.sin(angle);
+      for (let j = start; j < end; j++) {
+        const p = (j - start) * 3, a = rim[p] - x, b = rim[p + 2] - z;
+        pos.setX(j, x + a * c + b * s);
+        pos.setZ(j, z - a * s + b * c);
       }
       pos.addUpdateRange(start * 3, (end - start) * 3);
     }

@@ -225,12 +225,12 @@ export function dressMainStreet(d: Dresser): void {
   by.assay.bill('bill-land', -1.05, 1.52, 0.34, -0.04);
   by.depot.bill('bill-stage', 5.55, 1.5, 0.42, 0.03);
   by.livery.bill('bill-mare', -2.6, 1.3, 0.34, 0.03);
-  by.sheriff.sideBill('bill-dance', -1, 1.5, 1.95, 0.44, 0.03);
+  by.sheriff.sideBill('wanted-marshal', -1, 1.5, 1.95, 0.44, 0.03);
   by.sheriff.sideBill('scrap', -1, 2.1, 2.1, 0.26, -0.06);
-  by.mercantile.sideBill('bill-men', -1, 1.2, 1.9, 0.42, -0.03);
+  by.mercantile.sideBill('wanted-malone', -1, 1.2, 1.9, 0.42, -0.03);
   by.mercantile.sideBill('bill-mare', -1, 1.75, 1.84, 0.34, 0.04);
   by.fitch.sideBill('bill-auction', -1, 1.3, 1.9, 0.38, 0.02);
-  by.saloon.sideBill('bill-stage', 1, 0.75, 1.95, 0.42, -0.02);
+  by.saloon.sideBill('wanted-voss', 1, 0.75, 1.95, 0.42, -0.02);
 }
 
 /**
