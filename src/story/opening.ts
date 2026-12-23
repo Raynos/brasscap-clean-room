@@ -66,6 +66,11 @@ export class Opening {
     return this.on && this.wet;
   }
 
+  /** How hard it is blowing where the drifter is, 0 to 1 (the sound asks). */
+  get blowing(): number {
+    return this.rain?.visible ? 1 : 0;
+  }
+
   start(mode: OpeningMode): void {
     const g = this.g;
     const tr = g.train;
