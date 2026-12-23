@@ -6,13 +6,15 @@ import { point, sections, tau, type Level, type Point, type Slice } from './crea
 
 // A full-sized canyon animal is 1.6 times this skeleton. Ten links and
 // the four lips together span 3.4 m before scaling.
-const crown = 11,
+export const crown = 11,
   gap = 0.297,
   Y = gap * 10;
-export function canyonBones() {
+export function canyonBones(thunder = false) {
   const bones: BoneDef[] = [{ name: 'ground', parent: -1, pos: [0, 0, 0] }];
   for (let j = 1; j <= crown; j++) bones.push({ name: 'coil' + j, parent: j - 1, pos: [0, j === 1 ? 0 : gap, 0] });
-  for (let j = 0; j < 4; j++) bones.push({ name: 'lip' + j, parent: crown, pos: [0, 0, 0] });
+  if (thunder) {
+    for (const name of ['jaw', 'tongue', 'jowl', 'horns']) bones.push({ name, parent: name === 'tongue' ? 12 : crown, pos: [0, 0, 0] });
+  } else for (let j = 0; j < 4; j++) bones.push({ name: 'lip' + j, parent: crown, pos: [0, 0, 0] });
   for (let j = 0; j < 8; j++) bones.push({ name: 'stone' + j, parent: 0, pos: [0, 0, 0] });
   bones.push({ name: 'ridge', parent: 0, pos: [0, 0, 0] });
   return bones;
@@ -157,6 +159,13 @@ export function canyonMesh(river: boolean, l: Level) {
       sections(m, horn, near ? 9 : far ? 3 : 5, 0.25);
     }
   }
+  brokenGround(m, l);
+  return m;
+}
+
+export function brokenGround(m: MeshBuilder, l: Level) {
+  const near = l === 0,
+    far = l === 2;
   // Loose shale stays rooted in the ground while the column dives.
   for (let i = 0; i < 8; i++) {
     const a = (tau * i) / 8;
@@ -187,12 +196,12 @@ export function canyonMesh(river: boolean, l: Level) {
         16 + i,
       );
   }
-  return m;
 }
 
 // The coordinates of the rumble are booked by the enemy brain. They
 // stay fixed while the buried body travels underneath the target.
 export class CanyonPose {
+  constructor(private readonly thunder = false) {}
   side = 0;
   private elapsed = 0;
   private duration = 0;
@@ -230,27 +239,72 @@ export class CanyonPose {
     const out = smooth(0, 1, this.surface);
     const fall = dead ? smooth(0, 0.92, deadT) : 0;
     // The spring opens at the call from the mob, never during the warning.
-    const load = c.name === 'roar' ? 0 : c.a;
-    const snap = c.name === 'roar' ? this.burst : c.s;
+    // The elder has to cover several metres before impact. Start the
+    // swing in the last fifth of the warning and arrive on its last tick.
+    const close = this.thunder && c.name && c.name !== 'roar' ? (c.u < 0.5 ? smooth(0.402, 0.5, c.u) : c.u < 0.59 ? 1 : c.s) : 0;
+    const load = c.name === 'roar' ? 0 : c.a * (1 - close);
+    const snap = c.name === 'roar' ? this.burst : this.thunder ? close : c.s;
     const sway = (1 - fall) * out;
-    const sweep = c.name === 'tail' ? load * 0.088 - snap * 0.12 : 0;
+    const sweep = c.name === 'tail' ? (this.thunder ? load * 0.076 - snap * 0.092 : load * 0.088 - snap * 0.12) : 0;
     const stiff = 1 - out;
     O[4] = -4.14 * stiff - 0.025 * fall;
     for (let j = 1; j <= crown; j++) {
       const u = j / crown,
         h = j * 3;
-      const bend = (0.037 + 0.18 * smooth(0.16, 0.8, u) + 0.05 * Math.sin(u * 3.2) - 0.071 * load + (c.name === 'roar' ? -0.018 : 0.057) * snap - 0.19 * hit * u) * out;
+      const bend =
+        (0.037 +
+          0.18 * smooth(0.16, 0.8, u) +
+          0.05 * Math.sin(u * 3.2) -
+          0.071 * load +
+          (c.name === 'roar' ? -0.018 : 0.057) * snap -
+          0.19 * hit * u) *
+        out;
       R[h] = lerp(bend, j === 1 ? 0.98 : j === 2 ? 0.433 : 0.024, fall) + 0.017 * Math.sin(t * 1.6 - j * 0.53) * sway;
       R[h + 1] = T.MathUtils.clamp(turn * 0.033, -0.097, 0.097) * sway + sweep;
       R[h + 2] = (0.032 * Math.sin(t * 1.8 - j * 0.22) + hit * 0.29 * this.side) * sway + 0.067 * fall * Math.sin(j * 0.57);
     }
-    for (let j = 0; j < 4; j++) {
-      const h = (12 + j) * 3,
-        angle = (j * Math.PI) / 2 + Math.PI / 4;
-      const gape = 0.025 + 0.05 * sway * Math.sin(t * 1.1) ** 2 + 0.42 * load + 1.01 * snap + 0.37 * hit + 0.18 * fall;
-      R[h] = Math.cos(angle) * gape;
-      R[h + 2] = -Math.sin(angle) * gape;
-    }
+    if (this.thunder) {
+      // Keep his head level while he draws up to bite. The jaw opens
+      // before the lunge, then catches the lower row behind the fangs.
+      const bite = c.name === 'bite',
+        slam = c.name === 'slam',
+        roar = c.name === 'roar';
+      const charge = load * sway;
+      const release = roar ? this.burst : snap;
+      let previous = 0;
+      for (let j = 1; j <= crown; j++) {
+        const k = Math.min(1, (j - 1) / 9);
+        R[j * 3] += (0.039 * charge - 0.015 * release) * sway;
+        if (c.name === 'tail') R[j * 3 + 2] += (load * 0.109 - snap * 0.17) * sway;
+        R[j * 3 + 2] += Math.sin(j * 0.67 - t * 1.83) * 0.018 * sway;
+        if (j === crown) R[j * 3] += charge * 0.28 - 0.14 * release * sway;
+        // Distribute the bend along the whole column. The slam folds
+        // back over the hole, the bite reaches the outer 8 m arc.
+        if (bite || slam) {
+          const pitch = lerp(slam ? -0.184 : 0.044, slam ? 2.8 : 2.6, smooth(0, 1, k)) - 0.4 * Math.sin(Math.PI * k);
+          const blend = release * sway;
+          R[j * 3] = lerp(R[j * 3]!, pitch - previous, blend);
+          R[j * 3 + 1] *= 1 - blend;
+          R[j * 3 + 2] *= 1 - blend;
+          previous = pitch;
+        }
+      }
+      R[36] =
+        0.124 +
+        sway *
+          (0.062 * Math.sin(t) ** 2 + ((c.name === 'tail' ? 0.12 : 0.91) * charge + release * (bite ? 0.02 : roar ? 0.88 : 0.46)) + 0.21 * hit) +
+        0.37 * fall;
+      R[39] = -0.13 * R[36] - 0.046 * Math.sin(t * 4.1) * sway;
+      R[42] = R[36] * 0.25;
+      R[45] = -0.038 * charge + 0.034 * release;
+    } else
+      for (let j = 0; j < 4; j++) {
+        const h = (12 + j) * 3,
+          angle = (j * Math.PI) / 2 + Math.PI / 4;
+        const gape = 0.025 + 0.05 * sway * Math.sin(t * 1.1) ** 2 + 0.42 * load + 1.01 * snap + 0.37 * hit + 0.18 * fall;
+        R[h] = Math.cos(angle) * gape;
+        R[h + 2] = -Math.sin(angle) * gape;
+      }
     if (warning) root.worldToLocal(this.at.copy(this.target));
     else this.at.setScalar(0);
     O[72] = this.at.x;

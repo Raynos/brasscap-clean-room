@@ -35,3 +35,19 @@ Both levels and the rig use 599,072 bytes.
 by the trestle and the simulated game renderer. This comparison sets the
 water film directly. The glint is subtle in diffuse light. It dries over
 4.5 seconds. The river signal is part of the separate wake hook.
+
+## B · Old Thunder
+
+[The elder](thunder.jpg) started as a rigid four-part mouth and seven
+straight spikes. Ten swept horns surround a separate skull and mandible.
+[The strip](thunder-motion.jpg) shows bite, slam and sweep. At impact
+the upper canine tips are 7.62 m forward and 1.46 m high for the bite,
+5.53 m forward and 0.84 m high for the slam. The rig keeps the original
+body radius, height, attack times and hit areas.
+
+[Simulated views](thunder-simulated.jpg) show a staged bite warning in the
+game and a live eruption. Right on top of the courier the camera fades
+the body, so the horns get lost against the sky. The close model grew
+from 1,048 triangles to 11,880. Mid and far have 3,604 and 740. Storage
+is 612,184 bytes across all three. The simulated encounter peaked at
+23,760 triangles and two draws. Animation averaged 0.038 ms in 105 ticks.

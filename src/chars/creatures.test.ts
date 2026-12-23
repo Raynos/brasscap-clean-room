@@ -362,3 +362,45 @@ it('shows an open scorpion pincer at rest, spreads wider, then closes at the str
     expect(gap(70)).toBeGreaterThan(0.1);
   }
 });
+
+it('Old Thunder shows both tooth rows before the bite and reaches the marked arc at impact', () => {
+  const c = buildCreature('boss_old_thunder') as Wyrm;
+  expect(c.height).toBeCloseTo(3.4 * 0.82);
+  expect(c.radius).toBeCloseTo(0.34 * 1.25);
+  const g = c.mesh.geometry,
+    a = g.attributes;
+  expect(g.index!.count / 3).toBeLessThanOrEqual(12000);
+  expect(c.rig.bones[12]!.name).toBe('jaw');
+  c.root.scale.setScalar(4.5);
+  const run = (n: number) => {
+    for (let i = 0; i < n; i++) c.update(1 / 60);
+    c.root.updateMatrixWorld(true);
+  };
+  run(60);
+  expect(c.head(new T.Vector3()).y).toBeLessThan(-1);
+  c.sunk = 0;
+  run(90);
+  // Find both upper canine tips on the actual skin, behind the nose.
+  const tips: number[] = [];
+  for (let i = 0; i < a.position!.count; i++) {
+    const z = a.position!.getZ(i),
+      y = a.position!.getY(i);
+    if (a.skinIndex!.getX(i) === 11 && z > 0.151 && y > 3.545 && y < 3.56 && a.color!.getX(i) > 0.6) tips.push(i);
+  }
+  expect(tips.length).toBeGreaterThan(8);
+  for (const move of ['bite', 'slam'] as const) {
+    const wind = move === 'bite' ? 1 : 1.4;
+    c.act(move, wind, 0.9);
+    run(42);
+    expect(c.rig.bones[12]!.rotation.x).toBeGreaterThan(move === 'bite' ? 0.72 : 0.48);
+    run(60 * wind - 42);
+    for (const i of tips) {
+      const p = c.mesh.localToWorld(c.mesh.getVertexPosition(i, new T.Vector3()));
+      expect(p.z).toBeLessThan(move === 'bite' ? 8 : 6);
+      expect(p.z).toBeGreaterThan(move === 'bite' ? 7.1 : 5);
+      expect(p.y).toBeGreaterThan(0);
+      expect(p.y).toBeLessThan(move === 'bite' ? 1.75 : 1.1);
+    }
+    run(66);
+  }
+});
