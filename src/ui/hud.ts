@@ -6,7 +6,7 @@ import { deskIdle, hudShow, LINGER, type HudShow } from './quiet-logic';
 import { getSkill } from '../game/data/skills';
 import { Messages, TOAST_HOLD, type Banner } from './messages-logic';
 import { clearDamage } from './fight-labels';
-import { openingTurn } from './gun-guide';
+import { GunGuide, LegTurn, openingTurn } from './gun-guide';
 import { clampLabel, placeNumber } from './spread-logic';
 import { input, type Action } from '../input';
 import type { Game } from '../game/game';
@@ -160,6 +160,8 @@ export class Hud {
   private promptText!: HTMLElement;
   private promptKey!: HTMLElement;
   private promptIc = 'interact';
+  private readonly legTurn = new LegTurn();
+  private readonly openingGuide = new GunGuide();
   private sinceMount = Infinity;
   private quietRide = false;
   private cross!: HTMLElement;
@@ -686,6 +688,18 @@ export class Hud {
       const turn = (fight && !g.story?.opening.on) || g.story?.director.scene ? undefined : openingTurn(g.cam.yaw,
         g.story?.opening.on ? g.train?.riding?.yaw : undefined,
         g.state?.save.quests.mq01?.objective, g.rpg?.panels.walkingAim, g.player.pos.x, g.player.pos.z);
+      const roof = g.story?.opening.on ? g.train?.riding : null;
+      const aim = g.rpg?.panels.walkingAim;
+      const leg = roof ? -roof.off : turn !== undefined ? aim?.leg : undefined;
+      const blocked = roof ? g.story.opening.guarding || !!g.mobs.focus : fight;
+      const looking = !!(input.lookX || input.lookY) || g.cam.director.idle < .8;
+      const clear = !g.story?.director.scene && !g.rpg?.panels.isOpen && !g.state.dead;
+      if (this.legTurn.follow(clear ? leg : undefined, turn ?? 0, blocked, looking, dt) && turn !== undefined) {
+        g.cam.director.follow('play', g.cam.yaw - turn, 4, dt, {pitch:-.15});
+      }
+      const metres = roof ? roof.off - g.train.loco.off -
+        ((g.player.pos.x-roof.pos.x)*Math.sin(roof.yaw) + (g.player.pos.z-roof.pos.z)*Math.cos(roof.yaw)) : aim?.remaining;
+      this.openingGuide.opening(this.root, clear && !blocked && leg !== undefined ? turn : undefined, metres ?? 0);
       if (turn !== undefined) this.tracker.style.setProperty('--turn', turn.toFixed(2) + 'rad');
       else if (this.tracker.style.getPropertyValue('--turn')) this.tracker.style.removeProperty('--turn');
       const s = g.state;

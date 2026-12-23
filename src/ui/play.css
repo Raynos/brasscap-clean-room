@@ -203,7 +203,8 @@
 }
 @keyframes still-message { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
 #ui .gun-guide { display: none; }
-#ui.ph.fp:not(.desktop,.fallen) .gun-guide:not([hidden]) {
+#ui.ph.fp:not(.desktop,.fallen) .gun-guide:not([hidden]),
+#ui:not(.fallen,.bn) .gun-guide.opening-guide:not([hidden]) {
   position: absolute;
   display: flex;
   align-items: center;
@@ -222,6 +223,7 @@
   clip-path: polygon(50% 0, 100% 100%, 50% 74%, 0 100%);
 }
 #ui .gun-guide.left { left: calc(6px + var(--sl)); }
+#ui .gun-guide.opening-guide i { width: 24px; height: 26px; }
 #ui .gun-guide.right { right: calc(6px + var(--sr)); flex-direction: row-reverse; }
 #ui.ph.fp .gun-guide.ahead { right: calc(12px + var(--sr)); top: calc(62px + var(--st)) !important; }
 

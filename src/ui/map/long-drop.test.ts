@@ -11,6 +11,10 @@ it('points off the bench, along the porch and through the gap towards the Long D
     x:(p.x-f.x)*f.tz - (p.z-f.z)*f.tx, z:(p.x-f.x)*f.tx + (p.z-f.z)*f.tz,
   }));
   expect(local[0]!.x).toBeGreaterThan(-6);
+  // Holding the initial bearing for a full second must not put a
+  // running drifter on the tracks when the next train passes.
+  const dx = local[0]!.x + 7.08, dz = local[0]!.z - 4.18;
+  expect(-7.08 + 8*dx/Math.hypot(dx,dz)).toBeLessThan(PLATFORM.edge-1);
   expect(local[1]!.z).toBeLessThan(-6);
   const gap = local.find(p => Math.abs(p.x-PLATFORM.x0)<.05);
   expect(gap?.z).toBeCloseTo(-6);

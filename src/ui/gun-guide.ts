@@ -1,6 +1,25 @@
 import type { Aim } from './map/marker';
 import type { Waypoint } from '../game/quests/types';
 
+/** One chance to face the road again, as the last man on this roof
+ * falls or the walk reaches a bend. Looking around cancels it for good. */
+export class LegTurn {
+  private leg?: number;
+  private blocked = false;
+  private left = 0;
+
+  follow(leg: number | undefined, turn: number, fight: boolean, looking: boolean, dt: number): boolean {
+    const ended = this.blocked || (this.leg !== undefined && leg !== this.leg);
+    this.blocked = fight;
+    this.leg = leg;
+    const angle = Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn)));
+    if (ended && angle > .57) this.left = 1.2;
+    if (leg === undefined || looking || fight || angle < .045) this.left = 0;
+    this.left -= dt;
+    return this.left > 0;
+  }
+}
+
 /** The train bends, so point along the car underfoot. At the Halt the
  * nearest bend in the walk can be hidden behind the station wall. */
 export function openingTurn(yaw: number, carYaw?: number, step?: number, aim?: Aim, x = 0, z = 0): number | undefined {
@@ -19,11 +38,20 @@ export function bearing(dx: number, dz: number, yaw: number, range = Math.hypot(
 /** One light brass arrow, updated with the minimap. The sight line stays clear. */
 export class GunGuide {
   private el?: HTMLElement;
+  opening(root: HTMLElement, turn: number | undefined, range: number): void {
+    const angle = turn == null ? 0 : Math.atan2(Math.sin(turn), Math.cos(turn));
+    this.show(root, Math.abs(angle) > .57 && range > 2.5
+      ? {turn:angle, side:angle < 0 ? 'left' : 'right', metres: Math.round(range)} : undefined, true);
+  }
   update(root: HTMLElement, points: readonly Waypoint[], pos: { x: number; z: number }, yaw: number, aim?: Aim): void {
     const id = root.classList.contains('fp') && !root.classList.contains('desktop')
       ? root.querySelector<HTMLElement>('.tracker [data-q]')?.dataset.q : undefined;
     const to = id && points.find(w => w.questId === id);
     const guide = to && bearing(to.x - pos.x, to.z - pos.z, yaw, to === points[0] ? aim?.remaining : undefined);
+    this.show(root, guide || undefined, false);
+  }
+
+  private show(root: HTMLElement, guide: ReturnType<typeof bearing>, opening: boolean): void {
     if (!guide) {
       if (this.el) this.el.hidden = true;
       return;
@@ -35,7 +63,8 @@ export class GunGuide {
     }
     const el = this.el;
     el.hidden = false;
-    el.className = 'gun-guide ' + guide.side;
+    const cls = 'gun-guide ' + guide.side + (opening ? ' opening-guide' : '');
+    if (el.className !== cls) el.className = cls;
     (el.firstElementChild as HTMLElement).style.transform = 'rotate(' + guide.turn + 'rad)';
     const text = guide.metres + ' m';
     if (el.lastElementChild!.textContent !== text) el.lastElementChild!.textContent = text;
