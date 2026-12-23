@@ -5,7 +5,7 @@ import { HIT_CLIPS } from './hitClips';
 import * as THREE from 'three';
 import { B, HUMAN, type Humanoid } from './humanoid';
 import { Rig, Spring, solveLimb, twoBone } from './rig';
-import { Stride, cadence } from './stride';
+import { Stride, WALKS, cadence, type Walk } from './stride';
 import type { WeaponModel } from './weapons';
 
 type BoneName = keyof typeof B;
@@ -622,7 +622,13 @@ const HEEL = 0.06;
 const BALL = 0.15;
 /** The furthest a planted ankle is let get from its hip: just short of a locked knee. */
 const REACH = HUMAN.thigh + HUMAN.shin - 0.008;
+const COAT = [B.coatB, B.coatL, B.coatR];
+function humanGrip(h: Humanoid): h is Humanoid & { face: { grip: number[] } } {
+  return 'face' in h && !!(h.face as { grip?: number[] })?.grip;
+}
 const _tb = { root: 0, mid: 0 };
+const soleQ = new THREE.Quaternion();
+const soleAngles = new THREE.Euler(0, 0, 0, 'YXZ');
 let _x = 0;
 let _y = 0;
 let _z = 0;
@@ -744,10 +750,15 @@ export class HumanAnim {
   /** Change of speed, m/s² (smoothed): the body leans into a start and back against a stop. */
   private accel = 0;
   private lastSpeed = 0;
+  private launch = 0;
+  private brake = 0;
+  private turnLead = 0;
   /** Where the feet are on the ground, and how far the legs are held to that (0 the pose's own legs .. 1 planted). */
   private stride = new Stride();
   private plantW = 0;
-  private gaitW = 0;
+  walk: Walk;
+  private lastX = NaN;
+  private lastZ = NaN;
   /** Metres the hips have come down so that the planted feet reach the ground. */
   private drop = 0;
   /** Metres the left foot's mark is ahead of it, standing. */
@@ -771,6 +782,10 @@ export class HumanAnim {
   constructor(human: Humanoid) {
     this.human = human;
     this.rig = human.rig;
+    const { age, bulk, hair = 0 } = human.look;
+    const grey = (hair >> 16) > 112 && Math.abs((hair >> 16) - (hair & 255)) < 32;
+    this.walk = (age ?? 0) > .65 || grey ? 'old' : (bulk ?? 1) > 1.12 ? 'heavy'
+      : (bulk ?? 1) < .93 ? 'brisk' : human.look.hat === 'miner' ? 'tired' : 'regular';
   }
 
   /** Start a clip. Returns its duration in seconds (at the given speed). */
@@ -869,7 +884,8 @@ export class HumanAnim {
         dyaw = dy;
         this.yawRate += (THREE.MathUtils.clamp(dy / dt, -12, 12) - this.yawRate) * (1 - Math.exp(-dt * 12));
       }
-      this.accel += (THREE.MathUtils.clamp((speed - this.lastSpeed) / dt, -30, 30) - this.accel) * (1 - Math.exp(-dt * 8));
+      // A one-tick start/stop still delivers its full impulse at high frame rates.
+      this.accel = THREE.MathUtils.clamp(this.accel * Math.exp(-dt * 8) + (speed - this.lastSpeed) * 8, -20, 24);
       this.lastSpeed = speed;
     }
     this.lastYaw = yawNow;
@@ -895,13 +911,33 @@ export class HumanAnim {
     // The cadence is the clock; where the feet are is the stride's business (stride.ts): each stays
     // where it lands while the body passes over it, so the step is as long as the ground covered.
     const back = Math.abs(moveAngle) > 2.0;
-    const hz = speed < 0.25 ? 0 : cadence(speed, sprint);
+    const style = WALKS[this.walk];
+    const onFoot = this.grounded && !this.seated && !this.playing.length;
+    if (onFoot && this.speed > .25 && !moving) this.launch = 1;
+    if (onFoot && this.speed <= .25 && moving) this.brake = Math.min(1, speed / 2);
+    if (this.speed > .25) this.brake = 0;
+    if (!onFoot) this.brake = this.launch = 0;
+    this.launch = Math.max(0, this.launch - dt * 3.4);
+    this.brake = Math.max(0, this.brake - dt * 2.1);
+    this.turnLead += (this.yawRate - this.turnLead) * (1 - Math.exp(-dt * 5));
+    // Filter the torso, never the distance the ground actually moved. NPCs can walk
+    // across their facing and wear differently scaled bodies. A stationary root is
+    // also used for treadmill previews and an actor riding a moving platform.
+    const { position, scale } = this.human.root;
+    const dx = position.x - this.lastX, dz = position.z - this.lastZ;
+    const distance = Math.hypot(dx, dz);
+    this.lastX = position.x;
+    this.lastZ = position.z;
+    const measured = dt > 0 && this.speed > 0 && distance > 0 && distance < (this.speed * scale.y + 2) * dt;
+    const travel = measured ? distance / (dt * scale.y) : this.speed;
+    const heading = measured ? Math.atan2(dx, dz) - yawNow : this.moveAngle;
+    const hz = travel < 0.25 ? 0 : cadence(travel, sprint) * (1 + (style.tempo - 1) * (1 - run));
     this.phase = (this.phase + dt * hz) % 1;
     // (backing or strafing, the hips turn into the travel and the chest stays square)
     const hipYaw = THREE.MathUtils.clamp(back ? moveAngle - Math.sign(moveAngle) * Math.PI : moveAngle, -0.9, 0.9) * mv;
     const st = this.stride;
-    if (dt > 0 && (this.plantW > 0.002 || moving)) {
-      st.update(dt, this.phase, speed, moveAngle, dyaw, hipYaw, run, sprint, this.lunge);
+    if (dt > 0 && (this.plantW > 0.002 || travel > 0)) {
+      st.update(dt, this.phase, travel, heading, dyaw, hipYaw, run, sprint, this.lunge, style);
       this.stepped = st.stepped;
     } else st.unsettled = false;
     const ph = this.phase * TAU;
@@ -954,7 +990,7 @@ export class HumanAnim {
     if (mv > 0.001) {
       const A = lerp(0.42, 0.82, run) + sprint * 0.16; // thigh swing
       const K = lerp(0.95, 1.4, run) + sprint * 0.25; // knee lift
-      const lean = lerp(0.05, 0.2, run) + sprint * 0.14;
+      const lean = lerp(.025, .206, run) + sprint * .023;
       const swingL = Math.pow(0.5 + 0.5 * cL, 1.6);
       const swingR = Math.pow(0.5 - 0.5 * cL, 1.6);
       const bias = lerp(0.05, 0.22, run);
@@ -967,24 +1003,45 @@ export class HumanAnim {
       // hips: bob, twist, sway. A walker's hips fall as the feet spread (the planted legs do that
       // themselves, by their reach); a runner sinks onto each foot and rises through the flight.
       const midStance = this.phase - 0.25 - st.duty * 0.5;
-      off[1] += (-0.042 * Math.cos(2 * TAU * midStance) - 0.03) * run * mv;
-      rot[B.hips * 3 + 1] += -0.16 * A * sL * mv;
-      rot[B.hips * 3 + 2] += 0.05 * cL * (1 - run * 0.5) * mv;
-      rot[B.hips * 3] += lean * 0.45 * mv;
-      rot[B.spine * 3] += lean * 0.4 * mv;
-      rot[B.chest * 3] += lean * 0.35 * mv;
-      rot[B.chest * 3 + 1] += 0.34 * A * sL * mv;
-      rot[B.head * 3] += -lean * 0.7 * mv;
+      const compression = Math.cos(2 * TAU * (this.phase - .25 - lerp(.055, st.duty * .5, run)));
+      off[1] -= lerp(.043 + .021 * compression, .047 + .04 * compression, run) * mv;
+      off[2] += .077 * run * mv * Math.cos(moveAngle);
+      const load = Math.cos(TAU * midStance) * mv;
+      const walk = (1 - run) * mv;
+      off[0] += load * lerp(style.weight, .018, run);
+      rot[B.hips * 3 + 1] -= (.155 + .065 * run) * sL * mv;
+      rot[B.hips * 3 + 2] += .122 * load * (1 - run * .28);
+      rot[B.spine * 3 + 2] -= .161 * load;
+      rot[B.spine * 3] += style.slouch * walk;
+      rot[B.head * 3] += (this.walk === 'tired' ? .12 : -.45 * style.slouch) * walk;
+      rot[B.hips * 3] += lean * .76 * mv;
+      rot[B.spine * 3] += lean * .2 * mv;
+      rot[B.chest * 3] += lean * .04 * mv;
+      rot[B.chest * 3 + 1] += (.36 + .13 * run) * (sL - .12 * cL) * mv;
+      rot[B.head * 3] -= lean * mv;
       rot[B.head * 3 + 1] += -0.14 * A * sL * mv;
       // arms counter the legs
-      const Aa = lerp(0.5, 0.95, run);
-      const elbow = lerp(0.3, 1.2, run);
-      rot[B.armL * 3] += (Aa * sL + 0.05) * mv;
-      rot[B.armR * 3] += (-Aa * sL + 0.05) * mv;
+      // The upper arm drives behind the seam. A tucked elbow brings the
+      // fist up to the ribs without sweeping the forearm across the chest.
+      const pump = sat((speed - 1.9) / 1.7) * mv;
+      const Aa = lerp(.42 * style.swing, .91, pump);
+      const elbow = lerp(this.walk === 'brisk' ? .63 : .36, 1.54, pump);
+      const trail = .05 + .35 * pump;
+      rot[B.armL * 3] += (Aa * sL + trail) * mv;
+      rot[B.armR * 3] += (-Aa * (sL - .16 * cL) + trail) * mv;
+      rot[B.armL * 3 + 1] += pump * .12;
+      rot[B.armR * 3 + 1] -= pump * .12;
+      rot[B.handL * 3] -= pump * .19;
+      rot[B.handR * 3] -= pump * .19;
+      if (humanGrip(this.human)) {
+        this.human.face.grip[0] = Math.max(this.human.face.grip[0], pump * .93);
+        this.human.face.grip[1] = Math.max(this.human.face.grip[1], pump * .93);
+      }
+      rot[B.foreR * 3] -= (this.walk === 'old' ? .34 : .08) * walk;
       rot[B.armL * 3 + 2] += 0.1 * mv;
       rot[B.armR * 3 + 2] += -0.1 * mv;
-      rot[B.foreL * 3] += -(elbow + 0.3 * Math.max(0, -sL) * run) * mv;
-      rot[B.foreR * 3] += -(elbow + 0.3 * Math.max(0, sL) * run) * mv;
+      rot[B.foreL * 3] -= (elbow - .13 * sL * pump) * mv;
+      rot[B.foreR * 3] -= (elbow + .13 * sL * pump) * mv;
       // strafing: turn the hips into the direction of travel, keep the chest square
       rot[B.hips * 3 + 1] += hipYaw;
       rot[B.spine * 3 + 1] += -hipYaw * 0.5;
@@ -1000,14 +1057,29 @@ export class HumanAnim {
 
     // bank into turns (the owner's lean, plus what the turn rate asks for at this speed),
     // and lean into a start, back against a stop
-    const bank = this.bank + THREE.MathUtils.clamp(-this.yawRate * Math.min(speed, 8) * 0.011, -0.24, 0.24) * mv;
+    const bank = this.bank + THREE.MathUtils.clamp(-this.yawRate * Math.min(speed, 8) * .021, -.33, .33) * mv;
+    const lead = THREE.MathUtils.clamp(this.yawRate * .12, -.42, .42) * mv;
+    const follow = THREE.MathUtils.clamp(this.turnLead * .07, -.22, .22) * mv;
+    rot[B.hips * 3 + 1] -= follow;
+    rot[B.chest * 3 + 1] += follow + .42 * lead;
+    rot[B.head * 3 + 1] += .58 * lead;
     rot[B.hips * 3 + 2] += bank * 0.5;
     rot[B.chest * 3 + 2] += bank * 0.5;
     rot[B.head * 3 + 2] += -bank * 0.4;
     const surge = THREE.MathUtils.clamp(this.accel * 0.011, -0.16, 0.2) * (this.grounded ? 1 : 0);
+    off[1] -= Math.abs(surge) * .31;
+    off[2] += surge * .24;
+    rot[B.hips * 3] += surge * .36;
     rot[B.spine * 3] += surge * 0.6;
     rot[B.chest * 3] += surge * 0.4;
-    rot[B.head * 3] += -surge * 0.5;
+    rot[B.head * 3] -= surge * 1.36;
+    const push = this.launch * (1 - this.launch) * 4;
+    const stop = Math.min(1, this.brake * 1.8);
+    off[1] -= .081 * this.launch + .15 * stop;
+    off[2] += .095 * push - .108 * stop;
+    rot[B.hips * 3] += .18 * push - .2 * stop;
+    rot[B.chest * 3] += .09 * push - .065 * stop;
+    rot[B.head * 3] += .265 * stop - .27 * push;
 
     // ---------------------------------------------------- airborne
     if (this.air > 0.001) {
@@ -1204,20 +1276,21 @@ export class HumanAnim {
     // itself (a roll, a fall, a lunge) keeps them; one that only moves the hips gets the knees for free.
     // (hips that a clip throws forward take the left foot with them, a step into the blow: next frame's mark)
     this.lunge = 2.2 * Math.max(0, off[2]! - 0.02) * hipW;
-    const gaitOn = moving || st.unsettled ? 1 : 0;
-    this.gaitW += (gaitOn - this.gaitW) * (1 - Math.exp(-dt * (gaitOn ? 30 : 8)));
-    this.plantLegs(dt, Math.max(this.gaitW, hipW) * (1 - legW) * (1 - this.air) * (this.seated > 0.001 ? 0 : 1), hipYaw);
+    this.plantLegs(dt, (1 - legW) * (1 - this.air) * (this.seated > 0.001 ? 0 : 1));
 
     // ---------------------------------------------------- cloth
     const human = this.human;
     const parts = human.parts;
     const root = human.root;
     const yaw = root.rotation.y;
+    // All five cloth anchors are direct children of the same pelvis. Update
+    // its chain once instead of walking to the scene root for each spring.
+    if (parts.skirt || parts.tails) rig.root.updateWorldMatrix(true, false);
     if (parts.skirt) {
-      const bones = [B.coatB, B.coatL, B.coatR];
+      const bones = COAT;
       for (let i = 0; i < 3; i++) {
         const s = this.springs[i]!;
-        this.rig.bones[bones[i]!]!.getWorldPosition(this.wp);
+        this.wp.copy(rig.bones[bones[i]].position).applyMatrix4(rig.root.matrixWorld);
         s.update(dt, this.wp, yaw, 0);
         const flap = mv * (0.1 + 0.08 * Math.sin(ph * 2 + i * 2.1)) * (0.4 + run);
         // the back panel streams behind; the fronts open outward
@@ -1249,7 +1322,7 @@ export class HumanAnim {
         const b2 = b1 + 1;
         const thigh = rot[(i === 0 ? B.thighL : B.thighR) * 3]!;
         const s = this.tails[i]!;
-        this.rig.bones[b1]!.getWorldPosition(this.wp);
+        this.wp.copy(rig.bones[b1].position).applyMatrix4(rig.root.matrixWorld);
         s.update(dt, this.wp, yaw, 0);
         const flap = mv * (0.35 + run) * (0.09 * Math.sin(ph * 2 + side * 1.1) + 0.05 * Math.sin(t * 11.3 + i * 2.4));
         // streams behind with speed, is carried back by its own leg, and hangs plumb when the body leans
@@ -1303,6 +1376,16 @@ export class HumanAnim {
     }
 
     rig.apply();
+    // Cancel the complete parent orientation. Subtracting Euler angles rolls
+    // the boot sideways on a bank and turns the toe with the twisting pelvis.
+    if (this.plantW > .002) for (let i = 0; i < 2; i++) {
+      const th = i ? B.thighR : B.thighL;
+      const f = st.feet[i];
+      soleQ.copy(rig.bones[B.hips].quaternion).multiply(rig.bones[th].quaternion)
+        .multiply(rig.bones[th + 1].quaternion).invert();
+      soleQ.multiply(_fq.setFromEuler(soleAngles.set(f.pitch, f.yaw, 0, 'YXZ')));
+      rig.bones[th + 2].quaternion.slerp(soleQ, this.plantW);
+    }
     // Down, or on the way down or up, it lies ON the ground: the trunk is lifted clear of the
     // floor and each limb swung up to lie along it. (A man on his face had a hand and a hat 40 cm in it.)
     if (this.playing.some((p) => GROUNDED.has(p.name))) this.offFloor();
@@ -1352,7 +1435,7 @@ export class HumanAnim {
     }
   }
 
-  private plantLegs(dt: number, w: number, footYaw: number): void {
+  private plantLegs(dt: number, w: number): void {
     const rot = this.rig.rot;
     const off = this.rig.off;
     const st = this.stride;
@@ -1374,8 +1457,6 @@ export class HumanAnim {
       this.drop = 0;
       return;
     }
-    const fs = Math.sin(footYaw);
-    const fc = Math.cos(footYaw);
     const tg = this.footAt;
     // where each ankle must be (a foot rolls over its heel and then over the ball of the foot), and
     // how far the hips must come down for the ones on the ground to be within reach
@@ -1388,8 +1469,8 @@ export class HumanAnim {
       const along = (p >= 0 ? BALL : -HEEL) * (1 - c) + ANKLE * s;
       const up = (p >= 0 ? BALL : -HEEL) * s + ANKLE * c + f.y;
       turned(i === 0 ? HUMAN.hipX : -HUMAN.hipX, -0.03, 0, hx, hy, hz);
-      const dx = f.x + fs * along - px - _x;
-      const dz = f.z + fc * along - pz - _z;
+      const dx = f.x + Math.sin(f.yaw) * along - px - _x;
+      const dz = f.z + Math.cos(f.yaw) * along - pz - _z;
       const dy = up - (HUMAN.hipY + off[1]! + _y);
       tg[i * 3] = dx;
       tg[i * 3 + 1] = dy;
@@ -1397,12 +1478,11 @@ export class HumanAnim {
       if (f.down) need = Math.max(need, -dy - Math.sqrt(Math.max(REACH * REACH - dx * dx - dz * dz, 0.16)));
     }
     // (no further than a braced knee: a foot left far behind by a dead stop trails until it steps up)
-    this.drop += (Math.min(need, 0.1) - this.drop) * (1 - Math.exp(-dt * 24));
+    // Absorb contact now, then extend smoothly on release.
+    this.drop = Math.max(Math.min(need, .28), this.drop * Math.exp(-dt * 18));
     off[1] = off[1]! - this.drop * w;
     for (let i = 0; i < 2; i++) {
-      const side = i === 0 ? 1 : -1;
       const th = i === 0 ? B.thighL : B.thighR;
-      const f = st.feet[i]!;
       // the ankle as the hips see it
       unturned(tg[i * 3]!, tg[i * 3 + 1]! + this.drop * w, tg[i * 3 + 2]!, hx, hy, hz);
       const lat = Math.hypot(_x, _y);
@@ -1416,10 +1496,7 @@ export class HumanAnim {
       rot[o + 3] = lerp(rot[o + 3]!, _tb.mid, w);
       rot[o + 4] = lerp(rot[o + 4]!, 0, w);
       rot[o + 5] = lerp(rot[o + 5]!, 0, w);
-      // the sole at the pitch the stride asks, level across, toes a little out of the line of travel
-      rot[o + 6] = lerp(rot[o + 6]!, f.pitch - hx - thigh - _tb.mid, w);
-      rot[o + 7] = lerp(rot[o + 7]!, footYaw - hy + side * 0.07, w);
-      rot[o + 8] = lerp(rot[o + 8]!, -hz - out, w);
+      // The sole is oriented after Rig.apply, in the root frame.
     }
   }
 

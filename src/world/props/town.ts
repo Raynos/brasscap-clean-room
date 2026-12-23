@@ -557,6 +557,17 @@ export function waterTower(d: Dresser, x: number, z: number, yaw = 0.3): void {
       m.push().rotate(0, s > 0 ? 0 : Math.PI, 0);
       m.box(0, H + 1.72, 1.74, 3.5, 1.16, 0.08, 0x3a2418, 0);
       d.sign(m, 'Brasscap', 0, H + 1.72, 1.79, 3.4, 1.06, { bg: '#7a2a1c', ink: '#f3e2b5', border: '#e9d3a0' });
+      // its back, which stands out past the round of the tank and is seen from up the road: raw
+      // boards gone grey, two battens, and a brace from each to the staves
+      m.push().translate(0, H + 1.72, 1.695).rotate(0, Math.PI, 0);
+      m.grainPush(1, 1, 0, 0);
+      for (let i = 0; i < 4; i++) pane(m, -1.74, 1.74, -0.57 + i * 0.285, -0.57 + (i + 1) * 0.285 - 0.012, 0, shade(WOOD.grey, 1.02 + 0.2 * pickAt(i, 7, 3)), shade(WOOD.grey, 1.12 + 0.2 * pickAt(i, 7, 3)));
+      m.grainPop();
+      for (const sx of [-1, 1]) {
+        slab(m, sx * 1.42, 0, 0.035, 0.13, 1.12, 0.07, shade(WOOD.tan, 0.9), 'xXyYZ');
+        baulk(m, [sx * 1.42, 0, 0.05], [sx * 1.0, 0, 0.42], 0.08, 0.08, shade(WOOD.tan, 0.8), { caps: 0, seed: 4 });
+      }
+      m.pop();
       m.pop();
     }
   });

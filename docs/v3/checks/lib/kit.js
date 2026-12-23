@@ -46,6 +46,7 @@
 
     return foe;
   };
+  K.eng = { m: null, t: -9 };
   /** how much of him and of the foe the picture shows, against what their size would give */
   K.look = async (near) => {
     const foe = foeOf(near);
@@ -55,7 +56,10 @@
     const a = await grab(null), b = await grab(pl.human.root), d = await grab(foe.body.root);
     const he = diff(a, b) / Math.max(4, size(pl.pos, 1.8, 0.28));
     const it = diff(a, d) / Math.max(4, size(foe.wpos, Math.max(0.8, foe.height), Math.max(0.28, foe.radius * 0.8)));
-    const row = { t: +g.time.toFixed(2), he: +he.toFixed(2), it: +it.toFixed(2), d: +Math.hypot(foe.wpos.x - pl.pos.x, foe.wpos.z - pl.pos.z).toFixed(1), id: foe.def.id };
+    // (a foe who was somebody else's a moment ago, the last one dead at his feet, is not yet one the
+    // picture owes him: a second to turn to the next)
+    if (foe !== K.eng.m) K.eng = { m: foe, t: g.time };
+    const row = { fresh: g.time - K.eng.t < 1, t: +g.time.toFixed(2), he: +he.toFixed(2), it: +it.toFixed(2), d: +Math.hypot(foe.wpos.x - pl.pos.x, foe.wpos.z - pl.pos.z).toFixed(1), id: foe.def.id };
     K.rows.push(row);
     return row;
   };
@@ -150,7 +154,10 @@
       const k = d > (how.stand ?? 20) ? 1 : d < 6 ? -1 : 0;
       if (rand() < 0.008) B.side = -B.side;
       if (how.stay) input.inject.move(0, 0); else push(dz * B.side * 0.6 + dx * k, -dx * B.side * 0.6 + dz * k, 0.8);
-      if (B.off < 0.1 && g.time - B.was > 0.12) { B.was = g.time; B.shots++; input.inject.tap('attack'); }
+      // no shooting at a name seen through a wall: he goes round for a clear line
+      const e = cam.position, open = !how.sight || g.physics.lineOfSight(new T.Vector3(e.x, e.y, e.z), foe.center(new T.Vector3()));
+      if (!open) push(dz * B.side + dx, -dx * B.side + dz);
+      if (open && B.off < 0.1 && g.time - B.was > 0.12) { B.was = g.time; B.shots++; input.inject.tap('attack'); }
     }
     return foe;
   };

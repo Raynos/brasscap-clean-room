@@ -22,6 +22,10 @@ export const HUNT = {
   brake: 2.6,
   /** Off the train this long and she gives up the chase, s. */
   lose: 8,
+  /** Off it this long, and not gone far, and they are hauled back up: a fall is a mistake, not the end of the hunt. */
+  haul: 1.4,
+  /** Farther from every car than this they have gone of their own will (a map ride, a waking at the doctor's), m. */
+  gone: 90,
   /** Seconds after she falls before the train moves again. */
   after: 6,
 } as const;

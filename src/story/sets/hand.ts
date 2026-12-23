@@ -39,7 +39,7 @@ export class HandSet extends SceneSet {
     this.cab = new Cab(this);
     this.cab.bringSam();
     this.tender = this.car(1, 'tender').node;
-    tr.hold(RUN);
+    tr.hold('story', RUN);
     tr.speed = RUN;
     // the drop comes when it is over the water, so everything before it is that much back up the line
     tr.jump(SPAN.s - RUN * BEATS.drop - 6);

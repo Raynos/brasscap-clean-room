@@ -1,6 +1,7 @@
 // Shared synthesis primitives: cached noise buffers, waveshaper curves,
 // Karplus-Strong pluck buffers, impulse responses, and the `Fx` node-group
 // builder that every sound recipe uses.
+import type { Bank } from './bank';
 
 export type NoiseKind = 'white' | 'pink' | 'brown';
 export type PluckKind = 'nylon' | 'steel' | 'electric' | 'banjo';
@@ -14,7 +15,7 @@ const PLUCK: Record<PluckKind, { bright: number; t60: number; dur: number }> = {
 
 /** Pluck buffers are rendered at a reduced rate: half the memory, highs above 12 kHz are not needed. */
 const KS_RATE = 24000;
-const KS_CACHE = 72;
+const KS_CACHE = 44;
 
 /** Errors swallowed by the engine (so a bad recipe never throws into the game). Tests assert this stays empty. */
 export const audioErrors: unknown[] = [];
@@ -31,6 +32,8 @@ export class Core {
   private curves = new Map<number, Float32Array<ArrayBuffer>>();
   private ks = new Map<string, { buf: AudioBuffer; rate: number }>();
   private waves = new Map<string, PeriodicWave>();
+  /** Recorded clips, if there are any (bank.ts). */
+  bank: Bank | null = null;
 
   constructor(readonly ctx: BaseAudioContext) {
     this.sr = ctx.sampleRate;
@@ -40,6 +43,15 @@ export class Core {
       brown: this.makeNoise('brown', 3),
     };
   }
+
+  /** Decoded bytes the code-made sounds keep: noise, strings, rooms. */
+  get bytes(): number {
+    let n = this.rooms;
+    for (const b of Object.values(this.noise)) n += b.length * 4;
+    for (const k of this.ks.values()) n += k.buf.length * 4;
+    return n;
+  }
+  private rooms = 0;
 
   private makeNoise(kind: NoiseKind, seconds: number): AudioBuffer {
     const n = Math.floor(this.sr * seconds);
@@ -174,6 +186,7 @@ export class Core {
     const sr = this.sr;
     const n = Math.floor(sr * seconds);
     const buf = this.ctx.createBuffer(2, n, sr);
+    this.rooms += n * 8;
     const pre = Math.floor(sr * (opts.pre ?? 0.01));
     for (let ch = 0; ch < 2; ch++) {
       const d = buf.getChannelData(ch);
@@ -233,6 +246,23 @@ export interface ToneOpts {
   to?: AudioNode;
 }
 
+export interface SmpOpts {
+  t?: number;
+  amp?: number;
+  rate?: number;
+  /** Start this far into the clip, and play this much of it. */
+  from?: number;
+  d?: number;
+  /** Seconds to die away in at the end. */
+  out?: number;
+  /** A given take, and not the next one. */
+  take?: number;
+  ft?: BiquadFilterType;
+  f?: number;
+  q?: number;
+  to?: AudioNode;
+}
+
 export interface MetalOpts {
   t?: number;
   f: number;
@@ -262,6 +292,15 @@ export class Fx {
     this.ctx = core.ctx;
     this.end = t;
     this.out = out ?? this.gain(1);
+  }
+
+  /**
+   * How far each layer of a sound may stray from its recipe, 0..1: no two blows land alike, so no two plays have the
+   * same balance of thump, crack and grit, or quite the same timing. 0 for whatever has a tune.
+   */
+  loose = 0;
+  private stray(v: number, by: number): number {
+    return this.loose ? v * Math.pow(2, (Math.random() * 2 - 1) * by * this.loose) : v;
   }
 
   r(a = 0, b = 1): number {
@@ -393,6 +432,10 @@ export class Fx {
   // ---- composites (pitch-scaled)
 
   nz(o: NzOpts): GainNode {
+    if (this.loose) {
+      const k = this.stray(1, 0.75);
+      o = { ...o, f: o.f && o.f * k, f1: o.f1 && o.f1 * k, d: this.stray(o.d, 0.8), amp: this.stray(o.amp, 1.1), t: (o.t ?? 0) + Math.random() * 0.009 * this.loose };
+    }
     const t = o.t ?? 0;
     const a = o.a ?? 0.002;
     const h = o.h ?? 0;
@@ -417,6 +460,10 @@ export class Fx {
   }
 
   tone(o: ToneOpts): OscillatorNode {
+    if (this.loose) {
+      const k = this.stray(1, 0.35);
+      o = { ...o, f: o.f * k, f1: o.f1 && o.f1 * this.stray(k, 0.2), d: this.stray(o.d, 0.6), amp: this.stray(o.amp, 0.8) };
+    }
     const t = o.t ?? 0;
     const a = o.a ?? 0.002;
     const h = o.h ?? 0;
@@ -438,6 +485,69 @@ export class Fx {
     head.connect(g);
     g.connect(o.to ?? this.out);
     return osc;
+  }
+
+  /** The next take of a recorded clip. False, and nothing is played, when it is not here (yet). */
+  smp(clip: string, o: SmpOpts = {}): boolean {
+    const c = this.core.bank?.take(clip, o.take);
+    if (!c) return false;
+    const t = o.t ?? 0;
+    const from = Math.min(o.from ?? 0, c.len * 0.9);
+    const rate = Math.max(0.1, (o.rate ?? 1) * this.p);
+    const len = Math.min(o.d ?? c.len, c.len - from);
+    const real = len / rate;
+    const s = this.ctx.createBufferSource();
+    s.buffer = c.buf;
+    s.playbackRate.value = rate;
+    s.start(this.at(t), c.at + from, len);
+    this.nodes.push(s);
+    this.srcs.push(s);
+    const g = this.gain(0);
+    const p = g.gain;
+    const amp = o.amp ?? 1;
+    // (the edge of a clip is cut at nothing, or eased: never a click)
+    const into = o.from ? 0.006 : 0.0015;
+    const out = Math.min(o.out ?? 0.03, real * 0.5);
+    p.setValueAtTime(0, this.at(t));
+    p.linearRampToValueAtTime(amp, this.at(t + into));
+    p.setValueAtTime(amp, this.at(t + Math.max(into, real - out)));
+    p.linearRampToValueAtTime(0, this.at(t + real));
+    let head: AudioNode = s;
+    if (o.ft) {
+      const fl = this.filter(o.ft, o.f ?? 1000, o.q ?? 0.707);
+      head.connect(fl);
+      head = fl;
+    }
+    head.connect(g);
+    g.connect(o.to ?? this.out);
+    this.ext(t + real + 0.02);
+    return true;
+  }
+
+  /** A recorded bed, going round and round, wide: one stretch of it in each ear. False when it is not here. */
+  wide(clip: string, amp: number, to?: AudioNode, rate = 1): boolean {
+    const c = this.core.bank?.take(clip);
+    if (!c) return false;
+    const fade = this.gain(0);
+    fade.gain.setValueAtTime(0, this.at(0));
+    fade.gain.linearRampToValueAtTime(amp, this.at(1.2));
+    fade.connect(to ?? this.out);
+    const from = Math.random() * c.len;
+    for (const [side, r, off] of [[-0.75, rate, 0], [0.75, rate * 0.985, 0.43]] as const) {
+      const s = this.ctx.createBufferSource();
+      s.buffer = c.buf;
+      s.loop = true;
+      s.loopStart = c.at;
+      s.loopEnd = c.at + c.len;
+      s.playbackRate.value = r;
+      s.start(this.at(0), c.at + ((from + off * c.len) % c.len));
+      this.nodes.push(s);
+      this.srcs.push(s);
+      const p = this.pan(side);
+      s.connect(p);
+      p.connect(fade);
+    }
+    return true;
   }
 
   metal(o: MetalOpts): void {

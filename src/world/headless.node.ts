@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import * as THREE from 'three';
 import { Physics } from '../physics/physics';
 import { BAKE_DIR, hasBake, loadHeightField } from './heightfield.node.ts';
+import type { Board } from './props/prints';
 import type { TerrainChunk } from './terrain';
 
 export { hasBake };
@@ -59,6 +60,10 @@ export function loadChunks(dir = BAKE_DIR): TerrainChunk[] {
 export interface HeadlessWorld {
   physics: Physics;
   heightAt(x: number, z: number): number;
+  /** Every distinct painted board (dress.ts `boards`). */
+  boards: readonly Board[];
+  /** What the builders complained of while they built. */
+  warnings: string[];
 }
 
 /** Build the world as Game.boot does, up to the point the stamp is taken. */
@@ -73,12 +78,14 @@ export async function headlessWorld(dir = BAKE_DIR): Promise<HeadlessWorld> {
   (await import('./props/packs.node')).loadPacksFromDisk();
   const { buildWorld } = await import('./world');
   const quiet = console.warn;
-  console.warn = () => {};
+  const warnings: string[] = [];
+  console.warn = (...a: unknown[]) => void warnings.push(a.join(' '));
+  let boards: HeadlessWorld['boards'];
   try {
-    buildWorld({ heightAt, setRoadMask() {}, skyAt: () => 1 } as never, physics, () => {});
+    boards = buildWorld({ heightAt, setRoadMask() {}, skyAt: () => 1 } as never, physics, () => {}).dresser.boards;
   } finally {
     console.warn = quiet;
   }
   physics.step();
-  return { physics, heightAt };
+  return { physics, heightAt, boards, warnings };
 }

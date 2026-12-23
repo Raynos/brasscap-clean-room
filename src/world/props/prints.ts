@@ -9,7 +9,8 @@ import { texture, uv } from 'three/tsl';
 import type { MeshBuilder } from '../../chars/build';
 import { makeLit } from '../../render/lit';
 import type { SignStyle } from '../dress';
-import { set, type Face } from './letters';
+import { SIGN_H, SIGN_ROOM, letterSign } from '../signs';
+import { lineWidth, set, type Face } from './letters';
 import { PRINTS, type Painter } from './bills';
 
 type Ctx = CanvasRenderingContext2D;
@@ -42,6 +43,51 @@ export interface Density {
 export const DENSE: Record<'phone' | 'desktop', Density> = { phone: { board: 120, paper: 480 }, desktop: { board: 190, paper: 760 } };
 
 const SHOW = /bell|saloon|hotel|house|race|last drop|theat|mercantile|store|cider|dance/i;
+const faceOf = (text: string): Face => (SHOW.test(text) ? 'tuscan' : 'slab');
+
+/** How tall the letters are for a size of signs.ts, which counts in a cell 128 high: a name's, and a small line's. */
+const NAME = 0.927;
+const SMALL = 0.667;
+/** How far a line may be set narrower than it is cut before it is set smaller. */
+const TIGHT = 0.82;
+const NAME_GAP = 0.13;
+const SMALL_GAP = 0.22;
+const NAME_WIDE = 1.12;
+
+/** A painted board as it hangs: its words and its size in metres. */
+export interface Board {
+  text: string;
+  style: SignStyle;
+  w: number;
+  h: number;
+}
+
+export interface BoardLine {
+  text: string;
+  face: Face;
+  /** What signs.ts letters it at. */
+  size: number;
+  /** Height of its letters and its middle down from the top, and the narrowest it can be set, all as parts of the board's height. */
+  h: number;
+  y: number;
+  w: number;
+}
+
+/** The room for words on a board `aspect` times as wide as it is high, inside its rules: a part of its height. */
+export const boardRoom = (aspect: number): number => aspect - Math.min(1, aspect * 0.4) * 0.42;
+
+/** A board's words in the game's own type, each line sized to the board by signs.ts. */
+export function boardLines(text: string, sub: string | undefined, aspect: number): BoardLine[] {
+  const face = faceOf(text);
+  const label = text.toUpperCase();
+  const room = boardRoom(aspect);
+  const high = (name: boolean, px: number): number => (px * (name ? NAME : SMALL)) / SIGN_H;
+  const long = (words: string, name: boolean, px: number): number =>
+    (lineWidth(words, name ? face : 'gothic', (name ? NAME_GAP : SMALL_GAP) * 100, name ? NAME_WIDE : 1) * high(name, px) * TIGHT) / 100;
+  // (signs.ts fits to the room of a cell four times as wide as it is high: this board's is told in that measure)
+  const lines = letterSign(text, sub, (words, px) => (long(words, words === label, px) * SIGN_ROOM) / room);
+  return lines.map((l, i) => ({ text: l.text, face: i ? 'gothic' : face, size: l.size, h: high(!i, l.size), y: l.y / SIGN_H, w: long(l.text, !i, l.size) }));
+}
 
 /** A board as a sign painter left it, and as ten summers have. */
 export function paintBoard(c: Ctx, W: number, H: number, text: string, st: SignStyle, tall: number): void {
@@ -92,31 +138,26 @@ export function paintBoard(c: Ctx, W: number, H: number, text: string, st: SignS
     if (H > 60) rule(u * 0.115, Math.max(0.8, u * 0.009), u * 0.085);
   }
   // the lettering: a dropped shade down to the right, then the letter, with a lit edge
-  const face: Face = SHOW.test(text) ? 'tuscan' : 'slab';
   const ink = st.ink ?? '#f3e2b5';
   const dark = lum(ink) > lum(bg);
-  const sub = st.sub;
-  const lh = sub ? H * 0.42 : H * 0.5;
-  const y = sub ? H * 0.2 : H * 0.25;
-  const pad = u * 0.2;
-  set(c, text, {
-    x: W / 2,
-    y,
-    h: lh,
-    max: W - pad * 2,
-    face,
-    ink,
-    gap: 0.13,
-    squeeze: 1.12,
-    shade: { ink: dark ? 'rgba(14,6,4,0.8)' : 'rgba(255,244,220,0.45)', dx: lh * 0.075, dy: lh * 0.085, steps: Math.max(2, Math.round(lh * 0.07)) },
-  });
-  if (sub) {
-    const w = set(c, sub, { x: W / 2, y: H * 0.72, h: H * 0.125, max: W - pad * 2.4, face: 'gothic', ink: edge, gap: 0.22 });
+  const pad = u * 0.21;
+  const max = boardRoom(W / H) * H;
+  const lines = boardLines(text, st.sub, W / H);
+  lines.forEach((l, i) => {
+    const lh = l.h * H;
+    const y = l.y * H - lh / 2;
+    if (!i) {
+      const shadow = { ink: dark ? 'rgba(14,6,4,0.8)' : 'rgba(255,244,220,0.45)', dx: lh * 0.075, dy: lh * 0.085, steps: Math.max(2, Math.round(lh * 0.07)) };
+      set(c, l.text, { x: W / 2, y, h: lh, max, face: l.face, ink, gap: NAME_GAP, squeeze: NAME_WIDE, shade: shadow });
+      return;
+    }
+    const w = set(c, l.text, { x: W / 2, y, h: lh, max, face: l.face, ink: edge, gap: SMALL_GAP });
+    if (lines.length > 2) return;
     // a rule running out each side of it
     c.fillStyle = edge;
     const gap = W / 2 - w / 2 - pad;
-    if (gap > u * 0.16) for (const s of [-1, 1]) c.fillRect(s < 0 ? pad : W - pad - gap + u * 0.08, H * 0.775, gap - u * 0.08, Math.max(1, H * 0.014));
-  }
+    if (gap > u * 0.16) for (const s of [-1, 1]) c.fillRect(s < 0 ? pad : W - pad - gap + u * 0.08, l.y * H - H * 0.007, gap - u * 0.08, Math.max(1, H * 0.014));
+  });
   wear(c, W, H, r, 0.5 + r() * 0.5, n);
 }
 
@@ -203,19 +244,23 @@ export class PrintPage {
     if (owner >= 0) this.loose.push({ q, owner });
   }
 
+  /** Every distinct painted board in the zone, for a check that its words fit it (signs.world.test.ts). */
+  readonly boards: Board[] = [];
+  private boardCell(text: string, w: number, h: number, k: number, style: SignStyle): Cell {
+    const key = `${text}|${style.bg ?? ''}|${style.ink ?? ''}|${style.border ?? ''}|${style.sub ?? ''}|${(w / h).toFixed(1)}`;
+    if (!this.cells.has(key)) this.boards.push({ text, style, w, h });
+    return this.cell(key, w * k, h * k, (c, W, H) => paintBoard(c, W, H, text, style, h));
+  }
+
   /** A painted board facing local +z, centred at (cx, cy, cz) in the builder's frame. */
   board(m: MeshBuilder, text: string, cx: number, cy: number, cz: number, w: number, h: number, style: SignStyle = {}): void {
-    const key = `${text}|${style.bg ?? ''}|${style.ink ?? ''}|${style.border ?? ''}|${style.sub ?? ''}|${(w / h).toFixed(1)}`;
-    const k = Math.min(this.dense.board, (this.dense.board * 3.4) / w) * (w < 1 ? 2 : 1);
-    const cell = this.cell(key, w * k, h * k, (c, W, H) => paintBoard(c, W, H, text, style, h));
+    const cell = this.boardCell(text, w, h, Math.min(this.dense.board, (this.dense.board * 3.4) / w) * (w < 1 ? 2 : 1), style);
     this.quad(m.xf(cx - w / 2, cy - h / 2, cz), m.xf(cx + w / 2, cy - h / 2, cz), m.xf(cx + w / 2, cy + h / 2, cz), m.xf(cx - w / 2, cy + h / 2, cz), cell, [0.8, 0.8, 0.8], -1);
   }
 
   /** A painted board in a frame of its own (a sign hung out over the walk), always shown: it is there to be read from afar. */
   hung(m: THREE.Matrix4, text: string, w: number, h: number, style: SignStyle): void {
-    const key = `${text}|${style.bg ?? ''}|${style.ink ?? ''}|${style.border ?? ''}|${style.sub ?? ''}|${(w / h).toFixed(1)}`;
-    const k = this.dense.board * 2;
-    const cell = this.cell(key, w * k, h * k, (c, W, H) => paintBoard(c, W, H, text, style, h));
+    const cell = this.boardCell(text, w, h, this.dense.board * 2, style);
     const v = (x: number, y: number) => new THREE.Vector3(x, y, 0).applyMatrix4(m);
     this.quad(v(-w / 2, -h / 2), v(w / 2, -h / 2), v(w / 2, h / 2), v(-w / 2, h / 2), cell, [0.8, 0.8, 0.8], -1);
   }
