@@ -4,11 +4,12 @@
 // clerk's hand. Nobody speaks and nothing is played over it.
 //
 // The scene is `ledger`, the last of quest 5: the page is read at the altar,
-// where the drifter is stood for it, and left.
+// where the drifter is stood for it, and left. One who beat him at the bottom
+// of the well is put back there: what he dropped lies at their feet.
 import * as THREE from 'three';
 import { MOODS } from '../../chars/folk/face';
 import { lookFor } from '../../chars/looks';
-import { OCULUS, room as rooms } from '../../world/mission';
+import { MISSION, OCULUS, room as rooms } from '../../world/mission';
 import type { Actor } from '../actors';
 import { drifterOf } from '../drifters';
 import { bell, Ledger } from '../props/book';
@@ -47,12 +48,18 @@ export class BellSet extends SceneSet {
   private onAda!: { light: { intensity: number } }[];
   private inWater!: { light: { intensity: number } }[];
   private candles!: (k: number) => void;
+  /** Where they stood at the bottom of the well, if that is where it was won. */
+  private below: { at: THREE.Vector3; yaw: number; cam: number } | null = null;
   private torches!: (k: number) => void;
 
   enter(): void {
     const g = this.g;
     // ---- the Cistern
     const c = rooms('cistern');
+    // (the one the fight left there, combat's deacon-fall.ts, gives way to the picture's)
+    const hinges = g.world.dresser.hinges, down = g.rpg.quests.past('mq05', 6);
+    hinges.show('cistern-bell', false);
+    this.after(() => hinges.show('cistern-bell', down));
     const pond = this.space('cistern', OCULUS.x, c.floorY + 0.43, OCULUS.z, 0);
     this.pool = new Pool(2.27);
     this.add(this.pool.mesh, pond);
@@ -102,6 +109,7 @@ export class BellSet extends SceneSet {
     this.candles = this.worldLamps(new THREE.Vector3(DESK.x, DESK.y, DESK.z), 9);
 
     const pl = g.player;
+    if (pl.pos.y < MISSION.top - 3 && Math.hypot(pl.pos.x - OCULUS.x, pl.pos.z - OCULUS.z) < 14) this.below = { at: pl.pos.clone(), yaw: pl.yaw, cam: g.cam.yaw };
     pl.teleport(READS.x, READS.y, READS.z, READS.yaw);
     pl.anim.stopAll();
     g.cam.yaw = READS.yaw;
@@ -173,8 +181,9 @@ export class BellSet extends SceneSet {
   }
 
   override leave(): void {
-    const pl = this.g.player;
-    pl.teleport(READS.x, READS.y, READS.z, READS.yaw);
-    this.g.cam.yaw = READS.yaw;
+    const pl = this.g.player, b = this.below;
+    if (b) pl.teleport(b.at.x, b.at.y, b.at.z, b.yaw);
+    else pl.teleport(READS.x, READS.y, READS.z, READS.yaw);
+    this.g.cam.yaw = b ? b.cam : READS.yaw;
   }
 }
