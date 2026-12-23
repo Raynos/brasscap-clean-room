@@ -94,9 +94,11 @@ export const roofed = (() => {
 const roomFill = mix(vec3(uniform(indoors.tint)), vec3(1), outOfRoom).mul(roofed);
 /**
  * What the sun through a window is multiplied by (`indoors.beam`), 1 out of doors: more of it on a
- * floor, which so low a sun only grazes and which is where the shape of the window is read.
+ * floor, which so low a sun only grazes and which is where the shape of the window is read. (On the floor
+ * and a little over it, for a rug: a lap in the window took seven suns, and a slate skirt was white.)
  */
-const beam = mix(vec3(uniform(indoors.beam)).mul(max(normalWorldGeometry.y, 0).mul(3.6).add(1)), vec3(1), outOfRoom);
+const onFloor = float(1).sub(smoothstep(0.35, 0.5, roomAt.y.add(uniform(indoors.half).y)));
+const beam = mix(vec3(uniform(indoors.beam)).mul(max(normalWorldGeometry.y, 0).mul(3.6).mul(onFloor).add(1)), vec3(1), outOfRoom);
 
 /** How much sky a point sees, read from the probe on the CPU: 0 underground, 1 in the open. */
 export function skyAtPoint(p: THREE.Vector3): number {
