@@ -90,3 +90,18 @@ the valve stand. The main runs east on supports and out via the drain.
 The wet band in the shaft is a visual cue. The water that actually
 falls 0.64 m is in the separate Sump at (164, 78), well below this
 room. Reveal the eleven tags there. Leave the engine floor walkable.
+
+**[The Sump](sump.jpg).** After the 45-second drain, the courier sees
+what the section crew left. Both cameras show eleven brass checks in
+one row, spaced four, three, four. The plan marks the ledge with a glint
+by the bow. Keep it near the search point at (165, 74). The painting
+enlarges the tags and pushes the boat away to let the player count.
+Use the size of the brass checks on the Candlewick board and bring
+the camera close for the count.
+
+The painted tide mark runs high. In `mines-north.ts` the old waterline
+is 0.50 m above the silt floor. The 0.64 m fall takes the surface below
+the floor. Leave six black pools. The boat settles after 0.33 m and
+loose boards after 0.48 m. The plan turns the cart track and shifts
+the pump west. Keep the rails from (162.3, 79) to (168.6, 81.6) and
+the pump on the north bank at (165.2, 68.5).
