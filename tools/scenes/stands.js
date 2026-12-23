@@ -47,6 +47,27 @@ const trestle = async (g, kill) => {
 };
 
 const STANDS = {
+  catch: {
+    frames: [0.24, 0.54, 0.92, 1.31, 1.73, 2.13],
+    title: '3  The foreman (quest 3)', query: 'new&opening=none&poi=lazy_k&peace',
+    async setup(g) {
+      // A save partway round the run. Meet him on the straight by the wash.
+      g.state.setFlag('chase:s', 82);
+      g.state.setFlag('chase:time', 12);
+      g.state.setFlag('chase:shots', 1);
+      g.player.teleport(428.2, g.terrain.heightAt(428.2, 321.9), 321.9, 0);
+      fight(g, 'mq03', 3);
+      await playing(g, 'catch');
+    },
+    settle: 1.2,
+    also(g) {
+      const at = g.story.chase.at, it = g.rpg.interact.get('pickup:mq03:lazy_k_deed');
+      const bad = [];
+      if (g.story.step('mq03') !== 4 || g.state.inv.has('lazy_k_deed')) bad.push('skipped the saddlebag');
+      if (!it || !at || at.distanceTo(it.pos) > 0.02 || !it.enabled()) bad.push('no prompt on the bag');
+      return bad;
+    },
+  },
   rises: {
     car: true,
     frames: [1.93, 2.65, 3.32, 3.59, 4.08, 4.73, 5.72],

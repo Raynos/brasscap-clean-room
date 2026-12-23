@@ -19,7 +19,7 @@ export const RUN: readonly (readonly [number, number])[] = [
 ];
 export const FAST = 9.5;
 /** After this long the horse is done, and this is all it has left. */
-export const BLOWN_AFTER = 60;
+export const BLOWN_AFTER = 28;
 export const BLOWN = 2.2;
 /** Alongside: this near, this long. */
 export const REACH = 5;
