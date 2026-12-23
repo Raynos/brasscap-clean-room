@@ -3,17 +3,59 @@
 // posts, on the world as built. No run may end on something a person would
 // have gone over, round or along. The barriers that remain are counted too,
 // so the judge cannot hide a fault by calling it a wall. Needs the bake.
+import * as THREE from 'three';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { RAPIER } from '../physics/physics';
+import { GROUP, GROUPS_PLAYER, QUERY_WORLD_ONLY, RAPIER } from '../physics/physics';
 import { chamber } from '../world/mines';
 import { hasBake, headlessWorld, type HeadlessWorld } from '../world/headless.node';
 import { footRunner } from './footrunner.node';
 import { mareBody, mareRunner } from './marerunner.node';
-import { say, straightRuns, type RunsReport } from './runs.node';
+import { say, straightRuns, type Runner, type RunsReport, type Stop } from './runs.node';
 
 const BUNKS_Y = chamber('hollow').floorY;
 const snags = (r: RunsReport) => r.stops.filter((s) => s.kind === 'snag').map(say);
-const barriers = (r: RunsReport) => r.stops.filter((s) => s.kind === 'barrier').length;
+
+/**
+ * A stop at a guard over a drop is a fall that did not happen, not a wall in the way (three walks at Perdition ended
+ * 40 to 65 m down until a rail stopped being a step). Those are counted apart, by two things measured here from the
+ * world alone, so that nothing else can hide among them:
+ *   `rail`  the first solid the whole body meets along the stick is a guard (a RAIL collider);
+ *   `drop`  how far under its feet the ground lies 1.5 m past that guard, metres.
+ */
+const GUARD = { past: 1.5, drop: 3 } as const;
+const IDENT = { x: 0, y: 0, z: 0, w: 1 };
+type Met = { rail: boolean; drop: number };
+function met(w: HeadlessWorld, at: { x: number; y: number; z: number; deg: number }, body: Pick<Runner, 'radius' | 'height'>): Met {
+  const ph = w.physics;
+  const yaw = (at.deg * Math.PI) / 180;
+  const dir = { x: Math.sin(yaw), y: 0, z: Math.cos(yaw) };
+  ph.ensureTerrain(at);
+  ph.step();
+  const r = body.radius * 0.9;
+  const half = body.height / 2 - r;
+  const back = 0.3;
+  const from = { x: at.x - dir.x * back, y: at.y + 0.12 + body.height / 2, z: at.z - dir.z * back };
+  const h = ph.world.castShape(from, IDENT, dir, new RAPIER.Capsule(half, r), 0, back + 0.6, false, undefined, GROUPS_PLAYER);
+  if (!h || h.collider.collisionGroups() >>> 16 !== GROUP.RAIL) return { rail: false, drop: 0 };
+  const on = h.time_of_impact - back + r + GUARD.past;
+  const past = new THREE.Vector3(at.x + dir.x * on, at.y + 1.5, at.z + dir.z * on);
+  ph.ensureTerrain(past);
+  ph.step();
+  const g = ph.raycast(past, new THREE.Vector3(0, -1, 0), 300, QUERY_WORLD_ONLY);
+  return { rail: true, drop: at.y - (g ? g.point.y : w.heightAt(past.x, past.z)) };
+}
+/** The runs with no way past, in two lists: at a guard over a drop, and all the others. (One with a way round it is a snag still, guard or not.) */
+function barriers(w: HeadlessWorld, r: RunsReport, body: Pick<Runner, 'radius' | 'height'>): { guards: (Stop & Met)[]; walls: Stop[] } {
+  const guards: (Stop & Met)[] = [];
+  const walls: Stop[] = [];
+  for (const s of r.stops.filter((q) => q.kind === 'barrier')) {
+    const m = met(w, s, body);
+    if (m.rail && m.drop > GUARD.drop) guards.push({ ...s, ...m });
+    else walls.push(s);
+  }
+  console.log(`no way past: ${walls.length} walls and rock; stopped at a guard over a drop, ${guards.length}:\n${guards.map((s) => `  ${say(s)}; ${s.drop.toFixed(1)} m down past it`).join('\n')}`);
+  return { guards, walls };
+}
 
 describe('straight runs from every post', () => {
   it('has the baked world to run in (npm run bake): nothing below may be skipped quietly', () => {
@@ -29,20 +71,46 @@ describe.skipIf(!hasBake())('straight runs from every post, in the world as buil
   }, 900_000);
 
   it('on foot: eighty start, and none ends on a snag', () => {
-    const r = straightRuns(w.physics, w.heightAt, footRunner(w.physics));
+    const body = footRunner(w.physics);
+    const r = straightRuns(w.physics, w.heightAt, body);
     expect(r.asked).toBe(80);
     expect(r.missing).toEqual([]);
     expect(snags(r)).toEqual([]);
-    // (30 on 2026-12-22: rock faces, corners of buildings, rails over a drop)
-    expect(barriers(r)).toBeLessThanOrEqual(31);
+    const { guards, walls } = barriers(w, r, body);
+    // (30 on 2026-12-22 with the guards over a drop among them: rock faces, corners of buildings)
+    expect(walls.length, walls.map(say).join('\n')).toBeLessThanOrEqual(31);
+    for (const s of guards) {
+      expect(s.rail, say(s)).toBe(true);
+      expect(s.drop, say(s)).toBeGreaterThan(GUARD.drop);
+    }
     expect(r.metres).toBeGreaterThan(2000);
   }, 900_000);
+
+  it('a guard on flat ground is no guard over a drop, and nor is a wall at an edge', () => {
+    const body = { radius: 0.3, height: 1.72 };
+    const y = w.heightAt(430, 250);
+    w.physics.ensureTerrain({ x: 430, y, z: 250 });
+    const put = (x: number, py: number, z: number, group: number) => {
+      const c = w.physics.world.createCollider(RAPIER.ColliderDesc.cuboid(2, 0.6, 0.05).setTranslation(x, py + 0.6, z).setCollisionGroups((group << 16) | 0xffff));
+      w.physics.step();
+      return c;
+    };
+    const flat = put(430, y, 250.5, GROUP.RAIL);
+    const a = met(w, { x: 430, y, z: 250, deg: 0 }, body);
+    expect(a.rail).toBe(true);
+    expect(a.drop).toBeLessThan(GUARD.drop);
+    w.physics.world.removeCollider(flat, false);
+    const wall = put(430, y, 250.5, GROUP.WORLD);
+    expect(met(w, { x: 430, y, z: 250, deg: 0 }, body).rail).toBe(false);
+    w.physics.world.removeCollider(wall, false);
+  });
 
   // headings nobody tuned on: a few odd corners are left, and may not grow
   it('on foot, off other headings: no more than one run in twenty ends on a snag', () => {
     const all = [0, 0.45].map((skew) => straightRuns(w.physics, w.heightAt, footRunner(w.physics), undefined, skew));
     expect(all.flatMap((r) => r.missing)).toEqual([]);
     const s = all.flatMap(snags);
+    console.log(`off other headings, on something he should have passed: ${s.length}\n${s.join('\n')}`);
     expect(s.length, s.join('\n')).toBeLessThanOrEqual(8);
   }, 900_000);
 
@@ -85,11 +153,17 @@ describe.skipIf(!hasBake())('straight runs from every post, in the world as buil
   });
 
   it('a body the size of the mare, on the shared helper', () => {
-    const r = straightRuns(w.physics, w.heightAt, mareBody(w.physics));
+    const body = mareBody(w.physics);
+    const r = straightRuns(w.physics, w.heightAt, body);
     expect(r.asked).toBe(80);
     expect(r.missing).toEqual([]);
     expect(snags(r).length, snags(r).join('\n')).toBeLessThanOrEqual(2);
-    expect(barriers(r)).toBeLessThanOrEqual(44);
+    const { guards, walls } = barriers(w, r, body);
+    expect(walls.length, walls.map(say).join('\n')).toBeLessThanOrEqual(44);
+    for (const s of guards) {
+      expect(s.rail, say(s)).toBe(true);
+      expect(s.drop, say(s)).toBeGreaterThan(GUARD.drop);
+    }
     expect(r.metres).toBeGreaterThan(2500);
   }, 900_000);
 
