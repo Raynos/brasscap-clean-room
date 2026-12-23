@@ -17,6 +17,7 @@ import { Coyote } from './creaturesCoyote';
 import { DeepCrawler } from './creaturesCrawler';
 import { canyonBones, canyonMesh, CanyonPose } from './creaturesWyrm';
 import { thunderMesh } from './creaturesThunder';
+import { thunderLens } from './thunderLens';
 import { distances } from './creaturesLod';
 import type { BoneDef } from './rig';
 import { STEEDS, Steed } from './steed';
@@ -458,6 +459,7 @@ const WYRM_N = 9;
  */
 export class Wyrm extends Base {
   readonly canyon?: CanyonPose;
+  private readonly lastCoil?: ReturnType<typeof thunderLens>;
   private seg: number;
   /** Lean toward where it is travelling / who it is watching, radians. */
   lean = 0.5;
@@ -479,6 +481,7 @@ export class Wyrm extends Base {
       const river = s === WYRMS.river_wyrm;
       const mesh = thunder ? thunderMesh : (l: 0 | 1 | 2) => canyonMesh(river, l);
       this.finish(mesh(0), canyonBones(thunder), 0.74);
+      if (thunder) this.lastCoil = thunderLens(this.material);
       distances(this, mesh, thunder ? 4.5 : 1.7);
       this.height = s.length * 0.82;
       this.radius = s.radius * 1.25;
@@ -600,7 +603,9 @@ export class Wyrm extends Base {
     r.clear();
     const s = this.spec;
     if (this.canyon) {
-      this.canyon.update(dt, r, this.root, this.sunk, this.t + this.seed, this.turn, this.flinchX, this.dead, this.deadT, this.curve(dt));
+      const act = this.curve(dt);
+      if (this.lastCoil) this.lastCoil.value = act.name === 'slam' && act.u >= 0.5 ? 11.5 : 10.5;
+      this.canyon.update(dt, r, this.root, this.sunk, this.t + this.seed, this.turn, this.flinchX, this.dead, this.deadT, act);
       return;
     }
     // rise and sink: fast out, slower in
