@@ -5,6 +5,14 @@ import { RouteMap, encode } from './route';
 
 const street = {x:228,y:250,z:58};
 
+it('crosses the street trigger for the sheriff without sending anyone into the saloon', () => {
+  const wp = {questId:'mq01',label:'Main Street',poi:'saloon',x:242,z:74};
+  const target = destination(wp,newGame(),()=>250);
+  expect(Math.hypot(target.x-wp.x,target.z-wp.z)).toBeLessThan(16);
+  expect(signFor(street,target,wp.poi)).toBeUndefined();
+  expect(destination({...wp,questId:'another'},newGame(),()=>250).x).toBe(wp.x);
+});
+
 it('shows one sign for a floor change or a closed threshold, none for a person on the boardwalk', () => {
   expect(signFor(street,{...street,y:253})).toBe('up');
   expect(signFor(street,{...street,y:246})).toBe('down');
