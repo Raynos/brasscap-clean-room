@@ -31,6 +31,7 @@ import { getScene } from './scenes';
 import { heldSecs } from './held';
 import { scriptLine } from './script';
 import { DialogueMotion } from '../chars/dialogueMotion';
+import { linesAhead } from './ahead';
 import { HEARD, scriptIds } from './heard';
 import { callAt } from './roll';
 import { readyLines, speak } from './voices';
@@ -188,6 +189,7 @@ export class Story implements System, Stage {
       else if (key === 'shout') {
         this.barks.length = 0;
         for (const id of scriptIds(String(value)) ?? []) this.bark(id);
+        this.ready(linesAhead(`shout:${value}`));
       }
       else this.heard(`script:${key}`);
     });
@@ -212,7 +214,13 @@ export class Story implements System, Stage {
     this.barks.push({ id, left: heldSecs(id) });
   }
 
+  /** Fetch these lines now: they may be wanted soon. */
+  private ready(ids: readonly string[]): void {
+    readyLines(ids, Number(this.g.state.getFlag('drifter') ?? 0));
+  }
+
   private heard(on: string): void {
+    if (on.startsWith('mq')) this.ready(linesAhead(on));
     for (const h of HEARD) if (h.on === on) this.later(h.wait, () => h.say.forEach((id) => this.bark(id)));
   }
 
@@ -347,7 +355,7 @@ export class Story implements System, Stage {
       this.page.hush();
       this.set = makeSet(def, this.g, this);
       if (id !== 'rises') this.g.combat.putAway();
-      readyLines((def.lines ?? []).map((l) => l.id), Number(this.g.state.getFlag('drifter') ?? 0));
+      this.ready((def.lines ?? []).map((l) => l.id));
       // everybody in it stands still for it, whatever work they were about
       this.still = this.g.rpg.npcs.list.filter((n) => def.shots.some((s) => s.frame.some((m) => m.split('+')[0] === n.def.id)));
       for (const n of this.still) n.talking = true;
@@ -723,6 +731,7 @@ export class Story implements System, Stage {
   /** The first frame of play: the opening, or a page for somebody who was here before it. */
   private boot(): void {
     const g = this.g;
+    for (const [q, e] of Object.entries(g.state.save.quests)) if (e.state === 'active') this.ready(linesAhead(`${q}.${e.objective}`));
     const seen = !!g.state.getFlag('script:opening:hand');
     const mode = seen ? null : openingFor(this.address, this.step('mq01'));
     if (mode) this.opening.start(mode);
