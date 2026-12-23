@@ -4,6 +4,7 @@
 //   node tools/scenes/skips.mjs hand river lift [--out docs/v3/build/choices/scenes/skips.json]
 //   --n 8       how many moments across the scene it is skipped at (cuts are always tried too)
 //   --desktop   a desktop page instead of the simulated phone
+//   --thirds    check early, middle and late holds, including the actual exit reason
 //
 // For each scene, in the running game, on the fixed clock: it is watched to the
 // end once; then set up again and skipped (the real skip button, held) at many
@@ -66,6 +67,11 @@ const ONCE = `async (id, how, at) => {
     for (let i = 0; i < 40 && d.scene === scene; i++) { await until(() => d.scene !== scene || d.waiting, 2); if (d.waiting) { await wait(0.4); d.tap(); } if (i > 38) bad.push('never ended'); }
     delete st.reins;
     const why = d.last?.why;
+    if (${THIRDS}) {
+      const want = how === 'die' ? 'dead' : how === 'skip' && !scene.free ? 'skip' : 'end';
+      if (why !== want) bad.push('ended by ' + why + ' instead of ' + want);
+      if (scene.free && how === 'skip' && !d.taken) bad.push('did not give the lens back during play');
+    }
     if (how === 'die') { g.state.revive(1); g.player.anim.stopAll(); if (g.player.mode === 'dead') g.player.mode = 'move'; }
     await wait((how === 'die' && S.dieSettle) || (S.settle ?? 4.5));
     // (another scene may follow at once, as the bank does the train: hurry through it too, or half the
