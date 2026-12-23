@@ -12,7 +12,7 @@ import type { KeepOut } from '../scatter';
 import { WOOD, barrel, campfire, cartWheel, crate, hitchingPost, lanternBody, tent, trough, well } from '../props/town';
 import { stairs } from './canyon';
 import { barn, house, stoneChimney } from './homestead';
-import { ranchYard } from './ranch-yard';
+import { ranchPost, ranchRail, ranchYard } from './ranch-yard';
 
 const E = Math.PI / 2; // facing east (+x)
 const W = -Math.PI / 2; // facing west
@@ -187,6 +187,7 @@ interface FenceOpts {
   /** Rail heights above the ground. */
   rails?: number[];
   postH?: number;
+  worn?: boolean;
   col?: Col;
   /** Indices of spans (post i → i+1) left open as gateways. */
   gaps?: number[];
@@ -210,6 +211,7 @@ function poleFence(d: Dresser, pp: [number, number][], o: FenceOpts = {}): void 
       const lx = (rg.next() - 0.5) * 0.07;
       const lz = (rg.next() - 0.5) * 0.07;
       baulk(m, [ax, ay - 0.5, az], [ax + lx, ay + ph, az + lz], 0.17, 0.16, vary(col, 0.78, 0.26), { caps: 2, arris: true, k0: 0.6, k1: 1.08 });
+      if (o.worn) ranchPost(m, ax + lx, ay + ph, az + lz);
       if (i === pp.length - 1 || o.gaps?.includes(i)) continue;
       const [bx, bz] = pp[i + 1]!;
       const by = g.heightAt(bx, bz);
@@ -222,7 +224,10 @@ function poleFence(d: Dresser, pp: [number, number][], o: FenceOpts = {}): void 
         const j0 = (rg.next() - 0.5) * 0.08;
         const j1 = (rg.next() - 0.5) * 0.08;
         const thin = rg.chance(0.5);
-        trod(m, [ax - ux, ay + rh + j0 - dy, az - uz], [bx + ux, by + rh + j1 + dy, bz + uz], r * (thin ? 0.95 : 1.18), r * (thin ? 1.18 : 0.95), vary(col, 0.82, 0.32));
+        const a: V3 = [ax - ux, ay + rh + j0 - dy, az - uz], b: V3 = [bx + ux, by + rh + j1 + dy, bz + uz];
+        const wood = vary(col, 0.82, 0.32);
+        if (o.worn) ranchRail(m, a, b, wood);
+        else trod(m, a, b, r * (thin ? 0.95 : 1.18), r * (thin ? 1.18 : 0.95), wood);
       }
     }
   });
@@ -1002,7 +1007,7 @@ function buildLazyK(d: Dresser, keep: KeepOut[]): void {
     ],
     2.45,
   );
-  poleFence(d, pen, { rails: [0.4, 0.8, 1.2, 1.55], postH: 1.8 });
+  poleFence(d, pen, { rails: [0.4, 0.8, 1.2, 1.55], postH: 1.8, col: 0x8b6855, worn: true });
   keep.push({ x: 430.55, z: 233.25, r: 0, hx: 6.4, hz: 3.1, yaw: 0 });
   d.place(436.6, 236, 2.2, (m) => gateLeaf(m, 2.9));
   d.place(431, 231.5, 0, (m) => trough(m, 0, 0, 0));
