@@ -498,8 +498,10 @@ export class Panels {
     this.ui = (deps.root.closest('#ui') as HTMLElement | null) ?? deps.root;
     this.map = new MapRenderer(deps.terrain);
     this.root.classList.add('pn');
-    this.root.classList.toggle('pine', new URLSearchParams(location.search).get('trim') === 'teal');
-    this.root.classList.toggle('paper', new URLSearchParams(location.search).has('paper'));
+    const query = new URLSearchParams(location.search);
+    const trim = query.get('trim');
+    this.root.classList.toggle('pine', trim === 'teal');
+    this.root.classList.toggle('paper', query.has('paper') || (trim !== 'red' && trim !== 'teal'));
 
     const lp = loadPrefs();
     this.prefs = lp.prefs;
