@@ -39,6 +39,8 @@ const stands = readFileSync(join(HERE, 'stands.js'), 'utf8');
 /** Runs in the page: one go at a scene. `how`: 'watch', 'skip' or 'die', at `at` seconds. */
 const ONCE = `async (id, how, at) => {
   const g = __bc.game, st = g.story, d = st.director, S = STANDS[id];
+  // (two stands may be of one scene, begun in two places)
+  id = S.scene ?? id;
   const wait = (s) => new Promise((ok) => setTimeout(ok, s * 1000));
   const until = async (f, s) => { for (let i = 0; i < s * 30; i++) { if (f()) return true; await wait(1 / 30); } return false; };
   const bad = [];

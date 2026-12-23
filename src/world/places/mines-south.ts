@@ -10,7 +10,7 @@ import { nameBoard } from './boards';
 import { hopper, kneeBrace, stagePost, stageRail, steps as treads } from './candlewick';
 import { luggageTruck } from './halt';
 import { house } from './homestead';
-import { POINTS, deckFrame, gantry, handWheel, strip, wheelOfLamps } from './underhalt';
+import { POINTS, deckFrame, gantry, handWheel, shore, strip, wheelOfLamps } from './underhalt';
 import { UNDERHALT_Y, chamber, galleryPath, type Chamber } from '../mines';
 import { WOOD, barrel, bench, crate, lanternBody, made, telegraphPole } from '../props/town';
 import { cup } from './furniture';
@@ -738,6 +738,11 @@ function underhalt(d: Dresser): void {
     d.post(cx, FY, cz, 0.3, 4);
   }
 
+  // ---- the rock held back where one runs into it: the ledge that juts into the yard, hollow underneath (the floor rises
+  // under it, and he stood there with his head against it: boards from the rock beside it, slanting to where the yard is
+  // open), and the foot of the wall past the points
+  shore(d, 343.3, 467.6, 341.0, 471.6, 21.2, 2.0, 0.7, 5);
+  shore(d, 340.2, 479.0, 333.2, 479.4, 21.2, 1.9, 0.5, 9);
   // ---- stacked rail and ties, and the Tin Hand's freight
   d.place(
     336.2,
@@ -811,9 +816,10 @@ function underhalt(d: Dresser): void {
       463.6,
       0,
       (m) => {
-        barrel(m, 0, 0, 0, WOOD.dark);
-        barrel(m, -0.8, 0.2, 0);
-        barrel(m, -0.4, -0.6, 0, WOOD.dark);
+        // (a way between them and the crates: they stood a hand apart, and he ran into the notch)
+        barrel(m, -0.9, -0.4, 0, WOOD.dark);
+        barrel(m, -1.7, -0.2, 0);
+        barrel(m, -1.3, -1.0, 0, WOOD.dark);
         // a tarpaulin thrown over the low end of the stack
         if (!made(m, 'tarp', 334.9 - 330.4, 0, 465.8 - 463.6, 0.7)) m.taper(3.9, 0.5, 2.3, 1.2, 0.95, 1.1, 0.8, 0.8, 0x5a5c4a, 0);
         // an open case: rifles in straw
@@ -828,7 +834,7 @@ function underhalt(d: Dresser): void {
       },
       FY,
     );
-    d.post(330.2, FY, 463.5, 0.7, 0.9);
+    d.post(329.1, FY, 463.05, 0.7, 0.9);
   }
 
   // ---- the blacksmith's corner, against the north-east wall

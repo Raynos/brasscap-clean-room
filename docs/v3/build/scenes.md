@@ -33,6 +33,9 @@
 - A line may be said twice: look for it in `heard.ts` and in the boss's own
   `say` script before you give it to a scene.
 
+- In a `free` scene never turn the view while the player walks: they walk the
+  way it looks, and go round in a ring. Film it once with the stick held.
+
 **Bodies**
 - The good body arrives late and replaces the first (`Actor.become`). Read
   `a.human` and `a.anim` each frame, never keep them, and call `feel` each
@@ -45,6 +48,8 @@
 - To walk somebody, set `anim.speed` and move the root yourself.
 
 **Light and the train**
+- Print the lamps near a face before you blame the sun: a train lamp that
+  comes on under rock had whitened one, and I had guessed wrong twice.
 - A phone bakes every lamp that stays, once, as it is when lit. `lamp()` makes
   live ones on every tier. `worldLamps()` bakes again.
 - A phone has twelve live places. Put a lamp you are not using at 0 and it
@@ -60,13 +65,17 @@
 
 | Scene                   | State                                   |
 | ----------------------- | --------------------------------------- |
-| First picture, arrival  | in; no chimney smoke seen yet           |
-| River, the bench        | in, swept                               |
-| It is only a dollar     | in; new lamp fix not seen on a desktop  |
-| Bell, chain, Daylight   | in, swept on a simulated phone          |
-| Count                   | filmed on a simulated phone; not in     |
-| Rim                     | written, never run; not in              |
-| Title                   | portraits, icon, share card: not looked at |
+| First picture           | in; lantern and maul mended, swept      |
+| Arrival                 | in; new chimney smoke not seen yet      |
+| River, the bench        | in; new seat and eyes not filmed yet    |
+| The lift                | filmed on a simulated phone             |
+| Jim and the hat         | filmed; its last two changes were not   |
+| Rim                     | filmed and swept on a simulated phone   |
+| It is only a dollar     | in; two new shots not filmed yet        |
+| Bell                    | in; its new people not filmed yet       |
+| Chain, Daylight         | new shots filmed, not swept again       |
+| Count                   | in, swept on a simulated phone          |
+| Icon, share card        | files looked at, not on a page          |
 
 The Director's eight (Deacon to the fall) are merged: `director-*.jpg` and
 `director-sound.md` in `choices/scenes/`.

@@ -50,6 +50,12 @@ function timber(top: boolean): THREE.BufferGeometry {
   return m.geometry();
 }
 
+/** He is dead and his survey is in the bags, but the flag that keeps him away comes with the hand-in: a save
+ * made in between must not stand him up again beside Sam at the winch. (Without the survey he does come: he carries it.) */
+export function ended(q: { stateOf(id: string): string; objectiveIndex(id: string): number }): boolean {
+  return q.stateOf('mq12') === 'ready' || q.objectiveIndex('mq12') >= 9;
+}
+
 /** The lit glass of its two lanterns, apart: it goes out when the post is down. */
 function glass(): THREE.BufferGeometry {
   const m = new MeshBuilder();
@@ -91,6 +97,9 @@ export class CroweRoom implements System {
 
   constructor(private readonly g: Game) {
     g.mobs.rams = (m, dx, dz) => m.def.id === 'boss_crowe' && this.ram(m, dx, dz);
+    // (after the mission's own: game.ts makes that first)
+    const others = g.mobs.barred;
+    g.mobs.barred = (d) => !!others?.(d) || (d.camp === 'mother_lode.crowe' && ended(g.rpg.quests));
   }
 
   update(dt: number): void {
