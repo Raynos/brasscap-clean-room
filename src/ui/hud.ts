@@ -681,7 +681,9 @@ export class Hud {
     // the quiet HUD: health and dodge pips only when they matter, the tracker one line at rest
     {
       const fight = (g.mobs?.inCombat ?? 0) > 0;
-      const turn = fight || g.story?.director.scene ? undefined : openingTurn(g.cam.yaw,
+      // Every lookout on the train has aggro from the start, even four
+      // cars away. Keep the compass on the roofs as the camera turns.
+      const turn = (fight && !g.story?.opening.on) || g.story?.director.scene ? undefined : openingTurn(g.cam.yaw,
         g.story?.opening.on ? g.train?.riding?.yaw : undefined,
         g.state?.save.quests.mq01?.objective, g.rpg?.panels.walkingAim, g.player.pos.x, g.player.pos.z);
       if (turn !== undefined) this.tracker.style.setProperty('--turn', turn.toFixed(2) + 'rad');
@@ -742,7 +744,8 @@ export class Hud {
     msg.tick(dt, {
       talk: !!g.rpg?.panels.isOpen, fight: (g.mobs?.inCombat ?? 0) > 0,
       // CSS animations run even while the GPU is preparing its first frame.
-      holdBanners: g.player.mode !== 'dead' && (this.boot.isConnected || g.story?.page.speaking),
+      holdBanners: g.player.mode !== 'dead' && (this.boot.isConnected || g.story?.page.coversBanner ||
+        (!!g.story?.opening.on && !!g.mobs?.focus)),
     });
     if (msg.rev !== this.msgRev) {
       this.msgRev = msg.rev;
