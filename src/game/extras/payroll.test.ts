@@ -15,7 +15,7 @@ function fixture() {
   state.setFlag('train_owned', 1);
   const vehicles = Array.from({ length: 9 }, () => car(100));
   const camera = new THREE.PerspectiveCamera(65, 0.5, 0.1, 500);
-  const guards: { dead: boolean; blind: boolean; alerted: boolean; immune: boolean; gone: boolean }[] = [];
+  const guards: { wpos: THREE.Vector3; dead: boolean; blind: boolean; alerted: boolean; immune: boolean; gone: boolean }[] = [];
   const train = { vehicles, riding: null as null | typeof vehicles[number], speed: 12, scripted: false };
   const game = {
     state, player: { pos: new THREE.Vector3() }, train, gfx: { camera },
@@ -62,6 +62,7 @@ it.each([0, 1, 2])('tier %i warns for over one second, pays once and keeps the t
   payroll.update(0.1);
   payroll.update(0.1);
   expect(guards).toHaveLength(PAYROLL[tier]!.spots.length);
+  expect(guards[0]!.wpos.z + 2.4).toBeGreaterThanOrEqual(5);
   train.riding = train.vehicles.at(-1)!;
   payroll.update(0.05);
   payroll.update(1.01);

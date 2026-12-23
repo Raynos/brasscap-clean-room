@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import type { Game } from '../game';
 import type { Mob } from '../mobs/mob';
-import { grantLoot } from '../payout';
 import { requestSave } from './common';
 import type { ExtrasHud } from './hud';
 import { formatClock } from './logic';
@@ -9,7 +8,7 @@ import { formatClock } from './logic';
 export const PAYROLL = [
   { name: 'Light', pay: 125, spots: ['caboose_roof'] },
   { name: 'Guarded', pay: 245, spots: ['caboose_roof', 'flat2_gun', 'box2_gun'] },
-  { name: 'Fortified', pay: 425, spots: ['caboose_roof', 'caboose_cupola', 'flat2_maul', 'flat2_gun', 'box2_gun'] },
+  { name: 'Fortified', pay: 425, spots: ['caboose_roof', 'flat2_maul', 'flat2_gun', 'box2_gun', 'coach_rear'] },
 ] as const;
 const NEXT = 'rail:payroll:next';
 const INTERVAL = 600;
@@ -68,7 +67,9 @@ export class Payroll {
     if (slots.some(s => !s || (s.mob && !s.mob.dead && !s.mob.gone))) return false;
     for (const slot of slots) {
       const { spot, frame } = slot!;
-      const m = g.mobs.spawn(spot.def, spot.x, frame.y, spot.z, spot.yaw, {
+      // The back ladder lands at -2.4. Leave five metres to the lookout.
+      const lookout = spot.id === 'caboose_roof';
+      const m = g.mobs.spawn(spot.def, spot.x, frame.y, lookout ? 2.6 : spot.z, lookout ? Math.PI : spot.yaw, {
         camp: 'payroll', frame, rare: false, level: Math.max(10, Math.min(20, g.state.level + run.tier * 2 - 2)),
       });
       if (!m) return false;
@@ -144,7 +145,8 @@ export class Payroll {
     for (const m of run.guards) if (!m.dead) { m.setAggro(false); m.gone = true; }
     const job = PAYROLL[run.tier]!;
     if (win) {
-      grantLoot(this.g, this.g.player.pos, [{ id: '$', count: job.pay }]);
+      // Cash goes straight into the purse. Only the result card prints it.
+      this.g.state.addMoney(job.pay);
       this.g.extras.talk.record('payroll');
       requestSave(this.g);
     }

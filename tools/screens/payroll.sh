@@ -59,20 +59,33 @@ browser eval --stdin <<'JS'
  let last=-1;
  window.hand=setInterval(()=>{
   const phase=p.run?.phase, on=tr.riding===v, it=g.rpg.prompted;
-  const pos=tr.toLocal(v,g.player.pos,pt);
-  const key=[phase,it?.label,on].join('/');
+  tr.toLocal(v,g.player.pos,pt);
+  const key=[phase,it?.id,it?.label,on].join('/');
   if(trial.key!==key){trial.log.push([key,+g.time.toFixed(2),g.state.hp,foe.hp,+pt.z.toFixed(1),+pt.y.toFixed(1)]);trial.key=key}
   if(!phase||g.state.dead||g.time-trial.start>22){clearInterval(hand);bot.stick(0,0);return;}
-  if(it?.id==='train:7' && g.time-last>.32 && (on || pt.z < -1.15)) {bot.tap('interact');last=g.time}
-  if(phase==='fight' && on && g.time-last>.14){bot.tap('attack');trial.n++;last=g.time}
+  if(it?.id==='train:7' && g.time-last>.32 && (on || pt.z < -1.15)) {
+    bot.tap('interact');
+    last=g.time;trial.presses=(trial.presses||0)+1;
+  }
+  if(on && pt.y>3 && !trial.draw) {
+    trial.draw=g.time;bot.tap('ranged');
+    trial.distance=foe.pos.z-pt.z;
+  }
+  if(phase==='fight' && on && pt.y>3) {
+    bot.stick(0,0);if(g.combat.stance==='gun') {
+      const aim=foe.wpos.clone();aim.y+=1.42;aim.project(g.gfx.camera);
+      bot.look(Math.max(-.3,Math.min(.3,aim.x*.34)),Math.max(-.3,Math.min(.3,aim.y*.6)));
+    } else if (g.time-trial.draw>.5) { bot.tap('ranged');trial.draw=g.time;return; }
+    if(g.time-last>.14){bot.tap('attack');trial.n++;last=g.time}
+  }
  },65);
  return [tr.s,tr.haltS,v.off,foe.hp];
 })()
 JS
-browser wait --fn 'p.run?.phase==="warning" || !p.active || g.time-trial.start>10'
+browser wait --fn 'trial.draw || !p.active || g.time-trial.start>10'
 browser screenshot --screenshot-format jpeg "$PWD/.shots/boarded.jpg" >/dev/null
-browser wait --fn '!p.active || g.time-trial.start>12'
-browser eval '[trial,foe.dead,p.wait,g.state.save.money-money,bot.miss,g.player.mode]'
+browser wait --fn '!p.active || g.time-trial.start>18'
+browser eval '[trial,foe.dead,p.wait,g.state.save.money-money,bot.miss,g.player.mode,g.combat.stance,g.state.hp]'
 browser screenshot --screenshot-format jpeg "$PWD/.shots/finish.jpg" >/dev/null
 browser errors|head -3
-browser eval 'if (!foe.dead || g.state.save.money-money < 125 || Object.keys(bot.miss).length || !trial.n) throw Error("Payroll lost or touches blocked")'
+browser eval 'if (!foe.dead || !(trial.distance>4.8) || g.state.save.money-money < 125 || Object.keys(bot.miss).length || !trial.n) throw Error("Payroll lost or touches blocked")' || exit 1
