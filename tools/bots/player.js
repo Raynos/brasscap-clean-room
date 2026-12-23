@@ -201,8 +201,8 @@
     }
     if (end < 0) return null;
     const path = [];
-    for (let i = end; i !== undefined; i = from.get(i)?.i) path.unshift({ n: i, x: N.xs[i], y: N.ys[i], z: N.zs[i], w: from.get(i)?.w });
-    return path;
+    for (let i = end; i !== undefined; i = from.get(i)?.i) path.push({ n: i, x: N.xs[i], y: N.ys[i], z: N.zs[i], w: from.get(i)?.w });
+    return path.reverse();
   };
 
   /** Is there floor that way (no walking backwards off a mesa in a fight)? */
@@ -560,8 +560,12 @@
         if (g.state.dead || o.until?.()) break;
         if (g.rpg.panels.isOpen || g.story.page.sheetUp || g.story.director.scene) break;
         const hot = aggro(26).filter((m) => sees(m) || m.wpos.distanceTo(pl()) < 9);
-        if (hot.length && !o.run) {
+        if (hot.length && !o.run && secs() > (P.deaf ?? 0)) {
+          const asked = secs();
           await fight();
+          // Nobody it can get at (a man under the stair it stands on): walk on
+          // for a while. Asking again at once plans the whole map every time.
+          if (secs() - asked < 0.2) P.deaf = secs() + 4;
           break;
         }
         const q = path[i];
