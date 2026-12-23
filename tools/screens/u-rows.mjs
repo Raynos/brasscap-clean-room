@@ -83,13 +83,29 @@ async function opening() {
     } finally { await thumb('touchEnd'); }
     await shot('u11-later');
   });
-  // Stay on the caboose through the first tunnel. Wait for the press
-  // cue, not the earlier shout, and tap the physical control it marks.
-  await until('document.querySelector("#story .hint.on[data-action=dodge] small svg") && __bc.game.story.opening.rollCue',100000);
+  await tunnel();
+}
+async function tunnel() {
+  // A forward stroke can put the player on a flatcar, where the roll
+  // would be unnecessary. Stage a roof just short of the real portal.
+  await act(`
+    const {game:g,THREE}=__bc, op=g.story.opening, tr=g.train, v=tr.vehicles[7];
+    const top=v.model.decks[0];
+    tr.jump(op.mouth+v.off-65);
+    op.put(v,new THREE.Vector3(0,top.y+.06,top.maxZ-1.1));
+    g.player.yaw=v.yaw;g.cam.director.cutTo(v.yaw,-.12);
+    window.tunnelTest=()=>({t:g.time,roll:op.sinceRoll,through:op.through,
+      y:tr.toLocal(v,g.player.pos,new THREE.Vector3()).y,
+      car:tr.vehicles.indexOf(tr.riding),hint:document.querySelector('#story .hint.on')?.innerText});
+  `);
+  await until('__bc.game.story.opening.warned',20000);
+  console.log('shout',await read('tunnelTest()'));
+  await until('document.querySelector("#story .hint.on[data-action=dodge] small svg") && __bc.game.story.opening.rollCue',7500);
   await shot('u11-roll',90);
   await tap('.b-dodge[data-does=dodge]');
   await until('__bc.game.story.opening.sinceRoll < 1',1400);
   await until('__bc.game.story.opening.through',6000);
+  console.log('through',await read('tunnelTest()'));
   await shot('u11-through',250);
 }
 async function stage(phone) {
@@ -182,7 +198,14 @@ async function descent() {
   await act(`move(drop.def.x,drop.def.stops[1]+.18,drop.def.z)`);
   await until('drop.riding',8000);
   await act(`
-    window.changes=[];
+    window.changes=[];window.samples=[];
+    __bc.bus.on('player:respawned',()=>samples.push({correction:g.time}));
+    const l=r.regionLabel, original=l.sample;
+    l.sample=function(next,dt,now){
+      const name=original.call(l,next,dt,now);
+      if(drop.y<30) samples.push({t:g.time,dt,now,next,name,age:l.age,aboard:drop.aboard(),riding:drop.riding,z:g.player.pos.z});
+      return name;
+    };
     const label=q(".region");
     const sample=()=>changes.push({name:label.textContent,hidden:label.hidden,y:g.player.pos.y,t:g.time});
     sample();
@@ -193,16 +216,30 @@ async function descent() {
   await until('drop.y<135 && !q(".region").hidden',80000);
   await shot('lift-mid',0);
   await until('drop.at===0 && drop.riding',60000);
-  await shot('lift-foot',450);
-  await act('window.offAt=g.time;move(drop.def.x,drop.def.stops[0]+.18,drop.def.z+2.55)');
+  await sleep(500);
+  await act('q(".bugle-turn")?.click();window.arrived=g.time;g.cam.director.cutTo(0,-.18)');
+  await until('g.time-arrived>.1',6000);
+  await shot('lift-foot',80);
+  // A footing correction can put the rider out before a thumb moves.
+  // Walk only if still inside. Time the first grounded sample outside.
+  if (await read('drop.aboard()')) {
+    await act('window.walkAt=g.time;__bc.input.inject.move(0,1)');
+    try {
+      await until('g.player.pos.z>drop.def.z+2 || g.time-walkAt>2',5000);
+    } finally { await act('__bc.input.inject.move(0,0)'); }
+  }
+  await act('window.out=g.player.pos.z');
   await until('q(".region").textContent==="The Sorrow"',14000).catch(async e=>{
-    console.log('Landing',await read('({changes,offAt,foot:g.player.pos,riding:drop.riding,scene:g.story.director.scene?.id})'));
+    console.log('Landing',await read('({changes,samples,foot:g.player.pos,riding:drop.riding,scene:g.story.director.scene?.id})'));
     throw e;
   });
-  const log = await read('eye.disconnect();({changes,offAt})');
+  const log = await read('eye.disconnect();({changes,samples,out})');
+  log.offAt = log.samples.find(s => s.next==='sorrow' && !s.aboard && !s.riding)?.t;
   writeFileSync(out+'/lift.json',JSON.stringify(log,null,2)+'\n');
-  console.log('Long Drop',log);
-  if (log.changes.slice(0,-1).some(c=>c.name!=='Brasscap') || log.changes.at(-1).t-log.offAt < 1.98)
+  console.log('Long Drop',log.changes,'out at',log.offAt,log.out);
+  await shot('lift-landed',150);
+  if (!log.offAt || log.changes.at(-1).name!=='The Sorrow' ||
+      log.changes.slice(0,-1).some(c=>c.name!=='Brasscap') || log.changes.at(-1).t-log.offAt < 1.98)
     throw Error('Premature change on the Long Drop');
   await act('g.train.jump(g.train.haltS+24)');
   await shot('u6-train',700);
@@ -222,5 +259,11 @@ try {
   for (const [name,run] of Object.entries({opening,phone,desktop})) {
     if (want(name)) await check(name,run);
   }
+  if (process.argv.slice(2).includes('tunnel')) await check('tunnel',async()=>{
+    await viewport(402,874,3);
+    await page.open(base+'?new&opening=roof&tier=phone&touch&peace');
+    await until('window.__bc?.game.story?.opening.on && __bc.game.time>3');
+    await tunnel();
+  });
   if (want('lift') && !want('phone')) { await stage(true); await check('lift',descent); }
 } finally { page.close(); }

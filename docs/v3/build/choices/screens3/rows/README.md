@@ -34,3 +34,32 @@ first two views still crowd the cage mark when standing right beside it.
 [U11 after](U11-after.jpg) shows the opening just before and after a
 forward stroke. The movement lesson leaves on that stroke. Drawing the gun
 now defers the map lesson, and opening the map retires it for this save.
+
+The third U11 frame shows the roll cue. I staged the caboose five seconds
+before the tunnel after a run on a low deck correctly skipped the cue.
+The early shout gives warning. The arrows and ring come up when a roll
+will count. A touch on the ring started a roll 0.73 game seconds before
+the portal. The drifter crossed onto the low flatcar during that roll.
+
+## The Long Drop
+
+[On the way down, stopped and outside](long-drop.jpg), simulated phone.
+The ride started at the upper landing with quest 6 staged. The actual
+lever moved the cage. Daylight hid the name and returned it as Brasscap.
+The stopped cage kept that name. A forward input walked the rider out.
+The first grounded sample outside came at 20.660 game seconds and the
+label changed to The Sorrow at 22.677. No intermediate name appeared.
+
+A separate descent exposed a footing correction which moved the rider
+out before input. It shares the respawn event with a death. Only a death
+can now skip the wait. On the corrected run the name changed 2.02 game
+seconds after the first grounded sample. The camera can still catch the
+edge of the cage roof and a post as the rider steps out.
+
+## Repeating the checks
+
+Use a muted headless agent-browser session with Vite on port 5313.
+Run `node tools/screens/u-rows.mjs` for the pictures, or add
+`tunnel lift` for just the two ride checks. The script writes JPEGs
+and a sampled lift trace to `.shots/rows`. Close the session and server
+before reviewing. TypeScript and 176 focused tests passed across 28 files.
