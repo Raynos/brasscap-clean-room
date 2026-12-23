@@ -1,7 +1,7 @@
 // Offline world bake: density volume -> surface-nets mesh -> AO -> chunk files.
 //   npx tsx tools/bake/bake.ts [--if-stale] [--cell 2.5] [--as-built] [--out dir]
 import { Worker } from 'node:worker_threads';
-import { cpus } from 'node:os';
+import { bakeThreads } from './threads';
 import { mkdirSync, readFileSync, writeFileSync, statSync, readdirSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -87,7 +87,7 @@ const mats = new Uint8Array(matSab);
 const vi = (ix: number, iy: number, iz: number) => (iz * nx + ix) * ny + iy;
 
 // ---------------------------------------------------------------- workers
-const nWorkers = Math.max(2, Math.min(cpus().length - 2, 14));
+const nWorkers = bakeThreads();
 const workers = Array.from(
   { length: nWorkers },
   () =>
@@ -796,7 +796,7 @@ async function main() {
   lap('heightmap + probes');
 
   // ---- 7. the country beyond the zone
-  for (const w of workers) void w.terminate();
+  await Promise.all(workers.map(w => w.terminate()));
   const far = asBuilt ? undefined : await bakeFar(outDir, { x0, z0, step: cell, nx, nz, h: H, max: ZONE });
 
   // ---- 8. manifest + debug map
@@ -816,7 +816,6 @@ async function main() {
   if (!complete()) throw new Error('Incomplete world bake in ' + outDir);
   writeDebugMap(H);
   lap('done');
-  for (const w of workers) await w.terminate();
 }
 
 // ---------------------------------------------------------------- debug map
