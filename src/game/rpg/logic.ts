@@ -409,6 +409,9 @@ export const GONE = 'gone';
 
 /** Named spots quest scripts can put people at. */
 export const SCRIPT_SPOTS: Record<string, { poi: string; dx: number; dz: number; y?: number; yaw?: number }> = {
+  // Behind the two front windows of the Lazy K. The solid house hides them.
+  kessler_inside: { poi: 'lazy_k', dx: 18.6, dz: 1.45, yaw: W },
+  june_inside: { poi: 'lazy_k', dx: 19.2, dz: -3.95, yaw: W },
   // Wen Li's cage by the river landing under the Hanging Houses
   wen_cage: { poi: 'houses_river', dx: 3.5, dz: -2.5 },
   // Amos Clay, day by day: at Hester's fence, on the rim going home, outside the office, at the porch table
@@ -458,7 +461,9 @@ export const npcFlag = (id: string) => `npc:${id}`;
  * Candlewick; scripts `npc:wen:captive` / `npc:wen:candlewick` set the flag,
  * and the quest state decides when there is none.
  */
-export function npcPlace(npc: NpcDef, flag: number | string | undefined, questState: (id: string) => string): string {
+export function npcPlace(npc: NpcDef, flag: number | string | undefined, questState: (id: string) => string, siege = false): string {
+  // Resolve from the current save on load and every quest revision, even with an old npc: flag.
+  if (npc.id === 'june' || npc.id === 'kessler') return siege ? npc.id + '_inside' : npc.poi;
   if (npc.id === 'wen') {
     const f = typeof flag === 'string' ? flag : questState('mq09') === 'done' ? 'candlewick' : 'captive';
     return f === 'captive' ? 'wen_cage' : f === 'candlewick' ? 'candlewick' : f;

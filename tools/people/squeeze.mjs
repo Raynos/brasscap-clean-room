@@ -5,10 +5,10 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
-import { MeshoptEncoder as E } from 'meshoptimizer';
+import { MeshoptEncoder as E, MeshoptSimplifier as S } from 'meshoptimizer';
 
 const [from, to, name] = process.argv.slice(2);
-await E.ready;
+await Promise.all([E.ready, S.ready]);
 const raw = readFileSync(`${from}/${name}.bin`);
 const len = raw.readUInt32LE(0);
 const info = JSON.parse(raw.subarray(4, 4 + len).toString('utf8'));
@@ -17,7 +17,38 @@ const WIDE = { f32: 4, i16: 2, u16: 2, u32: 4, i8: 1, u8: 1 };
 const bytes = (r) => data.slice(r.at, r.at + r.n * r.size * WIDE[r.kind]);
 const u16 = (b) => new Uint16Array(b.buffer, b.byteOffset, b.byteLength / 2);
 
-function pack(pieces) {
+/** the same body in fewer triangles: for each foe of a gang, a list that looks into the points its level has already */
+function thinner(foes, made, lay) {
+  const of = {};
+  for (const level of ['mid', 'far']) {
+    const mine = Object.entries(made).filter(([k]) => k.startsWith(`${level}.`));
+    const P = new Float32Array(mine.reduce((n, [, m]) => n + m.P.length, 0));
+    const from = {};
+    let at = 0;
+    for (const [k, m] of mine) {
+      from[k] = at;
+      P.set(m.P, at * 3);
+      at += m.P.length / 3;
+    }
+    of[level] = { P, from };
+  }
+  return Object.fromEntries(Object.entries(foes).map(([id, foe]) => {
+    const out = { ...foe }, said = [];
+    // (never more than so many metres off)
+    for (const [key, level, tris, off] of [['half', 'mid', 4000, 0.02], ['least', 'far', 1300, 0.04]]) {
+      const { P, from } = of[level];
+      const whole = Uint32Array.from(foe.wears.flatMap((w) => { const k = `${level}.${foe.body}.${w}`; return made[k] ? [...made[k].I].map((i) => i + from[k]) : []; }));
+      const [I, e] = S.simplify(whole, P, 3, tris * 3, off, ['Sparse', 'ErrorAbsolute']);
+      said.push(`${key} ${whole.length / 3} to ${I.length / 3}, ${(e * 1000).toFixed(0)} mm off`);
+      out[key] = lay(new Uint8Array(Uint16Array.from(I).buffer), I.length, 2, 'i', { size: 1, kind: 'u16' });
+    }
+    console.log(id, said.join(' | '));
+    return [id, out];
+  }));
+}
+
+function pack(pieces, foes) {
+  const made = {};
   const head = [], body = [];
   let at = 0, put = 0;
   /** one run: where it will lie once unpacked, and how it is packed */
@@ -53,6 +84,10 @@ function pack(pieces) {
     for (const [a, r] of Object.entries(p.attributes)) {
       const w = r.size * WIDE[r.kind], b = bytes(r), c = new Uint8Array(used * w);
       for (let i = 0; i < p.points; i++) if (remap[i] < used) c.set(b.subarray(i * w, i * w + w), place[remap[i]] * w);
+      if (foes && a === 'position') {
+        const v = r.kind === 'i16' ? new Int16Array(c.buffer) : new Float32Array(c.buffer), by = r.scale ?? (r.norm ? 1 / 32767 : 1);
+        made[k] = { I, P: Float32Array.from({ length: used * 3 }, (_, i) => v[Math.floor(i / 3) * r.size + (i % 3)] * by) };
+      }
       const { at: _a, n: _n, ...more } = r;
       q.attributes[a] = lay(c, used, w, 'v', more);
     }
@@ -72,17 +107,23 @@ function pack(pieces) {
     }
     out[k] = q;
   }
-  return { pieces: out, packed: head, size: at, put, body: Buffer.concat(body) };
+  const thin = foes && thinner(foes, made, lay);
+  return { pieces: out, foes: thin, packed: head, size: at, put, body: Buffer.concat(body) };
 }
 
 function ship(file, meta, pieces) {
-  const p = pack(pieces);
-  const h = Buffer.from(JSON.stringify({ ...meta, pieces: p.pieces, packed: p.packed, size: p.size }));
+  const p = pack(pieces, meta.foes);
+  const h = Buffer.from(JSON.stringify({ ...meta, ...(p.foes && { foes: p.foes }), pieces: p.pieces, packed: p.packed, size: p.size }));
   const n = Buffer.alloc(4);
   n.writeUInt32LE(h.length);
   const z = gzipSync(Buffer.concat([n, h, p.body]), { level: 9 });
   writeFileSync(file, z);
   return `${(z.length / 1024).toFixed(0)} KB, ${(p.size / 1048576).toFixed(2)} MB unpacked`;
+}
+if (info.gang || info.gear) { // (a gang or a wardrobe has no face, so no level for talk and no pictures)
+  const { pieces, ...rest } = info;
+  console.log(name, ship(info.gear ? `${to}/${name.replace('-gear', '.gear')}` : `${to}/${name}.gang`, rest, pieces));
+  process.exit(0);
 }
 const { pieces, ...rest } = info;
 const some = (near) => Object.fromEntries(Object.entries(pieces).filter(([k]) => k.startsWith('near') === near));

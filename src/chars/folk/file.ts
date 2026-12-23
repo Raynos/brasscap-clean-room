@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 type Kind = 'f32' | 'i16' | 'u16' | 'u32' | 'i8' | 'u8';
-interface Run { at: number; n: number; size: number; kind: Kind; norm?: boolean; scale?: number }
+export interface Run { at: number; n: number; size: number; kind: Kind; norm?: boolean; scale?: number }
 export interface MoveRun { ids: Run; by: Run; turn: Run }
 export interface PieceInfo {
   tris: number;
@@ -26,6 +26,8 @@ export interface FolkInfo {
   brim?: { y: number; z: number; rx: number; rz: number; dip: number };
   /** the middle of the hat's band at rest, metres: where the bone `hat` sits, if anything rides on it */
   hat?: [number, number, number];
+  /** the colour (as light, not as picture numbers) of scrollwork painted on their clothes, if there is any: grain.ts */
+  braid?: [number, number, number];
   pieces: Record<string, PieceInfo>;
   /** plain planes instead of soft skin */
   planes?: boolean;
