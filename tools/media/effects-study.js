@@ -102,8 +102,7 @@ function fire(i) {
   const a=v(0,1,0);
   if(i<3) fx.muzzle(a,forward,i===2?1.6:1,true,['revolver','rifle','coachgun'][i]);
   else if(i<=7){
-    if(i===5&&!fx.debris) fx.dust(origin,1.2);
-    else if(i===5 || i===6) fx.impact(origin,up,i===5?'dirt':'water');
+    if(i===5 || i===6) fx.impact(origin,up,i===5?'dirt':'water');
     else fx.impact(v(0,.3,0),v(0,0,1),i===3?'wood':i===4?'rock':'metal');
   } else if(i===9)fx.hit(a,forward);
   else if(i===10||i===11)fx.glint(a,.44,.11,i===10?[7,7.4,8]:[9,.7,.35]);
