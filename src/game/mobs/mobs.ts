@@ -16,6 +16,7 @@ import { Mob, type MobFrame, type MobHost } from './mob';
 import { WARN_LEAD, assignSlots, edgeWarn, type SlotCandidate } from './slots-logic';
 import { BlowClock, GLINT, HAZARD_TICK, Unseen, WARN, attackersFor, inSight, restFor } from './fair-logic';
 import { inHaven } from './haven-logic';
+import { wonGround } from './won-logic';
 import type { Attack, Hazard, PlayerSense } from './types';
 import { POIS } from '../../world/pois';
 import type { Rect } from '../../ui/spread-logic';
@@ -272,11 +273,23 @@ export class Mobs implements System, MobHost {
     return m;
   }
 
+  /** Who stays down because a quest has counted them (won-logic.ts), looked up again when the log changes. */
+  private won = new Set<string>();
+  private wonAt = -1;
+  private wonNow(): ReadonlySet<string> {
+    const log = this.game.rpg?.quests;
+    if (!log || log.revision === this.wonAt) return this.won;
+    this.wonAt = log.revision;
+    const on = [...log.list('active'), ...log.list('ready')];
+    return (this.won = wonGround(on.flatMap((v) => { const def = log.def(v.id); return def ? [{ objectives: def.objectives, at: v.current }] : []; })));
+  }
+
   private scan(): void {
     const g = this.game;
     const p = g.player.pos;
     const now = g.time;
     const daily = g.rpg?.daily;
+    const won = this.wonNow();
     for (const st of this.spawns) {
       const s = st.s;
       const y = s.y ?? p.y;
@@ -301,6 +314,8 @@ export class Mobs implements System, MobHost {
       // a daily dungeon's boss and his own, put away for good by the story, stand again for today's run
       // (once a day: today's clear shuts it until the day turns)
       if (st.nextAt === Infinity && s.unlessFlag && daily?.reopens(s)) st.nextAt = 0;
+      // (killed on ground a quest has won: not back till it has been handed in, and then not at once)
+      if (st.nextAt > 0 && won.has(s.id)) st.nextAt = Math.max(st.nextAt, now + 60);
       if (!near || now < st.nextAt) continue;
       if (s.ifFlag && !g.state.getFlag(s.ifFlag)) continue;
       if (s.unlessFlag && g.state.getFlag(s.unlessFlag) && !daily?.reopens(s)) continue;
