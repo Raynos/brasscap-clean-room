@@ -38,7 +38,12 @@ merges first, alone.
   combined build; ceiling 1,039,000.
 - People build tools and the `?people=` page (People). No new person is in the
   game itself yet.
-- 929 tests pass; one is an expected failure: the mare still snags.
+- Talks, views, rides, ladders, the train, duels and aim all ask the one
+  camera director (Solid).
+- The mare runs along walls: 0 of 80 straight runs snag, 6 of 160 on other
+  headings, limit now 8. Whistle to saddle in under four seconds from 30 m
+  (Beasts).
+- 944 tests pass, 2 skipped, no expected failures left.
 
 ## Open
 
@@ -48,8 +53,5 @@ merges first, alone.
 
 ## Waiting
 
-- **The mare's new ride** (`v3/beasts`): straight runs pass, but on the carved
-  rock 13 of 160 off-heading runs snag and the limit is 12. Beasts has the
-  spots. The limit stays.
 - `tmp/wt/integrate` (branch `v3/integrate`, port 5300) is where merges are
   tested before they reach `main`.
