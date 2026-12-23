@@ -19,7 +19,7 @@ import { cloudTexture, detailTexture } from './detail';
 import { boreAt, fromMouth, roofed, skyVis } from './light';
 import { hewn, lodeGlow, lodeRock } from './lode';
 import { keyRim } from './rim';
-import { acrossTrack, onStreet, poolSky, rutLean, streetMarks } from './street';
+import { acrossTrack, hollowBed, nearHollow, onStreet, poolSky, rutLean, streetMarks } from './street';
 import { keyHandles } from '../render/key';
 
 /** Plants lean with the gusts: the old vertex wind, in the model's own space after instancing. */
@@ -629,6 +629,9 @@ export function terrainNode(): THREE.Material {
     alb.mulAssign(mix(float(1), fleck.add(ripple).add(1), flatness.mul(smoothstep(0.82, 0.96, up)).mul(lie)));
     If(onStreet(wp).greaterThan(0.004), () => {
       alb.assign(streetMarks(wp, alb, gd));
+    });
+    If(nearHollow(wp), () => {
+      alb.mulAssign(hollowBed(wp));
     });
     // the river bed, wet and dark near the waterline
     If(vMat.lessThan(1.5).or(vMat.greaterThan(4.5)), () => {
