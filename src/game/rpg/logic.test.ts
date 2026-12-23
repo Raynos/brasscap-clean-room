@@ -278,6 +278,16 @@ describe('interact picking', () => {
     }
   });
 
+  it('can talk to Pim or turn west to use the ore-cart start post', () => {
+    const pim = mk('pim', TOWN_SPOTS.pim.x, TOWN_SPOTS.pim.z, { kind: 'npc', claim: () => CLAIM.word });
+    const post = mk('start', 150, 47.6, { kind: 'activity', radius: 2.4, priority: 0.2 });
+    for (const d of [1.8, 2.4]) {
+      const z = pim.pos.z + d;
+      expect(pickInteractable([pim, post], 151, 0, z, 0, -1)).toBe(pim);
+      expect(pickInteractable([pim, post], 151, 0, z, -1, 0)).toBe(post);
+    }
+  });
+
   it('leaves a ride usable beside a quiet or unavailable speaker', () => {
     const ride = mk('ride', 1, 0, { kind: 'ride', priority: 0.9 });
     const quiet = mk('quiet', 1.5, 0, { kind: 'npc', claim: () => 0 });

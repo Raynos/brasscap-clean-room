@@ -297,8 +297,8 @@ export const INTERACT_HEIGHT = 2.6;
  *
  * People come first: somebody with work beats every other prompt in reach, and
  * anybody with something to say beats the mare. A speaker within 45 degrees
- * of straight ahead also beats a ride. Turning to its other side still lets
- * the player board without having to talk first.
+ * of straight ahead also beats a ride or activity post. Turn aside to
+ * board or start the activity without having to talk first.
  */
 export function pickInteractable(list: readonly Interactable[], px: number, py: number, pz: number, fx: number, fz: number): Interactable | null {
   let best: Interactable | null = null;
@@ -335,7 +335,7 @@ export function pickInteractable(list: readonly Interactable[], px: number, py: 
       best = it;
     }
   }
-  if (best?.kind === 'ride' && faced) return faced;
+  if (faced && (best?.kind === 'ride' || best?.kind === 'activity')) return faced;
   return best?.kind === 'horse' && person ? person : best;
 }
 
