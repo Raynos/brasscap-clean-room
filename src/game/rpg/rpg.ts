@@ -15,6 +15,7 @@ import * as THREE from 'three';
 import { bus, type GameEvents } from '../../core/events';
 import { input } from '../../input';
 import { lights, type PointLight } from '../../render/lit';
+import { afterTalk } from '../director-logic';
 import { MINI_SPAN } from '../../ui/minimap';
 import { Panels } from '../../ui/panels';
 import { POIS, type Poi } from '../../world/pois';
@@ -489,6 +490,8 @@ export class Rpg implements System {
       this.npcs.endTalk(a);
       this.heard.set(a, g.time);
       if (this.talkWith === a) this.talkWith = null;
+      // (seen by nobody: the talk's shot still has the picture)
+      if (g.cam.director.live('talk')) g.cam.director.cutTo(afterTalk(g.cam.yaw, Math.atan2(a.pos.x - g.player.pos.x, a.pos.z - g.player.pos.z)));
       g.cam.director.drop('talk');
       if (this.talkKey) lights.remove(this.talkKey);
       this.talkKey = null;
