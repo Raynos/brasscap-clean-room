@@ -12,6 +12,9 @@
 // PACING=1 npx vitest run src/game/data/pacing.test.ts prints the table.
 import { describe, expect, it } from 'vitest';
 import { MAX_LEVEL, questRewardXp, totalXpAt } from '../rules/leveling';
+import { buyPrice } from '../rules/shop';
+import { getDef } from './index';
+import { SHOPS } from './shops';
 import { killPay, levelOf, MAINS, walk, type Taste } from './progress';
 
 function table(): string {
@@ -58,5 +61,22 @@ describe('level pacing', () => {
     const run = walk('all');
     const over = MAINS.map((m, i) => ({ m, at: run.arrive[i]! })).filter(({ m, at }) => m.level < MAX_LEVEL && at > m.level + 1.5);
     expect(over.map(({ m, at }) => `${m.id} is ${m.level}, arrives at ${at.toFixed(2)}`), table()).toEqual([]);
+  });
+});
+
+describe('what the story pays', () => {
+  it('never pays less for a later step than for the one before', () => {
+    const pay = MAINS.map((m) => m.rewards.money ?? 0);
+    expect(pay).toEqual([...pay].sort((a, b) => a - b));
+  });
+
+  it('from the Deacon on, has paid enough by each step for one thing to wear or carry at its level', () => {
+    let purse = 0;
+    for (const m of MAINS) {
+      purse += m.rewards.money ?? 0;
+      if (m.level < 6) continue;
+      const wares = SHOPS.flatMap((s) => s.stock).filter((l) => (l.level ?? 1) <= m.level && (l.level ?? 1) >= m.level - 2 && (getDef(l.id) as { slot?: string } | undefined)?.slot);
+      expect(Math.min(...wares.map((l) => buyPrice(l.id))), `${m.id}: ${purse} dollars`).toBeLessThanOrEqual(purse);
+    }
   });
 });

@@ -1,0 +1,8 @@
+// Beats and places the scenes (scenes.ts, data) and their sets (code) share.
+// Numbers only: the tests read them in node.
+
+/** The whistle cord in the cab, in the engine's own space: where a hand comes to it at the height of a chin. */
+export const CORD = { x: -0.3, y: 3.02, z: -1.62 } as const;
+
+/** 1. Thrown off the train: when each picture comes. */
+export const HAND = { you: 2.9, sam: 4.1, bess: 5.5, blow: 7.5, drop: 8.5, black: 10.5 } as const;

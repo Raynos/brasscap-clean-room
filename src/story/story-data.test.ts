@@ -1,9 +1,12 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { getNpc } from '../game/data/npcs';
 import { QUESTS } from '../game/data/quests';
 import { COAT_NAME, cleanName, ROSTER, rollOrder } from './roster';
 import SECS from './secs.json';
-import { lineSecs, SCRIPT, VOICES } from './script';
+import { HEARD } from './heard';
+import { CALLS } from './roll';
+import { lineSecs, SCRIPT, scriptLine, VOICES } from './script';
 
 describe('the book', () => {
   it('holds sixty names: forty-nine alive, eleven of the section crew', () => {
@@ -46,10 +49,26 @@ describe('the spoken script', () => {
     for (const t of said) expect(t, t).not.toMatch(/\bmy son\b|\bmister\b|\bma'am\b|\bA man who misses\b/i);
   });
 
-  it('is what quests 1 to 5 say: every line they speak is in the script', () => {
+  it('is what the story quests say: every line they speak is in the script', () => {
     const ids = new Set(SCRIPT.map((l) => l.id));
-    for (const q of QUESTS.filter((x) => ['mq02', 'mq03', 'mq04', 'mq05'].includes(x.id))) {
+    for (const q of QUESTS.filter((x) => x.kind === 'main' && x.id !== 'mq01')) {
       for (const l of [...q.offer, ...q.progress, ...q.complete]) expect(l.id && ids.has(l.id), `${q.id}: ${l.text}`).toBeTruthy();
+    }
+  });
+
+  it('has no line that nobody hears', () => {
+    const src = (f: string): string => readFileSync(new URL(f, import.meta.url), 'utf8');
+    const places = ['./scenes.ts', './opening.ts', './chase.ts', './story.ts', './heard.ts', '../game/mobs/brains.ts', '../game/queen.ts', '../game/data/quests.ts'].map(src).join('\n');
+    const heard = new Set([...places.matchAll(/\b\d+\.\d\d\b/g)].map((m) => m[0]));
+    for (const c of CALLS) if (c.say) heard.add(c.say);
+    expect(SCRIPT.filter((l) => !heard.has(l.id)).map((l) => l.id)).toEqual([]);
+    for (const h of HEARD) for (const id of h.say) expect(() => scriptLine(id)).not.toThrow();
+  });
+
+  it('says every name that is read aloud at the Halt, and gives it the time', () => {
+    for (const c of CALLS.filter((x) => x.by)) {
+      expect(c.say, c.who.name).toBeTruthy();
+      expect(lineSecs(c.say!), c.who.name).toBeLessThanOrEqual(c.secs);
     }
   });
 });

@@ -70,7 +70,17 @@ merges first, alone.
   with a credit (Sound).
 - Main Street on the simulated phone: 680,093 triangles, 282 draws, 193 MB as
   the renderer counts it.
-- 1,006 tests pass, 2 skipped. `npm test` allows 60 s a test, because ten
+- Whoever is up against the lens fades, talks stand side by side, a set
+  piece's order takes the job slot, `?aim=third` with both guns (Solid).
+- Windows, doors, cornices and false fronts with real depth (Town).
+- People at a tenth of the memory: hero 1.8 MB, five named 8 MB, added up
+  from measured parts on a simulated phone (People).
+- Quests 6 to 13 numbered, timed and paid (Story). First pass of the opening's
+  re-staging and the film tool (Scenes). The Judge's test tools.
+- Main Street on the simulated phone: 688,261 triangles, 285 draws, 184 MB as
+  the renderer counts it.
+- The bot went from an empty save into quest 2 with no deaths on a built copy.
+- 1,021 tests pass, 2 skipped. `npm test` allows 60 s a test, because ten
   lanes make the machine slow.
 
 ## Open

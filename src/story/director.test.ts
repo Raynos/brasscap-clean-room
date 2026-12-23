@@ -144,8 +144,10 @@ describe('the scenes', () => {
         expect(scriptLine(l.id), s.id).toBeTruthy();
         expect(l.t, `${s.id} ${l.id} talks over the line before`).toBeGreaterThanOrEqual(end - 0.01);
         end = l.t + lineSecs(l.id);
+        // (what is said before the tap is finished before it; the answer comes after)
+        if (s.tap && l.t < s.tap.t) expect(end, `${s.id} ${l.id}: it asks before the line is out`).toBeLessThanOrEqual(s.tap.t + 0.01);
       }
-      expect(end, `${s.id}: the last line is cut off`).toBeLessThanOrEqual((s.tap?.t ?? s.length) + 0.01);
+      expect(end, `${s.id}: the last line is cut off`).toBeLessThanOrEqual(s.length + 0.01);
       for (const e of s.events ?? []) expect(e.t, s.id).toBeLessThanOrEqual(s.length);
       expect(getScene(s.id)).toBe(s);
     }

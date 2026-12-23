@@ -116,7 +116,7 @@ def coat(t, colour, level=0):
             v = j / k
             y0 = 1.03
             o = opening(np.array(y0 - .66 * v))[0 if s > 0 else 1]
-            slit = -.05 + .21 * step(.40, 1., v)  # one over the other across the seat; the vent opens below it
+            slit = -.13 + .29 * step(.40, 1., v)  # one over the other across the seat; the vent opens below it
             turn = o + (np.pi - slit - o) * np.linspace(0, 1, n + 1)
             back = (turn - o) / (np.pi - slit - o)
             # two points to each side: a long one at the back, a shorter one at the front edge

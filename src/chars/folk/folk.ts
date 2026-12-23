@@ -8,14 +8,20 @@ import type { HumanLook } from '../humanoid';
 import { castsDynamic } from '../../render/shadows';
 import { buildWeapon } from '../weapons';
 import { Face, Soft } from './face';
-import { geometry, loadFolk, type FolkFile } from './file';
+import { closeUp, geometry, loadFolk, loadNear, type FolkFile } from './file';
 import { fleshMaterial, hairMaterial, handles, wearMaterial } from './mats';
 
 export type Level = 'near' | 'mid' | 'far';
 /** metres at which a person steps down a level; inside the first of them the face is alive */
 export const STEPS = { near: 4.2, mid: 14 };
 
-export interface FolkOpts { tier?: string; look?: HumanLook; tails?: boolean; seed?: number }
+/** the near level is brought when somebody is this close, and let go when they have been further than `gone` for `after` seconds */
+const BRING = { at: 5, gone: 6.5, after: 4 };
+/** a face this close (or speaking) gets its picture at twice the size; one person at a time */
+const CLOSE = 1.7;
+let inCloseUp: Folk | null = null;
+
+export interface FolkOpts { tier?: string; look?: HumanLook; tails?: boolean; seed?: number; /** who draws: asked whether the card reads ASTC */ renderer?: { hasFeature(name: string): boolean } }
 
 const _v = new THREE.Vector3();
 const _m = new THREE.Matrix4();
@@ -30,12 +36,17 @@ export class Folk implements Humanoid {
   readonly look: HumanLook;
   readonly parts: Humanoid['parts'];
   readonly face: Face;
-  level: Level = 'near';
+  level: Level = 'mid';
   /** hold one level whatever the distance (the review page) */
   pin: Level | null = null;
   private levels: Record<Level, THREE.SkinnedMesh[]> = { near: [], mid: [], far: [] };
   private softs: Record<Level, Soft[]> = { near: [], mid: [], far: [] };
   readonly h: any;
+  private mats: Record<string, any>;
+  private near: 'none' | 'coming' | 'here' = 'none';
+  private away = 0;
+  private big: [THREE.Texture, THREE.Texture] | null = null;
+  private gone = false;
   /** the revolver that waits in the holster: shown while the holster's bone says it is there */
   readonly iron = buildWeapon('revolvers').mesh;
 
@@ -44,26 +55,17 @@ export class Folk implements Humanoid {
     this.look = o.look ?? ({ skin: 0x9a6a48, hair: 0, shirt: 0, pants: 0, boots: 0 } as HumanLook);
     this.parts = { tails: !!o.tails, skirt: false, scarf: false, cape: false, guns: 1, ...(info.parts ?? {}) };
     this.h = handles(info);
-    const mats: Record<string, THREE.Material> = {
+    this.mats = {
       flesh: fleshMaterial(file, this.h) as THREE.Material,
       hair: hairMaterial(file, this.h, o.tier) as THREE.Material,
       wear: wearMaterial(file, this.h) as THREE.Material,
+      all: wearMaterial(file, this.h, { caster: true }) as THREE.Material,
     };
-    mats.all = mats.wear!;
     this.root.add(this.rig.root);
-    for (const name of Object.keys(info.pieces)) {
-      const [level, piece] = name.split('.') as [Level, string];
-      const geo = geometry(file, name);
-      const mesh = new THREE.SkinnedMesh(geo, mats[piece]!);
-      mesh.name = `${info.name}.${name}`;
-      mesh.frustumCulled = false;
-      mesh.visible = level === 'near';
-      mesh.bind(this.rig.skeleton, _m.identity());
-      this.root.add(mesh);
-      this.levels[level].push(mesh);
-      if (info.pieces[name]!.moves) this.softs[level].push(new Soft(file, info.pieces[name]!, geo));
-    }
-    this.mesh = this.levels.near[0]!;
+    this.build(file);
+    // whoever asks which layers this body is on (a weapon taken in hand) is told: seen, and casting a shadow
+    this.mesh = new THREE.SkinnedMesh(this.levels.mid[0]!.geometry, this.mats.flesh);
+    castsDynamic(this.mesh);
     // the old bodies' blow and tint go by these names; the materials hold the same handles
     this.material = { uniforms: { uFlash: this.h.uFlash, uFlashCol: this.h.uFlashCol, uTint: this.h.uTint, uOpacity: this.h.uOpacity } } as unknown as THREE.ShaderMaterial;
     const socket = (bone: number, x: number, y: number, z: number, rx = 0) => {
@@ -85,7 +87,94 @@ export class Folk implements Humanoid {
     this.iron.scale.z = 0.78;
     this.face = new Face(info, o.seed ?? 1);
     this.face.update(0);
-    castsDynamic(this.root);
+    // one plain body casts the shadow, whichever is seen
+    for (const m of this.levels.far) castsDynamic(m);
+    this.show();
+  }
+
+  private build(file: FolkFile): void {
+    for (const [name, p] of Object.entries(file.info.pieces)) {
+      const [level, piece] = name.split('.') as [Level, string];
+      const geo = geometry(file, name);
+      const mesh = new THREE.SkinnedMesh(geo, this.mats[piece]!);
+      mesh.name = `${file.info.name}.${name}`;
+      mesh.frustumCulled = false;
+      mesh.receiveShadow = true;
+      mesh.bind(this.rig.skeleton, _m.identity());
+      this.root.add(mesh);
+      this.levels[level].push(mesh);
+      if (p.moves) this.softs[level].push(new Soft(file, p, geo));
+    }
+  }
+
+  /** the level that is seen; the far one stays in the shadow map whatever is seen */
+  private show(): void {
+    for (const l of ['near', 'mid'] as const) for (const m of this.levels[l]) m.visible = l === this.level;
+    for (const m of this.levels.far) this.level === 'far' ? m.layers.enable(0) : m.layers.disable(0);
+  }
+
+  /** bring the near level when it is about to be wanted, and let it go when nobody has been by for a while */
+  private keepNear(dt: number, far: number): void {
+    const want = this.pin === 'near' || (!this.pin && (far < BRING.at || !!this.face.line));
+    if (want && this.near === 'none') {
+      this.near = 'coming';
+      loadNear(this.file).then((f) => {
+        if (this.gone) return;
+        this.build(f);
+        this.near = 'here';
+        this.show();
+      }, (e: unknown) => console.warn(`${this.file.info.name} stays at the middle level`, e));
+    }
+    this.away = want || far < BRING.gone ? 0 : this.away + dt;
+    if (this.near === 'here' && this.away > BRING.after) {
+      for (const m of this.levels.near) {
+        this.root.remove(m);
+        m.geometry.dispose();
+      }
+      this.levels.near = [];
+      this.softs.near = [];
+      this.near = 'none';
+    }
+    const close = this.near === 'here' && this.level === 'near' && (far < CLOSE || !!this.face.line);
+    if (close && !inCloseUp && !this.big) {
+      inCloseUp = this;
+      closeUp(this.file).then((p) => {
+        if (!p) return;
+        if (inCloseUp !== this || this.gone) return p.forEach((t) => t.dispose());
+        this.big = p;
+        this.mats.flesh.face.value = p[0];
+        this.mats.flesh.lines.value = p[1];
+      }, () => undefined);
+    } else if (inCloseUp === this && !this.face.line && far > CLOSE * 1.4) this.letGo();
+  }
+
+  private letGo(): void {
+    if (inCloseUp === this) inCloseUp = null;
+    if (!this.big) return;
+    this.mats.flesh.face.value = this.file.color;
+    this.mats.flesh.lines.value = this.file.detail;
+    for (const t of this.big) t.dispose();
+    this.big = null;
+  }
+
+  /** for whoever takes this person out of the world */
+  dispose(): void {
+    this.gone = true;
+    this.letGo();
+    for (const l of Object.values(this.levels)) for (const m of l) m.geometry.dispose();
+    for (const m of Object.values(this.mats)) m.dispose();
+  }
+
+  /** bytes on the card that are this person's own: every level that is in, and the pictures (the hair's is shared by all) */
+  memory(): { geometry: number; pictures: number } {
+    const size = (t: THREE.Texture) => {
+      const mips = (t as THREE.CompressedTexture).mipmaps as { data?: ArrayBufferView }[];
+      const im = t.image as { width: number; height: number };
+      return mips?.length ? mips.reduce((n, m) => n + (m.data?.byteLength ?? 0), 0) : (im.width * im.height * 4 * 4) / 3;
+    };
+    let geometry = 0;
+    for (const l of Object.values(this.levels)) for (const { geometry: g } of l) for (const a of [g.index!, ...Object.values(g.attributes)]) geometry += (a.array as ArrayBufferView).byteLength;
+    return { geometry, pictures: [this.file.color, this.file.detail, ...(this.big ?? [])].reduce((n, t) => n + size(t), 0) };
   }
 
   /** where the eyes are now, in the world */
@@ -108,8 +197,10 @@ export class Folk implements Humanoid {
     const was = this.level;
     // (a little slack, so nobody flickers at the line)
     const k = (l: number, inside: boolean) => l * (inside ? 1.08 : 1);
-    this.level = this.pin ?? (far < k(STEPS.near, was === 'near') ? 'near' : far < k(STEPS.mid, was !== 'far') ? 'mid' : 'far');
-    if (this.level !== was || dt === 0) for (const l of ['near', 'mid', 'far'] as const) for (const m of this.levels[l]) m.visible = l === this.level;
+    this.keepNear(dt, far);
+    const should = this.pin ?? (far < k(STEPS.near, was === 'near') || (this.face.line && far < STEPS.mid) ? 'near' : far < k(STEPS.mid, was !== 'far') ? 'mid' : 'far');
+    this.level = should === 'near' && this.near !== 'here' ? 'mid' : should;
+    if (this.level !== was || dt === 0) this.show();
     if (this.level === 'far') return;
     const f = this.face;
     if (lookAt) {
@@ -142,5 +233,5 @@ export class Folk implements Humanoid {
 }
 
 export async function makeFolk(id: string, o: FolkOpts = {}): Promise<Folk> {
-  return new Folk(await loadFolk(id, o.tier === 'phone'), o);
+  return new Folk(await loadFolk(id, !!o.renderer?.hasFeature('texture-compression-astc')), o);
 }
