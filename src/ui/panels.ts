@@ -6,6 +6,7 @@
 import './panels.css';
 import './signs.css';
 import './paper.css';
+import './talk.css';
 import { PanelFocus } from './panel-focus';
 import { bus } from '../core/events';
 import type { AnyItemDef, GearDef, ItemDef, WeaponClass, WeaponDef } from '../game/defs';
@@ -2417,7 +2418,7 @@ export class Panels {
     this.catchEl.classList.add('on');
     this.deps.say?.((s.k === 'line' && s.id) || null);
     if (s.k === 'line') {
-      t.shown = 0;
+      t.shown = matchMedia('(prefers-reduced-motion: reduce)').matches ? s.text.length : 0;
       t.t = 0;
       this.paintLine();
     }

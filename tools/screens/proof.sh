@@ -11,9 +11,7 @@ shot() {
   local file="$out/$size-$1.jpg"
   browser wait "${2:-350}" >/dev/null
   browser screenshot --screenshot-format jpeg --screenshot-quality 80 "$PWD/$file" >/dev/null
-  if [ "$(wc -c < "$file")" -ge 399000 ]; then
-    nice -n 15 magick "$file" -define jpeg:extent=375KB "$file"
-  fi
+  nice -n 15 magick "$file" -resize '1120x1050>' -define jpeg:extent=55KB "$file"
   echo "$file"
 }
 for size in ${SIZES:-desktop portrait landscape}; do
@@ -22,6 +20,12 @@ for size in ${SIZES:-desktop portrait landscape}; do
     portrait) browser set viewport 402 874 3; query='&touch&tier=phone' ;;
     landscape) browser set viewport 874 402 3; query='&touch&tier=phone' ;;
   esac
+  if [ "$2" = roof ]; then
+    browser open "http://127.0.0.1:5313/?new&opening=roof$query"
+    browser wait --fn 'window.__bc?.game.story.opening.t > 4.1 && document.querySelector("#story .hint.on") !== null'
+    shot roof 70
+    continue
+  fi
   browser open "http://127.0.0.1:5313/?new&opening=none&peace&poi=brasscap&lvl=9&gear$query${EXTRA:-}"
   if [[ " $* " = *" loading "* ]]; then
     browser wait --fn "document.querySelector('.boot .bar i')?.style.width && !window.__bc" >/dev/null
@@ -32,6 +36,9 @@ for size in ${SIZES:-desktop portrait landscape}; do
   for screen in "${@:2}"; do
     case $screen in
       loading) continue ;;
+      opening) js='h.showBanner("End of the Line", "Main quest accepted", true);g.story.page.hint("Go on","Along the roofs, to the engine",3.5)' ;;
+      idle) js='h.reset()' ;;
+      effects) js='const a=g.player.pos;const m=g.mobs.spawn("tin_cutthroat",a.x,a.y,a.z+5,3.14,{camp:"proof",level:9,rare:false});m.cut(1,10);m.sunder(0.5,0.4,10);g.mobs.focus=m;g.mobs.focusT=8;g.state.addBuff("power",0.2,30,"proof");h.reset()' ;;
       play) js='h.reset(); h.toast("Saved", "info"); window.dispatchEvent(new MouseEvent("pointermove"))' ;;
       prompt) js='const a=r.npcs.get("fitch").pos;g.player.teleport(a.x+1.55,a.y,a.z,-Math.PI/2);g.cam.director.cutTo(-Math.PI/2)' ;;
       talk) js='r.talkTo(r.npcs.get("fitch"));p.tickTalk(10)' ;;
@@ -49,6 +56,7 @@ for size in ${SIZES:-desktop portrait landscape}; do
     esac
     browser eval "(()=>{p.close();$js;return p.current ?? p.talk?.steps[p.talk.i]?.k ?? g.player.mode})()"
     delay=380
+    if [ "$screen" = idle ]; then delay=4600; fi
     case $screen in talk|death|prompt|character) delay=1100 ;; esac
     shot "$screen" "$delay"
   done

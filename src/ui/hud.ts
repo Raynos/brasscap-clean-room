@@ -10,6 +10,8 @@ import type { Game } from '../game/game';
 import { icon } from './icons';
 import { Thumbs } from './thumbs';
 import './phone.css';
+import './play.css';
+import { foeEffects, riderEffects } from './effects';
 
 export type HudLayout = 'portrait' | 'landscape' | 'desktop';
 
@@ -159,6 +161,11 @@ export class Hud {
   private bannerUp = false;
   private bannerH!: HTMLElement;
   private bannerP!: HTMLElement;
+  private readonly riderFx = el('div', 'rider-fx');
+  private readonly foeFx = el('div', 'foe-fx');
+  private effectT = 0;
+  private awakeUntil = 0;
+  private idle = false;
 
   constructor(root: HTMLElement) {
     this.root = root;
@@ -224,9 +231,16 @@ export class Hud {
     this.tFill = this.target.querySelector('.bar-hp i')!;
     this.tGhost = this.target.querySelector('.bar-hp b')!;
     root.append(this.tracker, this.target);
+    root.append(this.riderFx, this.foeFx);
+    const wake = () => { this.awakeUntil = performance.now() + 4000; };
+    for (const event of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'focusin']) {
+      window.addEventListener(event, wake, { passive: true });
+    }
+    wake();
 
     // ---- feed, banner, prompt, crosshair, ammo
     this.feed = el('div', 'feed');
+    this.feed.setAttribute('role', 'status');
     this.banner = el('div', 'banner', '<div class="bn-in"><h2></h2><p></p></div>');
     this.bannerH = this.banner.querySelector('h2')!;
     this.bannerP = this.banner.querySelector('p')!;
@@ -560,6 +574,21 @@ export class Hud {
     if (!g) return;
     const fp = g.cam.fpTarget > 0.5;
     this.thumbs.update(dt, g);
+    if (this.layoutKind === 'desktop') {
+      if (input.moveX || input.moveY || input.lookX || input.lookY) this.awakeUntil = performance.now() + 4000;
+      const idle = performance.now() > this.awakeUntil && !g.mobs?.inCombat;
+      if (idle !== this.idle) {
+        this.idle = idle;
+        this.root.classList.toggle('bar-idle', idle);
+      }
+    }
+    if ((this.effectT -= dt) <= 0) {
+      this.effectT = 0.1;
+      const own = riderEffects(g.state.buffs);
+      const other = foeEffects(g.mobs?.focus ?? g.mobs?.boss);
+      if (own !== this.riderFx.textContent) this.riderFx.textContent = own;
+      if (other !== this.foeFx.textContent) this.foeFx.textContent = other;
+    }
     if (this.layoutKind !== 'desktop' && (input.moveX || input.moveY)) this.root.classList.add('moved');
     if (fp !== this.last.fp) {
       this.last.fp = fp;
