@@ -48,9 +48,10 @@ fi
 # the render base (src/base) counts them (gfx.stat: one whole frame, shadows,
 # scene and post). A phone redraws the near shadow map every other frame: its
 # draws and triangles are read from the frames that do (the dearer half),
-# caught where the sun's shadow node places the near maps. The shadow passes
+# caught where the sun's shadow node places the near maps (`eager`: the still
+# casters' map too, which a player's frame redraws only as they walk on). The shadow passes
 # cannot be told apart from the rest: their column reads 0.
-SAMPLE='(()=>{const G=__bc.game.gfx,sh=G.shadows;const S=window.__bud={ft:[],calls:[],tris:[],shad:[],done:0,near:0};if(!sh.__bud){const p0=sh.place.bind(sh);sh.place=(t,...a)=>{p0(t,...a);if(t.def.radius>0&&window.__bud)window.__bud.near=1};sh.__bud=1}let last=performance.now();const t0=last;const f=()=>{const now=performance.now();S.ft.push(now-last);last=now;S.calls.push(G.stat.draws);S.tris.push(G.stat.tris);S.shad.push(S.near);S.near=0;if(now-t0<5000)requestAnimationFrame(f);else S.done=1};requestAnimationFrame(f);return 1})()'
+SAMPLE='(()=>{const G=__bc.game.gfx,sh=G.shadows;sh.eager=true;const S=window.__bud={ft:[],calls:[],tris:[],shad:[],done:0,near:0};if(!sh.__bud){const p0=sh.place.bind(sh);sh.place=(t,...a)=>{p0(t,...a);if(t.def.radius>0&&window.__bud)window.__bud.near=1};sh.__bud=1}let last=performance.now();const t0=last;const f=()=>{const now=performance.now();S.ft.push(now-last);last=now;S.calls.push(G.stat.draws);S.tris.push(G.stat.tris);S.shad.push(S.near);S.near=0;if(now-t0<5000)requestAnimationFrame(f);else S.done=1};requestAnimationFrame(f);return 1})()'
 READ='(()=>{const S=window.__bud;const q=(a,p)=>{const s=[...a].sort((x,y)=>x-y);return s[Math.min(s.length-1,Math.floor(p*(s.length-1)))]};const ft=S.ft.slice(2);const k=S.shad.map((v,i)=>v>0?i:-1).filter(i=>i>=0);const pick=(a)=>k.length?k.map(i=>a[i]):a;return [S.done,ft.length,q(pick(S.calls),0.5),q(pick(S.tris),0.5),q(ft,0.5).toFixed(1),q(ft,0.95).toFixed(1),"near" in S?0:q(pick(S.shad),0.5)].join(" ")})()'
 echo "# $(git -C "$ROOT" rev-parse --short HEAD) $(date +%Y-%m-%d)" > "$OUT.part"
 for view in $VIEWS; do

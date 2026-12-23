@@ -1,6 +1,7 @@
 // The drifter's hands: blade combos in third person, guns in first person
 // with a proper view model, skills, dynamite, dying and getting back up.
 import * as THREE from 'three';
+import { castsDynamic } from '../render/shadows';
 import { bus } from '../core/events';
 import { Rng } from '../core/noise';
 import { MeshBuilder, mixCol, type Col } from '../chars/build';
@@ -363,7 +364,7 @@ export class Combat implements System {
     }
     if (w) {
       this.held = buildWeapon(w.cls);
-      this.held.mesh.layers.enable(1);
+      castsDynamic(this.held.mesh);
       pl.human.sockets.handR.add(this.held.mesh);
       this.held.mesh.traverse((o) => o.layers.mask = pl.human.mesh.layers.mask);
     }
