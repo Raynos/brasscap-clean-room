@@ -1733,11 +1733,12 @@ function coachRoad(d: Dresser, keep: KeepOut[]): void {
     }
   }
   // lamp posts on the wall side: two still tended, one dead
-  for (const [x, z, lit, yaw] of [
+  // (the last with its height, under the overhang: it stood on the rock five metres over the road)
+  for (const [x, z, lit, yaw, y = g.heightAt(x, z)] of [
     [213.8, 234.8, true, E],
     [207.0, 261.4, true, 2.2],
-    [213.4, 245.8, false, E],
-  ] as [number, number, boolean, number][]) {
+    [211.6, 245.8, false, E, 124.2],
+  ] as [number, number, boolean, number, number?][]) {
     d.place(x, z, yaw, (m) => {
       m.rod([0, -0.6, 0], [lit ? 0.04 : 0.3, 2.9, 0], 0.09, 0.07, 5, WEATHER, 0);
       m.push().translate(lit ? 0.04 : 0.3, 2.8, 0).rotate(0, 0, lit ? 0 : -0.12);
@@ -1746,8 +1747,8 @@ function coachRoad(d: Dresser, keep: KeepOut[]): void {
       hangLamp(d, m, 0, -0.4, 0.6, lit);
       m.pop();
       for (let k = 0; k < 4; k++) m.blob(Math.cos(k * 1.6) * 0.28, 0.07, Math.sin(k * 1.6) * 0.28, 0.2, 0.15, 0.18, 5, 2, shade(STONE, 0.8 + 0.2 * hash1(k + x)), 0);
-    });
-    d.post(x, g.heightAt(x, z) - 0.2, z, 0.11, 2.8);
+    }, y);
+    d.post(x, y - 0.2, z, 0.11, 2.8);
   }
   // ---- the Brasscap coach, through the rail and hung up on the lip
   const CX = 216.7;
