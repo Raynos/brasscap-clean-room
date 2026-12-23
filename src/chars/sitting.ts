@@ -115,8 +115,8 @@ export function seatCloth(h: Humanoid, w: number, stool: boolean) {
     rot[tail+5] *= 1 - w;
     // The repainted courier's waist seam now holds more of the pelvis.
     // Lift the fold at the seat, giving the same amount back at the knee.
-    off[tail+1] += (stool ? .012 : .305) * w;
-    if (!stool) off[tail+5] -= .172 * w;
+    off[tail+1] += (stool ? .012 : .329) * w;
+    if (!stool) off[tail+5] -= .196 * w;
     off[tail+2] += (stool ? -.16 : .245) * w;
     // Closed skirts use increasing panel weights from waist to hem. Bring
     // the pleats forward as a tube. A rigid 90-degree rotation sends the
@@ -182,7 +182,7 @@ const elbowL = new Vector3(.74, -1, -.6), elbowR = new Vector3(-.74, -1, -.6);
 const orientation = new Quaternion(), angles = new Euler(), facing = new Quaternion();
 
 /** The supplied point remains live, including when its train car moves. */
-export function holdPoint(h: Humanoid, side: HandSide, contact: Contact) {
+export function holdPoint(h: Humanoid, side: HandSide, contact: Contact, weight = 1) {
   const b = h.rig.bones;
   const left = side === 'L', arm = left ? B.armL : B.armR;
   const socket = left ? h.sockets.handL : h.sockets.handR;
@@ -212,8 +212,8 @@ export function holdPoint(h: Humanoid, side: HandSide, contact: Contact) {
   b[B.chest].worldToLocal(offset.copy(target)).sub(shoulder);
   const length = offset.length();
   const slack = length - (HUMAN.upperArm + HUMAN.foreArm - .002);
-  if (slack > 0) shoulder.addScaledVector(offset, Math.min(slack, .05) / length);
-  solveLimb(b[B.chest], b[arm], b[arm+1], b[arm+2], target, left ? elbowL : elbowR, orientation, 1);
+  if (slack > 0) shoulder.addScaledVector(offset, weight * Math.min(slack, .05) / length);
+  solveLimb(b[B.chest], b[arm], b[arm+1], b[arm+2], target, left ? elbowL : elbowR, orientation, weight);
 }
 
 export function cradleHead(h: Humanoid) {

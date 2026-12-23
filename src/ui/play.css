@@ -78,6 +78,7 @@
   inset: -12px 0 auto;
   height: 48px;
 }
+#ui.ph:not(.desktop) .region:empty { display: none; }
 #ui.ph:not(.desktop) .region {
   font: 600 15px/18px Georgia, serif;
   text-transform: none;
@@ -98,12 +99,27 @@
   border: 1px solid #d6a94e;
   color: #fff1d0;
 }
-#ui.desktop .prompt { min-height: 48px; }
+/* Leave the speaker and up to three lines at the foot of the picture.
+   The prompt is zoomed, the subtitles aren't. Wait out their fade. */
+#ui.desktop .prompt {
+  min-height: 48px;
+  transition: opacity .15s, transform .15s, margin-bottom 0s .15s;
+}
+#ui.desktop:has(#story .sub.on) .prompt {
+  margin-bottom: calc(108px / var(--k, 1));
+  transition-delay: 0s;
+}
 #ui.desktop .prompt.ride-quiet { visibility: hidden; pointer-events: none; }
 #ui .target .nm, #ui .bossbar .nm { background: #1d100dea; font-family: Georgia, serif; }
 #ui.ph.portrait .target.on { width: 75vw; }
 #ui.ph.portrait .bossbar.on { top: calc(124px + var(--st)); }
 #ui.ph.portrait .target.on { top: calc(163px + var(--st)); }
+/* phone.css has a more specific rule for two bars than for one.
+   Keep room for the brass rim and the second name in either orientation. */
+#ui.ph.portrait:not(.desktop):has(.bossbar.on) .target.on { top: calc(172px + var(--st)); }
+#ui.ph.landscape:not(.desktop):has(.bossbar.on) .target.on { top: calc(58px + var(--st)); }
+#ui.ph.portrait:has(.bossbar.on):has(.target.on) { --row-say: 214px; }
+#ui.ph.landscape:has(.bossbar.on):has(.target.on) { --row-say: 100px; }
 #ui.ph.portrait:not(.desktop) { --row-say: 205px; }
 #ui.ph.landscape:not(.desktop) { --row-say: 90px; }
 #ui .rider-fx, #ui .foe-fx {
@@ -203,7 +219,8 @@
 }
 @keyframes still-message { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
 #ui .gun-guide { display: none; }
-#ui.ph.fp:not(.desktop,.fallen) .gun-guide:not([hidden]) {
+#ui.ph.fp:not(.desktop,.fallen) .gun-guide:not([hidden]),
+#ui:not(.fallen,.bn) .gun-guide.opening-guide:not([hidden]) {
   position: absolute;
   display: flex;
   align-items: center;
@@ -222,6 +239,7 @@
   clip-path: polygon(50% 0, 100% 100%, 50% 74%, 0 100%);
 }
 #ui .gun-guide.left { left: calc(6px + var(--sl)); }
+#ui .gun-guide.opening-guide i { width: 24px; height: 26px; }
 #ui .gun-guide.right { right: calc(6px + var(--sr)); flex-direction: row-reverse; }
 #ui.ph.fp .gun-guide.ahead { right: calc(12px + var(--sr)); top: calc(62px + var(--st)) !important; }
 

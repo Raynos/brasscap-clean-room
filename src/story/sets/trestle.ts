@@ -75,9 +75,10 @@ export class TrestleSet extends SceneSet {
     this.surge.update(t, h, fall ? front : undefined);
     if (this.windows && t < this.cut(2)) {
       // The broad shadow of the rising skull crosses each brass mullion.
-      const centre = -3.8 + ease(t, RISES.breach, RISES.sheets) * 8;
+      const leading = -2.7 + ease(t, RISES.breach, RISES.sheets) * 9.2;
       for (let i = 0; i < 8; i++) {
-        const light = 0.009 + 0.991 * ease(Math.abs(i - centre), 1.32, 3.72);
+        // The neck still cuts off the light behind the head.
+        const light = 0.009 + 0.991 * ease(i - leading, -0.56, 1.28);
         this.windows.setColorAt(i, shadow.setRGB(light, light, 0.11 + 0.89 * light));
       }
       this.windows.instanceColor!.needsUpdate = true;

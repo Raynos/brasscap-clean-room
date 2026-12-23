@@ -6,7 +6,8 @@
 import * as THREE from 'three';
 import { bodyOf, newBody } from '../../chars/folk/cast';
 import { HumanAnim } from '../../chars/humanAnim';
-import { needsSurface, occupation, workLabel } from '../../chars/townWork';
+import { occupation, workLabel } from '../../chars/townWork';
+import { trades } from '../../chars/handWork';
 import { buildHumanoid, type Humanoid } from '../../chars/humanoid';
 import { bus } from '../../core/events';
 import { castsDynamic } from '../../render/shadows';
@@ -210,6 +211,7 @@ export class NpcActor {
   /** One step of the work round: feet, collider and what the hands do. */
   private work(dt: number, game: Game, frame: number): number {
     if (this.led && this.settled) {
+      this.anim?.setJob(null);
       const s = this.led(dt);
       this.step(s, dt, game, frame);
       this.doing = '';
@@ -221,21 +223,33 @@ export class NpcActor {
     this.step(s, dt, game, frame);
     this.doing = s.act ? (this.round[st.i]?.label ?? '') : '';
     const requested = occupation(this.round[st.i]?.label ?? '');
-    // Staff at the actual furniture handle the fixed jobs.
-    const task = requested && requested !== 'horse' && !needsSurface(requested) ? requested : null;
-    const carrying = task === 'crate' && st.mode === 'walk';
-    const atMark = st.mode === 'dwell' && Math.abs(wrap(this.homeYaw - this.yaw)) < .04;
-    const job = this.dist < 30 && (carrying || atMark) && !this.talking && !this.fight && this.barkLeft <= 0 ? task : null;
-    if (job && atMark && this.human) {
-      this.yaw = this.human.root.rotation.y = this.homeYaw;
-      this.human.root.position.copy(this.pos);
-    }
+    // The furniture stays in the shops. A speaker can keep a portable
+    // task while turning to a visitor, until one of them starts talking.
+    const trade = trades[this.def.id as keyof typeof trades];
+    const atMark = st.mode === 'dwell' || st.mode === 'attend';
+    const task = requested === 'crate' ? requested : atMark ? trade : null;
+    const job = this.dist < 30 && !this.talking && !this.fight && this.barkLeft <= 0 &&
+      !game.story?.hushed && !game.duels?.active && !this.anim?.inDialogue ? task : null;
     this.anim?.setJob(job, true);
     if (job) this.doing = workLabel[job];
-    this.setAct(requested || this.barkLeft > 0 ? null : s.act, dt);
+    this.setAct(job || requested || this.barkLeft > 0 ? null : s.act, dt);
     return s.speed;
   }
   private groundY = 0;
+
+  /**
+   * Somebody who is led goes on being led out of sight: nothing is drawn or
+   * felt for, they are only set down where they have got to, and find the floor
+   * again when the drifter is near. (Amos stood in Hester's yard for good once
+   * the drifter was a hundred metres ahead of him, and the talk at the rim waits for him.)
+   */
+  ledUnseen(dt: number, game: Game): void {
+    const s = this.led?.(dt);
+    if (!s || (s.x === this.pos.x && s.z === this.pos.z)) return;
+    // (open ground is the floor out here; under a roof of rock their own height is nearer the truth)
+    const top = game.terrain.heightAt(s.x, s.z);
+    this.moveTo(s.x, Math.abs(top - this.pos.y) < 12 ? top : this.pos.y, s.z, s.yaw, game);
+  }
 
   /** Feet to there, and on whatever is under them (boardwalk or street), eased. */
   private step(s: { x: number; z: number; yaw: number }, dt: number, game: Game, frame: number): void {
@@ -279,6 +293,7 @@ export class NpcActor {
   update(dt: number, px: number, py: number, pz: number, frame: number, game?: Game): void {
     const human = this.human!;
     const anim = this.anim!;
+    if (this.sits) anim.setJob(null);
     const speed = game && !this.sits ? this.work(dt, game, frame) : 0;
     anim.speed = speed;
     anim.moveAngle = 0;
@@ -304,7 +319,7 @@ export class NpcActor {
     this.acc += dt;
     const step = this.dist < 30 ? 1 : this.dist < 60 ? 2 : 4;
     if ((frame + this.index) % step === 0) {
-      anim.update(this.acc);
+      anim.update(this.acc, game?.player?.pos);
       this.acc = 0;
     }
   }
@@ -571,6 +586,7 @@ export class NpcActors {
         if (a.human && a.human.root.visible) a.human.root.visible = false;
         if (a.human?.update) a.seen(dt, g);
         if (a.barkLeft > 0) a.tickBark(dt);
+        a.ledUnseen(dt, g);
         continue;
       }
       if (!a.built && !a.coming && a.dist < BUILD_RANGE) {

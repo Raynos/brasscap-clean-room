@@ -117,7 +117,14 @@ async function film(id) {
   const name = `${id}${SCREEN === 'phone' ? '' : '-desktop'}${TAG ? '-' + TAG : ''}`;
   const waitTap = `(() => { const d = __bc.game.story.director; if (d.waiting && !window.__tapT) { window.__tapT = __media.frame; } if (window.__tapT && __media.frame - window.__tapT > 90) { window.__tapT = 0; d.tap(); } })()`;
   let f = BOARD ? await P.eval('Math.round(__bc.game.story.director.t * 60)') : 0;
-  const go = async (to) => { const n = Math.round(to * 60) - f; if (n > 0) { await step(n); f += n; } await P.eval(waitTap); };
+  // (a second at a time: the scene's one tap falls at the same moment, whatever is filmed)
+  const go = async (to) => {
+    for (let n; (n = Math.min(60, Math.round(to * 60) - f)) > 0; ) {
+      await step(n);
+      f += n;
+      await P.eval(waitTap);
+    }
+  };
   const files = [];
   const times = AT ? AT.split(',').map(Number) : BOARD ? (s.frames ?? []) : [];
   if (!times.length && MP4) for (let t = 0.05; t < len + (s.tail ?? 0); t += 1 / FPS) times.push(t);

@@ -8,6 +8,7 @@ import { hash1 } from '../../core/noise';
 import type { Dresser } from '../dress';
 import { LARIAT_ANCHORS, type LariatAnchor } from '../lariat';
 import type { KeepOut } from '../scatter';
+import { cup } from './furniture';
 
 const SNAG = 0x8f8474; // sun-silvered juniper
 const SNAG_D = 0x5c5244;
@@ -86,7 +87,7 @@ function anchor(d: Dresser, a: LariatAnchor, i: number, keep: KeepOut[]): void {
     m.cyl(0, -0.3, -0.24, 0, 0.15, 0.15, 8, 0x3a2a1e, 0);
     m.cyl(0, 0.24, 0.3, 0, 0.15, 0.15, 8, 0x3a2a1e, 0);
     m.pop();
-    m.cyl(0.6, 0, 0.1, 0.3, 0.05, 0.055, 6, TIN, 0.5);
+    cup(m, 0.6, 0, 0.3, 2.2, true);
     m.blob(0.75, 0.1, -0.5, 0.13, 0.05, 0.13, 6, 3, 0x4a3a2a, 0);
   });
   keep.push({ x: tx, z: tz, r: 1.6 });

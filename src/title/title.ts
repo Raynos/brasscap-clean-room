@@ -12,7 +12,7 @@
 import './title.css';
 import './title-boarding.css';
 import { boarding, ticket } from './title-boarding';
-import { TitleLogic, WHO, type TitleAnswer, type TitlePage } from './title-logic';
+import { PRINTS, TitleLogic, WHO, type TitleAnswer, type TitlePage } from './title-logic';
 
 export type { TitleAnswer, TitlePage };
 
@@ -72,6 +72,9 @@ export function openTitle(o: TitleOpts): Title {
   $('.msg').textContent = o.msg ?? '';
   const cont = $<HTMLButtonElement>('[data-front="continue"]');
   const fresh = $<HTMLButtonElement>('[data-front="new"]');
+  const cards = new URLSearchParams(location.search).get('cards');
+  const who = $('.ts-who');
+  who.dataset.cards = cards === 'tintype' || cards === 'cameo' ? cards : 'cabinet';
   if (!o.hasSave) cont.remove();
   for (const w of WHO) {
     const b = document.createElement('button');
@@ -81,9 +84,27 @@ export function openTitle(o: TitleOpts): Title {
     n.textContent = w.name;
     const s = document.createElement('span');
     s.textContent = w.sub;
-    b.append(n, s);
-    $('.ts-who').append(b);
+    const caption = document.createElement('span');
+    caption.className = 'ts-caption';
+    caption.append(n, s);
+    b.append(caption);
+    who.append(b);
   }
+
+  // A hidden <img> would still send for the portraits on Continue.
+  // Keep each button usable before decoding and on a failed request.
+  const hangPrints = (): void => {
+    for (const b of who.querySelectorAll<HTMLButtonElement>('[data-drifter]')) {
+      if (b.firstElementChild?.tagName === 'IMG') continue;
+      const photo = new Image(480, 600);
+      photo.alt = '';
+      photo.draggable = false;
+      photo.decoding = 'async';
+      photo.onerror = () => b.classList.add('missing');
+      photo.src = import.meta.env.BASE_URL + 'title/' + PRINTS[Number(b.dataset.drifter)] + '.webp';
+      b.prepend(photo);
+    }
+  };
 
   /** Put on the page what the logic now says. */
   const show = (): void => {
@@ -95,7 +116,10 @@ export function openTitle(o: TitleOpts): Title {
     fresh.classList.toggle('ts-confirm', logic.armed);
     if (!turned) return;
     if (logic.page === 'title') (o.hasSave ? cont : fresh).focus({ preventScroll: true });
-    if (logic.page === 'who') $('[data-drifter]').focus({ preventScroll: true });
+    if (logic.page === 'who') {
+      hangPrints();
+      $('[data-drifter]').focus({ preventScroll: true });
+    }
     o.onPage?.(logic.page);
   };
   const answer = (a: TitleAnswer | null): void => {

@@ -9,19 +9,40 @@ const rotation = new Quaternion();
 // The empty saddle runs on under the same scene owner as the fallen rider.
 // It has no hit target, steering requests, loot or lifetime of its own.
 export class LooseMare {
-  private readonly at = new Vector3();
-  private yaw: number;
+  readonly at = new Vector3();
+  yaw: number;
+  private readonly to = new Vector3();
+  private called = false;
   private turn = 0;
   private speed: number;
   private check = 0;
   private room = Infinity;
 
-  constructor(private horse: Steed, private ground?: RunGround) {
+  // `left`: how far she bolts before she stands. Without it she runs on.
+  constructor(private horse: Steed, private ground?: RunGround, private left = Infinity) {
     horse.root.getWorldPosition(this.at);
     dir.set(0,0,1).applyQuaternion(horse.root.getWorldQuaternion(rotation));
     this.yaw = Math.atan2(dir.x,dir.z);
     this.speed = horse.speed;
     horse.load(-1);
+  }
+
+  // Whistled for: back to where he stands now. Call it again as he moves.
+  come(to: Vector3) {
+    this.to.copy(to);
+    this.called = true;
+  }
+
+  // The straightest way to him that is open far enough to be worth taking.
+  private home(d: number) {
+    const way=Math.atan2(this.to.x-this.at.x,this.to.z-this.at.z);
+    let turn=way-this.yaw, best=-1;
+    for (const a of [0,.5,-.5,1,-1,1.6,-1.6,2.4,-2.4]) {
+      const open=this.ground ? this.clear(way+a) : 8;
+      if (open>best) { best=open; turn=way+a-this.yaw; }
+      if (open>=Math.min(5,d)) break;
+    }
+    this.turn=Math.atan2(Math.sin(turn),Math.cos(turn));
   }
 
   // Look past the nose for walls, fences and drops. Turn while there's
@@ -45,8 +66,13 @@ export class LooseMare {
 
   update(dt:number) {
     const h=this.horse, root=h.root, parent=root.parent!;
+    const gap=this.called ? Math.max(0,Math.hypot(this.to.x-this.at.x,this.to.z-this.at.z)-1.1) : this.left;
     this.check-=dt;
-    if (this.ground && this.check<=0) {
+    if (this.called && this.check<=0) {
+      this.check=.16;
+      if (this.ground) this.room=this.clear(this.yaw);
+      this.home(gap);
+    } else if (this.ground && this.check<=0) {
       this.check=.16;
       this.room=this.clear(this.yaw);
       if (this.room<6 && Math.abs(this.turn)<.3) {
@@ -61,14 +87,17 @@ export class LooseMare {
     const dy=Math.sign(this.turn)*Math.min(Math.abs(this.turn),dt*2.5);
     this.yaw+=dy;
     this.turn-=dy;
-    const v=Math.min(8.3,Math.max(0,this.room-1.55)*2.3);
+    // (he stands no nearer than a wall would: the last stride to him is not one)
+    const room=this.called ? Math.max(this.room,gap<2 ? 3 : 0) : this.room;
+    const v=Math.min(8.3,Math.max(0,room-1.55)*2.3,gap*2.2)*(this.called ? Math.max(.25,Math.cos(this.turn)) : 1);
     this.speed+=Math.max(-18*dt,Math.min(6*dt,v-this.speed));
-    const step=Math.min(this.speed*dt,Math.max(0,this.room-1.5));
+    const step=Math.min(this.speed*dt,Math.max(0,room-1.5),gap);
     const x=this.at.x+step*Math.sin(this.yaw), z=this.at.z+step*Math.cos(this.yaw);
     const y=this.ground?.groundY(x,this.at.y+.62,z,1.4) ?? this.at.y;
     if (Math.abs(y-this.at.y)<.36) {
       this.at.set(x,y,z);
       this.room-=step;
+      this.left-=step;
     } else {
       this.speed=this.room=this.check=0;
     }

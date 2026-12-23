@@ -95,6 +95,8 @@ export function landsIn(a: Attack, t: number): number {
       return a.windup + a.fuse - t;
     case 'spit':
       return a.windup + 0.4 - t;
+    case 'rope':
+      return a.windup + a.fly - t;
     case 'swoop':
       // (a bat stoops from five metres: it is on them in a fifth of a second)
       return a.windup + 0.2 - t;

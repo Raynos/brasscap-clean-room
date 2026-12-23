@@ -13,10 +13,14 @@ import { strikeSurface } from '../vfx-surface';
 import { buildBody, type Body } from './body';
 import { blindToTrain, landsIn } from './slots-logic';
 import { clearGround } from './clear-ground';
+import { DOOR, headroom, WayRound } from './way-round';
 import { cameFrom, closeSpeed, MEND, MEND_AFTER, OPEN } from '../blows-logic';
 import { armourFactor, plateOf } from './foe-logic';
+import { behind, SHUT } from '../crowe-logic';
 import { RISE } from './body';
-import { CLEAR, RISE_REACH, clearSpot, fairAttack } from './fair-logic';
+import { BLADE_UP, CLEAR, DROP_AFTER, DROP_NEAR, FEEL_EVERY, RISE_REACH, bladeReaches, clearSpot, fairAttack, flyHeight } from './fair-logic';
+import { SWEEP } from './queen-foe';
+import { tailCrosses } from '../../chars/queenMoves';
 import type { Attack, Hazard, MobBrain, MobView, PlayerSense } from './types';
 
 /** What a mob needs from the world around it (the Mobs manager provides it). */
@@ -47,9 +51,21 @@ export interface MobHost {
   mayAttack?(m: Mob, a: Attack): boolean;
   /** Keeps out of somebody else's fight (a happening beside its camp) unless it is hit itself. */
   hushed?(m: Mob): boolean;
+  /** Running in a charge along (dx, dz): has it run into something that stops it for good? */
+  rams?(m: Mob, dx: number, dz: number): boolean;
+  /** Standing on something built (a roof, a stack of crates), not on the lie of the land. */
+  perched?(m: Mob): boolean;
+  /** The drifter is on the end of this one's rope: along they go, this tick. */
+  haul?(m: Mob, pull: number): void;
+  /** The deck of the car under a world point, if there is one. */
+  deckUnder?(p: THREE.Vector3): MobFrame | null;
   /** An attack that was booked will not land after all. */
   calledOff?(m: Mob): void;
 }
+
+/** How far from its middle Lou's loop still has them, m, and how long he lies when he is put out of the saddle, s. */
+export const LOOP = 1.3;
+const UNSEATED = 1.7;
 
 /** Riding something that moves: positions are local to it. */
 export interface MobFrame {
@@ -125,6 +141,27 @@ const CORPSE_SINKS = 3.2;
 /** How far under its own spot a boss will step down, m. */
 const BOSS_FLOOR = 2.5;
 const KNEE = 0.55;
+/** Under somebody it cannot reach: how near that is, how long before it looks for the way round, how long a try at it (or a stand off) lasts, and how far off it stands. */
+const UNDER_NEAR = 5;
+const UNDER_FOR = 0.6;
+const UNDER_TRY = 6;
+const STAND_OFF = 7.5;
+/** This far over its own ground it is up on something, m, and after this long there it jumps down. */
+const HIGH = 2.2;
+const HIGH_FOR = 4;
+/** How far past where it lands a beast's leap still catches somebody, m: as far as when it landed on their feet. */
+const LEAP_GIVE = 0.6;
+/** How wide of a drifter's middle a swoop goes by, m, besides its own half. */
+const PASS = 0.55;
+/** How fast a small beast backs off somebody who walks onto it, m/s. */
+const GIVE = 3.2;
+/** Whoever's feet are this far over the roof is over the Queen's tail, m. */
+const TAIL_TOP = 0.75;
+
+/** Once it is on its way round it may go this far from them. */
+const REACH_ROUND = 16;
+/** The foe that is looking for a way round now. */
+let looking: Mob | null = null;
 
 export class Mob implements MobView {
   readonly uid = nextUid++;
@@ -193,6 +230,8 @@ export class Mob implements MobView {
   hitAt = -99;
   /** Called off (a happening's pack after it ends): walks away from the drifter until out of sight, then goes. */
   leaving = false;
+  /** ...and runs for it, rather than walks. */
+  routed = false;
   leaveT = 0;
   /** Brought in for a while (a happening): once it calms down it leaves rather than settle where it stood. */
   transient = false;
@@ -249,7 +288,10 @@ export class Mob implements MobView {
   private push = new THREE.Vector3();
   private turnRate = 0;
   private flying: boolean;
-  private rider: boolean;
+  /** In the saddle: it goes where the horse is pointed. */
+  private get rider(): boolean {
+    return this.def.brain === 'rider' && !this.body.afoot;
+  }
   private wyrm: boolean;
   private dustT = 0;
   private localSense: PlayerSense | null = null;
@@ -271,7 +313,6 @@ export class Mob implements MobView {
     this.hp = this.maxHp;
     this.player = host.sense;
     this.flying = def.rig === 'flyer';
-    this.rider = def.brain === 'rider';
     this.wyrm = def.brain === 'wyrm' || (def.rig === 'serpent' && def.brain === 'boss');
     if (this.wyrm) {
       this.burrowed = true;
@@ -360,6 +401,7 @@ export class Mob implements MobView {
   }
   /** Centre of mass in the world. */
   center(out: THREE.Vector3): THREE.Vector3 {
+    if (this.body.mass?.(out)) return out;
     return out.copy(this.wpos).setY(this.wpos.y + this.height * 0.55);
   }
 
@@ -409,6 +451,8 @@ export class Mob implements MobView {
     if (a.kind === 'erupt' && !this.burrowed) return false;
     if (a.kind !== 'erupt' && this.burrowed) return false;
     if (a.kind === 'swoop' && !this.flying) return false;
+    // (nor at the soles of somebody a floor up)
+    if (this.round && this.def.range < 4 && this.dy > BLADE_UP) return false;
     // nothing hurts without a full second's notice, and one blow at a time
     a = fairAttack(a);
     if (a.kind === 'erupt' && !this.findRise()) return false;
@@ -440,13 +484,30 @@ export class Mob implements MobView {
       this.host.warn(_a.x, _a.y, _a.z, a.radius, a.windup, this.frame?.node ?? null, this.frame?.deck);
       this.body.strikeAt?.(this.to, this.pos, this.yaw);
       this.body.attack(a);
+    } else if (a.kind === 'deck') {
+      this.to.copy(a.at);
+      this.hpWas = this.hp;
+      this.swept = 0;
+      // (her tail is its own warning: it is over the roofs for all to see. The others are painted, the length of the car)
+      if (a.move !== 'sweep') {
+        this.toWorld(_a.copy(this.to));
+        this.host.warn(_a.x, _a.y, _a.z, a.half + 0.6, a.windup, this.frame?.node ?? null, this.frame?.deck);
+      }
+      this.body.strikeAt?.(this.to, this.pos, this.yaw, a.way);
+      this.body.attack(a);
     } else if (a.kind === 'erupt') {
       this.toWorld(_a.copy(this.to));
       this.body.warnEruption?.(_a, a.windup);
       this.host.warn(_a.x, _a.y, _a.z, a.radius, a.windup, this.frame?.node ?? null, this.frame?.deck);
-    } else this.body.attack(a);
+    } else {
+      if (a.kind === 'spit') this.body.strikeAt?.(this.to, this.pos, this.yaw);
+      this.body.attack(a);
+    }
     return true;
   }
+  /** Her health when a `deck` attack began, and how far its sweep has come. */
+  private hpWas = 0;
+  private swept = 0;
   /** Where it will come up next, and when it may look for a place again (looking is a few hundred rays). */
   private rise = new THREE.Vector3();
   private riseAt = -1;
@@ -548,8 +609,13 @@ export class Mob implements MobView {
     return this.bleedT > 0;
   }
   /** What of a blow gets through: 1 on bare skin, less on plate, more where the plate is split. */
-  through(pierce = 0): number {
-    return armourFactor(this.plate, this.sundered ? this.splitArmor : 0, pierce);
+  through(pierce = 0, dir?: { x: number; z: number }): number {
+    return armourFactor(this.plate, this.sundered ? this.splitArmor : 0, pierce) * (this.shutTo(dir) ? SHUT : 1);
+  }
+
+  /** Crowe with his valves shut: is his plate in the way of a blow going this way? */
+  shutTo(dir?: { x: number; z: number }): boolean {
+    return this.mem.shut === 1 && !(dir && behind(dir.x, dir.z, this.yaw));
   }
 
   /** Bleed `total` over `seconds` (a second cut adds to the first). What cannot be hurt now cannot be cut. */
@@ -573,19 +639,73 @@ export class Mob implements MobView {
     this.staggerT = this.down ? Math.max(this.staggerT, Math.min(seconds, 1.4)) : seconds;
     this.body.aim(0, 0);
     this.body.setAir(false);
-    if (this.body.fall && !this.wyrm && !this.flying && seconds > RISE) {
+    if (this.body.fall && !this.rider && !this.wyrm && !this.flying && seconds > RISE) {
       this.down = true;
       this.body.fall(from);
     } else this.body.stagger(from);
   }
 
+  // ---------------------------------------------------------------- a rider and his horse
+  get afoot(): boolean {
+    return !!this.body.afoot;
+  }
+  unseat(): void {
+    if (this.dead || !this.body.unseat || this.body.afoot) return;
+    this.callOff();
+    this.body.unseat();
+    this.vel.set(0, 0, 0);
+    this.knock(0, UNSEATED);
+    this.host.vfx.dust(_a.copy(this.wpos), 2.5);
+  }
+  whistle(): void {
+    this.body.whistle?.();
+  }
+  remount(): boolean {
+    if (this.dead || this.busy || this.staggered) return false;
+    const yaw = this.body.remount?.(_a);
+    if (yaw === undefined || yaw === null) return false;
+    this.pos.copy(_a);
+    this.yaw = yaw;
+    this.vel.set(0, 0, 0);
+    this.sync();
+    return true;
+  }
+
+  /** The loop of Lou's lariat, in the world, while it is out of his hand or over his head (lou.ts draws it). */
+  roping(out: THREE.Vector3): 'whirl' | 'fly' | 'held' | null {
+    const a = this.cur;
+    if (this.dead || a?.kind !== 'rope') return null;
+    const s = this.host.sense;
+    const t = this.atkT - a.windup;
+    if (t < 0) {
+      this.body.head(out).y += 0.75;
+      return 'whirl';
+    }
+    if (t < a.fly) {
+      const u = t / a.fly;
+      this.body.head(_c);
+      this.toWorld(out.copy(this.to));
+      out.set(_c.x + (out.x - _c.x) * u, _c.y + (out.y + 0.9 - _c.y) * u + 1.3 * u * (1 - u) * 4 * 0.5, _c.z + (out.z - _c.z) * u);
+      return 'fly';
+    }
+    if (!this.hitDone) return null;
+    out.set(s.x, s.y + 1.05, s.z);
+    return 'held';
+  }
+
   /** Wear its guard down; returns true at the blow that breaks it. */
   strainBy(n: number): boolean {
-    if (this.dead || this.openT > 0 || this.burrowed || this.invulnerable) return false;
+    if (this.dead || this.openT > 0 || this.burrowed || this.invulnerable || this.mem.shut === 1) return false;
     this.strain += n;
     if (this.strain < 1) return false;
+    this.knockOpen(this.def.boss ? OPEN.boss : OPEN.common);
+    return true;
+  }
+
+  /** Its guard is broken, whatever broke it: it stands open for so long. */
+  knockOpen(seconds: number): void {
     this.strain = 0;
-    this.openT = this.def.boss ? OPEN.boss : OPEN.common;
+    this.openT = seconds;
     this.callOff();
     this.staggerT = Math.max(this.staggerT, this.openT);
     this.body.aim(0, 0);
@@ -594,7 +714,6 @@ export class Mob implements MobView {
       if (this.body.daze) this.body.daze(true);
       else this.body.stagger();
     }
-    return true;
   }
 
   /** The finisher has been had: up, or down for good. */
@@ -611,7 +730,7 @@ export class Mob implements MobView {
   /** One that no blade turns: get out of the way of it. */
   get grave(): boolean {
     const a = this.cur;
-    return !!a && !this.dead && !this.turnable && (a.kind === 'melee' || a.kind === 'aoe' || a.kind === 'charge' || a.kind === 'leap' || a.kind === 'swoop');
+    return !!a && !this.dead && !this.turnable && (a.kind === 'melee' || a.kind === 'aoe' || a.kind === 'deck' || a.kind === 'charge' || a.kind === 'leap' || a.kind === 'swoop');
   }
 
   /** Thrown along `dir` (world) at `speed` m/s; heavy ones less. */
@@ -779,6 +898,8 @@ export class Mob implements MobView {
         keepOnFrame(this.frame, this.pos.x, this.pos.z, this.body.radius * 0.5, _xz);
         this.pos.x = _xz.x;
         this.pos.z = _xz.z;
+        // (killed on its way down from a roof)
+        if (this.pos.y > this.frame.y) this.pos.y = Math.max(this.frame.y, this.pos.y - (4 + this.deadT * 14) * dt);
       }
       if (this.flying && !this.frame) {
         const gy = host.physics.groundY(this.pos.x, this.pos.y + 0.5, this.pos.z, 60);
@@ -859,7 +980,10 @@ export class Mob implements MobView {
     this.wantSpeed = 0;
     this.faceSet = false;
     if (this.leaving) this.leave(dt);
-    else this.brain.think(this, dt);
+    else {
+      this.brain.think(this, dt);
+      this.goRound(dt);
+    }
     this.hurt = 0;
     this.alerted = false;
     this.attackEnded = false;
@@ -876,7 +1000,8 @@ export class Mob implements MobView {
     if (this.strain > 0 && this.time > this.mendAt) this.strain = Math.max(0, this.strain - MEND * dt);
     let lockMove = false;
     let scripted = false;
-    if (this.cur) {
+    if (this.getDown(dt)) lockMove = scripted = true;
+    else if (this.cur) {
       const r = this.runAttack(dt);
       lockMove = r !== 'free';
       scripted = r === 'scripted';
@@ -943,6 +1068,207 @@ export class Mob implements MobView {
     this.body.update(dt, this.dist, this.aggro && !this.los && !this.busy);
   }
 
+  /** How long it has been up on something over its own ground and over whoever it is after, and the jump down it is making. */
+  private highT = 0;
+  private hop: { from: THREE.Vector3; to: THREE.Vector3; t: number; s: number } | null = null;
+
+  /** Up on a roof with no way off but the eave, it goes to the edge and jumps: true while it is in the air. */
+  private getDown(dt: number): boolean {
+    const h = this.hop;
+    if (h) {
+      h.t += dt;
+      const u = Math.min(1, h.t / h.s);
+      this.pos.lerpVectors(h.from, h.to, u);
+      this.pos.y = h.from.y + (h.to.y - h.from.y) * u * u + 1.6 * u * (1 - u);
+      this.vel.set(0, 0, 0);
+      if (u < 1) return true;
+      this.hop = null;
+      this.body.setAir(false);
+      this.host.vfx.dust(this.toWorld(_a.copy(this.pos)), 1.5);
+      return true;
+    }
+    const p = this.player;
+    if (this.frame) return this.dropDown(dt);
+    const up = !this.frame && !this.flying && !this.wyrm && !this.def.boss && this.pos.y > this.home.y + HIGH && (!this.aggro || this.pos.y > p.y + HIGH * 0.7) && !!this.host.perched?.(this);
+    this.highT = up ? this.highT + dt : 0;
+    if (this.highT < HIGH_FOR || this.cur || this.staggerT > 0) return false;
+    // the nearest clear drop, toward whoever it is after first
+    this.highT = HIGH_FOR - 1;
+    const to = this.aggro ? p : this.home;
+    const ahead = Math.atan2(to.x - this.pos.x, to.z - this.pos.z);
+    const ph = this.host.physics;
+    for (let d = 1; d <= 10; d += 0.75) {
+      for (let i = 0; i < 12; i++) {
+        const a = ahead + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (Math.PI / 6);
+        const x = this.pos.x + Math.sin(a) * d;
+        const z = this.pos.z + Math.cos(a) * d;
+        const g = ph.groundY(x, this.pos.y + 1, z, 16);
+        if (g === -Infinity || g > this.pos.y - 1.5) continue;
+        _a.set(x, this.pos.y + 1.2, z);
+        if (!ph.lineOfSight(_b.copy(this.pos).setY(this.pos.y + 1.2), _a) || !ph.lineOfSight(_a, _b.set(x, g + 0.5, z))) continue;
+        this.hop = { from: this.pos.clone(), to: new THREE.Vector3(x, g, z), t: 0, s: Math.max(0.55, Math.sqrt((this.pos.y - g) / 9) + d * 0.04) };
+        this.highT = 0;
+        this.yaw = a;
+        this.body.setAir(true);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** How long it has been under them, the way round it is looking for or is on, how far along that it is, and since when it has made no way or stood off. */
+  private under = 0;
+  private round: WayRound | null = null;
+  private leg = 0;
+  private stuckT = 0;
+  private offT = 0;
+  private aim = new THREE.Vector3();
+
+  /**
+   * Below somebody it cannot get at (they are on a stair, a ledge, a roof), it does not stand under
+   * their boots: it walks round by the foot of the stair, and where there is no way it draws back to
+   * where it can be seen, and looks again from there.
+   */
+  private goRound(dt: number): void {
+    const p = this.player;
+    const walks = this.aggro && this.state !== 'return' && !this.frame && !this.flying && !this.wyrm && !this.rider && !this.def.boss && !p.dead;
+    const near = this.round ? REACH_ROUND : UNDER_NEAR;
+    if (!walks || this.dy <= BLADE_UP || this.dist > near || (this.def.range >= 4 && this.los && !this.round)) {
+      this.under = 0;
+      this.dropRound();
+      return;
+    }
+    this.under += dt;
+    if (this.under < UNDER_FOR) return;
+    if (!this.round) {
+      // (one foe looks at a time: it is a few hundred rays a frame)
+      if (looking && looking !== this && looking.isLooking) return;
+      this.lookRound();
+    }
+    const way = this.round!;
+    if (!way.path) {
+      looking = this;
+      way.look();
+      if (way.path) looking = null;
+    }
+    if (way.path?.length) {
+      this.offT = 0;
+      const to = way.path[this.leg];
+      // (they have gone on, or it is there, or something is in the way: look again)
+      if (!to || Math.hypot(p.x - this.aim.x, p.y - this.aim.y, p.z - this.aim.z) > 4) {
+        this.dropRound();
+        return;
+      }
+      this.stuckT = this.blocked ? this.stuckT + dt : Math.max(0, this.stuckT - dt);
+      if (this.stuckT > 0.8) {
+        // (from here, then: twice, and after that it is no way)
+        if (this.tries++ < 2) this.lookRound();
+        else way.path = [];
+        return;
+      }
+      const dx = to.x - this.pos.x;
+      const dz = to.z - this.pos.z;
+      if (Math.hypot(dx, dz) < 0.25) this.leg++;
+      if (!this.cur) {
+        this.move(dx, dz, this.def.speed);
+        this.faceSet = false;
+      }
+      return;
+    }
+    if (this.cur) return;
+    if (!way.path) {
+      // (it stands and looks about it)
+      this.wantSpeed = 0;
+      this.facePlayer();
+      return;
+    }
+    // no way up: out from under them, to where they can see each other, and there it looks again
+    this.offT += dt;
+    if (this.offT > UNDER_TRY && this.dist >= STAND_OFF && this.los) {
+      this.offT = this.tries = 0;
+      this.lookRound();
+    }
+    if (this.dist >= STAND_OFF && this.los) {
+      if (this.def.range < 4) this.wantSpeed = 0;
+    } else {
+      let dx = this.pos.x - p.x;
+      let dz = this.pos.z - p.z;
+      if (Math.hypot(dx, dz) < 0.5) {
+        dx = Math.sin(this.yaw);
+        dz = Math.cos(this.yaw);
+      }
+      if (this.blocked) this.sideT = 1;
+      if ((this.sideT -= dt) > 0) {
+        // (along what is behind it, and the other way after a while)
+        const s = Math.floor(this.under / 3) % 2 ? 1 : -1;
+        const ox = dx;
+        dx = dx * 0.3 - dz * s;
+        dz = dz * 0.3 + ox * s;
+      }
+      this.move(dx, dz, this.def.speed * 0.8);
+    }
+    this.facePlayer();
+  }
+  private sideT = 0;
+  private tries = 0;
+  /** (One killed, called off or put away in the middle of it is not.) */
+  get isLooking(): boolean {
+    return !!this.round && !this.round.path && !this.dead && !this.leaving && !!this.body.root.parent;
+  }
+
+  private lookRound(): void {
+    const p = this.player;
+    this.round = new WayRound(this.host.physics, { x: this.pos.x, y: this.pos.y, z: this.pos.z }, { x: p.x, y: p.y, z: p.z }, this.body.radius, this.body.height);
+    this.aim.set(p.x, p.y, p.z);
+    this.leg = this.stuckT = 0;
+  }
+
+  private dropRound(): void {
+    this.round = null;
+    this.offT = this.tries = 0;
+  }
+
+  /** On the roof of a car over a drifter its blade cannot reach: it jumps down onto their deck, and belongs there from then on. */
+  private dropDown(dt: number): boolean {
+    const p = this.player;
+    const over = this.aggro && !this.flying && !this.wyrm && !this.def.boss && this.def.range < 4 && !p.dead && this.dist < DROP_NEAR && this.pos.y > p.y && !bladeReaches(p.y - this.pos.y, this.body.height);
+    this.highT = over ? this.highT + dt : 0;
+    if (this.highT < DROP_AFTER || this.cur || this.staggerT > 0) return false;
+    this.highT = 0;
+    const s = this.host.sense;
+    const f = this.host.deckUnder?.(_a.set(s.x, s.y, s.z));
+    if (!f || f === this.frame) return false;
+    // (not while they are in the air between two cars)
+    f.node.worldToLocal(_a);
+    if (Math.abs(_a.y - f.y) > 0.6) return false;
+    const from = f.node.worldToLocal(this.frame!.node.localToWorld(this.pos.clone()));
+    const dx = from.x - _a.x;
+    const dz = from.z - _a.z;
+    const d = Math.hypot(dx, dz) || 1;
+    // a sword's length short of them, on its own side
+    keepOnFrame(f, _a.x + (dx / d) * 1.9, _a.z + (dz / d) * 1.9, this.body.radius, _xz);
+    // (no room on that deck but on top of them: it waits)
+    if (Math.hypot(_xz.x - _a.x, _xz.z - _a.z) < 1) return false;
+    return this.hopTo(f, _xz.x, _xz.z);
+  }
+
+  /** In one jump on to a deck of the train, which is its ground from then on. False if it is in the middle of something. */
+  hopTo(f: MobFrame, x: number, z: number): boolean {
+    if (this.dead || this.hop || this.cur || this.staggerT > 0 || !this.frame || f === this.frame) return false;
+    const from = f.node.worldToLocal(this.frame.node.localToWorld(this.pos.clone()));
+    this.frame.node.getWorldQuaternion(_q);
+    const turn = 2 * Math.atan2(_q.y, _q.w);
+    f.node.getWorldQuaternion(_q);
+    this.yaw = wrap(this.yaw + turn - 2 * Math.atan2(_q.y, _q.w));
+    this.frame = f;
+    f.node.add(this.body.root);
+    this.pos.copy(from);
+    this.home.set(x, f.y, z);
+    this.hop = { from, to: new THREE.Vector3(x, f.y, z), t: 0, s: Math.max(0.55, Math.sqrt(Math.max(0, from.y - f.y) / 9) + Math.hypot(from.x - x, from.z - z) * 0.075) };
+    this.body.setAir(true);
+    return true;
+  }
+
   /** Seconds until the attack under way does its harm (Infinity if none, negative once it has). */
   landsIn(): number {
     return this.cur && !this.dead ? landsIn(this.cur, this.atkT) : Infinity;
@@ -973,7 +1299,7 @@ export class Mob implements MobView {
       dx = dx - dz * 1.5 * s;
       dz = dz + ox * 1.5 * s;
     }
-    this.move(dx, dz, this.def.speed * (this.rider ? 0.8 : 0.7));
+    this.move(dx, dz, this.def.speed * (this.routed ? 1.25 : this.rider ? 0.8 : 0.7));
   }
 
   /** Slide along the ground, refusing walls and long drops. */
@@ -991,11 +1317,32 @@ export class Mob implements MobView {
       return;
     }
     if (this.flying) {
+      // it looks where it is going a few times a second, far enough ahead to turn, and slides off rock
+      this.feelT -= dt;
+      if (this.feelT <= 0 && sp > 0.3) {
+        this.feelT = FEEL_EVERY;
+        const h = ph.raycast(_a.copy(this.pos), _b.set(vx / sp, 0, vz / sp), this.body.radius + 0.5 + sp * FEEL_EVERY * 2);
+        const l = h ? Math.hypot(h.normal.x, h.normal.z) : 0;
+        this.wallOn = l > 0.3;
+        if (h && l > 0.3) this.wall.set(h.normal.x / l, 0, h.normal.z / l);
+      }
+      if (this.wallOn) {
+        const into = vx * this.wall.x + vz * this.wall.z;
+        if (into < 0) {
+          // (all of the way in, and a little back out)
+          vx -= this.wall.x * (into - 0.8);
+          vz -= this.wall.z * (into - 0.8);
+          this.blocked = true;
+        }
+      }
       this.pos.x += vx * dt;
       this.pos.z += vz * dt;
       this.altNow += (this.alt - this.altNow) * Math.min(1, dt * 2);
-      const gy = ph.groundY(this.pos.x, this.pos.y + 6, this.pos.z, 80);
-      const want = (gy > -Infinity ? gy : this.home.y) + this.altNow;
+      // (from just over itself first: from six metres up, the roof of a cave was its ground)
+      let gy = ph.groundY(this.pos.x, this.pos.y + 1, this.pos.z, 80);
+      if (gy === -Infinity) gy = ph.groundY(this.pos.x, this.pos.y + 6, this.pos.z, 80);
+      const own = gy > -Infinity ? gy : this.home.y;
+      const want = this.aggro && !this.leaving ? flyHeight(own, this.player.y, this.altNow) : own + this.altNow;
       this.pos.y += (want - this.pos.y) * Math.min(1, dt * 3);
       return;
     }
@@ -1047,7 +1394,11 @@ export class Mob implements MobView {
     }
     // (a boss keeps to the floor it fights on: the Deacon went down the side of his butte a step at a time)
     const off = !!this.def.boss && !this.burrowed && gy < this.home.y - BOSS_FLOOR && gy < this.pos.y;
-    if (off || gy === -Infinity || gy < this.pos.y - 2.6 || (this.burrowed && gy > this.pos.y + 0.45) || (!this.burrowed && this.roofed)) {
+    // (nor in under a stair or a shelf with its head through it: a foe already there may only go to where there is more room)
+    const tall = sp > 0.01 && !this.burrowed && gy > -Infinity ? Math.min(this.body.height, DOOR) : 0;
+    const room = headroom(ph, nx, gy, nz, tall);
+    const low = room < tall && room < headroom(ph, this.pos.x, this.pos.y, this.pos.z, tall) - 0.02;
+    if (off || low || gy === -Infinity || gy < this.pos.y - 2.6 || (this.burrowed && gy > this.pos.y + 0.45) || (!this.burrowed && this.roofed)) {
       // a drop, or rock hanging too low to walk under: stay put (`roofed` is a walker's; a burrower
       // goes under the rock, and the flag it surfaced with would hold it there)
       this.blocked = true;
@@ -1063,6 +1414,11 @@ export class Mob implements MobView {
 
   /** Which way round an obstacle a burrower goes. */
   private skirt = 1;
+  /** A flyer's look ahead: seconds to the next, whether rock is there, which way it faces, and how much of a swoop's way out is clear. */
+  private feelT = 0;
+  private wallOn = false;
+  private wall = new THREE.Vector3();
+  private outBy = 1;
 
   /** The last `ground` found rock hanging over open ground lower than the probe starts. */
   private roofed = false;
@@ -1115,13 +1471,28 @@ export class Mob implements MobView {
     this.body.setAir(false);
   }
 
+  /** A blow's reach, or a little over where its body stops to give it, whichever is more. */
+  private reaching(reach: number, give = 0.1): number {
+    const s = this.body.stand?.();
+    return s === undefined ? reach : Math.max(reach, s + give - 0.35 - this.body.radius * 0.5);
+  }
+
+  /** Too near for its head to be seen: it gives ground at a walk, if there is any behind it. */
+  giveRoom(dt: number): void {
+    const s = this.body.stand?.(true);
+    if (s === undefined || this.busy || this.dist >= s || this.dist < 1e-3) return;
+    const p = this.player;
+    const v = Math.min(GIVE, (s - this.dist) / dt) / this.dist;
+    this.step(dt, (this.pos.x - p.x) * v, (this.pos.z - p.z) * v);
+  }
+
   private playerInArc(reach: number, arcDeg: number): boolean {
     const p = this.player;
     const dx = p.x - this.pos.x;
     const dz = p.z - this.pos.z;
     const d = Math.hypot(dx, dz);
     if (d > reach + 0.35 + this.body.radius * 0.5) return false;
-    if (Math.abs(p.y - this.pos.y) > this.body.height + 1.2) return false;
+    if (!bladeReaches(p.y - this.pos.y, this.body.height)) return false;
     if (d < 0.5) return true;
     const ang = Math.abs(wrap(Math.atan2(dx, dz) - this.yaw));
     return ang <= (arcDeg * DEG) / 2 + 0.15;
@@ -1146,12 +1517,14 @@ export class Mob implements MobView {
           // the last of it is a step that brings the blade to the drifter and no further: short of
           // them it cut air, and past them it cut through
           const want = this.wyrm || this.flying ? undefined : this.body.contact?.();
+          // (a beast that ran in pulls up there: it slid on under their chin)
+          if (want !== undefined && this.body.stand && this.dist - MAN < want + 0.9) this.vel.multiplyScalar(Math.exp(-dt * 16));
           if (want !== undefined) {
             const left = a.windup - t;
             const from = Math.max(0.3, a.lunge ? a.windup * 0.45 : 0);
             const gap = this.dist - MAN;
             if (left < from && gap < a.reach + (a.lunge ?? 0) + 1) {
-              const v = closeSpeed(gap, want, left, a.lunge ? Math.max(6, a.lunge / from) : 4.5);
+              const v = closeSpeed(gap, want, left, this.body.stand ? (a.lunge ?? 0.45) / from : a.lunge ? Math.max(6, a.lunge / from) : 4.5);
               if (left > 0.14) this.yaw += THREE.MathUtils.clamp(wrap(Math.atan2(p.x - this.pos.x, p.z - this.pos.z) - (this.body.skew?.() ?? 0) - this.yaw), -9 * dt, 9 * dt);
               const way = this.yaw + (this.body.skew?.() ?? 0);
               this.step(dt, Math.sin(way) * v, Math.cos(way) * v);
@@ -1170,7 +1543,7 @@ export class Mob implements MobView {
         } else if (!this.fired) {
           this.fired = true;
           const want = this.wyrm || this.flying ? undefined : this.body.contact?.();
-          if ((want === undefined || this.dist - MAN < want + 0.45) && this.playerInArc(a.reach, a.arc)) host.hurtPlayer(this, a.mult, { knockback: a.knockback, kind: 'melee' });
+          if ((want === undefined || this.dist - MAN < want + 0.45) && this.playerInArc(this.reaching(a.reach), a.arc)) host.hurtPlayer(this, a.mult, { knockback: a.knockback, kind: 'melee' });
         }
         done(a.windup + a.recover);
         return 'hold';
@@ -1221,7 +1594,8 @@ export class Mob implements MobView {
         if (u < 1) {
           const d = Math.hypot(this.to.x - this.from.x, this.to.z - this.from.z);
           // land a body short so the two don't end up inside each other
-          const k = Math.max(0, 1 - (this.body.radius + 0.5) / Math.max(d, 0.01));
+          // (a beast lands where its head is seen)
+          const k = Math.max(0, 1 - (this.body.stand?.() ?? this.body.radius + 0.5) / Math.max(d, 0.01));
           this.pos.x = this.from.x + (this.to.x - this.from.x) * k * u;
           this.pos.z = this.from.z + (this.to.z - this.from.z) * k * u;
           this.pos.y = this.from.y + (this.to.y - this.from.y) * u + (0.5 + d * 0.16) * 4 * u * (1 - u);
@@ -1237,7 +1611,7 @@ export class Mob implements MobView {
             if (gy > -Infinity) this.pos.y = gy;
           }
           host.vfx.dust(_a.copy(this.wpos), 1.5);
-          if (this.playerInArc(a.reach, 200)) host.hurtPlayer(this, a.mult, { knockback: a.knockback, kind: 'melee' });
+          if (this.playerInArc(this.reaching(a.reach, LEAP_GIVE), 200)) host.hurtPlayer(this, a.mult, { knockback: a.knockback, kind: 'melee' });
         }
         done(a.windup + a.air + a.recover);
         return 'hold';
@@ -1261,11 +1635,12 @@ export class Mob implements MobView {
             const rz = p.z - this.pos.z;
             const ahead = rx * this.dir.x + rz * this.dir.z;
             const side = Math.abs(rx * this.dir.z - rz * this.dir.x);
-            if (ahead > -0.5 && ahead < 1.4 + this.body.radius && side < a.width / 2 + 0.4 && Math.abs(p.y - this.pos.y) < 2.2) {
+            if (ahead > -0.5 && ahead < 1.4 + this.body.radius && side < a.width / 2 + 0.4 && bladeReaches(p.y - this.pos.y, this.body.height)) {
               this.hitDone = true;
               host.hurtPlayer(this, a.mult, { knockback: a.knockback ?? 9, kind: 'melee' });
             }
           }
+          if (host.rams?.(this, this.dir.x, this.dir.z)) return 'hold';
           if (this.blocked) this.fired = true; // ran into something: stop
           return 'scripted';
         }
@@ -1281,6 +1656,32 @@ export class Mob implements MobView {
           host.vfx.dust(_a, 3);
           const d = Math.hypot(p.x - this.to.x, p.z - this.to.z);
           if (d < a.radius && Math.abs(p.y - this.to.y) < 2.6) host.hurtPlayer(this, a.mult, { knockback: a.knockback, kind: 'blast' });
+        }
+        done(a.windup + a.recover);
+        return 'hold';
+      }
+      case 'deck': {
+        // hurt enough while it is still coming, she lets go of it
+        if (a.loose && t < a.windup && this.hpWas - this.hp > this.maxHp * a.loose) {
+          this.callOff();
+          this.staggerT = Math.max(this.staggerT, 1.6);
+          this.body.stagger();
+          host.script('queen:loosed', a.move);
+          return 'hold';
+        }
+        const near = Math.abs(p.x - this.to.x) < 3 && p.y - this.to.y < 3 && this.to.y - p.y < 1.5;
+        const along = p.z - this.to.z;
+        if (a.move === 'sweep') {
+          const act = THREE.MathUtils.clamp((t - a.windup) / SWEEP + 0.5, 0, 1);
+          const side = this.body.side?.() ?? 1;
+          if (near && !this.fired && tailCrosses(along * side, 0, this.swept, act)) {
+            this.fired = true;
+            if (p.y - this.to.y < TAIL_TOP && !p.rolling) host.hurtPlayer(this, a.mult, { knockback: a.knockback, kind: 'blast' });
+          }
+          this.swept = act;
+        } else if (t >= a.windup && !this.fired) {
+          this.fired = true;
+          if (near && Math.abs(along) < a.half + 0.4) host.hurtPlayer(this, a.mult, { knockback: a.knockback, kind: 'blast' });
         }
         done(a.windup + a.recover);
         return 'hold';
@@ -1319,21 +1720,67 @@ export class Mob implements MobView {
         done(a.windup + a.recover);
         return 'hold';
       }
+      case 'rope': {
+        const land = a.windup + a.fly;
+        if (t < land) {
+          // it goes for where they were going when it left his hand: a turn or a roll is enough
+          if (!this.locked) {
+            this.to.set(p.x + p.vx * a.fly * 0.8, p.y, p.z + p.vz * a.fly * 0.8);
+            if (t >= a.windup) {
+              this.locked = true;
+              this.toWorld(_a.copy(this.to));
+              host.warn(_a.x, _a.y, _a.z, LOOP, a.fly, this.frame?.node ?? null, this.frame?.deck);
+            }
+          }
+          return 'free';
+        }
+        if (!this.fired) {
+          this.fired = true;
+          const on = Math.hypot(p.x - this.to.x, p.z - this.to.z) < LOOP && Math.abs(p.y - this.to.y) < 1.4 && !p.rolling && !p.mounted && !p.dead && this.los;
+          if (on) this.hitDone = host.hurtPlayer(this, a.mult, { kind: 'shot' });
+        }
+        if (this.hitDone && t < land + a.drag) {
+          if (p.rolling || p.dead || p.mounted) {
+            // out of the loop: he is left with a slack rope, and has to coil it
+            this.hitDone = false;
+            this.atkT = land + a.drag;
+          } else host.haul?.(this, a.pull);
+          return 'free';
+        }
+        this.hitDone = false;
+        done(land + (this.atkT >= land + a.drag ? a.drag : 0) + a.recover);
+        return 'free';
+      }
       case 'swoop': {
         if (t < a.windup) {
           this.facePlayer();
           this.from.copy(this.pos);
-          this.to.set(p.x, p.y + 1.1, p.z);
+          // past their ear, on one side or the other, not through their eyes: it is seen going by with its mouth open
+          const off = (this.uid % 2 ? 1 : -1) * (this.body.radius + PASS);
+          this.to.set(p.x + Math.cos(this.yaw) * off, p.y + 1.1, p.z - Math.sin(this.yaw) * off);
           return 'hold';
         }
         const len = this.from.distanceTo(this.to) * 2;
         const u = ((t - a.windup) * a.speed) / Math.max(1, len);
+        if (!this.fired) {
+          // the way out is as long as the way in, or as far as the rock behind them
+          this.fired = true;
+          _c.set(this.to.x - this.from.x, this.from.y - this.to.y, this.to.z - this.from.z);
+          const out = _c.length();
+          const h = out > 0.1 && !this.frame ? host.physics.raycast(this.to, _c.divideScalar(out), out + this.body.radius + 0.5) : null;
+          this.outBy = h ? THREE.MathUtils.clamp((h.dist - this.body.radius - 0.5) / out, 0, 1) : 1;
+        }
         if (u < 1) {
           // down through the target and up the other side
-          _c.set(this.to.x * 2 - this.from.x, this.from.y, this.to.z * 2 - this.from.z);
+          const by = this.outBy;
+          _c.set(this.to.x + (this.to.x - this.from.x) * by, this.to.y + (this.from.y - this.to.y) * by, this.to.z + (this.to.z - this.from.z) * by);
           const k = 1 - u;
           _d.copy(this.pos);
-          this.pos.set(k * k * this.from.x + 2 * k * u * this.to.x + u * u * _c.x, k * k * this.from.y + 2 * k * u * (this.to.y * 2 - this.from.y * 0.5 - _c.y * 0.5) + u * u * _c.y, k * k * this.from.z + 2 * k * u * this.to.z + u * u * _c.z);
+          this.pos.set(
+            k * k * this.from.x + 2 * k * u * (this.to.x * 2 - this.from.x * 0.5 - _c.x * 0.5) + u * u * _c.x,
+            k * k * this.from.y + 2 * k * u * (this.to.y * 2 - this.from.y * 0.5 - _c.y * 0.5) + u * u * _c.y,
+            k * k * this.from.z + 2 * k * u * (this.to.z * 2 - this.from.z * 0.5 - _c.z * 0.5) + u * u * _c.z,
+          );
           this.yaw = Math.atan2(this.pos.x - _d.x, this.pos.z - _d.z);
           if (!this.hitDone && Math.hypot(p.x - this.pos.x, p.y + 1 - this.pos.y, p.z - this.pos.z) < a.reach + 0.5) {
             this.hitDone = true;

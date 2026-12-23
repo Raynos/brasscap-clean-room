@@ -21,12 +21,13 @@
 //
 // A corner is 16 bytes: place 3 x 16 bits in the piece's box, normal 3 x 8, which grain (an entry of
 // the piece's own table) 8, colour 3 x 8 (its root), gloss 8 (252 up: it glows, 2 to the g - 252
-// times over), two spare.
+// times over), two spare. The file holds the same numbers as steps (src/world/props/pack-bytes.ts).
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { MeshoptSimplifier } from 'three/addons/libs/meshopt_simplifier.module.js';
+import { pack as wire } from '../../src/world/props/pack-bytes.ts';
 import { readGlb } from './glb.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -227,7 +228,7 @@ for (const name of names) {
     continue;
   }
   const raw = Buffer.concat(chunks);
-  const zip = gzipSync(raw, { level: 9 });
+  const zip = gzipSync(wire(raw, Object.values(out.pieces).flatMap((p) => p.levels), (b) => gzipSync(b).length), { level: 9 });
   mkdirSync(join(ROOT, 'public/packs'), { recursive: true });
   mkdirSync(join(ROOT, 'src/world/props/packs'), { recursive: true });
   writeFileSync(join(ROOT, 'public/packs', name + '.pack'), zip);

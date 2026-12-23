@@ -203,6 +203,8 @@ export function brokenGround(m: MeshBuilder, l: Level) {
 // stay fixed while the buried body travels underneath the target.
 export class CanyonPose {
   private readonly rope?: Rope;
+  floor?: { groundY(x: number, y: number, z: number, drop: number): number };
+  distance = Infinity;
   constructor(private readonly thunder = false) {
     if (thunder) this.rope = new Rope();
   }
@@ -327,7 +329,7 @@ export class CanyonPose {
       R[j] = 0.16 * Math.cos(phase) * a + 0.6 * toss + 0.15 * Math.sin(i * 3.41);
     }
     r.apply();
-    this.rope?.update(dt, r, root, out);
+    this.rope?.update(dt, r, root, out, this.distance < 36 ? this.floor : undefined);
   }
 }
 
@@ -339,7 +341,8 @@ class Rope {
   private delta = new T.Vector3();
   private down = new T.Vector3(0, -1, 0);
   private ready = false;
-  update(dt: number, r: Rig, root: T.Group, out: number) {
+  private probe = new T.Vector3();
+  update(dt: number, r: Rig, root: T.Group, out: number, ground: CanyonPose['floor']) {
     const knot = r.bones[25]!.position;
     r.bones[10]!.localToWorld(knot.set(0.287, 0, 0.19));
     root.worldToLocal(knot);
@@ -357,9 +360,21 @@ class Rope {
         anchor = r.bones[24 + j]!.position;
       const lag = drag[j]!.lerp(drag[j - 1]!, spring);
       delta.set(0.17 + lag.x, -1, 0.24 + lag.z).normalize();
-      // Let the slack trail along the ground during the slam.
-      if (out > 0.95 && anchor.y + delta.y * 0.226 < 0.018) {
-        const y = T.MathUtils.clamp((0.018 - anchor.y) / 0.226, -1, 0);
+      // Only the last six links can trail on the meadow. Probe where the
+      // rope would lie flat, at most once per low link. The fray is wider.
+      const clearance = j === 8 ? 0.026 : 0.014;
+      let floor = clearance;
+      if (ground && j >= 3 && out > 0.95 && anchor.y < 0.54) {
+        const p = this.probe.set(delta.x, 0, delta.z).setLength(0.226).add(anchor);
+        root.localToWorld(p);
+        const y = ground.groundY(p.x, p.y + 1.15, p.z, 5);
+        if (Number.isFinite(y)) {
+          p.y = y;
+          floor += root.worldToLocal(p).y;
+        }
+      }
+      if (out > 0.95 && anchor.y + delta.y * 0.226 < floor) {
+        const y = T.MathUtils.clamp((floor - anchor.y) / 0.226, -1, 1);
         delta.y = 0;
         if (delta.lengthSq() < 0.01) delta.set(0.82, 0, 0.52);
         delta.setLength(Math.sqrt(1 - y * y));

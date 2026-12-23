@@ -36,6 +36,8 @@ export class RiderPortrait {
   private t = 0;
   private wait = 0;
   private dirty = true;
+  private clothes?: THREE.Mesh;
+  private drawnClothes?: THREE.BufferGeometry;
   private sized = false;
   private reduced = matchMedia('(prefers-reduced-motion: reduce)');
   private rider: ReturnType<typeof stand>;
@@ -58,6 +60,8 @@ export class RiderPortrait {
     b.thighR!.rotation.z = -.09;
     const slot = canvas.dataset.slot as EquipSlot | undefined;
     this.undress = dressPortrait(g.player.human, this.rider.copy, b, g.state.save, slot, canvas.dataset.preview);
+    this.clothes = this.rider.copy.children.find((o): o is THREE.Mesh =>
+      o instanceof THREE.Mesh && o.name.endsWith('.mid.wear'));
     if (slot === 'boots') this.riderYaw = .8;
     if (slot === 'ranged' || slot === 'ranged2') this.riderYaw = -.04;
     scene.add(this.mare.copy, this.rider.copy);
@@ -122,6 +126,11 @@ export class RiderPortrait {
 
   draw(dt: number): void {
     if (!this.sized) return;
+    // A new wardrobe can arrive after the still portrait was painted.
+    if (this.clothes && this.drawnClothes !== this.clothes.geometry) {
+      this.drawnClothes = this.clothes.geometry;
+      this.dirty = true;
+    }
     if (!this.reduced.matches) this.t += dt;
     if (!this.dirty && (this.reduced.matches || (this.wait -= dt) > 0)) return;
     this.wait = .05;

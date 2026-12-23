@@ -23,6 +23,59 @@ def cover_of(pieces, low=1.0, high=1.62):
     return Drum(q.P, q.T, cz=-.01, low=low, high=high)
 
 
+def clear_of(p, under, gap=.004, reach=.02):
+    """push a piece out until it lies `gap` over what is really beneath it, a little more smoothly than point by point"""
+    Q = np.concatenate([u.P for u in under])
+    N = np.concatenate([u.N for u in under])
+    out = (N * (Q - [0, 0, -.01]) * [1, 0, 1]).sum(1) > 0   # (not the inside of a hem)
+    Q, N = Q[out], N[out]
+    tree, own = cKDTree(Q), cKDTree(p.P)
+    near = own.query(p.P, k=min(12, len(p.P)))[1]
+    for _ in range(2):
+        d, i = tree.query(p.P, k=6)
+        w = 1 / (d + .002) ** 2
+        w /= w.sum(1, keepdims=True)
+        high = (((p.P[:, None] - Q[i]) * N[i]).sum(2) * w).sum(1)
+        n = (N[i] * w[..., None]).sum(1)
+        n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
+        more = (gap - high).clip(0, reach) * (d[:, 0] < .03)
+        more = np.maximum(more, more[near].mean(1))
+        p.P = p.P + n * more[:, None]
+    return p
+
+
+def settled(p, eps=.0016):
+    """a clean cut leaves needles along it: points closer than this become one, and what is then flat goes"""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    e = np.concatenate([p.T[:, [0, 1]], p.T[:, [1, 2]], p.T[:, [2, 0]]])
+    e = e[np.linalg.norm(p.P[e[:, 0]] - p.P[e[:, 1]], axis=1) < eps]
+    n = len(p.P)
+    _, own = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(n, n)), directed=False)
+    first = np.full(own.max() + 1, n)
+    np.minimum.at(first, own, np.arange(n))
+    T = first[own][p.T]
+    p.T = T[(T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 2] != T[:, 0])]
+    return p
+
+
+def dickey(t, top, colour, level, high=1.540, low=1.445, gap=.004):
+    """the shirt's front between the collar's foot and its buttons: it closes the throat. Its lower edge runs into the shirt"""
+    nk, d = t.neck_drum, cover_of(top, low=1.38, high=1.56).ease(2)
+    n, k = ((26, 7), (14, 4), (6, 2))[level]
+    a = np.linspace(-1.75, 1.75, n + 1)
+    foot = np.max([nk.rad(a, h + 0 * a) for h in (1.515, 1.53, 1.545, 1.56)], 0) + .003
+    rows = []
+    for v in np.linspace(0, 1, k + 1):
+        y = high - (high - low) * v
+        r = np.maximum(foot, d.rad(a, y + 0 * a) + .004 - .007 * step(.75, 1, v))
+        rows.append(d.c * [1, 0, 1] + np.stack([np.sin(a) * r, 0 * a + y, np.cos(a) * r], 1))
+    p = outward(sheet(rows, colour, 'linen', .86, t, both=True, W=kerchief_bones(np.array(rows).reshape(-1, 3))))
+    skin = (t.P[:, 1] > 1.38) & (t.P[:, 1] < 1.62) & (np.abs(t.P[:, 0]) < .16)
+    p = clear_of(p, [Piece(t.P[skin], np.zeros((0, 3), int), t.N[skin])], gap)
+    return settled(clip(p, .080 - np.abs(p.P[:, 0])), .004)   # (never out over the shoulders)
+
+
 class Limb:
     """the outside of a sleeve, asked by turn and height, to lay patches and cuffs on it"""
 

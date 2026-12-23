@@ -25,3 +25,19 @@ export class Holds {
     return this.by.has(who);
   }
 }
+
+/**
+ * How far somebody in the air (dx, dz) from the middle of a car goes round with it as it turns by `dyaw`. The car's
+ * own speed alone put a drifter who had jumped one of Bess's barrels on a bend down over the side of the roof.
+ */
+export function aloft(dx: number, dz: number, dyaw: number): { x: number; z: number } {
+  const c = Math.cos(dyaw);
+  const s = Math.sin(dyaw);
+  return { x: dx * c + dz * s - dx, z: -dx * s + dz * c - dz };
+}
+
+/** Over a deck this wide, a jump may come down no nearer its edge than this. */
+export const LIP = 0.3;
+export function overDeck(x: number, d: { minX: number; maxX: number }): number {
+  return Math.max(d.minX + LIP, Math.min(d.maxX - LIP, x));
+}

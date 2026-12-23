@@ -13,6 +13,7 @@ import { semaphore } from '../rail-fixtures';
 import { RIVER_Y } from '../layout';
 import type { KeepOut } from '../scatter';
 import { WOOD, barrel, campfire, cartWheel, crate, lanternBody, made, trough } from '../props/town';
+import { cup } from './furniture';
 import { stoneChimney } from './homestead';
 import { shed } from './ranches';
 
@@ -836,7 +837,7 @@ function buildRosa(d: Dresser, keep: KeepOut[]): void {
     m.blob(1.15, 0.06, 0.5, 0.26, 0.08, 0.22, 6, 2, 0x6e5a50, 0);
     m.taper(1.15, 0.28, 0.5, 0.2, 0.3, 0.2, 0.7, 0.7, 0x2c3a44, 0.6);
     m.rod([1.23, 0.3, 0.5], [1.36, 0.42, 0.52], 0.022, 0.014, 4, 0x2c3a44, 0.6);
-    m.cyl(1.0, 0.12, 0.2, 0.82, 0.045, 0.05, 6, 0x9aa0a4, 0.7);
+    cup(m, 1.0, 0.12, 0.82, 0.7, true);
     // a Saltillo rug to sit on, and the chopping block with the axe left in it
     for (let i = 0; i < 7; i++) m.box(-1.7 + i * 0.26, 0.025, 1.75, 0.26, 0.03, 1.5, SERAPE[[0, 1, 0, 2, 0, 1, 0][i]!]!, 0);
     m.cyl(-2.6, 0, 0.5, -0.5, 0.3, 0.27, 7, BARK, 0);
@@ -1144,6 +1145,7 @@ function handBoard(m: MeshBuilder, x: number, y: number, z: number, s = 1, gate 
 
 /** A skull (on a pike, a post or the ground). */
 function skull(m: MeshBuilder, x: number, y: number, z: number, yaw = 0): void {
+  if (made(m, 'skull', x, y, z, yaw)) return; // (art/mission)
   m.push().translate(x, y, z).rotate(0, yaw, 0);
   m.blob(0, 0.12, 0, 0.11, 0.12, 0.13, 6, 3, BONE, 0.1);
   m.box(0, 0.02, 0.06, 0.13, 0.08, 0.1, shade(BONE, 0.9), 0.1);
@@ -1493,7 +1495,7 @@ function palisadeArc(d: Dresser, cx: number, cz: number, r: number, a0: number, 
 }
 
 /** The gate in a palisade at angle `a`: two great posts, a beam with the mark hung on it, leaves swung in. */
-function campGate(d: Dresser, cx: number, cz: number, r: number, a: number, lit = true): void {
+function campGate(d: Dresser, cx: number, cz: number, r: number, a: number, { lit = true, leftOverhang = 0.9 } = {}): void {
   const x = cx + Math.cos(a) * r;
   const z = cz + Math.sin(a) * r;
   const yaw = Math.atan2(Math.cos(a), Math.sin(a)); // local +z looks out of the camp
@@ -1514,7 +1516,7 @@ function campGate(d: Dresser, cx: number, cz: number, r: number, a: number, lit 
         handMark(m, (hx, hy) => [sx * HW + hx, 2.9 + hy, 0.38], 0.6, SOOT);
         skull(m, sx * (HW + 0.02), 3.98, 0.34, 0);
       }
-      m.rod([-HW - 0.9, 4.2, 0], [HW + 0.9, 4.28, 0], 0.17, 0.15, 6, BARK, 0);
+      m.rod([-HW - leftOverhang, 4.2, 0], [HW + 0.9, 4.28, 0], 0.17, 0.15, 6, BARK, 0);
       for (const sx of [-0.4, 0.4]) m.rod([sx, 4.15, 0.06], [sx, 3.72, 0.1], 0.015, 0.015, 3, IRON, 0.5);
       handBoard(m, 0, 3.1, 0.12, 0.95, true);
       // the leaves: lashed poles, swung in and left open
@@ -1711,7 +1713,9 @@ function buildWidowsBend(d: Dresser, keep: KeepOut[]): void {
   palisadeArc(d, CX, CZ, R, -2.75, 0.3, [GATE], 12);
   woodpile(d, 260.48, 256.86, -2.85);
   yardPaths(d, CX, CZ, R, GATE, [[256.2, 276.2], [266.6, 259.8], [273.6, 267.6]]);
-  campGate(d, CX, CZ, R, GATE);
+  // Cut the beam off just beyond its lashing. The camera swings over
+  // this post as the player climbs the bank outside the gate.
+  campGate(d, CX, CZ, R, GATE, { leftOverhang: 0.34 });
   // The torn standard is visible from the cook fire as well as the approach.
   d.place(271, 261, 2.5, m => d.retire.record('tin_camp_basin', m, () => banner(m, 6.2, SOOT, BLOOD, 18)));
   tinFire(d, CX, CZ, 2, 'tin_camp_basin');
