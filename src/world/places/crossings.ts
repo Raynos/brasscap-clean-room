@@ -1014,8 +1014,12 @@ function world(d: Dresser, cx: number, cz: number, fn: (m: MeshBuilder) => void)
   );
 }
 
-/** A post-and-two-rail guard from a to b (world points on the deck), with its collision. */
-function guard(d: Dresser, m: MeshBuilder, a: V3, b: V3, col: Col = TIMBER): void {
+/**
+ * A post-and-two-rail guard from a to b (world points on the deck), with its collision. `held`: nobody hops over it with
+ * the stick held, for these stand on stairs and landings up to a hundred metres high.
+ */
+function guard(d: Dresser, m: MeshBuilder, a: V3, b: V3, col: Col = TIMBER, held = true): void {
+  if (held) d.guard(a, b);
   const len = Math.hypot(b[0] - a[0], b[2] - a[2]);
   const n = Math.max(1, Math.round(len / 1.7));
   for (let k = 0; k <= n; k++) {
@@ -2423,8 +2427,6 @@ export function gangway(d: Dresser, a: V3, b: V3, hw = 0.75, rails: 'both' | 'no
         const oz = -ux * sx * (hw + 0.03);
         const [p, q]: [V3, V3] = [[a[0] + ox, a[1], a[2] + oz], [b[0] + ox, b[1], b[2] + oz]];
         guard(d, m, p, q);
-        // (and a guard's solid in it: these hang fifty metres up, and he hopped over the rail with the stick held)
-        d.guard(p, q);
       }
     }
   });
@@ -2440,7 +2442,7 @@ function edgeFence(d: Dresser, pts: [number, number][], col: Col = WOOD.grey): v
     for (let i = 0; i < pts.length - 1; i++) {
       const [ax, az] = pts[i]!;
       const [bx, bz] = pts[i + 1]!;
-      guard(d, m, [ax, g.heightAt(ax, az), az], [bx, g.heightAt(bx, bz), bz], col);
+      guard(d, m, [ax, g.heightAt(ax, az), az], [bx, g.heightAt(bx, bz), bz], col, false);
     }
   });
 }

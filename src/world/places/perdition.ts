@@ -1921,7 +1921,8 @@ function leavings(d: Dresser, keep: KeepOut[]): void {
     [171.2, 281.6, 0.42],
     [181.3, 278.2, 0.5],
     [190.4, 283.3, 0.36],
-    [198.4, 280.6, 0.46],
+    // (off the very lip, where the ground's height is read half a metre low and it lay sunk)
+    [196.7, 279.3, 0.46],
     [177.4, 273.2, 0.38],
     [205.6, 269.4, 0.5],
     [158.6, 281.8, 0.4],
