@@ -1,0 +1,69 @@
+{
+  "place": "Brasscap Halt and Underhalt, and the marked spots and hitching rails all over the zone.",
+  "licence": "ours: art/halt/pieces.py",
+  "pieces": {
+    "baggage_cart": {
+      "why": "on the platform of both stations, its load roped down: replaces cart() in rolling-stops.ts",
+      "size": [
+        1.33,
+        1.58,
+        2.41
+      ],
+      "max": [
+        6879,
+        1970,
+        647
+      ],
+      "near": [
+        9,
+        30
+      ],
+      "far": 150
+    },
+    "mail_crane": {
+      "why": "on the platform of both stations, the canvas mail bag on its hook: replaces mail()",
+      "size": [
+        1.42,
+        2.87,
+        0.41
+      ],
+      "max": [
+        1305,
+        332,
+        131
+      ],
+      "near": [
+        8,
+        28
+      ],
+      "far": 170
+    },
+    "marker_post": {
+      "why": "every spot a quest sends you to, a lit lantern on its shelf (game/rpg/props.ts carries it)",
+      "size": [
+        0.27,
+        1.36,
+        0.27
+      ],
+      "max": [
+        467,
+        156,
+        30
+      ]
+    },
+    "marker_shoe": {
+      "why": "on every hitching rail you may travel from (game/rpg/props.ts carries it)",
+      "size": [
+        0.3,
+        0.38,
+        0.17
+      ],
+      "max": [
+        420,
+        189,
+        97
+      ],
+      "hangs": true
+    }
+  }
+}
