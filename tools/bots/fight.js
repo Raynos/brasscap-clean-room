@@ -178,6 +178,7 @@
         if (++Q.off === 12) Q.log.push(`${at()} OFF THE TRAIN from ${Q.where}`);
       }
     }
+    for (const m of g.mobs.list) if (m.def.id === BOSS && !m.dead) Q.left = m.hp / m.maxHp;
     let soon = g.mobs.underBlow ? 0.5 : 9;
     for (const m of g.mobs.list) {
       if (m.dead || !m.aggro) continue;
@@ -253,7 +254,8 @@
       boss: BOSS,
       result: Q.won >= 0 ? 'won' : Q.died >= 0 ? 'died' : 'open',
       seconds: Q.met < 0 ? -1 : Math.round(end - Q.met),
-      left: b && !b.dead ? +(b.hp / b.maxHp).toFixed(2) : 0,
+      // (their health when last seen up: a boss put away after a death is not a boss beaten)
+      left: Q.won >= 0 ? 0 : +(Q.left ?? 1).toFixed(3),
       hidden: +(Q.hid / (Q.hid + Q.up || 1)).toFixed(2),
       longestHidden: +Q.gapMax.toFixed(1),
       wouldHaveDied: Q.deaths,

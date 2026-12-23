@@ -67,6 +67,8 @@ const ROLL_FREE = 0.42;
 const UP = new THREE.Vector3(0, 1, 0);
 
 interface Warn {
+  /** Whose blow it marks, if it goes when they do. */
+  owner: Mob | null;
   mesh: THREE.Mesh;
   t: number;
   life: number;
@@ -203,7 +205,7 @@ export class Mobs implements System, MobHost {
       mesh.visible = false;
       mesh.renderOrder = 5;
       scene.add(mesh);
-      this.warns.push({ mesh, t: 0, life: 1, live: false });
+      this.warns.push({ owner: null, mesh, t: 0, life: 1, live: false });
     }
     // ---- name plates
     const hud = game.hud.root;
@@ -449,10 +451,11 @@ export class Mobs implements System, MobHost {
     return true;
   }
 
-  warn(x: number, y: number, z: number, radius: number, seconds: number, frame?: THREE.Object3D | null, deck?: number): void {
+  warn(x: number, y: number, z: number, radius: number, seconds: number, frame?: THREE.Object3D | null, deck?: number, owner: Mob | null = null): void {
     const w = this.warns.find((v) => !v.live);
     if (!w) return;
     w.live = true;
+    w.owner = owner;
     w.t = 0;
     w.life = Math.max(0.15, seconds);
     // painted on a moving deck, it rides the deck (left out: whatever deck the point is on)
@@ -777,6 +780,27 @@ export class Mobs implements System, MobHost {
     if (killed) this.killed(m);
   }
 
+  /**
+   * A boss is beaten when it is beaten: whatever it still has in the air, lit
+   * or coming up out of the ground goes out with it. (Ma Hobb's last powder
+   * killed a drifter two seconds after she was down.)
+   */
+  private douse(m: Mob): void {
+    const out = (o: { live: boolean; mesh: THREE.Mesh; pos: THREE.Vector3 }): void => {
+      o.live = false;
+      o.mesh.visible = false;
+      this.vfx.burst(o.pos, { n: 6, speed: [0.3, 1.2], life: [0.4, 0.9], size: [0.12, 0.25], grow: 1.5, color: [0.6, 0.58, 0.55], alpha: 0.35 });
+    };
+    for (const b of this.bombs) if (b.live && b.owner === m) out(b);
+    for (const s of this.spits) if (s.live && s.owner === m) out(s);
+    this.hazards = this.hazards.filter((z) => z.owner !== m);
+    for (const w of this.warns) {
+      if (!w.live || w.owner !== m) continue;
+      w.live = false;
+      w.mesh.visible = false;
+    }
+  }
+
   private killed(m: Mob): void {
     const g = this.game;
     const d = m.def;
@@ -797,6 +821,7 @@ export class Mobs implements System, MobHost {
     bus.emit('enemy:killed', { uid: m.uid, defId: d.id, level: m.level, pos: { x: m.wpos.x, y: m.wpos.y, z: m.wpos.z }, rare: !!d.rareOf, elite: !!d.elite, boss: !!d.boss });
     // a rare or better goes down with ceremony
     if (d.boss) {
+      this.douse(m);
       g.slow(0.25, 1.4);
       g.cam.shake(0.8);
       this.vfx.glitter(m.center(_a), 60);
@@ -1211,7 +1236,7 @@ export class Mobs implements System, MobHost {
             if (Math.hypot(b.pos.x - b.at.x, b.pos.z - b.at.z) > 0.8 && !b.frame) {
               b.at.copy(b.pos);
               b.fuse = Math.max(b.fuse, WARN);
-              this.warn(b.pos.x, b.pos.y, b.pos.z, b.radius, b.fuse, null);
+              this.warn(b.pos.x, b.pos.y, b.pos.z, b.radius, b.fuse, null, undefined, b.owner);
             }
           }
         } else b.pos.addScaledVector(b.vel, dt);
