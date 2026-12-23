@@ -1498,7 +1498,7 @@
         if (id !== 'mq01') await dress();
         if (id !== 'mq01' && !g.state.dead && !aggro().length) await provision();
         const oi = at(id);
-        if (g.train.riding && (s !== 'active' || !(['mq08', 'mq13'].includes(id) || key === 'mq12.2'))) await leaveTrain();
+        if (g.train.riding && !g.story.opening.on && (s !== 'active' || !(['mq08', 'mq13'].includes(id) || key === 'mq12.2'))) await leaveTrain();
         if (s === 'active') await step(id, oi, def.objectives[oi]);
         else if (s === 'available') await talk(def.giver);
         else if (s === 'ready' && def.turnIn !== 'auto') await talk(def.turnIn);
