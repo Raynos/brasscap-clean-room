@@ -1,7 +1,10 @@
+import { existsSync, statSync } from 'node:fs';
 import { expect, it } from 'vitest';
+import BANK from './bank.json';
 import { CEILING, ceilingCurve } from './mixer';
 import { CUES, cutFrames, handOver } from './score';
 import { MADE_STATES, MUSIC_STATES } from './types';
+import SCORE from './score.json';
 import { isApplePhone, silentWav } from './wake';
 
 it('cuts any stretch out of a loop by counting frames, round its end too', () => {
@@ -17,6 +20,20 @@ it('has something for every occasion, and keeps the duel and the wins in code', 
   for (const s of MUSIC_STATES) expect(MADE_STATES).toContain(CUES[s].made);
   expect(CUES.duel.track).toBeNull();
   expect(CUES.victory.track).toBeNull();
+});
+
+it('has every recorded track whole, over a minute long but for the theme, and under a name no pack of effects has', () => {
+  const packs = new Set(Object.values(BANK.packs).map((p) => p.file));
+  for (const [name, t] of Object.entries(SCORE.tracks)) {
+    if (name !== 'mesa') expect((t.frames * 1152) / 32000, name).toBeGreaterThanOrEqual(60);
+    for (const f of [t.base, (t as { drums?: typeof t.base }).drums]) {
+      if (!f) continue;
+      expect(packs.has(f.file), f.file).toBe(false);
+      const at = new URL(`../../public/audio/${f.file}`, import.meta.url);
+      expect(existsSync(at), f.file).toBe(true);
+      expect(statSync(at).size, f.file).toBe(t.frames * f.size);
+    }
+  }
 });
 
 it('hands over on a beat, begins a fight at its beginning and goes on with a walk where it was left', () => {
