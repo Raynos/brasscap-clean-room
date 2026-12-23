@@ -101,6 +101,8 @@ export class Train implements System {
   private fixed = -1;
   private holds = new Holds();
   private smokeT = 0;
+  /** A scene draws the engine's smoke and steam itself (story/sets). */
+  quiet = false;
   private landY = 0;
   /** Where the rider last stood, in the car's own space. */
   private safe = new THREE.Vector3();
@@ -739,7 +741,7 @@ export class Train implements System {
     this.toWorld(loco, _v.set(...loco.model.stack!), _w);
     this.chuffAt -= ds;
     const hard = THREE.MathUtils.clamp((want - this.speed) / 3 + 0.5, 0.3, 1.2);
-    const view = g.gfx.camera.position.distanceTo(_w);
+    const view = this.quiet ? Infinity : g.gfx.camera.position.distanceTo(_w);
     this.smokeT -= dt;
     if (ds > 0 && this.chuffAt <= 0 && view < 420) {
       this.chuffAt += (Math.PI * 2 * dr) / 4;

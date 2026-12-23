@@ -24,4 +24,50 @@ const STANDS = {
     query: 'new&opening=river',
     async setup(g) { await playing(g, 'river'); },
   },
+  lift: {
+    title: '2  Up the wall (quest 1, free)',
+    // (struck down in the cage, the ride goes on: it is over at the top)
+    dieSettle: 15,
+    query: 'new&opening=none&poi=brasscap_halt',
+    async setup(g) {
+      quest(g, 'mq01', 2);
+      const l = g.rides.lift('long_drop');
+      l.park(0);
+      g.player.teleport(258, l.y + 0.05, 187.2, 0);
+      g.cam.yaw = 0;
+      await wait(1.2);
+      l.lever(1);
+      await playing(g, 'lift');
+    },
+  },
+  // not a scene: the first fight, on a car's roof in the open, and the next in the tunnel
+  roof: {
+    title: '1  (play) the first lookout, in the open',
+    query: 'new&opening=roof',
+    length: 9,
+    async setup(g) {
+      const o = g.story.opening;
+      await until(() => o.t > 4.6);
+      const v = g.train.vehicles[5];
+      const d = v.model.decks[0];
+      o.put(v, g.player.pos.clone().set(0, d.y + 0.06, d.minZ + 0.9));
+      g.player.yaw = g.cam.yaw = v.yaw;
+    },
+  },
+  bore: {
+    title: '1  (play) a fight in the tunnel',
+    query: 'new&opening=roof',
+    length: 9,
+    async setup(g) {
+      const o = g.story.opening;
+      await until(() => o.t > 4.6);
+      o.warned = o.through = true;
+      const v = g.train.vehicles[5];
+      const d = v.model.decks[0];
+      g.train.jump(o.mouth + 130);
+      o.put(v, g.player.pos.clone().set(0, d.y + 0.06, d.minZ + 0.9));
+      g.player.yaw = g.cam.yaw = v.yaw;
+      await wait(0.8);
+    },
+  },
 };

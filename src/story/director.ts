@@ -44,6 +44,10 @@ export interface Stage {
   mark(name: string, out: Vector3): Vector3 | null;
   /** A point of one of the scene's own places, in the world; null if there is no such place now. */
   place?(space: string, p: P3, out: Vector3): Vector3 | null;
+  /** Has the player moved or looked round since the last frame? (free scenes with shots) */
+  reins?(): boolean;
+  /** They have the lens back. */
+  taken?(): void;
   /** The way the scene faces (radians). */
   yaw(def: SceneDef): number;
   /** Something happens (the scene's events). */
@@ -76,6 +80,8 @@ export class SceneDirector {
   waiting = false;
   /** It has been given. */
   tapped = false;
+  /** A free scene's lens has been taken back by the player. */
+  taken = false;
   last: { id: string; why: Why } | null = null;
   private did = 0;
   private shot = -1;
@@ -97,6 +103,7 @@ export class SceneDirector {
     this.held = 0;
     this.waiting = false;
     this.tapped = false;
+    this.taken = false;
     if (!def.free) this.stage.hold(true);
     return true;
   }
@@ -118,7 +125,7 @@ export class SceneDirector {
       if (!s.free) {
         this.lens.release(why === 'skip' || why === 'yield');
         this.stage.hold(false);
-      }
+      } else if (s.shots.length && !this.taken) this.lens.release(false);
       this.stage.commit(s.id);
     }
   }
@@ -170,7 +177,24 @@ export class SceneDirector {
     this.say(s);
     if (s.tap && !this.tapped && this.t >= s.tap.t) this.waiting = true;
     if (!s.free) this.frame(s, aspect);
+    else if (s.shots.length && !this.taken) {
+      // the player's own hands are on the reins: the first step or look takes the lens back for good
+      if (this.stage.reins?.()) this.take();
+      else this.frame(s, aspect);
+    }
     if (this.t >= s.length && !this.waiting) this.stop('end');
+  }
+
+  /** A free scene has the lens just now (and will give it up at a touch). */
+  get filming(): boolean {
+    const s = this.scene;
+    return !!s?.free && !this.taken && !!s.shots[this.shot] && !s.shots[this.shot]!.own;
+  }
+
+  private take(): void {
+    this.taken = true;
+    this.lens.release(false);
+    this.stage.taken?.();
   }
 
   private say(s: SceneDef): void {
@@ -193,6 +217,11 @@ export class SceneDirector {
     while (i + 1 < s.shots.length && this.t >= s.shots[i + 1]!.t) i++;
     const cut = i !== this.shot;
     const base = s.shots[i]!;
+    if (base.own) {
+      if (cut) this.lens.release(false);
+      this.shot = i;
+      return;
+    }
     const d: Shot = { ...base, ...(aspect < 1 ? base.tall : null), laid: base.laid && { ...base.laid, ...(aspect < 1 ? base.tall?.laid : null) } };
     const end = s.shots[i + 1]?.t ?? s.length;
     const u = Math.min(1, Math.max(0, (this.t - base.t) / Math.max(0.01, end - base.t)));
