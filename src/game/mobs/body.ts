@@ -6,6 +6,8 @@ import { buildCreature, Wyrm, type Creature, type CreatureAct } from '../../char
 import { HumanAnim, type Carry } from '../../chars/humanAnim';
 import { nextFall, type Impact } from '../../chars/impact';
 import { FallGround } from '../../chars/fallGround';
+import { LooseMare, type RunGround } from '../../chars/looseMare';
+import { saddleFall } from '../../chars/saddleFall';
 import { GangPose } from '../../chars/gangPose';
 import { FightPose } from '../../chars/fightPose';
 import { B, buildHumanoid, type Humanoid } from '../../chars/humanoid';
@@ -466,15 +468,17 @@ export class RiderBody implements Body {
   readonly armored: boolean;
   readonly horse: Steed;
   readonly man: HumanBody;
-  /** Roped off: the man is on the ground, the horse is its own. */
+  private loose?: LooseMare;
+  /** Out of the saddle, by rope or shot. */
   private thrown = false;
 
-  constructor(def: EnemyDef, seed: number) {
+  constructor(def: EnemyDef, seed: number, private ground?: RunGround) {
     const coats = ['horse_bay', 'horse_black', 'horse_grey', 'horse_palomino'];
     this.horse = new Steed(STEEDS[coats[seed % coats.length]!]!, seed);
     this.man = new HumanBody({ ...def, scale: 1 }, seed);
     this.man.mounted = true;
-    this.root = this.horse.root;
+    this.root = new THREE.Group();
+    this.root.add(this.horse.root);
     this.horse.seat!.add(this.man.root);
     // sit the hips on the saddle
     this.man.root.position.set(0, -STEED.seatDrop, 0);
@@ -541,15 +545,19 @@ export class RiderBody implements Body {
     this.man.die(0);
   }
 
-  die(from: number): void {
+  die(from: number, weak = false, head = false): void {
     if (this.thrown) return;
-    this.man.die(from);
-    this.horse.die();
+    this.thrown = true;
+    saddleFall(this.man.human, this.man.anim, this.root, this.horse.seat!, from, this.horse.speed);
+    this.man.mounted = false;
+    this.man.die(from, weak, head);
+    this.loose = new LooseMare(this.horse, this.ground);
   }
 
   update(dt: number): void {
     const horse = this.horse;
     const a = this.man.anim;
+    this.loose?.update(dt);
     horse.update(dt);
     const riding = !this.thrown && !horse.dead;
     if (riding && !a.isPlaying('ride')) a.play('ride', { exclusive: false });
@@ -577,8 +585,8 @@ export class RiderBody implements Body {
   }
 }
 
-export function buildBody(def: EnemyDef, seed: number): Body {
-  if (def.brain === 'rider') return new RiderBody(def, seed);
+export function buildBody(def: EnemyDef, seed: number, ground?: RunGround): Body {
+  if (def.brain === 'rider') return new RiderBody(def, seed, ground);
   if (def.rig === 'humanoid') return new HumanBody(def, seed);
   if (def.id === 'boss_silver_queen') return new QueenFoe();
   return new CreatureBody(def, seed);
