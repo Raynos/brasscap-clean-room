@@ -38,7 +38,9 @@ rooms, all the media) is `docs/plans/fable-2026-12-02-brasscap-remaster.md`.
   about a quarter in view
 - §2.4 | a figure whose sun a house has taken lays a long soft shade away from
   the bright sky, one instanced strip on the ground | 6 m, 0.62
-- §4.4 | horseshoe prints along a road, turned to its own way | 0.9 m stride
+- §4.4 | horseshoe prints along a road, turned to its own way: in short runs,
+  half blown away, the toe darkest | 13 cm, gone by 15 m
+- §4.4 | loose dirt lies over the wheel ruts and eats their edges | 2.3 m drifts
 - §2.4 | shadow maps in 16 bits; what moves has a map of its own, and the
   still one is redrawn as the hero walks on | 1536, 22% of the map's half
 - §5.10 | the plain is drawn first with no depth, hazed into the horizon

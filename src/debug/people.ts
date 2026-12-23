@@ -5,7 +5,7 @@
 //   &turn=20                    degrees the person is turned from the camera
 //   &mood=wry &say=1            a feeling; the spoken line, again and again
 //   &level=near|mid|far         hold one level of detail
-//   &walk=1.4 &clip=bow         walking (metres a second), or a clip of today's game
+//   &walk=1.4 &clip=bow         walking (metres a second), or a clip of today's game (&seat=1 in the saddle, &air=1 falling)
 //   &draw=1                     the revolver at the hip; drawn, held and put back, again and again (without it the gun is only worn)
 //   &spot=x,z &from=degrees     stand somewhere else, seen from somewhere else
 //   &fill=0                     without the game's own light on a speaker's face
@@ -84,6 +84,12 @@ export async function people(): Promise<PeoplePage> {
     anim.speed = Number(q.get('walk') ?? 0);
     const clip = q.get('clip');
     if (clip) anim.play(clip);
+    if (id.startsWith('drifter')) anim.loose = 1;
+    if (q.has('seat')) anim.seated = 1;
+    if (q.has('air')) {
+      anim.grounded = false;
+      anim.vy = -11;
+    }
     if (q.has('draw')) {
       const gun = buildWeapon('revolvers');
       castsDynamic(gun.mesh);

@@ -198,6 +198,7 @@ export class Thumbs {
       fight: (g.mobs?.inCombat ?? 0) > 0,
       prompt: this.prompt.classList.contains('on'),
       gap: this.gap,
+      marked: !!g.mobs?.underBlow,
       hurt: st.hp < st.maxHp * 0.75,
       tonics: tonic ? st.inv.count(tonic) : 0,
       hasGun: has('holster'),

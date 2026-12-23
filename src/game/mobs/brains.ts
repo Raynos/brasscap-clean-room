@@ -1206,7 +1206,7 @@ const queenFight: Fight = (m) => {
     if (!m.burrowed) m.burrow(true);
     if (!m.burrowed) return;
     mem.off = 2;
-    mem.upAt = m.time + 7;
+    mem.upAt = m.time + 4;
     mem.side = -mem.side;
   }
   if (mem.off === 2 && m.time >= (mem.upAt ?? 0)) mem.off = 0;

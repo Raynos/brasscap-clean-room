@@ -2,17 +2,20 @@
 // range, so he is never far, and his horse has only so much run in it: on
 // foot, or on a bad day, he is still caught.
 
-/** Round the range: Pa's fence, the Sisters, the dry wash, home (June's race, which is known to be open ground). */
+/** Round the range: Pa's fence, west of the mound under the Sisters, the dry wash, home. Open, level ground all the way (chase.test.ts). */
 export const RUN: readonly (readonly [number, number])[] = [
   [440, 240],
-  [441, 268],
-  [436, 300],
-  [431, 336],
+  [434, 258],
+  [427, 272],
+  [425, 296],
+  [430, 316],
+  [429, 330],
   [416, 326],
-  [403, 306],
-  [404, 282],
-  [413, 262],
-  [426, 246],
+  [406, 308],
+  [408, 284],
+  [414, 264],
+  [423, 254],
+  [430, 244],
 ];
 export const FAST = 9.5;
 /** After this long the horse is done, and this is all it has left. */
@@ -43,4 +46,19 @@ export function runAt(s: number): { x: number; z: number; yaw: number } {
     left -= L;
   }
   return { x: RUN[0]![0], z: RUN[0]![1], yaw: 0 };
+}
+
+export const LEAD = 24;
+/** Where on the run he sets off from: well ahead of wherever the drifter is standing, never under their hand. */
+export function startFor(x: number, z: number): number {
+  let best = 0;
+  let bd = Infinity;
+  for (let s = 0; s < 400; s += 2) {
+    const p = runAt(s);
+    const d = Math.hypot(p.x - x, p.z - z);
+    if (d < bd - 0.01) (bd = d), (best = s);
+  }
+  let s = best + LEAD;
+  while (Math.hypot(runAt(s).x - x, runAt(s).z - z) < LEAD * 0.75 && s < best + 120) s += 2;
+  return s;
 }
