@@ -38,14 +38,15 @@ was no real one.
 
 - The desktop is 64 MB over the plan. Most of it is textures: the signs
   atlas is 29.3 MB, the antialiased picture 42.9 MB, its depth 21.4 MB.
-- The bake takes 599 s on a loaded Mac, 332 s on a quieter one.
+- The bake takes 2 to 10 minutes, by how busy the Mac is.
 - Packed land: opening 1,631,266 bytes, country 4,622,055.
 - Frame time on Main Street: not measured on a quiet machine yet.
 
 ## What is still wrong
 
-- A shard 7 m tall hangs past the south rim at (288, 319, 526). The fix is a
-  few lines in `tools/bake/bake.ts` and waits for the next bake.
+- A flake 7 m tall stands free before the wall past the south rim, at
+  (288, 319, 526): the fine mesh, cut off where the coarse one takes over. The
+  fix is in `tools/bake/bake.ts`, tried in a bake, and waits for the next one.
 - The Cistern's well is open, but its neck (y 333 to 335) is about 2.1 m wide
   and half a metre off its axis.
 - The foot of the Anvil at the Lazy K is still plain where it leans.
