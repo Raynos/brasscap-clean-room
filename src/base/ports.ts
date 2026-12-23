@@ -9,10 +9,10 @@
 import * as THREE from 'three/webgpu';
 import { changedPrefix } from '../render/stream';
 import {
-  Fn, abs, atan, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, clamp, cos, dot, float, floor, fract, instanceIndex, max, min, mix, mrt, normalView, normalize, positionGeometry,
-  positionView, positionViewDirection, positionWorld, pow, reflect, screenSize, select, sin, smoothstep, step, texture, uniform, uv, varying, vec2, vec3, vec4, packNormalToRGB,
+  Fn, If, abs, atan, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, clamp, cos, dot, float, floor, fract, instanceIndex, max, min, mix, mrt, normalView, normalize, positionGeometry,
+  output, positionView, positionViewDirection, positionWorld, pow, reflect, screenSize, select, sin, smoothstep, step, texture, uniform, uv, varying, vec2, vec3, vec4, packNormalToRGB,
 } from 'three/tsl';
-import { air, fall, fogAmount, skyCol } from './air';
+import { N, air, fall, fogAmount, skyCol } from './air';
 import { skyVis } from './light';
 
 /** A uniform that follows the old material's `{ value }` every frame (objects are shared, numbers copied). */
@@ -49,7 +49,30 @@ const vertexGlow: Port = (m) => {
  */
 const facets: Port = (m) => {
   const c = attribute('color', 'vec4');
-  m.outputNode = vec4(c.rgb.mul(abs(c.a)), max(c.a, 0));
+  const dust = attribute('dust', 'vec4');
+  m.outputNode = Fn(() => {
+    const out = vec4(c.rgb.mul(abs(c.a)), max(c.a, 0)).toVar();
+    If(dust.z.greaterThan(0), () => {
+      // Two scales from a single tap of the ground's noise. Both stay
+      // with this puff. Fade to zero inside the six sides of its fan.
+      const p = dust.xy.mul(255).sub(128).div(127).toVar();
+      const n = N(p.mul(0.18).add(vec2(dust.z, dust.z.mul(7)))).level(0).toVar();
+      const patch = n.r.mul(0.62).add(n.g.mul(0.38)).toVar();
+      const edge = fall(0.01, patch.mul(0.4).add(0.34), dot(p, p));
+      const above = smoothstep(0.004, 0.095, dust.w.sub(128 / 255));
+      const a = c.a.mul(edge).mul(above).mul(smoothstep(0.12, 0.64, patch)).toVar();
+      // Sun projected into the plane of the puff: gold on the sunward
+      // side, cooler in its own shade, dim below the mesa.
+      const sun = cameraViewMatrix.mul(vec4(air.sunDir, 0)).xy;
+      const warm = smoothstep(-0.54, 0.55, dot(p, sun).add(n.g.sub(0.5).mul(0.42)));
+      const lit = mix(vec3(0.36, 0.37, 0.5), vec3(1.21, 0.97, 0.7), warm).mul(fxLight);
+      out.assign(vec4(c.rgb.mul(lit).mul(a), a));
+    });
+    return out;
+  })();
+  // Only dust veils the ground's occlusion. Reuse the coverage already
+  // written by the colour pass, leaving blades, shots and marks alone.
+  if (frame.targets) m.mrtNode = mrt({ normal: vec4(0, 0, 0, select(dust.z.greaterThan(0), output.a, float(0))), velocity: vec4(0) });
 };
 
 /** Shock rings: one flat colour. */

@@ -5,6 +5,7 @@ import { input } from '../input';
 import { Physics } from '../physics/physics';
 import { newGfx, type BaseGfx } from '../base/gfx';
 import { SUN_DIR } from '../render/atmosphere';
+import { B } from '../chars/skeleton';
 import { lights } from '../render/lit';
 import { Hud } from '../ui/hud';
 import { LipMark } from '../ui/lip';
@@ -454,6 +455,14 @@ export class Game {
     g.systems.push(g.handcar);
     g.horse = new Horse(g);
     g.systems.push(g.horse);
+    g.vfx.dustFeet = (out) => {
+      const bones = g.player.human.rig.bones;
+      bones[B.footL]!.getWorldPosition(out[0]!);
+      bones[B.footR]!.getWorldPosition(out[1]!);
+      if (!g.horse.present || !g.horse.body.root.visible) return 2;
+      for (let i = 0; i < 4; i++) g.horse.body.hoof(i, out[i + 2]!);
+      return 6;
+    };
     g.dog = new TownDog(g);
     g.systems.push(g.dog);
     g.fightCam = new FightCam(g);
