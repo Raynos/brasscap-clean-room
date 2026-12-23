@@ -229,7 +229,7 @@ export const SPAWN_REGIONS: SpawnRegion[] = [
     // (eight between the two siege camps: mq03 asks for eight, and nobody should wait on a grave)
     // Pen rail and gate, then the well's trough and the hay wagon on the barn side.
     siege('siege_north', 246.05, [[437.7, 228.65], [438.95, 230.32], [432.35, 235.25], [433.95, 234.15]]),
-    siege('siege_south', 251.45, [[434.4, 267.5], [433.95, 264.05], [435.7, 265.65], [432.25, 264.3]]),
+    siege('siege_south', 251.45, [[434.4, 267.5], [433.95, 264.05], [435.7, 265.65], [432.62, 263.91]]),
     pack('range_wyrmlings', 408, 336, [WYL, WYL], { r: 6 }),
     pack('sisters_vultures', 452, 350, [VUL, VUL, VUL], { r: 6 }),
     camp('south_camp', 456, 400, [GUN, CUT, GUN]),
