@@ -30,6 +30,17 @@ export function fitRoom(m: MeshBuilder, stage: number) {
     }
   }
   stairs((y, z) => m.box(0, y - 0.051, z, 1.28, 0.1, run - 0.012, plank));
+  // Tongue-and-groove oak below the glass, with reflected amber at the
+  // lamp end. The oil lamp lights the other side of the narrow aisle too.
+  for (const s of sides) {
+    for (let i = 0; i < 44; i++) {
+      const z = (i - 21.5) * 0.228;
+      const pool = stage ? Math.max(0, 1 - Math.abs(z + 4.48) / 2, stage >= 2 ? 1 - Math.abs(z - 2.06) / 2 : 0) : 0;
+      const gain = (stage ? 1.17 : 0.83) + 0.11 * Math.sin(i * 79.6) + 0.58 * pool;
+      m.box(s * 1.323, 1.573, z, 0.038, 0.72, 0.218, shade(0x805736, gain));
+    }
+    for (const y of [1.242, 1.914]) m.box(s * 1.291, y, 0, 0.057, 0.087, 10.065, 0x5a3b28);
+  }
   furnishings(m, stage);
 }
 
@@ -80,7 +91,8 @@ function workshop(m: MeshBuilder) {
   for (const s of sides) m.box(1.184, 2.605 + 0.48 * s, 3.41, 0.055, 0.064, 2.505, plank);
   for (const z of [2.56, 2.88, 3.21]) {
     m.box(1.131, 2.684, z, 0.057, 0.5, 0.051, 0xbd803e);
-    m.box(1.131, 2.926, z, 0.092, 0.104, z === 3.21 ? 0.302 : 0.224, 0x878891, 0.42);
+    m.box(1.131, 2.926, z, 0.092, 0.104, z === 3.21 ? 0.302 : 0.224, 0xb7aa90, 0.42);
+    m.box(1.093, 2.511, z, 0.046, 0.183, 0.062, 0x80312a);
   }
   for (let i = 0; i < 5; i++) {
     const z = 3.456 + i * 0.213;
@@ -89,6 +101,10 @@ function workshop(m: MeshBuilder) {
   }
   m.push().translate(1.134, 2.9, 3.981).rotate(0.13, 0, 0);
   m.box(0, 0, 0, 0.049, 0.135, 0.831, 0xaaa39b, 0.47);
+  for (let i = 0; i < 9; i++) {
+    m.push().translate(0, -0.074, -0.321 + i * 0.086).rotate(Math.PI / 4, 0, 0);
+    m.box(0, 0, 0, 0.038, 0.054, 0.054, 0xb7aa90, 0.46).pop();
+  }
   m.box(0, 0, -0.42, 0.081, 0.202, 0.122, brass).pop();
   oilLamp(m, 0.846, 2.054, 2.064);
 }
