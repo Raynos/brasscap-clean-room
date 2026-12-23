@@ -200,6 +200,19 @@ export class Terrain {
   private sky: Uint8Array | null = null;
   material!: THREE.ShaderMaterial;
 
+  /** The two fields used for placing props. No terrain meshes or GPU objects cross threads. */
+  fields() {
+    return { manifest: this.manifest, heights: this.heights, sky: this.sky };
+  }
+
+  static fromFields(fields: ReturnType<Terrain['fields']>): Terrain {
+    const t = new Terrain();
+    t.manifest = fields.manifest;
+    t.heights = fields.heights;
+    t.sky = fields.sky;
+    return t;
+  }
+
   /** Paint roads onto the ground (see world/roads.ts). */
   setRoadMask(tex: THREE.Texture): void {
     this.material.uniforms.tRoads!.value = tex;
@@ -208,7 +221,7 @@ export class Terrain {
   /** Only a new game on the train can start before the rest of the rock arrives. */
   finishGround?: () => Promise<void>;
 
-  async load(onProgress?: (f: number) => void, opening = false): Promise<void> {
+  async load(onProgress?: (f: number) => void, opening = false, onFields?: () => void): Promise<void> {
     onProgress?.(0.1);
     const { manifest: m, buffers, chunks, remainder } = await loadGround(undefined, opening);
     this.manifest = m;
@@ -216,6 +229,8 @@ export class Terrain {
     const probeBuf = buffers['probe.bin']!;
     onProgress?.(0.6);
     this.heights = new Float32Array(hBuf);
+    this.sky = new Uint8Array(probeBuf);
+    onFields?.();
     {
       const { nx, nz, cell, x0, z0 } = m.height;
       const line = sunLine(this.heights, nx, nz, cell, SUN_DIR);
@@ -238,7 +253,6 @@ export class Terrain {
 
     // the probes: sky seen, and sunlight bounced three ways (base/light.ts reads them)
     const p = m.probe;
-    this.sky = new Uint8Array(probeBuf);
     const probe = new THREE.Data3DTexture(this.sky, p.nx, p.ny, p.nz);
     probe.format = THREE.RGBAFormat;
     probe.type = THREE.UnsignedByteType;

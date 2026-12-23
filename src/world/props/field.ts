@@ -194,9 +194,7 @@ export class PackField {
   private owing = false;
 
   /** Everything lettered, on one page and in one draw. */
-  readonly prints = new PrintPage();
-
-  constructor(private d: Dresser) {
+  constructor(private d: Dresser, readonly prints = new PrintPage()) {
     this.prints.setDensity(smallBase.per > 500 ? DENSE.desktop : DENSE.phone);
   }
 
