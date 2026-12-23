@@ -34,7 +34,8 @@ export function groundsAt(wp: any, sky: any) {
   const wander = N(wp.xz.div(53).add(0.29)).g.sub(0.5).mul(0.36).add(N(wp.xz.div(11).add(0.61)).r.sub(0.5).mul(0.1)).toVar();
   return {
     stage: oval(wp, 268, 6, 104, 42, wander).toVar(),
-    graves: oval(wp, 148, 228, 50, 46, wander).toVar(),
+    // (the rows go all the way round the butte, and the old dead lie on its west side)
+    graves: max(oval(wp, 148, 228, 50, 46, wander), oval(wp, 92, 236, 80, 76, wander)).toVar(),
     slick: oval(wp, 442, 48, 84, 74, wander).toVar(),
     corral: oval(wp, 428, 250, 74, 52, wander).toVar(),
     sand: oval(wp, 338, 104, 82, 76, wander).mul(fall(290, 300, wp.y)).toVar(),
