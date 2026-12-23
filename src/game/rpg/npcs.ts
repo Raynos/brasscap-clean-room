@@ -14,6 +14,7 @@ import { POIS } from '../../world/pois';
 import { idleOf, NPCS } from '../data/npcs';
 import type { NpcDef } from '../defs';
 import type { Game } from '../game';
+import { besieged } from '../siege-logic';
 import { GONE, npcFlag, npcPlace, npcSpot } from './logic';
 import { NPC_LOOKS } from './looks';
 import { ATTEND, BECKON, ringStations, roundFor, startRound, stepRound, turnStation, type Act, type RoundState, type Station } from './townlife-logic';
@@ -95,7 +96,7 @@ export class NpcActor {
 
   /** Can you talk to them where they are? (Wen in her cage cannot.) */
   get free(): boolean {
-    return this.place !== 'wen_cage' && this.place !== GONE;
+    return this.place !== 'wen_cage' && this.place !== GONE && !this.place.endsWith('_inside');
   }
 
   get built(): boolean {
@@ -340,6 +341,9 @@ function walkOver(a: NpcActor, to: { x: number; z: number }, yaw: () => number, 
 
 /** After a talk: how long somebody the story moves on may stand there still, and how near the drifter must be for it (s, m). */
 const LINGER = 20;
+/** The Lazy K's front step: where Walt and June come out when the siege breaks, and how near it is seen from (m). */
+const DOORSTEP = { x: 447.1, z: 248.75 };
+const DOOR_SEEN = 90;
 const LINGER_NEAR = 15;
 
 export class NpcActors {
@@ -395,8 +399,9 @@ export class NpcActors {
   placeAll(questState: (id: string) => string = this.questState): void {
     this.questState = questState;
     const st = this.game.state;
+    const siege = besieged(st.save.quests.mq03);
     const places = new Map<NpcActor, string>();
-    for (const a of this.list) places.set(a, a.place && this.stays(a) ? a.place : npcPlace(a.def, st.getFlag(npcFlag(a.def.id)), questState));
+    for (const a of this.list) places.set(a, a.place && this.stays(a) ? a.place : npcPlace(a.def, st.getFlag(npcFlag(a.def.id)), questState, siege));
     // places someone left or arrived at get re-seated (the ring at Candlewick changes)
     const dirty = new Set<string>();
     for (const a of this.list) {
@@ -409,7 +414,9 @@ export class NpcActors {
     if (!dirty.size) return;
     for (const a of this.list) {
       const place = places.get(a)!;
+      const shut = a.place.endsWith('_inside') && !place.endsWith('_inside');
       a.place = place;
+      if (shut) a.led = null;
       if (!dirty.has(place)) continue;
       if (place === GONE) {
         // far under the world: out of range of every eye, bark and prompt
@@ -421,7 +428,13 @@ export class NpcActors {
       const spot = npcSpot(a.def, place, findPoi, sharing);
       if (!spot) continue;
       const y = spot.y ?? this.game.terrain.heightAt(spot.x, spot.z) + (spot.deck ? 0.34 : 0);
-      a.moveTo(spot.x, y, spot.z, spot.yaw, this.game);
+      const p = this.game.player.pos;
+      if (shut && Math.hypot(p.x - DOORSTEP.x, p.z - DOORSTEP.z) < DOOR_SEEN) {
+        // out of the door on their own feet, the one after the other, not up from the ground where they will stand
+        const x = DOORSTEP.x - (a.def.id === 'june' ? 1.1 : 0);
+        a.moveTo(x, this.game.terrain.heightAt(x, DOORSTEP.z) + 0.34, DOORSTEP.z, spot.yaw, this.game);
+        a.led = walkOver(a, spot, () => spot.yaw, () => (a.led = null));
+      } else a.moveTo(spot.x, y, spot.z, spot.yaw, this.game);
       // a round at home only (a captive or a guest keeps still), and only along clear lines
       if (place === a.def.poi) {
         this.homes.set(a, { spot, y });
@@ -543,7 +556,12 @@ export class NpcActors {
       const dz = p.z - a.pos.z;
       const dy = p.y - a.pos.y;
       a.dist = Math.abs(dy) > 30 ? Infinity : Math.sqrt(dx * dx + dz * dz);
-      if (a.dist > HIDE_RANGE) {
+      if (a.place === 'kessler_inside' && a.anim?.weapon && a.dist < 55) {
+        a.dist = Infinity; // the siege poses him in the window, without a tag or greeting
+        a.seen(dt, g);
+        continue;
+      }
+      if (a.dist > HIDE_RANGE || a.place.endsWith('_inside')) {
         if (a.human && a.human.root.visible) a.human.root.visible = false;
         if (a.human?.update) a.seen(dt, g);
         if (a.barkLeft > 0) a.tickBark(dt);

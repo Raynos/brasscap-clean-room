@@ -493,6 +493,9 @@ const card = (rank: string, suit: keyof typeof SUITS): Painter => ({
   },
 });
 
+/** What hangs in the place of Dandy Jim's poster until there is a murder to want him for (extras/index.ts). */
+export const FARO_BILL = bill([['Faro', 0.2, 'tuscan', true], ['Nightly', 0.1, 'slab'], ['—', 0.04, 'slab'], ["On Mags's porch", 0.065, 'gothic'], ['J. Pettibone', 0.085, 'slab'], ['deals', 0.06, 'gothic'], ['All wagers', 0.08, 'tuscan']], 0.76, 0.43, '#e2d3ab');
+
 export const PRINTS: Record<string, Painter> = {
   // the board outside the sheriff's: the bounties of data/quests.ts, by name and price
   'wanted-malone': wanted(13, 'Mule-Kick Malone', 'Enquire', 'Powder Boss', { hat: 'wide', hair: 'short', beard: 'full', collar: 'open' }, '#dec698', false),
