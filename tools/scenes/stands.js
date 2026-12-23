@@ -28,7 +28,6 @@ const fight = (g, id, step) => {
 // take the real kill, so both the quest and the dead body's clock are running.
 const trestle = async (g, kill) => {
   const q = g.queen, tr = g.train, car = tr.vehicles[4];
-  if (!kill && q.mob) q.dismiss();
   if (kill) g.state.setFlag('script:scene:rises', 1);
   q.survey();
   const near = tr.path.nearestXZ(232, 317).s;
@@ -37,7 +36,9 @@ const trestle = async (g, kill) => {
   q.along = car.off;
   tr.jump(mid + car.off);
   g.story.opening.put(car, g.player.pos.clone().set(0, car.model.decks[0].y + 0.06, 0));
-  quest(g, 'mq13', 4);
+  // Taking the free lens starts the fight immediately. Match the level
+  // of a drifter who made it this far, with the fresh save's equipment.
+  fight(g, 'mq13', 4);
   if (kill) {
     await until(() => q.atStand && !q.mob.burrowed && q.mob.body.p.raised > 0.95);
     g.mobs.damage(q.mob, q.mob.maxHp * 4, { dir: g.player.pos.clone().set(1, 0, 0), kind: 'bullet' });
@@ -47,7 +48,6 @@ const trestle = async (g, kill) => {
 
 const STANDS = {
   rises: {
-    again: true,
     car: true,
     frames: [1.93, 2.65, 3.32, 3.59, 4.08, 4.73, 5.72],
     title: '13  She rises (quest 13, free)', query: 'new&opening=none&peace', settle: 0.5,
