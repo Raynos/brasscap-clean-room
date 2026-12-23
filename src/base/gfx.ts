@@ -24,6 +24,7 @@ import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import { SUN_DIR, atmo } from '../render/atmosphere';
 import { litBase } from '../render/lit';
 import { Blocks } from '../world/blocks';
+import { lean } from '../render/lean';
 import { boundMovers, footprints } from '../render/movers';
 import { smallBase } from '../world/small';
 import { terrainBase } from '../world/terrain';
@@ -99,6 +100,8 @@ const _footM = new THREE.Matrix4();
 const _footP = new THREE.Vector3();
 
 /** The game's renderer and frame (`game.gfx`), made by `newGfx`. */
+const nearer = (a: number[], b: number[]): number => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
+
 export class BaseGfx {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(60, 1, 0.12, 1600);
@@ -357,18 +360,26 @@ export class BaseGfx {
     mesh.name = 'feet';
     return mesh;
   })();
+  private readonly footRows: number[][] = [];
   private placeFeet(): void {
     const cam = this.camera.position;
-    const near: number[][] = [];
+    // (rows kept from frame to frame)
+    const near = this.footRows;
+    let rows = 0;
     const k = this.feet.geometry.attributes.k;
     for (let i = 0; i < footprints.length; i += 4) {
       const d = Math.hypot(footprints[i] - cam.x, footprints[i + 1] - cam.y, footprints[i + 2] - cam.z);
-      if (d < 45) near.push([d, footprints[i], footprints[i + 1], footprints[i + 2], footprints[i + 3]]);
+      if (d > 45) continue;
+      const r = (near[rows++] ??= [0.5, 0.5, 0.5, 0.5, 0.5]);
+      r[0] = d;
+      for (let j = 0; j < 4; j++) r[j + 1] = footprints[i + j];
     }
-    near.sort((a, b) => a[0] - b[0]);
+    for (let i = rows; i < near.length; i++) near[i][0] = Infinity;
+    near.sort(nearer);
     let n = 0;
-    for (const [d, x, y, z, half] of near) {
-      if (n === 16) break;
+    for (let i = 0; i < rows && n < 16; i++) {
+      const row = near[i];
+      const d = row[0], x = row[1], y = row[2], z = row[3], half = row[4];
       const floor = this.floorOf ? this.floorOf(_footP.set(x, y + 0.6, z)) : null;
       const fy = floor ?? y;
       const up = y - fy; // how far the lowest bone is off the floor: a jump, a fall
@@ -519,6 +530,7 @@ let ready: THREE.WebGPURenderer | null = null;
 export async function installBase(canvas: HTMLCanvasElement): Promise<void> {
   const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, forceWebGL: q.has('gl'), powerPreference: 'high-performance' });
   await renderer.init();
+  if (q.get('lean') !== '0') lean(renderer);
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.shadowMap.enabled = true;
   installPorts(renderer);

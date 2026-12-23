@@ -148,10 +148,49 @@ const lensMask = () => {
 const handSun = uniform(1).onRenderUpdate(() => hand.sun.value);
 const handKey = uniform(hand.key.value);
 
+/**
+ * Bodies share their nodes. Three knows a program by the nodes it was made of, so with nodes of its
+ * own every newcomer in the street had the same shader written out for them again: some 10 ms each
+ * on a desktop, a dropped frame each, and 1.6 MB thrown away. Here people have one set between them
+ * and beasts another; each still has its own handles (`uniforms`), read as it is drawn.
+ */
+const bodies = new Map<string, Pick<THREE.MeshStandardNodeMaterial, 'colorNode' | 'roughnessNode' | 'metalnessNode' | 'emissiveNode'>>();
+/** A handle of whichever body is being drawn. */
+const ofBody = (name: string, start: any): any => uniform(start).onObjectUpdate((f: any) => f.object?.material?.uniforms?.[name]?.value);
+const bodyOpacity = ofBody('uOpacity', 1);
+
 /** A lit, faceted surface (see LitOpts in render/lit.ts). */
 export function litNode(opts: any = {}): THREE.Material {
   const m = new THREE.MeshStandardNodeMaterial();
   m.flatShading = !opts.smooth;
+  const body = opts.rim && !opts.map && !opts.grain && !opts.hand && !opts.wind && !opts.transparent ? `${!!opts.smooth} ${!!opts.wrap}` : null;
+  if (body !== null) {
+    const h = {
+      uTint: { value: new THREE.Color(opts.color ?? 0xffffff) },
+      uGloss: { value: opts.gloss ?? 0 },
+      uEmissive: { value: new THREE.Color(opts.emissive ?? 0x000000).multiplyScalar(opts.emissiveStrength ?? 1) },
+      uFlashCol: { value: new THREE.Color(3, 1.9, 1.1) },
+      uFlash: { value: 0 },
+      uOpacity: { value: 1, node: bodyOpacity },
+      uWrap: { value: opts.wrap ?? 0 },
+      uRim: { value: opts.rim },
+      uWind: { value: 0 },
+    };
+    let nodes = bodies.get(body);
+    if (!nodes) {
+      const u: any = {};
+      for (const [k, v] of Object.entries(h)) u[k] = ofBody(k, v.value instanceof THREE.Color ? v.value.clone() : v.value);
+      const first = new THREE.MeshStandardNodeMaterial();
+      litNodes(first, opts, u);
+      const { colorNode, roughnessNode, metalnessNode, emissiveNode } = first;
+      bodies.set(body, (nodes = { colorNode, roughnessNode, metalnessNode, emissiveNode }));
+    }
+    Object.assign(m, nodes);
+    m.side = opts.side ?? THREE.FrontSide;
+    m.depthWrite = opts.depthWrite ?? true;
+    m.uniforms = h;
+    return m;
+  }
   const u = {
     uTint: uniform(new THREE.Color(opts.color ?? 0xffffff)),
     uGloss: uniform(opts.gloss ?? 0),
@@ -163,6 +202,17 @@ export function litNode(opts: any = {}): THREE.Material {
     uRim: uniform(opts.rim ?? 0),
     uWind: uniform(opts.wind ?? 0),
   };
+  litNodes(m, opts, u);
+  m.side = opts.side ?? THREE.FrontSide;
+  m.transparent = opts.transparent ?? false;
+  if (m.transparent) m.opacityNode = u.uOpacity;
+  m.depthWrite = opts.depthWrite ?? true;
+  m.uniforms = u; // the handles the game pokes (tint, flash, opacity)
+  return m;
+}
+
+/** The nodes of a lit surface, reading `u`, put on `m`. */
+function litNodes(m: any, opts: any, u: any): void {
   const vc = vertexColor();
   let alb: any = vc.rgb.mul(u.uTint);
   if (opts.map) alb = alb.mul(pow(texture(opts.map, uv()).rgb, vec3(2.2)));
@@ -231,12 +281,6 @@ export function litNode(opts: any = {}): THREE.Material {
   const edge = pow(float(1).sub(max(dot(normalView, positionViewDirection), 0)), 2.6);
   m.emissiveNode = mix(glow, u.uFlashCol.mul(edge.mul(0.9).add(0.015)), u.uFlash);
   if (opts.wind) m.positionNode = windPos(u.uWind);
-  m.side = opts.side ?? THREE.FrontSide;
-  m.transparent = opts.transparent ?? false;
-  if (m.transparent) m.opacityNode = u.uOpacity;
-  m.depthWrite = opts.depthWrite ?? true;
-  m.uniforms = u; // the handles the game pokes (tint, flash, opacity)
-  return m;
 }
 
 /** The ground: strata on the faces, sand on the flats, roads, the mines' rock and silver, the river bed. */
