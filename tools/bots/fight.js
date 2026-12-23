@@ -4,13 +4,15 @@
 // of a second and a quarter of a second to react. It reads the game to aim and
 // to see a blow coming, as a player reads the screen; it never writes to it
 // (but see `undying`). It does not check for a wall between it and its mark.
+// { person: 1 } gives it a person's hands: it aims at where its mark was 0.35 to 0.5 s ago, two shots in five
+// go wide, it reads a blow as late, one dodge in four fails, its finger is slower, and every ten seconds it looks away.
 // Paste into the page, then:
 //   __fight.begin('boss_deacon', { arms: 'mix', dodge: 0.75, leash: [x, z, r] })
 //   __fight.tick()     // once a frame
 //   __fight.report()   // how long, how much of it she could not be hit, every warning's length
 (() => {
   const { game: g, bus, THREE } = window.__bc;
-  const Q = { t0: g.time, met: -1, won: -1, died: -1, taken: 0, hits: 0, rolls: 0, shots: 0, swings: 0, tonics: 0, drunk: 0, hid: 0, up: 0, gap: 0, gapMax: 0, tells: {}, log: [], falls: 0, deaths: 0, off: 0, where: '' };
+  const Q = { t0: g.time, met: -1, won: -1, died: -1, taken: 0, hits: 0, rolls: 0, shots: 0, landed: 0, swings: 0, tonics: 0, drunk: 0, hid: 0, up: 0, gap: 0, gapMax: 0, tells: {}, log: [], falls: 0, deaths: 0, off: 0, where: '' };
   let BOSS = '';
   let o = {};
   let n = 0;
@@ -90,15 +92,21 @@
   bus.on('sfx', (e) => {
     if (e.name === 'drink') Q.drunk++;
   });
+  bus.on('enemy:damaged', (e) => {
+    if (e.defId === BOSS) Q.landed++;
+  });
   bus.on('enemy:killed', (e) => {
     if (e.defId === BOSS && Q.won < 0) Q.won = g.time;
   });
 
   const c = new THREE.Vector3();
+  const hand = { foe: null, trail: [], from: 0, slow: 0.42, wide: 0, away: false, next: 0 };
   let side = 1;
   let warnT = 0;
+  let react = 0.25;
   let rolled = 0;
   let healAt = 0;
+  let baitT = 0;
   const seen = new Map();
 
   const tick = () => {
@@ -158,6 +166,21 @@
     }
     if (foe) {
       foe.center(c);
+      if (o.person) {
+        // where they were when the eye last caught up, a wide one now and then, and a look about every ten seconds
+        const h = hand;
+        if (h.foe !== foe) Object.assign(h, { foe, trail: [], from: g.time });
+        h.trail.push([g.time, c.x, c.y, c.z]);
+        while (h.trail.length > 1 && h.trail[1][0] <= g.time - h.slow) h.trail.shift();
+        [, c.x, c.y, c.z] = h.trail[0];
+        const away = g.time % 10 < 0.9;
+        const d = Math.max(1, Math.hypot(c.x - pl.pos.x, c.z - pl.pos.z));
+        const off = (h.wide ? (h.wide * ((foe.radius ?? 0.5) + 0.8)) / d : 0) + (away ? 1.2 : 0);
+        const s = Math.sin(off), k = Math.cos(off), rx = c.x - pl.pos.x, rz = c.z - pl.pos.z;
+        c.x = pl.pos.x + rx * k + rz * s;
+        c.z = pl.pos.z + rz * k - rx * s;
+        h.away = away || g.time < h.from + h.slow;
+      }
       const e = g.gfx.camera.position;
       look(Math.atan2(c.x - e.x, c.z - e.z), Math.atan2(c.y - e.y, Math.hypot(c.x - e.x, c.z - e.z)));
     }
@@ -188,9 +211,10 @@
       if (t < 0.6 && (far || d < Math.max((m.def.range || 2) + 2.5, 4))) soon = Math.min(soon, t);
     }
     warnT = soon < 9 ? warnT + 0.1 : 0;
-    if (soon < 9 && warnT > 0.25 && g.time > rolled + 0.7 && (soon < 0.45 || g.mobs.underBlow)) {
+    if (!warnT) react = o.person ? 0.35 + Math.random() * 0.15 : 0.25;
+    if (soon < 9 && warnT > react && g.time > rolled + 0.7 && (soon < 0.45 || g.mobs.underBlow)) {
       rolled = g.time;
-      if (Math.random() < (o.dodge ?? 0.75)) {
+      if (Math.random() < (o.person ? 0.75 : (o.dodge ?? 0.75))) {
         if (rd) {
           // along the roofs, toward whichever end of the car is farther
           g.train.toLocal(rd, pl.pos, c);
@@ -205,6 +229,19 @@
       }
     }
     if (pl.mode === 'roll') return;
+    // Crowe behind his plate: what the line on the glass says to do (for a person, once it has been read)
+    if (boss && boss.mem.vent > 0 && !(boss.openT > 0)) {
+      baitT += 0.1;
+      const posts = g.systems.find((s) => s.posts && s.stumps)?.posts.filter((p) => !p.down) ?? [];
+      const p = posts.sort((a, b) => Math.hypot(a.x - pl.pos.x, a.z - pl.pos.z) - Math.hypot(b.x - pl.pos.x, b.z - pl.pos.z))[0];
+      if (p && baitT > (o.person ? 2.5 : 0.5)) {
+        const dx = p.x - boss.wpos.x, dz = p.z - boss.wpos.z, d = Math.hypot(dx, dz) || 1;
+        const tx = p.x + (dx / d) * 2 - pl.pos.x, tz = p.z + (dz / d) * 2 - pl.pos.z, k = Math.hypot(tx, tz);
+        if (k > 0.5) go(tx / k, tz / k);
+        else move(0, 0);
+        return;
+      }
+    } else baitT = 0;
     if (hp < g.state.maxHp * (o.drink ?? 0.5) && g.time > healAt) {
       healAt = g.time + 1.5;
       if (tap('heal')) Q.tonics++;
@@ -238,9 +275,15 @@
     // (a press while she is loading fires what is home and drops the rest: with a finger tapping all the time she had
     // one round in the gun from the first empty to the last)
     if (wantGun && g.combat.loading) return;
+    if (o.person) {
+      if (hand.away) return;
+      if (wantGun && n % 24) return;
+    }
     if (wantGun ? n % 12 === 0 : d < 3.2 + (foe.radius ?? 0)) {
       if (tap('attack')) {
         if (wantGun) Q.shots++;
+        // (the next one: on the body three times in five)
+        if (o.person) Object.assign(hand, { wide: Math.random() < 0.4 ? (Math.random() < 0.5 ? -1 : 1) : 0, slow: 0.35 + Math.random() * 0.15 });
         else Q.swings++;
       }
     }
@@ -265,6 +308,8 @@
       drunk: Q.drunk, tonics: Q.tonics,
       rolls: Q.rolls,
       shots: Q.shots,
+      landed: Q.landed,
+      person: !!o.person,
       swings: Q.swings,
       offTrain: +(Q.falls / 10).toFixed(1),
       d: b ? Math.round(b.wpos.distanceTo(g.player.pos)) : -1,
