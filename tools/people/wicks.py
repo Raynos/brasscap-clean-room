@@ -9,7 +9,7 @@ from body import SX
 from jim import wing_collar
 from kit import grid, tube
 from mesh import normals
-from town import cover_of, neck_cloth, outward, shirt, trunk_bones
+from town import clear_of, cover_of, dickey, neck_cloth, outward, settled, shirt, trunk_bones
 from wear import Drum, bone, kerchief_bones, made, sheet, turned
 
 HIPS, CHEST = 0, 2
@@ -29,8 +29,8 @@ def garters(t, colour, level, y=1.300):
     return out
 
 
-def bow_tie(t, colour, level):
-    """a narrow black ribbon round the collar, and a small bow"""
+def bow_tie(t, colour, level, front):
+    """a narrow black ribbon round the collar, and a small bow that lies on the shirt's front"""
     nk = t.neck_drum
     n = (30, 18, 10)[level]
     a = np.linspace(0, 2 * np.pi, n + 1)
@@ -38,7 +38,9 @@ def bow_tie(t, colour, level):
     y = lambda v: 1.545 - .012 * (.5 + .5 * np.cos(a)) + v * .007
     rows = [nk.c * [1, 0, 1] + np.stack([np.sin(a) * r, h, np.cos(a) * r], 1) for r, h in ((hug(a) + o, y(v)) for v, o in ((1, .006), (0, .008), (-1, .006)))]
     out = [outward(sheet(rows, colour, 'wool', .7, t, loop=True, both=True, W=kerchief_bones(np.array(rows).reshape(-1, 3))))]
-    r = float(hug(np.zeros(1))[0]) + .013
+    clear_of(out[0], [front], .004)
+    mid = (np.abs(front.P[:, 0]) < .03) & (np.abs(front.P[:, 1] - 1.533) < .02)
+    r = max(float(hug(np.zeros(1))[0]) + .013, (front.P[mid][:, 2].max() - nk.c[2] if mid.any() else 0) + .007)
     c = nk.c * [1, 0, 1] + np.array([0, 1.533, r])
     for s in (1, -1):
         m = (6, 4, 2)[level]
@@ -54,20 +56,6 @@ def bow_tie(t, colour, level):
         T, N = T[:, ::-1], -N
     out.append(made(P, T, N, U * .02, colour, 'wool', .7, bone((CHEST, 1))))
     return out
-
-
-def bib(t, top, colour, level):
-    """the shirt's front between the collar's foot and the buttons: it closes the throat"""
-    nk, d = t.neck_drum, cover_of(top + [t.neck], low=1.38, high=1.56).ease(2)
-    n, k = ((26, 6), (14, 4), (6, 2))[level]
-    a = np.linspace(-1.75, 1.75, n + 1)
-    foot = np.max([nk.rad(a, h + 0 * a) for h in (1.515, 1.53, 1.545, 1.56)], 0) + .003
-    rows = []
-    for v in np.linspace(0, 1, k + 1):
-        y = 1.540 - .095 * v
-        r = np.maximum(foot, d.rad(a, y + 0 * a) + .004)
-        rows.append(d.c * [1, 0, 1] + np.stack([np.sin(a) * r, 0 * a + y, np.cos(a) * r], 1))
-    return outward(sheet(rows, colour, 'linen', .86, t, both=True, W=kerchief_bones(np.array(rows).reshape(-1, 3))))
 
 
 def lift_key(c, colour, level):
@@ -89,8 +77,9 @@ def lift_key(c, colour, level):
 def dressed(t, c, level):
     top = shirt(t, c['shirt'], c['brass'], level, open_to=1.49, low=1.0, band=False, full=-.003, buttons=False)
     vest = wear.waistcoat(t, c['vest'], star=False, brass=c['brass'])
-    for p in vest[:3]:   # (clear of the shirt, or it frays along its edge)
-        p.P = p.P + p.N * .003
+    for p in vest[:3]:   # (clear of the shirt wherever that is, or it frays along its edge)
+        settled(clear_of(p, top[:5], .005))
+        p.fine = True
     legs = wear.trousers(t, c['trousers'], into=.120, top=1.05, room=.002)
     return top, vest, legs, wear.boots(t, c['boots'], top=.19, blunt=.5)
 
@@ -98,10 +87,10 @@ def dressed(t, c, level):
 def wicks(t, c, level):
     top, vest, legs, boots = dressed(t, c, level)
     collar = wing_collar(t, c['shirt'], level)
-    tie = bow_tie(t, c['tie'], level)
     hips = cover_of(vest[:1] + legs, low=.8, high=1.2)
     key = lift_key(hips.at(.62, .962, .014), c['brass'], level)
-    front = bib(t, top, c['shirt'], level)
+    front = dickey(t, top, c['shirt'], level, high=1.574, gap=.011)
+    tie = bow_tie(t, c['tie'], level, front)
     for p in [collar, front] + tie + key:
         p.fine = True
     return top + vest + legs + boots + [front, collar] + tie + garters(t, c['tie'], level) + key
@@ -110,8 +99,9 @@ def wicks(t, c, level):
 def stranger(t, c, level):
     """nobody anybody asked: a town man in his second-best waistcoat, a neck cloth pulled loose"""
     top, vest, legs, boots = dressed(t, c, level)
-    scarf = neck_cloth(t, cover_of(top[4:5] + vest[:1] + [t.neck]), c['scarf'], level, long_=.11, knot=(.004, 1.492), room=.018)
+    front = dickey(t, top, c['shirt'], level, high=1.530, gap=.005)   # (he wears it shut under the cloth)
+    scarf = neck_cloth(t, cover_of(top[4:5] + vest[:1] + [front, t.neck]), c['scarf'], level, long_=.11, knot=(.004, 1.512), room=.024, out=.052)
     leaf = wear.collar(t, scarf[:1], c['shirt'])
-    for p in scarf + leaf:
+    for p in scarf + leaf + [front]:
         p.fine = True
-    return top + vest + legs + boots + scarf + leaf
+    return top + vest + legs + boots + [front] + scarf + leaf
