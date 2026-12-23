@@ -160,9 +160,11 @@ function hangLadder(d: Dresser, l: Ladder, above = 1): void {
 
 /**
  * A timber deck: planks along x on joists run out from the cliff, with a
- * hatch if one is given. `rails`: which edges get a rail ('s', 'e', 'w').
+ * hatch if one is given. `rails`: which edges get a rail ('s', 'e', 'w');
+ * `gate`: from which x to which the south one stands open.
  */
-function deck(d: Dresser, x0: number, x1: number, z0: number, z1: number, y: number, hatch: { x: number; z: number } | null, rails = 'sew', seed = 0): void {
+function deck(d: Dresser, x0: number, x1: number, z0: number, z1: number, y: number, hatch: { x: number; z: number } | null, rails = 'sew', seed = 0, gate?: readonly [number, number]): void {
+  const south = !rails.includes('s') ? [] : gate ? [[x0, gate[0]], [gate[1], x1]] as const : [[x0, x1]] as const;
   const HS = 0.56; // half the hatch
   const cx = (x0 + x1) / 2;
   const cz = (z0 + z1) / 2;
@@ -173,7 +175,7 @@ function deck(d: Dresser, x0: number, x1: number, z0: number, z1: number, y: num
     (m) => {
       const [hx, hz] = [(x1 - x0) / 2, (z1 - z0) / 2];
       hungDeck(m, -hx, hx, -hz, hz, hatch && { x: hatch.x - cx, z: hatch.z - cz, half: HS }, seed, (dist, fn) => d.far(dist, fn));
-      if (rails.includes('s')) ropeRail(m, 0.08 - hx, hz - 0.08, hx - 0.08, hz - 0.08, seed + 1);
+      for (const [a, b] of south) ropeRail(m, a + 0.08 - cx, hz - 0.08, b - 0.08 - cx, hz - 0.08, seed + 1);
       if (rails.includes('w')) ropeRail(m, 0.08 - hx, 3.2 - hz, 0.08 - hx, hz - 0.08, seed + 2);
       if (rails.includes('e')) ropeRail(m, hx - 0.08, 3.2 - hz, hx - 0.08, hz - 0.08, seed + 3);
     },
@@ -187,7 +189,7 @@ function deck(d: Dresser, x0: number, x1: number, z0: number, z1: number, y: num
     d.solid(cx, cz, 0, y, hatch.x - cx, -T, (z0 + hatch.z - HS) / 2 - cz, HS, T, (hatch.z - HS - z0) / 2);
     d.solid(cx, cz, 0, y, hatch.x - cx, -T, (hatch.z + HS + z1) / 2 - cz, HS, T, (z1 - hatch.z - HS) / 2);
   } else d.solid(cx, cz, 0, y, 0, -T, 0, (x1 - x0) / 2, T, (z1 - z0) / 2);
-  if (rails.includes('s')) d.rails(cx, cz, 0, y, 0, 0.55, z1 - 0.08 - cz, (x1 - x0) / 2, 0.55, 0.07, [1.0], 0.045);
+  for (const [a, b] of south) d.rails(cx, cz, 0, y, (a + b) / 2 - cx, 0.55, z1 - 0.08 - cz, (b - a) / 2, 0.55, 0.07, [1.0], 0.045);
   if (rails.includes('w')) d.rails(cx, cz, 0, y, x0 + 0.08 - cx, 0.55, (z0 + 3.2 + z1) / 2 - cz, 0.07, 0.55, (z1 - z0 - 3.2) / 2, [1.0], 0.045);
   if (rails.includes('e')) d.rails(cx, cz, 0, y, x1 - 0.08 - cx, 0.55, (z0 + 3.2 + z1) / 2 - cz, 0.07, 0.55, (z1 - z0 - 3.2) / 2, [1.0], 0.045);
 }
@@ -564,7 +566,9 @@ function buildWalk(d: Dresser): void {
     const last = i === ys.length - 1;
     const hx = last ? null : { x: hatchX(i), z: HATCH_Z };
     // the head deck only begins at the lip; the rest go back into the rock
-    deck(d, W.x0, W.x1, i === 0 ? 279.6 : W.z0, W.z1, y + (i === 0 ? 0.05 : 0), hx, 'sew', i * 7 + 1);
+    deck(d, W.x0, W.x1, i === 0 ? 279.6 : W.z0, W.z1, y + (i === 0 ? 0.05 : 0), hx, 'sew', i * 7 + 1,
+      // (the last one opens onto the pier of the powder hoist)
+      last ? [H.hoist.x - 1.75, H.hoist.x + 1.75] : undefined);
     // every deck: a lamp on a post at the end the ladder comes down to
     const lx = i === 0 ? 100 : hatchX(i - 1) + (i % 2 ? -1.5 : 1.5);
     d.place(lx, 287.9, 0, (m) => {
