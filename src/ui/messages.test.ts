@@ -145,6 +145,14 @@ describe('one queue for what the HUD says', () => {
     expect(m.banners).toBe(1);
   });
 
+  it('shows the final level when Ada pays for two levels at once', () => {
+    const m = new Messages();
+    m.banner({ title: 'Level 3', level: true, now: true });
+    m.banner({ title: 'Level 4', level: true, now: true });
+    m.banner({ title: 'A Dollar a Day', sub: 'Quest complete' });
+    expect(run(m, 10)).toEqual(['b:A Dollar a Day / Quest complete · Level 4']);
+  });
+
   it('takes a banner down at once when a talk opens, holds the rest until it closes, and drops place cards', () => {
     const m = new Messages();
     m.banner({ title: 'A Dollar a Day', sub: 'Main quest accepted' });
@@ -172,6 +180,16 @@ describe('one queue for what the HUD says', () => {
     expect(m.ended).toBe('cut');
     m.banner({ title: 'Coyote Flats', soft: true });
     expect(run(m, 6, { talk: false, fight: true })).toEqual([]);
+  });
+
+  it('clears an active discovery and holds the next one until the fight ends', () => {
+    const m = new Messages();
+    m.toast({text:'Discovered: The Halt',kind:'info'});
+    m.tick(.05, calm);
+    expect(m.now?.kind).toBe('toast');
+    m.toast({text:'Discovered: The Draw',kind:'info'});
+    expect(run(m, 6, {...calm, fight:true})).toEqual([]);
+    expect(run(m, 4)).toEqual(['t:Discovered: The Draw']);
   });
 
   it('lets a hint speak only into quiet, and gives way to what waits', () => {

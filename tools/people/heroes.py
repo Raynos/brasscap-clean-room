@@ -424,6 +424,11 @@ def survey_layers(t, c, level, boot_top=.46):
     parts = legs + waist + compass(d, c, level)
     shirt = town.shirt(t, c['shirt'], c['brass'], level, open_to=1.457, low=1.027, wide=.018, band=False)[4:]
     over = jacket(t, c, level, [.40, .22, .285, .48], 'wool')
+    # Keep the shoulder cuts below the rolled scarf, even as the head turns.
+    for pieces, i in ((over, 4), (over, 0), (over, 2), (shirt, 0)):
+        p = pieces[i]
+        x, y, _ = p.P.T
+        pieces[i] = clip(p, 1.487 + .048*step(.114, .178, abs(x)) - y)
     # The return of the blanket wraps the back of the upper arm. Cut it
     # from the moving sleeve so that a bent elbow lifts the red cloth too.
     sleeve = over[0]
@@ -445,9 +450,10 @@ def survey_layers(t, c, level, boot_top=.46):
     # A folded neckerchief fills the open collar above the blanket.
     a = np.linspace(0, 2*np.pi, (37, 23, 13)[level])
     rows = []
-    for y, r in ((1.478, .099), (1.513, .112), (1.536, .103), (1.55, .095), (1.548, .066)):
-        rows.append(np.stack([r*np.sin(a), y-.018*np.cos(a)+.003*np.sin(a*3), r*np.cos(a)-.008], 1))
-    tie = sheet(rows, c['tie'], 'linen', .8, t, loop=True, W=wear.kerchief_bones(np.vstack(rows)))
+    for y, r in ((1.468, .106), (1.509, .115), (1.53, .107), (1.535, .102),
+                 (1.547, .108), (1.564, .099), (1.568, .084), (1.563, .048)):
+        rows.append(np.stack([r*np.sin(a), y-.012*np.cos(a)+.004*np.sin(a*3), r*np.cos(a)-.008], 1))
+    tie = sheet(rows, c['tie']*1.55, 'linen', .8, t, loop=True, W=wear.kerchief_bones(np.vstack(rows)))
     tie.fine = True
     if level < 2:
         for side, cuff in ((1, over[1]), (-1, over[3])):
@@ -455,7 +461,9 @@ def survey_layers(t, c, level, boot_top=.46):
             for y in (.971, .993, 1.015):
                 p, w = limb.at(np.array([.93]), np.array([y]), .002)
                 over.append(button(p[0], .008, c['brass'], t, out=[side, 0, .5], W=w[0]))
-    shirt += sleeves(t, c['shirt'])
+    for sleeve in sleeves(t, c['shirt']):
+        x, y, _ = sleeve.P.T
+        shirt.append(clip(sleeve, 1.462 + .032*step(.115, .174, abs(x)) - y))
     ease_shoulders(shirt + over)
     under = parts + shirt + [shirt_band(t, c['shirt'], level), tie]
     return under, over + [fold, blanket(t, shirt[:1] + over, c, level)] + map_case(c, level), boots

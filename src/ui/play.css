@@ -67,6 +67,11 @@
   color: #fff2d2;
 }
 #ui.ph:not(.desktop) .tracker.rpg { min-height: 48px; }
+#ui:is(.ph,.desktop) .tracker.rpg[style*="--turn"] .q:first-child[data-q="mq01"]::before {
+  width: 15px; height: 17px; left: 4px; top: 6px;
+  clip-path: polygon(50% 0, 100% 100%, 50% 74%, 0 100%);
+  transform: rotate(var(--turn));
+}
 #ui.ph:not(.desktop) > .plate::after {
   content: '';
   position: absolute;
@@ -94,6 +99,7 @@
   color: #fff1d0;
 }
 #ui.desktop .prompt { min-height: 48px; }
+#ui.desktop .prompt.ride-quiet { visibility: hidden; pointer-events: none; }
 #ui .target .nm, #ui .bossbar .nm { background: #1d100dea; font-family: Georgia, serif; }
 #ui.ph.portrait .target.on { width: 75vw; }
 #ui.ph.portrait .bossbar.on { top: calc(124px + var(--st)); }
@@ -110,6 +116,12 @@
   text-align: center;
 }
 #ui :is(.rider-fx, .foe-fx):empty { display: none; }
+/* Give a short opening like Staggered the name's space above the same
+   health bar. A boss without a target frame keeps its own status line. */
+#ui .target .state:empty,
+#ui .target .nm:first-child:has(+ .state:not(:empty)),
+#ui .target.on ~ .foe-fx { display: none; }
+#ui .target .nm.state { color: #ffbd98; }
 #ui .foe-fx { color: #ffbd98; left: 50%; transform: translateX(-50%); }
 #ui.desktop .rider-fx {
   bottom: calc(142px * var(--k));
@@ -191,7 +203,8 @@
 }
 @keyframes still-message { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
 #ui .gun-guide { display: none; }
-#ui.ph.fp:not(.desktop,.fallen) .gun-guide:not([hidden]) {
+#ui.ph.fp:not(.desktop,.fallen) .gun-guide:not([hidden]),
+#ui:not(.fallen,.bn) .gun-guide.opening-guide:not([hidden]) {
   position: absolute;
   display: flex;
   align-items: center;
@@ -210,6 +223,7 @@
   clip-path: polygon(50% 0, 100% 100%, 50% 74%, 0 100%);
 }
 #ui .gun-guide.left { left: calc(6px + var(--sl)); }
+#ui .gun-guide.opening-guide i { width: 24px; height: 26px; }
 #ui .gun-guide.right { right: calc(6px + var(--sr)); flex-direction: row-reverse; }
 #ui.ph.fp .gun-guide.ahead { right: calc(12px + var(--sr)); top: calc(62px + var(--st)) !important; }
 

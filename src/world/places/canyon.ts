@@ -10,6 +10,7 @@ import { GROUPS_WORLD } from '../../physics/physics';
 import type { Dresser } from '../dress';
 import { haltWindows } from '../rail-fixtures';
 import { nameBoard } from './boards';
+import { longDropWay } from './halt-way';
 import { trackPath } from '../layout';
 import { nearestTrackS, trackFrame, type Railroad } from '../rail';
 import type { KeepOut } from '../scatter';
@@ -148,7 +149,8 @@ export function buildHalt(d: Dresser, keep: KeepOut[]): void {
       deckRail(m, [-13.22, Z1 - 0.08], [X1 - 0.2, Z1 - 0.08], DECK);
 
       // ---- furniture
-      bench(m, -7.6, -6.6, Math.PI / 2, DECK);
+      // Leave a walking lane past the near leg of the notice board.
+      bench(m, -7.6, -6.05, Math.PI / 2, DECK);
       bench(m, -7.6, 4.6, Math.PI / 2, DECK);
       crate(m, -11.3, 9.5, DECK, 0.9, 0.2);
       crate(m, -10.2, 9.7, DECK, 0.7, -0.3);
@@ -164,6 +166,8 @@ export function buildHalt(d: Dresser, keep: KeepOut[]): void {
       m.pop();
       m.push().translate(-7.9, DECK, -9.2).rotate(0, Math.PI / 2, 0);
       noticeBoard(d, m);
+      m.pop();
+      longDropWay(d, m.push().translate(0, DECK, 0));
       m.pop();
       stationWire(d, m, f);
       // lamps along the back of the strip
@@ -441,7 +445,9 @@ export function buildLongDrop(d: Dresser, keep: KeepOut[]): void {
       m.pop();
       lampPost(d, m.push().translate(HW + 0.4, -0.4, HW + 0.2), 0, 0, true, DEEP_LAMP), m.pop();
       m.push().translate(-HW - 0.2, 0, HW + 0.4).rotate(0, 0.35, 0);
-      for (const sx of [-1, 1]) tbox(m, sx * 1.2, 0.9, 0, 0.14, 2.6, 0.14, TIMBER);
+      // Both faces carry words. Seat the lower edge of the board on the
+      // posts instead of running them through the T and P on either side.
+      for (const sx of [-1, 1]) tbox(m, sx * 1.2, 0.475, 0, 0.14, 1.75, 0.14, TIMBER);
       nameBoard(d, m, 'THE LONG DROP', 0, 1.75, 0.03, 2.7, 0.7, { bg: '#2c2420', ink: '#e8c060', border: '#b8893a', sub: 'To Brasscap · Ring for the cage' }, true);
       m.pop();
     },

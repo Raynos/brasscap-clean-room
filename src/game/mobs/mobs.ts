@@ -18,6 +18,8 @@ import type { Body } from './body';
 import { WARN_LEAD, assignSlots, edgeWarn, type SlotCandidate } from './slots-logic';
 import { BlowClock, GLINT, HAZARD_TICK, Unseen, WARN, attackersFor, inSight, restFor } from './fair-logic';
 import { inHaven } from './haven-logic';
+import { Siege } from './siege';
+import { BACK, FALLEN, counted, mayRise, readFallen, writeFallen, type Fallen } from './fallen-logic';
 import type { Attack, Hazard, PlayerSense } from './types';
 import { POIS } from '../../world/pois';
 import type { Rect } from '../../ui/spread-logic';
@@ -143,6 +145,7 @@ export class Mobs implements System, MobHost {
   focus: Mob | null = null;
   private focusT = 0;
   private spawns: SpawnState[] = [];
+  private siege = new Siege();
   private scanT = 0;
   private rng = new Rng(90210);
   private rand = { next: () => this.rng.next() };
@@ -246,6 +249,8 @@ export class Mobs implements System, MobHost {
 
   // ================================================================ spawns
   addSpawns(defs: SpawnDef[]): void {
+    this.recalled = false;
+    this.byId = null;
     for (const s of defs) {
       if (!getEnemy(s.def)) {
         console.warn(`spawn ${s.id}: unknown enemy ${s.def}`);
@@ -272,12 +277,56 @@ export class Mobs implements System, MobHost {
     return m;
   }
 
+  /** Whom a quest keeps down, and whom one is short of (fallen-logic.ts), looked up again when the log or the dead change. */
+  private tally: { held: Set<string>; wanted: Set<string> } = { held: new Set(), wanted: new Set() };
+  private tallyAt = '';
+  private recount(): void {
+    const g = this.game;
+    const log = g.rpg?.quests;
+    const at = `${log?.revision ?? 0} ${this.fallen.size} ${this.fallenRev}`;
+    if (at === this.tallyAt) return;
+    this.tallyAt = at;
+    const on = log ? [...log.list('active'), ...log.list('ready')] : [];
+    const quests = on.flatMap((v) => {
+      const def = log!.def(v.id);
+      return def ? [{ objectives: def.objectives, at: v.current, count: g.state.save.quests[v.id]?.count ?? 0 }] : [];
+    });
+    this.tally = counted(quests, new Set(this.fallen.keys()), (id) => this.foeAt(id) !== null);
+    for (const id of this.tally.held) this.fallen.get(id)!.counted = true;
+    g.state.save.flags[FALLEN] = writeFallen(this.fallen);
+  }
+
+  /** Those who are down and will come back, by spawn: kept in the save. */
+  private fallen = new Map<string, Fallen>();
+  private fallenRev = 0;
+  private recalled = false;
+  /** Whoever was down when the game was saved is down still. */
+  private recall(): void {
+    this.recalled = true;
+    const was = readFallen(this.game.state.save.flags[FALLEN]);
+    for (const st of this.spawns) {
+      const f = was.get(st.s.id);
+      if (!f) continue;
+      if (st.mob) this.remove(st.mob);
+      st.mob = null;
+      st.nextAt = Infinity;
+      st.ever = true;
+      this.fallen.set(st.s.id, f);
+    }
+  }
+
   private scan(): void {
     const g = this.game;
     const p = g.player.pos;
     const now = g.time;
     const daily = g.rpg?.daily;
+    if (!this.recalled) this.recall();
+    this.recount();
+    const { held, wanted } = this.tally;
+    const played = g.state.save.playSeconds;
+    const here = this.fallen.size ? g.rpg?.regions?.at(p) : undefined;
     for (const st of this.spawns) {
+      if (this.siege.register(st)) continue;
       const s = st.s;
       const y = s.y ?? p.y;
       const d = Math.hypot(s.x - p.x, s.z - p.z);
@@ -288,8 +337,12 @@ export class Mobs implements System, MobHost {
           st.mob = null;
         } else if (st.mob.dead) {
           if (st.nextAt < 0) {
-            const r = s.respawn ?? (st.mob.def.boss ? 0 : st.mob.def.elite ? 300 : 75);
-            st.nextAt = r > 0 ? now + r : Infinity;
+            const r = s.respawn ?? (st.mob.def.boss ? 0 : BACK.after);
+            st.nextAt = Infinity;
+            if (r > 0) {
+              this.fallen.set(s.id, { due: played + Math.max(r, BACK.after), counted: false });
+              this.fallenRev++;
+            }
           }
         } else if (!st.mob.aggro && (d > 105 || Math.abs(y - p.y) > 70)) {
           this.remove(st.mob);
@@ -301,6 +354,17 @@ export class Mobs implements System, MobHost {
       // a daily dungeon's boss and his own, put away for good by the story, stand again for today's run
       // (once a day: today's clear shuts it until the day turns)
       if (st.nextAt === Infinity && s.unlessFlag && daily?.reopens(s)) st.nextAt = 0;
+      // one of the fallen (fallen-logic.ts): once its time is up and they are far off, it is there for the next visit
+      const f = this.fallen.get(s.id);
+      if (f) {
+        const after = Math.max(s.respawn ?? BACK.after, BACK.after);
+        const country = here === s.id.slice(0, s.id.indexOf('.'));
+        if (!mayRise({ held: held.has(s.id), wanted: wanted.has(s.id), counted: f.counted, since: played - f.due + after, after, far: d, sameCountry: country })) continue;
+        this.fallen.delete(s.id);
+        this.fallenRev++;
+        st.nextAt = 0;
+        st.away = true;
+      }
       if (!near || now < st.nextAt) continue;
       if (s.ifFlag && !g.state.getFlag(s.ifFlag)) continue;
       if (s.unlessFlag && g.state.getFlag(s.unlessFlag) && !daily?.reopens(s)) continue;
@@ -716,7 +780,12 @@ export class Mobs implements System, MobHost {
     const g = this.game;
     const point = o.point ?? m.center(_c);
     if (m.invulnerable || m.burrowed) {
-      g.hud.number(point, 'IMMUNE', 'miss');
+      // (seen and heard, not a word: sparks off a boss walking home, dirt off one that is under it)
+      if (m.burrowed) this.vfx.dust(point, 0.6);
+      else {
+        this.vfx.clang(point, _n.copy(o.dir).multiplyScalar(-1));
+        g.sound.cue('knock_iron', point, 0.8);
+      }
       return false;
     }
     amount = Math.max(1, Math.round(amount * m.through(o.pierceArmor)));
@@ -854,6 +923,7 @@ export class Mobs implements System, MobHost {
       this.scan();
     }
 
+    this.siege.update(g, dt);
     this.assignSlots();
     let fighting = 0;
     const L = this.list;
@@ -929,6 +999,11 @@ export class Mobs implements System, MobHost {
   /** While a happening is on: the camps within `r` of it take no part (a shot into one still rouses it). */
   hush: { x: number; z: number; r: number } | null = null;
   hushed(m: Mob): boolean {
+    // (nor does any camp take up a drifter who is in a scene: calmed for it, one outside the bank saw them again
+    // through the door, and was calmed again, and the music came and went with it)
+    if (m.spawnId && !m.def.boss && this.game.story?.director.scene) return true;
+    // (and nobody at all starts on a drifter who is talking to somebody)
+    if (!m.aggro && this.game.rpg?.talkPartner) return true;
     const h = this.hush;
     return !!h && !m.aggro && !!m.spawnId && Math.hypot(m.wpos.x - h.x, m.wpos.z - h.z) < h.r;
   }

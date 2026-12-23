@@ -15,7 +15,7 @@ import { poi } from '../world/pois';
 import { getDef } from './data';
 import { getEnemy } from './data/enemies';
 import type { EnemyDef, WeaponClass } from './defs';
-import { NOT_HERE, NO_MUSIC, airIn, blowCues, cutShort, due, stillIn, worldIn, type Air } from './foley';
+import { NOT_HERE, NO_MUSIC, airIn, blowCues, cutShort, due, roomFor, stillIn, worldIn, type Air } from './foley';
 import type { Game, System } from './game';
 import type { Mob } from './mobs/mob';
 import { groundOf, type Ground } from './underfoot';
@@ -496,6 +496,8 @@ export class AudioBridge implements System {
       audio.still(false);
     }
     if (d && id && d.t > s.t) {
+      const room = roomFor(id, s.t, d.t);
+      if (room > 0) audio.room(room);
       for (const c of due(id, s.t, d.t)) this.play(c.name, { vol: c.vol, pitch: c.pitch, scene: true });
       s.t = d.t;
     }

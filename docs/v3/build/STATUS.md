@@ -309,10 +309,59 @@ land holds.
   off cannot be hurt; Bess strikes unseen in her own entrance (mended in the
   tenth).
 
+**Tenth merge** (23 December 2026): fifteen lanes. No new bake.
+
+- After the ninth, on main by itself (e20ed7cb): a quest's card never lists a
+  step not reached. Quest 4's offer said who dies in it.
+- The other two drifters, the spike driver and the surveyor, in bodies of their
+  own. A new game asks for 503 to 554 kB of body before its first picture.
+- Start: the packs' first part is 536 kB smaller. The sound device opens at the
+  title, not at the first tap (57 to 0.3 ms in the tap, quiet Mac, 4x slower,
+  simulated; the 694 ms measured before was mostly this Mac's load).
+- Voices of quests 1 to 4 and the raid: 112 files, none at the start. Sounds of
+  the eight scenes: 47 cues, none missing or late. Measured, not heard.
+- Scenes: the river, the bell, the empty chain, Daylight; live lamps on the
+  phone; the Deacon's hands; Wen seen between the bars.
+- Movement: riders come off the saddle, landing from a roof on the run, getting
+  up, walks with the coat, shutters that close when shots fall.
+- Rules: a foe that breaks off can be hurt; a camp a quest counted stays dead;
+  nobody starts a fight with a player who is talking; a boss waits for the end
+  of his entrance. The raid on the town, the duel's words.
+- The mouse turns the view again after a talk. Climb up has its own picture. A
+  person one faces wins over a cart (263 of 263 talks). Loading is a ticket.
+- Places: silver in the Mother Lode, three gang camps, Brasscap Halt, ruts and
+  puddle, clumps of plants, plum shade at the canyon, more light in the saloon.
+- The saloon's dearest view: 695,759 to 549,550 triangles, same picture.
+- Guards that lean have one hull; the lens on the back stair; nobody fades but
+  who stands between lens and drifter.
+- All packs together: 2.88 MB of the 3 MB allowed.
+- Not in it: Beasts' new boss fights and Mare's Queen, the nine Tin Hand, Jim's
+  new body, worn gear, the siege of the Lazy K, the end of the chase, Town's new
+  places, the eight rockfalls, the mines hidden behind rock, the bake that drops
+  loose rock.
+- Whole suite: 2,111 passed, 2 skipped, 1 failed: it asked for the word IMMUNE,
+  taken away on purpose. Now it asks that iron rings, and it passed with the
+  other 6 of its file; the whole suite was not run again after that. Type check
+  and build are clean. Daylight: 10 plays of 10 end where they should. Five
+  places looked at on the simulated phone; dearest view, Main Street, 694,142
+  triangles.
+
+**After the tenth**, on main by itself (23 December 2026): quest 2 could hang at
+the rim. Amos took no step while more than 100 m from the player, so after a
+reload there, or a trip there by the map, he never came. It was on main since
+the ninth. 5 cases tested, 209 story and quest tests passed; the whole suite was
+not run for it.
+
 ## Open
 
 - On desktop the porch lamp burns out Amos's face in his last scene. Scenes.
-- The download before the first frame is 8.25 MB; the aim is under 4. Review.
+- Start, measured by the Judge on 973c8e84 on a quiet Mac (simulated, 4x, middle
+  of three): 4.7 s from the choice on a fast line, 7.5 s with worker threads
+  slowed too; 44 s from opening at 1.6 Mbit/s, tapped early or late. 9.11 MB in
+  45 files by then; the aim is under 4. Playable at 4.6 s, but black until 5.3
+  and fully lit at 6.5. Review.
+- A newcomer on the simulated phone did not find the lift in ten minutes
+  (`choices/screens3/first-ten.md`). Screens and Train.
 - Crowe fell in 33 s in one bot run; 2 to 3 minutes are wanted. Beasts.
 - The edge light whitens cloth and takes the sun indoors. World, with measured
   target colours.

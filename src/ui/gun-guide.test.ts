@@ -1,5 +1,31 @@
 import { expect, it } from 'vitest';
-import { bearing } from './gun-guide';
+import { bearing, LegTurn, openingTurn } from './gun-guide';
+
+it('faces the engine once after a fight and yields permanently to a look', () => {
+  const turn = new LegTurn();
+  const step = (leg:number, fight = false, drag = false, yaw = 1.6) => turn.follow(leg,yaw,fight,drag,.1);
+  expect(step(1)).toBe(false);
+  expect(step(1,true)).toBe(false);
+  expect(step(1)).toBe(true);
+  expect(step(1,false,true)).toBe(false);
+  expect(step(1)).toBe(false);
+  expect(step(2,false,false,Math.PI*2-.1)).toBe(false);
+  expect(step(3)).toBe(true);
+  for (let i=0;i<15;i++) step(3);
+  expect(step(3)).toBe(false);
+  expect(step(4,true)).toBe(false);
+  expect(step(4,false,true)).toBe(false);
+  expect(step(4)).toBe(false);
+});
+
+it('tracks the car underfoot, then the next bend even close to the lift', () => {
+  const aim = {x:5, y:3, z:2, last:false, remaining:7};
+  expect(openingTurn(1, 1)).toBe(0);
+  expect(openingTurn(Math.PI, 0)).toBe(Math.PI);
+  expect(openingTurn(0, undefined, 1, aim)).toBeUndefined();
+  expect(openingTurn(0, undefined, 2, aim, 3, 2)).toBe(-Math.PI/2);
+  expect(openingTurn(0, undefined, 2, {...aim, remaining:2})).toBeUndefined();
+});
 
 it('points left or right relative to the camera, wraps at north, and retires at ten metres', () => {
   expect(bearing(0, 135, 0)).toEqual({ metres: 135, turn: 0, side: 'ahead' });

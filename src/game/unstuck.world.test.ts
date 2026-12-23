@@ -19,7 +19,7 @@ import { hasBake, headlessWorld, type HeadlessWorld } from '../world/headless.no
 import type { Game } from './game';
 import { Player } from './player';
 import { BLOCK_H, BLOCK_HW, buildRideSolids, inShaft, LIFTS, MISSION_DOOR, syncLiftSolids } from './ride-solids';
-import { LADDERS } from '../world/houses';
+import { HOUSES, LADDERS } from '../world/houses';
 import { POSTS, travelSpotAt } from './rpg/posts';
 import { Unstuck } from './unstuck';
 
@@ -338,6 +338,20 @@ describe.skipIf(!hasBake())('never stuck in the world as built', () => {
       pl.teleport(street.x, street.y + 0.02, street.z, 0, false);
       expect(u.press(90_000), 'the street').toBe('nearby');
       expect(Math.hypot(pl.pos.x - street.x, pl.pos.z - street.z)).toBeLessThan(6);
+    });
+
+    it('one press on a deck of the cliff walk leaves him on that deck: its ladders are the way on', () => {
+      const { x0, x1, z0, z1, ys } = HOUSES.walk;
+      for (const y of ys) {
+        const from = open({ x: (x0 + x1) / 2, y, z: 286.4 });
+        expect(Math.abs(from.y - y), `a place to stand on the deck at ${y}`).toBeLessThan(0.3);
+        fresh();
+        pl.teleport(from.x, from.y + 0.02, from.z, 0, false);
+        expect(u.press(200_000 + y * 100), `the deck at ${y}`).toBe('nearby');
+        const { x, y: py, z } = pl.pos;
+        // (or up on what stands there: on the cookhouse's deck it is the dinner table, 0.8 m, one step from the boards)
+        expect(py - y > -0.3 && py - y < 1 && x > x0 && x < x1 && z > z0 && z < z1, `the deck at ${y}, to ${pl.pos.toArray()}`).toBe(true);
+      }
     });
 
     it('a rider pushing about the pocket at (391, 240, 301) is let out by himself; one pushing on open range is not', () => {

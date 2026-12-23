@@ -96,6 +96,11 @@ export class CameraRig {
   private arm = BASE.arm as number;
   private pivotUpNow = 0;
   private curBoom = 4.3;
+  /** A cut has no previous shot to ease out of. Still obey wall clearance on the first update. */
+  cutArm(length: number, lift: number): void {
+    this.curBoom = this.arm = length;
+    this.pivotUpNow = lift;
+  }
   /** How far the arm is craned up over the hat (radians, eased): a wall close behind. */
   crane = 0;
   /** How far behind the drifter the camera actually is right now (walls shorten it). */
@@ -375,8 +380,9 @@ export class CameraRig {
     const calm = this.kept;
     // in a fight with no room behind him the arm goes through what is built, which fades, and stops at rock alone:
     // craned up over his hat there was nothing in the picture but the hat
-    if (fighting && straight < want * THROUGH.at) this.throughT = THROUGH.hold;
-    else this.throughT = fighting ? this.throughT - dt : 0;
+    // (and so it does on a walk that is shut in every way there is)
+    if (fighting ? straight < want * THROUGH.at : this.shutIn(straight, want, calm)) this.throughT = THROUGH.hold;
+    else this.throughT = Math.max(0, this.throughT - dt);
     const through = this.throughT > 0;
     if (through) {
       this.physics.rockOnly = true;
@@ -771,6 +777,13 @@ export class CameraRig {
   private kept = false;
   /** 0..1, eased: it is, or was a moment ago. */
   private keptW = 0;
+
+  /** On a walk: no arm worth the name straight back or craned up, and the view is in the player's hand, so it cannot turn aside. */
+  private shutIn(straight: number, want: number, calm: boolean): boolean {
+    if (straight >= THROUGH.walk || calm || this.fp >= 0.5 || this.shot || this.director.idle > 0.2) return false;
+    for (const c of this.cranes) if (this.reach(_tp, craneArm(_try, _dir, c.a), want) >= THROUGH.walk) return false;
+    return true;
+  }
 
   /** How far the lens's ball goes from `o` along `d` before it meets anything solid or a plant. */
   private reach(o: THREE.Vector3, d: THREE.Vector3, len: number): number {

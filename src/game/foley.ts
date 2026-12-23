@@ -71,7 +71,7 @@ export const SCENE_CUES: Readonly<Record<string, readonly Cue[]>> = {
   wakes: [
     { t: WAKES.thin - DRAWN, name: 'wicks' },
     { t: WAKES.seam, name: 'seam_open' },
-    { t: WAKES.plates, name: 'plates_move' },
+    { t: WAKES.plates, name: 'plates_move', vol: 0.5 },
     { t: WAKES.glass - SHAKE, name: 'glasses' },
     { t: WAKES.breath, name: 'intake' },
   ],
@@ -115,8 +115,8 @@ export const SCENE_CUES: Readonly<Record<string, readonly Cue[]>> = {
   ],
   // (Sato's shout and the brakes are the hunt's own)
   rises: [
-    { t: RISES.brakes, name: 'rails' },
-    { t: RISES.breach - SWELL, name: 'swell' },
+    { t: RISES.brakes, name: 'rails', vol: 0.6 },
+    { t: RISES.breach - SWELL, name: 'swell', vol: 0.5 },
     { t: RISES.breach, name: 'breach' },
     { t: RISES.sheets, name: 'sheets' },
     { t: RISES.growl, name: 'wyrm_gape', vol: 1.6, pitch: 0.62 },
@@ -167,6 +167,12 @@ export function airIn(id: string, t: number): Air {
 const WORLD: Readonly<Record<string, readonly (readonly [number, number])[]>> = {
   hand: [[0, 0.5], [LANDS + 0.05, 0.16]],
   river: [[0, 0.5]],
+  // (a pick, a coal and a cigar are small sounds: with the whole of the works or the train round them nobody hears one)
+  deacon: [[0, 0.6]],
+  bess: [[0, 0.5]],
+  hobb: [[0, 0.5]],
+  crowe: [[0, 0.5]],
+  rises: [[0, 0.5]],
 };
 export function worldIn(id: string, t: number): number {
   let k = 1;
@@ -184,6 +190,17 @@ export const NO_MUSIC: ReadonlySet<string> = new Set(['hand', 'river', 'wakes', 
 /** What the rest of the game may ask for in a scene, and must not have: the engine's own whistle half a second before Sam's
  *  hand is on the cord, and the small splash under the big one. */
 export const NOT_HERE: Readonly<Record<string, ReadonlySet<string>>> = { hand: new Set(['whistle', 'splash']), river: new Set(['whistle']) };
+
+/** Scenes of small things: a coal, a cigar, a pick a long way off. All that goes on by itself sinks before each of them. */
+const SMALL: ReadonlySet<string> = new Set(['bess', 'hobb', 'crowe']);
+/** It has sunk by then. */
+const BEFORE = 0.2;
+/** For how many seconds from now to make room for what comes next, as the clock goes from `from` to `to`; 0: nothing does. */
+export function roomFor(id: string, from: number, to: number): number {
+  if (!SMALL.has(id)) return 0;
+  const next = due(id, from + BEFORE, to + BEFORE).at(-1);
+  return next ? next.t - to + 0.45 : 0;
+}
 
 /** The cues that came due as the clock went from `from` to `to`. */
 export function due(id: string, from: number, to: number): Cue[] {
