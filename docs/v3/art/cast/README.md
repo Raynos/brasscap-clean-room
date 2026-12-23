@@ -310,3 +310,196 @@ Exactly EIGHT per row. Two knives, two pistols on one man, four picks, one
 thrower. All facing toward right when preparing attacks.
 
 </details>
+
+## [03 · The Flock and Crowe’s Own](foes-flock-and-crowe.jpg)
+
+The first two are the Deacon's. Coarse cloth makes a continuous line from hood
+to ankle. Let the hem split in a rush. The bell on the red robe is a proposed
+clasp. Both fighters carry the short hatchet.
+
+The next four are Crowe's. Keep the crown, squared skirts and mantle for the
+hammer pair, the long split coat and high swept crest for rifle users. Bring
+the game's yellow tin over the chest of both shooters under their bandoliers.
+The painting leaves it dark. Give the sniper and captain ivory plumes. The
+captain's cloak must clear the low sweep.
+
+The last two are Tin Hand rares. The ironmonger's blackened iron apron and
+unbroken pot helm set him apart from the crowned pair. The roughrider captain
+fires twice across the saddle. Restore the lever loop and long stock in both
+views. The mounted study compresses the horse to fit.
+
+Standing ratios before helmets are 1.296 for the guard, 1.448 for his captain
+and 1.419 for the ironmonger. Rounding in the enemy table applies before the
+look's height multiplier.
+
+<details>
+<summary>Painting prompts</summary>
+
+Make a new wide 2.1:1 production figure plate in exactly the reference's crisp
+sculpted low poly Western game style, completely new people. BEAUTIFULLY
+LEGIBLE silhouettes and details. TWO equal-height horizontal rows on clean
+PURE WHITE studio background. No text no numbers no shadows beyond boot
+contact, no scenery, no grid lines. Each column contains ONE fully clothed
+fictional adult in two poses. Top row EIGHT isolated STANDING characters,
+relaxed three quarter front, feet aligned, all with their individual weapon
+visible. Bottom row identical EIGHT characters IN SAME ORDER head to boots in
+the moment BEFORE their signature attack, profile turned right, dynamic
+weight. No contact or overlap between figures, distinct white space between
+all of them including weapons; use tidy margined columns. No extra people.
+Match numbered descriptions left to right, up and down, identity exact. No
+existing characters or likenesses. No gunfire. Eight men. A very distinct
+silhouette for each. Two religious outlaws, four heavy brass-plated railroad
+soldiers, two iron-armored gang leaders. 1880s frontier industrial metal,
+blacksmith-built boiler helmets, heavy work boots, riveted plates, broad
+shapes. No fantasy ornament. No other figures.
+1. Acolyte. Narrow hunched pointed BLACK hood, black ankle-length coarse wool
+cassock, red scarf over mouth, red sash, short single-bladed hatchet. Lower
+figure: low coiled lunge with hatchet held back.
+2. Bell Ringer. Tall broad dark scarlet HOOD with shoulder cowl, red wool robe
+to ankles, black mouth covering, gold rope sash with a little bronze bell.
+Hatchet. Lower figure: lifts hatchet above hood in one hand.
+3. Tinplate Guard. Tall broad, flat industrial CROWN shaped helmet with blunt
+notches, yellow BRASS plate armour with black short mantle, layered hip
+tassets, big pauldrons. Blunt rectangular long railway sledgehammer grounded.
+Lower figure: raises maul vertically overhead in two hands.
+4. Tinplate Marksman. Slender brass face helm with BLACK swept plume, black
+long duster with brass piping, cartridge bandolier, long woodstock buffalo
+rifle upright. Lower figure: aims long rifle at shoulder kneeling.
+5. Tinplate Captain. Towering heavy broad brass crown helmet with IVORY PLUME,
+brass pauldrons, dark red short cape, tassets. Long railway sledgehammer,
+plain iron rectangular head. Lower figure two-handed low sideways sweep with
+maul, cape flying.
+6. Tinplate Sniper. Slender tall brass peaked helm with IVORY swept plume,
+long dark burgundy duster, bandolier, VERY LONG buffalo rifle. Lower figure
+standing braced aiming down rifle.
+7. Ironmonger. An immense very stocky worker with huge dark GUNMETAL
+cylindrical bucket covering head, flat top and narrow eye slit, hulking
+charcoal apron of overlapping riveted blackened iron plate, tan sleeves, thick
+gloves. Giant rectangular blunt iron railway sledgehammer. Lower figure:
+hammer cocked high behind shoulder, leaning forward before a crushing step.
+8. Roughrider Captain. Silver ridged helmet with long IVORY horsehair plume,
+silver breastplate with single diagonal red stripe, crimson half cape, oxblood
+split duster, spurs, short lever rifle. Top figure on FOOT no horse. Lower
+figure ON A BAY HORSE facing viewer, crest swept back, lever rifle lifted in
+aim across saddle. Only one horse in whole painting.
+No text, no frames. Clear white separating every weapon from neighbors. 8 per
+row.
+
+</details>
+
+## [04 · The named outlaws](foes-named.jpg)
+
+All eleven human elites, in enemy table order. The courier gives scale. Most
+elites stand at 1.20 times their base height. The Marshal uses 1.38 × 1.10 and
+Voss uses 1.44 × 1.08. Keep feather lengths separate from body height. Use the
+windups of the inherited enemy class.
+
+| Outlaw | Keep visible |
+| --- | --- |
+| Dandy Jim Pettibone | Curled teal feather over wine velvet |
+| Coyote Kate | Flying yellow scarf beyond the red hair |
+| Three-Finger Hale | Short black shooting glove, staggered pistols |
+| One-Eyed Ezra | Patch under the pinched brim, single sighting eye |
+| Cain Whitlock | Twin barrels under the green coat |
+| Abel Whitlock | High crescent hatchet above the matching bowler |
+| Lariat Lou | High rope loop above the gold horsehair |
+| The Tin Marshal | Single large star and curved sabre |
+| Sawbones McCready | Round lenses, shears in red apron, slim knife |
+| Mule-Kick Malone | Horseshoe hatpin and beard above powder keg |
+| Iron Sergeant Voss | Notched iron helm, torn crimson mantle |
+
+Hale's hands need the shortened glove on the gun hand. Remove the spare pair
+of grips the painting puts in his holsters while both guns are out. Keep the
+twin faces identical. Open Cain's second bore. Lou's loop identifies him
+during the mounted windup. His elite rider still carries the lever rifle and
+charges. The rope duel is a separate story beat. Malone's pin and the sawtooth
+mantle edge on Voss are proposed details.
+
+<details>
+<summary>Painting prompts</summary>
+
+Make a new wide 1.52:1 production figure plate in exactly the reference's
+crisp sculpted low poly Western game style, completely new people. BEAUTIFULLY
+LEGIBLE silhouettes and details. TWO equal-height horizontal rows on clean
+PURE WHITE studio background. No text no numbers no shadows beyond boot
+contact, no scenery, no grid lines. Each column contains ONE fully clothed
+fictional adult in two poses. Top row SIX isolated STANDING characters,
+relaxed three quarter front, feet aligned, all with their individual weapon
+visible. Bottom row identical SIX characters IN SAME ORDER head to boots in
+the moment BEFORE their signature attack, profile turned right, dynamic
+weight. No contact or overlap between figures, distinct white space between
+all of them including weapons; use tidy margined columns. No extra people.
+Match numbered descriptions left to right, up and down, identity exact. No
+existing characters or likenesses. No gunfire. SIX specific WANTED frontier
+outlaws. Exactly six characters per row. No scenery. Very different faces.
+1. Dandy Jim Pettibone: blond curled moustache, pale, immaculate cream shirt,
+rich wine velvet split cavalry coat, plum trousers, yellow cravat, wide flat
+burgundy gambler's hat with ONE extremely tall long flowing teal feather in
+its gold band. A pair of nickel revolvers. Windup languid cross draw, one arm
+raised with pearl pistol.
+2. Coyote Kate: lean adult WOMAN, copper-red long loose windswept hair, tan
+pinched cowboy hat with mustard band, long streaming yellow neckerchief, rust
+shirt, leather vest, lariat coil on hip, dark trousers and boots. NO mask.
+Single broad hunting knife. Windup very low sprinter crouch knife back with
+scarf streaming.
+3. Three-Finger Hale: stocky heavy dark moustache, uncovered face, dark russet
+flat hat red band, brown cavalry coat with spurs and double holsters, dented
+tin chest piece with red painted diagonal stripe. BLACK three-finger leather
+shooting glove with two fingers stitched short. Twin revolvers. Windup pistols
+held staggered high and low, lean sideways.
+4. One-Eyed Ezra elderly skinny grey beard, black EYEPATCH, charcoal high
+pinched Stetson, red neck scarf, tin shoulders, blanket roll up high on back
+and cartridge sash, lever rifle. Windup braced sighting long rifle with one
+eye, head hunched.
+5. Cain Whitlock: blond bushy moustache, dark green BOWLER and moss green long
+split duster, ivory neck scarf, spurs, short double barrel coach gun at hip.
+Windup shoulders hunch, gun braced low to shoot. 
+6. Abel Whitlock: his identical blond twin, same moustache green bowler, moss
+green duster and ivory scarf. ONLY ONE SHORT HATCHET in hand, brightly honed
+crescent edge, no gun. Windup lifts hatchet high, leading knee bent.
+6 in the top standing row, 6 in bottom action row, in exactly that order. Head
+to toe separate all the way to the weapon tips.
+
+Make a new wide 1.38:1 production figure plate in exactly the reference's
+crisp sculpted low poly Western game style, completely new people. BEAUTIFULLY
+LEGIBLE silhouettes and details. TWO equal-height horizontal rows on clean
+PURE WHITE studio background. No text no numbers no shadows beyond boot
+contact, no scenery, no grid lines. Each column contains ONE fully clothed
+fictional adult in two poses. Top row FIVE isolated STANDING characters,
+relaxed three quarter front, feet aligned, all with their individual weapon
+visible. Bottom row identical FIVE characters IN SAME ORDER head to boots in
+the moment BEFORE their signature attack, profile turned right, dynamic
+weight. No contact or overlap between figures, distinct white space between
+all of them including weapons; use tidy margined columns. No extra people.
+Match numbered descriptions left to right, up and down, identity exact. No
+existing characters or likenesses. No gunfire. Exactly FIVE different men per
+row. Strong unmistakable silhouettes, five distinct weapons. 
+1. Lariat Lou. WESTERN RIDER in bright beaten tin helmet with flowing GOLDEN
+YELLOW horsehair crest, silver riveted chest, split brown duster, spurs, great
+hanging loop of lariat rope, wood lever rifle resting muzzle down. On FOOT in
+top row. In bottom row, on horseback galloping nearly straight toward viewer,
+leaning in, large open rope loop above the saddle and rifle in scabbard. Only
+one horse in whole plate.
+2. The Tin Marshal. Massive thick pot helmet with eye slit like the bruiser in
+reference image, broad gray boiler-plate apron, prominent SINGLE HUGE polished
+golden five-point star on his chest. A CURVED SILVER SABRE held tip down, NO
+hammer. Windup sabre held high angled back, fencer stance.
+3. Sawbones McCready. Short wiry doctor, pince-nez round spectacles,
+extravagant waxed black moustache, small black bowler hat, cream linen shirt,
+distinct brick red butcher's apron over brown trousers. One bright knife like
+a long scalpel. Windup hunched, one hand held out, short blade back in other
+hand.
+4. Mule-Kick Malone. Thick shaggy red beard, round black bowler with small
+lucky copper horseshoe pinned at front, rust shirt, gloves, fat keg pack on
+back. Red blasting sticks on belt. Windup leans far back to throw, lit stick
+aloft, burning spark at fuse.
+5. Iron Sergeant Voss. Towering heavy railway enforcer with dark blue-grey
+iron plate and heavy pauldrons, square CROWN-NOTCHED flat cylindrical
+industrial helmet with eye slit, long jagged dark crimson shoulder mantle,
+overlapping plate thigh guards. Both hands on long handle of rectangular black
+blunt railway sledge grounded beside him. Windup sledge raised overhead in
+both hands ready to slam. Voss and Marshal 25 percent taller and broader.
+Two rows of five only. All faces unmasked except two metal helmets. Blank
+white space between every weapon and its neighbor.
+
+</details>
