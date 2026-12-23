@@ -12,7 +12,9 @@ import { bus } from '../core/events';
 import { buildWeapon, type WeaponModel } from '../chars/weapons';
 import { input } from '../input';
 import { getEnemy } from './data/enemies';
-import { DUELS, HEAD_UP, judgeShot, muzzleOffset, standoff, type DuelDef, type Shot } from './duel-logic';
+import { DUELS, HEAD_UP, LEARNING, judgeShot, lesson, muzzleOffset, standoff, type DuelDef, type Moment, type Shot } from './duel-logic';
+import { hintDevice } from '../ui/hint-device';
+import { icon } from '../ui/icons';
 import type { Game, System } from './game';
 import { BodyDraw, TAIL } from './body-draw';
 import { backFrame, DRAW } from './hands-logic';
@@ -48,6 +50,7 @@ const CSS = `
 .duel .flash.go{animation:duelFlash .32s ease-out}
 .duel .flash.red{background:#c0180c}
 @keyframes duelFlash{0%{opacity:.85}100%{opacity:0}}
+.duel .prompt{pointer-events:none!important}
 .duel-on>*:not(.duel){opacity:0!important;pointer-events:none!important;transition:opacity .3s}
 `;
 
@@ -85,9 +88,16 @@ interface Run {
   foeFired: boolean;
   shotN: number;
   early: boolean;
+  /** Their first: told what to do as it comes, and a first try lost is only tried again. */
+  learning: boolean;
+  /** Seconds from the bell to his shot. */
+  draw: number;
   /** Where the camera is in the intro. */
   cut: number;
 }
+
+/** How long the one who lost lies in the street once the drifter has the reins again, s. */
+const LIES = 20;
 
 const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
@@ -108,6 +118,9 @@ export class Duels implements System {
   private word: HTMLElement;
   private ret: HTMLElement;
   private flash: HTMLElement;
+  private told: HTMLElement;
+  /** Whoever fell in the last one: laid out till the scene over them is done, and a while after. */
+  private fallen: { mob: Mob; left: number } | null = null;
   private gun: WeaponModel | null = null;
   private hands = new Map<HumanBody, BodyDraw>();
   private was: { weapon: WeaponModel | null; carry: string } | null = null;
@@ -137,6 +150,8 @@ export class Duels implements System {
     this.word = mk('word', this.root);
     this.ret = mk('ret', this.root);
     this.flash = mk('flash', this.root);
+    this.told = mk('prompt', this.root);
+    this.told.innerHTML = `<span class="k">${icon('interact')}</span><span class="tx"></span>`;
     this.root.addEventListener('pointerdown', (e) => {
       if (!this.run) return;
       this.tapped = true;
@@ -197,7 +212,8 @@ export class Duels implements System {
     this.show(st, true);
     const def = st.def;
     const so = standoff(def, Math.random);
-    this.run = { stand: st, def, phase: 'intro', t: 0, bell: so.bell, feints: so.feints, drew: -1, cock: 0, seed: Math.random(), shot: 'miss', time: 0, settled: false, foeFired: false, shotN: 0, early: false, cut: -1 };
+    const learning = !g.state.getFlag('duel:learnt') && !DUELS.some((d) => g.state.getFlag(`duel:done:${d.id}`));
+    this.run = { stand: st, def, phase: 'intro', t: 0, bell: so.bell, feints: so.feints, drew: -1, cock: 0, seed: Math.random(), shot: 'miss', time: 0, settled: false, foeFired: false, shotN: 0, early: false, cut: -1, learning, draw: def.draw + (learning ? LEARNING : 0) };
     this.active = true;
     this.tapped = false;
 
@@ -292,6 +308,36 @@ export class Duels implements System {
       s.textContent = sub;
       this.word.appendChild(s);
     }
+  }
+
+  /** Their first duel: what to do now, on the plate every other prompt is on. */
+  private teach(at: Moment | null): void {
+    const on = !!at && !!this.run?.learning;
+    this.told.classList.toggle('on', on);
+    if (on) this.told.lastElementChild!.textContent = lesson(at, hintDevice(input.device, this.g.hud.root) === 'touch');
+  }
+
+  /** Is this the first try of somebody's first duel? */
+  private first(r: Run): boolean {
+    return r.learning && !this.g.state.getFlag('duel:learnt');
+  }
+
+  /** Lost, the first time out: no bullet and no blame. Steady again, and the same words. */
+  private again(): void {
+    const g = this.g;
+    const r = this.run!;
+    const so = standoff(r.def, Math.random);
+    this.holster();
+    this.leather(r.stand, true);
+    r.stand.body.aim(0, 0);
+    g.player.anim.aim = 0;
+    g.player.anim.play('duel_ready', { exclusive: false });
+    r.stand.body.anim.play('duel_ready', { exclusive: false });
+    g.state.setFlag('duel:learnt', 1);
+    Object.assign(r, { phase: 'steady', t: 0, bell: so.bell, feints: so.feints, drew: -1, cock: 0, seed: Math.random(), shot: 'miss', shotN: 0, early: false });
+    this.ret.className = 'ret';
+    this.words('Once more');
+    this.teach('steady');
   }
 
   private blink(red = false): void {
@@ -424,6 +470,10 @@ export class Duels implements System {
         g.vfx.hit(_a, _c, true);
         st.mob = m;
         if (def.boss) m.setAggro(true);
+        else {
+          m.lies = true;
+          this.fallen = { mob: m, left: LIES };
+        }
       }
       if (!def.boss) g.state.setFlag(`duel:done:${def.id}`, 1);
       const best = g.state.setBest(def.id, Math.round(r.time * 1000) / 1000, false);
@@ -485,6 +535,7 @@ export class Duels implements System {
     this.say.classList.remove('on');
     this.ret.className = 'ret';
     this.word.className = 'word';
+    this.told.classList.remove('on');
   }
 
   update(dt: number): void {
@@ -511,6 +562,15 @@ export class Duels implements System {
       }
     }
     for (const st of this.stands) if (st.shown) st.body.update(dt);
+
+    const f = this.fallen;
+    if (f) {
+      if (this.run || g.story?.director.scene) f.left = LIES;
+      else if ((f.left -= dt) <= 0) {
+        f.mob.lies = false;
+        this.fallen = null;
+      }
+    }
 
     const r = this.run;
     if (!r) return;
@@ -543,6 +603,7 @@ export class Duels implements System {
           this.say.classList.remove('on');
           this.card.classList.remove('on');
           this.words('Steady');
+          this.teach('steady');
           this.shot(3, 0);
         }
         break;
@@ -558,6 +619,10 @@ export class Duels implements System {
           if (u >= 0 && u < 1) this.hand('him', 6.5 * Math.sin(Math.PI * u));
           else if (u >= 1 && r.t - real < f + 0.2) this.leather(st, true);
         }
+        if (tap && this.first(r)) {
+          this.again();
+          break;
+        }
         if (tap) {
           r.early = true;
           r.phase = 'lost';
@@ -572,9 +637,10 @@ export class Duels implements System {
           r.phase = 'draw';
           r.t = 0;
           this.words('Draw!', 'draw');
+          this.teach('draw');
           this.blink();
           g.sound.cue('duel_bell');
-          g.slow(0.3, def.draw + 0.3);
+          g.slow(0.3, r.draw + 0.3);
           st.body.anim.stop('duel_ready');
           this.leather(st, false);
         }
@@ -583,12 +649,13 @@ export class Duels implements System {
       case 'draw': {
         this.shot(3, 0);
         // his gun comes up over his draw time
-        st.body.aim(Math.min(1, (r.t / def.draw) * 1.15), 0);
-        this.hand('him', 33 * Math.min(1, r.t / (def.draw * 0.96)));
+        st.body.aim(Math.min(1, (r.t / r.draw) * 1.15), 0);
+        this.hand('him', 33 * Math.min(1, r.t / (r.draw * 0.96)));
         if (r.t > 0.5) this.word.className = 'word';
         if (r.drew < 0) {
           if (tap) {
             r.drew = r.t;
+            this.teach('aim');
             this.arm();
             g.sound.cue('duel_draw');
           }
@@ -608,6 +675,8 @@ export class Duels implements System {
             if (r.shot !== 'miss') {
               r.time = r.t;
               r.phase = 'won';
+              this.teach(null);
+              g.state.setFlag('duel:learnt', 1);
               this.hands.get(st.body)?.finish();
               r.t = 0;
               this.ret.className = 'ret';
@@ -619,7 +688,11 @@ export class Duels implements System {
             this.words('Missed', 'end bad');
           }
         }
-        if (r.t >= def.draw) {
+        if (r.t >= r.draw && this.first(r)) {
+          this.again();
+          break;
+        }
+        if (r.t >= r.draw) {
           r.time = r.t;
           r.phase = 'lost';
           r.t = 0;
