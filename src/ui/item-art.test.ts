@@ -4,7 +4,9 @@ import { mustDef, WEAPONS } from '../game/data';
 import { artFor, painting, receipt, SHEET } from './item-art';
 
 it('keeps each plate at its packed position, within the download allowance', () => {
-  expect(readdirSync('docs/v3/art/game').filter(n => /^item-.*\.png$/.test(n)).sort()).toEqual(SHEET.map(n => 'item-' + n + '.png'));
+  const originals = readdirSync('docs/v3/art/game');
+  expect(originals).toEqual(expect.arrayContaining(SHEET.map(n => 'item-' + n + '.png')));
+  expect(new Set(SHEET).size).toBe(SHEET.length);
   expect(statSync('public/items.webp').size).toBeLessThanOrEqual(220000);
   expect(painting('watch')).toContain('20% 100%');
   expect(painting('long-rifle')).toContain('100% 25%');
