@@ -83,18 +83,24 @@ function geraniums(m: MeshBuilder): void {
   }
 }
 
-// On the solid cheek of the stair. The full bar is out of sight to the right
-// from the street. This narrow rack catches the light through the door.
+// Over the reserve barrels and crate under the landing. Face the bottles
+// out past the porch post, clear of the opening and the stocker's mark.
 function reserve(m: MeshBuilder): void {
-  pane(m, -0.62, 0.62, 0, 0.94, 0.01, 0x562136, 0x25182a);
+  m.box(0, 2.3, 0.06, 1.48, 0.12, 0.19, 0x472020);
+  for (const x of [-0.65, 0.65]) slab(m, x, 1.16, 0.06, 0.08, 2.48, 0.17, 0x38192a, 'xXyYZ');
+  m.box(0, 0.49, 0, 1.3, 1.06, 0.055, 0x240e1c);
   for (const y of [0, 0.45]) {
     slab(m, 0, y, 0.1, 1.26, 0.05, 0.2, 0xbc7631, 'xXyYZ');
-    pane(m, -0.6, 0.6, y + 0.03, y + 0.43, 0.018, 0xff9b33, 0x5a261a);
-    for (let j = 0; j < 7; j++) bottle(m, -0.5 + j / 6, y + 0.025, 0.116, j + (y ? 11 : 0), 1.16);
+    pane(m, -0.6, 0.6, y + 0.03, y + 0.43, 0.031, 0xffaa38, 0x87301a);
+    for (let j = 0; j < 7; j++) {
+      const x = -0.5 + j / 6;
+      bottle(m, x, y + 0.025, 0.116, j + (y ? 11 : 0), 1.24);
+      pane(m, x - 0.028, x - 0.004, y + 0.05, y + 0.173, 0.17, 0xd16518, [1.65, 0.85, 0.22]);
+    }
   }
 }
 
-export function bellFront(d: Dresser, m: MeshBuilder, wins: WindowSpec[], width: number, deck: number, floor: number): void {
+export function bellFront(d: Dresser, m: MeshBuilder, wins: WindowSpec[], width: number, deck: number, floor: number, stepW: number): void {
   const post = postLines(width).filter(x => x < 0).at(-1)!;
   // The rail is 16 m from the porch camera and 31 m from the street spawn.
   // Cull this whole group before the rest of the street comes into view.
@@ -102,16 +108,22 @@ export function bellFront(d: Dresser, m: MeshBuilder, wins: WindowSpec[], width:
     for (const w of wins) if (w.y < 3) curtains(m, w);
     put(m, post, floor + 2.58, deck - 0.12, Math.PI, () => porchBell(m));
     put(m, 4.12, floor, 0.67, 0, () => geraniums(m));
-    put(m, -5.56, 1.07, -7.51, Math.PI / 2, () => reserve(m));
+    put(m, -5.5, 1.34, -9.35, 1.02, () => reserve(m));
     const rail = m.xf(2.15, 0, 4.3);
     put(m, 2.15, d.ground.heightAt(rail.x, rail.z) - rail.y + 1.065, 4.3, 0, () => lariat(m));
+    // The two worn board edges, following the existing step and deck.
+    for (const [z, y] of [[deck + 0.375, floor * 0.52], [deck + 0.04, floor]] as const) {
+      const edge = stepW / 2 - 0.06;
+      pane(m, -edge, edge, y - 0.023, y, z + 0.003, 0xc17630, 0xffce6f);
+      quad(m, [-edge, y, z], [edge, y, z], [edge, y + 0.006, z - 0.067], [-edge, y + 0.006, z - 0.067], 0xffbf56, 0xffcf83, 0xd48849, 0xc67d47);
+    }
     // Short warm bevels on the battens above the balcony, stopping at the sign.
     const n = Math.round(width / 0.42);
     for (let i = 1; i < n; i++) {
       const x = i * width / n - width / 2;
       if (Math.abs(x) < 2.8) continue;
-      const c = shade(0xd16b36, 0.6 + (i % 4) * 0.1);
-      quad(m, [x - 0.029, 5.73, 0.023], [x - 0.01, 5.73, 0.045], [x - 0.01, 8.16, 0.045], [x - 0.029, 8.16, 0.023], 0x843328, 0x843328, c, c);
+      const c = shade(0xffbc56, 0.42 + (i % 4) * 0.09);
+      quad(m, [x - 0.011, 5.73, 0.047], [x + 0.018, 5.73, 0.025], [x + 0.018, 8.16, 0.025], [x - 0.011, 8.16, 0.047], 0x6e2a22, 0x6e2a22, c, c);
     }
   });
   d.far(20, () => {

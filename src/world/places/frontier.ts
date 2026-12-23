@@ -150,14 +150,14 @@ export function building(d: Dresser, x: number, z: number, yaw: number, s: Build
       const start = m.count;
       boardUp(m, { w, y0: fl, y1: top, crown: stepped ? 'stepped' : peak || !s.front ? 'peak' : undefined, rise: crownH, col: wall, style: clad, holes, seed });
       for (const o of wins) windowIn(m, o, near);
-      if (s.room === 'saloon') {
-        porchShade(m, start, gy);
-        bellFront(d, m, wins, w, deck, fl);
-      }
       const leafCol = aged(s.doorCol ?? (doorKind === 'barn' ? s.wall : WOOD.dark), 0.1);
       doorIn(m, { kind: doorKind, x: 0, y: fl, trim, col: leafCol, glow: lit > 0 ? GLASS_DIM : null, finish: fin, over: overDoor, open: !!inside }, near);
       if (inside) inside.leaf = leafCol;
       if (inside && doorKind === 'batwing') batwings(m, 0, fl, -0.05, DOOR.batwing.w, leafCol, 1.25);
+      if (s.room === 'saloon') {
+        porchShade(m, start, gy);
+        bellFront(d, m, wins, w, deck, fl, stepW);
+      }
       if (balcony) doorIn(m, { kind: inside ? 'shop' : 'single', open: !!inside, x: 0, y: BALCONY_Y, trim, col: leafCol, glow: lit > 0 ? GLASS_DIM : null, finish: 'sawn', over: false }, near);
       // a skirting along the foot of the wall, up to the door and on from it
       for (const sx of [-1, 1]) {
