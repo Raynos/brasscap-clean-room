@@ -35,7 +35,7 @@ function complete(): boolean {
     for (const [name, bytes] of Object.entries(sizes)) {
       if (!bytes || statSync(join(outDir, name)).size !== bytes) return false;
     }
-    if (!asBuilt) for (const name of ['manifest.json', ...Object.keys(ground)]) {
+    if (!asBuilt) for (const name of ['manifest.json', ...Object.keys(sizes)]) {
       const raw = join(outDir, name);
       const packed = raw + '.gz.bin';
       if (!existsSync(packed) || statSync(packed).mtimeMs < statSync(raw).mtimeMs || !statSync(packed).size)

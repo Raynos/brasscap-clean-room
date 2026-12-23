@@ -57,5 +57,5 @@ export async function loadGround(packed = typeof DecompressionStream !== 'undefi
 }
 
 export async function farFile(name: string, bytes: number): Promise<ArrayBuffer> {
-  return check(name, bytes, await fetchWorld(name, false));
+  return groundFile(name, typeof DecompressionStream !== 'undefined', data => check(name, bytes, data));
 }
