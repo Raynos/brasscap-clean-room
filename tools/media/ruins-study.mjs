@@ -1,4 +1,4 @@
-// Reproduce the two kit studies on the same late save, in the actual game.
+// Reproduce the kit studies on the same late save, in the actual game.
 // node tools/media/ruins-study.mjs perdition before phone [view ...]
 import { browserUrlAsync, connect, closeSession } from './cdp.mjs';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -12,6 +12,11 @@ process.env.AGENT_BROWSER_IDLE_TIMEOUT = '1800000';
 process.env.AGENT_BROWSER_ARGS = '--mute-audio,--enable-unsafe-webgpu';
 mkdirSync('.shots', { recursive: true });
 const lenses = {
+  halt: [
+    ['cart', [258.68, 22.25, 217.31], [256.02, 22.32, 215.43], [261, 22, 210], 85, 45],
+    ['tyres', [257.38, 21.91, 217.5], [256.02, 22.05, 215.43], [261, 22, 210], 92, 52],
+    ['wheels', [253.55, 22.18, 214.04], [256.02, 22.15, 215.43], [261, 22, 210], 108, 56],
+  ],
   perdition: [
     ['street', [197, 128, 279], [165, 125, 282], [185, 122.8, 279], 67, 55],
     ['pier', [188, 130, 283.4], [172.5, 128, 294], [172, 124, 282.6], 84, 50],
@@ -44,7 +49,7 @@ const lenses = {
     ['back', [385.2, 9.7, 429], [382.6, 8.25, 431.8], [393, 7.2, 421], 76, 55],
   ],
 };
-if (!lenses[site]) throw Error('Use perdition or mother-lode');
+if (!lenses[site]) throw Error('Use halt, perdition or mother-lode');
 const p = await connect(await browserUrlAsync(session));
 try {
   await p.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: phone ? 3 : 1, mobile: phone });
@@ -58,14 +63,17 @@ try {
     const {pos,at,fov} = this._hold, V = this.THREE.Vector3
     this.g.cam.cine = {from:new V(...pos), at:new V(...at), fov, cut:true}
   }; true`);
-  const status = await p.eval('MEDIA.start("golden/' + site + '","' + (phone ? 'p' : 'd') + '",{fast:true,real:3}); MEDIA.done', 240000);
+  const shot = (site === 'halt' ? 'zone/' : 'golden/') + site;
+  const status = await p.eval('MEDIA.start("' + shot + '","' + (phone ? 'p' : 'd') + '",{fast:true,real:3}); MEDIA.done', 240000);
   if (status !== 'done') throw Error(await p.eval('MEDIA.error'));
   console.log(await p.eval('[innerWidth,innerHeight,devicePixelRatio,MEDIA.A.g.gfx.tier.name]'));
+  // Let the Halt's chapter card clear before looking under the cart.
+  if (site === 'halt') await p.eval('MEDIA.step(112)', 90000);
   for (const [name, eye, at, park, narrow, wide] of lenses[site]) {
     if (wanted.length && !wanted.includes(name)) continue;
     // At arm's length keep the sight line but focus just short of the object.
     // A focus behind the face asks the lens to cut a hole through it.
-    const focus = ['bit', 'bank', 'approach', 'steel', 'samples', 'spoil', 'bars'].includes(name) ? at.map((a, i) => eye[i] + 0.52 * (a - eye[i])) : at;
+    const focus = ['bit', 'bank', 'approach', 'steel', 'samples', 'spoil', 'bars', 'cart', 'tyres', 'wheels'].includes(name) ? at.map((a, i) => eye[i] + 0.52 * (a - eye[i])) : at;
     const view = [eye, focus, park, phone ? narrow : wide];
     console.log(name, await p.eval('(' + take.toString() + ')(' + JSON.stringify(view) + ')', 90000));
     writeFileSync('.shots/' + [site, tag, tier, name].join('-') + '.jpg', await p.shot(w, h, phone ? 0.75 : 1, 94));
@@ -97,6 +105,6 @@ async function take([eye, aim, [x, y, z], fov]) {
   if (g.gfx.camera.position.distanceTo(from) > 0.01) throw Error('lens moved');
   const { drawCalls, triangles } = g.gfx.renderer.info.render;
   const packs = g.world.dresser.packs;
-  const levels = packs.placed.filter((p) => ['perdition', 'silver'].includes(p.def.pack) && p.lod >= 0).map((p) => p.name + '/' + p.lod);
+  const levels = packs.placed.filter((p) => ['perdition', 'silver', 'halt'].includes(p.def.pack) && p.lod >= 0).map((p) => p.name + '/' + p.lod);
   return { drawCalls, triangles, packs: packs.stat, levels };
 }
