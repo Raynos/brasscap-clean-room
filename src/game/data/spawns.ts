@@ -177,7 +177,7 @@ export const OFF_BAND_CAMPS: Readonly<Record<string, string>> = {
 export const SPAWN_REGIONS: SpawnRegion[] = [
   // ======================================================== The Stage Road, 1-3
   // The north mesa round the trailhead and outside Brasscap's 70 m: the first
-  // things a drifter off the stage meets. Old Scratch runs the east flats.
+  // things a drifter off the stage meets. Old Scratch lies up in the rocks to the west.
   region('stage_road', '1-3', [
     pack('trail_coyotes', 282, 22, [COY, COY, COY], { r: 4, yaw: W }),
     lone('trail_rattler', 218, 8, RAT),
