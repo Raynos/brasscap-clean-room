@@ -159,6 +159,7 @@ export class Rpg implements System {
     const self = this;
     this.panels = new Panels({
       payroll: () => g.extras.payroll,
+      requestSave: () => this.autosave?.request(),
       root: g.hud.panels,
       state: st,
       quests: this.quests,
