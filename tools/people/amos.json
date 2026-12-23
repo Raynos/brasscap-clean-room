@@ -5,6 +5,7 @@
  "throat": 1.40,
  "root": [0.16, 0.125, 0.09],
  "hairline": 42,
+ "white": 0.6,
  "flatten": 0.7,
  "lines": 0.5,
  "tint": [1, 1, 1],
