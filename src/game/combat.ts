@@ -25,6 +25,7 @@ import type { Mob } from './mobs/mob';
 import { COMBO_CHAIN, playerHit, reloadSeconds, TRIGGER_REPEAT } from './rules';
 import { Trail } from './vfx';
 import { Climb, DRAW, planReload, reloadLength, roundsIn, type Reload } from './hands-logic';
+import { GunCycle } from './gun-cycle';
 import { Viewmodel } from './viewmodel';
 import { BodyDraw } from './body-draw';
 import { wakePost } from './rpg/posts';
@@ -147,6 +148,7 @@ export class Combat implements System {
   private counterT = 0;
   // --- guns
   private vm: Viewmodel;
+  private readonly cycle = new GunCycle();
   private clips: Record<string, number> = {};
   private fireCd = 0;
   private bloom = 0;
@@ -319,6 +321,7 @@ export class Combat implements System {
     const slung = guns.find((x) => x && x !== w && x.cls !== 'revolvers');
     stowOnBack(pl.human, slung ? slung.cls : null, fittings(slung), slung);
     this.vm.set(this.stance === 'gun' && w ? w.cls : null, fittings(w), w);
+    this.cycle.equip(this.held);
     if (this.held) this.trail.reset(pl.pos);
   }
 
@@ -441,6 +444,7 @@ export class Combat implements System {
     } else if (!this.swinging) pl.anim.aim = 0;
     this.vm.update(dt, { on: gunOut && !busy, seen: !cam.third, ads: cam.ads, speed: pl.speed, lookX: input.lookX, lookY: input.lookY, sprint: false, air: !pl.grounded, tanY: Math.tan((g.gfx.camera.fov * DEG) / 2), aspect: g.gfx.camera.aspect, far: this.markFar(dt) });
     if (gunOut) {
+      this.cycle.update(dt, this.vm, g.vfx, g.gfx.camera, cam.third, cam.ads, this.pair, this.loading);
       // light the hands as the head is lit: in the sun unless something stands between the eye and it
       const cg = g.gfx.camera;
       const sunDir = atmo.uSunDir.value;
@@ -1008,6 +1012,7 @@ export class Combat implements System {
     const left = !!this.pair && this.vm.side === 0;
     g.player.anim.offFired = left;
     const inHand = left ? this.pair : this.held;
+    this.cycle.fire(inHand, w.cls === 'revolvers' && this.vm.side === 0);
     const muzzle = cam.third && inHand ? new THREE.Vector3().copy(inHand.tip).applyMatrix4(inHand.mesh.matrixWorld) : this.vm.muzzle(cg, new THREE.Vector3());
     g.vfx.muzzle(muzzle, base, w.cls === 'coachgun' || w.cls === 'buffalo' ? 1.6 : 1, false, w.cls);
     const right = new THREE.Vector3().crossVectors(base, cg.up).normalize();
