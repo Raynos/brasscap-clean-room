@@ -329,6 +329,10 @@ export class Mob implements MobView {
   get trainBlind(): boolean {
     return blindToTrain({ onFrame: !!this.frame, aboard: !!this.host.sense.aboard, aggro: this.aggro });
   }
+  /** Of a camp, and the drifter is in the streets (or on the first quest's road). */
+  get calledHome(): boolean {
+    return !!this.host.sense.haven && !!this.spawnId;
+  }
   /** Can the player hit it right now? */
   get targetable(): boolean {
     return !this.dead && !this.burrowed;
@@ -802,7 +806,7 @@ export class Mob implements MobView {
     this.losT -= dt;
     if (this.losT <= 0) {
       this.losT = 0.22 + this.random.next() * 0.1;
-      if (this.blind || (host.sense.sheltered && !this.aggro) || this.trainBlind || host.hushed?.(this) || this.dist > Math.max(this.def.sight, this.def.leash) * 1.3) this.los = false;
+      if (this.blind || this.calledHome || (host.sense.sheltered && !this.aggro) || this.trainBlind || host.hushed?.(this) || this.dist > Math.max(this.def.sight, this.def.leash) * 1.3) this.los = false;
       else {
         _a.copy(this.wpos).setY(this.wpos.y + this.body.height * 0.85);
         _b.set(host.sense.x, host.sense.y + 1.3, host.sense.z);
@@ -814,7 +818,7 @@ export class Mob implements MobView {
     // ---- think
     // a camp by the line does not take up a fight the train carries past it: a shout off a car
     // does not rouse it (a shot into it still does)
-    if (this.alerted && this.hurt <= 0 && (this.trainBlind || host.hushed?.(this))) this.alerted = false;
+    if (this.alerted && this.hurt <= 0 && (this.trainBlind || this.calledHome || host.hushed?.(this))) this.alerted = false;
     this.wantSpeed = 0;
     this.faceSet = false;
     if (this.leaving) this.leave(dt);
