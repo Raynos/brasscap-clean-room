@@ -2,7 +2,7 @@
 // player's blows find them, the warnings they paint on the ground, the
 // things they throw, and what falls out of their pockets.
 import { siteOf } from '../../chars/impact';
-import { SilverVolley } from '../../chars/queenSilver';
+import { riverSpray, SilverVolley } from '../../chars/queenSilver';
 import { scriptIds } from '../../story/heard';
 import { cameFrom, PARRY, PERFECT, reactionOf, REPRIEVE, strainOf } from '../blows-logic';
 import * as THREE from 'three';
@@ -1414,14 +1414,15 @@ export class Mobs implements System, MobHost {
       s.mesh.rotation.x += dt * 9;
       s.mesh.rotation.z += dt * 7;
       const col = (s.mesh.material as THREE.MeshBasicMaterial).color;
-      if (s.owner.def.id === 'boss_silver_queen') {
+      const river = s.owner.def.id === 'boss_silver_queen';
+      if (river) {
         if (!end) (this.silver ??= new SilverVolley(g.gfx.scene)).add(s.mesh, _n);
-        this.vfx.burst(s.pos, { shape: 'drop', n: 1, speed: [0.2, 1], life: [0.1, 0.26], size: [0.12, 0.37], color: [1.45, 2.3, 3], gravity: 8 });
+        riverSpray(this.vfx, s.pos, end);
       } else this.vfx.burst(s.pos, { n: 1, speed: [0, 0.6], life: [0.2, 0.45], size: [s.radius * 0.5, s.radius * 0.8], grow: 0.2, color: [col.r, col.g, col.b], add: true });
       if (end) {
         s.live = false;
         s.mesh.visible = false;
-        this.vfx.burst(s.pos, { n: 12, speed: [1, 6], life: [0.2, 0.5], size: [0.06, 0.16], color: [col.r, col.g, col.b], add: true, gravity: 9 });
+        if (!river) this.vfx.burst(s.pos, { n: 12, speed: [1, 6], life: [0.2, 0.5], size: [0.06, 0.16], color: [col.r, col.g, col.b], add: true, gravity: 9 });
         // the splash is for a near miss: a gob that struck has already done its work
         if (!struck && s.volley !== this.volleyHurt && s.radius > 0.6 && _a.distanceTo(s.pos) < s.radius * 1.6 && this.hurtPlayer(s.owner, s.mult * 0.6, { kind: 'blast' })) this.volleyHurt = s.volley;
       }
