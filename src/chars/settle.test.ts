@@ -77,7 +77,7 @@ describe('a stop', () => {
 
 /** The player's own jump (game/player.ts): 8.9 m/s up, 26 m/s2 down, the body told it is in the air 0.08 s after it is. */
 function jump(id: number, speed: number, hz = 60) {
-  const { h, a } = drifter(id);
+  const { h, a, sole } = drifter(id);
   const dt = 1 / hz;
   a.speed = speed;
   const bones = h.rig.bones;
@@ -111,8 +111,21 @@ function jump(id: number, speed: number, hz = 60) {
     air.push(step());
   }
   const ground = [];
-  for (let k = 0; k < 0.7 * hz; k++) ground.push({ t: k * dt, ...step() });
-  return { stand, air, ground };
+  const gone = [0, 0];
+  let slip = 0;
+  let was: Vector3[][] | null = null;
+  for (let k = 0; k < 0.7 * hz; k++) {
+    ground.push({ t: k * dt, ...step() });
+    const now = FEET.map((j) => [sole(j, false), sole(j, true)]);
+    now.forEach((q, i) => {
+      const low = q[0]!.y < q[1]!.y ? 0 : 1;
+      const last = was?.[i]?.[low];
+      gone[i] = last && q[low]!.y < NEAR && last.y < NEAR ? gone[i]! + Math.hypot(q[low]!.x - last.x, q[low]!.z - last.z) : 0;
+      slip = Math.max(slip, gone[i]!);
+    });
+    was = now;
+  }
+  return { stand, air, ground, slip };
 }
 
 describe('a jump', () => {
@@ -120,18 +133,20 @@ describe('a jump', () => {
     it(`${name}: pushes, tucks, reaches, and takes the weight`, () => {
       for (const d of DRIFTERS) {
         for (const hz of [30, 60]) {
-          const { stand, air, ground } = jump(d.id, speed, hz);
+          const { stand, air, ground, slip } = jump(d.id, speed, hz);
           const near = (v: number) => air.reduce((m, x) => (Math.abs(x.vy - v) < Math.abs(m.vy - v) ? x : m));
           const push = near(5.8);
           const tuck = near(0);
           const reach = near(-7.6);
           const low = ground.reduce((m, x) => (x.hip < m.hip ? x : m));
-          if (process.env.MOTION) console.log('jump', name, d.id, hz, JSON.stringify({ stand, push, tuck, reach, low }, (_, v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v)));
+          if (process.env.MOTION) console.log('jump', name, d.id, hz, JSON.stringify({ slip, stand, push, tuck, reach, low }, (_, v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v)));
           // the leg that pushes is long, both are folded at the top, and long again for the ground
           expect(push.soft).toBeLessThan(0.45);
           expect(tuck.knees).toBeGreaterThan(1.1);
           expect(push.leg - tuck.leg).toBeGreaterThan(0.12);
           expect(reach.leg - tuck.leg).toBeGreaterThan(0.12);
+          // the boots stay where they came down (running on, the next step still comes in low over the ground)
+          expect(slip).toBeLessThan(speed ? 0.1 : 0.03);
           // the knees take it, soon and not at once, and the body comes up again
           expect(stand.hip - low.hip).toBeGreaterThan(0.12);
           expect(low.t).toBeGreaterThan(0.03);
