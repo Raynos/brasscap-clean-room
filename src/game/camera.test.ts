@@ -98,3 +98,40 @@ describe('off a roof to the car in front', () => {
     expect(rest.getSize(v).length()).toBeLessThan(0.25);
   }, 120_000);
 });
+
+// The Judge's vultures with the thumb turning the view up at them: the lens lay on the ground in the sage, over 15% of
+// the picture in 5 looks of 28.
+describe('looking up at a foe overhead', () => {
+  it.each([
+    ['on a phone', 402 / 874],
+    ['on a desktop', 1440 / 900],
+  ])('the lens keeps off the ground, and both are in the picture %s', async (_, aspect) => {
+    const ph = await Physics.create();
+    ph.addBox(new THREE.Vector3(0, -0.5, 0), new THREE.Vector3(40, 0.5, 40));
+    ph.step();
+    const pl = new Player(ph, new THREE.Scene());
+    const v = new THREE.Vector3();
+    for (const [up, far] of [[3, 2.5], [3.5, 4], [4.5, 6]] as const) {
+      const lens = new THREE.PerspectiveCamera(60, aspect, 0.12, 500);
+      const cam = new CameraRig(lens, ph);
+      const foe = { x: 0.4, y: up, z: far };
+      cam.pitch = -0.12;
+      cam.director.ask('fight', { rank: 'fight', arm: 4.3, lift: 0, second: foe, tall: 1 });
+      for (let i = 0; i < 180; i++) {
+        pl.teleport(0, 0, 0, 0, false);
+        // (the thumb on the foe all the time, as the check's own hand is)
+        const want = Math.atan2(foe.y + 0.6 - lens.position.y, Math.hypot(foe.x - lens.position.x, foe.z - lens.position.z));
+        cam.pitch += Math.max(-0.12, Math.min(0.12, want - cam.pitch));
+        cam.director.idle = 0;
+        cam.update(1 / 60, pl);
+      }
+      lens.updateMatrixWorld(true);
+      const at = `${up} m up, ${far} m off, lens ${lens.position.toArray().map((a) => a.toFixed(2))}, pitch ${cam.pitch.toFixed(2)}`;
+      expect(lens.position.y, at).toBeGreaterThan(0.55);
+      const him = v.set(0, 1.3, 0).project(lens).y;
+      expect(Math.abs(him), `him: ${at}`).toBeLessThan(0.95);
+      const it2 = v.set(foe.x, foe.y + 0.5, foe.z).project(lens).y;
+      expect(Math.abs(it2), `the foe: ${at}`).toBeLessThan(0.98);
+    }
+  }, 60_000);
+});

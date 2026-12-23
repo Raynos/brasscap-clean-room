@@ -851,6 +851,12 @@ export class Horse implements System {
     return !!this.g.physics.raycast(_d, _up, 40, QUERY_WORLD_ONLY);
   }
 
+  /** With the drifter in the saddle: both of them there at once (unstuck.ts). */
+  setDown(x: number, y: number, z: number): void {
+    this.warp(x, y, z, this.yaw);
+    this.seatRider(0);
+  }
+
   /** Put her somewhere at once (feet at y), standing. */
   private warp(x: number, y: number, z: number, yaw: number): void {
     this.refuge.reset();

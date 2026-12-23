@@ -73,7 +73,13 @@ export const hand = { sun: { value: 1 }, key: { value: new THREE.Vector3(0, 1, 0
  * builds every lit surface. Without it (the unit tests, in node, where the
  * base cannot load) `makeLit` hands out a stand-in that holds the same handles.
  */
-export const litBase: { make: ((opts: LitOpts) => THREE.Material) | null } = { make: null };
+export const litBase: { make: ((opts: LitOpts) => THREE.Material) | null; thin: ((m: THREE.Material, on: boolean) => void) | null } = { make: null, thin: null };
+
+/** Draw a body's material as thin as its `uOpacity` says (somebody in the lens's way), or whole again. */
+export function thinLit(m: THREE.Material, on: boolean): void {
+  if (litBase.thin && (m as { isNodeMaterial?: boolean }).isNodeMaterial) litBase.thin(m, on);
+  else m.transparent = on;
+}
 
 /** A lit, faceted material. Vertex colours are albedo (alpha = gloss). */
 export function makeLit(opts: LitOpts = {}): THREE.ShaderMaterial {
