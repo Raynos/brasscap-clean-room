@@ -1031,6 +1031,16 @@ export class Steed extends Base {
   private heat = 0;
   // idle business
   private restSide = 0;
+  private resting = false;
+  private earTarget = 0;
+  private attention = 0;
+  private listening = [0, 0];
+
+  /** Bearing in mare space. One ear follows the source, one guards ahead. */
+  listen(bearing: number, strength = 1) {
+    this.earTarget = THREE.MathUtils.clamp(bearing, -2.45, 2.45);
+    this.attention = THREE.MathUtils.clamp(strength, 0, 1);
+  }
   private restK = 0;
   private restT = 3;
   private ear = [0, 0];
@@ -1205,10 +1215,15 @@ export class Steed extends Base {
     this.restT -= dt;
     if (this.restT <= 0) {
       this.restT = 6 + ((this.t * 13 + this.seed * 5) % 7);
-      this.restSide = this.restSide === 0 ? (Math.floor(this.t * 3 + this.seed) % 2 ? 1 : -1) : 0;
+      if (this.legacy) this.restSide = this.restSide === 0 ? (Math.floor(this.t * 3 + this.seed) % 2 ? 1 : -1) : 0;
+      else {
+        this.resting = !this.resting;
+        if (this.resting) this.restSide = this.restSide ? -this.restSide : (this.seed % 2 ? 1 : -1);
+      }
     }
     const wantRest = sp < 0.1 && rear < 0.05 && bk < 0.05 && !this.airborne ? 1 : 0;
-    this.restK += (wantRest * Math.abs(this.restSide) - this.restK) * (1 - Math.exp(-dt * (wantRest ? 2.2 : 9)));
+    const weight = this.legacy ? Math.abs(this.restSide) : Number(this.resting);
+    this.restK += (wantRest * weight - this.restK) * (1 - Math.exp(-dt * (wantRest ? 2.2 : 9)));
     const rest = this.restK;
     const restSide = this.restSide || 1;
 
@@ -1217,6 +1232,11 @@ export class Steed extends Base {
     R[S.body * 3 + 2] = lean + sway + restSide * rest * 0.03 + this.flinchX * 0.3;
     O[S.body * 3 + 1] = bob + sag + Math.sin(t * 1.7) * 0.004 * idle - rest * 0.012 - bk * 0.1;
     O[S.body * 3 + 2] = -bk * 0.09;
+    if (!this.legacy) {
+      O[S.body * 3] = -0.04 * restSide * rest;
+      O[S.chest * 3] = 0.031 * restSide * rest;
+      R[S.body * 3 + 2] += 0.026 * restSide * rest;
+    }
     R[S.chest * 3] = gather * 0.07 - pitch * 0.2;
     if (!this.legacy) {
       // Rock onto the trailing hind, lift the forehand, then fold the loin
@@ -1264,6 +1284,16 @@ export class Steed extends Base {
     R[S.head * 3 + 1] = ly * 0.25 + shake * 0.07;
     R[S.head * 3 + 2] = shake * 0.16 - turnLook * 0.3;
     R[S.jaw * 3] = rear * 0.34 + Math.max(0, shake) * 0.12 + bk * 0.14;
+    // With the drifter away Horse.idle eases lookPitch up to 1.5. Fold
+    // the neck at its root, open the poll and crop close to the ground.
+    const graze = this.legacy ? 0 : idle * smooth(0.12, 1.5, lp) * (1 - rear);
+    if (graze > 0) {
+      R[S.neck1 * 3] += graze * (0.96 + 0.024 * Math.sin(t * 2.7));
+      R[S.neck2 * 3] += graze * 0.07;
+      R[S.head * 3] -= graze * 1.35;
+      R[S.jaw * 3] += graze * (0.06 + 0.045 * Math.sin(t * 9));
+      O[S.chest * 3 + 1] -= 0.05 * graze;
+    }
     if (!this.legacy) {
       O[S.neck2*3+2] = .046*mg + .23*reachOut;
       R[S.head*3] -= .105*mg + .48*reachOut;
@@ -1286,7 +1316,17 @@ export class Steed extends Base {
       R[b * 3] = lerp(0.12 + this.alert * 0.22, -0.95, flat) + this.ear[i]! * 0.5 * (1 - flat);
       R[b * 3 + 1] = side * (this.ear[i]! * -1.1 * (1 - flat) + shake * 0.2);
       R[b * 3 + 2] = side * (-0.1 - flat * 0.25) + shake * 0.3;
+      if (!this.legacy) {
+        const a = this.earTarget;
+        const follow = side * a > 0 ? 1 : 0.18;
+        const goal = this.attention * a * follow * (1 - flat * 0.72);
+        this.listening[i] += (goal - this.listening[i]) * (1 - Math.exp(-dt * 12));
+        R[b * 3 + 1] += this.listening[i];
+        R[b * 3 + 2] -= 0.16 * this.listening[i];
+        R[b * 3] -= Math.abs(this.listening[i]) * 0.14;
+      }
     }
+    this.attention *= Math.exp(-dt * 2.4);
 
     // ---- the legs: each hoof on its own beat, on the ground while its cycle is under the duty
     const thb = R[S.body * 3]!;
@@ -1311,6 +1351,10 @@ export class Steed extends Base {
       const ci = st.cycle(i);
       let tz = fet[2] + (fore ? -0.012 * mw - 0.06 * (1 - mw) : 0.02 + 0.1 * run) * moving;
       let ty: number = fet[1];
+      if (fore) {
+        tz += (left ? 0.16 : -0.10) * graze;
+        ty += Math.sin(graze * Math.PI) * 0.05;
+      }
       let curl = 0;
       if (ci < g.duty) {
         const k = ci / g.duty;
@@ -1428,7 +1472,7 @@ export class Steed extends Base {
       this.swishT = 2.5 + ((this.t * 9 + this.seed * 2) % 5);
       this.swish = (Math.floor(this.t * 5) % 2 ? 1 : -1) * 0.9;
     }
-    this.swish *= Math.exp(-dt * 3.2);
+    this.swish *= Math.exp(-dt * (this.legacy ? 3.2 : 2.3));
     const stream = (this.legacy ? 1.3 : .91) * smooth(2, 12, sp) + rear * 0.5 + bk * 0.5 + air * 0.3;
     const sk = Math.min(1, stream);
     const whip = Math.sin(t * (2.2 + fly * 9)) * (0.05 + fly * 0.09);

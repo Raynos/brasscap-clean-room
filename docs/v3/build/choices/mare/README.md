@@ -96,3 +96,19 @@ white fell from 255 to 171. Bisecting the index range until just one
 triangle remained isolated vertices 3945, 3942 and 3946 on the back of
 the courier's leather strap at middle distance. Damage flash was zero.
 People has the findings. The precise shader cause is still open.
+
+## At rest
+
+Life compares the old and new ears, weight shift and snort. In still,
+the top row shows a weight shift and swish, the bottom a snort. Life-phone
+is the idle mare in the simulated game camera. Mounts shows both approaches
+and the head going down to graze. On level ground with the steady grazing
+input the lowest head or jaw vertex was 57–69 mm up, down from 599–612 mm.
+
+Over 30 seconds at 30 Hz the hip centre travelled 40 mm each way, up from
+zero, and a point 27 cm below the last tail joint reached 500 mm from
+centre, up from 433 mm. A source 5 m to the left brought that ear to
+1.57 radians from zero. There were two automatic snorts in both runs.
+With a 2.65 rad/s turn the body banked 0.136 radians. At the end of a
+simulated brake from 13 m/s the body dropped 131 mm, up from 99 mm.
+The ear swivel is subtle at the normal camera distance.

@@ -5,6 +5,7 @@ import { B, buildHumanoid } from './humanoid';
 import { lookFor } from './looks';
 import { HumanAnim } from './humanAnim';
 import { MareSeat } from './mareSeat';
+import { MareHearing } from './mareLife';
 import { Steed, STEEDS, STEED } from './steed';
 import { riderPost } from '../game/horse-logic';
 import { forwardSeat } from './gait';
@@ -193,4 +194,85 @@ it('puts the leading boot in the iron on the way up and the way down', () => {
       const boot = h.rig.bones[side > 0 ? B.footL : B.footR].localToWorld(new THREE.Vector3(0, -0.07, 0.105));
       expect(boot.distanceTo(new THREE.Vector3(side * 0.37, 0.93, 0.1))).toBeLessThan(0.015);
     }
+});
+
+it('listens on the source side, follows it through a turn, then lets go', () => {
+  const s = new Steed(STEEDS.horse_bay!);
+  const hearing = new MareHearing();
+  const run = (n: number) => {
+    for (let i = 0; i < n; i++) {
+      hearing.update(1 / 60, s);
+      s.update(1 / 60);
+    }
+  };
+  const ear = (name: string) => s.rig.rot[s.rig.index[name] * 3 + 1];
+  hearing.hear(s, { x: 60, y: 0, z: 0 });
+  run(5);
+  expect(ear('earL')).toBe(0);
+  hearing.hear(s, { x: 5, y: 0, z: 0 }, 0.9);
+  run(15);
+  expect(ear('earL')).toBeGreaterThan(1.2);
+  expect(ear('earR')).toBeLessThan(0.35);
+  s.root.rotation.y = Math.PI;
+  run(18);
+  expect(ear('earR')).toBeLessThan(-1.2);
+  run(45);
+  expect(Math.abs(ear('earR'))).toBeLessThan(0.035);
+});
+
+it('changes the loaded hip, switches the tail and snorts while standing', () => {
+  const s = new Steed(STEEDS.horse_bay!, 1);
+  const r = s.rig;
+  let left = 0,
+    right = 0,
+    swish = 0,
+    snorts = 0,
+    flick = 0;
+  for (let i = 0; i < 30 * 30; i++) {
+    s.update(1 / 30);
+    left = Math.max(left, r.off[r.index.body * 3]);
+    right = Math.min(right, r.off[r.index.body * 3]);
+    swish = Math.max(swish, Math.abs(r.rot[r.index.tail3 * 3 + 2]));
+    flick = Math.max(flick, Math.abs(r.rot[r.index.earL * 3 + 1]));
+    if (s.snorted) snorts++;
+  }
+  expect(left).toBeGreaterThan(0.035);
+  expect(right).toBeLessThan(-0.035);
+  expect(swish).toBeGreaterThan(0.25);
+  expect(flick).toBeGreaterThan(0.65);
+  expect(snorts).toBeGreaterThan(0);
+  s.speed = 8.6;
+  s.turn = 2.65;
+  for (let i = 0; i < 45; i++) s.update(1 / 60);
+  expect(Math.abs(r.off[r.index.body * 3])).toBeLessThan(0.001);
+  expect(r.rot[r.index.body * 3 + 2]).toBeLessThan(-0.1);
+  s.turn = 0;
+  s.speed = 13;
+  for (let i = 0; i < 40; i++) s.update(1 / 60);
+  s.brake = 1;
+  for (let i = 0; i < 40; i++) {
+    s.speed = (13 * (39 - i)) / 40;
+    s.update(1 / 60);
+  }
+  expect(r.off[r.index.body * 3 + 1]).toBeLessThan(-0.12);
+  expect(r.rot[r.index.body * 3]).toBeLessThan(-0.24);
+});
+
+it('lowers the muzzle into the grass with the forefeet apart', () => {
+  const s = new Steed(STEEDS.horse_bay!);
+  s.lookPitch = 1.5;
+  for (let i = 0; i < 80; i++) s.update(1 / 60);
+  s.root.updateMatrixWorld(true);
+  const m = s.mesh;
+  const v = new THREE.Vector3();
+  const joints = m.geometry.attributes.skinIndex;
+  let lip = Infinity;
+  for (let i = 0; i < joints.count; i++) {
+    if (joints.getX(i) !== s.rig.index.head && joints.getX(i) !== s.rig.index.jaw) continue;
+    m.getVertexPosition(i, v);
+    lip = Math.min(lip, v.y);
+  }
+  expect(lip).toBeGreaterThan(0);
+  expect(lip).toBeLessThan(0.1);
+  expect(s.hoof(0, v).z - s.hoof(1, v).z).toBeGreaterThan(0.18);
 });
