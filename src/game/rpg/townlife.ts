@@ -24,6 +24,7 @@ import {
   DRIFTERS,
   drifterShown,
   giveWay,
+  passDog,
   BERTH,
   lineLength,
   MAIN_STREET,
@@ -227,7 +228,8 @@ export class TownLife {
       // in a talk, round him and whoever he is talking to, never between them
       const px = p.x - f.pos.x;
       const pz = p.z - f.pos.z;
-      const talk = g.rpg.talkPartner;
+      const dog = g.dog?.body.root.visible ? g.dog : null;
+      const talk = g.rpg.talkPartner ?? (dog?.petting ? dog : null);
       let ox = px;
       let oz = pz;
       let room: number = BERTH.room;
@@ -236,7 +238,8 @@ export class TownLife {
         oz = (p.z + talk.pos.z) / 2 - f.pos.z;
         room = BERTH.room + Math.hypot(talk.pos.x - p.x, talk.pos.z - p.z) / 2 + 0.6;
       }
-      const way = d > 1e-4 && Math.abs(p.y - f.pos.y) < 3 ? giveWay(dx / d, dz / d, ox, oz, room) : { x: dx / (d || 1), z: dz / (d || 1), wait: false };
+      let way = d > 1e-4 && Math.abs(p.y - f.pos.y) < 3 ? giveWay(dx / d, dz / d, ox, oz, room) : { x: dx / (d || 1), z: dz / (d || 1), wait: false };
+      if (dog && !talk && Math.abs(dog.pos.y - f.pos.y) < 1.5) way = passDog(way, f.pos, dog.pos);
       const step = way.wait ? 0 : f.pace * dt;
       if (d <= step) {
         f.pos.x = tgt.x;

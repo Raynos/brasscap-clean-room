@@ -24,6 +24,7 @@ export abstract class PawRig extends Base {
     fall,
     acting,
     reach = 0,
+    sit = 0,
     swipe = 0,
     air = Number(this.airborne),
     catching = 0,
@@ -37,6 +38,7 @@ export abstract class PawRig extends Base {
     fall: number;
     acting: boolean;
     reach?: number;
+    sit?: number;
     swipe?: number;
     air?: number;
     catching?: number;
@@ -63,7 +65,11 @@ export abstract class PawRig extends Base {
       ankle.set(
         d * x,
         y + (i === 0 ? 0.22 * swipe : 0) + (hind ? 0.055 : -0.098) * catching,
-        strideZ + (hind ? -0.24 : 0.28) * reach + (i === 0 ? 0.215 * swipe : 0) + (hind ? 0.37 : -0.11) * catching,
+        strideZ +
+          (hind ? 0.173 : -0.09) * sit +
+          (hind ? -0.24 : 0.28) * reach +
+          (i === 0 ? 0.215 * swipe : 0) +
+          (hind ? 0.37 : -0.11) * catching,
       );
 
       // A sudden change of gait can put the new support phase on top
@@ -90,7 +96,7 @@ export abstract class PawRig extends Base {
       const dist = ankle.distanceTo(pole);
       const straight = smooth(hind ? 0.437 : 0.398, hind ? 0.537 : 0.472, dist);
       const pitch = T.MathUtils.lerp(
-        (hind ? -0.69 : -0.08) + 0.67 * lift - (hind ? 0.32 : 0.67) * down,
+        (hind ? -0.69 - sit * 0.64 : -0.08) + 0.67 * lift - (hind ? 0.32 : 0.67) * down,
         -Math.atan2(ankle.z - pole.z, pole.y - ankle.y),
         straight,
       );

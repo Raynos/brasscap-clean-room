@@ -16,6 +16,8 @@ export type Stock = {
   pose: 'graze' | 'stand' | 'lie';
   old: boolean;
   hide: number;
+  /** Solid, belted, pied or smoky. Unspecified cattle vary by herd index. */
+  pattern?: 0 | 1 | 2 | 3;
 };
 
 function steer(m: MeshBuilder, s: Stock, b: number, far: boolean) {
@@ -54,7 +56,7 @@ function steer(m: MeshBuilder, s: Stock, b: number, far: boolean) {
   );
   // Solid bay, a pale belt, pied haunches or a smoky saddle. Use the
   // same coordinates at both distances. No extra layer over the hide.
-  const pattern = old ? 0 : (b / 5 + 1) % 4;
+  const pattern = old ? 0 : (s.pattern ?? (b / 5 + 1) % 4);
   for (let i = first; pattern && i < m.count; i++) {
     const x = m.pos[i * 3],
       y = m.pos[i * 3 + 1],
@@ -151,16 +153,27 @@ function steer(m: MeshBuilder, s: Stock, b: number, far: boolean) {
         );
       } else {
         const knee: Skin = [b, body, 0.32];
+        // The shoulder starts inside the barrel. Follow the blade down
+        // and forward, folding back at the elbow. Carry the pied patch
+        // down to the brisket without a seam.
+        const bib = fore && pattern === 2;
         const shin: Slice[] = [
-          [[x, 0.989, z], 0.155, 0.181, coat, body],
-          [[x, 0.739, z + (fore ? 0.034 : 0.071)], 0.141, 0.163, coat, body],
-          [[x, 0.553, z + (fore ? -0.02 : 0.113)], 0.097, 0.094, flank, knee],
+          [[fore ? d * 0.125 : x, fore ? 1.049 : 0.989, fore ? 0.362 : z], fore ? 0.135 : 0.155, 0.181, coat, body],
+          [
+            [fore ? d * 0.216 : x, fore ? 0.816 : 0.739, z + (fore ? 0.04 : 0.071)],
+            fore ? 0.15 : 0.141,
+            fore ? 0.174 : 0.163,
+            bib ? shade(white, 0.82) : coat,
+            body,
+          ],
+          [[x, 0.553, z + (fore ? -0.02 : 0.113)], 0.097, 0.094, bib ? cream : flank, knee],
           [[x, 0.377, z + step * 0.68 + (fore ? 0.038 : -0.087)], 0.073, 0.075, coat, knee],
           [[x, 0.163, z + step - 0.023], 0.051, 0.052, flank, b],
           [[x, 0.092, z + step], 0.067, 0.068, flank, b],
           [[x, 0.081, z + step + 0.009], 0.071, 0.072, hoof, b],
           [[x, 0, z + step + 0.035], 0.083, 0.102, dark, b],
         ];
+        if (fore && !far) shin.splice(2, 0, [[d * 0.212, 0.675, 0.481], 0.133, 0.132, bib ? shade(white, 0.72) : coat, body]);
         tube(far ? shin.filter((_, i) => i === 0 || i === 3 || i === 6 || i === 7) : shin, 4);
         for (let i = m.count - (far ? 3 : 4); i < m.count; i++) m.pos[3 * i + 1] = 0;
       }
@@ -175,7 +188,7 @@ function steer(m: MeshBuilder, s: Stock, b: number, far: boolean) {
       [[-0.03, 0.237, -1.105], 0.021, 0.011, dark, tail],
       [[-0.045, 0.158, -1.166], 0.003, 0.003, dark, tail],
     ],
-    5,
+    4,
   );
   if (!far) point(m, [-0.03, 0.5, -0.955], [0.047, 0.457, -0.93], [-0.013, 0.344, -1.084], [0.082, 0.176, -1.026], dark, tail);
 }
