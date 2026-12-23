@@ -3,6 +3,7 @@
 import { Group, Mesh, Vector3, type ShaderMaterial } from 'three';
 import { MeshBuilder } from '../../chars/build';
 import { makeLit } from '../../render/lit';
+import { input } from '../../input';
 import { Household, hallway } from './ranch-house';
 import type { HumanBody } from './body';
 import type { Game } from '../game';
@@ -27,6 +28,7 @@ export class RanchFire {
   private broken?: Mesh<import('three').BufferGeometry, ShaderMaterial>;
   private door?: Group;
   private elapsed = 0;
+  private looking = false;
 
   begin(): void {
     this.clean();
@@ -188,6 +190,8 @@ export class RanchFire {
    * unlit hall for the handoff, then closes over it and releases its meshes. */
   open(g: Game): void {
     this.elapsed = 0;
+    this.looking = !g.state.dead && !g.horse?.mounted;
+    if (this.looking) g.combat?.putAway();
     g.rpg?.npcs?.placeAll();
     this.house.walk(g);
     const frame = (this.door = new Group());
@@ -213,13 +217,25 @@ export class RanchFire {
     g.sound.cue('door', frame.position);
   }
 
-  finish(dt: number): void {
+  finish(g: Game, dt: number): void {
     if (!this.door) {
       this.house.release();
       if (this.broken) this.clean();
       return;
     }
     this.elapsed += dt;
+    // Follow Walt out of the door, then hand the view to the bay. The first
+    // look input ends the assist for good, even if the thumb stops again.
+    if (this.looking) {
+      const t = this.elapsed, p = g.player.pos, h = g.horse;
+      if (t > 3.4 || g.state.dead || h?.mounted || Math.abs(input.lookX) + Math.abs(input.lookY) > 0.002) this.looking = false;
+      else {
+        const bay = t > 1.95 && h?.present;
+        const dx = (bay ? h.pos.x : 447.66 - 1.4 * t) - p.x;
+        const dz = (bay ? h.pos.z : 248.75) - p.z;
+        if (Math.hypot(dx, dz) > 1.1) g.cam.director?.follow('play', Math.atan2(dx, dz), 4, dt, { pitch: -0.12, after: 0.2 });
+      }
+    }
     const u = Math.max(0, Math.min(1, this.elapsed / 0.48, (6 - this.elapsed) / 0.82));
     this.door.children[1]!.rotation.y = -1.95 * u * u * (3 - 2 * u);
     if (this.elapsed >= 6) this.clean();
