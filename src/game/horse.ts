@@ -1314,7 +1314,7 @@ export class Horse implements System {
             g.vfx.impact(_v.setY(RIVER_Y + 0.02), _up, 'water');
             if (Math.random() < 0.3) g.sound.cue('splash', _v, 0.5);
           }
-        } else if (dust > 0 && !this.coveredHere) g.vfx.dust(_v, dust);
+        } else if (dust > 0 && !this.coveredHere) g.vfx.dust(_v, dust, undefined, this.vel, 'hoof');
       }
     }
     if (this.skidding && this.grounded) {
@@ -1322,7 +1322,7 @@ export class Horse implements System {
       if (this.skidFx <= 0) {
         this.skidFx = 0.05;
         const i = Math.random() < 0.5 ? 2 : 3;
-        g.vfx.dust(this.hoofAt(i, _v), this.depth > 0.12 ? 0.2 : 0.55);
+        g.vfx.dust(this.hoofAt(i, _v), this.depth > 0.12 ? 0.2 : 0.55, undefined, this.vel, 'hoof');
         if (Math.random() < 0.4) this.hoof(i, 0.5, 0.8);
       }
     }
