@@ -2,11 +2,11 @@
 
 The Judge's own marks, 23 December 2026.
 
-**7 rows under 7, 32 at 7, 12 at 8, 5 without a mark.**
+**7 rows under 7, 33 at 7, 12 at 8, 4 without a mark.**
 
 - **The bar:** 7 could stand in a good commercial game, 9 is Jake's bar.
-- **Builds:** 966c732a, 9183825c, 8ef8454b, ec555c10, 101cc7aa, f76f7158 and
-  88ac1a5f, all of this morning. The land is the same in all of them.
+- **Builds:** 966c732a, 9183825c, 8ef8454b, ec555c10, 101cc7aa, f76f7158,
+  88ac1a5f and b5323fa2, all of this morning. The land is the same in all.
 - **How** says where the mark comes from:
   - **S** seen by me on the twelfth, in pictures and strips I took.
   - **M** measured on the twelfth: my checks, or the logs of the bots.
@@ -33,10 +33,11 @@ The Judge's own marks, 23 December 2026.
 What each one needs:
 
 - **P7 Really done.** One run from a new game to the roll of names on this
-  build. The lead's bot did quests 1 to 6 with one death and beat Lou, then
-  stood below Rosa's camp for 900 s: there was no way up. There are ladders
-  now, but the run was not repeated. Quests 10 and 13 were each finished alone
-  by a bot today. Quests 8, 9 and 11: no finished run today that I know of.
+  build. The lead's bot did quests 1 to 6 with one death, then found no way up
+  to Rosa's camp. There are ladders now; the run was not repeated from the
+  start. Story's bot finished quest 10 (249 s), quest 11 (699 s) and quest 13
+  (762 s, 4 deaths) today, each on its own. Quests 7, 8 and 9: no finished run
+  today that I know of at 12:40, though the bots beat Lou and Bess in them.
 - **P3 Every square metre.** The slope at Ma Hobb's still and the feet of the
   buttes are one smooth colour at 2 m. The side track at the Halt hangs over a
   ditch. An orange drop hangs in the camp near (262, 262).
@@ -63,7 +64,7 @@ What each one needs:
 |-----|------|------------------------------------------------|-------|--------|
 | G1  | 7    | Town, road, roofs one picture; bounty men old  | S     | Beasts |
 | G3  | 7    | Sun, storm, lamps superb; mine readable again  | S     | lead   |
-| G4  | 7    | Roof, lift, duel, bite framed; Jim unseen      | S     | Story  |
+| G4  | 7    | Roof, lift, duel, bite framed; hat not reseen  | S     | Story  |
 | G6  | 7    | Dust, smoke, storm with depth; route readable  | S     | lead   |
 | W2  | 7    | Side ways on all three levels; not walked      | R     | Town   |
 | W3  | 7    | Real high points; nobody watched all 13        | S R   | Story  |
@@ -90,6 +91,7 @@ What each one needs:
 | U5  | 7    | Own bar, right keys, gone at rest; one size    | S     | lead   |
 | U6  | 7    | Doors, river, train on it; heights not tried   | S     | lead   |
 | U9  | 7    | One line, true so far; hides why it waits      | S     | Story  |
+| U11 | 7    | Jump, gun, map hints good; duck, call unseen   | S     | Story  |
 | P1  | 7    | Things have form; coach folk, bounty men old   | S     | Beasts |
 | P4  | 7    | 0 of 80 snags on foot, 2 on the mare; river ok | S 11  | Town   |
 | P5  | 7    | simulated: no crash, memory flat; much garbage | M 11  | lead   |
@@ -118,7 +120,6 @@ What each one needs:
 | W8  | -    | Tests: finds pay once; no search was filmed    | T     | Town   |
 | M6  | -    | Needs people and a diary of an hour            | -     | Story  |
 | M12 | -    | Needs strangers who finished the game          | -     | Story  |
-| U11 | -    | Not seen: the bot needs none                   | -     | Story  |
 | P6  | -    | Never measured on a quiet machine or a phone   | -     | lead   |
 
 Seen today: every row with S, M or T. Carried over whole from the eleventh:
@@ -136,17 +137,20 @@ W10, M8, A8, U2, U7, U10. In part: W4, M7, P4, P5, U8.
 I saw these mended: walking under the river, the left arm like a cane, black
 tunnels, footprints on the river, a yellow pillar over a raider at arm's
 length, the gallery's count over its card and its missing gun button, Crowe's
-chapter four levels too low.
+chapter four levels too low. In 62 s on b5323fa2 nobody climbed the wagon on
+Main Street.
 
 The lead reports these mended, and I have not seen it: a rider up a
 Needle, ripples like height lines, Sato with two bodies, words under a banner,
-people walking over the wagon on Main Street.
+Jim out of sight when he shoots the hat.
 
 Still open: the passenger at the start of quest 13, the ditch at the Halt, the
-orange drop, Jim out of sight in the scene with the hat, the coach passengers'
-old bodies.
+orange drop, the coach passengers' old bodies. Two passers-by who meet a
+player standing in their way wait behind her, one inside the other, for 50 s
+and more. In the opening she can stand up to 0.7 m beside a flat car's deck;
+a jump brings her back up, so nobody is stuck.
 
-Pictures of all of them: `docs/v3/build/judge/e12/`.
+Pictures of most of them: `docs/v3/build/judge/e12/`.
 
 ## The rows by name
 
