@@ -145,7 +145,11 @@ def neck_cloth(t, over, colour, level=0, knot=(.004, 1.487), long_=.175, room=0.
     for v in np.linspace(0, 1, (9, 6, 4)[level]):
         roll = np.sin(v * np.pi * 2.6 + .6 * np.sin(a * 2 + .5))
         y = 1.558 - (1.558 - knot[1] - .014) * fr - v * (.030 + .006 * fr)
-        r = np.maximum(hug, np.minimum(d.rad(a, y), hug + .050 * fr + room * step(-.9, -.2, np.cos(a)))) + .003 + .010 * np.sin(np.pi * v) ** .6 + .004 * roll
+        reach = np.maximum(hug, np.minimum(d.rad(a, y), hug + .050 * fr + room * step(-.9, -.2, np.cos(a))))
+        if room:  # it covers the shoulder it lies on, from the neck out
+            lie = step(0, .2, v)
+            reach, y = hug + (reach - hug) * lie, y + (.038 * fr + .006) * (1 - lie)
+        r = reach + .003 + .010 * np.sin(np.pi * v) ** .6 + .004 * roll
         rows.append(d.c + np.stack([np.sin(a) * r, y, np.cos(a) * r], 1))
         shade.append(1 + .22 * roll)
     out = [sheet(rows, colour, 'linen', .86, t, loop=True, both=level < 2, shade=np.concatenate(shade), W=kerchief_bones(np.array(rows).reshape(-1, 3)))]
@@ -673,7 +677,7 @@ def valve_wheel(c, o, r, colour, strap_, level):
 
 def bess(t, c, level):
     """she runs a stolen locomotive: a blue-grey work shirt, drill overalls, a scorched leather apron, gauntlets, a valve wheel"""
-    top = shirt(t, c['shirt'], c['brass'], level, open_to=1.41, low=1.0, band=False, full=.004, buttons=False)
+    top = shirt(t, c['shirt'], c['brass'], level, open_to=1.47, low=1.0, band=False, full=.004, buttons=False)
     legs = wear.trousers(t, c['drill'], into=.205, top=1.05, room=.020, blouse=.006)
     d = cover_of(top + legs, low=.95)
     front = bib(t, d, c['drill'], level)
@@ -696,7 +700,7 @@ def bess(t, c, level):
 
 def sato(t, c, level):
     """he keeps the lift and the line: a navy shirt, a black waistcoat, a mustard neck cloth, plain dark trousers over his boots"""
-    top = shirt(t, c['shirt'], c['brass'], level, open_to=1.40, low=1.0, band=False, full=-.002, buttons=False)
+    top = shirt(t, c['shirt'], c['brass'], level, open_to=1.47, low=1.0, band=False, full=-.002, buttons=False)
     vest = wear.waistcoat(t, c['vest'], star=False, brass=c['brass'])
     legs = wear.trousers(t, c['trousers'], into=.085, top=1.05, room=.012)
     scarf = neck_cloth(t, cover_of(top[4:5] + vest[:1] + [t.neck]), c['scarf'], level, long_=.10, knot=(.004, 1.497), room=.028)
