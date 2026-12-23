@@ -39,6 +39,8 @@ rooms, all the media) is `docs/plans/fable-2026-12-02-brasscap-remaster.md`.
 - §2.4 | a figure whose sun a house has taken lays a long soft shade away from
   the bright sky, one instanced strip on the ground | 6 m, 0.62
 - §4.4 | horseshoe prints along a road, turned to its own way | 0.9 m stride
+- §2.4 | shadow maps in 16 bits; what moves has a map of its own, and the
+  still one is redrawn as the hero walks on | 1536, 22% of the map's half
 - §5.10 | the plain is drawn first with no depth, hazed into the horizon
 - §3.4 | each cloud heap stands on a base of its own height; on one shared
   base they were a ruled line across the sky
