@@ -759,3 +759,43 @@ wooden cross for Amos, slat headboard, stone roundtop, iron cross, stone
 obelisk, cairn), iron fence, open rectangular grave with earth mound. Use two
 tidy tiers within lower strip if needed. No writing, blank stones, no bodies,
 no people except adult outline.
+
+## c06b-mesquite
+
+Create one original wide 2:1 landscape, 2048px wide, low-poly 3D game prop
+model sheet for Brasscap Mesa, a frontier western. Use the supplied C06
+plate for style, color, level of faceting, pale warm ivory seamless
+background and the simple thin outline of a fully clothed adult courier
+wearing a brimmed hat for scale. Completely new plants and layout. Clean,
+tight, beautifully art directed. No lettering, numbers, logos, rulers or
+arrows anywhere. Flat even lighting, fine contact shadows only.
+TOP HALF: three separate LARGE honey mesquites side by side presented as
+finished faceted game meshes. Beside EACH tree put an identical standing
+1.75m player outline feet on the same baseline, a little over HALF tree
+height. Each specimen 2.7m high by 5.6m wide. Very distinctive desert
+mesquite. Each has THREE independent dark cinnamon twisted angular trunks
+splaying from ground level, long low crooked elbows of wood visible through
+large wedge-shaped SKY GAPS. First a wide asymmetric fan with high middle,
+second strongly windswept to right like a bent elbow, third a low split V
+hollow in center with two shelves either side. Each has only about SIX
+separated flattened irregular umbrellas of foliage at different heights,
+sunlit yellow olive facets over deeper dusty sage and dark olive undersides.
+A few broad tapered deeply notched drooping feather shapes hanging at edges.
+Show actual open ivory background between clumps. CRUCIAL: make this
+buildable UNDER 900 triangles per tree, simple broad cut planes, few angular
+chips, no individual leaf detail, no noisy texture, no round broccoli blobs,
+no willow curtains. Like folded cut paper.
+MIDDLE ROW on ivory: bare dead mesquite with the same three twisted trunks,
+bleached broken tips, empty forks beside player outline. Then a small spill
+of long curved straw yellow, knobbly honey mesquite bean pods lying ON THE
+GROUND at the feet of another player outline, include larger closeup of two
+loose pods alongside. Then two unmistakably different size tumbleweeds, knee
+high and waist high EACH next to identical human scale outline. Hollow
+rolling balls of a few open angular intertwined ochre stalks with abundant
+air.
+BOTTOM: one slim panoramic rectangular sunset inset across full width like a
+cinematic strip. At SIXTY METRES distance tiny silhouettes in a row of the
+same THREE LIVING trees, ONE DEAD fork, two tumbleweeds and a single even
+smaller upright courier. Very small against peach sky and receding violet
+mesas, tawny dirt. Preserve their distinct open shapes at distance. No
+foreground props, no close trees, no lettering.
