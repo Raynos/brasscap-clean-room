@@ -9,6 +9,7 @@ import { lookFor } from '../../chars/looks';
 import { BELL_ROPE } from '../../world/props/hands-on';
 import type { Mob } from '../../game/mobs/mob';
 import type { Actor } from '../actors';
+import { bellGloves } from '../props/bell-gloves';
 import { feel } from './pose';
 import { SceneSet } from './set';
 
@@ -36,6 +37,7 @@ export class DeaconSet extends SceneSet {
     if (this.foe) this.after(this.foe.waitForEntrance());
     this.after(() => this.foe && (this.foe.body.root.visible = true));
     this.him = this.bring('deacon', { ...lookFor('boss_deacon'), height: 1 }, 51, at).at(0, 0, 0, 0);
+    bellGloves(this.him.human);
     this.after(() => g.rides.bellRope.hang());
     this.player();
     // the low sun through the west door on his face; the candles behind him on one edge
