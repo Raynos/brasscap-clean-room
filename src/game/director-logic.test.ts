@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isSet, JUDGE, judgeRays, partAngle, partSwing, passes, RANKS, shotSpot, SWING, topShot, TRIES, worth, type Seen, type Shot } from './director-logic';
+import { isSet, JUDGE, judgeRays, PAIR, pairTurn, partAngle, partSwing, passes, RANKS, shotSpot, SWING, topShot, TRIES, worth, type Seen, type Shot } from './director-logic';
 
 const ask = (who: string, shot: Shot, n: number) => ({ who, shot, n });
 
@@ -80,5 +80,27 @@ describe('a foe is not hidden behind the drifter', () => {
     expect(partSwing(-0.2, 3, 4.3, 1).side).toBe(1);
     expect(partSwing(-0.5, 3, 4.3, 1).side).toBe(-1);
     expect(partSwing(0.2, 3, 4.3, -1).side).toBe(-1);
+  });
+});
+
+describe('two in one picture', () => {
+  it('puts both inside the frame while they can both be in it', () => {
+    for (const half of [0.26, 0.75])
+      for (let sep = -2 * half + 0.16; sep <= 2 * half - 0.16; sep += 0.03) {
+        const mid = pairTurn(sep, half);
+        expect(Math.abs(mid)).toBeLessThanOrEqual(half - PAIR.edge + 1e-9);
+        if (Math.abs(sep) < Math.PI * 0.6 - 0.5) expect(Math.abs(sep - mid)).toBeLessThan(half);
+      }
+  });
+
+  it('lets go of a foe behind the lens, with no jump as they pass round', () => {
+    expect(pairTurn(Math.PI, 0.3)).toBeCloseTo(0, 9);
+    expect(pairTurn(-Math.PI, 0.3)).toBeCloseTo(0, 9);
+    let was = pairTurn(0, 0.3);
+    for (let a = 0; a < Math.PI; a += 0.01) {
+      const t = pairTurn(a, 0.3);
+      expect(Math.abs(t - was)).toBeLessThan(0.02);
+      was = t;
+    }
   });
 });

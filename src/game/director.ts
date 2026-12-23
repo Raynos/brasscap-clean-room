@@ -17,7 +17,7 @@ import * as THREE from 'three';
 import { QUERY_SOLID, type Physics } from '../physics/physics';
 import { atmo } from '../render/atmosphere';
 import { isSet, JUDGE, judgeRays, passes, rankOf, shotSpot, THUMB, topShot, TRIES, worth, type P3, type Rank, type Seen, type Shot } from './director-logic';
-import type { DrawnNear } from './drawn';
+import { clear, type DrawnNear } from './drawn';
 
 interface Ask {
   who: string;
@@ -263,6 +263,15 @@ export class Director {
     if (s.share) p.at.lerp(_d.set(to.x, s.toward ? to.y : subject.y, to.z), s.share);
   }
 
+  /** Whom shot `s` is of: they never fade. */
+  of(s: Shot): readonly P3[] {
+    this.cast.length = 0;
+    if (s.subject) this.cast.push(s.subject);
+    if (s.toward) this.cast.push(s.toward);
+    return this.cast;
+  }
+  private cast: P3[] = [];
+
   /** What must be in plain sight in shot `s`. */
   private points(s: Shot): P3[] {
     const p = this.pts;
@@ -346,7 +355,7 @@ export class Director {
     seen.soon = soon / n;
     seen.rockSoon = rockSoon / n;
     // the points that matter, and a hand to either side of each, stopping short of the body they are in
-    let clear = 0;
+    let open = 0;
     for (let k = 0; k < points.length * 3; k++) {
       const p = points[(k / 3) | 0]!;
       const o = ((k % 3) - 1) * 0.16;
@@ -360,12 +369,12 @@ export class Director {
         if (ok && this.drawn) {
           _d.toArray(this.dirs, 0);
           this.drawn.cast(eye, this.dirs, 1, far, this.out);
-          ok = this.out[0]! >= far;
+          ok = clear(this.out[0]!, far);
         }
       }
-      if (ok) clear++;
+      if (ok) open++;
     }
-    seen.sight = points.length ? clear / (points.length * 3) : 1;
+    seen.sight = points.length ? open / (points.length * 3) : 1;
     seen.inside = this.physics.sphereCast(eye, _up, 0.1, 0.02, QUERY_SOLID, true) < 1e-3;
     return seen;
   }
@@ -391,12 +400,18 @@ export class Director {
   /** The share of its length the arm keeps: under 1 with rock at the lens. */
   pull = 1;
 
+  /** How much wider than a body what fades on the line is, metres: in a fight there are two to see. */
+  wideWant = 0;
+  private wide = 0;
+
   /** Ease the fades and hand them to the materials. */
   fades(dt: number): void {
     const ease = (v: number, want: boolean) => (want ? Math.min(1, v + dt / 0.12) : Math.max(0, v - dt / 0.35));
     // (already too much of the picture: at once)
     this.fadeNear = this.wantNear && this.seen.built > JUDGE.most * 0.7 ? 1 : ease(this.fadeNear, this.wantNear);
-    this.fadeLine = ease(this.fadeLine, this.wantLine);
-    atmo.uLensFade.value.set(this.fadeNear, this.fadeLine);
+    // (more of him hidden than seen: twice as fast, he is out of the picture until it is done)
+    this.fadeLine = this.wantLine && this.seen.sight < 0.5 ? Math.min(1, this.fadeLine + dt / 0.06) : ease(this.fadeLine, this.wantLine);
+    this.wide += (this.wideWant - this.wide) * (1 - Math.exp(-dt * 6));
+    atmo.uLensFade.value.set(this.fadeNear, this.fadeLine, this.wide);
   }
 }

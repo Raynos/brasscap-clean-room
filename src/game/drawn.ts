@@ -36,6 +36,11 @@ export function built(m: THREE.Mesh): boolean {
   return !!m.geometry.attributes.grain && !PLANT_KIND.test(kind) && !/^(grass|stones|pebbles|tie|skull)/.test(kind);
 }
 
+/** Did a ray cast up to `far` meet nothing? (32-bit numbers hold `far` a hair short half the time.) */
+export function clear(hit: number, far: number): boolean {
+  return hit >= Math.fround(far);
+}
+
 export class DrawnNear {
   private list: Drawn[] = [];
   /** Rays being cast, in the mesh's own space: direction, and the nearest hit so far. */
@@ -103,9 +108,14 @@ export class DrawnNear {
 
   /**
    * How far each ray goes before it meets something drawn: `n` rays from `eye`
-   * along `dirs` (unit, three numbers each), up to `far`. Written to `out`.
+   * along `dirs` (unit, three numbers each), up to `far`. Written to `out`;
+   * a ray that met nothing reads `far` as `out` can hold it: ask `clear`.
    */
   cast(eye: THREE.Vector3, dirs: ArrayLike<number>, n: number, far: number, out: Float32Array): void {
+    if (n > this.best.length) {
+      this.dir = new Float32Array(3 * n);
+      this.best = new Float32Array(n);
+    }
     for (let i = 0; i < n; i++) out[i] = far;
     this.looked = 0;
     for (const d of this.list) {

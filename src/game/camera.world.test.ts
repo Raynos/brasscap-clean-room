@@ -32,10 +32,11 @@ describe.skipIf(!hasBake())('the camera in tight places', () => {
     const r = lensRuns(w, pl, aspect);
     expect(r.frames).toBeGreaterThan(2000);
     // nothing built, ever. Of rock, which cannot fade, 3 frames in 2400 on a phone (22% at worst) and
-    // none on a desktop, 2026-12-22: known, and may not grow. Before the director: 41 and 35.
+    // none on a desktop, 2026-12-22: known, and may not grow. Before the director: 56 and 46, the worst the whole picture.
     expect(r.filled - r.rock, r.bad.join('\n')).toBe(0);
     expect(r.rock, r.bad.join('\n')).toBeLessThanOrEqual(3);
     expect(r.worst).toBeLessThan(0.25);
-    expect(r.hidden).toBe(0);
+    // (a post going by hides him for the few frames it takes to fade; before the director, up to 1.65 s)
+    expect(r.longest, r.lost).toBeLessThan(0.1);
   }, 300_000);
 });

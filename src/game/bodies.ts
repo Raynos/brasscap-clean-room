@@ -129,18 +129,19 @@ export class BodyLens {
 
   /**
    * Fade whoever is at the lens or across the line from it to the drifter
-   * (`a` his hips, `b` his head). `on` false (first person) brings all back;
-   * in a set shot (`shot`, a talk) only someone at the lens fades: the one he
-   * talks to is the picture.
+   * (`a` his hips, `b` his head). `on` false (first person) brings all back.
+   * In a set shot `keep` are the points it is of: whoever stands at one is the
+   * picture and never fades, and whoever stands across the line to the first does.
    */
-  update(dt: number, lens: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3, on: boolean, shot: boolean): void {
+  update(dt: number, lens: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3, on: boolean, keep: readonly { x: number; y: number; z: number }[] | null): void {
     if (this.frame++ % 30 === 0) this.passPeople();
     for (const f of this.faded.values()) f.seen = false;
     if (on) {
       // the line from the lens to his chest
-      const cx = (a.x + b.x) / 2;
-      const cy = (a.y + b.y) / 2;
-      const cz = (a.z + b.z) / 2;
+      const to = keep?.[0];
+      const cx = to ? to.x : (a.x + b.x) / 2;
+      const cy = to ? to.y : (a.y + b.y) / 2;
+      const cz = to ? to.z : (a.z + b.z) / 2;
       _p[0] = lens.x;
       _p[1] = lens.y;
       _p[2] = lens.z;
@@ -148,19 +149,17 @@ export class BodyLens {
       _p[4] = cy;
       _p[5] = cz;
       for (const w of this.gather(lens)) {
+        if (keep?.some((k) => Math.hypot(w.x - k.x, w.z - k.z) < w.r + 0.4)) continue;
         const surf = segDist(lens.x, lens.y, lens.z, w.x, w.y + w.r, w.z, w.x, w.y + w.h - w.r, w.z) - w.r;
-        let across = false;
-        if (!shot) {
-          _q[0] = w.x;
-          _q[1] = w.y + 0.2;
-          _q[2] = w.z;
-          _q[3] = w.x;
-          _q[4] = w.y + w.h;
-          _q[5] = w.z;
-          // (not one he stands against: someone at his elbow is beside him in the picture, not in front)
-          const toHim = Math.hypot(w.x - cx, w.z - cz);
-          across = toHim > w.r + 0.45 && segSegDist(_p, _q) < w.r + 0.12;
-        }
+        _q[0] = w.x;
+        _q[1] = w.y + 0.2;
+        _q[2] = w.z;
+        _q[3] = w.x;
+        _q[4] = w.y + w.h;
+        _q[5] = w.z;
+        // (not one he stands against: someone at his elbow is beside him in the picture, not in front)
+        const toHim = Math.hypot(w.x - cx, w.z - cz);
+        const across = toHim > w.r + 0.45 && segSegDist(_p, _q) < w.r + 0.12;
         const want = bodyAlpha(surf, across);
         let f = this.faded.get(w.root);
         if (want >= 1 && !f) continue;

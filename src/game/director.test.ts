@@ -107,6 +107,15 @@ describe('the thumb', () => {
 });
 
 describe('a set shot', () => {
+  it('finds nothing in the way where there is nothing', () => {
+    wall(50, 1, 50, 1, 1, 1);
+    built();
+    for (let i = 0; i < 40; i++) {
+      d.look(new THREE.Vector3(Math.sin(i) * (2 + i * 0.1), 1.7, Math.cos(i) * (2 + i * 0.1)), new THREE.Vector3(0, 1.6, 0), 50, [face]);
+      expect(d.seen.sight).toBe(1);
+    }
+  });
+
   it('goes over the other shoulder when a post hides the face', () => {
     built();
     d.ask('talk', { rank: 'talk', subject: face, dist: 2 });

@@ -194,6 +194,20 @@ export const partAngle = (phi: number, dist: number, arm: number): number => Mat
  * and `dist` metres away with the arm `arm` metres long; `side` is the side the
  * foe is held on now. The least swing that parts the two by `SWING.widths`.
  */
+/**
+ * Two in one picture. `sep` is the angle at the lens from him to the foe,
+ * signed; `half` half the lens's width: how far from him the middle of the
+ * picture goes so both are in it, he never past the edge. A foe too far round
+ * to share it (behind the lens) has no claim.
+ */
+export const PAIR = { edge: 0.075, rate: 3.5 } as const;
+export function pairTurn(sep: number, half: number): number {
+  const most = Math.max(0, half - PAIR.edge);
+  const a = Math.abs(sep);
+  const keep = Math.min(1, Math.max(0, (Math.PI * 0.6 - a) / 0.5));
+  return Math.sign(sep) * Math.min(a / 2, most) * keep;
+}
+
 export function partSwing(off: number, dist: number, arm: number, side: -1 | 1): { swing: number; side: -1 | 1 } {
   if (dist > SWING.far) return { swing: 0, side };
   // (held on the side he is on until he is well over to the other: crossing takes the lens right round behind)
