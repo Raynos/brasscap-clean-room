@@ -19,7 +19,7 @@ export class Grey {
   constructor(private g: Game) {
     this.at = new THREE.Vector3(FIELD.x, g.terrain.heightAt(FIELD.x, FIELD.z), FIELD.z);
     g.rpg.interact.add({
-      id: 'trail:grey', pos: this.at, radius: 3.2, label: 'Approach the grey', icon: 'horse',
+      id: 'trail:grey', pos: this.at, radius: 3.2, label: 'Approach the grey', icon: 'mount',
       enabled: () => g.state.getFlag(GREY) === 'heard',
       use: () => g.rpg.panels.openAside('The loose grey', [
         'A white mark where a halter used to rub. She watches your hand.',
@@ -29,7 +29,7 @@ export class Grey {
       ]),
     });
     g.rpg.interact.add({
-      id: 'trail:pat', pos: this.at, radius: 3.2, label: 'Call the grey', icon: 'horse',
+      id: 'trail:pat', pos: this.at, radius: 3.2, label: 'Call the grey', icon: 'mount',
       enabled: () => g.state.getFlag(GREY) === 'tame' && !homecoming(g.state.save),
       use: () => this.call(),
     });
@@ -37,6 +37,8 @@ export class Grey {
 
   private call(): void {
     this.hand.copy(this.g.player.pos);
+    this.hand.x = THREE.MathUtils.clamp(this.hand.x, FIELD.x - 3, FIELD.x + 3);
+    this.hand.z = THREE.MathUtils.clamp(this.hand.z, FIELD.z - 2, FIELD.z + 2);
     this.stood = 6;
     this.g.sound.cue('snort', this.at, .6);
     this.body?.snort();
