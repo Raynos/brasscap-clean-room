@@ -185,7 +185,7 @@ it.each(['skip', 'end', 'dead'] as const)('4.19 is said however the scene at the
 
 const entrances = [
   ['deacon', 'mq05', 5], ['bess', 'mq08', 3], ['hobb', 'mq09', 3], ['scales', 'mq11', 5],
-  ['crowe', 'mq12', 7], ['wakes', 'mq12', 10], ['rises', 'mq13', 4], ['falls', 'mq13', 5],
+  ['crowe', 'mq12', 7], ['wakes', 'mq12', 10], ['aboard', 'mq13', 2], ['rises', 'mq13', 4], ['falls', 'mq13', 5],
 ] as const;
 
 it.each(entrances)('%s cannot hold up %s if its set fails', (id, quest, step) => {
@@ -196,6 +196,12 @@ it.each(entrances)('%s cannot hold up %s if its set fails', (id, quest, step) =>
   Object.assign(st['g'].mobs, { list: ['boss_deacon', 'boss_bess', 'boss_ma_hobb', 'boss_crowe'].map(id => ({ def: { id } })) });
   Object.assign(st['g'], { train: { riding: tender, vehicles: [{}, tender] }, queen: { atStand: true, mob: { dead: step === 5 } } });
   state.save.quests[quest] = { state: 'active', objective: step, count: 0 };
+  if (id === 'aboard') {
+    const boarding = { pending: false };
+    Object.assign(st, { boarding });
+    expect(st['entrance']()).toBeUndefined(); // second step loaded from disk
+    boarding.pending = true;
+  }
   expect(st['entrance']()).toBe(id);
   vi.spyOn(console, 'error').mockImplementation(() => {});
   st.page.hush = () => { throw Error('setup'); };

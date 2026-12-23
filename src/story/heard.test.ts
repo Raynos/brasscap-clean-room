@@ -7,6 +7,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { bus } from '../core/events';
 import { getNpc, NPCS } from '../game/data';
+import { pointsThrown } from '../game/boarding-logic';
 import { idleOf, STALE_LINES } from '../game/data/npcs';
 import { QUESTS } from '../game/data/quests';
 import type { ObjectiveDef, QuestDef } from '../game/defs';
@@ -51,7 +52,10 @@ class Story13 {
     this.log.rng = () => 0;
     const hear = (on: string) => HEARD.filter((h) => h.on === on && !(h.unless && getScene(h.unless))).forEach((h) => this.hear(h.say));
     bus.on('quest:accepted', ({ questId }) => hear(`${questId}.0`));
-    bus.on('quest:objective', ({ questId, objective }) => hear(`${questId}.${objective + 1}`));
+    bus.on('quest:objective', ({ questId, objective }) => {
+      if (pointsThrown(questId, objective)) this.scene('aboard');
+      hear(`${questId}.${objective + 1}`);
+    });
     bus.on('interact', ({ id }) => hear(`use:${id}`));
     bus.on('script', ({ key }) => hear(`script:${key}`));
   }
