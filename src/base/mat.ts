@@ -251,7 +251,7 @@ function litNodes(m: any, opts: any, u: any): void {
   if (opts.rim && u.uKeyDir) {
     // the edge the sun or the nearest lamp draws, on its own side, so a figure lifts off what is behind it
     // (twice: half is what people and beasts ask for)
-    glow = glow.add(keyRim(u.uKeyDir, u.uKeyCol).mul(u.uRim).mul(2));
+    glow = glow.add(keyRim(u.uKeyDir, u.uKeyCol, min(alb, vec3(1)).mul(drawn)).mul(u.uRim).mul(2));
   } else if (opts.rim) {
     // plants, crates and the hand at the lens: a back-light from the low sun and the sky
     const V = normalize(cameraPosition.sub(positionWorld));
