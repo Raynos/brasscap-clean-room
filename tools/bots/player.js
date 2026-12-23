@@ -269,8 +269,17 @@
     if (gun && !o.melee) {
       if (g.combat.stance !== 'gun') hands.tap('ranged');
       const line = sees(m);
+      // (a coach gun is for across a table: further off, the other gun, or go to him)
+      const eq = g.state.save.equipped;
+      const inHand = eq[g.combat.gunSlot] ?? eq.ranged ?? eq.ranged2 ?? '';
+      const coach = String(inHand).startsWith('coach_');
+      const other = String((g.combat.gunSlot === 'ranged' ? eq.ranged2 : eq.ranged) ?? 'coach_');
+      if (coach && d > 8 && !other.startsWith('coach_') && secs() - (P.swapped ?? -9) > 3) {
+        P.swapped = secs();
+        hands.tap('ranged');
+      }
       if (Math.random() < 0.03) side = -side;
-      const k = !line || d > 22 ? 1 : d < 6 ? -1 : 0;
+      const k = !line || d > (coach ? 6 : 22) ? 1 : d < (coach ? 3 : 6) ? -1 : 0;
       let [wx, wz] = [dz * side * 0.6 + dx * k, -dx * side * 0.6 + dz * k];
       if (!safe(wx, wz)) (side = -side), ([wx, wz] = [dz * side * 0.6, -dx * side * 0.6]);
       if (safe(wx, wz)) push(wx, wz, 0.8);
@@ -796,6 +805,34 @@
     return !!g.train.riding;
   };
 
+  /** Off the train where it slows for the Halt, onto the side with ground beside it. */
+  const leaveTrain = async () => {
+    const t0 = secs();
+    if (g.train.driving) hands.tap('dodge');
+    while (g.train.riding && secs() - t0 < 220) {
+      const v = g.train.riding;
+      const p = pl();
+      const [sx, sz] = [Math.cos(v.yaw), -Math.sin(v.yaw)];
+      const k = [1, -1].find((q) => {
+        const y = g.physics.groundY(p.x + sx * q * 4, p.y + 0.5, p.z + sz * q * 4, 12);
+        return y > p.y - 5.5;
+      });
+      if (k && g.train.speed < 7) {
+        const [dx, dz] = [sx * k, sz * k];
+        turn(Math.atan2(dx, dz), 0, 0.8);
+        push(dx, dz);
+        await sleep(120);
+        hands.tap('jump');
+        for (let t = 0; t < 12; t++) (push(dx, dz), await sleep(60));
+      } else still();
+      await sleep(100);
+    }
+    still();
+    await sleep(800);
+    if (g.train.riding) stall('could not get off the train');
+    else log(`off the train after ${f0(secs() - t0)} s`);
+  };
+
   const duel = async (key) => {
     let won = null;
     const off = bus.on('duel:finished', (e) => (won = e.won));
@@ -1171,6 +1208,7 @@
         }
         if (id !== 'mq01') await dress();
         const oi = at(id);
+        if (g.train.riding && (s !== 'active' || !['mq08', 'mq13'].includes(id))) await leaveTrain();
         if (s === 'active') await step(id, oi, def.objectives[oi]);
         else if (s === 'available') await talk(def.giver);
         else if (s === 'ready' && def.turnIn !== 'auto') await talk(def.turnIn);
