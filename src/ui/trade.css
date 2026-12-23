@@ -200,5 +200,6 @@
 }
 #ui[data-items="ready"] .painting + .ic,
 #ui[data-items="ready"] .rw-m .painting + .cn .ic { display: none; }
+#ui[data-items="ready"] .painting.sombrero { background: url('./sombrero.svg?inline') center / contain no-repeat; }
 #ui[data-items="ready"] .rw-m .painting { width: 27px; vertical-align: middle; margin-right: 4px; }
 #ui .ct-row .it { width: 40px; height: 40px; }

@@ -93,7 +93,9 @@ export class RiderPortrait {
         finally { renderer.setCanvasTarget(prev); }
       } else { canvas.width = w; canvas.height = h; }
       this.sized = true;
-      const half = Math.max(1.28, 1.29 * height / width);
+      // The taller desktop frame is width-limited. Keep a hand of room
+      // for the brim and the boots in the wider phone frame.
+      const half = Math.max(1.10, 1.10 * height / width);
       camera.top = half;
       camera.bottom = -half;
       camera.right = half * width / height;
@@ -133,7 +135,7 @@ export class RiderPortrait {
     const reach = (side > 0 ? 1.36 : 1.08) * Math.abs(side) + .12;
     const shift = Math.max(0, .48 + reach - camera.right);
     mare.copy.position.x = .48 - shift;
-    rider.copy.position.x = -.58 - shift * .35;
+    rider.copy.position.x = Math.max(.59 - camera.right, -.58 - shift * .35);
     rider.bones.chest!.rotation.x = Math.sin(t * 2) * .018;
     rider.bones.head!.rotation.y = -.23 + Math.sin(t * .84) * .17;
     mare.bones.neck1!.rotation.x = .09 + Math.sin(t * 1.4) * .06;
