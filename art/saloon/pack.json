@@ -1,0 +1,118 @@
+{
+  "place": "The Brass Bell, its furniture and the meals laid out on the tables.",
+  "licence": "ours: art/saloon/pieces.py",
+  "pieces": {
+    "mirror_bar": {
+      "why": "the wall behind the bar with six cupboards, arched silvering and three bottle shelves each side",
+      "size": [6.74, 2.96, 0.54],
+      "max": [4500, 900, 300],
+      "near": [24, 29],
+      "far": 30
+    },
+    "bottle_shelf": {
+      "why": "the six flights of cobalt, amber and green glass left and right of the mirror",
+      "size": [1.79, 0.43, 0.22],
+      "max": [1000, 200, 80],
+      "near": [18, 25],
+      "far": 26
+    },
+    "long_bar": {
+      "why": "polished counter and brass rails, one at the elbow and one at the boot",
+      "size": [7.4, 1.09, 0.91],
+      "max": [1500, 250, 110],
+      "near": [22, 26],
+      "far": 27
+    },
+    "brass_till": {
+      "why": "the register below the bell, with a hand crank and three banks of keys",
+      "size": [0.57, 0.48, 0.43],
+      "max": [1000, 200, 80],
+      "near": [18, 21],
+      "far": 22
+    },
+    "shot_piano": {
+      "why": "the upright against the back wall with five bullet holes and one missing key",
+      "size": [1.6, 1.34, 0.65],
+      "max": [1500, 250, 110],
+      "near": [21, 26],
+      "far": 27
+    },
+    "red_stool": {
+      "why": "brass tacks and red leather under the elbow rail and at the piano",
+      "size": [0.41, 0.74, 0.41],
+      "max": [1000, 200, 80],
+      "near": [12, 16],
+      "far": 18
+    },
+    "spindle_chair": {
+      "why": "twelve spindle backs around the four tables in the Brass Bell",
+      "size": [0.48, 0.99, 0.56],
+      "max": [1000, 200, 80],
+      "near": [9, 14],
+      "far": 18
+    },
+    "pedestal_table": {
+      "why": "a table of eight boards on carved feet, topped at the card dealer’s reach",
+      "size": [1.1, 0.77, 1.1],
+      "max": [1000, 200, 80],
+      "near": [11, 16],
+      "far": 18
+    },
+    "spittoon": {
+      "why": "the brass spittoon at the near end of the bar",
+      "size": [0.29, 0.26, 0.29],
+      "max": [500, 100, 30],
+      "near": [9, 11],
+      "far": 12
+    },
+    "bean_plate": {
+      "why": "at the back table, a spoon left in a plate of beans",
+      "size": [0.29, 0.07, 0.27],
+      "max": [500, 100, 30],
+      "near": [12, 14],
+      "far": 15
+    },
+    "cut_loaf": {
+      "why": "a slice cut from the heel of a loaf by the beans",
+      "size": [0.27, 0.13, 0.39],
+      "max": [500, 100, 30],
+      "near": [12, 14],
+      "far": 15
+    },
+    "coffee_pot": {
+      "why": "enamel coffee pot on the table where the papers lie",
+      "size": [0.37, 0.33, 0.2],
+      "max": [500, 100, 30],
+      "near": [12, 14],
+      "far": 15
+    },
+    "enamel_cup": {
+      "why": "two chipped blue cups in the saloon",
+      "size": [0.17, 0.12, 0.12],
+      "max": [500, 100, 30],
+      "near": [12, 14],
+      "far": 15
+    },
+    "whisky": {
+      "why": "amber glass on the long bar, the card table and beside the beans",
+      "size": [0.12, 0.33, 0.11],
+      "max": [500, 100, 30],
+      "near": [12, 14],
+      "far": 15
+    },
+    "preserves": {
+      "why": "spiced peaches and pickles on the ends of the back bar",
+      "size": [0.16, 0.21, 0.15],
+      "max": [500, 100, 30],
+      "near": [12, 14],
+      "far": 15
+    },
+    "apples_cheese": {
+      "why": "red apples and a wedge of cheese for the reader by the window",
+      "size": [0.4, 0.18, 0.19],
+      "max": [500, 100, 30],
+      "near": [12, 14],
+      "far": 15
+    }
+  }
+}
