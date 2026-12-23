@@ -982,6 +982,19 @@ export class Mobs implements System, MobHost {
   /** A set piece's own say in a charge (crowe-room.ts). */
   rams: ((m: Mob, dx: number, dz: number) => boolean) | undefined;
 
+  /** Hauled along behind Lou's horse, as far as arm's length. */
+  haul(m: Mob, pull: number): void {
+    const pl = this.game.player;
+    _n.set(m.wpos.x - pl.pos.x, 0, m.wpos.z - pl.pos.z);
+    const d = _n.length();
+    if (d < 3) return;
+    _n.divideScalar(d);
+    const k = pull * Math.min(1, (d - 3) / 2);
+    // (a pull, not a push added every tick: the impulse is set to it, never past it)
+    pl.impulse.x = _n.x * k;
+    pl.impulse.z = _n.z * k;
+  }
+
   /** The deck of the car under a world point (trainfight.ts). */
   deckUnder: ((p: THREE.Vector3) => MobFrame | null) | undefined;
 

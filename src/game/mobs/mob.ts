@@ -53,11 +53,17 @@ export interface MobHost {
   rams?(m: Mob, dx: number, dz: number): boolean;
   /** Standing on something built (a roof, a stack of crates), not on the lie of the land. */
   perched?(m: Mob): boolean;
+  /** The drifter is on the end of this one's rope: along they go, this tick. */
+  haul?(m: Mob, pull: number): void;
   /** The deck of the car under a world point, if there is one. */
   deckUnder?(p: THREE.Vector3): MobFrame | null;
   /** An attack that was booked will not land after all. */
   calledOff?(m: Mob): void;
 }
+
+/** How far from its middle Lou's loop still has them, m, and how long he lies when he is put out of the saddle, s. */
+export const LOOP = 1.3;
+const UNSEATED = 1.7;
 
 /** Riding something that moves: positions are local to it. */
 export interface MobFrame {
@@ -268,7 +274,10 @@ export class Mob implements MobView {
   private push = new THREE.Vector3();
   private turnRate = 0;
   private flying: boolean;
-  private rider: boolean;
+  /** In the saddle: it goes where the horse is pointed. */
+  private get rider(): boolean {
+    return this.def.brain === 'rider' && !this.body.afoot;
+  }
   private wyrm: boolean;
   private dustT = 0;
   private localSense: PlayerSense | null = null;
@@ -288,7 +297,6 @@ export class Mob implements MobView {
     this.hp = this.maxHp;
     this.player = host.sense;
     this.flying = def.rig === 'flyer';
-    this.rider = def.brain === 'rider';
     this.wyrm = def.brain === 'wyrm' || (def.rig === 'serpent' && def.brain === 'boss');
     if (this.wyrm) {
       this.burrowed = true;
@@ -612,10 +620,59 @@ export class Mob implements MobView {
     this.staggerT = this.down ? Math.max(this.staggerT, Math.min(seconds, 1.4)) : seconds;
     this.body.aim(0, 0);
     this.body.setAir(false);
-    if (this.body.fall && !this.wyrm && !this.flying && seconds > RISE) {
+    if (this.body.fall && !this.rider && !this.wyrm && !this.flying && seconds > RISE) {
       this.down = true;
       this.body.fall(from);
     } else this.body.stagger(from);
+  }
+
+  // ---------------------------------------------------------------- a rider and his horse
+  get afoot(): boolean {
+    return !!this.body.afoot;
+  }
+  unseat(): void {
+    if (this.dead || !this.body.unseat || this.body.afoot) return;
+    this.callOff();
+    const ph = this.host.physics;
+    this.body.unseat((x, y, z) => ph.groundY(x, y + 1.5, z, 6));
+    this.vel.set(0, 0, 0);
+    this.knock(0, UNSEATED);
+    this.host.vfx.dust(_a.copy(this.wpos), 2.5);
+  }
+  whistle(): void {
+    this.body.whistle?.();
+  }
+  remount(): boolean {
+    if (this.dead || this.busy || this.staggered) return false;
+    const yaw = this.body.remount?.(_a);
+    if (yaw === undefined || yaw === null) return false;
+    this.pos.copy(_a);
+    this.yaw = yaw;
+    this.vel.set(0, 0, 0);
+    this.sync();
+    return true;
+  }
+
+  /** The loop of Lou's lariat, in the world, while it is out of his hand or over his head (lou.ts draws it). */
+  roping(out: THREE.Vector3): 'whirl' | 'fly' | 'held' | null {
+    const a = this.cur;
+    if (this.dead || a?.kind !== 'rope') return null;
+    const s = this.host.sense;
+    const t = this.atkT - a.windup;
+    if (t < 0) {
+      this.body.head(out).y += 0.75;
+      return 'whirl';
+    }
+    if (t < a.fly) {
+      const u = t / a.fly;
+      this.body.head(_c);
+      this.toWorld(out.copy(this.to));
+      out.set(_c.x + (out.x - _c.x) * u, _c.y + (out.y + 0.9 - _c.y) * u + 1.3 * u * (1 - u) * 4 * 0.5, _c.z + (out.z - _c.z) * u);
+      return 'fly';
+    }
+    if (!this.hitDone) return null;
+    out.set(s.x, s.y + 1.05, s.z);
+    return 'held';
   }
 
   /** Wear its guard down; returns true at the blow that breaks it. */
@@ -1055,8 +1112,8 @@ export class Mob implements MobView {
     this.frame = f;
     f.node.add(this.body.root);
     this.pos.copy(from);
-    this.home.set(_xz.x, f.y, _xz.z);
-    this.hop = { from, to: new THREE.Vector3(_xz.x, f.y, _xz.z), t: 0, s: Math.max(0.55, Math.sqrt(Math.max(0, from.y - f.y) / 9) + d * 0.04) };
+    this.home.set(x, f.y, z);
+    this.hop = { from, to: new THREE.Vector3(x, f.y, z), t: 0, s: Math.max(0.55, Math.sqrt(Math.max(0, from.y - f.y) / 9) + Math.hypot(from.x - x, from.z - z) * 0.075) };
     this.body.setAir(true);
     return true;
   }
@@ -1506,6 +1563,37 @@ export class Mob implements MobView {
         this.facePlayer();
         done(a.windup + a.recover);
         return 'hold';
+      }
+      case 'rope': {
+        const land = a.windup + a.fly;
+        if (t < land) {
+          // it goes for where they were going when it left his hand: a turn or a roll is enough
+          if (!this.locked) {
+            this.to.set(p.x + p.vx * a.fly * 0.8, p.y, p.z + p.vz * a.fly * 0.8);
+            if (t >= a.windup) {
+              this.locked = true;
+              this.toWorld(_a.copy(this.to));
+              host.warn(_a.x, _a.y, _a.z, LOOP, a.fly, this.frame?.node ?? null, this.frame?.deck);
+            }
+          }
+          return 'free';
+        }
+        if (!this.fired) {
+          this.fired = true;
+          const on = Math.hypot(p.x - this.to.x, p.z - this.to.z) < LOOP && Math.abs(p.y - this.to.y) < 1.4 && !p.rolling && !p.mounted && !p.dead && this.los;
+          if (on) this.hitDone = host.hurtPlayer(this, a.mult, { kind: 'shot' });
+        }
+        if (this.hitDone && t < land + a.drag) {
+          if (p.rolling || p.dead || p.mounted) {
+            // out of the loop: he is left with a slack rope, and has to coil it
+            this.hitDone = false;
+            this.atkT = land + a.drag;
+          } else host.haul?.(this, a.pull);
+          return 'free';
+        }
+        this.hitDone = false;
+        done(land + (this.atkT >= land + a.drag ? a.drag : 0) + a.recover);
+        return 'free';
       }
       case 'swoop': {
         if (t < a.windup) {

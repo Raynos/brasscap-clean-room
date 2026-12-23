@@ -93,6 +93,12 @@ export type Attack =
   | { kind: 'erupt'; windup: number; recover: number; radius: number; mult: number; knockback?: number }
   /** Only while flying: dive through the player's position and climb out. */
   | { kind: 'swoop'; windup: number; recover: number; speed: number; reach: number; mult: number }
+  /**
+   * Lou's lariat: whirled over the head for `windup`, thrown in `fly` at where
+   * the drifter was, and whoever the loop finds is hauled along at `pull` m/s
+   * for `drag` seconds or until they roll out of it.
+   */
+  | { kind: 'rope'; windup: number; recover: number; fly: number; drag: number; pull: number; mult: number }
   /** A slow, dodgeable projectile (spat silver, a thrown shovel of coals). */
   | { kind: 'spit'; windup: number; recover: number; speed: number; radius: number; mult: number; count?: number; fan?: number; arc?: boolean };
 
@@ -194,6 +200,14 @@ export interface MobView {
   setInvulnerable(on: boolean): void;
   /** Restore a fraction of max health (leash reset, boss phase). */
   heal(frac: number): void;
+  /** A rider put out of the saddle and on his feet (bodies that have a horse). */
+  readonly afoot?: boolean;
+  /** Out of the saddle: his horse bolts and he goes down behind it. */
+  unseat?(): void;
+  /** Call the horse back. */
+  whistle?(): void;
+  /** Up again if the horse has come to him. */
+  remount?(): boolean;
   /** Tell the quest scripts something happened ("boss:phase", 2). */
   script(key: string, value: number | string): void;
 }

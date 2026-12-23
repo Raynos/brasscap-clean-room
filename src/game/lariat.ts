@@ -46,7 +46,7 @@ const _t3 = { x: 0, y: 0, z: 0 };
 const _p3: [number, number, number] = [0, 0, 0];
 
 /** A thin four-sided tube through `n` points (closed for the loop), rewritten every frame. */
-class Strand {
+export class Strand {
   readonly pts: THREE.Vector3[] = [];
   constructor(
     readonly n: number,
@@ -397,6 +397,16 @@ export class Lariat implements System {
     if (hog && !big && g.time >= this.tieAt && g.state.spendStamina(hog.cost)) {
       this.tieAt = g.time + hog.cooldown;
       tie = hog.params.holdSeconds!;
+    }
+    if (rider && m.def.id === 'elite_lariat_lou' && !m.afoot) {
+      // too much man to be done with by a fall, but he comes off like any other
+      g.mobs.damage(m, Math.max(1, hit.damage), { dir: _n1.clone(), kind: 'melee' });
+      if (m.dead) return;
+      m.unseat();
+      bus.emit('script', { key: 'lariat:unhorse' });
+      bus.emit('toast', { text: 'Unhorsed!', kind: 'info' });
+      g.cam.shake(0.3);
+      return;
     }
     if (rider && !big) {
       // out of the saddle: the fall does the rest

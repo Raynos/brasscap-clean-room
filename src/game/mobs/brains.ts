@@ -656,6 +656,60 @@ const riderFight: Fight = (m) => {
   }
 };
 
+/** Lou on his feet: seconds before he whistles, and how fast he backs off. */
+const WHISTLES = 8;
+const ON_FOOT = 4.4;
+const LOU_THROWN = ['Whoa! WHOA!', 'You put me in the DIRT?'];
+
+/**
+ * Lariat Lou does with a rope what the drifter does with theirs. In the saddle
+ * he circles, shoots, rides them down, and now and then throws a loop: whoever
+ * it finds goes along behind the horse until they roll out of it. Twice he
+ * comes out of the saddle by what he has taken, and any time a lariat finds
+ * him: then he is a man on foot with a rifle until the horse comes to his whistle.
+ */
+const louFight: Fight = (m, dt) => {
+  const mem = m.mem;
+  const spills = m.hpFrac < 0.33 ? 2 : m.hpFrac < 0.66 ? 1 : 0;
+  if (!m.afoot && spills > (mem.spills ?? 0) && !m.staggered) {
+    mem.spills = spills;
+    m.unseat?.();
+    say(m, [LOU_THROWN[spills - 1]!], 1, 0);
+    return;
+  }
+  if (m.afoot) {
+    // (off by a rope: that counts as the spill he was near)
+    mem.spills = Math.max(mem.spills ?? 0, spills);
+    mem.footAt ??= m.time;
+    if (m.busy || m.staggered) return;
+    if (m.time - mem.footAt > WHISTLES) {
+      if (mem.called !== 1) {
+        mem.called = 1;
+        say(m, ['*whistles*'], 1, 0);
+        m.whistle?.();
+      }
+      if (m.remount?.()) {
+        delete mem.footAt;
+        delete mem.called;
+        mem.ropeAt = m.time + rand(m, 3, 5);
+        m.setState('gallop');
+        return;
+      }
+    }
+    if (ready(m) && m.los && m.dist <= 26 && fire(m, { kind: 'shot', windup: 0.6, recover: 0.5, shots: 2, interval: 0.4, spread: 3, mult: 0.8 })) return;
+    holdRange(m, 8, 16, ON_FOOT, ON_FOOT * 0.6);
+    return;
+  }
+  mem.ropeAt ??= m.time + rand(m, 4, 6);
+  if (m.state === 'gallop' && m.time >= mem.ropeAt && ready(m) && m.los && m.dist > 5 && m.dist < 17 && !m.player.mounted) {
+    if (fire(m, { kind: 'rope', windup: 1.1, fly: 0.45, drag: 1.8, pull: 6, recover: 0.8, mult: 0.35 })) {
+      mem.ropeAt = m.time + rand(m, 9, 13);
+      return;
+    }
+  }
+  riderFight(m, dt);
+};
+
 // ------------------------------------------------------------------ beast
 
 const coyoteFight: Fight = (m) => {
@@ -996,7 +1050,7 @@ function specFor(d: EnemyDef): Spec {
     case 'thrower':
       return { fight: throwerFight, start: 'hold', idle: 'wander', barks: [...crowdLines(d), 'Fire in the hole!'] };
     case 'rider':
-      return { fight: riderFight, start: 'gallop', idle: 'wander', barks: [...crowdLines(d), 'Ride \'em down!'] };
+      return { fight: d.id === 'elite_lariat_lou' ? louFight : riderFight, start: 'gallop', idle: 'wander', barks: [...crowdLines(d), 'Ride \'em down!'] };
     case 'beast':
       return d.look === 'cougar'
         ? { fight: cougarFight, start: 'stalk', idle: 'wander', barks: ['*hiss*', '*low growl*'] }
@@ -1050,8 +1104,8 @@ const deaconFight: Fight = (m) => {
   const mem = m.mem;
   const ph = bossPhase(m, [0.66, 0.33], DEACON_LINES, (m, p) => {
     if (p < 2) return;
-    // the bell tolls and the flock answers
-    const n = p === 2 ? 2 : 3;
+    // the bell tolls and the flock answers: these at once, and more until it is stopped (deacon-bells.ts)
+    const n = p === 2 ? 1 : 2;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + m.rng();
       m.spawn('acolyte', m.x + Math.sin(a) * 4, m.z + Math.cos(a) * 4);

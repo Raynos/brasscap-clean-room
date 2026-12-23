@@ -619,11 +619,12 @@ describe('bosses', () => {
     expect(m.hpFrac).toBe(1);
   });
 
+  // (one and two at once; the rest come while the bells on the walls toll: deacon-bells.test.ts)
   it('the Deacon tolls bells and calls acolytes at 66% and 33%', () => {
     const { m, b } = setup('boss_deacon');
     m.player.z = 14;
     run(m, b, 60, (mm) => (mm.hp = Math.max(0.05, 1 - mm.time / 50)));
-    expect(m.spawns.filter((s) => s === 'acolyte').length).toBe(5);
+    expect(m.spawns.filter((s) => s === 'acolyte').length).toBe(3);
     expect(m.hazards.some((h) => h.kind === 'bell')).toBe(true);
     expect(m.attacks.some((x) => x.a.kind === 'shot' && x.a.shots === 6)).toBe(true);
   });

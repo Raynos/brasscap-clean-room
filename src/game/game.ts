@@ -46,6 +46,8 @@ import { Governor } from './governor';
 import { Handcar } from './handcar';
 import { QueenHunt } from './queen';
 import { CroweRoom } from './crowe-room';
+import { DeaconBells } from './deacon-bells';
+import { LouRope } from './lou';
 import { Ziplines } from './zipline';
 import { Mission } from './mission';
 import { Rides } from './rides';
@@ -370,6 +372,8 @@ export class Game {
     g.queen = new QueenHunt(g);
     g.systems.push(g.queen);
     g.systems.push(new CroweRoom(g));
+    g.systems.push(new LouRope(g));
+    g.systems.push(new DeaconBells(g));
     g.handcar = new Handcar(g);
     g.systems.push(g.handcar);
     g.horse = new Horse(g);
