@@ -97,6 +97,7 @@ export class Game {
   fightCam!: FightCam;
   /** Kessler's bay: called, ridden, leapt off onto the train. */
   horse!: Horse;
+  dog!: TownDog;
   /** The Tin Hand crew aboard, Boiler Bess, and the capture. */
   trainFight!: TrainFight;
   /** The Count: scenes, the opening, the chase, the ending (src/story). */
@@ -372,7 +373,8 @@ export class Game {
     g.systems.push(g.handcar);
     g.horse = new Horse(g);
     g.systems.push(g.horse);
-    g.systems.push(new TownDog(g));
+    g.dog = new TownDog(g);
+    g.systems.push(g.dog);
     g.fightCam = new FightCam(g);
     g.systems.push(g.fightCam);
     g.systems.push(new Eye(g));
