@@ -77,7 +77,7 @@ selected clothing into one draw. The driver's hammer uses the spare back
 skirt bone. The duster follows the two side bones, leaving that one free.
 
 Each drifter fetches a single wardrobe on the first change from the starting
-clothes. The driver’s file is 479,638 bytes, the surveyor’s 483,009 and the
+clothes. The driver’s file is 481,375 bytes, the surveyor’s 484,422 and the
 courier’s 498,499. A preview dresses a separate copy. Returning to the
 original outfit restores the pieces from the starting file. The heaviest
 near combinations use 43,048 triangles for the driver and 41,239 for the
