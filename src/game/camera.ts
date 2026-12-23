@@ -46,6 +46,10 @@ const HEM_CRANE = 0.4;
 /** The drifter's body as the lens keeps off it: a capsule round hips to head, this thick. */
 const BODY_R = 0.3;
 
+/** A low crane held at an edge: up to `most` radians, tried `step` lower, kept if that costs `cost` metres of arm. */
+const EDGE = { most: 0.5, step: 0.05, cost: 0.4 } as const;
+const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
+
 /** The arm's direction: straight back from the look (`dir`), raised `a` radians toward the sky on the same heading. */
 export function craneArm(out: THREE.Vector3, dir: THREE.Vector3, a: number): THREE.Vector3 {
   const hx = -dir.x;
@@ -284,8 +288,10 @@ export class CameraRig {
     let swingWant = 0;
     const foe = this.fp < 0.5 && !this.shot && player.mode !== 'dead' ? dir.second : null;
     const fighting = foe !== null && dir.top !== 'play';
+    const portrait = cam.aspect < 1;
+    let rate: number = SWING.rate;
     if (foe) {
-      const off = Math.atan2(Math.sin(Math.atan2(foe.x - player.pos.x, foe.z - player.pos.z) - this.yaw), Math.cos(Math.atan2(foe.x - player.pos.x, foe.z - player.pos.z) - this.yaw));
+      const off = wrap(Math.atan2(foe.x - player.pos.x, foe.z - player.pos.z) - this.yaw);
       if (foe !== this.secondWas) {
         this.swingSide = off < 0 ? -1 : 1;
         // (somebody to talk to is not left behind a porch post when the other side shows them whole)
@@ -295,16 +301,17 @@ export class CameraRig {
       const sw = partSwing(off, Math.hypot(foe.x - player.pos.x, foe.z - player.pos.z), Math.max(2.5, this.curBoom), this.swingSide, Math.abs(dir.round));
       swingWant = sw.swing;
       this.swingSide = sw.side;
+      // (he stands between the lens and the drifter, who cannot be seen until the arm is past him)
+      if (fighting && swingWant !== 0 && Math.abs(off) > Math.PI / 2) rate = SWING.hurry;
     }
     this.secondWas = foe;
-    this.swing += (swingWant - this.swing) * (1 - Math.exp(-dt * SWING.rate));
+    this.swing += (swingWant - this.swing) * (1 - Math.exp(-dt * rate));
     if (Math.abs(this.swing) < 1e-4) this.swing = 0;
     const yaw = this.yaw + this.kickYaw + this.swing;
     _dir.set(Math.sin(yaw) * cp, Math.sin(pitch), Math.cos(yaw) * cp);
     _right.set(-Math.cos(yaw), 0, Math.sin(yaw));
 
     const h = player.human.root.scale.y;
-    const portrait = cam.aspect < 1;
     // ---- third person boom: a spring arm. Every leg from the drifter's chest to the lens is
     // swept with the lens's own sphere, so the eye is never inside or behind anything solid.
     const over = this.over;
@@ -369,6 +376,12 @@ export class CameraRig {
     if (this.hem > 0.01 && this.fp < 0.5 && craneWant < HEM_CRANE) {
       const up = this.reach(_tp, craneArm(_try, _dir, HEM_CRANE), want);
       if (up >= Math.min(want, straight) - 0.1) craneWant = Math.max(craneWant, HEM_CRANE * this.hem);
+    }
+    // looking over the edge of a roof or a wall, it is not let down where that would put the edge before the lens
+    // again: up, over, down, against it and up, the picture pumped twice a second
+    if (craneWant < this.crane - 0.01 && this.crane <= EDGE.most && this.crane > 0.03) {
+      const now = Math.min(want, this.reach(_tp, craneArm(_try, _dir, this.crane), want));
+      if (Math.min(want, this.reach(_tp, craneArm(_try, _dir, Math.max(craneWant, this.crane - EDGE.step)), want)) < now - EDGE.cost) craneWant = this.crane;
     }
     this.crane += (craneWant - this.crane) * (1 - Math.exp(-dt * (craneWant > this.crane ? (calm ? 2 : this.curBoom < 1.5 ? 24 : 12) : 2.5)));
     if (this.crane < 0.002) this.crane = 0;
@@ -538,6 +551,7 @@ export class CameraRig {
     this.heroAlpha = e > 0.5 ? 0 : whole ? 1 : heroAlpha(dist, shot);
     this.showHero(player);
     this.plants?.update(dt, cam.position, _hips, _head, e < 0.5);
+    if (this.bodies) this.bodies.fight = fighting ? foe : null;
     this.bodies?.update(dt, cam.position, _hips, _head, whole ? 'off' : e < 0.5 ? 'arm' : 'eye', shot && this.shot ? dir.of(this.shot.shot!) : null);
     // what fills the lens or hides him, judged by what is drawn, fades (the arm's own picture; a set shot is judged as it is chosen)
     if (shot) atmo.uLensTo.value.copy(last.at);

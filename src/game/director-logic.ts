@@ -189,8 +189,14 @@ export const SWING = {
   far: 16,
   /** A foe this far over to the other side of the view, radians, is held on that side instead. */
   hold: 0.35,
-  /** Rate it eases at, per second. */
+  /** Rate it eases at, per second; and when he stands between the lens and the drifter. */
   rate: 3.2,
+  hurry: 7,
+  /** One at his back is kept this far from the lens, metres, and this much picture (radians) between the two; */
+  clear: 1.5,
+  gap: 0.04,
+  /** past the lens by this, metres, he is behind it and nobody's trouble. */
+  past: 1.5,
 } as const;
 
 /** The angle at a lens `arm` metres behind him between him and a foe `dist` metres off, `phi` round from dead ahead. */
@@ -217,13 +223,33 @@ export function pairTurn(sep: number, half: number): number {
 
 export function partSwing(off: number, dist: number, arm: number, side: -1 | 1, least = 0): { swing: number; side: -1 | 1 } {
   if (dist > SWING.far && !least) return { swing: 0, side };
-  // (held on the side he is on until he is well over to the other: crossing takes the lens right round behind)
-  const s: -1 | 1 = off * side > -SWING.hold ? side : side === 1 ? -1 : 1;
+  // (held on the side he is on until he is well over to the other: crossing takes the lens right round behind.
+  // The same goes for one at his back, between him and the lens)
+  let have = off * side;
+  let s = side;
+  if (have + 2 * Math.PI < Math.PI + SWING.hold) have += 2 * Math.PI;
+  else if (have <= -SWING.hold) {
+    s = side === 1 ? -1 : 1;
+    have = -have;
+  }
   const need = (SWING.widths * SWING.body) / arm;
   // how far round he must be for that: the angle grows with phi up to well past square
   let phi = least;
   while (phi < 1.9 && partAngle(phi, dist, arm) < need) phi += 0.02;
-  const have = off * s;
-  if (have >= phi) return { swing: 0, side: s };
-  return { swing: -s * Math.min(SWING.most, phi - have), side: s };
+  if (have < phi) return { swing: -s * Math.min(SWING.most, phi - have), side: s };
+  // and at his back he must be as far off the line, and off the lens: nearer it he is the wider of the two
+  if (have < Math.PI / 2 || dist > arm + SWING.past) return { swing: 0, side: s };
+  let back = Math.PI;
+  while (back > Math.PI / 2 && !backClear(back, dist, arm)) back -= 0.02;
+  if (have <= back) return { swing: 0, side: s };
+  return { swing: s * Math.min(SWING.most, have - back), side: s };
+}
+
+/** Is a foe `dist` behind him, `phi` round from dead ahead, clear of him and of a lens `arm` metres back? */
+function backClear(phi: number, dist: number, arm: number): boolean {
+  const lens = Math.sqrt(arm * arm + dist * dist + 2 * arm * dist * Math.cos(phi));
+  if (lens < SWING.clear) return false;
+  const half = Math.asin(Math.min(1, (SWING.body * 0.5) / lens)) + Math.asin(Math.min(1, (SWING.body * 0.5) / arm));
+  // (atan2: past the lens's own level the angle goes on growing)
+  return partAngle(phi, dist, arm) > half + SWING.gap;
 }
