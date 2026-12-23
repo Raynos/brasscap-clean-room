@@ -128,10 +128,10 @@ export class Collect {
     if (s.set.kind === 'vista' || s.set.kind === 'epitaph' || s.set.kind === 'novel') bus.emit('toast', { text: s.row.text, kind: 'info' });
     bus.emit('collectible:found', { id, kind: s.set.kind });
     if (found >= total && !st.getFlag(setDoneFlag(s.set.id))) {
-      st.setFlag(setDoneFlag(s.set.id), 1);
       bus.emit('banner', { title: s.set.name, sub: 'Set complete' });
       g.sound.cue('loot_rare');
       const paid = payReward(g, s.set.reward, g.player.pos);
+      st.setFlag(setDoneFlag(s.set.id), 1);
       if (paid) bus.emit('toast', { text: `${s.set.name}: ${paid}`, kind: 'loot' });
     }
     requestSave(g);

@@ -27,6 +27,7 @@ import { Extras } from './extras';
 import { Mobs } from './mobs/mobs';
 import { Horse } from './horse';
 import { Pickups } from './pickups';
+import { payEnemyLoot } from './payout';
 import { Vfx } from './vfx';
 import { Player } from './player';
 import { Carts } from './carts';
@@ -287,7 +288,7 @@ export class Game {
     if (!q.has('peace')) g.mobs.addSpawns([...SPAWNS, ...DUNGEON_SPAWNS]);
     g.pickups = new Pickups(g);
     g.combat = new Combat(g);
-    g.mobs.onDrops = (m, drops) => g.pickups.drop(m.wpos, drops);
+    g.mobs.onDrops = (m, drops) => payEnemyLoot(g, m, drops);
     g.systems.push(g.combat, g.mobs, g.pickups);
     g.sound = new AudioBridge(g);
     g.systems.push(g.sound);
