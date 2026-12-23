@@ -133,6 +133,22 @@ export function bodyAlpha(lens: number, across: boolean): number {
   return across ? Math.min(a, BODY.across) : a;
 }
 
+/**
+ * And in first person, with the guns out: a man at arm's length filled half
+ * the picture, and one who leaned into his blow had his hat brim nearer the
+ * eye than the gun in hand, a black slab up to the aim mark. Whoever is inside
+ * `whole` of the eye is seen through, but not lost: he is what is being shot
+ * at. Only what is against the eye itself goes altogether.
+ */
+export const EYE = { gone: 0.1, least: 0.5, whole: 1.1, faint: 0.42 } as const;
+export function eyeAlpha(near: number): number {
+  const s = (a: number, b: number): number => {
+    const t = Math.min(1, Math.max(0, (near - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  };
+  return near < EYE.least ? EYE.faint * s(EYE.gone, EYE.least) : EYE.faint + (1 - EYE.faint) * s(EYE.least, EYE.whole);
+}
+
 /** How tight the shot is, 0..1: 1 with the arm craned or a short arm, 0 at a comfortable length. */
 export function tightness(crane: number, boom: number): number {
   const c = Math.min(1, crane / 0.45);

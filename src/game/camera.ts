@@ -274,9 +274,14 @@ export class CameraRig {
     // the fight from the side (director-logic.ts `partSwing`): the arm swings round him, the controls stay put
     let swingWant = 0;
     const foe = this.fp < 0.5 && !this.shot && player.mode !== 'dead' ? dir.second : null;
+    const fighting = foe !== null && dir.top !== 'play';
     if (foe) {
       const off = Math.atan2(Math.sin(Math.atan2(foe.x - player.pos.x, foe.z - player.pos.z) - this.yaw), Math.cos(Math.atan2(foe.x - player.pos.x, foe.z - player.pos.z) - this.yaw));
-      if (foe !== this.secondWas) this.swingSide = off < 0 ? -1 : 1;
+      if (foe !== this.secondWas) {
+        this.swingSide = off < 0 ? -1 : 1;
+        // (somebody to talk to is not left behind a porch post when the other side shows them whole)
+        if (!fighting && !this.sees(foe, off, this.swingSide) && this.sees(foe, off, -this.swingSide as -1 | 1)) this.swingSide = -this.swingSide as -1 | 1;
+      }
       const sw = partSwing(off, Math.hypot(foe.x - player.pos.x, foe.z - player.pos.z), Math.max(2.5, this.curBoom), this.swingSide);
       swingWant = sw.swing;
       this.swingSide = sw.side;
@@ -312,8 +317,8 @@ export class CameraRig {
     let straight = this.reach(_tp, _back, want);
     // in a fight with no room behind him the arm goes through what is built, which fades, and stops at rock alone:
     // craned up over his hat there was nothing in the picture but the hat
-    if (foe && straight < want * THROUGH.at) this.throughT = THROUGH.hold;
-    else this.throughT = foe ? this.throughT - dt : 0;
+    if (fighting && straight < want * THROUGH.at) this.throughT = THROUGH.hold;
+    else this.throughT = fighting ? this.throughT - dt : 0;
     const through = this.throughT > 0;
     if (through) {
       this.physics.rockOnly = true;
@@ -511,7 +516,7 @@ export class CameraRig {
     this.heroAlpha = e > 0.5 ? 0 : heroAlpha(dist, shot);
     this.showHero(player);
     this.plants?.update(dt, cam.position, _hips, _head, e < 0.5);
-    this.bodies?.update(dt, cam.position, _hips, _head, e < 0.5, shot && this.shot ? dir.of(this.shot.shot!) : null);
+    this.bodies?.update(dt, cam.position, _hips, _head, e < 0.5 ? 'arm' : 'eye', shot && this.shot ? dir.of(this.shot.shot!) : null);
     // what fills the lens or hides him, judged by what is drawn, fades (the arm's own picture; a set shot is judged as it is chosen)
     if (shot) atmo.uLensTo.value.copy(last.at);
     else {
@@ -573,6 +578,20 @@ export class CameraRig {
     const lift = this.physics.sphereCast(out, _UP, ARM_R, 0.22, QUERY_SOLID, true);
     out.y += Math.max(0, Math.min(0.22, lift - ARM_SKIN));
     return out;
+  }
+
+  /** With the arm swung to part him from `p` (`off` round from the view) on `side`, is `p` in sight of the lens? */
+  private sees(p: { x: number; y: number; z: number }, off: number, side: -1 | 1): boolean {
+    const at = this.director.hero;
+    const L = this.arm;
+    const a = this.yaw + partSwing(off, Math.hypot(p.x - at.x, p.z - at.z), L, side).swing;
+    for (const up of [0.9, 1.5]) {
+      _o2.set(at.x - Math.sin(a) * L, at.y + 1.8, at.z - Math.cos(a) * L);
+      _side.set(p.x - _o2.x, p.y + up - _o2.y, p.z - _o2.z);
+      const d = _side.length();
+      if (this.physics.raycast(_o2, _side.divideScalar(d), d - 0.5)) return false;
+    }
+    return true;
   }
 
   /** Room on the arm with the view turned to heading `yaw` (the first crane up): is there room that side? */
