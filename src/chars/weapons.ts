@@ -467,7 +467,7 @@ export function stowOnBack(h: Humanoid, cls: WeaponClass | null, fittings = 0): 
   if (!cls) return;
   const w = buildWeapon(cls, undefined, fittings);
   slingPose(w);
-  w.mesh.layers.mask = h.mesh.layers.mask;
+  w.mesh.layers.mask = h.root.layers.mask;
   h.sockets.back.add(w.mesh);
   h.stowed = w;
 }

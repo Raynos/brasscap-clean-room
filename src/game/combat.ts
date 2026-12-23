@@ -244,7 +244,7 @@ export class Combat implements System {
       if (!this.held) return;
       if (was) {
         this.blade = buildWeapon(was.cls);
-        this.blade.mesh.layers.mask = pl.human.mesh.layers.mask;
+        this.blade.mesh.layers.mask = pl.human.root.layers.mask;
         this.layBy(this.blade);
       }
       this.bodyDraw.draw(this.held);
@@ -252,7 +252,7 @@ export class Combat implements System {
     }
     if (!was) return;
     const gun = buildWeapon(was.cls, undefined, fittings(was));
-    gun.mesh.layers.mask = pl.human.mesh.layers.mask;
+    gun.mesh.layers.mask = pl.human.root.layers.mask;
     const slung = was.cls !== 'revolvers' ? pl.human.stowed : undefined;
     if (slung) slung.mesh.visible = false;
     if (this.held) this.layBy(this.held);
@@ -289,7 +289,8 @@ export class Combat implements System {
       this.held = buildWeapon(w.cls, undefined, fittings(w));
       castsDynamic(this.held.mesh);
       pl.human.sockets.handR.add(this.held.mesh);
-      this.held.mesh.traverse((o) => o.layers.mask = pl.human.mesh.layers.mask);
+      // The camera hides the live hierarchy. The original skin may already be detached.
+      this.held.mesh.traverse((o) => o.layers.mask = pl.human.root.layers.mask);
     }
     if (this.pair) {
       disposeTree(this.pair.mesh, []);
@@ -298,7 +299,7 @@ export class Combat implements System {
     if (g.cam.third && w?.cls === 'revolvers') {
       this.pair = buildWeapon(w.cls, undefined, fittings(w));
       pl.human.sockets.handL.add(this.pair.mesh);
-      this.pair.mesh.layers.mask = pl.human.mesh.layers.mask;
+      this.pair.mesh.layers.mask = pl.human.root.layers.mask;
     }
     pl.anim.off = this.pair;
     pl.anim.weapon = this.held;
