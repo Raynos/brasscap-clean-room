@@ -25,7 +25,8 @@ import { StoryPage } from './page';
 import { COAT_NAME } from './roster';
 import type { P3, SceneDef } from './scene-def';
 import { getScene } from './scenes';
-import { lineSecs } from './script';
+import { lineSecs, scriptLine } from './script';
+import { DialogueMotion } from '../chars/dialogueMotion';
 import { HEARD, scriptIds } from './heard';
 import { callAt } from './roll';
 import { readyLines, speak } from './voices';
@@ -289,8 +290,17 @@ export class Story implements System, Stage {
     this.voice(id);
   }
 
+  private readonly gestures = new DialogueMotion();
   private voice(id: string | null): void {
-    speak(id, Number(this.g.state.getFlag('drifter') ?? 0));
+    const g = this.g, scene = this.director.scene;
+    const drifter = Number(g.state.getFlag('drifter') ?? 0);
+    speak(id, drifter);
+    const line = this.gestures.line(id, drifter, scene?.id);
+    if (!line || g.duels?.active || g.mobs?.inCombat) return this.gestures.cut();
+    const body = (who: string) => who === 'player' ? g.player.anim :
+      this.cast.get(who)?.anim ?? this.npcAt(who)?.anim;
+    const listeners = scene?.lines?.map(l => body(scriptLine(l.id).who)) ?? [];
+    this.gestures.cue(line, body(line.who), g.player.anim, ...listeners);
   }
 
   seen(id: string): boolean {

@@ -8,6 +8,7 @@
 //   game.uiSystems.push(game.rpg.ui) // real-time tick (panels, minimap, tags)
 
 import { speak, VOICE_CREDIT } from '../../story/voices';
+import { DialogueMotion } from '../../chars/dialogueMotion';
 import '../../ui/rpg.css';
 import * as THREE from 'three';
 import { bus, type GameEvents } from '../../core/events';
@@ -165,7 +166,15 @@ export class Rpg implements System {
       travel: (id) => this.travel(id),
       play: (name) => bus.emit('sfx', { name }),
       onVolume: (m, mu, s, v) => (g as unknown as { sound?: VolumeSink }).sound?.setVolumes(m, mu, s, v),
-      say: (id) => speak(id, Number(st.getFlag('drifter') ?? 0)),
+      say: (id, words) => {
+        const drifter = Number(st.getFlag('drifter') ?? 0);
+        speak(id, drifter);
+        const line = this.gestures.line(id, drifter, undefined, words);
+        const partner = this.talkWith?.anim;
+        if (!line || !partner || game.duels?.active || game.mobs?.inCombat) this.gestures.cut();
+        else if (line.who === 'player') this.gestures.cue(line, game.player.anim, partner);
+        else this.gestures.cue(line, partner, game.player.anim);
+      },
       voiceCredit: VOICE_CREDIT,
       quit: () => quitToTitle(g),
       unstuck: () => g.unstuck.press(),
@@ -381,6 +390,7 @@ export class Rpg implements System {
   // ================================================================== talking
 
   /** Who the drifter is talking to, where the talk began, and whether a blow or a fight has broken it. */
+  private readonly gestures = new DialogueMotion();
   private talkWith: NpcActor | null = null;
   /** Whoever the drifter is talking to now (walkers keep out from between them). */
   get talkPartner(): NpcActor | null {
@@ -630,7 +640,10 @@ export class Rpg implements System {
   private uiUpdate(dt: number): void {
     const g = this.game;
     // whoever is asking goes on living while the world waits for the answer
-    if (this.pausedByUs && this.talkWith) this.npcs.keep(this.talkWith, dt);
+    if (this.pausedByUs && this.talkWith) {
+      this.npcs.keep(this.talkWith, dt);
+      g.player.anim.update(dt);
+    }
     this.chat.tick(dt);
     this.panels.update(dt);
     this.syncPause();
