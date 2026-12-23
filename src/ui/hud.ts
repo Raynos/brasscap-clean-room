@@ -153,6 +153,9 @@ export class Hud {
   private tFill!: HTMLElement;
   private tGhost!: HTMLElement;
   private promptEl!: HTMLElement;
+  /** Desktop: the mouse is loose and does not turn the view. */
+  private lookLine!: HTMLElement;
+  private looseT = 0;
   private promptText!: HTMLElement;
   private promptKey!: HTMLElement;
   private promptIc = 'interact';
@@ -264,7 +267,8 @@ export class Hud {
     input.bindButton(this.promptEl, 'interact');
     this.cross = el('div', 'cross', '<i></i><i></i><i></i><i></i><i></i>');
     this.ammo = el('div', 'ammo', '<b>6</b><small>/ 24</small>');
-    root.append(this.feed, this.banner, this.cross, this.ammo, this.promptEl);
+    this.lookLine = el('div', 'look-line', 'Click to look around');
+    root.append(this.feed, this.banner, this.cross, this.ammo, this.promptEl, this.lookLine);
 
     // ---- action buttons
     const actions = el('div', 'actions');
@@ -620,6 +624,10 @@ export class Hud {
     if (!g) return;
     const fp = g.cam.fpTarget > 0.5;
     this.thumbs.update(dt, g);
+    // a mouse the browser has not given back does not turn the view, and nothing else says so (after a breath:
+    // most times it is back at once)
+    this.looseT = input.mouseLoose ? this.looseT + dt : 0;
+    this.lookLine.classList.toggle('on', this.looseT > 0.4);
     const canvas = g.rpg?.panels.riderCanvas;
     if (canvas !== this.portrait?.canvas) {
       this.portrait?.dispose();
