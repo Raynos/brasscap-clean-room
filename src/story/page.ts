@@ -3,6 +3,7 @@
 // director and story.ts say what is on it. Ticked on the clock, not the game's.
 import './story.css';
 import { input } from '../input';
+import { icon } from '../ui/icons';
 import { hintDevice } from '../ui/hint-device';
 import { npcName } from './names';
 import { callAt, COUNT } from './roll';
@@ -112,12 +113,13 @@ export class StoryPage {
   private hintNames: 'jump' | 'dodge' | null = null;
 
   /** Words up the middle for a moment ("Get down!"); `names`, the action they tell the player to press. */
-  hint(text: string, sub = '', secs = 2.5, names: 'jump' | 'dodge' | null = null): void {
+  hint(text: string, sub = '', secs = 2.5, names: 'jump' | 'dodge' | null = null, picture?: 'mount'): void {
     this.hintNames = names;
     this.el.hint.replaceChildren(text);
     if (sub) {
       const s = document.createElement('small');
       s.textContent = sub;
+      if (picture) s.insertAdjacentHTML('afterbegin', icon(picture));
       this.el.hint.append(s);
     }
     this.el.hint.classList.add('on');
