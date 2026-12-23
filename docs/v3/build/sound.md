@@ -33,9 +33,10 @@ nothing under 400 Hz. No iPhone and no Safari has been tested.
 | Thrown off the train, played | -13.3 |
 | Sato's bank, played          | -15.0 |
 
-- **The tap**, 4 times each way, 4x slowdown, load 146 to 177: sound calls in
-  the tap 694 ms before, 1 ms now; first sound at 1.61 s before, 0.06 s now.
-  The page still stands 0.5 to 0.7 s while the device opens, under the title.
+- **The tap**, 5 times each way in turn, 4x slowdown, quiet Mac (load 5 to 7):
+  sound calls in the tap 57 ms before, 0.3 ms now; first sound at 0.10 s
+  before, 0.05 s now. The page stands 59 ms under the title while the device
+  opens. On a busy Mac (load 146 to 177) the old way cost 518 to 1,349 ms.
 - **The eight scenes** in the running game: 47 of 47 cues asked for and heard,
   the latest 50 ms after its mark.
 - **Voice files:** -18.7 to -16.9 LUFS, none clipped, at most 0.03 s of silence
@@ -62,7 +63,7 @@ The budget on a phone, agreed by the Lead: 24 MB decoded, 12 MB to fetch.
 
 ## What is next
 
-1. The tap on a quiet Mac. Then the eight scenes' lines, and cues over them.
+1. The eight scenes' lines, and the check for cues over them.
 2. The fight's music, the Queen's, the train's, then the other seven tracks.
 3. The rest of the effects: hits, pain, doors, horse, bell, and four more beds.
 4. Memory and download again with everything in, on a phone if there is one.
