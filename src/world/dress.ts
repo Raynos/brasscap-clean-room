@@ -69,6 +69,8 @@ interface ScatterKind {
   levels?: THREE.BufferGeometry[];
   reach: readonly [number, number];
   box?: THREE.Box3;
+  /** The corners of its near shape that go under the ground, x, y, z. */
+  root?: number[];
 }
 
 /** Which of a made kind's shapes to draw `dist` metres off, on a tier whose levels reach `q` times the phone's. */
@@ -325,6 +327,10 @@ export class Dresser {
         k.levels = levels as THREE.BufferGeometry[];
         k.geo = levels[0];
         for (const g of k.levels) g.userData.near = k.geo; // (game/lens.ts knows a plant by its near shape)
+        // the corners of its root, for the slope it stands on (`put`)
+        const p = k.geo.attributes.position!;
+        k.root = [];
+        for (let i = 0; i < p.count; i++) if (p.getY(i) < -0.1) k.root.push(p.getX(i), p.getY(i), p.getZ(i));
       }
     }
     this.kinds.set(name, k);
@@ -343,6 +349,16 @@ export class Dresser {
     let cell = k.cells.get(key);
     if (!cell) k.cells.set(key, (cell = { m: [], c: [] }));
     _m.compose(_c.set(x, y, z), _q.setFromEuler(_e.set(tilt, yaw, roll)), _s.set(scale, sy, scale));
+    if (k.root?.length) {
+      // on a slope its root may show on the low side: sunk until all of it is 8 cm under (the ground that is
+      // drawn is up to 6 cm lower than `heightAt` says). Not one that hangs over an edge.
+      let gap = -1;
+      for (let i = 0; i < k.root.length; i += 3) {
+        _h.fromArray(k.root, i).applyMatrix4(_m);
+        gap = Math.max(gap, _h.y - this.ground.heightAt(_h.x, _h.z));
+      }
+      if (gap > -0.08 && gap < 0.7) _m.elements[13] -= gap + 0.08;
+    }
     for (let i = 0; i < 16; i++) cell.m.push(_m.elements[i]!);
     if (typeof tint === 'number') cell.c.push(tint, tint, tint);
     else cell.c.push(tint[0], tint[1], tint[2]);
