@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import type { Physics, RayHit } from '../physics/physics';
 import { RIVER_Y } from '../world/layout';
-import { Vfx } from './vfx';
+import { Trail, Vfx } from './vfx';
 import { strikeSurface } from './vfx-surface';
 
 const at = new THREE.Vector3(0, 1, 0);
@@ -59,5 +59,48 @@ describe('bullet strikes', () => {
     step(0.02);
     expect(count()).toBeGreaterThan(rifle);
     expect(mesh.geometry.attributes.position.array).toBe(pos);
+  });
+});
+
+describe('blade and body cues', () => {
+  it('shares the blade batch, narrowing to the tip and expiring after 85 ms', () => {
+    const { scene, fx, step, count, mesh } = stage();
+    const trail = new Trail(scene);
+    trail.on = true;
+    trail.update(0.01, at, new THREE.Vector3(1, 1, 0));
+    trail.update(0.01, at, new THREE.Vector3(1, 1.1, 0));
+    step(0.01);
+    expect(scene.children.length).toBe(2);
+    expect(count()).toBe(2);
+    expect(mesh.geometry.attributes.position.getX(1)).toBeGreaterThan(0.75);
+    trail.on = false;
+    trail.update(0.086, at, along);
+    step(0.086);
+    expect(count()).toBe(0);
+    fx.hit(at, along);
+    step(0.02);
+    expect(count()).toBe(1);
+    step(1);
+    fx.hit(at, along, true, false, true);
+    step(0.02);
+    expect(count()).toBeGreaterThan(10);
+  });
+  it('keeps the red diagonal warning opaque through a refresh, white upright and additive', () => {
+    const { fx, step, count, mesh } = stage();
+    const { position, color } = mesh.geometry.attributes;
+    fx.glint(at, 0.44, 0.11, [9, 0.7, 0.35]);
+    step(0.07);
+    fx.glint(at, 0.44, 0.11, [9, 0.7, 0.35]);
+    step(0.01);
+    expect(count()).toBe(16);
+    expect(color.getW(0)).toBeGreaterThan(0);
+    expect(color.getY(0)).toBeLessThan(0.04);
+    expect(position.getY(5)).toBeGreaterThan(1.12);
+    step(0.11);
+    expect(count()).toBe(0);
+    fx.glint(at, 0.44, 0.11, [7, 7.4, 8]);
+    step(0.04);
+    expect(position.getY(5)).toBeCloseTo(1);
+    expect(color.getW(0)).toBeLessThan(0);
   });
 });
