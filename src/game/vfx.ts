@@ -538,6 +538,10 @@ export class Vfx {
   }
 
   // ------------------------------------------------------------ emitters
+  eject(at: THREE.Vector3, side: THREE.Vector3, shell: boolean): void {
+    this.spent.toss(at, side, shell);
+  }
+
   burst(at: THREE.Vector3, o: Burst): void {
     for (let i = 0; i < o.n; i++) {
       if (this.alive >= MAX) return;

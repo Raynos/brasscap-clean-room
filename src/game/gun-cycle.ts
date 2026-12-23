@@ -49,7 +49,7 @@ export class GunCycle {
       if (third) gun.mesh.localToWorld(at.set(-0.024, 0.04, 0.09));
       else vm.breech(camera, at, false);
       // Top ejection sends the case above the receiver into the open view.
-      fx.spent.toss(at, drift.copy(side).multiplyScalar(-0.55), false);
+      fx.eject(at, drift.copy(side).multiplyScalar(-0.55), false);
     }
     if (p && p !== this.plan) {
       this.plan = p;
@@ -64,7 +64,7 @@ export class GunCycle {
       while (this.thrown < n) {
         if (third) (left && pair ? pair : gun).mesh.localToWorld(at.set(0, 0.03, 0.045));
         else vm.breech(camera, at, left);
-        fx.spent.toss(at, side, cls === 'coachgun');
+        fx.eject(at, side, cls === 'coachgun');
         this.thrown++;
       }
       this.empty = Math.max(0, this.thrown - roundsIn(p, t));
