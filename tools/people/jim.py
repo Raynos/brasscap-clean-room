@@ -11,7 +11,7 @@ import wear
 from body import SX
 from kit import grid
 from mesh import normals
-from town import Limb, cover_of, flat_collar, lapels, neck_cloth
+from town import Limb, cover_of, dickey, flat_collar, lapels, neck_cloth
 from wear import Drum, bone, buckle, kerchief_bones, sheet, strap, take, turned
 
 HIPS, SPINE = 0, 1
@@ -135,6 +135,8 @@ def jim(t, c, level):
     parts += [over[0], over[1], over[2], over[3], body] + turned_ + [fold]
     for s, p in zip((1, -1), skirts):
         parts += edged(p, n + 1, s, (3, 2)[level], (2, 1)[level]) if level < 2 else [p]
+    front.append(dickey(t, front, c['shirt'], level, high=1.552))   # (or skin and a dark notch show about the cloth)
+    parts.append(front[-1])
     under = cover_of(front + vest[:1] + [t.neck], low=1.0)
     collar = wing_collar(t, c['shirt'], level)
     about = copy.copy(t)   # (the cloth goes round the collar, not the skin)
