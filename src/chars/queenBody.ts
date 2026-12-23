@@ -9,6 +9,8 @@ import {
   cameraPosition,
   dot,
   float,
+  fract,
+  sin as waveSin,
   max as nmax,
   mix,
   normalWorld,
@@ -21,6 +23,7 @@ import {
   texture,
   vec2,
   vec3,
+  vec4,
   uniform,
   vertexColor,
 } from 'three/tsl';
@@ -32,7 +35,7 @@ import { count, inside, loosePlates, pitch, plateRoot, queenGeometry } from './q
 
 // Gloss doubles as a material selector. Reserve 255 for the iris.
 // Reflect the two hemispheres and a thin band of bright horizon in native silver.
-function queenMaterial(wet = uniform(0)) {
+function queenMaterial(wet = uniform(0), flow = uniform(0)) {
   const m = makeLit({ side: T.DoubleSide, wrap: 0.12, rim: 0.28 }) as unknown as T.MeshStandardNodeMaterial;
   if (!m.colorNode) return m as unknown as ShaderMaterial; // (no renderer under it: a test)
   const gloss = vertexColor().a;
@@ -52,19 +55,30 @@ function queenMaterial(wet = uniform(0)) {
     .mul(fresnel.add(0.14));
   // Water fills the pits in the ore and leaves a tighter reflection.
   // The wet film belongs to the shell, never the teeth, throat or iris.
-  const film = wet.mul(metal).mul(float(1).sub(eye)).mul(cloud.r.mul(0.4).add(0.6));
+  const film = wet.mul(smoothstep(0.52, 0.61, gloss)).mul(float(1).sub(eye));
+  const damp = mix(vec3(1), vec3(0.17, 0.27, 0.47), film);
   m.metalnessNode = metal.mul(0.52);
   m.roughnessNode = mix(float(0.78).sub(metal.mul(0.27)), float(0.19), film);
   // A close frequency of flaking metal. Both samples stay in rest space.
   const fleck = texture(cloudTexture(), vec2(p.x.add(p.y.mul(0.45)), p.z.sub(p.y.mul(0.71))).mul(1.27));
   const worn = smoothstep(0.62, 0.81, fleck.g).mul(metal);
+  // Thin streaks break across the lower bevels. The run follows the
+  // cheek on the skull and the long axis on the upright part of the neck.
+  const neck = smoothstep(0.2, 3.6, p.z.negate());
+  const across = mix(p.z, p.y, neck).add(p.x.mul(0.43));
+  const down = mix(p.y, p.z, neck);
+  const strand = fract(across.mul(1.63).add(cloud.g.mul(0.18))).sub(0.5).abs();
+  const drop = fract(down.mul(0.52).add(flow.mul(1.45)).add(waveSin(across.mul(3.7))));
+  const runs = float(1).sub(smoothstep(0.008, 0.048, strand)).mul(smoothstep(0.65, 0.99, drop));
+  const glint = smoothstep(0.8, 0.88, gloss).mul(smoothstep(0.44, 0.73, fleck.g)).mul(smoothstep(0.42, 0.91, band.add(fresnel)));
   // The hollow of her mouth takes an eighth of the light and none of a blow's flash: a dark throat, and her teeth against it.
   const hollow = float(1).sub(smoothstep(0.006, 0.009, gloss.sub(inside).abs()));
-  m.colorNode = m.colorNode!.mul(grain).mul(fleck.b.mul(0.42).add(0.77)).add(worn.mul(0.12)).mul(float(1).sub(hollow.mul(0.88)));
+  m.colorNode = m.colorNode!.mul(grain).mul(fleck.b.mul(0.42).add(0.77)).add(worn.mul(0.12)).mul(float(1).sub(hollow.mul(0.88))).mul(vec4(damp, 1));
   m.emissiveNode = vec3(m.emissiveNode as T.Node<'vec3'>)
     .mul(float(1).sub(hollow.mul(0.94)))
     .add(sheen.mul(worn.mul(1.2).add(0.74)).mul(float(1).sub(eye)))
-    .add(sky.mul(film).mul(fresnel.add(band.mul(0.52))))
+    .mul(damp)
+    .add(vec3(0.69, 0.91, 1.17).mul(film).mul(runs.mul(0.87).add(glint.mul(1.6))))
     .add(vec3(4.8, 1.02, 0.012).mul(eye));
   return m as unknown as ShaderMaterial;
 }
@@ -137,7 +151,8 @@ export class QueenBody {
   readonly near = queenGeometry(true);
   readonly far = queenGeometry(false);
   readonly wet = uniform(0);
-  readonly material = queenMaterial(this.wet);
+  readonly flow = uniform(0);
+  readonly material = queenMaterial(this.wet, this.flow);
   readonly mesh = new T.SkinnedMesh(this.near, this.material as unknown as T.Material);
   // The sun only needs the outline. Draw the distant skin into the moving
   // shadow map, sharing the same palette of bone matrices as the colour pass.
@@ -206,7 +221,7 @@ export class QueenBody {
   // Each hanging edge catches up a little after its part of the spine.
   private flexPlates(p: QueenPose): void {
     const elapsed = Math.max(0, p.t - this.lastTime);
-    this.lastTime = p.t;
+    this.lastTime = this.flow.value = p.t;
     this.wet.value = Math.max(0, this.wet.value - elapsed / 4.5);
     for (let j = 0; j < loosePlates.length; j++) {
       const [i, d] = loosePlates[j]!;
