@@ -194,7 +194,7 @@ export class Game {
     const look = pick == null ? undefined : drifterOf(pick).look;
     // the first drifter has the body of V3 (docs/v3/build/people.md); `?oldbody`, or a file that will not come, gives V2's
     const body = q.has('oldbody') || drifterOf(pick).id !== 0 ? undefined : await import('../chars/folk/folk')
-      .then((m) => m.makeFolk('drifter-h', { tier: g.gfx.tier.name, look: look ?? lookFor('drifter') }))
+      .then((m) => m.makeFolk('drifter-h', { tier: g.gfx.tier.name, look: look ?? lookFor('drifter'), renderer: g.gfx.renderer }))
       .catch((e: unknown) => void console.warn('the courier could not be loaded; the old body stands in', e));
     g.player = new Player(physics, g.gfx.scene, look, body);
     g.cam = new CameraRig(g.gfx.camera, physics);

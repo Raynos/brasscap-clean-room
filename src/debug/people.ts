@@ -70,7 +70,7 @@ export async function people(): Promise<PeoplePage> {
   let clock = -0.5; // seconds into the draw
   const line: Record<string, Line> = {};
   for (const [i, id] of ids.entries()) {
-    const f = await makeFolk(id, { tier, seed: i + 3 });
+    const f = await makeFolk(id, { tier, seed: i + 3, renderer: g.gfx.renderer });
     const off = (i - (ids.length - 1) / 2) * Number(q.get('gap') ?? 0.8);
     const x = spot.x + side.x * off;
     const z = spot.z + side.z * off;
