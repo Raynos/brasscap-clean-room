@@ -1,5 +1,7 @@
 # What the first playable roof costs
 
+For the next two builds see the [paired phone timings and completed bytes](quiet-start.md).
+
 On the tenth release with fixes through `395fe3ef`, **43 completed responses
 totalled 7,079,063 bytes**. The 4,000,000-byte goal remains open. This includes
 the title, sound and first drifter. It predates the next prop encoding.
