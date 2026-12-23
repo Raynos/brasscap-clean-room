@@ -22,6 +22,7 @@ import head
 import heads
 import heroes
 import jim
+import beards
 import mags
 import town
 import wear
@@ -405,8 +406,11 @@ def main(person, kind, work, out):
     if gear == 'sweatcloth':
         style['band'] = lambda az: (float(heads.scarf_height(az)), 9.5)
     locks = getattr(hair, style.pop('cut', 'tied_back'))(skull, edge, planes=planes, **style)
+    if who.get('full beard'):
+        k = who['full beard']
+        locks = joined([locks, beards.locks(f, info, **{**k, 'grey': (.43 * k.get('grey', 0) + .02, .9 * k.get('grey', 0) + .08)})])
     if who.get('whiskers'):
-        locks = joined([locks, heroes.beard(f, info, short=who['whiskers'] == 'short')])
+        locks = joined([locks, heroes.beard(f, info)])
     if bares:
         locks = hair.pressed(locks, skull, edge)
     if style.get('shell'):
@@ -542,6 +546,8 @@ def main(person, kind, work, out):
     if b:
         k = size / 1000
         meta['brim'] = dict(y=EYES[1] + b['y'] * k - j, z=EYES[2] + b['z'] * k, rx=b['rx'] * k, rz=b['rz'] * k, dip=0)
+    if 'print' in who['colours']:
+        meta['print'] = [round(float(v), 4) for v in hexa(int(who['colours']['print'], 16))]
     if 'braid' in who['colours']:
         meta['braid'] = [round(float(v), 4) for v in hexa(int(who['colours']['braid'], 16))]
     if bares:  # where the hat's bone sits: the middle of its band

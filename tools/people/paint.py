@@ -240,6 +240,9 @@ def main(person, sheet, head, out):
         rub = np.exp(-(d_[0] ** 2 + d_[1] ** 2) ** 1.5) * (z > -70) * np.clip(.75 + .22 * mottle / mottle.std() + .18 * noise, 0, 1.2)
         rub = (rub * much).clip(0, .92)[..., None]
         colour = colour * (1 - rub) + np.array([.022, .019, .019], np.float32) * rub
+    if who.get('full beard'):
+        import beards
+        colour = beards.ground(colour, pos, noise, float(X[[13, 14], 1].mean()), root, who['look']['grey'], **who['full beard'])
     if who.get('arched brows'):
         from brows import arches
         arches(colour, run, y, mottle, noise, root)
