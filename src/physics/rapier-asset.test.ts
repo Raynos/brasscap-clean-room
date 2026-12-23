@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
@@ -14,4 +15,19 @@ it('keeps the installed Rapier bindings and verifies their exact binary before s
   expect(built).toContain('fetch(packed)');
   expect(built).toContain('fetch(rawWasm)');
   expect(built).toContain('instantiateStreaming');
+});
+
+it('accepts only the reviewed trimmed binary and matching glue and streams them under budget', () => {
+  const dir = 'vendor/rapier';
+  const wasm = readFileSync(join(dir, 'rapier_wasm3d_bg.wasm'));
+  const code = readFileSync(join(dir, 'rapier.mjs'), 'utf8');
+  const sums = readFileSync(join(dir, 'SHA256SUMS'), 'utf8');
+  expect(gzipSync(wasm).byteLength).toBeLessThan(800000);
+  expect(() => externalizeRapier(code, wasm.subarray(1), 'packed', sums)).toThrow('Unverified Rapier file');
+  expect(() => externalizeRapier(code + ' ', wasm, 'packed', sums)).toThrow('Unverified Rapier file');
+  const built = externalizeRapier(code, wasm, 'packed', sums);
+  expect(built).toContain('fetch(packed)');
+  expect(built).toContain('fetch(rawWasm)');
+  expect(built).toContain('instantiateStreaming');
+  expect(built).not.toContain('new URL("rapier_wasm3d_bg.wasm"');
 });

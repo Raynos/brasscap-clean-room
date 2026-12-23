@@ -3,7 +3,7 @@
 // material receives, the sun with shadow maps drawn only as often as they
 // change, and the game's lamps and flashes as real point lights.
 import * as THREE from 'three/webgpu';
-import { Fn, abs, attribute, cameraPosition, clamp, dot, float, length, max, min, mix, normalWorld, normalWorldGeometry, normalize, positionWorld, pow, shadowPositionWorld, smoothstep, texture3D, uniform, varying, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, abs, attribute, cameraPosition, clamp, dot, float, length, max, min, mix, normalWorld, normalWorldGeometry, normalize, positionWorld, pow, select, shadowPositionWorld, smoothstep, texture3D, uniform, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { SUN_DIR } from '../render/atmosphere';
 import { indoors, lighting, lights } from '../render/lit';
 import { LAYER_SHADOW_FAR, LAYER_SHADOW_MOVE, LAYER_SHADOW_NEAR, pickNear } from '../render/shadows';
@@ -289,7 +289,12 @@ class MesaAmbientNode extends THREE.AnalyticLightNode {
     if (ground) {
       // The train's bore has a colder dusk again, and a harder one: a wall that goes by in blue planes,
       // for lit timbers and lit faces to stand on.
-      const bore = boreAt(rockAtt.z.mul(255), positionWorld);
+      // Underhalt's shared faces interpolate from tunnel (2) to mine (3).
+      // Both are cold. Don't lose the fill halfway, or widen the range
+      // elsewhere (a riverbank can interpolate from 0 to 5).
+      const mat = rockAtt.z.mul(255);
+      const cut = abs(positionWorld.x.sub(323)).lessThan(34).and(positionWorld.z.greaterThan(465));
+      const bore = boreAt(select(cut.and(mat.greaterThan(2)).and(mat.lessThan(3)), 3, mat), positionWorld);
       cave.addAssign(mix(vec3(0.01, 0.02, 0.05), vec3(0.11, 0.18, 0.4), caveSide.mul(caveSide).mul(caveSide)).mul(bore).mul(float(1).sub(open)));
     }
     builder.context.irradiance.addAssign(a.mul(skyEff).mul(share).add(vec3(0.01, 0.009, 0.016)).add(cave).mul(Math.PI * 1.8).mul(roomFill));

@@ -554,7 +554,8 @@ async function main() {
     tris.length = triCell.length = o;
   }
   // The country past the zone is meshed from every other sample, so a neck one sample thick is lost there
-  // and what it held hangs: such a scrap goes (dropLoose has seen to the rest).
+  // and what it held hangs: such a scrap goes (dropLoose has seen to the rest). So does a flake of the fine land
+  // that lies wholly where the two overlap: a wall that only just reaches the fine land's cut leaves one before it.
   if (!asBuilt) {
     const up = Int32Array.from({ length: pos.length / 3 }, (_, i) => i);
     const find = (a: number): number => {
@@ -564,10 +565,14 @@ async function main() {
     for (let i = 0; i < tris.length; i += 3) (up[find(tris[i]!)] = find(tris[i + 1]!)), (up[find(tris[i + 1]!)] = find(tris[i + 2]!));
     const size = new Map<number, number>();
     for (let i = 0; i < tris.length; i += 3) size.set(find(tris[i]!), (size.get(find(tris[i]!)) ?? 0) + 1);
+    const within = (v: number): boolean => v > -EDGE + 3 && v < ZONE + EDGE - 3;
+    const own = new Set<number>(); // the pieces that reach into the land only the fine mesh covers
+    for (let i = 0; i < tris.length; i++) if (within(pos[tris[i]! * 3]!) && within(pos[tris[i]! * 3 + 2]!)) own.add(find(tris[i]!));
     let o = 0;
     let n = 0;
     for (let t = 0; t < tris.length; t += 3) {
-      if (t >= fineTris * 3 && size.get(find(tris[t]!))! < 60) {
+      const root = find(tris[t]!);
+      if (size.get(root)! < 60 && (t >= fineTris * 3 || !own.has(root))) {
         n++;
         continue;
       }

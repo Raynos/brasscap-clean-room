@@ -201,7 +201,7 @@ export const SPAWN_REGIONS: SpawnRegion[] = [
   region('telegraph_hill', '1-3', [
     pack('corner_coyotes', 26, 10, [COY, COY, COY], { yaw: SE }),
     // (up in the rocks north of the hill road, off the walk to Pruitt's gun lesson)
-    named('grandfather', 93, 27, 'elite_grandfather_rattler', [RAT, RAT], { r: 5 }),
+    named('grandfather', 88, 5, 'elite_grandfather_rattler', [RAT, RAT], { r: 3 }),
     camp('road_rustlers', 108, 68, [RUS, RGN, RUS]),
     pack('draw_rim_coyotes', 94, 86, [COY, COY, COY, COY], { yaw: NE }),
     camp('pruitt_rustlers', 122, 98, [RGN, RUS, RGN]),
@@ -215,9 +215,10 @@ export const SPAWN_REGIONS: SpawnRegion[] = [
   region('needles', '4-6', [
     named('three_finger_hale', 400, 15, 'elite_three_finger_hale', [GUN, CUT], { yaw: S }),
     camp('north_camp', 452, 10, [CUT, GUN, CUT]),
-    // (both out of sight of the road and the Longrope's foot: the ambush is enough to meet there)
-    camp('rim_camp', 492, 40, [CUT, GUN, GUN]),
-    pack('flat_wyrmlings', 463, 52, [WYL, WYL], { r: 4 }),
+    // (both out of sight of the road and the Longrope's foot: the ambush is enough to meet there. On the
+    // flat, not on a spire: early-roads.test.ts. The wyrmlings gnaw the wire's poles at (404, 65) and (381, 63))
+    camp('rim_camp', 421, 6, [CUT, GUN, GUN], { r: 3 }),
+    pack('flat_wyrmlings', 400, 68, [WYL, WYL], { r: 4 }),
     pack('spire_vultures', 425, 62, [VUL, VUL, VUL, VUL], { r: 6 }),
     pack('north_wyrmlings', 362, 6, [WYL, WYL, WYL], { r: 4 }),
     line('road_ambush', 352, 54, 370, 50, [GUN, CUT, GUN], { yaw: S }),
