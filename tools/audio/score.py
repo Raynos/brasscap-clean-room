@@ -4,7 +4,8 @@
   score.py look [track ...]              measure every take: loop, tempo, key, faults (nothing written)
   score.py motif <job>/<seed> ...        where the whistle's figure (long, short, short, long) is in a take's tune
   score.py stems [track ...]          split the chosen take into tune and drums (Demucs, MIT; takes the shared lock)
-  score.py build                         public/audio/<track>.mp3, <track>-d.mp3 and src/audio/score.json
+  score.py build <track ...>             public/audio/<track>.mp3, <track>-d.mp3 and their part of src/audio/score.json
+                                         (only those named: a track somebody has said yes to is not made again)
   score.py try <name> <job>/<seed> ...   a candidate as docs/v3/build/choices/sound/<name>.mp3, under 400 KB
 
 The choice of take is in picks.json: {"mesa": "mesa_fiddle/31"}; without one, the take that measures best.
@@ -147,8 +148,17 @@ def look(only):
             s = seen[k]
             lp = s["loop"]
             print(f"{track:13} {k:18} {s['keyname']:9} ({s['sure']:+.2f})  {s['lufs']:6.1f} LUFS LRA {s['lra']:4.1f}  holes {s['holes']:.2f} wander {s['wander']:4.1f}  "
-                  + (f"loop {lp['score']:.2f}: {lp['secs']:5.1f} s, {lp['bars']} bars at {lp['bpm']:.0f}" if lp else "NO LOOP"))
+                  + (f"loop {lp['score']:.2f}: {lp['secs']:5.1f} s, {lp['bars']} bars at {lp['bpm']:.0f}; to the theme {fits(s)[0]} fifths, beat x{fits(s)[1]:.2f}" if lp else "NO LOOP"))
     return seen
+
+
+def fits(s, home=("mesa_fiddle/31", 145.76, -2)):
+    """How far a take is from the theme it hands over to: steps round the circle of fifths, and its beat against the
+    theme's (once, twice or half of it), as a share. (0, 1.0) is the same key and the same beat."""
+    d = (s["key"] - home[2]) % 12
+    steps = min(d * 7 % 12, 12 - d * 7 % 12)
+    r = min((s["loop"]["bpm"] * k / home[1] for k in (0.5, 1, 2)), key=lambda q: abs(q - 1)) if s["loop"] else 0
+    return steps, r
 
 
 def chosen(seen):
@@ -157,7 +167,10 @@ def chosen(seen):
     for k, s in seen.items():
         if not s["loop"]:
             continue
-        worth = s["loop"]["score"] - 4 * s["holes"] - 0.02 * s["wander"] - (0.3 if s["clipped"] > 200 else 0)
+        steps, beat = fits(s)
+        # (a fight is handed over to and from the theme: near its key and on its beat; a place is only walked into)
+        away = 0.06 * max(0, steps - 1) + min(0.2, 2 * max(0, abs(beat - 1) - 0.02)) if s["track"] in ("handsup", "train", "queen", "everybodyout") else 0
+        worth = s["loop"]["score"] - 4 * s["holes"] - 0.02 * s["wander"] - (0.3 if s["clipped"] > 200 else 0) - away
         if picks.get(s["track"], k) == k and (s["track"] not in out or worth > out[s["track"]][0]):
             out[s["track"]] = (worth, k)
     return {t: k for t, (_, k) in out.items()}
@@ -225,11 +238,13 @@ def encode(z, kbit, dst):
     return size
 
 
-def build():
+def build(only):
     OUT.mkdir(parents=True, exist_ok=True)
     WORK.mkdir(parents=True, exist_ok=True)
-    seen, tracks, total = look([]), {}, 0
+    seen, tracks, total = look(only), json.loads(INDEX.read_text())["tracks"], 0
     for track, k in chosen(seen).items():
+        if track not in only:
+            continue
         s, lp = seen[k], seen[k]["loop"]
         x, sr = sf.read(RAW / f"{k}.wav", always_2d=True)
         x = np.repeat(x, 2, 1) if x.shape[1] == 1 else x
@@ -251,7 +266,7 @@ def build():
         total += size
         print(f"{track:13} {k:18} {frames * FRAME / RATE:5.1f} s  {size / 1024:5.0f} KB  {s['keyname']}" + ("" if drum is not None else "  one layer"))
     INDEX.write_text(json.dumps({"tracks": tracks}, separators=(",", ":")) + "\n")
-    print(f"all: {total / 1e6:.2f} MB")
+    print(f"these: {total / 1e6:.2f} MB")
 
 
 def tune_of(x, sr):
@@ -415,7 +430,7 @@ if __name__ == "__main__":
     elif cmd == "stems":
         stems(rest)
     elif cmd == "build":
-        build()
+        build(rest)
     elif cmd == "motif":
         for t in rest:
             figure(t)
