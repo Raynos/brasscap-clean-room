@@ -690,7 +690,7 @@ const riderFight: Fight = (m) => {
 };
 
 /** Lou on his feet: seconds before he whistles, and how fast he backs off. */
-const WHISTLES = 8;
+const WHISTLES = 6;
 const ON_FOOT = 4.4;
 const LOU_THROWN = ['Whoa! WHOA!', 'You put me in the DIRT?'];
 
@@ -699,8 +699,12 @@ const LOU_THROWN = ['Whoa! WHOA!', 'You put me in the DIRT?'];
  * he circles, shoots, rides them down, and now and then throws a loop: whoever
  * it finds goes along behind the horse until they roll out of it. Twice he
  * comes out of the saddle by what he has taken, and any time a lariat finds
- * him: then he is a man on foot with a rifle until the horse comes to his whistle.
+ * him: then he is a man on foot with a rifle and one more loop to throw until the
+ * horse comes to his whistle. The more he is hurt the oftener the loop comes,
+ * and whoever it has just dragged he turns and rides down.
  */
+const LOOP: readonly (readonly [number, number])[] = [[9, 13], [7, 9], [5, 7]];
+const loop: Extract<Attack, { kind: 'rope' }> = { kind: 'rope', windup: 1.1, fly: 0.45, drag: 1.8, pull: 6, recover: 0.8, mult: 0.5 };
 const louFight: Fight = (m, dt) => {
   const mem = m.mem;
   const spills = m.hpFrac < 0.33 ? 2 : m.hpFrac < 0.66 ? 1 : 0;
@@ -715,6 +719,10 @@ const louFight: Fight = (m, dt) => {
     mem.spills = Math.max(mem.spills ?? 0, spills);
     mem.footAt ??= m.time;
     if (m.busy || m.staggered) return;
+    if (mem.footRope !== 1 && m.los && m.dist > 4 && m.dist < 15 && fire(m, { ...loop })) {
+      mem.footRope = 1;
+      return;
+    }
     if (m.time - mem.footAt > WHISTLES) {
       if (mem.called !== 1) {
         mem.called = 1;
@@ -724,6 +732,7 @@ const louFight: Fight = (m, dt) => {
       if (m.remount?.()) {
         delete mem.footAt;
         delete mem.called;
+        delete mem.footRope;
         mem.ropeAt = m.time + rand(m, 3, 5);
         m.setState('gallop');
         return;
@@ -735,10 +744,23 @@ const louFight: Fight = (m, dt) => {
   }
   mem.ropeAt ??= m.time + rand(m, 4, 6);
   if (m.state === 'gallop' && m.time >= mem.ropeAt && ready(m) && m.los && m.dist > 5 && m.dist < 17 && !m.player.mounted) {
-    if (fire(m, { kind: 'rope', windup: 1.1, fly: 0.45, drag: 1.8, pull: 6, recover: 0.8, mult: 0.35 })) {
-      mem.ropeAt = m.time + rand(m, 9, 13);
+    if (fire(m, { ...loop })) {
+      const [a, b] = LOOP[spills]!;
+      mem.ropeAt = m.time + rand(m, a, b);
       return;
     }
+  }
+  // (he circles further off than a rope goes: when it is time for the loop he rides in for it)
+  if (m.state === 'gallop' && m.time >= mem.ropeAt && m.dist >= 15 && m.dist < 30 && !m.blocked && !m.player.mounted && !m.staggered) {
+    orbit(m, 11, m.def.speed, false);
+    return;
+  }
+  // (the loop is off, and they are getting up: round he comes)
+  if (m.attackEnded && m.lastAttack === 'rope') {
+    // (from where he is: he has room enough, and a wide swing would lose them)
+    mem.chargeAt = m.time + rand(m, 9, 14);
+    mem.pt = 0.3;
+    m.setState('peel');
   }
   riderFight(m, dt);
 };

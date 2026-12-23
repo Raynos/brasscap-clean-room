@@ -139,6 +139,27 @@ describe('Lariat Lou', () => {
     expect(horse.quaternion.w).toBeCloseTo(1);
   });
 
+  it('rides down whoever his loop has just let go of, and throws one more on foot', () => {
+    const kinds: string[] = [];
+    let was = false;
+    const watch = (): void => {
+      heal();
+      m.hp = m.maxHp;
+      const k = (m as unknown as { cur: { kind: string } | null }).cur?.kind;
+      if (k && !was) kinds.push(k);
+      was = !!k;
+    };
+    a.run(40, watch);
+    const i = kinds.indexOf('rope');
+    expect(i).toBeGreaterThanOrEqual(0);
+    expect(kinds.slice(i + 1, i + 4)).toContain('charge');
+    kinds.length = 0;
+    m.unseat();
+    a.run(6, watch);
+    expect(m.afoot).toBe(true);
+    expect(kinds).toContain('rope');
+  });
+
   it('dies on foot without taking the horse with him', () => {
     a.run(1, heal);
     m.unseat();
