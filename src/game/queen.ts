@@ -199,6 +199,32 @@ export class QueenHunt implements System {
     cam.director.ask('queen', f);
   }
 
+  /** Over the side: a line from the cab, and they are back on the nearest roof they can fight from. */
+  private haul(): void {
+    const g = this.g;
+    const tr = g.train;
+    const pl = g.player;
+    if (tr.driving) return;
+    let on: Vehicle | null = null;
+    let best: number = HUNT.gone;
+    for (const v of tr.vehicles) {
+      const d = v.pos.distanceTo(pl.pos);
+      // (the boxcars and the coach: a whole roof with nothing in the way)
+      if (d < best && v.model.decks[0]!.y > 3.9 && v.model.kind !== 'loco' && v.model.kind !== 'caboose') {
+        best = d;
+        on = v;
+      }
+    }
+    if (!on) return;
+    const deck = on.model.decks[0]!;
+    tr.toWorld(on, _v.set(0, deck.y + 0.05, (deck.minZ + deck.maxZ) / 2), _w);
+    pl.teleport(_w.x, _w.y, _w.z, on.yaw);
+    g.cam.director.cutTo(g.cam.yaw);
+    this.off = 0;
+    bus.emit('toast', { text: 'Sato hauls you back aboard.', kind: 'info' });
+    g.sound.cue('step_metal', _w);
+  }
+
   pre(dt: number): void {
     const g = this.g;
     const tr = g.train;
@@ -227,6 +253,7 @@ export class QueenHunt implements System {
       return;
     }
     if (this.mob?.dead) return;
+    if (this.mob && this.off > HUNT.haul) this.haul();
     this.survey();
     if (!this.mob) {
       if (!aboard) return;
