@@ -113,6 +113,7 @@ export class Folk implements Humanoid {
   /** the revolver that waits in the holster: shown while the holster's bone says it is there */
   readonly iron = buildWeapon('revolvers').mesh;
   private readonly hang: Hang | null;
+  private readonly ownCoat: Pick<Humanoid['parts'], 'tails' | 'skirt'>;
   /** whether the right fist is shut on it */
   private readonly holds: boolean;
   /** their name in the script: they move their mouth to what is said aloud in it (lips.ts) */
@@ -125,6 +126,7 @@ export class Folk implements Humanoid {
     this.rig = new Rig(hat ? BONES.map((b, i) => (i === B.hat ? { ...b, pos: [hat[0], hat[1] - 1.61, hat[2]] as [number, number, number] } : b)) : BONES);
     this.look = o.look ?? ({ skin: 0x9a6a48, hair: 0, shirt: 0, pants: 0, boots: 0 } as HumanLook);
     this.parts = { tails: !!o.tails, skirt: false, scarf: false, cape: false, guns: 1, ...(info.parts ?? {}) };
+    this.ownCoat = { tails: this.parts.tails, skirt: this.parts.skirt };
     this.h = handles(info);
     this.mats = {
       flesh: fleshMaterial(file, this.h) as THREE.Material,
@@ -185,6 +187,11 @@ export class Folk implements Humanoid {
     if (pick.adds.length && !this.gear) this.gear = await loadGear(this.file.base);
     if (this.gone || mine !== this.asked) return;
     this.pick = pick;
+    // Both fronts and the two tail chains must move with the knees even
+    // when the starting outfit is a short jacket or blanket.
+    const duster = pick.adds.some(({ part }) => part === 'duster');
+    this.parts.skirt = duster || this.ownCoat.skirt;
+    this.parts.tails = duster || this.ownCoat.tails;
     for (const level of ['near', 'mid', 'far'] as const) {
       const file = this.held(level);
       if (file) for (const m of this.levels[level]) {

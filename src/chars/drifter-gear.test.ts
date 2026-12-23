@@ -19,6 +19,7 @@ it.each(DRIFTERS)('$name can try on and wear a fitted outfit from one lazy wardr
   vi.stubGlobal('fetch', request);
   try {
     const starter = { hat: 'hat_trail_stetson', coat: 'coat_homespun_vest', boots: 'boots_cracked' };
+    const base = { skirt: h.parts.skirt, tails: h.parts.tails };
     await h.dress(starter);
     expect(request).not.toHaveBeenCalled();
     const own = shape(wear(h.root).geometry);
@@ -38,7 +39,10 @@ it.each(DRIFTERS)('$name can try on and wear a fitted outfit from one lazy wardr
       expect(disposed).toHaveBeenCalledOnce();
       expect(wear(h.root).geometry).toBe(worn);
     }
+    await h.dress({ coat: 'coat_canvas_duster' });
+    expect(h.parts).toMatchObject({ skirt: true, tails: true });
     await h.dress(starter);
+    expect(h.parts).toMatchObject(base);
     expect(shape(wear(h.root).geometry).equals(own)).toBe(true);
     expect(request).toHaveBeenCalledOnce();
   } finally {
