@@ -12,6 +12,10 @@ const P: Record<string, string> = {
   aim: '<path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm-1 2.6V8h2V4.6A7.5 7.5 0 0 1 19.4 11H16v2h3.4a7.5 7.5 0 0 1-6.4 6.4V16h-2v3.4A7.5 7.5 0 0 1 4.6 13H8v-2H4.6A7.5 7.5 0 0 1 11 4.6Z" fill-rule="evenodd"/><circle cx="12" cy="12" r="1.4"/>',
   // boot leaving the ground
   jump: '<path d="M12 2.5 18.5 10h-4v6.5h-5V10h-4Z"/><path d="M6 18.6h12v2.4H6Z"/>',
+  // Four curled fingers over the edge of a plank, thumb braced below.
+  climb:
+    '<path d="M1 5h4v4H1zm19 0h3v4h-3zM6 5a1.25 1.25 0 0 1 2.5 0v4A1.25 1.25 0 0 1 6 9zm3.5-1.4a1.25 1.25 0 0 1 2.5 0v6a1.25 1.25 0 0 1-2.5 0zM13 4a1.25 1.25 0 0 1 2.5 0v5A1.25 1.25 0 0 1 13 9zm3.5 1.6a1.25 1.25 0 0 1 2.5 0v2.6a1.25 1.25 0 0 1-2.5 0Z"/>' +
+    '<path d="M19 10.3c-1.1 3.8-3.5 4.5-3.5 8.1H9c-.2-2-1.5-3-3.5-4.6L2 10.6c.6-1.1 2-1.1 3.5-.1l3.2 2.2 1.1-1a3 3 0 0 0 3.1-.6 2.8 2.8 0 0 0 3.3-.7c.9.4 1.9.4 2.8-.1ZM8 19.6h8.5V22H8Z"/>',
   // tumbling chevrons
   dodge: '<path d="M3 5.5 10.5 12 3 18.5V15l3.6-3L3 9Z"/><path d="M10.5 5.5 18 12l-7.5 6.5V15l3.6-3-3.6-3Z"/><path d="M19 6.5h2.2v11H19Z"/>',
   // two chevrons, the roll on the phone's button

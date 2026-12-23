@@ -437,6 +437,7 @@ export class Hud {
     if (this.promptText.textContent !== text || this.promptIc !== ic) {
       this.promptText.textContent = text;
       this.promptIc = ic;
+      this.promptEl.classList.toggle('climb', ic === 'climb');
       this.promptKey.innerHTML = this.layoutKind === 'desktop' ? 'F' : icon(ic);
     }
     this.promptEl.classList.add('on');
