@@ -109,6 +109,8 @@ describe('the silver skin', () => {
       expect(east.y).toBe(8.2);
       expect(east.distanceTo(west)).toBeGreaterThan(5);
       center.lerpVectors(east, west, 0.5);
+      expect(q.breach.centre.distanceTo(center)).toBeLessThan(1e-5);
+      expect(q.breach.radius).toBeCloseTo(west.distanceTo(center));
       const i = q.spine.findIndex(b => b.position.y < 0);
       const a = q.spine[i - 1]!.position, b = q.spine[i]!.position;
       const crossing = a.clone().lerp(b, a.y / (a.y - b.y));
