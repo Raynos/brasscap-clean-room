@@ -42,6 +42,7 @@ describe('which buttons show', () => {
   it('dodge jumps at a gap; aim draws the gun from the blade', () => {
     expect(dodgeDoes({ gap: false, ride: 'none' })).toBe('dodge');
     expect(dodgeDoes({ gap: true, ride: 'none' })).toBe('jump');
+    expect(dodgeDoes({ gap: true, ride: 'none', marked: true })).toBe('dodge');
     expect(dodgeDoes({ gap: false, ride: 'horse' })).toBe('jump');
     // (a handcar's and a cart's brake)
     expect(dodgeDoes({ gap: false, ride: 'line' })).toBe('dodge');

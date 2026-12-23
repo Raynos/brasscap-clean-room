@@ -150,6 +150,8 @@ export interface ThumbFacts {
   prompt: boolean;
   /** At the edge of a drop, or against something only a jump clears. */
   gap: boolean;
+  /** A marked blow is coming down on them. */
+  marked?: boolean;
   /** Hurt, with a tonic to drink. */
   hurt: boolean;
   tonics: number;
@@ -173,10 +175,13 @@ export function thumbsShown(f: ThumbFacts): Set<ThumbId> {
   return s;
 }
 
-/** What dodge does now: at the edge of a gap, and up on anything that jumps or is jumped off, it jumps. */
-export function dodgeDoes(f: Pick<ThumbFacts, 'gap' | 'ride'>): Action {
+/**
+ * What dodge does now: at the edge of a gap, and up on anything that jumps or is jumped off, it jumps.
+ * Never with a marked blow coming: on the roof of a train there is always an edge ahead, and the roll is what saves them.
+ */
+export function dodgeDoes(f: Pick<ThumbFacts, 'gap' | 'ride' | 'marked'>): Action {
   if (f.ride === 'horse' || f.ride === 'wire' || f.ride === 'ladder' || f.ride === 'cab') return 'jump';
-  return f.gap ? 'jump' : 'dodge';
+  return f.gap && !f.marked ? 'jump' : 'dodge';
 }
 
 /** With the blade in hand the aim button draws the gun. */
