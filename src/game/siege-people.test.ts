@@ -51,7 +51,8 @@ it('has June come out of the door after Walt, and walk to her place, when you ar
   const [june, walt] = [actors.get('june')!, actors.get('kessler')!];
   // (Walt's own walk is ranch-house.ts's, which does nothing for somebody already led)
   expect(walt.led).toBeNull();
-  expect(Math.hypot(june.pos.x - 448.4, june.pos.z - 248.75)).toBeLessThan(0.1);
+  expect(Math.hypot(june.pos.x - 447.66, june.pos.z - 248.75)).toBeLessThan(0.1);
+  expect(june.unseen, 'not in the doorway with Walt').toBeGreaterThan(1);
   let t = 0, near = Infinity;
   for (; june.led && t < 60; t += 1 / 30) {
     // (a word from the chase re-seats nobody)

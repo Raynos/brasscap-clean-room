@@ -72,6 +72,8 @@ export class NpcActor {
   /** Their work round (station 0 is home); fewer than two means they stand at home. */
   round: Station[] = [];
   private roundSt: RoundState | null = null;
+  /** Seconds before they come into sight (still behind a door). */
+  unseen = 0;
   /** Somebody walks with the drifter: where they go this frame (story/walk.ts), in place of a round. */
   led: ((dt: number) => { x: number; z: number; yaw: number; speed: number }) | null = null;
   /** They have a quest to give or take for the drifter (a yellow ! or ?). */
@@ -341,9 +343,9 @@ function walkOver(a: NpcActor, to: { x: number; z: number }, yaw: () => number, 
 
 /** After a talk: how long somebody the story moves on may stand there still, and how near the drifter must be for it (s, m). */
 const LINGER = 20;
-/** June comes out of the Lazy K's door when the siege breaks: from the hall, after Walt (mobs/ranch-house.ts) and past him; how long after (s), and how near it is seen from (m). */
-const HALL = { x: 448.4, z: 248.75 };
-const PAST_WALT = { x: 441, z: 247.4 };
+/** June comes out of the Lazy K's door when the siege breaks: from the doorway, after Walt (mobs/ranch-house.ts) and past him; how long after (s), and how near it is seen from (m). A step further in, and the floor under her would be the roof: the house is solid. */
+const DOORWAY = { x: 447.66, z: 248.75 };
+const PAST_WALT = { x: 442, z: 248.6 };
 const AFTER_WALT = 1.5;
 const DOOR_SEEN = 90;
 const LINGER_NEAR = 15;
@@ -431,13 +433,12 @@ export class NpcActors {
       if (!spot) continue;
       const y = spot.y ?? this.game.terrain.heightAt(spot.x, spot.z) + (spot.deck ? 0.34 : 0);
       const p = this.game.player.pos;
-      if (shut && Math.hypot(p.x - HALL.x, p.z - HALL.z) < DOOR_SEEN) {
+      if (shut && Math.hypot(p.x - DOORWAY.x, p.z - DOORWAY.z) < DOOR_SEEN) {
         // out of the door on her own feet, not up from the ground where she will stand
-        a.moveTo(HALL.x, this.game.terrain.heightAt(HALL.x, HALL.z) + 0.36, HALL.z, -Math.PI / 2, this.game);
+        a.moveTo(DOORWAY.x, this.game.terrain.heightAt(DOORWAY.x, DOORWAY.z) + 0.36, DOORWAY.z, -Math.PI / 2, this.game);
+        a.unseen = AFTER_WALT;
         const home = walkOver(a, spot, () => spot.yaw, () => (a.led = null));
-        const out = walkOver(a, PAST_WALT, () => -Math.PI / 2, () => (a.led = home));
-        let wait = AFTER_WALT;
-        a.led = (dt) => ((wait -= dt) > 0 ? { x: a.pos.x, z: a.pos.z, yaw: -Math.PI / 2, speed: 0 } : out(dt));
+        a.led = walkOver(a, PAST_WALT, () => -Math.PI / 2, () => (a.led = home));
       } else a.moveTo(spot.x, y, spot.z, spot.yaw, this.game);
       // a round at home only (a captive or a guest keeps still), and only along clear lines
       if (place === a.def.poi) {
@@ -560,7 +561,8 @@ export class NpcActors {
         a.seen(dt, g);
         continue;
       }
-      if (a.dist > HIDE_RANGE || a.place.endsWith('_inside')) {
+      if (a.unseen > 0) a.unseen -= dt;
+      if (a.dist > HIDE_RANGE || a.place.endsWith('_inside') || a.unseen > 0) {
         if (a.human && a.human.root.visible) a.human.root.visible = false;
         if (a.human?.update) a.seen(dt, g);
         if (a.barkLeft > 0) a.tickBark(dt);
