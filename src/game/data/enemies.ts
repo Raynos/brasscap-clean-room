@@ -241,8 +241,8 @@ const BOSSES: EnemyDef[] = [
   boss('boss_deacon', 'The Deacon', 'humanoid', '7-9', {
     // he lets you come up the aisle: the fight starts in the nave, not at the top of the stair
     // (a moving drifter of his level, guns out, outlasts him on bitters: he was a wall at x1.15.
-    // A person takes about 14 a second off him: 63 s in the nave, 16 on the way down the well, 33 in the Cistern)
-    title: 'Silas Mourn', weapon: 'revolvers', hpMult: 11, dmgMult: 0.85, range: 18, attackEvery: 1.1, speed: 5, xpMult: 9, sight: 15,
+    // Played by a person's hands: about 73 s in the nave, 24 till they have followed him down, 21 in the Cistern)
+    title: 'Silas Mourn', weapon: 'revolvers', hpMult: 10, dmgMult: 0.85, range: 18, attackEvery: 1.1, speed: 5, xpMult: 9, sight: 15,
   }),
   boss('boss_bess', 'Boiler Bess Maddox', 'humanoid', '10-12', {
     // fought on a deck three metres wide that a drifter cannot back away down: she hits as a
