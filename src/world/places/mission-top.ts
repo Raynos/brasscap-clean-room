@@ -17,7 +17,7 @@ import type { KeepOut } from '../scatter';
 import { lanternBody } from '../props/town';
 import { gravePiece } from './graves';
 import { mbox, plasterFace, slab } from '../props/joinery';
-import { CLAY, LIME, brokenWindow, courtyard, gableBell, naveFace } from './mission-front';
+import { CLAY, LIME, brokenWindow, courtyard, gableBell, naveFace, wellRing } from './mission-front';
 import { ADOBE, BONE, BRASS, CLOTH, EMBER, FLAME, IRON, STONE, STONE_D, STONE_L, TIMBER, TORCH, banner, candle, skull } from './mission';
 
 /** Where things stand on the top (world x, z). Game code reads this for the boss, spawns and posts. */
@@ -54,7 +54,7 @@ interface Opening {
  * broken to any profile, with a stone footing, plaster that has fallen off in
  * sheets, and holes where windows and doors were.
  */
-function wall(d: Dresser, ax: number, az: number, bx: number, bz: number, y: number, height: (u: number) => number, openings: Opening[] = [], th = WALL, seed = 1, finish?: 'nave' | 'gable'): void {
+function wall(d: Dresser, ax: number, az: number, bx: number, bz: number, y: number, height: (u: number) => number, openings: Opening[] = [], th = WALL, seed = 1, finish?: 'nave' | 'gable' | 'dormitory'): void {
   const len = Math.hypot(bx - ax, bz - az);
   const yaw = Math.atan2(-(bz - az), bx - ax);
   const mx = (ax + bx) / 2;
@@ -78,7 +78,7 @@ function wall(d: Dresser, ax: number, az: number, bx: number, bz: number, y: num
         let h = height(u);
         if (crown) {
           const past = Math.max(crown.u0 - u, u - crown.u1, 0);
-          h = Math.min(h, crown.y0 + 1.8 + Math.floor(past * 3) * 0.34);
+          h = Math.min(h, crown.y0 + 3.08 + Math.floor(past * 3) * 0.34);
         }
         const belfry = finish === 'gable' && h > 10 && x < -0.9;
         if (belfry) {
@@ -99,7 +99,7 @@ function wall(d: Dresser, ax: number, az: number, bx: number, bz: number, y: num
           }
         }
         const k = hash1(i * 3.71 + seed * 11.3);
-        const col = shade(ADOBE, 0.86 + 0.2 * k);
+        const col = shade(finish ? CLAY : ADOBE, 0.86 + 0.2 * k);
         const op = openings.find((o) => u > o.u0 && u < o.u1);
         const piece = (y0: number, y1: number): void => {
           if (y1 - y0 < 0.08) return;
@@ -107,7 +107,7 @@ function wall(d: Dresser, ax: number, az: number, bx: number, bz: number, y: num
           // stained at the foot, cracked, fallen under the crest and in patches to the courses behind
           slab(m, x, (y0 + y1) / 2, 0, width + 0.02, y1 - y0, th, shade(col, 0.86), y0 > 0.01 ? 'xXyY' : 'xXY');
           for (const s of [1, -1] as const) {
-            if (finish === 'nave' && s === 1) naveFace(m, x - width / 2, x + width / 2, y0, y1, th / 2, seed);
+            if (s === 1 && (finish === 'nave' || (finish === 'dormitory' && x > 1.4 && x < 6.6))) naveFace(m, x - width / 2, x + width / 2, y0, y1, th / 2, seed);
             else plasterFace(m, x - width / 2 - 0.01, x + width / 2 + 0.01, y0, y1, (s * th) / 2, s, { plaster: finish ? LIME : PLASTER, brick: finish ? CLAY : ADOBE, seed, crest: y1 > h - 0.01, bare: finish ? 0.69 : 0.3, stainH: 1.5 });
           }
         };
@@ -119,8 +119,17 @@ function wall(d: Dresser, ax: number, az: number, bx: number, bz: number, y: num
         if (!op || op.y0 > 0.3) mbox(m, x, 0.2, 0, width + 0.02, 0.56, th + 0.24, shade(STONE_D, 0.9 + 0.2 * k));
         // the broken top: a course or two of loose brick
         if (!belfry && (!op || h > op.y1 + 0.25) && width > 0.22) {
-          if (k > 0.3) mbox(m, x + 0.08 * (k - 0.5), h + 0.09, 0.05 * (k - 0.5), width * (0.5 + 0.4 * k), 0.18, th * 0.8, shade(ADOBE, 0.74 + 0.2 * k));
-          if (k > 0.72) mbox(m, x - 0.1, h + 0.27, 0, width * 0.4, 0.18, th * 0.6, shade(ADOBE, 0.7));
+          if (finish === 'dormitory' && x > 1.4 && x < 6.6) {
+            // The exposed lintel has lost its front corner. Lay the broken
+            // pieces across the bed rather than leaving a level coping.
+            m.push().translate(x - 0.14, h + 0.052, -0.022).rotate(-0.074, k * 0.36, -0.11);
+            mbox(m, 0, 0, 0, width * 0.62, 0.167, 0.58, CLAY);
+            mbox(m, 0.328, -0.037, -0.074, 0.183, 0.119, 0.402, 0x754a4f);
+            m.pop();
+            continue;
+          }
+          if (k > 0.3) mbox(m, x + 0.08 * (k - 0.5), h + 0.09, 0.05 * (k - 0.5), width * (0.5 + 0.4 * k), 0.18, th * 0.8, shade(finish ? CLAY : ADOBE, 0.74 + 0.2 * k));
+          if (k > 0.72) mbox(m, x - 0.1, h + 0.27, 0, width * 0.4, 0.18, th * 0.6, shade(finish ? CLAY : ADOBE, 0.7));
         }
       }
       // lintels and sills
@@ -160,8 +169,8 @@ function buttress(d: Dresser, x: number, z: number, yaw: number, y: number, h: n
     z,
     yaw,
     (m) => {
-      m.taper(0, 0, 0.75, 1.3, h * 0.55, 1.5, 0.9, 0.62, shade(ADOBE, 0.9), 0);
-      m.taper(0, h * 0.55, 0.47, 1.17, h * 0.45, 0.93, 0.85, 0.4, shade(ADOBE, 0.98), 0);
+      m.taper(0, 0, 0.75, 1.3, h * 0.55, 1.5, 0.9, 0.62, shade(CLAY, 0.9), 0);
+      m.taper(0, h * 0.55, 0.47, 1.17, h * 0.45, 0.93, 0.85, 0.4, shade(CLAY, 0.98), 0);
       mbox(m, 0, 0.22, 0.8, 1.5, 0.5, 1.7, STONE_D);
     },
     y,
@@ -250,10 +259,10 @@ function church(d: Dresser, y: number): void {
   const south = (u: number): number => (u > 6.2 && u < 10.8 ? 0.9 + 0.7 * hash1(Math.floor(u / 0.8) * 3.3) : 5.4 - 0.9 * Math.exp(-((u - 6.2) ** 2) / 6) - 1.2 * Math.exp(-((u - 10.8) ** 2) / 6) + 0.3 * Math.sin(u * 1.7));
   const windows = (us: number[]): Opening[] => us.map((u) => ({ u0: u - 0.65, u1: u + 0.65, y0: 2.4, y1: 4.6 }));
   const far = windows([4.4, 9.4, 14.4]);
-  far[1]!.brokenArch = true;
+  far[1] = { u0: 8.05, u1: 10.75, y0: 0.85, y1: 6.6, brokenArch: true };
   wall(d, N.x0 - WALL, N.z0 - WALL / 2, N.x1 + WALL, N.z0 - WALL / 2, y, north, far, WALL, 1, 'nave');
   wall(d, N.x0 - WALL, N.z1 + WALL / 2, N.x1 + WALL, N.z1 + WALL / 2, y, south, windows([3.6, 14.2]), WALL, 2, 'nave');
-  for (const u of [1.8, 6.9, 11.9, 15.6]) buttress(d, N.x0 + u, N.z0 - WALL, Math.PI, y, 4.6);
+  for (const u of [1.8, 6.27, 11.9, 15.6]) buttress(d, N.x0 + u, N.z0 - WALL, Math.PI, y, 4.6);
   for (const u of [1.2, 12.4, 15.6]) buttress(d, N.x0 + u, N.z1 + WALL, 0, y, 4.2);
 
   // ---- the east wall, behind the altar: whole, with the tower built against its back
@@ -360,7 +369,7 @@ function church(d: Dresser, y: number): void {
       for (let i = 0; i < 5; i++) m.box(len - 3.6 + i * 0.6, 6.02, -1.3, 0.56, 0.08, 3.6, shade(TILE, 0.85 + 0.25 * hash1(i * 6.1)), 0);
       // fallen: charred beams across the floor, at the sides, never in the middle
       m.rod([4.5, 0.14, -half + 0.9], [8.6, 0.16, -half + 1.7], 0.14, 0.12, 6, SOOT, 0);
-      m.rod([8.2, 0.14, half - 0.7], [11.4, 1.3, half - 0.5], 0.13, 0.12, 6, SOOT, 0);
+      m.rod([8.2, 0.14, half - 0.7], [11.4, 0.75, half - 0.5], 0.13, 0.12, 6, SOOT, 0);
       m.rod([2.2, 0.14, half - 1.5], [5.0, 0.14, half - 0.6], 0.12, 0.11, 6, shade(TIMBER, 0.7), 0);
       // rubble where the south wall came down
       for (let i = 0; i < 16; i++) {
@@ -693,15 +702,7 @@ function cloister(d: Dresser, y: number): void {
     (m) => {
       const N = 10;
       const R = 1.62;
-      for (let i = 0; i < N; i++) {
-        const a = ((i + 0.5) / N) * Math.PI * 2;
-        m.push().translate(Math.cos(a) * R, 0, Math.sin(a) * R).rotate(0, -a, 0);
-        mbox(m, 0, 0.42, 0, 0.46, 0.84, (2 * Math.PI * R) / N + 0.04, shade(STONE, 0.88 + 0.2 * hash1(i * 2.9)));
-        mbox(m, 0, 0.88, 0, 0.56, 0.1, (2 * Math.PI * R) / N + 0.06, STONE_L);
-        // a footing course into the ground: where the yard falls away the ring stood on bare red rock
-        mbox(m, 0, -0.6, 0, 0.6, 1.2, (2 * Math.PI * R) / N + 0.1, shade(STONE, 0.78 + 0.12 * hash1(i * 5.3)));
-        m.pop();
-      }
+      wellRing(m, R, N);
       // the dark, and a breath of the green light below
       m.cyl(0, 0.02, 0.04, 0, R - 0.2, R - 0.2, 10, [0.05, 0.16, 0.12], 0);
       for (const s of [-1, 1]) m.rod([s * 1.62, 0.9, 0], [s * 0.7, 2.9, 0], 0.035, 0.035, 4, IRON, 0.3);
@@ -717,7 +718,7 @@ function cloister(d: Dresser, y: number): void {
   d.lamps.push({ pos: new THREE.Vector3(OCULUS.x, y + 0.7, OCULUS.z), color: 0x6fe0b8, radius: 5.5, flicker: 0.05 });
 
   // ---- the dormitory range, south: stubs of wall, a doorway, a cell with its cot
-  wall(d, 80, 250.2, 96, 250.2, y, (u) => (u > 5 && u < 9.4 ? 0.7 : 2.6 + 1.1 * Math.sin(u * 0.8)), [{ u0: 11.6, u1: 12.9, y0: 0, y1: 2.2 }], 0.7, 6);
+  wall(d, 80, 250.2, 96, 250.2, y, (u) => (u > 5 && u < 9.4 ? 0.7 : 2.6 + 1.1 * Math.sin(u * 0.8)), [{ u0: 11.6, u1: 12.9, y0: 0, y1: 2.2 }], 0.7, 6, 'dormitory');
   wall(d, 86, 250.5, 86, 255.2, y, (u) => 2.4 - u * 0.3, [], 0.6, 7);
   wall(d, 92, 250.5, 92, 254.8, y, (u) => 1.9 - u * 0.25, [], 0.6, 8);
   d.place(89, 252.6, 0, (m) => {

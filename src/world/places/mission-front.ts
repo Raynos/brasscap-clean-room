@@ -7,72 +7,117 @@ import type { Dresser } from '../dress';
 import { IRON_DARK, pane, quad, slab, type V3 } from '../props/joinery';
 import { turned } from './furniture';
 
-export const LIME = 0xefbe8b;
-export const CLAY = 0x9b432e;
+export const LIME = 0xe4ccd3;
+export const CLAY = 0x8f605b;
 const INDIGO = 0x584962;
-const JOINT = 0x53272a;
+const JOINT = 0x4c303e;
 
 // A continuous torn edge over the running bond. Evaluate it at the shared
 // ends of neighbouring wall sections so that a whole bay peels as one.
 export function naveFace(m: MeshBuilder, x0: number, x1: number, y0: number, y1: number, z: number, seed: number): void {
   const phase = seed * 5.7;
+  const near = seed === 6;
   const line = (x: number) => {
     const u = x + phase;
     const noise = hash1(Math.round(u * 36)) - 0.5;
-    const low = !y0 && y1 < 1.65 ? y1 : y0 + Math.max(0, 1.27 + 0.59 * Math.sin(u * 1.43) + 0.31 * Math.sin(u * 3.4) + noise * 0.29);
-    const high = y1 - Math.max(0.07, 0.69 + 0.53 * Math.sin(u * 1.81) + 0.25 * Math.sin(u * 3.75) - noise * 0.4);
-    return { x, low: Math.min(y1, low), high: Math.min(y1, Math.max(low, high)), foot: 0.55 + 0.052 * Math.sin(3.9 * u) + 0.085 * noise };
+    // Broad lobes overlap in the middle of the wall. Their rim is in
+    // wall coordinates: a step in the parapet cannot repeat it.
+    let low = Infinity, high = -Infinity, tip = y0, gap = Infinity;
+    const patch = (cx: number, cy: number, w: number, h: number): void => {
+      const t = (x - cx) / w;
+      if (Math.abs(t) >= 1) {
+        const dist = Math.abs(x - cx) - w;
+        if (dist < gap) { tip = cy; gap = dist; }
+        return;
+      }
+      const r = h * Math.sqrt(1 - t * t);
+      low = Math.min(low, cy - r);
+      high = Math.max(high, cy + r);
+    };
+    if (near) {
+      patch(2.13, 2.83, 0.95, 1.01);
+      patch(2.73, 2.84, 0.42, 0.52);
+      patch(5.66, 1.02, 0.87, 0.8);
+    } else if (seed <= 2) {
+      patch(-7.83, 2.95, 2.38, 2.32);
+      patch(-5.1, 3.3, 2.06, 1.65);
+      patch(-2.85, 2.61, 1.81, 1.68);
+      patch(4.56, 2.81, 2.76, 1.73);
+      patch(3.04, 2.48, 1.42, 0.89);
+      patch(7.92, 3.02, 2.19, 2.31);
+    } else {
+      patch(0.28, (y0 + y1) / 2, 0.82, (y1 - y0) * 0.45);
+    }
+    if (low === Infinity) {
+      const end = Math.max(y0, Math.min(y1, tip));
+      return { x, low: end, high: end, foot: 0.54 };
+    }
+    const chip = Math.sin(5.4 * u) * 0.062 + Math.sin(11.3 * u) * 0.038 + noise * 0.115;
+    low = Math.max(y0, Math.min(y1, low + chip));
+    high = Math.max(low, Math.min(y1, high - chip));
+    return { x, low, high, foot: 0.55 + 0.052 * Math.sin(3.9 * u) + 0.085 * noise };
   };
-  const count = Math.ceil((x1 - x0) / 0.19);
+  const count = Math.ceil((x1 - x0) / (near ? 0.068 : 0.165));
   const cut = Array.from({ length: count + 1 }, (_, i) => line(x0 + (x1 - x0) * i / count));
   const low = Math.max(...cut.map(p => p.low)), high = Math.min(...cut.map(p => p.high));
   m.grainPush(2);
   pane(m, x0, x1, y0, y1, z, JOINT);
   // Bricks under intact plaster need no faces. Keep the courses in register
   // across the existing, wider columns of the wall.
-  for (let row = Math.floor(y0 / 0.15); row * 0.15 < y1; row++) {
-    const bottom = Math.max(y0, row * 0.15 + 0.009), top = Math.min(y1, row * 0.15 + 0.146);
+  const bh = near ? 0.235 : 0.258, bw = near ? 0.51 : 0.615;
+  for (let row = Math.floor(y0 / bh); row * bh < y1; row++) {
+    const bottom = Math.max(y0, row * bh + 0.008), top = Math.min(y1, (row + 1) * bh - 0.006);
     if (top <= bottom || (bottom > low && top < high) || top < 0.46) continue;
-    const shift = row % 2 ? 0.175 : 0;
-    for (let j = Math.floor((x0 - shift) / 0.35); j * 0.35 + shift < x1; j++) {
-      const x = j * 0.35 + shift;
-      const a = Math.max(x0, x + 0.007), b = Math.min(x1, x + 0.344);
+    const shift = (row % 2 ? bw / 2 : 0) + 0.094 * hash1(row * 48 + phase);
+    const joint = (i: number) => i * bw + shift + bw * 0.28 * (hash1(i * 113 + row * 67) - 0.5);
+    for (let j = Math.floor((x0 - shift) / bw) - 1; joint(j) < x1; j++) {
+      const a = Math.max(x0, joint(j) + 0.008), b = Math.min(x1, joint(j + 1) - 0.007);
       if (b - a < 0.01) continue;
       const k = hash1(row * 71 + j * 137 + phase);
-      const c = mixCol(CLAY, 0xce8151, k * k * 0.49);
-      pane(m, a, b, bottom, top, z + 0.009, shade(c, 0.51 + 0.25 * k), shade(c, 1.06 + k * 0.12));
+      if (k < 0.054) continue;
+      const c = mixCol(CLAY, 0xb28c82, k * k * 0.63);
+      const loss = Math.min(0.065, (b - a) * 0.44, (top - bottom) * 0.57);
+      const depth = z + 0.009 + 0.014 * k;
+      const heel = mixCol(0x503859, c, 0.61 + k * 0.26);
+      quad(m, [a, bottom, depth], [b, bottom, depth], [b - (k < 0.24 ? loss : 0), top, depth],
+        [a, top - (k > 0.86 ? loss : 0), depth], heel, heel, c, shade(c, 1.12));
     }
   }
   const face = z + 0.041;
   for (let i = 0; i < count; i++) {
     const a = cut[i]!, b = cut[i + 1]!;
-    const tone = shade(mixCol(LIME, 0xe1dacc, 0.28), 0.92 + 0.07 * Math.sin(a.x * 1.8 + phase));
+    const tone = shade(mixCol(LIME, 0xf1d6d7, 0.37), 0.92 + 0.07 * Math.sin(a.x * 1.8 + phase));
     if (a.high > a.low || b.high > b.low) {
       const la: V3 = [a.x, a.low, face], lb: V3 = [b.x, b.low, face];
       const ha: V3 = [a.x, a.high, face], hb: V3 = [b.x, b.high, face];
-      const worn = mixCol(tone, 0x934b40, 0.26 + 0.17 * hash1(91 * a.x));
+      const worn = mixCol(tone, 0x8a5264, 0.25 + 0.08 * Math.sin(2.5 * a.x));
       const p = m.vert(...la, worn, 0), q = m.vert(...hb, tone, 0);
       if (b.high > b.low) m.tri(p, m.vert(...lb, worn, 0), q);
       if (a.high > a.low) m.tri(p, q, m.vert(...ha, tone, 0));
-      quad(m, la, [a.x, a.low, z], [b.x, b.low, z], lb, 0x6b392f);
+      quad(m, la, [a.x, a.low, z], [b.x, b.low, z], lb, 0x543042);
       quad(m, ha, hb, [b.x, b.high, z], [a.x, a.high, z], 0xffdda2);
       if (a.high - a.low > 0.28 && b.high - b.low > 0.28) {
         const edge = face + 0.006;
         const chip = (x: number) => 0.027 + 0.12 * hash1(x * 67 + phase) ** 2;
-        quad(m, [a.x, a.low, edge], [b.x, b.low, edge], [b.x, b.low + chip(b.x), edge], [a.x, a.low + chip(a.x), edge], 0x784235, 0x8a4733, worn, worn);
+        quad(m, [a.x, a.low, edge], [b.x, b.low, edge], [b.x, b.low + chip(b.x), edge], [a.x, a.low + chip(a.x), edge], 0x533040, 0x664256, worn, worn);
       }
-      if (a.high - a.low > 1.1 && hash1(a.x * 26) > 0.86) {
-        const k = face + 0.005;
-        const h = a.high - 0.53;
-        quad(m, [a.x, h, k], [a.x + 0.014, h, k], [b.x, a.high, k], [b.x - 0.02, a.high, k], 0x844730);
-        quad(m, [b.x - 0.04, h - 0.38, k], [b.x - 0.033, h - 0.38, k], [a.x + 0.014, h, k], [a.x, h, k], 0x844730);
+      const split = near ? a.x <= 2.87 && b.x > 2.87 : hash1(a.x * 26) > 0.85;
+      if (split && a.high - a.low > 0.48) {
+        const zc = face + 0.008;
+        let x = a.x, h = a.high, w = near ? 0.017 : 0.024;
+        for (let j = 1; j <= 9; j++) {
+          const nx = x + (hash1(a.x * 67 + j * 19) - 0.52) * 0.174;
+          const nh = h - 0.05 - hash1(a.x * 35 + j * 11) * 0.137;
+          quad(m, [nx, nh, zc], [nx + w * 0.89, nh, zc], [x + w, h, zc], [x, h, zc], 0x71495a);
+          x = nx; h = nh; w *= 0.89;
+        }
       }
     }
     if (y0 > 0 || y1 < 0.49) continue;
     // The stone footing projects twelve centimetres. Return the paint
     // over its shoulder, with earth rubbed into the bottom of the wash.
     const front = z + 0.126;
-    const base = mixCol(INDIGO, 0x974b30, 0.23 + 0.52 * hash1(a.x * 3));
+    const base = mixCol(INDIGO, 0x985b55, 0.1 + 0.34 * hash1(a.x * 3));
     pane(m, a.x, b.x, 0.016, 0.48, front, base, INDIGO);
     quad(m, [a.x, 0.48, front], [b.x, 0.48, front], [b.x, 0.48, face], [a.x, 0.48, face], 0x786076);
     quad(m, [a.x, 0.48, face + 0.004], [b.x, 0.48, face + 0.004], [b.x, Math.min(y1, b.foot), face + 0.004], [a.x, Math.min(y1, a.foot), face + 0.004], INDIGO);
@@ -89,13 +134,19 @@ function arch(m: MeshBuilder, spring: number, radius: number, depth: number, bro
   for (let i = 0; i < n; i++) {
     if (broken && i >= 4 && i < 7) continue;
     const a = i * Math.PI / n, b = (i + 1) * Math.PI / n;
-    const R = radius + (broken ? 0.31 : 0.22) + 0.039 * hash1(i * 59);
+    const R = radius + (broken ? 0.44 : 0.22) + 0.039 * hash1(i * 59);
     const c = shade(i === 5 && !broken ? LIME : CLAY, 0.89 + 0.35 * hash1(i * 5.4));
     const p = at(a, radius, z), q = at(a, R, z), r = at(b, R, z), s = at(b, radius, z);
     const P = at(a, radius, -z), Q = at(a, R, -z), Rb = at(b, R, -z), S = at(b, radius, -z);
     quad(m, p, q, r, s, shade(c, 0.53), c, shade(c, 1.22), shade(c, 0.78));
+    if (broken) {
+      const glow = mixCol(0x965544, 0xffbc65, Math.max(0, Math.cos(a)));
+      quad(m, at(a, radius, z + 0.006), at(a, radius + 0.068, z + 0.006),
+        at(b, radius + 0.068, z + 0.006), at(b, radius, z + 0.006), glow, c, c, glow);
+    }
     quad(m, S, Rb, Q, P, c);
-    quad(m, p, s, S, P, shade(c, 0.43));
+    const reveal = broken ? mixCol(0x45283d, 0xffb666, Math.max(0, Math.cos(a)) ** 2) : shade(c, 0.43);
+    quad(m, p, s, S, P, reveal, reveal, shade(reveal, 1.22), shade(reveal, 1.22));
     quad(m, q, Q, Rb, r, shade(c, 1.16));
     quad(m, p, P, Q, q, shade(c, 0.62));
     quad(m, s, r, Rb, S, shade(c, 0.72));
@@ -106,10 +157,11 @@ function arch(m: MeshBuilder, spring: number, radius: number, depth: number, bro
 export function brokenWindow(m: MeshBuilder, x: number, sill: number, width: number, th: number): void {
   m.push().translate(x, sill, 0);
   const r = width * 0.5;
-  const spring = 1.8;
+  const spring = 3.08;
   for (const side of [-1, 1]) for (let i = 0; i < 12; i++) {
-    const w = i % 2 ? 0.31 : 0.22;
-    slab(m, side * (r + w / 2 - 0.012), 0.075 + i * 0.15, 0, w, 0.144, th + 0.119, shade(CLAY, 0.83 + hash1(i + side * 35) * 0.5));
+    const w = i % 2 ? 0.4 : 0.33;
+    if (side > 0) pane(m, r - 0.012, r + 0.044, i * spring / 12, (i + 1) * spring / 12 - 0.014, th * 0.5 + 0.065, 0xcd764d, 0xffb35a);
+    slab(m, side * (r + w / 2 - 0.012), (i + 0.5) * spring / 12, 0, w, spring / 12 - 0.009, th + 0.119, shade(CLAY, 0.83 + hash1(i + side * 35) * 0.5));
   }
   arch(m, spring, r, th + 0.13, true);
   m.pop();
@@ -135,6 +187,37 @@ export function gableBell(m: MeshBuilder): void {
   m.pop();
 }
 
+// Radial joints run all the way across each coping stone, including
+// the inside of the lip. Both sides of the well are seen from the stair.
+export function wellRing(m: MeshBuilder, radius: number, count: number): void {
+  const tangent = Math.tan(Math.PI / count);
+  for (let i = 0; i < count; i++) {
+    m.push().rotate(0, (i * 2 * Math.PI) / count, 0);
+    const k = hash1(i * 2.9);
+    const point = (r: number, h: number, side: number): V3 => [side * r * tangent, h, r];
+    const band = (r0: number, y0: number, r1: number, y1: number, bottom: Col, top: Col) => {
+      const a = point(r0, y0, -1), b = point(r0, y0, 1);
+      const c = point(r1, y1, 1), e = point(r1, y1, -1);
+      quad(m, a, b, c, e, bottom, bottom, top, top);
+      quad(m, point(r0 + 0.003, y0 + 0.002, -1), point(r0 + 0.003, y0 + 0.002, -0.963),
+        point(r1 + 0.003, y1 + 0.002, -0.963), point(r1 + 0.003, y1 + 0.002, -1), 0x654655);
+    };
+    const outer = radius + 0.23, inner = radius - 0.23;
+    const stone = shade(0xb19a9e, 0.75 + 0.27 * k);
+    const cap = shade(0xd6b9a7, 0.81 + 0.23 * k);
+    band(outer, -1.14, outer, 0.06, 0x534358, 0x675265);
+    band(outer, 0.06, outer, 0.78, 0x7a606d, stone);
+    band(outer, 0.78, outer + 0.048, 0.808, 0x503544, 0x725764);
+    band(outer + 0.048, 0.808, outer + 0.048, 0.903, stone, cap);
+    band(outer + 0.048, 0.903, outer + 0.016, 0.943, cap, 0xe7c5aa);
+    band(outer + 0.016, 0.943, inner - 0.045, 0.943, cap, shade(cap, 1.13));
+    band(inner - 0.045, 0.943, inner - 0.045, 0.786, cap, stone);
+    band(inner - 0.045, 0.786, inner, 0.764, 0x564158, 0x564158);
+    band(inner, 0.764, inner, -1.14, stone, 0x372938);
+    m.pop();
+  }
+}
+
 export function courtyard(d: Dresser, y: number): void {
   const r = new Rng(724);
   for (const [x, z] of [[88.29, 224.94], [97.28, 224.99]] as const) {
@@ -151,19 +234,20 @@ export function courtyard(d: Dresser, y: number): void {
     }, y);
   }
 
-  // A narrow run of pale, sunlit sand. It follows the actual western light
+  // A fan of sunlit sand, feathered into the yard at both ends. It follows the actual western light
   // across the last graves and takes the same shadows as the stones.
   d.place(92.68, 231.05, Math.atan2(-SUN_DIR.x, -SUN_DIR.z), m => {
     const strip = (i: number) => {
-      const k = Math.min(1, (i + 1) / 4, (22 - i) / 5);
-      const z = i * 0.31, w = 0.175 * k;
-      const c = mixCol(0x985435, 0xf7ae5b, k * r.range(0.8, 1));
-      return [-1, -0.68, 0.68, 1].map(s => m.vert(s * w * r.range(0.94, 1.05), 0.016, z, Math.abs(s) === 1 ? 0xa45e3d : c, 0));
+      const k = Math.min(1, i / 4, (21 - i) / 7);
+      const z = i * 0.31, w = 1.31 - 0.05 * i;
+      const c = mixCol(0x9b614e, 0xffbc72, k * r.range(0.83, 1));
+      return [-1, -0.68, -0.29, 0.21, 0.63, 1].map(s => m.vert(s * w * r.range(0.91, 1.07), 0.016, z,
+        mixCol(c, 0x9b614e, Math.abs(s) ** 1.72), 0));
     };
     let a = strip(0);
     for (let i = 1; i <= 21; i++) {
       const b = strip(i);
-      for (let j = 0; j < 3; j++) {
+      for (let j = 0; j < a.length - 1; j++) {
         m.tri(a[j]!, b[j]!, b[j + 1]!);
         m.tri(a[j]!, b[j + 1]!, a[j + 1]!);
       }
