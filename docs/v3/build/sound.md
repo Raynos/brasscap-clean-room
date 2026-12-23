@@ -42,22 +42,22 @@ nothing under 400 Hz. No iPhone and no Safari has been tested.
 
 ## What a phone may fetch and hold
 
-The limit was "12 MB to fetch", without saying over what. On 23 December the
-Lead changed the wording; the 24 MB decoded stay. Estimates, not measured:
+24 MB decoded; 12 MB fetched in one sitting of up to two hours; 18 MB for the
+whole main story. The Lead set this on 23 December in place of "12 MB to fetch".
+The story was 16 at first, on an estimate of mine that was too low. Estimates:
 
-| What one phone fetches              | Limit | Estimate today |
-|-------------------------------------|-------|----------------|
-| One sitting, up to two hours        | 12 MB | 9 to 11 MB     |
-| Whole main story, over all sittings | 16 MB | 17 to 18 MB    |
+| What one phone fetches        | Limit | Estimate |
+|-------------------------------|-------|----------|
+| Quests 1 to 6 in one sitting  | 12 MB | 11.5 MB  |
+| Quests 10 to 13 in one        | 12 MB | 11.2 MB  |
+| Whole main story              | 18 MB | 19.6 MB  |
 
-The sitting is taken as quests 1 to 6. The whole is **over**: voices 7.8 MB,
-music about 8 (drums apart in three tracks only), effects about 1.8. Side quest
-talk would add 4.9 MB. Both are to be measured when the lines are in.
+The whole story is **1.6 MB over**: voices 7.8, music 10, effects 1.8. No loop
+is under 60 s if it is heard as one. Side quest talk adds 4.9. To be measured.
 
 ## What is still wrong
 
-- On an iPhone older than iOS 16.4 the ring switch may mute the game. Safari
-  still opens the device inside the tap.
+- iPhones before iOS 16.4: the ring switch may mute the game.
 - In the opening, the "m" of "Sam!" (1.04) ends under the fourth whistle.
 - The hat scene is being made new; its skip check has to be run on that.
 - Howl, snort and saloon: the takes were bad, so they are still made in code.
