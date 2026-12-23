@@ -102,6 +102,21 @@ const STANDS = {
     title: '14  She falls (quest 13)', query: 'new&opening=none&peace', settle: 0.8,
     async setup(g) { await trestle(g, true); },
   },
+  knock: {
+    title: 'The knock', query: 'new&opening=none&poi=consolidated_head',
+    frames: [0.55, 3.72, 6.94, 7.8, 9.45, 10.91, 13.56],
+    async setup(g) {
+      const lift = g.rides.lift('consolidated_cage');
+      lift.park(2);
+      g.player.teleport(lift.def.x, lift.y + 0.05, lift.def.z, 0);
+      g.cam.yaw = 0;
+      quest(g, 'mq10', 1);
+      await wait(1.2);
+      lift.lever(-1);
+      await playing(g, 'knock');
+    },
+    also: g => g.rides.lift('consolidated_cage').stuck ? ['cage left hanging'] : [],
+  },
   scales: {
     settle: 3.2,
     frames: [0.72, 2.76, 4.27, 6.5, 8.45, 9.53],
