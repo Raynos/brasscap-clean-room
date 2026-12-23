@@ -224,7 +224,7 @@ def coronet(skull):
     # Swept back from the part, under the plait. The short ends cover the
     # exposed temples without burying the eyebrows.
     rng = np.random.default_rng(41)
-    u = np.linspace(0, 1, 13)
+    u = np.linspace(0, 1, 11)
     for s in (-1, 1):
         for i in range(17):
             k = i / 16
@@ -235,7 +235,7 @@ def coronet(skull):
             path = hair.C + direction*(skull(direction)+lift)[:, None]
             out.append(hair.strip(path, direction, 13*np.interp(u, [0, .2, .8, 1], [.35, 1, .9, .2]),
                                   rng.integers(1, 5), rng.uniform(), .018, across=1))
-    a = np.linspace(-np.pi, np.pi, 91)
+    a = np.linspace(-np.pi, np.pi, 76)
     d = np.stack([np.sin(a), .62*np.cos(a)+.20, np.cos(a)], 1)
     d /= np.linalg.norm(d, axis=1, keepdims=True)
     tangent = np.gradient(d, axis=0)
