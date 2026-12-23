@@ -70,6 +70,9 @@ const KEY: Record<string, string> = { hand: 'opening:hand' };
 const NOTES = [['whistle_long', 1.15], ['whistle_short', 0.6], ['whistle_short', 0.6], ['whistle_long', 0]] as const;
 /** The knock: five blows, the pattern in the four gaps (s). */
 const GAPS = [0.95, 0.4, 0.4, 0.95, 0] as const;
+/** Where the lens comes to stand behind a drifter set down by somebody: metres from the somebody, and how far round (radians). */
+const LENS = 6.2;
+const ASIDE = 0.32;
 
 export class Story implements System, Stage {
   readonly page: StoryPage;
@@ -132,6 +135,7 @@ export class Story implements System, Stage {
 
   /** A line over play: nobody stops for it. One at a time, in order. */
   bark(id: string): void {
+    if (this.held) return;
     this.barks.push({ id, left: lineSecs(id) });
   }
 
@@ -166,17 +170,27 @@ export class Story implements System, Stage {
     const g = this.g;
     const n = this.npcAt(id);
     if (!n) return;
-    for (const a of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.3, -2.3, Math.PI]) {
-      const y = n.yaw + a;
-      const x = n.pos.x + Math.sin(y) * 1.8;
-      const z = n.pos.z + Math.cos(y) * 1.8;
-      const floor = g.physics.groundY(x, n.pos.y + 1.2, z, 3);
-      if (Math.abs(floor - n.pos.y) > 0.3) continue;
-      if (!g.physics.lineOfSight(_v.set(n.pos.x + Math.sin(y) * 0.5, n.pos.y + 1.2, n.pos.z + Math.cos(y) * 0.5), _d.set(x, n.pos.y + 1.2, z))) continue;
-      n.yaw = y;
-      g.player.teleport(x, floor + 0.05, z, y + Math.PI);
-      g.cam.yaw = y + Math.PI;
-      return;
+    // how far from the rails the lens would stand, behind the drifter (a train ran through it once)
+    const rails = (y: number): number => {
+      const r = g.train.path.nearestXZ(n.pos.x + Math.sin(y) * LENS, n.pos.z + Math.cos(y) * LENS);
+      return Math.abs(r.y - n.pos.y) > 6 ? Infinity : r.dist;
+    };
+    for (const clear of [true, false]) {
+      for (const a of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.3, -2.3, Math.PI]) {
+        const y = n.yaw + a;
+        const x = n.pos.x + Math.sin(y) * 1.8;
+        const z = n.pos.z + Math.cos(y) * 1.8;
+        const floor = g.physics.groundY(x, n.pos.y + 1.2, z, 3);
+        if (Math.abs(floor - n.pos.y) > 0.3) continue;
+        const near = _v.set(n.pos.x + Math.sin(y) * 0.5, n.pos.y + 1.2, n.pos.z + Math.cos(y) * 0.5);
+        if (!g.physics.lineOfSight(near, _d.set(x, n.pos.y + 1.2, z))) continue;
+        if (clear && (rails(y) < 3.4 || !g.physics.lineOfSight(near, _d.set(n.pos.x + Math.sin(y) * LENS, n.pos.y + 1.9, n.pos.z + Math.cos(y) * LENS)))) continue;
+        n.yaw = y;
+        g.player.teleport(x, floor + 0.05, z, y + Math.PI);
+        // a little round to the side away from the rails, so the one does not stand in front of the other
+        g.cam.yaw = y + Math.PI + (rails(y + ASIDE) > rails(y - ASIDE) ? ASIDE : -ASIDE);
+        return;
+      }
     }
   }
 
@@ -200,7 +214,8 @@ export class Story implements System, Stage {
   play(id: string): boolean {
     const def = getScene(id);
     if (!def || !this.director.play(def)) return false;
-    this.set = makeSet(id, this.g, this);
+    this.page.hush();
+    this.set = makeSet(def, this.g, this);
     this.g.combat.putAway();
     readyLines((def.lines ?? []).map((l) => l.id), Number(this.g.state.getFlag('drifter') ?? 0));
     // everybody in it stands still for it, whatever work they were about
@@ -255,6 +270,14 @@ export class Story implements System, Stage {
     return this.set?.place(space, p, out) ?? null;
   }
 
+  reins(): boolean {
+    return Math.hypot(input.moveX, input.moveY) > 0.25 || Math.hypot(input.lookX, input.lookY) > 0.004 || input.pressed('jump') || input.pressed('attack') || input.pressed('dodge');
+  }
+
+  taken(): void {
+    this.set?.reins();
+  }
+
   yaw(def: SceneDef): number {
     const g = this.g;
     if (def.id === 'hand' || def.id === 'cord' || def.id === 'count') return g.train.loco.yaw;
@@ -294,10 +317,6 @@ export class Story implements System, Stage {
         return this.signal(this.mark('train', new THREE.Vector3())!);
       case 'whistle_plain':
         return g.sound.cue('whistle', this.mark('train', _v)!);
-      case 'bess':
-      case 'hit':
-      case 'thrown':
-        return this.opening.act(e);
       case 'hat': {
         g.sound.cue('shot_revolver', this.cast.get('jim')?.root.position ?? pl.pos);
         g.vfx.dust(_v.copy(pl.pos).setY(pl.pos.y + 1.8), 1);
@@ -421,6 +440,7 @@ export class Story implements System, Stage {
     }
     this.set?.tick(this.director.t, dt);
     this.director.update(dt, g.gfx.camera.aspect);
+    this.page.soft(this.director.filming);
     // (the roll keeps the scene's own time, so a skip takes it along)
     if (this.rollFrom >= 0) {
       const on = this.director.scene?.id === 'count' && !this.director.tapped;
@@ -478,6 +498,9 @@ export class Story implements System, Stage {
         if (!this.play('knock')) cage.stuck = false;
       }
     }
+    // up the wall, the first time
+    const drop = g.rides.lift('long_drop');
+    if (drop && !this.director.scene && !this.seen('lift') && this.step('mq01') === 2 && drop.riding && drop.at < 0 && drop.target === 1) this.play('lift');
     const loco = g.train.riding;
     if (loco && this.step('mq08') === 2 && g.train.vehicles.indexOf(loco) <= 1) bus.emit('script', { key: 'train:engine' });
 

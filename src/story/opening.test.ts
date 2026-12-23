@@ -3,6 +3,9 @@ import { trackPath } from '../world/layout';
 import { BLOWN, FAST, HOLD, pace, REACH, RUN as RANGE, runAt } from './chase-logic';
 import { ahead, CAUGHT, ducked, lost, openingFor, RUN, startS, TO_TUNNEL } from './opening-logic';
 import { CALLS, callAt, COUNT } from './roll';
+import { LIFT } from './sets/marks';
+import { liftSpeed } from '../game/rides';
+import { LONG_DROP } from '../world/places/canyon';
 
 describe('the opening', () => {
   it('starts on the roof for a new game, on the bank by the switch, and never for a tool or an old hand', () => {
@@ -22,6 +25,24 @@ describe('the opening', () => {
       const s = startS(527, behind, L);
       expect(ahead(s - behind, 527, L)).toBeCloseTo(RUN * TO_TUNNEL, 5);
     }
+  });
+
+  it('is in the open, over the river, for the first of them', () => {
+    // a rider on the last car comes out of the tunnel before the picture comes up, with the first trestle under them
+    const L = trackPath().length;
+    const rider = (((startS(527, 75, L) - 75) % L) + L) % L;
+    expect(rider + RUN * 2.6).toBeGreaterThan(22);
+    expect(rider).toBeLessThan(150);
+  });
+
+  it('the lens is at the top of the wall when the cage is', () => {
+    const { bottom, top } = LONG_DROP;
+    let y: number = bottom;
+    let t = 0;
+    for (; y < top; t += 1 / 60) y += liftSpeed(top - y, y - bottom, 17) / 60;
+    expect(t).toBeGreaterThan(LIFT.top - 0.6);
+    expect(t).toBeLessThan(LIFT.top + 1);
+    expect(LIFT.end).toBeGreaterThan(t + 2);
   });
 
   it('down means a roll just now, or a deck that is low already', () => {

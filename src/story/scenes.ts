@@ -5,7 +5,7 @@
 // anything else is a mark story.ts sets (the hand on the cord, a hat, a car).
 import type { SceneDef } from './scene-def';
 import { COUNT } from './roll';
-import { CORD, HAND } from './sets/marks';
+import { CORD, HAND, LIFT } from './sets/marks';
 import { lineSecs } from './script';
 
 /** Lines one after another from `t`, each given its time and a gap. */
@@ -22,6 +22,8 @@ const until = (lines: { t: number; id: string }[]) => {
 };
 
 const river = talk(1.2, 0.3, '1.10', '1.11');
+/** Where "Chained." begins, in "There's people on it. Chained." */
+const CHAINED = river[1]!.t + 1.12;
 const rim = talk(0.6, 0.5, '2.30');
 const rim2 = talk(until(rim) + 3.4, 0.8, '2.31', '2.32', '2.33', '2.34');
 const dollar = talk(1.0, 0.35, '4.10', '4.11', '4.12', '4.13');
@@ -36,30 +38,46 @@ export const SCENES: readonly SceneDef[] = [
     length: HAND.black,
     shots: [
       // the cord, from behind a shoulder; the fire beyond
-      { t: 0, frame: ['hand'], laid: { in: 'cab', from: [-0.2, 2.96, -2.36], look: [-0.215, 2.96, CORD.z], to: [-0.235, 3.0, -2.2], lookTo: [-0.235, 2.985, CORD.z], sway: 0.0015 }, fov: 34, focus: 'hand', open: 1, tall: { fov: 40 } },
+      { t: 0, frame: ['hand'], laid: { in: 'cab', from: [-0.2, 2.96, -2.36], look: [-0.215, 2.96, CORD.z], to: [-0.235, 3.0, -2.2], lookTo: [-0.235, 2.985, CORD.z], sway: 0.0015 }, fov: 34, focus: 'hand', open: 0.7, tall: { fov: 48 } },
       // who it was meant for
-      { t: HAND.you, frame: ['you+1.5'], laid: { in: 'tender', from: [-0.55, 4.16, 2.95], look: [0.12, 4.32, 1.35], to: [-0.5, 4.16, 2.85], sway: 0.004 }, fov: 30, focus: 'you+1.6', open: 0.8, tall: { fov: 33 } },
+      { t: HAND.you, frame: ['you+1.5'], laid: { in: 'tender', from: [-0.62, 4.24, 3.05], look: [0.12, 4.33, 1.35], to: [-0.56, 4.24, 2.95], sway: 0.004 }, fov: 30, focus: 'you+1.6', open: 0.8, tall: { fov: 38 } },
       // the cord in one hand, and round to see
-      { t: HAND.sam, frame: ['sam+1.6'], laid: { in: 'cab', from: [-0.95, 3.16, -2.62], look: [-0.06, 3.14, -1.54], sway: 0.003 }, fov: 30, focus: 'sam+1.6', open: 0.7, tall: { fov: 42 } },
+      { t: HAND.sam, frame: ['sam+1.6'], laid: { in: 'cab', from: [-1.02, 3.2, -2.7], look: [-0.06, 3.14, -1.54], sway: 0.003 }, fov: 30, focus: 'sam+1.6', open: 0.7, tall: { fov: 42 } },
       // up out of the cab, over a brim
-      { t: HAND.bess, frame: ['bess+1.5'], laid: { in: 'tender', from: [-0.42, 4.1, -0.55], look: [0.0, 4.35, 2.3], sway: 0.004 }, fov: 40, focus: 'bess+1.5', open: 0.5, tall: { fov: 52 } },
-      // from the side
-      { t: HAND.blow, frame: ['you+1', 'bess+1'], laid: { in: 'tender', from: [-6.2, 3.5, 0.6], look: [0, 3.9, 0.9], sway: 0.01 }, fov: 32, tall: { fov: 50, laid: { from: [-6.6, 3.4, 0.4] } } },
+      { t: HAND.bess, frame: ['bess+1.5'], laid: { in: 'tender', from: [-0.42, 3.94, -0.2], look: [0.08, 4.46, 2.2], sway: 0.004 }, fov: 38, focus: 'bess+1.5', open: 0.6, tall: { fov: 50 } },
+      // from the side, the engine running on ahead
+      { t: HAND.blow, frame: ['you+1', 'bess+1'], laid: { in: 'tender', from: [-5.6, 3.7, -1.1], look: [0, 4.05, 0.5], lookTo: [0, 4.05, 0.15], sway: 0.012 }, fov: 32, tall: { fov: 54 } },
       // the river
-      { t: HAND.drop, frame: ['you'], laid: { in: 'river', from: [0, 0.14, 0], look: [12, 9.5, 6.5], sway: 0.012 }, fov: 58, tall: { fov: 68, laid: { look: [12, 9.8, 5] } } },
+      { t: HAND.drop, frame: ['you'], laid: { in: 'river', from: [0, 0.16, 0], look: [12, 6.8, -5.4], sway: 0.014 }, fov: 58, tall: { fov: 68 } },
     ],
     lines: [{ t: HAND.you + 0.15, id: '1.04' }, { t: HAND.sam + 0.3, id: '1.05' }, { t: HAND.bess + 0.75, id: '1.06' }],
     events: [{ t: 0.85, do: 'grip' }, { t: 0.95, do: 'whistle' }, { t: HAND.bess, do: 'bess' }, { t: HAND.blow + 0.36, do: 'hit' }, { t: HAND.black - 0.12, do: 'splash' }],
   },
-  // the bank: the picture comes up on Sato, wringing out a sleeve
+  // the bank (sets/river.ts): Sato and the trestle; "Chained" is said over the hand on the cord
   {
     id: 'river',
-    length: until(river) + 0.6,
+    length: CHAINED + 1.75,
     shots: [
-      { t: 0, frame: ['sato+1.2', 'you+0.9'], room: 0.7, az: 60, el: 14, fov: 42, tall: { az: 20 } },
-      { t: river[1]!.t - 0.1, frame: ['you+1.5'], room: 0.35, az: 200, el: 2, fov: 34 },
+      { t: 0, frame: ['sato+1.2', 'you+0.9'], laid: { in: 'bank', from: [-0.55, 0.98, 3.5], look: [0.34, 1.0, 0], to: [-0.4, 0.98, 3.2], sway: 0.006 }, fov: 36, focus: 'face', open: 0.5, tall: { fov: 50 } },
+      { t: river[0]!.t + 2.75, frame: ['sato+1.5'], laid: { in: 'bank', from: [-0.15, 1.32, 1.3], look: [0.98, 1.56, -0.6], sway: 0.004 }, fov: 28, focus: 'sato+1.6', open: 0.8, tall: { fov: 36 } },
+      // chest up, the whole hat; the lantern on one cheek and the storm on the other
+      { t: river[1]!.t - 0.35, frame: ['you+1.5'], laid: { in: 'bank', from: [0.55, 0.84, 2.2], look: [0.07, 0.93, 0.06], to: [0.53, 0.84, 2.08], sway: 0.004 }, fov: 26, focus: 'face', open: 0.8, tall: { fov: 38 } },
+      { t: CHAINED, frame: ['hand'], laid: { in: 'cab', from: [-0.21, 2.96, -2.34], look: [-0.215, 2.96, CORD.z], to: [-0.235, 2.98, -2.24], sway: 0.0015 }, fov: 34, focus: 'hand', open: 0.7, tall: { fov: 46 } },
     ],
     lines: river,
+    events: [{ t: CHAINED + 0.45, do: 'whistle' }],
+  },
+  // 2. Up the wall (sets/lift.ts): free, so any step or look round takes the lens back
+  {
+    id: 'lift',
+    length: LIFT.end,
+    free: true,
+    shots: [
+      { t: 0, frame: ['you+1.4'], laid: { in: 'cage', from: [-1.9, 1.62, -0.92], look: [-0.25, 1.36, 0.42], to: [-1.98, 1.7, -0.98], sway: 0.005 }, fov: 46, tall: { fov: 66, laid: { look: [-0.37, 1.36, 0.56] } } },
+      { t: LIFT.below, frame: ['you+1'], laid: { in: 'cage', from: [3.1, -1.5, 4.6], look: [-0.4, 3.6, -0.4], to: [3.5, -2.4, 5.0], lookTo: [-0.4, 4.4, -0.4], ease: 'even', sway: 0.01 }, fov: 48, tall: { fov: 64 } },
+      { t: LIFT.own, frame: ['you'], own: true, fov: 50 },
+      { t: LIFT.top, frame: ['you'], laid: { in: 'top', from: [-24, 2.0, -42], look: [-30, 3.4, -99], to: [-24.4, 5.0, -44], sway: 0.004 }, fov: 44, tall: { fov: 56 } },
+    ],
   },
   // Main Street: Jim shoots your hat off. You keep the reins; so does everyone else, and nobody moves
   { id: 'hat', length: 12.5, free: true, shots: [], lines: talk(0.4, 0.5, '1.30', '1.31', '1.32'), events: [{ t: lineSecs('1.30') + 0.5, do: 'hat' }] },

@@ -52,7 +52,10 @@ if (args[0] === 'list' || !args.length) {
   process.exit(0);
 }
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
-const INIT = `window.__MEDIA_OPTS = { touch: ${SCREEN === 'phone'}, fresh: true };\n` + readFileSync(join(ROOT, 'tools/media/init.js'), 'utf8');
+// (the clock waits for real frames, and a busy machine may never give one: a second and a half, then go on without)
+const INIT = `{ const raf = window.requestAnimationFrame.bind(window), later = window.setTimeout.bind(window);
+  window.requestAnimationFrame = (f) => { let done = false; const go = (t) => { if (!done) { done = true; f(t); } }; later(() => go(performance.now()), 1500); return raf(go); }; }
+  window.__MEDIA_OPTS = { touch: ${SCREEN === 'phone'}, fresh: true };\n` + readFileSync(join(ROOT, 'tools/media/init.js'), 'utf8');
 
 process.env.AGENT_BROWSER_ARGS = '--mute-audio,--autoplay-policy=no-user-gesture-required';
 const P = await connect(await browserUrlAsync(SESSION));
@@ -64,11 +67,16 @@ P.on((m) => {
 await P.send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: DPR, mobile: SCREEN === 'phone' });
 if (SCREEN === 'phone') await P.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
 await P.initScript(INIT);
+// (a browser that dies under a busy machine would leave this waiting for ever)
+const LIMIT = Number(opt('limit', 200)) * 1000;
+let last = Date.now();
+const dog = setInterval(async () => { if (Date.now() - last < LIMIT) return; console.error('no frame for ' + LIMIT / 1000 + ' s: given up'); await closeSession(SESSION).catch(() => {}); process.exit(2); }, 5000);
 const alive = setInterval(() => ab(SESSION, 'get', 'cdp-url').catch(() => {}), 60000);
 
 const snap = async (file, scale, quality = 88) => {
   const r = await P.send('Page.captureScreenshot', { format: 'jpeg', quality, clip: { x: 0, y: 0, width: W, height: H, scale: scale / DPR }, captureBeyondViewport: false });
   writeFileSync(file, Buffer.from(r.data, 'base64'));
+  last = Date.now();
 };
 /** Run `n` frames of the fixed clock, the last a real one so the screen has it, then stop there. */
 const step = (n) => P.eval(`new Promise((ok) => { const H = __media; const end = H.frame + ${n}; H.fast = true; H.real = 0;
@@ -133,6 +141,7 @@ try {
 } finally {
   for (const l of [...new Set(lines)].slice(0, 12)) console.log('  page: ' + l);
   clearInterval(alive);
+  clearInterval(dog);
   P.close();
   await closeSession(SESSION);
 }
