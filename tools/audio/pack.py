@@ -47,7 +47,7 @@ PACKS = {
         "coupler": ("coupler", 3, 1.2, 0.15, 40), "steam": ("steam", 3, 2.2, 0.4, 200), "brakes": ("brakes", 1, 3.2, 1.0, 150),
         "engine_bell": ("engine_bell", 2, 1.8, 0.4, 200)}),
     "queen": (24000, 64, {"queen_roar": ("queen_roar", 2, 4.5, 1.0, 30), "queen_plates": ("queen_plates", 3, 2.5, 0.4, 80), "queen_bite": ("queen_bite", 2, 2.0, 0.3, 40)}),
-    "wyrm": (24000, 56, {"wyrm_roar": ("wyrm_roar", 2, 2.6, 0.6, 35), "wyrm_burst": ("wyrm_burst", 2, 3.0, 0.8, 30)}),
+    "wyrm": (24000, 56, {"wyrm_roar": ("wyrm_roar", 2, 2.6, 0.6, 35)}),
     "beasts": (24000, 56, {
         "growl": ("coyote_growl", 4, 1.4, 0.2, 80), "coyote_howl": ("coyote_howl", 2, 3.5, 1.0, 200), "cougar": ("cougar", 3, 1.6, 0.3, 100),
         "rattle": ("rattle", 2, 1.7, 0.4, 500), "vulture": ("vulture", 2, 1.6, 0.3, 400), "bats": ("bats", 3, 0.8, 0.1, 800),
@@ -123,7 +123,7 @@ def events(x, longest, shortest, hp):
 # what is over in a moment and must be heard the moment it is asked for: cut at the strike, not at the murmur before it
 STRUCK = {"revolver", "rifle", "shotgun", "buffalo", "lever", "cartridge", "dry_fire", "ricochet", "explosion", "boot_dirt", "boot_wood",
           "boot_rock", "boot_metal", "hoof_dirt", "hoof_rock", "hoof_wood", "hit_flesh", "hit_blunt", "hit_blade", "hit_wood", "hit_rock",
-          "hit_tin", "bodyfall", "glass", "chuff", "chuff_fast", "clack", "coupler", "engine_bell", "queen_bite", "bell", "pick"}
+          "hit_tin", "bodyfall", "glass", "chuff", "chuff_fast", "clack", "coupler", "engine_bell", "queen_bite", "bell", "pick", "splash", "wyrm_burst"}
 
 
 def strikes(x, longest, shortest, hp):

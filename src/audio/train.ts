@@ -136,14 +136,16 @@ export class TrainVoice {
     const dop = 1 + (closing / 343) * 1.3;
 
     // ---- the engine
+    const let_ = tr.level ?? 1;
     const e = far(d, 14);
+    e.gain *= let_;
     // her in the rock and us not: it comes out of the mouth of the hole
     const shut = tr.hid * (1 - tr.bore);
     this.place(this.eng, now, tr.loco, ear, right, e.gain * lerp(1, 0.4, shut) * (tr.riding ? ABOARD : BESIDE), Math.min(e.cut, lerp(18000, 900, shut)) * (tr.riding ? 0.8 : 1), 0.35 + 0.65 * tr.bore, d);
     // ---- the wheels under us, or going by
     // (a ride lasts minutes and has talk and shooting on it: it is held under them)
     const c = tr.riding ? { gain: ABOARD * 0.9, cut: 15000 } : far(dc, 7, 420);
-    this.place(this.run, now, tr.car, ear, right, c.gain * (tr.riding ? 1 : 0.8) * lerp(1, 0.45, shut), Math.min(c.cut, lerp(18000, 1200, shut)), 0.2 + 0.7 * tr.bore, dc);
+    this.place(this.run, now, tr.car, ear, right, let_ * c.gain * (tr.riding ? 1 : 0.8) * lerp(1, 0.45, shut), Math.min(c.cut, lerp(18000, 1200, shut)), 0.2 + 0.7 * tr.bore, dc);
 
     const k = v / 12.8;
     const close = tr.riding ? 1 : 0.85;
