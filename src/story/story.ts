@@ -151,6 +151,7 @@ export class Story implements System, Stage {
     });
     bus.on('script', ({ key, value }) => {
       if (key === 'say') for (const id of scriptIds(String(value)) ?? []) this.bark(id);
+      else this.heard(`script:${key}`);
     });
   }
   private wantName = false;

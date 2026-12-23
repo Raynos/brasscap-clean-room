@@ -33,6 +33,9 @@ const BOSSES: Record<string, string[]> = {
   boss_silver_queen: [...src('../game/queen.ts').matchAll(/this\.say\([^\n]*/g)].flatMap((m) => ids(m[0])),
 };
 
+/** The moments the Queen's fight calls out for somebody to speak at. */
+const QUEEN_KEYS = [...src('../game/queen.ts').matchAll(/emit\('script', \{ key: '(queen:\w+)' \}\)/g)].map((m) => m[1]!);
+
 class Story13 {
   readonly said: { at: string; id: string }[] = [];
   readonly st = new PlayerState({ ...newGame(), level: 20 });
@@ -46,6 +49,7 @@ class Story13 {
     bus.on('quest:accepted', ({ questId }) => hear(`${questId}.0`));
     bus.on('quest:objective', ({ questId, objective }) => hear(`${questId}.${objective + 1}`));
     bus.on('interact', ({ id }) => hear(`use:${id}`));
+    bus.on('script', ({ key }) => hear(`script:${key}`));
   }
 
   hear(list: readonly string[]): void {
@@ -73,6 +77,7 @@ class Story13 {
     if (o.type === 'interact') return bus.emit('interact', { id: o.id, kind: 'quest' });
     if (o.type === 'kill') {
       const id = [o.enemy].flat()[0]!;
+      if (id === 'boss_silver_queen') for (const key of QUEEN_KEYS) bus.emit('script', { key });
       this.hear(BOSSES[id] ?? []);
       const p = (o.where ? poi(o.where) : { x: 0, y: 0, z: 0 });
       if (o.region) bus.emit('region:entered', { regionId: o.region });

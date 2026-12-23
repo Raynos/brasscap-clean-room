@@ -3,7 +3,7 @@
 // from 0), something is used, or a fight says so (a boss's words in
 // mobs/brains.ts and the Queen's in queen.ts are script numbers).
 export interface Heard {
-  /** `mq06.5`: that step has just begun. `use:<id>`: that thing was used. */
+  /** `mq06.5`: that step has just begun. `use:<id>`: that thing was used. `script:<key>`: a fight says it is time. */
   on: string;
   say: readonly string[];
   /** Seconds before the first word. */
@@ -35,6 +35,8 @@ export const HEARD: readonly Heard[] = [
   // the platform at Underhalt (13.01 to 13.03 follow straight on from 12.52)
   { on: 'mq13.1', say: ['13.04'], wait: 1 },
   { on: 'mq13.2', say: ['13.05', '13.06'], wait: 1 },
+  // the Queen quiet for the first time, and nobody has rung the brass (queen.ts)
+  { on: 'script:queen:brass', say: ['13.07'], wait: 0 },
 ];
 
 /**
@@ -60,7 +62,6 @@ export const MAY_MISS: Readonly<Record<string, string>> = {
   '12.14': 'Wen, asked again',
   '2.20': 'you won the bottles (or 2.21)',
   '2.21': 'Amos won the bottles (or 2.20)',
-  '13.07': 'held: striking brass does not draw the Queen yet (queen.ts, brains.ts)',
 };
 
 /** Script numbers in place of words: '5.21 5.22' is two lines of the script, in order. */
