@@ -3,6 +3,7 @@ import { MeshBuilder } from '../../chars/build';
 import type { Game } from '../../game/game';
 import type { Vehicle } from '../../game/train';
 import { LAYER_SHADOW_MOVE } from '../../render/shadows';
+import { disposeTree } from '../../render/dispose';
 import { lights } from '../../render/lit';
 import { rollingMaterial, type VehicleKind } from './rolling';
 import { movingParts } from './rolling-batch';
@@ -94,8 +95,7 @@ export class RollingView {
 
   update(dt: number) {
     if (this.exchange.update(this.g, this.siding.stage)) {
-      this.distant.mesh.removeFromParent();
-      this.distant.mesh.geometry.dispose();
+      disposeTree(this.distant.mesh, []);
       this.distant = this.distanceModel();
     }
     this.siding.update(this.exchange.stage >= 0);
