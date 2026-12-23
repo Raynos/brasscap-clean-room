@@ -30,7 +30,7 @@ export async function launch({ flags = [] } = {}) {
   const child = spawn(chromePath(), [
     '--headless=new', '--mute-audio', '--use-mock-keychain', '--password-store=basic', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
     '--no-first-run', '--no-default-browser-check', '--disable-background-timer-throttling', '--disable-renderer-backgrounding',
-    '--disable-backgrounding-occluded-windows', '--autoplay-policy=no-user-gesture-required', '--js-flags=--expose-gc',
+    '--disable-backgrounding-occluded-windows', '--js-flags=--expose-gc',
     '--enable-precise-memory-info', ...flags, 'about:blank',
   ], { stdio: ['ignore', 'ignore', 'pipe'] });
   const ws = await new Promise((ok, bad) => {
