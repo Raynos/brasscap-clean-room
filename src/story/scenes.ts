@@ -126,14 +126,28 @@ export const SCENES: readonly SceneDef[] = [
     lines: [...dollar, ...named, ...deal],
     events: [{ t: SHOT, do: 'amos_shot' }],
   },
+  // 3. One boot hangs in the iron. Stay low as the empty saddle runs on.
+  {
+    id: 'catch', length: 2.2,
+    shots: [
+      { t: 0, frame: ['foreman'], laid: { in: 'fall', from: [4.3, 0.52, 2.6], look: [0.18, 1.51, 0.22], to: [4.78, 0.38, 3.68], lookTo: [1.12, 0.76, 2.29], sway: 0.012 }, fov: 43, tall: { fov: 70, laid: { lookTo: [1.12, 0.76, 1.77] } } },
+    ],
+  },
+  {
+    id: 'deed', length: 1.85,
+    shots: [
+      { t: 0, frame: ['you+1.3'], laid: { in: 'deed', from: [1.64, 1.56, -0.63], look: [0, 1.39, 0.31], to: [1.46, 1.62, -0.22], lookTo: [0, 1.39, 0.24] }, fov: 36, tall: { fov: 59 } },
+    ],
+    events: [{ t: 1.1, do: 'paper' }],
+  },
   // 5. The Deacon (sets/deacon.ts), counting; a blow ends it
   {
     id: 'deacon',
     length: 6,
     yields: true,
     shots: [
-      { t: 0, frame: ['rope'], laid: { in: 'hold', from: [-0.81, 0.079, 1.03], look: [0, 0, 0.355], to: [-0.76, 0.045, 1.03], sway: 0.002 }, fov: 32, focus: 'rope', open: 0.5, tall: { fov: 43 } },
-      { t: 2.5, frame: ['deacon+1.6'], laid: { in: 'nave', from: [0.44, 1.65, 0.98], look: [0, 1.67, 0.05], to: [0.42, 1.65, 0.93], sway: 0.003 }, fov: 26, focus: 'deacon+1.6', open: 0.5, tall: { fov: 32 } },
+      { t: 0, frame: ['rope'], laid: { in: 'hold', from: [-0.81, 0.079, 1.03], look: [0, 0.16, 0.355], to: [-0.76, 0.045, 1.03], sway: 0.002 }, fov: 51, focus: 'rope', open: 0.5, tall: { fov: 43, laid: { look: [0, 0, 0.355] } } },
+      { t: 2.5, frame: ['deacon+1.6'], laid: { in: 'nave', from: [0.24, 1.65, 0.81], look: [-0.09, 1.66, 0.05], to: [0.22, 1.65, 0.77], sway: 0.003 }, fov: 39, focus: 'deacon+1.6', open: 0.5, tall: { fov: 32, laid: { from: [0.44, 1.65, 0.98], look: [0, 1.67, 0.05], to: [0.42, 1.65, 0.93] } } },
       { t: DEACON.decay, frame: ['you+1.2'], laid: { in: 'nave', from: [-0.51, 1.86, -0.08], look: [7.01, 1.05, 9.56], to: [-0.48, 1.86, -0.06], sway: 0.003 }, fov: 30, tall: { fov: 40 } },
     ],
     lines: [{ t: DEACON.counting, id: '5.20' }],
@@ -159,8 +173,8 @@ export const SCENES: readonly SceneDef[] = [
     yields: true,
     shots: [
       { t: 0, frame: ['fire'], laid: { in: 'cab', from: [-1.26, 2.78, -1.8], look: [-0.36, 2.62, -1.3], to: [-1.08, 2.74, -1.68], sway: 0.004 }, fov: 40, focus: 'fire', open: 0.4, tall: { fov: 58 } },
-      { t: 2, frame: ['bess+1.2'], laid: { in: 'cab', from: [-0.24, 2.19, -1.23], look: [-0.19, 2.68, -3.0], to: [-0.17, 2.48, -1.22], lookTo: [-0.15, 3.04, -3.0], sway: 0.004 }, fov: 48, tall: { fov: 66 } },
-      { t: 4, frame: ['bess+1.7'], laid: { in: 'cab', from: [0.18, 3.32, -1.96], look: [-0.06, 3.31, -3.0], to: [0.17, 3.33, -2.01], sway: 0.004 }, fov: 34, focus: 'bess+1.8', open: 0.5, tall: { fov: 44 } },
+      { t: 2, frame: ['bess+1.2'], laid: { in: 'cab', from: [-0.24, 2.19, -1.23], look: [-0.28, 2.81, -3.0], to: [-0.17, 2.48, -1.22], lookTo: [-0.21, 3.08, -3.0], sway: 0.004 }, fov: 55, tall: { fov: 66, laid: { look: [-0.19, 2.68, -3.0], lookTo: [-0.15, 3.04, -3.0] } } },
+      { t: 4, frame: ['bess+1.7'], laid: { in: 'cab', from: [0.18, 3.32, -1.96], look: [-0.11, 3.35, -3.0], to: [0.17, 3.33, -2.01], sway: 0.004 }, fov: 37, focus: 'bess+1.8', open: 0.5, tall: { fov: 44, laid: { look: [-0.06, 3.31, -3.0] } } },
     ],
     lines: [{ t: BESS.recognition, id: '8.10' }],
     events: [{ t: 4.15, do: 'name:Boiler Bess' }],
@@ -198,9 +212,9 @@ export const SCENES: readonly SceneDef[] = [
     length: 6,
     yields: true,
     shots: [
-      { t: 0, frame: ['hobb+1.1'], laid: { in: 'chair', from: [-0.62, 1.12, 2.04], look: [-0.14, 1.0, 0.18], to: [-0.68, 1.18, 1.68], lookTo: [-0.26, 0.95, 0.33], sway: 0.004 }, fov: 32, focus: 'face', open: 0.5, tall: { fov: 48 } },
+      { t: 0, frame: ['hobb+1.1'], laid: { in: 'chair', from: [-0.62, 1.12, 2.04], look: [-0.14, 1.12, 0.18], to: [-0.68, 1.18, 1.68], lookTo: [-0.26, 1.09, 0.33], sway: 0.004 }, fov: 36, focus: 'face', open: 0.5, tall: { fov: 48, laid: { look: [-0.14, 1.0, 0.18], lookTo: [-0.26, 0.95, 0.33] } } },
       { t: HOBB.hiss, frame: ['spark'], laid: { in: 'wharf', from: [92.45, 3.25, 328.55], look: [94.3, 0.24, 331.55], to: [92.36, 6.7, 330.22], lookTo: [94.43, 0.22, 336.2], sway: 0.004 }, fov: 44, tall: { fov: 60 } },
-      { t: HOBB.cage, frame: ['hobb+1.4'], laid: { in: 'bars', from: [0.22, 1.5, 1.75], look: [0.185, 1.42, 0], to: [0.2, 1.5, 1.68], sway: 0.003 }, fov: 32, tall: { fov: 49 } },
+      { t: HOBB.cage, frame: ['hobb+1.4'], laid: { in: 'bars', from: [0.22, 1.5, 1.75], look: [0.185, 1.53, 0], to: [0.2, 1.5, 1.68], sway: 0.003 }, fov: 35, tall: { fov: 49, laid: { look: [0.185, 1.42, 0] } } },
     ],
     lines: [{ t: HOBB.greeting, id: '9.10' }],
     events: [{ t: 4.75, do: 'name:Ma Hobb' }],
