@@ -265,6 +265,8 @@ export class Terrain {
       this.chunks.push({ mesh, interior: c.g === 1, center, radius, positions, indices });
     }
     const wholes = this.blocks.build(() => ({ type: 'mesh', made: (o) => castsStatic(o, (o as THREE.Mesh).geometry.boundingSphere!) }));
+    // (`?nohide` draws what the land hides all the same, to check that nothing seen is ever hidden)
+    if (!new URLSearchParams(location.search).has('nohide')) Blocks.land = (x, z) => this.heightAt(x, z);
     for (const whole of wholes) {
       whole.userData.cost = 'terrain';
       this.group.add(whole);
