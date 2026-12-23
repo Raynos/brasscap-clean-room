@@ -821,7 +821,7 @@ export class HumanAnim {
       const dir = side === 'R' ? 1 : -1;
       marker.position.set(.028 * dir, -.03, -.018);
       marker.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), new THREE.Vector3(-.04*dir,1,.69).normalize());
-      socket.userData.gripCurl = .58;
+      socket.userData.gripCurl = .60;
     }
     socket.add(marker);
     const contact = { point: new THREE.Vector3(), wrist: false, grip: { handle, marker } };
