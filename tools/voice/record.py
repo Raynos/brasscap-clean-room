@@ -22,6 +22,8 @@ CAST = json.loads((ROOT / "tools/voice/cast.json").read_text())
 RUN = "bin/speech/run.sh"
 VOX = "--model ~/projects/weights/store/voxcpm2-mlx"
 TAKES = {"vox": 3, "drama": 2}
+# the quests recorded so far: the rest have no voices cast yet
+LAST = 5
 LOUD = re.compile(r"shout|yell|bellow|whoop|brassy|big, flat|urgent")
 
 
@@ -29,6 +31,8 @@ def script():
     raw = subprocess.run(["npx", "tsx", "tools/story/lines.ts"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
     out = []
     for l in json.loads(raw):
+        if int(l["id"].split(".")[0]) > LAST:
+            continue
         for who in ([f"player-{i}" for i in range(3)] if l["who"] == "player" else [l["who"]]):
             out.append({**l, "voice": who, "file": l["id"].replace(".", "_") + (who[6:] if who.startswith("player") else "")})
     return out
@@ -70,7 +74,7 @@ def jobs(kind, rnd="1"):
     write(f"brass-{kind}-{rnd}.json", rows, f"{VOX if kind == 'vox' else ''} --out {OUT}/{kind}-{rnd} --takes {TAKES[kind]} --seed {int(rnd) * 10 + 1}")
 
 
-NUM = {"eleven": "11", "thirty": "30", "forty": "40", "four": "4", "nine": "9", "six": "6", "ten": "10", "one": "1", "two": "2"}
+NUM = {"eleven": "11", "thirty": "30", "forty": "40", "sixty": "60", "four": "4", "nine": "9", "six": "6", "ten": "10", "one": "1", "two": "2"}
 
 
 def norm(s):
