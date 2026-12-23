@@ -47,7 +47,7 @@ def hester(t, c, level):
     top = frocks.bodice(t, c['dress'], c['linen'], c['button'], level, weave='calico', roll=1.180, throat=1.519)
     for i in (1, 3):
         frocks.woven(top[i], 'linen')
-    neck = frocks.standing(t, c['linen'], c['linen'] * .86, level, top[4:6], high=.046, gap=.17, weave='linen', room=.5, foot_of=c['dress'], foot_rows=4 if level < 2 else 1)
+    neck = frocks.standing(t, c['linen'], c['linen'] * .86, level, top[4:6], high=.046, gap=.12, weave='linen', room=.30, lean=-.002, foot_of=c['dress'], foot_rows=4 if level < 2 else 1)
     sk = frocks.Skirt(frocks.form_of(t), side=.300, ahead=.315, behind=.335, low=.135)
     skirt = sk.cloth(t, c['dress'], level, weave='calico')
     apron = frocks.apron_front(t, sk, c['linen'], level, y=1.052, low=.40, half=.74, stain=.55)

@@ -11,9 +11,10 @@
  "soot": [[-50, -16, 14, 18, 0.5], [44, 34, 12, 9, 0.35]],
  "lashes": { "upper": 20, "lower": 6, "length": 5.5 },
  "headgear": "dishcap",
+ "arched brows": true,
  "gloves": "2f2723",
  "outfit": "agnes",
- "hair": { "cut": "curling", "many": 190, "grey": 0.70, "curl": 2.9, "low": [-26, -58], "start": 62, "seed": 45, "full": 1.45 },
+ "hair": { "cut": "curling", "many": 330, "grey": 0.50, "curl": 3.0, "low": [-30, -76], "start": 58, "seed": 45, "full": 2.0 },
  "bare": 1.29,
  "shape": { "0": 0.5, "1": 0.2, "2": 0.1 },
  "colours": {
@@ -25,7 +26,7 @@
   "hairRoot": [0.05, 0.043, 0.04], "hairTip": [0.19, 0.175, 0.165],
   "grey": [0.50, 0.475, 0.45], "gloss": 0.28
  },
- "rest": { "smileL": 0.30, "smileR": 0.16, "browOutR": 0.15, "squint": 0.08 },
+ "rest": { "smileL": 0.30, "smileR": 0.16, "browUp": 0.35, "browOutR": 0.2 },
  "parts": { "guns": 0, "skirt": true, "tails": true, "hang": { "bone": 25, "at": [-0.203, 0.835, 0.03] } },
  "tidy": true,
  "levels": [

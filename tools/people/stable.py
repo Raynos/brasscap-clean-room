@@ -88,8 +88,8 @@ def tobias(t, c, level):
     if level < 2:
         belt.append(buckle(d.at(.02, 1.004, .012), [0, 0, 1], .058, .046, .0042, c['brass'], t, W=bone((HIPS, 1))))
         belt[-1].fine = True
-    scarf = town.neck_cloth(t, cover_of([top[4], top[-1], t.neck]), c['scarf'], level, knot=(.004, 1.480), long_=.150, room=.012, out=.034)
+    scarf = town.neck_cloth(t, cover_of([top[4], top[-1], t.neck]), c['scarf'], level, knot=(.004, 1.512), long_=.165, room=.016, out=.036)
     for p in scarf:
         p.fine = True
     cuffs = town.gauntlets(t, c['cuff'], level, high=.9)
-    return top[4:] + legs + boots + rowels + belt + duster + [tall] + scarf + cuffs + bridle(duster[:5] + [tall], c, level, side=1)
+    return top[4:] + legs + boots + rowels + belt + duster + [tall] + scarf + cuffs + bridle(duster[:5] + duster[7:] + [tall], c, level, side=1)

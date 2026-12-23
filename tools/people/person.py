@@ -40,7 +40,7 @@ from bases import loops
 from body import body
 from kit import MOVES, Piece, Solid, joined
 from mesh import linear, normals, sample, srgb
-from tidy import outward, real, tidied
+from tidy import outward, real, slivers, tidied
 from wear import Tailor, WEAVE, bone, buckle, clip, hexa, made, off, step, strap, take
 
 EYES = np.array([0, 1.705, .078])  # where the middle of the eyes lies in the game's rest pose, metres
@@ -365,7 +365,9 @@ def thinned(worn, n, level, share=1., keep_apart=False):
     return joined([slim(take(worn, ~own), many - (len(kept_.T) if level else 0), moves=False), kept_])
 
 
-def tidy_cloth(p):
+def tidy_cloth(p, level=0):
+    if level or slivers(p.P, p.T).sum() > .0025 * len(p.T):  # (what was never thinned, a bead or a cord, has slivers of its own from a few metres off)
+        p = tidied(p)
     p = sewn(outward(p))
     p.U = np.clip(p.U, -60, 60)
     return p
@@ -564,12 +566,12 @@ def main(person, kind, work, out):
             shed = {k: only(worn, k) for k in dict.fromkeys(worn.slot)}
             shed = {k: thinned(p, n, level, len(p.T) / all_, keep_apart=True) for k, p in shed.items()}
             shed['hat'] = joined(felt[level])
-            shed = {k: tidy_cloth(p) for k, p in shed.items()}
+            shed = {k: tidy_cloth(p, level) for k, p in shed.items()}
             full = shed.pop('')
             more_ = sum(len(p.T) for p in shed.values())
         else:
             worn = thinned(worn, n, level)
-            full, shed, more_ = tidy_cloth(joined([worn] + felt[level]) if felt else worn), {}, 0
+            full, shed, more_ = tidy_cloth(joined([worn] + felt[level]) if felt else worn, level), {}, 0
         flesh = joined([flesh, slim(bare, n['hands'], moves=level < 2)])
         print(kind, name, dict(flesh=len(flesh.T), hair=len(strands.T), wear=len(full.T) + more_), 'whole', len(flesh.T) + len(strands.T) + len(full.T) + more_, {k: len(p.T) for k, p in shed.items()} or '')
         for k, p in shed.items():
