@@ -1426,7 +1426,9 @@ export class HumanAnim {
       set(B.shinR, 0, .75 - .3*fall + .42*drive + .49*reach);
       set(B.footL, 0, .35 - .52*reach);
       set(B.footR, 0, .45 + .22*drive);
-      set(B.armL, 0, lerp(-.4 - .5*fall + .93*drive, -2.86, pull));
+      // Once the ladder is below the palm, drive the elbow back past the hip.
+      const pushed = this.trainClimb?.pulled;
+      set(B.armL, 0, pushed ? .58 * pull : lerp(-.4 - .5*fall + .93*drive, -2.86, pull));
       set(B.armL, 2, .55 + .6*fall - .28*pull);
       set(B.armR, 0, -.2 - .6*fall + .88*reach - .93*drive + 1.19*pull);
       set(B.armR, 2, -.6 - .55*fall - .18*drive);
