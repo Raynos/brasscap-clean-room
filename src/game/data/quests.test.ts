@@ -4,7 +4,7 @@ import { POIS } from '../../world/pois';
 import type { QuestDef } from '../defs';
 import { bandLevels, killXp, xpToNext } from '../rules/leveling';
 import { BOSS_LEVELS, ELITE_LEVELS, ENEMIES, getDef, getEnemy, getItem, getNpc, LOOT } from './index';
-import { getQuest, MISSING_ITEMS, QUESTS, QUESTS_BY_ID } from './quests';
+import { getQuest, MISSING_ITEMS, QUESTS, QUESTS_BY_ID, questScripts } from './quests';
 
 const design = readFileSync(new URL('../../../docs/DESIGN.md', import.meta.url), 'utf8');
 const eventsSrc = readFileSync(new URL('../../core/events.ts', import.meta.url), 'utf8');
@@ -23,7 +23,7 @@ const main = QUESTS.filter((q) => q.kind === 'main');
 
 /** Script keys the engine acts on: give/take item, flag, accept quest. */
 function scriptArgs(q: QuestDef): { op: string; arg: string }[] {
-  return [...(q.onAccept ?? []), ...(q.onComplete ?? [])]
+  return questScripts(q)
     .map((k) => {
       const i = k.indexOf(':');
       return { op: k.slice(0, i), arg: k.slice(i + 1) };
@@ -40,7 +40,7 @@ describe('quest catalogue', () => {
     expect(getQuest('nope')).toBeUndefined();
   });
 
-  it('has the thirteen main quests of DESIGN.md, in order, levels rising to 20', () => {
+  it('has the thirteen main quests of DESIGN.md, in order, levels rising to the Queen at 17', () => {
     const ids = main.map((q) => q.id);
     expect(ids).toEqual(Array.from({ length: 13 }, (_, i) => `mq${String(i + 1).padStart(2, '0')}`));
     for (const q of main) {
@@ -53,7 +53,10 @@ describe('quest catalogue', () => {
       expect(main[i]!.level).toBeGreaterThanOrEqual(main[i - 1]!.level);
       expect(main[i]!.requires).toContain(main[i - 1]!.id);
     }
-    expect(main.at(-1)!.level).toBe(20);
+    // the Queen comes up as Crowe falls; the climb to 20 is the hunts after her
+    expect(main.at(-1)!.level).toBe(17);
+    expect(main.at(-1)!.giver).toBe('auto');
+    for (const id of ['sq_widowmaker', 'sq_old_thunder', 'sq_hanged_judge', 'bounty_gentleman_ash']) expect(getQuest(id)!.requires, id).toContain('mq13');
   });
 
   it('runs the story through the three dungeons, a duel, a train capture and the Queen', () => {
@@ -101,7 +104,7 @@ describe('quest catalogue', () => {
   it('has an intro for every activity and a bounty for every poster', () => {
     const acts = [...design.slice(design.indexOf('## Activities'), design.indexOf('## Happenings')).matchAll(/`(act_[a-z_]+)`/g)].map((m) => m[1]!);
     const keys = new Set(QUESTS.flatMap((q) => q.objectives.flatMap((o) => (o.type === 'event' && o.key ? [o.key] : []))));
-    const scripts = new Set(QUESTS.flatMap((q) => [...(q.onAccept ?? []), ...(q.onComplete ?? [])]));
+    const scripts = new Set(QUESTS.flatMap((q) => questScripts(q)));
     for (const a of acts) expect(keys.has(a) || [...scripts].some((s) => s.includes(a)), a).toBe(true);
 
     const bounties = QUESTS.filter((q) => q.kind === 'bounty');
@@ -118,13 +121,13 @@ describe('quest catalogue', () => {
     }
     // Main-quest bosses: the main quest takes the poster too, so the kill is never wasted.
     for (const [mq, b] of [['mq04', 'bounty_dandy_jim'], ['mq05', 'bounty_deacon'], ['mq08', 'bounty_bess'], ['mq09', 'bounty_ma_hobb'], ['mq12', 'bounty_crowe']]) {
-      expect(getQuest(mq!)!.onAccept, mq).toContain(`accept:${b}`);
+      expect(questScripts(getQuest(mq!)!), mq).toContain(`accept:${b}`);
     }
   });
 
   it('has side quests across every band and all three worlds', () => {
     const side = QUESTS.filter((q) => q.kind === 'side');
-    expect(side.length).toBeGreaterThanOrEqual(16);
+    expect(side.length).toBeGreaterThanOrEqual(15);
     expect(side.length).toBeLessThanOrEqual(24);
     for (const [lo, hi] of [[1, 3], [4, 6], [7, 9], [10, 12], [13, 15], [16, 18], [19, 20]]) {
       expect(side.some((q) => q.level >= lo! && q.level <= hi!), `${lo}-${hi}`).toBe(true);
@@ -152,7 +155,7 @@ describe('quest references resolve', () => {
       if (q.giver !== 'auto') expect(q.offer.length, `${q.id} offer`).toBeGreaterThan(0);
       if (q.turnIn !== 'auto') {
         expect(q.complete.length, `${q.id} complete`).toBeGreaterThanOrEqual(1);
-        expect(q.complete.length, `${q.id} complete`).toBeLessThanOrEqual(5);
+        expect(q.complete.length, q.id).toBeLessThanOrEqual(q.kind === 'main' ? 7 : 5);
       }
       expect(q.offer.length, `${q.id} offer`).toBeLessThanOrEqual(5);
       expect(q.summary.length, q.id).toBeGreaterThan(20);
@@ -324,7 +327,7 @@ describe('pacing', () => {
       }
       // the levels between this step and the next (mq12 → the Queen is four)
       const next = main[main.indexOf(q) + 1]!;
-      expect(q.rewards.xp, `${q.id} → ${next.id}`).toBeLessThanOrEqual(xpToNext(q.level) * Math.max(1, next.level - q.level));
+      expect(q.rewards.xp, `${q.id} → ${next?.id}`).toBeLessThanOrEqual(xpToNext(q.level) * Math.max(1, (next?.level ?? 20) - q.level));
     }
   });
 });

@@ -84,6 +84,10 @@ export function resolveCue(cue: string, weapon?: WeaponClass | null): Resolved |
   switch (cue) {
     case 'reload':
       return { name: `reload_${gun ?? 'revolver'}`, vol: 1, pitch: 1 };
+    case 'reload_open':
+      return { name: gun === 'lever' || gun === 'buffalo' ? 'lever_cycle' : 'hammer_cock', vol: 0.6, pitch: 0.85 };
+    case 'load_round':
+      return { name: 'shell_drop', vol: 0.9, pitch: 1.5 };
     case 'reload_done':
       return { name: gun === 'lever' || gun === 'buffalo' ? 'lever_cycle' : 'hammer_cock', vol: 1, pitch: 1 };
     case 'enemy_shot':

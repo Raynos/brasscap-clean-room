@@ -25,6 +25,9 @@ export const ARM = {
   turnHurry: 4.5,
 } as const;
 
+/** In a fight: an arm shorter than this share of what it wants goes through what is built, for at least this long, seconds. */
+export const THROUGH = { at: 0.7, hold: 1.2 } as const;
+
 export interface ArmIn {
   /** The arm's full length, metres. */
   want: number;
@@ -116,46 +119,6 @@ export const POST = {
 export function postHold(arm: number, at: number, clear: number = POST.clear): number {
   if (at >= arm) return arm;
   return arm - at >= clear ? arm : at;
-}
-
-/**
- * The fight from the side. A foe in front of the drifter, seen from straight
- * behind him, is hidden by his body (a coyote at his knees, a gunman behind
- * his hat). While one is near the middle of the view the arm swings round him
- * by up to `orbit` radians, to the side the foe already leans to, and the
- * view turns part way back toward the foe, so both stand in the picture side
- * by side. The control heading is not touched: the stick and the mouse mean
- * what they meant.
- */
-export const SIDE = {
-  /** Radians the arm swings round him at most. */
-  orbit: 0.62,
-  /** Foes off the middle of the view by less than this are hidden, radians; past `open` they are not. */
-  hidden: 0.45,
-  open: 1.0,
-  /** Further than this, metres, the foe stands clear over his shoulder. */
-  far: 11,
-  /** How much of the way from him to the foe the view looks at. */
-  between: 0.42,
-  /** Rate the swing eases at, per second. */
-  rate: 2.2,
-} as const;
-/**
- * The swing for a foe `off` radians off the control heading (signed, + to
- * the left) and `dist` metres away; `side` is the side swung to last (-1, 1).
- * Returns the swing in radians, signed as the yaw is (+ turns the arm left).
- */
-export function sideSwing(off: number, dist: number, side: -1 | 1): { swing: number; side: -1 | 1 } {
-  const a = Math.abs(off);
-  if (dist > SIDE.far || a >= SIDE.open) return { swing: 0, side };
-  // (dead ahead it keeps the side it had: no flip-flop over a foe straight in front)
-  const s: -1 | 1 = a < 0.08 ? side : off > 0 ? 1 : -1;
-  const w = a <= SIDE.hidden ? 1 : 1 - (a - SIDE.hidden) / (SIDE.open - SIDE.hidden);
-  // close in the whole swing; far off a little is enough
-  const near = Math.min(1, Math.max(0.35, (SIDE.far - dist) / (SIDE.far - 3)));
-  // the heading of the arm turns toward the foe, which puts the eye behind his other shoulder: the
-  // foe comes out from behind him on its own side
-  return { swing: s * SIDE.orbit * w * near, side: s };
 }
 
 /**

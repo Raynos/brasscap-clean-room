@@ -133,7 +133,7 @@ export class Unstuck implements System {
     pl.platformVel.set(0, 0, 0);
     pl.ghost = false;
     pl.teleport(spot.x, spot.y + 0.5, spot.z, spot.yaw);
-    g.cam.yaw = spot.yaw;
+    g.cam.director.cutTo(spot.yaw);
     setTimeout(() => g.cam.arrive(pl, spot.yaw, spot.post), 160);
     bus.emit('player:respawned', { pos: { x: pl.pos.x, y: pl.pos.y, z: pl.pos.z } });
   }

@@ -254,9 +254,21 @@ export interface Interactable {
   kind?: string;
   /** Wins ties against things around it (0 default). */
   priority?: number;
+  /** A person's: `CLAIM.work` with a job to give or take back, `CLAIM.word` with something to say, else 0. */
+  claim?(): number;
   enabled?(): boolean;
   use(): void;
 }
+
+/** What a person in reach has over the other prompts there. */
+export const CLAIM = {
+  /** Something to say: they come before the mare. */
+  word: 1,
+  /** A job to give or take back: they come before everything. */
+  work: 2,
+  /** Having said their piece they have nothing more to say for this long, seconds (so she can be mounted beside them). */
+  quiet: 30,
+} as const;
 
 /** Vertical reach for every interactable (metres). */
 export const INTERACT_HEIGHT = 2.6;
@@ -264,10 +276,17 @@ export const INTERACT_HEIGHT = 2.6;
 /**
  * The one the player means: in reach, then nearest relative to its radius,
  * favouring what is in front of them. `fx, fz` is the facing (unit).
+ *
+ * People come first: somebody with work beats every other prompt in reach, and
+ * anybody with something to say beats the mare. (Talking to a sheriff with her
+ * at his elbow mounted her a quarter to six times in ten.)
  */
 export function pickInteractable(list: readonly Interactable[], px: number, py: number, pz: number, fx: number, fz: number): Interactable | null {
   let best: Interactable | null = null;
   let bestS = Infinity;
+  let bestC = 0;
+  let person: Interactable | null = null;
+  let personS = Infinity;
   for (let i = 0; i < list.length; i++) {
     const it = list[i]!;
     const dx = it.pos.x - px;
@@ -279,12 +298,19 @@ export function pickInteractable(list: readonly Interactable[], px: number, py: 
     const d = Math.sqrt(d2);
     const facing = d > 0.05 ? (dx * fx + dz * fz) / d : 1;
     const s = d / it.radius - 0.35 * facing - (it.priority ?? 0);
-    if (s < bestS) {
+    const c = it.claim?.() ?? 0;
+    if (c >= CLAIM.word && s < personS) {
+      personS = s;
+      person = it;
+    }
+    const work = c >= CLAIM.work ? 1 : 0;
+    if (work > bestC || (work === bestC && s < bestS)) {
       bestS = s;
+      bestC = work;
       best = it;
     }
   }
-  return best;
+  return best?.kind === 'horse' && person ? person : best;
 }
 
 /** A plain registry: add returns the remover. */
@@ -351,10 +377,24 @@ export const TOWN_SPOTS: Record<string, Spot> = {
   pim: { x: 151.0, z: 46.6, y: 120, yaw: 0 },
 };
 
+/** The place of someone who is not in the world at all. */
+export const GONE = 'gone';
+
 /** Named spots quest scripts can put people at. */
-export const SCRIPT_SPOTS: Record<string, { poi: string; dx: number; dz: number }> = {
+export const SCRIPT_SPOTS: Record<string, { poi: string; dx: number; dz: number; y?: number }> = {
   // Wen Li's cage by the river landing under the Hanging Houses
   wen_cage: { poi: 'houses_river', dx: 3.5, dz: -2.5 },
+  // Amos Clay, day by day: at Hester's fence, on the rim going home, outside the office, at the porch table
+  amos_fence: { poi: 'pruitt_homestead', dx: 5.5, dz: 1.5 },
+  amos_rim: { poi: 'cliff_lift_top', dx: -6, dz: 3 },
+  amos_office: { poi: 'sheriff_office', dx: 7.5, dz: 0 },
+  amos_porch: { poi: 'saloon', dx: -6.5, dz: 1.5 },
+  // Sam at the winch in the cavern, on the Underhalt platform, and home at the Halt; Sato and Ada beside them
+  sam_winch: { poi: 'mother_lode', dx: -4, dz: 3 },
+  sam_platform: { poi: 'underhalt', dx: 3, dz: 2.5 },
+  sato_platform: { poi: 'underhalt', dx: -3, dz: 2.5 },
+  sam_halt: { poi: 'brasscap_halt', dx: -5.5, dz: 4.5, y: 21.75 },
+  larkin_halt: { poi: 'brasscap_halt', dx: -1.5, dz: 1.2, y: 21.75 },
 };
 
 /**
@@ -366,7 +406,7 @@ export function npcSpot(npc: NpcDef, place: string, pois: (id: string) => Poi | 
   const s = SCRIPT_SPOTS[place];
   if (s) {
     const p = pois(s.poi);
-    return p ? { x: p.x + s.dx, z: p.z + s.dz, y: p.y, yaw: Math.atan2(-s.dx, -s.dz) } : null;
+    return p ? { x: p.x + s.dx, z: p.z + s.dz, y: s.y ?? p.y, yaw: Math.atan2(-s.dx, -s.dz) } : null;
   }
   const p = pois(place);
   if (!p) return null;
@@ -393,14 +433,30 @@ export function npcPlace(npc: NpcDef, flag: number | string | undefined, questSt
     const f = typeof flag === 'string' ? flag : questState('mq09') === 'done' ? 'candlewick' : 'captive';
     return f === 'captive' ? 'wen_cage' : f === 'candlewick' ? 'candlewick' : f;
   }
+  // Amos is dead once Main Street has seen it, and Sam is nobody's to find until the cavern:
+  // by the story's own state, so a save from before either of them was in the game reads right
+  if (npc.id === 'amos' && questState('mq04') === 'done') return GONE;
   if (typeof flag === 'string' && flag) return flag;
+  if (npc.id === 'amos' && questState('mq01') === 'done') return questState('mq02') === 'active' ? 'amos_fence' : 'amos_office';
+  if (npc.id === 'sam') return questState('mq13') === 'done' ? 'sam_halt' : questState('mq12') === 'done' || questState('mq12') === 'ready' ? 'sam_platform' : GONE;
   return npc.poi;
 }
 
 // ------------------------------------------------------------------ scripts
 
+/**
+ * May this place be found (and so travelled to) yet? The Halt is where the
+ * river leaves you in the opening, and it is one lift ride below town: until
+ * the Long Drop is your job it is not a place you can go back to.
+ */
+export function findable(poiId: string, questState: (id: string) => string): boolean {
+  if (poiId !== 'brasscap_halt') return true;
+  const s = questState('mq06');
+  return s === 'active' || s === 'ready' || s === 'done';
+}
+
 /** Script keys the world systems read back as flags (`script:<key>` = 1). */
-export const RECORDED_SCRIPTS = ['happening:', 'duel:open:', 'queen:', 'train:', 'pumps:', 'mission:', 'houses:', 'thunder:', 'horse:granted', 'ending:roll'] as const;
+export const RECORDED_SCRIPTS = ['happening:', 'duel:open:', 'queen:', 'train:', 'pumps:', 'mission:', 'houses:', 'thunder:', 'horse:granted', 'ending:roll', 'scene:', 'opening:', 'foreman:'] as const;
 
 export function isRecordedScript(key: string): boolean {
   return RECORDED_SCRIPTS.some((p) => key.startsWith(p));

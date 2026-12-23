@@ -1,0 +1,577 @@
+// The story's runtime: which scene is due, the people and marks it is shot
+// with, and the set pieces that are not fights (the opening, the chase, the
+// count). The director (director.ts) runs a scene; this gives it today's game
+// to run it in.
+//
+// GameLens is the only thing here that touches the camera. The Solid lane's
+// camera director replaces that one class.
+import * as THREE from 'three';
+import { bus } from '../core/events';
+import type { Game, System } from '../game/game';
+import type { NpcActor } from '../game/rpg/npcs';
+import { SCRIPT_SPOTS } from '../game/rpg/logic';
+import { RECAP_FLAG } from '../game/rules/migrate-v3';
+import { input } from '../input';
+import { poi } from '../world/pois';
+import { lookFor } from '../chars/looks';
+import { Cast } from './actors';
+import { Chase } from './chase';
+import { type Lens, SceneDirector, type Stage } from './director';
+import type { Pose } from './frame';
+import { Opening } from './opening';
+import { openingFor } from './opening-logic';
+import { StoryPage } from './page';
+import { COAT_NAME } from './roster';
+import type { SceneDef } from './scene-def';
+import { getScene } from './scenes';
+import { lineSecs } from './script';
+import { recap } from './recap';
+
+const _v = new THREE.Vector3();
+const _d = new THREE.Vector3();
+
+/** Today's camera, as the scenes see it. */
+class GameLens implements Lens {
+  private shot: NonNullable<Game['cam']['cine']> | null = null;
+  constructor(private readonly g: Game) {}
+  show(p: Pose, cut: boolean): void {
+    // (camera.ts opens a `cut` shot whole on the first frame it sees a new object)
+    if (cut || !this.shot) this.shot = { from: new THREE.Vector3(), at: new THREE.Vector3(), fov: p.fov, blend: 60, cut: true };
+    this.shot.from.copy(p.pos);
+    this.shot.at.copy(p.look);
+    this.shot.fov = p.fov;
+    this.g.cam.cine = this.shot;
+  }
+  release(): void {
+    if (this.g.cam.cine === this.shot) this.g.cam.cine = null;
+    this.shot = null;
+  }
+  clear(from: THREE.Vector3, to: THREE.Vector3): boolean {
+    // (sight to just short of them: their own body is in the way of the last of it)
+    _d.copy(to).sub(from);
+    const L = _d.length();
+    return L < 0.8 || this.g.physics.lineOfSight(from, _v.copy(from).addScaledVector(_d, (L - 0.7) / L));
+  }
+}
+
+/** The script each scene's outcome is sent as; the rest are `scene:<id>`. */
+const KEY: Record<string, string> = { hand: 'opening:hand' };
+/** The whistle's four notes, and the gap after each (s). */
+const NOTES = [['whistle_long', 1.15], ['whistle_short', 0.6], ['whistle_short', 0.6], ['whistle_long', 0]] as const;
+/** The knock: five blows, the pattern in the four gaps (s). */
+const GAPS = [0.95, 0.4, 0.4, 0.95, 0] as const;
+
+export class Story implements System, Stage {
+  readonly page: StoryPage;
+  readonly cast = new Cast();
+  readonly director: SceneDirector;
+  readonly opening: Opening;
+  readonly chase: Chase;
+  private queue: { at: number; fn: () => void }[] = [];
+  private clock = 0;
+  private barks: { id: string; left: number }[] = [];
+  private quiet = 0;
+  private anchor = { x: 0, y: -999, z: 0 };
+  private hat: THREE.Mesh | null = null;
+  private ending = 0;
+  private rollFrom = -1;
+  private held = false;
+  private booted = false;
+  private jimShown = false;
+  /** As the page was opened (the front door tidies it afterwards). */
+  private readonly address = location.search;
+
+  constructor(private readonly g: Game) {
+    this.page = new StoryPage(g.hud.root);
+    this.director = new SceneDirector(new GameLens(g), this);
+    this.opening = new Opening(g, this);
+    this.chase = new Chase(g, this);
+    g.uiSystems.push({ update: (dt) => this.tick(dt) });
+    // the cord in the cab
+    g.rpg.interact.add({
+      id: 'story:cord',
+      pos: this.anchor,
+      radius: 3,
+      label: 'Pull the whistle cord',
+      icon: 'interact',
+      kind: 'story',
+      priority: 3,
+      enabled: () => this.due('mq08') === 'cord' && g.train.riding === g.train.loco,
+      use: () => {
+        if (g.train.driving) g.train.setDriving(false);
+        this.play('cord');
+      },
+    });
+    bus.on('npc:talked', ({ npcId }) => {
+      if (npcId === 'amos' && g.state.getFlag('name') === undefined) this.wantName = true;
+    });
+    bus.on('player:damaged', () => (this.quiet = 0));
+  }
+  private wantName = false;
+
+  // ------------------------------------------------------------ for the rest
+
+  get name(): string {
+    return String(this.g.state.getFlag('name') ?? COAT_NAME);
+  }
+
+  /** Do something in a while (game seconds). */
+  later(secs: number, fn: () => void): void {
+    this.queue.push({ at: this.clock + secs, fn });
+  }
+
+  /** A line over play: nobody stops for it. One at a time, in order. */
+  bark(id: string): void {
+    this.barks.push({ id, left: lineSecs(id) });
+  }
+
+  /** Sam's signal, on the whistle. */
+  signal(from?: THREE.Vector3): void {
+    let t = 0;
+    for (const [cue, gap] of NOTES) {
+      this.later(t, () => this.g.sound.cue(cue, from));
+      t += gap;
+    }
+  }
+
+  /** The same, on iron. */
+  knock(vol = 1): void {
+    let t = 0;
+    for (const gap of GAPS) {
+      this.later(t, () => this.g.sound.cue('knock_iron', undefined, vol));
+      t += gap;
+    }
+  }
+
+  /** What to press, for this player's hands. */
+  keyName(a: 'dodge' | 'mount' | 'jump'): string {
+    const touch = input.device === 'touch';
+    if (a === 'jump') return touch ? 'Tap the tall arrow to jump' : input.device === 'pad' ? 'Press A to jump' : 'Press Space to jump';
+    if (a === 'dodge') return touch ? 'Tap the double arrow to roll' : input.device === 'pad' ? 'Press B to roll' : 'Press C to roll';
+    return touch ? 'Tap the saddle' : input.device === 'pad' ? 'Mount' : 'Press V beside the bay';
+  }
+
+  /** Set the player down an arm's length from somebody, on the same floor, face to face, with nothing between. */
+  beside(id: string): void {
+    const g = this.g;
+    const n = this.npcAt(id);
+    if (!n) return;
+    for (const a of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.3, -2.3, Math.PI]) {
+      const y = n.yaw + a;
+      const x = n.pos.x + Math.sin(y) * 1.8;
+      const z = n.pos.z + Math.cos(y) * 1.8;
+      const floor = g.physics.groundY(x, n.pos.y + 1.2, z, 3);
+      if (Math.abs(floor - n.pos.y) > 0.3) continue;
+      if (!g.physics.lineOfSight(_v.set(n.pos.x + Math.sin(y) * 0.5, n.pos.y + 1.2, n.pos.z + Math.cos(y) * 0.5), _d.set(x, n.pos.y + 1.2, z))) continue;
+      n.yaw = y;
+      g.player.teleport(x, floor + 0.05, z, y + Math.PI);
+      g.cam.yaw = y + Math.PI;
+      return;
+    }
+  }
+
+  npcAt(id: string): NpcActor | undefined {
+    return this.g.rpg.npcs.list.find((a) => a.def.id === id);
+  }
+
+  /** The step a quest is on, or -1 if it is not under way. */
+  step(quest: string): number {
+    const q = this.g.state.save.quests[quest];
+    return q?.state === 'active' ? q.objective : -1;
+  }
+
+  /** The scene a quest is waiting for, if it is waiting for one. */
+  private due(quest: string): string | null {
+    const i = this.step(quest);
+    const o = i < 0 ? undefined : this.g.rpg.quests.def(quest)?.objectives[i];
+    return o?.type === 'event' && o.event === 'script' && o.key?.startsWith('scene:') ? o.key.slice(6) : null;
+  }
+
+  play(id: string): boolean {
+    const def = getScene(id);
+    if (!def || !this.director.play(def)) return false;
+    // everybody in it stands still for it, whatever work they were about
+    this.still = this.g.rpg.npcs.list.filter((n) => def.shots.some((s) => s.frame.some((m) => m.split('+')[0] === n.def.id)));
+    for (const n of this.still) n.talking = true;
+    return true;
+  }
+  private still: NpcActor[] = [];
+
+  // ------------------------------------------------------------ Stage
+
+  hold(on: boolean): void {
+    const g = this.g;
+    if (on === this.held) return;
+    this.held = on;
+    this.page.held(on);
+    if (on) {
+      if (g.horse?.mounted) g.horse.dismount();
+      g.rpg.panels.close();
+      g.mobs.calm();
+      this.barks.length = 0;
+      this.page.subtitle(null);
+      g.player.vel.x = g.player.vel.z = 0;
+    }
+    input.setEnabled(!on);
+  }
+
+  mark(name: string, out: THREE.Vector3): THREE.Vector3 | null {
+    const g = this.g;
+    const loco = g.train.loco;
+    if (name === 'you') return out.copy(g.player.pos);
+    if (name === 'train') return out.copy(loco.pos);
+    if (name === 'cuff' || name === 'hand') {
+      const sam = this.cast.get('sam');
+      if (name === 'hand' && sam) return sam.human.sockets.handR.getWorldPosition(out);
+      const cab = loco.model.cab!;
+      return g.train.toWorld(loco, _v.set(-0.55, cab[1] + 1.55, cab[2] + 0.5), out);
+    }
+    if (name === 'hatmark') return this.hat ? out.copy(this.hat.position) : null;
+    const a = this.cast.get(name);
+    if (a) return a.root.getWorldPosition(out);
+    const n = this.npcAt(name);
+    return n ? out.copy(n.pos) : null;
+  }
+
+  yaw(def: SceneDef): number {
+    const g = this.g;
+    if (def.id === 'hand' || def.id === 'cord' || def.id === 'count') return g.train.loco.yaw;
+    if (def.id === 'dollar') {
+      const [a, b] = [this.cast.get('jim')?.root.position, g.player.pos];
+      if (a) return Math.atan2(a.x - b.x, a.z - b.z);
+    }
+    return g.player.yaw;
+  }
+
+  say(id: string | null): void {
+    this.page.subtitle(id);
+    // (the voice: a file by this number, when the cast is chosen)
+  }
+
+  seen(id: string): boolean {
+    return !!this.g.state.getFlag(`script:${KEY[id] ?? `scene:${id}`}`);
+  }
+
+  commit(id: string): void {
+    const key = KEY[id] ?? `scene:${id}`;
+    // the RPG layer keeps it as a flag (RECORDED_SCRIPTS) and the quest moves on it; both before the next save
+    bus.emit('script', { key });
+    this.after(id);
+  }
+
+  dead(): boolean {
+    return this.g.state.dead;
+  }
+
+  act(e: string): void {
+    const g = this.g;
+    const pl = g.player;
+    switch (e) {
+      case 'whistle':
+        return this.signal(this.mark('train', new THREE.Vector3())!);
+      case 'whistle_plain':
+        return g.sound.cue('whistle', this.mark('train', _v)!);
+      case 'bess':
+      case 'hit':
+      case 'thrown':
+        return this.opening.act(e);
+      case 'hat': {
+        g.sound.cue('shot_revolver', this.cast.get('jim')?.root.position ?? pl.pos);
+        g.vfx.dust(_v.copy(pl.pos).setY(pl.pos.y + 1.8), 1);
+        pl.anim.play('flinch');
+        this.dropHat(pl.pos.x + 0.5, pl.pos.y + 1.9, pl.pos.z + 0.4, 1.6);
+        return;
+      }
+      case 'amos_shot': {
+        g.sound.cue('shot_revolver', this.cast.get('jim')?.root.position ?? pl.pos);
+        const a = this.npcAt('amos');
+        if (a) this.dropHat(a.pos.x, a.pos.y + 1.2, a.pos.z, 0);
+        return;
+      }
+      case 'hush':
+        return;
+      case 'page':
+        return this.page.ledger(this.name);
+      case 'page_off':
+        return this.page.closeSheet();
+      case 'dark':
+        g.gfx.fx.fade = 0;
+        return this.page.black(0.72, 0.1);
+      case 'light':
+        return this.page.black(0, 0.8);
+      case 'knock':
+        return this.knock(0.7);
+      case 'knock_back':
+        pl.anim.play('interact');
+        return this.knock(1);
+      case 'roll':
+        this.rollFrom = this.clock;
+        return;
+      case 'here':
+        this.page.roll(null);
+        return this.signal();
+    }
+  }
+
+  /** What a scene leaves behind, however it ended. */
+  private after(id: string): void {
+    const g = this.g;
+    for (const n of this.still) n.talking = false;
+    this.still = [];
+    if (id === 'hand') this.later(0.05, () => this.opening.bank());
+    if (id === 'dollar') {
+      this.cast.off('jim');
+      this.jimShown = false;
+      // no walk between: he has stood up, and so have you
+      this.later(0.4, () => {
+        if (g.state.getFlag('script:duel:open:act_duel_dandy_jim')) g.duels.start('act_duel_dandy_jim');
+      });
+    }
+    if (id === 'ledger') this.page.closeSheet();
+    if (id === 'knock') {
+      this.page.black(0, 0.5);
+      const cage = g.rides.lift('consolidated_cage');
+      if (cage) cage.stuck = false;
+    }
+    if (id === 'count') this.home();
+  }
+
+  /** A hat, falling. Grey: a brim and a crown. */
+  private dropHat(x: number, y: number, z: number, up: number): void {
+    const g = this.g;
+    if (!this.hat) {
+      const geo = new THREE.LatheGeometry([[0, 0.13], [0.09, 0.13], [0.1, 0.02], [0.2, 0], [0.2, -0.01], [0, -0.01]].map(([a, b]) => new THREE.Vector2(a, b)), 14);
+      this.hat = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x5a4028, roughness: 0.95, side: THREE.DoubleSide }));
+      g.gfx.scene.add(this.hat);
+    }
+    const hat = this.hat;
+    const floor = g.physics.groundY(x, y + 0.2, z, 12);
+    hat.position.set(x, y, z);
+    let v = up * 2;
+    const fall = () => {
+      v -= 9 * (1 / 30);
+      hat.position.y = Math.max(floor + 0.02, hat.position.y + v / 30);
+      hat.rotation.set(hat.position.y > floor + 0.03 ? hat.rotation.x + 0.12 : 0, hat.rotation.y + 0.06, 0);
+      if (hat.position.y > floor + 0.03) this.later(1 / 30, fall);
+    };
+    fall();
+    this.later(40, () => {
+      hat.removeFromParent();
+      if (this.hat === hat) this.hat = null;
+    });
+  }
+
+  // ------------------------------------------------------------ frames
+
+  /** On the clock, also while the game is paused. */
+  private tick(real: number): void {
+    const d = this.director;
+    this.page.tick(real, { held: d.held, waiting: d.waiting ? d.scene!.tap!.label : null });
+    if (this.g.paused) return;
+    if (d.waiting && this.page.takeTap()) d.tap();
+    else d.hold(this.page.skipping, real);
+  }
+
+  /** Before anybody has looked where the drifter is standing: they may be about to stand somewhere else. */
+  pre(): void {
+    if (this.booted) return;
+    this.booted = true;
+    this.boot();
+  }
+
+  update(dt: number): void {
+    const g = this.g;
+    this.clock += dt;
+    for (let i = this.queue.length - 1; i >= 0; i--) if (this.queue[i]!.at <= this.clock) this.queue.splice(i, 1)[0]!.fn();
+    this.cast.update(dt);
+    this.opening.update(dt);
+    if (!this.opening.on) {
+      this.chase.update(dt);
+      this.triggers(dt);
+    }
+    if (this.held) {
+      g.player.iframes = Math.max(g.player.iframes, 0.3);
+      if (g.mobs.inCombat) g.mobs.calm();
+    }
+    this.director.update(dt, g.gfx.camera.aspect);
+    // (the roll keeps the scene's own time, so a skip takes it along)
+    if (this.rollFrom >= 0) {
+      const on = this.director.scene?.id === 'count' && !this.director.tapped;
+      this.page.roll(on ? this.director.t : null, this.name);
+      if (!on) this.rollFrom = -1;
+    }
+    // barks have the subtitle when no scene does
+    if (!this.director.scene || this.director.scene.free) {
+      const b = this.barks[0];
+      if (!this.director.line) this.page.subtitle(b?.id ?? null);
+      if (b && (b.left -= dt) <= 0) this.barks.shift();
+    }
+    const cab = g.train.loco;
+    g.train.toWorld(cab, _v.set(...cab.model.cab!), _d);
+    this.anchor.x = _d.x;
+    this.anchor.y = _d.y;
+    this.anchor.z = _d.z;
+  }
+
+  /** The first frame of play: the opening, or a page for somebody who was here before it. */
+  private boot(): void {
+    const g = this.g;
+    const seen = !!g.state.getFlag('script:opening:hand');
+    const mode = seen ? null : openingFor(this.address, this.step('mq01'));
+    if (mode) this.opening.start(mode);
+    else if (!seen && this.step('mq01') === 0) bus.emit('script', { key: 'opening:hand' });
+    else if (g.state.getFlag(RECAP_FLAG)) this.wantRecap = true;
+  }
+  private wantRecap = false;
+
+  /** Is it quiet enough for a scene: on their feet, nobody shooting? */
+  private calm(dt: number): boolean {
+    const g = this.g;
+    const pl = g.player;
+    const ok = !this.director.scene && !g.state.dead && !g.rpg.panels.isOpen && !this.page.sheetUp && g.mobs.inCombat === 0 && pl.mode === 'move' && pl.grounded && !g.duels.active;
+    this.quiet = ok ? this.quiet + dt : 0;
+    return this.quiet > 0.35;
+  }
+
+  private near(id: string, r: number): boolean {
+    const n = this.npcAt(id);
+    const p = this.g.player.pos;
+    return !!n && Math.hypot(n.pos.x - p.x, n.pos.z - p.z) < r && Math.abs(n.pos.y - p.y) < 3;
+  }
+
+  private triggers(dt: number): void {
+    const g = this.g;
+    this.jim();
+    // the cage, halfway down, before anything asks for a quiet moment
+    const cage = g.rides.lift('consolidated_cage');
+    if (cage && !this.seen('knock') && this.step('mq10') === 1 && cage.riding && cage.v < -2 && !this.director.scene) {
+      const stops = cage.def.stops;
+      if (cage.y < (stops[0]! + stops.at(-1)!) / 2) {
+        cage.stuck = true;
+        if (!this.play('knock')) cage.stuck = false;
+      }
+    }
+    const loco = g.train.riding;
+    if (loco && this.step('mq08') === 2 && g.train.vehicles.indexOf(loco) <= 1) bus.emit('script', { key: 'train:engine' });
+
+    if (!this.calm(dt)) return;
+    if (this.wantRecap) {
+      this.wantRecap = false;
+      return void this.recapPage();
+    }
+    if (this.wantName) {
+      this.wantName = false;
+      return void this.namePage();
+    }
+    // a scene whose outcome is in the save, and whose quest has not heard (a reload between the two)
+    for (const q of Object.keys(g.state.save.quests)) {
+      const id = this.due(q);
+      if (!id) continue;
+      if (this.seen(id)) return bus.emit('script', { key: `scene:${id}` });
+      if (id === 'rim' && this.near('amos', 7)) {
+        this.face('amos');
+        // the train comes over the river as you look
+        if (!g.train.riding) g.train.jump(g.train.haltS - 95);
+        this.play('rim');
+      } else if (id === 'dollar' && this.near('amos', 5)) {
+        this.face('amos');
+        this.play('dollar');
+      } else if (id === 'ledger' && this.quiet > 1.2) this.play('ledger');
+      else if (id === 'knock') this.play('knock');
+      else if (id === 'count') this.count(dt);
+      return;
+    }
+  }
+
+  private face(npc: string): void {
+    const n = this.npcAt(npc);
+    const p = this.g.player;
+    if (n) p.yaw = Math.atan2(n.pos.x - p.pos.x, n.pos.z - p.pos.z);
+  }
+
+  /** Dandy Jim is on the porch when he is wanted: the hat (1), the cards (4). */
+  private jim(): void {
+    const g = this.g;
+    const want = (this.step('mq01') === 5 && !this.seen('hat')) || this.step('mq04') === 0 || this.step('mq04') === 1;
+    if (want && !this.jimShown) {
+      const a = this.porch();
+      if (!a) return;
+      this.jimShown = true;
+      this.cast.bring('jim', lookFor('dandy_jim'), 77, g.gfx.scene).at(a.x, a.y, a.z, a.yaw).anim.play('lean', { exclusive: false });
+    }
+    if (this.jimShown && this.step('mq01') === 5 && !this.seen('hat') && !this.director.scene && g.player.grounded) this.play('hat');
+    if (!want && this.jimShown && !this.director.scene) {
+      this.jimShown = false;
+      this.cast.off('jim');
+    }
+  }
+
+  /** Where Jim deals: on the porch, by Amos's chair. */
+  private porch(): { x: number; y: number; z: number; yaw: number } | null {
+    const s = SCRIPT_SPOTS.amos_porch!;
+    const at = poi(s.poi)!;
+    const x = at.x + s.dx - 0.2;
+    const z = at.z + s.dz + 1.7;
+    const y = this.g.physics.groundY(x, this.g.terrain.heightAt(x, z) + 2.6, z, 6);
+    return y > -Infinity ? { x, y, z, yaw: Math.PI * 0.75 } : null;
+  }
+
+  // ------------------------------------------------------------ the end
+
+  /** She is dead. Black, and the train is standing at the Halt, where it has never stood. */
+  private count(dt: number): void {
+    const g = this.g;
+    this.ending += dt;
+    if (this.ending < 3) return;
+    this.ending = -1e9;
+    const tr = g.train;
+    this.page.black(1, 0.8);
+    this.later(1.0, () => {
+      tr.hold(0);
+      tr.speed = 0;
+      const coach = tr.vehicles[4]!;
+      tr.jump(tr.haltS + coach.off);
+      const roof = coach.model.decks[0]!;
+      tr.toWorld(coach, _v.set(0, roof.y + 0.06, 0), _d);
+      g.player.placeUnchecked(_d.x, _d.y, _d.z);
+      g.player.mode = 'move';
+      g.player.yaw = coach.yaw + Math.PI / 2;
+      tr.riding = coach;
+      this.page.black(0, 1.6);
+      if (!this.play('count')) this.commit('count');
+    });
+  }
+
+  /** "Here." is said: down onto the platform, beside Ada, and the train goes round again. */
+  private home(): void {
+    const g = this.g;
+    this.page.roll(null);
+    this.page.black(1, 0);
+    g.train.riding = null;
+    this.beside('larkin');
+    this.later(0.5, () => this.page.black(0, 1.2));
+    this.later(14, () => g.train.hold(null));
+  }
+
+  // ------------------------------------------------------------ pages
+
+  private async namePage(): Promise<void> {
+    const g = this.g;
+    g.paused = true;
+    document.exitPointerLock?.();
+    const n = await this.page.book(this.name);
+    g.state.setFlag('name', n);
+    g.paused = false;
+    bus.emit('toast', { text: `Amos writes: ${n}`, kind: 'quest' });
+  }
+
+  private async recapPage(): Promise<void> {
+    const g = this.g;
+    g.paused = true;
+    document.exitPointerLock?.();
+    await this.page.recap(recap((q) => g.state.save.quests[q]?.state === 'done'));
+    delete g.state.save.flags[RECAP_FLAG];
+    if (g.state.getFlag('name') === undefined) return this.namePage();
+    g.paused = false;
+  }
+}

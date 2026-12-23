@@ -52,6 +52,8 @@
 //
 // WALK=1 npx vitest run src/game/data/walkthrough.test.ts --reporter=verbose
 // prints the run.
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { afterEach, describe, expect, it } from 'vitest';
 import { bus, type V3 } from '../../core/events';
 import { loadHeightField } from '../../world/heightfield.node';
@@ -67,6 +69,8 @@ import {
   boardConversation,
   buildConversation,
   EXTRA_ANCHORS,
+  findable,
+  GONE,
   inDiscoverRange,
   isRecordedScript,
   npcFlag,
@@ -86,12 +90,12 @@ import { BESS, BESS_DOWN, bessShielded, CAPTURED, CAR, CREW, crewDone, QUEST as 
 import { ACTIVITIES } from './activities';
 import { COLLECT_SETS, COLLECTIBLES } from './collectibles';
 import { DUNGEON_SPAWNS, MISSION_SPAWNS } from './dungeon-spawns';
-import { ENEMIES, getEnemy } from './enemies';
+import { BOSS_LEVELS, ENEMIES, getEnemy } from './enemies';
 import { HAPPENINGS } from './happenings';
 import { getItem } from './items';
 import { LOOT } from './loot';
 import { getNpc } from './npcs';
-import { QUESTS } from './quests';
+import { QUESTS, questScripts } from './quests';
 import { SPAWNS } from './spawns';
 
 // ------------------------------------------------------------------ the catalogue, read once
@@ -99,7 +103,7 @@ import { SPAWNS } from './spawns';
 const BY_ID = new Map(QUESTS.map((q) => [q.id, q]));
 const MAINS = QUESTS.filter((q) => q.kind === 'main');
 /** Bounties a main quest takes on for you (`accept:` in its onAccept). */
-const RIDERS = new Map(MAINS.map((m) => [m.id, (m.onAccept ?? []).filter((k) => k.startsWith('accept:')).map((k) => k.slice('accept:'.length))]));
+const RIDERS = new Map(MAINS.map((m) => [m.id, questScripts(m).filter((k) => k.startsWith('accept:')).map((k) => k.slice('accept:'.length))]));
 const RIDING = new Set([...RIDERS.values()].flat());
 
 const list = (e: string | string[]) => (Array.isArray(e) ? e : [e]);
@@ -244,6 +248,7 @@ class Walk {
     this.log.update(0, pos);
     for (const p of POIS) {
       if (this.discovered.has(p.id)) continue;
+      if (!findable(p.id, (q) => this.log.stateOf(q))) continue;
       if (!inDiscoverRange(pos.x, pos.y, pos.z, p.x, p.y ?? groundY(p.x, p.z), p.z)) continue;
       this.discovered.add(p.id);
       if (!this.st.save.discovered.includes(p.id)) this.st.save.discovered.push(p.id);
@@ -264,7 +269,7 @@ class Walk {
     const def = getNpc(id);
     if (!def) stuck(`no NPC ${id}`);
     const place = npcPlace(def, this.st.getFlag(npcFlag(id)), (q) => this.log.stateOf(q));
-    if (place === 'wen_cage') return null;
+    if (place === 'wen_cage' || place === GONE) return null;
     const spot = SCRIPT_SPOTS[place];
     return poiPos(spot ? spot.poi : place);
   }
@@ -572,7 +577,7 @@ class Walk {
         return this.duel(src.duel);
       case 'queen':
         this.goTo(poiPos('brasscap_halt'));
-        return this.die(getEnemy(QUEEN)!, 20, poiPos('brasscap_halt'));
+        return this.die(getEnemy(QUEEN)!, BOSS_LEVELS[QUEEN]!, poiPos('brasscap_halt'));
       case 'crew': {
         const d = getEnemy(src.def)!;
         const pos = poiPos('widow');
@@ -734,6 +739,17 @@ class Walk {
           bus.emit('script', { key });
           return;
         }
+        if (key === 'foreman:caught') {
+          // story/chase.ts: he is ridden down, so there is a horse
+          if (!this.st.getFlag('has_horse')) stuck(`${def.id}: the chase wants a horse, and none is granted yet`);
+          bus.emit('script', { key });
+          return;
+        }
+        if (key === 'train:engine' || key === 'opening:hand' || key.startsWith('scene:')) {
+          // story/director.ts, story/opening.ts: played, watched or skipped, the outcome is this one event
+          bus.emit('script', { key });
+          return;
+        }
         if (key === 'queen:driven_off') {
           if (this.queenStage() !== 1) stuck(`${def.id}: the Queen is not up to be driven off`);
           // brains.ts through mobs.script()
@@ -749,7 +765,7 @@ class Walk {
   private ride(def: QuestDef, key: string): void {
     if (key === 'long_drop') {
       // rides.ts: the cage goes down from the rim only with the winding house unlocked
-      if (!this.st.getFlag('lift_long_drop')) stuck(`${def.id}: the Long Drop is locked (lift_long_drop)`);
+      if (def.id !== 'mq01' && !this.st.getFlag('lift_long_drop')) stuck(`${def.id}: the Long Drop is locked (lift_long_drop)`);
       bus.emit('ride:ended', { kind: 'lift', id: key });
       return;
     }
@@ -823,7 +839,7 @@ function load(text: string): SaveData {
 function endState(w: Walk): void {
   expect(w.log.stateOf('mq13'), 'mq13').toBe('done');
   expect(w.st.getFlag('queen_dead'), 'queen_dead').toBeTruthy();
-  expect(w.st.getFlag('script:ending:roll'), 'script:ending:roll').toBe(1);
+  expect(w.st.getFlag('script:scene:count'), 'script:scene:count').toBe(1);
   expect(MAINS.filter((m) => w.log.stateOf(m.id) !== 'done').map((m) => `${m.id} ${w.log.stateOf(m.id)}`), 'main quests not done').toEqual([]);
 }
 
@@ -871,7 +887,8 @@ describe('walkthrough: a new save to the end of the main quest', () => {
       ]);
     }
     endState(w);
-    expect(w.st.level, 'level at the end').toBe(MAX_LEVEL);
+    // the story ends near its own level: the last climb belongs to the hunts
+    expect(w.st.level, 'level at the end').toBeGreaterThanOrEqual(18);
     w.dispose();
   });
 
@@ -948,4 +965,32 @@ describe('walkthrough: every side quest, activity and bounty', () => {
     expect(left, 'never finished').toEqual([]);
     w.dispose();
   });
+});
+
+// Every save the V2 build wrote (v2-saves.test.ts has what is in them): loaded
+// by this one and played on to the end, with nothing handed in twice.
+describe('walkthrough: from a save of the V2 game', () => {
+  const old: { run: string; after: string; text: string }[] = JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/v2-saves.json.gz', import.meta.url))).toString());
+
+  it('every one of them still finishes the story, and no quest already handed in is handed in again', () => {
+    const bad: string[] = [];
+    for (const [i, s] of old.entries()) {
+      const save = load(s.text);
+      const paid = new Set(Object.entries(save.quests).filter(([, e]) => e.state === 'done').map(([id]) => id));
+      const w = new Walk(save, { seed: 9000 + i, allSides: s.run !== 'story' });
+      try {
+        w.story();
+        endState(w);
+        const twice = w.order.filter((id, n) => paid.has(id) || w.order.indexOf(id) !== n);
+        if (twice.length) bad.push(`${s.run} ${s.after}: paid twice ${twice.join(', ')}`);
+        const left = s.run === 'story' ? [] : QUESTS.filter((q) => w.log.stateOf(q.id) !== 'done').map((q) => q.id);
+        if (left.length) bad.push(`${s.run} ${s.after}: never finished ${left.join(', ')}`);
+      } catch (e) {
+        bad.push(`${s.run} ${s.after}: ${(e as Error).message.split('\n')[0]}`);
+      } finally {
+        w.dispose();
+      }
+    }
+    expect(bad).toEqual([]);
+  }, 60000);
 });

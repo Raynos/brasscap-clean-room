@@ -1,0 +1,501 @@
+/* The phone screen (docs/v3/art/screens/hud-1.jpg, and hud-2, hud-3 behind ?hud=): what is under the
+   thumbs, and a place of its own for everything the game says. Only on a phone (#ui.ph); loaded with
+   hud.ts, and `#ui.ph:not(.desktop)` weighs more than hud.css, rpg.css and extras.css, so it wins.
+
+   Where a button stands is data (thumbs-logic.ts); how it looks is here.
+
+   From the top, tall screen (every row its own; tools/ground/screen.mjs checks that none meet):
+     12  health, and the rounds at the right           (left | right)
+     38  the job, one line, or its card in a fight     (left; the map has the right, 12..112)
+    118  a boss's bar
+    152  the foe under the blade or gun
+    192  what is said: a card, a line or a lesson, one at a time
+    290  a timed thing's card */
+#ui.desktop .b-draw,
+#ui.desktop .b-wheel,
+#ui.desktop .wheel-catch,
+#ui.desktop .wheel-word,
+#ui.ph:not(.desktop) .b-jump,
+#ui.ph:not(.desktop) .off-glass,
+#ui.ph:not(.desktop) .menu,
+#ui.ph:not(.desktop) > .xp {
+  display: none;
+}
+#ui.ph:not(.desktop) {
+  /* (the painted places are measured from the foot of the glass, over the home bar) */
+  --sb2: 0px;
+  --row-say: 192px;
+}
+
+/* ------------------------------------------------------------ the discs */
+#ui.ph:not(.desktop) .btn,
+#ui.ph:not(.desktop) .prompt .k {
+  border: 2.5px solid transparent;
+  color: #f7ecd2;
+  background:
+    radial-gradient(circle at 50% 26%, rgba(120, 78, 52, 0.55), rgba(120, 78, 52, 0) 58%) padding-box,
+    radial-gradient(circle at 50% 50%, #38211a 0%, #2a1712 62%, #180c09 100%) padding-box,
+    conic-gradient(from 200deg, #6d4a1c, #e6bd66 14%, #a87a34 27%, #f3d58c 42%, #8a6128 58%, #d9ab52 74%, #6d4a1c 88%, #b98b3f) border-box;
+  box-shadow: 0 3px 9px rgba(0, 0, 0, 0.5), inset 0 0 0 1.5px rgba(0, 0, 0, 0.55), inset 0 -3px 7px rgba(0, 0, 0, 0.4);
+}
+#ui.ph:not(.desktop) .btn .ic,
+#ui.ph:not(.desktop) .prompt .k .ic {
+  width: 58%;
+  height: 58%;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.8));
+}
+#ui.ph:not(.desktop) .btn[data-down],
+#ui.ph:not(.desktop) .btn.wi.at,
+#ui.ph:not(.desktop) .prompt[data-down] .k {
+  transform: scale(0.93);
+  color: #2a160d;
+  background:
+    radial-gradient(circle at 50% 30%, #fbe9b8, #d9a94c 70%) padding-box,
+    linear-gradient(#fff3cf, #a87a34) border-box;
+}
+/* a thumb is wider than a disc: the press reaches a little past the rim, never to its neighbour */
+#ui.ph:not(.desktop) .btn::before,
+#ui.ph:not(.desktop) .prompt .k::before {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: inherit;
+}
+#ui.ph:not(.desktop) .btn .n {
+  right: -6px;
+  bottom: -5px;
+}
+/* a tonic to drink has its count; a skill away has its seconds; both stay readable on the leather */
+#ui.ph:not(.desktop) .btn.hide {
+  display: none;
+}
+
+/* dark squares (?hud=2) and plates (?hud=3) */
+#ui.ph:not(.desktop).lk-square .btn,
+#ui.ph:not(.desktop).lk-square .prompt .k,
+#ui.ph:not(.desktop).lk-square .btn .cd {
+  border-radius: 13px;
+}
+#ui.ph:not(.desktop).lk-square .btn,
+#ui.ph:not(.desktop).lk-square .prompt .k {
+  background:
+    linear-gradient(180deg, rgba(58, 52, 58, 0.94), rgba(24, 20, 24, 0.94)) padding-box,
+    linear-gradient(180deg, rgba(246, 232, 203, 0.55), rgba(246, 232, 203, 0.18)) border-box;
+}
+#ui.ph:not(.desktop).lk-square .btn.b-attack {
+  background:
+    linear-gradient(180deg, #2f9c96, #14605f) padding-box,
+    linear-gradient(180deg, #a6e6dc, #1d6f6c) border-box;
+}
+#ui.ph:not(.desktop).lk-plate .btn,
+#ui.ph:not(.desktop).lk-plate .prompt .k,
+#ui.ph:not(.desktop).lk-plate .btn .cd {
+  border-radius: 9px;
+}
+#ui.ph:not(.desktop).lk-plate .btn .ic,
+#ui.ph:not(.desktop).lk-plate .prompt .k .ic {
+  width: 32px;
+  height: 32px;
+}
+#ui.ph:not(.desktop).lk-plate .btn.b-attack,
+#ui.ph:not(.desktop).lk-plate .btn.b-aim,
+#ui.ph:not(.desktop).lk-plate .btn.b-draw {
+  gap: 10px;
+  font-family: var(--f-title);
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+#ui.ph:not(.desktop).lk-plate .btn.b-attack::after { content: 'STRIKE'; }
+#ui.ph:not(.desktop).lk-plate .btn.b-fire::after { content: 'FIRE'; }
+#ui.ph:not(.desktop).lk-plate .btn.b-aim::after { content: 'AIM'; }
+#ui.ph:not(.desktop).lk-plate .btn.b-draw::after { content: 'DRAW'; }
+#ui.ph:not(.desktop).lk-plate .btn.b-attack {
+  background:
+    linear-gradient(180deg, #d6492f, #8c1f15) padding-box,
+    linear-gradient(180deg, #ffb59a, #6d150e) border-box;
+}
+#ui.ph:not(.desktop).lk-plate .btn.b-aim,
+#ui.ph:not(.desktop).lk-plate .btn.b-draw {
+  color: #2a160d;
+  text-shadow: none;
+  background:
+    linear-gradient(180deg, #f8edd2, #cdb98f) padding-box,
+    linear-gradient(180deg, #fffaf0, #8a7448) border-box;
+}
+
+/* ------------------------------------------------------------ a prompt: a disc in the second skill's
+   place, and its words over the cluster (part of the same button: either can be pressed) */
+#ui.ph:not(.desktop) .prompt {
+  position: absolute;
+  inset: 0;
+  left: 0;
+  max-width: none;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  transform: none;
+  display: block;
+  pointer-events: none;
+}
+#ui.ph:not(.desktop) .prompt .k,
+#ui.ph:not(.desktop) .prompt .tx {
+  position: absolute;
+  pointer-events: none;
+}
+#ui.ph:not(.desktop) .prompt.on .k,
+#ui.ph:not(.desktop) .prompt.on .tx {
+  pointer-events: auto;
+}
+#ui.ph:not(.desktop) .prompt .k {
+  border-radius: 50%;
+  display: flex;
+}
+#ui.ph:not(.desktop).lk-square .prompt .k { border-radius: 13px; }
+#ui.ph:not(.desktop).lk-plate .prompt .k { border-radius: 9px; }
+#ui.ph:not(.desktop) .prompt.on .k {
+  animation: prompt-in 0.22s ease-out;
+}
+@keyframes prompt-in {
+  from { transform: scale(0.7); }
+  to { transform: none; }
+}
+#ui.ph:not(.desktop) .prompt .tx {
+  padding: 7px 13px 8px;
+  border-radius: 17px;
+  border: 1px solid rgba(214, 169, 78, 0.75);
+  background: rgba(27, 15, 11, 0.82);
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: normal;
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* ------------------------------------------------------------ the wheel */
+#ui.ph:not(.desktop) .btn.wi {
+  display: none;
+  z-index: 3;
+}
+#ui.ph:not(.desktop).wheel-on .btn.wi {
+  display: flex;
+  animation: wheel-in 0.14s ease-out;
+}
+#ui.ph:not(.desktop).wheel-on .btn.wi.wx {
+  display: none;
+}
+#ui.ph:not(.desktop) .btn.wi.dim {
+  opacity: 0.38;
+  pointer-events: none;
+}
+#ui.ph:not(.desktop) .wheel-catch {
+  position: absolute;
+  inset: 0;
+  display: none;
+  background: radial-gradient(circle at 30% 72%, rgba(18, 9, 7, 0.62), rgba(18, 9, 7, 0.2) 60%);
+  pointer-events: auto;
+  touch-action: none;
+}
+#ui.ph:not(.desktop).wheel-on .wheel-catch {
+  display: block;
+}
+/* (with the wheel open the other buttons step back) */
+#ui.ph:not(.desktop).wheel-on .btn:not(.wi):not(.b-wheel),
+#ui.ph:not(.desktop).wheel-on .prompt {
+  opacity: 0.16;
+  pointer-events: none;
+}
+#ui.ph:not(.desktop).wheel-on .prompt * {
+  pointer-events: none;
+}
+#ui.ph:not(.desktop) .wheel-word {
+  position: absolute;
+  display: none;
+  text-align: center;
+  font-family: var(--f-title);
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  color: var(--brass-hi);
+}
+#ui.ph:not(.desktop).wheel-on .wheel-word {
+  display: block;
+}
+@keyframes wheel-in {
+  from { transform: scale(0.5); opacity: 0; }
+}
+
+/* ------------------------------------------------------------ the stick: seen at rest until it has been
+   used once, then only under the thumb */
+#ui.ph:not(.desktop) .stick-ring {
+  left: calc(34px + var(--sl));
+  bottom: calc(224px + var(--sb2));
+}
+#ui.ph:not(.desktop).landscape .stick-ring {
+  left: calc(150px + var(--sl));
+  bottom: calc(120px + var(--sb2));
+}
+#ui.ph:not(.desktop).moved .stick-ring:not([data-active]) {
+  opacity: 0;
+}
+
+/* ------------------------------------------------------------ health, rounds, the job */
+#ui.ph:not(.desktop) > .plate {
+  left: calc(12px + var(--sl));
+  top: calc(12px + var(--st));
+  gap: 7px;
+  pointer-events: auto;
+}
+#ui.ph:not(.desktop) > .plate .lvl,
+#ui.ph:not(.desktop) > .plate .pips,
+#ui.ph:not(.desktop).calm > .plate {
+  display: none;
+}
+/* the painted heart */
+#ui.ph:not(.desktop) > .plate::before {
+  content: '';
+  width: 19px;
+  height: 18px;
+  background: #f7ecd2;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.8));
+  clip-path: path('M9.500 17.500C4 13.200 0.800 10 0.800 6 0.800 3.100 3 1 5.600 1c1.600 0 3 .8 3.900 2.100C10.400 1.800 11.800 1 13.400 1 16 1 18.200 3.100 18.200 6c0 4-3.200 7.200-8.700 11.500Z');
+}
+#ui.ph:not(.desktop) > .plate .bars {
+  width: 172px;
+}
+#ui.ph:not(.desktop) > .plate .bar-hp {
+  height: 11px;
+  transform: none;
+  border-color: rgba(233, 205, 140, 0.85);
+}
+#ui.ph:not(.desktop) > .plate .bar-hp span {
+  display: none;
+}
+#ui.ph:not(.desktop) .ammo {
+  bottom: auto;
+  right: calc(16px + var(--sr));
+  top: calc(8px + var(--st));
+  font-family: Georgia, 'Hoefler Text', serif;
+  font-size: 21px;
+  line-height: 24px;
+}
+#ui.ph:not(.desktop).fp .ammo {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+}
+#ui.ph:not(.desktop) .ammo::before {
+  content: '';
+  width: 21px;
+  height: 9px;
+  margin-right: 6px;
+  border-radius: 2px 6px 6px 2px;
+  background: linear-gradient(90deg, #7d5a24 0 12%, #e9c36c 12% 62%, #b8743c 62%);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.7), inset 0 -3px 3px rgba(80, 40, 10, 0.45);
+  transform: rotate(-20deg);
+}
+#ui.ph:not(.desktop) .ammo small {
+  font-size: 21px;
+  color: inherit;
+  margin: 0;
+}
+#ui.ph:not(.desktop) .mini {
+  width: 84px;
+  height: 84px;
+  right: calc(12px + var(--sr));
+  top: calc(12px + var(--st));
+}
+#ui.ph:not(.desktop) .region {
+  right: calc(12px + var(--sr));
+  top: calc(100px + var(--st));
+  min-width: 84px;
+  font-size: 9px;
+}
+/* (words waiting in the talk log: the dot that was on its button) */
+#ui.ph:not(.desktop).mail .region::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: var(--gold);
+}
+/* with the guns out the rounds have the corner, as painted; the map comes back with the blade */
+#ui.ph:not(.desktop).fp .mini,
+#ui.ph:not(.desktop).fp .region {
+  display: none;
+}
+#ui.ph:not(.desktop) .tracker.rpg {
+  left: calc(12px + var(--sl));
+  right: auto;
+  top: calc(38px + var(--st));
+  width: calc(100vw - 124px - var(--sl) - var(--sr));
+  max-height: 74px;
+  overflow: hidden;
+  align-items: flex-start;
+  text-align: left;
+  gap: 4px;
+}
+#ui.ph:not(.desktop).calm .tracker.rpg {
+  top: calc(13px + var(--st));
+}
+#ui.ph:not(.desktop) .tracker.rpg .q,
+#ui.ph:not(.desktop) .tracker.rpg .q.main {
+  position: relative;
+  border: 0;
+  padding: 0 0 0 26px;
+  background: none;
+}
+#ui.ph:not(.desktop) .tracker.rpg .q::before {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 5px;
+  width: 9px;
+  height: 9px;
+  transform: rotate(45deg);
+  background: linear-gradient(135deg, #ffd873, #d6982c);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+}
+#ui.ph:not(.desktop) .tracker.rpg .q h4 {
+  font-size: 12px;
+}
+#ui.ph:not(.desktop) .tracker.rpg .q p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.25;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.9), 0 0 5px rgba(0, 0, 0, 0.75);
+}
+/* (the card a message is no longer crosses it: nothing has to step aside) */
+#ui.ph:not(.desktop).bn .tracker {
+  opacity: 1;
+}
+
+/* ------------------------------------------------------------ a boss, a foe, and what is said */
+#ui.ph:not(.desktop) .bossbar {
+  left: calc(12px + var(--sl));
+  top: calc(118px + var(--st));
+  width: calc(100vw - 24px - var(--sl) - var(--sr));
+}
+#ui.ph:not(.desktop) .target,
+#ui.ph:not(.desktop):has(.bossbar.on) .target {
+  top: calc(152px + var(--st));
+}
+#ui.ph:not(.desktop) .banner {
+  top: calc(var(--row-say) + var(--st));
+  padding: 0 calc(14px + var(--sr)) 0 calc(14px + var(--sl));
+  --fit: max(21px, calc((100vw - 90px - var(--sl) - var(--sr)) / (var(--n, 12) * 0.74)));
+}
+#ui.ph:not(.desktop) .feed {
+  top: calc(var(--row-say) + var(--st));
+  bottom: auto;
+  left: calc(14px + var(--sl));
+  width: calc(100vw - 28px - var(--sl) - var(--sr));
+  align-items: center;
+}
+#ui.ph:not(.desktop) .feed .t {
+  align-self: center;
+  max-width: 100%;
+  font-size: 14px;
+  padding: 5px 12px;
+  text-align: center;
+  background: rgba(27, 15, 11, 0.72);
+  border-radius: 4px;
+}
+#ui.ph:not(.desktop) .coach,
+#ui.ph:not(.desktop):has(.bossbar.on) .coach {
+  top: calc(var(--row-say) + var(--st));
+  bottom: auto;
+  left: 50%;
+  width: max-content;
+  max-width: min(330px, calc(100vw - 40px));
+  font-size: 14.5px;
+  text-align: center;
+  text-wrap: balance;
+  border-left: 1px solid var(--brass-lo);
+  background: rgba(27, 15, 11, 0.78);
+  transform: translate(-50%, -6px);
+}
+#ui.ph:not(.desktop) .coach.on {
+  transform: translate(-50%, 0);
+}
+#ui.ph:not(.desktop) .xcard {
+  left: 50%;
+  right: auto;
+  top: calc(290px + var(--st));
+  width: auto;
+  min-width: 130px;
+  transform: translateX(-50%);
+}
+
+/* ------------------------------------------------------------ a wide screen: the map keeps the left
+   corner with health and the job beside it, the rounds the right one, and what is said has the middle */
+#ui.ph:not(.desktop).landscape {
+  --row-say: 84px;
+}
+#ui.ph:not(.desktop).landscape > .plate {
+  left: calc(110px + var(--sl));
+}
+#ui.ph:not(.desktop).landscape .mini {
+  left: calc(12px + var(--sl));
+  right: auto;
+}
+#ui.ph:not(.desktop).landscape .region {
+  left: calc(12px + var(--sl));
+  right: auto;
+}
+#ui.ph:not(.desktop).landscape .tracker.rpg {
+  left: calc(110px + var(--sl));
+  width: 200px;
+  max-height: 74px;
+}
+#ui.ph:not(.desktop).landscape.fp > .plate,
+#ui.ph:not(.desktop).landscape.fp .tracker.rpg {
+  left: calc(14px + var(--sl));
+}
+#ui.ph:not(.desktop).landscape .tracker.rpg .q p {
+  font-size: 13px;
+}
+/* one column, between the job and the rounds: a boss, the foe, what is said */
+#ui.ph:not(.desktop).landscape .bossbar,
+#ui.ph:not(.desktop).landscape .target,
+#ui.ph:not(.desktop).landscape:has(.bossbar.on) .target {
+  left: calc(318px + var(--sl));
+  width: calc(min(300px, 100vw - 500px - var(--sl) - var(--sr)));
+  transform: none;
+}
+#ui.ph:not(.desktop).landscape .bossbar {
+  top: calc(10px + var(--st));
+}
+#ui.ph:not(.desktop).landscape .target,
+#ui.ph:not(.desktop).landscape:has(.bossbar.on) .target {
+  top: calc(48px + var(--st));
+}
+#ui.ph:not(.desktop).landscape .banner,
+#ui.ph:not(.desktop).landscape .feed {
+  left: calc(318px + var(--sl));
+  right: auto;
+  width: calc(min(300px, 100vw - 500px - var(--sl) - var(--sr)));
+  padding: 0;
+}
+#ui.ph:not(.desktop).landscape .banner {
+  --fit: calc(230px / (var(--n, 12) * 0.74));
+  --max: 25px;
+}
+#ui.ph:not(.desktop).landscape .banner h2 {
+  font-size: clamp(17px, var(--fit), var(--max));
+}
+#ui.ph:not(.desktop).landscape .coach,
+#ui.ph:not(.desktop).landscape:has(.bossbar.on) .coach {
+  left: calc(468px + var(--sl));
+  max-width: 300px;
+}
+#ui.ph:not(.desktop).landscape .xcard {
+  left: auto;
+  right: calc(16px + var(--sr));
+  top: calc(44px + var(--st));
+  transform: none;
+}

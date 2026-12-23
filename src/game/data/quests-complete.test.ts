@@ -25,8 +25,9 @@ import { ACTIVITIES } from './activities';
 import { DUNGEON_SPAWNS } from './dungeon-spawns';
 import { getEnemy } from './enemies';
 import { HAPPENINGS } from './happenings';
-import { QUESTS } from './quests';
+import { QUESTS, questScripts } from './quests';
 import { SPAWNS } from './spawns';
+import { SCENES } from '../../story/scenes';
 
 // ------------------------------------------------------------------ the known gaps
 
@@ -97,7 +98,7 @@ const SOURCES_OF_ENEMIES: Source[] = [
 
 const list = (e: string | string[]) => (Array.isArray(e) ? e : [e]);
 const named = (id: string) => !!(getEnemy(id)?.boss || getEnemy(id)?.elite);
-const scriptKeys = (q: QuestDef) => [...(q.onAccept ?? []), ...(q.onComplete ?? [])];
+const scriptKeys = questScripts;
 
 // ------------------------------------------------------------------ flags: who writes them
 
@@ -186,6 +187,11 @@ function problems(): Map<string, string> {
           } else if (o.event === 'duel:finished') ok = DUELS.some((d) => d.id === key);
           else if (o.event === 'happening:ended') ok = HAPPENINGS.some((h) => h.id === key);
           else if (o.event === 'ride:ended') ok = LIFTS.some((l) => l.id === key) || ems.some((f) => hasLiteral(f.text, key));
+          // a scene: written (story/scenes.ts) and played by name (story/story.ts commits `scene:<id>` when it is over)
+          else if (key.startsWith('scene:')) {
+            const id = key.slice(6);
+            ok = SCENES.some((x) => x.id === id) && SOURCES.some((f) => f.path.startsWith('story/') && new RegExp(`this\\.play\\('${esc(id)}'\\)`).test(f.text));
+          }
           // a boss brain sends its scripts through the mob: m.script('key') (mobs/mobs.ts emits it)
           else ok = ems.some((f) => hasLiteral(f.text, key)) || (o.event === 'script' && SOURCES.some((f) => new RegExp(`\\.script\\(\\s*'${esc(key)}'`).test(f.text)));
           if (!ok) add(`${o.event} ${key}`, `nothing emits ${o.event} with ${key}`);
@@ -239,7 +245,7 @@ describe('quests can be completed', () => {
       expect(killer.map((q) => q.id), `${s.def} is killed by one main or side quest`).toHaveLength(1);
       expect(killer[0]!.onComplete ?? [], `${killer[0]!.id} sets ${key} when done`).toContain(key);
       // a bounty on it is taken with that quest, so the one kill pays both
-      for (const b of kills.filter((q) => q.kind === 'bounty')) expect(killer[0]!.onAccept ?? [], `${b.id} comes with ${killer[0]!.id}`).toContain(`accept:${b.id}`);
+      for (const b of kills.filter((q) => q.kind === 'bounty')) expect(scriptKeys(killer[0]!), `${b.id} comes with ${killer[0]!.id}`).toContain(`accept:${b.id}`);
       // and it is out there while that quest can be taken: no ifFlag, or one set by a quest the killer requires
       if (s.ifFlag) {
         const opener = s.ifFlag.slice('script:'.length);
@@ -266,7 +272,7 @@ describe('quests can be completed', () => {
   it('opens every duel from a quest, and reads it back with the script: prefix', () => {
     const duels = SOURCES.find((f) => f.path.endsWith('game/duels.ts'))!.text;
     expect(duels).toContain('getFlag(`script:duel:open:');
-    for (const d of DUELS) expect(QUESTS.some((q) => (q.onAccept ?? []).includes(`duel:open:${d.id}`)), d.id).toBe(true);
+    for (const d of DUELS) expect(QUESTS.some((q) => scriptKeys(q).includes(`duel:open:${d.id}`)), d.id).toBe(true);
   });
 
   it('acts on every quest script key: engine ops, NPC moves, or recorded scripts something reads', () => {

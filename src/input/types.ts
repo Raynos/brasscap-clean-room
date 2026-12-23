@@ -58,6 +58,8 @@ export interface ButtonOpts {
   lookWhileHeld?: boolean;
   /** Fire `pressed` repeatedly while held, every n seconds (0 = no repeat). */
   repeat?: number;
+  /** What the button does now, asked as it goes down (dodge is jump at the edge of a gap); the bound action if left out. */
+  as?: () => Action;
   /** Treat as a toggle (tap on / tap off). */
   toggle?: boolean;
 }

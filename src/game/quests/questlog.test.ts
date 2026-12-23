@@ -482,12 +482,12 @@ describe('tracking and waypoints', () => {
     log.update(0, at('north_trailhead'));
     expect(log.tracked()[0]).toMatchObject({ id: 'mq01', state: 'active' });
     // play mq01 through
-    log.update(0, at('brasscap'));
+    bus.emit('script', { key: 'opening:hand' });
+    bus.emit('npc:talked', { npcId: 'sato' });
+    bus.emit('ride:ended', { kind: 'lift', id: 'long_drop' });
+    bus.emit('npc:talked', { npcId: 'amos' });
+    log.update(0, at('saloon'));
     bus.emit('npc:talked', { npcId: 'larkin' });
-    for (let i = 0; i < 6; i++) {
-      kill('coyote', at('north_trailhead'));
-      st.gainXp(killXp(1, st.level)); // what combat pays for a level 1 coyote
-    }
     expect(log.view('mq01')!.state).toBe('ready');
     expect(log.turnIn('mq01')).toBe(true);
     // just after the hand-in the tracker is not blank: it names who gives the next step
@@ -497,15 +497,18 @@ describe('tracking and waypoints', () => {
     expect(log.accept('mq02')).toBe(true);
     // the loaned Navies are in hand, so the fence will take them
     expect(st.weapon('ranged')?.id).toBe('rev_navy');
+    // Amos is at the fence before you are
+    expect(emitted('script').map((s) => s.key)).toContain('npc:amos:amos_fence');
+    for (let i = 0; i < 3; i++) kill('coyote', at('north_trailhead'));
     log.update(0, at('pruitt_homestead'));
     bus.emit('npc:talked', { npcId: 'pruitt' });
-    expect(log.view('mq02')!.current).toBe(2);
+    expect(log.view('mq02')!.current).toBe(3);
     // the waypoint stands on the fence's start post, not the middle of the homestead
     const wp = log.waypoints()[0]!;
     const post = getActivity('act_bottles')!.start;
     expect([wp.x, wp.z]).toEqual([post.x, post.z]);
     bus.emit('activity:finished', { activityId: 'act_bottles', score: 9, best: true });
-    expect(log.view('mq02')!.current).toBe(3);
+    expect(log.view('mq02')!.current).toBe(4);
   });
 
   it('the tracker asks for a level when the next main quest wants one', () => {
@@ -533,14 +536,13 @@ describe('tracking and waypoints', () => {
 describe('save and reload', () => {
   it('a QuestLog rebuilt from the saved data shows exactly the same thing', () => {
     const st = new PlayerState(newGame());
+    st.save.quests = { mq01: { state: 'done', objective: 6, count: 0 }, mq02: { state: 'active', objective: 0, count: 0 } };
     const log = new QuestLog(st);
-    bus.emit('region:entered', { regionId: 'brasscap' });
-    bus.emit('npc:talked', { npcId: 'larkin' });
     bus.emit('region:entered', { regionId: 'stage_road' });
     kill('coyote', at('north_trailhead'));
     kill('coyote', at('north_trailhead'));
     st.gainXp(totalXpAt(6));
-    log.accept('sq_root_cellar');
+    log.accept('sq_dead_air');
 
     const snapshot = (l: QuestLog) => ({
       views: QUESTS.map((q) => l.view(q.id)),
@@ -555,7 +557,7 @@ describe('save and reload', () => {
     bus.clear();
     const reloaded = new QuestLog(new PlayerState(json));
     expect(snapshot(reloaded)).toEqual(before);
-    expect(reloaded.view('mq01')!.objectives[2]).toMatchObject({ count: 2, need: 6 });
+    expect(reloaded.view('mq02')!.objectives[0]).toMatchObject({ count: 2, need: 3 });
   });
 
   it('dispose stops listening', () => {
@@ -628,7 +630,7 @@ describe('the whole catalogue plays through the engine', () => {
     }
     expect(QUESTS.filter((q) => log.view(q.id)!.state !== 'done').map((q) => q.id)).toEqual([]);
     expect(st.getFlag('queen_dead')).toBe(1);
-    expect(emitted('script').map((s) => s.key)).toContain('ending:roll');
+    expect(emitted('script').map((s) => s.key)).toContain('scene:count');
     // Quest items handed out or collected along the way are gone again.
     const leftovers = st.save.bags.filter((b) => ['mission_key', 'lift_key', 'lift_token', 'hideout_map', 'lazy_k_deed', 'throttle_key', 'pump_valve', 'switch_key', 'engineers_spectacles'].includes(b.id));
     expect(leftovers).toEqual([]);

@@ -1,0 +1,121 @@
+// The mare by the real buttons, on a bare floor: whistle and up in under four
+// seconds, off she walks when a fight starts, and the rope works from her back.
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { input } from '../input';
+import { DT, arena, type Arena } from './arena.node';
+
+type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+let A: Arena;
+let H: Any;
+const Y = 20;
+
+/** Run as Game.frame does, the mare and the rope with it. */
+const run = (seconds: number, each?: (t: number) => void) => A.run(seconds, each);
+
+beforeAll(async () => {
+  A = await arena({ level: 25, floor: Y, gear: ['lariat_silver_honda'] });
+  vi.stubGlobal('location', { search: '?horse' });
+  const [{ Horse }, { Lariat }] = await Promise.all([import('./horse'), import('./lariat')]);
+  A.g.train = { riding: null, driving: false, vehicles: [] };
+  A.g.rpg.interact.add = () => () => {};
+  A.g.lariat = new Lariat(A.g);
+  A.g.horse = H = new Horse(A.g);
+  const mobs = A.g.mobs.update.bind(A.g.mobs);
+  A.g.mobs.update = (dt: number) => {
+    mobs(dt);
+    A.g.lariat.pre(dt);
+    H.update(dt);
+    A.g.lariat.update(dt);
+  };
+}, 60_000);
+
+beforeEach(() => {
+  A.clear();
+  if (H.mounted) H.leapFrom();
+  A.player.mode = 'move';
+  A.player.teleport(0, Y, 0, 0);
+  A.cam.yaw = 0;
+  run(1.5);
+});
+
+/** Seconds from the whistle to the saddle; the button is pressed again after `again` seconds. */
+function whistleAndMount(x: number, z: number, again: number): number {
+  H.warp(x, Y, z, 0);
+  H.state = 'idle';
+  H.speed = 0;
+  H.callCd = 0;
+  const t0 = A.real;
+  A.tap('mount');
+  let pressed = false;
+  let up = Infinity;
+  run(8, (t) => {
+    if (!pressed && t - t0 >= again) {
+      pressed = true;
+      A.tap('mount');
+    }
+    if (up === Infinity && H.mounted) up = t - t0;
+  });
+  return up;
+}
+
+describe('the mare', () => {
+  for (const [far, x, z] of [
+    ['twelve metres off', 12, 0],
+    ['thirty metres off', 0, 30],
+    ['at the other end of the map', 130, 130],
+  ] as const)
+    it(`whistled for from ${far}, she is under the drifter in less than four seconds`, () => {
+      expect(whistleAndMount(x, z, 1)).toBeLessThan(4);
+    });
+
+  // (she will not be moved closer where the drifter can see it: 4.6 s of galloping)
+  it('from forty metres off in plain sight, in under five', () => {
+    expect(whistleAndMount(0, 40, 1)).toBeLessThan(5);
+  });
+
+  it('walks off when a fight starts by her, and stops when it is over', () => {
+    H.warp(4, Y, 0, 0);
+    H.state = 'idle';
+    run(1);
+    const d0 = Math.hypot(H.pos.x, H.pos.z);
+    expect(d0).toBeLessThan(4.5);
+    const m = A.foe('tin_cutthroat', 0, 9, { idle: true, hp: 1e6 });
+    m.setAggro(true);
+    let top = 0;
+    run(6, () => (top = Math.max(top, H.speed)));
+    expect(Math.hypot(H.pos.x, H.pos.z)).toBeGreaterThan(12);
+    // (walks or trots: she does not bolt)
+    expect(top).toBeLessThan(5);
+    A.clear();
+    run(2);
+    expect(H.speed).toBeLessThan(0.1);
+  });
+
+  it('comes to the whistle in the middle of a fight', () => {
+    const m = A.foe('tin_cutthroat', 0, 14, { idle: true, hp: 1e6 });
+    m.setAggro(true);
+    expect(whistleAndMount(18, 0, 1)).toBeLessThan(4);
+  });
+
+  for (const speed of [0, 1])
+    it(`the rope takes a man off his feet from the saddle, ${speed ? 'at a run' : 'standing'}`, () => {
+      expect(whistleAndMount(8, 0, 1)).toBeLessThan(4);
+      input.inject.move(0, speed);
+      run(1);
+      const p = H.pos;
+      const m = A.foe('tin_cutthroat', p.x + 3, p.z + 14, { idle: true, hp: 1e6 });
+      m.setAggro(true);
+      A.cam.yaw = 0;
+      A.g.lariat.cd = 0;
+      const hp = m.hp;
+      let down = 0;
+      A.tap('lariat');
+      run(2.2, () => {
+        if ((m as Any).staggerT > 0) down += DT;
+        expect(H.mounted).toBe(true);
+      });
+      input.inject.move(0, 0);
+      expect(m.hp).toBeLessThan(hp);
+      expect(down).toBeGreaterThan(0.5);
+    });
+});

@@ -11,7 +11,7 @@ import { POIS } from '../../world/pois';
 import { NPCS } from '../data/npcs';
 import type { NpcDef } from '../defs';
 import type { Game } from '../game';
-import { npcFlag, npcPlace, npcSpot } from './logic';
+import { GONE, npcFlag, npcPlace, npcSpot } from './logic';
 import { NPC_LOOKS } from './looks';
 import { ATTEND, BECKON, ringStations, roundFor, startRound, stepRound, turnStation, type Act, type RoundState, type Station } from './townlife-logic';
 
@@ -86,7 +86,7 @@ export class NpcActor {
 
   /** Can you talk to them where they are? (Wen in her cage cannot.) */
   get free(): boolean {
-    return this.place !== 'wen_cage';
+    return this.place !== 'wen_cage' && this.place !== GONE;
   }
 
   get built(): boolean {
@@ -309,6 +309,12 @@ export class NpcActors {
       const place = places.get(a)!;
       a.place = place;
       if (!dirty.has(place)) continue;
+      if (place === GONE) {
+        // far under the world: out of range of every eye, bark and prompt
+        a.moveTo(a.pos.x, -500, a.pos.z, 0, this.game);
+        a.setRound([]);
+        continue;
+      }
       const sharing = this.list.filter((b) => places.get(b) === place).map((b) => b.def.id);
       const spot = npcSpot(a.def, place, findPoi, sharing);
       if (!spot) continue;
@@ -372,6 +378,13 @@ export class NpcActors {
     // nowhere to walk to: a round on the spot, turning to other work
     if (keep.length < 2) keep.push(turnStation(home));
     return keep;
+  }
+
+  /** One of them, breathing and looking at the drifter while the rest of the world is stopped. */
+  keep(a: NpcActor, dt: number): void {
+    if (!a.human) return;
+    const p = this.game.player.pos;
+    a.update(dt, p.x, p.y, p.z, this.frame);
   }
 
   update(dt: number): void {

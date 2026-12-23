@@ -32,7 +32,8 @@ describe('rollLoot', () => {
       for (let i = 0; i < 40; i++) {
         const drops = rollEnemyLoot(e, level, rng);
         const weapons = drops.map((d) => getDef(d.id)).filter((d) => d?.type === 'weapon');
-        const good = weapons.filter((w) => w && RARITY_RANK[w.rarity] >= RARITY_RANK.rare && w.type === 'weapon' && w.reqLevel <= level && w.reqLevel >= level - 5);
+        // (Queensbane is the cap's rifle, and she is met two levels short of it: something to climb to)
+        const good = weapons.filter((w) => w && RARITY_RANK[w.rarity] >= RARITY_RANK.rare && w.type === 'weapon' && w.reqLevel <= level + 2 && w.reqLevel >= level - 5);
         expect(good.length, `${e.id} roll ${i}`).toBeGreaterThanOrEqual(1);
       }
     }
@@ -98,6 +99,6 @@ describe('enemy levels', () => {
     expect(rollEnemyLevel(getEnemy('elite_old_scratch')!, rng)).toBe(5);
     expect(rollEnemyLevel(getEnemy('elite_widowmaker')!, rng)).toBe(20);
     expect(rollEnemyLevel(getEnemy('boss_deacon')!, rng)).toBe(8);
-    expect(rollEnemyLevel(getEnemy('boss_silver_queen')!, rng)).toBe(20);
+    expect(rollEnemyLevel(getEnemy('boss_silver_queen')!, rng)).toBe(18);
   });
 });

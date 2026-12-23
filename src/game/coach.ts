@@ -42,7 +42,7 @@ export const LESSONS: Lesson[] = [
   },
   {
     id: 'fight',
-    touch: 'The blade button strikes. The arrows roll you clear when a blow winds up.',
+    touch: 'The blade button strikes. The two arrows roll you clear when a blow winds up.',
     keys: 'Click to strike. C rolls you clear when a blow winds up.',
     when: (g) => g.combat.stance === 'melee' && near(g, 9),
     secs: 7,
@@ -65,7 +65,7 @@ export const LESSONS: Lesson[] = [
   },
   {
     id: 'gun',
-    touch: 'You have a gun. The pistol button draws it, and you aim down the barrel.',
+    touch: 'You have a gun. Press the wheel and slide up to draw it.',
     keys: 'You have a gun. X draws it; right-click to aim, and again to stop.',
     when: (g) => g.combat.stance === 'melee' && !!g.state.weapon('ranged') && !near(g, 14),
     done: (g) => g.combat.stance === 'gun',
@@ -73,7 +73,7 @@ export const LESSONS: Lesson[] = [
   },
   {
     id: 'map',
-    touch: 'Tap the round map to see the whole mesa and where the work is.',
+    touch: 'Tap the round map for the whole mesa, your bags and everything else.',
     keys: 'M opens the map of the whole mesa and where the work is.',
     when: (g, c) => c.age > 40 && g.state.level >= 2 && !near(g, 20),
     secs: 7,

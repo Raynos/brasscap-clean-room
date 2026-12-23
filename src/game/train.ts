@@ -105,7 +105,6 @@ export class Train implements System {
   private safe = new THREE.Vector3();
   private safeOn: Vehicle | null = null;
   private hopT = 0;
-  private boomWas = 4;
   private anchors: { x: number; y: number; z: number }[] = [];
   private cabPos = { x: 0, y: 0, z: 0 };
   private beam: THREE.ShaderMaterial;
@@ -293,6 +292,35 @@ export class Train implements System {
   /** Someone else has the regulator (a set piece): run at this speed, or null to give it back. */
   hold(speed: number | null): void {
     this.held = speed === null ? -1 : speed;
+  }
+
+  /** A set piece has the train: its own crew stays off, and nobody is told they boarded. */
+  scripted = false;
+
+  /** Put the head of the train at `s` along the line at once, whoever is aboard with it (behind a cut). */
+  jump(s: number): void {
+    const pl = this.g.player;
+    const on = this.riding;
+    if (on) this.toLocal(on, pl.pos, _d);
+    this.s = this.wrap(s);
+    for (const v of this.vehicles) {
+      this.place(v, this.s);
+      v.pos.copy(v.tpos);
+      v.ppos.copy(v.tpos);
+      v.yaw = v.pyaw = v.tyaw;
+      _t3.x = v.pos.x;
+      _t3.y = v.pos.y;
+      _t3.z = v.pos.z;
+      v.body.setTranslation(_t3, true);
+      v.body.setRotation(this.quat(v.yaw), true);
+      v.node.position.copy(v.pos);
+      v.node.rotation.y = v.yaw;
+    }
+    if (on) {
+      this.toWorld(on, _d, _w);
+      pl.carry(_w.x, _w.y, _w.z, 0);
+      this.g.physics.streamTerrain(pl.pos, true);
+    }
   }
 
   get owned(): boolean {
@@ -531,15 +559,9 @@ export class Train implements System {
     // look over the cab roof and down the line
     const cam = this.g.cam;
     if (on) {
-      this.boomWas = cam.boom;
-      cam.boom = 10.5;
-      cam.pivotUp = 2.9;
-      cam.yaw = this.loco.yaw;
-      cam.pitch = -0.2;
-    } else {
-      cam.boom = this.boomWas;
-      cam.pivotUp = 0;
-    }
+      cam.director.ask('train', { rank: 'ride', arm: 10.5, lift: 2.9 });
+      cam.director.cutTo(this.loco.yaw, -0.2);
+    } else cam.director.drop('train');
     if (on) {
       bus.emit('toast', { text: 'Stick forward to open her up, back to ease off. Dodge to let go.', kind: 'info' });
       this.pull();
@@ -574,7 +596,7 @@ export class Train implements System {
       const c = Math.cos(dyaw);
       const s = Math.sin(dyaw);
       pl.carry(was.pos.x + rx * c + rz * s, pl.pos.y + (was.pos.y - was.ppos.y), was.pos.z - rx * s + rz * c, dyaw);
-      this.g.cam.yaw += dyaw;
+      this.g.cam.director.carry(dyaw);
     }
   }
 
@@ -626,7 +648,7 @@ export class Train implements System {
         pl.platformVel.set(0, 0, 0);
         if (!this.aboard) {
           this.aboard = true;
-          bus.emit('script', { key: 'train:boarded' });
+          if (!this.scripted) bus.emit('script', { key: 'train:boarded' });
         }
         this.riding = on;
       }

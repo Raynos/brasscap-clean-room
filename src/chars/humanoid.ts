@@ -126,6 +126,10 @@ export interface Humanoid {
   parts: { tails: boolean; skirt: boolean; scarf: boolean; cape: boolean; guns: 0 | 1 | 2 };
   /** A long gun slung across the back (see stowOnBack). */
   stowed?: WeaponModel;
+  /** Vertices of the four right fingers, first and past the last (they open for a grip: game/body-draw.ts). */
+  fingersR?: [number, number];
+  /** A body with levels of detail and a face of its own is told where it is seen from, once a frame, after it is posed. */
+  update?(dt: number, camera: THREE.Camera, lookAt?: THREE.Vector3 | null): void;
 }
 
 /** The head is drawn this much larger than the skeleton's, about the top of the neck. */
@@ -225,6 +229,7 @@ export function buildHumanoid(look: HumanLook, seed = 1): Humanoid {
   const scarf = look.bandana !== undefined && !helm && look.hat !== 'hood' ? bandana(m, body, look) : false;
 
   // ---------------------------------------------------------------- arms
+  let fingersR: [number, number] | undefined;
   for (const side of [1, -1]) {
     const arm = side > 0 ? B.armL : B.armR;
     const fore = side > 0 ? B.foreL : B.foreR;
@@ -240,7 +245,8 @@ export function buildHumanoid(look: HumanLook, seed = 1): Humanoid {
     } else if (sleeved) {
       coatCuff(m, body, side, look.coatTrim ?? shade(coatCol, 0.72), sleeveFat);
     }
-    buildHand(m, body, side, hc, plated ? 0.85 : look.gloves !== undefined ? 0.08 : 0, look.gloves !== undefined && !plated && !sleeved);
+    const fingers = buildHand(m, body, side, hc, plated ? 0.85 : look.gloves !== undefined ? 0.08 : 0, look.gloves !== undefined && !plated && !sleeved);
+    if (side < 0) fingersR = fingers;
     if (tin >= 2) {
       const ps = look.pauldrons ?? 1;
       // under a poncho the plate on the shoulders and chest does not show, so it is not built
@@ -555,7 +561,7 @@ export function buildHumanoid(look: HumanLook, seed = 1): Humanoid {
     cape: look.mantle !== undefined,
     guns,
   };
-  return { root, mesh, rig, material, sockets, look, parts };
+  return { root, mesh, rig, material, sockets, look, parts, fingersR };
 }
 
 /**

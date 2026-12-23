@@ -56,33 +56,32 @@ at the North Trailhead and takes the sheriff's dollar.
 
 ### Main quest (ids `mq01`…`mq13`)
 
-- **mq01 End of the Line** (L1): Arrive; meet Sheriff Larkin; clear coyotes
-  off the stage road.
-- **mq02 A Dollar a Day** (L2): Gunsmith gives a revolver; shoot the
-  bottles; run off rustlers.
-- **mq03 The Lazy K** (L4): Cross the Longrope to the ranch; break the Tin
-  Hand siege; earn a horse.
-- **mq04 Sundown on Main Street** (L5): Quick-draw duel with Dandy Jim
-  Pettibone.
-- **mq05 The Brass Bell** (L6): Boot Hill, then the mission, gate to bell
-  tower; kill the Deacon.
-- **mq06 The Long Drop** (L8): Ride the cliff lift to Brasscap Halt; find
-  Old Jubal in Perdition; hunt wyrms.
+The story is The Count, told in full in docs/v3/STORY.md. In one line each:
+
+- **mq01 End of the Line** (L1): Run the train's roofs in a storm, reach
+  Sam's chained hand, get thrown off. The river, the lift, Amos, Ada.
+- **mq02 A Dollar a Day** (L2): Gunsmith gives a revolver; a shooting bet
+  with Amos; rustlers; the whistle goes plain.
+- **mq03 The Lazy K** (L4): The bridge under fire; run the foreman down on
+  the bay.
+- **mq04 Sundown on Main Street** (L5): Amos is shot over a dollar; the
+  duel with Dandy Jim starts at once.
+- **mq05 The Brass Bell** (L6): The Mission and the Deacon; the ledger.
+- **mq06 The Long Drop** (L8): Down to Brasscap Halt; Old Jubal in
+  Perdition; hunt wyrms.
 - **mq07 Rope and Iron** (L10): Rosa Vega teaches the lariat; rope a Tin
   Hand rider from the saddle.
-- **mq08 Running the Gauntlet** (L11): Gallop beside the train, leap aboard,
-  fight car to car, take the locomotive from Boiler Bess.
-- **mq09 The Hanging Houses** (L12): The hideout, ladder by ladder, rim to
-  river; kill Ma Hobb; free the engineer.
-- **mq10 Going Down** (L13): Take the Consolidated lift into the Hollow;
-  reach Candlewick camp.
+- **mq08 Running the Gauntlet** (L11): The same roofs, won. Boiler Bess, an
+  empty chain, and a whistle nothing answers.
+- **mq09 The Hanging Houses** (L12): The hideout, rim to river; kill Ma
+  Hobb; free Wen Li.
+- **mq10 Going Down** (L13): The knock in the shaft; Candlewick camp.
 - **mq11 Ore and Thunder** (L15): Ride the ore railway; restart the pumps;
-  clear the galleries.
-- **mq12 The Mother Lode** (L16): Drive the train to Underhalt; fight shaft
-  by shaft to the silver cavern; kill Crowe. The Queen wakes.
-- **mq13 The Silver Queen** (L20): She hunts the train round the loop. Fight
-  her from the roofs with rifle and dynamite; finish her on the high
-  trestle.
+  eleven brass tags.
+- **mq12 The Mother Lode** (L16): Underhalt, Crowe, Sam; the Queen wakes;
+  bring everyone up.
+- **mq13 The Silver Queen** (L17): On the spot: every seat full, the high
+  trestle, then home to the Halt and the count.
 
 ## Weapons (class ids)
 

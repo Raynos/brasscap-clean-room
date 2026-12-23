@@ -1,0 +1,1022 @@
+// The honest bot: plays the thirteen quests with what a player has.
+//
+// THE RULE. It may read anything in the game. It may change the game only
+// through `hands` below: the stick, the look, the buttons, and clicks on
+// buttons that are on the page. No teleports, no flags, no emitted events, no
+// given items, no healing, no god mode. When it cannot get on it writes a
+// stall and tries again; after `giveUp` seconds on one step it stops there.
+//
+// It knows the ground from tools/bots/navmap.ts (a player learns it by eye).
+// Run it with tools/bots/player.sh.
+(() => {
+  if (window.__pl) return 'already here';
+  const { game: g, input, THREE, bus } = window.__bc;
+  const Q = g.rpg.quests;
+  const P = (window.__pl = { out: [], stalls: [], steps: [], done: null, t0: performance.now(), deaths: 0, now: '' });
+  const secs = () => (performance.now() - P.t0) / 1000;
+  const f0 = (v) => Math.round(v);
+  const log = (s) => P.out.push(`${secs().toFixed(0).padStart(5)}s L${g.state.level} ${s}`);
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  const pl = () => g.player.pos;
+  const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+
+  // ================================================================ the hands: the only things that act
+  const hands = {
+    stick: (x, y) => input.inject.move(x, y),
+    look: (dx, dy) => input.inject.look(dx, dy),
+    tap: (a) => input.inject.tap(a),
+    hold: (a, on) => input.inject.hold(a, on),
+    click: (el) => el?.click(),
+  };
+
+  /** Turn the eye toward a heading and pitch, as fast as a thumb would. */
+  const turn = (yaw, pitch = null, rate = 0.3) => {
+    const d = wrap(yaw - g.cam.yaw);
+    const dx = -Math.max(-rate, Math.min(rate, d));
+    const dy = pitch === null ? 0 : Math.max(-rate, Math.min(rate, pitch - g.cam.pitch));
+    hands.look(dx, dy);
+    return Math.abs(d);
+  };
+  /** Push the stick toward a world direction, whatever way the eye looks. */
+  const push = (wx, wz, k = 1) => {
+    const y = g.cam.yaw;
+    const n = Math.hypot(wx, wz) || 1;
+    hands.stick((-(wx * Math.cos(y) - wz * Math.sin(y)) / n) * k, ((wx * Math.sin(y) + wz * Math.cos(y)) / n) * k);
+  };
+  const still = () => hands.stick(0, 0);
+
+  bus.on('player:died', ({ source }) => {
+    P.deaths++;
+    log(`DIED (${source}) at ${f0(pl().x)},${f0(pl().y)},${f0(pl().z)} on ${P.now}`);
+  });
+  bus.on('quest:accepted', ({ questId }) => log(`took ${questId}`));
+  bus.on('quest:completed', ({ questId }) => log(`handed in ${questId}, $${g.state.save.money}`));
+  bus.on('player:levelup', ({ level }) => log(`level ${level}`));
+
+  /** A stall is logged once per step and reason; again only counts. */
+  const stall = (why) => {
+    const same = P.stalls.find((s) => s.at === P.now && s.why.replace(/[\d.-]+/g, '#') === why.replace(/[\d.-]+/g, '#'));
+    if (same) {
+      same.times++;
+      return;
+    }
+    P.stalls.push({ at: P.now, why, times: 1, t: f0(secs()), pos: [f0(pl().x), f0(pl().y), f0(pl().z)] });
+    log(`STALL ${P.now}: ${why} (at ${f0(pl().x)},${f0(pl().y)},${f0(pl().z)})`);
+  };
+
+  // ================================================================ the ground
+  let N = null;
+  const DIRS = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
+  const loadNav = async () => {
+    const meta = await (await fetch('/.shots/nav.json')).json();
+    const buf = await (await fetch('/.shots/nav.bin')).arrayBuffer();
+    const n = meta.n;
+    N = { n, xs: meta.xs, zs: meta.zs, ys: new Float32Array(buf, 0, n), to: new Int32Array(buf, n * 4, n * 8), walk: new Uint8Array(buf, n * 36, n), hop: new Uint8Array(buf, n * 37, n), col: new Map(), bad: new Map() };
+    for (let i = 0; i < n; i++) {
+      const k = N.xs[i] * 1000 + N.zs[i];
+      const c = N.col.get(k);
+      if (c) c.push(i);
+      else N.col.set(k, [i]);
+    }
+    // the ways that are not walked: lifts and ladders
+    N.ways = new Map();
+    const way = (a, b, w) => {
+      if (a < 0 || b < 0) return;
+      N.ways.set(a, [...(N.ways.get(a) ?? []), { to: b, ...w }]);
+    };
+    for (const l of meta.lifts) {
+      const at = l.stops.map((y, i) => near({ x: l.x, y, z: l.z + (l.sides[i] || 1) * 2.6 }, 4, 2));
+      l.stops.forEach((_, i) => l.stops.forEach((__, j) => i !== j && way(at[i], at[j], { kind: 'lift', l, from: i, stop: j, cost: 30 })));
+    }
+    for (const l of meta.ladders) {
+      const [t, b] = [l.top, l.bottom].map(([x, y, z]) => near({ x, y, z }, 3, 1.6));
+      way(b, t, { kind: 'ladder', id: `ladder:${l.id}:bottom`, up: true, cost: 14 });
+      way(t, b, { kind: 'ladder', id: `ladder:${l.id}:top`, up: false, cost: 10 });
+    }
+    return n;
+  };
+  /** The spot nearest a point. */
+  const near = (p, r = 3, dy = 2.5) => {
+    let best = -1;
+    let bd = 1e9;
+    const [x0, z0] = [Math.round(p.x), Math.round(p.z)];
+    for (let x = x0 - r; x <= x0 + r; x++)
+      for (let z = z0 - r; z <= z0 + r; z++)
+        for (const i of N.col.get(x * 1000 + z) ?? []) {
+          const e = Math.abs(N.ys[i] - p.y);
+          if (e > dy) continue;
+          const d = Math.hypot(x - p.x, z - p.z) + e * 1.5;
+          if (d < bd) (bd = d), (best = i);
+        }
+    return best;
+  };
+  const locked = (w) => w.kind === 'lift' && ((w.l.lock && !g.state.getFlag(w.l.lock)) || (w.l.lockDown && w.stop < w.from && !g.state.getFlag(w.l.lockDown)));
+
+  /** The way from here to within `r` of there: A* over the spots, or null. */
+  const plan = (goal, r, dy = 3) => {
+    const s = near(pl(), 3, 2.5);
+    if (s < 0) return null;
+    const G = new Map([[s, 0]]);
+    const from = new Map();
+    const h = (i) => Math.max(0, Math.hypot(N.xs[i] - goal.x, N.zs[i] - goal.z) - r);
+    const heap = [[h(s), s]];
+    const shut = new Set();
+    const up = (i) => {
+      while (i > 0) {
+        const p = (i - 1) >> 1;
+        if (heap[p][0] <= heap[i][0]) break;
+        [heap[p], heap[i]] = [heap[i], heap[p]];
+        i = p;
+      }
+    };
+    const pop = () => {
+      const top = heap[0];
+      const last = heap.pop();
+      if (heap.length) {
+        heap[0] = last;
+        let i = 0;
+        for (;;) {
+          let c = 2 * i + 1;
+          if (c >= heap.length) break;
+          if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++;
+          if (heap[i][0] <= heap[c][0]) break;
+          [heap[c], heap[i]] = [heap[i], heap[c]];
+          i = c;
+        }
+      }
+      return top;
+    };
+    let end = -1;
+    while (heap.length) {
+      const [, i] = pop();
+      if (shut.has(i)) continue;
+      shut.add(i);
+      if (h(i) <= 0 && Math.abs(N.ys[i] - goal.y) < dy) {
+        end = i;
+        break;
+      }
+      const gi = G.get(i);
+      const go = (j, c, w) => {
+        if (j < 0 || shut.has(j)) return;
+        const t = gi + c + (N.bad.get(j) ?? 0);
+        if (t >= (G.get(j) ?? Infinity)) return;
+        G.set(j, t);
+        from.set(j, { i, w });
+        heap.push([t + h(j), j]);
+        up(heap.length - 1);
+      };
+      let sides = 0;
+      for (let k = 0; k < 8; k++) if (N.to[i * 8 + k] >= 0) sides++;
+      for (let k = 0; k < 8; k++) {
+        const j = N.to[i * 8 + k];
+        if (j < 0) continue;
+        const len = k & 1 ? 1.414 : 1;
+        // off the edges where there is a middle, and no drops for choice
+        const fall = N.ys[i] - N.ys[j];
+        go(j, len * (sides < 8 ? 1.7 : 1) + (N.hop[i] & (1 << k) ? 4 : 0) + (fall > 1 ? 3 + fall * 2 : 0));
+      }
+      for (const w of N.ways.get(i) ?? []) if (!locked(w)) go(w.to, w.cost, w);
+    }
+    if (end < 0) return null;
+    const path = [];
+    for (let i = end; i !== undefined; i = from.get(i)?.i) path.unshift({ n: i, x: N.xs[i], y: N.ys[i], z: N.zs[i], w: from.get(i)?.w });
+    return path;
+  };
+
+  /** Is there floor that way (no walking backwards off a mesa in a fight)? */
+  const safe = (wx, wz, d = 2) => {
+    const n = Math.hypot(wx, wz) || 1;
+    // on a car the map is no use: the roof goes on ahead and astern, not to the sides
+    const v = g.train.riding;
+    if (v) {
+      const l = g.train.toLocal(v, new THREE.Vector3(pl().x + (wx / n) * Math.min(d, 1.4), pl().y, pl().z + (wz / n) * Math.min(d, 1.4)), new THREE.Vector3());
+      return Math.abs(l.x) < 1.15;
+    }
+    // all the way there and a pace beyond: he slides a little when he stops
+    for (const k of [d / 2, d, d + 1.2]) {
+      const p = { x: pl().x + (wx / n) * k, y: pl().y, z: pl().z + (wz / n) * k };
+      if (near(p, 0, 1.4) < 0) return false;
+    }
+    return true;
+  };
+
+  // ================================================================ fighting
+  const foes = (r = 40) => g.mobs.list.filter((m) => !m.dead && !m.gone && !m.burrowed && !m.invulnerable && m.wpos.distanceTo(pl()) < r);
+  const aggro = (r = 34) => foes(r).filter((m) => m.aggro && Math.abs(m.wpos.y - pl().y) < 14);
+  const sees = (m) => {
+    const c = m.center(new THREE.Vector3());
+    return g.physics.lineOfSight(new THREE.Vector3(pl().x, pl().y + 1.5, pl().z), c);
+  };
+  let side = 1;
+  let rolled = '';
+  /** One beat of a fight with `m`: eye on it, off the line of a blow, hit it. */
+  const beat = (m, o = {}) => {
+    const p = pl();
+    const c = m.center(new THREE.Vector3());
+    const d = m.wpos.distanceTo(p);
+    const gun = !!g.state.weapon('ranged');
+    if (g.state.hp < g.state.maxHp * 0.55) hands.tap('heal');
+    const [dx, dz] = [m.wpos.x - p.x, m.wpos.z - p.z];
+    // the blow you can see coming
+    for (const x of g.mobs.list) {
+      if (x.dead || !x.aggro || x.wpos.distanceTo(p) > 24) continue;
+      const t = x.landsIn();
+      if (!(t > 0.05 && t < 0.38)) continue;
+      const far = x.cur && /spit|shot|throw|leap|swoop/.test(x.cur.kind);
+      if (!far && x.wpos.distanceTo(p) > Math.max((x.def.range || 2) + 2.5, 4)) continue;
+      const key = `${x.uid}:${Math.round(performance.now() / 300 + t * 3)}`;
+      if (key === rolled) break;
+      rolled = key;
+      // not every one: about what a fair player gets
+      if (Math.random() > 0.65) break;
+      const [ax, az] = [dz * side, -dx * side];
+      if (safe(ax, az, 3.5)) {
+        push(ax, az);
+        hands.tap('dodge');
+        return;
+      }
+      side = -side;
+    }
+    const e = g.gfx.camera.position;
+    const [ex, ey, ez] = [c.x - e.x, c.y - e.y, c.z - e.z];
+    const off = turn(Math.atan2(ex, ez), Math.atan2(ey, Math.hypot(ex, ez)), 0.4);
+    if (gun && !o.melee) {
+      if (g.combat.stance !== 'gun') hands.tap('ranged');
+      const line = sees(m);
+      if (Math.random() < 0.03) side = -side;
+      const k = !line || d > 22 ? 1 : d < 6 ? -1 : 0;
+      let [wx, wz] = [dz * side * 0.6 + dx * k, -dx * side * 0.6 + dz * k];
+      if (!safe(wx, wz)) (side = -side), ([wx, wz] = [dz * side * 0.6, -dx * side * 0.6]);
+      if (safe(wx, wz)) push(wx, wz, 0.8);
+      else still();
+      if (off < 0.12 && line && d < 45) hands.tap('attack');
+      return;
+    }
+    if (gun && g.combat.stance === 'gun') hands.tap('melee');
+    if (d > 2.1) {
+      if (safe(dx, dz)) push(dx, dz);
+      else still();
+    } else still();
+    if (d < 2.7) hands.tap('attack');
+  };
+  /** Fight until nobody is after you. Somebody he cannot get a line on is walked round to, or let be a while. */
+  const shy = new Map();
+  const fight = async (max = 60) => {
+    const t0 = secs();
+    let blind = 0;
+    while (secs() - t0 < max && !g.state.dead) {
+      const list = aggro()
+        .filter((m) => (shy.get(m.uid) ?? 0) < secs())
+        .sort((a, b) => a.wpos.distanceTo(pl()) - b.wpos.distanceTo(pl()));
+      const m = list.find(sees) ?? list[0];
+      if (!m || (!sees(m) && m.wpos.distanceTo(pl()) > 16)) break;
+      blind = sees(m) ? 0 : blind + 1;
+      if (blind > 14) {
+        blind = 0;
+        still();
+        await goto(() => (m.dead ? null : { x: m.wpos.x, y: m.wpos.y, z: m.wpos.z }), 3, { run: true, max: 6, dy: 4, until: () => m.dead || sees(m) });
+        if (!m.dead && !sees(m)) shy.set(m.uid, secs() + 12);
+        continue;
+      }
+      beat(m);
+      await sleep(70);
+    }
+    still();
+    await alive();
+  };
+  const alive = async () => {
+    if (!g.state.dead) return false;
+    still();
+    for (let i = 0; g.state.dead && i < 100; i++) await sleep(200);
+    await sleep(1200);
+    return true;
+  };
+
+  // ================================================================ getting about
+  const picked = () => g.rpg.prompted;
+  /** Press the prompt `test` likes, if it is the one up. */
+  const press = async (test) => {
+    const it = picked();
+    if (!it || !test(it)) return false;
+    hands.tap('interact');
+    await sleep(350);
+    return true;
+  };
+
+  const lift = async (w) => {
+    const L = g.rides.lift(w.l.id);
+    const c = { x: w.l.x, z: w.l.z };
+    for (let t = 0; t < 400; t++) {
+      if (g.state.dead) return false;
+      if (L.at === w.from) break;
+      if (L.at >= 0) await press((it) => it.id.startsWith(`lift:${w.l.id}:call`));
+      still();
+      await sleep(250);
+    }
+    const aim = async (p, stop) => {
+      for (let t = 0; t < 90 && !stop(); t++) {
+        const [dx, dz] = [p.x - pl().x, p.z - pl().z];
+        if (Math.hypot(dx, dz) < 0.35) break;
+        turn(Math.atan2(dx, dz));
+        push(dx, dz, 0.6);
+        await sleep(50);
+      }
+      still();
+    };
+    const dir = w.stop > w.from ? 'up' : 'down';
+    const lever = { x: c.x - (dir === 'up' ? 1 : -1) * 0.5, z: c.z + 0.1 };
+    await aim(lever, () => false);
+    for (let hop = w.from; hop !== w.stop; hop += w.stop > w.from ? 1 : -1) {
+      let went = false;
+      for (let t = 0; t < 25 && !went; t++) {
+        // look at the lever and pull it
+        turn(dir === 'up' ? -Math.PI / 2 : Math.PI / 2, 0, 0.6);
+        went = await press((it) => it.id === `lift:${w.l.id}:${dir}`);
+        if (!went) await sleep(150);
+        went = went || L.at < 0;
+      }
+      if (!went) return stall(`the ${w.l.id} lever would not come up (prompt: ${picked()?.id})`), false;
+      for (let t = 0; t < 400 && L.at < 0; t++) {
+        if (g.story.director.waiting) tapScene();
+        await sleep(200);
+      }
+    }
+    const s = w.l.sides[w.stop] || 1;
+    await aim({ x: c.x, z: c.z }, () => false);
+    await aim({ x: c.x, z: c.z + s * 3 }, () => false);
+    return true;
+  };
+  const ladder = async (w) => {
+    for (let t = 0; t < 30 && g.ladders.phase === 'off'; t++) {
+      const it = g.rpg.interact.get(w.id);
+      const [dx, dz] = [it.pos.x - pl().x, it.pos.z - pl().z];
+      turn(Math.atan2(dx, dz), 0, 0.6);
+      if (Math.hypot(dx, dz) > 0.7) push(dx, dz, 0.5);
+      else still();
+      await press((i) => i.id === w.id);
+      await sleep(80);
+    }
+    for (let t = 0; t < 300 && g.ladders.phase !== 'off'; t++) {
+      hands.stick(0, w.up ? 1 : -1);
+      await sleep(80);
+    }
+    still();
+    return g.ladders.phase === 'off';
+  };
+
+  /** Walk to within r of a point. Fights what comes. False: no way, or it took too long. */
+  const goto = async (goal, r = 2, o = {}) => {
+    const t0 = secs();
+    const max = o.max ?? 240;
+    let blocked = 0;
+    while (secs() - t0 < max) {
+      if (await alive()) o.died = true;
+      const to = typeof goal === 'function' ? goal() : goal;
+      if (!to) return false;
+      if (flat(pl(), to) <= r && Math.abs(pl().y - to.y) < (o.dy ?? 3)) return still(), true;
+      if (o.until?.()) return still(), true;
+      const path = plan(to, r, o.dy ?? 3);
+      if (!path) {
+        if (++blocked > 3) return stall(`no way on foot to ${f0(to.x)},${f0(to.y)},${f0(to.z)}`), still(), false;
+        // off the map a little (a crate, a kerb): shuffle and look again
+        push(Math.random() - 0.5, Math.random() - 0.5);
+        await sleep(500);
+        still();
+        continue;
+      }
+      let i = 1;
+      let best = 1e9;
+      let since = secs();
+      let jumps = 0;
+      const planned = secs();
+      while (i < path.length) {
+        if (g.state.dead || o.until?.()) break;
+        if (g.rpg.panels.isOpen || g.story.page.sheetUp || g.story.director.scene) break;
+        const hot = aggro(26).filter((m) => sees(m) || m.wpos.distanceTo(pl()) < 9);
+        if (hot.length && !o.run) {
+          await fight();
+          break;
+        }
+        const q = path[i];
+        if (q.w) {
+          still();
+          const ok = q.w.kind === 'lift' ? await lift(q.w) : await ladder(q.w);
+          if (!ok) N.bad.set(q.n, (N.bad.get(q.n) ?? 0) + 200);
+          break;
+        }
+        // look a few spots on, so corners are rounded rather than ticked off
+        const d = flat(pl(), q);
+        if (d < 0.75 || (i + 1 < path.length && !path[i + 1].w && flat(pl(), path[i + 1]) < d)) {
+          i++;
+          best = 1e9;
+          since = secs();
+          jumps = 0;
+          continue;
+        }
+        if (d < best - 0.1) (best = d), (since = secs());
+        const ahead = path[Math.min(path.length - 1, i + 4)];
+        turn(Math.atan2(ahead.x - pl().x, ahead.z - pl().z), -0.12, 0.16);
+        push(q.x - pl().x, q.z - pl().z);
+        const long = path.length - i > 14;
+        hands.hold('sprint', long);
+        if (q.y - pl().y > 0.55 && d < 1.6 && g.player.grounded) hands.tap('jump');
+        if (secs() - since > 1.1 && g.player.grounded) {
+          hands.tap('jump');
+          since = secs() - 0.3;
+          if (++jumps > 4) {
+            for (let k = i; k < Math.min(path.length, i + 3); k++) N.bad.set(path[k].n, (N.bad.get(path[k].n) ?? 0) + 12);
+            break;
+          }
+        }
+        if (typeof goal === 'function' && secs() - planned > 2.5) break;
+        await sleep(50);
+      }
+      hands.hold('sprint', false);
+      await scenes();
+      await sleep(30);
+    }
+    still();
+    return false;
+  };
+
+  // ================================================================ talk, pages, scenes
+  const tapScene = () => hands.click(document.querySelector('#story .tap.on'));
+  /** Let a scene play, and answer it when it asks. */
+  const scenes = async () => {
+    for (let t = 0; t < 1200; t++) {
+      const S = g.story;
+      if (S.page.sheetUp && !S.director.scene) {
+        hands.click(document.querySelector('#story .paper button'));
+        await sleep(400);
+        continue;
+      }
+      if (!S.director.scene || S.director.scene.free) return;
+      still();
+      if (S.director.waiting) tapScene();
+      await sleep(120);
+    }
+    stall(`scene ${g.story.director.scene?.id} never ended`);
+  };
+  const pn = (sel) => document.querySelector('#ui > .pn')?.querySelector(sel);
+  /** The better of two rewards, as anybody would judge it: the one that beats what is worn by more. */
+  const converse = async () => {
+    const panels = g.rpg.panels;
+    for (let i = 0; i < 160 && panels.isOpen; i++) {
+      const t = panels.talk;
+      if (!t) {
+        hands.click(pn('[data-act="close"]'));
+        await sleep(250);
+        continue;
+      }
+      const s = t.steps[t.i];
+      if (s.k === 'line') hands.click(pn('.pn-dlg'));
+      else if (s.k === 'offer') hands.click(pn(s.q.kind === 'main' ? '[data-act="accept"]' : '[data-act="later"]'));
+      else {
+        if (!t.choice && s.q.rewards.choice.length) {
+          hands.click(pn('[data-act="choose"]'));
+          await sleep(150);
+        }
+        hands.click(pn('[data-act="collect"]'));
+      }
+      await sleep(130);
+    }
+  };
+  const talk = async (npc) => {
+    const a = () => g.rpg.npcs.get(npc);
+    for (let tries = 0; tries < 6; tries++) {
+      if (!(await goto(() => a()?.pos && { x: a().pos.x, y: a().pos.y, z: a().pos.z }, 2, { max: 420 }))) return false;
+      await fight(20);
+      for (let t = 0; t < 40; t++) {
+        await scenes();
+        const p = a().pos;
+        const [dx, dz] = [p.x - pl().x, p.z - pl().z];
+        turn(Math.atan2(dx, dz), -0.05, 0.6);
+        if (Math.hypot(dx, dz) > 1.7) push(dx, dz, 0.5);
+        else still();
+        if (await press((it) => it.id === `npc:${npc}`)) break;
+        await sleep(60);
+      }
+      still();
+      for (let w = 0; w < 10 && !g.rpg.panels.isOpen; w++) await sleep(100);
+      if (g.rpg.panels.isOpen) {
+        await converse();
+        await sleep(500);
+        await scenes();
+        return true;
+      }
+    }
+    stall(`${npc} would not talk (prompt ${picked()?.id ?? 'none'}, ${flat(a().pos, pl()).toFixed(1)} m off)`);
+    return false;
+  };
+
+  /** Between fights: wear what is better, from the bags, by the buttons. */
+  const dress = async () => {
+    const slots = { melee: 'dmg', ranged: 'dmg', hat: 'armor', coat: 'armor', boots: 'armor', charm: 'armor', tool: 'dmg', thrown: 'dmg' };
+    const worth = (it) => (!it ? -1 : (it.dps ?? 0) * 10 + (it.damage ?? it.dmg ?? 0) + (it.armor ?? 0) * 5 + (it.level ?? it.ilvl ?? 0) * 3 + ['common', 'uncommon', 'rare', 'epic', 'legendary'].indexOf(it.rarity));
+    if (g.rpg.panels.isOpen || g.state.dead || aggro().length) return;
+    const bags = g.state.save.bags;
+    const want = [];
+    for (let i = 0; i < bags.length; i++) {
+      const s = bags[i];
+      const def = s && P.item?.(s.id);
+      if (!def?.slot || !(def.slot in slots)) continue;
+      if ((def.reqLevel ?? def.level ?? 1) > g.state.level) continue;
+      const on = P.item(g.state.save.equipped[def.slot] ?? '');
+      if (worth(def) > worth(on)) want.push({ id: s.id, slot: def.slot, v: worth(def) });
+    }
+    if (!want.length) return;
+    want.sort((a, b) => b.v - a.v);
+    const once = new Set();
+    hands.tap('bags');
+    await sleep(500);
+    for (const w of want) {
+      if (once.has(w.slot) || !g.rpg.panels.isOpen) continue;
+      once.add(w.slot);
+      const i = g.state.save.bags.findIndex((s) => s?.id === w.id);
+      hands.click(pn(`[data-act="pick"][data-arg="${i}"]`));
+      await sleep(250);
+      hands.click(pn(`[data-act="equip"][data-arg^="${w.id}"]`));
+      await sleep(300);
+      log(`wears ${w.id}${g.state.save.equipped[w.slot] === w.id ? '' : ' (did not take)'}`);
+    }
+    for (let t = 0; t < 8 && g.rpg.panels.isOpen; t++) {
+      hands.click(pn('.pn-x'));
+      await sleep(250);
+    }
+  };
+
+  // ================================================================ the steps
+  const ground = (x, z) => g.terrain.heightAt(x, z);
+  const wpOf = (id) => {
+    const w = Q.waypoints().find((x) => x.questId === id);
+    return w && { x: w.x, y: w.y ?? ground(w.x, w.z), z: w.z, poi: w.poi };
+  };
+  const at = (id) => (Q.stateOf(id) === 'active' ? g.state.save.quests[id].objective : -1);
+
+  const hunt = async (id, oi, ids) => {
+    const w = wpOf(id);
+    const is = (m) => !ids || ids.includes(m.def.id) || ids.includes(m.def.rareOf);
+    const spots = P.spawns.filter((s) => (!ids || ids.includes(s.def)) && w && Math.hypot(s.x - w.x, s.z - w.z) < 130).map((s) => ({ x: s.x, y: s.y ?? ground(s.x, s.z), z: s.z }));
+    let k = 0;
+    const t0 = secs();
+    while (at(id) === oi && secs() - t0 < 420) {
+      await alive();
+      if (aggro().length) await fight();
+      await loot();
+      const m = foes(70).filter(is).sort((a, b) => a.wpos.distanceTo(pl()) - b.wpos.distanceTo(pl()))[0];
+      if (m) {
+        const seen = () => m.dead || m.gone || (m.wpos.distanceTo(pl()) < 24 && sees(m));
+        const ok = await goto(() => (m.dead ? null : { x: m.wpos.x, y: m.wpos.y, z: m.wpos.z }), 5, { until: seen, max: 60, dy: 6 });
+        for (let t = 0; t < 400 && !m.dead && !m.gone && !g.state.dead && at(id) === oi && (sees(m) || t < 20); t++) {
+          beat(m);
+          await sleep(70);
+        }
+        still();
+        if (!ok && !m.dead) await sleep(400);
+        continue;
+      }
+      const s = spots.length ? spots[k++ % spots.length] : w;
+      if (!s) return stall('nobody to hunt, and no waypoint'), false;
+      await goto(s, 9, { until: () => foes(45).some(is), max: 200, dy: 8 });
+      if (!spots.length) await sleep(1000);
+    }
+    return at(id) !== oi;
+  };
+  const loot = async () => {
+    const bags = (g.pickups.bags ?? []).filter((b) => b.live && flat(b.group.position, pl()) < 22 && Math.abs(b.group.position.y - pl().y) < 3);
+    for (const b of bags.slice(0, 4)) {
+      if (aggro().length) return;
+      await goto({ x: b.group.position.x, y: b.group.position.y, z: b.group.position.z }, 0.8, { max: 8, until: () => !b.live });
+    }
+  };
+  const useProp = async (key, reach = 1.4) => {
+    for (let tries = 0; tries < 5; tries++) {
+      const it = g.rpg.interact.get(key);
+      if (!it) return false;
+      if (!(await goto(() => ({ x: it.pos.x, y: it.pos.y, z: it.pos.z }), reach, { max: 300, dy: 3 }))) return false;
+      for (let t = 0; t < 30; t++) {
+        turn(Math.atan2(it.pos.x - pl().x, it.pos.z - pl().z), -0.2, 0.6);
+        if (flat(it.pos, pl()) > 0.9) push(it.pos.x - pl().x, it.pos.z - pl().z, 0.4);
+        else still();
+        if (await press((x) => x.id === key)) return true;
+        await sleep(60);
+      }
+      still();
+      await fight(20);
+    }
+    stall(`${key}: the prompt never came (saw ${picked()?.id ?? 'none'})`);
+    return false;
+  };
+
+  // ---- the train
+  const along = (v, z) => {
+    const c = g.train.toWorld(v, new THREE.Vector3(0, 0, z), new THREE.Vector3());
+    return c;
+  };
+  /** Go forward (or back) along the cars until `stop`. */
+  const roofs = async (dir, stop, max = 90) => {
+    const t0 = secs();
+    // g.player.speed is what the stick asks for: getting anywhere is measured on the car
+    let was = 1e9;
+    let gain = 9;
+    let stuck = 0;
+    while (!stop() && secs() - t0 < max && !g.state.dead) {
+      if (g.story.director.scene) {
+        await scenes();
+        continue;
+      }
+      const v = g.train.riding;
+      if (!v) {
+        still();
+        if (!g.story.opening.on && g.player.grounded && secs() - t0 > 3) return false;
+        await sleep(60);
+        continue;
+      }
+      // (a man on the roof above is for when you are up there)
+      const lz = g.train.toLocal(v, pl(), new THREE.Vector3()).z;
+      gain += (Math.min(9, Math.abs(lz - was) / 0.07) - gain) * 0.4;
+      was = lz;
+      const m = foes(9).find((x) => Math.abs(x.wpos.y - pl().y) < 0.9 && (stuck < 3 || flat(x.wpos, pl()) < 2.6));
+      if (m) {
+        beat(m, { melee: true });
+        if (flat(m.wpos, pl()) > 2.6 && gain < 0.7) stuck++;
+        await sleep(70);
+        continue;
+      }
+      if (/GET DOWN/i.test(document.querySelector('#story .hint.on')?.textContent ?? '') && !P.ducked) {
+        P.ducked = true;
+        setTimeout(() => hands.tap('dodge'), 1600);
+      }
+      const yaw = v.yaw + (dir > 0 ? 0 : Math.PI);
+      turn(yaw, -0.1, 0.4);
+      // back to the middle of the car as you go
+      const l = g.train.toLocal(v, pl(), new THREE.Vector3());
+      const s = Math.max(-0.5, Math.min(0.5, -l.x * 0.6));
+      push(Math.sin(yaw) + Math.cos(v.yaw) * s, Math.cos(yaw) - Math.sin(v.yaw) * s);
+      stuck = gain < 0.9 && g.player.grounded ? stuck + 1 : 0;
+      if (stuck > 8) {
+        if (picked()?.kind === 'train' && picked().label === 'Climb up') hands.tap('interact');
+        else hands.tap('jump');
+        stuck = 0;
+      }
+      await sleep(60);
+    }
+    still();
+    return stop();
+  };
+  const board = async (id) => {
+    const w = wpOf(id) ?? { x: 264, y: 21, z: 206 };
+    for (let tries = 0; tries < 4 && !g.train.riding; tries++) {
+      // a spot beside the line, near where the quest says
+      let best = null;
+      let bd = 1e9;
+      const p = [0, 0, 0];
+      for (let s = 0; s < g.train.path.length; s += 2) {
+        g.train.path.at(s, p);
+        const e = Math.hypot(p[0] - w.x, p[2] - w.z);
+        if (e < 70 && e < bd && g.world.rail.kindAt(s) === 'grade') (bd = e), (best = { x: p[0], y: p[1], z: p[2] });
+      }
+      if (!best || !(await goto(best, 3.4, { max: 420 }))) return stall('could not get to the line'), false;
+      for (let t = 0; t < 1800 && !g.train.riding; t++) {
+        if (aggro(18).length) await fight(20);
+        const v = g.train.vehicles.map((x) => x).sort((a, b) => flat(a.pos, pl()) - flat(b.pos, pl()))[0];
+        turn(Math.atan2(v.pos.x - pl().x, v.pos.z - pl().z), 0, 0.3);
+        if (picked()?.id.startsWith('train:') && g.train.vehicles.indexOf(v) >= 2) hands.tap('interact');
+        await sleep(70);
+      }
+      await sleep(900);
+    }
+    return !!g.train.riding;
+  };
+
+  const duel = async (key) => {
+    let won = null;
+    const off = bus.on('duel:finished', (e) => (won = e.won));
+    for (let tries = 0; tries < 8 && !won; tries++) {
+      won = null;
+      if (!g.duels.active) {
+        const st = g.duels.stands.find((s) => s.def.id === key);
+        if (!(await goto({ x: st.pos.x, y: st.pos.y, z: st.pos.z }, 3, { max: 200 }))) break;
+        await press((it) => it.id === `duel:${key}`);
+        await sleep(400);
+      }
+      for (let t = 0; won === null && t < 900 && (g.duels.active || t < 60); t++) {
+        const run = g.duels.run;
+        if (run?.phase === 'draw') {
+          if (run.drew < 0) await sleep(190), hands.tap('attack');
+          else if (run.t >= run.cock && document.querySelector('.ret')?.classList.contains('hot')) hands.tap('attack');
+        }
+        await sleep(30);
+      }
+      if (won === false) log('lost the draw');
+      await alive();
+      await sleep(900);
+    }
+    off();
+    return !!won;
+  };
+
+  /** The bottles on a fence: stand at the post, press it, and shoot what is still up, one after another. */
+  const shoot = async (id, oi, act) => {
+    const A = g.extras.activities;
+    for (let tries = 0; tries < 6 && at(id) === oi; tries++) {
+      if (!(await useProp(`extras:act:${act}`))) return false;
+      await sleep(600);
+      for (let t = 0; t < 1200 && A.run && at(id) === oi; t++) {
+        if (g.combat.stance !== 'gun' && t % 8 === 0) hands.tap('ranged');
+        const e = g.gfx.camera.position;
+        const b = A.run.targets.filter((x) => !x.hit).sort((p, q) => flat(p, pl()) - flat(q, pl()))[0];
+        if (b) {
+          const [dx, dy, dz] = [b.x - e.x, b.y + 0.22 - e.y, b.z - e.z];
+          const [yaw, pitch] = [Math.atan2(dx, dz), Math.atan2(dy, Math.hypot(dx, dz))];
+          turn(yaw, pitch, 0.35);
+          if (Math.abs(wrap(yaw - g.cam.yaw)) < 0.012 && Math.abs(pitch - g.cam.pitch) < 0.012 && A.run.phase === 'run') hands.tap('attack');
+        }
+        await sleep(60);
+      }
+      await sleep(1200);
+      if (at(id) === oi) log(`${act}: not good enough, going again`);
+    }
+    return at(id) !== oi;
+  };
+
+  const chase = async (id, oi) => {
+    const F = g.story.chase;
+    const t0 = secs();
+    while (at(id) === oi && secs() - t0 < 200) {
+      if (await alive()) continue;
+      if (aggro(16).length && !g.horse.mounted) await fight(15);
+      if (!g.horse.mounted) {
+        const h = g.horse.pos;
+        const d = flat(h, pl());
+        if (g.horse.present && d < 14 && secs() - t0 < 45) {
+          push(h.x - pl().x, h.z - pl().z);
+          turn(Math.atan2(h.x - pl().x, h.z - pl().z), 0, 0.3);
+          if (d < 2.7) (still(), hands.tap('mount'));
+          await sleep(120);
+          continue;
+        }
+        if (secs() - t0 < 30 && Math.random() < 0.02) hands.tap('mount');
+      }
+      const [dx, dz] = [F.pos.x - pl().x, F.pos.z - pl().z];
+      turn(Math.atan2(dx, dz), -0.1, 0.25);
+      push(dx, dz);
+      hands.hold('sprint', true);
+      await sleep(60);
+    }
+    hands.hold('sprint', false);
+    still();
+    if (g.horse.mounted) hands.tap('mount');
+    await sleep(900);
+    return at(id) !== oi;
+  };
+
+  const lasso = async (id, oi, key) => {
+    if (!g.state.weapon('tool')) {
+      await dress();
+      if (!g.state.weapon('tool')) stall('the lariat is in the bags and will not go on');
+    }
+    const t0 = secs();
+    const posts = (await import('/src/world/lariat.ts')).LARIAT_POSTS;
+    while (at(id) === oi && secs() - t0 < 240) {
+      await alive();
+      let to = null;
+      if (key === 'lariat:anchor') {
+        const w = wpOf(id);
+        const a = g.rpg.interact.list.filter((x) => x.id.startsWith('lariat:') && x.id.endsWith(':foot') && flat(x.pos, w) < 80).sort((p, q) => flat(p.pos, w) - flat(q.pos, w))[0];
+        if (!a) return stall('no bluff to haul up'), false;
+        if (!(await useProp(a.id))) return false;
+        for (let t = 0; t < 80 && at(id) === oi; t++) {
+          hands.stick(0, 1);
+          await sleep(100);
+        }
+        still();
+        continue;
+      }
+      if (key === 'lariat:post') {
+        const w = wpOf(id);
+        const p = posts.map((q) => ({ ...q, y: ground(q.x, q.z) })).sort((a, b) => flat(a, w) - flat(b, w))[f0(secs()) % 3];
+        to = () => p;
+      } else {
+        const m = foes(120).filter((x) => x.def.id === 'tin_rider').sort((a, b) => a.wpos.distanceTo(pl()) - b.wpos.distanceTo(pl()))[0];
+        if (m) to = () => ({ x: m.wpos.x, y: m.wpos.y, z: m.wpos.z });
+        else {
+          const s = P.spawns.find((x) => x.def === 'tin_rider');
+          await goto(s ? { x: s.x, y: s.y ?? ground(s.x, s.z), z: s.z } : wpOf(id), 14, { run: true, max: 120, until: () => foes(60).some((x) => x.def.id === 'tin_rider') });
+          await sleep(300);
+          continue;
+        }
+      }
+      if (flat(to(), pl()) > 8) await goto(to, 7, { run: true, max: 40 });
+      for (let t = 0; t < 14; t++) {
+        turn(Math.atan2(to().x - pl().x, to().z - pl().z), -0.05, 0.6);
+        await sleep(50);
+      }
+      still();
+      hands.tap('lariat');
+      await sleep(1500);
+    }
+    return at(id) !== oi;
+  };
+
+  /** Shoot the Queen from the roof she is not on, and stay off its edge. */
+  const queen = async (id, oi) => {
+    const t0 = secs();
+    while (at(id) === oi && secs() - t0 < 600) {
+      if (await alive()) continue;
+      if (!g.train.riding) {
+        await board(id);
+        continue;
+      }
+      const m = g.queen.mob;
+      if (m && !m.dead && !m.burrowed) {
+        const p = pl();
+        const c = m.center(new THREE.Vector3());
+        const e = g.gfx.camera.position;
+        if (g.combat.stance !== 'gun') hands.tap('ranged');
+        const off = turn(Math.atan2(c.x - e.x, c.z - e.z), Math.atan2(c.y - e.y, Math.hypot(c.x - e.x, c.z - e.z)), 0.45);
+        if (off < 0.15) hands.tap('attack');
+        if (g.state.hp < g.state.maxHp * 0.6) hands.tap('heal');
+        if (g.mobs.underBlow && g.train.riding && Math.random() < 0.4) {
+          const yaw = g.train.riding.yaw + (Math.random() < 0.5 ? 0 : Math.PI);
+          push(Math.sin(yaw), Math.cos(yaw));
+          hands.tap('dodge');
+        } else still();
+        void p;
+      } else still();
+      await sleep(80);
+    }
+    return at(id) !== oi;
+  };
+
+  const step = async (id, oi, o) => {
+    const w = wpOf(id);
+    switch (o.type) {
+      case 'reach':
+        return goto(w, Math.max(2, (o.radius ?? 12) * 0.6), { max: 500, until: () => at(id) !== oi, dy: 9 });
+      case 'talk':
+        return talk(o.npc);
+      case 'kill': {
+        const ids = Array.isArray(o.enemy) ? o.enemy : [o.enemy];
+        if (id === 'mq13') return queen(id, oi);
+        if (ids[0] === 'boss_bess') {
+          for (let t = 0; t < 200 && at(id) === oi; t++) {
+            if (await alive()) await board(id);
+            if (!g.train.riding && !(await board(id))) return false;
+            await roofs(1, () => at(id) !== oi || (g.train.vehicles.indexOf(g.train.riding) <= 1 && !foes(9).length), 60);
+            const m = foes(14)[0];
+            if (m) beat(m, { melee: true });
+            await sleep(70);
+          }
+          return at(id) !== oi;
+        }
+        if (w) await goto(w, 26, { max: 500, dy: 12, until: () => at(id) !== oi || foes(40).some((m) => ids.includes(m.def.id)) });
+        return hunt(id, oi, ids);
+      }
+      case 'collect': {
+        const pk = Q.pickups().find((p) => p.questId === id && p.item === o.item);
+        if (pk) {
+          if (w) await goto(w, 12, { max: 500, dy: 9 });
+          return useProp(`pickup:${id}:${o.item}`);
+        }
+        await loot();
+        if (at(id) !== oi) return true;
+        const from = P.drops(o.item);
+        if (!from.length) return stall(`${o.item}: nothing drops it, and it is not lying anywhere`), false;
+        return hunt(id, oi, from);
+      }
+      case 'interact': {
+        if (w) await goto(w, 12, { max: 500, dy: 9 });
+        return useProp(o.id);
+      }
+      case 'event': {
+        const key = o.key ?? '';
+        if (key === 'opening:hand') return roofs(1, () => at(id) !== oi, 150);
+        if (key === 'foreman:caught') return chase(id, oi);
+        if (key.startsWith('lariat:')) {
+          if (w) await goto(w, 22, { max: 500, dy: 9 });
+          return lasso(id, oi, key);
+        }
+        if (key === 'train:engine') {
+          if (!g.train.riding && !(await board(id))) return false;
+          return roofs(1, () => at(id) !== oi, 120);
+        }
+        if (key === 'queen:driven_off') return queen(id, oi);
+        if (key === 'scene:cord' || o.event === 'train:captured') {
+          for (let t = 0; t < 60 && at(id) === oi; t++) {
+            if (!g.train.riding && !(await board(id))) return false;
+            await roofs(1, () => at(id) !== oi || g.train.riding === g.train.loco, 60);
+            const it = g.rpg.interact.get(key === 'scene:cord' ? 'story:cord' : 'train:throttle');
+            if (it && !g.train.driving) push(it.pos.x - pl().x, it.pos.z - pl().z, 0.6);
+            await press((x) => x.id === 'story:cord' || x.id === 'train:throttle');
+            if (g.train.driving) hands.stick(0, 1);
+            await scenes();
+            await sleep(500);
+          }
+          return at(id) !== oi;
+        }
+        if (key.startsWith('scene:')) {
+          const who = { rim: 'amos', dollar: 'amos' }[key.slice(6)];
+          const n = who && g.rpg.npcs.get(who);
+          if (n) await goto(() => ({ x: n.pos.x, y: n.pos.y, z: n.pos.z }), 2.5, { max: 500, until: () => g.story.director.scene });
+          else await fight(20);
+          still();
+          for (let t = 0; t < 700 && at(id) === oi; t++) {
+            await scenes();
+            await sleep(120);
+          }
+          return at(id) !== oi;
+        }
+        if (o.event === 'ride:ended') {
+          const L = N && g.rides.lift(key);
+          if (L) {
+            const here = L.def.stops.reduce((b, y, i) => (Math.abs(y - pl().y) < Math.abs(L.def.stops[b] - pl().y) ? i : b), 0);
+            const land = { x: L.def.x, y: L.def.stops[here], z: L.def.z + (L.def.sides[here] || 1) * 2.6 };
+            if (!(await goto(land, 1.2, { max: 420 }))) return false;
+            const meta = { id: key, x: L.def.x, z: L.def.z, sides: L.def.sides };
+            return lift({ kind: 'lift', l: meta, from: here, stop: here === 0 ? L.def.stops.length - 1 : 0 });
+          }
+          if (key === 'ore_cart') {
+            if (!(await useProp('cart:ore_line', 2))) return false;
+            for (let t = 0; t < 900 && at(id) === oi; t++) {
+              if (t % 12 === 0) hands.stick(0, 1);
+              await sleep(200);
+            }
+            still();
+            return at(id) !== oi;
+          }
+        }
+        if (o.event === 'activity:finished') {
+          if (w) await goto(w, 12, { max: 500, dy: 9 });
+          return shoot(id, oi, key);
+        }
+        if (o.event === 'train:boarded') return board(id);
+        if (o.event === 'duel:finished') return duel(key);
+      }
+    }
+    stall(`does not know how to do ${o.type} ${o.event ?? ''} ${o.key ?? ''}`);
+    return false;
+  };
+
+  const MAINS = Array.from({ length: 13 }, (_, i) => `mq${String(i + 1).padStart(2, '0')}`);
+  P.start = async (o = {}) => {
+    const giveUp = o.giveUp ?? 900;
+    const [sp, ds, lt, it, en] = await Promise.all([import('/src/game/data/spawns.ts'), import('/src/game/data/dungeon-spawns.ts'), import('/src/game/data/loot.ts'), import('/src/game/data/items.ts'), import('/src/game/data/enemies.ts')]);
+    P.spawns = [...sp.SPAWNS, ...ds.DUNGEON_SPAWNS];
+    P.item = it.getItem;
+    P.drops = (item) => {
+      const t = new Set(lt.LOOT.filter((x) => [...x.rolls, ...(x.oneOf ?? [])].some((e) => e.id === item)).map((x) => x.id));
+      return en.ENEMIES.filter((e) => t.has(e.loot)).map((e) => e.id);
+    };
+    log(`the ground: ${await loadNav()} spots`);
+    for (const id of MAINS) {
+      if (Q.stateOf(id) === 'done') continue;
+      const began = secs();
+      while (Q.stateOf(id) !== 'done') {
+        await alive();
+        await scenes();
+        if (g.rpg.panels.isOpen) await converse();
+        const def = Q.def(id);
+        const s = Q.stateOf(id);
+        const key = `${id}.${s === 'active' ? at(id) : s}`;
+        if (P.now !== key) {
+          P.now = key;
+          P.since = secs();
+          log(`${key} ${s === 'active' ? def.objectives[at(id)].text : ''}`);
+        } else if (secs() - P.since > giveUp) {
+          P.done = `stopped at ${key} after ${giveUp} s of trying`;
+          log(P.done);
+          still();
+          return;
+        }
+        if (s === 'locked') {
+          P.done = `stopped: ${id} is locked at level ${g.state.level}`;
+          log(P.done);
+          return;
+        }
+        if (id !== 'mq01') await dress();
+        const oi = at(id);
+        if (s === 'active') await step(id, oi, def.objectives[oi]);
+        else if (s === 'available') await talk(def.giver);
+        else if (s === 'ready' && def.turnIn !== 'auto') await talk(def.turnIn);
+        if (at(id) !== oi || Q.stateOf(id) !== s) P.steps.push({ key, secs: f0(secs() - P.since) });
+        // a step it cannot do at all: no use trying it five times a second
+        const stuck = P.stalls.find((x) => x.at === key);
+        await sleep(stuck ? Math.min(5000, 400 * stuck.times) : 200);
+      }
+      log(`== ${id} done in ${f0(secs() - began)} s, level ${g.state.level}, ${P.deaths} deaths so far`);
+    }
+    P.done = 'finished all thirteen';
+    log(P.done);
+  };
+  P.poll = () => {
+    const p = pl();
+    return JSON.stringify({ out: P.out.splice(0), done: P.done, now: P.now, pos: [f0(p.x), f0(p.y), f0(p.z)], hp: f0(g.state.hp), t: f0(secs()) });
+  };
+  P.start(window.__plo).catch((e) => {
+    P.done = `the bot broke: ${e.stack}`;
+    log(P.done);
+  });
+  return 'started';
+})();

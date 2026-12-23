@@ -20,5 +20,6 @@ if (q.has('cam') || q.has('show')) {
   base
     .then(() => import('./game/game'))
     .then(({ Game }) => Game.boot(canvas, document.getElementById('ui') as HTMLElement))
+    .then(() => (q.has('people') ? import('./debug/people') : undefined))
     .catch(fail);
 }
