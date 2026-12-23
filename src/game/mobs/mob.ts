@@ -16,7 +16,7 @@ import { cameFrom, closeSpeed, MEND, MEND_AFTER, OPEN } from '../blows-logic';
 import { armourFactor, plateOf } from './foe-logic';
 import { behind, SHUT } from '../crowe-logic';
 import { RISE } from './body';
-import { CLEAR, RISE_REACH, clearSpot, fairAttack } from './fair-logic';
+import { CLEAR, FEEL_EVERY, RISE_REACH, clearSpot, fairAttack, flyHeight } from './fair-logic';
 import { SWEEP } from './queen-foe';
 import { tailCrosses } from '../../chars/queenMoves';
 import type { Attack, Hazard, MobBrain, MobView, PlayerSense } from './types';
@@ -1062,11 +1062,32 @@ export class Mob implements MobView {
       return;
     }
     if (this.flying) {
+      // it looks where it is going a few times a second, far enough ahead to turn, and slides off rock
+      this.feelT -= dt;
+      if (this.feelT <= 0 && sp > 0.3) {
+        this.feelT = FEEL_EVERY;
+        const h = ph.raycast(_a.copy(this.pos), _b.set(vx / sp, 0, vz / sp), this.body.radius + 0.5 + sp * FEEL_EVERY * 2);
+        const l = h ? Math.hypot(h.normal.x, h.normal.z) : 0;
+        this.wallOn = l > 0.3;
+        if (h && l > 0.3) this.wall.set(h.normal.x / l, 0, h.normal.z / l);
+      }
+      if (this.wallOn) {
+        const into = vx * this.wall.x + vz * this.wall.z;
+        if (into < 0) {
+          // (all of the way in, and a little back out)
+          vx -= this.wall.x * (into - 0.8);
+          vz -= this.wall.z * (into - 0.8);
+          this.blocked = true;
+        }
+      }
       this.pos.x += vx * dt;
       this.pos.z += vz * dt;
       this.altNow += (this.alt - this.altNow) * Math.min(1, dt * 2);
-      const gy = ph.groundY(this.pos.x, this.pos.y + 6, this.pos.z, 80);
-      const want = (gy > -Infinity ? gy : this.home.y) + this.altNow;
+      // (from just over itself first: from six metres up, the roof of a cave was its ground)
+      let gy = ph.groundY(this.pos.x, this.pos.y + 1, this.pos.z, 80);
+      if (gy === -Infinity) gy = ph.groundY(this.pos.x, this.pos.y + 6, this.pos.z, 80);
+      const own = gy > -Infinity ? gy : this.home.y;
+      const want = this.aggro && !this.leaving ? flyHeight(own, this.player.y, this.altNow) : own + this.altNow;
       this.pos.y += (want - this.pos.y) * Math.min(1, dt * 3);
       return;
     }
@@ -1134,6 +1155,11 @@ export class Mob implements MobView {
 
   /** Which way round an obstacle a burrower goes. */
   private skirt = 1;
+  /** A flyer's look ahead: seconds to the next, whether rock is there, which way it faces, and how much of a swoop's way out is clear. */
+  private feelT = 0;
+  private wallOn = false;
+  private wall = new THREE.Vector3();
+  private outBy = 1;
 
   /** The last `ground` found rock hanging over open ground lower than the probe starts. */
   private roofed = false;
@@ -1444,12 +1470,25 @@ export class Mob implements MobView {
         }
         const len = this.from.distanceTo(this.to) * 2;
         const u = ((t - a.windup) * a.speed) / Math.max(1, len);
+        if (!this.fired) {
+          // the way out is as long as the way in, or as far as the rock behind them
+          this.fired = true;
+          _c.set(this.to.x - this.from.x, this.from.y - this.to.y, this.to.z - this.from.z);
+          const out = _c.length();
+          const h = out > 0.1 && !this.frame ? host.physics.raycast(this.to, _c.divideScalar(out), out + this.body.radius + 0.5) : null;
+          this.outBy = h ? THREE.MathUtils.clamp((h.dist - this.body.radius - 0.5) / out, 0, 1) : 1;
+        }
         if (u < 1) {
           // down through the target and up the other side
-          _c.set(this.to.x * 2 - this.from.x, this.from.y, this.to.z * 2 - this.from.z);
+          const by = this.outBy;
+          _c.set(this.to.x + (this.to.x - this.from.x) * by, this.to.y + (this.from.y - this.to.y) * by, this.to.z + (this.to.z - this.from.z) * by);
           const k = 1 - u;
           _d.copy(this.pos);
-          this.pos.set(k * k * this.from.x + 2 * k * u * this.to.x + u * u * _c.x, k * k * this.from.y + 2 * k * u * (this.to.y * 2 - this.from.y * 0.5 - _c.y * 0.5) + u * u * _c.y, k * k * this.from.z + 2 * k * u * this.to.z + u * u * _c.z);
+          this.pos.set(
+            k * k * this.from.x + 2 * k * u * (this.to.x * 2 - this.from.x * 0.5 - _c.x * 0.5) + u * u * _c.x,
+            k * k * this.from.y + 2 * k * u * (this.to.y * 2 - this.from.y * 0.5 - _c.y * 0.5) + u * u * _c.y,
+            k * k * this.from.z + 2 * k * u * (this.to.z * 2 - this.from.z * 0.5 - _c.z * 0.5) + u * u * _c.z,
+          );
           this.yaw = Math.atan2(this.pos.x - _d.x, this.pos.z - _d.z);
           if (!this.hitDone && Math.hypot(p.x - this.pos.x, p.y + 1 - this.pos.y, p.z - this.pos.z) < a.reach + 0.5) {
             this.hitDone = true;

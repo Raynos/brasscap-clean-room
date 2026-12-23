@@ -292,7 +292,9 @@ class Core implements MobBrain {
         const dz = m.z - m.homeZ;
         const d = Math.hypot(dx, dz) || 1;
         const err = clamp((d - 5) / 3, -1, 1);
-        m.move(-dz / d - (dx / d) * err, dx / d - (dz / d) * err, sp * 0.35);
+        turnBack(m);
+        const s = side(m);
+        m.move((-dz / d) * s - (dx / d) * err, (dx / d) * s - (dz / d) * err, sp * 0.35);
         return;
       }
       case 'wander':
@@ -884,6 +886,13 @@ function wyrmOnFight(m: MobView): void {
  */
 const FIGHT_ALT = 3.4;
 
+/** Rock ahead: it wheels the other way, and gives that a moment before it changes its mind. */
+function turnBack(m: MobView): void {
+  if (!m.blocked || m.time < (m.mem.turnAt ?? 0)) return;
+  m.mem.turnAt = m.time + 0.9;
+  m.mem.side = -side(m);
+}
+
 const flyerFight: Fight = (m) => {
   const mem = m.mem;
   const bat = m.def.look === 'cave_bat';
@@ -891,6 +900,7 @@ const flyerFight: Fight = (m) => {
   mem.r ??= bat ? rand(m, 4, 6) : rand(m, 8, 10);
   m.setAltitude(Math.min(mem.alt || 7, FIGHT_ALT));
   if (m.busy || m.staggered) return;
+  turnBack(m);
   if (bat && m.time >= (mem.jt ?? 0)) {
     // erratic: new jitter and sometimes a reversal every few tenths
     mem.jt = m.time + rand(m, 0.3, 0.6);

@@ -168,3 +168,14 @@ export function clearSpot(x: number, z: number, reach: number, from: number, ok:
   }
   return null;
 }
+
+/** Seconds between a flyer's looks at what is in front of it. */
+export const FEEL_EVERY = 0.2;
+/** Metres over the drifter a flyer in a fight may be, and over whatever is under itself it must be. */
+export const FLY_OVER = 5;
+export const FLY_CLEAR = 1.2;
+
+/** How high a flyer in a fight holds: measured from the drifter's ground, not from the top of the butte it happens to be over. */
+export function flyHeight(own: number, theirs: number, alt: number): number {
+  return Math.max(own + FLY_CLEAR, theirs + Math.min(alt, FLY_OVER));
+}
