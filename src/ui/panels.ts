@@ -8,6 +8,7 @@ import './signs.css';
 import './paper.css';
 import './talk.css';
 import './trade.css';
+import { dailyNotice } from './notices';
 import { PanelFocus } from './panel-focus';
 import { bus } from '../core/events';
 import type { AnyItemDef, GearDef, ItemDef, WeaponClass, WeaponDef } from '../game/defs';
@@ -287,6 +288,7 @@ interface Stat {
   label: string;
   v: number;
   fmt: Fmt;
+  display?: string;
   /** 1 = more is better, -1 = less is better, 0 = neutral. */
   dir: 1 | -1 | 0;
 }
@@ -317,7 +319,9 @@ function weaponStats(w: WeaponDef, st: PlayerState): Stat[] {
   const ranged = w.slot === 'ranged';
   const hit = weaponBaseHit(w, lvl, st.power);
   // per shot, so a scattergun compares fairly with a revolver
-  out.push({ k: 'dmg', label: w.pellets ? `Damage (${w.pellets} pellets)` : 'Damage', v: Math.round(hit * (w.pellets ?? 1)), fmt: 'int', dir: 1 });
+  const count = w.cls === 'coachgun' ? (w.pellets ?? 1) : 1;
+  out.push({ k: 'dmg', label: 'Damage', v: Math.round(hit * count), fmt: 'int', dir: 1,
+    display: count > 1 ? `${Math.round(hit)} × ${count}` : undefined });
   if (melee || ranged) out.push({ k: 'dps', label: 'Damage / sec', v: Math.round(weaponDps(w, lvl, st.power)), fmt: 'int', dir: 1 });
   if (w.critChance > 0) out.push({ k: 'crit', label: 'Crit chance', v: w.critChance, fmt: 'pct', dir: 1 });
   if (w.rpm) out.push({ k: 'rpm', label: 'Fire rate', v: w.rpm, fmt: 'rpm', dir: 1 });
@@ -1267,7 +1271,6 @@ export class Panels {
     switch (m) {
       case 'bags':
         title = 'Saddlebags';
-        sub = `${st.inv.used} / ${st.inv.capacity} slots`;
         html = this.bagsHtml();
         break;
       case 'character':
@@ -1405,7 +1408,7 @@ export class Panels {
         if (Math.abs(d) > 1e-6) delta = `<em class="${d * (s.dir || 1) > 0 ? 'up' : 'dn'}">${fmtStat(d, s.fmt, true)}</em>`;
         else if (cur) delta = '<em class="eq">=</em>';
       }
-      rows += `<div class="st"><span>${esc(s.label)}</span><b>${fmtStat(s.v, s.fmt)}</b>${delta}</div>`;
+      rows += `<div class="st"><span>${esc(s.label)}</span><b>${s.display ?? fmtStat(s.v, s.fmt)}</b>${delta}</div>`;
     }
     for (const b of old) {
       if (stats.find((x) => x.k === b.k)) continue;
@@ -2454,14 +2457,14 @@ export class Panels {
     const who = s.k === 'line' ? (me ? undefined : getNpc(s.who)) : npc;
     const board = t.conv.npc === 'board';
     const name = me ? 'You' : (who?.name ?? npc?.name ?? (board ? 'Bounty Board' : ''));
-    const role = me ? '' : (who?.role ?? (board ? 'Wanted' : ''));
+    const role = me ? '' : (who?.role ?? (board && s.k === 'line' ? 'TODAY' : ''));
     const trade = t.conv.shop ? `<button type="button" class="pb ghost sm" data-act="trade">${icon('coin')}<span>Trade</span></button>` : '';
     let body = '';
     let acts = '';
     if (board && s.k === 'line') {
-      const daily = t.conv.lines.slice(1).map(l => `<p class="poster">${esc(l.text)}</p>`).join('');
+      const daily = t.conv.lines.slice(1).map(l => dailyNotice(l.text) ?? `<p class="poster">${esc(l.text)}</p>`).join('');
       const jobs = t.conv.offers.map(q =>
-        `<button type="button" class="poster" data-act="poster" data-arg="${esc(q.id)}">${esc(q.name)}</button>`).join('');
+        `<button type="button" class="poster" data-act="poster" data-arg="${esc(q.id)}"><small>WANTED</small>${icon('hat')}<strong>${esc(q.name)}</strong><b>${q.rewards.money}</b></button>`).join('');
       body = `<div class="dl-card notices">${daily}${jobs || (!daily ? `<p>${esc(s.text)}</p>` : '')}</div>`;
       acts = `<button type="button" class="pb pri grow" data-act="dlgnext">${jobs ? 'Read poster' : 'Done'}</button>`;
     } else if (s.k === 'line') {

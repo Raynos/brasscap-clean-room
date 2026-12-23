@@ -118,8 +118,30 @@
   padding-block: 24px 18px;
   background: var(--nail), var(--pulp);
 }
-#ui .paper .poster:first-child { color: #622312; }
+
 #ui .paper button.poster { text-decoration: underline; text-underline-offset: 4px; }
 #ui.portrait .pn .board .notices { grid-template-columns: 1fr; }
 #ui.landscape .pn .board .notices { grid-template-columns: repeat(3, minmax(0,1fr)); }
 #ui.landscape .pn .board .poster { font-size: 15px; padding-inline: 8px; }
+#ui .pn .poster:is(article,button) {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 3px;
+  line-height: 1.12;
+  justify-content: center;
+}
+#ui .pn .poster small { font: bold 15px Georgia, serif; letter-spacing: .15em; }
+#ui .pn .poster strong { font: bold 21px/1.06 Georgia, serif; }
+#ui .pn .poster > span { font: 16px/1.15 var(--f-body); }
+#ui .pn .poster svg { width: 50px; height: 32px; flex-shrink: 0; }
+#ui .pn .poster b { font: bold 26px/1 Georgia, serif; margin-top: auto; }
+.poster .tally { display: flex; gap: 8px; align-items: center; padding: 3px; }
+.tally i { display: inline-block; width: 5px; height: 12px; border: 1px solid; transform: skew(-12deg); margin: 0 2px; }
+.tally i.filled { background: currentColor; }
+#ui.landscape .pn .board .poster { gap: 2px; padding-block: 17px 11px; }
+#ui.landscape .pn .board .poster strong { font-size: 18px; }
+#ui.landscape .pn .board .poster svg { height: 24px; }
+#ui.landscape .pn .board .notices { padding-block: 3px; }
+#ui.portrait .pn .board .poster { padding-block: 20px 12px; }
+#ui.portrait .pn .bags .bg-cap .bar { display: none; }
