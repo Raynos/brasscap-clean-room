@@ -217,3 +217,108 @@ circular pool and gold bell just above center, two pillar bases behind, open
 route along SOUTHERN half from stair cut on RIGHT to stair exit on LEFT, rear
 bedrolls and sacks against top wall. Deep shadows around chamber. No
 lettering.
+
+## lazy-k
+
+Paint ONE very wide 2.55:1 landscape environment design sheet for Brasscap
+Mesa, an original 1880s western third-person game. Three ADJACENT pictures,
+same height, narrow warm ivory gutters, exactly this layout: LEFT 19% is one
+very tall 9:19 portrait phone view, MIDDLE 59% is a dominant wide 16:10
+desktop gameplay painting from the same spot, RIGHT 22% is a separate small
+colored orthographic location PLAN viewed from DIRECTLY ABOVE like a
+handcrafted relief map, no horizon, showing the walkable ground and routes,
+buildings and props from straight overhead. No titles or annotations. All
+three pictures of the same place. No device frames, borders around page,
+compass, numbers, logos, letters, words or HUD anywhere. Signboards and
+papers completely BLANK.
+The two player views show the same first glimpse from a slightly elevated
+over-shoulder camera. In both anchor the foreground with the SAME single
+SMALL whole fully clothed adult woman courier from behind, broad flat
+charcoal hat, wind-red neck scarf, dark braid, split sand duster, oxblood
+satchel at left hip, dark boots. Her height around one quarter of panel,
+boots visible, offset at lower left. A striking clear focal point and
+unobstructed ground path even at phone size. All people fictional clothed
+adults. A gorgeous considered playable 3D environment, rich faceted
+hand-designed planes, broad vertex color, bright bevels, contact shadows,
+surface color pooling into violet recesses, gold light scattering in air,
+natural forms with bold angular changes, restrained fine details. No photo
+textures, random polygon patterns, washed out haze, or ink lines. THE LAZY K
+RANCH. We have just crossed a narrow sagging plank-and-wire suspension bridge
+onto the high northern rim of a ranch mesa. Look south through the last two
+posts of the bridge at the threshold of the yard. A striking sense of
+arriving in freedom after the narrow crossing. Low late sunlight pours in
+from the right catching the dust kicked up by the player's first horse. Hero
+focal group: a lovely athletic full-bodied red-brown BAY MARE with black
+mane, tail and lower legs, tiny white star, brown Western saddle over indigo
+blanket with a single ochre stripe. Her wrangler June, an adult freckled
+woman with long auburn hair, narrow walnut hat, white kerchief, bright red
+work shirt, jeans and boots, stands at her shoulder extending reins toward
+us. Both feet, all four hooves visible. Keep both as one readable
+middle-distance silhouette in front of a clean open ocher yard. Side porch of
+single storey cream clapboard ranch house with dark red trim, shingle roof,
+barricade of hay bales at LEFT, tall wooden windmill with many iron blades
+and round water tank near left horizon, red plank barn at far RIGHT, stone
+well in yard, open rough cattle pen closer on right. Distant pale buttes,
+glowing rose wisps of cloud, sage and rusted iron, abundant negative space
+for a gallop. Avoid extra riders, modern features, labels, generic main
+street. Right overhead plan, north upward: the cable bridge connects from TOP
+over the abyss just left of the bunkhouse, cattle pen on upper left,
+rectangular bunkhouse at upper middle, windmill and water tank upper right,
+house faces left near center right, round rail breaking corral immediately
+right of house. Barn lower left. Round stone well south of center. Keep bare
+ground in middle. A second small skull-topped ranch gate stands alone off to
+far RIGHT of corral on east trail. No text, no branded signs.
+
+## pump-house
+
+Paint ONE very wide 2.55:1 landscape environment design sheet for Brasscap
+Mesa, an original 1880s western third-person game. Three ADJACENT pictures,
+same height, narrow warm ivory gutters, exactly this layout: LEFT 19% is one
+very tall 9:19 portrait phone view, MIDDLE 59% is a dominant wide 16:10
+desktop gameplay painting from the same spot, RIGHT 22% is a separate small
+colored orthographic location PLAN viewed from DIRECTLY ABOVE like a
+handcrafted relief map, no horizon, showing the walkable ground and routes,
+buildings and props from straight overhead. No titles or annotations. All
+three pictures of the same place. No device frames, borders around page,
+compass, numbers, logos, letters, words or HUD anywhere. Signboards and
+papers completely BLANK.
+The two player views show the same first glimpse from a slightly elevated
+over-shoulder camera. In both anchor the foreground with the SAME single
+SMALL whole fully clothed adult woman courier from behind, broad flat
+charcoal hat, wind-red neck scarf, dark braid, split sand duster, oxblood
+satchel at left hip, dark boots. Her height around one quarter of panel,
+boots visible, offset at lower left. A striking clear focal point and
+unobstructed ground path even at phone size. All people fictional clothed
+adults. A gorgeous considered playable 3D environment, rich faceted
+hand-designed planes, broad vertex color, bright bevels, contact shadows,
+surface color pooling into violet recesses, gold light scattering in air,
+natural forms with bold angular changes, restrained fine details. No photo
+textures, random polygon patterns, washed out haze, or ink lines. THE PUMP
+HOUSE as the pumps restart, a huge vaulted rough blue-black rock engine hall
+on a silver mine's 60 level. The first view of the restored engine from the
+south side of the room looking across the pump pit toward the machinery. An
+immense blackened bottle-green cast iron EIGHT SPOKE FLYWHEEL, seven metres
+in diameter with a bright steel edge and brass hub, stands upright
+immediately LEFT of the pit on a brick plinth. This one wheel, four times a
+person's height, is the hero against amber light from an open boiler fire
+door at back left. Over it a single long almost horizontal walking beam
+supported high by iron A frames, pump end slightly raised at RIGHT. A
+vertical dark wood rod descends from the right beam tip into a round
+brick-lined deep SHAFT on the right, with thin iron guard rail. In the shaft
+turquoise water is clearly DRAINING away below floor level, expose a dark
+gleaming wet high-water band, thin rivulets streaming DOWN inside the pit and
+concentric ripples on a shrinking pool down below. Dry clear path for player
+between this shaft and camera, little wet footprints. Keep the floor above
+the water. A big flanged dark oxide-red iron pipe climbs out of the pit and
+bends right on timber supports. By pit a waist-high control stand with brass
+dials and red valve wheels beneath an oil lantern. Faint vapor, cold wet
+slate facets reflecting orange furnace light, dark railings around moving
+gear. Tiny green desk lamp far back right, an ore cart on short narrow rails
+behind machinery. No daylight, no outside, no city, no waterwheel paddles or
+wooden mill, no vast lake.
+Top-down plan at right: oval stone cavern with ore rail entering from top to
+a buffer stop. Brick boiler upper left, desk upper right. Machinery arranged
+across center including thin edge of standing flywheel left, open circular
+blue water pit right, horizontal beam over both. Red pipe turns down along
+right edge to lower right drain, tool bench at bottom. Southwest gallery
+entering lower left. Overhead shapes clear and compact.
