@@ -137,8 +137,8 @@ def doc(t, c, level):
 
 
 # Drop the front edge below the ribbon so its gold shows from eye level.
-wear.HATS['vaquera'] = dict(wear.HATS['sombrero'], reach=154, roll=32, dip=3, wave=4.,
-                            brim=dict(y=48, z=-76, rx=244, rz=234, dip=3))
+wear.HATS['vaquera'] = dict(wear.HATS['sombrero'], reach=149, roll=31, dip=18, wave=4.,
+                            brim=dict(y=48, z=-76, rx=239, rz=230, dip=18))
 
 
 def reata(c, level):
@@ -185,10 +185,11 @@ def blanket(t, g, c, level):
     dyes = c if level < 2 else dict(c, accent=c['coat'])
     wrap = foes.poncho(g, dyes, level, hem=1.015, side=.038)
     # Pick up the very same row of stitches for the rolled neck binding.
-    seam = wrap[0].P[:31 if level < 2 else 17].copy()
+    seam = wrap[0].P[:31 if level < 2 else 17]
     a = np.arctan2(seam[:, 0], seam[:, 2]+.01)
     front = .5 + .5*np.cos(a)
-    high = 1.572 - .025*front
+    seam[:, 1] = 1.532 - .039*front
+    high = 1.555 - .041*front
     rim = t.neck_drum.at(a, high, .008)
     fold = (rim + seam)*.5 + np.array([0, .011, 0])
     rows = [rim, fold, seam]
@@ -207,7 +208,9 @@ def rosa(t, c, level):
     g = gear.Cut(t, level, None, None)
     # The poncho covers the sleeves and has its own continuous bound neck.
     top = foes.body_cloth(g, c, level)
-    top += [wear.take(q, q.P[:, 1] < 1.27) for q in wear.shirt(t, c['shirt'], 1.185)[:4]]
+    top = [wear.take(top[0], top[0].P[:, 1] < 1.36)]
+    top += foes.sleeves(g, c, level, off=.005, cuff=1.02)
+    top[1:] = [wear.take(q, q.P[:, 1] < 1.135) for q in top[1:]]
     legs = wear.trousers(t, c['trousers'], into=.31, top=1.055, room=.012, blouse=.008)
     d = town.cover_of(legs, low=.86, high=1.10).ease(2)
     belt = [wear.strap(d, t, .985, .998, .051, .046, c['belt'], out=.012, tilt=.021, n=(40, 28, 16)[level])]
@@ -305,6 +308,7 @@ def jabot(t, top, c, level):
         shade.append(np.full(n+1, light))
     collar = wear.turned(wear.sheet(rows, c['trim'], 'linen', .86, t, loop=True,
                                     W=wear.kerchief_bones(np.vstack(rows)), shade=np.concatenate(shade)))
+    town.clear_of(collar, top, gap=.007)
     wrapped = town.cover_of([collar, top[0]], low=1.33, high=1.59).ease(2)
     u = np.linspace(-1, 1, (33, 17, 9)[level])
     rows, shade = [], []
@@ -336,7 +340,7 @@ def odalys(t, c, level):
     band = towns.waistband(g, dyes, level)
     waist = town.cover_of(skirt + band, low=.87, high=1.08).ease(2)
     x, y, z = top[0].P.T
-    edge = np.maximum(np.hypot(x, z+.01)-.098, 1.517-.034*wear.step(-.04, .04, z)-y)
+    edge = np.maximum(np.hypot(x, z+.01)-.113, 1.511-.036*wear.step(-.04, .04, z)-y)
     top[0] = town.settled(wear.clip(top[0], edge))
     neck = jabot(t, top, c, level)
     return (top + skirt + band + neck + jim.shirt_cuffs(t, c['trim'], level) + keys(waist, c, level)
