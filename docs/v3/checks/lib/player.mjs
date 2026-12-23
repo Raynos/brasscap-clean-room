@@ -112,7 +112,9 @@ export function hands(P, o = {}) {
       while (st.secs < end) {
         const e = await H.eyes();
         if (e.dead) { await H.fwd(false); return { ...e, over: 'dead' }; }
-        if (e.foe?.aggro && e.foe.d < 3.6) { await H.fight(3); continue; }
+        // (a man on the roof above is not fought from below: up first, as the glass says)
+        const over = e.foe?.aggro && e.foe.d < 3.6 ? await P.eval(`(() => { const g = __bc.game; let b = 9, y = 0; for (const m of g.mobs.list) { const d = m.dead ? 9 : m.wpos.distanceTo(g.player.pos); if (m.aggro && d < b) { b = d; y = m.wpos.y - g.player.pos.y; } } return y; })()`) : 0;
+        if (e.foe?.aggro && e.foe.d < 3.6 && Math.abs(over) < 1.2) { await H.fight(3); continue; }
         const f = await here();
         if (!f) { await H.run(1.2); if (!(await here())) { caught++; if (caught > 6) { await H.fwd(false); return { ...e, over: 'off the train' }; } } continue; } // (in the air over a gap)
         if (last !== f.i) { say(`car ${f.i} at ${st.secs.toFixed(0)} s, hp ${e.hp}`); last = f.i; stuck = 0; }
