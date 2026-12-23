@@ -7,7 +7,7 @@ import type { Game } from '../../game/game';
 import type { NpcActor } from '../../game/rpg/npcs';
 import { input } from '../../input';
 import { nearestTrackS, trackFrame } from '../../world/rail';
-import { PLATFORM } from '../../world/places/halt';
+import { PLATFORM } from '../../world/place-data';
 
 /** The bench by the south stair (world/places/canyon.ts), in the Halt's own frame; it faces the line. */
 const BENCH = { x: -7.6, z: 4.6, top: 0.47 } as const;

@@ -11,7 +11,7 @@ import type { V3 } from '../../core/events';
 import { trackPath } from '../../world/layout';
 import { galleryPath } from '../../world/mines';
 import { POIS, type Poi } from '../../world/pois';
-import { LONGROPE, PRUITT_LINE } from '../../world/places/crossings';
+import { LONGROPE, PRUITT_LINE } from '../../world/place-data';
 import { LARIAT_ANCHORS, LARIAT_POSTS } from '../../world/lariat';
 import { CART } from '../carts-logic';
 import { ACTIVITIES } from '../data/activities';
