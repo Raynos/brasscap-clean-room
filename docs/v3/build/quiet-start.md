@@ -12,7 +12,8 @@ CPU slowdown with worker replies delayed too.
 | 12 `8eecc88b` | 8.210 / 8.743 / 6,158,900 | 34.220 / 35.091 / 6,158,900 | 20.027 / 35.043 / 6,158,900 |
 
 The twelfth saves **4.455 s** after an early tap on the slow line and
-**4.518 s** after a 15 s choice. It saves 0.185 s on the fast line.
+**4.518 s** after a 15 s choice. The uncapped clocks used different
+worker calibrations. Their raw difference of 0.185 s cannot rank the builds.
 All nine twelfth starts completed 6,158,900 bytes, 2,158,900 above the
 4 MB target. Both builds met the 12 s uncapped wait target on this Mac.
 
@@ -135,3 +136,145 @@ the GPU, simulate thermal limits or prove performance on a real phone.
 | 12 | Fast | 7,836 (5–6) | 8366 |
 | 12 | 1.6 early | 34,128 (6–5) | 35005 |
 | 12 | 1.6 late | 20,062 (5–5) | 35094 |
+
+## What grew between the ninth and eleventh
+
+**7.504 s and 8.395 s are not directly comparable.** Each series learns
+each worker's turnaround from one native start and reuses it in three
+slowed starts. Even the unchanged surface worker got a new allowance.
+The busy loop checks the multiplier, not the calibration sample.
+
+These are medians from the Judge's `load_q4w` on `973c8e84` and the
+uncapped runs above. Times are milliseconds. The ninth waits and rounded
+loads were 7,504 (28–24), 7,503 (24–23) and 7,543 (21–20).
+
+| Uncapped, 4× page | Ninth | Eleventh | Twelfth |
+| --- | ---: | ---: | ---: |
+| Recorded choice to poll | 7,504 | 8,395 | 8,210 |
+| Surface and placement, added delay | 2,869 | 3,872 | 3,675 |
+| Same added delays, estimated choice to poll | 7,516 | 7,392 | 7,404 |
+| Same calibration targets, estimated choice to poll | 7,504 | 7,424 | 7,435 |
+| Worker ready to world assembled | 876 | 744 | 763 |
+| World assembled to shader warm-up | 918 | 937 | 927 |
+| Shader warm-up | 1,182 | 1,343 | 1,329 |
+| Warm-up done to GPU-ready frame | 440 | 492 | 480 |
+| External opening clock less in-page frame mark | 216 | 28 | 90 |
+
+For each run subtract the two logged `held` values from the wait, add the
+same 427 ms for surfaces and 2,442 ms for placement, then take the middle.
+The other estimate replaces both `took + held` intervals with the ninth's
+573 ms and 3,464 ms. In every run the grain reply finished over a second
+before placement, so its delay overlaps. Surfaces gate renderer setup,
+and the placement reply gates assembly. This arithmetic holds all other
+intervals fixed. A rerun could change contention and overlap. It establishes
+no speed ranking. The last row includes the two clocks' different start
+points and the time to observe the game. It is not a GPU measurement.
+
+Between the ninth and eleventh, shader warm-up and drawing the first frame
+grew by 161 and 52 ms. World assembly shortened by 132 ms. These are
+elapsed stages including waits. They do not measure CPU instructions.
+
+## The floor with today's files
+
+After the timed comparison, `e5864cb8` restored the package's import
+side-effect declaration. On a separate build of `8eecc88b`, the placement
+script fell from 566,178 to 533,150 compressed bytes. The 83 references
+to `rawrigidbodyset` disappeared there and remained in the game.
+
+On the next twelfth snapshot, `3e61c824` moved shared dimensions and
+drawing helpers out of the place builders. The synchronous fallback
+remains available. The game script fell from 910,876 to 693,676 bytes,
+and the 18 startup scripts together fell by 217,012. The build checks
+that the game chunk does not absorb the builders again.
+
+With the smaller rider textures, the same 51 paths as the quiet run,
+adjusted for new hashes and staged filenames, cost **5,642,961 bytes**.
+This is a file budget using the Judge's gzip level 6 and the first drifter.
+It is not another timed run. On the frozen twelfth the same calculation
+reproduced the browser's 6,158,900 exactly. The ninth's reported 9.11 MB
+was a request upper bound and cannot measure a completed-byte saving.
+
+| Six binary groups, largest first | Gzip today | Brotli on raw payloads |
+| --- | ---: | ---: |
+| Ten seconds of terrain | 979,678 | 920,932 |
+| Prop packs | 839,039 | 807,839 |
+| Physics | 558,614 | 500,523 |
+| Fields and manifest | 500,172 | 488,226 |
+| Drifter and initial textures | 350,508 | 347,831 |
+| Train fighters | 150,464 | 147,330 |
+| **Binary subtotal** | **3,378,475** | **3,212,681** |
+| JavaScript including workers | 1,889,540 | 1,736,983 |
+| Title images, HTML, CSS and sound | 374,946 | 371,350 |
+| **Total** | **5,642,961** | **5,321,014** |
+
+With today's binary files, the placement worker (533,577) and renderer
+entry (303,781) bring the subtotal to **4,215,833 bytes** before counting
+any other code or the title. Under 4 MB therefore needs a change in what
+is delivered or how it is encoded. This lower bound applies only to these
+files. The rest of JavaScript includes the game (693,685), human animation
+(104,681), the Three.js module (90,278) and 163,538 in other scripts.
+
+### What else could move
+
+- Saving one more mip on each 510-pixel face atlas and on the hair takes
+  the three opening files from 375,018 to 102,884 bytes. Full portraits
+  stay on the chooser. The 247,624-byte body stays on the roof.
+- Repacking only the final shape of every replaceable prop would save
+  271,758 bytes. It loses close street and plant shapes seen from the train.
+  Shortening the initial terrain to seven seconds saves nothing. At five
+  seconds it saves 127,692 but the next 779,433 bytes take at least 3.90 s
+  at 1.6 Mbit/s. The ten-second strip and all nearby props stay.
+- In an isolated source-map estimate, removing all extras, quest logic,
+  scene sets, panels and map code together freed about 114 kB gzip. This
+  is an upper estimate. Play uses some of it immediately, including opening
+  scenes, and Continue must restore its saved systems.
+- Brotli quality 6 with the smaller representation per file gives 5,486,808
+  bytes on existing files. The 5,321,014 figure above also unwraps inner
+  gzip before compression. The host would have to negotiate Brotli and
+  serve decoded payloads to matching readers. No V3 host is assumed.
+  The two reductions are worth at most 0.78 or 1.61 s of saturated transfer
+  at 1.6 Mbit/s. They are alternatives. Browser decode cost is unmeasured.
+
+### Ground and field study
+
+The current encoding already differences the bit patterns and separates
+byte planes. The scratch experiment maps signed differences to unsigned
+integers by alternating signs (zigzag) before separating the planes.
+The first row reproduced the original packed bytes. The field column
+excludes the 14,128-byte manifest. Brotli here acts on the raw payload.
+
+| Representation | Mesh gzip | Fields gzip | Mesh Brotli | Fields Brotli |
+| --- | ---: | ---: | ---: | ---: |
+| Current | 979,678 | 486,044 | 920,932 | 474,507 |
+| Exact zigzag | 945,122 | 466,385 | 887,746 | 455,500 |
+| Second differences and zigzag | 972,517 | 466,616 | 916,019 | 454,910 |
+| 1 mm lattice and zigzag | 775,029 | 370,192 | 717,113 | 356,140 |
+| 5 mm lattice and zigzag | 705,728 | 334,682 | 661,349 | 317,108 |
+| 10 mm lattice and zigzag | 673,739 | 321,752 | 622,105 | 300,953 |
+
+Exact zigzag saves 54,215 bytes at gzip, or 0.27 s of wire. It adds a
+shift, mask and sign recovery for each position or height word. The phone
+decoder still needs profiling before accepting it. For scale, the frozen
+twelfth's uncapped 4× run took a median 102 ms from physics to fields
+and 429 ms from 60% ground progress to terrain ready. Those intervals
+include other work and cannot be attributed solely to decoding.
+
+A 1 mm grid saves
+320,501 bytes, or 1.60 s. The grid changes the collision surface and height
+queries by up to 0.5 mm per coordinate. A changed height can affect placement
+and the save stamp. It also risks cracks against unmodified later chunks.
+Do not apply that change just to the early payload.
+
+### Can physics wait for a scene?
+
+In this build `Opening.start` allows movement on the first roof frame.
+The first cue waits. The player does not. The game creates the physics
+world before constructing the world, controller, opponents and moving
+train. A new, noninteractive shot could hide the 558,614-byte module for
+at least 2.79 s of saturated transfer plus setup. Skipping would have to
+wait for contacts and casts. **Zero bytes move past the first playable
+step** under this design. The measured interval from graphics to physics
+was a median 30 ms uncapped and 2,966 ms on the early slow line, with
+the page and workers slowed 4×. That interval excludes later world and
+controller construction. Report an earlier picture separately if a new
+shot is ever added.
