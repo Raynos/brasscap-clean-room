@@ -7,6 +7,8 @@ import { HumanAnim, type Carry } from '../../chars/humanAnim';
 import { FightPose } from '../../chars/fightPose';
 import { B, buildHumanoid, type Humanoid } from '../../chars/humanoid';
 import { foeFor, type Foe } from '../../chars/folk/foe';
+import { handOver } from '../../chars/folk/cast';
+import { LEADERS, leaderFor, leads, lens, SENT_FOR } from '../../chars/folk/leaders';
 import { lookForEnemy } from '../../chars/looks';
 import { STEED, STEEDS, Steed } from '../../chars/steed';
 import { buildWeapon, type WeaponModel } from '../../chars/weapons';
@@ -70,16 +72,20 @@ const CARRY: Partial<Record<WeaponClass, Carry>> = { knife: 'blade', sabre: 'bla
 /** Seconds to get up off the ground. */
 export const RISE = 0.8;
 
+/** What somebody may be in the middle of when a new body comes: it is taken up again in that one. */
+const HELD = ['lean', 'duel_ready'];
+
 const _e = new THREE.Euler();
+const _at = new THREE.Vector3();
 
 export class HumanBody implements Body {
-  readonly root: THREE.Object3D;
+  root: THREE.Object3D;
   readonly height: number;
   readonly radius: number;
-  readonly materials: THREE.ShaderMaterial[];
+  materials: THREE.ShaderMaterial[];
   readonly armored: boolean;
-  readonly human: Humanoid;
-  readonly anim: HumanAnim;
+  human: Humanoid;
+  anim: HumanAnim;
   readonly weapon: WeaponModel | null;
   private swing = 0;
   private aimAmt = 0;
@@ -96,7 +102,7 @@ export class HumanBody implements Body {
   private dropTo = new THREE.Quaternion();
   private dropSpin = 0;
 
-  constructor(def: EnemyDef, seed: number) {
+  constructor(private readonly def: EnemyDef, private readonly seed: number) {
     const look = lookForEnemy(def);
     this.human = foeFor(def.id, look, seed) ?? buildHumanoid(look, seed);
     this.root = this.human.root;
@@ -114,7 +120,53 @@ export class HumanBody implements Body {
     this.radius = 0.36 * def.scale * (look.bulk ?? 1);
     this.materials = (this.human as Partial<Foe>).materials ?? [this.human.material];
     this.armored = (look.tin ?? 0) >= 2;
+    if (LEADERS[def.id]) this.own = 'no';
     castsDynamic(this.root);
+  }
+
+  /** Their own body (chars/folk/leaders.ts): not asked for, on its way, here but waiting for a quiet moment, or on. */
+  private own: 'no' | 'coming' | 'on' | Humanoid = 'on';
+  private gone = false;
+
+  /** Send for the body of somebody who has one of their own. Asked twice it does nothing. */
+  bring(): void {
+    if (this.own !== 'no' || !leads(this.def.id)) return;
+    this.own = 'coming';
+    void leaderFor(this.def.id, lookForEnemy(this.def), this.seed).then((h) => {
+      if (!h) return;
+      if (this.gone) return h.dispose();
+      this.own = h;
+      if (!this.busy()) this.become(h);
+    });
+  }
+
+  /** In the middle of something that a change of body would show. */
+  private busy(): boolean {
+    return !!this.lying || this.dropT >= 0 || this.aimAmt > 0.05 || (this.anim.isPlaying() && !HELD.some((n) => this.anim.isPlaying(n)));
+  }
+
+  /** Go on in another body, where and as they were. */
+  private become(h: Humanoid): void {
+    const was = this.anim, old = this.human;
+    const { root } = old;
+    h.root.position.copy(root.position);
+    h.root.quaternion.copy(root.quaternion);
+    h.root.scale.multiplyScalar(this.def.scale);
+    h.root.visible = root.visible;
+    root.parent?.add(h.root);
+    this.human = h;
+    this.root = h.root;
+    this.materials = [h.material];
+    const a = (this.anim = new HumanAnim(h));
+    for (const k of ['seed', 'weapon', 'carry', 'speed', 'moveAngle', 'lookYaw', 'grounded', 'gunsOut'] as const) (a as unknown as Record<string, unknown>)[k] = was[k];
+    FightPose.dress(a, this.def.id);
+    handOver(old, h);
+    for (const n of HELD) if (was.isPlaying(n)) a.play(n, { exclusive: false });
+    castsDynamic(h.root);
+    this.own = 'on';
+    a.update(0);
+    disposeTree(root, [old.material]);
+    root.removeFromParent();
   }
 
   setMove(speed: number, _turn: number, moveAngle: number): void {
@@ -285,6 +337,12 @@ export class HumanBody implements Body {
     const f = this.human.material.uniforms.uFlash!;
     f.value = Math.max(0, f.value - dt * 6);
     an.update(dt);
+    const camera = lens();
+    if (camera) {
+      this.human.update?.(dt, camera);
+      if (this.own === 'no' && this.root.getWorldPosition(_at).distanceTo(camera.position) < SENT_FOR) this.bring();
+      else if (typeof this.own === 'object' && !this.busy()) this.become(this.own);
+    }
     if (this.dropT >= 0) this.drop(dt);
   }
 
@@ -298,7 +356,12 @@ export class HumanBody implements Body {
   }
 
   dispose(): void {
-    disposeTree(this.root, this.materials);
+    this.gone = true;
+    if (typeof this.own === 'object') this.own.dispose?.();
+    if (!this.human.dispose) return disposeTree(this.root, this.materials);
+    this.weapon?.mesh.geometry.dispose();
+    this.root.removeFromParent();
+    this.human.dispose();
   }
 }
 
