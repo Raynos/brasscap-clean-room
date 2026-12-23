@@ -53,8 +53,8 @@ describe('time and score', () => {
     expect(medalFor(gal, 360)).toBe('silver');
     expect(medalFor(gal, 10)).toBe('');
     const bot = getActivity('act_bottles')!;
-    expect(medalFor(bot, 5.2)).toBe('gold');
-    expect(medalFor(bot, 15)).toBe('bronze');
+    expect(medalFor(bot, 4.2)).toBe('gold');
+    expect(medalFor(bot, 11)).toBe('bronze');
     expect(beats(bot, 9, 10)).toBe(true);
     expect(beats(bot, 11, 10)).toBe(false);
     expect(beats(gal, 11, 10)).toBe(true);

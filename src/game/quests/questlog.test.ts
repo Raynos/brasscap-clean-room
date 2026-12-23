@@ -382,6 +382,10 @@ describe('turn-in, rewards and scripts', () => {
     const purse = st.money;
     expect(log.accept('bounty_dandy_jim')).toBe(true);
     expect(log.stateOf('bounty_dandy_jim')).toBe('done');
+    // (his hat; the county's forty is paid once, across Ada's desk)
+    expect(st.money).toBe(purse);
+    expect(st.hasItem('hat_drummer_bowler')).toBe(true);
+    log.turnIn('mq04', 'rev_peacemaker');
     expect(st.money).toBe(purse + 40);
 
     // a save already hung up on it

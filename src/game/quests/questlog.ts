@@ -16,6 +16,7 @@
 import { bus, type GameEvents, type V3 } from '../../core/events';
 import type { DialogLine, ObjectiveDef, QuestDef, SaveData } from '../defs';
 import { getEnemy, getItem, getNpc, LOOT } from '../data';
+import { idleOf } from '../data/npcs';
 import { QUESTS } from '../data/quests';
 import { POIS, type Poi } from '../../world/pois';
 import { questRewardXp } from '../rules/leveling';
@@ -361,7 +362,8 @@ export class QuestLog implements IQuestLog {
     const owed = this.owedBeats.get(npcId);
     this.owedBeats.delete(npcId);
     const involved = this.open()
-      .filter((d) => this.stateOf(d.id) === 'active')
+      // (the talk itself may have been the last thing it wanted: Agnes, with the spectacles in your bag already)
+      .filter((d) => this.stateOf(d.id) === 'active' || (owed?.has(d.id) && this.stateOf(d.id) === 'ready'))
       .filter((d) => owed?.has(d.id) || this.talkTarget(d) === npcId || d.giver === npcId || d.turnIn === npcId)
       .sort((a, b) => {
         const ta = owed?.has(a.id) || this.talkTarget(a) === npcId ? 0 : 1;
@@ -386,10 +388,8 @@ export class QuestLog implements IQuestLog {
     }
 
     // 4. Small talk.
-    if (npc && npc.idle.length) {
-      const i = Math.floor(this.rng() * npc.idle.length) % npc.idle.length;
-      conv.lines.push({ who: npcId, text: npc.idle[i]! });
-    }
+    const idle = npc ? idleOf(npc, this.past) : [];
+    if (idle.length) conv.lines.push({ who: npcId, text: idle[Math.floor(this.rng() * idle.length) % idle.length]! });
     return conv;
   }
 
@@ -792,6 +792,12 @@ export class QuestLog implements IQuestLog {
   }
 
   /** Index of the current objective of an active quest (-1 otherwise); for world scripts. */
+  /** Is that step of that quest behind the player? */
+  readonly past = (id: string, step: number): boolean => {
+    const e = this.save[id];
+    return !!e && (e.state === 'done' || e.state === 'ready' || (e.state === 'active' && e.objective >= step));
+  };
+
   objectiveIndex(id: string): number {
     const e = this.save[id];
     return e && e.state === 'active' ? e.objective : -1;

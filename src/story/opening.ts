@@ -107,7 +107,7 @@ export class Opening {
     this.hang();
     this.storm(true);
     this.st.later(2.6, () => this.st.page.black(0, 1.4));
-    this.st.later(3.2, () => this.st.page.hint('Go on', 'Along the roofs, to the engine', 3.5));
+    this.st.later(3.2, () => this.st.page.hint('Go on', 'Get to Sam on the engine', 3.5));
     this.st.later(5.5, () => this.st.bark('1.01'));
   }
 
@@ -227,7 +227,7 @@ export class Opening {
           g.cam.shake(0.9);
           g.hitstop(0.08);
           pl.anim.play('stagger');
-          this.st.page.hint('Low bridge', 'Next time: down', 1.6);
+          this.st.page.hint('Tunnel', 'Next time: down', 1.6);
         }
         this.st.later(5, () => this.st.bark('1.03'));
       }

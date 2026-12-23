@@ -9,7 +9,7 @@ import { buildHumanoid, type Humanoid } from '../../chars/humanoid';
 import { bus } from '../../core/events';
 import { castsDynamic } from '../../render/shadows';
 import { POIS } from '../../world/pois';
-import { NPCS } from '../data/npcs';
+import { idleOf, NPCS } from '../data/npcs';
 import type { NpcDef } from '../defs';
 import type { Game } from '../game';
 import { GONE, npcFlag, npcPlace, npcSpot } from './logic';
@@ -459,8 +459,9 @@ export class NpcActors {
       if (a.human.root.visible === inLens) a.human.root.visible = !inLens;
       if (!a.isSettled && (this.frame + a.index) % 6 === 0) a.settle(g);
       a.fight = fighting && a.dist < FIGHT_RANGE;
-      if (a.tickBark(dt) && a.dist < BARK_RANGE && a.dist > 2.2 && !a.talking && this.barkGap <= 0 && a.def.idle.length) {
-        a.say(a.def.idle[Math.floor(Math.random() * a.def.idle.length)]!);
+      if (a.tickBark(dt) && a.dist < BARK_RANGE && a.dist > 2.2 && !a.talking && this.barkGap <= 0 && !g.story?.hushed) {
+        const idle = idleOf(a.def, g.rpg.quests.past);
+        a.say(idle[Math.floor(Math.random() * idle.length)] ?? '');
         a.resetBark();
         this.barkGap = 9;
       }
