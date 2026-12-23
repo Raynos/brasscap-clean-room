@@ -14,6 +14,8 @@ import { partSwing, SWING, type P3, PAIR, pairTurn } from './director-logic';
 import { armFor, foeTop, placeCost, ROUND, TILT, tiltFor, type Place } from './fightview-logic';
 import type { PlantLens } from './lens';
 import type { Player } from './player';
+import { RIVER_Y } from '../world/layout';
+import { overWater } from './wade-logic';
 
 const _pivot = new THREE.Vector3();
 const _root = new THREE.Vector3();
@@ -493,6 +495,7 @@ export class CameraRig {
 
     const e = this.fp * this.fp * (3 - 2 * this.fp);
     cam.position.lerpVectors(_tp, _fp, e);
+    if (player.bed && cam.position.y < RIVER_Y + 1) cam.position.y = overWater(cam.position.y, player.bed(cam.position.x, cam.position.z), RIVER_Y);
 
     // ---- shake
     const s = this.trauma * this.trauma;

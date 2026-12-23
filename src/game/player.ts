@@ -13,7 +13,9 @@ const GROUPS_PLAYER_GHOST = (GROUP.PLAYER << 16) | GROUP.WORLD;
 import { castsDynamic } from '../render/shadows';
 import { bus } from '../core/events';
 import { Stride, type VaultPath } from '../physics/stride';
+import { RIVER_Y } from '../world/layout';
 import { vaultTime, vaultX, vaultY } from './stride-logic';
+import { borne, wadePace } from './wade-logic';
 
 const RADIUS = 0.3;
 const HALF = 0.56;
@@ -57,6 +59,8 @@ export class Player {
   /** Body facing: 0 = +z (south), forward = (sin yaw, 0, cos yaw). */
   yaw = 0;
   grounded = true;
+  /** The height of the land under a place, for the river (set by the game; wade-logic.ts). */
+  bed: ((x: number, z: number) => number) | null = null;
   mode: PlayerMode = 'move';
   /** Seconds left of invulnerability (dodge roll, respawn). */
   iframes = 0;
@@ -324,6 +328,7 @@ export class Player {
     let top = mag < 0.5 ? MOVE.walk + (MOVE.run - MOVE.walk) * (mag / 0.5) * 0.6 : MOVE.run;
     if (sprint) top = MOVE.sprint;
     top *= this.moveScale;
+    if (this.bed && this.grounded && this.pos.y < RIVER_Y) top *= wadePace(this.pos.y, this.bed(this.pos.x, this.pos.z), RIVER_Y);
 
     if (input.pressed('jump') && this.rising <= 0) this.jumpQueued = MOVE.jumpBuffer;
     else this.jumpQueued = Math.max(0, this.jumpQueued - dt);
@@ -436,6 +441,14 @@ export class Player {
       this.pos.z += m.z;
       // hit a ceiling
       if (this.vel.y > 0 && m.y < _delta.y * 0.5) this.vel.y = 0;
+      // the river bears him at the chest
+      if (this.bed && this.pos.y < RIVER_Y) {
+        const y = borne(this.pos.y, this.bed(this.pos.x, this.pos.z), RIVER_Y);
+        if (y > this.pos.y) {
+          this.pos.y = y;
+          this.grounded = this.vel.y <= 0.5;
+        }
+      }
       this.syncBody();
       if (m.vault) this.startVault(m.vault);
       hx = m.x / Math.max(dt, 1e-4) - this.platformVel.x;
