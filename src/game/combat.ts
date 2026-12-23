@@ -176,7 +176,7 @@ export class Combat implements System {
     const look = g.player.human.look;
     // (gloves are dulled toward a grey-brown: saddle leather lit a hand from the eye came out orange,
     // where on the body his hands are near black)
-    this.vm = new Viewmodel(g.gfx.camera, look.coat && look.coat !== 'none' && look.coat !== 'vest' ? (look.coatCol ?? look.shirt) : look.shirt, look.gloves !== undefined ? mixCol(look.gloves, 0x332d2a, 0.65) : look.skin);
+    this.vm = new Viewmodel(g.gfx.camera, look.coat && look.coat !== 'none' && look.coat !== 'vest' ? (look.coatCol ?? look.shirt) : look.shirt, look.gloves !== undefined ? mixCol(look.gloves, 0x332d2a, 0.65) : look.skin, g.player.human);
     this.trail = new Trail(g.gfx.scene);
     this.eyeMarks = new EyeMarks(g.gfx.scene);
     // what the fight leaves on the ground (scuffs, holes, prints: vfx.ts) lies on whatever is solid under it
