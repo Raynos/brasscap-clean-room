@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { CEILING, ceilingCurve } from './mixer';
-import { CUES, cutFrames } from './score';
+import { CUES, cutFrames, handOver } from './score';
 import { MADE_STATES, MUSIC_STATES } from './types';
 import { isApplePhone, silentWav } from './wake';
 
@@ -17,6 +17,21 @@ it('has something for every occasion, and keeps the duel and the wins in code', 
   for (const s of MUSIC_STATES) expect(MADE_STATES).toContain(CUES[s].made);
   expect(CUES.duel.track).toBeNull();
   expect(CUES.victory.track).toBeNull();
+});
+
+it('hands over on a beat, begins a fight at its beginning and goes on with a walk where it was left', () => {
+  const walk = { t0: 10, beat: 0, bpm: 90 };
+  const fight = { beat: 0, bpm: 132 };
+  // (a beat of the walk is 0.667 s: the next one that leaves time to decode)
+  expect(handOver(20, walk, fight, undefined, true).t0).toBeCloseTo(10 + 16 * (60 / 90), 5);
+  expect(handOver(20, walk, fight, 33, true).t0).toBeCloseTo(10 + 16 * (60 / 90), 5);
+  expect(handOver(20, null, fight, undefined, true).t0).toBeCloseTo(20.35, 5);
+  // back to the walk, on a beat of the fight, 33.4 s into its loop: its 50th beat
+  const { at, t0 } = handOver(60, { t0: 20, beat: 0, bpm: 132 }, walk, 33.4, false);
+  expect(at - t0).toBeCloseTo(50 * (60 / 90), 5);
+  expect(at).toBeGreaterThanOrEqual(60.35 - 1e-6);
+  expect(at).toBeLessThan(60.35 + 60 / 132);
+  expect((((at - 20) / (60 / 132)) % 1 + 1.5) % 1 - 0.5).toBeCloseTo(0, 5);
 });
 
 it('never lets a sample over the ceiling', () => {

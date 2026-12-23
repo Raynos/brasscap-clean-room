@@ -44,7 +44,7 @@ a tracking camera. The last panel of each sheet shows the starting coat.
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Courier | 42,995 | 14,752 | 2,482 | 503 | 986 |
 | Spike driver | 43,045 | 13,971 | 2,395 | 554 | 1,095 |
-| Surveyor | 39,762 | 13,964 | 2,391 | 513 | 973 |
+| Surveyor | 39,971 | 13,970 | 2,390 | 510 | 965 |
 
 Triangle counts come from the shipped binaries after packing.
 The two new bodies draw in three pieces up close and at middle distance,
@@ -105,3 +105,11 @@ for name in spike survey; do
   done
 done
 ```
+
+The three 480 × 600 WebP cards use the near models on Main Street.
+The courier holds the strap of the mailbag, the driver balances the maul
+on his shoulder, and the surveyor turns to show the tube and compass.
+With Vite running, set `BASE_URL` and `AGENT_BROWSER_SESSION` to the
+private server and browser. Run `node tools/look/drifter-cards.mjs`.
+Pass `courier`, `spike` or `survey` to retake just one. The script keeps
+the source captures in `.shots` and caps each card at 35,000 bytes.

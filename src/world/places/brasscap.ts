@@ -203,8 +203,19 @@ export function buildBrasscap(d: Dresser, keep: KeepOut[]): void {
     keep.push({ x: 214.8, z: 125.6, r: 3.4 });
   }
   // wagons
-  d.place(224.2, 100.5, 0.25, (m) => wagon(m, 0, 0, 0, false));
-  d.solid(224.2, 100.5, 0.25, d.ground.heightAt(224.2, 100.5), 0, 0.9, 0, 0.9, 0.9, 1.8);
+  // Two cases already carried over from Fitch's walk. They sit on the
+  // packing case in the bed, clear of the keg and the flour at the tail.
+  const loaded = d.packs.ready;
+  const caseZ = loaded ? 0.02 : -0.6;
+  const caseTop = loaded ? 1.5 : 1.64;
+  d.place(224.2, 100.5, 0.25, (m) => {
+    wagon(m, 0, 0, 0, false);
+    crate(m, 0.22, caseZ, caseTop, 0.6, 0.06, WOOD.ochre);
+    crate(m, 0.2, caseZ + 0.01, caseTop + 0.6, 0.55, -0.08, WOOD.dark);
+  });
+  const cartGround = d.ground.heightAt(224.2, 100.5);
+  d.solid(224.2, 100.5, 0.25, cartGround, 0, 0.9, 0, 0.9, 0.9, 1.8);
+  d.solid(224.2, 100.5, 0.25, cartGround, 0.21, caseTop + 0.575, caseZ, 0.3, 0.575, 0.3);
   // (it is being loaded from the street side: who is seen first, up Main Street from the lift)
   mark('street-wagon', 'crate', 224.2 + 1.5, 100.1, W + 0.25, 0, 0.45);
   // (and a second hand at its tail, where the flour is)
@@ -251,7 +262,9 @@ export function buildBrasscap(d: Dresser, keep: KeepOut[]): void {
   clutter(WEST_X + 0.8, 61.2, E, 0);
   clutter(WEST_X + 0.7, 74.4, E, 2);
   clutter(WEST_X + 0.9, 82.4, E, 3);
-  clutter(WEST_X + 0.8, 92.4, E, 1);
+  // Last case waiting on the walk.
+  d.place(WEST_X + 0.8, 92.4, E, (m) => crate(m, 0, 0, FL, 0.8, 0.2));
+  d.solid(WEST_X + 0.8, 92.4, E + 0.2, d.ground.heightAt(WEST_X + 0.8, 92.4), 0, FL + 0.4, 0, 0.4, 0.4, 0.4);
   clutter(WEST_X + 0.7, 104.4, E, 2);
   clutter(WEST_X + 0.8, 121, E, 1);
   clutter(EAST_X - 0.7, 49.5, W, 2);

@@ -60,6 +60,8 @@ export class Player {
   mode: PlayerMode = 'move';
   /** Seconds left of invulnerability (dodge roll, respawn). */
   iframes = 0;
+  /** Seconds left flat on his back and getting up: the stick, a jump and a roll wait for it (setback.ts), and so do his hands (combat.ts). */
+  rising = 0;
   /** Dodge charges, 0..3, refilling. */
   stamina = 3;
   /** Set by combat: face the camera's heading instead of the direction of travel. */
@@ -297,13 +299,14 @@ export class Player {
     const a = this.anim;
     this.sinceCarried += dt;
     this.iframes = Math.max(0, this.iframes - dt);
+    this.rising = Math.max(0, this.rising - dt);
     this.rollCd = Math.max(0, this.rollCd - dt);
     this.stamina = Math.min(3, this.stamina + dt / 1.7);
 
     // ------------------------------------------------ what the stick wants
     let mx = input.moveX;
     let my = input.moveY;
-    if (this.mode === 'dead' || this.mode === 'ride' || this.looking) mx = my = 0;
+    if (this.mode === 'dead' || this.mode === 'ride' || this.looking || this.rising > 0) mx = my = 0;
     const mag = Math.min(1, Math.hypot(mx, my));
     const fx = Math.sin(camYaw);
     const fz = Math.cos(camYaw);
@@ -320,9 +323,9 @@ export class Player {
     if (sprint) top = MOVE.sprint;
     top *= this.moveScale;
 
-    if (input.pressed('jump')) this.jumpQueued = MOVE.jumpBuffer;
+    if (input.pressed('jump') && this.rising <= 0) this.jumpQueued = MOVE.jumpBuffer;
     else this.jumpQueued = Math.max(0, this.jumpQueued - dt);
-    if (input.pressed('dodge')) this.tryRoll(wl > 1e-4 && mag > 0.2 ? wx : 0, wl > 1e-4 && mag > 0.2 ? wz : 0);
+    if (input.pressed('dodge') && this.rising <= 0) this.tryRoll(wl > 1e-4 && mag > 0.2 ? wx : 0, wl > 1e-4 && mag > 0.2 ? wz : 0);
 
     // ------------------------------------------------ horizontal velocity
     if (this.mode === 'roll') {

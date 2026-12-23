@@ -359,27 +359,6 @@
         ]
       ]
     },
-    "chopping_block": {
-      "why": "the yards behind the west row, by the woodpiles",
-      "size": [
-        1.41,
-        1.19,
-        1.42
-      ],
-      "max": [
-        450,
-        180,
-        50
-      ],
-      "posts": [
-        [
-          0,
-          0,
-          0.29,
-          0.5
-        ]
-      ]
-    },
     "firewood": {
       "why": "along the bare side walls, where a black strip shows",
       "size": [

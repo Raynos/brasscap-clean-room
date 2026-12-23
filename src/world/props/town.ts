@@ -371,8 +371,15 @@ export function cartWheel(m: MeshBuilder, r: number, col: Col = WOOD.dark, spoke
 
 /** A farm wagon, length along local z, the tongue toward +z: plank bed and sides on stakes, a spring seat, four spoked wheels; `covered` bends canvas over bows. */
 export function wagon(m: MeshBuilder, x: number, z: number, yaw: number, covered = false, y = 0): void {
-  if (!covered && made(m, 'freight_wagon', x, y, z, yaw)) return;
+  const isMade = !covered && made(m, 'freight_wagon', x, y, z, yaw);
   m.push().translate(x, y, z).rotate(0, yaw, 0);
+  if (isMade) {
+    // (art/wagons: its axles are 0.5 and 0.62 m up, its one wheel is made for the higher)
+    for (const [wz, s] of [[1.12, 0.5 / 0.62], [-1.12, 1]] as const)
+      for (const sx of [-1, 1]) made(m, 'wagon_wheel', sx * 0.86, 0, wz, sx > 0 ? 0 : Math.PI, [s, s, s]);
+    m.pop();
+    return;
+  }
   const seed = seedAt(m, x, z, y);
   const B = WOOD.raw;
   for (const [wz, r] of [

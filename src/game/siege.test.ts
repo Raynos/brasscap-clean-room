@@ -1,4 +1,4 @@
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { Vector3 } from 'three';
 import { bus } from '../core/events';
 import { POIS } from '../world/pois';
@@ -92,6 +92,8 @@ it('plays the crossing, an early kill, both lines and all eight credited deaths 
     const aPlayer = a.player.pos;
     const nearest = live().sort((a, b) => a.pos.distanceToSquared(aPlayer) - b.pos.distanceToSquared(aPlayer))[0]!;
     expect(log.waypoints().find((w) => w.questId === 'mq03')).toMatchObject({ x: nearest.x, z: nearest.z });
+    const holster = vi.spyOn(a.g.combat, 'putAway');
+    const turn = vi.spyOn(a.cam.director, 'follow');
     for (let i = 0; i < 8; i++) {
       const m = live().find((m) => m.aggro) ?? live()[0]!;
       expect(a.mobs.foeAt(m.spawnId)).toBe(m.wpos);
@@ -106,6 +108,10 @@ it('plays the crossing, an early kill, both lines and all eight credited deaths 
     expect(peak()).toBe(4);
     expect(log.objectiveIndex('mq03')).toBe(3);
     expect(shots).toContain('door');
+    expect(holster).toHaveBeenCalledOnce();
+    const first = turn.mock.calls[0]!;
+    expect(first[0]).toBe('play');
+    expect(first[1]).toBeCloseTo(Math.atan2(447.66 - aPlayer.x, 248.75 - aPlayer.z), 1);
     expect(a.g.gfx.scene.getObjectByName('Lazy K front door')).toBeTruthy();
     a.g.time += 90;
     tick(15);

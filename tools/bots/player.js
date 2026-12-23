@@ -360,7 +360,12 @@
       else if (secs() - on.t > 12 && !m.def.boss && !g.train.riding) {
         shy.set(m.uid, secs() + 45);
         log(`lets ${m.def.id} be: 12 s and not a scratch (${f0(m.wpos.y - pl().y)} m up)`);
-        continue;
+        // A man under the bridge can be within four metres. Then left()
+        // deliberately keeps him in the fight. Give the frame back before
+        // picking again, or neither of us can take another step.
+        still();
+        await sleep(100);
+        break;
       }
       blind = sees(m) ? 0 : blind + 1;
       if (blind > 14) {
@@ -507,7 +512,12 @@
     hands.hold('sprint', false);
     hands.tap('pause');
     await sleep(700);
-    hands.click(pn('[data-act="unstuck"]'));
+    const button = pn('[data-act="unstuck"]');
+    if (!button || !g.rpg.panels.isOpen) {
+      stall('could not open Pause for Unstuck');
+      return;
+    }
+    hands.click(button);
     await sleep(1200);
     if (g.rpg.panels.isOpen) hands.click(pn('[data-act="resume"]'));
     await sleep(500);
@@ -791,6 +801,7 @@
     while (at(id) === oi && secs() - t0 < 420) {
       await alive();
       if (aggro().length) await fight();
+      if (at(id) !== oi) break; // the eighth man releases the bay, not a trip back for loot
       await loot();
       const m = foes(70).filter(is).sort((a, b) => a.wpos.distanceTo(pl()) - b.wpos.distanceTo(pl()))[0];
       if (m) {
@@ -1033,6 +1044,11 @@
     let [way, drawn, was, moved] = [null, -9, { x: 0, z: 0 }, secs()];
     while (at(id) === oi && secs() - t0 < 200) {
       if (await alive()) continue;
+      if (!F.body || F.caught || g.horse.state === 'vault') {
+        still();
+        await sleep(120);
+        continue;
+      }
       if (aggro(16).length && !g.horse.mounted) await fight(15);
       if (!g.horse.mounted) {
         const h = g.horse.pos;

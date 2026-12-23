@@ -58,9 +58,14 @@ export function longDropWay(d: Dresser, m: MeshBuilder) {
   for (const y of [1.23, 1.39, 2.38]) tbox(m, -15.52, y, -8.81, 0.139, 0.054, 0.139, gold);
   lanternBody(m, -15.52, 1.99, -9.28, true, 0.09, 1.14);
   d.lamps.push({ pos: m.xf(-15.16, 1.86, -9.15), color: 0xffae51, radius: 5.9, intensity: 0.68, flicker: 0.08, haloScale: 0.5 });
-  m.push().translate(-15.44, 1, -8.01).rotate(0, Math.PI / 2, 0);
-  tbox(m, 0, 0, 0, 1.22, 0.36, 0.082, green);
-  tbox(m, 0.115, 0, 0.044, 0.79, 0.069, 0.012, gold);
-  m.tri(m.vert(-0.52, 0, 0.052, gold), m.vert(-0.24, -0.147, 0.052, gold), m.vert(-0.24, 0.147, 0.052, gold));
+  // A short piece of painted timber nailed flat to the handrail.
+  m.push().translate(-15.46, 0.99, -7.81).rotate(0, Math.PI / 2, 0.012);
+  baulk(m, [-0.31, 0, 0], [0.31, 0, 0], 0.055, 0.2, green, { seed: 36, arris: true });
+  for (const s of [-1, 1]) {
+    tbox(m, 0, s * 0.082, 0.029, 0.57, 0.007, 0.005, 0xb98b43);
+    tbox(m, s * 0.268, 0, 0.03, 0.016, 0.016, 0.008, IRON_DARK, 0.3);
+  }
+  tbox(m, 0.052, 0, 0.029, 0.35, 0.034, 0.005, gold);
+  m.tri(m.vert(-0.232, 0, 0.033, gold), m.vert(-0.108, -0.067, 0.033, gold), m.vert(-0.108, 0.067, 0.033, gold));
   m.pop();
 }

@@ -8,8 +8,9 @@ import type { MeshBuilder } from '../../chars/build';
 import { shade, type Col } from '../../chars/build';
 import { hash1 } from '../../core/noise';
 import type { Dresser } from '../dress';
-import { MISSION, OCULUS, WINDOWS, room, stairPath } from '../mission';
+import { MISSION, WINDOWS, room, stairPath } from '../mission';
 import type { KeepOut } from '../scatter';
+import { buildCistern } from './cistern';
 import { buildMissionTop } from './mission-top';
 
 export const STONE: Col = 0xac7149;
@@ -426,71 +427,11 @@ function dressOssuary(d: Dresser): void {
   for (let i = 0; i < 4; i++) for (let k = 0; k < 4; k++) d.put('mission_candle', AX + 0.75 + 0.2 * hash1(i * 5 + k), y, cz + (i - 1.5) * SPAN + (k - 1.5) * 0.22, 0, 0.8 + 0.8 * hash1(i * 7.7 + k));
 }
 
-// ====================================================================== the Cistern
-
-function dressCistern(d: Dresser): void {
-  const r = room('cistern');
-  const y = r.floorY;
-  const px = OCULUS.x;
-  const pz = OCULUS.z;
-  d.place(
-    px,
-    pz,
-    0,
-    (m) => {
-      // the basin: a ring of dressed stone, green water, something pale under it
-      const N = 14;
-      const R = 2.5;
-      for (let i = 0; i < N; i++) {
-        const a = ((i + 0.5) / N) * Math.PI * 2;
-        m.push().translate(Math.cos(a) * R, 0, Math.sin(a) * R).rotate(0, -a, 0);
-        mbox(m, 0, 0.28, 0, 0.5, 0.56, (2 * Math.PI * R) / N + 0.04, shade(STONE, 0.88 + 0.22 * hash1(i * 3.9)));
-        mbox(m, 0, 0.6, 0, 0.6, 0.1, (2 * Math.PI * R) / N + 0.06, STONE_L);
-        m.pop();
-      }
-      m.cyl(0, 0.3, 0.4, 0, R - 0.2, R - 0.2, 14, [0.05, 0.22, 0.17], 0.9);
-      // where the daylight from the well lands on it
-      m.cyl(0, 0.4, 0.41, 0, 0.9, 0.9, 10, [0.5, 1.5, 1.1], 0);
-      m.cyl(0.2, 0.41, 0.415, -0.1, 0.4, 0.4, 8, [1.4, 2.6, 2.0], 0);
-      // the well rope and its bucket, hanging from the light
-      m.rod([0.3, 0.8, 0.2], [0.3, 6.2, 0.2], 0.014, 0.014, 3, 0x9a8a70, 0);
-      m.taper(0.3, 0.55, 0.2, 0.24, 0.26, 0.24, 1.2, 1.2, TIMBER, 0);
-      // two columns the padres left to hold the roof
-      for (const sx of [-1, 1]) {
-        m.cyl(sx * 4.5, 0, 0.4, -1.9, 0.5, 0.46, 8, STONE_D, 0);
-        m.cyl(sx * 4.5, 0.4, 5.2, -1.9, 0.34, 0.3, 8, shade(STONE, 0.9), 0);
-        m.cyl(sx * 4.5, 5.2, 5.6, -1.9, 0.4, 0.56, 8, STONE_L, 0);
-      }
-      // the flock sleeps here: bedrolls, a cook pot, their sacks
-      for (let i = 0; i < 4; i++) {
-        m.push().translate(-4.6 + i * 1.05, 0, -4.0 - 0.3 * (i % 2)).rotate(0, 0.2 * (i % 2 ? 1 : -1), 0);
-        m.box(0, 0.05, 0, 0.7, 0.1, 1.8, shade(i % 2 ? 0x6a5a48 : CLOTH, 0.9), 0);
-        m.blob(0, 0.14, -0.72, 0.24, 0.1, 0.14, 5, 2, 0x8a7a64, 0);
-        m.pop();
-      }
-      for (let i = 0; i < 3; i++) m.blob(4.2 + 0.5 * i, 0.26, -4.3 + 0.3 * (i % 2), 0.3, 0.28, 0.28, 5, 3, shade(0x8a7458, 0.85 + 0.2 * i), 0);
-      banner(m, 0, 4.6, -4.9, 1.2, 2.6);
-      for (let i = 0; i < 12; i++) {
-        const a = (i / 12) * Math.PI * 2;
-        candle(m, Math.cos(a) * (R + 0.02), 0.65, Math.sin(a) * (R + 0.02), 0.06 + 0.13 * hash1(i * 6.1), i % 5 !== 2);
-      }
-    },
-    y,
-  );
-  d.post(px, y, pz, 2.75, 0.62);
-  for (const sx of [-1, 1]) d.post(px + sx * 4.5, y, pz - 1.9, 0.45, 5);
-  // daylight down the well, and its green bounce off the water
-  d.lamps.push({ pos: new THREE.Vector3(px, y + 3.2, pz), color: 0xcfe8d8, radius: 15, flicker: 0 });
-  d.lamps.push({ pos: new THREE.Vector3(px, y + 0.9, pz), color: 0x6fe0b8, radius: 9, flicker: 0.05 });
-  d.lamps.push({ pos: new THREE.Vector3(px + 4.4, y + 1.6, pz + 5.4), color: TORCH, radius: 10, flicker: 0.25 });
-  d.put('mission_torch', px + 4.6, y + 1.9, pz + 6.4, Math.PI);
-}
-
 export function buildMission(d: Dresser, keep: KeepOut[]): void {
   kinds(d);
   dressStair(d);
   dressGateHall(d);
   dressOssuary(d);
-  dressCistern(d);
+  buildCistern(d);
   buildMissionTop(d, keep);
 }

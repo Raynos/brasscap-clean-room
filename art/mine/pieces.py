@@ -46,17 +46,16 @@ def mine_set(k):
 
 
 # ----------------------------------------------------------------- the ore cart
-def tub(k, full):
-    """The body: riveted plate, wider at the lip, open or heaped."""
+def tub(k):
+    """The body: riveted plate, wider at the lip, open."""
     L0, L2 = k.lod == 0, k.lod == 2
     y0, y1 = 0.42, 1.13
     ring = lambda hx, hz, y: [(-hx, y, hz), (hx, y, hz), (hx, y, -hz), (-hx, y, -hz)]
     sides = [(i, (i + 1) % 4, 4 + (i + 1) % 4, 4 + i) for i in range(4)]
     # (`keep`: a strap lies over the middle of each plate, and a face covered there is taken for a hidden one)
     k.mesh(ring(0.37, 0.62, y0) + ring(0.465, 0.73, y1), sides, 'iron', PLATE, 0.3).keep = True
-    if not full:
-        # the same plates from within, and the floor
-        k.mesh(ring(0.355, 0.605, y0 + 0.03) + ring(0.45, 0.715, y1), [f[::-1] for f in sides] + [(0, 1, 2, 3)], 'iron', shade(RUSTY, 0.7), 0.1).keep = True
+    # the same plates from within, and the floor
+    k.mesh(ring(0.355, 0.605, y0 + 0.03) + ring(0.45, 0.715, y1), [f[::-1] for f in sides] + [(0, 1, 2, 3)], 'iron', shade(RUSTY, 0.7), 0.1).keep = True
     # the lip, a bar all round
     for s in (-1, 1):
         k.box(0, y1 + 0.012, s * 0.735, 0.99, 0.055, 0.05, SHOE, 'iron', 0.4, ch=0.008 if L0 else 0)
@@ -108,17 +107,13 @@ def ore_cart(k):
     k.dust_h = 0.5
     k.rust = 1.5
     running(k)
-    tub(k, False)
+    tub(k)
 
 
-@piece('ore_cart_full', seed=62)
-def ore_cart_full(k):
-    """The same, heaped with red ore, a streak of silver in it."""
-    k.dust = 0.5
-    k.dust_h = 0.5
-    k.rust = 1.5
-    running(k)
-    tub(k, True)
+@piece('ore_load', seed=62)
+def ore_load(k):
+    """What heaps it: red ore, a streak of silver in it. It stands on the cart's own origin."""
+    k.ground = False
     if k.lod == 2:
         k.mesh([(-0.44, 1.12, 0.7), (0.44, 1.12, 0.7), (0.44, 1.12, -0.7), (-0.44, 1.12, -0.7), (0.05, 1.36, 0.06)], [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)], 'stone', shade(ORE, 0.95))
         return
