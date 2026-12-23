@@ -401,32 +401,58 @@ export function buildTender(): VehicleModel {
   truck(m, -1.75);
   truck(m, 1.75);
   m.box(0, 1.0, 0, 2.5, 0.2, L - 0.4, IRON, 0.1);
-  // tank: U-shaped water legs round a coal space
-  const G: Col = 0x1f2a26;
+  // The plates form the edge of the fighting deck. Keep the coal up
+  // against the soles at y=2.75. Leave the footplate into the cab open.
+  const G: Col = 0x31413f;
+  const bronze = 0x936b40;
   for (const sx of [-1, 1]) {
     m.box(sx * 1.05, 1.85, -0.2, 0.7, 1.5, L - 1.0, G, 0.4);
-    m.box(sx * 1.05, 2.63, -0.2, 0.78, 0.07, L - 0.9, BRASS, 0.55);
+    m.box(sx * 1.05, 2.63, -0.2, 0.78, 0.07, L - 0.9, bronze, 0.55);
     for (const edge of [-1, 1]) {
-      m.box(sx * 1.411, 1.9 + edge * 0.51, -0.2, 0.028, 0.049, 4.93, BRASS, 0.61);
-      m.box(sx * 1.411, 1.9, -0.2 + edge * 2.45, 0.028, 1.05, 0.043, BRASS, 0.61);
-      for (let k = 0; k < 9; k++) m.box(sx * 1.423, 1.9 + edge * 0.648, -2.8 + k * 0.65, 0.048, 0.051, 0.051, IRON_LT, 0.53);
+      m.box(sx * 1.411, 1.9 + edge * 0.51, -0.2, 0.028, 0.049, 4.93, bronze, 0.61);
+      m.box(sx * 1.411, 1.9, -0.2 + edge * 2.45, 0.028, 1.05, 0.043, bronze, 0.61);
+      m.push().translate(sx * 1.432, 1.9 + edge * 0.648, 0).rotate(0, 0, -sx * Math.PI / 2);
+      for (let k = 0; k < 9; k++) strip(m, 0, 0, -2.8 + k * 0.65, 0.055, 0.055, 0x948067, IRON, 0.58);
+      m.pop();
     }
     m.push().translate(sx * 1.422, 1.9, -0.2).rotate(Math.PI / 4, 0, 0);
-    m.box(0, 0, 0, 0.038, 0.58, 0.58, BRASS, 0.64);
+    m.box(0, 0, 0, 0.038, 0.58, 0.58, bronze, 0.64);
     m.box(sx * 0.016, 0, 0, 0.033, 0.43, 0.43, RED_DK).pop();
-    // flared collar
-    m.taper(sx * 1.05, 2.66, -0.2, 0.7, 0.3, L - 1.0, 1.25, 1.02, G, 0.4);
+    m.taper(sx * 1.05, 2.66, -0.2, 0.7, 0.17, L - 1.0, 1.25, 1.02, IRON, 0.4);
+    m.box(sx * 1.453, 2.744, -0.2, 0.063, 0.086, 5.71, bronze, 0.62);
+    m.box(sx * 0.704, 2.709, -0.2, 0.052, 0.089, 5.7, IRON_LT, 0.44);
+    for (let i = 0; i < 7; i++) {
+      const z = -2.63 + i * 0.81;
+      const plate = shade(0x4b4a4c, 0.77 + 0.4 * hash1(i * 3.7 + sx));
+      strip(m, sx * 1.079, 2.747, z, 0.677, 0.793, shade(plate, 1 - sx * 0.45), shade(plate, 1 + sx * 0.45), 0.34);
+      for (const x of [0.794, 1.352]) strip(m, sx * x, 2.749, z - 0.316, 0.05, 0.05, 0xb8a078, 0x564e44, 0.55);
+    }
   }
   m.box(0, 1.85, -2.6, 2.8, 1.5, 1.0, G, 0.4);
-  m.box(0, 2.63, -2.6, 2.86, 0.07, 1.06, BRASS, 0.55);
-  m.cyl(0, 2.66, 2.86, -2.6, 0.3, 0.3, 8, IRON, 0.4); // water hatch
+  m.box(0, 2.66, -2.6, 1.42, 0.16, 1.06, IRON_LT, 0.46);
+  m.cyl(0, 2.74, 2.775, -2.6, 0.365, 0.35, 12, bronze, 0.53);
+  m.cyl(0, 2.775, 2.806, -2.6, 0.308, 0.287, 12, IRON, 0.5);
+  m.box(0, 2.838, -2.6, 0.238, 0.043, 0.053, bronze, 0.5);
+  for (const s of [-1, 1]) {
+    m.box(s * 0.097, 2.814, -2.6, 0.046, 0.046, 0.05, bronze, 0.48);
+    m.box(s * 0.116, 2.777, -2.91, 0.105, 0.059, 0.144, 0x625341, 0.5);
+  }
   m.box(0, 1.3, 0.6, 1.4, 0.4, L - 2.4, G, 0.3);
-  // A bed under the loose coal keeps boots level with the tender deck.
-  m.box(0, 2.048, 0, 1.48, 1.087, 4.21, 0x1d1b22, 0.16);
-  for (let i = 0; i < 38; i++) {
-    const a = hash1(i * 3.1);
-    const b = hash1(i * 7.7 + 2);
-    m.blob((a - 0.5) * 1.23, 2.566 + b * 0.069, -1.85 + (i / 38) * 3.81, 0.32, 0.12, 0.29, 5, 2, shade(0x292831, 0.65 + b * 0.65), 0.35);
+  m.box(0, 2.095, 0, 1.48, 1.19, 4.21, 0x25222b, 0.16);
+  // Broken anthracite. A handful of facets catch sky light across
+  // their fracture, the bedding underneath shows in the seams.
+  for (let j = 0; j < 15; j++) for (let i = 0; i < 5; i++) {
+    const k = j * 5 + i;
+    const x = (i - 2) * 0.271 + (hash1(k) - 0.5) * 0.103;
+    const z = (j - 7) * 0.273 + (hash1(k + 21) - 0.5) * 0.125;
+    const stone = shade(0x43414d, 0.54 + 0.81 * hash1(k + 37));
+    const top = m.vert(x + 0.039, 2.72 + hash1(k + 67) * 0.071, z, shade(stone, 1.53), 0.51);
+    for (let n = 0; n < 6; n++) {
+      const a = n * Math.PI / 3 + k;
+      const r = 0.133 + hash1(k * 6 + n) * 0.112;
+      m.vert(x + Math.cos(a) * r, 2.681, z + Math.sin(a) * r, shade(stone, n === 3 ? 1.9 : 0.43), 0.38);
+      m.tri(top, top + 1 + (n + 1) % 6, top + 1 + n);
+    }
   }
   // footplate toward the cab, a tool box, the brake wheel
   m.box(0, 1.52, L / 2 - 0.35, 2.6, 0.08, 0.7, TIMBER, 0);
@@ -515,8 +541,20 @@ export function buildBoxcar(color: Col = 0x7a2e22, seed = 1, panels?: MeshBuilde
     m.box(0, 0, 0, 0.022, 0.275, 0.275, 0xf4c975).pop();
   }
   for (const sz of [-1, 1]) {
-    m.box(0, (Y0 + Y1) / 2, (sz * BL) / 2, W, Y1 - Y0, 0.07, shade(color, 0.9), 0.05);
-    for (const dx of [-0.9, 0, 0.9]) m.box(dx, (Y0 + Y1) / 2, sz * (BL / 2 + 0.04), 0.09, Y1 - Y0, 0.05, shade(color, 0.7), 0.05);
+    // The tender fight looks straight back at this end wall. Let the
+    // upright battens cast a dark edge over a field of weathered planks.
+    const end = shade(color, seed === 1 ? 0.47 : 0.64);
+    const face = sz * (BL / 2 + 0.04);
+    m.box(0, (Y0 + Y1) / 2, sz * BL / 2, W, Y1 - Y0, 0.07, shade(end, 0.36));
+    m.push().translate(0, (Y0 + Y1) / 2, face).rotate(sz * Math.PI / 2, 0, 0);
+    for (let j = 0; j < 10; j++) {
+      const board = shade(end, 0.8 + 0.42 * hash1(seed * 17 + j));
+      strip(m, (j - 4.5) * W / 10, 0, 0, W / 10 - 0.012, Y1 - Y0, shade(board, 0.7), board);
+    }
+    m.pop();
+    m.poly([[-sz * W / 2, Y1, face], [sz * W / 2, Y1, face], [0, Y1 + 0.3, face]], shade(end, 0.63));
+    for (const dx of [-0.9, 0, 0.9]) m.box(dx, (Y0 + Y1) / 2, face, 0.09, Y1 - Y0, 0.05, shade(end, 0.61), 0.05);
+    m.box(0, Y1 - 0.061, face, W, 0.122, 0.068, shade(end, 0.44), 0.16);
   }
   ladder(m, W / 2 - 0.45, BL / 2 + 0.09, 1.0, Y1 + 0.3, 1);
   ladder(m, -W / 2 + 0.45, -BL / 2 - 0.09, 1.0, Y1 + 0.3, -1);
