@@ -106,6 +106,7 @@ export function fleshMaterial(file, h) {
   const id = varying(part.x.mul(255)).setInterpolation('flat');
   const sky = varying(part.y);
   const thinV = varying(part.z);
+  const shell = varying(part.w); // the painted body of the hair, raised off the skull: no blood under it
   const isEye = step(0.5, id).mul(step(id, 2.5));
   const isMouth = step(2.5, id);
   const isTooth = isMouth.mul(step(id, 3.5));
@@ -117,7 +118,8 @@ export function fleshMaterial(file, h) {
   const pores = fabric(uv().mul(vec2(34, 34)), 0);
   const near = smoothstep(1.5, 0.35, length(positionView));
   const mottled = mx_noise_float(at.mul(90)).mul(0.6).add(mx_noise_float(at.mul(260)).mul(0.4));
-  let col = map.rgb.mul(h.uTint).mul(0.82);
+  // (the evening sun is strongly orange: her brown is held by leaving out some of the red that the sun puts back)
+  let col = map.rgb.mul(h.uTint).mul(mix(vec3(0.46, 0.58, 0.8), vec3(0.62, 0.7, 0.75), shell));
   col = col.mul(mix(vec3(1), vec3(1.05, 0.965, 0.95), smoothstep(-0.3, 0.6, mottled)));
   // (a closed lid is painted from a sliver of skin: it takes the tone round it)
   for (const [i, e] of h.eyes.entries()) {
@@ -205,7 +207,7 @@ export function fleshMaterial(file, h) {
   })();
   const edge = pow(float(1).sub(max(dot(normalView, V), 0)), 2.6);
   m.emissiveNode = mix(glass, h.uFlashCol.mul(edge.mul(0.9).add(0.015)), h.uFlash);
-  m.flesh = new FleshLight(skin.mul(info.planes ? 0.55 : 1), thinV.mul(skin), kept(h, info, { brim: 0.72, nose: info.planes ? 0 : 0.7, head: 0.85 }));
+  m.flesh = new FleshLight(skin.mul(float(1).sub(shell)).mul(info.planes ? 0.55 : 1), thinV.mul(skin), kept(h, info, { brim: 0.72, nose: info.planes ? 0 : 0.7, head: 0.85 }));
   m.uniforms = h;
   return m;
 }
@@ -258,8 +260,8 @@ export function hairMaterial(file, h, tier) {
   const bright = mix(lockTex.r, mix(0.25, 0.8, strands), solid);
   const deep = mix(lockTex.g, mix(0.45, 0.8, strands), solid);
   const hairNo = mix(lockTex.b, strands, solid);
-  // grey comes hair by hair, and thickest in the streaks that sweep back from the brow
-  const isGrey = smoothstep(float(0.86).sub(grey), float(1.3).sub(grey), hairNo.mul(0.75).add(own.mul(0.25))).mul(0.85);
+  // grey comes lock by lock more than hair by hair: streaks that sweep back from the brow
+  const isGrey = smoothstep(float(0.86).sub(grey), float(1.3).sub(grey), hairNo.mul(0.35).add(own.mul(0.65))).mul(0.85);
   const base = mix(vec3(...info.look.hairRoot), vec3(...info.look.hairTip), smoothstep(0.05, 0.9, s.y).mul(0.6).add(own.mul(0.4)));
   const hue = info.planes ? mix(base, vec3(...info.look.grey), grey) : mix(base, vec3(...info.look.grey), isGrey);
   m.colorNode = mix(hue.mul(bright.mul(bright).mul(1.2).add(0.18)).mul(deep.mul(0.6).add(0.4)), vec3(...info.look.hairRoot).mul(0.9), brow).mul(h.uTint);
@@ -333,7 +335,7 @@ export function wearMaterial(file, h, opts = {}) {
   cc = mix(cc, cc.mul(0.55).add(vec3(0.16, 0.075, 0.04).mul(0.55)), clamp(worn.add(blot.mul(0.3).mul(worn)), 0, 0.8));
   // (the evening sun is fierce: cloth is dyed darker than the painting so that it lands on the painting)
   // (a lining is darker than the cloth it lines)
-  m.colorNode = cc.mul(h.uTint).mul(faceDirection.mul(0.14).add(0.46));
+  m.colorNode = cc.mul(h.uTint).mul(mix(faceDirection.mul(0.14).add(0.46), float(1), metal));
   m.roughnessNode = clamp(rough.add(g.b.sub(0.5).mul(-0.25)), 0.12, 1);
   m.metalnessNode = metal;
   m.specularIntensityNode = mix(sky.mul(0.5), float(1), metal);

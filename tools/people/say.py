@@ -10,13 +10,13 @@ import sys
 
 # how the mouth stands for each sound: moves of the face, 0 to 1
 SHAPES = {
-    'rest': {}, 'hold': {'press': .18},
-    'Y': {'jaw': .10, 'pucker': .38, 'funnel': .12}, 'R': {'jaw': .15, 'pucker': .42, 'funnel': .28}, 'L': {'jaw': .22, 'upperUp': .12, 'lowerDown': .15},
-    'EH': {'jaw': .40, 'stretch': .22, 'lowerDown': .25, 'upperUp': .10}, 'IH': {'jaw': .26, 'stretch': .28, 'lowerDown': .20}, 'IY': {'jaw': .15, 'stretch': .48, 'lowerDown': .24, 'upperUp': .12},
-    'AE': {'jaw': .36, 'stretch': .18, 'lowerDown': .22}, 'AH': {'jaw': .48, 'lowerDown': .16, 'upperUp': .10}, 'AO': {'jaw': .52, 'funnel': .42, 'lowerDown': .10}, 'AA': {'jaw': .68, 'lowerDown': .20, 'upperUp': .08},
-    'T': {'jaw': .10, 'stretch': .10, 'lowerDown': .18}, 'N': {'jaw': .13, 'lowerDown': .14}, 'D': {'jaw': .10, 'lowerDown': .16}, 'K': {'jaw': .20, 'lowerDown': .10},
-    'S': {'jaw': .06, 'stretch': .30, 'lowerDown': .36, 'upperUp': .18}, 'Z': {'jaw': .06, 'stretch': .26, 'lowerDown': .30, 'upperUp': .14},
-    'F': {'jaw': .10, 'rollLow': .85, 'upperUp': .30}, 'HH': {'jaw': .36}, 'M': {'jaw': .10, 'close': 1, 'press': .3},
+    'rest': {}, 'hold': {'press': .25},
+    'Y': {'jaw': .22, 'pucker': .60, 'funnel': .25}, 'R': {'jaw': .32, 'pucker': .60, 'funnel': .45}, 'L': {'jaw': .42, 'upperUp': .20, 'lowerDown': .30},
+    'EH': {'jaw': .78, 'stretch': .15, 'lowerDown': .45, 'upperUp': .20}, 'IH': {'jaw': .52, 'stretch': .22, 'lowerDown': .40, 'upperUp': .10}, 'IY': {'jaw': .30, 'stretch': .50, 'lowerDown': .45, 'upperUp': .20},
+    'AE': {'jaw': .80, 'stretch': .12, 'lowerDown': .45, 'upperUp': .12}, 'AH': {'jaw': .85, 'lowerDown': .40, 'upperUp': .15}, 'AO': {'jaw': .92, 'funnel': .70, 'lowerDown': .25}, 'AA': {'jaw': 1.05, 'lowerDown': .45, 'upperUp': .15},
+    'T': {'jaw': .16, 'stretch': .08, 'lowerDown': .30}, 'N': {'jaw': .22, 'lowerDown': .28}, 'D': {'jaw': .18, 'lowerDown': .30}, 'K': {'jaw': .38, 'lowerDown': .22},
+    'S': {'jaw': .08, 'stretch': .34, 'lowerDown': .50, 'upperUp': .28}, 'Z': {'jaw': .08, 'stretch': .30, 'lowerDown': .44, 'upperUp': .24},
+    'F': {'jaw': .14, 'rollLow': 1, 'upperUp': .40}, 'HH': {'jaw': .62, 'lowerDown': .2}, 'M': {'jaw': .10, 'close': 1, 'press': .3},
 }
 LINES = {
     # You're late, and you're dusty. Coffee's hot. Sit.

@@ -191,7 +191,10 @@ def sheriff(t, c, level):
     legs = wear.trousers(t, c['trousers'])
     under = [q for q in parts if len(q.T) > 60] + [t.neck]
     turned = wear.collar(t, drum_of(under), c['shirt'])
-    parts += legs + turned + wear.boots(t, c['boots']) + wear.neckerchief(t, drum_of(under + turned), c['scarf'])
+    scarf = wear.neckerchief(t, drum_of(under + turned), c['scarf'])
+    for p in turned + scarf:
+        p.fine = True
+    parts += legs + turned + wear.boots(t, c['boots']) + scarf
     d = wear.Drum(legs[0].P, legs[0].T, cz=-.01, low=.8, high=1.1, H=120).ease(3)
     parts += [strap(d, t, .965, .990, .050, .046, c['belt'], out=.009, tilt=.018, n=40 if level < 2 else 20), buckle(d.at(0., .965, .018), [0, 0, 1], .062, .050, .0042, c['brass'], t)]
     parts += wear.holster(t, c['belt'])
@@ -224,7 +227,10 @@ def parted(pieces):
         p.more['W'] = neck_bones(p.P)
         low = step(1.52, 1.44, p.P[:, 1])[:, None]
         p.more['W'] = p.more['W'] * (1 - low) + bone((2, 1)) * low
-    return joined([p for p in pieces if not any(p is q for q in long_)]), long_
+    worn = [p for p in pieces if not any(p is q for q in long_)]
+    whole = joined(worn)
+    whole.fine = np.concatenate([np.full(len(p.P), getattr(p, 'fine', False)) for p in worn])
+    return whole, long_
 
 
 def eye_shapes(info, k):
@@ -242,7 +248,10 @@ def main(person, kind, work, out):
     skull = hair.Skull(info['P'], info['T'])
     hatted = who.get('hat')
     edge = (lambda P: np.where(np.abs(P[:, 0]) < 200, 52 + 3 * (P[:, 2] + 76) / 110, 52)) if hatted else (lambda P: np.full(len(P), 1e3))
-    locks = hair.tied_back(skull, edge, planes=planes, **who.get('hair', {}))
+    style = dict(who.get('hair', {})) if not planes else {}
+    locks = hair.tied_back(skull, edge, planes=planes, **style)
+    if style.get('shell'):
+        f = joined([f, hair.shell(f)])
     felt = []
     if hatted:
         for fine in (1., .5, .25):
@@ -303,7 +312,12 @@ def main(person, kind, work, out):
             strands = joined([thin_out(locks, n['hair'], level), lash]) if level == 1 else thin_out(locks, n['hair'], level)
             strands = joined([strands] + plait) if plait else strands
         if n.get('wear'):
-            worn = slim(worn, n['wear'], moves=False)
+            # small things keep their shape near by: a knot is spoilt long before a coat is
+            own = worn.fine
+            if level or not own.any():
+                worn = slim(worn, n['wear'], moves=False)
+            else:
+                worn = joined([slim(take(worn, ~own), n['wear'], moves=False), take(worn, own)])
         full = joined([worn] + felt[level]) if felt else worn
         full.U = np.clip(full.U, -60, 60)
         flesh = joined([flesh, slim(bare, n['hands'], moves=level < 2)])

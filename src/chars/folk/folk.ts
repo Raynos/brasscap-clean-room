@@ -137,5 +137,5 @@ export class Folk implements Humanoid {
 }
 
 export async function makeFolk(id: string, o: FolkOpts = {}): Promise<Folk> {
-  return new Folk(await loadFolk(id), o);
+  return new Folk(await loadFolk(id, o.tier === 'phone'), o);
 }
