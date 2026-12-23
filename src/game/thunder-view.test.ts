@@ -95,6 +95,8 @@ it.each([
   if (process.env.QUEEN) console.log(report);
   expect(fight.foe).toBe(m);
   expect(good / frames, JSON.stringify(report)).toBeGreaterThanOrEqual(0.9);
+  // (his skull comes down between them as he lands: the cut takes it out of the drifter's outline, and no more than that)
+  expect(covered / hz, 'seconds hidden').toBeLessThanOrEqual(0.06);
   m.setAggro(false);
   fight.update(dt);
   expect(target.w).toBe(0);

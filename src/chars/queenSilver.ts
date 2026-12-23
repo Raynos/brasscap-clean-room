@@ -7,22 +7,26 @@ import type { Vfx } from '../game/vfx';
 function water(flying: boolean) {
   const xyz: number[] = [], faces: number[] = [];
   const vertex = (x: number, y: number, z: number) => xyz.push(x, y, z) / 3 - 1;
-  const nose = vertex(-0.11, -1.02, 0.04);
-  // Height, two radii, offset of the centre of the sheet.
-  const rings = [
-    [-0.81, 0.49, 0.41, -0.08],
-    [-0.43, 0.82, 0.68, 0.04],
-    [0.04, 0.76, 0.57, 0.07],
-    [0.57, 0.52, 0.28, -0.09],
-    [1.21, 0.28, 0.13, -0.26],
+  const nose = vertex(-0.11, -1.04, 0.04);
+  // Height, two radii, offset of the centre of the sheet, how far its lip is torn up and down.
+  const shape = [
+    [-0.96, 0.27, 0.22, -0.1, 0.02],
+    [-0.81, 0.51, 0.42, -0.08, 0.05],
+    [-0.43, 0.8, 0.66, 0.02, 0.08],
+    [0.04, 0.76, 0.57, 0.06, 0.1],
+    [0.57, 0.52, 0.3, -0.07, 0.2],
+    [1.21, 0.27, 0.13, -0.26, 0.29],
   ] as const;
-  const n = 7;
-  for (const [j, [y, w, h, offset]] of rings.entries()) {
+  // One smooth skin through them. Its lobes run along the jet and hardly
+  // turn: a third of a turn from ring to ring put a crease down its side.
+  const n = 12, m = 7;
+  for (let j = 0; j < m; j++) {
+    const at = j / (m - 1) * (shape.length - 1), k0 = Math.min(shape.length - 2, Math.floor(at)), f = at - k0;
+    const [y, w, h, offset, tear] = shape[k0]!.map((v, c) => T.MathUtils.lerp(v, shape[k0 + 1]![c]!, f)) as [number, number, number, number, number];
     const start = xyz.length / 3;
     for (let i = 0; i < n; i++) {
-      const a = Math.PI * 2 * i / n + 0.17 * j;
-      const r = 1 + 0.14 * Math.sin(a * 3 + j * 1.37);
-      const tear = j < 3 ? 0.09 : 0.29;
+      const a = Math.PI * 2 * i / n + 0.06 * at;
+      const r = 1 + 0.1 * Math.sin(a * 3 + at * 0.4);
       const lift = y + tear * Math.sin(a * 2 + 1.1);
       vertex(offset + w * Math.cos(a) * r, flying ? lift : lift * 0.78, h * Math.sin(a) * r + 0.12 * Math.sin(y * 3));
       const k = start + i, next = start + (i + 1) % n;
@@ -96,7 +100,9 @@ export function riverSpray(fx: Pick<Vfx, 'burst'>, at: T.Vector3, end: boolean) 
 }
 
 export class SilverVolley {
-  readonly mesh = new T.InstancedMesh(water(true), river(), 24);
+  /** At once, in the air: she spits seven at the most, and not again till they are down. */
+  static readonly most = 12;
+  readonly mesh = new T.InstancedMesh(water(true), river(), SilverVolley.most);
   private matrix = new T.Matrix4();
   private axis = new T.Vector3(0, -1, 0);
   private turn = new T.Quaternion();
@@ -116,6 +122,7 @@ export class SilverVolley {
 
   add(from: T.Mesh, direction: T.Vector3) {
     const m = this.mesh;
+    if (m.count >= SilverVolley.most) return;
     // Each pool entry rolls independently even when a neighbouring shot ends.
     this.turn.setFromUnitVectors(this.axis, direction);
     this.turn.multiply(this.roll.setFromAxisAngle(this.axis, from.id * 2.4 + from.rotation.x * 0.24));
