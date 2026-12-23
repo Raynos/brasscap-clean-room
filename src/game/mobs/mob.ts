@@ -653,7 +653,7 @@ export class Mob implements MobView {
       this.staggerT = 0;
       this.openT = 0;
       // fall away from the blow; with no weight in it, straight down
-      this.body.die(from, shove.amount < 0.05);
+      this.body.die(from, shove.amount < 0.05, impact?.site === 'head');
       this.body.aim(0, 0);
       this.push.set(dir.x, 0, dir.z).multiplyScalar(this.flying ? 2 : 3.2);
       return true;

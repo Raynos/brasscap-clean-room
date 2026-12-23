@@ -52,7 +52,7 @@ export interface Body {
   /** On one knee with its guard broken. */
   daze?(on: boolean): void;
   /** `weak`: the last drop, not a blow, so nothing throws it. */
-  die(from: number, weak?: boolean): void;
+  die(from: number, weak?: boolean, head?: boolean): void;
   /** How far in front of its middle the blow under way lands, m (undefined: it does not step to fit). */
   contact?(): number | undefined;
   /** And how far off its facing (`askew`). */
@@ -98,7 +98,7 @@ export class HumanBody implements Body {
 
   constructor(def: EnemyDef, seed: number) {
     const look = lookForEnemy(def);
-    this.human = buildHumanoid(look, seed);
+    this.human = buildHumanoid(look, seed, true);
     this.root = this.human.root;
     this.root.scale.multiplyScalar(def.scale);
     this.anim = new HumanAnim(this.human);
@@ -210,7 +210,8 @@ export class HumanBody implements Body {
     else this.anim.stop('dazed');
   }
 
-  die(from: number, weak = false): void {
+  die(from: number, weak = false, head = false): void {
+    if (head && !this.mounted) this.anim.loseHat(from);
     this.anim.fight?.clear();
     if (this.lying) {
       // (killed where he lies, he stays there)
