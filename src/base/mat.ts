@@ -16,7 +16,7 @@ import { SEAMS } from '../world/beds';
 import { strataTexture } from '../world/terrain';
 import { N, air, fall, fogAmount, horizon, srgb, veiledNormal } from './air';
 import { cloudTexture, detailTexture } from './detail';
-import { skyVis } from './light';
+import { boreAt, skyVis } from './light';
 import { hewn, lodeGlow, lodeRock } from './lode';
 import { keyRim } from './rim';
 import { keyHandles } from '../render/key';
@@ -503,7 +503,14 @@ export function terrainNode(): THREE.Material {
         // (where a passage breaks out under the sky its rock is the mesa's own again: the stair's head
         // on Mission Butte lay as charcoal slabs across the courtyard)
         const under = max(float(1).sub(smoothstep(0.3, 0.7, skyVis)), float(1).sub(flatness).mul(0.92)); // a shaft's walls stay dark
-        alb.assign(mix(alb, mix(rock.mul(vec3(0.8, 0.7, 0.7)), srgb(78, 63, 62).mul(nGrain.mul(0.3).add(0.8)), flatness), under));
+        // The train's bore is cold: slate blue rock, its beds told by light and dark alone. So blue that
+        // the orange of a lamp only brings it round to violet, and what is warm in there is a timber, a
+        // face, a warning on a roof. (As the country's red rock under those lamps it was all one orange,
+        // the Queen's teeth and her mark with it. The halls in Mission Butte, far above, keep theirs.)
+        const bore = boreAt(vMat, wp);
+        const wall = mix(rock.mul(vec3(0.8, 0.7, 0.7)), vec3(0.24, 0.33, 1.2).mul(dot(rock, vec3(0.3, 0.5, 0.2))).mul(vTone.mul(0.7).add(0.65)), bore);
+        const bed = mix(srgb(78, 63, 62), srgb(50, 56, 84), bore).mul(nGrain.mul(0.3).add(0.8));
+        alb.assign(mix(alb, mix(wall, bed, flatness), under));
       })
       .ElseIf(vMat.greaterThan(2.5).and(vMat.lessThan(3.5)), () => {
         const mrock = mix(rock, vec3(dot(rock, vec3(0.3, 0.5, 0.2))), 0.5).mul(vec3(0.6, 0.54, 0.52));

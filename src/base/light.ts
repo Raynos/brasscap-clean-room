@@ -101,7 +101,20 @@ export function syncProbe(): void {
   if (t && probe.value !== t) probe.value = t;
   probeO.value.copy(lighting.uProbeO.value);
   probeInv.value.copy(lighting.uProbeInv.value);
+  mouths.value.copy(lighting.uMouths.value);
 }
+
+/** The two mouths of the train's bore, from `lighting.uMouths`. */
+const mouths = uniform(new THREE.Vector4(1e6, 1e6, 1e6, 1e6));
+/**
+ * How far this rock is the train's bore, 0 to 1: tunnel rock (`mat` is layout.ts `MAT`) down at the
+ * rails. It comes on over the first metres in: cut off where tunnel rock meets the cliff's, triangle
+ * by triangle, it was a row of blue teeth round the inside of the arch.
+ */
+export const boreAt = (mat: any, wp: any) => {
+  const din = min(length(wp.xz.sub(mouths.xy)), length(wp.xz.sub(mouths.zw)));
+  return float(1).sub(smoothstep(0.2, 0.6, abs(mat.sub(2)))).mul(float(1).sub(smoothstep(55, 70, wp.y))).mul(smoothstep(7, 24, din));
+};
 
 // ------------------------------------------------------------ ambient
 /** The room's painted ambient: violet sky above, warm rock bounce below and from the sunlit walls. */
@@ -174,7 +187,13 @@ class MesaAmbientNode extends THREE.AnalyticLightNode {
     // from below, where the lamps stand and the lit floor is, and more from one side than the other,
     // so each block of the wall has a lighter face and a darker)
     const caveSide = dot(n, vec3(0.62, -0.45, 0.64)).mul(0.5).add(0.5);
-    const cave = mix(vec3(0.05, 0.03, 0.13), vec3(0.12, 0.095, 0.21), caveSide.mul(caveSide)).mul(float(1).sub(open));
+    const cave = mix(vec3(0.05, 0.03, 0.13), vec3(0.12, 0.095, 0.21), caveSide.mul(caveSide)).mul(float(1).sub(open)).toVar();
+    if (ground) {
+      // The train's bore has a colder dusk again, and a harder one: a wall that goes by in blue planes,
+      // for lit timbers and lit faces to stand on.
+      const bore = boreAt(varying(attribute('att', 'vec4').z).mul(255), positionWorld);
+      cave.addAssign(mix(vec3(0.01, 0.02, 0.05), vec3(0.11, 0.18, 0.4), caveSide.mul(caveSide).mul(caveSide)).mul(bore).mul(float(1).sub(open)));
+    }
     builder.context.irradiance.addAssign(a.mul(skyEff).add(vec3(0.01, 0.009, 0.016)).add(cave).mul(Math.PI * 1.8));
     builder.context.irradiance.addAssign(deep.mul(Math.PI));
     builder.context.irradiance.addAssign(BOUNCE.mul(bounce).mul(float(1).sub(air.dust.mul(0.7))).mul(Math.PI));
