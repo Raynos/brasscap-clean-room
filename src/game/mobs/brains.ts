@@ -207,6 +207,8 @@ interface Spec {
   /** Bark once on notice (the snake's rattle). */
   warn?: string;
   setup?: (m: MobView) => void;
+  /** A boss who fights on his own ground: stuck out of their sight he is put back on it, and does not mend. */
+  stays?: boolean;
   /** Entering the fight (after setState(start)). */
   onFight?: (m: MobView) => void;
   onReturn?: (m: MobView) => void;
@@ -245,6 +247,12 @@ class Core implements MobBrain {
           return;
         }
         if (m.los) m.mem.seen = m.time;
+        // (twice, and after that he gives them up like any other: they are where he can never come)
+        else if (this.s.stays && (m.mem.put ?? 0) < 2 && m.blocked && !m.busy && homeDist(m) > 2 && m.time - (m.mem.seen ?? m.time) > 7) {
+          m.putHome();
+          m.mem.put = (m.mem.put ?? 0) + 1;
+          m.mem.seen = m.time;
+        }
         if (waiting(m)) holdOff(m);
         else this.s.fight(m, dt);
     }
@@ -1563,13 +1571,13 @@ function genericBoss(d: EnemyDef): Spec {
 function bossSpec(d: EnemyDef): Spec {
   switch (d.id) {
     case 'boss_deacon':
-      return { fight: deaconFight, start: 'fight', idle: 'sentry', barks: ['Another lost lamb.'] };
+      return { stays: true, fight: deaconFight, start: 'fight', idle: 'sentry', barks: ['Another lost lamb.'] };
     case 'boss_bess':
       return { fight: bessFight, start: 'fight', idle: 'sentry', barks: ['Who let YOU aboard?'] };
     case 'boss_ma_hobb':
       return { fight: hobbFight, start: 'fight', idle: 'sentry', barks: ['Company, boys!'] };
     case 'boss_crowe':
-      return { fight: croweFight, start: 'fight', idle: 'sentry', barks: ['So. The sheriff\'s dollar.'] };
+      return { stays: true, fight: croweFight, start: 'fight', idle: 'sentry', barks: ['So. The sheriff\'s dollar.'] };
     case 'boss_silver_queen':
       return {
         fight: queenFight,
@@ -1581,9 +1589,9 @@ function bossSpec(d: EnemyDef): Spec {
     case 'boss_old_thunder':
       return thunderSpec(d);
     case 'boss_hanged_judge':
-      return { fight: duelistFight(false), start: 'duel', idle: 'sentry', barks: ['The accused will rise.'] };
+      return { stays: true, fight: duelistFight(false), start: 'duel', idle: 'sentry', barks: ['The accused will rise.'] };
     case 'boss_gentleman_ash':
-      return { fight: duelistFight(true), start: 'duel', idle: 'sentry', barks: ['Shall we?'] };
+      return { stays: true, fight: duelistFight(true), start: 'duel', idle: 'sentry', barks: ['Shall we?'] };
     default:
       return genericBoss(d);
   }
