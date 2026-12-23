@@ -259,16 +259,23 @@ export class Folk implements Humanoid {
       mesh.frustumCulled = false;
       mesh.receiveShadow = true;
       mesh.bind(this.rig.skeleton, _m.identity());
+      // (who has been taken out of the picture whole, the drifter with the lens at his eyes, stays out of it: the near level comes in late)
+      if (this.unseen) mesh.layers.disable(0);
       this.root.add(mesh);
       this.levels[level].push(mesh);
       if (p.moves) this.softs[level].push(new Soft(file, p, geo));
     }
   }
 
+  /** Out of the picture whole: the camera (showHero) and game/bodies.ts take the root and all that is under it off its layer. */
+  private get unseen(): boolean {
+    return !this.root.layers.isEnabled(0);
+  }
+
   /** the level that is seen; the far one stays in the shadow map whatever is seen */
   private show(): void {
     for (const l of ['near', 'mid'] as const) for (const m of this.levels[l]) m.visible = l === this.level;
-    for (const m of this.levels.far) this.level === 'far' ? m.layers.enable(0) : m.layers.disable(0);
+    for (const m of this.levels.far) this.level === 'far' && !this.unseen ? m.layers.enable(0) : m.layers.disable(0);
   }
 
   /** One pair on loan. A conversation keeps it through pauses and replies.
@@ -429,7 +436,8 @@ export class Folk implements Humanoid {
     this.keepNear(dt, far);
     const should = this.pin ?? (far < k(STEPS.near, was === 'near') || (this.face.line && far < STEPS.mid) ? 'near' : far < k(STEPS.mid, was !== 'far') ? 'mid' : 'far');
     this.level = should === 'near' && this.near !== 'here' ? 'mid' : should;
-    if (this.level !== was || dt === 0) this.show();
+    // (whoever puts them back in the picture puts back all there is of them, the far body too)
+    if (this.level !== was || dt === 0 || !!this.levels.far[0]?.layers.isEnabled(0) !== (this.level === 'far' && !this.unseen)) this.show();
     if (this.level === 'far') return;
     const f = this.face;
     if (lookAt) {
