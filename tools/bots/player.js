@@ -982,7 +982,20 @@
         const e = Math.hypot(p[0] - w.x, p[2] - w.z);
         if (e < 70 && e < bd && g.world.rail.kindAt(s) === 'grade') (bd = e), (best = { x: p[0], y: p[1], z: p[2] });
       }
-      if (!best || !(await goto(best, 3.4, { max: 420 }))) return stall('could not get to the line'), false;
+      // she stands and waits (Underhalt): up to the side of a carriage, from whichever side can be walked to
+      let beside = false;
+      if (Math.abs(g.train.speed) < 0.2) {
+        const cars = g.train.vehicles.filter((v) => v.model.kind === 'coach' && flat(v.pos, w) < 60).sort((a, b) => flat(a.pos, pl()) - flat(b.pos, pl()));
+        for (const v of cars) {
+          for (const [x, z] of [[2.7, 0], [-2.7, 0], [2.7, 3], [-2.7, 3], [2.7, -3], [-2.7, -3]]) {
+            const q = g.train.toWorld(v, new THREE.Vector3(x, 1.2, z), new THREE.Vector3());
+            if (Math.abs(q.y - pl().y) > 4) continue;
+            if ((beside = await goto({ x: q.x, y: q.y, z: q.z }, 1.8, { max: 60 }))) break;
+          }
+          if (beside) break;
+        }
+      }
+      if (!beside && (!best || !(await goto(best, 3.4, { max: 420 })))) return stall('could not get to the line'), false;
       for (let t = 0; t < 1800 && !g.train.riding; t++) {
         if (aggro(18).length) await fight(20);
         const v = g.train.vehicles.map((x) => x).sort((a, b) => flat(a.pos, pl()) - flat(b.pos, pl()))[0];
