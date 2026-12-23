@@ -27,7 +27,13 @@ merges first, alone.
   (Solid, first part).
 - Hand-keyed gun draw, barrels on the mark, reload round by round (Beasts).
 - One camera director with ranks (Solid); the body's own gun draw (Beasts).
-- 888 tests pass; one is an expected failure: the mare still snags.
+- The Count, all 13 quests in data, with the playable roof opening, three
+  drifters, scene director, voice auditions and a safe Long Drop (Story). A
+  bot with only player controls went from an empty save to quest 1 done in
+  133 s with no deaths, on desktop; Story did it on a simulated iPhone too.
+  Quests 2 to 13 are not yet proved end to end.
+- Camera sight lines fixed (Solid).
+- 920 tests pass; one is an expected failure: the mare still snags.
 
 ## Open
 
@@ -41,9 +47,5 @@ merges first, alone.
   Main Street at 1,096,782 triangles on the simulated phone, over 1,039,000,
   and one hidden desktop camera spot in `camera.world.test.ts`.
 
-- **Story waits for a full fresh start.** The roof run was played by the lead
-  and works; roof to quest 2 with real controls is not proved yet. Faults sent
-  back: message over quest text, hint over health, canyon too dark, one face
-  too dark. `v3/story` conflicts with Solid in `player.ts` (imports only).
 - `tmp/wt/integrate` (branch `v3/integrate`, port 5300) is where merges are
   tested before they reach `main`.
