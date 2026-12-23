@@ -1,8 +1,11 @@
 import * as T from 'three';
 import { it, expect } from 'vitest';
-import { buildCreature } from './creatures';
+import { buildCreature, Wyrm } from './creatures';
 import { Coyote } from './creaturesCoyote';
-const kinds: [string, string, number, number, number][] = [['coyote', 'ghost_coyote', 0.67, 0.62 * 0.42, 6000]];
+const kinds: [string, string, number, number, number][] = [
+  ['coyote', 'ghost_coyote', 0.67, 0.62 * 0.42, 6000],
+  ['canyon_wyrm', 'river_wyrm', 3.4 * 0.82, 0.34 * 1.25, 9000],
+];
 for (const [id, rare, height, radius, cap] of kinds)
   it(id + ' keeps its hurt volume, three levels and a distinct rare outline', () => {
     const totals = [];
@@ -79,4 +82,28 @@ it('folds the chest before the leap and opens the jaw on release', () => {
   expect(c.rig.rot[9]).toBeGreaterThan(0.3);
   for (let i = 0; i < 5; i++) c.update(1 / 60);
   expect(c.rig.rot[9]).toBeGreaterThan(0.45);
+});
+
+it('raises the warning at the booked spot, keeps the cap buried and opens all four jaws on eruption', () => {
+  const c = buildCreature('canyon_wyrm') as Wyrm;
+  const spot = new T.Vector3(3, 0, 4),
+    p = new T.Vector3();
+  c.root.scale.setScalar(1.6);
+  c.canyon!.warn(spot, 1);
+  for (let i = 0; i < 60; i++) {
+    c.root.position.lerpVectors(p.set(0, 0, 0), spot, Math.min(1, i / 30));
+    c.root.rotation.y = i / 45;
+    c.update(1 / 60);
+    c.root.updateMatrixWorld(true);
+    expect(c.head(p).y).toBeLessThan(-0.45);
+    c.rig.bones[24].getWorldPosition(p);
+    expect(Math.hypot(p.x - spot.x, p.z - spot.z)).toBeLessThan(0.001);
+  }
+  expect(p.y).toBeGreaterThan(0.08);
+  c.sunk = 0;
+  c.act('roar', 1, 0.9);
+  for (let i = 0; i < 12; i++) c.update(1 / 60);
+  c.root.updateMatrixWorld(true);
+  expect(c.head(p).y).toBeGreaterThan(2);
+  for (const b of c.rig.bones.slice(12, 16)) expect(b.quaternion.angleTo(new T.Quaternion())).toBeGreaterThan(0.68);
 });

@@ -33,3 +33,17 @@ update was 0.034 ms per animal over 512 samples. At 30 and 60 Hz through
 a 0.55 rad/s turn at 1.8, 4.6 and 8 m/s, planted paw centre drift stayed
 below 0.01 mm on level ground. The base leap winds up for 0.50 s. The
 game extends it to 0.55 s, then the animal travels for 0.45 s.
+
+## Canyon Wyrm
+
+The warning is a ridge of broken shale at the booked eruption point.
+Eight stones lift and scatter. The cap stays underground until the strike,
+then four toothed plates part. The river animal carries four swept horns.
+The old tube had 868 triangles. The new common has 6,560 / 1,656 / 430
+and uses 355,492 bytes. In the simulated fight four were drawn together
+for 93 frames. Peak submissions were eight draws, two per animal, and
+32,864 triangles. A body update averaged 0.016 ms over 512 samples.
+One of the four erupted during the run. At close range its back can
+obscure the player. The neutral view cuts the new rig at ground level.
+The old view includes the section below ground. The sign row zooms in
+on the lifting stones. It returns to full scale as the animal rises.
