@@ -15,7 +15,12 @@ was no real one.
   cost in triangles or texture reads (the Lazy K, the Needle).
 - Main Street has ruts, a puddle, straw and a plum shade (now Paint's).
 - Mines are no longer drawn through the rock (`sortRock`, `dress.ts`).
-- `?rock=calm` and `?rock=rich` are two other looks for Jake to choose from.
+- The rock is Jake's choice, rich bands of cream, ochre and mauve, near and
+  far, held calm in the lowest 6 m. `?rock=plain` and `?rock=calm` still work.
+- The train's bore and Underhalt are one rock, in blocks with clefts between,
+  with twice the lanterns.
+- Five grounds of their own, with nothing more to download: the Stage Road,
+  Boot Hill, the Needles, the Lazy K, the Sorrow's banks.
 - `tools/world/look.mjs` fails if a shader is refused, or hands on more than
   15 values from corner to pixel. The card's limit is 16.
 
@@ -23,9 +28,9 @@ was no real one.
 
 | Main Street, simulated phone | Plan      | Now     |
 |------------------------------|----------:|--------:|
-| Triangles, ceiling           | 1,039,000 | 609,451 |
-| Triangles, aim               |   700,000 | 609,451 |
-| Draws                        |       314 |     270 |
+| Triangles, ceiling           | 1,039,000 | 612,179 |
+| Triangles, aim               |   700,000 | 612,179 |
+| Draws                        |       314 |     276 |
 
 | Graphics memory, MB        |  Plan |   Now |
 |----------------------------|------:|------:|
@@ -44,9 +49,6 @@ was no real one.
 
 ## What is still wrong
 
-- A flake 7 m tall stands free before the wall past the south rim, at
-  (288, 319, 526): the fine mesh, cut off where the coarse one takes over. The
-  fix is in `tools/bake/bake.ts`, tried in a bake, and waits for the next one.
 - The Cistern's well is open, but its neck (y 333 to 335) is about 2.1 m wide
   and half a metre off its axis.
 - The foot of the Anvil at the Lazy K is still plain where it leans.
@@ -57,6 +59,6 @@ was no real one.
 
 ## Next
 
-1. The next bake: the shard, and a round neck for the well.
-2. Frame time of Main Street on a quiet machine, old build against new.
-3. The steps of violet with distance (sheet b03) against the pictures.
+1. Frame time of Main Street on a quiet machine, old build against new: the
+   cost of the bands, the grounds and the light on the walls is not known.
+2. A round neck for the Cistern's well, at the next bake.
