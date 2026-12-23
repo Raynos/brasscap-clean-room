@@ -22,6 +22,7 @@
  "freckles": 0.8,
  "tint": [0.97, 1.06, 1.05],
  "headgear": "railcap",
+ "shut": true,
  "gloves": "4a3427",
  "outfit": "bess",
  "hair": { "loose": 46, "seed": 21, "curl": 3.6, "flare": 11, "grey": 0.0, "full": 1.45, "near": 5 },
