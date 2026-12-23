@@ -51,7 +51,8 @@
 
   bus.on('player:died', ({ source }) => {
     P.deaths++;
-    log(`DIED (${source}) at ${f0(pl().x)},${f0(pl().y)},${f0(pl().z)} on ${P.now}`);
+    const hits = taps.filter((t) => t[0].startsWith('HIT') && secs() - t[1] < 15).map((t) => t[0].slice(4)).join(', ');
+    log(`DIED (${source}) with ${tonics()} of healing left, hit by ${hits} at ${f0(pl().x)},${f0(pl().y)},${f0(pl().z)} on ${P.now}`);
   });
   bus.on('quest:accepted', ({ questId }) => log(`took ${questId}`));
   bus.on('quest:completed', ({ questId }) => log(`handed in ${questId}, $${g.state.save.money}`));
@@ -365,6 +366,33 @@
     }
     still();
     await alive();
+    await mend();
+  };
+  /** The heal in the bags, tonics only. */
+  const tonics = () => g.state.save.bags.reduce((n, b) => n + (P.item?.(b?.id)?.heal ?? 0) * (b?.count ?? 0), 0);
+  /** After a fight, as anybody does: a drink, or something to eat, before walking on into the next. */
+  const mend = async () => {
+    const low = () => g.state.hp < g.state.maxHp * 0.7 && !g.state.dead && !aggro(24).length && !g.story.director.scene;
+    let ate = 0;
+    for (let t = 0; t < 14 && low(); t++) {
+      still();
+      if (tonics()) hands.tap('heal');
+      const i = g.state.save.bags.findIndex((b) => P.item?.(b?.id)?.healOverTime);
+      if (i < 0 && !tonics()) return;
+      if (i >= 0 && ate < 3 && !g.rpg.panels.isOpen && !g.train.riding) {
+        ate++;
+        const id = g.state.save.bags[i].id;
+        hands.tap('bags');
+        await sleep(500);
+        hands.click(pn(`[data-act="pick"][data-arg="${i}"]`));
+        await sleep(250);
+        hands.click(pn(`[data-act="use"][data-arg="${id}"]`));
+        await sleep(250);
+        hands.click(pn('[data-act="close"]'));
+        await sleep(400);
+      }
+      for (let k = 0; k < 20 && low(); k++) await sleep(150);
+    }
   };
   const alive = async () => {
     if (!g.state.dead) return false;
@@ -631,6 +659,50 @@
     }
     stall(`${npc} would not talk (prompt ${picked()?.id ?? 'none'}, ${flat(a().pos, pl()).toFixed(1)} m off)`);
     return false;
+  };
+
+  /** Before a job, with money in hand and little left to drink: to whoever sells tonics nearest. */
+  const provision = async () => {
+    const SELL = ['shop_doc', 'shop_general', 'shop_candlewick'];
+    const lvl = g.state.level;
+    if (g.train.riding || tonics() > g.state.maxHp * 1.5 || g.state.save.money < 120 || secs() - (P.shopped ?? -999) < 240) return;
+    P.shopped = secs();
+    const by = (n) => Math.hypot(n.pos.x - pl().x, (n.pos.y - pl().y) * 3, n.pos.z - pl().z) + (n.def.shop === 'shop_general' ? 40 : 0);
+    const who = g.rpg.npcs.list.filter((n) => SELL.includes(n.def.shop) && !(n.def.shop === 'shop_candlewick' && lvl < 13)).sort((a, b) => by(a) - by(b))[0];
+    if (!who || by(who) > 700) return;
+    const at0 = tonics();
+    if (!(await goto(() => ({ x: who.pos.x, y: who.pos.y, z: who.pos.z }), 2, { max: 300 }))) return;
+    for (let t = 0; t < 40 && !g.rpg.panels.isOpen; t++) {
+      const [dx, dz] = [who.pos.x - pl().x, who.pos.z - pl().z];
+      turn(Math.atan2(dx, dz), -0.05, 0.6);
+      if (Math.hypot(dx, dz) > 1.7) push(dx, dz, 0.5);
+      else still();
+      await press((it) => it.id === `npc:${who.def.id}`);
+      await sleep(60);
+    }
+    still();
+    await sleep(500);
+    hands.click(pn('[data-act="trade"]'));
+    await sleep(500);
+    const had = g.state.save.money;
+    for (const [id, need] of [['tonic_great', 16], ['tonic_strong', 11], ['tonic', 6], ['tonic_small', 1]]) {
+      if (lvl < need) continue;
+      const row = pn(`[data-act="stock"][data-arg="${id}"]`);
+      if (!row) continue;
+      hands.click(row);
+      await sleep(250);
+      // (no more than a third of what he has)
+      for (let n = 0; n < 6 && g.state.save.money > had * 0.67 + P.item(id).price; n++) {
+        hands.click(pn('[data-act="buy"]'));
+        await sleep(220);
+      }
+      break;
+    }
+    for (let k = 0; k < 6 && g.rpg.panels.isOpen; k++) {
+      hands.click(pn('[data-act="close"]'));
+      await sleep(300);
+    }
+    log(`bought at ${who.def.shop}: $${had - g.state.save.money}, ${at0} to ${tonics()} of healing in the bags`);
   };
 
   /** Between fights: wear what is better, from the bags, by the buttons. */
@@ -1273,6 +1345,7 @@
           return;
         }
         if (id !== 'mq01') await dress();
+        if (id !== 'mq01' && !g.state.dead && !aggro().length) await provision();
         const oi = at(id);
         if (g.train.riding && (s !== 'active' || !(['mq08', 'mq13'].includes(id) || key === 'mq12.2'))) await leaveTrain();
         if (s === 'active') await step(id, oi, def.objectives[oi]);
