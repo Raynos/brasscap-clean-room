@@ -18,6 +18,8 @@
 | Boiler Bess | [wanted-bess.png](wanted-bess.png) | 512 × 512 |
 | The Deacon | [wanted-deacon.png](wanted-deacon.png) | 512 × 512 |
 | Ma Hobb | [wanted-hobb.png](wanted-hobb.png) | 512 × 512 |
+| Tinplate Crowe | [wanted-crowe.png](wanted-crowe.png) | 512 × 512 |
+| Gentleman Ash | [wanted-ash.png](wanted-ash.png) | 512 × 512 |
 
 Each indexed PNG uses `#2a1c14` ink on white with antialiased edges. Multiply
 over the existing paper to let it show through the white. Keep the whole
@@ -272,5 +274,47 @@ by two dark projecting hairpins to the right, wispy sidetails. No hat. High
 closed white collar, dark oval jet brooch, dark formal jacket with puff
 sleeves. Preserve mature weight, wrinkles, real character, no youthful or
 cartoon face. No hands, weapons, feather or neckerchief.
+
+</details>
+
+<details>
+<summary>The last two bounties</summary>
+
+Crowe uses Jim’s cut and [his cast sheet](../cast/crowe.jpg). The final
+print turns right to show the bare crown and stack together.
+
+Cornelius Tinplate Crowe. Match the second reference's face exactly. The great
+robber baron is 58, a monumental bald man, hair swept back at the sides,
+seated deep between immense domed riveted armour shoulders. His bald skull,
+wavy white-silver side hair, bright great DROOPING walrus moustache and fat
+cheeks are his marks. Big round nose, tiny imperious mean eyes, one eyebrow
+raised, scowling with chin up. His head turned in three-quarter toward viewer
+LEFT, face fills centre of frame. Starched collar and dark silk cravat between
+bright curved steel plates of the boiler suit. At the far RIGHT of the picture
+his one short upright black chimney pipe with a bright brass rim sticks up
+behind shoulder to ear height, a little steam rolls off it. No hat, eyewear,
+beard, crown, weapons, tools or hands. Emphasize bulky broad bare head.
+
+Ash uses Jim’s cut for style. His hat follows the pale costume in
+`src/chars/looks.ts`. The separate hat reward in `gear.ts` is black.
+The glove reads light because only its seams and folds take ink.
+
+Precisely match the FIRST image for the few bold cuts, the deliberate white
+gaps, the small cluster of 3–4 tapered strokes under a shadow, and the strong
+DARK ink. Silky clean, decisive outer contours. No ink spatter, no
+distressing, no background. Use only the print style, invent a unique new
+person for this role. No other figures or lettering. Gentleman Ash, the Tin
+Hand's last gun. A neat, ice-cold adult man in his 40s, ash-white duster and
+flat pale gambler's hat with a solid black ribbon, low horizontal brim with a
+conspicuous BURNT BITE of charred black scalloped edge on the LEFT. Thin
+immaculate dark moustache, short smoothly combed black hair, handsome gaunt
+jaw, a short dark cheroot at corner of his mouth and a single slender curl of
+smoke rising on the right. Dark cravat at his throat. His face angled a little
+to viewer RIGHT with narrowed eyes looking squarely at us. At left of picture
+his elegantly fitted pale grey leather GLOVED hand, indicated by a few broad
+hatch strokes, touches the hat brim with two fingers in an insolent tip of the
+hat. Bright riveted polished tin cuff below the glove. Air of precise menace.
+No other hands. No feather, guns, adornments or jewellery. Face remains
+dominant and clearly visible.
 
 </details>
