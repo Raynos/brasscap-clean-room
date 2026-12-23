@@ -72,6 +72,8 @@ export class NpcActor {
   /** Their work round (station 0 is home); fewer than two means they stand at home. */
   round: Station[] = [];
   private roundSt: RoundState | null = null;
+  /** Seconds before they come into sight (still behind a door). */
+  unseen = 0;
   /** Somebody walks with the drifter: where they go this frame (story/walk.ts), in place of a round. */
   led: ((dt: number) => { x: number; z: number; yaw: number; speed: number }) | null = null;
   /** They have a quest to give or take for the drifter (a yellow ! or ?). */
@@ -341,8 +343,10 @@ function walkOver(a: NpcActor, to: { x: number; z: number }, yaw: () => number, 
 
 /** After a talk: how long somebody the story moves on may stand there still, and how near the drifter must be for it (s, m). */
 const LINGER = 20;
-/** The Lazy K's front step: where Walt and June come out when the siege breaks, and how near it is seen from (m). */
-const DOORSTEP = { x: 447.1, z: 248.75 };
+/** June comes out of the Lazy K's door when the siege breaks: from the doorway, after Walt (mobs/ranch-house.ts) and past him; how long after (s), and how near it is seen from (m). A step further in, and the floor under her would be the roof: the house is solid. */
+const DOORWAY = { x: 447.66, z: 248.75 };
+const PAST_WALT = { x: 442, z: 248.6 };
+const AFTER_WALT = 1.5;
 const DOOR_SEEN = 90;
 const LINGER_NEAR = 15;
 
@@ -414,7 +418,7 @@ export class NpcActors {
     if (!dirty.size) return;
     for (const a of this.list) {
       const place = places.get(a)!;
-      const shut = a.place.endsWith('_inside') && !place.endsWith('_inside');
+      const shut = a.place === 'june_inside' && place !== a.place;
       a.place = place;
       if (shut) a.led = null;
       if (!dirty.has(place)) continue;
@@ -429,11 +433,12 @@ export class NpcActors {
       if (!spot) continue;
       const y = spot.y ?? this.game.terrain.heightAt(spot.x, spot.z) + (spot.deck ? 0.34 : 0);
       const p = this.game.player.pos;
-      if (shut && Math.hypot(p.x - DOORSTEP.x, p.z - DOORSTEP.z) < DOOR_SEEN) {
-        // out of the door on their own feet, the one after the other, not up from the ground where they will stand
-        const x = DOORSTEP.x - (a.def.id === 'june' ? 1.1 : 0);
-        a.moveTo(x, this.game.terrain.heightAt(x, DOORSTEP.z) + 0.34, DOORSTEP.z, spot.yaw, this.game);
-        a.led = walkOver(a, spot, () => spot.yaw, () => (a.led = null));
+      if (shut && Math.hypot(p.x - DOORWAY.x, p.z - DOORWAY.z) < DOOR_SEEN) {
+        // out of the door on her own feet, not up from the ground where she will stand
+        a.moveTo(DOORWAY.x, this.game.terrain.heightAt(DOORWAY.x, DOORWAY.z) + 0.36, DOORWAY.z, -Math.PI / 2, this.game);
+        a.unseen = AFTER_WALT;
+        const home = walkOver(a, spot, () => spot.yaw, () => (a.led = null));
+        a.led = walkOver(a, PAST_WALT, () => -Math.PI / 2, () => (a.led = home));
       } else a.moveTo(spot.x, y, spot.z, spot.yaw, this.game);
       // a round at home only (a captive or a guest keeps still), and only along clear lines
       if (place === a.def.poi) {
@@ -547,6 +552,11 @@ export class NpcActors {
     }
     const fighting = (g.mobs?.inCombat ?? 0) > 0;
     for (const a of this.list) {
+      if (fighting && a.barkLeft > 0) {
+        a.barkLeft = 0;
+        a.bark = '';
+        a.anim?.say(null);
+      }
       const dx = p.x - a.pos.x;
       const dz = p.z - a.pos.z;
       const dy = p.y - a.pos.y;
@@ -556,7 +566,8 @@ export class NpcActors {
         a.seen(dt, g);
         continue;
       }
-      if (a.dist > HIDE_RANGE || a.place.endsWith('_inside')) {
+      if (a.unseen > 0) a.unseen -= dt;
+      if (a.dist > HIDE_RANGE || a.place.endsWith('_inside') || a.unseen > 0) {
         if (a.human && a.human.root.visible) a.human.root.visible = false;
         if (a.human?.update) a.seen(dt, g);
         if (a.barkLeft > 0) a.tickBark(dt);
@@ -574,7 +585,7 @@ export class NpcActors {
       if (a.human.root.visible === inLens) a.human.root.visible = !inLens;
       if (!a.isSettled && (this.frame + a.index) % 6 === 0) a.settle(g);
       a.fight = fighting && a.dist < FIGHT_RANGE;
-      if (a.tickBark(dt) && a.dist < BARK_RANGE && a.dist > 2.2 && !a.talking && this.barkGap <= 0 && !g.story?.hushed && !g.rpg.quests.quiet) {
+      if (a.tickBark(dt) && !fighting && a.dist < BARK_RANGE && a.dist > 2.2 && !a.talking && this.barkGap <= 0 && !g.story?.hushed && !g.rpg.quests.quiet) {
         const idle = idleOf(a.def, g.rpg.quests.past);
         const line = g.extras.talk.say(idle, Math.random);
         if (line) a.say(line);

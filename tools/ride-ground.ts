@@ -6,8 +6,40 @@ import { loadHeightField } from '../src/world/heightfield.node';
 import { trackPath } from '../src/world/layout';
 import { meshBytes } from '../src/world/mesh-pack';
 import { surveyRail } from '../src/world/rail-survey';
-import { rideMask } from '../src/world/ride-path';
+import { rideMask, ridePath } from '../src/world/ride-path';
 import type { TerrainManifest } from '../src/world/terrain';
+
+/** Keep every height bit and every sky sample for placement. Only the
+ * three bounce channels beyond the storm travel with the second mesh. */
+function splitFields(dir: string, m: TerrainManifest, mouth: number) {
+  const height = readFileSync(join(dir, 'height.bin'));
+  const light = readFileSync(join(dir, 'probe.bin'));
+  const { nx, ny, nz, cell, x0, z0 } = m.probe;
+  const h = m.height.nx * m.height.nz, n = nx * ny * nz;
+  if (height.length !== h * 4 || light.length !== n * 4) throw Error('Incomplete placement fields');
+  const fields = Buffer.alloc(height.length + light.length);
+  const bounce = Buffer.alloc(3 * n);
+  let prev = 0;
+  for (let i = 0; i < h; i++) {
+    const value = height.readUInt32LE(4 * i);
+    for (let b = 0; b < 4; b++) fields[b * h + i] = (value - prev) >>> (8 * b);
+    prev = value;
+  }
+  const path = ridePath(mouth);
+  for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) {
+    const near = path.some(([u, , v]) => (u - x0 - x * cell) ** 2 + (v - z0 - z * cell) ** 2 <= 120 ** 2);
+    for (let y = 0; y < ny; y++) {
+      const i = (z * ny + y) * nx + x;
+      fields[height.length + i] = light[i * 4]!;
+      for (let c = 1; c < 4; c++) {
+        const value = light[i * 4 + c]!;
+        if (near) fields[height.length + n * c + i] = value;
+        else bounce[n * (c - 1) + i] = value;
+      }
+    }
+  }
+  return { fields: gzipSync(fields), bounce: gzipSync(bounce) };
+}
 
 /** Repartition the finished bake, chunk by chunk. Never remesh, requantise
  * or change the manifest. The first byte per corridor chunk says which
@@ -30,7 +62,7 @@ export function splitOpening(dir: string) {
     (mask[i] ? ride : track).push(data.subarray(at, at + n));
     at += n;
   }
-  return { ride: gzipSync(Buffer.concat(ride)), track: gzipSync(Buffer.concat(track)) };
+  return { ride: gzipSync(Buffer.concat(ride)), track: gzipSync(Buffer.concat(track)), ...splitFields(dir, m, mouth) };
 }
 
 export function rideGround(): Plugin {

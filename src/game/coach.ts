@@ -43,9 +43,10 @@ export const LESSONS: Lesson[] = [
   },
   {
     id: 'fight',
-    touch: 'The blade button strikes. The two arrows roll you clear when a blow winds up.',
+    touch: 'Tap the blade to strike.',
     keys: 'Click to strike. C rolls you clear when a blow winds up.',
-    when: (g) => g.combat.stance === 'melee' && near(g, 9),
+    when: (g) => g.combat.stance === 'melee' && g.mobs.list.some(m => !m.dead &&
+      Math.hypot(m.wpos.x - g.player.pos.x, m.wpos.y - g.player.pos.y, m.wpos.z - g.player.pos.z) < 12),
     secs: 7,
   },
   {
@@ -146,7 +147,8 @@ export class Coach implements System {
     this.lastX = p.x;
     this.lastZ = p.z;
 
-    const busy = !!g.cam.cine || g.rpg.panels.isOpen || g.state.dead || g.paused;
+    const busy = !!g.cam.cine || g.rpg.panels.isOpen || g.state.dead || g.paused || !!g.mobs.inCombat ||
+      !!g.story?.page.speaking || !!g.story?.page.names;
     if (this.now) {
       // the hand moved to another device: say it in that device's words
       if (hintDevice(input.device, g.hud.root) !== this.shownFor) this.show(this.now);
