@@ -1,6 +1,6 @@
-# Judge, round 1 (open: the desktop run and the 56 rows are still to come)
+# Judge, round 1 (open: quests 6 to 13 and most of the 56 rows still to come)
 
-What was played, measured and found, on builds from c732d20 to ca01ca9e. Every
+What was played, measured and found, on builds from c732d20 to 973c8e84. Every
 phone number is **simulated**: a 402 x 874 page at 3x on a Mac. Heat, memory
 pressure and real Safari are not proved. Marks for the 56 rows are not here.
 
@@ -14,8 +14,8 @@ pressure and real Safari are not proved. Marks for the 56 rows are not here.
 | Attacks with under 1 s warning   | 6 of 762, 1 in doubt   | c732d20  | fail  |
 | Blows a minute, standing still   | 33 (mark 40)           | c732d20  | pass  |
 | Hip gun barrels off the mark     | 0.00 degrees           | c732d20  | pass  |
-| Thumb buttons, rest / guns       | 3 or 4 / 7             | c732d20  | pass  |
-| "Talk" mounts the mare           | 0 of 262               | 9f7101b  | pass  |
+| Thumb buttons, rest / guns       | 3 / 7 (marks 4 and 7)  | 973c8e84 | pass  |
+| "Talk" mounts the mare           | 0 of 262 ***           | 973c8e84 | pass  |
 | Killing blow nobody saw coming   | -                      | -        | none  |
 | Hero and foe both seen, blades   | 19 of 30 camps at 95%  | 9f7101b  | fail  |
 | Near surface over 15%, drawn     | 1 of 840 pictures      | 9f7101b  | fail  |
@@ -28,23 +28,22 @@ pressure and real Safari are not proved. Marks for the 56 rows are not here.
 | Console errors and warnings      | several                | ca01ca9e | fail  |
 
 \* By picture one of the 30 was a snag. \*\* Ten of the 29 stops were looked at.
-"None" is not measured. All of these run again on the build the lead names.
+\*\*\* 9 of the 262 talks went to Pim's ore cart. "None" is not measured. The runs,
+mare, wyrms, warnings, blows, guns and lens were not run on 973c8e84: the lead
+has them run once, on v3/eleventh.
 
-Beyond section 4, on ca01ca9e:
+Start of a new game on 973c8e84, on a quiet Mac, simulated, middles of three:
 
-| Check                         | Measured                   | State |
-|-------------------------------|----------------------------|-------|
-| Choice to first frame, 4x     | 16.0 s (goal 12)           | fail  |
-| The same on 1.6 Mbit/s        | 69.8 s, 12.6 MB            | -     |
-| First tap starts the sound    | yes, New game and Continue | pass  |
-| Seven roof lanes, running on  | 7 of 7 land                | pass  |
-| Placed pieces sharing corners | 0, after 125 s, phone      | pass  |
+| Phone made slower by          | From the choice | From opening |
+|-------------------------------|-----------------|--------------|
+| 4x, page only                 | 4.7 s           | 5.2 s        |
+| 4x, worker threads as well    | 7.5 s           | 8.0 s        |
+| 1.6 Mbit/s, quick tap         | 43.2 s          | 44.0 s       |
+| 1.6 Mbit/s, 15 s on the title | 28.9 s          | 44.0 s       |
 
-The two load numbers are middles of three, at load averages of 101 to 169, and
-both are too long: the Mac was busy, and my server sent code uncompressed, about
-5 MB a real host would save. Review's quiet runs on a newer build gave 4.5 s at
-4x and 24.8 s at 1.6 Mbit/s after 15 s on the title. The 4x never slows worker
-threads, so 4.5 s is a best case. Both are taken again on the ninth.
+9.11 MB in 45 files. Black from about 3.9 to 5.3 s after the choice at 4x. On
+ca01ca9e: the first tap starts the sound, seven of seven roof lanes land, and no
+placed pieces share corners.
 
 ## Played as a stranger: phone, portrait, quests 1 to 4
 
@@ -71,13 +70,34 @@ The worst faults, in order of worth. Pictures are in `r1/`.
 10. The wheel picks by direction, not by what the thumb is on
     (`wheel-slide.jpg`). Screens.
 
+## Desktop to quest 4, then quest 5 on the phone (Story's bot played, I watched)
+
+Desktop was 27 minutes on 3d403075, 1440 x 900; quest 5 was on 973c8e84.
+"Said mended" means the lane says so and I have not looked yet.
+
+1. The mouse no longer turns the view after a talk. Solid. Said mended,
+   tenth.
+2. The siege of the Lazy K has nobody in it (`siege-with-nobody-in-it.jpg`), and
+   the chase ends in one frame (`the-catch-is-one-frame.jpg`). Said mended,
+   eleventh.
+3. A foe that breaks off cannot be hurt (`coyote-immune.jpg`), and foes come back
+   after 75 s. Beasts. Said mended, tenth.
+4. Quest 4's card says Amos dies (`the-card-that-tells-you-amos-dies.jpg`).
+   Mended on e20ed7cb, seen by me on desktop.
+5. Two bruisers stand through the stair at the Halt
+   (`bruiser-in-the-stair.jpg`). Beasts.
+6. The Deacon's bar covers the acolyte's name, and "Read the page" waits 52 s
+   without saying why (`deacon-two-bars-and-a-silent-wait.jpg`). Screens, Story.
+7. Agnes looks masked; Ignacio's fist is in the face
+   (`agnes-mask-ignacio-fist.jpg`). People.
+
 What was great: the hand on the cord and the fall; the ride up the wall; the
 Longrope, on foot and on the mare; June's shout and the mare rearing; the duel's
-staging; "It's exactly enough."
+staging; "It's exactly enough."; the ledger page, "Sold by Rio Calder".
 
 ## Not done in this round yet
 
-- The desktop playthrough, and any play of quests 5 to 13.
+- Quests 6 to 13.
 - Fight clips, frame by frame, of each weapon, foe and the mare.
 - The whole test suite, run once by me on the final build.
 - The 56 rows. [rows-sheet.md](rows-sheet.md) says what each still needs.
@@ -85,7 +105,11 @@ staging; "It's exactly enough."
 ## Mistakes of mine that were corrected
 
 - Early phone timings came from a page that was not held still; they are void.
-- The first load numbers had an idle second browser open; 16.0 s replaces them.
+- The first load numbers had an idle second browser open; the table above
+  replaces them.
 - I first blamed the camera for the beams across the player. It was fault 2.
 - Some lost time in quests 3 and 4 was my own robot's. It is not counted.
 - 69.8 s on the slow line was measured on a server that did not compress. Void.
+- The page froze once in the Deacon's fight with the bot inside it. A slow page
+  later was the bot, by profile. The freeze itself was never caught; one clean
+  run went past it.
