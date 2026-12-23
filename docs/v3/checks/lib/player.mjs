@@ -41,7 +41,7 @@ export function hands(P, o = {}) {
     },
     // ---- thumbs
     async touch(type) { await s('Input.dispatchTouchEvent', { type, touchPoints: [...st.touches].map(([id, p]) => ({ id, x: p.x, y: p.y, radiusX: 12, radiusY: 12, force: 0.6 })) }); },
-    async put(id, x, y) { const was = st.touches.has(id); st.touches.set(id, { x, y }); await H.touch(was ? 'touchMove' : 'touchStart'); },
+    async put(id, x, y) { if (!Number.isFinite(x + y)) throw new Error('a finger needs a place: ' + x + ',' + y); const was = st.touches.has(id); st.touches.set(id, { x, y }); await H.touch(was ? 'touchMove' : 'touchStart'); },
     async lift(id) { if (!st.touches.has(id)) return; st.touches.delete(id); await H.touch(st.touches.size ? 'touchMove' : 'touchEnd'); },
     /** the left thumb: x right, y forward, -1..1; (0, 0) lifts it */
     async stick(x, y, R = 62) {
