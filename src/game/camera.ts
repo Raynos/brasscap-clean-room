@@ -508,10 +508,11 @@ export class CameraRig {
     player.human.sockets.head.getWorldPosition(_head);
     const shot = this.shotW > 0.5;
     const dist = segDist(cam.position.x, cam.position.y, cam.position.z, _hips.x, _hips.y, _hips.z, _head.x, _head.y, _head.z) - BODY_R;
-    this.heroAlpha = e > 0.5 ? 0 : heroAlpha(dist, shot);
+    const whole = shot && !!this.shot?.shot?.whole;
+    this.heroAlpha = e > 0.5 ? 0 : whole ? 1 : heroAlpha(dist, shot);
     this.showHero(player);
     this.plants?.update(dt, cam.position, _hips, _head, e < 0.5);
-    this.bodies?.update(dt, cam.position, _hips, _head, e < 0.5, shot && this.shot ? dir.of(this.shot.shot!) : null);
+    this.bodies?.update(dt, cam.position, _hips, _head, e < 0.5 && !whole, shot && this.shot ? dir.of(this.shot.shot!) : null);
     // what fills the lens or hides him, judged by what is drawn, fades (the arm's own picture; a set shot is judged as it is chosen)
     if (shot) atmo.uLensTo.value.copy(last.at);
     else {
@@ -531,7 +532,7 @@ export class CameraRig {
     }
     dir.fades(dt);
 
-    const near = e > 0.5 ? 0.04 : 0.12;
+    const near = e > 0.5 || whole ? 0.04 : 0.12;
     if (Math.abs(cam.fov - fov) > 0.01 || cam.near !== near) {
       cam.fov = fov;
       cam.near = near;

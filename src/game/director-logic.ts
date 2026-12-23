@@ -50,6 +50,8 @@ export interface Shot {
   from?: P3;
   /** It moves as it was laid out (a crane): nothing shifts it, and what blocks it only fades. */
   fixed?: boolean;
+  /** Laid out by hand to the last thing in it (a scene): what is near the lens is meant to be, so nothing fades, he least of all. */
+  whole?: boolean;
   /** Metres over the subject the lens looks (under: negative), on a wide screen and on a tall one, whose bottom is thumbs and words. */
   aim?: number;
   aimTall?: number;
