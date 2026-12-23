@@ -14,6 +14,8 @@ import type { Surface } from './vfx-surface';
 const MAX = 2600;
 const MAX_TRACERS = 40;
 const MAX_RINGS = 12;
+const FOAM: Rgb = [1.68, 2.04, 2.18];
+const SURGE: Rgb = [0.24, 0.8, 0.99];
 const MAX_PUFFS = 30;
 
 const VERT = /* glsl */ `
@@ -485,7 +487,7 @@ export class Vfx {
    */
   ground: ((x: number, y: number, z: number) => number) | null = null;
   // rings
-  private rings: { at: THREE.Vector3; color: Rgb; t: number; life: number; r0: number; r1: number; live: boolean }[] = [];
+  private rings: { at: THREE.Vector3; color: Rgb; t: number; life: number; r0: number; r1: number; lift: number; live: boolean }[] = [];
   private fires: THREE.Vector3[] = [];
   private fireAcc = 0;
   private readonly writers: Facets[] = [];
@@ -532,7 +534,7 @@ export class Vfx {
       this.marks.push({ live: false, kind: 'scuff', at: new THREE.Vector3(), n: new THREE.Vector3(0, 1, 0), u: new THREE.Vector3(1, 0, 0), size: 1, t: 0, life: 1, seed: 0, alpha: 1 });
 
     for (let i = 0; i < MAX_RINGS; i++)
-      this.rings.push({ at: new THREE.Vector3(), color: [0, 0, 0], t: 0, life: 0.4, r0: 0.5, r1: 4, live: false });
+      this.rings.push({ at: new THREE.Vector3(), color: [0, 0, 0], t: 0, life: 0.4, r0: 0.5, r1: 4, lift: 0, live: false });
   }
   setFires(f: THREE.Vector3[]): void {
     this.fires = f;
@@ -598,11 +600,15 @@ export class Vfx {
 
   /** A passing section of the Queen's spine, at the bank or waterline.
    * Strength is 0..1. At 70 ms between contacts the rings peak at nine. */
-  queenWake(at: THREE.Vector3, water: boolean, strength: number, jaw?: THREE.Vector3): void {
+  queenWake(at: THREE.Vector3, water: boolean, strength: number, jaw?: THREE.Vector3,
+    breach?: { centre: THREE.Vector3; radius: number }): void {
     const k = THREE.MathUtils.clamp(strength, 0, 1);
     if (!k) return;
     if (water) {
-      this.ring(at, 0.25, 0.8 + 1.55 * k, 0.62, [0.56, 1.25, 1.56]);
+      if (breach && breach.radius > 0) {
+        const radius = breach.radius;
+        this.ring(breach.centre, radius, radius + 0.62 + 1.4 * k, 0.49, FOAM, Math.min(radius, 1.4) * (0.24 + 0.41 * k));
+      } else this.ring(at, 0.25, 0.8 + 1.55 * k, 0.62, [0.56, 1.25, 1.56]);
       // Take the drip from the wake's allowance, even at the weakest stroke.
       if (jaw) this.burst(jaw, {
         shape: 'drop', n: 1, speed: [0.12, 0.55], up: -0.66,
@@ -881,7 +887,7 @@ export class Vfx {
     t.live = true;
   }
 
-  ring(at: THREE.Vector3, r0: number, r1: number, life = 0.4, color: [number, number, number] = [3, 2.2, 1.4]): void {
+  ring(at: THREE.Vector3, r0: number, r1: number, life = 0.4, color: [number, number, number] = [3, 2.2, 1.4], lift = 0): void {
     const r = this.rings.find((x) => !x.live);
     if (!r) return;
     r.live = true;
@@ -889,6 +895,7 @@ export class Vfx {
     r.life = life;
     r.r0 = r0;
     r.r1 = r1;
+    r.lift = lift;
     r.at.copy(at);
     r.at.y += 0.034;
     rgb(r.color, color[0], color[1], color[2]);
@@ -1377,6 +1384,38 @@ export class Vfx {
       }
       const e = 1 - (1 - u) * (1 - u);
       const s = r.r0 + (r.r1 - r.r0) * e;
+      if (r.lift > 0) {
+        // One displaced ridge in the ordinary ripple slot. Its uneven white
+        // crest rides out on a blue shoulder and settles back into the river.
+        const fade = (1 - u) * (1 - u);
+        const h = r.lift * fade * (0.71 + Math.min(0.69, u * 5));
+        const w = Math.min(r.r0 * 0.57, 0.2 + r.lift * 0.52) * (1 - u * 0.58);
+        for (let i = 0; i <= 16; i++) {
+          const a = i * Math.PI / 8;
+          const chop = Math.sin(5 * a + r.at.x + 3 * u) * 0.24 + Math.sin(7 * a + r.at.z) * 0.19;
+          _a.set(Math.cos(a), 0, Math.sin(a));
+          const radius = s + w * chop;
+          _p4.copy(r.at).addScaledVector(_a, radius - w);
+          _p5.copy(r.at).addScaledVector(_a, radius - 0.38 * w);
+          _p6.copy(r.at).addScaledVector(_a, radius + (0.47 + chop * 0.48) * w);
+          _p7.copy(r.at).addScaledVector(_a, radius + 1.3 * w);
+          _p5.y += h * (1 + chop);
+          _p6.y += h * (0.67 + chop);
+          if (i) {
+            fc.tri(_p0, _p1, _p4, SURGE, 0, fade, 0);
+            fc.tri(_p4, _p1, _p5, SURGE, 0, fade, fade);
+            fc.tri(_p1, _p2, _p5, r.color, fade);
+            fc.tri(_p5, _p2, _p6, r.color, fade);
+            fc.tri(_p2, _p3, _p6, SURGE, fade, 0, fade);
+            fc.tri(_p6, _p3, _p7, SURGE, fade, 0, 0);
+          }
+          _p0.copy(_p4);
+          _p1.copy(_p5);
+          _p2.copy(_p6);
+          _p3.copy(_p7);
+        }
+        continue;
+      }
       const alpha = -(1 - u) * (1 - u);
       for (let i = 0; i < 24; i++) {
         const angle = i * Math.PI / 12, next = (i + 1) * Math.PI / 12;
