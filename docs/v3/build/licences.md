@@ -116,3 +116,41 @@ it acts as well.
 **Recommended:** VoxCPM2 alone, unless the three hard pairs sound clearly worse
 to the owner. It takes the revenue question away for good. The full script is
 not recorded until that is settled.
+
+## Music: may we use MiniMax Music 3?
+
+Read whole on 22 December 2026: MiniMax-Music3 Community License (its use policy
+"last revised August [6], 2026"), from
+huggingface.co/MiniMaxAI/MiniMax-Music3, `LICENSE`. The copy beside our weights
+is the same file, byte for byte. A plain reading, not a lawyer's.
+
+**Yes, for a free public browser game, and it costs nothing.** The model itself
+is on this Mac, so there is no account, no key, no call to MiniMax and no bill.
+Their paid web service was not used and is not needed.
+
+- Free of charge to "use, copy, modify, merge, publish, distribute", for
+  anyone. No line between a hobby and a business below $20 million a year.
+- A commercial product must "prominently display MiniMax-Music3" (3.1). Ours is
+  free, and we show it all the same: it costs one line.
+- Above $20 million a year they must be asked first (3.2).
+- What is put before the public must be "clearly and prominently" said to be
+  machine-made (Exhibit A, 11). So the credit says so.
+- Players cannot make music with it here, so section 4 (safeguards for services
+  that generate) does not apply. The model never ships, only recordings.
+- No taking from anybody's work (2, and Exhibit A, 1). No artist, song or film
+  is named in any of our prompts (`tools/audio/jobs-music.json`).
+
+**The credit to show:** "Music made with an AI model, MiniMax-Music3."
+
+## Sound effects: MOSS-SoundEffect v2
+
+OpenMOSS team. **Apache 2.0**, stated on the model's page
+(huggingface.co/OpenMOSS-Team/MOSS-SoundEffect-v2.0) and in the code's `LICENSE`
+(github.com/OpenMOSS/MOSS-TTS), both read on 22 December 2026. Run on this Mac.
+Recordings from it ship, cut and mixed with sounds made in code. Apache 2.0 asks
+nothing of the recordings; we credit it anyway. Not used: Stable Audio 3, whose
+licence asks a business to register.
+
+Tools only, nothing of them ships: **Demucs** (Meta, MIT), which splits a tune
+into drums and the rest, and **CLAP** (LAION, Apache 2.0) and **Whisper**
+(OpenAI, MIT), which listen for us.
