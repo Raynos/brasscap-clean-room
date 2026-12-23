@@ -714,6 +714,12 @@ const riderFight: Fight = (m) => {
 /** Lou on his feet: seconds before he whistles, and how fast he backs off. */
 const WHISTLES = 6;
 const ON_FOOT = 4.4;
+/** He circles further off than a rope goes: when it is time for the loop he rides in for it. */
+function closeIn(m: MobView): boolean {
+  if (m.state !== 'gallop' || m.time < (m.mem.ropeAt ?? Infinity) || m.dist < 15 || m.dist >= 30 || m.blocked || m.player.mounted || m.staggered) return false;
+  orbit(m, 11, m.def.speed, false);
+  return true;
+}
 const LOU_THROWN = ['Whoa! WHOA!', 'You put me in the DIRT?'];
 
 /**
@@ -772,17 +778,27 @@ const louFight: Fight = (m, dt) => {
       return;
     }
   }
-  // (he circles further off than a rope goes: when it is time for the loop he rides in for it)
-  if (m.state === 'gallop' && m.time >= mem.ropeAt && m.dist >= 15 && m.dist < 30 && !m.blocked && !m.player.mounted && !m.staggered) {
-    orbit(m, 11, m.def.speed, false);
-    return;
-  }
+  if (closeIn(m)) return;
   // (the loop is off, and they are getting up: round he comes)
   if (m.attackEnded && m.lastAttack === 'rope') {
     // (from where he is: he has room enough, and a wide swing would lose them)
     mem.chargeAt = m.time + rand(m, 9, 14);
     mem.pt = 0.3;
     m.setState('peel');
+  }
+  riderFight(m, dt);
+};
+
+/** The rider Lou calls in (`mem.hand`, see lou.ts): any rider, with a rope of his own. */
+const handFight: Fight = (m, dt) => {
+  const mem = m.mem;
+  if (mem.hand === 1) {
+    mem.ropeAt ??= m.time + rand(m, 2, 4);
+    if (m.state === 'gallop' && m.time >= mem.ropeAt && ready(m) && m.los && m.dist > 5 && m.dist < 17 && !m.player.mounted && fire(m, { ...loop })) {
+      mem.ropeAt = m.time + rand(m, 8, 11);
+      return;
+    }
+    if (closeIn(m)) return;
   }
   riderFight(m, dt);
 };
@@ -1127,7 +1143,7 @@ function specFor(d: EnemyDef): Spec {
     case 'thrower':
       return { fight: throwerFight, start: 'hold', idle: 'wander', barks: [...crowdLines(d), 'Fire in the hole!'] };
     case 'rider':
-      return { fight: d.id === 'elite_lariat_lou' ? louFight : riderFight, start: 'gallop', idle: 'wander', barks: [...crowdLines(d), 'Ride \'em down!'] };
+      return { fight: d.id === 'elite_lariat_lou' ? louFight : handFight, start: 'gallop', idle: 'wander', barks: [...crowdLines(d), 'Ride \'em down!'] };
     case 'beast':
       return d.look === 'cougar'
         ? { fight: cougarFight, start: 'stalk', idle: 'wander', barks: ['*hiss*', '*low growl*'] }

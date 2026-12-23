@@ -32,6 +32,8 @@ export const air = {
   lensTo: uniform(atmo.uLensTo.value),
   /** what the camera director wants out of the picture (atmosphere.ts `uLensFade`) */
   lensFade: uniform(atmo.uLensFade.value),
+  /** ...and what stays in it: the ground he stands on (`uLensFoot`) */
+  lensFoot: uniform(atmo.uLensFoot.value),
 };
 
 /** How many of the hand-placed layers of haze are drawn at once (gfx.ts sets it, before any material is built). */

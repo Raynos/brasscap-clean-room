@@ -25,10 +25,10 @@ const UPWARD = new THREE.Vector3(0, 1, 0);
 
 /** How much room there is over feet at (x, y, z), up to `tall`. */
 export function headroom(ph: Physics, x: number, y: number, z: number, tall: number): number {
-  // (the ground was found from 1.3 m over the feet: up to there nothing hangs)
-  if (tall <= 1.2) return tall;
-  const h = ph.raycast(_o.set(x, y + 1.2, z), UPWARD, tall - 1.2);
-  return h ? 1.2 + h.dist : tall;
+  // (from the knee: under the low end of a stair the steps are at its chest)
+  if (tall <= KNEE) return tall;
+  const h = ph.raycast(_o.set(x, y + KNEE, z), UPWARD, tall - KNEE);
+  return h ? KNEE + h.dist : tall;
 }
 
 export interface Spot {
@@ -42,6 +42,8 @@ interface Node extends Spot {
   f: number;
   from: Node | null;
   done: boolean;
+  /** How much is over it here, up to as tall as it is. */
+  room: number;
 }
 
 const WAYS: readonly [number, number][] = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
@@ -53,6 +55,8 @@ export class WayRound {
   private readonly seen = new Map<string, Node>();
   private readonly tall: number;
   private at: Node | null = null;
+  /** What `walk` found over the end of it. */
+  private room = 0;
   private k = 0;
 
   constructor(
@@ -63,7 +67,7 @@ export class WayRound {
     height: number,
   ) {
     this.tall = Math.min(height, DOOR);
-    const n: Node = { x: from.x, y: from.y, z: from.z, g: 0, f: 0, from: null, done: false };
+    const n: Node = { x: from.x, y: from.y, z: from.z, g: 0, f: 0, from: null, done: false, room: headroom(ph, from.x, from.y, from.z, this.tall) };
     this.open.push(n);
     this.seen.set(this.key(0, 0, n.y), n);
   }
@@ -113,15 +117,16 @@ export class WayRound {
     if (Math.hypot(x - this.from.x, z - this.from.z) > REACH) return;
     const y = this.walk(n, x, z);
     if (y === null) return;
+    const room = this.room;
     const g = n.g + Math.hypot(x - n.x, y - n.y, z - n.z);
     const key = this.key(i, j, y);
     const was = this.seen.get(key);
     if (was && (was.done || was.g <= g)) return;
     // (height counts for more than it is: under them is not near them)
     const f = g + Math.hypot(this.to.x - x, this.to.z - z) + Math.abs(this.to.y - y) * 1.5;
-    if (was) Object.assign(was, { x, y, z, g, f, from: n });
+    if (was) Object.assign(was, { x, y, z, g, f, from: n, room });
     else {
-      const m: Node = { x, y, z, g, f, from: n, done: false };
+      const m: Node = { x, y, z, g, f, from: n, done: false, room };
       this.seen.set(key, m);
       this.open.push(m);
     }
@@ -131,8 +136,8 @@ export class WayRound {
   private walk(n: Node, x: number, z: number): number | null {
     const L = Math.hypot(x - n.x, z - n.z);
     let y = n.y;
-    // (it may set out from where its head is in something: that is what it is to get out of)
-    let room = n.from ? this.tall : Math.min(this.tall, headroom(this.ph, n.x, n.y, n.z, this.tall));
+    // (it may set out from where its head is in something, and has to go to where there is more and more room)
+    let room = n.room;
     for (let s = 1; s <= 3; s++) {
       const ox = n.x + ((x - n.x) * (s - 1)) / 3;
       const oz = n.z + ((z - n.z) * (s - 1)) / 3;
@@ -140,13 +145,19 @@ export class WayRound {
       if (h && h.normal.y < 0.6) return null;
       const px = n.x + ((x - n.x) * s) / 3;
       const pz = n.z + ((z - n.z) * s) / 3;
-      const gy = this.ph.groundY(px, y + 1.3, pz, 1.3 + DOWN);
+      let gy = this.ph.groundY(px, y + 1.3, pz, 1.3 + DOWN);
+      // (what hangs lower than that is over it, not under it: as mob.ts `ground`)
+      if (gy > y + KNEE) {
+        const floor = this.ph.groundY(px, y + KNEE, pz, KNEE + DOWN);
+        if (floor > -Infinity) gy = floor;
+      }
       if (gy === -Infinity || gy > y + UP || gy < y - DOWN) return null;
       const over = headroom(this.ph, px, gy, pz, this.tall);
       if (over < room - 0.02) return null;
       room = Math.max(room, over);
       y = gy;
     }
+    this.room = room;
     return y;
   }
 

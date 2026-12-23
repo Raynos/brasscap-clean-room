@@ -525,7 +525,7 @@ async function main() {
     console.log('[sample]', hash.digest('hex'));
     return;
   }
-  const fineTris = tris.length / 3;
+  let fineTris = tris.length / 3;
   await extract(2, (wx, wz) => !(wx > -EDGE + 3 && wx < ZONE + EDGE - 3 && wz > -EDGE + 3 && wz < ZONE + EDGE - 3));
   // Where a canyon runs out through the edge of the baked country the mesher shuts its mouth with a
   // wall. Its mouth shows the country beyond, so that wall is left out. (The rock's shader used to
@@ -534,6 +534,7 @@ async function main() {
     const lo = -APRON + 6.5;
     const hi = ZONE + APRON - 6.5;
     let o = 0;
+    let fine = 0;
     for (let t = 0; t < tris.length; t += 3) {
       const [a, b, c] = [tris[t]! * 3, tris[t + 1]! * 3, tris[t + 2]! * 3];
       const cx = (pos[a]! + pos[b]! + pos[c]!) / 3;
@@ -550,8 +551,10 @@ async function main() {
         triCell[o + i] = triCell[t + i]!;
       }
       o += 3;
+      if (t < fineTris * 3) fine++;
     }
     tris.length = triCell.length = o;
+    fineTris = fine;
   }
   // The country past the zone is meshed from every other sample, so a neck one sample thick is lost there
   // and what it held hangs: such a scrap goes (dropLoose has seen to the rest).

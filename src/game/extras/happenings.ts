@@ -16,6 +16,7 @@ import { QUESTS } from '../data/quests';
 import { SPAWN_REGIONS } from '../data/spawns';
 import type { Game } from '../game';
 import type { Mob } from '../mobs/mob';
+import { readyLines } from '../../story/voices';
 import { RaidWatch, raidAfter, raidEnd, raidStreet } from '../mobs/haven-logic';
 import { sackModel, seamModel, steerModel, wreckModel } from './art';
 import { Batch, beamGeometry, beamMaterial } from './batch';
@@ -228,8 +229,12 @@ export class Happenings {
       this.nextAuto = Math.max(this.nextAuto, this.time + 20);
       return;
     }
-    if (this.time < this.nextAuto || mathRandom.next() > 0.35) return;
+    if (this.time < this.nextAuto - 15) return;
     const list = eligibleHappenings(HAPPENINGS, { region, level: g.state.level, now: this.time, readyAt: this.readyAt });
+    // (the shout that begins a raid is the first anybody knows of it: it is at hand before the raid is)
+    const shout = list.find((d) => d.waves)?.waves![0]!.call;
+    if (shout) readyLines([shout], 0);
+    if (this.time < this.nextAuto || mathRandom.next() > 0.35) return;
     const def = weightedPick(list, mathRandom);
     if (def && !this.begin(def, false)) this.readyAt.set(def.id, this.time + 60);
   }

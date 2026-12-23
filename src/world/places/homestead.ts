@@ -179,7 +179,7 @@ function porchDeck(m: MeshBuilder, g: Gallery, { D, xa, xb }: Run, rim: Col): vo
 }
 
 /** One side of a porch, in the frame of its wall: x along it, +z out. Deck, posts, beam, rails, rafters and roof. */
-function porchRun(m: MeshBuilder, g: Gallery, s: Run, near: Near): void {
+function porchRun(m: MeshBuilder, g: Gallery, s: Run, near: Near, roofed: (wall: [number, number, number], edge: [number, number, number], out: number) => void): void {
   const rng = new Rng(g.seed * 613 + Math.round(s.xb * 31));
   const { fl, col } = g;
   const { D, xa, xb } = s;
@@ -222,6 +222,7 @@ function porchRun(m: MeshBuilder, g: Gallery, s: Run, near: Near): void {
   const S = (z: number): number => g.hy - k * z;
   const x0 = s.hip?.s === -1 ? s.hip.c - s.hip.reach : xa - OVER;
   const x1 = s.hip?.s === 1 ? s.hip.c + s.hip.reach : xb + OVER;
+  roofed([s.hip?.s === -1 ? s.hip.c : x0, s.hip?.s === 1 ? s.hip.c : x1, S(0) + 0.05], [x0, x1, S(out) + 0.05], out);
   const trim = (o: MeshBuilder): MeshBuilder => {
     if (!s.hip) return o;
     // keep what lies on this wall's side of the line from the corner of the house to the corner of the eaves
@@ -520,6 +521,7 @@ export function house(d: Dresser, x: number, z: number, yaw: number, s: HouseSpe
             hip: dir ? { s: dir, c: (dir * w) / 2, reach: sd + OVER } : undefined,
           },
           near,
+          (wall, edge, out) => d.awning(x, z, yaw, gy, wall, edge, out),
         );
       }
       if (dir) {
@@ -547,6 +549,10 @@ export function house(d: Dresser, x: number, z: number, yaw: number, s: HouseSpe
             hip: pd ? { s: e, c: (e * dep) / 2, reach: pd + OVER } : undefined,
           },
           near,
+          (wall, edge, out) => {
+            const [lx, lz] = [(dir * w) / 2, -dep / 2];
+            d.awning(x + lx * Math.cos(yaw) + lz * Math.sin(yaw), z - lx * Math.sin(yaw) + lz * Math.cos(yaw), yaw + (dir * Math.PI) / 2, gy, wall, edge, out);
+          },
         );
         m.pop();
       }

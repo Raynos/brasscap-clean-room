@@ -7,6 +7,7 @@
 //   game.systems.push(game.rpg);    // world tick (stops while paused)
 //   game.uiSystems.push(game.rpg.ui) // real-time tick (panels, minimap, tags)
 
+import { TalkAhead } from '../../story/ahead';
 import { readyLines, speak, VOICE_CREDIT } from '../../story/voices';
 import { DialogueMotion } from '../../chars/dialogueMotion';
 import { MUSIC_CREDIT } from '../../audio/score';
@@ -359,18 +360,11 @@ export class Rpg implements System {
 
   // ================================================================== world tick
 
-  private readonly voicesFor = new Map<NpcActor, number>();
-
   /** Whoever you walk up to has their voice at hand before they are spoken to: their first words come with it. */
-  private readyTalk(): void {
-    for (const a of this.npcs.list) {
-      // (gone far off, they are fetched again on coming back: others may have taken the room)
-      if (a.dist > 20) this.voicesFor.delete(a);
-      if (!a.built || a.dist > 14 || this.voicesFor.get(a) === this.quests.revision) continue;
-      this.voicesFor.set(a, this.quests.revision);
-      readyLines(this.quests.mayTalk(a.def.id), Number(this.game.state.getFlag('drifter') ?? 0));
-    }
-  }
+  private readonly talkAhead = new TalkAhead<NpcActor>(
+    (a) => this.quests.mayTalk(a.def.id),
+    (ids) => readyLines(ids, Number(this.game.state.getFlag('drifter') ?? 0)),
+  );
 
   update(dt: number): void {
     const g = this.game;
@@ -395,7 +389,7 @@ export class Rpg implements System {
       if (!this.placesHidden()) {
         if (this.canArrive()) this.checkDiscovery();
         this.checkRegion();
-        this.readyTalk();
+        this.talkAhead.step(this.npcs.list, this.quests.revision);
       }
     }
     // the places found on a walk are said in one line, once the walk has gone a few seconds without another

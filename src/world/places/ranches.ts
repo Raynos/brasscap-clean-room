@@ -2590,7 +2590,8 @@ function buildHollis(d: Dresser, keep: KeepOut[]): void {
 
   // ------------------------------------------------ the orchard: nine trees in a paling, the gate left open
   const trees: [number, number, number][] = [];
-  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) trees.push([301.1 + i * 2.5 + (j % 2) * 0.2, 435.1 + j * 2.5 + (i % 2) * 0.15, 0.82 + ((i * 3 + j * 5) % 4) * 0.07]);
+  // (each a horse's width and more from the paling: at 0.9 m the mare wedged between a trunk and the stakes)
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) trees.push([301.0 + i * 2.3 + (j % 2) * 0.2, 435.0 + j * 2.3 + (i % 2) * 0.15, 0.82 + ((i * 3 + j * 5) % 4) * 0.07]);
   trees.forEach(([x, z, sc], k) => {
     if (k === 4) {
       // one cut down for firewood by the visitors

@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { DRIFTERS } from '../story/drifters';
-import { TitleLogic, WHO } from './title-logic';
+import { PRINTS, TitleLogic, WHO } from './title-logic';
 
 describe('the title', () => {
   it('continues only a save there is, and only once', () => {
@@ -46,6 +46,16 @@ describe('the title', () => {
 
   it('says the same of the three as the story does', () => {
     expect(WHO).toEqual(DRIFTERS.map(({ id, name, sub }) => ({ id, name, sub })));
+  });
+
+  it('keeps the three evening portraits in save order and under the download limit', () => {
+    const faces = new Map([['drifter-h','courier'], ['spike-h','spike'], ['survey-h','survey']]);
+    for (const { id, body } of DRIFTERS) {
+      expect(PRINTS[id]).toBe(faces.get(body));
+      const photo = readFileSync(`public/title/${PRINTS[id]}.webp`);
+      expect(photo.toString('ascii',8,12)).toBe('WEBP');
+      expect(photo.byteLength).toBeLessThanOrEqual(35000);
+    }
   });
 
   it('imports nothing but its own folder', () => {
