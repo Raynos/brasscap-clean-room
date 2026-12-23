@@ -129,9 +129,9 @@ export const SCENES: readonly SceneDef[] = [
     length: 6,
     yields: true,
     shots: [
-      { t: 0, frame: ['rope'], laid: { in: 'nave', from: [-0.68, 1.73, 0.94], look: [0, 1.68, 0.39], to: [-0.64, 1.45, 0.92], lookTo: [0, 1.37, 0.39], sway: 0.002 }, fov: 26, focus: 'rope', open: 0.5, tall: { fov: 38 } },
-      { t: 2.5, frame: ['deacon+1.6'], laid: { in: 'nave', from: [0.44, 1.85, 0.98], look: [0, 1.84, 0.05], to: [0.42, 1.85, 0.93], sway: 0.003 }, fov: 26, focus: 'deacon+1.6', open: 0.5, tall: { fov: 32 } },
-      { t: DEACON.decay, frame: ['you+1.2'], laid: { in: 'nave', from: [-0.51, 1.86, -0.08], look: [6.69, 1.05, 9.37], to: [-0.48, 1.86, -0.06], sway: 0.003 }, fov: 30, tall: { fov: 40 } },
+      { t: 0, frame: ['rope'], laid: { in: 'nave', from: [-0.68, 1.73, 0.94], look: [0, 1.54, 0.355], to: [-0.64, 1.45, 0.92], lookTo: [0, 1.24, 0.355], sway: 0.002 }, fov: 26, focus: 'rope', open: 0.5, tall: { fov: 38 } },
+      { t: 2.5, frame: ['deacon+1.6'], laid: { in: 'nave', from: [0.44, 1.65, 0.98], look: [0, 1.67, 0.05], to: [0.42, 1.65, 0.93], sway: 0.003 }, fov: 26, focus: 'deacon+1.6', open: 0.5, tall: { fov: 32 } },
+      { t: DEACON.decay, frame: ['you+1.2'], laid: { in: 'nave', from: [-0.51, 1.86, -0.08], look: [7.01, 1.05, 9.56], to: [-0.48, 1.86, -0.06], sway: 0.003 }, fov: 30, tall: { fov: 40 } },
     ],
     lines: [{ t: DEACON.counting, id: '5.20' }],
     events: [{ t: 4.7, do: 'name:The Deacon' }],

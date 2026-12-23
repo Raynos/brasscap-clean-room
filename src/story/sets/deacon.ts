@@ -6,6 +6,7 @@
 // rope: the scene hangs a rope on its mark. A blow ends the scene at once.
 import * as THREE from 'three';
 import { lookFor } from '../../chars/looks';
+import { BELL_ROPE } from '../../world/props/hands-on';
 import type { Mob } from '../../game/mobs/mob';
 import type { Actor } from '../actors';
 import { feel } from './pose';
@@ -14,7 +15,7 @@ import { SceneSet } from './set';
 const CLIP = 'deacon_count';
 const LONG = 6;
 /** At the rope north of the altar, facing down the nave. */
-export const DEACON = { x: 101.58, y: 336.36, z: 216.45, yaw: -1.95 } as const;
+const YAW = -1.95;
 /** Who has come in: up the runner from the door. */
 export const NAVE = { x: 90.4, y: 336.15, z: 219.2, yaw: Math.PI / 2 } as const;
 /** Inside the great door, on the church's own floor. */
@@ -25,11 +26,12 @@ export class DeaconSet extends SceneSet {
 
   enter(): void {
     const g = this.g;
-    const at = this.space('nave', DEACON.x, DEACON.y, DEACON.z, DEACON.yaw);
+    const home = g.rides.bellRope.position;
+    const at = this.space('nave', home.x - 0.355 * Math.sin(YAW), home.y - BELL_ROPE.rest, home.z - 0.355 * Math.cos(YAW), YAW);
     // the one there is to fight is out of the picture until it is over
     this.foe = g.mobs.list.find((m) => m.def.id === 'boss_deacon' && !m.dead);
     this.after(() => this.foe && (this.foe.body.root.visible = true));
-    this.him = this.bring('deacon', lookFor('boss_deacon'), 51, at).at(0, 0, 0, 0);
+    this.him = this.bring('deacon', { ...lookFor('boss_deacon'), height: 1 }, 51, at).at(0, 0, 0, 0);
     this.after(() => g.rides.bellRope.hang());
     this.player();
     // the low sun through the west door on his face; the candles behind him on one edge
@@ -46,7 +48,7 @@ export class DeaconSet extends SceneSet {
   }
 
   override mark(name: string, out: THREE.Vector3): THREE.Vector3 | null {
-    if (name === 'deacon') return out.set(DEACON.x, DEACON.y, DEACON.z);
+    if (name === 'deacon') return out.copy(this.spaces.get('nave')!.position);
     if (name === 'rope') return this.g.rides.bellRope.getWorldPosition(out);
     return null;
   }
@@ -67,6 +69,6 @@ export class DeaconSet extends SceneSet {
   /** The drifter in the nave, and him where he was standing: he has let go of the rope. */
   override leave(): void {
     this.him?.anim.stop(CLIP);
-    if (this.foe) this.foe.pos.set(DEACON.x, DEACON.y, DEACON.z);
+    if (this.foe) this.foe.pos.copy(this.spaces.get('nave')!.position);
   }
 }
