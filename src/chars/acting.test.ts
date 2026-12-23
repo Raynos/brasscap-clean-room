@@ -3,6 +3,7 @@ import { expect, it } from 'vitest';
 import { Group, PerspectiveCamera, Texture, Vector3 } from 'three';
 import { unpack } from './folk/file';
 import { HumanAnim } from './humanAnim';
+import { HATS } from './countActing';
 import { ACTING_CLIPS } from './acting';
 import { B } from './skeleton';
 
@@ -39,7 +40,12 @@ it.each(['drifter','amos','larkin'])('%s keeps contact through the whole scene, 
     for(let i=0;i<=dur*30+1;i++) {
       stage.rotation.y=i*.01;
       a.update(i?1/30:0);
-      if(i===60) frame=head();
+      if(i===30) frame=head();
+      if(name==='sam_coin' && marks.coin.visible) {
+        const eye=h.rig.bones[B.head].localToWorld(p.set(0,.101,.097));
+        h.root.worldToLocal(eye);
+        expect(eye.y-marks.coin.position.y).toBeGreaterThan(.07);
+      }
       if(name==='hobb_fuse' && i===65) {
         marks.cigar.localToWorld(p.set(0,.097,0));
         expect(p.distanceTo(marks.fuse.getWorldPosition(q))).toBeLessThan(.001);
@@ -92,7 +98,7 @@ it.each(['drifter','amos','larkin'])('%s keeps contact through the whole scene, 
     if(prop) expect(prop.scale.x).toBeCloseTo(1);
     expect(h.face.mood).toBe(oldMood);
     a.play(name);
-    a.scrub(name,2/dur);
+    a.scrub(name,1/dur);
     a.update(0);
     expect.soft(head().distanceTo(frame),name+' skip').toBeLessThan(.002);
     a.stopAll();
@@ -101,4 +107,61 @@ it.each(['drifter','amos','larkin'])('%s keeps contact through the whole scene, 
       expect(socket.userData.gripCurl).toBeUndefined();
     }
   }
+});
+
+it('returns the hat to its band after every cut and bows when there is no hat bone', async()=>{
+  const h=await actor('larkin'), a=new HumanAnim(h);
+  const head=h.rig.bones[B.head];
+  const hat=new Group(),base=new Vector3(0,.165,.008), p=new Vector3(),q=new Vector3();
+  hat.name='hat';
+  hat.position.copy(base);
+  head.add(hat);
+  for(const name of [...HATS,'sato_tags']){
+    const dur=a.play(name);
+    let gap=0;
+    for(let i=0;i<=Math.min(4,dur)*30;i++){
+      a.update(i?1/30:0);
+      const g=a[name==='sato_tags'?'holdL':'holdR']!.grip!;
+      gap=Math.max(gap,g.handle.getWorldPosition(p).distanceTo(g.marker.getWorldPosition(q)));
+    }
+    if(process.env.MOTION) console.log('hat',name,gap);
+    expect.soft(gap,name).toBeLessThan(.005);
+    expect(hat.getWorldPosition(p).distanceTo(a.acting!.marks.hat.getWorldPosition(q))).toBeLessThan(.001);
+    a.stopAll();
+    expect(hat.position.distanceTo(base)).toBeLessThan(.001);
+    expect(hat.quaternion.w).toBeCloseTo(1);
+  }
+  hat.removeFromParent();
+  a.play('hat_off');a.update(0);
+  const start=head.getWorldPosition(p).y;
+  a.scrub('hat_off',1);a.update(0);
+  expect(head.getWorldPosition(q).y).toBeLessThan(start-.038);
+  expect(a.acting!.marks.hat).toBeUndefined();
+});
+
+it('gives every crew member a tag and keeps the last empty line open for the player', async()=>{
+  const h=await actor('drifter'),a=new HumanAnim(h);
+  const events:string[]=[];
+  a.play('sato_tags',{onEvent:e=>events.push(e)});
+  for(let i=0;i<11;i++){
+    a.scrub('sato_tags',(2*i+1.23)/22);a.update(0);
+    const tag=a.acting!.marks['tag_'+(i+1)];
+    expect(tag.position.y).toBeCloseTo(.202);
+    expect(events.slice(-2)).toEqual(['13.'+(30+i),'tag_'+(i+1)]);
+    if(i!==10) expect(a.acting!.marks['tag_'+(i+2)].visible).toBe(false);
+  }
+  a.play('ada_read');a.update(0);
+  const head=h.rig.bones[B.head], p=head.getWorldPosition(new Vector3()),q=new Vector3();
+  a.scrub('ada_read',.99999);a.update(0);
+  expect(p.distanceTo(head.getWorldPosition(q))).toBeLessThan(.001);
+  a.play('ada_wait');a.scrub('ada_wait',1);a.update(0);
+  head.getWorldPosition(p);
+  let breath=0;
+  for(let i=0;i<600;i++){
+    a.update(.1);
+    breath=Math.max(breath,p.distanceTo(head.getWorldPosition(q)));
+  }
+  expect(breath).toBeGreaterThan(.003);
+  expect(breath).toBeLessThan(.018);
+  expect(a.isPlaying('ada_wait')).toBe(true);
 });

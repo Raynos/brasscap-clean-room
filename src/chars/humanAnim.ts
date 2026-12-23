@@ -1418,7 +1418,7 @@ export class HumanAnim {
         off.fill(0, 0, B.coatB * 3);
       }
       sample(p.clip, u, rot, off, w, upperOnly, p.mirror, legK);
-      if (this.acting?.name === p.name) this.acting.update(u * def.dur);
+      if (this.acting?.name === p.name) this.acting.update(def.loop ? u * def.dur : p.time);
       const coach = this.acting?.name === p.name ? this.acting.chair : undefined;
       if (coach || SEAT_CLIPS[p.name]) {
         chair = coach ?? p.name;
@@ -1615,6 +1615,7 @@ export class HumanAnim {
     // Down, or on the way down or up, it lies ON the ground: the trunk is lifted clear of the
     // floor and each limb swung up to lie along it. (A man on his face had a hand and a hat 40 cm in it.)
     if (this.playing.some((p) => GROUNDED.has(p.name))) this.offFloor();
+    this.acting?.count?.dress();
     this.solveHands(dt);
     this.solveSeat(dt);
     this.work?.solve();

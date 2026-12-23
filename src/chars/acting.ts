@@ -8,31 +8,15 @@ import { SEAT_CLIPS, COACH_POSES, type HandSide } from './sitting';
 import { B } from './skeleton';
 import { Stride } from './stride';
 
-type XYZ = [number,number,number];
-type Cue = [number,string];
-type Frame = [number,...XYZ];
+import { clip, pose, ease, path, type Frame } from './sceneKeys';
+import { COUNT_CLIPS, CountActing } from './countActing';
+
 const X = new Vector3(1,0,0);
 const up = new Vector3(0,1,0);
 const axis = new Vector3();
 
-function clip(dur: number, cues: Cue[], keys: Key[]): ClipDef {
-  return { dur, hold:true, fadeIn:0, fadeOut:0,
-    events:cues.map(([t,name]) => ({t:t/dur,name})),
-    keys:keys.map(k => ({...k,t:k.t/dur})) };
-}
-
-// The turn starts at the eyes. Body and head angles below are absolute
-// intentions, so the face can stay on a mark while the shoulders turn.
-function pose(t:number, hips:XYZ, bend:number, turn:number, roll:number,
-  pitch:number, look:number, tilt=0, arms?:Key['r']): Key {
-  return { t, hips, r:{
-    hips:[0,0,0], spine:[bend*.62,turn*.39,roll*.65], chest:[bend*.38,turn*.61,roll*.35],
-    neck:[(pitch-bend)*.35,(look-turn)*.34,0], head:[(pitch-bend)*.65,(look-turn)*.66,tilt-roll],
-    ...arms,
-  }};
-}
-
 export const ACTING_CLIPS: Record<string,ClipDef> = {
+  ...COUNT_CLIPS,
   deacon_count: clip(6, [
     [.38,'take_weight'],[1.59,'knot'],[2.5,'face'],[2.64,'5.20'],
     [3.37,'sixty'],[3.72,'notice'],[4.29,'stop'],[4.5,'reverse'],[6,'cut'],
@@ -201,17 +185,6 @@ for (const [i,seat] of COACH_POSES.entries()) {
   ]);
 }
 
-const ease = (t:number,a:number,b:number) => {
-  const u = Math.min(1,Math.max(0,(t-a)/(b-a)));
-  return u*u*(3-2*u);
-};
-function path(out: Vector3, t: number, marks: Frame[]) {
-  let i=1;
-  while (i<marks.length-1 && t>marks[i][0]) i++;
-  const a=marks[i-1], b=marks[i], k=ease(t,a[0],b[0]);
-  return out.set(a[1]+k*(b[1]-a[1]),a[2]+k*(b[2]-a[2]),a[3]+k*(b[3]-a[3]));
-}
-
 const cigar: Frame[] = [
   [0,-.125,1.228,.112],[.51,-.128,1.176,.292],[.98,-.12,1.21,.117],
   [1.3,-.19,1.14,.26],[2.09,-.365,.835,.466],
@@ -258,12 +231,13 @@ export class Acting {
   readonly root = new Object3D();
   readonly marks: Record<string,Object3D> = {};
   private readonly face?: Face;
-  private readonly mood: Record<string,number> = {};
+  readonly mood: Record<string,number> = {};
   private prior?: { mood: Record<string,number>; yaw:number; pitch:number };
   private readonly hands: Partial<Record<HandSide,Object3D>> = {};
 
   private readonly passenger:number;
-  constructor(readonly name: string, private h: Humanoid, private anim: HumanAnim) {
+  readonly count?:CountActing;
+  constructor(readonly name: string, readonly h: Humanoid, private anim: HumanAnim) {
     this.passenger=COACH_ACTING.indexOf(name);
     this.root.name = name;
     h.root.add(this.root);
@@ -272,10 +246,11 @@ export class Acting {
       this.prior = { mood:f.mood, yaw:f.lookYaw, pitch:f.lookPitch };
       f.mood = this.mood;
     }
+    if(COUNT_CLIPS[name]) this.count=new CountActing(this);
     this.update(0);
   }
 
-  private node(name:string, parent=this.root) {
+  node(name:string, parent=this.root) {
     if (this.marks[name]) return this.marks[name];
     const node = this.marks[name] = new Object3D();
     node.name = name;
@@ -283,13 +258,13 @@ export class Acting {
     return node;
   }
 
-  private hand(side:HandSide, target:Object3D | null, roll=0) {
+  hand(side:HandSide, target:Object3D | null, roll=0) {
     if ((this.hands[side] ?? null) === target) return;
     this.hands[side] = target ?? undefined;
     this.anim.grip(side,target,roll);
   }
 
-  private eyes(yaw:number,pitch:number) {
+  eyes(yaw:number,pitch:number) {
     if (this.face) {
       this.face.lookYaw = yaw;
       this.face.lookPitch = pitch;
@@ -329,6 +304,7 @@ export class Acting {
 
   update(t:number) {
     if (this.chair) return this.coach(t);
+    if (this.count) return this.count.update(t);
     switch (this.name) {
       case 'hobb_fuse': {
         const rocker=this.node('rocker');
@@ -491,6 +467,7 @@ export class Acting {
   }
 
   end() {
+    this.count?.end();
     if (this.chair) {
       this.anim.hold('L',null);
       this.anim.hold('R',null);

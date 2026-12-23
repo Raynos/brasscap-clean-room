@@ -52,28 +52,28 @@ Use anim.grip('R', grip) on the 32 mm shaft, +Y along the handle, centre
 1.28 m above the floor, and pass null on release. The three looks share
 one reach. At 92%, 100% and 108% scale through ±22°, wrist axis error fell
 from 30.3° at the first stop to below 0.001° throughout. The studio uses
-a shaft at Props' dimensions. MareSeat uses the courier's curled fingers.
-Across four gaits the reins’ midpoint stayed within 0.05 mm of the middle
-of both grips, with 51.5 mm between the curled fingers and thumbs up.
-Drawing, throwing and dismounting free the hands.
+a shaft at Props' dimensions. At four gaits the reins stayed within 0.05 mm
+of centre, with 51.5 mm between curled fingers and thumbs up. Drawing,
+throwing and dismounting free the hands.
+
+## Acting
+
+Use anim.play(name, {onEvent}) and anim.acting.marks. Call stop on a cut.
+[The strips](choices/motion/) put the boards beside eight moments on three
+bodies. Tools, lamps and furniture are stand-ins. Scenes places the cast.
+The Deacon pulls 457 mm. Bess leaves the shovel, then takes up the maul.
+Hobb lights the fuse. Pim holds the lantern through the wall lift. Three
+picks stop in order. Crowe walks 1.214 m. Sam sees you from the winch.
+The coach uses the nine seats. Ruth lifts the chain to shield Hanna.
+The Count follows story/roll.ts. The book waits for a tap. Eleven tags
+land in order. The hats on these three bodies are sewn on, so they bow.
+Four lifts and a return to the band were tested on a stand-in hat bone.
+Reproduce with tools/look/acting.mjs and the clip names in chars/acting.ts.
 
 ## Cost and proof
 
-On this Mac, warmed animation CPU time per person went from 0.006–0.008 ms
-to 0.005–0.006 ms for standing and moving. The ten jobs took 0.006–0.032 ms
-including the horse. Speech took 0.007–0.009 ms. A loaded wall-clock sample
-exceeded 0.1 ms. These exclude rendering and mesh creation.
-Beyond 30 m the tools stop updating and the existing slower tick rates apply.
-
-[Strips](choices/motion/) compare the same bodies in the game. Speech uses
-the conversation camera. The simulated view uses the game camera
-at 402 × 874, 3×, tier=phone. The side views use a fixed camera. The walk
-outlines trace the skinned mesh. Reproduce with tools/look/motion.mjs and
-the baseline 9f7101b for walking, 4cf3956 for standing, 979258f for hits
-or a896cbd for resting and working. Use 754c696 for the seats, 7af4434 for
-anchors, ce7e8e4 for speech, 04fb23c for beats, efbf89a for the lever and
-aa176d0 for reins. MOTION=1 prints motion test results.
-
-[Six live jobs](choices/motion/rooms-simulated.jpg) use Town’s actual rooms.
-Hats stay on in falls. Coats hide knees. Test voices are synthetic.
-Hooks connect townlife, npcs, folk, mobs, panels, rpg, story and mareSeat.
+Warm CPU per update on this Mac was 0.006–0.009 ms for gait and idle,
+0.006–0.032 ms for jobs and 0.007–0.009 ms for speech. A loaded wall-clock
+sample exceeded 0.1 ms. Figures exclude rendering and first-time mesh
+creation. Tools stop updating beyond 30 m. All phone shots are simulated
+at 402 × 874, 3×, tier=phone. MOTION=1 prints the test numbers.

@@ -5,6 +5,12 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { browserUrl, connect } from '../media/cdp.mjs';
 
 const shots = {
+  step_careful: ['the-count',[0,.49,.85,1.2,1.83,2.33,2.89,3.46]],
+  ada_read: ['the-count',[0,.29,.53,.72,.89,1.19,1.46,1.69]],
+  ada_wait: ['the-count',[0,.98,1.39,2.65,3.29,4.31,6.93,10.37]],
+  sato_tags: ['the-count',[0,1.14,4.19,7.29,10.74,15.25,21.14,21.94]],
+  hat_off: ['the-count',[0,.44,.71,1.06,1.39,1.86,2.43,3.89]],
+  sam_coin: ['the-count',[0,.45,.81,1.24,1.68,1.95,2.32,3.13]],
   coach: ['../packs/c10-train',[0,2.77,0,2.28,0,1.35,1.88,2.72]],
   hobb_fuse: ['ma-hobb',[0,.51,1.28,2.21,3.25,3.83,4.53,5.65]],
   pim_lantern: ['the-wall-has-scales',[2.3,3.02,4.81,6.44,7.91,8.43,8.94,9.7]],
@@ -16,6 +22,7 @@ function studio(A,M,build,lit,HumanAnim,models) {
   const T=A.THREE,g=A.g,p=g.player;
   const tick=g.cam.update.bind(g.cam);
   let body,anim,duration,clock,neighbor,other;
+  const contact=new T.Vector3();
   g.cam.update=(dt,pl)=>{
     tick(dt,pl);
     if(g.combat.held)g.combat.held.mesh.visible=false;
@@ -28,6 +35,19 @@ function studio(A,M,build,lit,HumanAnim,models) {
   }
   const wood=0x975433,iron=0x47545d;
   function props(m) {
+    if(m.book) prop(m.book,b=>{
+      b.box(0,0,0,.392,.29,.047,0x54332a);
+      b.box(0,0,.026,.036,.29,.021,0xbb8051);
+      for(const x of [-.095,.095]){
+        b.box(x,0,-.03,.174,.263,.022,0xe9ce90);
+        for(let i=0;i<8;i++) b.box(x,.104-i*.026,-.042,.142,.002,.001,0x593519);
+      }
+    });
+    if(m.coin) prop(m.coin,b=>b.rod([0,0,-.004],[0,0,.004],.024,.024,20,0xf7b543,.75));
+    if(m.tag_1) for(let i=1;i<=11;i++) prop(m['tag_'+i],b=>{
+      b.box(0,0,0,.035,.008,.105,0xddad5a,.7);
+      b.blob(0,.006,.03,.007,.003,.007,8,4,iron);
+    });
     if(m.chain) prop(m.chain,b=>{
       b.rod([-.108,0,0],[.108,0,0],.014,.014,8,iron);
       for(const x of [-.047,.047]) {
@@ -111,6 +131,24 @@ function studio(A,M,build,lit,HumanAnim,models) {
     duration=anim.play(name);
     if(!anim.acting)throw Error('No acting track for '+name);
     props(anim.acting.marks);
+    if(name==='step_helped'){
+      neighbor=models[(i+1)%3];
+      neighbor.root.position.copy(p.pos);
+      neighbor.root.position.x-=.948;
+      neighbor.root.position.z+=.936;
+      neighbor.root.rotation.y=2.14;
+      g.gfx.scene.add(neighbor.root);
+      other=new HumanAnim(neighbor);
+      other.seed=6;
+    }
+    if(name.startsWith('step_'))prop(anim.acting.root,b=>{
+      b.box(0,.2,-.21,1.15,.44,.89,wood);
+      b.box(0,.104,.365,1.12,.212,.276,wood);
+    });
+    if(name==='sato_tags')prop(anim.acting.root,b=>{
+      b.box(0,.105,.582,2,.176,.064,iron);
+      b.box(0,.182,.582,2,.032,.124,iron);
+    });
     if(name.startsWith('coach_')){
       prop(anim.acting.root,b=>{
         b.box(0,.41,0,1.78,.1,.45,wood);
@@ -132,7 +170,14 @@ function studio(A,M,build,lit,HumanAnim,models) {
       const dt=Math.min(1/30,t-clock);
       anim.update(dt);
       body.face.update(dt);
-      if(other){other.update(dt);neighbor.face.update(dt)}
+      if(other){
+        if(name==='step_helped'){
+          anim.acting.marks.help.getWorldPosition(contact);
+          other.hold('L',clock<2.24?contact:null);
+          other.lookPitch=.21;
+        }
+        other.update(dt);neighbor.face.update(dt);
+      }
       clock+=dt;
     }
     anim.scrub(name,t/duration);
@@ -144,6 +189,13 @@ function studio(A,M,build,lit,HumanAnim,models) {
       angle=-.47;up=.82;d=1.88;
       if(other){at.x+=.34;d=2.62;angle=.18;up=.95}
     }
+    if(name.startsWith('ada_')){angle=-.63;d=1.43;up=1.38;ahead=.158}
+    if(name==='ada_wait'&&t<2.95){angle=-2.2;d=1.1;up=1.27;ahead=.347;at.x-=.044}
+    if(name.startsWith('step_')){angle=-.78;d=3;up=1.13;ahead=.42}
+    if(name==='step_helped'){angle=.22;at.x-=.426;d=3.63;ahead=.62;up=1.09}
+    if(name.startsWith('hat_off')){angle=-.54;d=1.92;up=1.26}
+    if(name==='sam_coin'){angle=-.24;d=1.42;up=1.404;ahead=.135;at.x-=.12}
+    if(name==='sato_tags'){angle=-.68;d=1.95;up=.56;ahead=.317}
     if(name==='hobb_fuse'){angle=t<2.5?-1.1:t<4?-.95:.48;ahead=.23;up=t<2.5?.87:1.03;d=t<2.5?1.73:2.42}
     if(name==='pim_lantern'){angle=-1.14;ahead=anim.rig.off[2]+.15;d=2.48}
     if(name==='crowe_steam'){angle=-.32;ahead=anim.rig.off[2]+.045;d=t<6?3.02:1.09;up=t<6?1:1.57}
@@ -162,7 +214,8 @@ function studio(A,M,build,lit,HumanAnim,models) {
       else if(t>=2.5){angle=-1.02;d=2.6;up=1.14}
     }
     at.y+=up; at.z+=ahead;
-    const from=at.clone().add(new T.Vector3(d*Math.sin(angle),.12,d*Math.cos(angle)));
+    const rise=name==='ada_wait'&&t<2.95?.63:name==='sato_tags'?.48:.12;
+    const from=at.clone().add(new T.Vector3(d*Math.sin(angle),rise,d*Math.cos(angle)));
     g.cam.director.ask('study',{rank:'scene',from,subject:at,fov,fovTall:fov,fixed:true,blend:0});
     body.update(0,g.gfx.camera);
     if(other)neighbor.update(0,g.gfx.camera);
@@ -182,7 +235,10 @@ function studio(A,M,build,lit,HumanAnim,models) {
     const img=new Image();img.src='/docs/v3/art/scenes/'+file+'.jpg';await img.decode();
     const w=img.width/4;
     for(let j=0;j<3;j++){
-      if(name==='coach')ctx.drawImage(img,221+j*204,65,203,444,1,69+j*361,164,359);
+      if(file==='the-count'){
+        const col={step_careful:0,ada_read:1,ada_wait:4,sato_tags:2,hat_off:2,sam_coin:3}[name];
+        ctx.drawImage(img,img.width*col/6,241,img.width/6,517,1,69+j*361,164,359);
+      }else if(name==='coach')ctx.drawImage(img,221+j*204,65,203,444,1,69+j*361,164,359);
       else ctx.drawImage(img,w*(1+j),0,w,img.height,1,69+j*361,164,359);
       ctx.fillStyle='#291e17';ctx.fillRect(166,69+j*361,137,28);
     }
@@ -222,7 +278,9 @@ try {
     for(let j=0;j<3;j++){
       let prev;
       for(const [i,t] of times.entries()){
-        const track=name==='coach'?'coach_'+[['window','wall','heavy'],['head','straight','door'],['sprawl','asleep','round']][j][i<2?0:i<4?1:2]:name==='crowe_steam'?(t<3?'miner_stop_'+(j+1):t>=9?'sam_winch':name):name;
+        const track=name==='step_careful'?['step_careful','step_helped','step_look'][j]:
+          name==='hat_off'?['hat_off','hat_off_slow','hat_off_heart'][j]:
+          name==='coach'?'coach_'+[['window','wall','heavy'],['head','straight','door'],['sprawl','asleep','round']][j][i<2?0:i<4?1:2]:name==='crowe_steam'?(t<3?'miner_stop_'+(j+1):t>=9?'sam_winch':name):name;
         if(prev!==track)await P.eval("start('"+track+"',"+j+")");
         prev=track;
         await P.eval("frame('"+track+"',"+t+")",60000);
