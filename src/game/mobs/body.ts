@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { disposeTree } from '../../render/dispose';
 import { buildCreature, Wyrm, type Creature, type CreatureAct } from '../../chars/creatures';
 import { HumanAnim, type Carry } from '../../chars/humanAnim';
+import { nextFall, type Impact } from '../../chars/impact';
 import { FightPose } from '../../chars/fightPose';
 import { B, buildHumanoid, type Humanoid } from '../../chars/humanoid';
 import { lookForEnemy } from '../../chars/looks';
@@ -43,7 +44,7 @@ export interface Body {
   signal?(kind: string, seconds: number): void;
   cancelWindup?(): void;
   /** Struck. `from`: where the blow came from against its facing, radians (0 in front, + on its left). */
-  flinch(strength: number, from?: number): void;
+  flinch(strength: number, from?: number, impact?: Impact): void;
   stagger(from?: number): void;
   /** Knocked down, and up again (it takes RISE seconds). */
   fall?(from: number): void;
@@ -171,15 +172,15 @@ export class HumanBody implements Body {
 
   setSunk(): void {}
 
-  flinch(strength: number, from = 0): void {
+  flinch(strength: number, from = 0, impact?: Impact): void {
     // a graze turns a shoulder, a square hit throws him back; and a man already reeling is not thrown
     // again from the top (a crowd under one blast would otherwise all snap to the same pose, in step)
     const now = this.anim.clock;
-    if (strength > 0.25 && now - this.flinchAt > 0.16 && !this.lying) {
+    if ((strength > 0.25 || impact) && now - this.flinchAt > 0.16 && !this.lying) {
       this.flinchAt = now;
       const vary = 0.85 + ((this.anim.seed * 7.31) % 1) * 0.3;
       const r = reactionOf('flinch', from, (this.turn = !this.turn));
-      this.anim.play(r.clip, { speed: 1.05 * vary, gain: Math.min(1, (0.3 + strength * 0.7) * vary), mirror: r.mirror });
+      this.anim.play(r.clip, { impact, exclusive: !impact || !this.anim.isPlaying(), speed: 1.05 * vary, gain: Math.min(1, (0.3 + strength * 0.7) * vary), mirror: r.mirror });
     }
     this.human.material.uniforms.uFlash!.value = Math.min(0.85, 0.35 + strength) * flashFor(this.height);
   }
@@ -217,7 +218,7 @@ export class HumanBody implements Body {
     } else {
       this.anim.stopAll();
       const r = reactionOf('fall', from, (this.anim.seed * 5.3) % 1 > 0.5, weak);
-      this.anim.play(r.clip, { mirror: r.mirror });
+      this.anim.play(r.clip, { mirror: r.mirror, folded: nextFall() });
     }
     this.anim.lookYaw = 0;
     this.aimAmt = 0;

@@ -2,6 +2,7 @@
 // brain's intentions (types.ts) into movement, telegraphed attacks and hurt.
 import * as THREE from 'three';
 import { bus } from '../../core/events';
+import type { Impact } from '../../chars/impact';
 import { Rng } from '../../core/noise';
 import type { Physics } from '../../physics/physics';
 import type { EnemyDef } from '../defs';
@@ -632,7 +633,7 @@ export class Mob implements MobView {
    * Take damage from the player. `shove` is the resolved stagger; `dir` the
    * world direction the blow travels. Returns true if this killed it.
    */
-  takeHit(amount: number, shove: { amount: number; flinch: boolean; knockdown: boolean; seconds: number }, dir: THREE.Vector3): boolean {
+  takeHit(amount: number, shove: { amount: number; flinch: boolean; knockdown: boolean; seconds: number }, dir: THREE.Vector3, impact?: Impact): boolean {
     if (this.dead || this.invulnerable) return false;
     if (this.frame) {
       // the blow travels in the world; the body moves in its frame
@@ -644,7 +645,7 @@ export class Mob implements MobView {
     this.hitAt = this.time;
     this.mendAt = this.time + MEND_AFTER;
     const from = cameFrom(this.yaw, dir.x, dir.z);
-    this.body.flinch(Math.max(0.2, shove.amount), from);
+    this.body.flinch(Math.max(0.2, shove.amount), from, impact);
     if (this.hp <= 0) {
       this.hp = 0;
       this.dead = true;
