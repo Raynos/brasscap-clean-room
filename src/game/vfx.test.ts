@@ -26,6 +26,35 @@ function stage() {
 }
 
 describe('the Queen’s wake', () => {
+  it('raises foam at the water crossing and resets the slot for a flat ripple', () => {
+    const { fx, mesh, scene, step } = stage();
+    const centre = new THREE.Vector3(4, 1, -2);
+    fx.queenWake(at, true, 1, undefined, { centre, radius: 1 });
+    centre.set(100, 100, 100); // The caller reuses its crossing point.
+    step(0.07);
+    expect(fx['rings'].filter(r => r.live)).toHaveLength(1);
+    expect(fx['ps'].filter(p => p.shape === 'drop' && p.life > 0)).toHaveLength(11);
+    expect(scene.children).toHaveLength(2);
+    const p = mesh.geometry.getAttribute('position');
+    const c = mesh.geometry.getAttribute('color');
+    const crest = () => {
+      let high = 0;
+      for (let j = mesh.geometry.drawRange.count - 96 * 3; j < mesh.geometry.drawRange.count; j++) {
+        if (c.getX(j) < 1.6) continue;
+        expect(Math.hypot(p.getX(j)-4, p.getZ(j)+2)).toBeLessThan(3.6);
+        high = Math.max(high,p.getY(j));
+      }
+      return high;
+    };
+    expect(crest()).toBeGreaterThan(1.45);
+    step(0.32);
+    expect(crest()).toBeLessThan(1.15);
+    step(0.45);
+    fx.ring(at, 0.3, 0.9);
+    step(0.02);
+    expect(fx['rings'][0].lift).toBe(0);
+    expect(mesh.geometry.drawRange.count).toBe(48 * 3);
+  });
   it.each([0.01, 0.58, 1])('takes one wet drop from the same budget at strength %s', k => {
     const jaw = new THREE.Vector3(3, 4, 0);
     for (const wet of [true, false]) {
