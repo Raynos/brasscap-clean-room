@@ -20,7 +20,8 @@ import { mixCol, shade, type Col } from '../../chars/build';
 import { fbm2, hash1, hash2, noise2 } from '../../core/noise';
 import { GROUPS_WORLD } from '../../physics/physics';
 import type { Dresser } from '../dress';
-import { WOOD, barrel, building, crate, lanternBody } from '../props/town';
+import { building } from './frontier';
+import { WOOD, barrel, crate, lanternBody } from '../props/town';
 import { roadEdge } from '../roads';
 import type { KeepOut } from '../scatter';
 
