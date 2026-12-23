@@ -728,7 +728,7 @@ export class Rpg implements System {
       this.miniSize = px;
     }
     const size = this.miniSize;
-    this.panels.drawMinimap(ctx, size);
+    this.panels.drawMinimap(ctx, size, this.game.cam.yaw);
 
     // quest markers over people and the board
     const pl = this.game.player.pos;
