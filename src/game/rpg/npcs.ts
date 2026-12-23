@@ -77,6 +77,8 @@ export class NpcActor {
   beckon = false;
   /** A fight is on near them. */
   fight = false;
+  /** Sitting, where the story put them (src/story/sets/bench.ts): only the head turns, and their round waits. */
+  sits = false;
   /** What they are doing now, in words (the station's label), or '' walking. */
   doing = '';
   private act: Act | null = null;
@@ -274,12 +276,12 @@ export class NpcActor {
   update(dt: number, px: number, py: number, pz: number, frame: number, game?: Game): void {
     const human = this.human!;
     const anim = this.anim!;
-    const speed = game ? this.work(dt, game, frame) : 0;
+    const speed = game && !this.sits ? this.work(dt, game, frame) : 0;
     anim.speed = speed;
     anim.moveAngle = 0;
     const dx = px - this.pos.x;
     const dz = pz - this.pos.z;
-    const near = (!this.led && this.dist < Math.max(FACE_RANGE, ATTEND)) || this.talking || (this.beckon && this.dist < BECKON);
+    const near = !this.sits && ((!this.led && this.dist < Math.max(FACE_RANGE, ATTEND)) || this.talking || (this.beckon && this.dist < BECKON));
     const toPlayer = Math.atan2(dx, dz);
     const target = near ? toPlayer : this.homeYaw;
     this.yaw = wrap(this.yaw + wrap(target - this.yaw) * Math.min(1, dt * (near ? 3.2 : speed > 0 ? 6 : 1.2)));
@@ -554,7 +556,7 @@ export class NpcActors {
       if (a.human.root.visible === inLens) a.human.root.visible = !inLens;
       if (!a.isSettled && (this.frame + a.index) % 6 === 0) a.settle(g);
       a.fight = fighting && a.dist < FIGHT_RANGE;
-      if (a.tickBark(dt) && a.dist < BARK_RANGE && a.dist > 2.2 && !a.talking && this.barkGap <= 0 && !g.story?.hushed) {
+      if (a.tickBark(dt) && a.dist < BARK_RANGE && a.dist > 2.2 && !a.talking && this.barkGap <= 0 && !g.story?.hushed && !g.rpg.quests.quiet) {
         const idle = idleOf(a.def, g.rpg.quests.past);
         const line = g.extras.talk.say(idle, Math.random);
         if (line) a.say(line);

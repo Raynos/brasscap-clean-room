@@ -108,6 +108,37 @@ describe('Lariat Lou', () => {
     expect(falls).toBe(2);
   });
 
+  it('has one loose horse: it bolts and stands, comes round a wall to a whistle, and is under Lou again', () => {
+    still();
+    a.run(0.5, heal);
+    const horse = (m.body as unknown as { horse: { root: THREE.Object3D } }).horse.root;
+    const at = new THREE.Vector3();
+    m.unseat();
+    a.run(8, heal);
+    horse.getWorldPosition(at);
+    const away = Math.hypot(at.x - m.pos.x, at.z - m.pos.z);
+    expect(away).toBeGreaterThan(12);
+    expect(away).toBeLessThan(28);
+    a.run(1, heal);
+    expect(horse.getWorldPosition(new THREE.Vector3()).distanceTo(at)).toBeLessThan(0.05);
+    // a wall five metres wide between them
+    const mid = at.clone().add(m.pos).multiplyScalar(0.5);
+    const wall = a.g.physics.addBox(new THREE.Vector3(mid.x, 1.5, mid.z), new THREE.Vector3(2.5, 1.5, 0.2));
+    m.whistle();
+    let back = -1;
+    const t0 = a.real;
+    a.run(14, () => {
+      heal();
+      if (back < 0 && m.remount()) back = a.real - t0;
+    });
+    a.g.physics.world.removeCollider(wall, false);
+    expect(back).toBeGreaterThan(1);
+    expect(back).toBeLessThan(10);
+    expect(m.afoot).toBe(false);
+    expect(horse.position.length()).toBeLessThan(0.01);
+    expect(horse.quaternion.w).toBeCloseTo(1);
+  });
+
   it('dies on foot without taking the horse with him', () => {
     a.run(1, heal);
     m.unseat();
@@ -116,5 +147,13 @@ describe('Lariat Lou', () => {
     expect(m.dead).toBe(true);
     a.run(2, heal);
     expect((m.body as unknown as { horse: { dead: boolean } }).horse.dead).toBe(false);
+  });
+
+  it("dies in the saddle the way any rider does: thrown, and the horse runs on", () => {
+    a.run(1, heal);
+    a.g.mobs.damage(m, m.maxHp * 4, { kind: 'shot', dir: new THREE.Vector3(0, 0, 1) });
+    expect(m.dead).toBe(true);
+    const b = m.body as unknown as { thrown: boolean; loose?: unknown; horse: { dead: boolean } };
+    expect([b.thrown, !!b.loose, b.horse.dead]).toEqual([true, true, false]);
   });
 });

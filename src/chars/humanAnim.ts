@@ -9,6 +9,7 @@ import { disposeTree, retire } from '../render/dispose';
 import { HIT_CLIPS } from './hitClips';
 import type { GangPose } from './gangPose';
 import type { StreetAlarm } from './shelter';
+import type { ShutterRun } from './shutters';
 import { Pet, type Dog } from './pet';
 import { Loading } from './loading';
 import type { FightPose } from './fightPose';
@@ -20,6 +21,7 @@ import type { Job } from './workTools';
 import * as THREE from 'three';
 import { B, HUMAN, type Humanoid } from './humanoid';
 import { Rig, Spring, solveLimb, twoBone } from './rig';
+import { carryHammer, shaftGrip } from './shaft';
 import { Stride, WALKS, cadence, type Walk } from './stride';
 import type { WeaponModel } from './weapons';
 
@@ -709,6 +711,7 @@ export class HumanAnim {
   gang?: GangPose;
   readonly loading = new Loading();
   shelter?: StreetAlarm;
+  shutters?: ShutterRun;
   private rolls = 0;
   private rollHat?: RollHat;
   private pat?: Pet;
@@ -881,11 +884,7 @@ export class HumanAnim {
     const marker = new THREE.Object3D();
     const socket = side === 'L' ? this.human.sockets.handL : this.human.sockets.handR;
     if (this.human.update) {
-      // The courier's fingers close diagonally. The 32 mm shaft fits
-      // between palm and fingers before they curl all the way into a fist.
-      const dir = side === 'R' ? 1 : -1;
-      marker.position.set(.028 * dir, -.03, -.018);
-      marker.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), new THREE.Vector3(-.04*dir,1,.69).normalize());
+      shaftGrip(marker, side);
       socket.userData.gripCurl = .60;
     }
     socket.add(marker);
@@ -933,6 +932,18 @@ export class HumanAnim {
       retire(work.group);
     });
     this.stations?.clear();
+  }
+
+  /** Leave the hammer lying on the bench, still culled with its owner. */
+  leaveHammer() {
+    const { group, tool, spot } = this.work!;
+    tool.position.set(-.18,spot!.surfaceHeight+.035,.41);
+    tool.rotation.set(0,.22,Math.PI/2);
+    this.setJob(null);
+    this.human.root.add(group);
+    group.updateWorldMatrix(true,true);
+    group.matrixWorldAutoUpdate = false;
+    return group;
   }
 
   /** For a staged worker. Walkers can use setJob on arrival at this mark. */
@@ -1201,7 +1212,7 @@ export class HumanAnim {
       const belt = hold(beat, 4.6, 9.4);
       // In a close shot the hand stops at the chest, clear of the face.
       const shade = hold(beat, 10.9, 13.8) * (this.inDialogue ? .54 : 1);
-      const right = this.carry === 'none' && character >= -.3;
+      const right = this.carry === 'none' && !this.human.parts.hammer && character >= -.3;
       const side = right ? -1 : 1;
       const arm = 3 * (right ? B.armR : B.armL);
       const free = this.carry === 'none' || this.carry === 'blade' ? idle : 0;
@@ -1253,6 +1264,21 @@ export class HumanAnim {
       rot[B.chest * 3 + 1] += (.36 + .13 * run) * (sL - .12 * cL) * mv;
       rot[B.head * 3] -= lean * mv;
       rot[B.head * 3 + 1] += -0.14 * A * sL * mv;
+      if (onFoot && this.carry === 'none' && !this.shelter && walk > .001) {
+        // At the pass, the shoulder over the bearing foot drops against
+        // the belt. Keep the eyes level and let the loose hand clear the hip.
+        const shift = load * (1 - run);
+        const slope = (.071 - .24 * style.slouch) * shift;
+        off[0] += .011 * shift;
+        rot[B.chest * 3 + 2] -= slope;
+        rot[B.head * 3 + 2] += slope + .034 * shift;
+        const turn = .036 * walk * sL;
+        rot[B.hips * 3 + 1] -= turn;
+        rot[B.chest * 3 + 1] += turn * 2;
+        rot[B.head * 3 + 1] -= turn;
+        rot[B.armL * 3 + 2] += .075 * walk + slope;
+        rot[B.armR * 3 + 2] += -.075 * walk + slope;
+      }
       // arms counter the legs
       // The upper arm drives behind the seam. A tucked elbow brings the
       // fist up to the ribs without sweeping the forearm across the chest.
@@ -1535,6 +1561,7 @@ export class HumanAnim {
       if (!this.rollHat.pose(this.human,dt,calm)) this.rollHat = undefined;
     }
     this.shelter?.pose(this.human,this.seed,!this.work,!!sitting);
+    this.shutters?.pose(this.human);
     if (this.pat) {
       const down = this.pat.pose(this.human,dt, !this.grounded || this.speed>.35 || !!this.seated ||
         !!this.aim || this.isPlaying() || !!this.holdR || !!this.acting);
@@ -1675,7 +1702,20 @@ export class HumanAnim {
       this.rig.bones[B.gunL]!.scale.setScalar(out >= 2 ? 0.001 : 1);
     }
 
-    if (!sitting && this.shelter && human.look.coat === 'dress') this.shelter.hem(human);
+    if (!sitting && human.look.coat === 'dress') {
+      if (this.shelter) this.shelter.hem(human);
+      else if (onFoot && mv > .001) {
+        // A closed skirt has one front. Both pleats ride over whichever
+        // knee is coming through, with the waistband still on the belt.
+        const knee = Math.max(0,-Math.sin(rot[B.thighL*3]),-Math.sin(rot[B.thighR*3]));
+        const push = mv * Math.min(1,knee*1.4);
+        for (const j of [B.coatL,B.coatR]) {
+          rot[3*j] *= 1-.86*mv;
+          off[3*j] += (j===B.coatL ? .052 : -.052)*push;
+          off[3*j+2] += .025*mv+.25*push;
+        }
+      }
+    }
     if (sitting) seatCloth(this.human, sitting, chair === 'sit_stool');
     rig.apply();
     // Cancel the complete parent orientation. Subtracting Euler angles rolls
@@ -1694,6 +1734,7 @@ export class HumanAnim {
     else if (this.playing.some((p) => GROUNDED.has(p.name))) this.offFloor();
     this.pat?.feet(this.human);
     this.acting?.count?.dress();
+    if (human.update) human.root.userData.drawing = !!this.weapon || this.isPlaying('duel_ready');
     this.solveHands(dt);
     this.fight?.hands(this.human, this.weapon, this.aimPitch);
     if (this.loading.weight && this.weapon) this.loading.hands(this.human, this.weapon, !!this.off);
@@ -1705,7 +1746,10 @@ export class HumanAnim {
     if (this.holdL) holdPoint(this.human, 'L', this.holdL);
     if (this.holdR) holdPoint(this.human, 'R', this.holdR);
     this.after?.(dt);
+    if (parts.hammer) carryHammer(human, parts.hammer,
+      onFoot && !this.holdR && !this.weapon && !this.aim && !this.speech && !this.acting && !this.pat && !this.rollHat && this.carry === 'none');
     this.pat?.hand(this.human);
+    this.shutters?.hands(this.human);
     this.rollHat?.dress(this.human);
     this.flyingHat?.update(this.human,dt);
   }

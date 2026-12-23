@@ -95,10 +95,12 @@ rooms, all the media) is `docs/plans/fable-2026-12-02-brasscap-remaster.md`.
 - §3.4 | each cloud heap stands on a base of its own height; on one shared
   base they were a ruled line across the sky
 - no entry | Main Street's ground is drawn in the ground's shading
-  (`src/base/street.ts`): one wagon's two ruts as a lean of the normal with a
-  lit and a dark wall, a puddle of flat sky with one gold glint, prints between
-  the ruts, pinches of straw by an exact small hash | ruts 12 cm deep, 1.4 m
-  apart; shade 119, 75, 81 (painted 121, 77, 88); no draw
+  (`src/base/street.ts`): the ruts of two wagons that cross, pressed channels
+  with soft sides and a pale lip toward the sun, each worn away in places; a
+  puddle with a slow edge, wet ground round it and a sky that goes from violet
+  to rose; prints between the ruts, pinches of straw by an exact small hash |
+  channels 25 cm wide, 1.4 m apart, 27% darker inside; wet ring 20 cm; shade
+  119, 75, 81 (painted 121, 77, 88); no draw
 - no entry | a painted board gives back a little of the sky whatever its paint
   (`BOARD_SKY`), so red paint in the shade is not a pure red | 0.12, 0.34, 0.42
   before the paint's four parts in a hundred; under the Brass Bell's deck green

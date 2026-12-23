@@ -294,7 +294,7 @@ export class Mob implements MobView {
   ) {
     this.random = new Rng(seed * 2654435761 + 17);
     this.brain = brain;
-    this.body = standing ?? buildBody(def, seed);
+    this.body = standing ?? buildBody(def, seed, host.physics);
     this.plate = plateOf(def, this.body.armored);
     this.maxHp = Math.max(1, Math.round(enemyBaseHp(level) * def.hpMult * (1 - this.plate)));
     this.hp = this.maxHp;
@@ -637,8 +637,7 @@ export class Mob implements MobView {
   unseat(): void {
     if (this.dead || !this.body.unseat || this.body.afoot) return;
     this.callOff();
-    const ph = this.host.physics;
-    this.body.unseat((x, y, z) => ph.groundY(x, y + 1.5, z, 6));
+    this.body.unseat();
     this.vel.set(0, 0, 0);
     this.knock(0, UNSEATED);
     this.host.vfx.dust(_a.copy(this.wpos), 2.5);

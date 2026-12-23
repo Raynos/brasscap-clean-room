@@ -6,6 +6,8 @@ import { buildCreature, Wyrm, type Creature, type CreatureAct } from '../../char
 import { HumanAnim, type Carry } from '../../chars/humanAnim';
 import { nextFall, type Impact } from '../../chars/impact';
 import { FallGround } from '../../chars/fallGround';
+import { LooseMare, type RunGround } from '../../chars/looseMare';
+import { saddleFall } from '../../chars/saddleFall';
 import { GangPose } from '../../chars/gangPose';
 import { FightPose } from '../../chars/fightPose';
 import { B, buildHumanoid, type Humanoid } from '../../chars/humanoid';
@@ -70,7 +72,7 @@ export interface Body {
   balls?(): readonly { at: THREE.Vector3; r: number }[] | null;
   /** A rider: is he on his own feet, put him there, call the horse, and up again when it has come (true once he is). */
   readonly afoot?: boolean;
-  unseat?(ground: (x: number, y: number, z: number) => number): void;
+  unseat?(): void;
   whistle?(): void;
   remount?(out: THREE.Vector3): number | null;
   /** Which way along the train it is working from, by the frame's z. */
@@ -510,10 +512,11 @@ export class RiderBody implements Body {
   readonly armored: boolean;
   readonly horse: Steed;
   readonly man: HumanBody;
-  /** Roped off: the man is on the ground, the horse is its own. */
+  private loose?: LooseMare;
+  /** Out of the saddle, by rope or shot. */
   private thrown = false;
 
-  constructor(def: EnemyDef, seed: number) {
+  constructor(def: EnemyDef, seed: number, private ground?: RunGround) {
     const coats = ['horse_bay', 'horse_black', 'horse_grey', 'horse_palomino'];
     this.horse = new Steed(STEEDS[coats[seed % coats.length]!]!, seed);
     this.man = new HumanBody({ ...def, scale: 1 }, seed);
@@ -532,13 +535,9 @@ export class RiderBody implements Body {
   }
 
   private readonly scale: number;
-  /** On his own feet: the horse is off on its own, `at` in the world, and comes when it is called. */
+  /** On his own feet: the horse is off on its own (`loose`), and comes when it is called. */
   afoot = false;
-  private readonly at = new THREE.Vector3();
-  private readonly to = new THREE.Vector3();
-  private yaw = 0;
   private called = false;
-  private ground: ((x: number, y: number, z: number) => number) | null = null;
 
   private saddle(): void {
     this.horse.seat!.add(this.man.root);
@@ -550,15 +549,11 @@ export class RiderBody implements Body {
     this.man.anim.seated = 1;
   }
 
-  unseat(ground: (x: number, y: number, z: number) => number): void {
+  unseat(): void {
     if (this.thrown || this.afoot || this.horse.dead) return;
     this.root.updateMatrixWorld(true);
-    this.horse.root.getWorldPosition(this.at);
-    _h.set(0, 0, 1).transformDirection(this.horse.root.matrixWorld);
-    this.yaw = Math.atan2(_h.x, _h.z);
     // (it bolts the way it was going)
-    this.to.copy(this.at).addScaledVector(_h.setY(0).normalize(), BOLTS);
-    this.ground = ground;
+    this.loose = new LooseMare(this.horse, this.ground, BOLTS);
     this.called = false;
     this.afoot = true;
     this.horse.act('rear', 0.15, 0.9);
@@ -580,48 +575,20 @@ export class RiderBody implements Body {
 
   /** Beside him: he is up. Where the horse stands goes in `out`, and which way it faces comes back. */
   remount(out: THREE.Vector3): number | null {
-    if (!this.afoot || this.thrown || !this.called) return null;
+    if (!this.afoot || this.thrown || !this.called || !this.loose) return null;
+    const { at, yaw } = this.loose;
     this.root.getWorldPosition(_h);
-    if (Math.hypot(this.at.x - _h.x, this.at.z - _h.z) > MOUNTS || Math.abs(this.at.y - _h.y) > 1.2) return null;
-    out.copy(this.at);
-    this.afoot = false;
+    if (Math.hypot(at.x - _h.x, at.z - _h.z) > MOUNTS || Math.abs(at.y - _h.y) > 1.2) return null;
+    out.copy(at);
+    this.afoot = this.called = false;
+    this.loose = undefined;
+    this.horse.load(1);
     this.horse.root.position.set(0, 0, 0);
-    this.horse.root.rotation.y = 0;
+    this.horse.root.rotation.set(0, 0, 0);
     this.saddle();
     this.height = 2.5 * this.scale;
     this.radius = 0.75 * this.scale;
-    return this.yaw;
-  }
-
-  /** The horse by itself: away, and then to him when he whistles. */
-  private loose(dt: number): void {
-    const h = this.horse;
-    const { at, to } = this;
-    if (this.called) this.root.getWorldPosition(to);
-    const dx = to.x - at.x;
-    const dz = to.z - at.z;
-    const d = Math.hypot(dx, dz);
-    const near = this.called ? MOUNTS * 0.7 : 1;
-    let v = 0;
-    if (d > near) {
-      const turn = Math.atan2(Math.sin(Math.atan2(dx, dz) - this.yaw), Math.cos(Math.atan2(dx, dz) - this.yaw));
-      this.yaw += THREE.MathUtils.clamp(turn, -3.2 * dt, 3.2 * dt);
-      v = Math.min(this.called ? 9 : 8, 1.5 + (d - near) * 2.2) * Math.max(0.3, Math.cos(turn));
-      const x = at.x + Math.sin(this.yaw) * v * dt;
-      const z = at.z + Math.cos(this.yaw) * v * dt;
-      const g = this.ground?.(x, at.y, z) ?? at.y;
-      // (it will not go off a ledge or up a wall)
-      if (g > at.y - 1.2 && g < at.y + 0.9) at.set(x, at.y + (g - at.y) * Math.min(1, dt * 12), z);
-      else {
-        v = 0;
-        if (!this.called) to.copy(at);
-      }
-    }
-    h.speed = v;
-    h.turn = 0;
-    this.root.updateWorldMatrix(true, false);
-    h.root.position.copy(this.root.worldToLocal(_h.copy(at)));
-    h.root.rotation.y = this.yaw - this.root.rotation.y;
+    return yaw;
   }
 
   setMove(speed: number, turn: number, moveAngle = 0): void {
@@ -698,22 +665,27 @@ export class RiderBody implements Body {
     this.man.die(0);
   }
 
-  die(from: number): void {
+  die(from: number, weak = false, head = false): void {
     if (this.thrown) return;
-    this.man.die(from);
-    if (!this.afoot) this.horse.die();
+    // (already on his own feet: he falls like any man, and his horse goes on by itself)
+    if (this.afoot) return this.man.die(from, weak, head);
+    this.thrown = true;
+    saddleFall(this.man.human, this.man.anim, this.root, this.horse.seat!, from, this.horse.speed);
+    this.man.mounted = false;
+    this.man.die(from, weak, head);
+    this.loose = new LooseMare(this.horse, this.ground);
   }
 
   update(dt: number): void {
     const horse = this.horse;
     const a = this.man.anim;
+    if (this.called) this.loose?.come(this.root.getWorldPosition(_h));
+    this.loose?.update(dt);
+    horse.update(dt);
     if (this.afoot) {
-      this.loose(dt);
-      horse.update(dt);
       this.man.update(dt);
       return;
     }
-    horse.update(dt);
     const riding = !this.thrown && !horse.dead;
     if (riding && !a.isPlaying('ride')) a.play('ride', { exclusive: false });
     // he rides as the drifter does: posting, leaning with her, a hand on the reins when it is not on the gun
@@ -740,8 +712,8 @@ export class RiderBody implements Body {
   }
 }
 
-export function buildBody(def: EnemyDef, seed: number): Body {
-  if (def.brain === 'rider') return new RiderBody(def, seed);
+export function buildBody(def: EnemyDef, seed: number, ground?: RunGround): Body {
+  if (def.brain === 'rider') return new RiderBody(def, seed, ground);
   if (def.rig === 'humanoid') return new HumanBody(def, seed);
   if (def.id === 'boss_silver_queen') return new QueenFoe();
   return new CreatureBody(def, seed);
