@@ -1,5 +1,6 @@
 // Serves the built game, and the worktree's .shots (the bot's map), on the
-// judge's port. Counts what each page load asks for: GET /__count, POST resets.
+// judge's port. Counts what each page load asks for: GET /__count gives [path,
+// bytes, when it was asked for (ms)], POST resets. GET /__dist: the folder served.
 // `?probe` on the page puts lib/meter.js and lib/probe.js in front of the game,
 // for a browser this folder cannot drive (Safari in the iPhone simulator); what
 // they post to /__log is kept in .shots/checks/probe.jsonl.
@@ -35,6 +36,7 @@ createServer((q, r) => {
     r.end(JSON.stringify(count));
     return;
   }
+  if (u === '/__dist') { r.end(DIST); return; }
   if (u === '/__log') {
     let s = '';
     q.on('data', (d) => (s += d));
@@ -43,14 +45,14 @@ createServer((q, r) => {
   }
   const f = normalize(u.startsWith('/.shots/') ? join(ROOT, u) : join(DIST, u.endsWith('/') ? u + 'index.html' : u));
   if (!f.startsWith(ROOT) || !existsSync(f) || statSync(f).isDirectory()) {
-    count.push([u, 404]);
+    count.push([u, 404, Date.now()]);
     r.writeHead(404);
     r.end('no');
     return;
   }
   const st = statSync(f), zip = SQUEEZE.test(f) && /gzip/.test(q.headers['accept-encoding'] ?? '') ? squeezed(f, st.mtimeMs) : null;
   const n = zip?.length ?? st.size;
-  count.push([u, n]);
+  count.push([u, n, Date.now()]);
   if (f.endsWith('index.html') && url.searchParams.has('probe')) {
     const js = ['meter.js', 'probe.js'].map((x) => `<script>${readFileSync(join(HERE, x), 'utf8')}</script>`).join('');
     r.writeHead(200, { 'content-type': 'text/html', 'cache-control': 'no-store' });

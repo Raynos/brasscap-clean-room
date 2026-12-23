@@ -38,6 +38,10 @@ try {
     // Agreed with Review: the CPU slowed from before the page opens, both clocks (from opening, from the
     // choice), to the first game frame, three samples and the middle one, the machine's load beside each.
     const NET = opt('net', '0'), TIMES = Number(opt('times', 3)), WAIT = Number(opt('wait', 0.5));
+    // the folder the server serves (JUDGE_DIST is the server's to know), and the requests up to a moment, in the order they came
+    const told = await fetch(BASE + '__dist');
+    if (!told.ok) throw new Error('the server on ' + BASE + ' is an older lib/serve.mjs: start it again');
+    const DIST = await told.text(), by = (fs, t) => fs.filter((f) => f[2] <= t);
     let took = null; // (each worker's own time, from one start at full speed)
     const lines = args.includes('--all') ? [[1, 0], [SLOW, 0], [SLOW, 50], [SLOW, 10], [SLOW, 1.6]] : [[SLOW, Number(NET)]];
     const out = [];
@@ -64,20 +68,24 @@ try {
           let titleFiles = [];
           // the way a player comes in: the title, New game, a drifter, the train
           await P.front({ hold: false, sit: WAIT, at: async (n) => { when[n] = Date.now() - t0; if (n === 'title') titleFiles = await (await fetch(BASE + '__count')).json(); } });
-          const files = await (await fetch(BASE + '__count')).json();
+          // (what was asked for by the first game frame; the game goes on asking after it, and that is counted apart)
+          const asked = await (await fetch(BASE + '__count')).json();
+          const files = by(asked, t0 + when.game), later = asked.slice(files.length);
+          titleFiles = by(titleFiles, t0 + when.title);
           const mb = (fs) => +(fs.reduce((a, f) => a + (f[1] > 404 ? f[1] : 0), 0) / 1e6).toFixed(2);
           // the stages of the start, if the page marks them: milliseconds from its opening
           const workers = await P.eval('__workers');
           const stages = await P.eval("performance.getEntriesByType('mark').slice(0, 60).map((m) => [m.name, Math.round(m.startTime)])");
-          runs.push({ titleMs: when.title, titleMb: mb(titleFiles), chosenMs: when.who, playableMs: when.game, waitMs: when.game - when.who, loadBefore: before, loadAfter: load(), files: files.length, mb: mb(files), workers, stages, lines: P.lines.slice(0, 6) });
+          runs.push({ titleMs: when.title, titleMb: mb(titleFiles), chosenMs: when.who, playableMs: when.game, waitMs: when.game - when.who, loadBefore: before, loadAfter: load(), files: files.length, mb: mb(files), laterFiles: later.length, laterMb: mb(later), workers, stages, lines: P.lines.slice(0, 6) });
           console.log(name, JSON.stringify(runs.at(-1)));
           if (!out.length && !i) out.push({ name });
           if (out.length === 1 && !i && !out[0].top) {
             // as a host would send it: each file squeezed as Cloudflare or GitHub Pages do
-            let gz = 0, br = 0;
+            let gz = 0, br = 0, lost = 0;
             const top = [];
-            for (const [u, n] of files) { const f = join(ROOT, 'dist', u === '/' ? 'index.html' : u); if (n === 404 || !existsSync(f)) continue; const d = readFileSync(f); const zip = /\.(js|css|html|json|bin|svg)$/.test(f); const z = zip ? gzipSync(d, { level: 6 }).length : n; gz += z; br += zip ? brotliCompressSync(d, { params: { [constants.BROTLI_PARAM_QUALITY]: 5 } }).length : n; top.push([u, +(n / 1e6).toFixed(2), +(z / 1e6).toFixed(2)]); }
-            out[0].gzipMb = +(gz / 1e6).toFixed(1); out[0].brotliMb = +(br / 1e6).toFixed(1); out[0].top = top.sort((a, b) => b[2] - a[2]).slice(0, 12);
+            for (const [u, n] of files) { if (n === 404) continue; const f = u.startsWith('/.shots/') ? join(ROOT, u) : join(DIST, u === '/' ? 'index.html' : u); if (!existsSync(f)) { lost++; continue; } const d = readFileSync(f); const zip = /\.(js|css|html|json|bin|svg)$/.test(f); const z = zip ? gzipSync(d, { level: 6 }).length : n; gz += z; br += zip ? brotliCompressSync(d, { params: { [constants.BROTLI_PARAM_QUALITY]: 5 } }).length : n; top.push([u, +(n / 1e6).toFixed(2), +(z / 1e6).toFixed(2)]); }
+            if (lost) throw new Error(`${lost} of ${files.length} files the page asked for are not in ${DIST}: the MB would be too low`);
+            out[0].dist = DIST; out[0].gzipMb = +(gz / 1e6).toFixed(1); out[0].brotliMb = +(br / 1e6).toFixed(1); out[0].top = top.sort((a, b) => b[2] - a[2]).slice(0, 12);
           }
         } finally { timed = null; await own.close(); }
       }

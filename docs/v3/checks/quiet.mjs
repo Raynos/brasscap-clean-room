@@ -43,7 +43,7 @@ for (const [i, [name, times, a]] of CASES.entries()) {
 }
 const lit = JSON.parse(run('first-lit.mjs').trim().split('\n').at(-1));
 L.push('', 'Wait: from the choice of drifter to a playable game, middle of the runs. Opened: the',
-  'same moment, counted from opening the page. Spread: slowest less fastest, ms.', `${mb} MB on the line (gzip) by the time it is playable.`,
+  'same moment, counted from opening the page. Spread: slowest less fastest, ms.', `${mb} MB (gzip) asked for by the first game frame.`,
   `4x, no limit, one run: playable at ${lit.playableMs} ms, black from ${lit.blackFrom}, first dim picture ${lit.dimFrom}, lit ${lit.litFrom} (load ${lit.load.join(' to ')}).`,
   'Simulated. Not proved: heat, real memory pressure, a real iPhone.');
 writeFileSync(join(OUT, `quiet-${TAG}.md`), L.join('\n') + '\n');
