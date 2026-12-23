@@ -13,7 +13,7 @@ import { input } from '../input';
 import { lookFor } from '../chars/looks';
 import { atmo } from '../render/atmosphere';
 import { lights, type PointLight } from '../render/lit';
-import { ahead, ducked, FLOOR, lost, type OpeningMode, RUN, startS, WARN } from './opening-logic';
+import { ahead, ducked, FLOOR, lost, type OpeningMode, RUN, startS, TELL, WARN } from './opening-logic';
 import type { Story } from './story';
 
 const _v = new THREE.Vector3();
@@ -50,9 +50,13 @@ export class Opening {
   private stopped = 0;
   private tellAt = 0;
   private called = false;
+  /** The storm blowing itself out, 0 to 1 from when he is free on the bank. A save loaded there finds it over. */
+  private lull = 1;
   private wasZ = 0;
   private gain = 0;
   caught = 0;
+  /** How often at each gap (car and end) or side. */
+  private falls = new Map<string, number>();
   /** A lantern on the near end of every car: the next roof, and the gap before it. */
   private lanterns: { car: number; post: THREE.Group; light: PointLight }[] = [];
   private clear = atmo.uFogDensity.value;
@@ -74,7 +78,7 @@ export class Opening {
 
   /** How hard it is blowing where the drifter is, 0 to 1 (the sound asks). */
   get blowing(): number {
-    return this.rain?.visible ? 1 : 0;
+    return this.rain?.visible ? (this.on ? 1 : 1 - this.lull) : 0;
   }
 
   start(mode: OpeningMode): void {
@@ -90,7 +94,6 @@ export class Opening {
       this.wet = true;
       this.st.later(3.4, () => {
         this.st.commit('hand');
-        this.bank();
       });
       return;
     }
@@ -217,19 +220,7 @@ export class Opening {
     g.state.save.hp = Math.max(g.state.save.hp, Math.ceil(g.state.maxHp * FLOOR));
     if (this.st.director.scene) return;
 
-    // ---- a fall is caught
-    const on = tr.riding;
-    if (on) {
-      this.offFor = 0;
-      if (pl.grounded) {
-        tr.toLocal(on, pl.pos, this.safe);
-        this.safeOn = on;
-      }
-    } else this.offFor += dt;
-    if (this.safeOn) {
-      tr.toLocal(this.safeOn, pl.pos, _v);
-      if (lost({ riding: !!on, offFor: this.offFor, under: this.safe.y - _v.y, away: Math.hypot(_v.x, _v.z), grounded: pl.grounded && pl.mode !== 'leap' })) this.haul();
-    }
+    this.fall(dt);
 
     // ---- the freight on a flatcar has no way round: say so once
     // (pl.speed is what the stick asks for; this is what the boots get, along the car)
@@ -240,7 +231,7 @@ export class Opening {
     this.stopped = freight(on2) && input.moveY > 0.4 && this.gain < 0.8 ? this.stopped + dt : 0;
     if (this.stopped > 0.5 && this.t > this.tellAt) {
       this.tellAt = this.t + 8;
-      this.st.page.hint('Over the top', this.st.keyName('jump'), 3);
+      this.st.page.hint('Over the top', this.st.keyName('jump'), 3, 'jump');
     }
 
     // ---- the tunnel
@@ -252,7 +243,7 @@ export class Opening {
       if (!this.warned && away < RUN * WARN) {
         this.warned = true;
         this.st.bark('1.02');
-        this.st.page.hint('GET DOWN', this.st.keyName('dodge'), WARN);
+        this.st.page.hint('GET DOWN', this.st.keyName('dodge'), WARN, 'dodge');
       }
       if (this.warned && away > tr.path.length / 2) {
         this.through = true;
@@ -271,17 +262,56 @@ export class Opening {
     if (v && tr.vehicles.indexOf(v) <= 1 && pl.grounded) this.hand();
   }
 
+  /** A fall is caught. */
+  private fall(dt: number): void {
+    const pl = this.g.player;
+    const tr = this.g.train;
+    const on = tr.riding;
+    if (on) {
+      this.offFor = 0;
+      if (pl.grounded) {
+        tr.toLocal(on, pl.pos, this.safe);
+        this.safeOn = on;
+      }
+    } else this.offFor += dt;
+    if (this.safeOn) {
+      tr.toLocal(this.safeOn, pl.pos, _v);
+      if (lost({ riding: !!on, offFor: this.offFor, under: this.safe.y - _v.y, away: Math.hypot(_v.x, _v.z), over: this.over(), grounded: pl.grounded && pl.mode !== 'leap' })) this.haul();
+    }
+  }
+
+  /** How far the body is over the lowest deck it could still come down on: this car's or a neighbour's. Null: only the ground. */
+  private over(): number | null {
+    const tr = this.g.train;
+    const i = tr.vehicles.indexOf(this.safeOn!);
+    let y: number | null = null;
+    for (const v of [tr.vehicles[i - 1], this.safeOn, tr.vehicles[i + 1]]) {
+      if (!v) continue;
+      tr.toLocal(v, this.g.player.pos, _w);
+      for (const d of v.model.decks) if (_w.x > d.minX - 0.5 && _w.x < d.maxX + 0.5 && _w.z > d.minZ - 2 && _w.z < d.maxZ + 2) y = Math.max(y ?? -Infinity, _w.y - d.y);
+    }
+    return y;
+  }
+
   /** Somebody has you by the coat. */
   private haul(): void {
     const g = this.g;
     this.caught++;
+    const v = this.safeOn!;
+    const l = g.train.toLocal(v, g.player.pos, _v);
+    const side = Math.abs(this.safe.z) < v.model.decks[0]!.maxZ - 1.2 && Math.abs(l.x) > 1.2;
+    const gap = `${g.train.vehicles.indexOf(v)}${side ? 'side' : l.z > 0 ? 'ahead' : 'back'}`;
+    const times = (this.falls.get(gap) ?? 0) + 1;
+    this.falls.set(gap, times);
     this.st.page.black(1, 0);
     this.st.page.black(0, 0.5);
     this.put(this.safeOn!, this.inside(this.safeOn!, this.safe));
     g.player.anim.play('stagger');
     g.cam.shake(0.5);
     g.sound.cue('land', g.player.pos);
-    this.st.page.hint('Not yet', 'You have hold of the edge', 1.4);
+    if (times < TELL) this.st.page.hint('Not yet', 'You have hold of the edge', 1.4);
+    else if (side) this.st.page.hint('Keep to the middle', 'The roof drops away at the sides', 4);
+    else this.st.page.hint('Run at the gap', 'Straight off the end, and do not stop', 4);
   }
 
   /** A spot well inside the deck a body went off. */
@@ -293,15 +323,21 @@ export class Opening {
 
   /** The hand on the whistle cord. The train is over the river when Bess swings. */
   private hand(): void {
+    if (!this.st.play('hand')) return;
     for (const m of this.fighters) m.gone = true;
     this.fighters.length = 0;
     this.wet = true;
-    if (!this.st.play('hand')) this.st.commit('hand');
   }
 
   /** The bank, by Sato: out of the river, and the quest goes on from there. */
   bank(): void {
     const g = this.g;
+    if (!this.st.fadeTo('river', 3, () => {
+      this.st.page.black(0, 1.2);
+      this.on = false;
+      g.train.scripted = false;
+      this.lull = 0;
+    })) return;
     this.on = true;
     this.wet = true;
     this.st.page.black(1, 0);
@@ -317,12 +353,6 @@ export class Opening {
     g.state.revive(1);
     pl.iframes = 2;
     this.st.page.title('Brasscap Mesa', 'End of the Line', 2.6);
-    this.st.later(3, () => {
-      this.st.page.black(0, 1.2);
-      this.on = false;
-      g.train.scripted = false;
-      this.st.play('river');
-    });
   }
 
   // ---------------------------------------------------------------- weather
@@ -336,6 +366,7 @@ export class Opening {
       g.gfx.fx.desat = 0;
       atmo.uFogDensity.value = this.clear;
       atmo.uDust.value = 0;
+      atmo.uDustCool.value = 0;
       return;
     }
     // grit on the wind, streaming past the lens: long and level, a few of them glowing
@@ -359,22 +390,27 @@ export class Opening {
     g.gfx.scene.add(this.rain);
   }
 
-  /** On the bank it is still blowing; the lift comes up out of the top of it. */
+  /** On the bank it is still blowing, and dies down in half a minute: the violet shade and the lift come out of the dust. */
   private under(dt: number): void {
-    if (!this.rain) this.storm(true);
     if (!this.called) {
       // paid for, and waiting: nobody stands a quarter of a minute in the rain for a cage
       this.called = true;
       this.g.rides.lift('long_drop')?.park(0);
     }
     this.t += dt;
+    if (!this.st.director.scene) this.lull = Math.min(1, this.lull + dt / 30);
+    if (this.lull === 1) return void (this.rain && this.storm(false));
+    if (!this.rain) this.storm(true);
+    const over = THREE.MathUtils.smoothstep(this.lull, 0, 1);
+    const cam = this.g.gfx.camera.position;
     const up = THREE.MathUtils.smoothstep(this.g.player.pos.y, 60, 190);
     this.weather(dt);
     const fx = this.g.gfx.fx;
     fx.exposure = THREE.MathUtils.lerp(Math.max(BANK, fx.exposure), 1, up);
-    atmo.uFogDensity.value = THREE.MathUtils.lerp(HAZE, this.clear, up);
-    atmo.uDust.value = DUST * (1 - up);
-    this.rain!.visible = up < 0.6;
+    atmo.uFogDensity.value = THREE.MathUtils.lerp(HAZE, this.clear, Math.max(up, over));
+    atmo.uDust.value = DUST * (1 - up) * (1 - over);
+    atmo.uDustCool.value = over;
+    this.rain!.visible = up < 0.6 && over < 0.7 && this.g.gfx.skyAt(cam.x, cam.y, cam.z) > 0.1;
   }
 
   private weather(dt: number): void {

@@ -228,6 +228,13 @@ export class Mob implements MobView {
   // attack in progress
   private cur: Attack | null = null;
   private atkT = 0;
+  /** The attack it is in, and how far into it (the sound asks). */
+  get blow(): Attack | null {
+    return this.cur;
+  }
+  get blowT(): number {
+    return this.atkT;
+  }
   private fired = false;
   private shots = 0;
   private shotT = 0;
@@ -920,7 +927,6 @@ export class Mob implements MobView {
     this.carried = 0;
     // eyes on the drifter once he is seen, whichever way the feet are going
     if (this.body.look) this.body.look(this.aggro && this.los ? wrap(Math.atan2(this.player.x - this.pos.x, this.player.z - this.pos.z) - this.yaw) : 0);
-    this.body.update(dt);
     if (this.burrowed && hs > 0.5) {
       this.dustT -= dt;
       if (this.dustT <= 0) {
@@ -928,7 +934,9 @@ export class Mob implements MobView {
         host.vfx.dust(_a.copy(this.wpos).setY(this.wpos.y + 0.1), 1.6 * Math.min(3, this.def.scale));
       }
     }
+    // Plant feet and anchor the eruption ridge against this frame's root.
     this.sync();
+    this.body.update(dt);
   }
 
   /** Seconds until the attack under way does its harm (Infinity if none, negative once it has). */

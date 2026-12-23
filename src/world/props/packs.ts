@@ -3,6 +3,7 @@
 // download to place one; its shape is in public/packs/<pack>.pack, fetched before the world is built.
 import * as THREE from 'three';
 import lamps from './packs/lamps.json';
+import lift from './packs/lift.json';
 import plants from './packs/plants.json';
 import street from './packs/street.json';
 import wagons from './packs/wagons.json';
@@ -33,7 +34,7 @@ interface Pack {
   pieces: Record<string, PieceDef>;
 }
 
-const PACKS = [street, wagons, lamps, plants] as unknown as Pack[];
+const PACKS = [street, wagons, lamps, plants, lift] as unknown as Pack[];
 
 /** Every piece by name, and the pack it is in. */
 export const PIECES = new Map<string, PieceDef & { pack: string }>();
@@ -104,11 +105,14 @@ export function shapeOf(name: string, lod: number): THREE.BufferGeometry | null 
   const pos = new Float32Array(l.n * 3);
   const col = new Float32Array(l.n * 4);
   for (let i = 0; i < l.n; i++) {
+    // (252 and up is no gloss: it glows, 2 to the rest)
+    const g = l.u8[i * 16 + 13]!;
+    const k = g >= 252 ? 2 ** (g - 252) : 1;
     for (let e = 0; e < 3; e++) {
       pos[i * 3 + e] = def.lo[e]! + (l.u16[i * 8 + e]! / 65535) * (def.hi[e]! - def.lo[e]!);
-      col[i * 4 + e] = (l.u8[i * 16 + 10 + e]! / 255) ** 2;
+      col[i * 4 + e] = (l.u8[i * 16 + 10 + e]! / 255) ** 2 * k;
     }
-    col[i * 4 + 3] = Math.min(1, l.u8[i * 16 + 13]! / 250);
+    col[i * 4 + 3] = g >= 252 ? 0 : Math.min(1, g / 250);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));

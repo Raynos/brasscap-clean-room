@@ -10,6 +10,7 @@
 
 import { bus } from '../core/events';
 import { input, type Device } from '../input';
+import { hintDevice } from '../ui/hint-device';
 import { getEnemy } from './data/enemies';
 import type { Game, System } from './game';
 
@@ -127,7 +128,7 @@ export class Coach implements System {
 
   private show(l: Lesson | null): void {
     this.now = l;
-    this.shownFor = input.device;
+    this.shownFor = hintDevice(input.device, this.g.hud.root);
     if (!this.el) return;
     if (l) this.el.textContent = lessonText(l, this.shownFor);
     this.el.classList.toggle('on', !!l);
@@ -148,7 +149,7 @@ export class Coach implements System {
     const busy = !!g.cam.cine || g.rpg.panels.isOpen || g.state.dead || g.paused;
     if (this.now) {
       // the hand moved to another device: say it in that device's words
-      if (input.device !== this.shownFor) this.show(this.now);
+      if (hintDevice(input.device, g.hud.root) !== this.shownFor) this.show(this.now);
       this.left -= dt;
       const msg = g.hud.messages;
       if (!msg.hintUp) {

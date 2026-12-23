@@ -54,7 +54,7 @@
 .title-screen nav { bottom: calc(env(safe-area-inset-bottom, 0px) + 7%); display: flex; flex-direction: column; gap: 12px; width: min(66vw, 300px); margin: 0 auto; }
 .title-screen nav button { text-transform: uppercase; letter-spacing: 0.22em; text-indent: 0.22em; }
 .title-screen nav button:first-of-type { border-color: var(--gold); }
-.title-screen nav button.danger { text-transform: none; letter-spacing: 0.02em; text-indent: 0; border-color: #e0614a; background: rgba(110, 24, 18, 0.72); }
+.title-screen nav button.ts-confirm { text-transform: none; letter-spacing: 0.02em; text-indent: 0; border-color: #e0614a; background: rgba(110, 24, 18, 0.72); }
 .title-screen .msg { min-height: 1.3em; text-shadow: 0 1px 5px #000; }
 
 .title-screen h2 { top: calc(env(safe-area-inset-top, 0px) + 9%); margin: 0; font-weight: 400; font-size: 30px; letter-spacing: 0.04em; text-shadow: 0 1px 8px #000; }

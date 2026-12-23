@@ -2,7 +2,8 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { blocks, unpack, type FolkInfo } from './file';
+import { Vector3 } from 'three';
+import { blocks, floats, unpack, view, type FolkInfo, type PieceInfo } from './file';
 
 const dir = 'public/people';
 const bin = (f: string) => {
@@ -14,6 +15,32 @@ const info = async (id: string): Promise<FolkInfo & { bytes: number }> => {
   return { ...a.info, pieces: { ...a.info.pieces, ...b.info.pieces }, bytes: a.data.byteLength };
 };
 const tris = (i: FolkInfo, level: string) => Object.entries(i.pieces).filter(([k]) => k.startsWith(level)).reduce((n, [, p]) => n + p.tris, 0);
+
+/** what thinning may leave behind: triangles of no size, slivers (under 0.6 mm high and 25 times as long), triangles that look
+ *  away from their own normals, and normals that are not of length one */
+function flaws(data: ArrayBuffer, p: PieceInfo): { nothing: number; thin: number; away: number; unlike: number } {
+  const [P, N, I] = [floats(data, p.attributes.position!), floats(data, p.attributes.normal!), view(data, p.index)];
+  const [sp, sn] = [p.attributes.position!.size, p.attributes.normal!.size];
+  const out = { nothing: 0, thin: 0, away: 0, unlike: 0 };
+  for (let i = 0; i < N.length; i += sn) if (Math.abs(Math.hypot(N[i]!, N[i + 1]!, N[i + 2]!) - 1) > 0.05) out.unlike++;
+  const [a, b, c, n, u, v] = Array.from({ length: 6 }, () => new Vector3()) as [Vector3, Vector3, Vector3, Vector3, Vector3, Vector3];
+  for (let t = 0; t < I.length; t += 3) {
+    a.fromArray(P, I[t]! * sp);
+    b.fromArray(P, I[t + 1]! * sp);
+    c.fromArray(P, I[t + 2]! * sp);
+    n.crossVectors(u.subVectors(b, a), v.subVectors(c, a));
+    const size = n.length();
+    const long = Math.max(u.length(), v.length(), b.distanceTo(c));
+    if (size < 1e-9) {
+      out.nothing++;
+      continue;
+    }
+    if (size / long < 0.0006 && long * long > 25 * size) out.thin++;
+    n.divideScalar(size);
+    if ([0, 1, 2].some((k) => n.dot(u.fromArray(N, I[t + k]! * sn)) < -0.2)) out.away++;
+  }
+  return out;
+}
 
 describe('the people that ship', () => {
   const ids = existsSync(dir) ? readdirSync(dir).filter((f) => /^[^.]+\.bin$/.test(f)).map((f) => f.slice(0, -4)) : [];
@@ -39,6 +66,26 @@ describe('the people that ship', () => {
     const all = readdirSync(dir).filter((f) => f.startsWith(`${id}.`) || (f.startsWith(`${id}-`) && f.endsWith('.ktx2') && !f.includes('close')));
     expect(all.reduce((n, f) => n + readFileSync(`${dir}/${f}`).length, 0)).toBeLessThan(1.2 * 1048576);
     expect((await info(id)).bytes).toBeLessThan(1.2 * 1048576);
+  });
+
+  // (heads F and M stand only on the review page, for the choice between the three; they were packed before this was asked)
+  it.each(ids.filter((id) => id.endsWith('-h')))('%s has no slivers, and normals that look out of the cloth', async (id) => {
+    for (const file of [`${id}.bin`, `${id}.near.bin`]) {
+      const { info: i, data } = await unpack(bin(file));
+      for (const [name, p] of Object.entries(i.pieces)) {
+        const c = flaws(data, p);
+        const at = `${file} ${name} ${JSON.stringify(c)}`;
+        // a normal of no length is no number to the card, and one such point is a white or black spot
+        expect(c.unlike, at).toBe(0);
+        // (the lids and lips of a face at rest are shut on themselves; hair and lashes are made of slivers, round as the head is)
+        if (name.endsWith('.wear') || name.startsWith('far')) {
+          expect(c.nothing, at).toBe(0);
+          // (what is left are laces, stitches and wires, thin on purpose)
+          expect(c.thin, at).toBeLessThanOrEqual(p.tris * 0.003);
+          expect(c.away, at).toBeLessThanOrEqual(p.tris * (name.startsWith('far') ? 0.03 : 0.003));
+        }
+      }
+    }
   });
 
   it('have pictures a phone can take as they are', () => {

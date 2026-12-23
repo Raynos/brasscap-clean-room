@@ -1,11 +1,18 @@
 import * as T from 'three';
 import { it, expect } from 'vitest';
 import { buildCreature, Wyrm } from './creatures';
+import { Vulture } from './creaturesVulture';
+import { Cougar } from './creaturesCougar';
 import { Coyote } from './creaturesCoyote';
 const kinds: [string, string, number, number, number][] = [
   ['coyote', 'ghost_coyote', 0.67, 0.62 * 0.42, 6000],
   ['canyon_wyrm', 'river_wyrm', 3.4 * 0.82, 0.34 * 1.25, 9000],
   ['deep_crawler', 'queensguard_crawler', 1.05 * 0.75, 1.05 * 0.55, 6000],
+  ['cave_bat', 'ghost_bat', 0.4, 0.4, 6000],
+  ['vulture', 'bone_picker', 0.7, 0.6, 6000],
+  ['rattler', 'diamondback_king', 0.45, 0.4, 6000],
+  ['scorpion', 'emperor_scorpion', 0.9 * 0.75, 0.9 * 0.55, 6000],
+  ['cougar', 'painted_cougar', 0.77, 0.95 * 0.42, 6000],
 ];
 for (const [id, rare, height, radius, cap] of kinds)
   it(id + ' keeps its hurt volume, three levels and a distinct rare outline', () => {
@@ -45,33 +52,34 @@ for (const [id, rare, height, radius, cap] of kinds)
     expect(totals[0]).not.toBe(totals[1]);
   });
 
-it('the coyote grips through a turn at a walk, trot and run', () => {
-  const c = new Coyote(false, 1);
-  const p = new T.Vector3(),
-    land = Array.from({ length: 4 }, () => new T.Vector3());
-  c.turn = 0.55;
-  for (const hz of [30, 60])
-    for (const speed of [1.8, 4.6, 8]) {
-      c.speed = speed;
-      let previous = 0,
-        seen = 0;
-      for (let i = 0; i < hz * 3; i++) {
-        c.root.rotation.y += c.turn / hz;
-        c.root.translateZ(speed / hz);
-        c.update(1 / hz);
-        c.root.updateMatrixWorld(true);
-        for (let j = 0; j < 4; j++)
-          if (c.contacts & (1 << j)) {
-            c.rig.bones[11 + 4 * j].getWorldPosition(p);
-            if (previous & (1 << j)) expect(p.distanceTo(land[j])).toBeLessThan(0.02);
-            else land[j].copy(p);
-          }
-        previous = c.contacts;
-        seen |= previous;
+for (const Animal of [Coyote, Cougar])
+  it(Animal.name + ' grips through a turn at a walk, trot and run', () => {
+    const c = new Animal(false, 1);
+    const p = new T.Vector3(),
+      land = Array.from({ length: 4 }, () => new T.Vector3());
+    c.turn = 0.55;
+    for (const hz of [30, 60])
+      for (const speed of [1.8, 4.6, 8]) {
+        c.speed = speed;
+        let previous = 0,
+          seen = 0;
+        for (let i = 0; i < hz * 3; i++) {
+          c.root.rotation.y += c.turn / hz;
+          c.root.translateZ(speed / hz);
+          c.update(1 / hz);
+          c.root.updateMatrixWorld(true);
+          for (let j = 0; j < 4; j++)
+            if (c.contacts & (1 << j)) {
+              c.rig.bones[11 + 4 * j].getWorldPosition(p);
+              if (previous & (1 << j)) expect(p.distanceTo(land[j])).toBeLessThan(0.02);
+              else land[j].copy(p);
+            }
+          previous = c.contacts;
+          seen |= previous;
+        }
+        expect(seen).toBe(15);
       }
-      expect(seen).toBe(15);
-    }
-});
+  });
 
 it('folds the chest before the leap and opens the jaw on release', () => {
   const c = new Coyote(false, 1);
@@ -109,51 +117,248 @@ it('raises the warning at the booked spot, keeps the cap buried and opens all fo
   for (const b of c.rig.bones.slice(12, 16)) expect(b.quaternion.angleTo(new T.Quaternion())).toBeGreaterThan(0.68);
 });
 
-it('anchors all eight feet through scuttles and sidesteps', () => {
-  const c = buildCreature('queensguard_crawler') as import('./creaturesCrawler').DeepCrawler;
-  const scale = 1.3 * 1.12;
-  c.root.scale.setScalar(scale);
-  const land = Array.from({ length: 8 }, () => new T.Vector3()),
-    p = new T.Vector3();
-  c.turn = 0.7;
-  let worst = 0;
-  for (const hz of [30, 60])
-    for (const side of [false, true])
-      for (const speed of [1.4, 3.3, 6]) {
-        c.speed = speed;
-        let last = 0,
-          all = 0;
-        for (let i = 0; i < 2 * hz; i++) {
-          c.root.rotation.y += c.turn / hz;
-          if (side) c.root.translateX((scale * speed) / hz);
-          else c.root.translateZ((scale * speed) / hz);
-          c.update(1 / hz);
-          c.root.updateMatrixWorld(true);
-          for (let j = 0; j < 8; j++)
-            if (c.contacts & (1 << j)) {
-              c.rig.bones[3 + j * 3].getWorldPosition(p);
-              if (last & (1 << j)) worst = Math.max(worst, p.distanceTo(land[j]));
-              else land[j].copy(p);
-            }
-          all |= last = c.contacts;
+for (const id of ['queensguard_crawler', 'emperor_scorpion'])
+  it(id + ' anchors all eight feet through scuttles and sidesteps', () => {
+    const c = buildCreature(id) as import('./creaturesCrawler').DeepCrawler;
+    const scale = id === 'emperor_scorpion' ? 1.23 : 1.3 * 1.12;
+    c.root.scale.setScalar(scale);
+    const land = Array.from({ length: 8 }, () => new T.Vector3()),
+      p = new T.Vector3();
+    c.turn = 0.7;
+    let worst = 0;
+    for (const hz of [30, 60])
+      for (const side of [false, true])
+        for (const speed of [1.4, 3.3, 6]) {
+          c.speed = speed;
+          let last = 0,
+            all = 0;
+          for (let i = 0; i < 2 * hz; i++) {
+            c.root.rotation.y += c.turn / hz;
+            if (side) c.root.translateX((scale * speed) / hz);
+            else c.root.translateZ((scale * speed) / hz);
+            c.update(1 / hz);
+            c.root.updateMatrixWorld(true);
+            for (let j = 0; j < 8; j++)
+              if (c.contacts & (1 << j)) {
+                c.rig.bones[3 + j * 3].getWorldPosition(p);
+                if (last & (1 << j)) worst = Math.max(worst, p.distanceTo(land[j]));
+                else land[j].copy(p);
+              }
+            all |= last = c.contacts;
+          }
+          expect(all).toBe(255);
         }
-        expect(all).toBe(255);
+    expect(worst).toBeLessThan(0.02);
+  });
+for (const id of ['deep_crawler', 'scorpion'])
+  it(id + ' opens both claws, draws five links back to sting, and sinks for a leap', () => {
+    const c = buildCreature(id)!;
+    const p = new T.Vector3();
+    for (const name of ['claw', 'sting', 'leap'] as const) {
+      c.act(name, 1, 0.6);
+      for (let i = 0; i < 59; i++) c.update(1 / 60);
+      if (name === 'claw') for (const i of [33, 36]) expect(c.rig.rot[3 * i]).toBeGreaterThan(0.78);
+      if (name === 'leap') expect(c.rig.off[1]).toBeLessThan(-0.095);
+      if (name === 'sting') {
+        const b = c.rig.bones[30],
+          back = b.getWorldPosition(p).z;
+        for (let i = 0; i < 6; i++) c.update(1 / 60);
+        expect(b.getWorldPosition(p).z - back).toBeGreaterThan(0.75);
       }
-  expect(worst).toBeLessThan(0.02);
-});
-it('opens both claws, draws the five links back to sting, and sinks for a leap', () => {
-  const c = buildCreature('deep_crawler')!;
-  const p = new T.Vector3();
-  for (const name of ['claw', 'sting', 'leap'] as const) {
-    c.act(name, 1, 0.6);
-    for (let i = 0; i < 59; i++) c.update(1 / 60);
-    if (name === 'claw') for (const i of [33, 36]) expect(c.rig.rot[3 * i]).toBeGreaterThan(0.78);
-    if (name === 'leap') expect(c.rig.off[1]).toBeLessThan(-0.095);
-    if (name === 'sting') {
-      const b = c.rig.bones[30],
-        back = b.getWorldPosition(p).z;
-      for (let i = 0; i < 6; i++) c.update(1 / 60);
-      expect(b.getWorldPosition(p).z - back).toBeGreaterThan(0.75);
     }
+  });
+
+it('folds the wrists, brings the feet through and flares near the bottom of the swoop', () => {
+  const c = buildCreature('cave_bat')!,
+    p = new T.Vector3();
+  c.root.scale.setScalar(0.6);
+  const positions = c.mesh.geometry.getAttribute('position');
+  const span = () => {
+    let min = Infinity,
+      max = -Infinity;
+    for (let i = 0; i < positions.count; i++) {
+      p.fromBufferAttribute(positions, i);
+      c.mesh.applyBoneTransform(i, p).applyMatrix4(c.mesh.matrixWorld);
+      min = Math.min(min, p.x);
+      max = Math.max(max, p.x);
+    }
+    return max - min;
+  };
+  const step = (frames: number) => {
+    for (let i = 0; i < frames; i++) c.update(1 / 60);
+    c.root.updateMatrixWorld(true);
+  };
+  step(60);
+  const feet = () => c.rig.bones[3].localToWorld(p.set(0, -0.033, -0.124)).z;
+  const start = feet();
+  c.act('swoop', 1, 0.7);
+  step(59);
+  expect(span()).toBeLessThan(0.55);
+  expect(c.head(p).y).toBeLessThan(-0.09);
+  expect(feet() - start).toBeGreaterThan(0.08);
+  step(5);
+  expect(span()).toBeLessThan(0.55);
+  step(16);
+  expect(span()).toBeGreaterThan(0.9);
+  expect(span()).toBeLessThan(0.98);
+});
+
+it('keeps the lifting shale on the warning ring as the buried wyrm moves onto it', async () => {
+  const { arena, DT } = await import('../game/arena.node');
+  const a = await arena({ level: 12 });
+  const m = a.foe('canyon_wyrm', 0, 3, { idle: true });
+  a.run(DT);
+  const ridge = m.body.root.getObjectByName('ridge')!;
+  const p = new T.Vector3();
+  expect(m.attack({ kind: 'erupt', windup: 1, recover: 0.9, radius: 2.56, mult: 1.4 })).toBe(true);
+  let worst = 0;
+  for (let i = 0; i < 58; i++) {
+    a.run(DT);
+    ridge.getWorldPosition(p);
+    worst = Math.max(worst, Math.hypot(p.x, p.z));
+  }
+  expect(m.burrowed).toBe(true);
+  expect(Math.hypot(m.pos.x, m.pos.z)).toBeLessThan(0.001);
+  expect(worst).toBeLessThan(0.001);
+});
+
+it('narrows the vulture silhouette, reaches with the talons and lands on both feet', () => {
+  for (const picker of [false, true]) {
+    const c = new Vulture(picker, 1),
+      p = new T.Vector3();
+    const { position, skinIndex } = c.mesh.geometry.attributes;
+    const step = (frames: number) => {
+      for (let i = 0; i < frames; i++) c.update(1 / 60);
+      c.root.updateMatrixWorld(true);
+      const box = new T.Box3(),
+        toes = [new T.Box3(), new T.Box3()];
+      for (let i = 0; i < position.count; i++) {
+        p.fromBufferAttribute(position, i);
+        c.mesh.applyBoneTransform(i, p);
+        box.expandByPoint(p);
+        const name = c.rig.bones[skinIndex.getX(i)].name;
+        if (name.startsWith('claws')) toes[+name.endsWith('-1')].expandByPoint(p);
+      }
+      return { span: box.getSize(p).x, min: box.min.y, toes };
+    };
+    c.speed = 8;
+    const glide = step(75);
+    c.act('swoop', 1, 1);
+    const dive = step(59);
+    expect(dive.span).toBeLessThan(glide.span * 0.8);
+    for (let j = 0; j < 2; j++) expect(dive.toes[j].max.z - glide.toes[j].max.z).toBeGreaterThan(0.17);
+    step(75);
+    c.perched = true;
+    const perch = step(75);
+    expect(perch.min).toBeGreaterThan(-0.003);
+    for (const foot of perch.toes) expect(Math.abs(foot.min.y)).toBeLessThan(0.003);
+  }
+});
+
+it('sets the rattler in an S before contact, keeps the rattle anchored and reaches 1.2 m at the bite', () => {
+  for (const id of ['rattler', 'diamondback_king']) {
+    const c = buildCreature(id)!,
+      p = new T.Vector3();
+    const bones = c.rig.bones,
+      tail = bones[c.rig.index.rattle],
+      a = c.mesh.geometry.attributes;
+    const sample = (frames: number) => {
+      for (let i = 0; i < frames; i++) c.update(1 / 60);
+      c.root.updateMatrixWorld(true);
+      let min = Infinity,
+        max = 0,
+        high = -Infinity;
+      for (let k = 0; k < a.position.count; k++)
+        if (a.skinIndex.getX(k) === c.rig.index.rattle) {
+          p.fromBufferAttribute(a.position, k);
+          c.mesh.applyBoneTransform(k, p);
+          min = Math.min(min, p.distanceTo(tail.position));
+          max = Math.max(max, p.distanceTo(tail.position));
+          high = Math.max(high, p.y);
+        }
+      expect(min).toBeLessThan(0.06);
+      expect(max).toBeLessThan(0.39);
+      return high;
+    };
+    sample(12);
+    c.act('bite', 1, 0.6);
+    c.speed = 2.67;
+    expect(sample(55)).toBeGreaterThan(0.19);
+    expect(c.head(p).y).toBeGreaterThan(0.58);
+    expect(p.z).toBeLessThan(0.32);
+    expect(bones[c.rig.index.jaw].rotation.x).toBeGreaterThan(0.85);
+    sample(5);
+    expect(c.head(p).z).toBeCloseTo(1.2, 2);
+    expect(tail.position.z).toBeLessThan(0.14);
+    c.die();
+    expect(sample(60)).toBeLessThan(0.15);
+  }
+});
+
+it('flattens the ears before the cougar springs, then leads with both forepaws', () => {
+  for (const painted of [false, true]) {
+    const c = new Cougar(painted, 1),
+      p = new T.Vector3();
+    const step = (n: number) => {
+      for (let i = 0; i < n; i++) c.update(1 / 60);
+      c.root.updateMatrixWorld(true);
+    };
+    const joint = (i: number) => c.rig.bones[i].getWorldPosition(p);
+    step(10);
+    const height = joint(1).y,
+      fore = joint(11).z;
+    c.act('leap', 0.8, 0.8);
+    step(47);
+    expect(height - joint(1).y).toBeGreaterThan(0.2);
+    expect(c.rig.rot[12]).toBeLessThan(-1);
+    expect(c.rig.rot[15]).toBeLessThan(-1);
+    expect(joint(25).y).toBeGreaterThan(0.15);
+    c.airborne = true;
+    step(9);
+    expect(c.contacts).toBe(0);
+    for (const i of [11, 15]) {
+      expect(joint(i).z).toBeGreaterThan(fore + 0.15);
+      expect(joint(i).y).toBeGreaterThan(0.09);
+    }
+    c.airborne = false;
+    step(56);
+    c.die();
+    step(80);
+    const tail = joint(25).clone();
+    step(12);
+    expect(joint(25).distanceTo(tail)).toBeLessThan(0.001);
+  }
+});
+
+it('shows an open scorpion pincer at rest, spreads wider, then closes at the strike', () => {
+  for (const id of ['scorpion', 'emperor_scorpion']) {
+    const c = buildCreature(id)!,
+      { position, skinIndex } = c.mesh.geometry.attributes;
+    const p = new T.Vector3(),
+      tip = new T.Vector3(),
+      thumb = new T.Vector3();
+    const gap = (frames: number) => {
+      for (let i = 0; i < frames; i++) c.update(1 / 60);
+      c.root.updateMatrixWorld(true);
+      let low = Infinity;
+      for (let j = 0; j < position.count; j++) {
+        const b = skinIndex.getX(j);
+        if (b < 31) continue;
+        p.fromBufferAttribute(position, j);
+        const z = p.z;
+        c.mesh.applyBoneTransform(j, p);
+        if (b === 32 && z > 1.246) tip.copy(p);
+        if (b === 33 && z > 1.21) thumb.copy(p);
+        low = Math.min(low, p.y);
+      }
+      expect(low).toBeGreaterThan(-0.01);
+      return tip.distanceTo(thumb);
+    };
+    expect(gap(17)).toBeGreaterThan(0.14);
+    c.act('claw', 1, 0.25);
+    expect(gap(59)).toBeGreaterThan(0.34);
+    expect(gap(5)).toBeLessThan(0.05);
+    c.die();
+    expect(gap(70)).toBeGreaterThan(0.1);
   }
 });

@@ -137,7 +137,8 @@ export class Engine {
 
     // Shared send for all world sounds: feeds both the canyon echo and the cave reverb.
     this.sendIn = g(1);
-    const echoRet = g(1);
+    // (the limiter holds a shot down and not its echo: at 1 a rifle came back from the canyon floor only 4 dB under itself)
+    const echoRet = g(0.58);
     echoRet.connect(mix.world);
     this.echo = new Echo(ctx, this.sendIn, echoRet);
     this.caveRet = g(0.12);

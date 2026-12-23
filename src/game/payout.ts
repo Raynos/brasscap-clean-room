@@ -33,7 +33,7 @@ export function grantLoot(g: Game, at: Vector3, drops: readonly Drop[]): void {
   }
 }
 
-const once = new Set([...SPAWNS, ...DUNGEON_SPAWNS].filter(s => s.respawn === 0).map(s => s.id));
+const once = new Set([...SPAWNS, ...DUNGEON_SPAWNS].filter(s => s.respawn === 0 || s.unlessFlag).map(s => s.id));
 
 export function payEnemyLoot(g: Game, m: Mob, drops: Drop[]): void {
   const oneShot = !m.rule && (m.def.boss || once.has(m.spawnId) || DUELS.some(d => d.enemy === m.def.id));

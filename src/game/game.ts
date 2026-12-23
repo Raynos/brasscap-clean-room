@@ -39,6 +39,7 @@ import { Coach } from './coach';
 import { Eye } from './eye';
 import { Vistas } from './vistas';
 import { FightCam } from './fightcam';
+import { Gauge } from './gauge';
 import { guardDevice } from './lost';
 import { WorldKeep } from '../render/letgo';
 import { Governor } from './governor';
@@ -172,10 +173,21 @@ export class Game {
     show();
     const answer = await entry?.answer;
     if (answer?.what === 'new') history.replaceState(null, '', rideAddress(answer.drifter));
-    const roof = answer?.what === 'new' && !new URLSearchParams(location.search).has('opening');
+    const q = new URLSearchParams(location.search);
+    const roof = answer?.what === 'new' && !q.has('opening');
+    // Once a new drifter has been chosen their download can overlap building
+    // the world. Continue still waits for a validated save before picking.
+    const courier = (look: ReturnType<typeof lookFor> | undefined) => import('../chars/folk/folk')
+      .then((m) => m.makeFolk('drifter-h', { tier: g.gfx.tier.name, look: look ?? lookFor('drifter'), renderer: g.gfx.renderer }))
+      .catch((e: unknown) => void console.warn('the courier could not be loaded; the old body stands in', e));
+    let chosen: ReturnType<typeof courier> | undefined;
+    const packs = loadPacks();
     g.terrain = new Terrain();
     // the terrain says 0.1 with its manifest, 0.6 with its data fetched, 1 with its mesh built
     await g.terrain.load((f) => {
+      // Use the connection during mesh assembly, after the terrain bytes are in.
+      if (f >= 0.6 && answer?.what === 'new' && answer.drifter === 0 && !q.has('oldbody'))
+        chosen ??= courier(drifterOf(answer.drifter).look);
       if (f <= 0.6) load.set('fetch', f / 0.6);
       else load.set('terrain', (f - 0.6) / 0.4);
       show();
@@ -189,7 +201,7 @@ export class Game {
     load.set('world', 0);
     show();
     await paint();
-    await loadPacks();
+    await packs;
     g.world = buildWorld(g.terrain, physics, (f) => {
       load.set('world', f);
       show();
@@ -230,15 +242,15 @@ export class Game {
     g.gfx.scene.add(g.world.group);
     g.gfx.shadows.farDirty = true;
 
-    const q = new URLSearchParams(location.search);
     if (entry && !entry.unchanged()) {
       // A different tab played on during the download. Show its current slot.
       location.replace(location.pathname);
       return g;
     }
-    if (answer?.what === 'new') deleteSave(defaultStorage());
-    const mark = readMark(defaultStorage());
-    const saved = q.has('new') || answer?.what === 'new' ? null : readSave(defaultStorage(), undefined, g.worldStamp);
+    const storage = defaultStorage();
+    if (answer?.what === 'new') deleteSave(storage);
+    const saved = q.has('new') || answer?.what === 'new' ? null : readSave(storage, undefined, g.worldStamp);
+    const mark = readMark(storage);
     if (answer?.what === 'continue' && !saved?.data) {
       location.replace(location.pathname);
       return g;
@@ -246,10 +258,7 @@ export class Game {
     // which of the three drifters: from the save, or as just chosen on the siding (front.ts)
     const pick = q.get('drifter') ?? saved?.data?.flags.drifter;
     const look = pick == null ? undefined : drifterOf(pick).look;
-    // the first drifter has the body of V3 (docs/v3/build/people.md); `?oldbody`, or a file that will not come, gives V2's
-    const body = q.has('oldbody') || drifterOf(pick).id !== 0 ? undefined : await import('../chars/folk/folk')
-      .then((m) => m.makeFolk('drifter-h', { tier: g.gfx.tier.name, look: look ?? lookFor('drifter'), renderer: g.gfx.renderer }))
-      .catch((e: unknown) => void console.warn('the courier could not be loaded; the old body stands in', e));
+    const body = q.has('oldbody') || drifterOf(pick).id !== 0 ? undefined : await (chosen ?? courier(look));
     g.player = new Player(physics, g.gfx.scene, look, body);
     g.cam = new CameraRig(g.gfx.camera, physics);
     g.cam.plants = new PlantLens(g.world.group, g.world.dresser);
@@ -328,13 +337,17 @@ export class Game {
     g.systems.push(g.combat, g.mobs, g.pickups);
     g.sound = new AudioBridge(g);
     g.systems.push(g.sound);
-    g.rpg = new Rpg(g);
+    g.rpg = new Rpg(g, storage);
     g.systems.push(g.rpg);
     g.uiSystems.push(g.rpg.ui);
     g.train = new Train(g);
     g.systems.push(g.train);
     // (the cars are built things too, and a lens can be too near to one)
     for (const v of g.train.vehicles) drawn.add(v.node, () => true, true);
+    // (and nobody on a platform is looked at from over the line with a train on it)
+    const gauge = new Gauge(g.train);
+    g.cam.keepOff = gauge.room;
+    g.systems.push({ update: (dt) => gauge.update(dt, g.player.pos) });
     g.extras = new Extras(g);
     g.systems.push(g.extras);
     g.trainFight = new TrainFight(g);
@@ -405,10 +418,19 @@ export class Game {
     show();
     await paint();
     // shader warm-up: compile every material in the scene now, not on the first frames of play
+    const warm = performance.now();
+    let result = 'fallback';
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      await Promise.race([g.gfx.renderer.compileAsync(g.gfx.scene, g.gfx.camera), new Promise((r) => setTimeout(r, 6000))]);
+      result = await Promise.race([
+        g.gfx.renderer.compileAsync(g.gfx.scene, g.gfx.camera).then(() => 'ready'),
+        new Promise<string>((resolve) => { timer = setTimeout(() => resolve('timeout'), 6000); }),
+      ]);
     } catch {
-      // (a driver without async compile compiles on first use, as before)
+      // A driver without async compile compiles on first use.
+    } finally {
+      clearTimeout(timer);
+      performance.measure('startup:shaders', { start: warm, detail: result });
     }
     load.done('warmup');
     show();

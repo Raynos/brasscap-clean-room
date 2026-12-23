@@ -35,7 +35,8 @@ import {
   Interactions,
   markerLook,
   recordWorldScript,
-  REGION_BANDS,
+  arriving,
+  regionWarning,
   REGION_NAMES,
   RegionMap,
   talkHolds,
@@ -118,13 +119,14 @@ export class Rpg implements System {
   private foundT = 0;
   private foundAge = 0;
   private pendingRegion = '';
+  private inTransit = false;
   private pendingN = 0;
   private saveT = 0;
   private readonly discovered: Set<string>;
   private readonly poiY = new Map<string, number>();
   private travelling = false;
 
-  constructor(private readonly game: Game) {
+  constructor(private readonly game: Game, private readonly storage = defaultStorage()) {
     const g = game;
     const st = g.state;
 
@@ -158,6 +160,8 @@ export class Rpg implements System {
     // eslint-disable-next-line @typescript-eslint/no-this-alias
     const self = this;
     this.panels = new Panels({
+      payroll: () => g.extras.payroll,
+      requestSave: () => this.autosave?.request(),
       root: g.hud.panels,
       state: st,
       quests: this.quests,
@@ -268,10 +272,15 @@ export class Rpg implements System {
     this.autosave = cheats
       ? null
       : new Autosave({
-          storage: defaultStorage(),
+          storage,
           world: g.worldStamp,
           mark: g.loaded.mark,
           may: inPlay,
+          onStorageWarning: (show) => {
+            const text = 'Autosave failed. Check browser storage before leaving.';
+            if (show) g.hud.toast(text, 'warn');
+            else g.hud.messages.unsay(text);
+          },
           onStale: () => {
             if (!this.toldStale) bus.emit('toast', { text: 'You have played on in another tab. Nothing is saved here: reload to carry on from there.', kind: 'warn' });
             this.toldStale = true;
@@ -297,18 +306,21 @@ export class Rpg implements System {
       if (e.boss || e.elite) save();
     });
     const flush = () => {
-      if (!this.forgotten) this.autosave?.flush(true);
+      if (!this.forgotten) this.autosave?.hide();
+    };
+    const resume = () => {
+      if (document.visibilityState !== 'hidden' && !this.reloadIfStale()) this.autosave?.resume();
     };
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') flush();
-      else this.reloadIfStale();
+      else resume();
     });
     addEventListener('pagehide', flush);
     // (a page a phone froze, or the back button kept, wakes as it was)
     addEventListener('pageshow', (e) => {
-      if (e.persisted) this.reloadIfStale();
+      if (e.persisted) resume();
     });
-    document.addEventListener('resume', () => this.reloadIfStale());
+    document.addEventListener('resume', resume);
 
     this.ui = { update: (dt) => this.uiUpdate(dt) };
     this.refresh();
@@ -333,7 +345,7 @@ export class Rpg implements System {
   forgetSave(): void {
     this.autosave?.dispose();
     this.forgotten = true;
-    deleteSave(defaultStorage());
+    deleteSave(this.storage);
   }
   private forgotten = false;
 
@@ -359,7 +371,7 @@ export class Rpg implements System {
       this.placeT = 0.25;
       // (half the canyon goes by in the opening's dark: none of it is found from there)
       if (!g.story?.opening.on) {
-        this.checkDiscovery();
+        if (this.canArrive()) this.checkDiscovery();
         this.checkRegion();
       }
     }
@@ -610,8 +622,27 @@ export class Rpg implements System {
     this.fadeEl.classList.toggle('on', on);
   }
 
+  private canArrive(): boolean {
+    const g = this.game;
+    return arriving(g.player.grounded, !!g.horse?.mounted, !!g.train?.riding, !!g.rides?.lifts.some(l => l.riding));
+  }
+
   private checkRegion(now = false): void {
     const id = this.regions.at(this.game.player.pos);
+    const pos = this.game.player.pos;
+    const firstLift = id === 'sorrow' && Math.hypot(pos.x - 264, pos.z - 206) < 70 &&
+      !findable('brasscap_halt', id => this.quests.stateOf(id));
+    const label = firstLift ? 'Brasscap Halt' : REGION_NAMES[id] ?? id;
+    if (!this.canArrive()) {
+      if (!this.inTransit) this.game.hud.dropBanners(b => !!b.soft && isRegionCard(b));
+      this.inTransit = true;
+      this.game.hud.setRegion(label);
+      return;
+    }
+    if (this.inTransit) {
+      this.game.hud.setRegion(label);
+      this.inTransit = false;
+    }
     if (id === this.region) {
       this.pendingN = 0;
       return;
@@ -629,13 +660,13 @@ export class Rpg implements System {
     const name = REGION_NAMES[id] ?? id;
     // a card for country already left (still waiting its turn behind others) would name the wrong place
     this.game.hud.dropBanners((b) => !!b.soft && isRegionCard(b) && b.title !== name);
-    this.game.hud.setRegion(name);
+    this.game.hud.setRegion(label);
     bus.emit('region:entered', { regionId: id });
     const seen = `seen:${id}`;
     // (and a country first entered fighting keeps its card for the next time in)
-    if (!this.game.state.getFlag(seen) && this.game.mobs.inCombat === 0) {
+    if (!firstLift && !this.game.state.getFlag(seen) && this.game.mobs.inCombat === 0) {
       this.game.state.setFlag(seen, 1);
-      bus.emit('banner', { title: name, sub: REGION_BANDS[id], soft: true });
+      bus.emit('banner', { title: name, sub: regionWarning(id, this.game.state.level), soft: true });
     }
   }
 
@@ -705,7 +736,7 @@ export class Rpg implements System {
       this.miniSize = px;
     }
     const size = this.miniSize;
-    this.panels.drawMinimap(ctx, size);
+    this.panels.drawMinimap(ctx, size, this.game.cam.yaw);
 
     // quest markers over people and the board
     const pl = this.game.player.pos;

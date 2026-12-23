@@ -94,9 +94,11 @@ export const roofed = (() => {
 const roomFill = mix(vec3(uniform(indoors.tint)), vec3(1), outOfRoom).mul(roofed);
 /**
  * What the sun through a window is multiplied by (`indoors.beam`), 1 out of doors: more of it on a
- * floor, which so low a sun only grazes and which is where the shape of the window is read.
+ * floor, which so low a sun only grazes and which is where the shape of the window is read. (On the floor
+ * and a little over it, for a rug: a lap in the window took seven suns, and a slate skirt was white.)
  */
-const beam = mix(vec3(uniform(indoors.beam)).mul(max(normalWorldGeometry.y, 0).mul(3.6).add(1)), vec3(1), outOfRoom);
+const onFloor = float(1).sub(smoothstep(0.35, 0.5, roomAt.y.add(uniform(indoors.half).y)));
+const beam = mix(vec3(uniform(indoors.beam)).mul(max(normalWorldGeometry.y, 0).mul(3.6).mul(onFloor).add(1)), vec3(1), outOfRoom);
 
 /** How much sky a point sees, read from the probe on the CPU: 0 underground, 1 in the open. */
 export function skyAtPoint(p: THREE.Vector3): number {
@@ -123,7 +125,26 @@ export function syncProbe(): void {
   if (t && probe.value !== t) probe.value = t;
   probeO.value.copy(lighting.uProbeO.value);
   probeInv.value.copy(lighting.uProbeInv.value);
+  mouths.value.copy(lighting.uMouths.value);
 }
+
+/** The two mouths of the train's bore, from `lighting.uMouths`. */
+const mouths = uniform(new THREE.Vector4(1e6, 1e6, 1e6, 1e6));
+/** Metres across the map to the nearer mouth. */
+export const fromMouth = (wp: any) => min(length(wp.xz.sub(mouths.xy)), length(wp.xz.sub(mouths.zw)));
+/**
+ * How far this rock is the train's bore, 0 to 1: tunnel rock (`mat` is layout.ts `MAT`) down at the
+ * rails. It comes on over the first metres in: cut off where tunnel rock meets the cliff's, triangle
+ * by triangle, it was a row of blue teeth round the inside of the arch. And the mines' own rock in the deep
+ * workings, up to the gap over the Pump House where no chamber is: painted violet all of them, and brown
+ * above it, so the rock says how far down a cage has come.
+ */
+export const boreAt = (mat: any, wp: any) => {
+  const din = fromMouth(wp);
+  const of = (m: number) => float(1).sub(smoothstep(0.2, 0.6, abs(mat.sub(m))));
+  const under = (a: number, b: number) => float(1).sub(smoothstep(a, b, wp.y));
+  return max(of(2).mul(smoothstep(7, 24, din)).mul(under(55, 70)), of(3).mul(under(97, 113)));
+};
 
 // ------------------------------------------------------------ ambient
 /** The room's painted ambient: violet sky above, warm rock bounce below and from the sunlit walls. */
@@ -196,7 +217,13 @@ class MesaAmbientNode extends THREE.AnalyticLightNode {
     // from below, where the lamps stand and the lit floor is, and more from one side than the other,
     // so each block of the wall has a lighter face and a darker)
     const caveSide = dot(n, vec3(0.62, -0.45, 0.64)).mul(0.5).add(0.5);
-    const cave = mix(vec3(0.05, 0.03, 0.13), vec3(0.12, 0.095, 0.21), caveSide.mul(caveSide)).mul(float(1).sub(open));
+    const cave = mix(vec3(0.05, 0.03, 0.13), vec3(0.12, 0.095, 0.21), caveSide.mul(caveSide)).mul(float(1).sub(open)).toVar();
+    if (ground) {
+      // The train's bore has a colder dusk again, and a harder one: a wall that goes by in blue planes,
+      // for lit timbers and lit faces to stand on.
+      const bore = boreAt(varying(attribute('att', 'vec4').z).mul(255), positionWorld);
+      cave.addAssign(mix(vec3(0.01, 0.02, 0.05), vec3(0.11, 0.18, 0.4), caveSide.mul(caveSide).mul(caveSide)).mul(bore).mul(float(1).sub(open)));
+    }
     builder.context.irradiance.addAssign(a.mul(skyEff).add(vec3(0.01, 0.009, 0.016)).add(cave).mul(Math.PI * 1.8).mul(roomFill));
     builder.context.irradiance.addAssign(deep.mul(Math.PI).mul(roomFill));
     builder.context.irradiance.addAssign(BOUNCE.mul(bounce).mul(float(1).sub(air.dust.mul(0.7))).mul(Math.PI).mul(roomFill));

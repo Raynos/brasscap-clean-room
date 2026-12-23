@@ -57,9 +57,10 @@
   font: 600 15px/18px Georgia, serif;
   text-transform: none;
   letter-spacing: 0;
-  max-width: 93px;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  max-width: 134px;
+  padding: 2px 3px;
+  white-space: normal;
+  text-wrap: balance;
   background: #21120ede;
 }
 #ui.ph:not(.desktop) :is(.prompt .tx, .feed .t, .coach.on, .target .nm, .bossbar .nm, .bossbar .nm em, .banner p) {
@@ -132,3 +133,25 @@
   #ui .banner.on, #ui .feed .t { animation-name: still-message; }
 }
 @keyframes still-message { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
+#ui .gun-guide { display: none; }
+#ui.ph.fp:not(.desktop,.fallen) .gun-guide:not([hidden]) {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  top: 34%;
+  pointer-events: none;
+  font: bold 15px/20px Georgia,serif;
+  color: #fff2c8;
+  padding: 4px 7px;
+  background: #24170ed4;
+  border-radius: 5px;
+  font-variant-numeric: tabular-nums;
+}
+#ui .gun-guide i {
+  width: 16px; height: 18px; background: #ffcf66;
+  clip-path: polygon(50% 0, 100% 100%, 50% 74%, 0 100%);
+}
+#ui .gun-guide.left { left: calc(6px + var(--sl)); }
+#ui .gun-guide.right { right: calc(6px + var(--sr)); flex-direction: row-reverse; }
+#ui.ph.fp .gun-guide.ahead { right: calc(12px + var(--sr)); top: calc(62px + var(--st)) !important; }
