@@ -6,7 +6,7 @@ import { EXTRA_ANCHORS, RegionMap } from '../rpg/logic';
 import { getEnemy, getDef, getLootTable } from './index';
 import { extraSiteProblems, WalkPatches } from './extras-sites';
 import { getHappening, HAPPENING_SITES, HAPPENINGS, STAMPEDE_ROUTES, TRACKSIDE } from './happenings';
-import { QUESTS } from './quests';
+import { QUESTS, questScripts } from './quests';
 import { railDist } from './spawn-sites';
 import { SPAWN_REGIONS } from './spawns';
 
@@ -26,7 +26,7 @@ describe('happenings: data', () => {
   it('answers every happening key the quests use', () => {
     const keys = new Set<string>();
     for (const q of QUESTS) {
-      for (const k of [...(q.onAccept ?? []), ...(q.onComplete ?? [])]) if (k.startsWith('happening:')) keys.add(k.slice('happening:'.length));
+      for (const k of questScripts(q)) if (k.startsWith('happening:')) keys.add(k.slice('happening:'.length));
       for (const o of q.objectives) if (o.type === 'event' && o.event.startsWith('happening:') && o.key) keys.add(o.key);
     }
     expect(keys.size).toBeGreaterThanOrEqual(4);

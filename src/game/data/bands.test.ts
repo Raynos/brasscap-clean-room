@@ -20,11 +20,11 @@ const hf = loadHeightField();
 const groundY = (x: number, z: number, y?: number) => y ?? hf?.heightAt(x, z) ?? 250;
 const top = { next: () => 0.9999 };
 
-const FOES: FoeSite[] = [...SPAWNS, ...DUNGEON_SPAWNS].map((s) => {
+const FOES: (FoeSite & { gated: boolean })[] = [...SPAWNS, ...DUNGEON_SPAWNS].map((s) => {
   const d = getEnemy(s.def)!;
   // a common may roll up as one of its rares
   const lv = Math.max(rollEnemyLevel(d, top), ...raresOf(d.id).map((r) => rollEnemyLevel(r, top)));
-  return { id: s.id, def: s.def, top: lv, elite: !!d.elite, x: s.x, z: s.z, y: groundY(s.x, s.z, s.y) };
+  return { id: s.id, def: s.def, gated: s.ifFlag === 'lift_long_drop', top: lv, elite: !!d.elite, x: s.x, z: s.z, y: groundY(s.x, s.z, s.y) };
 });
 
 function at(poiId: string): { x: number; z: number; y: number } | null {
@@ -63,10 +63,10 @@ const FIRST_ROAD: [number, number][] = [
 /** All of it on the mesa top. */
 const ROAD_Y = groundY(poi('pruitt_homestead').x, poi('pruitt_homestead').z);
 
-/** The first hunt: mq01's coyotes off the stage. */
-const FIRST_HUNTS = QUESTS.filter((q) => q.id === 'mq01').flatMap((q) =>
+/** The first hunt: mq02's coyotes north of town. */
+const FIRST_HUNTS = QUESTS.filter((q) => q.id === 'mq02').flatMap((q) =>
   q.objectives.flatMap((o) => {
-    if (o.type !== 'kill' || !o.where) return [];
+    if (o.type !== 'kill' || o.where !== 'north_trailhead') return [];
     const p = poi(o.where);
     const quarry = Array.isArray(o.enemy) ? o.enemy : [o.enemy];
     return [{ x: p.x, z: p.z, y: groundY(p.x, p.z, p.y), what: `${q.id} hunt at ${o.where}`, quarry }];
@@ -85,7 +85,11 @@ describe('bands round the early quests', () => {
   });
 
   it(`keeps foes two bands up ${BAND_CLEAR} m from every early quest step`, () => {
-    expect(bandLeaks(STEPS, FOES)).toEqual([]);
+    // (what waits for the Long Drop job is not there for anything before it)
+    const early = STEPS.filter((s) => s.level < 8);
+    expect(early.length).toBe(STEPS.length);
+    expect(bandLeaks(STEPS, FOES.filter((f) => !f.gated))).toEqual([]);
+    expect(FOES.filter((f) => f.gated).length).toBeGreaterThan(10);
   });
 
   it('keeps elites off the first quest road and away from its hunts', () => {
@@ -101,7 +105,7 @@ describe('bands round the early quests', () => {
     ];
     expect(bandLeaks(STEPS, old).some((s) => s.startsWith('draw.bridge_riflemen.0') && s.includes('pruitt'))).toBe(true);
     const el = eliteLeaks(FIRST_ROAD, ROAD_Y, FIRST_HUNTS, old);
-    expect(el.some((s) => s.startsWith('stage_road.old_scratch.0') && s.includes('mq01'))).toBe(true);
+    expect(el.some((s) => s.startsWith('stage_road.old_scratch.0') && s.includes('mq02'))).toBe(true);
     expect(el.some((s) => s.startsWith('telegraph_hill.grandfather.0') && s.includes('road'))).toBe(true);
   });
 });

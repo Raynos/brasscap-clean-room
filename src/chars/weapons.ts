@@ -436,6 +436,18 @@ const _bx = new THREE.Vector3();
 const _by = new THREE.Vector3();
 const _bz = new THREE.Vector3();
 
+/** Lay a long gun as it hangs in the `back` socket. */
+export function slingPose(w: WeaponModel): void {
+  const lean = 1.1; // radians up from level
+  _bz.set(Math.cos(lean), Math.sin(lean), 0.07).normalize(); // the bore: the butt stands off the back, on the bedroll
+  _by.set(-Math.sin(lean), Math.cos(lean), 0); // sights toward the spine
+  _bx.crossVectors(_by, _bz).normalize();
+  _by.crossVectors(_bz, _bx);
+  w.mesh.quaternion.setFromRotationMatrix(_basis.makeBasis(_bx, _by, _bz));
+  // hang it by its middle
+  w.mesh.position.set(0, 0, 0).addScaledVector(_bz, -(w.tip.z - 0.35) / 2);
+}
+
 /**
  * Sling a long gun across a body's back: butt low by the right hip, muzzle up
  * past the left shoulder (null clears it). It is one more small mesh, so this
@@ -451,14 +463,7 @@ export function stowOnBack(h: Humanoid, cls: WeaponClass | null): void {
   }
   if (!cls) return;
   const w = buildWeapon(cls);
-  const lean = 1.1; // radians up from level
-  _bz.set(Math.cos(lean), Math.sin(lean), 0.07).normalize(); // the bore: the butt stands off the back, on the bedroll
-  _by.set(-Math.sin(lean), Math.cos(lean), 0); // sights toward the spine
-  _bx.crossVectors(_by, _bz).normalize();
-  _by.crossVectors(_bz, _bx);
-  w.mesh.quaternion.setFromRotationMatrix(_basis.makeBasis(_bx, _by, _bz));
-  // hang it by its middle
-  w.mesh.position.set(0, 0, 0).addScaledVector(_bz, -(w.tip.z - 0.35) / 2);
+  slingPose(w);
   w.mesh.layers.mask = h.mesh.layers.mask;
   h.sockets.back.add(w.mesh);
   h.stowed = w;

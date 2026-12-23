@@ -109,7 +109,8 @@ describe("the day's rule on a daily dungeon's foes", () => {
     const b = mob('boss_crowe');
     b.underRule(rule('mean'));
     expect(b.dmgMult).toBeCloseTo(a.def.dmgMult * 1.25, 6);
-    expect(a.maxHp).toBe(Math.round(enemyBaseHp(a.level) * a.def.hpMult));
+    // (his plate stops its share of every blow, so he carries that much less)
+    expect(a.maxHp).toBe(Math.round(enemyBaseHp(a.level) * a.def.hpMult * (1 - a.plate)));
   });
 
   it('is on the foes of a dungeon the story has cleared, and only inside it', () => {

@@ -1,6 +1,7 @@
 // Every enemy in the zone: where they stand, when they wake, how the
 // player's blows find them, the warnings they paint on the ground, the
 // things they throw, and what falls out of their pockets.
+import { cameFrom, PARRY, PERFECT, reactionOf, REPRIEVE, strainOf } from '../blows-logic';
 import * as THREE from 'three';
 import { bus } from '../../core/events';
 import { Rng } from '../../core/noise';
@@ -11,8 +12,9 @@ import type { Game, System } from '../game';
 import { enemyHit, killXp, levelColor, resolveStagger, rollEnemyLevel, rollEnemyLoot } from '../rules';
 import { brainFor } from './brains';
 import { Mob, type MobFrame, type MobHost } from './mob';
-import { ATTACKERS, WARN_LEAD, assignSlots, edgeWarn, type SlotCandidate } from './slots-logic';
-import type { Hazard, PlayerSense } from './types';
+import { WARN_LEAD, assignSlots, edgeWarn, type SlotCandidate } from './slots-logic';
+import { BlowClock, GLINT, HAZARD_TICK, WARN, attackersFor, restFor } from './fair-logic';
+import type { Attack, Hazard, PlayerSense } from './types';
 import { POIS } from '../../world/pois';
 import { clampLabel, stackPlates } from '../../ui/spread-logic';
 
@@ -57,6 +59,8 @@ const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
 const _c = new THREE.Vector3();
 const _n = new THREE.Vector3();
+/** Seconds of a roll in which nothing lands (player.ts tryRoll). */
+const ROLL_FREE = 0.42;
 const UP = new THREE.Vector3(0, 1, 0);
 
 interface Warn {
@@ -78,6 +82,8 @@ interface Bomb {
   live: boolean;
   spin: number;
   rest: boolean;
+  /** Thrown together, it hurts once however many of it go off by them. */
+  volley: number;
   /** Riding a moving deck: `pos` is carried with it (carryIn / carryOut). */
   frame: THREE.Object3D | null;
   local: THREE.Vector3;
@@ -92,6 +98,8 @@ interface Spit {
   owner: Mob;
   life: number;
   live: boolean;
+  /** Spat together, it hurts once however many of it land (Bess's four coals were four blows). */
+  volley: number;
   frame: THREE.Object3D | null;
   local: THREE.Vector3;
 }
@@ -339,16 +347,62 @@ export class Mobs implements System, MobHost {
 
   // ================================================================ MobHost
   hurtPlayer(m: Mob, mult: number, o: { knockback?: number; kind?: 'melee' | 'shot' | 'blast' } = {}): boolean {
-    return this.hurtPlayerRaw(m.level, m.dmgMult, mult, m.wpos, m.def.id, o.knockback ?? 0);
+    return this.hurtPlayerRaw(m.level, m.dmgMult, mult, m.wpos, m.def.id, o.knockback ?? 0, o.kind === 'melee' ? m : undefined);
   }
 
-  private hurtPlayerRaw(level: number, dmgMult: number, mult: number, from: THREE.Vector3, source: string, knockback: number): boolean {
+  /** Foes go slow after a perfect dodge: seconds left of it (the drifter's own). */
+  reprieve = 0;
+
+  /** The foe whose blow a blade could turn this instant. */
+  turnable(pos: THREE.Vector3): Mob | null {
+    let best: Mob | null = null;
+    let soon: number = PARRY;
+    for (const m of this.list) {
+      const t = m.landsIn();
+      if (t <= 0 || t > soon || !m.turnable || !m.targetable) continue;
+      if (Math.hypot(m.wpos.x - pos.x, m.wpos.z - pos.z) > 3.4 + m.radius || Math.abs(m.wpos.y - pos.y) > 2.5) continue;
+      soon = t;
+      best = m;
+    }
+    return best;
+  }
+
+  /** What is coming, told on the thing that brings it: a white wink on a blade that can be turned, red on what cannot. */
+  private cueT = 0;
+  private cue(dt: number): void {
+    this.cueT -= dt;
+    if (this.cueT > 0) return;
+    this.cueT = 0.07;
+    for (const m of this.list) {
+      const t = m.landsIn();
+      if (t <= 0 || t > 1.05 || !m.aggro) continue;
+      const white = m.turnable;
+      if (white ? t > GLINT : !m.grave) continue;
+      if (m.body.edge) m.body.edge(_a);
+      else m.body.head(_a);
+      // the last of it is the brightest
+      const k = 1 - Math.min(1, t / (white ? GLINT : 1.05));
+      const d = _a.distanceTo(this.game.gfx.camera.position);
+      const size = Math.max(0.34, d * 0.07) * (0.7 + 0.6 * k);
+      this.vfx.glint(_a, size, 0.11, white ? [7, 7.4, 8] : [9, 0.7, 0.35]);
+    }
+  }
+
+  private hurtPlayerRaw(level: number, dmgMult: number, mult: number, from: THREE.Vector3, source: string, knockback: number, by?: Mob): boolean {
     const g = this.game;
     const pl = g.player;
     if (g.state.dead) return false;
     pl.center(_a);
     if (pl.iframes > 0) {
-      g.hud.number(_a, 'DODGE', 'miss');
+      // gone at the last instant: the foes hang, the wind comes back, and the answer is worth more
+      if (pl.mode === 'roll' && pl.iframes > ROLL_FREE - PERFECT && this.reprieve <= 0) {
+        this.reprieve = REPRIEVE.seconds;
+        pl.stamina = Math.min(3, pl.stamina + 1);
+        g.combat?.answer(REPRIEVE.counter);
+        g.hud.number(_a, 'PERFECT', 'crit');
+        g.cam.fovPunch = 3;
+        bus.emit('sfx', { name: 'skill' });
+      } else if (this.reprieve <= 0) g.hud.number(_a, 'DODGE', 'miss');
       return false;
     }
     const dmg = enemyHit({ enemyLevel: level, dmgMult, playerLevel: g.state.level, armor: g.state.armor, attackMult: mult, rng: this.rand });
@@ -361,6 +415,14 @@ export class Mobs implements System, MobHost {
     g.cam.shake(0.3 + heavy * 0.5);
     g.hitstop(0.03 + heavy * 0.05);
     _n.set(pl.pos.x - from.x, 0, pl.pos.z - from.z).normalize();
+    // where the blade is, not the middle of them
+    if (by?.body.edge) {
+      by.body.edge(_b);
+      _c.set(_b.x - pl.pos.x, 0, _b.z - pl.pos.z);
+      const l = _c.length() || 1;
+      const y = THREE.MathUtils.clamp(_b.y, pl.pos.y + 0.4, pl.pos.y + 1.6);
+      _a.copy(pl.pos).addScaledVector(_c, 0.32 / l).setY(y);
+    }
     this.vfx.hit(_a, _n, heavy > 0.5, true);
     if (knockback > 0) {
       pl.impulse.x += _n.x * knockback;
@@ -368,7 +430,10 @@ export class Mobs implements System, MobHost {
       pl.impulse.y += knockback * 0.25;
     }
     pl.human.material.uniforms.uFlash!.value = 0.5;
-    if (pl.mode === 'move' && !pl.anim.isPlaying()) pl.anim.play('flinch');
+    if (pl.mode === 'move' && !pl.anim.isPlaying()) {
+      const r = reactionOf('flinch', cameFrom(pl.yaw, _n.x, _n.z), this.rng.next() > 0.5);
+      pl.anim.play(r.clip, { mirror: r.mirror });
+    }
     return true;
   }
 
@@ -398,12 +463,13 @@ export class Mobs implements System, MobHost {
       const geo = new THREE.CylinderGeometry(0.035, 0.035, 0.26, 6);
       const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xb02a1c }));
       this.game.gfx.scene.add(mesh);
-      b = { mesh, pos: new THREE.Vector3(), vel: new THREE.Vector3(), fuse: 1, radius: 4, mult: 1, owner: null, dmg: 0, live: false, spin: 0, rest: false, frame: null, local: new THREE.Vector3() };
+      b = { mesh, pos: new THREE.Vector3(), vel: new THREE.Vector3(), fuse: 1, radius: 4, mult: 1, owner: null, dmg: 0, live: false, spin: 0, rest: false, volley: 0, frame: null, local: new THREE.Vector3() };
       this.bombs.push(b);
     }
     b.live = true;
     b.rest = false;
     b.owner = m;
+    b.volley = m ? m.uid * 1e6 + m.attacks : 0;
     b.dmg = dmg;
     b.pos.copy(from);
     // thrown from or at a moving deck: it flies and lands in that deck's frame
@@ -427,10 +493,11 @@ export class Mobs implements System, MobHost {
       if (this.spits.length >= 24) return;
       const mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 3.4, 4.2) }));
       this.game.gfx.scene.add(mesh);
-      s = { mesh, pos: new THREE.Vector3(), vel: new THREE.Vector3(), g: 0, radius: 1, mult: 1, owner: m, life: 0, live: false, frame: null, local: new THREE.Vector3() };
+      s = { mesh, pos: new THREE.Vector3(), vel: new THREE.Vector3(), g: 0, radius: 1, mult: 1, owner: m, life: 0, live: false, volley: 0, frame: null, local: new THREE.Vector3() };
       this.spits.push(s);
     }
     s.live = true;
+    s.volley = m.uid * 1e6 + m.attacks;
     s.owner = m;
     s.pos.copy(from);
     s.frame = m.frame?.node ?? this.frameAt(this.game.player.pos)?.node ?? null;
@@ -447,6 +514,7 @@ export class Mobs implements System, MobHost {
   }
 
   hazard(m: Mob, h: Hazard): void {
+    if (h.delay < WARN) h = { ...h, delay: WARN };
     const p = m.toWorld(new THREE.Vector3(h.x, m.pos.y, h.z));
     // on a moving deck it rides that deck; off one, it sits on the ground
     const on = this.frameAt(p);
@@ -458,6 +526,8 @@ export class Mobs implements System, MobHost {
     const z: Haz = { h, owner: m, pos: p, t: 0, tick: 0, done: false, frame: on?.node ?? null, local: new THREE.Vector3() };
     carryOut(z);
     this.hazards.push(z);
+    const pp = this.game.player.pos;
+    if (Math.hypot(pp.x - p.x, pp.z - p.z) < h.radius + 0.3 && Math.abs(pp.y - p.y) < 2.6) this.blows.bookHazard(this.game.time, h);
     this.warn(p.x, p.y, p.z, h.radius, h.delay, z.frame);
   }
 
@@ -620,7 +690,7 @@ export class Mobs implements System, MobHost {
    * Land a blow. `stagger` is the weapon's shove (0..1), `dir` the direction it
    * travels. Does the numbers, the sparks, the loot. Returns true on a kill.
    */
-  damage(m: Mob, amount: number, o: { crit?: boolean; stagger?: number; staggerMult?: number; dir: THREE.Vector3; point?: THREE.Vector3; kind?: 'melee' | 'bullet' | 'blast'; head?: boolean }): boolean {
+  damage(m: Mob, amount: number, o: { crit?: boolean; stagger?: number; staggerMult?: number; dir: THREE.Vector3; point?: THREE.Vector3; kind?: 'melee' | 'bullet' | 'blast'; head?: boolean; pierceArmor?: number; push?: number; flat?: boolean; finish?: boolean }): boolean {
     if (m.dead) return false;
     const g = this.game;
     const point = o.point ?? m.center(_c);
@@ -628,8 +698,13 @@ export class Mobs implements System, MobHost {
       g.hud.number(point, 'IMMUNE', 'miss');
       return false;
     }
-    const shove = resolveStagger({ stagger: o.stagger ?? 0.2, poise: m.def.poise, mult: o.staggerMult, crit: o.crit });
+    amount = Math.max(1, Math.round(amount * m.through(o.pierceArmor)));
+    const shove = resolveStagger({ stagger: o.stagger ?? 0.2, poise: m.poise, mult: o.staggerMult, crit: o.crit });
+    if (o.flat && !shove.knockdown && !m.def.boss) Object.assign(shove, { flinch: true, knockdown: true, seconds: Math.max(1.4, shove.seconds) });
     const killed = m.takeHit(amount, shove, o.dir);
+    if (o.push) m.shove(o.dir, o.push);
+    if (o.finish) m.shut();
+    else if (!killed && m.strainBy(strainOf({ stagger: o.stagger ?? 0.2, mult: o.staggerMult, crit: o.crit, poise: m.poise, kind: o.kind ?? 'blast', elite: m.def.elite || !!m.def.rareOf, boss: m.def.boss }))) this.opened(m);
     m.alerted = true;
     this.alert(m, 14);
     this.focus = m;
@@ -641,6 +716,28 @@ export class Mobs implements System, MobHost {
     bus.emit('enemy:damaged', { uid: m.uid, defId: m.def.id, amount, crit: !!o.crit, pos: { x: point.x, y: point.y, z: point.z }, killed });
     if (killed) this.killed(m);
     return killed;
+  }
+
+  /** A guard has gone: say so, plainly. */
+  opened(m: Mob): void {
+    const g = this.game;
+    g.hud.number(m.center(_b).setY(m.wpos.y + m.body.height + 0.35), 'OPEN', 'crit');
+    this.vfx.ring(_b.copy(m.wpos).setY(m.wpos.y + 0.1), 0.3, 1.6 * Math.max(1, m.radius), 0.35, [7, 6, 3.4]);
+    g.hitstop(0.07);
+    g.cam.shake(0.25);
+    bus.emit('sfx', { name: 'hit_heavy' });
+  }
+
+  /** An open wound: a drop a second, on the drifter's account. */
+  private bleed(m: Mob, n: number): void {
+    const amount = Math.max(1, Math.round(n));
+    m.hp -= amount;
+    this.game.hud.number(m.center(_b).setY(m.wpos.y + m.height * 0.8), String(amount));
+    this.vfx.burst(_b, { n: 5, speed: [0.5, 2], life: [0.2, 0.5], size: [0.03, 0.08], color: [0.45, 0.03, 0.02], gravity: 9 });
+    const killed = m.hp <= 0;
+    if (killed) m.takeHit(1, resolveStagger({ stagger: 0, poise: 1 }), _n.set(0, 0, 1));
+    bus.emit('enemy:damaged', { uid: m.uid, defId: m.def.id, amount, crit: false, pos: { x: m.wpos.x, y: m.wpos.y + 1, z: m.wpos.z }, killed });
+    if (killed) this.killed(m);
   }
 
   private killed(m: Mob): void {
@@ -698,6 +795,12 @@ export class Mobs implements System, MobHost {
 
   // ================================================================ frame
   update(dt: number): void {
+    // (after a perfect dodge the foes, and all they have thrown, hang in the air)
+    if (this.reprieve > 0) {
+      this.reprieve -= dt;
+      dt *= REPRIEVE.rate;
+    }
+    this.cue(dt);
     const g = this.game;
     const pl = g.player;
     const s = this.sense;
@@ -726,6 +829,8 @@ export class Mobs implements System, MobHost {
     for (let i = 0; i < L.length; i++) {
       const m = L[i]!;
       m.update(dt);
+      const drip = m.bled(dt);
+      if (drip > 0) this.bleed(m, drip);
       if (m.aggro && !m.dead) fighting++;
     }
     this.inCombat = fighting;
@@ -771,11 +876,47 @@ export class Mobs implements System, MobHost {
     this.updatePlates(dt);
   }
 
+  // ================================================================ one blow at a time
+  /** When the next blow may land (game time, so a pause or a hit-stop holds it too). */
+  readonly blows = new BlowClock();
+
+  mayAttack(_m: Mob, a: Attack): boolean {
+    const now = this.game.time;
+    this.blows.rest = restFor(this.game.state.level);
+    if (!this.blows.open(now, a)) return false;
+    this.blows.book(now, a);
+    return true;
+  }
+
+  calledOff(): void {
+    this.blows.cancel(this.game.time);
+  }
+
+  /** While a happening is on: the camps within `r` of it take no part (a shot into one still rouses it). */
+  hush: { x: number; z: number; r: number } | null = null;
+  hushed(m: Mob): boolean {
+    const h = this.hush;
+    return !!h && !m.aggro && !!m.spawnId && Math.hypot(m.wpos.x - h.x, m.wpos.z - h.z) < h.r;
+  }
+
+  /** Is anyone who lives here, and is not lying dead, within `r` metres of a spot? */
+  campNear(x: number, z: number, r = 22): boolean {
+    const g = this.game;
+    for (const st of this.spawns) {
+      const s = st.s;
+      if (Math.hypot(s.x - x, s.z - z) >= r) continue;
+      if (st.mob ? st.mob.dead : g.time < st.nextAt) continue;
+      if ((s.ifFlag && !g.state.getFlag(s.ifFlag)) || (s.unlessFlag && g.state.getFlag(s.unlessFlag))) continue;
+      return true;
+    }
+    return false;
+  }
+
   // ================================================================ attack slots
   /** Foes on the ground take no notice of a drifter aboard the train (a bot may turn it off to see how it was). */
   lineBlind = true;
-  /** Attackers allowed on the drifter at once (a bot may raise it to see the old free-for-all). */
-  cap = ATTACKERS;
+  /** A lower limit on attackers at once than the drifter's level allows (fair-logic.ts), if a set piece wants one. */
+  cap = Infinity;
   /** The roused and the slotted after the last frame, and the most of each seen (bots read these). */
   readonly fight = { roused: 0, slotted: 0, peakRoused: 0, peakSlotted: 0 };
   private slotCands: SlotCandidate[] = [];
@@ -799,7 +940,7 @@ export class Mobs implements System, MobHost {
         hitAgo: m.time - m.hitAt,
       });
     }
-    const ok = assignSlots(cands, this.cap);
+    const ok = assignSlots(cands, Math.min(this.cap, attackersFor(this.game.state.level)));
     let slotted = 0;
     for (const m of this.list) {
       if (!m.aggro || m.dead || m.leaving) continue;
@@ -966,16 +1107,16 @@ export class Mobs implements System, MobHost {
   }
 
   /** Blast: hurts the player if an enemy threw it, enemies if the player did. */
-  explode(pos: THREE.Vector3, radius: number, owner: Mob | null, mult: number, dmg: number): void {
+  explode(pos: THREE.Vector3, radius: number, owner: Mob | null, mult: number, dmg: number, volley = 0): void {
     const g = this.game;
     this.vfx.explosion(pos, radius);
     bus.emit('sfx', { name: 'explosion', pos: { x: pos.x, y: pos.y, z: pos.z } });
     const pd = g.player.center(_a).distanceTo(pos);
     g.cam.shake(Math.max(0, 1.1 - pd / (radius * 4)));
     if (owner) {
-      if (pd < radius + 0.4 && this.physics.lineOfSight(_b.copy(pos).setY(pos.y + 0.4), _a)) {
+      if (pd < radius + 0.4 && (!volley || volley !== this.volleyHurt) && this.physics.lineOfSight(_b.copy(pos).setY(pos.y + 0.4), _a)) {
         const fall = 1 - 0.5 * Math.min(1, pd / radius);
-        this.hurtPlayerRaw(owner.level, owner.dmgMult, mult * fall, pos, owner.def.id, 9);
+        if (this.hurtPlayerRaw(owner.level, owner.dmgMult, mult * fall, pos, owner.def.id, 9) && volley) this.volleyHurt = volley;
       }
     } else {
       const hit: Mob[] = [];
@@ -1019,11 +1160,15 @@ export class Mobs implements System, MobHost {
       if (b.fuse <= 0) {
         b.live = false;
         b.mesh.visible = false;
-        this.explode(b.pos, b.radius, b.owner, b.mult, b.dmg);
+        this.explode(b.pos, b.radius, b.owner, b.mult, b.dmg, b.volley);
       }
     }
   }
 
+  /** The volley of spit or sticks that last hurt the drifter. */
+  private volleyHurt = -1;
+  /** Game time a painted danger last hurt the drifter: two that overlap are one hurt, not two. */
+  private hazardHurt = -9;
   private updateSpits(dt: number): void {
     const g = this.game;
     for (const s of this.spits) {
@@ -1043,7 +1188,7 @@ export class Mobs implements System, MobHost {
       g.player.center(_a);
       let struck = false;
       if (!end && _a.distanceTo(s.pos) < s.radius + 0.45) {
-        this.hurtPlayer(s.owner, s.mult, { kind: 'shot', knockback: 3 });
+        if (s.volley !== this.volleyHurt && this.hurtPlayer(s.owner, s.mult, { kind: 'shot', knockback: 3 })) this.volleyHurt = s.volley;
         end = struck = true;
       }
       s.mesh.position.copy(s.pos);
@@ -1056,7 +1201,7 @@ export class Mobs implements System, MobHost {
         s.mesh.visible = false;
         this.vfx.burst(s.pos, { n: 12, speed: [1, 6], life: [0.2, 0.5], size: [0.06, 0.16], color: [col.r, col.g, col.b], add: true, gravity: 9 });
         // the splash is for a near miss: a gob that struck has already done its work
-        if (!struck && s.radius > 0.6 && _a.distanceTo(s.pos) < s.radius * 1.6) this.hurtPlayer(s.owner, s.mult * 0.6, { kind: 'blast' });
+        if (!struck && s.volley !== this.volleyHurt && s.radius > 0.6 && _a.distanceTo(s.pos) < s.radius * 1.6 && this.hurtPlayer(s.owner, s.mult * 0.6, { kind: 'blast' })) this.volleyHurt = s.volley;
       }
     }
   }
@@ -1087,12 +1232,12 @@ export class Mobs implements System, MobHost {
       if (h.kind === 'steam') this.vfx.burst(z.pos, { n: 3, speed: [3, 8], dir: UP, cone: 0.35, life: [0.4, 0.9], size: [0.5, 1.0], grow: 2.2, color: [0.95, 0.95, 1.0], alpha: 0.4, spread: h.radius * 0.5, drag: 1.2 });
       z.tick -= dt;
       if (z.tick <= 0) {
-        z.tick = 0.5;
+        z.tick = HAZARD_TICK;
         const p = g.player.pos;
         if (Math.hypot(p.x - z.pos.x, p.z - z.pos.z) < h.radius && Math.abs(p.y - z.pos.y) < 2.6) {
           if (z.owner.dead && linger > 0) {
             /* the vent dies with its master */
-          } else this.hurtPlayerRaw(z.owner.level, z.owner.dmgMult, first ? h.mult : h.mult * 0.5, z.pos, z.owner.def.id, first ? (h.knockback ?? 0) : 0);
+          } else if (g.time - this.hazardHurt >= HAZARD_TICK - 0.02 && this.hurtPlayerRaw(z.owner.level, z.owner.dmgMult, h.mult, z.pos, z.owner.def.id, first ? (h.knockback ?? 0) : 0)) this.hazardHurt = g.time;
         }
       }
       if (z.t >= h.delay + linger) this.hazards.splice(i, 1);

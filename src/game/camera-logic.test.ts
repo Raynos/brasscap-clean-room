@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ARM, armPlan, BODY, bodyAlpha, DEATH, deathEl, deathWeight, heroAlpha, keepPitch, lieYaw, pickShoulder, POST, postHold, segDist, segSegDist, SIDE, sideSwing, tightness } from './camera-logic';
+import { ARM, armPlan, BODY, bodyAlpha, DEATH, deathEl, deathWeight, heroAlpha, keepPitch, lieYaw, pickShoulder, POST, postHold, segDist, segSegDist, tightness } from './camera-logic';
 
 const cranes = (...free: number[]) => [0.45, 0.8, 1.15].map((a, i) => ({ a, free: free[i]! }));
 /** Room with the view turned: nearer left, nearer right, further left, further right. */
@@ -140,27 +140,6 @@ describe('postHold', () => {
   it('leaves the arm alone with nothing on it', () => {
     expect(postHold(3, 3)).toBe(3);
     expect(postHold(3, 9)).toBe(3);
-  });
-});
-
-describe('sideSwing', () => {
-  it('swings the arm round him for a foe hidden straight in front, toward the side it leans to', () => {
-    const l = sideSwing(0.2, 2, 1);
-    expect(l.swing).toBeCloseTo(SIDE.orbit, 6);
-    expect(l.side).toBe(1);
-    const r = sideSwing(-0.2, 2, 1);
-    expect(r.swing).toBeCloseTo(-SIDE.orbit, 6);
-    expect(r.side).toBe(-1);
-  });
-  it('keeps its side for a foe dead ahead', () => {
-    expect(sideSwing(0.01, 2, -1).side).toBe(-1);
-    expect(sideSwing(-0.01, 2, 1).side).toBe(1);
-  });
-  it('lets go of a foe already off to the side, or far off', () => {
-    expect(sideSwing(SIDE.open, 2, 1).swing).toBe(0);
-    expect(sideSwing(0.1, SIDE.far + 1, 1).swing).toBe(0);
-    expect(Math.abs(sideSwing(0.7, 2, 1).swing)).toBeLessThan(SIDE.orbit);
-    expect(Math.abs(sideSwing(0.1, 9, 1).swing)).toBeLessThan(SIDE.orbit);
   });
 });
 

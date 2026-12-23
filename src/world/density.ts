@@ -1,5 +1,13 @@
 // The solid/air function of the whole zone. density > 0 is rock.
 // Evaluated a column (fixed x,z) at a time so the per-(x,z) work is shared.
+//
+// There are two walls in here. The first (`ledge`, `joint`, `canyonProfile`,
+// `riserProfile`) is the rock the zone was built on: soft, wavy, and exactly
+// where every road, deck, rail and camp was set down. The second (`scarp` and
+// what is above it) is the rock as it is meant to look: buttresses, alcoves,
+// terraces, a broken cap, scree. The second is used everywhere but within a few
+// metres of a pin (pins.ts: every place something is built or stood on), where
+// the first is kept, and one grades into the other over eight metres.
 
 import { clamp, fbm2, fbm3, hash1, hash2, noise2, smax, smin, smoothstep } from '../core/noise';
 import {
@@ -17,6 +25,9 @@ import {
   worldOps,
   type Op,
 } from './layout';
+import { dip } from './beds';
+import { PIN_SIZE, pins } from './pins';
+import { Scarp, blockTone, courseAt, runOf, type Cone, type Field } from './scarp';
 import { sampleSpline } from './spline';
 
 // ------------------------------------------------------------ strata ledges
@@ -309,6 +320,237 @@ function opIndex(): OpIndex {
   return _opIndex;
 }
 
+// ------------------------------------------------------------ the carved walls
+
+/** The slow wander of every wall's line. */
+const warpAt = (x: number, z: number): number => 9 * fbm2(x / 70 + 3.1, z / 70 - 1.7, 3) + 3 * fbm2(x / 23, z / 23, 2);
+
+/** Ledges on a canyon's walls are this much of the table's width, and its rim is set this far back. */
+const canyonRun = (half: number): number => 0.72 * clamp(half / 64, 0.3, 1);
+const CANYON_BACK = 5;
+
+const canyonFields: Field[] = canyonPolys.map((poly, c) => ({
+  id: c + 1,
+  raw(x, z) {
+    nearest(poly, x, z);
+    const hw = nr.a[0]!;
+    return hw - nr.dist + warpAt(x, z) * (hw > 50 ? 1 : 0.45);
+  },
+  j1: c === 0 ? 27 : 17,
+  j2: c === 0 ? 9 : 7,
+  stand: c === 0 ? 1 : 0.55,
+  lead: 0.45,
+  spire: 0,
+  broken: c === 0 ? 5 : 3,
+  held: (x, z, r) => pinnedTop(x, z, r, MESA_Y - 12),
+}));
+const basinFields: Field[] = BASINS.map((b, i) => ({
+  id: 8 + i,
+  raw: (x, z) => b.r - Math.hypot(x - b.x, z - b.z) + warpAt(x, z),
+  j1: 27,
+  j2: 9,
+  stand: 1,
+  lead: 0.45,
+  spire: 0,
+  broken: 5,
+  held: (x, z, r) => pinnedTop(x, z, r, MESA_Y - 12),
+}));
+interface Butte extends Field {
+  /** Where its line stands at the top and at the foot, and the scale of its ledges between. */
+  back: number;
+  talus: number;
+  k: number;
+  radius: number;
+}
+const butteFields: Butte[] = RISERS.map((def, r) => {
+  const poly = riserPolys[r];
+  const s = def.spine[0]!;
+  const radius = Math.max(...def.spine.map((p) => p[2]!));
+  const talus = (def.talus ?? 10) * (radius > 13 ? 1.35 : 1.1);
+  const back = def.proud ? -def.proud : Math.min(6, radius * 0.24);
+  return {
+    id: 10 + r,
+    raw(x, z) {
+      let rd: number;
+      if (poly) {
+        nearest(poly, x, z);
+        rd = nr.dist - nr.a[0]!;
+      } else rd = Math.hypot(x - s[0]!, z - s[1]!) - s[2]!;
+      return rd - warpAt(x, z) * 0.22;
+    },
+    j1: clamp(radius * 0.95, 7.5, 25),
+    j2: clamp(radius * 0.42, 4.4, 9),
+    stand: clamp(radius / 30, 0.2, 0.9),
+    lead: 1,
+    spire: radius <= 10 ? def.top - def.base : 0,
+    broken: radius > 10 ? clamp(radius * 0.3, 2.5, 8) : 0,
+    held: (x, z, r) => pinnedTop(x, z, r, def.top - Math.min(40, (def.top - def.base) * 0.5)),
+    back,
+    talus,
+    k: (talus + back) / runOf(def.top, def.base),
+    radius,
+  };
+});
+
+/**
+ * Cones of scree: against the foot of each wall, one here and one there, where
+ * a chute or a fallen buttress has emptied. Found once, by asking a loose grid
+ * of places which stand near a wall's foot, and binned.
+ */
+const CONE_BIN = 40;
+let _cones: Map<number, Cone[]> | null = null;
+const coneKey = (x: number, z: number): number => (Math.floor(x / CONE_BIN) + 64) * 1024 + Math.floor(z / CONE_BIN) + 64;
+function conesNear(x: number, z: number): readonly Cone[] | undefined {
+  if (!_cones) {
+    const bins = (_cones = new Map());
+    const seed = (f: Field, G: number, x0: number, x1: number, z0: number, z1: number, chance: number, make: (x: number, z: number, q: number) => { foot: number; in: number; y0: number; H: number } | null): void => {
+      for (let i = Math.floor(x0 / G); i <= x1 / G; i++)
+        for (let k = Math.floor(z0 / G); k <= z1 / G; k++) {
+          const id = hash2(i * 31 + f.id, k * 17 - f.id);
+          if (id > chance) continue;
+          const q = hash2(k * 13 - f.id, i * 7 + 5);
+          const px = (i + 0.2 + 0.6 * q) * G;
+          const pz = (k + 0.2 + 0.6 * hash2(i + 401, k * 3 + f.id)) * G;
+          const m = make(px, pz, q);
+          if (!m) continue;
+          const a = f.raw(px, pz);
+          if (Math.abs(a - m.foot) > G * 0.62) continue;
+          let gx = f.raw(px + 3, pz) - f.raw(px - 3, pz);
+          let gz = f.raw(px, pz + 3) - f.raw(px, pz - 3);
+          const l = Math.hypot(gx, gz) || 1;
+          gx /= l;
+          gz /= l;
+          const c: Cone = { x: px + gx * (m.in - a), z: pz + gz * (m.in - a), y: m.y0 + m.H, y0: m.y0, slope: 0.62 + 0.14 * hash2(i, k + 900) };
+          const r = m.H / c.slope + 6;
+          for (let bx = Math.floor((c.x - r) / CONE_BIN); bx <= Math.floor((c.x + r) / CONE_BIN); bx++)
+            for (let bz = Math.floor((c.z - r) / CONE_BIN); bz <= Math.floor((c.z + r) / CONE_BIN); bz++) {
+              const kk = (bx + 64) * 1024 + bz + 64;
+              const list = bins.get(kk);
+              if (list) list.push(c);
+              else bins.set(kk, [c]);
+            }
+        }
+    };
+    canyonFields.forEach((f, c) => {
+      const poly = canyonPolys[c]!;
+      seed(f, 17, Math.max(-APRON, poly.minX - 90), Math.min(ZONE + APRON, poly.maxX + 90), Math.max(-APRON, poly.minZ - 90), Math.min(ZONE + APRON, poly.maxZ + 90), c ? 0.5 : 0.62, (x, z, q) => {
+        nearest(poly, x, z);
+        const floor = nr.a[1]!;
+        const bench = nr.side > 0 ? nr.a[3]! : nr.a[2]!;
+        const run = canyonRun(nr.a[0]!);
+        if (floor > 236) return null;
+        const foot = floor < 60 ? 35 + bench : runOf(250, floor) * run - CANYON_BACK;
+        return { foot, in: foot - 5, y0: floor, H: c ? 3.5 + 5 * q : 7 + 15 * q * q };
+      });
+    });
+    basinFields.forEach((f, i) => {
+      const b = BASINS[i]!;
+      seed(f, 17, b.x - b.r, b.x + b.r, b.z - b.r, b.z + b.r, 0.55, (_x, _z, q) => ({ foot: 35, in: 30, y0: b.floorY, H: 7 + 15 * q * q }));
+    });
+    butteFields.forEach((f, r) => {
+      const def = RISERS[r]!;
+      const m = f.radius + f.talus + 20;
+      const xs = def.spine.map((p) => p[0]!);
+      const zs = def.spine.map((p) => p[1]!);
+      const high = def.top - def.base;
+      // (one that stands on another butte's top sheds its scree there, not off the edge into the air)
+      if (def.base > MESA_Y + 20) return;
+      seed(f, clamp(f.radius * 0.8, 8, 17), Math.min(...xs) - m, Math.max(...xs) + m, Math.min(...zs) - m, Math.max(...zs) + m, 0.6, (_x, _z, q) => ({
+        foot: f.talus * 0.6,
+        in: f.talus * 0.3,
+        y0: def.base,
+        H: clamp(high * 0.2, 5, 24) * (0.45 + 0.75 * q),
+      }));
+    });
+  }
+  return _cones!.get(coneKey(x, z));
+}
+
+/** The pins (pins.ts) by 8 m squares, each square holding all that can reach a column in it. */
+// (metres from the cube's own sides)
+const PIN_NEAR = 3.2;
+const PIN_FAR = 11;
+const PIN_HALF = PIN_SIZE / 2;
+const off1 = (d: number): number => Math.max(0, Math.abs(d) - PIN_HALF);
+const PIN_BIN = 8;
+let asBuilt = false;
+/** The rock as the zone was built on it, uncarved: for tools/world/pins.ts, and `bake.ts --as-built`. */
+export function useAsBuilt(on: boolean): void {
+  asBuilt = on;
+}
+let _pins: Map<number, number[]> | null = null;
+function pinsNear(x: number, z: number): readonly number[] | undefined {
+  if (!_pins) {
+    _pins = new Map();
+    const p = pins();
+    for (let i = 0; i < p.length; i += 4) {
+      const R = PIN_FAR + PIN_HALF;
+      const a0 = Math.floor((p[i]! - R) / PIN_BIN);
+      const a1 = Math.floor((p[i]! + R) / PIN_BIN);
+      const c0 = Math.floor((p[i + 2]! - R) / PIN_BIN);
+      const c1 = Math.floor((p[i + 2]! + R) / PIN_BIN);
+      for (let a = a0; a <= a1; a++)
+        for (let c = c0; c <= c1; c++) {
+          const k = (a + 64) * 1024 + c + 64;
+          const l = _pins.get(k);
+          if (l) l.push(p[i]!, p[i + 1]!, p[i + 2]!, p[i + 3]!);
+          else _pins.set(k, [p[i]!, p[i + 1]!, p[i + 2]!, p[i + 3]!]);
+        }
+    }
+  }
+  return _pins.get((Math.floor(x / PIN_BIN) + 64) * 1024 + Math.floor(z / PIN_BIN) + 64);
+}
+
+/** Is there a pin within `r` of a place, above `y`? */
+function pinnedTop(x: number, z: number, r: number, y: number): boolean {
+  for (let a = Math.floor((x - r) / PIN_BIN); a <= Math.floor((x + r) / PIN_BIN); a++)
+    for (let c = Math.floor((z - r) / PIN_BIN); c <= Math.floor((z + r) / PIN_BIN); c++) {
+      const l = pinsNear((a + 0.5) * PIN_BIN, (c + 0.5) * PIN_BIN);
+      if (l) for (let i = 0; i < l.length; i += 4) if (l[i + 1]! > y && (l[i]! - x) ** 2 + (l[i + 2]! - z) ** 2 < r * r) return true;
+    }
+  return false;
+}
+
+/** How free the rock is to be carved at a place: 0 where something stands on it, 1 out of its reach. */
+export function freeAt(x: number, y: number, z: number): number {
+  if (asBuilt) return 0;
+  let q = PIN_FAR * PIN_FAR;
+  const l = pinsNear(x, z);
+  if (l)
+    for (let i = 0; i < l.length; i += 4) {
+      if (l[i + 3] === 2) continue;
+      q = Math.min(q, off1(l[i]! - x) ** 2 + off1(l[i + 1]! - y) ** 2 + off1(l[i + 2]! - z) ** 2);
+    }
+  return smoothstep(PIN_NEAR, PIN_FAR, Math.sqrt(q));
+}
+
+/** The tone of the block of rock at a place, 0 to 1 (the bake lays it on the mesh, base/mat.ts colours by it). */
+export function toneAt(x: number, y: number, z: number): number {
+  let best = Infinity;
+  let f: Field | null = null;
+  for (let i = 0; i < canyonFields.length; i++) {
+    const p = canyonPolys[i]!;
+    if (x < p.minX - 110 || x > p.maxX + 110 || z < p.minZ - 110 || z > p.maxZ + 110) continue;
+    const a = Math.abs(canyonFields[i]!.raw(x, z) - 10);
+    if (a < best) (best = a), (f = canyonFields[i]!);
+  }
+  for (const b of basinFields) {
+    const a = Math.abs(b.raw(x, z) - 10);
+    if (a < best) (best = a), (f = b);
+  }
+  for (let r = 0; r < butteFields.length; r++) {
+    if (y < RISERS[r]!.base - 4) continue;
+    const a = Math.abs(butteFields[r]!.raw(x, z)) * 0.8;
+    if (a < best) (best = a), (f = butteFields[r]!);
+  }
+  return f ? blockTone(f, x, z, y) : 0.5;
+}
+
+const canyonScarps = Array.from({ length: 8 }, () => new Scarp());
+const butteScarps = Array.from({ length: 6 }, () => new Scarp());
+/** The pins this column feels, three by three: height, level distance squared, and its kind (1 under the open sky, 0 under rock, 2 deep inside it). */
+const colPins = new Float32Array(3072);
+
 // ------------------------------------------------------------ column eval
 
 const entries: Entry[] = Array.from({ length: 8 }, () => ({
@@ -342,6 +584,34 @@ export function mesaTop(x: number, z: number): number {
   return top;
 }
 
+/** Lay a canyon's wall for a column: rim, terraces, the bench if it has one, the lower wall, the floor. */
+function layCanyon(w: Scarp, f: Field, x: number, z: number, top: number, floor: number, bench: number, half: number): void {
+  w.set(f, x, z);
+  const run = canyonRun(half);
+  const rim = top - w.drop;
+  w.push(-1e4, rim);
+  let a = -CANYON_BACK * clamp(half / 64, 0.3, 1);
+  w.push(a, rim);
+  const shelf = top - 127;
+  if (bench > 0.5 && floor < shelf) {
+    a = w.lay(a, rim, shelf, run);
+    a = Math.max(a, 13 + bench);
+    w.push(a, shelf);
+    a = w.lay(a, shelf, floor, run);
+  } else a = w.lay(a, rim, floor, run);
+  w.push(1e4, floor);
+}
+
+/** Lay a butte's: its broken top, its terraces, and a foot that runs under the mesa it stands on. */
+function layButte(w: Scarp, f: Butte, x: number, z: number, base: number, top: number): void {
+  w.set(f, x, z);
+  const brow = Math.max(base + 6, top - w.drop);
+  w.push(-1e4, brow);
+  // (a column that lost its top is as thick where it broke as it was)
+  const a = w.lay(-f.back + runOf(top, brow) * f.k, brow, base - 2, f.k);
+  w.push(a + 0.02, -1e4);
+}
+
 /**
  * Evaluate the density of a whole column. `out[j]` is the density at
  * y = y0 + j * dy, `mats[j]` the material the rock would show there.
@@ -356,7 +626,7 @@ export function densityColumn(
   mats: Uint8Array,
   off = 0,
 ): void {
-  const warp = 9 * fbm2(x / 70 + 3.1, z / 70 - 1.7, 3) + 3 * fbm2(x / 23, z / 23, 2);
+  const warp = warpAt(x, z);
   const tilt = 3.5 * noise2(x / 130, z / 130) + 0.8 * noise2(x / 31, z / 31);
   const top = mesaTop(x, z);
 
@@ -368,17 +638,23 @@ export function densityColumn(
     nearest(poly, x, z);
     const hw = nr.a[0]!;
     const t = hw - nr.dist + warp * (hw > 50 ? 1 : 0.45);
-    if (t < -16) continue;
-    const e = entries[ne++]!;
+    if (t < -18) continue;
+    const floor = nr.a[1]!;
+    const bench = nr.side > 0 ? nr.a[3]! : nr.a[2]!;
+    const half = nr.a[0]!;
+    const e = entries[ne]!;
     e.t = t;
-    canyonProfile(e, top, nr.a[1]!, nr.side > 0 ? nr.a[3]! : nr.a[2]!);
+    canyonProfile(e, top, floor, bench);
+    layCanyon(canyonScarps[ne++]!, canyonFields[c]!, x, z, top, floor, bench, half);
   }
-  for (const b of BASINS) {
+  for (let i = 0; i < BASINS.length; i++) {
+    const b = BASINS[i]!;
     const t = b.r - Math.hypot(x - b.x, z - b.z) + warp;
-    if (t < -16) continue;
-    const e = entries[ne++]!;
+    if (t < -18) continue;
+    const e = entries[ne]!;
     e.t = t;
     canyonProfile(e, top, b.floorY, 0);
+    layCanyon(canyonScarps[ne++]!, basinFields[i]!, x, z, top, b.floorY, 0, b.r);
   }
 
   // --- risers
@@ -400,12 +676,13 @@ export function densityColumn(
     }
     const talus = def.talus ?? 10;
     const tb = -rd + warp * 0.22 + 1.6 * noise2(x / 8 + r * 3.3, z / 8);
-    if (tb < -talus - 9) continue;
+    if (tb < -talus - 16) continue;
     if (nrz >= riserEntries.length) break;
-    const e = riserEntries[nrz++]!;
+    const e = riserEntries[nrz]!;
     e.t = tb;
     e.k = clamp(radius / 22, 0.3, 1);
     riserProfile(e, def.base, def.top, talus, radius);
+    layButte(butteScarps[nrz++]!, butteFields[r]!, x, z, def.base, def.top);
   }
 
   // --- river
@@ -445,7 +722,21 @@ export function densityColumn(
     segYMax = Math.max(segYMax, py + op.h + 3);
   }
 
-  const simple = ne === 0 && nrz === 0;
+  const cones = conesNear(x, z);
+  const simple = ne === 0 && nrz === 0 && !cones;
+  let np = 0;
+  if (!simple) {
+    const pl = pinsNear(x, z);
+    if (pl)
+      for (let i = 0; i < pl.length && np < colPins.length; i += 4) {
+        const hd = off1(pl[i]! - x) ** 2 + off1(pl[i + 2]! - z) ** 2;
+        if (hd > PIN_FAR * PIN_FAR) continue;
+        colPins[np++] = pl[i + 1]!;
+        colPins[np++] = hd;
+        colPins[np++] = pl[i + 3]!;
+      }
+  }
+  const roll = dip(x, z);
 
   for (let j = 0; j < ny; j++) {
     const y = y0 + j * dy;
@@ -455,23 +746,76 @@ export function densityColumn(
     if (simple) {
       d = top - y;
     } else {
-      const yy = y + tilt;
-      const L = ledge(yy);
-      const n3 = 1.2 * fbm3(x / 15, y / 10, z / 15, 2);
-      const jt = joint(x, y, z);
-      const push = L + n3 + jt;
-      d = 1e9;
-      for (let i = 0; i < ne; i++) {
-        const e = entries[i]!;
-        // Ledges fade out on the flats so floors and rims stay walkable.
-        const sd = profileSD(e.pt, e.py, e.n, e.t - push, y);
-        d = d > 1e8 ? sd : smin(d, sd, 5);
+      // how free the rock is here to be carved: not at all where something stands on it
+      let near2 = PIN_FAR * PIN_FAR;
+      // (and how near, across the level, to something below that stands under the open sky)
+      let sky2 = PIN_FAR * PIN_FAR;
+      // (and how much of the old wall must stay under something above, so it is not left on a shelf)
+      let hang = 1e9;
+      // (and how near to something deep inside the rock: there rock may be added, never taken)
+      let deep2 = PIN_FAR * PIN_FAR;
+      for (let i = 0; i < np; i += 3) {
+        const dv = colPins[i]! - y;
+        const hd = colPins[i + 1]!;
+        const q = off1(dv) ** 2 + hd;
+        if (colPins[i + 2] === 2) {
+          if (q < deep2) deep2 = q;
+          continue;
+        }
+        if (q < near2) near2 = q;
+        if (dv < 0 && colPins[i + 2] === 1 && hd < sky2) sky2 = hd;
+        if (dv > 0) hang = Math.min(hang, Math.max(0, Math.sqrt(hd) - PIN_NEAR) * 0.8 + Math.max(0, dv - 4) * 0.3);
       }
-      if (ne === 0) d = top - y;
-      for (let i = 0; i < nrz; i++) {
-        const e = riserEntries[i]!;
-        const sd = profileSD(e.pt, e.py, e.n, e.t + (L * 0.8 + n3 + jt * 0.8) * e.k, y);
-        d = -smin(-d, -sd, 2);
+      const free = asBuilt ? 0 : smoothstep(PIN_NEAR, PIN_FAR, Math.sqrt(near2));
+      const under = sky2 < PIN_FAR * PIN_FAR;
+      d = 0;
+      const deep = asBuilt ? 0 : 1 - smoothstep(PIN_NEAR, PIN_FAR, Math.sqrt(deep2));
+      if (free < 1 || under || hang < 9 || deep > 0) {
+        const yy = y + tilt;
+        const L = ledge(yy);
+        const n3 = 1.2 * fbm3(x / 15, y / 10, z / 15, 2);
+        const jt = joint(x, y, z);
+        const push = L + n3 + jt;
+        d = 1e9;
+        for (let i = 0; i < ne; i++) {
+          const e = entries[i]!;
+          // Ledges fade out on the flats so floors and rims stay walkable.
+          const sd = profileSD(e.pt, e.py, e.n, e.t - push, y);
+          d = d > 1e8 ? sd : smin(d, sd, 5);
+        }
+        if (ne === 0) d = top - y;
+        for (let i = 0; i < nrz; i++) {
+          const e = riserEntries[i]!;
+          const sd = profileSD(e.pt, e.py, e.n, e.t + (L * 0.8 + n3 + jt * 0.8) * e.k, y);
+          d = -smin(-d, -sd, 2);
+        }
+      }
+      if (free > 0) {
+        const ci = courseAt(y - roll);
+        let g = 1e9;
+        for (let i = 0; i < ne; i++) {
+          const w = canyonScarps[i]!;
+          const sd = profileSD(w.pt, w.py, w.n, w.a - w.proud(y, ci), y);
+          g = g > 1e8 ? sd : smin(g, sd, 2);
+        }
+        if (ne === 0) g = top - y;
+        for (let i = 0; i < nrz; i++) {
+          const w = butteScarps[i]!;
+          const sd = profileSD(w.pt, w.py, w.n, w.a - w.proud(y, ci), y);
+          g = -smin(-g, -sd, 1);
+        }
+        if (cones)
+          for (const c of cones) {
+            if (y > c.y || y < c.y0 - 4) continue;
+            const r = Math.hypot(x - c.x, z - c.z) * (1 + 0.16 * noise2(x / 7, z / 7));
+            const q = (c.y - c.slope * r - y) * 0.8;
+            if (q > g - 1.5) g = smax(g, q, 1.5);
+          }
+        // what stands under the sky keeps it: no new rock leans out over a road or a mouth
+        if (hang < 9 && y > 30) g = Math.max(g, d - hang);
+        if (deep > 0) g = Math.max(g, d - (1 - deep) * 9);
+        if (under) g = Math.min(g, d + Math.max(0, Math.sqrt(sky2) - PIN_NEAR));
+        d += (g - d) * free;
       }
     }
 

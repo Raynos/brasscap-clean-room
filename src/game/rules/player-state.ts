@@ -10,7 +10,7 @@ import { BASE_BAG_SLOTS, type EquipResult, type EquipSlot, Inventory } from './i
 import { MAX_LEVEL, playerBaseHp, playerBaseStamina, xpToNext } from './leveling';
 
 /** The save's version (rules/save.ts): 2 is the enveloped save with its world stamp. */
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 /** Flag key holding the extra saddlebag slots from used upgrades. */
 export const BAG_SLOTS_FLAG = 'bag_slots';

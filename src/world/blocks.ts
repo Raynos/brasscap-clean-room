@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { LAYER_SHADOW_FAR, LAYER_SHADOW_NEAR } from '../render/shadows';
 import { blockKey, drawnRange, LEVELS, settle, type Band, type PieceWant, type Reach } from './blocks-logic';
+import { clear, standFor, underRock, type HeightAt } from './unseen';
 
 /** A band of what is not drawn far (blocks-logic.ts `Reach`), with the box of its triangles. */
 export interface BoxBand extends Band {
@@ -28,7 +29,43 @@ export interface Piece extends PieceWant {
   box: THREE.Box3;
   /** What of a mesh piece is not drawn far (blocks-logic.ts), in counts of its own indices. */
   reach?: BoxReach;
+  /** Points of it that stand for the whole, and whether the land hides every one from the camera (unseen.ts). */
+  pts?: Float32Array;
+  hid?: boolean;
+  tris?: number;
 }
+
+/** Points on a mesh, or over the instances of a batch, for `Piece.pts`. */
+function pointsOf(o: THREE.Object3D, want: number): Float32Array {
+  const im = o as THREE.InstancedMesh;
+  if (im.isInstancedMesh) {
+    const g = im.geometry;
+    if (!g.boundingBox) g.computeBoundingBox();
+    const top = g.boundingBox!.max.y * 0.8;
+    const m = im.instanceMatrix.array;
+    return standFor(im.count, (i, out) => {
+      out[0] = m[i * 16 + 12]! + m[i * 16 + 4]! * top;
+      out[1] = m[i * 16 + 13]! + m[i * 16 + 5]! * top;
+      out[2] = m[i * 16 + 14]! + m[i * 16 + 6]! * top;
+    }, want);
+  }
+  const g = (o as THREE.Mesh).geometry;
+  const p = g.attributes.position!;
+  const idx = g.index!;
+  const from = g.drawRange.start;
+  const n = Math.min(idx.count, g.drawRange.count);
+  return standFor(n, (i, out) => {
+    const v = idx.getX(from + i);
+    out[0] = p.getX(v);
+    out[1] = p.getY(v);
+    out[2] = p.getZ(v);
+  }, want);
+}
+
+const trisOf = (o: THREE.Object3D): number => {
+  const m = o as THREE.InstancedMesh;
+  return (Math.min(m.geometry.index!.count, m.geometry.drawRange.count) / 3) * (m.isInstancedMesh ? m.count : 1);
+};
 
 /** A piece standing on its own (no cull of its own: always drawn, always seen). */
 export function piece(o: THREE.Object3D, box: THREE.Box3, reach?: BoxReach): Piece {
@@ -135,13 +172,24 @@ function rangeGeometry(whole: THREE.BufferGeometry, start: number, count: number
  * A whole of pieces of which some hold content that is not drawn far (`Reach`): an index of its
  * own into the merged buffers, every piece's base first, then each band of every piece, the
  * furthest reaching first, so one draw range takes in what is near enough. Only the indices are
- * new; the vertices are the merged ones.
+ * new; the vertices are the merged ones. A whole is only drawn from `near` on, so a band that is
+ * gone by then is left out of it.
  */
-function bandedGeometry(whole: THREE.BufferGeometry, pieces: Piece[], range: (p: Piece) => [number, number], box: THREE.Box3): { g: THREE.BufferGeometry; reach: BoxReach } {
+function bandedGeometry(whole: THREE.BufferGeometry, pieces: Piece[], range: (p: Piece) => [number, number], box: THREE.Box3, near: number): { g: THREE.BufferGeometry; reach: BoxReach } {
   const src = whole.index!.array;
-  const fars = [...new Set(pieces.flatMap((p) => (p.reach?.bands ?? []).map((b) => b.far)))].sort((a, b) => b - a);
+  const fars = [...new Set(pieces.flatMap((p) => (p.reach?.bands ?? []).map((b) => b.far)))].filter((f) => f > near).sort((a, b) => b - a);
   let n = 0;
-  for (const p of pieces) n += range(p)[1];
+  for (const p of pieces) {
+    if (!p.reach) n += range(p)[1];
+    else {
+      n += p.reach.base;
+      let from = p.reach.base;
+      for (const b of p.reach.bands) {
+        if (b.far > near) n += b.end - from;
+        from = b.end;
+      }
+    }
+  }
   const out = new (src.constructor as new (n: number) => THREE.TypedArray)(n);
   let at = 0;
   const copy = (from: number, to: number) => {
@@ -176,6 +224,9 @@ function bandedGeometry(whole: THREE.BufferGeometry, pieces: Piece[], range: (p:
   g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
   return { g, reach: { base, bands, box: baseBox, sphere: baseBox.getBoundingSphere(new THREE.Sphere()) } };
 }
+
+/** Hidden triangles that are worth one more draw. */
+const HID_EACH = 1500;
 
 const _fr = new THREE.Frustum();
 const _vp = new THREE.Matrix4();
@@ -289,6 +340,9 @@ export class Blocks {
     let list = this.open.get(group);
     if (!list) this.open.set(group, (list = []));
     list.push(p);
+    p.pts = pointsOf(p.o, this.storeys ? 14 : 30);
+    p.tris = trisOf(p.o);
+    this.all.push(p);
   }
 
   /**
@@ -323,7 +377,7 @@ export class Blocks {
           const at = new Map(order.map((p, i) => [p, i]));
           whole = (n) => {
             if (n.pieces.some((p) => p.reach)) {
-              const b = bandedGeometry(merged.whole, n.pieces, (p) => merged.ranges[at.get(p)!]!, n.box);
+              const b = bandedGeometry(merged.whole, n.pieces, (p) => merged.ranges[at.get(p)!]!, n.box, n.near);
               const o = new THREE.Mesh(b.g, mat);
               banded(o, b.reach, this.cam);
               return o;
@@ -354,8 +408,49 @@ export class Blocks {
 
   /** Show each block whole or by what is in it, as its pieces' own culls want, for a camera at `cam`. */
   update(cam: THREE.Vector3): void {
+    this.hide(cam);
     this.cam.copy(cam);
     for (const n of this.roots) this.visit(n, cam, null);
+  }
+
+  /** The land's height (terrain.ts), set once the rock is loaded: with it, what the land hides is not drawn. */
+  static land: HeightAt | null = null;
+  private readonly all: Piece[] = [];
+  private next = 0;
+  /** Pieces still to ask of before the picture is right for where the camera stood at `asked`. */
+  private left = 0;
+  private readonly asked = new THREE.Vector3(Infinity, 0, 0);
+
+  /**
+   * Ask whether the land hides them: of a sixteenth of the pieces a frame while the camera moves, of all
+   * at once when it has jumped, of none while it stands.
+   */
+  private hide(cam: THREE.Vector3): void {
+    const h = Blocks.land;
+    if (!h || !this.all.length) return;
+    if (underRock(h, cam.x, cam.y, cam.z)) {
+      for (const p of this.all) p.hid = false;
+      this.next = -1;
+      return;
+    }
+    const jump = this.next < 0 || this.cam.distanceToSquared(cam) > 36;
+    if (this.next < 0) this.next = 0;
+    if (jump || this.asked.distanceToSquared(cam) > 0.25) {
+      this.left = this.all.length;
+      this.asked.copy(cam);
+    }
+    if (this.left <= 0) return;
+    const n = jump ? this.all.length : Math.ceil(this.all.length / 16);
+    this.left -= n;
+    for (let k = 0; k < n; k++) {
+      const p = this.all[(this.next + k) % this.all.length]!;
+      const far = p.box.distanceToPoint(cam) > LEVELS[LEVELS.length - 1]!.near;
+      let hid = far;
+      const q = p.pts!;
+      for (let i = 0; hid && i < q.length; i += 3) if (clear(h, cam.x, cam.y, cam.z, q[i]!, q[i + 1]!, q[i + 2]!)) hid = false;
+      p.hid = hid;
+    }
+    this.next = (this.next + n) % this.all.length;
   }
 
   /** Where the camera stood at the last update. */
@@ -371,10 +466,18 @@ export class Blocks {
       // a frame to save 100k triangles)
       else if (k === 1 && n.kids.length) s = 'inside';
     }
+    // what the land hides: all of a block, or enough of it that its pieces are cheaper than the whole
+    if (s === 'whole' && seen) {
+      let hid = 0;
+      let open = 0;
+      for (const p of n.pieces) p.hid ? (hid += p.tris!) : open++;
+      if (!open) seen = false;
+      else if (hid > HID_EACH * open) s = 'inside';
+    }
     if (s === 'inside') {
       if (n.whole && n.whole.visible) n.whole.visible = false;
       if (n.kids.length) for (const k of n.kids) this.visit(k, cam, fr);
-      else for (const p of n.pieces) show(p.o, p.want, p.sees);
+      else for (const p of n.pieces) show(p.o, p.want, p.sees && !p.hid);
     } else {
       this.hideInside(n);
       show(n.whole!, s === 'whole', n.pieces[0]!.sees && seen);

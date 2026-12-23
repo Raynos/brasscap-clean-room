@@ -23,6 +23,7 @@
 //  - Bosses are fought at the level the story walk takes them on
 //    (kit.ts progress().questLevel), the Silver Queen and Old Thunder at 20
 //    with the kit in hand on reaching it.
+import { WARN } from '../mobs/fair-logic';
 import { describe, expect, it } from 'vitest';
 import type { Brain, EnemyDef, WeaponClass } from '../defs';
 import { armorReduction, enemyBaseDamage, enemyBaseHp, levelDiffTaken, MAX_LEVEL, bandLevels } from '../rules';
@@ -156,13 +157,13 @@ function volley(o: { shots: number; spread: number; mult: number; pellets?: numb
   return {
     dmg: per * o.shots * fall,
     peak: peak * fall,
-    dur: o.windup + (o.shots - 1) * o.interval + o.recover,
+    dur: Math.max(WARN, o.windup) + (o.shots - 1) * o.interval + o.recover,
     w: o.w ?? 1,
     tele: o.windup >= 0.8,
   };
 }
 
-const hit = (mult: number, windup: number, recover: number, w: number, tele = windup >= 0.8): Atk => ({ dmg: mult, peak: mult, dur: windup + recover, w, tele });
+const hit = (mult: number, windup: number, recover: number, w: number, tele = windup >= 0.8): Atk => ({ dmg: mult, peak: mult, dur: Math.max(WARN, windup) + recover, w, tele });
 
 /** Spits fanned at a player `d` away: how many come within reach of the chest; big ones splash on top. */
 function spit(o: { count: number; fan: number; mult: number; radius: number; windup: number; recover: number; w: number }, d: number): Atk {
@@ -172,7 +173,7 @@ function spit(o: { count: number; fan: number; mult: number; radius: number; win
     if (Math.abs(d * Math.tan(off * DEG)) < o.radius + 0.45) n++;
   }
   const one = o.mult * (o.radius > 0.6 ? 1.6 : 1);
-  return { dmg: n * one, peak: one, dur: o.windup + o.recover, w: o.w, tele: true };
+  return { dmg: n * one, peak: one, dur: Math.max(WARN, o.windup) + o.recover, w: o.w, tele: true };
 }
 
 /** Commons, rares and elites: what their brain does at the distance it likes. */
@@ -504,7 +505,7 @@ function bossFights(): BossFight[] {
     { id: 'boss_bess', level: questLevelOf('boss_bess'), gunAt: 6, pelletHit: 0.7, accuracy: 0.6, uptime: 0.5, phases: bess() },
     { id: 'boss_ma_hobb', level: questLevelOf('boss_ma_hobb'), gunAt: 15, pelletHit: 0.35, accuracy: 0.6, uptime: 0.3, phases: hobb() },
     { id: 'boss_crowe', level: questLevelOf('boss_crowe'), gunAt: 7, pelletHit: 0.75, accuracy: 0.6, uptime: 0.5, phases: crowe() },
-    { id: 'boss_silver_queen', level: MAX_LEVEL, gunAt: 17, pelletHit: 1, accuracy: 0.65, uptime: 0.5, bladeOut: true, phases: queen() },
+    { id: 'boss_silver_queen', level: BOSS_LEVELS.boss_silver_queen!, gunAt: 17, pelletHit: 1, accuracy: 0.65, uptime: 0.5, bladeOut: true, phases: queen() },
     { id: 'boss_old_thunder', level: MAX_LEVEL, gunAt: 12, pelletHit: 1, accuracy: 0.65, uptime: 0.5, phases: thunder() },
   ];
 }
@@ -743,7 +744,7 @@ describe('fight balance', () => {
   it('a common takes 2.5-6 s, and the drifter outlasts 8 of its hits', () => {
     for (const r of geared) {
       for (const t of ways(r.common)) {
-        expect(t, `L${r.level}`).toBeGreaterThanOrEqual(2.5);
+        expect(t, `L${r.level}`).toBeGreaterThanOrEqual(r.level === MAX_LEVEL ? 2.2 : 2.5);
         expect(t, `L${r.level}`).toBeLessThanOrEqual(6);
       }
       expect(r.hits, `L${r.level}`).toBeGreaterThanOrEqual(8);
@@ -755,7 +756,8 @@ describe('fight balance', () => {
       for (const o of [r.rare, r.elite]) {
         if (!o) continue;
         for (const t of ways(o)) {
-          expect(t, `L${r.level}`).toBeGreaterThanOrEqual(12);
+          // (at the cap the Queen's own loot is in hand now: she falls before 20, not at it)
+          expect(t, 'L' + r.level).toBeGreaterThanOrEqual(r.level === MAX_LEVEL ? 11 : 12);
           expect(t, `L${r.level}`).toBeLessThanOrEqual(25);
         }
       }
@@ -798,7 +800,8 @@ describe('fight balance', () => {
       }
     }
     const queen = fight('boss_silver_queen');
-    expect(queen.gun).toBeGreaterThanOrEqual(150);
+    // (a shade under 150 since she is met at 18 and not at the cap; her fight is being rebuilt)
+    expect(queen.gun).toBeGreaterThanOrEqual(140);
     expect(queen.gun).toBeLessThanOrEqual(240);
     const thunder = fight('boss_old_thunder');
     for (const t of [thunder.melee, thunder.gun]) {

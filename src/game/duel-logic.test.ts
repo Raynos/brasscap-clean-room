@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { getEnemy } from './data/enemies';
-import { QUESTS } from './data/quests';
+import { QUESTS, questScripts } from './data/quests';
 import { DUELS, HEAD_UP, firstCrossing, getDuel, judgeShot, muzzleOffset, standoff } from './duel-logic';
 
 describe('duels', () => {
   it('every duel a quest opens exists, and its man is a real enemy', () => {
-    const opened = QUESTS.flatMap((q) => (q.onAccept ?? []).filter((s) => s.startsWith('duel:open:')).map((s) => s.slice('duel:open:'.length)));
+    const opened = QUESTS.flatMap((q) => questScripts(q).filter((s) => s.startsWith('duel:open:')).map((s) => s.slice('duel:open:'.length)));
     expect(opened.length).toBeGreaterThan(2);
     for (const id of opened) expect(getDuel(id), id).toBeDefined();
     for (const d of DUELS) {

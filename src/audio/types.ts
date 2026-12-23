@@ -23,7 +23,7 @@ export const SFX_NAMES = [
   // horse
   'hoof', 'whinny', 'snort', 'mount',
   // train
-  'whistle', 'train_bell', 'brake_screech', 'coupler_clank', 'steam_burst',
+  'whistle', 'whistle_long', 'whistle_short', 'knock_iron', 'train_bell', 'brake_screech', 'coupler_clank', 'steam_burst',
   // creatures
   'coyote_howl', 'coyote_yip', 'growl', 'rattle', 'snake_hiss',
   'wyrm_roar', 'wyrm_burst', 'vulture_screech', 'bat_squeak',

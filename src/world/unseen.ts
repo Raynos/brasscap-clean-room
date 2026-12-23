@@ -1,0 +1,70 @@
+// What the rock hides. The mesa top cannot see the camps on the canyon floor,
+// nor one camp the next round a bend, yet both were in the view's cone and
+// were drawn behind the rock: a third of Main Street's triangles. The land is
+// one height to a place, near enough, and never changes, so whether a far
+// block of it can be seen is a question of a few straight lines over the
+// height map. Pure functions, no three.js: blocks.ts asks, a few blocks a frame.
+
+export type HeightAt = (x: number, z: number) => number;
+
+/** Rock this far over a line of sight blocks it. (Less is a lip or a bump the map has rounded.) */
+const OVER = 2;
+/** How much of a line's far end may lie under rock: what is asked about may stand beneath an overhang. */
+const EAVES = 26;
+/** Nearer than this to either end nothing counts: the ground a thing stands on is not in its way. */
+const SKIP = 5;
+
+/**
+ * Is there a clear line from the eye to a point, over the land? `true` when in
+ * doubt. (An arch or a tunnel has rock over it and reads as solid; nothing in
+ * the zone is seen only through one from more than 75 m, where this is asked.)
+ */
+export function clear(h: HeightAt, ex: number, ey: number, ez: number, x: number, y: number, z: number): boolean {
+  const dx = ex - x;
+  const dy = ey - y;
+  const dz = ez - z;
+  const d = Math.hypot(dx, dy, dz);
+  if (d < SKIP * 3) return true;
+  let eaves = true;
+  for (let t = SKIP; t < d - SKIP; t += t < 40 || d - t < 40 ? 3 : 6) {
+    const k = t / d;
+    const over = h(x + dx * k, z + dz * k) - (y + dy * k);
+    if (over < OVER) eaves = false;
+    else if (!eaves || t > EAVES) return false;
+  }
+  return true;
+}
+
+/** Is the eye itself under rock (a mine, a tunnel)? Then the map can say nothing of what it sees. */
+export const underRock = (h: HeightAt, x: number, y: number, z: number): boolean => h(x, z) > y + 2;
+
+/**
+ * A few points that stand for a thing: of all its vertices, ones as far from
+ * one another as can be, its highest first. `at(i)` writes vertex i to `out`.
+ */
+export function standFor(count: number, at: (i: number, out: Float64Array) => void, want: number): Float32Array {
+  const N = Math.min(count, 360);
+  const v = new Float64Array(3);
+  const P = new Float32Array(N * 3);
+  let top = 0;
+  for (let i = 0; i < N; i++) {
+    at(Math.floor(((i + 0.5) / N) * count), v);
+    P.set(v, i * 3);
+    if (v[1]! > P[top * 3 + 1]!) top = i;
+  }
+  const n = Math.min(want, N);
+  const out = new Float32Array(n * 3);
+  const far = new Float32Array(N).fill(Infinity);
+  let next = top;
+  for (let k = 0; k < n; k++) {
+    const [x, y, z] = [P[next * 3]!, P[next * 3 + 1]!, P[next * 3 + 2]!];
+    out.set([x, y, z], k * 3);
+    let best = -1;
+    for (let i = 0; i < N; i++) {
+      const d = (P[i * 3]! - x) ** 2 + (P[i * 3 + 1]! - y) ** 2 + (P[i * 3 + 2]! - z) ** 2;
+      if (d < far[i]!) far[i] = d;
+      if (far[i]! > best) (best = far[i]!), (next = i);
+    }
+  }
+  return out;
+}

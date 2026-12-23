@@ -24,8 +24,10 @@ import {
   boardMarker,
   buildConversation,
   discoveryBanner,
+  CLAIM,
   discoveryLine,
   EXTRA_ANCHORS,
+  findable,
   inDiscoverRange,
   Interactions,
   markerLook,
@@ -204,6 +206,7 @@ export class Rpg implements System {
         label: `Talk to ${a.def.name}`,
         icon: 'chat',
         kind: 'npc',
+        claim: () => (a.beckon ? CLAIM.work : g.time - (this.heard.get(a) ?? -Infinity) > CLAIM.quiet ? CLAIM.word : 0),
         enabled: () => a.built && a.free && a.dist < 8,
         use: () => this.talkTo(a),
       });
@@ -323,8 +326,11 @@ export class Rpg implements System {
     this.placeT -= dt;
     if (this.placeT <= 0) {
       this.placeT = 0.25;
-      this.checkDiscovery();
-      this.checkRegion();
+      // (half the canyon goes by in the opening's dark: none of it is found from there)
+      if (!g.story?.opening.on) {
+        this.checkDiscovery();
+        this.checkRegion();
+      }
     }
     // the places found on a walk are said in one line, once the walk has gone a few seconds without another
     if (this.found.length) {
@@ -341,10 +347,11 @@ export class Rpg implements System {
 
     // the prompt and the interact button
     let best: Interactable | null = null;
-    if (!this.panels.isOpen && !g.state.dead && !this.travelling) {
+    if (!this.panels.isOpen && !g.state.dead && !this.travelling && !g.story?.opening.busy) {
       const f = pl.forward;
       best = this.interact.pick(pl.pos.x, pl.pos.y, pl.pos.z, f.x, f.z);
     }
+    pl.hasPrompt = best !== null;
     if (best !== this.prompted) {
       this.prompted = best;
       g.hud.prompt(best ? best.label : null, best?.icon ?? 'interact');
@@ -383,6 +390,10 @@ export class Rpg implements System {
   get talkPartner(): NpcActor | null {
     return this.talkWith;
   }
+  /** When each of them last said their piece (game seconds). */
+  private heard = new Map<NpcActor, number>();
+  /** The talk under way has a job in it, given or handed in: a fight starting somewhere does not end it. */
+  private talkWork = false;
   private talkStart = new THREE.Vector3();
   private talkHurt = false;
   private talkFight = false;
@@ -401,7 +412,7 @@ export class Rpg implements System {
       moved: Math.hypot(p.x - this.talkStart.x, p.z - this.talkStart.z),
       apart: Math.hypot(p.x - a.pos.x, p.z - a.pos.z),
       hurt: this.talkHurt,
-      fight: !this.talkFight && (g.mobs?.inCombat ?? 0) > 0,
+      fight: !this.talkFight && !this.talkWork && (g.mobs?.inCombat ?? 0) > 0,
       dead: g.state.dead,
     });
     if (!holds) this.panels.close();
@@ -420,6 +431,7 @@ export class Rpg implements System {
     if (!chained) bus.emit('npc:talked', { npcId: id });
     const conv = buildConversation(this.quests, id, g.state.level);
     const handIns = conv.turnIns.length > 0;
+    this.talkWork = handIns || conv.offers.length > 0;
     a.talking = true;
     this.talkWith = a;
     this.talkStart.copy(g.player.pos);
@@ -432,6 +444,7 @@ export class Rpg implements System {
     this.frameTalk(a);
     this.panels.openDialogue(conv, () => {
       a.talking = false;
+      this.heard.set(a, g.time);
       if (this.talkWith === a) this.talkWith = null;
       if (g.cam.cine?.from === this.talkFrom) g.cam.cine = null;
       if (this.talkKey) lights.remove(this.talkKey);
@@ -594,7 +607,7 @@ export class Rpg implements System {
     const g = this.game;
     const p = g.player.pos;
     for (const poi of POIS) {
-      if (this.discovered.has(poi.id)) continue;
+      if (this.discovered.has(poi.id) || !findable(poi.id, (id) => this.quests.stateOf(id))) continue;
       if (!inDiscoverRange(p.x, p.y, p.z, poi.x, this.poiY.get(poi.id)!, poi.z)) continue;
       this.discover(poi);
     }
@@ -666,7 +679,8 @@ export class Rpg implements System {
 
   private syncPause(): void {
     const mode = this.panels.current;
-    const full = mode !== null;
+    // (a job on the table stops the world too: nothing may take it away before it is answered)
+    const full = mode !== null || this.panels.asking;
     if (full !== this.pausedByUs) {
       this.pausedByUs = full;
       this.game.paused = full;
@@ -682,6 +696,8 @@ export class Rpg implements System {
 
   private uiUpdate(dt: number): void {
     const g = this.game;
+    // whoever is asking goes on living while the world waits for the answer
+    if (this.pausedByUs && this.talkWith) this.npcs.keep(this.talkWith, dt);
     this.chat.tick(dt);
     this.panels.update(dt);
     this.syncPause();

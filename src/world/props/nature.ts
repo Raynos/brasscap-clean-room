@@ -11,6 +11,7 @@
 // shape reads without a texture. Greens stay dusty.
 import { MeshBuilder, mixCol, rgb, shade, type Col } from '../../chars/build';
 import { Rng, hash3 } from '../../core/noise';
+import { BEDS, bedAt } from '../beds';
 import type { Dresser } from '../dress';
 
 type V3 = [number, number, number];
@@ -43,47 +44,13 @@ const DUST = 0xc98f62;
 
 // ---------------------------------------------------------------- strata
 
-/**
- * The beds of the canyon wall by height, as terrain.ts paints them (a copy:
- * a rock that fell takes the colour of the bed it fell from).
- */
-const BEDS: [number, number][] = [
-  [0, 0x33202b],
-  [14, 0x4d2a30],
-  [40, 0x62302f],
-  [60, 0x7c382c],
-  [92, 0x93402b],
-  [116, 0xa24a2e],
-  [119, 0xdcb08a],
-  [127, 0xd3a27a],
-  [130, 0xae4a2a],
-  [165, 0xb8552f],
-  [182, 0xc46236],
-  [200, 0xc96c3e],
-  [218, 0xd4875a],
-  [234, 0xcf7a4a],
-  [237, 0x6f2e22],
-  [251, 0x7c3524],
-  [254, 0xb5522e],
-  [300, 0xc4663a],
-  [334, 0xd99c70],
-  [366, 0xdfae86],
-  [370, 0x74321f],
-  [378, 0x80391f],
-  [382, 0xc05c36],
-  [436, 0xcc7748],
-  [440, 0x8a3823],
-  [470, 0xa8432a],
-  [512, 0x9a3d28],
-];
-const BED_RGB = BEDS.map(([, c]) => rgb(c));
+// The beds of the canyon wall by height, the same rows the wall is carved and
+// painted from: a rock that fell takes the colour of the bed it fell from.
+const BED_RGB = BEDS.map((b) => rgb(b.c));
 
 /** The colour of the wall's bed at a height (linear RGB). */
 export function bedColour(y: number): RGB {
-  let b = 0;
-  while (b < BEDS.length - 2 && BEDS[b + 1]![0] <= y) b++;
-  const t = Math.min(1, Math.max(0, (y - BEDS[b]![0]) / (BEDS[b + 1]![0] - BEDS[b]![0])));
-  return mixCol(BED_RGB[b]!, BED_RGB[b + 1]!, t);
+  return BED_RGB[bedAt(y)]!;
 }
 
 // ---------------------------------------------------------------- shapes

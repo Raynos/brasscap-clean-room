@@ -14,6 +14,7 @@ import { Terrain, createFarGround } from '../world/terrain';
 import { buildWorld, type World } from '../world/world';
 import { AudioBridge } from './audiobridge';
 import { CameraRig } from './camera';
+import { built, DrawnNear } from './drawn';
 import { PlantLens } from './lens';
 import { Combat } from './combat';
 import { DUNGEON_SPAWNS } from './data/dungeon-spawns';
@@ -45,6 +46,8 @@ import { Rpg } from './rpg/rpg';
 import { PlayerState, defaultStorage, newGame, nukeLegacySaves, readSave } from './rules';
 import { brasscapStamp } from '../physics/stamp';
 import { Unstuck } from './unstuck';
+import { drifterOf } from '../story/drifters';
+import { Story } from '../story/story';
 
 /** Anything that wants a tick. */
 export interface System {
@@ -85,6 +88,8 @@ export class Game {
   horse!: Horse;
   /** The Tin Hand crew aboard, Boiler Bess, and the capture. */
   trainFight!: TrainFight;
+  /** The Count: scenes, the opening, the chase, the ending (src/story). */
+  story!: Story;
   /** Level, health, bags, quests: everything that is saved. */
   state!: PlayerState;
   /** The stamp of the world as built at boot (physics/stamp.ts): a save's spot is kept only under the same stamp. */
@@ -113,6 +118,8 @@ export class Game {
   /** Ticked every frame with real time, also while paused (menus, minimap). */
   readonly uiSystems: System[] = [];
   private last = 0;
+  /** Real seconds this frame took (Dead Eye is timed by the hand, not by the slowed world). */
+  realDt = 0;
   frames = 0;
   /** Debug: a fixed camera for looking at the world (?fly=x,y,z,yawDeg,pitchDeg[,fov]). */
   fly: number[] | null = null;
@@ -175,12 +182,18 @@ export class Game {
     g.gfx.scene.add(g.world.group);
     g.gfx.shadows.farDirty = true;
 
-    g.player = new Player(physics, g.gfx.scene);
-    g.cam = new CameraRig(g.gfx.camera, physics);
-    g.cam.plants = new PlantLens(g.world.group, g.world.dresser);
     const q = new URLSearchParams(location.search);
     const saved = q.has('new') ? null : readSave(defaultStorage(), undefined, g.worldStamp);
+    // which of the three drifters: from the save, or as just chosen on the siding (front.ts)
+    const pick = q.get('drifter') ?? saved?.data?.flags.drifter;
+    g.player = new Player(physics, g.gfx.scene, pick == null ? undefined : drifterOf(pick).look);
+    g.cam = new CameraRig(g.gfx.camera, physics);
+    g.cam.plants = new PlantLens(g.world.group, g.world.dresser);
+    // what the director judges a picture by: everything built (plants fade of themselves, lens.ts)
+    const drawn = (g.cam.director.drawn = new DrawnNear());
+    drawn.add(g.world.group, built);
     g.state = new PlayerState(saved?.data ?? newGame());
+    if (q.has('drifter')) g.state.setFlag('drifter', drifterOf(q.get('drifter')!).id);
     g.loaded = { spot: saved?.spot ?? null, was: saved?.data?.pos ?? null, stale: !!saved?.stale };
     const at = q.get('at');
     const start = poi(q.get('poi') ?? 'north_trailhead');
@@ -217,7 +230,7 @@ export class Game {
       }
     }
     g.player.teleport(sx, sy, sz, yaw);
-    g.cam.yaw = yaw;
+    g.cam.director.cutTo(yaw);
     g.unstuck = new Unstuck(g);
 
     // ---- cheats for testing: ?lvl=8&gear (the kit a well-geared drifter has at that level, data/kit.ts) or ?gear=id,id
@@ -284,6 +297,9 @@ export class Game {
     g.systems.push(new Vistas(g));
     g.systems.push(new Coach(g));
     g.systems.push(new Governor(g));
+    // after everything that moves: the scenes, the opening, the count
+    g.story = new Story(g);
+    g.systems.push(g.story);
     // last: judged after everything that moves or carries the drifter has had its turn
     g.systems.push(g.unstuck);
     // the saved spot, now every solid is built (the lifts' landing blocks, the mission door): never before
@@ -357,6 +373,7 @@ export class Game {
     requestAnimationFrame(this.frame);
     const real = Math.min(0.05, Math.max(0.0005, (now - this.last) / 1000));
     this.last = now;
+    this.realDt = real;
     const t0 = performance.now();
     input.beginFrame(real);
 
@@ -403,6 +420,10 @@ export class Game {
       }
       this.vfx.update(dt, this.gfx.camera, innerHeight);
       lights.update(dt, this.gfx.camera.position, this.time);
+    } else if (this.rpg.panels.asking) {
+      // the world waits on an answer; the shot of whoever asks still comes on, and the thumb still leans it
+      this.cam.look(real);
+      this.cam.update(real, this.player);
     }
     for (const s of this.uiSystems) s.update(real);
     this.hud.update(real);

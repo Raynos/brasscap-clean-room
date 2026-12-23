@@ -25,6 +25,7 @@ import { SUN_DIR, atmo } from '../render/atmosphere';
 import { litBase } from '../render/lit';
 import { Blocks } from '../world/blocks';
 import { boundMovers, footprints } from '../render/movers';
+import { smallBase } from '../world/small';
 import { terrainBase } from '../world/terrain';
 import { air, fall, fogAmount, skyBackground, syncAir, veiledNormal } from './air';
 import { Lamps, MesaAmbient, makeSun, skyAtPoint, syncProbe, type ShadowTier } from './light';
@@ -529,6 +530,7 @@ export async function installBase(canvas: HTMLCanvasElement): Promise<void> {
   // the phone draws far blocks of rock coarser (?farlod=a,b: the error allowed past 75 and 150 m; 0 for none)
   const farlod = (q.get('farlod') ?? '0.15,0.3').split(',').map(Number);
   terrainBase.far = pickTier().name === 'phone' && farlod[0]! > 0 ? { 75: farlod[0]!, 150: farlod[1] ?? farlod[0]! } : null;
+  smallBase.per = pickTier().name === 'phone' ? 480 : 1000;
   ready = renderer;
 }
 

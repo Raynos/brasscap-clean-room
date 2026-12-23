@@ -210,7 +210,8 @@ export class Happenings {
     } else {
       const key = def.sites === 'region' ? g.rpg.region : def.sites;
       const list = HAPPENING_SITES[key] ?? [];
-      site = pickSite(list, p, def.kind === 'raid' ? 20 : 30, 110, mathRandom, h) ?? pickSite(list, p, 22, 170, mathRandom, h);
+      const camp = this.beside();
+      site = pickSite(list, p, def.kind === 'raid' ? 20 : 30, 110, mathRandom, h, 25, camp) ?? pickSite(list, p, 22, 170, mathRandom, h, 25, camp);
     }
     if (!site) return false;
 
@@ -233,6 +234,8 @@ export class Happenings {
       sacks,
     };
     this.run = run;
+    // (the camps round about stay out of it: mobs.ts `hush`)
+    g.mobs.hush = { x: run.site.x, z: run.site.z, r: 60 };
     this.setup(run);
     bus.emit('banner', { title: def.name, sub: def.sub });
     g.sound.cue(def.cue, run.site);
@@ -241,11 +244,17 @@ export class Happenings {
     return true;
   }
 
+  /** Is a spot beside a living camp? Nothing is staged there: its hands would make it two fights. */
+  private beside(): (x: number, z: number) => boolean {
+    return (x, z) => this.g.mobs.campNear(x, z);
+  }
+
   private end(success: boolean, why = ''): void {
     const run = this.run;
     if (!run) return;
     const g = this.g;
     const def = run.def;
+    g.mobs.hush = null;
     this.run = null;
     this.hud.hideCard();
     for (const b of [this.herd, this.lead, this.wreck, this.seam, this.sack, this.beams]) b.clear();
@@ -381,7 +390,7 @@ export class Happenings {
     const g = this.g;
     const list = run.def.waves![run.wave]!;
     const p = g.player.pos;
-    const site = pickSite(HAPPENING_SITES.raid!, p, 18, 130, mathRandom, (x, z) => g.terrain.heightAt(x, z));
+    const site = pickSite(HAPPENING_SITES.raid!, p, 18, 130, mathRandom, (x, z) => g.terrain.heightAt(x, z), 25, this.beside());
     if (site) run.site.set(site.x, groundAt(g, site.x, site.z, site.y), site.z);
     for (const id of list) this.spawn(run, id, run.site.x, run.site.y, run.site.z, 2.5 + mathRandom.next() * 2, true);
     if (run.wave > 0) {
@@ -500,7 +509,7 @@ export class Happenings {
         // the canyon spits a wyrm now and then while it blows
         if (run.phase < 2 && run.t > (run.phase === 0 ? 12 : 42)) {
           run.phase++;
-          const s = pickSite(HAPPENING_SITES[g.rpg.region] ?? [], p, 15, 70, mathRandom, (x, z) => g.terrain.heightAt(x, z));
+          const s = pickSite(HAPPENING_SITES[g.rpg.region] ?? [], p, 15, 70, mathRandom, (x, z) => g.terrain.heightAt(x, z), 25, this.beside());
           const at = s ? _v.set(s.x, groundAt(g, s.x, s.z, s.y), s.z) : _v.set(p.x + 18, p.y, p.z);
           for (const id of run.def.enemies) this.spawn(run, id, at.x, at.y, at.z, 3, true);
         }
