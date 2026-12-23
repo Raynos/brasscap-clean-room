@@ -881,6 +881,8 @@ export class HumanAnim {
     else this.holdR = contact;
   }
 
+  /** A subtitle can remain on screen indefinitely after the voice stops. */
+  inDialogue = false;
   private speech: Speaking | null = null;
   /** Null cuts the previous cue immediately. A target makes this actor listen. */
   say(line: SpokenLine | null, target?: HumanAnim): void {
@@ -1149,7 +1151,8 @@ export class HumanAnim {
       const beat = restTime % 16;
       const check = hold(beat, .98, 3.5);
       const belt = hold(beat, 4.6, 9.4);
-      const shade = hold(beat, 10.9, 13.8);
+      // In a close shot the hand stops at the chest, clear of the face.
+      const shade = hold(beat, 10.9, 13.8) * (this.inDialogue ? .54 : 1);
       const right = this.carry === 'none' && character >= -.3;
       const side = right ? -1 : 1;
       const arm = 3 * (right ? B.armR : B.armL);
