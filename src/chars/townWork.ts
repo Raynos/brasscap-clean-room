@@ -245,7 +245,7 @@ export class TownWork {
         left.set(.228,1.048,.48);
         bend = .36-.204*lift; lower = .014-.011*lift; twist = .116-.19*lift;
         // Sight down the nail with the face of the hammer still on it.
-        turn = -.45; tilt = .31; bend += .18*rest; gaze += .15*look;
+        turn = -.45; tilt = .27; bend += .18*rest; gaze += .06*look;
         this.pitch = -1.18 - lift*.6;
         break;
       }

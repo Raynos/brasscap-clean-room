@@ -172,7 +172,7 @@ export type HandSide = 'L' | 'R';
 export interface Contact {
   point: Vector3;
   wrist: boolean;
-  grip?: { handle: Object3D; marker: Object3D };
+  grip?: { handle: Object3D; marker: Object3D; roll: number };
 }
 const shaft = new Vector3(), axis = new Vector3(), tilt = new Quaternion();
 const target = new Vector3(), offset = new Vector3();
@@ -197,6 +197,7 @@ export function holdPoint(h: Humanoid, side: HandSide, contact: Contact) {
     shaft.set(0,1,0).transformDirection(handle.matrixWorld);
     axis.set(0,1,0).applyQuaternion(marker.quaternion).applyQuaternion(socket.quaternion).applyQuaternion(orientation);
     orientation.premultiply(tilt.setFromUnitVectors(axis, shaft));
+    if (contact.grip.roll) orientation.premultiply(tilt.setFromAxisAngle(shaft, contact.grip.roll));
   }
   target.copy(contact.point);
   if (!contact.wrist) {

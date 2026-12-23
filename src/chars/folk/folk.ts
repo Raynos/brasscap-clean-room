@@ -57,7 +57,7 @@ export class Hang {
   }
 
   /** after the skeleton's matrices are up to date */
-  update(dt: number, root: THREE.Object3D): void {
+  update(dt: number, root: THREE.Object3D, hidden = false): void {
     const b = this.rig.bones[this.bone]!;
     _fist.copy(this.inHand).applyMatrix4(this.rig.bones[B.handR]!.matrixWorld);
     // a weight on a short wire: it is left behind when the fist moves off, and swings back
@@ -78,6 +78,8 @@ export class Hang {
     _m.compose(_fist, _q, root.getWorldScale(_size)).multiply(this.fromFist);
     _m.premultiply(_back.copy(b.parent!.matrixWorld).invert());
     _m.decompose(b.position, b.quaternion, b.scale);
+    // Only the carried prop uses this bone. The next update restores its scale.
+    if (hidden) b.scale.setScalar(.0001);
     b.updateWorldMatrix(false, true);
   }
 }
@@ -269,7 +271,7 @@ export class Folk implements Humanoid {
   update(dt: number, camera: THREE.Camera, lookAt: THREE.Vector3 | null = null): void {
     const head = this.rig.bones[B.head]!;
     this.root.updateWorldMatrix(true, true);
-    this.hang?.update(dt, this.root);
+    this.hang?.update(dt, this.root, this.holds && this.sockets.handR.userData.gripCurl !== undefined);
     if (this.heard !== lips.n) {
       this.heard = lips.n;
       if (lips.who === this.who && lips.line) this.face.say(lips.line);

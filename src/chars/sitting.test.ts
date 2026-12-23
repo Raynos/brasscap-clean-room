@@ -63,14 +63,115 @@ it.each(DRIFTERS)('$name keeps a closed hand square to the lift lever through bo
   expect(angle).toBeLessThan(.001);
 });
 
-it('fits a 32 mm shaft inside the courier’s curled fingers and opens on release', { timeout: 60000 }, async () => {
+async function load(suffix: string) {
+  const bytes = readFileSync('public/people/drifter-h' + suffix + '.bin');
+  return unpack(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset + bytes.byteLength));
+}
+async function courier() {
   const { Folk } = await import('./folk/folk');
-  const load = async (suffix: string) => {
-    const bytes = readFileSync('public/people/drifter-h' + suffix + '.bin');
-    return unpack(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset + bytes.byteLength));
-  };
   const h = new Folk({ ...await load(''), base:'', astc:false, color:new Texture(), detail:new Texture(), locks:new Texture() });
   h.pin = 'mid';
+  return h;
+}
+
+it('gives up the reins for a weapon, throw or dismount, leaving scene grips alone', {timeout:60000}, async () => {
+  const h = await courier(), a = new HumanAnim(h), camera = new PerspectiveCamera();
+  const { buildWeapon } = await import('./weapons');
+  const check = (l:number, r:number) => {
+    a.update(1/60);
+    h.update(0,camera);
+    expect(h.face.grip[0]).toBeCloseTo(l);
+    expect(h.face.grip[1]).toBeCloseTo(r);
+  };
+  a.reins = a.seated = 1;
+  a.play('ride');
+  check(.79,.79);
+  expect(a.reinPalm(true).parent).toBe(h.rig.bones[B.handL]);
+  expect(a.reinPalm(false).parent).toBe(h.rig.bones[B.handR]);
+  a.weapon = buildWeapon('revolvers');
+  check(.79,.28);
+  a.weapon = buildWeapon('lever');
+  check(.28,.28);
+  a.weapon = null;
+  a.play('throw');
+  check(.28,.28);
+  a.stopAll();
+  check(.79,.79);
+  const handle = new Group();
+  handle.position.set(-.2,1.18,.32);
+  a.grip('R',handle);
+  check(.79,.6);
+  a.grip('R',null);
+  check(.79,.79);
+  a.reins = a.seated = 0;
+  check(.28,.28);
+});
+
+it('keeps the leather between the courier’s fists through four gaits', {timeout:60000}, async () => {
+  const { MareSeat } = await import('./mareSeat');
+  const { Steed, STEEDS, STEED } = await import('./steed');
+  const { riderPost } = await import('../game/horse-logic');
+  const { forwardSeat } = await import('./gait');
+  const h = await courier(), a = new HumanAnim(h), seat = new MareSeat();
+  const mare = new Steed(STEEDS.horse_bay,17);
+  const left = new Vector3(), right = new Vector3(), leather = new Vector3();
+  // Measure the fingers facing into the gap, not the centres of the palms.
+  const { info, data } = await load('.near');
+  const flesh = info.pieces['near.flesh'], pos = flesh.attributes.position;
+  const pts = floats(data,pos);
+  const fingers = (side:number) => {
+    const move = flesh.moves![side>0?'gripL':'gripR'];
+    const ids = view(data,move.ids), by = floats(data,move.by);
+    return Array.from(ids,(id,i)=>new Vector3().fromArray(pts,id*pos.size)
+      .addScaledVector(new Vector3().fromArray(by,i*4),.79).sub(new Vector3(side*.215,.92,0)));
+  };
+  const hands = [fingers(1),fingers(-1)];
+  const xform = new Matrix4(), p = new Vector3();
+  let gap = 0, spread = 0, air = Infinity, thumbs = 1;
+  a.reins = a.seated = 1;
+  a.stirrup = new Vector3(...STEED.ankle);
+  a.play('ride',{exclusive:false});
+  for (const speed of [1.9,4.6,8.6,13]) {
+    mare.speed = speed;
+    mare.turn = .3;
+    for (let i=0; i<75; i++) {
+      mare.root.position.z += speed / 60;
+      mare.update(1/60);
+      mare.root.updateMatrixWorld(true);
+      mare.seat!.getWorldPosition(h.root.position);
+      h.root.position.y -= STEED.seatDrop;
+      a.post = riderPost(speed,(mare.stride-.22)*Math.PI*2);
+      a.forward = forwardSeat(speed);
+      a.reinGive = mare.reinGive;
+      a.update(1/60);
+      seat.pose(1/60,mare,h,a,true,false);
+      if (i<50) continue;
+      a.reinPalm(true).getWorldPosition(left);
+      a.reinPalm(false).getWorldPosition(right);
+      spread = Math.max(spread,Math.abs(left.distanceTo(right)-.152));
+      let clear = 0;
+      for (let side=0; side<2; side++) {
+        xform.copy(mare.seat!.matrixWorld).invert().multiply(h.rig.bones[side ? B.handR : B.handL].matrixWorld);
+        thumbs = Math.min(thumbs,p.set(0,0,1).transformDirection(xform).y);
+        let inside = Infinity;
+        for (const finger of hands[side]) inside = Math.min(inside,(side ? -1 : 1)*p.copy(finger).applyMatrix4(xform).x);
+        clear += inside;
+      }
+      air = Math.min(air,clear);
+      mare.rig.bones[mare.rig.index.rein].getWorldPosition(leather);
+      gap = Math.max(gap,leather.distanceTo(left.lerp(right,.5)));
+    }
+  }
+  if (process.env.MOTION) console.log('leather',{gap,spread,air,thumbs});
+  expect(air).toBeGreaterThanOrEqual(.05);
+  expect(air).toBeLessThan(.06);
+  expect(thumbs).toBeGreaterThan(.99);
+  expect(spread).toBeLessThan(.005);
+  expect(gap).toBeLessThan(.004);
+});
+
+it('fits a 32 mm shaft inside the courier’s curled fingers and opens on release', { timeout: 60000 }, async () => {
+  const h = await courier();
   const a = new HumanAnim(h), camera = new PerspectiveCamera();
   const grip = new Group();
   grip.position.set(-.215,1.28,.42);
