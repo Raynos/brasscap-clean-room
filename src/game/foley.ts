@@ -115,10 +115,10 @@ export const SCENE_CUES: Readonly<Record<string, readonly Cue[]>> = {
   ],
   // (Sato's shout and the brakes are the hunt's own)
   rises: [
-    { t: RISES.brakes, name: 'rails', vol: 0.6 },
-    { t: RISES.breach - SWELL, name: 'swell', vol: 0.5 },
-    { t: RISES.breach, name: 'breach' },
-    { t: RISES.sheets, name: 'sheets' },
+    { t: RISES.brakes, name: 'rails', vol: 0.4 },
+    { t: RISES.breach - SWELL, name: 'swell', vol: 0.3 },
+    { t: RISES.breach, name: 'breach', vol: 0.8 },
+    { t: RISES.sheets, name: 'sheets', vol: 0.6 },
     { t: RISES.growl, name: 'wyrm_gape', vol: 1.6, pitch: 0.62 },
   ],
   // (the four notes over the river are Story's)
@@ -189,7 +189,9 @@ export const NO_MUSIC: ReadonlySet<string> = new Set(['hand', 'river', 'wakes', 
 
 /** What the rest of the game may ask for in a scene, and must not have: the engine's own whistle half a second before Sam's
  *  hand is on the cord, and the small splash under the big one. */
-export const NOT_HERE: Readonly<Record<string, ReadonlySet<string>>> = { hand: new Set(['whistle', 'splash']), river: new Set(['whistle']) };
+export const NOT_HERE: Readonly<Record<string, ReadonlySet<string>>> = { hand: new Set(['whistle', 'splash']), river: new Set(['whistle']),
+  // (she is under the river yet when the fight would have her roar, and Sato is speaking; the scene has its own breach)
+  rises: new Set(['queen_roar', 'wyrm_burst', 'land']) };
 
 /** Scenes of small things: a coal, a cigar, a pick a long way off. All that goes on by itself sinks before each of them. */
 const SMALL: ReadonlySet<string> = new Set(['bess', 'hobb', 'crowe']);
