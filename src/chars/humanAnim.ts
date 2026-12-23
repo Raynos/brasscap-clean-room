@@ -9,6 +9,7 @@ import { disposeTree, retire } from '../render/dispose';
 import { HIT_CLIPS } from './hitClips';
 import type { GangPose } from './gangPose';
 import type { StreetAlarm } from './shelter';
+import type { ShutterRun } from './shutters';
 import { Pet, type Dog } from './pet';
 import { Loading } from './loading';
 import type { FightPose } from './fightPose';
@@ -709,6 +710,7 @@ export class HumanAnim {
   gang?: GangPose;
   readonly loading = new Loading();
   shelter?: StreetAlarm;
+  shutters?: ShutterRun;
   private rolls = 0;
   private rollHat?: RollHat;
   private pat?: Pet;
@@ -933,6 +935,18 @@ export class HumanAnim {
       retire(work.group);
     });
     this.stations?.clear();
+  }
+
+  /** Leave the hammer lying on the bench, still culled with its owner. */
+  leaveHammer() {
+    const { group, tool, spot } = this.work!;
+    tool.position.set(-.18,spot!.surfaceHeight+.035,.41);
+    tool.rotation.set(0,.22,Math.PI/2);
+    this.setJob(null);
+    this.human.root.add(group);
+    group.updateWorldMatrix(true,true);
+    group.matrixWorldAutoUpdate = false;
+    return group;
   }
 
   /** For a staged worker. Walkers can use setJob on arrival at this mark. */
@@ -1535,6 +1549,7 @@ export class HumanAnim {
       if (!this.rollHat.pose(this.human,dt,calm)) this.rollHat = undefined;
     }
     this.shelter?.pose(this.human,this.seed,!this.work,!!sitting);
+    this.shutters?.pose(this.human);
     if (this.pat) {
       const down = this.pat.pose(this.human,dt, !this.grounded || this.speed>.35 || !!this.seated ||
         !!this.aim || this.isPlaying() || !!this.holdR || !!this.acting);
@@ -1707,6 +1722,7 @@ export class HumanAnim {
     if (this.holdR) holdPoint(this.human, 'R', this.holdR);
     this.after?.(dt);
     this.pat?.hand(this.human);
+    this.shutters?.hands(this.human);
     this.rollHat?.dress(this.human);
     this.flyingHat?.update(this.human,dt);
   }
