@@ -114,11 +114,16 @@ export interface RiserDef {
   top: number;
   /** Width of the talus apron at the foot. */
   talus?: number;
+  /**
+   * Metres its carved faces stand out past its line (density.ts): for a butte with something inside
+   * it, where rock may be added and never taken, so its buttresses have to stand proud to show.
+   */
+  proud?: number;
 }
 
 export const RISERS: RiserDef[] = [
   // West mesa: the lone butte the mission stands on.
-  { name: 'mission-butte', spine: [[92, 236, 30]], base: 250, top: 336, talus: 16 },
+  { name: 'mission-butte', spine: [[92, 236, 30]], base: 250, top: 336, talus: 16, proud: 4.5 },
   { name: 'preacher', spine: [[30, 296, 7]], base: 250, top: 402, talus: 8 },
   // South mesa: the high rim and its spires.
   {
