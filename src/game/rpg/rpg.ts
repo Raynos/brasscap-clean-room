@@ -47,25 +47,13 @@ import { Tags, type Tag } from './tags';
 import { Tracker } from './tracker';
 
 /** Where the bounty board stands on Main Street (src/world/places/brasscap.ts). */
+const BOARD_AT = { x: 221.2, z: 64.2 };
 /** Places found are said together: after this long with no other found, or this long after the first. */
 const FOUND_QUIET = 8;
 const FOUND_MAX = 30;
 /** combat.ts wakes the dead this long after the fall (its slowed clock): the black goes down just before. */
 const WAKE = 3.4;
-const BOARD_AT = { x: 221.2, z: 64.2 };
 const AUTOSAVE_EVERY = 30;
-/** How far off the drifter's line the talk's lens may stand, in the order tried (m). */
-const TALK_SIDES = [0.5, 0.85, 0.25] as const;
-/** Where the talk shot looks for a clear sight of the speaker: across (metres) and up from the face. */
-const FACE_RAYS: readonly (readonly [number, number])[] = [
-  [0, 0],
-  [-0.14, 0],
-  [0.14, 0],
-  [-0.3, -0.38],
-  [0.3, -0.38],
-];
-const _ray = new THREE.Raycaster();
-const _side = new THREE.Vector3();
 const _aim = new THREE.Vector3();
 const REGION_TITLES = new Set<string>(Object.values(REGION_NAMES));
 /** A region's "you are entering" card (soft, titled with the region's name). */
@@ -414,9 +402,7 @@ export class Rpg implements System {
     if (!holds) this.panels.close();
   }
 
-  private talkFrom = new THREE.Vector3();
   private talkAt = new THREE.Vector3();
-  private talkTo_ = new THREE.Vector3();
   /** A lamp held up for a face in the dark, while a conversation lasts. */
   private talkKey: PointLight | null = null;
 
@@ -442,7 +428,7 @@ export class Rpg implements System {
       a.talking = false;
       this.heard.set(a, g.time);
       if (this.talkWith === a) this.talkWith = null;
-      if (g.cam.cine?.from === this.talkFrom) g.cam.cine = null;
+      g.cam.director.drop('talk');
       if (this.talkKey) lights.remove(this.talkKey);
       this.talkKey = null;
       this.refresh();
@@ -452,84 +438,22 @@ export class Rpg implements System {
   }
 
   /**
-   * A conversation is a close shot: the eye comes off the boom to the
-   * drifter's shoulder and looks the other party in the face, with the head
-   * high in a tall frame so the words have the bottom of the screen.
+   * A conversation is a close shot over the drifter's shoulder, the head high
+   * in a tall frame so the words have the bottom of the screen. The director
+   * finds the shoulder with the face in plain sight (director.ts).
    */
   private frameTalk(a: NpcActor): void {
     const g = this.game;
     const p = g.player.pos;
-    let dx = a.pos.x - p.x;
-    let dz = a.pos.z - p.z;
-    const d = Math.hypot(dx, dz);
+    const d = Math.hypot(a.pos.x - p.x, a.pos.z - p.z);
     if (d < 0.6 || d > 6 || Math.abs(a.pos.y - p.y) > 1.5) return;
-    dx /= d;
-    dz /= d;
-    const fwd = Math.max(-0.2, Math.min(0.5, d - 1.7));
-    const portrait = g.gfx.camera.aspect < 1;
-    this.talkAt.set(a.pos.x, a.pos.y + (portrait ? 1.27 : 1.5), a.pos.z);
-    // over either shoulder, then wider or tighter: the first spot whose sight of the face and the
-    // shoulders is clear of colliders and of what is drawn (a porch post has no collider, and stood
-    // across half of Fitch). Failing that, the one that sees most of them, clear of colliders.
-    let fallback: THREE.Vector3 | null = null;
-    let best = -1;
-    let picked = false;
-    for (const side of TALK_SIDES) {
-      for (const s of [1, -1]) {
-        this.talkFrom.set(p.x + dx * fwd + dz * side * s, p.y + 1.6, p.z + dz * fwd - dx * side * s);
-        // sight to just short of them: their own body is in the way of the last half metre
-        this.talkTo_.copy(this.talkAt).sub(this.talkFrom).setLength(Math.max(0.1, this.talkFrom.distanceTo(this.talkAt) - 0.6)).add(this.talkFrom);
-        if (!g.physics.lineOfSight(this.talkFrom, this.talkTo_)) continue;
-        const seen = this.faceSeen(this.talkFrom, this.talkAt, a);
-        if (seen >= FACE_RAYS.length) {
-          picked = true;
-          break;
-        }
-        if (seen > best) {
-          best = seen;
-          fallback = (fallback ?? new THREE.Vector3()).copy(this.talkFrom);
-        }
-      }
-      if (picked) break;
+    this.talkAt.set(a.pos.x, a.pos.y + 1.5, a.pos.z);
+    g.cam.director.ask('talk', { rank: 'talk', subject: this.talkAt, toward: p, dist: Math.max(1.55, Math.min(1.9, d + 0.2)), height: 0.1, side: 0.2, aimTall: -0.23, fov: 34, fovTall: 54 });
+    // under the rock a face is a shadow under a hat brim: a lamp from the eye's side picks it out
+    if (!this.talkKey && g.terrain.heightAt(a.pos.x, a.pos.z) - a.pos.y > 10) {
+      _aim.set(p.x, p.y + 1.95, p.z).lerp(this.talkAt, 0.45);
+      this.talkKey = lights.add(_aim, 0xffd9a8, 4.2, { priority: 6, intensity: 0.85 });
     }
-    if (!picked && fallback) this.talkFrom.copy(fallback);
-    if (picked || fallback) {
-      g.cam.cine = { from: this.talkFrom, at: this.talkAt, fov: portrait ? 54 : 34, blend: 5, cut: true };
-      // under the rock a face is a shadow under a hat brim: a lamp from the eye's side picks it out
-      if (!this.talkKey && g.terrain.heightAt(a.pos.x, a.pos.z) - a.pos.y > 10) {
-        this.talkTo_.lerpVectors(this.talkFrom, this.talkAt, 0.45);
-        this.talkTo_.y += 0.35;
-        this.talkKey = lights.add(this.talkTo_, 0xffd9a8, 4.2, { priority: 6, intensity: 0.85 });
-      }
-      return;
-    }
-  }
-
-  /**
-   * How much of the face at `at` and the shoulders under it is in sight from
-   * `from` past everything drawn: how many of `FACE_RAYS` (the middle of the
-   * face, a hand either side, and the shoulders) get there, each stopping short
-   * of the body; the two people in the shot do not count against it.
-   */
-  private faceSeen(from: THREE.Vector3, at: THREE.Vector3, a: NpcActor): number {
-    const g = this.game;
-    const mine = (o: THREE.Object3D | null) => {
-      for (; o; o = o.parent) if (o === g.player.human.root || o === a.human?.root) return true;
-      return false;
-    };
-    _side.subVectors(at, from).setY(0).normalize();
-    _side.set(-_side.z, 0, _side.x);
-    let seen = 0;
-    for (const [u, v] of FACE_RAYS) {
-      _aim.copy(at).addScaledVector(_side, u).sub(from);
-      _aim.y += v;
-      const far = _aim.length() - 0.35;
-      _ray.set(from, _aim.normalize());
-      _ray.far = far;
-      const hit = _ray.intersectObjects(g.gfx.scene.children, true).some((h) => h.object.visible && (h.object as THREE.Mesh).isMesh && !mine(h.object));
-      if (!hit) seen++;
-    }
-    return seen;
   }
 
   private readBoard(): void {
@@ -565,7 +489,7 @@ export class Rpg implements System {
       // cards for places on this side of the ride must not come up on the other
       g.hud.dropBanners((b) => !!b.soft);
       g.player.teleport(spot.x, spot.y + 0.5, spot.z, spot.yaw);
-      g.cam.yaw = spot.yaw;
+      g.cam.director.cutTo(spot.yaw);
       g.mobs.calm();
       g.unstuck.safe.record(g.player.pos.x, g.player.pos.y, g.player.pos.z);
       bus.emit('travel:used', { from, to: poiId });
