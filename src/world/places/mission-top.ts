@@ -17,8 +17,9 @@ import type { KeepOut } from '../scatter';
 import { lanternBody } from '../props/town';
 import { gravePiece } from './graves';
 import { mbox, plasterFace, slab } from '../props/joinery';
-import { CLAY, LIME, brokenWindow, courtyard, gableBell, naveFace, wellRing } from './mission-front';
+import { CLAY, LIME, brokenWindow, courtyard, gableBell, naveFace } from './mission-front';
 import { ADOBE, BONE, BRASS, CLOTH, EMBER, FLAME, IRON, STONE, STONE_D, STONE_L, TIMBER, TORCH, banner, candle, skull } from './mission';
+import { buildWellHead } from './well-head';
 
 /** Where things stand on the top (world x, z). Game code reads this for the boss, spawns and posts. */
 export const MISSION_TOP = {
@@ -692,28 +693,7 @@ function cloister(d: Dresser, y: number): void {
   // the walk's back wall, east of the columns
   wall(d, ex + 3.2, G.z0 - 0.5, ex + 3.2, G.z1 + 0.5, y, (u) => 3.6 + 0.9 * Math.sin(u * 0.7) - (u > 8 && u < 11 ? 2.2 : 0), [{ u0: 4.2, u1: 5.6, y0: 0, y1: 2.3 }], 0.7, 5);
 
-  // ---- the well-head over the Cistern: a stone ring, an iron overthrow, the rope going down into the green
-  d.place(
-    OCULUS.x,
-    OCULUS.z,
-    0.4,
-    (m) => {
-      const N = 10;
-      const R = 1.62;
-      wellRing(m, R, N);
-      // the dark, and a breath of the green light below
-      m.cyl(0, 0.02, 0.04, 0, R - 0.2, R - 0.2, 10, [0.05, 0.16, 0.12], 0);
-      for (const s of [-1, 1]) m.rod([s * 1.62, 0.9, 0], [s * 0.7, 2.9, 0], 0.035, 0.035, 4, IRON, 0.3);
-      m.rod([-0.7, 2.9, 0], [0.7, 2.9, 0], 0.035, 0.035, 4, IRON, 0.3);
-      m.cyl(0, 2.62, 2.78, 0, 0.16, 0.16, 8, IRON, 0.3);
-      m.rod([0, 2.62, 0], [0, 0.05, 0], 0.014, 0.014, 3, 0x9a8a70, 0);
-      m.box(0, 3.25, 0, 0.06, 0.6, 0.06, IRON, 0.3);
-      m.box(0, 3.35, 0, 0.36, 0.06, 0.06, IRON, 0.3);
-    },
-    y,
-  );
-  d.post(OCULUS.x, y, OCULUS.z, 1.86, 0.95);
-  d.lamps.push({ pos: new THREE.Vector3(OCULUS.x, y + 0.7, OCULUS.z), color: 0x6fe0b8, radius: 5.5, flicker: 0.05 });
+  buildWellHead(d, y);
 
   // ---- the dormitory range, south: stubs of wall, a doorway, a cell with its cot
   wall(d, 80, 250.2, 96, 250.2, y, (u) => (u > 5 && u < 9.4 ? 0.7 : 2.6 + 1.1 * Math.sin(u * 0.8)), [{ u0: 11.6, u1: 12.9, y0: 0, y1: 2.2 }], 0.7, 6, 'dormitory');

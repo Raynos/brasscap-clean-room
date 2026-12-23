@@ -26,14 +26,14 @@ const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const dot = (a: V3, b: V3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const go = (a: V3, b: V3, k: number): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+export const go = (a: V3, b: V3, k: number): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 const norm = (a: V3): V3 => {
   const l = Math.hypot(...a) || 1;
   return [a[0] / l, a[1] / l, a[2] / l];
 };
 
 /** A face of four corners in order round it, turned whichever way looks along `out`. */
-function side(m: MeshBuilder, pts: readonly [V3, V3, V3, V3], out: V3, cols: Col | readonly [Col, Col, Col, Col], gloss = 0): void {
+export function side(m: MeshBuilder, pts: readonly [V3, V3, V3, V3], out: V3, cols: Col | readonly [Col, Col, Col, Col], gloss = 0): void {
   const c = (Array.isArray(cols) && (cols as readonly unknown[]).length === 4 ? cols : [cols, cols, cols, cols]) as Col[];
   const [a, b, d, e] = pts.map((p, i) => m.vert(p[0], p[1], p[2], c[i]!, gloss)) as [number, number, number, number];
   if (dot(cross(sub(pts[1], pts[0]), sub(pts[2], pts[0])), out) >= 0) m.tri(a, b, d).tri(a, d, e);
@@ -208,30 +208,34 @@ function day(m: MeshBuilder, k: number): void {
   }
 }
 
-/** The floor round the pool, in flags worn to their edges: three rings of them, and some gone back to dirt. */
-function flags(m: MeshBuilder): void {
+/** Ring `k` of `n` flags round a well, `r0` to `r1`, each worn to its edges; `skip` leaves out those gone back to dirt. */
+export function flagRing(m: MeshBuilder, k: number, r0: number, r1: number, n: number, skip: (s: number, x: number, z: number) => boolean): void {
   const UP: V3 = [0, 1, 0];
+  for (let i = 0; i < n; i++) {
+    const s = k * 31 + i * 1.9;
+    const mid = ((i + 0.5 + 0.5 * (k % 2)) / n) * TAU;
+    if (skip(s, Math.sin(mid) * r1, Math.cos(mid) * r1)) continue;
+    const cut = (j: number): number => ((j + 0.5 * (k % 2) + 0.3 * (R(k * 17 + (j % n) * 2.3) - 0.5)) / n) * TAU;
+    const [a, b] = [cut(i) + 0.022 / r0, cut(i + 1) - 0.022 / r0];
+    const c = shade(R(s + 2) > 0.7 ? STONE_D : STONE, 0.6 + 0.24 * R(s));
+    const t = 0.016 + 0.01 * R(s + 9);
+    const p = (q: number, d: number, y: number): V3 => [Math.sin(q) * d, y, Math.cos(q) * d];
+    const [ia, ib, i0, i1] = [a + 0.014 / r0, b - 0.014 / r0, r0 + 0.034, r1 - 0.034];
+    side(m, [p(ia, i0, t), p(ib, i0, t), p(ib, i1, t), p(ia, i1, t)], UP, [c, shade(c, 1.08), c, shade(c, 0.94)]);
+    const [low, edge] = [-0.03, shade(c, 0.62)];
+    side(m, [p(a, r0 + 0.02, low), p(b, r0 + 0.02, low), p(ib, i0, t), p(ia, i0, t)], go(p((a + b) / 2, -1, 0), UP, 1), [edge, edge, c, c]);
+    side(m, [p(a, r1 - 0.02, low), p(b, r1 - 0.02, low), p(ib, i1, t), p(ia, i1, t)], go(p((a + b) / 2, 1, 0), UP, 1), [edge, edge, c, c]);
+    side(m, [p(a, r0 + 0.02, low), p(a, r1 - 0.02, low), p(ia, i1, t), p(ia, i0, t)], go([-Math.cos(a), 0, Math.sin(a)], UP, 1), [edge, edge, c, c]);
+    side(m, [p(b, r0 + 0.02, low), p(b, r1 - 0.02, low), p(ib, i1, t), p(ib, i0, t)], go([Math.cos(b), 0, -Math.sin(b)], UP, 1), [edge, edge, c, c]);
+  }
+}
+
+/** The floor round the pool: three rings of flags, and some gone back to dirt. */
+function flags(m: MeshBuilder): void {
   m.grainPush(2);
+  // (the way down goes off on the east side)
   for (const [k, r0, r1, n] of [[0, 2.72, 3.55, 15], [1, 3.55, 4.5, 19], [2, 4.5, 5.5, 23]] as const)
-    for (let i = 0; i < n; i++) {
-      const s = k * 31 + i * 1.9;
-      if (R(s + 5) < k * 0.09) continue;
-      // (the way down goes off on the east side)
-      const mid = ((i + 0.5 + 0.5 * (k % 2)) / n) * TAU;
-      if (Math.sin(mid) * r1 > 3.1 && Math.cos(mid) > 0) continue;
-      const cut = (j: number): number => ((j + 0.5 * (k % 2) + 0.3 * (R(k * 17 + (j % n) * 2.3) - 0.5)) / n) * TAU;
-      const [a, b] = [cut(i) + 0.022 / r0, cut(i + 1) - 0.022 / r0];
-      const c = shade(R(s + 2) > 0.7 ? STONE_D : STONE, 0.6 + 0.24 * R(s));
-      const t = 0.016 + 0.01 * R(s + 9);
-      const p = (q: number, d: number, y: number): V3 => [Math.sin(q) * d, y, Math.cos(q) * d];
-      const [ia, ib, i0, i1] = [a + 0.014 / r0, b - 0.014 / r0, r0 + 0.034, r1 - 0.034];
-      side(m, [p(ia, i0, t), p(ib, i0, t), p(ib, i1, t), p(ia, i1, t)], UP, [c, shade(c, 1.08), c, shade(c, 0.94)]);
-      const [low, edge] = [-0.03, shade(c, 0.62)];
-      side(m, [p(a, r0 + 0.02, low), p(b, r0 + 0.02, low), p(ib, i0, t), p(ia, i0, t)], go(p((a + b) / 2, -1, 0), UP, 1), [edge, edge, c, c]);
-      side(m, [p(a, r1 - 0.02, low), p(b, r1 - 0.02, low), p(ib, i1, t), p(ia, i1, t)], go(p((a + b) / 2, 1, 0), UP, 1), [edge, edge, c, c]);
-      side(m, [p(a, r0 + 0.02, low), p(a, r1 - 0.02, low), p(ia, i1, t), p(ia, i0, t)], go([-Math.cos(a), 0, Math.sin(a)], UP, 1), [edge, edge, c, c]);
-      side(m, [p(b, r0 + 0.02, low), p(b, r1 - 0.02, low), p(ib, i1, t), p(ib, i0, t)], go([Math.cos(b), 0, -Math.sin(b)], UP, 1), [edge, edge, c, c]);
-    }
+    flagRing(m, k, r0, r1, n, (s, x, z) => R(s + 5) < k * 0.09 || (x > 3.1 && z > 0));
   m.grainPop();
 }
 
@@ -353,15 +357,15 @@ function fallen(m: MeshBuilder): void {
   }
 }
 
-/** The names of what comes and goes here, for `Hinges.show`. */
-const WHOLE = 'cistern-ring';
-const BROKEN = 'cistern-ring-broken';
+/** The names of what comes and goes here and at the well-head above (well-head.ts), for `Hinges.show`. */
+export const WELL_WHOLE = 'cistern-ring';
+export const WELL_BROKEN = 'cistern-ring-broken';
 const BELL = 'cistern-bell';
 
 /** Has the bell come down the well? Safe to say at any time, the land built or not: `world.dresser.hinges` remembers. */
 export function setWellBroken(hinges: Hinges, on: boolean): void {
-  hinges.show(WHOLE, !on);
-  hinges.show(BROKEN, on);
+  hinges.show(WELL_WHOLE, !on);
+  hinges.show(WELL_BROKEN, on);
   hinges.show(BELL, on);
 }
 
@@ -388,12 +392,12 @@ export function buildCistern(d: Dresser): void {
       vault(m);
       flags(m);
       lining(m);
-      d.hinges.piece(WHOLE, m, true, () => {
+      d.hinges.piece(WELL_WHOLE, m, true, () => {
         ring(m, false);
         bucket(m);
         day(m, 0.5);
       });
-      d.hinges.piece(BROKEN, m, false, () => {
+      d.hinges.piece(WELL_BROKEN, m, false, () => {
         ring(m, true);
         day(m, 1.6);
       });
