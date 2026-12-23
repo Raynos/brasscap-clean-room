@@ -22,6 +22,7 @@ import head
 import heads
 import heroes
 import jim
+import beards
 import quest
 import canary
 import town
@@ -408,12 +409,13 @@ def main(person, kind, work, out):
     if gear == 'headscarf':
         style['band'] = lambda az: (float(heads.scarf_height(az)), 17.)
     locks = getattr(hair, style.pop('cut', 'tied_back'))(skull, edge, planes=planes, **style)
+    if who.get('full beard'):
+        k = who['full beard']
+        locks = joined([locks, beards.locks(f, info, **{**k, 'grey': (.43 * k.get('grey', 0) + .02, .9 * k.get('grey', 0) + .08)})])
     if who.get('coronet'):
         locks = joined([locks, quest.coronet(skull)])
     if who.get('goatee'):
         locks = joined([locks, quest.goatee(f, info)])
-    if who.get('beard cut') == 'full':
-        locks = joined([locks, quest.full_beard(f, info)])
     if who.get('whiskers'):
         locks = joined([locks, heroes.beard(f, info)])
     if bares:

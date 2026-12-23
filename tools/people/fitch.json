@@ -13,7 +13,7 @@
  "brow": 32,
  "brow tail": 53,
  "beard": -114,
- "beard cut": "full",
+ "full beard": { "much": 0.85, "grey": 1, "many": 805, "long": [14, 33], "side": false },
  "throat": 1.495,
  "gloves": "382824",
  "outfit": "fitch",
