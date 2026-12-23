@@ -3,6 +3,7 @@
 // dialogue is a separate bottom sheet over the game. #ui's layout class
 // (portrait | landscape | desktop) decides the arrangement.
 
+import { stepsShown } from './quest-steps';
 import './panels.css';
 import './signs.css';
 import './paper.css';
@@ -2051,6 +2052,7 @@ export class Panels {
     const lc = LEVEL_COLOR[levelColor(q.level, st.level)];
     const giver = this.npcName(q.giver);
     const obj = q.objectives
+      .slice(0, stepsShown(q))
       .map((o, i) => {
         const cls = o.done ? 'done' : i === q.current && q.state === 'active' ? 'cur' : q.state === 'available' ? '' : 'later';
         const n = o.need ? `<b>${o.done ? o.need : (o.count ?? 0)}/${o.need}</b>` : '';
