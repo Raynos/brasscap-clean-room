@@ -1,4 +1,4 @@
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { SCRIPT } from './script';
 import { VOICE_SET } from './voice-set';
@@ -43,7 +43,9 @@ describe('voices', () => {
     else expect(VOICE_CREDIT).toBe('');
   });
 
-  it('keeps the Fish Audio set out of the repo (docs/v3/build/licences.md)', () => {
-    expect(readdirSync(pub).filter((d) => /drama|fish/i.test(d))).toEqual([]);
+  it('says "Built with Fish Audio" as long as anybody speaks through it (docs/v3/build/licences.md)', () => {
+    const cast = JSON.parse(readFileSync(new URL('../../tools/voice/cast.json', import.meta.url), 'utf8')) as Record<string, { fish?: boolean }>;
+    const theirs = SCRIPT.some((l) => cast[l.who]?.fish && l.id.replace('.', '_') in VOICED);
+    if (theirs) expect(VOICE_CREDIT).toContain('Built with Fish Audio');
   });
 });

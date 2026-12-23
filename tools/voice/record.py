@@ -8,7 +8,8 @@
                               `jobs vox 2 rosa wen` only theirs, `jobs vox 2 -rosa` everybody's but hers
   record.py check vox|drama   listens to every take (Whisper), measures pitch and pace, picks the best
   record.py cut vox           levels the picks into public/voice/<line>.mp3 and writes src/story/voiced.json
-  record.py cut drama <dir>   the same into a folder OUTSIDE the repo (docs/v3/build/licences.md says why)
+  record.py cut drama         the same for those who speak through Fish Audio Drama 3 ("fish" in cast.json: all of
+                              somebody's lines or none, so that nobody changes voice on the way)
 
 Each prints the command to run next. The models run through localai's bin/speech/run.sh, which takes the shared
 model lock itself. Run check with ~/ml/speech/drama-3/.venv/bin/python (numpy, soundfile).
@@ -26,9 +27,9 @@ RUN = "bin/speech/run.sh"
 VOX = "--model ~/projects/weights/store/voxcpm2-mlx"
 TAKES = {"vox": 3, "drama": 2}
 # the quests whose words are final: only these are listened to, recorded and cut
-QUESTS = (*range(1, 12), 14)
+QUESTS = range(1, 15)
 # and single lines that are final before the rest of their quest is
-LINES = ("12.32", "12.33", "12.34", "12.35", "12.36", "13.13")
+LINES = ()
 # said in a shot that is over so many seconds later (src/story/held.test.ts)
 ROOM = {"4.11": 1.6, "5.20": 3.1, "8.10": 2.45, "9.10": 2.5, "12.32": 3.9, "12.33": 1.6}
 LOUD = re.compile(r"shout|yell|bellow|whoop|brassy|big, flat|urgent")
@@ -90,7 +91,10 @@ def page():
 
 def jobs(kind, rnd="1", *who):
     # jobs vox 6 rosa wen: only theirs; jobs vox 5 -rosa -wen: everybody else's
+    # jobs drama 5: only those who speak through it
     out, only = {w[1:] for w in who if w[0] == "-"}, {w for w in who if w[0] != "-"}
+    if not only:
+        out |= {w for w, c in CAST.items() if bool(c.get("fish")) != (kind == "drama")}
     picks = OUT / f"{kind}.json"
     good = {k for k, v in json.loads(picks.read_text()).items() if v["ok"]} if picks.exists() and rnd != "1" else set()
     rows = []
@@ -262,13 +266,11 @@ def cut(kind, to=None, *only):
     # cut vox - 3_10 5_20: these alone, and the rest of voiced.json as it is
     to = None if to == "-" else to
     ship = Path(to).resolve() if to else ROOT / "public/voice"
-    if kind == "drama" and (not to or "brasscap-clean-room" in ship.parts):
-        sys.exit("The Drama 3 set stays out of the repo until its licence question is answered.")
     ship.mkdir(parents=True, exist_ok=True)
-    takes = json.loads((ROOT / "src/story/voiced.json").read_text()) if only else {}
+    takes = json.loads((ROOT / "src/story/voiced.json").read_text()) if not to else {}
     piped = {l["file"] for l in script() if PIPE.search(l["mood"])}
     for k, v in json.loads((OUT / f"{kind}.json").read_text()).items():
-        if only and k not in only:
+        if (only and k not in only) or (not to and bool(CAST[v["voice"]].get("fish")) != (kind == "drama")):
             continue
         if v["wrong"]:
             print("left out, words wrong:", k, v["text"], "|", v["heard"])
@@ -278,7 +280,7 @@ def cut(kind, to=None, *only):
         loud, secs = loudness(dst)
         # (with the words it says: a line rewritten after this fails voices.test.ts, and the game leaves the file alone)
         takes[k] = {"secs": secs, "text": v["text"], "loud": loud}
-    (ROOT / "src/story/voiced.json" if kind == "vox" else ship / "voiced.json").write_text("{\n" + ",\n".join(f"{json.dumps(k)}:{json.dumps(v, separators=(chr(44), chr(58)))}" for k, v in sorted(takes.items())) + "\n}\n")
+    (ship / "voiced.json" if to else ROOT / "src/story/voiced.json").write_text("{\n" + ",\n".join(f"{json.dumps(k)}:{json.dumps(v, separators=(chr(44), chr(58)))}" for k, v in sorted(takes.items())) + "\n}\n")
     print(len(takes), "files,", round(sum(f.stat().st_size for f in ship.glob("*.mp3")) / 1e6, 2), "MB")
 
 
