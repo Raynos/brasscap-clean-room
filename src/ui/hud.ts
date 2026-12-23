@@ -15,6 +15,8 @@ import { Thumbs } from './thumbs';
 import './phone.css';
 import './play.css';
 import './journey.css';
+import '../title/title-boarding.css';
+import { boarding, ticket } from '../title/title-boarding';
 import { foeEffects, riderEffects } from './effects';
 
 export type HudLayout = 'portrait' | 'landscape' | 'desktop';
@@ -131,8 +133,7 @@ export class Hud {
   layoutKind: HudLayout = 'portrait';
   readonly root: HTMLElement;
   private boot: HTMLElement;
-  private bootBar: HTMLElement;
-  private bootMsg: HTMLElement;
+  private readonly progress: ReturnType<typeof ticket>;
   private portrait?: RiderPortrait;
   private game: Game | null = null;
   private btns = new Map<string, HTMLButtonElement>();
@@ -158,6 +159,8 @@ export class Hud {
   private promptText!: HTMLElement;
   private promptKey!: HTMLElement;
   private promptIc = 'interact';
+  private sinceMount = Infinity;
+  private quietRide = false;
   private cross!: HTMLElement;
   private ammo!: HTMLElement;
   private feed!: HTMLElement;
@@ -175,6 +178,7 @@ export class Hud {
   readonly said: { t: number; kind: string; text: string }[] = [];
   private msgRev = -1;
   private bannerUp = false;
+  private bannerHeld = false;
   private bannerH!: HTMLElement;
   private bannerP!: HTMLElement;
   private readonly riderFx = el('div', 'rider-fx');
@@ -186,9 +190,8 @@ export class Hud {
   constructor(root: HTMLElement) {
     this.root = root;
     // ---- loading card
-    this.boot = el('div', 'boot journey', `<h1>Brasscap<small>Mesa</small></h1><div class="foot"><div class="msg"></div><div class="bar" role="progressbar" aria-label="Loading"><i></i></div></div>`);
-    this.bootBar = this.boot.querySelector('.bar i')!;
-    this.bootMsg = this.boot.querySelector('.msg')!;
+    this.boot = el('div', 'boot journey', `<h1>Brasscap<small>Mesa</small></h1><div class="foot boarding">${boarding}</div>`);
+    this.progress = ticket(this.boot);
     root.append(this.boot);
 
     // ---- touch zones (first, so everything else sits above them)
@@ -309,6 +312,7 @@ export class Hud {
     bus.on('player:died', () => root.classList.add('fallen'));
     bus.on('player:respawned', () => root.classList.remove('fallen'));
     bus.on('banner', (b) => this.showBanner(b.title, b.sub, b.now, b.soft));
+    bus.on('mount:changed', ({ mounted }) => { this.sinceMount = mounted ? 0 : Infinity; });
     this.messages.onShow = (kind, text) => {
       this.said.push({ t: Math.round(performance.now()) / 1000, kind, text });
       if (this.said.length > 400) this.said.splice(0, 100);
@@ -318,26 +322,23 @@ export class Hud {
 
   // ------------------------------------------------------------ boot
   loading(f: number, msg: string): void {
-    // The final percent belongs to the first frame, even if warm-up timed out.
-    this.showProgress(Math.min(99, Math.floor(100 * f)), msg);
-  }
-
-  private showProgress(n: number, msg: string): void {
-    this.bootBar.style.width = `${n}%`;
-    this.bootBar.parentElement!.setAttribute('aria-valuenow', String(n));
-    this.bootMsg.dataset.percent = `${n}%`;
-    this.bootMsg.textContent = msg;
+    this.progress(f, msg);
   }
 
   loaded(): void {
-    if (this.game && this.game.frames === 0) {
+    if (!this.game) return;
+    if (this.game.frames === 0) {
       requestAnimationFrame(() => this.loaded());
       return;
     }
-    this.showProgress(100, this.bootMsg.textContent ?? '');
+    // A scene may still be holding black over the first rendered frame.
+    // Keep Main Street behind the ticket until the ink has faded away.
+    const shade = this.root.querySelector<HTMLElement>('#story .black');
+    if (Number(shade?.style.opacity) > 0) this.boot.classList.add('curtain');
+    this.progress(1, 'Ride out', this.game.frames);
     this.boot.classList.add('arrived');
     setTimeout(() => this.boot.classList.add('gone'), 480);
-    setTimeout(() => this.boot.remove(), 1200);
+    setTimeout(() => this.boot.remove(), 800);
   }
 
   bind(game: Game): void {
@@ -444,6 +445,7 @@ export class Hud {
     if (this.promptText.textContent !== text || this.promptIc !== ic) {
       this.promptText.textContent = text;
       this.promptIc = ic;
+      this.promptEl.classList.toggle('climb', ic === 'climb');
       this.promptKey.innerHTML = this.layoutKind === 'desktop' ? 'F' : icon(ic);
     }
     this.promptEl.classList.add('on');
@@ -626,6 +628,14 @@ export class Hud {
     if (!g) return;
     const fp = g.cam.fpTarget > 0.5;
     this.thumbs.update(dt, g);
+    this.sinceMount += dt;
+    // The key still works at speed. Only put away the reminder.
+    const quietRide = this.layoutKind === 'desktop' && this.promptIc === 'mount' && !!g.horse?.mounted &&
+      (g.story?.page.speaking || (this.sinceMount > 3 && g.horse.gait !== 'stand' && g.horse.gait !== 'walk'));
+    if (quietRide !== this.quietRide) {
+      this.quietRide = quietRide;
+      this.promptEl.classList.toggle('ride-quiet', quietRide);
+    }
     // a mouse the browser has not given back does not turn the view, and nothing else says so (after half a second:
     // most times it is back at once; and not in a browser that a script drives, which may never be given it)
     this.looseT = input.mouseLoose && !navigator.webdriver ? this.looseT + dt : 0;
@@ -720,14 +730,22 @@ export class Hud {
     // what the HUD says: one thing at a time (messages-logic.ts). A talk, a fight and a full panel
     // are what it needs to know.
     const msg = this.messages;
-    msg.tick(dt, { talk: !!g.rpg?.panels.isOpen, fight: (g.mobs?.inCombat ?? 0) > 0 });
+    msg.tick(dt, {
+      talk: !!g.rpg?.panels.isOpen, fight: (g.mobs?.inCombat ?? 0) > 0,
+      // CSS animations run even while the GPU is preparing its first frame.
+      holdBanners: g.player.mode !== 'dead' && (this.boot.isConnected || g.story?.page.speaking),
+    });
     if (msg.rev !== this.msgRev) {
       this.msgRev = msg.rev;
       this.drawMessage();
     }
     // the banner fades over its last 0.75 s: the tracker (and the names and bubbles under it) wait
     // until it is gone, not nearly gone, so the two never cross
-    const up = msg.now?.kind === 'banner';
+    if (msg.bannersHeld !== this.bannerHeld) {
+      this.bannerHeld = msg.bannersHeld;
+      this.banner.classList.toggle('held', this.bannerHeld);
+    }
+    const up = msg.now?.kind === 'banner' && !this.bannerHeld;
     if (up !== this.bannerUp) {
       this.bannerUp = up;
       this.root.classList.toggle('bn', up);

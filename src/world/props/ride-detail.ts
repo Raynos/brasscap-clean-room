@@ -1,13 +1,21 @@
+import { instancePieces } from './instance-pieces';
+
 // The field can change detail while playing. Keep both lighter shapes for
 // every piece, plus the closest shape of anything within reach of the roof.
 // Plants make permanent meshes during placement. Keep the Halt intact for
 // the cart and crane beside the train. Its markers and the hitching rail
 // are built once at every level, outside the field.
-export const splitPacks = ['street', 'wagons', 'lamps', 'lift'];
-const onRoute = new Set(['barrel', 'bench', 'crate', 'lantern', 'street_lamp', 'hitch']);
+export const splitPacks = [
+  'street', 'wagons', 'lamps', 'lift', 'livery', 'mine', 'mission',
+  'paper', 'perdition', 'graves', 'saloon', 'silver',
+];
+const early = new Set([
+  'barrel', 'bench', 'crate', 'lantern', 'street_lamp', 'hitch', 'saddle',
+  ...instancePieces.values(),
+]);
 
 type Piece = { levels: number[][] };
-export const later = (name: string, def: Piece) => def.levels.length >= 3 && !onRoute.has(name);
+export const later = (name: string, def: Piece) => def.levels.length >= 3 && !early.has(name);
 
 /** Byte runs in pack order, with the original offsets for every other shape. */
 export function detailRuns(pieces: Iterable<[string, Piece]>): [number, number][] {

@@ -206,12 +206,23 @@ interface Spec {
   /** Bark once on notice (the snake's rattle). */
   warn?: string;
   setup?: (m: MobView) => void;
+  /** A boss who fights on his own ground: stuck out of their sight he is put back on it, and does not mend. */
+  stays?: boolean;
   /** Entering the fight (after setState(start)). */
   onFight?: (m: MobView) => void;
   onReturn?: (m: MobView) => void;
 }
 
-const KEEP = new Set(['ready', 'off', 'alt']);
+const KEEP = new Set(['ready', 'off', 'alt', 'letGo', 'struck', 'mend']);
+/** Seconds after it has let go before anything but a hurt brings it back: at the edge of its ground it came and went. */
+const LET_GO = 6;
+/** Running home and struck by somebody this near (or in range of its gun), it turns on them for STAND seconds. */
+const TURNS_AT = 6;
+const STAND = 8;
+/** ...but not further than this many leashes from home: from there it only runs. */
+const TOO_FAR = 2;
+/** It mends once it is home and nobody has struck it for this long. */
+const MENDS = 5;
 
 class Core implements MobBrain {
   constructor(private readonly s: Spec) {}
@@ -242,6 +253,12 @@ class Core implements MobBrain {
           return;
         }
         if (m.los) m.mem.seen = m.time;
+        // (twice, and after that he gives them up like any other: they are where he can never come)
+        else if (this.s.stays && (m.mem.put ?? 0) < 2 && m.blocked && !m.busy && homeDist(m) > 2 && m.time - (m.mem.seen ?? m.time) > 7) {
+          m.putHome();
+          m.mem.put = (m.mem.put ?? 0) + 1;
+          m.mem.seen = m.time;
+        }
         if (waiting(m)) holdOff(m);
         else this.s.fight(m, dt);
     }
@@ -257,10 +274,16 @@ class Core implements MobBrain {
 
   private idle(m: MobView): void {
     this.idleMove(m);
+    if (m.mem.mend === 1 && m.hurt <= 0 && m.time - (m.mem.struck ?? -99) > MENDS) {
+      delete m.mem.mend;
+      m.heal(1);
+    }
     if (m.player.dead) return;
     if (m.hurt > 0) {
       m.alert(rand(m, 12, 16));
       this.enterFight(m);
+    } else if (m.time < (m.mem.letGo ?? 0)) {
+      return;
     } else if (m.alerted) {
       this.beginNotice(m, false);
     } else if (m.los && m.dist <= m.def.sight) {
@@ -338,6 +361,7 @@ class Core implements MobBrain {
     // stagger first swings across a group with the per-mob offset
     mem.cd = m.time + 0.2 + (mem.off * 0.7 + m.rng() * 0.3) * m.def.attackEvery;
     mem.seen = m.time;
+    delete mem.mend;
     mem.flip = m.time + rand(m, 1, 2.5);
     m.setState(this.s.start);
     this.s.onFight?.(m);
@@ -345,7 +369,7 @@ class Core implements MobBrain {
 
   private shouldLeash(m: MobView): boolean {
     if (m.player.dead || m.calledHome) return true;
-    if (homeDist(m) > m.def.leash) return true;
+    if (homeDist(m) > m.def.leash) return m.time >= (m.mem.stand ?? 0);
     // lost them: no sight for a long while and out of range
     const lost = m.time - (m.mem.seen ?? m.time);
     if (lost > 12 && m.dist > m.def.sight) return true;
@@ -353,16 +377,29 @@ class Core implements MobBrain {
     return lost > 20 && m.blocked && !m.burrowed;
   }
 
+  /** A foe that has broken off can be hurt and killed all the way. True if it has turned to fight once more. */
+  private turns(m: MobView): boolean {
+    if (m.def.boss || m.hurt <= 0) return false;
+    m.mem.struck = m.time;
+    if (m.player.dead || m.calledHome || m.dist > Math.max(TURNS_AT, m.def.range) || homeDist(m) > m.def.leash * TOO_FAR) return false;
+    this.enterFight(m);
+    m.mem.stand = m.time + STAND;
+    return true;
+  }
+
   private goHome(m: MobView): void {
+    if (this.turns(m)) return;
     if (this.s.idle === 'fly') m.setAltitude(m.mem.alt || this.s.alt || 7);
     const arrived = m.moveTo(m.homeX, m.homeZ, m.def.speed * 1.35, 0.8);
     if (!arrived && m.stateTime < (m.blocked ? 6 : 25)) return;
     // (no way back on foot: nobody can get at it down there, so it is put back)
     if (!arrived) m.putHome();
-    m.heal(1);
+    if (m.def.boss) m.heal(1);
+    else m.mem.mend = 1;
     m.setInvulnerable(false);
     m.setAggro(false);
     faceHome(m);
+    m.mem.letGo = m.time + LET_GO;
     for (const k of Object.keys(m.mem)) if (!KEEP.has(k)) delete m.mem[k];
     m.mem.side = chance(m, 0.5) ? 1 : -1;
     m.setState(IDLE);
@@ -400,7 +437,8 @@ function faceHome(m: MobView): void {
 }
 
 function startReturn(m: MobView, s: Spec): void {
-  m.setInvulnerable(true);
+  // (only a boss cannot be hurt on the way: anything else runs with its back to them, and pays for it)
+  if (m.def.boss) m.setInvulnerable(true);
   if (m.def.rig === 'humanoid' && !m.player.dead) say(m, RETURN_LINES, 0.5, 0);
   m.setState(RETURN);
   s.onReturn?.(m);
@@ -1190,6 +1228,9 @@ const QUEEN_LINES = ['*a shriek like tearing steel*', '*the Queen dives beneath 
 /** Down the roofs at whoever is on them: a second and a half to be off the spot, then her teeth are in the car and she is there to be hit. */
 const BORE_BITE: Attack = { kind: 'aoe', anim: 'bite', windup: 1.5, recover: 2.2, radius: 2.3, mult: 1.6, at: 'player', knockback: 3, armored: true };
 
+/** Hurt this share of her health while her loop stands open, and she lets go of the car. */
+const COIL_LOOSE = 0.035;
+
 /**
  * The Silver Queen hunts the train. She does not walk: the hunt (game/queen.ts)
  * carries her along in the ground beside the line, on the side `mem.side`
@@ -1408,13 +1449,13 @@ function genericBoss(d: EnemyDef): Spec {
 function bossSpec(d: EnemyDef): Spec {
   switch (d.id) {
     case 'boss_deacon':
-      return { fight: deaconFight, start: 'fight', idle: 'sentry', barks: ['Another lost lamb.'] };
+      return { stays: true, fight: deaconFight, start: 'fight', idle: 'sentry', barks: ['Another lost lamb.'] };
     case 'boss_bess':
       return { fight: bessFight, start: 'fight', idle: 'sentry', barks: ['Who let YOU aboard?'] };
     case 'boss_ma_hobb':
       return { fight: hobbFight, start: 'fight', idle: 'sentry', barks: ['Company, boys!'] };
     case 'boss_crowe':
-      return { fight: croweFight, start: 'fight', idle: 'sentry', barks: ['So. The sheriff\'s dollar.'] };
+      return { stays: true, fight: croweFight, start: 'fight', idle: 'sentry', barks: ['So. The sheriff\'s dollar.'] };
     case 'boss_silver_queen':
       return {
         fight: queenFight,
@@ -1426,9 +1467,9 @@ function bossSpec(d: EnemyDef): Spec {
     case 'boss_old_thunder':
       return thunderSpec(d);
     case 'boss_hanged_judge':
-      return { fight: duelistFight(false), start: 'duel', idle: 'sentry', barks: ['The accused will rise.'] };
+      return { stays: true, fight: duelistFight(false), start: 'duel', idle: 'sentry', barks: ['The accused will rise.'] };
     case 'boss_gentleman_ash':
-      return { fight: duelistFight(true), start: 'duel', idle: 'sentry', barks: ['Shall we?'] };
+      return { stays: true, fight: duelistFight(true), start: 'duel', idle: 'sentry', barks: ['Shall we?'] };
     default:
       return genericBoss(d);
   }

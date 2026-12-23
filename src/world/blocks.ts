@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { LAYER_SHADOW_FAR, LAYER_SHADOW_NEAR } from '../render/shadows';
 import { agreed, blockKey, drawnRange, LEVELS, type Band, type PieceWant, type Reach } from './blocks-logic';
 import { clear, standFor, underRock, type HeightAt } from './unseen';
+import { hideOutside } from './room-view';
 
 /** A band of what is not drawn far (blocks-logic.ts `Reach`), with the box of its triangles. */
 export interface BoxBand extends Band {
@@ -510,6 +511,7 @@ export class Blocks {
    */
   see(fr: THREE.Frustum): void {
     for (let i = 0; i < this.roots.length; i++) this.visit(this.roots[i]!, this.cam, fr);
+    hideOutside(fr, this.cam, this.roots);
   }
 
   /** Every set of far blocks built, for `seeAll`. */

@@ -421,11 +421,15 @@ export function spittoon(m: MeshBuilder): void {
 }
 
 /** The bell the house is named for, hung by its yoke from y = 0. */
-export function brassBell(m: MeshBuilder, r = 0.3): void {
+export function brassBell(m: MeshBuilder, r = 0.3, aged = false): void {
   m.push().scale(r / 0.3);
   slab(m, 0, -0.03, 0, 0.5, 0.09, 0.09, shade(WOOD.dark, 1.2), 'xXyYzZ');
   wire(m, [0, -0.06, 0], [0, -0.16, 0], 0.03, IRON_DARK, 0.4);
-  turned(m, [[0.31, -0.64], [0.335, -0.62], [0.33, -0.595], [0.27, -0.53], [0.215, -0.44], [0.19, -0.34], [0.2, -0.325], [0.2, -0.305], [0.182, -0.29], [0.175, -0.23], [0.14, -0.18], [0.06, -0.155]], 16, shade(BRASS, 1.05), 0.95, false, 0);
+  const metal = aged ? 0x70411e : shade(BRASS, 1.05);
+  const glint = aged ? 0xffcf7d : metal;
+  turned(m, [[0.31, -0.64], [0.335, -0.62, glint], [0.33, -0.595], [0.27, -0.53], [0.215, -0.44], [0.19, -0.34],
+    [0.2, -0.325], [0.2, -0.305, aged ? 0xc88942 : metal], [0.182, -0.29], [0.175, -0.23], [0.14, -0.18], [0.06, -0.155]],
+    aged && smallBase.per <= 500 ? 12 : 16, metal, 0.95, false, 0);
   turned(m, [[0.31, -0.64, shade(BRASS, 0.4)], [0.19, -0.36, 0x2a1c0c], [0.05, -0.2, 0x1a120a]], 14, BRASS, 0.3, true);
   wire(m, [0, -0.3, 0], [0.04, -0.66, 0.02], 0.014, IRON_DARK, 0.4);
   turnedAtY(m, 0.04, -0.7, 0.02, [[0.01, 0], [0.04, 0.03], [0.03, 0.07]], IRON_DARK);

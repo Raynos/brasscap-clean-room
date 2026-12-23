@@ -1,6 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { Group, Matrix4, PerspectiveCamera, Texture, Vector3 } from 'three';
-import { floats, unpack, view } from './folk/file';
+import { Group, Matrix4, PerspectiveCamera, Vector3 } from 'three';
+import { floats, view } from './folk/file';
 import { expect, it } from 'vitest';
 import { HumanAnim } from './humanAnim';
 import { B, buildHumanoid } from './humanoid';
@@ -8,6 +7,7 @@ import { lookFor } from './looks';
 import { stowOnBack } from './weapons';
 import { COACH_POSES } from './sitting';
 import { DRIFTERS } from '../story/drifters';
+import { load, rider } from './folk/rider.node';
 
 const sizes = [.92, 1, 1.08, 1, 1.06, .96, 1, 1, .86];
 
@@ -63,19 +63,8 @@ it.each(DRIFTERS)('$name keeps a closed hand square to the lift lever through bo
   expect(angle).toBeLessThan(.001);
 });
 
-async function load(suffix: string) {
-  const bytes = readFileSync('public/people/drifter-h' + suffix + '.bin');
-  return unpack(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset + bytes.byteLength));
-}
-async function courier() {
-  const { Folk } = await import('./folk/folk');
-  const h = new Folk({ ...await load(''), base:'', astc:false, color:new Texture(), detail:new Texture(), locks:new Texture() });
-  h.pin = 'mid';
-  return h;
-}
-
 it('gives up the reins for a weapon, throw or dismount, leaving scene grips alone', {timeout:60000}, async () => {
-  const h = await courier(), a = new HumanAnim(h), camera = new PerspectiveCamera();
+  const h = await rider('drifter-h'), a = new HumanAnim(h), camera = new PerspectiveCamera();
   const { buildWeapon } = await import('./weapons');
   const check = (l:number, r:number) => {
     a.update(1/60);
@@ -107,16 +96,16 @@ it('gives up the reins for a weapon, throw or dismount, leaving scene grips alon
   check(.28,.28);
 });
 
-it('keeps the leather between the courier’s fists through four gaits', {timeout:60000}, async () => {
+it.each(DRIFTERS)('$name keeps the leather between both fists through four gaits', {timeout:60000}, async ({body}) => {
   const { MareSeat } = await import('./mareSeat');
   const { Steed, STEEDS, STEED } = await import('./steed');
   const { riderPost } = await import('../game/horse-logic');
   const { forwardSeat } = await import('./gait');
-  const h = await courier(), a = new HumanAnim(h), seat = new MareSeat();
+  const h = await rider(body), a = new HumanAnim(h), seat = new MareSeat();
   const mare = new Steed(STEEDS.horse_bay,17);
   const left = new Vector3(), right = new Vector3(), leather = new Vector3();
   // Measure the fingers facing into the gap, not the centres of the palms.
-  const { info, data } = await load('.near');
+  const { info, data } = await load(body, '.near');
   const flesh = info.pieces['near.flesh'], pos = flesh.attributes.position;
   const pts = floats(data,pos);
   const fingers = (side:number) => {
@@ -170,8 +159,8 @@ it('keeps the leather between the courier’s fists through four gaits', {timeou
   expect(gap).toBeLessThan(.004);
 });
 
-it('fits a 32 mm shaft inside the courier’s curled fingers and opens on release', { timeout: 60000 }, async () => {
-  const h = await courier();
+it.each(DRIFTERS)('$name fits a 32 mm shaft inside curled fingers and opens on release', { timeout: 60000 }, async ({body}) => {
+  const h = await rider(body);
   const a = new HumanAnim(h), camera = new PerspectiveCamera();
   const grip = new Group();
   grip.position.set(-.215,1.28,.42);
@@ -189,7 +178,7 @@ it('fits a 32 mm shaft inside the courier’s curled fingers and opens on releas
     }
   }
   // Measure the actual grip morph around the handle in hand space.
-  const { info,data } = await load('.near');
+  const { info,data } = await load(body, '.near');
   const flesh = info.pieces['near.flesh'], pos = flesh.attributes.position;
   const pts = floats(data,pos), move = flesh.moves!.gripR;
   const ids = view(data,move.ids), by = floats(data,move.by);
@@ -235,8 +224,7 @@ it('keeps the courier’s baked coat out of the coach bench at each detail level
   const sk = h.rig.skeleton;
   const transforms = sk.bones.map((b, i) => new Matrix4().multiplyMatrices(b.matrixWorld, sk.boneInverses[i]));
   for (const level of ['near.wear', 'mid.wear', 'far.all']) {
-    const raw = readFileSync('public/people/drifter-h' + (level === 'near.wear' ? '.near' : '') + '.bin');
-    const { info, data } = await unpack(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength));
+    const { info, data } = await load('drifter-h', level === 'near.wear' ? '.near' : '');
     const g = info.pieces[level], attrs = g.attributes;
     const positions = floats(data, attrs.position), bones = view(data, attrs.skinIndex), weights = floats(data, attrs.skinWeight);
     const rest = new Vector3(), posed = new Vector3(), scratch = new Vector3();

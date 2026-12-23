@@ -296,6 +296,48 @@ def strokes(k, n, face, lo=0.05, hi=0.13, w=0.0045, along=None):
         m.f.append(((0, 1, 2, 3), False, None, None))
 
 
+def cut_end(k, s):
+    """Where the press's knife went through: tufts in and out of each other with the dark between them, every stalk cut
+    short and lying any way, and a ragged edge. `s`: which end."""
+    n = 0
+    while n < 150:
+        # chopped straw: slim shards every way, deeper ones darker
+        y, z = k.r(0.015, 0.45), k.r(-0.24, 0.24)
+        if abs(z) + abs(y - 0.232) > 0.43:
+            continue
+        n += 1
+        a, d = k.r(0, math.tau), k.r(0.001, 0.02)
+        L, w = k.r(0.03, 0.062), k.r(0.007, 0.017)
+        ca, sa = math.cos(a), math.sin(a)
+        lim = lambda y_, z_: (min(0.462, max(0.004, y_)), min(0.25, max(-0.25, z_)))
+        pts = [(s * (0.5 + d + e), *lim(y + p * L * ca - q * w * sa, z + p * L * sa + q * w * ca)) for p, q, e in ((-1, -1, 0), (-0.8, 1, 0.002), (1, 0.2, -0.004))]
+        # (counter-clockwise from outside, whichever way it was turned)
+        t = k.part('cloth', shade(HAY, k.r(0.32, 0.5) + d * 14), 0.0, None)
+        t.decal = True
+        t.dusty = 0.2
+        k.put(t, pts)
+        o = (pts[1][1] - pts[0][1]) * (pts[2][2] - pts[0][2]) - (pts[1][2] - pts[0][2]) * (pts[2][1] - pts[0][1])
+        t.f.append(((0, 1, 2) if o * s > 0 else (2, 1, 0), False, None, None))
+    for _ in range(46):
+        # and the pale round ends of those cut square
+        y, z, r = k.r(0.03, 0.435), k.r(-0.225, 0.225), k.r(0.003, 0.006)
+        t = k.part('cloth', shade(STALK, k.r(0.6, 1.05)), 0.05, None)
+        t.decal = True
+        k.put(t, [(s * 0.5235, y - r, z), (s * 0.5235, y, z + r * 1.6), (s * 0.5235, y + r, z), (s * 0.5235, y, z - r * 1.6)])
+        t.f.append(((0, 1, 2, 3)[::-1] if s > 0 else (0, 1, 2, 3), False, None, None))
+    # stalks the knife missed, standing out round the edge
+    for _ in range(26):
+        q = k.r(0, 1)
+        y, z = [(0.45, k.r(-0.22, 0.22)), (k.r(0.05, 0.44), 0.235), (k.r(0.05, 0.44), -0.235)][0 if q < 0.45 else 1 if q < 0.72 else 2]
+        p = v3(s * 0.485, y, z)
+        d = norm(v3(s * k.r(0.5, 1.2), k.r(-0.5, 0.6), k.r(-0.7, 0.7))) * k.r(0.035, 0.08)
+        e = norm(np.cross(d, v3(k.r(-1, 1), 1, k.r(-1, 1)))) * 0.004
+        m = k.part('cloth', shade(STALK, k.r(0.6, 1.2)), 0.05, None)
+        m.decal = True
+        k.put(m, [p - e, p + e, p + d + e * 0.5, p + d - e * 0.5])
+        m.f += [((0, 1, 2, 3), False, None, None), ((3, 2, 1, 0), False, None, None)]
+
+
 @piece('hay_bale', seed=76)
 def hay_bale(k):
     """A pressed bale a metre long: swollen between its two twines, its cut ends paler, stalks out of it all round."""
@@ -328,7 +370,7 @@ def hay_bale(k):
     k.sheet(rows, 'cloth', HAY, closed=True, both=False, limit=30, cols=cols, axis=(1, 0, 0))
     for r_, rev in ((rows[-1], False), (rows[0], True)):
         f = tuple(range(m))
-        k.mesh(r_, [f[::-1] if rev else f], 'cloth', shade(HAY, 0.66))
+        k.mesh(r_, [f[::-1] if rev else f], 'cloth', shade(HAY, 0.3 if L0 else 0.44))
     if L2:
         return
     for x in (-0.28, 0.28):
@@ -342,7 +384,7 @@ def hay_bale(k):
         strokes(k, 34, lambda: ((k.r(-0.46, 0.46), 0.47, k.r(-0.2, 0.2)), (0, 1, 0), (0, 0, 1)), along=True)
         for s in (-1, 1):
             strokes(k, 36, lambda: ((k.r(-0.46, 0.46), k.r(0.07, 0.4), s * 0.258), (0, 0, s), (0, 1, 0)), 0.07, 0.2, along=True)
-            strokes(k, 20, lambda: ((s * 0.5, k.r(0.05, 0.4), k.r(-0.19, 0.19)), (s, 0, 0), (0, 1, 0)), 0.03, 0.08)
+            cut_end(k, s)
 
 
 @piece('hay_heap', seed=77)
