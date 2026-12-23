@@ -29,7 +29,7 @@ const ONLY = opt('only', '');
 const AT = opt('at', '').split(',').filter(Boolean).map(Number);
 const OUT = opt('out', '');
 const wide = flag('desktop');
-const SESSION = 'bc-scenes';
+const SESSION = process.env.SCENES_SESSION ?? 'bc-scenes';
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const stands = readFileSync(join(HERE, 'stands.js'), 'utf8');
 
@@ -126,7 +126,7 @@ async function open(id) {
     window.requestAnimationFrame = (f) => { let done = false; const go = (t) => { if (!done) { done = true; f(t); } }; later(() => go(performance.now()), 250); return raf(go); }; }
     window.__MEDIA_OPTS = { touch: ${!wide}, fresh: true };\n` + readFileSync(join(ROOT, 'tools/media/init.js'), 'utf8'));
   const q = new Function(stands + '\n;return STANDS;')()[id].query;
-  await P.open(`http://127.0.0.1:5308/?media&${q}${wide ? '' : '&touch&tier=phone'}`);
+  await P.open(`${process.env.SCENES_URL ?? 'http://127.0.0.1:5308/'}?media&${q}${wide ? '' : '&touch&tier=phone'}`);
   for (let i = 0; i < 400; i++) {
     let ok = false;
     try { ok = await P.eval('!!(window.__bc && __bc.game && __bc.game.frames > 8)', 20000); } catch { /* loading */ }
