@@ -260,3 +260,25 @@ it('plants both heels and toes from the street through Steady, the draw and the 
     }
   }
 });
+
+it('leaves the coffee pot behind from Steady until the gun is put away', async () => {
+  const h = await actor('amos'), a = new HumanAnim(h);
+  const { buildWeapon } = await import('./weapons');
+  const pot = h.rig.bones[h.file.info.parts!.hang!.bone];
+  const camera = new PerspectiveCamera();
+  const frame = () => {
+    a.update(1/60);
+    h.update(1/60,camera);
+    return pot.scale.x;
+  };
+  expect(frame()).toBeGreaterThan(.9);
+  a.play('duel_ready',{exclusive:false});
+  expect(frame()).toBeLessThan(.001);
+  a.stop('duel_ready');
+  a.weapon = buildWeapon('revolvers');
+  h.sockets.handR.add(a.weapon.mesh);
+  expect(frame()).toBeLessThan(.001);
+  a.weapon.mesh.removeFromParent();
+  a.weapon = null;
+  expect(frame()).toBeGreaterThan(.9);
+});

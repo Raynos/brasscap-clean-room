@@ -1,5 +1,7 @@
 import type { Object3D, Vector3 } from 'three';
 import type { StreetAlarm } from './shelter';
+import type { Hinges } from '../world/hinges';
+import { SHUTTERS, ShutterRun } from './shutters';
 import { HumanAnim } from './humanAnim';
 import { buildHumanoid } from './humanoid';
 import { lookFor } from './looks';
@@ -45,7 +47,7 @@ export class ShopWorkers {
     }
   }
 
-  update(parent: Object3D, eye: Vector3, dt: number, fighting: boolean, alarm?: StreetAlarm): void {
+  update(parent: Object3D, eye: Vector3, dt: number, fighting: boolean, alarm?: StreetAlarm, hinges?: Hinges): void {
     let built = false;
     for (let i=0; i<this.marks.length; i++) {
       const spot = this.marks[i];
@@ -61,13 +63,19 @@ export class ShopWorkers {
         }
         this.handle.visible = d2 > 30*30 || (!person && (built || fighting));
       }
+      // Shutters can still be seen from further down the street. Finish
+      // the swing and the return while culled, without posing a distant body.
+      const stand = spot.id === 'guns-bench' && alarm && hinges?.stand(SHUTTERS);
       if (d2 > 30*30) {
-        if (person) person.root.visible = false;
+        if (person) {
+          person.root.visible = false;
+          person.anim.shutters?.update(dt,alarm);
+        }
         continue;
       }
       if (!person) {
         // Spread first visits across frames and do not build distant bodies.
-        if (built || fighting) continue;
+        if (built || (fighting && !stand)) continue;
         const look = lookFor(clothes[spot.job]);
         const h = buildHumanoid(spot.job === 'sweep' ? { ...look, shirt:0x588599, coat:'none', hair:0x242323 } :
           spot.job === 'crate' ? { ...look, shirt:0x9a4935, hat:'none', hair:0xc1a177 } : look, 813 + 31*i);
@@ -82,6 +90,12 @@ export class ShopWorkers {
         built = true;
       }
       person.root.visible = true;
+      if (stand && hinges && alarm && alarm.age >= .58 && !person.anim.shutters)
+        person.anim.shutters = new ShutterRun(hinges,stand,spot,person.root,person.anim);
+      if (person.anim.shutters) {
+        person.anim.shutters.update(dt,alarm);
+        continue;
+      }
       // Hold the job clock and both tool grips while the worker ducks.
       person.anim.shelter = alarm;
       if (!fighting || alarm) person.anim.update(alarm ? 0 : dt, alarm ? undefined : eye);
