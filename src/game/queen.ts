@@ -88,6 +88,7 @@ export class QueenHunt implements System {
           if (i % 3 === 0) g.vfx.poof(_v, [0.8, 0.86, 0.95], 4);
         }
       }
+      bus.emit('task', { by: 'queen', text: null });
       bus.emit('banner', { title: 'The Silver Queen Falls', sub: 'The rails are quiet' });
       bus.emit('sfx', { name: 'whistle' });
     });
@@ -226,6 +227,7 @@ export class QueenHunt implements System {
       if (st.on && tr.speed < 0.6 && !this.stood) {
         this.stood = true;
         this.say('stand', 'Sato: Brakes are on. She is coming up out of the river. Finish it!');
+        bus.emit('task', { by: 'queen', title: 'The Silver Queen', text: 'Finish her while she is out of the river' });
       }
     } else tr.hold(inTunnel ? HUNT.run : HUNT.cruise); // no station stops with her alongside
 
