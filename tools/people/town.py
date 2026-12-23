@@ -133,8 +133,9 @@ def stitches(d, t, x, y, many, colour, back=False, out=.004):
     return parts
 
 
-def neck_cloth(t, over, colour, level=0, knot=(.004, 1.487), long_=.175):
-    """a cloth rolled round the neck under the shirt's collar, drawn down to a loose knot, with two ends that hang close together"""
+def neck_cloth(t, over, colour, level=0, knot=(.004, 1.487), long_=.175, room=0.):
+    """a cloth rolled round the neck under the shirt's collar, drawn down to a loose knot, with two ends that hang close together.
+    `room`: how far from the neck it may lie at the sides, to come over the shirt of somebody broad"""
     nk, d = t.neck_drum, over.ease(3)
     n = (36, 20, 10)[level]
     a = np.linspace(0, 2 * np.pi, n + 1)
@@ -144,7 +145,11 @@ def neck_cloth(t, over, colour, level=0, knot=(.004, 1.487), long_=.175):
     for v in np.linspace(0, 1, (9, 6, 4)[level]):
         roll = np.sin(v * np.pi * 2.6 + .6 * np.sin(a * 2 + .5))
         y = 1.558 - (1.558 - knot[1] - .014) * fr - v * (.030 + .006 * fr)
-        r = np.maximum(hug, np.minimum(d.rad(a, y), hug + .050 * fr)) + .003 + .010 * np.sin(np.pi * v) ** .6 + .004 * roll
+        reach = np.maximum(hug, np.minimum(d.rad(a, y), hug + .050 * fr + room * step(-.9, -.2, np.cos(a))))
+        if room:  # it covers the shoulder it lies on, from the neck out
+            lie = step(0, .2, v)
+            reach, y = hug + (reach - hug) * lie, y + (.038 * fr + .006) * (1 - lie)
+        r = reach + .003 + .010 * np.sin(np.pi * v) ** .6 + .004 * roll
         rows.append(d.c + np.stack([np.sin(a) * r, y, np.cos(a) * r], 1))
         shade.append(1 + .22 * roll)
     out = [sheet(rows, colour, 'linen', .86, t, loop=True, both=level < 2, shade=np.concatenate(shade), W=kerchief_bones(np.array(rows).reshape(-1, 3)))]
@@ -185,13 +190,13 @@ def shirt(t, colour, brass, level, open_to=1.36, roll=1.235, low=.98, band=True,
                 tint=lambda p: 1 - .4 * np.exp(-((p[:, 0] - .017) / .0022) ** 2) * (p[:, 2] > 0) * (p[:, 1] < open_to))
     x, y, z = np.abs(f.P[:, 0]), f.P[:, 1], f.P[:, 2]
     arm = np.interp(y, [1.27, 1.31, 1.36, 1.60], [.40, .20, .172, .172]) - x
-    neck = np.where(y > 1.44, (np.hypot(x / .066, (z + .004) / np.where(z > 0, .080, .036)) - 1) * .07, 1.)
+    neck = np.where(y > 1.44 + .090 * step(.01, -.03, z), (np.hypot(x / .066, (z + .004) / np.where(z > 0, .080, .036)) - 1) * .07, 1.)
     v = np.where((z > 0) & (y > open_to - .02), x - np.interp(y, [open_to, 1.50], [0, wide]), 1.)
     turn = .5 + .5 * np.cos(np.arctan2(f.P[:, 0], z + .01))
     under = np.where((y > 1.44) & (x < .09), (1.578 - .066 * turn ** 1.3 - .016 if band else 1.510 + .055 * (1 - 2 * turn).clip(0)) - y, 1.)  # (the body of it ends inside the band, or inside the collar)
     # (nor does it run inside the neck of the head that stands in it)
     skin = np.minimum(t.neck_drum.rad(np.arctan2(f.P[:, 0], z + .01), y), .076)
-    clear = np.where((y > 1.48) & (x < .09), np.hypot(x, z + .01) - skin - .004, 1.)
+    clear = np.where((y > 1.48 + .045 * step(.01, -.03, z)) & (x < .09), np.hypot(x, z + .01) - skin - .004, 1.)
     out.append(hem(clip(f, np.minimum.reduce([arm, neck, v, y - low, under, clear])), .004, lip=.002, dark=.7))
     d = cover_of(out[-1:]).ease(2)
     if band:
@@ -216,7 +221,7 @@ def shirt(t, colour, brass, level, open_to=1.36, roll=1.235, low=.98, band=True,
 
 def trunk_bones(P):
     c, s = step(1.16, 1.34, P[:, 1]), step(1.10, .98, P[:, 1])
-    W = np.zeros((len(P), 27))
+    W = np.zeros((len(P), 28))
     W[:, CHEST], W[:, HIPS], W[:, 1] = c, s * (1 - c), (1 - s) * (1 - c)
     return W
 
@@ -244,19 +249,23 @@ def ribbon(globe, path, wide, colour, t, level, weave='leather', out=.004, thick
     return q
 
 
-def braces(t, over, colour, brass, level, waist=1.045):
-    """leather braces: up from the trousers in front, over the shoulders, crossed behind under a plate"""
+def braces(t, over, colour, brass, level, waist=1.045, bib=None):
+    """leather braces: up from the trousers in front (or from the corners of a `bib` that ends at this height), over the shoulders,
+    crossed behind under a plate"""
     q = joined([Piece(p.P, p.T, p.N) for p in over])
     globe = coat.Globe(q.P, q.T, (0, 1.24, -.01), ease=1.5)
     out = []
     for s in (1, -1):
         path = [[s * .078, waist, .13], [s * .083, 1.20, .14], [s * .088, 1.36, .11], [s * .092, 1.48, .02], [s * .078, 1.44, -.10], [s * .030, 1.33, -.14], [-s * .035, 1.20, -.12], [-s * .072, waist - .02, -.08]]
+        if bib:
+            path[:3] = [[s * .084, bib - .012, .14], [s * .090, (bib + 1.45) / 2, .10]]
+            path[-1] = [-s * .072, waist + .055, -.09]
         out.append(ribbon(globe, path, .031, colour, t, level, out=.0085 + .002 * (s > 0)))
         if level < 2:
-            for x, y, z, w, h in ((s * .087, 1.325, .12, .046, .036), (s * .079, 1.095, .13, .036, .026)):
+            for x, y, z, w, h in ((s * .087, 1.325, .12, .046, .036), (s * .079, 1.095, .13, .036, .026)) if not bib else ((s * .085, bib + .012, .13, .044, .034),):
                 c = globe.at(np.array([[x, y, z]]) - globe.c, .013)[0]
                 out.append(buckle(c, (c - globe.c) * [1, .3, 1], w, h, .0034, brass, t, W=trunk_bones(c[None])[0]))
-        for x in (.060, .098):
+        for x in (.060, .098) if not bib else ():
             c = globe.at(np.array([[s * x, waist - .008, .13]]) - globe.c, .009)[0]
             if level < 2:
                 out.append(button(c, .0072, brass, t))
@@ -537,3 +546,202 @@ def amos(t, c, level):
     for p in scarf + leaf:
         p.fine = True
     return parts + scarf + leaf + coffee_pot(c['pot'], c['iron'], level)
+
+
+def bib(t, d, colour, level, top=1.345, low=1.03):
+    """the breast of a pair of overalls: a panel that narrows upward, hemmed all round, with a pocket on it"""
+    k, m = ((16, 14), (8, 8), (3, 4))[level]
+    out = []
+
+    def panel(y1, y0, half, up, dark):
+        rows, shade = [], []
+        for v in np.linspace(0, 1, k + 3):
+            v = np.clip((v * (k + 2) - 1) / k, 0, 1)
+            y, end = y1 + (y0 - y1) * v, len(rows) in (0, k + 2)
+            r, s = [], []
+            for u in np.linspace(-1, 1, m + 3):
+                u = np.clip(u * (m + 2) / m, -1, 1)
+                side = len(r) in (0, m + 2)
+                r.append(d.at_x(u * half(y), y, -.001 if end or side else up))
+                rim = min((1 - abs(u)) * half(y), (y1 - y), abs(y - y0))
+                s.append(.5 if end or side else .74 if .004 < rim < .009 and level == 0 else 1.05 if rim < .02 else 1.)
+            rows.append(r)
+            shade.append(s)
+        F = np.array(rows).reshape(-1, 3)
+        return outward(sheet(rows, colour * dark, 'canvas', .92, t, shade=np.array(shade).ravel(), W=trunk_bones(F)))
+    out.append(panel(top, low, lambda y: float(np.interp(y, [1.03, 1.12, 1.22, 1.345], [.150, .136, .112, .098])), .0075, 1.))
+    if level < 2:
+        out.append(panel(1.292, 1.200, lambda y: .056, .0115, 1.08))
+    return out
+
+
+def apron(t, over, colour, level, top=1.030, low=.50):
+    """a stoker's leather apron: two scorched panels hung from the belt, split in front below the lap, open behind"""
+    d = cover_of(over, low=.76, high=1.2).ease(4)
+    n, k = ((22, 16), (12, 8), (6, 4))[level]
+    out = []
+    for s in (1, -1):
+        rows, shade, hold = [], [], 0
+        for j in range(k + 1):
+            v = j / k
+            y = top + (low - top) * v
+            o = .012 + .10 * step(.50, 1., v) + .02 * step(.42, .5, v)
+            turn = o + (2.22 + .06 * v - o) * np.linspace(0, 1, n + 1)
+            side = np.linspace(0, 1, n + 1)
+            wave = .012 * v * np.sin(turn * 5 + s) + .006 * v * np.sin(turn * 11 + 2 * v)
+            hold = np.maximum(hold, d.rad(s * turn, max(y, .80) + 0 * turn))  # (it falls from the widest place above)
+            # (it stands off the shins and not off the hips, where the hands hang)
+            r = hold + .008 + .007 * step(0., .15, v) + .055 * step(.25, 1.1, v) * (1 - .55 * np.sin(turn) ** 4) + wave * (1 - .7 * np.sin(turn) ** 4) + .003 * (s > 0)
+            yy = y + .012 * v * np.sin(turn * 3 + 2 * s) + .018 * v * (side > .97)
+            P = d.c * [1, 0, 1] + np.stack([np.sin(s * turn) * r, yy + 0 * turn, np.cos(turn) * r], 1)
+            rows.append(P)
+            seam = 1 - .45 * np.exp(-((turn - .92) / .018) ** 2)  # (two hides sewn together down each side)
+            burnt = 1 + 1.9 * ripple(P, np.array([9., 7, 9]), 23) + .9 * ripple(P, np.array([30., 22, 30]), 6)
+            shade.append(seam * burnt.clip(.34, 1.65) * (1 - .3 * ((side < .02) | (side > .98))) * (1 - .35 * (j == k)))
+        rows, shade = np.array(rows), np.array(shade)
+        F = rows.reshape(-1, 3)
+        h, leg, back = step(.99, .80, F[:, 1]), step(.98, .84, F[:, 1]) * step(.45, .85, F[:, 1]), np.tile(np.linspace(0, 1, n + 1), k + 1)
+        w = np.zeros((len(F), 28))
+        w[:, HIPS] = 1 - h
+        leg = leg * .62 * (1 - .5 * back)  # (it goes with the thigh under it, or the thigh comes through)
+        w[:, 11 if s > 0 else 14] = h * leg
+        h = h * (1 - leg)
+        w[:, COAT_L if s > 0 else COAT_R] = h * (1 - .25 * back)
+        w[:, 20 if s > 0 else 22] = h * .25 * back
+        if s < 0:
+            rows, shade, w = rows[:, ::-1], shade[:, ::-1], w.reshape(k + 1, n + 1, 28)[:, ::-1].reshape(-1, 28)
+        out.append(sheet(rows, colour, 'leather', .62, t, both=True, shade=shade.ravel(), W=w))
+    if level == 0:
+        for s in (1, -1):
+            for v in (.04, .30, .62, .94):
+                p = out[0 if s > 0 else 1]
+                a = .92 + .06
+                y = top + (low - top) * v
+                m = np.argmin(np.abs(np.arctan2(s * p.P[:, 0], p.P[:, 2] + .01) - a) * .2 + np.abs(p.P[:, 1] - y))
+                out.append(button(p.P[m] + p.N[m] * .001, .0055, hexa(0x7a4a24), t, out=p.N[m], W=p.more['W'][m]))
+    return out
+
+
+def gauntlets(t, colour, level, sides=(1, -1), high=1.):
+    """the stiff flared cuffs of a stoker's gloves, or `high` less than 1: the short cuff of a plain one (the hands themselves are painted leather: person.arm_uv)"""
+    out = []
+    n = (22, 14, 8)[level]
+    a = np.linspace(0, 2 * np.pi, n + 1)
+    for s, bones in ((1, (6, 7)), (-1, (9, 10))):
+        if s not in sides:
+            continue
+        own = t.W[:, list(bones)].sum(1) > .5
+        cz = t.P[(t.W[:, bones[0]] > .7) & (t.P[:, 1] < 1.0)][:, 2].mean()
+        d = Drum(t.P, t.T[own[t.T].all(1)], cx=s * SX, cz=cz, low=.88, high=1.08, H=60).ease(2)
+        rows, shade = [], []
+        for y, o, c in ((.930, .0015, .6), (.940, .006, .9), (.950, .0065, .7), (.965, .007, 1.), (1.000, .015, 1.1), (1.030, .022, 1.05), (1.034, .021, .7), (1.028, .017, .5), (.985, .004, .35)):
+            y, o = .930 + (y - .930) * high, o * (high if y > .97 else 1)
+            rows.append(d.at(a, 0 * a + min(y, 1.0), o) * [1, 0, 1] + np.stack([0 * a, y + .004 * np.sin(a + 1) * (y > 1.01), 0 * a], 1))
+            shade.append(np.full(n + 1, c))
+        out.append(turned(sheet(rows[::-1], colour, 'leather', .6, t, loop=True, shade=np.concatenate(shade[::-1]), W=np.tile(bone((bones[0], .8), (bones[1], .2)), (len(rows) * (n + 1), 1))), cx=s * SX, cz=cz))
+    return out
+
+
+def turn_ups(t, legs, colour, level, y=.235, high=.050):
+    """trouser ends turned up over the boot"""
+    out = []
+    for s in (1, -1):
+        d = Drum(legs.P, legs.T[(legs.P[legs.T][..., 0] * s > 0).all(1)], cx=s * .1, cz=-.01, low=.15, high=.5, H=120).ease(3)
+        out.append(wear.strap(d, t, y, y, high, high, colour, 'canvas', out=.004, thick=.005, n=(26, 16, 8)[level], W=np.tile(bone((12 if s > 0 else 15, 1)), (8 * ((26, 16, 8)[level] + 1), 1))))
+    return out
+
+
+def valve_wheel(c, o, r, colour, strap_, level):
+    """a brass hand wheel off a steam valve, hung from the belt by a strap"""
+    o = np.asarray(o, float) / np.linalg.norm(o)
+    x = np.cross([0, 1, 0], o)
+    x /= np.linalg.norm(x)
+    y, W, out = np.cross(o, x), bone((HIPS, .6), (11 if c[0] > 0 else 14, .4)), []
+    n = (24, 14, 8)[level]
+    a = np.linspace(0, 2 * np.pi, n + 1)
+    P, T, N, U = tube(c + np.outer(np.cos(a), x) * r + np.outer(np.sin(a), y) * r, .0068, (8, 5, 3)[level], up=o, cap=False)
+    out.append(made(P, T, N, U * .03, colour, 'plain', .34, W, metal=1.))
+    for i in range(5 if level < 2 else 3):
+        b = np.pi / 2 + i * 2 * np.pi / (5 if level < 2 else 3)
+        P, T, N, U = tube([c + o * .004, c + (x * np.cos(b) + y * np.sin(b)) * r], [.0062, .0045], (6, 4, 3)[level], up=o, cap=False)
+        out.append(made(P, T, N, U * .03, colour, 'plain', .36, W, metal=1.))
+    if level < 2:
+        P, T, N, U = tube([c - o * .008, c + o * .010, c + o * .0105], [.014, .013, .001], (12, 8, 5)[level], up=y)
+        out.append(made(P, T, N, U * .03, colour, 'plain', .36, W, metal=1.))
+        P, T, N, U = tube([c + y * (r - .012) + o * .008, c + y * (r + .012) + o * .010, c + y * (r + .075) - o * .010], [.0075, .0085, .0075], 5, up=o)
+        out.append(made(P, T, N, U * .03, strap_, 'leather', .6, W))
+    for p in out:
+        p.fine = True
+    return out
+
+
+def bess(t, c, level):
+    """she runs a stolen locomotive: a blue-grey work shirt, drill overalls, a scorched leather apron, gauntlets, a valve wheel"""
+    top = shirt(t, c['shirt'], c['brass'], level, open_to=1.47, low=1.0, band=False, full=.004, buttons=False)
+    legs = wear.trousers(t, c['drill'], into=.205, top=1.05, room=.020, blouse=.006)
+    d = cover_of(top + legs, low=.95)
+    front = bib(t, d, c['drill'], level)
+    parts = top + legs + front + turn_ups(t, legs[0], c['drill'] * 1.1, level) + work_boots(t, c, level, .285)
+    parts += braces(t, top + legs + front[:1], c['drill'] * .95, c['brass'], level, bib=1.345)
+    hide = apron(t, top + legs + front[:1], c['apron'], level)
+    e = cover_of(top + legs + front[:1] + hide[:2], low=.9, high=1.15).ease(3)
+    belt = [wear.strap(e, t, 1.030, 1.036, .056, .052, c['belt'], out=.004, thick=.004, n=(44, 40, 18)[level], W=np.tile(bone((HIPS, .8), (1, .2)), (8 * ((44, 40, 18)[level] + 1), 1)))]
+    if level < 2:
+        belt.append(buckle(e.at(.02, 1.030, .013), [0, 0, 1], .064, .052, .0040, c['brass'], t))
+    a = .80
+    o = np.array([np.sin(a), 0, np.cos(a)])
+    wheel = valve_wheel(e.at(a, .935, .018), o, .050, c['brass'], c['belt'], level)
+    scarf = neck_cloth(t, cover_of(top[4:5] + [t.neck]), c['scarf'], level, long_=.15, knot=(.004, 1.497), room=.028)
+    leaf = wear.collar(t, scarf[:1], c['shirt'])
+    for p in scarf + leaf:
+        p.fine = True
+    return parts + hide + belt + wheel + gauntlets(t, c['glove'], level) + scarf + leaf
+
+
+def sato(t, c, level):
+    """he keeps the lift and the line: a navy shirt, a black waistcoat, a mustard neck cloth, plain dark trousers over his boots"""
+    top = shirt(t, c['shirt'], c['brass'], level, open_to=1.47, low=1.0, band=False, full=-.002, buttons=False)
+    vest = wear.waistcoat(t, c['vest'], star=False, brass=c['brass'])
+    legs = wear.trousers(t, c['trousers'], into=.085, top=1.05, room=.012)
+    scarf = neck_cloth(t, cover_of(top[4:5] + vest[:1] + [t.neck]), c['scarf'], level, long_=.10, knot=(.004, 1.497), room=.028)
+    leaf = wear.collar(t, scarf[:1], c['shirt'])
+    for p in scarf + leaf:
+        p.fine = True
+    d = cover_of(top + vest[:1], low=1.0)
+    chain = []
+    if level < 2:  # the watch chain, from a button to the pocket
+        x = np.linspace(0, 1, 15 if level == 0 else 8)
+        L = np.array([d.at_x(.004 + .088 * u, 1.182 - .040 * u - .050 * np.sin(np.pi * u) ** 1.1, .0125) for u in x])
+        P, T, N, U = tube(L, .0022, 4, cap=False)
+        chain = [made(P, T, N, U * .02, c['brass'], 'plain', .32, trunk_bones(P), metal=1.)]
+        chain[0].fine = True
+    hips = cover_of(legs, low=.8, high=1.1)
+    tags = lift_tags(hips.at(1.05, .955, .012), c['brass'], level)
+    return top + vest + legs + wear.boots(t, c['boots'], top=.21, blunt=1.) + scarf + leaf + chain + tags + gauntlets(t, c['glove'], level, (-1,), .45)
+
+
+def lift_tags(c, colour, level):
+    """a ring of brass tags, one for every lift he watches over, hung at the left hip"""
+    W, out = bone((HIPS, .7), (11, .3)), []
+    x, o = np.array([.42, 0, -.91]), np.array([.91, 0, .42])
+    a = np.linspace(0, 2 * np.pi, (15, 9, 5)[level])
+    P, T, N, U = tube(c + np.outer(np.cos(a), x) * .017 + np.outer(np.sin(a), [0, 1., 0]) * .020, .0018, 4, up=o, cap=False)
+    out.append(made(P, T, N, U * .03, colour * .8, 'plain', .4, W, metal=1.))
+    for i in range(6 if level < 2 else 2):
+        b = (i / 5 - .5) * 1.1 if level < 2 else (i - .5) * .7
+        down = np.array([0, -np.cos(b), 0]) + x * np.sin(b)
+        side = np.cross(down, o)
+        p = c + [0, -.018, 0] + o * (.004 * (i % 2) + .001 * i)
+        P, T, N, U = grid(6 if level == 0 else 4, 2, lambda u, v: p + down * (.004 + .054 * v) + side * .0098 * np.cos(u * 2 * np.pi) * np.interp(v, [0, .5, 1], [.45, 1, .8]) + o * .0016 * np.sin(u * 2 * np.pi))
+        if (N * (P - (p + down * .03))).sum() < 0:
+            T, N = T[:, ::-1], -N
+        out.append(made(P, T, N, U * .02, colour * (.85 + .1 * (i % 3)), 'plain', .36, W, metal=1.))
+        end = p + down * .058
+        P, T, N, U = grid(6 if level == 0 else 4, 1, lambda u, v: end + side * .0078 * np.cos(u * 2 * np.pi) * (1 - v) + o * .0013 * np.sin(u * 2 * np.pi) * (1 - v) + down * .002 * v)
+        if (N @ down).sum() < 0:
+            T, N = T[:, ::-1], -N
+        keep = np.linalg.norm(np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]), axis=1) > 1e-10
+        out.append(made(P, T[keep], N, U * .02, colour, 'plain', .36, W, metal=1.))
+    for p in out:
+        p.fine = True
+    return out

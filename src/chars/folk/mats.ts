@@ -33,6 +33,8 @@ export function handles(info) {
     lids: uniform(new THREE.Vector4()),
     /** how far the lips are apart */
     open: uniform(0),
+    /** 1 while the hat sits on the head: its brim shades the face */
+    hatOn: uniform(1),
     /** a blow, as the base's own materials show it */
     uFlash: uniform(0),
     uFlashCol: uniform(new THREE.Color(3, 1.9, 1.1)),
@@ -69,10 +71,10 @@ function kept(h, info, parts) {
       const at = p.add(l.mul(t));
       const d = length(vec2(at.x.div(b.rx), at.z.sub(b.z).div(b.rz)));
       const soft = clamp(t.mul(0.6), 0.03, 0.3);
-      lit.mulAssign(float(1).sub(smoothstep(float(1).add(soft), float(1).sub(soft), d).mul(smoothstep(0.02, 0.14, l.y)).mul(step(p.y, b.y)).mul(parts.brim)));
+      lit.mulAssign(float(1).sub(smoothstep(float(1).add(soft), float(1).sub(soft), d).mul(smoothstep(0.02, 0.14, l.y)).mul(step(p.y, b.y)).mul(h.hatOn).mul(parts.brim)));
     }
     // (and the low sun that comes in under a brim still leaves the brow in its half shade, down to the upper lids)
-    if (info.brim && parts.brow) lit.mulAssign(float(1).sub(smoothstep(eyeY + 0.006, eyeY + 0.046, p.y).mul(smoothstep(-0.02, 0.03, p.z)).mul(parts.brow)));
+    if (info.brim && parts.brow) lit.mulAssign(float(1).sub(smoothstep(eyeY + 0.006, eyeY + 0.046, p.y).mul(smoothstep(-0.02, 0.03, p.z)).mul(h.hatOn).mul(parts.brow)));
     if (parts.nose) lit.mulAssign(float(1).sub(globe(l, [0, eyeY - 0.03, eyeZ + 0.017], [0.0095, 0.021, 0.0165], 0.28).mul(parts.nose)));
     if (parts.head) lit.mulAssign(float(1).sub(globe(l, [0, eyeY - 0.022, eyeZ - 0.085], [0.072, 0.108, 0.088], 0.22).mul(parts.head)));
     return lit;

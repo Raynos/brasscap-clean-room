@@ -34,6 +34,8 @@ export const B = {
   gunR: 25,
   // loose ends of a neckerchief
   scarf: 26,
+  // the whole of a hat, about the middle of its band: a clip can lift it off the head (V3 bodies: Folk sets where it sits)
+  hat: 27,
 } as const;
 
 export const HUMAN = {
@@ -76,6 +78,7 @@ export const BONES: BoneDef[] = [
   { name: 'gunL', parent: 11, pos: [0.15, -0.1, 0] },
   { name: 'gunR', parent: 14, pos: [-0.15, -0.1, 0] },
   { name: 'scarf', parent: 2, pos: [-0.035, 0.32, -0.12] },
+  { name: 'hat', parent: 4, pos: [0, 0.15, 0.01] },
 ];
 
 /** Rest heights of the joints (metres at height 1), for modelling against. */
