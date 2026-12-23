@@ -731,7 +731,12 @@ export class Mobs implements System, MobHost {
     const g = this.game;
     const point = o.point ?? m.center(_c);
     if (m.invulnerable || m.burrowed) {
-      g.hud.number(point, 'IMMUNE', 'miss');
+      // (seen and heard, not a word: sparks off a boss walking home, dirt off one that is under it)
+      if (m.burrowed) this.vfx.dust(point, 0.6);
+      else {
+        this.vfx.clang(point, _n.copy(o.dir).multiplyScalar(-1));
+        g.sound.cue('knock_iron', point, 0.8);
+      }
       return false;
     }
     amount = Math.max(1, Math.round(amount * m.through(o.pierceArmor)));
