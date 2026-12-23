@@ -5,6 +5,7 @@
 
 import './panels.css';
 import './signs.css';
+import './paper.css';
 import { PanelFocus } from './panel-focus';
 import { bus } from '../core/events';
 import type { AnyItemDef, GearDef, ItemDef, WeaponClass, WeaponDef } from '../game/defs';
@@ -498,6 +499,7 @@ export class Panels {
     this.map = new MapRenderer(deps.terrain);
     this.root.classList.add('pn');
     this.root.classList.toggle('pine', new URLSearchParams(location.search).get('trim') === 'teal');
+    this.root.classList.toggle('paper', new URLSearchParams(location.search).has('paper'));
 
     const lp = loadPrefs();
     this.prefs = lp.prefs;
