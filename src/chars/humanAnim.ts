@@ -622,6 +622,10 @@ const HEEL = 0.06;
 const BALL = 0.15;
 /** The furthest a planted ankle is let get from its hip: just short of a locked knee. */
 const REACH = HUMAN.thigh + HUMAN.shin - 0.008;
+const COAT = [B.coatB, B.coatL, B.coatR];
+function humanGrip(h: Humanoid): h is Humanoid & { face: { grip: number[] } } {
+  return 'face' in h && !!(h.face as { grip?: number[] })?.grip;
+}
 const _tb = { root: 0, mid: 0 };
 const soleQ = new THREE.Quaternion();
 const soleAngles = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -746,6 +750,9 @@ export class HumanAnim {
   /** Change of speed, m/s² (smoothed): the body leans into a start and back against a stop. */
   private accel = 0;
   private lastSpeed = 0;
+  private launch = 0;
+  private brake = 0;
+  private turnLead = 0;
   /** Where the feet are on the ground, and how far the legs are held to that (0 the pose's own legs .. 1 planted). */
   private stride = new Stride();
   private plantW = 0;
@@ -905,6 +912,14 @@ export class HumanAnim {
     // where it lands while the body passes over it, so the step is as long as the ground covered.
     const back = Math.abs(moveAngle) > 2.0;
     const style = WALKS[this.walk];
+    const onFoot = this.grounded && !this.seated && !this.playing.length;
+    if (onFoot && this.speed > .25 && !moving) this.launch = 1;
+    if (onFoot && this.speed <= .25 && moving) this.brake = Math.min(1, speed / 2);
+    if (this.speed > .25) this.brake = 0;
+    if (!onFoot) this.brake = this.launch = 0;
+    this.launch = Math.max(0, this.launch - dt * 3.4);
+    this.brake = Math.max(0, this.brake - dt * 2.1);
+    this.turnLead += (this.yawRate - this.turnLead) * (1 - Math.exp(-dt * 5));
     // Filter the torso, never the distance the ground actually moved. NPCs can walk
     // across their facing and wear differently scaled bodies. A stationary root is
     // also used for treadmill previews and an actor riding a moving platform.
@@ -975,7 +990,7 @@ export class HumanAnim {
     if (mv > 0.001) {
       const A = lerp(0.42, 0.82, run) + sprint * 0.16; // thigh swing
       const K = lerp(0.95, 1.4, run) + sprint * 0.25; // knee lift
-      const lean = lerp(0.05, 0.2, run) + sprint * 0.14;
+      const lean = lerp(.025, .206, run) + sprint * .023;
       const swingL = Math.pow(0.5 + 0.5 * cL, 1.6);
       const swingR = Math.pow(0.5 - 0.5 * cL, 1.6);
       const bias = lerp(0.05, 0.22, run);
@@ -988,32 +1003,45 @@ export class HumanAnim {
       // hips: bob, twist, sway. A walker's hips fall as the feet spread (the planted legs do that
       // themselves, by their reach); a runner sinks onto each foot and rises through the flight.
       const midStance = this.phase - 0.25 - st.duty * 0.5;
-      off[1] += (-0.042 * Math.cos(2 * TAU * midStance) - 0.03) * run * mv;
+      const compression = Math.cos(2 * TAU * (this.phase - .25 - lerp(.055, st.duty * .5, run)));
+      off[1] -= lerp(.043 + .021 * compression, .047 + .04 * compression, run) * mv;
+      off[2] += .077 * run * mv * Math.cos(moveAngle);
       const load = Math.cos(TAU * midStance) * mv;
       const walk = (1 - run) * mv;
       off[0] += load * lerp(style.weight, .018, run);
-      off[1] -= walk * (.017 + .012 * Math.cos(2 * ph - 3.7));
-      rot[B.hips * 3 + 1] -= (.115 + .065 * run) * sL * mv;
-      rot[B.hips * 3 + 2] += .073 * load * (1 - run * .45);
-      rot[B.spine * 3 + 2] -= .052 * load;
+      rot[B.hips * 3 + 1] -= (.155 + .065 * run) * sL * mv;
+      rot[B.hips * 3 + 2] += .122 * load * (1 - run * .28);
+      rot[B.spine * 3 + 2] -= .161 * load;
       rot[B.spine * 3] += style.slouch * walk;
       rot[B.head * 3] += (this.walk === 'tired' ? .12 : -.45 * style.slouch) * walk;
-      rot[B.hips * 3] += lean * 0.45 * mv;
-      rot[B.spine * 3] += lean * 0.4 * mv;
-      rot[B.chest * 3] += lean * 0.35 * mv;
-      rot[B.chest * 3 + 1] += (.245 + .11 * run) * (sL - .12 * cL) * mv;
-      rot[B.head * 3] += -lean * 0.7 * mv;
+      rot[B.hips * 3] += lean * .76 * mv;
+      rot[B.spine * 3] += lean * .2 * mv;
+      rot[B.chest * 3] += lean * .04 * mv;
+      rot[B.chest * 3 + 1] += (.36 + .13 * run) * (sL - .12 * cL) * mv;
+      rot[B.head * 3] -= lean * mv;
       rot[B.head * 3 + 1] += -0.14 * A * sL * mv;
       // arms counter the legs
-      const Aa = lerp(.42 * style.swing, .86, run);
-      const elbow = lerp(this.walk === 'brisk' ? .63 : .36, 1.22, run);
-      rot[B.armL * 3] += (Aa * sL + 0.05) * mv;
-      rot[B.armR * 3] += (-Aa * (sL - .16 * cL) + 0.05) * mv;
+      // The upper arm drives behind the seam. A tucked elbow brings the
+      // fist up to the ribs without sweeping the forearm across the chest.
+      const pump = sat((speed - 1.9) / 1.7) * mv;
+      const Aa = lerp(.42 * style.swing, .91, pump);
+      const elbow = lerp(this.walk === 'brisk' ? .63 : .36, 1.54, pump);
+      const trail = .05 + .35 * pump;
+      rot[B.armL * 3] += (Aa * sL + trail) * mv;
+      rot[B.armR * 3] += (-Aa * (sL - .16 * cL) + trail) * mv;
+      rot[B.armL * 3 + 1] += pump * .12;
+      rot[B.armR * 3 + 1] -= pump * .12;
+      rot[B.handL * 3] -= pump * .19;
+      rot[B.handR * 3] -= pump * .19;
+      if (humanGrip(this.human)) {
+        this.human.face.grip[0] = Math.max(this.human.face.grip[0], pump * .93);
+        this.human.face.grip[1] = Math.max(this.human.face.grip[1], pump * .93);
+      }
       rot[B.foreR * 3] -= (this.walk === 'old' ? .34 : .08) * walk;
       rot[B.armL * 3 + 2] += 0.1 * mv;
       rot[B.armR * 3 + 2] += -0.1 * mv;
-      rot[B.foreL * 3] += -(elbow + 0.3 * Math.max(0, -sL) * run) * mv;
-      rot[B.foreR * 3] += -(elbow + 0.3 * Math.max(0, sL) * run) * mv;
+      rot[B.foreL * 3] -= (elbow - .13 * sL * pump) * mv;
+      rot[B.foreR * 3] -= (elbow + .13 * sL * pump) * mv;
       // strafing: turn the hips into the direction of travel, keep the chest square
       rot[B.hips * 3 + 1] += hipYaw;
       rot[B.spine * 3 + 1] += -hipYaw * 0.5;
@@ -1029,7 +1057,12 @@ export class HumanAnim {
 
     // bank into turns (the owner's lean, plus what the turn rate asks for at this speed),
     // and lean into a start, back against a stop
-    const bank = this.bank + THREE.MathUtils.clamp(-this.yawRate * Math.min(speed, 8) * 0.011, -0.24, 0.24) * mv;
+    const bank = this.bank + THREE.MathUtils.clamp(-this.yawRate * Math.min(speed, 8) * .021, -.33, .33) * mv;
+    const lead = THREE.MathUtils.clamp(this.yawRate * .12, -.42, .42) * mv;
+    const follow = THREE.MathUtils.clamp(this.turnLead * .07, -.22, .22) * mv;
+    rot[B.hips * 3 + 1] -= follow;
+    rot[B.chest * 3 + 1] += follow + .42 * lead;
+    rot[B.head * 3 + 1] += .58 * lead;
     rot[B.hips * 3 + 2] += bank * 0.5;
     rot[B.chest * 3 + 2] += bank * 0.5;
     rot[B.head * 3 + 2] += -bank * 0.4;
@@ -1039,7 +1072,14 @@ export class HumanAnim {
     rot[B.hips * 3] += surge * .36;
     rot[B.spine * 3] += surge * 0.6;
     rot[B.chest * 3] += surge * 0.4;
-    rot[B.head * 3] += -surge * 0.5;
+    rot[B.head * 3] -= surge * 1.36;
+    const push = this.launch * (1 - this.launch) * 4;
+    const stop = Math.min(1, this.brake * 1.8);
+    off[1] -= .081 * this.launch + .15 * stop;
+    off[2] += .095 * push - .108 * stop;
+    rot[B.hips * 3] += .18 * push - .2 * stop;
+    rot[B.chest * 3] += .09 * push - .065 * stop;
+    rot[B.head * 3] += .265 * stop - .27 * push;
 
     // ---------------------------------------------------- airborne
     if (this.air > 0.001) {
@@ -1243,11 +1283,14 @@ export class HumanAnim {
     const parts = human.parts;
     const root = human.root;
     const yaw = root.rotation.y;
+    // All five cloth anchors are direct children of the same pelvis. Update
+    // its chain once instead of walking to the scene root for each spring.
+    if (parts.skirt || parts.tails) rig.root.updateWorldMatrix(true, false);
     if (parts.skirt) {
-      const bones = [B.coatB, B.coatL, B.coatR];
+      const bones = COAT;
       for (let i = 0; i < 3; i++) {
         const s = this.springs[i]!;
-        this.rig.bones[bones[i]!]!.getWorldPosition(this.wp);
+        this.wp.copy(rig.bones[bones[i]].position).applyMatrix4(rig.root.matrixWorld);
         s.update(dt, this.wp, yaw, 0);
         const flap = mv * (0.1 + 0.08 * Math.sin(ph * 2 + i * 2.1)) * (0.4 + run);
         // the back panel streams behind; the fronts open outward
@@ -1279,7 +1322,7 @@ export class HumanAnim {
         const b2 = b1 + 1;
         const thigh = rot[(i === 0 ? B.thighL : B.thighR) * 3]!;
         const s = this.tails[i]!;
-        this.rig.bones[b1]!.getWorldPosition(this.wp);
+        this.wp.copy(rig.bones[b1].position).applyMatrix4(rig.root.matrixWorld);
         s.update(dt, this.wp, yaw, 0);
         const flap = mv * (0.35 + run) * (0.09 * Math.sin(ph * 2 + side * 1.1) + 0.05 * Math.sin(t * 11.3 + i * 2.4));
         // streams behind with speed, is carried back by its own leg, and hangs plumb when the body leans

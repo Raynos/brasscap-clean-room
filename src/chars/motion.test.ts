@@ -55,6 +55,33 @@ for (const rate of [30, 60]) for (const angle of [0, Math.PI / 2, Math.PI]) {
   });
 }
 
+it.each([[1.55, 3, 5, 0, 4], [3.3, 0, 10, 4, 6], [6.4, 6, 9, 10, 14]])(
+  'loads the support leg and pitches the trunk at %s m/s', (speed, lo, hi, leanLo, leanHi) => {
+    const { a, h } = body();
+    a.speed = speed;
+    let low = Infinity, high = -Infinity, pitch = 0, flight = 0, elbow = 0;
+    for (let i = 0; i < 240; i++) {
+      a.update(1 / 60);
+      if (i < 120) continue;
+      const y = h.rig.root.position.y * 100;
+      low = Math.min(low, y);
+      high = Math.max(high, y);
+      const r = h.rig.rot;
+      pitch += (r[0] + r[3] + r[6]) * 180 / Math.PI / 120;
+      elbow += -r[B.foreL * 3] * 180 / Math.PI / 120;
+      if (a['stride'].feet.every(f => !f.down)) flight++;
+    }
+    if (process.env.MOTION) console.log({ speed, rise: high - low, pitch, elbow, flight });
+    expect(high - low).toBeGreaterThanOrEqual(lo);
+    expect(high - low).toBeLessThanOrEqual(hi);
+    expect(pitch).toBeGreaterThanOrEqual(leanLo);
+    expect(pitch).toBeLessThanOrEqual(leanHi);
+    if (speed > 5) {
+      expect(flight).toBeGreaterThan(10);
+      expect(Math.abs(elbow - 90)).toBeLessThan(8);
+    }
+  });
+
 it('measures the cost of one animator update, including cloth', () => {
   const { h, a } = body();
   const time = (speed: number) => {

@@ -24,7 +24,7 @@ const P = await connect(browserUrl(process.env.MEDIA_SESSION));
 try {
   await P.viewport(402, 874, 3);
   await P.initScript('window.__MEDIA_OPTS={touch:true,virtualNow:true};\n' + kit('init'));
-  await P.open('http://127.0.0.1:5311/?media&tier=phone&opening=none');
+  await P.open('http://127.0.0.1:5311/?media&tier=phone&opening=none', {poll:true});
   await P.eval([kit('runner'), kit('adapter'), kit('shots'), kit('clips'), readFileSync('tools/look/strips.js', 'utf8'),
     "MEDIA.shots=MEDIA_SHOTS;MEDIA.clips=LOOK_STRIPS;window.ST=ST;MEDIA.start('strip/revolver-draw','p',{fast:true});void 0"].join('\n'));
   const status = await P.eval('MEDIA.done', 120000);
@@ -83,12 +83,43 @@ try {
       await M.step(5);
     };
   })()`.replace('const M=MEDIA', 'const kind='+JSON.stringify(kind)+',M=MEDIA'));
-  for (const phone of [true,false]) {
-    await P.eval('view('+phone+')');
+  if (kind==='walk') await P.eval(`(()=>{
+    // Orthographic side contours of the posed, skinned triangles in root metres.
+    const h=MEDIA.A.g.player.human,T=MEDIA.A.THREE;
+    window.trace=document.createElement('canvas');trace.width=1680;trace.height=336;
+    const c=trace.getContext('2d');c.fillStyle='#151d23';c.fillRect(0,0,1680,336);
+    const mask=document.createElement('canvas');mask.width=210;mask.height=296;
+    const m=mask.getContext('2d',{willReadFrequently:true}),v=new T.Vector3();
+    window.outline=(old,i,label)=>{
+      m.clearRect(0,0,210,296);m.lineWidth=1;
+      h.root.traverseVisible(o=>{
+        if(!o.isSkinnedMesh||o.name.startsWith('far'))return;
+        const g=o.geometry,ix=g.index.array,xy=[];
+        for(let j=0;j<g.attributes.position.count;j++){
+          o.getVertexPosition(j,v).applyMatrix4(o.matrixWorld).sub(h.root.position);
+          xy.push([105+v.z*134,284-v.y*134]);
+        }
+        for(let k=0;k<ix.length;k+=3){
+          m.beginPath();m.moveTo(...xy[ix[k]]);m.lineTo(...xy[ix[k+1]]);m.lineTo(...xy[ix[k+2]]);
+          m.closePath();m.fill();m.stroke();
+        }
+      });
+      const d=m.getImageData(0,0,210,296).data;
+      c.fillStyle=old?'#ffae65':'#66ece3';c.font='bold 14px system-ui';
+      c.fillText(old?'Before':'After   /   '+label,210*i+(old?8:69),24);
+      for(let j=210;j<210*295;j++)if(d[j*4+3]>127&&[1,-1,210,-210].some(k=>d[(j+k)*4+3]<=127))
+        c.fillRect(i*210+j%210,36+Math.floor(j/210),old?2:1.5,old?2:1.5);
+    };
+  })()`);
+  for (const view of (kind==='walk'?['simulated','rear','side']:['simulated','side'])) {
+    const phone=view!=='side';
+    if(view==='rear')await P.eval("MEDIA.cam({yaw:0,pitch:-.08});MEDIA.step(5)");
+    else await P.eval('view('+phone+')');
     const w=kind==='work'?184:210, h=phone?Math.round(w*874/402):kind==='hit'?224:kind==='work'?232:302;
     await P.eval(`window.sheet=document.createElement('canvas');sheet.width=${w*moments.length};sheet.height=${(h+32)*2};window.ctx=sheet.getContext('2d');void 0`);
     for(const old of [true,false]) for(const [i,label] of moments.entries()){
       await P.eval('take('+[old,i,JSON.stringify(kind),JSON.stringify(label)]+')');
+      if(!phone&&kind==='walk')await P.eval('outline('+[old,i,JSON.stringify(label)]+')');
       const b64=(await P.shot(402,874,.6,92)).toString('base64');
       await P.eval(`(async()=>{
         const img=new Image();img.src='data:image/jpeg;base64,${b64}';await img.decode();
@@ -101,7 +132,8 @@ try {
       })()`);
     }
     const jpg=await P.eval("sheet.toDataURL('image/jpeg',.77).split(',')[1]");
-    const file=out+'/'+kind+(phone?'-simulated':'-side')+'.jpg';
+    const file=out+'/'+kind+'-'+view+'.jpg';
+    if(!phone&&kind==='walk')writeFileSync(out+'/walk-outline.jpg',Buffer.from(await P.eval("trace.toDataURL('image/jpeg',.93).split(',')[1]"),'base64'));
     writeFileSync(file,Buffer.from(jpg,'base64'));
     console.log(file,Buffer.byteLength(jpg,'base64'));
   }

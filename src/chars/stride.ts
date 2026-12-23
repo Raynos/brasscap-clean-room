@@ -65,6 +65,9 @@ export class Stride {
   unsettled = false;
   /** Fraction of the cycle a foot is down. */
   duty = 0.6;
+  private lastSpeed = 0;
+  private brace = -1;
+  private hold = 0;
 
   /** Put a foot where the pose already has it (while the legs are not planted). */
   capture(i: 0 | 1, x: number, z: number): void {
@@ -90,6 +93,15 @@ export class Stride {
   update(dt: number, phase: number, speed: number, moveAngle: number, dyaw: number, turn: number, run: number, sprint: number, lead = 0, style = WALKS.regular): void {
     const feet = this.feet;
     const moving = speed > 0.25;
+    if (!moving && this.lastSpeed > .8) {
+      // Finish the leading swing ahead of the hips. Bring the trailing foot
+      // under the body, then collect the bracing foot once the weight is off it.
+      this.brace = feet[0].z > feet[1].z ? 0 : 1;
+      if (feet[this.brace].down && !feet[1 - this.brace].down) this.brace = 1 - this.brace;
+      this.hold = .38;
+    }
+    this.lastSpeed = speed;
+    this.hold = moving ? 0 : Math.max(0, this.hold - dt);
     const dx = Math.sin(moveAngle);
     const dz = Math.cos(moveAngle);
     const hz = cadence(speed, sprint) * (1 + (style.tempo - 1) * (1 - run));
@@ -123,7 +135,8 @@ export class Stride {
       const wrapped = u < f.u;
       // its mark under the hip, and where it must strike
       const nx = side * w * ch;
-      const nz = -side * w * sh + (moving || i === 1 ? 0 : lead);
+      const bracing = this.hold > 0 && i === this.brace;
+      const nz = -side * w * sh + (bracing ? .31 : moving || i === 1 ? 0 : lead);
       const tx = nx + dx * front;
       const tz = nz + dz * front;
       const yaw = turn + side * (moving ? .07 : .13);
@@ -142,6 +155,7 @@ export class Stride {
           // (the one further from its mark goes first; the other's mark is this one's mirrored)
           lift = far > OFF && o.down && far >= Math.hypot(o.x + nx, o.z - side * w * sh - (i === 1 ? lead : 0));
           if (Math.abs(f.yaw - yaw) > .55 && o.down) lift = true;
+          if (this.hold > 0 && o.down) lift = bracing ? f.z < .15 : o.z >= .15 && far > .035;
           if (lift || far > OFF) unsettled = true;
         }
         if (moving) {
@@ -161,7 +175,7 @@ export class Stride {
       } else {
         unsettled = true;
         if (moving) f.s = wrapped ? 1 : f.s + (1 - f.s) * sat((u - f.u) / Math.max(1e-4, 1 - f.u));
-        else f.s += dt / SETTLE;
+        else f.s += dt / (bracing ? .105 : SETTLE);
         if (f.s >= 1) {
           f.down = true;
           f.s = 0;
