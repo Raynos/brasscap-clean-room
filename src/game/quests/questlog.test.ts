@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { bus, type GameEvents, type V3 } from '../../core/events';
 import type { QuestDef, SaveData } from '../defs';
-import { getNpc } from '../data';
+import { getItem, getNpc } from '../data';
 import { QUESTS } from '../data/quests';
 import { poi } from '../../world/pois';
 import { newGame, PlayerState } from '../rules/player-state';
@@ -312,6 +312,26 @@ describe('turn-in, rewards and scripts', () => {
   it('a quest gift of a gun goes into an empty hand, and waits if the bags are full', () => {
     const st = stateAt(2);
     const log = new QuestLog(st, [base({ id: 'g', onAccept: ['give:rev_navy'] })]);
+  it('full bags never keep a quest item out, and one takes no room from anything else', () => {
+    // (reloaded with full bags, the spectacles and the switch key were never given back, whatever was sold after)
+    for (const [def, id, i, item] of [['mq09', 'mq10', 6, 'engineers_spectacles'], ['mq12', 'mq13', 0, 'switch_key']] as const) {
+      const save = newGame();
+      save.quests[def] = { state: 'done', objective: 99, count: 0 };
+      save.quests[id] = { state: 'active', objective: i, count: 0 };
+      const st = stateAt(20, save);
+      while (st.inv.free > 0) st.giveItem('tonic', 1);
+      const log = new QuestLog(st);
+      expect(st.inv.has(item), item).toBe(true);
+      expect(log.objectiveIndex(id), id).not.toBe(i);
+      expect(st.inv.used, 'slots').toBe(st.inv.capacity);
+      log.dispose();
+    }
+    const st = stateAt(1);
+    st.inv.capacity = st.inv.used;
+    for (const q of QUESTS) for (const o of q.objectives) if (o.type === 'collect' && getItem(o.item)?.kind === 'quest') expect(st.giveItem(o.item, 1), o.item).toBe(0);
+    expect(st.inv.free).toBe(0);
+  });
+
     log.accept('g');
     expect(st.save.equipped.ranged).toBe('rev_navy');
     expect(st.inv.count('rev_navy')).toBe(0);
