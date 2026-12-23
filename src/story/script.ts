@@ -2,7 +2,7 @@
 // maker all read these same lines, so a word changed here changes in all three
 // (tools/story/lines.ts prints them for the voice maker and the clock).
 //
-// All thirteen quests are here. `keep` marks a line of V2's that stays word
+// All thirteen quests are here, then the side quests and the activities. `keep` marks a line of V2's that stays word
 // for word. `mood` is the direction for whoever says it: close, tired, amused;
 // nobody plays the joke, and nobody puts on an accent. `secs` is the timed read
 // (tools/story/clock.py, macOS `say` at 165 words a minute, plus a breath).
@@ -321,6 +321,137 @@ export const SCRIPT: readonly ScriptLine[] = [
   L('14.01', 'mags', 'a shout from her own door', 'Here they come! Depot end!'),
   L('14.02', 'mags', 'a shout, faster', "More of 'em! Top of the street!"),
   L('14.03', 'mags', 'a shout, nearly enjoying it', "That's their sergeant! Both ends, drifter!"),
+
+  // ------------------------------------------------------------ 21 to 35. The side quests, 41 to 44. The activities
+  // (offer from .01, asked again .10, hand-in from .20; the mood is all direction, in three words)
+  // 21. Dead Air
+  L('21.01', 'wicks', 'precise, wounded, fussy', 'The west wire went dead at four minutes past six. Dead, not quiet. There is a difference.'),
+  L('21.02', 'wicks', 'dry, confiding, prim', 'Somebody cut it on Telegraph Hill. Rustlers, most like. They hate the wire. It talks about them.'),
+  L('21.03', 'wicks', 'brisk, exact, fussy', 'Here is a splice. Twist, wrap, solder if you have any. You do not. Twist harder.'),
+  L('21.10', 'wicks', 'mournful, exact, dry', 'Top of Telegraph Hill. Follow the poles up. A dead line makes no sound at all. I can hear it from here.'),
+  L('21.20', 'wicks', 'soft, relieved, listening', 'Dot dash dot. There. It is talking again. Mostly about cattle prices, but it is talking.'),
+  L('21.21', 'wicks', 'stiff, embarrassed, quiet', 'Do not tell Larkin I cried. It was the solder fumes.'),
+  // 22. Old Scratch
+  L('22.01', 'tobias', 'level, grave, wary', "There's a coyote on the stage road the size of a yearling. Grey in the muzzle. Smart."),
+  L('22.02', 'tobias', 'low, plain, angry', 'Folks call him Old Scratch. He runs the teams till they bolt, and a horse with a broken leg is a dead horse.'),
+  L('22.03', 'tobias', 'tired, quiet, plain', "I'm tired of burying them."),
+  L('22.10', 'tobias', 'low, warning, steady', "He hunts by the north trailhead. Don't let him get behind you. He'll try."),
+  L('22.20', 'tobias', 'hushed, awed, plain', "That's him. Lord. He was bigger alive."),
+  L('22.21', 'tobias', 'warm, easy, proud', "Spurs. Jinglebobs. A horse hears you coming and knows it's a friend."),
+  // 23. Stampede!
+  L('23.01', 'kessler', 'gruff, watchful, slow', "Cattle know weather before the sky does. They don't like this weather. Ground's humming."),
+  L('23.02', 'kessler', 'gruff, short, practical', "They'll run. Ride the lead steer's shoulder and turn them off the rim. Then find what's under my grass."),
+  L('23.03', 'player', 'short, puzzled, plain', 'Under?'),
+  L('23.04', 'kessler', 'low, slow, listening', 'Under. Feel it?'),
+  L('23.10', 'kessler', 'gruff, dry, short', "Lead steer has one horn. Ride on his left. Go over the rim and I'm keeping the horse."),
+  L('23.20', 'kessler', 'grim, low, disgusted', 'Wyrms. On my range. Little ones, but little ones grow.'),
+  L('23.21', 'kessler', 'gruff, grudging, warm', "June says you sat that horse like you were born on it. She doesn't say that. Don't let it go to your head."),
+  // 24. Unquiet Graves
+  L('24.01', 'ignacio', 'soft, sorrowful, slow', 'They come with picks and lanterns. They take the gold from the teeth and the lockets from the necks.'),
+  L('24.02', 'ignacio', 'gentle, rueful, plain', 'I cannot stop them. I can only pray, and they are not listening to prayer. Perhaps they will listen to you.'),
+  L('24.10', 'ignacio', 'quiet, gentle, watchful', 'The vultures follow them, friend. Where the birds circle, the digging is fresh.'),
+  L('24.20', 'ignacio', 'soft, tender, certain', 'I will put the lockets back. I know which grave each one came from. I know all of them.'),
+  L('24.21', 'ignacio', 'dry, gentle, smiling', 'Take these. Medicine is a kind of prayer that works more often.'),
+  // 25. Something Ate the Wire
+  L('25.01', 'wicks', 'precise, baffled, fussy', 'The Needles line. Dead again. Not cut. The lineman says the poles are chewed.'),
+  L('25.02', 'wicks', 'prim, doubtful, dry', 'He also says you can ride that wire, on a pulley, down to the flats. He says it every time he is drunk.'),
+  L('25.03', 'wicks', 'polite, curious, prim', 'Splice it, please. Then try the wire. I would like to know if he is lying. For the record.'),
+  L('25.10', 'wicks', 'exact, uneasy, short', 'The tallest spire. Vultures on the poles, and something that chews.'),
+  L('25.20', 'wicks', 'startled, prim, troubled', 'You rode it? It holds? Then the lineman was telling the truth. That troubles me deeply.'),
+  L('25.21', 'wicks', 'resigned, exact, dry', 'Wyrmlings, chewing poles. I shall wire that to the Territory. They will think I am drunk too.'),
+  // 26. The Hollis Place
+  L('26.01', 'pruitt', 'tart, fond, worried', 'My sister married a Hollis. Fool thing to do. She was always the romantic. They live up on the High Rim.'),
+  L('26.02', 'pruitt', 'tight, plain, worried', "They come down for flour every month. Not this month. And there's Tin Hand riflemen on the south road."),
+  L('26.03', 'pruitt', 'stern, braced, plain', 'Go up. If it is bad, tell me plain. I do not need it softened.'),
+  L('26.10', 'pruitt', 'tart, fond, short', 'South Mesa, past the trailhead. The house with the blue door. Ruth painted it. Of course she did.'),
+  L('26.20', 'pruitt', 'shaken, relieved, low', "In the cellar. All of them. Ruth had the children singing hymns so they wouldn't hear the shooting."),
+  L('26.21', 'pruitt', 'gruff, moved, stern', 'I have nothing worth giving you for that. Take this anyway, and do not argue with me.'),
+  // 27. Powder Keg
+  L('27.01', 'mags', 'level, grim, brisk', "Deacon's dead and the Tin Hand are sore about it. They're coming up Main Street with powder tonight."),
+  L('27.02', 'mags', 'stubborn, dry, proud', "This saloon burned twice and I built it twice. I'm too old for a third time and too stubborn to leave."),
+  L('27.03', 'mags', 'brisk, wry, bossy', "Stand on my porch. Shoot anything with a lit fuse. I'll be at the door, shouting which end."),
+  L('27.10', 'mags', 'brisk, dry, sure', 'Depot end first. After that, listen for me. Any that run will run for Stagecoach Draw.'),
+  L('27.20', 'mags', 'winded, dry, proud', "Windows, piano, roof. All still here. In this business, that's a win."),
+  L('27.21', 'mags', 'loud, warm, tired', 'Drinks on the house. Somebody get me a broom.'),
+  // 28. Old Thunder
+  L('28.01', 'jubal', 'cracked, thrilled, low', "Old Thunder's up. On the High Rim, in the open, sunning hisself like a lizard on a woodpile."),
+  L('28.02', 'jubal', 'cracked, bitter, dry', 'Took my partner first, then my mule. I liked the mule better. Forty years I been waiting.'),
+  L('28.03', 'jubal', 'fierce, quiet, cracked', 'He never did scare easy. Go kill him. Bring me back a tooth to look at.'),
+  L('28.10', 'jubal', 'low, warning, cracked', "When the rim shakes, that ain't you. Keep your powder dry and your feet moving."),
+  L('28.20', 'jubal', 'hushed, slow, cracked', "That's his. Big as my arm. Forty years."),
+  L('28.21', 'jubal', 'quiet, puzzled, plain', "I thought I'd feel better. I feel old."),
+  L('28.22', 'jubal', 'gruff, wry, kind', "Here, take the money. I was saving it for his funeral, and he don't need one now."),
+  // 29. The Devil's Staircase
+  L('29.01', 'tobias', 'low, angry, plain', "They took my string. Six good horses, driven down the Devil's Staircase into the Draw."),
+  L('29.02', 'tobias', 'worried, level, plain', "There's cougars on that trail now, and riflemen on the switchbacks. I can't get down to my own horses."),
+  L('29.03', 'tobias', 'steady, dry, asking', "Clear it for me, all the way to the bench. Then I'll go down for them. I'll walk, thank you."),
+  L('29.10', 'tobias', 'steady, plain, helpful', "Head of the Draw is out west, past Telegraph Hill. Follow it down till you're on the bench."),
+  L('29.20', 'tobias', 'delighted, warm, relieved', "All six, stood on the bench like they'd paid for it. Even the grey, and the grey hates everybody."),
+  L('29.21', 'tobias', 'warm, generous, insistent', 'Pick something. No, pick the better one. I insist.'),
+  // 30. The First Survey
+  L('30.01', 'wicks', 'proud, precise, quiet', 'My father carried the chain on the first survey. Twenty brass caps, from the High Rim down into the mines.'),
+  L('30.02', 'wicks', 'prim, indignant, exact', "Crowe's men have been prying them up. They think they mark silver. They mark distance."),
+  L('30.03', 'wicks', 'hopeful, exact, prim', 'Find ten, and the survey stands. Find twenty, and I will put your name on the map.'),
+  L('30.10', 'wicks', 'dry, rueful, exact', 'High places and deep ones. My father did not set them anywhere easy. He was not an easy man.'),
+  L('30.20', 'wicks', 'thrilled, breathless, counting', 'Ten. Ten! The survey stands.'),
+  L('30.21', 'wicks', 'quiet, wistful, wry', 'This was his. The brass for the plumb line. It always pointed true. I never needed it. I never go anywhere.'),
+  // 31. Wyrm Weather
+  L('31.01', 'jubal', 'cracked, gleeful, sniffing', "Smell that? Dust storm coming up the Sorrow. Can't see your hand in it. Wyrms love it."),
+  L('31.02', 'jubal', 'eager, cracked, quick', "Big ones come up in the dust. I want teeth. Three. I'm learning their age by the rings."),
+  L('31.03', 'player', 'flat, dry, doubtful', 'In a dust storm.'),
+  L('31.04', 'jubal', 'gleeful, impatient, cracked', "That's when they're up, ain't it? Tie a bandana on. Tie two."),
+  L('31.10', 'jubal', 'low, knowing, cracked', "Widow's Needle, down on the canyon floor. Stand on rock, not sand. Sand talks to them."),
+  L('31.20', 'jubal', 'hushed, uneasy, slow', "Rings like a tree. This one's eighty. This one's a hundred. The old ones are coming up. Running from deeper."),
+  L('31.21', 'jubal', 'wry, kind, cracked', 'Here. Made a charm from one, years back. Wyrms smell it and think twice. Mostly once.'),
+  // 32. Gate Rock
+  L('32.01', 'rosa', 'flat, exact, watchful', 'Gate Rock. The camp at the west ford. Bruisers in full tin, and lookouts on the cliff with buffalo guns.'),
+  L('32.02', 'rosa', 'dry, serious, level', 'They keep the trestle powder there. If the trestles go, the canyon belongs to whoever has wings.'),
+  L('32.03', 'rosa', 'light, dry, pointed', 'Light it. Then leave quickly. Quickly is very important in this plan.'),
+  L('32.10', 'rosa', 'brisk, exact, practical', 'Lookouts first, or they pin you on the ford. Then the big ones. Then the powder, and run.'),
+  L('32.20', 'rosa', 'delighted, laughing, warm', 'I heard it from here. The river jumped. The fish will be talking about it for years.'),
+  L('32.21', 'rosa', 'quiet, wry, confiding', "Here. It was my father's. It is too heavy for me, and I have never told anyone that."),
+  // 33. The Hanged Judge
+  L('33.01', 'ignacio', 'soft, grave, slow', 'Judge Whitcomb hanged forty men in Perdition. Then the town hanged him. Then the town died.'),
+  L('33.02', 'ignacio', 'low, grave, uneasy', 'Now he stands at the gallows at dusk and calls the living out to draw. None has won.'),
+  L('33.03', 'ignacio', 'gentle, grave, plain', 'I do not know what he is. I know he should rest. Go to Perdition, friend.'),
+  L('33.10', 'ignacio', 'quiet, exact, warning', 'He keeps the old rules. Ten paces, the bell, the draw. Do not look at the rope.'),
+  L('33.20', 'ignacio', 'soft, rueful, relieved', 'He rests. I said a Mass for him. Someone should have, the first time.'),
+  L('33.21', 'ignacio', 'dry, gentle, smiling', 'The Bible says nothing about whiskey. I asked Mags. She says this is the good kind.'),
+  // 34. Where Buttercup Sings
+  L('34.01', 'pim', 'excited, quick, bright', "There's a cave past the Sump that sings back when Buttercup does! Agnes says I'm not allowed to go."),
+  L('34.02', 'pim', 'sly, hopeful, bright', "You could go. You're a real gunfighter. Agnes didn't say anything about real gunfighters."),
+  L('34.03', 'pim', 'torn, quick, earnest', "Take Buttercup. No, wait. I'll hold Buttercup. You go. Tell me everything."),
+  L('34.10', 'pim', 'hushed, excited, listening', "Down past the Sump. Listen! There! That's not an echo. Echoes don't sing in a different key."),
+  L('34.20', 'pim', 'amazed, breathless, bright', 'Silver? Growing on the walls, like a plant? And bats bigger than Buttercup?'),
+  L('34.21', 'pim', 'solemn, proud, earnest', "Here. Buttercup dropped this feather. It's lucky. She has never once died."),
+  // 35. The Widowmaker
+  L('35.01', 'wen', 'exact, grave, level', 'The miners call it the Widowmaker. A silverback, but older. It has learned the shift bells.'),
+  L('35.02', 'wen', 'exact, cold, certain', 'It comes when the cage comes down. Three men last week. I have worked out where it surfaces next.'),
+  L('35.03', 'wen', 'short, level, serious', 'Be there first.'),
+  L('35.10', 'wen', 'exact, dry, calm', "Deep Workings, lower gallery. It hunts by vibration. Stand still until you shouldn't."),
+  L('35.20', 'wen', 'plain, satisfied, exact', 'I was right. I am rarely wrong.'),
+  L('35.21', 'wen', 'exact, dry, kind', 'Agnes paid the bounty out of the payroll. She says not to mention it. I am mentioning it.'),
+  // 41. Fitch's Gallery
+  L('41.01', 'fitch', 'dry, easy, proud', 'Tin ducks, tin outlaws, and one tin deacon. The Methodists complain about him. He scores highest.'),
+  L('41.02', 'fitch', 'dry, patient, sure', 'Shoot a full round. Then shoot it again and beat yourself. That is the whole of the art.'),
+  L('41.10', 'fitch', 'dry, easy, short', 'Gallery is round the side. Forty seconds a round. Do not hurry, and do not dawdle.'),
+  L('41.20', 'fitch', 'dry, grudging, amused', 'Not bad. Not good. But not bad. Come back when it is good.'),
+  // 42. Round the Rim
+  L('42.01', 'june', 'cocky, bright, quick', "Round the rim and back. Pa's fence, the Sisters, the dry wash, home. Nobody's beaten me since spring."),
+  L('42.02', 'june', 'teasing, dry, bright', "You got a horse off Pa. Let's see if you know which end goes first."),
+  L('42.10', 'june', 'brisk, easy, sure', 'Start is under the big sign. Lean into the turns. The horse does the rest.'),
+  L('42.20', 'june', 'surprised, grudging, dry', "Huh. You can ride. Don't tell Pa. He'll want you breaking colts."),
+  L('42.21', 'june', 'airy, proud, teasing', 'Same time tomorrow. I was going easy.'),
+  // 43. Pump in Rhythm
+  L('43.01', 'sato', 'exact, dry, quiet', 'To the east portal and back, before the train comes round. The handcar does not care how strong you are.'),
+  L('43.02', 'sato', 'rhythmic, patient, exact', 'Down, up. Down, up. In rhythm, not in anger. Anger stalls it. And then the train arrives.'),
+  L('43.10', 'sato', 'exact, short, calm', 'The handcar is at the Halt. The train comes every ninety seconds. Count.'),
+  L('43.20', 'sato', 'dry, pleased, quiet', 'Good. You only shouted at it twice. My first crew shouted the whole way.'),
+  // 44. Faster Than a Fuse
+  L('44.01', 'pim', 'proud, excited, quick', 'Agnes timed me! Candlewick to the Pump House before a fuse burns down. Nobody has beaten me.'),
+  L('44.02', 'pim', 'excited, earnest, quick', "You have to lean on the curves or the wheels come up! Lean the way it's turning. Agnes says that's science."),
+  L('44.10', 'pim', 'bold, quick, bright', "The cart's at the top of the line. Climb in, push off, and don't touch the brake. The brake is for cowards."),
+  L('44.20', 'pim', 'a delighted yell, breathless', 'WHOA. You were so fast your hat came off. Did your hat come off? It should have.'),
 ];
 
 const BY_ID: ReadonlyMap<string, ScriptLine> = new Map(SCRIPT.map((l) => [l.id, l]));

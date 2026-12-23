@@ -8,6 +8,7 @@ import type { Conversation, IQuestLog, QuestMarker, QuestView } from '../quests/
 import type { Poi } from '../../world/pois';
 import { SPAWN_REGIONS } from '../data/spawns';
 import { SAM_WINCH } from '../../world/props/hands-on';
+import { MINE_REGIONS } from './region-label';
 
 // ------------------------------------------------------------------ markers
 
@@ -240,10 +241,13 @@ export class RegionMap {
     return new RegionMap([...pois.map((p) => ({ region: p.region, x: p.x, z: p.z, y: p.y })), ...extra], groundAt);
   }
 
-  at(pos: V3): string {
-    let best = 0;
+  /** Only the map label asks for a particular layer. Combat and quest
+   * credit use the authored camp anchors regardless of what is overhead. */
+  at(pos: V3, below?: boolean): string {
+    let best = -1;
     let bestD = Infinity;
     for (let i = 0; i < this.ids.length; i++) {
+      if (below !== undefined && MINE_REGIONS.has(this.ids[i]!) !== below) continue;
       const dx = pos.x - this.xs[i]!;
       const dz = pos.z - this.zs[i]!;
       const dy = this.hasY[i] ? (pos.y - this.ys[i]!) * 2 : 0;
@@ -253,7 +257,7 @@ export class RegionMap {
         best = i;
       }
     }
-    return this.ids[best] ?? 'brasscap';
+    return this.ids[best] ?? (below === undefined ? 'brasscap' : '');
   }
 }
 
