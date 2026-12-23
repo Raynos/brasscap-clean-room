@@ -16,6 +16,8 @@ export type Stock = {
   pose: 'graze' | 'stand' | 'lie';
   old: boolean;
   hide: number;
+  /** Solid, belted, pied or smoky. Unspecified cattle vary by herd index. */
+  pattern?: 0 | 1 | 2 | 3;
 };
 
 function steer(m: MeshBuilder, s: Stock, b: number, far: boolean) {
@@ -54,7 +56,7 @@ function steer(m: MeshBuilder, s: Stock, b: number, far: boolean) {
   );
   // Solid bay, a pale belt, pied haunches or a smoky saddle. Use the
   // same coordinates at both distances. No extra layer over the hide.
-  const pattern = old ? 0 : (b / 5 + 1) % 4;
+  const pattern = old ? 0 : (s.pattern ?? (b / 5 + 1) % 4);
   for (let i = first; pattern && i < m.count; i++) {
     const x = m.pos[i * 3],
       y = m.pos[i * 3 + 1],
