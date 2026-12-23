@@ -164,12 +164,12 @@ export class BodyLens {
 
   /**
    * Fade whoever is at the lens or across the line from it to the drifter
-   * (`a` his hips, `b` his head): `how` 'arm'. From his own `'eye'`, whoever is
+   * (`a` his hips, `b` his head): `how` 'arm'. `'off'` fades nobody: a shot laid by hand. From his own `'eye'`, whoever is
    * up against it goes faint (camera-logic.ts `eyeAlpha`).
    * In a set shot `keep` are the points it is of: whoever stands at one is the
    * picture and never fades, and whoever stands across the line to the first does.
    */
-  update(dt: number, lens: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3, how: 'arm' | 'eye', keep: readonly { x: number; y: number; z: number }[] | null): void {
+  update(dt: number, lens: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3, how: 'arm' | 'eye' | 'off', keep: readonly { x: number; y: number; z: number }[] | null): void {
     if (this.frame++ % 30 === 0) this.passPeople();
     for (const f of this.faded.values()) f.seen = false;
     if (how === 'eye') {
@@ -179,7 +179,7 @@ export class BodyLens {
         if (w.body && near < 2.5) near = Math.min(near, w.body.head(_v).distanceTo(lens) - HAT);
         this.toward(w, eyeAlpha(near), dt);
       }
-    } else {
+    } else if (how === 'arm') {
       // the line from the lens to his chest
       const to = keep?.[0];
       const cx = to ? to.x : (a.x + b.x) / 2;

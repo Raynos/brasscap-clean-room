@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { bus } from '../core/events';
 import type { Game, System } from '../game/game';
+import type { Shot } from '../game/director-logic';
 import type { NpcActor } from '../game/rpg/npcs';
 import { SCRIPT_SPOTS } from '../game/rpg/logic';
 import { RECAP_FLAG } from '../game/rules/migrate-v3';
@@ -16,37 +17,45 @@ import { poi } from '../world/pois';
 import { lookFor } from '../chars/looks';
 import { Cast } from './actors';
 import { Chase } from './chase';
-import { type Lens, SceneDirector, type Stage } from './director';
+import { type Lens, type Look, SceneDirector, type Stage } from './director';
 import type { Pose } from './frame';
 import { Opening } from './opening';
 import { openingFor } from './opening-logic';
 import { StoryPage } from './page';
 import { COAT_NAME } from './roster';
-import type { SceneDef } from './scene-def';
+import type { P3, SceneDef } from './scene-def';
 import { getScene } from './scenes';
 import { lineSecs } from './script';
 import { HEARD, scriptIds } from './heard';
 import { callAt } from './roll';
 import { readyLines, speak } from './voices';
 import { recap } from './recap';
+import { makeSet } from './sets';
+import type { SceneSet } from './sets/set';
 
 const _v = new THREE.Vector3();
 const _d = new THREE.Vector3();
 
 /** Today's camera, as the scenes see it. */
 class GameLens implements Lens {
-  private shot: NonNullable<Game['cam']['cine']> | null = null;
+  private shot: Shot | null = null;
   constructor(private readonly g: Game) {}
-  show(p: Pose, cut: boolean): void {
-    // (camera.ts opens a `cut` shot whole on the first frame it sees a new object)
-    if (cut || !this.shot) this.shot = { from: new THREE.Vector3(), at: new THREE.Vector3(), fov: p.fov, blend: 60, cut: true };
-    this.shot.from.copy(p.pos);
-    this.shot.at.copy(p.look);
-    this.shot.fov = p.fov;
-    this.g.cam.cine = this.shot;
+  show(p: Pose, cut: boolean, o: Look = {}): void {
+    // (camera.ts opens a shot whole on the first frame it sees a new object)
+    if (cut || !this.shot) this.shot = { rank: 'scene', from: new THREE.Vector3(), subject: new THREE.Vector3(), fixed: true };
+    const s = this.shot;
+    (s.from as THREE.Vector3).copy(p.pos);
+    (s.subject as THREE.Vector3).copy(p.look);
+    s.fov = s.fovTall = p.fov;
+    s.whole = !!o.laid;
+    this.g.cam.director.ask('scene', s);
+    const f = this.g.gfx.focus;
+    f.at = o.focus ?? 0;
+    f.open = o.open ?? 0.5;
   }
   release(): void {
-    if (this.g.cam.cine === this.shot) this.g.cam.cine = null;
+    this.g.cam.director.drop('scene');
+    this.g.gfx.focus.at = 0;
     this.shot = null;
   }
   clear(from: THREE.Vector3, to: THREE.Vector3): boolean {
@@ -210,14 +219,18 @@ export class Story implements System, Stage {
   play(id: string): boolean {
     const def = getScene(id);
     if (!def || !this.director.play(def)) return false;
+    this.set = makeSet(id, this.g, this);
     this.g.combat.putAway();
     readyLines((def.lines ?? []).map((l) => l.id), Number(this.g.state.getFlag('drifter') ?? 0));
     // everybody in it stands still for it, whatever work they were about
     this.still = this.g.rpg.npcs.list.filter((n) => def.shots.some((s) => s.frame.some((m) => m.split('+')[0] === n.def.id)));
     for (const n of this.still) n.talking = true;
+    this.set?.begin();
     return true;
   }
   private still: NpcActor[] = [];
+  /** What the scene that is on is played in (sets/), if it has one of its own. */
+  private set: SceneSet | null = null;
 
   // ------------------------------------------------------------ Stage
 
@@ -240,6 +253,8 @@ export class Story implements System, Stage {
   mark(name: string, out: THREE.Vector3): THREE.Vector3 | null {
     const g = this.g;
     const loco = g.train.loco;
+    const own = this.set?.mark(name, out);
+    if (own) return own;
     if (name === 'you') return out.copy(g.player.pos);
     if (name === 'train') return out.copy(loco.pos);
     if (name === 'cuff' || name === 'hand') {
@@ -253,6 +268,10 @@ export class Story implements System, Stage {
     if (a) return a.root.getWorldPosition(out);
     const n = this.npcAt(name);
     return n ? out.copy(n.pos) : null;
+  }
+
+  place(space: string, p: P3, out: THREE.Vector3): THREE.Vector3 | null {
+    return this.set?.place(space, p, out) ?? null;
   }
 
   yaw(def: SceneDef): number {
@@ -292,6 +311,7 @@ export class Story implements System, Stage {
   act(e: string): void {
     const g = this.g;
     const pl = g.player;
+    if (this.set?.act(e)) return;
     switch (e) {
       case 'whistle':
         return this.signal(this.mark('train', new THREE.Vector3())!);
@@ -344,6 +364,9 @@ export class Story implements System, Stage {
     const g = this.g;
     for (const n of this.still) n.talking = false;
     this.still = [];
+    const set = this.set;
+    this.set = null;
+    set?.strike();
     if (id === 'hand') this.later(0.05, () => this.opening.bank());
     if (id === 'dollar') {
       this.cast.off('jim');
@@ -419,6 +442,7 @@ export class Story implements System, Stage {
       g.player.iframes = Math.max(g.player.iframes, 0.3);
       if (g.mobs.inCombat) g.mobs.calm();
     }
+    this.set?.tick(this.director.t, dt);
     this.director.update(dt, g.gfx.camera.aspect);
     // (the roll keeps the scene's own time, so a skip takes it along)
     if (this.rollFrom >= 0) {
