@@ -10,6 +10,7 @@ import { mixCol } from '../chars/build';
 import { clipDuration, type Carry } from '../chars/humanAnim';
 import { B } from '../chars/humanoid';
 import { buildWeapon, stowOnBack, type WeaponModel } from '../chars/weapons';
+import { fittings } from './extras/fittings';
 import { input } from '../input';
 import { atmo } from '../render/atmosphere';
 import { hand } from '../render/lit';
@@ -250,7 +251,7 @@ export class Combat implements System {
       return;
     }
     if (!was) return;
-    const gun = buildWeapon(was.cls);
+    const gun = buildWeapon(was.cls, undefined, fittings(was));
     gun.mesh.layers.mask = pl.human.mesh.layers.mask;
     const slung = was.cls !== 'revolvers' ? pl.human.stowed : undefined;
     if (slung) slung.mesh.visible = false;
@@ -285,7 +286,7 @@ export class Combat implements System {
       this.held = null;
     }
     if (w) {
-      this.held = buildWeapon(w.cls);
+      this.held = buildWeapon(w.cls, undefined, fittings(w));
       castsDynamic(this.held.mesh);
       pl.human.sockets.handR.add(this.held.mesh);
       this.held.mesh.traverse((o) => o.layers.mask = pl.human.mesh.layers.mask);
@@ -295,7 +296,7 @@ export class Combat implements System {
       this.pair = null;
     }
     if (g.cam.third && w?.cls === 'revolvers') {
-      this.pair = buildWeapon(w.cls);
+      this.pair = buildWeapon(w.cls, undefined, fittings(w));
       pl.human.sockets.handL.add(this.pair.mesh);
       this.pair.mesh.layers.mask = pl.human.mesh.layers.mask;
     }
@@ -306,8 +307,8 @@ export class Combat implements System {
     const guns = [g.state.weapon('ranged'), g.state.weapon('ranged2')];
     pl.anim.gunsOut = !guns.some((x) => x?.cls === 'revolvers') ? 2 : w?.cls === 'revolvers' ? 1 : 0;
     const slung = guns.find((x) => x && x !== w && x.cls !== 'revolvers');
-    stowOnBack(pl.human, slung ? slung.cls : null);
-    this.vm.set(this.stance === 'gun' && w ? w.cls : null);
+    stowOnBack(pl.human, slung ? slung.cls : null, fittings(slung));
+    this.vm.set(this.stance === 'gun' && w ? w.cls : null, fittings(w));
     if (this.held) this.trail.reset(pl.pos);
   }
 

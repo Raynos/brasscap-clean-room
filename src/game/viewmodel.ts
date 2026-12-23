@@ -107,8 +107,10 @@ export class Viewmodel {
     camera.add(this.root);
   }
 
-  set(cls: WeaponClass | null): void {
-    if (cls === this.cls) return;
+  private fittings = 0;
+  set(cls: WeaponClass | null, fittings = 0): void {
+    if (cls === this.cls && this.fittings === fittings) return;
+    this.fittings = fittings;
     this.cls = cls;
     this.round.length = 0;
     this.support = null;
@@ -120,7 +122,7 @@ export class Viewmodel {
     this.gunR = this.gunL = null;
     if (!cls) return;
     const mk = (g: THREE.Group, mirror: boolean): WeaponModel => {
-      const w = buildWeapon(cls);
+      const w = buildWeapon(cls, undefined, fittings);
       // weapons point +z; the camera looks down -z
       const turn = new THREE.Group();
       turn.rotation.y = Math.PI;
