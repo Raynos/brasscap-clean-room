@@ -32,7 +32,8 @@ const shots={
   profileGang:[take(rifle,'cover',pause),take(gun,'reload',[0,.07,.13,.21,.29,.35,.42,.52]),take(rust,'shout',[0,.07,.13,.21,.29,.41,.52,.69])],
   rally:[take(gun,'shout',[0,.07,.13,.21,.29,.41,.52,.69]),take(rifle,'panic',pause),take(rust,'stagger',fall)],
   town:['amos','larkin','drifter'].map(id=>take(id,'shots',[0,.15,.44,.82,1.4,2.4,3.8,5])),
-  draw:[hero('draw',[0,.07,.14,.22,.3,.41,.53,.68]),hero('holster',[0,.09,.19,.27,.4,.5,.62,.73]),hero('moving reload',pause)],
+  profileLoad:['drifter','amos','larkin'].map(id=>take(id,'moving reload',[0,.17,.32,.55,.664,.89,1.25,1.6])),
+  draw:[hero('draw',[0,.07,.14,.22,.3,.41,.53,.68]),hero('holster',[0,.09,.19,.27,.4,.5,.62,.73]),hero('moving reload',[0,.17,.32,.55,.664,.89,1.25,1.6])],
   drifter:['left','right','back'].map(side=>hero(side,hit)),
   dodge:[hero('roll',[0,.09,.17,.25,.32,.42,.52,.65]),hero('landing',[0,.11,.22,.31,.39,.47,.58,.72]),hero('sabre',[0,.08,.18,.24,.275,.34,.39,.51])],
   last:[hero('rise',[0,.14,.27,.38,.51,.63,.74,.86]),hero('last',fall),hero('fall',fall)],
@@ -52,6 +53,7 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
   window.start=(id,act,times)=>{
     if(h)h.root.removeFromParent();
     if(gun)gun.mesh.removeFromParent();
+    if(anim?.off)anim.off.mesh.removeFromParent();
     if(ground)ground.removeFromParent();
     action=act;who=id;
     const def=enemies.get(id);
@@ -87,6 +89,17 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
       gun=buildWeapon(act==='sabre'?'sabre':'revolvers');
       h.sockets.handR.add(gun.mesh);
       anim.weapon=gun;anim.carry=act==='sabre'?'blade':'pistol';
+    }
+    if(act==='moving reload'){
+      anim.aim=1;
+      if(id!=='amos'){
+        anim.off=buildWeapon('revolvers');
+        h.sockets.handL.add(anim.off.mesh);
+        anim.gunsOut=2;
+      }else{
+        gun.mesh.removeFromParent();
+        anim.weapon=gun=buildWeapon('lever');h.sockets.handR.add(gun.mesh);anim.carry='rifle';
+      }
     }
     if(act==='rise')anim.play('death_back');
     if(act==='moving reload'||act==='retreat'){anim.speed=2;anim.moveAngle=act==='retreat'?Math.PI:0}
@@ -131,6 +144,10 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
         const p=corpse.pos;
         corpse.settle(corpse.host.physics.groundY(p.x,p.y+.6,p.z),dt);
         corpse.lie(dt);
+      }
+      if(action==='moving reload'&&!baseline){
+        anim.loading.set(clock,.32,1.024/(gun.twoHanded?6:3),1.6,.256);
+        if(anim.off)anim.gunsOut=(anim.off.mesh.visible=anim.loading.weight<.8)?2:1;
       }
       if(action==='walk')body.setMove(clock>=4?1.8:0,0,0);
       if(action==='landing'){

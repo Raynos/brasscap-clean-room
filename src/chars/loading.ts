@@ -19,7 +19,7 @@ export class Loading {
     const u = Math.max(0,(seconds-open)/every);
     const f = u-Math.floor(u);
     // the thumb seats the round at two thirds, then reaches for another
-    this.feed = ease((f-.12)/.48)*ease((1-f)/.29);
+    this.feed = seconds >= end-close ? 0 : ease((f-.12)/.48)*ease((1-f)/.29);
   }
 
   pose(h: Humanoid) {
@@ -31,7 +31,7 @@ export class Loading {
     off[1] -= .043*w;
   }
 
-  hands(h: Humanoid, weapon: WeaponModel) {
+  hands(h: Humanoid, weapon: WeaponModel, paired: boolean) {
     const b = h.rig.bones, chest = b[B.chest];
     chest.updateWorldMatrix(true,false);
     const long = weapon.twoHanded;
@@ -49,8 +49,16 @@ export class Loading {
     p.lerp(offset,1-this.feed);
     chest.getWorldQuaternion(r);
     q.setFromEuler(e.set(-1.32,-.84,-.71,'YXZ')).premultiply(r);
+    if (paired) {
+      // Seat the second pistol before freeing the feeding hand.
+      const holster = ease((.98-this.weight)/.16);
+      offset.set(.124,.012,-.023).applyMatrix4(b[B.thighL].matrixWorld);
+      p.lerp(offset,holster);
+      h.root.getWorldQuaternion(r);
+      q.slerp(r,holster);
+    }
     p.sub(offset.copy(h.sockets.handL.position).multiplyScalar(h.root.scale.y).applyQuaternion(q));
-    solveLimb(chest,b[B.armL],b[B.foreL],b[B.handL],p,elbowL,q,this.weight);
+    solveLimb(chest,b[B.armL],b[B.foreL],b[B.handL],p,elbowL,q,paired ? ease(this.weight/.77) : this.weight);
     b[B.armL].updateMatrixWorld(true);
   }
 }

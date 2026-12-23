@@ -1114,7 +1114,9 @@ export class HumanAnim {
       // One boot goes back to catch the belt. Once planted it stays put
       // through recoil, then returns by the ordinary settling step.
       const recoil = this.playing.find(p => p.impact && !p.done && p.clock < .31);
-      const lead = recoil ? (recoil.impact!.site === 'chest' ? -.33 : -.238) : this.lunge;
+      // The foot gets there before the blade. On the move the normal stride owns it.
+      const cut = !travel && this.playing.some(p => p.name === 'slash_1' && !p.done);
+      const lead = recoil ? (recoil.impact!.site === 'chest' ? -.33 : -.238) : cut ? .24 : this.lunge;
       st.update(dt, this.phase, travel, heading, dyaw, hipYaw, run, sprint, lead, style);
       this.stepped = st.stepped;
     } else st.unsettled = false;
@@ -1650,11 +1652,12 @@ export class HumanAnim {
     }
     // Down, or on the way down or up, it lies ON the ground: the trunk is lifted clear of the
     // floor and each limb swung up to lie along it. (A man on his face had a hand and a hat 40 cm in it.)
-    if (this.playing.some((p) => GROUNDED.has(p.name))) this.offFloor();
+    if (this.flipAngle || this.isPlaying('roll')) this.offFloor(true);
+    else if (this.playing.some((p) => GROUNDED.has(p.name))) this.offFloor();
     this.acting?.count?.dress();
     this.solveHands(dt);
     this.fight?.hands(this.human, this.weapon, this.aimPitch);
-    if (this.loading.weight && this.weapon) this.loading.hands(this.human, this.weapon);
+    if (this.loading.weight && this.weapon) this.loading.hands(this.human, this.weapon, !!this.off);
     this.solveSeat(dt);
     this.work?.solve();
     if (sitting && this.human.sockets.back.children.length) this.sling ??= new LapSling();
@@ -1671,7 +1674,7 @@ export class HumanAnim {
    * dozen sines, no matrices). At w = 0 the pose keeps its own legs and the stride is told where
    * they have the feet, so that the next step starts from there.
    */
-  private offFloor(): void {
+  private offFloor(rolling = false): void {
     const { bones } = this.rig;
     const root = this.human.root;
     root.updateWorldMatrix(true, false);
@@ -1680,14 +1683,26 @@ export class HumanAnim {
     _floor.copy(root.matrixWorld).invert();
     const k = root.matrixWorld.getMaxScaleOnAxis();
     const base = root.matrixWorld.elements[13];
-    let low = 0;
+    let low = rolling ? Infinity : 0;
     for (const [bone, r, along] of TRUNK) {
       _fp.set(0, along, 0).applyMatrix4(bones[bone]!.matrixWorld);
       const y = _fx.copy(_fp).applyMatrix4(_floor).y;
       const lift = this.surface?.lift(bone, y, _fp.y, base, k) ?? 0;
       low = Math.min(low, y - r - lift);
     }
-    if (low < 0) {
+    if (rolling) {
+      // Contact passes from hands to shoulder, back, then boots. Include
+      // the hat crown when inverted. Never pull an extended limb underground.
+      _fp.set(0,.245,0).applyMatrix4(bones[B.head].matrixWorld).applyMatrix4(_floor);
+      low = Math.min(low,_fp.y-.061);
+      let gap = low;
+      for (const [,end,r] of LIMBS) if (end >= 0) {
+        _fp.setFromMatrixPosition(bones[end].matrixWorld).applyMatrix4(_floor);
+        gap = Math.min(gap,_fp.y-r);
+      }
+      if (low > 0) low = Math.max(0,gap);
+    }
+    if (low !== 0) {
       hips.position.y -= low;
       hips.updateMatrixWorld(true);
     }
