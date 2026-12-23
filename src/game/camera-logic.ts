@@ -149,6 +149,16 @@ export function eyeAlpha(near: number): number {
   return near < EYE.least ? EYE.faint * s(EYE.gone, EYE.least) : EYE.faint + (1 - EYE.faint) * s(EYE.least, EYE.whole);
 }
 
+/**
+ * `?aim=third`, to be picked or not: with the guns out the lens stays outside,
+ * close over his right shoulder, he left of the middle and his hands above
+ * the buttons. (The other way, and the one the game has without it, is through
+ * his own eyes.) `side` and `arm` are metres, `lift` over his hat brim.
+ */
+export const OVER = { arm: 2.3, armWide: 2.5, armAim: 1.7, side: 0.4, sideWide: 0.62, lift: 0.12, rate: 9 } as const;
+/** The query's `aim`: 'third', or the eyes. */
+export const aimThird = (search: string): boolean => new URLSearchParams(search).get('aim') === 'third';
+
 /** How tight the shot is, 0..1: 1 with the arm craned or a short arm, 0 at a comfortable length. */
 export function tightness(crane: number, boom: number): number {
   const c = Math.min(1, crane / 0.45);

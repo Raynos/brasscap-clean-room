@@ -6,7 +6,7 @@ import { noise2 } from '../core/noise';
 import { input } from '../input';
 import { QUERY_SOLID, type Physics } from '../physics/physics';
 import { atmo } from '../render/atmosphere';
-import { ARM, armPlan, DEATH, deathEl, deathWeight, heroAlpha, keepPitch, pickShoulder, POST, postHold, segDist, SHOULDER, THROUGH, tightness } from './camera-logic';
+import { aimThird, ARM, armPlan, DEATH, deathEl, deathWeight, heroAlpha, keepPitch, OVER, pickShoulder, POST, postHold, segDist, SHOULDER, THROUGH, tightness } from './camera-logic';
 import type { BodyLens } from './bodies';
 import { BASE, Director, type Pose } from './director';
 import { partSwing, SWING, type P3, PAIR, pairTurn } from './director-logic';
@@ -63,7 +63,12 @@ export class CameraRig {
   pitch = -0.1;
   /** 0 = third person, 1 = first person (eased). */
   fp = 0;
+  /** 1 while the guns are out: the view through his eyes, or (`third`) over his shoulder. */
   fpTarget = 0;
+  /** `?aim=third`: aimed over the shoulder and not through his eyes (camera-logic.ts `OVER`). */
+  third = typeof location !== 'undefined' && aimThird(location.search);
+  /** 0..1 over the shoulder (eased). */
+  over = 0;
   /** 0..1 aim-down-sights zoom (eased). */
   ads = 0;
   adsTarget = 0;
@@ -250,8 +255,10 @@ export class CameraRig {
     const cam = this.camera;
     // eases
     const kf = 1 - Math.exp(-dt * 9);
-    this.fp += (this.fpTarget - this.fp) * kf;
-    if (Math.abs(this.fpTarget - this.fp) < 0.002) this.fp = this.fpTarget;
+    const eyes = this.third ? 0 : this.fpTarget;
+    this.fp += (eyes - this.fp) * kf;
+    if (Math.abs(eyes - this.fp) < 0.002) this.fp = eyes;
+    this.over += ((this.third ? this.fpTarget : 0) - this.over) * (1 - Math.exp(-dt * OVER.rate));
     this.ads += (this.adsTarget - this.ads) * (1 - Math.exp(-dt * 14));
     // springs
     this.kickPV += (-this.kickPitch * 170 - this.kickPV * 19) * dt;
@@ -297,7 +304,8 @@ export class CameraRig {
     const portrait = cam.aspect < 1;
     // ---- third person boom: a spring arm. Every leg from the drifter's chest to the lens is
     // swept with the lens's own sphere, so the eye is never inside or behind anything solid.
-    const shoulder = portrait ? 0.2 : 0.42;
+    const over = this.over;
+    const shoulder = THREE.MathUtils.lerp(portrait ? 0.2 : 0.42, portrait ? OVER.side : OVER.sideWide, over);
     this.pivotUpNow += (dir.lift - this.pivotUpNow) * (1 - Math.exp(-dt * 4));
     const head = 1.5 * h + this.dip * 0.5;
     // up from the middle of the capsule (always clear) to the head: a beam or a low roof stops it
@@ -305,9 +313,10 @@ export class CameraRig {
     const rise = Math.max(0, head - ARM_FROM);
     const upFree = rise > 0 ? this.physics.sphereCast(_arm, _UP, ARM_R, rise, QUERY_SOLID, true) : 0;
     // (a lifted look point, as over the locomotive's cab, is placed, not swept)
-    _pivot.set(player.pos.x, player.pos.y + ARM_FROM + Math.min(rise, Math.max(0, upFree - ARM_SKIN)) + this.pivotUpNow, player.pos.z);
+    _pivot.set(player.pos.x, player.pos.y + ARM_FROM + Math.min(rise, Math.max(0, upFree - ARM_SKIN)) + this.pivotUpNow + OVER.lift * over, player.pos.z);
     // looking down pulls the pivot back so the body doesn't fill a tall screen
-    const want = this.arm * dir.pull * (portrait ? 1.08 : 1) * (1 + Math.max(0, pitch) * 0.25);
+    const aimArm = THREE.MathUtils.lerp(portrait ? OVER.arm : OVER.armWide, OVER.armAim, this.ads);
+    const want = THREE.MathUtils.lerp(this.arm * dir.pull * (portrait ? 1.08 : 1) * (1 + Math.max(0, pitch) * 0.25), aimArm, over);
     // over the shoulder, then a hand up: each only as far as there is room
     this.shoulderNow += (this.shoulderSide - this.shoulderNow) * (1 - Math.exp(-dt * (this.curBoom < 1.2 ? SHOULDER.rate * 3 : SHOULDER.rate)));
     this.armRoot(_tp, shoulder * this.shoulderNow);
@@ -421,10 +430,10 @@ export class CameraRig {
     }
     y2 += this.pairYaw * this.pair * (1 - e);
     // a craned arm looks down a little, to keep the drifter in the picture below it
-    let p2 = pitch + sp - this.crane * 0.4 * (1 - e);
+    let p2 = pitch + sp - this.crane * 0.4 * (1 - e) * (1 - over);
     // and a craned or short arm looks down on him as far as it takes to keep him whole above the hotbar
     // (not after a body faded out of the picture: looking down on where he is hidden shows only the ground)
-    const tight = tightness(this.crane, this.curBoom) * (1 - e) * this.heroAlpha;
+    const tight = tightness(this.crane, this.curBoom) * (1 - e) * (1 - over) * this.heroAlpha;
     if (tight > 0) {
       const elev = Math.atan2(player.pos.y + 1.0 * h - cam.position.y, Math.hypot(player.pos.x - cam.position.x, player.pos.z - cam.position.z));
       p2 = THREE.MathUtils.lerp(p2, keepPitch(p2, elev, THREE.MathUtils.degToRad(this.baseFov()) / 2), tight);
