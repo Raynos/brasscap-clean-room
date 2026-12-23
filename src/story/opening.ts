@@ -14,7 +14,7 @@ import { lookFor } from '../chars/looks';
 import { atmo } from '../render/atmosphere';
 import { lights, type PointLight } from '../render/lit';
 import { rideSpeed } from '../world/ride-path';
-import { ahead, ducked, FLOOR, lost, type OpeningMode, RUN, startS, TELL, WARN } from './opening-logic';
+import { ahead, DOWN_FOR, ducked, FLOOR, lost, type OpeningMode, RUN, startS, TELL, WARN } from './opening-logic';
 import type { Story } from './story';
 
 const _v = new THREE.Vector3();
@@ -47,6 +47,7 @@ export class Opening {
   /** The lit roof can show before the first instruction. A quest card
    * started in that short gap would flash, disappear and then return. */
   waitingForCue = false;
+  private walked = false;
   /** Off the train; the bank is next. */
   private wet = false;
   private t = 0;
@@ -55,6 +56,7 @@ export class Opening {
   private safeOn: Vehicle | null = null;
   private sinceRoll = 99;
   private warned = false;
+  private rollCue = false;
   private through = false;
   private fighters: Mob[] = [];
   private rain: THREE.LineSegments | null = null;
@@ -111,6 +113,7 @@ export class Opening {
     const less = (full: number): number => Math.max(BREATH, full - sinceChoice());
     this.on = true;
     this.waitingForCue = mode === 'roof';
+    this.walked = false;
     this.t = 0;
     this.st.page.black(mode === 'river' ? 1 : 0, 0);
     this.st.signal();
@@ -151,7 +154,8 @@ export class Opening {
     const cue = less(2.6);
     this.st.later(cue + 0.6, () => {
       this.waitingForCue = false;
-      this.st.page.hint('Go on', g.hud.root.classList.contains('ph') ? 'Slide left thumb up' : 'Get to Sam on the engine', 3.5);
+      if (!this.walked && !this.st.page.names)
+        this.st.page.hint('Go on', g.hud.root.classList.contains('ph') ? 'Slide left thumb up' : 'Get to Sam on the engine', 3.5, null, 'move');
     });
     this.st.later(cue + 2.9, () => this.st.bark('1.01'));
   }
@@ -261,6 +265,12 @@ export class Opening {
 
     this.fall(dt);
 
+    // The train carries an idle rider too. Only their own stick or keys count.
+    if (!this.walked && input.moveY > .25) {
+      this.walked = true;
+      this.st.page.hush('move');
+    }
+
     // ---- the freight on a flatcar has no way round: say so once
     // (pl.speed is what the stick asks for; this is what the boots get, along the car)
     const on2 = tr.riding;
@@ -272,7 +282,7 @@ export class Opening {
     const climb = this.g.rpg.climbOffered;
     if (climb && this.st.page.names === 'jump') this.st.page.hush();
     this.stopped = freight(on2) && !climb && input.moveY > 0.4 && this.gain < 0.8 ? this.stopped + dt : 0;
-    if (this.stopped > 0.5 && this.t > this.tellAt) {
+    if (this.stopped > 0.5 && this.t > this.tellAt && !(this.warned && !this.through)) {
       this.tellAt = this.t + 8;
       this.st.page.hint('Over the top', this.st.keyName('jump'), 3, 'jump');
     }
@@ -286,10 +296,17 @@ export class Opening {
       if (!this.warned && away < RUN * WARN) {
         this.warned = true;
         this.st.bark('1.02');
-        this.st.page.hint('GET DOWN', this.st.keyName('dodge'), WARN, 'dodge');
+        if (roof) this.st.page.hint('GET DOWN', '', WARN, 'dodge');
+      }
+      // Keep the early shout, but a roll on that beat would be over at
+      // the mouth. Name the control only while pressing it will work.
+      if (!this.rollCue && roof && away < RUN * DOWN_FOR) {
+        this.rollCue = true;
+        this.st.page.hint('GET DOWN', this.st.keyName('dodge'), DOWN_FOR, 'dodge');
       }
       if (this.warned && away > tr.path.length / 2) {
         this.through = true;
+        if (this.st.page.names === 'dodge') this.st.page.hush();
         if (!ducked(this.sinceRoll, roof)) {
           g.sound.cue('hit_heavy', pl.pos);
           g.cam.shake(0.9);

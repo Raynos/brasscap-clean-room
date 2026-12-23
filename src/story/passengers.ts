@@ -20,7 +20,7 @@ export const BOXES = [passengers.slice(21, 34), passengers.slice(34)];
 const blue = 0x485f6f, soot = 0x2b2321, leather = 0x473022, linen = 0xdccbb1;
 const close: HumanLook[] = [
   { skin: 0x694131, hair: 0x211a19, beard: true, shirt: blue, pants: soot, boots: leather, coat: 'apron', coatCol: 0x69432c, sleeves: 'rolled', bulk: 1.12 },
-  { skin: 0xd3a17d, hair: 0x75462d, shirt: 0xb14d37, pants: 0x3e454d, boots: soot, bandana: linen, height: 0.97, bulk: 0.92 },
+  { skin: 0xd3a17d, hair: 0x75462d, shirt: 0x426281, pants: 0x3e454d, boots: soot, bandana: linen, height: 0.97, bulk: 0.92 },
   { skin: 0x613726, hair: 0x211a17, hairStyle: 'bun', female: true, shirt: linen, pants: 0x493539, boots: leather, coat: 'vest', coatCol: 0x42706b, sleeves: 'rolled' },
   { skin: 0xd6a588, hair: 0x813825, hairStyle: 'long', female: true, shirt: 0xdfae59, pants: soot, boots: leather, coat: 'dress', coatCol: 0x66384a, bulk: 1.15 },
 ];

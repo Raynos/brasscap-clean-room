@@ -164,7 +164,7 @@ export function canyonMesh(river: boolean, l: Level) {
   return m;
 }
 
-export function brokenGround(m: MeshBuilder, l: Level) {
+export function brokenGround(m: MeshBuilder, l: Level, stone?: (m: MeshBuilder, near: boolean, i: number, centre: Point) => void) {
   const near = l === 0,
     far = l === 2;
   // Loose shale stays rooted in the ground while the column dives.
@@ -182,6 +182,7 @@ export function brokenGround(m: MeshBuilder, l: Level) {
     );
     if (far)
       point(m, radial(a - 0.36, 0, 0.43), radial(a, 0.185, 0.39), radial(a + 0.36, 0.018, 0.51), radial(a, -0.08, 0.25), 0xa46641, 16 + i);
+    else if (stone) stone(m, near, i, d);
     else
       m.blob(
         d[0],

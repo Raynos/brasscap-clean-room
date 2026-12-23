@@ -139,5 +139,9 @@ it.each([
   expect(boarding['platform']).toBeUndefined();
   expect(boarding['passengers']!.sam.root.visible).toBe(true);
   expect(boarding['passengers']!.pull).toBe(0);
+  const sam = boarding['passengers']!.sam;
+  const wrist = (i: number) => sam.human.rig.bones[i]!.getWorldPosition(new Vector3());
+  expect(wrist(B.handR).distanceTo(new Vector3(0.93, 2.175, 6.19))).toBeLessThan(0.02);
+  expect(wrist(B.handL).x).toBeGreaterThan(1.85);
   expect(g.gfx.heldEye).toBeNull();
 });

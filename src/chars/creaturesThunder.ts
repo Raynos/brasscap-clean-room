@@ -2,6 +2,7 @@
 // forward along the snout and -Z is the top of the skull.
 import { MeshBuilder, shade, type Col, type Skin } from './build';
 import { point, sections, sides, tau, type Level, type Point, type Slice } from './creaturesLod';
+import { shale } from './thunderStone';
 import { brokenGround, gap, crown } from './creaturesWyrm';
 
 const { sin, cos, abs, sqrt, PI, max, min } = Math;
@@ -256,6 +257,6 @@ export function thunderMesh(l: Level) {
     cord.push([[0.287, 9 * gap - 0.226 * i, 0.19], w, w, i === 8 ? rope : gold, 25 + i]);
   }
   tube(cord, near ? 4 : 3, 0.048);
-  brokenGround(m, l);
+  brokenGround(m, l, shale);
   return m;
 }

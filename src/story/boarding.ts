@@ -40,6 +40,7 @@ export class Passengers {
   private readonly room: CoachRoom;
   private readonly coach: Group;
   pull = 0;
+  helping = false;
   travelling = false;
   constructor(g: Game) {
     const cars = g.train.vehicles, coach = cars[4]!;
@@ -59,7 +60,7 @@ export class Passengers {
     this.cast = new Cast(() => g.gfx);
     this.sam = this.cast.bring('sam', SAM_ABOARD, SAM.lamp, coach.node);
     this.wen = this.cast.bring('wen', lookFor('wen'), WEN.lamp, coach.node);
-    onStep(this.sam, coach.node, () => this.pull, () => this.travelling);
+    onStep(this.sam, coach.node, this);
     atDoor(this.wen);
   }
   /** The train moves underneath the cut. Sam and Wen change floors
@@ -154,6 +155,7 @@ export class Boarding {
     if (step === 'hand' || step === 'aboard') {
       const p = this.passengers ??= new Passengers(g);
       p.travelling = step === 'aboard';
+      p.helping = false;
       p.pull = 0;
       p.sam.root.visible = p.wen.root.visible = true;
       for (const m of p.inside) m.visible = true;

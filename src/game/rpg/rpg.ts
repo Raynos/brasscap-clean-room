@@ -155,12 +155,15 @@ export class Rpg implements System {
       g.hud.messages.hush();
     });
     bus.on('player:respawned', () => {
+      // A correction onto open ground sends the same event as a death.
+      // Only a genuine wake can bypass the arrival delay.
+      const waking = this.dyingT >= 0;
       this.dyingT = -1;
       // the HUD starts clean under the black: no banner, no target bar, the place he wakes in
       g.hud.reset();
       g.mobs.focus = null;
       this.found = [];
-      this.checkRegion(0, true);
+      this.checkRegion(0, waking);
       setTimeout(() => this.blackout(false), 420);
     });
 
@@ -701,7 +704,7 @@ export class Rpg implements System {
 
   private canArrive(): boolean {
     const g = this.game;
-    return arriving(g.player.grounded, !!g.horse?.mounted, !!g.train?.riding, !!g.rides?.lifts.some(l => l.riding));
+    return arriving(g.player.grounded, !!g.horse?.mounted, !!g.train?.riding, !!g.rides?.lifts.some(l => l.riding || l.aboard()));
   }
 
   private checkRegion(elapsed: number, now = false): void {
@@ -804,7 +807,7 @@ export class Rpg implements System {
     }
     const p = g.player.pos;
     this.boardTag.dist = Math.abs(p.y - this.boardPos.y) > 30 ? Infinity : Math.hypot(p.x - this.boardPos.x, p.z - this.boardPos.z);
-    this.tags.update(g.gfx.camera);
+    this.tags.update(g.gfx.camera, !!g.mobs.inCombat);
     const guiding = !this.pausedByUs && !g.story?.director.scene && !g.mobs.inCombat && !g.train?.riding;
     this.waymark.project(g.hud.root, g.gfx.camera, guiding ? this.panels.walkingAim : undefined);
 
