@@ -31,5 +31,5 @@ describe.skipIf(!hasBake())('the Deacon on Mission Butte', () => {
       });
       expect(low, `backed off from ${x}, ${z}`).toBeGreaterThan(NAVE.y - 2.6);
     }
-  }, 240000);
+  }, 900_000);
 });

@@ -30,7 +30,8 @@ for w in "${want[@]}"; do
       mkdir -p gnm
       export GNM_CACHE_DIR="$WORK/gnm/cache"
       [ -d gnm/repo ] || { git clone https://github.com/google/GNM.git gnm/repo; git -C gnm/repo checkout 69a73d4e70c0daacdb2af9e71cc8e52260868781; }
-      [ -d gnm/repo/.venv ] || { (cd gnm/repo && uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -e '.[prediction]'); }
+      [ -d gnm/repo/.venv ] || (cd gnm/repo && uv venv --python 3.12 .venv)
+      gnm/repo/.venv/bin/python -c 'import jax, optax, ai_edge_litert' 2>/dev/null || (cd gnm/repo && uv pip install --python .venv/bin/python -e '.[predict-all]')
       # five views of the same painted person: the flat-lit sheet, and the heads of two approved paintings
       ART="$HERE/../../docs/v3/art"
       magick "$HERE/larkin-sheet.jpg" -crop 578x887+0+0 +repage gnm/v-front.png
@@ -44,6 +45,14 @@ for w in "${want[@]}"; do
       magick "$ART/cast/hero-1.jpg" -crop 110x130+475+40 +repage -filter Lanczos -resize 500% gnm/d-quarter.png
       magick "$ART/cast/hero-1.jpg" -crop 110x130+132+40 +repage -filter Lanczos -resize 500% gnm/d-front.png
       [ -f gnm/drifter.npz ] || (cd gnm && PYTHONDONTWRITEBYTECODE=1 repo/.venv/bin/python "$HERE/gnm_fit.py" drifter.npz d-*.png)
+      # the cast, each from their own sheet: the portrait, then the small three-quarter and front heads
+      while read -r who portrait quarter front; do
+        magick "$ART/cast/$who.jpg" -crop "$portrait" +repage "gnm/$who-portrait.png"
+        magick "$ART/cast/$who.jpg" -crop "$quarter" +repage -filter Lanczos -resize 500% "gnm/$who-quarter.png"
+        magick "$ART/cast/$who.jpg" -crop "$front" +repage -filter Lanczos -resize 500% "gnm/$who-front.png"
+        [ -f "gnm/$who.npz" ] || (cd gnm && PYTHONDONTWRITEBYTECODE=1 repo/.venv/bin/python "$HERE/gnm_fit.py" "$who.npz" "$who-portrait.png" "$who-quarter.png" "$who-front.png")
+        [ -f "$who-target.npz" ] || "$PY" "$HERE/target.py" "gnm/$who.npz" "$who-target.npz" .95
+      done < "$HERE/sheets.txt"
       [ -f drifter-target.npz ] || "$PY" "$HERE/target.py" gnm/drifter.npz drifter-target.npz .95
       [ -f larkin-target.npz ] || "$PY" "$HERE/target.py" gnm/ada5.npz larkin-target.npz .95 ;;
     mh) # MakeHuman's body and face units (CC0) through MPFB in Blender (GPL tools). Only for head M

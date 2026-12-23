@@ -1,0 +1,134 @@
+/* The tracker stays in the DOM for navigation and bots. The current
+   instruction wins the space, including the opening's urgent directions. */
+#ui .tracker.rpg .q:not(:first-child),
+#ui .tracker.rpg .q h4 { display: none; }
+#ui:not(.story-on):has(#story .hint.on) > :is(.tracker, .banner, .feed, .coach),
+#ui:has(> .pn.talking) > .banner,
+#ui:has(> .coach.on) > .feed { visibility: hidden !important; }
+#ui:not(.story-on) #story .hint.on {
+  top: calc(var(--st) + 10px) !important;
+  width: max-content;
+  max-width: 86%;
+  background: #21120ef5;
+  padding: 7px 16px;
+  border-block: 1px solid #e3b66b;
+  font-family: Georgia, serif;
+}
+#ui:not(.story-on) #story .hint small { font-size: 16px; }
+#ui.portrait:not(.story-on) #story .hint.on { top: calc(var(--st) + 44px) !important; max-width: 65%; left: 38%; }
+#ui:not(.story-on):has(.target.on, .bossbar.on) #story .hint.on { top: calc(var(--st) + var(--row-say, 20%)) !important; }
+#ui:not(.story-on) #story .hint.on:has(small) { animation: tuck-heading 0s 3s forwards; }
+@keyframes tuck-heading { to { font-size: 0; line-height: 0; } }
+#ui.landscape:not(.story-on) #story .hint.on {
+  left: calc(50% + 54px + (var(--sl) - var(--sr)) / 2);
+  max-width: 38%;
+}
+#ui.desktop .tracker.rpg .q, #ui.ph:not(.desktop) .tracker.rpg .q:first-child {
+  background: radial-gradient(ellipse at center, #160c08c9 20%, #160c0899 62%, transparent 76%);
+  text-shadow: 0 1px 2px #100703, 0 0 4px #100703;
+  border-radius: 3px;
+  padding: 5px 10px 6px 24px;
+  text-align: left;
+  position: relative;
+}
+#ui.desktop .tracker.rpg .q::before, #ui.ph:not(.desktop) .tracker.rpg .q:first-child::before {
+  content: '';
+  position: absolute;
+  left: 8px;
+  top: 11px;
+  width: 8px;
+  height: 8px;
+  background: #ffd26a;
+  transform: rotate(45deg);
+}
+#ui.desktop .tracker.rpg .q p, #ui.ph:not(.desktop) .tracker.rpg .q:first-child p {
+  font: 700 16px/1.21 Georgia, serif;
+  margin: 0;
+  color: #fff2d2;
+}
+#ui.ph:not(.desktop) .tracker.rpg { min-height: 48px; }
+#ui.ph:not(.desktop) > .plate::after {
+  content: '';
+  position: absolute;
+  inset: -12px 0 auto;
+  height: 48px;
+}
+#ui.ph:not(.desktop) .region {
+  font: 600 15px/18px Georgia, serif;
+  text-transform: none;
+  letter-spacing: 0;
+  max-width: 93px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: #21120ede;
+}
+#ui.ph:not(.desktop) :is(.prompt .tx, .feed .t, .coach.on, .target .nm, .bossbar .nm, .bossbar .nm em, .banner p) {
+  font-size: 15px;
+  letter-spacing: .01em;
+}
+#ui .feed .t, #ui.desktop .feed .t, #ui.ph:not(.desktop) .feed .t,
+#ui.ph:not(.desktop) .prompt.on .tx, #ui.desktop .prompt.on {
+  background: #1d100df2;
+  border: 1px solid #d6a94e;
+  color: #fff1d0;
+}
+#ui.desktop .prompt { min-height: 48px; }
+#ui .target .nm, #ui .bossbar .nm { background: #1d100dea; font-family: Georgia, serif; }
+#ui.ph.portrait .target.on { width: 75vw; }
+#ui.ph.portrait .bossbar.on { top: calc(124px + var(--st)); }
+#ui.ph.portrait .target.on { top: calc(163px + var(--st)); }
+#ui.ph.portrait:not(.desktop) { --row-say: 205px; }
+#ui.ph.landscape:not(.desktop) { --row-say: 90px; }
+#ui .rider-fx, #ui .foe-fx {
+  position: absolute;
+  padding: 3px 8px;
+  background: #1d100df2;
+  color: #c7f5a3;
+  font: bold 15px/18px Georgia, serif;
+  border-radius: 3px;
+  text-align: center;
+}
+#ui :is(.rider-fx, .foe-fx):empty { display: none; }
+#ui .foe-fx { color: #ffbd98; left: 50%; transform: translateX(-50%); }
+#ui.desktop .rider-fx {
+  bottom: calc(142px * var(--k));
+  left: 50%;
+  transform: translateX(-50%);
+}
+#ui.desktop .foe-fx { top: calc(76px * var(--k)); }
+#ui.desktop:has(.bossbar.on, .target.on) .foe-fx { top: calc(82px * var(--k)); }
+#ui.desktop:has(.bossbar.on):has(.target.on) .foe-fx { top: calc(140px * var(--k)); }
+#ui.portrait .rider-fx { left: calc(var(--sl) + 12px); top: calc(var(--st) + 98px); max-width: 65%; }
+#ui.portrait .foe-fx { top: calc(var(--st) + 198px); width: max-content; max-width: 92%; }
+#ui.ph.portrait:has(.foe-fx:not(:empty)) { --row-say: 244px; }
+#ui.landscape .rider-fx { left: calc(var(--sl) + 110px); top: calc(var(--st) + 116px); max-width: 200px; }
+#ui.landscape .foe-fx {
+  top: calc(var(--st) + 84px);
+  transform: none;
+  left: calc(var(--sl) + 318px);
+  width: min(300px, 100vw - 500px - var(--sl) - var(--sr));
+}
+#ui.ph.landscape:has(.foe-fx:not(:empty)) { --row-say: 130px; }
+
+/* Desktop rack wakes on input, including a mouse coming back to the menu. */
+#ui.desktop .menu { transition: opacity .25s; }
+#ui.desktop .menu .mb { width: 50px; height: 50px; }
+#ui.desktop .menu .mb kbd, #ui.desktop .btn .key { font-size: 12px; line-height: 14px; }
+#ui.desktop .actions { border-block: 2px solid #ce9a53; background: #21120eea; gap: 7px; }
+#ui.desktop .actions .btn { border-radius: 50%; border-color: #e8c079; }
+#ui.desktop .actions .btn .cd { border-radius: inherit; }
+#ui.desktop:not(.bar-idle) .actions { opacity: 1; translate: none; }
+#ui.desktop.bar-idle :is(.actions, .menu):not(:focus-within) {
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+}
+#ui.desktop .menu .mb:focus-visible { outline: 3px solid #fff1ae; }
+@media (prefers-reduced-motion: reduce) {
+  #ui :is(.feed .t, .banner, .prompt, .actions, .menu, .tracker, .target, .bossbar) {
+    transition: none !important;
+    transform-origin: center;
+  }
+  #ui .banner.on, #ui .feed .t { animation-name: still-message; }
+}
+@keyframes still-message { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }

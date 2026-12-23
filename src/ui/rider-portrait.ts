@@ -1,0 +1,157 @@
+import * as THREE from 'three/webgpu';
+import { clone } from 'three/addons/utils/SkeletonUtils.js';
+import type { Game } from '../game/game';
+import type { Rig } from '../chars/rig';
+
+// Pose copies of the two live rigs. Geometry, textures, kit and shaders belong
+// to the game. A paused attack, fall or ride must not pose the portrait.
+function stand(model: { root: THREE.Group; rig: Rig }, x: number, z: number, yaw: number) {
+  const copy = clone(model.root);
+  copy.visible = true;
+  copy.position.set(x, 0, z);
+  copy.rotation.set(0, yaw, 0);
+  const bones: Record<string, THREE.Bone> = {};
+  copy.traverse(node => {
+    if (!(node instanceof THREE.Bone)) return;
+    const i = model.rig.index[node.name];
+    if (i === undefined) return;
+    bones[node.name] = node;
+    node.position.copy(model.rig.rest[i]!);
+    node.rotation.set(0, 0, 0, 'ZXY');
+  });
+  return { copy, bones };
+}
+
+export class RiderPortrait {
+  private scene = new THREE.Scene();
+  private camera = new THREE.OrthographicCamera(-2, 2, 1, -1, .1, 20);
+  private observer: ResizeObserver;
+  private target?: THREE.CanvasTarget;
+  private ctx?: CanvasRenderingContext2D;
+  private turn = 0;
+  private t = 0;
+  private wait = 0;
+  private dirty = true;
+  private sized = false;
+  private reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  private rider: ReturnType<typeof stand>;
+  private mare: ReturnType<typeof stand>;
+  private shadow = new THREE.CircleGeometry(1, 32);
+  private shade = new THREE.MeshBasicMaterial({ color: 0x392214, transparent: true, opacity: .45 });
+  private viewport = new THREE.Vector4();
+
+  constructor(private g: Game, readonly canvas: HTMLCanvasElement) {
+    const { scene, camera } = this;
+    this.rider = stand(g.player.human, -.58, .5, .32);
+    this.mare = stand(g.horse.body, .48, -.25, -.54);
+    const b = this.rider.bones;
+    b.armL!.rotation.z = .16;
+    b.armR!.rotation.z = -.16;
+    b.foreL!.rotation.x = -.21;
+    b.foreR!.rotation.x = -.13;
+    b.thighL!.rotation.z = .09;
+    b.thighR!.rotation.z = -.09;
+    scene.add(this.mare.copy, this.rider.copy);
+    scene.background = new THREE.Color(0xeabd83);
+    scene.add(new THREE.HemisphereLight(0xfff1de, 0xffd0a1, 2.1));
+    const key = new THREE.DirectionalLight(0xffedce, 3.4);
+    key.position.set(-4, 5, 4);
+    scene.add(key);
+    const rim = new THREE.DirectionalLight(0xffd097, 2.6);
+    rim.position.set(2, 3, -4);
+    scene.add(rim);
+    camera.position.set(0, 1.64, 6);
+    camera.lookAt(0, .97, 0);
+    for (const m of [this.rider, this.mare]) {
+      const blob = new THREE.Mesh(this.shadow, this.shade);
+      blob.rotation.x = -Math.PI / 2;
+      blob.scale.set(.46, m === this.mare ? 1.15 : .36, 1);
+      m.copy.add(blob);
+    }
+    if (g.gfx.stat.backend === 'webgpu') this.target = new THREE.CanvasTarget(canvas);
+    else this.ctx = canvas.getContext('2d')!;
+    this.observer = new ResizeObserver(entries => {
+      const { width, height } = entries[0]!.contentRect;
+      if (!width || !height) return;
+      const scale = Math.min(devicePixelRatio, 800 / width, 660 / height);
+      const w = Math.round(width * scale), h = Math.round(height * scale);
+      // Three listens for depth-buffer resize only on the current target.
+      if (this.target) {
+        const renderer = g.gfx.renderer;
+        const prev = renderer.getCanvasTarget();
+        renderer.setCanvasTarget(this.target);
+        try { this.target.setSize(w, h, false); }
+        finally { renderer.setCanvasTarget(prev); }
+      } else { canvas.width = w; canvas.height = h; }
+      this.sized = true;
+      const half = Math.max(1.28, 1.47 * height / width);
+      camera.top = half;
+      camera.bottom = -half;
+      camera.right = half * width / height;
+      camera.left = -camera.right;
+      camera.updateProjectionMatrix();
+      this.dirty = true;
+    });
+    this.observer.observe(canvas);
+    let x = 0, moved = 0;
+    canvas.onpointerdown = e => { moved = 0; x = e.clientX; canvas.setPointerCapture(e.pointerId); };
+    canvas.onpointermove = e => {
+      if (!canvas.hasPointerCapture(e.pointerId)) return;
+      moved += Math.abs(e.clientX - x);
+      this.turn += (e.clientX - x) * .016;
+      x = e.clientX;
+      this.dirty = true;
+    };
+    canvas.parentElement!.onclick = e => {
+      if (e.detail && moved > 4) return;
+      this.turn += Math.PI / 4;
+      this.dirty = true;
+    };
+  }
+
+  draw(dt: number): void {
+    if (!this.sized) return;
+    if (!this.reduced.matches) this.t += dt;
+    if (!this.dirty && (this.reduced.matches || (this.wait -= dt) > 0)) return;
+    this.wait = .05;
+    this.dirty = false;
+    const { scene, camera, rider, mare, t } = this;
+    rider.copy.rotation.y = .32 + this.turn;
+    mare.copy.rotation.y = -.54 + this.turn;
+    rider.bones.chest!.rotation.x = Math.sin(t * 2) * .018;
+    rider.bones.head!.rotation.y = -.23 + Math.sin(t * .84) * .17;
+    mare.bones.neck1!.rotation.x = .09 + Math.sin(t * 1.4) * .06;
+    mare.bones.head!.rotation.y = .33 + Math.sin(t * .65) * .24;
+    mare.bones.tail1!.rotation.z = Math.sin(t * 2.4) * .16;
+    const renderer = this.g.gfx.renderer;
+    if (this.target) {
+      const prev = renderer.getCanvasTarget();
+      renderer.setCanvasTarget(this.target);
+      try { renderer.render(scene, camera); }
+      finally { renderer.setCanvasTarget(prev); }
+    } else {
+      // WebGL can only draw to its original canvas. Copy the small viewport
+      // before the main render replaces it, in this same animation frame.
+      const src = renderer.domElement;
+      const { width, height } = this.canvas;
+      const k = Math.min(1, src.width / width, src.height / height);
+      const w = Math.floor(k * width), h = Math.floor(k * height);
+      renderer.getViewport(this.viewport);
+      renderer.setViewport(0, 0, w / renderer.getPixelRatio(), h / renderer.getPixelRatio());
+      try {
+        renderer.render(scene, camera);
+        this.ctx!.drawImage(src, 0, 0, w, h, 0, 0, width, height);
+      } finally { renderer.setViewport(this.viewport); }
+    }
+  }
+
+  dispose(): void {
+    this.observer.disconnect();
+    this.target?.dispose();
+    this.scene.traverse(o => { if (o instanceof THREE.SkinnedMesh) o.skeleton.dispose(); });
+    this.shade.dispose();
+    this.shadow.dispose();
+    if (this.canvas.parentElement) this.canvas.parentElement.onclick = null;
+    this.canvas.onpointerdown = this.canvas.onpointermove = null;
+  }
+}

@@ -1,6 +1,7 @@
 // Down in the Sorrow: Brasscap Halt on the line, and the Long Drop that
 // hangs its cage off the rim above it.
 import { baulk, tbox, trod } from '../props/joinery';
+import { stationEquipment } from '../props/rolling-stops';
 import type { MeshBuilder } from '../../chars/build';
 import { shade, type Col } from '../../chars/build';
 import { hash1 } from '../../core/noise';
@@ -83,6 +84,7 @@ function railing(m: MeshBuilder, x: number, y: number, z0: number, z1: number, c
 export function buildHalt(d: Dresser, keep: KeepOut[]): void {
   const g = d.ground;
   const s0 = nearestTrackS(264, 206);
+  stationEquipment(d, s0, -1);
   const f = trackFrame(s0);
   const DECK = 1.15; // above the rail: level with the cars' end platforms
   const top = f.y + DECK;

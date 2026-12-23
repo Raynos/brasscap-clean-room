@@ -130,6 +130,8 @@ export interface Humanoid {
   fingersR?: [number, number];
   /** A body with levels of detail and a face of its own is told where it is seen from, once a frame, after it is posed. */
   update?(dt: number, camera: THREE.Camera, lookAt?: THREE.Vector3 | null): void;
+  /** Such a body lets go of its own meshes and pictures. */
+  dispose?(): void;
 }
 
 /** The head is drawn this much larger than the skeleton's, about the top of the neck. */

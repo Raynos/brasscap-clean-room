@@ -13,6 +13,7 @@ PERSON="${PERSON:-larkin}"
 case "$PERSON" in
   larkin) SHEET="${SHEET:-$HERE/larkin-sheet.jpg}" ;;
   drifter) SHEET="${SHEET:-$HERE/../../docs/v3/art/cast/hero-1.jpg}" ;;
+  *) SHEET="${SHEET:-$HERE/../../docs/v3/art/cast/$PERSON.jpg}" ;;
 esac
 export FACE_MODEL="${FACE_MODEL:-$WORK/face_landmarker.task}"
 mkdir -p "$WORK/out"

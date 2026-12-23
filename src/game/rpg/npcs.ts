@@ -4,7 +4,9 @@
 // now and then say something to nobody in particular.
 
 import * as THREE from 'three';
+import { bodyOf, newBody } from '../../chars/folk/cast';
 import { HumanAnim } from '../../chars/humanAnim';
+import { occupation, workLabel } from '../../chars/townWork';
 import { buildHumanoid, type Humanoid } from '../../chars/humanoid';
 import { bus } from '../../core/events';
 import { castsDynamic } from '../../render/shadows';
@@ -103,6 +105,7 @@ export class NpcActor {
 
   /** Give them a work round (already checked clear by NpcActors). */
   setRound(stations: Station[]): void {
+    this.anim?.clearJobs();
     this.round = stations;
     this.roundSt = stations.length > 1 ? startRound(rand, stations) : null;
     this.doing = stations[0]?.label ?? '';
@@ -132,15 +135,35 @@ export class NpcActor {
 
   build(game: Game): void {
     const look = NPC_LOOKS[this.def.look];
-    if (!look) return;
-    const h = buildHumanoid(look, 101 + this.index * 17);
+    if (!look || this.coming) return;
+    const seed = 101 + this.index * 17;
+    const old = () => {
+      const h = buildHumanoid(look, seed);
+      castsDynamic(h.root);
+      return h;
+    };
+    if (!bodyOf(this.def.look)) return this.wear(old(), game);
+    this.coming = true;
+    void newBody(this.def.look, look, seed, game.gfx).then((h) => this.wear(h ?? old(), game));
+  }
+  /** Their body is asked for, and on its way. */
+  coming = false;
+
+  private wear(h: Humanoid, game: Game): void {
     this.human = h;
     this.anim = new HumanAnim(h);
     this.anim.seed = this.index * 3.7 + 1;
-    castsDynamic(h.root);
+    // (a body with a level for every distance stands and hangs as people do: HumanAnim.loose)
+    if (h.update) this.anim.loose = 1;
     h.root.position.copy(this.pos);
     h.root.rotation.y = this.yaw;
     game.gfx.scene.add(h.root);
+  }
+
+  /** Tell a body of V3 where it is seen from, once it is posed: its level, its face, and whom it looks at. */
+  seen(dt: number, game: Game): void {
+    const h = this.human;
+    if (h?.update && h.root.visible) h.update(dt, game.gfx.camera, this.dist < 11 ? _a.copy(game.player.pos).setY(game.player.pos.y + 1.6) : null);
   }
 
   /** Put the feet on whatever is solid under the spot (boardwalks, mine floors). */
@@ -197,7 +220,17 @@ export class NpcActor {
       if (this.collider) this.collider.setTranslation({ x: this.pos.x, y: this.pos.y + 0.95, z: this.pos.z });
     }
     this.doing = s.act ? (this.round[st.i]?.label ?? '') : '';
-    this.setAct(s.act, dt);
+    const task = occupation(this.round[st.i]?.label ?? '');
+    const carrying = task === 'crate' && st.mode === 'walk';
+    const atMark = st.mode === 'dwell' && Math.abs(wrap(this.homeYaw - this.yaw)) < .04;
+    const job = this.dist < 30 && (carrying || atMark) && !this.talking && !this.fight && this.barkLeft <= 0 ? task : null;
+    if (job && atMark && this.human) {
+      this.yaw = this.human.root.rotation.y = this.homeYaw;
+      this.human.root.position.copy(this.pos);
+    }
+    this.anim?.setJob(job, true);
+    if (job) this.doing = workLabel[job];
+    this.setAct(job ? null : s.act, dt);
     return s.speed;
   }
   private groundY = 0;
@@ -246,6 +279,8 @@ export class NpcActor {
       else if (this.act !== 'talk') anim.stop('talk');
     }
 
+    human.root.position.copy(this.pos);
+    human.root.rotation.y = this.yaw;
     // far ones animate at a fraction of the frame rate
     this.acc += dt;
     const step = this.dist < 30 ? 1 : this.dist < 60 ? 2 : 4;
@@ -253,8 +288,6 @@ export class NpcActor {
       anim.update(this.acc);
       this.acc = 0;
     }
-    human.root.position.copy(this.pos);
-    human.root.rotation.y = this.yaw;
   }
 
   /** Count down the bark; true when it may start a new one. */
@@ -421,6 +454,7 @@ export class NpcActors {
     if (!a.human) return;
     const p = this.game.player.pos;
     a.update(dt, p.x, p.y, p.z, this.frame);
+    a.seen(dt, this.game);
   }
 
   update(dt: number): void {
@@ -447,7 +481,7 @@ export class NpcActors {
         if (a.barkLeft > 0) a.tickBark(dt);
         continue;
       }
-      if (!a.built && a.dist < BUILD_RANGE) {
+      if (!a.built && !a.coming && a.dist < BUILD_RANGE) {
         a.build(g);
         // the world round them is solid now: their round is checked against it again
         const h = this.homes.get(a);
@@ -466,6 +500,7 @@ export class NpcActors {
         this.barkGap = 9;
       }
       a.update(dt, p.x, p.y, p.z, this.frame, g);
+      a.seen(dt, g);
     }
   }
 }
