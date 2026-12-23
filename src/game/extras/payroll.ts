@@ -96,14 +96,14 @@ export class Payroll {
       run.phase = 'board';
       this.hud.setLine('Board at Brasscap Halt · rear cars');
     }
-    this.hud.setValue(formatClock(run.left));
+    if (run.phase !== 'warning') this.hud.setValue(formatClock(run.left));
     if (run.phase === 'board') {
       if (!g.train.riding || g.train.speed < 1) return;
       run.phase = 'warning';
       run.off = WARNING;
-      this.hud.setLine('Guards on the rear roofs');
+      this.hud.setLine('Guard on the caboose roof');
+      this.hud.setValue('Get ready');
       this.hud.setUrgent(true);
-      this.hud.countdown('Get ready');
       return;
     }
     if (run.phase === 'warning') {
@@ -132,7 +132,7 @@ export class Payroll {
     const first = left[0]!;
     const where = g.train.vehicles.find(v => v.node === first.frame?.node);
     const car = where ? g.train.vehicles.indexOf(where) + 1 : 0;
-    this.hud.setLine('Guards left ' + left.length + ' · Car ' + car);
+    this.hud.setLine('Guards left ' + left.length + ' · ' + (car === g.train.vehicles.length ? 'Caboose roof' : 'Car ' + car));
   }
 
   stop(reason = 'Called off'): void { this.finish(false, reason); }
