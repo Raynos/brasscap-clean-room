@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import { MeshBuilder, shade, type Col, type Ring } from '../../chars/build';
 import { hash1 } from '../../core/noise';
 import { makeLit } from '../../render/lit';
+import { coachBody, furnishCoach } from './rolling-coach';
+import { movingParts } from './rolling-batch';
 
 export type VehicleKind = 'loco' | 'tender' | 'boxcar' | 'flatcar' | 'coach' | 'caboose';
 
@@ -29,8 +31,10 @@ export interface VehicleModel {
   /** Where a hop aboard lands. */
   board: [number, number, number];
   /** Parts that turn or slide (drivers and rods); empty for cars. */
-  drivers: { mesh: THREE.Mesh; r: number }[];
-  rods: THREE.Mesh[];
+  drivers: { mesh: THREE.Object3D; r: number }[];
+  rods: THREE.Object3D[];
+  gear?: () => void;
+  coach?: ReturnType<typeof furnishCoach>;
   /** Crank radius of the rods. */
   crank: number;
   /** Local points of interest. */
@@ -292,6 +296,7 @@ export function buildLoco(): VehicleModel {
   });
   // ---- the drivers: two coupled axles, spoked, turning
   const DR = 0.84;
+  const parts: { shape: MeshBuilder; node: THREE.Object3D }[] = [];
   for (const z of [0.25, 2.15]) {
     const w = new MeshBuilder();
     for (const sx of [-1, 1]) wheel(w, sx * 0.72, 0, 0, DR, RED, 10);
@@ -299,10 +304,9 @@ export function buildLoco(): VehicleModel {
     // crank pins, quartered left to right
     w.rod([0.84, DR * 0.42, 0], [0.98, DR * 0.42, 0], 0.06, 0.06, 6, IRON_LT, 0.7);
     w.rod([-0.98, 0, DR * 0.42], [-0.84, 0, DR * 0.42], 0.06, 0.06, 6, IRON_LT, 0.7);
-    const mesh = new THREE.Mesh(w.geometry(), rollingMaterial());
+    const mesh = new THREE.Object3D();
     mesh.position.set(0, DR, z);
-    mesh.frustumCulled = false;
-    v.mesh.add(mesh);
+    parts.push({ shape: w, node: mesh });
     v.drivers.push({ mesh, r: DR });
   }
   // side rods (one each side), and main rods back from the crossheads
@@ -313,12 +317,14 @@ export function buildLoco(): VehicleModel {
     r.box(0, 0, 1.9, 0.09, 0.22, 0.22, BRASS, 0.55);
     // the main rod reaches forward from the leading crank pin to the crosshead
     r.box(0.07, 0, 2.55, 0.06, 0.12, 1.3, IRON_LT, 0.8);
-    const mesh = new THREE.Mesh(r.geometry(), rollingMaterial());
+    const mesh = new THREE.Object3D();
     mesh.position.x = sx * 0.93;
-    mesh.frustumCulled = false;
-    v.mesh.add(mesh);
+    parts.push({ shape: r, node: mesh });
     v.rods.push(mesh);
   }
+  const gear = movingParts(parts, rollingMaterial());
+  v.mesh.add(gear.mesh);
+  v.gear = gear.pose;
   v.crank = DR * 0.42;
   return v;
 }
@@ -519,64 +525,9 @@ export function buildCoach(color: Col = 0x2f4a3a, seed = 1): VehicleModel {
   const Y0 = 1.11;
   const Y1 = 3.4;
   underframe(m, L);
-  const BL = L - 2.6; // body, between the open platforms
-  for (const sx of [-1, 1]) {
-    m.box((sx * W) / 2, Y0 + 0.5, 0, 0.08, 1.0, BL, color, 0.2);
-    m.box((sx * W) / 2, Y1 - 0.2, 0, 0.08, 0.4, BL, color, 0.2);
-    m.box(sx * (W / 2 + 0.03), Y0 + 1.02, 0, 0.04, 0.06, BL, BRASS, 0.55);
-    m.box(sx * (W / 2 + 0.03), Y1 - 0.4, 0, 0.04, 0.05, BL, BRASS, 0.55);
-    m.box(sx * (W / 2 + 0.03), Y0 + 0.5, 0, 0.02, 0.2, BL * 0.62, 0xd9c9a0, 0);
-    const NW = 8;
-    for (let i = 0; i <= NW; i++) m.box((sx * W) / 2, Y0 + 1.55, -BL / 2 + i * (BL / NW), 0.09, 1.1, 0.22, color, 0.2);
-    for (let i = 0; i < NW; i++) {
-      const lit = hash1(seed * 9.3 + i * 4.1 + sx) > 0.3;
-      m.box(sx * (W / 2 - 0.03), Y0 + 1.55, -BL / 2 + (i + 0.5) * (BL / NW), 0.03, 1.1, BL / NW - 0.22, lit ? GLASS_LIT : GLASS_DARK, lit ? 0 : 0.7);
-    }
-  }
-  for (const sz of [-1, 1]) {
-    m.box(0, (Y0 + Y1) / 2, (sz * BL) / 2, W, Y1 - Y0, 0.08, color, 0.2);
-    m.box(0, Y0 + 1.0, sz * (BL / 2 + 0.05), 0.8, 1.95, 0.05, shade(TIMBER, 0.8), 0.1);
-    m.box(0, Y0 + 1.5, sz * (BL / 2 + 0.08), 0.42, 0.6, 0.03, GLASS_LIT, 0);
-    // open platform: deck, railing, steps
-    const pz = sz * (BL / 2 + 0.6);
-    m.box(0, 1.14, pz, W - 0.2, 0.1, 1.2, shade(0x8a6a48, 0.85), 0);
-    for (const sx of [-1, 1]) {
-      m.rod([sx * 1.3, 1.2, pz - 0.5], [sx * 1.3, 2.1, pz - 0.5], 0.03, 0.03, 4, BRASS, 0.55);
-      m.rod([sx * 1.3, 1.2, pz + sz * 0.55], [sx * 1.3, 2.1, pz + sz * 0.55], 0.03, 0.03, 4, BRASS, 0.55);
-      m.rod([sx * 1.3, 2.1, pz + sz * 0.55], [sx * 0.55, 2.1, pz + sz * 0.55], 0.03, 0.03, 4, BRASS, 0.55);
-      m.box(sx * 1.45, 0.72, pz, 0.34, 0.05, 0.7, IRON, 0.2);
-      m.box(sx * 1.6, 0.36, pz, 0.34, 0.05, 0.7, IRON, 0.2);
-    }
-  }
-  // roof with a clerestory
-  const rr: [number, number][] = [
-    [-W / 2 - 0.12, Y1 - 0.02],
-    [-0.75, Y1 + 0.22],
-    [-0.75, Y1 + 0.5],
-    [0, Y1 + 0.62],
-    [0.75, Y1 + 0.5],
-    [0.75, Y1 + 0.22],
-    [W / 2 + 0.12, Y1 - 0.02],
-  ];
-  const RL = L - 0.9;
-  for (let i = 0; i < rr.length - 1; i++) {
-    const a = rr[i]!;
-    const b = rr[i + 1]!;
-    const upright = a[0] === b[0];
-    m.poly(
-      [
-        [a[0], a[1], -RL / 2],
-        [a[0], a[1], RL / 2],
-        [b[0], b[1], RL / 2],
-        [b[0], b[1], -RL / 2],
-      ],
-      upright ? [2.2, 1.3, 0.5] : 0x2c2a2c,
-      upright ? 0 : 0.15,
-      0,
-      true,
-    );
-  }
-  return finish(m, {
+  const BL = L - 2.6;
+  coachBody(m, color, seed);
+  const v = finish(m, {
     kind: 'coach',
     length: L,
     boxes: [
@@ -590,6 +541,8 @@ export function buildCoach(color: Col = 0x2f4a3a, seed = 1): VehicleModel {
     ],
     board: [0, 1.24, BL / 2 + 0.6],
   });
+  v.coach = furnishCoach(v.mesh, rollingMaterial());
+  return v;
 }
 
 export function buildCaboose(): VehicleModel {

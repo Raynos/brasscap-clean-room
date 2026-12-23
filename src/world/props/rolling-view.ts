@@ -3,6 +3,7 @@ import { MeshBuilder } from '../../chars/build';
 import type { Game } from '../../game/game';
 import type { Vehicle } from '../../game/train';
 import { LAYER_SHADOW_MOVE } from '../../render/shadows';
+import { lights } from '../../render/lit';
 import { rollingMaterial, type VehicleKind } from './rolling';
 import { movingParts } from './rolling-batch';
 
@@ -54,8 +55,15 @@ export function silhouette(kind: VehicleKind, length: number, index: number) {
 
 export class RollingView {
   private readonly distant;
+  private readonly coach;
+  private readonly lamps;
+  private lastState = '';
   private far = false;
   constructor(private readonly g: Game, private readonly cars: Vehicle[]) {
+    this.coach = cars.find(v => v.model.coach)!;
+    // A finite life keeps travelling lights out of the stationary lamp bake.
+    this.lamps = this.coach.model.coach!.lamps.map(() => lights.add(new THREE.Vector3(0, -9999, 0), 0xffa04b, 4.5,
+      { ttl: 60, life: 60, flicker: 0.14, priority: 0.45 }));
     this.distant = movingParts(cars.map(({ model, node }, i) => ({
       shape: silhouette(model.kind, model.length, i), node,
     })), rollingMaterial());
@@ -73,5 +81,27 @@ export class RollingView {
     if (this.far) this.distant.mesh.layers.enable(0);
     else this.distant.mesh.layers.disable(0);
     this.distant.pose();
+    const interior = this.coach.model.coach!;
+    const g = this.g;
+    const state = g.story.opening.on ? 'bound' : g.state.save.quests.mq13 ? 'free' : 'empty';
+    if (state !== this.lastState) {
+      this.lastState = state;
+      interior.setState(state);
+    }
+    if (!this.far) {
+      this.cars[0].model.gear?.();
+      interior.swing(g.time, g.train.speed);
+    }
+    const dark = g.story.opening.on || g.world.rail.kindAt(g.train.s - this.coach.off) === 'tunnel';
+    for (let i = 0; i < this.lamps.length; i++) {
+      const p = this.lamps[i], lamp = interior.lamps[i];
+      p.ttl = p.life;
+      p.intensity = dark ? 1.25 : 0.6;
+      if (this.far) p.pos.y = -9999;
+      else {
+        p.pos.set(0, -0.35, 0).applyMatrix4(lamp.matrix);
+        g.train.toWorld(this.coach, p.pos, p.pos);
+      }
+    }
   }
 }
