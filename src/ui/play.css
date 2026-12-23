@@ -104,6 +104,12 @@
 #ui.ph.portrait .target.on { width: 75vw; }
 #ui.ph.portrait .bossbar.on { top: calc(124px + var(--st)); }
 #ui.ph.portrait .target.on { top: calc(163px + var(--st)); }
+/* phone.css has a more specific rule for two bars than for one.
+   Keep room for the brass rim and the second name in either orientation. */
+#ui.ph.portrait:not(.desktop):has(.bossbar.on) .target.on { top: calc(172px + var(--st)); }
+#ui.ph.landscape:not(.desktop):has(.bossbar.on) .target.on { top: calc(58px + var(--st)); }
+#ui.ph.portrait:has(.bossbar.on):has(.target.on) { --row-say: 214px; }
+#ui.ph.landscape:has(.bossbar.on):has(.target.on) { --row-say: 100px; }
 #ui.ph.portrait:not(.desktop) { --row-say: 205px; }
 #ui.ph.landscape:not(.desktop) { --row-say: 90px; }
 #ui .rider-fx, #ui .foe-fx {
