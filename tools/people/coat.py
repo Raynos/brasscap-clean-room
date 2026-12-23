@@ -8,7 +8,7 @@ from scipy.spatial import cKDTree
 from body import SX
 from kit import Piece, grid, joined, tube
 from mesh import raster
-from wear import (Drum, bone, buckle, button, clip, hem, hexa, kerchief_bones, made, normals, ripple, sheet, step, strap)
+from wear import (Drum, bone, buckle, button, clip, hem, hexa, kerchief_bones, made, normals, ripple, sheet, step, strap, turned)
 
 HIPS, SPINE, CHEST, NECK, COAT_L, COAT_R, TAIL_L, TAIL_L2, TAIL_R, TAIL_R2 = 0, 1, 2, 3, 18, 19, 20, 21, 22, 23
 
@@ -91,7 +91,7 @@ def coat(t, colour, level=0):
             rows.append(d.at(a, 0 * a + max(y, .972), o) * [1, 0, 1] + np.stack([0 * a, y + .003 * np.sin(a + s), 0 * a], 1))
             shade.append(np.full(len(a), c))
         rows = [r[::-1] for r in rows[::-1]]
-        out.append(sheet(rows, colour * .96, 'canvas', .9, t, loop=True, shade=np.concatenate(shade[::-1]), only=W[:, list(bones)].sum(1) > .5))
+        out.append(turned(sheet(rows, colour * .96, 'canvas', .9, t, loop=True, shade=np.concatenate(shade[::-1]), only=W[:, list(bones)].sum(1) > .5), cx=d.c[0], cz=d.c[2]))
     # the body of it
     d0 = t.drum.ease(5)
 
@@ -105,7 +105,7 @@ def coat(t, colour, level=0):
     L, R = opening(y)
     gap = np.where(a > 0, a - L, -a - R) * .14
     hole = np.where(y > 1.45, (np.hypot(x / .085, (z + .008) / .082) - 1) * .08, 1)
-    under = np.where(np.abs(x) > .150, y - np.interp(np.abs(x), [.15, .2], [1.20, 1.45]), 1)
+    under = np.where(np.abs(x) > .168, y - np.interp(np.abs(x), [.168, .215], [1.02, 1.45]), 1)
     out.append(hem(clip(q, np.minimum.reduce([gap, hole, y - 1.0, under])), .007, lip=.003))
     # the skirts
     drum = Drum(q.P, q.T, cz=-.01, low=.96, high=1.2, H=60).ease(4)
@@ -129,7 +129,7 @@ def coat(t, colour, level=0):
             shade.append((1 + 9 * flute) * edge * (1 - .35 * step(.72, 1, v + .10 * np.sin(turn * 9))) * (.72 if j == 0 else 1))
         rows = np.array(rows)
         F = rows.reshape(-1, 3)
-        h = step(1.0, .86, F[:, 1])
+        h = step(.98, .60, F[:, 1])  # (the seat of it stays with the hips: the tails part low down, not at the belt)
         f = np.tile(step(.62, .30, back), k + 1)
         l2 = step(.72, .58, F[:, 1])
         w = np.zeros((len(F), 27))
@@ -143,6 +143,14 @@ def coat(t, colour, level=0):
             w = w.reshape(k + 1, n + 1, 27)[:, ::-1].reshape(-1, 27)
             shade = shade.reshape(k + 1, n + 1)[:, ::-1].ravel()
         out.append(sheet(rows, colour, 'canvas', .92, t, both=True, shade=shade, W=w))
+    # a half belt over the seam, from one front edge round the back to the other
+    L, R = (float(e) for e in opening(np.array(1.02)))
+    m = (40, 24, 10)[level]
+    a = np.linspace(L + .03, 2 * np.pi - R - .03, m + 1)[::-1]
+    hold = drum.ease(3)
+    rows = [hold.at(a, 0 * a + y, o)[::-1] for y, o in ((1.047, .006), (1.045, .013), (1.028, .0145), (1.004, .0145), (.990, .013), (.987, .006))]
+    F = np.array(rows).reshape(-1, 3)
+    out.append(turned(sheet(rows, colour * .97, 'canvas', .9, t, both=True, shade=np.repeat([.6, 1.05, 1., 1., .95, .6], m + 1), W=np.tile(bone((HIPS, 1)), (len(F), 1)))))
     # the yoke
     everything = joined([Piece(p.P, p.T, p.N) for p in out[:5]])
     globe = Globe(everything.P, everything.T, (0, 1.34, -.01))
@@ -187,7 +195,7 @@ def coat(t, colour, level=0):
     rows = [d.c + np.stack([np.sin(b) * q, y, np.cos(b) * q], 1) for y, q in (
         (1.480 - .03 * tip, hug + .014 + .02 * tip), (1.545 - .01 * tip, hug + .022 + .02 * tip), (1.592 - .012 * tip, hug + .036 + .03 * tip), (1.597 - .014 * tip, hug + .044 + .036 * tip),
         (1.565 - .025 * tip, hug + .058 + .055 * tip), (1.522 - .035 * tip, hug + .070 + .075 * tip))]
-    out.append(sheet(rows, colour * 1.03, 'canvas', .9, t, both=True, shade=np.repeat([.45, .7, 1.05, 1.1, 1., .85], n + 1), W=kerchief_bones(np.array(rows).reshape(-1, 3)) * 1.))
+    out.append(turned(sheet(rows, colour * 1.03, 'canvas', .9, t, both=True, shade=np.repeat([.45, .7, 1.05, 1.1, 1., .85], n + 1), W=kerchief_bones(np.array(rows).reshape(-1, 3)))))
     return out
 
 

@@ -325,6 +325,21 @@ def sheet(rows, colour, weave, rough, t, loop=False, both=False, worn=0., shade=
     return p
 
 
+def turned(p, cx=0., cz=-.01):
+    """a piece that folds back over itself (a collar, a cuff): its right side is the one the outer leaf shows"""
+    d = (p.P - [cx, 0, cz]) * [1, 0, 1]
+    far = np.linalg.norm(d, axis=1)
+    d /= far[:, None] + 1e-9
+    a = np.round(np.arctan2(d[:, 0], d[:, 2]) * 4).astype(int)
+    outer = np.zeros(len(p.P), bool)
+    for k in np.unique(a):
+        m = a == k
+        outer |= m & (far >= np.quantile(far[m], .7))
+    if (p.N * d).sum(1)[outer].sum() < 0:
+        p.T, p.N = p.T[:, ::-1].copy(), -p.N
+    return p
+
+
 def waistcoat(t, colour, star=True, brass=None):
     """cut low in front, points below the belt, a turned collar, four buttons"""
     P = t.P
@@ -616,7 +631,7 @@ def collar(t, scarf, colour):
         r_, y = ring + q, y + .012 * back
         rows.append(d.c + np.stack([np.sin(b) * r_, 0 * b + y, np.cos(b) * r_], 1))
         shade.append(np.full(len(a), c))
-    return [sheet(rows, np.asarray(colour) * 1.03, 'linen', .85, t, both=True, shade=np.concatenate(shade), W=kerchief_bones(np.array(rows).reshape(-1, 3)))]
+    return [turned(sheet(rows, np.asarray(colour) * 1.03, 'linen', .85, t, both=True, shade=np.concatenate(shade), W=kerchief_bones(np.array(rows).reshape(-1, 3))))]
 
 
 def hat(colour, band, style='sheriff', fine=1.):
