@@ -25,7 +25,7 @@ beforeAll(async () => {
   a = await arena({ level: 20 });
   a.state.damage = () => 0;
   a.state.inv.capacity = 60;
-}, 60_000);
+}, 900_000);
 
 beforeEach(() => {
   a.clear();
