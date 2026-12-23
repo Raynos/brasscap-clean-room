@@ -56,8 +56,14 @@ rooms, all the media) is `docs/plans/fable-2026-12-02-brasscap-remaster.md`.
   street 0.22; sun 4.4, 2.7, 1.25; a lamp 2.6 in its own colour
 - no entry | the train's bore is cold (`boreAt`, `src/base/light.ts`): slate
   blue rock and a blue fill, so a lamp warms timber and faces and the rock only
-  goes violet; it comes on from 7 to 24 m inside each mouth | albedo 0.24,
-  0.33, 1.2 of the bed's brightness; fill 0.11, 0.18, 0.4 on lit planes
+  goes violet; it comes on from 7 to 24 m inside each mouth | albedo 0.4,
+  0.46, 0.92 of the bed's brightness; fill 0.11, 0.18, 0.4 on lit planes
+- no entry | under the rock the Queen has a light of her own, cold, on the
+  lens's side; the drifter's lantern is small and warm; the bore's rock is a
+  blue-grey that lets silver be silver | her light 0xb8c8ff, 24 m, 0.95 falling
+  to 0.45 at the bite; the lantern 0xffb060, 9 m; rock 0.4, 0.46, 0.92
+- no entry | a lamp may move and still be small (`moves`), and may draw the
+  edge of one body alone (`edges`) | a phone baked such a lamp where it stood
 - no entry | the mines' deep rock is violet by the same `boreAt`, and brown in
   the upper workings, so the rock tells the depth | albedo 0.36, 0.33, 1.0;
   gone between y 97 and 113, where no chamber is

@@ -541,7 +541,7 @@ export function makeSun(defs: ShadowTier[]): { sun: THREE.DirectionalLight; shad
  * Which lamps go in the baked pool map: the ones that never move or die and are small enough to be a
  * pool on a floor. A cavern's arc lamp, which lights the walls and roof forty metres off, stays real.
  */
-const pooled = (l: any) => l.ttl === Infinity && l.radius < 24;
+export const pooled = (l: any) => l.ttl === Infinity && l.radius < 24 && !l.moves;
 const LAMP_GAIN = 2.4;
 /** Softer than the true inverse square: a lamp does not burn out the post it hangs on, and reaches
  *  further. The intensity is matched to the true law at half the lamp's radius. */

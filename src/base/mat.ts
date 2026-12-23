@@ -521,7 +521,7 @@ export function terrainNode(): THREE.Material {
         // face, a warning on a roof. (As the country's red rock under those lamps it was all one orange,
         // the Queen's teeth and her mark with it. The halls in Mission Butte, far above, keep theirs.)
         const bore = boreAt(vMat, wp);
-        const wall = mix(rock.mul(vec3(0.8, 0.7, 0.7)), vec3(0.24, 0.33, 1.2).mul(dot(rock, vec3(0.3, 0.5, 0.2))).mul(vTone.mul(0.7).add(0.65)), bore);
+        const wall = mix(rock.mul(vec3(0.8, 0.7, 0.7)), vec3(0.4, 0.46, 0.92).mul(dot(rock, vec3(0.3, 0.5, 0.2))).mul(vTone.mul(0.7).add(0.65)), bore);
         const bed = mix(srgb(78, 63, 62), srgb(50, 56, 84), bore).mul(nGrain.mul(0.3).add(0.8));
         alb.assign(mix(alb, mix(wall, bed, flatness), under));
       })
