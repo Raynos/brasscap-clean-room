@@ -608,7 +608,7 @@ export class Wyrm extends Base {
     const s = this.spec;
     if (this.canyon) {
       const act = this.curve(dt);
-      if (this.lastCoil) this.lastCoil.value = act.name === 'slam' && act.u >= 0.5 ? 11.5 : 10.5;
+      if (this.lastCoil) this.lastCoil.value = act.name === 'slam' && act.u >= 0.5 ? 12.5 : 10.5;
       this.canyon.update(dt, r, this.root, this.sunk, this.t + this.seed, this.turn, this.flinchX, this.dead, this.deadT, act);
       return;
     }

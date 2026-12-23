@@ -436,7 +436,8 @@ export class QueenHunt implements System {
     this.measure(m, car);
     this.call(m);
     // (standing on the trestle too: with the errand written over it nobody was told to jump her tail)
-    if (this.stood && !m.busy && !this.brass.called()) this.job('Finish her while she is out of the river');
+    if (this.stood && !m.busy && !this.brass.called() && !(m.burrowed && (m.mem.phase ?? 1) >= 4)) this.job('Finish her while she is out of the river');
+    else if (m.burrowed && (m.mem.phase ?? 1) >= 4) this.job('She is going round the train. Turn about');
     else this.job(m.burrowed ? null : this.todo(m, m.body instanceof QueenFoe ? m.body.lunge : 0));
     if (m.body instanceof QueenFoe) m.body.wall = Math.abs(this.lat) - 1.47;
 
