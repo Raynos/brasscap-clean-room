@@ -89,6 +89,11 @@ export const SCRIPT: readonly ScriptLine[] = [
   L('2.23', 'amos', 'shouting, flat on his face', "Keep low! I'm told that's the trick of it!"),
   L('2.24', 'amos', 'out of breath, checking himself for holes', "You all right? I'm all right. I believe I shot my own hat."),
   // the rim
+  // walking home by the rim with him
+  L('2.25', 'amos', 'easy, walking', "Come by the rim. It's longer. Nobody's ever shot at me on the long way."),
+  L('2.26', 'amos', 'walking, a little shy of it', "I put folk's names down as they come through. Somebody ought to. I'm on my second book."),
+  L('2.27', 'amos', 'walking, comfortable', "Thirty years a cook, you learn who's hungry and who's only quiet. I'll do you eggs."),
+  L('2.28', 'amos', 'calling after, not put out', "You go on and look. I'll wait. I'm good at it."),
   L('2.30', 'amos', 'quiet for once', 'I stop here most nights. Rest my feet. Look at her.'),
   L('2.31', 'amos', 'puzzled, listening', 'Huh. She usually has more to say than that.'),
   L('2.32', 'amos', 'gently', 'Somebody you know, down there?'),

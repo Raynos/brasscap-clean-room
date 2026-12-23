@@ -76,6 +76,13 @@ export const openLight = (n: any, nl: any, vis: any, ao: any) => {
   return a.mul(1.8).add(BOUNCE.mul(mix(float(0.03), float(0.2), max(n.y.negate(), 0)))).mul(ao).add(vec3(c.r, c.g, c.b).mul(GLOW.xyz.mul(GLOW_OPEN).mul(float(1).sub(vis)).add(vis)).mul(nl));
 };
 
+/**
+ * What a built thing's walls (x) and undersides (y) have of the sky's fill, and its walls of the bounced
+ * light (z). The probes are ten metres apart and know nothing of a porch, and a phone draws no occlusion:
+ * a wall under a deck had as much of the sky as the street, and the darkest thing on a front was a mid red.
+ */
+const SHELTER = vec3(0.45, 0.28, 0.55);
+
 const roomAt = positionWorld.sub(uniform(indoors.mid));
 /** 0 inside the room the light knows about (render/lit.ts `indoors`), 1 out of it. */
 const outOfRoom = (() => {
@@ -178,6 +185,13 @@ class MesaAmbientNode extends THREE.AnalyticLightNode {
       return shine.mul(shine).mul(pow(clamp(bounceTo(n).div(max(bounceTo(lie), 0.004)), 0.3, 1.8), 1.5)).mul(0.6);
     })();
     const key = float(0).toVar();
+    const share = float(1).toVar();
+    const shareB = float(1).toVar();
+    if (builder.material?.userData?.built) {
+      const top = smoothstep(0.3, 0.9, n.y); // (a floor, a roof and a step have it all)
+      share.assign(mix(float(1), mix(mix(SHELTER.y, SHELTER.x, smoothstep(-0.9, -0.1, n.y)), float(1), top), outOfRoom));
+      shareB.assign(mix(float(1), mix(SHELTER.z, float(1), top), outOfRoom));
+    }
     if (ground) {
       // Close to, every facet takes it by its own turn; from afar the slab takes it as one face. (By
       // the facet's turn at any distance, a wall of two-metre facets was bright upright stripes.)
@@ -224,9 +238,9 @@ class MesaAmbientNode extends THREE.AnalyticLightNode {
       const bore = boreAt(varying(attribute('att', 'vec4').z).mul(255), positionWorld);
       cave.addAssign(mix(vec3(0.01, 0.02, 0.05), vec3(0.11, 0.18, 0.4), caveSide.mul(caveSide).mul(caveSide)).mul(bore).mul(float(1).sub(open)));
     }
-    builder.context.irradiance.addAssign(a.mul(skyEff).add(vec3(0.01, 0.009, 0.016)).add(cave).mul(Math.PI * 1.8).mul(roomFill));
+    builder.context.irradiance.addAssign(a.mul(skyEff).mul(share).add(vec3(0.01, 0.009, 0.016)).add(cave).mul(Math.PI * 1.8).mul(roomFill));
     builder.context.irradiance.addAssign(deep.mul(Math.PI).mul(roomFill));
-    builder.context.irradiance.addAssign(BOUNCE.mul(bounce).mul(float(1).sub(air.dust.mul(0.7))).mul(Math.PI).mul(roomFill));
+    builder.context.irradiance.addAssign(BOUNCE.mul(bounce).mul(shareB).mul(float(1).sub(air.dust.mul(0.7))).mul(Math.PI).mul(roomFill));
     // the fixed lamps, from their baked map (only on a tier that lights by pools: see pools.ts)
     if (poolTier.on) builder.context.irradiance.addAssign(poolLight());
   }
@@ -541,7 +555,7 @@ export function makeSun(defs: ShadowTier[]): { sun: THREE.DirectionalLight; shad
  * Which lamps go in the baked pool map: the ones that never move or die and are small enough to be a
  * pool on a floor. A cavern's arc lamp, which lights the walls and roof forty metres off, stays real.
  */
-const pooled = (l: any) => l.ttl === Infinity && l.radius < 24;
+export const pooled = (l: any) => l.ttl === Infinity && l.radius < 24 && !l.moves;
 const LAMP_GAIN = 2.4;
 /** Softer than the true inverse square: a lamp does not burn out the post it hangs on, and reaches
  *  further. The intensity is matched to the true law at half the lamp's radius. */

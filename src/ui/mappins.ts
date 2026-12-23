@@ -35,6 +35,7 @@ export interface MapPin {
   kind: PinKind;
   x: number;
   z: number;
+  y?: number;
   name: string;
   /** One line for the detail card. */
   note: string;
@@ -86,7 +87,7 @@ export function buildPins(save: SaveData, quests: Quests, out: MapPin[] = []): M
     const c = getCollectible(id);
     const set = c && getCollectSet(c.set);
     if (!c || !set) continue;
-    out.push({ id: `find:${id}`, kind: 'find', x: c.x, z: c.z, name: set.noun, note: c.text, glyph: FIND_GLYPH[set.kind], medal: '' });
+    out.push({ id: `find:${id}`, kind: 'find', x: c.x, z: c.z, y: c.y, name: set.noun, note: c.text, glyph: FIND_GLYPH[set.kind], medal: '' });
   }
 
   // ---- named enemies beaten (they come back: the pin is where)
@@ -98,7 +99,7 @@ export function buildPins(save: SaveData, quests: Quests, out: MapPin[] = []): M
     const n = kills(e.id);
     if (!n) continue;
     placed.add(e.id);
-    out.push({ id: `foe:${e.id}`, kind: 'foe', x: s.x, z: s.z, name: e.name, note: `${e.title ? `${e.title} · ` : ''}brought down ${n === 1 ? 'once' : `${n} times`}`, glyph: 'poster', medal: '' });
+    out.push({ id: `foe:${e.id}`, kind: 'foe', x: s.x, z: s.z, y: s.y, name: e.name, note: `${e.title ? `${e.title} · ` : ''}brought down ${n === 1 ? 'once' : `${n} times`}`, glyph: 'poster', medal: '' });
   }
 
   // ---- pastimes
@@ -122,7 +123,7 @@ export function buildPins(save: SaveData, quests: Quests, out: MapPin[] = []): M
     const sharing = NPCS.filter((o) => places.get(o.id) === place).map((o) => o.id);
     const spot = npcSpot(n, place, findPoi, sharing);
     if (!spot) continue;
-    out.push({ id: `npc:${n.id}`, kind, x: spot.x, z: spot.z, name: n.name, note: n.role, glyph: '', medal: '' });
+    out.push({ id: `npc:${n.id}`, kind, x: spot.x, z: spot.z, y: spot.y ?? findPoi(place)?.y, name: n.name, note: n.role, glyph: '', medal: '' });
   }
   const board = PIN_OF[boardMarker(quests.board(), save.level)];
   const at = findPoi('bounty_board');

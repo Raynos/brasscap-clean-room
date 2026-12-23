@@ -5,6 +5,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
+import { LONGROPE, PRUITT_LINE } from '../../src/world/places/crossings.ts';
 import { LIFTS } from '../../src/game/ride-solids.ts';
 import { encode, RouteMap, type Link } from '../../src/ui/map/route.ts';
 import { headlessWorld } from '../../src/world/headless.node.ts';
@@ -170,13 +171,45 @@ console.log(`${spots.length} nodes, ${edges.size} edges (${secs()})`);
 
 // ---- lifts and ladders
 const links: Link[] = [];
+// A symmetric walk graph loses the whole of Stagecoach Draw. Retain one
+// directed crossing per pair of islands, including half-metre grid seams.
+// Walk each end back to its own cell centre, never straight across a wall.
+const island = new Int32Array(N).fill(-1);
+for (let n = 0; n < N; n++) {
+  if (island[n]! >= 0) continue;
+  const queue = [n];
+  island[n] = n;
+  for (const t of queue) for (const k of ALL) {
+    const m = side[t * 8 + k]!;
+    if (m >= 0 && island[m]! < 0) {
+      island[m] = n;
+      queue.push(m);
+    }
+  }
+}
+const crossing = new Map<number, [number, number, number]>();
+for (let n = 0; n < N; n++) for (const k of ALL) {
+  const m = to[n]![k]!;
+  if (m < 0 || island[n] === island[m]) continue;
+  const key = island[n]! * N + island[m]!;
+  const cost = Math.abs(ys[n]! - ys[m]!) + (walk[n]! & (1 << k) ? 0 : 2);
+  if (!crossing.has(key) || cost < crossing.get(key)![2]) crossing.set(key, [n, m, cost]);
+}
+for (const [n, m, cost] of crossing.values()) {
+  for (const t of [n, m]) around(t, heart[group[t]!]!);
+  links.push({ a: nodeAt(n), b: nodeAt(m), kind: cost >= 2 && ys[m]! > ys[n]! ? 'hop' : 'step', id: '' });
+}
 function join2(kind: Link['kind'], id: string, lo: readonly number[], hi: readonly number[]): void {
   const ends = [lo, hi].map(([x, y, z]) => {
     let best = -1;
+    // The wire is above the rider. Its foot is on the ground below it.
+    const wire = kind === 'wire';
     let bd = 5;
     for (let i = 0; i < spots.length; i++) {
       const n = spots[i]!;
-      const d = Math.hypot(xs[n]! - x!, (ys[n]! - y!) * 2, zs[n]! - z!);
+      const dy = y! - ys[n]!;
+      if (wire && (dy < .6 || dy > 14)) continue;
+      const d = Math.hypot(xs[n]! - x!, wire ? dy * .12 : dy * 2, zs[n]! - z!);
       if (d < bd) {
         bd = d;
         best = i;
@@ -193,9 +226,18 @@ for (const l of LIFTS) {
 }
 for (const l of LADDERS) join2('ladder', l.id, l.bottom, l.top);
 
+join2('wire', 'pruitt_wire', PRUITT_LINE.top, PRUITT_LINE.bottom);
+join2('wire', 'longrope', LONGROPE.top, LONGROPE.bottom);
+
 // ---- pieces nobody can get to, and which no place stands on, are left out
 const root = spots.map((_, i) => i);
-const find = (i: number): number => (root[i] === i ? i : (root[i] = find(root[i]!)));
+function find(i: number): number {
+  while (root[i] !== i) {
+    root[i] = root[root[i]!]!;
+    i = root[i]!;
+  }
+  return i;
+}
 for (const [a, b] of edges.values()) root[find(a)] = find(b);
 for (const l of links) root[find(l.a)] = find(l.b);
 const weigh = new Map<number, number>();
@@ -214,7 +256,7 @@ const flat = [...edges.values()].filter(([a]) => keep[a]).flatMap(([a, b, w]) =>
 const file = encode({ nodes, edges: flat, links: links.filter((l) => keep[l.a] && keep[l.b]).map((l) => ({ ...l, a: now[l.a]!, b: now[l.b]! })) });
 const dir = join(import.meta.dirname, '../../public/map');
 mkdirSync(dir, { recursive: true });
-writeFileSync(join(dir, 'routes.bin'), file);
+writeFileSync(join(dir, 'routes.bin'), gzipSync(file));
 console.log(`${nodes.length / 3} nodes, ${flat.length / 3} edges, ${links.length} links kept: ${(file.length / 1024).toFixed(0)} kB, ${(gzipSync(file).length / 1024).toFixed(0)} kB packed (${secs()})`);
 
 // ---- and does it get anybody anywhere?
@@ -223,9 +265,9 @@ const halt = POIS.find((p) => p.id === 'brasscap_halt')!;
 const start = { x: halt.x, y: world.heightAt(halt.x, halt.z), z: halt.z };
 for (const p of POIS) {
   const t = performance.now();
-  const way = r.path(start, p);
+  const way = r.path(start, { ...p, y: p.y ?? world.heightAt(p.x,p.z) });
   const ms = performance.now() - t;
-  if (!way) console.log(`  no way to ${p.id}`);
+  if (!way) console.log(`  approach or lookout needed at ${p.id}`);
   else if (ms > 12) console.log(`  ${p.id}: ${way.walk.toFixed(0)} m in ${ms.toFixed(1)} ms`);
 }
 process.exit(0);

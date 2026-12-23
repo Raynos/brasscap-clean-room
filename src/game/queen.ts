@@ -66,6 +66,7 @@ export class QueenHunt implements System {
   private brass: QueenBrass;
   private rung = 0;
   private glow: PointLight;
+  private glowX = 0;
   private setAt = 0;
   private said = new Set<string>();
   private fellT = -1;
@@ -85,7 +86,7 @@ export class QueenHunt implements System {
     this.brass = new QueenBrass(g);
     this.frame = { node: this.node, y: 0, minX: -1, maxX: 1, minZ: -1, maxZ: 1, vel: this.vel };
     g.gfx.scene.add(this.node);
-    this.glow = lights.add(new THREE.Vector3(0, -9999, 0), 0xa58cff, 13, { priority: 2, flicker: 0.2 });
+    this.glow = lights.add(new THREE.Vector3(0, -9999, 0), 0xb8c8ff, 24, { priority: 3, moves: true });
     this.test = new URLSearchParams(location.search).has('queen');
     bus.on('script', ({ key }) => {
       if (key === 'queen:driven_off') {
@@ -206,6 +207,7 @@ export class QueenHunt implements System {
     m.mem.blocked = 1;
     m.alerted = true;
     this.mob = m;
+    this.glow.edges = (m.body.materials[0] as THREE.ShaderMaterial).uniforms;
     this.stood = false;
     this.brass.hang(true);
     this.say('rails', 'The rails are singing.');
@@ -501,12 +503,14 @@ export class QueenHunt implements System {
     // ---- the lantern is held up behind them, on the far side from the lens: an edge of light down their coat
     // and on her teeth, and none of it inside her mouth (over the middle of the car it was between her jaws)
     this.node.worldToLocal(_v.copy(g.player.pos));
-    this.node.localToWorld(this.lantern.set(-this.lens * 1.7, f.y + 2.1, _v.z + 1.7));
+    this.node.localToWorld(this.lantern.set(-this.lens * 1.7, f.y + 2.1, _v.z + 2.2));
     tr.lanternAt = this.lantern;
-    // ---- a light of her own, so that it is a head and not a hole in the dark
-    foe.head(_v);
-    this.glow.pos.copy(_v).setY(_v.y + 0.4);
-    this.glow.intensity = 0.6 * THREE.MathUtils.smoothstep(BORE.far - this.gap, 4, 26);
+    // ---- a light of her own, and a cold one: by the wall on the lens's side and short of her nose, so that her
+    // silver is silver and the rock behind her blue. It sinks as she comes down: it is close upon them both then
+    this.node.worldToLocal(foe.head(_v));
+    this.glowX += (this.lens * 2.5 - this.glowX) * Math.min(1, dt * 3);
+    this.node.localToWorld(this.glow.pos.set(this.glowX, f.y + 1.3, _v.z + 3.5));
+    this.glow.intensity = (0.95 - 0.5 * THREE.MathUtils.clamp(k, 0, 1)) * THREE.MathUtils.smoothstep(BORE.far - this.gap, 4, 26);
     // the timbers go by over her brow, and when her head is up they do not all miss it
     const place = Math.floor((s + z) / 7);
     if (place !== this.setAt) {

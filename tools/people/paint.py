@@ -61,8 +61,11 @@ def main(person, sheet, head, out):
         for cx, cy, rx, ry in e['ovals']:
             cv2.ellipse(mask, put((cx, cy)), (int(rx / k * 16), int(ry / k * 16)), 0, 0, 360, 255, e['wide'], cv2.LINE_8, 4)
         for line in e['lines']:
-            for a_, b_ in zip(line, line[1:]):
+            for a_, b_ in zip(line, line[1:]):  # (`narrow` lines lie close to something that must stay)
                 cv2.line(mask, put(a_), put(b_), 255, e['wide'], cv2.LINE_8, 4)
+        for line in e.get('narrow', []):
+            for a_, b_ in zip(line, line[1:]):
+                cv2.line(mask, put(a_), put(b_), 255, e['wide'] // 2, cv2.LINE_8, 4)
         im = Image.fromarray(cv2.inpaint(np.asarray(im), mask, 5, cv2.INPAINT_TELEA))
     if who.get('mirror'):  # a portrait that shows the left cheek: the sheet is turned over, for all below looks for the right one
         im = im.transpose(Image.FLIP_LEFT_RIGHT)

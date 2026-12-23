@@ -7,11 +7,13 @@ import { IRON_DARK, IRON_RUST, baulk, hoop, mbox, pane, planks, quad, roofPlane,
 import type { MeshBuilder } from '../../chars/build';
 import { mixCol, shade, type Col } from '../../chars/build';
 import { Rng, hash1 } from '../../core/noise';
+import type { Fence } from '../../physics/fence';
 import type { Dresser } from '../dress';
 import type { KeepOut } from '../scatter';
-import { WOOD, barrel, campfire, cartWheel, crate, hitchingPost, lanternBody, tent, trough, well } from '../props/town';
+import { WOOD, barrel, campfire, cartWheel, crate, fence, fenceBays, hitchingPost, lanternBody, tent, trough, well } from '../props/town';
 import { stairs } from './canyon';
 import { barn, house, stoneChimney } from './homestead';
+import { ranchPost, ranchRail, ranchYard } from './ranch-yard';
 
 const E = Math.PI / 2; // facing east (+x)
 const W = -Math.PI / 2; // facing west
@@ -186,6 +188,7 @@ interface FenceOpts {
   /** Rail heights above the ground. */
   rails?: number[];
   postH?: number;
+  worn?: boolean;
   col?: Col;
   /** Indices of spans (post i → i+1) left open as gateways. */
   gaps?: number[];
@@ -200,15 +203,21 @@ function poleFence(d: Dresser, pp: [number, number][], o: FenceOpts = {}): void 
   const postH = o.postH ?? 1.5;
   const col = o.col ?? WOOD.grey;
   const r = o.r ?? 0.05;
+  // what is drawn of each bay, for the bullets: its poles, and the posts at its ends
+  const poles: [number, number, number][][] = [];
+  const tops: number[] = [];
   world(d, pp[0]![0], pp[0]![1], (m) => {
     for (let i = 0; i < pp.length; i++) {
       const [ax, az] = pp[i]!;
       const ay = g.heightAt(ax, az);
       const ph = postH + (rg.next() - 0.5) * 0.14;
+      tops.push(ph);
+      poles.push([]);
       // a split post, dark where it goes into the ground, leaning a little as they all do
       const lx = (rg.next() - 0.5) * 0.07;
       const lz = (rg.next() - 0.5) * 0.07;
       baulk(m, [ax, ay - 0.5, az], [ax + lx, ay + ph, az + lz], 0.17, 0.16, vary(col, 0.78, 0.26), { caps: 2, arris: true, k0: 0.6, k1: 1.08 });
+      if (o.worn) ranchPost(m, ax + lx, ay + ph, az + lz);
       if (i === pp.length - 1 || o.gaps?.includes(i)) continue;
       const [bx, bz] = pp[i + 1]!;
       const by = g.heightAt(bx, bz);
@@ -221,7 +230,11 @@ function poleFence(d: Dresser, pp: [number, number][], o: FenceOpts = {}): void 
         const j0 = (rg.next() - 0.5) * 0.08;
         const j1 = (rg.next() - 0.5) * 0.08;
         const thin = rg.chance(0.5);
-        trod(m, [ax - ux, ay + rh + j0 - dy, az - uz], [bx + ux, by + rh + j1 + dy, bz + uz], r * (thin ? 0.95 : 1.18), r * (thin ? 1.18 : 0.95), vary(col, 0.82, 0.32));
+        poles[i]!.push([rh + j0, rh + j1, r * 0.92]);
+        const a: V3 = [ax - ux, ay + rh + j0 - dy, az - uz], b: V3 = [bx + ux, by + rh + j1 + dy, bz + uz];
+        const wood = vary(col, 0.82, 0.32);
+        if (o.worn) ranchRail(m, a, b, wood);
+        else trod(m, a, b, r * (thin ? 0.95 : 1.18), r * (thin ? 1.18 : 0.95), wood);
       }
     }
   });
@@ -231,8 +244,9 @@ function poleFence(d: Dresser, pp: [number, number][], o: FenceOpts = {}): void 
     const [ax, az] = pp[i]!;
     const [bx, bz] = pp[i + 1]!;
     const len = Math.hypot(bx - ax, bz - az);
-    const y = Math.min(g.heightAt(ax, az), g.heightAt(bx, bz));
-    d.solid((ax + bx) / 2, (az + bz) / 2, Math.atan2(-(bz - az), bx - ax), y, 0, 0.7, 0, len / 2, 0.75, 0.07);
+    const [ay, by] = [g.heightAt(ax, az), g.heightAt(bx, bz)];
+    const bay: Fence = { a: [ax, ay, az], b: [bx, by, bz], rails: poles[i]!, stakes: [[0, 0.085, tops[i]!], [len, 0.085, tops[i + 1]!]] };
+    d.solid((ax + bx) / 2, (az + bz) / 2, Math.atan2(-(bz - az), bx - ax), Math.min(ay, by), 0, 0.7, 0, len / 2, 0.75, 0.07, bay);
   }
 }
 
@@ -1001,7 +1015,7 @@ function buildLazyK(d: Dresser, keep: KeepOut[]): void {
     ],
     2.45,
   );
-  poleFence(d, pen, { rails: [0.4, 0.8, 1.2, 1.55], postH: 1.8 });
+  poleFence(d, pen, { rails: [0.4, 0.8, 1.2, 1.55], postH: 1.8, col: 0x8b6855, worn: true });
   keep.push({ x: 430.55, z: 233.25, r: 0, hx: 6.4, hz: 3.1, yaw: 0 });
   d.place(436.6, 236, 2.2, (m) => gateLeaf(m, 2.9));
   d.place(431, 231.5, 0, (m) => trough(m, 0, 0, 0));
@@ -1091,9 +1105,8 @@ function buildLazyK(d: Dresser, keep: KeepOut[]): void {
   d.place(432.5, 255.9, 0.5, (m) => {
     well(m, 0, 0);
     trough(m, -2.3, 0.4, 1.3);
-    m.cyl(1.5, 0, 0.34, 0.6, 0.17, 0.2, 7, WOOD.raw, 0);
-    m.cyl(1.5, 0.3, 0.31, 0.6, 0.17, 0.17, 7, 0x3c5a66, 0.9);
   });
+  ranchYard(d);
   d.solid(432.5, 255.9, 0.5, g.heightAt(432.5, 255.9), 0, 0.5, 0, 1.15, 0.7, 1.15);
   d.solid(432.5, 255.9, 0.5, g.heightAt(432.5, 255.9), -2.3, 0.3, 0.4, 0.4, 0.4, 1.1);
   keep.push({ x: 432, z: 256.2, r: 3.6 });
@@ -1393,9 +1406,9 @@ function buildRimRace(d: Dresser, keep: KeepOut[]): void {
     jy,
   );
   d.solid(JX, JZ, E, jy, 0, DECK / 2 - 0.3, 0, 1.2, DECK / 2 + 0.3, 1.2);
-  d.solid(JX, JZ, E, jy, 0, DECK + 0.5, 1.12, 1.2, 0.5, 0.06);
-  d.solid(JX, JZ, E, jy, 1.12, DECK + 0.5, 0, 0.06, 0.5, 1.2);
-  d.solid(JX, JZ, E, jy, -1.12, DECK + 0.5, 0.5, 0.06, 0.5, 0.7);
+  d.rails(JX, JZ, E, jy, 0, DECK + 0.5, 1.12, 1.2, 0.5, 0.06, [0.5, 0.95], 0.035);
+  d.rails(JX, JZ, E, jy, 1.12, DECK + 0.5, 0, 0.06, 0.5, 1.2, [0.5, 0.95], 0.035);
+  d.rails(JX, JZ, E, jy, -1.12, DECK + 0.5, 0.5, 0.06, 0.5, 0.7, [0.5, 0.95], 0.035);
   stairs(d, JX - 1.2, JZ + 0.55, W, jy + DECK, 1.1);
   keep.push({ x: JX - 0.5, z: JZ, r: 3.6 });
 
@@ -1895,8 +1908,11 @@ function paling(d: Dresser, pts: [number, number][], h = 1.35, gaps: number[] = 
     if (gaps.includes(i)) continue;
     const [ax, az] = pts[i]!;
     const [bx, bz] = pts[i + 1]!;
-    const y = Math.min(g.heightAt(ax, az), g.heightAt(bx, bz));
-    d.solid((ax + bx) / 2, (az + bz) / 2, Math.atan2(-(bz - az), bx - ax), y, 0, h / 2, 0, Math.hypot(bx - ax, bz - az) / 2, h / 2 + 0.1, 0.06);
+    const [ay, by] = [g.heightAt(ax, az), g.heightAt(bx, bz)];
+    const len = Math.hypot(bx - ax, bz - az);
+    // (stakes set this close are a wall to a bullet, as high as they stand)
+    const bay: Fence = { a: [ax, ay, az], b: [bx, by, bz], rails: [], stakes: [[len / 2, len / 2, h]] };
+    d.solid((ax + bx) / 2, (az + bz) / 2, Math.atan2(-(bz - az), bx - ax), Math.min(ay, by), 0, h / 2, 0, len / 2, h / 2 + 0.1, 0.06, bay);
   }
 }
 
@@ -2267,10 +2283,13 @@ function buildPruitt(d: Dresser, keep: KeepOut[]): void {
     m.pop();
   });
   poleFence(d, posts([[168.6, 111.6], [168.2, 116.4]], 2.4), railOpts);
-  // the stub's own collision, span by span down the fall of the ground
-  for (let i = 0; i < 5; i++) {
-    const a = 143.3 + i * 2.58;
-    d.solid(a + 1.29, 90, 0, Math.min(g.heightAt(a, 90), g.heightAt(a + 2.58, 90)), 0, 0.48, 0, 1.29, 0.5, 0.06);
+  // the stub's own collision, bay by bay down the fall of the ground, and the bay the game's stretch leaves undrawn
+  const at = (x: number, z: number): number => g.heightAt(x, z);
+  const [W0, W1, W2] = [143.3, 146.3, 156.2];
+  world(d, W0, 90, (m) => fence(m, W0, 90, W1, 90, at, 0));
+  for (const bay of [...fenceBays(W0, 90, W1, 90, at), ...fenceBays(W1, 90, W2, 90, at)]) {
+    const [a, b] = [bay.a[0], bay.b[0]];
+    d.solid((a + b) / 2, 90, 0, Math.min(bay.a[1], bay.b[1]), 0, 0.48, 0, (b - a) / 2, 0.5, 0.06, bay);
   }
   // the empties: a crate of them at the east end, a row waiting on the ground, last week's glass under the rail
   d.place(157.6, 88.9, 0.3, (m) => {

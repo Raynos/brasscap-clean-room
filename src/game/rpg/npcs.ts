@@ -71,6 +71,8 @@ export class NpcActor {
   /** Their work round (station 0 is home); fewer than two means they stand at home. */
   round: Station[] = [];
   private roundSt: RoundState | null = null;
+  /** Somebody walks with the drifter: where they go this frame (story/walk.ts), in place of a round. */
+  led: ((dt: number) => { x: number; z: number; yaw: number; speed: number }) | null = null;
   /** They have a quest to give or take for the drifter (a yellow ! or ?). */
   beckon = false;
   /** A fight is on near them. */
@@ -202,24 +204,16 @@ export class NpcActor {
 
   /** One step of the work round: feet, collider and what the hands do. */
   private work(dt: number, game: Game, frame: number): number {
+    if (this.led && this.settled) {
+      const s = this.led(dt);
+      this.step(s, dt, game, frame);
+      this.doing = '';
+      return s.speed;
+    }
     const st = this.roundSt;
     if (!st || !this.settled) return 0;
     const s = stepRound(st, this.round, this.pos, { dt, talking: this.talking, playerDist: this.dist, beckon: this.beckon, fight: this.fight, rand });
-    const moved = s.x !== this.pos.x || s.z !== this.pos.z;
-    this.pos.x = s.x;
-    this.pos.z = s.z;
-    this.homeYaw = s.yaw;
-    if (moved) {
-      // feet on whatever is under them (boardwalk or street), eased
-      this.groundT -= dt;
-      if (this.groundT <= 0 || (frame + this.index) % 4 === 0) {
-        this.groundT = 0.25;
-        const gy = this.floorUnder(game, this.baseY + 1.6, 4);
-        if (gy > -Infinity) this.groundY = gy;
-      }
-      this.pos.y += (this.groundY - this.pos.y) * Math.min(1, dt * 10);
-      if (this.collider) this.collider.setTranslation({ x: this.pos.x, y: this.pos.y + 0.95, z: this.pos.z });
-    }
+    this.step(s, dt, game, frame);
     this.doing = s.act ? (this.round[st.i]?.label ?? '') : '';
     const requested = occupation(this.round[st.i]?.label ?? '');
     // Staff at the actual furniture handle the fixed jobs.
@@ -237,6 +231,24 @@ export class NpcActor {
     return s.speed;
   }
   private groundY = 0;
+
+  /** Feet to there, and on whatever is under them (boardwalk or street), eased. */
+  private step(s: { x: number; z: number; yaw: number }, dt: number, game: Game, frame: number): void {
+    const moved = s.x !== this.pos.x || s.z !== this.pos.z;
+    this.pos.x = s.x;
+    this.pos.z = s.z;
+    this.homeYaw = s.yaw;
+    if (!moved) return;
+    this.groundT -= dt;
+    if (this.groundT <= 0 || (frame + this.index) % 4 === 0) {
+      this.groundT = 0.25;
+      // (walking with somebody they leave home's height behind)
+      const gy = this.floorUnder(game, (this.led ? this.pos.y : this.baseY) + 1.6, 4);
+      if (gy > -Infinity) this.groundY = gy;
+    }
+    this.pos.y += (this.groundY - this.pos.y) * Math.min(1, dt * 10);
+    if (this.collider) this.collider.setTranslation({ x: this.pos.x, y: this.pos.y + 0.95, z: this.pos.z });
+  }
 
   private setAct(act: Act | null, dt: number): void {
     const anim = this.anim;
@@ -267,7 +279,7 @@ export class NpcActor {
     anim.moveAngle = 0;
     const dx = px - this.pos.x;
     const dz = pz - this.pos.z;
-    const near = this.dist < Math.max(FACE_RANGE, ATTEND) || this.talking || (this.beckon && this.dist < BECKON);
+    const near = (!this.led && this.dist < Math.max(FACE_RANGE, ATTEND)) || this.talking || (this.beckon && this.dist < BECKON);
     const toPlayer = Math.atan2(dx, dz);
     const target = near ? toPlayer : this.homeYaw;
     this.yaw = wrap(this.yaw + wrap(target - this.yaw) * Math.min(1, dt * (near ? 3.2 : speed > 0 ? 6 : 1.2)));

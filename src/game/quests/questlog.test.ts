@@ -443,7 +443,7 @@ describe('turn-in, rewards and scripts', () => {
     expect(st.money).toBe(purse);
     expect(st.hasItem('hat_drummer_bowler')).toBe(true);
     log.turnIn('mq04', 'rev_peacemaker');
-    expect(st.money).toBe(purse + 40);
+    expect(st.money).toBe(purse + log.def('mq04')!.rewards.money!);
 
     // a save already hung up on it
     const stuck = structuredClone(st.save);

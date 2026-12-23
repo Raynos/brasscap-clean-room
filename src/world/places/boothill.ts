@@ -959,6 +959,13 @@ function picketFence(d: Dresser, pts: [number, number][], seed: number): void {
     const y0 = g.heightAt(ax, az);
     const gy = (s: number): number => g.heightAt(ax + ux * s, az + uz * s) - y0;
     const decay = (s: number): number => Math.pow((run + s) / total, 1.6); // 0 whole .. 1 gone
+    // what still stands of each bay, for the bullets (physics/fence.ts): pickets this close are a wall as high as they reach
+    const nc = Math.max(1, Math.round(len / 2));
+    const bays = Array.from({ length: nc }, (_, k) => {
+      const [s0, s1] = [(k / nc) * len, ((k + 1) / nc) * len];
+      const foot = (s: number): [number, number, number] => [ax + ux * s, y0 + gy(s), az + uz * s];
+      return { s0, a: foot(s0), b: foot(s1), line: (s: number) => gy(s0) + ((gy(s1) - gy(s0)) * (s - s0)) / (s1 - s0), stakes: [] as [number, number, number][] };
+    });
     d.place(
       ax,
       az,
@@ -1000,6 +1007,8 @@ function picketFence(d: Dresser, pts: [number, number][], seed: number): void {
             continue;
           }
           const h = 1.12 + 0.1 * rnd(seed + s * 9.1) - (u > 0.9 ? 0.4 : 0);
+          const bay = bays[Math.min(nc - 1, Math.floor((s / len) * nc))]!;
+          bay.stakes.push([s - bay.s0, len / nk / 2, 0.1 + h + gy(s) - bay.line(s)]);
           m.push().translate(s, gy(s) + 0.1, 0.035).rotate(0, 0, (rnd(seed * 5 + s * 4.1) - 0.5) * (0.06 + dk * 0.5));
           m.box(0, h / 2, 0, 0.1, h, 0.025, shade(BLEACHED, 0.72 + 0.34 * rnd(seed * 2 + s * 6.7)), 0);
           m.pop();
@@ -1008,12 +1017,10 @@ function picketFence(d: Dresser, pts: [number, number][], seed: number): void {
       y0,
     );
     // solid while it still stands
-    const nc = Math.max(1, Math.round(len / 2));
-    for (let k = 0; k < nc; k++) {
+    bays.forEach(({ a, b, stakes }, k) => {
       const s = ((k + 0.5) / nc) * len;
-      if (decay(s) > 0.55) continue;
-      d.solid(ax, az, yaw, y0, s, gy(s) + 0.55, 0, len / nc / 2, 0.6, 0.07);
-    }
+      if (decay(s) <= 0.55) d.solid(ax, az, yaw, y0, s, gy(s) + 0.55, 0, len / nc / 2, 0.6, 0.07, { a, b, rails: [], stakes });
+    });
     run += len;
   }
 }
@@ -1692,6 +1699,7 @@ function buildFamilyPlot(d: Dresser): void {
   const HW = 2.7;
   const HD = 2.1;
   const H = 1.1;
+  const IRONS = [0.4, 0.22 + H * 0.84]; // the two rails of `ironRun` over the foot of its solid
   const gy = d.ground.heightAt(x, z);
   d.place(
     x,
@@ -1751,10 +1759,10 @@ function buildFamilyPlot(d: Dresser): void {
     },
     gy,
   );
-  d.solid(x, z, yaw, gy, 0, 0.6, HD, HW, 0.7, 0.07);
+  d.rails(x, z, yaw, gy, 0, 0.6, HD, HW, 0.7, 0.07, IRONS, 0.02);
   for (const sx of [-1, 1]) {
-    d.solid(x, z, yaw, gy, sx * HW, 0.6, 0, 0.07, 0.7, HD);
-    d.solid(x, z, yaw, gy, sx * (HW / 2 + 0.3), 0.6, -HD, HW / 2 - 0.3, 0.7, 0.07);
+    d.rails(x, z, yaw, gy, sx * HW, 0.6, 0, 0.07, 0.7, HD, IRONS, 0.02);
+    d.rails(x, z, yaw, gy, sx * (HW / 2 + 0.3), 0.6, -HD, HW / 2 - 0.3, 0.7, 0.07, IRONS, 0.02);
   }
   d.solid(x, z, yaw, gy, -1.2, 1.5, 0.6, 0.45, 1.5, 0.45);
 }

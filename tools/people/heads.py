@@ -199,12 +199,12 @@ def spectacles(info, colour, fine=1., crack=True):
 
 def rail_cap(skull, colour, band, fine=1.):
     """a stoker's cap of blue drill: a full eight-panelled crown and a broad peak of the same cloth"""
-    return lamp_cap(skull, colour, band, fine, lamp=False, peak_=54., drop=13., full=24., top_=-2., square=0., weave='canvas')
+    return lamp_cap(skull, colour, band, fine, lamp=False, peak_=54., drop=13., full=19., top_=-2., square=0., weave='canvas')
 
 
 def guard_cap(skull, colour, band, fine=1.):
     """a railway guard's round cap: straight sides, a flat top, a short peak of black patent leather"""
-    tall = float(skull(np.array([0, 1., 0]))) + C[1] + 9  # (just clear of the hair on top)
+    tall = float(skull(np.array([0, 1., 0]))) + C[1] + 6  # (just clear of the hair on top)
     return lamp_cap(skull, colour, band, fine, lamp=False, peak_=40., drop=14., tall=tall, panels=0, weave='wool', stiff=np.array([.018, .015, .014]))
 
 

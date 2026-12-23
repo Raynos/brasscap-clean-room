@@ -21,6 +21,7 @@ import head
 import heads
 import town
 import wear
+from bases import loops
 from body import body
 from kit import MOVES, Piece, Solid, joined
 from mesh import linear, normals, sample, srgb
@@ -314,6 +315,24 @@ def open_jaw(d, drop=26.):
     return by
 
 
+def shut_lips(d, apart=.3):
+    """a head fitted to a painted grin rests with its lips apart: bring them together, and the skin about them along"""
+    P, T = d['P'].astype(float), d['T'].astype(int)
+    ring = min((r for r in loops(T) if len(r) > 5), key=lambda r: np.linalg.norm(P[r].mean(0) - [0, -64, 22]))
+    up, along = head.rim_rows(ring, P)
+    line = {}
+    for k, m in ((1, up), (0, ~up)):
+        o = np.argsort(along[m])
+        line[k] = np.stack([np.interp(along, along[m][o], P[ring[m]][o][:, i]) for i in (1, 2)], 1)
+    goal = (line[1] + line[0]) / 2 + np.where(up, apart, -apart)[:, None] * [.5, 0]
+    by = goal - P[ring][:, 1:]
+    far = np.linalg.norm(P[:, None] - P[ring][None], axis=2)
+    w = np.exp(-(far / 2.5) ** 2) + 1e-12
+    P[:, 1:] += (w[..., None] * by[None]).sum(1) / w.sum(1)[:, None] * np.exp(-(far.min(1) / 7) ** 2)[:, None]
+    print(f'the lips stood {np.ptp(np.stack([line[1][:, 0], line[0][:, 0]]), 0).max():.1f} mm apart')
+    return P
+
+
 def eye_shapes(info, k):
     return [[(np.array(c) * [k / 1000, 1, 1000 / k]).tolist() for c in lid] for lid in info['lids']]
 
@@ -325,6 +344,8 @@ def main(person, kind, work, out):
     planes = kind == 'F'
     if d is not None:
         d = {k: d[k] for k in d.files}
+        if who.get('shut'):
+            d['P'] = shut_lips(d)
         d['m_jaw'] = open_jaw(d)
     f, info = head.flesh(kind, d)
     size = IRIS / abs(info['eyes'][0][0]) if kind != 'F' else .985

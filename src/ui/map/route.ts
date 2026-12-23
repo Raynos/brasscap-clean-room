@@ -9,10 +9,10 @@
 // are links of their own, and some are shut until the story opens them.
 
 export interface Link {
-  /** Nodes: `a` is the lower end. */
+  /** Lifts and ladders go both ways from lower a to upper b. Other crossings go a to b only. */
   a: number;
   b: number;
-  kind: 'lift' | 'ladder';
+  kind: 'lift' | 'ladder' | 'hop' | 'step' | 'wire';
   id: string;
 }
 
@@ -66,7 +66,7 @@ export function encode(d: GraphData): Uint8Array {
 }
 
 /** What it costs to ride or climb, in metres of walking. */
-const linkCost = (l: Link, dy: number): number => (l.kind === 'lift' ? 25 : 8 + dy * 2);
+const linkCost = (l: Link, dy: number): number => l.kind === 'lift' ? 25 : 8 + dy * 2;
 
 export class RouteMap {
   readonly count: number;
@@ -81,7 +81,7 @@ export class RouteMap {
   private readonly via = new Map<number, Link[]>();
   private readonly bins: number[][] = [];
   // ---- a search's own marks, kept between searches
-  private readonly g: Float32Array;
+  private readonly g: Float64Array;
   private readonly from: Int32Array;
   private readonly seen: Uint32Array;
   private round = 0;
@@ -120,10 +120,10 @@ export class RouteMap {
       this.cost[fill[q]!++] = c;
     }
     this.links = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, w + e, text))) as Link[];
-    for (const l of this.links) for (const k of [l.a, l.b]) this.via.set(k, [...(this.via.get(k) ?? []), l]);
+    for (const l of this.links) for (const k of l.kind === 'lift' || l.kind === 'ladder' ? [l.a, l.b] : [l.a]) this.via.set(k, [...(this.via.get(k) ?? []), l]);
     for (let i = 0; i < BINS * BINS; i++) this.bins.push([]);
     for (let i = 0; i < n; i++) this.bins[this.bin(this.x[i]!, this.z[i]!)]!.push(i);
-    this.g = new Float32Array(n);
+    this.g = new Float64Array(n);
     this.from = new Int32Array(n);
     this.seen = new Uint32Array(n);
   }
@@ -155,7 +155,7 @@ export class RouteMap {
     if (y !== undefined) return out.slice(0, 5);
     const levels: { n: number; d: number }[] = [];
     for (const o of out) if (!levels.some((l) => Math.abs(this.y[l.n]! - this.y[o.n]!) < 3.5)) levels.push(o);
-    return levels;
+    return [...new Set([...out.slice(0, 5), ...levels])];
   }
 
   /**
@@ -229,7 +229,10 @@ export class RouteMap {
       for (let i = this.first[n]!; i < this.first[n + 1]!; i++) reach(this.next[i]!, g + this.cost[i]!, n);
       for (const l of this.via.get(n) ?? []) {
         const up = l.a === n;
-        if (open(l, up)) reach(up ? l.b : l.a, g + linkCost(l, Math.abs(this.y[l.a]! - this.y[l.b]!)), n);
+        if (open(l, up)) {
+          const cost = linkCost(l, Math.abs(this.y[l.a]! - this.y[l.b]!));
+          reach(up ? l.b : l.a, g + (l.kind === 'wire' ? this.far(l.a, l.b) : cost), n);
+        }
       }
     }
     if (last < 0) return null;
@@ -237,10 +240,14 @@ export class RouteMap {
     let walk = 0;
     for (let n = last; n >= 0; n = this.from[n]!) {
       const p = this.from[n]!;
-      const link = p >= 0 ? this.via.get(n)?.find((l) => (l.a === n && l.b === p) || (l.b === n && l.a === p)) : undefined;
-      if (p >= 0 && !link) walk += this.far(n, p);
-      pts.push({ x: this.x[n]!, y: this.y[n]!, z: this.z[n]!, ...(link ? { by: link.kind } : {}) });
+      const link = p >= 0 ? this.via.get(p)?.find((l) => (l.a === n && l.b === p) || (l.b === n && l.a === p)) : undefined;
+      if (p >= 0 && (!link || link.kind === 'step' || link.kind === 'hop')) walk += this.far(n, p);
+      pts.push({ x: this.x[n]!, y: this.y[n]!, z: this.z[n]!, ...(link && link.kind !== 'step' ? { by: link.kind } : {}) });
     }
-    return { pts: pts.reverse(), walk };
+    pts.reverse();
+    const first = pts[0]!, final = pts[pts.length - 1]!;
+    walk += Math.hypot(first.x - from.x, first.z - from.z);
+    walk += Math.hypot(final.x - to.x, final.z - to.z);
+    return { pts, walk };
   }
 }

@@ -453,7 +453,7 @@ def moustache(f, info, many=150, wide=33., drop=11., thick=6.2, up=10.5, full=4.
     """a combed moustache: the skin under it swells, and short locks lie on it from the middle out and down. Both go with the
     lip when it moves. `up`: how far its middle line lies above the line of the lips, mm; `drop`: how far its ends come down"""
     r = np.random.default_rng(seed)
-    mx, my, mz = info['mouth']
+    mx, my, mz = info['seam']
     mid = lambda x: my + up - drop * (np.abs(x) / wide) ** 1.8
     half = lambda x: thick * np.clip(1 - (np.abs(x) / (wide + 3)) ** 2.4, 0, 1) ** .6
 

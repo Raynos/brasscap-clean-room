@@ -2,9 +2,11 @@
 // size, its colliders, its lamps) is in the .json beside this and always known, so a test needs no
 // download to place one; its shape is in public/packs/<pack>.pack, fetched before the world is built.
 import * as THREE from 'three';
+import halt from './packs/halt.json';
 import lamps from './packs/lamps.json';
 import lift from './packs/lift.json';
 import plants from './packs/plants.json';
+import scree from './packs/scree.json';
 import street from './packs/street.json';
 import wagons from './packs/wagons.json';
 
@@ -34,7 +36,7 @@ interface Pack {
   pieces: Record<string, PieceDef>;
 }
 
-const PACKS = [street, wagons, lamps, plants, lift] as unknown as Pack[];
+const PACKS = [street, wagons, lamps, plants, lift, halt, scree] as unknown as Pack[];
 
 /** Every piece by name, and the pack it is in. */
 export const PIECES = new Map<string, PieceDef & { pack: string }>();
@@ -47,6 +49,8 @@ export const PACK_NAMES = PACKS.map((p) => p.pack);
 
 /** The shapes, by pack; empty until they are read (and in a test that does not ask for them). */
 const shapes = new Map<string, ArrayBuffer>();
+/** Use the same successful downloads when building off the main thread. */
+export const packShapes = (): ReadonlyMap<string, ArrayBuffer> => shapes;
 export const packsLoaded = (): boolean => shapes.size > 0;
 
 /** Hand over a pack's shapes, unpacked. */

@@ -18,6 +18,10 @@ import { PanelFocus } from './panel-focus';
 import { GunGuide } from './gun-guide';
 import { bus } from '../core/events';
 import { railMask } from '../game/extras/rail-sites';
+import { accessible, directions, loadRoutes } from './map/directions';
+import { doorway, LAYERS, lookouts, northScale, placeLevel, type Layer } from './map/survey';
+import type { RouteMap } from './map/route';
+import { TrailMarker, type Aim } from './map/marker';
 import { PAYROLL, type Payroll } from '../game/extras/payroll';
 import { PORTRAITS } from '../world/props/portraits';
 import { buyCarStage, CAR_STAGES, railwayCarStage } from '../game/extras/car';
@@ -68,6 +72,7 @@ export interface PanelDeps {
   state: PlayerState;
   quests: IQuestLog;
   terrain: { heightAt(x: number, z: number): number };
+  locomotive?: () => MapView['locomotive'];
   player: { pos: { x: number; y: number; z: number }; yaw: number };
   /** Called when any panel opens/closes so the game can pause. */
   onOpenChange(open: boolean): void;
@@ -517,6 +522,14 @@ export class Panels {
   private mapH = 0;
   private mapDirty = true;
   private mapFit = true;
+  private routes?: RouteMap;
+  private routeRequest = false;
+  private surveyFailed = false;
+  private marker?: TrailMarker;
+  private liveMark?: Waypoint;
+  private markAge = 0;
+  private readonly guided: Waypoint[] = [];
+  walkingAim?: Aim;
   private legend = false;
   private selPoi: string | null = null;
   private view: MapView;
@@ -542,6 +555,7 @@ export class Panels {
     this.root = deps.root;
     this.ui = (deps.root.closest('#ui') as HTMLElement | null) ?? deps.root;
     this.map = new MapRenderer(deps.terrain);
+    bus.on('poi:discovered', ({ poiId }) => this.map.survey.found(poiId));
     this.root.classList.add('pn');
     const query = new URLSearchParams(location.search);
     const trim = query.get('trim');
@@ -594,6 +608,7 @@ export class Panels {
     this.mapEl = document.createElement('div');
     this.mapEl.className = 'mp-view';
     this.mapEl.innerHTML = `<canvas></canvas>
+      <div class="mp-levels" role="group" aria-label="Height">${LAYERS.map(l => `<button type="button" data-act="layer" data-arg="${l}" aria-pressed="${l === 'All'}">${l}</button>`).join('')}</div>
       <div class="mp-ctl"><button type="button" class="mb" data-act="zin" aria-label="Zoom in">${icon('plus')}</button><button type="button" class="mb" data-act="zout" aria-label="Zoom out">${icon('minus')}</button><button type="button" class="mb" data-act="recenter" aria-label="Centre on me">${icon('compass')}</button></div>
       <button type="button" class="mp-legbtn" data-act="legend">${icon('quests')}<span>Legend</span></button>
       <div class="mp-leg"></div>
@@ -662,6 +677,10 @@ export class Panels {
     this.mode = name;
     this.resetTransient();
     if (name === 'map') {
+      this.view.layer = 'All';
+      this.map.survey.unfold();
+      this.map.survey.load(() => { this.mapDirty = true; });
+      this.requestRoutes();
       this.mapFit = true;
       this.pinsN = -1;
       this.mapDirty = true;
@@ -765,10 +784,45 @@ export class Panels {
 
   /** Draw the HUD minimap (e.g. hud.miniCanvas, size = its pixel width). */
   private readonly guide = new GunGuide();
+
+  private requestRoutes(): void {
+    if (this.routes || this.routeRequest) return;
+    this.routeRequest = true;
+    void loadRoutes().then(r => {
+      this.routes = r;
+      this.marker = new TrailMarker(r,(x,z)=>this.deps.terrain.heightAt(x,z));
+      if (this.mode === 'map') this.dirty = true;
+    }).catch(() => {
+      // A bad connection leaves the compass usable. Retry on the next map visit.
+      this.surveyFailed = true;
+      this.routeRequest = false;
+    });
+  }
+
+  private guidePoints(): Waypoint[] {
+    const primary = this.wps[0];
+    if (!primary || !this.marker) {
+      this.walkingAim = undefined;
+      if (primary && !this.routeRequest && !this.surveyFailed) this.requestRoutes();
+      return this.wps;
+    }
+    // Moving foes and townsfolk can change position between log revisions.
+    if (!this.liveMark || this.liveMark.questId !== primary.questId || this.markAge++ >= 5) {
+      this.markAge = 0;
+      this.liveMark = this.deps.quests.waypoints().find(w => w.questId === primary.questId) ?? primary;
+    }
+    const moving = Math.abs(input.moveX) + Math.abs(input.moveY) > .05;
+    const aim = this.walkingAim = this.marker.aim(this.deps.player.pos,this.liveMark,this.deps.state.save,moving ? .1 : 0);
+    this.guided.length = this.wps.length;
+    this.guided[0] = {...primary, ...aim};
+    for (let i=1;i<this.wps.length;i++) this.guided[i] = this.wps[i]!;
+    return this.guided;
+  }
   drawMinimap(ctx: CanvasRenderingContext2D, size: number, yaw = this.deps.player.yaw): void {
     this.syncMarks();
-    if (this.root.parentElement) this.guide.update(this.root.parentElement, this.wps, this.deps.player.pos, yaw);
-    this.map.drawMini(ctx, size, this.deps.player, this.marks, this.wps, this.pins);
+    const points = this.guidePoints();
+    if (this.root.parentElement) this.guide.update(this.root.parentElement, points, this.deps.player.pos, yaw, this.walkingAim);
+    this.map.drawMini(ctx, size, this.deps.player, this.marks, points, this.pins, this.deps.locomotive?.());
   }
 
   /** Harness/debug: select something in the open panel (bag index, slot, quest id, stock id, poi id, settings|controls). */
@@ -1112,6 +1166,13 @@ export class Panels {
       }
 
       // ---- map
+      case 'layer':
+        this.view.layer = arg as Layer;
+        this.clearSelection();
+        this.legend = false;
+        this.render(false);
+        this.deps.play('ui_click');
+        return;
       case 'zin':
         this.zoomAt(this.mapW / 2, this.mapH / 2, 1.5);
         return;
@@ -1119,6 +1180,7 @@ export class Panels {
         this.zoomAt(this.mapW / 2, this.mapH / 2, 1 / 1.5);
         return;
       case 'recenter':
+        this.view.scale = Math.max(this.view.scale, 3);
         this.view.cx = this.deps.player.pos.x;
         this.view.cz = this.deps.player.pos.z;
         this.clampView();
@@ -1483,6 +1545,7 @@ export class Panels {
       (this.body.querySelector('.mp-host') as HTMLElement).replaceChildren(this.mapEl);
       (this.mapEl.querySelector('.mp-leg') as HTMLElement).innerHTML = this.legendHtml();
       this.mapEl.classList.toggle('leg', this.legend);
+      this.mapEl.querySelectorAll<HTMLElement>('[data-act="layer"]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.arg === this.view.layer)));
       this.mapDirty = true;
       this.resizeMap();
     }
@@ -1661,7 +1724,7 @@ export class Panels {
         const who = l.who ? `<b>${esc(l.who)}${l.forYou ? ' · to you' : ''}</b>` : '';
         const text = l.emote ? `<i>${esc(l.text)}</i>` : esc(l.text);
         const tint = l.color ? ` style="color:${esc(l.color)}"` : '';
-        const item = l.channel === 'loot' ? receipt(l.text) : undefined;
+        const item = l.channel === 'loot' ? receipt(l.text, l.color) : undefined;
         const picture = item ? tile(item) : l.channel === 'money' ? `<span class="it purse">${painting('coin-purse')}${icon('coin')}</span>` : '';
         return `<div class="row ct-row${l.forYou ? ' you' : ''}">${picture}<span class="rw-t">${who}<small${tint}>${text}</small></span></div>`;
       })
@@ -1981,6 +2044,7 @@ export class Panels {
     const rev = this.deps.quests.revision;
     if (rev !== this.wpRev) {
       this.wpRev = rev;
+      this.liveMark = undefined;
       const w = this.deps.quests.waypoints();
       this.wps.length = 0;
       this.wps.push(...w);
@@ -2015,20 +2079,29 @@ export class Panels {
     this.syncMarks();
     const m = this.selPoi ? this.marks.find((x) => x.id === this.selPoi) : undefined;
     const pin = this.selPoi && !m ? this.pins.find((x) => x.id === this.selPoi) : undefined;
-    let detail = pin ? this.pinHtml(pin) : '';
+    const lookout = m && lookouts[m.id];
+    const target = m ? lookout ?? doorway(m.id) ?? POIS.find(p => p.id === m.id) : pin ?? this.wps[0];
+    const from = this.deps.player.pos;
+    const route = this.view.route = this.routes && target ? this.routes.path(from, {
+      ...target, y: 'y' in target && target.y !== undefined ? target.y : this.deps.terrain.heightAt(target.x, target.z),
+    }, (l,up) => accessible(this.deps.state.save,l,up)) : null;
+    const way = route ? directions(route) : this.routes ? 'No surveyed path' : '';
+    let detail = pin ? this.pinHtml(pin) + (way ? `<p class="poi-d">${way}</p>` : '') : '';
     let foot = '';
     if (m) {
       const poi = POIS.find((p) => p.id === m.id)!;
       const reg = REGION[poi.region];
       const p = this.deps.player.pos;
-      const dist = Math.hypot(poi.x - p.x, poi.z - p.z);
-      const here = dist < 30;
+      const end = lookout ?? doorway(m.id) ?? poi;
+      const dist = Math.hypot(end.x - p.x, end.z - p.z);
+      const here = dist < 10 && Math.abs((end.y ?? this.deps.terrain.heightAt(end.x,end.z)) - p.y) < 6;
       const wpHere = this.wps.filter((w) => w.poi === m.id || Math.hypot(w.x - poi.x, w.z - poi.z) < 12);
       const kind = m.travel ? 'Hitching Post' : POI_KIND[m.kind];
       detail = `<div class="poi">
-        <div class="poi-h"><span class="pg ${m.named ? (m.travel ? 'tr' : m.kind) : 'unk'}">${m.named ? icon(poiGlyph(m)) : '?'}</span><div><h3>${m.named ? esc(m.name) : 'Unexplored'}</h3><p>${m.named ? `${kind} · ` : ''}${esc(reg?.[0] ?? '')}${reg ? ` <span class="dim">${reg[1]}</span>` : ''}</p></div></div>
-        <p class="poi-d">${here ? `${icon('compass')}You are here` : `${icon('compass')}${Math.round(dist)} m ${this.bearing(poi.x - p.x, poi.z - p.z)}`}</p>
-        ${!m.named ? `<p class="pn-none">Something is out here. Ride closer to find out.</p>` : ''}
+        <div class="poi-h"><span class="pg ${m.named ? (m.travel ? 'tr' : m.kind) : 'unk'}">${m.named ? icon(poiGlyph(m)) : '?'}</span><div><h3>${esc(m.name)}${lookout ? ' lookout' : ''}</h3><p>${m.named ? `${kind} · ` : ''}${esc(reg?.[0] ?? '')}${reg ? ` <span class="dim">${reg[1]}</span>` : ''}</p></div></div>
+        <p class="poi-d">${here ? `${icon('compass')}You are here` : `${icon('compass')}${Math.round(dist)} m ${this.bearing(end.x - p.x, end.z - p.z)}`}</p>
+        ${!here && way ? `<p class="poi-q">${way}</p>` : ''}
+        <p class="pn-none">${placeLevel(poi,this.deps.terrain)} · ${m.discovered ? 'Visited' : 'Unexplored'}</p>
         ${m.reopened ? `<p class="poi-q">${icon('flag')}${esc(m.reopened)}</p>` : ''}
         ${wpHere.map((w) => `<p class="poi-q">${icon('bang')}${esc(w.label)}</p>`).join('')}
         ${m.named && m.kind === 'activity' ? activitiesAt(poi.x, poi.z).map((a) => this.bestHtml(a.id)).join('') : ''}
@@ -2107,7 +2180,10 @@ export class Panels {
       ${item('qp offer', '!', 'Work offered')}
       ${item('qp handin', '?', 'Pay waiting')}
       ${item('tr', 'horseshoe', 'Hitching post')}
-      ${this.railOpen ? item('reopened', 'flag', 'Line reopened') : ''}
+      ${item('reopened', 'train', 'Locomotive')}
+      <li><span class="pg visited">${icon('peak')}</span>Visited</li>
+      <li><span class="pg mp-door"></span>Entrance</li>
+      ${item('reopened', 'flag', 'Line reopened')}
       ${item('activity', 'aim', 'Pastime')}
     </ul><h6 class="leg-h">The country</h6><ul class="leg">
       ${item('town', 'town', 'Town')}
@@ -2127,6 +2203,9 @@ export class Panels {
   private bindMap(): void {
     const cv = this.mapCanvas;
     cv.style.touchAction = 'none';
+    // Pointer-up opens the detail sheet at once. Suppress the compatibility
+    // click, which would hit the sheet that just appeared under the finger.
+    cv.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
     // the desktop sheet is scaled (--k): bring the pointer back to layout px
     const local = (e: PointerEvent | WheelEvent) => {
       const r = cv.getBoundingClientRect();
@@ -2146,7 +2225,7 @@ export class Panels {
         g.my = pts[0]!.y;
       }
       g.wx = this.view.cx + (g.mx - this.mapW / 2) / this.view.scale;
-      g.wz = this.view.cz + (g.my - this.mapH / 2) / this.view.scale;
+      g.wz = this.view.cz + (g.my - this.mapH / 2) / northScale(this.view.scale,this.mapW,this.mapH);
     };
     cv.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
@@ -2180,7 +2259,7 @@ export class Panels {
       this.view.scale = this.clampScale(s);
       // keep the grabbed world point under the fingers
       this.view.cx = g.wx - (mx - this.mapW / 2) / this.view.scale;
-      this.view.cz = g.wz - (my - this.mapH / 2) / this.view.scale;
+      this.view.cz = g.wz - (my - this.mapH / 2) / northScale(this.view.scale,this.mapW,this.mapH);
       this.clampView();
       this.mapDirty = true;
     });
@@ -2232,7 +2311,7 @@ export class Panels {
     v.cx = Math.max(-10, Math.min(ZONE_M + 10, v.cx));
     v.cz = Math.max(-10, Math.min(ZONE_M + 10, v.cz));
     const halfW = this.mapW / 2 / v.scale;
-    const halfH = this.mapH / 2 / v.scale;
+    const halfH = this.mapH / 2 / northScale(v.scale,this.mapW,this.mapH);
     if (halfW * 2 >= ZONE_M + 20) v.cx = ZONE_M / 2;
     if (halfH * 2 >= ZONE_M + 20) v.cz = ZONE_M / 2;
   }
@@ -2240,10 +2319,10 @@ export class Panels {
   private zoomAt(x: number, y: number, f: number): void {
     const v = this.view;
     const wx = v.cx + (x - this.mapW / 2) / v.scale;
-    const wz = v.cz + (y - this.mapH / 2) / v.scale;
+    const wz = v.cz + (y - this.mapH / 2) / northScale(v.scale,this.mapW,this.mapH);
     v.scale = this.clampScale(v.scale * f);
     v.cx = wx - (x - this.mapW / 2) / v.scale;
-    v.cz = wz - (y - this.mapH / 2) / v.scale;
+    v.cz = wz - (y - this.mapH / 2) / northScale(v.scale,this.mapW,this.mapH);
     this.clampView();
     this.mapDirty = true;
   }
@@ -2258,6 +2337,7 @@ export class Panels {
     const zoom = Math.max(1, this.mapEl.getBoundingClientRect().width / w);
     const dpr = Math.min(2.5, (window.devicePixelRatio || 1) * zoom);
     if (w !== this.mapW || h !== this.mapH || dpr !== this.view.dpr) {
+      if (!this.mapW || this.view.scale <= this.minScale() + .001) this.mapFit = true;
       this.mapW = w;
       this.mapH = h;
       this.view.dpr = dpr;
@@ -2267,9 +2347,8 @@ export class Panels {
     }
     if (this.mapFit) {
       this.mapFit = false;
-      this.view.cx = this.deps.player.pos.x;
-      this.view.cz = this.deps.player.pos.z;
-      this.view.scale = this.clampScale(Math.min(w, h) / 230);
+      this.view.cx = this.view.cz = ZONE_M / 2;
+      this.view.scale = this.minScale();
     }
     this.view.scale = this.clampScale(this.view.scale);
     this.clampView();
@@ -2279,9 +2358,15 @@ export class Panels {
 
   private drawMap(): void {
     this.syncMarks();
-    if (!this.mapDirty || this.mapW < 2) return;
+    if ((!this.mapDirty && !this.map.survey.spreading) || this.mapW < 2) return;
     this.mapDirty = false;
     this.view.selected = this.selPoi;
+    this.view.locomotive = this.deps.locomotive?.();
+    const layer = this.view.layer;
+    const all = !layer || layer === 'All';
+    this.view.pois = all ? this.marks : this.marks.filter((_,i) => placeLevel(POIS[i]!,this.deps.terrain) === layer);
+    this.view.pins = all ? this.pins : this.pins.filter(p => placeLevel(p,this.deps.terrain) === layer);
+    this.view.waypoints = all ? this.wps : this.wps.filter(p => placeLevel(p,this.deps.terrain) === layer);
     this.map.drawFull(this.mapCtx, this.mapW, this.mapH, this.view);
   }
 
@@ -2526,7 +2611,7 @@ export class Panels {
         ['holster', 'Draw / holster'],
         ['swap', 'Swap guns'],
         ['reload', 'Reload'],
-        ['mount', 'Whistle for your horse'],
+        ['mount', 'Call, mount or dismount'],
         ['interact', 'Talk, open, pick up'],
       ];
       return `<h4 class="pz-h">Controls</h4>${seg}<div class="ctl-g"><p><b>Left thumb</b> moves on the left. Push to the rim to run.</p><p><b>Right thumb</b> drags to look around.</p></div><ul class="ctl">${T.map(
