@@ -390,7 +390,7 @@ export class Combat implements System {
     }
     this.updateStuck(dt);
 
-    const busy = pl.mode === 'roll' || pl.mode === 'dead';
+    const busy = pl.mode === 'roll' || pl.mode === 'dead' || pl.rising > 0;
     // in the saddle blades swing and skills work; at a train's throttle they do not
     const riding = pl.mode === 'ride' && !g.horse?.mounted;
     // a roll does not wait for a gun to be seated; and once it is out the blade laid by is out of the way

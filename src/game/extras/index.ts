@@ -4,6 +4,7 @@
 import { ACTIVITIES, getActivity } from '../data/activities';
 import { loadPortraits } from '../../world/props/portraits';
 import { loadCuts } from '../../world/props/jobs';
+import { FARO_BILL } from '../../world/props/bills';
 import { COLLECT_SETS, getCollectible } from '../data/collectibles';
 import { CONTAINERS, containerFlag, getContainer } from '../data/containers';
 import { HAPPENINGS, HAPPENING_SITES, getHappening } from '../data/happenings';
@@ -90,9 +91,10 @@ export class Extras implements System {
     if (!this.inkRequested && this.g.frames > 20) {
       this.inkRequested = true;
       const prints = this.g.world.dresser.packs.prints;
-      void loadPortraits().then(ready => { if (ready) prints.reprint?.('wanted-'); });
+      void loadPortraits().then(ready => { if (ready) prints.reprint?.('wanted-'); this.jimHangs = null; });
       if (prints.has('job-')) void loadCuts().then(ready => { if (ready) prints.reprint?.('job-'); });
     }
+    this.jimsPoster();
     this.railway.update(dt);
     this.bugle.update(dt);
     this.lookouts.update(dt);
@@ -105,6 +107,16 @@ export class Extras implements System {
     this.activities.update(dt);
     this.hud.update(dt);
   }
+
+  /** The sheriff's board wants Dandy Jim for a murder. Until it is done, a bill for his table hangs there. */
+  private jimsPoster(): void {
+    if (this.g.frames <= 20 || this.g.frames % 30) return;
+    const wanted = this.g.rpg.quests.view('bounty_dandy_jim')?.state !== 'locked';
+    if (wanted === this.jimHangs) return;
+    this.jimHangs = wanted;
+    this.g.world.dresser.packs.prints.reprint?.('wanted-jim', wanted ? undefined : FARO_BILL.paint);
+  }
+  private jimHangs: boolean | null = null;
 
   /** What is happening is on the map with the quests, with an arrow when it is off the edge. */
   private point(): void {

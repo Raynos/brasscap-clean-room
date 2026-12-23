@@ -59,7 +59,12 @@ import { TrainFight } from './trainfight';
 import { Rpg } from './rpg/rpg';
 import { PlayerState, defaultStorage, deleteSave, newGame, nukeLegacySaves, readMark, readSave, type SaveMark } from './rules';
 import { brasscapStamp } from '../physics/stamp';
+import { SetBack } from './setback';
+import { harm } from './setback-logic';
 import { Unstuck } from './unstuck';
+import { Wardrobe } from './wardrobe';
+import { bringGangs, rankFoes } from '../chars/folk/foe';
+import { bringLeaders } from '../chars/folk/leaders';
 import { drifterOf, type Drifter } from '../story/drifters';
 import { Story } from '../story/story';
 
@@ -111,8 +116,10 @@ export class Game {
   worldStamp = '';
   /** The loaded save's spot, when written in this very world (still to be checked for open ground), and the spot it held at all. */
   loaded: { spot: [number, number, number] | null; was: [number, number, number] | null; stale: boolean; mark?: SaveMark } = { spot: null, was: null, stale: false };
+  private readonly wardrobe = new Wardrobe();
   /** Never stuck in the world: the safe spot, the stuck watch, the Unstuck button. */
   unstuck!: Unstuck;
+  setBack!: SetBack;
   /** Game clock (seconds), stops while paused. */
   time = 0;
   private readonly stops = new Set<string>();
@@ -236,6 +243,9 @@ export class Game {
       show();
     });
     load.done('terrain');
+    // (the gangs' new bodies come while the town is built; until they are in, the old ones stand in)
+    if (!q.has('oldbody')) bringGangs();
+    bringLeaders(g.gfx);
     performance.mark('boot:terrain');
     g.gfx.scene.add(g.terrain.group);
     // Tool cameras expect the whole horizon on frame one. Players can start without it.
@@ -445,6 +455,8 @@ export class Game {
     g.story = new Story(g);
     g.systems.push(g.story);
     // last: judged after everything that moves or carries the drifter has had its turn
+    g.setBack = new SetBack(g);
+    g.systems.push(g.setBack);
     g.systems.push(g.unstuck);
     // the saved spot, now every solid is built (the lifts' landing blocks, the mission door): never before
     g.rpg.placeSaved();
@@ -470,9 +482,10 @@ export class Game {
     bus.on('player:land', ({ impact }) => {
       g.cam.land(impact);
       if (impact > 3) g.vfx.dust(feet.copy(g.player.pos), Math.min(3, impact * 0.22));
-      // a long fall hurts: nothing under ~6 m, dead from the height of a mesa wall
-      if (impact > 18 && g.player.iframes <= 0 && g.player.mode !== 'dead') {
-        const hurt = Math.round(g.state.maxHp * Math.min(1.5, (impact - 18) / 20));
+      const hurt = g.player.iframes <= 0 && g.player.mode !== 'dead' ? harm(impact, g.state.maxHp) : 0;
+      // (from a rim it is no death: setback.ts has him back at the edge)
+      if (g.setBack.takes(hurt)) return;
+      if (hurt > 0) {
         g.state.damage(hurt, 'fall');
         g.cam.shake(Math.min(1, 0.3 + hurt / g.state.maxHp));
         g.sound.cue('hit_heavy', g.player.pos);
@@ -574,6 +587,7 @@ export class Game {
     requestAnimationFrame(this.frame);
     const t0 = performance.now();
     const dt = this.advance(now);
+    rankFoes(this.mobs.list, this.gfx.camera, this.realDt);
     this.gfx.render(dt, this.time + this.drift);
     input.endFrame();
     this.ms = this.ms * 0.95 + (performance.now() - t0) * 0.05;
@@ -645,6 +659,7 @@ export class Game {
     const partner = this.rpg.talkPartner;
     (this.gfx as { portrait?: THREE.Vector3 | null }).portrait = partner ? this.face.copy(partner.pos).setY(partner.pos.y + 1.6) : null;
     this.terrain.cull(this.gfx.camera.position);
+    this.wardrobe.follow(this.player.human, this.state.save.equipped);
     this.player.human.update?.(dt, this.gfx.camera);
     giveRoles(this.player.human.material, this.horse.body.material, this.player.mode === 'ride', this.mobs.list, this.mobs.focus);
     return dt;

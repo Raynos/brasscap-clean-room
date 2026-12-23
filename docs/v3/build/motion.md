@@ -1,10 +1,8 @@
 # Motion
 
-One animator serves the courier, V2 bodies and human foes. Old, heavy,
-brisk and tired walkers differ in timing, posture and swing.
+One animator serves the courier, V2 bodies, four town walks and human foes.
 
 - On flat ground, peak planted boot drift fell from 20.01 cm to 0.020 cm.
-  I tracked heels and toes in three directions through stops and turns.
 - Hips travel 4.03 cm walking and 8.01 cm running. Trunk pitch averages
   5.9 degrees jogging and 13 degrees running. Both feet left the ground
   on 71 of 120 frames at 6.4 m/s. The mean running elbow angle was 96 degrees.
@@ -49,9 +47,7 @@ Use anim.grip('R', grip) on a 32 mm shaft with +Y along the handle. Pass
 null to release. At 92%, 100% and 108% scale through ±22°, wrist axis error
 stayed below 0.001°. Reins stayed within 0.05 mm of centre at four gaits.
 Use anim.play(name, {onEvent}) and anim.acting.marks. Call stop on a cut.
-Scenes places the cast. tools/look/acting.mjs uses stand-in furniture and
-props. The Count waits for a tap and lays eleven tags in order. A hat
-lifts from its band where a hat bone exists. Others bow.
+The Count waits for a tap and lays eleven tags. Hatless bodies bow.
 
 ## Fights
 
@@ -69,11 +65,15 @@ at a charge. The mare runs on until the game retires the fallen rider.
 Every third roll slips the courier's hat behind her. She lifts it by the
 brim after 1.5 seconds of calm. People will add the visible cord.
 
+At the Lazy K, siege(phase, cover, true) peeks 22–29 cm above rest.
+Mare schedules shots. The foreman looks and shoots back from the saddle.
+takeDeed(horse.root, side) lifts an outer flap over the baked pocket.
+All three drifters draw at 1.1 s and finish by 1.85 s on either side.
+
 ## Cost and proof
 
 [Eight-frame strips](choices/motion/) use a simulated phone at 402 × 874,
 3×, tier=phone. The roof replay uses a test ledge and the real player.
-Earlier medians in ms were 0.0085 for Crowe, 0.0102 for the gunhand, 0.0133
-for the moving reload and 0.0047 for a fleeing walker. Distant gang walkers
-at 64 m updated 15 times per second at 60 Hz. Gait, jobs and speech used
-0.006–0.032 ms on this Mac in the earlier runs. MOTION=1 prints measurements.
+The siege strips use stand-in cover at the ranch heights. Earlier motion
+runs measured 0.0047–0.032 ms. At 64 m gang walkers updated 15 times per
+second at 60 Hz. MOTION=1 prints measurements.

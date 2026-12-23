@@ -1,4 +1,4 @@
-// Main Street, in the space between the well and the hitching rails.
+// Main Street, from the sunny gap by the bank to the hitching rails.
 // A bystander only. No mob, combat target, hurt volume or physics body.
 import * as T from 'three';
 import { bus, type V3 } from '../core/events';
@@ -7,17 +7,16 @@ import type { Game, System } from './game';
 
 type Stop = readonly [x: number, z: number, action?: 'sit' | 'sniff'];
 const walk: Stop[] = [
-  [232.6, 82.25],
-  [228.1, 82.45, 'sniff'],
+  [232.6, 57.35],
+  [230.05, 57.4, 'sniff'],
+  [223.55, 59.1],
   [223.55, 82.2],
   [220.95, 82.25, 'sit'],
   [223.55, 82.2],
-  [224.1, 89.35, 'sniff'],
-  [225.3, 94.3],
-  [231.6, 94.5],
-  [232.6, 87.35, 'sniff'],
+  [228.1, 82.45, 'sniff'],
   [232.7, 81.85],
   [235.15, 81.85, 'sit'],
+  [232.7, 81.85],
 ];
 const dens: Stop[][] = [
   [
@@ -30,6 +29,12 @@ const dens: Stop[][] = [
     [235.15, 81.85],
     [235.21, 79.32],
   ],
+];
+// Near the bank, take cover before the rails. On either side the
+// first leg stays in the street until it reaches a gap in the posts.
+const nearDens: Stop[][] = [
+  [[223.55, 59.1], [220.95, 59.1], [220.95, 60.2]],
+  [[232.6, 59.1], [235.15, 59.1], [235.15, 60.4]],
 ];
 const ease = (v: number, target: number, dt: number) => T.MathUtils.damp(v, target, 9, dt);
 export class TownDog implements System {
@@ -82,10 +87,11 @@ export class TownDog implements System {
     this.affection = this.pause = 0;
     if (!this.den) {
       const west = this.pos.x < 228;
-      this.den = dens[west ? 0 : 1];
+      const near = this.pos.z < 72;
+      this.den = (near ? nearDens : dens)[west ? 0 : 1];
       // Already on the porch side of a rail? Stay on that side.
       this.leg = this.pos.x < 222 || this.pos.x > 234 ? 1 : 0;
-      this.next = west ? 5 : 0;
+      this.next = near ? (west ? 3 : 1) : (west ? 6 : 0);
     }
     this.returning = false;
   }
@@ -134,7 +140,7 @@ export class TownDog implements System {
         } else if (this.leg < 2) this.leg++;
       } else {
         this.stopped = stop;
-        this.pause = stop === 'sit' ? 6 : stop === 'sniff' ? 2.8 : 0;
+        this.pause = stop === 'sit' ? 6 : stop === 'sniff' ? 3.25 : 0;
         this.next = (this.next + 1) % walk.length;
       }
     }

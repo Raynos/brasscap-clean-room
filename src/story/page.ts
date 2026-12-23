@@ -121,6 +121,12 @@ export class StoryPage {
     return this.line !== null;
   }
 
+  /** A card hidden by the fade, the scene or the current instruction
+   * has had none of its reading time yet. */
+  get coversBanner(): boolean {
+    return this.blackNow > 0 || this.blackTo > 0 || this.isHeld || this.hintLeft > 0 || this.speaking;
+  }
+
   /** What the words up now tell the player to press: the phone's one jump and dodge button is that while they stand. */
   get names(): 'jump' | 'dodge' | null {
     return this.hintLeft > 0 ? this.hintNames : null;

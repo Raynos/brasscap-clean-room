@@ -82,10 +82,10 @@ export function boardwalk(m: MeshBuilder, s: WalkSpec): void {
     const z = D + (rng.next() - 0.45) * 0.07;
     const wall = shade(c, 0.7);
     const mid = shade(mixCol(c, DUST, 0.16), 1.1);
-    const end = shade(mixCol(c, DUST, 0.08), 0.94);
+    const end = mixCol(c, 0xce9052, 0.32);
     quad(m, [a, y, 0], [a, y, zm], [b, y, zm], [b, y, 0], wall, mid, mid, wall);
     quad(m, [a, y, zm], [a, y, z], [b, y, z], [b, y, zm], mid, end, end, mid);
-    const eg = endGrain(c);
+    const eg = endGrain(end);
     quad(m, [a, y - th, z], [b, y - th, z], [b, y, z], [a, y, z], shade(eg, 0.62), shade(eg, 0.62), eg, eg);
     if (i === 0) quad(m, [a, y - th, 0], [a, y - th, z], [a, y, z], [a, y, 0], shade(c, 0.6), shade(c, 0.6), shade(c, 0.9), shade(c, 0.9));
     if (i === n - 1) quad(m, [b, y - th, z], [b, y - th, 0], [b, y, 0], [b, y, z], shade(c, 0.6), shade(c, 0.6), shade(c, 0.9), shade(c, 0.9));
@@ -101,7 +101,7 @@ export function boardwalk(m: MeshBuilder, s: WalkSpec): void {
   m.grainPush(1, 1, 0, 0);
   for (let i = 0; i < cuts.length - 1; i++) {
     const c = shade(rim, 0.9 + rng.next() * 0.25);
-    pane(m, cuts[i]! + 0.004, cuts[i + 1]! - 0.004, yb, yt, zr, shade(mixCol(c, DUST, 0.35), 0.86), shade(c, 0.8));
+    pane(m, cuts[i]! + 0.004, cuts[i + 1]! - 0.004, yb, yt, zr, shade(mixCol(c, DUST, 0.35), 0.82), mixCol(shade(c, 0.46), 0x311c2b, 0.42));
   }
   m.grainPop();
   // each end of the walk is boarded to the ground, dusty at the foot
@@ -137,7 +137,7 @@ export function boardwalk(m: MeshBuilder, s: WalkSpec): void {
     const y = treads(fl, D, 1)[0]!.y;
     const g = Math.min(0, s.lie(sx, D + 0.3)) - 0.12;
     for (let k = 0; k < 2; k++) {
-      const c = shade(mixCol(WOOD.grey, DUST, 0.18 + 0.1 * k), 0.86 + rng.next() * 0.26);
+      const c = shade(mixCol(WOOD.grey, k ? 0xd59755 : DUST, k ? 0.52 : 0.18), 0.86 + rng.next() * 0.26);
       const j = (rng.next() - 0.5) * 0.05;
       m.grainPush(1, 1, 0, 0);
       slab(m, sx + j, y - 0.028, D + 0.075 + k * 0.205, sw + j, 0.056, 0.19, c, k ? 'xXYZ' : 'xXY');
@@ -157,14 +157,14 @@ function flight(m: MeshBuilder, sx: number, sw: number, fl: number, D: number, l
     const dep = (to - from) / 2;
     m.grainPush(1, 1, 0, 0);
     for (let k = 0; k < 2; k++) {
-      const c = shade(mixCol(WOOD.grey, DUST, 0.16 + 0.08 * (i + k)), 0.92 + rng.next() * 0.24);
+      const c = shade(mixCol(WOOD.grey, k ? 0xd59755 : DUST, (k ? 0.52 : 0.16) + 0.08 * i), 0.92 + rng.next() * 0.24);
       const j = (rng.next() - 0.5) * 0.04;
       // (the front board stands out over its riser by three fingers)
       const out = k ? 0.035 : 0;
       slab(m, sx + j, y - 0.024, from + dep * (k + 0.5) + out / 2, sw + 0.06 + j, 0.048, dep - 0.012 + out, c, k ? 'xXYZ' : 'xXY');
     }
     const foot = i ? g : steps[1]!.y - 0.05;
-    pane(m, sx - half + 0.03, sx + half - 0.03, foot, y - 0.046, to - 0.02, shade(mixCol(rim, DUST, 0.5 + 0.2 * i), 0.62), shade(rim, 0.5));
+    pane(m, sx - half + 0.03, sx + half - 0.03, foot, y - 0.046, to - 0.02, shade(mixCol(rim, DUST, 0.35 + 0.2 * i), 0.5), 0x301d29);
     m.grainPop();
     // the stringer on each side, from this tread to the ground
     for (const t of [-1, 1]) slab(m, sx + t * (half - 0.03), (g + y - 0.05) / 2, (from + to) / 2 - 0.01, 0.055, y - 0.05 - g, to - from - 0.03, shade(rim, t < 0 ? 0.8 : 0.92), t < 0 ? 'x' : 'X');

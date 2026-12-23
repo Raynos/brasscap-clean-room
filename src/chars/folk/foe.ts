@@ -1,0 +1,359 @@
+// The gangs of V3: one file for each gang (tools/people/gang.py), whose parts lie once on the card. A foe is a skeleton, a list of
+// the triangles they wear, and their dyes: one draw for the body and one for its shadow, whatever they have on.
+import * as THREE from 'three';
+import { LAYER_SHADOW_MOVE } from '../../render/shadows';
+import type { HumanLook, Humanoid } from '../humanoid';
+import { Rig } from '../rig';
+import { B, BONES } from '../skeleton';
+import { floats, unpack, view, type PieceInfo, type Run } from './file';
+import type { WeaponModel } from '../weapons';
+import { FOE_STEP, PATIENCE, share, type Rank, type Seat } from './foeRank';
+import { foeMaterial } from './mats';
+
+type Pooled = 'mid' | 'far';
+/** whole, half, plain and plainest: the first two are cuts of one set of points, the last two of another */
+export const LEVELS = ['least', 'far', 'half', 'mid'] as const;
+export type Level = (typeof LEVELS)[number];
+/** the head's joint above the ground at rest */
+const HEAD_Y = 1.61;
+
+export interface FoeSpec {
+  body: string;
+  /** names of parts, the skin first */
+  wears: string[];
+  /** hex colours by the names of mats.ts DYES */
+  dyes: Record<string, string>;
+  parts?: Partial<Humanoid['parts']>;
+  /** where the hat's bone sits, if they wear one that can come off */
+  hat?: [number, number, number];
+  /** the same body in fewer triangles, looking into the same points (squeeze.mjs) */
+  half?: Run;
+  least?: Run;
+}
+export interface GangInfo { name: string; gang: true; pieces: Record<string, PieceInfo>; foes: Record<string, FoeSpec> }
+
+/** which gang's file holds whom (foe.test.ts holds this to the files). Whoever is not here keeps the V2 body. */
+export const GANG_OF: Record<string, string> = Object.fromEntries(
+  ['tin_cutthroat', 'tin_gunhand', 'tin_rifleman', 'tin_dynamiter', 'tin_bruiser', 'tin_rider', 'tin_shotgunner', 'tin_lookout', 'tin_sergeant'].map((id) => [id, 'tin-hand']),
+);
+
+const FEW = { position: 3, normal: 4, uv: 2, color: 4, stuff: 4, skinIndex: 4, skinWeight: 4 } as const;
+
+/** where the whole body and the thinner one lie in a foe's list */
+type Cuts = [[number, number], [number, number]];
+
+/** every part of a gang at one level: its points in one set of buffers, and where each part's triangles look in them */
+class Pool {
+  readonly at: Record<string, THREE.BufferAttribute> = {};
+  private readonly index = new Map<string, Uint16Array>();
+
+  constructor(info: GangInfo, data: ArrayBuffer, level: Pooled) {
+    const mine = Object.entries(info.pieces).filter(([k]) => k.startsWith(`${level}.`));
+    const many = mine.reduce((n, [, p]) => n + p.points, 0);
+    if (many > 65535) throw new Error(`${info.name} has ${many} points at ${level}: more than a short index reaches`);
+    for (const [name, size] of Object.entries(FEW)) {
+      const r = mine[0]![1].attributes[name]!;
+      const all = name === 'position' ? new Float32Array(many * 3) : new (view(data, r).constructor as Uint8ArrayConstructor)(many * size);
+      let from = 0;
+      for (const [, p] of mine) {
+        const run = p.attributes[name]!;
+        if (name === 'position') {
+          const v = floats(data, run);
+          for (let i = 0; i < run.n; i++) for (let c = 0; c < 3; c++) all[(from + i) * 3 + c] = v[i * run.size + c]!;
+        } else all.set(view(data, run), from * size);
+        from += p.points;
+      }
+      this.at[name] = new THREE.BufferAttribute(all, size, !!r.norm && name !== 'position');
+    }
+    let from = 0;
+    for (const [k, p] of mine) {
+      this.index.set(k, Uint16Array.from(view(data, p.index), (i) => i + from));
+      from += p.points;
+    }
+  }
+
+  /** one list for a foe: all their triangles, then the same body in fewer; a draw takes the one stretch or the other */
+  geometry(level: Pooled, foe: FoeSpec, fewer: ArrayLike<number>): THREE.BufferGeometry {
+    // (a pair of spectacles is not there far off)
+    const runs = foe.wears.flatMap((w) => this.index.get(`${level}.${foe.body}.${w}`) ?? []);
+    const whole = runs.reduce((n, r) => n + r.length, 0);
+    const all = new Uint16Array(whole + fewer.length);
+    all.set(fewer, whole);
+    let n = 0;
+    for (const r of runs) {
+      all.set(r, n);
+      n += r.length;
+    }
+    const g = new THREE.BufferGeometry();
+    for (const [k, a] of Object.entries(this.at)) g.setAttribute(k, a);
+    g.setIndex(new THREE.BufferAttribute(all, 1));
+    g.setDrawRange(0, whole);
+    g.userData.cuts = [[0, whole], fewer.length ? [whole, fewer.length] : [0, whole]] satisfies Cuts;
+    g.userData.kept = true; // (whoever clears a dead foe away leaves what the others wear: render/dispose.ts)
+    return g;
+  }
+}
+
+export class Gang {
+  private readonly pools: Record<Pooled, Pool>;
+  private readonly cut = new Map<string, Record<Pooled, THREE.BufferGeometry>>();
+
+  constructor(readonly info: GangInfo, private readonly data: ArrayBuffer) {
+    this.pools = { mid: new Pool(info, data, 'mid'), far: new Pool(info, data, 'far') };
+  }
+
+  /** what this foe wears, made the first time one is met */
+  geometry(id: string): Record<Pooled, THREE.BufferGeometry> {
+    let g = this.cut.get(id);
+    if (!g) {
+      const foe = this.info.foes[id]!;
+      const list = (r?: Run) => (r ? (view(this.data, r) as Uint16Array) : []);
+      this.cut.set(id, (g = { mid: this.pools.mid.geometry('mid', foe, list(foe.half)), far: this.pools.far.geometry('far', foe, list(foe.least)) }));
+    }
+    return g;
+  }
+
+  /** triangles of a foe at each level, the plainest first */
+  tris(id: string): [number, number, number, number] {
+    const { mid, far } = this.geometry(id);
+    const n = (g: THREE.BufferGeometry, k: 0 | 1) => (g.userData.cuts as Cuts)[k][1] / 3;
+    return [n(far, 1), n(far, 0), n(mid, 1), n(mid, 0)];
+  }
+
+  /** bytes on the card, with every foe that has been met */
+  memory(): number {
+    const own = Object.values(this.pools).flatMap((p) => Object.values(p.at));
+    const lists = [...this.cut.values()].flatMap((g) => [g.mid.index!, g.far.index!]);
+    return [...own, ...lists].reduce((n, a) => n + (a.array as Uint8Array).byteLength, 0);
+  }
+}
+
+const _eye = new THREE.Vector3();
+
+export class Foe implements Humanoid {
+  readonly root = new THREE.Group();
+  readonly rig: Rig;
+  readonly mesh: THREE.SkinnedMesh;
+  readonly far: THREE.SkinnedMesh;
+  readonly material: THREE.ShaderMaterial;
+  readonly sockets: Humanoid['sockets'];
+  readonly parts: Humanoid['parts'];
+  level: Level = 'far';
+  /** hold one level whatever the distance (the review page) */
+  pin: Level | null = null;
+
+  constructor(readonly gang: Gang, readonly id: string, readonly look: HumanLook, seed = 1) {
+    const spec = gang.info.foes[id]!;
+    const { hat } = spec;
+    this.rig = new Rig(hat ? BONES.map((b, i) => (i === B.hat ? { ...b, pos: [hat[0], hat[1] - HEAD_Y, hat[2]] as [number, number, number] } : b)) : BONES);
+    this.parts = { tails: false, skirt: false, scarf: false, cape: false, guns: 0, ...spec.parts };
+    // no two of them have quite the same shirt, trousers or skin
+    const dyes = { ...spec.dyes };
+    const r = (k: number) => (Math.sin(seed * 12.9898 + k * 78.233) * 43758.5453) % 1;
+    for (const [k, [name, much]] of ([['shirt', 0.16], ['trousers', 0.14], ['skin', 0.12], ['coat', 0.08]] as const).entries()) {
+      const c = new THREE.Color().setStyle(`#${dyes[name] ?? '808080'}`, THREE.SRGBColorSpace);
+      dyes[name] = c.multiplyScalar(1 + r(k) * much).getHexString(THREE.SRGBColorSpace);
+    }
+    const g = gang.geometry(id);
+    const mat = foeMaterial(dyes) as unknown as THREE.ShaderMaterial;
+    // (the plain body is drawn in by a centimetre in the shadow map only; its own handles are the other's, so a blow shows on both)
+    const plain = foeMaterial(dyes, true) as unknown as THREE.ShaderMaterial;
+    plain.uniforms = mat.uniforms;
+    this.material = mat;
+    this.plain = plain;
+    this.mesh = new THREE.SkinnedMesh(g.mid, mat);
+    this.far = new THREE.SkinnedMesh(g.far, plain);
+    this.root.add(this.rig.root);
+    for (const m of [this.mesh, this.far]) {
+      m.frustumCulled = false;
+      m.receiveShadow = true;
+      m.name = id;
+      this.root.add(m);
+      m.bind(this.rig.skeleton, new THREE.Matrix4());
+      // whichever of the two is drawn sees where it is seen from; what it learns counts from the next picture
+      m.onBeforeRender = (_r, _s, camera) => {
+        const eye = (camera as THREE.PerspectiveCamera).isPerspectiveCamera;
+        if (eye) this.seen(camera);
+        const cuts = m.geometry.userData.cuts as Cuts;
+        m.geometry.setDrawRange(...cuts[this.level === (m === this.mesh ? 'half' : 'least') ? 1 : 0]);
+      };
+    }
+    this.root.scale.setScalar(look.height ?? 1);
+    const socket = (bone: number, x: number, y: number, z: number, rx = 0) => {
+      const s = new THREE.Object3D();
+      s.position.set(x, y, z);
+      s.rotation.x = rx;
+      this.rig.bones[bone]!.add(s);
+      return s;
+    };
+    this.sockets = {
+      handR: socket(B.handR, 0.012, -0.085, 0.03, Math.PI / 2),
+      handL: socket(B.handL, -0.012, -0.085, 0.03, Math.PI / 2),
+      hip: socket(B.thighR, -0.126, 0.002, -0.023, Math.PI / 2),
+      back: socket(B.chest, 0.01, -0.13, -0.245),
+      head: socket(B.head, 0, 0.1, 0),
+    };
+    this.show();
+  }
+
+  private readonly plain: THREE.ShaderMaterial;
+
+  /** every material of this body, for whoever fades it or throws it away */
+  get materials(): THREE.ShaderMaterial[] {
+    return [this.material, this.plain];
+  }
+
+  /** Alone (a review page, a portrait), a foe finds their level by the distance; in the game `rankFoes` gives it. */
+  private seen(camera: THREE.Camera): void {
+    if (this.ranked) return;
+    const e = this.rig.bones[B.chest]!.matrixWorld.elements;
+    const c = camera.matrixWorld.elements;
+    this.metres = _eye.set(e[12]! - c[12]!, e[13]! - c[13]!, e[14]! - c[14]!).length();
+    // (a little slack, so nobody flickers at the line)
+    this.level = this.pin ?? (this.metres < FOE_STEP * (this.level === 'mid' ? 1.08 : 1) ? 'mid' : 'far');
+    this.show();
+  }
+
+  private ranked = false;
+  private metres = 0;
+  /** nowhere in the picture: only the shadow is drawn */
+  private away = false;
+  private due = 0;
+  private tris: number[] | null = null;
+  readonly seat: Seat = { d: 0, fills: false, level: 1, cost: [0, 0, 0, 0], to: 1 };
+
+  /** In the picture `d` metres off, or not (null). Says what each level would cost. */
+  stands(d: number | null, fills: boolean): boolean {
+    // (just come into the picture, or the lens has cut to somewhere else: no waiting)
+    this.fresh = this.away || !this.ranked || (d !== null && Math.abs(d - this.metres) > 2);
+    this.ranked = true;
+    this.away = d === null;
+    if (d === null) {
+      this.level = 'far';
+      this.show();
+      return false;
+    }
+    this.metres = d;
+    const s = this.seat;
+    s.d = d;
+    s.fills = fills;
+    s.level = LEVELS.indexOf(this.level) as Rank;
+    this.tris ??= this.gang.tris(this.id);
+    for (let i = 0; i < 4; i++) s.cost[i] = this.tris[i]! + this.gunCost(LEVELS[i]!);
+    return true;
+  }
+  private fresh = false;
+
+  /** What `share` gave: a plainer body at once, a better one when it has been due a while, so nobody flickers. */
+  sits(dt: number): void {
+    const { to, level, fills } = this.seat;
+    this.due = to > level ? this.due + dt : 0;
+    if (to < level || fills || this.fresh || this.due > PATIENCE) {
+      this.level = LEVELS[to];
+      this.due = 0;
+    }
+    if (this.pin) this.level = this.pin;
+    this.show();
+  }
+
+  private gun: WeaponModel | null = null;
+  /** The weapon is drawn as well as the hand that holds it, and as plainly as it can be in the shadow. */
+  carries(gun: WeaponModel): void {
+    this.gun = gun;
+    const { mesh, near = 0, far = 0 } = gun;
+    mesh.onBeforeRender = (_r, _s, camera, geo) => {
+      const fine = (camera as THREE.PerspectiveCamera).isPerspectiveCamera && this.fine(this.level);
+      geo.setDrawRange(fine ? 0 : near * 3, (fine ? near : far) * 3);
+    };
+    // (its own ball, with room for a lever or a cylinder that swings out)
+    mesh.geometry.computeBoundingSphere();
+    mesh.geometry.boundingSphere!.radius *= 1.3;
+    mesh.frustumCulled = true;
+  }
+  private fine(level: Level): boolean {
+    return (level === 'mid' && this.metres < 10) || (level === 'half' && this.metres < 6);
+  }
+  private gunCost(level: Level): number {
+    return (this.fine(level) ? this.gun?.near : this.gun?.far) ?? 0;
+  }
+
+  /** The far body is always there to cast the shadow, and is seen only when the other is not. Somebody hidden whole (game/bodies.ts
+   *  takes everything of theirs off the picture's layer) stays so. */
+  private show(): void {
+    const near = this.level === 'mid' || this.level === 'half';
+    this.mesh.visible = near && !this.away;
+    this.mesh.layers.disable(LAYER_SHADOW_MOVE);
+    this.far.layers.enable(LAYER_SHADOW_MOVE);
+    if (!near && !this.away && this.mesh.layers.isEnabled(0)) this.far.layers.enable(0);
+    else this.far.layers.disable(0);
+  }
+
+  cost(level: Level = this.level): { tris: number; draws: number } {
+    return { tris: this.gang.tris(this.id)[LEVELS.indexOf(level)]!, draws: 1 };
+  }
+}
+
+const _view = new THREE.Frustum();
+const _m = new THREE.Matrix4();
+const _ball = new THREE.Sphere();
+const _seats: Seat[] = [];
+const _foes: Foe[] = [];
+
+interface Fighter { readonly wpos: THREE.Vector3; readonly height: number; readonly body: object }
+
+/** Once a frame, when the camera is where it will be seen from: who of the gangs is drawn how well (foeRank.ts). */
+export function rankFoes(mobs: Iterable<Fighter>, camera: THREE.PerspectiveCamera, dt: number): void {
+  _seats.length = _foes.length = 0;
+  let ready = false;
+  for (const m of mobs) {
+    const foe = (m.body as { human?: unknown }).human;
+    if (!(foe instanceof Foe) || !foe.root.parent) continue;
+    if (!ready) {
+      ready = true;
+      camera.updateMatrixWorld();
+      _view.setFromProjectionMatrix(_m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth);
+      _eye.setFromMatrixPosition(camera.matrixWorld);
+    }
+    // (a ball with an arm's length to spare: he is dressed before he is in the picture)
+    _ball.center.copy(m.wpos).y += m.height / 2;
+    _ball.radius = m.height * 0.75 + 0.4;
+    const d = _ball.center.distanceTo(_eye);
+    const fills = m.height > 1.5 * d * Math.tan((camera.fov * Math.PI) / 360);
+    if (!foe.stands(_view.intersectsSphere(_ball) ? d : null, fills)) continue;
+    _seats.push(foe.seat);
+    _foes.push(foe);
+  }
+  if (!_seats.length) return;
+  share(_seats);
+  for (const f of _foes) f.sits(dt);
+}
+
+const here = new Map<string, Gang>();
+const coming = new Map<string, Promise<Gang>>();
+
+/** a gang from its file; asked for twice it is the same one */
+export function loadGang(name: string, dir = `${import.meta.env?.BASE_URL ?? '/'}people`): Promise<Gang> {
+  let p = coming.get(name);
+  if (!p) {
+    p = fetch(`${dir}/${name}.gang`).then(async (r) => {
+      if (!r.ok) throw new Error(`${name}: ${r.status}`);
+      const { info, data } = await unpack(await r.arrayBuffer());
+      const g = new Gang(info as unknown as GangInfo, data);
+      here.set(name, g);
+      return g;
+    });
+    coming.set(name, p);
+  }
+  return p;
+}
+
+/** Before the first fight. Until a gang is in, and for whoever is in none, the V2 bodies stand in. */
+export function bringGangs(): void {
+  for (const n of new Set(Object.values(GANG_OF))) loadGang(n).catch((e: unknown) => console.warn(`the ${n} gang could not be loaded; the old bodies stand in`, e));
+}
+
+/** this enemy's V3 body, if they have one and it is here */
+export function foeFor(id: string, look: HumanLook, seed: number): Foe | null {
+  const gang = here.get(GANG_OF[id] ?? '');
+  return gang?.info.foes[id] ? new Foe(gang, id, look, seed) : null;
+}
