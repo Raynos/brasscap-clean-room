@@ -58,6 +58,14 @@ describe('stretches of a buffer', () => {
     s.give(b, 40);
     expect(s.take(100)).toBe(0);
   });
+  it('come from the smallest hole that will do, so the big ones stay whole', () => {
+    const s = new Stretches(100);
+    const [a, , c] = [s.take(50), s.take(10), s.take(10), s.take(30)];
+    s.give(a!, 50);
+    s.give(c!, 10);
+    expect(s.take(10)).toBe(c);
+    expect(s.take(50)).toBe(a);
+  });
 
   it('are claimed back exactly where they were, out of the middle of a hole too', () => {
     const s = new Stretches(100);
@@ -132,6 +140,18 @@ describe('the field', () => {
       if (room.left < 4000) refused++;
     }
     expect(refused).toBeGreaterThan(0);
+  });
+
+  it('draws a near thing light when there is no room for it whole', () => {
+    const { f } = stand();
+    f.place('crate', 0, 0, 0, undefined, 1, { solid: false });
+    f.build();
+    // room for its lightest level and no more
+    const [, , l2] = PIECES.get('crate')!.levels;
+    (f as unknown as { room: Stretches }).room = new Stretches(l2![1]!);
+    f.update(new THREE.Vector3(0, 11, 1));
+    expect(f.placed[0]!.lod).toBe(2);
+    expect(f.placed[0]!.n).toBe(l2![1]);
   });
 
   it('reaches further for a bigger thing', () => {
