@@ -192,8 +192,9 @@ def bunch(k):
 
 # --------------------------------------------------------------- prickly pear
 def pad(k, r, c, spines=5, ty=0.0):
-    """One pad standing on its foot, flat to z: an egg cut in facets, thick in the middle."""
-    n = 9 if k.lod == 0 else 7 if k.lod == 1 else 4
+    """One pad standing on its foot, flat to z: an egg cut in facets, thick in the middle. From far off, two flat faces of
+    six corners: a hundred pears stand within sight of Main Street, and a corner held costs as much behind a wall."""
+    n = 9 if k.lod == 0 else 7 if k.lod == 1 else 6
     t = r * 0.2
     rim = []
     for i in range(n):
@@ -223,6 +224,12 @@ def pad(k, r, c, spines=5, ty=0.0):
             for _ in range(2):
                 e = b + norm(v3(k.r(-1, 1), k.r(-0.2, 1), sz * 1.3)) * r * k.r(0.16, 0.26)
                 corner(k, sp, [b + v3(0.004, 0, 0), b - v3(0.004, 0, 0), e], [(0, 1, 2), (2, 1, 0)], (0.9, 0.9, 1.1), SPINE)
+    elif k.lod == 2:
+        tones = tuple(0.8 + 0.34 * min(1, y / (r * 1.5)) for _, y in rim)
+        for sz in (1, -1):
+            o = k.put(p, [(x, y, sz * t * 0.4) for x, y in rim])
+            f = tuple(range(o, o + n))
+            p.f.append((f if sz > 0 else f[::-1], False, tones if sz > 0 else tones[::-1], None))
     else:
         o = k.put(p, [(x, y, 0) for x, y in rim] + [(0, r * 1.1, t), (0, r * 1.1, -t)])
         for i in range(n):
@@ -234,7 +241,11 @@ def pad(k, r, c, spines=5, ty=0.0):
 
 def fruit(k, s):
     if k.lod == 2:
-        k.lathe([(0.045 * s, 0.0), (0, 0.11 * s)], 3, 'leaf', FRUIT, 0.12, 14)
+        p = k.part('leaf', FRUIT, 0.12, None, 14)
+        w, h = 0.042 * s, 0.1 * s
+        for sz in (1, -1):
+            o = k.put(p, [(-w * sz, h * 0.45, sz * 0.006), (0, -0.01, sz * 0.006), (w * sz, h * 0.45, sz * 0.006), (0, h, sz * 0.006)])
+            p.f.append(((o, o + 1, o + 2, o + 3), False, None, None))
         return
     n = 6 if k.lod == 0 else 4
     k.lathe([(0.018 * s, 0.0), (0.04 * s, 0.045 * s), (0.036 * s, 0.085 * s), (0.02 * s, 0.1 * s), (0, 0.09 * s)] if k.lod == 0 else [(0.02 * s, 0), (0.042 * s, 0.06 * s), (0, 0.1 * s)], n, 'leaf', FRUIT, 0.12, 14)

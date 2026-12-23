@@ -851,6 +851,19 @@ export class Horse implements System {
     return !!this.g.physics.raycast(_d, _up, 40, QUERY_WORLD_ONLY);
   }
 
+  /** Left to wait at the first of these places she can stand (feet near `py`), out of the way of a duel. */
+  waitAt(spots: readonly { x: number; z: number; yaw: number }[], py: number): boolean {
+    if (!this.owned || this.mounted) return false;
+    for (const s of spots) {
+      const gy = this.ground(s.x, s.z, py, false);
+      if (gy === null) continue;
+      this.warp(s.x, gy, s.z, s.yaw);
+      this.state = 'idle';
+      return true;
+    }
+    return false;
+  }
+
   /** With the drifter in the saddle: both of them there at once (unstuck.ts). */
   setDown(x: number, y: number, z: number): void {
     this.warp(x, y, z, this.yaw);
