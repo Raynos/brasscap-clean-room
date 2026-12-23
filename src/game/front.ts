@@ -195,7 +195,7 @@ function rideIn(game: Game): void {
     const p = game.player.pos;
     const want = rideHeading(p.x, p.z, STAGE_ROAD);
     const d = Math.atan2(Math.sin(want - game.cam.yaw), Math.cos(want - game.cam.yaw));
-    game.cam.yaw += Math.max(-RIDE_TURN * dt, Math.min(RIDE_TURN * dt, d));
+    game.cam.director.carry(Math.max(-RIDE_TURN * dt, Math.min(RIDE_TURN * dt, d)));
     input.inject.move(0, 1);
     if (t >= RIDE_IN) end('arrived');
     else requestAnimationFrame(tick);

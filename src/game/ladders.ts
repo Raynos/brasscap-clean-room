@@ -122,10 +122,7 @@ export class Ladders implements System {
 
     if (this.camT > 0) {
       this.camT -= dt;
-      const cam = g.cam;
-      const dy = Math.atan2(Math.sin(this.camYaw - cam.yaw), Math.cos(this.camYaw - cam.yaw));
-      cam.yaw += dy * Math.min(1, dt * 6);
-      cam.pitch += (-0.12 - cam.pitch) * Math.min(1, dt * 4);
+      g.cam.director.follow('ride', this.camYaw, 6, dt, { pitch: -0.12, pitchRate: 4, after: 0.2 });
     }
 
     if (this.phase === 'mount' || this.phase === 'leave') {
