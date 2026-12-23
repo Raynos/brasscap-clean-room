@@ -1,19 +1,13 @@
 import { Euler, Group, Object3D, Quaternion, Vector3 } from 'three';
 import type { Humanoid } from './humanoid';
-import { B } from './skeleton';
+import { B, HUMAN } from './skeleton';
+import type { WorkSpot as TownSpot } from '../world/places/spots';
 import { solveLimb } from './rig';
 import { Steed, STEEDS } from './steed';
 import { workTools, type Job } from './workTools';
 
-/** A named mark in the room or on the street. Position is the worker's
- * floor point, facing is yaw in radians. Both distances are in metres. */
-export interface WorkSpot {
-  job: Job;
-  position: { x: number; y: number; z: number };
-  facing: number;
-  surfaceHeight: number; // above the floor
-  clearance: number; // free radius around the mark
-}
+/** The studio can also supply an anonymous mark. */
+export type WorkSpot = Omit<TownSpot, 'id'> & { id?: string };
 
 const surfaces: Partial<Record<Job,number>> = {
   wipe: 1.02, smoke: 1.07, hammer: 1.038, saw: 1.02, pump: 1.235, cards: .98,
@@ -99,9 +93,13 @@ export class TownWork {
     this.station.matrixWorldAutoUpdate = false;
   }
 
-  spot: WorkSpot | null = null;
-  get dealing() {
-    return this.job === 'cards' && this.spot && this.spot.surfaceHeight < .88;
+  private spot_: WorkSpot | null = null;
+  seat: { y: number; z: number } | null = null;
+  get spot() { return this.spot_; }
+  set spot(mark: WorkSpot | null) {
+    this.spot_ = mark;
+    this.seat = this.job === 'cards' && mark && mark.surfaceHeight < .88 ? { y:.4725, z:0 } :
+      this.job === 'paper' && mark?.surfaceHeight ? { y:mark.surfaceHeight, z:-.56 } : null;
   }
 
   // Once at the end of the body layers, before planting the legs.
@@ -164,6 +162,12 @@ export class TownWork {
         tool.rotation.set(.22+.05*wave,.09*wave,.042*wave);
         left.set(.252,-.104,-.061).applyQuaternion(tool.quaternion).add(tool.position);
         right.set(-.252,-.084,-.061).applyQuaternion(tool.quaternion).add(tool.position);
+        if (this.seat) {
+          const dy = this.seat.y / this.h.root.scale.y + .127 - HUMAN.hipY;
+          const dz = this.seat.z / this.h.root.scale.y;
+          tool.position.y += dy; left.y += dy; right.y += dy;
+          tool.position.z += dz; left.z += dz; right.z += dz;
+        }
         bend = .08; gaze = .31 + .14 * beat; twist = 0; this.roll = .71;
         break;
       case 'hammer': {
@@ -235,7 +239,7 @@ export class TownWork {
       right.y += dy;
       tool.position.y += dy;
       if (job === 'cards') extra.position.y += dy;
-      if (!this.dealing) bend -= dy * .94;
+      if (!this.seat) bend -= dy * .94;
       // Hold the board through the upswing at a low bench.
       if (job === 'hammer' || job === 'saw') {
         bend = Math.max(bend, .23 - 2.45 * dy);
@@ -250,10 +254,10 @@ export class TownWork {
     rot[B.hips*3] = bend*.32;
     rot[B.hips*3+1] = -.28*twist;
     rot[B.hips*3+2] = Math.sign(shift) * .102 * (1 - carry);
-    if (this.dealing) {
+    if (this.seat) {
       rot[B.hips*3] = rot[B.hips*3+1] = rot[B.hips*3+2] = 0;
     }
-    rot[B.spine*3] = bend * (this.dealing ? .77 : .45);
+    rot[B.spine*3] = bend * (this.seat ? .77 : .45);
     rot[B.spine*3+2] = -.92*shift;
     rot[B.chest*3] = bend*.23;
     rot[B.chest*3+1] = twist;

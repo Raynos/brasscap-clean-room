@@ -26,6 +26,7 @@ export function rideMaterial(): THREE.ShaderMaterial {
   if (!mat) {
     mat = makeLit({ rim: 0.3 });
     mat.uniforms.uTint!.value.setScalar(0.8);
+    mat.userData.kept = true; // every ride wears it: a scene's own boards must not take it away with them
   }
   return mat;
 }
@@ -75,7 +76,7 @@ export class Lift {
   private carried = false;
   private anchors: { x: number; y: number; z: number }[] = [];
   /** The cage carries its own lantern down the dark. */
-  private lamp: PointLight;
+  readonly lamp: PointLight;
 
   constructor(g: Game, def: LiftDef) {
     this.g = g;

@@ -89,7 +89,7 @@ export function openTitle(o: TitleOpts): Title {
     if (logic.page === 'gone') el.classList.add('answered');
     else el.dataset.page = logic.page;
     fresh.textContent = logic.armed ? `${o.touch ? 'Tap' : 'Click'} again: the old save is lost` : 'New game';
-    fresh.classList.toggle('danger', logic.armed);
+    fresh.classList.toggle('ts-confirm', logic.armed);
     if (!turned) return;
     if (logic.page === 'title') (o.hasSave ? cont : fresh).focus({ preventScroll: true });
     if (logic.page === 'who') $('[data-drifter]').focus({ preventScroll: true });
@@ -101,18 +101,38 @@ export function openTitle(o: TitleOpts): Title {
     show();
     o.onAnswer(a);
   };
+  // Count from the frame with the warning. A press begun earlier cannot
+  // confirm on release, even if the pointer or Space was held down.
+  let confirmAfter = Infinity;
+  let pressedAt: number | undefined;
+  fresh.addEventListener('pointerdown', (e) => { pressedAt = e.timeStamp; });
   el.addEventListener('click', (e) => {
     const b = (e.target as Element).closest<HTMLElement>('button');
     if (!b) return;
     if (b.dataset.drifter) return answer(logic.pick(Number(b.dataset.drifter)));
     if (b.dataset.front === 'continue') return answer(logic.carryOn());
-    if (b.dataset.front === 'new') logic.fresh();
-    else logic.back();
+    if (b === fresh) {
+      const began = pressedAt ?? e.timeStamp; // assistive clicks may have no down event
+      pressedAt = undefined;
+      if (logic.armed && began < confirmAfter) return;
+      logic.fresh();
+      if (logic.page === 'title' && logic.armed) {
+        confirmAfter = Infinity;
+        requestAnimationFrame(() => { confirmAfter = performance.now() + 400; });
+      }
+    } else logic.back();
     show();
   });
   // the game's own keys stay quiet under the title
   const key = (e: KeyboardEvent): void => {
     e.stopPropagation();
+    if (e.key === 'Enter' || e.code === 'Space' || e.key === ' ') {
+      if (e.repeat) {
+        e.preventDefault();
+        return;
+      }
+      if (e.target === fresh) pressedAt = e.timeStamp;
+    }
     if (logic.page === 'who') {
       const n = /^Digit([123])$/.exec(e.code);
       if (n) answer(logic.pick(Number(n[1]) - 1));

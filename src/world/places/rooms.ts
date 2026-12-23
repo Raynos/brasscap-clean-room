@@ -16,12 +16,14 @@ import type { Dresser, SignStyle } from '../dress';
 import { IRON_DARK, baulk, pane, quad, slab, wire, type V3 } from '../props/joinery';
 import { WOOD, barrel, crate } from '../props/town';
 import { smallBase } from '../small';
+import { nameBoard } from './boards';
 import { DOOR, GLASS_DIM, casingIn, doorHole, doorIn, holeOf, openLeaf, sheath, wall, type Hole } from './facade';
 import {
-  BRASS, MAHOGANY, backBar, balustrade, bar, bars, batteries, books, bottle, brassBell, cards, chair, clock, coffeePot, cot, counter, desk, goods, gunRack, keyRing, ledger, mug, oilLamp, papers, pegs, piano,
+  BRASS, COUNTER_TOP, MAHOGANY, backBar, balustrade, bar, bars, batteries, books, bottle, brassBell, cards, chair, clock, coffeePot, cot, counter, desk, goods, gunRack, keyRing, ledger, mug, oilLamp, papers, pegs, piano,
   picture, pigeonholes, put, rifle, roundTable, sack, safe, scales, sconce, shadeLamp, shelves, spittoon, star, stool, stove, telegraphSet, tumbler, turned, wallMap, wheelLamp,
 } from './furniture';
 import { newel } from './porch';
+import { REACH, addSpot, type JobName } from './spots';
 
 /** How thick the walls of a hollow building are. */
 export const THICK = 0.16;
@@ -46,6 +48,8 @@ export interface RoomCtx {
   post(x: number, z: number, r: number, h: number, y?: number): void;
   light(x: number, y: number, z: number, radius: number, intensity?: number): void;
   sign(text: string, x: number, y: number, z: number, yaw: number, w: number, h: number, style?: SignStyle): void;
+  /** A place to work at what has just been built (spots.ts): the boots on the floor, the way they face, the height worked at, the free radius. */
+  spot(id: string, job: JobName, x: number, z: number, yaw: number, surface: number, clearance: number): void;
 }
 
 interface RoomDef {
@@ -69,6 +73,8 @@ interface RoomDef {
   open?: number[];
   /** Behind this z the lamps do not reach, and what is there is seen by the sky's light only: cooler. */
   cool?: number;
+  /** Where its stovepipe goes up, where that is not right of the middle (frontier.ts stands the stack on the roof over it). */
+  flue?: [x: number, z: number];
   /** How much of the sky's light comes in at the front, and at the back. */
   fill: [number, number];
   build(c: RoomCtx): void;
@@ -112,6 +118,9 @@ export function lightRooms(cam: THREE.Vector3): void {
 
 /** How far the roof over a hall `w` wide rises from its walls to its ridge on the inside (frontier.ts lays the outside of it, and lets it sag). */
 const roofRise = (w: number): number => (w / 2) * 0.4 - 0.34;
+
+/** Where a building's stovepipe comes up through its roof. */
+export const flueOf = (kind: RoomKind | undefined, w: number, dep: number): [x: number, z: number] => (kind && ROOMS[kind].flue) ?? [w * 0.22, -dep * 0.6];
 
 // ------------------------------------------------------------------ the shell
 
@@ -232,6 +241,7 @@ export function hollow(d: Dresser, s: HollowSpec): void {
         d.sign(m, text, 0, 0, 0, sw, sh, style ?? {});
         m.pop();
       },
+      spot: (id, job, px, pz, turn, surface, clearance) => addSpot(s.kind, id, job, m.xf(px, fl, pz), yaw + turn, surface, clearance),
     };
     const line = (px: number, pz: number, r: number, width: number, holes: Hole[], doors: Hole[], seed: number): void => {
       m.push().translate(px, 0, pz).rotate(0, r, 0);
@@ -255,6 +265,8 @@ export function hollow(d: Dresser, s: HollowSpec): void {
       ceiling(m, c, def.ceiling, def.beams);
       // (a second skin over it, never seen: the sun came in a bright thread along the joists, where the boards are nearer than its map can tell)
       quad(m, [-w / 2, top + 0.06, -dep], [w / 2, top + 0.06, -dep], [w / 2, top + 0.06, 0], [-w / 2, top + 0.06, 0], 0x201814);
+      const e = w / 2 - 0.45;
+      quad(m, [-e, top + 0.17, -dep], [e, top + 0.17, -dep], [e, top + 0.17, 0], [-e, top + 0.17, 0], 0x201814);
     }
     // a strip in each corner, over the joint of the two walls
     m.grainPush(1, 0, 1, 0);
@@ -304,7 +316,7 @@ function skin(m: MeshBuilder, w: number, y0: number, y1: number, holes: readonly
     let y = y0;
     for (const o of [...holes.filter((q) => q.x0 < b - 0.001 && q.x1 > a + 0.001).sort((p, q) => p.y0 - q.y0), null]) {
       const t = o ? o.y0 : y1;
-      if (t > y + 0.001) quad(m, [a, y, -THICK * 0.7], [b, y, -THICK * 0.7], [b, t, -THICK * 0.7], [a, t, -THICK * 0.7], 0x201814);
+      if (t > y + 0.001) quad(m, [a, y, -THICK * 0.94], [b, y, -THICK * 0.94], [b, t, -THICK * 0.94], [a, t, -THICK * 0.94], 0x201814);
       if (o) y = Math.max(y, o.y1);
     }
   }
@@ -322,7 +334,12 @@ function lining(m: MeshBuilder, def: RoomDef, s: { w: number; fl: number; top: n
     m.grainPush(1, 1, 0, 0);
     for (const o of [...cuts, null]) {
       const b = o ? o.x0 - 0.1 : s.w / 2;
-      if (b > a + 0.05) slab(m, (a + b) / 2, y, d / 2, b - a, h, d, shade(def.trim, k), 'xXyYZ', 0.15);
+      if (b > a + 0.05) {
+        slab(m, (a + b) / 2, y, d / 2, b - a, h, d, shade(def.trim, k), 'xXyZ', 0.15);
+        // (its top is bevelled toward the room: a level ledge on the sunward wall caught a bright thread of sun that is not there)
+        const yt = y + h / 2;
+        quad(m, [a, yt, d], [b, yt, d], [b, yt + d * 0.9, 0.002], [a, yt + d * 0.9, 0.002], shade(def.trim, k * 1.08), undefined, undefined, undefined, 0.15);
+      }
       if (o) a = o.x1 + 0.1;
     }
     m.grainPop();
@@ -496,7 +513,8 @@ function settleLight(m: MeshBuilder, c: RoomCtx, glows: readonly Glow[], def: Ro
       for (const g of glows) {
         const dist = Math.hypot(lx - g.x, ly - g.y, lz - g.z);
         const t = Math.max(0, 1 - dist / g.r);
-        warm += 1.5 * g.k * t * t;
+        // (less of it on what hangs by the flame itself: a green shade is dark outside, and was the brightest thing in the room)
+        warm += 1.2 * g.k * t * t * Math.min(1, dist / 0.85) ** 2;
       }
       // (and so have a counter and a chair, which stand in the map's own band of light: this starts over them)
       warm = Math.min(1.1, warm) * Math.min(1, Math.max(0, (ly - c.fl - 0.9) / 1.1));
@@ -507,7 +525,7 @@ function settleLight(m: MeshBuilder, c: RoomCtx, glows: readonly Glow[], def: Ro
     };
     lift(0, 1);
     lift(1, 0.86);
-    lift(2, 0.6);
+    lift(2, 0.7);
   }
 }
 
@@ -524,21 +542,26 @@ function knee(m: MeshBuilder, x: number, z: number, y: number, dx: number, dz: n
 
 // ------------------------------------------------------------------ the rooms
 
-/** Where the cell's barred window is. */
-const SHERIFF_BARRED = -1.35;
+/**
+ * Where the cell's barred windows are, along the back wall. The sun comes in from behind on that
+ * side, low: each throws its pane some three metres to the right and five to seven forward, past the
+ * bars and onto the open floor.
+ */
+const SHERIFF_BARRED = [-3.5, -2.4, -1.3];
 
 const ROOMS: Record<RoomKind, RoomDef> = {
   saloon: {
     wall: 0x76906e, dado: 0x8c342e, trim: 0x8a5034, floor: 0x86604a, ceiling: 0x7a5038, beams: 0x8e5636, rail: 1.05, boards: 'batten', sides: 'upper', open: [-1.76, -6, -10.24],
     // three windows over the gallery at the back, a shut door either side of them, and one below
     back: [{ x: -2.6, y: 5.3, w: 1.0, h: 1.3 }, { x: 0, y: 5.3, w: 1.0, h: 1.3 }, { x: 2.6, y: 5.3, w: 1.0, h: 1.3 }],
-    shut: [{ x: 1.4, y: 0.34 }, { x: -4.9, y: 3.75 }, { x: 5.85, y: 3.75 }],
+    shut: [{ x: 1.4, y: 0.34 }, { x: -4.05, y: 3.75 }, { x: 5.85, y: 3.75 }],
+    flue: [-5.3, -12.15],
     fill: [0.72, 0.52], build: saloon,
   },
   sheriff: {
-    wall: 0xd4c0a6, dado: 0x7e5238, trim: 0x6a4028, floor: 0x966e54, ceiling: 0xa48c78, beams: 0x5e3826, rail: 0.95, boards: 'clap', sides: 'all', cool: -6.25,
-    // (left of the middle, where it was painted: the sun comes in from behind on that side, and from here its light lies on the open floor and not behind the safe)
-    back: [{ x: SHERIFF_BARRED, y: 2.25, w: 1.05, h: 0.95 }],
+    wall: 0xd4c0a6, dado: 0x7e5238, trim: 0x6a4028, floor: 0x966e54, ceiling: 0xa48c78, beams: 0x5e3826, rail: 0.95, boards: 'clap', sides: 'all', cool: -5.78,
+    back: SHERIFF_BARRED.map((x) => ({ x, y: 2.25, w: 0.8, h: 0.95 })),
+    flue: [1.77, -4.8],
     fill: [0.92, 0.78], build: sheriff,
   },
   guns: { wall: 0x9c7a56, dado: 0x6c4c36, trim: 0x54402e, floor: 0x5e4632, ceiling: 0x6a4e38, rail: 0.9, boards: 'clap', sides: 'all', fill: [0.6, 0.42], build: guns },
@@ -555,7 +578,12 @@ const ROOMS: Record<RoomKind, RoomDef> = {
 function saloon(c: RoomCtx): void {
   const { m, fl, hx, zb, zf, top } = c;
   const G = 3.75; // the gallery's floor: the balcony's too
-  const X = 4.9; // its edge over the bar
+  // Its edge over the bar. The bar stands well in from the wall, with the store room behind it: a
+  // phone held upright sees seventeen degrees either side, and against the wall the bar, its bell
+  // and its lamps were all out of the first picture.
+  const X = 2.4;
+  const PX = X + 1.95; // the boards the bar's shelves are on
+  const PZ = -2.55; // and where they turn to the wall, at the door's end
   const ZB = -10.24; // and along the back
   const ZF = -1.76; // and along the front
   const XL = -5.6; // the landing at the head of the stair
@@ -603,8 +631,7 @@ function saloon(c: RoomCtx): void {
     [[-1.0, G, ZB], [X, G, ZB]],
     [[X, G, ZB], [X, G, -6]],
     [[X, G, -6], [X, G, ZF]],
-    [[2.2, G, ZF], [X, G, ZF]],
-    [[-2.2, G, ZF], [2.2, G, ZF]],
+    [[-2.2, G, ZF], [X, G, ZF]],
     [[-hx + 0.05, G, ZF], [-2.2, G, ZF]],
     [[XL, G, ZL], [XL, G, ZB]],
   ];
@@ -618,11 +645,10 @@ function saloon(c: RoomCtx): void {
   for (const [x, z, dirs] of [
     [X, ZB, [[-1, 0], [0, 1]]],
     [X, -6, [[0, 1], [0, -1]]],
-    [X, ZF, [[0, -1]]], // (the bell hangs on its other side)
+    [X, ZF, [[0, -1], [-1, 0]]],
     [-1.0, ZB, [[1, 0], [-1, 0]]],
     [XL, ZB, [[1, 0]]],
-    [2.2, ZF, [[1, 0]]],
-    [-2.2, ZF, [[-1, 0]]],
+    [-2.2, ZF, [[-1, 0], [1, 0]]],
   ] as const) {
     pillar(m, x, z, fl, top, wood);
     for (const [dx, dz] of dirs) {
@@ -668,22 +694,38 @@ function saloon(c: RoomCtx): void {
   // ---- the bar, under the gallery on the right
   const BX = X - 0.22; // its face
   const BL = 7.2;
-  const BZ = -6.4;
+  const BZ = -6.5;
   put(m, BX, fl, BZ, -Math.PI / 2, () => bar(m, BL, 0x8e3e30));
   c.solid(BX + 0.3, fl + 0.55, BZ, 0.36, 0.55, BL / 2 + 0.05);
-  put(m, hx, fl, BZ, -Math.PI / 2, () => backBar(m, 6.6, 0x7e4630));
-  c.solid(hx - 0.22, fl + 1.3, BZ, 0.24, 1.3, 3.35);
+  // (its top runs 0.65 back from its face; whoever wipes it stands between that and the shelves, left of the till)
+  c.spot('saloon-bar', 'wipe', BX + 0.65 + REACH.edge, BZ - 0.55, -Math.PI / 2, 1.09, 0.3);
+  // the boards behind it, from the floor to the gallery, and a door in them that says it is private
+  {
+    const def = ROOMS.saloon;
+    const under = G - 0.06;
+    const L = PZ - zb;
+    put(m, PX, 0, (PZ + zb) / 2, -Math.PI / 2, () => lining(m, def, { w: L, fl, top: under, holes: [], doors: [], seed: 71 }));
+    put(m, (PX + hx) / 2, 0, PZ, 0, () => {
+      lining(m, def, { w: hx - PX, fl, top: under, holes: [], doors: [doorHole('single', 0.1, fl, false)], seed: 72 });
+      doorIn(m, { kind: 'single', x: 0.1, y: fl, trim: def.trim, col: shade(def.trim, 0.55), glow: null, finish: 'sawn', over: false }, (_, fn) => fn());
+    });
+    slab(m, PX + 0.01, (fl + under) / 2, PZ + 0.01, 0.12, under - fl, 0.12, wood, 'xXzZ', 0.1);
+    c.solid(PX + 0.06, (fl + G) / 2, (PZ + zb) / 2, 0.06, (G - fl) / 2, L / 2);
+    c.solid((PX + hx) / 2, (fl + G) / 2, PZ - 0.06, (hx - PX) / 2, (G - fl) / 2, 0.06);
+  }
+  put(m, PX, fl, BZ, -Math.PI / 2, () => backBar(m, 6.6, 0x7e4630));
+  c.solid(PX - 0.22, fl + 1.3, BZ, 0.24, 1.3, 3.35);
   const tp = fl + 1.09; // the bar's top
   oilLamp(m, BX + 0.3, tp, BZ - 3.0, 1.15);
   for (const [dx, dz, full] of [[0.12, 1.9, true], [0.14, 0.4, true], [0.2, 0.55, false], [0.12, -1.1, true], [0.5, -2.2, false], [0.42, -2.3, false], [0.5, -2.42, false]] as const) tumbler(m, BX + dx, tp, BZ + dz, full);
   bottle(m, BX + 0.26, tp, BZ + 0.2, 3, 1.05);
   bottle(m, BX + 0.34, tp, BZ - 1.3, 5, 1.05);
-  // a cloth left on the bar, and the till at its door end
+  // a cloth left on the bar, and the till under the bell
   m.push().translate(BX + 0.25, tp + 0.006, BZ + 1.35).rotate(0, 0.5, 0);
   slab(m, 0, 0, 0, 0.3, 0.012, 0.2, 0xbab09a, 'xXYzZ');
   slab(m, 0, 0.007, 0.05, 0.3, 0.002, 0.02, 0x8a3028, 'Y');
   m.pop();
-  put(m, BX + 0.36, tp, BZ + 2.75, -Math.PI / 2, () => {
+  put(m, BX + 0.34, tp, -5.35, -Math.PI / 2, () => {
     slab(m, 0, 0.13, 0, 0.42, 0.26, 0.36, BRASS, 'xXyYzZ', 0.7);
     slab(m, 0, 0.33, -0.05, 0.36, 0.16, 0.2, shade(BRASS, 1.1), 'xXyYzZ', 0.75);
     pane(m, -0.12, 0.12, 0.29, 0.37, 0.051, 0xd8ccac);
@@ -694,17 +736,17 @@ function saloon(c: RoomCtx): void {
     c.post(BX - 0.62, BZ + dz, 0.17, 0.74);
   }
   put(m, BX - 0.38, fl, BZ + 3.1, 0, () => spittoon(m));
-  // the bell, on a brass bracket off the post at the end of the bar by the door, where the street's light finds it
-  put(m, X - 0.1, 0, ZF, 0, () => {
+  // the bell, on a long brass bracket off the post over the till, where whoever comes in sees it first
+  put(m, X - 0.1, 0, -6, 0, () => {
     const y = fl + 2.86;
     slab(m, 0.0, y - 0.16, 0, 0.03, 0.5, 0.09, BRASS, 'xXyYzZ', 0.8);
-    slab(m, -0.28, y + 0.02, 0, 0.56, 0.05, 0.045, BRASS, 'xXyYzZ', 0.8);
+    slab(m, -0.36, y + 0.02, 0, 0.72, 0.05, 0.045, BRASS, 'xXyYzZ', 0.8);
     for (let i = 0; i < 5; i++) {
       // the brace under the arm, a quarter round
       const p = (k: number): V3 => [-0.4 * Math.sin((k / 5) * (Math.PI / 2)), y - 0.36 * Math.cos((k / 5) * (Math.PI / 2)), 0];
       wire(m, p(i), p(i + 1), 0.016, BRASS, 0.8);
     }
-    put(m, -0.46, y, 0, 0, () => brassBell(m, 0.17));
+    put(m, -0.62, y, 0, 0, () => brassBell(m, 0.2));
   });
   shadeLamp(m, BX + 0.35, fl + 2.45, BZ + 1.6, G - 0.05);
   shadeLamp(m, BX + 0.35, fl + 2.45, BZ - 1.8, G - 0.05);
@@ -717,7 +759,6 @@ function saloon(c: RoomCtx): void {
   put(m, -2.9, fl, zb + 1.05, 0, () => stool(m, 0.5));
   c.post(-2.9, zb + 1.05, 0.16, 0.5);
   m.push().translate(0, 0, zb + 0.02);
-  picture(m, -5.2, fl + 2.0, 1.1, 0.7, 3);
   picture(m, -0.5, fl + 2.0, 0.9, 0.62, 8);
   sconce(m, -4.2, fl + 2.0);
   sconce(m, -1.7, fl + 2.0);
@@ -727,8 +768,8 @@ function saloon(c: RoomCtx): void {
   c.light(-2.9, fl + 2.1, zb + 1.0, 6, 0.7);
   c.light(0, G + 1.7, zb + 1.1, 7, 1.1);
 
-  // ---- the stove in the middle of the floor, its pipe going up through both storeys and the roof
-  put(m, c.flue[0], fl, c.flue[1], -Math.PI / 2, () => stove(m, top + roofRise(14) * (1 - c.flue[0] / hx) - fl));
+  // ---- the stove in the corner by the piano, its pipe going up through both storeys and the roof
+  put(m, c.flue[0], fl, c.flue[1], 0.5, () => stove(m, top + roofRise(14) * (1 - Math.abs(c.flue[0]) / hx) - fl));
   c.post(c.flue[0], c.flue[1], 0.33, 1.1);
   c.post(c.flue[0], c.flue[1], 0.09, 3, fl + 1);
 
@@ -747,19 +788,29 @@ function saloon(c: RoomCtx): void {
       c.post(px, pz, 0.19, 0.95);
     }
   };
-  table(-2.7, -4.0, [0.4, 2.0, 3.6, 5.1], () => {
+  // (the first of them where the eye falls, left of the way in; the way itself is 1.6 m between its chairs and the stools)
+  const dealer = 3.6; // across the table from the door, so his face is what one sees
+  const [tx, tz] = [-1.3, -5.1];
+  {
+    const px = tx + Math.sin(dealer) * REACH.table;
+    const pz = tz + Math.cos(dealer) * REACH.table;
+    put(m, px, fl, pz, dealer + Math.PI, () => chair(m));
+    c.post(px, pz, 0.19, 0.95);
+    c.spot('saloon-cards', 'cards', px, pz, dealer + Math.PI, 0.768, 0.3);
+  }
+  table(tx, tz, [0.4, 2.0, 5.1], () => {
     oilLamp(m, 0.05, 0.768, -0.02);
     cards(m, -0.05, 0.768, 0.22, 4);
     tumbler(m, 0.3, 0.768, -0.2);
-    tumbler(m, -0.34, 0.768, -0.12, false);
-    bottle(m, -0.2, 0.768, -0.3, 11);
+    tumbler(m, -0.3, 0.768, 0.26, false);
+    bottle(m, 0.36, 0.768, 0.14, 11);
   });
-  table(-3.2, -7.4, [0.9, 3.0, 4.7], () => {
+  table(-3.7, -6.4, [0.9, 3.0, 4.7], () => {
     mug(m, 0.2, 0.768, 0.1);
     papers(m, -0.1, 0.768, 0.05, 2, 5, 0.3, 0.42);
     tumbler(m, -0.3, 0.768, -0.2);
   });
-  table(0.4, -8.4, [0.2, 2.2, 4.2], () => {
+  table(-1.35, -8.6, [0.2, 2.2, 4.2], () => {
     oilLamp(m, -0.02, 0.768, 0.03);
     bottle(m, 0.2, 0.768, 0.12, 21);
     tumbler(m, 0.28, 0.768, -0.1);
@@ -770,14 +821,14 @@ function saloon(c: RoomCtx): void {
     turned(m, [[0.08, 0.014], [0.05, 0.034]], 9, 0x5a2414);
     m.pop();
   });
-  table(3.4, -11.7, [1.2, 4.6], () => {
+  table(5.3, -1.3, [1.4, 4.6], () => {
     mug(m, 0.1, 0.768, 0.1);
     books(m, -0.15, 0.768, 0, 2, 9);
   });
   // the wheel, from the middle truss
   wheelLamp(m, -0.6, G + 0.5, -6, top - 0.28, 1.05);
   c.light(-0.6, G + 0.5, -6, 8.5, 0.8);
-  c.light(-2.7, fl + 1.6, -4.0, 4.5, 0.6);
+  c.light(-1.3, fl + 1.6, -5.1, 4.5, 0.8);
   // barrels and a crate under the stair's head, where the stock is waiting to be carried in
   barrel(m, -6.3, -9.0, fl, WOOD.raw);
   barrel(m, -6.25, -9.75, fl, WOOD.raw);
@@ -785,6 +836,9 @@ function saloon(c: RoomCtx): void {
   c.post(-6.25, -9.75, 0.36, 0.95);
   crate(m, -5.4, -9.6, fl, 0.6, 0.3);
   c.solid(-5.4, fl + 0.3, -9.6, 0.36, 0.3, 0.36);
+  c.spot('saloon-stock', 'crate', -5.4 + 0.86, -9.5, -Math.PI / 2, 0, 0.4);
+  // (the floor by the front windows, out of the way through)
+  c.spot('saloon-floor', 'sweep', -3.3, -2.9, 2.4, 0, 0.8);
   put(m, 0, 0, zf - 0.02, Math.PI, () => pegs(m, 4.0, fl + 1.72, 4, 2));
 }
 
@@ -800,13 +854,31 @@ function face3(m: MeshBuilder, a: V3, b: V3, c: V3, col: Col): void {
 /** Ada Larkin's office: her desk under the green lamp, the stove Amos keeps his coffee on, and one cell across the back with a barred window in it. */
 function sheriff(c: RoomCtx): void {
   const { m, fl, hx, zb, zf, top } = c;
-  const CZ = zb + 2.55; // the front of the cell
+  const def = ROOMS.sheriff;
+  const CZ = zb + 3.1; // the front of the cell
+  // The right wall is boarded off well in from the building's own, with a locked closet behind it:
+  // at nine metres wide, the desk, the safe and the rifles were none of them in one picture.
+  const RX = 2.35;
+  {
+    const L = zf - zb;
+    const zc = (zf + zb) / 2;
+    put(m, RX, 0, zc, -Math.PI / 2, () => lining(m, def, { w: L, fl, top, holes: [], doors: [], seed: 81 }));
+    c.solid(RX + 0.06, (fl + top) / 2, zc, 0.06, (top - fl) / 2, L / 2);
+    // its other side, for whoever looks in at the closet's window: raw boards, two shelves, boxes of paper
+    put(m, RX + 0.12, fl, zc, Math.PI / 2, () => {
+      wall(m, { w: L, y0: 0, y1: top - fl, col: shade(def.wall, 0.5), style: 'batten', holes: [], seed: 82, inside: true });
+      for (const y of [0.95, 1.6]) {
+        slab(m, 2.2, y, 0.17, 3.0, 0.04, 0.34, WOOD.dark, 'xXyYZ');
+        goods(m, 0.8, 3.6, y + 0.02, 0.17, y > 1 ? 'boxes' : 'books', 83 + y, 0.4);
+      }
+    });
+  }
   // ---- the cell: bars from wall to wall, a door in them that stays shut
   const H = top - fl;
-  const [d0, d1] = [0.75, 1.72];
+  const [d0, d1] = [0.5, 1.47];
   put(m, 0, fl, CZ, 0, () => {
     bars(m, -hx + 0.03, d0, H);
-    bars(m, d1, hx - 0.03, H);
+    bars(m, d1, RX - 0.03, H);
     m.push().translate(0, 2.16, 0);
     bars(m, d0, d1, H - 2.16, [H * 0.8 - 2.16]);
     m.pop();
@@ -820,7 +892,7 @@ function sheriff(c: RoomCtx): void {
     for (const y of [0.35, 1.75]) slab(m, d1 - 0.02, y, 0.01, 0.12, 0.09, 0.06, shade(iron, 1.15), 'xXyYzZ', 0.5);
     m.pop();
   });
-  c.solid(0, (fl + top) / 2, CZ, hx, H / 2, 0.06);
+  c.solid((RX - hx) / 2, (fl + top) / 2, CZ, (RX + hx) / 2, H / 2, 0.06);
   // (its side walls in boards of their own, cut at the bars: they are in the back's cool light, the room's are not)
   const yr = fl + 0.95;
   for (const s of [-1, 1]) {
@@ -830,22 +902,20 @@ function sheriff(c: RoomCtx): void {
       const y0 = yr + 0.04 + ((top - yr - 0.04) * i) / n;
       const y1 = yr + 0.04 + ((top - yr - 0.04) * (i + 1)) / n - 0.012;
       const k = 0.94 + 0.1 * hash1(i * 7 + s);
-      const x = s * (hx - 0.06);
+      const x = s > 0 ? RX - 0.06 : 0.06 - hx;
       if (s < 0) quad(m, [x, y0, CZ - 0.02], [x, y0, zb], [x, y1, zb], [x, y1, CZ - 0.02], shade(0xd4c0a6, k));
       else quad(m, [x, y0, zb], [x, y0, CZ - 0.02], [x, y1, CZ - 0.02], [x, y1, zb], shade(0xd4c0a6, k));
     }
-    slab(m, s * (hx - 0.05), yr, (CZ - 0.02 + zb) / 2, 0.075, 0.09, CZ - 0.02 - zb, 0x6a4028, 'xXyY', 0.1);
+    slab(m, s > 0 ? RX - 0.05 : 0.05 - hx, yr, (CZ - 0.02 + zb) / 2, 0.075, 0.09, CZ - 0.02 - zb, 0x6a4028, 'xXyY', 0.1);
     m.grainPop();
   }
   put(m, -(hx - 1.05), fl, zb + 0.42, 0, () => cot(m));
   c.solid(-(hx - 1.05), fl + 0.28, zb + 0.42, 0.95, 0.28, 0.36);
   // the bars in the window, close to the glass
-  m.push().translate(SHERIFF_BARRED, 1.77, zb - 0.05);
-  for (let i = 0; i < 6; i++) m.rod([-0.42 + i * 0.168, 0, 0], [-0.42 + i * 0.168, 0.96, 0], 0.016, 0.016, 6, 0x4c4a56, 0.45);
-  m.pop();
+  for (const x of SHERIFF_BARRED) for (const u of [-0.3, -0.15, 0, 0.15, 0.3]) m.rod([x + u, 1.77, zb - 0.05], [x + u, 2.73, zb - 0.05], 0.015, 0.015, 6, 0x4c4a56, 0.45);
   put(m, 0.35, fl, zb + 0.35, 0, () => turned(m, [[0.12, 0], [0.15, 0.26], [0.155, 0.28]], 9, 0x7a7a74, 0.4, false, 2));
   // somebody has been counting days
-  m.push().translate(-2.9, 1.7, zb + 0.045);
+  m.push().translate(-0.45, 1.75, zb + 0.045);
   for (let g = 0; g < 4; g++) {
     for (let i = 0; i < 4; i++) pane(m, g * 0.24 + i * 0.04, g * 0.24 + i * 0.04 + 0.009, -0.07, 0.06 + 0.02 * hash1(g * 9 + i), 0, 0x2a2018);
     if (g < 3) quad(m, [g * 0.24 - 0.02, -0.05, 0.001], [g * 0.24 - 0.012, -0.06, 0.001], [g * 0.24 + 0.15, 0.05, 0.001], [g * 0.24 + 0.142, 0.06, 0.001], 0x2a2018);
@@ -853,12 +923,12 @@ function sheriff(c: RoomCtx): void {
   m.pop();
 
   // ---- the desk, its panelled face to the door: the star, the ledger, the pen, and room at the near edge for forty dollars
-  const DX = -2.35;
-  const DZ = -3.3;
+  const DX = -0.85;
+  const DZ = -3.75;
   put(m, DX, fl, DZ, 0, () => {
     desk(m, 1.6, 0x8a4e30);
-    star(m, -0.55, 0.79, 0.08, 0.1);
-    ledger(m, 0.02, 0.79, -0.04, 0.05);
+    star(m, -0.36, 0.79, 0.16, 0.1);
+    ledger(m, 0.08, 0.79, -0.06, 0.05);
     // the pen in its well
     turned2(m, 0.52, 0.788, -0.02, [[0.05, 0], [0.052, 0.03], [0.034, 0.055], [0.026, 0.075], [0.032, 0.082]], 0x2c3444);
     wire(m, [0.52, 0.85, -0.02], [0.565, 0.95, -0.05], 0.004, 0xd8ccac);
@@ -867,8 +937,10 @@ function sheriff(c: RoomCtx): void {
   c.solid(DX, fl + 0.4, DZ, 0.8, 0.4, 0.42);
   put(m, DX + 0.05, fl, DZ - 0.82, 0.12, () => chair(m));
   c.post(DX + 0.05, DZ - 0.82, 0.2, 0.95);
-  put(m, DX - 0.5, fl, DZ + 1.0, 2.5, () => chair(m));
-  c.post(DX - 0.5, DZ + 1.0, 0.2, 0.95);
+  c.spot('sheriff-desk', 'paper', DX + 1.25, DZ - 0.85, -0.25, 0, 0.5);
+  c.spot('sheriff-floor', 'sweep', DX - 1.75, DZ + 1.35, 0.5, 0, 0.65);
+  put(m, DX - 0.85, fl, DZ + 0.95, 2.6, () => chair(m));
+  c.post(DX - 0.85, DZ + 0.95, 0.2, 0.95);
   // the lamp, hung low over the ledger: the one bright thing in the room
   shadeLamp(m, DX + 0.05, fl + 1.98, DZ, top);
   c.light(DX + 0.05, fl + 1.72, DZ + 0.02, 5, 1.6);
@@ -880,19 +952,19 @@ function sheriff(c: RoomCtx): void {
     coffeePot(m, 0.03, 0.995, 0.06);
   });
   c.post(sx, sz, 0.33, 1.1);
-  put(m, sx + 0.75, fl, sz + 1.0, 3.6, () => chair(m));
-  c.post(sx + 0.75, sz + 1.0, 0.2, 0.95);
-  // split wood in a box by it
-  put(m, hx - 0.42, fl, sz - 0.1, Math.PI / 2, () => {
+  put(m, -hx + 0.45, fl, -0.95, 1.9, () => chair(m));
+  c.post(-hx + 0.45, -0.95, 0.2, 0.95);
+  // split wood in a box, across the room where there is space for it
+  put(m, -hx + 0.32, fl, CZ + 0.55, Math.PI / 2, () => {
     slab(m, 0, 0.2, 0, 0.8, 0.4, 0.5, WOOD.dark, 'xXzZ');
     for (let i = 0; i < 9; i++) m.rod([-0.34, 0.36 + 0.06 * (i % 3), -0.18 + (i % 5) * 0.09], [0.34, 0.38 + 0.05 * (i % 2), -0.2 + ((i * 3) % 5) * 0.1], 0.05, 0.045, 5, shade(0x8a6844, 0.7 + 0.4 * hash1(i)));
   });
-  c.solid(hx - 0.42, fl + 0.25, sz - 0.1, 0.27, 0.25, 0.42);
+  c.solid(-hx + 0.32, fl + 0.25, CZ + 0.55, 0.27, 0.25, 0.42);
 
   // ---- right of the door: the safe, then the rifles over a cupboard; left: the mesa, and who is wanted on it
-  put(m, hx - 0.38, fl, -0.85, -Math.PI / 2, () => safe(m, 0.8, 1.05));
-  c.solid(hx - 0.38, fl + 0.58, -0.85, 0.35, 0.58, 0.42);
-  put(m, hx, fl, -2.0, -Math.PI / 2, () => {
+  put(m, RX - 0.38, fl, -1.95, -Math.PI / 2, () => safe(m, 0.8, 1.05));
+  c.solid(RX - 0.38, fl + 0.58, -1.95, 0.35, 0.58, 0.42);
+  put(m, RX, fl, -3.1, -Math.PI / 2, () => {
     const col = 0x8a4e30;
     slab(m, 0, 0.36, 0.19, 1.2, 0.72, 0.38, col, 'xXZ', 0.15);
     slab(m, 0, 0.735, 0.2, 1.26, 0.04, 0.43, shade(col, 1.2), 'xXyYZ', 0.3);
@@ -902,13 +974,13 @@ function sheriff(c: RoomCtx): void {
     }
     put(m, 0, 0.755, 0.02, 0, () => gunRack(m, 6, col, 4));
   });
-  c.solid(hx - 0.2, fl + 1.05, -2.0, 0.22, 1.05, 0.63);
+  c.solid(RX - 0.2, fl + 1.05, -3.1, 0.22, 1.05, 0.63);
   put(m, -hx, fl, 0, Math.PI / 2, () => {
     // (this wall's x runs back from the street)
     wallMap(m, 1.85, 1.72, 1.9, 1.25);
     for (let i = 0; i < 6; i++) {
-      const x = 5.02 + (i % 3) * 0.43;
-      const y = 2.02 - Math.floor(i / 3) * 0.58;
+      const x = 4.86 + (i % 2) * 0.43;
+      const y = 2.36 - Math.floor(i / 2) * 0.55;
       m.push().translate(x, y, 0.04).rotate(0, 0, (hash1(i * 7) - 0.5) * 0.05);
       slab(m, 0, 0, 0, 0.36, 0.5, 0.006, shade(0xe0d2ae, 0.92 + 0.1 * hash1(i * 3)), 'xXyYZ');
       slab(m, 0, 0.2, 0.004, 0.27, 0.045, 0.002, 0x3a2a24, 'Z');
@@ -925,9 +997,9 @@ function sheriff(c: RoomCtx): void {
   });
   put(m, 0, 0, zf - 0.02, Math.PI, () => pegs(m, -1.15, fl + 1.72, 3, 5));
   // the keys, on the wall by the cell
-  put(m, hx, fl, 0, -Math.PI / 2, () => {
-    slab(m, -5.9, 1.62, 0.02, 0.2, 0.2, 0.03, 0x6a4028, 'xXyYZ');
-    keyRing(m, -5.9, 1.6);
+  put(m, RX, fl, 0, -Math.PI / 2, () => {
+    slab(m, CZ + 0.3, 1.62, 0.02, 0.2, 0.2, 0.03, 0x6a4028, 'xXyYZ');
+    keyRing(m, CZ + 0.3, 1.6);
   });
 }
 
@@ -943,18 +1015,21 @@ function guns(c: RoomCtx): void {
   const CZ = -4.0;
   const L = 5.6;
   const cx = -hx + L / 2 + 0.05;
+  const clear = 1.85; // the end of the counter kept clear for the cloth
   put(m, cx, fl, CZ, 0, () => {
     counter(m, L, 0x5a3a26, 3);
-    const y = 1.045;
+    const y = COUNTER_TOP;
     // a tray lined with green cloth, and five revolvers on it
     slab(m, 0.6, y + 0.01, -0.22, 1.5, 0.05, 0.42, 0x3a2418, 'xXYzZ', 0.3);
     slab(m, 0.6, y + 0.037, -0.22, 1.42, 0.004, 0.34, 0x2a4a34, 'Y');
     for (let i = 0; i < 5; i++) revolver(m, 0.06 + i * 0.27, y + 0.052, -0.22, 0.5 + 0.2 * hash1(i));
     oilLamp(m, -0.7, y, -0.3, 1.15);
     goods(m, -2.3, -1.2, y, -0.12, 'ammo', 7, 0.3);
-    papers(m, 1.9, y, -0.2, 2, 8);
+    papers(m, 2.55, y, -0.2, 2, 8, 0.14, 0.2);
   });
   c.solid(cx, fl + 0.5, CZ - 0.27, L / 2 + 0.05, 0.52, 0.36);
+  c.spot('guns-counter', 'wipe', cx + clear, CZ - 0.63 - REACH.edge, 0, COUNTER_TOP, 0.3);
+  c.spot('guns-floor', 'sweep', 0.95, -2.1, 2.6, 0, 0.8);
   // the back wall: his stock, two rows of it
   m.push().translate(0, fl, zb);
   slab(m, -0.7, 1.75, 0.02, 5.6, 1.5, 0.03, 0x8a6a4a, 'xXyYZ');
@@ -978,11 +1053,13 @@ function guns(c: RoomCtx): void {
     slab(m, 1.2, 1.12, 0.12, 0.2, 0.08, 0.05, 0x46423e, 'xXyYzZ', 0.5);
     slab(m, 1.2, 1.12, 0.24, 0.2, 0.08, 0.05, 0x46423e, 'xXyYzZ', 0.5);
     m.rod([0.75, 1.14, 0.18], [1.75, 1.14, 0.18], 0.016, 0.014, 7, 0x2c2c32, 0.7);
-    goods(m, -2.1, -0.9, 0.92, 0.0, 'tins', 9, 0.2);
-    for (let i = 0; i < 6; i++) m.rod([-0.5 + i * 0.13, 0.93, 0.02], [-0.44 + i * 0.13, 0.935, 0.22], 0.012, 0.008, 5, i % 2 ? 0x6a4a2a : 0x4a4844, 0.3);
+    goods(m, -2.1, -1.35, 0.92, 0.0, 'tins', 9, 0.2);
+    for (let i = 0; i < 4; i++) m.rod([-0.18 + i * 0.13, 0.93, 0.02], [-0.12 + i * 0.13, 0.935, 0.22], 0.012, 0.008, 5, i % 2 ? 0x6a4a2a : 0x4a4844, 0.3);
     oilLamp(m, 0.35, 0.92, -0.12, 1.1);
   });
   c.solid(-0.9, fl + 0.45, zb + 0.36, 2.2, 0.46, 0.34);
+  // (between the tins and the files)
+  c.spot('guns-bench', 'hammer', -0.9 - 0.78, zb + 0.36 + 0.33 + REACH.edge, Math.PI, 0.92, 0.3);
   c.light(-0.6, fl + 1.9, zb + 1.3, 6, 1.1);
   // the stove by the bench
   put(m, c.flue[0] + 0.6, fl, c.flue[1], 0, () => stove(m, 1.25));
@@ -1069,9 +1146,9 @@ function store(c: RoomCtx): void {
   const CZ = -5.7;
   put(m, -0.9, fl, CZ - 0.6, 0, () => {
     counter(m, 6.4, 0x8a5a34, 8);
-    const y = 1.045;
-    scales(m, 1.7, y, -0.26);
-    papers(m, 0.5, y, -0.2, 3, 12);
+    const y = COUNTER_TOP;
+    scales(m, 2.0, y, -0.26);
+    papers(m, 0.36, y, -0.2, 3, 12, 0.14, 0.2);
     // the book you sign for dynamite
     slab(m, -0.1, y + 0.02, -0.22, 0.42, 0.03, 0.3, 0x3a1c16, 'xXyYzZ', 0.2);
     slab(m, -0.2, y + 0.037, -0.22, 0.19, 0.006, 0.27, 0xd8c8a0, 'Y');
@@ -1089,6 +1166,9 @@ function store(c: RoomCtx): void {
     oilLamp(m, -2.4, y, -0.3, 1.2);
   });
   c.solid(-0.9, fl + 0.5, CZ - 0.87, 3.27, 0.52, 0.36);
+  // (between the papers and the scales)
+  c.spot('store-counter', 'wipe', -0.9 + 1.13, CZ - 0.6 - 0.63 - REACH.edge, 0, COUNTER_TOP, 0.3);
+  c.spot('store-floor', 'sweep', 2.3, -3.6, -2.7, 0, 0.8);
   shadeLamp(m, -2.0, fl + 2.25, CZ - 0.6, top, 0x3a3a34);
   shadeLamp(m, 1.0, fl + 2.25, CZ - 0.6, top, 0x3a3a34);
   c.light(-0.6, fl + 2.0, CZ - 0.2, 8.5, 1.35);
@@ -1127,6 +1207,7 @@ function store(c: RoomCtx): void {
   crate(m, 3.0, -8.9, fl, 0.7, 0.2);
   crate(m, 3.0, -8.9, fl + 0.7, 0.5, 0.6);
   c.solid(3.0, fl + 0.6, -8.9, 0.38, 0.6, 0.38);
+  c.spot('store-stock', 'crate', 3.0 - 0.9, -8.9, Math.PI / 2, 0, 0.45);
   // ---- hung from the joists: pans, a coil of rope, lanterns nobody has bought
   for (let i = 0; i < 6; i++) {
     const x = -4.2 + i * 0.42;
@@ -1161,7 +1242,7 @@ function telegraph(c: RoomCtx): void {
   const cx = -hx + L / 2 + 0.03;
   put(m, cx, fl, CZ, 0, () => {
     counter(m, L, 0x6a4428, 5, 1.05);
-    const y = 1.115;
+    const y = COUNTER_TOP + 0.07;
     // the grille: posts, a rail, brass bars, with a window to talk through
     slab(m, 0, y + 0.86, -0.3, L, 0.07, 0.08, 0x5a3420, 'xXyYzZ', 0.3);
     for (let i = 0; i <= 4; i++) slab(m, -L / 2 + 0.04 + ((L - 0.08) * i) / 4, y + 0.42, -0.3, 0.07, 0.84, 0.07, 0x5a3420, 'xXzZ', 0.3);
@@ -1177,7 +1258,7 @@ function telegraph(c: RoomCtx): void {
     turned2(m, -1.15, y, 0.02, [[0.03, 0], [0.032, 0.04], [0.016, 0.05]], 0x1c2430);
   });
   c.solid(cx, fl + 1.0, CZ - 0.28, L / 2 + 0.03, 1.0, 0.36);
-  c.sign('Telegrams', cx - 1.6, fl + 2.16, CZ - 0.26, 0, 1.4, 0.35, { bg: '#2c2a2e', sub: 'Ten words, forty cents' });
+  nameBoard(c.d, m, 'Telegrams', cx - 1.6, fl + 2.16, CZ - 0.24, 1.4, 0.35, { bg: '#2c2a2e', sub: 'Ten words, forty cents' });
   // ---- the key, on a bench under the back wall, the wires going up from it
   put(m, -1.0, fl, zb + 0.38, 0, () => {
     const col = 0x6a4a30;
@@ -1214,6 +1295,8 @@ function telegraph(c: RoomCtx): void {
     for (const x of [-0.7, 0.7]) slab(m, x, 0.66, -0.2, 0.06, 0.5, 0.05, 0x5a3c26, 'xXzZ');
   });
   c.solid(-hx + 0.3, fl + 0.24, -1.7, 0.21, 0.24, 0.8);
+  c.spot('telegraph-bench', 'paper', -hx + 0.3 + 0.56, -1.9, Math.PI / 2, 0.475, 0.3);
+  c.spot('telegraph-floor', 'sweep', 2.3, -2.6, -0.6, 0, 0.7);
   put(m, hx - 0.45, fl, -0.7, 0, () => {
     sack(m, 0, 0, 0, 8, 1.1);
     sack(m, -0.45, 0, 0.12, 5, 0.9);

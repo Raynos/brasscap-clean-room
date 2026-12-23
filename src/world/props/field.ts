@@ -103,6 +103,17 @@ export class Stretches {
       this.free.splice(i, 1);
     }
   }
+  /** Take back just this stretch, given up a moment ago: false if a part of it is in use. */
+  claim(at: number, n: number): boolean {
+    const i = this.free.findIndex((f) => f[0] <= at && at + n <= f[0] + f[1]);
+    if (i < 0) return false;
+    const [f0, fn] = this.free[i]!;
+    const parts: [number, number][] = [];
+    if (at > f0) parts.push([f0, at - f0]);
+    if (at + n < f0 + fn) parts.push([at + n, f0 + fn - at - n]);
+    this.free.splice(i, 1, ...parts);
+    return true;
+  }
   clear(): void {
     this.free = [[0, this.size]];
   }
@@ -192,6 +203,11 @@ export class PackField {
   /** The packs' shapes are here: what stands in the field will be seen. */
   get ready(): boolean {
     return packsLoaded();
+  }
+
+  /** How far levels of detail reach on this tier, against the phone's. */
+  get reach(): number {
+    return (smallBase.per > 500 ? DESKTOP : PHONE).reach;
   }
 
   /** Stand a piece at (x, z), turned `yaw` radians; `y` when not on the ground. Its colliders go with it. */
@@ -611,10 +627,9 @@ export class PackField {
       this.room.give(a0, n0);
       at = this.room.take(v.n);
       if (at < 0) {
-        this.room.take(n0);
-        p.lod = -1;
-        this.room.give(a0, n0);
-        p.n = 0;
+        // (its own corners are still there: hold on to that very stretch. Giving it back twice let
+        // two pieces have the same corners, and beams 160 m long lay across the town)
+        this.room.claim(a0, n0);
         return 0;
       }
     } else if (p.lod >= 0) this.room.give(p.at, p.n);

@@ -1,6 +1,7 @@
 import type { HumanAnim } from './humanAnim';
 import type { SpokenLine } from './speaking';
 import { lineSecs, scriptLine } from '../story/script';
+import { loudAt, voiceOf } from '../story/voices';
 
 type Actor = HumanAnim | null | undefined;
 type Words = {who: string; text: string};
@@ -33,6 +34,8 @@ export class DialogueMotion {
       return { ...fallback, seconds: Math.max(.8, fallback.text.split(/\s+/).length / 2.6 + .4), scene };
     }
     const {who, text} = scriptLine(id);
-    return {id, who, text, scene, seconds: lineSecs(id)};
+    const voice = voiceOf(id, drifter);
+    return {id, who, text, scene, seconds: voice?.secs ?? lineSecs(id),
+      loudAt: voice?.loud.length ? t => loudAt(id, drifter, t) : undefined};
   }
 }
