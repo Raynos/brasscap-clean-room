@@ -2,6 +2,7 @@
 """Cut the rendered takes into single sounds, choose among them by measurement, and pack them for the game.
 
   pack.py cut [family ...]     .shots/audio/raw/sfx/<family>/<seed>.wav -> .shots/audio/cuts/<family>.json + wavs
+  pack.py look [clip ...]      the cuts in numbers
   pack.py build                cuts -> public/audio/<pack>.mp3 and src/audio/bank.json
 
 A pack is one short mono file: a tick, then the clips with a breath of nothing between them. The tick is how the game
@@ -119,6 +120,51 @@ def events(x, longest, shortest, hp):
     return y, out
 
 
+# what is over in a moment and must be heard the moment it is asked for: cut at the strike, not at the murmur before it
+STRUCK = {"revolver", "rifle", "shotgun", "buffalo", "lever", "cartridge", "dry_fire", "ricochet", "explosion", "boot_dirt", "boot_wood",
+          "boot_rock", "boot_metal", "hoof_dirt", "hoof_rock", "hoof_wood", "hit_flesh", "hit_blunt", "hit_blade", "hit_wood", "hit_rock",
+          "hit_tin", "bodyfall", "glass", "chuff", "chuff_fast", "clack", "coupler", "engine_bell", "queen_bite", "bell", "pick"}
+
+
+def strikes(x, longest, shortest, hp):
+    """Every blow in a take, from 3 ms before it lands to where it has died or the next begins."""
+    y = sosfiltfilt(butter(2, hp, "highpass", fs=SR, output="sos"), x)
+    e, n = env_db(y, 2)
+    top = e.max()
+    if top < -50:
+        return y, []
+    before = np.array([e[max(0, i - 20) : max(1, i - 2)].mean() for i in range(len(e))])
+    rise = e - before
+    hits, i = [], 1
+    while i < len(e) - 1:
+        if rise[i] > 8 and e[i] > top - 20:
+            # up to its top (30 ms at most), then back down its face to where it began
+            pk = i + int(np.argmax(e[i : i + 15]))
+            a = pk
+            while a > 0 and pk - a < 15 and e[a - 1] > e[pk] - 14:
+                a -= 1
+            hits.append((a, pk, float(e[pk]), float(e[pk] - before[a])))
+            i = pk + int(shortest * SR / n)
+        else:
+            i += 1
+    out = []
+    for k, (a, pk, peak, clear) in enumerate(hits):
+        end = min(a + int(longest * SR / n), len(e) - 1, hits[k + 1][0] - 4 if k + 1 < len(hits) else len(e))
+        b = pk + 5
+        while b < end and e[b : b + 15].max() > peak - 42:
+            b += 1
+        # something bigger later on in it: that is the blow, and this was only the way up to it
+        top_at = a + int(np.argmax(e[a:b]))
+        if (top_at - a) * n > 0.045 * SR:
+            a = top_at
+            while top_at - a < 15 and e[a - 1] > e[top_at] - 14:
+                a -= 1
+            peak = float(e[top_at])
+        if (b - a) * n >= shortest * SR and not any(abs(o["b"] - b * n) < 0.03 * SR for o in out):
+            out.append({"a": max(0, a * n - int(0.003 * SR)), "b": b * n, "peak": peak, "clear": clear})
+    return y, out
+
+
 def cut(only):
     for pack, (_, _, clips) in PACKS.items():
         for name, (fam, want, longest, shortest, hp) in clips.items():
@@ -126,7 +172,7 @@ def cut(only):
                 continue
             got = []
             for take in sorted((RAW / fam).glob("*.wav")):
-                y, ev = events(load(take), longest, shortest, hp)
+                y, ev = (strikes if name in STRUCK else events)(load(take), longest, shortest, hp)
                 for v in ev:
                     c = y[v["a"] : v["b"]].copy()
                     if name == "dry_fire" and len(c) > 0.2 * SR:
@@ -239,5 +285,16 @@ def build():
     print(f"all: {bytes_ / 1e6:.2f} MB to fetch, {held / 1e6:.1f} MB if every one were held at once")
 
 
+def look(only):
+    """Each clip in numbers: how soon it hits, where its weight is, how much of it a phone cannot play."""
+    for f in sorted(CUTS.glob("*/*.wav")):
+        if only and f.parent.name not in only:
+            continue
+        x, sr = sf.read(f)
+        s, fr = np.abs(np.fft.rfft(x)) ** 2, np.fft.rfftfreq(len(x), 1 / sr)
+        print(f"{f.parent.name + ' ' + f.stem:16} {len(x) / sr:5.2f} s  loudest at {np.argmax(np.abs(x)) / sr:5.3f} s  "
+              f"centre {(s * fr).sum() / s.sum():5.0f} Hz  under 400 Hz {s[fr < 400].sum() / s.sum():4.0%}")
+
+
 if __name__ == "__main__":
-    {"cut": lambda: cut(sys.argv[2:]), "build": build}[sys.argv[1]]()
+    {"cut": lambda: cut(sys.argv[2:]), "build": build, "look": lambda: look(sys.argv[2:])}[sys.argv[1]]()
