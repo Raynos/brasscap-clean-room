@@ -51,6 +51,12 @@ export function pointAt(way: readonly P2[], s: number): { x: number; z: number; 
   }
 }
 
+/** Whether somebody stands where the way ends: what the walk was for may begin (not where it set out from). */
+export function atEnd(way: readonly P2[], p: P2): boolean {
+  const e = way.at(-1)!;
+  return Math.hypot(p.x - e.x, p.z - e.z) < 5;
+}
+
 /** The nearest place on the way to somebody: how far along, and how far off it. */
 export function nearestOn(way: readonly P2[], p: P2): { s: number; off: number } {
   let best = { s: 0, off: Infinity };

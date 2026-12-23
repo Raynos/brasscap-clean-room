@@ -77,6 +77,7 @@ export class Extras implements System {
     this.activities = new Activities(g, this.hud);
     // nothing new comes up over a race, or over a boss: the Queen's hunt and a boss's fight have the stage
     this.happenings.busy = () => this.payroll.active || !!this.activities.run || !!g.story?.director.scene || !!g.queen?.mob || g.mobs.list.some((m) => m.def.boss && m.aggro && !m.dead);
+    g.rpg.quests.hush = () => this.happenings.run?.def.kind === 'raid';
     this.happenings.talking = () => g.rpg.npcs.list.some((n) => n.talking);
     this.happenings.carried = () => !!g.train.riding || g.rides.lifts.some((l) => l.riding);
     this.activities.busy = () => {
@@ -112,7 +113,7 @@ export class Extras implements System {
     if (at && was && at.name === was.name && Math.hypot(at.x - was.x, at.z - was.z) < 4) return;
     if (!at && !was) return;
     this.pointed = at;
-    this.g.rpg.quests.pointAt(at && { questId: '', label: at.name, x: at.x, z: at.z });
+    this.g.rpg.quests.pointAt(at && { questId: '', label: at.name, x: at.x, z: at.z }, this.happenings.run?.def.id);
   }
   private pointed: { name: string; x: number; z: number } | null = null;
 
