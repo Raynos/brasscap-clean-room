@@ -1116,7 +1116,9 @@ const bessFight: Fight = (m) => {
     if (a && fire(m, a, ph >= 3 ? 0.7 : 1)) return;
   }
   maybeFlip(m, 1.5, 3);
-  if (m.dist > m.def.range * 0.9) approach(m, sp, 0.15);
+  // (at the far end of a roof with her barrels, she lets them come to her: trainfight.ts)
+  if (mem.perch === 1 && m.dist > 4.5) m.facePlayer();
+  else if (m.dist > m.def.range * 0.9) approach(m, sp, 0.15);
   else strafe(m, sp * 0.3);
 };
 

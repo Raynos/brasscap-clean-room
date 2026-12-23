@@ -1041,7 +1041,14 @@ export class Mob implements MobView {
     keepOnFrame(f, _a.x + (dx / d) * 1.9, _a.z + (dz / d) * 1.9, this.body.radius, _xz);
     // (no room on that deck but on top of them: it waits)
     if (Math.hypot(_xz.x - _a.x, _xz.z - _a.z) < 1) return false;
-    this.frame!.node.getWorldQuaternion(_q);
+    return this.hopTo(f, _xz.x, _xz.z);
+  }
+
+  /** In one jump on to a deck of the train, which is its ground from then on. False if it is in the middle of something. */
+  hopTo(f: MobFrame, x: number, z: number): boolean {
+    if (this.dead || this.hop || this.cur || this.staggerT > 0 || !this.frame || f === this.frame) return false;
+    const from = f.node.worldToLocal(this.frame.node.localToWorld(this.pos.clone()));
+    this.frame.node.getWorldQuaternion(_q);
     const turn = 2 * Math.atan2(_q.y, _q.w);
     f.node.getWorldQuaternion(_q);
     this.yaw = wrap(this.yaw + turn - 2 * Math.atan2(_q.y, _q.w));

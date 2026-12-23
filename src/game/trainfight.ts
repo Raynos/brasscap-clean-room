@@ -15,6 +15,7 @@ import * as THREE from 'three';
 import { bus } from '../core/events';
 import type { Deck, VehicleModel } from '../world/props/rolling';
 import type { Game, System } from './game';
+import { Barrels } from './bess-barrels';
 import type { Mob, MobFrame, FrameSolid } from './mobs/mob';
 import type { Train } from './train';
 
@@ -263,11 +264,14 @@ export class TrainFight implements System {
   private shielding = false;
   private readonly wounds = new Wounds();
   private barkT = 0;
+  private readonly barrels: Barrels;
+  private barrelT = 0;
   private bessAt: number;
   private keyAt: number;
 
   constructor(g: Game) {
     this.g = g;
+    this.barrels = new Barrels(g);
     this.train = g.train;
     this.cruise = g.train.throttle;
     for (const v of this.train.vehicles) {
@@ -484,6 +488,8 @@ export class TrainFight implements System {
         if (b.aggro) g.mobs.bark(b, "Just you and me now, drifter.");
       }
     } else this.shielding = false;
+    if (b && !b.dead && b.aggro && !shield && !train.driving) this.fallBack(b, dt);
+    this.barrels.update(dt);
 
     // she feeds the firebox as the fight turns on her
     if (b && b.aggro && !train.driving) {
@@ -500,6 +506,37 @@ export class TrainFight implements System {
       this.boostPhase = 1;
       if (!train.driving) train.throttle = this.cruise;
     }
+  }
+
+  /**
+   * She does not stand on the coal and be shot. Hurt enough, she goes back
+   * over the drifter's head to the far end of the red boxcar's roof and rolls
+   * barrels down it; hurt more, back to the tender with the fire roaring.
+   */
+  private fallBack(b: Mob, dt: number): void {
+    const g = this.g;
+    const mid = (b.mem.phase ?? 1) === 2;
+    const f = this.byCar[mid ? CAR.boxcar1 : CAR.tender]![0]!;
+    b.mem.perch = mid ? 1 : 0;
+    if (b.frame !== f) {
+      if (!b.frame || !this.frames.has(b.frame)) return;
+      if (b.hopTo(f, 0, mid ? f.minZ + 0.9 : 1.2)) {
+        this.barrelT = 2;
+        g.vfx.poof(b.center(_v), [0.9, 0.9, 0.92], 2.6);
+        g.cam.shake(0.3);
+        bus.emit('sfx', { name: 'steam_burst', pos: { x: b.wpos.x, y: b.wpos.y, z: b.wpos.z } });
+        bus.emit('toast', { text: mid ? 'Bess is on the boxcar roof. Jump her barrels, or shoot them.' : 'Bess is back on the tender.', kind: 'info' });
+      }
+      return;
+    }
+    if (!mid || (this.barrelT -= dt) > 0 || b.staggered || b.busy) return;
+    f.node.worldToLocal(_v.copy(g.player.pos));
+    const off = _v.z - b.pos.z;
+    // (up close she has the maul; and nothing is rolled at one who is not on the roof, or who has a blow coming already)
+    if (Math.abs(off) < 4 || Math.abs(_v.y - f.y) > 2.2 || _v.z < f.minZ - 1 || _v.z > f.maxZ + 1 || g.mobs.underBlow) return;
+    const way = off > 0 ? 1 : -1;
+    const x = Math.max(-0.7, Math.min(0.7, _v.x));
+    if (this.barrels.roll(b, f, x, b.pos.z + way * 0.9, way)) this.barrelT = 2.6;
   }
 
   private bessDown(): void {
