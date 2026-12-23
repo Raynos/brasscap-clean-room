@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LESSONS, lessonText, type Coach } from './coach';
+import { LESSONS, lessonText, Coach } from './coach';
 import type { Game } from './game';
 
 describe('coach lines follow the device in hand', () => {
@@ -18,6 +18,20 @@ describe('coach lines follow the device in hand', () => {
     phone = true;
     g.cam.fpTarget = 0;
     expect(map.when(g,coach)).toBe(true);
+  });
+
+  it('keeps the gun lesson off the glass until the rider has left the cage', () => {
+    let aboard = true;
+    const g = {cam:{},player:{pos:{x:1,z:1}},rpg:{panels:{}},mobs:{list:[]},
+      rides:{lifts:[{riding:false,aboard:()=>aboard}]},combat:{stance:'melee'},
+      state:{level:4,weapon:()=>true,getFlag:(key:string)=>key!=='coach:gun',setFlag() {}},
+      hud:{root:{classList:{contains:()=>false}},messages:{hintStart:()=>true}}} as unknown as Game;
+    const coach = new Coach(g);
+    coach.update(5);
+    expect(coach['now']).toBeNull();
+    aboard = false;
+    coach.update(.6);
+    expect(coach['now']?.id).toBe('gun');
   });
 
   it('touch gets thumb words, keys and mouse get key words', () => {

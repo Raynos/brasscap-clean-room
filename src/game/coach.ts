@@ -152,7 +152,8 @@ export class Coach implements System {
     this.lastZ = p.z;
 
     const busy = !!g.cam.cine || g.rpg.panels.isOpen || g.state.dead || g.paused || !!g.mobs.inCombat ||
-      !!g.story?.page.coversBanner || !!g.story?.opening.on;
+      !!g.story?.page.coversBanner || !!g.story?.opening.on || !!g.train?.riding ||
+      !!g.rides?.lifts.some(l => l.riding || l.aboard());
     if (this.now) {
       // the hand moved to another device: say it in that device's words
       if (hintDevice(input.device, g.hud.root) !== this.shownFor) this.show(this.now);
