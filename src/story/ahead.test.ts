@@ -1,18 +1,36 @@
 import { describe, expect, it } from 'vitest';
+import { ENEMIES } from '../game/data/enemies';
 import { QUESTS } from '../game/data/quests';
-import { linesAhead, TalkAhead } from './ahead';
+import { inVoice, isCommon, leaveLines, spotLines } from '../game/mobs/shouts';
+import { KEEP_CALLS } from '../audio/lines';
+import { linesAhead, shoutsOf, TalkAhead } from './ahead';
 import { SCENES } from './scenes';
-import { SCRIPT } from './script';
+import { lineSecs, SCRIPT } from './script';
 import { VOICED } from './voices';
 
 const steps = QUESTS.flatMap((q) => q.objectives.map((_, i) => `${q.id}.${i}`));
 
+const common = SCRIPT.filter((l) => isCommon(l.id));
+
 describe('lines fetched ahead', () => {
+  it('knows whose every shout in a fight is', () => {
+    const bosses = new Set(ENEMIES.flatMap((d) => shoutsOf(d.id)));
+    expect(SCRIPT.filter((l) => /^5\d\./.test(l.id) && !bosses.has(l.id)).map((l) => l.id)).toEqual([]);
+    // (a common foe's are those of his voice: it is all fetched when he is near, and two voices of them are kept)
+    const men = ENEMIES.filter((d) => d.rig === 'humanoid' && !d.boss && !shoutsOf(d.id).length);
+    const near = new Set(men.flatMap((def) => [0, 1, 2, 3].flatMap((x) => [...inVoice([...spotLines(def), ...leaveLines(def)], { def, homeX: x, homeZ: 0 })])));
+    expect(common.filter((l) => !near.has(l.id)).map((l) => l.id)).toEqual([]);
+    const secs = (who: string) => common.filter((l) => l.who === who).reduce((n, l) => n + 1.2 * lineSecs(l.id), 0);
+    const voices = [...new Set(common.map((l) => l.who))].map(secs).sort((a, b) => b - a);
+    expect(voices[0]! + voices[1]!).toBeLessThan(KEEP_CALLS);
+  });
+
   it('has every recorded line that is said over play at hand before its step can call for it', () => {
     const talked = new Set(QUESTS.flatMap((q) => [...q.offer, ...q.progress, ...q.complete].flatMap((l) => (l.id ? [l.id] : []))));
     const staged = new Set(SCENES.flatMap((s) => (s.lines ?? []).map((l) => l.id)));
     // (the first shout of the raid is fetched by extras/happenings.ts, when one may begin)
-    const ahead = new Set(['14.01', ...linesAhead('shout:14.01'), ...steps.flatMap(linesAhead)]);
+    // (and what is shouted in a fight, as whoever shouts it comes near: audiobridge.ts, hail)
+    const ahead = new Set(['14.01', ...linesAhead('shout:14.01'), ...steps.flatMap(linesAhead), ...ENEMIES.flatMap((d) => shoutsOf(d.id)), ...common.map((l) => l.id)]);
     const late = SCRIPT.filter((l) => VOICED[l.id.replace('.', '_')] ?? VOICED[`${l.id.replace('.', '_')}-0`])
       .map((l) => l.id)
       .filter((id) => !talked.has(id) && !staged.has(id) && !ahead.has(id));

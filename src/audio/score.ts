@@ -59,7 +59,8 @@ interface Cue {
 export const CUES: Record<MusicState, Cue> = {
   silence: { track: null, drums: [0, 0], gain: 0, in: 1.5, made: 'silence' },
   // the title, the opening and the ending: the main theme with everybody playing (out on the mesa it goes on without drums)
-  theme: { track: 'mesa', drums: [0.7, 1], gain: 0.9, in: 2, made: 'explore' },
+  // (it opens with the four notes nearly alone: no slow fade over the first of them)
+  theme: { track: 'mesa', drums: [0.7, 1], gain: 0.9, in: 0.3, made: 'explore' },
   explore: { track: 'mesa', drums: [0, 1], gain: 0.8, in: 4, made: 'explore' },
   town: { track: 'brasscap', drums: [1, 1], gain: 0.75, in: 3, made: 'town' },
   canyon: { track: 'sorrow', drums: [0, 1], gain: 0.8, in: 5, made: 'explore' },
