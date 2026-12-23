@@ -67,6 +67,16 @@ describe('the sounds of a scene', () => {
     for (const c of SCENE_CUES.aboard!) expect(c.t < ABOARD.rear - 0.5 || c.t >= ABOARD.dust, c.name).toBe(true);
   });
 
+  it('leaves the street without its bell, and nothing at all at the name in the book', () => {
+    const [well, street, , page, sold] = getScene('ledger')!.shots.map((s) => s.t);
+    expect(due('ledger', well! - 1, street!).map((c) => c.name)).toEqual(['bell_under', 'drip', 'drip']);
+    expect(due('ledger', street!, page!).map((c) => c.name)).toEqual(['tack', 'tack']);
+    expect(due('ledger', sold!, 99)).toEqual([]);
+    expect(airIn('ledger', street!)?.town).toBeUndefined();
+    expect(airIn('ledger', sold!)).toEqual({});
+    expect(NO_MUSIC.has('ledger')).toBe(true);
+  });
+
   it('has nothing to say over the dying eye, and the wave gone by when the river is alone', () => {
     expect(stillIn('falls', 0)).toBe(true);
     expect(stillIn('falls', FALLS.beams - 0.01)).toBe(true);

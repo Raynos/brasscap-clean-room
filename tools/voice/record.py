@@ -5,7 +5,8 @@
   record.py say               a line of the script in both of the voices made for somebody new, to choose between (job file)
   record.py page              the same as docs/v3/build/choices/sound/voice-<who>-a.mp3 and -b.mp3
   record.py jobs vox|drama    a job file for every line; `jobs vox 2` only for lines with no good take yet, round 2;
-                              `jobs vox 2 rosa wen` only theirs, `jobs vox 2 -rosa` everybody's but hers
+                              `jobs vox 2 rosa wen` only theirs, `jobs vox 2 -rosa` everybody's but hers,
+                              `jobs drama 7 51:63` only those numbers
   record.py check vox|drama   listens to every take (Whisper), measures pitch and pace, picks the best
   record.py cut vox           levels the picks into public/voice/<line>.mp3 and writes src/story/voiced.json
   record.py cut drama         the same for those who speak through Fish Audio Drama 3 ("fish" in cast.json: all of
@@ -27,9 +28,9 @@ RUN = "bin/speech/run.sh"
 VOX = "--model ~/projects/weights/store/voxcpm2-mlx"
 TAKES = {"vox": 3, "drama": 2}
 # the quests whose words are final: only these are listened to, recorded and cut
-QUESTS = range(1, 15)
-# and single lines that are final before the rest of their quest is
-LINES = ()
+QUESTS = (*range(1, 15), *range(21, 36), *range(41, 45), *range(51, 58), *range(61, 64))
+# (the Deacon's shout as the great bell falls, and one of Lou's: the words wait for the fights)
+NOT_YET = ("51.05", "57.03")
 # said in a shot that is over so many seconds later (src/story/held.test.ts)
 ROOM = {"4.11": 1.6, "5.20": 3.1, "8.10": 2.45, "9.10": 2.5, "12.32": 3.9, "12.33": 1.6}
 LOUD = re.compile(r"shout|yell|bellow|whoop|brassy|big, flat|urgent")
@@ -42,7 +43,7 @@ def every():
 def script():
     out = []
     for l in every():
-        if int(l["id"].split(".")[0]) not in QUESTS and l["id"] not in LINES:
+        if int(l["id"].split(".")[0]) not in QUESTS or l["id"] in NOT_YET:
             continue
         for who in ([f"player-{i}" for i in range(3)] if l["who"] == "player" else [l["who"]]):
             out.append({**l, "voice": who, "file": l["id"].replace(".", "_") + (who[6:] if who.startswith("player") else "")})
@@ -91,6 +92,8 @@ def page():
 
 def jobs(kind, rnd="1", *who):
     # jobs vox 6 rosa wen: only theirs; jobs vox 5 -rosa -wen: everybody else's
+    nums = [range(int(w.split(":")[0]), int(w.split(":")[1]) + 1) for w in who if ":" in w]
+    who = [w for w in who if ":" not in w]
     # jobs drama 5: only those who speak through it
     out, only = {w[1:] for w in who if w[0] == "-"}, {w for w in who if w[0] != "-"}
     if not only:
@@ -99,7 +102,7 @@ def jobs(kind, rnd="1", *who):
     good = {k for k, v in json.loads(picks.read_text()).items() if v["ok"]} if picks.exists() and rnd != "1" else set()
     rows = []
     for l in script():
-        if l["file"] in good or l["voice"] in out or (only and l["voice"] not in only):
+        if l["file"] in good or l["voice"] in out or (only and l["voice"] not in only) or (nums and not any(int(l["id"].split(".")[0]) in r for r in nums)):
             continue
         wav, warm = ref(l["voice"])
         r = {"id": l["file"], "ref": str(wav)}
@@ -195,7 +198,8 @@ def check(kind, heard=None):
         for wav in sorted(OUT.glob(f"{kind}-*/{l['file']}__t*.wav")):
             key = f"{wav.parent.name}/{wav.name}"
             if key not in seen:
-                if heard:
+                # (a take that is right in every way is enough: the next is listened to only when this one is not)
+                if heard or (best and best[0][0] is False and best[0][2] < 0.25):
                     continue
                 f0, secs = pitch(wav)
                 seen[key] = {"heard": hear(wav), "f0": round(f0), "secs": round(secs, 2)}

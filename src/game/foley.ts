@@ -40,6 +40,8 @@ const HOME = 0.44;
 const TREAD = 0.42;
 /** The wave is past us this long into its sound (sfx.ts, wave). */
 const GONE_BY = 2.18;
+/** The Cistern, the street, Ada's door, the page: when each picture comes (scenes.ts, `ledger`). */
+const [, STREET = 3, ADA = 6, PAGE = 8, SOLD = 12] = (getScene('ledger')?.shots ?? []).map((s) => s.t);
 const BAR = getScene('wakes')?.shots.find((s) => s.frame.includes('glasses'))?.t ?? 10;
 
 export const SCENE_CUES: Readonly<Record<string, readonly Cue[]>> = {
@@ -130,6 +132,16 @@ export const SCENE_CUES: Readonly<Record<string, readonly Cue[]>> = {
     { t: ABOARD.dust + 0.2, name: 'grit' },
     { t: ABOARD.dust + 0.3, name: 'bail' },
   ],
+  // nobody speaks: what is left of the bell, at the bottom of the well; three hats on Main Street, where it should be
+  // heard and is not; and a finger down a page, which stops at a name
+  ledger: [
+    { t: 0.05, name: 'bell_under', vol: 0.4 },
+    { t: 1.3, name: 'drip', vol: 0.8 },
+    { t: 2.35, name: 'drip', vol: 0.55 },
+    { t: STREET + 1.35, name: 'tack', vol: 0.8 },
+    { t: STREET + 1.75, name: 'tack', vol: 0.6 },
+    { t: PAGE + 0.45, name: 'finger', vol: 0.8 },
+  ],
   // (Sato's shout and the brakes are the hunt's own)
   rises: [
     { t: RISES.brakes, name: 'rails', vol: 0.4 },
@@ -170,6 +182,8 @@ const AIR: Readonly<Record<string, readonly (readonly [number, Air])[]>> = {
   wakes: [[WAKES.seen, {}], [BAR, { town: 0.75, wind: 0.15 }], [WAKES.mine, null]],
   // the back of the train, where nobody is: a breath of the rock, and that is all until it moves
   aboard: [[ABOARD.rear, { cave: 0.12 }], [ABOARD.wait, null]],
+  // the padres' water; the street with no bell over it; her door; and the altar, where the drifter reads
+  ledger: [[0, { cave: 0.3 }], [STREET, { wind: 0.3 }], [ADA, { wind: 0.16 }], [PAGE, { wind: 0.06 }], [SOLD, {}]],
   // the river, with nobody on it
   falls: [[FALLS.river, { river: 0.9, wind: 0.15 }]],
 };
@@ -205,9 +219,9 @@ export function worldIn(id: string, t: number): number {
  * Scenes with no music under them: the whistle has the tune, and the theme answers it when they are over; and the mine has
  * to be quiet enough for five knocks, and for what hears them (the run out of it has the music). So with a wall that
  * breathes, and with the Queen: her music begins when she is up, and is done when she is down.
- * And everybody going aboard: the car nobody is in has to be quiet.
+ * And everybody going aboard: the car nobody is in has to be quiet. And the bell, which is not heard any more.
  */
-export const NO_MUSIC: ReadonlySet<string> = new Set(['hand', 'river', 'wakes', 'scales', 'aboard', 'rises', 'falls']);
+export const NO_MUSIC: ReadonlySet<string> = new Set(['hand', 'river', 'wakes', 'scales', 'aboard', 'rises', 'falls', 'ledger']);
 
 /** What the rest of the game may ask for in a scene, and must not have: the engine's own whistle half a second before Sam's
  *  hand is on the cord, and the small splash under the big one. */
