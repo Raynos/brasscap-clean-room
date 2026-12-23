@@ -79,7 +79,9 @@ export class Cab {
   readonly firebox: THREE.Group;
   readonly node: THREE.Object3D;
   readonly cord: THREE.Mesh;
-  sam: Actor | null = null;
+  /** What the fire throws back into the cab. */
+  readonly fire: { intensity: number };
+  sam:Actor | null = null;
   hand: Hand | null = null;
   private chain: Chain | null = null;
   private iron: THREE.Group | null = null;
@@ -97,7 +99,7 @@ export class Cab {
     set.add(this.cord, this.node);
     // the fire, thrown back into the cab; the lantern by the door; a little of the storm's own light
     // (it stands in the throat: the plate's own face is dark, and everything before the door is edged with it)
-    set.lamp([DOOR.x, DOOR.y - 0.08, DOOR.z + 0.05], 0xff7a26, 5.5, { on: this.node, intensity: 1.7, flicker: 0.1 });
+    this.fire = set.lamp([DOOR.x, DOOR.y - 0.08, DOOR.z + 0.05], 0xff7a26, 5.5, { on: this.node, intensity: 1.7, flicker: 0.1 }).light;
   }
 
   /** Sam at the cord: the body behind, and a hand made to be looked at in front of it. */

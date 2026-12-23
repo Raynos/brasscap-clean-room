@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { Physics } from '../physics/physics';
 import { BodyLens } from './bodies';
 import { CameraRig } from './camera';
+import { Director } from './director';
 import type { Shot } from './director-logic';
 import { Player } from './player';
 
@@ -71,5 +72,56 @@ describe('in a scene', () => {
     expect(how({ rank: 'scene' })).toBe('off');
     expect(how({ rank: 'scene', thin: true })).toBe('arm');
     expect(how({ rank: 'talk' })).toBe('arm');
+  });
+});
+
+describe('an animal and a talk', () => {
+  // (Walt's thanks on the Lazy K porch: the line was spoken over a frame full of a red steer)
+  const speaker = { x: 0, y: 1.5, z: 0 };
+  const him = { x: 0, y: 0, z: 1.7 };
+  const talk = async (stock: object[], horse: object | null = null) => {
+    const ph = await Physics.create();
+    ph.addBox(new Vector3(0, -0.5, 0), new Vector3(30, 0.5, 30));
+    ph.step();
+    const d = new Director({ yaw: 0, pitch: 0 }, ph, new PerspectiveCamera(34, 1.6, 0.05, 100));
+    const g = { frames: 1, mobs: { list: [] }, rpg: null, physics: ph, world: { dresser: { stock } }, horse };
+    const lens = new BodyLens(g as never);
+    d.people = lens;
+    d.hero = him;
+    d.ask('talk', { rank: 'talk', subject: speaker, toward: him, dist: 1.9, height: 0.1, side: 0.2, aimTall: -0.23, fov: 34, fovTall: 54 });
+    const pose = d.setShot(1 / 60)!;
+    return { eye: pose.from.clone(), clear: !lens.beasts(pose.from, speaker) };
+  };
+  it('the lens steps round it, wherever one can stand', async () => {
+    const ph = await Physics.create();
+    const probe = new BodyLens({ frames: 1, mobs: { list: [] }, rpg: null, physics: ph, world: { dresser: { stock: [] } } } as never);
+    const inWay = (st: object, eye: Vector3) => {
+      (probe as unknown as { g: { world: { dresser: { stock: object[] } } } }).g.world.dresser.stock = [st];
+      return probe.beasts(eye, speaker);
+    };
+    const bare = (await talk([])).eye;
+    let met = 0;
+    const left: string[] = [];
+    for (let x = -3; x <= 3; x += 0.25) for (let z = -2; z <= 4; z += 0.25) for (let i = 0; i < 8; i++) {
+      const yaw = (i * Math.PI) / 4;
+      // (its middle line keeps a metre from the two of them: it stands in neither)
+      const clear = [speaker, him].every((q) => {
+        const t = Math.max(-0.75, Math.min(1.3, (q.x - x) * Math.sin(yaw) + (q.z - z) * Math.cos(yaw)));
+        return Math.hypot(q.x - x - Math.sin(yaw) * t, q.z - z - Math.cos(yaw) * t) > 0.95;
+      });
+      const steer = { x, y: 0, z, yaw, scale: 1, pose: 'stand' };
+      if (!clear || !inWay(steer, bare)) continue;
+      met++;
+      if (!(await talk([steer])).clear) left.push(`steer (${x}, ${z}) ${i * 45}`);
+    }
+    expect(met).toBeGreaterThan(80);
+    expect(left).toEqual([]);
+    // (and the mare, just got down from, at his back)
+    expect((await talk([], { present: true, mounted: false, pos: { x: 0.9, y: 0, z: 3 }, yaw: 1.2 })).clear).toBe(true);
+  }, 120_000);
+
+  it('one that is out of the way changes nothing', async () => {
+    const bare = (await talk([])).eye;
+    expect((await talk([{ x: 5, y: 0, z: 1, yaw: 0, scale: 1, pose: 'graze' }])).eye.distanceTo(bare)).toBe(0);
   });
 });
