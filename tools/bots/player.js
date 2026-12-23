@@ -1163,33 +1163,59 @@
     return at(id) !== oi;
   };
 
-  /** Shoot the Queen from the roof she is not on, and stay off its edge. */
+  /** The Queen: do what the card says about each of her moves, and shoot her the rest of the time. */
   const queen = async (id, oi) => {
     const t0 = secs();
-    while (at(id) === oi && secs() - t0 < 600) {
-      await sleep(20); // every turn gives the page a frame, whatever below comes back at once
+    let was = '';
+    while (at(id) === oi && secs() - t0 < 900) {
+      await sleep(70);
       if (await alive()) continue;
       if (!g.train.riding) {
+        still();
         await board(id);
         continue;
       }
+      if (g.story.director.scene && !g.story.director.scene.free) {
+        await scenes();
+        continue;
+      }
+      const v = g.train.riding;
+      const line = document.querySelector('.main.task p')?.textContent ?? '';
+      if (line !== was) (was = line), line && log(`her card: ${line}`);
+      const p = pl();
+      const e = g.gfx.camera.position;
+      const look = (c, k = 0.45) => turn(Math.atan2(c.x - e.x, c.z - e.z), Math.atan2(c.y - e.y, Math.hypot(c.x - e.x, c.z - e.z)), k);
+      const along = (k) => push(Math.sin(v.yaw) * k, Math.cos(v.yaw) * k);
+      const l = g.train.toLocal(v, p, new THREE.Vector3());
+      const car = g.train.vehicles.indexOf(v);
+      if (g.state.hp < g.state.maxHp * 0.6) hands.tap('heal');
+      if (g.combat.stance !== 'gun') hands.tap('ranged');
+      if (/next car|get off this car/i.test(line)) {
+        await roofs(car > g.train.vehicles.length / 2 ? 1 : -1, () => g.train.riding !== v || at(id) !== oi, 6);
+        still();
+        continue;
+      }
+      if (/tail/i.test(line) && g.mobs.underBlow) hands.tap('jump');
+      else if (g.mobs.underBlow || /off the mark/i.test(line)) {
+        along(l.z > 0 ? -1 : 1);
+        if (g.mobs.underBlow) hands.tap('dodge');
+        continue;
+      }
+      if (/heard the brass/i.test(line)) {
+        // away from the plate that rang, to the other end of this car
+        const q = g.queen.brass?.plates?.filter((x) => !x.gone).sort((x, y) => x.t - y.t)[0];
+        if (q && q.v === v && flat(q.pos, p) < 6) along(q.at.z > l.z ? -1 : 1);
+        else still();
+      } else if (/keep moving/i.test(line)) along(Math.floor(secs() / 1.4) % 2 ? 0.8 : -0.8);
+      else still();
       const m = g.queen.mob;
-      if (m && !m.dead && !m.burrowed) {
-        const p = pl();
-        const c = m.center(new THREE.Vector3());
-        const e = g.gfx.camera.position;
-        if (g.combat.stance !== 'gun') hands.tap('ranged');
-        const off = turn(Math.atan2(c.x - e.x, c.z - e.z), Math.atan2(c.y - e.y, Math.hypot(c.x - e.x, c.z - e.z)), 0.45);
-        if (off < 0.15) hands.tap('attack');
-        if (g.state.hp < g.state.maxHp * 0.6) hands.tap('heal');
-        if (g.mobs.underBlow && g.train.riding && Math.random() < 0.4) {
-          const yaw = g.train.riding.yaw + (Math.random() < 0.5 ? 0 : Math.PI);
-          push(Math.sin(yaw), Math.cos(yaw));
-          hands.tap('dodge');
-        } else still();
-        void p;
-      } else still();
-      await sleep(80);
+      let c = null;
+      if (/hit the brass/i.test(line)) {
+        const q = (g.queen.brass?.plates ?? []).filter((x) => !x.gone && flat(x.pos, p) > 6 && flat(x.pos, p) < 30 && g.physics.lineOfSight(e, x.pos)).sort((x, y) => flat(x.pos, p) - flat(y.pos, p))[0];
+        if (q) c = q.pos;
+      }
+      if (!c && m && !m.dead && !m.burrowed) c = m.center(new THREE.Vector3());
+      if (c && look(c) < 0.15) hands.tap('attack');
     }
     return at(id) !== oi;
   };
