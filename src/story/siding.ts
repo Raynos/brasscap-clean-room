@@ -2,6 +2,7 @@
 // bodies stood in it; the columns of the page are the thirds of the picture.
 import * as THREE from 'three';
 import type { Game } from '../game/game';
+import { input } from '../input';
 import { Actor } from './actors';
 import { lights } from '../render/lit';
 import { DRIFTERS } from './drifters';
@@ -77,6 +78,7 @@ export function showSiding(game: Game, onPick: (id: number) => void): void {
     if (/^Digit[123]$/.test(e.code)) end(Number(e.code[5]) - 1);
   };
   addEventListener('keydown', key, true);
+  input.take('title', true); // (the pad too: nothing opens over it. The page is loaded afresh from here)
   g.hud.root.append(el);
   el.querySelector('button')!.focus({ preventScroll: true });
 }

@@ -20,6 +20,8 @@ export interface PieceDef {
   far?: number;
   /** What touches the ground: rectangles x0, z0, x1, z1. */
   foot?: number[][];
+  /** What is lettered on it: a print (bills.ts), its middle, its right and its up, how wide and high. */
+  prints?: { n: string; p: number[]; x: number[]; y: number[]; w: number; h?: number; tone?: number }[];
   lamps?: { p: number[]; color: number; radius: number; flicker?: number; intensity?: number; fire?: boolean }[];
 }
 

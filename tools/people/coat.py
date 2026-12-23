@@ -66,9 +66,12 @@ def shirt_front(t, colour, brass):
     return out + [button(d.at_x(.004, 1.43 - k * .068, .010), .0058, np.asarray(brass) * .8, t) for k in range(6)]
 
 
-def coat(t, colour, level=0):
-    """body and sleeves off the body, the skirts hung from the waist in four panels, a short yoke over the shoulders"""
+def coat(t, colour, level=0, cut=None):
+    """body and sleeves off the body, the skirts hung from the waist in four panels, a short yoke over the shoulders.
+    `cut` makes a plainer coat of it, with no yoke, belt or points: how it stands `open`, where its `hem` is, how far it `flare`s"""
     P, W = t.P, t.W
+    stands = cut['open'] if cut else opening
+    weave = cut['weave'] if cut else 'canvas'
     colour = np.asarray(colour, float)
     out = []
     # sleeves to the wrist, and a cuff with a strap
@@ -81,7 +84,7 @@ def coat(t, colour, level=0):
             e = step(1.38, 1.27, y) * step(.93, 1.0, y)
             bend = .5 + np.exp(-((y - 1.18) / .07) ** 2)
             return e * (.0055 * bend * np.sin(y * 120 + 1.3 * np.sin(a + seed) + 2 * np.sin(y * 27 + a)) + .0042 * ripple(p, np.array([26., 16, 26]), seed))
-        q = t.cloth(arm & (P[:, 1] > .93), lambda p: .014 + .010 * step(1.36, 1.2, p[:, 1]) + .006 * step(1.12, .98, p[:, 1]), colour, 'canvas', .9, ease=14, fold=fold, centre=lambda p: np.array([s * SX, 0]))
+        q = t.cloth(arm & (P[:, 1] > .93), lambda p: .014 + .010 * step(1.36, 1.2, p[:, 1]) + .006 * step(1.12, .98, p[:, 1]), colour, weave, .9, ease=14, fold=fold, centre=lambda p: np.array([s * SX, 0]))
         q = clip(q, q.P[:, 1] - .965)
         out.append(q)
         d = Drum(q.P, q.T, cx=s * SX, cz=q.P[q.P[:, 1] < 1.0][:, 2].mean(), low=.95, high=1.1, H=60).ease(2)
@@ -91,21 +94,23 @@ def coat(t, colour, level=0):
             rows.append(d.at(a, 0 * a + max(y, .972), o) * [1, 0, 1] + np.stack([0 * a, y + .003 * np.sin(a + s), 0 * a], 1))
             shade.append(np.full(len(a), c))
         rows = [r[::-1] for r in rows[::-1]]
-        out.append(turned(sheet(rows, colour * .96, 'canvas', .9, t, loop=True, shade=np.concatenate(shade[::-1]), only=W[:, list(bones)].sum(1) > .5), cx=d.c[0], cz=d.c[2]))
+        out.append(turned(sheet(rows, colour * .96, weave, .9, t, loop=True, shade=np.concatenate(shade[::-1]), only=W[:, list(bones)].sum(1) > .5), cx=d.c[0], cz=d.c[2]))
     # the body of it
     d0 = t.drum.ease(5)
 
     def bfold(p):
         y, a = p[:, 1], np.arctan2(p[:, 0], p[:, 2])
         return .003 * ripple(p, np.array([18., 12, 18]), 31) + .0035 * np.exp(-((y - 1.1) / .06) ** 2) * np.sin(a * 13 + 2 * np.sin(y * 30))
-    q = t.cloth((W[:, 5:11].sum(1) < .75) & (P[:, 1] > .95) & (P[:, 1] < 1.60) & (W[:, [12, 13, 15, 16]].sum(1) < .1), lambda p: .026 + .004 * step(1.1, 1.0, p[:, 1]), colour, 'canvas', .9, ease=24, fold=bfold,
+    # (a coat with no yoke over it shows its shoulder seam: there the body of it comes down to the sleeve)
+    ease_ = (lambda p: -.008 * step(.13, .20, np.abs(p[:, 0])) * step(1.34, 1.42, p[:, 1])) if cut else (lambda p: 0)
+    q = t.cloth((W[:, 5:11].sum(1) < (.62 if cut else .75)) & (P[:, 1] > .95) & (P[:, 1] < 1.60) & (W[:, [12, 13, 15, 16]].sum(1) < .1), lambda p: .026 + .004 * step(1.1, 1.0, p[:, 1]) + ease_(p), colour, weave, .9, ease=24, fold=bfold,
                 tint=lambda p: 1 - .35 * np.exp(-(p[:, 0] / .003) ** 2) * (p[:, 2] < 0))
     x, y, z = q.P.T
     a = np.arctan2(x, z)
-    L, R = opening(y)
+    L, R = stands(y)
     gap = np.where(a > 0, a - L, -a - R) * .14
     hole = np.where(y > 1.45, (np.hypot(x / .085, (z + .008) / .082) - 1) * .08, 1)
-    under = np.where(np.abs(x) > .168, y - np.interp(np.abs(x), [.186, .215], [1.02, 1.45]), 1)
+    under = np.where(np.abs(x) > .168, y - np.interp(np.abs(x), [.186, .215], [1.02, 1.45]), 1) if not cut else 1. + 0 * x
     out.append(hem(clip(q, np.minimum.reduce([gap, hole, y - 1.0, under])), .007, lip=.003))
     # the skirts
     drum = Drum(q.P, q.T, cz=-.01, low=.96, high=1.2, H=60).ease(4)
@@ -115,21 +120,27 @@ def coat(t, colour, level=0):
         for j in range(k + 1):
             v = j / k
             y0 = 1.03
-            o = opening(np.array(y0 - .66 * v))[0 if s > 0 else 1]
-            slit = -.13 + .29 * step(.40, 1., v)  # one over the other across the seat; the vent opens below it
+            o = stands(np.array(y0 - .66 * v))[0 if s > 0 else 1]
+            parted_ = step(.36, .96, v)
+            slit = -.17 + (.29 if cut else .52) * parted_  # one over the other across the seat; the vent opens below it, over the trousers
             turn = o + (np.pi - slit - o) * np.linspace(0, 1, n + 1)
             back = (turn - o) / (np.pi - slit - o)
             # two points to each side: a long one at the back, a shorter one at the front edge
             low = .315 + .135 * np.abs(back - np.where(back < .5, .10, .84)) / .45
+            if cut:
+                low = cut['hem'] + .008 * np.sin(turn * 3 + s)
             yy = y0 + (low - y0) * v
             flute = (np.sin(turn * 7 + s) * .55 + np.sin(turn * 12.5 + 2 + v * 1.5) * .45) * .020 * v ** .8
-            r = drum.rad(s * turn, np.maximum(yy, .985)) + .003 + .004 * (s > 0) + .115 * v ** .85 * (.55 + .6 * back) + flute + (.075 if s > 0 else .02) * v ** 2 * back ** 2
+            if cut:
+                r = drum.rad(s * turn, np.maximum(yy, .985)) - .009 + .012 * step(0, .12, v) + .003 * (s > 0) * v + cut['flare'] * v ** .85 + flute * .7
+            else:
+                r = drum.rad(s * turn, np.maximum(yy, .985)) + .003 + (.004 + .010 * step(0, .2, v)) * (s > 0) + .115 * v ** .85 * (.55 + .6 * back) + flute * (1 - .8 * step(.75, 1, back) * (1 - parted_)) + (.075 if s > 0 else .02) * parted_ * back ** 2
             rows.append(drum.c + np.stack([np.sin(s * turn) * r, yy, np.cos(turn) * r], 1))
             edge = 1 - .22 * (np.minimum(back, 1 - back) < .02) - .15 * (v > .97)
-            shade.append((1 + 9 * flute) * edge * (1 - .35 * step(.72, 1, v + .10 * np.sin(turn * 9))) * (.72 if j == 0 else 1))
+            shade.append((1 + 9 * flute) * edge * (1 - .35 * step(.72, 1, v + .10 * np.sin(turn * 9))) * (.72 if j == 0 and not cut else 1))
         rows = np.array(rows)
         F = rows.reshape(-1, 3)
-        h = step(.98, .60, F[:, 1])  # (the seat of it stays with the hips: the tails part low down, not at the belt)
+        h = step(.98, .60, F[:, 1]) if cut else step(.93, .54, F[:, 1])  # (the seat of it stays with the hips: the tails part low down, not at the belt)
         f = np.tile(step(.75, .05, back), k + 1) * .5  # (the front edge goes half way with its tail, so no cloth is drawn out between them)
         l2 = step(.80, .50, F[:, 1])
         w = np.zeros((len(F), 27))
@@ -142,7 +153,9 @@ def coat(t, colour, level=0):
             rows = rows[:, ::-1]
             w = w.reshape(k + 1, n + 1, 27)[:, ::-1].reshape(-1, 27)
             shade = shade.reshape(k + 1, n + 1)[:, ::-1].ravel()
-        out.append(sheet(rows, colour, 'canvas', .92, t, both=True, shade=shade, W=w))
+        out.append(sheet(rows, colour, weave, .92, t, both=True, shade=shade, W=w))
+    if cut:
+        return out
     # a half belt over the seam, from one front edge round the back to the other
     L, R = (float(e) for e in opening(np.array(1.02)))
     m = (40, 24, 10)[level]
@@ -169,9 +182,15 @@ def coat(t, colour, level=0):
             hi, lo = np.where(up, m, hi), np.where(up, lo, m)
         top = np.interp(np.abs(np.sin(a)), [0, 1], [1.02, 1.05])
         e = top + (m - top) * v ** .8
-        p = globe.at(np.stack([np.sin(a) * np.cos(e), np.sin(e), np.cos(a) * np.cos(e)], 1), .013 + .018 * v ** 2 + .007 * v ** 2 * np.sin(a * 9 + 1))
+        # (its hem is turned out in a shallow fold, that stands off the coat and throws a line of shade on it)
+        p = globe.at(np.stack([np.sin(a) * np.cos(e), np.sin(e), np.cos(a) * np.cos(e)], 1), .013 + .018 * v ** 2 + .015 * step(.70, 1, v) + .007 * v ** 2 * np.sin(a * 9 + 1))
         rows.append(p)
-        shade.append((1 + .10 * np.sin(a * 9 + 1) * v) * (.72 if j == k else 1) * (.8 if j == 0 else 1))
+        shade.append((1 + .10 * np.sin(a * 9 + 1) * v) * (1.12 if j == k else .90 if j == k - 1 else 1) * (.8 if j == 0 else 1))
+    in_ = (rows[-1] - globe.c) * [1, 0, 1]
+    in_ /= np.linalg.norm(in_, axis=1)[:, None]
+    for o, y_, c in ((.003, -.007, .85), (.016, -.003, .35)):
+        rows.append(rows[k] - in_ * o + [0, y_, 0])
+        shade.append(np.full(n + 1, c))
     F = np.array(rows).reshape(-1, 3)
     # it goes wherever the coat under it goes, or a lifted sleeve comes through it
     under = np.concatenate([p.more['W'] for p in out[:5]])
@@ -185,8 +204,13 @@ def coat(t, colour, level=0):
     w[:, arms] *= np.minimum(1, keep / np.maximum(share, 1e-6))[:, None]
     w[:, CHEST] += 1 - w.sum(1)
     out.append(sheet(rows, colour * 1.04, 'canvas', .9, t, both=True, shade=np.concatenate(shade), W=w))
-    # the big collar, turned half up
-    d, neck = t.neck_drum, None
+    out.append(big_collar(t, colour, level))
+    return out
+
+
+def big_collar(t, colour, level=0):
+    """turned half up"""
+    d = t.neck_drum
     n = (44, 26, 14)[level]
     a = np.linspace(-1, 1, n + 1)
     b = np.pi - a * np.pi * .80
@@ -195,8 +219,7 @@ def coat(t, colour, level=0):
     rows = [d.c + np.stack([np.sin(b) * q, y, np.cos(b) * q], 1) for y, q in (
         (1.480 - .03 * tip, hug + .014 + .02 * tip), (1.545 - .01 * tip, hug + .022 + .02 * tip), (1.592 - .012 * tip, hug + .036 + .03 * tip), (1.597 - .014 * tip, hug + .044 + .036 * tip),
         (1.565 - .025 * tip, hug + .058 + .055 * tip), (1.522 - .035 * tip, hug + .070 + .075 * tip))]
-    out.append(turned(sheet(rows, colour * 1.03, 'canvas', .9, t, both=True, shade=np.repeat([.45, .7, 1.05, 1.1, 1., .85], n + 1), W=kerchief_bones(np.array(rows).reshape(-1, 3)))))
-    return out
+    return turned(sheet(rows, colour * 1.03, 'canvas', .9, t, both=True, shade=np.repeat([.45, .7, 1.05, 1.1, 1., .85], n + 1), W=kerchief_bones(np.array(rows).reshape(-1, 3))))
 
 
 def rag(t, colour, level=0):
@@ -235,7 +258,7 @@ def rag(t, colour, level=0):
     return out
 
 
-def satchel(t, over, colour, brass, level=0):
+def satchel(t, over, colour, brass, level=0, size=(.104, .092, .044), y=.950, key=True, turn=1.95):
     """a leather bag at the left hip on a broad strap from the right shoulder, a key hanging from its flap"""
     colour = np.asarray(colour, float)
     out = []
@@ -245,11 +268,15 @@ def satchel(t, over, colour, brass, level=0):
     w = np.array([0, 0, 1.])
     n = (56, 30, 16)[level]
     th = np.linspace(0, 2 * np.pi, n + 1)
-    d = u * np.cos(th)[:, None] + w * np.sin(th)[:, None]
-    across = np.cross(u, w)
+    # (from the shoulder steeply down over the chest, then round to the hip, so that the bag rides high)
+    lean = (.42 + .62 * step(.8, -.8, np.cos(th)))[:, None]
+    d = np.concatenate([-lean, 1 + 0 * lean, 0 * lean], 1) / np.hypot(lean, 1) * np.cos(th)[:, None] + w * np.sin(th)[:, None]
+    run = np.roll(d[:-1], -1, 0) - np.roll(d[:-1], 1, 0)
+    across = np.cross(d, np.concatenate([run, run[:1]]))
+    across /= np.linalg.norm(across, axis=1)[:, None]
     rows, shade = [], []
     for h, o, c in ((-.52, .004, .5), (-.5, .009, .8), (-.40, .0105, .72), (-.36, .0105, 1.08), (.36, .0105, 1.08), (.40, .0105, .72), (.5, .009, .8), (.52, .004, .5)):
-        rows.append(globe.at(d + across * (.046 * h / .30), o))
+        rows.append(globe.at(d + across * (.046 * h / np.linalg.norm(globe.at(d) - globe.c, axis=1))[:, None], o))  # (as broad low down as on the shoulder)
         shade.append(np.full(n + 1, c))
     F = np.array(rows).reshape(-1, 3)
     W = np.zeros((len(F), 27))
@@ -259,19 +286,18 @@ def satchel(t, over, colour, brass, level=0):
     f = np.cross(q.P[q.T[:, 1]] - q.P[q.T[:, 0]], q.P[q.T[:, 2]] - q.P[q.T[:, 0]])
     if (f * (q.P[q.T].mean(1) - globe.c)).sum() < 0:
         q = Piece(q.P, q.T[:, ::-1], -q.N, q.U, **q.more)
-    low = globe.at(-u[None], .0)[0]
-    q = clip(q, q.P[:, 1] - (low[1] + .10))
+    q = clip(q, q.P[:, 1] - max(q.P[:, 1].min() + .06, y + size[1] + .015))
     out.append(q)
     t0 = 1.02
     at = globe.at((u * np.cos(t0) + w * np.sin(t0))[None], .014)[0]
     out.append(buckle(at, at - globe.c, .058, .062, .0042, brass, t, W=bone((CHEST, 1))))
     # the bag: a soft box, a flap over the front of it
-    a0 = 1.95
+    a0 = turn
     o = np.array([np.sin(a0), 0, np.cos(a0)])
     side = np.array([np.cos(a0), 0, -np.sin(a0)])
-    size = np.array([.104, .092, .044])
+    size = np.array(size)
     hip = over.P[(over.P[:, 1] > .93) & (over.P[:, 1] < 1.06) & (np.abs(over.P[:, 0]) < .30)]
-    c = o * (np.percentile(hip @ o, 98) + .034 + size[2]) + [0, .905, 0]
+    c = o * (np.percentile(hip @ o, 98) + .034 + size[2]) + [0, y, 0]
 
     def box(u_, v):
         a, b = u_ * 2 * np.pi, (v - .5) * np.pi
@@ -315,7 +341,7 @@ def satchel(t, over, colour, brass, level=0):
         q.T, q.N = q.T[:, ::-1].copy(), -q.N
     out.append(q)
     front = c + o * size[2] * 1.45
-    if level < 2:
+    if level < 2 and key:
         ring = [front + side * .013 * np.cos(a) + np.array([0, .013 * np.sin(a) + .006, 0]) + o * .004 for a in np.linspace(0, 2 * np.pi, 13)]
         parts = [tube(ring, .0024, 5, up=o, cap=False), tube([front + o * .006 + np.array([0, y, 0]) for y in (-.006, -.03, -.062)], .0032, 5),
                  tube([front + o * .006 + np.array([0, -.052, 0]) + side * x for x in (.002, .016)], (.0034), 4), tube([front + o * .006 + np.array([0, -.061, 0]) + side * x for x in (.002, .014)], (.0034), 4)]

@@ -27,6 +27,7 @@ import { Extras } from './extras';
 import { Mobs } from './mobs/mobs';
 import { Horse } from './horse';
 import { Pickups } from './pickups';
+import { payEnemyLoot } from './payout';
 import { Vfx } from './vfx';
 import { Player } from './player';
 import { Carts } from './carts';
@@ -45,10 +46,11 @@ import { QueenHunt } from './queen';
 import { Ziplines } from './zipline';
 import { Mission } from './mission';
 import { Rides } from './rides';
+import { giveRoles } from './roles';
 import { Train } from './train';
 import { TrainFight } from './trainfight';
 import { Rpg } from './rpg/rpg';
-import { PlayerState, defaultStorage, newGame, nukeLegacySaves, readSave } from './rules';
+import { PlayerState, defaultStorage, newGame, nukeLegacySaves, readMark, readSave, type SaveMark } from './rules';
 import { brasscapStamp } from '../physics/stamp';
 import { Unstuck } from './unstuck';
 import { lookFor } from '../chars/looks';
@@ -101,12 +103,27 @@ export class Game {
   /** The stamp of the world as built at boot (physics/stamp.ts): a save's spot is kept only under the same stamp. */
   worldStamp = '';
   /** The loaded save's spot, when written in this very world (still to be checked for open ground), and the spot it held at all. */
-  loaded: { spot: [number, number, number] | null; was: [number, number, number] | null; stale: boolean } = { spot: null, was: null, stale: false };
+  loaded: { spot: [number, number, number] | null; was: [number, number, number] | null; stale: boolean; mark?: SaveMark } = { spot: null, was: null, stale: false };
   /** Never stuck in the world: the safe spot, the stuck watch, the Unstuck button. */
   unstuck!: Unstuck;
   /** Game clock (seconds), stops while paused. */
   time = 0;
-  paused = false;
+  private readonly stops = new Set<string>();
+  /**
+   * Stop the world, or let it go, by name: it goes on when nobody holds it, so a panel that closes over
+   * the title or a page of the story does not set it going behind them.
+   */
+  stop(who: string, on: boolean): void {
+    if (on) this.stops.add(who);
+    else this.stops.delete(who);
+  }
+  get paused(): boolean {
+    return this.stops.size > 0;
+  }
+  /** (By no name: the title, a lost device, the tools.) */
+  set paused(on: boolean) {
+    this.stop('game', on);
+  }
   /** Hit-stop: seconds of near-frozen time left. */
   private freezeLeft = 0;
   /** Slow motion multiplier (duels, killing blows); eases back to 1. */
@@ -158,7 +175,7 @@ export class Game {
     });
     load.done('terrain');
     g.gfx.scene.add(g.terrain.group);
-    g.gfx.scene.add(await createFarland());
+    g.gfx.scene.add(await createFarland(g.terrain.manifest.far));
     physics.setTerrain(g.terrain.chunks);
     load.set('world', 0);
     show();
@@ -204,6 +221,7 @@ export class Game {
     g.gfx.shadows.farDirty = true;
 
     const q = new URLSearchParams(location.search);
+    const mark = readMark(defaultStorage());
     const saved = q.has('new') ? null : readSave(defaultStorage(), undefined, g.worldStamp);
     // which of the three drifters: from the save, or as just chosen on the siding (front.ts)
     const pick = q.get('drifter') ?? saved?.data?.flags.drifter;
@@ -222,7 +240,7 @@ export class Game {
     guardDevice(g);
     g.state = new PlayerState(saved?.data ?? newGame());
     if (q.has('drifter')) g.state.setFlag('drifter', drifterOf(q.get('drifter')!).id);
-    g.loaded = { spot: saved?.spot ?? null, was: saved?.data?.pos ?? null, stale: !!saved?.stale };
+    g.loaded = { spot: saved?.spot ?? null, was: saved?.data?.pos ?? null, stale: !!saved?.stale, mark };
     const at = q.get('at');
     const start = poi(q.get('poi') ?? 'north_trailhead');
     let sx = start?.x ?? 250;
@@ -286,7 +304,7 @@ export class Game {
     if (!q.has('peace')) g.mobs.addSpawns([...SPAWNS, ...DUNGEON_SPAWNS]);
     g.pickups = new Pickups(g);
     g.combat = new Combat(g);
-    g.mobs.onDrops = (m, drops) => g.pickups.drop(m.wpos, drops);
+    g.mobs.onDrops = (m, drops) => payEnemyLoot(g, m, drops);
     g.systems.push(g.combat, g.mobs, g.pickups);
     g.sound = new AudioBridge(g);
     g.systems.push(g.sound);
@@ -465,6 +483,7 @@ export class Game {
     (this.gfx as { portrait?: THREE.Vector3 | null }).portrait = partner ? this.face.copy(partner.pos).setY(partner.pos.y + 1.6) : null;
     this.terrain.cull(this.gfx.camera.position);
     this.player.human.update?.(dt, this.gfx.camera);
+    giveRoles(this.player.human.material, this.horse.body.material, this.player.mode === 'ride', this.mobs.list, this.mobs.focus);
     this.gfx.render(dt, this.time + this.drift);
     input.endFrame();
     this.ms = this.ms * 0.95 + (performance.now() - t0) * 0.05;

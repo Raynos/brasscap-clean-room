@@ -66,16 +66,19 @@ Each has one high point, and it is something you play.
   He sees the coin. "Somebody win?" "Somebody lost."
 - Dandy Jim shoots your hat off, for the crowd. Ada hires you. "I owe somebody
   forty dollars."
-- **Where:** Sam in the cab, until tonight. Nine new people in the coach.
+- **Where:** Sam in the cab, until the next morning. Nine new people in the
+  coach. Nine and Sam: Sato counts the coach, and you add Sam to it.
 
 ### 2. A Dollar a Day (level 2)
 - **High point:** a shooting bet with Amos, then real rustlers at that fence.
 - Fitch lends the Navies. Three coyotes on the way out. Six bottles against
-  Amos, for a dollar. Win or lose, the dollar moves. Rustlers come.
+  Amos, for a dollar: the faster of the two. Win or lose, the dollar moves, and
+  the fence's own prize is a separate thing. Rustlers come.
 - **The rim, going home.** The train, far below. It whistles plain. Amos:
   "Huh. She usually has more to say than that." Nobody explains it.
-- **Where:** Sam went below the morning after quest 1. Amos is at Pruitt's,
-  then at the rim.
+- **When:** the next morning. Sam went below at first light, before the train
+  came round, which is why the whistle is plain. Amos is at Pruitt's, then at
+  the rim.
 
 ### 3. The Lazy K (level 4)
 - **High point:** the bridge under fire, then the first horse, at a gallop.
@@ -87,7 +90,8 @@ Each has one high point, and it is something you play.
 - Amos is on the saloon porch, losing slowly to Jim. You put a dollar down. Jim
   deals off the bottom. You start to rise. Amos: "Let it go. It's only a
   dollar." He turns his back to fetch his hat. Jim shoots him, then deals.
-- You win. The county pays forty dollars. It is exactly what you owe.
+- You win. The county pays forty dollars, once, across Ada's desk. It is
+  exactly what you owe. The poster itself pays with Jim's hat.
 - The poster goes up **after** the shot, not when the quest is taken.
 
 ### 5. The Brass Bell (level 6)
@@ -124,8 +128,8 @@ Each has one high point, and it is something you play.
 ### 9. The Hanging Houses (level 12)
 - **High point:** drop the ledges behind you, then Ma Hobb among her own kegs.
 - Wen was carried here on the train a week after quest 1, which is why her pail
-  is in the tender. "They moved the stoker below the day somebody tried for the
-  cab. Was that you?"
+  is in the tender. She was still below when they brought the stoker down, the
+  morning after somebody tried for the cab. "Was that you?"
 
 ### 10. Going Down (level 13)
 - **High point:** the cage stops halfway and the lamp goes out.
@@ -208,6 +212,8 @@ Gentleman Ash, up to level 20. Sam lives at the Halt. Amos has a cross.
 | where are they in 8?             | empty, and you see that it is        |
 | How Wen knows about the stoker   | She was still below that day, and    |
 |                                  | was moved a week later, by train     |
+| Lines on the page nobody hears   | `heard.test.ts` plays all thirteen   |
+|                                  | and lists the few you can miss       |
 | After 8, why give up on the cab? | You do not know Sam is alive till    |
 |                                  | the knock in 10. Hope is earned there|
 | Why not go straight back down?   | River in flood, lift locked, no gun  |

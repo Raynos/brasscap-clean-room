@@ -1,5 +1,5 @@
 // Draw the game's sound offline, with its own engine, into .shots/audio/wav/<name>.wav (32-bit float, stereo, 48 kHz).
-//   node tools/audio/bench.mjs jobs <jobs.json>      [{ "name": "...", secs, events, mute... }]
+//   node tools/audio/bench.mjs jobs <jobs.json> ... [{ "name": "...", secs, events, mute... }]
 //   node tools/audio/bench.mjs each                  every effect six times over, and every loop, on its own
 //   node tools/audio/bench.mjs replay <log.jsonl> <name> <from> <secs> [mute,mute]
 // BENCH_SRC=/.shots/before/audio draws with a copy of an older engine; BENCH_OUT=before/ puts its files in a folder;
@@ -40,18 +40,34 @@ export async function bench() {
   await server.listen();
   const url = server.resolvedUrls.local[0];
   process.env.AGENT_BROWSER_ARGS = '--mute-audio,--autoplay-policy=no-user-gesture-required';
-  const P = await connect(await browserUrlAsync('bc-bench'));
-  P.on((m) => { if (m.method === 'Runtime.exceptionThrown') console.log('thrown: ' + (m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text).slice(0, 500)); });
+  let P;
+  const open = async () => {
+    P = await connect(await browserUrlAsync('bc-bench'));
+    P.on((m) => { if (m.method === 'Runtime.exceptionThrown') console.log('thrown: ' + (m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text).slice(0, 500)); });
+    await P.open(`${url}tools/audio/bench.html` + (process.env.BENCH_SRC ? "?src=" + process.env.BENCH_SRC : ""));
+    for (let i = 0; i < 100 && !(await P.eval('!!window.bench')); i++) await new Promise((r) => setTimeout(r, 200));
+  };
   // (a browser nobody speaks to through its own tool is shut after two minutes)
   const awake = setInterval(() => void ab('bc-bench', 'get', 'url').catch(() => undefined), 30000);
-  await P.open(`${url}tools/audio/bench.html` + (process.env.BENCH_SRC ? "?src=" + process.env.BENCH_SRC : ""));
-  for (let i = 0; i < 100 && !(await P.eval('!!window.bench')); i++) await new Promise((r) => setTimeout(r, 200));
+  await open();
+  /** Ask the page; if the browser has gone (this Mac is busy), open another and ask again. */
+  const ask = async (js) => {
+    for (let go = 0; ; go++) {
+      try { return await P.eval(js, 1800000); } catch (e) {
+        if (go > 3 || !/closed|cannot open|Target/.test(String(e))) throw e;
+        await closeSession('bc-bench');
+        await new Promise((r) => setTimeout(r, 2000));
+        await open();
+      }
+    }
+  };
   return {
-    P,
+    eval: ask,
     async run(name, job) {
-      const r = await P.eval(`bench.render(${JSON.stringify(name)}, ${JSON.stringify(job)})`, 1800000);
+      if (process.env.BENCH_BARE) job = { ...job, bare: true };
+      const r = await ask(`bench.render(${JSON.stringify(name)}, ${JSON.stringify(job)})`);
       if (r.errors.length) console.log(`${name}: ${r.errors.length} errors, first ${r.errors[0]}`);
-      return `${OUT}${name}.wav`;
+      return `${OUT}${name}.wav${process.env.BENCH_BYTES ? `  held ${(r.peak / 1e6).toFixed(1)} MB at most, made ${(r.made / 1e6).toFixed(1)} MB` : ''}`;
     },
     async close() { clearInterval(awake); P.close(); await closeSession('bc-bench'); await server.close(); },
   };
@@ -91,11 +107,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [what, a, b, c, d, e] = process.argv.slice(2);
   const B = await bench();
   try {
-    if (what === 'jobs') for (const j of JSON.parse(readFileSync(a, 'utf8'))) console.log(await B.run(j.name, j));
+    if (what === 'jobs') for (const f of process.argv.slice(3)) for (const j of JSON.parse(readFileSync(f, 'utf8'))) console.log(await B.run(j.name, j));
     else if (what === 'replay') console.log(await B.run(b, { secs: Number(d), events: slice(a, Number(c), Number(d)), mute: e ? e.split(',') : [] }));
     else if (what === 'each') {
-      const names = await B.P.eval('bench.SFX_NAMES');
-      const loops = await B.P.eval('bench.LOOP_NAMES');
+      const names = await B.eval('bench.SFX_NAMES');
+      const loops = await B.eval('bench.LOOP_NAMES');
       const only = a ? a.split(',') : null;
       const ear = [0, 'ear', [0, 0, 0], [0, 0, -1]];
       const GAP = 6;

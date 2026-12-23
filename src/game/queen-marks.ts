@@ -1,6 +1,7 @@
 // What the Queen's teeth leave on a car: the roof stove in with its boards
 // standing up round the holes, and the car thrown about on its springs.
 import * as THREE from 'three';
+import { retire } from '../render/dispose';
 import { MeshBuilder, shade } from '../chars/build';
 import { makeLit } from '../render/lit';
 import type { Vehicle } from './train';
@@ -96,7 +97,7 @@ export class QueenMarks {
 
   /** The dents go with the hunt. */
   clear(): void {
-    for (const d of this.dents) d?.removeFromParent();
+    for (const d of this.dents) if (d) retire(d);
     this.dents.length = 0;
     this.next = 0;
   }

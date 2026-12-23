@@ -3,6 +3,7 @@
 // +y up (sights on top). Melee weapons are pre-tilted so that, dropped into a
 // hand socket, the blade leads forward of the fist instead of along the arm.
 import * as THREE from 'three';
+import { disposeTree } from '../render/dispose';
 import type { WeaponClass } from '../game/defs';
 import { makeLit } from '../render/lit';
 import { MeshBuilder, shade, type Col } from './build';
@@ -457,8 +458,7 @@ export function stowOnBack(h: Humanoid, cls: WeaponClass | null): void {
   const old = h.stowed;
   if (old) {
     if (old.cls === cls) return;
-    old.mesh.removeFromParent();
-    old.mesh.geometry.dispose();
+    disposeTree(old.mesh, []);
     h.stowed = undefined;
   }
   if (!cls) return;

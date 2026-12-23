@@ -14,6 +14,8 @@ const iron = 0x29202e,
 const gut = 0x451124,
   gum = 0x983b48,
   hide = 0x77606a;
+/** The gloss of the inside of her mouth, and of nothing else: by it the material keeps the hollow dark behind her teeth. */
+export const inside = 0.47;
 const tint = new T.Color();
 const mix = T.MathUtils.lerp;
 const sat = (x: number) => min(1, max(0, x));
@@ -220,7 +222,7 @@ function mouth(s: Skin) {
         z = 5.5 * v,
         w = breadth(z);
       const h = (1 - x * x) * (0.24 + 0.12 * cos(24 * v)) * (top ? 1 : 0.47);
-      s.v(size * w * x, sign * (lip(z) + h), z * size, b, abs(x) > 0.72 ? gum : gut, 0.54 + 0.37 * v + 0.1 * sin(v * 58), 0.41);
+      s.v(size * w * x, sign * (lip(z) + h), z * size, b, abs(x) > 0.72 ? gum : gut, 0.54 + 0.37 * v + 0.1 * sin(v * 58), inside);
     });
     for (const side of [-1, 1]) {
       for (let j = 0; j < 9; j++) {
@@ -259,7 +261,7 @@ function mouth(s: Skin) {
   s.grid(s.near ? 32 : 18, s.near ? 16 : 9, (u, v) => {
     const a = tau * u,
       r = (1 - v) * (0.93 + 0.075 * cos(29 * v) + 0.06 * sin(a * 10));
-    s.v(2.68 * r * sin(a), 2.34 * r * cos(a), 0.72 - v * 1.42, 0, gut, 0.97 * (1 - v) ** 2, 0.24, 0.5 - 0.49 * cos(a));
+    s.v(2.68 * r * sin(a), 2.34 * r * cos(a), 0.72 - v * 1.42, 0, gut, 0.97 * (1 - v) ** 2, inside, 0.5 - 0.49 * cos(a));
   });
   for (const d of [-1, 1]) {
     s.grid(s.near ? 12 : 6, s.near ? 13 : 7, (u, v) => {
@@ -272,7 +274,7 @@ function mouth(s: Skin) {
         0,
         u > 0.86 ? gum : 0x6e2536,
         0.65 + 0.22 * sin(22 * u) + u * 0.29,
-        0.42,
+        inside,
         v,
       );
     });

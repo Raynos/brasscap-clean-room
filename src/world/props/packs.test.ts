@@ -41,7 +41,8 @@ describe('the packs', () => {
         expect(Math.max(...v.idx), `${name}.${l}`).toBeLessThan(v.n);
         for (let i = 0; i < v.n; i++) expect(v.u8[i * 16 + 9]!).toBeLessThan(def.grains.length);
       }
-      expect(def.lo[1]!, name).toBeGreaterThan(-0.2);
+      // (what hangs has no foot: a street sign's origin is its bracket)
+      if (def.foot) expect(def.lo[1]!, name).toBeGreaterThan(-0.2);
     }
   });
 });

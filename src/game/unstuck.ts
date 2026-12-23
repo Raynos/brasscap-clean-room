@@ -56,7 +56,7 @@ export class Unstuck implements System {
   // ------------------------------------------------------------ posts
 
   private postSpot(from: V3 | null): TravelSpot {
-    const post = wakePost(from, this.g.state.save.discovered);
+    const post = wakePost(from, this.g.state.save);
     return this.posts?.(post.id) ?? travelSpotAt(post.id, this.probe.heightAt)!;
   }
 

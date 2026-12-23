@@ -36,7 +36,7 @@ export const NPCS: NpcDef[] = [
     look: 'sam',
     poi: 'brasscap_halt',
     idle: [
-      'You still owe me forty dollars.',
+      'Still got my coin?',
       "I whistle in my sleep now. Ask Kenji. He's started answering.",
       'A year of coal. I keep looking up to check that the sky kept going.',
     ],
@@ -160,7 +160,7 @@ export const NPCS: NpcDef[] = [
       'Every cross on this hill has a name. I know most of them.',
       'The bell has not rung for mass in three years. It rings for him now.',
       'Silas Mourn was a deacon once. Then he learned what men would pay for.',
-      'Walk softly among the graves, my son. Some of them are not as quiet as they look.',
+      'Walk softly among the graves, friend. Some are not as quiet as they look.',
     ],
   },
   {
@@ -202,7 +202,7 @@ export const NPCS: NpcDef[] = [
     idle: [
       'I laid every tie between the portals. Crowe runs his train on my rails.',
       'The handcar is faster than it looks. Pump in rhythm, not in anger.',
-      'The train never stops. Round and round, tunnel to tunnel. Like a clock.',
+      'All those years, she never once stopped at the Halt.',
       'My crew went down the Consolidated shaft and did not come up. I would like to know why.',
     ],
   },
@@ -267,3 +267,20 @@ export const NPC_BY_ID: ReadonlyMap<string, NpcDef> = new Map(NPCS.map((n) => [n
 export function getNpc(id: string): NpcDef | undefined {
   return NPC_BY_ID.get(id);
 }
+
+/** Small talk that stops being true, and the step of the story that ends it. */
+const STALE: Readonly<Record<string, readonly [quest: string, step: number]>> = {
+  'Dandy Jim drinks on the house. He decided that, not me.': ['mq04', 2],
+  'Line went quiet past the Needles. Somebody cut it, or something ate it.': ['sq_dead_air', 2],
+  'The bell has not rung for mass in three years. It rings for him now.': ['mq05', 6],
+  'I laid every tie between the portals. Crowe runs his train on my rails.': ['mq08', 6],
+  'My crew went down the Consolidated shaft and did not come up. I would like to know why.': ['mq12', 1],
+  'The freight comes up on the lift now, when Crowe lets it.': ['mq12', 8],
+  'Forty years on this range. Crowe thinks a piece of paper makes it his.': ['mq12', 8],
+};
+
+/** What somebody says with nothing else to say, less what the story has overtaken. */
+export function idleOf(npc: NpcDef, past: (quest: string, step: number) => boolean): string[] {
+  return npc.idle.filter((t) => !(t in STALE) || !past(...STALE[t]!));
+}
+export const STALE_LINES: readonly string[] = Object.keys(STALE);

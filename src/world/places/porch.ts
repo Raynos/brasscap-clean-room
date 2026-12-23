@@ -108,12 +108,18 @@ export function boardwalk(m: MeshBuilder, s: WalkSpec): void {
     else quad(m, [x, lo, 0], [x, lo, zr], [x, yt, zr], [x, yt, 0], cl, cl, ch, ch);
   }
   m.grainPop();
-  // the dark under it, and the footings the posts stand over
-  pane(m, x0 + 0.06, x1 - 0.06, -0.3, yb + 0.02, D - 0.42, VOID);
-  for (const x of [x0 + 0.2, ...at.slice(1, -1), x1 - 0.2]) {
+  // the shade under it, dirt at its foot and not a black slot, and under every post a short pier: a sawn
+  // block standing out from the rim up to the boards, on a flat stone in the dirt (without them the walk floated)
+  pane(m, x0 + 0.06, x1 - 0.06, -0.3, yb + 0.02, D - 0.42, shade(DUST, 0.34), VOID);
+  for (const x of at) {
     const g = Math.min(0, s.lie(x, D)) - 0.15;
-    const k = 0.24 + rng.next() * 0.1;
-    mbox(m, x + (rng.next() - 0.5) * 0.06, (g + yb) / 2, D - 0.27, k, yb - g + 0.01, 0.34, shade(STONE, 0.84 + rng.next() * 0.3));
+    const k = 0.24 + rng.next() * 0.05;
+    const pad = Math.max(g + 0.1, s.lie(x, D) + 0.045);
+    const c = shade(mixCol(rim, WOOD.grey, 0.5), 0.95 + rng.next() * 0.2);
+    mbox(m, x + (rng.next() - 0.5) * 0.04, (g + pad) / 2, D - 0.17, k + 0.17, pad - g, 0.36, shade(STONE, 0.84 + rng.next() * 0.3));
+    m.grainPush(1, 0, 1, 0);
+    slab(m, x, (pad + yt) / 2, D - 0.13, k, yt - pad, 0.18, c, 'xXZ');
+    m.grainPop();
   }
   if (s.step) {
     // one step down: two boards on three blocks, the front one worn hollow and pale
@@ -418,7 +424,7 @@ interface Frame {
 }
 
 /** A rail between two posts: a bevelled hand rail that sheds rain, a foot rail, and square balusters set cornerwise so each has a lit side and a dark one. */
-function rail(m: MeshBuilder, a: V3, b: V3, col: Col): void {
+export function rail(m: MeshBuilder, a: V3, b: V3, col: Col): void {
   const dx = b[0] - a[0];
   const dz = b[2] - a[2];
   const len = Math.hypot(dx, dz);
@@ -448,7 +454,8 @@ function rail(m: MeshBuilder, a: V3, b: V3, col: Col): void {
   m.grainPop();
 }
 
-function newel(m: MeshBuilder, x: number, z: number, y: number, col: Col): void {
+/** The post a rail ends on, capped. */
+export function newel(m: MeshBuilder, x: number, z: number, y: number, col: Col): void {
   baulk(m, [x, y - 0.05, z], [x, y + 1.06, z], 0.115, 0.115, col, { caps: 0, arris: true, k0: 0.84, seed: 9 });
   // a cap with four falls to it
   slab(m, x, y + 1.08, z, 0.17, 0.04, 0.17, shade(col, 1.04), 'xXyzZ');

@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import * as THREE from 'three';
 import { Physics } from '../physics/physics';
 import { BAKE_DIR, hasBake, loadHeightField } from './heightfield.node.ts';
+import type { Board } from './props/prints';
 import type { TerrainChunk } from './terrain';
 
 export { hasBake };
@@ -60,7 +61,7 @@ export interface HeadlessWorld {
   physics: Physics;
   heightAt(x: number, z: number): number;
   /** Every distinct painted board (dress.ts `boards`). */
-  boards: readonly { text: string; style: { sub?: string } }[];
+  boards: readonly Board[];
   /** What the builders complained of while they built. */
   warnings: string[];
 }
@@ -74,7 +75,7 @@ export async function headlessWorld(dir = BAKE_DIR): Promise<HeadlessWorld> {
   const physics = await Physics.create();
   physics.setTerrain(loadChunks(dir));
   // (the models too: the camera's tests look at what is drawn)
-  (await import('./props/packs.node')).loadPacksFromDisk();
+  (await import('./props/packs.node.ts')).loadPacksFromDisk();
   const { buildWorld } = await import('./world');
   const quiet = console.warn;
   const warnings: string[] = [];

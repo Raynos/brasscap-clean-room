@@ -11,6 +11,8 @@ export interface Heard {
 }
 
 export const HEARD: readonly Heard[] = [
+  // at the fence, Hester's back turned: the bet
+  { on: 'mq02.3', say: ['2.12', '2.13', '2.14'], wait: 1 },
   // the fence: riders, and after them (who won the dollar is for story.ts to say, first)
   { on: 'mq02.4', say: ['2.22', '2.23'], wait: 4.5 },
   { on: 'mq02.5', say: ['2.24'], wait: 1.5 },
@@ -18,6 +20,9 @@ export const HEARD: readonly Heard[] = [
   { on: 'mq05.5', say: ['5.20'], wait: 0.6 },
   // Jubal, after you
   { on: 'mq06.5', say: ['6.22'], wait: 2 },
+  // Rosa, from beside her posts, and as you come up over the bluff
+  { on: 'mq07.0', say: ['7.10'], wait: 2.5 },
+  { on: 'mq07.2', say: ['7.11', '7.12'], wait: 1.5 },
   // Ma Hobb hears you on her ladders; Wen Li, out of the cage
   { on: 'mq09.3', say: ['9.10'], wait: 0.5 },
   { on: 'use:wen_cage', say: ['9.15'], wait: 0.8 },
@@ -27,7 +32,36 @@ export const HEARD: readonly Heard[] = [
   // Crowe, down the last of the ladders, and when his armour is a wreck
   { on: 'mq12.6', say: ['12.30', '12.31'], wait: 2.5 },
   { on: 'mq12.8', say: ['12.35'], wait: 1 },
+  // the platform at Underhalt (13.01 to 13.03 follow straight on from 12.52)
+  { on: 'mq13.1', say: ['13.04'], wait: 1 },
+  { on: 'mq13.2', say: ['13.05', '13.06'], wait: 1 },
 ];
+
+/**
+ * Lines a player can finish the story without hearing, and why. Everything
+ * else in the script is on the required path (heard.test.ts plays it).
+ */
+export const MAY_MISS: Readonly<Record<string, string>> = {
+  '2.04': 'Fitch, asked again',
+  '3.05': 'Ada, asked again: the way to the Lazy K',
+  '5.05': 'Ada, asked again: where Ignacio is',
+  '6.04': 'Wicks, asked again: the way to Perdition',
+  '8.04': 'Sato, asked again',
+  '8.05': 'Sato, asked again',
+  '8.06': 'Sato, asked again',
+  '9.04': 'Rosa, asked again',
+  '9.05': 'Rosa, asked again',
+  '9.06': 'Rosa, asked again',
+  '10.04': 'Ada, asked again: which shaft',
+  '11.05': 'Wen, asked again',
+  '11.06': 'Agnes, asked before the pumps run',
+  '12.12': 'Wen, asked again',
+  '12.13': 'Wen, asked again',
+  '12.14': 'Wen, asked again',
+  '2.20': 'you won the bottles (or 2.21)',
+  '2.21': 'Amos won the bottles (or 2.20)',
+  '13.07': 'held: striking brass does not draw the Queen yet (queen.ts, brains.ts)',
+};
 
 /** Script numbers in place of words: '5.21 5.22' is two lines of the script, in order. */
 export function scriptIds(text: string): string[] | null {
