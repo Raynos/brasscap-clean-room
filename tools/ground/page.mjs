@@ -22,8 +22,8 @@ const URL_ = process.env.GROUND_URL ?? 'http://127.0.0.1:5301/';
 
 export const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
-export async function open({ screen = 'phone', query = '', session = 'bc-solid', slow = 1, init = '', args = '' } = {}) {
-  process.env.AGENT_BROWSER_ARGS = '--mute-audio,--js-flags=--expose-gc,--enable-precise-memory-info,--autoplay-policy=no-user-gesture-required' + (args ? `,${args}` : '');
+export async function open({ screen = 'phone', query = '', session = 'bc-solid', slow = 1, init = '', args = '', sound = false } = {}) {
+  process.env.AGENT_BROWSER_ARGS = '--mute-audio,--js-flags=--expose-gc,--enable-precise-memory-info,--autoplay-policy=' + (sound ? 'document-user-activation-required' : 'no-user-gesture-required') + (args ? `,${args}` : '');
   const P = await connect(await browserUrlAsync(session));
   const [w, h, dpr] = SCREENS[screen];
   const lines = [];
@@ -49,11 +49,25 @@ export async function open({ screen = 'phone', query = '', session = 'bc-solid',
     eval: (js, ms = 120000) => P.eval(js, ms),
     /** CPU slowed `k` times (1: as it is). */
     slow: (k) => P.send('Emulation.setCPUThrottlingRate', { rate: k }),
+    /** A real key, as a player's: what lets the page sound when `sound` is asked for (the browser's own rule is on then). */
+    async touch() {
+      const key = { key: 'F9', code: 'F9', windowsVirtualKeyCode: 120, nativeVirtualKeyCode: 120 };
+      await P.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...key });
+      await P.send('Input.dispatchKeyEvent', { type: 'keyUp', ...key });
+    },
+    /** The title is up before the game is: Continue is clicked, for real, or the game would never come. */
+    async pastTitle() {
+      const at = await P.eval(`(() => { const b = document.querySelector('[data-front="continue"]'); if (!b || !b.offsetParent) return ''; const r = b.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2].join(); })()`, 20000);
+      if (!at) return;
+      const [x, y] = at.split(',').map(Number);
+      for (const type of ['mousePressed', 'mouseReleased']) await P.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+    },
     async go(q = query) {
       await P.open(`${URL_}?${q}${phone ? '&touch&tier=phone' : ''}`);
       for (let i = 0; i < 300; i++) {
         try {
-          if (await P.eval('!!(window.__bc && __bc.game && __bc.game.frames > 30)', 20000)) return;
+          if (await P.eval('!!(window.__bc && __bc.game && __bc.game.frames > 30)', 20000)) return sound ? page.touch() : undefined;
+          if (!new URLSearchParams(q).has('new')) await page.pastTitle();
         } catch { /* navigating */ }
         await sleep(400);
       }

@@ -16,7 +16,7 @@
 import { Vector3 } from 'three';
 import { frameShot, type Pose, type Subject } from './frame';
 import type { Laid, Mark, P3, SceneDef, Shot } from './scene-def';
-import { lineSecs } from './script';
+import { heldSecs } from './held';
 
 /** The camera, as thinly as a scene can use it. */
 export interface Lens {
@@ -209,7 +209,7 @@ export class SceneDirector {
 
   private say(s: SceneDef): void {
     let now: string | null = null;
-    for (const l of s.lines ?? []) if (this.t >= l.t && this.t < l.t + lineSecs(l.id)) now = l.id;
+    for (const l of s.lines ?? []) if (this.t >= l.t && this.t < l.t + heldSecs(l.id)) now = l.id;
     if (now === this.line) return;
     this.line = now;
     this.stage.say(now);

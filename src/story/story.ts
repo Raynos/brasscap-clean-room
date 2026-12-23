@@ -28,7 +28,8 @@ import { StoryPage } from './page';
 import { COAT_NAME } from './roster';
 import type { P3, SceneDef } from './scene-def';
 import { getScene } from './scenes';
-import { lineSecs, scriptLine } from './script';
+import { heldSecs } from './held';
+import { scriptLine } from './script';
 import { DialogueMotion } from '../chars/dialogueMotion';
 import { HEARD, scriptIds } from './heard';
 import { callAt } from './roll';
@@ -188,7 +189,7 @@ export class Story implements System, Stage {
   /** A line over play: nobody stops for it. One at a time, in order. */
   bark(id: string): void {
     if (this.held) return;
-    this.barks.push({ id, left: lineSecs(id) });
+    this.barks.push({ id, left: heldSecs(id) });
   }
 
   private heard(on: string): void {
