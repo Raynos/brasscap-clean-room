@@ -176,6 +176,7 @@
     const bell = bellT > (o.person ? 2.5 : 0.5) ? bells.map((b) => new __bc.THREE.Vector3(b.pos.x, b.pos.y - 0.42, b.pos.z)).filter(clear).sort((a, b) => a.distanceTo(pl.pos) - b.distanceTo(pl.pos))[0] : null;
     if (bell) {
       const e = g.gfx.camera.position;
+      hand.away = false;
       const w = o.person && Q.shots > 4 ? hand.wide * 0.08 : 0;
       look(Math.atan2(bell.x - e.x, bell.z - e.z) + w, Math.atan2(bell.y - e.y, Math.hypot(bell.x - e.x, bell.z - e.z)));
     } else if (foe) {
