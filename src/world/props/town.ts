@@ -881,16 +881,27 @@ export function tent(m: MeshBuilder, x: number, z: number, yaw: number, col: Col
   m.pop();
 }
 
-export function campfire(d: Dresser, m: MeshBuilder, x: number, z: number, y = 0): void {
-  for (let i = 0; i < 7; i++) {
-    const a = (i / 7) * Math.PI * 2;
-    m.blob(x + Math.cos(a) * 0.5, y + 0.08, z + Math.sin(a) * 0.5, 0.17, 0.12, 0.15, 5, 2, i % 2 ? 0x6a5a50 : 0x574a42, 0);
+/** River stones round ash and what is left of the logs (art/street): no fire in it. `size` 1 is 0.52 m to a stone's middle. False when the packs did not come. */
+export function fireRing(m: MeshBuilder, x: number, y: number, z: number, size = 1): boolean {
+  const yaw = (spot(m, x, y, z) % 63) / 10;
+  const tall = 1 + (size - 1) * 0.6;
+  if (!made(m, 'fire_stones', x, y, z, yaw, [size, tall, size])) return false;
+  return made(m, 'fire_logs', x, y, z, yaw * 3, [1 + (size - 1) * 0.5, tall, 1 + (size - 1) * 0.5]);
+}
+
+export function campfire(d: Dresser, m: MeshBuilder, x: number, z: number, y = 0, size = 1): void {
+  if (fireRing(m, x, y, z, size)) made(m, 'fire_coals', x, y, z, x + z, [size, 1, size]);
+  else {
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2;
+      m.blob(x + Math.cos(a) * 0.5 * size, y + 0.08, z + Math.sin(a) * 0.5 * size, 0.17, 0.12, 0.15, 5, 2, i % 2 ? 0x6a5a50 : 0x574a42, 0);
+    }
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI + 0.3;
+      m.rod([x - Math.cos(a) * 0.4, y + 0.1, z - Math.sin(a) * 0.4], [x + Math.cos(a) * 0.4, y + 0.2, z + Math.sin(a) * 0.4], 0.07, 0.06, 4, 0x2c211b, 0);
+    }
+    m.blob(x, y + 0.18, z, 0.2, 0.1, 0.2, 5, 2, [7, 2.6, 0.5], 0);
   }
-  for (let i = 0; i < 3; i++) {
-    const a = (i / 3) * Math.PI + 0.3;
-    m.rod([x - Math.cos(a) * 0.4, y + 0.1, z - Math.sin(a) * 0.4], [x + Math.cos(a) * 0.4, y + 0.2, z + Math.sin(a) * 0.4], 0.07, 0.06, 4, 0x2c211b, 0);
-  }
-  m.blob(x, y + 0.18, z, 0.2, 0.1, 0.2, 5, 2, [7, 2.6, 0.5], 0);
   d.lamps.push({ pos: m.xf(x, y + 0.7, z), color: 0xff7a2a, radius: 12, flicker: 0.3 });
   d.fires.push(m.xf(x, y + 0.2, z));
 }

@@ -776,12 +776,14 @@ function cookhouse(d: Dresser, FY: number): void {
         }
       }
       // ---- inside: the range, its pots, pans on a rail
-      m.box(1.7, 0.47, -3.0, 2.3, 0.86, 0.95, 0x1e1c1c, 0.4);
-      m.box(1.7, 0.92, -3.0, 2.45, 0.06, 1.05, 0x2a2828, 0.5);
-      for (const sx of [-1, 1]) m.box(1.7 + sx * 1.0, 0.03, -3.0, 0.12, 0.08, 0.8, IRON, 0.4);
-      m.box(1.15, 0.42, -2.51, 0.5, 0.3, 0.03, EMBER, 0);
-      m.box(1.15, 0.42, -2.5, 0.62, 0.42, 0.02, IRON, 0.4);
-      m.box(2.2, 0.5, -2.51, 0.7, 0.5, 0.03, 0x262424, 0.5);
+      if (!made(m, 'cook_range', 1.7, 0, -3.0, 0)) {
+        m.box(1.7, 0.47, -3.0, 2.3, 0.86, 0.95, 0x1e1c1c, 0.4);
+        m.box(1.7, 0.92, -3.0, 2.45, 0.06, 1.05, 0x2a2828, 0.5);
+        for (const sx of [-1, 1]) m.box(1.7 + sx * 1.0, 0.03, -3.0, 0.12, 0.08, 0.8, IRON, 0.4);
+        m.box(1.15, 0.42, -2.51, 0.5, 0.3, 0.03, EMBER, 0);
+        m.box(1.15, 0.42, -2.5, 0.62, 0.42, 0.02, IRON, 0.4);
+        m.box(2.2, 0.5, -2.51, 0.7, 0.5, 0.03, 0x262424, 0.5);
+      }
       if (!made(m, 'stockpot', 1.1, 0.95, -3.0, 0.35, [1.75, 1.7, 1.75])) m.cyl(1.1, 0.95, 1.4, -3.0, 0.34, 0.3, 8, 0x333336, 0.5);
       if (!made(m, 'stockpot', 1.8, 0.95, -2.85, -0.3, [1.15, 0.8, 1.15])) m.cyl(1.95, 0.95, 1.15, -2.85, 0.2, 0.2, 7, 0x4a4a4e, 0.5);
       coffeePot(m, 2.45, 0.95, -2.78, 2.6);
@@ -814,7 +816,7 @@ function cookhouse(d: Dresser, FY: number): void {
       for (let i = 0; i < pipe.length - 1; i++) {
         const a = pipe[i]!;
         const b = pipe[i + 1]!;
-        m.rod(a, b, 0.19, 0.19, 7, i % 2 ? 0x2a2725 : IRON, 0.35);
+        m.rod(a, b, 0.19, 0.19, i ? 7 : 12, i % 2 ? 0x2a2725 : IRON, 0.35);
         const n = Math.floor((b[1] - a[1]) / 2.3);
         for (let k = 0; k <= n; k++) {
           const t = n ? k / n : 0;

@@ -830,12 +830,7 @@ function buildRosa(d: Dresser, keep: KeepOut[]): void {
 
   // ---- the fire: a ring of stones, the stew pot on its tripod, logs to sit on
   P(FX, FZ, 0.4, (m) => {
-    for (let i = 0; i < 11; i++) {
-      const a = (i / 11) * Math.PI * 2;
-      m.blob(Math.cos(a) * 0.82, 0.1, Math.sin(a) * 0.82, 0.2 + 0.06 * hash1(i * 5), 0.15, 0.17, 5, 2, i % 2 ? 0x7a655a : 0x645248, 0);
-    }
-    m.cyl(0, 0.01, 0.03, 0, 0.75, 0.75, 9, 0x2a2220, 0);
-    campfire(d, m, 0, 0);
+    campfire(d, m, 0, 0, 0, 1.5);
     cookTripod(m);
     // a coffee pot keeping warm on a flat stone, tin cups
     m.blob(1.15, 0.06, 0.5, 0.26, 0.08, 0.22, 6, 2, 0x6e5a50, 0);
@@ -1565,12 +1560,7 @@ function tinTent(d: Dresser, keep: KeepOut[], x: number, z: number, tx: number, 
 /** The fire the gang stands round: stones, a spit with a haunch on it, logs, empties. */
 function tinFire(d: Dresser, x: number, z: number, seed: number, site?: string): void {
   d.place(x, z, seed * 0.7, (m) => {
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * Math.PI * 2;
-      m.blob(Math.cos(a) * 0.8, 0.1, Math.sin(a) * 0.8, 0.2 + 0.05 * hash1(i * 5 + seed), 0.14, 0.17, 5, 2, i % 2 ? 0x5a4a44 : 0x463a36, 0);
-    }
-    m.cyl(0, 0.01, 0.03, 0, 0.74, 0.74, 9, 0x1c1614, 0);
-    campfire(d, m, 0, 0);
+    campfire(d, m, 0, 0, 0, 1.45);
     for (const sx of [-1, 1]) {
       m.rod([sx * 1.05, -0.2, 0.1], [sx * 1.05, 1.2, 0], 0.04, 0.035, 4, IRON, 0.3);
       m.rod([sx * 1.05, 1.1, 0], [sx * 1.12, 1.28, 0.08], 0.03, 0.02, 4, IRON, 0.3);

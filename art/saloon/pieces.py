@@ -394,27 +394,45 @@ def beans(k):
 
 @piece('cut_loaf', seed=726)
 def loaf(k):
+    """A round-shouldered loaf, the heel at -z, cut at +z; the slice lies by it. Its crust is darkest on top."""
     inside(k)
-    crust, crumb = 0xA45324, 0xE9B773
-    def half(z, length, radius, c, back):
-        n = (8, 6, 4)[k.lod]
-        outline = [(radius*cos(i*pi/n), .121*sin(i*pi/n)) for i in range(n+1)]
-        prism(k, outline, length, 'cloth', c, 0, .009, z)
-        if k.lod != 2:
-            for sign in (-1,1) if back else (1,):
-                face = [(x*.9, .009+y*.84, z+sign*(length/2+.001)) for x,y in outline]
-                k.mesh(face, [tuple(range(n+1))[::sign]], 'cloth', crumb)
-    half(0, .222, .123, crust, False)
-    if not k.lod:
-        for i in range(7):
-            x, y = k.r(-.055, .055), k.r(.024,.089)
-            front(k, x, y, .114, .008, .005, 0xBF8344, 0, 'cloth')
-        for z in (-.061, .012, .077):
-            k.tube([(.114*cos(a), .119*sin(a)+.002, z+.015*cos(a)) for a in (.65, 1.02, 1.51, 1.96, 2.47)],
-                   .007, sides=4, mat='cloth', c=0xCB7735)
+    TOP, SIDE, FOOT, SPLIT, CRUMB = 0x9C4E20, 0xB96D30, 0x8E4E28, 0xDDA25A, 0xF0CB92
+    half = ((.082, 0), (.114, .019), (.125, .05), (.113, .085), (.074, .112), (.027, .123)) if k.lod == 0 else \
+        ((.09, 0), (.124, .045), (.085, .108)) if k.lod == 1 else ((.105, 0), (.085, .11))
+    ring = [(x, y) for x, y in half] + [(-x, y) for x, y in reversed(half)]
+    n = len(ring)
+    # one colour a face round it: the foot, the sides, what stood nearest the oven's roof
+    tint = [shade(FOOT if y0 == y1 == 0 else TOP if y0 + y1 > .19 else SIDE, 1) for (_, y0), (_, y1) in ((ring[i], ring[(i+1) % n]) for i in range(n))]
+
+    def body(rows, back, front_):
+        """Rings along z, each (z, how far it is drawn in): shut at the back, a white face at the front."""
+        pts = [(x*s, .046 + (y - .046)*s, z) for z, s in rows for x, y in ring]
+        f, c = [], []
+        for j in range(len(rows) - 1):
+            for i in range(n):
+                q = (i + 1) % n
+                f.append((j*n + i, j*n + q, j*n + n + q, j*n + n + i))
+                c.append(tint[i])
+        m = (len(rows) - 1)*n
+        f += [tuple(range(n))[::-1], tuple(m + i for i in range(n))]
+        c += [shade(SIDE if back else CRUMB, 1), shade(SIDE, 1)]
+        k.mesh(pts, f, 'cloth', SIDE, .04, limit=58, cols=c)
+        if k.lod < 2:
+            # (the crumb inside its crust)
+            for sign, z in ((1, rows[-1][0]),) + (() if back else ((-1, rows[0][0]),)):
+                k.mesh([(x*.91, .046 + (y - .046)*.88, z + sign*.0015) for x, y in ring], [tuple(range(n))[::sign]], 'cloth', CRUMB).decal = True
+
+    body(((-.118, .5), (-.108, .74), (-.085, .92), (-.04, 1), (.111, .985)) if k.lod == 0 else ((-.116, .62), (-.07, .97), (.111, .98)) if k.lod == 1 else ((-.11, .8), (.111, 1)), True, True)
+    if k.lod == 0:
+        # three cuts of the baker's knife, opened pale in the oven
+        for z in (-.062, -.002, .058):
+            up = [(-.086, .1037), (-.074, .112), (-.027, .123), (.027, .123), (.074, .112), (.086, .1037)]
+            w = (.001, .006, .013, .013, .006, .001)
+            pts = [(x, y + .0014, z + x*.32 + e*w[i]) for i, (x, y) in enumerate(up) for e in (1, -1)]
+            k.mesh(pts, [(i*2, i*2 + 2, i*2 + 3, i*2 + 1) for i in range(5)], 'cloth', SPLIT, limit=70).decal = True
     if k.lod < 2:
         with k.at(-.037, .018, .25, ry=-.213, rx=-pi/2):
-            half(0, .034, .114, crust, True)
+            body(((-.016, .97), (.016, .97)), False, True)
 
 
 @piece('coffee_pot', seed=6)

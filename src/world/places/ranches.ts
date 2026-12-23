@@ -13,7 +13,7 @@ import type { Fence } from '../../physics/fence';
 import type { Dresser } from '../dress';
 import type { KeepOut } from '../scatter';
 import { WOOD, barrel, campfire, cartWheel, crate, fence, fenceBays, hitchingPost, lanternBody, made, tent, trough, well } from '../props/town';
-import { cup } from './furniture';
+import { coffeePot, cup, plates } from './furniture';
 import { stairs } from './canyon';
 import { barn, house, stoneChimney } from './homestead';
 import { ranchPost, ranchRail, ranchYard } from './ranch-yard';
@@ -2787,7 +2787,7 @@ function buildNeedlesCamp(d: Dresser, keep: KeepOut[]): void {
     for (const sx of [-0.8, 0.8]) m.rod([sx, 0, 0.1], [sx * 0.95, 1.1, 0.05], 0.03, 0.025, 4, WOOD.dark, 0);
     m.rod([-0.78, 1.05, 0.05], [0.78, 1.05, 0.05], 0.016, 0.016, 3, IRON, 0.4);
     m.rod([0, 1.05, 0.05], [0, 0.6, 0.05], 0.008, 0.008, 3, IRON, 0.4);
-    m.cyl(0, 0.36, 0.6, 0.05, 0.13, 0.1, 7, 0x3a3e44, 0.6);
+    coffeePot(m, 0, 0.29, 0.05, 0.6);
     // log seats, tin plates, a Dutch oven
     for (const [a, len] of [
       [0.5, 2.0],
@@ -2798,8 +2798,8 @@ function buildNeedlesCamp(d: Dresser, keep: KeepOut[]): void {
       const cz = Math.sin(a) * 1.9;
       m.rod([cx - (Math.sin(a) * len) / 2, 0.2, cz + (Math.cos(a) * len) / 2], [cx + (Math.sin(a) * len) / 2, 0.2, cz - (Math.cos(a) * len) / 2], 0.2, 0.18, 6, vary(0x6a5038, 0.85, 0.2), 0);
     }
-    m.cyl(0.9, 0, 0.2, -0.7, 0.2, 0.18, 8, IRON, 0.5);
-    for (let k = 0; k < 3; k++) m.cyl(-0.9 + k * 0.3, 0.02, 0.04, 1.0 + (k % 2) * 0.2, 0.12, 0.12, 7, TIN, 0.6);
+    if (!made(m, 'stockpot', 0.9, 0, -0.7, 0.4, [1.15, 0.8, 1.15])) m.cyl(0.9, 0, 0.2, -0.7, 0.2, 0.18, 8, IRON, 0.5);
+    for (let k = 0; k < 3; k++) plates(m, -0.9 + k * 0.3, 0.02, 1.0 + (k % 2) * 0.2);
   });
   keep.push({ x: 426.4, z: 52.4, r: 3.2 });
   // ---- two tents and a fly
