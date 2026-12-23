@@ -25,6 +25,7 @@ import { COAT_NAME } from './roster';
 import type { SceneDef } from './scene-def';
 import { getScene } from './scenes';
 import { lineSecs } from './script';
+import { readyLines, speak } from './voices';
 import { recap } from './recap';
 
 const _v = new THREE.Vector3();
@@ -191,6 +192,7 @@ export class Story implements System, Stage {
     const def = getScene(id);
     if (!def || !this.director.play(def)) return false;
     this.g.combat.putAway();
+    readyLines((def.lines ?? []).map((l) => l.id), Number(this.g.state.getFlag('drifter') ?? 0));
     // everybody in it stands still for it, whatever work they were about
     this.still = this.g.rpg.npcs.list.filter((n) => def.shots.some((s) => s.frame.some((m) => m.split('+')[0] === n.def.id)));
     for (const n of this.still) n.talking = true;
@@ -246,7 +248,7 @@ export class Story implements System, Stage {
 
   say(id: string | null): void {
     this.page.subtitle(id);
-    // (the voice: a file by this number, when the cast is chosen)
+    speak(id, Number(this.g.state.getFlag('drifter') ?? 0));
   }
 
   seen(id: string): boolean {

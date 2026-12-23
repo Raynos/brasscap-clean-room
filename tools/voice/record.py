@@ -1,0 +1,177 @@
+#!/usr/bin/env python3
+"""The spoken script, recorded on this Mac: quests 1 to 5, every line of src/story/script.ts.
+
+  record.py design            a voice for everybody in cast.json who has none yet (job file)
+  record.py jobs vox|drama    a job file for every line; `jobs vox 2` only for lines with no good take yet, round 2
+  record.py check vox|drama   listens to every take (Whisper), measures pitch and pace, picks the best
+  record.py cut vox           levels the picks into public/voice/<line>.mp3 and writes src/story/voiced.json
+  record.py cut drama <dir>   the same into a folder OUTSIDE the repo (docs/v3/build/licences.md says why)
+
+Each prints the command to run next. The models run through localai's bin/speech/run.sh, which takes the shared
+model lock itself. Run check with ~/ml/speech/drama-3/.venv/bin/python (numpy, soundfile).
+"""
+import json, re, subprocess, sys, tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent.parent
+OUT = Path.home() / "ml/speech/out/brass-lines"
+AUD = Path.home() / "ml/speech/out/brass-auditions/design"
+JOBS = Path.home() / "ml/speech/jobs"
+WHISPER = Path.home() / ".cache/whisper/ggml-medium.bin"
+CAST = json.loads((ROOT / "tools/voice/cast.json").read_text())
+RUN = "bin/speech/run.sh"
+VOX = "--model ~/projects/weights/store/voxcpm2-mlx"
+TAKES = {"vox": 3, "drama": 2}
+LOUD = re.compile(r"shout|yell|bellow|whoop|brassy|big, flat|urgent")
+
+
+def script():
+    raw = subprocess.run(["npx", "tsx", "tools/story/lines.ts"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+    out = []
+    for l in json.loads(raw):
+        for who in ([f"player-{i}" for i in range(3)] if l["who"] == "player" else [l["who"]]):
+            out.append({**l, "voice": who, "file": l["id"].replace(".", "_") + (who[6:] if who.startswith("player") else "")})
+    return out
+
+
+def ref(who):
+    c = CAST[who]
+    if "ref" in c:
+        src = (ROOT / "tools/voice/audition.py").read_text()
+        ns = {"__file__": str(ROOT / "tools/voice/audition.py")}
+        exec(src[: src.index("def jobs()")], ns)
+        return AUD / f"{c['ref']}__t1.wav", ns["CAST"][c["ref"].split("_")[0]]["warm"]
+    return OUT / f"design/{who}__t{c.get('take', 1)}.wav", c["warm"]
+
+
+def write(name, rows, cmd):
+    JOBS.mkdir(parents=True, exist_ok=True)
+    (JOBS / name).write_text(json.dumps(rows, indent=1))
+    print(f"{len(rows)} jobs\ncd ~/projects/localai && {RUN} {cmd} --jobs {JOBS / name}")
+
+
+def design():
+    rows = [{"id": w, "text": c["warm"], "instruct": c["voice"]} for w, c in CAST.items() if "ref" not in c]
+    write("brass-cast.json", rows, f"{VOX} --out {OUT}/design --takes 2 --seed 1")
+
+
+def jobs(kind, rnd="1"):
+    picks = OUT / f"{kind}.json"
+    good = {k for k, v in json.loads(picks.read_text()).items() if v["ok"]} if picks.exists() and rnd != "1" else set()
+    rows = []
+    for l in script():
+        if l["file"] in good:
+            continue
+        wav, warm = ref(l["voice"])
+        r = {"id": l["file"], "ref": str(wav)}
+        # a direction is how, not what: the business after a semicolon stays off the page
+        mood = re.split(r"[;:]", l["mood"])[0].strip()
+        rows.append({**r, "text": l["text"], "instruct": mood} if kind == "vox" else {**r, "text": f"[{mood}] {l['text']}", "ref_text": warm})
+    write(f"brass-{kind}-{rnd}.json", rows, f"{VOX if kind == 'vox' else ''} --out {OUT}/{kind}-{rnd} --takes {TAKES[kind]} --seed {int(rnd) * 10 + 1}")
+
+
+NUM = {"eleven": "11", "thirty": "30", "forty": "40", "four": "4", "nine": "9", "six": "6", "ten": "10", "one": "1", "two": "2"}
+
+
+def norm(s):
+    s = re.sub(r"\[.*?\]", "", s.lower()).replace("’", "'")
+    s = re.sub(r"fifty[- ]eight", "58", s)
+    s = re.sub(r"fifty[- ]nine", "59", s)
+    s = re.sub(r"\$(\d+)", r"\1 dollars", s)
+    s = re.sub(r"[-–—]", " ", s)
+    return [NUM.get(w, w) for w in re.sub(r"[^a-z0-9 ]", "", s).split()]
+
+
+def errors(a, b):
+    p = list(range(len(b) + 1))
+    for i, x in enumerate(a, 1):
+        c = [i]
+        for j, y in enumerate(b, 1):
+            c.append(min(p[j] + 1, c[-1] + 1, p[j - 1] + (x != y)))
+        p = c
+    return p[-1]
+
+
+def hear(path):
+    with tempfile.TemporaryDirectory() as t:
+        w = f"{t}/a.wav"
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", path, "-ar", "16000", "-ac", "1", w], check=True)
+        return subprocess.run(["whisper-cli", "-m", WHISPER, "-l", "en", "-nt", "-np", w], capture_output=True, text=True).stdout.strip()
+
+
+def pitch(path):
+    """Median pitch (Hz) and the seconds between the first sound and the last."""
+    import numpy as np
+    import soundfile as sf
+    x, sr = sf.read(path)
+    x = x if x.ndim == 1 else x.mean(1)
+    n, h = int(sr * 0.04), int(sr * 0.02)
+    if len(x) < n * 3:
+        return 0.0, 0.0
+    f = np.lib.stride_tricks.sliding_window_view(x, n)[::h] * np.hanning(n)
+    r = np.sqrt((f**2).mean(1)) + 1e-9
+    v = r > r.max() * 0.1
+    ac = np.fft.irfft(np.abs(np.fft.rfft(f, 2 * n)) ** 2)[:, :n]
+    lo, hi = int(sr / 600), int(sr / 70)
+    pk = ac[:, lo:hi].argmax(1) + lo
+    k = v & (ac[np.arange(len(ac)), pk] > 0.4 * ac[:, 0])
+    on = np.flatnonzero(v)
+    return float(np.median(sr / pk[k])) if k.any() else 0.0, float((on[-1] - on[0]) * 0.02)
+
+
+def check(kind):
+    home, picks, seen = {}, {}, {}
+    cache = OUT / f"{kind}-heard.json"
+    if cache.exists():
+        seen = json.loads(cache.read_text())
+    for l in script():
+        if l["voice"] not in home:
+            home[l["voice"]] = pitch(ref(l["voice"])[0])[0]
+        base, want, best = home[l["voice"]], norm(l["text"]), None
+        for wav in sorted(OUT.glob(f"{kind}-*/{l['file']}__t*.wav")):
+            key = f"{wav.parent.name}/{wav.name}"
+            if key not in seen:
+                f0, secs = pitch(wav)
+                seen[key] = {"heard": hear(wav), "f0": round(f0), "secs": round(secs, 2)}
+            s = seen[key]
+            wrong = errors(want, norm(s["heard"]))
+            ratio = s["f0"] / base if base else 0
+            pace = len(want) / max(0.1, s["secs"])
+            hi = 2.3 if LOUD.search(l["mood"]) else 1.4
+            ok = wrong == 0 and 0.7 <= ratio <= hi and (len(want) < 4 or 1.3 <= pace <= 4.6)
+            score = (not ok, wrong, abs(ratio - (1.3 if hi > 2 else 1)) + abs(pace - 2.7) * 0.1)
+            if best is None or score < best[0]:
+                best = (score, {"take": key, "ok": ok, "wrong": wrong, "ratio": round(ratio, 2), "pace": round(pace, 1), "secs": s["secs"], "heard": s["heard"]})
+        if best:
+            picks[l["file"]] = {**best[1], "voice": l["voice"], "text": l["text"]}
+        cache.write_text(json.dumps(seen, indent=1))
+    (OUT / f"{kind}.json").write_text(json.dumps(picks, indent=1))
+    bad = {k: v for k, v in picks.items() if not v["ok"]}
+    print(f"{kind}: {len(seen)} takes, {len(picks)} lines, {len(bad)} with no good take")
+    for k, v in bad.items():
+        print(f"  {k} {v['voice']} words wrong {v['wrong']} pitch x{v['ratio']} pace {v['pace']} | {v['text']} | {v['heard']}")
+
+
+AF = ("silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.03,areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.12,areverse,"
+      "dynaudnorm=f=400:g=9:m=30,acompressor=threshold=-20dB:ratio=3:attack=5:release=120,loudnorm=I=-17:TP=-1.5:LRA=7")
+
+
+def cut(kind, to=None):
+    ship = Path(to).resolve() if to else ROOT / "public/voice"
+    if kind == "drama" and (not to or "brasscap-clean-room" in ship.parts):
+        sys.exit("The Drama 3 set stays out of the repo until its licence question is answered.")
+    ship.mkdir(parents=True, exist_ok=True)
+    takes = {}
+    for k, v in json.loads((OUT / f"{kind}.json").read_text()).items():
+        if v["wrong"]:
+            print("left out, words wrong:", k, v["text"], "|", v["heard"])
+            continue
+        dst = ship / f"{k}.mp3"
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", OUT / v["take"], "-af", AF, "-ar", "32000", "-ac", "1", "-b:a", "56k", dst], check=True)
+        secs = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", dst], capture_output=True, text=True).stdout
+        takes[k] = round(float(secs), 2)
+    (ROOT / "src/story/voiced.json" if kind == "vox" else ship / "voiced.json").write_text(json.dumps(takes, indent=1) + "\n")
+    print(len(takes), "files,", round(sum(f.stat().st_size for f in ship.glob("*.mp3")) / 1e6, 2), "MB")
+
+
+{"design": design, "jobs": jobs, "check": check, "cut": cut}[sys.argv[1]](*sys.argv[2:])
