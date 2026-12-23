@@ -7,6 +7,14 @@
       "size": [0.12, 2.47, 0.12],
       "max": [4700, 520, 60],
       "hangs": true
+    },
+    "skull": {
+      "why": "the ossuary's shelves at Boot Hill, where quest 5 ends; the mission's wall, the pikes at the camps",
+      "size": [0.15, 0.21, 0.21],
+      "max": [430, 180, 64],
+      "hangs": true,
+      "near": [4.5, 14],
+      "far": 60
     }
   }
 }

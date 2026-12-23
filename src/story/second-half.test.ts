@@ -8,9 +8,11 @@ import { Actor, Cast } from './actors';
 import { SceneDirector } from './director';
 import { getScene } from './scenes';
 import { makeSet } from './sets';
+import { stroke } from './sets/knock';
+import { KNOCK, WAKES } from './sets/marks';
 import type { Story } from './story';
 
-const ids = ['deacon', 'bess', 'hobb', 'scales', 'crowe', 'wakes', 'rises', 'falls'];
+const ids = ['deacon', 'bess', 'hobb', 'knock', 'scales', 'crowe', 'wakes', 'rises', 'falls'];
 const noop = () => {};
 
 function cost(scene: THREE.Scene) {
@@ -27,22 +29,27 @@ function cost(scene: THREE.Scene) {
   return { triangles, draws };
 }
 
-function rehearsal(id: string) {
+function rehearsal(id: string, landed = false) {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera();
   const vehicles = [0, 1, 2].map(() => ({ node: new THREE.Group(), pos: new THREE.Vector3(), yaw: 0 }));
   for (const car of vehicles) scene.add(car.node);
   const pl = new Actor(lookFor('miner'), 80, new THREE.Group());
-  const player = { human: pl.human, anim: pl.anim, teleport: noop, placeUnchecked: noop, platformVel: new THREE.Vector3() };
+  const player = { human: pl.human, anim: pl.anim, pos: new THREE.Vector3(8, 9, 10), yaw: 1.1, teleport: noop, placeUnchecked: vi.fn(), platformVel: new THREE.Vector3() };
   const cast = new Cast();
   const st = { cast, npcAt: noop } as unknown as Story;
   const rope = Object.assign(new THREE.Group(), { hang: () => rope.position.setScalar(0) });
   const train = { vehicles, quiet: false, scripted: false };
+  const cage = { node: vehicles[0]!.node, lamp: { intensity: 1.1 }, at: landed ? 1 : -1 };
+  const cue = vi.fn();
   const boss = new Map([['deacon', 'boss_deacon'], ['hobb', 'boss_ma_hobb'], ['crowe', 'boss_crowe'], ['bess', 'boss_bess']]).get(id);
   const resume = vi.fn();
+  const resumeAcolyte = vi.fn();
+  const acolyte = { camp: 'mission.nave', def: { id: 'acolyte' }, body: { root: new THREE.Group() }, waitForEntrance: vi.fn(() => resumeAcolyte) };
   const foe = { def: { id: boss }, pos: new THREE.Vector3(), body: { root: new THREE.Group() }, waitForEntrance: vi.fn(() => resume) };
   const g = {
-    train, player, terrain: { heightAt: () => 245 }, mobs: { list: boss ? [foe] : [] }, cam: {}, queen: {}, sound: { cue: noop },
-    rides: { bellRope: rope, winch: { turn: -0.37 } },
+    train, player, terrain: { heightAt: () => 245 }, mobs: { list: id === 'deacon' ? [acolyte, foe] : boss ? [foe] : [] }, cam: {}, queen: {}, sound: { cue },
+    rides: { bellRope: rope, winch: { turn: -0.37 }, lift: () => cage },
+    state: { getFlag: () => 0 },
     gfx: { scene, camera, fx: { exposure: 1, vignette: 0.3, bloom: 0.5, desat: 0 }, heldEye: null },
   };
   const def = getScene(id)!;
@@ -59,12 +66,18 @@ function rehearsal(id: string) {
     clear: () => true, release: () => releases++,
   }, {
     seen: () => commits > 0, dead: () => dead, hold: on => { held = on; },
-    commit: () => { commits++; set.strike(); }, act: noop, say: noop, yaw: () => 0,
+    commit: () => { commits++; set.strike(); }, act: (event) => { if (id === 'knock') set.act(event); }, say: noop, yaw: () => 0,
     reins: () => moved, taken: () => set.reins(), place: set.place.bind(set), mark: set.mark.bind(set),
   });
+  Object.assign(st, { director: d });
   return (how: string, at: number) => {
     expect(d.play(def)).toBe(true);
     set.begin();
+    if (id === 'deacon') {
+      expect(acolyte.body.root.visible).toBe(false);
+      expect(acolyte.waitForEntrance).toHaveBeenCalledOnce();
+      expect(resumeAcolyte).not.toHaveBeenCalled();
+    }
     if (boss) {
       expect(foe.waitForEntrance).toHaveBeenCalledOnce();
       expect(foe.body.root.visible).toBe(false);
@@ -74,6 +87,15 @@ function rehearsal(id: string) {
       cast.update(0.1);
       set.tick(d.t, 0.1);
       d.update(0.1, 402 / 874);
+      if (d.waiting) {
+        // Even a long frame stopped at the prompt cannot make the reply.
+        const count = cue.mock.calls.length;
+        set.tick(d.t, 0.35);
+        d.update(0.35, 402 / 874);
+        expect(cue).toHaveBeenCalledTimes(count);
+        expect(d.waiting).toBe(true);
+        d.tap();
+      }
       if (how === 'watch') {
         const { triangles, draws } = cost(scene);
         maxTris = Math.max(maxTris, triangles);
@@ -88,6 +110,10 @@ function rehearsal(id: string) {
       if (how === 'strike') d.strike();
     }
     dead = false;
+    if (id === 'deacon') {
+      expect(acolyte.body.root.visible).toBe(true);
+      expect(resumeAcolyte).toHaveBeenCalledOnce();
+    }
     if (boss) {
       expect(resume).toHaveBeenCalledOnce();
       expect(foe.body.root.visible).toBe(true);
@@ -103,6 +129,18 @@ function rehearsal(id: string) {
     expect(player.human.root.visible).toBe(true);
     expect(rope.position.length()).toBe(0);
     expect(g.rides.winch.turn).toBe(-0.37);
+    expect(cage.lamp.intensity).toBe(1.1);
+    if (id === 'knock') {
+      expect(player.placeUnchecked).not.toHaveBeenCalled();
+      expect(player.human.root.position).toEqual(player.pos);
+      expect(player.human.root.rotation.y).toBeCloseTo(player.yaw);
+      if (how === 'watch') {
+        expect(cue.mock.calls.map(([name, , vol]) => [name, vol])).toEqual(
+          [0.7, 1].flatMap(vol => KNOCK.hits.map(() => ['knock_iron', vol])),
+        );
+      }
+    }
+    expect(player.anim.after).toBeNull();
     expect(train.quiet || train.scripted).toBe(false);
     expect(scene.children.length).toBe(vehicles.length);
     expect(cost(scene)).toEqual({ triangles: 0, draws: 0 });
@@ -115,6 +153,18 @@ function rehearsal(id: string) {
     }
   };
 }
+
+it('can answer after the cage has landed without pulling a restored player into the shaft', () => {
+  rehearsal('knock', true)('watch', Infinity);
+});
+
+it('answers the five blows heard again under the glove, lifting the fist between blows', () => {
+  KNOCK.hits.forEach((hit, i) => {
+    expect(WAKES.knocks[i]! - WAKES.knocks[0]).toBeCloseTo(hit);
+    expect(stroke(hit)).toBe(1);
+    expect(stroke(hit + 0.26)).toBe(0);
+  });
+});
 
 describe.each(ids)('%s', id => {
   const def = getScene(id)!;

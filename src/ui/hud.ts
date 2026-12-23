@@ -759,7 +759,7 @@ export class Hud {
       talk: !!g.rpg?.panels.isOpen, fight: (g.mobs?.inCombat ?? 0) > 0,
       // CSS animations run even while the GPU is preparing its first frame.
       holdBanners: g.player.mode !== 'dead' && (this.boot.isConnected || g.story?.page.coversBanner ||
-        (!!g.story?.opening.on && !!g.mobs?.focus)),
+        (!!g.story?.opening.on && (g.story.opening.waitingForCue || !!g.mobs?.focus))),
     });
     if (msg.rev !== this.msgRev) {
       this.msgRev = msg.rev;

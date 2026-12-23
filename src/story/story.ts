@@ -18,7 +18,7 @@ import { hintDevice } from '../ui/hint-device';
 import { poi } from '../world/pois';
 import { lookFor } from '../chars/looks';
 import { Cast } from './actors';
-import { pressed } from './calm';
+import { AT_YOUR_BACK, IN_THE_SADDLE, pressed } from './calm';
 import { Chase } from './chase';
 import { type Lens, type Look, SceneDirector, type Stage } from './director';
 import type { Pose } from './frame';
@@ -31,6 +31,7 @@ import { getScene } from './scenes';
 import { heldSecs } from './held';
 import { scriptLine } from './script';
 import { DialogueMotion } from '../chars/dialogueMotion';
+import { linesAhead } from './ahead';
 import { HEARD, scriptIds } from './heard';
 import { callAt } from './roll';
 import { readyLines, speak } from './voices';
@@ -38,7 +39,7 @@ import { recap } from './recap';
 import { atEnd, HOME_BY_THE_RIM, SAID_AT, startWalk, stepWalk, type Walk } from './walk';
 import { Hat, HAT_LIES, under } from './props/hat';
 import { makeSet } from './sets';
-import { FALLS } from './sets/marks';
+import { FALLS, KNOCK } from './sets/marks';
 import { inNave } from './sets/deacon';
 import { hatLies } from './sets/dollar';
 import { onLanding } from './sets/hobb';
@@ -91,8 +92,6 @@ export const CRASHES = 3;
 const TOLD = new Set(['roll', 'here', 'page', 'page_off', 'knock', 'whistle']);
 /** The whistle's four notes, and the gap after each (s). */
 const NOTES = [['whistle_long', 1.15], ['whistle_short', 0.6], ['whistle_short', 0.6], ['whistle_long', 0]] as const;
-/** The knock: five blows, the pattern in the four gaps (s). */
-const GAPS = [0.95, 0.4, 0.4, 0.95, 0] as const;
 /** Where the lens comes to stand behind a drifter set down by somebody: metres from the somebody, and how far round (radians). */
 const LENS = 6.2;
 const ASIDE = 0.32;
@@ -188,6 +187,7 @@ export class Story implements System, Stage {
       else if (key === 'shout') {
         this.barks.length = 0;
         for (const id of scriptIds(String(value)) ?? []) this.bark(id);
+        this.ready(linesAhead(`shout:${value}`));
       }
       else this.heard(`script:${key}`);
     });
@@ -212,7 +212,13 @@ export class Story implements System, Stage {
     this.barks.push({ id, left: heldSecs(id) });
   }
 
+  /** Fetch these lines now: they may be wanted soon. */
+  private ready(ids: readonly string[]): void {
+    readyLines(ids, Number(this.g.state.getFlag('drifter') ?? 0));
+  }
+
   private heard(on: string): void {
+    if (on.startsWith('mq')) this.ready(linesAhead(on));
     for (const h of HEARD) if (h.on === on) this.later(h.wait, () => h.say.forEach((id) => this.bark(id)));
   }
 
@@ -227,11 +233,7 @@ export class Story implements System, Stage {
 
   /** The same, on iron. */
   knock(vol = 1): void {
-    let t = 0;
-    for (const gap of GAPS) {
-      this.later(t, () => this.g.sound.cue('knock_iron', undefined, vol));
-      t += gap;
-    }
+    for (const t of KNOCK.hits) this.later(t, () => this.g.sound.cue('knock_iron', undefined, vol));
   }
 
   /** What to press, for this player's hands. */
@@ -347,7 +349,7 @@ export class Story implements System, Stage {
       this.page.hush();
       this.set = makeSet(def, this.g, this);
       if (id !== 'rises') this.g.combat.putAway();
-      readyLines((def.lines ?? []).map((l) => l.id), Number(this.g.state.getFlag('drifter') ?? 0));
+      this.ready((def.lines ?? []).map((l) => l.id));
       // everybody in it stands still for it, whatever work they were about
       this.still = this.g.rpg.npcs.list.filter((n) => def.shots.some((s) => s.frame.some((m) => m.split('+')[0] === n.def.id)));
       for (const n of this.still) n.talking = true;
@@ -723,6 +725,7 @@ export class Story implements System, Stage {
   /** The first frame of play: the opening, or a page for somebody who was here before it. */
   private boot(): void {
     const g = this.g;
+    for (const [q, e] of Object.entries(g.state.save.quests)) if (e.state === 'active') this.ready(linesAhead(`${q}.${e.objective}`));
     const seen = !!g.state.getFlag('script:opening:hand');
     const mode = seen ? null : openingFor(this.address, this.step('mq01'));
     if (mode) this.opening.start(mode);
@@ -839,6 +842,7 @@ export class Story implements System, Stage {
       if (id && !this.seen(id)) return this.insert(id);
     }
     this.walkHome();
+    this.heldUp(dt);
     if (!this.calm(dt)) return;
     if (this.wantRecap) {
       this.wantRecap = false;
@@ -870,6 +874,36 @@ export class Story implements System, Stage {
       return;
     }
   }
+
+  /** The scene a quest waits for, if you are where it plays. */
+  private awaited(): { quest: string; id: string } | null {
+    for (const quest of Object.keys(this.g.state.save.quests)) {
+      const id = this.due(quest);
+      if (!id) continue;
+      const there = id === 'rim' ? this.near('amos', 7) && atEnd(HOME_BY_THE_RIM, this.npcAt('amos')!.pos) : id === 'dollar' ? this.near('amos', 14) : id !== 'cord';
+      return there ? { quest, id } : null;
+    }
+    return null;
+  }
+
+  /** A scene that waits for a fight to be over, or for you to get off your horse, says so on the card. */
+  private heldUp(dt: number): void {
+    const g = this.g;
+    const free = !this.director.scene && !this.dead();
+    const why = !free ? null : pressed(g.mobs.list, g.player.pos) ? AT_YOUR_BACK : g.horse?.mounted ? IN_THE_SADDLE : null;
+    const by = why ? this.awaited() : null;
+    this.heldFor = by ? this.heldFor + dt : 0;
+    const text = this.heldFor > 0.5 ? why : null;
+    // (the card drops a line it has not heard again in ninety seconds)
+    if (text === this.told && !(text && this.heldFor - this.toldAt > 60)) return;
+    this.told = text;
+    this.toldAt = this.heldFor;
+    const title = by ? g.rpg.quests.def(by.quest)?.objectives[this.step(by.quest)]?.text : undefined;
+    bus.emit('task', { by: 'story', title, text });
+  }
+  private heldFor = 0;
+  private told: string | null = null;
+  private toldAt = 0;
 
   /** Amos walks home by the rim with you, and has a word to say on the way. */
   private walkHome(): void {

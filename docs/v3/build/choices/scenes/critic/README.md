@@ -41,6 +41,26 @@ keep the shot or cut as filmed. The four columns carry equal weight.
 | [20 · She falls](falls.jpg) | 7 | 7 | 8 | 8 | 30 | The eye dies beside the drifter. The white crest reaches the legs but the near water turns into a flat green screen at 4.8 s. Keep a few bubbles or a post visible through the wash. |
 | [21 · The count](count.jpg) | 3 | 6 | 2 | 2 | 13 | The first view holds for 37.3 s. Names change but the people are specks. Sam gives his line with his back to us. Keep the tap and build the missing wheel, tags, coin and last rise around it. |
 
+## Retakes
+
+These use the same simulated phone and scoring scale as the first pass.
+
+| Scene | Framing | Light | Acting | Cut | /40 | What changed and what remains |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| [The Deacon](deacon-retake.jpg) | 9 | 8 | 7 | 9 | **33** | The glove counts the knots. We see both eyes move from the rope to the door, then the drifter stands alone in the aisle. The shadow under the brim gives the brow weight. The beard still moves in one piece. |
+| [Boiler Bess](bess-retake.jpg) | 9 | 7 | 8 | 8 | **32** | We see the scoop turn and the coal slide out. The low lens has room for the backswing. Light catches both eyes, though the bright edge of the cap still pulls focus. |
+| [Ma Hobb](hobb-retake.jpg) | 8 | 8 | 8 | 8 | **32** | Her eyes stay on us through the draw. The ember lights her face and leads to the spark running down the pier. Wen reads behind her. Ma still travels from the chair to the cage faster than the length of the pier suggests. |
+| [Knock back](knock-retake.jpg) | 8 | 8 | 8 | 9 | **33** | The tilt of the head reads as listening. The eyes drop, then the fist waits in the light above the iron. We see contact and cut back to listen. There is still a hard edge along the forehead under the hat. |
+| [The wall has scales](scales-retake.jpg) | 8 | 9 | 8 | 9 | **34** | A moving gold reflection, the retreating wet edge and the last drops give the water depth. The lamp picks out one plate, then the whole wall moves and Pim steps back. The green edge is a little too even. |
+| [She rises](rises-retake.jpg) | 8 | 8 | 8 | 8 | **32** | The water swells unevenly across the span. Both windows go dark as the head comes past them. The eye looking back down earns the cut. The pale swell still looks softer than the river beside it. |
+| [She falls](falls-retake.jpg) | 8 | 8 | 8 | 8 | **32** | Her head and the drifter share the roof. We can follow the crossed braces through the crest and see air rising as it passes. The far end of the white lip is still quite straight. |
+
+The Deacon and Ma Hobb were filmed at `2a9d40e8`. The other five use
+`81942a3d` and the eleventh’s baked world. The knock sheet includes a
+manual reply. The 11.1 s frame shows the third blow after that tap.
+The new shots use at most 48,602 added triangles and 11 draws on these
+phone sheets. The hand and its sleeve account for the triangle peak.
+
 ## What the camera could test
 
 The stands set up individual scenes. The tutorial on the lift and the

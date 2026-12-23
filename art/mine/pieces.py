@@ -200,3 +200,45 @@ def powder_chest(k):
     k.box(0, 0.08 + H - 0.14, D / 2 + 0.016, 0.1, 0.15, 0.02, SHOE, 'iron', 0.4, ch=0.004 if L0 else 0)
     k.box(0, 0.08 + H - 0.235, D / 2 + 0.03, 0.075, 0.075, 0.03, BRASS, 'brass', 0.55, ch=0.008 if L0 else 0)
     k.print_('st-dynamite', (0, 0.245, D / 2 - 0.001), w=0.42)
+
+
+@piece('tarp', seed=66)
+def tarp(k):
+    """Oiled canvas thrown over a case 0.88 m each way and roped round: pleats down the sides, ears at the corners, a hem that never reached the ground."""
+    k.dust, k.dust_h, k.dust_top = 0.55, 0.5, 0.3
+    n = (28, 16, 8)[k.lod]
+    H = 0.455
+    CLOTH = 0x857654
+
+    def ring(out, y, fold, ear, hem=0.0):
+        pts = []
+        for i in range(n):
+            a = (i + 0.5) / n * math.tau
+            c, s_ = math.cos(a), math.sin(a)
+            q = 1 / max(abs(c), abs(s_))  # (round a square)
+            corner = max(0.0, q - 1.12) / 0.29
+            f = fold * (1 if i % 2 else -1) * (0.55 + 0.45 * math.sin(i * 2.3)) if k.lod < 2 else 0
+            r_ = (H + out) * q + f + ear * corner
+            pts.append((c * r_, y + hem * (math.sin(a * 2 + 0.6) * 0.6 + math.sin(a * 5) * 0.4) - corner * abs(hem) * 0.8, -s_ * r_))
+        return pts
+
+    rows = [ring(-0.24, 0.905, 0, 0, 0.012), ring(-0.012, 0.893, 0, -0.02), ring(0.012, 0.86, 0.004, -0.01), ring(0.034, 0.62, 0.02, 0.02), ring(0.014, 0.47, 0.009, 0.0), ring(0.06, 0.3, 0.04, 0.03, 0.05), ring(0.085, 0.17, 0.055, 0.06, 0.1)]
+    if k.lod == 2:
+        rows = [rows[1], rows[4], rows[6]]
+    first = len(k.parts)
+    k.sheet(rows[::-1], 'cloth', CLOTH, closed=True, both=k.lod == 0, limit=24)
+    lid = rows[0] + [(0.02, 0.9, 0.03)]
+    k.mesh(lid, [(i, (i + 1) % n, n) for i in range(n)], 'cloth', CLOTH, limit=24)
+    for p in k.parts[first:]:
+        p.keep = True  # (a cloth hides nothing of itself)
+    if k.lod == 2:
+        return
+    y = 0.47
+    m = 16 if k.lod == 0 else 8
+    line = ring(0.024, y, 0, 0.004)
+    k.tube([line[int(i * n / m)] for i in range(m)], 0.012, None, 5 if k.lod == 0 else 3, 'rope', 0xB08A56, closed=True)
+    if k.lod == 0:
+        # the knot, and its two ends
+        k.box(0.1, y, 0.49, 0.06, 0.045, 0.045, 0xA07C4A, 'rope', ch=0.012)
+        for sx, L in ((-1, 0.2), (1, 0.14)):
+            k.tube([(0.1 + sx * 0.02, y - 0.01, 0.5), (0.1 + sx * 0.05, y - 0.09, 0.53), (0.1 + sx * 0.045, y - L, 0.555)], 0.009, None, 4, 'rope', 0xB08A56)

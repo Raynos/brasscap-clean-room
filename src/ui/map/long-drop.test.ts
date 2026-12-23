@@ -20,6 +20,10 @@ it('points off the bench, along the porch and through the gap towards the Long D
   expect(gap?.z).toBeCloseTo(-6);
   expect(liftWalk({...bench,y:bench.y-6})).toBeUndefined();
   expect(liftWalk({x:258,y:250,z:187})).toBeUndefined();
+  for (const x of [257.1,258,258.9]) for (const z of [191.7,190,189.3,188]) {
+    const next = liftWalk({x,y:21.9,z})!.pts[0]!;
+    expect([next.x,next.z]).toEqual([258,187]);
+  }
 
   // Several different strides. Do not require an exact hit on a corner.
   for (const pace of [.23,.59,.82]) {

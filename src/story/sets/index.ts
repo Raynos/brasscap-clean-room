@@ -14,6 +14,7 @@ import { DollarSet } from './dollar';
 import { EmptySet } from './empty';
 import { HandSet } from './hand';
 import { HobbSet } from './hobb';
+import { KnockSet } from './knock';
 import { LiftSet } from './lift';
 import { RiverSet } from './river';
 import { ScalesSet } from './scales';
@@ -39,6 +40,7 @@ const SETS: Record<string, new (g: Game, st: Story, def: SceneDef) => SceneSet> 
   bess: BessSet,
   cord: EmptySet,
   hobb: HobbSet,
+  knock: KnockSet,
   count: CountSet,
 };
 

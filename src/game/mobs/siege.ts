@@ -122,6 +122,7 @@ export class Siege {
     // let a second wave book four places while the first four are turning.
     for (const { mob: m } of this.posts) {
       if (!m || m.state === 'return') continue;
+      m.mem.siegeGate = Number(m.camp === NORTH && m.def.brain === 'melee' && m.z < 239);
       const held = !m.aggro && m.state !== 'notice';
       const engage = !g.state.dead && this.awake.has(m.camp) && range <= 60;
       if (held && (!engage || committed >= 4)) {

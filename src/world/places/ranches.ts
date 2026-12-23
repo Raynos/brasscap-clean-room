@@ -11,6 +11,7 @@ import type { Fence } from '../../physics/fence';
 import type { Dresser } from '../dress';
 import type { KeepOut } from '../scatter';
 import { WOOD, barrel, campfire, cartWheel, crate, fence, fenceBays, hitchingPost, lanternBody, made, tent, trough, well } from '../props/town';
+import { cup } from './furniture';
 import { stairs } from './canyon';
 import { barn, house, stoneChimney } from './homestead';
 import { ranchPost, ranchRail, ranchYard } from './ranch-yard';
@@ -1461,7 +1462,7 @@ function buildRimRace(d: Dresser, keep: KeepOut[]): void {
       [-2.28, 0.72],
       [-1.95, 0.75],
     ] as [number, number][])
-      m.cyl(cx, 0.92, 1.0, cz, 0.04, 0.045, 6, 0xb0b4b8, 0.7);
+      cup(m, cx, 0.92, cz, cx * 9, true);
     // a saddle on a sawhorse, waiting
     m.push().translate(2.6, 0, 0.5).rotate(0, 0.6, 0);
     for (const sz of [-0.5, 0.5]) for (const sx of [-1, 1]) m.rod([sx * 0.4, 0, sz], [0, 1.0, sz * 0.9], 0.04, 0.04, 4, WOOD.grey, 0);
@@ -2729,7 +2730,7 @@ function buildHollis(d: Dresser, keep: KeepOut[]): void {
           m.cyl(jx, 0.9, 0.9 + 0.3 * s, jz, 0.1 * s, 0.085 * s, 7, shade(0x8a6a48, 0.8 + 0.3 * s), 0.3);
           m.cyl(jx, 0.9 + 0.3 * s, 0.9 + 0.4 * s, jz, 0.04 * s, 0.035 * s, 5, 0x5a4636, 0.3);
         }
-        for (let k = 0; k < 4; k++) m.cyl(-0.1 + k * 0.13, 0.9, 0.98, -0.14 + (k % 2) * 0.1, 0.04, 0.035, 6, TIN, 0.6);
+        for (let k = 0; k < 4; k++) cup(m, -0.1 + k * 0.15, 0.9, -0.14 + (k % 2) * 0.12, 0.4 + k * 1.1, true);
         m.cyl(0.55, 0.91, 1.12, 0.0, 0.2, 0.26, 8, 0xa88a58, 0);
         for (let k = 0; k < 7; k++) m.blob(0.55 + Math.cos(k * 0.9) * 0.13, 1.14 + (k % 2) * 0.03, Math.sin(k * 0.9) * 0.13, 0.07, 0.07, 0.07, 4, 2, k % 3 ? 0xb8402a : 0xc9a03a, 0.3);
         m.cyl(1.0, 0.91, 1.02, 0.08, 0.14, 0.14, 8, 0xd8c070, 0.2);

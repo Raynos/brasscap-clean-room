@@ -177,21 +177,21 @@ export const OFF_BAND_CAMPS: Readonly<Record<string, string>> = {
 export const SPAWN_REGIONS: SpawnRegion[] = [
   // ======================================================== The Stage Road, 1-3
   // The north mesa round the trailhead and outside Brasscap's 70 m: the first
-  // things a drifter off the stage meets. Old Scratch runs the east flats.
+  // things a drifter off the stage meets. Old Scratch lies up in the rocks to the west.
   region('stage_road', '1-3', [
     pack('trail_coyotes', 282, 22, [COY, COY, COY], { r: 4, yaw: W }),
     lone('trail_rattler', 218, 8, RAT),
     camp('north_rustlers', 312, 12, [RUS, RGN, RUS]),
     pack('west_coyotes', 202, 12, [COY, COY, COY], { yaw: E }),
-    // the east flats, off the coyote hunt: coyotes only, and Old Scratch's pack out on
-    // the south-east rim, past where a drifter roams after the first hunt's quarry
-    // (ELITE_HUNT_CLEAR, bands.test.ts) yet a short ride from the trailhead his poster names
-    pack('flats_coyotes', 346, 34, [COY, COY, COY], { r: 4, yaw: W }),
+    // the east flats, off the coyote hunt and off the road to the Longrope: with the ambush
+    // on it they made six at once (early-roads.test.ts)
+    pack('flats_coyotes', 340, 15, [COY, COY, COY], { r: 4, yaw: W }),
     pack('east_rattlers', 312, 96, [RAT, RAT, RAT], { r: 6 }),
     camp('east_rustlers', 322, 114, [RUS, RGN, RGN]),
-    // (60 m off the road from the lift, and in sight of it: a danger seen, not met; and under 130 m
-    // from the trailhead his poster names, or the hunt's mark stays there: marks.ts)
-    named('old_scratch', 302, 122, 'elite_old_scratch', [COY, COY, COY], { r: 5, yaw: N }),
+    // (in the rocks west of the trailhead: 60 m off every road of the first four quests, past where a drifter
+    // roams after the first hunt's quarry, and under 130 m from the trailhead his poster names, or the hunt's
+    // mark stays there: early-roads.test.ts, bands.test.ts, marks.ts. On the way to the Lazy K his four made ten)
+    named('old_scratch', 127, 6, 'elite_old_scratch', [COY, COY, COY], { r: 3, yaw: E }),
     // the mesa tip south of town, between the Draw and the cliff lift
     camp('lift_rustlers', 206, 160, [RUS, RGN, RUS], { r: 3.5 }),
   ]),
@@ -201,7 +201,7 @@ export const SPAWN_REGIONS: SpawnRegion[] = [
   region('telegraph_hill', '1-3', [
     pack('corner_coyotes', 26, 10, [COY, COY, COY], { yaw: SE }),
     // (up in the rocks north of the hill road, off the walk to Pruitt's gun lesson)
-    named('grandfather', 128, 4, 'elite_grandfather_rattler', [RAT, RAT], { r: 5 }),
+    named('grandfather', 93, 27, 'elite_grandfather_rattler', [RAT, RAT], { r: 5 }),
     camp('road_rustlers', 108, 68, [RUS, RGN, RUS]),
     pack('draw_rim_coyotes', 94, 86, [COY, COY, COY, COY], { yaw: NE }),
     camp('pruitt_rustlers', 122, 98, [RGN, RUS, RGN]),
@@ -215,8 +215,9 @@ export const SPAWN_REGIONS: SpawnRegion[] = [
   region('needles', '4-6', [
     named('three_finger_hale', 400, 15, 'elite_three_finger_hale', [GUN, CUT], { yaw: S }),
     camp('north_camp', 452, 10, [CUT, GUN, CUT]),
-    camp('rim_camp', 390, 64, [CUT, GUN, GUN]),
-    pack('flat_wyrmlings', 350, 88, [WYL, WYL], { r: 4 }),
+    // (both out of sight of the road and the Longrope's foot: the ambush is enough to meet there)
+    camp('rim_camp', 492, 40, [CUT, GUN, GUN]),
+    pack('flat_wyrmlings', 463, 52, [WYL, WYL], { r: 4 }),
     pack('spire_vultures', 425, 62, [VUL, VUL, VUL, VUL], { r: 6 }),
     pack('north_wyrmlings', 362, 6, [WYL, WYL, WYL], { r: 4 }),
     line('road_ambush', 352, 54, 370, 50, [GUN, CUT, GUN], { yaw: S }),
@@ -228,7 +229,7 @@ export const SPAWN_REGIONS: SpawnRegion[] = [
   region('lazy_k', '4-6', [
     // (eight between the two siege camps: mq03 asks for eight, and nobody should wait on a grave)
     // Pen rail and gate, then the well's trough and the hay wagon on the barn side.
-    siege('siege_north', 246.05, [[437.7, 228.65], [438.95, 230.32], [432.35, 235.25], [433.95, 234.15]]),
+    siege('siege_north', 246.05, [[437.7, 228.65], [438.95, 230.32], [433.8, 229.55], [433.95, 234.15]]),
     siege('siege_south', 251.45, [[434.4, 267.5], [433.95, 264.05], [435.7, 265.65], [432.62, 263.91]]),
     pack('range_wyrmlings', 408, 336, [WYL, WYL], { r: 6 }),
     pack('sisters_vultures', 452, 350, [VUL, VUL, VUL], { r: 6 }),
@@ -324,7 +325,8 @@ export const SPAWN_REGIONS: SpawnRegion[] = [
     pack('narrows_wyrms', 378, 214, [CWY, CWY], { y: 18, r: 3 }),
     camp('east_bank', 366, 242, [BRU, SHO, RID], { y: 18, r: 3 }),
     camp('basin_camp', 354, 276, [LOO, SHO, BRU], { y: 18 }),
-    pack('basin_wyrms', 348, 304, [CWY, CWY], { y: 18, r: 3 }),
+    // (down river of Rosa's camp, 46 m from the way to the foot of the climbing rope: whoever comes to learn the climb has it to themselves)
+    pack('basin_wyrms', 294, 323, [CWY, CWY], { y: 18, r: 3 }),
     camp('east_portal', 470, 165, [SHO, BRU, SHO], { y: 18 }),
     pack('north_bank_wyrms', 436, 112, [CWY, CWY], { y: 18, r: 3 }),
     lone('ne_ledge', 472, 83, LOO, { y: 128, yaw: S }),
