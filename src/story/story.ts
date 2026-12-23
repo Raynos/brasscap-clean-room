@@ -17,6 +17,7 @@ import { input } from '../input';
 import { poi } from '../world/pois';
 import { lookFor } from '../chars/looks';
 import { Cast } from './actors';
+import { pressed } from './calm';
 import { Chase } from './chase';
 import { type Lens, type Look, SceneDirector, type Stage } from './director';
 import type { Pose } from './frame';
@@ -511,7 +512,7 @@ export class Story implements System, Stage {
   private calm(dt: number): boolean {
     const g = this.g;
     const pl = g.player;
-    const ok = !this.director.scene && !g.state.dead && !g.rpg.panels.isOpen && !this.page.sheetUp && g.mobs.inCombat === 0 && pl.mode === 'move' && pl.grounded && !g.duels.active;
+    const ok = !this.director.scene && !g.state.dead && !g.rpg.panels.isOpen && !this.page.sheetUp && !pressed(g.mobs.list, pl.pos) && pl.mode === 'move' && pl.grounded && !g.duels.active;
     this.quiet = ok ? this.quiet + dt : 0;
     return this.quiet > 0.35;
   }
