@@ -24,7 +24,7 @@ import {
   picture, pigeonholes, put, roundTable, sack, safe, scales, sconce, shadeLamp, shelves, spittoon, star, stool, stove, telegraphSet, tumbler, turned, wallMap, wheelLamp,
 } from './furniture';
 import { newel } from './porch';
-import { billsOnNail, chalkTally, climbers, crumpled, drunk, insulator, pencil, telegram, wallShelf } from './used';
+import { bedding, billsOnNail, chalkTally, climbers, crumpled, drunk, insulator, pencil, telegram, wallShelf } from './used';
 import { saloonKit } from './saloon';
 import { REACH, addSpot, type JobName } from './spots';
 
@@ -977,7 +977,7 @@ function sheriff(c: RoomCtx): void {
     slab(m, s > 0 ? RX - 0.05 : 0.05 - hx, yr, (CZ - 0.02 + zb) / 2, 0.075, 0.09, CZ - 0.02 - zb, 0x6a4028, 'xXyY', 0.1);
     m.grainPop();
   }
-  put(m, -(hx - 1.05), fl, zb + 0.42, 0, () => cot(m));
+  put(m, -(hx - 1.05), fl, zb + 0.42, 0, () => cot(m, () => bedding(m, 1.8, 0.68, 71, 0x5a5854)));
   c.solid(-(hx - 1.05), fl + 0.28, zb + 0.42, 0.95, 0.28, 0.36);
   // the bars in the window, close to the glass
   for (const x of SHERIFF_BARRED) for (const u of [-0.3, -0.15, 0, 0.15, 0.3]) m.rod([x + u, 1.77, zb - 0.05], [x + u, 2.73, zb - 0.05], 0.015, 0.015, 6, 0x4c4a56, 0.45);

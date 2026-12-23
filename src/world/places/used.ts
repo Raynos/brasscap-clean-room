@@ -4,7 +4,7 @@
 import { mixCol, shade, type Col, type MeshBuilder } from '../../chars/build';
 import { hash1 } from '../../core/noise';
 import { IRON_DARK, baulk, pane, quad, slab, wire, type V3 } from '../props/joinery';
-import { WOOD } from '../props/town';
+import { WOOD, made } from '../props/town';
 import { cup, papers, put, turned } from './furniture';
 
 const PAPER: Col = 0xe0d2ae;
@@ -634,4 +634,125 @@ export function bushel(m: MeshBuilder, x: number, y: number, z: number, s = 1, f
     apple(m, Math.sin(t) * r, v, Math.cos(t) * r, i + x, 1, [hash1(i) * 0.7, i * 1.3, 0.4 * hash1(i * 3)]);
   }
   m.pop();
+}
+
+// ------------------------------------------------------------------ what a camp is strewn with
+
+type Tint = [number, number, number];
+/** What to multiply a piece of the colour `was` by for it to come out `col`. */
+const toned = (col: Col, was: Col): Tint => {
+  const [a, b] = [shade(col, 1), shade(was, 1)] as const;
+  return [0, 1, 2].map((i) => Math.min(1.7, Math.max(0.3, a[i]! / b[i]!))) as Tint;
+};
+const BURLAP: Col = 0xb8a57c;
+
+/** A full sack: stood up on its foot, or thrown down along the frame's x. False when the pieces are not here. */
+export function sackOf(m: MeshBuilder, x: number, y: number, z: number, yaw: number, col: Col = BURLAP, s = 1, lying = false): boolean {
+  const k = hash1(x * 7.3 + z * 5.1 + y * 3);
+  m.push().translate(x, y, z).rotate(0, yaw + (k - 0.5) * 0.3, 0);
+  if (lying) m.translate(0.36 * s, 0.155 * s, 0).rotate((k - 0.5) * 0.7, 0, Math.PI / 2);
+  const ok = made(m, 'sack', 0, 0, 0, lying ? 0 : k * 3, lying ? [0.92 * s, 1.08 * s, 1.36 * s] : [1.2 * s, 0.84 * s, 1.3 * s], toned(col, BURLAP));
+  m.pop();
+  return ok;
+}
+
+/** Bottles about (x, z) as they were put down or let fall. False when the pieces are not here. */
+export function empties(m: MeshBuilder, x: number, z: number, y: number, seed: number, over: boolean): boolean {
+  const k = hash1(seed * 3.7);
+  const glass = ([[0.45, 0.66, 0.5], [0.62, 0.42, 0.34], [0.5, 0.66, 0.74], [0.86, 0.72, 0.5]] as const)[Math.floor(k * 3.99)]!;
+  const s = 0.82 + 0.2 * hash1(seed * 1.9);
+  m.push().translate(x, y, z).rotate(0, k * 6.28, 0);
+  if (over) m.translate(0, 0.045, 0).rotate(0, 0, -Math.PI / 2);
+  const ok = made(m, 'whisky', 0, 0, 0, seed, [s, s, s], [...glass]);
+  m.pop();
+  return ok;
+}
+
+/** A bed on the ground, its head at -z: a canvas under, a blanket with its bands pushed half back, a bundle strapped up for the head. */
+export function groundBed(m: MeshBuilder, x: number, y: number, z: number, yaw: number, col: Col, band: Col, seed: number): void {
+  const r = (k: number): number => hash1(seed * 9.7 + k * 4.3);
+  m.push().translate(x, y, z).rotate(0, yaw, 0);
+  // the canvas: its edge turned up here and there
+  const canvas: Col = 0x9a8a68;
+  sheet(m, -0.42, 0.42, -1.02, 0.98, 6, 8, (u, v) => {
+    const e = Math.max(Math.abs(u - 0.5), Math.abs(v - 0.5)) > 0.49 ? 1 : 0;
+    return [0.03 * e * (r(Math.round(v * 8)) - 0.5), 0.014 + e * (0.012 + 0.03 * r(Math.round(u * 6) + Math.round(v * 8) * 7)) * (r(Math.round(v * 8) + 30) - 0.25), 0.04 * e * (r(Math.round(u * 6) + 60) - 0.5)];
+  }, () => canvas);
+  const side = r(1) < 0.5 ? 1 : -1;
+  const back = -0.5 + 0.35 * r(2);
+  sheet(m, -0.37, 0.37, back, 0.94, 7, 12, (u, v) => {
+    const s = side > 0 ? u : 1 - u;
+    const edge = u < 0.01 || u > 0.99 ? 1 : 0;
+    // one corner thrown back, long folds from the shoulder to the foot
+    const thrown = Math.max(0, 1 - v * 3.2) * s;
+    return [side * -0.2 * thrown, edge ? 0.014 : 0.045 + 0.028 * Math.sin(u * 9 + v * 5 + seed) * Math.sin(v * 7 + seed * 2) + 0.06 * thrown + (v < 0.09 ? 0.03 : 0), 0.18 * thrown + (v > 0.99 ? 0.03 * Math.sin(u * 8 + seed) : 0)];
+  }, (u, v) => (Math.abs(v - 0.2) < 0.05 || Math.abs(v - 0.84) < 0.05 ? band : col));
+  // the bundle: a coat rolled in a blanket, two straps
+  m.push().translate(-0.34, 0.135, -0.8).rotate(0, (r(5) - 0.5) * 0.3, -Math.PI / 2);
+  turned(m, [[0.03, 0, shade(col, 0.5)], [0.06, 0.012, shade(col, 0.9)], [0.085, 0.004, shade(col, 0.5)], [0.118, 0.014], [0.13, 0.06], [0.122, 0.17, shade(col, 0.8)], [0.134, 0.34], [0.122, 0.5, shade(col, 0.8)], [0.13, 0.62], [0.118, 0.665], [0.085, 0.676, shade(col, 0.5)], [0.05, 0.668, shade(col, 0.9)]], 11, shade(col, 0.86), 0);
+  for (const v of [0.17, 0.5]) turned(m, [[0.126, v - 0.022, LEATHER], [0.134, v - 0.02], [0.134, v + 0.02], [0.126, v + 0.022]], 11, LEATHER, 0.25, false, 0);
+  for (const v of [0.17, 0.5]) slab(m, 0.1, v, 0.1, 0.03, 0.05, 0.03, BRASS, 'xXyYZ', 0.6);
+  m.pop();
+  m.pop();
+}
+
+/** A log to sit on, along x, sunk a little: bark in long plates, its ends sawn, the top polished by breeches. */
+export function sitLog(m: MeshBuilder, x: number, z: number, yaw: number, len: number, r: number, bark: Col, cut: Col, y = 0): void {
+  m.push().translate(x, y + r * 0.8, z).rotate(0, yaw, 0);
+  const seed = x * 3.1 + z * 1.7;
+  const [n, k] = [11, 5];
+  const at = (i: number, j: number): V3 => {
+    const a = (i / n) * 6.283;
+    const taper = 1 - 0.08 * (j / k) + 0.035 * Math.sin(j * 2.3 + seed);
+    const q = r * taper * (1 + 0.075 * (hash1((i % n) * 5.3 + seed) - 0.5) * 2 + 0.03 * Math.sin(j * 3 + (i % n)));
+    return [-len / 2 + (len * j) / k, Math.cos(a) * q * (Math.cos(a) > 0.8 ? 0.95 : 1), Math.sin(a) * q];
+  };
+  const tone = (i: number, j: number): Col => {
+    const a = ((i % n) / n) * 6.283;
+    const worn = Math.max(0, Math.cos(a) - 0.72) * 2.6 * (1 - Math.abs(j / k - 0.5));
+    return shade(mixCol(bark, cut, Math.min(0.5, worn)), 0.78 + 0.4 * hash1((i % n) * 3.1 + seed));
+  };
+  for (let j = 0; j < k; j++) for (let i = 0; i < n; i++) quad(m, at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1), tone(i, j), tone(i, j), tone(i, j + 1), tone(i, j + 1));
+  // each end: the bark's thickness, then the rings
+  for (const j of [0, k]) for (const [q0, q1, c] of [[1, 0.88, shade(bark, 0.7)], [0.88, 0.5, cut], [0.5, 0.42, shade(cut, 0.72)], [0.42, 0, shade(cut, 1.08)]] as const) for (let i = 0; i < n; i++) {
+    const ring = (q: number, e: number): V3 => {
+      const p = at(e, j);
+      return [p[0], p[1] * q, p[2] * q];
+    };
+    const [a, b, d, e] = [ring(q0, i), ring(q0, i + 1), ring(q1, i + 1), ring(q1, i)];
+    if (j) quad(m, a, b, d, e, c);
+    else quad(m, b, a, e, d, c);
+  }
+  m.pop();
+}
+
+/** The Tin Hand's cloth, hung by its head from (x, y, z), facing +z: it bellies in the draught, its foot is in rags, the hand is a hand's print. */
+export function handCloth(m: MeshBuilder, x: number, y: number, z: number, w: number, h: number, cloth: Col, ink: Col, seed: number): void {
+  const r = (k: number): number => hash1(seed * 8.3 + k * 2.9);
+  const belly = (u: number, v: number): number => 0.05 * h * v * Math.sin(u * 7 + seed) * (0.4 + v) + 0.035 * Math.sin(v * 5 + u * 3 + seed * 2);
+  const P = (u: number, v: number, o = 0): V3 => [x + (u - 0.5) * w * (1 - 0.05 * Math.sin(v * 3)), y - v * h, z + belly(u, v) + o];
+  const [nu, nv] = [9, 9];
+  for (const back of [false, true]) for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
+    const foot = (e: number): number => (j === nv - 1 ? 0.82 + 0.3 * r(e * 3 + 1) : (j + 1) / nv);
+    const [a, b, c, d] = [P(i / nu, foot(i)), P((i + 1) / nu, foot(i + 0.7)), P((i + 1) / nu, j / nv), P(i / nu, j / nv)];
+    const t = (u: number, v: number): Col => shade(mixCol(cloth, 0x6a4a34, 0.35 * v * v), (back ? 0.7 : 1) * (0.9 + 0.22 * Math.cos(u * 7 + seed)));
+    if (back) quad(m, b, a, d, c, t((i + 1) / nu, (j + 1) / nv), t(i / nu, (j + 1) / nv), t(i / nu, j / nv), t((i + 1) / nu, j / nv));
+    else quad(m, a, b, c, d, t(i / nu, (j + 1) / nv), t((i + 1) / nu, (j + 1) / nv), t((i + 1) / nu, j / nv), t(i / nu, j / nv));
+  }
+  // the print: palm, four fingers, a thumb; each a strip that follows the cloth
+  const k = Math.min(w, h * 0.62);
+  const strip = (x0: number, y0: number, x1: number, y1: number, a: number, b: number): void => {
+    const n = 4;
+    const L = Math.hypot(x1 - x0, y1 - y0);
+    const [nx, ny] = [-(y1 - y0) / L, (x1 - x0) / L];
+    const at = (t: number, s: number): V3 => {
+      const q = (a + (b - a) * t) * (t > 0.95 || t < 0.05 ? 0.62 : 1) * s;
+      const [px, py] = [(x0 + (x1 - x0) * t + nx * q) * k, (y0 + (y1 - y0) * t + ny * q) * k];
+      return P(0.5 + px / w, 0.56 - py / h, 0.007);
+    };
+    for (let i = 0; i < n; i++) quad(m, at(i / n, 1), at(i / n, -1), at((i + 1) / n, -1), at((i + 1) / n, 1), shade(ink, 0.9 + 0.3 * r(i + x0 * 9)));
+  };
+  strip(0, -0.2, 0, 0.14, 0.15, 0.19);
+  for (const [fx, top, lean] of [[-0.135, 0.42, -0.05], [-0.045, 0.5, -0.015], [0.045, 0.48, 0.02], [0.132, 0.38, 0.06]] as const) strip(fx, 0.15, fx + lean, top, 0.041, 0.034);
+  strip(0.13, -0.06, 0.32, 0.14, 0.05, 0.036);
 }

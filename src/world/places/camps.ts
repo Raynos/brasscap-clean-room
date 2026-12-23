@@ -14,6 +14,7 @@ import { RIVER_Y } from '../layout';
 import type { KeepOut } from '../scatter';
 import { WOOD, barrel, campfire, cartWheel, crate, lanternBody, made, trough } from '../props/town';
 import { coffeePot, cup, hungPan, plates } from './furniture';
+import { empties, groundBed, sackOf, sitLog } from './used';
 import { stoneChimney } from './homestead';
 import { shed } from './ranches';
 
@@ -306,13 +307,7 @@ function leanTo(m: MeshBuilder, col: Col, seed = 1, w = 3.4): void {
 
 /** A bedroll laid out along local z, pillow roll at the -z end. */
 function bedroll(m: MeshBuilder, x: number, z: number, yaw: number, col: Col, band: Col): void {
-  m.push().translate(x, 0, z).rotate(0, yaw, 0);
-  m.box(0, 0.05, 0.1, 0.72, 0.07, 1.7, col, 0);
-  m.box(0, 0.09, 0.45, 0.74, 0.03, 0.2, band, 0);
-  m.box(0, 0.09, -0.1, 0.74, 0.03, 0.08, band, 0);
-  m.rod([-0.36, 0.13, -0.88], [0.36, 0.13, -0.88], 0.13, 0.13, 6, shade(col, 0.8), 0);
-  for (const sx of [-0.2, 0.2]) m.rod([sx - 0.03, 0.13, -0.88], [sx + 0.03, 0.13, -0.88], 0.14, 0.14, 6, LEATHER, 0);
-  m.pop();
+  groundBed(m, x, 0, z, yaw, col, band, x * 3.3 + z * 1.9);
 }
 
 /** A stockman's saddle over a striped blanket, sitting on something at height y (spine along local x). */
@@ -402,15 +397,12 @@ function cookTripod(m: MeshBuilder): void {
 
 /** A log to sit on, along local x. */
 function logSeat(m: MeshBuilder, x: number, z: number, yaw: number, len = 1.9, r = 0.21): void {
-  m.push().translate(x, r * 0.8, z).rotate(0, yaw, 0);
-  m.rod([-len / 2, 0, 0], [len / 2, 0, 0], r, r * 0.92, 7, BARK, 0);
-  m.rod([-len / 2 - 0.01, 0, 0], [-len / 2 + 0.01, 0, 0], r * 0.86, r * 0.86, 7, CUT, 0);
-  m.rod([len / 2 - 0.01, 0, 0], [len / 2 + 0.01, 0, 0], r * 0.8, r * 0.8, 7, CUT, 0);
-  m.pop();
+  sitLog(m, x, z, yaw, len, r, BARK, CUT);
 }
 
 /** A sack of feed or flour, slumped. */
 function sack(m: MeshBuilder, x: number, z: number, y = 0, col: Col = 0xb8a57c, s = 1): void {
+  if (sackOf(m, x, y, z, 0, col, s)) return;
   m.blob(x, y + 0.22 * s, z, 0.3 * s, 0.24 * s, 0.24 * s, 6, 2, col, 0);
   m.cyl(x + 0.02, y + 0.4 * s, y + 0.52 * s, z, 0.07 * s, 0.11 * s, 5, shade(col, 0.85), 0);
 }
@@ -1191,7 +1183,12 @@ function bottles(m: MeshBuilder, x: number, z: number, n: number, seed = 1, y = 
     const bx = x + rng.range(-0.35, 0.35);
     const bz = z + rng.range(-0.35, 0.35);
     const c = rng.pick([0x35523a, 0x6a3a22, 0x3a5a66, 0x7a6a3a]);
-    if (rng.chance(0.3)) {
+    const over = rng.chance(0.3);
+    if (empties(m, bx, bz, y, bx * 3.1 + bz * 7.7 + i, over)) {
+      if (over) rng.next(); // (the shapes below spend one more on a fallen one)
+      continue;
+    }
+    if (over) {
       const a = rng.next() * 6.28;
       m.rod([bx, y + 0.045, bz], [bx + Math.cos(a) * 0.2, y + 0.045, bz + Math.sin(a) * 0.2], 0.045, 0.045, 5, c, 0.8);
       m.rod([bx + Math.cos(a) * 0.2, y + 0.045, bz + Math.sin(a) * 0.2], [bx + Math.cos(a) * 0.3, y + 0.045, bz + Math.sin(a) * 0.3], 0.02, 0.018, 4, c, 0.8);
@@ -1220,6 +1217,12 @@ function dynamiteCrate(m: MeshBuilder, x: number, z: number, y = 0, yaw = 0, ope
 function keg(m: MeshBuilder, x: number, z: number, y = 0, onSide = 0): void {
   m.push().translate(x, y, z);
   if (onSide) m.rotate(0, onSide, 0).translate(0, 0.25, 0).rotate(Math.PI / 2, 0, 0).translate(0, -0.28, 0);
+  // (art/street's keg, blacked, with the red band that says what is in it)
+  if (made(m, 'keg', 0, 0, 0, x * 5 + z, [1.48, 1.26, 1.48], [0.5, 0.44, 0.42])) {
+    m.cyl(0, 0.24, 0.32, 0, 0.262, 0.262, 14, 0xb5302a, 0.1);
+    m.pop();
+    return;
+  }
   m.loft(
     [
       { p: [0, 0, 0], rx: 0.2, rz: 0.2, col: shade(SOOT, 1.2) },

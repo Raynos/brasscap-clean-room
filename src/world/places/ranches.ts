@@ -14,7 +14,7 @@ import type { Dresser } from '../dress';
 import type { KeepOut } from '../scatter';
 import { WOOD, barrel, campfire, cartWheel, crate, fence, fenceBays, hitchingPost, lanternBody, made, tent, trough, well } from '../props/town';
 import { coffeePot, cup, plates, turned } from './furniture';
-import { apple, ashlar, basin, bushel, drunk, plankBench, rocker, towel, wallShelf } from './used';
+import { apple, ashlar, basin, bushel, drunk, plankBench, rocker, sackOf, towel, wallShelf } from './used';
 import { shapeOf } from '../props/packs';
 import { stairs } from './canyon';
 import { barn, house, stoneChimney } from './homestead';
@@ -644,6 +644,7 @@ function cowSkull(m: MeshBuilder, x: number, y: number, z: number, s = 1): void 
 
 /** A feed sack slumped on the ground. */
 function sack(m: MeshBuilder, x: number, y: number, z: number, yaw = 0, col: Col = CANVAS): void {
+  if (sackOf(m, x, y, z, yaw, col, 1.04, true)) return void vary(col, 0.8, 0.25); // (one number spent, as the shape below does)
   m.push().translate(x, y, z).rotate(0, yaw, 0);
   m.blob(0, 0.2, 0, 0.36, 0.22, 0.26, 6, 3, vary(col, 0.8, 0.25), 0);
   m.box(0.34, 0.26, 0, 0.1, 0.1, 0.14, shade(col, 0.7), 0);
@@ -2639,8 +2640,9 @@ function buildHollis(d: Dresser, keep: KeepOut[]): void {
     if (k === 4) {
       // one cut down for firewood by the visitors
       d.place(x, z, 0.7, (m) => {
-        m.cyl(0, -0.1, 0.35, 0, 0.15, 0.13, 6, 0x5a4636, 0);
-        m.cyl(0, 0.35, 0.36, 0, 0.13, 0.13, 6, 0xc9b088, 0);
+        // (sawn through, the last of it torn; its rings)
+        turned(m, [[0.21, -0.15, 0x6a5644], [0.155, 0.04, 0x75604c], [0.14, 0.33, 0x6a5644], [0.132, 0.345, 0x8a7458], [0.075, 0.35, 0xc9b088], [0.06, 0.351, 0x9a8058], [0.012, 0.352, 0xd0b890]], 11, 0x6a5644);
+        m.poly([[-0.1, 0.34, -0.06], [0.1, 0.34, -0.075], [0.03, 0.44, -0.075], [-0.02, 0.37, -0.068], [-0.06, 0.41, -0.066]], 0xb89c70, 0, 0, true);
       });
       d.put('cottonwood_b', x + 0.5, g.heightAt(x, z) + 0.16, z + 0.2, 0.7, 0.33, [0.86, 0.8, 0.56], 0.33, 1.45);
       return;
@@ -2654,13 +2656,16 @@ function buildHollis(d: Dresser, keep: KeepOut[]): void {
       [301.5, 433.5],
       [307.4, 433.5],
       [307.4, 436.3],
-      [307.4, 441.4],
+      [307.4, 440.4],
+      [303.4, 441.4],
       [299.5, 441.4],
       [299.5, 433.5],
       [300.0, 433.5],
     ],
     1.2,
-    [1], // (a length down on the east side: whoever ran in by the gate stopped dead in that corner)
+    // (a length down on the east side: whoever ran in by the gate stopped dead in that corner; and none across the
+    // foot of the cliff, which is fence enough: it climbed five metres of it)
+    [1, 3],
     WHITE,
   );
   d.place(303.4, 436.4, 0.4, (m) => {
