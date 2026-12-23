@@ -25,8 +25,13 @@ export const ARM = {
   turnHurry: 4.5,
 } as const;
 
-/** In a fight: an arm shorter than this share of what it wants goes through what is built, for at least this long, seconds. */
-export const THROUGH = { at: 0.7, hold: 1.2 } as const;
+/**
+ * In a fight: an arm shorter than this share of what it wants goes through what is built, for at least this long,
+ * seconds. And on a walk, when back, up and to the sides leave it less than `walk` metres, with a thumb on the
+ * glass that the view may not turn against: his back to a house on a strip a metre wide, the lens sat on his hat
+ * for as long as he stood there.
+ */
+export const THROUGH = { at: 0.7, hold: 1.2, walk: 1.2 } as const;
 
 export interface ArmIn {
   /** The arm's full length, metres. */

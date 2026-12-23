@@ -47,11 +47,11 @@
       ]
     },
     "cast_silver": {
-      "why": "Three courses of cast metal on the furnace deck, dais and shipping cases.",
+      "why": "Three courses of cast metal, the stamped top bar knocked askew on the furnace deck, dais and shipping cases.",
       "size": [
         0.87,
         0.35,
-        0.39
+        0.45
       ],
       "max": [
         1000,

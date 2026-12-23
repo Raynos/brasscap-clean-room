@@ -86,6 +86,11 @@ export abstract class SceneSet {
   // ------------------------------------------------------------ run by story.ts
 
   begin(): void {
+    const you = this.g.player.anim;
+    if (!this.def.free && you) {
+      you.still = true;
+      this.after(() => (you.still = false));
+    }
     this.enter();
     this.tick(0, 0);
   }
@@ -146,14 +151,31 @@ export abstract class SceneSet {
   }
 
   lamp(at: P3, color: THREE.ColorRepresentation, radius: number, o: { on?: THREE.Object3D; intensity?: number; flicker?: number } = {}): Lamp {
-    const l: Lamp = { light: lights.add(new THREE.Vector3(0, -9999, 0), color, radius, { priority: 12, intensity: o.intensity ?? 1, flicker: o.flicker ?? 0 }), at: new THREE.Vector3(...at), on: o.on ?? null };
+    // (`moves`: a phone bakes a lamp that stays, as it is when it is lit, and these come up and go down with the pictures)
+    const l: Lamp = { light: lights.add(new THREE.Vector3(0, -9999, 0), color, radius, { priority: 12, intensity: o.intensity ?? 1, flicker: o.flicker ?? 0, moves: true }), at: new THREE.Vector3(...at), on: o.on ?? null };
     this.lamps.push(l);
     return l;
+  }
+
+  /** The world's own lamps within `r` of a place, to be turned down while a face is under one: back when it is over. */
+  worldLamps(at: THREE.Vector3, r: number): (k: number) => void {
+    const near = lights.lights.filter((l) => l.ttl === Infinity && !this.lamps.some((m) => m.light === l) && l.pos.distanceTo(at) < r).map((l) => ({ l, was: l.intensity }));
+    let at1 = 1;
+    const set = (k: number) => {
+      if (k === at1) return;
+      at1 = k;
+      near.forEach(({ l, was }) => (l.intensity = was * k));
+      lights.turned++;
+    };
+    this.after(() => set(1));
+    return set;
   }
 
   /** Somebody who is only here for this. */
   bring(key: string, look: HumanLook, seed: number, to: THREE.Object3D = this.g.gfx.scene): Actor {
     const a = this.st.cast.bring(key, look, seed, to);
+    // (they do what the scene says and nothing else)
+    a.anim.still = true;
     this.after(() => {
       if (this.st.cast.get(key) === a) this.st.cast.off(key);
     });
@@ -211,6 +233,34 @@ export abstract class SceneSet {
       const was = root.scale.clone();
       root.scale.setScalar(0.0001);
       this.after(() => root.scale.copy(was));
+    }
+  }
+
+  /** Nobody of the town's own walks through this picture: back on their way when it is over. */
+  noWalkers(): void {
+    const all = this.g.rpg.town.folk.map((f) => f.human?.root).filter((r) => !!r);
+    for (const root of all) {
+      const was = root!.scale.clone();
+      root!.scale.setScalar(0.0001);
+      this.after(() => root!.scale.copy(was));
+    }
+  }
+
+  /** The crew who ride this train, alive or lying on it, are not in the picture: back, as they were, when it is over. */
+  noCrew(): void {
+    for (const m of this.g.mobs.list) {
+      const root = m.frame && this.g.train.vehicles.some((v) => v.node === m.frame!.node) ? m.body.root : null;
+      if (!root) continue;
+      const was = root.scale.clone();
+      root.scale.setScalar(0.0001);
+      // (and held: one that is only hidden goes on swinging, and the ring of its blow is seen)
+      m.setAggro(false);
+      const own = m as { update?: (dt: number) => void };
+      own.update = () => {};
+      this.after(() => {
+        root.scale.copy(was);
+        delete own.update;
+      });
     }
   }
 

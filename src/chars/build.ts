@@ -71,7 +71,7 @@ export class MeshBuilder {
   private g: [number, number, number, number] = [0, 0, 0, 0];
   private gHeld = false;
   /** Set on the builders of the world's still cells: a made model asked for here is stood in the field of packs instead (world/props/field.ts). */
-  field: { readonly ready: boolean; add(name: string, m: THREE.Matrix4, o?: { tint?: number | readonly [number, number, number]; bare?: boolean; print?: string }): unknown } | null = null;
+  field: { readonly ready: boolean; add(name: string, m: THREE.Matrix4, o?: { tint?: number | readonly [number, number, number]; bare?: boolean; low?: boolean; print?: string }): unknown } | null = null;
 
   get count(): number {
     return this.pos.length / 3;

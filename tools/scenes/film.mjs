@@ -12,6 +12,8 @@
 //   --cols 6  --cell 268   a strip's columns and a frame's width on it
 //   --board   a single row at the stand's frames, with set costs by shot
 //   --js "..."   run in the page once the scene is set up (before it plays)
+//   --lamps new|old   at each frame: [seconds, lamps wanted, lamps there are, the scene's own, whose of the world's
+//                     found no place (metres off, radius), pipelines built]; old: a set's lamps baked, as they were
 //
 // How to set each scene up is in stands.js. The page runs on the media kit's
 // fixed 60 Hz clock (tools/media/init.js), so two runs show the same frames and
@@ -40,6 +42,7 @@ const COLS = Number(opt('cols', 0));
 const CELL = Number(opt('cell', 0));
 const FPS = Number(opt('fps', 20));
 const TAG = opt('tag', '');
+const LAMPS = opt('lamps', '');
 const MP4 = flag('mp4');
 const KEEP = flag('keep');
 const BOARD = flag('board');
@@ -98,9 +101,16 @@ async function film(id) {
   }
   await P.eval('window.STANDS = (() => {' + readFileSync(join(HERE, 'stands.js'), 'utf8') + '\nreturn STANDS; })(); 1');
   if (BOARD) await P.eval('(' + readFileSync(join(HERE, 'coverage.js'), 'utf8') + ')(__bc.game)');
+  if (LAMPS) await P.eval(`(async () => {
+    // (12: the priority of a set's own lamps, sets/set.ts)
+    const gfx = __bc.game.gfx;
+    window.lampRow = (t) => { const L = gfx.lamps, sc = L.scored, n = L.pool.length; return [t, sc.length, n, sc.filter((x) => x.l.priority === 12).length, sc.slice(n).filter((x) => x.l.priority !== 12 && x.l.intensity > 0.01).map((x) => [Math.round(x.d), x.l.radius]), gfx.renderer._pipelines.caches.size]; };
+  })()`);
   await P.eval('__media.fast = true; 1');
   await P.eval(`(async () => { const g = __bc.game; window.S = STANDS['${id}']; await S.setup(g); ${JS}; })()`);
   await P.eval('__media.freeze(); 1');
+  // ('old': baked on a phone, as they were before 23 Dec. By the set itself: a second copy of lit.ts would hear nothing)
+  if (LAMPS === 'old') console.log(`${id}: ${await P.eval(`(() => { const ls = __bc.game.story.set.lamps; for (const l of ls) l.light.moves = false; return ls.length; })()`)} lamps baked`);
   const len = s.length ?? (await P.eval(`S.secs ?? (__bc.game.story.director.scene?.length ?? 6)`));
   const work = mkdtempSync(join(tmpdir(), 'bc-film-'));
   mkdirSync(OUT, { recursive: true });
@@ -117,6 +127,7 @@ async function film(id) {
     const file = join(work, `f${String(i).padStart(4, '0')}.jpg`);
     await snap(file, MP4 ? (SCREEN === 'phone' ? 1.2 : 0.75) : AT ? DPR : 1);
     files.push(file);
+    if (LAMPS) console.log(`${name} ${await P.eval(`JSON.stringify(lampRow(${t}))`)}`);
     if (KEEP) { const to = join(OUT, `${name}-${t.toFixed(1)}.jpg`); writeFileSync(to, readFileSync(file)); console.log(to); }
   }
   if (MP4) {

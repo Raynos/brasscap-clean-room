@@ -1,6 +1,7 @@
 // The section 4 checks that need the drawn game, on the frame clock of
 // lib/clock.js. Keeps .shots/checks/live.json, a key a check.
 //   node docs/v3/checks/live.mjs [hud|talk|fights|near|bosses|queen|console ...] [--screen=phone]
+//   node docs/v3/checks/live.mjs talk --require-talk   # all 262 or more valid approaches must offer Talk
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { HERE, launch, load, sleep } from './lib/chrome.mjs';
@@ -84,8 +85,11 @@ try {
       out.mareThere = !!g.horse.present;
       return JSON.stringify(out);
     })()`);
-    put('talk', JSON.parse(r));
+    const result = JSON.parse(r);
+    put('talk', result);
     await P.done();
+    if (args.includes('--require-talk') && (!result.mareThere || result.tries < 262 || result.talk !== result.tries))
+      throw Error('Missing talk prompts or incomplete approach coverage: ' + r);
   }
 
   // ------------------------------------------------------------ blades: both in sight; blows seen coming; near surfaces
