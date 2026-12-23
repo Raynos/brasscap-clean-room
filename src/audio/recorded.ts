@@ -21,12 +21,12 @@ const mech = (S: Fx, t: number, f: number, amp: number) => S.nz({ t, ft: 'bandpa
 /** Each `amp` is set by `measure.py levels`: as loud as the code-made sound it stands in for, a little over it on a phone. */
 export const REC: Partial<Record<SfxName, Rec>> = {
   shot_revolver: { clip: 'revolver', amp: 0.45, low: [150, 50, 0.16, 0.65] },
-  shot_lever: { clip: 'rifle', amp: 1, low: [130, 45, 0.18, 0.7] },
+  shot_lever: { clip: 'rifle', amp: 0.7, low: [130, 45, 0.18, 0.7] },
   shot_coachgun: { clip: 'shotgun', amp: 1.1, low: [110, 34, 0.3, 0.9] },
   shot_buffalo: { clip: 'buffalo', amp: 1.2, low: [100, 26, 0.5, 1] },
   lever_cycle: { clip: 'lever', amp: 0.7 },
   shell_drop: { clip: 'cartridge', amp: 0.5 },
-  ricochet: { clip: 'ricochet', amp: 0.7 },
+  ricochet: { clip: 'ricochet', amp: 0.9 },
   explosion: { clip: 'explosion', amp: 1.25, low: [78, 22, 1.4, 1.1] },
   impact_flesh: { clip: 'hit_flesh', amp: 0.8, low: [110, 50, 0.1, 0.35] },
   impact_tin: { clip: 'hit_tin', amp: 0.75 },

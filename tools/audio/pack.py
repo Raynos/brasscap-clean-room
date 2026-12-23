@@ -165,6 +165,21 @@ def strikes(x, longest, shortest, hp):
     return y, out
 
 
+GUNS = {"revolver", "rifle", "shotgun", "buffalo"}
+
+
+def once(x):
+    """One bang, and from there only down: the model likes to fire twice in a quarter of a second."""
+    n = int(0.03 * SR)
+    e = [20 * np.log10(np.sqrt((x[i : i + n] ** 2).mean()) + 1e-9) for i in range(0, len(x) - n, n)]
+    top, low = max(e), e[0]
+    for i, v in enumerate(e):
+        low = min(low, v)
+        if (i >= 2 and v > low + 3 and v > top - 12) or (i >= 7 and v > top - 3.5):
+            return False
+    return e[-1] < top - 18
+
+
 def cut(only):
     for pack, (_, _, clips) in PACKS.items():
         for name, (fam, want, longest, shortest, hp) in clips.items():
@@ -177,9 +192,17 @@ def cut(only):
                     c = y[v["a"] : v["b"]].copy()
                     if name == "dry_fire" and len(c) > 0.2 * SR:
                         c = c[: int(0.1 * SR)]
+                    if name in GUNS:
+                        if not once(c):
+                            continue
+                        # (the bang before it is not in the clip, so how far it stands out of that does not matter)
+                        v = {**v, "clear": max(v["clear"], 20)}
                     got.append({**v, "take": take.stem, "x": c, "shape": shape(c)})
-            if not got:
-                print(f"{name:14} nothing to cut in {fam}")
+            # one good shot, over and over, is worse than the code-made gun, which is never twice the same
+            if not got or (name in GUNS and len(got) < 2):
+                for f in (CUTS / name).glob("*.wav"):
+                    f.unlink()
+                print(f"{name:14} {len(got)} good in {fam}: left to the code")
                 continue
             mid = np.median([g["peak"] for g in got])
             pool = [g for g in got if g["peak"] > mid - 9 and g["clear"] > 9] or got
