@@ -12,7 +12,7 @@
 //   __fight.report()   // how long, how much of it she could not be hit, every warning's length
 (() => {
   const { game: g, bus, THREE } = window.__bc;
-  const Q = { t0: g.time, met: -1, won: -1, died: -1, taken: 0, hits: 0, rolls: 0, shots: 0, landed: 0, swings: 0, tonics: 0, drunk: 0, hid: 0, up: 0, gap: 0, gapMax: 0, tells: {}, log: [], falls: 0, deaths: 0, off: 0, where: '' };
+  const Q = { t0: g.time, met: -1, won: -1, died: -1, taken: 0, hits: 0, rolls: 0, shots: 0, landed: 0, swings: 0, tonics: 0, drunk: 0, hid: 0, up: 0, gap: 0, gapMax: 0, tells: {}, immune: false, log: [], path: [], falls: 0, deaths: 0, off: 0, where: '' };
   let BOSS = '';
   let o = {};
   let n = 0;
@@ -111,6 +111,7 @@
 
   const tick = () => {
     n++;
+    if (n % 600 === 1) Q.path.push(`${g.player.pos.x.toFixed(0)},${g.player.pos.y.toFixed(0)},${g.player.pos.z.toFixed(0)}`);
     for (let i = held.length - 1; i >= 0; i--) {
       const h = held[i];
       if (--h.n > 0) continue;
@@ -202,6 +203,11 @@
       }
     }
     for (const m of g.mobs.list) if (m.def.id === BOSS && !m.dead) Q.left = m.hp / m.maxHp;
+    if (boss && !boss.dead && boss.invulnerable !== Q.immune) {
+      Q.immune = boss.invulnerable;
+      const w = (v) => `${v.x.toFixed(1)},${v.y.toFixed(1)},${v.z.toFixed(1)}`;
+      Q.log.push(`${at()} ${Q.immune ? 'BOSS GOES HOME' : 'boss is back'} at ${w(boss.wpos)}, me ${w(g.player.pos)}, ${boss.wpos.distanceTo(boss.home).toFixed(1)} m from home of ${boss.def.leash}, last saw me ${(boss.time - (boss.mem.seen ?? boss.time)).toFixed(0)} s ago, health ${(boss.hp / boss.maxHp).toFixed(2)}`);
+    }
     let soon = g.mobs.underBlow ? 0.5 : 9;
     for (const m of g.mobs.list) {
       if (m.dead || !m.aggro) continue;
@@ -313,6 +319,8 @@
       swings: Q.swings,
       offTrain: +(Q.falls / 10).toFixed(1),
       d: b ? Math.round(b.wpos.distanceTo(g.player.pos)) : -1,
+      // (where it stood each ten seconds: a bot in a cleft is no measure of a boss)
+      path: Q.path.join(' '),
       tells: Object.fromEntries(Object.entries(Q.tells).map(([k, v]) => [k, +v.toFixed(2)])),
       log: Q.log.splice(0),
     });
