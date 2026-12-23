@@ -27,6 +27,7 @@ import { SPAWNS } from './data/spawns';
 import { Extras } from './extras';
 import { Mobs } from './mobs/mobs';
 import { Horse } from './horse';
+import { TownDog } from './townDog';
 import { Pickups } from './pickups';
 import { payEnemyLoot } from './payout';
 import { Vfx } from './vfx';
@@ -371,6 +372,7 @@ export class Game {
     g.systems.push(g.handcar);
     g.horse = new Horse(g);
     g.systems.push(g.horse);
+    g.systems.push(new TownDog(g));
     g.fightCam = new FightCam(g);
     g.systems.push(g.fightCam);
     g.systems.push(new Eye(g));
