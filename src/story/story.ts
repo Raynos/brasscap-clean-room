@@ -102,7 +102,11 @@ const AMOS_BOTTLES = 10;
 const BET = 'bet:amos';
 
 /** Lines a boss would open the fight with, and the scene that has said them. */
-const SAID: Readonly<Record<string, string>> = { '8.10': 'bess', '12.32': 'crowe', '12.33': 'crowe' };
+// The boss may aggro before the camera takes over. Reserve the entrance's
+// words during the approach, and suppress its repeat after the card.
+const SAID: Readonly<Record<string, readonly [string, string, number]>> = {
+  '8.10': ['bess', 'mq08', 3], '12.32': ['crowe', 'mq12', 7], '12.33': ['crowe', 'mq12', 7],
+};
 
 export class Story implements System, Stage {
   readonly page: StoryPage;
@@ -174,7 +178,11 @@ export class Story implements System, Stage {
     bus.on('script', ({ key, value }) => {
       if (key === 'say') {
         // (what a scene has said already is not said again when the fight begins)
-        for (const id of scriptIds(String(value)) ?? []) if (!(SAID[id] && this.seen(SAID[id]!))) this.bark(id);
+        for (const id of scriptIds(String(value)) ?? []) {
+          const intro = SAID[id];
+          if (intro && (this.seen(intro[0]) || this.step(intro[1]) === intro[2])) continue;
+          this.bark(id);
+        }
       }
       // (a warning: whoever is talking is talked over)
       else if (key === 'shout') {
@@ -547,6 +555,7 @@ export class Story implements System, Stage {
 
   /** What a scene leaves behind, however it ended. */
   private after(id: string): void {
+    this.inserting = undefined;
     const g = this.g;
     if (this.bare) this.page.black(0, 0.8);
     this.bare = false;
@@ -661,7 +670,7 @@ export class Story implements System, Stage {
       this.director.update(dt, g.gfx.camera.aspect);
     } catch (error) {
       this.abort(error);
-      throw error;
+      this.finishInsert(error);
     }
     this.page.soft(this.director.filming);
     // (the roll keeps the scene's own time, so a skip takes it along)
@@ -737,6 +746,40 @@ export class Story implements System, Stage {
     }
   }
 
+  // None of these pictures is a prerequisite. The quest owns the wheel,
+  // the talk at the winch and the kill. A broken set must never hold them up.
+  private entrance(): string | undefined {
+    const g = this.g, p = g.player.pos;
+    const alive = (id: string) => g.mobs.list.some(m => m.def.id === id && !m.dead);
+    if ([4, 5].includes(this.step('mq05')) && inNave(p) && alive('boss_deacon')) return 'deacon';
+    if (this.step('mq08') === 3 && g.train.riding === g.train.vehicles[1] && g.player.grounded && alive('boss_bess')) return 'bess';
+    if (this.step('mq09') === 3 && onLanding(p) && alive('boss_ma_hobb')) return 'hobb';
+    if (this.step('mq11') === 5) return 'scales';
+    if (this.step('mq12') === 7 && Math.abs(p.y - 6) < 5 && Math.hypot(p.x - 394, p.z - 422) < 20 && alive('boss_crowe')) return 'crowe';
+    if (this.step('mq12') === 10) return 'wakes';
+    if (this.step('mq13') === 4 && g.queen.atStand) return 'rises';
+    if (this.step('mq13') === 5 && g.queen.mob?.dead) return 'falls';
+  }
+
+  private inserting?: string;
+
+  private insert(id: string): void {
+    this.inserting = id;
+    try {
+      if (!this.play(id)) this.inserting = undefined;
+    } catch (error) {
+      this.finishInsert(error);
+    }
+  }
+
+  private finishInsert(error: unknown): void {
+    const id = this.inserting;
+    if (!id) throw error;
+    this.inserting = undefined;
+    // play / update already reported the error and released the controls.
+    if (!this.seen(id)) this.commit(id);
+  }
+
   private triggers(dt: number): void {
     const g = this.g;
     this.jim();
@@ -763,29 +806,14 @@ export class Story implements System, Stage {
     // up the wall, the first time
     const drop = g.rides.lift('long_drop');
     if (drop && !this.director.scene && !this.seen('lift') && this.step('mq01') === 2 && drop.riding && drop.at < 0 && drop.target === 1) this.play('lift');
-    // through the great door of the mission, and there he is
-    if (!this.director.scene && !this.seen('deacon') && (this.step('mq05') === 4 || this.step('mq05') === 5) && inNave(g.player.pos) && g.mobs.list.some((m) => m.def.id === 'boss_deacon' && !m.dead)) return void this.play('deacon');
-    // off the last ladder, and there is Ma
-    if (!this.director.scene && !this.seen('hobb') && this.step('mq09') === 3 && onLanding(g.player.pos) && g.mobs.list.some((m) => m.def.id === 'boss_ma_hobb' && !m.dead)) return void this.play('hobb');
     const loco = g.train.riding;
-    // over the coal, and there she is at the fire
-    if (loco && !this.director.scene && !this.seen('bess') && this.step('mq08') === 3 && g.train.vehicles.indexOf(loco) === 1 && g.player.grounded && g.mobs.list.some((m) => m.def.id === 'boss_bess' && !m.dead)) return void this.play('bess');
     if (loco && this.step('mq08') === 2 && g.train.vehicles.indexOf(loco) <= 1) bus.emit('script', { key: 'train:engine' });
-
-    // The hunt owns the stop and the kill. The Count must wait for the
-    // river, even if the fight ended while the player still had the free lens.
+    // The hunt can end while the player still has the free lens.
     if (this.step('mq13') === 5 && this.director.scene?.id === 'rises') this.director.stop('end');
-    if (!this.director.scene && !this.dead()) {
-      if (this.step('mq13') === 4 && g.queen.atStand && !this.seen('rises')) return void this.play('rises');
-      if (this.step('mq13') === 5 && g.queen.mob?.dead && !this.seen('falls')) return void this.play('falls');
+    if (!this.director.scene && !this.dead() && !g.rpg.panels.isOpen) {
+      const id = this.entrance();
+      if (id && !this.seen(id)) return this.insert(id);
     }
-    if (!this.director.scene && this.step('mq11') === 5 && !this.seen('scales') && !g.rpg.panels.isOpen) return void this.play('scales');
-    const p = g.player.pos;
-    if (!this.director.scene && this.step('mq12') === 7 && !this.seen('crowe') && Math.abs(p.y - 6) < 5 &&
-        Math.hypot(p.x - 394, p.z - 422) < 20 && g.mobs.list.some(m => m.def.id === 'boss_crowe' && !m.dead)) return void this.play('crowe');
-    // Sam has finished talking at the winch. The quest already points at the
-    // escape, even if the player skips the picture or its set cannot be built.
-    if (this.step('mq12') === 10 && !this.seen('wakes') && !this.director.scene && !g.rpg.panels.isOpen && !this.dead()) return void this.play('wakes');
     this.walkHome();
     if (!this.calm(dt)) return;
     if (this.wantRecap) {
