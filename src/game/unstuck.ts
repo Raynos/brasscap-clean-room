@@ -16,7 +16,7 @@ import { buried, checkSpot, embeddingOf, nearestOpen, OPEN, placeLoaded, reachab
 import { QUERY_SOLID } from '../physics/physics';
 import type { Game, System } from './game';
 import { travelSpotAt, wakePost, type TravelSpot } from './rpg/posts';
-import { LADDERS } from '../world/houses';
+import { CLIMBABLE } from '../world/bank-ladders';
 import { knownShut, ON_FOOT, ON_HORSE, wayOn, type Seen, type Walker } from '../physics/way-on';
 import { RiderWatch, StuckWatch, UNSTUCK_AGAIN, type StuckKind } from './unstuck-logic';
 
@@ -27,7 +27,7 @@ const AGAIN = 3;
 /** Carried this recently (s: a lift, a car, a horse, a ladder): the no-progress watch leaves him be. */
 const CARRIED = 0.3;
 /** Where he stands to take each ladder, foot and head: a deck of the Hanging Houses' cliff walk has no other way off, and is no trap. */
-const BY_LADDER = LADDERS.map((l) => [l.bottom, l.top].map(([x, y, z]) => ({ x, y, z })) as [V3, V3]);
+const BY_LADDER = CLIMBABLE.map((l) => [l.bottom, l.top].map(([x, y, z]) => ({ x, y, z })) as [V3, V3]);
 const DOWN = new THREE.Vector3(0, -1, 0);
 const _o = new THREE.Vector3();
 

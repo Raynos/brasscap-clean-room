@@ -565,8 +565,9 @@ function buildWalk(d: Dresser): void {
     const y = ys[i]!;
     const last = i === ys.length - 1;
     const hx = last ? null : { x: hatchX(i), z: HATCH_Z };
-    // the head deck only begins at the lip; the rest go back into the rock
-    deck(d, W.x0, W.x1, i === 0 ? 279.6 : W.z0, W.z1, y + (i === 0 ? 0.05 : 0), hx, 'sew', i * 7 + 1,
+    // the head deck only begins at the lip; the rest go back into the rock (the last a good way further: there the
+    // face stands off, and whoever walked straight in off the hoist went down behind it)
+    deck(d, W.x0, W.x1, i === 0 ? 279.6 : last ? W.z0 - 3 : W.z0, W.z1, y + (i === 0 ? 0.05 : 0), hx, 'sew', i * 7 + 1,
       // (the last one opens onto the pier of the powder hoist)
       last ? [H.hoist.x - 1.75, H.hoist.x + 1.75] : undefined);
     // every deck: a lamp on a post at the end the ladder comes down to

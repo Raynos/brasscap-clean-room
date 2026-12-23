@@ -35,6 +35,19 @@ const BODIES: Record<string, string> = {
 /** the files of somebody's new body, or null */
 export const bodyOf = (look: string): string | null => (new URLSearchParams(globalThis.location?.search ?? '').has('oldbody') ? null : (BODIES[look] ?? null));
 
+/**
+ * Somebody comes on before long: have their files here by then. (Met cold on the bank, Sato stood there in his old
+ * body for ten seconds, and a minute later was another man at the Halt.)
+ */
+export function comesOn(who: string, gfx: { renderer: unknown }): void {
+  const id = bodyOf(who);
+  if (!id) return;
+  const astc = (gfx.renderer as { hasFeature(name: string): boolean }).hasFeature('texture-compression-astc');
+  void import('./file').then((f) => f.loadFolk(id, astc)).then((f) => {
+    for (const t of [f.color, f.detail, f.locks]) t.dispose();
+  }).catch(() => {});
+}
+
 /** a new body for a speaker of the script, as tall as they always were; null if there is none, or it cannot be had */
 export async function newBody(who: string, look: HumanLook, seed: number, gfx: { tier: { name: string }; renderer: unknown }): Promise<Folk | null> {
   const id = bodyOf(who);

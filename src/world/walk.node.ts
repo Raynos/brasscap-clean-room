@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { LIFTS } from '../game/ride-solids';
 import type { HeadlessWorld } from './headless.node';
-import { LADDERS } from './houses';
+import { CLIMBABLE } from './bank-ladders';
 import { POIS } from './pois';
 
 export const DIRS: readonly [number, number][] = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
@@ -87,7 +87,7 @@ export function walkMap({ physics, heightAt }: Pick<HeadlessWorld, 'physics' | '
 
   const seeds: [number, number, number][] = POIS.map((p) => [p.x, p.y ?? heightAt(p.x, p.z), p.z]);
   for (const l of LIFTS) l.stops.forEach((y, i) => seeds.push([l.x, y, l.z + (l.sides[i] || 1) * 2.6]));
-  for (const l of LADDERS) seeds.push([...l.bottom] as never, [...l.top] as never);
+  for (const l of CLIMBABLE) seeds.push([...l.bottom] as never, [...l.top] as never);
   for (const [x, y, z] of seeds) {
     for (const [dx, dz] of [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]] as const) {
       const gx = Math.round(x + dx);
