@@ -300,7 +300,7 @@ export const INTERACT_HEIGHT = 2.6;
  * of straight ahead also beats a ride or activity post. Turn aside to
  * board or start the activity without having to talk first.
  */
-export function pickInteractable(list: readonly Interactable[], px: number, py: number, pz: number, fx: number, fz: number): Interactable | null {
+export function pickInteractable(list: readonly Interactable[], px: number, py: number, pz: number, fx: number, fz: number, skipBoarding = false): Interactable | null {
   let best: Interactable | null = null;
   let bestS = Infinity;
   let bestC = 0;
@@ -310,6 +310,7 @@ export function pickInteractable(list: readonly Interactable[], px: number, py: 
   let facedS = Infinity;
   for (let i = 0; i < list.length; i++) {
     const it = list[i]!;
+    if (skipBoarding && it.kind === 'train') continue;
     const dx = it.pos.x - px;
     const dz = it.pos.z - pz;
     const d2 = dx * dx + dz * dz;
@@ -357,8 +358,8 @@ export class Interactions {
     return this.list.find((x) => x.id === id);
   }
 
-  pick(px: number, py: number, pz: number, fx: number, fz: number): Interactable | null {
-    return pickInteractable(this.list, px, py, pz, fx, fz);
+  pick(px: number, py: number, pz: number, fx: number, fz: number, skipBoarding = false): Interactable | null {
+    return pickInteractable(this.list, px, py, pz, fx, fz, skipBoarding);
   }
 }
 

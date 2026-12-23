@@ -552,6 +552,11 @@ export class NpcActors {
     }
     const fighting = (g.mobs?.inCombat ?? 0) > 0;
     for (const a of this.list) {
+      if (fighting && a.barkLeft > 0) {
+        a.barkLeft = 0;
+        a.bark = '';
+        a.anim?.say(null);
+      }
       const dx = p.x - a.pos.x;
       const dz = p.z - a.pos.z;
       const dy = p.y - a.pos.y;
@@ -580,7 +585,7 @@ export class NpcActors {
       if (a.human.root.visible === inLens) a.human.root.visible = !inLens;
       if (!a.isSettled && (this.frame + a.index) % 6 === 0) a.settle(g);
       a.fight = fighting && a.dist < FIGHT_RANGE;
-      if (a.tickBark(dt) && a.dist < BARK_RANGE && a.dist > 2.2 && !a.talking && this.barkGap <= 0 && !g.story?.hushed && !g.rpg.quests.quiet) {
+      if (a.tickBark(dt) && !fighting && a.dist < BARK_RANGE && a.dist > 2.2 && !a.talking && this.barkGap <= 0 && !g.story?.hushed && !g.rpg.quests.quiet) {
         const idle = idleOf(a.def, g.rpg.quests.past);
         const line = g.extras.talk.say(idle, Math.random);
         if (line) a.say(line);

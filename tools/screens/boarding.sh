@@ -20,6 +20,14 @@ for size in ${SIZES:-portrait landscape desktop}; do
 window.q=sel=>document.querySelector(sel);
 window.check=(v,msg)=>{if(!v)throw Error(msg)};
 window.steps=[];
+window.firstCard=new MutationObserver(()=>{
+  const card=q('#ui.bn > .banner.on:not(.held)');
+  if(!card)return;
+  window.firstLight={black:+getComputedStyle(q('#story .black')).opacity,
+    covered:!!q('#story .hint.on, #story .sub.on'),title:card.querySelector('h2').innerText};
+  firstCard.disconnect();
+});
+firstCard.observe(q('#ui'),{subtree:true,attributes:true,attributeFilter:['class']});
 window.readTicket=()=>{
   const cards=[...document.querySelectorAll('.boarding')].filter(el=>el.checkVisibility({visibilityProperty:true}));
   if(cards.length!==1)return;
@@ -72,6 +80,14 @@ check(window.covered===true,'no Main Street under ticket');
 check(words.top>(hint?.bottom??0) && words.bottom<innerHeight*.43,'speech crosses the rider or goal');
 [hint?.bottom,words.top,words.bottom,innerHeight]
 JS
+    snap lookout
+    browser wait --fn '!!window.firstLight' || {
+      browser eval '(()=>{const g=__bc.game,m=g.hud.messages;return [g.story.page.coversBanner,g.mobs.inCombat,m.now,m.bq,m.banners,m.bannersHeld,q(".banner")?.outerHTML,q("#ui").className]})()'
+      exit 1
+    }
+    browser eval 'check(firstLight.black===0 && !firstLight.covered && /end of the line/i.test(firstLight.title),JSON.stringify(firstLight));firstLight'
+    browser wait 500
+    snap quest
   fi
   snap playing
   browser errors
