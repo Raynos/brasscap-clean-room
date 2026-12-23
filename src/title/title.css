@@ -1,0 +1,94 @@
+/* The title and the choice of drifter (title.ts). It leans on no other style sheet. */
+.title-screen {
+  --ivory: #f7e9cc;
+  --gold: #e8bd62;
+  --roman: Cochin, 'Hoefler Text', 'Big Caslon', 'Palatino Linotype', Palatino, 'Noto Serif', Georgia, serif;
+  position: absolute;
+  inset: 0;
+  z-index: 90;
+  overflow: hidden;
+  color: var(--ivory);
+  font: 15px/1.3 var(--roman);
+  text-align: center;
+  pointer-events: auto;
+  user-select: none;
+  -webkit-user-select: none;
+}
+/* (the HUD hides everything else while the title is up: src/ui/hud.css .at-title) */
+#ui.at-title > .title-screen { visibility: visible !important; }
+.title-screen * { box-sizing: border-box; }
+.title-screen > * { position: absolute; left: 0; right: 0; }
+
+.ts-still, .ts-still img, .ts-shade { inset: 0; width: 100%; height: 100%; }
+.ts-still { transition: opacity 0.9s ease; }
+.ts-still img { position: absolute; object-fit: cover; }
+.title-screen.live .ts-still { opacity: 0; }
+/* dusk at the head and foot of the picture, so the words read on any ground */
+.ts-shade { background: linear-gradient(180deg, rgba(8, 26, 44, 0.82) 0%, rgba(14, 38, 56, 0.6) 26%, rgba(30, 30, 50, 0) 48%, rgba(16, 14, 30, 0) 58%, rgba(12, 12, 28, 0.9) 100%); }
+
+.title-screen header { top: calc(env(safe-area-inset-top, 0px) + 12%); }
+.title-screen h1 { margin: 0; font-weight: 400; text-transform: uppercase; line-height: 1.12; text-shadow: 0 1px 14px rgba(6, 18, 32, 0.55); }
+/* (tracking hangs off the last letter too: the same again before the first keeps it centred) */
+.title-screen h1 span { display: block; font-size: min(7.4vw, 40px); letter-spacing: 0.42em; text-indent: 0.42em; }
+.title-screen h1 b { display: block; font-weight: 400; font-size: min(17vw, 92px); letter-spacing: 0.3em; text-indent: 0.3em; }
+/* the signal: long, short, short, long */
+.ts-notes { display: flex; justify-content: center; align-items: center; gap: 11px; margin-top: 16px; }
+.ts-notes i { width: 26px; height: 3px; border-radius: 2px; background: var(--gold); }
+.ts-notes i.s { width: 8px; }
+
+.title-screen button {
+  font: 400 17px/1.25 var(--roman);
+  color: var(--ivory);
+  background: rgba(10, 16, 32, 0.42);
+  border: 1.5px solid rgba(232, 189, 98, 0.6);
+  border-radius: 0;
+  min-height: 52px;
+  padding: 8px 16px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.title-screen button:active { background: rgba(232, 189, 98, 0.28); }
+.title-screen button:focus { outline: none; }
+.title-screen button:focus-visible { outline: 2px solid var(--ivory); outline-offset: 3px; }
+
+.title-screen nav { bottom: calc(env(safe-area-inset-bottom, 0px) + 7%); display: flex; flex-direction: column; gap: 12px; width: min(66vw, 300px); margin: 0 auto; }
+.title-screen nav button { text-transform: uppercase; letter-spacing: 0.22em; text-indent: 0.22em; }
+.title-screen nav button:first-of-type { border-color: var(--gold); }
+.title-screen nav button.danger { text-transform: none; letter-spacing: 0.02em; text-indent: 0; border-color: #e0614a; background: rgba(110, 24, 18, 0.72); }
+.title-screen .msg { min-height: 1.3em; text-shadow: 0 1px 5px #000; }
+
+.title-screen h2 { top: calc(env(safe-area-inset-top, 0px) + 9%); margin: 0; font-weight: 400; font-size: 30px; letter-spacing: 0.04em; text-shadow: 0 1px 8px #000; }
+.ts-who { bottom: calc(env(safe-area-inset-bottom, 0px) + 96px); display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 900px; margin: 0 auto; padding: 0 10px; }
+.ts-who button { display: flex; flex-direction: column; gap: 6px; padding: 14px 6px; min-height: 118px; }
+.ts-who b { font-weight: 400; font-size: 18px; line-height: 1.15; color: #ffdf9a; }
+.ts-who span { font-size: 14px; line-height: 1.25; }
+.title-screen .ts-back { left: 50%; right: auto; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom, 0px) + 26px); min-width: 120px; border-color: transparent; background: none; text-shadow: 0 1px 5px #000; }
+
+.title-screen[data-page='title'] :is(h2, .ts-who, .ts-back),
+.title-screen[data-page='who'] :is(header, nav),
+.title-screen.answered :is(nav, .ts-back) { display: none; }
+.title-screen.answered button { pointer-events: none; outline: none; }
+.title-screen.answered .ts-who button:not(.picked) { opacity: 0.35; }
+.ts-who button.picked { border-color: var(--gold); background: rgba(110, 74, 24, 0.6); }
+
+.ts-wait { display: none; bottom: calc(env(safe-area-inset-bottom, 0px) + 5%); width: min(66vw, 300px); margin: 0 auto; text-shadow: 0 1px 5px #000; }
+.title-screen.answered.waiting .ts-wait { display: block; }
+.ts-wait div { height: 2px; margin-top: 10px; background: rgba(247, 233, 204, 0.24); overflow: hidden; }
+.ts-wait i { display: block; height: 100%; background: var(--gold); transform: scaleX(0); transform-origin: left; transition: transform 0.25s ease; }
+
+/* a phone on its side */
+@media (max-height: 480px) {
+  .title-screen header { top: 7%; }
+  .title-screen h1 span { font-size: 22px; }
+  .title-screen h1 b { font-size: 50px; }
+  .title-screen nav { flex-flow: row wrap; justify-content: center; width: min(86vw, 520px); bottom: 6%; }
+  .title-screen nav .msg { flex: 0 0 100%; }
+  .title-screen nav button { flex: 1; }
+  .title-screen h2 { top: 5%; font-size: 24px; }
+  .ts-who { bottom: 72px; }
+  .ts-who button { min-height: 84px; padding: 8px 6px; }
+  .title-screen .ts-back { bottom: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ts-still, .ts-wait i { transition: none; }
+}
