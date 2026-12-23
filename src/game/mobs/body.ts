@@ -6,6 +6,7 @@ import { buildCreature, Wyrm, type Creature, type CreatureAct } from '../../char
 import { HumanAnim, type Carry } from '../../chars/humanAnim';
 import { FightPose } from '../../chars/fightPose';
 import { B, buildHumanoid, type Humanoid } from '../../chars/humanoid';
+import { foeFor, type Foe } from '../../chars/folk/foe';
 import { lookForEnemy } from '../../chars/looks';
 import { STEED, STEEDS, Steed } from '../../chars/steed';
 import { buildWeapon, type WeaponModel } from '../../chars/weapons';
@@ -97,7 +98,7 @@ export class HumanBody implements Body {
 
   constructor(def: EnemyDef, seed: number) {
     const look = lookForEnemy(def);
-    this.human = buildHumanoid(look, seed);
+    this.human = foeFor(def.id, look, seed) ?? buildHumanoid(look, seed);
     this.root = this.human.root;
     this.root.scale.multiplyScalar(def.scale);
     this.anim = new HumanAnim(this.human);
@@ -111,7 +112,7 @@ export class HumanBody implements Body {
     }
     this.height = 1.78 * this.root.scale.y;
     this.radius = 0.36 * def.scale * (look.bulk ?? 1);
-    this.materials = [this.human.material];
+    this.materials = (this.human as Partial<Foe>).materials ?? [this.human.material];
     this.armored = (look.tin ?? 0) >= 2;
     castsDynamic(this.root);
   }
@@ -297,7 +298,7 @@ export class HumanBody implements Body {
   }
 
   dispose(): void {
-    disposeTree(this.root, [this.human.material]);
+    disposeTree(this.root, this.materials);
   }
 }
 
@@ -550,7 +551,7 @@ export class RiderBody implements Body {
   }
 
   dispose(): void {
-    disposeTree(this.root, [this.horse.material, this.man.human.material]);
+    disposeTree(this.root, this.materials);
   }
 }
 
