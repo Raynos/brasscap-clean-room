@@ -24,6 +24,7 @@ import { inHaven } from './haven-logic';
 import { isCommon } from './shouts';
 import { Siege } from './siege';
 import { BACK, FALLEN, behindHim, counted, mayRise, readFallen, writeFallen, type Fallen } from './fallen-logic';
+import { wonGround } from './won-logic';
 import type { Attack, Hazard, PlayerSense } from './types';
 import { POIS } from '../../world/pois';
 import type { Rect } from '../../ui/spread-logic';
@@ -290,6 +291,8 @@ export class Mobs implements System, MobHost {
   /** Whom a quest keeps down, and whom one is short of (fallen-logic.ts), looked up again when the log or the dead change. */
   private tally: { held: Set<string>; wanted: Set<string> } = { held: new Set(), wanted: new Set() };
   private tallyAt = '';
+  /** Whom a finished step has counted: a boss among them never stands again, though the quest is still to be handed in. */
+  private won = new Set<string>();
   private recount(): void {
     const g = this.game;
     const log = g.rpg?.quests;
@@ -301,6 +304,7 @@ export class Mobs implements System, MobHost {
       const def = log!.def(v.id);
       return def ? [{ objectives: def.objectives, at: v.current, count: g.state.save.quests[v.id]?.count ?? 0 }] : [];
     });
+    this.won = wonGround(quests);
     this.tally = counted(quests, new Set(this.fallen.keys()), (id) => this.foeAt(id) !== null);
     for (const id of this.tally.held) this.fallen.get(id)!.counted = true;
     g.state.save.flags[FALLEN] = writeFallen(this.fallen);
@@ -382,6 +386,8 @@ export class Mobs implements System, MobHost {
       if (!near || now < st.nextAt) continue;
       if (s.ifFlag && !g.state.getFlag(s.ifFlag)) continue;
       if (s.unlessFlag && g.state.getFlag(s.unlessFlag) && !daily?.reopens(s)) continue;
+      // (Ma Hobb was put away by the hand-in alone: a save loaded on the way to it had her back, whole, on the landing)
+      if (s.respawn === 0 && this.won.has(s.id)) continue;
       if (this.barred?.(s) || (kept.length && onKept(kept, s.x, s.y ?? g.terrain.heightAt(s.x, s.z), s.z))) continue;
       // don't pop back to life right in front of the player. (One only put away is another
       // matter: a ride in to a hitching post, or a ladder down onto a landing, must find

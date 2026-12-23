@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { arena, type Arena } from '../arena.node';
 import { QUESTS } from '../data/quests';
 import { SPAWNS } from '../data/spawns';
+import { DUNGEON_SPAWNS } from '../data/dungeon-spawns';
 import type { Mob } from './mob';
 import { BACK, FALLEN, behindHim, counted, mayRise, readFallen, writeFallen } from './fallen-logic';
 
@@ -159,4 +160,38 @@ describe('in the world', () => {
     a.run(3);
     expect(foe.aggro).toBe(true);
   });
+});
+
+describe('a boss a step has counted', () => {
+  // every one the story puts away for good, and the step of the quest that is after them
+  const bosses = DUNGEON_SPAWNS.filter((s) => s.respawn === 0 && s.def.startsWith('boss_')).flatMap((s) =>
+    QUESTS.filter((q) => q.kind !== 'bounty').flatMap((q) => {
+      const i = q.objectives.findIndex((o) => o.type === 'kill' && o.enemy === s.def);
+      return i < 0 ? [] : [{ s, q, i }];
+    }),
+  );
+  it('is every boss with a place of their own', () => {
+    expect(bosses.map((b) => b.s.def).sort()).toEqual(['boss_crowe', 'boss_deacon', 'boss_ma_hobb', 'boss_old_thunder']);
+  });
+  it.each(bosses)('$s.def is there for the step, and gone from a save loaded before the hand-in', async ({ s, q, i }) => {
+    const a = await arena({ level: 15 });
+    let at = i;
+    const log = { revision: 1, list: (w: string) => (w === (at < q.objectives.length ? 'active' : 'ready') ? [{ id: q.id, current: at }] : []), def: () => q, past: () => false };
+    (a.g as unknown as { rpg: unknown }).rpg = { quests: log, regions: { at: () => s.id.split('.')[0] }, talkPartner: null };
+    if (s.ifFlag) a.state.save.flags[s.ifFlag] = 1;
+    const up = (): boolean => a.g.mobs.list.some((m: Mob) => m.spawnId === s.id && !m.dead);
+    const load = (n: number): void => {
+      at = n;
+      log.revision++;
+      a.clear();
+      (a.g.mobs as unknown as { spawns: unknown[] }).spawns.length = 0;
+      a.g.mobs.addSpawns([{ ...s, x: 0, z: 0, y: 0 }]);
+      a.player.teleport(30, 0, 0, 0);
+      a.run(1);
+    };
+    load(i);
+    expect(up()).toBe(true);
+    load(q.objectives.length);
+    expect(up()).toBe(false);
+  }, 60_000);
 });
