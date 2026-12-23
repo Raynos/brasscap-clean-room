@@ -12,8 +12,16 @@ The second run takes an extra climb back to the coach.
    the feet before the knees extend.
 2. [High approach](first-roof-simulated.jpg), first two columns. The free
    hand now reaches 26 cm above the head joint on the test arc. The separate
-   [Climb up take](first-ladder-simulated.jpg) shows why this is still a leap.
-   The moving car carries the ladder past the hand.
+   [Climb up take](first-ladder-simulated.jpg) starts too far from the
+   ladder to grab a bar. The drifter keeps the original arc there.
+   For a reachable start, see the [side](fight-profileRungs-after-simulated.jpg)
+   and [rear](fight-rungs-after-simulated.jpg) views of the coach. Row one
+   shows the original leap. Rows two to four show each drifter turning
+   to the bars, gripping with the left hand and pushing with the right
+   foot, then stepping over the top bar with the left foot. The strips
+   use the real Climb up launch in the car’s frame. At 30 and 60 Hz on
+   moving test cars, the closest simultaneous hand and boot contact went
+   from a 45–55 cm miss to within 1 mm on each of the three bodies.
 3. [Across the gap](first-roof-simulated.jpg), last four columns. On a
    6.4 m/s crossing the feet split by 102 cm instead of 63 cm at 60 Hz.
 4. [Overhead cut](first-cut-simulated.jpg). The planted leg solver now
