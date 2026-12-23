@@ -9,6 +9,21 @@ import { liftSpeed } from '../game/rides';
 import { LONG_DROP } from '../world/places/canyon';
 
 describe('the opening', () => {
+  it.each(['jump','dodge'] as const)('a ladder cancels a freight jump but preserves the tunnel warning (%s)', names => {
+    const hush = vi.fn(), hint = vi.fn();
+    const car = { model: { kind:'flatcar' } };
+    const opening: Opening = Object.assign(Object.create(Opening.prototype), {
+      on:true, through:true, waitingFrom:null, stopped:1, t:20, tellAt:0, gain:0, wasZ:2,
+      g: { player:{}, rpg:{climbOffered:true}, state:{save:{hp:10},maxHp:10},
+        train:{riding:car, vehicles:[null,null,null,car], toLocal:()=>({z:2})} },
+      st: { director:{}, page:{names,hush,hint} },
+      weather() {}, lamplight() {}, behind() {}, fall() {},
+    });
+    opening.update(.05);
+    expect(hush).toHaveBeenCalledTimes(names === 'jump' ? 1 : 0);
+    expect(hint).not.toHaveBeenCalled();
+  });
+
   it.each(['roof', 'river'] as const)('shows the posed roof immediately but protects the river cut (%s)', mode => {
     const black = vi.fn(), later = vi.fn(), cutArm = vi.fn(), copy = vi.fn();
     const pos = { x: 23, y: 14, z: 9 };

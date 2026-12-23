@@ -8,6 +8,8 @@ import { doorway } from './survey';
 export type Position = {x:number; y:number; z:number};
 export type Sign = 'up' | 'down' | 'door';
 export interface Aim extends Step {
+  /** The lit walk at the Halt has fixed turns even before the map downloads. */
+  leg?: number;
   sign?: Sign;
   last: boolean;
   /** Metres to the actual objective, independent of the next bend. */

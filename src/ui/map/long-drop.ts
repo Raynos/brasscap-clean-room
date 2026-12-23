@@ -17,7 +17,7 @@ function litBoards(): Step[] {
     ({x:f.x + x*f.tz + z*f.tx, z:f.z - x*f.tx + z*f.tz, y});
   const {x,z,bottom:y} = LONG_DROP;
   walk = [
-    at(-7.08,4.18), at(-4.1,1.8), at(-4,-6.2), at(-5,-7.66),
+    at(-7.08,4.18), at(-4.85,-1.25), at(-4,-6.2), at(-5,-7.66),
     at(-12.9,-7.66), at(-15,-7.2), at(-15.6,-6), at(-18.5,-6,deck-1.2),
     {x,y:y-1.2,z:z+5.5}, {x,y,z:z+2.3}, {x,y,z},
   ];
@@ -29,7 +29,7 @@ const gap = (a: Position, b: Position) => Math.hypot(a.x-b.x,a.z-b.z);
 /** Rejoin at the closest stretch. A human can run past a corner between
  * updates. Never send them back to touch a particular plank. Out in the
  * canyon the normal trail search handles the approach instead. */
-export function liftWalk(from: Position): Route | undefined {
+export function liftWalk(from: Position): (Route & { leg: number }) | undefined {
   const pts = litBoards();
   let closest = 3.5, next = 0;
   for (let i = 1; i < pts.length; i++) {
@@ -47,5 +47,5 @@ export function liftWalk(from: Position): Route | undefined {
   const rest = pts.slice(next);
   let walk = gap(from,rest[0]!);
   for (let i = 1; i < rest.length; i++) walk += gap(rest[i-1]!,rest[i]!);
-  return {pts:rest,walk};
+  return {pts:rest,walk,leg:next};
 }

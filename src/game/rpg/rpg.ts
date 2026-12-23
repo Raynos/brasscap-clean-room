@@ -433,6 +433,10 @@ export class Rpg implements System {
     if (best && input.pressed('interact')) this.use(best);
   }
 
+  get climbOffered(): boolean {
+    return this.prompted?.icon === 'climb';
+  }
+
   /** Quest state moved: markers, Wen's whereabouts, props. */
   private refresh(): void {
     this.rev = this.quests.revision;
