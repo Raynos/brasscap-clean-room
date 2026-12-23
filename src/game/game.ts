@@ -14,6 +14,7 @@ import { poi } from '../world/pois';
 import { createFarland } from '../world/farland';
 import { Terrain } from '../world/terrain';
 import { buildWorld, type World } from '../world/world';
+import { loadPacks } from '../world/props/packs';
 import { AudioBridge } from './audiobridge';
 import { CameraRig } from './camera';
 import { built, DrawnNear } from './drawn';
@@ -36,6 +37,8 @@ import { Coach } from './coach';
 import { Eye } from './eye';
 import { Vistas } from './vistas';
 import { FightCam } from './fightcam';
+import { guardDevice } from './lost';
+import { WorldKeep } from '../render/letgo';
 import { Governor } from './governor';
 import { Handcar } from './handcar';
 import { QueenHunt } from './queen';
@@ -161,6 +164,7 @@ export class Game {
     load.set('world', 0);
     show();
     await paint();
+    await loadPacks();
     g.world = buildWorld(g.terrain, physics, (f) => {
       load.set('world', f);
       show();
@@ -215,6 +219,8 @@ export class Game {
     // what the director judges a picture by: everything built (plants fade of themselves, lens.ts)
     const drawn = (g.cam.director.drawn = new DrawnNear());
     drawn.add(g.world.group, built);
+    g.gfx.keep = new WorldKeep(g.world.group, g.terrain.group);
+    guardDevice(g);
     g.state = new PlayerState(saved?.data ?? newGame());
     if (q.has('drifter')) g.state.setFlag('drifter', drifterOf(q.get('drifter')!).id);
     g.loaded = { spot: saved?.spot ?? null, was: saved?.data?.pos ?? null, stale: !!saved?.stale };

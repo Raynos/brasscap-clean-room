@@ -62,10 +62,25 @@ above; the older lanes keep everything not named here.
 | Sound  | 5309 | audio: music, effects, ambience, the voice mix        |
 | Judge  | 5310 | docs/v3/checks, the simulated phone runs, playing.    |
 |        |      | Writes findings, never game code                      |
+| Motion | 5311 | chars/humanAnim, gait, stride, hitClips: how bodies   |
+|        |      | move, stand, fall and work (Codex Astra)              |
+
+Five Codex Astra jobs run beside them. Beasts keeps game/horse.ts, Solid keeps
+thumbs, input and camera, and Props keeps the importer.
+
+| Lane    | Port | Owns                                                 |
+|---------|-----:|------------------------------------------------------|
+| Mare    | 5312 | chars/steed.ts: the mare's body, coat and tack       |
+| Screens | 5313 | panels, bag, shop, board, talk window, desktop bar,  |
+|         |      | loading page                                         |
+| Fixes   | 5314 | the code review's findings, in any lane's file       |
+| Train   | 5315 | world/props/rolling.ts and trackside pieces          |
+| Paint   |    - | docs/v3/art, in the main checkout, committed by the  |
+|         |      | lead                                                 |
 
 - World keeps rock, light, sky, ground, rails, water, scatter and culling.
 - Story keeps quests, script, saves, the bot and recording the voices.
-- Ten lanes share 18 cores. Run one heavy job at a time (bake, whole suite,
+- All the lanes share 18 cores. Run one heavy job at a time (bake, whole suite,
   browser), run only the tests you touched while working, and the whole suite
   once before you report. Slow is not broken: retry before you call a fault.
 - Never `pkill -f` a pattern: it has killed other lanes' work. Stop only a

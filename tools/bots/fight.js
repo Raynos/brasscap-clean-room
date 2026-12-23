@@ -2,14 +2,15 @@
 // touch controls (pointer events on the stick, the look zone and the drawn
 // buttons, wherever they are and whatever covers them), a decision every tenth
 // of a second and a quarter of a second to react. It reads the game to aim and
-// to see a blow coming, as a player reads the screen; it never writes to it.
+// to see a blow coming, as a player reads the screen; it never writes to it
+// (but see `undying`). It does not check for a wall between it and its mark.
 // Paste into the page, then:
 //   __fight.begin('boss_deacon', { arms: 'mix', dodge: 0.75, leash: [x, z, r] })
 //   __fight.tick()     // once a frame
 //   __fight.report()   // how long, how much of it she could not be hit, every warning's length
 (() => {
   const { game: g, bus, THREE } = window.__bc;
-  const Q = { t0: g.time, met: -1, won: -1, died: -1, taken: 0, hits: 0, rolls: 0, shots: 0, swings: 0, tonics: 0, hid: 0, up: 0, gap: 0, gapMax: 0, tells: {}, log: [], falls: 0 };
+  const Q = { t0: g.time, met: -1, won: -1, died: -1, taken: 0, hits: 0, rolls: 0, shots: 0, swings: 0, tonics: 0, hid: 0, up: 0, gap: 0, gapMax: 0, tells: {}, log: [], falls: 0, deaths: 0, off: 0, where: '' };
   let BOSS = '';
   let o = {};
   let n = 0;
@@ -159,7 +160,17 @@
     const y = g.cam.yaw;
     const go = (wx, wz) => move(-(wx * Math.cos(y) - wz * Math.sin(y)), wx * Math.sin(y) + wz * Math.cos(y));
     const rd = g.train.riding;
-    if (o.train && !rd) Q.falls++;
+    if (o.train) {
+      // how they left the train, if they do
+      if (rd) {
+        g.train.toLocal(rd, pl.pos, c);
+        Q.where = `car ${g.train.vehicles.indexOf(rd)} x ${c.x.toFixed(1)} z ${c.z.toFixed(1)} (${rd.rear.toFixed(1)}..${rd.front.toFixed(1)}) ${pl.mode} shove ${pl.impulse.length().toFixed(1)} rolled ${(g.time - rolled).toFixed(1)}s ago`;
+        Q.off = 0;
+      } else {
+        Q.falls++;
+        if (++Q.off === 12) Q.log.push(`${at()} OFF THE TRAIN from ${Q.where}`);
+      }
+    }
     let soon = g.mobs.underBlow ? 0.5 : 9;
     for (const m of g.mobs.list) {
       if (m.dead || !m.aggro) continue;
@@ -235,6 +246,7 @@
       left: b && !b.dead ? +(b.hp / b.maxHp).toFixed(2) : 0,
       hidden: +(Q.hid / (Q.hid + Q.up || 1)).toFixed(2),
       longestHidden: +Q.gapMax.toFixed(1),
+      wouldHaveDied: Q.deaths,
       taken: Q.taken,
       hits: Q.hits,
       hp: `${g.state.hp}/${g.state.maxHp}`,
@@ -251,6 +263,18 @@
   const begin = (id, opts) => {
     BOSS = id;
     o = opts || {};
+    // The one thing it may write, and only when asked ({ undying: 1 }): a blow that would have killed fills
+    // them up again and is counted, so a boss's length is learnt apart from how long the bot lasts.
+    if (o.undying) {
+      const hurt = g.state.damage.bind(g.state);
+      g.state.damage = (k, ...r) => {
+        if (k < g.state.hp - 1) return hurt(k, ...r);
+        Q.deaths++;
+        g.state.hp = g.state.maxHp;
+        last = g.state.hp;
+        return hurt(1, ...r);
+      };
+    }
     Q.t0 = g.time;
     return 'ready';
   };

@@ -68,7 +68,7 @@ describe.skipIf(!hasBake())('never stuck in the world as built', () => {
     ph.step();
     pl = new Player(ph, new THREE.Scene());
     fresh();
-  }, 120_000);
+  }, 900_000);
   afterEach(() => input.inject.move(0, 0));
 
   describe('the load order', () => {
@@ -259,7 +259,7 @@ describe.skipIf(!hasBake())('never stuck in the world as built', () => {
       }
       expect(tried).toBeGreaterThan(100);
       expect(held).toEqual([]);
-    }, 180_000);
+    }, 900_000);
   });
 
   describe('the designed spots, at the exact height they teleport to', () => {

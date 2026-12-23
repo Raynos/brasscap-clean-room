@@ -25,6 +25,7 @@ import { SUN_DIR, atmo } from '../render/atmosphere';
 import { litBase } from '../render/lit';
 import { Blocks } from '../world/blocks';
 import { lean } from '../render/lean';
+import { letGo, type WorldKeep } from '../render/letgo';
 import { seeFarland } from '../world/farland';
 import { boundMovers, footprints } from '../render/movers';
 import { keyAir, keyHere } from '../render/key';
@@ -371,6 +372,8 @@ export class BaseGfx {
     return mesh;
   })();
   private readonly footRows: number[][] = [];
+  /** What of the built world is held where (render/letgo.ts); the game sets it. */
+  keep: WorldKeep | null = null;
   /** The game says whether something close by stands between a point and the sun. */
   sunBlocked: ((p: THREE.Vector3) => boolean) | null = null;
   // Someone who stands in the shade of a house has no sun to block, and so no shadow: on a street
@@ -607,6 +610,8 @@ export class BaseGfx {
     }
     this.cost?.begin();
     this.pipeline.render();
+    letGo(this.renderer, this.scene, t0 / 1000);
+    this.keep?.update(this.renderer, t0 / 1000);
     if (stat.frames % 8 === 4) this.meter();
     this.cost?.end();
     this.cpu.push(performance.now() - t0);

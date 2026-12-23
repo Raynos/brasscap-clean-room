@@ -243,6 +243,8 @@ export class NpcActor {
       else if (this.act !== 'talk') anim.stop('talk');
     }
 
+    human.root.position.copy(this.pos);
+    human.root.rotation.y = this.yaw;
     // far ones animate at a fraction of the frame rate
     this.acc += dt;
     const step = this.dist < 30 ? 1 : this.dist < 60 ? 2 : 4;
@@ -250,8 +252,6 @@ export class NpcActor {
       anim.update(this.acc);
       this.acc = 0;
     }
-    human.root.position.copy(this.pos);
-    human.root.rotation.y = this.yaw;
   }
 
   /** Count down the bark; true when it may start a new one. */

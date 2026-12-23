@@ -45,6 +45,20 @@ export interface LitOpts {
   depthWrite?: boolean;
 }
 
+/**
+ * The room nearest the camera that a body can walk into (world/places/rooms.ts sets it): a box in
+ * the world, and how much of the sky's fill gets to its front and to its back. The probes stand ten
+ * metres apart and know nothing of roofs. The base reads it (src/base/light.ts `roofed`).
+ */
+export const indoors = {
+  mid: new THREE.Vector3(0, -9999, 0),
+  half: new THREE.Vector3(),
+  /** From its middle toward its front, over half its depth: its dot with an offset is -1 at the back wall, 1 at the door. */
+  front: new THREE.Vector3(),
+  /** x at the front, y at the back. */
+  fill: new THREE.Vector2(1, 1),
+};
+
 /** Lighting for things held in first person, set by whoever owns the view model. */
 export const hand = { sun: { value: 1 }, key: { value: new THREE.Vector3(0, 1, 0) } };
 
