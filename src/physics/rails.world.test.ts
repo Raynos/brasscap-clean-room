@@ -2,6 +2,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { footRunner } from '../game/footrunner.node';
 import { POSTS, travelSpotAt } from '../game/rpg/posts';
+import { straightRuns } from '../game/runs.node';
 import { hasBake, headlessWorld, type HeadlessWorld } from '../world/headless.node';
 
 const DT = 1 / 60;
@@ -94,6 +95,28 @@ describe.skipIf(!hasBake())('a guard where the ground rises just inside it', () 
     [214, 132, 221],
   ])('Perdition, over the upper end of the coach road at (%s, %s, %s): the crest of the bank holds him', (x, top, z) => {
     expect(fan(x, top, z, 0, 180)).toEqual([]);
+  }, 240_000);
+
+  // (runs.world.test.ts goes by 32 headings from each post, and which of them find a gap a body wide changes from one run
+  // to the next: this one goes by 72)
+  it('from every post, along every fifth degree: nobody goes over a rim', () => {
+    const over: string[] = [];
+    for (let deg = 0; deg < 45; deg += 5) {
+      const r = straightRuns(w.physics, w.heightAt, footRunner(w.physics), undefined, (deg * Math.PI) / 180);
+      expect(r.asked).toBe(80);
+      expect(r.missing).toEqual([]);
+      over.push(...r.falls.map((f) => `${f.post} ${f.deg} deg: ${f.down} m from (${f.x}, ${f.y}, ${f.z}), ${f.rail ? `over ${f.rail}` : 'an open rim'}`));
+    }
+    expect(over).toEqual([]);
+  }, 900_000);
+
+  // (a metre was open between two guards of the pit in its north side, and eight along the rim west of it)
+  it.each([
+    [147.5, 252, 212],
+    [150, 252, 211.5],
+    [133, 252, 203.5],
+  ])('Boot Hill, by its north rim at (%s, %s, %s): nobody goes over', (x, top, z) => {
+    expect(fan(x, top, z, 90, 270)).toEqual([]);
   }, 240_000);
 
   // (from the livery's corner to the River Stair, and the gangway he hopped off with the stick held)
