@@ -111,6 +111,10 @@ export interface PointLight {
   life: number;
   flicker: number;
   priority: number;
+  /** It goes about: a phone, which bakes its small lasting lamps where they stand, must not bake this one. */
+  moves?: boolean;
+  /** The one body whose edge it draws (its material's uniforms), whatever lamp hangs nearer; no other body takes an edge from it. */
+  edges?: object;
 }
 
 /** The game's point lights; the base draws them (src/base/light.ts `Lamps`). */
