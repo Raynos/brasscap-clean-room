@@ -267,8 +267,36 @@ merges first, alone.
 - A new game's first second showed the inside of a coat at 30 frames a second:
   the lens now goes along with the cars (bbde275b).
 - Start, for the ninth (v3/fixes 538d90b5; simulated phone, processor 4x slower,
-  median of five): 4.5 s without a limit (16.0 before), 24.8 s at 1.6 Mbit/s
-  after 15 s on the title, 61.6 s when chosen at once and served unpacked.
+  median of five): 4.5 s from the choice without a line limit, worker threads
+  not slowed, so a best case; 24.8 s at 1.6 Mbit/s after 15 s on the title.
+  Not to be compared with the older 16.0 s: another build, on a busy Mac. The
+  61.6 s and 69.8 s figures came from a server that sent code unpacked, which
+  no real host does. A quick tap on a slow line is not measured yet (Judge).
+
+**Ninth merge** (23 December 2026): eleven lanes. No new bake: the eighth's
+land holds.
+
+- Start: the first download is 1.6 MB lighter, the train slows until there is
+  ground ahead, and a builder that adds a mesh to the worker's group fails
+  loudly (Review).
+- Eight new scenes: the Deacon, Bess, Hobb, the wall with scales, Crowe, She
+  wakes, She rises, She falls. The mine drains when the wheel is fitted, not
+  after the tags are picked up.
+- First picture of a new game: the drifter from close behind. The arrival by
+  lift goes on up over the crest to the town.
+- Main Street: ground with ruts and plum shade, treads at the porches, shutters
+  that can close, roofs as solid as they are drawn. Candlewick after its
+  painting. The mission, its graves, the saloon in walnut, Perdition's pier and
+  street, the livery, the mine's timber sets, twenty prints.
+- The mine stair has solid rails: 216 runs at its sides, no fall.
+- The duel: Jim stands on both feet, and the man who is hit is the man who
+  stood there.
+- The character page: rider and mare turn while things are tried on. The desktop
+  bar hides when nothing needs it.
+- All packs together: 2.69 MB of the 3 MB allowed.
+- Not in it: Beasts' new fights and Mare's Queen, the nine Tin Hand, Jim's new
+  body, drifters two and three, the voices recorded today.
+- TESTLINE
 
 ## Open
 
