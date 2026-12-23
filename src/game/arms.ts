@@ -180,6 +180,19 @@ function pose(cls: WeaponClass, hold: Hold, s: number) {
   const turn = new THREE.Quaternion().setFromUnitVectors(up, axis.normalize());
   function fit(p: THREE.Vector3, q: THREE.Vector3, pull: number) {
     const v = base(q);
+    // The body's closed grip fits a thinner prop. Follow the cheeks of
+    // the Navy stock with the three fingers below its guard, keeping the
+    // cross section of each finger from the resting hand.
+    if (pistol && hold === 'grip' && p.z <= 0.0065 && p.y < 0.852) {
+      const little = p.z < -0.043, ring = p.z < -0.019;
+      const t = THREE.MathUtils.clamp((0.844 - p.y) / (little ? 0.038 : ring ? 0.063 : 0.087), 0, 1);
+      const angle = t * (little ? 2.75 : 3.28);
+      const centre = 0.207 - (little ? 0.044 : ring ? 0.04 : 0.035) * t * t;
+      const pad = THREE.MathUtils.clamp(p.x * s - centre, -0.008, 0.009);
+      const finger = new V(s * (0.026 + pad) * Math.cos(angle), p.z - 0.04, (0.034 + pad) * Math.sin(angle));
+      finger.applyAxisAngle(across, 0.42).add(new V(0, -0.012, -0.012));
+      v.lerp(finger, smooth(0.852 - p.y, 0, 0.025));
+    }
     if (p.y > 0.88) {
       const arm = new V(p.x - s * 0.208, p.y - 0.901, p.z).applyQuaternion(turn).add(wrist);
       return v.lerp(arm, smooth(p.y, 0.88, 0.93));
