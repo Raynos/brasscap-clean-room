@@ -299,8 +299,8 @@
       if (tap('attack')) {
         if (wantGun) Q.shots++;
         else Q.swings++;
-        // (the next one: on the body three times in five)
-        if (o.person) Object.assign(hand, { wide: Math.random() < 0.4 ? (Math.random() < 0.5 ? -1 : 1) : 0, slow: 0.35 + Math.random() * 0.15 });
+        // (the next one: wide, if more than three in five have been on the body so far)
+        if (o.person) Object.assign(hand, { wide: (Q.shots > 4 ? Q.onBody / Q.shots > 0.6 : Math.random() < 0.4) ? (Math.random() < 0.5 ? -1 : 1) : 0, slow: 0.35 + Math.random() * 0.15 });
       }
     }
     if (foe === boss && n % 60 === 0) tap(n % 120 ? 'skill1' : 'skill2');
