@@ -155,3 +155,28 @@
 #ui .gun-guide.left { left: calc(6px + var(--sl)); }
 #ui .gun-guide.right { right: calc(6px + var(--sr)); flex-direction: row-reverse; }
 #ui.ph.fp .gun-guide.ahead { right: calc(12px + var(--sr)); top: calc(62px + var(--st)) !important; }
+
+/* Ink on brass. The diamond's point lands on the projected walking mark. */
+#ui .waymark { display: none; }
+#ui:not(.fallen,.fp) .waymark:not([hidden]),
+#ui.desktop.fp:not(.fallen) .waymark:not([hidden]),
+#ui.ph.fp:not(.fallen) .waymark[data-sign]:not([data-sign=""],[hidden]) {
+  display: block;
+  position: absolute;
+  width: 13px;
+  height: 13px;
+  transform: translate(-50%,-100%);
+  pointer-events: none;
+  filter: drop-shadow(0 1px 1px #291408);
+}
+#ui .waymark::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: rotate(45deg);
+  background: #f8c254;
+  border: 1.5px solid #421e0d;
+  box-shadow: inset 0 0 0 1px #ffe9a5;
+}
+#ui .waymark[data-sign]:not([data-sign=""]) { width: 25px; height: 25px; }
+#ui .waymark svg { position: absolute; width: 100%; height: 100%; color: #391a0b; }

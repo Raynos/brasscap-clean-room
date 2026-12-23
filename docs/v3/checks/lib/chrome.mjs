@@ -30,7 +30,7 @@ export async function launch({ flags = [] } = {}) {
   const child = spawn(chromePath(), [
     '--headless=new', '--mute-audio', '--use-mock-keychain', '--password-store=basic', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
     '--no-first-run', '--no-default-browser-check', '--disable-background-timer-throttling', '--disable-renderer-backgrounding',
-    '--disable-backgrounding-occluded-windows', '--autoplay-policy=no-user-gesture-required', '--js-flags=--expose-gc',
+    '--disable-backgrounding-occluded-windows', '--js-flags=--expose-gc',
     '--enable-precise-memory-info', ...flags, 'about:blank',
   ], { stdio: ['ignore', 'ignore', 'pipe'] });
   const ws = await new Promise((ok, bad) => {
@@ -116,11 +116,11 @@ export async function launch({ flags = [] } = {}) {
           if (hold) await P.eval('__jc.hold(), 1');
         },
         async open(q, o) { await P.nav(q); await P.ready(o); },
-        /** presses what `find` (page code giving an element) finds, once it can be pressed: a real finger or mouse, in the middle of it */
+        /** presses what `find` (page code giving an element) finds, once it can be seen and pressed: a real finger or mouse, in the middle of it; never by script */
         async press(find, what, ms = 60000) {
           for (const t0 = Date.now(); ; await sleep(50)) {
             let at = null;
-            try { at = await P.eval(`(() => { const b = ${find}, r = b?.getBoundingClientRect(); if (!r?.width || b.disabled) return null; const x = r.x + r.width / 2, y = r.y + r.height / 2; return b.contains(document.elementFromPoint(x, y)) ? [x, y] : null; })()`, 30000); } catch { /* navigating */ }
+            try { at = await P.eval(`(() => { const b = ${find}, r = b?.getBoundingClientRect(); if (!r?.width || b.disabled || !b.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return null; const x = r.x + r.width / 2, y = r.y + r.height / 2; return b.contains(document.elementFromPoint(x, y)) ? [x, y] : null; })()`, 30000); } catch { /* navigating */ }
             if (at) {
               const [x, y] = at;
               if (F.touch) { await s('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await s('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); }
@@ -140,12 +140,18 @@ export async function launch({ flags = [] } = {}) {
           await P.nav('');
           await P.press(`document.querySelector('[data-front="new"]')`, 'New game', ms);
           await at('title');
+          // (over an old save it asks twice)
+          await sleep(250);
+          // (the warning has to have stood 0.4 s before a touch counts: it is read first, as a person would)
+          if (await P.eval(`document.querySelector('[data-front="new"]')?.matches('.danger, .ts-confirm') ?? false`)) { await sleep(1000); await P.press(`document.querySelector('[data-front="new"]')`, 'New game, again', ms); }
           if (hold) await s('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__jcAuto = true;' });
-          await P.eval('window.__title = true'); // (the choice loads the page afresh: the game is the page without this)
+          // (a title with the game behind it loads the page afresh on the choice; the light title brings the game into its own page)
+          const afresh = await P.eval('window.__title = true, !!window.__bc?.game');
+          if (hold && !afresh) await P.eval('window.__jcAuto = true, 1');
           await P.press(`document.querySelector('[data-drifter="${drifter}"]')`, 'the drifter', ms);
           await at('who');
           for (const t0 = Date.now(); ; await sleep(20)) {
-            try { if (await P.eval(`!window.__title && !!(window.__bc?.game?.frames > 0)${hold ? ' && __jc.held' : ''}`, 30000)) break; } catch { /* navigating */ }
+            try { if (await P.eval(`${afresh ? '!window.__title && ' : ''}!!(window.__bc?.game?.frames > 0)${hold ? ' && __jc.held' : ''}`, 30000)) break; } catch { /* navigating */ }
             if (Date.now() - t0 > ms) throw new Error('the game did not start: ' + lines.slice(-6).join(' | '));
           }
           await at('game');
