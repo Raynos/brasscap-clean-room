@@ -232,6 +232,8 @@ const _v = new THREE.Vector3();
 const DOWN = new THREE.Vector3(0, -1, 0);
 const STEP: Record<Ground, SfxName> = { sand: 'step_sand', rock: 'step_rock', wood: 'step_wood', metal: 'step_metal', water: 'step_water' };
 const HOOF: Record<Ground, SfxName> = { sand: 'hoof', rock: 'hoof_rock', wood: 'hoof_wood', metal: 'hoof_wood', water: 'step_water' };
+/** The cry is one man's, and the drifter is one of three: how much higher or lower hers, the big one's and the young one's is. */
+const OWN_CRY = [1.12, 0.8, 0.92];
 /** Heard for a long way: what puts the birds up. */
 const LOUD = /^(shot_|enemy_shot|explosion|dynamite)/;
 
@@ -354,6 +356,7 @@ export class AudioBridge implements System {
     const r = resolveCue(name, weapon);
     if (!r) return;
     if (name === 'explosion' && pos && this.dist(pos) > 90) r.name = 'explosion_far';
+    if (name === 'death' && !pos) r.pitch *= OWN_CRY[Number(g.state.getFlag('drifter') ?? 0)] ?? 1;
     // the bullet / blade landed: tin men clang instead of thud
     const tin = nowSec() - this.lastHit.at < 0.1 && this.lastHit.armored;
     if (name === 'hit_bullet' && tin) {
@@ -908,7 +911,7 @@ export class AudioBridge implements System {
       bus.on('player:damaged', ({ amount }) => {
         const big = amount > g.state.maxHp * 0.15;
         this.play('impact_flesh', { vol: big ? 0.8 : 0.5, pitch: 0.85 });
-        this.play('pain', { vol: big ? 1 : 0.75 });
+        this.play('pain', { vol: big ? 1 : 0.75, pitch: OWN_CRY[Number(g.state.getFlag('drifter') ?? 0)] });
       }),
     );
     on.push(
