@@ -93,3 +93,19 @@ peaking at eight draws, two per bird, and 17,476 submitted triangles.
 Mean body time was 0.023 ms over 512 samples. The fight strip follows one
 bird through 1.28 s of the swoop. In rig space the span closed from
 2.28 m to 1.34 m. Both sets of talons settled within 3 mm of the ground.
+
+## Lazy K longhorns
+
+The stock comparison shows the sheet, old boxes and new herd. The last two
+rows show grazing and raising the head with a weight shift. On the simulated
+phone the first five views match the old pens. The last view moves east to
+the open range. The rack still obscures the resting steer from the gate.
+
+The old standing prop had 344 triangles. The new standing steer uses 892
+near and 304 at 60 m. Lying down it uses 756 and 280. The nine animals
+in this build share one skin and one draw per pass. Across colour and shadow
+we saw two draws, with 4,928 triangles per pass from the pens and 5,516
+from the range. Each animal switches independently. The muzzle rose from
+3 cm to 1.02 m on the flat. Four planted soles stay fixed. Two solid boxes
+follow the barrel and neck at each animal's yaw and placement scale.
+Collision stays fixed through head turns, so the horn tips are decorative.
