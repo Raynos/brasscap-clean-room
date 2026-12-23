@@ -14,9 +14,9 @@ nothing under 400 Hz. No iPhone and no Safari has been tested.
   the bell in the well have their sounds on named marks.
 - **Guns, blows, boots and cries** are recorded. The ground decides the boot;
   each of the three drifters cries out at a pitch of their own.
-- **Voices.** Every line of quests 1 to 14, all 54 shouts: 395 files, each
-  fetched before it is wanted, from 25 m as you walk up to somebody and from
-  65 m before a foe who will shout.
+- **Voices.** Every line of quests 1 to 14, all 54 shouts, and the side
+  quests: 464 files, each fetched before it is wanted, from 25 m as you walk
+  up to somebody and from 65 m before a foe who will shout.
 - **Music.** Iron is the main theme: four notes nearly alone, then the tune.
   Recorded too: the fight, the train, Main Street, the Queen, Crowe's fight,
   the Deacon's fight. Everything else is made in code, and so is any recording
@@ -53,7 +53,7 @@ person, so the others can be switched later, each whole.
 | Whole main story              | 20 MB | 14.9 MB  |
 
 Added up from the files, as if all of it were asked for. Side quests add
-1.0 MB of voices, each track still to come about 0.8 MB.
+4.1 MB of voices, each track still to come about 0.8 MB.
 
 ## What is still wrong
 
