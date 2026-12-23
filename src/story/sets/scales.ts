@@ -54,13 +54,7 @@ export class ScalesSet extends SceneSet {
   override update(t: number, dt: number): void {
     const now = t + dt, water = now < SCALES.gulp;
     this.bounce.light.intensity = 2.09 * ease(now, 6.92, 7.18);
-    // A streamed body arrives with a fresh animator. Pose it on this
-    // frame, before reading the bail, so the lantern stays in the hand.
-    const anim = this.pim.anim;
-    const arrived = anim.acting?.name !== 'pim_lantern';
-    if (arrived) anim.play('pim_lantern');
-    anim.scrub('pim_lantern', t / this.def.length);
-    if (arrived) anim.update(0);
+    this.pim.stage('pim_lantern', t / this.def.length);
     this.pim.root.visible = this.lantern.root.visible = !water;
     const body = this.pim.human;
     // Cast.update still saw the previous camera on the cut. Give the

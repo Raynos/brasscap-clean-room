@@ -26,13 +26,25 @@ export class Actor {
   }
   readonly height = 1.8;
   private own: Humanoid | null = null;
+  private clip = '';
+  private phase = 0;
+
+  /** Only the set's clock can resume an action with a prop at the exact frame of a cut. */
+  stage(name: string, phase: number): void {
+    this.clip = name;
+    this.phase = phase;
+    const start = this.anim.acting?.name !== name;
+    if (start) this.anim.play(name);
+    this.anim.scrub(name, phase);
+    if (start) this.anim.update(0);
+  }
   /** Their own body is here. It is put on when nobody sees it (chars/folk/late.ts). */
   dress(h: Humanoid | null): void {
     if (this.gone || !h) return forget(this), h?.dispose?.();
     this.own = h;
   }
   ready(): boolean {
-    return !!this.own && !engaged(this.anim);
+    return !!this.own && (!engaged(this.anim) || this.anim.acting?.name === this.clip);
   }
   change(): void {
     const h = this.own!;
@@ -46,6 +58,9 @@ export class Actor {
     if (this.gone || !old.root.parent) return h.dispose?.();
     h.root.position.copy(old.root.position);
     h.root.rotation.copy(old.root.rotation);
+    h.root.visible = old.root.visible;
+    const resume = this.anim.acting?.name === this.clip;
+    if (resume) this.anim.stop(this.clip);
     old.root.parent.add(h.root);
     handOver(old, h);
     const was = this.anim;
@@ -55,6 +70,7 @@ export class Actor {
     this.anim.loose = 1;
     // (a scene has the last word on them: on this body too)
     goOn(was, this.anim);
+    if (resume) this.stage(this.clip, this.phase);
     disposeTree(old.root, [old.material]);
   }
   get root(): THREE.Object3D {

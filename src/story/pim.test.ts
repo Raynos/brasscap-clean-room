@@ -1,7 +1,8 @@
-import { Group, Vector3 } from 'three';
+import { Group, PerspectiveCamera, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { bodyOf } from '../chars/folk/cast';
 import { floats } from '../chars/folk/file';
+import { awaits, changeUnseen } from '../chars/folk/late';
 import { load, rider } from '../chars/folk/rider.node';
 import { lookFor } from '../chars/looks';
 import { NPC_LOOKS } from '../game/rpg/looks';
@@ -30,12 +31,29 @@ it('keeps the lantern bail in Pim’s right hand through the lift and recoil', a
   expect(bodyOf('pim')).toBe('pim-h');
   const child = await rider('pim-h');
   child.root.scale.setScalar(look.height!);
-  actor.become(child);
   try {
     actor.anim.play('pim_lantern');
+    const camera = new PerspectiveCamera(55, 402 / 874, 0.1, 50);
+    camera.position.set(0, 1.5, 5);
+    awaits(actor);
+    changeUnseen(camera);
+    actor.dress(child);
+    expect(actor.ready(), 'a free-running clip must finish').toBe(false);
+    actor.stage('pim_lantern', 0.47);
+    actor.update(0);
+    expect(actor.ready(), 'the set owns the clock').toBe(true);
+    changeUnseen(camera);
+    expect(actor.human, 'stay in the shot').not.toBe(child);
+    const bail = actor.anim.acting!.marks.lantern!.getWorldPosition(new Vector3());
+    actor.root.visible = false;
+    changeUnseen(camera);
+    expect(actor.human).toBe(child);
+    expect(actor.root.visible).toBe(false);
+    expect(actor.anim.acting!.marks.lantern!.getWorldPosition(new Vector3()).distanceTo(bail)).toBeLessThan(.01);
+    actor.root.visible = true;
     const p = new Vector3(), q = new Vector3();
     for (let frame = 120; frame < 294; frame++) {
-      actor.anim.scrub('pim_lantern', frame / 300);
+      actor.stage('pim_lantern', frame / 300);
       actor.update(0);
       const grip = actor.anim['holdR']!.grip!;
       expect(grip.marker.getWorldPosition(p).distanceTo(grip.handle.getWorldPosition(q))).toBeLessThan(.01);
