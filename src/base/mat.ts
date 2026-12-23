@@ -314,10 +314,16 @@ export function terrainNode(): THREE.Material {
   const groundOf = (wp: any, n: any) => {
     // (all of it laid on the map. Two of these were laid by slanted projections, and a bank that
     // leaned along one's blind direction had its edge of sand and rock drawn out in long streaks:
-    // rain down the pump house's cave wall, and smears on the canyon's near rock.)
+    // rain down the pump house's cave wall, and smears on the canyon's near rock. But a map says nothing
+    // of up and down: where the ground turns over a rim the edge hung in square teeth down the wall, so
+    // there it is laid along the wall and up it. By the facet: the rounded normal still says ground on
+    // the upper half of an upright one.)
+    const sn = normalize(vSn);
+    const wall = N(vec2(select(abs(sn.x).greaterThan(abs(sn.z)), wp.z, wp.x), wp.y).div(3.3).add(0.17));
+    const lie = smoothstep(0.4, 0.75, n.y);
     const nMid = N(wp.xz.div(46)).g;
-    const nFine = N(wp.xz.div(5).add(0.31)).b;
-    const nGrain = N(wp.xz.div(3.3).add(0.17)).b;
+    const nFine = mix(wall.g, N(wp.xz.div(5).add(0.31)).b, lie);
+    const nGrain = mix(wall.b, N(wp.xz.div(3.3).add(0.17)).b, lie);
     return smoothstep(0.5, 0.9, upOf(n).add(nFine.sub(0.5).mul(0.16)).add(nGrain.sub(0.5).mul(0.3)).add(nMid.sub(0.5).mul(0.24)));
   };
   const strata = strataTexture();
@@ -337,7 +343,7 @@ export function terrainNode(): THREE.Material {
     // projection's blind direction had its grain drawn out in long streaks, like rain down the
     // pump house's cave wall and the canyon's near rock.
     const sn = normalize(vSn);
-    const grainUv = select(sn.y.greaterThan(0.65), wp.xz, vec2(select(abs(sn.x).greaterThan(abs(sn.z)), wp.z, wp.x), wp.y));
+    const grainUv = select(n.y.greaterThan(0.6), wp.xz, vec2(select(abs(sn.x).greaterThan(abs(sn.z)), wp.z, wp.x), wp.y));
     const nFine = N(grainUv.div(5).add(0.31)).b;
     const nGrain = N(grainUv.div(3.3).add(0.17)).b;
     // Rock faces: the beds by their height in the rock, the same table and the same roll the ledges
@@ -520,8 +526,10 @@ export function terrainNode(): THREE.Material {
         alb.assign(mix(alb, mix(wall, bed, flatness), under));
       })
       .ElseIf(vMat.greaterThan(2.5).and(vMat.lessThan(3.5)), () => {
-        const mrock = mix(rock, vec3(dot(rock, vec3(0.3, 0.5, 0.2))), 0.5).mul(vec3(0.6, 0.54, 0.52));
-        alb.assign(mix(mrock, srgb(84, 68, 66).mul(nGrain.mul(0.35).add(0.75)), flatness));
+        const cold = boreAt(vMat, wp);
+        const grey = dot(rock, vec3(0.3, 0.5, 0.2));
+        const mrock = mix(mix(rock, vec3(grey), 0.5).mul(vec3(0.6, 0.54, 0.52)), vec3(0.36, 0.33, 1.0).mul(grey).mul(vTone.mul(0.6).add(0.7)), cold);
+        alb.assign(mix(mrock, mix(srgb(84, 68, 66), srgb(66, 60, 82), cold).mul(nGrain.mul(0.35).add(0.75)), flatness));
         // a hewn wall is blocks and the fractures between them (lode.ts); only where no sky is seen
         alb.mulAssign(mix(float(1), hewn(vec2(along, wp.y), D), float(1).sub(flatness).mul(float(1).sub(smoothstep(0, 0.3, skyVis)))));
       })

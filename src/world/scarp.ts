@@ -205,8 +205,9 @@ function smallAt(f: Field, x: number, z: number): Small {
   const k = key(f.id * 2 + 1, near.ix, near.iz);
   let c = smalls.get(k);
   if (c) return c;
-  const { sx, sz } = near;
-  const { edge, ox, oz } = near;
+  // bigAt calls cellOf again, overwriting the same scratch record. The
+  // joint hash must see the small cell on a cache miss just as on a hit.
+  const { ix, iz, sx, sz, edge, ox, oz } = near;
   const id = k | 0;
   const big = bigAt(f, sx, sz);
   // which side of the buttress's edge it is on, and whether that side is whole
@@ -240,6 +241,10 @@ function smallAt(f: Field, x: number, z: number): Small {
   }
   c = { id, sx, sz, a, gx: turned.x, gz: turned.z, big, off, lean, drop, slab };
   smalls.set(k, c);
+  near.ix = ix;
+  near.iz = iz;
+  near.sx = sx;
+  near.sz = sz;
   near.edge = edge;
   near.ox = ox;
   near.oz = oz;

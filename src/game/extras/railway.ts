@@ -81,6 +81,7 @@ export class Railway {
       if (!change) return;
       requestSave(g);
       if (!change.opened) return;
+      g.extras.talk.record(change.site.kind);
       this.restore(change.site);
       bus.emit('toast', { text: change.site.news, kind: 'info' });
     });

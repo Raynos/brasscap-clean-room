@@ -220,17 +220,25 @@ export function dressMainStreet(d: Dresser): void {
   by.saloon.bill('bill-tonic', -1.55, 1.48, 0.34, -0.03);
   by.telegraph.bill('bill-stage', 1.05, 1.5, 0.42, -0.02);
   by.telegraph.bill('news', -1.05, 1.5, 0.36, 0.02);
+  // A second copy on the stand just south of the wanted board.
+  d.place(221.2, 68.4, E, m => {
+    for (const x of [-0.32, 0.32]) m.box(x, 0.86, 0, 0.075, 1.72, 0.1, WOOD.dark, 0);
+    m.box(0, 1.31, 0.065, 0.8, 0.91, 0.06, WOOD.raw, 0);
+    m.box(0, 0.87, 0.13, 0.86, 0.07, 0.21, WOOD.dark, 0);
+    m.box(0, 1.77, 0.06, 0.91, 0.08, 0.3, WOOD.dark, 0);
+  });
+  d.packs.pin('news', 221.31, d.ground.heightAt(221.2, 68.4) + 1.32, 68.4, E, 0.56, 0);
   by.mercantile.bill('bill-auction', -3.0 + 1.0, 1.5, 0.36, 0.03);
   by.assay.bill('bill-men', 1.05, 1.5, 0.42, 0.02);
   by.assay.bill('bill-land', -1.05, 1.52, 0.34, -0.04);
   by.depot.bill('bill-stage', 5.55, 1.5, 0.42, 0.03);
   by.livery.bill('bill-mare', -2.6, 1.3, 0.34, 0.03);
-  by.sheriff.sideBill('bill-dance', -1, 1.5, 1.95, 0.44, 0.03);
+  by.sheriff.sideBill('wanted-marshal', -1, 1.5, 1.95, 0.44, 0.03);
   by.sheriff.sideBill('scrap', -1, 2.1, 2.1, 0.26, -0.06);
-  by.mercantile.sideBill('bill-men', -1, 1.2, 1.9, 0.42, -0.03);
+  by.mercantile.sideBill('wanted-malone', -1, 1.2, 1.9, 0.42, -0.03);
   by.mercantile.sideBill('bill-mare', -1, 1.75, 1.84, 0.34, 0.04);
   by.fitch.sideBill('bill-auction', -1, 1.3, 1.9, 0.38, 0.02);
-  by.saloon.sideBill('bill-stage', 1, 0.75, 1.95, 0.42, -0.02);
+  by.saloon.sideBill('wanted-voss', 1, 0.75, 1.95, 0.42, -0.02);
 }
 
 /**

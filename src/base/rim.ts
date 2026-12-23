@@ -12,6 +12,8 @@ import { cameraViewMatrix, dot, float, length, max, min, mix, normalView, normal
  * above, on hat and shoulders. A small figure gets a broader edge: one of a pixel and a half is lost.
  */
 export const keyRim = (dir: any, col: any, body: any, n: any = normalView) => {
+  // (left out, it was no error until the shader was built, and then the whole body was black)
+  if (!body?.isNode) throw new Error("keyRim(dir, col, body): `body`, the surface's own colour as a node, is missing");
   // (by how far it turns to the light, not by how edge-on it is to the eye: that was a pixel wide on a
   // phone, and a coat's back, all broad flat cloth, had none)
   const far = smoothstep(3, 14, length(positionView));

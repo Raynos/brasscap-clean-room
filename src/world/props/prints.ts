@@ -212,6 +212,8 @@ function wear(c: Ctx, W: number, H: number, r: () => number, much: number, joint
 }
 
 export class PrintPage {
+  /** Re-ink only the affected cells. UVs, geometry and texture stay put. */
+  reprint?: (prefix: string, replace?: Painter['paint']) => void;
   mesh: THREE.Mesh | null = null;
   private cells = new Map<string, Cell>();
   /** Four corners a print: where, and which cell. */
@@ -323,7 +325,7 @@ export class PrintPage {
     canvas.height = H;
     const c = canvas.getContext('2d')!;
     // (Node's stand-in canvas, world/headless.node.ts, draws nothing: there the page stays blank)
-    if (typeof Path2D !== 'undefined') for (const q of this.cells.values()) {
+    const paint = (q: Cell) => {
       c.save();
       c.beginPath();
       c.rect(q.x, q.y, q.w, q.h);
@@ -331,8 +333,17 @@ export class PrintPage {
       c.translate(q.x, q.y);
       q.paint(c, q.w, q.h);
       c.restore();
-    }
+    };
+    if (typeof Path2D !== 'undefined') for (const q of this.cells.values()) paint(q);
     const tex = new THREE.CanvasTexture(canvas);
+    this.reprint = (prefix, replace) => {
+      for (const [key, q] of this.cells) if (key.startsWith('print:' + prefix)) {
+        c.clearRect(q.x, q.y, q.w, q.h);
+        if (replace) paint({ ...q, paint: (ctx, w, h) => replace(ctx, w, h, rng(key)) });
+        else paint(q);
+      }
+      tex.needsUpdate = true;
+    };
     tex.flipY = false;
     tex.colorSpace = THREE.NoColorSpace;
     tex.anisotropy = 4;
