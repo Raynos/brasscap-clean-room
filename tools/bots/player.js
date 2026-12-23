@@ -811,7 +811,7 @@
       if (!g.state.weapon('tool')) stall('the lariat is in the bags and will not go on');
     }
     const t0 = secs();
-    const posts = (await import('/src/world/lariat.ts')).LARIAT_POSTS;
+    const posts = P.data.LARIAT_POSTS;
     while (at(id) === oi && secs() - t0 < 240) {
       await alive();
       let to = null;
@@ -995,12 +995,14 @@
   const MAINS = Array.from({ length: 13 }, (_, i) => `mq${String(i + 1).padStart(2, '0')}`);
   P.start = async (o = {}) => {
     const giveUp = o.giveUp ?? 900;
-    const [sp, ds, lt, it, en] = await Promise.all([import('/src/game/data/spawns.ts'), import('/src/game/data/dungeon-spawns.ts'), import('/src/game/data/loot.ts'), import('/src/game/data/items.ts'), import('/src/game/data/enemies.ts')]);
-    P.spawns = [...sp.SPAWNS, ...ds.DUNGEON_SPAWNS];
-    P.item = it.getItem;
+    // the game's own tables, bundled beside the page by serve.sh
+    P.data = await import('/.shots/data.js');
+    const { SPAWNS, DUNGEON_SPAWNS, LOOT, ENEMIES } = P.data;
+    P.spawns = [...SPAWNS, ...DUNGEON_SPAWNS];
+    P.item = P.data.getItem;
     P.drops = (item) => {
-      const t = new Set(lt.LOOT.filter((x) => [...x.rolls, ...(x.oneOf ?? [])].some((e) => e.id === item)).map((x) => x.id));
-      return en.ENEMIES.filter((e) => t.has(e.loot)).map((e) => e.id);
+      const t = new Set(LOOT.filter((x) => [...x.rolls, ...(x.oneOf ?? [])].some((e) => e.id === item)).map((x) => x.id));
+      return ENEMIES.filter((e) => t.has(e.loot)).map((e) => e.id);
     };
     log(`the ground: ${await loadNav()} spots`);
     for (const id of MAINS) {
