@@ -68,6 +68,22 @@ export class Stride {
   private lastSpeed = 0;
   private brace = -1;
   private hold = 0;
+  private landing = false;
+
+  /** First contact after a running drop. The trailing leg comes through
+   * from its airborne pose instead of starting another full swing. */
+  land(heading:number) {
+    const [left,right] = this.feet;
+    const x=Math.sin(heading), z=Math.cos(heading);
+    this.capture(0,.102+.24*x,.24*z);
+    left.pitch=-.11; left.yaw=.07; left.u=0;
+    this.capture(1,-.095-.26*x,-.26*z);
+    right.down=false; right.s=.19; right.u=.5;
+    right.lx=right.x; right.lz=right.z; right.y=.145;
+    right.lp=right.pitch=.46; right.yaw=-.07;
+    this.landing=true;
+    this.stepped=0;
+  }
 
   constructor(private rest = 0) {
     this.feet[0].z = rest;
@@ -98,6 +114,7 @@ export class Stride {
   update(dt: number, phase: number, speed: number, moveAngle: number, dyaw: number, turn: number, run: number, sprint: number, lead = 0, style = WALKS.regular, skirt = false): void {
     const feet = this.feet;
     const moving = speed > 0.25;
+    if (!moving) this.landing=false;
     if (!moving && this.lastSpeed > .8) {
       // Finish the leading swing ahead of the hips. Bring the trailing foot
       // under the body, then collect the bracing foot once the weight is off it.
@@ -154,7 +171,10 @@ export class Stride {
         const along = (f.x - nx) * dx + (f.z - nz) * dz;
         let lift: boolean;
         // (from a standstill the two do not leave together: one waits for the other to be well through)
-        if (moving) lift = (u >= duty && !wrapped && (o.down || o.s > 0.45 || along < -0.5)) || along < -REAR;
+        if (i===0 && this.landing) {
+          lift=along<-.49 || u>.48;
+          if(lift)this.landing=false;
+        } else if (moving) lift = (u >= duty && !wrapped && (o.down || o.s > 0.45 || along < -0.5)) || along < -REAR;
         else {
           const far = Math.hypot(f.x - nx, f.z - nz);
           // (the one further from its mark goes first; the other's mark is this one's mirrored)
