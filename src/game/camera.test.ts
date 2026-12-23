@@ -189,10 +189,10 @@ describe('a foe as big as a wyrm', () => {
     for (let i = 0; i < 180; i++) c.update(1 / 60);
     const neck = Array.from({ length: 12 }, () => new THREE.Vector3());
     const bad: string[] = [];
-    let n = 0;
-    for (const dist of [2, 3, 4.5])
-      for (let k = 0; k < 16; k++) {
-        const b = (k / 16) * Math.PI * 2 + 0.05;
+    // (swung as for a man, the neck was before him when it came up straight at his back: 3 of these on a phone, 4 on a desktop)
+    for (const dist of [2, 3, 3.5, 4.5, 6])
+      for (let k = 0; k < 24; k++) {
+        const b = (k / 24) * Math.PI * 2 + 0.05;
         const foe = { x: Math.sin(b) * dist, y: 0, z: Math.cos(b) * dist };
         c.root.position.set(foe.x, 0, foe.z);
         c.root.rotation.y = b + Math.PI;
@@ -202,10 +202,9 @@ describe('a foe as big as a wyrm', () => {
         const cam = new CameraRig(lens, ph);
         const { back, up } = frameFor(c.height * big, c.radius * big, dist);
         cam.pitch = -0.12;
-        cam.director.ask('fight', { rank: 'fight', arm: 4.3 + back, lift: up, second: foe, tall: c.height * big, wide: c.radius * big });
+        cam.director.ask('fight', { rank: 'fight', arm: 4.3 + back, lift: up, second: foe, tall: c.height * big, broad: c.radius * big });
         pl.teleport(0, 0, 0, 0, false);
         for (let i = 0; i < 150; i++) cam.update(1 / 60, pl);
-        n++;
         // (his chest and his head, against the neck from bone to bone)
         const at = lens.position;
         const hid = [1.2, 1.6].filter((y) =>
@@ -213,6 +212,6 @@ describe('a foe as big as a wyrm', () => {
         );
         if (hid.length) bad.push(`${dist} m off at ${b.toFixed(2)}: lens ${at.toArray().map((v) => v.toFixed(1))}`);
       }
-    expect(bad.length / n, bad.join('\n')).toBeLessThanOrEqual(0.05);
+    expect(bad).toEqual([]);
   }, 120_000);
 });
