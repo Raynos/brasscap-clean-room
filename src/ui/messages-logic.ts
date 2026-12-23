@@ -277,7 +277,8 @@ export class Messages {
     if (f.fight) {
       // a place card is scenery: it steps aside when a fight starts, and does not come up in one
       const n = this.now;
-      if (n?.kind === 'banner' && n.banner.soft && this.left > 0.9) this.end('cut');
+      if (n?.kind === 'banner' && n.banner.soft) this.end('cut');
+      if (n?.kind === 'toast' && n.toast.text.startsWith('Discovered:')) this.end('gone');
       for (let i = this.bq.length - 1; i >= 0; i--) if (this.bq[i]!.soft) this.bq.splice(i, 1);
     }
     // Speech can start partway through a card. Save the remaining reading
@@ -309,7 +310,7 @@ export class Messages {
       this.onShow?.('banner', b.sub ? `${b.title} / ${b.sub}` : b.title);
       return;
     }
-    const t = this.takeToast();
+    const t = this.takeToast(f.fight);
     if (t) {
       this.put({ kind: 'toast', toast: t }, TOAST_HOLD);
       this.lines++;
@@ -345,9 +346,10 @@ export class Messages {
     return main ?? level;
   }
 
-  private takeToast(): Toast | null {
+  private takeToast(fight: boolean): Toast | null {
     // a running count says itself at most every KEY_GAP seconds: the newest waits its turn
-    const i = this.tq.findIndex((t) => !t.key || !this.saidWithin(`k:${t.key}`, KEY_GAP));
+    const i = this.tq.findIndex((t) => !(fight && t.text.startsWith('Discovered:')) &&
+      (!t.key || !this.saidWithin(`k:${t.key}`, KEY_GAP)));
     return i < 0 ? null : this.tq.splice(i, 1)[0]!;
   }
 }

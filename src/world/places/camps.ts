@@ -1709,7 +1709,6 @@ function buildWidowsBend(d: Dresser, keep: KeepOut[]): void {
   const R = 12.6;
   const GATE = -0.72; // north-east, toward the Needle and the footbridge
   palisadeArc(d, CX, CZ, R, -2.75, 0.3, [GATE], 12);
-  scree(d, 279.5, 253, -1.14, 12);
   woodpile(d, 260.48, 256.86, -2.85);
   yardPaths(d, CX, CZ, R, GATE, [[256.2, 276.2], [266.6, 259.8], [273.6, 267.6]]);
   campGate(d, CX, CZ, R, GATE);

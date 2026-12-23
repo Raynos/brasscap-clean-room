@@ -115,8 +115,9 @@ export class Activities {
     this.beams.clear();
 
     for (const def of ACTIVITIES) {
-      const y = def.start.y ?? g.terrain.heightAt(def.start.x, def.start.z);
-      const pos = new THREE.Vector3(def.start.x, y, def.start.z);
+      const { x, z } = def.post ?? def.start;
+      const y = def.start.y ?? g.terrain.heightAt(x, z);
+      const pos = new THREE.Vector3(x, y, z);
       const i = this.postBatch.add(pos.x, y, pos.z, def.start.yaw + Math.PI);
       this.postBatch.show(i, false);
       this.posts.push({ def, pos, i, placed: false });

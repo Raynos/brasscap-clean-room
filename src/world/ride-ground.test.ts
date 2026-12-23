@@ -13,8 +13,8 @@ function serve(broken = '') {
   vi.stubGlobal('fetch', async (url: string) => {
     const file = url.split('/').pop()!;
     requests.push(file);
-    const data = file === broken ? gzipSync('broken') : file === 'ride.bin.gz.bin' ? parts.ride
-      : file === 'track.bin.gz.bin' ? parts.track : readFileSync('public' + url);
+    const part = file.split('.')[0] as keyof typeof parts;
+    const data = file === broken ? gzipSync('broken') : parts[part] ?? readFileSync('public' + url);
     return new Response(Uint8Array.from(data));
   });
   return requests;
@@ -43,6 +43,29 @@ it.each([true, false])('delivers the real baked mesh in order, waiting for all o
   expect(requests).not.toContain('opening.bin.gz.bin');
   for (const [name, data] of Object.entries(buffers))
     expect(readFileSync('public/world/' + name).equals(new Uint8Array(data)), name).toBe(true);
+});
+
+it.each(['', 'fields.bin.gz.bin', 'bounce.bin.gz.bin'])('keeps placement and lighting exact even with a bad %s', async broken => {
+  const requests = serve(broken);
+  const sky = readFileSync('public/world/probe.bin');
+  const ground = readFileSync('public/world/height.bin');
+  const placed = vi.fn();
+  const result = await loadGround(true, true, (_, height, probe) => {
+    placed(Buffer.from(height).equals(ground), Buffer.from(probe).every((x, i) => i % 4 !== 0 || x === sky[i]));
+  }, true);
+  expect(placed).toHaveBeenCalledWith(true, true);
+  expect(requests).toContain('fields.bin.gz.bin');
+  expect(requests).not.toContain('bounce.bin.gz.bin');
+  const original = result.buffers['probe.bin']!;
+  if (!broken) {
+    expect(parts.fields.byteLength).toBeLessThan(560000);
+    expect(requests).not.toContain('height.bin.gz.bin');
+    expect(requests).not.toContain('probe.bin.gz.bin');
+  }
+  await result.track!();
+  expect(result.buffers['probe.bin']).toBe(original);
+  expect(sky.equals(new Uint8Array(original))).toBe(true);
+  if (broken !== 'fields.bin.gz.bin') expect(requests).toContain('bounce.bin.gz.bin');
 });
 
 it.each(['ride', 'track'])('recovers from a damaged %s without leaving holes or duplicate chunks', async part => {
