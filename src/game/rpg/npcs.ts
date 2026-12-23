@@ -305,7 +305,7 @@ export class NpcActor {
     this.acc += dt;
     const step = this.dist < 30 ? 1 : this.dist < 60 ? 2 : 4;
     if ((frame + this.index) % step === 0) {
-      anim.update(this.acc);
+      anim.update(this.acc, game?.player?.pos);
       this.acc = 0;
     }
   }
