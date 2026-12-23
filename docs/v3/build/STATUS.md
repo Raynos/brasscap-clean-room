@@ -1,7 +1,7 @@
 # V3 build status
 
-Progress page, with Jake's choices: https://claude.ai/artifact/KsaTpTyNKB3eebHmpMfGo9
-(slug `98d44e6a-2cf0-44eb-b07b-46766e66b220`). Jake's picks are in its `picks`
+Progress page, with Jake's choices: https://claude.ai/artifact/84vJYeJ3W6k4KZbUTDSXcw
+(slug `393c0cff-2e07-4f28-9c02-1c2edd800504`). Jake's picks are in its `picks`
 collection: read them before each merge. Update `lanes`, `phases`, `wall`,
 `choices` and `log` there with `db_write`.
 
@@ -15,7 +15,8 @@ collection: read them before each merge. Update `lanes`, `phases`, `wall`,
 | 5 Judge, ship, go again        | not started |
 
 **Ten lanes since the evening of 22 December 2026**: Town, Props, Scenes, Sound
-and Judge joined the five of wave 1 (see `LANES.md`).
+and Judge joined the five of wave 1. Codex Astra runs Motion, Mare, Screens,
+Fixes, Train and the paintings beside them (see `LANES.md`).
 
 **Wave 1**, started 22 December 2026. Worktrees in `tmp/wt/<lane>`, branches
 `v3/<lane>`: Solid, World, People, Beasts, Story. World's three.js upgrade
@@ -83,6 +84,28 @@ merges first, alone.
 - 1,021 tests pass, 2 skipped. `npm test` allows 60 s a test, because ten
   lanes make the machine slow.
 
+**Third merge of 22 December, evening**
+
+- Every blow from every foe gives a full second's warning, with no credit for
+  flight; vultures come down to 3.4 m in a fight; an immune foe cannot be cut
+  and every kill pays once; Dodge never jumps on a moving train; Sato hauls a
+  fallen player back aboard (Beasts).
+- A train, a canyon that answers, ground under the boots and hooves, one wind
+  in the storm (Sound). Measured only, never heard by a person.
+- Boots hold the ground through turns and braking; four street walks (Motion).
+- Crates, a rail, a trough and the open wagon are made models, through a new
+  importer (Props).
+- No sign is wider than its board, and a test checks each one (Town).
+- Laid haze with the mesas' shadow in it, a storm with depth, softer shade on
+  people, wires clear of the roofs (World).
+- A lost graphics device saves, says so, and comes back to the same spot
+  (Solid). The Judge's evidence for its first findings.
+- Main Street on the simulated phone: 664,134 triangles, 282 draws, 187 MB as
+  the renderer counts it.
+- All 1,098 tests: 1,096 pass, 2 skipped, and the build works. Two files, the
+  fair fights and the camera, ran again alone after their time limits were
+  mended; the code was the same. `npm test` allows 300 s a test, 900 s to set up.
+
 ## Open
 
 - `unstuck.world.test.ts`, "every cage, at every stop", failed once in a full
@@ -92,6 +115,11 @@ merges first, alone.
 
 - The Queen may die too fast: a touch bot took 56% of her health in 40 s, and
   the plan asks for 2 to 4 minutes. Beasts is timing every boss.
+- **Foes that die stay in memory**, found by the Judge on 9f7101b. Measured on
+  a simulated phone over two tours of seven camps, letting go at once ends at
+  276.7 MiB with 238 loose objects, a 25 s sweep at 278.0 with 509, both
+  together at 275.7 with 216. Letting go at once stays (branch v3/fixes); the
+  sweep, which is in this merge, becomes a warning in development only.
 
 ## Waiting
 

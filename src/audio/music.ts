@@ -5,7 +5,7 @@ import {
   anvil, bowed, bowedMetal, brass, brushSwish, brushTick, choir, cymbalCrash, cymbalSwell, drone, heart,
   lowString, mtof, musicBox, piano, pluck, snare, strum, timpani, timpRoll, tom, tremolo, tubular, voicing, whistle,
 } from './instruments';
-import type { MusicState } from './types';
+import type { MadeState as MusicState } from './types';
 
 const AHEAD = 0.2;
 

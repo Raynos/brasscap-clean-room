@@ -77,7 +77,7 @@ describe('in the hand', () => {
     a = await arena({ level: 20 });
     a.state.inv.capacity = 60;
     a.state.damage = () => 0;
-  }, 60_000);
+  }, 900_000);
   beforeEach(() => {
     a.clear();
     a.player.teleport(0, 0, 0, 0);

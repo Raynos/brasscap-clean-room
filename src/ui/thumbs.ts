@@ -198,7 +198,8 @@ export class Thumbs {
       fight: (g.mobs?.inCombat ?? 0) > 0,
       prompt: this.prompt.classList.contains('on'),
       gap: this.gap,
-      marked: !!g.mobs?.underBlow,
+      // (nor in any fight on a moving train: a run off a car's end takes the gap by itself, and a jump goes over the side)
+      marked: !!g.mobs?.underBlow || (((g.mobs?.inCombat ?? 0) > 0 || !!g.queen?.mob) && !!g.train?.riding && g.train.speed > 3),
       hurt: st.hp < st.maxHp * 0.75,
       tonics: tonic ? st.inv.count(tonic) : 0,
       hasGun: has('holster'),

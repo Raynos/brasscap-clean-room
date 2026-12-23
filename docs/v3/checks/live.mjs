@@ -56,7 +56,7 @@ try {
       let s = 3; const rand = () => ((s = (s * 16807) % 2147483647) / 2147483647);
       for (const id of ids) {
         const n = g.rpg.npcs.get(id);
-        if (!n || !n.pos) continue;
+        if (!n || !n.pos || n.free === false) continue; // (Wen in her cage is not to be talked to)
         let any = 0;
         for (const d of [1.2, 1.8, 2.4]) for (let q = 0; q < 6; q++) {
           const h = (n.yaw ?? 0) + (q - 2.5) * 0.45;
@@ -102,6 +102,9 @@ try {
         const g = __bc.game, k = __k; k.rows = []; k.hits = []; k.seen.clear(); k.level(8);
         for (let q = 0; q < 40 && (g.state.dead || g.rpg.panels.isOpen); q++) { __bc.input.inject.tap('confirm'); await k.run(0.5); }
         const a = ${(i * 2.1).toFixed(2)}, x = ${k.x} + Math.sin(a) * 7, z = ${k.z} + Math.cos(a) * 7;
+        // (the ground under a cave or the canyon floor is only made solid once he is near it)
+        k.at(x, (${k.y} ?? g.terrain.heightAt(x, z)) + 0.6, z, a + Math.PI);
+        await k.run(0.5);
         const y = k.ground(x, z, ${k.y});
         if (!(y > -49)) return '{"none":"no ground"}';
         k.at(x, y + 0.1, z, a + Math.PI);
@@ -116,7 +119,7 @@ try {
       for (let q = 0; q < 56 && there.n; q++) {
         const o = JSON.parse(await P.eval(`(async () => { const k = __k; await k.run(0.25, k.f); const l = await k.look(9); return JSON.stringify({ l, near: ${q % 2} ? await k.near(1) : null }); })()`));
         if (o.near !== null) r.near.push(o.near);
-        const bad = o.l && !(o.l.he > 0.3 && o.l.it > 0.2);
+        const bad = o.l && !o.l.fresh && !(o.l.he > 0.3 && o.l.it > 0.2);
         if ((bad || o.near > 0.15) && kept < 4) {
           kept++;
           const why = (bad ? `-he${o.l.he}-it${o.l.it}` : '') + (o.near > 0.15 ? `-near${o.near}` : '');
@@ -124,6 +127,7 @@ try {
         }
       }
       Object.assign(r, JSON.parse(await P.eval('JSON.stringify({ rows: __k.rows, hits: __k.hits })')));
+      r.rows = r.rows.filter((q) => !q.fresh);
       if (r.rows.length < 8) { rows.push({ camp: k.camp, looks: r.rows.length, none: there }); console.log(J(rows.at(-1))); continue; }
       const ok = (q) => q.he > 0.3 && q.it > 0.2;
       rows.push({ camp: k.camp, looks: r.rows.length, both: +(r.rows.filter(ok).length / r.rows.length).toFixed(2), noHim: r.rows.filter((q) => q.he <= 0.3).length, noFoe: r.rows.filter((q) => q.it <= 0.2).length, blows: r.hits.length, unwarned: r.hits.filter((h) => h.warned < 0.5).length, near15: r.near.filter((n) => n > 0.15).length, nearLooks: r.near.length, nearWorst: Math.max(...r.near) });

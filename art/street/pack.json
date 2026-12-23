@@ -1,0 +1,121 @@
+{
+  "place": "Main Street: porches, wall feet, the road's edge. Crates, trough and rail also at every camp and yard in the zone.",
+  "licence": "ours: art/street/pieces.py",
+  "pieces": {
+    "crate": {
+      "why": "stacked on the boardwalks and at every camp: replaces crate() in props/town.ts",
+      "size": [
+        1.05,
+        1.01,
+        1.01
+      ],
+      "max": [
+        1400,
+        260,
+        90
+      ],
+      "solids": [
+        [
+          0,
+          0.49,
+          0,
+          0.51,
+          0.5,
+          0.51
+        ]
+      ]
+    },
+    "crate_low": {
+      "why": "under and beside the crate on Quint's porch and at wall feet, so a stack is not one shape three times",
+      "size": [
+        1.05,
+        0.49,
+        0.59
+      ],
+      "max": [
+        1200,
+        220,
+        90
+      ],
+      "solids": [
+        [
+          0,
+          0.24,
+          0,
+          0.51,
+          0.24,
+          0.29
+        ]
+      ]
+    },
+    "crate_open": {
+      "why": "by the mercantile and the depot doors, just prised open",
+      "size": [
+        0.87,
+        0.53,
+        0.65
+      ],
+      "max": [
+        1300,
+        260,
+        90
+      ],
+      "solids": [
+        [
+          0,
+          0.26,
+          0.03,
+          0.42,
+          0.26,
+          0.31
+        ]
+      ]
+    },
+    "hitch": {
+      "why": "the six rails out front on Main Street: replaces hitchingPost()",
+      "size": [
+        3.5,
+        1.23,
+        0.39
+      ],
+      "max": [
+        1500,
+        220,
+        60
+      ],
+      "solids": [
+        [
+          0,
+          0.55,
+          0,
+          1.72,
+          0.55,
+          0.09
+        ]
+      ]
+    },
+    "trough": {
+      "why": "two on Main Street, one at Reed's corral, the ranches: replaces trough()",
+      "size": [
+        2.2,
+        0.59,
+        0.86
+      ],
+      "max": [
+        900,
+        220,
+        90
+      ],
+      "solids": [
+        [
+          0,
+          0.29,
+          0,
+          1.1,
+          0.29,
+          0.38
+        ]
+      ]
+    }
+  }
+}
