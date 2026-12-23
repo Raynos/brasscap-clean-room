@@ -9,7 +9,7 @@
 // metres of a pin (pins.ts: every place something is built or stood on), where
 // the first is kept, and one grades into the other over eight metres.
 
-import { clamp, fbm2, fbm3, hash1, hash2, noise2, smax, smin, smoothstep } from '../core/noise';
+import { clamp, fbm2, fbm3, hash1, hash2, hash3, noise2, smax, smin, smoothstep } from '../core/noise';
 import {
   APRON,
   BASINS,
@@ -26,6 +26,7 @@ import {
   type Op,
 } from './layout';
 import { dip } from './beds';
+import { UNDERHALT_Y } from './mines';
 import { PIN_SIZE, pins } from './pins';
 import { Scarp, blockTone, courseAt, runOf, type Cone, type Field } from './scarp';
 import { sampleSpline } from './spline';
@@ -524,8 +525,52 @@ export function freeAt(x: number, y: number, z: number): number {
   return smoothstep(PIN_NEAR, PIN_FAR, Math.sqrt(q));
 }
 
+/** The size of a block in the railroad's bore and in Underhalt, metres. */
+const HEWN: readonly [number, number, number] = [7.6, 6, 7.6];
+const hewnAt = { back: 0, tone: 0.5 };
+/**
+ * The wall of the bore and of Underhalt is rock broken along its joints. A tube and an egg were one bare sheet, and
+ * cracks drawn on it were wallpaper. Each block has a face of its own, tilted, that stands back from the smooth cut by
+ * up to 3.4 m, and a cleft parts it from the next. Only ever back into the rock: nothing that stands in there is touched.
+ */
+function hewnBlock(x: number, y: number, z: number): typeof hewnAt {
+  const [gx, gy, gz] = [Math.floor(x / HEWN[0]), Math.floor(y / HEWN[1]), Math.floor(z / HEWN[2])];
+  let [d1, d2, bi, bj, bk, bx, by, bz] = [1e9, 1e9, 0, 0, 0, 0, 0, 0];
+  for (let i = gx - 1; i <= gx + 1; i++)
+    for (let j = gy - 1; j <= gy + 1; j++)
+      for (let k = gz - 1; k <= gz + 1; k++) {
+        const dx = x - (i + 0.1 + 0.8 * hash3(i, j, k)) * HEWN[0];
+        const dy = y - (j + 0.1 + 0.8 * hash3(i + 911, j, k)) * HEWN[1];
+        const dz = z - (k + 0.1 + 0.8 * hash3(i, j + 911, k)) * HEWN[2];
+        const d = Math.sqrt(dx * dx + dy * dy * 1.3 + dz * dz);
+        if (d < d1) (d2 = d1), (d1 = d), (bi = i), (bj = j), (bk = k), (bx = dx), (by = dy), (bz = dz);
+        else if (d < d2) d2 = d;
+      }
+  const r = (n: number): number => hash3(bi + n * 131, bj - n * 57, bk + n * 23);
+  const tilt = 1.15 * ((r(1) - 0.5) * bx + (r(2) - 0.5) * by + (r(3) - 0.5) * bz);
+  hewnAt.back = clamp(0.2 + 2.3 * r(4) + tilt + 1.1 * (1 - smoothstep(0, 1.6, d2 - d1)), 0, 3.4);
+  hewnAt.tone = r(5);
+  return hewnAt;
+}
+/** Is this in the wall of the railroad's bore, or of Underhalt? */
+function inHewn(x: number, y: number, z: number): boolean {
+  if (y < UNDERHALT_Y - 2 || y > UNDERHALT_Y + 24) return false;
+  const c = worldOps().find((o) => o.kind === 'cavern' && o.floorY === UNDERHALT_Y) as Extract<Op, { kind: 'cavern' }>;
+  if (Math.hypot((x - c.c[0]) / c.r[0], (y - c.c[1]) / c.r[1], (z - c.c[2]) / c.r[2]) < 1.35) return true;
+  const idx = opIndex();
+  const bin = idx.segBins[clamp(Math.floor((z - BIN0) / BIN), 0, BINS - 1) * BINS + clamp(Math.floor((x - BIN0) / BIN), 0, BINS - 1)]!;
+  for (const s of bin) {
+    if (idx.ops[s.op]!.mat !== MAT.TUNNEL) continue;
+    const [ex, ez] = [s.bx - s.ax, s.bz - s.az];
+    const t = clamp(((x - s.ax) * ex + (z - s.az) * ez) / (ex * ex + ez * ez || 1), 0, 1);
+    if (Math.hypot(x - s.ax - ex * t, z - s.az - ez * t) < 9) return mesaTop(x, z) > y + 20;
+  }
+  return false;
+}
+
 /** The tone of the block of rock at a place, 0 to 1 (the bake lays it on the mesh, base/mat.ts colours by it). */
 export function toneAt(x: number, y: number, z: number): number {
+  if (!asBuilt && inHewn(x, y, z)) return hewnBlock(x, y, z).tone;
   let best = Infinity;
   let f: Field | null = null;
   for (let i = 0; i < canyonFields.length; i++) {
@@ -838,6 +883,8 @@ export function densityColumn(
       d = smin(d, c, 3.2);
     }
 
+    // (how thick the rock is here, before anything is cut into it: near a mouth the bore keeps its arch)
+    const thick = d;
     if (ns > 0 && y > segYMin && y < segYMax) {
       // fills first, then carves
       for (let i = 0; i < ns; i++) {
@@ -858,7 +905,9 @@ export function densityColumn(
         const hh = (op.h + r) / 2;
         const qx = Math.abs(segU[i]!) - (op.w / 2 - r);
         const qy = Math.abs(v - (op.h - r) / 2) - (hh - r);
-        const box = Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
+        let box = Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
+        if (!asBuilt && op.mat === MAT.TUNNEL && y < UNDERHALT_Y + 24 && thick > 5 && box > -1 && box < 5)
+          box -= hewnBlock(x, y, z).back * smoothstep(5, 14, thick) * smoothstep(0.2, 1.8, v) * (1 - 0.6 * smoothstep(op.h - 2, op.h, v));
         const c = Math.max(box, -v);
         if (c < d) {
           // only rock that was well under ground becomes tunnel wall; a grade
@@ -879,6 +928,7 @@ export function densityColumn(
         const k = Math.sqrt(kx * kx + ky * ky + kz * kz);
         if (k > 1.6) continue;
         c = (k - 1) * Math.min(op.r[0], op.r[1], op.r[2]) + op.noise * fbm3(x / 9, y / 9, z / 9, 2);
+        if (!asBuilt && op.floorY === UNDERHALT_Y && c > -1 && c < 5) c -= hewnBlock(x, y, z).back * smoothstep(0.2, 1.8, y - UNDERHALT_Y);
         if (op.floorY !== undefined) c = Math.max(c, op.floorY - y);
       } else if (op.kind === 'shaft') {
         c = Math.max(Math.hypot(x - op.x, z - op.z) - op.r, op.y0 - y, y - op.y1);
