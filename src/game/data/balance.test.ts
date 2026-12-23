@@ -810,21 +810,22 @@ describe('fight balance', () => {
    * How long each lasts by a person's hands, seconds. What was played (tools/bots/fight.js `person`, or its quick
    * hands made up to a person's) over what this table gives for the same fight, `by`; and the time in it when
    * nobody can hurt them, `also`: the way down the well, Crowe behind his plate, the Queen under the ground.
-   * Crowe and the Queen are the middle of two estimates that lie a third apart.
+   * Crowe and the Queen were timed over the last fifth of their health, Ma Hobb by the quick hands only.
    */
   const PLAYED: readonly { id: string; level: number; by: number; also: number; is: readonly [number, number] }[] = [
     { id: 'boss_deacon', level: 7, by: 2.2, also: 16, is: [90, 120] },
     // (205 s as played: left at that)
     { id: 'boss_bess', level: 11, by: 3.15, also: 0, is: [120, 210] },
     { id: 'boss_ma_hobb', level: 12, by: 3.4, also: 0, is: [120, 180] },
-    { id: 'boss_crowe', level: 16, by: 1.55, also: 40, is: [180, 240] },
-    { id: 'boss_silver_queen', level: 18, by: 1.55, also: 42, is: [180, 240] },
+    { id: 'boss_crowe', level: 16, by: 1.6, also: 30, is: [180, 240] },
+    { id: 'boss_silver_queen', level: 18, by: 1.2, also: 42, is: [180, 240] },
     { id: 'boss_old_thunder', level: 20, by: 1.66, also: 0, is: [120, 180] },
   ];
   it.each(PLAYED)('$id lasts as long as was asked, by a person\'s hands', ({ id, level, by, also, is }) => {
     const f = { ...bossFights().find((x) => x.id === id)!, level };
     const away = f.phases.reduce((s, p) => s + (p.away ?? 0), 0);
     const secs = (bossResult(wellGeared(level), f).gun - away) * by + also;
+    if (process.env.LENGTHS) process.stderr.write(`LEN ${id} ${secs.toFixed(0)} (table ${(bossResult(wellGeared(level), f).gun - away).toFixed(1)})\n`);
     expect(secs).toBeGreaterThanOrEqual(is[0]);
     expect(secs).toBeLessThanOrEqual(is[1]);
   });
