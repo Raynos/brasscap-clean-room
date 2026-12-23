@@ -220,6 +220,9 @@ def main(person, sheet, head, out):
     if who.get('painted hair'):  # the sheet's own hair stays: a raised shell of it lies under the locks
         scalp = scalp * (1 - known * step(-112, -92, z) * step(.03, .10, np.abs(colour - run).max(2)))
     colour = colour * (1 - scalp[..., None] * .9) + root * (1 + .5 * (streak / streak.std()).clip(-1.5, 2))[..., None] * scalp[..., None] * .9
+    if who.get('grin'):
+        import lips
+        colour = lips.shut(colour.astype(np.float32), who['grin'], noise)
     if who.get('freckles'):  # thickest over the nose and cheeks, fewer on the brow and neck; none on hair, lids and lips
         spots = np.zeros((S, S), np.float32)
         for many, wide in ((5200, 1.1), (2600, 1.9)):
@@ -249,6 +252,9 @@ def main(person, sheet, head, out):
     if who.get('straight brows'):
         from brows import straight
         straight(colour, run, y, mottle, noise, root)
+    if who.get('thin brows'):
+        from brows import thin
+        thin(colour, run, y, mottle, noise, np.array(who['thin brows'], np.float32))
     # ---- the lines of the face, read off the paint as height
     light = np.log(np.maximum(colour @ lum, .004))
     band = gaussian_filter(light, 1.6) - gaussian_filter(light, 11)
@@ -270,7 +276,7 @@ def main(person, sheet, head, out):
         h_ = int(who['gloves'], 16)
         hide = linear(np.array([h_ >> 16 & 255, h_ >> 8 & 255, h_ & 255], np.float32) / 255).astype(np.float32)
         v_, u_ = np.mgrid[0:S, 0:S] / S
-        corner = gaussian_filter(((u_ < .115) & (v_ > .885)).astype(np.float32), 6)[..., None]
+        corner = gaussian_filter(((u_ < .071) & (v_ > .929)).astype(np.float32), 5)[..., None]
         colour = colour * (1 - corner) + hide * (1 + 2.6 * mottle).clip(.45, 1.7)[..., None] * corner
         rough = rough * (1 - corner[..., 0]) + .72 * corner[..., 0]
     save(out + '-color.png', down(np.clip(colour, 0, 1)))

@@ -40,3 +40,24 @@ def straight(colour, skin, y, mottle, noise, root):
     edge = abs(y-ridge-.42*noise) - half
     ink = fade(.017, .040, u) * fade(.158, .140, u) * fade(1.7, -1.5, edge)
     colour += (root-colour)*(ink*np.clip(.86 + .10*noise, .55, .97))[..., None]
+
+
+def thin(colour, skin, y, mottle, noise, tone):
+    """thin old brows, short and nearly straight, the skin showing between the hairs, in place of whatever was painted there"""
+    from scipy.ndimage import gaussian_filter
+
+    def fade(a, b, v):
+        t = np.clip((v-a)/(b-a), 0, 1)
+        return t*t*(3-2*t)
+
+    u = abs((np.arange(y.shape[1])+.5)/y.shape[1] - .5).astype(np.float32)
+    clear = fade(.010, .026, u) * fade(.190, .165, u) * fade(44, 34, y) * fade(6, 11, y)
+    base = skin * (1 + mottle - .16*fade(24, 10, y))[..., None]
+    colour += (base-colour)*clear[..., None]*.94
+    t = np.clip((u-.034)/.108, 0, 1)
+    ridge = 13.4 + 2.6*np.sin(t*2.5) - 2.4*t**3
+    half = 2.7 - .6*t - 1.1*t**4
+    hairs = gaussian_filter(noise, (4, 1.1))
+    hairs = hairs/hairs.std()
+    ink = fade(.026, .046, u) * fade(.150, .126, u) * fade(1.5, -1.2, abs(y-ridge) - half)
+    colour += (tone-colour)*(ink*np.clip(.52 + .24*hairs, .08, .9))[..., None]

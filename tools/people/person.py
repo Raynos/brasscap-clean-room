@@ -24,6 +24,9 @@ import heroes
 import jim
 import beards
 import mags
+import hester
+import walt
+import june
 import town
 import wear
 import wicks
@@ -220,6 +223,11 @@ AFAR = ('blinkL', 'blinkR', 'jaw', 'close', 'smileL', 'smileR', 'browUp', 'browD
 def write(f, p, kind, moves=True, small=5e-5):
     p = real(p)
     n = p.N / (np.linalg.norm(p.N, axis=1, keepdims=True) + 1e-9)
+    for i in np.nonzero(np.linalg.norm(n, axis=1) < .5)[0]:   # (in a fold shut on itself the faces cancel out: take the largest one's)
+        c = p.P[p.T[(p.T == i).any(1)]]
+        face = np.cross(c[:, 1] - c[:, 0], c[:, 2] - c[:, 0]) if len(c) else np.array([[0, 1., 0]])
+        size = np.linalg.norm(face, axis=1)
+        n[i] = face[size.argmax()] / size.max() if size.max() > 0 else [0, 1, 0]
     at = dict(position=f.scaled(p.P), normal=f.put(np.round(np.c_[n, 0 * n[:, 0]] * 127), 'i8', norm=True), uv=f.put(np.round(np.clip(p.U / SPAN[kind], -1, 1) * 32767), 'i16', norm=True))
     if kind == 'flesh':
         at['part'] = f.unit(p.more['part'])
@@ -291,7 +299,7 @@ def drifter(t, c, level):
 
 OUTFITS = dict(sheriff=sheriff, drifter=drifter, amos=town.amos, sam=town.sam, wen=town.wen, bess=town.bess, sato=town.sato, jim=jim.jim)
 OUTFITS.update(heroes.OUTFITS)
-OUTFITS.update(wicks=wicks.wicks, stranger=wicks.stranger, mags=mags.mags)
+OUTFITS.update(wicks=wicks.wicks, stranger=wicks.stranger, mags=mags.mags, hester=hester.hester, walt=walt.walt, june=june.june)
 
 
 def parted(pieces):
@@ -448,6 +456,9 @@ def main(person, kind, work, out):
     f.more['part'][:, 2] = np.maximum(f.more['part'][:, 2] * .3, .9 * step(66, 72, np.abs(f.P[:, 0])) * (np.abs(f.P[:, 1] + 20) < 45) * (np.abs(f.P[:, 2] + 76) < 40) + .5 * np.exp(-((np.linalg.norm(f.P - [0, -36, 38], axis=1)) / 14) ** 2)) * (f.more['part'][:, 0] < .5 / 255)
     hn = locks.N / np.linalg.norm(locks.N, axis=1, keepdims=True)
     locks.more['lock'][:, 2] = open_(locks.P, hn, off=2.6) ** .7 * step(-1, 9, skull_height(skull, locks.P)) ** .35
+    if who.get('full beard'):  # (the smooth skull that light is measured from stands out over a jaw: before the ear a beard came out black)
+        low = step(8, -8, locks.P[:, 1]) * step(-80, -72, locks.P[:, 2])
+        locks.more['lock'][:, 2] = np.maximum(locks.more['lock'][:, 2], .62 * low)
     if bares:
         hat_ = joined([Piece(q.P, q.T) for q in (felt[0][2:5] if hatted else felt[0])])
         locks = hair.inside(joined([locks, hair.crown(skull, edge, style.get('seed', 5), style.get('grey', 1.), who.get('white', 0.))]), skull, hat_.P, hat_.T)
@@ -610,7 +621,7 @@ def arm_uv(P, gloves=None, hands='LR'):
     U = np.stack([.5 + .16 * np.sin(a), .955 + .020 * np.sin((P[:, 1] - .8) * 45)], 1)
     if gloves:
         on = (P[:, 1] < GLOVE) & np.where(P[:, 0] > 0, 'L' in hands, 'R' in hands)
-        U = np.where(on[:, None], np.stack([.055 + .036 * np.sin(a), .945 + .036 * np.sin((P[:, 1] - .8) * 45)], 1), U)
+        U = np.where(on[:, None], np.stack([.036 + .027 * np.sin(a), .964 + .027 * np.sin((P[:, 1] - .8) * 45)], 1), U)   # (all of it lies in the older, larger corner too)
     return U
 
 

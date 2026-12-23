@@ -1,0 +1,44 @@
+{
+ "name": "kessler",
+ "views": { "quarter": [1080, 10, 1640, 510] },
+ "mirror": true,
+ "root": [0.26, 0.235, 0.205],
+ "hairline": 46,
+ "white": 0.8,
+ "flatten": 0.65,
+ "lines": 0.55,
+ "tint": [1, 1, 1],
+ "skin": [0.42, 0.185, 0.115],
+ "shut": true,
+ "thin brows": [0.40, 0.36, 0.31],
+ "brow": 30,
+ "beard": -84,
+ "full beard": { "much": 0.62, "grey": 1, "many": 760, "long": [10, 20], "up": 6, "back": 70 },
+ "moustache": { "many": 110, "wide": 34, "drop": 13, "grey": 0.95, "thick": 8, "full": 5.5 },
+ "lashes": { "upper": 14, "lower": 4, "length": 3.8 },
+ "hat": "rancher",
+ "outfit": "walt",
+ "hair": { "cut": "curling", "many": 170, "grey": 1.0, "curl": 1.2, "low": [-14, -48], "start": 66, "seed": 19, "full": 0.8 },
+ "bare": 1.24,
+ "shape": { "0": 0.95, "1": -0.2, "2": 1.6 },
+ "colours": {
+  "hat": "b7a488", "band": "5a4230", "shirt": "5f6650", "cream": "b8a686", "hide": "4e2a1b", "chaps": "6b3a26", "trousers": "3b322b",
+  "belt": "4a2c1e", "boots": "3f2c20", "silver": "b0b0ac", "brass": "a8874a", "horn": "7a6248"
+ },
+ "look": {
+  "iris": [0.15, 0.22, 0.28],
+  "ring": [0.03, 0.045, 0.06],
+  "hairRoot": [0.24, 0.215, 0.185],
+  "hairTip": [0.44, 0.41, 0.36],
+  "grey": [0.56, 0.53, 0.48],
+  "gloss": 0.3
+ },
+ "rest": { "smileL": 0.16, "smileR": 0.10, "squint": 0.14, "browUp": 0.2 },
+ "parts": { "tails": false, "skirt": false, "guns": 0 },
+ "tidy": true,
+ "levels": [
+  { "hands": 2500, "wear": 9800 },
+  { "flesh": 3600, "hands": 700, "hair": 1900, "wear": 6200 },
+  { "flesh": 560, "hands": 110, "hair": 280, "wear": 900 }
+ ]
+}
