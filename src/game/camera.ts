@@ -321,7 +321,7 @@ export class CameraRig {
         if (!fighting && !this.sees(foe, off, this.swingSide) && this.sees(foe, off, -this.swingSide as -1 | 1)) this.swingSide = -this.swingSide as -1 | 1;
       }
       if (dir.round) this.swingSide = dir.round < 0 ? -1 : 1;
-      const sw = partSwing(off, Math.hypot(foe.x - player.pos.x, foe.z - player.pos.z), Math.max(2.5, this.curBoom), this.swingSide, Math.abs(dir.round));
+      const sw = partSwing(off, Math.hypot(foe.x - player.pos.x, foe.z - player.pos.z), Math.max(2.5, this.curBoom), this.swingSide, Math.abs(dir.round), dir.wide);
       swingWant = this.ownSwing = sw.swing;
       this.swingSide = sw.side;
       // (he stands between the lens and the drifter, who cannot be seen until the arm is past him)
