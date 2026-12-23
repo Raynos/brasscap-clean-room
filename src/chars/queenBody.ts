@@ -52,7 +52,7 @@ function queenMaterial(wet = uniform(0), flow = uniform(0), height = uniform(0),
   const band = pow(nmax(float(1).sub(r.y.abs()), 0), 12);
   const fresnel = pow(float(1).sub(nmax(dot(dir.negate(), normalWorld), 0)), 3);
   const sheen = sky
-    .add(vec3(1, 0.81, 0.67).mul(band))
+    .add(vec3(0.92, 1.04, 1.27).mul(band))
     .mul(metal.mul(metal).mul(metal))
     .mul(fresnel.add(0.14));
   // Water fills the pits in the ore and leaves a tighter reflection.
@@ -65,6 +65,10 @@ function queenMaterial(wet = uniform(0), flow = uniform(0), height = uniform(0),
   const flesh = smoothstep(0.17, 0.22, gloss).mul(float(1).sub(smoothstep(0.33, 0.37, gloss)));
   const film = depth.mul(nmax(rock, flesh)).mul(float(1).sub(eye));
   const damp = mix(vec3(1), mix(vec3(0.29, 0.19, 0.24), vec3(0.17, 0.27, 0.47), rock), film);
+  // Each ledge has a single high point in the packed gloss channel.
+  // Keep the hard reflection narrow as the plate turns toward the sky.
+  const spark = smoothstep(0.893, 0.955, gloss).mul(float(1).sub(eye)).mul(band.mul(1.8).add(fresnel).add(0.78));
+  const silver = mix(vec3(1), vec3(0.56, 0.82, 1.08), rock);
   m.metalnessNode = metal.mul(0.52);
   m.roughnessNode = mix(float(0.78).sub(metal.mul(0.27)), float(0.19), film);
   // A close frequency of flaking metal. Both samples stay in rest space.
@@ -83,12 +87,13 @@ function queenMaterial(wet = uniform(0), flow = uniform(0), height = uniform(0),
   const shine = lip.mul(smoothstep(0.1, 0.82, band.add(fresnel))).mul(cloud.g.add(0.08));
   // The hollow of her mouth takes an eighth of the light and none of a blow's flash: a dark throat, and her teeth against it.
   const hollow = float(1).sub(smoothstep(0.006, 0.009, gloss.sub(inside).abs()));
-  m.colorNode = m.colorNode!.mul(grain).mul(fleck.b.mul(0.42).add(0.77)).add(worn.mul(0.12)).mul(float(1).sub(hollow.mul(0.88))).mul(vec4(damp, 1));
+  m.colorNode = m.colorNode!.mul(grain).mul(fleck.b.mul(0.42).add(0.77)).add(worn.mul(0.12)).mul(float(1).sub(hollow.mul(0.88))).mul(vec4(damp.mul(silver), 1));
   m.emissiveNode = vec3(m.emissiveNode as T.Node<'vec3'>)
     .mul(float(1).sub(hollow.mul(0.94)))
     .add(sheen.mul(worn.mul(1.2).add(0.74)).mul(float(1).sub(eye)))
     .mul(damp)
     .add(vec3(0.69, 0.91, 1.17).mul(film).mul(runs.mul(0.87).add(glint.mul(1.6)).add(shine)))
+    .add(vec3(1.53, 1.81, 2.23).mul(spark))
     .add(vec3(4.8, 1.02, 0.012).mul(eye).mul(light));
   return m as unknown as ShaderMaterial;
 }

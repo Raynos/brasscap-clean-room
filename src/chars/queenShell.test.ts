@@ -38,6 +38,16 @@ describe('the silver skin', () => {
     expect(mesh.geometry).toBe(near);
     q.dispose();
   });
+  it('places one hard silver highlight on each of the seven plates per station at both distances', () => {
+    const q = new QueenBody();
+    for (const geo of [q.near, q.far]) {
+      const c = geo.attributes.color!;
+      let highlights = 0;
+      for (let i = 0; i < c.count; i++) if (Math.round(c.getW(i) * 255) === 245) highlights++;
+      expect(highlights).toBe(27 * 7);
+    }
+    q.dispose();
+  });
   it('hinges the loose ledges without pulling their roots away and dries the wet film', () => {
     const q = new QueenBody(),
       p = restingPose();
