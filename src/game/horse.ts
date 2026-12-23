@@ -132,9 +132,7 @@ export class Horse implements System {
   private lastWant = 0;
   private twist = 0;
   private riderYaw = 0;
-  private boomWas = 4.3;
   private wide = 0;
-  private lookIdle = 0;
   private readonly carried = new THREE.Vector3();
   private coveredHere = false;
   private depth = 0;
@@ -475,12 +473,7 @@ export class Horse implements System {
   /** The camera drifts in behind her when the look stick is left alone; the lens opens at a gallop. */
   private follow(dt: number, aiming: boolean): void {
     const cam = this.g.cam;
-    if (Math.abs(input.lookX) + Math.abs(input.lookY) > 1e-5) this.lookIdle = 0;
-    else this.lookIdle += dt;
-    if (!aiming && this.lookIdle > 1.1 && this.speed > 3 && this.grounded) {
-      const k = 1 - Math.exp(-dt * 1.3 * smooth(3, HORSE.gallop, this.speed));
-      cam.yaw = wrap(cam.yaw + wrap(this.yaw - cam.yaw) * k);
-    }
+    if (!aiming && this.speed > 3 && this.grounded) cam.director.follow('ride', this.yaw, 1.3 * smooth(3, HORSE.gallop, this.speed), dt, { after: 1.1 });
     const wide = (aiming ? 0 : 4.5) * smooth(8, HORSE.gallop + 1, this.speed) + (this.chargeT > 0 ? 3 : 0);
     this.wide += (wide - this.wide) * (1 - Math.exp(-dt * 3));
     cam.fovPunch = Math.max(cam.fovPunch, this.wide);
@@ -494,13 +487,11 @@ export class Horse implements System {
     pl.mode = 'ride';
     pl.vel.set(0, 0, 0);
     this.floor.setEnabled(true);
-    if (g.cam.boom !== BOOM) this.boomWas = g.cam.boom;
-    g.cam.boom = BOOM;
+    g.cam.director.ask('horse', { rank: 'ride', arm: BOOM });
     a.play('ride', { exclusive: false });
     this.twist = 0;
     this.riderYaw = pl.yaw;
     this.lastWant = 0;
-    this.lookIdle = 0;
     this.hudUsed = -1;
     this.body.root.updateMatrixWorld(true);
     this.seatRider(0);
@@ -525,7 +516,7 @@ export class Horse implements System {
     a.stop('ride');
     this.body.load(-0.7);
     if (pl.mode === 'ride') pl.mode = 'move';
-    g.cam.boom = this.boomWas;
+    g.cam.director.drop('horse');
     this.twist = 0;
     this.chargeT = 0;
     this.lastWant = 0;
