@@ -18,7 +18,7 @@ import { hintDevice } from '../ui/hint-device';
 import { poi } from '../world/pois';
 import { lookFor } from '../chars/looks';
 import { Cast } from './actors';
-import { AT_YOUR_BACK, pressed } from './calm';
+import { AT_YOUR_BACK, IN_THE_SADDLE, pressed } from './calm';
 import { Chase } from './chase';
 import { type Lens, type Look, SceneDirector, type Stage } from './director';
 import type { Pose } from './frame';
@@ -883,20 +883,24 @@ export class Story implements System, Stage {
     return null;
   }
 
-  /** A scene that waits for a fight to be over says so on the card, under what you came to do. */
+  /** A scene that waits for a fight to be over, or for you to get off your horse, says so on the card. */
   private heldUp(dt: number): void {
     const g = this.g;
-    const by = !this.director.scene && !this.dead() && pressed(g.mobs.list, g.player.pos) ? this.awaited() : null;
+    const free = !this.director.scene && !this.dead();
+    const why = !free ? null : pressed(g.mobs.list, g.player.pos) ? AT_YOUR_BACK : g.horse?.mounted ? IN_THE_SADDLE : null;
+    const by = why ? this.awaited() : null;
     this.heldFor = by ? this.heldFor + dt : 0;
-    const on = this.heldFor > 0.5;
+    const text = this.heldFor > 0.5 ? why : null;
     // (the card drops a line it has not heard again in ninety seconds)
-    if (on === this.toldAt >= 0 && !(on && this.heldFor - this.toldAt > 60)) return;
-    this.toldAt = on ? this.heldFor : -1;
+    if (text === this.told && !(text && this.heldFor - this.toldAt > 60)) return;
+    this.told = text;
+    this.toldAt = this.heldFor;
     const title = by ? g.rpg.quests.def(by.quest)?.objectives[this.step(by.quest)]?.text : undefined;
-    bus.emit('task', { by: 'story', title, text: on ? AT_YOUR_BACK : null });
+    bus.emit('task', { by: 'story', title, text });
   }
   private heldFor = 0;
-  private toldAt = -1;
+  private told: string | null = null;
+  private toldAt = 0;
 
   /** Amos walks home by the rim with you, and has a word to say on the way. */
   private walkHome(): void {

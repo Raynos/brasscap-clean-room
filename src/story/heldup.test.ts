@@ -6,7 +6,7 @@ import { MISSION_SPAWNS } from '../game/data/dungeon-spawns';
 import { QUESTS } from '../game/data/quests';
 import { Mission } from '../game/mission';
 import { QuestLog } from '../game/quests/questlog';
-import { AT_YOUR_BACK, pressed } from './calm';
+import { AT_YOUR_BACK, IN_THE_SADDLE, pressed } from './calm';
 import { Story } from './story';
 
 afterEach(() => bus.clear());
@@ -20,14 +20,14 @@ describe('a scene that waits for a fight', () => {
     const [quest, objective] = step.split('.') as [string, string];
     const g = {
       state: { dead: false, save: { quests: { [quest]: { state: 'active', objective: +objective, count: 0 } } } },
-      player: { pos: new Vector3() }, mobs: { list: foes },
+      player: { pos: new Vector3() }, mobs: { list: foes }, horse: { mounted: false },
       rpg: { quests: { def: (id: string) => QUESTS.find((q) => q.id === id) } },
     };
-    const st = Object.assign(Object.create(Story.prototype), { g, director: { scene: null }, heldFor: 0, toldAt: -1 });
+    const st = Object.assign(Object.create(Story.prototype), { g, director: { scene: null }, heldFor: 0, told: null, toldAt: 0 });
     st.step = (q: string) => (q === quest ? +objective : -1);
     const said: { title?: string; text: string | null }[] = [];
     const off = bus.on('task', (t) => void said.push({ title: t.title, text: t.text }));
-    return { st, said, off, run: (secs: number) => { for (let t = 0; t < secs; t += 1 / 30) st.heldUp(1 / 30); } };
+    return { g, st, said, off, run: (secs: number) => { for (let t = 0; t < secs; t += 1 / 30) st.heldUp(1 / 30); } };
   };
   const foe = (x = 5) => ({ dead: false, aggro: true, wpos: { x, y: 0, z: 0 } });
 
@@ -44,6 +44,19 @@ describe('a scene that waits for a fight', () => {
     s.run(1);
     expect(s.said.at(-1)!.text).toBeNull();
     expect(s.said).toHaveLength(3);
+    s.off();
+  });
+
+  it('tells you to get down, once the fight is over, if you are still in the saddle', () => {
+    const f = foe();
+    const s = setup('mq05.7', [f]);
+    s.g.horse.mounted = true;
+    s.run(3);
+    f.dead = true;
+    s.run(3);
+    s.g.horse.mounted = false;
+    s.run(1);
+    expect(s.said.map((x) => x.text)).toEqual([AT_YOUR_BACK, IN_THE_SADDLE, null]);
     s.off();
   });
 
