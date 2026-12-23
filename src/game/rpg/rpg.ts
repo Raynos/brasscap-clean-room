@@ -124,7 +124,7 @@ export class Rpg implements System {
   private readonly poiY = new Map<string, number>();
   private travelling = false;
 
-  constructor(private readonly game: Game) {
+  constructor(private readonly game: Game, private readonly storage = defaultStorage()) {
     const g = game;
     const st = g.state;
 
@@ -268,7 +268,7 @@ export class Rpg implements System {
     this.autosave = cheats
       ? null
       : new Autosave({
-          storage: defaultStorage(),
+          storage,
           world: g.worldStamp,
           mark: g.loaded.mark,
           may: inPlay,
@@ -333,7 +333,7 @@ export class Rpg implements System {
   forgetSave(): void {
     this.autosave?.dispose();
     this.forgotten = true;
-    deleteSave(defaultStorage());
+    deleteSave(this.storage);
   }
   private forgotten = false;
 

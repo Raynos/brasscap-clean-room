@@ -82,9 +82,20 @@ export function defaultStorage(): StorageLike {
     const ls = (globalThis as { localStorage?: StorageLike }).localStorage;
     if (ls) {
       const probe = '__brasscap_probe__';
-      ls.setItem(probe, '1');
-      ls.removeItem(probe);
-      return ls;
+      try {
+        ls.setItem(probe, '1');
+        ls.removeItem(probe);
+        return ls;
+      } catch {
+        // A full store can still be read. Continue from the same slots the
+        // title saw. Cleanup and autosaves must only change the tab's copy.
+        const copy = new MemoryStorage();
+        for (const key of [SAVE_KEY, backupKey(SAVE_KEY), runKey(SAVE_KEY)]) {
+          const value = ls.getItem(key);
+          if (value !== null) copy.setItem(key, value);
+        }
+        return copy;
+      }
     }
   } catch {
     // Blocked storage (Safari private mode etc).
