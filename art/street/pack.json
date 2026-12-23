@@ -271,19 +271,6 @@
         220
       ]
     },
-    "lamp_post": {
-      "why": "the ten lamps down Main Street: replaces lampPost()",
-      "size": [
-        0.96,
-        3.25,
-        0.5
-      ],
-      "max": [
-        1200,
-        220,
-        80
-      ]
-    },
     "notice_board": {
       "why": "the bounty board outside the sheriff's",
       "size": [
@@ -296,20 +283,6 @@
         180,
         140
       ]
-    },
-    "blade_sign": {
-      "why": "hung over the walk at eight fronts so a shop is read from up and down the street",
-      "size": [
-        1.13,
-        0.88,
-        0.06
-      ],
-      "max": [
-        500,
-        120,
-        50
-      ],
-      "hangs": true
     },
     "shovel": {
       "why": "by the depot door, the assay office and the livery",

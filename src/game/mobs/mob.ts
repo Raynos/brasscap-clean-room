@@ -8,6 +8,7 @@ import type { EnemyDef } from '../defs';
 import { enemyBaseHp } from '../rules';
 import { ruledFoe } from '../rpg/daily-logic';
 import type { Vfx } from '../vfx';
+import { strikeSurface } from '../vfx-surface';
 import { buildBody, type Body } from './body';
 import { blindToTrain, landsIn } from './slots-logic';
 import { clearGround } from './clear-ground';
@@ -425,6 +426,7 @@ export class Mob implements MobView {
       this.body.attack(a);
     } else if (a.kind === 'erupt') {
       this.toWorld(_a.copy(this.to));
+      this.body.warnEruption?.(_a, a.windup);
       this.host.warn(_a.x, _a.y, _a.z, a.radius, a.windup, this.frame?.node ?? null, this.frame?.deck);
     } else this.body.attack(a);
     return true;
@@ -1383,7 +1385,7 @@ export class Mob implements MobView {
       const hit = miss < 0.42 && wallDist > along - 0.2 && !s.dead;
       const end = new THREE.Vector3().copy(muzzle).addScaledVector(dir, hit ? along : wallDist);
       host.vfx.tracer(muzzle, end, 0.025, [6, 3.6, 1.6]);
-      if (!hit && wall) host.vfx.impact(end, wall.normal, 'rock');
+      if (!hit && wall) host.vfx.impact(end, wall.normal, strikeSurface(host.physics, wall), dir);
       if (hit && !anyHit) {
         anyHit = true;
         const fall = range > 40 ? 0.6 : 1;

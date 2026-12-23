@@ -393,6 +393,9 @@ export class Carts implements System {
       // rail joints
       if (this.s - this.joint > 5.6) {
         this.joint = this.s;
+        _d.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+        _v.set(0.305, 0.02, -0.48).applyMatrix4(n.matrixWorld);
+        g.vfx.dust(_v, 1.4, undefined, _d, 'wheel');
         if (sp > 7) g.cam.shake(0.035 + sp * 0.002);
       }
       // ---- the camera rides behind and looks down the grade

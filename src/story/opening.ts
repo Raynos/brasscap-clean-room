@@ -1,4 +1,4 @@
-// 1. End of the Line, in grey: the train's own roofs, at night, in a storm.
+// 1. End of the Line: the train's own roofs, in a dust storm.
 //
 // It is the real train on the real loop, held at one speed with its own crew
 // kept off. Until the hand on the cord has been seen nobody dies and nobody
@@ -13,7 +13,6 @@ import { input } from '../input';
 import { lookFor } from '../chars/looks';
 import { atmo } from '../render/atmosphere';
 import { lights, type PointLight } from '../render/lit';
-import { SAM_ABOARD } from './drifters';
 import { ahead, ducked, FLOOR, lost, type OpeningMode, RUN, startS, WARN } from './opening-logic';
 import type { Story } from './story';
 
@@ -25,11 +24,11 @@ const _w = new THREE.Vector3();
  */
 const OPEN = 0.86;
 const BANK = 1.0;
-const BORE = 0.6;
+const BORE = 0.78;
 const DUST = 0.5;
 const HAZE = 0.0016;
 /** Which cars the lookouts stand on (from the engine: 0), and how far along. */
-const LOOKOUTS: readonly [car: number, z: number][] = [[5, 1.5], [3, 0], [2, 1]];
+const LOOKOUTS: readonly [car: number, z: number][] = [[5, 0.5], [3, 0], [2, 1]];
 
 export class Opening {
   on = false;
@@ -57,6 +56,9 @@ export class Opening {
   /** A lantern on the near end of every car: the next roof, and the gap before it. */
   private lanterns: { car: number; post: THREE.Group; light: PointLight }[] = [];
   private clear = atmo.uFogDensity.value;
+  /** The tunnel's two lights (the cab's glow ahead, its bounce behind the lens), and how far they are up. */
+  private bore: PointLight[] = [];
+  private boring = 0;
 
   constructor(
     private readonly g: Game,
@@ -123,6 +125,7 @@ export class Opening {
     const pole = new THREE.CylinderGeometry(0.025, 0.035, 0.8, 5).translate(0, 0.4, 0);
     const cap = new THREE.ConeGeometry(0.13, 0.12, 6).translate(0, 1.06, 0);
     const pane = new THREE.CylinderGeometry(0.075, 0.09, 0.2, 6).translate(0, 0.9, 0);
+    this.bore = [0xffa04c, 0xff9a62].map((c, i) => lights.add(new THREE.Vector3(0, -9999, 0), c, i ? 5 : 7, { priority: 7, flicker: i ? 0 : 0.12, intensity: 0 }));
     this.g.train.vehicles.forEach((v, car) => {
       const top = v.model.decks[0];
       if (!top || car === 0) return;
@@ -145,6 +148,28 @@ export class Opening {
       if (near) this.g.train.toWorld(tr.vehicles[l.car]!, _w.copy(l.post.position).setY(l.post.position.y + 0.95), l.light.pos);
       else l.light.pos.set(0, -9999, 0);
     }
+    this.borelight();
+  }
+
+  /**
+   * In the bore everybody is dark on dark. The glow of the cab comes down the roofs from the front and
+   * edges whoever is up there; what comes back off the rock behind the lens is enough to read a face by.
+   */
+  private borelight(): void {
+    if (!this.bore.length) return;
+    const g = this.g;
+    const pl = g.player;
+    const dark =g.world.rail.kindAt(g.train.s - 30) === 'tunnel' && !this.wet;
+    const want = dark ? 1 : 0;
+    this.boring += (want - this.boring) * 0.06;
+    const yaw = (g.train.riding ?? g.train.loco).yaw;
+    const cam = g.gfx.camera.position;
+    const [rim, fill] = this.bore as [PointLight, PointLight];
+    rim.pos.set(pl.pos.x + Math.sin(yaw) * 2.6 + Math.cos(yaw) * 0.9, pl.pos.y + 2.2, pl.pos.z + Math.cos(yaw) * 2.6 - Math.sin(yaw) * 0.9);
+    _w.set(cam.x - pl.pos.x, 0, cam.z - pl.pos.z).setLength(1.9);
+    fill.pos.set(pl.pos.x + _w.x + _w.z * 0.5, pl.pos.y + 1.9, pl.pos.z + _w.z - _w.x * 0.5);
+    rim.intensity = 1.7 * this.boring;
+    fill.intensity = 0.6 * this.boring;
   }
 
   private douse(): void {
@@ -155,6 +180,8 @@ export class Opening {
       lights.remove(l.light);
     }
     this.lanterns.length = 0;
+    for (const l of this.bore) lights.remove(l);
+    this.bore.length = 0;
   }
 
   private put(v: Vehicle, local: THREE.Vector3): void {
@@ -266,36 +293,10 @@ export class Opening {
 
   /** The hand on the whistle cord. The train is over the river when Bess swings. */
   private hand(): void {
-    const g = this.g;
-    const tr = g.train;
     for (const m of this.fighters) m.gone = true;
     this.fighters.length = 0;
     this.wet = true;
     if (!this.st.play('hand')) this.st.commit('hand');
-  }
-
-  /** What the hand scene does (story.ts passes its events on). */
-  act(event: string): void {
-    const g = this.g;
-    const pl = g.player;
-    const tender = g.train.vehicles[1]!;
-    if (event === 'bess') {
-      const deck = tender.model.decks[0]!;
-      this.st.cast.bring('bess', lookFor('boss_bess'), 9, tender.node).at(0, deck.y, deck.minZ + 2.5, Math.PI).anim.play('heavy_1');
-    } else if (event === 'hit') {
-      g.sound.cue('hit_heavy', pl.pos);
-      g.cam.shake(1);
-      g.hitstop(0.12);
-    } else if (event === 'thrown') {
-      this.wet = true;
-      const side = tender.yaw + Math.PI / 2;
-      pl.launch(Math.sin(side) * 9, 6, Math.cos(side) * 9, 3);
-      pl.anim.play('stagger');
-      this.st.later(1.7, () => {
-        g.sound.cue('splash', pl.pos);
-        this.st.page.black(1, 0.15);
-      });
-    }
   }
 
   /** The bank, by Sato: out of the river, and the quest goes on from there. */

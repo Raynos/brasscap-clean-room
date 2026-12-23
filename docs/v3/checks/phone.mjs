@@ -34,16 +34,13 @@ try {
       if (net) await P.send('Network.emulateNetworkConditions', { offline: false, latency: 40, downloadThroughput: (net * 1e6) / 8, uploadThroughput: 1e6 });
       await fetch(BASE + '__count', { method: 'POST' });
       const t0 = Date.now();
-      await P.nav('');
-      let first = 0;
-      for (;;) {
-        await sleep(100);
-        try { if (!first && (await P.eval(`(document.getElementById('ui')?.innerText ?? '').trim().length > 0 || !!document.querySelector('.boot')`, 20000))) first = Date.now() - t0; if (await P.eval('!!(window.__bc && __bc.game.frames > 2)', 60000)) break; } catch { /* navigating */ }
-        if (Date.now() - t0 > 300000) throw new Error('never loaded');
-      }
-      const ms = Date.now() - t0;
+      // the way a player comes in: the title, New game, a drifter, the train
+      const when = {};
+      let titleFiles = [];
+      await P.front({ hold: false, at: async (n) => { when[n] = Date.now() - t0; if (n === 'title') titleFiles = await (await fetch(BASE + '__count')).json(); } });
       const files = await (await fetch(BASE + '__count')).json();
-      out.push({ name, firstWordsMs: first, playableMs: ms, load: load(), files: files.length, mb: +(files.reduce((a, f) => a + (f[1] > 404 ? f[1] : 0), 0) / 1e6).toFixed(1) });
+      const mb = (fs) => +(fs.reduce((a, f) => a + (f[1] > 404 ? f[1] : 0), 0) / 1e6).toFixed(2);
+      out.push({ name, titleMs: when.title, titleMb: mb(titleFiles), chosenMs: when.who, playableMs: when.game, waitMs: when.game - when.who, load: load(), files: files.length, mb: mb(files) });
       if (name === 'this Mac') {
         // as a host would send it: each file squeezed as Cloudflare or GitHub Pages do
         let gz = 0, br = 0;

@@ -6,6 +6,7 @@ import { LAYER_SHADOW_MOVE } from '../../render/shadows';
 import { lights } from '../../render/lit';
 import { rollingMaterial, type VehicleKind } from './rolling';
 import { movingParts } from './rolling-batch';
+import { Suspension } from './rolling-motion';
 
 const paint = { loco: 0x1b322b, tender: 0x253830, boxcar: 0x883726, coach: 0x28493b, caboose: 0x962c22, flatcar: 0x795336 };
 const iron = 0x27252a;
@@ -55,12 +56,14 @@ export function silhouette(kind: VehicleKind, length: number, index: number) {
 }
 
 export class RollingView {
+  private readonly suspension: Suspension;
   private readonly distant;
   private readonly coach;
   private readonly lamps;
   private lastState = '';
   private far = false;
   constructor(private readonly g: Game, private readonly cars: Vehicle[]) {
+    this.suspension = new Suspension(cars);
     this.coach = cars.find(v => v.model.coach)!;
     // A finite life keeps travelling lights out of the stationary lamp bake.
     this.lamps = this.coach.model.coach!.lamps.map(() => lights.add(new THREE.Vector3(0, -9999, 0), 0xffc488, 4.1,
@@ -78,6 +81,7 @@ export class RollingView {
     let range = Infinity;
     for (const v of this.cars) range = Math.min(range, eye.distanceToSquared(v.pos));
     this.far = range > (this.far ? 64 : 72) ** 2;
+    this.suspension.update(this.g, dt, this.far);
     for (const v of this.cars) v.model.mesh.visible = !this.far;
     if (this.far) this.distant.mesh.layers.enable(0);
     else this.distant.mesh.layers.disable(0);

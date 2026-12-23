@@ -2,6 +2,6 @@
 export { SPAWNS } from '../../src/game/data/spawns';
 export { DUNGEON_SPAWNS } from '../../src/game/data/dungeon-spawns';
 export { LOOT } from '../../src/game/data/loot';
-export { getItem } from '../../src/game/data/items';
+export { getDef } from '../../src/game/data';
 export { ENEMIES } from '../../src/game/data/enemies';
 export { LARIAT_POSTS } from '../../src/world/lariat';

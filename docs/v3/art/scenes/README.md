@@ -272,3 +272,219 @@ and train in middle. No lettering or icons, no margins. Three VERY TALL equal
 portraits in one 4:3 landscape triptych.
 
 </details>
+
+## [07 · Boiler Bess · Quest 8 · 5 s](boiler-bess.jpg)
+
+0–2 s — The shovel. Push in on the firebox. Catch the sparks on steel.
+
+2–4 s — She rises. Tilt up from the knees. Set the maul on her shoulder.
+
+4–5 s — “You again.”. Hold her look. Place the name below her chin.
+
+Start at the last gap. The shovel stays with the firebox when she picks up the
+maul. Keep the low blue rail cap and red knot at the nape. The middle painting
+cuts off the knees at the end of the tilt. Start a little wider to catch them.
+Put the card over the scarf, leaving her grin clear.
+
+References used for the painting include [bess](../cast/bess.jpg),
+[empty-chain](../scenes/empty-chain.jpg).
+
+<details>
+<summary>Painting prompts</summary>
+
+Paint a landscape film strip for Brasscap Mesa, original 1880s Western.
+Overall canvas aspect 1.38:1, divided into exactly THREE equal-width,
+full-height VERY TALL 9:19.5 PORTRAIT phone illustrations side by side edge to
+edge with straight vertical cuts at thirds. No horizontal splits, no outer
+borders. ZERO text, dialogue, UI, titles, lettering, symbols, lines or
+numbers. Richly colored stylized real-time 3D game cinematography, handsome
+deliberate faceted planes, angular cut shapes, beautifully clear composition,
+warm hard light and cool indigo shadows, tactile but no photo textures, bold
+value separation. Fully clothed fictional adults only. Match the characters
+and sets in the supplied concept art but make three NEW story moments. Make
+each portrait instantly readable by itself. CRITICAL safe areas: position ALL
+key action, hands, heads and faces within the MIDDLE 60 PERCENT vertically of
+each frame. Leave the upper 20% for unimportant ceiling or sky, lower 20% dark
+ground or clothing for subtitles. No essential detail at the very top or
+bottom. One single clear focal subject per picture. Any visible sky is the
+fixed sunset, soft violet above rose streaked with amber cloud, NEVER clear
+blue. Copy hair and hats from the cast sheet exactly. BOILER BESS. Locomotive
+firebox at the front of a moving train. No other faces except Bess. LEFT
+extreme close-up: the broad square scoop of a long coal shovel, black coal
+spilling from it into a brilliant open fire door in a riveted wall, embers
+sail up through deep shadow. Silhouette of gloved hand at edge. MIDDLE: low
+angle camera, head to knees. Bess has put the coal shovel aside and stood up
+with a big blunt rectangular steel railroad maul resting across one shoulder
+on its wooden handle, a threatening and familiar shape. Dark cab ceiling above
+the low flat navy rail cap. Copper-red hair knotted low, loose strands flying.
+Wide shoulders, faded work shirt with rolled sleeves, red neckerchief, indigo
+dungarees, leather gloves and split brown leather apron, brass valve wheel on
+her left hip. Warm bounce on face from below. RIGHT: unexpectedly intimate
+portrait, the same 39-year-old woman peers down at us with a crooked
+gap-toothed smirk of recognition, green eyes narrowed, freckles lit from
+below, red flyaways escaping her LOW FLAT DARK NAVY ENGINEER CAP, short peak,
+same copper hair knotted at the nape as first reference. Keep whole cap in
+shot with plenty of dark space above it. Eyes exactly at 43% down, mouth at
+55%. Red scarf and blue bib below her chin. A personality, alive. No
+typography. LANDSCAPE 4:3 canvas OVERALL, composed of three equally wide full
+bleed extra tall smartphone portraits.
+
+Keep this beautiful three-panel film strip intact, with the exact same
+characters, likeness, clothes, sunset, dark blue low engineers' caps and
+copper red flyaways, hammer, light and colours. Correct the framing in the
+MIDDLE and RIGHT portraits. Reframe so that BOTH of her dark blue caps are
+much lower in the picture. The top QUARTER of the centre portrait and top
+QUARTER of right portrait must be empty dark train ceiling with beams. Move
+the woman bodily DOWNWARD by 15 percent of the image height in the middle
+panel, and DOWNWARD 10 percent in the right, showing less of her lower body.
+Centre her eyes lower in the frame. Make the hammer head completely visible
+with some breathing room. LEFT fire panel keep exactly as is. NO text. Same
+landscape 4:3 with three very tall phone portraits.
+
+</details>
+
+## [09 · Ma Hobb · Quest 9 · 6 s](ma-hobb.jpg)
+
+0–2.5 s — The rocker. Push in as the chair rocks. Light the fuse from her
+cigar.
+
+2.5–4.5 s — The wharf. Rise above the last ladder. Follow the row of kegs.
+
+4.5–6 s — Wen behind bars. Hold both faces in focus. Set Ma’s name over her
+belt.
+
+Cut on the ember before the last ladder. The spark floats just off the cigar
+in the still. Touch the tip to the fuse in motion. Allow a player’s width past
+the kegs even where the overhead view narrows it. Keep Ma’s two pins and
+spectacles. Wen has her lamp cap and black knot, but her spectacles only come
+back in quest 10.
+
+References used for the painting include [hobb](../cast/hobb.jpg),
+[wen](../cast/wen.jpg), [hanging-houses](../places/hanging-houses.jpg).
+
+<details>
+<summary>Painting prompts</summary>
+
+Paint a landscape film strip for Brasscap Mesa, original 1880s Western.
+Overall canvas aspect 1.38:1, divided into exactly THREE equal-width,
+full-height VERY TALL 9:19.5 PORTRAIT phone illustrations side by side edge to
+edge with straight vertical cuts at thirds. No horizontal splits, no outer
+borders. ZERO text, dialogue, UI, titles, lettering, symbols, lines or
+numbers. Richly colored stylized real-time 3D game cinematography, handsome
+deliberate faceted planes, angular cut shapes, beautifully clear composition,
+warm hard light and cool indigo shadows, tactile but no photo textures, bold
+value separation. Fully clothed fictional adults only. Match the characters
+and sets in the supplied concept art but make three NEW story moments. Make
+each portrait instantly readable by itself. CRITICAL safe areas: position ALL
+key action, hands, heads and faces within the MIDDLE 60 PERCENT vertically of
+each frame. Leave the upper 20% for unimportant ceiling or sky, lower 20% dark
+ground or clothing for subtitles. No essential detail at the very top or
+bottom. One single clear focal subject per picture. Any visible sky is the
+fixed sunset, soft violet above rose streaked with amber cloud, NEVER clear
+blue. Copy hair and hats from the cast sheet exactly. MA HOBB at the Hanging
+Houses. The Hanging Houses cling halfway up a sheer red canyon cliff, timber
+wharf under natural stone overhang. Amber rim light on the people, lavender
+shadows. Far below, a green river. LEFT: in her old wooden rocking chair Ma is
+lighting a fuse off her cigar. Frame her from the lap up with EMPTY DARK CLIFF
+in upper quarter above white hair. Place her face at 40% down, fingers and
+tiny sputtering orange spark just below her grin. Believable 68-year-old woman
+dressed in deep claret with puffy shoulders, high ivory collar, a jet brooch,
+tiny low oval brass spectacles, large cloud of messy white hair in a HIGH BUN
+with TWO straight dark hairpins, no hat. Her deadpan serene sly smile as she
+rocks is everything. MIDDLE: crane high above a long plank wharf suspended on
+the canyon wall. A series of iron-hooped wooden powder kegs leads the eye up
+the length of the frame from the near ladder to the fight platform. One narrow
+free walkway runs past them. Water a dizzying distance below. RIGHT: still
+from a few metres away. In foreground the same imposing Ma with the same big
+white bun, two pins, wire glasses, puffed oxblood jacket and wide dark bell
+skirt, hands on hips, full of quiet menace. Behind her shoulder our SECOND
+woman Wen is visible waist up in an iron barred cell. Vertical composition,
+Ma's face at 51% down, Wen's face higher at 34% down. Clearly separate both
+faces between bars. Wen looks concerned but capable, a small wiry adult
+Chinese woman of 34, bare eyes WITHOUT GLASSES because hers have been stolen,
+compact black hair knot peeking under her snug khaki felt short peaked work
+cap with little brass oil lamp above the brim, pine green neck scarf, slate
+rolled sleeves and brown vest. Only the white-haired woman is wearing
+spectacles. No other people. Keep top quarter empty of people. Whole canvas
+LANDSCAPE 4:3. Three ultra-tall equal-width portraits.
+
+Make two surgical changes to the same landscape 4:3 triptych. RIGHT FRAME: the
+young dark-haired adult woman with the khaki miner's cap and oil lamp, behind
+the prison bars, has lost her glasses. ERASE the round eyeglass frames from
+HER face. Give her natural bare eyes, a bare nose and cheeks with NO glasses,
+no eyewear, worried look. Do not change her hair or cap. The old white-haired
+lady keeps her glasses in both views. LEFT FRAME: shift the seated old woman
+and her chair DOWN in the film frame a little so the top 25 percent of the
+frame above her hair is empty shadowed cliff. Keep her two hair pins, light,
+brass reading glasses, white bun and action precisely as painted. Preserve
+middle shot and everything else. No text.
+
+</details>
+
+## [10 · The wall has scales · Quest 11 · 10 s](the-wall-has-scales.jpg)
+
+0–3 s — The wet line. Sink with the waterline. Drop 0.64 m after the valve.
+
+3–7 s — Pim’s lantern. Track along the silver edges. Keep his lamp below the
+seam.
+
+7–10 s — One breath. Lock wide on Pim. Lift the wall once. Let dust fall.
+
+Keep the same silver edge above the old wet line through the cut. The close
+shot crops the back of Pim’s floppy cap. Keep the yellow feather and sandy
+curls in sight. Hold the lamp still as the seam rises so its reflection moves.
+Save the eye for scene 12. Return to the eleven brass tags on the ledge in the
+Sump layout, outside these frames.
+
+References used for the painting include [pim](../cast/pim.jpg),
+[sump](../places/sump.jpg), [queen](../cast/queen.jpg).
+
+<details>
+<summary>Painting prompts</summary>
+
+Paint a landscape film strip for Brasscap Mesa, original 1880s Western.
+Overall canvas aspect 1.38:1, divided into exactly THREE equal-width,
+full-height VERY TALL 9:19.5 PORTRAIT phone illustrations side by side edge to
+edge with straight vertical cuts at thirds. No horizontal splits, no outer
+borders. ZERO text, dialogue, UI, titles, lettering, symbols, lines or
+numbers. Richly colored stylized real-time 3D game cinematography, handsome
+deliberate faceted planes, angular cut shapes, beautifully clear composition,
+warm hard light and cool indigo shadows, tactile but no photo textures, bold
+value separation. Fully clothed fictional adults only. Match the characters
+and sets in the supplied concept art but make three NEW story moments. Make
+each portrait instantly readable by itself. CRITICAL safe areas: position ALL
+key action, hands, heads and faces within the MIDDLE 60 PERCENT vertically of
+each frame. Leave the upper 20% for unimportant ceiling or sky, lower 20% dark
+ground or clothing for subtitles. No essential detail at the very top or
+bottom. One single clear focal subject per picture. Any visible sky is the
+fixed sunset, soft violet above rose streaked with amber cloud, NEVER clear
+blue. Copy hair and hats from the cast sheet exactly. THE WALL HAS SCALES. An
+uncanny subterranean reveal in the Sump. The wall of a dark flooded rocky mine
+turns out to be the flank of a sleeping colossal creature. Deep beautiful
+midnight violet and cold pewter, amber lamp in dark. NO sky. NO creature's
+face, head, eye, claws, limbs, mouth or teeth, only the great overlapping
+silver plates embedded like native ore in the cliff. No other person than Pim.
+LEFT picture: an intimate water-level view as the water recedes down a sloping
+indigo cut rock wall. Former high-water mark a very clear horizontal greenish
+mineral stain halfway down; beneath it a slick band of wet reflective stone
+newly exposed, 64 centimetres high, little bright rivulets running down into
+the receding ripples lower in frame. One oblique razor edge of raw silver
+catches warm reflected light. MIDDLE: seen from behind in 3/4 profile, adult
+Pim holds a small oil lantern high against the wall. His curly sandy hair
+peeks out from under a tall floppy oversized brown miner’s cap with a short
+peak, one yellow FEATHER, brass wick lamp on peak, bright yellow neckerchief
+and brown suspenders over tan shirt. Show his head at 55% down with lantern at
+48%. The light grazes three enormous, organic, overlapping plates of
+hammered-looking raw native silver, chipped and worn. Look up along the wall.
+A discovery. RIGHT picture: astonishing change of scale. Wide locked shot,
+tiny lone Pim seen in full from behind with that lantern, at centre with head
+at 63% and feet at 76% down frame, standing still on wet rock, reflection
+below him in shallow puddle. ALL ELSE is the colossal sleeping wall of the
+same massive overlapping silver scales, a great slow curve like a rising rib
+cage sweeping up out of sight into black. On ONE long seam of the scales a few
+trickles of dust catch his light, as if the wall has just breathed. No surface
+sunlight, letters, treasure, coins or other people. Three vividly different
+shot distances. Deliver landscape 4:3 canvas with THREE EQUAL ULTRA TALL PHONE
+SHOTS side by side.
+
+</details>

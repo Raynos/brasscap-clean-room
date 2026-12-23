@@ -24,6 +24,7 @@ from pathlib import Path
 import librosa
 import numpy as np
 import soundfile as sf
+from scipy.signal import butter, fftconvolve, sosfiltfilt
 
 ROOT = Path(__file__).resolve().parents[2]
 RAW, WORK = ROOT / ".shots/audio/raw/music", ROOT / ".shots/audio/score"
@@ -52,7 +53,8 @@ def key_of(m, sr):
     minor = np.array([6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17])
     fits = sorted(((np.corrcoef(c, np.roll(p, k))[0, 1], k, n) for k in range(12) for p, n in ((major, "major"), (minor, "minor"))), reverse=True)
     r, k, mode = fits[0]
-    d = (k - 2) % 12
+    # (all our calls are in D minor: against a major tune they go in the minor key that shares its notes)
+    d = (k - 2 - (3 if mode == "major" else 0)) % 12
     return d - 12 if d > 6 else d, f"{NOTES[k]} {mode}", r - fits[1][0]
 
 
@@ -235,7 +237,7 @@ def build():
         d = sf.read(df, always_2d=True)[0] if df.exists() else None
         if d is not None and (d**2).sum() < 0.004 * (x**2).sum():
             d = None
-        whole, frames = turn(x, sr, lp)
+        whole, frames = turn(with_signal(x, sr, s, True) if track == "mesa" else x, sr, lp)
         i, peak, _ = lufs(whole, RATE)
         g = min(10 ** ((LUFS - i) / 20), 0.89 / 10 ** (peak / 20))
         drum = turn(d, sr, lp)[0] if d is not None else None
@@ -270,7 +272,12 @@ def tune_of(x, sr):
         while j < len(p) and p[j] == p[i]:
             j += 1
         if p[i] and (j - i) * hop / 22050 > 0.09:
-            out.append((i * hop / 22050, (j - i) * hop / 22050, int(p[i])))
+            t, d, n = i * hop / 22050, (j - i) * hop / 22050, int(p[i])
+            # (one note with something quick passing over it is one note)
+            if out and out[-1][2] == n and t - out[-1][0] - out[-1][1] < 0.2:
+                out[-1] = (out[-1][0], t + d - out[-1][0], n)
+            else:
+                out.append((t, d, n))
         i = j
     return out
 
@@ -289,17 +296,107 @@ def motif(x, sr):
 
 
 def figure(take):
-    x, sr = sf.read(RAW / f"{take}.wav", always_2d=True)
+    x, sr = sf.read(take if Path(take).suffix else RAW / f"{take}.wav", always_2d=True)
     f = motif(x, sr)
     print(f"{take}: long short short long {len(f)} times, rising {sum(u for *_, u in f)} times")
     for at, n, up in f:
         print(f"  {at:5.1f} s  {n}{'  rising' if up else ''}")
 
 
+def pipe(midi, secs, sr, rng):
+    """One note of a low wooden whistle: made here, so that it is the notes the story asks for."""
+    t = np.arange(int((secs + 0.25) * sr)) / sr
+    # it scoops up to its note, and begins to shake once it is held
+    bend = -0.6 * np.exp(-t / 0.035) + 0.13 * np.clip((t - 0.32) / 0.3, 0, 1) * np.sin(2 * np.pi * 5.1 * t)
+    f = 440 * 2 ** ((midi - 69 + bend) / 12)
+    ph = 2 * np.pi * np.cumsum(f) / sr
+    x = sum(a * np.sin(k * ph) for k, a in ((1, 1.0), (2, 0.34), (3, 0.17), (4, 0.07), (5, 0.03)))
+    air = sosfiltfilt(butter(2, [f[-1] * 0.8, min(f[-1] * 5, sr * 0.45)], "bandpass", fs=sr, output="sos"), rng.standard_normal(len(t)))
+    x = x * (0.94 + 0.06 * np.sin(2 * np.pi * 4.3 * t)) + air * (0.22 + 0.9 * np.exp(-t / 0.03))
+    return x * np.clip(t / 0.045, 0, 1) * np.clip((secs + 0.12 - t) / 0.12, 0, 1)
+
+
+def signal(key, short, sr):
+    """The whistle's figure, in a small canyon: long, short, short, long, rising. `key`: semitones from D of its minor key."""
+    rng = np.random.default_rng(61)
+    out, at = np.zeros(int((8 * short + 2.6) * sr)), 0.0
+    for deg, beats in ((0, 2), (3, 1), (5, 1), (7, 4)):
+        n = pipe(74 + key + deg, beats * short * (0.94 if beats > 1 else 0.86), sr, rng)
+        a = int(at * sr)
+        out[a : a + len(n)] += n[: len(out) - a]
+        at += beats * short
+    t = np.arange(int(2.4 * sr)) / sr
+    ear = []
+    for _ in range(2):
+        ir = sosfiltfilt(butter(2, [250, 5200], "bandpass", fs=sr, output="sos"), rng.standard_normal(len(t))) * np.exp(-t / 0.42)
+        ear.append(out + 0.42 * fftconvolve(out, ir / np.sqrt((ir**2).sum()))[: len(out)])
+    y = np.stack(ear, 1)
+    return y / np.sqrt((y[: int(8 * short * sr)] ** 2).mean())
+
+
+def pace(lp):
+    """The short note, seconds: a beat, or half of one, whichever is nearer the engine's own whistle."""
+    beat = 60 / lp["bpm"]
+    return min((beat / 2, beat, beat * 2), key=lambda s: abs(s - 0.55))
+
+
+def room_for(x, sr, lp, key, short, times=2):
+    """Where in the loop the figure can be laid: its notes are in the chords there, their neighbours are not."""
+    m = librosa.resample(x.mean(1), orig_sr=sr, target_sr=22050)
+    C = librosa.feature.chroma_cqt(y=m, sr=22050, hop_length=512)
+    fps, bar = 22050 / 512, 4 * 60 / lp["bpm"]
+    spots = []
+    for k in range(lp["bars"]):
+        t = lp["a"] / sr + k * bar
+        if t + 8 * short + 1.5 > lp["b"] / sr:
+            break
+        fit, at = 0.0, t
+        for deg, beats in ((0, 2), (3, 1), (5, 1), (7, 4)):
+            c = C[:, int(at * fps) : int((at + beats * short) * fps) + 1].mean(1)
+            p = (2 + key + deg) % 12
+            fit += beats / 8 * (c[p] - 0.8 * max(c[(p + 1) % 12], c[(p - 1) % 12]))
+            at += beats * short
+        spots.append((float(fit), t))
+    got = []
+    for fit, t in sorted(spots, reverse=True):
+        if len(got) < times and all(abs(t - u) > 14 for _, u in got):
+            got.append((fit, t))
+    return sorted((t, round(f, 2)) for f, t in got)
+
+
+def with_signal(x, sr, s, say=False, times=1):
+    """The take with the figure laid into its loop: once, since the loop comes round every minute of a long ride."""
+    x, short = x.copy(), pace(s["loop"])
+    y = signal(s["key"], short, sr)
+    for t, fit in room_for(x, sr, s["loop"], s["key"], short, times):
+        a = int(t * sr)
+        n = min(len(y), len(x) - a)
+        under = np.sqrt((x[a : a + n] ** 2).mean())
+        # (the band steps back for it, and comes back as its last note dies)
+        k = np.interp(np.arange(n) / sr, [0, 0.12, 6 * short, 8 * short + 0.6], [1, 0.55, 0.6, 1])[:, None]
+        x[a : a + n] = x[a : a + n] * k + y[:n] * under * 1.1
+        if say:
+            print(f"  the figure is laid in at {t - s['loop']['a'] / sr:.1f} s of the loop, fit {fit:+.2f}")
+    return x
+
+
 def candidate(name, take):
     x, sr = sf.read(RAW / f"{take}.wav", always_2d=True)
+    s = look(["none"])[take]
+    whole = with_signal(x, sr, s, True, 2)
+    # the figure alone, then the tune from the top of its loop
+    short = pace(s["loop"])
+    y = signal(s["key"], short, sr) * np.sqrt((x**2).mean()) * 0.8
+    lead, a = int(8 * short * sr), s["loop"]["a"]
+    n = int(0.25 * sr)
+    tune = whole[a - n : a + int(42 * sr)].copy()
+    tune[:n] *= np.linspace(0, 1, n)[:, None]
+    x = np.zeros((lead + len(tune) - n, 2))
+    x[: min(len(y), len(x))] += y[: len(x)]
+    x[lead - n :] += tune
     i, peak, _ = lufs(x, sr)
-    g = min(10 ** ((-16 - i) / 20), 0.89 / 10 ** (peak / 20))
+    # (all candidates at one level, low enough that none hits its peak first: the louder of two always sounds better)
+    g = min(10 ** ((-18.6 - i) / 20), 0.8 / 10 ** (peak / 20))
     CHOICES.mkdir(parents=True, exist_ok=True)
     x = x[: int(47 * sr)] * g
     n = int(2.5 * sr)

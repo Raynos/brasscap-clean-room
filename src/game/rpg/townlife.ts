@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { forwardSeat } from '../../chars/gait';
 import { HumanAnim } from '../../chars/humanAnim';
+import { roomStaff, type ShopWorkers } from '../../chars/shopWorkers';
 import { B, buildHumanoid, type Humanoid } from '../../chars/humanoid';
 import { lookFor } from '../../chars/looks';
 import { STEED, STEEDS, Steed } from '../../chars/steed';
@@ -91,6 +92,7 @@ export interface Drifter {
 }
 
 export class TownLife {
+  private workers?: ShopWorkers;
   readonly folk: Folk[] = [];
   readonly drifters: Drifter[] = [];
   /** Doors whose way to the street is clear (checked once the world is solid). */
@@ -152,6 +154,8 @@ export class TownLife {
     this.frame++;
     const fighting = (g.mobs?.inCombat ?? 0) > 0;
     const inTown = Math.abs(p.y - TOWN.y) < 30 && Math.hypot(p.x - TOWN.x, p.z - TOWN.z) < TOWN.r;
+    this.workers ??= roomStaff();
+    this.workers?.update(g.gfx.scene, p, dt, fighting && inTown);
     this.updateFolk(dt, inTown, fighting && inTown);
     this.updateDrifters(dt, fighting);
   }

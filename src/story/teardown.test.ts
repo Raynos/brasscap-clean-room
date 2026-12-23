@@ -30,7 +30,7 @@ it('releases each owned skin, including a scene actor’s attached prop, but kee
 
 it('strikes reused scene props once and leaves cached resources alone', () => {
   class SetPiece extends SceneSet { enter() {} }
-  const set = new SetPiece({ gfx: { scene: new Scene() } } as Game, {} as Story);
+  const set = new SetPiece({ gfx: { scene: new Scene() } } as Game, {} as Story, { id: 'any', length: 1, shots: [] });
   const root = set.add(new Group());
   const m = new Mesh(new BoxGeometry(), new MeshBasicMaterial());
   const kept = new Mesh(new BoxGeometry(), new MeshBasicMaterial());

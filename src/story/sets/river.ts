@@ -1,0 +1,139 @@
+// 1b. The bank. The trestle and the train go on over the river behind them; a
+// lantern on the ground is the same amber the cab was. "Chained" is said over
+// the hand on the cord.
+import * as THREE from 'three';
+import { MOODS } from '../../chars/folk/face';
+import { lookFor } from '../../chars/looks';
+import type { Actor } from '../actors';
+import { Lantern } from '../props/lamp';
+import { Steam } from '../props/steam';
+import { Cab } from './cab';
+import { STORM } from './hand';
+import { CORD } from './marks';
+import { feel, fromChest, handTo, lastWord, setPose } from './pose';
+import { SceneSet } from './set';
+
+/** The drifter's seat on the bank: the lens looks past it, down the trestle. */
+const SEAT = { x: 334.6, z: 169.4, yaw: -1.62 } as const;
+
+const _v = new THREE.Vector3();
+const _w = new THREE.Vector3();
+const _d = new THREE.Vector3();
+const ease = THREE.MathUtils.smoothstep;
+/** Along the line: every car of it is in the bore (the mouth is at 527). */
+const IN_THE_TUNNEL = 650;
+
+export class RiverSet extends SceneSet {
+  private bank!: THREE.Group;
+  private sato!: Actor;
+  private lantern!: Lantern;
+  private cab!: Cab;
+  private steam!: Steam;
+  private puffAt = 0;
+  private onHand!: { light: { intensity: number } };
+  private near:{ light: { intensity: number } }[] = [];
+
+  enter(): void {
+    const g = this.g;
+    const tr = g.train;
+    const y = g.terrain.heightAt(SEAT.x, SEAT.z);
+    this.bank = this.space('bank', SEAT.x, y, SEAT.z, SEAT.yaw);
+    tr.hold('story', 4);
+    tr.speed = 4;
+    tr.jump(121);
+    tr.quiet = true;
+    this.after(() => (tr.quiet = false));
+    g.player.mode = 'ride';
+    this.cab = new Cab(this);
+    this.cab.bringSam();
+    this.grade({ ...STORM, warm: { in: this.cab.node, from: [0.05, -0.12, 1], color: [2.6, 0.95, 0.24] } });
+
+    this.sato = this.bring('sato_bank', lookFor('sato'), 31, this.bank);
+    this.sato.at(0.98, 0, -0.62, -0.75);
+    lastWord(this.sato, () => this.wring());
+    this.after(lastWord(g.player, () => this.sit()));
+
+    this.lantern = new Lantern(1.15);
+    this.lantern.root.position.set(-0.98, 0.0, 0.42);
+    this.add(this.lantern.root, this.bank);
+    // the lantern: low and from one side, so the far cheek is the storm's; and its kick on the other two
+    this.near = [
+      this.lamp([-0.9, 0.62, 0.55], 0xff8a34, 4.6, { on: this.bank, intensity: 1.25, flicker: 0.07 }),
+      this.lamp([0.6, 1.5, 1.15], 0xff9a4a, 3.4, { on: this.bank, intensity: 0.32 }),
+    ];
+    this.onHand = this.lamp([-0.7, 3.5, -2.35], 0xffa050, 2.8, { on: this.cab.node, intensity: 0 });
+    this.steam = new Steam();
+    this.steam.look.lit.value.setRGB(1.15, 0.62, 0.36);
+    this.steam.look.dark.value.setRGB(0.26, 0.13, 0.11);
+    this.steam.look.torn.value = 0.5;
+    this.add(this.steam.mesh);
+  }
+
+  override mark(name: string, out: THREE.Vector3): THREE.Vector3 | null {
+    if (name === 'hand') return this.cab.node.localToWorld(out.set(CORD.x, CORD.y, CORD.z));
+    if (name === 'face') return this.bank.localToWorld(out.set(0, 1.02, 0.1));
+    if (name === 'sato') return this.bank.localToWorld(out.set(0.98, 0, -0.62));
+    return null;
+  }
+
+  override update(t: number, dt: number): void {
+    const pl = this.g.player;
+    // on the ground, knees up; the feet of the body are the seat less the height of a hip
+    this.stand(this.bank, [0, -0.76, 0], t < this.cut(1) ? 0.55 : 0.12);
+    feel(pl.human, t < this.cut(2) ? MOODS.hard! : { ...MOODS.sad, browDownL: 0.3, browDownR: 0.3, press: 0.2 }, [t < this.cut(2) ? 0.3 : 0.16, 0.05]);
+    const on = this.cut(3);
+    this.cab.reach(ease(t, on - 0.1, on + 0.55), 0.05 * ease(t, on + 0.55, on + 0.72));
+    this.cab.update(dt);
+    this.cab.sam!.at(0.13, 1.55, CORD.z + 0.14, 0.1);
+    this.near.forEach((l, i) => (l.light.intensity = t < on ? (i ? 0.32 : 1.25) : 0));
+    this.onHand.light.intensity = t < on ? 0 : 1.2;
+    this.lantern.update(this.g.gfx.camera.position);
+
+    this.puffAt -= dt;
+    if (this.puffAt <= 0) {
+      this.puffAt = 0.3;
+      const loco = this.g.train.loco;
+      this.g.train.toWorld(loco, _v.set(...loco.model.stack!), _w);
+      this.steam.puff({ at: _w, vel: _d.set(0, 3.6, 0), size: 0.9, grow: 4.6, life: 4, alpha: 0.75, rise: 0.4, drag: 1.1, white: 0.5 + Math.random() * 0.3 });
+    }
+    this.steam.wind.set(-1.6, 0.2, 0.6);
+    this.steam.update(dt, this.g.gfx.camera.position);
+  }
+
+  /** Down, wet, getting breath back: forearms on the knees. */
+  private sit(): void {
+    const h = this.g.player.human;
+    const t = this.t;
+    const breath = Math.sin(t * 3.4) * 0.5 + 0.5;
+    const up = ease(t, this.cut(2) - 0.35, this.cut(2) + 0.1); // the head comes up to say it
+    setPose(h, {
+      hips: [0, 0, 0], spine: [0.24 - 0.12 * up + breath * 0.03, 0, 0], chest: [0.2 - 0.12 * up + breath * 0.05, 0.05, 0], neck: [-0.05 - 0.12 * up, 0, 0], head: [0.2 - 0.44 * up, 0.1, 0.03],
+      thighL: [-1.95, 0, 0.16], shinL: [2.0, 0, 0], footL: [-0.1, 0, 0], thighR: [-1.75, 0, -0.2], shinR: [1.9, 0, 0], footR: [-0.1, 0, 0],
+      armL: [-1.0, 0, 0.18], foreL: [-0.35, 0, -0.4], armR: [-0.95, 0, -0.18], foreR: [-0.4, 0, 0.4],
+      tailL: [0.5, 0, 0.5], tailR: [0.5, 0, -0.5], tailL2: [0.2, 0, 0], tailR2: [0.2, 0, 0],
+    });
+  }
+
+  /** Two hands at one sleeve's end, and a twist. */
+  private wring(): void {
+    const h = this.sato.human;
+    const k = Math.sin(this.t * 2.3) * 0.03;
+    setPose(h, { spine: [0.1, 0, 0], chest: [0.12, 0, 0], head: [0.3, 0.12, 0] });
+    handTo(h, 'R', fromChest(h, -0.07, -0.06 + k, 0.34, _v), _w.set(-0.7, -0.7, 0));
+    handTo(h, 'L', fromChest(h, 0.06, -0.1 - k, 0.32, _v), _w.set(0.7, -0.7, 0));
+  }
+
+  override leave(): void {
+    const pl = this.g.player;
+    pl.mode = 'move';
+    pl.human.root.rotation.set(0, pl.yaw, 0);
+    feel(pl.human, {}, [0, 0]);
+    // the platform, dry, and Sato with the rest of it
+    this.st.page.black(1, 0);
+    // (and the train gone on into the tunnel: most of a minute before it is round again)
+    this.g.train.hold('story', null);
+    this.g.train.jump(IN_THE_TUNNEL);
+    this.st.beside('sato');
+    this.st.later(0.25, () => this.st.page.black(0, 0.7));
+  }
+}

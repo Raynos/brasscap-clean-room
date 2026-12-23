@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { bodyOf, newBody } from '../../chars/folk/cast';
 import { HumanAnim } from '../../chars/humanAnim';
-import { occupation, workLabel } from '../../chars/townWork';
+import { needsSurface, occupation, workLabel } from '../../chars/townWork';
 import { buildHumanoid, type Humanoid } from '../../chars/humanoid';
 import { bus } from '../../core/events';
 import { castsDynamic } from '../../render/shadows';
@@ -62,7 +62,7 @@ export class NpcActor {
   bark = '';
   barkLeft = 0;
   private barkCd: number;
-  private talkOn = false;
+
   private settled = false;
   private settleTries = 0;
   private baseY = 0;
@@ -101,6 +101,7 @@ export class NpcActor {
   say(text: string, seconds = 4.5): void {
     this.bark = text;
     this.barkLeft = seconds;
+    if (text && !this.fight) this.anim?.say({ who: this.def.id, text, seconds });
   }
 
   /** Give them a work round (already checked clear by NpcActors). */
@@ -220,7 +221,9 @@ export class NpcActor {
       if (this.collider) this.collider.setTranslation({ x: this.pos.x, y: this.pos.y + 0.95, z: this.pos.z });
     }
     this.doing = s.act ? (this.round[st.i]?.label ?? '') : '';
-    const task = occupation(this.round[st.i]?.label ?? '');
+    const requested = occupation(this.round[st.i]?.label ?? '');
+    // Staff at the actual furniture handle the fixed jobs.
+    const task = requested && requested !== 'horse' && !needsSurface(requested) ? requested : null;
     const carrying = task === 'crate' && st.mode === 'walk';
     const atMark = st.mode === 'dwell' && Math.abs(wrap(this.homeYaw - this.yaw)) < .04;
     const job = this.dist < 30 && (carrying || atMark) && !this.talking && !this.fight && this.barkLeft <= 0 ? task : null;
@@ -230,7 +233,7 @@ export class NpcActor {
     }
     this.anim?.setJob(job, true);
     if (job) this.doing = workLabel[job];
-    this.setAct(job ? null : s.act, dt);
+    this.setAct(requested || this.barkLeft > 0 ? null : s.act, dt);
     return s.speed;
   }
   private groundY = 0;
@@ -240,7 +243,7 @@ export class NpcActor {
     if (!anim) return;
     if (act !== this.act) {
       const was = this.act ? ACT_CLIP[this.act] : null;
-      if (was && !(was === 'talk' && this.talkOn)) anim.stop(was);
+      if (was) anim.stop(was);
       this.act = act;
       this.actT = 0;
       const clip = act ? ACT_CLIP[act] : null;
@@ -272,12 +275,11 @@ export class NpcActor {
     anim.lookYaw = look;
     anim.lookPitch = this.dist < 11 ? Math.max(-0.4, Math.min(0.4, Math.atan2(py - this.pos.y, Math.max(1, this.dist)))) : 0;
 
-    const wantTalk = this.talking || this.barkLeft > 0;
-    if (wantTalk !== this.talkOn) {
-      this.talkOn = wantTalk;
-      if (wantTalk) anim.play('talk', { exclusive: false });
-      else if (this.act !== 'talk') anim.stop('talk');
+    if (this.talking || this.barkLeft > 0) {
+      anim.setJob(null);
+      this.setAct(null, dt);
     }
+    if (this.fight || game?.duels?.active) anim.say(null);
 
     human.root.position.copy(this.pos);
     human.root.rotation.y = this.yaw;

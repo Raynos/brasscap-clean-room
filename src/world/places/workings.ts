@@ -7,6 +7,7 @@ import type { MeshBuilder } from '../../chars/build';
 import { shade, type Col } from '../../chars/build';
 import { hash1 } from '../../core/noise';
 import type { Dresser } from '../dress';
+import { nameBoard } from './boards';
 import { GALLERIES, SHAFTS, chamberAt, galleryPath, type Chamber, type Gallery, type MineShaft } from '../mines';
 import { buildMinesNorth } from './mines-north';
 import { buildMinesSouth } from './mines-south';
@@ -24,8 +25,13 @@ const LAMP = 0xffa550;
 
 /** A miner's lantern hung at a point of the frame `m` is in; lights the rock for `radius` metres. */
 export function hang(d: Dresser, m: MeshBuilder, x: number, y: number, z: number, radius = 15, lit = true): void {
-  lanternBody(m, x, y - 0.06, z, lit, 0.11);
+  lanternBody(m, x, y - 0.06, z, lit, 0.11, 1, FLAME);
   if (lit) d.lamps.push({ pos: m.xf(x, y - 0.06, z), color: LAMP, radius, flicker: 0.14 });
+}
+
+/** One hung from a timber by a hook at (x, y, z), its light left to the caller. */
+function hook(d: Dresser, x: number, y: number, z: number, yaw: number): void {
+  d.place(x, z, yaw, (m) => lanternBody(m, 0, -0.46, 0, true, 0.12, 1, FLAME), y);
 }
 
 function kinds(d: Dresser): void {
@@ -47,15 +53,6 @@ function kinds(d: Dresser): void {
     'none',
     false,
     110,
-  );
-  d.kind(
-    'mine_lamp',
-    (m) => {
-      lanternBody(m, 0, -0.46, 0, true, 0.12);
-    },
-    'none',
-    false,
-    140,
   );
   // cribbing round a shaft: a square of timbers wedged against the rock
   d.kind(
@@ -160,7 +157,7 @@ function dressGallery(d: Dresser, g: Gallery): void {
       const lx = p[0] + t[2] * off;
       const lz = p[2] - t[0] * off;
       const ly = p[1] + 3.3 * sy;
-      d.put('mine_lamp', lx, ly, lz, yaw);
+      hook(d, lx, ly, lz, yaw);
       d.lamps.push({ pos: new THREE.Vector3(lx, ly - 0.5, lz), color: LAMP, radius: 15, flicker: 0.16 });
     }
   }
@@ -282,7 +279,7 @@ function dressShaft(d: Dresser, s: MineShaft, keep: KeepOut[]): void {
     if (s.stops.some((sy) => Math.abs(sy + 2 - y) < 3.2)) continue;
     d.put('shaft_crib', s.x, y, s.z, 0, 1, 0.8 + 0.3 * hash1(y));
     if (k++ % 4 === 1) {
-      d.put('mine_lamp', s.x + 2.4, y - 0.1, s.z - 2.4, 0);
+      hook(d, s.x + 2.4, y - 0.1, s.z - 2.4, 0);
       d.lamps.push({ pos: new THREE.Vector3(s.x + 2.2, y - 0.6, s.z - 2.2), color: LAMP, radius: 13, flicker: 0.16 });
     }
   }
@@ -305,7 +302,7 @@ function dressShaft(d: Dresser, s: MineShaft, keep: KeepOut[]): void {
           hang(d, m, -2.6, 2.6, 3.2, 27);
           tbox(m, -3.2, 1.1, -3.2, 0.12, 2.2, 0.12, TIM_D);
           m.push().translate(-3.2, 1.9, -3.1).rotate(0, 0.5, 0);
-          d.sign(m, `${Math.round(((top - y) * 3.28) / 10) * 10} FT`, 0, 0, 0.06, 1.3, 0.5, { bg: '#2c2420', ink: '#e8c060', border: '#b8893a' });
+          nameBoard(d, m, `${Math.round(((top - y) * 3.28) / 10) * 10} FT`, 0, 0, 0.06, 1.3, 0.5, { bg: '#2c2420', ink: '#e8c060', border: '#b8893a' });
           m.pop();
         },
         y,
