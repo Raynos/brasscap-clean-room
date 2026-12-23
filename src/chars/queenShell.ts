@@ -46,20 +46,7 @@ class Skin {
       }
   }
   // Quadratic sweep. Radii taper independently at root and tip.
-  sweep(
-    b: number,
-    A: Pt,
-    B: Pt,
-    C: Pt,
-    r: number,
-    flat: number,
-    c: number,
-    d: number,
-    g: number,
-    root = 0.8,
-    end = 0.02,
-    rough = 0,
-  ) {
+  sweep(b: number, A: Pt, B: Pt, C: Pt, r: number, flat: number, c: number, d: number, g: number, root = 0.8, end = 0.02, rough = 0) {
     const a = new T.Vector3(...A),
       m = new T.Vector3(...B),
       z = new T.Vector3(...C);
@@ -69,7 +56,7 @@ class Skin {
     across.addScaledVector(axis, -axis.dot(across)).normalize();
     const up = new T.Vector3().crossVectors(axis, across),
       p = new T.Vector3();
-    this.grid(this.near ? 8 : 5, this.near ? 5 : 3, (u, v) => {
+    this.grid(this.near ? 7 : 4, this.near ? 4 : 2, (u, v) => {
       const q = sin(tau * u * 3 + v * 9 + A[2] * 45) * rough;
       const f = r * (mix(root, end, v) + sin(PI * v) * 0.56) * (1 + q);
       p.copy(a)
@@ -97,7 +84,7 @@ class Skin {
     geo.setAttribute('skinIndex', new T.InterleavedBufferAttribute(packed, 4, 0));
     geo.setAttribute('skinWeight', new T.InterleavedBufferAttribute(packed, 4, 4, true));
     geo.setIndex(this.indices);
-    geo.computeVertexNormals();
+    // Faceted shading derives the normal from the posed triangle.
     return geo;
   }
 }
@@ -110,7 +97,7 @@ function polar(a: number, k: number, r: number): Pt {
 }
 
 function body(s: Skin) {
-  s.grid(s.near ? 36 : 21, 27 * (s.near ? 5 : 3), (u, v) => {
+  s.grid(s.near ? 18 : 10, 27 * (s.near ? 2 : 1), (u, v) => {
     const a = (u - 0.5) * tau,
       k = v * 27;
     const cord = cos(14 * a + 2.5 * sin(k * 0.97) + k * 2);
@@ -120,7 +107,7 @@ function body(s: Skin) {
   });
   for (let i = 0; i < 27; i++) {
     // Crescent breast shields with a rolled shadow under the trailing edge.
-    s.grid(s.near ? 14 : 7, s.near ? 7 : 4, (u, v) => {
+    s.grid(s.near ? 4 : 2, s.near ? 3 : 2, (u, v) => {
       const x = 2 * u - 1,
         a = PI + x * 0.945,
         t = abs(x);
@@ -141,16 +128,11 @@ function body(s: Skin) {
           const k = i - 0.68 + 0.17 * row + v * (1.17 + 0.39 * aft + 0.13 * x + 0.1 * jitter + wear);
           const a = side * (mid + width * x * (0.91 + 0.1 * sin(PI * v)) + 0.16 * v + 0.035 * jitter + wear);
           const f =
-            0.845 +
-            (0.21 - row * 0.016) * sin(1.76 * v) +
-            0.04 * aft +
-            0.05 * v -
-            0.108 * pow(abs(x), 6) -
-            0.12 * pow(v, 20) +
-            wear * 0.52;
+            0.845 + (0.21 - row * 0.016) * sin(1.76 * v) + 0.04 * aft + 0.05 * v - 0.108 * pow(abs(x), 6) - 0.12 * pow(v, 20) + wear * 0.52;
           return polar(a, k, radius(i) * f);
         };
-        s.grid((s.near ? [11, 9, 6] : [6, 5, 4])[row], s.near ? 7 : 4, (u, v) => {
+        const cuts = !s.near || i >= 19 ? 2 : i < 8 ? 4 : 3;
+        s.grid(cuts, cuts, (u, v) => {
           const x = 2 * u - 1;
           const rim = v === 1 || abs(x) > 0.99;
           const vein = cos(x * 8 + 1.3 * sin(v * 6) + seed);
@@ -159,8 +141,8 @@ function body(s: Skin) {
           s.v(...at(x, v), i, c, tone, rim ? 0.36 : 0.68);
         });
         // Tapered, split scar with a raised pale lower edge on the scute.
-        if ((i + 3 * side + row) % 4 === 0 && i < 14) {
-          s.grid(3, s.near ? 14 : 7, (u, v) => {
+        if (s.near && (i + 3 * side + row) % 4 === 0 && i < 12) {
+          s.grid(2, 5, (u, v) => {
             const x = v * 1.39 - 0.66;
             const y = 0.31 + v * 0.49 + 0.029 * sin(v * 21) + 0.059 * (u - 0.5) * sin(PI * v);
             const [px, py, pz] = at(x, y);
@@ -169,7 +151,7 @@ function body(s: Skin) {
           });
         }
         // Broken ore runs in the direction of growth, ending in a projecting hook.
-        if (row === 1 || (row === 2 && i % 2 === 0) || (row === 0 && i % 3 === 0)) {
+        if (s.near && row === 1 && i < 17) {
           const A = at(-0.72, 0.46),
             B = at(0.14, 0.92),
             C = at(0.96, 1.06);
@@ -180,13 +162,12 @@ function body(s: Skin) {
           C[1] *= 1.14;
           C[2] -= 0.36;
           s.sweep(i, A, B, C, h * 0.153, 0.92, steel, silver, 0.94, 0.45, 0.02, 0.245);
-          if (s.near && i < 12)
-            for (let l = 0; l < 2; l++) {
-              const p = at(-0.5 + l * 0.39, 0.74),
-                q = at(l * 0.48, 0.83);
-              const m: Pt = [p[0] * 1.21, p[1] * 1.21, p[2] - 0.23];
-              s.sweep(i, p, m, q, h * (0.091 + 0.018 * jitter), 1, steel, edge, 0.91, 0.3, 0.22, 0.34);
-            }
+          if (i < 4) {
+            const p = at(-0.5, 0.74),
+              q = at(0, 0.83);
+            const m: Pt = [p[0] * 1.21, p[1] * 1.21, p[2] - 0.23];
+            s.sweep(i, p, m, q, h * (0.091 + 0.018 * jitter), 1, steel, edge, 0.91, 0.3, 0.22, 0.34);
+          }
         }
       }
     }
@@ -206,7 +187,7 @@ function mouth(s: Skin) {
       b = top ? 0 : jaw,
       size = top ? 1 : 0.94;
     // Half-dome above a vaulted palate, returned under a double lip.
-    s.grid(s.near ? 28 : 16, s.near ? 27 : 16, (u, v) => {
+    s.grid(s.near ? 20 : 10, s.near ? 21 : 10, (u, v) => {
       const a = (u - 0.5) * PI,
         z = v * 6.18 - 0.68,
         w = breadth(z),
@@ -214,10 +195,10 @@ function mouth(s: Skin) {
       const lift = pow(max(0, cos(a)), 0.68);
       const h = (top ? 2.68 - z * 0.24 : 1.67 - z * 0.165) * lift * (0.25 + 0.75 * min(1, w / 1.42));
       const y = sign * (lip(z) + h + 0.05 * sin(9 * a + z * 4) * lift);
-      const c = rim > 0.972 ? 0x967369 : top ? 0x696071 : 0xaf8c7c;
+      const c = rim > 0.972 ? 0x946455 : top ? 0xa79591 : 0xb39986;
       s.v(size * w * sin(a), y, z * size, b, c, 0.65 + 0.18 * cos(14 * a + v * 7), 0.25);
     });
-    s.grid(s.near ? 24 : 12, s.near ? 24 : 14, (u, v) => {
+    s.grid(s.near ? 16 : 6, s.near ? 16 : 6, (u, v) => {
       const x = 2 * u - 1,
         z = 5.5 * v,
         w = breadth(z);
@@ -229,8 +210,8 @@ function mouth(s: Skin) {
         const z = [1.09, 1.74, 2.34, 2.94, 3.54, 4.19, 4.86, 5.21, 5.425][j];
         const x = side * (breadth(z) - 0.31) * size;
         const y = sign * lip(z);
-        const length = (0.67 + 0.19 * sin(j * 8.33) + (j === 6 ? 0.71 : j === 4 ? 0.21 : 0)) * (top ? 1 : 0.72);
-        const r = (j === 6 ? 0.298 : 0.19 + 0.038 * sin(j * 7.77)) * (top ? 1 : 0.89);
+        const length = (0.69 + 0.13 * sin(j * 8.33) + (j === 6 ? 0.615 : j === 4 ? 0.18 : 0)) * (top ? 1 : 0.72);
+        const r = (j === 6 ? 0.318 : 0.217 + 0.031 * sin(j * 7.77)) * (top ? 1 : 0.89);
         s.sweep(
           b,
           [x, y + sign * 0.19, z * size],
@@ -238,12 +219,22 @@ function mouth(s: Skin) {
           [x * 0.89, y - sign * length, z * size - 0.34],
           r,
           1,
-          0x91603e,
-          0xffebc3,
+          0xb98756,
+          0xffefc7,
           0.39,
           1,
         );
       }
+      // The second, shorter row hooks back from the palate. Leave a
+      // gap behind the two big fangs so their silhouette stays distinct.
+      if (top && s.near)
+        for (let i = 0; i < 7; i++) {
+          const z = 1.62 + i * 0.49,
+            x = side * (breadth(z) - 0.78);
+          const y = lip(z),
+            length = 0.39 + 0.09 * sin(8 * i);
+          s.sweep(0, [x, y + 0.21, z], [x * 0.98, y - 0.24, z], [x * 0.92, y - length, z - 0.27], 0.133, 1, 0xa66a45, 0xffdb9a, 0.38, 1);
+        }
       s.sweep(
         b,
         [side * 2.36, 0.06 * sign, -0.48],
@@ -258,13 +249,13 @@ function mouth(s: Skin) {
     }
   }
   // The throat recesses behind the hinge. Radial ridges go almost black at depth.
-  s.grid(s.near ? 32 : 18, s.near ? 16 : 9, (u, v) => {
+  s.grid(s.near ? 24 : 10, s.near ? 12 : 5, (u, v) => {
     const a = tau * u,
       r = (1 - v) * (0.93 + 0.075 * cos(29 * v) + 0.06 * sin(a * 10));
     s.v(2.68 * r * sin(a), 2.34 * r * cos(a), 0.72 - v * 1.42, 0, gut, 0.97 * (1 - v) ** 2, inside, 0.5 - 0.49 * cos(a));
   });
   for (const d of [-1, 1]) {
-    s.grid(s.near ? 12 : 6, s.near ? 13 : 7, (u, v) => {
+    s.grid(s.near ? 8 : 4, s.near ? 8 : 4, (u, v) => {
       const h = 1 - 2 * v,
         z = 0.1 + u * (1.34 + 0.73 * h * h);
       s.v(
@@ -282,118 +273,92 @@ function mouth(s: Skin) {
   // Over the hinge outside: a fold of cheek from the lip to the jaw's rim. It is drawn back at its middle,
   // so the corner of the mouth is a corner whether she is shut or gaping, and bulges where the jaw muscle is.
   for (const d of [-1, 1])
-    s.grid(s.near ? 14 : 7, s.near ? 16 : 8, (u, v) => {
+    s.grid(s.near ? 11 : 5, s.near ? 10 : 4, (u, v) => {
       const mid = sin(PI * v);
       const rib = cos(26 * v + 3 * u);
       const z = -1.25 + u * (3.75 - 1.75 * mid);
       const y = mix(0.98, -1.12, v) + 0.12 * u * (1 - 2 * v);
-      const x = 2.67 - 0.18 * max(0, z) - 0.62 * pow(abs(2 * v - 1), 3) * (1 - 0.7 * u) + 0.36 * mid * (1 - u * 0.75) - 0.34 * pow(u, 6) + 0.028 * rib;
+      const x =
+        2.67 - 0.18 * max(0, z) - 0.62 * pow(abs(2 * v - 1), 3) * (1 - 0.7 * u) + 0.36 * mid * (1 - u * 0.75) - 0.34 * pow(u, 6) + 0.028 * rib;
       const c = u > 0.93 ? gum : v < 0.34 ? 0x7b6568 : 0xa98474;
       s.v(d * x, y, z, 0, c, 0.6 + 0.16 * rib + 0.2 * mid, 0.24, max(0.002, v * v * (3 - 2 * v)));
     });
-  s.sweep(jaw, [0, -0.35, 0.03], [0, 0.56, 2.37], [0, -0.14, 4.71], 1.03, 0.43, 0x672435, 0xb44759, 0.54, 0.68, 0.23);
-  s.sweep(jaw, [0, 0.07, 0.73], [0, 0.92, 2.72], [0, 0.01, 4.43], 0.059, 0.72, gut, 0x83243d, 0.34);
+  s.sweep(jaw, [0, -0.27, 0.03], [0, 0.52, 2.42], [0, 0.16, 4.36], 0.86, 0.37, 0x581321, 0x9e3045, 0.54, 0.62, 0.065);
+  s.sweep(jaw, [0, 0.07, 0.73], [0, 1.04, 2.72], [0, 0.16, 4.27], 0.059, 0.72, gut, 0x83243d, 0.34);
 }
 
 function skull(s: Skin) {
   for (const d of [-1, 1]) {
-    // Inset almond, lit violet iris under the sloping lid.
+    // A dark socket and a slit pupil. The outer lid shades the eye from above.
     const eye = (x: number, y: number, z: number, r: number, h: number, c: number, g: number) => {
-      s.grid(s.near ? 16 : 10, s.near ? 10 : 6, (u, v) => {
+      s.grid(s.near ? 12 : 6, s.near ? 6 : 3, (u, v) => {
         const a = u * tau,
           t = (v - 0.5) * PI;
         const z1 = cos(t) * sin(a) * r;
-        s.v(d * (x + 0.24 * r * cos(a) * cos(t) - z1 * 0.24), y + h * sin(t) - z1 * 0.25, z + z1, 0, c, 1, g);
+        s.v(d * (x + 0.35 * r * cos(a) * cos(t) - z1 * 0.33), y + h * sin(t) - z1 * 0.29, z + z1, 0, c, 1, g);
       });
     };
-    eye(2.277, 1.19, 2.45, 0.81, 0.373, 0x261928, 0.15);
-    eye(2.444, 1.17, 2.52, 0.431, 0.158, 0x9527fb, 1);
-    eye(2.548, 1.16, 2.57, 0.049, 0.134, 0x2a1030, 0.17);
+    eye(2.298, 1.18, 2.53, 0.72, 0.337, 0x211520, 0.15);
+    eye(2.493, 1.16, 2.59, 0.301, 0.183, 0xff930e, 1);
+    if (s.near) eye(2.591, 1.16, 2.595, 0.043, 0.151, 0x170e12, 0.17);
     for (const e of [-1, 1]) {
-      // Upper lid projects past the iris. Both folds taper into the orbit.
-      s.grid(s.near ? 16 : 9, s.near ? 6 : 3, (u, v) => {
+      s.grid(s.near ? 12 : 6, s.near ? 4 : 2, (u, v) => {
         const f = sin(PI * u),
           z = 1.48 + 1.98 * u;
-        const margin = 1.17 - 0.25 * (z - 2.52) + e * f * (0.146 + 0.42 * v);
-        const x = 2.23 - 0.245 * (z - 2.52) + f * (0.36 + 0.12 * sin(PI * v) - 0.33 * v);
+        const margin = 1.17 - 0.29 * (z - 2.52) + e * f * (0.16 + 0.42 * v);
+        const x = 2.23 - 0.32 * (z - 2.52) + f * (0.39 + 0.12 * sin(PI * v) - 0.33 * v);
         s.v(d * x, margin, z, 0, v === 0 ? 0x29172b : e > 0 ? steel : 0x836773, 0.55 + 0.38 * sin(PI * v), 0.32);
       });
     }
+    // A pair of split flanges. A pale arris turns sharply into the
+    // shadow over the eye, then runs back along the crest of the cheek.
+    for (const high of [true, false]) {
+      s.grid(s.near ? 15 : 6, s.near ? 6 : 3, (u, v) => {
+        const w = sin(PI * u) ** 0.63;
+        const notch = 0.14 * sin(17 * u + 0.4) + 0.07 * sin(37 * u + d);
+        const z = (high ? 3.57 : 2.06) - 4.29 * u - 0.46 * w * v;
+        const y = (high ? 1.07 + 1.03 * sin(u * 2.4) : 0.76 - 0.91 * u) + w * ((high ? 0.65 : 0.68) * v + notch);
+        const x = (high ? 1.96 : 2.43) + (high ? 1.02 : 0.99) * u + w * (0.79 - 0.59 * v + 0.16 * sin(tau * v) + notch * 0.6);
+        const c = v === 0 ? iron : v < 0.4 ? edge : v < 0.73 ? silver : steel;
+        s.v(d * x, y, z, 0, c, 0.82 + 0.17 * sin(19 * u + d * 5 + 4 * v), v === 0 ? 0.32 : 0.83);
+      });
+    }
     // Flared cheekbone returning around the joint and into the neck armour.
-    s.grid(s.near ? 14 : 8, s.near ? 9 : 5, (u, v) => {
+    s.grid(s.near ? 11 : 5, s.near ? 7 : 4, (u, v) => {
       const z = 2.82 - 4.91 * v - 0.44 * sin(u * PI),
         f = sin(PI * v);
       const x = 1.94 + 1.1 * v + 0.57 * f - 0.3 * cos(tau * u) + 0.08 * sin(14 * u + v * 5);
       const y = 0.51 + 1.37 * u - 0.93 * f * (1 - u) + 0.29 * v;
       s.v(d * x, y, z, 0, u < 0.15 ? iron : u > 0.87 ? silver : steel, 0.44 + 0.3 * f + 0.22 * sin(u * 9 + v * 5), 0.63);
     });
-    s.sweep(
-      0,
-      [d * 2.06, 0.89, 3.08],
-      [d * 3.33, 0.12, 1.18],
-      [d * 3.56, 0.4, -1.54],
-      0.27,
-      0.61,
-      steel,
-      silver,
-      0.9,
-      0.16,
-      0.015,
-      0.19,
-    );
-    s.sweep(
-      0,
-      [d * 2.08, 1.04, 3.35],
-      [d * 2.99, 2.15, 1.88],
-      [d * 3.29, 1.89, -0.81],
-      0.254,
-      0.78,
-      iron,
-      silver,
-      0.87,
-      0.18,
-      0.035,
-      0.14,
-    );
-    // A swept shield above the orbit and a smaller one over the jowl.
-    for (let j = 1; j < 3; j++) {
-      const x = 2.11 + j * 0.13,
-        y = 1.23 + j * 0.47;
-      s.sweep(
-        0,
-        [d * (1.6 - j * 0.24), y - 0.24, 3.8 - j * 0.5],
-        [d * (x + 0.52), y + 0.85, 1.95 - j * 0.6],
-        [d * (3.21 - j * 0.24), y - 0.34, -1.23 - j * 0.41],
-        0.52,
-        0.68,
-        steel,
-        j === 1 ? silver : steel,
-        0.78,
-        0.21,
-        0.025,
-        0.1,
-      );
-    }
+    s.sweep(0, [d * 2.06, 0.89, 3.08], [d * 3.33, 0.12, 1.18], [d * 3.56, 0.4, -1.54], 0.27, 0.61, steel, silver, 0.9, 0.16, 0.015, 0.19);
+    s.sweep(0, [d * 2.08, 1.04, 3.35], [d * 2.99, 2.15, 1.88], [d * 3.29, 1.89, -0.81], 0.254, 0.78, iron, silver, 0.87, 0.18, 0.035, 0.14);
     s.sweep(0, [d * 1.86, 0.64, 3.5], [d * 2.67, 0.12, 1.88], [d * 2.85, -0.02, -1.25], 0.33, 0.92, hide, steel, 0.51, 0.28, 0.19);
-    // Pits and nostrils follow the curvature of the end of the muzzle.
-    for (let j = 0; j < 5; j++) {
-      const z = 4.33 + j * 0.184,
-        w = breadth(z),
-        y = 0.47 + 0.24 * cos(j * 2.2);
-      const x = w * (1.003 - 0.134 * y * y);
-      s.sweep(
-        0,
-        [d * (x - 0.11), y, z - 0.15],
-        [d * (x + 0.021), y + 0.08, z],
-        [d * (x - 0.05), y, z + 0.12],
-        j === 0 ? 0.163 : 0.074,
-        0.77,
-        0x392534,
-        0x221623,
-        0.1,
-        0.37,
-        0.08,
-      );
+    // Rings follow the surface of the muzzle. Recess the black centres
+    // behind raised, bevelled rims and keep the bright edge on the nose.
+    for (const [z0, a0, r] of [
+      [4.69, 0.86, 0.191],
+      [4.79, 1.17, 0.155],
+      [4.43, 1.27, 0.121],
+      [5.015, 1.04, 0.113],
+      [4.17, 1.38, 0.061],
+    ] as const) {
+      if (!s.near && r < 0.15) continue;
+      s.grid(s.near ? 10 : 6, s.near ? 4 : 2, (u, v) => {
+        const z = z0 + r * 1.33 * v * sin(tau * u);
+        const a = a0 + r * 1.11 * v * cos(tau * u);
+        const h = (2.68 - z * 0.24 + 0.05 * sin(9 * a * d + z * 4)) * pow(cos(a), 0.68);
+        const lift = v === 1 ? -0.025 : v <= 0.5 ? 0.047 : 0.097;
+        s.v(
+          d * (breadth(z) + lift) * sin(a),
+          lip(z) + h + lift * cos(a),
+          z,
+          0,
+          v <= 0.5 ? 0x1d1117 : v === 1 ? steel : 0xbf9980,
+          1,
+          v <= 0.5 ? inside : 0.32,
+        );
+      });
     }
     // Old cut over the lip, pale healed rim and dark centre.
     for (const l of [0, 1])
@@ -413,7 +378,7 @@ function skull(s: Skin) {
   }
   // A plated bridge, broken into chevrons over the snout.
   for (let j = 0; j < 3; j++) {
-    s.grid(s.near ? 14 : 8, s.near ? 6 : 4, (u, v) => {
+    s.grid(s.near ? 12 : 6, s.near ? 5 : 3, (u, v) => {
       const x = u * 2 - 1,
         z = 5.23 - j * 1.18 - 1.51 * v - 0.84 * abs(x),
         a = x * 0.94;
@@ -422,29 +387,36 @@ function skull(s: Skin) {
       s.v(breadth(z) * sin(a) * f, y * f, z, 0, v === 1 ? iron : v < 0.18 ? silver : steel, 0.55 + 0.29 * cos(8 * x), 0.77);
     });
   }
-  for (let j = -2; j <= 2; j++) {
-    const x = j * 0.68;
-    s.sweep(
-      0,
-      [x * 0.42, 1.05, 5.31 - abs(x) * 0.46],
-      [x * 1.13, 2.65, 2.84],
-      [x * 1.18, 2.98 - 0.31 * abs(x), -1.96 + abs(x)],
-      0.51,
-      0.67,
-      steel,
-      j ? 0x817d8b : silver,
-      0.73,
-      0.18,
-      0.16,
-      0.103,
-    );
+  // Layered, angular capstones over the forehead. The centre ridge
+  // catches the key light even in the narrow view down a tunnel.
+  for (let j = 0; j < 3; j++) {
+    s.grid(s.near ? 16 : 6, s.near ? 6 : 3, (u, v) => {
+      const x = u * 2 - 1,
+        w = 1 - x * x,
+        n = 0.078 * sin(x * 14 + j * 7) + 0.054 * sin(34 * x + j * 5);
+      const z = 3.66 - j * 1.46 + 0.69 * w - 1.94 * v + n;
+      const y = lip(z) + (2.68 - z * 0.24) * pow(cos(1.12 * x), 0.68);
+      const relief = (0.27 + 0.18 * sin(PI * v) + n) * (1 - v ** 7);
+      s.v(
+        (breadth(z) + relief) * sin(x * 1.12),
+        y + relief,
+        z,
+        0,
+        v === 1 ? iron : v < 0.31 ? silver : 0x827f91,
+        0.94 + n + 0.12 * cos(x * 9),
+        0.79,
+      );
+    });
   }
 }
 
 export function queenGeometry(near: boolean) {
   const s = new Skin(near);
   body(s);
+  const bodyIndices = s.indices.length;
   mouth(s);
   skull(s);
-  return s.finish();
+  const geo = s.finish();
+  geo.userData.headTriangles = (s.indices.length - bodyIndices) / 3;
+  return geo;
 }

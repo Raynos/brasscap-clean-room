@@ -3,6 +3,7 @@
 // ground beside the train, and under the rock with her chin on the roofs and
 // the rest of her back along the cars. Metres; her own scale.
 import * as T from 'three/webgpu';
+import { LAYER_SHADOW_MOVE } from '../render/shadows';
 import { retire } from '../render/dispose';
 import {
   cameraPosition,
@@ -58,7 +59,7 @@ function queenMaterial() {
   m.emissiveNode = vec3(m.emissiveNode as T.Node<'vec3'>)
     .mul(float(1).sub(hollow.mul(0.94)))
     .add(sheen.mul(worn.mul(1.6).add(1)))
-    .add(vec3(1.45, 0.124, 5.3).mul(eye));
+    .add(vec3(4.8, 1.02, 0.012).mul(eye));
   return m as unknown as ShaderMaterial;
 }
 
@@ -131,6 +132,9 @@ export class QueenBody {
   readonly far = queenGeometry(false);
   readonly material = queenMaterial();
   readonly mesh = new T.SkinnedMesh(this.near, this.material as unknown as T.Material);
+  // The sun only needs the outline. Draw the distant skin into the moving
+  // shadow map, sharing the same palette of bone matrices as the colour pass.
+  readonly shadow = new T.SkinnedMesh(this.far, this.mesh.material);
   readonly spine = Array.from({ length: count }, () => new T.Bone());
   readonly mandible = new T.Bone();
   private readonly tangent = new T.Vector3();
@@ -145,6 +149,12 @@ export class QueenBody {
     this.mandible.name = 'queen-jaw';
     this.spine[0]!.add(this.mandible);
     this.mesh.bind(new T.Skeleton([...this.spine, this.mandible]));
+    this.shadow.bind(this.mesh.skeleton, this.mesh.bindMatrix);
+    this.shadow.name = 'Silver Queen shadow';
+    this.shadow.layers.set(LAYER_SHADOW_MOVE);
+    this.shadow.frustumCulled = false;
+    this.shadow.userData.cost = 'queen';
+    this.mesh.add(this.shadow);
     this.mesh.name = 'Silver Queen';
     this.mesh.userData.cost = 'queen';
     this.mesh.frustumCulled = false;
@@ -166,6 +176,8 @@ export class QueenBody {
   }
 
   pose(p: QueenPose): void {
+    // QueenFoe marks every descendant as a caster after construction.
+    this.mesh.layers.disable(LAYER_SHADOW_MOVE);
     if (p.bore) this.along(p);
     else this.reared(p);
   }
