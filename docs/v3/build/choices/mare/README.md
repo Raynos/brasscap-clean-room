@@ -114,3 +114,19 @@ centre, up from 433 mm. A source 5 m to the left brought that ear to
 With a 2.65 rad/s turn the body banked 0.136 radians. At the end of a
 simulated brake from 13 m/s the body dropped 131 mm, up from 99 mm.
 The ear swivel is subtle at the normal camera distance.
+
+## Leaving a fight
+
+The two simulated phone strips use a stationary aggressor 8 m ahead
+and the bay 2.70 m directly behind the drifter. The six frames sample
+0.2, 0.9, 1.4, 2.1, 4.9 and 11.5 seconds. Combat ends after frame five.
+
+At 2.1 seconds the old escape put her 1.34 m to the side and 5.33 m
+behind. The new one took her 6.10 m sideways and only 1.27 m behind.
+She waited 13.13 m away and returned to 2.75 m. Previously she stayed
+9.77 m away. Both runs clear this particular lens early. The extra
+lateral distance matters when the drifter or the camera turns.
+
+She checks the route underfoot before leaving. A whistle takes priority.
+If every exit fails, she stops and tries again. A forced return through
+a blocked route gives up after 12 seconds. The whistle is still available.
