@@ -9,7 +9,7 @@ import { mixCol, shade, type Col, type MeshBuilder } from '../../chars/build';
 import { hash1 } from '../../core/noise';
 import type { Dresser } from '../dress';
 import type { Hinges } from '../hinges';
-import { OCULUS, room } from '../mission';
+import { MISSION, OCULUS, room } from '../mission';
 import { IRON_DARK, hoop, mbox, rope, type V3 } from '../props/joinery';
 import { turned } from './furniture';
 import { BRASS, CLOTH, STONE, STONE_D, STONE_L, TIMBER, TORCH, candle } from './mission';
@@ -182,30 +182,46 @@ function ring(m: MeshBuilder, broken: boolean): void {
 }
 
 /**
- * The well's own lining, up out of the ring: courses of stone, each with more of the day on it than the one under,
- * and the day itself at the top (the drawn rock is shut there: a bore of 1.3 m is finer than its mesh).
+ * The shaft, from this ring up to the well-head's (well-head.ts): courses of stone, each with more of the day on it
+ * than the one under. It leans half a metre toward +z on the way: the rock's neck does (y 333 to 335.3, some 2 m wide,
+ * its middle at z 243.9), and stone that kept to the axis would have the rock standing in it.
  */
 function lining(m: MeshBuilder): void {
   const n = 12;
   const y0 = roofAt(0, 0) - 0.2;
-  const at = (a: number, y: number): V3 => [Math.sin(a) * 1.25, y, Math.cos(a) * 1.25];
-  for (let r = 0; r < 4; r++)
-    for (let i = 0; i < n; i++) {
-      const [a, b] = [((i + (r % 2) * 0.5 + 0.02) / n) * TAU, ((i + (r % 2) * 0.5 + 0.98) / n) * TAU];
-      const [ya, yb] = [y0 + r * 0.5 + 0.015, y0 + (r + 1) * 0.5 - 0.015];
-      const c = shade(STONE_L, (0.8 + 0.3 * R(r * 13 + i * 1.7)) * (0.9 + 0.75 * r));
-      side(m, [at(a, ya), at(b, ya), at(b, yb), at(a, yb)], at((a + b) / 2 + Math.PI, 0), [c, c, shade(c, 1.4), shade(c, 1.4)]);
-    }
-}
-
-/** The sky at the top of the well, `k` bright. */
-function day(m: MeshBuilder, k: number): void {
-  const y = roofAt(0, 0) + 0.1;
-  const [mid, rim]: [Col, Col] = [[1.9 * k, 2.2 * k, 2.4 * k], [1.5 * k, 1.3 * k, 1.05 * k]];
-  for (let i = 0; i < 16; i++) {
-    const p = (j: number, d: number): V3 => [Math.sin((j / 16) * TAU) * d, y, Math.cos((j / 16) * TAU) * d];
-    side(m, [p(i, 0), p(i, 1.26), p(i + 1, 1.26), p(i + 1, 0)], [0, -1, 0], [mid, rim, rim, mid]);
+  const top = MISSION.top - room('cistern').floorY;
+  /** [height over the floor, how far its middle is toward +z, radius] */
+  const way = [[y0, 0, 1.25], [top - 3.4, 0.22, 1.14], [top - 3, 0.5, 0.97], [top - 1, 0.5, 0.97], [top - 0.5, 0.1, 1.2], [top, 0, 1.32]] as const;
+  const at = (a: number, y: number, back = 0): V3 => {
+    let i = 0;
+    while (i < way.length - 2 && y > way[i + 1]![0]) i++;
+    const [p, q] = [way[i]!, way[i + 1]!];
+    const t = (y - p[0]) / (q[0] - p[0]);
+    const r = lerp(p[2], q[2], t) + back;
+    return [Math.sin(a) * r, y, Math.cos(a) * r + lerp(p[1], q[1], t)];
+  };
+  // courses between one bend and the next, so that no stone is bent
+  const beds: number[] = [y0];
+  for (let i = 0; i < way.length - 1; i++) {
+    const [p, q] = [way[i]![0], way[i + 1]![0]];
+    const k = Math.max(1, Math.round((q - p) / 0.34));
+    for (let j = 1; j <= k; j++) beds.push(lerp(p, q, j / k));
   }
+  m.grainPush(2);
+  for (let r = 0; r < beds.length - 1; r++) {
+    const [ya, yb] = [beds[r]!, beds[r + 1]!];
+    const lit = lerp(0.7, 1.25, r / (beds.length - 2));
+    for (let i = 0; i < n; i++) {
+      const [u, v] = [((i + (r % 2) * 0.5) / n) * TAU, ((i + (r % 2) * 0.5 + 1) / n) * TAU];
+      const inn: V3 = [-Math.sin((u + v) / 2), 0, -Math.cos((u + v) / 2)];
+      const c = shade(mixCol(R(r * 7 + i * 2.3) > 0.6 ? STONE_L : STONE, WET, 0.35 * (1 - r / beds.length)), (0.74 + 0.34 * R(r * 13 + i * 1.7)) * lit);
+      const [a, b] = [u + 0.014, v - 0.014];
+      side(m, [at(a, ya + 0.012), at(b, ya + 0.012), at(b, yb - 0.012), at(a, yb - 0.012)], inn, [shade(c, 0.86), shade(c, 0.9), shade(c, 1.12), shade(c, 1.08)]);
+      // the bed behind, seen in the joints
+      side(m, [at(u, ya, 0.03), at(v, ya, 0.03), at(v, yb, 0.03), at(u, yb, 0.03)], inn, shade(STONE_D, 0.34 * lit));
+    }
+  }
+  m.grainPop();
 }
 
 /** Ring `k` of `n` flags round a well, `r0` to `r1`, each worn to its edges; `skip` leaves out those gone back to dirt. */
@@ -395,12 +411,8 @@ export function buildCistern(d: Dresser): void {
       d.hinges.piece(WELL_WHOLE, m, true, () => {
         ring(m, false);
         bucket(m);
-        day(m, 0.5);
       });
-      d.hinges.piece(WELL_BROKEN, m, false, () => {
-        ring(m, true);
-        day(m, 1.6);
-      });
+      d.hinges.piece(WELL_BROKEN, m, false, () => ring(m, true));
       d.hinges.piece(BELL, m, false, () => fallen(m));
       // the flock's things, along the north wall
       hanging(m, 3.9, -4.5);

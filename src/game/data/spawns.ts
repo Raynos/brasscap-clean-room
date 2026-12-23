@@ -228,7 +228,7 @@ export const SPAWN_REGIONS: SpawnRegion[] = [
   region('lazy_k', '4-6', [
     // (eight between the two siege camps: mq03 asks for eight, and nobody should wait on a grave)
     // Pen rail and gate, then the well's trough and the hay wagon on the barn side.
-    siege('siege_north', 246.05, [[437.7, 228.65], [438.95, 230.32], [432.35, 235.25], [433.95, 234.15]]),
+    siege('siege_north', 246.05, [[437.7, 228.65], [438.95, 230.32], [433.8, 229.55], [433.95, 234.15]]),
     siege('siege_south', 251.45, [[434.4, 267.5], [433.95, 264.05], [435.7, 265.65], [432.62, 263.91]]),
     pack('range_wyrmlings', 408, 336, [WYL, WYL], { r: 6 }),
     pack('sisters_vultures', 452, 350, [VUL, VUL, VUL], { r: 6 }),
@@ -324,7 +324,8 @@ export const SPAWN_REGIONS: SpawnRegion[] = [
     pack('narrows_wyrms', 378, 214, [CWY, CWY], { y: 18, r: 3 }),
     camp('east_bank', 366, 242, [BRU, SHO, RID], { y: 18, r: 3 }),
     camp('basin_camp', 354, 276, [LOO, SHO, BRU], { y: 18 }),
-    pack('basin_wyrms', 348, 304, [CWY, CWY], { y: 18, r: 3 }),
+    // (down river of Rosa's camp, 46 m from the way to the foot of the climbing rope: whoever comes to learn the climb has it to themselves)
+    pack('basin_wyrms', 294, 323, [CWY, CWY], { y: 18, r: 3 }),
     camp('east_portal', 470, 165, [SHO, BRU, SHO], { y: 18 }),
     pack('north_bank_wyrms', 436, 112, [CWY, CWY], { y: 18, r: 3 }),
     lone('ne_ledge', 472, 83, LOO, { y: 128, yaw: S }),

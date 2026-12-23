@@ -63,6 +63,36 @@ it('gives all nineteen speakers their own clock and something to do, even when a
   expect(gap,where).toBeLessThan(.02);
 },60000);
 
+it('raises the brim for two seconds every six to ten, looking at a nearby visitor',()=>{
+  const visitor=new Vector3(0,0,3);
+  for(const [index,d] of NPCS.entries()){
+    const h=buildHumanoid(NPC_LOOKS[d.look],index+1),a=new HumanAnim(h);
+    a.seed=index*3.7+1;
+    a.setJob(trades[d.id as keyof typeof trades],true);
+    const starts:number[]=[];
+    let held=0;
+    for(let k=0;k<330;k++){
+      a.update(.1,visitor);
+      const r=a.rig.rot;
+      const pitch=r[B.hips*3]+r[B.spine*3]+r[B.chest*3]+r[B.head*3];
+      const up=Math.abs(pitch+.21)<.001;
+      if(up){
+        if(!held)starts.push(k);
+        held++;
+        expect(Math.abs(r[B.head*3+1])).toBeLessThan(.015);
+      }else if(held){
+        if(starts.length>1)expect(held,d.id).toBeGreaterThanOrEqual(19);
+        held=0;
+      }
+    }
+    expect(starts.length).toBeGreaterThanOrEqual(3);
+    for(let i=2;i<starts.length;i++){
+      expect(starts[i]-starts[i-1],d.id).toBeGreaterThanOrEqual(60);
+      expect(starts[i]-starts[i-1],d.id).toBeLessThanOrEqual(100);
+    }
+  }
+},60000);
+
 it('keeps both fists below the face for a full idle cycle even outside dialogue',()=>{
   let clearance=1,who='';
   const p=new Vector3(), q=new Vector3();

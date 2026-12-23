@@ -856,7 +856,8 @@ export class Vfx {
     // (sparks from a barrel a hand from the eye are specks, not the lamps they would be at their size across the street)
     const near = THREE.MathUtils.clamp(dist / 6, 0.14, 1);
     this.burst(at, { n: Math.round(3 * power), speed: [3, 11], dir, cone: 0.7, life: [0.12, 0.3], size: [0.035 * near, 0.07 * near], color: [9, 5.2, 1.6], add: true, gravity: 16, drag: 1.2 });
-    lights.add(_v.copy(at), 0xffb45a, 9 * power, { ttl: 0.07, priority: 5, intensity: 2.2 });
+    // (close by, his own sleeve is a hand from it: burnt white, and held so by a duel's slow time)
+    lights.add(_v.copy(at), 0xffb45a, 9 * power, { ttl: 0.07, priority: 5, intensity: close ? 0.7 : 2.2 });
   }
 
   /** Gun smoke: `n` cuts of it thrown along `dir`, each swelling from `r0` to `r1` metres as it slows and rises. */

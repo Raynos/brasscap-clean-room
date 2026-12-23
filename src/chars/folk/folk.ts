@@ -25,7 +25,7 @@ const BRING = { at: 5, gone: 6.5, after: 4 };
 const CLOSE = 1.7;
 let inCloseUp: Folk | null = null;
 
-export interface FolkOpts { tier?: string; look?: HumanLook; tails?: boolean; seed?: number; /** who draws: asked whether the card reads ASTC */ renderer?: { hasFeature(name: string): boolean } }
+export interface FolkOpts { ride?: boolean; tier?: string; look?: HumanLook; tails?: boolean; seed?: number; /** who draws: asked whether the card reads ASTC */ renderer?: { hasFeature(name: string): boolean } }
 
 const _v = new THREE.Vector3();
 const _m = new THREE.Matrix4();
@@ -305,9 +305,28 @@ export class Folk implements Humanoid {
     this.big = null;
   }
 
+  /** After the first picture, replace the rider's private mip chain once. */
+  async finishLocks(): Promise<void> {
+    const { file } = this;
+    if (!file.fullLocks || this.gone) return;
+    const first = file.locks;
+    try {
+      const full = await file.fullLocks();
+      if (this.gone || file.locks !== first) return;
+      file.locks = this.mats.hair.locks.value = full;
+      file.fullLocks = undefined;
+      if (this.nearFile) {
+        this.nearFile.locks = full;
+        this.nearFile.fullLocks = undefined;
+      }
+      first.dispose();
+    } catch (error) { console.warn('Keeping smaller hair texture', error); }
+  }
+
   /** for whoever takes this person out of the world */
   dispose(): void {
     this.gone = true;
+    if (this.file.fullLocks) this.file.locks.dispose();
     retire(this.root);
     this.iron.geometry.dispose();
     this.rig.skeleton.dispose();
@@ -404,6 +423,6 @@ export class Folk implements Humanoid {
 }
 
 export async function makeFolk(id: string, o: FolkOpts = {}): Promise<Folk> {
-  const [file] = await Promise.all([loadFolk(id, !!o.renderer?.hasFeature('texture-compression-astc')), prepareGrain()]);
+  const [file] = await Promise.all([loadFolk(id, !!o.renderer?.hasFeature('texture-compression-astc'), undefined, o.ride), prepareGrain()]);
   return new Folk(file, o);
 }

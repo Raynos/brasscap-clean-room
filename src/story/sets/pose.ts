@@ -5,6 +5,7 @@ import type { Humanoid } from '../../chars/humanoid';
 import { solveLimb } from '../../chars/rig';
 import { B } from '../../chars/skeleton';
 import type { WeaponModel } from '../../chars/weapons';
+import type { Hand } from '../props/hand';
 
 export type PoseMap = Partial<Record<keyof typeof B, readonly [number, number, number]>>;
 interface Animated {
@@ -17,6 +18,7 @@ const _p = new THREE.Quaternion();
 const _e = new THREE.Euler(0, 0, 0, 'ZXY');
 const _v = new THREE.Vector3();
 const _w = new THREE.Vector3();
+const _m = new THREE.Matrix4();
 
 export function setPose(h: Humanoid, p: PoseMap, k = 1): void {
   if (k <= 0) return;
@@ -64,6 +66,26 @@ export function lastWord(a: Animated, f: (dt: number) => void): () => void {
   return () => {
     if (a.anim.after === mine) a.anim.after = was;
   };
+}
+
+/**
+ * The tip of a made hand's first finger on `to`, a place of a page that lies flat in `desk` (y up off it, z toward
+ * who reads): the hand up the page and to the left, its back to the lens, the arm away over the reader's right.
+ */
+export function fingerOn(h: Hand, to: THREE.Vector3, desk: THREE.Object3D): void {
+  h.pose('point');
+  h.wrist(-0.25, 0.1);
+  const f = _v.set(-0.52, -0.42, -0.74).normalize();
+  const palm = _w.set(-0.2, -0.86, 0.34);
+  palm.addScaledVector(f, -palm.dot(f)).normalize();
+  const y = f.clone().negate();
+  const z = palm.clone().cross(y).normalize();
+  h.root.quaternion.setFromRotationMatrix(_m.makeBasis(palm, y, z));
+  h.root.position.set(0, 0, 0);
+  h.root.updateWorldMatrix(true, true);
+  // (the last joint of that finger, and the length of its tip)
+  const tip = desk.worldToLocal(h.bones[4]!.localToWorld(_v.set(0, -0.021, 0)));
+  h.root.position.copy(to).sub(tip);
 }
 
 /** What a face feels, if it is one that can (People's bodies have one; the old ones do not). */
