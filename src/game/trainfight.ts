@@ -146,6 +146,35 @@ export function bessShielded(q: CrewQuest): boolean {
   return q.state === 'active' && q.objective >= 0 && q.objective < q.bessAt;
 }
 
+/** Seconds Bess stays as hurt as she was left: the train has been round (about 100 s) and past whoever fell off it. */
+export const KEEPS = 150;
+
+/** What was done to her is not undone by a fall: only by dying, or by staying away. */
+export class Wounds {
+  private left = 1;
+  private at = -Infinity;
+  phase = 1;
+  /** Her share of health and what stage she is at, now. Returns the share she should have if that is not it. */
+  step(o: { now: number; frac: number; phase: number; aggro: boolean; dead: boolean }): number | null {
+    if (o.dead) {
+      this.left = 1;
+      this.phase = 1;
+      return null;
+    }
+    if (o.aggro) {
+      this.left = o.frac;
+      this.phase = o.phase;
+      this.at = o.now;
+      return null;
+    }
+    if (this.left >= 1) return null;
+    if (o.now - this.at < KEEPS) return this.left;
+    this.left = 1;
+    this.phase = 1;
+    return 1;
+  }
+}
+
 /** What Bess has the firebox doing: harder as she gets angrier. */
 export function bessThrottle(cruise: number, phase: number): number {
   return phase >= 3 ? cruise * 1.5 : phase >= 2 ? cruise * 1.25 : cruise;
@@ -232,6 +261,7 @@ export class TrainFight implements System {
   private boosted = false;
   private boostPhase = 1;
   private shielding = false;
+  private readonly wounds = new Wounds();
   private barkT = 0;
   private bessAt: number;
   private keyAt: number;
@@ -420,6 +450,12 @@ export class TrainFight implements System {
     // her guards first, while the job still counts them
     const shield = !!b && bessShielded(q);
     if (b) {
+      const w = this.wounds.step({ now: g.time, frac: b.hp / b.maxHp, phase: b.mem.phase ?? 1, aggro: b.aggro, dead: g.state.dead });
+      if (w !== null) {
+        b.hp = Math.max(1, Math.round(w * b.maxHp));
+        // (she does not say again what she has said)
+        b.mem.phase = this.wounds.phase;
+      }
       b.blind = !(this.watch.aboard || !!train.riding) && !b.aggro;
       if (shield) {
         b.setInvulnerable(true);
