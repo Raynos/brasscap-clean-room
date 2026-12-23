@@ -47,6 +47,8 @@ const IN_S = 0.4;
 /** Only bodies this near the lens are asked about, metres. */
 const NEAR = 9;
 
+/** A steer of the ordinary size: from its middle to its tail and to its nose, half as thick as it is with its legs, and what a lens keeps off it, metres. */
+const BEAST = { tail: 0.75, nose: 1.3, r: 0.6, lens: 0.4 } as const;
 /** Half a hat brim. */
 const HAT = 0.3;
 
@@ -152,6 +154,36 @@ export class BodyLens {
       if (segSegDist(_p, _q) < w.r) return true;
     }
     return false;
+  }
+
+  /**
+   * Does an animal stand across the line from `eye` to `p`, or is the lens in one? (For set shots, which step round it:
+   * Walt's thanks were spoken over the flank of a steer. The herd is one mesh, so none of them can fade by itself.)
+   */
+  beasts(eye: { x: number; y: number; z: number }, p: { x: number; y: number; z: number }): boolean {
+    for (const s of this.g.world?.dresser?.stock ?? []) if (this.across(eye, p, s.x, s.y + (s.pose === 'lie' ? 0.45 : 0.95) * s.scale, s.z, s.yaw, s.scale)) return true;
+    const h = this.g.horse;
+    return !!h?.present && !h.mounted && this.across(eye, p, h.pos.x, h.pos.y + 1.15, h.pos.z, h.yaw, 1.05);
+  }
+
+  /** Four legs and a long back: from the tail to the nose `k` times a steer, `BEAST` thick. */
+  private across(eye: { x: number; y: number; z: number }, p: { x: number; y: number; z: number }, x: number, y: number, z: number, yaw: number, k: number): boolean {
+    if (Math.abs(x - eye.x) > NEAR || Math.abs(z - eye.z) > NEAR) return false;
+    const s = Math.sin(yaw) * k;
+    const c = Math.cos(yaw) * k;
+    _q[0] = x - s * BEAST.tail;
+    _q[2] = z - c * BEAST.tail;
+    _q[3] = x + s * BEAST.nose;
+    _q[5] = z + c * BEAST.nose;
+    _q[1] = _q[4] = y;
+    if (segDist(eye.x, eye.y, eye.z, _q[0], y, _q[2], _q[3], y, _q[5]) < BEAST.r * k + BEAST.lens) return true;
+    _p[0] = eye.x;
+    _p[1] = eye.y;
+    _p[2] = eye.z;
+    _p[3] = p.x;
+    _p[4] = p.y;
+    _p[5] = p.z;
+    return segSegDist(_p, _q) < BEAST.r * k;
   }
 
   /** Where the foe the fight is with stands, or null (set by the rig each frame). */

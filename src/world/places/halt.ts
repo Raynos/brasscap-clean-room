@@ -27,9 +27,11 @@ export const PLATFORM = { floor: 1.15, edge: -1.9, back: -6.6, half: 15.4, wing:
 const DECKING: Col = 0x86664a;
 const FRAME: Col = 0x5a4030;
 const RAIL_WOOD: Col = 0x7c654e;
-const GREEN: Col = 0x35604a;
-const CREAM: Col = 0xe4d9bf;
-const TIN_RED: Col = 0x93402f;
+// In the deep red bounce off the walls the old cream went pink and
+// the station green was almost black, even in the middle of the day.
+const GREEN: Col = 0x33785e;
+const CREAM: Col = 0xc5dab5;
+const TIN_RED: Col = 0x86362c;
 const LINE_WHITE: Col = 0xd9cfb6;
 
 /** A point `s` along the line from the Halt and `lx` out from the rails, in the Halt's frame. */
@@ -122,7 +124,16 @@ export function platform(m: MeshBuilder, f: Frame, s0: number, groundAt: (x: num
     for (const i of [0, 2]) baulk(m, P(at[i]!, cap - 0.16), P(at[1]!, y), 0.07, 0.13, shade(FRAME, 1.12), { seed: seed + 2 + i, caps: 0 });
     const next = bents[k + 1];
     if (next === undefined) return;
-    rows(cut(next)).forEach((p, i) => baulk(m, P(at[i]!, Y - 0.17), P(p, Y - 0.17), 0.12, 0.17, shade(FRAME, i ? 0.95 : 1.2), { seed: seed + 5 + i, caps: 0 }));
+    const other = rows(cut(next));
+    other.forEach((p, i) => baulk(m, P(at[i]!, Y - 0.17), P(p, Y - 0.17), 0.12, 0.17, shade(FRAME, i ? 0.95 : 1.2), { seed: seed + 5 + i, caps: 0 }));
+    // Knee braces spring from the actual bents. The short bays at the
+    // ends turn more sharply than those in front of the waiting room.
+    const a = at[0]!, b = other[0]!;
+    const t = Math.min(0.43, 1.08 / Math.hypot(b[0] - a[0], b[1] - a[1]));
+    for (const [p, q] of [[a, b], [b, a]] as const) {
+      const bottom = Math.max(foot(...p) + 0.26, Y - 1.27);
+      baulk(m, P(p, bottom), [p[0] + (q[0] - p[0]) * t, Y - 0.22, p[1] + (q[1] - p[1]) * t], 0.16, 0.19, 0x936843, { seed, caps: 0 });
+    }
   });
 
   // ---- the yard, square to the house: boards along the line in three lengths, butted over the joists
@@ -271,7 +282,7 @@ const PORCH = 1.75;
  */
 export function stationHouse(d: Dresser, x: number, z: number, yaw: number, y: number): void {
   const pane = { k: 'win', w: 1.4, h: 1.45, y: 1.86 - 1.45 / 2 - FL, lit: 0 } as const;
-  const side = { k: 'win', w: 1.1, h: 1.4, y: 0.86, lit: 0 } as const;
+  const side = { k: 'win', w: 1.1, h: 1.4, y: 0.86, lit: 2 } as const;
   house(d, x, z, yaw, {
     w: W,
     dep: 6.4,
@@ -284,15 +295,15 @@ export function stationHouse(d: Dresser, x: number, z: number, yaw: number, y: n
     trim: GREEN,
     tin: true,
     paint: TIN_RED,
-    door: shade(GREEN, 1.1),
+    door: shade(GREEN, 1.38),
     porch: PORCH,
     porchH: 2.6,
     onDeck: true,
     bays: 3,
-    front: [{ ...pane, u: -3.16 }, { k: 'door', u: 0, over: true, lit: 0 }, { ...pane, u: 3.16 }],
+    front: [{ ...pane, u: -3.16 }, { k: 'door', u: 0, over: true, lit: 1 }, { ...pane, u: 3.16 }],
     left: [{ ...side, u: 0 }],
     right: [{ ...side, u: 0 }],
-    back: [{ ...side, u: -2.6 }],
+    back: [{ ...side, u: -2.6, lit: 0 }],
     age: 0.3,
     finish: 'scroll',
     seed: 31,
@@ -306,6 +317,28 @@ export function stationHouse(d: Dresser, x: number, z: number, yaw: number, y: n
       const zs = PORCH + 0.36;
       const ys = 3.62;
       slab(m, 0, ys, zs - 0.04, 5.0, 0.86, 0.06, shade(WOOD.dark, 0.85));
+      // Drip cap above the lettering, a narrow gilt line below. Leave
+      // the original bracket and the two boarded bays for reopening.
+      slab(m, 0, ys + 0.47, zs, 5.18, 0.07, 0.26, shade(GREEN, 1.4), 'xXYzZ');
+      slab(m, 0, ys - 0.43, zs + 0.051, 4.88, 0.033, 0.035, 0xd9aa5d, 'yYZ', 0.45);
+      for (const sign of [-1, 1]) {
+        // The porch beam and the boards below the sills carry the same
+        // two colours around the corner. Stop the boards short of the door.
+        const run = (W / 2 - 0.75);
+        const mid = sign * (0.75 + run / 2);
+        slab(m, mid, FL + 0.34, 0.062, run, 0.59, 0.055, shade(GREEN, 0.75), 'xXYZ');
+        slab(m, mid, FL + 0.64, 0.09, run, 0.066, 0.12, shade(GREEN, 1.36), 'xXyYZ');
+        for (let j = 1; j < 6; j++) slab(m, sign * (0.75 + j * run / 6), FL + 0.34, 0.098, 0.044, 0.53, 0.017, GREEN, 'xXZ');
+        slab(m, sign * W / 2, FL + 0.34, -3.2, 0.186, 0.59, 6.4, shade(GREEN, 0.75), 'xXYZ');
+        slab(m, sign * W / 2, FL + 0.64, -3.2, 0.26, 0.066, 6.4, shade(GREEN, 1.36), 'xXyYZ');
+      }
+      // Standing seams follow the roof pitch. A dark fold and a narrow
+      // sunward face make the red panels visible from across the cut.
+      for (let j = -8; j <= 8; j++) {
+        const x = j * 0.72;
+        baulk(m, [x, 5.53, -3.2], [x, 3.535, 0.12], 0.046, 0.068, j % 2 ? 0x773328 : 0x652829, { seed: 94 + j, caps: 2 });
+        baulk(m, [x, 3.52, 0], [x, 3.163, PORCH + 0.3], 0.043, 0.055, 0x753127, { seed: 137 + j, caps: 2 });
+      }
       d.sign(m, 'Brasscap Halt', 0, ys, zs, 4.8, 0.72, { bg: '#e8dcc0', ink: '#2c2420', border: '#2f5a44', sub: 'Brasscap & Sorrow R.R.' });
       for (const s of [-1, 1]) {
         baulk(m, [-2.52, ys + s * 0.41, zs + 0.005], [2.52, ys + s * 0.41, zs + 0.005], 0.1, 0.08, GREEN, { seed: 40 + s, caps: 3 });

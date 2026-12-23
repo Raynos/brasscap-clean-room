@@ -1,8 +1,7 @@
 # Motion
 
-The courier, V2 bodies and human foes share one animator. Old, heavy,
-brisk and tired walkers differ in timing, posture and swing. They bank
-into turns, brace to stop and rest with one foot out and one knee soft.
+One animator serves the courier, V2 bodies and human foes. Old, heavy,
+brisk and tired walkers differ in timing, posture and swing.
 
 - On flat ground, peak planted boot drift fell from 20.01 cm to 0.020 cm.
   I tracked heels and toes in three directions through stops and turns.
@@ -15,7 +14,10 @@ into turns, brace to stop and rest with one foot out and one knee soft.
   blow. The arena sample of 69 player and 15 foe blade contacts had the same
   worst gaps before and after the hit changes, 9.96 and 4.21 cm respectively.
 - Four falls settle with a knee up, a trapped arm, crossed knees or both
-  legs folded. The two get-ups move the hips at most 8.34 cm per 60 Hz tick.
+  legs folded. Solid should call `pl.anim.getUp()` once on safe ground.
+  In the 0.8 s rise the supporting wrist and front boot drifted under 1 mm.
+- On a 3.6 m roof jump, boot penetration fell from 118 mm to zero. The
+  heel held within 10 mm and the other foot caught up in 0.15–0.20 s.
 
 ## Town
 
@@ -64,16 +66,14 @@ The roll stays grounded through the tuck. Fight rules and timing are unchanged.
 In a duel, Jim's peak boot height error fell from 484 mm to under 0.001 mm.
 A shot takes the rider sideways. One boot holds the iron for 0.15 s, even
 at a charge. The mare runs on until the game retires the fallen rider.
-Every third roll slips the courier's hat between her shoulders. She lifts it
-by the left brim after 1.5 seconds of calm. The hand stayed within 1 mm
-of the mark on two lifts in six rolls. People will add the visible cord.
+Every third roll slips the courier's hat behind her. She lifts it by the
+brim after 1.5 seconds of calm. People will add the visible cord.
 
 ## Cost and proof
 
 [Eight-frame strips](choices/motion/) use a simulated phone at 402 × 874,
-3×, tier=phone. tools/look/fight.mjs cost times only motion in that browser.
-Median ms per update were 0.0085 for Crowe, 0.0102 for the gunhand, 0.0133
+3×, tier=phone. The roof replay uses a test ledge and the real player.
+Earlier medians in ms were 0.0085 for Crowe, 0.0102 for the gunhand, 0.0133
 for the moving reload and 0.0047 for a fleeing walker. Distant gang walkers
 at 64 m updated 15 times per second at 60 Hz. Gait, jobs and speech used
 0.006–0.032 ms on this Mac in the earlier runs. MOTION=1 prints measurements.
-TypeScript and 333 focused checks passed. The lead runs the merged suite.

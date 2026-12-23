@@ -18,7 +18,8 @@ export class Actor {
   anim: HumanAnim;
   private gone = false;
   constructor(look: HumanLook, private readonly seed: number, parent: THREE.Object3D) {
-    this.human = buildHumanoid(look, seed);
+    // (the hat on a bone of its own: some of them take it off)
+    this.human = buildHumanoid(look, seed, true);
     this.anim = new HumanAnim(this.human);
     this.anim.seed = seed * 1.7;
     castsDynamic(this.human.root);
@@ -36,6 +37,7 @@ export class Actor {
     this.anim = new HumanAnim(h);
     this.anim.seed = this.seed * 1.7;
     this.anim.loose = 1;
+    this.anim.still = was.still;
     // (a scene has the last word on them: on this body too)
     this.anim.after = was.after;
     for (const n of HELD) if (was.isPlaying(n)) this.anim.play(n, { exclusive: false });
