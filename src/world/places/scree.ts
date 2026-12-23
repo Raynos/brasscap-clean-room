@@ -4,6 +4,7 @@ import { Rng } from '../../core/noise';
 import type { Dresser } from '../dress';
 import { levelOf } from '../props/packs';
 import { turned } from './furniture';
+import { bank } from './talus';
 
 type Bed = [x: number, z: number, foot: number, yaw: number, scale: number, wedge?: boolean];
 
@@ -37,34 +38,38 @@ export function skirt(d: Dresser, x: number, z: number, yaw: number, length: num
 }
 
 export function widowsBend(d: Dresser): void {
-  // The high ledges key into the rising east face. The low row stops well
-  // short of the route from the north-east gate to the footbridge.
-  fall(d, [
-    [278.9, 254.7, 29.4, -0.61, 1.72], [281.5, 256.75, 26.92, 2.51, 1.43],
-    [283.2, 258.93, 24.85, -0.27, 1.27, true], [285.6, 259.3, 23.42, -0.42, 1.18, true], [293.8, 261.92, 18.06, 0.23, 1.16],
-    [297.5, 262.11, 17.7, 0.44, 0.91, true],
-    [277.1, 253.9, 25.7, -0.32, 2.22, true], [279.8, 256.1, 24.7, -0.94, 1.76],
-    [280.5, 257.7, 21.51, -1.1, 1.84, true], [284.2, 258.9, 21.93, 0.28, 1.45],
-    [287.5, 260.3, 19.4, -0.35, 1.5], [291.1, 260.65, 18.46, -0.04, 1.36, true],
-    [276.7, 253.6, 22.5, -0.95, 1.7], [278.3, 255.2, 20.1, -0.39, 1.6, true],
-    [279.7, 257.8, 19.3, -0.63, 1.7], [283.4, 259.8, 18.4, 0.24, 1.55, true],
-    [275, 254, 16.6, -0.78, 1.29, true], [277.1, 257, 16.5, -1.27, 1.21],
-    [280.5, 259.9, 16.58, -0.51, 1.18], [284.3, 261.4, 16.61, 0.17, 1.12],
-    [287.9, 262.2, 16.76, 0.54, 0.69, true], [291, 262.4, 16.82, -0.35, 0.94],
-    [295, 263.1, 16.73, 0.32, 0.78], [298.5, 263.2, 16.68, -0.5, 0.54, true],
-  ]);
+  // The rim disappears into the rock. Leave the footbridge approach and
+  // the diagonal out through the gate clear below the western end.
+  const fan = bank(d, [
+    [[273, 16, 248], [272, 16, 252]],
+    [[276, 34.6, 251.2], [274.2, 16.3, 255.9]],
+    [[279, 35.1, 255.6], [276.5, 16.3, 259.4]],
+    [[282, 34.5, 258.65], [280.4, 16.4, 263.1]],
+    [[286, 32.2, 259.61], [284.3, 16.4, 265.3]],
+    [[290.8, 29.6, 259.95], [290, 16.3, 266.1]],
+    [[295, 26.4, 261.1], [295.3, 16.4, 265.6]],
+    [[299.8, 22.8, 261.25], [301, 16.3, 265.2]],
+    [[304, 16.2, 260.5], [305, 16.3, 263.2]],
+  ], 183);
+  fan.stone(2.95, 0.18, 0.80, 1.32, 'fall_slab');
+  fan.stone(3.24, 0.46, 0.08, 1.15, 'fall_slab');
+  fan.stone(4.85, 0.35, 0.22, 0.86, 'fall_wedge');
+  fan.stone(1.73, 0.62, -0.32, 0.74, 'fall_wedge');
+  const green = (name: string, u: number, v: number, yaw: number, size: number) => {
+    const { p } = fan.seat(u, v);
+    d.put(name, p.x, p.y - 0.12, p.z, yaw, size, [0.35, 0.47, 0.52]);
+  };
+  green('mesquite_c', 2.08, 0.38, -0.9, 1);
+  green('mesquite_b', 6.37, 0.24, 2.5, 0.91);
+  green('juniper_b', 1.59, 0.49, 0.43, 0.68);
+  green('sage_a', 3.46, 0.32, 0.6, 1.34);
+  green('sage_c', 3.72, 0.36, 2.3, 1.06);
+  green('sage_c', 5.27, 0.67, 0, 1.16);
+  green('yucca', 3.72, 0.29, 2.3, 1.26);
+  const { p } = fan.seat(2.65, 0.61);
+  d.packs.place('pear_1', p.x, p.z, -0.7, p.y - 0.14, 1.3, { solid: false, bare: true });
   skirt(d, 274.9, 258.2, -0.58, 9, 47);
-  skirt(d, 282.5, 262.9, -0.08, 18, 192);
-  d.put('mesquite_c', 279.6, 26.93, 259.23, -0.9, 1.02, [0.59, 0.7, 0.64]);
-  d.put('mesquite_b', 296.75, 19.79, 262.72, 2.5, 0.85, [0.62, 0.72, 0.69]);
-  d.put('sage_a', 282.45, 29.36, 259.5, 0.6, 1.34);
-  d.put('sage_c', 283.5, 29.26, 259.8, 2.3, 0.92);
-  d.put('yucca', 278.2, 27.46, 257.6, 2.3, 1.26);
-  d.packs.place('pear_1', 281.57, 260.44, -0.7, 25.99, 1.35, { solid: false });
-  d.packs.place('fall_chips', 281.74, 259.34, -0.84, 28.84, 1.05, { bare: true });
-  d.packs.place('fall_chips', 285.2, 260.54, -0.05, 25.38, 1.16, { bare: true });
-  d.packs.place('fall_chips', 290.35, 262, -0.4, 21.32, 0.97, { bare: true });
-  d.packs.place('fall_chips', 284, 261.17, 0.46, 23.98, 1.09, { bare: true });
+  skirt(d, 282.5, 263.7, -0.08, 18, 192);
   d.put('yucca', 281.2, 16.76, 262.4, 0.9, 1.35);
   d.packs.place('pear_1', 278.4, 260.42, -0.86, 16.76, 1.3, { solid: false });
 
