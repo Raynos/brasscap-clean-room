@@ -123,7 +123,7 @@ const CAMP: Burst[] = [
 ];
 type Travel = 'hoof' | 'boot' | 'wheel' | 'dodge';
 const travel: Burst = { shape: 'dust', n: 1, dir: back, cone: 0.49, speed: [0, 0], life: [0, 0], size: [0, 0], grow: 1.84, color: [0,0,0], drag: 2.6, spread: 0.055 };
-const grit: Burst = { shape: 'soil', n: 2, dir: back, cone: 0.54, speed: [1.3, 3.9], life: [0.2, 0.42], size: [0.023, 0.048], color: travel.color, up: 0.95, gravity: 10 };
+const grit: Burst = { shape: 'soil', n: 2, dir: back, cone: 0.54, speed: [1.3, 3.9], life: [0.2, 0.42], size: [0.015, 0.032], alpha: 0.38, color: travel.color, up: 0.95, gravity: 10 };
 function widthAt(w: number, scale: number, d: number, lo: number, hi: number, k: number) {
   return THREE.MathUtils.clamp(w * scale * k / d, lo, hi) * d / scale;
 }
@@ -726,7 +726,7 @@ export class Vfx {
     back.y = directed ? (hoof ? 0.46 : 0.16) : 1;
     travel.cone = directed ? 0.43 : 1.44;
     const speed = boot ? 2.8 : hoof ? 4.1 : dodge ? 9.4 : kind === 'wheel' ? 6.6 : 1.8 * size;
-    travel.alpha = hoof ? 0.43 : boot ? 0.56 : 0.45;
+    travel.alpha = hoof ? 0.52 : boot ? 0.62 : 0.45;
     travel.n = Math.max(2, Math.round(5 * amount));
     travel.speed[0] = speed * 0.29;
     travel.speed[1] = speed;
