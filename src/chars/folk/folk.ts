@@ -273,6 +273,11 @@ export class Folk implements Humanoid {
       this.near = 'none';
     }
     // the turn goes to a face that is seen (the drifter in a talk is seen from behind), and to whoever speaks before anyone
+    if (this.big) {
+      // A slow frame while the pair uploads mustn't swallow the whole dissolve.
+      const focus = this.mats.flesh.focus;
+      focus.value = Math.min(1, focus.value + Math.min(dt, 0.05) / 0.4);
+    }
     const says = !!this.face.line;
     const close = seen && this.near === 'here' && this.level === 'near' && (says || (far < CLOSE && this.facing > 0.1));
     if (close && !this.noBig && inCloseUp !== this && (!inCloseUp || (says && !inCloseUp.face.line))) {
@@ -280,11 +285,11 @@ export class Folk implements Humanoid {
       inCloseUp = this;
       const request = this.pendingFace = closeUp(this.file);
       request.then((p) => {
-        if (!p) return;
         if (this.pendingFace !== request || this.big || this.gone) return p.forEach((t) => t.dispose());
         this.big = p;
         this.mats.flesh.face.value = p[0];
         this.mats.flesh.lines.value = p[1];
+        this.mats.flesh.focus.value = 0;
       }).catch((e: unknown) => {
         if (this.pendingFace !== request) return;
         // (not asked for again by this one: the plain pictures do)
@@ -301,6 +306,7 @@ export class Folk implements Humanoid {
     if (!this.big) return;
     this.mats.flesh.face.value = this.file.color;
     this.mats.flesh.lines.value = this.file.detail;
+    this.mats.flesh.focus.value = 1;
     for (const t of this.big) t.dispose();
     this.big = null;
   }

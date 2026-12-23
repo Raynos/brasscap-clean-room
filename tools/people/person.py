@@ -573,7 +573,9 @@ def main(person, kind, work, out):
     for x, im in (('color', color), ('detail', detail)):
         for s in (510, 1024):
             im.convert('RGB').resize((s, s), Image.LANCZOS).save(f'{work}/out/{name}-{x}-{s}.png')
-        im.convert('RGB').resize((512, 512), Image.LANCZOS).save(f'{out}/{name}-{x}.webp', quality=88, method=6)  # (for a card that cannot read ASTC)
+        # The same two distances on cards without ASTC.
+        for s, suffix in ((512, ''), (1024, '-close')):
+            im.convert('RGB').resize((s, s), Image.LANCZOS).save(f'{out}/{name}-{x}{suffix}.webp', quality=88, method=6)
     locks_png = f'{work}/tmp/locks.png'
     if os.path.exists(locks_png):
         im = Image.open(locks_png)

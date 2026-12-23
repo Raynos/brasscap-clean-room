@@ -188,9 +188,11 @@ export async function rideLocks(url: string): Promise<Pick<FolkFile, 'locks' | '
 }
 
 /** the face at twice the size, for the one person in close-up; whoever asks frees it */
-export async function closeUp(file: FolkFile): Promise<[THREE.Texture, THREE.Texture] | null> {
-  if (!file.astc) return null;
-  const [color, detail] = await Promise.allSettled([fresh(`${file.base}-color-close`, true, true), fresh(`${file.base}-detail-close`, false, true)]);
+export async function closeUp(file: FolkFile): Promise<[THREE.Texture, THREE.Texture]> {
+  const [color, detail] = await Promise.allSettled([
+    fresh(`${file.base}-color-close`, true, file.astc),
+    fresh(`${file.base}-detail-close`, false, file.astc),
+  ]);
   if (color.status === 'fulfilled' && detail.status === 'fulfilled') return [color.value, detail.value];
   for (const t of [color, detail]) if (t.status === 'fulfilled') t.value.dispose();
   throw color.status === 'rejected' ? color.reason : (detail as PromiseRejectedResult).reason;

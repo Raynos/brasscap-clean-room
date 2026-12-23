@@ -144,8 +144,24 @@ export function fleshMaterial(file, h) {
   const skin = float(1).sub(step(0.5, id));
   const at = varying(positionGeometry);
   // --- skin
-  const map = texture(file.color, place);
-  const detail = texture(file.detail, place);
+  // At rest each channel costs one sample. Only the speaker's first few frames
+  // with a new pair need both. Keep the two bindings distinct even when they
+  // point at the same small picture during shader compilation.
+  const small = texture(file.color, place);
+  const smallLines = texture(file.detail, place);
+  m.face = texture(file.color, place);
+  m.lines = texture(file.detail, place);
+  m.face.mergeable = m.lines.mergeable = false;
+  m.focus = uniform(1);
+  const sharpen = (first, current) => Fn(() => {
+    const value = current.rgb.toVar();
+    If(m.focus.lessThan(1), () => {
+      value.assign(mix(first.rgb, value, smoothstep(0, 1, m.focus)));
+    });
+    return value;
+  })();
+  const map = sharpen(small, m.face);
+  const detail = sharpen(smallLines, m.lines);
   const pores = fabric(place.mul(vec2(34, 34)), 0);
   const near = smoothstep(1.5, 0.35, length(positionView));
   const mottled = mx_noise_float(at.mul(90)).mul(0.6).add(mx_noise_float(at.mul(260)).mul(0.4));
@@ -157,7 +173,7 @@ export function fleshMaterial(file, h) {
   for (const [i, e] of h.eyes.entries()) {
     const q = at.sub(e.xyz).div(vec3(0.0175, 0.0115, 0.03));
     const on = smoothstep(1, 0.5, length(vec3(q.x, q.y, q.z.sub(0.4).mul(0.6)))).mul(i ? h.shut.y : h.shut.x);
-    col = mix(col, map.level(5).rgb.mul(held).mul(vec3(0.92, 0.86, 0.84)), on.mul(0.8).mul(skin));
+    col = mix(col, small.level(5).rgb.mul(held).mul(vec3(0.92, 0.86, 0.84)), on.mul(0.8).mul(skin));
   }
   col = mix(col, vec3(0.42, 0.4, 0.38), h.clay);
   // --- the inside of the mouth: the deeper the darker
@@ -242,9 +258,6 @@ export function fleshMaterial(file, h) {
   m.emissiveNode = mix(lit, h.uFlashCol.mul(edge.mul(0.9).add(0.015)), h.uFlash);
   m.flesh = new FleshLight(skin.mul(float(1).sub(shell)).mul(info.planes ? 0.55 : 1), thinV.mul(skin), kept(h, info, { brim: 0.72, brow: 0.62, nose: info.planes ? 0 : 0.7, head: 0.85 }));
   m.uniforms = h;
-  // (the two pictures, so that a close-up can lend its own)
-  m.face = map;
-  m.lines = detail;
   return m;
 }
 
