@@ -44,9 +44,9 @@ export interface MarkWorld {
   ashore?: () => boolean;
 }
 
-/** Steps done on the train, and where it can be boarded again by whoever came off it. */
+/** Steps done on the train, and where it can be boarded again by whoever came off it: it eases through the Halt on every lap, and waits at Underhalt. */
 const ON_TRAIN: Record<string, string> = {
-  'train:engine': 'widow', boss_bess: 'widow', throttle_key: 'widow', 'train:captured': 'widow', 'scene:cord': 'widow',
+  'train:engine': 'brasscap_halt', boss_bess: 'brasscap_halt', throttle_key: 'brasscap_halt', 'train:captured': 'brasscap_halt', 'scene:cord': 'brasscap_halt',
   'queen:driven_off': 'underhalt', boss_silver_queen: 'underhalt',
 };
 export function boardsAt(o: ObjectiveDef): string | undefined {
