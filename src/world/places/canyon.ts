@@ -6,6 +6,7 @@ import { stationEquipment } from '../props/rolling-stops';
 import type { MeshBuilder } from '../../chars/build';
 import { mixCol, shade, type Col } from '../../chars/build';
 import { hash1 } from '../../core/noise';
+import { GROUPS_WORLD } from '../../physics/physics';
 import type { Dresser } from '../dress';
 import { haltWindows } from '../rail-fixtures';
 import { nameBoard } from './boards';
@@ -100,8 +101,14 @@ export function stairs(d: Dresser, x: number, z: number, yaw: number, yTop: numb
   if (!held) return;
   const turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.atan2(RISE, RUN), yaw, 0, 'YXZ'));
   for (const sx of [-1, 1]) {
-    const [rx, rz] = loc(fr, (sx * width) / 2, (n * RUN) / 2);
-    d.physics.addBox(new THREE.Vector3(rx, yTop - (n * RISE) / 2 + 0.48, rz), new THREE.Vector3(0.05, 0.42, (n * Math.hypot(RISE, RUN)) / 2), turn);
+    const at = (z: number): [number, number] => loc(fr, (sx * width) / 2, z);
+    const [[ax, az], [rx, rz], [ex, ez]] = [at(0), at((n * RUN) / 2), at(n * RUN)];
+    d.physics.addBox(new THREE.Vector3(rx, yTop - (n * RISE) / 2 + 0.48, rz), new THREE.Vector3(0.05, 0.42, (n * Math.hypot(RISE, RUN)) / 2), turn, GROUPS_WORLD, {
+      a: [ax, yTop, az],
+      b: [ex, yTop - n * RISE, ez],
+      rails: [[0.5, 0.38, 0.05], [0.95, 0.95, 0.055]],
+      stakes: [],
+    });
   }
 }
 
@@ -176,10 +183,10 @@ export function buildHalt(d: Dresser, keep: KeepOut[]): void {
   );
   platformFloor(d, f, s0);
   // rails are solid too
-  d.solid(f.x, f.z, f.yaw, f.y, X0 + 0.08, DECK + 0.55, (Z0 - 7.2) / 2, 0.07, 0.55, (-7.2 - Z0) / 2);
-  d.solid(f.x, f.z, f.yaw, f.y, X0 + 0.08, DECK + 0.55, (Z1 - 4.8) / 2, 0.07, 0.55, (Z1 + 4.8) / 2);
-  d.solid(f.x, f.z, f.yaw, f.y, (X0 + X1) / 2, DECK + 0.55, Z0 + 0.08, (X1 - X0) / 2, 0.55, 0.07);
-  d.solid(f.x, f.z, f.yaw, f.y, (-13.22 + X1) / 2, DECK + 0.55, Z1 - 0.08, (X1 + 13.22) / 2, 0.55, 0.07);
+  d.rails(f.x, f.z, f.yaw, f.y, X0 + 0.08, DECK + 0.55, (Z0 - 7.2) / 2, 0.07, 0.55, (-7.2 - Z0) / 2, [0.52, 0.99], 0.065);
+  d.rails(f.x, f.z, f.yaw, f.y, X0 + 0.08, DECK + 0.55, (Z1 - 4.8) / 2, 0.07, 0.55, (Z1 + 4.8) / 2, [0.52, 0.99], 0.065);
+  d.rails(f.x, f.z, f.yaw, f.y, (X0 + X1) / 2, DECK + 0.55, Z0 + 0.08, (X1 - X0) / 2, 0.55, 0.07, [0.52, 0.99], 0.065);
+  d.rails(f.x, f.z, f.yaw, f.y, (-13.22 + X1) / 2, DECK + 0.55, Z1 - 0.08, (X1 + 13.22) / 2, 0.55, 0.07, [0.52, 0.99], 0.065);
 
   // ---- the station house, facing the line
   const [bx, bz] = loc(f, -8.3, -0.8);
@@ -213,7 +220,7 @@ export function buildHalt(d: Dresser, keep: KeepOut[]): void {
     ly,
   );
   d.solid(sx, sz, f.yaw, ly, 0, -0.3, LAND / 2, W / 2, 0.3, LAND / 2);
-  for (const sgn of [-1, 1]) d.solid(sx, sz, f.yaw, ly, (sgn * W) / 2, 0.5, LAND / 2, 0.07, 0.55, LAND / 2);
+  for (const sgn of [-1, 1]) d.rails(sx, sz, f.yaw, ly, (sgn * W) / 2, 0.55, LAND / 2, 0.07, 0.55, LAND / 2, [0.52, 0.99], 0.065);
   [sx, sz] = loc(f, -14.4, lz + LAND);
   stairs(d, sx, sz, f.yaw, ly, W, 40, down);
 
@@ -404,7 +411,7 @@ export function buildLongDrop(d: Dresser, keep: KeepOut[]): void {
   // the deck, its rails, the frame posts, the engine
   d.solid(X, ZR, 0, ry, 0, DT - 0.15, (TIP - 3) / 2, 1.65, 0.15, (TIP + 3) / 2);
   for (const sx of [-1, 1]) {
-    d.solid(X, ZR, 0, ry, sx * 1.6, DT + 0.55, (TIP - 3) / 2, 0.07, 0.55, (TIP + 3) / 2);
+    d.rails(X, ZR, 0, ry, sx * 1.6, DT + 0.55, (TIP - 3) / 2, 0.07, 0.55, (TIP + 3) / 2, [0.55, 1.1], 0.04);
     d.solid(X, ZR, 0, ry, sx * 1.55, DT + 3.1, TIP - 0.2, 0.16, 3.1, 0.16);
     d.solid(X, ZR, 0, ry, sx * 1.55, DT + 3.1, TIP - 2.6, 0.14, 3.1, 0.14);
     d.post(X + sx * 3.4, ry - 0.6, ZR + 0.6, 0.3, 4);
@@ -447,9 +454,9 @@ export function buildLongDrop(d: Dresser, keep: KeepOut[]): void {
     by,
   );
   d.solid(X, LONG_DROP.z, 0, by, 0, -0.15, 0, 2.3, 0.15, 2.3);
-  d.solid(X, LONG_DROP.z, 0, by, -2.24, 0.55, 0, 0.07, 0.55, 2.3);
-  d.solid(X, LONG_DROP.z, 0, by, 2.24, 0.55, 0, 0.07, 0.55, 2.3);
-  d.solid(X, LONG_DROP.z, 0, by, 0, 0.55, -2.24, 2.3, 0.55, 0.07);
+  d.rails(X, LONG_DROP.z, 0, by, -2.24, 0.55, 0, 0.07, 0.55, 2.3, [0.525, 1.05], 0.04);
+  d.rails(X, LONG_DROP.z, 0, by, 2.24, 0.55, 0, 0.07, 0.55, 2.3, [0.525, 1.05], 0.04);
+  d.rails(X, LONG_DROP.z, 0, by, 0, 0.55, -2.24, 2.3, 0.55, 0.07, [0.525, 1.05], 0.04);
   stairs(d, X, LONG_DROP.z + 2.3, 0, by, 2.4);
   keep.push({ x: X, z: LONG_DROP.z + 2, r: 7 });
 }

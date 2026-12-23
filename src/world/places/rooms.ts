@@ -84,7 +84,7 @@ interface RoomDef {
 const TINT: V3 = [1.08, 0.98, 0.92];
 const BEAM: V3 = [1.55, 1.5, 1.45];
 
-const ROOM_BOXES: { mid: THREE.Vector3; half: THREE.Vector3; front: THREE.Vector3; fill: [number, number] }[] = [];
+export const ROOM_BOXES: { mid: THREE.Vector3; half: THREE.Vector3; front: THREE.Vector3; fill: [number, number] }[] = [];
 
 /**
  * Each frame: the room nearest the camera is the one the light knows about

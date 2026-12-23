@@ -1149,7 +1149,7 @@ export class Mobs implements System, MobHost {
     const pd = g.player.center(_a).distanceTo(pos);
     g.cam.shake(Math.max(0, 1.1 - pd / (radius * 4)));
     if (owner) {
-      if (pd < radius + 0.4 && (!volley || volley !== this.volleyHurt) && this.physics.lineOfSight(_b.copy(pos).setY(pos.y + 0.4), _a)) {
+      if (pd < radius + 0.4 && (!volley || volley !== this.volleyHurt) && this.physics.clearShot(_b.copy(pos).setY(pos.y + 0.4), _a)) {
         const fall = 1 - 0.5 * Math.min(1, pd / radius);
         if (this.hurtPlayerRaw(owner.level, owner.dmgMult, mult * fall, pos, owner.def.id, 9) && volley) this.volleyHurt = volley;
       }
@@ -1176,7 +1176,7 @@ export class Mobs implements System, MobHost {
         b.vel.y -= 20 * dt;
         const sp = b.vel.length();
         _n.copy(b.vel).divideScalar(sp || 1);
-        const h = this.physics.raycast(b.pos, _n, sp * dt + 0.06);
+        const h = this.physics.shot(b.pos, _n, sp * dt + 0.06);
         if (h) {
           b.pos.copy(h.point).addScaledVector(h.normal, 0.05);
           // one dull bounce, then it lies there fizzing
@@ -1225,7 +1225,7 @@ export class Mobs implements System, MobHost {
       s.vel.y -= s.g * dt;
       const sp = s.vel.length();
       _n.copy(s.vel).divideScalar(sp || 1);
-      const h = this.physics.raycast(s.pos, _n, sp * dt + 0.05);
+      const h = this.physics.shot(s.pos, _n, sp * dt + 0.05);
       let end = s.life <= 0;
       if (h) {
         s.pos.copy(h.point);

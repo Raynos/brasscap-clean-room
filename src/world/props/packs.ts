@@ -47,6 +47,8 @@ export const PACK_NAMES = PACKS.map((p) => p.pack);
 
 /** The shapes, by pack; empty until they are read (and in a test that does not ask for them). */
 const shapes = new Map<string, ArrayBuffer>();
+/** Use the same successful downloads when building off the main thread. */
+export const packShapes = (): ReadonlyMap<string, ArrayBuffer> => shapes;
 export const packsLoaded = (): boolean => shapes.size > 0;
 
 /** Hand over a pack's shapes, unpacked. */

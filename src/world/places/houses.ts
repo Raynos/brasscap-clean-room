@@ -241,9 +241,9 @@ function deck(d: Dresser, x0: number, x1: number, z0: number, z1: number, y: num
     d.solid(cx, cz, 0, y, hatch.x - cx, -T, (z0 + hatch.z - HS) / 2 - cz, HS, T, (hatch.z - HS - z0) / 2);
     d.solid(cx, cz, 0, y, hatch.x - cx, -T, (hatch.z + HS + z1) / 2 - cz, HS, T, (z1 - hatch.z - HS) / 2);
   } else d.solid(cx, cz, 0, y, 0, -T, 0, (x1 - x0) / 2, T, (z1 - z0) / 2);
-  if (rails.includes('s')) d.solid(cx, cz, 0, y, 0, 0.55, z1 - 0.08 - cz, (x1 - x0) / 2, 0.55, 0.07);
-  if (rails.includes('w')) d.solid(cx, cz, 0, y, x0 + 0.08 - cx, 0.55, (z0 + 3.2 + z1) / 2 - cz, 0.07, 0.55, (z1 - z0 - 3.2) / 2);
-  if (rails.includes('e')) d.solid(cx, cz, 0, y, x1 - 0.08 - cx, 0.55, (z0 + 3.2 + z1) / 2 - cz, 0.07, 0.55, (z1 - z0 - 3.2) / 2);
+  if (rails.includes('s')) d.rails(cx, cz, 0, y, 0, 0.55, z1 - 0.08 - cz, (x1 - x0) / 2, 0.55, 0.07, [1.0], 0.045);
+  if (rails.includes('w')) d.rails(cx, cz, 0, y, x0 + 0.08 - cx, 0.55, (z0 + 3.2 + z1) / 2 - cz, 0.07, 0.55, (z1 - z0 - 3.2) / 2, [1.0], 0.045);
+  if (rails.includes('e')) d.rails(cx, cz, 0, y, x1 - 0.08 - cx, 0.55, (z0 + 3.2 + z1) / 2 - cz, 0.07, 0.55, (z1 - z0 - 3.2) / 2, [1.0], 0.045);
 }
 
 /** A plank shack on a deck: board walls, a tin roof falling to the south, a door in the south wall. Solid. */

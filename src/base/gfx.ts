@@ -12,6 +12,7 @@
 // Flags: gl (the WebGL2 backend), tier=phone|desktop, pre (a prepass), nopre
 // (no screen-space effects), noao, notraa, lamps=N, noclust.
 import * as THREE from 'three/webgpu';
+import { changedPrefix } from '../render/stream';
 import {
   Fn, If, Loop, attribute, builtinAOContext, cameraPosition, clamp, dot, float, fract, length, log2, max, mix, mrt, normalView, output, packNormalToRGB, pass,
   positionGeometry, positionLocal, positionWorld, pow, sample, screenCoordinate, screenUV, sin, smoothstep, texture, uniform, unpackRGBToNormal, vec2, vec3, vec4, velocity,
@@ -279,13 +280,6 @@ export class BaseGfx {
       pipeline.outputNode = vec4(max(out.add(g.sub(0.5).mul(dot(out, vec3(0.3, 0.5, 0.2)).mul(0.012).add(0.005)).mul(float(1).sub(u.fade))), 0), 1);
     } else pipeline.outputNode = graded(1);
 
-    // the game warms its shaders up before the first frame. Three's own warm-up compiles for the
-    // canvas, which this frame never draws the scene to; drawing one whole frame compiles what is used.
-    renderer.compileAsync = async () => {
-      this.adopt();
-      this.pipeline.render();
-    };
-
     // ?cost: what each frame costs by pass and by source (cost.ts)
     if (q.has('cost')) this.cost = new CostMeter(renderer, camera, shadows);
     this.stat.backend = renderer.backend.isWebGPUBackend ? 'webgpu' : 'webgl2';
@@ -364,9 +358,8 @@ export class BaseGfx {
     m.polygonOffsetUnits = -3;
     const mesh = new THREE.InstancedMesh(g, m, 16);
     mesh.frustumCulled = false;
-    // all sixteen are always drawn (three sizes an instanced mesh's matrices when it first draws
-    // it); one with no figure to stand under has no size
-    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    // Three sizes the uniform from instanceMatrix.count (capacity), not mesh.count.
+    mesh.instanceMatrix.setUsage(THREE.StreamDrawUsage);
     mesh.renderOrder = 1;
     mesh.name = 'feet';
     return mesh;
@@ -400,7 +393,7 @@ export class BaseGfx {
     m.polygonOffsetUnits = -3;
     const mesh = new THREE.InstancedMesh(g, m, 16);
     mesh.frustumCulled = false;
-    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    mesh.instanceMatrix.setUsage(THREE.StreamDrawUsage);
     mesh.renderOrder = 1;
     mesh.name = 'lee';
     return mesh;
@@ -474,13 +467,14 @@ export class BaseGfx {
       this.feet.setMatrixAt(n, _footM);
       this.placeLee(n++, id, x, fy, z, half, (1 - Math.max(up, 0) / 2.5) * (1 - THREE.MathUtils.smoothstep(d, 34, 45)));
     }
-    _footM.makeScale(0, 0, 0);
-    while (n < 16) {
-      this.feet.setMatrixAt(n, _footM);
-      this.lee.setMatrixAt(n++, _footM);
-    }
-    this.feet.instanceMatrix.needsUpdate = this.lee.instanceMatrix.needsUpdate = true;
-    k.needsUpdate = this.lee.geometry.attributes.k.needsUpdate = this.lee.geometry.attributes.bow.needsUpdate = true;
+    changedPrefix(k, n);
+    changedPrefix(this.lee.geometry.attributes.k, n);
+    changedPrefix(this.lee.geometry.attributes.bow, n);
+    // Keep the 16-matrix uniform capacity fixed. Only the occupied instances
+    // draw, including when the previous frame had more feet than this one.
+    this.feet.count = this.lee.count = n;
+    changedPrefix(this.feet.instanceMatrix, n);
+    changedPrefix(this.lee.instanceMatrix, n);
     if (this.leeOf.size > 200) this.leeOf.clear();
   }
   private eye = 1;
@@ -552,6 +546,44 @@ export class BaseGfx {
   }
 
   render(dt: number, time: number): void {
+    const t0 = this.prepare(dt, time);
+    this.draw(t0);
+  }
+
+  /** Compile after posing the camera, lamps, bodies and their shadows. Compiling
+   * against the canvas or in sRGB misses the pipelines used by the scene. */
+  async firstRender(dt: number, time: number): Promise<void> {
+    this.prepare(dt, time);
+    const r = this.renderer;
+    const queue = r.backend.device?.queue;
+    const start = performance.now();
+    let result = 'fallback';
+    if (queue && this.scenePass.compileAsync) {
+      const output = r.outputColorSpace;
+      try {
+        // Match RenderPipeline.render while PassNode binds its own target.
+        r.outputColorSpace = THREE.ColorManagement.workingColorSpace;
+        await this.scenePass.compileAsync(r);
+        result = 'ready';
+      } catch (error) {
+        console.warn('Compiling on first draw instead', error);
+      } finally {
+        r.outputColorSpace = output;
+        // Precompilation can visit the shadow nodes without drawing a map.
+        this.shadows.farDirty = true;
+      }
+    }
+    performance.measure('startup:shaders', { start, detail: result });
+    performance.mark('boot:warm end');
+    performance.mark('boot:first render');
+    this.draw(performance.now());
+    performance.mark('boot:submitted');
+    // Do not advance the train or dismiss the title ahead of the first picture.
+    if (queue) await queue.onSubmittedWorkDone();
+    performance.mark('boot:gpu ready');
+  }
+
+  private prepare(dt: number, time: number): number {
     atmo.uTime.value = time;
     // (over a second, so the dust thins as he walks in and does not go out like a lamp)
     this.blown += (THREE.MathUtils.smoothstep(skyAtPoint(this.camera.position), 0.02, 0.16) - this.blown) * Math.min(1, dt * 1.5);
@@ -612,6 +644,11 @@ export class BaseGfx {
       if (!this.feet.parent) this.scene.add(this.feet, this.lee);
       this.placeFeet();
     }
+    return t0;
+  }
+
+  private draw(t0: number): void {
+    const stat = this.stat;
     this.cost?.begin();
     this.pipeline.render();
     if (import.meta.env.DEV) checkDetached(this.renderer, this.scene, t0 / 1000);

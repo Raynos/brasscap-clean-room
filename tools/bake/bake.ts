@@ -73,10 +73,11 @@ const lap = (label: string) => console.log(`[bake] ${label} (${((performance.now
 // ---------------------------------------------------------------- grid
 const cell = argVal('--cell', 2);
 // The determinism check runs the real density, crack closure and mesher on
-// a square of the north canyon wall. It never writes to the shipping bake.
+// the north canyon wall or mission butte. It never writes to the shipping bake.
 const checkRegion = args.includes('--check-region');
-const x0 = checkRegion ? 338 : -APRON;
-const z0 = checkRegion ? 78 : -APRON;
+const butte = checkRegion && args.includes('--butte');
+const x0 = butte ? 90 : checkRegion ? 338 : -APRON;
+const z0 = butte ? 212 : checkRegion ? 78 : -APRON;
 const y0 = 0;
 const nx = Math.round((checkRegion ? 48 : ZONE + 2 * APRON) / cell) + 1;
 const nz = nx;

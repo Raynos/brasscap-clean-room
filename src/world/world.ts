@@ -1,8 +1,7 @@
 // Builds everything that stands on the rock: towns, camps, tracks, plants.
 import * as THREE from 'three';
-import type { Physics } from '../physics/physics';
 import { lights } from '../render/lit';
-import { Dresser } from './dress';
+import { Dresser, type StaticSolids } from './dress';
 import { buildBootHill } from './places/boothill';
 import { buildBrasscap } from './places/brasscap';
 import { buildCanyonCamps } from './places/camps';
@@ -33,10 +32,16 @@ export interface World {
   update(dt: number, cam: THREE.Vector3, pumps?: boolean): void;
 }
 
-export function buildWorld(terrain: Terrain, physics: Physics, onProgress: (f: number) => void): World {
-  const d = new Dresser(physics, terrain);
-  const keep: KeepOut[] = [];
+export function buildWorld(terrain: Terrain, physics: StaticSolids, onProgress: (f: number) => void): World {
   terrain.setRoadMask(buildRoadMask((x, z) => terrain.heightAt(x, z)));
+  const d = new Dresser(physics, terrain);
+  const rail = placeWorld(d, onProgress);
+  return finishWorld(terrain, d, rail, d.finish(), onProgress);
+}
+
+/** Deterministic placement, also run by the one-shot construction worker. */
+export function placeWorld(d: Dresser, onProgress: (f: number) => void): Railroad {
+  const keep: KeepOut[] = [];
   registerNature(d);
   buildBrasscap(d, keep);
   const rail = buildRailroad(d, keep);
@@ -57,7 +62,10 @@ export function buildWorld(terrain: Terrain, physics: Physics, onProgress: (f: n
   scatterNature(d, keep);
   onProgress(0.8);
   buildGuards(d);
-  const group = d.finish();
+  return rail;
+}
+
+export function finishWorld(terrain: Terrain, d: Dresser, rail: Railroad, group: THREE.Group, onProgress: (f: number) => void): World {
   group.add(buildRiver((x, z) => terrain.heightAt(x, z)));
   for (const l of d.lamps) lights.add(l.pos, l.color, l.radius, { flicker: l.flicker, intensity: l.intensity ?? 1 });
   onProgress(1);
