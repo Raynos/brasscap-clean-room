@@ -56,7 +56,7 @@ try {
       let s = 3; const rand = () => ((s = (s * 16807) % 2147483647) / 2147483647);
       for (const id of ids) {
         const n = g.rpg.npcs.get(id);
-        if (!n || !n.pos) continue;
+        if (!n || !n.pos || n.free === false) continue; // (Wen in her cage is not to be talked to)
         let any = 0;
         for (const d of [1.2, 1.8, 2.4]) for (let q = 0; q < 6; q++) {
           const h = (n.yaw ?? 0) + (q - 2.5) * 0.45;
