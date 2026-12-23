@@ -143,10 +143,12 @@ const lensMask = (timbers = true) => {
   const across = length(rel.sub(dir.mul(t)));
   const between = smoothstep(-0.2, 0.1, t).mul(float(1).sub(smoothstep(len.sub(0.9), len.sub(0.45), t)));
   const onLine = float(1).sub(smoothstep(0.45, 0.8, across)).mul(between);
+  // (with the arm through a wall, that wall may be the one at his back: cut up to a hand from the middle of him)
+  const upTo = smoothstep(-0.2, 0.1, t).mul(float(1).sub(smoothstep(len.sub(mix(0.9, 0.3, air.lensFade.w)), len.sub(mix(0.45, 0.1, air.lensFade.w)), t)));
   const atLens = float(1).sub(smoothstep(0.5, 1.0, length(rel)));
   // (and, when the camera director finds no better spot, anything built: a surface filling the lens, or a face hidden)
   const nearAny = float(1).sub(smoothstep(0.95, 1.3, length(rel))).mul(air.lensFade.x);
-  const gone = max(max(onLine, atLens).mul(timber).mul(air.lensAt.w), max(nearAny, float(1).sub(smoothstep(air.lensFade.z.add(0.45), air.lensFade.z.add(0.8), across)).mul(between).mul(air.lensFade.y)));
+  const gone = max(max(onLine, atLens).mul(timber).mul(air.lensAt.w), max(nearAny, float(1).sub(smoothstep(air.lensFade.z.add(0.45), air.lensFade.z.add(0.8), across)).mul(upTo).mul(air.lensFade.y)));
   // (never what is under his knees: that is what he stands on)
   const over = positionWorld.y.sub(dot(positionWorld.xz, air.lensFoot.xy)).sub(air.lensFoot.z);
   return gone.mul(smoothstep(KNEE, KNEE + 0.15, over)).mul(1.02).lessThanEqual(door());

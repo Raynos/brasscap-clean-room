@@ -658,12 +658,14 @@ export class CameraRig {
     if (this.bodies) this.bodies.fight = fighting ? foe : null;
     this.bodies?.update(dt, cam.position, _hips, _head, whole || silent ? 'off' : e < 0.5 ? 'arm' : 'eye', shot && this.shot ? dir.of(this.shot.shot!) : null);
     // what fills the lens or hides him, judged by what is drawn, fades (the arm's own picture; a set shot is judged as it is chosen)
+    dir.through = !shot && this.throughT > 0;
     if (shot) atmo.uLensTo.value.copy(last.at);
     else {
       const p = this.armPoints;
       p.length = 0;
       p.push(_head, _hips);
-      dir.wideWant = 0;
+      // (through a wall on a walk: the whole of him, hat to knee)
+      dir.wideWant = dir.through ? 0.5 : 0;
       if (foe) {
         const fy = foe.y + (fighting ? foeTop(tall) * 0.6 : 1.1);
         p.push(this.foeAt.set(foe.x, fy, foe.z));

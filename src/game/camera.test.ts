@@ -195,7 +195,7 @@ describe('with his back to a house', () => {
       cam.update(1 / 60, pl);
       if (i > 60 && cam.heroAlpha < 0.99) gone++;
     }
-    return { gone, turned: Math.abs(cam.yaw), arm: cam.boomNow };
+    return { gone, turned: Math.abs(cam.yaw), arm: cam.boomNow, upTo: atmo.uLensFade.value.w, wide: atmo.uLensFade.value.z };
   };
   it.each([
     ['on a phone', 402 / 874],
@@ -205,10 +205,14 @@ describe('with his back to a house', () => {
     expect(held.gone).toBe(0);
     expect(held.arm).toBeGreaterThan(2);
     expect(held.turned).toBe(0);
+    // (in Fitch's the wall at his back stood whole: the hole stopped 0.45 m short of him, and the wall was nearer)
+    expect(held.upTo).toBe(1);
+    expect(held.wide).toBeGreaterThan(0.4);
     // (left alone it turns along the wall, as it did)
     const free = await stand(aspect, false);
     expect(free.gone).toBe(0);
     expect(free.turned).toBeGreaterThan(0.3);
+    expect(free.upTo).toBe(0);
   }, 60_000);
 });
 

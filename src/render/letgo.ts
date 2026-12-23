@@ -29,7 +29,8 @@ export function checkDetached(renderer: unknown, scene: THREE.Scene, now: number
     if (draw.scene !== scene) continue;
     let root = draw.object;
     while (root.parent) root = root.parent;
-    if (root === scene || root.userData.kept) {
+    // (three's own mesh for the sky hangs in no scene, and is drawn every frame)
+    if (root === scene || root.userData.kept || root.name === 'Background.mesh') {
       since.delete(draw);
       continue;
     }

@@ -420,6 +420,8 @@ export class Director {
   /** How much wider than a body what fades on the line is, metres: in a fight there are two to see. */
   wideWant = 0;
   private wide = 0;
+  /** The arm goes through what is built (camera.ts `throughT`): the hole reaches right up to him, or the wall at his back stays whole. */
+  through = false;
 
   /** Ease the fades and hand them to the materials. */
   fades(dt: number): void {
@@ -429,6 +431,6 @@ export class Director {
     // (more of him hidden than seen: twice as fast, he is out of the picture until it is done)
     this.fadeLine = this.wantLine && this.seen.sight < 0.5 ? Math.min(1, this.fadeLine + dt / 0.06) : ease(this.fadeLine, this.wantLine);
     this.wide += (this.wideWant - this.wide) * (1 - Math.exp(-dt * 6));
-    atmo.uLensFade.value.set(this.fadeNear, this.fadeLine, this.wide);
+    atmo.uLensFade.value.set(this.fadeNear, this.fadeLine, this.wide, this.through ? 1 : 0);
   }
 }

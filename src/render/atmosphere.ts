@@ -26,8 +26,8 @@ export const atmo = {
   uLensAt: { value: new THREE.Vector4(0, 0, 0, 0) },
   /** The drifter's chest, which the lens must see. */
   uLensTo: { value: new THREE.Vector3() },
-  /** The camera director's fades, 0..1: x everything built hard up against the lens, y everything built on the line from it to `uLensTo`, z how much wider than a body that line is, metres. */
-  uLensFade: { value: new THREE.Vector3() },
+  /** The camera director's fades, 0..1: x everything built hard up against the lens, y everything built on the line from it to `uLensTo`, z how much wider than a body that line is, metres, w 1 where it is to reach right up to him (the arm is through the wall at his back). */
+  uLensFade: { value: new THREE.Vector4() },
   /** What he stands on stays, whatever the two above say: the plane through his boots, as height = x * its x + z * its y + its z. See `KNEE`. */
   uLensFoot: { value: new THREE.Vector3(0, 0, -1e4) },
 };

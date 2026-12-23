@@ -91,7 +91,7 @@ export function lensRuns(w: LensWorld, pl: Player, aspect: number, places = TIGH
         step(cam.yaw);
         cam3.updateMatrixWorld(true);
         const eye = cam3.position;
-        const fade = (atmo as { uLensFade?: { value: THREE.Vector3 } }).uLensFade?.value;
+        const fade = (atmo as { uLensFade?: { value: THREE.Vector4 } }).uLensFade?.value;
         // every frame: is he hidden, and for how long at a stretch? (over half faded, he shows through)
         let seen = 0;
         for (const h of [1.1, 1.6]) {
