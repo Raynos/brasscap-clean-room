@@ -503,3 +503,113 @@ Two rows of five only. All faces unmasked except two metal helmets. Blank
 white space between every weapon and its neighbor.
 
 </details>
+
+## [05 · People of Brasscap](townsfolk.jpg)
+
+Twelve proposed civilians in three groups of four. The first four use the two
+townsman and two townswoman palettes in `looks.ts`. The numbers beside their
+jobs are ages. Their second row shows the work gesture that identifies them in
+a crowd. The courier is the scale reference.
+
+For forty people, start with eight work outfits. Give each five different head
+and hair combinations from this sheet. Fit hats to the head. Carry work tools
+on the hand or belt. Let the job determine the gesture. Fit the same shoulder
+and waist seams across lean, broad and stocky builds.
+
+| Outfit | Swap at the seam | Change the job with |
+| --- | --- | --- |
+| Clerk | Short vest, rolled cuffs | Ledger or slate |
+| Porter | Braces, open collar | Crate or water pail |
+| Dress | Cream yoke, belt, cuffs | Cloth roll or chalk |
+| Cook | Head wrap, canvas apron | Pan or pot |
+| Horse crew | Chaps, neckerchief | Rope or bridle |
+| Saddler | Leather bib, folded blanket | Awl or spanner |
+| Miner | Lamp cap, knee patches | Lamp or wire coil |
+| Sorter | Skirt, heavy apron | Ore pan or mechanic's tools |
+
+The mechanic and wire hand demonstrate the trouser and pack swaps. The
+teamster uses the porter's shirt with the wrangler's scarf. The painting
+enlarges the spanner and leaves the pot in midair. Brace it on the cook stand.
+Let the miner bend at the knees and keep the lamp level. The wire ends at the
+crop. Run it out to its anchor in the scene.
+
+<details>
+<summary>Painting prompts</summary>
+
+A 1.6:1 wide production character lineup sheet for an original frontier
+Western game set in the 1880s. Exactly TWO straight rows, SIX SEPARATE people
+per row. Pure white background, completely separate head to boots including
+negative space around every tool, all feet on a shared baseline, generous
+white gaps. All people fully clothed ordinary adult civilians, unarmed at
+work. Use the supplied reference for layout, craftsmanship and light ONLY.
+Replace every single outlaw with friendly ordinary adults. No weapons, no
+armor, no bandits. Handsome flat cut low-poly 3D models with characterful
+faces, sculpted angular planes, practical lived-in materials and warm muted
+colors. No letters, brands, labels, lines, scenery or extra props. Top row
+standing neutral, whole person facing us with work prop. Directly beneath each
+person the SAME EXACT character with same clothes in mid gesture of their
+work, in profile to the right, whole body. This is a casting sheet of
+different personalities and body types. SIX characters left to right, same
+order in both rows.
+1. 45-year-old fair lean male clerk, moustache, dark brown bowler, short brown
+vest, oatmeal shirt, dark pants, small closed book. Gesture opens ledger and
+writes with pencil.
+2. 54-year-old tall broad brown skinned bearded freight porter, tawny brimmed
+hat, ochre shirt, charcoal trousers, suspenders, heavy boots. Gesture lifting
+square wooden packing case.
+3. 20-year-old adult woman seamstress with tan skin dark long braid, hatless,
+rust full length dress with cream trim, roll of ivory cloth under arm, sewing
+pouch. Gesture holds up cloth for inspection.
+4. 68-year-old woman schoolmistress, pale, grey blonde bun and ivory flat brim
+hat, slate blue ankle length dress with ivory yoke, thin rim glasses, slate
+and chalk in hand. Gesture points while cradling blank slate.
+5. 38-year-old stout Black camp cook woman with dark brown skin, cinnabar head
+scarf, sage green blouse, floor length dark skirt, big canvas apron and black
+cook pot. Gesture stirs with long wooden spoon.
+6. 27-year-old wiry Mexican American horse handler with high tan straw hat,
+red short neck scarf, dusty blue shirt, brown leather chaps, large neatly
+coiled rope. Gesture pays out rope with both hands. 
+Keep all SIX in order, stylish adult characters, same casts on both rows.
+
+A 1.6:1 wide production character lineup sheet for an original frontier
+Western game set in the 1880s. Exactly TWO straight rows, SIX SEPARATE people
+per row. Pure white background, completely separate head to boots including
+negative space around every tool, all feet on a shared baseline, generous
+white gaps. All people fully clothed ordinary adult civilians, unarmed at
+work. Use the supplied reference for layout, craftsmanship and light ONLY.
+Replace every single outlaw with friendly ordinary adults. No weapons, no
+armor, no bandits. Handsome flat cut low-poly 3D models with characterful
+faces, sculpted angular planes, practical lived-in materials and warm muted
+colors. No letters, brands, labels, lines, scenery or extra props. Top row
+standing neutral, whole person facing us with work prop. Directly beneath each
+person the SAME EXACT character with same clothes in mid gesture of their
+work, in profile to the right, whole body. This is a casting sheet of
+different personalities and body types. SIX characters left to right, same
+order in both rows.
+Entirely new characters in the same world as the reference:
+1. 75 year old weathered camp saddle mender, wiry old man, long silver
+moustache, balding, small wire glasses, russet leather apron, folded blanket
+on shoulder, leather bridle in hand. Below bends to mend the leather strap.
+2. Tall Black 32 year old woman teamster with strong shoulders, straw
+cattleman hat, mustard scarf, indigo work shirt with rolled sleeves, high
+waist brown trousers, high boots, full tin bucket. Below strides purposefully
+carrying it.
+3. 48 year old bearded tan underground miner, squat strong, dark brown billed
+leather miner cap with brass oil lamp, dusty taupe shirt, suspenders, brown
+boots, brass mine lamp in hand. Below crouches to inspect ground, holding lamp
+out.
+4. 60 year old silver-haired woman ore sorter, stocky in patched indigo
+headwrap and faded blue-grey blouse, thick brown work apron over long umber
+work skirt, wooden pan of silver ore. Below sifts pan bent forward.
+5. 23 year old tall slender Chinese American man, dark short hair, faded rust
+collarless work shirt, braces, sturdy grey boots, canvas pack frame, coil of
+thick yellow wire over shoulder. Below pulls wire taut with gloves.
+6. 41 year old sturdy mine mechanic woman with freckles and auburn bun, miner
+cap with small brass lamp, soot grey shirt, brown leather vest, work trousers,
+big angular metal open ended wrench. Below reaches up to turn the raised
+wrench. 
+Six full length adults top row and six same working beneath. Separate the
+gestures and tools clearly with white space. All late 19th-century period, no
+modern plastic or electronics.
+
+</details>
