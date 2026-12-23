@@ -1,6 +1,7 @@
 import type { TerrainManifest } from './terrain';
 import type { FarManifest } from './farland';
 import { MAP_N } from './far';
+import { unpackMesh, type Buffers, type Chunk } from './mesh-pack';
 
 /** The bake and the loader agree on byte lengths before making any typed views. */
 export function groundSizes(m: TerrainManifest) {
@@ -43,19 +44,59 @@ function check(name: string, bytes: number, data: ArrayBuffer): ArrayBuffer {
   return data;
 }
 
-export async function loadGround(packed = typeof DecompressionStream !== 'undefined') {
+interface Ground {
+  manifest: TerrainManifest;
+  buffers: Buffers;
+  chunks: Chunk[];
+  remainder?: () => Promise<Chunk[]>;
+}
+
+export async function loadGround(packed = typeof DecompressionStream !== 'undefined', opening = false): Promise<Ground> {
   const manifest = await groundFile('manifest.json', packed, (data) => {
     const m = JSON.parse(new TextDecoder().decode(data)) as TerrainManifest;
     if (!Array.isArray(m.chunks) || !Object.values(groundSizes(m)).every(n => n > 0)) throw new Error('Invalid terrain manifest');
     return m;
   });
-  const buffers: Record<string, ArrayBuffer> = {};
-  await Promise.all(Object.entries(groundSizes(manifest)).map(async ([name, bytes]) => {
-    buffers[name] = await groundFile(name, packed, data => check(name, bytes, data));
-  }));
-  return { manifest, buffers };
+  const buffers: Buffers = {};
+  const sizes = groundSizes(manifest);
+  const read = async (name: keyof typeof sizes) => {
+    buffers[name] = await groundFile(name, packed, data => check(name, sizes[name], data));
+  };
+  const mesh = ['terrain.pos.bin', 'terrain.idx.bin', 'terrain.att.bin', 'terrain.west.bin'] as const;
+  const maps = Promise.all([read('height.bin'), read('probe.bin')]);
+  const all = manifest.chunks;
+  const stream = packed && manifest.stream;
+  if (!stream) {
+    await Promise.all([maps, ...mesh.map(read)]);
+    return { manifest, buffers, chunks: all };
+  }
+
+  for (const key of mesh) buffers[key] = new ArrayBuffer(sizes[key]);
+  const first = new Set(stream.first);
+  const near = all.filter((_, i) => first.has(i));
+  const away = all.filter((_, i) => !first.has(i));
+  const load = async (name: string, chunks: Chunk[]) => {
+    const data = new Uint8Array(await fetchWorld(name, true));
+    await unpackMesh(chunks, buffers, data);
+  };
+  // A missing transport file must leave the ordinary bake usable.
+  const fallback = () => Promise.all(mesh.map(read));
+  const remainder = async () => {
+    try {
+      await load('country.bin', away);
+    } catch {
+      await fallback();
+    }
+    return away;
+  };
+  let split = false;
+  await Promise.all([maps, load('opening.bin', near).then(() => { split = true; }, fallback)]);
+  if (!split) return { manifest, buffers, chunks: all };
+  if (opening) return { manifest, buffers, chunks: near, remainder };
+  await remainder();
+  return { manifest, buffers, chunks: all };
 }
 
 export async function farFile(name: string, bytes: number): Promise<ArrayBuffer> {
-  return check(name, bytes, await fetchWorld(name, false));
+  return groundFile(name, typeof DecompressionStream !== 'undefined', data => check(name, bytes, data));
 }

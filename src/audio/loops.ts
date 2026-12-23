@@ -136,12 +136,15 @@ export const LOOPS: Record<LoopName, LoopDef> = {
     vol: 1, range: 120, ref: 10, send: 0.3,
     build(L) {
       const S = L.S;
-      const [lp] = bed(S, 'brown', 'lowpass', 110, 0.9, 0.7);
+      const [lp] = bed(S, 'brown', 'lowpass', 110, 0.9, 0.5);
       const am = amStage(S, 0.7, 0.6);
       bed(S, 'pink', 'lowpass', 400, 0.7, 0.25, am.g);
-      S.con(S.osc('sine', 34, 0), S.gain(0.3), S.out);
+      // the ground grinding: all of it that a phone can play
+      bed(S, 'pink', 'bandpass', 620, 1.1, 0.5, am.g);
+      bed(S, 'pink', 'bandpass', 1300, 1.6, 0.18, am.g);
+      S.con(S.osc('sine', 34, 0), S.gain(0.22), S.out);
       const tick = pulses(L, () => r(0.08, 0.3) / sp(L), (E) => {
-        E.nz({ k: 'pink', ft: 'bandpass', f: r(500, 1500), q: 2, a: 0.01, d: r(0.08, 0.25), amp: r(0.05, 0.15) });
+        E.nz({ k: 'pink', ft: 'bandpass', f: r(500, 1500), q: 2, a: 0.01, d: r(0.08, 0.25), amp: r(0.2, 0.5) });
         if (Math.random() < 0.1) E.tone({ f: 60, f1: 35, d: 0.3, amp: 0.3 });
       });
       return { tick, setPitch: (p, now) => lp.frequency.setTargetAtTime(80 + 40 * clamp(p, 0, 3), now, 0.2) };

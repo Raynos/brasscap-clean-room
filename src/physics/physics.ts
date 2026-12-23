@@ -232,7 +232,21 @@ export class Physics {
    * alone: the camera's arm in a fight, where what is built fades instead.
    */
   rockOnly = false;
-  private readonly notThin = (c: RAPIER.Collider) => (!this.rockOnly || this.terrainHandles.has(c.handle)) && !this.thin.has(c.handle) && !this.around.has(c.handle) && !this.people.has(c.handle) && !this.veils.has(c.handle);
+  /**
+   * A car, a lift, a boat: what carries people. The lens never goes through one as it does through a wall
+   * (a caboose is not a wall but a room, and he would be on the far side of all of it); a crate on its deck
+   * it does. Asked once of each collider.
+   */
+  private readonly hull = (c: RAPIER.Collider): boolean => {
+    let is = this.hulls.get(c.handle);
+    if (is === undefined) {
+      const h = (c.collisionGroups() >>> 16) & GROUP.PLATFORM ? c.halfExtents() : null;
+      this.hulls.set(c.handle, (is = !!h && Math.max(h.x, h.y, h.z) > 0.9));
+    }
+    return is;
+  };
+  private readonly hulls = new Map<number, boolean>();
+  private readonly notThin = (c: RAPIER.Collider) => (!this.rockOnly || this.terrainHandles.has(c.handle) || this.hull(c)) && !this.thin.has(c.handle) && !this.around.has(c.handle) && !this.people.has(c.handle) && !this.veils.has(c.handle);
   /** Upright posts at or under POST_R (a thin pole, a cactus trunk, a well's post): see `sphereCastPosts`. */
   readonly posts = new Set<number>();
   static readonly POST_R = 0.6;
@@ -263,6 +277,23 @@ export class Physics {
     return hit;
   }
   private readonly isRock = (c: RAPIER.Collider) => this.terrainHandles.has(c.handle);
+
+  /** Does the ground or rock stand between two points? (What is built is no matter: before the lens it fades.) */
+  rockBetween(a: THREE.Vector3, bx: number, by: number, bz: number): boolean {
+    const dx = bx - a.x;
+    const dy = by - a.y;
+    const dz = bz - a.z;
+    const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    if (d < 1e-3) return false;
+    const r = this.ray;
+    r.origin.x = a.x;
+    r.origin.y = a.y;
+    r.origin.z = a.z;
+    r.dir.x = dx / d;
+    r.dir.y = dy / d;
+    r.dir.z = dz / d;
+    return !!this.world.castRay(r, d, true, undefined, QUERY_SOLID, undefined, undefined, this.isRock);
+  }
 
   /** Sweep a sphere against the upright posts alone (see `posts`; not people); the distance travelled, maxDist if clear. */
   sphereCastPosts(origin: THREE.Vector3, dir: THREE.Vector3, radius: number, maxDist: number): number {

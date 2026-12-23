@@ -8,6 +8,7 @@ import { makeLit } from '../../render/lit';
 import { coachBody, furnishCoach } from './rolling-coach';
 import { movingParts } from './rolling-batch';
 import { cabInterior } from './rolling-cab';
+import { coupler, drawGear, markAxle } from './rolling-motion';
 
 export type VehicleKind = 'loco' | 'tender' | 'boxcar' | 'flatcar' | 'coach' | 'caboose';
 
@@ -35,12 +36,14 @@ export interface VehicleModel {
   drivers: { mesh: THREE.Object3D; r: number }[];
   rods: THREE.Object3D[];
   gear?: () => void;
+  running: ReturnType<typeof drawGear>;
   fittings?: ReturnType<typeof cabInterior>;
   coach?: ReturnType<typeof furnishCoach>;
   /** Crank radius of the rods. */
   crank: number;
   /** Local points of interest. */
   stack?: [number, number, number];
+  whistle?: [number, number, number];
   lamp?: [number, number, number];
   cab?: [number, number, number];
 }
@@ -57,7 +60,7 @@ const GLASS_DARK: Col = 0x222a33;
 let mat: THREE.ShaderMaterial | null = null;
 export function rollingMaterial(): THREE.ShaderMaterial {
   if (!mat) {
-    mat = makeLit({ rim: 0.35 });
+    mat = makeLit({ rim: 0.35, lens: true });
     mat.uniforms.uTint!.value.setScalar(0.82);
   }
   return mat;
@@ -107,7 +110,12 @@ function wheel(m: MeshBuilder, x: number, y: number, z: number, r: number, col: 
 /** A four-wheel truck under a car. */
 function truck(m: MeshBuilder, z: number, r = 0.42, col: Col = IRON): void {
   for (const dz of [-0.82, 0.82]) {
-    for (const sx of [-1, 1]) wheel(m, sx * 0.72, r, z + dz, r, IRON);
+    const start = m.count;
+    for (const sx of [-1, 1]) {
+      wheel(m, sx * 0.72, r, z + dz, r, IRON);
+      m.box(sx * 0.804, r + 0.23, z + dz, 0.028, 0.114, 0.061, 0xa88861, 0.38);
+    }
+    markAxle(m, start, z + dz, r);
     m.rod([-0.72, r, z + dz], [0.72, r, z + dz], 0.06, 0.06, 5, IRON, 0.2);
   }
   for (const sx of [-1, 1]) {
@@ -117,11 +125,6 @@ function truck(m: MeshBuilder, z: number, r = 0.42, col: Col = IRON): void {
   m.box(0, r + 0.3, z, 1.9, 0.2, 0.36, col, 0.1);
 }
 
-function coupler(m: MeshBuilder, z: number, dir: number): void {
-  m.box(0, 0.84, z + dir * 0.28, 0.2, 0.2, 0.6, IRON, 0.2);
-  m.box(0, 0.84, z + dir * 0.6, 0.34, 0.26, 0.14, IRON_LT, 0.3);
-}
-
 /** A lantern: body, glowing glass. */
 function lantern(m: MeshBuilder, x: number, y: number, z: number, s = 1): void {
   m.box(x, y, z, 0.22 * s, 0.3 * s, 0.22 * s, GLASS_LIT, 0);
@@ -129,10 +132,10 @@ function lantern(m: MeshBuilder, x: number, y: number, z: number, s = 1): void {
   m.box(x, y - 0.18 * s, z, 0.26 * s, 0.06 * s, 0.26 * s, IRON, 0.3);
 }
 
-function finish(m: MeshBuilder, v: Omit<VehicleModel, 'mesh' | 'drivers' | 'rods' | 'crank'> & Partial<VehicleModel>): VehicleModel {
+function finish(m: MeshBuilder, v: Omit<VehicleModel, 'mesh' | 'drivers' | 'rods' | 'crank' | 'running'> & Partial<VehicleModel>): VehicleModel {
   const mesh = new THREE.Mesh(m.geometry(), rollingMaterial());
   mesh.frustumCulled = false;
-  return { drivers: [], rods: [], crank: 0, ...v, mesh };
+  return { drivers: [], rods: [], crank: 0, ...v, mesh, running: drawGear(m, mesh.geometry) };
 }
 
 // ====================================================================== locomotive
@@ -222,7 +225,7 @@ export function buildLoco(): VehicleModel {
   m.rod([1.25, 0.9, 5.5], [0, 0.14, 6.78], 0.07, 0.07, 4, RED_DK, 0.2);
   m.rod([-1.3, 0.2, 5.6], [0, 0.14, 6.8], 0.06, 0.06, 4, RED_DK, 0.2);
   m.rod([1.3, 0.2, 5.6], [0, 0.14, 6.8], 0.06, 0.06, 4, RED_DK, 0.2);
-  coupler(m, 5.5, 1);
+  coupler(m, 5.5, 1, 0.6);
   // flag staffs
   for (const sx of [-1, 1]) m.rod([sx * 1.2, 1.1, 5.4], [sx * 1.2, 1.9, 5.4], 0.02, 0.02, 4, BRASS, 0.55);
   // ---- cab: pine green and dark oak, open at the back
@@ -289,7 +292,7 @@ export function buildLoco(): VehicleModel {
     m.box(s * 1.454, 3.492, -1.725, 0.082, 0.055, 2.04, BRASS, 0.5);
   }
   lantern(m, cw / 2 + 0.16, 3.0, CZ0 + 0.1, 0.8);
-  coupler(m, CZ0 - 0.1, -1);
+  coupler(m, CZ0 - 0.1, -1, 0.75);
 
   const v = finish(m, {
     kind: 'loco',
@@ -308,6 +311,7 @@ export function buildLoco(): VehicleModel {
     // the footplate between cab and tender: the only way in is past the tender's shoulder
     board: [0, 1.6, -3.75],
     stack: [0, BY + BR + 1.75, 4.55],
+    whistle: [0.3, BY + BR + 0.55, 0.45],
     lamp: [0, BY + BR + 0.6, 5.5],
     cab: [0, 1.55, -1.7],
   });
@@ -423,8 +427,8 @@ export function buildTender(): VehicleModel {
   // footplate toward the cab, a tool box, the brake wheel
   m.box(0, 1.52, L / 2 - 0.35, 2.6, 0.08, 0.7, TIMBER, 0);
   m.box(-0.95, 1.8, L / 2 - 0.4, 0.5, 0.45, 0.5, TIMBER, 0);
-  coupler(m, L / 2 - 0.2, 1);
-  coupler(m, -L / 2 + 0.2, -1);
+  coupler(m, L / 2 - 0.2, 1, 0.35);
+  coupler(m, -L / 2 + 0.2, -1, 0.35);
   lantern(m, 1.3, 2.3, -L / 2 + 0.05, 0.8);
   return finish(m, {
     kind: 'tender',

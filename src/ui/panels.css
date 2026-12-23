@@ -309,6 +309,12 @@
   display: flex;
   min-width: 0;
 }
+#ui.desktop .ch-stats .cs { padding: 4px 0; }
+#ui.desktop .char .dslot { padding-block: 4px; }
+#ui.desktop .char .pn-list > .pn-scroll {
+  mask-image: linear-gradient(black calc(100% - 12px), transparent);
+  padding-bottom: 18px;
+}
 .pn-sheet.nonav .pn-nav {
   display: none;
 }

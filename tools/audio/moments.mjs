@@ -58,6 +58,7 @@ const M = {
   canyon: { secs: 60, events: [...base('canyon', DEEP, ['canyon', 0]), [0, 'loop', 1, 'river', { pos: [18, -3, -12] }], ...walk(8, 40, 'step_sand')] },
   mine: { secs: 60, events: [...base('mine', { taps: [], tail: 0 }, ['mine', 0]), ...walk(6, 40, 'step_rock')] },
   mission: { secs: 60, events: [...base('mission', OPEN, ['graves', 0]), ...walk(6, 40, 'step_rock'), play(24, 'bell_toll', [20, 14, -20])] },
+  theme: { secs: 75, events: [ear(0), [0, 'music', 'theme', 0]] },
   storm: { secs: 40, events: [...base('storm', OPEN, ['explore', 0]), ...walk(6, 30, 'step_sand')] },
   opening: { secs: 60, events: [...base(moving(AMB.rain), DEEP, ['train', 0.5], 4), ...train(60, (t) => ({ x: -40, v: 12.8, riding: true, bore: t > 38 && t < 48 ? 1 : 0, hid: t > 36 && t < 46 ? 1 : 0 }))] },
   fight: { secs: 60, events: [...base(quiet(AMB.canyon), DEEP, ['combat', 0.25]), [12, 'music', 'combat', 1], ...fight(4, 52)] },

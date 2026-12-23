@@ -42,7 +42,9 @@ export function hands(P, o = {}) {
     async lift(id) { if (!st.touches.has(id)) return; st.touches.delete(id); await H.touch(st.touches.size ? 'touchMove' : 'touchEnd'); },
     /** the left thumb: x right, y forward, -1..1; (0, 0) lifts it */
     async stick(x, y, R = 62) {
-      const bx = P.w * 0.2, by = P.h * (P.h > P.w ? 0.76 : 0.68);
+      // (on the ring the game draws, where a person would put it: lower down is the tonic, once there is a fight)
+      const at = st.touches.has(1) ? st.base : await P.eval(`(() => { const e = document.querySelector('.stick-ring, .stick .ring, .stick'); const r = e?.getBoundingClientRect(); return r?.width ? [r.left + r.width / 2, r.top + r.height / 2] : null; })()`);
+      const [bx, by] = (st.base = at ?? [P.w * 0.22, P.h * (P.h > P.w ? 0.67 : 0.68)]);
       if (!x && !y) return H.lift(1);
       if (!st.touches.has(1)) { await H.put(1, bx, by); await P.step(1, st.draw); }
       await H.put(1, bx + x * R, by - y * R);
@@ -75,7 +77,7 @@ export function hands(P, o = {}) {
     async act(name) { // by its button on a phone, by its key on a desktop
       if (!P.touch) { const K = { attack: 0, dodge: 'KeyC', jump: 'Space', skill1: 'KeyQ', skill2: 'KeyE', heal: 'KeyH', reload: 'KeyR', interact: 'KeyF', melee: 'Digit1', ranged: 'Digit2' }; return K[name] ? H.key(K[name], 0.06) : H.press('left', 0.06); }
       const b = await P.eval(`(() => { const e = document.querySelector('.btn.b-${name}'); if (!e || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return null; const r = e.getBoundingClientRect(); return r.width ? [r.left + r.width / 2, r.top + r.height / 2] : null; })()`);
-      if (b) await H.tap(...b, 0.06); else return 'no such button';
+      if (b) await H.tap(...b, 0.06); else if (name === 'jump') return H.act('dodge'); else return 'no such button'; // (one button is both)
     },
     /** fights what is near for so long, a quarter second behind what he sees; o.roll: share of blows rolled from */
     async fight(secs, o = {}) {
@@ -100,21 +102,28 @@ export function hands(P, o = {}) {
     /** forward along a train's roofs: faces the engine, runs, jumps at the ends, fights who comes */
     async roofs(secs, say = () => {}) {
       const end = st.secs + secs;
-      let last = '', stuck = 0;
+      let last = '', stuck = 0, side = 1;
+      const here = async () => JSON.parse(await P.eval(`(() => { const g = __bc.game, c = g.train.riding; if (!c) return 'null'; const l = g.train.toLocal(c, g.player.pos, new __bc.THREE.Vector3()); const w = (a) => Math.atan2(Math.sin(a), Math.cos(a)); return JSON.stringify({ i: g.train.vehicles.indexOf(c), x: l.x, z: l.z, end: Math.max(...c.model.decks.map((d) => d.maxZ)), off: w(c.yaw - g.cam.yaw) }); })()`));
       while (st.secs < end) {
         const e = await H.eyes();
         if (e.dead) { await H.fwd(false); return { ...e, over: 'dead' }; }
-        if (e.foe?.aggro && e.foe.d < 9) { await H.fight(4); continue; }
-        const f = JSON.parse(await P.eval(`(() => { const g = __bc.game, c = g.train.riding; if (!c) return 'null'; const l = g.train.toLocal(c, g.player.pos, new __bc.THREE.Vector3()); const w = (a) => Math.atan2(Math.sin(a), Math.cos(a)); return JSON.stringify({ off: w(c.yaw - g.cam.yaw), z: +l.z.toFixed(1), x: +l.x.toFixed(1), y: +l.y.toFixed(1), i: g.train.vehicles.indexOf(c), len: c.model?.length ?? 9 }); })()`));
-        if (!f) { await H.fwd(false); return { ...e, over: 'off the train' }; }
-        if (last !== f.i) { say(`car ${f.i} at ${st.secs.toFixed(0)} s, hp ${e.hp}`); last = f.i; }
+        if (e.foe?.aggro && e.foe.d < 3.6) { await H.fight(3); continue; }
+        const f = await here();
+        if (!f) { await H.run(1.2); if (!(await here())) { await H.fwd(false); return { ...e, over: 'off the train' }; } continue; } // (in the air over a gap)
+        if (last !== f.i) { say(`car ${f.i} at ${st.secs.toFixed(0)} s, hp ${e.hp}`); last = f.i; stuck = 0; }
         if (Math.abs(f.off) > 0.1) await H.turn(f.off, 0, 0.2);
         await H.fwd(true);
-        const lip = f.len / 2 - f.z;
-        await H.run(lip < 1.4 ? 0.05 : 0.2);
-        const g2 = await H.eyes();
-        stuck = Math.hypot(g2.at[0] - e.at[0], g2.at[2] - e.at[2]) < 0.2 ? stuck + 1 : 0;
-        if (lip < 1.4 || stuck > 1) { await H.act('jump'); await H.run(0.7); stuck = 0; }
+        await H.run(0.25);
+        const g2 = await here();
+        stuck = g2 && g2.i === f.i && Math.abs(g2.z - f.z) < 0.15 ? stuck + 1 : 0;
+        // what a person does at a crate: the jump, if the glass offers one, then round it on one side, then the other
+        if (stuck === 2) { await H.act('jump'); await H.run(0.6); }
+        if (stuck > 3) {
+          if (P.touch) await H.stick(side, 0.15); else await H.put(side > 0 ? 'KeyD' : 'KeyA', true);
+          await H.run(0.45);
+          if (P.touch) await H.stick(0, 1); else await H.put(side > 0 ? 'KeyD' : 'KeyA', false);
+          if (stuck % 5 === 0) side = -side;
+        }
       }
       await H.fwd(false);
       return { ...(await H.eyes()), over: 'time' };

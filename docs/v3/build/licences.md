@@ -5,6 +5,12 @@ used. "Ships" means some of it, changed, is in the files the player downloads.
 
 ## Ships
 
+**Screens.** The lettering uses installed system fonts. The game ships no new
+font files. The paper, leather and metal are CSS, and the notice drawings
+and weapon icons are original SVG. The portrait reuses game assets and
+Three.js, including SkeletonUtils (MIT, © 2010–2026 three.js authors,
+`node_modules/three/LICENSE`).
+
 **MHR, Momentum Human Rig, v1.2.2** (Meta Platforms). Apache 2.0.
 github.com/facebookresearch/MHR, `LICENSE` and the licence inside the release.
 Used for head H (its shape and its face moves) and the body, hands and clothes

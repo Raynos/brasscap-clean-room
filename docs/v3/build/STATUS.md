@@ -134,15 +134,44 @@ merges first, alone.
   new mare. After the repair those three files passed, 49 of 49; the whole
   suite was not run again. The build works.
 
+**Fifth merge of 22 December, night**
+
+- **A fast start.** The page opens on a tiny title (120 KB): New Game can be
+  tapped after 0.45 s at 1.6 Mbps. The ride starts at 65.5 s with 8.3 MB, and
+  the rest of the land arrives while still aboard. Before: 113.6 s and 21.3 MB
+  only to reach New Game. Simulated phone (Fixes, with the title by Scenes).
+- The five smaller faults of the second review (Screens).
+- The mail sack that hid Kenji Sato's face is moved, and a test checks everyone
+  posted on both platforms (Train).
+- Carts and signals beside the track are solid; axles turn, cars lean, brakes
+  spark; bullets splinter wood, chip rock and splash water (Train).
+- The mare stands, grazes and is mounted from both sides; the rider keeps both
+  hands on the reins (Mare).
+- Nine ways to sit in the coach, hands and looks in talks (Motion).
+- Lamps and signs (Props). First theme, and its credit (Sound).
+- Cars are solid to the lens; whoever the player fights never fades; a rail at
+  the 73 m edge of Perdition; the player stands still in a first view (Solid).
+- Main Street on the simulated phone: 679,284 triangles, 286 draws, 178 MB as
+  the renderer counts it. Desktop: 1,056,668 and 376.
+- Tests: 1,308 in the full run, 1,304 passed, 2 skipped, 2 failed: the coat
+  through the coach bench, and the groom's brush on a shifting horse. Both were
+  mended after that run (Motion), with a third that passed or failed by chance
+  (the coat in a throw: 6 mm to spare now, on fixed seeds). All 152 body tests
+  then passed. The whole suite was not run again. Types and build are clean.
+- Known in this merge: running down from the coach roof to the flat car in the
+  opening is caught as a fall, 0 of 7 across (Story is on it); the edge light
+  whitens cloth and uses the sun indoors (World is on it).
+
 ## Open
 
-- **First load is too long.** Limit: New Game within 60 s at 1.6 Mbps and
-  150 ms, and under 10 MB. Before: 113.6 s and 21.3 MB. On v3/fixes, not yet
-  merged: 82.0 s and 15.1 MB. Simulated phone.
+- A red glow on the courier's back at the satchel strap, in the fixed Main
+  Street view and while riding. With People.
+- Dynamite lands on its mark now (it bounced 1.2 m past it, and 5 of 47 sticks
+  hurt a player who had got clear); on v3/beasts, for the next merge.
+- First load: New Game is within its limit. The ride starts at 65.5 s at
+  1.6 Mbps; the limit of 60 s for it is not met yet.
 - Straight runs on foot are at 32 stops, the limit. Props is moving clutter to
   bring it to 28 or lower; the limit stays 32.
-- Five smaller faults from the second review (happenings and bounties), with
-  Screens.
 - Safari in the iOS simulator gives no WebGPU, so it runs the WebGL2 fallback.
   Only a real iPhone can give a WebGPU number.
 
