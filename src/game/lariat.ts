@@ -269,7 +269,8 @@ export class Lariat implements System {
     }
     pl.center(_b).setY(p.y + 1.5);
     for (const m of g.mobs.list) {
-      if (!m.targetable) continue;
+      // (the Queen on the roofs: no ring over her open mouth until her teeth are in the wood)
+      if (!m.targetable || (m.mem.bore === 1 && m.mem.open !== 1)) continue;
       const d = Math.hypot(m.wpos.x - p.x, m.wpos.z - p.z);
       if (d > reach || Math.abs(m.wpos.y - p.y) > 7) continue;
       list.push({ what: { kind: 'mob', mob: m }, dist: d, heading: Math.atan2(m.wpos.x - p.x, m.wpos.z - p.z) });
