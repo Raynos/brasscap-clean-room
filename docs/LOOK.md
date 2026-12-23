@@ -116,7 +116,11 @@ rooms, all the media) is `docs/plans/fable-2026-12-02-brasscap-remaster.md`.
   distance to the parting lies in the bed table's alpha, so it is no new read |
   20 cm and 45 cm, gone by 420 m
 - no entry | low in the canyon the side away from the bright west has little red
-  in its fill (`LOW_LEE`) | 0.4, 0.74, 1.36, gone between y 80 and 150
+  in its fill (`LOW_LEE`), and a wall there that does not look west keeps
+  little of the sun's red (`ASLANT`, `src/base/light.ts`) | 0.22, 0.62, 1.6 and
+  0.22, 0.6, 1.5, gone between y 80 and 150; the painted camera's darkest crop
+  62, 37, 64 (painted 63, 41, 72), its flank 91, 51, 70 (painted 98, 51, 65),
+  its sunny side as before, 211, 97, 58 (painted 208, 91, 53)
 
 ## State of the loop
 
