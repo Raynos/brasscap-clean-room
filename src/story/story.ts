@@ -190,6 +190,7 @@ export class Story implements System, Stage {
   play(id: string): boolean {
     const def = getScene(id);
     if (!def || !this.director.play(def)) return false;
+    this.g.combat.putAway();
     // everybody in it stands still for it, whatever work they were about
     this.still = this.g.rpg.npcs.list.filter((n) => def.shots.some((s) => s.frame.some((m) => m.split('+')[0] === n.def.id)));
     for (const n of this.still) n.talking = true;
