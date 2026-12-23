@@ -445,7 +445,13 @@ function loadPrefs(): { prefs: Prefs; saved: boolean } {
 
 type Step = { k: 'line'; who: string; text: string; id?: string } | { k: 'reward'; q: QuestView } | { k: 'offer'; q: QuestView };
 
+interface Aside {
+  name: string;
+  choices: { label: string; choose(): void }[];
+}
+
 interface Talk {
+  aside?: Aside;
   conv: Conversation;
   done: () => void;
   steps: Step[];
@@ -671,7 +677,13 @@ export class Panels {
     this.show(was === null);
   }
 
-  openDialogue(conv: Conversation, done: () => void): void {
+  openAside(name: string, lines: string[], choices: Aside['choices'] = []): void {
+    if (this.isOpen || !this.mayOpen('quests')) return;
+    this.openDialogue({ npc: 'passer', lines: lines.map(text => ({ who: 'passer', text })), offers: [], turnIns: [] },
+      () => {}, { name, choices });
+  }
+
+  openDialogue(conv: Conversation, done: () => void, aside?: Aside): void {
     this.payrollSheet = false;
     if (this.mode) this.hideSheet();
     const steps: Step[] = [];
@@ -686,7 +698,7 @@ export class Panels {
       const idle = npc?.idle ?? [];
       steps.push({ k: 'line', who: conv.npc, text: idle.length ? idle[Math.floor(Math.random() * idle.length)]! : '…' });
     }
-    this.talk = { conv, done, steps, i: 0, shown: 0, t: 0, choice: null };
+    this.talk = { conv, done, steps, aside, i: 0, shown: 0, t: 0, choice: null };
     this.root.classList.add('talking');
     this.deps.play('ui_open');
     this.setOpen(true);
@@ -713,7 +725,8 @@ export class Panels {
     }
     if (this.talk) {
       this.tickTalk(dt);
-      if (input.pressed('confirm') || input.pressed('cancel')) this.dlgKey();
+      if (this.talk.aside && input.pressed('cancel')) this.endTalk(true);
+      else if (input.pressed('confirm') || input.pressed('cancel')) this.dlgKey();
       return;
     }
     for (const a of ['map', 'bags', 'quests', 'character', 'chat'] as const) {
@@ -1254,6 +1267,14 @@ export class Panels {
         return;
 
       // ---- dialogue
+      case 'aside': {
+        const t = this.talk;
+        if (t && t.i === t.steps.length - 1) {
+          const answer = t.aside?.choices[Number(arg)];
+          if (answer) { this.endTalk(true); answer.choose(); }
+        }
+        return;
+      }
       case 'dlgnext':
         this.dlgTap();
         return;
@@ -2627,7 +2648,7 @@ export class Panels {
     const me = s.k === 'line' && s.who === 'player';
     const who = s.k === 'line' ? (me ? undefined : getNpc(s.who)) : npc;
     const board = t.conv.npc === 'board';
-    const name = me ? 'You' : (who?.name ?? npc?.name ?? (board ? 'Bounty Board' : ''));
+    const name = t.aside?.name ?? (me ? 'You' : (who?.name ?? npc?.name ?? (board ? 'Bounty Board' : '')));
     const role = me ? '' : (who?.role ?? (board && s.k === 'line' ? (this.payrollSheet ? 'SILVER PAYROLL' : 'TODAY') : ''));
     const trade = t.conv.shop ? `<button type="button" class="pb ghost sm" data-act="trade">${icon('coin')}<span>Trade</span></button>` : '';
     let body = '';
@@ -2659,6 +2680,8 @@ export class Panels {
       const last = t.i === t.steps.length - 1;
       const cue = `${tapWord()} ${last ? 'to finish' : 'to continue'}`;
       acts = `${trade}<button type="button" class="dl-more" data-act="dlgnext" aria-label="${cue}">${this.cueSeen ? '' : cue}<i></i></button>`;
+      if (last && t.aside?.choices.length) acts = t.aside.choices.map((c, i) =>
+        `<button type="button" class="pb grow" data-act="aside" data-arg="${i}">${esc(c.label)}</button>`).join('');
     } else if (s.k === 'offer') {
       body = `<div class="dl-card">${this.questCard(s.q, true)}</div>`;
       acts = `${trade}<span class="grow"></span><button type="button" class="pb ghost" data-act="later">Later</button><button type="button" class="pb pri" data-act="accept">Accept</button>`;
@@ -2674,7 +2697,7 @@ export class Panels {
     this.catchEl.classList.add('on');
     this.deps.say?.((s.k === 'line' && s.id) || null, s.k === 'line' ? s : undefined);
     if (s.k === 'line') {
-      t.shown = board || matchMedia('(prefers-reduced-motion: reduce)').matches ? s.text.length : 0;
+      t.shown = board || t.aside || matchMedia('(prefers-reduced-motion: reduce)').matches ? s.text.length : 0;
       t.t = 0;
       this.paintLine();
     }
@@ -2723,6 +2746,10 @@ export class Panels {
       return;
     }
     if (t.conv.npc !== 'board') this.cueSeen = true;
+    if (t.i === t.steps.length - 1 && t.aside?.choices.length) {
+      this.dlgEl.querySelector<HTMLElement>('[data-act=aside]')?.focus({ preventScroll: true });
+      return;
+    }
     this.deps.play('ui_click');
     this.nextStep();
   }
