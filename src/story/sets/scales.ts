@@ -44,7 +44,7 @@ export class ScalesSet extends SceneSet {
   enter(): void {
     this.hideDrifter();
     this.away('pim');
-    const bank = this.space('bank', 162.35, 10.4, 79.75, 0);
+    const bank = this.space('bank', 164.13, 10.4, 81.11, 0);
     const cliff = forge(metal(), [
       painted(new THREE.BoxGeometry(14, 8.8, 0.41), 0x262730, 0.19, at(0, 3.87, -0.32)),
       painted(new THREE.BoxGeometry(9, 0.54, 2.37), 0x413632, 0.27, at(0, 0.27, 0.94)),

@@ -44,7 +44,7 @@ export const onLanding = (p: { x: number; y: number; z: number }): boolean => {
 export class HobbSet extends SceneSet {
   private ma!: Actor;
   private wen!: Actor;
-  private foe: Mob | undefined;
+  private readonly foes: Mob[] = [];
   private chair!: THREE.Mesh;
   private smoke!: ReturnType<typeof cigar>;
   private inHand!: THREE.Mesh;
@@ -59,8 +59,13 @@ export class HobbSet extends SceneSet {
 
   enter(): void {
     const g = this.g;
-    this.foe = g.mobs.list.find((m) => m.def.id === 'boss_ma_hobb' && !m.dead);
-    this.after(() => this.foe && (this.foe.body.root.visible = true));
+    // Ma's guard stands directly in front of the chair, between us and the fuse.
+    for (const m of g.mobs.list) {
+      if (m.dead || (m.def.id !== 'boss_ma_hobb' && Math.hypot(m.pos.x - CHAIR.x, m.pos.z - CHAIR.z) > 3.5)) continue;
+      const was = m.body.root.visible;
+      this.foes.push(m);
+      this.after(() => { m.body.root.visible = was; });
+    }
     this.away('wen');
 
     const deck = this.space('wharf', 0, Y, 0, 0);
@@ -125,7 +130,7 @@ export class HobbSet extends SceneSet {
   }
 
   override update(t: number, dt: number): void {
-    if (this.foe) this.foe.body.root.visible = false;
+    for (const m of this.foes) m.body.root.visible = false;
     const [, wharf, bars] = [0, 1, 2].map((i) => this.cut(i)) as [number, number, number];
     const shot = t + dt < wharf ? 0 : t + dt < bars ? 1 : 2;
     this.row.visible = shot === 1;

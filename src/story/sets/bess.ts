@@ -84,6 +84,8 @@ export class BessSet extends SceneSet {
     const up = t + dt >= this.cut(1);
     const m = up ? RISES : AT_FIRE;
     this.her.at(m.x, m.y, m.z, m.yaw);
+    // Only the hand and shovel are in the first picture.
+    if ('pin' in this.her.human) this.her.human.pin = up ? null : 'mid';
     const a = this.her.anim;
     if (a.acting?.name !== CLIP) a.play(CLIP);
     a.scrub(CLIP, Math.min(0.999, t / LONG));
@@ -147,7 +149,7 @@ function shovel(): { root: THREE.Group; coal: THREE.Mesh } {
   // what is on it
   const lumps: THREE.BufferGeometry[] = [];
   const r = (i: number): number => ((Math.sin(i * 127.1) * 43758.5) % 1 + 1) % 1;
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0; i < 12; i++) {
     const g = new THREE.IcosahedronGeometry(0.021 + 0.017 * r(i), 0);
     g.scale(1, 0.72 + 0.5 * r(i + 50), 0.8);
     lumps.push(painted(g, i % 4 ? 0x1c1a1e : 0x2a2628, 0.62, at((r(i + 9) - 0.5) * 0.19, 0.67 + 0.19 * r(i + 23), 0.032 + 0.05 * r(i + 31), r(i) * 6, r(i + 3) * 6, 0)));

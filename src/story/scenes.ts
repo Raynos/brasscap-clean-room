@@ -153,7 +153,7 @@ export const SCENES: readonly SceneDef[] = [
     shots: [
       { t: 0, frame: ['fire'], laid: { in: 'cab', from: [-1.26, 2.78, -1.8], look: [-0.36, 2.62, -1.3], to: [-1.08, 2.74, -1.68], sway: 0.004 }, fov: 40, focus: 'fire', open: 0.4, tall: { fov: 58 } },
       { t: 2, frame: ['bess+1.2'], laid: { in: 'cab', from: [-0.24, 2.19, -1.23], look: [-0.19, 2.68, -3.0], to: [-0.17, 2.48, -1.22], lookTo: [-0.15, 3.04, -3.0], sway: 0.004 }, fov: 48, tall: { fov: 66 } },
-      { t: 4, frame: ['bess+1.7'], laid: { in: 'cab', from: [0.18, 3.32, -1.96], look: [-0.06, 3.46, -3.0], to: [0.17, 3.33, -2.01], sway: 0.004 }, fov: 34, focus: 'bess+1.8', open: 0.5, tall: { fov: 44 } },
+      { t: 4, frame: ['bess+1.7'], laid: { in: 'cab', from: [0.18, 3.32, -1.96], look: [-0.06, 3.31, -3.0], to: [0.17, 3.33, -2.01], sway: 0.004 }, fov: 34, focus: 'bess+1.8', open: 0.5, tall: { fov: 44 } },
     ],
     lines: [{ t: BESS.recognition, id: '8.10' }],
     events: [{ t: 4.15, do: 'name:Boiler Bess' }],
