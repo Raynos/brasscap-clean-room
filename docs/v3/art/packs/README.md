@@ -215,3 +215,64 @@ on the first post. The buildings are reduced beside the piano.
 belfry on four piers at 14 m above the tower base. The bell lip spans
 2.12 m. Use the large view for all three pins. Keep the fall path clear.
 The six grave markers are alternatives. Amos gets the plain wood cross.
+
+## [Effects](fx.jpg)
+
+Each row shows the start, peak and release of one cue. The last frame
+shows what outlasts the action. Fade the last smoke, ripple or mote
+by the end of its own life. Read metres as a target reach at peak,
+seconds as the cue's life. The dust storm uses sight distance instead.
+Lamp and shaft times are loops while lit. The final frame shows them
+switched off. Use the game's timings wherever they differ.
+
+| Rows | Build |
+| --- | --- |
+| Guns | Five spikes, white core, pale smoke on separate cards |
+| Impacts | Slivers for wood, chips for rock, low fan for soil |
+| | Thin splash crown and ring for water, hot streaks for iron |
+| Melee | Tapered blade fan, dry shoulder puff and one line of recoil |
+| Glints | White cross to parry, tilted red cross to evade |
+| Blast | Flash, low ring, rising dark clumps and falling scraps |
+| Travel | Throw dust back from contact and let it drift independently |
+| Train | Low white vent, high rolling plume, falling stack sparks |
+| Pickup | Small warm facets rising off the object |
+| Air | Near grit, middle silhouette, distant haze |
+| Light | Tapered shaft and a pool, nested lamp cards with dim edges |
+
+Gun lengths show the far limit. Shrink at the lens. The rifle has a
+narrower tongue here, though it shares the revolver's power in combat.
+The coach gun's split flash is one event. Distance scales the glints.
+Refresh their 0.11 s stars every 0.07 s within the indicated windows.
+Keep the arc attached to the swinger. The dark pock in the iron study
+is only a contact point. Reserve lasting bullet holes for wood and rock.
+
+The travel sizes, shortened boot and dodge fades, light loops and tilted
+warning are design suggestions. The stock dust pool runs 0.5 to 1.1 s.
+See `src/game/vfx.ts`, `mobs/mobs.ts`, `train.ts` and `data/happenings.ts`
+under `src/game`. Use vertex colour and the shared triangle and point
+pools. The three atmospheric rows are painted. Other rows are diagrams
+drawn from flat polygons, cut streaks, rings and overlapping cards.
+
+## [The drifter's railway car](railway-car.jpg)
+
+Five proposed stages for one [C10 coach](c10-train.jpg). Left shows
+what another rider sees from the road. Right removes the near wall.
+
+| Stage | From the track | Added inside |
+| --- | --- | --- |
+| 1 Salvage | Bare timber | Empty floor |
+| 2 Bunk | Green lower panels, one lit bay | Bunk, trunk, oil lamp |
+| 3 Workshop | Green upper panels, ivory band | Bench, tools, task lamp |
+| 4 Parlour | Red curtains, brass trim | Settee, table, rug and books |
+| 5 Home | Sunburst, porch lamps, warm glass | Landscape, three pendants |
+
+Use `buildCoach` in `src/world/props/rolling.ts` throughout. Keep the
+12.8 m frame, 10.2 × 2.9 m body, eight bays per side and both open ends.
+Preserve the ladders omitted here and the 1.6 m roof run at 4.01 m.
+Bind the wheels, steps and couplers once. Change the finish in place.
+
+The bunk appears across the end door. Turn it along the wall. Tuck the
+table in so the aisle stays open between doors. Mount the tools and
+landscape on removable panels over the glass. Keep the windows behind
+them. Dark panes in the middle stages hide lit lamps. Carry each light
+through to the outside, then light all bays in the last stage.

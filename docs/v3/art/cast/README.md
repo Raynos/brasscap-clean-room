@@ -117,3 +117,35 @@ For Sam, Amos and the townspeople below Amos in the list, add this direction bef
 **fitch** — Edit the supplied Gideon Fitch sheet. Correct ONLY the back of the third figure. The leather shop apron is worn on his FRONT only. Remove the entire broad brown leather panel from his BACK, revealing his oatmeal cotton shirt down to the waist and dark brown trouser seat and legs below. Two narrow chestnut leather apron straps cross in an X over the shirt between his shoulder blades and meet the narrow waist tie, still knotted in a bow in the small of his back. Preserve his gloved hands, walnut stock, grey hair, poses, first two figures, face portrait, framing, lighting and finish exactly as supplied.
 
 **agnes** — Edit Agnes’s turnaround. Keep all four likenesses, clothing, lighting, colour and composition intact. Two small consistency fixes. In the third figure only, the rear view, move the little brown flap pouch from viewer’s RIGHT on the belt to viewer’s LEFT hip, beside the empty hand, matching the front. In front and rear figures separate her pickaxe head from the boot. Place it just in front of the boot toe on the floor so we can see the whole iron crescent from point to point as we do in the middle figure. Keep the pick upright in the same hand. Preserve the portrait and middle study exactly.
+
+## [Beasts](beasts.jpg) · [Prompt](prompts.md)
+
+Read across for profile, warning, rare and a 60 px black silhouette.
+Use the 1.75 m drifter as a reference. The coyote and especially the bat
+are enlarged beside the figure. Use `src/game/data/enemies.ts` for scale,
+`src/chars/creatures.ts` and `flyers.ts` for the rig, and
+`src/game/mobs/brains.ts` for timing. Keep the same contact points under
+the new outlines. Rares inherit a scale factor of about 1.12.
+
+| Common | Warning | Rare and its shape |
+| --- | --- | --- |
+| Coyote | Fold for 0.50 s | Ghost Coyote, tall hackles |
+| Canyon Wyrm | Heave for 1 s | River Wyrm, four pale horns |
+| Cave Bat | Fold for 0.50 s | Ghost Bat, high ears and long points |
+| Deep Crawler | Open for 0.45 s | Queensguard, shield claws and crown |
+
+The coyote springs from 3.5 to 6 m. Compress the hind legs more than
+shown. Its close bite uses a shorter 0.45 s windup and a 1.4 m lunge.
+
+Use the moving ridge and lifting stones first. The mouth in the middle
+study is the very end of the warning. Keep the wyrm buried until the
+eruption. Split the cap four ways. The 5.44 m body curves below ground.
+
+The bat quarters at 4 to 6 m. Its common wingspan is about 0.94 m.
+Pull the wrists in, pitch the nose down and bring the feet through
+before the 13 m/s swoop. Spread the wings to brake at contact.
+
+Count four walking legs per side, including those hidden by the claws.
+Open both pincers for the quick double blow. For the separate 1.05 s
+sting, draw the five tail links back. For the 0.55 s leap, sink the
+whole shell. Keep the crystal fan clear of the moving barb.
