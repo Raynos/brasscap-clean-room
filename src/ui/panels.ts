@@ -4,6 +4,8 @@
 // (portrait | landscape | desktop) decides the arrangement.
 
 import './panels.css';
+import './signs.css';
+import { PanelFocus } from './panel-focus';
 import { bus } from '../core/events';
 import type { AnyItemDef, GearDef, ItemDef, WeaponClass, WeaponDef } from '../game/defs';
 import { BAG_UPGRADE_SLOTS, getDef, getNpc, getShop, getSkill, RARITY_COLOR, RARITY_NAME } from '../game/data';
@@ -487,6 +489,7 @@ export class Panels {
 
   // dialogue
   private talk: Talk | null = null;
+  private readonly focus: PanelFocus;
 
   constructor(deps: PanelDeps) {
     this.deps = deps;
@@ -494,6 +497,7 @@ export class Panels {
     this.ui = (deps.root.closest('#ui') as HTMLElement | null) ?? deps.root;
     this.map = new MapRenderer(deps.terrain);
     this.root.classList.add('pn');
+    this.root.classList.toggle('pine', new URLSearchParams(location.search).get('trim') === 'teal');
 
     const lp = loadPrefs();
     this.prefs = lp.prefs;
@@ -504,9 +508,9 @@ export class Panels {
     this.root.insertAdjacentHTML(
       'beforeend',
       `<div class="pn-scrim" data-act="close"></div>
-      <section class="pn-sheet" role="dialog" aria-modal="true">
+      <section class="pn-sheet" role="dialog" aria-labelledby="pn-title" aria-modal="true">
         <div class="pn-bar"></div>
-        <header class="pn-head"><h2 class="pn-title"></h2><p class="pn-sub"></p></header>
+        <header class="pn-head"><h2 id="pn-title" class="pn-title"></h2><p class="pn-sub"></p></header>
         <nav class="pn-nav"></nav>
         <button type="button" class="pn-x" data-act="close" aria-label="Close">${icon('close')}<kbd>Esc</kbd></button>
         <div class="pn-tabs"></div>
@@ -515,7 +519,7 @@ export class Panels {
       <div class="pn-dlg-catch" data-act="dlgnext"></div>
       <section class="pn-dlg" data-act="dlgnext" aria-live="polite"></section>
       <div class="pn-modal" data-act="mcancel"><div class="pm-card" role="alertdialog" data-act="noop"><h3></h3><p></p><div class="pm-acts"><button type="button" class="pb" data-act="mcancel">Cancel</button><button type="button" class="pb pri" data-act="mok">OK</button></div></div></div>
-      <div class="pn-snack"></div>`,
+      <div class="pn-snack" role="status"></div>`,
     );
     const q = <T extends HTMLElement>(s: string) => this.root.querySelector(s) as T;
     this.sheet = q('.pn-sheet');
@@ -527,6 +531,12 @@ export class Panels {
     this.modal = q('.pn-modal');
     this.dlgEl = q('.pn-dlg');
     this.catchEl = q('.pn-dlg-catch');
+    this.focus = new PanelFocus(this.root, () => {
+      if (this.modal.classList.contains('on')) return this.modal;
+      if (this.talk) return this.dlgEl;
+      if (this.mode && this.layout() === 'portrait' && this.hasSelection()) return this.body.querySelector('.pn-detail');
+      return this.mode ? this.sheet : null;
+    });
     this.nav.innerHTML = NAV.map(
       (n) => `<button type="button" class="nv nv-${n.id}" data-act="nav" data-arg="${n.id}">${icon(n.ic)}<span>${n.label}</span><kbd>${n.key}</kbd></button>`,
     ).join('');
@@ -627,6 +637,8 @@ export class Panels {
   }
 
   update(dt: number): void {
+    if (this.isOpen && input.device === 'pad') this.focus.poll(dt);
+    if (this.isOpen && input.pressed('confirm') && this.focus.activate()) return;
     // modal first: it swallows everything
     if (this.modal.classList.contains('on')) {
       if (input.pressed('cancel')) this.closeModal();
@@ -1186,6 +1198,8 @@ export class Panels {
   private render(fresh: boolean, slideDetail = false): void {
     const m = this.mode;
     if (!m) return;
+    const active = document.activeElement;
+    const restore = !fresh && active instanceof HTMLElement && this.sheet.contains(active) ? active.dataset : null;
     const st = this.deps.state;
     this.renderToken++;
     this.sheet.dataset.panel = m;
@@ -1296,6 +1310,12 @@ export class Panels {
     if (list && !fresh) list.scrollTop = prevList;
     const det = this.body.querySelector('[data-scroll="detail"]') as HTMLElement | null;
     if (det && !fresh && det.dataset.key === prevDetailKey) det.scrollTop = prevDetail;
+    if (restore && !active?.isConnected) {
+      const buttons = this.sheet.querySelectorAll<HTMLButtonElement>('button:enabled');
+      const match = Array.from(buttons).find(b => b.dataset.act === restore.act && b.dataset.arg === restore.arg);
+      const first = this.body.querySelector<HTMLElement>('.sel .pn-detail button:not(.pn-grab):enabled');
+      (first && slideDetail ? first : match)?.focus({ preventScroll: true });
+    }
   }
 
   private tabsHtml(tabs: [string, string, number][], on: string, extra = ''): string {
@@ -1634,6 +1654,7 @@ export class Panels {
     const order = { main: 0, side: 1, bounty: 2, activity: 3 };
     list.sort((a, b) => order[a.kind] - order[b.kind] || (a.state === 'ready' ? -1 : 0) - (b.state === 'ready' ? -1 : 0) || a.level - b.level);
     if (this.selQuest && !list.find((q) => q.id === this.selQuest)) this.selQuest = null;
+    if (!this.selQuest && this.layout() !== 'portrait') this.selQuest = list[0]?.id ?? null;
     let html = '';
     let lastKind = '';
     for (const q of list) {

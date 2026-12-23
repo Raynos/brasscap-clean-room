@@ -4,6 +4,8 @@
    dimmed, blurred backdrop. Matches the HUD tokens on #ui. */
 
 #ui .pn {
+  --caption: 15px;
+  --copy: 16px;
   --line: rgba(214, 169, 78, 0.34);
   --line-lo: rgba(214, 169, 78, 0.16);
   --line-hi: rgba(214, 169, 78, 0.78);
@@ -18,7 +20,7 @@
   inset: 0;
   z-index: 40;
   pointer-events: none;
-  font-size: 14px;
+  font-size: var(--copy);
   line-height: 1.3;
   text-shadow: 0 1px 0 rgba(0, 0, 0, 0.55);
   -webkit-tap-highlight-color: transparent;
@@ -44,7 +46,7 @@
 .pn kbd {
   display: inline-block;
   font-family: var(--f-body);
-  font-size: 10.5px;
+  font-size: var(--caption);
   font-weight: 700;
   line-height: 1;
   padding: 3px 6px 2px;
@@ -225,7 +227,7 @@
 }
 .pn-sub {
   margin: 3px 0 0;
-  font-size: 11px;
+  font-size: var(--caption);
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -294,7 +296,7 @@
   top: calc(100% + 4px);
   left: 50%;
   transform: translateX(-50%);
-  font-size: 9px;
+  font-size: var(--caption);
   padding: 2px 4px 1px;
   opacity: 0.8;
 }
@@ -326,7 +328,7 @@
   color: var(--dim);
   font-family: var(--f-title);
   font-weight: 700;
-  font-size: 10px;
+  font-size: var(--caption);
   letter-spacing: 0.12em;
   text-transform: uppercase;
   transition: color 0.12s;
@@ -405,7 +407,7 @@
   padding: 0 10px 0 9px;
   border-radius: 20px;
   border: 1px solid transparent;
-  font-size: 11px;
+  font-size: var(--caption);
 }
 #ui.desktop .nv .ic {
   width: 18px;
@@ -413,7 +415,7 @@
 }
 #ui.desktop .nv kbd {
   display: inline-block;
-  font-size: 9px;
+  font-size: var(--caption);
   padding: 2px 4px 1px;
   opacity: 0.75;
 }
@@ -463,7 +465,7 @@
   color: var(--dim);
   font-family: var(--f-title);
   font-weight: 700;
-  font-size: 12px;
+  font-size: var(--caption);
   letter-spacing: 0.1em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -476,7 +478,7 @@
 .seg button i {
   font-style: normal;
   font-family: var(--f-body);
-  font-size: 11px;
+  font-size: var(--caption);
   min-width: 18px;
   padding: 1px 5px;
   border-radius: 9px;
@@ -543,7 +545,7 @@
   color: var(--cream);
   font-family: var(--f-title);
   font-weight: 700;
-  font-size: 13px;
+  font-size: var(--copy);
   letter-spacing: 0.1em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -602,7 +604,7 @@
 .pb.sm {
   min-height: 40px;
   padding: 0 12px;
-  font-size: 11px;
+  font-size: var(--caption);
 }
 #ui .pb.sm .ic {
   width: 16px;
@@ -765,7 +767,7 @@
   color: var(--brass-hi);
   font-family: var(--f-title);
   font-weight: 700;
-  font-size: 12px;
+  font-size: var(--caption);
   letter-spacing: 0.14em;
   text-transform: uppercase;
   border-bottom: 1px solid var(--line-lo);
@@ -857,7 +859,7 @@
   gap: 10px;
   font-family: var(--f-title);
   font-weight: 700;
-  font-size: 11px;
+  font-size: var(--caption);
   letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--brass);
@@ -875,7 +877,7 @@
   margin: 6px 0;
   color: var(--dim);
   font-style: italic;
-  font-size: 13.5px;
+  font-size: var(--copy);
   line-height: 1.4;
 }
 .pn-empty {
@@ -906,7 +908,7 @@
 .pn-empty p {
   margin: 0;
   max-width: 300px;
-  font-size: 13.5px;
+  font-size: var(--copy);
   line-height: 1.45;
 }
 #ui.portrait .pn-detail .pn-empty {
@@ -970,7 +972,7 @@
   right: 4px;
   bottom: 2px;
   font-weight: 800;
-  font-size: 12.5px;
+  font-size: var(--caption);
   color: #fff;
   text-shadow: 0 0 3px #000, 0 1px 1px #000;
   font-variant-numeric: tabular-nums;
@@ -1020,7 +1022,7 @@
 .bg-cap .lbl {
   font-family: var(--f-title);
   font-weight: 700;
-  font-size: 10px;
+  font-size: var(--caption);
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--dim);
@@ -1112,7 +1114,7 @@ button.slotb:active {
 }
 .cd-tt p {
   margin: 4px 0 0;
-  font-size: 11px;
+  font-size: var(--caption);
   font-weight: 600;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -1131,7 +1133,7 @@ button.slotb:active {
   gap: 6px;
   margin: -4px 0 10px;
   color: #a8e08a;
-  font-size: 12.5px;
+  font-size: var(--caption);
   font-weight: 600;
 }
 #ui .cd-eq .ic {
@@ -1158,7 +1160,7 @@ button.slotb:active {
 }
 .st span {
   color: var(--dim);
-  font-size: 13.5px;
+  font-size: var(--copy);
 }
 .st b {
   font-size: 16px;
@@ -1177,7 +1179,7 @@ em.dn,
 em.eq {
   font-style: normal;
   font-weight: 700;
-  font-size: 12.5px;
+  font-size: var(--caption);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -1207,7 +1209,7 @@ em.dn::before {
 }
 .cd-vs {
   margin: 7px 0 0;
-  font-size: 12px;
+  font-size: var(--caption);
   color: var(--dim);
 }
 .cd-fx {
@@ -1220,7 +1222,7 @@ em.dn::before {
 }
 .cd-fx li {
   padding: 3px 0;
-  font-size: 14px;
+  font-size: var(--copy);
 }
 .cd-fx li b {
   color: var(--up);
@@ -1239,7 +1241,7 @@ em.dn::before {
   border-radius: 14px;
   border: 1px solid var(--line);
   background: rgba(0, 0, 0, 0.28);
-  font-size: 12.5px;
+  font-size: var(--caption);
   font-weight: 600;
 }
 #ui .chip .ic {
@@ -1260,7 +1262,7 @@ em.dn::before {
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 6px 14px;
-  font-size: 13px;
+  font-size: var(--copy);
   color: var(--dim);
 }
 .cd-meta > span {
@@ -1270,7 +1272,7 @@ em.dn::before {
 }
 .note {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--copy);
   color: var(--dim);
   font-style: italic;
   text-align: center;
@@ -1319,7 +1321,7 @@ button.row:active {
   gap: 2px;
 }
 .rw-t b {
-  font-size: 14.5px;
+  font-size: var(--copy);
   font-weight: 700;
   line-height: 1.2;
   overflow-wrap: anywhere;
@@ -1329,7 +1331,7 @@ button.row:active {
   overflow: hidden;
 }
 .rw-t small {
-  font-size: 11px;
+  font-size: var(--caption);
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -1340,14 +1342,14 @@ button.row:active {
 }
 .row > .cn {
   flex: none;
-  font-size: 14.5px;
+  font-size: var(--copy);
 }
 .row .lv {
   flex: none;
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 12px;
+  font-size: var(--caption);
   font-weight: 700;
   color: #ff9a80;
 }
@@ -1359,7 +1361,7 @@ button.row:active {
   flex: none;
   max-width: 40%;
   text-align: right;
-  font-size: 12px;
+  font-size: var(--caption);
   white-space: normal;
 }
 .row.ri .pick {
@@ -1445,7 +1447,7 @@ button.row:active {
 .dslot .sl {
   font-family: var(--f-title);
   font-weight: 700;
-  font-size: 9.5px;
+  font-size: var(--caption);
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--dim);
@@ -1527,13 +1529,13 @@ button.row:active {
 .ch-xpt span {
   font-family: var(--f-title);
   font-weight: 700;
-  font-size: 13px;
+  font-size: var(--copy);
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--brass-hi);
 }
 .ch-xpt b {
-  font-size: 13px;
+  font-size: var(--copy);
   color: #d9c7ff;
   font-variant-numeric: tabular-nums;
 }
@@ -1561,7 +1563,7 @@ button.row:active {
 }
 .cs span {
   color: var(--dim);
-  font-size: 13px;
+  font-size: var(--copy);
 }
 .cs b {
   font-size: 15px;
@@ -1570,7 +1572,7 @@ button.row:active {
 .cs small {
   width: 100%;
   text-align: right;
-  font-size: 11px;
+  font-size: var(--caption);
   color: var(--dim);
 }
 
@@ -1604,7 +1606,7 @@ button.row:active {
 .qc.done {
   opacity: 0.72;
 }
-.lvl {
+.pn .lvl {
   flex: none;
   width: 34px;
   height: 34px;
@@ -1618,7 +1620,7 @@ button.row:active {
   font-family: var(--f-title);
   font-style: normal;
   font-weight: 700;
-  font-size: 14px;
+  font-size: var(--copy);
 }
 .qc-t {
   flex: 1;
@@ -1630,7 +1632,7 @@ button.row:active {
 .qc-t b {
   font-family: var(--f-title);
   font-weight: 700;
-  font-size: 14px;
+  font-size: var(--copy);
   letter-spacing: 0.03em;
   line-height: 1.2;
   overflow-wrap: anywhere;
@@ -1646,13 +1648,13 @@ button.row:active {
   color: var(--gold);
 }
 .qc-t small {
-  font-size: 13px;
+  font-size: var(--copy);
   color: var(--dim);
   line-height: 1.3;
 }
 .qc-t small b {
   font-family: var(--f-body);
-  font-size: 13px;
+  font-size: var(--copy);
   color: var(--brass-hi);
   letter-spacing: 0;
 }
@@ -1674,7 +1676,7 @@ button.row:active {
   gap: 6px;
   font-family: var(--f-title);
   font-weight: 700;
-  font-size: 10.5px;
+  font-size: var(--caption);
   letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--brass);
@@ -1701,12 +1703,12 @@ button.row:active {
   gap: 8px;
   margin: 0;
   color: var(--dim);
-  font-size: 13px;
+  font-size: var(--copy);
 }
 .qd-meta .lvl {
   width: 26px;
   height: 26px;
-  font-size: 11.5px;
+  font-size: var(--caption);
   border-width: 1.5px;
 }
 .qd-ready {
@@ -1719,7 +1721,7 @@ button.row:active {
   border: 1px solid rgba(143, 220, 111, 0.4);
   background: rgba(143, 220, 111, 0.08);
   color: #c7efb2;
-  font-size: 13.5px;
+  font-size: var(--copy);
 }
 #ui .qd-ready .ic {
   width: 16px;
@@ -1745,7 +1747,7 @@ button.row:active {
   gap: 10px;
   padding: 8px 0;
   border-bottom: 1px dashed rgba(214, 169, 78, 0.13);
-  font-size: 14px;
+  font-size: var(--copy);
   line-height: 1.35;
 }
 .obj li:last-child {
@@ -1836,7 +1838,7 @@ button.row:active {
 .rw-ch {
   margin: 12px 0 7px;
   font-family: var(--f-title);
-  font-size: 10.5px;
+  font-size: var(--caption);
   letter-spacing: 0.18em;
   text-transform: uppercase;
   color: var(--dim);
@@ -2274,7 +2276,7 @@ ul.leg li {
   background: rgba(0, 0, 0, 0.2);
   border-color: rgba(216, 68, 44, 0.42);
   color: #ffbaa8;
-  font-size: 13px;
+  font-size: var(--copy);
 }
 #ui .pz-b.quiet .ic {
   color: #ff8a70;
@@ -2284,7 +2286,7 @@ ul.leg li {
 .pz-ver {
   margin: 22px 0 0;
   text-align: center;
-  font-size: 10.5px;
+  font-size: var(--caption);
   font-weight: 600;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -2308,14 +2310,14 @@ ul.leg li {
   border-bottom: 1px solid var(--line-lo);
 }
 .set label {
-  font-size: 14.5px;
+  font-size: var(--copy);
 }
 .set output {
   font-weight: 700;
   color: var(--brass-hi);
   font-variant-numeric: tabular-nums;
 }
-.sl {
+.set .sl {
   grid-column: 1 / -1;
   position: relative;
   height: 44px;
@@ -2324,7 +2326,7 @@ ul.leg li {
   outline: none;
   --v: 0.5;
 }
-.sl::before {
+.set .sl::before {
   content: '';
   position: absolute;
   left: 14px;
@@ -2336,7 +2338,7 @@ ul.leg li {
   background: rgba(0, 0, 0, 0.55);
   box-shadow: inset 0 1px 2px #000, 0 1px 0 rgba(255, 230, 180, 0.08);
 }
-.sl i {
+.set .sl i {
   position: absolute;
   left: 14px;
   top: 50%;
@@ -2346,7 +2348,7 @@ ul.leg li {
   border-radius: 3px;
   background: linear-gradient(90deg, var(--brass-lo), var(--brass-hi));
 }
-.sl b {
+.set .sl b {
   position: absolute;
   top: 50%;
   left: calc(14px + (100% - 28px) * var(--v));
@@ -2359,7 +2361,7 @@ ul.leg li {
   transition: box-shadow 0.12s, transform 0.12s;
 }
 .sl.drag b,
-.sl:focus-visible b {
+.set .sl:focus-visible b {
   transform: scale(1.1);
   box-shadow: 0 0 0 6px rgba(248, 226, 166, 0.2), 0 2px 6px rgba(0, 0, 0, 0.6);
 }
@@ -2379,10 +2381,10 @@ ul.leg li {
 }
 .set.tg b {
   font-weight: 400;
-  font-size: 14.5px;
+  font-size: var(--copy);
 }
 .set.tg small {
-  font-size: 12px;
+  font-size: var(--caption);
   color: var(--dim);
 }
 .set.tg > i {
@@ -2427,7 +2429,7 @@ ul.leg li {
   min-height: 42px;
   padding: 5px 0;
   border-bottom: 1px solid var(--line-lo);
-  font-size: 14px;
+  font-size: var(--copy);
 }
 .kc {
   flex: none;
@@ -2437,7 +2439,7 @@ ul.leg li {
   gap: 4px;
 }
 .kc kbd {
-  font-size: 11.5px;
+  font-size: var(--caption);
   padding: 4px 7px 3px;
 }
 .kc.rd {
@@ -2463,7 +2465,7 @@ ul.leg li {
 }
 .ctl-g p {
   margin: 4px 0;
-  font-size: 13.5px;
+  font-size: var(--copy);
   color: var(--dim);
   line-height: 1.4;
 }
@@ -2487,7 +2489,7 @@ ul.leg li {
   background: rgba(20, 11, 8, 0.95);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
   font-weight: 600;
-  font-size: 14px;
+  font-size: var(--copy);
   text-align: center;
   opacity: 0;
   transform: translate(-50%, 10px);
@@ -2569,7 +2571,7 @@ ul.leg li {
 }
 .pm-card p {
   margin: 0 0 18px;
-  font-size: 14px;
+  font-size: var(--copy);
   line-height: 1.45;
   color: var(--dim);
 }
@@ -2666,7 +2668,7 @@ ul.leg li {
   text-overflow: ellipsis;
 }
 .dl-plate small {
-  font-size: 10.5px;
+  font-size: var(--caption);
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -2785,7 +2787,7 @@ ul.leg li {
   gap: 8px;
   font-family: var(--f-title);
   font-weight: 700;
-  font-size: 10.5px;
+  font-size: var(--caption);
   letter-spacing: 0.18em;
   text-transform: uppercase;
   color: var(--brass);
@@ -2847,14 +2849,14 @@ ul.leg li {
   height: 17px;
 }
 .rc-s span {
-  font-size: 11px;
+  font-size: var(--caption);
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--cream);
 }
 .rc-s small {
-  font-size: 11.5px;
+  font-size: var(--caption);
   color: var(--dim);
   white-space: nowrap;
   overflow: hidden;
@@ -2900,7 +2902,7 @@ ul.leg li {
   font-variant-numeric: tabular-nums;
 }
 .rc-n small {
-  font-size: 11px;
+  font-size: var(--caption);
   color: var(--dim);
   white-space: nowrap;
 }
@@ -2908,21 +2910,21 @@ ul.leg li {
   margin: 0 0 4px;
   font-family: var(--f-read);
   font-style: italic;
-  font-size: 14.5px;
+  font-size: var(--copy);
   line-height: 1.45;
   color: rgba(246, 232, 203, 0.82);
 }
 .pn-h .rc-tl {
   order: 2;
   font-family: var(--f-body);
-  font-size: 12px;
+  font-size: var(--caption);
   letter-spacing: 0.04em;
   color: var(--dim);
   white-space: nowrap;
 }
 .pn-h .rc-tl b {
   color: var(--brass-hi);
-  font-size: 13px;
+  font-size: var(--copy);
 }
 /* a contest and its best */
 .row.rcp,
@@ -2935,7 +2937,7 @@ ul.leg li {
 .row.rcb .rw-t small {
   text-transform: none;
   letter-spacing: 0;
-  font-size: 12px;
+  font-size: var(--caption);
   font-weight: 500;
   white-space: normal;
   line-height: 1.3;
@@ -3000,7 +3002,7 @@ ul.leg li {
   white-space: nowrap;
 }
 .rc-b small {
-  font-size: 11px;
+  font-size: var(--caption);
   color: var(--dim);
   white-space: nowrap;
 }
@@ -3021,7 +3023,7 @@ ul.leg li {
   align-items: center;
   gap: 8px;
   min-width: 0;
-  font-size: 13px;
+  font-size: var(--copy);
   color: var(--dim);
 }
 .rc-ck li > i {
@@ -3057,7 +3059,7 @@ ul.leg li {
 }
 .rc-d {
   margin: 8px 0 0;
-  font-size: 13px;
+  font-size: var(--copy);
   line-height: 1.4;
   color: var(--dim);
 }
@@ -3074,7 +3076,7 @@ ul.leg li {
   border-radius: 12px;
   border: 1px solid var(--line);
   background: rgba(0, 0, 0, 0.3);
-  font-size: 12.5px;
+  font-size: var(--caption);
   line-height: 1.3;
 }
 /* epitaphs and fossils are sentences: set them as lines, not chips */
@@ -3092,11 +3094,11 @@ ul.leg li {
   background: none;
   font-family: var(--f-read);
   font-style: italic;
-  font-size: 13.5px;
+  font-size: var(--copy);
   color: rgba(246, 232, 203, 0.88);
 }
 .rc-set .pn-none {
-  font-size: 12.5px;
+  font-size: var(--caption);
 }
 /* trophies: a name once earned, a blank until then */
 .rc-tp {
@@ -3118,7 +3120,7 @@ ul.leg li {
   align-items: center;
   justify-content: center;
   font-family: var(--f-title);
-  font-size: 13px;
+  font-size: var(--copy);
   color: rgba(246, 232, 203, 0.28);
 }
 .rc-tp li.got {
@@ -3132,13 +3134,13 @@ ul.leg li {
   color: var(--cream);
 }
 .rc-tp li.got b {
-  font-size: 13.5px;
+  font-size: var(--copy);
   letter-spacing: 0.03em;
   color: var(--brass-hi);
 }
 .rc-tp li.got small {
   font-family: var(--f-body);
-  font-size: 11px;
+  font-size: var(--caption);
   color: var(--dim);
 }
 #ui.portrait .pn-split.records .pn-detail > .pn-scroll {
@@ -3168,7 +3170,7 @@ ul.leg li {
 }
 .ct-quick .lbl {
   margin-right: 4px;
-  font-size: 11px;
+  font-size: var(--caption);
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -3184,7 +3186,7 @@ ul.leg li {
   color: var(--cream);
   font-family: var(--f-title);
   font-weight: 700;
-  font-size: 11.5px;
+  font-size: var(--caption);
   letter-spacing: 0.1em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -3214,13 +3216,13 @@ ul.leg li {
 }
 .ct-row .rw-t b {
   font-family: var(--f-title);
-  font-size: 12px;
+  font-size: var(--caption);
   letter-spacing: 0.08em;
   color: var(--brass-hi);
 }
 /* (what was said is a sentence to read: its own case, and it wraps) */
 .ct-row .rw-t small {
-  font-size: 14px;
+  font-size: var(--copy);
   font-weight: 500;
   letter-spacing: 0.01em;
   line-height: 1.35;
@@ -3236,7 +3238,7 @@ ul.leg li {
   margin: 16px 0 0;
   text-align: center;
   font-style: italic;
-  font-size: 13px;
+  font-size: var(--copy);
   color: var(--dim);
 }
 .ct-end::before {
@@ -3261,7 +3263,7 @@ ul.leg li {
 /* a line of small print under a group of settings */
 .pn-note {
   margin: 10px 2px 0;
-  font-size: 12px;
+  font-size: var(--caption);
   line-height: 1.4;
   opacity: 0.62;
 }
