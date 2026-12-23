@@ -79,7 +79,7 @@ export function hands(P, o = {}) {
     async fwd(on) { if (P.touch) await H.stick(0, on ? 1 : 0); else if (on !== !!st.fwd) { st.fwd = on; await (on ? H.down('KeyW') : H.up('KeyW')); } },
     async act(name) { // by its button on a phone, by its key on a desktop
       if (!P.touch) { const K = { attack: 0, dodge: 'KeyC', jump: 'Space', skill1: 'KeyQ', skill2: 'KeyE', heal: 'KeyH', reload: 'KeyR', interact: 'KeyF', melee: 'Digit1', ranged: 'Digit2' }; return K[name] ? H.key(K[name], 0.06) : H.press('left', 0.06); }
-      const b = await P.eval(`(() => { const e = document.querySelector('.btn.b-${name}'); if (!e || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return null; const r = e.getBoundingClientRect(); return r.width ? [r.left + r.width / 2, r.top + r.height / 2] : null; })()`);
+      const b = await P.eval(`(() => { const e = [...document.querySelectorAll('.btn.b-${name}')].find((b) => b.checkVisibility({ opacityProperty: true, visibilityProperty: true })); if (!e) return null; const r = e.getBoundingClientRect(); return r.width ? [r.left + r.width / 2, r.top + r.height / 2] : null; })()`);
       if (b) await H.tap(...b, 0.06); else if (name === 'jump') return H.act('dodge'); else return 'no such button'; // (one button is both)
     },
     /** fights what is near for so long, a quarter second behind what he sees; o.roll: share of blows rolled from */
@@ -87,17 +87,17 @@ export function hands(P, o = {}) {
       const end = st.secs + secs;
       let warned = false, quiet = 0;
       while (st.secs < end) {
-        const e = await H.eyes();
+        const e = await H.eyes(), gun = o.gun ?? e.gun;
         if (e.dead) { await H.fwd(false); return { ...e, over: 'dead' }; }
         if (!e.foe || (!e.foe.aggro && !o.start)) { await H.fwd(false); quiet++; if (quiet > 8) return { ...e, over: 'nobody' }; await H.run(0.25); continue; }
         quiet = 0;
         if (e.hp < e.max * 0.45) await H.act('heal');
         if (e.blow < 0.45 && !warned && Math.random() < (o.roll ?? 0.6)) { warned = true; await H.act('dodge'); await H.run(0.2); continue; }
         if (e.blow > 0.6) warned = false;
-        if (Math.abs(e.foe.yaw) > 0.25 || (o.gun && (Math.abs(e.foe.yaw) > 0.03 || Math.abs(e.foe.pitch) > 0.03))) await H.turn(e.foe.yaw, o.gun ? e.foe.pitch : 0, 0.15);
-        await H.fwd(o.gun ? e.foe.d > 16 : e.foe.d > 1.9);
-        if (o.gun ? e.foe.d < 30 : e.foe.d < 2.8) await H.act('attack');
-        await H.run(o.gun ? 0.12 : 0.28);
+        if (Math.abs(e.foe.yaw) > 0.25 || (gun && (Math.abs(e.foe.yaw) > 0.03 || Math.abs(e.foe.pitch) > 0.03))) await H.turn(e.foe.yaw, gun ? e.foe.pitch : 0, 0.15);
+        await H.fwd(gun ? e.foe.d > 16 : e.foe.d > 1.9);
+        if (gun ? e.foe.d < 30 : e.foe.d < 2.8) await H.act('attack');
+        await H.run(gun ? 0.12 : 0.28);
       }
       await H.fwd(false);
       return { ...(await H.eyes()), over: 'time' };
