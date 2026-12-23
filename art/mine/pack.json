@@ -1,0 +1,32 @@
+{
+  "place": "Underhalt, the Deep Workings, the Consolidated and the galleries between them.",
+  "licence": "ours: art/mine/pieces.py",
+  "pieces": {
+    "mine_set": {
+      "why": "every timber set in the galleries (an instanced kind, dress.ts): replaces 'mine_set' in workings.ts",
+      "size": [5.15, 4.06, 1.71],
+      "max": [800, 260, 100],
+      "hangs": true
+    },
+    "ore_cart": {
+      "why": "a tub on the rails, empty: replaces oreCart() in workings.ts",
+      "size": [0.99, 1.2, 1.71],
+      "max": [2100, 420, 180]
+    },
+    "ore_cart_full": {
+      "why": "the same, heaped",
+      "size": [0.99, 1.49, 1.71],
+      "max": [2300, 480, 180]
+    },
+    "tool_rack": {
+      "why": "in the camp of the first level down and the pump house: replaces toolRack(), a rack for each 1.9 m",
+      "size": [2.0, 1.8, 0.5],
+      "max": [1100, 420, 200]
+    },
+    "powder_chest": {
+      "why": "the red box at every shaft station and by the adit",
+      "size": [0.99, 0.69, 0.62],
+      "max": [600, 220, 72]
+    }
+  }
+}
