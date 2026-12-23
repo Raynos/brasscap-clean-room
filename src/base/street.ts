@@ -215,7 +215,7 @@ export const layStraw = (wp: any, alb: any, far: any) => {
         // One handful of short, broken stalks. A soft shadow offset
         // away from the low sun sits under the knot of stems.
         const lie = dice(id, 4).mul(6.283).toVar();
-        const thin = far.mul(0.00038).add(0.0022).toVar();
+        const thin = far.mul(0.00038).add(0.003).toVar();
         const hay = float(0).toVar();
         for (let i = 0; i < 6; i++) {
           const r = dice(id, 5 + i).toVar();
@@ -228,8 +228,8 @@ export const layStraw = (wp: any, alb: any, far: any) => {
           hay.assign(max(hay, blade.mul(r.mul(0.35).add(0.65))));
         }
         const shade = fall(0.01, 0.12, length(q.add(air.sunDir.xz.mul(0.017))));
-        alb.mulAssign(float(1).sub(shade.mul(local).mul(0.23)));
-        alb.assign(mix(alb, srgb(172, 133, 83), hay.mul(local).mul(0.78)));
+        alb.mulAssign(float(1).sub(shade.mul(local).mul(0.31)));
+        alb.assign(mix(alb, srgb(202, 153, 91), hay.mul(local).mul(0.92)));
       });
     });
   });
