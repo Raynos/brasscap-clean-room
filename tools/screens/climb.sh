@@ -17,6 +17,16 @@ window.bot=__thumbs(g,__bc.input); window.q=s=>document.querySelector(s);
 window.check=(ok,msg)=>{if(!ok) throw Error(msg)};
 window.flat=tr.vehicles[3]; window.roof=tr.vehicles[2];
 g.state.setFlag('train_owned',1);
+window.overlap=false;
+window.cards=[];
+window.watchCards=()=>{
+  if(q('#story .sub.on') && q('#ui.bn') && !g.state.dead) overlap=true;
+  const m=g.hud.messages;
+  const state=[q('#story .sub.on b')?.textContent,m.now?.kind,m.bannersHeld,m.waiting,q('#ui').classList.contains('bn')].join('/');
+  if(cards.at(-1)?.[0]!==state) cards.push([state,m.left,q('.banner h2').textContent,getComputedStyle(q('.banner')).opacity]);
+  requestAnimationFrame(watchCards);
+};
+watchCards();
 window.jumps=[];
 __bc.bus.on('player:jump',()=>jumps.push(pl.mode));
 const w=tr.toWorld(flat,new __bc.THREE.Vector3(-.92,flat.model.decks[0].y+.1,4.7),new __bc.THREE.Vector3());
@@ -24,6 +34,20 @@ pl.teleport(w.x,w.y,w.z,flat.yaw-.7);
 g.cam.director.cutTo(flat.yaw-.7,-.18);
 true
 JS
+# BESS=1 follows the first exchange instead of taking the jump.
+if [ "${BESS:-0}" = 1 ]; then
+  browser wait --fn 'q("#story .sub.on b")?.textContent==="Boiler Bess" && +getComputedStyle(q("#story .sub")).opacity>.95'
+  browser eval 'check(!q("#ui.bn") && getComputedStyle(q(".banner")).visibility==="hidden","card during speech"); q("#story .sub").textContent'
+  browser screenshot --screenshot-format jpeg "$PWD/.shots/bess-line.jpg" >/dev/null
+  browser wait --fn 'q("#ui.bn .banner.on") && +getComputedStyle(q(".banner")).opacity>.6' || {
+    browser eval '[cards,g.hud.said.slice(-6),g.state.dead,pl.mode]'
+    exit 1
+  }
+  browser eval 'check(!overlap && !q("#story .sub.on") && +getComputedStyle(q("#story .sub")).opacity===0,"banner too soon"); q(".banner").innerText'
+  browser screenshot --screenshot-format jpeg "$PWD/.shots/bess-card.jpg" >/dev/null
+  browser errors
+  exit 0
+fi
 for size in upright side; do
   if [ "$size" = side ]; then browser set viewport 874 402 3; fi
   browser wait --fn 'tr.riding===flat && q(".prompt.on.climb") && q(".b-dodge").dataset.does==="jump"' || {
@@ -44,8 +68,7 @@ for size in upright side; do
   };
   const a=box(k), b=box(j), c=box(tx);
   check(a.bottom+48<=b.top && c.bottom+48<=b.top,'climb beside jump');
-  const sub=q('#story .sub.on'), card=q('#ui.portrait.bn .banner.on .bn-in');
-  if(sub && card) check(sub.getBoundingClientRect().bottom < card.getBoundingClientRect().top,'quest over speech');
+  check(!overlap,'quest during speech');
   for(const e of document.querySelectorAll('.actions .btn')){
     const r=e.getBoundingClientRect();
     if(r.width>0) check([a,c].every(t=>t.bottom<=r.top || t.right<=r.left || t.left>=r.right || t.top>=r.bottom),'over '+e.className);

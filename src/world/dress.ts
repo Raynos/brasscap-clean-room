@@ -14,9 +14,10 @@ import { Blocks, piece, type BoxBand, type Piece } from './blocks';
 import { bySize } from './small';
 import { cellKey, inRock, mesaHidden, MESA_TOP, rockSeen } from './cull-logic';
 import { RAILS } from './rails-data';
-import { guardBox, UNBUILT } from './rails-logic';
+import { guardSolid, UNBUILT } from './rails-logic';
 import { PackField } from './props/field';
 import { PIECES, shapeOf } from './props/packs';
+import { instancePieces } from './props/instance-pieces';
 import type { Board, PrintPage } from './props/prints';
 import { packGeometry, unpackGeometry, unpackReach } from './geometry-packet';
 
@@ -372,21 +373,22 @@ export class Dresser {
    * instead; with `far`, a still one with a distance is too, as content not
    * drawn past it, named `source` in `?cost` (see `bakeStill`).
    *
-   * `made` names a piece of the packs (props/packs.ts) to draw in place of what `build` models, where
+   * `instancePieces` names a piece of the packs (props/packs.ts) to draw in place of what `build` models, where
    * the packs are here. `reach` is how far its first and its second level go, metres on the phone: a
    * cell is drawn at the level its nearest point calls for, and so is a far block, and the shadow is
    * cast by the shape drawn. `build` is run all the same: the kinds are modelled off one stream of chance.
    */
-  kind(name: string, build: (m: MeshBuilder) => void, sway: 'leaf' | 'grass' | 'stiff' | 'none' = 'none', shadow = true, maxDist = 1e9, cell = CELL, o: { far?: boolean; source?: string; made?: string; reach?: readonly [number, number] } = {}): void {
+  kind(name: string, build: (m: MeshBuilder) => void, sway: 'leaf' | 'grass' | 'stiff' | 'none' = 'none', shadow = true, maxDist = 1e9, cell = CELL, o: { far?: boolean; source?: string; reach?: readonly [number, number] } = {}): void {
     const m = new MeshBuilder();
     build(m);
     const mat = sway === 'leaf' ? this.leafMat : sway === 'grass' ? this.grassMat : sway === 'stiff' ? this.stiffMat : this.propMat;
     const k: ScatterKind = { geo: m.geometry(), mat, shadow, maxDist, cell, cells: new Map(), far: o.far, source: o.source, reach: o.reach ?? [8, 30] };
-    if (o.made) {
-      const def = PIECES.get(o.made)!;
+    const piece = instancePieces.get(name);
+    if (piece) {
+      const def = PIECES.get(piece)!;
       // (known without the shapes, so a test keeps the camera out of the same crown the game draws)
       k.box = new THREE.Box3(new THREE.Vector3().fromArray(def.lo), new THREE.Vector3().fromArray(def.hi));
-      const levels = def.levels.map((_, l) => shapeOf(o.made!, l));
+      const levels = def.levels.map((_, l) => shapeOf(piece, l));
       if (levels[0]) {
         k.levels = levels as THREE.BufferGeometry[];
         k.geo = levels[0];
@@ -493,11 +495,16 @@ export class Dresser {
   guards(): void {
     for (const s of RAILS) {
       if (UNBUILT.has(s.id)) continue;
-      const b = guardBox(s.a, s.b);
-      _c.set(...b.center);
-      _h.set(...b.half);
-      this.physics.addBox(_c, _h, _q.set(...b.quat), GROUPS_RAIL);
+      this.guard(s.a, s.b);
     }
+  }
+
+  /** The solid of one guard: stops a body, never the lens or a bullet. */
+  guard(a: readonly number[], b: readonly number[]): void {
+    const g = guardSolid(a, b);
+    _c.set(...g.center);
+    if (g.points) this.physics.addHull(_c, g.points, undefined, GROUPS_RAIL);
+    else this.physics.addBox(_c, _h.set(...g.half), _q.set(...g.quat), GROUPS_RAIL);
   }
 
   /** All the arithmetic that depends on the builders, before the render objects exist. */

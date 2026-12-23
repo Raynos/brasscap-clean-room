@@ -1,4 +1,4 @@
-// Reproduce the two kit studies on the same late save, in the actual game.
+// Reproduce the kit studies on the same late save, in the actual game.
 // node tools/media/ruins-study.mjs perdition before phone [view ...]
 import { browserUrlAsync, connect, closeSession } from './cdp.mjs';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -11,7 +11,21 @@ const source = (name) => readFileSync('tools/media/' + name + '.js', 'utf8');
 process.env.AGENT_BROWSER_IDLE_TIMEOUT = '1800000';
 process.env.AGENT_BROWSER_ARGS = '--mute-audio,--enable-unsafe-webgpu';
 mkdirSync('.shots', { recursive: true });
+// Local to Brasscap Halt, +z along the track, floor at 1.15.
+const halt = (x, y, z) => [266.70278 + 0.718947*x - 0.695065*z, 20.6 + y, 208.81824 + 0.695065*x + 0.718947*z];
 const lenses = {
+  halt: [
+    ['painting', halt(11.6, 2.58, 13.4), halt(-6.6, 2.32, 0), halt(-3.3, 1.25, -5.9), 75, 39],
+    ['bank', halt(15.6, 2.65, 13.6), halt(-6.3, 2.49, 0), halt(-3.3, 1.25, -5.9), 72, 41],
+    ['cross', halt(10.75, 2.52, 11), halt(-7.0, 2.76, -0.6), halt(-3.3, 1.25, -5.9), 68, 41],
+    ['steps', halt(6.8, 2.4, 9.2), halt(-7, 2.63, -0.7), halt(-3.3, 1.25, -5.9), 78, 48],
+    ['platform', halt(-2.36, 2.76, 5.3), halt(-7.3, 2.95, -0.8), halt(-3.3, 1.25, -5.9), 76, 54],
+    ['porch', halt(-2.25, 2.76, 1.2), halt(-8, 2.95, -0.8), halt(-3.3, 1.25, -5.9), 89, 67],
+    ['ticket', halt(-3.4, 2.76, -7.7), halt(-6.85, 2.95, -0.9), halt(-2.8, 1.25, 5.9), 78, 61],
+    ['cart', [258.68, 22.25, 217.31], [256.02, 22.32, 215.43], [261, 22, 210], 85, 45],
+    ['tyres', [257.38, 21.91, 217.5], [256.02, 22.05, 215.43], [261, 22, 210], 92, 52],
+    ['wheels', [253.55, 22.18, 214.04], [256.02, 22.15, 215.43], [261, 22, 210], 108, 56],
+  ],
   perdition: [
     ['street', [197, 128, 279], [165, 125, 282], [185, 122.8, 279], 67, 55],
     ['pier', [188, 130, 283.4], [172.5, 128, 294], [172, 124, 282.6], 84, 50],
@@ -35,6 +49,8 @@ const lenses = {
     ['assay', [405.9, 9.58, 427.42], [407.18, 8.02, 425.59], [399, 7.2, 421], 91, 57],
     ['samples', [406.23, 8.82, 425.28], [406.99, 8.095, 425.27], [399, 7.2, 421], 74, 52],
     ['spoil', [400.58, 7.43, 430.35], [401.44, 6.83, 431.85], [395, 7.2, 420], 79, 58],
+    ['points', [391.42, 8.4, 411.14], [392.23, 7.98, 408.42], [393, 7.2, 421], 67, 53],
+    ['bristles', [406.1, 12.15, 430.13], [408.21, 11.93, 431.74], [395, 7.2, 420], 78, 57],
     ['fan', [381.74, 7.87, 416.02], [380.06, 7.45, 415.74], [393, 7.2, 421], 65, 50],
     ['spear', [380.56, 7.24, 420.53], [378.66, 6.66, 420.04], [393, 7.2, 421], 66, 52],
     ['sprout', [403.06, 6.74, 428.4], [404.37, 6.28, 428.53], [395, 7.2, 420], 64, 49],
@@ -44,7 +60,7 @@ const lenses = {
     ['back', [385.2, 9.7, 429], [382.6, 8.25, 431.8], [393, 7.2, 421], 76, 55],
   ],
 };
-if (!lenses[site]) throw Error('Use perdition or mother-lode');
+if (!lenses[site]) throw Error('Use halt, perdition or mother-lode');
 const p = await connect(await browserUrlAsync(session));
 try {
   await p.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: phone ? 3 : 1, mobile: phone });
@@ -58,14 +74,17 @@ try {
     const {pos,at,fov} = this._hold, V = this.THREE.Vector3
     this.g.cam.cine = {from:new V(...pos), at:new V(...at), fov, cut:true}
   }; true`);
-  const status = await p.eval('MEDIA.start("golden/' + site + '","' + (phone ? 'p' : 'd') + '",{fast:true,real:3}); MEDIA.done', 240000);
+  const shot = (site === 'halt' ? 'zone/' : 'golden/') + site;
+  const status = await p.eval('MEDIA.start("' + shot + '","' + (phone ? 'p' : 'd') + '",{fast:true,real:3}); MEDIA.done', 240000);
   if (status !== 'done') throw Error(await p.eval('MEDIA.error'));
   console.log(await p.eval('[innerWidth,innerHeight,devicePixelRatio,MEDIA.A.g.gfx.tier.name]'));
+  // Let the Halt's chapter card clear before looking under the cart.
+  if (site === 'halt') await p.eval('MEDIA.A.trailer.hud(false); MEDIA.step(218)', 90000);
   for (const [name, eye, at, park, narrow, wide] of lenses[site]) {
     if (wanted.length && !wanted.includes(name)) continue;
     // At arm's length keep the sight line but focus just short of the object.
     // A focus behind the face asks the lens to cut a hole through it.
-    const focus = ['bit', 'bank', 'approach', 'steel', 'samples', 'spoil', 'bars'].includes(name) ? at.map((a, i) => eye[i] + 0.52 * (a - eye[i])) : at;
+    const focus = ['bit', 'bank', 'approach', 'steel', 'samples', 'spoil', 'bars', 'cart', 'tyres', 'wheels'].includes(name) ? at.map((a, i) => eye[i] + 0.52 * (a - eye[i])) : at;
     const view = [eye, focus, park, phone ? narrow : wide];
     console.log(name, await p.eval('(' + take.toString() + ')(' + JSON.stringify(view) + ')', 90000));
     writeFileSync('.shots/' + [site, tag, tier, name].join('-') + '.jpg', await p.shot(w, h, phone ? 0.75 : 1, 94));
@@ -97,6 +116,6 @@ async function take([eye, aim, [x, y, z], fov]) {
   if (g.gfx.camera.position.distanceTo(from) > 0.01) throw Error('lens moved');
   const { drawCalls, triangles } = g.gfx.renderer.info.render;
   const packs = g.world.dresser.packs;
-  const levels = packs.placed.filter((p) => ['perdition', 'silver'].includes(p.def.pack) && p.lod >= 0).map((p) => p.name + '/' + p.lod);
+  const levels = packs.placed.filter((p) => ['perdition', 'silver', 'halt'].includes(p.def.pack) && p.lod >= 0).map((p) => p.name + '/' + p.lod);
   return { drawCalls, triangles, packs: packs.stat, levels };
 }

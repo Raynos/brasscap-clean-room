@@ -1,12 +1,44 @@
 import { expect, it } from 'vitest';
-import { Triangle, Vector3 } from 'three';
+import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Triangle, Vector3 } from 'three';
 import { NPCS } from '../../game/data/npcs';
 import { npcSpot, SCRIPT_SPOTS, TOWN_SPOTS } from '../../game/rpg/logic';
 import { poi } from '../pois';
 import { MeshBuilder } from '../../chars/build';
-import type { Dresser } from '../dress';
+import { Dresser } from '../dress';
+import { platform } from '../places/halt';
+import { loadPacksFromDisk } from './packs.node';
+import { shapeOf } from './packs';
 import { nearestTrackS, trackFrame } from '../rail';
 import { stationEquipment } from './rolling-stops';
+
+it('rests all four baggage tyres on the curved Halt platform at every level', () => {
+  loadPacksFromDisk();
+  const s = nearestTrackS(264, 206);
+  const f = trackFrame(s);
+  const d = new Dresser({ addBox() {}, addCylinder() {}, addHull() {}, addTrimesh() {} }, { heightAt: () => f.y });
+  stationEquipment(d, s, -1);
+  const carts = d.packs.placed.filter(p => p.name === 'baggage_cart');
+  expect(carts).toHaveLength(1);
+  const boards = new MeshBuilder().translate(f.x, f.y, f.z).rotate(0, f.yaw, 0);
+  platform(boards, f, s, () => 0);
+  const deck = new Mesh(boards.geometry(), new MeshBasicMaterial({ side: DoubleSide }));
+  const down = new Vector3(0, -1, 0);
+  for (const lod of [0, 1, 2]) {
+    const p = shapeOf('baggage_cart', lod)!.getAttribute('position');
+    // The field centre is half a cart above the boards. Find the lowest
+    // actual tyre corner at each axle end and cast onto the planks.
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const low = new Vector3(0, Infinity, 0);
+      for (let i = 0; i < p.count; i++) {
+        if (sx * p.getX(i) > 0.4 && sz * p.getZ(i) > 0.5 && p.getY(i) < low.y) low.fromBufferAttribute(p, i);
+      }
+      low.applyMatrix4(carts[0]!.m);
+      const [hit] = new Raycaster(low.clone().addScaledVector(down, -0.1), down, 0, 1.2).intersectObject(deck);
+      const gap = low.y - hit!.point.y;
+      expect(Math.abs(gap), `tyre ${sx}, ${sz} at level ${lod}`).toBeLessThan(0.025);
+    }
+  }
+});
 
 it.each([-1, 1] as const)('keeps the boarding strip and station door clear of freight on side %i', side => {
   const halt = side < 0;
@@ -19,7 +51,8 @@ it.each([-1, 1] as const)('keeps the boarding strip and station door clear of fr
   };
   const shapes: ((x: number, z: number) => number)[] = [];
   const geometry: MeshBuilder[] = [];
-  const d: Pick<Dresser, 'place' | 'far' | 'post' | 'solid'> = {
+  const d: Pick<Dresser, 'place' | 'far' | 'post' | 'solid' | 'ground'> = {
+    ground: { heightAt: () => centre.y },
     place(x, z, yaw, build, y = centre.y) {
       const m = new MeshBuilder().translate(x, y, z).rotate(0, yaw, 0);
       build(m, y);
