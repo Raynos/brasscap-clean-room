@@ -84,7 +84,7 @@ export class Hang {
 
 export class Folk implements Humanoid {
   readonly root = new THREE.Group();
-  readonly rig = new Rig(BONES);
+  readonly rig: Rig;
   readonly mesh: THREE.SkinnedMesh;
   readonly material: THREE.ShaderMaterial;
   readonly sockets: Humanoid['sockets'];
@@ -116,6 +116,8 @@ export class Folk implements Humanoid {
 
   constructor(readonly file: FolkFile, o: FolkOpts = {}) {
     const { info } = file;
+    const { hat } = info;
+    this.rig = new Rig(hat ? BONES.map((b, i) => (i === B.hat ? { ...b, pos: [hat[0], hat[1] - 1.61, hat[2]] as [number, number, number] } : b)) : BONES);
     this.look = o.look ?? ({ skin: 0x9a6a48, hair: 0, shirt: 0, pants: 0, boots: 0 } as HumanLook);
     this.parts = { tails: !!o.tails, skirt: false, scarf: false, cape: false, guns: 1, ...(info.parts ?? {}) };
     this.h = handles(info);
@@ -282,6 +284,8 @@ export class Folk implements Humanoid {
     for (const [i, s] of [this.sockets.handL, this.sockets.handR].entries()) this.face.grip[i] = this.face.grip[i]! + ((s.children.length || (i && this.holds) ? 1 : curl) - this.face.grip[i]!) * (dt ? q : 1);
     _m.copy(head.matrixWorld).invert();
     this.h.toHead.value.copy(_m);
+    // (a hat that has left the head throws no shade on the face)
+    this.h.hatOn.value = 1 - THREE.MathUtils.smoothstep(this.rig.bones[B.hat]!.position.distanceTo(this.rig.rest[B.hat]!), 0.01, 0.1);
     const far = this.eyes(_eye).distanceTo(camera.position);
     const was = this.level;
     // (a little slack, so nobody flickers at the line)
