@@ -2,7 +2,9 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { blocks, unpack, type FolkInfo } from './file';
+import { BufferAttribute, DynamicDrawUsage } from 'three';
+import { Soft } from './face';
+import { blocks, geometry, unpack, type FolkFile, type FolkInfo } from './file';
 
 const dir = 'public/people';
 const bin = (f: string) => {
@@ -19,6 +21,21 @@ describe('the people that ship', () => {
   const ids = existsSync(dir) ? readdirSync(dir).filter((f) => /^[^.]+\.bin$/.test(f)).map((f) => f.slice(0, -4)) : [];
 
   it('are there', () => expect(ids.length).toBeGreaterThan(0));
+
+  it('a moving face sends both changed spans and a resting face sends neither', async () => {
+    const file = await unpack(bin(`${ids[0]}.near.bin`)) as FolkFile;
+    file.info = await info(ids[0]!);
+    const g = geometry(file, 'near.flesh');
+    const face = new Soft(file, file.info.pieces['near.flesh']!, g);
+    expect(face.set({ jaw: 1 }, [0, 0], 0)).toBe(true);
+    expect(face.set({ jaw: 1 }, [0, 0], 0)).toBe(false);
+    for (const key of ['position', 'normal']) {
+      const a = g.attributes[key] as BufferAttribute;
+      expect(a.usage).not.toBe(DynamicDrawUsage);
+      expect(a.version).toBe(1);
+      expect(a.updateRanges[0]!.count).toBeGreaterThan(0);
+    }
+  });
 
   it.each(ids)('%s keeps to its budget at every distance', async (id) => {
     const i = await info(id);
