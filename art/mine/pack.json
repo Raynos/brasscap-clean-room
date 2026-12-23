@@ -21,6 +21,12 @@
       "near": [7.9, 28.3],
       "far": 220
     },
+    "tarp": {
+      "why": "over a case of the Tin Hand's on Underhalt's platform (mines-south.ts)",
+      "size": [1.24, 0.91, 1.24],
+      "max": [960, 260, 50],
+      "hangs": true
+    },
     "tool_rack": {
       "why": "in the camp of the first level down and the pump house: replaces toolRack(), a rack for each 1.9 m",
       "size": [2.0, 1.8, 0.5],

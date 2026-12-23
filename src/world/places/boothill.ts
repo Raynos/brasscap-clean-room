@@ -21,7 +21,7 @@ import { fbm2, hash1, hash2, noise2 } from '../../core/noise';
 import { GROUPS_WORLD } from '../../physics/physics';
 import { CELL, type Dresser } from '../dress';
 import { building } from './frontier';
-import { WOOD, barrel, crate, lanternBody } from '../props/town';
+import { WOOD, barrel, crate, lanternBody, made } from '../props/town';
 import { familyRail, gravePiece } from './graves';
 import { roadEdge } from '../roads';
 import type { KeepOut } from '../scatter';
@@ -242,6 +242,7 @@ function crown(m: MeshBuilder, y0: number, y1: number, r0: number, r1: number, c
 
 /** A human skull, sat on y, looking along +z after `yaw`. */
 function skull(m: MeshBuilder, x: number, y: number, z: number, yaw = 0, s = 1): void {
+  if (made(m, 'skull', x, y, z, yaw, [s, s, s])) return; // (art/mission)
   m.push().translate(x, y, z).rotate(0, yaw, 0).scale(s);
   m.taper(0, 0.12, -0.02, 0.19, 0.17, 0.22, 0.72, 0.8, BONE, 0.1);
   m.box(0, 0.035, 0.05, 0.12, 0.07, 0.1, shade(BONE, 0.85), 0.1);
@@ -1478,9 +1479,10 @@ function buildChapel(d: Dresser): void {
           mbox(m, x, y - 0.03, OF + 0.12, 0.84, 0.07, 0.26, STONE); // sill
           for (const sx of [-1, 1]) mbox(m, x + sx * 0.38, y + 0.34, OF + 0.05, 0.07, 0.7, 0.06, shade(STONE, 0.82));
           // the tenants
-          skull(m, x - 0.2, y, OF + 0.12, 0.2 * (rnd(s * 3.1) - 0.5) * 4, 1.05);
-          skull(m, x + 0.19, y, OF + 0.1, 0.2 * (rnd(s * 4.7) - 0.5) * 4, 1.0);
-          if (s % 2 === 0) skull(m, x - 0.01, y + 0.21, OF + 0.08, 0.3 * (rnd(s * 5.3) - 0.5), 0.95);
+          const apart = s % 2 === 0 ? 0.09 : 0.195; // (three of them are a pile: the third rests on the two)
+          skull(m, x - apart, y, OF + 0.12, 0.2 * (rnd(s * 3.1) - 0.5) * 4, 1.05);
+          skull(m, x + apart, y, OF + 0.1, 0.2 * (rnd(s * 4.7) - 0.5) * 4, 1.0);
+          if (s % 2 === 0) skull(m, x - 0.01, y + 0.188, OF + 0.1, 0.3 * (rnd(s * 5.3) - 0.5), 0.95);
           else for (let b = 0; b < 3; b++) m.rod([x - 0.3, y + 0.24 + b * 0.05, OF + 0.1 + b * 0.02], [x + 0.3, y + 0.27 + b * 0.05, OF + 0.07], 0.022, 0.022, 4, shade(BONE, 0.9), 0.1);
         }
       }
