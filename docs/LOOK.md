@@ -48,6 +48,10 @@ rooms, all the media) is `docs/plans/fable-2026-12-02-brasscap-remaster.md`.
 - §4.4 | loose dirt lies over the wheel ruts and eats their edges | 2.3 m drifts
 - §2.4 | shadow maps in 16 bits; what moves has a map of its own, and the
   still one is redrawn as the hero walks on | 1536, 22% of the map's half
+- no entry | an edge of light on bodies, one side only, from the sun or the
+  nearest lamp (`src/render/key.ts`, `src/base/rim.ts`), by who matters
+  (`src/game/roles.ts`) | hero, mount, foe 1, others in the fight 0.5, the
+  street 0.22; sun 4.4, 2.7, 1.25; a lamp 2.6 in its own colour
 - §2.4 | the near map's bias toward the sun is centimetres, so a small thing's
   shadow touches it | 6 cm phone, 5 desktop, normal 5 and 4
 - §3.2 | haze laid by hand: 13 shallow heaps (`src/world/haze.ts`), the nearest

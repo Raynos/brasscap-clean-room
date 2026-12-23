@@ -18,6 +18,8 @@ import { N, air, fall, fogAmount, horizon, srgb, veiledNormal } from './air';
 import { cloudTexture, detailTexture } from './detail';
 import { skyVis } from './light';
 import { hewn, lodeGlow, lodeRock } from './lode';
+import { keyRim } from './rim';
+import { keyHandles } from '../render/key';
 
 /** Plants lean with the gusts: the old vertex wind, in the model's own space after instancing. */
 const windPos = (amount: any) =>
@@ -176,11 +178,12 @@ export function litNode(opts: any = {}): THREE.Material {
       uWrap: { value: opts.wrap ?? 0 },
       uRim: { value: opts.rim },
       uWind: { value: 0 },
+      ...keyHandles(),
     };
     let nodes = bodies.get(body);
     if (!nodes) {
       const u: any = {};
-      for (const [k, v] of Object.entries(h)) u[k] = ofBody(k, v.value instanceof THREE.Color ? v.value.clone() : v.value);
+      for (const [k, v] of Object.entries(h)) u[k] = ofBody(k, v.value?.clone ? v.value.clone() : v.value);
       const first = new THREE.MeshStandardNodeMaterial();
       litNodes(first, opts, u);
       const { colorNode, roughnessNode, metalnessNode, emissiveNode } = first;
@@ -245,8 +248,12 @@ function litNodes(m: any, opts: any, u: any): void {
     const vault = max(sin(R.x.mul(3.1).add(R.y.mul(2.3))).mul(sin(R.z.mul(2.7).sub(R.y.mul(1.9)))), 0);
     glow = glow.add(min(alb, vec3(1)).mul(3).add(0.12).mul(edge.add(vault.mul(vault))).mul(gloss).mul(under).mul(6));
   }
-  if (opts.rim) {
-    // a back-light rim from the low sun and the sky, so figures lift off the ground behind them
+  if (opts.rim && u.uKeyDir) {
+    // the edge the sun or the nearest lamp draws, on its own side, so a figure lifts off what is behind it
+    // (twice: half is what people and beasts ask for)
+    glow = glow.add(keyRim(u.uKeyDir, u.uKeyCol).mul(u.uRim).mul(2));
+  } else if (opts.rim) {
+    // plants, crates and the hand at the lens: a back-light from the low sun and the sky
     const V = normalize(cameraPosition.sub(positionWorld));
     const rim = pow(float(1).sub(max(dot(normalView, positionViewDirection), 0)), 3);
     const toward = max(dot(V.negate(), air.sunDir), 0);
