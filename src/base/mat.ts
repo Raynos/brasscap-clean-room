@@ -10,6 +10,7 @@ import {
   normalize, positionGeometry, positionLocal, reflect, positionViewDirection, positionWorld, pow, select, sin, smoothstep, sqrt, step, texture, uniform,
   uv, varying, vec2, vec3, vec4, vertexColor, cameraViewMatrix, cross, normalWorldGeometry, output, length, dFdx, dFdy, fract, mrt, normalFlat, screenCoordinate,
 } from 'three/tsl';
+import { KNEE } from '../render/atmosphere';
 import { hand } from '../render/lit';
 import { RIVER_Y } from '../world/layout';
 import { SEAMS } from '../world/beds';
@@ -145,7 +146,9 @@ const lensMask = (timbers = true) => {
   // (and, when the camera director finds no better spot, anything built: a surface filling the lens, or a face hidden)
   const nearAny = float(1).sub(smoothstep(0.95, 1.3, length(rel))).mul(air.lensFade.x);
   const gone = max(max(onLine, atLens).mul(timber).mul(air.lensAt.w), max(nearAny, float(1).sub(smoothstep(air.lensFade.z.add(0.45), air.lensFade.z.add(0.8), across)).mul(between).mul(air.lensFade.y)));
-  return gone.mul(1.02).lessThanEqual(door());
+  // (never what is under his knees: that is what he stands on)
+  const over = positionWorld.y.sub(dot(positionWorld.xz, air.lensFoot.xy)).sub(air.lensFoot.z);
+  return gone.mul(smoothstep(KNEE, KNEE + 0.15, over)).mul(1.02).lessThanEqual(door());
 };
 /** The screen door: an even scatter of 0..1 over the pixels. */
 const door = () => fract(fract(dot(screenCoordinate.xy, vec2(0.06711056, 0.00583715))).mul(52.9829189));
