@@ -8,6 +8,7 @@ import './signs.css';
 import './paper.css';
 import './talk.css';
 import './trade.css';
+import { artFor, loadItemArt, painting, receipt } from './item-art';
 import './bugle.css';
 import { BUGLE, cutUrl, issues } from '../game/extras/editions';
 import './timetable.css';
@@ -298,7 +299,7 @@ function typeLine(def: AnyItemDef): string {
 function tile(def: AnyItemDef, opts: { count?: number; level?: number; cls?: string; tag?: string } = {}): string {
   const lock = opts.level !== undefined && reqLevel(def) > opts.level;
   const n = opts.count && opts.count > 1 ? `<span class="n">${opts.count}</span>` : '';
-  return `<span class="it ${opts.cls ?? ''} ${lock ? 'lock' : ''} q-${def.rarity}" style="${rarityVars(def)}">${icon(itemGlyph(def))}${n}${
+  return `<span class="it ${opts.cls ?? ''} ${lock ? 'lock' : ''} q-${def.rarity}" style="${rarityVars(def)}">${painting(artFor(def))}${icon(itemGlyph(def))}${n}${
     lock ? `<i class="lk">${icon('lock')}</i>` : ''
   }</span>`;
 }
@@ -856,6 +857,7 @@ export class Panels {
   private setOpen(open: boolean): void {
     if (open === this.wasOpen) return;
     this.wasOpen = open;
+    if (open) loadItemArt(this.ui);
     // (by name: in the middle of a scene the scene still has it when this closes)
     input.take('panel', open);
     this.deps.onOpenChange(open);
@@ -1659,7 +1661,9 @@ export class Panels {
         const who = l.who ? `<b>${esc(l.who)}${l.forYou ? ' · to you' : ''}</b>` : '';
         const text = l.emote ? `<i>${esc(l.text)}</i>` : esc(l.text);
         const tint = l.color ? ` style="color:${esc(l.color)}"` : '';
-        return `<div class="row ct-row${l.forYou ? ' you' : ''}"><span class="rw-t">${who}<small${tint}>${text}</small></span></div>`;
+        const item = l.channel === 'loot' ? receipt(l.text) : undefined;
+        const picture = item ? tile(item) : l.channel === 'money' ? `<span class="it purse">${painting('coin-purse')}${icon('coin')}</span>` : '';
+        return `<div class="row ct-row${l.forYou ? ' you' : ''}">${picture}<span class="rw-t">${who}<small${tint}>${text}</small></span></div>`;
       })
       .join('');
     // (a short log does not leave the page looking unfinished: a line says that is all of it)
@@ -1925,7 +1929,7 @@ export class Panels {
 
   private rewardsHtml(q: QuestView, choose = false, chosen: string | null = null): string {
     const r = q.rewards;
-    let h = `<div class="rw">${r.xp ? `<span class="rw-xp">${icon('star')}<b>${fmtInt(r.xp)}</b> XP</span>` : ''}${r.money ? `<span class="rw-m">${coin(r.money)}</span>` : ''}</div>`;
+    let h = `<div class="rw">${r.xp ? `<span class="rw-xp">${icon('star')}<b>${fmtInt(r.xp)}</b> XP</span>` : ''}${r.money ? `<span class="rw-m">${painting('coin-purse')}${coin(r.money)}</span>` : ''}</div>`;
     const item = (id: string, count: number, act = '') => {
       const d = getDef(id);
       if (!d) return '';
