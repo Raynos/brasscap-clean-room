@@ -70,11 +70,13 @@ thumbs, input and camera, and Props keeps the importer.
 
 | Lane    | Port | Owns                                                 |
 |---------|-----:|------------------------------------------------------|
-| Mare    | 5312 | chars/steed.ts: the mare's body, coat and tack       |
+| Mare    | 5312 | chars/steed.ts; next chars/creatures*.ts: coyote,    |
+|         |      | canyon wyrm, bat and deep crawler                    |
 | Screens | 5313 | panels, bag, shop, board, talk window, desktop bar,  |
-|         |      | loading page                                         |
+|         |      | loading page; then game/extras: the zone remembers   |
 | Fixes   | 5314 | the code review's findings, in any lane's file       |
-| Train   | 5315 | world/props/rolling.ts and trackside pieces          |
+| Train   | 5315 | world/props/rolling.ts and trackside pieces; next    |
+|         |      | game/vfx.ts, the effects                             |
 | Paint   |    - | docs/v3/art, in the main checkout, committed by the  |
 |         |      | lead                                                 |
 
