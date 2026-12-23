@@ -328,8 +328,8 @@ export class QueenHunt implements System {
     const L = tr.path.length;
     const room = boreRoom(this.tunnels, s, L);
     if (mem.bore !== 1) {
-      // (in the last of it Sato is running for the trestle, and she with the train)
-      if (last || !room.in || !m.burrowed || m.busy || mem.off === 1 || mem.off === 2 || !tr.riding) return false;
+      // (in the last of it too, while Sato runs for the trestle: the whole tunnel with nothing in it is no fight)
+      if (this.stood || !room.in || !m.burrowed || m.busy || mem.off === 1 || mem.off === 2 || !tr.riding) return false;
       mem.bore = 1;
       mem.near = 0;
       this.going = false;
@@ -368,6 +368,9 @@ export class QueenHunt implements System {
 
     // ---- how far off she lies
     this.going ||= !room.in || mem.off === 1 || !tr.riding;
+    // it is on the trestle that she falls: with little left of her she drops back, and keeps it for that
+    if (last && m.hp < m.maxHp * BORE.keep) this.going = true;
+    m.invulnerable = last && this.going;
     if (this.going) {
       if (!m.busy) this.gap = Math.min(BORE.far, this.gap + BORE.leave * dt);
     } else this.gap = Math.max(BORE.near, this.gap - BORE.come * dt);
@@ -416,6 +419,7 @@ export class QueenHunt implements System {
       m.burrow(true);
       if (m.burrowed) {
         foe.bore(false);
+        m.invulnerable = false;
         mem.bore = 0;
         mem.near = 0;
         mem.blocked = 1;

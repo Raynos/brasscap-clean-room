@@ -438,18 +438,18 @@ function crowe(): Phase[] {
   ];
 }
 
-/** Seconds the Silver Queen spends under after a drive-off before she is back up (queenFight: 7 s, then the rise). */
-const QUEEN_DIVE = 8;
+/** Seconds the Silver Queen spends under after a drive-off before she is back up (queenFight: 4 s, then the rise). */
+const QUEEN_DIVE = 5;
 /** Seconds Sato needs to stand the train on the trestle for the last third (a guess: depends where the line is). */
 const QUEEN_RUN = 20;
-/** Share of the hunt she is up beside the cars (tunnels and cuttings keep her under). */
-const QUEEN_UP = 0.75;
+/** Share of the hunt she is there to be hit (cuttings keep her under; in the tunnel she is on the roofs). */
+const QUEEN_UP = 0.85;
 
 function queen(): Phase[] {
   const at = 17; // she runs 19 m out from the rails
   const ph = (n: number, up: number): Fighter => ({
     atks: [
-      spit({ count: 3 + n, fan: 28 + 8 * n, mult: 0.7, radius: 1.5, windup: (n >= 3 ? 0.8 : 1) * 1.0, recover: 0.8, w: 3 }, at),
+      spit({ count: 3 + n, fan: 28 + 8 * n, mult: 0.7, radius: 1.5, windup: 1, recover: 0.8, w: 3 }, at),
       { ...hit(1.6, (n >= 3 ? 0.8 : 1) * 1.45, 1.1, 3), tele: true },
     ],
     every: [],
