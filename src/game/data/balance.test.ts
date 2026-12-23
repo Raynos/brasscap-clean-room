@@ -810,11 +810,12 @@ describe('fight balance', () => {
    * How long each lasts by a person's hands, seconds. What was played (tools/bots/fight.js `person`, or its quick
    * hands made up to a person's) over what this table gives for the same fight, `by`; and the time in it when
    * nobody can hurt them, `also`: the way down the well, Crowe behind his plate, the Queen under the ground.
+   * The Deacon was played in two halves (80 s to the bell, 47 s from there, at a tenth more health).
    * The Queen was played from full health (211 s); Crowe over three fifths of a bigger one, his two guards with him,
    * and his last fifth; Ma Hobb by the quick hands only.
    */
   const PLAYED: readonly { id: string; level: number; by: number; also: number; is: readonly [number, number] }[] = [
-    { id: 'boss_deacon', level: 7, by: 2.2, also: 16, is: [90, 120] },
+    { id: 'boss_deacon', level: 7, by: 2.36, also: 24, is: [90, 120] },
     // (205 s as played: left at that)
     { id: 'boss_bess', level: 11, by: 3.15, also: 0, is: [120, 210] },
     { id: 'boss_ma_hobb', level: 12, by: 3.4, also: 0, is: [120, 180] },
