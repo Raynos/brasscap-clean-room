@@ -57,11 +57,12 @@ left. Narrows powder stays low and dark since it offers little cover.
 
 | Camp | Clear lines before → after | Yard triangles | Draws |
 |---|---:|---:|---:|
-| Narrows | 20 → 20 | 28,500 | 4 |
-| Widow's Bend | 6 → 20 | 25,520 | 1 |
-| Gate Rock | 20 → 20 | 29,979 | 2 |
+| Narrows | 20 → 20 | 29,468 | 4 |
+| Widow's Bend | 6 → 20 | 26,056 | 1 |
+| Gate Rock | 20 → 20 | 30,955 | 2 |
 
-A worn patch marks the dirt through Bend. Moving the loot stack 1.37 m
+Worn tracks link each fire, gate and tent. Railroad and ammunition
+stencils mark the darkened crate labels. Moving the Bend stack 1.37 m
 from (270.51, 262.30) to (269.60, 261.28) clears the middle and right.
 The baked survey matched all other solids, stake positions and lamps.
 The test sweeps a player capsule 5 m through the gate every 10 cm from
@@ -73,3 +74,6 @@ the freight first at chest height (1.15 m). No line hits it at head
 height (1.65 m). The Narrows powder boxes stop zero of four lines at
 either height. Gate Rock powder stops four at chest height. The survey
 measures static cover. Moving enemies can still flank the player.
+The set camera fades a shotgunner in two yards. At Bend it set opacity
+to 0.50 at 8.20 m. At Gate Rock it did the same at 9.44 m. The capture
+logs these values for the camera lane.

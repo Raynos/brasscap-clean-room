@@ -283,9 +283,9 @@ export function freightChest(m: MeshBuilder) {
     const col = [0x74503d, 0x926042, 0x754b38][i];
     slab(m, 0, 0.09 + i * 0.17, 0, 2.31, 0.169, 0.77, col, 'xXzZ');
   }
-  slab(m, 0, 0.555, 0, 2.38, 0.087, 0.84, 0xad8256);
+  slab(m, 0, 0.555, 0, 2.38, 0.087, 0.84, 0x8c6548);
   for (const z of [-1, 1]) {
-    slab(m, 0, 0.58, z * 0.423, 2.32, 0.016, 0.008, 0xe7c088);
+    slab(m, 0, 0.58, z * 0.423, 2.32, 0.016, 0.008, 0xb79060);
     for (const x of [-1.06, -0.51, 0.51, 1.06]) {
       slab(m, x, 0.27, z * 0.39, 0.07, 0.52, 0.025, 0x383138);
       for (const h of [0.07, 0.46]) slab(m, x, h, z * 0.408, 0.027, 0.027, 0.012, 0xaf8858);
@@ -294,7 +294,7 @@ export function freightChest(m: MeshBuilder) {
   m.grainPop();
   // One patch of sun-bleached cloth folded over the rim. Raised
   // edges catch the low sun at both ends of the yard.
-  slab(m, -0.17, 0.607, 0, 0.53, 0.016, 0.86, 0xc3ad79);
+  slab(m, -0.17, 0.607, 0, 0.53, 0.016, 0.86, 0x927454);
   for (const z of [-1, 1]) {
     const end = z * 0.431;
     m.poly(
@@ -305,51 +305,78 @@ export function freightChest(m: MeshBuilder) {
         [-0.2, 0.27, end + z * 0.023],
         [-0.445, 0.305, end],
       ],
-      0xc6a76b,
+      0x9c7853,
       0,
       0,
       true,
     );
-    slab(m, -0.32, 0.468, z * 0.453, 0.037, 0.299, 0.005, 0x8c382a);
+    slab(m, -0.32, 0.468, z * 0.453, 0.037, 0.299, 0.005, 0x6f322a);
   }
   m.pop();
 }
 
-/** Hooves have exposed the lighter clay left of the freight.
- * The scuffs are part of the static ground dressing, with no solid. */
-export function wornApproach(d: Dresser, cx: number, cz: number, r: number, a: number) {
-  const u = Math.cos(a),
-    v = Math.sin(a);
-  const x = cx + r * u,
-    z = cz + r * v;
-  const rng = new Rng(708);
-  d.place(x, z, Math.atan2(u, v), (m, y) => {
-    const pt = (s: number, t: number, rise = 0.018): V3 => [s, d.ground.heightAt(x + s * v + t * u, z - s * u + t * v) - y + rise, t];
-    const centre = (t: number) => -0.12 + 0.09 * Math.sin(t) - Math.max(0, t - 1) * 0.22;
-    let prev: V3[] = [];
-    for (let i = 0; i <= 22; i++) {
-      const t = 3.5 - i * 0.4;
-      const w = Math.min(1, i / 4, (22 - i) / 5);
-      const now = [-1, -0.6, 0.6, 1].map((s) =>
-        pt(centre(t) + s * rng.range(0.56, 0.8) * w, t + rng.range(-0.1, 0.1), Math.abs(s) === 1 ? -0.008 : 0.018),
-      );
-      const dirt = 0x824834,
-        clay = shade(0x996345, rng.range(0.94, 1.04));
-      if (i) {
-        quad(m, prev[0], prev[1], now[1], now[0], dirt, clay, clay, dirt);
-        quad(m, prev[1], prev[2], now[2], now[1], clay);
-        quad(m, prev[2], prev[3], now[3], now[2], clay, dirt, dirt, clay);
+/** Worn earth links each gate and tent to the edge of the fire ring.
+ * All the scuffs stay in the existing cell. None supplies a solid. */
+export function yardPaths(d: Dresser, cx: number, cz: number, r: number, gate: number, tents: Point[]) {
+  const run = (a: number, outer: number, seed: number, width: number, bend: number) => {
+    const u = Math.cos(a),
+      v = Math.sin(a);
+    const x = cx + outer * u,
+      z = cz + outer * v;
+    const rng = new Rng(seed);
+    const length = outer - 1.22,
+      count = Math.ceil(length / 0.44);
+    d.place(x, z, Math.atan2(u, v), (m, y) => {
+      const pt = (s: number, t: number, rise = 0.018): V3 => [s, d.ground.heightAt(x + s * v + t * u, z - s * u + t * v) - y + rise, t];
+      const centre = (t: number) =>
+        0.14 * Math.sin(t * 1.45) + bend * Math.sin((-t / length) * Math.PI) - (seed === 708 ? Math.max(0, 2.5 + t) * 0.24 : 0);
+      m.grainPush(2);
+      let prev: V3[] = [];
+      for (let i = 0; i <= count; i++) {
+        const t = (-length * i) / count;
+        const w = width * rng.range(0.77, 1.12) * Math.min(1, i / 3, (count - i) / 3);
+        const now = [-1, -0.49, 0.49, 1].map((s) =>
+          pt(
+            centre(t) + s * rng.range(0.56, 0.8) * w,
+            t + rng.range(-0.1, 0.1),
+            Math.abs(s) === 1 ? rng.range(-0.046, 0.011) : rng.range(0.012, 0.023),
+          ),
+        );
+        const dirt = 0x7f4c3e,
+          clay = shade(0x90604e, rng.range(0.79, 1.1));
+        if (i) {
+          quad(m, prev[0], prev[1], now[1], now[0], dirt, clay, clay, dirt);
+          quad(m, prev[1], prev[2], now[2], now[1], clay);
+          quad(m, prev[2], prev[3], now[3], now[2], clay, dirt, dirt, clay);
+        }
+        prev = now;
       }
-      prev = now;
-    }
-    for (let i = 0; i < 18; i++) {
-      const t = 2.73 - 0.42 * i,
-        s = centre(t) + (i % 2 ? -1 : 1) * rng.range(0.07, 0.18);
-      // A short toe and a few small flakes, kicked to either shoulder.
-      m.poly([pt(s - 0.051, t, 0.027), pt(s + 0.055, t, 0.027), pt(s + 0.04, t - 0.11, 0.027), pt(s - 0.035, t - 0.13, 0.027)], 0x804632);
-      const edge = centre(t) + (i % 2 ? 1 : -1) * rng.range(0.52, 0.86);
-      const [px, py, pz] = pt(edge, t, 0);
-      stone(m, px, py, pz, rng.range(0.06, 0.18), 0.074, 0.092, 0.2, rng.pick([0x965637, 0xab6843, 0xca955a]));
-    }
-  });
+      for (let i = 1; i < count - 1; i++) {
+        const t = (-length * i) / count + rng.range(-0.094, 0.094),
+          s = centre(t) + (i % 2 ? -1 : 1) * rng.range(0.07, 0.27);
+        // A short toe and a few small flakes, kicked to either shoulder.
+        if (rng.chance(0.58)) {
+          const skew = rng.range(-0.05, 0.05);
+          m.poly(
+            [
+              pt(s - 0.051, t, 0.026),
+              pt(s + 0.052, t + skew, 0.026),
+              pt(s + skew + 0.03, t - 0.11, 0.026),
+              pt(s + skew - 0.039, t - 0.12, 0.026),
+            ],
+            shade(0x784637, rng.range(0.84, 1.08)),
+          );
+        }
+        if (i % 3) continue;
+        const edge = centre(t) + width * (i % 2 ? 1 : -1) * rng.range(0.52, 0.86);
+        const [px, py, pz] = pt(edge, t, 0);
+        stone(m, px, py, pz, rng.range(0.06, 0.18), 0.074, 0.092, 0.2, rng.pick([0x965637, 0xab6843, 0xca955a]));
+      }
+      m.grainPop();
+    });
+  };
+  run(gate, r + 3.5, 708, 1, -0.23);
+  for (const [i, [tx, tz]] of tents.entries()) {
+    run(Math.atan2(tz - cz, tx - cx), Math.hypot(tx - cx, tz - cz) - 1.35, 719 + i, i === 0 ? 0.86 : 0.68, i === 0 ? 0.46 : -0.64);
+  }
 }

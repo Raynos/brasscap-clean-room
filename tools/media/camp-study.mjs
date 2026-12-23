@@ -107,7 +107,8 @@ async function inside(p, shot) {
     console.log(JSON.stringify(info));
     await shot(site[0] + '-entry');
     for (const key of ['yard', 'cover', 'exit', 'flank']) {
-      await p.eval('MEDIA.A.clear(); takeCamp("' + key + '")', 90000);
+      const visibility = await p.eval('MEDIA.A.clear(); takeCamp("' + key + '")', 90000);
+      if (Array.isArray(visibility)) console.log(site[0], key, JSON.stringify(visibility));
       await shot(site[0] + '-' + key);
     }
   }
@@ -123,6 +124,13 @@ async function installSurvey() {
   A.god(true);
   A.marks(false);
   const { RAPIER, QUERY_WORLD_ONLY } = await import('/src/physics/physics.ts');
+  const bodies = A.g.cam.bodies;
+  const update = bodies.update.bind(bodies);
+  let view;
+  bodies.update = (dt, lens, a, b, how, keep) => {
+    view = { how, lens: lens.toArray(), end: keep?.[0] ?? a.clone().lerp(b, 0.5).toArray() };
+    return update(dt, lens, a, b, how, keep);
+  };
   window.insideCamp = async ([name, x, z, y, r, a, kit]) => {
     const u = Math.cos(a),
       v = Math.sin(a);
@@ -158,6 +166,15 @@ async function installSurvey() {
       if (key === 'yard' || key === 'flank') {
         for (const s of guards) A.spawn(s.def, s.x, s.z, { y: s.y, yaw: s.yaw });
         await MEDIA.step(9);
+        if (A.g.gfx.camera.position.distanceTo(eye) > 0.01) throw Error('combat camera moved');
+        return [
+          view,
+          ...A.g.mobs.list.map((mob) => {
+            const p = mob.wpos;
+            const f = bodies.faded.get(mob.body.root);
+            return [mob.def.id, p.toArray(), p.distanceTo(eye), f?.alpha ?? 1, mob.body.materials.map((m) => m.uniforms?.uOpacity?.value)];
+          }),
+        ];
       }
       if (A.g.gfx.camera.position.distanceTo(eye) > 0.01) throw Error('camp camera moved');
       return true;
