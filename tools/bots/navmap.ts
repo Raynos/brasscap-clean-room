@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { headlessWorld } from '../../src/world/headless.node.ts';
 import { LIFTS } from '../../src/game/ride-solids.ts';
-import { LADDERS } from '../../src/world/houses.ts';
+import { CLIMBABLE } from '../../src/world/bank-ladders.ts';
 import { POIS } from '../../src/world/pois.ts';
 import { walkMap } from '../../src/world/walk.node.ts';
 
@@ -23,7 +23,7 @@ u8.set(hop, N);
 const root = join(import.meta.dirname, '../..');
 mkdirSync(join(root, '.shots'), { recursive: true });
 writeFileSync(join(root, '.shots/nav.bin'), new Uint8Array(buf));
-writeFileSync(join(root, '.shots/nav.json'), JSON.stringify({ n: N, xs, zs, lifts: LIFTS.map((l) => ({ id: l.id, x: l.x, z: l.z, stops: l.stops, sides: l.sides, lock: l.lock, lockDown: l.lockDown })), ladders: LADDERS.map((l) => ({ id: l.id, top: l.top, bottom: l.bottom })) }));
+writeFileSync(join(root, '.shots/nav.json'), JSON.stringify({ n: N, xs, zs, lifts: LIFTS.map((l) => ({ id: l.id, x: l.x, z: l.z, stops: l.stops, sides: l.sides, lock: l.lock, lockDown: l.lockDown })), ladders: CLIMBABLE.map((l) => ({ id: l.id, top: l.top, bottom: l.bottom })) }));
 
 // which places are joined on foot?
 const comp = new Int32Array(N).fill(-1);
