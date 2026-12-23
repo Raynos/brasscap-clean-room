@@ -6,9 +6,9 @@ import { RollHat } from './rollHat';
 import { FlyingHat } from './flyingHat';
 import { protect, fold, type Impact } from './impact';
 import { disposeTree, retire } from '../render/dispose';
+import { HIT_CLIPS, onBack } from './hitClips';
 import { CHASE_CLIPS, Deed } from './chaseMotion';
 import { SiegePose, glanceBack } from './siegePose';
-import { HIT_CLIPS, onBack } from './hitClips';
 import { supportRise } from './rise';
 import type { GangPose } from './gangPose';
 import type { StreetAlarm } from './shelter';
@@ -998,11 +998,12 @@ export class HumanAnim {
     return this.deed.mark;
   }
 
-  siege(phase?: number, cover: number | 'window' = 1.2) {
+  siege(phase?: number, cover: number | 'window' = 1.2, peek = false) {
     if (phase === undefined) { this.coverFire = undefined; return; }
     const fire = this.coverFire ??= new SiegePose();
     fire.phase = phase;
     fire.cover = cover;
+    fire.peek = peek;
   }
 
   siegeRun(seconds?: number) { this.glance = seconds; }

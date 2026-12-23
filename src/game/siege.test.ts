@@ -75,7 +75,7 @@ it('plays the crossing, an early kill, both lines and all eight credited deaths 
     expect(shots).toContain('shot_coachgun');
     expect(a.state.hp).toBe(hp);
     stand(430, 215);
-    tick(45);
+    tick(155); // a complete rotation of both pairs, including a possible peek
     expect(live()).toHaveLength(8);
     expect(live().every((m) => !m.aggro)).toBe(true);
     expect(shots).toContain('glass_break');
@@ -89,6 +89,9 @@ it('plays the crossing, an early kill, both lines and all eight credited deaths 
     expect(q.objective).toBe(2);
     expect(live()).toHaveLength(8);
     expect(peak()).toBe(4);
+    const aPlayer = a.player.pos;
+    const nearest = live().sort((a, b) => a.pos.distanceToSquared(aPlayer) - b.pos.distanceToSquared(aPlayer))[0]!;
+    expect(log.waypoints().find((w) => w.questId === 'mq03')).toMatchObject({ x: nearest.x, z: nearest.z });
     for (let i = 0; i < 8; i++) {
       const m = live().find((m) => m.aggro) ?? live()[0]!;
       expect(a.mobs.foeAt(m.spawnId)).toBe(m.wpos);
@@ -106,6 +109,16 @@ it('plays the crossing, an early kill, both lines and all eight credited deaths 
     expect(a.g.gfx.scene.getObjectByName('Lazy K front door')).toBeTruthy();
     a.g.time += 90;
     tick(15);
+    expect(live()).toHaveLength(0);
+    for (const p of posts) expect(a.mobs.foeAt(p.id)).toBeNull();
+
+    // After hand-in even leaving the region for an hour cannot restart the siege.
+    q.state = 'done';
+    a.state.save.playSeconds += 3600;
+    stand(430, 80);
+    tick(30);
+    stand(430, 250);
+    tick(60);
     expect(live()).toHaveLength(0);
     for (const p of posts) expect(a.mobs.foeAt(p.id)).toBeNull();
   } finally {

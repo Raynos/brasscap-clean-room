@@ -5,5 +5,5 @@ import type { Dresser } from '../dress';
 // Both packs provide their collision boxes with the placement.
 export function ranchCover(d: Dresser): void {
   d.packs.place('freight_wagon', 439.35, 235.05, -0.12);
-  d.packs.place('trough', 434.72, 263.28, -0.73);
+  d.packs.place('trough', 434.1, 262.98, -0.65);
 }
