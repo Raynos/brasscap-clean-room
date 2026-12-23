@@ -1,6 +1,7 @@
 // Entry point. `?cam=` / `?show=` open the art-review fly camera; anything
 // else is the game.
 import './ui/hud.css';
+import { prepareSurfaces } from './base/surfaces';
 import { entryTitle } from './game/entry';
 
 const q = new URLSearchParams(location.search);
@@ -16,9 +17,10 @@ const root = document.getElementById('ui') as HTMLElement;
 const entry = !q.has('cam') && !q.has('show') ? entryTitle(root) : undefined;
 // The render base (src/base) draws everything, on three's WebGPURenderer.
 const painted = entry ? new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))) : Promise.resolve();
-const base = painted.then(() => {
+const base = painted.then(async () => {
   performance.mark('boot:paint');
-  return import('./base/gfx');
+  const [renderer] = await Promise.all([import('./base/gfx'), entry && prepareSurfaces()]);
+  return renderer;
 }).then((b) => {
   performance.mark('boot:base code');
   return b.installBase(canvas);
