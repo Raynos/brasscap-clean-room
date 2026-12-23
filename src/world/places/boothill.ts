@@ -559,10 +559,12 @@ type Kind = (typeof KINDS)[number];
 function registerMarkers(d: Dresser): void {
   const FAR = 320; // whole rings still read from across the mesa
   // plain plank cross: 30 tris
+  // These two rows are dense. A 50 m square would promote up to 78
+  // markers to their closest shape just for passing one end of the row.
   d.kind('bh_cross', (m) => {
     cross(m, 1.42, 0.78, 0.13, BLEACHED);
     mound(m, 0.18, 2.0, 0.44, 0.19, EARTH);
-  }, 'none', true, FAR, CELL, { made: 'grave_cross', reach: [4, 15] });
+  }, 'none', true, FAR, CELL / 2, { made: 'grave_cross', reach: [4, 15] });
   // the old leaning cross, arm knocked askew, mound sunk: 30 tris
   d.kind('bh_lean', (m) => {
     m.push().rotate(0.12, 0, 0.24);
@@ -597,7 +599,7 @@ function registerMarkers(d: Dresser): void {
     roundTop(m, 0.56, 0.98, 0.06, GREYWOOD);
     m.box(0, 0.6, 0.034, 0.34, 0.18, 0.01, shade(GREYWOOD, 0.55), 0);
     mound(m, 0.18, 2.0, 0.44, 0.16, EARTH);
-  }, 'none', true, FAR, CELL, { made: 'grave_board', reach: [4, 15] });
+  }, 'none', true, FAR, CELL / 2, { made: 'grave_board', reach: [4, 15] });
   // stone slab on a plinth: 40 tris
   d.kind('bh_stone', (m) => {
     mbox(m, 0, 0.02, 0, 0.7, 0.2, 0.28, shade(STONE, 0.85));
