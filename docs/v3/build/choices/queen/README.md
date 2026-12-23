@@ -130,3 +130,61 @@ drop meshes and 24 instance matrices add 13,056 bytes to the model,
 bringing the total to 646,640 bytes, excluding the shared projectile
 and particle pools. The breath uses nine steam puffs and five glints
 per burst. The drifter can be hard to see at its densest.
+
+## Leaving Underhalt
+
+At the coach stop the pilot is at rail metre 820.5. The far end of the
+strip is at 782.5. Sato keeps the train until the **rear coupler** is
+40 m past that end, at 822.5. Measuring from the pilot would start the
+fight while the coach was still beside the platform. The extra gap after
+the caboose in the train length is excluded.
+
+`queen-underhalt.test.ts` boards in step 2 and loads three saved hunts,
+step 3 at each count and step 4. The train stands at mark B until the
+boarding watch sees the boots on the coach. Once the train starts moving,
+the test advances it to either side of the line. At 39.99 m there are no plates,
+no boss and no request from the hunt for the regulator. At 40.01 m the
+plates are up and the Queen starts in phase 1, 1, 2 or 3 respectively.
+
+## Old Thunder at arm’s length
+
+`thunder-view.test.ts` holds the drifter’s boots still through the whole
+1.4 s warning and 1 s recovery. Each tick projects boots and hat into
+the simulated 402 × 874 view. A ray to the midpoint of the hips and
+head checks both sides of every posed triangle. Only the clear centre
+of the soft cut counts. To pass, both ends must be on screen, the ray
+clear, and the drifter at least a tenth of the picture height.
+
+| Distance | Pitch | Frames clear | Minimum height |
+| --- | --- | --- | --- |
+| 3.5 m | −0.12 | 72 of 72 | 10.38% |
+| 4.85 m | −0.14 | 68 of 72 | 10.34% |
+| 5.5 m | +0.46 | 136 of 144 | 11.97% |
+
+At 5.5 m the previous camera lost 34 frames. Swinging towards the open
+shoulder left 26. Extending the arm from 8.9 to 9.95 m still left 26.
+The last coil folds right across the drifter. Letting that coil clear
+just the drifter’s outline after impact left eight. The lower jaw stays
+solid throughout, as does the whole skull during a bite.
+
+The eight loose slabs have separate broken edges. They sample the rock’s
+joints and grain in their own coordinates as they turn. The near skin went
+from 11,890 to 11,962 triangles and still draws in one piece.
+
+## Spit and breath over the trestle
+
+[Before above, after below](river-comparison-simulated.jpg) shows the
+volley, the pass over the roof and the breath, cropped to the fight.
+[The full simulated phone frames](water-simulated.jpg) run left to right
+from the breach to the last spray. I held the boxcar at rail metre 342,
+chose the two attacks and kept the drifter invulnerable. The hunt ran
+the camera. All six shots burst. Behind the drifter the mist continues
+along the car, thinning over the hat and coat. The nearest two jets
+still show a sharp fold along the side as they pass the lens.
+
+The simulated encounter peaked at 27,588 triangles in three draws for
+the Queen, her moving shadow and water. For a deliberately larger case,
+`queenBreath.test.ts` counts both skins, all 24 shots, the bead and the
+mist together. That takes 29,862 triangles and 644,840 bytes of model
+buffers, including the skeleton and instance matrices. Spray and impact
+mist use the shared particle system, 13 particles at impact as before.
