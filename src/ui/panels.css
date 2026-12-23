@@ -724,7 +724,7 @@
 }
 #ui.portrait .pn-split.sel .pn-detail {
   transform: none;
-  visibility: visible;
+  visibility: inherit; /* The sheet can close while a row is selected. */
   transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s;
 }
 #ui.portrait .pn-detail > .pn-scroll {
@@ -1915,7 +1915,7 @@ button.row:active {
 }
 .mp-view.leg .mp-leg {
   opacity: 1;
-  visibility: visible;
+  visibility: inherit; /* A closed sheet must release the look area. */
   transform: none;
   transition: opacity 0.16s, transform 0.16s;
 }
