@@ -10,7 +10,7 @@
  "skin":[0.47,0.199,0.113],
  "lashes":{"upper":17,"lower":6,"length":5.2},
  "outfit":"hobb",
- "hat":"bowler",
+ "hat":"hobb",
  "spectacles":"cb9a56",
  "erase":{
   "from":[1150,240,2], "wide":9, "ovals":[],
@@ -24,7 +24,7 @@
   "narrow":[[[94,305],[123,295]]]
  },
  "hair":{"cut":"curling","many":238,"grey":0.97,"curl":4.3,"low":[-42,-74],"start":50,"seed":97,"full":1.52},
- "bare":0.98,
+ "bare":1.14,
  "shape":{"0":-0.65,"1":2.0,"2":0.65},
  "colours":{
   "hat":"322a29","band":"ae3429","dress":"742729","velvet":"4d2426","skirt":"422933","boots":"372320",
@@ -39,5 +39,5 @@
  "rest":{"press":0.11,"smileL":0.24,"browOutR":0.27,"browDownL":0.12,"squint":0.12},
  "parts":{"skirt":true,"guns":0,"keg":true},
  "tidy":true,
- "levels":[{"hands":2280,"wear":13300},{"flesh":3520,"hands":710,"hair":1800,"wear":5350},{"flesh":560,"hands":100,"hair":210,"wear":925}]
+ "levels":[{"hands":2280,"wear":8200},{"flesh":3520,"hands":710,"hair":1800,"wear":5350},{"flesh":560,"hands":100,"hair":210,"wear":925}]
 }

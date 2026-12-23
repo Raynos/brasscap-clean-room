@@ -9,6 +9,8 @@ import wear
 from tidy import tidied
 from wear import bone, sheet
 
+wear.HATS['hobb'] = dict(wear.HATS['bowler'], tall=88, taper=22, rise=23)
+
 
 def palm(t, d, colour, level):
     """A vermilion palm and five uneven finger marks pressed into the shirt."""
@@ -79,7 +81,10 @@ def hobb(t, c, level):
     t = frocks.figure(t, bust=.024, waist=.012)
     g = gear.Cut(t, level, None, None)
     top = frocks.bodice(t, c['dress'], c['velvet'], c['brass'], level, roll=1.055)[:6]
-    neck = frocks.standing(t, c['collar'], c['velvet'], level, top[4:], high=.045)
+    # The linen comes down over a dark shirt front, with a single folded rim.
+    neck = frocks.standing(t, c['collar'], c['velvet'], level, top[4:], high=.036)
+    neck = tidied(neck)
+    top[5] = town.dickey(t, top[4:5], c['dress'], level, high=1.51, low=1.42)
     plate = foes.breastplate(g, c, level, out=.026, low=1.085, slash=False, wide=1.07)
     form = frocks.form_of(t)
     cut = frocks.Skirt(form, side=.317, ahead=.303, behind=.337, bustle=.014)

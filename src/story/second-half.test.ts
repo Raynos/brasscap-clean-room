@@ -32,7 +32,7 @@ function cost(scene: THREE.Scene) {
   return { triangles, draws };
 }
 
-function rehearsal(id: string, landed = false, packed?: { lead: Folk; wen?: Folk }) {
+function rehearsal(id: string, landed = false, packed?: { lead: Folk; wen?: Folk; early: boolean }) {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera();
   const vehicles = [0, 1, 2].map(() => ({ node: new THREE.Group(), pos: new THREE.Vector3(), yaw: 0 }));
   for (const car of vehicles) scene.add(car.node);
@@ -78,6 +78,10 @@ function rehearsal(id: string, landed = false, packed?: { lead: Folk; wen?: Folk
     set.begin();
     if (packed) {
       cast.get(id)!.dress(packed.lead);
+      if (packed.early) {
+        cast.get(id)!.changeAtCut();
+        expect(cast.get(id)!.human).toBe(packed.lead);
+      }
       if (packed.wen) cast.get('wen')!.become(packed.wen);
     }
     if (id === 'deacon') {
@@ -185,19 +189,22 @@ function rehearsal(id: string, landed = false, packed?: { lead: Folk; wen?: Folk
   };
 }
 
-it.each(['deacon', 'hobb'])('%s changes at the cut and fits the phone budget with the packed cast', async id => {
-  const lead = await rider(id + '-h');
-  const { info, data } = await load(id + '-h', '.near');
-  lead['build']({ ...lead.file, info: { ...lead.file.info, pieces: info.pieces }, data });
-  lead['near'] = 'here';
-  lead.pin = 'near';
-  const camera = new THREE.PerspectiveCamera();
-  camera.position.z = 6;
-  lead.update(0, camera);
-  const wen = id === 'hobb' ? await rider('wen-h') : undefined;
-  wen?.update(0, camera);
-  rehearsal(id, false, { lead, wen })('watch', Infinity);
-});
+it.each(['deacon', 'hobb'].flatMap(id => [true, false].map(early => ({ id, early }))))(
+  '$id fits the phone budget with the packed cast, ready on entry $early', async ({ id, early }) => {
+    const lead = await rider(id + '-h');
+    const { info, data } = await load(id + '-h', '.near');
+    lead['build']({ ...lead.file, info: { ...lead.file.info, pieces: info.pieces }, data });
+    lead['near'] = 'here';
+    lead.pin = 'near';
+    const camera = new THREE.PerspectiveCamera();
+    camera.position.z = 6;
+    lead.update(0, camera);
+    expect(lead.level).toBe('near');
+    const wen = id === 'hobb' ? await rider('wen-h') : undefined;
+    wen?.update(0, camera);
+    rehearsal(id, false, { lead, wen, early })('watch', Infinity);
+  },
+);
 
 it('can answer after the cage has landed without pulling a restored player into the shaft', () => {
   rehearsal('knock', true)('watch', Infinity);
