@@ -232,6 +232,11 @@
   let rolled = '';
   /** One beat of a fight with `m`: eye on it, off the line of a blow, hit it. */
   const beat = (m, o = {}) => {
+    if (m.def.boss && secs() - (P.tick ?? -9) > 1) {
+      P.tick = secs();
+      (P.boss ??= []).push([f0(secs()), m.def.id, f0(m.hp), m.maxHp, m.mem.phase ?? 0, f0(g.state.hp), +(m.wpos.distanceTo(pl())).toFixed(1), sees(m) ? 1 : 0, +g.story.clock.toFixed(1)]);
+      if (P.boss.length === 1 || P.boss.at(-2)[1] !== m.def.id) log(`fights ${m.def.id} (level ${m.level}, ${m.maxHp} hp) wearing ${JSON.stringify(g.state.save.equipped)}`);
+    }
     const p = pl();
     const c = m.center(new THREE.Vector3());
     const d = m.wpos.distanceTo(p);
@@ -567,7 +572,14 @@
   /** Between fights: wear what is better, from the bags, by the buttons. */
   const dress = async () => {
     const slots = { melee: 'dmg', ranged: 'dmg', hat: 'armor', coat: 'armor', boots: 'armor', charm: 'armor', tool: 'dmg', thrown: 'dmg' };
-    const worth = (it) => (!it ? -1 : (it.dps ?? 0) * 10 + (it.damage ?? it.dmg ?? 0) + (it.armor ?? 0) * 5 + (it.level ?? it.ilvl ?? 0) * 3 + ['common', 'uncommon', 'rare', 'epic', 'legendary'].indexOf(it.rarity));
+    // what the numbers on the card come to: damage a second for a weapon, cover for clothes
+    const worth = (it) => {
+      if (!it) return -1;
+      const fine = ['common', 'fine', 'rare', 'epic', 'legendary'].indexOf(it.rarity);
+      if (it.rpm && it.mag) return ((it.damage * (it.pellets ?? 1) * it.mag) / ((it.mag * 60) / it.rpm + (it.reload ?? 0))) * (1 + it.reqLevel * 0.08) + fine;
+      if (it.swingTimes) return ((it.damage * it.swingMults.reduce((a, b) => a + b, 0)) / it.swingTimes.reduce((a, b) => a + b, 0)) * (1 + it.reqLevel * 0.08) + fine;
+      return (it.armor ?? 0) * 5 + (it.maxHp ?? 0) + (it.power ?? 0) * 200 + (it.crit ?? 0) * 200 + (it.damage ?? 0) + it.reqLevel * 2 + fine;
+    };
     if (g.rpg.panels.isOpen || g.state.dead || aggro().length) return;
     const bags = g.state.save.bags;
     const want = [];
@@ -575,7 +587,7 @@
       const s = bags[i];
       const def = s && P.item?.(s.id);
       if (!def?.slot || !(def.slot in slots)) continue;
-      if ((def.reqLevel ?? def.level ?? 1) > g.state.level) continue;
+      if (def.reqLevel > g.state.level) continue;
       const on = P.item(g.state.save.equipped[def.slot] ?? '');
       if (worth(def) > worth(on)) want.push({ id: s.id, slot: def.slot, v: worth(def) });
     }
@@ -1012,8 +1024,14 @@
           if (n) await goto(() => ({ x: n.pos.x, y: n.pos.y, z: n.pos.z }), 2.5, { max: 500, until: () => g.story.director.scene });
           else await fight(20);
           still();
+          const asked = secs();
           for (let t = 0; t < 700 && at(id) === oi; t++) {
             await scenes();
+            if (!g.story.director.scene && secs() - asked > 15) {
+              const m = g.mobs.list.filter((x) => x.aggro && !x.dead).map((x) => `${x.def.id} ${f0(x.wpos.distanceTo(pl()))} m`);
+              stall(`${key} will not start (${g.player.mode}, ${g.player.grounded ? 'standing' : 'off the ground'}, panel ${g.rpg.panels.isOpen}, after me: ${m.join(', ') || 'nobody'})`);
+              if (aggro().length) await fight(20);
+            }
             await sleep(120);
           }
           return at(id) !== oi;
@@ -1056,7 +1074,7 @@
     P.data = await import('/.shots/data.js');
     const { SPAWNS, DUNGEON_SPAWNS, LOOT, ENEMIES } = P.data;
     P.spawns = [...SPAWNS, ...DUNGEON_SPAWNS];
-    P.item = P.data.getItem;
+    P.item = P.data.getDef;
     P.drops = (item) => {
       const t = new Set(LOOT.filter((x) => [...x.rolls, ...(x.oneOf ?? [])].some((e) => e.id === item)).map((x) => x.id));
       return ENEMIES.filter((e) => t.has(e.loot)).map((e) => e.id);

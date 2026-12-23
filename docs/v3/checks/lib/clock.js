@@ -60,9 +60,16 @@
     for (const [, f] of q.splice(0)) window.requestAnimationFrame(f);
     for (const [i, t] of [...timers]) { timers.delete(i); (t.every ? N.si : N.st)(t.f, t.every || Math.max(0, t.due - J.t), ...t.a); }
   };
+  // A page asked to stand still from its first frame does so by itself, after any reload too:
+  // the front page reloads when a drifter is chosen, and a hold made before that is gone.
+  const watch = N.si(() => {
+    const n = window.__bc?.game?.frames ?? 0;
+    if (window.__jcAuto && !J.held && n > 0) { J.hold(); N.ci(watch); }
+  }, 4);
   const breathe = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
   /** n frames; `each(i)` after each one (false stops); `draw`: 1 in how many is really drawn, the rest only think. */
   J.step = async (n = 1, o = {}) => {
+    if (!J.held) throw new Error('the page is not held, so a count of frames would mean nothing: call P.ready() first');
     const g = window.__bc?.game;
     const every = o.draw ?? 1;
     for (let i = 0; i < n; i++) {

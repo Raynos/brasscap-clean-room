@@ -1,0 +1,64 @@
+# Four beasts
+
+The first row of each comparison comes from the cast sheet. Below it are
+the old and new rigs at the same scale, including the rare on the right.
+The neutral camera uses flat shading. The fight strips use the game camera
+on a simulated 402 × 874 screen at 3× with tier=phone. Each starts with
+four common enemies placed near the player and their combat AI active.
+The test keeps the player alive. The scene is otherwise clear of spawns.
+
+Motion rows show travel into a turn, anticipation through recovery, a
+hit from either side followed by stagger, and death through settling.
+The last row samples a full second every four frames at 60 Hz. Each black
+outline has a 60 px wide cell. The game lengthens short attacks to give
+a full second before damage, including any time spent in the air.
+CPU is elapsed time inside CreatureBody.update averaged over four bodies
+for 128 frames, excluding brains, navigation, physics and rendering.
+Draw counts use per-mesh render callbacks across passes. Storage includes
+the index, attributes of all three levels and the skeleton matrix array.
+
+## Coyote
+
+The old silhouette had a long tube for a muzzle and sharp bent sticks
+for hind legs. The new eye sits under a brow, the muzzle narrows, the
+black saddle breaks over dusty flanks, and the ghost has a tall pale ruff.
+For the leap she lowers her chest, leads with the forepaws and raises
+the brush. The hind feet could still fold closer under the body.
+
+The old mesh had 600 triangles. The new common has 3,200 / 1,706 / 490.
+In the simulated fight all four appeared together for 84 frames. Peaks
+were eight draws total, two per animal and 16,636 submitted triangles.
+Mesh and skeleton storage was 198,440 bytes per animal. The mean body
+update was 0.034 ms per animal over 512 samples. At 30 and 60 Hz through
+a 0.55 rad/s turn at 1.8, 4.6 and 8 m/s, planted paw centre drift stayed
+below 0.01 mm on level ground. The base leap winds up for 0.50 s. The
+game extends it to 0.55 s, then the animal travels for 0.45 s.
+
+## Canyon Wyrm
+
+The warning is a ridge of broken shale at the booked eruption point.
+Eight stones lift and scatter. The cap stays underground until the strike,
+then four toothed plates part. The river animal carries four swept horns.
+The old tube had 868 triangles. The new common has 6,560 / 1,656 / 430
+and uses 355,492 bytes. In the simulated fight four were drawn together
+for 93 frames. Peak submissions were eight draws, two per animal, and
+32,864 triangles. A body update averaged 0.016 ms over 512 samples.
+One of the four erupted during the run. At close range its back can
+obscure the player. The neutral view cuts the new rig at ground level.
+The old view includes the section below ground. The sign row zooms in
+on the lifting stones. It returns to full scale as the animal rises.
+
+## Deep Crawler
+
+The old eight legs swung from one point each. A bent knee now places
+each foot. At 30 and 60 Hz the worst planted drift stayed below 0.01 mm
+on level ground at Queensguard scale. The test goes forward and sideways
+at 1.4, 3.3 and 6 body units per second, turning at 0.7 rad/s. The attack
+strip shows the sting, leap and rare pincers. The split crystal crown
+leaves the barb a path. The raised claws read best from an angle.
+
+The old mesh had 930 triangles. The new common has 3,654 / 1,638 / 368,
+using 201,688 bytes. In the simulated fight all four were drawn together
+for 80 frames. Peaks were eight draws, two per animal and 17,136 triangles.
+Two melee attacks fired. Mean update was 0.042 ms over 512 samples.
+Direct sunlight can still wash the indigo out of the top of the shell.

@@ -30,6 +30,8 @@ export interface Shot {
   /** Seconds into the scene it comes on (always a cut). */
   t: number;
   frame: readonly Mark[];
+  /** Until the next one the lens is play's own (a free scene). */
+  own?: boolean;
   /** The lens stands at this mark and looks at what is in frame (az, el and push are not used). */
   from?: Mark;
   /** Laid out by hand: `frame` then only says who is in it. */
@@ -59,7 +61,7 @@ export interface SceneDef {
   lines?: readonly { t: number; id: string }[];
   /** Things that happen: each happens once, watched or skipped. */
   events?: readonly { t: number; do: string }[];
-  /** The player keeps the reins: lines and sounds only, no lens. */
+  /** The player keeps the reins: lines and sounds, and any shots only until they move or look. */
   free?: boolean;
   /** A blow struck ends it at once and gives the game back. */
   yields?: boolean;

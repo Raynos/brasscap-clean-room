@@ -7,6 +7,7 @@ import type { MeshBuilder } from '../../chars/build';
 import { shade, type Col } from '../../chars/build';
 import { hash1 } from '../../core/noise';
 import type { Dresser } from '../dress';
+import { nameBoard } from './boards';
 import { GALLERIES, SHAFTS, chamberAt, galleryPath, type Chamber, type Gallery, type MineShaft } from '../mines';
 import { buildMinesNorth } from './mines-north';
 import { buildMinesSouth } from './mines-south';
@@ -301,7 +302,7 @@ function dressShaft(d: Dresser, s: MineShaft, keep: KeepOut[]): void {
           hang(d, m, -2.6, 2.6, 3.2, 27);
           tbox(m, -3.2, 1.1, -3.2, 0.12, 2.2, 0.12, TIM_D);
           m.push().translate(-3.2, 1.9, -3.1).rotate(0, 0.5, 0);
-          d.sign(m, `${Math.round(((top - y) * 3.28) / 10) * 10} FT`, 0, 0, 0.06, 1.3, 0.5, { bg: '#2c2420', ink: '#e8c060', border: '#b8893a' });
+          nameBoard(d, m, `${Math.round(((top - y) * 3.28) / 10) * 10} FT`, 0, 0, 0.06, 1.3, 0.5, { bg: '#2c2420', ink: '#e8c060', border: '#b8893a' });
           m.pop();
         },
         y,

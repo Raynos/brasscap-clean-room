@@ -38,6 +38,7 @@ export interface Body {
   fire(): void;
   setAir(on: boolean): void;
   setSunk(v: number): void;
+  warnEruption?(at: THREE.Vector3, seconds: number): void;
   /** Struck. `from`: where the blow came from against its facing, radians (0 in front, + on its left). */
   flinch(strength: number, from?: number): void;
   stagger(from?: number): void;
@@ -351,8 +352,13 @@ export class CreatureBody implements Body {
     this.c.sunk = v;
   }
 
+  warnEruption(at: THREE.Vector3, seconds: number): void {
+    if (this.c instanceof Wyrm) this.c.canyon?.warn(at, seconds);
+  }
+
   flinch(strength: number, from = 0): void {
     this.c.flinch(Math.min(1, strength * 1.6));
+    if (this.c instanceof Wyrm && this.c.canyon) this.c.canyon.side = Math.sin(from);
     // rocked away from it: over onto the far side, or back on its haunches
     if (this.walks && !this.over) {
       const k = Math.min(1, strength * 1.4) * 3.4;
@@ -364,6 +370,7 @@ export class CreatureBody implements Body {
 
   stagger(from = 0): void {
     this.c.flinch(1.6);
+    if (this.c instanceof Wyrm && this.c.canyon) this.c.canyon.side = Math.sin(from);
     if (this.walks && !this.over) this.tipV[0]! += Math.sin(from) * 4;
   }
 

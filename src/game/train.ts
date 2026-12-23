@@ -13,7 +13,7 @@ import { input } from '../input';
 import { GROUP, GROUPS_PLATFORM, RAPIER } from '../physics/physics';
 import { lights, type PointLight } from '../render/lit';
 import { RollingView } from '../world/props/rolling-view';
-import { stackPuff } from '../world/props/rolling-exhaust';
+import { stackPuff, stackSparks, steamJet } from '../world/props/rolling-exhaust';
 import { trackPath } from '../world/layout';
 import { poi } from '../world/pois';
 import { buildBoxcar, buildCaboose, buildCoach, buildFlatcar, buildLoco, buildTender, type VehicleModel } from '../world/props/rolling';
@@ -101,6 +101,8 @@ export class Train implements System {
   private fixed = -1;
   private holds = new Holds();
   private smokeT = 0;
+  /** A scene draws the engine's smoke and steam itself (story/sets). */
+  quiet = false;
   private landY = 0;
   /** Where the rider last stood, in the car's own space. */
   private safe = new THREE.Vector3();
@@ -574,7 +576,7 @@ export class Train implements System {
   pull(): void {
     this.toWorld(this.loco, _v.set(...this.loco.model.whistle!), _w);
     this.g.sound.cue('whistle', _w);
-    this.g.vfx.burst(_w, { n: 14, speed: [2, 6], dir: _up, cone: 0.3, life: [0.6, 1.4], size: [0.22, 0.44], grow: 4, color: [1, 0.97, 0.94], alpha: 0.33, drag: 1.5, gravity: -1.2 });
+    this.g.vfx.burst(_w, { shape: 'steam', n: 14, speed: [2, 6], dir: _up, cone: 0.3, life: [0.6, 1.4], size: [0.22, 0.44], grow: 4, color: [1, 0.97, 0.94], alpha: 0.33, drag: 1.5, gravity: -1.2 });
   }
 
   // ------------------------------------------------------------------ frame
@@ -739,7 +741,7 @@ export class Train implements System {
     this.toWorld(loco, _v.set(...loco.model.stack!), _w);
     this.chuffAt -= ds;
     const hard = THREE.MathUtils.clamp((want - this.speed) / 3 + 0.5, 0.3, 1.2);
-    const view = g.gfx.camera.position.distanceTo(_w);
+    const view = this.quiet ? Infinity : g.gfx.camera.position.distanceTo(_w);
     this.smokeT -= dt;
     if (ds > 0 && this.chuffAt <= 0 && view < 420) {
       this.chuffAt += (Math.PI * 2 * dr) / 4;
@@ -750,7 +752,7 @@ export class Train implements System {
         stackPuff(g, _w, hard, dark);
       }
       // sparks in the dark of the tunnels
-      if (g.world.rail.kindAt(this.s) === 'tunnel') g.vfx.burst(_w, { n: 3, speed: [2, 5], dir: _up, cone: 0.5, life: [0.5, 1.1], size: [0.05, 0.09], color: [6, 2.6, 0.7], add: true, gravity: 4, drag: 0.6 });
+      if (dark) stackSparks(g.vfx, _w, loco.yaw);
     }
     // cylinder cocks: white steam low at the sides
     this.steamT -= dt;
@@ -759,7 +761,7 @@ export class Train implements System {
       const side = Math.sin(this.wheel) > 0 ? 1 : -1;
       this.toWorld(loco, _v.set(side * 1.45, 0.57, 4.3), _w);
       _d.set(Math.cos(loco.yaw) * side, 0.15, -Math.sin(loco.yaw) * side);
-      g.vfx.burst(_w, { n: 1, speed: [2.5, 4.5], dir: _d, cone: 0.3, life: [0.5, 1.0], size: [0.25, 0.4], grow: 4.5, color: [1, 0.96, 0.93], alpha: 0.3, drag: 2.2, gravity: -0.8 });
+      steamJet(g.vfx, _w, _d);
     }
 
     // ---- lights

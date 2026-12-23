@@ -115,7 +115,8 @@ describe('the lens under the rock', () => {
     for (let x = -1.4; x <= BORE.cross; x += 0.1) {
       const a = boreRound(x);
       expect(x + Math.sin(a) * BORE.arm * 1.08).toBeLessThanOrEqual(BORE.elbow + 1e-6);
-      expect(a).toBeGreaterThan(0.35);
+      // (the longer the arm the less far round it can go: her head is turned to make up for it, BORE.look)
+      expect(a + BORE.look).toBeGreaterThan(1);
     }
   });
   it('sees her teeth come down in front of whoever stood still, and inside the mark', () => {

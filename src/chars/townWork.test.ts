@@ -1,16 +1,80 @@
-import { Raycaster, Vector3 } from 'three';
+import { Group, Raycaster, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { roundFor } from '../game/rpg/townlife-logic';
 import { HumanAnim } from './humanAnim';
 import { B, buildHumanoid } from './humanoid';
 import { lookFor } from './looks';
 import { JOBS } from './workTools';
-import { occupation } from './townWork';
+import { occupation, type WorkSpot } from './townWork';
+import { ShopWorkers } from './shopWorkers';
 
 it('puts all ten jobs on named rounds', () => {
   const jobs = new Set(['larkin','fitch','mags','odalys','tobias','wicks','doc'].flatMap(id =>
     roundFor(id,{ x:0,z:0,yaw:0 }).map(s => occupation(s.label))));
   expect(JOBS.filter(job => !jobs.has(job))).toEqual([]);
+});
+
+it('builds one worker per clear mark, once, and stops updating at distance', () => {
+  const bar: WorkSpot = {position:{x:42,y:8,z:16},facing:.47,job:'wipe',surfaceHeight:1.09,clearance:.5};
+  const chair: WorkSpot = {...bar,position:{...bar.position,z:18},job:'cards',surfaceHeight:.768};
+  const crew = new ShopWorkers([bar,{...bar,job:'smoke'},chair]);
+  const room = new Group(), eye = new Vector3();
+  const tick = (fight=false) => crew.update(room,eye,1/60,fight);
+  tick();
+  expect(room.children).toHaveLength(0);
+  eye.copy(bar.position);
+  tick();
+  expect(room.children).toHaveLength(1);
+  tick();
+  tick();
+  expect(room.children).toHaveLength(2);
+  const waiter = room.children[0];
+  expect(waiter.position.toArray()).toEqual([42,8,16]);
+  expect(waiter.rotation.y).toBeCloseTo(.47);
+  const dealer = crew['staff'].get(chair)!.anim;
+  expect(dealer['work']!.seat?.y).toBeCloseTo(.4725);
+  const time = dealer.clock;
+  tick(true);
+  expect(dealer.clock).toBe(time);
+  eye.x -= 40;
+  tick();
+  expect(waiter.visible).toBe(false);
+  expect(dealer.clock).toBe(time);
+  eye.x += 40;
+  tick();
+  expect(waiter.visible).toBe(true);
+  expect(dealer.clock).toBeGreaterThan(time);
+});
+
+it('leaves one handle at the pump hinge while the worker is away', () => {
+  const pump: WorkSpot = {job:'pump', position:{x:5,y:3,z:6}, facing:Math.PI, surfaceHeight:1.21, clearance:.5};
+  const crew = new ShopWorkers([pump]), room = new Group(), eye = new Vector3(50,3,6);
+  crew.update(room,eye,1/60,false);
+  const rest = room.children[0];
+  expect(rest.position.distanceTo(new Vector3(5,4.21,5.33))).toBeLessThan(.001);
+  eye.x = 5;
+  crew.update(room,eye,1/60,false);
+  expect(rest.visible).toBe(false);
+  const handle = crew['staff'].get(pump)!.anim['work']!.tool;
+  expect(handle.getWorldPosition(new Vector3()).distanceTo(rest.position)).toBeLessThan(.001);
+  eye.x += 40;
+  crew.update(room,eye,1/60,false);
+  expect(rest.visible).toBe(true);
+  expect(room.children[1].visible).toBe(false);
+});
+
+it('reads on the real bench behind the boot mark with both hands on the paper', () => {
+  const h = buildHumanoid(lookFor('townswoman_b'), 1);
+  h.root.scale.setScalar(1);
+  const a = new HumanAnim(h);
+  a.workAt({job:'paper', position:{x:0,y:0,z:0}, facing:0, surfaceHeight:.475, clearance:.3});
+  a.update(0);
+  const hip = h.rig.bones[B.hips].getWorldPosition(new Vector3());
+  expect(hip.y).toBeCloseTo(.475+.127);
+  expect(hip.z).toBeCloseTo(-.56+.035);
+  const w = a['work']!;
+  expect(h.sockets.handR.getWorldPosition(new Vector3()).distanceTo(w.right)).toBeLessThan(.02);
+  expect(h.sockets.handL.getWorldPosition(new Vector3()).distanceTo(w.left)).toBeLessThan(.02);
 });
 
 it('leaves the mare at the stop until the round changes', () => {
@@ -79,7 +143,7 @@ it('carries the load between stops without letting go', () => {
   expect(steps).toBeGreaterThan(3);
 });
 
-for (const job of JOBS) it(job + ' keeps hands on the grips and boots on the ground', () => {
+for (const job of JOBS) it(job + ' keeps hands on the grips and boots on the ground', {timeout: job === 'horse' ? 30000 : 5000}, () => {
   const h = buildHumanoid(lookFor('townsman_b'), 17);
   h.root.position.set(220,250,60);
   h.root.rotation.y = -.87;

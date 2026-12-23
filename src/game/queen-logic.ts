@@ -46,10 +46,60 @@ export const BORE = {
   /** The share of her health the trestle is owed. */
   keep: 0.12,
   /** The lens under the rock: its arm, m; how far off the middle of the line the timbers leave room for it; how near its own side they come before it goes to the other. */
-  arm: 3.8,
+  arm: 4.8,
   elbow: 2.1,
   cross: 0.6,
+  /** Her head is turned this far across the car, radians, so the lens sees the side of it. */
+  look: 0.72,
+  /** And between bites she lies this far over from the middle of the line, away from the lens, m. */
+  lie: 0.8,
 } as const;
+
+/** The brass on the cars: she strikes next at the plate that was rung. */
+export const BRASS = {
+  /** She minds a ring this long: time enough to cross under the train and rear up again, s. */
+  minds: 14,
+  /** Called, she is there this soon, s; with brass between her teeth she is this long getting free, s. */
+  soon: 0.5,
+  lodged: 3.6,
+  /** A plate stands this far in from the eave, m. */
+  eave: 0.16,
+} as const;
+
+/**
+ * Where a deck's two plates hang: one a side, and a good bite apart along the
+ * car, so that whoever stands by the one is clear of her teeth at the other.
+ */
+export function plateSpots(d: { minX: number; maxX: number; minZ: number; maxZ: number }): { x: number; z: number; side: 1 | -1 }[] {
+  const len = d.maxZ - d.minZ;
+  return [
+    { x: d.maxX - BRASS.eave, z: d.minZ + len * 0.18, side: 1 },
+    { x: d.minX + BRASS.eave, z: d.minZ + len * 0.82, side: -1 },
+  ];
+}
+
+/** Which plate she was last called to, if she still minds it. */
+export class Lure {
+  private id: number | null = null;
+  private at = 0;
+  /** How often she has been called in this hunt. */
+  rung = 0;
+
+  ring(id: number, time: number): void {
+    this.id = id;
+    this.at = time;
+    this.rung++;
+  }
+
+  target(time: number): number | null {
+    if (this.id !== null && time - this.at > BRASS.minds) this.id = null;
+    return this.id;
+  }
+
+  clear(): void {
+    this.id = null;
+  }
+}
 
 /** How far round from the line to her the lens stands, radians, for someone `x` metres off the middle toward its side. */
 export function boreRound(x: number): number {
