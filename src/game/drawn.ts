@@ -33,7 +33,9 @@ const IDENTITY = new THREE.Matrix4();
 /** Built things a camera can be too near to: not plants (they fade), nor what lies about on the ground. */
 export function built(m: THREE.Mesh): boolean {
   const kind = String(m.userData.cost ?? '').replace(/^kind:/, '');
-  return !!m.geometry.attributes.grain && !PLANT_KIND.test(kind) && !/^(grass|stones|pebbles|tie|skull)/.test(kind);
+  // (the packs' own mesh is rewritten as the camera moves; a still twin of it stands in, props/field.ts)
+  if (m.userData.twin) return true;
+  return !!m.geometry.attributes.grain && !m.userData.rewritten && !PLANT_KIND.test(kind) && !/^(grass|stones|pebbles|tie|skull)/.test(kind);
 }
 
 /** Did a ray cast up to `far` meet nothing? (32-bit numbers hold `far` a hair short half the time.) */
