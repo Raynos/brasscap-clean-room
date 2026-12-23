@@ -6,9 +6,14 @@ import { RollHat } from './rollHat';
 import { FlyingHat } from './flyingHat';
 import { protect, fold, type Impact } from './impact';
 import { disposeTree, retire } from '../render/dispose';
-import { HIT_CLIPS } from './hitClips';
+import { HIT_CLIPS, onBack } from './hitClips';
+import { CHASE_CLIPS, Deed } from './chaseMotion';
+import { SiegePose, glanceBack } from './siegePose';
+import { supportRise } from './rise';
+import type { TrainClimb } from './trainClimb';
 import type { GangPose } from './gangPose';
 import type { StreetAlarm } from './shelter';
+import type { ShutterRun } from './shutters';
 import { Pet, type Dog } from './pet';
 import { Loading } from './loading';
 import type { FightPose } from './fightPose';
@@ -16,10 +21,11 @@ import { Acting, ACTING_CLIPS } from './acting';
 import { Speaking, type SpokenLine } from './speaking';
 import { TownWork, type WorkSpot } from './townWork';
 import { SEAT_CLIPS, LapSling, sitOn, seatCloth, holdPoint, cradleHead, type Contact, type HandSide, type Seat } from './sitting';
-import type { Job } from './workTools';
+import type { Task } from './workTools';
 import * as THREE from 'three';
 import { B, HUMAN, type Humanoid } from './humanoid';
 import { Rig, Spring, solveLimb, twoBone } from './rig';
+import { carryHammer, shaftGrip } from './shaft';
 import { Stride, WALKS, cadence, type Walk } from './stride';
 import type { WeaponModel } from './weapons';
 
@@ -228,14 +234,14 @@ const C: Record<string, ClipDef> = {
     dur: 0.62,
     fadeIn: 0.06,
     fadeOut: 0.22,
-    stride: true,
+    // The stride places the leading boot. Both knees follow the lowering hips.
     events: [{ t: 0.5, name: 'hit' }],
     keys: [
       { t: 0, r: { chest: [-0.1, -0.2, 0], spine: [-0.05, -0.1, 0], armR: [-1.6, 0, -0.5], foreR: [-1.2, 0, 0], armL: [-0.6, 0, 0.5], foreL: [-0.8, 0, 0] }, hips: [0, -0.02, -0.02] },
-      { t: 0.32, ease: 'out', r: { chest: [-0.35, -0.25, 0], spine: [-0.2, -0.1, 0], armR: [-3.0, 0, -0.35], foreR: [-1.5, 0, 0], armL: [-1.2, 0, 0.6], foreL: [-0.9, 0, 0], head: [0.15, 0, 0], thighL: [-0.5, 0, 0], shinL: [0.7, 0, 0] }, hips: [0, 0.06, -0.08] },
-      { t: 0.56, ease: 'snap', r: { chest: [0.6, 0.15, 0], spine: [0.35, 0.05, 0], armR: [-0.95, 0, -0.1], foreR: [-0.1, 0, 0], armL: [0.5, 0, 0.6], foreL: [-0.5, 0, 0], head: [-0.3, 0, 0], thighL: [-0.75, 0, 0], shinL: [0.9, 0, 0], thighR: [0.45, 0, 0], shinR: [0.35, 0, 0] }, hips: [0, -0.22, 0.2] },
-      { t: 0.8, ease: 'out', r: { chest: [0.65, 0.2, 0], spine: [0.35, 0.05, 0], armR: [-0.7, 0, -0.05], foreR: [-0.15, 0, 0], armL: [0.6, 0, 0.6], foreL: [-0.5, 0, 0], head: [-0.3, 0, 0], thighL: [-0.75, 0, 0], shinL: [0.95, 0, 0], thighR: [0.45, 0, 0], shinR: [0.4, 0, 0] }, hips: [0, -0.24, 0.22] },
-      { t: 1, r: { chest: [0.25, 0.1, 0], spine: [0.12, 0, 0], armR: [-0.6, 0, -0.2], foreR: [-0.8, 0, 0], armL: [0.1, 0, 0.3], foreL: [-0.6, 0, 0], thighL: [-0.3, 0, 0], shinL: [0.4, 0, 0], thighR: [0.2, 0, 0], shinR: [0.2, 0, 0] }, hips: [0, -0.08, 0.1] },
+      { t: 0.32, ease: 'out', r: { chest: [-0.35, -0.25, 0], spine: [-0.2, -0.1, 0], armR: [-3.0, 0, -0.35], foreR: [-1.5, 0, 0], armL: [-1.2, 0, 0.6], foreL: [-0.9, 0, 0], head: [0.15, 0, 0] }, hips: [0, 0.06, -0.08] },
+      { t: 0.56, ease: 'snap', r: { chest: [0.6, 0.15, 0], spine: [0.35, 0.05, 0], armR: [-0.95, 0, -0.1], foreR: [-0.1, 0, 0], armL: [0.5, 0, 0.6], foreL: [-0.5, 0, 0], head: [-0.3, 0, 0] }, hips: [0, -0.22, 0.2] },
+      { t: 0.8, ease: 'out', r: { chest: [0.65, 0.2, 0], spine: [0.35, 0.05, 0], armR: [-0.7, 0, -0.05], foreR: [-0.15, 0, 0], armL: [0.6, 0, 0.6], foreL: [-0.5, 0, 0], head: [-0.3, 0, 0] }, hips: [0, -0.24, 0.22] },
+      { t: 1, r: { chest: [0.25, 0.1, 0], spine: [0.12, 0, 0], armR: [-0.6, 0, -0.2], foreR: [-0.8, 0, 0], armL: [0.1, 0, 0.3], foreL: [-0.6, 0, 0] }, hips: [0, -0.08, 0.1] },
     ],
   },
   // --- knife: quick stab, cross cut, lunging stab
@@ -375,7 +381,7 @@ const C: Record<string, ClipDef> = {
       { t: 0.8, ease: 'in', r: { hips: [-1.54, 0.2, 0], chest: [0.02, 0.1, 0], spine: [0.02, 0, 0], head: [0.0, 0.62, 0], armL: [0.07, 0.25, 1.36], foreL: [-0.12, 0, 0], armR: [.49, 1.32, -.86], foreR: [-.68, 0, 0], thighL: [-0.06, 0.3, 0.3], shinL: [0.14, 0, 0], thighR: [-.91, -.15, -.23], shinR: [1.88, 0, 0] }, hips: [0, -0.86, -0.8] },
       { t: 0.89, ease: 'out', r: { hips: [-1.54, 0.2, 0], head: [0.06, 0.6, 0], armL: [-0.04, 0.25, 1.33], foreL: [-0.22, 0, 0], armR: [.42, 1.32, -.85], foreR: [-.56, 0, 0], thighR: [-.87, -.18, -.26], shinR: [1.94, 0, 0] }, hips: [0, -0.86, -0.8] },
       // at rest: on his back, one arm flung wide, the gun hand open by his head, a knee fallen out
-      { t: 1, ease: 'in', r: { hips: [-1.54, 0.2, 0], chest: [0.02, 0.1, 0], spine: [0.02, 0, 0], head: [0.02, 0.64, 0], armL: [0.07, 0.25, 1.3], foreL: [-0.16, 0, 0], handL: [0, 0, 0.2], armR: [.61, 1.27, -.79], foreR: [-.43, 0, 0], handR: [-0.2, 0, 0], thighL: [-0.06, 0.3, 0.3], shinL: [0.14, 0, 0], footL: [0.5, 0.3, 0], thighR: [-.78, -.2, -.29], shinR: [1.9, 0, 0], footR: [.49, -.02, 0] }, hips: [0, -0.86, -0.8] },
+      { ...onBack, t: 1, ease: 'in' },
     ],
   },
   death_fwd: {
@@ -408,8 +414,8 @@ const C: Record<string, ClipDef> = {
     events: [{ t: 0.5, name: 'release' }],
     keys: [
       { t: 0, r: { chest: [-0.1, -0.4, 0], armR: [0.6, 0, -0.6], foreR: [-1.6, 0, 0], armL: [-1.0, 0, 0.3], foreL: [-0.5, 0, 0] } },
-      { t: 0.34, ease: 'out', r: { chest: [-0.35, -0.8, 0], spine: [-0.15, -0.3, 0], armR: [0.1, 0, -1.27], foreR: [-1.9, 0, 0], armL: [-1.3, 0, 0.2], foreL: [-0.3, 0, 0], head: [0, 0.5, 0] } },
-      { t: 0.55, ease: 'snap', r: { chest: [0.4, 0.6, 0], spine: [0.2, 0.25, 0], armR: [-1.82, 0, 0.05], foreR: [-0.23, 0, 0], armL: [0.5, 0, 0.5], foreL: [-0.8, 0, 0], head: [0, -0.4, 0] } },
+      { t: 0.34, ease: 'out', r: { chest: [-0.35, -0.8, 0], spine: [-0.15, -0.3, 0], armR: [0.05, 0, -1.27], foreR: [-1.9, 0, 0], armL: [-1.3, 0, 0.2], foreL: [-0.3, 0, 0], head: [0, 0.5, 0] } },
+      { t: 0.55, ease: 'snap', r: { chest: [0.4, 0.6, 0], spine: [0.2, 0.25, 0], armR: [-1.71, 0, -0.01], foreR: [-0.29, 0, 0], armL: [0.5, 0, 0.5], foreL: [-0.8, 0, 0], head: [0, -0.4, 0] } },
       { t: 1, r: { chest: [0.1, 0.2, 0], armR: [-0.5, 0, 0], foreR: [-0.6, 0, 0], armL: [0.1, 0, 0.3], foreL: [-0.6, 0, 0] } },
     ],
   },
@@ -565,7 +571,7 @@ const C: Record<string, ClipDef> = {
   },
 };
 
-Object.assign(C, HIT_CLIPS, ACTING_CLIPS);
+Object.assign(C, HIT_CLIPS, ACTING_CLIPS, CHASE_CLIPS);
 
 const CLIPS: Record<string, Clip> = {};
 for (const k of Object.keys(C)) CLIPS[k] = compile(C[k]!);
@@ -627,6 +633,7 @@ interface Playing {
   weight: number;
   done: boolean;
   fired: number; // index of next event
+  bench?: Seat; // kept while rising, after the owner has cleared the seat
   onEvent?: (name: string) => void;
   mirror: boolean;
   /** How far the body goes into the clip, 0..1 (a glancing hit flinches less than a square one). */
@@ -709,6 +716,7 @@ export class HumanAnim {
   gang?: GangPose;
   readonly loading = new Loading();
   shelter?: StreetAlarm;
+  shutters?: ShutterRun;
   private rolls = 0;
   private rollHat?: RollHat;
   private pat?: Pet;
@@ -726,6 +734,8 @@ export class HumanAnim {
   }
   /** How easily he stands: 0 as V2 did, 1 with the weight well over one hip and a blade let hang by the holster. */
   loose = 0;
+  /** A scene has the lens on him: he breathes, and does nothing of his own accord (no hand to the belt or the brow, no look at the ground). */
+  still = false;
   /** 0..1: raising the weapon to aim (third person). */
   aim = 0;
   aimPitch = 0;
@@ -745,6 +755,8 @@ export class HumanAnim {
   /** Extra crouch from a hard landing; decays by itself. */
   crouch = 0;
   private crouchVel = 0;
+  private landingTime = -1;
+  private landingWeight = 0;
   /** Whole-body pitch applied by roll clips (read by the owner to rotate the root). */
   flipAngle = 0;
   /** Personal rhythm so a crowd doesn't breathe in step. */
@@ -807,6 +819,8 @@ export class HumanAnim {
   }
   private playing: Playing[] = [];
   private air = 0;
+  private reachingRoof = false;
+  trainClimb?: TrainClimb;
   private moveBlend = 0;
   private runBlend = 0;
   private aimSm = 0;
@@ -881,11 +895,7 @@ export class HumanAnim {
     const marker = new THREE.Object3D();
     const socket = side === 'L' ? this.human.sockets.handL : this.human.sockets.handR;
     if (this.human.update) {
-      // The courier's fingers close diagonally. The 32 mm shaft fits
-      // between palm and fingers before they curl all the way into a fist.
-      const dir = side === 'R' ? 1 : -1;
-      marker.position.set(.028 * dir, -.03, -.018);
-      marker.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), new THREE.Vector3(-.04*dir,1,.69).normalize());
+      shaftGrip(marker, side);
       socket.userData.gripCurl = .60;
     }
     socket.add(marker);
@@ -921,7 +931,7 @@ export class HumanAnim {
   }
 
   private work: TownWork | null = null;
-  private stations?: Map<Job, TownWork>;
+  private stations?: Map<Task, TownWork>;
 
   /** Release any mare left at the previous stop. */
   clearJobs(): void {
@@ -935,6 +945,18 @@ export class HumanAnim {
     this.stations?.clear();
   }
 
+  /** Leave the hammer lying on the bench, still culled with its owner. */
+  leaveHammer() {
+    const { group, tool, spot } = this.work!;
+    tool.position.set(-.18,spot!.surfaceHeight+.035,.41);
+    tool.rotation.set(0,.22,Math.PI/2);
+    this.setJob(null);
+    this.human.root.add(group);
+    group.updateWorldMatrix(true,true);
+    group.matrixWorldAutoUpdate = false;
+    return group;
+  }
+
   /** For a staged worker. Walkers can use setJob on arrival at this mark. */
   workAt(spot: WorkSpot): void {
     const { position, facing } = spot;
@@ -943,8 +965,12 @@ export class HumanAnim {
     this.setJob(spot.job, true, spot);
   }
 
-  setJob(job: Job | null, pin = false, spot: WorkSpot | null = null): void {
+  setJob(job: Task | null, pin = false, spot: WorkSpot | null = null): void {
     if ((this.work?.job ?? null) === job && (this.work?.spot ?? null) === spot) return;
+    if (this.human.update && (job || this.work)) {
+      if (!this.holdL) this.human.sockets.handL.userData.gripCurl = job ? .68 : undefined;
+      if (!this.holdR) this.human.sockets.handR.userData.gripCurl = job ? .79 : undefined;
+    }
     this.work?.group.removeFromParent();
     this.work = null;
     if (!job) return;
@@ -952,6 +978,7 @@ export class HumanAnim {
     let station = this.stations.get(job);
     if (!station) {
       station = new TownWork(job, this.human, this.seed);
+      if (pin && !spot) station.startRound();
       station.group.userData.kept = true;
       this.stations.set(job, station);
     } else this.human.root.add(station.group);
@@ -969,10 +996,32 @@ export class HumanAnim {
       : (bulk ?? 1) < .93 ? 'brisk' : human.look.hat === 'miner' ? 'tired' : 'regular';
   }
 
+  private deed?: Deed;
+  private coverFire?: SiegePose;
+  private glance?: number;
+
+  /** Start the take and return the world mark for the caller to teleport to. */
+  takeDeed(horse: THREE.Object3D, side: number) {
+    this.play('take_deed');
+    this.deed = new Deed(this.human, horse, side);
+    return this.deed.mark;
+  }
+
+  siege(phase?: number, cover: number | 'window' = 1.2, peek = false) {
+    if (phase === undefined) { this.coverFire = undefined; return; }
+    const fire = this.coverFire ??= new SiegePose();
+    fire.phase = phase;
+    fire.cover = cover;
+    fire.peek = peek;
+  }
+
+  siegeRun(seconds?: number) { this.glance = seconds; }
+
   /** Start a clip. Returns its duration in seconds (at the given speed). */
   play(name: string, opts: { impact?: Impact; folded?: boolean; speed?: number; fadeIn?: number; onEvent?: (name: string) => void; exclusive?: boolean; mirror?: boolean; gain?: number; land?: { at: number; hit: number; draw?: number } } = {}): number {
     const clip = CLIPS[name];
     if (!clip) return 0;
+    if (this.deed && opts.exclusive !== false) this.stop('take_deed');
     // He was already waiting in the street. Release the idle before the draw.
     if (name === 'duel_ready') this.stop('lean');
     if (name === 'roll' && ++this.rolls % 3 === 0 && !this.rollHat && RollHat.fits(this.human)) this.rollHat = new RollHat();
@@ -1006,6 +1055,10 @@ export class HumanAnim {
 
   /** Stop a looping clip (blends out). */
   stop(name: string): void {
+    if (name === 'take_deed') {
+      this.deed?.end();
+      this.deed = undefined;
+    }
     if (this.acting?.name === name) {
       this.acting.end();
       this.acting = null;
@@ -1025,6 +1078,8 @@ export class HumanAnim {
   }
 
   stopAll(): void {
+    if (this.deed) this.stop('take_deed');
+    this.coverFire = this.glance = undefined;
     this.rollHat = undefined;
     this.acting?.end();
     this.acting = null;
@@ -1040,8 +1095,24 @@ export class HumanAnim {
     this.recoilVel += 16 * strength;
   }
 
+  /** Solid has placed the drifter on safe ground. Start flat this frame,
+   * even if the last pose was a roll. Only the animation owns this clock. */
+  getUp(): void {
+    this.stopAll();
+    this.playing.length = 0;
+    this.landingTime = -1;
+    this.air = this.crouch = this.crouchVel = 0;
+    this.grounded = true;
+    this.play('rise_back', { speed: clipDuration('rise_back') / .8, fadeIn: 0 });
+    this.update(0);
+  }
+
   /** Jolt from a landing (m/s of impact). */
   land(impact: number): void {
+    if (impact>6 && this.speed>2.6 && Math.abs(this.moveAngle)<.7 && !this.seated && !this.isPlaying()) {
+      this.landingTime=0;
+      this.landingWeight=sat((impact-6)/8);
+    }
     // (the knees take it: the planted legs fold as far as the hips come down)
     this.crouchVel -= Math.min(5.5, impact * 0.45);
     // cloth carries on down, then flies up
@@ -1130,7 +1201,12 @@ export class HumanAnim {
     const travel = measured ? distance / (dt * scale.y) : this.speed;
     const heading = measured ? Math.atan2(dx, dz) - yawNow : this.moveAngle;
     const hz = travel < 0.25 ? 0 : cadence(travel, sprint) * (1 + (style.tempo - 1) * (1 - run));
-    this.phase = (this.phase + dt * hz) % 1;
+    // A short second step catches the run. Counting the stride that was
+    // ticking in mid-air could leave both boots up after the capsule landed.
+    if (this.landingTime>=0 && (!this.grounded || travel<.25 || this.landingTime>.5)) this.landingTime=-1;
+    const landing=this.landingTime>=0;
+    const catchHz=landing && this.landingTime<.195 ? Math.max(hz,2.75+.56*sprint) : hz;
+    this.phase = this.landingTime===0 ? .25 : (this.phase + dt * catchHz) % 1;
     // (backing or strafing, the hips turn into the travel and the chest stays square)
     const hipYaw = THREE.MathUtils.clamp(back ? moveAngle - Math.sign(moveAngle) * Math.PI : moveAngle, -0.9, 0.9) * mv;
     const st = this.stride;
@@ -1139,9 +1215,10 @@ export class HumanAnim {
       // through recoil, then returns by the ordinary settling step.
       const recoil = this.playing.find(p => p.impact && !p.done && p.clock < .31);
       // The foot gets there before the blade. On the move the normal stride owns it.
-      const cut = !travel && this.playing.some(p => p.name === 'slash_1' && !p.done);
-      const lead = recoil ? (recoil.impact!.site === 'chest' ? -.33 : -.238) : cut ? .24 : this.lunge;
+      const cut = travel < .25 && this.playing.some(p => (p.name === 'slash_1' || p.name === 'slash_3') && !p.done);
+      const lead = recoil ? (recoil.impact!.site === 'chest' ? -.33 : -.238) : cut ? Math.max(.28, this.lunge) : this.lunge;
       st.update(dt, this.phase, travel, heading, dyaw, hipYaw, run, sprint, lead, style, !!this.shelter && this.human.look.coat === 'dress');
+      if (this.landingTime===0) st.land(heading);
       this.stepped = st.stepped;
     } else st.unsettled = false;
     const ph = this.phase * TAU;
@@ -1193,30 +1270,29 @@ export class HumanAnim {
     rot[B.head * 3] = (0.03 * Math.sin(t * 0.43 + 1) - 0.024 * breath) * idle;
     rot[B.chest * 3 + 1] = (.12 * gl - .195 * wsS) * idle;
     rot[B.head * 3 + 2] = (.06 * character + .073 * wsS) * idle;
-    // Check the glove, let a thumb rest at the belt, shade the eyes.
+    // Check the glove, let a thumb rest at the belt, scan the street.
     // The look precedes the hand. A held prop, dialogue or aim owns that arm.
-    if (idle > .01 && this.grounded && !this.seated && this.aimSm < .05 && !this.playing.length && !this.work && !this.speech && !this.rollHat) {
+    if (idle > .01 && !this.still && this.grounded && !this.seated && this.aimSm < .05 && !this.playing.length && !this.work && !this.speech && !this.rollHat) {
       const beat = restTime % 16;
       const check = hold(beat, .98, 3.5);
       const belt = hold(beat, 4.6, 9.4);
-      // In a close shot the hand stops at the chest, clear of the face.
-      const shade = hold(beat, 10.9, 13.8) * (this.inDialogue ? .54 : 1);
-      const right = this.carry === 'none' && character >= -.3;
+      const scan = hold(beat, 10.9, 13.8);
+      const right = this.carry === 'none' && !this.human.parts.hammer && character >= -.3;
       const side = right ? -1 : 1;
       const arm = 3 * (right ? B.armR : B.armL);
       const free = this.carry === 'none' || this.carry === 'blade' ? idle : 0;
-      rot[arm] += (.42 * belt - .33 * check - 1.23 * shade) * free;
-      rot[arm + 1] -= side * (.73 * belt + .47 * check + .35 * shade) * free;
-      rot[arm + 2] += side * (.42 * belt + .16 * check + .34 * shade) * free;
-      rot[arm + 3] -= (.97 * belt + 1.64 * check + 1.73 * shade) * free;
+      rot[arm] += (.42 * belt - .33 * check) * free;
+      rot[arm + 1] -= side * (.73 * belt + .47 * check) * free;
+      rot[arm + 2] += side * (.42 * belt + .16 * check) * free;
+      rot[arm + 3] -= (.97 * belt + 1.64 * check) * free;
       rot[arm + 4] += side * check * (.65 + .38 * Math.sin(beat * 5)) * free;
-      rot[arm + 6] += (.27 * belt - .31 * check + .76 * shade) * free;
-      rot[arm + 8] += side * (.24 * check + .47 * shade) * free;
-      rot[B.chest * 3] += (.13 * check - .075 * shade) * free;
+      rot[arm + 6] += (.27 * belt - .31 * check) * free;
+      rot[arm + 8] += side * (.24 * check) * free;
+      rot[B.chest * 3] += (.13 * check) * free;
       const glanceDown = hold(beat, .73, 3.42) * free;
-      rot[B.head * 3] += .34 * glanceDown - .105 * shade * free;
-      rot[B.head * 3 + 1] += side * (.31 * glanceDown + .43 * shade * free);
-      rot[B.chest * 3 + 1] += side * (.16 * shade + .08 * belt) * free;
+      rot[B.head * 3] += .34 * glanceDown - .105 * scan * free;
+      rot[B.head * 3 + 1] += side * (.31 * glanceDown + .43 * scan * free);
+      rot[B.chest * 3 + 1] += side * (.16 * scan + .08 * belt) * free;
     }
 
     // ---------------------------------------------------- locomotion
@@ -1253,6 +1329,21 @@ export class HumanAnim {
       rot[B.chest * 3 + 1] += (.36 + .13 * run) * (sL - .12 * cL) * mv;
       rot[B.head * 3] -= lean * mv;
       rot[B.head * 3 + 1] += -0.14 * A * sL * mv;
+      if (onFoot && this.carry === 'none' && !this.shelter && walk > .001) {
+        // At the pass, the shoulder over the bearing foot drops against
+        // the belt. Keep the eyes level and let the loose hand clear the hip.
+        const shift = load * (1 - run);
+        const slope = (.071 - .24 * style.slouch) * shift;
+        off[0] += .011 * shift;
+        rot[B.chest * 3 + 2] -= slope;
+        rot[B.head * 3 + 2] += slope + .034 * shift;
+        const turn = .036 * walk * sL;
+        rot[B.hips * 3 + 1] -= turn;
+        rot[B.chest * 3 + 1] += turn * 2;
+        rot[B.head * 3 + 1] -= turn;
+        rot[B.armL * 3 + 2] += .075 * walk + slope;
+        rot[B.armR * 3 + 2] += -.075 * walk + slope;
+      }
       // arms counter the legs
       // The upper arm drives behind the seam. A tucked elbow brings the
       // fist up to the ribs without sweeping the forearm across the chest.
@@ -1312,6 +1403,10 @@ export class HumanAnim {
     rot[B.head * 3] += .265 * stop - .27 * push;
 
     // ---------------------------------------------------- airborne
+    // A normal jump starts at 8.9 m/s. Only the assisted launch to a
+    // higher roof still climbs this fast when the boots have cleared it.
+    if (this.grounded) this.reachingRoof = false;
+    else if (this.vy > 9.2) this.reachingRoof = true;
     if (this.air > 0.001) {
       const a = this.air;
       const rise = sat(this.vy / 7);
@@ -1319,20 +1414,31 @@ export class HumanAnim {
       const set = (bone: number, c: number, v: number) => {
         rot[bone * 3 + c] = lerp(rot[bone * 3 + c]!, v, a);
       };
-      set(B.thighL, 0, lerp(-0.55, -0.35, fall) - 0.5 * rise);
-      set(B.shinL, 0, lerp(0.95, 0.55, fall) + 0.5 * rise);
-      set(B.thighR, 0, lerp(0.2, -0.1, fall));
-      set(B.shinR, 0, lerp(0.75, 0.45, fall));
-      set(B.footL, 0, 0.35);
-      set(B.footR, 0, 0.45);
-      set(B.armL, 0, lerp(-0.4, -0.9, fall));
-      set(B.armL, 2, lerp(0.55, 1.15, fall));
-      set(B.armR, 0, lerp(-0.2, -0.8, fall));
-      set(B.armR, 2, lerp(-0.6, -1.15, fall));
-      set(B.foreL, 0, -0.7);
-      set(B.foreR, 0, -0.8);
-      set(B.chest, 0, lerp(-0.08, 0.16, fall));
-      set(B.hips, 0, lerp(0.05, 0.12, fall));
+      // Scissor over a gap, then open the leading knee to meet the deck.
+      // On the high arc reach with the free hand first, haul down through
+      // the elbow as the knee comes over and keep the blade outside.
+      const pull = this.reachingRoof ? easeInOut(sat((this.vy + 2) / 7)) : 0;
+      const drive = Math.max(run, pull) * (1 - easeInOut(sat(fall * 1.9)));
+      const reach = fall * run;
+      set(B.thighL, 0, -.55 + .2*fall - .44*rise - .87*drive - .16*pull - .22*reach);
+      set(B.shinL, 0, .95 - .4*fall + .42*rise + .22*drive);
+      set(B.thighR, 0, .2 - .3*fall + .14*drive);
+      set(B.shinR, 0, .75 - .3*fall + .42*drive + .49*reach);
+      set(B.footL, 0, .35 - .52*reach);
+      set(B.footR, 0, .45 + .22*drive);
+      // Once the ladder is below the palm, drive the elbow back past the hip.
+      const pushed = this.trainClimb?.pulled;
+      set(B.armL, 0, pushed ? .58 * pull : lerp(-.4 - .5*fall + .93*drive, -2.86, pull));
+      set(B.armL, 2, .55 + .6*fall - .28*pull);
+      set(B.armR, 0, -.2 - .6*fall + .88*reach - .93*drive + 1.19*pull);
+      set(B.armR, 2, -.6 - .55*fall - .18*drive);
+      set(B.foreL, 0, -.7 + .42*pull);
+      set(B.foreR, 0, -.8 - .24*drive);
+      set(B.chest, 0, -.08 + .24*fall + .15*drive);
+      set(B.hips, 0, .05 + .07*fall + .17*drive);
+      rot[B.spine*3] += a * drive * .12;
+      rot[B.chest*3+1] += a * (.26*drive - .54*pull);
+      rot[B.head*3] -= a * (.25*drive + .28*pull);
       off[1] = lerp(off[1]!, 0, a);
     }
 
@@ -1425,7 +1531,7 @@ export class HumanAnim {
       else p.time += dt * p.speed;
       let u = p.time / def.dur;
       if (def.loop) u = u % 1;
-      else if (u >= 1) {
+      else if (u >= 1 || (p.name === 'rise_back' && u >= 1 - 1e-12)) { // 0.8 s rounds just short at 30 and 60 Hz
         u = 1;
         if (!def.hold) p.done = true;
       }
@@ -1440,7 +1546,8 @@ export class HumanAnim {
       }
       const rollingUp = p.name === 'rise_back' && this.playing.some(prev => prev.name === 'death_side' || prev.name === 'death_crumple');
       const fin = p.fadeIn ?? (rollingUp ? .28 : def.fadeIn ?? .08);
-      const fout = def.fadeOut ?? 0.15;
+      if (p.name === 'sit' && this.seat && !p.done) p.bench = this.seat;
+      const fout = p.bench && this.grounded && !this.isPlaying() ? .4 : def.fadeOut ?? .15;
       // Keep the actual fallen pose underneath the get-up until it has
       // taken the full weight. Fading both to idle made the torso pop up.
       if (p.done && def.hold && this.playing.some(next => !next.done && next.name.startsWith('rise_') && next.weight < 1)) continue;
@@ -1457,7 +1564,9 @@ export class HumanAnim {
     let hipW = 0;
     let spin = 0;
     let kneel = 0;
-    let chair = '', sitting = 0;
+    let chair = '', sitting = 0, leaving: Seat | undefined;
+    let shot = 0, take = -1;
+    let rise = -1, riseWeight = 0, riseMirror = false;
     for (const p of this.playing) {
       const def = p.clip.def;
       let u = p.time / def.dur;
@@ -1465,6 +1574,14 @@ export class HumanAnim {
       const w = p.weight * p.weight * (3 - 2 * p.weight) * p.gain;
       if (p.name === 'death_crumple') kneel = w * easeInOut(sat((u - .1) / .15)) * easeInOut(sat((.72 - u) / .19));
       if (p.name === 'dazed') kneel = w;
+      if (p.name === 'foreman_shot') shot = w * easeInOut(sat((p.time-.52)/.68)) * easeInOut(sat((1.7-p.time)/.24));
+      if (p.name === 'take_deed' && !p.done) take = p.time;
+      if (p.name === 'rise_back') {
+        rise = u;
+        riseWeight = w;
+        riseMirror = p.mirror;
+        kneel = w * easeInOut(sat((u - .35) / .19)) * easeInOut(sat((.76 - u) / .21));
+      }
       const upperOnly = !!def.upper && mv > 0.3;
       // (a standing lunge's legs give way to the stride as the body gets going, by degrees)
       const legK = def.stride ? 1 - sat((mv - 0.15) / 0.5) : 1;
@@ -1480,6 +1597,7 @@ export class HumanAnim {
       const coach = this.acting?.name === p.name ? this.acting.chair : undefined;
       if (coach || SEAT_CLIPS[p.name]) {
         chair = coach ?? p.name;
+        leaving = p.done ? p.bench : undefined;
         sitting = w;
       }
       if (!upperOnly) {
@@ -1493,10 +1611,13 @@ export class HumanAnim {
     }
     rot[B.hips * 3 + 1] += spin;
     if (this.fight) {
-      this.fight.pose(rig, dt);
+      this.fight.pose(rig, dt, !!this.human.update);
       legW *= 1 - this.fight.planting;
     }
 
+    const siege = this.coverFire && !this.isPlaying() ? this.coverFire : undefined;
+    siege?.pose(this.human);
+    if (this.glance !== undefined && this.glance < 1.7) glanceBack(this.human, this.glance);
     this.work?.pose(dt, mv, visitor);
     if (this.work?.seat) {
       chair = this.work.job === 'paper' ? 'sit' : 'sit_cards';
@@ -1507,8 +1628,18 @@ export class HumanAnim {
       sample(CLIPS.sit, (t / CLIPS.sit.def.dur) % 1, rot, off, 1, false);
     }
     if (sitting) {
-      sitOn(this.human, chair, this.work?.seat ?? this.seat, sitting);
-      legW = Math.max(legW, sitting);
+      sitOn(this.human, chair, this.work?.seat ?? this.seat ?? leaving ?? null, sitting);
+      if (leaving && this.grounded && !this.isPlaying()) {
+        // Keep the old mark while the shoulders come over the feet.
+        // The stride already captured both seated ankles on the last tick.
+        const lean = 4 * sitting * (1 - sitting);
+        off[1] -= .074 * lean;
+        rot[B.spine*3] += .61 * lean;
+        rot[B.chest*3] += .2 * lean;
+        rot[B.head*3] -= .36 * lean;
+        rot[B.armL*3] += .48 * lean;
+        rot[B.armR*3] += .29 * lean;
+      } else legW = Math.max(legW, sitting);
     }
 
     // how far the trunk is tipped, for cloth that hangs plumb whatever the body does
@@ -1535,6 +1666,7 @@ export class HumanAnim {
       if (!this.rollHat.pose(this.human,dt,calm)) this.rollHat = undefined;
     }
     this.shelter?.pose(this.human,this.seed,!this.work,!!sitting);
+    this.shutters?.pose(this.human);
     if (this.pat) {
       const down = this.pat.pose(this.human,dt, !this.grounded || this.speed>.35 || !!this.seated ||
         !!this.aim || this.isPlaying() || !!this.holdR || !!this.acting);
@@ -1564,6 +1696,28 @@ export class HumanAnim {
       rot[B.head * 3] += -c * 0.8;
     }
 
+    if (landing) {
+      // The belt sinks over the first heel, then the back and the free
+      // arm follow a beat later. The eyes stay on the street ahead.
+      const t=this.landingTime;
+      const low=this.landingWeight*easeInOut(sat((t+.02)/.125))*easeInOut(sat((.32-t)/.215));
+      const fold=this.landingWeight*easeInOut(sat((t+.01)/.15))*easeInOut(sat((.39-t)/.25));
+      off[0]+=.075*low;
+      off[1]-=.208*low;
+      off[2]+=.062*low;
+      rot[B.hips*3]+=.23*low;
+      rot[B.spine*3]+=.34*fold;
+      rot[B.chest*3]+=.16*fold;
+      rot[B.chest*3+2]-=.21*fold;
+      rot[B.head*3]-=.48*fold;
+      if (!this.aim && !this.weapon) {
+        rot[B.armL*3]+=.72*fold;
+        rot[B.armR*3]-=.76*fold;
+        rot[B.armR*3+2]-=.5*fold;
+        rot[B.foreR*3]+=.97*fold;
+      }
+      this.landingTime+=dt;
+    }
     // keep the feet from sinking: hips never lower than a deep crouch
     off[1] = Math.max(off[1]!, -0.9);
 
@@ -1573,7 +1727,7 @@ export class HumanAnim {
     // itself (a roll, a fall, a lunge) keeps them; one that only moves the hips gets the knees for free.
     // (hips that a clip throws forward take the left foot with them, a step into the blow: next frame's mark)
     this.lunge = this.acting ? 0 : 2.2 * Math.max(0, off[2]! - 0.02) * hipW;
-    this.plantLegs(dt, (1 - legW) * (1 - this.air) * (this.seated > 0.001 ? 0 : 1));
+    this.plantLegs(dt, (1 - legW) * (landing ? 1 : 1 - this.air) * (this.seated > 0.001 ? 0 : 1));
 
     // ---------------------------------------------------- cloth
     const human = this.human;
@@ -1625,7 +1779,10 @@ export class HumanAnim {
         // streams behind with speed, is carried back by its own leg, and hangs plumb when the body leans
         let ax = s.ax + flap + Math.max(0, thigh) * 0.55 + 0.03 + gust * 0.03 * (1 - mv) - hipLean * 0.8;
         // (V3's duster is waxed canvas and long: a gale on a train's roof lifts it, but not off the seat)
-        ax = THREE.MathUtils.clamp(ax, -0.22, lerp(1.4, 0.8, this.loose));
+        // A train's speed alone saturates the spring. Keep the split
+        // below the belt and let the driving knee lift its own panel.
+        const wind = this.loose * mv * run * sat((s.ax - .62) * 3);
+        ax = THREE.MathUtils.clamp(ax, -.22, lerp(1.4, .8, this.loose) - wind * (.27 - .12 * sL * side));
         // in the saddle the tails go back over the cantle and lie on the horse's rump, lifting as she runs
         const sat1 = this.seated;
         // (a long duster lies there and only stirs: lifted as V2's short tails were, it stood up behind the rider and hid their back)
@@ -1650,7 +1807,8 @@ export class HumanAnim {
         // the lower half trails the upper: a soft whip
         const lag = (this.tailLag[i] = this.tailLag[i]! + (ax - this.tailLag[i]!) * (1 - Math.exp(-dt * 7)));
         rot[b2 * 3] = THREE.MathUtils.clamp((lag - ax) * 0.9 * (1 - tumble) + s.ax * 0.22 + mv * (0.3 + run) * 0.08 * Math.sin(ph * 2 + side * 1.1 - 1.3), -0.7, 0.9);
-        if (kneel) rot[b2 * 3] = Math.max(rot[b2 * 3]!, (this.pat ? .59 : .89) * kneel);
+        if (wind) rot[b2 * 3] -= .23 * wind * (1 - sat1) * (1 - tumble);
+        if (kneel) rot[b2 * 3] = Math.max(rot[b2 * 3]!, (rise >= 0 ? .52 : this.pat ? .59 : .89) * kneel);
         // (in the tuck the lower half goes on round with the thigh)
         if (tumble > 0.001) rot[b2 * 3] = lerp(rot[b2 * 3]!, THREE.MathUtils.clamp((thigh - tuck) * 0.95, -1.1, 0.2), tumble);
         // (seated: the lower half breaks over the bedroll and follows the slope of her croup)
@@ -1675,7 +1833,20 @@ export class HumanAnim {
       this.rig.bones[B.gunL]!.scale.setScalar(out >= 2 ? 0.001 : 1);
     }
 
-    if (!sitting && this.shelter && human.look.coat === 'dress') this.shelter.hem(human);
+    if (!sitting && human.look.coat === 'dress') {
+      if (this.shelter) this.shelter.hem(human);
+      else if (onFoot && mv > .001) {
+        // A closed skirt has one front. Both pleats ride over whichever
+        // knee is coming through, with the waistband still on the belt.
+        const knee = Math.max(0,-Math.sin(rot[B.thighL*3]),-Math.sin(rot[B.thighR*3]));
+        const push = mv * Math.min(1,knee*1.4);
+        for (const j of [B.coatL,B.coatR]) {
+          rot[3*j] *= 1-.86*mv;
+          off[3*j] += (j===B.coatL ? .052 : -.052)*push;
+          off[3*j+2] += .025*mv+.25*push;
+        }
+      }
+    }
     if (sitting) seatCloth(this.human, sitting, chair === 'sit_stool');
     rig.apply();
     // Cancel the complete parent orientation. Subtracting Euler angles rolls
@@ -1694,10 +1865,19 @@ export class HumanAnim {
     else if (this.playing.some((p) => GROUNDED.has(p.name))) this.offFloor();
     this.pat?.feet(this.human);
     this.acting?.count?.dress();
-    this.solveHands(dt);
+    if (human.update) human.root.userData.drawing = !!this.weapon || !!this.work || this.isPlaying('duel_ready') || this.air>.02 || landing || rise >= 0 || take >= 0;
+    this.solveHands(dt, shot, siege?.aim);
     this.fight?.hands(this.human, this.weapon, this.aimPitch);
     if (this.loading.weight && this.weapon) this.loading.hands(this.human, this.weapon, !!this.off);
+    if (siege && this.weapon) siege.hands(human, this.weapon);
     this.solveSeat(dt);
+    if (this.deed) {
+      if (take < 0) this.stop('take_deed');
+      else this.deed.hands(take);
+    }
+    if (rise >= 0 && !this.surface?.fitted) supportRise(human, rise, riseWeight, riseMirror);
+    if (this.trainClimb && !this.trainClimb.pose(human, dt, this.vy <= 0 || this.isPlaying() ||
+      !!this.aim || !!this.holdL || !!this.weapon?.twoHanded)) this.trainClimb = undefined;
     this.work?.solve();
     if (sitting && this.human.sockets.back.children.length) this.sling ??= new LapSling();
     this.sling?.update(this.human, sitting > .5);
@@ -1705,7 +1885,10 @@ export class HumanAnim {
     if (this.holdL) holdPoint(this.human, 'L', this.holdL);
     if (this.holdR) holdPoint(this.human, 'R', this.holdR);
     this.after?.(dt);
+    if (parts.hammer) carryHammer(human, parts.hammer,
+      onFoot && !this.holdR && !this.weapon && !this.aim && !this.speech && !this.acting && !this.pat && !this.rollHat && this.carry === 'none');
     this.pat?.hand(this.human);
+    this.shutters?.hands(this.human);
     this.rollHat?.dress(this.human);
     this.flyingHat?.update(this.human,dt);
   }
@@ -1872,11 +2055,11 @@ export class HumanAnim {
   }
 
   /** Put the hands where the weapon needs them. */
-  private solveHands(dt: number): void {
+  private solveHands(dt: number, shot: number, siege?: number): void {
     this.recoilVel += (-this.recoil * 240 - this.recoilVel * 24) * dt;
     this.recoil += this.recoilVel * dt;
     const w = this.weapon;
-    const aimW = w && w.ranged ? this.aimSm : 0;
+    const aimW = w && w.ranged ? (siege ?? (shot || this.aimSm)) : 0;
     const wantSupport = w && w.twoHanded && !this.isPlaying('throw') && !this.isPlaying('interact') ? 1 : 0;
     this.supportW += (wantSupport - this.supportW) * (1 - Math.exp(-dt * 12));
     if (!w || (aimW < 0.002 && this.supportW < 0.002)) return;
@@ -1888,9 +2071,11 @@ export class HumanAnim {
     const sc = root.scale.x;
     const chest = bones[B.chest]!;
     if (aimW >= 0.002) {
-      const yaw = root.rotation.y + this.aimYaw;
+      // A mounted rider inherits the horse's yaw from the saddle.
+      const yaw = shot ? Math.atan2(root.matrixWorld.elements[8], root.matrixWorld.elements[10]) - 2.98
+        : root.rotation.y + this.aimYaw;
       const back = this.off && this.offFired ? 0 : this.recoil;
-      const p = this.aimPitch + back * 0.22;
+      const p = (shot ? -.12 : this.aimPitch) + back * 0.22;
       _e.set(-p, yaw, 0, 'YXZ');
       _wq.setFromEuler(_e);
       _f.set(0, 0, 1).applyQuaternion(_wq);

@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { LAYER_SHADOW_FAR, LAYER_SHADOW_NEAR } from '../render/shadows';
 import { agreed, blockKey, drawnRange, LEVELS, type Band, type PieceWant, type Reach } from './blocks-logic';
 import { clear, standFor, underRock, type HeightAt } from './unseen';
+import { hideOutside } from './room-view';
 
 /** A band of what is not drawn far (blocks-logic.ts `Reach`), with the box of its triangles. */
 export interface BoxBand extends Band {
@@ -357,6 +358,18 @@ export class Blocks {
   }
 
   /**
+   * A piece in the rock: a mine's props, or its walls. It goes in no block, but the land is asked whether it hides it:
+   * from the street, through 100 m of rock, a mine under the town was drawn for being near enough.
+   */
+  alone(p: Piece): void {
+    p.pts = pointsOf(p.o, 30);
+    p.tris = trisOf(p.o);
+    this.all.push(p);
+    this.lone.push(p);
+  }
+  private readonly lone: Piece[] = [];
+
+  /**
    * Build the blocks and their wholes, at each size of LEVELS. Returns the
    * wholes made, for the caller to put in the scene; each starts hidden.
    * A mesh piece's geometry is swapped for its range of the merged one.
@@ -422,6 +435,7 @@ export class Blocks {
     this.hide(cam);
     this.cam.copy(cam);
     for (const n of this.roots) this.visit(n, cam, null);
+    for (const p of this.lone) show(p.o, p.want, p.sees && !p.hid);
   }
 
   /** The land's height (terrain.ts), set once the rock is loaded: with it, what the land hides is not drawn. */
@@ -510,6 +524,7 @@ export class Blocks {
    */
   see(fr: THREE.Frustum): void {
     for (let i = 0; i < this.roots.length; i++) this.visit(this.roots[i]!, this.cam, fr);
+    hideOutside(fr, this.cam, this.roots);
   }
 
   /** Every set of far blocks built, for `seeAll`. */

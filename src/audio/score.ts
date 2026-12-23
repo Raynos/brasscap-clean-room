@@ -51,6 +51,8 @@ interface Cue {
   in: number;
   /** What the code plays when the track is not here. */
   made: MadeState;
+  /** It always begins at its beginning: a fight does. The others go on from where they were left. */
+  top?: true;
 }
 
 /** The occasions, and what is played on them. A null track: the code-made score has it, always. */
@@ -63,17 +65,35 @@ export const CUES: Record<MusicState, Cue> = {
   canyon: { track: 'sorrow', drums: [0, 1], gain: 0.8, in: 5, made: 'explore' },
   graves: { track: 'boothill', drums: [1, 1], gain: 0.8, in: 5, made: 'explore' },
   mine: { track: 'hollow', drums: [0.8, 1], gain: 0.85, in: 4, made: 'mine' },
-  combat: { track: 'handsup', drums: [0, 1], gain: 1, in: 0.5, made: 'combat' },
-  train: { track: 'train', drums: [1, 1], gain: 0.95, in: 1.2, made: 'combat' },
-  boss: { track: 'handsup', drums: [1, 1], gain: 1.05, in: 0.5, made: 'boss' },
-  flock: { track: 'flock', drums: [0.7, 1], gain: 1.05, in: 0.8, made: 'boss' },
-  tinplate: { track: 'tinplate', drums: [0.8, 1], gain: 1.05, in: 0.8, made: 'boss' },
-  queen: { track: 'queen', drums: [0.7, 1], gain: 1.1, in: 0.8, made: 'boss' },
-  run: { track: 'everybodyout', drums: [0.8, 1], gain: 1.05, in: 0.6, made: 'combat' },
-  count: { track: 'count', drums: [1, 1], gain: 1, in: 1.5, made: 'explore' },
+  combat: { track: 'handsup', drums: [0, 1], gain: 1, in: 0.5, made: 'combat', top: true },
+  train: { track: 'train', drums: [1, 1], gain: 0.95, in: 1.2, made: 'combat', top: true },
+  boss: { track: 'handsup', drums: [1, 1], gain: 1.05, in: 0.5, made: 'boss', top: true },
+  flock: { track: 'flock', drums: [0.7, 1], gain: 1.05, in: 0.8, made: 'boss', top: true },
+  tinplate: { track: 'tinplate', drums: [0.8, 1], gain: 1.05, in: 0.8, made: 'boss', top: true },
+  queen: { track: 'queen', drums: [0.7, 1], gain: 1.1, in: 0.8, made: 'boss', top: true },
+  run: { track: 'everybodyout', drums: [0.8, 1], gain: 1.05, in: 0.6, made: 'combat', top: true },
+  count: { track: 'count', drums: [1, 1], gain: 1, in: 1.5, made: 'explore', top: true },
   duel: { track: null, drums: [0, 0], gain: 0, in: 1, made: 'duel' },
   victory: { track: null, drums: [0, 0], gain: 0, in: 0.4, made: 'victory' },
 };
+
+/**
+ * One track hands over to the next on a beat of its own, at least 0.35 s from `now` (what comes has to be decoded). A
+ * fight then begins with its first beat; the rest go on from the beat where they were left (`left`: seconds into the
+ * loop), so that a walk that a fight broke off is not begun again each time. `at` is that beat, and `t0` when frame 0 of
+ * the new one was, or is.
+ */
+export function handOver(now: number, from: { t0: number; beat: number; bpm: number } | null, to: { beat: number; bpm: number }, left: number | undefined, top: boolean): { at: number; t0: number } {
+  let at = now + 0.35;
+  if (from) {
+    const b = 60 / from.bpm;
+    const first = from.t0 + from.beat;
+    at = first + Math.ceil((at - first) / b - 1e-6) * b;
+  }
+  if (top || left === undefined) return { at, t0: at - to.beat };
+  const b = 60 / to.bpm;
+  return { at, t0: at - to.beat - Math.max(0, Math.round((left - to.beat) / b)) * b };
+}
 
 type Fetch = (url: string) => Promise<ArrayBuffer>;
 const web: Fetch = (url) => fetch(url).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`${url}: ${r.status}`))));
@@ -185,6 +205,8 @@ export class Score {
   private readonly pending = new Set<Promise<void>>();
   private on: Playing | null = null;
   private readonly leaving: Playing[] = [];
+  /** How far into its loop each was when it was left. */
+  private readonly left = new Map<string, number>();
   private state: MusicState = 'silence';
   private push = 0;
   private bore = 0;
@@ -267,9 +289,12 @@ export class Score {
     const f = this.files.get(name)!;
     f.used = now;
     if (this.on?.name !== name) {
-      this.leave(now, cue.in);
-      this.made('silence');
+      const was = this.on;
       const info = TRACKS[name]!;
+      const { at, t0 } = handOver(now, was && { t0: was.t0, beat: was.info.beat, bpm: was.info.bpm }, info, this.left.get(name), !!cue.top);
+      // (what was playing goes on until then: no hole before a fight)
+      this.leave(now, cue.in, at);
+      this.made('silence');
       const bus = this.ctx.createGain();
       bus.gain.setValueAtTime(0, now);
       bus.connect(this.veil);
@@ -278,7 +303,7 @@ export class Score {
         void p.finally(() => this.pending.delete(p));
       };
       this.on = {
-        name, info, bus, t0: now + 0.35, dieAt: 0,
+        name, info, bus, t0, dieAt: 0,
         base: new Strip(this.ctx, f.base, info.base, info.frames, bus, wait),
         drums: f.drums && info.drums ? new Strip(this.ctx, f.drums, info.drums, info.frames, bus, wait) : null,
       };
@@ -300,14 +325,16 @@ export class Score {
     o.drums?.out.gain.setTargetAtTime(Math.max(drums, this.bore), drums > 0 ? on : now, drums > 0 ? 0.04 : 0.7);
   }
 
-  private leave(now: number, secs: number): void {
+  private leave(now: number, secs: number, at = now): void {
     const o = this.on;
     if (!o) return;
     this.on = null;
+    const loop = o.info.frames * FS;
+    this.left.set(o.name, (((now - o.t0) % loop) + loop) % loop);
     const s = Math.max(0.5, Math.min(3.5, secs));
     o.bus.gain.cancelScheduledValues(now);
-    o.bus.gain.setTargetAtTime(0, now, s / 3);
-    o.dieAt = now + s * 1.7;
+    o.bus.gain.setTargetAtTime(0, at, s / 3);
+    o.dieAt = at + s * 1.7;
     this.leaving.push(o);
   }
 

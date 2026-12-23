@@ -15,7 +15,7 @@ import { poi } from '../world/pois';
 import { getDef } from './data';
 import { getEnemy } from './data/enemies';
 import type { EnemyDef, WeaponClass } from './defs';
-import { NOT_HERE, NO_MUSIC, blowCues, due, worldIn } from './foley';
+import { NOT_HERE, NO_MUSIC, airIn, blowCues, cutShort, due, roomFor, stillIn, worldIn, type Air } from './foley';
 import type { Game, System } from './game';
 import type { Mob } from './mobs/mob';
 import { groundOf, type Ground } from './underfoot';
@@ -270,6 +270,10 @@ export class AudioBridge implements System {
   private hushed = 0;
   /** The scene that is on, and how much of it has been heard. */
   private readonly scene = { id: '', t: -1 };
+  /** The air of the picture, while that is somewhere else (foley.ts). */
+  private air: Air = null;
+  /** Nothing is to be heard just now (foley.ts, STILL). */
+  private still = false;
   /** Of each creature: which of its attacks was last heard, and how far into it. */
   private readonly blows = new WeakMap<Mob, { n: number; t: number }>();
   private scuttleT = 0;
@@ -475,13 +479,30 @@ export class AudioBridge implements System {
       }
       // (black, and the river carrying them, before the bank)
       if (s.id === 'hand') this.hushed = 9;
+      // (the four notes are still ringing over the river: they are the last thing said to her)
+      if (s.id === 'falls') this.hushed = 3.5;
       if (NO_MUSIC.has(id) || NO_MUSIC.has(s.id)) this.envT = 0;
+      if (s.id && cutShort(s.id, s.t)) audio.strike();
       s.id = id;
       s.t = -1;
+      if (stillIn(id, 0)) {
+        this.still = true;
+        audio.strike(true);
+        audio.still(true);
+      }
     }
-    if (!d || !id || d.t <= s.t) return;
-    for (const c of due(id, s.t, d.t)) this.play(c.name, { vol: c.vol, pitch: c.pitch });
-    s.t = d.t;
+    if (this.still && !stillIn(id, d?.t ?? 0)) {
+      this.still = false;
+      audio.still(false);
+    }
+    if (d && id && d.t > s.t) {
+      const room = roomFor(id, s.t, d.t);
+      if (room > 0) audio.room(room);
+      for (const c of due(id, s.t, d.t)) this.play(c.name, { vol: c.vol, pitch: c.pitch, scene: true });
+      s.t = d.t;
+    }
+    // (the air changes with the picture, on its frame)
+    if (airIn(s.id, s.t) !== this.air) this.envT = 0;
   }
 
   /** What a creature sounds like as it draws back and as it lands, and a crawler's legs. */
@@ -585,8 +606,12 @@ export class AudioBridge implements System {
     const a = this.amb;
     const world = worldIn(this.scene.id, this.scene.t);
     if (world < 1) for (const k of Object.keys(tgt) as (keyof Ambience)[]) if (k !== 'cave') tgt[k] *= world;
-    for (const k of Object.keys(a) as (keyof Ambience)[]) a[k] += (tgt[k] - a[k]) * (tgt[k] < a[k] && (k === 'birds' || k === 'insects') ? 0.9 : 0.35);
-    audio.setAmbience(a);
+    const air = airIn(this.scene.id, this.scene.t);
+    const cut = air !== this.air;
+    this.air = air;
+    if (air) for (const k of Object.keys(tgt) as (keyof Ambience)[]) tgt[k] = air[k] ?? 0;
+    for (const k of Object.keys(a) as (keyof Ambience)[]) a[k] += (tgt[k] - a[k]) * (cut ? 1 : tgt[k] < a[k] && (k === 'birds' || k === 'insects') ? 0.9 : 0.35);
+    audio.setAmbience(a, cut);
 
     // what a shot comes back from here
     this.spaceT -= 0.25;
@@ -751,7 +776,8 @@ export class AudioBridge implements System {
 
   // ------------------------------------------------------------ plumbing
 
-  private play(name: SfxName, o: { pos?: V3; vol?: number; pitch?: number; delay?: number } = {}): void {
+  private play(name: SfxName, o: { pos?: V3; vol?: number; pitch?: number; delay?: number; scene?: boolean } = {}): void {
+    if (!o.scene && (this.still || NOT_HERE[this.scene.id]?.has(name))) return;
     const t = nowSec();
     const gap = GAP[name] ?? DEFAULT_GAP;
     const prev = this.last.get(name);
@@ -914,7 +940,8 @@ export class AudioBridge implements System {
     );
 
     // ---- progression, loot, quests
-    on.push(bus.on('player:levelup', () => this.play('level_up')));
+    // (a breath after the blow that earned it: a scene that begins with that blow takes it away unheard)
+    on.push(bus.on('player:levelup', () => this.play('level_up', { delay: 0.2 })));
     on.push(bus.on('xp:gained', () => this.play('xp_tick', { vol: 0.6 })));
     on.push(
       bus.on('money:changed', ({ delta }) => {

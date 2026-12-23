@@ -108,7 +108,7 @@ export const SCRIPT: readonly ScriptLine[] = [
   L('3.03', 'larkin', 'she has seen what this is about', "You keep looking down that canyon. You'll need a horse for it, and a friend with a rifle. Walt has both."),
   L('3.04', 'amos', 'proud', "I'd come, only somebody has to mind the jail. There's nobody in it. That's how I know I'm good at it."),
   L('3.05', 'larkin', 'short', 'East past the Needles. Cross the Longrope to the Lazy K.'),
-  L('3.10', 'kessler', 'gravel, proud, reloading', "Still standing, by God. That foreman took my deed off my own table, with a gun at June's head."),
+  L('3.10', 'kessler', 'gravel, proud, reloading', "Still standing, by God. That foreman's got my deed. He held a gun on June till I signed it."),
   L('3.11', 'june', 'bright, yelling, throwing the reins', "He's running! Take the bay! She bites!"),
   L('3.12', 'june', 'whooping', "Cut him off! He can't ride and look back!"),
   L('3.13', 'foreman', 'shouting over his shoulder, scared', "It's only paper, friend!"),
@@ -265,6 +265,8 @@ export const SCRIPT: readonly ScriptLine[] = [
   L('12.33', 'player', 'flat', 'I sold Sam.'),
   L('12.34', 'crowe', 'breath and steam, no pleasantness left', "I never wanted the silver! I'm digging her out!"),
   L('12.35', 'crowe', 'going, puzzled, small', 'Is anybody keeping count?'),
+  // (the first time he shuts his plate and the lamps go out; Sato is up at the Halt, and could not say it)
+  L('12.36', 'crowe', 'pleasant, close, through a pipe, in the dark', "Come away from my lamp posts. I can't see them, with the plate shut."),
   L('12.40', 'sam', 'hoarse; not surprised, a little amused', "You're late."),
   L('12.41', 'player', 'at once, before it can be put off', 'The coin. It came down tails. I said heads.'),
   L('12.42', 'sam', 'easy; it has been easy for a year', 'I know. I was looking right at it.'),

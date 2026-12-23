@@ -8,6 +8,7 @@
 // the change since last frame, and draws the cars there; `update` then asks
 // for the next transform. Rider, colliders and meshes always agree.
 import * as THREE from 'three';
+import { trainClimb } from '../chars/trainClimb';
 import { bus } from '../core/events';
 import { input } from '../input';
 import { GROUP, GROUPS_PLATFORM, RAPIER } from '../physics/physics';
@@ -21,7 +22,7 @@ import type { Path } from '../world/spline';
 import type { Game, System } from './game';
 import type { MobFrame } from './mobs/mob';
 import { MOVE } from './player';
-import { Holds } from './train-hold';
+import { Holds, aloft, overDeck } from './train-hold';
 
 /** Query filter: platforms only. */
 const QUERY_PLATFORM = (0xffff << 16) | GROUP.PLATFORM;
@@ -101,7 +102,7 @@ export class Train implements System {
   private fixed = -1;
   private holds = new Holds();
   private smokeT = 0;
-  /** A scene draws the engine's smoke and steam itself (story/sets). */
+  /** A scene draws the engine's smoke and steam itself, and has its own lamps: no brakeman's lantern either (story/sets). */
   quiet = false;
   private landY = 0;
   /** Where the rider last stood, in the car's own space. */
@@ -253,6 +254,7 @@ export class Train implements System {
           const saddle = pl.mode === 'ride' && !!g.horse?.mounted;
           if ((pl.mode !== 'move' && !saddle) || !pl.grounded || this.driving) return false;
           this.toLocal(v, pl.pos, _v);
+          it.icon = this.riding ? 'climb' : 'jump';
           if (this.riding) {
             // already aboard: the ladders at the car ends go up to the roofs
             const top = v.model.decks[0]!;
@@ -560,6 +562,7 @@ export class Train implements System {
     // time in the air: enough to clear the height, longer for a long reach
     const T = THREE.MathUtils.clamp(0.42 + Math.max(0, dy) * 0.11 + dist * 0.03, 0.45, 0.95);
     const vy = dy / T + 0.5 * MOVE.gravity * T;
+    if (dy > 1.3 && (this.riding || this.airborneFrom)) pl.anim.trainClimb = trainClimb(v.node, v.model.kind, local.z, T);
     this.velocity(v, _w);
     pl.platformVel.copy(_w);
     pl.launch((_d.x - pl.pos.x) / T, vy, (_d.z - pl.pos.z) / T, T + 0.25);
@@ -617,6 +620,14 @@ export class Train implements System {
       const c = Math.cos(dyaw);
       const s = Math.sin(dyaw);
       pl.carry(was.pos.x + rx * c + rz * s, pl.pos.y + (was.pos.y - was.ppos.y), was.pos.z - rx * s + rz * c, dyaw);
+      this.g.cam.director.carry(dyaw);
+    } else if (this.airborneFrom && pl.mode === 'move' && this.g.trainFight?.bess) {
+      // Follow the bend over Bess's barrels. On the opening run the
+      // departing car's turn can sweep a jump off the next car's edge.
+      const v = this.airborneFrom;
+      const dyaw = Math.atan2(Math.sin(v.yaw - v.pyaw), Math.cos(v.yaw - v.pyaw));
+      const o = aloft(pl.pos.x - v.ppos.x, pl.pos.z - v.ppos.z, dyaw);
+      pl.carry(pl.pos.x + o.x, pl.pos.y, pl.pos.z + o.z, dyaw);
       this.g.cam.director.carry(dyaw);
     }
   }
@@ -693,6 +704,17 @@ export class Train implements System {
         g.vfx.dust(pl.pos, 3);
       } else {
         this.velocity(this.airborneFrom, pl.platformVel);
+        // (with Bess on the train a jump is over a barrel, and not a way off)
+        const bess = g.trainFight?.bess;
+        if (bess && !bess.dead && this.safeOn === this.airborneFrom && pl.mode === 'move') {
+          this.toLocal(this.airborneFrom, pl.pos, _v);
+          const deck = this.airborneFrom.model.decks.find((d) => Math.abs(d.y - this.safe.y) < 0.5 && _v.z > d.minZ && _v.z < d.maxZ);
+          const x = deck && _v.y > this.safe.y - 0.4 ? overDeck(_v.x, deck) : _v.x;
+          if (x !== _v.x) {
+            this.toWorld(this.airborneFrom, _v.setX(x), _w);
+            pl.carry(_w.x, pl.pos.y, _w.z, 0);
+          }
+        }
         // a jump off the end of a car that would come down short is given the stride it lacks
         if (this.safeOn === this.airborneFrom) this.hopAcross(this.airborneFrom, 'air');
       }
@@ -806,6 +828,8 @@ export class Train implements System {
     const car = this.riding;
     const under = !!car && g.terrain.heightAt(car.pos.x, car.pos.z) - car.pos.y > 10;
     this.lanternK += ((under ? 1 : 0) - this.lanternK) * Math.min(1, dt * 2.5);
+    // (half a second under an overhang, 2 m from a face in close-up, and the whole picture was white)
+    if (this.quiet) this.lanternK = 0;
     if (car && this.lanternK > 0.02) {
       // (at roof height, not above it: over the rider's head it would be up in the rock of a low bore)
       // (held for a set piece it is a small flame that lights who stands by it: at its full reach it dyed the walls,

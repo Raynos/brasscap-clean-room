@@ -82,21 +82,25 @@ def trough(k):
     t = 0.052
     y0 = 0.1
     # sleepers it stands on
-    for sx in (-0.72, 0.72):
+    for sx in (-0.72, 0.72) if k.lod < 2 else ():
         k.board((sx, 0.05, -0.43), (sx, 0.05, 0.43), 0.16, 0.1, (0, 1, 0), 0x5A4636, seg=2, ch=0.012, endch=True)
-    bh = (H - y0) / 2
+    if k.lod == 2:
+        y0 = 0.0
+    rows = 2 if k.lod < 2 else 1
+    bh = (H - y0) / rows
     for sz in (-1, 1):
-        for i in range(2):
+        for i in range(rows):
             y = y0 + bh * (i + 0.5)
             b = k.board((-L, y, sz * W), (L, y, sz * W), bh - 0.006, t, (0, 0, sz), c, seg=4, ch=0.009, two=True, rough=1.8, ends=3)
             if i == 0 or k.r() < 0.5:
                 k.split((sz * (L - 0.003), y + 0.03, sz * (W + t / 2)), (-sz, 0.02, 0), (0, 0, sz), 0.24, 0.007, b.col)
     for sx in (-1, 1):
-        for i in range(2):
+        for i in range(rows):
             y = y0 + bh * (i + 0.5)
             k.board((sx * (L - 0.09), y, W - t / 2), (sx * (L - 0.09), y, -W + t / 2), bh - 0.006, t, (sx, 0, 0), shade(c, 0.94), seg=2, two=True, ends=0)
     # floor and the water: still, dark, with the sky in it
-    k.box(0, y0 + 0.03, 0, 2 * L - 0.2, 0.05, 2 * W - 0.05, shade(c, 0.5))
+    if k.lod < 2:
+        k.box(0, y0 + 0.03, 0, 2 * L - 0.2, 0.05, 2 * W - 0.05, shade(c, 0.5))
     wy = H - 0.085
     p = k.part('water', 0x5C7480, 0.97, None)
     p.dusty = 0
@@ -203,6 +207,16 @@ def bench(k):
     """A porch bench, 1.75 m: slats gone grey, the arms dark with hands."""
     k.dust = 0.25
     c = 0x8A6A48
+    if k.lod == 2:
+        # from far off: a seat, a back, two frames
+        d = 0x5A3E2A
+        k.board((-0.86, 0.455, 0.025), (0.86, 0.455, 0.025), 0.425, 0.032, (0, 1, 0), c, seg=1, two=True)
+        k.board((-0.86, 0.78, -0.248), (0.86, 0.78, -0.248), 0.34, 0.026, (0, 0.16, 1), shade(c, 1.05), seg=1, two=True, ends=0)
+        for sx in (-0.74, 0.74):
+            k.board((sx, 0, -0.2), (sx, 1.02, -0.31), 0.075, 0.06, (1, 0, 0), d, seg=1, two=True, ends=0)
+            k.board((sx, 0, 0.19), (sx, 0.68, 0.19), 0.07, 0.06, (1, 0, 0), d, seg=1, two=True, ends=0)
+            k.board((sx, 0.695, -0.3), (sx, 0.695, 0.27), 0.09, 0.036, (0, 1, 0), 0x6A4830, seg=1, ends=0)
+        return
     for i in range(3):
         z = 0.17 - i * 0.145
         k.board((-0.86, 0.455 + (0.006 if i == 1 else 0), z), (0.86, 0.455 + k.r(-0.003, 0.003), z), 0.135, 0.032, (0, 1, 0), c, seg=3, two=True, endch=True)
@@ -435,66 +449,6 @@ def barrow(k):
             n = 6 if k.lod == 0 else 3
             rows = [[((i / n * 2 - 1) * (W + 0.03), 0.07 + 0.17 * math.cos((i / n * 2 - 1) * 1.4) * math.cos((j / n * 2 - 0.9) * 1.25) + k.r(-0.012, 0.012), -(j / n * 2 - 1) * L * 0.95 - 0.02) for i in range(n + 1)] for j in range(n + 1)]
             k.sheet(rows, 'dirt', 0xA0603A, both=False, limit=50)
-
-
-@piece('chopping_block', seed=8)
-def chopping_block(k):
-    """A round of cottonwood with an axe left in it, and what it has split."""
-    n = 14 if k.lod == 0 else 9 if k.lod == 1 else 6
-    rr = [0.27 * (1 + k.r(-0.05, 0.06)) for _ in range(n)]
-    q = k.part('wood', 0x6E5844, 0, (0, 1, 0), 40)
-    ys = [(0, 1.1), (0.08, 1.0), (0.5, 0.98)] if k.lod < 2 else [(0, 1.05), (0.5, 0.98)]
-    for y, s in ys:
-        k.put(q, [(math.cos(i / n * math.tau) * rr[i] * s, y, math.sin(i / n * math.tau) * rr[i] * s) for i in range(n)])
-    for j in range(len(ys) - 1):
-        for i in range(n):
-            m = (i + 1) % n
-            q.f.append(((j * n + i, (j + 1) * n + i, (j + 1) * n + m, j * n + m), False, None, None))
-    t = k.part('wood', 0xB89468, 0, None)
-    if k.lod < 2:
-        for s in (0.98, 0.62, 0.3):
-            k.put(t, [(math.cos(i / n * math.tau) * rr[i] * s, 0.5, math.sin(i / n * math.tau) * rr[i] * s) for i in range(n)])
-        for j in range(2):
-            for i in range(n):
-                m = (i + 1) % n
-                t.f.append(((j * n + i, (j + 1) * n + i, (j + 1) * n + m, j * n + m), False, (0.8, 1.06, 1.06, 0.8), None))
-        t.f.append((tuple(reversed(range(2 * n, 3 * n))), False, None, None))
-        for a in (0.4, 2.2, 3.4, 5.1):
-            k.split((math.cos(a) * 0.26, 0.5, math.sin(a) * 0.26), (-math.cos(a), 0, -math.sin(a)), (0, 1, 0), k.r(0.12, 0.2), 0.008, 0xB89468)
-    else:
-        k.put(t, [(math.cos(i / n * math.tau) * rr[i] * 0.98, 0.5, math.sin(i / n * math.tau) * rr[i] * 0.98) for i in range(n)])
-        t.f.append((tuple(reversed(range(n))), False, None, None))
-    # the axe
-    with k.at(0.03, 0.5, 0.02, ry=0.7, rz=0.42):
-        handle(k, (0.0, 0.05, 0.0), (0.0, 0.72, 0.03), 0.016, 0xA07C4E)
-        k.mesh([(-0.02, -0.0, 0.075), (0.02, -0.0, 0.075), (0.0, -0.05, 0.1), (-0.018, 0.09, 0.05), (0.018, 0.09, 0.05), (-0.022, 0.09, -0.05), (0.022, 0.09, -0.05), (-0.022, 0.0, -0.05), (0.022, 0.0, -0.05), (0.0, -0.05, -0.09)],
-               [(3, 0, 1, 4), (0, 2, 1), (5, 7, 0, 3), (4, 1, 8, 6), (7, 9, 2, 0), (1, 2, 9, 8), (5, 3, 4, 6), (6, 8, 7, 5), (8, 9, 7)], 'iron', 0x6A645E, 0.5, limit=30)
-    if k.lod < 2:
-        for i in range(7 if k.lod == 0 else 4):
-            a = k.r(0, 6.28)
-            billet(k, math.cos(a) * k.r(0.42, 0.7), 0.05, math.sin(a) * k.r(0.42, 0.7), k.r(0.07, 0.1), 0.4, k.r(0, 3.1), k.r(-0.08, 0.08))
-    if k.lod == 0:
-        straws(k, 16, lambda: (k.r(-0.6, 0.6), 0.006, k.r(-0.6, 0.6)), 0.05, 0.03, 0.07, 0xC2A070, 0.009)
-
-
-def billet(k, x, y, z, s, L, ry=0.0, rx=0.0, c=None):
-    """A stick of split firewood about (x, y, z), along its own z: bark on the round side, pale where it split."""
-    c = c or k.rnd.choice([0xB08A5C, 0xA07A50, 0xBC9668])
-    a0 = k.r(0, 6.28)
-    with k.at(x, y, z, ry=ry, rx=rx):
-        pts = []
-        an = [a0, a0 + 1.0, a0 + 2.0, a0 + 3.6] if k.lod == 0 else [a0, a0 + 2.1, a0 + 4.1]
-        m = len(an)
-        for zz in (-L / 2, L / 2):
-            pts += [(math.cos(a) * s * 0.62 * (0.9 if i == m - 1 else 1), math.sin(a) * s * 0.62, zz + (k.r(-0.01, 0.01) if k.lod == 0 else 0)) for i, a in enumerate(an)]
-        f, cols = [], []
-        for i in range(m):
-            j = (i + 1) % m
-            f.append((i, j, m + j, m + i))
-            cols.append(col(0x5E4838) if i < m - 2 else col(c))
-        f += [tuple(range(m))[::-1], tuple(range(m, 2 * m))]
-        cols += [mix(c, 0xD0AE80, 0.5), mix(c, 0xD0AE80, 0.5)]
-        k.mesh(pts, f, 'wood', c, axis=(0, 0, 1), limit=30, cols=cols)
 
 
 @piece('firewood', seed=5)

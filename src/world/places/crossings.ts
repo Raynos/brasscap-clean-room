@@ -2421,7 +2421,10 @@ export function gangway(d: Dresser, a: V3, b: V3, hw = 0.75, rails: 'both' | 'no
       for (const sx of [-1, 1]) {
         const ox = uz * sx * (hw + 0.03);
         const oz = -ux * sx * (hw + 0.03);
-        guard(d, m, [a[0] + ox, a[1], a[2] + oz], [b[0] + ox, b[1], b[2] + oz]);
+        const [p, q]: [V3, V3] = [[a[0] + ox, a[1], a[2] + oz], [b[0] + ox, b[1], b[2] + oz]];
+        guard(d, m, p, q);
+        // (and a guard's solid in it: these hang fifty metres up, and he hopped over the rail with the stick held)
+        d.guard(p, q);
       }
     }
   });

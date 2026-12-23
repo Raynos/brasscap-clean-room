@@ -20,9 +20,10 @@ const snags = (r: RunsReport) => r.stops.filter((s) => s.kind === 'snag').map(sa
  * 40 to 65 m down until a rail stopped being a step). Those are counted apart, by two things measured here from the
  * world alone, so that nothing else can hide among them:
  *   `rail`  the first solid the whole body meets along the stick is a guard (a RAIL collider);
- *   `drop`  how far under its feet the ground lies 1.5 m past that guard, metres.
+ *   `drop`  how far under its feet the ground lies past that guard, metres: 1.5 m past it, or 3 m where the guard stands
+ *           a stride back from the lip, as a rope along an open rim does.
  */
-const GUARD = { past: 1.5, drop: 3 } as const;
+const GUARD = { past: [1.5, 3], drop: 3 } as const;
 const IDENT = { x: 0, y: 0, z: 0, w: 1 };
 type Met = { rail: boolean; drop: number };
 function met(w: HeadlessWorld, at: { x: number; y: number; z: number; deg: number }, body: Pick<Runner, 'radius' | 'height'>): Met {
@@ -37,12 +38,16 @@ function met(w: HeadlessWorld, at: { x: number; y: number; z: number; deg: numbe
   const from = { x: at.x - dir.x * back, y: at.y + 0.12 + body.height / 2, z: at.z - dir.z * back };
   const h = ph.world.castShape(from, IDENT, dir, new RAPIER.Capsule(half, r), 0, back + 0.6, false, undefined, GROUPS_PLAYER);
   if (!h || h.collider.collisionGroups() >>> 16 !== GROUP.RAIL) return { rail: false, drop: 0 };
-  const on = h.time_of_impact - back + r + GUARD.past;
-  const past = new THREE.Vector3(at.x + dir.x * on, at.y + 1.5, at.z + dir.z * on);
-  ph.ensureTerrain(past);
-  ph.step();
-  const g = ph.raycast(past, new THREE.Vector3(0, -1, 0), 300, QUERY_WORLD_ONLY);
-  return { rail: true, drop: at.y - (g ? g.point.y : w.heightAt(past.x, past.z)) };
+  let drop = -Infinity;
+  for (const d of GUARD.past) {
+    const on = h.time_of_impact - back + r + d;
+    const past = new THREE.Vector3(at.x + dir.x * on, at.y + 1.5, at.z + dir.z * on);
+    ph.ensureTerrain(past);
+    ph.step();
+    const g = ph.raycast(past, new THREE.Vector3(0, -1, 0), 300, QUERY_WORLD_ONLY);
+    drop = Math.max(drop, at.y - (g ? g.point.y : w.heightAt(past.x, past.z)));
+  }
+  return { rail: true, drop };
 }
 /** The runs with no way past, in two lists: at a guard over a drop, and all the others. (One with a way round it is a snag still, guard or not.) */
 function barriers(w: HeadlessWorld, r: RunsReport, body: Pick<Runner, 'radius' | 'height'>): { guards: (Stop & Met)[]; walls: Stop[] } {
@@ -83,7 +88,8 @@ describe.skipIf(!hasBake())('straight runs from every post, in the world as buil
       expect(s.rail, say(s)).toBe(true);
       expect(s.drop, say(s)).toBeGreaterThan(GUARD.drop);
     }
-    expect(r.metres).toBeGreaterThan(2000);
+    // (2000 until 2026-12-23: metres flown off an open rim counted as run. With the rims closed he makes 1977.)
+    expect(r.metres).toBeGreaterThan(1950);
   }, 900_000);
 
   it('a guard on flat ground is no guard over a drop, and nor is a wall at an edge', () => {
@@ -106,12 +112,18 @@ describe.skipIf(!hasBake())('straight runs from every post, in the world as buil
   });
 
   // headings nobody tuned on: a few odd corners are left, and may not grow
-  it('on foot, off other headings: no more than one run in twenty ends on a snag', () => {
-    const all = [0, 0.45].map((skew) => straightRuns(w.physics, w.heightAt, footRunner(w.physics), undefined, skew));
+  it('on foot, off other headings: no more than one run in twenty ends on a snag, and none goes over a railed edge', () => {
+    const all = [0, 0.13, 0.45].map((skew) => straightRuns(w.physics, w.heightAt, footRunner(w.physics), undefined, skew));
     expect(all.flatMap((r) => r.missing)).toEqual([]);
+    // (the open rims far from any route are left as the land made them, world/rails-data.ts: a fall there is his own.
+    // Where a guard stands he may not go over it without meaning to.)
+    const falls = all.flatMap((r) => r.falls);
+    const sayFall = (f: (typeof falls)[number]) => `${f.post} ${f.deg} deg: ${f.down} m from (${f.x}, ${f.y}, ${f.z}), ${f.rail ? `over ${f.rail}` : 'an open rim'}`;
+    expect(falls.filter((f) => f.rail).map(sayFall)).toEqual([]);
     const s = all.flatMap(snags);
     console.log(`off other headings, on something he should have passed: ${s.length}\n${s.join('\n')}`);
-    expect(s.length, s.join('\n')).toBeLessThanOrEqual(8);
+    expect(s.length, s.join('\n')).toBeLessThanOrEqual(all.reduce((n, r) => n + r.asked, 0) / 20);
+    expect(falls.length, falls.map(sayFall).join('\n')).toBeLessThanOrEqual(0);
   }, 900_000);
 
   // the Judge's three stops of round 1
@@ -165,7 +177,8 @@ describe.skipIf(!hasBake())('straight runs from every post, in the world as buil
       expect(s.rail, say(s)).toBe(true);
       expect(s.drop, say(s)).toBeGreaterThan(GUARD.drop);
     }
-    expect(r.metres).toBeGreaterThan(2500);
+    // (2500 until 2026-12-23, for the same reason: 2466 with the rims closed, 2496 without the new guards)
+    expect(r.metres).toBeGreaterThan(2440);
   }, 900_000);
 
   describe('on the mare', () => {

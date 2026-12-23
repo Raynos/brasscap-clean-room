@@ -535,7 +535,7 @@ describe('attacks', () => {
 });
 
 describe('leash', () => {
-  it('returns home invulnerable, heals and drops aggro', () => {
+  it('breaks off past its leash, can be hurt all the way, and mends once it is home and left alone', () => {
     const { m, b } = setup('rustler');
     m.player.z = 10;
     run(m, b, 2);
@@ -548,7 +548,7 @@ describe('leash', () => {
       if (mm.state === 'return') returned = true;
     });
     expect(returned).toBe(true);
-    expect(m.invulnLog).toContain(true);
+    expect(m.invulnLog).not.toContain(true);
     m.player.z = 500;
     run(m, b, 20);
     expect(m.state).toBe('idle');
@@ -557,6 +557,130 @@ describe('leash', () => {
     expect(m.hp).toBe(1);
     expect(m.aggro).toBe(false);
     expect(m.invulnerable).toBe(false);
+  });
+
+  /** One that has broken off, `far` from home with 0.4 of its health. */
+  function running(id: string, far: number): { m: Fake; b: MobBrain } {
+    const { m, b } = setup(id);
+    m.player.z = 5;
+    run(m, b, 2);
+    m.hp = 0.4;
+    m.z = far;
+    m.player.z = far + 60;
+    run(m, b, 0.5);
+    expect(m.state).toBe('return');
+    return { m, b };
+  }
+
+  it('struck from close by on its way home, it turns and fights; from far off it only runs', () => {
+    const leash = getEnemy('coyote')!.leash;
+    const { m, b } = running('coyote', leash + 4);
+    m.hurt = 0.1;
+    run(m, b, DT);
+    expect(m.state).toBe('return');
+    m.player.z = m.z + 2;
+    m.hurt = 0.1;
+    const n = m.attacks.length;
+    run(m, b, 5);
+    expect(m.attacks.length).toBeGreaterThan(n);
+    expect(m.heals).toEqual([]);
+    // left again, it goes; and too far from home it does not turn at all
+    m.player.z = 900;
+    run(m, b, 30);
+    expect(m.hp).toBe(1);
+    const far = running('coyote', leash * 2 + 6);
+    far.m.player.z = far.m.z + 2;
+    far.m.hurt = 0.1;
+    run(far.m, far.b, DT);
+    expect(far.m.state).toBe('return');
+  });
+
+  it('does not mend at home while they go on striking it', () => {
+    const { m, b } = running('coyote', getEnemy('coyote')!.leash + 4);
+    let hit = 0;
+    run(m, b, 24, (mm) => {
+      mm.player.z = mm.z + 40;
+      if (mm.time - hit > 2) {
+        hit = mm.time;
+        mm.hurt = 0.05;
+      }
+    });
+    expect(m.heals).toEqual([]);
+  });
+
+  it('a boss walks home unhurt, and is whole there', () => {
+    const { m, b } = setup('boss_deacon');
+    m.player.z = 10;
+    run(m, b, 2);
+    m.hp = 0.5;
+    m.x = m.def.leash + 2;
+    m.player.x = 300;
+    run(m, b, 1);
+    expect(m.invulnerable).toBe(true);
+    run(m, b, 30);
+    expect(m.hp).toBe(1);
+    expect(m.invulnerable).toBe(false);
+  });
+
+  it('a boss stuck behind a wall from them is put back on his ground, and does not mend', () => {
+    const { m, b } = setup('boss_deacon');
+    m.player.z = 10;
+    run(m, b, 2);
+    m.hp = 0.5;
+    m.x = 9;
+    m.z = 6;
+    m.player.x = 11;
+    let back = false;
+    run(m, b, 30, (mm) => {
+      back ||= Math.hypot(mm.x, mm.z) < 1;
+      mm.los = back;
+      mm.blocked = !back;
+      if (!back) {
+        mm.x = 9;
+        mm.z = 6;
+      }
+    });
+    expect(back).toBe(true);
+    expect(m.aggro).toBe(true);
+    expect(m.heals).toEqual([]);
+    expect(m.hp).toBe(0.5);
+  });
+
+  it.each(['boss_deacon', 'boss_bess', 'boss_crowe', 'boss_ma_hobb', 'boss_hanged_judge'])('%s does not mend behind a wall, however long, nor say his first line twice', (id) => {
+    const { m, b } = setup(id);
+    m.player.z = 10;
+    run(m, b, 2);
+    m.hp = 0.9;
+    m.x = 9;
+    m.player.x = 11;
+    const said = m.barks.length;
+    const first = m.barks.slice();
+    run(m, b, 90, (mm) => {
+      mm.los = false;
+      mm.blocked = true;
+    });
+    expect(m.heals).toEqual([]);
+    expect(m.hp).toBe(0.9);
+    expect(m.aggro).toBe(true);
+    expect(m.barks.slice(said).filter((l) => first.includes(l))).toEqual([]);
+    // drawn off past his leash with the player at his heels: the same
+    m.z = m.def.leash + 3;
+    run(m, b, 40, (mm) => {
+      mm.los = true;
+      mm.blocked = false;
+      mm.player.x = mm.x + 12;
+      mm.player.z = mm.z;
+    });
+    expect(m.heals).toEqual([]);
+    expect(m.invulnerable).toBe(false);
+    // gone for good: he is whole again
+    m.player.x = 300;
+    run(m, b, 60, (mm) => {
+      mm.los = false;
+      mm.blocked = false;
+    });
+    expect(m.heals).toEqual([1]);
+    expect(m.aggro).toBe(false);
   });
 
   it('gives up when the player dies, and never attacks a corpse', () => {
@@ -602,13 +726,13 @@ describe('bosses', () => {
   }
 
   it('one that has got down where nobody can reach it gives up, and is put back at its post', () => {
-    const { m, b } = setup('boss_deacon');
+    const { m, b } = setup('tin_cutthroat');
     m.player.z = 6;
     run(m, b, 5);
     expect(m.aggro).toBe(true);
     // off the lip: it cannot see them, and it cannot move
     m.x = 30;
-    run(m, b, 40, (mm) => {
+    run(m, b, 45, (mm) => {
       mm.los = false;
       mm.blocked = true;
       if (mm.aggro) mm.x = 30;
@@ -619,11 +743,12 @@ describe('bosses', () => {
     expect(m.hpFrac).toBe(1);
   });
 
+  // (one and two at once; the rest come while the bells on the walls toll: deacon-bells.test.ts)
   it('the Deacon tolls bells and calls acolytes at 66% and 33%', () => {
     const { m, b } = setup('boss_deacon');
     m.player.z = 14;
     run(m, b, 60, (mm) => (mm.hp = Math.max(0.05, 1 - mm.time / 50)));
-    expect(m.spawns.filter((s) => s === 'acolyte').length).toBe(5);
+    expect(m.spawns.filter((s) => s === 'acolyte').length).toBe(3);
     expect(m.hazards.some((h) => h.kind === 'bell')).toBe(true);
     expect(m.attacks.some((x) => x.a.kind === 'shot' && x.a.shots === 6)).toBe(true);
   });
@@ -648,6 +773,8 @@ describe('bosses', () => {
   it('Crowe adds the coach gun, then rockfall and slams', () => {
     const { m, b } = setup('boss_crowe');
     run(m, b, 80, (mm) => {
+      // (his shut spells are crowe-room.test.ts: here he is opened as soon as he shuts)
+      mm.mem.vent = 0;
       mm.hp = Math.max(0.05, 1 - mm.time / 60);
       // the player backs off now and then, into coach gun range
       mm.player.z = mm.z + (mm.time % 8 < 4 ? 2.5 : 7);
@@ -657,6 +784,25 @@ describe('bosses', () => {
     expect(kinds.has('shot')).toBe(true);
     expect(m.hazards.some((h) => h.kind === 'rockfall')).toBe(true);
     expect(m.hazards.some((h) => h.kind === 'steam')).toBe(true);
+  });
+
+  it('has six moves in the open, more of them each time she is driven off, and never the same twice running', () => {
+    const named = (a: Attack): string => (a.kind === 'deck' ? a.move : a.kind === 'aoe' ? (a.anim ?? '') : a.kind);
+    const seen = (hp: number): string[] => {
+      const { m, b } = setup('boss_silver_queen', 5);
+      m.hp = hp;
+      m.player.z = 18;
+      Object.assign(m.mem, { carHalf: 6, carX: 0, carY: 4, carZ: 18 });
+      run(m, b, 240, (q) => { q.aggro = true; });
+      const list = m.attacks.map((x) => named(x.a));
+      for (let i = 1; i < list.length; i++) expect(list[i]).not.toBe(list[i - 1]);
+      // each is over a second in coming
+      for (const x of m.attacks) if (x.a.kind !== 'erupt') expect(x.a.windup, named(x.a)).toBeGreaterThan(1.2);
+      return [...new Set(list)].filter((k) => k !== 'erupt').sort();
+    };
+    expect(seen(0.9)).toEqual(['slam', 'spit', 'sweep']);
+    expect(seen(0.5)).toEqual(['below', 'coil', 'slam', 'spit', 'sweep']);
+    expect(seen(0.2)).toEqual(['below', 'breath', 'coil', 'slam', 'spit', 'sweep']);
   });
 
   it('the Silver Queen strikes at the roofs, and each third of her health drives her off to the other side', () => {

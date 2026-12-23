@@ -3,7 +3,7 @@ import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { newGame } from '../../game/rules';
 import { POIS, poi } from '../../world/pois';
-import { buildMarks, MapRenderer } from '../minimap';
+import { buildMarks, goalSlip, MapRenderer } from '../minimap';
 import { accessible } from './directions';
 import { encode, RouteMap } from './route';
 import { doorway, fitScale, lookouts, northScale, placeLevel } from './survey';
@@ -12,6 +12,17 @@ const terrain = { heightAt: () => 250 };
 const start = {x:264,y:19,z:206};
 
 describe('the railway survey', () => {
+  it('keeps the paper tag off the goal and rider, from the Halt out to the edge of the sheet', () => {
+    for (const [x, y, px, py] of [[207,269,212,274],[234,92,253,108],[120,600,120,600],
+      [397,690,390,682],[12,6,25,23],[180,153,189,188],[200,320,195,684]]) {
+      const pin = goalSlip(x!,y!,px!,py!,402,696,280);
+      expect(Math.hypot(pin.x-px!,pin.y-py!)).toBeGreaterThanOrEqual(29);
+      expect(pin.top).toBeGreaterThanOrEqual(0);
+      expect(pin.top+27).toBeLessThanOrEqual(696);
+      expect(pin.top > pin.y+11 || pin.top+27 < pin.y-11).toBe(true);
+      expect(pin.top > py!+16 || pin.top+27 < py!-16 || pin.left > px!+16 || pin.left+280 < px!-16).toBe(true);
+    }
+  });
   it('the shipped graph leads out of the canyon, up the stair and to every marked approach', () => {
     const file = readFileSync(new URL('../../../public/map/routes.bin',import.meta.url));
     const routes = new RouteMap(Uint8Array.from(gunzipSync(file)).buffer);

@@ -85,6 +85,11 @@ class By {
     const [x, z] = this.world(s * (this.h.w / 2 + 0.07), -back);
     this.d.packs.pin(name, x, this.floor() + y, z, this.h.yaw + (s * Math.PI) / 2, w, tilt);
   }
+  /** Paper inside, on the back wall of a house with a room (places/rooms.ts), facing the street door. */
+  backBill(name: string, lx: number, y: number, w: number, tilt = 0): void {
+    const [x, z] = this.world(lx, 0.2 - this.h.d);
+    this.d.packs.pin(name, x, this.floor() + FL + y, z, this.h.yaw, w, tilt);
+  }
   /** A board hung out over the street's edge from a porch post. */
   blade(lx: number, text: string, sub: string | undefined, st: SignStyle): void {
     this.put('hung_sign', lx, DECK - 0.13, -Math.PI / 2, { y: FL + 2.1, bare: true, print: { text, sub, ...st } });
@@ -112,6 +117,8 @@ export function dressMainStreet(d: Dresser): void {
   by.sheriff.side('weeds', 1, 0.5, 0.25);
 
   by.hotel.side('barrel_water', 1, 0.6, 0.42);
+  // (between the barrel and the tub, and no gap a walker could drop into)
+  by.hotel.side('crate_label', 1, 1.56, 0.3, 0.05, { print: 'job-soap' });
   by.hotel.side('tub', 1, 2.6, 0.5);
   by.hotel.side('milk_can', 1, 3.7, 0.28, 0.4);
   by.hotel.side('milk_can', 1, 4.12, 0.34, 1.8);
@@ -258,6 +265,13 @@ export function dressMainStreet(d: Dresser): void {
   by.mercantile.sideBill('job-travelling-show', -1, 1.78, 1.88, 0.44, 0.04);
   by.fitch.sideBill('job-theatre', -1, 1.3, 1.92, 0.42, 0.02);
   by.saloon.sideBill('wanted-voss', 1, 0.75, 1.95, 0.42, -0.02);
+  // trades that have no shop of their own here
+  by.hotel.sideBill('job-barber', 1, 1.5, 1.98, 0.48, -0.02);
+  by.doc.sideBill('job-bootmaker', 1, 1.1, 1.95, 0.48, 0.03);
+  by.doc.bill('job-tooth-powder', 1.02, 1.5, 0.3, -0.02);
+  by.telegraph.sideBill('job-photographer', -1, 1.1, 1.95, 0.46, 0.02);
+  // the month, by the clock the town sets itself by
+  by.telegraph.backBill('job-calendar', 2.62, 1.66, 0.34, 0.01);
 }
 
 /**

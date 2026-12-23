@@ -4,6 +4,7 @@
 //   node tools/scenes/skips.mjs hand river lift [--out docs/v3/build/choices/scenes/skips.json]
 //   --n 8       how many moments across the scene it is skipped at (cuts are always tried too)
 //   --desktop   a desktop page instead of the simulated phone
+//   --thirds    check early, middle and late holds, including the actual exit reason
 //
 // For each scene, in the running game, on the fixed clock: it is watched to the
 // end once; then set up again and skipped (the real skip button, held) at many
@@ -60,12 +61,53 @@ const ONCE = `async (id, how, at) => {
     if (how !== 'watch') await until(() => d.scene !== scene || d.t >= reach || d.waiting, scene.length + 5);
     if (how === 'skip' && d.scene === scene) {
       if (scene.free) st.reins = () => true;
-      else { click('#ui .skip', 'pointerdown'); await until(() => d.scene !== scene || d.waiting, 3); click('#ui .skip', 'pointerup'); }
+      else {
+        const hold = async () => {
+          click('#ui .skip', 'pointerdown');
+          await until(() => d.scene !== scene || d.waiting, 3);
+          click('#ui .skip', 'pointerup');
+        };
+        if (!d.waiting) await hold();
+        // The first hold can only bring us to the mandatory answer. Give
+        // it by hand, then actually skip the part on the far side of it.
+        if (scene.tap && scene.tap.t < scene.length && ${THIRDS}) {
+          if (d.scene !== scene || !d.waiting) bad.push('skipped the answer');
+          else {
+            await wait(0.4);
+            click('#ui .tap', 'click');
+            if (!await until(() => d.tapped && d.t >= reach, scene.length - scene.tap.t + 2)) bad.push('did not take the answer');
+            if (d.scene === scene) await hold();
+          }
+        }
+      }
     }
     if (how === 'die' && d.scene === scene) g.state.save.hp = 0;
-    for (let i = 0; i < 40 && d.scene === scene; i++) { await until(() => d.scene !== scene || d.waiting, 2); if (d.waiting) { await wait(0.4); d.tap(); } if (i > 38) bad.push('never ended'); }
+    const unattended = how === 'watch' && scene.tap?.autoAfter !== undefined;
+    let asked = false;
+    for (let i = 0; i < 40 && d.scene === scene; i++) {
+      await until(() => d.scene !== scene || d.waiting, 2);
+      if (d.waiting) {
+        asked = true;
+        if (unattended) {
+          if (!await until(() => d.tapped, scene.tap.autoAfter + 1)) {
+            bad.push('left waiting for an answer');
+            d.tap();
+          }
+        } else {
+          await wait(0.4);
+          d.tap();
+        }
+      }
+      if (i > 38) bad.push('never ended');
+    }
+    if (unattended && !asked) bad.push('never offered the answer');
     delete st.reins;
     const why = d.last?.why;
+    if (${THIRDS}) {
+      const want = how === 'die' ? 'dead' : how === 'skip' && !scene.free ? 'skip' : 'end';
+      if (why !== want) bad.push('ended by ' + why + ' instead of ' + want);
+      if (scene.free && how === 'skip' && !d.taken) bad.push('did not give the lens back during play');
+    }
     if (how === 'die') { g.state.revive(1); g.player.anim.stopAll(); if (g.player.mode === 'dead') g.player.mode = 'move'; }
     await wait((how === 'die' && S.dieSettle) || (S.settle ?? 4.5));
     // (another scene may follow at once, as the bank does the train: hurry through it too, or half the
@@ -82,6 +124,9 @@ const ONCE = `async (id, how, at) => {
       await wait(S.settle ?? 4.5);
     }
     if (d.scene) bad.push(d.scene.id + ' never ended');
+    // (the Bugle's card for the next chapter stops the world while it is up: tapped away, as a player does)
+    await until(() => document.querySelector('.bugle-turn'), 1.5).catch(() => {});
+    if (document.querySelector('.bugle-turn')) { click('.bugle-turn', 'click'); await wait(2); }
     // ---- what must be so
     const pl = g.player;
     const free = !st.held && !document.querySelector('#ui .story')?.classList.contains('held');

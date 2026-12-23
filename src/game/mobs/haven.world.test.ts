@@ -11,7 +11,7 @@ import { poi } from '../../world/pois';
 import { QUESTS } from '../data/quests';
 import { SPAWNS } from '../data/spawns';
 import { markFor } from '../quests/marks';
-import { FIRST_WALK, inHaven, onFirstWalk, raidStreet, STREETS } from './haven-logic';
+import { FIRST_WALK, inHaven, onFirstWalk, RaidWatch, raidAfter, raidStreet, STREETS } from './haven-logic';
 
 const WALK = 4;
 
@@ -28,9 +28,30 @@ describe('where no camp may hunt', () => {
     const s = SPAWNS.find((q) => q.def === 'elite_old_scratch')!;
     expect(markFor(o)).toMatchObject({ x: s.x, z: s.z });
   });
+  it("leaves the way from Rosa's camp to the foot of the climbing rope to whoever is learning the climb: no burrow by it", () => {
+    for (const s of SPAWNS.filter((q) => (q.y ?? 250) < 60 && q.def.includes('wyrm')))
+      for (let k = 0; k <= 1; k += 0.1) expect(Math.hypot(s.x - (330 + 24 * k), s.z - (292 + 19 * k)), s.id).toBeGreaterThan(40);
+  });
   it('holds no camp of the mesa top', () => {
     const inside = SPAWNS.filter((s) => (s.y === undefined || Math.abs(s.y - 250) < 30) && (Math.hypot(s.x - STREETS.x, s.z - STREETS.z) < STREETS.r || onFirstWalk(s.x, s.z)));
     expect(inside.map((s) => s.id)).toEqual([]);
+  });
+});
+
+describe('what a raid owes whoever holds the street', () => {
+  it('points out the nearest after ten seconds without a hit, and stops the clock while nobody is near', () => {
+    const w = new RaidWatch();
+    const foes = [{ hp: 50, dist: 65 }, { hp: 50, dist: 70 }];
+    let r = w.step(0.1, foes);
+    for (let t = 0; t < 9.5; t += 0.1) r = w.step(0.1, foes);
+    expect(r).toEqual({ runs: false, point: null });
+    for (let t = 0; t < 1; t += 0.1) r = w.step(0.1, foes);
+    expect(r.point).toBe(foes[0]);
+    foes[0]!.hp = 30;
+    foes[0]!.dist = 12;
+    expect(w.step(0.1, foes)).toEqual({ runs: true, point: null });
+    // between waves there is nobody at all
+    expect(w.step(0.1, [])).toEqual({ runs: false, point: null });
   });
 });
 
@@ -83,8 +104,8 @@ describe.skipIf(!hasBake())('the first quest road, on the ground as built', () =
     walk(stray, see);
     a.run(10, see);
     walk([[268, 107], [244, 90], [228, 74]], see);
-    // (they were there to be met)
-    expect([...up].filter((id) => id.includes('old_scratch')).length).toBeGreaterThan(0);
+    // (there were foes to be met)
+    expect([...up].filter((id) => id.includes('lift_rustlers')).length).toBeGreaterThan(0);
     expect([...roused]).toEqual([]);
     expect(log).toEqual([]);
   }, 900_000);
@@ -92,9 +113,10 @@ describe.skipIf(!hasBake())('the first quest road, on the ground as built', () =
   it('a pack already hunting breaks off at the edge of town and goes home', () => {
     (a.state.save.quests as any).mq01 = { state: 'done', objective: 0, count: 0 };
     // stand by the camp until it comes, then make for the streets
-    const camp = SPAWNS.find((s) => s.def === 'elite_old_scratch')!;
+    // (the rustlers east of town: Old Scratch lies the other side of the mesa now)
+    const camp = SPAWNS.find((s) => s.camp === 'stage_road.east_rustlers')!;
     const by = { x: camp.x - 8, z: camp.z - 4 };
-    const pack = () => a.mobs.list.filter((m) => m.spawnId.includes('old_scratch') && !m.dead);
+    const pack = () => a.mobs.list.filter((m) => m.spawnId.includes('east_rustlers') && !m.dead);
     a.player.teleport(by.x, w.heightAt(by.x, by.z) + 0.05, by.z, 0);
     a.run(4, () => (a.state.save.hp = 9999));
     expect(pack().some((m) => m.aggro)).toBe(true);
@@ -120,6 +142,22 @@ describe.skipIf(!hasBake())('the first quest road, on the ground as built', () =
       a.run(30, () => (a.state.save.hp = 9999));
       expect(Math.min(...raiders.map((m) => m.dist)), `from ${x}, ${z}`).toBeLessThan(12);
       expect(log.length, `blows from ${x}, ${z}`).toBeGreaterThan(0);
+    }
+  }, 900_000);
+
+  it('every one of a wave walks in by itself, from one end of the street to a drifter at the other', () => {
+    for (const [from, at] of [[[226, 138], [228, 56]], [[228, 42], [226, 128]]] as const) {
+      a.clear();
+      a.player.teleport(at[0], w.heightAt(at[0], at[1]) + 0.05, at[1], 0);
+      const raiders = ['tin_dynamiter', 'tin_cutthroat', 'tin_rifleman', 'tin_sergeant'].map((id, i) => a.mobs.spawn(id, from[0] + i * 2, w.heightAt(from[0] + i * 2, from[1]), from[1], 0, { level: 6, rare: false, camp: 'hap:hap_raid' })!);
+      raiders.forEach(raidStreet);
+      const best = raiders.map(() => Infinity);
+      a.run(32, () => {
+        a.state.save.hp = 9999;
+        raidAfter(a.player.pos, raiders);
+        raiders.forEach((m, i) => (best[i] = Math.min(best[i]!, m.dist)));
+      });
+      for (const [i, d] of best.entries()) expect(d, `${raiders[i]!.def.id} from ${from}`).toBeLessThan(26);
     }
   }, 900_000);
 

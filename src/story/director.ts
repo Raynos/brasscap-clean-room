@@ -78,6 +78,7 @@ export class SceneDirector {
   held = 0;
   /** Waiting for the one tap. */
   waiting = false;
+  private waited = 0;
   /** It has been given. */
   tapped = false;
   /** A free scene's lens has been taken back by the player. */
@@ -102,6 +103,7 @@ export class SceneDirector {
     this.shot = -1;
     this.held = 0;
     this.waiting = false;
+    this.waited = 0;
     this.tapped = false;
     this.taken = false;
     if (!def.free) this.stage.hold(true);
@@ -185,7 +187,14 @@ export class SceneDirector {
     this.to(Math.min(wait, this.t + dt));
     if (this.scene !== s) return;
     this.say(s);
-    if (s.tap && !this.tapped && this.t >= s.tap.t) this.waiting = true;
+    if (s.tap && !this.tapped && this.t >= s.tap.t) {
+      // Start the six seconds on the prompt, even if a hold jumped to
+      // it. Resume on the next frame, exactly as for the player's tap.
+      if (this.waiting) this.waited += dt;
+      this.waiting = true;
+      if (s.tap.autoAfter !== undefined && this.waited >= s.tap.autoAfter) this.tap();
+      if (this.scene !== s) return;
+    }
     if (!s.free) this.frame(s, aspect);
     else if (s.shots.length && !this.taken) {
       // the player's own hands are on the reins: the first step or look takes the lens back for good
@@ -276,7 +285,7 @@ export class SceneDirector {
 
   /** The lens where it was laid, `u` of the way through its move. */
   private laid(l: Laid, fov: number, u: number): Pose | null {
-    if (l.hold) u = Math.max(0, u - l.hold) / (1 - l.hold);
+    if (l.hold) u = l.hold >= 1 ? 0 : Math.max(0, u - l.hold) / (1 - l.hold);
     const k = l.ease === 'even' ? u : l.ease === 'out' ? 1 - (1 - u) ** 3 : u * u * (3 - 2 * u);
     const mix = (a: P3, b: P3 | undefined): P3 => (b ? [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k] : a);
     const pos = this.stage.place?.(l.in, mix(l.from, l.to), new Vector3());

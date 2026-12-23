@@ -296,17 +296,21 @@ export const INTERACT_HEIGHT = 2.6;
  * favouring what is in front of them. `fx, fz` is the facing (unit).
  *
  * People come first: somebody with work beats every other prompt in reach, and
- * anybody with something to say beats the mare. (Talking to a sheriff with her
- * at his elbow mounted her a quarter to six times in ten.)
+ * anybody with something to say beats the mare. A speaker within 45 degrees
+ * of straight ahead also beats a ride or activity post. Turn aside to
+ * board or start the activity without having to talk first.
  */
-export function pickInteractable(list: readonly Interactable[], px: number, py: number, pz: number, fx: number, fz: number): Interactable | null {
+export function pickInteractable(list: readonly Interactable[], px: number, py: number, pz: number, fx: number, fz: number, skipBoarding = false): Interactable | null {
   let best: Interactable | null = null;
   let bestS = Infinity;
   let bestC = 0;
   let person: Interactable | null = null;
   let personS = Infinity;
+  let faced: Interactable | null = null;
+  let facedS = Infinity;
   for (let i = 0; i < list.length; i++) {
     const it = list[i]!;
+    if (skipBoarding && (it.kind === 'train' || it.kind === 'activity' || it.kind === 'travel')) continue;
     const dx = it.pos.x - px;
     const dz = it.pos.z - pz;
     const d2 = dx * dx + dz * dz;
@@ -321,6 +325,10 @@ export function pickInteractable(list: readonly Interactable[], px: number, py: 
       personS = s;
       person = it;
     }
+    if (c >= CLAIM.word && d > 0.05 && facing >= Math.SQRT1_2 && s < facedS) {
+      facedS = s;
+      faced = it;
+    }
     const work = c >= CLAIM.work ? 1 : 0;
     if (work > bestC || (work === bestC && s < bestS)) {
       bestS = s;
@@ -328,6 +336,7 @@ export function pickInteractable(list: readonly Interactable[], px: number, py: 
       best = it;
     }
   }
+  if (faced && (best?.kind === 'ride' || best?.kind === 'activity')) return faced;
   return best?.kind === 'horse' && person ? person : best;
 }
 
@@ -349,8 +358,8 @@ export class Interactions {
     return this.list.find((x) => x.id === id);
   }
 
-  pick(px: number, py: number, pz: number, fx: number, fz: number): Interactable | null {
-    return pickInteractable(this.list, px, py, pz, fx, fz);
+  pick(px: number, py: number, pz: number, fx: number, fz: number, skipBoarding = false): Interactable | null {
+    return pickInteractable(this.list, px, py, pz, fx, fz, skipBoarding);
   }
 }
 
@@ -401,6 +410,9 @@ export const GONE = 'gone';
 
 /** Named spots quest scripts can put people at. */
 export const SCRIPT_SPOTS: Record<string, { poi: string; dx: number; dz: number; y?: number; yaw?: number }> = {
+  // Behind the two front windows of the Lazy K. The solid house hides them.
+  kessler_inside: { poi: 'lazy_k', dx: 18.6, dz: 1.45, yaw: W },
+  june_inside: { poi: 'lazy_k', dx: 19.2, dz: -3.95, yaw: W },
   // Wen Li's cage by the river landing under the Hanging Houses
   wen_cage: { poi: 'houses_river', dx: 3.5, dz: -2.5 },
   // Amos Clay, day by day: at Hester's fence, on the rim going home, outside the office, at the porch table
@@ -450,7 +462,9 @@ export const npcFlag = (id: string) => `npc:${id}`;
  * Candlewick; scripts `npc:wen:captive` / `npc:wen:candlewick` set the flag,
  * and the quest state decides when there is none.
  */
-export function npcPlace(npc: NpcDef, flag: number | string | undefined, questState: (id: string) => string): string {
+export function npcPlace(npc: NpcDef, flag: number | string | undefined, questState: (id: string) => string, siege = false): string {
+  // Resolve from the current save on load and every quest revision, even with an old npc: flag.
+  if (npc.id === 'june' || npc.id === 'kessler') return siege ? npc.id + '_inside' : npc.poi;
   if (npc.id === 'wen') {
     const f = typeof flag === 'string' ? flag : questState('mq09') === 'done' ? 'candlewick' : 'captive';
     return f === 'captive' ? 'wen_cage' : f === 'candlewick' ? 'candlewick' : f;

@@ -1,0 +1,42 @@
+{
+ "name": "survey",
+ "views": { "quarter": [1085, 0, 1595, 510] },
+ "outline": [[112, 65], [70, 71], [30, 73], [0, 72], [-20, 72], [-60, 63], [-91, 51], [-160, 72]],
+ "chin": [[-44, 72], [-75, 58], [-96, 45], [-109, 38], [-128, 56]],
+ "root": [0.018, 0.009, 0.006],
+ "hairline": 43,
+ "temples": -34,
+ "flatten": 0.7,
+ "lines": 0.36,
+ "tint": [1.0, 0.98, 0.96],
+ "skin": [0.48, 0.223, 0.129],
+ "brow": 27,
+ "brow tail": 54,
+ "arched brows": true,
+ "freckles": 1.55,
+ "lashes": { "upper": 18, "lower": 6, "length": 5 },
+ "hat": "derby",
+ "outfit": "survey",
+ "hair": { "cut": "curling", "many": 208, "grey": 0.06, "curl": 2.65, "low": [-42, -61], "start": 49, "seed": 31, "full": 1.35 },
+ "bare": 1.0,
+ "playerHands": true,
+ "shape": { "0": -1.45, "1": -0.8 },
+ "colours": {
+  "hat": "45412b", "band": "35261b", "coat": "333b2b", "shirt": "594837", "tie": "30261e",
+  "trousers": "a48a70", "boots": "30241e", "belt": "503423", "holster": "694327",
+  "blanket": "9f3020", "border": "dab98c", "tube": "6a4028", "brass": "cc974e"
+ },
+ "look": {
+  "iris": [0.23, 0.149, 0.042], "ring": [0.027, 0.021, 0.009],
+  "hairRoot": [0.008, 0.005, 0.004], "hairTip": [0.048, 0.023, 0.014],
+  "grey": [0.38, 0.34, 0.29], "gloss": 0.44
+ },
+ "rest": { "smileL": 0.06, "smileR": 0.04, "squint": 0.18, "browUp": 0.04, "browOutR": 0.08 },
+ "parts": { "guns": 1 },
+ "tidy": true,
+ "levels": [
+  { "hands": 2200, "wear": 13100 },
+  { "flesh": 3600, "hands": 700, "hair": 1970, "wear": 6570 },
+  { "flesh": 560, "hands": 100, "hair": 250, "wear": 1110 }
+ ]
+}

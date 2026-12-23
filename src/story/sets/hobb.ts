@@ -13,10 +13,11 @@ import type { Mob } from '../../game/mobs/mob';
 import { HOUSES } from '../../world/houses';
 import type { Actor } from '../actors';
 import { cigar, kegs, match, rocker } from '../props/powder';
+import { portrait, vowels } from '../props/portrait';
 import { Sparks } from '../props/sparks';
 import { Steam } from '../props/steam';
 import { ember } from '../props/stuff';
-import { feel, handTo, lastWord } from './pose';
+import { feel } from './pose';
 import { HOBB } from './marks';
 import { SceneSet } from './set';
 
@@ -27,7 +28,9 @@ const Y = HOUSES.wharf.y;
 const CHAIR = { x: 80.9, z: 332.9, yaw: 0.5 } as const;
 /** Before the cage's west bars. She faces up the yard, to whoever is coming. */
 const BARS = { x: 85.78, z: 334.75, yaw: -Math.PI / 2 - 0.35 } as const;
-const CAGE = { x: 87.5, z: 335.5 } as const;
+// The west wall of the cage has a gap across its centre, between
+// the two bars at +/- 0.19 m (buildLanding in world/places/houses).
+const CAGE = { x: 87.5, z: 335.5, bar: 0.19 } as const;
 /** The kegs of the second picture: down the wharf's river side from the last ladder to the derrick, and the match along them. */
 const ROW = { x: 94.6, z0: 329.6, step: 1.7, n: 7 } as const;
 
@@ -44,6 +47,8 @@ export const onLanding = (p: { x: number; y: number; z: number }): boolean => {
 export class HobbSet extends SceneSet {
   private ma!: Actor;
   private wen!: Actor;
+  private readonly barL = new THREE.Object3D();
+  private readonly barR = new THREE.Object3D();
   private readonly foes: Mob[] = [];
   private chair!: THREE.Mesh;
   private smoke!: ReturnType<typeof cigar>;
@@ -56,6 +61,8 @@ export class HobbSet extends SceneSet {
   private lit: { l: ReturnType<SceneSet['lamp']>; k: number; shot: number }[] = [];
   private burnAt = 0;
   private wispAt = 0;
+  private speak!: ReturnType<typeof portrait>;
+  private coal!: ReturnType<SceneSet['lamp']>;
 
   enter(): void {
     const g = this.g;
@@ -63,6 +70,7 @@ export class HobbSet extends SceneSet {
     for (const m of g.mobs.list) {
       if (m.dead || (m.def.id !== 'boss_ma_hobb' && Math.hypot(m.pos.x - CHAIR.x, m.pos.z - CHAIR.z) > 3.5)) continue;
       const was = m.body.root.visible;
+      this.after(m.waitForEntrance());
       this.foes.push(m);
       this.after(() => { m.body.root.visible = was; });
     }
@@ -72,7 +80,12 @@ export class HobbSet extends SceneSet {
     const seat = this.space('chair', CHAIR.x, Y, CHAIR.z, CHAIR.yaw);
     const bars = this.space('bars', BARS.x, Y, BARS.z, BARS.yaw);
     // (a keg on the back in her own sitting room is for the fight)
-    this.ma = this.bring('hobb', { ...lookFor('boss_ma_hobb'), pack: undefined }, 23, deck);
+    this.ma = this.bring('hobb', {
+      ...lookFor('boss_ma_hobb'), pack: undefined, smoke: false, age: 0.96, skin: 0xb77855,
+      hair: 0xbab2aa, tinCol: 0x51343a, coatCol: 0x542236,
+      face: { smile: 0.007, eyeSize: 1.14, browArch: 0.006, mouthW: 1.13, lid: 0.48, cheek: 0.005 },
+    }, 23, deck);
+    this.speak = portrait(this.ma.human);
     this.ma.at(CHAIR.x, 0, CHAIR.z, CHAIR.yaw);
     this.chair = this.add(rocker(), seat);
     this.smoke = cigar();
@@ -108,17 +121,25 @@ export class HobbSet extends SceneSet {
 
     // ---- Wen, in there
     this.wen = this.bring('wen', lookFor('wen'), 17, deck);
-    this.wen.at(CAGE.x - 0.52, 0.08, CAGE.z - 0.12, BARS.yaw + 0.1);
-    lastWord(this.wen, () => this.hold());
+    this.wen.at(CAGE.x - 0.59, 0.08, CAGE.z + 0.16, BARS.yaw - 0.06);
+    deck.add(this.barL, this.barR);
+    this.barL.position.set(CAGE.x - 0.95, 1.42, CAGE.z + CAGE.bar);
+    this.barR.position.set(CAGE.x - 0.95, 1.46, CAGE.z - CAGE.bar);
 
-    const lamp = (s: number, on: THREE.Object3D, at0: [number, number, number], c: number, r: number, k: number, flicker = 0) => this.lit.push({ l: this.lamp(at0, c, r, { on, intensity: 0, flicker }), k, shot: s });
+    const lamp = (s: number, on: THREE.Object3D, at0: [number, number, number], c: number, r: number, k: number, flicker = 0) => {
+      const l = this.lamp(at0, c, r, { on, intensity: 0, flicker });
+      this.lit.push({ l, k, shot: s });
+      return l.light;
+    };
     // the evening on one side of her face, the match on the other
-    lamp(0, seat, [1.15, 1.7, 1.1], 0xff9a58, 3.2, 1.35);
+    this.coal = this.lamp([0, 0, 0], 0xff6929, 0.51, { intensity: 0, flicker: 0.1 });
+    lamp(0, seat, [1.15, 1.7, 0.47], 0xff9a58, 2.5, 0.5);
     lamp(0, seat, [-0.9, 1.9, -0.7], 0xff8a3c, 2.6, 0.9, 0.1);
     lamp(1, deck, [ROW.x - 0.6, 0.35, ROW.z0], 0xffb050, 2.4, 1.6, 0.4);
-    lamp(2, bars, [0.9, 1.9, 1.3], 0xff9c5e, 3.4, 1.5);
-    lamp(2, bars, [-1.2, 1.9, -0.3], 0xffa04a, 2.8, 0.9, 0.1);
-    this.grade({ eye: 1, vignette: 1.05 });
+    lamp(2, bars, [1.1, 1.9, 0.65], 0xff9c5e, 3.1, 0.62);
+    // Catch Wen under the brim, across the opening her hands frame.
+    lamp(2, deck, [CAGE.x - 1.12, 1.61, CAGE.z - 0.17], 0xffd5a1, 1.36, 1.22).moves = true;
+    this.grade({ eye: 1, exposure: 0.8, bloom: 0.18, vignette: 1.05 });
     this.update(0, 0);
   }
 
@@ -151,6 +172,9 @@ export class HobbSet extends SceneSet {
     a.scrub(CLIP, Math.min(0.999, t / LONG));
     this.ma.root.visible = shot !== 1;
     this.wen.root.visible = shot === 2;
+    // Rebind on a body swap, when the new hands and sockets arrive.
+    this.wen.anim.grip('L', this.barL);
+    this.wen.anim.grip('R', this.barR);
     feel(this.wen.human, MOODS.startled!, [-0.25, 0.05]);
     const marks = a.acting?.marks;
     if (marks?.rocker) {
@@ -160,13 +184,16 @@ export class HobbSet extends SceneSet {
     if (marks?.cigar && this.smoke.root.parent !== marks.cigar) marks.cigar.add(this.smoke.root);
     if (marks?.fuse && this.inHand.parent !== marks.fuse) marks.fuse.add(this.inHand);
     this.smoke.root.visible = this.inHand.visible = shot === 0;
+    this.speak(vowels(t, [3.38, 3.65, 3.88, 4.42, 4.57, 4.8, 5.02, 5.21, 5.5]));
+    this.smoke.tip.getWorldPosition(this.coal.at);
+    this.coal.light.intensity = shot === 0 ? 0.047 + 0.11 * vowels(t, [HOBB.cigar, HOBB.fuse]) : 0;
 
     // ---- the cigar's own smoke, and the match when it takes
     this.wispAt -= dt;
     if (shot === 0 && this.wispAt <= 0) {
       this.wispAt = 0.09;
       this.smoke.tip.getWorldPosition(_v);
-      this.steam.puff({ at: _v, vel: _w.set((Math.random() - 0.5) * 0.05, 0.2, 0.03), size: 0.022, grow: 7, life: 1.7, alpha: 0.32, rise: 0.05, drag: 0.6, swell: 0.12 });
+      this.steam.puff({ at: _v, vel: _w.set(0.12 + Math.random() * 0.05, 0.2, 0.03), size: 0.014, grow: 5, life: 1.7, alpha: 0.19, rise: 0.05, drag: 0.6, swell: 0.12 });
     }
     this.burnAt -= dt;
     if (shot === 0 && t >= HOBB.fuse && this.burnAt <= 0) {
@@ -191,15 +218,6 @@ export class HobbSet extends SceneSet {
     }
     this.sparks.update(dt);
     this.steam.update(dt, this.g.gfx.camera.position);
-  }
-
-  /** Both hands on the bars. */
-  private hold(): void {
-    const h = this.wen.human;
-    const deck = this.spaces.get('wharf')!;
-    deck.updateWorldMatrix(true, false);
-    handTo(h, 'R', deck.localToWorld(_v.set(CAGE.x - 0.93, 1.32, CAGE.z - 0.38)), _w.set(-0.6, -0.8, 0));
-    handTo(h, 'L', deck.localToWorld(_v.set(CAGE.x - 0.93, 1.24, CAGE.z + 0.14)), _w.set(0.6, -0.8, 0));
   }
 
   override leave(): void {

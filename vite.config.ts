@@ -1,11 +1,12 @@
 import { defineConfig } from 'vitest/config';
 import { rapierAsset } from './tools/rapier-asset.ts';
 import { rideGround } from './tools/ride-ground.ts';
+import { rideLocksAsset } from './tools/ride-locks.ts';
 import { ridePacks } from './tools/ride-packs.ts';
 import { checkFiles } from './tools/check-files.ts';
 
 export default defineConfig({
-  plugins: [rapierAsset(), ridePacks(), rideGround(), {
+  plugins: [rapierAsset(), ridePacks(), rideGround(), rideLocksAsset(), {
     name: 'check-manifest-files',
     apply: 'build',
     configResolved(config) { checkFiles(config.publicDir); },

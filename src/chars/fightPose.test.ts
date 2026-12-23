@@ -4,6 +4,8 @@ import { ENEMY_BY_ID } from '../game/data/enemies';
 import { HumanBody } from '../game/mobs/body';
 import { B } from './skeleton';
 import { FightPose } from './fightPose';
+import { rider } from './folk/rider.node';
+import { HumanAnim } from './humanAnim';
 
 function actor(role: string, seed: number) {
   const b = new HumanBody(ENEMY_BY_ID.get(role)!, seed);
@@ -89,6 +91,36 @@ it('keeps both fists on the planted haft and the valve in the hand through the p
   }
   if (process.env.MOTION) console.log('valve and haft worst gap',worst);
   expect(worst).toBeLessThan(.01);
+});
+
+it('painted Bess calls steam with a closed fist held clear of the hat, dropping it at release',async()=>{
+  const h=await rider('bess-h'), a=new HumanAnim(h);
+  FightPose.dress(a,'boss_bess');
+  const pose=a.fight!, fist=h.sockets.handL, p=new Vector3(), head=new Vector3();
+  for(let i=0;i<60;i++)a.update(1/60);
+  expect(h.root.getObjectByName('steamValve')).toBeUndefined();
+  pose.signal('steam',1.4);
+  let low=2,side=2,peak=0;
+  for(let i=1;i<=95;i++){
+    a.update(1/60);
+    fist.getWorldPosition(p);
+    h.rig.bones[B.head].getWorldPosition(head);
+    if(i>=9&&i<=84){
+      expect(fist.userData.gripCurl).toBe(1);
+      low=Math.min(low,p.y-head.y);
+      side=Math.min(side,p.x-head.x);
+      peak=Math.max(peak,p.y);
+    }
+  }
+  if(process.env.MOTION)console.log('steam call',{low,side,drop:peak-p.y});
+  expect(low).toBeGreaterThan(.12);
+  expect(side).toBeGreaterThan(.24);
+  expect(peak-p.y).toBeGreaterThan(.5);
+  expect(fist.userData.gripCurl).toBeUndefined();
+  pose.signal('steam',1.4);
+  a.update(.08);
+  pose.clear();
+  expect(fist.userData.gripCurl).toBeUndefined();
 });
 
 it('times a moving, armed boss including the support hand and cloth', () => {

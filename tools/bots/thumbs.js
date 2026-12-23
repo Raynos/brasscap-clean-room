@@ -17,9 +17,27 @@ window.__thumbs = (g, input) => {
       return;
     }
     if (!L.on) {
-      L.x = innerWidth * 0.2;
-      L.y = innerHeight - 160;
-      L.el = under(L.x, L.y);
+      // A button (the tonic in portrait) can cover part of the floating stick.
+      // Try the middle first, then clear patches around it. Retry after a modal.
+      const zone = document.querySelector('.stick-zone');
+      const r = zone?.getBoundingClientRect();
+      if (!r?.width || !r.height) return;
+      L.el = null;
+      for (const y of [0.5, 0.32, 0.68]) {
+        for (const x of [0.5, 0.3, 0.7]) {
+          L.x = r.left + x * r.width;
+          L.y = r.top + y * r.height;
+          if (under(L.x, L.y) === zone) {
+            L.el = zone;
+            break;
+          }
+        }
+        if (L.el) break;
+      }
+      if (!L.el) {
+        miss['stick covered'] = (miss['stick covered'] ?? 0) + 1;
+        return;
+      }
       pe(L.el, 'pointerdown', L.x, L.y, 11);
       L.on = true;
     }
@@ -88,8 +106,18 @@ window.__thumbs = (g, input) => {
       case 'melee':
         return wheel('holster');
       case 'mount':
+        if (g.rpg.prompted?.id === 'horse:mount' && press(q('.prompt.on .k'))) return;
+        return wheel(a);
       case 'lariat':
         return wheel(a);
+      case 'pause':
+        // The phone has no Escape button. The rider's page carries the tabs.
+        if (!g.rpg.panels.isOpen) press(q('#ui > .plate'));
+        setTimeout(() => {
+          const tab = q('.pn .nv-pause');
+          if (press(tab)) tab.click();
+        }, 350);
+        return;
       case 'bags':
         press(q('.plate'));
         setTimeout(() => press(q('[data-act="tab"][data-arg="bags"]')), 350);

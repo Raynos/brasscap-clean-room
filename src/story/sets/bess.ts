@@ -52,6 +52,7 @@ export class BessSet extends SceneSet {
     this.cab.cord.visible = false;
     const node = this.cab.node;
     this.foe = g.mobs.list.find((m) => m.def.id === 'boss_bess' && !m.dead);
+    if (this.foe) this.after(this.foe.waitForEntrance());
     this.after(() => this.foe && (this.foe.body.root.visible = true));
     this.her = this.bring('bess', lookFor('boss_bess'), 9, node);
     const tools = shovel();
@@ -68,7 +69,11 @@ export class BessSet extends SceneSet {
     this.add(this.sparks.mesh, node);
     this.hideDrifter();
     // the fire on her from below as she gets up, and the evening behind her on one edge
-    this.onFace = [this.lamp([-0.35, 2.5, -1.5], 0xff8230, 3.6, { on: node, intensity: 0, flicker: 0.12 }), this.lamp([0.95, 3.45, -3.5], 0xff8a6a, 2.4, { on: node, intensity: 0 })];
+    this.onFace = [
+      this.lamp([-0.35, 2.5, -1.5], 0xff8230, 3.6, { on: node, intensity: 0, flicker: 0.12 }),
+      this.lamp([0.95, 3.45, -3.5], 0xff8a6a, 2.4, { on: node, intensity: 0 }),
+      this.lamp([-0.48, 3.21, -2.6], 0xa8c5f2, 1.21, { on: node, intensity: 0 }),
+    ];
     this.grade({ eye: 1, vignette: 1.05, warm: { in: node, from: [-0.1, -0.35, 1], color: [2.6, 0.95, 0.24] } });
     this.update(0, 0);
   }
@@ -94,10 +99,18 @@ export class BessSet extends SceneSet {
     if (marks?.maul && this.maul.parent !== marks.maul) marks.maul.add(this.maul);
     // (she has left it in the fire)
     this.shovel.visible = !up;
+    // Roll the loaded blade towards us before the turn that spills it.
+    this.shovel.rotation.y = 0.48 * (1 - THREE.MathUtils.smoothstep(t, 0.73, 1.08));
     this.maul.visible = up;
     this.cab.firebox.visible = !up;
-    this.onFace[0]!.light.intensity = up ? 1.5 : 0;
-    this.onFace[1]!.light.intensity = up ? 1.3 : 0;
+    // (the fire is live on a phone too: at the cab's own strength it washes out the drawing of her face, and the
+    // blade, which is a dark edge against it)
+    this.cab.fire.intensity = up ? 0.45 : 0;
+    this.grade({ warm: { in: this.cab.node, from: [-0.1, -0.35, 1], color: up ? [2.6, 0.95, 0.24] : [0.55, 0.2, 0.05] } });
+    const close = THREE.MathUtils.smoothstep(t, 3.71, this.cut(2));
+    this.onFace[0]!.light.intensity = up ? 0.6 - 0.21 * close : 0;
+    this.onFace[1]!.light.intensity = up ? 1.3 - 0.76 * close : 0;
+    this.onFace[2]!.light.intensity = 0.32 * close;
 
     // ---- the blade on the iron of the door, and the coal off it
     const off = THREE.MathUtils.smoothstep(t, 0.86, 1.16);

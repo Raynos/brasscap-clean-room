@@ -40,6 +40,7 @@ describe('Perdition', () => {
             steps.push(centre.y + half.y);
         },
         addCylinder() {},
+        addHull() {},
         addTrimesh() {},
       } as unknown as Physics,
       { heightAt: () => 122 },

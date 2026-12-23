@@ -225,6 +225,16 @@ describe('interact picking', () => {
     ...o,
   });
 
+  it('leaves the paid lift walk clear of a passing train without losing the lever', () => {
+    const train = mk('train:1', .1, 0, {kind:'train'});
+    const race = mk('race', .1, 0, {kind:'activity'});
+    const travel = mk('travel', .1, 0, {kind:'travel'});
+    const lever = mk('lift:long_drop:up', 1, 0, {kind:'lift'});
+    expect(pickInteractable([train], 0, 0, 0, 1, 0, true)).toBeNull();
+    expect(pickInteractable([train, race, travel, lever], 0, 0, 0, 1, 0, true)).toBe(lever);
+    expect(pickInteractable([train], 0, 0, 0, 1, 0)).toBe(train);
+  });
+
   it('picks the nearest in reach, nothing out of reach', () => {
     const list = [mk('a', 2, 0), mk('b', 1, 0), mk('far', 10, 0)];
     expect(pickInteractable(list, 0, 0, 0, 1, 0)?.id).toBe('b');
@@ -265,6 +275,34 @@ describe('interact picking', () => {
 
   it('never mounts the mare when he means to talk', () => {
     for (const d of [1, 1.4, 1.8, 2.4]) for (const r of [1.5, 2.8, 4]) expect(mounted(d, r, () => CLAIM.word), `${d} m off, her within ${r} m`).toBe(0);
+  });
+
+  it('faces a speaker to talk and turns back to use the ride, in either registration order', () => {
+    const ride = mk('ride', -0.8, 0, { kind: 'ride', radius: 2.6, priority: 0.9 });
+    for (const d of [1.2, 1.8, 2.4]) {
+      const talk = mk('speaker', d, 0, { kind: 'npc', claim: () => CLAIM.word });
+      for (const list of [[ride, talk], [talk, ride]]) {
+        expect(pickInteractable(list, 0, 0, 0, 1, 0)).toBe(talk);
+        expect(pickInteractable(list, 0, 0, 0, -1, 0)).toBe(ride);
+      }
+    }
+  });
+
+  it('can talk to Pim or turn west to use the ore-cart start post', () => {
+    const pim = mk('pim', TOWN_SPOTS.pim.x, TOWN_SPOTS.pim.z, { kind: 'npc', claim: () => CLAIM.word });
+    const post = mk('start', 150, 47.6, { kind: 'activity', radius: 2.4, priority: 0.2 });
+    for (const d of [1.8, 2.4]) {
+      const z = pim.pos.z + d;
+      expect(pickInteractable([pim, post], 151, 0, z, 0, -1)).toBe(pim);
+      expect(pickInteractable([pim, post], 151, 0, z, -1, 0)).toBe(post);
+    }
+  });
+
+  it('leaves a ride usable beside a quiet or unavailable speaker', () => {
+    const ride = mk('ride', 1, 0, { kind: 'ride', priority: 0.9 });
+    const quiet = mk('quiet', 1.5, 0, { kind: 'npc', claim: () => 0 });
+    const busy = mk('busy', 1, 0, { kind: 'npc', claim: () => CLAIM.word, enabled: () => false });
+    expect(pickInteractable([busy, quiet, ride], 0, 0, 0, 1, 0)).toBe(ride);
   });
 
   it('a person with work beats every other prompt, behind him or not', () => {

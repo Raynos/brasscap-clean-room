@@ -43,6 +43,8 @@ const OPENING = flag('opening');
 const AIR = flag('air');
 // (a browser of its own each run: two runs that shared one closed it under each other)
 const SESSION = process.env.LOOK_SESSION || `world-${process.pid}`;
+// (stopped half way it takes its browser with it: left open, one stood in the way of another project's measuring)
+for (const [sig, code] of [['SIGINT', 130], ['SIGTERM', 143]]) process.once(sig, () => closeSession(SESSION).finally(() => process.exit(code)));
 
 const golden = {};
 for (const l of execFileSync('node', [join(HERE, '../budget-lenses.mjs')], { encoding: 'utf8' }).trim().split('\n')) {
@@ -128,6 +130,18 @@ mkdirSync(OUT, { recursive: true });
 const rows = [];
 const P = await connect(browserUrl(SESSION));
 const logs = [];
+/** How many values a shader may hand from the corners to a pixel: a card takes sixteen, and one more draws nothing at all. */
+const PASSED = 15;
+let broken = false;
+await P.initScript(`{
+  window.__passed = {};
+  const D = window.GPUDevice && GPUDevice.prototype, make = D && D.createShaderModule;
+  if (make) D.createShaderModule = function (d) {
+    const outs = d.code.includes('@vertex') ? d.code.split('struct ').filter((s) => /^[^}]*@builtin\\(\\s*position/.test(s)) : [];
+    for (const s of outs) __passed[d.label || 'unnamed'] = Math.max(__passed[d.label || 'unnamed'] || 0, s.split('}')[0].split('@location').length - 1);
+    return make.call(this, d);
+  };
+}`);
 P.on((m) => {
   if (m.method === 'Runtime.consoleAPICalled' && /error|warning/.test(m.params.type)) logs.push(m.params.type + ': ' + m.params.args.map((a) => a.value ?? a.description ?? '').join(' ').slice(0, 300));
   if (m.method === 'Runtime.exceptionThrown') logs.push('exception: ' + (m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text).slice(0, 300));
@@ -224,6 +238,9 @@ try {
       console.log(rows[rows.length - 1]);
       if (st.far) console.log('  ' + airOf(join(OUT, `${name}-${v}.jpg`), st.far));
     }
+    const passed = Object.entries(await P.eval('window.__passed')).sort((a, b) => b[1] - a[1]);
+    console.log(`${v}: values handed from corner to pixel, at most ${passed[0]?.[1] ?? 'unknown'} of 16 (${passed.slice(0, 3).map(([l, n]) => `${l} ${n}`).join(', ')}; ${passed.length} shaders)`);
+    if (!passed.length || passed[0][1] > PASSED) { broken = true; console.error(`${v}: FAILED: ${passed.length ? `more than ${PASSED}` : 'no shader was counted'}`); }
     writeFileSync(join(OUT, `mem-${v}.json`), JSON.stringify(await P.eval('JSON.parse(JSON.stringify(__bc.game.gfx.renderer.info.memory))'), null, 1));
   }
 } finally {
@@ -231,6 +248,9 @@ try {
   const seen = new Map();
   for (const l of logs) seen.set(l, (seen.get(l) ?? 0) + 1);
   if (seen.size) console.log('console:\n' + [...seen].map(([l, n]) => `  ${n}x ${l}`).join('\n'));
+  const failed = [...seen.keys()].filter((l) => /pipeline creation failed|exceeds the maximum|Invalid (Render)?Pipeline|Invalid ShaderModule/i.test(l));
+  if (failed.length) console.error('FAILED: something is not drawn, its shader was refused:\n  ' + failed.join('\n  '));
+  if (failed.length || broken) process.exitCode = 1;
   P.close();
   if (!process.env.LOOK_KEEP) await closeSession(SESSION);
 }

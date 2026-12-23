@@ -109,6 +109,33 @@ export const audio = {
     }
   },
 
+  /** Stop what is still sounding of a scene (PlayOpts.scene): it was skipped. Or everything there is. */
+  strike(everything = false): void {
+    try {
+      eng?.strike(everything);
+    } catch {
+      /* ignore */
+    }
+  },
+
+  /** Something small is about to be heard: the place, the train and the music sink for so many seconds. */
+  room(secs: number): void {
+    try {
+      eng?.mix.room(secs);
+    } catch {
+      /* ignore */
+    }
+  },
+
+  /** Nothing is heard at all, music, voices and places included; or everything again. */
+  still(on: boolean): void {
+    try {
+      eng?.mix.curtain(!on, on ? 0.08 : 0.03);
+    } catch {
+      /* ignore */
+    }
+  },
+
   /** Say a recorded line (a file), cutting off the last; null: hush. A line that comes in too late is not said. */
   speak(url: string | null, vol = 1): void {
     const n = ++saying;
@@ -144,15 +171,15 @@ export const audio = {
     return p;
   },
 
-  /** Crossfades continuous beds (place.ts says how much of each). */
-  setAmbience(a: Partial<Ambience>): void {
+  /** Crossfades continuous beds (place.ts says how much of each). `cut`: at once, with a cut in a scene. */
+  setAmbience(a: Partial<Ambience>, cut = false): void {
     try {
       if (!a) return;
       for (const k of Object.keys(amb) as (keyof Ambience)[]) {
         const v = a[k];
         if (typeof v === 'number' && Number.isFinite(v)) amb[k] = Math.max(0, Math.min(1, v));
       }
-      eng?.setAmbience(amb);
+      eng?.setAmbience(amb, cut);
       if (eng) shutDoor();
     } catch {
       /* ignore */

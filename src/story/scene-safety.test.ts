@@ -22,7 +22,7 @@ function stage(state = new PlayerState()) {
     g, page: { held: noop, subtitle: noop, hush: noop, black: noop, closeSheet: noop, roll: noop },
     crashes: new Map(),
     barks: [], queue: [], clock: 0, still: [], held: false, ending: 0,
-    act: noop, say: noop, signal: noop, commit: (id: string) => state.setFlag('script:' + (id === 'hand' ? 'opening:hand' : 'scene:' + id), 1),
+    act: noop, say: noop, signal: noop, commit: (id: string) => state.setFlag('script:' + (id === 'hand' ? 'opening:hand' : id === 'catch' ? 'foreman:caught' : 'scene:' + id), 1),
   });
   Object.assign(st, { director: new SceneDirector({ release: noop, show: noop, clear: () => true }, st) });
   return { st, state };
@@ -208,4 +208,41 @@ it.each(entrances)('%s cannot hold up %s if its set fails', (id, quest, step) =>
   expect(released).toHaveBeenCalledOnce();
   expect(state.damage(1)).toBe(1);
   expect(st.play(id)).toBe(false);
+});
+
+it('the killing blow cannot stretch the roof shot or delay the four notes', () => {
+  const { st } = stage();
+  const noop = () => {};
+  const at: number[] = [];
+  Object.assign(st['g'], {
+    realDt: 1 / 60, gfx: { camera: { aspect: 402 / 874 } },
+    train: { loco: { model: { cab: [0, 0, 0] } }, toWorld: noop },
+  });
+  Object.assign(st, {
+    going: [], anchor: new Vector3(), cast: { update: noop }, opening: { on: true, update: noop },
+    signal: () => at.push(st.director.t),
+  });
+  Object.assign(st.page, { soft: noop });
+  expect(st.play('falls')).toBe(true);
+  for (let i = 0; i < 60; i++) st.update(1 / 240);
+  expect(st.director.t).toBeCloseTo(1);
+  for (let i = 60; i <= 480; i++) st.update(i < 90 ? 1 / 240 : 1 / 60);
+  expect(at).toHaveLength(1);
+  expect(at[0]).toBeCloseTo(6.28, 1);
+  expect(st.director.last).toEqual({ id: 'falls', why: 'end' });
+});
+
+it.each(SCENES)('$id keeps the clock its sound is on when play is slowed', def => {
+  const { st } = stage();
+  const noop = () => {};
+  Object.assign(st['g'], {
+    realDt: 1 / 60, gfx: { camera: { aspect: 402 / 874 } }, train: { loco: { model: { cab: [0, 0, 0] } }, toWorld: noop },
+  });
+  Object.assign(st['g'].player, { pos: new Vector3() });
+  Object.assign(st, { going: [], anchor: new Vector3(), cast: { update: noop, get: () => undefined }, opening: { on: true, update: noop }, npcAt: () => undefined });
+  Object.assign(st.page, { soft: noop });
+  expect(st.play(def.id)).toBe(true);
+  for (let i = 0; i < 60; i++) st.update(1 / 240);
+  // (a free one goes with the cage or the walk it is about: on the game's time)
+  expect(st.director.t).toBeCloseTo(def.free ? 0.25 : 1);
 });

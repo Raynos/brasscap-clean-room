@@ -15,7 +15,9 @@ import * as THREE from 'three';
 import type { Dresser, SignStyle } from '../dress';
 import { makeLit } from '../../render/lit';
 import { LAYER_SHADOW_FAR, LAYER_SHADOW_NEAR, castsFarOnly, castsStatic } from '../../render/shadows';
+import { Blocks } from '../blocks';
 import { inRock, mesaHidden, rockSeen, storey } from '../cull-logic';
+import { clear, underRock } from '../unseen';
 import { smallBase } from '../small';
 import { PIECES, detailReady, levelOf, packRevision, packsLoaded, type PieceDef } from './packs';
 import { DENSE, PrintPage } from './prints';
@@ -42,6 +44,8 @@ export interface PlaceOpts {
   print?: string | ({ text: string } & SignStyle);
   /** No shade under it (it hangs, or stands on something that has one). */
   bare?: boolean;
+  /** Too low to cast a shadow one would see: it is left out of the sun's maps. */
+  low?: boolean;
 }
 
 export interface Placed {
@@ -55,11 +59,15 @@ export interface Placed {
   /** Ground under it (null: it stands on boards, or hangs). */
   readonly on: number | null;
   readonly bare: boolean;
+  readonly low: boolean;
   /** The level written in the mesh now (-1 none), and where. */
   lod: number;
   at: number;
   n: number;
 }
+
+/** Past this many metres a piece in a mine is asked whether the land hides it (as the blocks are, blocks-logic.ts). */
+const ASK = 75;
 
 /** How far a level of a thing of radius r reaches on the phone, metres. */
 export const reachOf = (def: PieceDef, lod: number, r: number): number => {
@@ -261,6 +269,7 @@ export class PackField {
       rock: inRock(y, top, this.d.ground.skyAt ? this.d.ground.skyAt(x, y + 1, z) : 1),
       on: Math.abs(y - top) < 0.12 ? top : null,
       bare: !!o.bare,
+      low: !!o.low,
       lod: -1,
       at: 0,
       n: 0,
@@ -349,6 +358,7 @@ export class PackField {
   private cast(): void {
     const by = new Map<string, Placed[]>();
     for (const p of this.placed) {
+      if (p.low) continue;
       const k = `${Math.floor(p.c.x / 90)},${Math.floor(p.c.z / 90)}${storey(p.c.y)}${p.rock ? ',r' : ''}`;
       let l = by.get(k);
       if (!l) by.set(k, (l = []));
@@ -544,13 +554,15 @@ export class PackField {
     const seen: boolean[] = [];
     // the view, eleven degrees wider all round than it is, so a turn between two looks shows no gap
     const cosOf = (a: number) => Math.cos(Math.min(Math.PI, a));
+    // (an eye in the open does not see into a mine through the rock over it: unseen.ts)
+    const land = Blocks.land && !underRock(Blocks.land, cam.x, cam.y, cam.z) ? Blocks.land : null;
     for (const p of this.placed) {
       const d = p.c.distanceTo(cam);
       if (d - p.r > reachOf(p.def, 2, p.r) * this.q.reach) {
         this.drop(p);
         continue;
       }
-      if (p.rock ? !rockSeen(d, p.r) : mesaHidden(p.c.y - p.r, cam.y, sky)) {
+      if (p.rock ? !rockSeen(d, p.r) || (land && d - p.r > ASK && !clear(land, cam.x, cam.y, cam.z, p.c.x, p.c.y, p.c.z)) : mesaHidden(p.c.y - p.r, cam.y, sky)) {
         this.drop(p);
         continue;
       }

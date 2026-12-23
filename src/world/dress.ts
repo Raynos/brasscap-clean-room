@@ -14,9 +14,10 @@ import { Blocks, piece, type BoxBand, type Piece } from './blocks';
 import { bySize } from './small';
 import { cellKey, inRock, mesaHidden, MESA_TOP, rockSeen } from './cull-logic';
 import { RAILS } from './rails-data';
-import { guardBox, UNBUILT } from './rails-logic';
+import { guardSolid, UNBUILT } from './rails-logic';
 import { PackField } from './props/field';
 import { PIECES, shapeOf } from './props/packs';
+import { instancePieces } from './props/instance-pieces';
 import type { Board, PrintPage } from './props/prints';
 import { packGeometry, unpackGeometry, unpackReach } from './geometry-packet';
 
@@ -119,7 +120,7 @@ export class Dresser {
    */
   readonly grassMat = makeLit({ wind: 0.5, wrap: 0.35, rim: 0.3, side: THREE.DoubleSide });
   /** Fixed lights to register once the scene is built (lanterns, fires). */
-  readonly lamps: { pos: THREE.Vector3; color: number; radius: number; flicker: number; intensity?: number }[] = [];
+  readonly lamps: { pos: THREE.Vector3; color: number; radius: number; flicker: number; intensity?: number; haloScale?: number }[] = [];
   /** Where flames burn (the effects system puts fire and smoke here). */
   readonly fires: THREE.Vector3[] = [];
   /** Slopes of loose ground, drawn with the terrain's material. */
@@ -175,14 +176,16 @@ export class Dresser {
    * camera is within `sight` metres of its bounds: nobody reads a shop's shelves from down the
    * street, and in the cells one room near enough to see would bring in every other in its cell.
    */
-  room(name: string, sight: number, x: number, z: number, yaw: number, y: number, fn: (m: MeshBuilder) => void): void {
+  room(name: string, sight: number, x: number, z: number, yaw: number, y: number, fn: (m: MeshBuilder, cast: MeshBuilder) => void): void {
     const m = new MeshBuilder();
     m.push().translate(x, y, z).rotate(0, yaw, 0);
-    fn(m);
+    // Leave cast empty to use the visible mesh for the sun as well.
+    const cast = new MeshBuilder().setMatrix(m.matrix());
+    fn(m, cast);
     m.pop();
-    this.inner.push({ name, m, sight });
+    this.inner.push({ name, m, sight, cast });
   }
-  private inner: { name: string; m: MeshBuilder; sight: number }[] = [];
+  private inner: { name: string; m: MeshBuilder; sight: number; cast: MeshBuilder }[] = [];
 
   /**
    * A far level for what is modelled into the cells: everything `fn` models
@@ -311,7 +314,7 @@ export class Dresser {
   }
 
   /** A convex solid round `points` in the local frame of (x, z, yaw), y up from `y`: a roof, where a box to its ridge would leave air to stand on. */
-  hull(x: number, z: number, yaw: number, y: number, points: readonly (readonly [number, number, number])[]): void {
+  hull(x: number, z: number, yaw: number, y: number, points: readonly (readonly [number, number, number])[], groups = GROUPS_WORLD): void {
     const mid = [0, 1, 2].map((k) => {
       const v = points.map((p) => p[k]!);
       return (Math.min(...v) + Math.max(...v)) / 2;
@@ -320,7 +323,17 @@ export class Dresser {
     const c = Math.cos(yaw);
     _c.set(x + mid[0] * c + mid[2] * s, y + mid[1], z - mid[0] * s + mid[2] * c);
     _q.setFromEuler(_e.set(0, yaw, 0));
-    this.physics.addHull(_c, new Float32Array(points.flatMap((p) => p.map((v, k) => v - mid[k]!))), _q, GROUPS_WORLD);
+    this.physics.addHull(_c, new Float32Array(points.flatMap((p) => p.map((v, k) => v - mid[k]!))), _q, groups);
+  }
+
+  /**
+   * The roof of a porch, for the camera's arm alone: nobody stands on it and a bullet goes through, but the lens stays
+   * under it with whoever walks there (it went up through the shingles, and he was seen through a hole in them).
+   * `wall` and `edge`: from x, to x, the top's height, at the wall (z = 0) and at the eaves (z = `out`).
+   */
+  awning(x: number, z: number, yaw: number, y: number, wall: readonly [number, number, number], edge: readonly [number, number, number], out: number): void {
+    const at = ([a, b, top]: readonly [number, number, number], k: number) => [a, b].flatMap((u) => [[u, top, k], [u, top - 0.16, k]] as [number, number, number][]);
+    this.hull(x, z, yaw, y, [...at(wall, 0), ...at(edge, out)], GROUPS_LENS);
   }
 
   /**
@@ -370,21 +383,22 @@ export class Dresser {
    * instead; with `far`, a still one with a distance is too, as content not
    * drawn past it, named `source` in `?cost` (see `bakeStill`).
    *
-   * `made` names a piece of the packs (props/packs.ts) to draw in place of what `build` models, where
+   * `instancePieces` names a piece of the packs (props/packs.ts) to draw in place of what `build` models, where
    * the packs are here. `reach` is how far its first and its second level go, metres on the phone: a
    * cell is drawn at the level its nearest point calls for, and so is a far block, and the shadow is
    * cast by the shape drawn. `build` is run all the same: the kinds are modelled off one stream of chance.
    */
-  kind(name: string, build: (m: MeshBuilder) => void, sway: 'leaf' | 'grass' | 'stiff' | 'none' = 'none', shadow = true, maxDist = 1e9, cell = CELL, o: { far?: boolean; source?: string; made?: string; reach?: readonly [number, number] } = {}): void {
+  kind(name: string, build: (m: MeshBuilder) => void, sway: 'leaf' | 'grass' | 'stiff' | 'none' = 'none', shadow = true, maxDist = 1e9, cell = CELL, o: { far?: boolean; source?: string; reach?: readonly [number, number] } = {}): void {
     const m = new MeshBuilder();
     build(m);
     const mat = sway === 'leaf' ? this.leafMat : sway === 'grass' ? this.grassMat : sway === 'stiff' ? this.stiffMat : this.propMat;
     const k: ScatterKind = { geo: m.geometry(), mat, shadow, maxDist, cell, cells: new Map(), far: o.far, source: o.source, reach: o.reach ?? [8, 30] };
-    if (o.made) {
-      const def = PIECES.get(o.made)!;
+    const piece = instancePieces.get(name);
+    if (piece) {
+      const def = PIECES.get(piece)!;
       // (known without the shapes, so a test keeps the camera out of the same crown the game draws)
       k.box = new THREE.Box3(new THREE.Vector3().fromArray(def.lo), new THREE.Vector3().fromArray(def.hi));
-      const levels = def.levels.map((_, l) => shapeOf(o.made!, l));
+      const levels = def.levels.map((_, l) => shapeOf(piece, l));
       if (levels[0]) {
         k.levels = levels as THREE.BufferGeometry[];
         k.geo = levels[0];
@@ -491,10 +505,64 @@ export class Dresser {
   guards(): void {
     for (const s of RAILS) {
       if (UNBUILT.has(s.id)) continue;
-      const b = guardBox(s.a, s.b);
-      _c.set(...b.center);
-      _h.set(...b.half);
-      this.physics.addBox(_c, _h, _q.set(...b.quat), GROUPS_RAIL);
+      this.guard(s.a, s.b);
+    }
+  }
+
+  /** The solid of one guard: stops a body, never the lens or a bullet. */
+  guard(a: readonly number[], b: readonly number[]): void {
+    const g = guardSolid(a, b);
+    _c.set(...g.center);
+    if (g.points) this.physics.addHull(_c, g.points, undefined, GROUPS_RAIL);
+    else this.physics.addBox(_c, _h.set(...g.half), _q.set(...g.quat), GROUPS_RAIL);
+  }
+
+  /**
+   * What stands in the open leaves the rock's cells. A thing is filed whole by the height it was placed at, and what is
+   * modelled in the world's own coordinates is placed at height 0: the fence round the country, head frames, a stair
+   * from a yard down into its mine. Filed as rock, it kept its cell, 250 m tall, in every view near it, and cast no
+   * near shadow. So each triangle goes by where it lies itself. (Not in a cell with leaves that swing or things that
+   * are taken away: those are known by their place in it.)
+   */
+  private sortRock(): void {
+    for (const [key, m] of [...this.cells]) {
+      if (!key.endsWith(',r') || this.retire.spans(m) || this.hinges.spans(m)) continue;
+      const source = key.slice(0, key.indexOf('|') + 1);
+      const moved = new Map<MeshBuilder, Map<number, number>>();
+      const carry = (n: MeshBuilder, v: number): number => {
+        let map = moved.get(n);
+        if (!map) moved.set(n, (map = new Map()));
+        let w = map.get(v);
+        if (w === undefined) {
+          map.set(v, (w = n.count));
+          for (let k = 0; k < 3; k++) n.pos.push(m.pos[v * 3 + k]!);
+          for (let k = 0; k < 4; k++) n.col.push(m.col[v * 4 + k]!);
+          for (let k = 0; k < 4; k++) n.grn.push(m.grn[v * 4 + k] ?? 0);
+        }
+        return w;
+      };
+      const rest = new MeshBuilder();
+      const lists: [number, number[]][] = [[0, m.idx], ...(this.tails.get(key) ?? [])];
+      for (const [far, idx] of lists) {
+        const stay: number[] = [];
+        for (let t = 0; t < idx.length; t += 3) {
+          const [a, b, c] = [idx[t]!, idx[t + 1]!, idx[t + 2]!];
+          const [x, y, z] = [0, 1, 2].map((k) => (m.pos[a * 3 + k]! + m.pos[b * 3 + k]! + m.pos[c * 3 + k]!) / 3) as [number, number, number];
+          let to = stay;
+          let n = rest;
+          if (!this.rockAt(x, y, z, this.ground.heightAt(x, z))) {
+            const k = source + cellKey(x, z, false, CELL, y);
+            const cell = this.cells.get(k);
+            if (cell) n = cell;
+            else this.cells.set(k, (n = new MeshBuilder()));
+            to = far ? this.band(k, far) : n.idx;
+          }
+          to.push(carry(n, a), carry(n, b), carry(n, c));
+        }
+        if (far) this.tails.get(key)!.set(far, stay);
+        else rest.idx = stay;
+      }
+      this.cells.set(key, rest);
     }
   }
 
@@ -542,10 +610,14 @@ export class Dresser {
   prepare() {
     this.guards();
     this.bakeStill();
+    this.sortRock();
     const cells = Array.from(this.preparedCells());
     const moving = Array.from(this.moving, ([name, m]) => ({ name, shape: m.count ? packGeometry(m.geometry()) : null }));
     this.moving.clear();
-    const inner = this.inner.splice(0).map(({ name, m, sight }) => ({ name, sight, shape: packGeometry(m.geometry()) }));
+    const inner = this.inner.splice(0).map(({ name, m, sight, cast }) => ({
+      name, sight, shape: packGeometry(m.geometry()),
+      shadow: cast.count ? { pos: new Float32Array(cast.pos), index: new Uint32Array(cast.idx) } : null,
+    }));
     return { cells, moving, inner };
   }
 
@@ -588,10 +660,11 @@ export class Dresser {
       mesh.userData.cost = source ?? 'props';
       castsStatic(mesh, mesh.geometry.boundingSphere!);
       if (rock) castsFarOnly(mesh);
-      const p = rock ? null : piece(mesh, mesh.geometry.boundingBox!, reach);
+      const p = piece(mesh, mesh.geometry.boundingBox!, rock ? undefined : reach);
       // a cell of nothing but what is not drawn far (stones on a bare butte top) is a far block of
       // its own kind: in with the rest, it would make a lone cell's block one to draw whole
-      if (p) blocks.add(source ? `cell:${source}` : base ? 'cell' : 'cell far', p);
+      if (rock) blocks.alone(p);
+      else blocks.add(source ? `cell:${source}` : base ? 'cell' : 'cell far', p);
       this.watch(mesh, p, mesh.geometry.boundingSphere!, mesh.geometry.boundingBox!, Infinity, rock);
       this.group.add(mesh);
       tris += shape.indices.length / 3;
@@ -604,11 +677,24 @@ export class Dresser {
       this.movers.set(name, mesh);
       tris += shape.indices.length / 3;
     }
-    for (const { name, sight, shape } of data.inner) {
+    for (const { name, sight, shape, shadow } of data.inner) {
       const mesh = new THREE.Mesh(unpackGeometry(shape), this.propMat);
       mesh.name = name;
       mesh.userData.cost = 'rooms';
-      castsDynamic(mesh);
+      if (shadow) {
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.BufferAttribute(shadow.pos, 3));
+        g.setIndex(new THREE.BufferAttribute(shadow.index, 1));
+        g.computeBoundingSphere();
+        g.computeBoundingBox();
+        const proxy = new THREE.Mesh(g, new THREE.MeshBasicMaterial());
+        proxy.name = name + ' cast';
+        proxy.userData.cost = 'rooms';
+        castsDynamic(proxy);
+        proxy.layers.disable(0);
+        mesh.add(proxy); // same sight cut as the room
+        tris += shadow.index.length / 3;
+      } else castsDynamic(mesh);
       this.watch(mesh, null, mesh.geometry.boundingSphere!, mesh.geometry.boundingBox!, sight, false);
       this.group.add(mesh);
       tris += shape.indices.length / 3;
@@ -626,8 +712,9 @@ export class Dresser {
         const rock = key.endsWith(',r');
         if (k.shadow) castsStatic(im, im.boundingSphere!);
         if (k.shadow && rock) castsFarOnly(im);
-        const p = rock ? null : piece(im, im.boundingBox!);
-        if (p) blocks.add(`kind:${name}`, p);
+        const p = piece(im, im.boundingBox!);
+        if (rock) blocks.alone(p);
+        else blocks.add(`kind:${name}`, p);
         this.watch(im, p, im.boundingSphere!, im.boundingBox!, k.maxDist < 1e8 ? k.maxDist : Infinity, rock);
         if (k.levels) this.stepped.push({ o: im, box: im.boundingBox!, k });
         this.group.add(im);

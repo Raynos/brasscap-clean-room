@@ -42,17 +42,19 @@ def crate_box(k, W, H, D, c=PINE, rows=4, brace=True, lid=True, straw=False):
     fw, ft, t = 0.108 * s, 0.036 * s, 0.018  # the frame's width, how proud it stands, a plank
     fr = shade(c, 1.1)
     if k.lod >= 2:
+        # the planks let in, a flat frame before them on each side, a bar across it: some forty crates stand within
+        # sight of Main Street, and it is the corners held that count (field.ts), so few and shared
         k.box(0, H / 2 - 0.005, 0, W - ft * 2, H - 0.012, D - ft * 2, shade(c, 0.86) if not straw else 0xB08E48)
-        for y in (fw / 2, H - fw / 2) if lid else (fw / 2,):
-            k.box(0, y, 0, W, fw, D, fr)
-        for sx in (-1, 1):
-            for sz in (-1, 1):
-                k.box(sx * (W / 2 - fw / 2 - 0.004), H / 2, sz * (D / 2 - fw / 2 - 0.004), fw, H - 0.008, fw, fr)
-        if brace:
-            for a, w, d in ((0, W, D), (math.pi, W, D), (math.pi / 2, D, W), (-math.pi / 2, D, W)):
-                with k.at(ry=a):
-                    x, z, e = w / 2 - fw, d / 2 - 0.006, fw * 0.62
-                    k.mesh([(-x, fw, z), (-x + e, fw, z), (x, H - fw - e, z), (x, H - fw, z), (x - e, H - fw, z), (-x, fw + e, z)], [(0, 1, 2, 3), (0, 3, 4, 5)], 'wood', shade(c, 1.04))
+        if lid:
+            k.mesh([(-W / 2, H, D / 2), (W / 2, H, D / 2), (W / 2, H, -D / 2), (-W / 2, H, -D / 2)], [(0, 1, 2, 3)], 'wood', shade(c, 0.98))
+        for a, w, d in ((0, W, D), (math.pi, W, D), (math.pi / 2, D, W), (-math.pi / 2, D, W)):
+            with k.at(ry=a):
+                x, z, e = w / 2 - fw, d / 2, fw * 0.5
+                ring = [(-w / 2, 0, z), (w / 2, 0, z), (w / 2, H, z), (-w / 2, H, z), (-x, fw, z), (x, fw, z), (x, H - fw, z), (-x, H - fw, z)]
+                k.mesh(ring, [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], 'wood', fr).keep = True
+                if brace:
+                    z -= 0.006
+                    k.mesh([(-x - e, fw + e * 0.4, z), (-x + e, fw - e * 0.4, z), (x + e, H - fw - e * 0.4, z), (x - e, H - fw + e * 0.4, z)], [(0, 1, 2, 3)], 'wood', shade(c, 1.04)).keep = True
         return
     top = H - ft * 0.8 if lid else H
     bh = top / rows
@@ -168,7 +170,7 @@ def barrel(k, r=0.35, h=0.92, end=0.29, c=OAK, staves=18, hoops=(0.05, 0.2, 0.36
     else:
         cols = None
         p = k.part('wood', c, 0.05, (0, 1, 0), 48 if k.lod == 1 else 91)
-        tn = [k.tint(c, 0.1) for _ in range(n)]
+        tn = [k.tint(c, 0.1) for _ in range(n)] if k.lod == 1 else [None] * n  # (one colour from far off: its corners are shared)
         for q in ys:
             k.put(p, spin(n, barrel_r(q, r, end), q * h))
         for j in range(len(ys) - 1):
@@ -430,7 +432,7 @@ def wheel(k, r, c=0x7A3A26, spokes=12, w=0.055, hub=None, tyre=IRON, sp=None, fe
             band(q if s > 0 else q[::-1], 'wood', c, 0.0, 20)
         if k.lod == 1:
             band([ring(ri, -hw), ring(ri, hw)], 'wood', shade(c, 0.8), 0.0, lim)
-    m = spokes if k.lod < 2 else spokes
+    m = spokes if k.lod < 2 else spokes // 2
     r0 = r * 0.15
     for i in range(m):
         a = (i + 0.5) / m * math.tau
@@ -449,9 +451,12 @@ def wheel(k, r, c=0x7A3A26, spokes=12, w=0.055, hub=None, tyre=IRON, sp=None, fe
                     q = (j + 1) % sd
                     p.f.append(((j0 * sd + j, (j0 + 1) * sd + j, (j0 + 1) * sd + q, j0 * sd + q), False, None, None))
         else:
+            # (each a bar from rim to rim, so two spokes for the price of one)
+            a = i / spokes * math.tau
+            ca, sa = math.cos(a), math.sin(a)
             p = k.part('wood', sp, 0.0, (0, ca, sa))
             wid = v3(0, -sa, ca) * 0.02
-            o0, o1 = v3(0, ca, sa) * r0, v3(0, ca, sa) * ri
+            o0, o1 = v3(0, ca, sa) * -ri, v3(0, ca, sa) * ri
             k.put(p, [o0 - wid, o0 + wid, o1 + wid, o1 - wid])
             p.f += [((0, 1, 2, 3), False, None, None), ((3, 2, 1, 0), False, None, None)]
     # hub: banded, an iron cap on the axle's end
@@ -465,7 +470,7 @@ def wheel(k, r, c=0x7A3A26, spokes=12, w=0.055, hub=None, tyre=IRON, sp=None, fe
                     k.lathe([(R, y - 0.013), (R + 0.004, y - 0.011), (R + 0.004, y + 0.011), (R, y + 0.013)], s, 'iron', tyre, 0.45, 40)
             k.lathe([(0.036, hl), (0.036, hl + 0.03), (0.02, hl + 0.036)], 6, 'iron', tyre, 0.5, 40, cap1=True)
         else:
-            k.lathe([(0.09, -hl), (0.09, hl)], s, 'wood', hub, 0.0, 91, cap0=True, cap1=True)
+            k.lathe([(0.09, -0.04), (0.085, hl)], s, 'wood', hub, 0.0, 91, cap1=True)
 
 
 def chain(k, path, link=0.045, c=IRON):

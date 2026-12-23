@@ -10,6 +10,11 @@
   bottom: 5vh;
   max-height: min(46%, 480px);
 }
+#ui.desktop .pn .pn-dlg.reward { max-height: min(75%, 680px); }
+#ui.desktop .pn .reward .dl-card .rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(310px, 100%), 1fr));
+}
 #ui .pn .dl-box {
   padding: var(--space);
   border-radius: 4px;
@@ -49,7 +54,6 @@
   text-shadow: none;
 }
 #ui.desktop .pn .dl-more { letter-spacing: .02em; font: bold 16px Georgia, serif; }
-#ui.desktop .pn .pn-dlg.typing .dl-more { opacity: 1; }
 #ui.desktop .pn .dl-acts:has(:focus-visible) button:not(:focus-visible) kbd { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) {
   #ui .pn .dl-more i { animation: none; }
@@ -57,7 +61,17 @@
 #ui .pn .dl-x { top: 0; right: 0; color: var(--cream); z-index: 2; }
 #ui .pn .dl-acts { margin-top: 8px; gap: 8px; }
 #ui .pn .dl-acts .pb { padding-inline: 12px; text-transform: none; }
-#ui .pn .dl-more { background: none; border: 0; justify-content: center; text-transform: none; color: var(--brass-hi); }
+#ui .pn .dl-more {
+  min-width: 48px;
+  min-height: 48px;
+  padding: 6px 10px;
+  background: none;
+  border: 0;
+  justify-content: center;
+  text-transform: none;
+  color: #ffe4a6;
+}
+#ui.ph .pn .dl-more { letter-spacing: .01em; }
 #ui .pn .dl-card {
   padding-right: 36px;
   scrollbar-width: thin;

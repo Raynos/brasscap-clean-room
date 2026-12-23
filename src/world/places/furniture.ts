@@ -5,7 +5,7 @@
 import { type MeshBuilder, mixCol, shade, type Col } from '../../chars/build';
 import { hash1, Rng } from '../../core/noise';
 import { IRON_DARK, baulk, pane, quad, slab, wire, type V3 } from '../props/joinery';
-import { WOOD } from '../props/town';
+import { WOOD, made } from '../props/town';
 import { smallBase } from '../small';
 import { face } from './porch';
 
@@ -198,6 +198,13 @@ export function mug(m: MeshBuilder, x: number, y: number, z: number, col: Col = 
   wire(m, [0.042, 0.075, 0], [0.075, 0.06, 0], 0.007, col, 0.4);
   wire(m, [0.075, 0.06, 0], [0.042, 0.02, 0], 0.007, col, 0.4);
   m.pop();
+}
+
+/** What takes the blue out of the enamel and leaves tin (and of its coffee, an empty cup). */
+const TINNED = [6.6, 2.8, 1.15] as const;
+/** The saloon's enamel cup, its ear toward +x after `yaw`; or a tin one. */
+export function cup(m: MeshBuilder, x: number, y: number, z: number, yaw = 0, tin = false): void {
+  if (!made(m, 'enamel_cup', x, y, z, yaw, [0.85, 0.85, 0.85], tin ? TINNED : undefined)) mug(m, x, y, z, tin ? 0x9a9ea2 : 0x3d5a80);
 }
 
 export function coffeePot(m: MeshBuilder, x: number, y: number, z: number): void {
@@ -421,11 +428,15 @@ export function spittoon(m: MeshBuilder): void {
 }
 
 /** The bell the house is named for, hung by its yoke from y = 0. */
-export function brassBell(m: MeshBuilder, r = 0.3): void {
+export function brassBell(m: MeshBuilder, r = 0.3, aged = false): void {
   m.push().scale(r / 0.3);
   slab(m, 0, -0.03, 0, 0.5, 0.09, 0.09, shade(WOOD.dark, 1.2), 'xXyYzZ');
   wire(m, [0, -0.06, 0], [0, -0.16, 0], 0.03, IRON_DARK, 0.4);
-  turned(m, [[0.31, -0.64], [0.335, -0.62], [0.33, -0.595], [0.27, -0.53], [0.215, -0.44], [0.19, -0.34], [0.2, -0.325], [0.2, -0.305], [0.182, -0.29], [0.175, -0.23], [0.14, -0.18], [0.06, -0.155]], 16, shade(BRASS, 1.05), 0.95, false, 0);
+  const metal = aged ? 0x70411e : shade(BRASS, 1.05);
+  const glint = aged ? 0xffcf7d : metal;
+  turned(m, [[0.31, -0.64], [0.335, -0.62, glint], [0.33, -0.595], [0.27, -0.53], [0.215, -0.44], [0.19, -0.34],
+    [0.2, -0.325], [0.2, -0.305, aged ? 0xc88942 : metal], [0.182, -0.29], [0.175, -0.23], [0.14, -0.18], [0.06, -0.155]],
+    aged && smallBase.per <= 500 ? 12 : 16, metal, 0.95, false, 0);
   turned(m, [[0.31, -0.64, shade(BRASS, 0.4)], [0.19, -0.36, 0x2a1c0c], [0.05, -0.2, 0x1a120a]], 14, BRASS, 0.3, true);
   wire(m, [0, -0.3, 0], [0.04, -0.66, 0.02], 0.014, IRON_DARK, 0.4);
   turnedAtY(m, 0.04, -0.7, 0.02, [[0.01, 0], [0.04, 0.03], [0.03, 0.07]], IRON_DARK);

@@ -16,6 +16,26 @@
 }
 #ui:not(.story-on) #story .hint small { font-size: 16px; }
 #ui.portrait:not(.story-on) #story .hint.on { top: calc(var(--st) + 44px) !important; max-width: 65%; left: 38%; }
+/* Let the rider see over their hat. Spoken lines in play sit under the
+   objective. Leave the director's letterboxed scenes in their own layout. */
+#ui.portrait:not(.story-soft) #story:not(.held) .sub {
+  top: calc(var(--st) + 132px);
+  bottom: auto;
+  padding: 4px 0 6px;
+  background: linear-gradient(90deg, transparent, #190e09bf 18% 82%, transparent);
+  text-wrap: balance;
+}
+#ui.portrait:not(.story-soft):has(.target.on, .bossbar.on) #story:not(.held) .sub {
+  top: calc(var(--st) + var(--row-say, 205px));
+}
+#ui.portrait:not(.story-soft):has(.target.on, .bossbar.on) #story:not(.held) .hint.on + .sub {
+  top: calc(var(--st) + var(--row-say, 205px) + 84px);
+}
+/* Pause the card's fade along with its time in the HUD queue. */
+#ui .banner.held { visibility: hidden; animation-play-state: paused; }
+#ui.ph.portrait:not(.story-soft, .fallen):has(.target.on, .bossbar.on):has(#story:not(.held) .sub.on) > :is(.feed, .coach) {
+  top: calc(var(--st) + var(--row-say) + 84px);
+}
 #ui:not(.story-on):has(.target.on, .bossbar.on) #story .hint.on { top: calc(var(--st) + var(--row-say, 20%)) !important; }
 #ui:not(.story-on) #story .hint.on:has(small) { animation: tuck-heading 0s 3s forwards; }
 @keyframes tuck-heading { to { font-size: 0; line-height: 0; } }
@@ -47,12 +67,18 @@
   color: #fff2d2;
 }
 #ui.ph:not(.desktop) .tracker.rpg { min-height: 48px; }
+#ui:is(.ph,.desktop) .tracker.rpg[style*="--turn"] .q:first-child[data-q="mq01"]::before {
+  width: 15px; height: 17px; left: 4px; top: 6px;
+  clip-path: polygon(50% 0, 100% 100%, 50% 74%, 0 100%);
+  transform: rotate(var(--turn));
+}
 #ui.ph:not(.desktop) > .plate::after {
   content: '';
   position: absolute;
   inset: -12px 0 auto;
   height: 48px;
 }
+#ui.ph:not(.desktop) .region:empty { display: none; }
 #ui.ph:not(.desktop) .region {
   font: 600 15px/18px Georgia, serif;
   text-transform: none;
@@ -73,11 +99,27 @@
   border: 1px solid #d6a94e;
   color: #fff1d0;
 }
-#ui.desktop .prompt { min-height: 48px; }
+/* Leave the speaker and up to three lines at the foot of the picture.
+   The prompt is zoomed, the subtitles aren't. Wait out their fade. */
+#ui.desktop .prompt {
+  min-height: 48px;
+  transition: opacity .15s, transform .15s, margin-bottom 0s .15s;
+}
+#ui.desktop:has(#story .sub.on) .prompt {
+  margin-bottom: calc(108px / var(--k, 1));
+  transition-delay: 0s;
+}
+#ui.desktop .prompt.ride-quiet { visibility: hidden; pointer-events: none; }
 #ui .target .nm, #ui .bossbar .nm { background: #1d100dea; font-family: Georgia, serif; }
 #ui.ph.portrait .target.on { width: 75vw; }
 #ui.ph.portrait .bossbar.on { top: calc(124px + var(--st)); }
 #ui.ph.portrait .target.on { top: calc(163px + var(--st)); }
+/* phone.css has a more specific rule for two bars than for one.
+   Keep room for the brass rim and the second name in either orientation. */
+#ui.ph.portrait:not(.desktop):has(.bossbar.on) .target.on { top: calc(172px + var(--st)); }
+#ui.ph.landscape:not(.desktop):has(.bossbar.on) .target.on { top: calc(58px + var(--st)); }
+#ui.ph.portrait:has(.bossbar.on):has(.target.on) { --row-say: 214px; }
+#ui.ph.landscape:has(.bossbar.on):has(.target.on) { --row-say: 100px; }
 #ui.ph.portrait:not(.desktop) { --row-say: 205px; }
 #ui.ph.landscape:not(.desktop) { --row-say: 90px; }
 #ui .rider-fx, #ui .foe-fx {
@@ -90,6 +132,12 @@
   text-align: center;
 }
 #ui :is(.rider-fx, .foe-fx):empty { display: none; }
+/* Give a short opening like Staggered the name's space above the same
+   health bar. A boss without a target frame keeps its own status line. */
+#ui .target .state:empty,
+#ui .target .nm:first-child:has(+ .state:not(:empty)),
+#ui .target.on ~ .foe-fx { display: none; }
+#ui .target .nm.state { color: #ffbd98; }
 #ui .foe-fx { color: #ffbd98; left: 50%; transform: translateX(-50%); }
 #ui.desktop .rider-fx {
   bottom: calc(142px * var(--k));
@@ -171,7 +219,8 @@
 }
 @keyframes still-message { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
 #ui .gun-guide { display: none; }
-#ui.ph.fp:not(.desktop,.fallen) .gun-guide:not([hidden]) {
+#ui.ph.fp:not(.desktop,.fallen) .gun-guide:not([hidden]),
+#ui:not(.fallen,.bn) .gun-guide.opening-guide:not([hidden]) {
   position: absolute;
   display: flex;
   align-items: center;
@@ -190,6 +239,7 @@
   clip-path: polygon(50% 0, 100% 100%, 50% 74%, 0 100%);
 }
 #ui .gun-guide.left { left: calc(6px + var(--sl)); }
+#ui .gun-guide.opening-guide i { width: 24px; height: 26px; }
 #ui .gun-guide.right { right: calc(6px + var(--sr)); flex-direction: row-reverse; }
 #ui.ph.fp .gun-guide.ahead { right: calc(12px + var(--sr)); top: calc(62px + var(--st)) !important; }
 

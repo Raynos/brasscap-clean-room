@@ -19,7 +19,7 @@ import { getEnemy, getItem, getNpc, LOOT } from '../data';
 import { idleOf } from '../data/npcs';
 import { QUESTS } from '../data/quests';
 import { collectiblesOf } from '../data/collectibles';
-import { POIS, type Poi } from '../../world/pois';
+import { POIS, poi, type Poi } from '../../world/pois';
 import { questRewardXp } from '../rules/leveling';
 import type { PlayerState } from '../rules/player-state';
 import { DUELS } from '../duel-logic';
@@ -299,12 +299,29 @@ export class QuestLog implements IQuestLog {
   }
 
   tracked(): QuestView[] {
+    return this.inOrder().map((d) => this.view(d.id)!);
+  }
+
+  /**
+   * The three the line and the arrow speak of, the first one first: a quest whose
+   * business is going on this minute (a raid), the main quest, the others. With no main quest in
+   * hand, who gives the next one stands in its place; but after the work already taken on while
+   * the drifter is still too green for it.
+   */
+  private inOrder(): QuestDef[] {
     const open = this.open();
-    const out = open.slice(0, 3).map((d) => this.view(d.id)!);
-    // No main quest in hand (just after a hand-in): the tracker names who gives the next one.
+    const now = open.filter((d) => this.isOn(d));
+    const out = [...now, ...open.filter((d) => !now.includes(d))];
     const next = open.some((d) => d.kind === 'main') ? undefined : this.nextMain();
-    if (next) out.unshift(this.view(next.id)!);
+    if (next) out.splice(next.level > this.state.level ? Math.min(out.length, 2) : now.length, 0, next);
     return out.slice(0, 3);
+  }
+
+  /** Is what this quest waits on happening now? */
+  private isOn(d: QuestDef): boolean {
+    const e = this.save[d.id];
+    const o = e?.state === 'active' ? d.objectives[e.objective] : undefined;
+    return !!this.on && o?.type === 'event' && o.event === 'happening:ended' && o.key === this.on;
   }
 
   /** The main quest to pick up next when none is in hand. */
@@ -412,7 +429,7 @@ export class QuestLog implements IQuestLog {
     }
 
     // 4. Small talk.
-    const idle = npc ? idleOf(npc, this.past) : [];
+    const idle = npc && !this.quiet ? idleOf(npc, this.past) : [];
     if (idle.length) conv.lines.push({ who: npcId, text: idle[Math.floor(this.rng() * idle.length) % idle.length]! });
     return conv;
   }
@@ -775,28 +792,35 @@ export class QuestLog implements IQuestLog {
 
   waypoints(): Waypoint[] {
     const out: Waypoint[] = [];
-    const open = this.open().slice(0, 3);
-    for (const def of open) {
-      const wp = this.waypointFor(def);
-      if (wp) out.push(wp);
+    let told = false;
+    for (const def of this.inOrder()) {
+      if (this.isOn(def) && this.extra) {
+        // where it is going on, and once is enough
+        const o = def.objectives[this.save[def.id]!.objective]!;
+        out.push({ ...this.extra, questId: def.id, label: o.text });
+        told = true;
+      } else if (this.save[def.id]) {
+        const wp = this.waypointFor(def);
+        if (wp) out.push(wp);
+      } else {
+        // no main quest in hand: whoever gives the next one
+        const npc = getNpc(def.giver);
+        const p = npc ? POI_BY_ID.get(npc.poi) : undefined;
+        if (npc && p) out.push(this.atNpc(at(def.id, `${def.name}: see ${npc.name}`, p, { npc: npc.id })));
+      }
     }
-    // No main quest in hand: point at whoever gives the next one.
-    if (!open.some((d) => d.kind === 'main')) {
-      const next = this.nextMain();
-      const npc = next ? getNpc(next.giver) : undefined;
-      const p = npc ? POI_BY_ID.get(npc.poi) : undefined;
-      if (next && npc && p) out.unshift(this.atNpc(at(next.id, `${next.name}: see ${npc.name}`, p, { npc: npc.id })));
-    }
-    if (this.extra) out.push(this.extra);
+    if (this.extra && !told) out.push(this.extra);
     return out;
   }
 
-  /** Something that is on just now and is no quest's (a happening): on the map after the quests. */
-  pointAt(wp: Waypoint | null): void {
+  /** Something that is on just now (a happening, by its id): on the map after the quests, or first with the quest that waits on it. */
+  pointAt(wp: Waypoint | null, id: string | null = null): void {
     this.extra = wp;
+    this.on = wp && id;
     this.bump();
   }
   private extra: Waypoint | null = null;
+  private on: string | null = null;
 
   /**
    * Does the main story have the stage, so that nothing may start by chance? A
@@ -809,6 +833,15 @@ export class QuestLog implements IQuestLog {
     const e = def && this.save[def.id]!;
     const o = def && e!.state === 'active' ? def.objectives[e!.objective] : undefined;
     if (o?.type === 'event' && (o.key === 'foreman:caught' || o.key === 'scene:rim')) return true;
+    // The Longrope itself is the approach to the siege. Its north end
+    // is still well outside the normal quiet radius of the ranch.
+    if (def?.id === 'mq03' && this.objectiveIndex(def.id) === 1) {
+      const north = poi('longrope_north');
+      const ranch = poi('lazy_k');
+      const dx = ranch.x - north.x, dz = ranch.z - north.z;
+      const t = Math.max(0, Math.min(1, ((p.x-north.x)*dx + (p.z-north.z)*dz)/(dx*dx + dz*dz)));
+      if (Math.hypot(p.x-north.x-t*dx, p.z-north.z-t*dz) < 45) return true;
+    }
     const at = def ? this.waypointFor(def) : this.waypoints().find((w) => this.def(w.questId)?.kind === 'main');
     const r = o?.type === 'event' || o?.type === 'kill' ? 250 : 80;
     return !!at && Math.hypot(at.x - p.x, at.z - p.z) < r;
@@ -851,7 +884,7 @@ export class QuestLog implements IQuestLog {
       default: {
         // on the thing itself where there is one (marks.ts), else on the place
         const p = (o.where ? POI_BY_ID.get(o.where) : undefined) ?? (o.type === 'kill' && o.region ? regionPoi(o.region) : undefined);
-        const m = markFor(o, this.markWorld);
+        const m = markFor(o, this.markWorld, this.lastPos);
         if (m) return { questId: def.id, label: o.text, ...m, ...(p ? { poi: p.id } : {}) };
         return p ? at(def.id, o.text, p) : undefined;
       }
@@ -870,13 +903,20 @@ export class QuestLog implements IQuestLog {
     return out;
   }
 
-  /** Index of the current objective of an active quest (-1 otherwise); for world scripts. */
+  /** Set by the world: something is going on that nobody chats through (a raid). */
+  hush: () => boolean = () => false;
+  /** No small talk: from the shot that kills Amos until Ada has been told, and in a raid. */
+  get quiet(): boolean {
+    return this.hush() || (this.past('mq04', 2) && this.stateOf('mq04') !== 'done');
+  }
+
   /** Is that step of that quest behind the player? */
   readonly past = (id: string, step: number): boolean => {
     const e = this.save[id];
     return !!e && (e.state === 'done' || e.state === 'ready' || (e.state === 'active' && e.objective >= step));
   };
 
+  /** Index of the current objective of an active quest (-1 otherwise); for world scripts. */
   objectiveIndex(id: string): number {
     const e = this.save[id];
     return e && e.state === 'active' ? e.objective : -1;

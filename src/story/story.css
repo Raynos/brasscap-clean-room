@@ -49,6 +49,9 @@
 #story .paper button { display: block; width: 100%; margin-top: 18px; color: var(--cream); background: #4a2c1a; }
 #story .roll { position: absolute; left: 0; right: 0; top: 11%; text-align: center; display: none; text-shadow: 0 1px 3px #000, 0 0 14px rgba(0,0,0,.9); }
 #story .roll.on { display: block; }
+/* (a name is read over hats, hair and lit windows: a soft shade goes with it) */
+#story .roll { isolation: isolate; }
+#story .roll::before { content: ''; position: absolute; z-index: -1; inset: -44px 0 -34px; background: linear-gradient(rgba(14,8,16,0), rgba(14,8,16,.5) 34%, rgba(14,8,16,.5) 68%, rgba(14,8,16,0)); }
 #story .roll .up { font: 600 30px/1.2 var(--f-title); min-height: 1.25em; }
 #story .roll .up.quiet { color: #b9b0a2; }
 #story .roll .up.soft { font-size: 21px; opacity: .85; }

@@ -6,6 +6,9 @@
 // snag (anything else, which a person on foot would have gone over or round).
 import * as THREE from 'three';
 import { GROUP, GROUPS_PLAYER, QUERY_WORLD_ONLY, RAPIER, type Physics } from '../physics/physics';
+import { RAILS } from '../world/rails-data';
+import { HAND_RAILS } from '../world/rails-hand';
+import { segDistance } from '../world/rails-logic';
 import { POSTS, travelSpotAt } from './rpg/posts';
 
 export const RUNS = {
@@ -24,6 +27,9 @@ export const RUNS = {
   drop: 1.5,
   /** ...and was met this near square on, degrees (or in a corner). */
   square: 8,
+  /** A drop in one go deeper than this is a fall, metres; and going down faster than this is falling, not a slope walked, m/s. */
+  fall: 6,
+  falling: 3.6,
 } as const;
 
 /** A body a run drives: the drifter, the mare. */
@@ -58,11 +64,40 @@ export interface Stop {
   kind: 'snag' | 'barrier';
 }
 
+/** A run's deepest fall in one go, over `RUNS.fall` metres, and the last footing before it. */
+export interface Fall {
+  post: string;
+  deg: number;
+  down: number;
+  x: number;
+  y: number;
+  z: number;
+  /** The guard rail within a metre of that footing, if there is one: then he went over it, and it is no open rim. */
+  rail: string | null;
+}
+
+/** The nearest guard within a metre of (x, z) at about this height. */
+function railBy(x: number, y: number, z: number): string | null {
+  let best = 1;
+  let id: string | null = null;
+  for (const s of [...RAILS, ...HAND_RAILS]) {
+    if (Math.abs((s.a[1] + s.b[1]) / 2 - y) > 4) continue;
+    const d = segDistance(s, x, z);
+    if (d < best) {
+      best = d;
+      id = s.id;
+    }
+  }
+  return id;
+}
+
 export interface RunsReport {
   asked: number;
   /** Posts and headings that never started, with why: a test must say so, not skip them. */
   missing: string[];
   stops: Stop[];
+  /** Runs that went over an edge, one entry a run: a run that ends in the canyon never stops, and counted as free. */
+  falls: Fall[];
   /** Metres made good over all runs, and in how many seconds. */
   metres: number;
   seconds: number;
@@ -135,7 +170,8 @@ export function judgeStop(ph: Physics, p: THREE.Vector3, dx: number, dz: number,
     for (let s = 0.3; s <= 4; s += 0.2) {
       const l = lane(ph, p, dx, dz, s * sg, body, need);
       if (l.side < s - 1e-3) return 9;
-      if (l.on >= need - 1e-3) return s;
+      // (the sweep is level: where a rim falls away beside him it passes over the guard's top, and that is no way round)
+      if (l.on >= need - 1e-3) return under(ph, p.x + dx * need - dz * s * sg, p.z + dz * need + dx * s * sg, p.y + 0.5, 0.5 + RUNS.drop) > -Infinity ? s : 9;
     }
     return 9;
   };
@@ -162,7 +198,7 @@ export function judgeStop(ph: Physics, p: THREE.Vector3, dx: number, dz: number,
 
 /** Every post, every heading. */
 export function straightRuns(ph: Physics, heightAt: (x: number, z: number) => number, body: Runner, posts: readonly string[] = POSTS.map((p) => p.id), skew: number = RUNS.skew): RunsReport {
-  const out: RunsReport = { asked: 0, missing: [], stops: [], metres: 0, seconds: 0 };
+  const out: RunsReport = { asked: 0, missing: [], stops: [], falls: [], metres: 0, seconds: 0 };
   const back = Math.round(RUNS.window / DT);
   for (const id of posts) {
     const at = travelSpotAt(id, heightAt);
@@ -185,10 +221,17 @@ export function straightRuns(ph: Physics, heightAt: (x: number, z: number) => nu
       const zs: number[] = [];
       const x0 = body.pos.x;
       const z0 = body.pos.z;
+      // the last footing, and the deepest fall from one
+      const lip = body.pos.clone();
+      let was = body.pos.y;
+      let fall: Fall | null = null;
       for (let t = 0; t < RUNS.seconds; t += DT) {
         ph.ensureTerrain(body.pos);
         body.frame(DT, yaw, true);
         out.seconds += DT;
+        if (was - body.pos.y < RUNS.falling * DT) lip.copy(body.pos);
+        else if (lip.y - body.pos.y > (fall?.down ?? RUNS.fall)) fall = { post: id, deg, down: +(lip.y - body.pos.y).toFixed(1), x: +lip.x.toFixed(1), y: +lip.y.toFixed(1), z: +lip.z.toFixed(1), rail: null };
+        was = body.pos.y;
         xs.push(body.pos.x);
         zs.push(body.pos.z);
         const n = xs.length;
@@ -200,6 +243,7 @@ export function straightRuns(ph: Physics, heightAt: (x: number, z: number) => nu
           break;
         }
       }
+      if (fall) out.falls.push({ ...fall, rail: railBy(fall.x, fall.y, fall.z) });
       out.metres += Math.hypot(body.pos.x - x0, body.pos.z - z0);
       body.frame(DT, yaw, false);
     }

@@ -44,6 +44,38 @@ function check(name: string, bytes: number, data: ArrayBuffer): ArrayBuffer {
   return data;
 }
 
+/** Decode integer deltas over the exact IEEE words, including the low bits.
+ * No resampling. Preserve the probe array already bound to the 3D texture. */
+function decodeFields(data: ArrayBuffer, heights: number, probes: number) {
+  const bytes = new Uint8Array(check('fields', heights + probes, data));
+  const height = new Uint32Array(heights / 4);
+  const h = height.length;
+  let prev = 0;
+  for (let i = 0; i < h; i++) {
+    const delta = bytes[i]! | bytes[h + i]! << 8 | bytes[2 * h + i]! << 16 | bytes[3 * h + i]! << 24;
+    prev = (prev + delta) >>> 0;
+    height[i] = prev;
+  }
+  const probe = new Uint8Array(probes), n = probes / 4;
+  for (let c = 0; c < 4; c++) {
+    const plane = heights + c * n;
+    for (let i = 0; i < n; i++) probe[4 * i + c] = bytes[plane + i]!;
+  }
+  const finish = async () => {
+    try {
+      const rest = new Uint8Array(check('bounce', n * 3, await fetchWorld('bounce.bin', true)));
+      for (let c = 1; c < 4; c++) {
+        const plane = (c - 1) * n;
+        for (let i = 0; i < n; i++) probe[i * 4 + c]! |= rest[plane + i]!;
+      }
+    } catch {
+      const full = await groundFile('probe.bin', true, data => check('probe', probes, data));
+      probe.set(new Uint8Array(full));
+    }
+  };
+  return { height: height.buffer, probe: probe.buffer, finish };
+}
+
 interface Ground {
   manifest: TerrainManifest;
   buffers: Buffers;
@@ -68,10 +100,21 @@ export async function loadGround(
     buffers[name] = await groundFile(name, packed, data => check(name, sizes[name], data));
   };
   const mesh = ['terrain.pos.bin', 'terrain.idx.bin', 'terrain.att.bin', 'terrain.west.bin'] as const;
-  const maps = Promise.all([read('height.bin'), read('probe.bin')]).then(() =>
-    onFields?.(manifest, buffers['height.bin']!, buffers['probe.bin']!));
   const all = manifest.chunks;
   const stream = packed && manifest.stream;
+  let bounce: (() => Promise<void>) | undefined;
+  const maps = (async () => {
+    if (stage && stream) {
+      try {
+        const f = decodeFields(await fetchWorld('fields.bin', true), sizes['height.bin'], sizes['probe.bin']);
+        buffers['height.bin'] = f.height;
+        buffers['probe.bin'] = f.probe;
+        bounce = f.finish;
+      } catch { /* Missing or older transport. Use the complete baked fields. */ }
+    }
+    if (!bounce) await Promise.all([read('height.bin'), read('probe.bin')]);
+    onFields?.(manifest, buffers['height.bin']!, buffers['probe.bin']!);
+  })();
   if (!stream) {
     await Promise.all([maps, ...mesh.map(read)]);
     return { manifest, buffers, chunks: all };
@@ -122,7 +165,11 @@ export async function loadGround(
     await corridor();
     return { chunks: near, track: undefined };
   };
-  const [, { chunks, track }] = await Promise.all([maps, start()]);
+  const [, { chunks, track: second }] = await Promise.all([maps, start()]);
+  // With no second section (including recovery via the complete corridor)
+  // there will be no later trigger to publish the remaining light.
+  if (!second) await bounce?.();
+  const track = second && (async () => (await Promise.all([second(), bounce?.()]))[0]);
   if (complete) return { manifest, buffers, chunks: all };
   if (await opening) return { manifest, buffers, chunks, track, remainder };
   await track?.();

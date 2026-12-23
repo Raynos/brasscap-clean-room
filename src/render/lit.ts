@@ -116,6 +116,8 @@ export interface PointLight {
   ttl: number;
   life: number;
   flicker: number;
+  /** Radius of the air glow relative to a street lantern. Zero for a fill without a wick. */
+  haloScale?: number;
   priority: number;
   /** It goes about: a phone, which bakes its small lasting lamps where they stand, must not bake this one. */
   moves?: boolean;
@@ -126,6 +128,8 @@ export interface PointLight {
 /** The game's point lights; the base draws them (src/base/light.ts `Lamps`). */
 class LightPool {
   readonly lights: PointLight[] = [];
+  /** Raised by whoever turns a fixed lamp up or down: a phone has those baked, and bakes them again. */
+  turned = 0;
 
   add(pos: THREE.Vector3, color: THREE.ColorRepresentation, radius: number, opts: Partial<PointLight> = {}): PointLight {
     const l: PointLight = {

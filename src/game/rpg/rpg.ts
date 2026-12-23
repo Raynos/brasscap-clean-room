@@ -7,6 +7,7 @@
 //   game.systems.push(game.rpg);    // world tick (stops while paused)
 //   game.uiSystems.push(game.rpg.ui) // real-time tick (panels, minimap, tags)
 
+import { TalkAhead } from '../../story/ahead';
 import { readyLines, speak, VOICE_CREDIT } from '../../story/voices';
 import { DialogueMotion } from '../../chars/dialogueMotion';
 import { MUSIC_CREDIT } from '../../audio/score';
@@ -17,6 +18,7 @@ import { input } from '../../input';
 import { lights, type PointLight } from '../../render/lit';
 import { afterTalk } from '../director-logic';
 import { MINI_SPAN } from '../../ui/minimap';
+import { liftWalk } from '../../ui/map/long-drop';
 import { Panels } from '../../ui/panels';
 import { POIS, type Poi } from '../../world/pois';
 import type { Game, System } from '../game';
@@ -111,6 +113,8 @@ export class Rpg implements System {
   private pausedByUs = false;
   private lastMode: string | null = null;
   private prompted: Interactable | null = null;
+  private promptLabel?: string;
+  private promptIcon?: string;
   /** The person the prompt offers to talk to, where they stand (the camera sets the two side by side: fightcam.ts). */
   get facing(): { x: number; y: number; z: number } | null {
     return this.prompted?.kind === 'npc' ? this.prompted.pos : null;
@@ -356,18 +360,11 @@ export class Rpg implements System {
 
   // ================================================================== world tick
 
-  private readonly voicesFor = new Map<NpcActor, number>();
-
   /** Whoever you walk up to has their voice at hand before they are spoken to: their first words come with it. */
-  private readyTalk(): void {
-    for (const a of this.npcs.list) {
-      // (gone far off, they are fetched again on coming back: others may have taken the room)
-      if (a.dist > 20) this.voicesFor.delete(a);
-      if (!a.built || a.dist > 14 || this.voicesFor.get(a) === this.quests.revision) continue;
-      this.voicesFor.set(a, this.quests.revision);
-      readyLines(this.quests.mayTalk(a.def.id), Number(this.game.state.getFlag('drifter') ?? 0));
-    }
-  }
+  private readonly talkAhead = new TalkAhead<NpcActor>(
+    (a) => this.quests.mayTalk(a.def.id),
+    (ids) => readyLines(ids, Number(this.game.state.getFlag('drifter') ?? 0)),
+  );
 
   update(dt: number): void {
     const g = this.game;
@@ -392,11 +389,11 @@ export class Rpg implements System {
       if (!this.placesHidden()) {
         if (this.canArrive()) this.checkDiscovery();
         this.checkRegion();
-        this.readyTalk();
+        this.talkAhead.step(this.npcs.list, this.quests.revision);
       }
     }
     // the places found on a walk are said in one line, once the walk has gone a few seconds without another
-    if (this.found.length && !this.placesHidden()) {
+    if (this.found.length && !this.placesHidden() && !this.game.mobs.inCombat) {
       this.foundT += dt;
       this.foundAge += dt;
       if (this.foundT > FOUND_QUIET || this.foundAge > FOUND_MAX) this.sayFound();
@@ -412,14 +409,26 @@ export class Rpg implements System {
     let best: Interactable | null = null;
     if (!this.panels.isOpen && !g.state.dead && !this.travelling && !g.story?.opening.busy) {
       const f = pl.forward;
-      best = this.interact.pick(pl.pos.x, pl.pos.y, pl.pos.z, f.x, f.z);
+      // A passing train can offer a jump right through the baggage cart.
+      // Keep the paid lift's walk clear, without losing Climb up aboard.
+      const skipBoarding = !g.train?.riding && this.quests.objectiveIndex('mq01') === 2 &&
+        Math.hypot(pl.pos.x - 264, pl.pos.z - 206) < 26;
+      best = this.interact.pick(pl.pos.x, pl.pos.y, pl.pos.z, f.x, f.z, skipBoarding);
     }
     pl.hasPrompt = best !== null;
-    if (best !== this.prompted) {
+    // A car can still be in reach when its action changes from boarding
+    // to climbing. Compare what we showed, since the car updates in place.
+    if (best !== this.prompted || best?.label !== this.promptLabel || best?.icon !== this.promptIcon) {
       this.prompted = best;
+      this.promptLabel = best?.label;
+      this.promptIcon = best?.icon;
       g.hud.prompt(best ? best.label : null, best?.icon ?? 'interact');
     }
     if (best && input.pressed('interact')) this.use(best);
+  }
+
+  get climbOffered(): boolean {
+    return this.prompted?.icon === 'climb';
   }
 
   /** Quest state moved: markers, Wen's whereabouts, props. */
@@ -509,6 +518,7 @@ export class Rpg implements System {
       return;
     }
     const id = a.def.id;
+    const onBench = id === 'sato' && a.sits && this.quests.objectiveIndex('mq01') === 1;
     this.npcs.beginTalk(a, chained);
     const conv = buildConversation(this.quests, id, g.state.level);
     const handIns = conv.turnIns.length > 0;
@@ -528,7 +538,11 @@ export class Rpg implements System {
       this.heard.set(a, g.time);
       if (this.talkWith === a) this.talkWith = null;
       // (seen by nobody: the talk's shot still has the picture)
-      if (g.cam.director.live('talk')) g.cam.director.cutTo(afterTalk(g.cam.yaw, Math.atan2(a.pos.x - g.player.pos.x, a.pos.z - g.player.pos.z)));
+      if (g.cam.director.live('talk')) {
+        const p = g.player.pos;
+        const first = onBench && this.quests.objectiveIndex('mq01') === 2 ? liftWalk(p)?.pts[0] : undefined;
+        g.cam.director.cutTo(first ? Math.atan2(first.x-p.x,first.z-p.z) : afterTalk(g.cam.yaw, Math.atan2(a.pos.x-p.x,a.pos.z-p.z)));
+      }
       g.cam.director.drop('talk');
       if (this.talkKey) lights.remove(this.talkKey);
       this.talkKey = null;
@@ -548,7 +562,14 @@ export class Rpg implements System {
     const p = g.player.pos;
     const d = Math.hypot(a.pos.x - p.x, a.pos.z - p.z);
     if (d < 0.6 || d > 6 || Math.abs(a.pos.y - p.y) > 1.5) return;
-    this.talkAt.set(a.pos.x, a.pos.y + 1.5, a.pos.z);
+    this.talkAt.set(a.pos.x, a.pos.y + (a.sits ? 1.1 : 1.5), a.pos.z);
+    if (a.sits) {
+      // side by side on a bench the drifter's shoulder shows an ear: laid by hand, from before the bench and off the other's far side
+      const away = 0.45 / d;
+      const from = { x: a.pos.x + Math.sin(a.homeYaw) * 1.45 + (a.pos.x - p.x) * away, y: a.pos.y + 1.22, z: a.pos.z + Math.cos(a.homeYaw) * 1.45 + (a.pos.z - p.z) * away };
+      g.cam.director.ask('talk', { rank: 'talk', subject: this.talkAt, from, fixed: true, aimTall: -0.23, fov: 34, fovTall: 54 });
+      return;
+    }
     g.cam.director.ask('talk', { rank: 'talk', subject: this.talkAt, toward: p, dist: Math.max(1.55, Math.min(1.9, d + 0.2)), height: 0.1, side: 0.2, aimTall: -0.23, fov: 34, fovTall: 54 });
     // under the rock a face is a shadow under a hat brim: a lamp from the eye's side picks it out
     if (!this.talkKey && g.terrain.heightAt(a.pos.x, a.pos.z) - a.pos.y > 10) {
@@ -766,7 +787,7 @@ export class Rpg implements System {
     // tags follow their owners
     for (const [a, tag] of this.npcTags) {
       tag.dist = a.built && a.human!.root.visible ? a.dist : Infinity;
-      tag.bark = a.barkLeft > 0 ? a.bark : '';
+      tag.bark = !g.mobs.inCombat && a.barkLeft > 0 ? a.bark : '';
       tag.off = a.talking;
     }
     const p = g.player.pos;

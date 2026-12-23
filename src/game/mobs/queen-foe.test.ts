@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { QUEEN_SIZE } from '../../chars/queenBody';
 import { BORE, boreRoom, boreRound } from '../queen-logic';
-import { LUNGE, QueenFoe, biteAt } from './queen-foe';
+import { QUEEN_MOVES } from '../../chars/queenMoves';
+import { LUNGE, QueenFoe, SWEEP, actAt, biteAt } from './queen-foe';
 import type { Attack } from './types';
 
 const BITE: Attack = { kind: 'aoe', anim: 'bite', windup: 1.5, recover: 2.2, radius: 2.3, mult: 1.6, at: 'player' };
@@ -140,5 +141,54 @@ describe('room for her in the tunnel', () => {
   });
   it('knows a tunnel that runs through the start of the line', () => {
     expect(boreRoom(tunnels, 10, L).left).toBeCloseTo(14);
+  });
+});
+
+describe('her other moves in the open', () => {
+  it('lands every one when its warning is up, and is on its way or done by the end of it', () => {
+    for (const m of QUEEN_MOVES) {
+      expect(actAt(m, 0.8, 2), m).toBe(0);
+      if (m === 'sweep') expect(actAt(m, 2, 2)).toBeCloseTo(0.5);
+      if (m === 'coil' || m === 'below') expect(actAt(m, 2, 2), m).toBeCloseTo(1);
+    }
+    expect(SWEEP / 2).toBeLessThan(0.5);
+  });
+
+  const deck = (move: 'sweep' | 'coil' | 'breath'): Attack => ({ kind: 'deck', move, windup: move === 'coil' ? 3.2 : 2.26, recover: 2.4, mult: 1, at: { x: 0, y: 0, z: 0 }, half: 6 });
+  it('goes into the shape and out of it again without a jump, counts the blow once, and can be shot where she is', () => {
+    for (const a of [deck('sweep'), deck('coil'), deck('breath'), { kind: 'spit', windup: 2, recover: 1, speed: 20, radius: 1.5, mult: 1 } as Attack]) {
+      const f = new QueenFoe();
+      f.bore(true);
+      f.bore(false);
+      f.setSunk(0);
+      run(f, 3);
+      expect(f.balls()).toBeNull();
+      f.strikeAt(new THREE.Vector3(0, 5, 19), v.set(0, 0, 0), 0);
+      f.attack(a);
+      const name = a.kind === 'deck' ? a.move : a.kind;
+      let shown = 0;
+      const was = f.body.spine.map((b) => b.position.clone());
+      for (let t = 0; t < 6.2; t += 1 / 60) {
+        f.update(1 / 60);
+        f.body.spine.forEach((b, i) => {
+          // (where it is under the ground nobody sees it go)
+          if (b.position.y > -2.5 || was[i]!.y > -2.5) expect(b.position.distanceTo(was[i]!) * 60, `${name} bone ${i} at ${t.toFixed(2)}`).toBeLessThan(90);
+          was[i]!.copy(b.position);
+        });
+        if (t < a.windup && f.p.into > 0.95 && f.p.dip < 0.8) shown += 1 / 60;
+        if (Math.abs(t - a.windup + 0.4) < 1 / 120) {
+          const balls = f.balls()!;
+          expect(balls.length).toBe(28);
+          const at = new THREE.Vector3();
+          expect(f.mass(at)).toBe(true);
+          expect(Math.min(...balls.map((q) => q.at.distanceTo(at)))).toBeLessThan(0.1);
+        }
+      }
+      // the outline of it is held for a second
+      expect(shown, name).toBeGreaterThan(1);
+      expect(f.struck.n).toBe(1);
+      expect(f.p.move).toBeNull();
+      expect(f.body.spine.every((b) => b.scale.x === 1)).toBe(true);
+    }
   });
 });

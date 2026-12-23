@@ -603,7 +603,8 @@ interface Row {
 function rowFor(kit: Kit, level: number): Row {
   const cs = commonsAt(level).map((c) => ({ ...c, ttk: killTime(kit, c.def, c.level), s: survival(kit, c.def, c.level, dangerOf(fighterOf(c.def))) }));
   const rs = raresAt(level).map((c) => killTime(kit, c.def, c.level));
-  const es = elitesAt(level).map((c) => killTime(kit, c.def, c.level));
+  // (Lariat Lou is a boss's fight in all but the name, and has his own line below)
+  const es = elitesAt(level).filter((c) => c.def.id !== 'elite_lariat_lou').map((c) => killTime(kit, c.def, c.level));
   const pick = (f: (o: Offense) => number, agg: (xs: number[]) => number, xs: Offense[]) => agg(xs.map(f));
   const off = (xs: Offense[], agg: (xs: number[]) => number): Offense => ({ melee: pick((o) => o.melee, agg, xs), gun: pick((o) => o.gun, agg, xs) });
   return {
@@ -761,6 +762,15 @@ describe('fight balance', () => {
           expect(t, `L${r.level}`).toBeLessThanOrEqual(25);
         }
       }
+    }
+  });
+
+  it('Lariat Lou takes 30-60 s of steady shooting or cutting: with his rope, his spills and his six, two to three minutes', () => {
+    const lous = geared.flatMap((r) => elitesAt(r.level).filter((c) => c.def.id === 'elite_lariat_lou').map((c) => killTime(wellGeared(r.level), c.def, c.level)));
+    expect(lous.length).toBeGreaterThan(0);
+    for (const o of lous) {
+      expect(best(o)).toBeGreaterThanOrEqual(30);
+      expect(best(o)).toBeLessThanOrEqual(60);
     }
   });
 

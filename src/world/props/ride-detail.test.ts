@@ -1,13 +1,16 @@
 import { readFileSync } from 'node:fs';
+import { isDeepStrictEqual } from 'node:util';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import * as THREE from 'three';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { LiftLever } from '../../game/rides';
 import { splitPack } from '../../../tools/ride-packs';
-import type { Dresser } from '../dress';
+import { Dresser } from '../dress';
+import { Solids } from '../placement';
+import { registerNature } from './nature';
 import { PackField } from './field';
-import { detailReady, finishPacks, levelOf, loadPacks, packShapes, PIECES } from './packs';
-import { packFile } from './packs.node';
+import { detailReady, finishPacks, giveShapes, levelOf, loadPacks, packShapes, PIECES, readPack } from './packs';
+import { loadPacksFromDisk, packFile } from './packs.node';
 import { later, splitPacks } from './ride-detail';
 
 const files = new Map<string, Uint8Array>();
@@ -34,7 +37,7 @@ function serve(bad = '') {
 it('keeps lighter levels byte exact, then restores every corner and index without fetching full packs', async () => {
   const requests = serve();
   await loadPacks('/packs/', true);
-  const original = new Map(splitPacks.map(name => [name, gunzipSync(readFileSync(packFile(name)))]));
+  const original = new Map(splitPacks.map(name => [name, Buffer.from(readPack(name, gunzipSync(readFileSync(packFile(name)))))]));
   expect(requests.some(s => s.endsWith('.detail.pack'))).toBe(false);
   for (const [name, def] of PIECES) {
     const full = original.get(def.pack);
@@ -69,6 +72,61 @@ it('keeps lighter levels byte exact, then restores every corner and index withou
     expect(requests).not.toContain(name + '.pack');
     expect(full.equals(new Uint8Array(packShapes().get(name)!)), name).toBe(true);
   }
+});
+
+it('builds the same permanent plant shapes from the worker’s early bytes', () => {
+  function plants() {
+    const d = new Dresser(new Solids(), { heightAt: () => 10 });
+    registerNature(d);
+    return new Map(d.batches().map(b => [b.name, b.shapes]));
+  }
+  loadPacksFromDisk();
+  const full = plants();
+  expect(full.get('tumble')?.[0]?.indices.length).toBe(PIECES.get('tumbleweed')!.levels[0]![3]);
+  // A fresh placement worker gets the first files and never sees the rest.
+  for (const name of splitPacks)
+    giveShapes(name, readPack(name, gunzipSync(files.get(name + '.ride.pack')!), 'ride'));
+  const early = plants();
+  for (const [name, shapes] of full)
+    expect(isDeepStrictEqual(early.get(name), shapes), name).toBe(true);
+});
+
+it('defers off-route props and keeps the saddle and permanent batches whole', async () => {
+  serve();
+  await loadPacks('/packs/', true);
+  for (const name of ['bridle', 'ore_cart', 'bell_rope', 'seed_rack', 'dry_well', 'obelisk', 'mirror_bar', 'silver_seam']) {
+    expect(PIECES.has(name), name).toBe(true);
+    expect(detailReady(name), name).toBe(false);
+  }
+  for (const name of ['saddle', 'mine_set', 'grave_cross', 'grave_board', 'grave_stone', 'cairn'])
+    expect(detailReady(name), name).toBe(true);
+  await finishPacks();
+});
+
+it('upgrades the already drawn piano and plate without moving the camera', async () => {
+  const requests = serve();
+  await loadPacks('/packs/', true);
+  const d = { ground: { heightAt: () => 10, skyAt: () => 1 }, lamps: [], fires: [] };
+  const field = new PackField(d as unknown as Dresser);
+  const piano = field.place('shot_piano', -0.6, 0, 0, 10, 1, { solid: false });
+  const plate = field.place('bean_plate', 0.6, 0, 0, 10.8, 1, { solid: false });
+  const mesh = field.build().children.find(o => o.name === 'packs') as THREE.Mesh;
+  const cam = new THREE.PerspectiveCamera();
+  cam.position.set(0, 11, 1.5);
+  mesh.onBeforeRender(null!, null!, cam, mesh.geometry, mesh.material as THREE.Material, null!);
+  const check = (lod: number) => {
+    field.update(cam.position);
+    const drawn = mesh.geometry.index!.array.slice(0, mesh.geometry.drawRange.count);
+    for (const p of [piano, plate]) {
+      expect(p.lod, p.name).toBe(lod);
+      expect(p.n).toBe(p.def.levels[lod]![1]);
+      expect(drawn.some(i => i >= p.at && i < p.at + p.n), p.name).toBe(true);
+    }
+  };
+  check(1);
+  await finishPacks();
+  expect(requests).toContain('saloon.detail.pack');
+  check(0);
 });
 
 it('recovers a short ride pack and keeps a real middle shape when detail fails', async () => {

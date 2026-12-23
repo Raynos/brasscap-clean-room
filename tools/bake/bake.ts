@@ -15,6 +15,7 @@ import { bakeFar } from './far';
 import { packGround } from './pack-ground';
 import { APRON, INTERIOR_MATS, ZONE, trackPath, riverPath } from '../../src/world/layout';
 import { inside, mouthRocks, normalOf } from '../../src/world/ledges';
+import { OCULUS } from '../../src/world/mission';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '../..');
@@ -198,6 +199,8 @@ function closeCracks(): number {
       }
     let n = 0;
     for (const [c, d] of shut) {
+      // (the cloister's well is a slot too, and open on purpose: closed, no day fell into the Cistern)
+      if (Math.hypot(x0 + (c % nx) * cell - OCULUS.x, z0 + ((c / nx) | 0) * cell - OCULUS.z) < 4) continue;
       if (railed(x0 + (c % nx) * cell, Math.min(H[c - d]!, H[c + d]!), z0 + ((c / nx) | 0) * cell)) continue;
       n++;
       if (args.includes('--cracks')) console.log(`  closed (${x0 + (c % nx) * cell}, ${Math.min(H[c - d]!, H[c + d]!).toFixed(1)}, ${z0 + ((c / nx) | 0) * cell}) ${(Math.min(H[c - d]!, H[c + d]!) - H[c]!).toFixed(1)} deep`);
@@ -212,6 +215,85 @@ function closeCracks(): number {
     if (!n) break;
   }
   return sum;
+}
+
+/**
+ * Rock that nothing holds: where the carving cuts a column through at both ends, or two cracks meet behind it, a piece
+ * is left hanging in the air (there were 50 and more, some 30 m tall). What the solid rock does not reach from the
+ * bottom, sample to sample, is taken away. And the other way about: a hollow in the rock that the open air does not
+ * reach is seen by nobody and costs its triangles, so it is filled, if it is small and nothing is built near it (a mine
+ * is a hollow too). Asked of the samples along the lattice and not across its corners: a piece that hangs by one is loose.
+ * But not one that something stands on (a pin on it, or a place in HELD, built since the pins were set): a bend of the
+ * gulch path lies on a column that holds by its corner. None of those hangs in the mesh (src/world/islands.test.ts).
+ */
+const HELD: readonly (readonly [number, number, number])[] = [[118, 86, 406], [-16, 243, 490]];
+function dropLoose(): { rock: number; hollow: number } {
+  const HOLLOW = 700; // samples of 8 cubic metres
+  const done = new Uint8Array(N);
+  let line = new Int32Array(1 << 22);
+  /** Follow all of one kind from the samples in `line` up to `n`; how many there are. */
+  const flood = (n: number, solid: boolean): number => {
+    for (let q = 0; q < n; q++) {
+      const i = line[q]!;
+      const c = (i / ny) | 0;
+      const iy = i - c * ny;
+      const ix = c % nx;
+      const iz = (c / nx) | 0;
+      for (let k = 0; k < 6; k++) {
+        const j =
+          k === 0 ? (iy > 0 ? i - 1 : -1) : k === 1 ? (iy < ny - 1 ? i + 1 : -1)
+          : k === 2 ? (ix > 0 ? i - ny : -1) : k === 3 ? (ix < nx - 1 ? i + ny : -1)
+          : k === 4 ? (iz > 0 ? i - ny * nx : -1) : (iz < nz - 1 ? i + ny * nx : -1);
+        if (j < 0 || done[j] || vol[j]! > 0 !== solid) continue;
+        done[j] = 1;
+        if (n === line.length) {
+          const more = new Int32Array(line.length * 2);
+          more.set(line);
+          line = more;
+        }
+        line[n++] = j;
+      }
+    }
+    return n;
+  };
+  const out = { rock: 0, hollow: 0 };
+  const gone: { free: number; m: number; mid: number[]; at: number[] }[] = [];
+  for (const solid of [true, false]) {
+    let n = 0;
+    for (let c = 0; c < nx * nz; c++) {
+      const i = c * ny + (solid ? 0 : ny - 1);
+      if (vol[i]! > 0 !== solid) continue;
+      done[i] = 1;
+      line[n++] = i;
+    }
+    flood(n, solid);
+    for (let s = 0; s < N; s++) {
+      if (done[s] || vol[s]! > 0 !== solid) continue;
+      done[s] = 1;
+      line[0] = s;
+      const m = flood(1, solid);
+      let free = 1;
+      const lo = [1e9, 1e9, 1e9];
+      const hi = [-1e9, -1e9, -1e9];
+      for (let q = 0; q < m; q++) {
+        const c = (line[q]! / ny) | 0;
+        const p = [x0 + (c % nx) * cell, y0 + (line[q]! - c * ny) * cell, z0 + ((c / nx) | 0) * cell];
+        if (m <= HOLLOW || solid) free = Math.min(free, freeAt(p[0]!, p[1]!, p[2]!));
+        for (let k = 0; k < 3; k++) (lo[k] = Math.min(lo[k]!, p[k]!)), (hi[k] = Math.max(hi[k]!, p[k]!));
+      }
+      const held = free < 0.1 || HELD.some((h) => h.every((v, k) => v > lo[k]! - cell && v < hi[k]! + cell));
+      const go = solid ? !held : m <= HOLLOW && free > 0.99;
+      if (args.includes('--loose')) console.log(`  ${solid ? 'rock  ' : 'hollow'} ${go ? 'goes ' : 'STAYS'} (${lo.map((v, k) => (v + hi[k]!) / 2).join(', ')}) ${lo.map((v, k) => hi[k]! - v + cell).join(' x ')} m, ${m} samples, free ${free.toFixed(2)}`);
+      if (!go) continue;
+      out[solid ? 'rock' : 'hollow']++;
+      if (solid) gone.push({ free, m, mid: lo.map((v, k) => (v + hi[k]!) / 2), at: Array.from(line.subarray(0, m)).flatMap((i) => [x0 + (((i / ny) | 0) % nx) * cell, y0 + (i % ny) * cell, z0 + ((i / ny / nx) | 0) * cell]) });
+      for (let q = 0; q < m; q++) vol[line[q]!] = solid ? -0.5 : 0.5;
+    }
+  }
+  // (what goes, sample by sample, for whoever asks whether anything stands on it)
+  const file = args.includes('--loose') ? args[args.indexOf('--loose') + 1] : undefined;
+  if (file) writeFileSync(file, JSON.stringify(gone));
+  return out;
 }
 
 async function main() {
@@ -230,7 +312,13 @@ async function main() {
     }
   }
   lap(`density ${nx}x${ny}x${nz} @ ${cell}m`);
-  if (!asBuilt) console.log(`[bake] cracks closed: ${closeCracks()} columns`);
+  if (!asBuilt) {
+    console.log(`[bake] cracks closed: ${closeCracks()} columns`);
+    const { rock, hollow } = dropLoose();
+    lap(`loose rock taken away: ${rock} pieces; hollows filled: ${hollow}`);
+  }
+  // (`--loose`: only list what is loose; nothing is written)
+  if (args.includes('--loose')) return void (await Promise.all(workers.map((w) => w.terminate())));
 
   // ---- 2. the mesh: full detail inside the cube, half detail on the apron. Dual contouring: one
   // vertex to a lattice cell the surface passes through, put where the planes of the faces that cross
@@ -464,6 +552,30 @@ async function main() {
       o += 3;
     }
     tris.length = triCell.length = o;
+  }
+  // The country past the zone is meshed from every other sample, so a neck one sample thick is lost there
+  // and what it held hangs: such a scrap goes (dropLoose has seen to the rest).
+  if (!asBuilt) {
+    const up = Int32Array.from({ length: pos.length / 3 }, (_, i) => i);
+    const find = (a: number): number => {
+      while (up[a] !== a) a = up[a] = up[up[a]!]!;
+      return a;
+    };
+    for (let i = 0; i < tris.length; i += 3) (up[find(tris[i]!)] = find(tris[i + 1]!)), (up[find(tris[i + 1]!)] = find(tris[i + 2]!));
+    const size = new Map<number, number>();
+    for (let i = 0; i < tris.length; i += 3) size.set(find(tris[i]!), (size.get(find(tris[i]!)) ?? 0) + 1);
+    let o = 0;
+    let n = 0;
+    for (let t = 0; t < tris.length; t += 3) {
+      if (t >= fineTris * 3 && size.get(find(tris[t]!))! < 60) {
+        n++;
+        continue;
+      }
+      for (let i = 0; i < 3; i++) (tris[o + i] = tris[t + i]!), (triCell[o + i] = triCell[t + i]!);
+      o += 3;
+    }
+    tris.length = triCell.length = o;
+    console.log(`[bake] scraps past the zone's edge: ${n} tris`);
   }
   // The rock drawn by hand over the tunnel's mouths (ledges.ts): laid in with the rest, each facet with
   // corners of its own, so it takes the light by the way it faces and keeps its edges.

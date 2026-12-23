@@ -6,7 +6,8 @@
 import * as THREE from 'three';
 import { bodyOf, newBody } from '../../chars/folk/cast';
 import { HumanAnim } from '../../chars/humanAnim';
-import { needsSurface, occupation, workLabel } from '../../chars/townWork';
+import { occupation, workLabel } from '../../chars/townWork';
+import { trades } from '../../chars/handWork';
 import { buildHumanoid, type Humanoid } from '../../chars/humanoid';
 import { bus } from '../../core/events';
 import { castsDynamic } from '../../render/shadows';
@@ -14,6 +15,7 @@ import { POIS } from '../../world/pois';
 import { idleOf, NPCS } from '../data/npcs';
 import type { NpcDef } from '../defs';
 import type { Game } from '../game';
+import { besieged } from '../siege-logic';
 import { GONE, npcFlag, npcPlace, npcSpot } from './logic';
 import { NPC_LOOKS } from './looks';
 import { ATTEND, BECKON, ringStations, roundFor, startRound, stepRound, turnStation, type Act, type RoundState, type Station } from './townlife-logic';
@@ -71,12 +73,16 @@ export class NpcActor {
   /** Their work round (station 0 is home); fewer than two means they stand at home. */
   round: Station[] = [];
   private roundSt: RoundState | null = null;
+  /** Seconds before they come into sight (still behind a door). */
+  unseen = 0;
   /** Somebody walks with the drifter: where they go this frame (story/walk.ts), in place of a round. */
   led: ((dt: number) => { x: number; z: number; yaw: number; speed: number }) | null = null;
   /** They have a quest to give or take for the drifter (a yellow ! or ?). */
   beckon = false;
   /** A fight is on near them. */
   fight = false;
+  /** Sitting, where the story put them (src/story/sets/bench.ts): only the head turns, and their round waits. */
+  sits = false;
   /** What they are doing now, in words (the station's label), or '' walking. */
   doing = '';
   private act: Act | null = null;
@@ -93,7 +99,7 @@ export class NpcActor {
 
   /** Can you talk to them where they are? (Wen in her cage cannot.) */
   get free(): boolean {
-    return this.place !== 'wen_cage' && this.place !== GONE;
+    return this.place !== 'wen_cage' && this.place !== GONE && !this.place.endsWith('_inside');
   }
 
   get built(): boolean {
@@ -205,6 +211,7 @@ export class NpcActor {
   /** One step of the work round: feet, collider and what the hands do. */
   private work(dt: number, game: Game, frame: number): number {
     if (this.led && this.settled) {
+      this.anim?.setJob(null);
       const s = this.led(dt);
       this.step(s, dt, game, frame);
       this.doing = '';
@@ -216,21 +223,33 @@ export class NpcActor {
     this.step(s, dt, game, frame);
     this.doing = s.act ? (this.round[st.i]?.label ?? '') : '';
     const requested = occupation(this.round[st.i]?.label ?? '');
-    // Staff at the actual furniture handle the fixed jobs.
-    const task = requested && requested !== 'horse' && !needsSurface(requested) ? requested : null;
-    const carrying = task === 'crate' && st.mode === 'walk';
-    const atMark = st.mode === 'dwell' && Math.abs(wrap(this.homeYaw - this.yaw)) < .04;
-    const job = this.dist < 30 && (carrying || atMark) && !this.talking && !this.fight && this.barkLeft <= 0 ? task : null;
-    if (job && atMark && this.human) {
-      this.yaw = this.human.root.rotation.y = this.homeYaw;
-      this.human.root.position.copy(this.pos);
-    }
+    // The furniture stays in the shops. A speaker can keep a portable
+    // task while turning to a visitor, until one of them starts talking.
+    const trade = trades[this.def.id as keyof typeof trades];
+    const atMark = st.mode === 'dwell' || st.mode === 'attend';
+    const task = requested === 'crate' ? requested : atMark ? trade : null;
+    const job = this.dist < 30 && !this.talking && !this.fight && this.barkLeft <= 0 &&
+      !game.story?.hushed && !game.duels?.active && !this.anim?.inDialogue ? task : null;
     this.anim?.setJob(job, true);
     if (job) this.doing = workLabel[job];
-    this.setAct(requested || this.barkLeft > 0 ? null : s.act, dt);
+    this.setAct(job || requested || this.barkLeft > 0 ? null : s.act, dt);
     return s.speed;
   }
   private groundY = 0;
+
+  /**
+   * Somebody who is led goes on being led out of sight: nothing is drawn or
+   * felt for, they are only set down where they have got to, and find the floor
+   * again when the drifter is near. (Amos stood in Hester's yard for good once
+   * the drifter was a hundred metres ahead of him, and the talk at the rim waits for him.)
+   */
+  ledUnseen(dt: number, game: Game): void {
+    const s = this.led?.(dt);
+    if (!s || (s.x === this.pos.x && s.z === this.pos.z)) return;
+    // (open ground is the floor out here; under a roof of rock their own height is nearer the truth)
+    const top = game.terrain.heightAt(s.x, s.z);
+    this.moveTo(s.x, Math.abs(top - this.pos.y) < 12 ? top : this.pos.y, s.z, s.yaw, game);
+  }
 
   /** Feet to there, and on whatever is under them (boardwalk or street), eased. */
   private step(s: { x: number; z: number; yaw: number }, dt: number, game: Game, frame: number): void {
@@ -274,12 +293,13 @@ export class NpcActor {
   update(dt: number, px: number, py: number, pz: number, frame: number, game?: Game): void {
     const human = this.human!;
     const anim = this.anim!;
-    const speed = game ? this.work(dt, game, frame) : 0;
+    if (this.sits) anim.setJob(null);
+    const speed = game && !this.sits ? this.work(dt, game, frame) : 0;
     anim.speed = speed;
     anim.moveAngle = 0;
     const dx = px - this.pos.x;
     const dz = pz - this.pos.z;
-    const near = (!this.led && this.dist < Math.max(FACE_RANGE, ATTEND)) || this.talking || (this.beckon && this.dist < BECKON);
+    const near = !this.sits && ((!this.led && this.dist < Math.max(FACE_RANGE, ATTEND)) || this.talking || (this.beckon && this.dist < BECKON));
     const toPlayer = Math.atan2(dx, dz);
     const target = near ? toPlayer : this.homeYaw;
     this.yaw = wrap(this.yaw + wrap(target - this.yaw) * Math.min(1, dt * (near ? 3.2 : speed > 0 ? 6 : 1.2)));
@@ -299,7 +319,7 @@ export class NpcActor {
     this.acc += dt;
     const step = this.dist < 30 ? 1 : this.dist < 60 ? 2 : 4;
     if ((frame + this.index) % step === 0) {
-      anim.update(this.acc);
+      anim.update(this.acc, game?.player?.pos);
       this.acc = 0;
     }
   }
@@ -319,8 +339,30 @@ export class NpcActor {
   }
 }
 
+/** Metres a second for somebody stepping out of the way. */
+const STEP_OUT = 1.9;
+/** Walks one over to a spot, and has them face `yaw` there. */
+function walkOver(a: NpcActor, to: { x: number; z: number }, yaw: () => number, there?: () => void): NonNullable<NpcActor['led']> {
+  return (dt) => {
+    const dx = to.x - a.pos.x;
+    const dz = to.z - a.pos.z;
+    const d = Math.hypot(dx, dz);
+    const step = STEP_OUT * dt;
+    if (d <= step) {
+      there?.();
+      return { x: to.x, z: to.z, yaw: yaw(), speed: 0 };
+    }
+    return { x: a.pos.x + (dx / d) * step, z: a.pos.z + (dz / d) * step, yaw: Math.atan2(dx, dz), speed: STEP_OUT };
+  };
+}
+
 /** After a talk: how long somebody the story moves on may stand there still, and how near the drifter must be for it (s, m). */
 const LINGER = 20;
+/** June comes out of the Lazy K's door when the siege breaks: from the doorway, after Walt (mobs/ranch-house.ts) and past him; how long after (s), and how near it is seen from (m). A step further in, and the floor under her would be the roof: the house is solid. */
+const DOORWAY = { x: 447.66, z: 248.75 };
+const PAST_WALT = { x: 442, z: 248.6 };
+const AFTER_WALT = 1.5;
+const DOOR_SEEN = 90;
 const LINGER_NEAR = 15;
 
 export class NpcActors {
@@ -376,8 +418,9 @@ export class NpcActors {
   placeAll(questState: (id: string) => string = this.questState): void {
     this.questState = questState;
     const st = this.game.state;
+    const siege = besieged(st.save.quests.mq03);
     const places = new Map<NpcActor, string>();
-    for (const a of this.list) places.set(a, a.place && this.stays(a) ? a.place : npcPlace(a.def, st.getFlag(npcFlag(a.def.id)), questState));
+    for (const a of this.list) places.set(a, a.place && this.stays(a) ? a.place : npcPlace(a.def, st.getFlag(npcFlag(a.def.id)), questState, siege));
     // places someone left or arrived at get re-seated (the ring at Candlewick changes)
     const dirty = new Set<string>();
     for (const a of this.list) {
@@ -390,7 +433,9 @@ export class NpcActors {
     if (!dirty.size) return;
     for (const a of this.list) {
       const place = places.get(a)!;
+      const shut = a.place === 'june_inside' && place !== a.place;
       a.place = place;
+      if (shut) a.led = null;
       if (!dirty.has(place)) continue;
       if (place === GONE) {
         // far under the world: out of range of every eye, bark and prompt
@@ -402,7 +447,14 @@ export class NpcActors {
       const spot = npcSpot(a.def, place, findPoi, sharing);
       if (!spot) continue;
       const y = spot.y ?? this.game.terrain.heightAt(spot.x, spot.z) + (spot.deck ? 0.34 : 0);
-      a.moveTo(spot.x, y, spot.z, spot.yaw, this.game);
+      const p = this.game.player.pos;
+      if (shut && Math.hypot(p.x - DOORWAY.x, p.z - DOORWAY.z) < DOOR_SEEN) {
+        // out of the door on her own feet, not up from the ground where she will stand
+        a.moveTo(DOORWAY.x, this.game.terrain.heightAt(DOORWAY.x, DOORWAY.z) + 0.36, DOORWAY.z, -Math.PI / 2, this.game);
+        a.unseen = AFTER_WALT;
+        const home = walkOver(a, spot, () => spot.yaw, () => (a.led = null));
+        a.led = walkOver(a, PAST_WALT, () => -Math.PI / 2, () => (a.led = home));
+      } else a.moveTo(spot.x, y, spot.z, spot.yaw, this.game);
       // a round at home only (a captive or a guest keeps still), and only along clear lines
       if (place === a.def.poi) {
         this.homes.set(a, { spot, y });
@@ -463,6 +515,35 @@ export class NpcActors {
     return keep;
   }
 
+  /**
+   * Everybody in somebody's way steps out of it, and stands there looking on; `null`: back to where they were.
+   * `way` says where one at a spot goes, on the side asked for, or null if they are in nobody's way.
+   */
+  stepOut(way: ((p: { x: number; z: number }, side: number) => { x: number; z: number } | null) | null): void {
+    for (const [a, o] of this.out) {
+      const back = o.led;
+      this.out.delete(a);
+      a.led = back ?? walkOver(a, o.from, () => o.yaw, () => (a.led = null));
+    }
+    if (!way) return;
+    const ph = this.game.physics;
+    for (const a of this.list) {
+      if (!a.built || a.dist > 50 || !a.free) continue;
+      const to = [0, -1, 1].map((side) => way(a.pos, side)).find((t) => {
+        if (!t) return false;
+        // (from outside their own body, which is solid)
+        const d = Math.hypot(t.x - a.pos.x, t.z - a.pos.z) || 1;
+        _a.set(a.pos.x + ((t.x - a.pos.x) / d) * 0.6, a.pos.y + 0.9, a.pos.z + ((t.z - a.pos.z) / d) * 0.6);
+        return ph.lineOfSight(_a, _b.set(t.x, _a.y, t.z));
+      });
+      if (!to) continue;
+      const from = { x: a.pos.x, z: a.pos.z };
+      this.out.set(a, { from, yaw: a.homeYaw, led: a.led });
+      a.led = walkOver(a, to, () => Math.atan2(from.x - to.x, from.z - to.z));
+    }
+  }
+  private readonly out = new Map<NpcActor, { from: { x: number; z: number }; yaw: number; led: NpcActor['led'] }>();
+
   /** One of them, breathing and looking at the drifter while the rest of the world is stopped. */
   keep(a: NpcActor, dt: number): void {
     if (!a.human) return;
@@ -486,14 +567,26 @@ export class NpcActors {
     }
     const fighting = (g.mobs?.inCombat ?? 0) > 0;
     for (const a of this.list) {
+      if (fighting && a.barkLeft > 0) {
+        a.barkLeft = 0;
+        a.bark = '';
+        a.anim?.say(null);
+      }
       const dx = p.x - a.pos.x;
       const dz = p.z - a.pos.z;
       const dy = p.y - a.pos.y;
       a.dist = Math.abs(dy) > 30 ? Infinity : Math.sqrt(dx * dx + dz * dz);
-      if (a.dist > HIDE_RANGE) {
+      if (a.place === 'kessler_inside' && a.anim?.weapon && a.dist < 55) {
+        a.dist = Infinity; // the siege poses him in the window, without a tag or greeting
+        a.seen(dt, g);
+        continue;
+      }
+      if (a.unseen > 0) a.unseen -= dt;
+      if (a.dist > HIDE_RANGE || a.place.endsWith('_inside') || a.unseen > 0) {
         if (a.human && a.human.root.visible) a.human.root.visible = false;
         if (a.human?.update) a.seen(dt, g);
         if (a.barkLeft > 0) a.tickBark(dt);
+        a.ledUnseen(dt, g);
         continue;
       }
       if (!a.built && !a.coming && a.dist < BUILD_RANGE) {
@@ -508,7 +601,7 @@ export class NpcActors {
       if (a.human.root.visible === inLens) a.human.root.visible = !inLens;
       if (!a.isSettled && (this.frame + a.index) % 6 === 0) a.settle(g);
       a.fight = fighting && a.dist < FIGHT_RANGE;
-      if (a.tickBark(dt) && a.dist < BARK_RANGE && a.dist > 2.2 && !a.talking && this.barkGap <= 0 && !g.story?.hushed) {
+      if (a.tickBark(dt) && !fighting && a.dist < BARK_RANGE && a.dist > 2.2 && !a.talking && this.barkGap <= 0 && !g.story?.hushed && !g.rpg.quests.quiet) {
         const idle = idleOf(a.def, g.rpg.quests.past);
         const line = g.extras.talk.say(idle, Math.random);
         if (line) a.say(line);

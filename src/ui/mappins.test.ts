@@ -65,7 +65,7 @@ describe('buildPins', () => {
     s.flags[recKill('boss_deacon')] = 1; // bosses do not come back: no pin
     const foes = buildPins(s, quests()).filter((p) => p.kind === 'foe');
     expect(foes.map((p) => p.id)).toEqual(['foe:elite_old_scratch']);
-    expect(foes[0]).toMatchObject({ x: 302, z: 122, name: 'Old Scratch' });
+    expect(foes[0]).toMatchObject({ x: 127, z: 6, name: 'Old Scratch' });
     expect(foes[0]!.note).toContain('2 times');
   });
 

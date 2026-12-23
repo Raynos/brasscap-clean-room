@@ -1,5 +1,8 @@
 # The Brasscap & Sorrow train
 
+[Opening roof ride and Bess’s fight](ride.md) ·
+[Halt and the way to the lift](halt.md)
+
 ## Built
 
 The eight cars keep the existing boxes, jump distances, ladders and decks.
@@ -55,3 +58,20 @@ and some far faces overlapped. Scenes owns the final seating and framing.
 The moving body can shift a few centimetres under stationary feet.
 The distant mesh simplifies the side decoration and running gear.
 Next, check the final seating with Scenes and the merge with the lead.
+
+## Baggage cart at Brasscap Halt
+
+[Board level, desktop and simulated phone](choices/train/cart.jpg).
+The reported 0.8 m gap was a false reading. The bounding box centre
+is 791.5 mm above the deck. The origin and the boards are at 21.75 m.
+Casting from the lowest corner of each tyre to the planks gave these
+clearances in millimetres. The faceted rims account for the small gaps.
+
+| Detail | Rear left | Front left | Rear right | Front right |
+|---|---:|---:|---:|---:|
+| Near | 0.00 | 4.88 | 0.51 | 0.63 |
+| Middle | 0.00 | 3.02 | 11.06 | 3.24 |
+| Far | 0.00 | 5.77 | 14.11 | 7.97 |
+
+The cart and solid stay put. The test in `rolling-stops.test.ts`
+checks the real cart against the curved platform at all three levels.

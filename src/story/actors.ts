@@ -2,7 +2,7 @@
 // coach, Jim on the porch. Built when wanted, gone after. (Who stands about in
 // the world for good is an NPC: game/rpg/npcs.ts.)
 import * as THREE from 'three';
-import { bodyOf, newBody } from '../chars/folk/cast';
+import { bodyOf, handOver, newBody } from '../chars/folk/cast';
 import { disposeTree } from '../render/dispose';
 import { HumanAnim } from '../chars/humanAnim';
 import { buildHumanoid, type Humanoid, type HumanLook } from '../chars/humanoid';
@@ -18,7 +18,8 @@ export class Actor {
   anim: HumanAnim;
   private gone = false;
   constructor(look: HumanLook, private readonly seed: number, parent: THREE.Object3D) {
-    this.human = buildHumanoid(look, seed);
+    // (the hat on a bone of its own: some of them take it off)
+    this.human = buildHumanoid(look, seed, true);
     this.anim = new HumanAnim(this.human);
     this.anim.seed = seed * 1.7;
     castsDynamic(this.human.root);
@@ -31,11 +32,13 @@ export class Actor {
     h.root.position.copy(old.root.position);
     h.root.rotation.copy(old.root.rotation);
     old.root.parent.add(h.root);
+    handOver(old, h);
     const was = this.anim;
     this.human = h;
     this.anim = new HumanAnim(h);
     this.anim.seed = this.seed * 1.7;
     this.anim.loose = 1;
+    this.anim.still = was.still;
     // (a scene has the last word on them: on this body too)
     this.anim.after = was.after;
     for (const n of HELD) if (was.isPlaying(n)) this.anim.play(n, { exclusive: false });

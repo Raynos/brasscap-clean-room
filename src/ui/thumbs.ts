@@ -147,6 +147,11 @@ export class Thumbs {
       for (const e of this.btns.values()) {
         for (const k of ['left', 'right', 'bottom', 'width', 'height'] as const) e.style[k] = '';
         e.classList.remove('off-glass');
+        if (e.dataset.does === 'jump') {
+          delete e.dataset.does;
+          e.querySelector('svg')!.outerHTML = icon('dodge');
+          e.setAttribute('aria-label', 'Dodge');
+        }
       }
       return;
     }
@@ -167,8 +172,11 @@ export class Thumbs {
     }
     const words = this.prompt.querySelector<HTMLElement>('.tx');
     if (words) {
-      words.style.right = `calc(${side.words.r}px + var(--sr))`;
-      words.style.bottom = `calc(${side.words.b}px + var(--sb2))`;
+      this.prompt.style.setProperty('--word-right', `calc(${side.words.r}px + var(--sr))`);
+      this.prompt.style.setProperty('--word-bottom', `calc(${side.words.b}px + var(--sb2))`);
+      const jump = side.at.dodge;
+      const above = Math.max(side.words.b, jump.b + (jump.h ?? jump.w) / 2 + 48);
+      this.prompt.style.setProperty('--grip-bottom', `calc(${above}px + var(--sb2))`);
       words.style.maxWidth = `${side.words.w}px`;
     }
     for (const w of WHEEL) put(this.btns.get(WHEEL_EL[w.id]), side.ring, WHEEL_AT.item, WHEEL_AT.item, Math.sin(w.at) * side.ring.w, Math.cos(w.at) * side.ring.w);
@@ -216,7 +224,8 @@ export class Thumbs {
     f.fight = (g.mobs?.inCombat ?? 0) > 0;
     f.prompt = this.prompt.classList.contains('on');
     f.gap = this.gap;
-    f.low = this.lowHold > 0;
+    // (or one of Bess's barrels, rolling at them)
+    f.low = this.lowHold > 0 || !!g.trainFight?.barrels.coming(p.pos);
     f.hint = g.story?.page.names ?? null;
     // Keep a roll available in a fight on a moving train (at an edge; a crate in the way is still jumped).
     f.marked = !!g.mobs?.underBlow || ((f.fight || !!g.queen?.mob) && !!g.train?.riding && g.train.speed > 3);
@@ -235,6 +244,7 @@ export class Thumbs {
     const d = this.btns.get('dodge');
     if (d && d.dataset.does !== this.dodge) {
       d.dataset.does = this.dodge;
+      d.setAttribute('aria-label', this.dodge === 'jump' ? 'Jump' : 'Dodge');
       d.querySelector('svg')!.outerHTML = icon(this.dodge === 'jump' ? 'jump' : 'roll');
     }
   }

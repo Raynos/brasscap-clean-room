@@ -2,6 +2,7 @@
 // player's blows find them, the warnings they paint on the ground, the
 // things they throw, and what falls out of their pockets.
 import { siteOf } from '../../chars/impact';
+import { SilverVolley } from '../../chars/queenSilver';
 import { scriptIds } from '../../story/heard';
 import { cameFrom, PARRY, PERFECT, reactionOf, REPRIEVE, strainOf } from '../blows-logic';
 import * as THREE from 'three';
@@ -16,8 +17,10 @@ import { brainFor } from './brains';
 import { Mob, type MobFrame, type MobHost } from './mob';
 import type { Body } from './body';
 import { WARN_LEAD, assignSlots, edgeWarn, type SlotCandidate } from './slots-logic';
-import { BlowClock, GLINT, HAZARD_TICK, Unseen, WARN, attackersFor, inSight, restFor } from './fair-logic';
+import { BlowClock, GLINT, HAZARD_TICK, Unseen, WARN, attackersFor, bladeReaches, inSight, restFor } from './fair-logic';
 import { inHaven } from './haven-logic';
+import { Siege } from './siege';
+import { BACK, FALLEN, counted, mayRise, readFallen, writeFallen, type Fallen } from './fallen-logic';
 import type { Attack, Hazard, PlayerSense } from './types';
 import { POIS } from '../../world/pois';
 import type { Rect } from '../../ui/spread-logic';
@@ -69,6 +72,8 @@ const ROLL_FREE = 0.42;
 const UP = new THREE.Vector3(0, 1, 0);
 
 interface Warn {
+  /** Whose blow it marks, if it goes when they do. */
+  owner: Mob | null;
   mesh: THREE.Mesh;
   t: number;
   life: number;
@@ -143,12 +148,14 @@ export class Mobs implements System, MobHost {
   focus: Mob | null = null;
   private focusT = 0;
   private spawns: SpawnState[] = [];
+  private siege = new Siege();
   private scanT = 0;
   private rng = new Rng(90210);
   private rand = { next: () => this.rng.next() };
   private warns: Warn[] = [];
   private bombs: Bomb[] = [];
   private spits: Spit[] = [];
+  private silver?: SilverVolley;
   private hazards: Haz[] = [];
   private plates: Plate[] = [];
   readonly plateRects: Rect[] = [];
@@ -205,7 +212,7 @@ export class Mobs implements System, MobHost {
       mesh.visible = false;
       mesh.renderOrder = 5;
       scene.add(mesh);
-      this.warns.push({ mesh, t: 0, life: 1, live: false });
+      this.warns.push({ owner: null, mesh, t: 0, life: 1, live: false });
     }
     // ---- name plates
     const hud = game.hud.root;
@@ -246,6 +253,8 @@ export class Mobs implements System, MobHost {
 
   // ================================================================ spawns
   addSpawns(defs: SpawnDef[]): void {
+    this.recalled = false;
+    this.byId = null;
     for (const s of defs) {
       if (!getEnemy(s.def)) {
         console.warn(`spawn ${s.id}: unknown enemy ${s.def}`);
@@ -272,12 +281,56 @@ export class Mobs implements System, MobHost {
     return m;
   }
 
+  /** Whom a quest keeps down, and whom one is short of (fallen-logic.ts), looked up again when the log or the dead change. */
+  private tally: { held: Set<string>; wanted: Set<string> } = { held: new Set(), wanted: new Set() };
+  private tallyAt = '';
+  private recount(): void {
+    const g = this.game;
+    const log = g.rpg?.quests;
+    const at = `${log?.revision ?? 0} ${this.fallen.size} ${this.fallenRev}`;
+    if (at === this.tallyAt) return;
+    this.tallyAt = at;
+    const on = log ? [...log.list('active'), ...log.list('ready')] : [];
+    const quests = on.flatMap((v) => {
+      const def = log!.def(v.id);
+      return def ? [{ objectives: def.objectives, at: v.current, count: g.state.save.quests[v.id]?.count ?? 0 }] : [];
+    });
+    this.tally = counted(quests, new Set(this.fallen.keys()), (id) => this.foeAt(id) !== null);
+    for (const id of this.tally.held) this.fallen.get(id)!.counted = true;
+    g.state.save.flags[FALLEN] = writeFallen(this.fallen);
+  }
+
+  /** Those who are down and will come back, by spawn: kept in the save. */
+  private fallen = new Map<string, Fallen>();
+  private fallenRev = 0;
+  private recalled = false;
+  /** Whoever was down when the game was saved is down still. */
+  private recall(): void {
+    this.recalled = true;
+    const was = readFallen(this.game.state.save.flags[FALLEN]);
+    for (const st of this.spawns) {
+      const f = was.get(st.s.id);
+      if (!f) continue;
+      if (st.mob) this.remove(st.mob);
+      st.mob = null;
+      st.nextAt = Infinity;
+      st.ever = true;
+      this.fallen.set(st.s.id, f);
+    }
+  }
+
   private scan(): void {
     const g = this.game;
     const p = g.player.pos;
     const now = g.time;
     const daily = g.rpg?.daily;
+    if (!this.recalled) this.recall();
+    this.recount();
+    const { held, wanted } = this.tally;
+    const played = g.state.save.playSeconds;
+    const here = this.fallen.size ? g.rpg?.regions?.at(p) : undefined;
     for (const st of this.spawns) {
+      if (this.siege.register(st)) continue;
       const s = st.s;
       const y = s.y ?? p.y;
       const d = Math.hypot(s.x - p.x, s.z - p.z);
@@ -288,8 +341,12 @@ export class Mobs implements System, MobHost {
           st.mob = null;
         } else if (st.mob.dead) {
           if (st.nextAt < 0) {
-            const r = s.respawn ?? (st.mob.def.boss ? 0 : st.mob.def.elite ? 300 : 75);
-            st.nextAt = r > 0 ? now + r : Infinity;
+            const r = s.respawn ?? (st.mob.def.boss ? 0 : BACK.after);
+            st.nextAt = Infinity;
+            if (r > 0) {
+              this.fallen.set(s.id, { due: played + Math.max(r, BACK.after), counted: false });
+              this.fallenRev++;
+            }
           }
         } else if (!st.mob.aggro && (d > 105 || Math.abs(y - p.y) > 70)) {
           this.remove(st.mob);
@@ -301,9 +358,21 @@ export class Mobs implements System, MobHost {
       // a daily dungeon's boss and his own, put away for good by the story, stand again for today's run
       // (once a day: today's clear shuts it until the day turns)
       if (st.nextAt === Infinity && s.unlessFlag && daily?.reopens(s)) st.nextAt = 0;
+      // one of the fallen (fallen-logic.ts): once its time is up and they are far off, it is there for the next visit
+      const f = this.fallen.get(s.id);
+      if (f) {
+        const after = Math.max(s.respawn ?? BACK.after, BACK.after);
+        const country = here === s.id.slice(0, s.id.indexOf('.'));
+        if (!mayRise({ held: held.has(s.id), wanted: wanted.has(s.id), counted: f.counted, since: played - f.due + after, after, far: d, sameCountry: country })) continue;
+        this.fallen.delete(s.id);
+        this.fallenRev++;
+        st.nextAt = 0;
+        st.away = true;
+      }
       if (!near || now < st.nextAt) continue;
       if (s.ifFlag && !g.state.getFlag(s.ifFlag)) continue;
       if (s.unlessFlag && g.state.getFlag(s.unlessFlag) && !daily?.reopens(s)) continue;
+      if (this.barred?.(s)) continue;
       // don't pop back to life right in front of the player. (One only put away is another
       // matter: a ride in to a hitching post, or a ladder down onto a landing, must find
       // whoever lives there at home, or a boss who never comes back is never there at all.)
@@ -327,13 +396,17 @@ export class Mobs implements System, MobHost {
     }
   }
 
+  /** Who does not come, though no flag of the save says so yet (the Deacon's flock, once he is down). */
+  barred: ((s: SpawnDef) => boolean) | null = null;
+
   /**
    * Call one off (a happening that ended): it stops fighting, walks away from
    * the drifter, and is put away once out of their sight.
    */
-  dismiss(m: Mob): void {
+  dismiss(m: Mob, run = false): void {
     if (m.dead || m.gone || m.leaving) return;
     m.leaving = true;
+    m.routed = run;
     m.leaveT = 0;
     m.slot = false;
     m.setAggro(false);
@@ -451,10 +524,11 @@ export class Mobs implements System, MobHost {
     return true;
   }
 
-  warn(x: number, y: number, z: number, radius: number, seconds: number, frame?: THREE.Object3D | null, deck?: number): void {
+  warn(x: number, y: number, z: number, radius: number, seconds: number, frame?: THREE.Object3D | null, deck?: number, owner: Mob | null = null): void {
     const w = this.warns.find((v) => !v.live);
     if (!w) return;
     w.live = true;
+    w.owner = owner;
     w.t = 0;
     w.life = Math.max(0.15, seconds);
     // painted on a moving deck, it rides the deck (left out: whatever deck the point is on)
@@ -503,7 +577,7 @@ export class Mobs implements System, MobHost {
     b.radius = radius;
     b.mult = mult;
     b.mesh.visible = true;
-    if (m) this.warn(to.x, to.y, to.z, radius, fuse, b.frame);
+    if (m) this.warn(to.x, to.y, to.z, radius, fuse, b.frame, undefined, m);
   }
 
   spit(m: Mob, from: THREE.Vector3, vel: THREE.Vector3, radius: number, mult: number, gravity: number): void {
@@ -529,7 +603,7 @@ export class Mobs implements System, MobHost {
     const hot = m.def.rig === 'humanoid';
     (s.mesh.material as THREE.MeshBasicMaterial).color.setRGB(hot ? 5 : 2.6, hot ? 2.2 : 3.2, hot ? 0.5 : 4.4);
     s.mesh.scale.setScalar(Math.max(0.16, radius * 0.5));
-    s.mesh.visible = true;
+    s.mesh.visible = m.def.id !== 'boss_silver_queen';
   }
 
   hazard(m: Mob, h: Hazard): void {
@@ -547,7 +621,7 @@ export class Mobs implements System, MobHost {
     this.hazards.push(z);
     const pp = this.game.player.pos;
     if (Math.hypot(pp.x - p.x, pp.z - p.z) < h.radius + 0.3 && Math.abs(pp.y - p.y) < 2.6) this.blows.bookHazard(this.game.time, h);
-    this.warn(p.x, p.y, p.z, h.radius, h.delay, z.frame);
+    this.warn(p.x, p.y, p.z, h.radius, h.delay, z.frame, undefined, m);
     m.body.signal?.(h.kind, h.delay);
   }
 
@@ -606,6 +680,24 @@ export class Mobs implements System, MobHost {
     let head = false;
     for (const m of this.list) {
       if (!m.targetable) continue;
+      // (one that has bent itself out of a plain capsule is met where it is)
+      const balls = m.body.balls?.();
+      if (balls) {
+        for (const q of balls) {
+          const x = origin.x - q.at.x;
+          const y = origin.y - q.at.y;
+          const z = origin.z - q.at.z;
+          const b = x * dir.x + y * dir.y + z * dir.z;
+          const disc = b * b - (x * x + y * y + z * z - q.r * q.r);
+          if (disc < 0) continue;
+          const t = Math.max(0, -b - Math.sqrt(disc));
+          if (-b + Math.sqrt(disc) < 0 || t >= bestT) continue;
+          bestT = t;
+          best = m;
+          head = false;
+        }
+        continue;
+      }
       const r = m.radius * 1.08 + 0.05;
       // closest approach of the ray to the capsule's axis (a vertical segment)
       const y0 = m.wpos.y + r * 0.6;
@@ -665,7 +757,9 @@ export class Mobs implements System, MobHost {
       const dz = m.wpos.z - pos.z;
       const d = Math.hypot(dx, dz) - m.radius;
       if (d > reach) continue;
-      if (m.wpos.y > pos.y + 2.4 || m.wpos.y + m.height < pos.y - 0.8) continue;
+      // (a bird is struck as it goes over: it comes no lower)
+      const dy = m.wpos.y - pos.y;
+      if (!bladeReaches(dy, m.height) && !(m.def.rig === 'flyer' && dy > 0 && dy < 2.4)) continue;
       const ang = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - yaw), Math.cos(Math.atan2(dx, dz) - yaw)));
       if (d > 0.3 && ang > half + 0.2) continue;
       out.push(m);
@@ -716,10 +810,16 @@ export class Mobs implements System, MobHost {
     const g = this.game;
     const point = o.point ?? m.center(_c);
     if (m.invulnerable || m.burrowed) {
-      g.hud.number(point, 'IMMUNE', 'miss');
+      // (seen and heard, not a word: sparks off a boss walking home, dirt off one that is under it)
+      if (m.burrowed) this.vfx.dust(point, 0.6);
+      else {
+        this.vfx.clang(point, _n.copy(o.dir).multiplyScalar(-1));
+        g.sound.cue('knock_iron', point, 0.8);
+      }
       return false;
     }
-    amount = Math.max(1, Math.round(amount * m.through(o.pierceArmor)));
+    const shut = m.shutTo(o.dir);
+    amount = Math.max(1, Math.round(amount * m.through(o.pierceArmor, o.dir)));
     const shove = resolveStagger({ stagger: o.stagger ?? 0.2, poise: m.poise, mult: o.staggerMult, crit: o.crit });
     if (o.flat && !shove.knockdown && !m.def.boss) Object.assign(shove, { flinch: true, knockdown: true, seconds: Math.max(1.4, shove.seconds) });
     const impact = m.def.rig === 'humanoid' && o.kind === 'bullet' && o.point
@@ -734,7 +834,12 @@ export class Mobs implements System, MobHost {
     this.focusT = 6;
     g.hud.number(this.aboveHead(m), String(amount), o.crit ? 'crit' : '', true);
     _n.copy(o.dir).multiplyScalar(-1);
-    if (m.body.armored && !o.head && o.kind === 'bullet') this.vfx.clang(point, _n);
+    if (shut) {
+      // (it is his plate that took it: sparks off the iron, and it rings)
+      this.vfx.clang(point, _n);
+      this.vfx.clang(point, _n);
+      g.sound.cue('knock_iron', point, 0.8);
+    } else if (m.body.armored && !o.head && o.kind === 'bullet') this.vfx.clang(point, _n);
     else this.vfx.hit(point, o.dir, !!o.crit || killed, false, !!o.finish);
     bus.emit('enemy:damaged', { uid: m.uid, defId: m.def.id, amount, crit: !!o.crit, pos: { x: point.x, y: point.y, z: point.z }, killed });
     if (killed) this.killed(m);
@@ -764,6 +869,27 @@ export class Mobs implements System, MobHost {
     if (killed) this.killed(m);
   }
 
+  /**
+   * A boss is beaten when it is beaten: whatever it still has in the air, lit
+   * or coming up out of the ground goes out with it. (Ma Hobb's last powder
+   * killed a drifter two seconds after she was down.)
+   */
+  private douse(m: Mob): void {
+    const out = (o: { live: boolean; mesh: THREE.Mesh; pos: THREE.Vector3 }): void => {
+      o.live = false;
+      o.mesh.visible = false;
+      this.vfx.burst(o.pos, { n: 6, speed: [0.3, 1.2], life: [0.4, 0.9], size: [0.12, 0.25], grow: 1.5, color: [0.6, 0.58, 0.55], alpha: 0.35 });
+    };
+    for (const b of this.bombs) if (b.live && b.owner === m) out(b);
+    for (const s of this.spits) if (s.live && s.owner === m) out(s);
+    this.hazards = this.hazards.filter((z) => z.owner !== m);
+    for (const w of this.warns) {
+      if (!w.live || w.owner !== m) continue;
+      w.live = false;
+      w.mesh.visible = false;
+    }
+  }
+
   private killed(m: Mob): void {
     const g = this.game;
     const d = m.def;
@@ -787,9 +913,10 @@ export class Mobs implements System, MobHost {
     // a daily run is fought for the pay and the loot: the story's quest items were had the first time
     if (m.rule) drops = drops.filter((x) => getItem(x.id)?.kind !== 'quest');
     this.onDrops(m, drops);
-    bus.emit('enemy:killed', { uid: m.uid, defId: d.id, level: m.level, pos: { x: m.wpos.x, y: m.wpos.y, z: m.wpos.z }, rare: !!d.rareOf, elite: !!d.elite, boss: !!d.boss });
+    bus.emit('enemy:killed', { uid: m.uid, defId: d.id, level: m.level, pos: { x: m.wpos.x, y: m.wpos.y, z: m.wpos.z }, rare: !!d.rareOf, elite: !!d.elite, boss: !!d.boss, camp: m.camp });
     // a rare or better goes down with ceremony
     if (d.boss) {
+      this.douse(m);
       g.slow(0.25, 1.4);
       g.cam.shake(0.8);
       this.vfx.glitter(m.center(_a), 60);
@@ -854,6 +981,7 @@ export class Mobs implements System, MobHost {
       this.scan();
     }
 
+    this.siege.update(g, dt);
     this.assignSlots();
     let fighting = 0;
     const L = this.list;
@@ -887,6 +1015,7 @@ export class Mobs implements System, MobHost {
         b.pos.z += dz * k;
       }
       if (!a.frame && !a.def.boss) {
+        if (a.aggro && Math.abs(a.pos.y - pl.pos.y) < 1.6) a.giveRoom(dt);
         const dx = a.pos.x - pl.pos.x;
         const dz = a.pos.z - pl.pos.z;
         const min = a.radius + 0.32;
@@ -922,6 +1051,29 @@ export class Mobs implements System, MobHost {
   }
   private readonly unseen = new Unseen();
 
+  /** A set piece's own say in a charge (crowe-room.ts). */
+  rams: ((m: Mob, dx: number, dz: number) => boolean) | undefined;
+
+  /** Hauled along behind Lou's horse, as far as arm's length. */
+  haul(m: Mob, pull: number): void {
+    const pl = this.game.player;
+    _n.set(m.wpos.x - pl.pos.x, 0, m.wpos.z - pl.pos.z);
+    const d = _n.length();
+    if (d < 3) return;
+    _n.divideScalar(d);
+    const k = pull * Math.min(1, (d - 3) / 2);
+    // (a pull, not a push added every tick: the impulse is set to it, never past it)
+    pl.impulse.x = _n.x * k;
+    pl.impulse.z = _n.z * k;
+  }
+
+  /** The deck of the car under a world point (trainfight.ts). */
+  deckUnder: ((p: THREE.Vector3) => MobFrame | null) | undefined;
+
+  perched(m: Mob): boolean {
+    return m.wpos.y > this.game.terrain.heightAt(m.wpos.x, m.wpos.z) + 1.5;
+  }
+
   calledOff(): void {
     this.blows.cancel(this.game.time);
   }
@@ -929,6 +1081,11 @@ export class Mobs implements System, MobHost {
   /** While a happening is on: the camps within `r` of it take no part (a shot into one still rouses it). */
   hush: { x: number; z: number; r: number } | null = null;
   hushed(m: Mob): boolean {
+    // (nor does any camp take up a drifter who is in a scene: calmed for it, one outside the bank saw them again
+    // through the door, and was calmed again, and the music came and went with it)
+    if (m.spawnId && !m.def.boss && this.game.story?.director.scene) return true;
+    // (and nobody at all starts on a drifter who is talking to somebody)
+    if (!m.aggro && this.game.rpg?.talkPartner) return true;
     const h = this.hush;
     return !!h && !m.aggro && !!m.spawnId && Math.hypot(m.wpos.x - h.x, m.wpos.z - h.z) < h.r;
   }
@@ -979,7 +1136,7 @@ export class Mobs implements System, MobHost {
       cands.push({
         uid: m.uid,
         dist: Math.hypot(m.wpos.x - pp.x, m.wpos.z - pp.z),
-        boss: !!m.def.boss,
+        boss: !!m.def.boss || m.leads,
         held: m.slot,
         idle: m.time - Math.max(m.attackAt, m.slotAt),
         hitAgo: m.time - m.hitAt,
@@ -1039,6 +1196,8 @@ export class Mobs implements System, MobHost {
    * to the right). The ring is now about the drifter himself and small enough to clear every
    * button, so a pointer is plainly his.
    */
+  /** One the drifter has been looking for too long: a steady dart shows the way to it while it is out of the picture, and its plate is up. */
+  pointed: Mob | null = null;
   private updateIncoming(dt: number): void {
     const g = this.game;
     const pp = g.player.pos;
@@ -1055,6 +1214,8 @@ export class Mobs implements System, MobHost {
         if (!edgeWarn(t, onScreen)) continue;
         inc.push({ uid: m.uid, ang: Math.atan2(m.wpos.x - pp.x, m.wpos.z - pp.z) - g.cam.yaw, t });
       }
+      const q = this.pointed;
+      if (q && !q.dead && !inc.some((i) => i.uid === q.uid)) inc.push({ uid: q.uid, ang: Math.atan2(q.wpos.x - pp.x, q.wpos.z - pp.z) - g.cam.yaw, t: WARN_LEAD });
     }
     const struck = this.struck;
     for (let i = struck.length - 1; i >= 0; i--) {
@@ -1204,7 +1365,7 @@ export class Mobs implements System, MobHost {
             if (Math.hypot(b.pos.x - b.at.x, b.pos.z - b.at.z) > 0.8 && !b.frame) {
               b.at.copy(b.pos);
               b.fuse = Math.max(b.fuse, WARN);
-              this.warn(b.pos.x, b.pos.y, b.pos.z, b.radius, b.fuse, null);
+              this.warn(b.pos.x, b.pos.y, b.pos.z, b.radius, b.fuse, null, undefined, b.owner);
             }
           }
         } else b.pos.addScaledVector(b.vel, dt);
@@ -1228,6 +1389,7 @@ export class Mobs implements System, MobHost {
   private hazardHurt = -9;
   private updateSpits(dt: number): void {
     const g = this.game;
+    this.silver?.reset();
     for (const s of this.spits) {
       if (!s.live) continue;
       s.life -= dt;
@@ -1252,7 +1414,10 @@ export class Mobs implements System, MobHost {
       s.mesh.rotation.x += dt * 9;
       s.mesh.rotation.z += dt * 7;
       const col = (s.mesh.material as THREE.MeshBasicMaterial).color;
-      this.vfx.burst(s.pos, { n: 1, speed: [0, 0.6], life: [0.2, 0.45], size: [s.radius * 0.5, s.radius * 0.8], grow: 0.2, color: [col.r, col.g, col.b], add: true });
+      if (s.owner.def.id === 'boss_silver_queen') {
+        if (!end) (this.silver ??= new SilverVolley(g.gfx.scene)).add(s.mesh, _n);
+        this.vfx.burst(s.pos, { shape: 'drop', n: 1, speed: [0.2, 1], life: [0.1, 0.26], size: [0.12, 0.37], color: [1.45, 2.3, 3], gravity: 8 });
+      } else this.vfx.burst(s.pos, { n: 1, speed: [0, 0.6], life: [0.2, 0.45], size: [s.radius * 0.5, s.radius * 0.8], grow: 0.2, color: [col.r, col.g, col.b], add: true });
       if (end) {
         s.live = false;
         s.mesh.visible = false;
