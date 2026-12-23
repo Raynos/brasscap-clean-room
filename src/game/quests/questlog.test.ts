@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { bus, type GameEvents, type V3 } from '../../core/events';
 import type { QuestDef, SaveData } from '../defs';
-import { getItem, getNpc } from '../data';
+import { getDef, getItem, getNpc } from '../data';
 import { QUESTS } from '../data/quests';
 import { collectiblesOf } from '../data/collectibles';
 import { poi } from '../../world/pois';
@@ -311,6 +311,41 @@ describe('turn-in, rewards and scripts', () => {
     st.update(1);
     expect(st.inv.count('coyote_pelt')).toBe(2);
     expect(st.owed()).toEqual([]);
+  });
+
+  it('whatever any quest hands over or asks for gets to you with full bags, in every quest, job and bounty', () => {
+    const lost: string[] = [];
+    let seen = 0;
+    /** Bags with no room at all; the hands empty, or with the starting gear in them. */
+    const full = (level: number, bare: boolean): PlayerState => {
+      const st = stateAt(level);
+      if (bare) for (const k of Object.keys(st.save.equipped) as (keyof SaveData['equipped'])[]) if (k !== 'melee') st.save.equipped[k] = null;
+      while (st.inv.free > 0) st.giveItem('rev_navy', 1);
+      return st;
+    };
+    for (const q of QUESTS)
+      for (const bare of [true, false]) {
+        const st = full(q.level, bare);
+        const log = new QuestLog(st, [{ ...q, requires: [], giver: 'ada' }]);
+        expect(log.accept(q.id), q.id).toBe(true);
+        for (const key of q.onAccept ?? []) {
+          if (!key.startsWith('give:')) continue;
+          seen++;
+          const item = key.split(':')[1]!;
+          const does = getDef(item)!;
+          // in the bags or in hand; or, for a gun, the hand has one already
+          const armed = 'slot' in does && does.slot === 'ranged' && !!st.save.equipped.ranged;
+          if (!st.hasItem(item) && !armed) lost.push(`${q.id} hands over ${item}`);
+        }
+        for (const o of q.objectives) {
+          if (o.type !== 'collect') continue;
+          seen++;
+          // (as it is picked up: what does not fit stays where it lies)
+          if (st.giveItem(o.item, o.count) > 0) lost.push(`${q.id} asks for ${o.item}`);
+        }
+      }
+    expect(seen).toBeGreaterThan(20);
+    expect([...new Set(lost)]).toEqual([]);
   });
 
   it('full bags never keep a quest item out, and one takes no room from anything else', () => {
