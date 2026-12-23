@@ -48,6 +48,8 @@
 #story .roll .trade { font-size: 14px; color: var(--dim); min-height: 1.4em; }
 #story .roll .n { margin-top: 4px; font-size: 13px; letter-spacing: .12em; color: var(--brass-hi); }
 .story-soft:not(.at-title) > *:not(#story):not(.pn.open):not(.banner) { opacity: 0 !important; transition: opacity .4s; }
+/* (a card only when the scene has put it up) */
+.story-soft:not(.at-title):not(.story-card) > .banner { opacity: 0 !important; animation: none !important; }
 .story-on:not(.at-title) > *:not(#story):not(.pn.open) { opacity: 0 !important; pointer-events: none !important; transition: opacity .25s; }
 /* (the pause menu, over the bars and the words) */
 #ui.story-on > .pn.open { z-index: 61; }

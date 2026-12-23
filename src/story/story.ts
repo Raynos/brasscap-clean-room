@@ -392,6 +392,7 @@ export class Story implements System, Stage {
         // the town's own card, as the street opens and not again at its edge
         if (g.state.getFlag('seen:brasscap')) return;
         g.state.setFlag('seen:brasscap', 1);
+        document.getElementById('ui')?.classList.add('story-card');
         return bus.emit('banner', { title: REGION_NAMES.brasscap!, sub: REGION_BANDS.brasscap });
       case 'page':
         return this.page.ledger(this.name);

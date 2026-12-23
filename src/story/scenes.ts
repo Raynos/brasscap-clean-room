@@ -73,7 +73,7 @@ export const SCENES: readonly SceneDef[] = [
     length: LIFT.end,
     free: true,
     shots: [
-      { t: 0, frame: ['you+1.4'], laid: { in: 'cage', from: [0.79, 1.45, 0.14], look: [-0.91, 1.57, 0.62], to: [0.74, 1.5, 0.16], sway: 0.005 }, fov: 50, tall: { fov: 64 } },
+      { t: 0, frame: ['you+1.4'], laid: { in: 'cage', from: [0.38, 1.45, -0.52], look: [-1.15, 1.56, 0.6], to: [0.34, 1.5, -0.5], sway: 0.005 }, fov: 50, tall: { fov: 64 } },
       { t: LIFT.side, frame: ['you+1'], laid: { in: 'cage', from: [-3.4, 2.1, -2.2], look: [0.1, 1.1, 1.1], to: [-4.1, 2.9, -2.9], ease: 'even', sway: 0.01 }, fov: 46, tall: { fov: 60 } },
       { t: LIFT.own, frame: ['you'], own: true, fov: 50 },
       { t: LIFT.top, frame: ['you'], laid: { in: 'street', from: [0.21, 1.5, 1.4], look: [11.5, 6.4, -74.5], to: [0.18, 1.68, 1.3], sway: 0.004 }, fov: 36, tall: { fov: 46 } },

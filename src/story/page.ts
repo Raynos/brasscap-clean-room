@@ -68,6 +68,7 @@ export class StoryPage {
   /** A free scene has the lens: the HUD is out of the picture, but every button still answers. */
   soft(on: boolean): void {
     this.hud.classList.toggle('story-soft', on);
+    if (!on) this.hud.classList.remove('story-card');
   }
 
   /** Something is up over the scene (the pause menu): its keys are not ours, and none is held through it. */

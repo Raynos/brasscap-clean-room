@@ -10,11 +10,11 @@ import { MeshBuilder, shade } from '../../chars/build';
 import { CAGE_H } from '../../game/ride-solids';
 import { rideMaterial } from '../../game/rides';
 import { LONG_DROP } from '../../world/places/canyon';
-import { feel, handTo, lastWord, setPose } from './pose';
+import { feel } from './pose';
 import { SceneSet } from './set';
 
 /** Where a body stands to the lever (up, in the west rail). */
-const STAND = { x: -0.42, z: 0.62, yaw: -1.95 } as const;
+const STAND = { x: -0.62, z: 0.465, yaw: -Math.PI / 2 } as const;
 /** Main Street, by the lamp before the depot: the wagon, the pump and the water tower are all up the street from there. */
 const STREET = { x: 222.5, z: 115.5, yaw: Math.PI - 0.15 } as const;
 /** The lever, until the cage's own is in (lift.levers.up): one of its size in its place, thrown through 22 degrees either way. */
@@ -40,11 +40,7 @@ export class LiftSet extends SceneSet {
     pl.placeUnchecked(LONG_DROP.x + STAND.x, pl.pos.y, LONG_DROP.z + STAND.z);
     pl.yaw = STAND.yaw;
     this.standIn(lift.node);
-    // (something in the hand, though nobody can see it: the fingers close on that)
-    const held = new THREE.Object3D();
-    pl.human.sockets.handR.add(held);
-    this.after(() => held.removeFromParent());
-    this.after(lastWord(pl, () => this.grip()));
+    pl.anim.grip('R', this.handle);
     // (the bonnet's bare tin underside outshone everybody: boards under it)
     const b = new MeshBuilder();
     for (let i = 0; i < 9; i++) b.box(-1.2 + i * 0.3, CAGE_H - 0.135, 0, 0.29, 0.03, 2.68, shade(0x2c1d15, 0.8 + 0.35 * ((i * 0.37) % 1)), 0);
@@ -110,17 +106,9 @@ export class LiftSet extends SceneSet {
     this.g.cam.yaw = STREET.yaw;
   }
 
-  /** The hand stays on the lever as it goes over (on the last word: the cage has moved since the set was asked). */
-  private grip(): void {
-    if (this.let) return;
-    const h = this.g.player.human;
-    setPose(h, { chest: [0.06, 0.12, 0.04], armL: [0.05, 0, 0.14], foreL: [-0.3, 0, 0] });
-    this.handle.updateWorldMatrix(true, false);
-    handTo(h, 'R', this.handle.localToWorld(_v.set(0.07, 0.02, 0.03)), _w.set(-0.6, -0.8, 0.1));
-  }
-
   override reins(): void {
     this.let = true;
+    this.g.player.anim.grip('R', null);
     this.g.player.anim.lookYaw = this.g.player.anim.lookPitch = 0;
   }
 
