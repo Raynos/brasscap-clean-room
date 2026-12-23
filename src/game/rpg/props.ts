@@ -1,8 +1,9 @@
 // Stand-in world objects for the RPG layer until world art replaces them:
 //
-// - a glowing brass marker post for each quest 'interact' objective id
+// - a post with a lit lantern on it for each quest 'interact' objective id
 //   (cut Wen loose, splice the wire ...), shown only while a quest needs it;
-// - a hitching post at each fast-travel POI that has none in the world yet;
+// - a hitching rail with a brass horseshoe hung on it at each fast-travel POI
+//   that has none in the world yet;
 // - a glowing satchel for each quest world pickup (quests.pickups()).
 //
 // PLACEHOLDERS lists where each one stands (as POI + offset) so world art can
@@ -13,6 +14,7 @@ import { bus } from '../../core/events';
 import { MeshBuilder } from '../../chars/build';
 import { makeLit } from '../../render/lit';
 import { castsDynamic } from '../../render/shadows';
+import { MARK_LIGHT, markLantern, markPost, travelRail } from '../../world/props/marks';
 import { hitchingPost, WOOD } from '../../world/props/town';
 import { POIS, type Poi } from '../../world/pois';
 import { itemName } from '../data';
@@ -59,6 +61,12 @@ export const PLACEHOLDERS: Placeholder[] = (() => {
 })();
 
 const poiById = new Map(POIS.map((p) => [p.id, p]));
+
+/** A mark's shape at each level; null when the packs did not come. */
+function levels(at: (lod: number) => THREE.BufferGeometry | null): THREE.BufferGeometry[] | null {
+  const l = [0, 1, 2].map(at);
+  return l.every((g) => g) ? (l as THREE.BufferGeometry[]) : null;
+}
 const SHOW_RANGE = 120;
 
 interface Prop {
@@ -73,6 +81,8 @@ interface Prop {
   glow: boolean;
   /** Its pillar of light, drawn down as the lens comes near. */
   beam?: THREE.Mesh;
+  /** Its meshes that have a shape for near, middling and far. */
+  forms: { mesh: THREE.Mesh; at: THREE.BufferGeometry[] }[];
 }
 
 function beamMaterial(color: THREE.ColorRepresentation): THREE.ShaderMaterial {
@@ -104,6 +114,11 @@ export class RpgProps {
   private readonly capGeo: THREE.BufferGeometry;
   private readonly hitchGeo: THREE.BufferGeometry;
   private readonly bagGeo: THREE.BufferGeometry;
+  /** The lantern's own light breathes, so a marked spot catches the eye from across a yard. */
+  private readonly lamp = makeLit({ rim: 0.1 });
+  private readonly post: THREE.BufferGeometry[] | null;
+  private readonly lantern: THREE.BufferGeometry[] | null;
+  private readonly hitch: THREE.BufferGeometry[] | null;
   private t = 0;
   private frame = 0;
 
@@ -135,6 +150,10 @@ export class RpgProps {
     m.box(0, 0.18, 0.18, 0.08, 0.1, 0.02, 0xf0c060, 0.9);
     this.bagGeo = m.geometry();
 
+    this.post = levels(markPost);
+    this.lantern = levels(markLantern);
+    this.hitch = levels(travelRail);
+
     for (const ph of PLACEHOLDERS) {
       const p = poiById.get(ph.poi);
       if (!p) continue;
@@ -159,7 +178,7 @@ export class RpgProps {
     group.position.set(x, y, z);
     group.visible = false;
     this.game.gfx.scene.add(group);
-    const prop: Prop = { id, group, pos: group.position, baseY: y, settled: false, tries: 0, live, glow };
+    const prop: Prop = { id, group, pos: group.position, baseY: y, settled: false, tries: 0, live, glow, forms: [] };
     this.props.push(prop);
     return prop;
   }
@@ -169,7 +188,9 @@ export class RpgProps {
     const z = p.z + ph.dz;
     const prop = this.makeProp(ph.id, x, this.groundAt(p, ph.dx, ph.dz), z, false, true);
     prop.beam = this.beam();
-    prop.group.add(this.solid(this.postGeo, this.wood), this.solid(this.capGeo, this.brass), prop.beam);
+    if (this.post && this.lantern) this.form(prop, this.post, this.wood).form(prop, this.lantern, this.lamp);
+    else prop.group.add(this.solid(this.postGeo, this.wood), this.solid(this.capGeo, this.brass));
+    prop.group.add(prop.beam);
     prop.group.rotation.y = Math.atan2(p.x - x, p.z - z);
     this.placed.set(ph.id, prop.pos);
     this.interact.add({
@@ -193,7 +214,8 @@ export class RpgProps {
     const x = p.x + ph.dx;
     const z = p.z + ph.dz;
     const prop = this.makeProp(ph.id, x, this.groundAt(p, ph.dx, ph.dz), z, true, false);
-    prop.group.add(this.solid(this.hitchGeo, this.wood));
+    if (this.hitch) this.form(prop, this.hitch, this.wood);
+    else prop.group.add(this.solid(this.hitchGeo, this.wood));
     prop.group.rotation.y = Math.atan2(p.x - x, p.z - z) + Math.PI / 2;
     this.placed.set(ph.id, prop.pos);
     this.addTravelInteract(p.id, prop.pos);
@@ -216,6 +238,14 @@ export class RpgProps {
     const m = new THREE.Mesh(geo, mat);
     castsDynamic(m);
     return m;
+  }
+
+  /** Give a prop a mesh with a shape for each distance. */
+  private form(prop: Prop, at: THREE.BufferGeometry[], mat: THREE.Material): this {
+    const mesh = this.solid(at[2]!, mat);
+    prop.group.add(mesh);
+    prop.forms.push({ mesh, at });
+    return this;
   }
 
   private beam(): THREE.Mesh {
@@ -296,6 +326,7 @@ export class RpgProps {
     this.beamMat.uniforms.uT!.value = this.t;
     const k = 0.7 + 0.5 * Math.sin(this.t * 3.2);
     (this.brass.uniforms.uEmissive!.value as THREE.Color).setRGB(1 * k, 0.69 * k, 0.25 * k);
+    (this.lamp.uniforms.uTint!.value as THREE.Color).setScalar(0.72 + 0.4 * k);
     const pl = this.game.player.pos;
     const eye = this.game.gfx.camera.position;
     for (let i = 0; i < this.props.length; i++) {
@@ -304,6 +335,10 @@ export class RpgProps {
       const dz = pl.z - p.pos.z;
       const near = p.live && dx * dx + dz * dz < SHOW_RANGE * SHOW_RANGE && Math.abs(pl.y - p.pos.y) < 40;
       if (near !== p.group.visible) p.group.visible = near;
+      if (near && p.forms.length) {
+        const d = eye.distanceTo(p.pos);
+        for (const f of p.forms) f.mesh.geometry = f.at[d < 9 ? 0 : d < 32 ? 1 : 2]!;
+      }
       if (near && p.beam) {
         // The pillar is a mark to find the thing by from across a yard. Stood beside it, four metres
         // of light lay across the drifter and, on a phone, his controls: it draws down to a short
@@ -312,7 +347,8 @@ export class RpgProps {
         const u = Math.min(1, Math.max(0, (d - 4) / 12));
         const k = 0.3 + 0.7 * u * u * (3 - 2 * u);
         p.beam.scale.y = k;
-        p.beam.position.y = 0.6 + 2 * k;
+        // (out of the lantern's glass, where there is a lantern)
+        p.beam.position.y = (p.forms.length ? MARK_LIGHT : 0.6) + 2 * k;
       }
       if (!near || p.settled || (this.frame + i) % 8 !== 0) continue;
       p.tries++;

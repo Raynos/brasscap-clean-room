@@ -1,9 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { hudShow, LINGER, QUEST_OPEN, type HudFacts } from './quiet-logic';
+import { deskIdle, hudShow, LINGER, QUEST_OPEN, type HudFacts } from './quiet-logic';
 
 const rest: HudFacts = { fight: false, hp: 100, hpMax: 100, stamina: 3, staminaMax: 3, sinceStir: Infinity, sinceQuest: Infinity };
 
 describe('a quiet HUD', () => {
+  it('keeps the desktop keys until both recent input and the last ability have settled', () => {
+    expect(deskIdle(3, 4, false, Infinity)).toBe(false);
+    expect(deskIdle(5, 4, true, Infinity)).toBe(false);
+    expect(deskIdle(5, 4, false, 0)).toBe(false);
+    expect(deskIdle(5, 4, false, LINGER - .01)).toBe(false);
+    expect(deskIdle(5, 4, false, LINGER)).toBe(true);
+    expect(deskIdle(5, 9, false, LINGER)).toBe(false);
+  });
+
   it('shows health only in a fight, when not full, or a moment after', () => {
     expect(hudShow(rest).bars).toBe(false);
     expect(hudShow({ ...rest, fight: true }).bars).toBe(true);

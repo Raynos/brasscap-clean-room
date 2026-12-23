@@ -7,6 +7,7 @@
 // on the mesh, so the game keeps poking its uniforms and its blend state as
 // before. When the old renderer is deleted these move to where they are used.
 import * as THREE from 'three/webgpu';
+import { changedPrefix } from '../render/stream';
 import {
   Fn, abs, atan, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, clamp, cos, dot, float, floor, fract, instanceIndex, max, min, mix, mrt, normalView, normalize, positionGeometry,
   positionView, positionViewDirection, positionWorld, pow, reflect, screenSize, select, sin, smoothstep, step, texture, uniform, uv, varying, vec2, vec3, vec4, packNormalToRGB,
@@ -196,7 +197,9 @@ const river: Port = (m, u) => {
     const ridge = float(1).sub(abs(vnoise(bent).mul(2).sub(1)));
     const patch = smoothstep(0.42, 0.7, vnoise(cq.mul(0.6).add(3.1)));
     const crest = smoothstep(0.9, 0.97, ridge).mul(patch).mul(smoothstep(0.4, 1.4, d)).mul(0.55);
-    col.assign(mix(col, vec3(0.9, 0.88, 0.82).mul(lit.mul(0.9).add(0.05)), clamp(foam.mul(0.85).add(streak).add(crest), 0, 1)));
+    // At grazing angles the white lines collapse to bars across the river.
+    const facing = smoothstep(0.12, 0.54, abs(V.y));
+    col.assign(mix(col, vec3(0.9, 0.88, 0.82).mul(lit.mul(0.9).add(0.05)), clamp(foam.mul(0.85).add(streak.add(crest).mul(facing)), 0, 1)));
     // it writes no depth, so it hazes itself
     const f = fogAmount(wp, cameraPosition);
     col.assign(mix(col, f.rgb, f.a));
@@ -266,9 +269,9 @@ export function particleTwin(points: THREE.Points): THREE.Mesh {
   g.setIndex([0, 1, 2, 0, 2, 3]);
   const mk = (name: string, size: number) => {
     const a = new THREE.InstancedBufferAttribute(src.attributes[name].array, size);
-    a.setUsage(THREE.DynamicDrawUsage);
+    a.setUsage(THREE.StreamDrawUsage);
     g.setAttribute('i' + name, a);
-    return a;
+    return { a, source: src.attributes[name], seen: -1 };
   };
   const attrs = [mk('position', 3), mk('aCol', 4), mk('aSize', 1)];
   const old: any = points.material;
@@ -327,7 +330,11 @@ export function particleTwin(points: THREE.Points): THREE.Mesh {
   mesh.onBeforeRender = () => {
     const n = Math.min(src.drawRange.count, src.attributes.aSize.count);
     g.instanceCount = Number.isFinite(n) ? n : 0;
-    for (const a of attrs) a.needsUpdate = true;
+    for (const item of attrs) {
+      if (item.seen === item.source.version) continue;
+      changedPrefix(item.a, g.instanceCount);
+      item.seen = item.source.version;
+    }
   };
   return mesh;
 }

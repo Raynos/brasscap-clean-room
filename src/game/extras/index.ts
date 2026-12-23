@@ -3,6 +3,7 @@
 // after the train and ticks it. Console: __bc.game.extras (see goto / journal).
 import { ACTIVITIES, getActivity } from '../data/activities';
 import { loadPortraits } from '../../world/props/portraits';
+import { loadCuts } from '../../world/props/jobs';
 import { COLLECT_SETS, getCollectible } from '../data/collectibles';
 import { CONTAINERS, containerFlag, getContainer } from '../data/containers';
 import { HAPPENINGS, HAPPENING_SITES, getHappening } from '../data/happenings';
@@ -76,7 +77,12 @@ export class Extras implements System {
     this.activities = new Activities(g, this.hud);
     // nothing new comes up over a race, or over a boss: the Queen's hunt and a boss's fight have the stage
     this.happenings.busy = () => this.payroll.active || !!this.activities.run || !!g.story?.director.scene || !!g.queen?.mob || g.mobs.list.some((m) => m.def.boss && m.aggro && !m.dead);
-    this.activities.busy = () => this.payroll.active || !!this.happenings.run;
+    this.happenings.talking = () => g.rpg.npcs.list.some((n) => n.talking);
+    this.happenings.carried = () => !!g.train.riding || g.rides.lifts.some((l) => l.riding);
+    this.activities.busy = () => {
+      const last = this.payroll.active && g.train.vehicles.at(-1);
+      return last ? { name: 'Silver payroll', x: last.pos.x, z: last.pos.z } : this.happenings.where();
+    };
   }
 
   update(dt: number): void {
@@ -84,6 +90,7 @@ export class Extras implements System {
       this.inkRequested = true;
       const prints = this.g.world.dresser.packs.prints;
       void loadPortraits().then(ready => { if (ready) prints.reprint?.('wanted-'); });
+      if (prints.has('job-')) void loadCuts().then(ready => { if (ready) prints.reprint?.('job-'); });
     }
     this.railway.update(dt);
     this.bugle.update(dt);
@@ -93,9 +100,21 @@ export class Extras implements System {
     this.collect.update(dt);
     this.containers.update(dt);
     this.happenings.update(dt);
+    this.point();
     this.activities.update(dt);
     this.hud.update(dt);
   }
+
+  /** What is happening is on the map with the quests, with an arrow when it is off the edge. */
+  private point(): void {
+    const at = this.happenings.where();
+    const was = this.pointed;
+    if (at && was && at.name === was.name && Math.hypot(at.x - was.x, at.z - was.z) < 4) return;
+    if (!at && !was) return;
+    this.pointed = at;
+    this.g.rpg.quests.pointAt(at && { questId: '', label: at.name, x: at.x, z: at.z });
+  }
+  private pointed: { name: string; x: number; z: number } | null = null;
 
   /** Everything a Records tab in the journal would show (no panel draws it yet). */
   journal(): Journal {

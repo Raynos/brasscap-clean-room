@@ -11,3 +11,11 @@ it('does not leave a stale effect on a new target', () => {
   expect(foeEffects({ ...m, dead: true })).toBe('');
   expect(foeEffects(null)).toBe('');
 });
+
+it('shows flat armour and fractional effects in their own units on a desk', () => {
+  expect(riderEffects([
+    { source: 'oil', stat: 'armor', amount: 25, remaining: 11.3 },
+    { source: 'slow', stat: 'moveSpeed', amount: -.12, remaining: 3 },
+    { source: 'expired', stat: 'power', amount: .12, remaining: 0 },
+  ], true)).toBe('Armour +25 12s · Speed −12% 3s');
+});

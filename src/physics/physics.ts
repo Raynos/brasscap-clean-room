@@ -3,6 +3,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
 import type { TerrainChunk } from '../world/terrain';
+import { strikesFence, type Fence } from './fence';
 import { RockColumns } from './rock';
 
 export { RAPIER };
@@ -45,6 +46,7 @@ export interface RayHit {
 
 const _ray = { origin: { x: 0, y: 0, z: 0 }, dir: { x: 0, y: 0, z: 0 } };
 const _hit: RayHit = { dist: 0, point: new THREE.Vector3(), normal: new THREE.Vector3(), collider: null as unknown as RAPIER.Collider };
+const _to = new THREE.Vector3();
 const IDENT = { x: 0, y: 0, z: 0, w: 1 };
 
 export class Physics {
@@ -146,10 +148,24 @@ export class Physics {
 
   // ------------------------------------------------------------ static props
 
-  addBox(center: THREE.Vector3, half: THREE.Vector3, quat?: THREE.Quaternion, group = GROUPS_WORLD): RAPIER.Collider {
+  /** `fence`: the box is a fence's, whole to a body, but a bullet meets only the rails and stakes in it (`shot`). */
+  addBox(center: THREE.Vector3, half: THREE.Vector3, quat?: THREE.Quaternion, group = GROUPS_WORLD, fence?: Fence): RAPIER.Collider {
     const desc = RAPIER.ColliderDesc.cuboid(half.x, half.y, half.z)
       .setTranslation(center.x, center.y, center.z)
       .setCollisionGroups(group);
+    if (quat) desc.setRotation(quat);
+    const c = this.world.createCollider(desc);
+    if (fence) this.fences.set(c.handle, fence);
+    return c;
+  }
+  /** The boxes that are fences, and what a bullet meets of each (fence.ts). */
+  readonly fences = new Map<number, Fence>();
+
+  /** A convex solid round `points` (x, y, z in turn, metres about `at`, turned by `quat`): a roof to its slopes. */
+  addHull(at: THREE.Vector3, points: Float32Array, quat?: THREE.Quaternion, group = GROUPS_WORLD): RAPIER.Collider {
+    const desc = RAPIER.ColliderDesc.convexHull(points);
+    if (!desc) throw new Error('addHull: the points enclose nothing');
+    desc.setTranslation(at.x, at.y, at.z).setCollisionGroups(group);
     if (quat) desc.setRotation(quat);
     return this.world.createCollider(desc);
   }
@@ -191,6 +207,58 @@ export class Physics {
     _hit.normal.set(h.normal.x, h.normal.y, h.normal.z);
     _hit.collider = h.collider;
     return _hit;
+  }
+
+  /** What a bullet (or a thrown thing) meets first: as `raycast`, but it goes between a fence's rails and over them. The returned object is reused. */
+  shot(origin: THREE.Vector3, dir: THREE.Vector3, maxDist: number, filter = QUERY_SOLID): RayHit | null {
+    const r = this.ray;
+    this.flown.clear();
+    let wood = -1;
+    let of: RAPIER.Collider | null = null;
+    for (;;) {
+      r.origin.x = origin.x;
+      r.origin.y = origin.y;
+      r.origin.z = origin.z;
+      r.dir.x = dir.x;
+      r.dir.y = dir.y;
+      r.dir.z = dir.z;
+      const h = this.world.castRayAndGetNormal(r, wood < 0 ? maxDist : wood, true, undefined, filter, undefined, undefined, this.flown.size ? this.unflown : undefined);
+      if (h) {
+        const f = this.fences.get(h.collider.handle);
+        if (f) {
+          // through its box: on, as far as the wood it strikes in there, if it does
+          this.flown.add(h.collider.handle);
+          const t = strikesFence(f, origin, dir);
+          if (t >= 0 && t <= maxDist && (wood < 0 || t < wood)) {
+            wood = t;
+            of = h.collider;
+            const [ax, , az] = f.a;
+            const [bx, , bz] = f.b;
+            _hit.normal.set(bz - az, 0, ax - bx).normalize();
+            if (_hit.normal.dot(dir) > 0) _hit.normal.negate();
+          }
+          continue;
+        }
+        wood = h.timeOfImpact;
+        of = h.collider;
+        _hit.normal.set(h.normal.x, h.normal.y, h.normal.z);
+      }
+      if (!of) return null;
+      _hit.dist = wood;
+      _hit.point.copy(dir).multiplyScalar(wood).add(origin);
+      _hit.collider = of;
+      return _hit;
+    }
+  }
+  /** Fences the shot under way has gone through. */
+  private readonly flown = new Set<number>();
+  private readonly unflown = (c: RAPIER.Collider) => !this.flown.has(c.handle);
+
+  /** True if a bullet would get from a to b past everything built and the rock (see `shot`). */
+  clearShot(a: THREE.Vector3, b: THREE.Vector3): boolean {
+    _to.subVectors(b, a);
+    const d = _to.length();
+    return d < 1e-3 || !this.shot(a, _to.divideScalar(d), d - 0.05, QUERY_WORLD_ONLY);
   }
 
   /** Height of the first solid surface below (x, y, z), or -Infinity. */
@@ -254,8 +322,17 @@ export class Physics {
   /** Lens-only colliders the sweep under way starts inside (see `sphereCast`). */
   private readonly around = new Set<number>();
 
+  /**
+   * How far the solids of the car he rides stand ahead of the car as it is drawn, and of him: they are set to
+   * where it will be next, a frame's travel on. The lens's sweeps go along with them. Without it, at 30 frames
+   * a second and 13 m/s, a wall 0.4 m behind his back was on him, and the arm shut into his collar.
+   */
+  readonly lead = new THREE.Vector3();
+  private readonly led = new THREE.Vector3();
+
   /** Sweep a sphere; returns the distance travelled before touching (maxDist if clear). */
   sphereCast(origin: THREE.Vector3, dir: THREE.Vector3, radius: number, maxDist: number, filter = QUERY_SOLID, skipThin = false): number {
+    if (skipThin) origin = this.led.copy(origin).add(this.lead);
     const shape = (this._ball ??= new RAPIER.Ball(radius));
     shape.radius = radius;
     // a lens-only collider the sweep starts in is passed, not stopped at: the drifter

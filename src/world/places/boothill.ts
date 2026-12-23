@@ -19,9 +19,10 @@ import type { MeshBuilder } from '../../chars/build';
 import { mixCol, shade, type Col } from '../../chars/build';
 import { fbm2, hash1, hash2, noise2 } from '../../core/noise';
 import { GROUPS_WORLD } from '../../physics/physics';
-import type { Dresser } from '../dress';
+import { CELL, type Dresser } from '../dress';
 import { building } from './frontier';
 import { WOOD, barrel, crate, lanternBody } from '../props/town';
+import { familyRail, gravePiece } from './graves';
 import { roadEdge } from '../roads';
 import type { KeepOut } from '../scatter';
 
@@ -316,6 +317,7 @@ function heap(m: MeshBuilder, x: number, y: number, z: number, rx: number, h: nu
  * framed by a berm of thrown-up earth with plumb inner faces. Long axis z.
  */
 function pit(m: MeshBuilder, w: number, l: number, seed: number): void {
+  if (gravePiece(m, 'open_grave', 0, 0, 0, 0, [w / 0.95, 1, l / 2.2])) return;
   m.box(0, 0.015, 0, w, 0.03, l, DARK, 0);
   const b = 0.5;
   const h = 0.34;
@@ -487,6 +489,7 @@ function flags(m: MeshBuilder, x0: number, x1: number, z0: number, z1: number, y
 
 /** A run of wrought-iron railing along local x from 0 to len, with an optional gap for a gate. */
 function ironRun(m: MeshBuilder, len: number, h: number, gap0 = -1, gap1 = -1): void {
+  if (familyRail(m, len, h, gap0, gap1)) return;
   const rail = (a: number, b: number): void => {
     m.box((a + b) / 2, h * 0.84, 0, b - a, 0.04, 0.03, IRON, 0.4);
     m.box((a + b) / 2, 0.18, 0, b - a, 0.04, 0.03, IRON, 0.4);
@@ -556,10 +559,12 @@ type Kind = (typeof KINDS)[number];
 function registerMarkers(d: Dresser): void {
   const FAR = 320; // whole rings still read from across the mesa
   // plain plank cross: 30 tris
+  // These two rows are dense. A 50 m square would promote up to 78
+  // markers to their closest shape just for passing one end of the row.
   d.kind('bh_cross', (m) => {
     cross(m, 1.42, 0.78, 0.13, BLEACHED);
     mound(m, 0.18, 2.0, 0.44, 0.19, EARTH);
-  }, 'none', true, FAR);
+  }, 'none', true, FAR, CELL / 2, { made: 'grave_cross', reach: [4, 15] });
   // the old leaning cross, arm knocked askew, mound sunk: 30 tris
   d.kind('bh_lean', (m) => {
     m.push().rotate(0.12, 0, 0.24);
@@ -594,7 +599,7 @@ function registerMarkers(d: Dresser): void {
     roundTop(m, 0.56, 0.98, 0.06, GREYWOOD);
     m.box(0, 0.6, 0.034, 0.34, 0.18, 0.01, shade(GREYWOOD, 0.55), 0);
     mound(m, 0.18, 2.0, 0.44, 0.16, EARTH);
-  }, 'none', true, FAR);
+  }, 'none', true, FAR, CELL / 2, { made: 'grave_board', reach: [4, 15] });
   // stone slab on a plinth: 40 tris
   d.kind('bh_stone', (m) => {
     mbox(m, 0, 0.02, 0, 0.7, 0.2, 0.28, shade(STONE, 0.85));
@@ -602,7 +607,7 @@ function registerMarkers(d: Dresser): void {
     roundTop(m, 0.56, 0.84, 0.14, STONE);
     m.pop();
     mound(m, 0.2, 2.0, 0.44, 0.13, shade(EARTH, 0.96));
-  }, 'none', true, FAR);
+  }, 'none', true, FAR, CELL, { made: 'grave_stone', reach: [4, 15] });
   // a boot sticking up out of a shallow grave, a stick cross at its head: 54 tris
   d.kind('bh_boot', (m) => {
     mound(m, 0.15, 1.9, 0.42, 0.22, shade(EARTH, 1.05));
@@ -644,7 +649,7 @@ function registerMarkers(d: Dresser): void {
       m.box(0, 0, 0, w, 0.56, w * (0.7 + 0.5 * rnd(i * 8.3)), shade(i % 3 ? 0x8a6c5a : 0x9a8474, 0.78 + 0.3 * rnd(i * 7.7)), 0);
       m.pop();
     }
-  }, 'none', true, FAR);
+  }, 'none', true, FAR, CELL, { made: 'cairn', reach: [4, 15] });
 }
 
 /** Sector density round the butte: densest in the east yard by the gate, thinner west. */
@@ -959,6 +964,13 @@ function picketFence(d: Dresser, pts: [number, number][], seed: number): void {
     const y0 = g.heightAt(ax, az);
     const gy = (s: number): number => g.heightAt(ax + ux * s, az + uz * s) - y0;
     const decay = (s: number): number => Math.pow((run + s) / total, 1.6); // 0 whole .. 1 gone
+    // what still stands of each bay, for the bullets (physics/fence.ts): pickets this close are a wall as high as they reach
+    const nc = Math.max(1, Math.round(len / 2));
+    const bays = Array.from({ length: nc }, (_, k) => {
+      const [s0, s1] = [(k / nc) * len, ((k + 1) / nc) * len];
+      const foot = (s: number): [number, number, number] => [ax + ux * s, y0 + gy(s), az + uz * s];
+      return { s0, a: foot(s0), b: foot(s1), line: (s: number) => gy(s0) + ((gy(s1) - gy(s0)) * (s - s0)) / (s1 - s0), stakes: [] as [number, number, number][] };
+    });
     d.place(
       ax,
       az,
@@ -1000,6 +1012,8 @@ function picketFence(d: Dresser, pts: [number, number][], seed: number): void {
             continue;
           }
           const h = 1.12 + 0.1 * rnd(seed + s * 9.1) - (u > 0.9 ? 0.4 : 0);
+          const bay = bays[Math.min(nc - 1, Math.floor((s / len) * nc))]!;
+          bay.stakes.push([s - bay.s0, len / nk / 2, 0.1 + h + gy(s) - bay.line(s)]);
           m.push().translate(s, gy(s) + 0.1, 0.035).rotate(0, 0, (rnd(seed * 5 + s * 4.1) - 0.5) * (0.06 + dk * 0.5));
           m.box(0, h / 2, 0, 0.1, h, 0.025, shade(BLEACHED, 0.72 + 0.34 * rnd(seed * 2 + s * 6.7)), 0);
           m.pop();
@@ -1008,12 +1022,10 @@ function picketFence(d: Dresser, pts: [number, number][], seed: number): void {
       y0,
     );
     // solid while it still stands
-    const nc = Math.max(1, Math.round(len / 2));
-    for (let k = 0; k < nc; k++) {
+    bays.forEach(({ a, b, stakes }, k) => {
       const s = ((k + 0.5) / nc) * len;
-      if (decay(s) > 0.55) continue;
-      d.solid(ax, az, yaw, y0, s, gy(s) + 0.55, 0, len / nc / 2, 0.6, 0.07);
-    }
+      if (decay(s) <= 0.55) d.solid(ax, az, yaw, y0, s, gy(s) + 0.55, 0, len / nc / 2, 0.6, 0.07, { a, b, rails: [], stakes });
+    });
     run += len;
   }
 }
@@ -1692,6 +1704,7 @@ function buildFamilyPlot(d: Dresser): void {
   const HW = 2.7;
   const HD = 2.1;
   const H = 1.1;
+  const IRONS = [0.4, 0.22 + H * 0.84]; // the two rails of `ironRun` over the foot of its solid
   const gy = d.ground.heightAt(x, z);
   d.place(
     x,
@@ -1727,11 +1740,13 @@ function buildFamilyPlot(d: Dresser): void {
       m.box(0.52, 1.2, 0, 1.05, 0.04, 0.03, IRON, 0.45);
       m.pop();
       // the obelisk for the father
-      mbox(m, -1.2, 0.2, 0.6, 1.1, 0.4, 1.1, STONE_D);
-      mbox(m, -1.2, 0.6, 0.6, 0.8, 0.5, 0.8, MARBLE);
-      m.taper(-1.2, 1.9, 0.6, 0.58, 2.1, 0.58, 0.62, 0.62, MARBLE, 0.1);
-      m.taper(-1.2, 3.08, 0.6, 0.36, 0.3, 0.36, 0.05, 0.05, shade(MARBLE, 1.05), 0.1);
-      mbox(m, -1.2, 0.62, 0.6 - 0.41, 0.5, 0.26, 0.02, shade(MARBLE, 0.7));
+      if (!gravePiece(m, 'obelisk', -1.2, 0, 0.6, Math.PI)) {
+        mbox(m, -1.2, 0.2, 0.6, 1.1, 0.4, 1.1, STONE_D);
+        mbox(m, -1.2, 0.6, 0.6, 0.8, 0.5, 0.8, MARBLE);
+        m.taper(-1.2, 1.9, 0.6, 0.58, 2.1, 0.58, 0.62, 0.62, MARBLE, 0.1);
+        m.taper(-1.2, 3.08, 0.6, 0.36, 0.3, 0.36, 0.05, 0.05, shade(MARBLE, 1.05), 0.1);
+        mbox(m, -1.2, 0.62, 0.6 - 0.41, 0.5, 0.26, 0.02, shade(MARBLE, 0.7));
+      }
       // the mother, the sons
       const stone = (sx: number, sz: number, w: number, h: number, c: Col, t: number): void => {
         m.push().translate(sx, 0.05, sz).rotate(t, Math.PI, t * 0.5);
@@ -1751,10 +1766,10 @@ function buildFamilyPlot(d: Dresser): void {
     },
     gy,
   );
-  d.solid(x, z, yaw, gy, 0, 0.6, HD, HW, 0.7, 0.07);
+  d.rails(x, z, yaw, gy, 0, 0.6, HD, HW, 0.7, 0.07, IRONS, 0.02);
   for (const sx of [-1, 1]) {
-    d.solid(x, z, yaw, gy, sx * HW, 0.6, 0, 0.07, 0.7, HD);
-    d.solid(x, z, yaw, gy, sx * (HW / 2 + 0.3), 0.6, -HD, HW / 2 - 0.3, 0.7, 0.07);
+    d.rails(x, z, yaw, gy, sx * HW, 0.6, 0, 0.07, 0.7, HD, IRONS, 0.02);
+    d.rails(x, z, yaw, gy, sx * (HW / 2 + 0.3), 0.6, -HD, HW / 2 - 0.3, 0.7, 0.07, IRONS, 0.02);
   }
   d.solid(x, z, yaw, gy, -1.2, 1.5, 0.6, 0.45, 1.5, 0.45);
 }

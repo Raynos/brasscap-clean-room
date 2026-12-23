@@ -1,7 +1,7 @@
+import type { Aim } from './map/marker';
 import type { Waypoint } from '../game/quests/types';
 
-export function bearing(dx: number, dz: number, yaw: number) {
-  const range = Math.hypot(dx, dz);
+export function bearing(dx: number, dz: number, yaw: number, range = Math.hypot(dx, dz)) {
   if (range <= 10) return;
   const d = yaw - Math.atan2(dx, dz);
   const turn = Math.atan2(Math.sin(d), Math.cos(d));
@@ -11,11 +11,11 @@ export function bearing(dx: number, dz: number, yaw: number) {
 /** One light brass arrow, updated with the minimap. The sight line stays clear. */
 export class GunGuide {
   private el?: HTMLElement;
-  update(root: HTMLElement, points: readonly Waypoint[], pos: { x: number; z: number }, yaw: number): void {
+  update(root: HTMLElement, points: readonly Waypoint[], pos: { x: number; z: number }, yaw: number, aim?: Aim): void {
     const id = root.classList.contains('fp') && !root.classList.contains('desktop')
       ? root.querySelector<HTMLElement>('.tracker [data-q]')?.dataset.q : undefined;
     const to = id && points.find(w => w.questId === id);
-    const guide = to && bearing(to.x - pos.x, to.z - pos.z, yaw);
+    const guide = to && bearing(to.x - pos.x, to.z - pos.z, yaw, to === points[0] ? aim?.remaining : undefined);
     if (!guide) {
       if (this.el) this.el.hidden = true;
       return;

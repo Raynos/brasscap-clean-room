@@ -8,10 +8,11 @@ import { fbm3, hash1 } from '../../core/noise';
 import type { Dresser } from '../dress';
 import { nameBoard } from './boards';
 import { UNDERHALT_Y, chamber, galleryPath, type Chamber } from '../mines';
-import { WOOD, barrel, bench, crate, lanternBody, telegraphPole } from '../props/town';
+import { WOOD, barrel, bench, crate, lanternBody, made, telegraphPole } from '../props/town';
 import { nearestTrackS, trackFrame } from '../rail';
 import type { KeepOut } from '../scatter';
 import { chamberLamps, hang, oreCart, sheave } from './workings';
+import { winchStand } from '../props/held';
 
 const TIM: Col = 0x5a4130;
 const TIM_D: Col = 0x46321f;
@@ -2268,6 +2269,7 @@ function motherLode(d: Dresser): void {
   croweFurnace(d, c);
   croweDrill(d, c);
   croweChains(d, c, TIP);
+  winchStand(d); // where Sam works it
 
   // ---- by the back door: cases marked for the next train out, and a lamp to load by
   {
@@ -2420,6 +2422,14 @@ export function potStove(m: MeshBuilder, x: number, y: number, z: number, pipeTo
 /** A rack of track tools leaning along local x, their heads to local +z. */
 export function toolRack(m: MeshBuilder, x: number, y: number, z: number, yaw: number, len: number, seed: number): void {
   m.push().translate(x, y, z).rotate(0, yaw, 0);
+  // (art/mine: one for each two metres)
+  const racks = Math.max(1, Math.round(len / 2));
+  let there = true;
+  for (let i = 0; i < racks && there; i++) there = made(m, 'tool_rack', ((i + 0.5) / racks - 0.5) * len, 0, 0, 0);
+  if (there) {
+    m.pop();
+    return;
+  }
   for (const sx of [-1, 1]) {
     tbox(m, (sx * len) / 2, 0.9, 0, 0.1, 1.8, 0.1, TIM_D);
     m.rod([(sx * len) / 2, 0, 0.55], [(sx * len) / 2, 1.2, 0.04], 0.04, 0.04, 4, TIM_D, 0);
@@ -3547,10 +3557,12 @@ function aditMouth(d: Dresser, keep: KeepOut[]): void {
         m.pop();
         // the powder box, red, well away from the lamp
         m.push().translate(-3.6, y(-3.6, 0.9), 0.9).rotate(0, 0.3, 0);
-        m.box(0, 0.35, 0, 1.0, 0.7, 0.6, 0x8c2a1e, 0);
-        m.box(0, 0.72, 0, 1.08, 0.06, 0.68, 0x6a2018, 0);
-        for (const sx of [-0.35, 0.35]) m.box(sx, 0.35, 0.31, 0.06, 0.7, 0.02, IRON, 0.4);
-        m.box(0, 0.5, 0.32, 0.12, 0.14, 0.04, BRASS, 0.5);
+        if (!made(m, 'powder_chest', 0, 0, 0, 0)) {
+          m.box(0, 0.35, 0, 1.0, 0.7, 0.6, 0x8c2a1e, 0);
+          m.box(0, 0.72, 0, 1.08, 0.06, 0.68, 0x6a2018, 0);
+          for (const sx of [-0.35, 0.35]) m.box(sx, 0.35, 0.31, 0.06, 0.7, 0.02, IRON, 0.4);
+          m.box(0, 0.5, 0.32, 0.12, 0.14, 0.04, BRASS, 0.5);
+        }
         m.pop();
         bench(m, -3.3, 2.6, Math.PI / 2 - 0.2, y(-3.3, 2.6));
         m.cyl(-3.2, y(-3.2, 3.5), y(-3.2, 3.5) + 0.22, 3.5, 0.09, 0.09, 7, shade(TIN, 0.7), 0.4);
@@ -3736,22 +3748,24 @@ export function shaftStation(d: Dresser, id: string, at: { board: Spot; bench: S
       z,
       yaw,
       (m) => {
-        for (const sx of [-1, 1]) tbox(m, sx * 0.32, 0.05, 0, 0.12, 0.1, 0.66, TIM_D);
-        m.box(0, 0.36, 0, 1.0, 0.52, 0.6, 0x8a2a20, 0);
-        m.push().translate(0, 0.62, -0.3).rotate(0.14, 0, 0);
-        m.box(0, 0.03, 0.31, 1.06, 0.06, 0.66, 0x7a241c, 0);
-        m.pop();
-        for (const sx of [-1, 1]) {
-          m.box(sx * 0.32, 0.36, 0.305, 0.07, 0.54, 0.012, IRON, 0.5);
-          m.box(sx * 0.32, 0.36, -0.305, 0.07, 0.54, 0.012, IRON, 0.5);
+        if (!made(m, 'powder_chest', 0, 0, 0, 0)) {
+          for (const sx of [-1, 1]) tbox(m, sx * 0.32, 0.05, 0, 0.12, 0.1, 0.66, TIM_D);
+          m.box(0, 0.36, 0, 1.0, 0.52, 0.6, 0x8a2a20, 0);
+          m.push().translate(0, 0.62, -0.3).rotate(0.14, 0, 0);
+          m.box(0, 0.03, 0.31, 1.06, 0.06, 0.66, 0x7a241c, 0);
+          m.pop();
+          for (const sx of [-1, 1]) {
+            m.box(sx * 0.32, 0.36, 0.305, 0.07, 0.54, 0.012, IRON, 0.5);
+            m.box(sx * 0.32, 0.36, -0.305, 0.07, 0.54, 0.012, IRON, 0.5);
+          }
+          m.box(0, 0.56, 0.31, 0.08, 0.14, 0.03, IRON, 0.5);
+          m.box(0, 0.47, 0.33, 0.07, 0.08, 0.03, BRASS, 0.6);
+          // the white diamond that means powder
+          m.push().translate(0, 0.33, 0.306).rotate(0, 0, Math.PI / 4);
+          m.box(0, 0, 0, 0.2, 0.2, 0.01, 0xe0d8c8, 0);
+          m.box(0, 0, 0.004, 0.11, 0.11, 0.01, 0x8a2a20, 0);
+          m.pop();
         }
-        m.box(0, 0.56, 0.31, 0.08, 0.14, 0.03, IRON, 0.5);
-        m.box(0, 0.47, 0.33, 0.07, 0.08, 0.03, BRASS, 0.6);
-        // the white diamond that means powder
-        m.push().translate(0, 0.33, 0.306).rotate(0, 0, Math.PI / 4);
-        m.box(0, 0, 0, 0.2, 0.2, 0.01, 0xe0d8c8, 0);
-        m.box(0, 0, 0.004, 0.11, 0.11, 0.01, 0x8a2a20, 0);
-        m.pop();
         // fuse, and the wooden tamping stick laid across
         for (let k = 0; k < 8; k++) {
           const a0 = (k / 8) * Math.PI * 2;

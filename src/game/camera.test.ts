@@ -98,3 +98,73 @@ describe('off a roof to the car in front', () => {
     expect(rest.getSize(v).length()).toBeLessThan(0.25);
   }, 120_000);
 });
+
+// A new game's first picture, on the caboose before its cupola: the cars' solids are set a frame's travel ahead of him,
+// and at 30 frames a second the cupola was on him: the arm shut into his collar and the picture was the inside of a coat.
+describe('on a moving roof, at any frame rate', () => {
+  it.each([60, 30, 20])('the cupola behind him does not shut the arm at %i frames a second', async (fps) => {
+    const ph = await Physics.create();
+    const m = buildCaboose();
+    const dt = 1 / fps;
+    const ahead = 12.8 * dt;
+    for (const b of m.boxes) ph.addBox(new THREE.Vector3(b.c[0], b.c[1], b.c[2] + ahead), new THREE.Vector3(...b.h), undefined, GROUPS_PLATFORM);
+    ph.step();
+    const cam = new CameraRig(new THREE.PerspectiveCamera(60, 402 / 874, 0.12, 500), ph);
+    const pl = new Player(ph, new THREE.Scene());
+    const roof = m.decks[0]!;
+    pl.teleport(0, roof.y + 0.06, 2, 0, false); // (where he stands in the game: 0.8 m from the cupola)
+    cam.pitch = -0.12;
+    const least = (): number => {
+      let l = Infinity;
+      for (let i = 0; i < fps * 2; i++) {
+        cam.update(dt, pl);
+        l = Math.min(l, cam.boomNow);
+      }
+      return l;
+    };
+    ph.lead.set(0, 0, ahead);
+    expect(least()).toBeGreaterThan(3);
+    // (and it is the lead that does it)
+    if (fps === 20) {
+      ph.lead.set(0, 0, 0);
+      expect(least()).toBeLessThan(0.5);
+    }
+  }, 120_000);
+});
+
+// The Judge's vultures with the thumb turning the view up at them: the lens lay on the ground in the sage, over 15% of
+// the picture in 5 looks of 28.
+describe('looking up at a foe overhead', () => {
+  it.each([
+    ['on a phone', 402 / 874],
+    ['on a desktop', 1440 / 900],
+  ])('the lens keeps off the ground, and both are in the picture %s', async (_, aspect) => {
+    const ph = await Physics.create();
+    ph.addBox(new THREE.Vector3(0, -0.5, 0), new THREE.Vector3(40, 0.5, 40));
+    ph.step();
+    const pl = new Player(ph, new THREE.Scene());
+    const v = new THREE.Vector3();
+    for (const [up, far] of [[3, 2.5], [3.5, 4], [4.5, 6]] as const) {
+      const lens = new THREE.PerspectiveCamera(60, aspect, 0.12, 500);
+      const cam = new CameraRig(lens, ph);
+      const foe = { x: 0.4, y: up, z: far };
+      cam.pitch = -0.12;
+      cam.director.ask('fight', { rank: 'fight', arm: 4.3, lift: 0, second: foe, tall: 1 });
+      for (let i = 0; i < 180; i++) {
+        pl.teleport(0, 0, 0, 0, false);
+        // (the thumb on the foe all the time, as the check's own hand is)
+        const want = Math.atan2(foe.y + 0.6 - lens.position.y, Math.hypot(foe.x - lens.position.x, foe.z - lens.position.z));
+        cam.pitch += Math.max(-0.12, Math.min(0.12, want - cam.pitch));
+        cam.director.idle = 0;
+        cam.update(1 / 60, pl);
+      }
+      lens.updateMatrixWorld(true);
+      const at = `${up} m up, ${far} m off, lens ${lens.position.toArray().map((a) => a.toFixed(2))}, pitch ${cam.pitch.toFixed(2)}`;
+      expect(lens.position.y, at).toBeGreaterThan(0.55);
+      const him = v.set(0, 1.3, 0).project(lens).y;
+      expect(Math.abs(him), `him: ${at}`).toBeLessThan(0.95);
+      const it2 = v.set(foe.x, foe.y + 0.5, foe.z).project(lens).y;
+      expect(Math.abs(it2), `the foe: ${at}`).toBeLessThan(0.98);
+    }
+  }, 60_000);
+});

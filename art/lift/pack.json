@@ -13,6 +13,71 @@
       "size": [0.08, 0.3, 0.07],
       "max": [600, 120, 60],
       "hangs": true
+    },
+    "lift_cage": {
+      "why": "the cage of all five lifts, its floor at 0 (game/rides.ts carries it)",
+      "size": [2.83, 3.65, 2.83],
+      "max": [4700, 1050, 340],
+      "hangs": true
+    },
+    "lift_gate": {
+      "why": "across both open ends of every cage while it moves",
+      "size": [2.17, 0.45, 0.09],
+      "max": [1100, 100, 60],
+      "hangs": true
+    },
+    "lift_fence": {
+      "why": "round every landing while its cage is away",
+      "size": [3.01, 1.1, 3.01],
+      "max": [3900, 420, 150]
+    },
+    "lift_gallows": {
+      "why": "over the Long Drop's cage, at the pier's end (canyon.ts)",
+      "size": [3.82, 9.2, 6.5],
+      "max": [4200, 920, 360],
+      "near": [20, 70],
+      "far": 700
+    },
+    "lift_sheave": {
+      "why": "the Long Drop's wheel, on the gallows: it turns with the rope",
+      "size": [0.34, 2.09, 2.09],
+      "max": [1250, 310, 170],
+      "hangs": true,
+      "near": [14, 50],
+      "far": 420
+    },
+    "lift_drum": {
+      "why": "the Long Drop's winding drum, on its bed: it turns with the rope",
+      "size": [2.84, 2.1, 2.1],
+      "max": [4100, 280, 140],
+      "hangs": true,
+      "near": [14, 50],
+      "far": 260
+    },
+    "lift_engine": {
+      "why": "the bed, bearings and engine at the pier's root",
+      "size": [4.21, 2.05, 2.71],
+      "max": [2000, 540, 170],
+      "near": [14, 48],
+      "far": 300
+    },
+    "lift_boiler": {
+      "why": "beside the engine, its fire showing",
+      "size": [1.98, 5.2, 2.04],
+      "max": [2700, 680, 250],
+      "near": [14, 48],
+      "far": 420
+    },
+    "winch": {
+      "why": "in the cavern of raw silver, where Sam works: the stand (scenes/crowe.jpg, third frame)",
+      "size": [1.6, 1.21, 1.06],
+      "max": [600, 220, 100]
+    },
+    "winch_drum": {
+      "why": "what turns on it, and the bar Sam holds in both hands",
+      "size": [2.08, 0.84, 0.84],
+      "max": [2800, 300, 200],
+      "hangs": true
     }
   }
 }

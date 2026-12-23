@@ -140,6 +140,16 @@
       "max": [1726, 382, 116],
       "near": [12, 52],
       "far": 520
+    },
+    "skirt": {
+      "why": "for World to sow at the foot of a clump: stones and litter, no earth",
+      "size": [1.23, 0.1, 0.87],
+      "max": [200, 60, 24]
+    },
+    "dung": {
+      "why": "for World to sow on the riding trails and by the rails",
+      "size": [0.33, 0.13, 0.23],
+      "max": [220, 24, 12]
     }
   }
 }

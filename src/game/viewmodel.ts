@@ -7,6 +7,7 @@ import { makeLit } from '../render/lit';
 import { buildArm } from './arms';
 import type { FolkFile } from '../chars/folk/file';
 import type { Humanoid } from '../chars/humanoid';
+import type { Finish } from '../chars/iron-finish';
 import type { WeaponClass } from './defs';
 import { aimAt, DRAW_FIRE, drawPose, feedPhase, reloadLength, type Reload } from './hands-logic';
 
@@ -87,8 +88,8 @@ export class Viewmodel {
   }
 
   private fittings = 0;
-  set(cls: WeaponClass | null, fittings = 0): void {
-    if (cls === this.cls && this.fittings === fittings) return;
+  set(cls: WeaponClass | null, fittings = 0, item?: Finish): void {
+    if (cls === this.cls && this.fittings === fittings && this.gunR?.item === item?.id) return;
     this.fittings = fittings;
     this.cls = cls;
     this.round.length = this.grips.length = 0;
@@ -102,7 +103,7 @@ export class Viewmodel {
     this.gunR = this.gunL = null;
     if (!cls) return;
     const mk = (g: THREE.Group, mirror: boolean): WeaponModel => {
-      const w = buildWeapon(cls, undefined, fittings);
+      const w = buildWeapon(cls, undefined, fittings, item);
       // weapons point +z; the camera looks down -z
       const turn = new THREE.Group();
       turn.rotation.y = Math.PI;
@@ -179,6 +180,7 @@ export class Viewmodel {
     const i = this.cls === 'revolvers' ? this.side : 0;
     this.kickV[i]! += 13 * strength;
     this.pull[i] = 0.17;
+    (i ? this.gunL : this.gunR)?.action?.fire();
     if (this.cls === 'revolvers') this.side = 1 - this.side;
     if (this.cls === 'lever') this.leverT = 0;
   }
@@ -190,6 +192,15 @@ export class Viewmodel {
 
   cancelReload(): void {
     this.reloadT = -1;
+  }
+
+  /** Ejection point at arm's length, in the same space as muzzle(). */
+  breech(camera: THREE.Camera, out: THREE.Vector3, left: boolean): THREE.Vector3 {
+    const gun = left && this.gunL ? this.gunL : this.gunR;
+    if (!gun) return out.copy(camera.position);
+    out.set(left ? 0.023 : -0.023, 0.031, this.cls === 'revolvers' ? 0 : this.cls === 'coachgun' ? 0.14 : 0.09);
+    gun.mesh.localToWorld(out);
+    return out.sub(camera.position).multiplyScalar(1 / this.root.scale.x).add(camera.position);
   }
 
   /** Where the shot leaves, un-scaled out into the world so effects sit at arm's length. */
@@ -240,6 +251,8 @@ export class Viewmodel {
         if (this.cls === 'revolvers' && (this.reloadT - p.open) / p.each >= Math.ceil(p.rounds / p.at / 2)) filling = -1;
       }
     }
+    this.gunR?.action?.advance(dt, rl, o.ads);
+    this.gunL?.action?.advance(dt, rl, o.ads);
     // pushed home, the gun gives to it
     const push = feed >= 0 ? Math.max(0, 1 - Math.abs(feed - 0.67) / 0.12) : 0;
     let lever = 0;
@@ -308,10 +321,16 @@ export class Viewmodel {
       gun.updateMatrix();
       const gap = (1 - insert) * 0.06;
       _gate.set(s * ((pair ? 0.016 : 0.026) + gap), pair ? 0.031 : 0.023, (pair ? 0.02 : -0.024) + gap);
+      if (this.cls === 'coachgun') {
+        const port = this.plan && Math.floor((this.reloadT - this.plan.open) / this.plan.each) % 2 === 1 ? 1 : -1;
+        // Follow the breech as the barrel pair tips away from the locks.
+        _gate.set(port * 0.014 + s * gap * 0.1, 0.025, -0.139 + gap * 0.35);
+      }
       _gate.applyMatrix4(gun.matrix);
       _gate.y += gap * 0.8;
       g.rotation.set(0.24, 0.66 * s, 0.18 * s);
       g.quaternion.slerp(gun.quaternion, insert);
+      if (this.cls === 'coachgun') g.rotateX(-0.55 * insert * rl);
       const roundLength = this.cls === 'coachgun' ? 0.055 : this.cls === 'buffalo' ? 0.07 : 0.036;
       _tip.set(0, 0.004, -0.034 - roundLength * (1 - insert)).applyQuaternion(g.quaternion);
       g.position.set(s * 0.15, -halfH * 0.9 - 0.05, -0.34).lerp(_gate.sub(_tip), near);

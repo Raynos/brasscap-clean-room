@@ -30,7 +30,8 @@ Use `?oldmare` for the V2 horse. Proof is in [choices/mare](choices/mare/).
 - The arms settle on two grips 84 mm apart when both hands are free.
   The elbow and coat at the far side of a vault could use another pass.
 - The white flash in an earlier rear view was isolated to a triangle
-  on the satchel strap. People has the vertex numbers and the diagnosis.
+  on the satchel strap. The 520-frame simulated ride now peaks at 137/255
+  instead of 255. Repeat with `node tools/media/mare-strap.mjs`.
 
 ## Checks
 
@@ -69,7 +70,7 @@ turning tests at 30 and 60 Hz. Uneven ground still uses the body's
 floor height. Near the camera, the wyrm can hide the drifter. The bat
 can hide behind its own parry cue. Strong sun can bleach the crawler.
 
-The nine Lazy K cattle share one draw per pass. Four hide patterns,
+The eleven Lazy K cattle share one draw per pass. Four hide patterns,
 grazing and weight shifts break up the group. A standing steer uses
-892 triangles near and 304 beyond 60 m. Fixed collision protects the
+896 triangles near and 304 beyond 60 m. Fixed collision protects the
 barrel and neck. The moving tips of the horns are decorative.

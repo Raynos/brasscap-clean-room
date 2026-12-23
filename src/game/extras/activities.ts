@@ -16,7 +16,7 @@ import { bottleModel, gateModel, kegModel, postModel, startPostModel, tinModel, 
 import { Batch, beamGeometry, beamMaterial } from './batch';
 import { extrasMaterial, groundAt, onExplosion, onPlayerShot, payReward, requestSave, type ShotRay } from './common';
 import type { ExtrasHud } from './hud';
-import { beats, CourseRun, dynamitePoints, earnsPay, formatScore, formatTime, GALLERY_POINTS, galleryPick, mathRandom, medalFor, rayHitSphere, type P3 } from './logic';
+import { beats, CourseRun, dynamitePoints, earnsPay, formatScore, formatTime, GALLERY_POINTS, galleryPick, mathRandom, medalFor, rayHitSphere, whereabouts, type P3 } from './logic';
 
 const TINS: TinKind[] = ['duck', 'outlaw', 'deacon'];
 const TIN_Y: Record<TinKind, number> = { duck: 1.2, outlaw: 1.22, deacon: 1.22 };
@@ -72,8 +72,8 @@ export class Activities {
   get powder(): { sticks: number } | undefined {
     return this.run?.powder;
   }
-  /** Set by the facade: true while a happening is running. */
-  busy: () => boolean = () => false;
+  /** Set by the facade: the happening that is running, and where. */
+  busy: () => { name: string; x: number; z: number } | null = () => null;
 
   private readonly posts: Post[] = [];
   private readonly postBatch: Batch;
@@ -258,7 +258,8 @@ export class Activities {
       return false;
     };
     if (!this.has(def)) return say(`${def.name} is not open yet`);
-    if (this.busy()) return say('Not now: there is trouble about');
+    const on = this.busy();
+    if (on) return say(`Not now: ${on.name}, ${whereabouts(on.x - g.player.pos.x, on.z - g.player.pos.z, g.player.yaw)}`);
     if (g.state.dead) return false;
     if (def.weapon === 'ranged' && !g.state.weapon('ranged')) return say('You will want a gun for this');
     if (def.weapon === 'thrown' && !g.state.weapon('thrown')) return say('Equip dynamite first');

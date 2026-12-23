@@ -25,7 +25,8 @@ export const QUEST_POSTS: Record<string, { dx: number; dz: number; label: string
   deep_line_points: { dx: 7.4, dz: 5.2, label: 'Throw the points' },
   wire_splice_hill: { dx: 2, dz: -2.5, label: 'Splice the wire' },
   boot_hill_ossuary: { dx: -3, dz: -4, label: 'Lay the lockets to rest' },
-  wire_splice_needles: { dx: 3, dz: -3, label: 'Splice the wire' },
+  // at the foot of the spire, on the level: up on it nobody can stand
+  wire_splice_needles: { dx: -4, dz: 8, label: 'Splice the wire' },
   hollis_cellar_door: { dx: 4, dz: -2, label: 'Open the storm cellar' },
   gate_rock_powder: { dx: -4.4, dz: 4.6, label: 'Light the powder store' },
   // in the Singing Cave itself (world/mines.ts singing_cave, floor 13), facing the hole that sings, not by the Sump

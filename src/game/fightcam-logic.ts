@@ -1,8 +1,8 @@
 // The fight camera, as rules. On foot with a blade out, the camera does two
 // quiet things for the player: it backs off for a big foe so the whole of it
-// is in the picture, and (on a phone, where the right thumb is busy on the
-// buttons) it turns just enough to keep the foe from slipping out of frame.
-// It never fights the thumb. No three.js, no DOM.
+// is in the picture, and it turns just enough to keep the foe from slipping
+// out of frame: soon on a phone, where the right thumb is busy on the buttons,
+// later and less with a mouse. It never fights the hand. No three.js, no DOM.
 
 export const FC = {
   /** A foe within this of the frame's middle is left alone, radians. */
@@ -22,6 +22,13 @@ export const FC = {
   maxUp: 1.3,
 } as const;
 
+/**
+ * With a mouse the hand is free to turn the view, so it is left alone for longer, and turned only for a foe about to
+ * leave the picture (a desktop's half is 0.74 across). Without it a vulture gone behind the lens stayed there: 105 of
+ * the 109 looks without the foe in four of the Judge's fights.
+ */
+export const MOUSE = { rest: 1.2, dead: 0.6 } as const;
+
 /** Wrap to -pi..pi. */
 export function wrap(a: number): number {
   return Math.atan2(Math.sin(a), Math.cos(a));
@@ -31,11 +38,13 @@ export function wrap(a: number): number {
  * How far to turn this frame. `off` is the foe's bearing from the middle of
  * the frame (radians, signed), `quiet` the seconds since the thumb looked.
  */
-export function turnBy(off: number, quiet: number, dt: number): number {
-  if (quiet < FC.rest) return 0;
+export function turnBy(off: number, quiet: number, dt: number, mouse = false): number {
+  const rest = mouse ? MOUSE.rest : FC.rest;
+  const dead = mouse ? MOUSE.dead : FC.dead;
+  if (quiet < rest) return 0;
   const a = Math.abs(off);
-  if (a <= FC.dead) return 0;
-  const over = a - FC.dead;
+  if (a <= dead) return 0;
+  const over = a - dead;
   const rate = a > FC.behind ? FC.hurry : FC.turn;
   return Math.sign(off) * over * Math.min(1, dt * rate);
 }
