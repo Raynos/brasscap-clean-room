@@ -13,6 +13,7 @@ import { Containers } from './containers';
 import { Happenings, happeningDoneFlag } from './happenings';
 import { ExtrasHud } from './hud';
 import { Railway } from './railway';
+import { Payroll } from './payroll';
 import { TownTalk } from './town-talk';
 import { formatScore, medalFor, type Medal } from './logic';
 
@@ -44,6 +45,7 @@ export interface Journal {
 
 export class Extras implements System {
   readonly railway: Railway;
+  readonly payroll: Payroll;
   readonly talk: TownTalk;
   readonly hud: ExtrasHud;
   readonly collect: Collect;
@@ -56,17 +58,19 @@ export class Extras implements System {
     this.talk.listen();
     this.railway = new Railway(g);
     this.hud = new ExtrasHud(g.hud.root);
+    this.payroll = new Payroll(g, this.hud);
     this.collect = new Collect(g);
     this.containers = new Containers(g);
     this.happenings = new Happenings(g, this.hud);
     this.activities = new Activities(g, this.hud);
     // nothing new comes up over a race, or over a boss: the Queen's hunt and a boss's fight have the stage
-    this.happenings.busy = () => !!this.activities.run || !!g.queen?.mob || g.mobs.list.some((m) => m.def.boss && m.aggro && !m.dead);
-    this.activities.busy = () => !!this.happenings.run;
+    this.happenings.busy = () => this.payroll.active || !!this.activities.run || !!g.queen?.mob || g.mobs.list.some((m) => m.def.boss && m.aggro && !m.dead);
+    this.activities.busy = () => this.payroll.active || !!this.happenings.run;
   }
 
   update(dt: number): void {
     this.railway.update(dt);
+    this.payroll.update(dt);
     this.collect.update(dt);
     this.containers.update(dt);
     this.happenings.update(dt);
