@@ -66,6 +66,7 @@ export class QueenBrass {
     this.on = on;
     const g = this.g;
     this.lure.clear();
+    this.lure.rung = 0;
     for (const p of this.plates) g.combat.gongs.delete(p);
     this.plates = [];
     if (!on) {

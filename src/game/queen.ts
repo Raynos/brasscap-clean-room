@@ -120,8 +120,9 @@ export class QueenHunt implements System {
     const p = this.brass.called();
     m.mem.lure = p ? 1 : 0;
     const rung = this.brass.lure.rung;
-    if (rung !== this.rung) {
-      this.rung = rung;
+    const more = rung > this.rung;
+    this.rung = rung;
+    if (more) {
       if (rung === 1) bus.emit('script', { key: 'queen:brass_rung' });
       // she does not wait her turn for it
       if (!m.busy) m.mem.cd = Math.min(m.mem.cd ?? 0, m.time + BRASS.soon);
