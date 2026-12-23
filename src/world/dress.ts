@@ -314,7 +314,7 @@ export class Dresser {
   }
 
   /** A convex solid round `points` in the local frame of (x, z, yaw), y up from `y`: a roof, where a box to its ridge would leave air to stand on. */
-  hull(x: number, z: number, yaw: number, y: number, points: readonly (readonly [number, number, number])[]): void {
+  hull(x: number, z: number, yaw: number, y: number, points: readonly (readonly [number, number, number])[], groups = GROUPS_WORLD): void {
     const mid = [0, 1, 2].map((k) => {
       const v = points.map((p) => p[k]!);
       return (Math.min(...v) + Math.max(...v)) / 2;
@@ -323,7 +323,17 @@ export class Dresser {
     const c = Math.cos(yaw);
     _c.set(x + mid[0] * c + mid[2] * s, y + mid[1], z - mid[0] * s + mid[2] * c);
     _q.setFromEuler(_e.set(0, yaw, 0));
-    this.physics.addHull(_c, new Float32Array(points.flatMap((p) => p.map((v, k) => v - mid[k]!))), _q, GROUPS_WORLD);
+    this.physics.addHull(_c, new Float32Array(points.flatMap((p) => p.map((v, k) => v - mid[k]!))), _q, groups);
+  }
+
+  /**
+   * The roof of a porch, for the camera's arm alone: nobody stands on it and a bullet goes through, but the lens stays
+   * under it with whoever walks there (it went up through the shingles, and he was seen through a hole in them).
+   * `wall` and `edge`: from x, to x, the top's height, at the wall (z = 0) and at the eaves (z = `out`).
+   */
+  awning(x: number, z: number, yaw: number, y: number, wall: readonly [number, number, number], edge: readonly [number, number, number], out: number): void {
+    const at = ([a, b, top]: readonly [number, number, number], k: number) => [a, b].flatMap((u) => [[u, top, k], [u, top - 0.16, k]] as [number, number, number][]);
+    this.hull(x, z, yaw, y, [...at(wall, 0), ...at(edge, out)], GROUPS_LENS);
   }
 
   /**

@@ -1681,12 +1681,16 @@ function coachRoad(d: Dresser, keep: KeepOut[]): void {
     [215.4, 243],
     [215.4, 247.4],
     [213.4, 250.6],
-    [213.4, 253],
-    [211.4, 255.4],
-    [211.4, 259],
-    [211.4, 263],
+    // (from here along the brow of the bank and not at its foot: whoever ran down it came off the brow into the air,
+    // down on top of the rail, and 30 m on: 21 of 48 straight runs from the road)
+    [211.0, 252.6],
+    [209.5, 255.4],
+    [209.4, 259.2],
+    [209.4, 263],
+    [209.8, 266],
+    [211.3, 268.2],
   ];
-  const BROKEN = new Set([1, 6, 9]);
+  const BROKEN = new Set([1, 6]);
   for (let i = 0; i < EDGE.length; i++) {
     const [x, z] = EDGE[i]!;
     const y = g.heightAt(x, z);
@@ -1718,9 +1722,8 @@ function coachRoad(d: Dresser, keep: KeepOut[]): void {
     );
     d.post(x, y - 0.2, z, 0.1, 1.4);
     if (nx && !BROKEN.has(i)) {
-      const len = Math.hypot(nx[0] - x, nx[1] - z);
-      const y1 = g.heightAt(nx[0], nx[1]);
-      solid(d, (x + nx[0]) / 2, (z + nx[1]) / 2, Math.atan2(nx[0] - x, nx[1] - z), Math.min(y, y1), 0, 0.7 + Math.abs(y1 - y) / 2, 0, 0.05, 0.7 + Math.abs(y1 - y) / 2, len / 2);
+      // (a guard's solid, which nobody vaults with the stick held)
+      d.guard([x, y, z], [nx[0], g.heightAt(nx[0], nx[1]), nx[1]]);
     }
   }
   // lamp posts on the wall side: two still tended, one dead

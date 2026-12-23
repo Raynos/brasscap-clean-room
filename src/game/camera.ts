@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { noise2 } from '../core/noise';
 import { input } from '../input';
-import { QUERY_SOLID, type Physics } from '../physics/physics';
+import { QUERY_LENS, type Physics } from '../physics/physics';
 import { atmo } from '../render/atmosphere';
 import { thinLit } from '../render/lit';
 import { aimThird, ARM, armPlan, DEATH, deathEl, deathWeight, heroAlpha, keepPitch, OVER, pickShoulder, POST, postHold, segDist, SHOULDER, THROUGH, TALL_ARM, TALL_TIGHT, tallShort, tightness, walkFar } from './camera-logic';
@@ -122,11 +122,11 @@ export class CameraRig {
       const a = yaw + off;
       _tp.set(x, y + 1.7, z);
       _back.set(-Math.sin(a), 0.12, -Math.cos(a)).normalize();
-      let free = this.physics.sphereCast(_tp, _back, 0.24, 4.8, QUERY_SOLID, true);
+      let free = this.physics.sphereCast(_tp, _back, 0.24, 4.8, QUERY_LENS, true);
       // (and nothing at the hip between them: a hitching rail across the bottom of the picture)
       _tp.set(x, y + 0.95, z);
       _back.set(-Math.sin(a), 0, -Math.cos(a));
-      if (this.physics.sphereCast(_tp, _back, 0.12, 3, QUERY_SOLID, true) < 2.9) free = Math.min(free, 3);
+      if (this.physics.sphereCast(_tp, _back, 0.12, 3, QUERY_LENS, true) < 2.9) free = Math.min(free, 3);
       if (avoid) {
         // (nor the post they arrived at, which has no collider: how near the line back to the camera passes it)
         const ax = avoid.x - x;
@@ -137,7 +137,7 @@ export class CameraRig {
       // (and something to see past them: not a rock face at arm's length)
       _tp.set(x, y + 1.9, z);
       _back.set(Math.sin(a), 0.05, Math.cos(a)).normalize();
-      const ahead = this.physics.sphereCast(_tp, _back, 0.3, 14, QUERY_SOLID, true);
+      const ahead = this.physics.sphereCast(_tp, _back, 0.3, 14, QUERY_LENS, true);
       if (free >= 4.2 && ahead >= 6) return a;
       const score = Math.min(free, 4.2) * 2 + ahead * 0.5;
       if (score > room) {
@@ -346,11 +346,11 @@ export class CameraRig {
     // up from the middle of the capsule (always clear) to the head: a beam or a low roof stops it
     _arm.set(player.pos.x, player.pos.y + ARM_FROM, player.pos.z);
     const rise = Math.max(0, head - ARM_FROM);
-    const upFree = rise > 0 ? this.physics.sphereCast(_arm, _UP, ARM_R, rise, QUERY_SOLID, true) : 0;
+    const upFree = rise > 0 ? this.physics.sphereCast(_arm, _UP, ARM_R, rise, QUERY_LENS, true) : 0;
     // (a lifted look point, as over the locomotive's cab, is placed, not swept)
     _pivot.set(player.pos.x, player.pos.y + ARM_FROM + Math.min(rise, Math.max(0, upFree - ARM_SKIN)) + this.pivotUpNow + OVER.lift * over, player.pos.z);
     const far = this.far && portrait && dir.top === 'play';
-    if (far) _pivot.y += Math.max(0, this.physics.sphereCast(_pivot, _UP, ARM_R, TALL_ARM.farUp, QUERY_SOLID, true) - ARM_SKIN);
+    if (far) _pivot.y += Math.max(0, this.physics.sphereCast(_pivot, _UP, ARM_R, TALL_ARM.farUp, QUERY_LENS, true) - ARM_SKIN);
     // looking down pulls the pivot back so the body doesn't fill a tall screen
     const aimArm = THREE.MathUtils.lerp(portrait ? OVER.arm : OVER.armWide, OVER.armAim, this.ads);
     // (a foe high over him, or far under: the arm grows until both are in the picture)
@@ -441,9 +441,9 @@ export class CameraRig {
     if (this.fp < 0.5) {
       const R = 0.9;
       _side.copy(_right);
-      const r = this.physics.sphereCast(_tp, _side, ARM_R, R, QUERY_SOLID, true);
+      const r = this.physics.sphereCast(_tp, _side, ARM_R, R, QUERY_LENS, true);
       _side.negate();
-      const l = this.physics.sphereCast(_tp, _side, ARM_R, R, QUERY_SOLID, true);
+      const l = this.physics.sphereCast(_tp, _side, ARM_R, R, QUERY_LENS, true);
       if (r < R && l > r) asideWant = -Math.min(R - r, l - ARM_SKIN) * 0.5;
       else if (l < R && r > l) asideWant = Math.min(R - l, r - ARM_SKIN) * 0.5;
       const hemWant = Math.min(r, l) < HEM_AT ? 1 : 0;
@@ -453,7 +453,7 @@ export class CameraRig {
     if (this.aside !== 0) {
       // (only as far as is clear from where the lens is)
       _side.copy(_right).multiplyScalar(Math.sign(this.aside));
-      const room = this.physics.sphereCast(_tp, _side, ARM_R, Math.abs(this.aside) + ARM_SKIN, QUERY_SOLID, true) - ARM_SKIN;
+      const room = this.physics.sphereCast(_tp, _side, ARM_R, Math.abs(this.aside) + ARM_SKIN, QUERY_LENS, true) - ARM_SKIN;
       _tp.addScaledVector(_side, Math.max(0, Math.min(Math.abs(this.aside), room)));
     }
 
@@ -782,7 +782,7 @@ export class CameraRig {
 
   /** How far the lens's ball goes from `o` along `d` before it meets anything solid or a plant. */
   private reach(o: THREE.Vector3, d: THREE.Vector3, len: number): number {
-    const f = this.physics.sphereCast(o, d, ARM_R, len, QUERY_SOLID, true);
+    const f = this.physics.sphereCast(o, d, ARM_R, len, QUERY_LENS, true);
     const clear = this.plants ? Math.min(f, this.plants.sweep(o, d, f, ARM_R)) : f;
     if (!this.keepOff) return clear;
     const room = this.keepOff(o, d, len);
@@ -799,15 +799,15 @@ export class CameraRig {
    */
   private armRoot(out: THREE.Vector3, off: number): THREE.Vector3 {
     const reach = Math.abs(off) + SHOULDER.wall + 0.2;
-    const r = this.physics.sphereCast(_pivot, _right, ARM_R, reach, QUERY_SOLID, true);
+    const r = this.physics.sphereCast(_pivot, _right, ARM_R, reach, QUERY_LENS, true);
     _side.copy(_right).negate();
-    const l = this.physics.sphereCast(_pivot, _side, ARM_R, reach, QUERY_SOLID, true);
+    const l = this.physics.sphereCast(_pivot, _side, ARM_R, reach, QUERY_LENS, true);
     const hi = r - ARM_SKIN - (r < reach ? SHOULDER.wall : 0);
     const lo = -(l - ARM_SKIN - (l < reach ? SHOULDER.wall : 0));
     // (in a gap narrower than that, the middle of it)
     const o = lo > hi ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, off));
     out.copy(_pivot).addScaledVector(_right, o);
-    const lift = this.physics.sphereCast(out, _UP, ARM_R, 0.22, QUERY_SOLID, true);
+    const lift = this.physics.sphereCast(out, _UP, ARM_R, 0.22, QUERY_LENS, true);
     out.y += Math.max(0, Math.min(0.22, lift - ARM_SKIN));
     return out;
   }
