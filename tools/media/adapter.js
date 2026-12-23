@@ -309,14 +309,16 @@ window.MEDIA_ADAPTER = {
     if (h.pos) {
       const n = window.__media.frame;
       const p = typeof h.pos === 'function' ? h.pos(n) : h.pos, a = typeof h.at === 'function' ? h.at(n) : h.at;
-      if (!cam.cine || !cam.cine.__media) cam.cine = { from: new T.Vector3(), at: new T.Vector3(), fov: 50, blend: 1000, __media: true };
-      cam.cine.from.set(p[0], p[1], p[2]);
-      cam.cine.at.set(a[0], a[1], a[2]);
-      cam.cine.fov = h.fov ?? 50;
+      // (the rig hands an old cine to its director and gives it back only once it is live: keep our own)
+      const c = this._cine || (this._cine = { from: new T.Vector3(), at: new T.Vector3(), fov: 50, blend: 1000, cut: true, __media: true });
+      c.from.set(p[0], p[1], p[2]);
+      c.at.set(a[0], a[1], a[2]);
+      c.fov = h.fov ?? 50;
+      cam.cine = c;
       cam.cineW = 1;
       return;
     }
-    if (cam.cine && cam.cine.__media) cam.cine = null;
+    if (this._cine) cam.cine = this._cine = null;
     if (h.yaw !== undefined) cam.yaw = h.yaw + (h.dyaw ?? 0);
     if (h.pitch !== undefined) cam.pitch = h.pitch;
     if (h.boom !== undefined) cam.boom = h.boom;
@@ -326,7 +328,7 @@ window.MEDIA_ADAPTER = {
   cameraFree() {
     const g = this.g;
     this._hold = null;
-    if (g && g.cam.cine && g.cam.cine.__media) g.cam.cine = null;
+    if (g && this._cine) g.cam.cine = this._cine = null;
     if (g) g.cam.boom = 4.3;
   },
 

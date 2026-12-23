@@ -124,9 +124,9 @@ def agnes(t, c, level):
                 belt.append(button(p, .0062, c['brass'], t, out=np.array([np.sin(a), 0, np.cos(a)]), W=bone((HIPS, .8), (1, .2))))
                 belt[-1].fine = True
     scarf = town.neck_cloth(t, cover_of(top[4:5] + [t.neck]), c['scarf'], level, long_=.15, knot=(.004, 1.492), room=.024)
-    leaf = wear.collar(t, scarf[:1], c['shirt'])
+    leaf = [town.laid_collar(t, top + scarf[:1] + straps, c['shirt'], level, front=.50, about=scarf[:1])]
     for p in scarf + leaf:
         p.fine = True
-    town.clear_of(leaf[0], straps + top, gap=.004)
+    town.clear_of(leaf[0], straps + top + scarf[:1], gap=.009)
     return (top + legs + front + straps + hide + belt + pouch(e, c, level) + town.gauntlets(t, c['glove'], level, high=1.25)
             + scarf + leaf + town.work_boots(t, c, level, .250) + pick(c, level))

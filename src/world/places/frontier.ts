@@ -56,6 +56,8 @@ export interface BuildingSpec {
   /** How the walls are boarded; left out, the seed picks (barns are always board and batten). */
   siding?: 'clap' | 'batten';
   seed?: number;
+  /** Clapboard: how much of the paint has come off in flakes, 0 to 1 (facade.ts). */
+  flakes?: number;
 }
 
 function lantern(d: Dresser, m: MeshBuilder, x: number, y: number, z: number, lit = true, radius = 9): void {
@@ -156,7 +158,7 @@ export function building(d: Dresser, x: number, z: number, yaw: number, s: Build
 
       // ---- the front
       const start = m.count;
-      boardUp(m, { w, y0: fl, y1: top, crown: stepped ? 'stepped' : peak || !s.front ? 'peak' : undefined, rise: crownH, col: wall, style: clad, holes, seed });
+      boardUp(m, { w, y0: fl, y1: top, crown: stepped ? 'stepped' : peak || !s.front ? 'peak' : undefined, rise: crownH, col: wall, style: clad, holes, seed, flakes: (s.flakes ?? 0) * 0.6 });
       for (const o of wins) windowIn(m, o, near);
       const leafCol = aged(s.doorCol ?? (doorKind === 'barn' ? s.wall : WOOD.dark), 0.1);
       doorIn(m, { kind: doorKind, x: 0, y: fl, trim, col: leafCol, glow: lit > 0 ? GLASS_DIM : null, finish: fin, over: overDoor, open: !!inside }, near);
@@ -216,7 +218,7 @@ export function building(d: Dresser, x: number, z: number, yaw: number, s: Build
           inside[sx < 0 ? 'left' : 'right'] = ws.filter((o) => o.open).map((o) => ({ ...holeOf(o), blind: o.glow ? blindFoot(o) : undefined }));
         }
         const sv = seed * 3 + (sx > 0 ? 1 : 0);
-        boardUp(m, { w: dep, y0: fl, y1: h, col: shade(wall, 0.94), style: clad, holes: ws.map(holeOf), seed: sv + 40 });
+        boardUp(m, { w: dep, y0: fl, y1: h, col: shade(wall, 0.94), style: clad, holes: ws.map(holeOf), seed: sv + 40, flakes: s.flakes });
         for (const o of ws) windowIn(m, o, near);
         // the back corner's board on this face
         slab(m, sx * (dep / 2 - 0.07), (fl + h) / 2, 0.028, 0.2, h - fl, 0.056, trim, 'xXZ');
@@ -235,7 +237,7 @@ export function building(d: Dresser, x: number, z: number, yaw: number, s: Build
       }
       m.push().translate(0, 0, -dep).rotate(0, Math.PI, 0);
       const hb = inside ? backHoles(inside.kind) : [];
-      boardUp(m, { w, y0: fl, y1: h, crown: 'peak', rise: ridge - h, col: shade(wall, 0.86), style: clad, holes: hb, rough: true, seed: seed + 60 });
+      boardUp(m, { w, y0: fl, y1: h, crown: 'peak', rise: ridge - h, col: shade(wall, 0.86), style: clad, holes: hb, rough: true, seed: seed + 60, flakes: s.flakes });
       for (const o of hb) windowIn(m, { x: (o.x0 + o.x1) / 2, y: (o.y0 + o.y1) / 2, w: o.x1 - o.x0, h: o.y1 - o.y0, trim, glow: null, finish: 'sawn', open: true, seed: 1 }, near);
       plinth(m, -w / 2 - 0.03, w / 2 + 0.03, fl, (lx) => lie(-lx, -dep), seed + 5);
       m.pop();

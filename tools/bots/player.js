@@ -1093,6 +1093,7 @@
       if (!(await useProp(`extras:act:${act}`))) return false;
       await sleep(600);
       for (let t = 0; t < 1200 && A.run && at(id) === oi; t++) {
+        still(); // (whatever pressed the post may still lean on the stick, and he walked off the line)
         if (g.combat.stance !== 'gun' && t % 8 === 0) hands.tap('ranged');
         const e = g.gfx.camera.position;
         const b = A.run.targets.filter((x) => !x.hit).sort((p, q) => flat(p, pl()) - flat(q, pl()))[0];
@@ -1497,7 +1498,7 @@
         if (id !== 'mq01') await dress();
         if (id !== 'mq01' && !g.state.dead && !aggro().length) await provision();
         const oi = at(id);
-        if (g.train.riding && (s !== 'active' || !(['mq08', 'mq13'].includes(id) || key === 'mq12.2'))) await leaveTrain();
+        if (g.train.riding && !g.story.opening.on && (s !== 'active' || !(['mq08', 'mq13'].includes(id) || key === 'mq12.2'))) await leaveTrain();
         if (s === 'active') await step(id, oi, def.objectives[oi]);
         else if (s === 'available') await talk(def.giver);
         else if (s === 'ready' && def.turnIn !== 'auto') await talk(def.turnIn);

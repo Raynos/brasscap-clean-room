@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { RAPIER } from '../physics/physics';
 import { hasBake, headlessWorld } from '../world/headless.node';
 import { arena, type Arena } from './arena.node';
-import { HALL, NEED, POSTS, rammed, SHUT } from './crowe-logic';
+import { HALL, LAST, NEED, POSTS, rammed, SHUT } from './crowe-logic';
 import { CroweRoom, ended } from './crowe-room';
 import type { Mob } from './mobs/mob';
 
@@ -87,6 +87,33 @@ describe('the fight', () => {
     expect(shut).toBeGreaterThan(5);
     expect(shut).toBeLessThan(36);
     expect(m.mem.shut === 1).toBe(false);
+  });
+
+  it('at the last he runs three times and is spent, and again; and is never shut', () => {
+    const m = begin(0.19);
+    const runs: number[] = [];
+    let n = 0;
+    let was = Infinity;
+    let open = false;
+    step(45, () => {
+      // (somebody who steps out of his way)
+      a.player.iframes = 1;
+      const coming = m.landsIn();
+      if (coming !== Infinity && was === Infinity) n++;
+      was = coming;
+      if (m.openT > 0 && !open) {
+        runs.push(n);
+        n = 0;
+        expect(m.openT).toBeGreaterThan(LAST.spent - 0.2);
+      }
+      open = m.openT > 0;
+      expect(m.mem.vent ?? 0).toBe(0);
+    });
+    expect(m.mem.phase).toBe(4);
+    expect(runs.length).toBeGreaterThanOrEqual(2);
+    // (a post he runs into on the way opens him sooner)
+    for (const r of runs) expect(r).toBeLessThanOrEqual(LAST.runs);
+    expect(Math.max(...runs)).toBe(LAST.runs);
   });
 });
 

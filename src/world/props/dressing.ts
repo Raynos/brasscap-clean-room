@@ -7,6 +7,7 @@ import { mixCol, shade } from '../../chars/build';
 import { PIECES } from './packs';
 import type { PlaceOpts } from './field';
 import { WOOD } from './town';
+import { billsOnNail, chalkTally, drunk, trunk } from '../places/used';
 
 const E = Math.PI / 2;
 const W = -Math.PI / 2;
@@ -64,6 +65,10 @@ class By {
     if (!PIECES.has(name)) return;
     const [x, z] = this.world(lx, lz);
     this.d.packs.place(name, x, z, this.h.yaw + turn, this.d.ground.heightAt(x, z) + up, 1, { bare: true });
+  }
+  /** Something modelled here, in the house's own frame: the floor its boardwalk stands on at y = 0. */
+  model(fn: (m: MeshBuilder) => void): void {
+    this.d.place(this.h.x, this.h.z, this.h.yaw, fn, this.floor());
   }
   /** On the boardwalk. */
   deck(name: string, lx: number, lz: number, turn = 0, o: PlaceOpts & { s?: number } = {}): void {
@@ -206,7 +211,15 @@ export function dressMainStreet(d: Dresser): void {
   by.depot.deck('milk_can', -2.5, 0.3, 0.6);
   by.depot.deck('milk_can', -2.1, 0.34, 2.2);
   by.depot.deck('coil', 1.9, 0.62, 0.8);
-  by.depot.deck('sack', 2.4, 0.3, 0.1, { print: 'st-flour' });
+  // (between the doors and the window stands the trunk that did not make the noon wagon: below)
+  by.depot.model((m) => {
+    trunk(m, 2.86, FL, 0.42, 0.06);
+    // the freight checked in: chalked on the board by the door as it was carried past, the bills on their nail
+    chalkTally(m, 1.93, FL + 1.98, 0.011, 23, 1.1, 2);
+    billsOnNail(m, 1.76, FL + 1.5, 0.045, 12, 5);
+    // and on the sill what the clerk had his hands round
+    drunk(m, 4.1, FL + 0.84, 0.11, WOOD.dark, 0.8, true);
+  });
   by.undertaker.deck('broom', 1.1, 0.02);
   by.bank.deck('barrel', 3.9, 0.45, 1.4, { s: 0.8, tint: 0.8 });
 

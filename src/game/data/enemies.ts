@@ -251,17 +251,17 @@ const BOSSES: EnemyDef[] = [
   }),
   boss('boss_ma_hobb', 'Black-Powder Ma Hobb', 'humanoid', '10-12', {
     // she does not get out of her chair for anyone who is not on her wharf
-    title: 'Wanted', weapon: 'dynamite', hpMult: 24, dmgMult: 2, range: 18, attackEvery: 2.6, speed: 4, xpMult: 10, sight: 19,
+    title: 'Wanted', weapon: 'dynamite', hpMult: 16, dmgMult: 2, range: 18, attackEvery: 2.6, speed: 4, xpMult: 10, sight: 19,
   }),
   boss('boss_crowe', 'Tinplate Crowe', 'humanoid', '16-18', {
-    title: 'Boss of the Tin Hand', weapon: 'maul', scale: 1.5, hpMult: 25, dmgMult: 1.7, range: 3, attackEvery: 1.7, speed: 4.6, poise: 0.95, xpMult: 12,
+    title: 'Boss of the Tin Hand', weapon: 'maul', scale: 1.5, hpMult: 28, dmgMult: 1.7, range: 3, attackEvery: 1.7, speed: 4.6, poise: 0.95, xpMult: 12,
   }),
   boss('boss_silver_queen', 'The Silver Queen', 'serpent', '20', {
     // she is fought from the roofs of a moving train, with guns, and in the tunnel as well as out of it
-    title: 'Mother of Wyrms', scale: 8, hpMult: 72, dmgMult: 2.2, range: 30, attackEvery: 3, speed: 14, sight: 200, leash: 1000, poise: 1, xpMult: 15,
+    title: 'Mother of Wyrms', scale: 8, hpMult: 62, dmgMult: 2.2, range: 30, attackEvery: 3, speed: 14, sight: 200, leash: 1000, poise: 1, xpMult: 15,
   }),
   boss('boss_old_thunder', 'Old Thunder', 'serpent', '20', {
-    title: 'Elder Wyrm', scale: 4.5, hpMult: 72, dmgMult: 2.3, range: 8, attackEvery: 2.6, speed: 9, sight: 60, leash: 120, poise: 1, xpMult: 12,
+    title: 'Elder Wyrm', scale: 4.5, hpMult: 30, dmgMult: 2.3, range: 8, attackEvery: 2.6, speed: 9, sight: 60, leash: 120, poise: 1, xpMult: 12,
   }),
   boss('boss_hanged_judge', 'The Hanged Judge', 'humanoid', '20', {
     title: 'Wanted: Dead', weapon: 'revolvers', hpMult: 30, dmgMult: 1.9, range: 20, attackEvery: 1.2, xpMult: 12,

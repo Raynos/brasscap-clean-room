@@ -6,7 +6,7 @@ import { lodeLight } from '../base/lode';
 import { MeshBuilder } from '../chars/build';
 import { bus } from '../core/events';
 import { lights, makeLit, type PointLight } from '../render/lit';
-import { CREAKS, HALL, OPENED, POSTS, rammed } from './crowe-logic';
+import { CREAKS, HALL, LAST, OPENED, POSTS, rammed } from './crowe-logic';
 import type { Game, System } from './game';
 import type { Mob } from './mobs/mob';
 
@@ -124,8 +124,16 @@ export class CroweRoom implements System {
       bus.emit('script', { key: 'crowe:posts' });
     }
     this.dim(shut ? 0 : 1, dt);
-    this.furnace(shut && c.mem.shut === 1 ? c : null, dt);
-    this.tell(!shut ? null : c.openT > 0 ? 'He is open. Hit him now' : 'Get a lamp post between you and Crowe');
+    // the last of him: the fire shows through what is left of his plate, and when he has run himself out he stands open
+    const last = on && !shut && (c.mem.phase ?? 1) >= 4;
+    if (last && c.mem.spent === 1) {
+      c.mem.spent = 0;
+      c.knockOpen(LAST.spent);
+      g.vfx.poof(c.center(_v), [0.9, 0.9, 0.95], 8);
+      g.hud.number(c.center(_w).setY(c.wpos.y + c.body.height + 0.35), 'OPEN', 'crit');
+    }
+    this.furnace((shut && c.mem.shut === 1) || last ? c : null, dt);
+    this.tell(last ? (c.openT > 0 ? 'He is spent. Hit him now' : 'He cannot stop. Three runs, and he is spent') : !shut ? null : c.openT > 0 ? 'He is open. Hit him now' : 'Get a lamp post between you and Crowe');
     this.shake(shut ? c : null, dt);
     this.fall(dt);
   }

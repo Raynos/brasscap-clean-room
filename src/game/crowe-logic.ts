@@ -21,6 +21,9 @@ export const OPENED = { more: 3.6, last: 5.5 };
 export const NEED: Record<number, number> = { 2: 1, 3: 2 };
 export const LASTS: Record<number, number> = { 2: 24, 3: 36 };
 
+/** The last of him: the boiler splits and he cannot stop. So many runs, each from where the last one left him, and then he is spent for so long, s. */
+export const LAST = { runs: 3, spent: 4.5 } as const;
+
 /** A body of this half width running along (dx, dz) from (x, z): the post it is into now, or -1. */
 export function rammed(x: number, z: number, dx: number, dz: number, half: number, posts: readonly { x: number; z: number; down: boolean }[]): number {
   for (let i = 0; i < posts.length; i++) {

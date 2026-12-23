@@ -96,7 +96,7 @@ async function stage(item) {
   for (let attempt = 1; attempt <= 2; attempt++) {
     // first-person strips are shot wide, as a phone held sideways shows them
     if (item.fp) await P.viewport(Math.round(CH * 1.5 * 1.6), VH, 2); else await P.viewport(VW, VH, 2);
-    await P.open(URL0 + '/?media');
+    await P.open(URL0 + '/?media&new&opening=none');
     await P.eval(INJECT);
     if (AT.length >= 2) await P.eval(`ST.X = ${AT[0]}; ST.Z = ${AT[1]};${AT.length > 2 ? ` ST.H = ${AT[2]};` : ''}`);
     await P.eval(`MEDIA.start(${JSON.stringify(item.id)}, 'l')`);

@@ -20,11 +20,13 @@ import { mixCol, shade, type Col } from '../../chars/build';
 import { fbm2, hash1, hash2, noise2 } from '../../core/noise';
 import { GROUPS_WORLD } from '../../physics/physics';
 import { CELL, type Dresser } from '../dress';
+import { crag } from './crag';
 import { building } from './frontier';
 import { WOOD, barrel, crate, lanternBody, made } from '../props/town';
 import { familyRail, gravePiece } from './graves';
 import { roadEdge } from '../roads';
 import type { KeepOut } from '../scatter';
+import { ashlar, plaster } from './used';
 
 /** The butte the graveyard rings. */
 const CX = 92;
@@ -384,6 +386,7 @@ function masonry(m: MeshBuilder, x0: number, x1: number, base: (x: number) => nu
   for (let r = 0; r < rows; r++) {
     const y = ymin + r * bh;
     let x = x0 - (r % 2 ? bw * 0.5 : 0) - rnd(seed + r * 7.7) * 0.3;
+    const row: { a: number; b: number; h: number; k: number }[] = [];
     for (let k = 0; x < x1; k++) {
       const w = bw * (0.7 + 0.6 * rnd(seed * 3.1 + r * 13.7 + k * 5.3));
       const a = Math.max(x0, x);
@@ -394,19 +397,30 @@ function masonry(m: MeshBuilder, x0: number, x1: number, base: (x: number) => nu
       if (y + bh < base(cx)) continue; // wholly underground
       const h = Math.min(bh, top(cx) - y);
       if (h < 0.14) continue;
+      row.push({ a, b, h, k });
+    }
+    row.forEach(({ a, b, h, k }, i) => {
+      const cx = (a + b) / 2;
       const u = rnd(seed * 1.7 + r * 3.3 + k * 9.1);
       const v = rnd(seed * 0.7 + r * 5.9 + k * 2.3);
       // each block lit along its top and dark in its bed joint; the courses near the ground are stained by it
-      mbox(m, cx, y + h / 2, (v - 0.5) * 0.06, b - a, h, t + (u - 0.5) * 0.08, mixCol(shade(col, 0.86 + 0.2 * u), 0x8a4a30, 0.4 * Math.max(0, 1 - (y - base(cx)) / 1.2)));
-    }
+      const c = mixCol(shade(col, 0.86 + 0.2 * u), 0x8a4a30, 0.4 * Math.max(0, 1 - (y - base(cx)) / 1.2));
+      // up to a hand over a rider's eye the weather has had each block: its edges gone round and a break across its face.
+      // (All to one plane, so nothing shows between two; an end is drawn where the neighbour stops short of it.)
+      if (y - base(cx) < 3.1 && b - a > 0.2 && t > 0.3) {
+        const bare = (o: { a: number; b: number; h: number } | undefined, gap: (o: { a: number; b: number }) => number): boolean => !o || o.h < h - 0.01 || Math.abs(gap(o)) > 0.01;
+        ashlar(m, cx, y + h / 2, 0, b - a, h, t, c, seed + r * 7.3 + k * 3.9, 'Zz' + (bare(row[i + 1], (o) => o.a - b) ? 'X' : '') + (bare(row[i - 1], (o) => o.b - a) ? 'x' : ''));
+      } else mbox(m, cx, y + h / 2, (v - 0.5) * 0.06, b - a, h, t + (u - 0.5) * 0.08, c);
+    });
   }
 }
 
 /**
  * A masonry wall between two world points, from below the ground up to
  * `top(s)` (absolute height, s = metres along it). Solid in short lengths.
+ * `rock`: only its top courses are laid, on the butte's own rock, which shows on that side of it (local z).
  */
-function wallBetween(d: Dresser, ax: number, az: number, bx: number, bz: number, top: (s: number) => number, t: number, col: Col, seed: number, bw = 1.0, bh = 0.5, solid = true): void {
+function wallBetween(d: Dresser, ax: number, az: number, bx: number, bz: number, top: (s: number) => number, t: number, col: Col, seed: number, bw = 1.0, bh = 0.5, solid = true, rock: 1 | -1 | 0 = 0): void {
   const len = Math.hypot(bx - ax, bz - az);
   const ux = (bx - ax) / len;
   const uz = (bz - az) / len;
@@ -414,7 +428,12 @@ function wallBetween(d: Dresser, ax: number, az: number, bx: number, bz: number,
   const g = d.ground;
   const y0 = g.heightAt(ax, az);
   const foot = (s: number): number => g.heightAt(ax + ux * s, az + uz * s) - 0.6;
-  d.place(ax, az, yaw, (m) => masonry(m, 0, len, (s) => foot(s) - y0, (s) => top(s) - y0, t, col, seed, bw, bh), y0);
+  // (the rock's top follows the kerb, a metre under it, and not each step)
+  const bed = (s: number): number => Math.min(top(Math.max(0, s - 0.2)), top(Math.min(len, s + 0.2))) - 1;
+  d.place(ax, az, yaw, (m) => {
+    masonry(m, 0, len, (s) => (rock ? Math.max(foot(s), bed(s) - 0.3) : foot(s)) - y0, (s) => top(s) - y0, t, col, seed, bw, bh);
+    if (rock) crag(m, 0, len, (s) => foot(s) - y0, (s) => bed(s) - y0, rock, y0, seed);
+  }, y0);
   if (!solid) return;
   const n = Math.max(1, Math.round(len / 1.2));
   for (let i = 0; i < n; i++) {
@@ -425,6 +444,7 @@ function wallBetween(d: Dresser, ax: number, az: number, bx: number, bz: number,
     const bs = foot(sm);
     if (tp - bs < 0.9) continue;
     d.solid(ax, az, yaw, 0, sm, (tp + bs) / 2, 0, (s1 - s0) / 2, (tp - bs) / 2, t / 2);
+    if (rock && tp - 1 - bs > 0.4) d.solid(ax, az, yaw, 0, sm, (tp - 1 + bs) / 2, rock * 0.42, (s1 - s0) / 2, (tp - 1 - bs) / 2, 0.24);
   }
 }
 
@@ -1413,8 +1433,8 @@ function buildChapel(d: Dresser): void {
       // paving, worn and heaved
       flags(m, -2.0, 2.0, BZ + 0.02, 0.45, 0.05, STONE_D, 7, 1.0);
       // plaster still clinging to the gable, and the shadow where the cross hung
-      m.poly([[-1.9, 0.5, BZ + 0.06], [0.4, 0.3, BZ + 0.06], [0.9, 2.2, BZ + 0.06], [-0.2, 3.4, BZ + 0.06], [-1.7, 2.9, BZ + 0.06]], PLASTER, 0, 0);
-      m.poly([[0.5, 3.7, BZ + 0.06], [1.9, 3.3, BZ + 0.06], [1.8, 4.2, BZ + 0.06], [0.7, 5.2, BZ + 0.06], [0.1, 4.6, BZ + 0.06]], shade(PLASTER, 0.92), 0, 0);
+      plaster(m, [[-1.9, 0.5], [0.4, 0.3], [0.9, 2.2], [-0.2, 3.4], [-1.7, 2.9]], BZ + 0.045, PLASTER, ADOBE, 3);
+      plaster(m, [[0.5, 3.7], [1.9, 3.3], [1.8, 4.2], [0.7, 5.2], [0.1, 4.6]], BZ + 0.045, shade(PLASTER, 0.92), ADOBE, 5);
       // a round window, blind
       m.push().translate(-0.05, 5.55, BZ + 0.05).rotate(Math.PI / 2, 0, 0);
       m.cyl(0, 0, 0.06, 0, 0.4, 0.4, 8, shade(ADOBE, 0.7), 0);
@@ -1651,9 +1671,9 @@ function buildMissionGate(d: Dresser): void {
 
   // ---- the terrace's retaining walls, with a kerb except where the stair leaves
   const EX = GX + TD + 0.25;
-  wallBetween(d, EX, GZ - TW - 0.25, EX, GZ + TW + 0.25, (s) => T + (Math.abs(s - TW - 0.25) < 1.45 ? -0.25 : 0.55), 0.5, SANDSTONE, 91, 1.2, 0.55);
-  wallBetween(d, GX - 0.3, GZ - TW, EX + 0.25, GZ - TW, () => T + 0.55, 0.5, SANDSTONE, 93, 1.2, 0.55);
-  wallBetween(d, GX - 0.3, GZ + TW, EX + 0.25, GZ + TW, () => T + 0.55, 0.5, SANDSTONE, 95, 1.2, 0.55);
+  wallBetween(d, EX, GZ - TW - 0.25, EX, GZ + TW + 0.25, (s) => T + (Math.abs(s - TW - 0.25) < 1.45 ? -0.25 : 0.55), 0.5, SANDSTONE, 91, 1.2, 0.55, true, -1);
+  wallBetween(d, GX - 0.3, GZ - TW, EX + 0.25, GZ - TW, () => T + 0.55, 0.5, SANDSTONE, 93, 1.2, 0.55, true, -1);
+  wallBetween(d, GX - 0.3, GZ + TW, EX + 0.25, GZ + TW, () => T + 0.55, 0.5, SANDSTONE, 95, 1.2, 0.55, true, 1);
 
   // ---- the stair: down east to a landing, then south along the foot of the butte to the yard
   const RUN = 0.3;
@@ -1671,10 +1691,10 @@ function buildMissionGate(d: Dresser): void {
   d.solid((LX0 + LX1) / 2, GZ, 0, LY, 0, -2.5, 0, 1.5, 2.5, 1.5);
   const up = (x: number): number => (x <= SX0 ? T : x >= LX0 ? LY : T - Math.ceil((x - SX0) / RUN - 0.001) * rise1);
   // north cheek of the upper flight and the landing; south cheek as far as the lower flight
-  wallBetween(d, EX, LZ0 - 0.22, LX1 + 0.45, LZ0 - 0.22, (s) => up(EX + s) + (EX + s > LX0 - 0.2 ? 0.95 : 0.5), 0.45, SANDSTONE, 101, 1.2, 0.55);
-  wallBetween(d, EX, LZ1 + 0.22, LX0 + 0.2, LZ1 + 0.22, (s) => up(EX + s) + 0.5, 0.45, SANDSTONE, 103, 1.2, 0.55);
+  wallBetween(d, EX, LZ0 - 0.22, LX1 + 0.45, LZ0 - 0.22, (s) => up(EX + s) + (EX + s > LX0 - 0.2 ? 0.95 : 0.5), 0.45, SANDSTONE, 101, 1.2, 0.55, true, -1);
+  wallBetween(d, EX, LZ1 + 0.22, LX0 + 0.2, LZ1 + 0.22, (s) => up(EX + s) + 0.5, 0.45, SANDSTONE, 103, 1.2, 0.55, true, 1);
   // the landing's east face, a rampart over the yard
-  wallBetween(d, LX1 + 0.22, LZ0 - 0.45, LX1 + 0.22, LZ1 + 0.1, () => LY + 0.95, 0.45, SANDSTONE, 105, 1.2, 0.55);
+  wallBetween(d, LX1 + 0.22, LZ0 - 0.45, LX1 + 0.22, LZ1 + 0.1, () => LY + 0.95, 0.45, SANDSTONE, 105, 1.2, 0.55, true, -1);
   // lower flight
   const FXc = (LX0 + LX1) / 2;
   const W2 = 2.6;
@@ -1684,8 +1704,8 @@ function buildMissionGate(d: Dresser): void {
   stoneFlight(d, FXc, LZ1, 0, LY, n2, 0.25, RUN, W2, 7);
   const down = (s: number): number => LY - Math.max(0, Math.ceil(s / RUN - 0.001)) * 0.25;
   const L2 = n2 * RUN;
-  wallBetween(d, LX1 + 0.22, LZ1, LX1 + 0.22, LZ1 + L2 + 0.4, (s) => down(s) + 0.5, 0.45, SANDSTONE, 107, 1.2, 0.55);
-  wallBetween(d, LX0 - 0.02, LZ1 + 0.3, LX0 - 0.02, LZ1 + L2 + 0.4, (s) => down(s + 0.3) + 0.5, 0.45, SANDSTONE, 109, 1.2, 0.55);
+  wallBetween(d, LX1 + 0.22, LZ1, LX1 + 0.22, LZ1 + L2 + 0.4, (s) => down(s) + 0.5, 0.45, SANDSTONE, 107, 1.2, 0.55, true, -1);
+  wallBetween(d, LX0 - 0.02, LZ1 + 0.3, LX0 - 0.02, LZ1 + L2 + 0.4, (s) => down(s + 0.3) + 0.5, 0.45, SANDSTONE, 109, 1.2, 0.55, true, 1);
   // newel stones at the foot, one with a skull, and a marker cross for the first step
   const fz = LZ1 + L2 + 0.55;
   for (const sx of [-1, 1]) {

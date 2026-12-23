@@ -59,7 +59,7 @@ def june(t, c, level):
         belt.append(buckle(d.at(.02, 1.002, .014), [0, 0, 1], .058, .046, .0042, c['brass'], t, W=bone((HIPS, 1))))
         belt[-1].fine = True
     scarf = town.neck_cloth(t, cover_of(top[4:5] + [t.neck]), c['scarf'], level, knot=(.004, 1.496), long_=.085, room=.014, out=.036)
-    leaf = wear.collar(t, scarf[:1], c['shirt'])
+    leaf = [town.laid_collar(t, top + scarf[:1], c['shirt'], level, front=.50, about=scarf[:1])]
     for p in scarf + leaf:
         p.fine = True
     boots = wear.boots(t, c['boots'], top=.425)

@@ -10,7 +10,7 @@ it('keeps every drop on its shot in one draw and leaves no ghosts on pool reuse'
   const direction = new T.Vector3(3, 1, -4).normalize(),
     mat = new T.Matrix4(),
     p = new T.Vector3();
-  for (const n of [24, 6, 2, 0]) {
+  for (const n of [SilverVolley.most, 6, 2, 0]) {
     batch.reset();
     for (let i = 0; i < n; i++) {
       drop.position.set(3, i * 2, 8);
@@ -28,7 +28,7 @@ it('keeps every drop on its shot in one draw and leaves no ghosts on pool reuse'
   geo.computeBoundingBox();
   const size = geo.boundingBox!.getSize(p);
   expect(size.y).toBeGreaterThan(2 * Math.max(size.x, size.z));
-  expect(geo.index!.count / 3 * 24 + drop.geometry.index!.count / 3 + 26928).toBeLessThan(30000);
+  expect(geo.index!.count / 3 * SilverVolley.most + drop.geometry.index!.count / 3 + 26928).toBeLessThan(30000);
   expect(batch.mesh.material.transparent).toBe(true);
   expect(batch.mesh.material.depthWrite).toBe(false);
   expect(batch.mesh.material.opacityNode).toBeTruthy();
