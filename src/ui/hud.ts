@@ -5,7 +5,7 @@ import { bus } from '../core/events';
 import { deskIdle, hudShow, LINGER, type HudShow } from './quiet-logic';
 import { getSkill } from '../game/data/skills';
 import { Messages, TOAST_HOLD, type Banner } from './messages-logic';
-import { clearDamage } from './fight-labels';
+import { clearDamage, fightBand } from './fight-labels';
 import { GunGuide, LegTurn, openingTurn } from './gun-guide';
 import { clampLabel, placeNumber } from './spread-logic';
 import { input, type Action } from '../input';
@@ -59,7 +59,7 @@ const SKILL_ICON: Record<string, string> = {
   rev_fan: 'fan',
   rev_deadeye: 'eye',
   lever_rapid: 'fan',
-  lever_crack: 'aim',
+  lever_crack: 'crack',
   coach_both: 'shotgun',
   coach_slug: 'bang',
   buffalo_steady: 'eye',
@@ -812,6 +812,10 @@ export class Hud {
         }
         x = spot.x;
         y = spot.y;
+      } else if (n.el.className === 'xp') {
+        // (the pay for a tall beast rose behind the quest card)
+        const band = fightBand(w, h, this.layoutKind === 'desktop');
+        y = Math.max(band.top + n.h / 2, y);
       }
       n.sx = x;
       n.sy = y;

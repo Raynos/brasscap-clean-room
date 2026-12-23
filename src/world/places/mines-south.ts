@@ -2404,6 +2404,7 @@ export function potStove(m: MeshBuilder, x: number, y: number, z: number, pipeTo
   m.cyl(x, y + 1.18, pipeTop, z - 0.1, 0.075, 0.075, 6, IRON, 0.3);
   m.cyl(x, y + 2.2, y + 2.28, z - 0.1, 0.09, 0.09, 6, 0x4a4642, 0.3);
   // the kettle
+  if (made(m, 'coffee_pot', x + 0.08, y + 1.18, z + 0.12, 0.4)) return;
   m.blob(x + 0.08, y + 1.3, z + 0.02, 0.13, 0.11, 0.13, 6, 3, 0x1e1c1c, 0.4);
   m.rod([x + 0.18, y + 1.3, z + 0.02], [x + 0.3, y + 1.38, z + 0.02], 0.02, 0.012, 4, 0x1e1c1c, 0.4);
 }

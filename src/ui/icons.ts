@@ -10,6 +10,8 @@ const P: Record<string, string> = {
   fire: revolver,
   // crosshair ring
   aim: '<path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm-1 2.6V8h2V4.6A7.5 7.5 0 0 1 19.4 11H16v2h3.4a7.5 7.5 0 0 1-6.4 6.4V16h-2v3.4A7.5 7.5 0 0 1 4.6 13H8v-2H4.6A7.5 7.5 0 0 1 11 4.6Z" fill-rule="evenodd"/><circle cx="12" cy="12" r="1.4"/>',
+  // one round through two plates
+  crack: '<path d="M8 3h2.400v6H8Zm0 12h2.400v6H8Zm5.600-12H16v6h-2.400Zm0 12H16v6h-2.400Z"/><path d="M1.500 10.800h16V8.200l5 3.800-5 3.800v-2.600h-16Z"/>',
   // boot leaving the ground
   jump: '<path d="M12 2.5 18.5 10h-4v6.5h-5V10h-4Z"/><path d="M6 18.6h12v2.4H6Z"/>',
   // Four curled fingers over the edge of a plank, thumb braced below.

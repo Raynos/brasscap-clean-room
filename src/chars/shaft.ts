@@ -29,7 +29,7 @@ export function carryHammer(h: Humanoid, at: [number, number, number], free: boo
   }
   // Let the weight straighten the elbow. Tip the fist, keeping the maul
   // low and outside the holster as the arm swings.
-  h.rig.bones[B.armR].rotateZ(-.12);
+  h.rig.bones[B.armR].rotateZ(h.parts.tails ? -.28 : -.12);
   h.rig.bones[B.foreR].rotateX(.20);
   h.rig.bones[B.handR].rotateX(.93);
   hand.updateWorldMatrix(true, false);

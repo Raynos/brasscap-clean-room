@@ -131,18 +131,21 @@ export class StoryPage {
   get names(): 'jump' | 'dodge' | null {
     return this.hintLeft > 0 ? this.hintNames : null;
   }
-  private hintPicture?: 'mount';
+  private hintKind?: 'mount' | 'move';
   private hintNames: 'jump' | 'dodge' | null = null;
 
   /** Words up the middle for a moment ("Get down!"); `names`, the action they tell the player to press. */
-  hint(text: string, sub = '', secs = 2.5, names: 'jump' | 'dodge' | null = null, picture?: 'mount'): void {
-    this.hintPicture = picture;
+  hint(text: string, sub = '', secs = 2.5, names: 'jump' | 'dodge' | null = null, kind?: 'mount' | 'move'): void {
+    this.hintKind = kind;
     this.hintNames = names;
+    this.el.hint.dataset.action = sub ? names ?? kind ?? '' : '';
     this.el.hint.replaceChildren(text);
     if (sub) {
       const s = document.createElement('small');
       s.textContent = sub;
-      if (picture) s.insertAdjacentHTML('afterbegin', icon(picture));
+      if (kind === 'mount') s.insertAdjacentHTML('afterbegin', icon('mount'));
+      else if (names && hintDevice(input.device,this.hud) === 'touch')
+        s.insertAdjacentHTML('afterbegin', icon(names === 'dodge' ? 'roll' : 'jump'));
       this.el.hint.append(s);
     }
     this.el.hint.classList.add('on');
@@ -151,8 +154,8 @@ export class StoryPage {
   }
 
   /** Whatever was being said to the player before a scene began is gone when it does. */
-  hush(only?: 'mount'): void {
-    if (only && only !== this.hintPicture) return;
+  hush(only?: 'mount' | 'move'): void {
+    if (only && only !== this.hintKind) return;
     this.el.hint.classList.remove('on');
     this.hintLeft = 0;
   }

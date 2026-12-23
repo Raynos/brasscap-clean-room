@@ -17,7 +17,7 @@ function journey() {
   const regions = RegionMap.fromPois(POIS, undefined, (x, z) => terrain.heightAt(x, z));
   const pos = { x: 228, y: 250, z: 84 };
   const labels: string[] = [], visits: string[] = [], cards: string[] = [];
-  const lift = { riding: false };
+  const lift = { riding: false, aboard: () => false };
   const game = {
     terrain, player: { pos, grounded: true }, train: { riding: false }, rides: { lifts: [lift] },
     story: { director: { scene: false }, opening: { on: false } }, mobs: { inCombat: 0 },
@@ -68,7 +68,13 @@ it('holds Brasscap all the way down the Long Drop, including a wait in the stopp
   tick(20);
   expect(visits).toEqual(['brasscap']);
   expect(labels).toEqual(['Brasscap']);
+  // At the bottom a ray can hit the fixed landing through the parked
+  // floor. The boots are still inside until they clear the cage.
   lift.riding = false;
+  lift.aboard = () => true;
+  tick(12);
+  expect(labels).toEqual(['Brasscap']);
+  lift.aboard = () => false;
   pos.z += 2.5;
   tick(8); // first sight, then 1.75 s
   expect(visits).toEqual(['brasscap', 'sorrow']);

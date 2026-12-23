@@ -1,0 +1,40 @@
+{
+ "name": "fitch",
+ "views": { "quarter": [1080, 0, 1610, 510] },
+ "mirror": true,
+ "shut": true,
+ "outline": [[110, 61], [74, 72], [35, 75], [0, 74], [-35, 72], [-66, 67], [-102, 60], [-160, 75]],
+ "chin": [[-48, 67], [-78, 60], [-96, 51], [-107, 41], [-125, 50]],
+ "root": [0.093, 0.057, 0.038],
+ "hairline": 160,
+ "flatten": 0.75,
+ "lines": 0.65,
+ "skin": [0.45, 0.203, 0.112],
+ "brow": 32,
+ "brow tail": 53,
+ "beard": -114,
+ "full beard": { "much": 0.85, "grey": 1, "many": 805, "long": [14, 33], "side": false },
+ "throat": 1.495,
+ "gloves": "382824",
+ "outfit": "fitch",
+ "hair": { "cut": "curling", "many": 140, "grey": 1.0, "curl": 2.55, "low": [-20, -40], "start": 62, "seed": 53, "full": 1.18 },
+ "bare": 1.29,
+ "shape": { "0": 1.0, "1": 0.65, "2": 0.1 },
+ "colours": {
+  "shirt": "d1b59a", "apron": "693a26", "belt": "4e2b20", "brass": "c09154", "glove": "382824",
+  "trousers": "4d382e", "boots": "492c1c", "lace": "886041", "wood": "a4602f", "iron": "898077"
+ },
+ "look": {
+  "iris": [0.113, 0.059, 0.026], "ring": [0.025, 0.016, 0.011],
+  "hairRoot": [0.103, 0.063, 0.041], "hairTip": [0.28, 0.205, 0.15],
+  "grey": [0.57, 0.492, 0.416], "gloss": 0.33
+ },
+ "rest": { "press": 0.16, "squint": 0.17, "browDownL": 0.24, "browDownR": 0.12 },
+ "parts": { "guns": 0, "skirt": true, "hang": { "bone": 25, "at": [-0.203, 0.835, 0.03] } },
+ "tidy": true,
+ "levels": [
+  { "hands": 2250, "wear": 13500 },
+  { "flesh": 3600, "hands": 700, "hair": 1780, "wear": 6600 },
+  { "flesh": 560, "hands": 100, "hair": 200, "wear": 1210 }
+ ]
+}

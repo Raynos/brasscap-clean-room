@@ -34,6 +34,7 @@ import { cloudTexture } from '../base/detail';
 import { air } from '../base/air';
 import { count, inside, loosePlates, pitch, plateRoot, queenGeometry, radius } from './queenShell';
 import { BY_TAIL, jointsOf, shapeOf, swellAt, type QueenMove } from './queenMoves';
+import { QueenBreath } from './queenBreath';
 
 // Gloss doubles as a material selector. Reserve 255 for the iris.
 // Reflect the two hemispheres and a thin band of bright horizon in native silver.
@@ -224,6 +225,7 @@ export class QueenBody {
   }
 
   dispose(): void {
+    this.mist?.dispose();
     retire(this.mesh);
     this.mesh.skeleton.dispose();
     this.material.dispose();
@@ -240,6 +242,7 @@ export class QueenBody {
   pose(p: QueenPose): void {
     // QueenFoe marks every descendant as a caster after construction.
     this.mesh.layers.disable(LAYER_SHADOW_MOVE);
+    this.mist?.update(p.t, !p.bore && p.move === 'breath' && p.limp === 0);
     if (p.bore) this.along(p);
     else {
       this.reared(p);
@@ -252,6 +255,10 @@ export class QueenBody {
     this.flexPlates(p);
   }
   private swollen = false;
+  private mist?: QueenBreath;
+  exhale(mouth: T.Vector3, roof: T.Vector3, hero: T.Vector3, elapsed: number): void {
+    (this.mist ??= new QueenBreath()).emit(this.mesh, mouth, roof, hero, this.lastTime, elapsed);
+  }
   private readonly joints = Array.from({ length: count }, () => new T.Vector3());
   private readonly out = new T.Vector3();
   private readonly up = new T.Vector3();

@@ -119,7 +119,7 @@ export const NPC_LOOKS: Record<string, HumanLook> = {
   },
   // Pim, canary boy: child-sized, oversized lamp cap, yellow kerchief for the bird.
   pim: {
-    skin: SKIN.fair, hair: 0xc9a25a, height: 0.68, bulk: 0.9,
+    skin: SKIN.fair, hair: 0xc9a25a, height: 0.82, bulk: 0.9,
     shirt: 0x8a7a62, pants: 0x55483a, boots: 0x33241a,
     hat: 'miner', hatCol: 0x6a5a48, bandana: 0xf0c83a,
   },

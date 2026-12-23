@@ -49,6 +49,16 @@ describe('the people that ship', () => {
 
   it('are there', () => expect(ids.length).toBeGreaterThan(0));
 
+  it('gives every speaker a small and close pair on cards without ASTC', () => {
+    for (const id of ids) for (const layer of ['color', 'detail']) for (const [suffix, size] of [['', 512], ['-close', 1024]] as const) {
+      const path = `${dir}/${id}-${layer}${suffix}.webp`;
+      const bytes = readFileSync(path);
+      // The workshop writes lossy VP8 in a simple WebP container.
+      expect(bytes.toString('ascii', 12, 16), path).toBe('VP8 ');
+      expect([bytes.readUInt16LE(26), bytes.readUInt16LE(28)], path).toEqual([size, size]);
+    }
+  });
+
   it('a moving face sends both changed spans and a resting face sends neither', async () => {
     const file = await unpack(bin(`${ids[0]}.near.bin`)) as FolkFile;
     file.info = await info(ids[0]!);

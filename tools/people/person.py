@@ -15,6 +15,7 @@ from PIL import Image
 from scipy.spatial import cKDTree
 
 import base_planes
+import boss_clothes
 import coat
 import gear as wardrobe
 import hair
@@ -22,6 +23,9 @@ import head
 import heads
 import heroes
 import jim
+import beards
+import quest
+import canary
 import mags
 import town
 import wear
@@ -219,6 +223,13 @@ AFAR = ('blinkL', 'blinkR', 'jaw', 'close', 'smileL', 'smileR', 'browUp', 'browD
 def write(f, p, kind, moves=True, small=5e-5):
     p = real(p)
     n = p.N / (np.linalg.norm(p.N, axis=1, keepdims=True) + 1e-9)
+    if kind == 'flesh':
+        # On the turned edge inside a shut mouth two opposite faces can
+        # cancel exactly. Continue the nearest lip normal across that point.
+        missing = np.linalg.norm(n, axis=1) < .95
+        if missing.any():
+            _, at = cKDTree(p.P[~missing]).query(p.P[missing])
+            n[missing] = n[~missing][at]
     at = dict(position=f.scaled(p.P), normal=f.put(np.round(np.c_[n, 0 * n[:, 0]] * 127), 'i8', norm=True), uv=f.put(np.round(np.clip(p.U / SPAN[kind], -1, 1) * 32767), 'i16', norm=True))
     if kind == 'flesh':
         at['part'] = f.unit(p.more['part'])
@@ -250,6 +261,15 @@ def outfit(t, who, level):
     """everything worn below the neck"""
     c = {k: hexa(int(v, 16)) for k, v in who['colours'].items()}
     out = list(OUTFITS[who['outfit']](t, c, level))
+    if who.get('shoulders'):
+        # Move the sleeve heads and chest together. Leave the elbows, hands,
+        # and everything below the waist on the common animation skeleton.
+        for q in out:
+            x, y, z = q.P.T
+            high = step(1.18, 1.40, y)
+            inset = who['shoulders'] * high * step(.07, .20, np.abs(x))
+            x -= np.sign(x) * inset
+            z *= 1 - .08 * high * step(1.57, 1.36, y)
     return out
 
 
@@ -290,6 +310,11 @@ def drifter(t, c, level):
 
 OUTFITS = dict(sheriff=sheriff, drifter=drifter, amos=town.amos, sam=town.sam, wen=town.wen, bess=town.bess, sato=town.sato, jim=jim.jim)
 OUTFITS.update(heroes.OUTFITS)
+OUTFITS.update(quest.OUTFITS)
+OUTFITS.update(deacon=boss_clothes.deacon, hobb=boss_clothes.hobb)
+OUTFITS["pim"] = canary.pim
+heads.CAPS.add("canary")
+heads.STYLES["canary"] = canary.cap
 OUTFITS.update(wicks=wicks.wicks, stranger=wicks.stranger, mags=mags.mags)
 
 
@@ -318,14 +343,14 @@ def only(worn, slot):
     return p
 
 
-def thinned(worn, n, level, share=1.):
+def thinned(worn, n, level, share=1., keep_apart=False):
     """an outfit, or its `share` of one, brought down to what this level may have"""
     if not n.get('wear'):
         return worn
     many = int(n['wear'] * share)
     # small things keep their shape near by: a knot is spoilt long before a coat is
     own = worn.fine if level == 0 else worn.apart
-    if not own.any() or level == 2:
+    if not own.any() or (level == 2 and not keep_apart):
         return slim(worn, many, moves=False)
     kept_ = take(worn, own)
     if own.all():
@@ -388,6 +413,7 @@ def main(person, kind, work, out):
         d['m_jaw'] = open_jaw(d)
     f, info = head.flesh(kind, d)
     size = IRIS / abs(info['eyes'][0][0]) if kind != 'F' else .985
+    size *= who.get('head scale', 1.)
     lash = head.lashes(info, planes=planes, **who.get('lashes', {}))
     if who.get('moustache'):
         whisk = hair.moustache(f, info, **who['moustache'])
@@ -405,6 +431,13 @@ def main(person, kind, work, out):
     if gear == 'sweatcloth':
         style['band'] = lambda az: (float(heads.scarf_height(az)), 9.5)
     locks = getattr(hair, style.pop('cut', 'tied_back'))(skull, edge, planes=planes, **style)
+    if who.get('full beard'):
+        k = who['full beard']
+        locks = joined([locks, beards.locks(f, info, **{**k, 'grey': (.43 * k.get('grey', 0) + .02, .9 * k.get('grey', 0) + .08)})])
+    if who.get('coronet'):
+        locks = joined([locks, quest.coronet(skull)])
+    if who.get('goatee'):
+        locks = joined([locks, quest.goatee(f, info)])
     if who.get('whiskers'):
         locks = joined([locks, heroes.beard(f, info, short=who['whiskers'] == 'short')])
     if bares:
@@ -420,11 +453,15 @@ def main(person, kind, work, out):
         for q, fine in zip(felt[:2], (1., .5)):  # (far off it is less than a pixel)
             q += [made(p['P'], p['T'], p['N'], p['U'], p['c'], p['weave'], p['rough'], np.where(p['on hat'][:, None], bone((HAT, 1)), bone((4, 1)))) for p in heads.hat_cord(skull, hexa(int(who['cord'], 16)), fine)]
     if gear or who.get('spectacles'):
-        for fine in (1., .5, .25):
+        for level, fine in enumerate((1., .5, .25)):
             worn, cap = [], heads.STYLES[gear](skull, hexa(int(who['colours']['hat'], 16)), hexa(int(who['colours']['band'], 16)), fine) if gear else []
             if who.get('spectacles') and fine > .25:  # (a wire that thin is less than a pixel, far off)
-                worn = heads.spectacles(info, hexa(int(who['spectacles'], 16)), fine)
-            felt.append([made(q['P'], q['T'], q['N'], q['U'], q['c'], q['weave'], q['rough'], bone((b_, 1)), metal=q['metal']) for b_, qs in ((HAT if gear in heads.CAPS else 4, cap), (4, worn)) for q in qs])
+                worn = heads.spectacles(info, hexa(int(who['spectacles'], 16)), fine, crack=not hatted)
+            # Spectacles stay on the head when the hat comes off. Append to this
+            # distance's pieces, even if a brim already supplied all three levels.
+            if len(felt) <= level:
+                felt.append([])
+            felt[level].extend(made(q['P'], q['T'], q['N'], q['U'], q['c'], q['weave'], q['rough'], bone((b_, 1)), metal=q['metal']) for b_, qs in ((HAT if gear in heads.CAPS else 4, cap), (4, worn)) for q in qs)
     # --- how open to the sky each place about the head is
     neck = Piece(f.P * size / 1000 + EYES, f.T, f.N)
     neck = take(neck, (neck.P[:, 1] < 1.60) & (np.hypot(neck.P[:, 0], neck.P[:, 2] + .01) < .085))
@@ -446,7 +483,8 @@ def main(person, kind, work, out):
     locks.more['lock'][:, 2] = open_(locks.P, hn, off=2.6) ** .7 * step(-1, 9, skull_height(skull, locks.P)) ** .35
     if bares:
         hat_ = joined([Piece(q.P, q.T) for q in (felt[0][2:5] if hatted else felt[0])])
-        locks = hair.inside(joined([locks, hair.crown(skull, edge, style.get('seed', 5), style.get('grey', 1.), who.get('white', 0.))]), skull, hat_.P, hat_.T)
+        hairline = lambda P: edge(P) + who.get('recede', 0.) * step(-48, -4, P[:, 2])
+        locks = hair.inside(joined([locks, hair.crown(skull, hairline, style.get('seed', 5), style.get('grey', 1.), who.get('white', 0.))]), skull, hat_.P, hat_.T)
     for q in sum(felt, []):
         q.more['color'][:, 3] = sky.open(q.P, q.N, off=2.)
         place(q, size)
@@ -485,7 +523,7 @@ def main(person, kind, work, out):
         # (and, in an open collar, the foot of the throat)
         throat = (np.hypot(P[:, 0], P[:, 2] + .01) < .12) & (P[:, 1] > who.get('throat', 9)) & (P[:, 1] < 1.56) & (P[:, 2] > -.01)
         bare = take(bare, throat | ((W[:, 5:11].sum(1) > .3) & (P[:, 1] < who.get('bare', 1.29)) & (np.abs(P[:, 0]) > .12)))
-        bare.U = arm_uv(bare.P, who.get('gloves'), who.get('gloved', 'LR'))
+        bare.U = arm_uv(bare.P, who.get('gloves'), who.get('gloved', 'LR'), who.get('glove top', GLOVE))
         if who.get('gloves'):
             bare.more['part'][bare.U[:, 0] < .12, 2] = 0  # (no blood shows through leather)
         # closing a hand is one more move
@@ -510,7 +548,7 @@ def main(person, kind, work, out):
         if who.get('changes'):  # what comes off is a piece of its own: the game joins them again, so it costs no draw
             all_ = len(worn.T)
             shed = {k: only(worn, k) for k in dict.fromkeys(worn.slot)}
-            shed = {k: thinned(p, n, level, len(p.T) / all_) for k, p in shed.items()}
+            shed = {k: thinned(p, n, level, len(p.T) / all_, keep_apart=True) for k, p in shed.items()}
             shed['hat'] = joined(felt[level])
             shed = {k: tidy_cloth(p) for k, p in shed.items()}
             full = shed.pop('')
@@ -567,7 +605,9 @@ def main(person, kind, work, out):
     for x, im in (('color', color), ('detail', detail)):
         for s in (510, 1024):
             im.convert('RGB').resize((s, s), Image.LANCZOS).save(f'{work}/out/{name}-{x}-{s}.png')
-        im.convert('RGB').resize((512, 512), Image.LANCZOS).save(f'{out}/{name}-{x}.webp', quality=88, method=6)  # (for a card that cannot read ASTC)
+        # The same two distances on cards without ASTC.
+        for s, suffix in ((512, ''), (1024, '-close')):
+            im.convert('RGB').resize((s, s), Image.LANCZOS).save(f'{out}/{name}-{x}{suffix}.webp', quality=88, method=6)
     locks_png = f'{work}/tmp/locks.png'
     if os.path.exists(locks_png):
         im = Image.open(locks_png)
@@ -595,7 +635,7 @@ def keep_above(p, f):
 GLOVE = .955  # the wrist: a gloved hand is leather up to here, and a cuff goes over the join
 
 
-def arm_uv(P, gloves=None, hands='LR'):
+def arm_uv(P, gloves=None, hands='LR', top=GLOVE):
     """forearms and hands take their skin from the plain strip of the neck at the foot of the head's picture; gloves take
     theirs from the corner of it that paint.py lays out in leather, so a gloved hand closes as a bare one does"""
     s = np.sign(P[:, 0])
@@ -603,7 +643,7 @@ def arm_uv(P, gloves=None, hands='LR'):
     # (nearly as many pores to a centimetre along the arm as round it, or they draw out into streaks)
     U = np.stack([.5 + .16 * np.sin(a), .955 + .020 * np.sin((P[:, 1] - .8) * 45)], 1)
     if gloves:
-        on = (P[:, 1] < GLOVE) & np.where(P[:, 0] > 0, 'L' in hands, 'R' in hands)
+        on = (P[:, 1] < top) & np.where(P[:, 0] > 0, 'L' in hands, 'R' in hands)
         U = np.where(on[:, None], np.stack([.055 + .036 * np.sin(a), .945 + .036 * np.sin((P[:, 1] - .8) * 45)], 1), U)
     return U
 

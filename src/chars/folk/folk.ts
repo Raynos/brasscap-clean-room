@@ -108,10 +108,12 @@ export class Folk implements Humanoid {
   private gone = false;
   private noBig = false;
   private pendingFace: ReturnType<typeof closeUp> | null = null;
+  private shot?: 'street' | 'talk';
   private facing = 1;
   /** the revolver that waits in the holster: shown while the holster's bone says it is there */
   readonly iron = buildWeapon('revolvers').mesh;
   private readonly hang: Hang | null;
+  private readonly ownCoat: Pick<Humanoid['parts'], 'tails' | 'skirt'>;
   /** whether the right fist is shut on it */
   private readonly holds: boolean;
   /** their name in the script: they move their mouth to what is said aloud in it (lips.ts) */
@@ -124,6 +126,7 @@ export class Folk implements Humanoid {
     this.rig = new Rig(hat ? BONES.map((b, i) => (i === B.hat ? { ...b, pos: [hat[0], hat[1] - 1.61, hat[2]] as [number, number, number] } : b)) : BONES);
     this.look = o.look ?? ({ skin: 0x9a6a48, hair: 0, shirt: 0, pants: 0, boots: 0 } as HumanLook);
     this.parts = { tails: !!o.tails, skirt: false, scarf: false, cape: false, guns: 1, ...(info.parts ?? {}) };
+    this.ownCoat = { tails: this.parts.tails, skirt: this.parts.skirt };
     this.h = handles(info);
     this.mats = {
       flesh: fleshMaterial(file, this.h) as THREE.Material,
@@ -132,6 +135,7 @@ export class Folk implements Humanoid {
       all: wearMaterial(file, this.h, { caster: true }) as THREE.Material,
     };
     this.root.add(this.rig.root);
+    if (info.parts?.keg && this.look.pack !== 'keg') this.rig.bones[B.scarf]!.scale.setScalar(.0001);
     const held = info.parts?.hang;
     this.hang = held ? new Hang(this.rig, held.bone, held.at) : null;
     this.holds = !!held && !held.worn;
@@ -171,6 +175,21 @@ export class Folk implements Humanoid {
   private asked = 0;
   private nearFile: FolkFile | null = null;
 
+  /** A scene can pose the same person independently of the fighter behind it.
+   * Share the downloaded files, never a moving mesh or a skeleton. */
+  forStage(o: FolkOpts): Folk {
+    const actor = new Folk(this.file, o);
+    actor.who = this.who;
+    actor.root.scale.setScalar(o.look?.height ?? 1);
+    if (this.nearFile) {
+      actor.nearFile = this.nearFile;
+      actor.build(this.nearFile);
+      actor.near = 'here';
+      actor.show();
+    }
+    return actor;
+  }
+
   /** the file that holds a level that is in */
   private held(level: Level): FolkFile | null {
     return level === 'near' ? this.nearFile : this.file;
@@ -184,6 +203,11 @@ export class Folk implements Humanoid {
     if (pick.adds.length && !this.gear) this.gear = await loadGear(this.file.base);
     if (this.gone || mine !== this.asked) return;
     this.pick = pick;
+    // Both fronts and the two tail chains must move with the knees even
+    // when the starting outfit is a short jacket or blanket.
+    const duster = pick.adds.some(({ part }) => part === 'duster');
+    this.parts.skirt = duster || this.ownCoat.skirt;
+    this.parts.tails = duster || this.ownCoat.tails;
     for (const level of ['near', 'mid', 'far'] as const) {
       const file = this.held(level);
       if (file) for (const m of this.levels[level]) {
@@ -247,10 +271,16 @@ export class Folk implements Humanoid {
     for (const m of this.levels.far) this.level === 'far' ? m.layers.enable(0) : m.layers.disable(0);
   }
 
+  /** One pair on loan. A conversation keeps it through pauses and replies.
+   * In a scene the speaker takes precedence over a silent close-up. */
+  private get priority(): number {
+    return this.shot === 'talk' ? 3 : this.shot === 'street' ? 0 : this.face.line ? 2 : 1;
+  }
+
   /** bring the near level when it is about to be wanted, and let it go when nobody has been by for a while */
   private keepNear(dt: number, far: number): void {
     const seen = this.root.visible;
-    const want = seen && (this.pin === 'near' || (!this.pin && (far < BRING.at || !!this.face.line)));
+    const want = seen && (this.pin === 'near' || (!this.pin && (far < BRING.at || this.shot === 'talk' || !!this.face.line)));
     if (want && this.near === 'none') {
       this.near = 'coming';
       loadNear(this.file).then((f) => {
@@ -272,19 +302,26 @@ export class Folk implements Humanoid {
       this.nearFile = null;
       this.near = 'none';
     }
-    // the turn goes to a face that is seen (the drifter in a talk is seen from behind), and to whoever speaks before anyone
-    const says = !!this.face.line;
-    const close = seen && this.near === 'here' && this.level === 'near' && (says || (far < CLOSE && this.facing > 0.1));
-    if (close && !this.noBig && inCloseUp !== this && (!inCloseUp || (says && !inCloseUp.face.line))) {
+    if (this.big) {
+      // A slow frame while the pair uploads mustn't swallow the whole dissolve.
+      const focus = this.mats.flesh.focus;
+      focus.value = Math.min(1, focus.value + Math.min(dt, 0.05) / 0.4);
+    }
+    // At the start of a talk fetch the maps alongside the near mesh, before
+    // the camera has settled or a voice starts. Walking past costs no maps.
+    const priority = this.priority;
+    const framed = this.near === 'here' && this.level === 'near' && (priority === 2 || (far < CLOSE && this.facing > 0.1));
+    const close = seen && (this.shot === 'talk' || (priority > 0 && framed));
+    if (close && !this.noBig && inCloseUp !== this && (!inCloseUp || priority > inCloseUp.priority)) {
       inCloseUp?.letGo();
       inCloseUp = this;
       const request = this.pendingFace = closeUp(this.file);
       request.then((p) => {
-        if (!p) return;
         if (this.pendingFace !== request || this.big || this.gone) return p.forEach((t) => t.dispose());
         this.big = p;
         this.mats.flesh.face.value = p[0];
         this.mats.flesh.lines.value = p[1];
+        this.mats.flesh.focus.value = 0;
       }).catch((e: unknown) => {
         if (this.pendingFace !== request) return;
         // (not asked for again by this one: the plain pictures do)
@@ -292,7 +329,7 @@ export class Folk implements Humanoid {
         if (inCloseUp === this) inCloseUp = null;
         console.warn(`${this.file.info.name} has no close-up pictures`, e);
       });
-    } else if (inCloseUp === this && (!seen || (!says && (far > CLOSE * 1.4 || this.facing < -0.2)))) this.letGo();
+    } else if (inCloseUp === this && (!seen || !priority || (priority === 1 && (far > CLOSE * 1.4 || this.facing < -0.2)))) this.letGo();
   }
 
   private letGo(): void {
@@ -301,6 +338,7 @@ export class Folk implements Humanoid {
     if (!this.big) return;
     this.mats.flesh.face.value = this.file.color;
     this.mats.flesh.lines.value = this.file.detail;
+    this.mats.flesh.focus.value = 1;
     for (const t of this.big) t.dispose();
     this.big = null;
   }
@@ -354,7 +392,8 @@ export class Folk implements Humanoid {
   }
 
   /** after the skeleton is posed: choose the level, move the face, tell the materials where the head is */
-  update(dt: number, camera: THREE.Camera, lookAt: THREE.Vector3 | null = null): void {
+  update(dt: number, camera: THREE.Camera, lookAt: THREE.Vector3 | null = null, shot?: 'street' | 'talk'): void {
+    this.shot = shot;
     // A hidden speaker still ages out even a late delivery. Skip the entire pose.
     if (!this.root.visible) {
       if (this.near !== 'none' || inCloseUp === this) this.keepNear(dt, Infinity);

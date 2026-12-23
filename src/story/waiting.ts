@@ -63,8 +63,8 @@ export class Carriers {
   approach(k: number): void {
     for (const [i, a] of this.people.entries()) {
       const bag = i === 3;
-      const along = bag ? 1.16 - k * 4.1 : 3.18 + k * 0.9 + (i - 1) * 0.5;
-      const out = bag ? 3.06 - k * 0.4 : 6.45 - 4.16 * k;
+      const along = bag ? 1.16 - k * 4.1 : 3.18 + k * 0.86 + (i - 1) * 0.5;
+      const out = bag ? 3.06 - k * 0.4 : 6.45 - 4.08 * k;
       const p = station([along, out, DECK]);
       a.at(p.x, p.y, p.z, heading(along) + (bag ? -3.04 : -1.36));
       a.anim.speed = k < 1 ? 1.61 : 0;
