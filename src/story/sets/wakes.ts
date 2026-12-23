@@ -82,9 +82,9 @@ export class WakesSet extends SceneSet {
     const boards = this.g.terrain.heightAt(242, 74);
     this.tray = rail(this.space('rail', 235.65, boards + 1.44, 75.65, Math.PI / 2));
     const hands = this.space('hands', 398, 6, 416.5, Math.PI);
-    for (const [i, x] of [0, -0.39, 0.44].entries()) {
-      const a = this.bring(i ? 'hand' + i : 'sam', i ? { ...lookFor('miner'), lean: true } : SAM_ABOARD, 212 + i, hands);
-      a.at(x, i * 0.31, -0.72 * i, -x * 0.43);
+    for (const [i, x] of [0, -0.33, 0.37].entries()) {
+      const a = this.bring(i ? 'hand' + i : 'sam', i ? { ...lookFor('miner'), lean: true, shirt: 0x171421, skin: 0x39251f } : SAM_ABOARD, 212 + i, hands);
+      a.at(x, i * 0.265, -0.95 * i, -x * 0.43);
       lastWord(a, () => {
         const turn = ease(this.t, 13.23 + 0.14 * i, WAKES.breath - 0.23 + 0.24 * i);
         setPose(a.human, { head: [-0.37 * (1 - turn) + 0.07 * turn, -0.84 * (1 - turn), 0.04], chest: [-0.11 + 0.21 * turn, -0.42 * (1 - turn), 0] });
@@ -92,7 +92,8 @@ export class WakesSet extends SceneSet {
       });
     }
     this.grade(MINE);
-    this.keyLight = this.lamp([0, 0, 0], 0xff9d47, 3.6, { flicker: 0.045 });
+    this.keyLight = this.lamp([0, 0, 0], 0xffac61, 2.05, { flicker: 0.045 });
+    this.keyLight.light.moves = true;
   }
 
   override update(t: number, dt: number): void {
@@ -103,8 +104,8 @@ export class WakesSet extends SceneSet {
       const where = ['stone', 'lamps', 'seam', 'rail', 'hands'][shot];
       for (const [name, place] of this.spaces) place.visible = name === where;
       this.keyLight.on = this.spaces.get(where)!;
-      this.keyLight.at.fromArray([[-0.31, 0.14, 0.22], [-0.43, 0.38, 0.24], [-1.44, -0.22, 0.94], [-0.68, 0.54, 0.54], [-0.78, 1.57, 0.89]][shot]);
-      this.keyLight.light.intensity = [0.61, 0.38, 0.18, 0.48, 2.05][shot];
+      this.keyLight.at.fromArray([[-0.43, 0.14, 0.31], [-0.43, 0.38, 0.24], [-1.44, -0.22, 0.94], [-0.68, 0.54, 0.54], [-0.52, 1.79, 0.64]][shot]);
+      this.keyLight.light.intensity = [0.39, 0.1, 0.09, 0.24, 1.42][shot];
       this.grade(shot === 3 ? { sun: [2.4, 1.32, 0.76], sky: [0.46, 0.52, 0.65], ground: [0.44, 0.28, 0.23], cool: [0.62, 0.64, 0.8] } : MINE);
     }
     if (shot === 0) {

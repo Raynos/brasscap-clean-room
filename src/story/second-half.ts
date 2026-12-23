@@ -9,7 +9,7 @@ export const WAKES: SceneDef = {
     { t: 3, frame: ['lamps'], laid: { in: 'lamps', from: [0.03, 0.23, 0.77], look: [-0.04, 0.24, 0], to: [0.02, 0.21, 0.57] }, fov: 38, tall: { fov: 58 } },
     { t: 6, frame: ['eye'], laid: { in: 'seam', from: [0.04, 0, 1.72], look: [0, 0, 0.3], to: [0, 0, 3.1] }, fov: 34, tall: { fov: 68, laid: { to: [0, 0, 3.66] } } },
     { t: 10, frame: ['glasses'], laid: { in: 'rail', from: [0.16, 0.134, 0.65], look: [0, 0.126, 0] }, fov: 30, tall: { fov: 54 } },
-    { t: marks.WAKES.mine, frame: ['sam+1.6'], laid: { in: 'hands', from: [0.04, 1.91, 1.95], look: [0, 1.62, 0] }, fov: 38, tall: { fov: 59 } },
+    { t: marks.WAKES.mine, frame: ['sam+1.6'], laid: { in: 'hands', from: [0.04, 1.76, 1.12], look: [0, 1.63, 0] }, fov: 31, tall: { fov: 49 } },
   ],
 };
 

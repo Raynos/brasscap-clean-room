@@ -3,6 +3,7 @@
 // +z faces the lens. Around the eye two courses part along the same seam.
 import { WAKES } from '../sets/marks';
 import * as THREE from 'three';
+import { attribute, vec3 } from 'three/tsl';
 import { metal } from './stuff';
 
 const { sin, cos, PI, abs, max } = Math;
@@ -46,7 +47,12 @@ export function scales(rows: number, cols: number, lid = 0): THREE.Mesh {
   g.setAttribute('color', new THREE.Float32BufferAttribute(rgb, 4));
   g.setIndex(faces);
   g.computeVertexNormals();
-  return new THREE.Mesh(g, metal({ scale: 0.3 }));
+  const mat = metal({ scale: 0.3, own: !!lid });
+  if (lid) {
+    g.setAttribute('spill', new THREE.Float32BufferAttribute(new Float32Array(xyz.length / 3), 1));
+    mat.emissiveNode = mat.emissiveNode.add(vec3(1, 0.27, 0.037).mul(attribute('spill', 'float')));
+  }
+  return new THREE.Mesh(g, mat);
 }
 
 // A domed amber iris. Threads spread from a ragged collarette to the black
@@ -64,22 +70,47 @@ function iris(): THREE.Mesh {
     const stria = 0.22 + thread * (0.7 + 0.8 * ease(r, 0.21, 0.55));
     const fire = edge * stria * (0.61 - 0.68 * y) * (0.36 + 0.38 * thread + 1.85 * Math.exp(-abs(r - ring) * 53));
     const rim = 0.16 * max(0, 1 - abs(r - 0.65) * 18) * (0.4 + thread);
-    colors.push(0.016 + fire * 1.74 + rim, 0.012 + fire * (0.24 + thread * 0.24) + rim * 0.54, 0.018 + 0.04 * fire + rim * 0.32);
+    const vein = max(0, 1 - 20 * abs(sin(y * 27 + sin(x * 8 + y * 4) + 0.16 * sin(x * 24))));
+    const flesh = ease(r, 0.61, 0.76) * (1 - ease(r, 0.77, 1.14)) * (0.7 + 0.15 * sin(y * 46 + x * 7) + 0.15 * thread);
+    colors.push(0.013 + fire * 1.74 + rim + flesh * 0.29, 0.009 + fire * (0.24 + thread * 0.24) + rim * 0.54 + flesh * (0.15 - vein * 0.08), 0.016 + 0.04 * fire + rim * 0.32 + flesh * 0.16);
     p.setZ(i, 0.27 - 0.23 * r * r);
   }
   g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true }));
 }
 
+const seam = (x: number) => 0.095 * x + 0.017 * sin(5 * x);
+const arch = (x: number) => max(0, 1 - (x / 1.065) ** 2);
+
+// The inner lid turns back into the socket. The narrow first fold carries a
+// broken reflection, then a bruise-coloured hollow, then the roots of silver.
+const lip = [
+  // distance from aperture, depth, red, green, blue
+  [0, 0, 0.035, 0.012, 0.014], [0.006, 0.13, 0.42, 0.19, 0.12],
+  [0.01, 0.22, 1.32, 0.83, 0.54], [0.018, 0.31, 0.38, 0.15, 0.11],
+  [0.036, 0.46, 0.13, 0.043, 0.043], [0.054, 0.67, 0.047, 0.018, 0.026],
+  [0.074, 0.9, 0.21, 0.089, 0.084], [0.094, 1, 0.35, 0.14, 0.092],
+  [0.122, 0.92, 0.085, 0.028, 0.032], [0.19, 0.56, 0.014, 0.009, 0.012],
+];
+function lining() {
+  const g = new THREE.PlaneGeometry(1, 1, 96, lip.length - 1);
+  g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3), 3));
+  const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
 export class LodeEye {
   readonly root = new THREE.Group();
   private readonly gaze = iris();
+  private readonly unshaded = this.gaze.geometry.getAttribute('color').clone();
+  private readonly rims = [lining(), lining()];
   private readonly pupil = new THREE.Mesh(new THREE.SphereGeometry(1, 36, 24), new THREE.MeshBasicMaterial({ color: 0x09070a }));
   private readonly lids = [scales(10, 13, 1), scales(10, 13, -1)];
   private readonly rest = this.lids.map(m => m.geometry.getAttribute('position').clone());
 
   constructor() {
-    this.root.add(...this.lids, this.gaze);
+    this.root.add(...this.lids, this.gaze, ...this.rims);
     this.gaze.add(this.pupil);
     this.pupil.position.z = 0.253;
     // A row of lamps reflected in the cornea, stationary when she looks round.
@@ -95,24 +126,62 @@ export class LodeEye {
   private lastGap = -1;
 
   open(seconds: number): void {
-    const gap = 0.13 * ease(seconds, WAKES.seam, WAKES.plates) + 0.87 * ease(seconds, WAKES.plates, WAKES.seen - 0.06);
+    // Break the seal, wait on a slit for half a beat, then lift the weight.
+    const gap = 0.205 * ease(seconds, WAKES.seam, WAKES.plates) + 0.795 * ease(seconds, WAKES.plates + 0.51, WAKES.seen - 0.12);
     const look = ease(seconds, WAKES.seen, WAKES.seen + 0.35);
     this.gaze.visible = gap > 0.025;
     this.gaze.position.x = -0.13 * (1 - look);
-    this.pupil.scale.set(0.235 - 0.148 * ease(seconds, WAKES.seen - 0.23, WAKES.seen + 0.81), 0.495, 0.048);
+    this.pupil.scale.set(0.265 - 0.187 * ease(seconds, WAKES.seen + 0.14, WAKES.seen + 0.3), 0.495, 0.048);
+    if (gap !== this.lastGap || (look > 0 && seconds < WAKES.seen + 0.45)) this.shadow(gap);
     if (gap === this.lastGap) return;
     this.lastGap = gap;
     for (const [i, m] of this.lids.entries()) {
       const rest = this.rest[i], p = m.geometry.getAttribute('position');
+      const spill = m.geometry.getAttribute('spill');
+      this.lining(i, gap);
       for (let n = 0; n < p.count; n++) {
         const x = rest.getX(n), y = rest.getY(n);
-        const arc = max(0, 1 - (x / 1.065) ** 2);
+        const arc = arch(x);
         const pull = gap * arc * (1 - ease(abs(y), 0, 1.86));
-        const h = y + (i ? -0.43 : 0.55) * pull + 0.095 * x + 0.017 * sin(5 * x);
+        const h = y + (i ? -0.43 : 0.55) * pull + seam(x);
+        spill.setX(n, gap * arc * Math.exp(-5.8 * abs(y)) * (0.09 + 0.36 * ease(rest.getZ(n), -0.02, 0.14)));
         p.setXYZ(n, x, h, rest.getZ(n) + 0.425 - 0.19 * Math.min(1.7, x * x + h * h));
       }
-      p.needsUpdate = true;
+      p.needsUpdate = spill.needsUpdate = true;
       m.geometry.computeVertexNormals();
     }
+  }
+
+  private lining(i: number, gap: number): void {
+    const m = this.rims[i];
+    m.visible = gap > 0.035;
+    if (!m.visible) return;
+    const { position: p, color: c } = m.geometry.attributes;
+    for (let n = 0; n < p.count; n++) {
+      const j = Math.floor(n / 97);
+      const x = ((n % 97) / 48 - 1) * 1.095, a = arch(x);
+      const [width, depth, r, g, b] = lip[j];
+      const y = seam(x) + (i ? -1 : 1) * (gap * a * (i ? 0.344 : 0.445) + width * (0.75 + 0.25 * a) - 0.012);
+      const bulge = x * x + y * y;
+      const z = 0.29 - 0.219 * bulge + depth * (0.218 + 0.023 * sin(15 * x + i));
+      p.setXYZ(n, x, y, z);
+      const wet = 0.55 + 0.26 * sin(23 * x + i) + 0.16 * cos(64 * x + 2 * i);
+      const k = (0.25 + 0.75 * a) * (i ? 1.04 : 0.7) * (j === 2 ? wet ** 2 * 2.8 : 0.51 + wet * 0.64);
+      c.setXYZ(n, k * r, k * g, k * b);
+    }
+    p.needsUpdate = c.needsUpdate = true;
+  }
+
+  private shadow(gap: number): void {
+    const { position: p, color: c } = this.gaze.geometry.attributes;
+    const raw = this.unshaded;
+    for (let n = 0; n < p.count; n++) {
+      const x = p.getX(n) + this.gaze.position.x;
+      const y = p.getY(n) - seam(x);
+      const room = gap * arch(x);
+      const light = 0.054 + 0.946 * ease(room * 0.445 - y, -0.01, 0.196) * ease(room * 0.344 + y, -0.01, 0.094);
+      c.setXYZ(n, raw.getX(n) * light, raw.getY(n) * light, raw.getZ(n) * light);
+    }
+    c.needsUpdate = true;
   }
 }

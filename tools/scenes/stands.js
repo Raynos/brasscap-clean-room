@@ -70,7 +70,7 @@ const STANDS = {
   },
   wakes: {
     again: true, settle: 0.8,
-    frames: [1.48, 5.46, 6.31, 7.74, 9.47, 11.88, 14.85],
+    frames: [1.48, 5.46, 6.31, 7.44, 8.61, 9.47, 11.88, 14.85],
     title: '12  She wakes (quest 12)',
     query: 'new&opening=none&poi=mother_lode',
     async setup(g) {
