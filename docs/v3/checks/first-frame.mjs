@@ -53,7 +53,8 @@ function observe() {
       end = Math.max(end, e.responseEnd);
       encodedCompleted += e.encodedBodySize;
     }
-    return { encodedCompleted, networkMs: Math.round(network) };
+    const files = completed.map(e => ({ name: new URL(e.name).pathname.split('/').pop(), bytes: e.encodedBodySize }));
+    return { encodedCompleted, networkMs: Math.round(network), files };
   }
   // Read the actual first pose synchronously, before a second draw can
   // replace the far train or a timer can uncover an initially black frame.
@@ -119,6 +120,8 @@ try {
   if (r.tier !== 'phone' || !r.roof || !r.used) throw Error('Missing train colour pass');
   if (r.pose.frame !== 1 || Number(r.pose.curtain) || !r.pose.detailed || r.pose.boom > 3)
     throw Error('First pose hidden or distant: ' + JSON.stringify(r.pose));
+  if (!(r.marks['worker started'] <= r.marks.fields && r.marks.survey >= r.marks.fields && r.marks['worker ready'])
+    || r.files.some(f => /^world-[^/]+\.js$/.test(f.name))) throw Error('Placement ran late or downloaded the fallback builders');
   if (r.misses.length) throw Error('Cold pipelines on first draw: ' + r.misses.join(', '));
   if (!(r.marks['gpu ready'] >= r.marks.submitted && r.marks.frame >= r.marks['gpu ready']))
     throw Error('First frame counted before GPU completion');
