@@ -21,6 +21,7 @@ import { railMask } from '../game/extras/rail-sites';
 import { accessible, directions, loadRoutes } from './map/directions';
 import { doorway, LAYERS, lookouts, northScale, placeLevel, type Layer } from './map/survey';
 import type { RouteMap } from './map/route';
+import { TrailMarker, type Aim } from './map/marker';
 import { PAYROLL, type Payroll } from '../game/extras/payroll';
 import { PORTRAITS } from '../world/props/portraits';
 import { buyCarStage, CAR_STAGES, railwayCarStage } from '../game/extras/car';
@@ -522,6 +523,13 @@ export class Panels {
   private mapDirty = true;
   private mapFit = true;
   private routes?: RouteMap;
+  private routeRequest = false;
+  private surveyFailed = false;
+  private marker?: TrailMarker;
+  private liveMark?: Waypoint;
+  private markAge = 0;
+  private readonly guided: Waypoint[] = [];
+  walkingAim?: Aim;
   private legend = false;
   private selPoi: string | null = null;
   private view: MapView;
@@ -672,10 +680,7 @@ export class Panels {
       this.view.layer = 'All';
       this.map.survey.unfold();
       this.map.survey.load(() => { this.mapDirty = true; });
-      if (!this.routes) void loadRoutes().then(r => {
-        this.routes = r;
-        if (this.mode === 'map') this.dirty = true;
-      }).catch(() => { /* The survey and the compass still work offline. */ });
+      this.requestRoutes();
       this.mapFit = true;
       this.pinsN = -1;
       this.mapDirty = true;
@@ -779,10 +784,45 @@ export class Panels {
 
   /** Draw the HUD minimap (e.g. hud.miniCanvas, size = its pixel width). */
   private readonly guide = new GunGuide();
+
+  private requestRoutes(): void {
+    if (this.routes || this.routeRequest) return;
+    this.routeRequest = true;
+    void loadRoutes().then(r => {
+      this.routes = r;
+      this.marker = new TrailMarker(r,(x,z)=>this.deps.terrain.heightAt(x,z));
+      if (this.mode === 'map') this.dirty = true;
+    }).catch(() => {
+      // A bad connection leaves the compass usable. Retry on the next map visit.
+      this.surveyFailed = true;
+      this.routeRequest = false;
+    });
+  }
+
+  private guidePoints(): Waypoint[] {
+    const primary = this.wps[0];
+    if (!primary || !this.marker) {
+      this.walkingAim = undefined;
+      if (primary && !this.routeRequest && !this.surveyFailed) this.requestRoutes();
+      return this.wps;
+    }
+    // Moving foes and townsfolk can change position between log revisions.
+    if (!this.liveMark || this.liveMark.questId !== primary.questId || this.markAge++ >= 5) {
+      this.markAge = 0;
+      this.liveMark = this.deps.quests.waypoints().find(w => w.questId === primary.questId) ?? primary;
+    }
+    const moving = Math.abs(input.moveX) + Math.abs(input.moveY) > .05;
+    const aim = this.walkingAim = this.marker.aim(this.deps.player.pos,this.liveMark,this.deps.state.save,moving ? .1 : 0);
+    this.guided.length = this.wps.length;
+    this.guided[0] = {...primary, ...aim};
+    for (let i=1;i<this.wps.length;i++) this.guided[i] = this.wps[i]!;
+    return this.guided;
+  }
   drawMinimap(ctx: CanvasRenderingContext2D, size: number, yaw = this.deps.player.yaw): void {
     this.syncMarks();
-    if (this.root.parentElement) this.guide.update(this.root.parentElement, this.wps, this.deps.player.pos, yaw);
-    this.map.drawMini(ctx, size, this.deps.player, this.marks, this.wps, this.pins, this.deps.locomotive?.());
+    const points = this.guidePoints();
+    if (this.root.parentElement) this.guide.update(this.root.parentElement, points, this.deps.player.pos, yaw, this.walkingAim);
+    this.map.drawMini(ctx, size, this.deps.player, this.marks, points, this.pins, this.deps.locomotive?.());
   }
 
   /** Harness/debug: select something in the open panel (bag index, slot, quest id, stock id, poi id, settings|controls). */
@@ -2004,6 +2044,7 @@ export class Panels {
     const rev = this.deps.quests.revision;
     if (rev !== this.wpRev) {
       this.wpRev = rev;
+      this.liveMark = undefined;
       const w = this.deps.quests.waypoints();
       this.wps.length = 0;
       this.wps.push(...w);

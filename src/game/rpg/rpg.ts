@@ -51,6 +51,7 @@ import { Chat } from './chat';
 import { Daily } from './daily';
 import { RpgProps } from './props';
 import { Tags, type Tag } from './tags';
+import { Waymark } from '../../ui/map/waymark';
 import { Tracker } from './tracker';
 
 /** Where the bounty board stands on Main Street (src/world/places/brasscap.ts). */
@@ -99,6 +100,7 @@ export class Rpg implements System {
   private boardMk: MarkerLook = { glyph: '', tone: 'grey' };
   private readonly boardPos: THREE.Vector3;
   private readonly tracker: Tracker;
+  private readonly waymark = new Waymark();
   private readonly autosave: Autosave | null;
   private readonly fadeEl: HTMLElement;
   private readonly miniCtx: CanvasRenderingContext2D | null;
@@ -737,6 +739,8 @@ export class Rpg implements System {
     const p = g.player.pos;
     this.boardTag.dist = Math.abs(p.y - this.boardPos.y) > 30 ? Infinity : Math.hypot(p.x - this.boardPos.x, p.z - this.boardPos.z);
     this.tags.update(g.gfx.camera);
+    const guiding = !this.pausedByUs && !g.story?.director.scene && !g.mobs.inCombat && !g.train?.riding;
+    this.waymark.project(g.hud.root, g.gfx.camera, guiding ? this.panels.walkingAim : undefined);
 
     this.miniT -= dt;
     if (this.miniT <= 0 && this.miniCtx && !this.pausedByUs) {
