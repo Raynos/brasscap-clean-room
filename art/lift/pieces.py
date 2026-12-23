@@ -547,8 +547,10 @@ def lift_boiler(k):
 
 
 # --------------------------------------------------------------- the winch in Crowe's cavern (scenes/crowe.jpg, third frame)
-# The stand's origin is on the floor, the drum's on its shaft, which lies along x, 1.02 m up. The crank is on the -x
-# end: its arm 0.3 m, its handle 0.3 m long and 38 mm through, along x. game/winch.ts has where the hands go.
+# The stand's origin is on the floor, the drum's on its shaft, which lies along x, 1.071 m up. A plain wooden bar
+# stands out from a plate on the -x end, 38 mm through and 0.55 m long: whoever works it stands across it with both
+# hands on it, and it goes round 11 cm off the shaft. Those are Motion's numbers (chars/acting.ts, sam_winch);
+# world/props/winch.ts has them for the game, and its test holds the two together.
 CABLE = 0x7E766C
 
 
@@ -557,31 +559,38 @@ def winch(k):
     """The stand: a dressed stone plinth, an iron bed, a cast horse at each end with a cap over the shaft."""
     k.dust_h = 0.35
     L0, L2 = k.lod == 0, k.lod == 2
-    k.box(0.05, 0.22, 0, 1.5, 0.44, 0.96, 0x6E5A54, 'stone', 0.05, ch=0.03)
-    if not L2:
-        k.box(0.05, 0.05, 0, 1.6, 0.1, 1.06, 0x5C4A46, 'stone', 0.05, ch=0.02)
-    k.box(0.05, 0.475, 0, 1.36, 0.07, 0.84, BLACK, 'iron', 0.4, ch=0.01)
-    for s in (-1, 1):
-        x = s * 0.52
-        with k.at(x, 0, 0, ry=math.pi / 2):
-            prism(k, [(-0.36, 0.51), (0.36, 0.51), (0.36, 0.58), (0.17, 0.88), (0.15, 1.1), (0.09, 1.15), (-0.09, 1.15), (-0.15, 1.1), (-0.17, 0.88), (-0.36, 0.58)], 0.11, 'iron', CAST, 0.4)
-        if L2:
-            continue
-        with k.at(x, 1.02, 0, rz=math.pi / 2):
-            k.lathe([(0.055, -0.085), (0.1, -0.08), (0.1, 0.08), (0.055, 0.085)], 14 if L0 else 7, 'brass', 0x9A7434, 0.55, 40)
-        for q in (-1, 1):
-            bolt(k, (x, 0.582, q * 0.29), (0, 1, 0), 0.032)
-            bolt(k, (x, 1.152, q * 0.055), (0, 1, 0), 0.016)
-            bolt(k, (0.05 + s * 0.6, 0.512, q * 0.36), (0, 1, 0), 0.026)
-    if not L2:
-        # the pawl that holds the load, on the ratchet's side
-        k.board((0.68, 0.62, 0.3), (0.68, 0.84, 0.235), 0.06, 0.035, (1, 0, 0), BLACK, seg=1, two=True, rough=0, tint=0, mat='iron', gloss=0.5)
-        k.box(0.66, 0.6, 0.31, 0.1, 0.09, 0.09, CAST, 'iron', 0.4, ch=0.01)
+    # (one shell with no top: a flat top under the bed bakes black to its edges. Its lip goes in under the bed's edge,
+    # which is cut off: flush with it, the floor shone through)
+    rings = [(0.8, 0.0, 0.53), (0.8, 0.15, 0.53), (0.75, 0.19, 0.48), (0.75, 0.465, 0.48), (0.69, 0.4925, 0.42)]
+    if L2:
+        rings = [rings[0], (0.77, 0.17, 0.5), rings[4]]
+    k.mesh([(0.05 + sx * x, y, sz * z) for x, y, z in rings for sx, sz in ((-1, 1), (1, 1), (1, -1), (-1, -1))],
+           [(j * 4 + i, j * 4 + (i + 1) % 4, j * 4 + 4 + (i + 1) % 4, j * 4 + 4 + i) for j in range(len(rings) - 1) for i in range(4)], 'stone', 0x6E5A54, 0.05)
+    with k.at(0, 0.051, 0):
+        k.box(0.05, 0.475, 0, 1.46, 0.07, 0.92, BLACK, 'iron', 0.4, ch=0.01)
+        for s in (-1, 1):
+            x = s * 0.52
+            with k.at(x, 0, 0, ry=math.pi / 2):
+                # (a prism's outline may have no notch: the foot, and the head on it)
+                prism(k, [(-0.36, 0.51), (0.36, 0.51), (0.36, 0.58), (0.17, 0.88), (-0.17, 0.88), (-0.36, 0.58)], 0.11, 'iron', CAST, 0.4, ch=0)
+                prism(k, [(-0.17, 0.875), (0.17, 0.875), (0.15, 1.1), (0.09, 1.15), (-0.09, 1.15), (-0.15, 1.1)], 0.11, 'iron', CAST, 0.4)
+            if L2:
+                continue
+            with k.at(x, 1.02, 0, rz=math.pi / 2):
+                k.lathe([(0.055, -0.085), (0.1, -0.08), (0.1, 0.08), (0.055, 0.085)], 14 if L0 else 7, 'brass', 0x9A7434, 0.55, 40)
+            for q in (-1, 1):
+                bolt(k, (x, 0.582, q * 0.29), (0, 1, 0), 0.032)
+                bolt(k, (x, 1.152, q * 0.055), (0, 1, 0), 0.016)
+                bolt(k, (0.05 + s * 0.6, 0.512, q * 0.36), (0, 1, 0), 0.026)
+        if not L2:
+            # the pawl that holds the load, on the ratchet's side
+            k.board((0.68, 0.62, 0.3), (0.68, 0.84, 0.235), 0.06, 0.035, (1, 0, 0), BLACK, seg=1, two=True, rough=0, tint=0, mat='iron', gloss=0.5)
+            k.box(0.66, 0.572, 0.31, 0.1, 0.13, 0.09, CAST, 'iron', 0.4, ch=0.01)
 
 
 @piece('winch_drum', seed=42)
 def winch_drum(k):
-    """What turns: wire cable wound between two heavy flanges, a ratchet, the crank with its wooden handle."""
+    """What turns: wire cable wound between two heavy flanges, a ratchet, a plate with a wooden bar standing out of it."""
     k.ground = False
     k.dust = 0.05
     k.ao = 0.4
@@ -613,11 +622,13 @@ def winch_drum(k):
             with k.at(0.68, 0, 0, rx=i / 14 * math.tau):
                 k.box(0, 0.2, 0.012, 0.075, 0.045, 0.032, CAST, 'iron', 0.5)
     k.rod((-0.76, 0, 0), (0.76, 0, 0), 0.05, None, (12, 7, 4)[k.lod], 'iron', BLACK, 0.55)
-    # the crank: a boss, a flat arm down +z, the handle standing out along -x
-    k.box(-0.735, 0, 0, 0.09, 0.14, 0.14, CAST, 'iron', 0.45, ch=0.014)
-    k.board((-0.735, 0, 0.03), (-0.735, 0, 0.345), 0.075, 0.042, (1, 0, 0), BLACK, seg=1, two=True, rough=0, tint=0.03, mat='iron', gloss=0.5, taper=0.8)
+    # the plate on the shaft's end, and the bar standing out of it along -x (lathe's y runs to -x here)
     m = (12, 7, 5)[k.lod]
-    with k.at(-0.735, 0, 0.3, rz=math.pi / 2):
-        # (lathe's y runs to -x from here)
-        k.lathe([(0.0, -0.035), (0.03, -0.035), (0.033, -0.02), (0.033, 0.03), (0.016, 0.04)], m, 'iron', CAST, 0.5, 40)
-        k.lathe([(0.0165, 0.045), (0.0185, 0.055), (0.019, 0.12), (0.0195, 0.2), (0.019, 0.28), (0.0215, 0.325), (0.02, 0.345), (0.0, 0.35)] if L0 else [(0.018, 0.045), (0.0195, 0.2), (0.021, 0.33), (0.0, 0.35)], m, 'wood', GRIPWOOD, 0.3, 40)
+    with k.at(0, 0, 0, rz=math.pi / 2):
+        k.lathe([(0.0, 0.7), (0.168, 0.7), (0.178, 0.71), (0.178, 0.75), (0.168, 0.76), (0.07, 0.775), (0.0, 0.78)] if L0 else [(0.0, 0.7), (0.178, 0.71), (0.178, 0.75), (0.0, 0.76)], n, 'iron', CAST, 0.45, 40)
+    with k.at(-0.755, 0.113, 0.018, rz=math.pi / 2):
+        k.lathe([(0.0, 0.0), (0.038, 0.0), (0.038, 0.03), (0.024, 0.048)], m, 'iron', BLACK, 0.5, 40)
+        k.lathe([(0.0185, 0.044), (0.019, 0.12), (0.0195, 0.3), (0.019, 0.48), (0.0245, 0.53), (0.023, 0.556), (0.0, 0.564)] if L0 else [(0.019, 0.04), (0.0195, 0.3), (0.022, 0.54), (0.0, 0.56)], m, 'wood', GRIPWOOD, 0.3, 40)
+    if L0:
+        for q in (0.9, 2.2, 3.6, 5.0):
+            bolt(k, (-0.76, math.cos(q + 0.6) * 0.125, math.sin(q + 0.6) * 0.125), (-1, 0, 0), 0.016)
