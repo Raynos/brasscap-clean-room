@@ -1,5 +1,6 @@
 import {browserUrlAsync,connect,closeSession} from './cdp.mjs'
-import {readFileSync,writeFileSync} from 'node:fs'
+import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
+mkdirSync('.shots',{recursive:true})
 const session='siding-'+process.pid
 process.env.AGENT_BROWSER_ARGS='--mute-audio,--enable-unsafe-webgpu'
 const p=await connect(await browserUrlAsync(session))
@@ -34,8 +35,6 @@ return [g.gfx.tier.name,innerWidth,innerHeight,devicePixelRatio,f,g.paused]
 const views={
   outside:[[-10,3.45,-1.8],[0,2,0],phone?116:55],
   far:[[-67,34,22],[0,2,0],phone?27:10],
-  vista:[[16,22,-78],[0,2,0],phone?25:12],
-  high:[[-52,61,0],[0,2,0],phone?27:10],
   across:[[13,5,-11],[0,1.9,0],phone?91:37],
   inside:[[0,2.7,-4.93],[0,2,0],phone?91:68],
   back:[[0,2.7,4.93],[0,1.98,0],phone?91:68],
@@ -56,8 +55,54 @@ if (shots.includes('far')) {
   if(eye)views.far[0]=eye;
   console.log('Far eye',views.far[0]);
 }
-for(const name of shots){
-for(const i of name==='outside'?[-1,0,1,2,3,4]:['across','porch','vista','high'].includes(name)?[4]:[0,1,2,3,4]){
+if(shots.includes('walk')){
+  await p.eval(`(async()=>{
+    const {footRunner}=await import('/src/game/footrunner.node.ts');
+    const f=S.frame, r=footRunner(G.physics,G.player);
+    G.titleCam=null;
+    document.getElementById('ui').style.display='';
+    window.walk=(stage,part)=>{
+      G.state.setFlag('rail:car',stage);
+      S.update();
+      G.physics.step();
+      const yaw=f.yaw;
+      const local=p=>[(p.x-f.x)*f.tz-(p.z-f.z)*f.tx,p.y-f.y,(p.x-f.x)*f.tx+(p.z-f.z)*f.tz];
+      const start=w([0,0,-9.57]);
+      if(!part){
+        G.cam.director.cutTo(yaw);
+        G.cam.yaw=yaw;
+        G.cam.pitch=-.106;
+        if(!r.place(start.x,G.terrain.heightAt(start.x,start.z),start.z,yaw))throw Error('cannot stand on approach');
+      }
+      const go=(a,move)=>{
+        G.cam.yaw=a;
+        r.frame(1/60,a,move);
+        G.cam.update(1/60,G.player);
+      };
+      const goal=[-5.7,1.65,1.65,-9.6][part];
+      if(part===2)for(let i=1;i<=32;i++)go(yaw+Math.PI*i/32,false);
+      let n=0;
+      if(part!==2)for(;n<240;n++){
+        const dz=goal-local(r.pos)[2];
+        if(part===3?dz>=0:dz<=0)break;
+        go(yaw+(part===3?Math.PI:0),true);
+      }
+      go(G.cam.yaw,false);
+      return {steps:n,feet:local(r.pos),eye:local(G.gfx.camera.position),light:S.lamp?.intensity};
+    };
+    return true;
+  })()`);
+  for(let i=0;i<5;i++)for(let j=0;j<4;j++){
+    const res=await p.eval('walk('+i+','+j+')',90000);
+    console.log('walk',i,j,JSON.stringify(res));
+    if(res.steps>=240||j<3&&Math.abs(res.feet[1]-1.19)>.12||j===1&&(Math.abs(res.eye[0])>1.33||Math.abs(res.eye[2])>5.1||res.eye[1]>3.43))throw Error('Walk or camera left the aisle');
+    await p.eval('advance(2)',60000);
+    if(j===1||i===4)writeFileSync('.shots/'+step+'-'+format+'-walk'+i+'-'+j+'.jpg',await p.shot(width,height,phone?.6:1,90))
+  }
+}
+await p.eval("document.getElementById('ui').style.display='none';true")
+for(const name of shots.filter(n=>n!=='walk')){
+for(const i of name==='outside'?[-1,0,1,2,3,4]:['across','porch'].includes(name)?[4]:[0,1,2,3,4]){
   await p.eval('G.state.setFlag("rail:car",'+i+');view(...'+JSON.stringify(views[name])+');true')
   await p.eval('advance('+(i<=0?10:4)+')',90000)
   console.log(name,i,await p.eval('[S.car?.mesh.visible,S.car?.far.visible,G.gfx.camera.position.toArray()]'))

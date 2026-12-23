@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import type { Game } from '../../game/game';
+import { lights, type PointLight } from '../../render/lit';
 import type { Dresser } from '../dress';
 import { GAUGE, nearestTrackS, trackFrame } from '../rail';
+import { roomSolids } from './railway-room';
 import { buildRailwayCar } from './railway-car';
 
 export function sidingFrame() {
@@ -47,24 +49,49 @@ export function laySiding(d: Dresser) {
 export class RailwaySiding {
   readonly frame = sidingFrame();
   car?: ReturnType<typeof buildRailwayCar>;
-  constructor(private readonly g: Game) {}
+  private lamp?: PointLight;
+  private solids?: ReturnType<typeof roomSolids>;
+  constructor(private readonly g: Game) {
+    this.update();
+  }
 
   update() {
     const g = this.g, f = this.frame;
     const stage = g.state.getFlag('rail:car');
     if (typeof stage !== 'number' || stage < 0 || stage > 4 || !Number.isInteger(stage)) {
       if (this.car) this.car.mesh.visible = false;
+      this.solids?.(-1);
+      if (this.lamp) {
+        lights.remove(this.lamp);
+        this.lamp = undefined;
+      }
       return;
     }
     if (!this.car) {
       this.car = buildRailwayCar(stage);
+      this.solids = roomSolids(g.physics, f);
       this.car.mesh.position.set(f.x, f.y, f.z);
       this.car.mesh.rotation.y = f.yaw;
       g.gfx.scene.add(this.car.mesh);
     }
+    this.solids!(stage);
     this.car.setStage(stage);
     const d = g.gfx.camera.position.distanceToSquared(this.car.mesh.position);
     this.car.mesh.visible = d < 400 ** 2;
     this.car.setFar(d > (this.car.far.visible ? 64 : 72) ** 2);
+    // One shared pool. The moving lamps use the same finite life, keeping
+    // the light out of the permanent lamp bake when the car is away.
+    if (stage && !this.car.far.visible) {
+      const p = this.lamp ??= lights.add(new THREE.Vector3(), 0xffbb79, 5.45,
+        { ttl: 60, flicker: 0.094, priority: 0.62 });
+      p.ttl = p.life;
+      p.intensity = stage === 4 ? 0.75 : 0.58;
+      if (stage === 1) p.pos.set(0.812, 2.274, -4.42);
+      else p.pos.set(0.22, stage === 4 ? 3.08 : 2.47, -0.17);
+      p.pos.applyQuaternion(this.car.mesh.quaternion).add(this.car.mesh.position);
+    } else if (this.lamp) {
+      this.lamp.ttl = this.lamp.life;
+      this.lamp.pos.y = -9999;
+    }
   }
 }

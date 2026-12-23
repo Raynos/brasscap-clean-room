@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { MeshBuilder, shade, type Col } from '../../chars/build';
+import { fitRoom } from './railway-room';
 import { buildCoach, rollingMaterial } from './rolling';
 
 const sides = [-1, 1];
@@ -28,13 +29,14 @@ function curtains(m: MeshBuilder, s: number, z: number) {
   // Pinched at a gold tie, flaring again below. The inner hems are
   // staggered in depth so their folds read from inside as well as outside.
   for (const e of sides) {
-    for (let j = 0; j < 3; j++) {
-      const u = 0.51 - j * 0.155, v = 0.5 - j * 0.033;
-      const x = s * (1.371 + (j % 2) * 0.017);
-      const red = [0x65151c, 0xb42f29, 0x8a1a21][j];
-      m.push().translate(x, 2.77, z + e * (u + v) / 2).rotate(e * (u - v) / 0.63, 0, 0);
-      m.box(0, 0, 0, 0.038, 0.65, 0.161, red).pop();
-      m.box(x, 2.238, z + e * (0.5 - 0.05 * j), 0.038, 0.465, 0.072, red);
+    for (let j = 0; j < 4; j++) {
+      const k = m.count;
+      for (const [y, width] of [[2.006, 0.187], [2.46, 0.142], [3.085, 0.472]]) {
+        for (const col of [j, j + 1]) m.vert(s * (1.371 + 0.041 * (col % 2)), y,
+          z + e * (0.544 - width * col / 4), j % 2 ? 0xa2292b : 0x75151f);
+      }
+      for (const n of [k, k + 2])
+        m.idx.push(n, n + 1, n + 2, n + 1, n + 3, n + 2, n, n + 2, n + 1, n + 1, n + 2, n + 3);
     }
     m.box(s * 1.38, 2.46, z + e * 0.458, 0.105, 0.055, 0.17, brass, 0.65);
   }
@@ -89,7 +91,6 @@ function finish(stage: number) {
       sun(m.push().translate(s * 1.542, 1.29, 0).rotate(0, s < 0 ? Math.PI : 0, 0));
       m.pop();
       for (const e of sides) {
-        m.cyl(e * 1.19, 1.18, 3.34, s * 6.14, 0.041, 0.041, 6, brass);
         m.box(e * 1.188, 2.828, s * 5.73, 0.22, 0.3, 0.22, glow);
         for (const y of [2.653, 3.003]) m.box(e * 1.188, y, s * 5.73, 0.29, 0.055, 0.29, brass, 0.52);
         m.cyl(e * 1.188, 3.03, 3.32, s * 5.73, 0.028, 0.028, 5, iron);
@@ -97,6 +98,7 @@ function finish(stage: number) {
     }
     m.box(0, 3.358, s * 5.708, 2.964, 0.135, 1.237, iron);
   }
+  fitRoom(m, stage);
   return m.geometry();
 }
 
@@ -114,6 +116,7 @@ export function homeSilhouette(stage: number) {
     if (stage >= 3) m.box(0, 2.54, z, 2.93, 1.09, 1.045, 0x9d2126);
     m.box(0, 2.54, z, 2.95, 1, stage >= 3 ? 0.6 : 1.02, lit(stage, i) ? glow : 0x34282a);
   }
+  for (const s of sides) for (const e of sides) m.box(e * 1.31, 2.245, s * 6.205, 0.1, 2.15, 0.1, timber);
   if (stage === 4) for (const s of sides) {
     for (const e of sides) m.box(e * 1.18, 2.83, s * 5.73, 0.31, 0.31, 0.28, glow);
     sun(m.push().translate(s * 1.512, 1.23, 0).rotate(0, s < 0 ? Math.PI : 0, 0));
