@@ -58,7 +58,7 @@ export class Siege {
           post.nextAt = Infinity;
         }
       }
-      this.fire.finish(dt);
+      this.fire.finish(g, dt);
       return;
     }
     const count = q!.objective === 2 ? q!.count : 0;
