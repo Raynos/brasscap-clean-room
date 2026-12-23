@@ -14,7 +14,7 @@ import { enemyHit, killXp, levelColor, resolveStagger, rollEnemyLevel, rollEnemy
 import { brainFor } from './brains';
 import { Mob, type MobFrame, type MobHost } from './mob';
 import { WARN_LEAD, assignSlots, edgeWarn, type SlotCandidate } from './slots-logic';
-import { BlowClock, GLINT, HAZARD_TICK, WARN, attackersFor, restFor } from './fair-logic';
+import { BlowClock, GLINT, HAZARD_TICK, Unseen, WARN, attackersFor, inSight, restFor } from './fair-logic';
 import type { Attack, Hazard, PlayerSense } from './types';
 import { POIS } from '../../world/pois';
 import { clampLabel, stackPlates } from '../../ui/spread-logic';
@@ -74,6 +74,8 @@ interface Bomb {
   mesh: THREE.Mesh;
   pos: THREE.Vector3;
   vel: THREE.Vector3;
+  /** Where its mark is painted. */
+  at: THREE.Vector3;
   fuse: number;
   radius: number;
   mult: number;
@@ -474,7 +476,7 @@ export class Mobs implements System, MobHost {
       const geo = new THREE.CylinderGeometry(0.035, 0.035, 0.26, 6);
       const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xb02a1c }));
       this.game.gfx.scene.add(mesh);
-      b = { mesh, pos: new THREE.Vector3(), vel: new THREE.Vector3(), fuse: 1, radius: 4, mult: 1, owner: null, dmg: 0, live: false, spin: 0, rest: false, volley: 0, frame: null, local: new THREE.Vector3() };
+      b = { mesh, at: new THREE.Vector3(), pos: new THREE.Vector3(), vel: new THREE.Vector3(), fuse: 1, radius: 4, mult: 1, owner: null, dmg: 0, live: false, spin: 0, rest: false, volley: 0, frame: null, local: new THREE.Vector3() };
       this.bombs.push(b);
     }
     b.live = true;
@@ -482,6 +484,7 @@ export class Mobs implements System, MobHost {
     b.owner = m;
     b.volley = m ? m.uid * 1e6 + m.attacks : 0;
     b.dmg = dmg;
+    b.at.copy(to);
     b.pos.copy(from);
     // thrown from or at a moving deck: it flies and lands in that deck's frame
     b.frame = m?.frame?.node ?? this.frameAt(to)?.node ?? null;
@@ -893,13 +896,16 @@ export class Mobs implements System, MobHost {
   /** When the next blow may land (game time, so a pause or a hit-stop holds it too). */
   readonly blows = new BlowClock();
 
-  mayAttack(_m: Mob, a: Attack): boolean {
+  mayAttack(m: Mob, a: Attack): boolean {
     const now = this.game.time;
+    if (!this.unseen.may(m.uid, a, inSight(a, m.center(_a).project(this.game.gfx.camera)), now)) return false;
     this.blows.rest = restFor(this.game.state.level);
     if (!this.blows.open(now, a)) return false;
     this.blows.book(now, a);
+    this.unseen.done(m.uid);
     return true;
   }
+  private readonly unseen = new Unseen();
 
   calledOff(): void {
     this.blows.cancel(this.game.time);
@@ -1163,6 +1169,18 @@ export class Mobs implements System, MobHost {
           if (b.vel.length() < 2.2) b.rest = true;
           // whatever it landed on carries it now (a deck, or the still ground)
           b.frame = this.frameAt(b.pos)?.node ?? null;
+          if (b.owner) {
+            // it goes off on its own mark: a foe's stick lies where it fell (every one bounced 1.2 m on, and
+            // one in ten hurt somebody who had got clear), and one a wall turned aside is marked over again
+            b.vel.x *= 0.15;
+            b.vel.z *= 0.15;
+            carryOut(b);
+            if (Math.hypot(b.pos.x - b.at.x, b.pos.z - b.at.z) > 0.8 && !b.frame) {
+              b.at.copy(b.pos);
+              b.fuse = Math.max(b.fuse, WARN);
+              this.warn(b.pos.x, b.pos.y, b.pos.z, b.radius, b.fuse, null);
+            }
+          }
         } else b.pos.addScaledVector(b.vel, dt);
         b.spin += dt * 14;
       }

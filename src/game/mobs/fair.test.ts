@@ -7,7 +7,7 @@ import { arena, watchBlows, type Arena } from '../arena.node';
 import { ENEMIES } from '../data';
 import { hasBake, headlessWorld } from '../../world/headless.node';
 import { QUERY_SOLID, RAPIER } from '../../physics/physics';
-import { BlowClock, CLEAR, REST, WARN, clearSpot, fairAttack, warningOf } from './fair-logic';
+import { BlowClock, CLEAR, LOOK, REST, Unseen, WARN, clearSpot, fairAttack, inSight, warningOf } from './fair-logic';
 import type { Attack } from './types';
 
 describe('the numbers', () => {
@@ -24,6 +24,35 @@ describe('the numbers', () => {
     expect(fairAttack(swoop).windup).toBeCloseTo(WARN, 6);
     const spit: Attack = { kind: 'spit', windup: 0.6, recover: 0.7, speed: 15, radius: 1, mult: 1 };
     expect(fairAttack(spit).windup).toBeCloseTo(WARN, 6);
+  });
+
+  it('a bird does not begin its dive from where it cannot be seen; one on the ground gives time to turn round', () => {
+    const swoop: Attack = { kind: 'swoop', windup: 1, recover: 0.7, speed: 13, reach: 1.4, mult: 1 };
+    const slash: Attack = { kind: 'melee', windup: 1, recover: 0.4, reach: 2, arc: 90, mult: 1 };
+    const mark: Attack = { kind: 'aoe', windup: 1, recover: 1, radius: 3, mult: 1, at: 'player' };
+    const u = new Unseen();
+    expect(inSight(swoop, { x: 0.3, y: 0.3, z: 0.9 })).toBe(true);
+    // up behind the bars: nothing to see of a bird, and a giant's boots
+    expect(inSight(swoop, { x: 0, y: 0.8, z: 0.9 })).toBe(false);
+    expect(inSight(slash, { x: 0, y: 1.8, z: 0.9 })).toBe(true);
+    // behind the lens, and off the side
+    for (const at of [{ x: 0, y: 0, z: 1.2 }, { x: -1.1, y: 0.2, z: 0.9 }]) {
+      expect(inSight(swoop, at)).toBe(false);
+      expect(inSight(slash, at)).toBe(false);
+      expect(inSight(mark, at)).toBe(true);
+    }
+    let bird = 0;
+    let first = Infinity;
+    for (let t = 0; t < 10; t += 0.1) {
+      if (u.may(1, swoop, false, t)) bird++;
+      if (u.may(2, slash, false, t)) first = Math.min(first, t);
+    }
+    expect(bird).toBe(0);
+    expect(first).toBeCloseTo(LOOK, 0);
+    expect(u.may(1, swoop, true, 11)).toBe(true);
+    // each blow from out of sight is owed the wait again
+    u.done(2);
+    expect(u.may(2, slash, false, 11)).toBe(false);
   });
 
   it('the next blow waits its turn, a burst owes a rest for every round', () => {
@@ -101,6 +130,31 @@ describe('a minute with every foe there is', () => {
     }, 60_000);
   }
 
+  it('a stick of dynamite goes off inside its own mark', () => {
+    const mobs = a.mobs as unknown as { bomb: (...x: unknown[]) => void; warn: (...x: unknown[]) => void; explode: (...x: unknown[]) => void; bombs: { at: { x: number; z: number } }[] };
+    a.clear();
+    a.player.teleport(0, 0, 0, 0);
+    const m = a.foe('boss_ma_hobb', 0, 14, { idle: true });
+    let far = 0;
+    let n = 0;
+    const was = mobs.explode;
+    mobs.explode = function (pos: unknown, ...r: unknown[]) {
+      const p = pos as { x: number; z: number };
+      far = Math.max(far, Math.min(...mobs.bombs.map((b) => Math.hypot(b.at.x - p.x, b.at.z - p.z))));
+      n++;
+      was.call(mobs, pos, ...r);
+    };
+    for (let i = 0; i < 12; i++) {
+      const to = a.player.pos.clone().set(Math.sin(i) * 5, 0, Math.cos(i * 2) * 5);
+      mobs.bomb(m, m.wpos.clone().setY(1.5), to, 1.6, 4, 0.01);
+      a.run(2.2);
+    }
+    mobs.explode = was;
+    expect(n).toBe(12);
+    // (each bounced on, 1.2 m in Ma Hobb's own fight: 5 in 47 of them hurt a drifter who had got clear)
+    expect(far).toBeLessThan(0.3);
+  }, 120_000);
+
   it('a boss alone keeps to it too', () => {
     const log = watchBlows(a);
     for (const id of ['boss_deacon', 'boss_bess', 'boss_ma_hobb', 'boss_crowe', 'boss_hanged_judge', 'boss_gentleman_ash']) {
@@ -112,7 +166,8 @@ describe('a minute with every foe there is', () => {
       log.length = 0;
       a.run(60);
       expect(log.length, id).toBeLessThan(40);
-      expect(log.length, id).toBeGreaterThan(5);
+      // (one who stands still: a burst of six owes six rests, so the Deacon's are far apart)
+      expect(log.length, id).toBeGreaterThanOrEqual(4);
     }
   }, 120_000);
 });
