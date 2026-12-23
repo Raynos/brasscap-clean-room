@@ -353,7 +353,7 @@ export class PrintPage {
     g.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
     g.setAttribute('color', new THREE.BufferAttribute(col, 4));
     this.idx = new THREE.BufferAttribute(new Uint32Array(n * 6), 1);
-    this.idx.setUsage(THREE.DynamicDrawUsage);
+    this.idx.setUsage(THREE.StreamDrawUsage);
     g.setIndex(this.idx);
     const mat = makeLit({ map: tex, side: THREE.DoubleSide });
     // paper torn at its edge, a stencil's ink: what is not printed is not there

@@ -1,6 +1,9 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
+// @ts-expect-error Three's internal upload scheduler has no declarations.
+import Attributes from 'three/src/renderers/common/Attributes.js';
+import { AttributeType } from 'three/src/renderers/common/Constants.js';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Dresser } from '../dress';
 import { PackField, Stretches, reachOf } from './field';
@@ -99,6 +102,34 @@ describe('the field', () => {
     expect(f.placed[20]!.lod).toBe(0);
     expect(f.placed[0]!.lod).toBe(2);
     expect(f.stat.tris).toBeGreaterThan(first * 0.5);
+  });
+
+  it('uploads changed spans but sends nothing twice for the same view', () => {
+    const { f } = stand();
+    f.place('crate', 0, 0);
+    const mesh = f.build().children.find(o => o.name === 'packs') as THREE.Mesh;
+    const geo = mesh.geometry;
+    let written = 0;
+    const backend = {
+      createAttribute() {}, createIndexAttribute() {},
+      updateAttribute(a: THREE.BufferAttribute) {
+        written += a.updateRanges.length ? a.updateRanges.reduce((sum, r) => sum + r.count, 0) : a.array.length;
+        a.clearUpdateRanges();
+      },
+    };
+    const gpu = new Attributes(backend, backend);
+    const draw = () => {
+      for (const a of Object.values(geo.attributes)) gpu.update(a, AttributeType.VERTEX);
+      gpu.update(geo.index, AttributeType.INDEX);
+    };
+    draw();
+    f.update(new THREE.Vector3(0, 11, 1));
+    draw();
+    expect(written).toBeGreaterThan(0);
+    expect(written).toBeLessThan(geo.index!.count);
+    written = 0;
+    draw();
+    expect(written).toBe(0);
   });
 
   it('keeps to its count of triangles however much is in view', () => {
