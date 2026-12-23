@@ -296,6 +296,17 @@
         .sort((a, b) => a.wpos.distanceTo(pl()) - b.wpos.distanceTo(pl()));
       const m = list.find(sees) ?? list[0];
       if (!m || (!sees(m) && m.wpos.distanceTo(pl()) > 16)) break;
+      // on the train the fight is along the cars: go to him, and use the blade
+      if (g.train.riding && g.train.speed > 3) {
+        const v = g.train.riding;
+        const [me, him] = [pl(), m.wpos].map((q) => g.train.toLocal(v, q, new THREE.Vector3()).z);
+        if (Math.abs(him - me) > 3) await roofs(Math.sign(him - me), () => m.dead || !g.train.riding || flat(m.wpos, pl()) < 2.8, 12);
+        for (let t = 0; t < 30 && !m.dead && !g.state.dead && g.train.riding && flat(m.wpos, pl()) < 6; t++) {
+          beat(m, { melee: true });
+          await sleep(70);
+        }
+        continue;
+      }
       blind = sees(m) ? 0 : blind + 1;
       if (blind > 14) {
         blind = 0;
@@ -1093,6 +1104,30 @@
   };
 
   const MAINS = Array.from({ length: 13 }, (_, i) => `mq${String(i + 1).padStart(2, '0')}`);
+  // how he comes off a moving train: what the last second of it was
+  const trail = [];
+  let up = false;
+  const taps = [];
+  const tap0 = hands.tap;
+  hands.tap = (a) => {
+    taps.push([a, secs()]);
+    if (taps.length > 40) taps.shift();
+    return tap0(a);
+  };
+  bus.on('player:damaged', (e) => taps.push([`HIT ${e.source} ${f0(e.amount)}`, secs()]));
+  setInterval(() => {
+    const v = g.train.riding;
+    if (v) {
+      const l = g.train.toLocal(v, pl(), new THREE.Vector3());
+      trail.push(`${g.train.vehicles.indexOf(v)}:${l.x.toFixed(1)},${l.y.toFixed(1)},${l.z.toFixed(1)} ${g.player.mode}`);
+      if (trail.length > 12) trail.shift();
+      up = true;
+    } else if (up && g.player.grounded) {
+      up = false;
+      if (g.train.speed > 3) log(`CAME OFF THE TRAIN: ${trail.slice(-8).join(' | ')} || ${taps.filter((t) => secs() - t[1] < 2.5).map((t) => `${t[0]} ${(t[1] - secs()).toFixed(1)}`).join(', ')}`);
+    }
+  }, 100);
+
   P.start = async (o = {}) => {
     const giveUp = o.giveUp ?? 900;
     // the game's own tables, bundled beside the page by serve.sh
