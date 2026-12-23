@@ -17,6 +17,7 @@ import type { Dresser, SignStyle } from '../dress';
 import { IRON_DARK, baulk, pane, quad, slab, wire, type V3 } from '../props/joinery';
 import { WOOD, barrel, crate } from '../props/town';
 import { smallBase } from '../small';
+import { bellOpenings, ROOM_BOXES } from '../room-view';
 import { nameBoard } from './boards';
 import { DOOR, GLASS_DIM, casingIn, doorHole, doorIn, holeOf, openLeaf, sheath, wall, type Hole } from './facade';
 import {
@@ -87,7 +88,7 @@ interface RoomDef {
 const TINT: V3 = [1.08, 0.98, 0.92];
 const BEAM: V3 = [1.55, 1.5, 1.45];
 
-export const ROOM_BOXES: { mid: THREE.Vector3; half: THREE.Vector3; front: THREE.Vector3; fill: [number, number] }[] = [];
+export { ROOM_BOXES };
 
 /**
  * Each frame: the room nearest the camera is the one the light knows about
@@ -329,6 +330,8 @@ export function hollow(d: Dresser, s: HollowSpec): void {
     half: corner.set(Math.abs(corner.x), Math.abs(corner.y), Math.abs(corner.z)),
     front: front.divideScalar(Math.max(0.01, front.lengthSq())),
     fill: def.fill,
+    // The Bell's back doors are shut and its real side windows are upstairs.
+    portals: s.kind === 'saloon' ? bellOpenings(x, gy, z, w, dep, s.front, (def.back ?? []).map(holeOf), s.left, s.right) : undefined,
   });
 }
 
