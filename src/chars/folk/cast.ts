@@ -13,6 +13,7 @@ const BODIES: Record<string, string> = {
   sato: 'sato-h',
   sato_bank: 'sato-h',
   jim: 'jim-h',
+  wicks: 'wicks-h',
 };
 
 /** the files of somebody's new body, or null */
