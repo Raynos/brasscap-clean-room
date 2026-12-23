@@ -22,7 +22,7 @@ function cost(scene: THREE.Scene) {
     const n = Math.min(g.drawRange.count, g.index?.count ?? g.attributes.position.count);
     const passes = [m.material].flat().reduce((sum, mat) => sum + (mat.transparent && mat.side === THREE.DoubleSide && !mat.forceSinglePass ? 2 : 1), 0);
     draws += passes;
-    triangles += n / 3 * passes;
+    triangles += n / 3 * passes * (m instanceof THREE.InstancedMesh ? m.count : 1);
   });
   return { triangles, draws };
 }

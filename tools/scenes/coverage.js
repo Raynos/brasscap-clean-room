@@ -29,7 +29,7 @@ async function cover(g) {
         for (const mat of [m.material].flat()) {
           const passes = mat.transparent && mat.side === 2 && !mat.forceSinglePass ? 2 : 1;
           draws += passes;
-          tris += n / 3 * passes;
+          tris += n / 3 * passes * (m.isInstancedMesh ? m.count : 1);
         }
       }
       for (const root of [...things, ...actors.map(a => a.root)]) {
