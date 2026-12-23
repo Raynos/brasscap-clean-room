@@ -799,8 +799,44 @@ export class HumanAnim {
   private holdL: Contact | null = null;
   private holdR: Contact | null = null;
 
+  /** A live handle stays on the prop. Its origin is the centre of the grip
+   * and its local +Y runs along the shaft. Pass null on release or cut. */
+  grip(side: HandSide, handle: THREE.Object3D | null): void {
+    const current = side === 'L' ? this.holdL : this.holdR;
+    if (!handle) {
+      if (current?.grip) this.hold(side, null);
+      return;
+    }
+    if (current?.grip) {
+      current.grip.handle = handle;
+      return;
+    }
+    // Folk closes its fingers on a child of the socket. Only this empty
+    // marker belongs to the hand, never the lever or another held item.
+    const marker = new THREE.Object3D();
+    const socket = side === 'L' ? this.human.sockets.handL : this.human.sockets.handR;
+    if (this.human.update) {
+      // The courier's fingers close diagonally. The 32 mm shaft fits
+      // between palm and fingers before they curl all the way into a fist.
+      const dir = side === 'R' ? 1 : -1;
+      marker.position.set(.028 * dir, -.03, -.018);
+      marker.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), new THREE.Vector3(-.04*dir,1,.69).normalize());
+      socket.userData.gripCurl = .58;
+    }
+    socket.add(marker);
+    const contact = { point: new THREE.Vector3(), wrist: false, grip: { handle, marker } };
+    if (side === 'L') this.holdL = contact;
+    else this.holdR = contact;
+  }
+
   hold(side: HandSide, worldPoint: THREE.Vector3 | null, joint: 'palm' | 'wrist' = 'palm'): void {
     const current = side === 'L' ? this.holdL : this.holdR;
+    if (current?.grip) {
+      const socket = current.grip.marker.parent;
+      if (socket) delete socket.userData.gripCurl;
+      current.grip.marker.removeFromParent();
+      current.grip = undefined;
+    }
     if (worldPoint && current) {
       current.point = worldPoint;
       current.wrist = joint === 'wrist';

@@ -1,5 +1,5 @@
 // Run with a muted headless WebGPU MEDIA_SESSION, Vite on 5311 and the world baked.
-// node tools/look/motion.mjs walk|stand|hit|rest|work|tall|seat|coach|anchor|beats|talk [before-ref]
+// node tools/look/motion.mjs walk|stand|hit|rest|work|tall|seat|coach|anchor|beats|lever|talk [before-ref]
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { browserUrl, connect } from '../media/cdp.mjs';
@@ -12,6 +12,7 @@ const moments = {
   stand: ['0.5 s', '2 s', '4 s', '6 s', '8 s', '10 s', '12 s', '14 s'],
   hit: ['front', 'back', 'left', 'right', 'fold', 'fall', 'down', 'rise'],
   rest: ['back roll', 'back', 'brace', 'front', 'side roll', 'side', 'kneel', 'folded'],
+  lever: ['92% −22°', '92% −7°', '92% +7°', '92% +22°', '108% −22°', '108% −7°', '108% +7°', '108% +22°'],
   talk: ['Ada 1', 'Ada 2', 'Amos 1', 'Amos 2', 'Mags 1', 'Mags 2', 'June 1', 'June 2'],
   seat: ['bench', 'skirt', 'chair', 'cards', 'stool', 'lean', 'head', 'asleep'],
   coach: ['Chen', 'Nettie', 'Walker', 'Ezekiel', 'Josiah', 'Lupe', 'Tom', 'Hanna', 'Ruth'],
@@ -66,6 +67,7 @@ try {
     A.third(true); A.emptyStreet(); A.marks(false);
     const before=await import('/.shots/motion/humanAnim.ts');
     const after=await import('/src/chars/humanAnim.ts');
+    const lever=kind==='lever'&&await Promise.all([import('/src/chars/build.ts'), import('/src/render/lit.ts')]);
     const seated=kind==='seat'||kind==='coach';
     const voices=kind==='talk'&&await Promise.all([import('/src/chars/humanoid.ts'),import('/src/game/rpg/looks.ts')]);
     const anchor=${series==='anchor'}, beats=${beats};
@@ -115,6 +117,41 @@ try {
       }
       a.seed=0;a.loose=1;
       const clips=['flinch','flinch_back','flinch_side','stagger_side','death_crumple','death_side','death_back','rise_back'];
+      if(lever){
+        // A shaft at Props' dimensions. The cage is turned so -X faces +Z.
+        const [build,lit]=lever,T=A.THREE,m=new build.MeshBuilder();
+        const grip=new T.Group(),pivot=new T.Group();
+        m.rod([0,0,0],[0,.115,0],.012,.013,12,0xbe9137,.72);
+        m.rod([0,.115,0],[0,.25,0],.016,.016,16,0xa32c16,.2);
+        m.rod([0,.25,0],[0,.265,0],.016,.02,16,0xa32c16,.2);
+        pivot.add(new T.Mesh(m.geometry(),lit.makeLit({rim:.1})),grip);
+        pivot.position.copy(p.pos);pivot.position.x-=.215;pivot.position.z+=.42;pivot.position.y+=1.1;
+        grip.position.y=.19;
+        pivot.rotation.z=-[-22,-7,7,22][i%4]*Math.PI/180;
+        g.gfx.scene.add(pivot);
+        const centre=grip.getWorldPosition(new T.Vector3());
+        const at=p.pos.clone();at.x-=.215;at.z+=.42;at.y+=1.28;
+        if(!window.phone)at.copy(centre);
+        const from=at.clone().add(window.phone?new T.Vector3(-1.24,.44,1.42):new T.Vector3(.24,.09,.73));
+        if(window.phone){at.x+=.07;at.z-=.15}
+        g.cam.director.ask('study',{rank:'scene',from,subject:at,fov:window.phone?52:37,fovTall:window.phone?52:37,fixed:true,blend:0});
+        const socket=h.sockets.handR,stash=socket.children.slice();
+        for(const item of stash)item.removeFromParent();
+        if(old)a.hold('R',centre);else a.grip('R',grip);
+        pose=()=>{
+          h.root.scale.setScalar(i<4?.92:1.08);
+          h.root.position.copy(p.pos);h.root.rotation.y=0;
+          a.update(1/60);h.root.updateMatrixWorld(true);
+          h.update?.(0,g.gfx.camera);
+        };
+        await M.step(3);
+        window.clean=()=>{
+          a.grip?.('R',null);pivot.removeFromParent();
+          for(const item of stash)socket.add(item);
+          h.root.scale.setScalar(1);pose=()=>{};
+        };
+        return;
+      }
       if(kind==='hit'){
         if(i===7){a.play('death_side');for(let j=0;j<75;j++)a.update(1/60)}
         a.play(clips[i],{mirror:i===3});
@@ -173,6 +210,7 @@ try {
     };
     window.view=async phone=>{
       window.phone=phone;
+      if(lever){M.camFree();return}
       if(voices)g.cam.director.drop('talk');
       if(phone&&voices){
         M.camFree();

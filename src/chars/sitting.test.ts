@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { Group, Matrix4, Vector3 } from 'three';
+import { Group, Matrix4, PerspectiveCamera, Texture, Vector3 } from 'three';
 import { floats, unpack, view } from './folk/file';
 import { expect, it } from 'vitest';
 import { HumanAnim } from './humanAnim';
@@ -7,8 +7,106 @@ import { B, buildHumanoid } from './humanoid';
 import { lookFor } from './looks';
 import { stowOnBack } from './weapons';
 import { COACH_POSES } from './sitting';
+import { DRIFTERS } from '../story/drifters';
 
 const sizes = [.92, 1, 1.08, 1, 1.06, .96, 1, 1, .86];
+
+it.each(DRIFTERS)('$name keeps a closed hand square to the lift lever through both stops', ({ look, id }) => {
+  const cage = new Group(), pivot = new Group(), grip = new Group();
+  cage.add(pivot);
+  pivot.position.set(-1.04, 1.1, .25);
+  pivot.add(grip);
+  grip.position.y = .19;
+  const h = buildHumanoid(look, id+1), a = new HumanAnim(h);
+  a.seed = id+1;
+  const socket = h.sockets.handR;
+  const axis = (o: typeof socket) => new Vector3(0,1,0).transformDirection(o.matrixWorld);
+  const palm = new Vector3(), centre = new Vector3();
+  // All three currently share one reach. Bracket them with a short and
+  // a tall actor as well. The actor is facing across the cage toward -X.
+  let gap = 0, angle = 0, fixed = 0;
+  for (const scale of [look.height ?? 1, .92, 1.08]) {
+    h.root.scale.setScalar(scale);
+    h.root.position.set(-.62, 0, .465);
+    h.root.rotation.y = -Math.PI/2;
+    cage.add(h.root);
+    pivot.rotation.x = -22*Math.PI/180;
+    grip.getWorldPosition(centre);
+    a.hold('R',centre);
+    a.update(0);
+    socket.getWorldPosition(palm);
+    fixed = Math.max(fixed,axis(socket).angleTo(axis(grip)));
+    for (let i=0; i<=120; i++) {
+      cage.position.set(30,200+i*.026,31);
+      cage.rotation.y = .76+.002*i;
+      pivot.rotation.x = -22 * Math.PI/180 * Math.cos(Math.PI*i/60);
+      grip.rotation.y = i*.05;
+      a.grip('R',grip);
+      a.update(1/60);
+      socket.getWorldPosition(palm);
+      grip.getWorldPosition(centre);
+      gap = Math.max(gap,palm.distanceTo(centre));
+      angle = Math.max(angle,axis(socket).angleTo(axis(grip)));
+      expect(socket.children).toHaveLength(1);
+      expect(grip.parent).toBe(pivot);
+    }
+    a.grip('R',null);
+    expect(socket.children).toHaveLength(0);
+    a.grip('R',grip);
+    a.hold('R',centre);
+    expect(socket.children).toHaveLength(0);
+    a.hold('R',null);
+  }
+  if (process.env.MOTION) console.log('lever',id,{gap,angle,fixed});
+  expect(fixed).toBeGreaterThan(.2);
+  expect(gap).toBeLessThan(.001);
+  expect(angle).toBeLessThan(.001);
+});
+
+it('fits a 32 mm shaft inside the courier’s curled fingers and opens on release', { timeout: 60000 }, async () => {
+  const { Folk } = await import('./folk/folk');
+  const load = async (suffix: string) => {
+    const bytes = readFileSync('public/people/drifter-h' + suffix + '.bin');
+    return unpack(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset + bytes.byteLength));
+  };
+  const h = new Folk({ ...await load(''), base:'', astc:false, color:new Texture(), detail:new Texture(), locks:new Texture() });
+  h.pin = 'mid';
+  const a = new HumanAnim(h), camera = new PerspectiveCamera();
+  const grip = new Group();
+  grip.position.set(-.215,1.28,.42);
+  a.grip('R',grip);
+  const socket = h.sockets.handR, marker = socket.children[0]!;
+  for (const scale of [.92,1,1.08]) {
+    h.root.scale.setScalar(scale);
+    for (let i=0; i<=44; i++) {
+      grip.rotation.z = (i-22)*Math.PI/180;
+      a.update(1/60);
+      h.update(i?1/60:0,camera);
+      expect(marker.getWorldPosition(new Vector3()).distanceTo(grip.position)).toBeLessThan(.001);
+      const up = new Vector3(0,1,0);
+      expect(up.clone().transformDirection(marker.matrixWorld).angleTo(up.transformDirection(grip.matrixWorld))).toBeLessThan(.001);
+    }
+  }
+  // Measure the actual grip morph around the handle in hand space.
+  const { info,data } = await load('.near');
+  const flesh = info.pieces['near.flesh'], pos = flesh.attributes.position;
+  const pts = floats(data,pos), move = flesh.moves!.gripR;
+  const ids = view(data,move.ids), by = floats(data,move.by);
+  const local = new Matrix4().multiplyMatrices(socket.matrix, marker.matrix).invert();
+  const p = new Vector3();
+  let radius = Infinity;
+  for (let i=0;i<ids.length;i++) {
+    p.fromArray(pts,ids[i]*pos.size).addScaledVector(new Vector3().fromArray(by,4*i),h.face.grip[1]);
+    p.sub(new Vector3(-.215,.92,0)).applyMatrix4(local);
+    if (Math.abs(p.y) < .075) radius = Math.min(radius, Math.hypot(p.x,p.z));
+  }
+  if (process.env.MOTION) console.log('lever clearance',radius);
+  expect(radius).toBeGreaterThan(.014);
+  expect(radius).toBeLessThan(.018);
+  a.grip('R',null);
+  h.update(0,camera);
+  expect(h.face.grip[1]).toBeCloseTo(.28);
+});
 
 it('lays the slung gun across the lap and returns it to the back on standing', () => {
   const h = buildHumanoid(lookFor('drifter'), 1), a = new HumanAnim(h);
