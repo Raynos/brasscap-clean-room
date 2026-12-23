@@ -14,12 +14,6 @@ const box = (x: number, y: number, z: number, r: number, flip = false): { positi
   return { positions, indices };
 };
 
-/**
- * Still there after the bake of 23 December, past the south rim. Out with the next bake, and out of here: bake.ts drops
- * scraps past the zone's edge from place `fineTris * 3` of its list on, and by then the list has been shortened.
- */
-const KNOWN = ['288, 319, 526: 1 x 7 x 1 m'];
-
 describe('pieces of rock', () => {
   it('a chip in the air hangs; a block on the ground, one in the rock and a hollow do not', () => {
     // (the great piece is the one with the most triangles: two boxes that share a corner)
@@ -33,6 +27,6 @@ describe('pieces of rock', () => {
     const { great, list } = islands(loadChunks());
     expect(great).toBeGreaterThan(500_000);
     const hang = list.filter((q) => q.kind === 'hangs').map((q) => `${q.mid.map((v) => v.toFixed(0)).join(', ')}: ${q.size.map((v) => v.toFixed(0)).join(' x ')} m`);
-    expect(hang.filter((h) => !KNOWN.includes(h))).toEqual([]);
+    expect(hang).toEqual([]);
   }, 120_000);
 });
