@@ -28,8 +28,9 @@ const shots={
   impacts:['head','arm','chest','leg'].map(zone=>take(gun,zone,hit)),
   ledge:[gun,rifle,rust].map(id=>take(id,'edge',[0,.25,.39,.53,.65,.76,.9,1.32])),
   ground:[take(gun,'slope',fall),take(rifle,'step',fall),take(rust,'edge',fall)],
-  gang:[take(rifle,'cover',pause),take(gun,'reload',pause),take(rust,'retreat',pause)],
-  rally:[take(gun,'shout',pause),take(rifle,'panic',pause),take(rust,'stagger',fall)],
+  gang:[take(rifle,'cover',pause),take(gun,'reload',[0,.07,.13,.21,.29,.35,.42,.52]),take(rust,'retreat',pause)],
+  profileGang:[take(rifle,'cover',pause),take(gun,'reload',[0,.07,.13,.21,.29,.35,.42,.52]),take(rust,'shout',[0,.07,.13,.21,.29,.41,.52,.69])],
+  rally:[take(gun,'shout',[0,.07,.13,.21,.29,.41,.52,.69]),take(rifle,'panic',pause),take(rust,'stagger',fall)],
   town:['amos','larkin','drifter'].map(id=>take(id,'shots',[0,.15,.44,.82,1.4,2.4,3.8,5])),
   draw:[hero('draw',[0,.07,.14,.22,.3,.41,.53,.68]),hero('holster',[0,.09,.19,.27,.4,.5,.62,.73]),hero('moving reload',pause)],
   drifter:['left','right','back'].map(side=>hero(side,hit)),
@@ -57,7 +58,7 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
     body=def?new HumanBody(def,19):null;
     h=body?.human??models[id];
     anim=body?.anim??new HumanAnim(h);
-    if(baseline)anim.fight=undefined;
+    if(baseline){anim.fight=undefined;anim.gang=undefined}
     if(!body){anim.loose=1;anim.seed=17}
     h.root.position.copy(flat);h.root.rotation.y=0;
     g.gfx.scene.add(h.root);
@@ -90,7 +91,8 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
     if(act==='rise')anim.play('death_back');
     if(act==='moving reload'||act==='retreat'){anim.speed=2;anim.moveAngle=act==='retreat'?Math.PI:0}
     if(act==='landing'){anim.grounded=false;anim.vy=-3}
-    if(act==='holster'||act==='reload')anim.aim=1;
+    if(act==='holster')anim.aim=1;
+    if(act==='reload')body.aim(1,0);
     for(let i=0;i<90;i++)body?body.update(1/60):anim.update(1/60);
     clock=0;
     const windup=release?times[5]:times.at(-1);
@@ -116,6 +118,9 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
     }
     if(marks[act])body.signal?.(marks[act],windup);
     if(act==='retreat')body.aim(1,0);
+    if(act==='shout'||act==='panic'||act==='reload'){
+      body.signal?.(act,{shout:.62,panic:1.35,reload:.5}[act]);
+    }
   };
   window.frame=async t=>{
     while(clock<t-1e-6){
@@ -135,7 +140,7 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
         if(anim.grounded)anim.vy=0;
       }
       if(action==='retreat'&&clock>=1&&clock-dt<1)body.fire();
-      body?body.update(dt):anim.update(dt);
+      body?body.update(dt,0,action==='cover'):anim.update(dt);
       h.face?.update(dt);
     }
     h.root.updateMatrixWorld(true);

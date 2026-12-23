@@ -5,6 +5,8 @@ import type { FallGround } from './fallGround';
 import { FlyingHat } from './flyingHat';
 import { protect, fold, type Impact } from './impact';
 import { HIT_CLIPS } from './hitClips';
+import type { GangPose } from './gangPose';
+import { Loading } from './loading';
 import type { FightPose } from './fightPose';
 import { Acting, ACTING_CLIPS } from './acting';
 import { Speaking, type SpokenLine } from './speaking';
@@ -700,6 +702,8 @@ export class HumanAnim {
   vy = 0;
   carry: Carry = 'none';
   fight?: FightPose;
+  gang?: GangPose;
+  readonly loading = new Loading();
   surface?: FallGround;
   private flyingHat?: FlyingHat;
 
@@ -1378,6 +1382,9 @@ export class HumanAnim {
       }
     }
 
+    this.gang?.pose(this, dt, mv);
+    if (this.loading.weight) this.loading.pose(this.human);
+
     // ---------------------------------------------------- clips
     this.flipAngle = 0;
     for (let i = this.playing.length - 1; i >= 0; i--) {
@@ -1647,6 +1654,7 @@ export class HumanAnim {
     this.acting?.count?.dress();
     this.solveHands(dt);
     this.fight?.hands(this.human, this.weapon, this.aimPitch);
+    if (this.loading.weight && this.weapon) this.loading.hands(this.human, this.weapon);
     this.solveSeat(dt);
     this.work?.solve();
     if (sitting && this.human.sockets.back.children.length) this.sling ??= new LapSling();
@@ -1860,7 +1868,7 @@ export class HumanAnim {
         bones[B.armL]!.updateMatrixWorld(true);
       }
     }
-    const support = this.supportW * (1 - (this.fight?.release ?? 0));
+    const support = this.supportW * (1 - (this.fight?.release ?? this.gang?.free ?? 0));
     if (support >= 0.002) {
       _g.copy(w.support);
       w.mesh.localToWorld(_g);
