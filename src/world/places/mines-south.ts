@@ -12,6 +12,7 @@ import { WOOD, barrel, bench, crate, lanternBody, telegraphPole } from '../props
 import { nearestTrackS, trackFrame } from '../rail';
 import type { KeepOut } from '../scatter';
 import { chamberLamps, hang, oreCart, sheave } from './workings';
+import { winchStand } from '../props/held';
 
 const TIM: Col = 0x5a4130;
 const TIM_D: Col = 0x46321f;
@@ -2268,6 +2269,7 @@ function motherLode(d: Dresser): void {
   croweFurnace(d, c);
   croweDrill(d, c);
   croweChains(d, c, TIP);
+  winchStand(d); // where Sam works it
 
   // ---- by the back door: cases marked for the next train out, and a lamp to load by
   {

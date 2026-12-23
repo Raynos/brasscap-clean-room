@@ -7,6 +7,7 @@ import type { NpcDef } from '../defs';
 import type { Conversation, IQuestLog, QuestMarker, QuestView } from '../quests/types';
 import type { Poi } from '../../world/pois';
 import { SPAWN_REGIONS } from '../data/spawns';
+import { SAM_WINCH } from '../../world/props/hands-on';
 
 // ------------------------------------------------------------------ markers
 
@@ -393,7 +394,7 @@ export const TOWN_SPOTS: Record<string, Spot> = {
 export const GONE = 'gone';
 
 /** Named spots quest scripts can put people at. */
-export const SCRIPT_SPOTS: Record<string, { poi: string; dx: number; dz: number; y?: number }> = {
+export const SCRIPT_SPOTS: Record<string, { poi: string; dx: number; dz: number; y?: number; yaw?: number }> = {
   // Wen Li's cage by the river landing under the Hanging Houses
   wen_cage: { poi: 'houses_river', dx: 3.5, dz: -2.5 },
   // Amos Clay, day by day: at Hester's fence, on the rim going home, outside the office, at the porch table
@@ -402,7 +403,7 @@ export const SCRIPT_SPOTS: Record<string, { poi: string; dx: number; dz: number;
   amos_office: { poi: 'sheriff_office', dx: 7.5, dz: 0 },
   amos_porch: { poi: 'saloon', dx: -6.5, dz: 1.5 },
   // Sam at the winch in the cavern, on the Underhalt platform, and home at the Halt; Sato and Ada beside them
-  sam_winch: { poi: 'mother_lode', dx: -4, dz: 3 },
+  sam_winch: { poi: 'mother_lode', dx: -4, dz: 3, yaw: SAM_WINCH.yaw },
   sam_platform: { poi: 'underhalt', dx: 3, dz: 2.5 },
   sato_platform: { poi: 'underhalt', dx: -3, dz: 2.5 },
   wen_platform: { poi: 'underhalt', dx: 5, dz: 1 },
@@ -419,7 +420,7 @@ export function npcSpot(npc: NpcDef, place: string, pois: (id: string) => Poi | 
   const s = SCRIPT_SPOTS[place];
   if (s) {
     const p = pois(s.poi);
-    return p ? { x: p.x + s.dx, z: p.z + s.dz, y: s.y ?? p.y, yaw: Math.atan2(-s.dx, -s.dz) } : null;
+    return p ? { x: p.x + s.dx, z: p.z + s.dz, y: s.y ?? p.y, yaw: s.yaw ?? Math.atan2(-s.dx, -s.dz) } : null;
   }
   const p = pois(place);
   if (!p) return null;
