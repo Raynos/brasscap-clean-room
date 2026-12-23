@@ -183,6 +183,16 @@ export function decideMusic(i: MusicInputs): MusicState {
   return 'explore';
 }
 
+/**
+ * Seconds of the main theme still owed to the ending. The names are called and everybody is home: it begins there, and
+ * goes on a little after the sheriff has said her thanks. Only as it happens: a save made after it is an ordinary day.
+ */
+export function endingTheme(was: string | null, is: string, left: number): number {
+  if (was === 'active' && is === 'ready') return 150;
+  if ((was === 'active' || was === 'ready') && is === 'done') return 45;
+  return left;
+}
+
 /** How hard it is going, 0..1: how many are at you, how near, and how hurt you are. The drums come in with it. */
 export function pushOf(threats: readonly Threat[], hp: number, galloping: boolean): number {
   let n = 0;
@@ -227,6 +237,10 @@ export class AudioBridge implements System {
   private listener: V3 = { x: 0, y: 0, z: 0 };
 
   private music: MusicState = 'silence';
+  private waiting = true;
+  private begun = 0;
+  private seen = 0;
+  private flowing = 0;
   private push = 0;
   private pushed = 0;
   private sinceCombat = 99;
@@ -247,8 +261,9 @@ export class AudioBridge implements System {
   private readonly rider: TrainSound = { loco: { x: 0, y: 0, z: 0 }, car: { x: 0, y: 0, z: 0 }, speed: 0, riding: false, bore: 0, hid: 0, open: 1, rail: 99, trucks: 8 };
   private railPts: [number, number, number][] | null = null;
   private hooves = 0;
-  /** Seconds left of the ending's looks at the mesa. */
+  /** Seconds left of the main theme over the ending, and how the last quest stood when last looked at. */
   private ending = 0;
+  private lastQuest: string | null = null;
   /** The nearest thing that goes under the ground: which it is, whether it is under, and the sound it makes there. */
   private readonly under = { uid: -1, down: false, name: '', loop: null as LoopHandle | null };
 
@@ -352,11 +367,27 @@ export class AudioBridge implements System {
     this.fires.clear();
   }
 
+  /**
+   * The title's tap has let us sound already. The engine takes over from the title's theme (audio/door.ts) when frames
+   * flow, not on the first: that one can stand for seconds while the shaders are made, and an engine that is not fed
+   * is silent, while the title's loop goes round by itself. Nor are the tracks fetched while the world still is.
+   */
+  private enter(): void {
+    const t = nowSec();
+    this.begun ||= t;
+    this.flowing = t - this.seen < 0.2 ? this.flowing + 1 : 0;
+    this.seen = t;
+    if (!audio.ready && this.flowing < 8 && t - this.begun < 12) return;
+    this.waiting = false;
+    if (audio.let && !audio.ready) audio.unlock();
+  }
+
   // ------------------------------------------------------------ frame
 
   update(dt: number): void {
     const g = this.game;
     this.frameCount = 0;
+    if (this.waiting) this.enter();
     const cam = g.gfx.camera;
     cam.getWorldPosition(_pos);
     cam.getWorldDirection(_fwd);
@@ -519,7 +550,9 @@ export class AudioBridge implements System {
     const q = g.state.save.quests;
     if (q['mq12']?.state === 'active' && q['mq12'].objective === 10) return 'run';
     const end = q['mq13'];
-    if (end && ((end.state === 'active' && end.objective === 5) || end.state === 'ready')) return 'count';
+    this.ending = endingTheme(this.lastQuest, end?.state ?? 'none', this.ending);
+    this.lastQuest = end?.state ?? 'none';
+    if (end?.state === 'active' && end.objective === 5) return 'count';
     // the opening (it rains there and nowhere else; a tunnel stops the rain, not the tune), and the ending
     const opening = (g.story?.opening.blowing ?? 0) > 0 || (this.music === 'theme' && !!g.train?.riding);
     return opening || this.ending > 0 ? 'theme' : null;
@@ -734,9 +767,6 @@ export class AudioBridge implements System {
     const on = this.offs;
     const g = this.game;
     on.push(bus.on('sfx', ({ name, pos, vol }) => this.cue(name, pos, vol ?? 1)));
-
-    // the three long looks at the end (queen.ts)
-    on.push(bus.on('script', ({ key }) => void (key === 'ending:roll' && (this.ending = 24))));
 
     // ---- body
     on.push(

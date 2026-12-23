@@ -364,11 +364,11 @@ def room_for(x, sr, lp, key, short, times=2):
     return sorted((t, round(f, 2)) for f, t in got)
 
 
-def with_signal(x, sr, s, say=False):
-    """The take with the figure laid into its loop."""
+def with_signal(x, sr, s, say=False, times=1):
+    """The take with the figure laid into its loop: once, since the loop comes round every minute of a long ride."""
     x, short = x.copy(), pace(s["loop"])
     y = signal(s["key"], short, sr)
-    for t, fit in room_for(x, sr, s["loop"], s["key"], short):
+    for t, fit in room_for(x, sr, s["loop"], s["key"], short, times):
         a = int(t * sr)
         n = min(len(y), len(x) - a)
         under = np.sqrt((x[a : a + n] ** 2).mean())
@@ -383,7 +383,7 @@ def with_signal(x, sr, s, say=False):
 def candidate(name, take):
     x, sr = sf.read(RAW / f"{take}.wav", always_2d=True)
     s = look(["none"])[take]
-    whole = with_signal(x, sr, s, True)
+    whole = with_signal(x, sr, s, True, 2)
     # the figure alone, then the tune from the top of its loop
     short = pace(s["loop"])
     y = signal(s["key"], short, sr) * np.sqrt((x**2).mean()) * 0.8
@@ -395,7 +395,8 @@ def candidate(name, take):
     x[: min(len(y), len(x))] += y[: len(x)]
     x[lead - n :] += tune
     i, peak, _ = lufs(x, sr)
-    g = min(10 ** ((-16 - i) / 20), 0.8 / 10 ** (peak / 20))
+    # (all candidates at one level, low enough that none hits its peak first: the louder of two always sounds better)
+    g = min(10 ** ((-18.6 - i) / 20), 0.8 / 10 ** (peak / 20))
     CHOICES.mkdir(parents=True, exist_ok=True)
     x = x[: int(47 * sr)] * g
     n = int(2.5 * sr)

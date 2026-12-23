@@ -1,0 +1,105 @@
+{
+  "place": "The open country: the Needles, the west plain, the Lazy K, the canyon benches. Sheets c06 and c06b.",
+  "licence": "ours: art/plants/pieces.py",
+  "pieces": {
+    "sage_a": {
+      "why": "sown over the open country (scatter.ts), instanced by the Dresser: the dome",
+      "size": [0.9, 0.63, 1.0],
+      "max": [196, 75, 26]
+    },
+    "sage_b": {
+      "why": "sown over the open country (scatter.ts), instanced by the Dresser: the broom",
+      "size": [0.64, 0.74, 0.62],
+      "max": [165, 65, 22]
+    },
+    "sage_c": {
+      "why": "sown over the open country (scatter.ts), instanced by the Dresser: the mat",
+      "size": [0.97, 0.42, 0.96],
+      "max": [173, 69, 24]
+    },
+    "grass_a": {
+      "why": "sown over the open country (scatter.ts), instanced by the Dresser: dry straw, the tuft that is everywhere",
+      "size": [0.66, 0.54, 0.73],
+      "max": [56, 18, 11]
+    },
+    "grass_b": {
+      "why": "sown over the open country (scatter.ts), instanced by the Dresser: a short tuft",
+      "size": [0.57, 0.34, 0.52],
+      "max": [58, 17, 11]
+    },
+    "grass_c": {
+      "why": "sown over the open country (scatter.ts), instanced by the Dresser: a green tuft near water",
+      "size": [0.64, 0.47, 0.74],
+      "max": [71, 19, 12]
+    },
+    "bunch": {
+      "why": "sown over the open country (scatter.ts), instanced by the Dresser: an old clump gone to seed",
+      "size": [1.26, 1.17, 1.01],
+      "max": [101, 23, 14]
+    },
+    "mesquite_a": {
+      "why": "sown over the open country (scatter.ts), instanced by the Dresser: the fan",
+      "size": [6.15, 2.72, 4.53],
+      "max": [592, 286, 138]
+    },
+    "mesquite_b": {
+      "why": "sown over the open country (scatter.ts), instanced by the Dresser: leaned by the wind",
+      "size": [5.78, 2.71, 4.27],
+      "max": [556, 264, 138]
+    },
+    "mesquite_c": {
+      "why": "sown over the open country (scatter.ts), instanced by the Dresser: the open fork",
+      "size": [6.28, 2.46, 4.08],
+      "max": [602, 298, 154]
+    },
+    "pear_1": {
+      "why": "every prickly pear in the country: replaces pricklyPear()",
+      "size": [1.46, 1.0, 0.61],
+      "max": [1292, 294, 110],
+      "near": [6, 20],
+      "far": 130
+    },
+    "pear_2": {
+      "why": "the same, a low one",
+      "size": [1.38, 0.78, 0.74],
+      "max": [846, 192, 80],
+      "near": [6, 20],
+      "far": 120
+    },
+    "pear_3": {
+      "why": "the same, a young one",
+      "size": [0.58, 0.83, 0.37],
+      "max": [408, 90, 44],
+      "near": [5, 16],
+      "far": 110
+    },
+    "saguaro_1": {
+      "why": "every young saguaro: replaces saguaro()",
+      "size": [0.54, 2.76, 0.53],
+      "max": [462, 94, 36],
+      "near": [9, 32],
+      "far": 300
+    },
+    "saguaro_2": {
+      "why": "the same, one arm",
+      "size": [1.22, 4.44, 0.66],
+      "max": [782, 166, 56],
+      "near": [10, 40],
+      "far": 420
+    },
+    "saguaro_3": {
+      "why": "the same, two arms",
+      "size": [2.04, 5.64, 0.72],
+      "max": [1108, 238, 76],
+      "near": [11, 46],
+      "far": 480
+    },
+    "saguaro_4": {
+      "why": "the same, the old ones",
+      "size": [2.39, 6.85, 1.94],
+      "max": [1726, 382, 116],
+      "near": [12, 52],
+      "far": 520
+    }
+  }
+}

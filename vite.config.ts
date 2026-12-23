@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite';
+import { defineConfig } from 'vitest/config';
 import { rapierAsset } from './tools/rapier-asset.ts';
 import { checkFiles } from './tools/check-files.ts';
 
@@ -10,4 +10,7 @@ export default defineConfig({
   }],
   server: { host: true, port: 5173 },
   build: { target: 'es2022', chunkSizeWarningLimit: 4000 },
+  // how long a test may hang, not how fast it must be: whole-world tests take
+  // minutes when many builds share one machine
+  test: { testTimeout: 300_000, hookTimeout: 900_000 },
 });
