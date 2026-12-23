@@ -12,6 +12,7 @@
 // Flags: gl (the WebGL2 backend), tier=phone|desktop, pre (a prepass), nopre
 // (no screen-space effects), noao, notraa, lamps=N, noclust.
 import * as THREE from 'three/webgpu';
+import { changedPrefix } from '../render/stream';
 import {
   Fn, If, Loop, attribute, builtinAOContext, cameraPosition, clamp, dot, float, fract, length, log2, max, mix, mrt, normalView, output, packNormalToRGB, pass,
   positionGeometry, positionLocal, positionWorld, pow, sample, screenCoordinate, screenUV, sin, smoothstep, texture, uniform, unpackRGBToNormal, vec2, vec3, vec4, velocity,
@@ -364,9 +365,8 @@ export class BaseGfx {
     m.polygonOffsetUnits = -3;
     const mesh = new THREE.InstancedMesh(g, m, 16);
     mesh.frustumCulled = false;
-    // all sixteen are always drawn (three sizes an instanced mesh's matrices when it first draws
-    // it); one with no figure to stand under has no size
-    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    // Three sizes the uniform from instanceMatrix.count (capacity), not mesh.count.
+    mesh.instanceMatrix.setUsage(THREE.StreamDrawUsage);
     mesh.renderOrder = 1;
     mesh.name = 'feet';
     return mesh;
@@ -400,7 +400,7 @@ export class BaseGfx {
     m.polygonOffsetUnits = -3;
     const mesh = new THREE.InstancedMesh(g, m, 16);
     mesh.frustumCulled = false;
-    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    mesh.instanceMatrix.setUsage(THREE.StreamDrawUsage);
     mesh.renderOrder = 1;
     mesh.name = 'lee';
     return mesh;
@@ -474,13 +474,14 @@ export class BaseGfx {
       this.feet.setMatrixAt(n, _footM);
       this.placeLee(n++, id, x, fy, z, half, (1 - Math.max(up, 0) / 2.5) * (1 - THREE.MathUtils.smoothstep(d, 34, 45)));
     }
-    _footM.makeScale(0, 0, 0);
-    while (n < 16) {
-      this.feet.setMatrixAt(n, _footM);
-      this.lee.setMatrixAt(n++, _footM);
-    }
-    this.feet.instanceMatrix.needsUpdate = this.lee.instanceMatrix.needsUpdate = true;
-    k.needsUpdate = this.lee.geometry.attributes.k.needsUpdate = this.lee.geometry.attributes.bow.needsUpdate = true;
+    changedPrefix(k, n);
+    changedPrefix(this.lee.geometry.attributes.k, n);
+    changedPrefix(this.lee.geometry.attributes.bow, n);
+    // Keep the 16-matrix uniform capacity fixed. Only the occupied instances
+    // draw, including when the previous frame had more feet than this one.
+    this.feet.count = this.lee.count = n;
+    changedPrefix(this.feet.instanceMatrix, n);
+    changedPrefix(this.lee.instanceMatrix, n);
     if (this.leeOf.size > 200) this.leeOf.clear();
   }
   private eye = 1;
