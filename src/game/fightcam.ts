@@ -11,11 +11,13 @@ import type { Shot } from './director-logic';
 import type { Game, System } from './game';
 import type { Mob } from './mobs/mob';
 import { QUEEN } from './queen-logic';
+import { ThunderView } from './thunder-view';
 
 export class FightCam implements System {
   /** Who the camera is keeping in frame, if anybody. */
   foe: Mob | null = null;
   private view: Shot | null = null;
+  private thunder?: ThunderView;
   private pair: Shot = { rank: 'play' };
   private stood = 0;
   private g: Game;
@@ -109,6 +111,8 @@ export class FightCam implements System {
       v.second = foe.burrowed ? null : foe.wpos;
       v.tall = foe.height;
       v.broad = foe.radius;
+      if (foe.def.id === 'boss_old_thunder') (this.thunder ??= new ThunderView()).frame(g, foe, dist, v);
+      else v.round = undefined;
       cam.director.ask('fight', v);
       // a foe right underfoot has no bearing worth turning for
       if (dist > (foe.burrowed ? 2.5 : 0.6)) {
