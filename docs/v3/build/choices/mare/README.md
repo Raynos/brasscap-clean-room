@@ -51,3 +51,31 @@ the extra rings on the rump and the moving rein midpoint the meshes use
 807,358 bytes and 16,611 / 5,567 / 1,405 triangles. The colour draw measured
 0.143 ms on the same simulated setup. The idle update, matrices and bones
 took 0.007 ms median over 11 batches of 400 in that browser.
+
+## Mounted
+
+Rider shows the target, old and new. Mounted, mount and handling use the
+procedural fallback rider for a clear silhouette. Handling shows a turn
+peaking at 2.65 rad/s, then braking from 13 m/s. Mount samples the visual
+transfer over a representative approach arc. The game owns the trajectory.
+Ride-side and ride-rear use the courier and game camera on the simulated
+402 × 874 screen at 3×, tier=phone. Each row samples eight stride phases
+at one spot in the world. The rows are walk, trot and gallop. Mount-phone
+shows the same simulated setup during a live mount and dismount.
+
+To check contact I skinned the courier's near and middle clothing meshes
+on the CPU, turning at 0.55 rad/s for five seconds at 30 and 60 Hz per
+gait, ignoring the first second. I cast up through each brass tread centre
+and through the saddle centre under the pelvis at its current fore/aft
+offset. The seat height uses the slope between the two middle tree rings.
+These are local gaps at those samples, not a clearance test over the whole
+body. I included the lower crown of the ten-sided middle saddle in the
+clearances below.
+
+Previously a boot missed the tread centre at gallop. At walk the sole
+rose 45 mm and the trousers sank 67 mm into the saddle. The largest new
+sole gap was below 0.01 mm. The largest positive seat gaps were 2.2 mm
+at walk, 57.3 mm at trot, 7.7 mm at canter and 83.2 mm at gallop including
+the deliberate rise. At walk the near trousers still sink by up to 7 mm.
+The far leg crosses rather quickly during the vault. The hand and rein
+anchors agree within 1 mm in the fully held pose.
