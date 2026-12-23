@@ -113,7 +113,7 @@ describe('V2 saves', () => {
         "mq03 2": "Break the Tin Hand siege on the ranch house",
         "mq03 3": "Take the bay and run the foreman down",
         "mq04 0": "Ask Big Mags where Dandy Jim is dealing",
-        "mq04 1": "Dandy Jim",
+        "mq04 1": "Dandy Jim shot Amos dead. Face him",
         "mq08 0": "Wait for the train at the Widow's Needle",
         "mq08 1": "Gallop alongside the train and leap aboard",
         "mq08 2": "Fight car to car to the engine",
