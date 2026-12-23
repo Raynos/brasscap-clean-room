@@ -2,6 +2,7 @@
 // with a proper view model, skills, dynamite, dying and getting back up.
 import { askew, BUFFER, closeSpeed, contactOf, FINISH, HEAVY, heavyMult, HIT_AT, REPRIEVE } from './blows-logic';
 import * as THREE from 'three';
+import { disposeTree } from '../render/dispose';
 import { castsDynamic } from '../render/shadows';
 import { bus } from '../core/events';
 import { Rng } from '../core/noise';
@@ -225,8 +226,7 @@ export class Combat implements System {
 
   private dropBlade(): void {
     if (!this.blade) return;
-    this.blade.mesh.removeFromParent();
-    this.blade.mesh.geometry.dispose();
+    disposeTree(this.blade.mesh, []);
     this.blade = null;
   }
 
@@ -253,8 +253,7 @@ export class Combat implements System {
     pl.anim.weapon = null;
     pl.anim.carry = 'none';
     this.bodyDraw.away(gun, () => {
-      gun.mesh.removeFromParent();
-      gun.mesh.geometry.dispose();
+      disposeTree(gun.mesh, []);
       if (slung) slung.mesh.visible = true;
       if (!this.held) return;
       pl.human.sockets.handR.add(this.held.mesh);
@@ -277,8 +276,7 @@ export class Combat implements System {
     this.bodyDraw.finish();
     this.dropBlade();
     if (this.held) {
-      this.held.mesh.removeFromParent();
-      this.held.mesh.geometry.dispose();
+      disposeTree(this.held.mesh, []);
       this.held = null;
     }
     if (w) {
@@ -288,8 +286,7 @@ export class Combat implements System {
       this.held.mesh.traverse((o) => o.layers.mask = pl.human.mesh.layers.mask);
     }
     if (this.pair) {
-      this.pair.mesh.removeFromParent();
-      this.pair.mesh.geometry.dispose();
+      disposeTree(this.pair.mesh, []);
       this.pair = null;
     }
     if (g.cam.third && w?.cls === 'revolvers') {
@@ -1417,8 +1414,7 @@ export class Combat implements System {
 
   private dropStuck(i: number): void {
     const s = this.stuck[i]!;
-    s.mesh.removeFromParent();
-    (s.mesh as THREE.Mesh).geometry?.dispose();
+    disposeTree(s.mesh, []);
     this.stuck.splice(i, 1);
   }
 

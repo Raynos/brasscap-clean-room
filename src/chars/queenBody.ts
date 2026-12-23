@@ -3,6 +3,7 @@
 // ground beside the train, and under the rock with her chin on the roofs and
 // the rest of her back along the cars. Metres; her own scale.
 import * as T from 'three/webgpu';
+import { retire } from '../render/dispose';
 import {
   cameraPosition,
   dot,
@@ -146,7 +147,7 @@ export class QueenBody {
   }
 
   dispose(): void {
-    this.mesh.removeFromParent();
+    retire(this.mesh);
     this.mesh.skeleton.dispose();
     this.material.dispose();
     this.near.dispose();

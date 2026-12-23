@@ -1,6 +1,7 @@
 // The things a scene turns on, made to be seen from a hand's breadth: a cord,
 // a cuff, a chain. All built in code, in metres, y up.
 import * as THREE from 'three';
+import { disposeTree } from '../../render/dispose';
 import { rgb } from '../../chars/build';
 import { castsDynamic } from '../../render/shadows';
 import { hemp, metal } from './stuff';
@@ -300,7 +301,6 @@ export class Chain {
     }
   }
   dispose(): void {
-    this.root.removeFromParent();
-    this.links[0]!.geometry.dispose();
+    disposeTree(this.root);
   }
 }

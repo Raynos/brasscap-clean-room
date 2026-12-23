@@ -1,6 +1,7 @@
 // A person of V3: the game's own skeleton, a real head, three levels of detail. Everything that drives a Humanoid
 // (HumanAnim, sockets, weapons) drives this as it is.
 import * as THREE from 'three';
+import { retire } from '../../render/dispose';
 import { B, BONES } from '../skeleton';
 import { Rig } from '../rig';
 import type { Humanoid } from '../humanoid';
@@ -132,7 +133,7 @@ export class Folk implements Humanoid {
     this.away = want || (seen && far < BRING.gone) ? 0 : this.away + dt;
     if (this.near === 'here' && this.away > BRING.after) {
       for (const m of this.levels.near) {
-        this.root.remove(m);
+        retire(m);
         m.geometry.dispose();
       }
       this.levels.near = [];
@@ -175,6 +176,7 @@ export class Folk implements Humanoid {
   /** for whoever takes this person out of the world */
   dispose(): void {
     this.gone = true;
+    retire(this.root);
     this.iron.geometry.dispose();
     this.rig.skeleton.dispose();
     this.letGo();

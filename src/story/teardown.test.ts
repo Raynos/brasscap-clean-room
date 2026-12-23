@@ -15,10 +15,16 @@ it('releases each owned skin, including a scene actor’s attached prop, but kee
   actor.human.sockets.handR.add(prop);
   const free = [actor.human.material, actor.human.rig.skeleton, enemy.human.rig.skeleton, prop.geometry]
     .map(resource => vi.spyOn(resource, 'dispose'));
+  const released = [prop, actor.human.mesh, enemy.human.mesh, enemy.weapon!.mesh].map(mesh => {
+    const free = vi.fn();
+    mesh.addEventListener('dispose', free);
+    return free;
+  });
   const shared = vi.spyOn(prop.material, 'dispose');
   actor.dispose();
   enemy.dispose();
   for (const dispose of free) expect(dispose).toHaveBeenCalledOnce();
+  for (const release of released) expect(release).toHaveBeenCalledOnce();
   expect(shared).not.toHaveBeenCalled();
 });
 
