@@ -1091,3 +1091,572 @@ portrait. Match its lighting, camera, eye line, background and dark lower
 quarter closely. Absolutely no broad brim, braid, satchel, neckerchief or gun.
 
 </details>
+
+## Additional inventory
+
+The same 512 × 512 transparent PNG format and 472 px working size apply.
+These 28 pictures bring the inventory to 54. Use the mug for both coffees
+and the plain tin for jerky and peaches. Fourteen golden buttons sit above
+the rattle’s black and cream base.
+The spoor is sand fused to amber glass where a wyrm surfaced.
+
+| Item | File |
+| --- | --- |
+| Enamel mug | [item-mug.png](item-mug.png) |
+| Plain food tin | [item-food-tin.png](item-food-tin.png) |
+| Whiskey bottle | [item-whiskey.png](item-whiskey.png) |
+| Dropper bottle | [item-dropper.png](item-dropper.png) |
+| Hatchet | [item-hatchet.png](item-hatchet.png) |
+| Rolled hide | [item-hide.png](item-hide.png) |
+| Tooth | [item-tooth.png](item-tooth.png) |
+| Feather | [item-feather.png](item-feather.png) |
+| Grey scale | [item-scale.png](item-scale.png) |
+| Twisted tin scrap | [item-tin-scrap.png](item-tin-scrap.png) |
+| Stinger | [item-stinger.png](item-stinger.png) |
+| Bat wing | [item-bat-wing.png](item-bat-wing.png) |
+| Blasting cap | [item-blasting-cap.png](item-blasting-cap.png) |
+| Deck of cards | [item-cards.png](item-cards.png) |
+| Pendant on chain | [item-pendant.png](item-pendant.png) |
+| Iron key | [item-iron-key.png](item-iron-key.png) |
+| Folded map | [item-map.png](item-map.png) |
+| Ledger | [item-ledger.png](item-ledger.png) |
+| Torn poster | [item-poster.png](item-poster.png) |
+| Spectacles | [item-spectacles.png](item-spectacles.png) |
+| Round brass disc | [item-brass-disc.png](item-brass-disc.png) |
+| Valve wheel | [item-valve-wheel.png](item-valve-wheel.png) |
+| Railway spike | [item-railway-spike.png](item-railway-spike.png) |
+| Rattler’s rattle | [item-rattle.png](item-rattle.png) |
+| Bell clapper | [item-bell-clapper.png](item-bell-clapper.png) |
+| Tin breastplate | [item-breastplate.png](item-breastplate.png) |
+| Serape | [item-serape.png](item-serape.png) |
+| Wyrm spoor | [item-spoor.png](item-spoor.png) |
+
+<details>
+<summary>Additional inventory prompts</summary>
+
+Use the shared inventory direction above, then append the corresponding
+prompt. Reference paths begin in `docs/v3/art/`.
+
+**Enamel mug** — packs/c13-food.jpg.
+
+A single speck-free midnight cobalt blue enamel coffee mug from reference. A
+large open loop handle at right. Simple cream-white rolled rim in oval
+perspective and black coffee seen inside, one elegant tan reflection. No steam
+or saucer. Three quarter view slightly from above.
+
+**Plain food tin** — game/item-beans.png.
+
+One UNOPENED short wide frontier tin of trail food in three-quarter view,
+bright silver rolled seams and tin lid, a broad plain seal of warm sun-faded
+golden ochre with thin vermilion bands around the can. No pull tab, lettering,
+picture or label design.
+
+**Whiskey bottle** — packs/c13-food.jpg.
+
+One square-shouldered flat flask of WHISKEY made of very translucent warm
+amber glass. Short exposed dark cork and neck with a narrow burgundy band,
+broad blank glass body tapering to thick ochre base with rich warm highlights,
+a glimpse of darker copper liquid. No label, wax, printing, handle or other
+object.
+
+**Dropper bottle** — game/item-tonic.png.
+
+One unmistakable narrow turquoise-blue faceted apothecary drops bottle tilted
+slightly. A large dark indigo rubber squeeze bulb at the top seated in a broad
+brass collar. No paper, wax or illustration. A pale glint along left edge of
+small blue body, strongly distinct pipette bulb.
+
+**Hatchet** — packs/b04-arms.jpg.
+
+The single hatchet at lower right of the picture, isolated. A compact western
+woodcutting axe. Short stout curved hickory handle down left, broad flaring
+dark forged steel blade widened to a crescent with a thick clean silver edge
+facing right, small contrasting copper wedge at eye. Keep heroic short broad
+proportions and a separate legible poll.
+
+**Rolled hide** — packs/c11-livery.jpg.
+
+One tawny hide rolled into a chunky oblong bundle and cinched with a narrow
+dark leather strap. Broad softened wavy rough-cut edge with a little tufty
+chestnut fur, pale tan underside and spiral of rolled leather visible at the
+closer end. Long axis diagonal. No buckles or other objects.
+
+**Tooth** — cast/queen.jpg.
+
+One great curved ivory wyrm fang with thick chunky hollow weathered
+honey-brown root upper left, gleaming cream enamel planes taper down to an
+immaculate rightward hooked tip. A tiny warm gold bevel at the root, otherwise
+natural. No blood or flesh, no chain, no animal.
+
+**Feather** — cast/beasts-2.jpg.
+
+A single large sweeping vulture quill feather, strong diagonal from ivory stem
+bottom left to a gracefully recurved tip top right. Near-black indigo vanes
+with a broad saturated golden amber band and a few generous notches with open
+clear space. Broad sculpted facets. Feather only.
+
+**Grey scale** — cast/queen.jpg.
+
+A SINGLE detached shield-shaped natural silver-grey scale from the Queen’s
+back, one broad convex overlapping scute with a strong central ridge, few deep
+ridges fanning from the base toward a tapered end and one chipped irregular
+side. Contrasting cool dark lower edge and bright silver rim. Not a rock or
+shield object.
+
+**Twisted tin scrap** — cast/foes-tin-hand.jpg.
+
+One twisted, dented scrap of weathered blue-grey tin SHEET torn from Tin Hand
+armour. Thin edges and angular broken corners, a single punched rivet hole
+with the transparent background seen through, one diagonal band of chipped
+scarlet paint across it. One edge curls around in a sharp fold. No body,
+markings or text.
+
+**Stinger** — cast/beasts-2.jpg.
+
+One hooked detached scorpion tail barb. Chunky amber chitin bulb, two short
+linked plates and one sweeping glossy dark hooked tip ending in a strong
+curved point. No whole animal, legs, gore or liquid. Broad amber glint.
+
+**Bat wing** — cast/beasts.jpg.
+
+A single expanded deep plum cave bat wing held open, copper ribs sweeping from
+a short joint at lower left toward three high points to right, deeply
+scalloped glowing russet-purple membranes. Transparent all round and between
+the tips, no animal attached.
+
+**Blasting cap** — game/item-brass-key.png.
+
+A single stylized tiny copper blasting cap collectible from an old frontier
+game, intact and inert. It reads as a short chunky burnished orange-copper
+cylindrical cap tipped on the diagonal, crimped lip and dark inset circular
+end. No wires, fuses, tools, sparks or internal components.
+
+**Deck of cards** — packs/b08-paper.jpg.
+
+One small deck of antique cream playing cards held in a tight spread with
+THREE cards visibly fanned. Front card has just one large red heart pip,
+behind are a dark spade pip and a red diamond pip. No suit letters or numbers.
+Bold cream stock, vermilion edges. No hand, no loose cards.
+
+**Pendant on chain** — game/item-watch.png.
+
+A single antique silver oval locket in a bold brass bezel with a dark ruby-red
+cabochon at its centre. Thick gold oval-link chain sweeps into an open loop
+above, pendant hangs below. Simple solid silhouettes, visible big holes, no
+etching, religious or written symbol.
+
+**Iron key** — game/item-brass-key.png.
+
+A big hand-forged blackened iron gate key, tilted diagonally from a square
+open bow upper left to a deep toothed ward lower right, stocky iron shaft with
+a raised ring. Bright icy metallic bevels, deep gunmetal blue shadows. Follow
+the outline except use a SQUARE handle with open hole. No gold.
+
+**Folded map** — game/map-guide.jpg.
+
+A small open accordion-folded map with three broad buff paper panels at
+different angles and strong zigzag edges. A single thick turquoise S bend
+river and thin vermilion dotted path traversing the panels, a tiny ochre mesa.
+No writing, symbols or compass. No surrounding world.
+
+**Ledger** — packs/b08-paper.jpg.
+
+A single closed thick oxblood clothbound account book, standing at a slight
+diagonal in three-quarter view. Cream block of pages, three raised gold bands
+at spine, simple blank gilt inset rectangle on cover, dark red ribbon peeks
+from foot. No pages floating, no lettering.
+
+**Torn poster** — game/wanted-hale.png.
+
+One warm parchment wanted poster scrap, held flat with a wide diagonal tear
+through its jagged lower edge and dogeared top. A large bold DARK BROWN
+printed woodcut of just a shadowy anonymous outlaw head wearing wide-brimmed
+hat like reference in centre. Mouth missing below the tear. No letters, price,
+numerals or lines of pretend type. No backing.
+
+**Spectacles** — cast/wen.jpg.
+
+Wen’s antique wire spectacles alone. TWO perfectly round glasses angled a
+little off horizontal, exaggerated thick golden brass rims, raised nose
+bridge, thin folding temples clearly splayed behind. A fine branching crack
+catches bright light in one lens. Barely blue transparent lenses, no eyeballs,
+skin or case.
+
+**Round brass disc** — game/item-watch.png.
+
+A single round thick surveyor’s brass benchmark disc, slightly tilted to show
+its rim, satin gold face, glint at upper left and amber worn edges. Two
+concentric raised rings and a small round dimple at the very centre. Plain and
+unmistakably circular, no crown, loop, lettering, hands, numbers or engraving.
+
+**Valve wheel** — places/pump-house.jpg.
+
+ONE industrial cast iron handwheel from an old mine pump, red vermilion enamel
+with a few worn silver bevels. Stout circular rim with SIX bold red open
+spokes radiating from a hexagonal bare iron hub and square hole. Almost
+straight on but slightly tipped, clear open spaces. No pipes or other
+hardware.
+
+**Railway spike** — game/item-spike-maul.png.
+
+A single stout old railway spike. Oversized offset flared dog head with a
+broad battered gold top surface at upper right, long straight square-section
+dark forged shaft and angular pale steel wedge point at lower left. Give one
+broad warm honey gold reflection down one side. No loose hardware, no hammer
+or handles.
+
+**Rattler’s rattle** — cast/beasts-2.jpg.
+
+Only the desert rattlesnake’s RATTLE at tail tip, detached, dry and intact:
+column of fourteen interlocking rounded honey-coloured and bone ridged buttons
+curving gently from chunky black and cream banded base lower left to small
+pale gold rounded tip upper right. Side view. No head, snake, eye, flesh or
+other object.
+
+On the second pass, use the first rattle as reference and repeat the prompt
+with this addition.
+
+Match this existing icon very closely but add TWO MORE articulated ridges in
+the broad golden middle: exactly fourteen DISTINCT stacked segments total
+including the two dark base rings and rounded tip. It must read as a
+rattlesnake rattle, each broad button with a small side notch where it
+interlocks with the next one. Keep entire silhouette and transparent ground.
+
+**Bell clapper** — game/news-mission-bell.png.
+
+Only the heavy swinging internal clapper of a mission bell, laid on the
+diagonal. Round iron hanging eye at top left, strong tapered dark bronze stem
+with one brass collar, one heavy round golden brass ball weight with short
+projecting dark tip low right. A ball suspended on an iron bar, all one
+object. No bell housing.
+
+**Tin breastplate** — cast/foes-tin-hand.jpg.
+
+A single empty frontier boiler-iron CUIRASS from the Tin Hand gang, solid
+broad hammered silver grey breastplate, rounded belly with one chipped
+rust-red diagonal stripe, dark rivets around rim, two stubby leather shoulder
+tabs. View 3/4 front. No shoulder armour, helmet, wearer, limbs or background.
+
+**Serape** — packs/b02-clothes.jpg.
+
+One single 1880s heavy wool serape poncho from the bottom right of the dress
+plate. Broad stepped folds in a V, narrow dark opening at top, rich russet red
+cloth with one wide cream zigzag chevron and dark teal stripe near pointed
+fringed lower edge. Empty garment displayed at a slight angle. No person or
+hanger.
+
+**Wyrm spoor** — game/item-silver.png.
+
+An irregular single lump of warm desert sand fused into translucent amber
+glass by the heat of a tunnelling wyrm. Low asymmetrical chunky mass, one
+curling glass wave on top, glowing rich honey-orange with a sharp translucent
+lemon-yellow edge. Bottom third still matte rough ochre sandstone, with a
+handful of sandy granules fused into its dark amber underside. A few trapped
+golden bubbles and a warm curved glint. Neither jewellery nor a cut gem, no
+footprints, animal or loose sand.
+
+</details>
+
+## Town print
+
+Twenty unlettered PNGs. The seven wide pieces are 768 × 512 and the
+thirteen upright pieces are 512 × 768. Multiply the white ground over the
+stock colour, then set the words. Each picture uses black plus one spot ink.
+The pale values at cut edges are partial ink coverage.
+
+Use `print-<name>.png`. The clear boxes below give x, y, width and height
+in pixels from the top left. Each was checked for ink with an extra 8 px
+of clearance. Where a picture divides the sheet, the two boxes are listed
+in reading order. Set the timetable and calendar grids inside their boxes.
+
+### Wide
+
+| Name | Spot ink | Clear box | Second box |
+| --- | --- | --- | --- |
+| [beans] | #c3301b | 384 28 324 456 |  |
+| [peaches] | #e36a1b | 36 40 308 432 |  |
+| [coffee] | #a14726 | 24 24 720 164 |  |
+| [soap] | #be3862 | 212 140 344 232 |  |
+| [bootmaker] | #994027 | 292 24 432 368 |  |
+| [barber] | #cb3030 | 60 28 504 288 |  |
+| [photographer] | #483974 | 348 52 340 408 |  |
+
+### Upright
+
+| Name | Spot ink | Clear box | Second box |
+| --- | --- | --- | --- |
+| [tooth-powder] | #2461a1 | 36 396 436 288 |  |
+| [horse-liniment] | #b8431e | 52 24 408 136 | 56 636 404 108 |
+| [snake-oil] | #167153 | 168 132 328 400 |  |
+| [sunflower] | #dd8615 | 60 40 392 92 | 60 664 392 64 |
+| [radish] | #c02e36 | 60 40 392 144 | 60 556 392 172 |
+| [timetable] | #235b75 | 56 212 400 480 |  |
+| [theatre] | #a92237 | 104 248 300 396 |  |
+| [travelling-show] | #cf3d1c | 56 16 400 168 | 56 588 400 160 |
+| [cattle-sale] | #ad411d | 20 44 472 208 | 44 516 424 232 |
+| [dance] | #be2345 | 48 52 416 160 | 76 604 360 128 |
+| [lost-dog] | #285780 | 24 24 464 128 | 24 576 464 168 |
+| [mine-safety] | #ce2716 | 28 344 456 380 |  |
+| [calendar] | #b45229 | 28 472 456 260 |  |
+
+[beans]: print-beans.png
+[peaches]: print-peaches.png
+[coffee]: print-coffee.png
+[tooth-powder]: print-tooth-powder.png
+[horse-liniment]: print-horse-liniment.png
+[snake-oil]: print-snake-oil.png
+[soap]: print-soap.png
+[sunflower]: print-sunflower.png
+[radish]: print-radish.png
+[timetable]: print-timetable.png
+[theatre]: print-theatre.png
+[travelling-show]: print-travelling-show.png
+[bootmaker]: print-bootmaker.png
+[barber]: print-barber.png
+[photographer]: print-photographer.png
+[cattle-sale]: print-cattle-sale.png
+[dance]: print-dance.png
+[lost-dog]: print-lost-dog.png
+[mine-safety]: print-mine-safety.png
+[calendar]: print-calendar.png
+
+The calendar keeps the drifter from the share picture. Its engraving takes
+up more than half the sheet. The lower box fits a month in seven columns
+with six rows of dates. The sunflower has space for a single line at its
+foot. Use the larger upper panel for the variety name.
+
+<details>
+<summary>Town print prompts</summary>
+
+Make a single original two-ink job print from an 1880s frontier town in the
+American Southwest. Deliver the actual flat unlettered printer's artwork,
+perfectly head-on, rectangular composition filling the entire image edge to
+edge. Pure snow WHITE ground, absolute BLACK relief wood engraving and one
+flat bright RED spot ink. Crisp white cut lines through broad, confident ink
+masses, lively antique printmaking by hand, very legible from far away.
+Economical hatching, large simple forms, beautiful spacing. No shading washes,
+gradients, off-white, textures, speckles, weathering, paper edges, curl,
+shadows or mockup. The finished border must be wholly visible just inside the
+edges. Keep every space reserved for type pure unbroken white. Absolutely NO
+words, lettering, monograms, numerals, pseudo-writing, rules simulating text,
+logos, brands, modern details or artist mark anywhere.
+
+Add the orientation, then the individual prompt. The press proof uses red for
+every spot ink. Separate the proof into black, red and white at source
+resolution without dithering, substitute the spot ink from the table, then
+area-average to the final size.
+
+**Pork and beans**
+
+Horizontal landscape 3:2 canvas. A cannery wrap label. Big plump black spotted
+hog in profile, curly tail and snuffling snout, framed by two scarlet bean
+pods and black leaves, at the far LEFT in an oval medallion sun. On the RIGHT
+leave a broad completely white rectangle covering over half the canvas for the
+name and two lines. Frame it all with a bold red band and black clipped inner
+corners with four tiny white diamonds. Do not depict the tin.
+
+**Peaches in syrup**
+
+Horizontal landscape 3:2 canvas. Elegant orchard label. At the far RIGHT a
+pair of plump ripe red peaches hanging from the same arching twig, with four
+bold black pointed leaves, bright white crescent highlights and short
+engraving cuts on their curves. A border like a vintage lace-edged fruit crate
+label, black hairline inside a band of scarlet scallops. Keep the entire LEFT
+55 percent a large uninterrupted white field, empty for type. Flat artwork
+only.
+
+**Ground coffee**
+
+Horizontal landscape 3:2 canvas. Coffee roaster's label. Centered at the
+BOTTOM a very bold black steaming enamel camp coffee pot with open handle and
+long proud spout stands in front of a scarlet sun rising over black mesas with
+white cliff cuts, one coffee branch with red berries either side, a small
+panoramic engraving confined to the bottom HALF. Upper 44 percent completely
+clear white space. Squared black double rule with an inner red row of diamonds
+along the base. No other image.
+
+**Tooth powder**
+
+Upright portrait 2:3 canvas. Apothecary label. A single luminous WHITE molar
+surrounded by a strong red circular sunburst with black rays in the upper
+third, black leafy mint sprays to its sides. A smart red and black geometric
+frame of repeating little lozenges around the four edges. Leave the entire
+lower HALF an open, unbroken pure white field for the chemist's wording, with
+a tiny decorative fleuron just at the foot.
+
+**Horse liniment**
+
+Upright portrait 2:3 canvas. Farrier's bottle label. A proud black stallion
+head in profile with white blaze and streaming mane, facing left, within a
+bold red upright horseshoe with square white nail holes, centered in the
+MIDDLE of the sheet. A top quarter and a bottom quarter completely white for
+display type. A restrained black line frame with small red spade leaves at
+clipped corners, no extra ornaments.
+
+**Snake oil**
+
+Upright portrait 2:3 canvas. Patent remedy bottle label. A SINGLE vivid red
+and black diamondback rattlesnake as the frame. Its long body curls elegantly
+down the slim left margin and along the very bottom to a raised rattle on the
+lower right. A wide head at top left, flicking tongue and a small desert
+flower, black hatching on red diamond markings, one sinuous striking
+silhouette. A fine black rectangular keyline. A very large pure WHITE
+uninterrupted space for type fills centre and upper right, at least half the
+label's width and two thirds of its height.
+
+**Soap**
+
+Horizontal landscape 3:2 canvas. A very refined flat bath soap wrapper with
+two big red wild roses and contrasting black leaves sweeping in from opposite
+corners at lower left and upper right. White flower highlights, leaves cut
+with white veins, narrow decorative frame of interwoven slim black and scarlet
+rules. Central two thirds entirely plain white as a very wide blank oval
+surrounded by ample breathing room for the soap maker's type. No soap bar.
+
+**Sunflower seeds**
+
+Upright portrait 2:3 canvas. Produce a seedsman's paper packet design. A
+glorious large SUNFLOWER head against white with red petals circling a black
+seed disk cut with rhythmic white stipple, a stout stem angled down left and
+two large serrated black leaves. Fill the middle half. Bold red twin-rule
+frame with distinctive square black four-petal flower corner ornaments. Pure
+white top quarter and bottom fifth for type, simple and completely blank.
+
+**Radish seeds** — game/print-sunflower.png.
+
+Upright portrait 2:3 canvas. A seedsman's packet design in the same family as
+the reference. Preserve the frame with its corner ornaments. Replace the
+sunflower entirely with THREE plump round scarlet garden radishes in a compact
+bunch with tapering white roots, white highlights, lush broad black leaves and
+stems, a proud diagonal botanical woodcut. Keep the lettering spaces clean
+white above and below. No other image.
+
+For the final packet, use the first radish print as reference, repeat the
+shared direction and portrait orientation, then add the following.
+
+Use this attached original radish seed packet design. Retain the black corner
+flowers and entire thin double red frame exactly as shown, full canvas. Make
+just one important change. Shrink the central radishes and leaves engraving to
+about TWO THIRDS of its present size so that the whole illustration sits in
+the CENTER HALF of the sheet, with the long taproots gathered close and curled
+to one side. There must be very large entirely empty white panels equally
+sized ABOVE and BELOW, each about ONE QUARTER of the height. No lettering of
+any kind.
+
+**Railway timetable**
+
+Upright portrait 2:3 canvas. An imposing but practical railway timetable
+frame. A small, bold black American steam locomotive in side view with
+prominent flared stack, pilot at right, three spoked drive wheels and
+billowing white steam against a red sky, confined to a panoramic frieze across
+the top FIFTH. A slim strong frame of black rails and red railroad ties runs
+down the extreme sides, a small red winged wheel at foot. The middle and
+bottom must be a huge blank pure white rectangle covering at least 75 percent
+width and 65 percent height. No clock faces, columns or grid. The printer will
+add every line later.
+
+**Theatre bill**
+
+Upright portrait 2:3 canvas. Elegant opera house playbill. An engraved
+proscenium of plush red theatre curtains with black shadow and white slashes,
+scalloped swags right at top and narrow hanging folds gathered back by
+tasseled cords at far left and right. A pair of tiny classical comedy and
+tragedy masks at the bottom with foliage. The great open stage between
+curtains is a pure white blank field for a long playbill, at least 60 percent
+width and 65 percent height. No characters. A slim black outside frame.
+
+**Travelling show**
+
+Upright portrait 2:3 canvas. Exuberant travelling circus bill. Wild diagonal
+leap of a black galloping bareback horse with white spots, an adult female
+trick rider balanced upright, arms out in a fully clothed high-neck red riding
+coat, trousers and boots, tiny plumed hat, wind in the tails of her coat. Red
+striped big top tents and pennants behind. This thrilling compact woodcut
+occupies ONLY the central two fifths, framed by a thin line and bold
+alternating black and red stars on the extreme side edges. Keep generous
+completely blank white fields above and below for the title and show times.
+
+**Boot maker**
+
+Horizontal landscape 3:2 canvas. Boot maker's trade card. Far LEFT a single
+striking upright black leather high heeled cowboy boot with pointed toe facing
+right, red inlaid flame-like stitching and bold engraved highlights, one spur
+with a little star rowel. Thin black and red saddle-stitch rectangular border
+with rounded clipped corners. A completely plain open white space for names
+occupies the RIGHT 55 percent. No other objects.
+
+**Barber**
+
+Horizontal landscape 3:2 canvas. Barber's calling card. On the far RIGHT one
+tall classic old American cylindrical red-and-white diagonal striped barber
+pole edged in black with a black spherical finial, an open straight razor
+leaning across its base. Slim black and scarlet rectangular edge rules with a
+simple curving detail at the corners. The whole LEFT 60 percent stays
+absolutely white and open for lettering.
+
+**Photographer**
+
+Horizontal landscape 3:2 canvas. A photographer's exquisite calling card. At
+the far LEFT an old plate camera with red accordion bellows and bold round
+brass lens facing diagonally right, black drape and wooden tripod. Only the
+left third occupied by this dramatic engraved vignette. A thin double-rule
+frame, elegant engraved decorative filigree confined to corners and one small
+four-point glint above the lens. Entire RIGHT 55 percent left clean pure white
+for the photographer's imprint. No person.
+
+**Cattle sale**
+
+Upright portrait 2:3 canvas. A stockyard auction broadside. Centered halfway
+down, a dramatic single huge LONGHORN STEER head seen front-on with two
+impossibly wide curving horns stretching across the sheet, black forelock and
+strong white blaze, against a flat red half sun, tiny fence posts disappearing
+into the distance. Only this wide central horizontal cut. Two massive
+uninterrupted pure white fields, each at least one quarter sheet high, above
+and below for sale details. Bold simple black rectangle border with red
+diamonds at the four corners.
+
+**Saturday dance**
+
+Upright portrait 2:3 canvas. A joyful frontier saloon dance handbill. An
+exuberant fiddler's black violin and crossing bow on the diagonal framed by a
+single looping bright red ribbon, like a dancing flourish. Behind it a short
+curved band of piano keys. Confine this graphic to one wide band in the exact
+middle third. A small pair of bells at the foot. The entire upper and lower
+thirds otherwise totally white for a large headline and five lines of details.
+Delicate but bold double red line with little black floral corner ornaments.
+
+**Lost dog**
+
+Upright portrait 2:3 canvas. Small-town missing-dog notice. A very sympathetic
+original scruffy black and white terrier head and shoulders looking straight
+out, one ear pricked and one flopped over, dark patch over one bright eye, red
+collar with tiny blank round tag. Carve a touching expressive woodcut. Only
+this modest centered portrait in the middle third, without background. Plain
+double black narrow frame with a single red rule just inside. Warm and humble.
+Top quarter and lower third completely white empty for the announcement and
+reward.
+
+**Mine safety**
+
+Upright portrait 2:3 canvas. A stark miner's safety notice. At the very top a
+single large black miner's safety lantern with a brilliant red flame between
+two crossed black mining picks. Strong scarlet rays of light extend
+horizontally from the flame. All imagery in the TOP THIRD. A sturdy thick red
+rectangular outside frame and a thinner black line inside it, square black
+corner rivets, no embellishments. The entire lower THREE FIFTHS must be a
+broad, pure white, completely open rectangle for rules to be set by a printer.
+No modern hazard signs.
+
+**Calendar** — game/share.jpg.
+
+Upright portrait 2:3 canvas. A Western general store's picture calendar. In
+the upper half ONLY, translate the attached world into one panoramic wood
+engraving. A black steam train crossing a high curving timber trestle at
+sunset under a sheer flat-topped mesa crowned by the skeletal tower of a
+mining lift, a winding river far below, a huge red setting sun in a white sky
+with a few red clouds. Few very strong masses. At the halfway line a slender
+decorative rule. Keep the entire lower HALF pure white, totally empty, NO grid
+or marks for the days. Slim black border with red inner rule and tiny
+ornamental corners.
+
+</details>
