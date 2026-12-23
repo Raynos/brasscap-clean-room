@@ -1,6 +1,14 @@
 import type { Aim } from './map/marker';
 import type { Waypoint } from '../game/quests/types';
 
+/** The train bends, so point along the car underfoot. At the Halt the
+ * nearest bend in the walk can be hidden behind the station wall. */
+export function openingTurn(yaw: number, carYaw?: number, step?: number, aim?: Aim, x = 0, z = 0): number | undefined {
+  if (carYaw !== undefined) return yaw - carYaw;
+  if (step !== 2 || !aim || aim.remaining < 2.5) return;
+  return yaw - Math.atan2(aim.x - x, aim.z - z);
+}
+
 export function bearing(dx: number, dz: number, yaw: number, range = Math.hypot(dx, dz)) {
   if (range <= 10) return;
   const d = yaw - Math.atan2(dx, dz);

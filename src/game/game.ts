@@ -15,8 +15,8 @@ import { APRON, ZONE } from '../world/layout';
 import { poi } from '../world/pois';
 import { createFarland, streamFarland } from '../world/farland';
 import { Terrain } from '../world/terrain';
-import { buildWorld, type World } from '../world/world';
-import { assemble } from '../world/placement';
+import type { World } from '../world/world';
+import { assemble } from '../world/assemble';
 import { prepareWorld } from '../world/prepare-world';
 import { buildRoadMask } from '../world/roads';
 import { finishPacks, loadPacks } from '../world/props/packs';
@@ -263,7 +263,10 @@ export class Game {
       performance.mark('boot:worker ready');
       g.terrain.setRoadMask(buildRoadMask((x, z) => g.terrain.heightAt(x, z)));
       g.world = assemble(packet, g.terrain, physics, onWorld);
-    } else g.world = buildWorld(g.terrain, physics, onWorld);
+    } else {
+      const { buildWorld } = await import('../world/world');
+      g.world = buildWorld(g.terrain, physics, onWorld);
+    }
     load.done('world');
     performance.mark('boot:world ready');
     // the world stamp: every static solid buildWorld placed and the baked rock, before a save is read

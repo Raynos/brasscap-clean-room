@@ -20,6 +20,28 @@ const RES = 1000;
 const PPM = RES / ZONE_M;
 /** Metres across the minimap. */
 export const MINI_SPAN = 110;
+
+/** When the rider stands almost on the goal, pin the diamond just beyond
+ * the arrow on the same bearing. Keep the slip clear of both silhouettes. */
+export function goalSlip(x: number, y: number, px: number, py: number, w: number, h: number, width: number) {
+  const dx = x - px, dy = y - py;
+  const d = Math.hypot(dx, dy);
+  if (d < 30 && px >= 0 && py >= 0 && px <= w && py <= h) {
+    x = px + (d ? 30 * dx / d : 0);
+    y = py + (d ? 30 * dy / d : -30);
+    // At the sheet edge keep the pin in the margin, still tied to its foot.
+    if (x < 11 || x > w - 11 || y < 11 || y > h - 11) {
+      x = Math.max(11, Math.min(w - 11, x));
+      y = py + (py < h / 2 ? 30 : -30);
+    }
+  }
+  const left = Math.max(8, Math.min(w - width - 8, x - width / 2));
+  const near = px > left - 18 && px < left + width + 18 && Math.abs(py - y) < 64;
+  const below = Math.max(y + 16, near ? py + 20 : 0);
+  const above = Math.min(y - 43, near ? py - 47 : h);
+  const top = below > h - 31 || (near && py > y && above >= 4 && below > y + 16) ? above : below;
+  return { x, y, left, top, width };
+}
 const TAU = Math.PI * 2;
 
 const INK = '#2a160d';
@@ -640,7 +662,9 @@ export class MapRenderer {
       const oz = (w.z - pz) * s;
       const d = Math.sqrt(ox * ox + oz * oz);
       if (d <= rim) {
-        this.diamond(c, R + ox, R + oz, (i === 0 ? 8 : 6.5) * gk);
+        // A bend a few steps away would disappear under the white arrow.
+        const scale = d && !i ? Math.max(1, 22 * gk / d) : 1;
+        this.diamond(c, R + ox * scale, R + oz * scale, (i === 0 ? 8 : 6.5) * gk);
       } else {
         const ux = ox / d;
         const uz = oz / d;
@@ -781,6 +805,11 @@ export class MapRenderer {
 
     if (view.locomotive && (layer === 'All' || layer === 'Floor')) this.engine(c, view.locomotive, ox, oy, s, 11, ns);
     const wps = view.waypoints;
+    const p = view.player;
+    const px = ox + p.pos.x * s, py = oy + p.pos.z * ns;
+    let slip: ReturnType<typeof goalSlip> | undefined;
+    this.boxes.set([px - 17, py - 17, px + 17, py + 17]);
+    nb++;
     c.font = WP_FONT;
     c.textAlign = 'center';
     c.textBaseline = 'top';
@@ -788,25 +817,20 @@ export class MapRenderer {
       const wp = wps[i]!;
       const x = ox + wp.x * s;
       const y = oy + wp.z * ns;
-      this.diamond(c, x, y, i === 0 ? 11 : 9);
-    }
-
-    // Reserve the slip's full extent, including its torn edge. The side
-    // column already holds these words on wider screens.
-    c.font = WP_FONT;
-    const tagged = w <= h && !view.selected ? wps[0] : undefined;
-    if (tagged) {
-      const x = ox + tagged.x * s;
-      const top = oy + tagged.z * ns;
-      if (x >= 0 && x <= w && top >= 0 && top <= h) {
-        const width = Math.min(w - 36, c.measureText(tagged.label).width + 20);
-        const left = Math.max(8, Math.min(w - width - 8, x - width / 2));
-        const y = top > h - 54 ? top - 43 : top + 15;
-        this.boxes[0] = left - 5;
-        this.boxes[1] = y - 5;
-        this.boxes[2] = left + width + 5;
-        this.boxes[3] = y + 32;
-        nb++;
+      if (i || x < 0 || x > w || y < 0 || y > h) {
+        this.diamond(c, x, y, i ? 9 : 11);
+        continue;
+      }
+      const pin = goalSlip(x, y, px, py, w, h, Math.min(w - 36, c.measureText(wp.label).width + 20));
+      if (pin.x !== x || pin.y !== y) {
+        c.beginPath(); c.moveTo(x,y); c.lineTo(pin.x,pin.y);
+        c.strokeStyle = INK; c.lineWidth = 1.5; c.stroke();
+      }
+      this.diamond(c, pin.x, pin.y, 11);
+      this.boxes.set([pin.x-12,pin.y-13,pin.x+12,pin.y+13], nb++ * 4);
+      if (w <= h && !view.selected) {
+        slip = pin;
+        this.boxes.set([pin.left-5,pin.top-5,pin.left+pin.width+5,pin.top+32], nb++ * 4);
       }
     }
 
@@ -872,25 +896,18 @@ export class MapRenderer {
     c.font = WP_FONT;
     c.textAlign = 'center';
     c.textBaseline = 'top';
-    for (let i = 0; i < wps.length; i++) {
-      const wp = wps[i]!;
-      const point = ox + wp.x * s;
-      const top = oy + wp.z * ns;
-      if (point < 0 || point > w || top < 0 || top > h || wp !== tagged) continue;
-      const tw = Math.min(w - 36, c.measureText(wp.label).width + 20);
-      const left = Math.max(8, Math.min(w - tw - 8,point - tw/2));
-      const y = top > h - 54 ? top - 43 : top + 15;
+    if (slip) {
+      const {left, top:y, width:tw} = slip;
       c.beginPath();
       c.moveTo(left+5,y); c.lineTo(left+tw,y+1); c.lineTo(left+tw-3,y+14);
       c.lineTo(left+tw,y+27); c.lineTo(left,y+26); c.lineTo(left+3,y+10); c.closePath();
       c.fillStyle = '#ffebbb'; c.fill();
       c.strokeStyle = '#845b32'; c.lineWidth = 1; c.stroke();
       c.fillStyle = INK;
-      c.fillText(wp.label,left+tw/2,y+5,tw-14);
+      c.fillText(wps[0]!.label,left+tw/2,y+5,tw-14);
     }
 
-    const p = view.player;
-    this.arrow(c, ox + p.pos.x * s, oy + p.pos.z * ns, Math.atan2(Math.sin(p.yaw)*s,Math.cos(p.yaw)*ns), 13, true);
+    this.arrow(c, px, py, Math.atan2(Math.sin(p.yaw)*s,Math.cos(p.yaw)*ns), 13, true);
   }
 
   /** The place or pin under a tap at CSS px (sx, sy), or null. A pin wins a tie: it is drawn on top. */

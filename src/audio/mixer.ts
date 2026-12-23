@@ -21,7 +21,7 @@ export interface Volumes {
 }
 
 /** How far each steps back for a voice. */
-export const FOR_VOICE = { music: 0.4, world: 0.62, beds: 0.6, dip: -5 } as const;
+export const FOR_VOICE = { music: 0.4, world: 0.45, beds: 0.5, dip: -5 } as const;
 
 /** How far all that goes on by itself sinks, for a moment, before a small sound that has to be heard (8 dB). */
 export const FOR_SMALL = 0.4;
