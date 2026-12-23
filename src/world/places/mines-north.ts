@@ -367,6 +367,9 @@ function bunkBay(d: Dresser, m: MeshBuilder, w: number, h: number, seed: number)
   put(d, m, 'mn_bulb', 0, h - 0.02, -0.25, 0.9);
 }
 
+/** The way the stagings face: their +z is east, out into the cavern, and their +x is north. */
+const STAGING_YAW = Math.PI / 2;
+
 /** The lamp room: racks of miners' lamps behind a half door, and the tally board. */
 function lampRoom(d: Dresser, m: MeshBuilder, w: number, h: number, seed: number): void {
   m.push().translate(0, 0, -1.6);
@@ -397,6 +400,9 @@ function lampRoom(d: Dresser, m: MeshBuilder, w: number, h: number, seed: number
   // the half door, a can of lamp oil, a funnel
   boards(m, -w / 2 + 0.1, w / 2 - 0.1, 0, 1.05, WOOD.green, seed + 3, 0.28);
   tbox(m, 0, 1.08, -0.02, w - 0.1, 0.06, 0.3, shade(PLANK, 1.05));
+  // the shift boss's notice, on the door where nobody can go down without reading it
+  const p = m.xf(0.1, 0.68, 0.03);
+  d.packs.pin('job-mine-safety', p.x, p.y, p.z, STAGING_YAW, 0.42, -0.02);
   m.cyl(0.8, 1.11, 1.45, -0.05, 0.14, 0.14, 7, 0x7a2a22, 0.4);
   m.cyl(0.8, 1.45, 1.55, -0.05, 0.04, 0.03, 5, IRON, 0.4);
   put(d, m, 'mn_bulb', -0.6, h - 0.02, -0.4, 1);
@@ -430,6 +436,9 @@ function companyStore(d: Dresser, m: MeshBuilder, W: number, h: number, seed: nu
   boards(m, -W / 2 + 1.0, W / 2, 0, 1.0, 0x7a3a2c, seed + 5, 0.24);
   m.pop();
   tbox(m, 0.5, 1.03, -0.3, W - 0.9, 0.07, 0.72, shade(PLANK, 1.08));
+  // Pim's dog has not come home: a bill on the counter's face, clear of where Agnes stands
+  const dog = m.xf(1.0, 0.62, -0.045);
+  d.packs.pin('job-lost-dog', dog.x, dog.y, dog.z, STAGING_YAW, 0.32, 0.05);
   tbox(m, -W / 2 + 1.02, 0.5, -0.3, 0.08, 1.0, 0.6, TIM_D);
   // on it: the scales, the ledger, a cash box, a jar of boiled sweets, a lamp
   m.box(-0.9, 1.1, -0.3, 0.3, 0.06, 0.18, IRON, 0.4);
@@ -465,7 +474,7 @@ function companyStore(d: Dresser, m: MeshBuilder, W: number, h: number, seed: nu
 function tenement(d: Dresser, FY: number): void {
   const OX = 124.6;
   const OZ = 57.5;
-  const YAW = Math.PI / 2; // local +z is east (out into the cavern), local +x is north
+  const YAW = STAGING_YAW;
   const BAY = 3;
   const NB = 6;
   const H = 3;
