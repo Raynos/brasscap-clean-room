@@ -809,7 +809,7 @@ export class Train implements System {
       this.lantern.radius = this.lanternAt ? 9 : 24;
       this.lantern.color.setHex(this.lanternAt ? 0xffb060 : 0xe0b68a);
       if (this.lanternAt) this.lantern.pos.copy(this.lanternAt);
-      else this.toWorld(car, _v.set(0, 4.8, 0), this.lantern.pos);
+      else this.toWorld(car, _v.set(0, 4.8, 3.4), this.lantern.pos); // (not at mid car: it burned whoever stood there)
       this.lantern.intensity = this.lanternK * (this.lanternAt ? 1 : 2.1);
     } else this.lantern.pos.set(0, -9999, 0);
 
