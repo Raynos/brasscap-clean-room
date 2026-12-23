@@ -5,11 +5,12 @@ import { shade, type Col } from '../../chars/build';
 import { hash1 } from '../../core/noise';
 import { BANK_LADDERS } from '../bank-ladders';
 import type { Dresser } from '../dress';
-import { hang } from './workings';
+import { lanternBody } from '../props/town';
 
 const POLE: Col = 0x7a5c40;
 const RUNG: Col = 0x9a7a54;
 const ROPE: Col = 0xb89a68;
+const LAMP = 0xffa050;
 
 export function buildBankLadders(d: Dresser): void {
   BANK_LADDERS.forEach((l, n) => {
@@ -32,7 +33,9 @@ export function buildBankLadders(d: Dresser): void {
       const [hx, hy, hz] = [0.72, rise, flat + 0.35];
       m.rod([hx, hy - 0.6, hz], [hx + 0.05, hy + 1.75, hz], 0.05, 0.04, 5, POLE, 0.02);
       m.rod([hx + 0.05, hy + 1.66, hz], [hx + 0.05, hy + 1.7, hz - 0.42], 0.025, 0.02, 4, POLE, 0.02);
-      hang(d, m, hx + 0.05, hy + 1.45, hz - 0.4, 9);
+      // (a barn lantern like the Halt's, not the mines' caged one, which is not fetched before the first ride)
+      lanternBody(m, hx + 0.05, hy + 1.32, hz - 0.4);
+      d.lamps.push({ pos: m.xf(hx + 0.05, hy + 1.3, hz - 0.4), color: LAMP, radius: 9, flicker: 0.14 });
     }, fy);
   });
 }
