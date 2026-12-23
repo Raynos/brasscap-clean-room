@@ -13,7 +13,7 @@
 #ui.portrait #story:not(.held) .sub { bottom: calc(var(--sb) + 43%); }
 #ui.landscape #story .sub { bottom: calc(var(--sb) + 10%); font-size: 16px; width: 60%; }
 #story .hint { position: absolute; left: 50%; top: 24%; transform: translateX(-50%); font: 600 22px/1.2 var(--f-title); letter-spacing: .06em; text-align: center; color: #fff2c8; text-shadow: 0 2px 0 #5a1c10, 0 0 18px rgba(0,0,0,.8); opacity: 0; transition: opacity .12s; }
-#story .hint small .ic { width: 1.3em; height: 1.3em; vertical-align: -.25em; margin-right: .35em; }
+#story .hint small .ic { display: inline-block; width: 1.3em; height: 1.3em; vertical-align: -.25em; margin-right: .35em; }
 #story .hint.on { opacity: 1; }
 #story .hint small { display: block; font: 500 14px/1.5 var(--f-body); letter-spacing: .02em; color: var(--cream); }
 #story .title { position: absolute; left: 0; right: 0; top: 40%; text-align: center; font: 600 clamp(34px, 9vw, 84px)/1.05 var(--f-title); letter-spacing: .04em; color: var(--brass-hi); animation: storyTap .7s both; }

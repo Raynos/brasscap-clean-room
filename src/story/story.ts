@@ -136,6 +136,7 @@ export class Story implements System, Stage {
     bus.on('npc:talked', ({ npcId }) => {
       if (npcId === 'amos' && g.state.getFlag('name') === undefined) this.wantName = true;
     });
+    bus.on('mount:changed', ({ mounted }) => { if (mounted) this.page.hush('mount'); });
     bus.on('player:damaged', () => (this.quiet = 0));
     bus.on('quest:objective', ({ questId, objective }) => this.heard(`${questId}.${objective + 1}`));
     bus.on('quest:accepted', ({ questId }) => this.heard(`${questId}.0`));

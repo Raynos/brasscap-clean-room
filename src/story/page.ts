@@ -110,10 +110,12 @@ export class StoryPage {
   get names(): 'jump' | 'dodge' | null {
     return this.hintLeft > 0 ? this.hintNames : null;
   }
+  private hintPicture?: 'mount';
   private hintNames: 'jump' | 'dodge' | null = null;
 
   /** Words up the middle for a moment ("Get down!"); `names`, the action they tell the player to press. */
   hint(text: string, sub = '', secs = 2.5, names: 'jump' | 'dodge' | null = null, picture?: 'mount'): void {
+    this.hintPicture = picture;
     this.hintNames = names;
     this.el.hint.replaceChildren(text);
     if (sub) {
@@ -128,7 +130,8 @@ export class StoryPage {
   }
 
   /** Whatever was being said to the player before a scene began is gone when it does. */
-  hush(): void {
+  hush(only?: 'mount'): void {
+    if (only && only !== this.hintPicture) return;
     this.el.hint.classList.remove('on');
     this.hintLeft = 0;
   }
