@@ -3,6 +3,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { BufferAttribute, DynamicDrawUsage, Vector3 } from 'three';
+import { B } from '../skeleton';
 import { Soft } from './face';
 import { blocks, floats, geometry, unpack, view, type FolkFile, type FolkInfo, type PieceInfo } from './file';
 
@@ -99,6 +100,39 @@ describe('the people that ship', () => {
           // (what is left are laces, stitches and wires, thin on purpose)
           expect(c.thin, at).toBeLessThanOrEqual(p.tris * 0.003);
           expect(c.away, at).toBeLessThanOrEqual(p.tris * (name.startsWith('far') ? 0.03 : 0.003));
+        }
+      }
+    }
+  });
+
+  it.each(ids)('%s, if a hat can come off, wears the whole of it on the hat bone at every distance', async (id) => {
+    for (const file of [`${id}.bin`, `${id}.near.bin`]) {
+      const { info: i, data } = await unpack(bin(file));
+      if (!i.hat) continue;
+      for (const [name, p] of Object.entries(i.pieces)) {
+        const [B4, W4, P] = [view(data, p.attributes.skinIndex!), view(data, p.attributes.skinWeight!), floats(data, p.attributes.position!)];
+        const [b, w, q] = [p.attributes.skinIndex!.size, p.attributes.skinWeight!.size, p.attributes.position!.size];
+        let [on, shared, low, high] = [0, 0, 9, -9];
+        for (let k = 0; k < p.points; k++) {
+          let [hat, all] = [0, 0];
+          for (let c = 0; c < 4; c++) {
+            all += W4[k * w + c]!;
+            if (B4[k * b + c] === B.hat) hat += W4[k * w + c]!;
+          }
+          if (!hat) continue;
+          on++;
+          if (hat < all * 0.99) shared++;
+          low = Math.min(low, P[k * q + 1]!);
+          high = Math.max(high, P[k * q + 1]!);
+        }
+        const at = `${file} ${name}: ${on} points, ${low.toFixed(3)} to ${high.toFixed(3)} m, bone at ${i.hat[1]}`;
+        // (hair and flesh stay on the head)
+        if (/flesh|hair/.test(name)) expect(on, at).toBe(0);
+        else {
+          expect(on, at).toBeGreaterThan(20);
+          expect(shared, at).toBe(0);
+          expect(low, at).toBeLessThan(i.hat[1]);
+          expect(high, at).toBeGreaterThan(i.hat[1]);
         }
       }
     }

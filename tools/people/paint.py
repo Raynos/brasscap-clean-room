@@ -61,8 +61,11 @@ def main(person, sheet, head, out):
         for cx, cy, rx, ry in e['ovals']:
             cv2.ellipse(mask, put((cx, cy)), (int(rx / k * 16), int(ry / k * 16)), 0, 0, 360, 255, e['wide'], cv2.LINE_8, 4)
         for line in e['lines']:
-            for a_, b_ in zip(line, line[1:]):
+            for a_, b_ in zip(line, line[1:]):  # (`narrow` lines lie close to something that must stay)
                 cv2.line(mask, put(a_), put(b_), 255, e['wide'], cv2.LINE_8, 4)
+        for line in e.get('narrow', []):
+            for a_, b_ in zip(line, line[1:]):
+                cv2.line(mask, put(a_), put(b_), 255, e['wide'] // 2, cv2.LINE_8, 4)
         im = Image.fromarray(cv2.inpaint(np.asarray(im), mask, 5, cv2.INPAINT_TELEA))
     if who.get('mirror'):  # a portrait that shows the left cheek: the sheet is turned over, for all below looks for the right one
         im = im.transpose(Image.FLIP_LEFT_RIGHT)
@@ -174,10 +177,11 @@ def main(person, sheet, head, out):
         here = rest * step(.02, .2, k)
         run += c * here[..., None]
         rest -= here
-    run += rest[..., None] * tone[main_]
+    plain_ = np.array(who.get('skin', tone[main_]), np.float32)  # (a flushed cheek is not the colour of a neck)
+    run += rest[..., None] * plain_
     if main_ != 'front':  # the flush of the cheeks does not run on over the ears and neck
         jaw = (skinlike > .5) & (pos[..., 1] < -78) & (pos[..., 1] > -108) & (pos[..., 2] > -10)
-        plain = np.median(colour[jaw], 0) * .5 + tone[main_] * .5
+        plain = plain_ if 'skin' in who else np.median(colour[jaw], 0) * .5 + tone[main_] * .5
         run = run * .3 + plain * .7
     rng = np.random.default_rng(4)
     noise = rng.normal(size=(S, S)).astype(np.float32)
@@ -216,6 +220,16 @@ def main(person, sheet, head, out):
     if who.get('painted hair'):  # the sheet's own hair stays: a raised shell of it lies under the locks
         scalp = scalp * (1 - known * step(-112, -92, z) * step(.03, .10, np.abs(colour - run).max(2)))
     colour = colour * (1 - scalp[..., None] * .9) + root * (1 + .5 * (streak / streak.std()).clip(-1.5, 2))[..., None] * scalp[..., None] * .9
+    if who.get('freckles'):  # thickest over the nose and cheeks, fewer on the brow and neck; none on hair, lids and lips
+        spots = np.zeros((S, S), np.float32)
+        for many, wide in ((5200, 1.1), (2600, 1.9)):
+            dots = np.zeros((S, S), np.float32)
+            dots[rng.integers(0, S, many), rng.integers(0, S, many)] = rng.uniform(.4, 1.2, many)
+            spots += gaussian_filter(dots, wide) * 6.283 * wide ** 2
+        where = .35 + .65 * np.exp(-(((x - 22) / 34) ** 2 + ((y + 22) / 26) ** 2)) * (z > -40)
+        where = where * (1 - scalp) * (1 - lidrim) * (1 - np.exp(-((x / 30) ** 2 + ((y + 66) / 11) ** 2) ** 2) * (z > 0))
+        spots = (spots * where * who['freckles']).clip(0, .8)[..., None]
+        colour = colour * (1 - spots * np.array([.42, .62, .70], np.float32))
     if who.get('temples'):  # hair cropped short before the ears, down to this height, thinning out toward the cheek
         low = who['temples']
         crop = step(-36, -54, z) * step(-86, -74, z) * step(low, low + 26, y) * step(46, 58, x) * (z > -90)
@@ -242,7 +256,15 @@ def main(person, sheet, head, out):
 
     def down(c):
         return c.reshape(S // 2, 2, S // 2, 2, -1).mean((1, 3))
-    save(out + '-color.png', down(np.clip(colour * np.array(who.get('tint', [1, 1, 1]), np.float32), 0, 1)))
+    colour = colour * np.array(who.get('tint', [1, 1, 1]), np.float32)
+    if who.get('gloves'):  # a corner under the nape, where the collar is, holds the leather of the gloves
+        h_ = int(who['gloves'], 16)
+        hide = linear(np.array([h_ >> 16 & 255, h_ >> 8 & 255, h_ & 255], np.float32) / 255).astype(np.float32)
+        v_, u_ = np.mgrid[0:S, 0:S] / S
+        corner = gaussian_filter(((u_ < .115) & (v_ > .885)).astype(np.float32), 6)[..., None]
+        colour = colour * (1 - corner) + hide * (1 + 2.6 * mottle).clip(.45, 1.7)[..., None] * corner
+        rough = rough * (1 - corner[..., 0]) + .72 * corner[..., 0]
+    save(out + '-color.png', down(np.clip(colour, 0, 1)))
     save(out + '-detail.png', down(np.stack([np.clip(gu * .5 + .5, 0, 1), np.clip(gv * .5 + .5, 0, 1), rough], 2)), raw=True)
     print('skin', tone[main_].round(3))
 

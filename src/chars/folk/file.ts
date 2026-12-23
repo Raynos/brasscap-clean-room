@@ -24,6 +24,8 @@ export interface FolkInfo {
   mouth: [number, number, number];
   /** what stands between a light and the face: [x, y, z, rx, ry, rz], metres from the head joint */
   brim?: { y: number; z: number; rx: number; rz: number; dip: number };
+  /** the middle of the hat's band at rest, metres: where the bone `hat` sits, if anything rides on it */
+  hat?: [number, number, number];
   pieces: Record<string, PieceInfo>;
   /** plain planes instead of soft skin */
   planes?: boolean;

@@ -17,13 +17,15 @@ case "$PERSON" in
 esac
 export FACE_MODEL="${FACE_MODEL:-$WORK/face_landmarker.task}"
 mkdir -p "$WORK/out"
+LOG="$WORK/out/$PERSON-$1.log"
+trap 'echo "FAILED: $step $PERSON (what it said: $LOG)" >&2; tail -5 "$LOG" >&2 2>/dev/null; exit 1' ERR
 step="$1"; shift
 heads=("$@"); [ ${#heads[@]} = 0 ] && { [ "$PERSON" = larkin ] && heads=(H M F) || heads=(H); }
 for h in "${heads[@]}"; do
   case "$step" in
-    fit) [ "$h" = F ] || { "$PY" "$HERE/fit.py" "$WORK/$h.npz" "$WORK/$PERSON-target.npz" "$WORK/$h-$PERSON.npz" 2>/dev/null; "$PY" "$HERE/outline.py" "$HERE/$PERSON.json" "$WORK/$h-$PERSON.npz"; } ;;
-    paint) [ "$h" = F ] || "$PY" "$HERE/paint.py" "$HERE/$PERSON.json" "$SHEET" "$WORK/$h-$PERSON.npz" "$WORK/out/$h-$PERSON" 2>/dev/null ;;
-    pack) "$PY" "$HERE/person.py" "$HERE/$PERSON.json" "$h" "$WORK" "$HERE/../../public/people"
+    fit) [ "$h" = F ] || { "$PY" "$HERE/fit.py" "$WORK/$h.npz" "$WORK/$PERSON-target.npz" "$WORK/$h-$PERSON.npz" 2>"$LOG"; "$PY" "$HERE/outline.py" "$HERE/$PERSON.json" "$WORK/$h-$PERSON.npz"; } ;;
+    paint) [ "$h" = F ] || "$PY" "$HERE/paint.py" "$HERE/$PERSON.json" "$SHEET" "$WORK/$h-$PERSON.npz" "$WORK/out/$h-$PERSON" 2>"$LOG" ;;
+    pack) "$PY" "$HERE/person.py" "$HERE/$PERSON.json" "$h" "$WORK" "$HERE/../../public/people" 2>"$LOG"
       node "$HERE/squeeze.mjs" "$WORK/out" "$HERE/../../public/people" "$PERSON-$(echo "$h" | tr A-Z a-z)" ;;
   esac
 done
