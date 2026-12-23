@@ -80,6 +80,12 @@ export const HAND_RAILS: RailSegment[] = [
   { id: 'hand-boot_hill-15', place: 'boot_hill', a: [123.3, 250.2, 193.3], b: [120.9, 250.18, 190.75], kind: 'rocks', why: 'rim beside the boot hill road, 70 m fall' },
   { id: 'hand-boot_hill-16', place: 'boot_hill', a: [121.2, 250.18, 190.9], b: [118.2, 250.18, 189.5], kind: 'rocks', why: 'rim beside the boot hill road, 70 m fall' },
   { id: 'hand-boot_hill-17', place: 'boot_hill', a: [118.2, 250.18, 189.5], b: [117.45, 250.14, 186.6], kind: 'rocks', why: 'rim beside the boot hill road, 70 m fall' },
+  // (and round the corner of the road, from 15 to the Draw's fence, 59)
+  { id: 'hand-boot_hill-18', place: 'boot_hill', a: [117, 250.2, 186.75], b: [114.4, 250.2, 184.9], kind: 'rocks', why: 'corner of the boot hill road, 70 m fall' },
+  { id: 'hand-boot_hill-19', place: 'boot_hill', a: [114.4, 250.2, 184.9], b: [111.7, 250.2, 183], kind: 'rocks', why: 'corner of the boot hill road, 70 m fall' },
+  { id: 'hand-boot_hill-20', place: 'boot_hill', a: [111.7, 250.2, 183], b: [108.8, 250.2, 180.95], kind: 'fence', why: 'corner of the boot hill road, 70 m fall' },
+  { id: 'hand-draw-10', place: 'draw', a: [108.2, 250.2, 180.8], b: [105.5, 250.2, 178.95], kind: 'fence', why: 'corner of the boot hill road, 70 m fall' },
+  { id: 'hand-draw-11', place: 'draw', a: [105.5, 250.2, 178.95], b: [102.8, 250.15, 178.55], kind: 'fence', why: 'corner of the boot hill road, 70 m fall' },
   // the Lazy K 17, 22 and 20
   { id: 'hand-lazy_k-2', place: 'lazy_k', a: [402.21, 248.14, 254.21], b: [402.64, 247.69, 255.86], kind: 'fence', why: 'rim of the Lazy K yard, 49 m fall' },
   { id: 'hand-lazy_k-3', place: 'lazy_k', a: [402.64, 247.69, 256.14], b: [402.71, 248.23, 258.21], kind: 'fence', why: 'rim of the Lazy K yard, 26 m fall' },

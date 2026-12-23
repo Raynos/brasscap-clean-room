@@ -119,6 +119,20 @@ describe.skipIf(!hasBake())('a guard where the ground rises just inside it', () 
     expect(fan(x, top, z, 90, 270)).toEqual([]);
   }, 240_000);
 
+  // (where a hand-set guard meets the next: end to end he climbed the seam)
+  it.each([
+    ['the Needles, where the rope turns up the bank', 440.4, 254, 65],
+    ['the Needles, half way up it', 441.6, 254.5, 64],
+    ['Perdition, between 17 and 18', 172.4, 123, 285.8],
+    ['Perdition, by the head of the River Stair', 209, 122.8, 276.9],
+    ['the Draw, at the lip over the coach road', 217.6, 134, 211.5],
+    ['Boot Hill, by the pit', 149.6, 252, 210.2],
+    ['the Boot Hill road, by the first lap', 129.6, 252.5, 200.6],
+    ['the Boot Hill road, at the corner', 120.4, 252, 192.2],
+  ] as const)('the joint at %s holds', (_, x, top, z) => {
+    expect(fan(x, top, z, 0, 345)).toEqual([]);
+  }, 240_000);
+
   // (from the livery's corner to the River Stair, and the gangway he hopped off with the stick held)
   it.each([
     [205, 125, 273],
