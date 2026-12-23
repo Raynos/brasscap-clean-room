@@ -11,7 +11,7 @@ import { poi } from '../../world/pois';
 import { QUESTS } from '../data/quests';
 import { SPAWNS } from '../data/spawns';
 import { markFor } from '../quests/marks';
-import { FIRST_WALK, inHaven, onFirstWalk, STREETS } from './haven-logic';
+import { FIRST_WALK, inHaven, onFirstWalk, raidStreet, STREETS } from './haven-logic';
 
 const WALK = 4;
 
@@ -106,6 +106,21 @@ describe.skipIf(!hasBake())('the first quest road, on the ground as built', () =
     expect(pack().filter((m) => m.aggro).map((m) => m.spawnId)).toEqual([]);
     expect(log).toEqual([]);
     for (const m of pack()) expect(Math.hypot(m.x - camp.x, m.z - camp.z), m.spawnId).toBeLessThan(20);
+  }, 900_000);
+
+  it('the Powder Keg raid does come up Main Street, from either end, to a drifter by the saloon', () => {
+    const at = { x: 234, z: 78 };
+    for (const [x, z] of [[228, 42], [226, 138]] as const) {
+      a.clear();
+      a.player.teleport(at.x, w.heightAt(at.x, at.z) + 0.05, at.z, 0);
+      expect(inHaven(a.player.pos, false)).toBe(true);
+      const raiders = ['tin_cutthroat', 'tin_gunhand', 'tin_cutthroat'].map((id, i) => a.mobs.spawn(id, x + i * 2, w.heightAt(x + i * 2, z), z, 0, { level: 6, rare: false, camp: 'hap:hap_raid' })!);
+      raiders.forEach(raidStreet);
+      log.length = 0;
+      a.run(30, () => (a.state.save.hp = 9999));
+      expect(Math.min(...raiders.map((m) => m.dist)), `from ${x}, ${z}`).toBeLessThan(12);
+      expect(log.length, `blows from ${x}, ${z}`).toBeGreaterThan(0);
+    }
   }, 900_000);
 
   it("Old Scratch's camp can be walked to, from the sheriff's and from the trailhead his poster names", () => {

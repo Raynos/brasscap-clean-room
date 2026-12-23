@@ -114,7 +114,7 @@
       move(0, 0);
       return;
     }
-    const boss = g.mobs.list.find((m) => m.def.id === BOSS && !m.dead);
+    const boss = BOSS === '*' ? nearest() : g.mobs.list.find((m) => m.def.id === BOSS && !m.dead);
     if (boss && Q.met < 0 && (boss.aggro || boss.camp === 'queen')) Q.met = g.time;
     if (Q.met >= 0 && Q.won < 0 && boss) {
       if (boss.burrowed || boss.invulnerable) {
@@ -278,6 +278,8 @@
     Q.t0 = g.time;
     return 'ready';
   };
+  // ('*': whoever is after her and nearest, for a fight that is not one foe's)
+  const nearest = () => g.mobs.list.filter((m) => m.aggro && !m.dead && m.targetable).sort((a, b) => a.wpos.distanceToSquared(g.player.pos) - b.wpos.distanceToSquared(g.player.pos))[0];
   window.__fight = { begin, tick, report, over: () => Q.won >= 0 || Q.died >= 0, Q };
   return 'ok';
 })();

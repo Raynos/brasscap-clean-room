@@ -16,6 +16,7 @@ import { QUESTS } from '../data/quests';
 import { SPAWN_REGIONS } from '../data/spawns';
 import type { Game } from '../game';
 import type { Mob } from '../mobs/mob';
+import { raidStreet } from '../mobs/haven-logic';
 import { sackModel, seamModel, steerModel, wreckModel } from './art';
 import { Batch, beamGeometry, beamMaterial } from './batch';
 import { extrasMaterial, groundAt, onPlayerShot, payReward, requestSave, type ShotRay } from './common';
@@ -403,7 +404,10 @@ export class Happenings {
     const p = g.player.pos;
     const site = pickSite(HAPPENING_SITES.raid!, p, 18, 130, mathRandom, (x, z) => g.terrain.heightAt(x, z), SAME_LEVEL, this.beside());
     if (site) run.site.set(site.x, groundAt(g, site.x, site.z, site.y), site.z);
-    for (const id of list) this.spawn(run, id, run.site.x, run.site.y, run.site.z, 2.5 + mathRandom.next() * 2, true);
+    for (const id of list) {
+      const m = this.spawn(run, id, run.site.x, run.site.y, run.site.z, 2.5 + mathRandom.next() * 2, true);
+      if (m) raidStreet(m);
+    }
     if (run.wave > 0) {
       bus.emit('toast', { text: `Wave ${run.wave + 1} rides in`, kind: 'warn' });
       g.sound.cue('shout', run.site);

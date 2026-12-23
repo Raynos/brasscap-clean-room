@@ -38,3 +38,20 @@ export function inHaven(p: { x: number; y: number; z: number }, first: boolean):
   if (Math.abs(p.y - MESA.y) > MESA.level) return false;
   return Math.hypot(p.x - STREETS.x, p.z - STREETS.z) < STREETS.r || (first && onFirstWalk(p.x, p.z));
 }
+
+/** The middle of Main Street, by the saloon, and how far from where they rode in raiders will hold (inside a leash of 40 m). */
+export const RAID = { x: 228, z: 82, reach: 30 };
+
+/**
+ * A raider comes for the street, not for the edge of town it rode in at: it is
+ * roused there, and what it holds, and is leashed to, is up toward the saloon.
+ * (They stood 60 m off till the clock ran out.)
+ */
+export function raidStreet(m: { home: { x: number; z: number }; alerted: boolean }): void {
+  const dx = RAID.x - m.home.x;
+  const dz = RAID.z - m.home.z;
+  const k = Math.min(1, RAID.reach / (Math.hypot(dx, dz) || 1));
+  m.home.x += dx * k;
+  m.home.z += dz * k;
+  m.alerted = true;
+}
