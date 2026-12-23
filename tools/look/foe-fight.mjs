@@ -125,6 +125,10 @@ try {
     // what the gang itself costs, body and weapon, and what the whole picture costs
     // (read at each draw, since a body and a gun hold two levels in one list and each draw takes its stretch)
     const own = window.DRAWN ?? { tris: 0, draws: 0, shadowTris: 0, shadowDraws: 0 };
+    // (the clock went on by several frames since: what one of them cost)
+    const many = Math.max(1, g.frames - (window.FRAMES ?? g.frames));
+    window.FRAMES = g.frames;
+    for (const k in own) own[k] = Math.round(own[k] / many);
     own.levels = FOES.map((m) => m.body.human?.level ?? 'v2').join(' ');
     window.DRAWN = { tris: 0, draws: 0, shadowTris: 0, shadowDraws: 0 };
     for (const m of FOES) m.body.root.traverse((o) => {
