@@ -1,4 +1,22 @@
+import { Vector3 } from 'three';
 import { clampLabel, LABEL_GAP, type Rect } from './spread-logic';
+
+/** Share a live origin between a mark and its flying numbers. Ease only the
+ * pose, so riding a train does not drag the marker down the track. */
+export class HeadAnchor {
+  readonly point = new Vector3();
+  private readonly offset = new Vector3();
+  private fresh = true;
+
+  update(feet: Vector3, head: Vector3, dt: number) {
+    this.point.subVectors(head, feet);
+    this.offset.lerp(this.point, this.fresh ? 1 : 1 - Math.exp(-15 * dt));
+    this.fresh = false;
+    this.point.addVectors(feet, this.offset);
+    this.point.y += 0.32;
+    return this.point;
+  }
+}
 
 export interface FightPlate extends Rect {
   d: number;

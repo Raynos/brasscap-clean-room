@@ -1,11 +1,28 @@
+import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { clearDamage, placeFoes, type FightPlate } from './fight-labels';
+import { HeadAnchor, clearDamage, placeFoes, type FightPlate } from './fight-labels';
 import type { Rect } from './spread-logic';
 import { LAYOUTS } from './thumbs-logic';
 
 const foe = (d: number, x: number, y: number, marked = false): FightPlate => ({ d, x, y, w: marked ? 14 : 124, h: marked ? 14 : 21, hidden: false, marked });
 const overlaps = (a: Rect, b: Rect) => Math.abs(a.x - b.x) < (a.w + b.w) / 2 && Math.abs(a.y - b.y) < (a.h + b.h) / 2;
 describe('fight labels on a 402 x 874 screen', () => {
+  it('follows a falling and rising head in 0.2 seconds without lag from the train', () => {
+    const a = new HeadAnchor();
+    const feet = new Vector3(), head = new Vector3(0, 1.6, 0);
+    const origin = a.update(feet, head, 0);
+    for (const y of [0.25, 1.6]) {
+      head.y = y;
+      const initial = origin.y - y - 0.32;
+      for (let i = 0; i < 12; i++) {
+        head.x = feet.x += 0.2;
+        a.update(feet, head, 1 / 60);
+        expect(origin.x).toBe(feet.x);
+        expect(origin.y - y - 0.32).toBeCloseTo(initial * Math.exp(-(i + 1) / 4), 6);
+      }
+      expect(Math.abs(origin.y - y - 0.32)).toBeLessThan(0.07);
+    }
+  });
   it('lets damage fly past a moving name, bar and focus mark', () => {
     const keep: Rect[] = [];
     for (let n = 0; n < 40; n++) {

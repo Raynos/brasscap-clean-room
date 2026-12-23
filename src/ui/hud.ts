@@ -100,6 +100,7 @@ interface Num {
   live: boolean;
   big: boolean;
   damage: boolean;
+  anchor?: THREE.Vector3;
   /** Where it was put to stand clear of the others (screen px from its point), and its size. */
   ox: number;
   oy: number;
@@ -532,7 +533,7 @@ export class Hud {
   }
 
   /** A number that pops out of the world at `pos`. */
-  number(pos: THREE.Vector3, text: string, kind: '' | 'crit' | 'hurt' | 'heal' | 'xp' | 'miss' = ''): void {
+  number(pos: THREE.Vector3, text: string, kind: '' | 'crit' | 'hurt' | 'heal' | 'xp' | 'miss' = '', follow = false): void {
     let n = this.nums.find((x) => !x.live);
     if (!n) {
       if (this.nums.length >= 28) return;
@@ -545,6 +546,7 @@ export class Hud {
     n.t = 0;
     n.life = kind === 'crit' ? 1.15 : 0.85;
     n.pos.copy(pos);
+    n.anchor = follow ? pos : undefined;
     n.vy = -(120 + Math.random() * 50);
     if (kind === 'xp') {
       // the kill's pay rises straight up off the body, slower than a blow's number
@@ -707,7 +709,7 @@ export class Hud {
         n.el.style.display = 'none';
         continue;
       }
-      _p.copy(n.pos).project(cam);
+      _p.copy(n.anchor ?? n.pos).project(cam);
       // (a blow landed off the glass shows nothing: kept whole, it stood at the edge with no one there)
       if (_p.z > 1 || Math.abs(_p.x) > 1.08) {
         n.el.style.opacity = '0';
