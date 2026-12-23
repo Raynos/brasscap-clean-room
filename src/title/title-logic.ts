@@ -12,6 +12,9 @@ export const WHO: readonly { id: number; name: string; sub: string }[] = [
   { id: 2, name: 'The red blanket', sub: "Has been told to go home. Hasn't one." },
 ];
 
+/** Same indices as the save. These three prints belong to the choice only. */
+export const PRINTS = ['courier', 'spike', 'survey'] as const;
+
 export class TitleLogic {
   page: TitlePage = 'title';
   /** New game was pressed once with a save to lose: the next press means it. */

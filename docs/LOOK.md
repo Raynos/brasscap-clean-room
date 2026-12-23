@@ -125,6 +125,14 @@ rooms, all the media) is `docs/plans/fable-2026-12-02-brasscap-remaster.md`.
   cliff across the way, block by block (`ACROSS`, `BACK`, `src/base/light.ts`)
   | 3.3, 2.3, 1.35 on a block that faces it square, 1.7, 1.25, 1.15 on the
   rest, gone between y 80 and 150; none on a wall that looks south
+- §5.4 | but the wall south over the Halt has the same light off its sunlit
+  yard (`HALT_YARD`, `OFF_YARD`, `src/base/light.ts`) | gone 40 to 60 m out;
+  middle of the wall 84, 46, 69 to 140, 71, 79 (painted 161, 84, 74)
+- §5.4, §5.6 | a plain wall is parted into storeys and blocks, each block a
+  shade of its own, with stains of water under a parting (`plain`,
+  `src/base/mat.ts`): no triangles, no new texture reads | storeys about 10 m,
+  blocks about 8.5 m, clefts 7 to 24 cm, none where the rock leans past 0.4,
+  gone from 260 to 560 m
 
 ## State of the loop
 

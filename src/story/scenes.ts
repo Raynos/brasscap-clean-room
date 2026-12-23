@@ -6,7 +6,7 @@
 import type { SceneDef } from './scene-def';
 import { CROWE, FALLS, RISES, SCALES, WAKES } from './second-half';
 import { COUNT } from './roll';
-import { BESS, COACH, CORD, DAYLIGHT, DEACON, EMPTY, HAND, HOBB, LIFT } from './sets/marks';
+import { BESS, COACH, CORD, DAYLIGHT, DEACON, EMPTY, HAND, HOBB, KNOCK, LIFT } from './sets/marks';
 import { lineSecs } from './script';
 
 /** Lines one after another from `t`, each given its time and a gap. */
@@ -174,7 +174,7 @@ export const SCENES: readonly SceneDef[] = [
     yields: true,
     shots: [
       { t: 0, frame: ['fire'], laid: { in: 'cab', from: [-1.26, 2.78, -1.8], look: [-0.36, 2.62, -1.3], to: [-1.08, 2.74, -1.68], sway: 0.004 }, fov: 40, focus: 'fire', open: 0.4, tall: { fov: 58 } },
-      { t: 2, frame: ['bess+1.2'], laid: { in: 'cab', from: [-0.24, 2.19, -1.23], look: [-0.28, 2.81, -3.0], to: [-0.17, 2.48, -1.22], lookTo: [-0.21, 3.08, -3.0], sway: 0.004 }, fov: 55, tall: { fov: 66, laid: { look: [-0.19, 2.68, -3.0], lookTo: [-0.15, 3.04, -3.0] } } },
+      { t: 2, frame: ['bess+1.2'], laid: { in: 'cab', from: [-0.24, 2.19, -1.23], look: [-0.28, 2.81, -3.0], to: [-0.17, 2.48, -1.22], lookTo: [-0.21, 3.08, -3.0], sway: 0.004 }, fov: 55, tall: { fov: 70, laid: { look: [-0.22, 2.68, -3.0], lookTo: [-0.22, 3.04, -3.0] } } },
       { t: 4, frame: ['bess+1.7'], laid: { in: 'cab', from: [0.18, 3.32, -1.96], look: [-0.11, 3.35, -3.0], to: [0.17, 3.33, -2.01], sway: 0.004 }, fov: 37, focus: 'bess+1.8', open: 0.5, tall: { fov: 44, laid: { look: [-0.06, 3.31, -3.0] } } },
     ],
     lines: [{ t: BESS.recognition, id: '8.10' }],
@@ -224,9 +224,14 @@ export const SCENES: readonly SceneDef[] = [
   {
     id: 'knock',
     length: 12.6,
-    shots: [{ t: 0, frame: ['you+1.4'], room: 0.5, az: 195, el: 4, fov: 36, push: 0.9 }],
-    events: [{ t: 0, do: 'dark' }, { t: 2.4, do: 'knock' }, { t: 7.7, do: 'knock_back' }, { t: 12.2, do: 'light' }],
-    tap: { t: 7.6, label: 'Knock back' },
+    shots: [
+      { t: 0, frame: ['you+1.4'], laid: { in: 'cage', from: [0.72, 1.18, 2.07], look: [-0.04, 1.51, 0.61], to: [0.51, 1.2, 1.85] }, fov: 40, tall: { fov: 64 } },
+      { t: 2.29, frame: ['you+1.6'], laid: { in: 'cage', from: [0.41, 1.55, 1.4], look: [0.093, 1.66, 0.64], to: [0.34, 1.56, 1.32], lookTo: [0.045, 1.65, 0.65] }, fov: 32, tall: { fov: 48 } },
+      { t: 6.28, frame: ['you+1.2'], laid: { in: 'cage', from: [-0.61, 1.27, 1.48], look: [-0.21, 1.165, 1.125], to: [-0.58, 1.26, 1.44] }, fov: 41, tall: { fov: 61 } },
+      { t: 10.75, frame: ['you+1.6'], laid: { in: 'cage', from: [-0.48, 1.39, 1.59], look: [0, 1.6, 0.62], to: [-0.54, 1.34, 1.76] }, fov: 39, tall: { fov: 54 } },
+    ],
+    events: [{ t: 0, do: 'dark' }, { t: KNOCK.call, do: 'knock' }, { t: KNOCK.reply, do: 'knock_back' }, { t: 12.2, do: 'light' }],
+    tap: { t: 7.6, label: 'Knock back', autoAfter: 6 },
   },
   SCALES, CROWE, WAKES, RISES, FALLS,
   // 13. The train stops at the Halt (sets/count.ts). Sixty names, then yours
