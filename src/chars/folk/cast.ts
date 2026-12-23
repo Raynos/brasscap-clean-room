@@ -11,6 +11,8 @@ const BODIES: Record<string, string> = {
   rosa: 'rosa-h',
   odalys: 'odalys-h',
   pim: 'pim-h',
+  deacon: 'deacon-h',
+  hobb: 'hobb-h',
   sam: 'sam-h',
   wen: 'wen-h',
   larkin: 'larkin-h',

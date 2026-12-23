@@ -62,6 +62,12 @@ export function bellGloves(h: Humanoid): void {
     if (!(hand(a) && hand(b) && hand(c))) keep.push(a, b, c);
   }
   g.setIndex(keep);
-  h.sockets.handL.add(glove(1));
-  h.sockets.handR.add(glove(-1));
+  // These replace the old model's fingers. Keep them on its bones when
+  // handOver transfers props from the sockets to the fitted hands.
+  for (const side of [1, -1]) {
+    const socket = side === 1 ? h.sockets.handL : h.sockets.handR;
+    const base = socket.clone(false);
+    socket.parent!.add(base);
+    base.add(glove(side));
+  }
 }

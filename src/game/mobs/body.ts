@@ -13,6 +13,7 @@ import { FightPose } from '../../chars/fightPose';
 import { B, buildHumanoid, type Humanoid } from '../../chars/humanoid';
 import { foeFor, foeReady, type Foe, GANG_OF } from '../../chars/folk/foe';
 import { handOver } from '../../chars/folk/cast';
+import type { Folk } from '../../chars/folk/folk';
 import { awaits, engaged, forget, goOn } from '../../chars/folk/late';
 import { LEADERS, leaderFor, leads, lens, SENT_FOR } from '../../chars/folk/leaders';
 import { lookForEnemy } from '../../chars/looks';
@@ -27,6 +28,8 @@ import { QueenFoe } from './queen-foe';
 import type { Attack } from './types';
 
 export interface Body {
+  /** A named fighter already loaded for an entrance. */
+  speaker?(): Folk | undefined;
   readonly root: THREE.Object3D;
   /** Hit capsule, already scaled. */
   readonly height: number;
@@ -160,6 +163,10 @@ export class HumanBody implements Body {
   /** Their own body (chars/folk/leaders.ts): not asked for, on its way, here but waiting to be put on unseen (chars/folk/late.ts), or on;
    *  or one of a gang's, whose file is on its way. */
   private own: 'no' | 'coming' | 'gang' | 'on' | Humanoid = 'on';
+  speaker(): Folk | undefined {
+    const h = typeof this.own === 'object' ? this.own : this.human;
+    return 'forStage' in h ? h as Folk : undefined;
+  }
   private gone = false;
 
   /** Send for the body of somebody who has one of their own. Asked twice it does nothing. */

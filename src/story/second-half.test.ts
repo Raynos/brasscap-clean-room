@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { buildHumanoid } from '../chars/humanoid';
+import { load, rider } from '../chars/folk/rider.node';
+import type { Folk } from '../chars/folk/folk';
 import { lookFor } from '../chars/looks';
 import type { Game } from '../game/game';
 import { Actor, Cast } from './actors';
@@ -30,7 +32,7 @@ function cost(scene: THREE.Scene) {
   return { triangles, draws };
 }
 
-function rehearsal(id: string, landed = false) {
+function rehearsal(id: string, landed = false, packed?: { lead: Folk; wen?: Folk }) {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera();
   const vehicles = [0, 1, 2].map(() => ({ node: new THREE.Group(), pos: new THREE.Vector3(), yaw: 0 }));
   for (const car of vehicles) scene.add(car.node);
@@ -74,6 +76,10 @@ function rehearsal(id: string, landed = false) {
   return (how: string, at: number) => {
     expect(d.play(def)).toBe(true);
     set.begin();
+    if (packed) {
+      cast.get(id)!.dress(packed.lead);
+      if (packed.wen) cast.get('wen')!.become(packed.wen);
+    }
     if (id === 'deacon') {
       expect(acolyte.body.root.visible).toBe(false);
       expect(acolyte.waitForEntrance).toHaveBeenCalledOnce();
@@ -91,6 +97,11 @@ function rehearsal(id: string, landed = false) {
       if (pim) pim.become(buildHumanoid(lookFor('pim'), 126, true));
       cast.update(0.1);
       set.tick(d.t, 0.1);
+      if (packed && d.t > (id === 'deacon' ? 2.6 : 5) && d.t < 5.8) {
+        const actor = cast.get(id)!;
+        expect(actor.human).toBe(packed.lead);
+        expect(actor.anim.acting?.name).toBe(id === 'deacon' ? 'deacon_count' : 'hobb_fuse');
+      }
       if (pim) {
         const after = pim.anim.acting?.marks.lantern?.getWorldPosition(new THREE.Vector3());
         expect(after?.distanceTo(bail!)).toBeLessThan(0.001);
@@ -173,6 +184,20 @@ function rehearsal(id: string, landed = false) {
     }
   };
 }
+
+it.each(['deacon', 'hobb'])('%s changes at the cut and fits the phone budget with the packed cast', async id => {
+  const lead = await rider(id + '-h');
+  const { info, data } = await load(id + '-h', '.near');
+  lead['build']({ ...lead.file, info: { ...lead.file.info, pieces: info.pieces }, data });
+  lead['near'] = 'here';
+  lead.pin = 'near';
+  const camera = new THREE.PerspectiveCamera();
+  camera.position.z = 6;
+  lead.update(0, camera);
+  const wen = id === 'hobb' ? await rider('wen-h') : undefined;
+  wen?.update(0, camera);
+  rehearsal(id, false, { lead, wen })('watch', Infinity);
+});
 
 it('can answer after the cage has landed without pulling a restored player into the shaft', () => {
   rehearsal('knock', true)('watch', Infinity);

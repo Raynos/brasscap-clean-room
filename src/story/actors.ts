@@ -3,6 +3,7 @@
 // the world for good is an NPC: game/rpg/npcs.ts.)
 import * as THREE from 'three';
 import { bodyOf, handOver, newBody } from '../chars/folk/cast';
+import type { Folk } from '../chars/folk/folk';
 import { awaits, engaged, forget, goOn } from '../chars/folk/late';
 import { disposeTree } from '../render/dispose';
 import { HumanAnim } from '../chars/humanAnim';
@@ -28,6 +29,12 @@ export class Actor {
   private own: Humanoid | null = null;
   private clip = '';
   private phase = 0;
+  /** A set knows where two shots meet even when their cameras are close together. */
+  changeAtCut(): void {
+    if (!this.ready()) return;
+    forget(this);
+    this.change();
+  }
 
   /** Only the set's clock can resume an action with a prop at the exact frame of a cut. */
   stage(name: string, phase: number): void {
@@ -102,13 +109,14 @@ export class Cast {
   get(key: string): Actor | undefined {
     return this.on.get(key);
   }
-  bring(key: string, look: HumanLook, seed: number, parent: THREE.Object3D): Actor {
+  bring(key: string, look: HumanLook, seed: number, parent: THREE.Object3D, speaker?: Folk): Actor {
     this.off(key);
     const a = new Actor(look, seed, parent);
     this.on.set(key, a);
     if (this.seen && bodyOf(key)) {
       awaits(a);
-      void newBody(key, look, seed, this.seen()).then((h) => a.dress(h));
+      if (speaker?.who === key) a.dress(speaker.forStage({ look, seed, tier: this.seen().tier.name }));
+      else void newBody(key, look, seed, this.seen()).then((h) => a.dress(h));
     }
     return a;
   }

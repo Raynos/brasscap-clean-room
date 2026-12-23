@@ -174,6 +174,21 @@ export class Folk implements Humanoid {
   private asked = 0;
   private nearFile: FolkFile | null = null;
 
+  /** A scene can pose the same person independently of the fighter behind it.
+   * Share the downloaded files, never a moving mesh or a skeleton. */
+  forStage(o: FolkOpts): Folk {
+    const actor = new Folk(this.file, o);
+    actor.who = this.who;
+    actor.root.scale.setScalar(o.look?.height ?? 1);
+    if (this.nearFile) {
+      actor.nearFile = this.nearFile;
+      actor.build(this.nearFile);
+      actor.near = 'here';
+      actor.show();
+    }
+    return actor;
+  }
+
   /** the file that holds a level that is in */
   private held(level: Level): FolkFile | null {
     return level === 'near' ? this.nearFile : this.file;
