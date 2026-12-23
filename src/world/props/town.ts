@@ -726,15 +726,25 @@ export function building(d: Dresser, x: number, z: number, yaw: number, s: Build
       const porch = s.porch ?? (deck > 0 ? 'roof' : 'none');
       if (porch !== 'none' && deck > 0) {
         const py = two ? 3.25 : Math.min(3.0, h - 0.5);
+        // A bay of it is timber you could put a hand round: posts with their edges planed off, which is
+        // what the low sun catches, on a block and under a cap; knees to a deep beam; and before the
+        // beam a front board a foot deep. (With a post five inches square and one thin strip along the
+        // eave, the roof over the walk was a sheet of card on sticks.)
         const n = Math.max(2, Math.round(w / 2.6));
+        const pz = deck - 0.16;
         for (let i = 0; i <= n; i++) {
-          const px = -w / 2 + 0.12 + ((w - 0.24) * i) / n;
-          post(m, px, fl, py + fl, deck - 0.16, 0.14, trim);
-          // brackets
-          if (i < n) m.box(px + 0.18, py + fl - 0.16, deck - 0.16, 0.36, 0.06, 0.06, shade(trim, 0.85), 0);
-          if (i > 0) m.box(px - 0.18, py + fl - 0.16, deck - 0.16, 0.36, 0.06, 0.06, shade(trim, 0.85), 0);
+          const px = -w / 2 + 0.14 + ((w - 0.28) * i) / n;
+          baulk(m, [px, fl, pz], [px, py + fl - 0.06, pz], 0.18, 0.18, trim, { arris: true, caps: 0, k0: 0.8, k1: 1.06, seed: i });
+          m.box(px, fl + 0.1, pz, 0.25, 0.2, 0.25, shade(trim, 0.86), 0);
+          m.box(px, py + fl - 0.2, pz, 0.27, 0.07, 0.27, shade(trim, 1.06), 0);
+          for (const sx of [-1, 1]) {
+            if ((sx > 0 && i === n) || (sx < 0 && i === 0)) continue;
+            baulk(m, [px + sx * 0.05, py + fl - 0.62, pz], [px + sx * 0.5, py + fl - 0.1, pz], 0.07, 0.09, shade(trim, 0.88), { caps: 0 });
+          }
         }
-        m.box(0, py + fl, deck - 0.16, w, 0.16, 0.16, shade(trim, 0.9), 0);
+        baulk(m, [-w / 2, py + fl, pz], [w / 2, py + fl, pz], 0.18, 0.2, shade(trim, 0.86), { seed: 5 });
+        m.box(0, py + fl - 0.02, pz + 0.125, w + 0.06, 0.36, 0.05, shade(trim, 1.02), 0);
+        m.box(0, py + fl - 0.2, pz + 0.16, w + 0.1, 0.05, 0.05, shade(trim, 0.8), 0);
         if (porch === 'balcony' && two) {
           const n2 = Math.round(w / 0.55);
           for (let i = 0; i < n2; i++) m.box(-w / 2 + (w * (i + 0.5)) / n2, py + fl + 0.12, deck / 2, w / n2 - 0.03, 0.1, deck + 0.1, shade(WOOD.grey, 0.75 + rng.next() * 0.3), 0);
@@ -746,12 +756,26 @@ export function building(d: Dresser, x: number, z: number, yaw: number, s: Build
           railing(m, -deck / 2, deck / 2, py + fl + 0.17, 0, trim);
           m.pop();
           doorAt(m, 'single', 0, 0, trim, wall, py + fl + 0.2);
+          // the joists the balcony lies on, run out past the beam
+          const nj = Math.round(w / 0.62);
+          for (let i = 0; i <= nj; i++) m.box(-w / 2 + 0.06 + ((w - 0.12) * i) / nj, py + fl + 0.04, deck + 0.1, 0.08, 0.13, 0.42, shade(trim, 0.92 + 0.12 * (i % 3)), 0);
         } else {
           // a shed roof over the walk, shingled like the house, seen from below as well
-          const y1 = py + fl + 0.75;
-          const y0 = py + fl + 0.12;
-          roofPlane(m, [-w / 2 - 0.3, y0, deck + 0.3], [w + 0.6, 0, 0], [0, y1 - y0, -(deck + 0.3)], roofCol, rng, tin, true);
-          m.box(0, y0 - 0.05, deck + 0.28, w + 0.6, 0.14, 0.05, shade(trim, 0.85), 0);
+          const eave = deck + 0.58;
+          const y1 = py + fl + 0.78;
+          const y0 = py + fl + 0.07;
+          const under = (z: number): number => y1 + ((y0 - y1) * z) / eave;
+          roofPlane(m, [-w / 2 - 0.3, y0, eave], [w + 0.6, 0, 0], [0, y1 - y0, -eave], roofCol, rng, tin, true);
+          // rafters from the wall out over the beam: their ends stand clear of the front board, and lay
+          // a row of shadows down it and on the posts
+          const nr = Math.round((w + 0.3) / 0.66);
+          for (let i = 0; i <= nr; i++) {
+            const rx = -w / 2 - 0.16 + ((w + 0.32) * i) / nr;
+            baulk(m, [rx, under(0.04) - 0.1, 0.04], [rx, under(eave - 0.07) - 0.1, eave - 0.07], 0.085, 0.15, shade(trim, 0.84 + 0.1 * (i % 3)), { caps: 2, seed: i });
+          }
+          // the roof's own thickness: a board on edge down each side, and one along the eave
+          for (const sx of [-1, 1]) baulk(m, [sx * (w / 2 + 0.29), y1 - 0.08, 0], [sx * (w / 2 + 0.29), y0 - 0.08, eave + 0.02], 0.05, 0.22, shade(trim, 0.96), { caps: 2 });
+          m.box(0, y0 - 0.035, eave + 0.01, w + 0.6, 0.07, 0.04, shade(trim, 0.9), 0);
         }
         lantern(d, m, (rng.chance(0.5) ? -1 : 1) * (doorHalf + 0.5), py + fl - 0.45, deck - 0.3, lit > 0);
       }
@@ -761,7 +785,7 @@ export function building(d: Dresser, x: number, z: number, yaw: number, s: Build
         const sw = Math.min(w * 0.82, Math.max(3.2, s.sign.length * 0.42));
         const sh = sw / 4;
         const sy = s.front ? h + (s.front - sh) / 2 + 0.06 : two ? fl + 3.0 : h - sh / 2 - 0.2;
-        const sz = s.front ? 0.1 : deck > 0 && !two ? deck + 0.36 : 0.12;
+        const sz = s.front ? 0.1 : deck > 0 && !two ? deck + 0.66 : 0.12;
         m.box(0, sy, sz - 0.04, sw + 0.16, sh + 0.16, 0.07, shade(trim, 0.6), 0);
         d.sign(m, s.sign, 0, sy, sz + 0.005, sw, sh, { bg: s.signBg, sub: s.signSub });
       }
