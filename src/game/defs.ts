@@ -272,6 +272,8 @@ export interface QuestDef {
   giver: string; // npc id, or 'board' for the bounty board, or 'auto'
   turnIn: string; // npc id, or 'auto'
   summary: string;
+  /** What the journal says instead from that step on, when a step turns the story over. */
+  turned?: { step: number; summary: string };
   /** Conversation when offered, when in progress, and when turned in. */
   offer: DialogLine[];
   progress: DialogLine[];

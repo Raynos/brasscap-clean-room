@@ -271,7 +271,7 @@ export class QuestLog implements IQuestLog {
       state: st,
       giver: def.giver,
       turnIn: def.turnIn,
-      summary: def.summary,
+      summary: def.turned && this.past(def.id, def.turned.step) ? def.turned.summary : def.summary,
       objectives,
       current,
       rewards: {

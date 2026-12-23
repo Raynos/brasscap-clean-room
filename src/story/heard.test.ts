@@ -16,7 +16,7 @@ import { poi } from '../world/pois';
 import { HEARD, MAY_MISS } from './heard';
 import { CALLS } from './roll';
 import { getScene } from './scenes';
-import { SCRIPT } from './script';
+import { SCRIPT, scriptLine } from './script';
 
 const src = (f: string): string => readFileSync(new URL(f, import.meta.url), 'utf8');
 const ids = (s: string): string[] => [...s.matchAll(/\b\d+\.\d\d\b/g)].map((m) => m[0]);
@@ -102,7 +102,7 @@ class Story13 {
     if (o.key === 'foreman:caught') this.hear(barks('./chase.ts'));
     // (as the cage drops, and as you come up to the porch: story.ts)
     if (o.key === 'scene:knock') this.hear(['10.12']);
-    if (o.key === 'scene:dollar') this.hear(['4.05']);
+    if (o.key === 'scene:dollar') this.hear(['4.05', '4.19']);
     if (o.key!.startsWith('scene:')) this.scene(o.key!.slice(6));
     if (o.key === 'scene:count') this.hear(CALLS.flatMap((c) => (c.say ? [c.say] : [])));
     for (let k = 0; k < n; k++) bus.emit('script', { key: o.key!, value: k + 1 });
@@ -181,4 +181,18 @@ describe('small talk', () => {
     const past = (q: string, step: number): boolean => q === 'mq04' && step <= 2;
     expect(idleOf(mags, past).join(' ')).not.toContain('Dandy Jim');
   });
+});
+
+it('says who was shot, and by whom: in the step and the journal, from the shot on', () => {
+  const st = new PlayerState(newGame());
+  for (const id of ['mq01', 'mq02', 'mq03']) st.save.quests[id] = { state: 'done', objective: 0, count: 0 };
+  st.save.quests.mq04 = { state: 'active', objective: 1, count: 0 };
+  const log = new QuestLog(st);
+  expect(log.view('mq04')!.summary).not.toMatch(/dead|shot/);
+  // (all a skipped scene leaves)
+  bus.emit('script', { key: 'scene:dollar' });
+  const q = log.view('mq04')!;
+  for (const text of [q.objectives[2]!.text, q.summary]) expect(text).toMatch(/Amos.*Jim shot|Jim shot Amos/);
+  expect(scriptLine('4.19')).toMatchObject({ who: 'larkin', text: 'Amos.' });
+  expect(scriptLine('4.24')!.text).toMatch(/^Amos had four dollars/);
 });
