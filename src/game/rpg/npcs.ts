@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { bodyOf, newBody } from '../../chars/folk/cast';
 import { HumanAnim } from '../../chars/humanAnim';
-import { occupation, workLabel } from '../../chars/townWork';
+import { needsSurface, occupation, workLabel } from '../../chars/townWork';
 import { buildHumanoid, type Humanoid } from '../../chars/humanoid';
 import { bus } from '../../core/events';
 import { castsDynamic } from '../../render/shadows';
@@ -221,7 +221,9 @@ export class NpcActor {
       if (this.collider) this.collider.setTranslation({ x: this.pos.x, y: this.pos.y + 0.95, z: this.pos.z });
     }
     this.doing = s.act ? (this.round[st.i]?.label ?? '') : '';
-    const task = occupation(this.round[st.i]?.label ?? '');
+    const requested = occupation(this.round[st.i]?.label ?? '');
+    // Staff at the actual furniture handle the fixed jobs.
+    const task = requested && requested !== 'horse' && !needsSurface(requested) ? requested : null;
     const carrying = task === 'crate' && st.mode === 'walk';
     const atMark = st.mode === 'dwell' && Math.abs(wrap(this.homeYaw - this.yaw)) < .04;
     const job = this.dist < 30 && (carrying || atMark) && !this.talking && !this.fight && this.barkLeft <= 0 ? task : null;
@@ -231,7 +233,7 @@ export class NpcActor {
     }
     this.anim?.setJob(job, true);
     if (job) this.doing = workLabel[job];
-    this.setAct(job || this.barkLeft > 0 ? null : s.act, dt);
+    this.setAct(requested || this.barkLeft > 0 ? null : s.act, dt);
     return s.speed;
   }
   private groundY = 0;
