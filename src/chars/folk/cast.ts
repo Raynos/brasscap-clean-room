@@ -6,6 +6,7 @@ import type { HumanLook } from '../humanoid';
 /** NpcDef.look to the name of the files in public/people */
 const BODIES: Record<string, string> = {
   amos: 'amos-h',
+  sam: 'sam-h',
 };
 
 /** the files of somebody's new body, or null */
