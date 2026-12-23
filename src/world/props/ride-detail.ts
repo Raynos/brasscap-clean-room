@@ -10,7 +10,7 @@ export const splitPacks = [
   'paper', 'perdition', 'graves', 'saloon', 'silver',
 ];
 const early = new Set([
-  'barrel', 'bench', 'crate', 'lantern', 'street_lamp', 'hitch', 'saddle',
+  'barrel', 'bench', 'crate', 'lantern', 'street_lamp', 'hitch', 'saddle', 'skull',
   ...instancePieces.values(),
 ]);
 
