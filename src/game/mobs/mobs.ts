@@ -16,6 +16,7 @@ import { enemyHit, killXp, levelColor, resolveStagger, rollEnemyLevel, rollEnemy
 import { brainFor } from './brains';
 import { Mob, type MobFrame, type MobHost } from './mob';
 import type { Body } from './body';
+import { keptNow, onKept } from './kept-ground';
 import { WARN_LEAD, assignSlots, edgeWarn, type SlotCandidate } from './slots-logic';
 import { BlowClock, GLINT, HAZARD_TICK, Unseen, WARN, attackersFor, bladeReaches, inSight, restFor } from './fair-logic';
 import { inHaven } from './haven-logic';
@@ -329,6 +330,10 @@ export class Mobs implements System, MobHost {
     const { held, wanted } = this.tally;
     const played = g.state.save.playSeconds;
     const here = this.fallen.size ? g.rpg?.regions?.at(p) : undefined;
+    // ground the story has its own people on: nobody comes back to it, and whoever is on it goes
+    const quests = g.rpg?.quests;
+    const kept = quests ? keptNow(quests.past) : [];
+    if (kept.length) for (const m of this.list) if (!m.frame && !m.dead && !m.def.boss && onKept(kept, m.wpos.x, m.wpos.y, m.wpos.z)) this.dismiss(m, true);
     for (const st of this.spawns) {
       if (this.siege.register(st)) continue;
       const s = st.s;
@@ -372,7 +377,7 @@ export class Mobs implements System, MobHost {
       if (!near || now < st.nextAt) continue;
       if (s.ifFlag && !g.state.getFlag(s.ifFlag)) continue;
       if (s.unlessFlag && g.state.getFlag(s.unlessFlag) && !daily?.reopens(s)) continue;
-      if (this.barred?.(s)) continue;
+      if (this.barred?.(s) || (kept.length && onKept(kept, s.x, s.y ?? g.terrain.heightAt(s.x, s.z), s.z))) continue;
       // don't pop back to life right in front of the player. (One only put away is another
       // matter: a ride in to a hitching post, or a ladder down onto a landing, must find
       // whoever lives there at home, or a boss who never comes back is never there at all.)
