@@ -3,7 +3,8 @@
 
   record.py design            a voice for everybody in cast.json who has none yet (job file)
   record.py say               a line of the script in both of the voices made for somebody new, to choose between (job file)
-  record.py page              the same as docs/v3/build/choices/sound/voice-<who>-a.mp3 and -b.mp3
+  record.py page              that line as the game has it, and one other take of it, as
+                              docs/v3/build/choices/sound/voice-<who>-in.mp3 and -other.mp3
   record.py jobs vox|drama    a job file for every line; `jobs vox 2` only for lines with no good take yet, round 2;
                               `jobs vox 2 rosa wen` only theirs, `jobs vox 2 -rosa` everybody's but hers,
                               `jobs drama 7 51:63` only those numbers
@@ -84,10 +85,20 @@ def say():
 
 
 def page():
+    """The take that is in, and beside it the best of the other model, or the second best of its own, or the other voice made for them."""
+    heard = {k: json.loads((OUT / f"{k}-heard.json").read_text()) for k in ("vox", "drama") if (OUT / f"{k}-heard.json").exists()}
+    text = {l["id"]: l["text"] for l in every()}
     for w, i in SAMPLE.items():
-        for v in "ab":
-            finish(OUT / f"say/{w}-{v}__t1.wav", AF, ROOT / f"docs/v3/build/choices/sound/voice-{w}-{v}.mp3")
-            print(f"voice-{w}-{v}.mp3  line {i}  {CAST[w]['voice']}")
+        f, kind = i.replace(".", "_"), "drama" if CAST[w].get("fish") else "vox"
+        pick = json.loads((OUT / f"{kind}.json").read_text()).get(f) if (OUT / f"{kind}.json").exists() else None
+        if not pick or not pick["ok"]:
+            print("not recorded yet:", w, i)
+            continue
+        rest = [(k != kind, k, t) for k, d in heard.items() for t, h in d.items() if f"/{f}__" in t and t != pick["take"] and not errors(norm(text[i]), norm(h["heard"]))]
+        other = OUT / max(rest)[2] if rest else OUT / f"say/{w}-b__t1.wav"
+        for n, src in (("in", OUT / pick["take"]), ("other", other)):
+            finish(src, AF, ROOT / f"docs/v3/build/choices/sound/voice-{w}-{n}.mp3")
+        print(f"voice-{w}-in.mp3 {pick['take']}, voice-{w}-other.mp3 {other.relative_to(OUT)}: line {i}")
 
 
 def jobs(kind, rnd="1", *who):
@@ -276,8 +287,8 @@ def cut(kind, to=None, *only):
     for k, v in json.loads((OUT / f"{kind}.json").read_text()).items():
         if (only and k not in only) or (not to and bool(CAST[v["voice"]].get("fish")) != (kind == "drama")):
             continue
-        if v["wrong"]:
-            print("left out, words wrong:", k, v["text"], "|", v["heard"])
+        if v["wrong"] or (kind == "drama" and not v["ok"]):
+            print("left out, no good take:", k, v["text"], "|", v["heard"])
             continue
         dst = ship / f"{k}.mp3"
         finish(OUT / v["take"], (PIPED if k in piped else "") + AF, dst)
