@@ -14,7 +14,8 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--out", required=True)
 ap.add_argument("--seeds", default="31")
 ap.add_argument("--only", default="")
-ap.add_argument("--minutes", type=float, default=22)
+# (a take is 12 minutes on a busy Mac, and a batch is stopped at 30: none is started that could not be finished)
+ap.add_argument("--minutes", type=float, default=14)
 a = ap.parse_args()
 
 jf = json.loads((HERE / "jobs-music.json").read_text())
@@ -38,7 +39,7 @@ for k, seed in todo:
     dest = Path(a.out) / k / f"{seed}.wav"; dest.parent.mkdir(parents=True, exist_ok=True)
     x = pipe(prompt=j["prompt"], lyrics=jf["lyrics"][j["lyrics"]], audio_duration=j["secs"], num_inference_steps=30,
              generator=torch.Generator("cpu").manual_seed(seed), output="audios")[0]
-    w = np.asarray(x.float().cpu().numpy(), dtype=np.float32)
+    w = np.asarray(x.float().cpu().numpy() if hasattr(x, "cpu") else x, dtype=np.float32)
     w = w.T if w.ndim == 2 and w.shape[0] in (1, 2) else w
     sf.write(str(dest), w, pipe.sampling_rate)
     print(f"take {k} {seed} {time.time() - t1:.0f}s, {len(w) / pipe.sampling_rate:.0f}s of music", flush=True)

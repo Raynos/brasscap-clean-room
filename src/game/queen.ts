@@ -478,8 +478,7 @@ export class QueenHunt implements System {
     this.marks.bite(on, _v, m.mem.bore === 1 ? 0 : Math.PI / 2);
     g.cam.shake(0.75);
     g.hitstop(0.05);
-    g.sound.cue('maul_slam', _w);
-    g.sound.cue('coupler_clank', _w, 0.9);
+    g.sound.cue('queen_bite', _w);
     g.vfx.burst(_w, { n: 26, speed: [4, 12], dir: _v.set(0, 1, 0), cone: 1.1, life: [0.4, 1], size: [0.05, 0.18], color: [0.36, 0.23, 0.14], gravity: 16 });
     g.vfx.burst(_w, { n: 14, speed: [5, 13], dir: _v.set(0, 1, 0), cone: 1.3, life: [0.2, 0.5], size: [0.03, 0.07], color: [6, 3.2, 1], add: true, gravity: 10 });
   }

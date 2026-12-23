@@ -16,6 +16,7 @@ ap.add_argument("--out", required=True)
 ap.add_argument("--seeds", default="1")
 ap.add_argument("--only", default="")
 ap.add_argument("--minutes", type=float, default=24, help="stop starting new takes after this long: others want the lock")
+ap.add_argument("--steps", type=int, default=50, help="the model's own default is 100: twice as long")
 a = ap.parse_args()
 
 fams = json.loads((HERE / "jobs-sfx.json").read_text())["families"]
@@ -48,6 +49,6 @@ for k, seed in todo:
     if time.time() - t0 > a.minutes * 60: break
     j, t1 = fams[k], time.time()
     dest = Path(a.out) / k / f"{seed}.wav"; dest.parent.mkdir(parents=True, exist_ok=True)
-    x = pipe(prompt=j["prompt"], seconds=float(j["secs"]), num_inference_steps=100, cfg_scale=4.0, seed=seed, progress_bar_cmd=lambda v: v)
+    x = pipe(prompt=j["prompt"], seconds=float(j["secs"]), num_inference_steps=a.steps, cfg_scale=4.0, seed=seed, progress_bar_cmd=lambda v: v)
     sf.write(str(dest), x[0].float().cpu().numpy().T, pipe.sample_rate)
     print(f"take {k} {seed} {time.time() - t1:.0f}s", flush=True)

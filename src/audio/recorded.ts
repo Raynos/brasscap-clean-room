@@ -48,6 +48,7 @@ export const REC: Partial<Record<SfxName, Rec>> = {
   steam_burst: { clip: 'steam', amp: 0.7 },
   brake_screech: { clip: 'brakes', amp: 0.6 },
   queen_roar: { clip: 'queen_roar', amp: 1.1, low: [46, 28, 3.2, 0.7] },
+  queen_bite: { clip: 'queen_bite', amp: 1.1, low: [90, 34, 0.35, 0.6] },
   wyrm_roar: { clip: 'wyrm_roar', amp: 1, low: [60, 36, 1.6, 0.5] },
   wyrm_burst: { clip: 'wyrm_burst', amp: 1.1, low: [70, 25, 0.9, 0.8] },
   bell_toll: { clip: 'bell', amp: 0.8 },
