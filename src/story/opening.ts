@@ -230,7 +230,7 @@ export class Opening {
     this.stopped = freight(on2) && input.moveY > 0.4 && this.gain < 0.8 ? this.stopped + dt : 0;
     if (this.stopped > 0.5 && this.t > this.tellAt) {
       this.tellAt = this.t + 8;
-      this.st.page.hint('Over the top', this.st.keyName('jump'), 3);
+      this.st.page.hint('Over the top', this.st.keyName('jump'), 3, 'jump');
     }
 
     // ---- the tunnel
@@ -242,7 +242,7 @@ export class Opening {
       if (!this.warned && away < RUN * WARN) {
         this.warned = true;
         this.st.bark('1.02');
-        this.st.page.hint('GET DOWN', this.st.keyName('dodge'), WARN);
+        this.st.page.hint('GET DOWN', this.st.keyName('dodge'), WARN, 'dodge');
       }
       if (this.warned && away > tr.path.length / 2) {
         this.through = true;
