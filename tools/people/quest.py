@@ -185,10 +185,17 @@ def blanket(t, g, c, level):
     dyes = c if level < 2 else dict(c, accent=c['coat'])
     wrap = foes.poncho(g, dyes, level, hem=1.015, side=.038)
     # Pick up the very same row of stitches for the rolled neck binding.
-    seam = wrap[0].P[:31 if level < 2 else 17]
+    rings = wrap[0].P.reshape(-1, 31 if level < 2 else 17, 3)
+    seam = rings[0]
     a = np.arctan2(seam[:, 0], seam[:, 2]+.01)
     front = .5 + .5*np.cos(a)
     seam[:, 1] = 1.532 - .039*front
+    # The original blanket rises near the chin. Grade it down from the
+    # binding to the stripe without moving the crest of either shoulder.
+    for row in rings[1:-1]:
+        cap = seam[:, 1] + .030*wear.step(.08, .19, np.abs(row[:, 0]))
+        row[:, 1] = np.minimum(row[:, 1], cap)
+    wrap[0].N = wear.ring_normals(wrap[0].P, wrap[0].T, len(seam))
     high = 1.555 - .041*front
     rim = t.neck_drum.at(a, high, .008)
     fold = (rim + seam)*.5 + np.array([0, .011, 0])
@@ -209,8 +216,6 @@ def rosa(t, c, level):
     # The poncho covers the sleeves and has its own continuous bound neck.
     top = foes.body_cloth(g, c, level)
     top = [wear.take(top[0], top[0].P[:, 1] < 1.36)]
-    top += foes.sleeves(g, c, level, off=.005, cuff=1.02)
-    top[1:] = [wear.take(q, q.P[:, 1] < 1.135) for q in top[1:]]
     legs = wear.trousers(t, c['trousers'], into=.31, top=1.055, room=.012, blouse=.008)
     d = town.cover_of(legs, low=.86, high=1.10).ease(2)
     belt = [wear.strap(d, t, .985, .998, .051, .046, c['belt'], out=.012, tilt=.021, n=(40, 28, 16)[level])]
@@ -218,7 +223,7 @@ def rosa(t, c, level):
         belt.append(buckle(d.at(.02, .985, .020), [0, 0, 1], .064, .054, .005, c['brass'], t))
     wrap = blanket(t, g, c, level)
     return (top + legs + belt + wear.holster(t, c['belt'], gun=False) + wear.boots(t, c['boots'], top=.37)
-            + town.gauntlets(t, c['glove'], level, high=.48) + wrap + [loose_waves(wrap, level)] + reata(c, level))
+            + town.gauntlets(t, c['glove'], level) + wrap + [loose_waves(wrap, level)] + reata(c, level))
 
 
 def coronet(skull):
@@ -309,6 +314,7 @@ def jabot(t, top, c, level):
     collar = wear.turned(wear.sheet(rows, c['trim'], 'linen', .86, t, loop=True,
                                     W=wear.kerchief_bones(np.vstack(rows)), shade=np.concatenate(shade)))
     town.clear_of(collar, top, gap=.007)
+    collar.P[:, 1] += .011*wear.step(.105, .165, np.abs(collar.P[:, 0]))
     wrapped = town.cover_of([collar, top[0]], low=1.33, high=1.59).ease(2)
     u = np.linspace(-1, 1, (33, 17, 9)[level])
     rows, shade = [], []
