@@ -69,6 +69,20 @@ export function markAxle(m: MeshBuilder, start: number, z: number, r: number) {
   wheels.set(m, ranges);
 }
 
+// A sliding freight door or the hinged end door of the caboose. Keep
+// both poses in car space and change just these vertices in the car draw.
+interface Door { start: number; shut: Float32Array; open: Float32Array }
+const doors = new WeakMap<MeshBuilder, Door>();
+
+export function markDoor(m: MeshBuilder, first: number, motion: THREE.Matrix4): void {
+  const start = first * 3;
+  const shut = new Float32Array(m.pos.slice(start));
+  const open = shut.slice();
+  const p = new THREE.Vector3();
+  for (let i = 0; i < open.length; i += 3) p.fromArray(shut, i).applyMatrix4(motion).toArray(open, i);
+  doors.set(m, { start, shut, open });
+}
+
 /** Wheel webs and drawbars occupy disjoint ranges of the car's own draw.
  * Always start from the rest shape so long journeys cannot deform them. */
 export function drawGear(m: MeshBuilder, geometry: THREE.BufferGeometry) {
@@ -79,14 +93,20 @@ export function drawGear(m: MeshBuilder, geometry: THREE.BufferGeometry) {
   const webs = axles.map(({ start, end }) => pos.array.slice(start * 3, end * 3));
   const brake = brakes.get(m);
   const rim = brake && pos.array.slice(brake.start * 3, brake.end * 3);
+  const door = doors.get(m);
+  let opened = false, pending = false;
   let last = Infinity, travelled = 0, lead = 0, tail = 0, angle = 0;
-  return (slack: number, distance: number, front = 0, rear = 0) => {
+  return (slack: number, distance: number, front = 0, rear = 0, open = false) => {
     const turn = brake && brake.wheel.rotation.y !== angle;
-    if (!turn && Math.abs(last - slack) < 0.0005 && travelled === distance && front === lead && rear === tail) return;
+    const slide = door && opened !== open;
+    if (!turn && !slide && Math.abs(last - slack) < 0.0005 && travelled === distance && front === lead && rear === tail) return;
     last = slack;
     travelled = distance;
     lead = front;
     tail = rear;
+    // A car outside the lens may miss an upload. Carry the door range
+    // forward until the renderer has consumed it, even if the wheels turn.
+    if (pending && !pos.updateRanges.length) pending = false;
     pos.clearUpdateRanges();
     for (let i = 0; i < ranges.length; i++) {
       const { start, end, dir, z, reach } = ranges[i], rest = bars[i];
@@ -122,6 +142,12 @@ export function drawGear(m: MeshBuilder, geometry: THREE.BufferGeometry) {
       }
       pos.addUpdateRange(start * 3, (end - start) * 3);
     }
+    if (slide) {
+      opened = open;
+      pos.array.set(open ? door.open : door.shut, door.start);
+      pending = true;
+    }
+    if (door && pending) pos.addUpdateRange(door.start, door.shut.length);
     pos.needsUpdate = true;
   };
 }
@@ -163,6 +189,7 @@ export class Suspension {
     const step = Math.min(1 / 24, dt);
     this.sparks -= dt;
     const k = Math.min(1, speed / 12);
+    const open = !far && g.train.passengerDoorsOpen;
     for (let i = 0; i < this.cars.length; i++) {
       const v = this.cars[i], spring = this.springs[i];
       const target = i ? this.springs[i - 1].load : acceleration / 2.6;
@@ -178,7 +205,7 @@ export class Suspension {
       body.rotation.z = spring.roll + 0.0028 * k * wave;
       body.position.x = k * 0.009 * wave;
       body.position.z = -spring.load * (i - (this.cars.length - 1) / 2) * 0.009;
-      v.model.running(spring.load * 0.023, this.phase, across(v, this.cars[i - 1], true), across(v, this.cars[i + 1], false));
+      v.model.running(spring.load * 0.023, this.phase, across(v, this.cars[i - 1], true), across(v, this.cars[i + 1], false), open);
     }
     if (far || acceleration > -0.35 || speed < 1 || this.sparks > 0) return;
     this.sparks = 0.073;

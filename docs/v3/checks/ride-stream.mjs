@@ -13,7 +13,7 @@ function delay() {
   window.fetch = async (...args) => {
     const path = String(args[0]).split('/').pop();
     requested.push(path);
-    if (path === 'track.bin.gz.bin' || path === 'country.bin.gz.bin') {
+    if (['track.bin.gz.bin', 'country.bin.gz.bin', 'locks.detail.bin', 'tin-hand.detail.gang'].includes(path)) {
       await new Promise(resolve => { gates[path.split('.')[0]] = resolve; });
     }
     return fetchNow(...args);
@@ -35,6 +35,9 @@ try {
     const g = __bc.game, s = g.story, d = delivery;
     ${doFirst}
     return {
+      foes: Object.keys(s.opening.fighters[0]?.body.human.gang?.info.foes ?? {}),
+      hair: g.player.human.file.locks.image.width,
+      material: g.player.human.mats.hair.locks.value.image.width,
       train: g.train.s, length: g.train.path.length, speed: g.train.speed,
       roof: s.opening.on, scene: s.director.scene?.id, paused: g.paused,
       cut: document.querySelector('#story .black').style.opacity,
@@ -57,7 +60,13 @@ try {
   const first = await inspect();
   assert.ok(first.roof && first.track && first.country && first.ride);
   assert.ok(!first.detail && first.chunks < first.corridor);
-  assert.deepEqual(first.gates, ['track']);
+  assert.deepEqual(first.gates.sort(), ['locks', 'tin-hand', 'track']);
+  assert.deepEqual(first.foes, ['tin_cutthroat']);
+  assert.equal(first.hair, first.material);
+  await inspect("d.gates.locks(); d.gates['tin-hand']()");
+  const restored = await until(r => r.hair > first.hair && r.foes.includes('tin_gunhand'));
+  assert.equal(restored.material, restored.hair);
+  assert.equal(restored.hair, first.hair * 2);
   await p.step(730, 120);
   const waiting = await inspect();
   const metres = (waiting.train - first.train + first.length) % first.length;
@@ -85,7 +94,7 @@ try {
   assert.deepEqual(p.lines.filter(l => /^(error|thrown|PAGE CRASHED)/.test(l)), []);
   console.log('Simulated phone, 1× CPU, controlled clock', {
     chunks: [first.chunks, track.chunks, full.chunks], metres, speeds: [first.speed, waiting.speed, back.speed],
-    heldUnderBlack: dark.cut, scene: arrived.scene,
+    heldUnderBlack: dark.cut, scene: arrived.scene, hair: [first.hair, restored.hair], foes: [first.foes.length, restored.foes.length],
   });
 } finally {
   await browser?.close();

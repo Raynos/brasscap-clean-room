@@ -1,6 +1,7 @@
 // The guide is an illustration, not a projection. Its little cuts are
 // registered individually to the survey. All distances stay in world metres.
 import { DOORS } from '../../game/rpg/townlife-logic';
+import { MINE_REGIONS } from '../../game/rpg/region-label';
 import { MISSION_DOOR } from '../../game/ride-solids';
 import { riverPath, trackPath } from '../../world/layout';
 import { CHAMBERS, GALLERIES, galleryPath } from '../../world/mines';
@@ -14,12 +15,11 @@ type Ground = { heightAt(x: number, z: number): number };
 type Point = { x: number; z: number; y?: number };
 export const LAYERS = ['All', 'Rim', 'Ledges', 'Floor', 'Below'] as const;
 export type Layer = typeof LAYERS[number];
-const mines = new Set(['hollow', 'consolidated', 'underhalt', 'deep_workings', 'mother_lode']);
 export function level(y: number): Layer {
   return y >= 200 ? 'Rim' : y >= 60 ? 'Ledges' : 'Floor';
 }
 export function placeLevel(p: Point & {region?: string}, ground: Ground): Layer {
-  if (p.region && mines.has(p.region)) return 'Below';
+  if (p.region && MINE_REGIONS.has(p.region)) return 'Below';
   const surface = ground.heightAt(p.x, p.z);
   if (!p.region && p.y !== undefined && p.y < surface - 9) return 'Below';
   return level(p.y ?? surface);
