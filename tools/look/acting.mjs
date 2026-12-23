@@ -5,6 +5,9 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { browserUrl, connect } from '../media/cdp.mjs';
 
 const shots = {
+  hobb_fuse: ['ma-hobb',[0,.51,1.28,2.21,3.25,3.83,4.53,5.65]],
+  pim_lantern: ['the-wall-has-scales',[2.3,3.02,4.81,6.44,7.91,8.43,8.94,9.7]],
+  crowe_steam: ['crowe',[.31,1.57,2.92,3.44,4.68,6.44,9.38,10.72]],
   deacon_count: ['the-deacon', [0,.38,1.59,2.5,3.55,3.83,4.25,5.5]],
   bess_firebox: ['boiler-bess', [.24,.87,1.66,2.17,2.77,3.34,3.76,4.57]],
 };
@@ -24,6 +27,47 @@ function studio(A,M,build,lit,HumanAnim,models) {
   }
   const wood=0x975433,iron=0x47545d;
   function props(m) {
+    if(m.rocker) prop(m.rocker,b=>{
+      b.box(0,-.025,0,.58,.05,.46,wood);
+      for(const x of [-.24,.24]){
+        b.rod([x,-.46,-.2],[x,.67,-.24],.021,.021,8,wood);
+        b.rod([x,-.46,.18],[x,.18,.18],.021,.021,8,wood);
+        b.rod([x,-.453,-.35],[x,-.453,.28],.031,.031,8,wood);
+      }
+      for(const y of [.25,.38,.51,.64]) b.box(0,y,-.23,.5,.09,.035,wood);
+    });
+    if(m.cigar) prop(m.cigar,b=>{
+      b.rod([0,-.042,0],[0,.097,0],.011,.011,10,0x4a2b1d);
+      b.blob(0,.097,0,.014,.014,.014,8,4,0xff5221);
+    });
+    if(m.fuse) prop(m.fuse,b=>{
+      b.rod([0,-.18,0],[0,0,0],.008,.008,8,0xd3ba8c);
+      b.rod([0,-.7,0],[0,-.15,0],.135,.14,12,wood);
+    });
+    if(m.lantern) prop(m.lantern,b=>{
+      b.rod([0,-.09,0],[0,.09,0],.012,.012,8,iron);
+      for(const y of [-.09,.09]) b.rod([0,y,0],[-.16,y,0],.008,.008,8,iron);
+      b.rod([-.39,0,0],[-.16,0,0],.088,.087,10,0xffd768);
+      for(const x of [-.39,-.16]) b.rod([x-.021,0,0],[x+.02,0,0],.106,.105,10,iron);
+    });
+    if(m.pick) prop(m.pick,b=>{
+      b.rod([0,-.09,0],[0,.75,0],.017,.017,10,wood);
+      b.rod([-.244,.7,0],[0,.72,0],.006,.047,8,iron);
+      b.rod([0,.72,0],[.22,.7,0],.047,.006,8,iron);
+    });
+    if(m.boiler) prop(m.boiler,b=>{
+      b.rod([0,-.21,0],[0,.12,0],.187,.182,12,iron);
+      for (const y of [-.185,.087]) b.rod([0,y,0],[0,y+.028,0],.197,.194,12,0xbc8436);
+      b.rod([0,0,.17],[0,0,.201],.082,.081,12,0xc9a15d);
+    });
+    if(m.gun) prop(m.gun,b=>{
+      b.box(0,.024,0,.054,.145,.062,wood);
+      b.box(0,-.097,.042,.063,.203,.075,iron);
+    });
+    if(m.winch) prop(m.winch,b=>{
+      b.rod([-.31,.113,.018],[.31,.113,.018],.016,.016,10,iron);
+      b.rod([0,-.335,0],[0,.113,.018],.027,.031,10,wood);
+    });
     if(m.rope) prop(m.rope,b=>{
       b.rod([0,-1.8,0],[0,2,0],.016,.016,10,0xb6854d);
       for(const y of [-.34,0,.34]) {
@@ -55,6 +99,7 @@ function studio(A,M,build,lit,HumanAnim,models) {
     duration=anim.play(name);
     if(!anim.acting)throw Error('No acting track for '+name);
     props(anim.acting.marks);
+    if(name==='crowe_steam')anim.acting.marks.maul.children[0].rotation.z=Math.PI;
   };
   window.frame=async(name,t)=>{
     while(clock<t-1e-6) {
@@ -68,6 +113,11 @@ function studio(A,M,build,lit,HumanAnim,models) {
     body.root.updateMatrixWorld(true);
     const at=body.root.position.clone();
     let angle=-.85,up=1.0,d=2.22,fov=53,ahead=.13;
+    if(name==='hobb_fuse'){angle=t<2.5?-1.1:t<4?-.95:.48;ahead=.23;up=t<2.5?.87:1.03;d=t<2.5?1.73:2.42}
+    if(name==='pim_lantern'){angle=-1.14;ahead=anim.rig.off[2]+.15;d=2.48}
+    if(name==='crowe_steam'){angle=-.32;ahead=anim.rig.off[2]+.045;d=t<6?3.02:1.09;up=t<6?1:1.57}
+    if(name.startsWith('miner')){angle=-.81;d=3.17;ahead=.385}
+    if(name==='sam_winch'){angle=-.81;d=1.98;up=1.28;ahead=.275}
     if(name==='deacon_count') {
       angle=t<2.5?-.97:t<4.5?.46:1.64;
       up=t<2.5?1.18:1.46;
@@ -137,9 +187,12 @@ try {
     const [file,times]=shots[name];
     await P.eval(`board('${name}','${file}',${JSON.stringify(times)})`);
     for(let j=0;j<3;j++){
-      await P.eval(`start('${name}',${j})`);
+      let prev;
       for(const [i,t] of times.entries()){
-        await P.eval(`frame('${name}',${t})`,60000);
+        const track=name==='crowe_steam'?(t<3?'miner_stop_'+(j+1):t>=9?'sam_winch':name):name;
+        if(prev!==track)await P.eval("start('"+track+"',"+j+")");
+        prev=track;
+        await P.eval("frame('"+track+"',"+t+")",60000);
         const jpeg=(await P.shot(402,874,.63,92)).toString('base64');
         await P.eval(`expose('${jpeg}',${i},${j})`);
       }

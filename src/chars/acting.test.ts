@@ -40,6 +40,17 @@ it.each(['drifter','amos','larkin'])('%s keeps contact through the whole scene, 
       stage.rotation.y=i*.01;
       a.update(i?1/30:0);
       if(i===60) frame=head();
+      if(name==='hobb_fuse' && i===65) {
+        marks.cigar.localToWorld(p.set(0,.097,0));
+        expect(p.distanceTo(marks.fuse.getWorldPosition(q))).toBeLessThan(.001);
+      }
+      if(name==='pim_lantern' && i>=195 && i<243) {
+        expect(marks.lantern.position.distanceTo(p.set(-.082,1.746,.586))).toBeLessThan(.001);
+      }
+      if(name==='crowe_steam' && i===180) {
+        expect(h.rig.off[2]).toBeCloseTo(1.213,2);
+        expect(marks.boiler.parent).toBe(h.rig.bones[B.chest]);
+      }
       for(const side of ['L','R'] as const) {
         const g=(side==='L'?a['holdL']:a['holdR'])?.grip;
         if(!g) continue;
