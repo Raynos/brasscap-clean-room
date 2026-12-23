@@ -101,16 +101,49 @@ const wetBed = (pool: any) => float(1).sub(pool.z.mul(0.5)).mul(float(1).sub(poo
 
 // The narrow flat between the two grades, 3.34 m across and 7.54 m
 // along the Halt frame. Take the heavy work only inside its small box.
-const HOLLOW = { x: 263.863, z: 216.56, wide: 0.60, long: 1.39 };
+const HOLLOW = { x: 263.863, z: 216.56, wide: 0.54, long: 1.26 };
 export const nearHollow = (wp: any) => abs(wp.x.sub(HOLLOW.x)).lessThan(2.2)
   .and(abs(wp.z.sub(HOLLOW.z)).lessThan(2.2)).and(abs(wp.y.sub(20.18)).lessThan(0.24));
 const hollowOffset = (wp: any) => {
   const d = wp.xz.sub(vec2(HOLLOW.x, HOLLOW.z));
   return vec2(dot(d, vec2(0.718947, 0.695065)), dot(d, vec2(-0.695065, 0.718947)));
 };
+// A soft transition from water to wet grit. Leave the sand texture
+// showing through the shallows, with no bright line round the perimeter.
+const hollow = (q: any) => {
+  const p = inPool(q.x, q.y, HOLLOW);
+  return vec3(fall(0.69, 1.03, p.y), p.y, max(p.z, fall(0.83, 1.22, p.y)));
+};
 export const hollowBed = (wp: any) => {
-  const q = hollowOffset(wp);
-  return wetBed(inPool(q.x, q.y, HOLLOW));
+  const pool = hollow(hollowOffset(wp));
+  return float(1).sub(pool.z.mul(0.67)).mul(float(1).sub(pool.x.mul(0.94)));
+};
+
+// A painted reflection for the low view across the rails. The underside
+// of the platform lies at the far bank, then the dark doorway, the lit
+// glass and finally the eave at our feet. The post crosses all four.
+// Keep the ripples thin and let them deflect the picture sideways.
+const stationInWater = (wp: any, q: any) => {
+  const eye = normalize(cameraPosition.xz.sub(wp.xz).add(vec2(0, 0.0001)));
+  const toward = dot(eye, vec2(0.178, 0.984));
+  const turn = dot(eye, vec2(-0.984, 0.178));
+  const v = dot(q, vec2(0.812, 0.584)).toVar();
+  const u0 = dot(q, vec2(-0.584, 0.812)).sub(turn.mul(0.24)).toVar();
+  const line = v.add(u0.mul(0.051)).add(sin(u0.mul(13)).mul(0.008));
+  const folds = fall(0.002, 0.017, abs(line.add(0.29)))
+    .add(fall(0.002, 0.012, abs(line.sub(0.055))))
+    .add(fall(0.001, 0.011, abs(line.sub(0.213).add(u0.mul(0.04))))).toVar();
+  const u = u0.add(folds.mul(0.052)).add(sin(v.mul(17)).mul(0.009)).toVar();
+  const wall = smoothstep(-0.58, -0.38, v).mul(fall(0.28, 0.42, v.add(u.mul(0.08))));
+  const post = fall(0.038, 0.079, abs(u.add(0.31)));
+  const door = fall(0.16, 0.23, abs(u));
+  const timber = mix(vec3(0.049, 0.028, 0.033), vec3(0.24, 0.143, 0.099), wall)
+    .mul(float(1).sub(door.mul(0.64))).mul(float(1).sub(post.mul(0.87)));
+  const shaft = fall(0.037, 0.125, abs(u)).add(fall(0.05, 0.235, abs(u)).mul(0.26));
+  const glass = shaft.mul(smoothstep(-0.56, -0.07, v)).mul(fall(0.23, 0.48, v))
+    .mul(float(1).sub(folds.mul(0.68)));
+  const dusk = vec3(0.13, 0.096, 0.117).add(v.mul(0.032));
+  return mix(dusk, timber.add(vec3(1.08, 0.49, 0.12).mul(glass)), smoothstep(0.19, 0.82, toward));
 };
 
 export const poolSky = Fn(([wp]: any) => {
@@ -122,17 +155,8 @@ export const poolSky = Fn(([wp]: any) => {
   });
   If(nearHollow(wp), () => {
     const q = hollowOffset(wp).toVar();
-    const pool = inPool(q.x, q.y, HOLLOW);
-    const sky = skyIn(wp, vec2(HOLLOW.x, HOLLOW.z), HOLLOW.long, pool);
-    // Broken light beneath the station door, seen from across the tracks.
-    // In the level water the streak points back towards the doorway.
-    const along = dot(q, vec2(0.812, 0.584));
-    const ripple = sin(along.mul(31).add(q.y.mul(2))).add(sin(along.mul(72)).mul(0.42));
-    const across = dot(q, vec2(-0.584, 0.812)).add(ripple.mul(0.037));
-    const light = fall(0.055, 0.17, abs(across)).mul(fall(0.19, 0.76, abs(along)))
-      .mul(ripple.mul(0.18).add(0.65)).mul(smoothstep(0, 3, cameraPosition.z.sub(wp.z)));
-    const dusk = mix(sky, vec3(0.17, 0.08, 0.095), smoothstep(0.42, 1, pool.y).mul(0.68));
-    c.assign(mix(dusk, vec3(1.72, 0.72, 0.17), light).mul(pool.x));
+    const pool = hollow(q);
+    c.assign(stationInWater(wp, q).mul(pool.x));
   });
   return c;
 });
