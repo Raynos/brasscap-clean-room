@@ -86,3 +86,20 @@ the whole body and the point where the scales meet each surface. This
 staged test calls the shared rock and water effects directly at the
 posed spine crossing plus the local radius. One of the drops comes
 from the jaw. The hunt connection follows the six moves separately.
+
+## A4 · Break and fall
+
+[Whole, scarred, breaking](stages-simulated.jpg) shows the brow split
+and the ledges lifting. Six ledges break free in sequence. They keep
+their world trajectories as the train moves. They are part of the
+same skin. The brass targets on the cars keep their own rules.
+[The fall](fall.jpg) takes the light out of the eye. The body releases
+from the head back and [unwinds along the water](fall-motion.jpg).
+The studio strip uses the death animation and lights the model with
+fixed lamps. In play the river depth lifts the dead body off the bed.
+
+[The simulated bite](fall-simulated.jpg) reached 22,000 triangles plus
+4,928 in shadow in two draws, including the cracks. The head uses
+11,844 triangles. Both levels and the skeleton use 633,584 bytes.
+The stage and bite checks set the damage stage directly. Under the
+timbers the brow still gets lost in the glare from the left.
