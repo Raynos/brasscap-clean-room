@@ -1493,7 +1493,7 @@ function palisadeArc(d: Dresser, cx: number, cz: number, r: number, a0: number, 
 }
 
 /** The gate in a palisade at angle `a`: two great posts, a beam with the mark hung on it, leaves swung in. */
-function campGate(d: Dresser, cx: number, cz: number, r: number, a: number, lit = true): void {
+function campGate(d: Dresser, cx: number, cz: number, r: number, a: number, { lit = true, leftOverhang = 0.9 } = {}): void {
   const x = cx + Math.cos(a) * r;
   const z = cz + Math.sin(a) * r;
   const yaw = Math.atan2(Math.cos(a), Math.sin(a)); // local +z looks out of the camp
@@ -1514,7 +1514,7 @@ function campGate(d: Dresser, cx: number, cz: number, r: number, a: number, lit 
         handMark(m, (hx, hy) => [sx * HW + hx, 2.9 + hy, 0.38], 0.6, SOOT);
         skull(m, sx * (HW + 0.02), 3.98, 0.34, 0);
       }
-      m.rod([-HW - 0.9, 4.2, 0], [HW + 0.9, 4.28, 0], 0.17, 0.15, 6, BARK, 0);
+      m.rod([-HW - leftOverhang, 4.2, 0], [HW + 0.9, 4.28, 0], 0.17, 0.15, 6, BARK, 0);
       for (const sx of [-0.4, 0.4]) m.rod([sx, 4.15, 0.06], [sx, 3.72, 0.1], 0.015, 0.015, 3, IRON, 0.5);
       handBoard(m, 0, 3.1, 0.12, 0.95, true);
       // the leaves: lashed poles, swung in and left open
@@ -1711,7 +1711,9 @@ function buildWidowsBend(d: Dresser, keep: KeepOut[]): void {
   palisadeArc(d, CX, CZ, R, -2.75, 0.3, [GATE], 12);
   woodpile(d, 260.48, 256.86, -2.85);
   yardPaths(d, CX, CZ, R, GATE, [[256.2, 276.2], [266.6, 259.8], [273.6, 267.6]]);
-  campGate(d, CX, CZ, R, GATE);
+  // Cut the beam off just beyond its lashing. The camera swings over
+  // this post as the player climbs the bank outside the gate.
+  campGate(d, CX, CZ, R, GATE, { leftOverhang: 0.34 });
   // The torn standard is visible from the cook fire as well as the approach.
   d.place(271, 261, 2.5, m => d.retire.record('tin_camp_basin', m, () => banner(m, 6.2, SOOT, BLOOD, 18)));
   tinFire(d, CX, CZ, 2, 'tin_camp_basin');
