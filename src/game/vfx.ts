@@ -1,6 +1,7 @@
 // Everything that flashes, drifts, flies and fades: one particle pool, bullet
 // tracers, blade trails, shock rings and the fires that burn in camps.
 import * as THREE from 'three';
+import { changedPrefix } from '../render/stream';
 import { lights } from '../render/lit';
 import { atmo } from '../render/atmosphere';
 import { fxLight } from '../base/ports';
@@ -169,8 +170,8 @@ export class Facets {
     this.pos = new Float32Array(max * 9);
     this.col = new Float32Array(max * 12);
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
-    g.setAttribute('color', new THREE.BufferAttribute(this.col, 4).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.StreamDrawUsage));
+    g.setAttribute('color', new THREE.BufferAttribute(this.col, 4).setUsage(THREE.StreamDrawUsage));
     this.mesh = new THREE.Mesh(
       g,
       new THREE.ShaderMaterial({
@@ -239,8 +240,8 @@ export class Facets {
     this.mesh.visible = this.n > 0;
     if (!this.n) return;
     this.mesh.geometry.setDrawRange(0, this.n * 3);
-    (this.mesh.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
-    (this.mesh.geometry.attributes.color as THREE.BufferAttribute).needsUpdate = true;
+    changedPrefix(this.mesh.geometry.attributes.position as THREE.BufferAttribute, this.n * 3);
+    changedPrefix(this.mesh.geometry.attributes.color as THREE.BufferAttribute, this.n * 3);
   }
 }
 
@@ -500,9 +501,9 @@ export class Vfx {
     this.col = new Float32Array(MAX * 4);
     this.size = new Float32Array(MAX);
     this.geo = new THREE.BufferGeometry();
-    this.geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
-    this.geo.setAttribute('aCol', new THREE.BufferAttribute(this.col, 4).setUsage(THREE.DynamicDrawUsage));
-    this.geo.setAttribute('aSize', new THREE.BufferAttribute(this.size, 1).setUsage(THREE.DynamicDrawUsage));
+    this.geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.StreamDrawUsage));
+    this.geo.setAttribute('aCol', new THREE.BufferAttribute(this.col, 4).setUsage(THREE.StreamDrawUsage));
+    this.geo.setAttribute('aSize', new THREE.BufferAttribute(this.size, 1).setUsage(THREE.StreamDrawUsage));
     this.mat = new THREE.ShaderMaterial({
       uniforms: { uScale: { value: 600 } },
       vertexShader: VERT,
@@ -1178,9 +1179,9 @@ export class Vfx {
       n++;
     }
     this.geo.setDrawRange(0, n);
-    (this.geo.attributes.position as THREE.BufferAttribute).needsUpdate = true;
-    (this.geo.attributes.aCol as THREE.BufferAttribute).needsUpdate = true;
-    (this.geo.attributes.aSize as THREE.BufferAttribute).needsUpdate = true;
+    changedPrefix(this.geo.attributes.position as THREE.BufferAttribute, n);
+    changedPrefix(this.geo.attributes.aCol as THREE.BufferAttribute, n);
+    changedPrefix(this.geo.attributes.aSize as THREE.BufferAttribute, n);
 
     const scale = this.mat.uniforms.uScale!.value as number;
     for (const t of this.tracers) {

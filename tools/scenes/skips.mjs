@@ -25,9 +25,13 @@ const flag = (n) => { const i = args.indexOf('--' + n); if (i < 0) return false;
 const N = Number(opt('n', 8));
 /** --only die: just the watched go and that one. */
 const ONLY = opt('only', '');
+/** --at 8.52,3: just the watched go and these moments. */
+const AT = opt('at', '').split(',').filter(Boolean).map(Number);
 const OUT = opt('out', '');
 const wide = flag('desktop');
-const SESSION = 'bc-scenes';
+// A short sweep across scenes of different lengths, with time for a full hold.
+const THIRDS = flag('thirds');
+const SESSION = process.env.SCENES_SESSION ?? 'bc-scenes';
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const stands = readFileSync(join(HERE, 'stands.js'), 'utf8');
 
@@ -99,7 +103,11 @@ const ONCE = `async (id, how, at) => {
     const seenAgain = d.scene ? false : d.play(scene);
     if (seenAgain) { bad.push('played twice'); d.stop('skip'); }
     const v = g.train.riding;
-    return { id, how, at: +at.toFixed(2), why, bad, next, step: ['mq01', 'mq02', 'mq03', 'mq04', 'mq05', 'mq06', 'mq07', 'mq08', 'mq09', 'mq10', 'mq11', 'mq12', 'mq13'].map((q) => q + ':' + st.step(q)).join(' '), on: v ? 'car ' + g.train.vehicles.indexOf(v) : 'ground', pos: [pl.pos.x, pl.pos.y, pl.pos.z].map((x) => +x.toFixed(2)), fx: [g.gfx.fx.exposure, g.gfx.fx.desat, g.gfx.fx.vignette].map((x) => +x.toFixed(2)), cast: [...st.cast.on.keys()].length, def: { length: scene.length, cuts: scene.shots.map((x) => x.t), tap: scene.tap?.t ?? null } };
+    // (lightning over the bank lifts the picture for a third of a second: that is the weather, not the scene)
+    await until(() => !(st.opening.flash > 0), 2);
+    // A moving platform carries the same ending to a different world point.
+    const end = S.car && v ? g.train.toLocal(v, pl.pos, pl.pos.clone()) : pl.pos;
+    return { id, how, at: +at.toFixed(2), why, bad, next, step: ['mq01', 'mq02', 'mq03', 'mq04', 'mq05', 'mq06', 'mq07', 'mq08', 'mq09', 'mq10', 'mq11', 'mq12', 'mq13'].map((q) => q + ':' + st.step(q)).join(' '), on: v ? 'car ' + g.train.vehicles.indexOf(v) : 'ground', pos: [end.x, end.y, end.z].map((x) => +x.toFixed(2)), fx: [g.gfx.fx.exposure, g.gfx.fx.desat, g.gfx.fx.vignette].map((x) => +x.toFixed(2)), cast: [...st.cast.on.keys()].length, def: { length: scene.length, cuts: scene.shots.map((x) => x.t), tap: scene.tap?.t ?? null } };
   } finally { st.act = act; st.commit = commit; delete st.reins; }
 }`;
 
@@ -122,7 +130,7 @@ async function open(id) {
     window.requestAnimationFrame = (f) => { let done = false; const go = (t) => { if (!done) { done = true; f(t); } }; later(() => go(performance.now()), 250); return raf(go); }; }
     window.__MEDIA_OPTS = { touch: ${!wide}, fresh: true };\n` + readFileSync(join(ROOT, 'tools/media/init.js'), 'utf8'));
   const q = new Function(stands + '\n;return STANDS;')()[id].query;
-  await P.open(`http://127.0.0.1:5308/?media&${q}${wide ? '' : '&touch&tier=phone'}`);
+  await P.open(`${process.env.SCENES_URL ?? 'http://127.0.0.1:5308/'}?media&${q}${wide ? '' : '&touch&tier=phone'}`);
   for (let i = 0; i < 400; i++) {
     let ok = false;
     try { ok = await P.eval('!!(window.__bc && __bc.game && __bc.game.frames > 8)', 20000); } catch { /* loading */ }
@@ -178,7 +186,7 @@ try {
     const seen = await go(id, 'watch', 0);
     const len = seen.def;
     const length = len?.length ?? 10;
-    const at = [...new Set([0.05, ...Array.from({ length: N }, (_, i) => ((i + 0.5) / N) * length), ...(len?.cuts ?? []).map((t) => t + 0.02), length - 0.15].map((t) => Math.round(Math.min(length - 0.1, t) * 100) / 100))].sort((a, b) => a - b);
+    const at = AT.length ? AT : THIRDS ? [0.08, length / 2, length - 1] : [...new Set([0.05, ...Array.from({ length: N }, (_, i) => ((i + 0.5) / N) * length), ...(len?.cuts ?? []).map((t) => t + 0.02), length - 0.15].map((t) => Math.round(Math.min(length - 0.1, t) * 100) / 100))].sort((a, b) => a - b);
     const rows = [];
     for (const [how, t] of [['watch', 0], ...at.map((t) => ['skip', t]), ['die', length * 0.4]]) {
       if (ONLY && how !== 'watch' && how !== ONLY) continue;
@@ -187,6 +195,7 @@ try {
       delete r.def;
       // the same place, the same light, however much was watched
       // (but for a scene whose stand says where else it leaves them, cut short before a given moment)
+      if (STAND[id].car && (!r.on?.startsWith('car ') || r.on !== seen.on)) r.bad.push('left on ' + r.on + ' against ' + seen.on);
       const e = STAND[id].ends;
       const to = e && how !== 'watch' && t < e.before ? e.pos : seen.pos;
       const off = r.pos && to ? Math.hypot(r.pos[0] - to[0], r.pos[1] - to[1], r.pos[2] - to[2]) : 0;

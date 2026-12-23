@@ -12,6 +12,7 @@ import type { SignStyle } from '../dress';
 import { SIGN_H, SIGN_ROOM, letterSign } from '../signs';
 import { lineWidth, set, type Face } from './letters';
 import { PRINTS, type Painter } from './bills';
+import { JOBS } from './jobs';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -231,6 +232,10 @@ export class PrintPage {
   get count(): number {
     return this.of.length;
   }
+  /** Does anything hung in the world start with this name? */
+  has(prefix: string): boolean {
+    return [...this.cells.keys()].some((k) => k.startsWith('print:' + prefix));
+  }
 
   private cell(key: string, w: number, h: number, paint: Cell['paint']): Cell {
     let c = this.cells.get(key);
@@ -278,7 +283,7 @@ export class PrintPage {
 
   /** A print by name (bills.ts), `w` wide, facing +z in the frame `m`; `owner` is the thing it is on. */
   print(m: THREE.Matrix4, name: string, w: number, tone = 0.8, owner = -1, h?: number): void {
-    const p: Painter | undefined = PRINTS[name];
+    const p: Painter | undefined = PRINTS[name] ?? JOBS[name];
     if (!p) throw new Error(`no print called ${name}`);
     const hh = h ?? w / p.shape;
     const k = this.dense.paper * (p.fine ?? 1);
@@ -365,11 +370,14 @@ export class PrintPage {
     g.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
     g.setAttribute('color', new THREE.BufferAttribute(col, 4));
     this.idx = new THREE.BufferAttribute(new Uint32Array(n * 6), 1);
-    this.idx.setUsage(THREE.DynamicDrawUsage);
+    this.idx.setUsage(THREE.StreamDrawUsage);
     g.setIndex(this.idx);
-    const mat = makeLit({ map: tex, side: THREE.DoubleSide });
+    // (a board goes from in front of the lens: what is painted on it goes with it)
+    const mat = makeLit({ map: tex, side: THREE.DoubleSide, lens: true });
     // paper torn at its edge, a stencil's ink: what is not printed is not there
-    (mat as unknown as { maskNode: unknown }).maskNode = texture(tex, uv()).a.greaterThan(0.5);
+    const cut = mat as unknown as { maskNode: { and(o: unknown): unknown } | null };
+    const ink = texture(tex, uv()).a.greaterThan(0.5);
+    (cut as { maskNode: unknown }).maskNode = cut.maskNode ? cut.maskNode.and(ink) : ink;
     const mesh = new THREE.Mesh(g, mat);
     mesh.name = 'prints';
     mesh.userData.cost = 'prints';

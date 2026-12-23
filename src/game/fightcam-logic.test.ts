@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FC, frameFor, shoulder, turnBy, weigh, wrap } from './fightcam-logic';
+import { FC, MOUSE, frameFor, shoulder, turnBy, weigh, wrap } from './fightcam-logic';
 
 describe('fight camera', () => {
   it('leaves the view alone while the foe is in frame or the thumb is busy', () => {
@@ -45,5 +45,17 @@ describe('fight camera', () => {
     expect(shoulder(1.9, 0.8)).toBeGreaterThan(shoulder(1.9, 1.5));
     expect(shoulder(1.9, 1.85)).toBe(0);
     expect(shoulder(5, 0)).toBe(10);
+  });
+});
+
+describe('with a mouse', () => {
+  it('a hand that moved it lately has the view to itself, and a foe in the picture turns nothing', () => {
+    expect(turnBy(2.6, MOUSE.rest - 0.05, 1 / 60, true)).toBe(0);
+    expect(turnBy(0.55, 9, 1 / 60, true)).toBe(0);
+  });
+  it('a foe behind the lens is brought back into the picture', () => {
+    let off = 2.9;
+    for (let i = 0; i < 60 * 2; i++) off -= turnBy(off, 5, 1 / 60, true);
+    expect(off).toBeLessThan(0.72);
   });
 });

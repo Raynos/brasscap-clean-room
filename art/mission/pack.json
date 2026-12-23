@@ -1,0 +1,12 @@
+{
+  "place": "The Mission of the Brass Bell, on its butte",
+  "licence": "ours: art/mission/pieces.py",
+  "pieces": {
+    "bell_rope": {
+      "why": "hangs by the altar; the Deacon counts his knots on it (scenes/the-deacon.jpg)",
+      "size": [0.12, 2.47, 0.12],
+      "max": [4700, 520, 60],
+      "hangs": true
+    }
+  }
+}

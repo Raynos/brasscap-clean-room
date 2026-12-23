@@ -16,7 +16,8 @@ import { buried, checkSpot, embeddingOf, nearestOpen, OPEN, placeLoaded, reachab
 import { QUERY_SOLID } from '../physics/physics';
 import type { Game, System } from './game';
 import { travelSpotAt, wakePost, type TravelSpot } from './rpg/posts';
-import { StuckWatch, UNSTUCK_AGAIN, type StuckKind } from './unstuck-logic';
+import { knownShut, ON_FOOT, ON_HORSE, wayOn, type Seen, type Walker } from '../physics/way-on';
+import { RiderWatch, StuckWatch, UNSTUCK_AGAIN, type StuckKind } from './unstuck-logic';
 
 /** How often the safe spot is offered and the body tested (seconds). */
 const EVERY = 0.2;
@@ -33,6 +34,7 @@ export class Unstuck implements System {
   /** The post spots as the props place them (set by the RPG layer; the bare POI math until then). */
   posts: ((poiId: string) => TravelSpot | null) | null = null;
   private readonly watch = new StuckWatch();
+  private readonly rider = new RiderWatch();
   /** Going nowhere while pushed: a trap, not a wall (never-stuck.ts). */
   readonly noProgress = new NoProgressWatch();
   private t = 0;
@@ -79,6 +81,13 @@ export class Unstuck implements System {
   /** The nearest open ground he can reach from `from`, rings from `ring` out. */
   nearest(from: V3, ring = 0): V3 | null {
     return nearestOpen(this.probe, from.x, from.y, from.z, OPEN.reach, ring, this.reachFrom(from));
+  }
+
+  /** The same, but only where a body `w` gets well away from: not another spot on the ledge he is shut on. */
+  nearestOut(from: V3, ring: number, w: Walker): V3 | null {
+    const reach = this.reachFrom(from);
+    const shut: Seen = new Set();
+    return nearestOpen(this.probe, from.x, from.y, from.z, OPEN.reach, ring, (to) => reach(to) && !knownShut(shut, to) && wayOn(this.probe, to, w, shut));
   }
 
   // ------------------------------------------------------------ moves
@@ -179,7 +188,8 @@ export class Unstuck implements System {
       else this.toPost(null);
       how = s ? 'safe' : 'post';
     } else {
-      const n = again && kind !== 'buried' ? null : this.nearest(from, kind === 'buried' ? 0 : 1);
+      const ring = kind === 'buried' ? 0 : 1;
+      const n = again && kind !== 'buried' ? null : (this.nearestOut(from, ring, ON_FOOT) ?? this.nearest(from, ring));
       // (in the air, wedged between faces: the ground he stood on a moment ago)
       const back = kind === 'wedged' || kind === 'crease' ? this.usable(this.safe.pending(), from) : null;
       const s = n ?? back ?? this.usable(this.safe.get(), from);
@@ -195,6 +205,19 @@ export class Unstuck implements System {
     return how;
   }
 
+  /** The same in the saddle: she goes with him, to ground she can get away from, else to the post. */
+  private freeRider(kind: StuckKind | 'button', again = false): string {
+    const h = this.g.horse;
+    const from = { x: h.pos.x, y: h.pos.y, z: h.pos.z };
+    const n = again ? null : this.nearestOut(from, 1, ON_HORSE);
+    if (n) h.setDown(n.x, n.y + 0.05, n.z);
+    else this.toPost(from);
+    this.rider.reset();
+    const how = n ? 'nearby' : 'post';
+    this.last = { kind, how };
+    return how;
+  }
+
   /** The Unstuck button. */
   press(now = performance.now() / 1000): string {
     const again = now - this.lastPress < UNSTUCK_AGAIN;
@@ -202,11 +225,12 @@ export class Unstuck implements System {
     const pl = this.g.player;
     const from = { x: pl.pos.x, y: pl.pos.y, z: pl.pos.z };
     let how: string;
-    if (again) {
+    if (this.g.horse?.mounted) how = this.freeRider('button', again);
+    else if (again) {
       this.toPost(from);
       how = 'post';
     } else {
-      const n = this.nearest(from, 1);
+      const n = this.nearestOut(from, 1, ON_FOOT);
       if (n) {
         this.setDown(n);
         how = 'nearby';
@@ -245,6 +269,14 @@ export class Unstuck implements System {
     // the end of a ride (a horse, a ladder, a zipline, a leap): where it left him goes through open ground
     if (this.wasOwned && !owned && finite) this.placed(false);
     this.wasOwned = owned;
+    // (in the saddle: pushed, and she stays where she is, and there is no way on)
+    const h = g.horse;
+    if (h?.mounted && !g.state.dead) {
+      if (this.rider.feed(h.pos.x, h.pos.z, Math.hypot(input.moveX, input.moveY), dt) && !wayOn(this.probe, h.pos, ON_HORSE)) {
+        this.freeRider('trapped');
+        bus.emit('toast', { text: 'There was no way out of there. You lead her round.', kind: 'info' });
+      }
+    } else this.rider.reset();
     const carried = pl.sinceCarried < CARRIED || pl.platformVel.lengthSq() > 1e-4;
     // the no-progress watch: on his own feet, nothing carrying him, the stick his own (not an attack's)
     const free = !owned && finite && pl.mode === 'move' && !carried && pl.moveScale > 0.5;

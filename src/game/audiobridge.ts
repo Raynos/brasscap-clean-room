@@ -616,7 +616,7 @@ export class AudioBridge implements System {
   /** The two stretches of the story that have music of their own, wherever they happen. */
   private storyBeat(): 'run' | 'count' | 'theme' | 'silence' | null {
     const g = this.game;
-    if (this.hushed > 0 || NO_MUSIC.has(g.story?.director.scene?.id ?? '')) return 'silence';
+    if (this.hushed > 0 || g.story?.stopped || NO_MUSIC.has(g.story?.director.scene?.id ?? '')) return 'silence';
     const q = g.state.save.quests;
     if (q['mq12']?.state === 'active' && q['mq12'].objective === 10) return 'run';
     const end = q['mq13'];
@@ -697,9 +697,10 @@ export class AudioBridge implements System {
     // the saloon, from its doors
     const bar = this.bar;
     const bd = bar && !this.underground ? Math.hypot(bar.x - p.x, bar.y - p.y, bar.z - p.z) : Infinity;
-    if (bar && bd < 46) this.saloon ??= audio.loop('saloon', { pos: bar });
-    else if (bd > 52 && this.saloon) {
-      this.saloon.stop(1);
+    const still = !!this.game.story?.stopped;
+    if (bar && bd < 46 && !still) this.saloon ??= audio.loop('saloon', { pos: bar });
+    else if ((bd > 52 || still) && this.saloon) {
+      this.saloon.stop(still ? 0.12 : 1);
       this.saloon = null;
     }
 

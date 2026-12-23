@@ -14,7 +14,7 @@ const Q = opt('q', ''), W = Number(opt('w', 480)), H = Number(opt('h', 480)), CO
 const OUT = join(ROOT, '.shots/bench');
 mkdirSync(OUT, { recursive: true });
 process.env.AGENT_BROWSER_ARGS = '--mute-audio';
-const S = 'bc-scenes';
+const S = process.env.SCENES_SESSION ?? 'bc-scenes';
 const P = await connect(await browserUrlAsync(S));
 const lines = [];
 P.on((m) => {
@@ -24,7 +24,7 @@ P.on((m) => {
 await P.send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
 try {
   for (const show of args) {
-    await P.open(`http://127.0.0.1:5308/tools/scenes/bench.html?show=${show}&d=${D}&tier=phone${Q ? '&' + Q : ''}`);
+    await P.open(`${process.env.SCENES_URL ?? 'http://127.0.0.1:5308/'}tools/scenes/bench.html?show=${show}&d=${D}&tier=phone${Q ? '&' + Q : ''}`);
     for (let i = 0; ; i++) {
       let ok = false;
       try { ok = await P.eval('!!(window.bench && bench.frame > 5)', 15000); } catch { /* loading */ }

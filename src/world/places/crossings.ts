@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import type { MeshBuilder } from '../../chars/build';
 import { mixCol, shade, type Col } from '../../chars/build';
 import { hash1 } from '../../core/noise';
+import type { Fence } from '../../physics/fence';
 import type { Dresser } from '../dress';
 import type { KeepOut } from '../scatter';
 import { WOOD, barrel, crate, hitchingPost, lanternBody, trough } from '../props/town';
@@ -66,7 +67,7 @@ const _se = new THREE.Euler();
  * cambered or sagging deck piece): `hw` half the width, `th` thick, `over`
  * extra length at each end so neighbours overlap.
  */
-function slab(d: Dresser, a: V3, b: V3, hw: number, th: number, over = 0.06): void {
+function slab(d: Dresser, a: V3, b: V3, hw: number, th: number, over = 0.06, fence?: Fence): void {
   const dx = b[0] - a[0];
   const dy = b[1] - a[1];
   const dz = b[2] - a[2];
@@ -80,7 +81,7 @@ function slab(d: Dresser, a: V3, b: V3, hw: number, th: number, over = 0.06): vo
   _sc.y += (a[1] + b[1]) / 2;
   _sc.z += (a[2] + b[2]) / 2;
   _sh.set(hw, th / 2, len / 2 + over);
-  d.physics.addBox(_sc, _sh, _sq);
+  d.physics.addBox(_sc, _sh, _sq, undefined, fence);
 }
 
 /** A hanging lantern (glass, cap, bail) with its light; `lit` false for a cold one. */
@@ -1023,6 +1024,8 @@ function guard(d: Dresser, m: MeshBuilder, a: V3, b: V3, col: Col = TIMBER): voi
   }
   baulk(m, [a[0], a[1] + 1.02, a[2]], [b[0], b[1] + 1.02, b[2]], 0.1, 0.07, shade(col, 1.2), { caps: 0 });
   baulk(m, [a[0], a[1] + 0.52, a[2]], [b[0], b[1] + 0.52, b[2]], 0.05, 0.09, shade(col, 1.0), { caps: 0 });
+  // (a bullet goes between the rails: physics/fence.ts)
+  const drawn: Fence = { a, b, rails: [[1.02, 1.02, 0.035], [0.52, 0.52, 0.045]], stakes: Array.from({ length: n + 1 }, (_, k) => [(len * k) / n, 0.045, 1.05] as const) };
   // upright walls only: a tilted slab would poke an unseen corner out past the head of a flight
   const ns = Math.max(1, Math.ceil(Math.abs(b[1] - a[1]) / 1.0));
   for (let k = 0; k < ns; k++) {
@@ -1031,7 +1034,7 @@ function guard(d: Dresser, m: MeshBuilder, a: V3, b: V3, col: Col = TIMBER): voi
     const p1 = p((k + 1) / ns);
     const hi = Math.max(p0[1], p1[1]) + 1.1;
     const lo = Math.min(p0[1], p1[1]) - 0.15;
-    slab(d, [p0[0], hi, p0[2]], [p1[0], hi, p1[2]], 0.05, hi - lo, 0.02);
+    slab(d, [p0[0], hi, p0[2]], [p1[0], hi, p1[2]], 0.05, hi - lo, 0.02, drawn);
   }
 }
 
@@ -2495,7 +2498,8 @@ function trailGate(d: Dresser, x: number, z: number, yaw: number, hw: number, te
     const [wx, wz] = loc(f, sx * hw, 0);
     d.post(wx, g.heightAt(wx, wz) - 0.3, wz, 0.22, H + 0.8);
   }
-  d.solid(x, z, yaw, gy, 0, 0.7, o.bar === 'gate' ? 0.05 : 0.3, hw, 0.75, 0.08);
+  if (o.bar === 'gate') d.rails(x, z, yaw, gy, 0, 0.7, 0.05, hw, 0.75, 0.08, [0.365, 0.635, 0.905, 1.175, 1.445], 0.04);
+  else d.rails(x, z, yaw, gy, 0, 0.7, 0.3, hw, 0.75, 0.08, [1.07], 0.06);
 }
 
 function trailHeads(d: Dresser, keep: KeepOut[]): void {

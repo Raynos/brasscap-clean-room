@@ -48,10 +48,15 @@ interface Ground {
   manifest: TerrainManifest;
   buffers: Buffers;
   chunks: Chunk[];
+  track?: () => Promise<Chunk[]>;
   remainder?: () => Promise<Chunk[]>;
 }
 
-export async function loadGround(packed = typeof DecompressionStream !== 'undefined', opening = false): Promise<Ground> {
+export async function loadGround(
+  packed = typeof DecompressionStream !== 'undefined', opening: boolean | Promise<boolean> = false,
+  onFields?: (manifest: TerrainManifest, height: ArrayBuffer, probe: ArrayBuffer) => void,
+  stage = false,
+): Promise<Ground> {
   const manifest = await groundFile('manifest.json', packed, (data) => {
     const m = JSON.parse(new TextDecoder().decode(data)) as TerrainManifest;
     if (!Array.isArray(m.chunks) || !Object.values(groundSizes(m)).every(n => n > 0)) throw new Error('Invalid terrain manifest');
@@ -63,7 +68,8 @@ export async function loadGround(packed = typeof DecompressionStream !== 'undefi
     buffers[name] = await groundFile(name, packed, data => check(name, sizes[name], data));
   };
   const mesh = ['terrain.pos.bin', 'terrain.idx.bin', 'terrain.att.bin', 'terrain.west.bin'] as const;
-  const maps = Promise.all([read('height.bin'), read('probe.bin')]);
+  const maps = Promise.all([read('height.bin'), read('probe.bin')]).then(() =>
+    onFields?.(manifest, buffers['height.bin']!, buffers['probe.bin']!));
   const all = manifest.chunks;
   const stream = packed && manifest.stream;
   if (!stream) {
@@ -80,19 +86,46 @@ export async function loadGround(packed = typeof DecompressionStream !== 'undefi
     await unpackMesh(chunks, buffers, data);
   };
   // A missing transport file must leave the ordinary bake usable.
-  const fallback = () => Promise.all(mesh.map(read));
+  let complete = false;
+  const fallback = async () => {
+    await Promise.all(mesh.map(read));
+    complete = true;
+  };
   const remainder = async () => {
-    try {
-      await load('country.bin', away);
-    } catch {
-      await fallback();
+    if (!complete) {
+      try { await load('country.bin', away); }
+      catch { await fallback(); }
     }
     return away;
   };
-  let split = false;
-  await Promise.all([maps, load('opening.bin', near).then(() => { split = true; }, fallback)]);
-  if (!split) return { manifest, buffers, chunks: all };
-  if (opening) return { manifest, buffers, chunks: near, remainder };
+  const corridor = async () => {
+    try { await load('opening.bin', near); }
+    catch { await fallback(); }
+  };
+  const start = async () => {
+    if (stage) {
+      try {
+        const data = new Uint8Array(await fetchWorld('ride.bin', true));
+        const mask = data.subarray(0, near.length);
+        if (mask.length !== near.length || !mask.includes(1) || mask.some(b => b > 1)) throw new Error('Invalid ride mask');
+        const chunks = near.filter((_, i) => mask[i]);
+        const rest = near.filter((_, i) => !mask[i]);
+        await unpackMesh(chunks, buffers, data.subarray(mask.length));
+        const track = async () => {
+          try { await load('track.bin', rest); }
+          catch { await corridor(); }
+          return rest;
+        };
+        return { chunks, track };
+      } catch { /* Retry with the intact corridor below. */ }
+    }
+    await corridor();
+    return { chunks: near, track: undefined };
+  };
+  const [, { chunks, track }] = await Promise.all([maps, start()]);
+  if (complete) return { manifest, buffers, chunks: all };
+  if (await opening) return { manifest, buffers, chunks, track, remainder };
+  await track?.();
   await remainder();
   return { manifest, buffers, chunks: all };
 }

@@ -27,5 +27,9 @@ export function footRunner(ph: Physics, pl = new Player(ph, new THREE.Scene())):
       return pl.grounded && Math.hypot(pl.pos.x - x, pl.pos.z - z) < 1;
     },
     frame,
+    leave() {
+      pl.teleport(0, -900, 0, 0);
+      ph.step();
+    },
   };
 }

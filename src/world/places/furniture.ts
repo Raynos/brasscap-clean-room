@@ -6,6 +6,7 @@ import { type MeshBuilder, mixCol, shade, type Col } from '../../chars/build';
 import { hash1, Rng } from '../../core/noise';
 import { IRON_DARK, baulk, pane, quad, slab, wire, type V3 } from '../props/joinery';
 import { WOOD } from '../props/town';
+import { smallBase } from '../small';
 import { face } from './porch';
 
 export const BRASS = 0xb0822e;
@@ -112,6 +113,11 @@ export function wheelLamp(m: MeshBuilder, x: number, y: number, z: number, top: 
 
 /** A chain of brass links from a to b, each turned a quarter from the last. */
 function chain(m: MeshBuilder, a: V3, b: V3): void {
+  if (smallBase.per <= 500) {
+    // At the height of the hub the 13 mm gap is below a phone pixel.
+    wire(m, a, b, 0.016, BRASS, 0.7);
+    return;
+  }
   const n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 0.095));
   const at = (t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
   for (let i = 0; i < n; i++) {
@@ -387,11 +393,17 @@ export function balustrade(m: MeshBuilder, a: V3, b: V3, col: Col, bal: Col): vo
   const at = (t: number, y: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + y, a[2] + (b[2] - a[2]) * t];
   baulk(m, at(0, 0.95), at(1, 0.95), 0.12, 0.09, shade(col, 1.1), { caps: 0, arris: true, seed: 5 });
   baulk(m, at(0, 0.09), at(1, 0.09), 0.08, 0.07, col, { caps: 0, seed: 7 });
-  const n = Math.max(2, Math.round(len / 0.2));
+  // Preserve the swelling and waist on the phone with four rings. The
+  // whole gallery also casts into the moving shadow map every frame.
+  const compact = smallBase.per <= 500;
+  const profile: Turn[] = compact
+    ? [[0.029, 0.12], [0.047, 0.34], [0.018, 0.62], [0.035, 0.91]]
+    : [[0.03, 0.12], [0.028, 0.24], [0.046, 0.34], [0.03, 0.46], [0.018, 0.62], [0.036, 0.72], [0.026, 0.91]];
+  const n = Math.max(2, Math.round(len / (compact ? 0.226 : 0.2)));
   for (let i = 1; i < n; i++) {
     const p = at(i / n, 0);
     m.push().translate(p[0], p[1], p[2]);
-    turned(m, [[0.03, 0.12], [0.028, 0.24], [0.046, 0.34], [0.03, 0.46], [0.018, 0.62], [0.036, 0.72], [0.026, 0.91]], 5, bal, 0.2, false, 0);
+    turned(m, profile, compact ? 4 : 5, bal, 0.2, false, 0);
     m.pop();
   }
 }

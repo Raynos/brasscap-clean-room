@@ -2,11 +2,19 @@
 // size, its colliders, its lamps) is in the .json beside this and always known, so a test needs no
 // download to place one; its shape is in public/packs/<pack>.pack, fetched before the world is built.
 import * as THREE from 'three';
+import { detailRuns, later, splitPacks } from './ride-detail';
+import graves from './packs/graves.json';
 import halt from './packs/halt.json';
 import lamps from './packs/lamps.json';
 import lift from './packs/lift.json';
+import livery from './packs/livery.json';
+import mine from './packs/mine.json';
+import mission from './packs/mission.json';
+import paper from './packs/paper.json';
 import perdition from './packs/perdition.json';
 import plants from './packs/plants.json';
+import saloon from './packs/saloon.json';
+import scree from './packs/scree.json';
 import street from './packs/street.json';
 import wagons from './packs/wagons.json';
 
@@ -36,7 +44,7 @@ interface Pack {
   pieces: Record<string, PieceDef>;
 }
 
-const PACKS = [street, wagons, lamps, plants, lift, halt, perdition] as unknown as Pack[];
+const PACKS = [street, wagons, lamps, plants, lift, halt, scree, livery, mine, mission, paper, perdition, graves, saloon] as unknown as Pack[];
 
 /** Every piece by name, and the pack it is in. */
 export const PIECES = new Map<string, PieceDef & { pack: string }>();
@@ -49,28 +57,83 @@ export const PACK_NAMES = PACKS.map((p) => p.pack);
 
 /** The shapes, by pack; empty until they are read (and in a test that does not ask for them). */
 const shapes = new Map<string, ArrayBuffer>();
+/** Use the same successful downloads when building off the main thread. */
+export const packShapes = (): ReadonlyMap<string, ArrayBuffer> => shapes;
 export const packsLoaded = (): boolean => shapes.size > 0;
+
+const missing = new Set<string>();
+const deferred = new Map<string, string>();
+let revision = 0;
+export const detailReady = (name: string) => !missing.has(name);
+export const packRevision = () => revision;
+
+function pieces(pack: string) {
+  return Object.entries(PACKS.find(p => p.pack === pack)!.pieces);
+}
 
 /** Hand over a pack's shapes, unpacked. */
 export function giveShapes(pack: string, raw: ArrayBuffer): void {
+  if (shapes.has(pack)) levels.clear();
+  if (deferred.delete(pack)) for (const [name] of pieces(pack)) missing.delete(name);
   shapes.set(pack, raw);
+  revision++;
+}
+
+async function fetchPack(url: string) {
+  const r = await fetch(url);
+  if (!r.ok || !r.body) throw new Error(`${r.status}`);
+  return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 }
 
 /** Fetch and unpack every pack. A pack that does not come leaves its places bare, and says so once. */
-export async function loadPacks(base = `${import.meta.env.BASE_URL}packs/`): Promise<void> {
-  // (?packs=off: the street as it was before them, for before and after)
+export async function loadPacks(base = `${import.meta.env.BASE_URL}packs/`, stage = false): Promise<void> {
   if (new URLSearchParams(location.search).get('packs') === 'off') return;
-  await Promise.all(
-    PACK_NAMES.map(async (name) => {
+  await Promise.all(PACK_NAMES.map(async pack => {
+    if (stage && splitPacks.includes(pack)) {
       try {
-        const r = await fetch(`${base}${name}.pack`);
-        if (!r.ok || !r.body) throw new Error(`${r.status}`);
-        giveShapes(name, await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
-      } catch (e) {
-        console.warn(`packs: ${name} did not come (${e instanceof Error ? e.message : e})`);
+        const raw = await fetchPack(base + pack + '.ride.pack');
+        const defs = pieces(pack);
+        for (const [, def] of defs) for (const [v, n, i, k] of def.levels) {
+          if (v + n * 16 > raw.byteLength || i + k * 2 > raw.byteLength) throw new Error('Short pack');
+        }
+        giveShapes(pack, raw);
+        for (const [name, def] of defs) if (later(name, def)) missing.add(name);
+        deferred.set(pack, base + pack + '.detail.pack');
+        return;
+      } catch { /* Old deployment or interrupted ride pack. Use the complete file. */ }
+    }
+    try {
+      giveShapes(pack, await fetchPack(base + pack + '.pack'));
+    } catch (e) {
+      console.warn(`packs: ${pack} did not come (${e instanceof Error ? e.message : e})`);
+    }
+  }));
+}
+
+/** Publish a pack's close shapes together. Until then the field shows its
+ * middle shapes, including after an interrupted detail download. */
+export async function finishPacks(): Promise<void> {
+  await Promise.all([...deferred].map(async ([pack, url]) => {
+    try {
+      const raw = shapes.get(pack)!;
+      const data = new Uint8Array(await fetchPack(url));
+      const defs = pieces(pack);
+      const runs = detailRuns(defs);
+      if (runs.reduce((n, [, len]) => n + len, 0) !== data.length) throw new Error('Short detail pack');
+      if (raw !== shapes.get(pack)) return;
+      const dst = new Uint8Array(raw);
+      let offset = 0;
+      for (const [at, len] of runs) {
+        dst.set(data.subarray(offset, offset + len), at);
+        offset += len;
       }
-    }),
-  );
+      deferred.delete(pack);
+      for (const [name] of defs) missing.delete(name);
+      revision++;
+    } catch (e) {
+      console.warn('Keeping middle detail for ' + pack, e);
+    }
+  }));
 }
 
 export interface Level {
@@ -87,6 +150,7 @@ const levels = new Map<string, Level | null>();
 
 /** One level of a piece, or null when its shapes are not here. */
 export function levelOf(name: string, lod: number): Level | null {
+  if (lod === 0 && !detailReady(name)) lod = 1;
   const key = `${name}.${lod}`;
   let l = levels.get(key);
   if (l !== undefined) return l;

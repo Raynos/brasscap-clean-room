@@ -95,6 +95,26 @@ describe.each([1, 2, 3] as const)('layout %i', (k) => {
     });
   });
 
+  for (const hand of ['left', 'right']) it('selects every picture from the ' + hand + ' thumb in both orientations', () => {
+    each((_, W, H, side) => {
+      const ring = boxOf(side.ring, W, H);
+      const own = boxOf(placeOf(side, 'wheel'), W, H);
+      const mirror = ((own.x < W / 2) === (hand === 'left')) ? 1 : -1;
+      const targets = WHEEL.map(({ id, at }) => ({
+        id,
+        x: mirror * (ring.x + ring.w / 2 + Math.sin(at) * side.ring.w - own.x - own.w / 2) - 6,
+        y: ring.y + ring.h / 2 - Math.cos(at) * side.ring.w - own.y - own.h / 2 + 4,
+      }));
+      for (const t of targets) {
+        expect(wheelPick(t.x, t.y, () => true, targets)).toBe(t.id);
+        expect(wheelPick(t.x + 22, t.y, () => true, targets)).toBe(t.id);
+        expect(wheelPick(t.x, t.y, id => id !== t.id, targets)).toBeNull();
+      }
+      expect(wheelPick(0, -400, () => true, targets)).toBe('holster');
+      expect(wheelPick(0, 0, () => true, targets)).toBeNull();
+    });
+  });
+
   it('the open wheel is on the glass, its things clear of each other', () => {
     each((_, W, H, side) => {
       const c = boxOf(side.ring, W, H);

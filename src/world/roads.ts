@@ -226,6 +226,14 @@ export function roadEdge(x: number, z: number): number {
  * shader cuts the wheel ruts from B, so they stay sharp however coarse the mask.
  */
 export const RUT_SPAN = 12;
+
+// The cattle cut across the wagon road, between the trough and the rail.
+// Wear only: no wheel ruts, and the ranch's existing pasture stays seeded.
+export const BARN_PATH: Road = {
+  id: 'barn_path', width: 1.8, wear: 0.96,
+  pts: [[430, 237], [429.3, 245], [429.1, 251], [428.6, 255.5], [427.2, 259.7], [424.1, 264.3], [422.2, 267.8]],
+};
+
 export function buildRoadMask(heightAt: (x: number, z: number) => number): THREE.CanvasTexture {
   const S = 1024;
   const cv = document.createElement('canvas');
@@ -238,7 +246,7 @@ export function buildRoadMask(heightAt: (x: number, z: number) => number): THREE
   ctx.lineJoin = 'round';
   ctx.globalCompositeOperation = 'lighten';
   for (const pass of [0, 1]) {
-    for (const r of ROADS) {
+    for (const r of [...ROADS, BARN_PATH]) {
       const wear = r.wear ?? 1;
       for (let i = 0; i < r.pts.length - 1; i++) {
         const a = r.pts[i]!;

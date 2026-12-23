@@ -88,11 +88,9 @@ export function syncAir(open = 1): void {
   air.time.value = atmo.uTime.value;
 }
 
-const noise = noiseTexture();
-const cloudTex = cloudTexture();
-const C = (p: any) => texture(cloudTex, p);
+const C = (p: any) => texture(cloudTexture(), p);
 /** The room's tiling noise: r low, g mid, b fine, a white. */
-export const N = (p: any) => texture(noise, p);
+export const N = (p: any) => texture(noiseTexture(), p);
 /** 1 below `a`, 0 above `b`, a < b (WGSL leaves smoothstep with reversed edges undefined). */
 export const fall = (a: any, b: any, x: any) => float(1).sub(smoothstep(a, b, x));
 /** An sRGB byte colour as a linear constant. */
@@ -340,7 +338,7 @@ export const skyBackground = Fn(() => {
   // cells round the sky, so no seam. Drawn first as a height line over the base they were mountain
   // ranges, whatever the noise: a cloud's outline is circles, and a height line has none.)
   const brg = atan(d.z, d.x).mul(1 / (2 * Math.PI));
-  const C0 = (p: any) => texture(cloudTex, p, float(0));
+  const C0 = (p: any) => texture(cloudTexture(), p, float(0));
   const lobeRnd = (x: any, o: number) => fract(sin(x.mul(12.9898).add(o)).mul(43758.5453));
   const heapTh = 0.46;
   for (let k = 0; k < 3; k++) {

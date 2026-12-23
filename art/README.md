@@ -90,8 +90,9 @@ of every level and the corners of the near one (`verts`).
 - **Things look cream or orange.** Paint is multiplied by a warm low sun. Pick
   timber, iron, brass and dust from the names at the top of `kit.py`.
 - **Two in the same place.** Read the `why` lines before you start: the thing
-  may be made. `mission` already holds the bell rope, `street` the crates,
-  barrels, tools and the notice board, `lamps` every lantern.
+  may be made. `mission` already holds the bell rope (the mission's yard is
+  Paint's, in `graves`), `street` the crates, barrels, tools and the notice
+  board, `lamps` every lantern.
 
 Judge a piece in the game, on the simulated phone and the desktop, in its own
 place, beside its sheet in `docs/v3/art/packs`. A render here only shows shape.
