@@ -690,7 +690,10 @@
     P.shopped = secs();
     const by = (n) => Math.hypot(n.pos.x - pl().x, (n.pos.y - pl().y) * 3, n.pos.z - pl().z) + (n.def.shop === 'shop_general' ? 40 : 0);
     const who = g.rpg.npcs.list.filter((n) => SELL.includes(n.def.shop) && !(n.def.shop === 'shop_candlewick' && lvl < 13)).sort((a, b) => by(a) - by(b))[0];
-    if (!who || by(who) > 700) return;
+    // (nobody walks out of the cavern, with Crowe in sight, for a bottle: only where the shop is not much out of the way)
+    const w = wpOf(P.now.split('.')[0]);
+    const errand = w ? Math.hypot(w.x - pl().x, ((w.y ?? pl().y) - pl().y) * 3, w.z - pl().z) : 999;
+    if (!who || by(who) > Math.min(700, Math.max(150, errand * 1.2))) return;
     const at0 = tonics();
     if (!(await goto(() => ({ x: who.pos.x, y: who.pos.y, z: who.pos.z }), 2, { max: 300 }))) return;
     for (let t = 0; t < 40 && !g.rpg.panels.isOpen; t++) {
