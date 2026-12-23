@@ -11,6 +11,7 @@ import { bySize } from './small';
 import { cellKey, inRock, mesaHidden, MESA_TOP, rockSeen } from './cull-logic';
 import { RAILS } from './rails-data';
 import { guardBox } from './rails-logic';
+import { SIGN_H, SIGN_ROOM, SIGN_W, letterSign, signFont } from './signs';
 
 export const CELL = 50;
 
@@ -352,12 +353,17 @@ export class Dresser {
     this.signCell.push(cell);
   }
 
-  /** Letter every distinct board into the atlas, sized to what was asked for. */
+  /** Every distinct board in the zone, for a check that its words fit it (signs.world.test.ts). */
+  get boards(): readonly { text: string; style: SignStyle }[] {
+    return this.signCells;
+  }
+
+  /** Letter every distinct board into the atlas, each line sized to its board (signs.ts). */
   private paintSigns(): number[] {
     const COLS = SIGN_COLS;
     const ROWS = Math.ceil(this.signCells.length / COLS);
-    const CW = 512;
-    const CH = 128;
+    const CW = SIGN_W;
+    const CH = SIGN_H;
     this.signCanvas = document.createElement('canvas');
     this.signCanvas.width = COLS * CW;
     this.signCanvas.height = ROWS * CH;
@@ -381,21 +387,19 @@ export class Dresser {
       // lettering
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      const label = text.toUpperCase();
-      let size = style.sub ? 58 : 74;
-      const font = (px: number) => `700 ${px}px Copperplate, "Copperplate Gothic Bold", Rockwell, Georgia, serif`;
-      ctx.font = font(size);
-      while (ctx.measureText(label).width > CW - 56 && size > 20) ctx.font = font((size -= 3));
-      const ty = oy + (style.sub ? CH * 0.42 : CH * 0.54);
-      ctx.fillStyle = 'rgba(0,0,0,0.55)';
-      ctx.fillText(label, ox + CW / 2 + 3, ty + 4);
-      ctx.fillStyle = style.ink ?? '#f3e2b5';
-      ctx.fillText(label, ox + CW / 2, ty);
-      if (style.sub) {
-        ctx.font = font(24);
-        ctx.fillStyle = style.border ?? '#e9d3a0';
-        ctx.fillText(style.sub.toUpperCase(), ox + CW / 2, oy + CH * 0.8);
-      }
+      const lines = letterSign(text, style.sub, (words, px) => {
+        ctx.font = signFont(px);
+        return ctx.measureText(words).width;
+      });
+      lines.forEach((l, k) => {
+        ctx.font = signFont(l.size);
+        if (k === 0) {
+          ctx.fillStyle = 'rgba(0,0,0,0.55)';
+          ctx.fillText(l.text, ox + CW / 2 + 3, oy + l.y + 4, SIGN_ROOM);
+        }
+        ctx.fillStyle = k === 0 ? (style.ink ?? '#f3e2b5') : (style.border ?? '#e9d3a0');
+        ctx.fillText(l.text, ox + CW / 2, oy + l.y, SIGN_ROOM);
+      });
     });
     const uv: number[] = [];
     for (const i of this.signCell) {
