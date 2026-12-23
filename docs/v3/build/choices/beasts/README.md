@@ -62,3 +62,19 @@ using 201,688 bytes. In the simulated fight all four were drawn together
 for 80 frames. Peaks were eight draws, two per animal and 17,136 triangles.
 Two melee attacks fired. Mean update was 0.042 ms over 512 samples.
 Direct sunlight can still wash the indigo out of the top of the shell.
+
+## Cave Bat
+
+The membrane follows the elbow, wrist, four fingers and trailing feet.
+The ghost has higher ears, long points and a white bib. A common bat
+spanned up to 0.951 m in flight, 0.503 m near the end of the warning
+and 0.926 m on braking. The warning lasts one second after the game
+extends it. The camera looks slightly up at the new bat. The old bat
+was seen from slightly above, at the same scale.
+
+The old mesh had 501 triangles. The new common has 2,876 / 1,166 / 170
+and uses 162,772 bytes. In the simulated fight all four were drawn for
+77 frames, with peaks of eight draws, two per animal and 11,582 triangles.
+Mean update was 0.011 ms over 512 samples. Two swoops began. After the
+first wide frame the strip crops in on the first attacker from 0.27 to
+1.37 seconds. The white parry cue briefly covers much of this small foe.

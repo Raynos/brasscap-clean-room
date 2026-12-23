@@ -6,6 +6,7 @@ const kinds: [string, string, number, number, number][] = [
   ['coyote', 'ghost_coyote', 0.67, 0.62 * 0.42, 6000],
   ['canyon_wyrm', 'river_wyrm', 3.4 * 0.82, 0.34 * 1.25, 9000],
   ['deep_crawler', 'queensguard_crawler', 1.05 * 0.75, 1.05 * 0.55, 6000],
+  ['cave_bat', 'ghost_bat', 0.4, 0.4, 6000],
 ];
 for (const [id, rare, height, radius, cap] of kinds)
   it(id + ' keeps its hurt volume, three levels and a distinct rare outline', () => {
@@ -156,4 +157,39 @@ it('opens both claws, draws the five links back to sting, and sinks for a leap',
       expect(b.getWorldPosition(p).z - back).toBeGreaterThan(0.75);
     }
   }
+});
+
+it('folds the wrists, brings the feet through and flares near the bottom of the swoop', () => {
+  const c = buildCreature('cave_bat')!,
+    p = new T.Vector3();
+  c.root.scale.setScalar(0.6);
+  const positions = c.mesh.geometry.getAttribute('position');
+  const span = () => {
+    let min = Infinity,
+      max = -Infinity;
+    for (let i = 0; i < positions.count; i++) {
+      p.fromBufferAttribute(positions, i);
+      c.mesh.applyBoneTransform(i, p).applyMatrix4(c.mesh.matrixWorld);
+      min = Math.min(min, p.x);
+      max = Math.max(max, p.x);
+    }
+    return max - min;
+  };
+  const step = (frames: number) => {
+    for (let i = 0; i < frames; i++) c.update(1 / 60);
+    c.root.updateMatrixWorld(true);
+  };
+  step(60);
+  const feet = () => c.rig.bones[3].localToWorld(p.set(0, -0.033, -0.124)).z;
+  const start = feet();
+  c.act('swoop', 1, 0.7);
+  step(59);
+  expect(span()).toBeLessThan(0.55);
+  expect(c.head(p).y).toBeLessThan(-0.09);
+  expect(feet() - start).toBeGreaterThan(0.08);
+  step(5);
+  expect(span()).toBeLessThan(0.55);
+  step(16);
+  expect(span()).toBeGreaterThan(0.9);
+  expect(span()).toBeLessThan(0.98);
 });

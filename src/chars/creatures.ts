@@ -9,6 +9,7 @@ import { MeshBuilder, mixCol, shade, type Col, type Skin } from './build';
 import { Base, hide, lerp, smooth, zloft } from './creature';
 import type { Creature } from './creature';
 import { Flyer } from './flyers';
+import { CaveBat } from './creaturesBat';
 import { Coyote } from './creaturesCoyote';
 import { DeepCrawler } from './creaturesCrawler';
 import { canyonBones, canyonMesh, CanyonPose } from './creaturesWyrm';
@@ -960,8 +961,7 @@ export function buildCreature(look: string, seed = 1): Creature | null {
   if (WYRMS[look]) return new Wyrm(WYRMS[look]!, seed);
   if (look === 'vulture') return new Flyer('vulture', 0x3a302a, seed);
   if (look === 'bone_picker') return new Flyer('vulture', 0xcfc6b4, seed, [3.4, 0.7, 0.3]);
-  if (look === 'cave_bat') return new Flyer('bat', 0x4a3a44, seed);
-  if (look === 'ghost_bat') return new Flyer('bat', 0xd4d0dc, seed, [1.4, 2.4, 3.6]);
+  if (look === 'cave_bat' || look === 'ghost_bat') return new CaveBat(look === 'ghost_bat', seed);
   if (look === 'deep_crawler' || look === 'queensguard_crawler') return new DeepCrawler(look === 'queensguard_crawler', seed);
   if (CRAWLERS[look]) return new Crawler(CRAWLERS[look]!, seed);
   return null;
