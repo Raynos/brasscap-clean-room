@@ -79,3 +79,38 @@ at walk, 57.3 mm at trot, 7.7 mm at canter and 83.2 mm at gallop including
 the deliberate rise. At walk the near trousers still sink by up to 7 mm.
 The far leg crosses rather quickly during the vault. The hand and rein
 anchors agree within 1 mm in the fully held pose.
+
+## Free hands and a flash
+
+The default melee stance kept the knife drawn. The mount event now uses
+Combat.putAway for an idle blade. An attack or weapon press draws again.
+With no weapon both palms meet the reins. The mounts above predate the
+change. Ride-side and ride-rear were captured again with the hook active.
+
+Strap shows the simulated game paused on a repeat of the white flash.
+Read across. First row shows the control, then hiding the courier, the
+clothes and the hair in turn. Second row hides props and horse in turn,
+then dulls metal and cloth separately. Last row shows the control, then
+the directional light hidden, then the control. With clothes hidden peak
+white fell from 255 to 171. Bisecting the index range until just one
+triangle remained isolated vertices 3945, 3942 and 3946 on the back of
+the courier's leather strap at middle distance. Damage flash was zero.
+People has the findings. The precise shader cause is still open.
+
+## At rest
+
+Life compares the old and new ears, weight shift and snort. In still,
+the top row shows a weight shift and swish, the bottom a snort. Life-phone
+is the idle mare in the simulated game camera. Mounts shows both approaches
+and the head going down to graze. On level ground with the steady grazing
+input the lowest head or jaw vertex was 74–104 mm up, down from 599–612 mm.
+The muzzle reaches 47 cm beyond the extended toe. On the second frame
+the near boot is already in the iron and the other is still on the ground.
+
+Over 30 seconds at 30 Hz the hip centre travelled 40 mm each way, up from
+zero, and a point 27 cm below the last tail joint reached 500 mm from
+centre, up from 433 mm. A source 5 m to the left brought that ear to
+1.57 radians from zero. There were two automatic snorts in both runs.
+With a 2.65 rad/s turn the body banked 0.136 radians. At the end of a
+simulated brake from 13 m/s the body dropped 131 mm, up from 99 mm.
+The ear swivel is subtle at the normal camera distance.

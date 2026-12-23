@@ -4,6 +4,7 @@
   measure.py each                    every effect and loop drawn by `bench.mjs each`
   measure.py mix a.wav b.wav ...     whole minutes: loudness, peaks, bands, what is left on a phone
   measure.py mask all.wav solo.wav   how far one bus stands out of the rest of the same render
+  measure.py clicks a.wav ...        the sharpest jumps in it, and holes
   measure.py levels                  each recorded effect against the code-made one it stands in for
   measure.py words clean.mp3 a.wav  how many of a line's words a speech recogniser still gets with all the rest going
 
@@ -153,6 +154,29 @@ def each():
         print(f"loop {p.stem[5:]:14} I {r['I']:6.1f}  TP {r['TP']:6.1f}  phone {lost:+5.1f}  " + " ".join(f"{v - b.max():4.0f}" for v in b))
 
 
+def clicks(files):
+    """Clicks: a jump in the wave far beyond what is going on round it, over in a few samples."""
+    for f in files:
+        x, sr = sf.read(f, always_2d=True)
+        d = np.abs(np.diff(mono(x), n=3))
+        w = int(0.002 * sr)
+        k = len(d) // w
+        top = d[: k * w].reshape(k, w).max(1)
+        near = np.array([np.median(top[max(0, i - 25) : i + 26]) for i in range(k)])
+        rise = 20 * np.log10((top + 1e-7) / (near + 1e-6))
+        at = np.argsort(-rise)[:6]
+        gaps = env_gaps(x, sr)
+        print(f"{Path(f).stem[:26]:26} sharpest: " + ", ".join(f"{i * w / sr:.2f} s +{rise[i]:.0f} dB" for i in sorted(at)) + f"   holes of 20 ms: {gaps}")
+
+
+def env_gaps(x, sr):
+    w = int(0.02 * sr)
+    m = mono(x)
+    e = 10 * np.log10((m[: len(m) // w * w].reshape(-1, w) ** 2).mean(1) + 1e-12)
+    mid = np.array([np.median(e[max(0, i - 25) : i + 26]) for i in range(len(e))])
+    return [round(float(i * w / sr), 2) for i in np.where((e < mid - 24) & (mid > -50))[0]][:8]
+
+
 def levels():
     """Each effect with its recording, against what is written in code alone (`BENCH_BARE=1 BENCH_OUT=bare/ bench.mjs each`)."""
     print(f"{'effect':17}{'code':>7}{'taken':>7}{'louder':>8}   phone{'code':>7}{'taken':>7}{'louder':>8}")
@@ -251,6 +275,8 @@ if __name__ == "__main__":
         mix(args[1:])
     elif args[0] == "mask":
         mask(args[1], args[2])
+    elif args[0] == "clicks":
+        clicks(args[1:])
     elif args[0] == "levels":
         levels()
     elif args[0] == "words":

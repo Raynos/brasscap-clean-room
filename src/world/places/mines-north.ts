@@ -645,6 +645,8 @@ function tenement(d: Dresser, FY: number): void {
       else if (kind === 'lamps') solid(xc, y + 0.6, -0.1, BAY / 2, 0.6, 0.16);
       else if (kind === 'bunks' || kind === 'tank') {
         solid(xc, y + 1.4, -1.6, BAY / 2, 1.4, 0.8);
+        // (each stack of bunks to its front edge: he stood in the middle of one)
+        if (kind === 'bunks') for (const sx of [-1, 1]) solid(xc + sx * 0.95, y + 1.4, -1.13, 0.42, 1.4, 1.07);
         if (lv === 1) solid(xc, y - 0.12, -0.5, BAY / 2, 0.12, 0.5);
       }
     }

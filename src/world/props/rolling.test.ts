@@ -2,6 +2,9 @@ import { expect, it } from 'vitest';
 import * as THREE from 'three';
 import { buildBoxcar, buildCaboose, buildCoach, buildFlatcar, buildLoco, buildTender } from './rolling';
 import { silhouette } from './rolling-view';
+import { Suspension } from './rolling-motion';
+import type { Game } from '../../game/game';
+import type { Vehicle } from '../../game/train';
 
 it('keeps the roof and both doors clear, with nine places inside the rear lens', () => {
   const model = buildCoach(), interior = model.coach!;
@@ -81,4 +84,56 @@ it('keeps the quartered rods on their crank pins and the crossheads on their gui
       expect(end.z).toBeCloseTo(piston.position.z);
     }
   }
+});
+
+it('takes up slack and turns the trucks without accumulating errors in the wheel webs', () => {
+  const car = buildBoxcar();
+  const pos = car.mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+  const rest = pos.array.slice();
+  const sample = (i: number) => new THREE.Vector3().fromBufferAttribute(pos, i);
+  car.running(0.023, 0);
+  const bar = pos.updateRanges[0].start / 3;
+  expect(Math.abs(pos.getZ(bar) - rest[bar * 3 + 2])).toBeCloseTo(0.023);
+  const web = pos.updateRanges[2].start / 3;
+  const a = sample(web), r = 0.42, z = -car.length / 2 + 2 - 0.82;
+  car.running(-0.023, r * Math.PI / 2);
+  const b = sample(web);
+  expect(b.y - r).toBeCloseTo(z - a.z);
+  expect(b.z - z).toBeCloseTo(a.y - r);
+  car.running(0, 0);
+  expect(pos.array.every((value, i) => Math.abs(value - rest[i]) < 1e-6)).toBe(true);
+});
+
+it('passes brake load down the train and throws sparks at the rails only while slowing', () => {
+  const cars = [buildLoco(), buildTender(), buildCoach()].map((model, i) => ({
+    model, off: i * 10, rear: -5, front: 5, node: new THREE.Group(), pos: new THREE.Vector3(), yaw: 0.002, pyaw: 0,
+  })) as unknown as Vehicle[];
+  const hits: THREE.Vector3[] = [];
+  const g = {
+    train: { speed: 12, toWorld: (_v: Vehicle, p: THREE.Vector3) => p },
+    vfx: { sparks: (at: THREE.Vector3) => hits.push(at.clone()), star() {} },
+  } as unknown as Game;
+  const springs = new Suspension(cars);
+  const step = () => springs.update(g, 1 / 60, false);
+  step();
+  expect(hits).toHaveLength(0);
+  g.train.speed -= 2.6 / 60;
+  step();
+  expect(hits.map(p => p.x)).toEqual([-0.746, 0.746]);
+  expect(hits[0].y).toBeLessThan(0.1);
+  expect(Math.abs(cars[0].model.mesh.position.z)).toBeGreaterThan(Math.abs(cars[2].model.mesh.position.z));
+  for (let i = 0; i < 60; i++) step();
+  expect(hits).toHaveLength(2);
+  // Bend lean must dominate the periodic sway in either direction.
+  expect(cars[2].model.mesh.rotation.z).toBeGreaterThan(0);
+  for (const car of cars) car.yaw *= -1;
+  for (let i = 0; i < 60; i++) step();
+  expect(cars[2].model.mesh.rotation.z).toBeLessThan(0);
+  expect(cars[2].node.rotation.z).toBe(0);
+  expect(cars[2].node.position.length()).toBe(0);
+  g.train.speed = 0;
+  for (let i = 0; i < 180; i++) step();
+  expect(hits).toHaveLength(2);
+  expect(cars[2].model.mesh.rotation.z).toBeCloseTo(0, 5);
+  expect(cars[2].model.mesh.position.length()).toBeCloseTo(0, 5);
 });

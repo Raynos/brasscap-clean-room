@@ -58,9 +58,11 @@ export interface PanelDeps {
   /** Volume sliders, each 0..1. Called on change and once at start if saved settings exist. */
   onVolume?: (master: number, music: number, sfx: number, voice: number) => void;
   /** Say a script line (its number) as it comes up in a talk, or hush (null). */
-  say?: (id: string | null) => void;
+  say?: (id: string | null, words?: { who: string; text: string }) => void;
   /** Who made the voices, under the sound settings. */
   voiceCredit?: string;
+  /** And the music (its licence asks for it: docs/v3/build/licences.md). */
+  musicCredit?: string;
   /** "Save & Quit to title". Defaults to location.reload(). */
   quit?: () => string | void;
   /** "Unstuck": the nearest open ground, or pressed again soon after, the hitching post (game/unstuck.ts). */
@@ -2345,7 +2347,8 @@ export class Panels {
       ${this.slider('music', 'Music', p.music, `${Math.round(p.music * 100)}%`)}
       ${this.slider('voice', 'Voices', p.voice, `${Math.round(p.voice * 100)}%`)}
       ${this.slider('sfx', 'Effects', p.sfx, `${Math.round(p.sfx * 100)}%`)}
-      ${this.deps.voiceCredit ? `<p class="pn-note">${this.deps.voiceCredit}</p>` : ''}`;
+      ${this.deps.voiceCredit ? `<p class="pn-note">${this.deps.voiceCredit}</p>` : ''}
+      ${this.deps.musicCredit ? `<p class="pn-note">${this.deps.musicCredit}</p>` : ''}`;
   }
 
   private controlsHtml(): string {
@@ -2533,7 +2536,7 @@ export class Panels {
     this.dlgEl.innerHTML = `<div class="dl-plate"><b>${esc(name)}</b>${role ? `<small>${esc(role)}</small>` : ''}</div>
       <div class="dl-box"><button type="button" class="dl-x" data-act="bye" aria-label="Leave">${icon('close')}</button>${body}<div class="dl-acts">${acts}</div></div>`;
     this.catchEl.classList.add('on');
-    this.deps.say?.((s.k === 'line' && s.id) || null);
+    this.deps.say?.((s.k === 'line' && s.id) || null, s.k === 'line' ? s : undefined);
     if (s.k === 'line') {
       t.shown = board || matchMedia('(prefers-reduced-motion: reduce)').matches ? s.text.length : 0;
       t.t = 0;

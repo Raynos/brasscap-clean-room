@@ -1,0 +1,27 @@
+<!doctype html>
+<!-- The title with nothing else on the page: /tools/scenes/title.html?save&touch (development only). -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Title alone</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: linear-gradient(#123a52, #f08a5a); overflow: hidden; }
+    </style>
+  </head>
+  <body>
+    <script type="module">
+      import { openTitle } from '/src/title/title.ts';
+      const q = new URLSearchParams(location.search);
+      window.said = [];
+      window.title_ = openTitle({
+        root: document.body,
+        hasSave: q.has('save'),
+        touch: q.has('touch'),
+        msg: q.has('save') ? 'Your horse is saddled' : 'A long way from Fort Mercy',
+        onAnswer: (a) => window.said.push(a),
+        onPage: (p) => window.said.push(p),
+      });
+    </script>
+  </body>
+</html>
