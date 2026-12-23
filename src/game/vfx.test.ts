@@ -104,3 +104,36 @@ describe('blade and body cues', () => {
     expect(color.getW(0)).toBeLessThan(0);
   });
 });
+
+describe('travel and blast', () => {
+  it.each([['boot', 0.65], ['dodge', 0.9], ['hoof', 1.1], ['wheel', 1.1]] as const)('throws %s dust back from contact and clears on time', (kind, life) => {
+    const { fx, mesh, step, count } = stage();
+    fx.dust(at, 1, undefined, along, kind);
+    step(0.15);
+    expect(count()).toBeGreaterThan(12);
+    const pos = mesh.geometry.attributes.position;
+    let x = 0;
+    for (let i = 0; i < count() * 3; i++) x += pos.getX(i);
+    expect(x).toBeLessThan(0);
+    step(life - 0.15 + 0.001);
+    expect(count()).toBe(0);
+  });
+
+  it('bounds the buffers, recycles a full pool and shrinks blast smoke to nothing', () => {
+    const { fx, scene, step, count, mesh } = stage();
+    const points = scene.children.find(o => o instanceof THREE.Points) as THREE.Points;
+    for (let i = 0; i < 2; i++) {
+      fx.burst(at, { n: 3100, speed: [0,0], life: [0.1,0.1], size: [0.1,0.2], color: [1,1,1] });
+      step(0.02);
+      expect(points.geometry.drawRange.count).toBe(2600);
+      expect(mesh.geometry.attributes.position.count / 3 + points.geometry.drawRange.count * 2).toBeLessThan(12000);
+      step(0.11);
+    }
+    fx.explosion(at);
+    step(0.08);
+    expect(count()).toBeGreaterThan(90);
+    expect(points.geometry.drawRange.count).toBe(0);
+    step(2.2);
+    expect(count()).toBe(0);
+  });
+});

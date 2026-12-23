@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { lights } from '../render/lit';
 import { atmo } from '../render/atmosphere';
 import { fxLight } from '../base/ports';
+import { bedAt, BEDS, dip } from '../world/beds';
 import { RIVER_Y } from '../world/layout';
 import type { Surface } from './vfx-surface';
 
@@ -37,7 +38,7 @@ void main() {
   gl_FragColor = vec4(vCol.rgb * cover, vCol.a < 0.0 ? 0.0 : cover);
 }`;
 
-type Cut = 'soil' | 'chip' | 'splinter' | 'drop' | 'spark' | 'gold' | 'grit';
+type Cut = 'dust' | 'smoke' | 'fire' | 'soil' | 'chip' | 'splinter' | 'drop' | 'spark' | 'gold' | 'grit';
 interface P {
   shape?: Cut;
   x: number;
@@ -106,6 +107,22 @@ type Rgb = [number, number, number];
 const tint: Rgb = [0, 0, 0], shade: Rgb = [0, 0, 0];
 const up = new THREE.Vector3(0, 1, 0);
 const wet = new THREE.Vector3();
+const back = new THREE.Vector3();
+const soilColor = new THREE.Color();
+const CAMP: Burst[] = [
+  { n: 2, speed: [0.2, 0.7], life: [0.35, 0.7], size: [0.28, 0.5], grow: 0.25, color: [7, 2.6, 0.5], add: true, up: 1.9, spread: 0.16, drag: 0.6 },
+  { n: 1, speed: [0.3, 1.2], life: [0.8, 1.8], size: [0.03, 0.05], color: [8, 3.4, 0.8], add: true, up: 2.4, spread: 0.2, gravity: -1.2 },
+  { n: 1, speed: [0.1, 0.4], life: [1.6, 3], size: [0.35, 0.5], grow: 3.4, color: [0.26, 0.22, 0.22], alpha: 0.2, up: 1.4, drag: 0.3 },
+];
+type Travel = 'hoof' | 'boot' | 'wheel' | 'dodge';
+const travel: Burst = { shape: 'dust', n: 1, dir: back, cone: 0.49, speed: [0, 0], life: [0, 0], size: [0, 0], grow: 2.1, color: [0,0,0], alpha: 0.64, drag: 2.6, spread: 0.055 };
+const grit: Burst = { shape: 'soil', n: 2, dir: back, cone: 0.54, speed: [1.3, 3.9], life: [0.2, 0.42], size: [0.023, 0.048], color: travel.color, up: 0.95, gravity: 10 };
+function widthAt(w: number, scale: number, d: number, lo: number, hi: number, k: number) {
+  return THREE.MathUtils.clamp(w * scale * k / d, lo, hi) * d / scale;
+}
+function markPoint(m: Mark, out: THREE.Vector3, a: number, b: number) {
+  return out.copy(m.at).addScaledVector(m.n, 0.012).addScaledVector(m.u, a * m.size).addScaledVector(_side, b * m.size);
+}
 function rgb(out: Rgb, r: number, g: number, b: number): Rgb {
   out[0] = r;
   out[1] = g;
@@ -439,8 +456,9 @@ const HOLE_COL: Rgb = [0.05, 0.03, 0.02];
 
 export class Vfx {
   private ps: P[] = [];
-  private free: number[] = [];
-  private livePs: number[] = [];
+  private free = new Uint16Array(MAX);
+  private livePs = new Uint16Array(MAX);
+  private alive = 0;
   private geo: THREE.BufferGeometry;
   private pos: Float32Array;
   private col: Float32Array;
@@ -471,7 +489,7 @@ export class Vfx {
   constructor(scene: THREE.Scene) {
     for (let i = 0; i < MAX; i++) {
       this.ps.push({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 0, max: 1, s0: 1, s1: 1, r: 1, g: 1, b: 1, a: 1, add: false, grav: 0, drag: 0 });
-      this.free.push(MAX - 1 - i);
+      this.free[i] = i;
     }
     this.pos = new Float32Array(MAX * 3);
     this.col = new Float32Array(MAX * 4);
@@ -519,8 +537,8 @@ export class Vfx {
   // ------------------------------------------------------------ emitters
   burst(at: THREE.Vector3, o: Burst): void {
     for (let i = 0; i < o.n; i++) {
-      const id = this.free.pop();
-      if (id === undefined) return;
+      if (this.alive >= MAX) return;
+      const id = this.free[this.alive];
       const p = this.ps[id]!;
       p.shape = o.shape;
       // direction
@@ -566,13 +584,36 @@ export class Vfx {
       p.add = !!o.add;
       p.grav = o.gravity ?? 0;
       p.drag = o.drag ?? 0;
-      this.livePs.push(id);
+      this.livePs[this.alive++] = id;
     }
   }
 
-  /** Kicked-up dust: footfalls, landings, bullets in dirt. */
-  dust(at: THREE.Vector3, amount = 1, tint: [number, number, number] = [0.95, 0.62, 0.38]): void {
-    this.burst(at, { n: Math.round(5 * amount), speed: [0.3, 1.6 * Math.sqrt(amount)], life: [0.5, 1.1], size: [0.25, 0.5 * Math.sqrt(amount) + 0.2], grow: 2.6, color: tint, alpha: 0.34, drag: 2.4, up: 0.5, spread: 0.2 * amount, gravity: -0.15 });
+  /** Freeze the local sandstone and travel direction at contact. */
+  dust(at: THREE.Vector3, amount = 1, color?: Rgb, forward?: THREE.Vector3, kind?: Travel): void {
+    const boot = kind === 'boot', hoof = kind === 'hoof', dodge = kind === 'dodge';
+    const size = Math.sqrt(amount);
+    const gc = atmo.uGroundCol.value;
+    soilColor.setHex(BEDS[bedAt(at.y - dip(at.x, at.z))].c);
+    const c = travel.color;
+    if (color) rgb(c, ...color);
+    else rgb(c, 0.21 + 1.65 * soilColor.r + gc.r * 0.52, 0.12 + 1.9 * soilColor.g + gc.g * 0.54, 0.07 + 2.3 * soilColor.b + gc.b * 0.56);
+    if (forward) back.set(-forward.x, 0, -forward.z).normalize();
+    else back.set(0, 0, 0);
+    const directed = back.lengthSq() > 0.01;
+    back.y = directed ? (hoof ? 0.46 : 0.16) : 1;
+    travel.cone = directed ? 0.43 : 1.44;
+    const speed = boot ? 2.8 : hoof ? 4.1 : dodge ? 9.4 : kind === 'wheel' ? 6.6 : 1.8 * size;
+    travel.n = Math.max(2, Math.round(5 * amount));
+    travel.speed[0] = speed * 0.29;
+    travel.speed[1] = speed;
+    travel.size[0] = 0.09 * size;
+    travel.size[1] = 0.17 * size + 0.045;
+    travel.up = hoof ? 0.68 : boot ? 0.38 : 0.51;
+    travel.life[1] = boot ? 0.65 : dodge ? 0.9 : 1.1;
+    travel.life[0] = travel.life[1] * 0.58;
+    travel.spread = boot ? 0.075 : 0.133;
+    this.burst(at, travel);
+    if (kind) this.burst(at, grit);
   }
 
   sparks(at: THREE.Vector3, dir: THREE.Vector3, n = 8): void {
@@ -655,10 +696,10 @@ export class Vfx {
   /** Dry cloth dust and a stroke carried along the blow. A finisher
    * opens a second, longer cut around the shoulder, leaving the face clear. */
   hit(at: THREE.Vector3, dir: THREE.Vector3, big = false, taken = false, finish = false): void {
-    this.burst(at, { n: big ? 7 : 4, speed: [0.8, big ? 3.6 : 2.5], dir, cone: 0.86, life: [0.22, 0.45], size: [0.11, 0.24], grow: 1.7, color: [1, 0.84, 0.68], drag: 2.7, up: 0.28, alpha: 0.46 });
+    this.burst(_p6.copy(at).addScaledVector(dir, 0.24), { n: big ? 4 : 3, speed: [1.6, big ? 4.6 : 3.8], dir, cone: 0.86, life: [0.22, 0.45], size: [0.33, 0.72], grow: 1.7, color: [1, 0.84, 0.68], drag: 2.7, up: 0.28, alpha: 0.46 });
     this.star(at, {
-      n: 1, r: (big ? 0.79 : 0.55) * (taken ? 0.72 : 1), w: big ? 0.025 : 0.017,
-      life: big ? 0.17 : 0.14, hole: 0.05, dir, fan: 0.02, tip: 0.14, add: true,
+      n: 1, r: (big ? 1.32 : 1.1) * (taken ? 0.72 : 1), w: big ? 0.046 : 0.034,
+      life: 0.135, hole: 0.05, dir, fan: 0.02, seed: 0.57, tip: 0.14, add: true,
       c0: taken ? [2.2, 0.9, 0.44] : [3.6, 2.2, 1], c1: [1.4, 1.2, 0.86],
     });
     if (finish) this.star(at, {
@@ -812,12 +853,14 @@ export class Vfx {
   }
   explosion(at: THREE.Vector3, radius = 5): void {
     const k = radius / 5;
-    this.burst(at, { n: 2, speed: [0, 0], life: [0.1, 0.14], size: [6 * k, 7.5 * k], color: [9, 6, 2.6], add: true });
-    this.burst(at, { n: 26, speed: [3, 13 * k], life: [0.25, 0.6], size: [0.6 * k, 1.5 * k], grow: 1.6, color: [8, 3.2, 0.7], add: true, drag: 3.2, up: 2 });
-    this.burst(at, { n: 30, speed: [2, 9 * k], life: [0.9, 2.2], size: [0.9 * k, 1.8 * k], grow: 2.6, color: [0.2, 0.17, 0.16], alpha: 0.6, drag: 2.2, up: 2.4, gravity: -1.2 });
-    this.burst(at, { n: 30, speed: [6, 20 * k], life: [0.5, 1.2], size: [0.07, 0.2], color: [0.55, 0.32, 0.2], gravity: 18, drag: 0.4, up: 5 });
-    this.burst(at, { n: 24, speed: [6, 22], life: [0.3, 0.8], size: [0.04, 0.08], color: [9, 5, 1.6], add: true, gravity: 12, up: 4 });
-    this.burst(at, { n: 18, speed: [2, 6 * k], life: [0.9, 1.7], size: [0.8, 1.6], grow: 2.4, color: [0.95, 0.62, 0.38], alpha: 0.3, drag: 1.8, spread: radius * 0.4 });
+    // A few solid pieces whose silhouettes collapse as they cool. No
+    // screen-sized billboards between the eye and the blast.
+    const near = at.distanceToSquared(this.eye) < 12;
+    // Newest particles are visited first. Draw the flash over the smoke.
+    this.burst(at, { shape: 'fire', n: near ? 1 : 2, speed: [1, 4 * k], dir: up, cone: 1.24, life: [0.24, 0.38], size: [0.69 * k, 1.02 * k], grow: 1.32, color: [5, 1.35, 0.16], drag: 2.1, up: 0.6 });
+    this.burst(at, { shape: 'smoke', n: near ? 4 : 6, speed: [2.5, 8 * k], dir: up, cone: 1.45, life: [1.4, 2.2], size: [0.54 * k, 0.94 * k], grow: 2.1, color: [0.26, 0.16, 0.13], drag: 2.4, up: 4.4, gravity: -1.1 });
+    this.burst(at, { shape: 'chip', n: 15, spread: 0.39 * k, speed: [5, 16 * k], life: [0.5, 1.2], size: [0.07, 0.2], color: [0.46, 0.29, 0.17], gravity: 18, drag: 0.4, up: 5 });
+    this.burst(at, { shape: 'spark', n: 14, spread: 0.32 * k, speed: [7, 19], dir: up, cone: 1.39, life: [0.23, 0.6], size: [0.41, 1.14], color: [9, 4, 0.52], add: true, gravity: 15, up: 3 });
     this.ring(at, 0.5, radius * 1.25, 0.32, [5, 3.4, 1.8]);
     lights.add(_v.copy(at).setY(at.y + 1), 0xff9a3a, radius * 5, { ttl: 0.35, priority: 9, intensity: 4 });
   }
@@ -847,59 +890,56 @@ export class Vfx {
       const u = m.u;
       const n = m.n;
       _side.crossVectors(n, u);
-      const s = m.size;
-      // a point on the surface: `a` along the mark, `b` across it
-      const at = (out: THREE.Vector3, a: number, b: number) => out.copy(m.at).addScaledVector(n, 0.012).addScaledVector(u, a * s).addScaledVector(_side, b * s);
       if (m.kind === 'scuff') {
         // a kite dragged out the way the blow went, and the heel of it darker
         const w = 0.13 + 0.05 * m.seed;
-        at(_p0, -0.16, 0);
-        at(_p1, 0.05, w);
-        at(_p2, 0.05, -w);
-        at(_p3, 0.62 + 0.2 * m.seed, 0.04 * (m.seed - 0.5));
+        markPoint(m, _p0, -0.16, 0);
+        markPoint(m, _p1, 0.05, w);
+        markPoint(m, _p2, 0.05, -w);
+        markPoint(m, _p3, 0.62 + 0.2 * m.seed, 0.04 * (m.seed - 0.5));
         f.tri(_p0, _p1, _p2, MARK_COL, 0.5 * al);
         f.tri(_p1, _p3, _p2, MARK_COL, 0.5 * al, 0.12 * al, 0.5 * al);
         // a second, shorter drag beside it
-        at(_p0, -0.05, w * 1.5);
-        at(_p1, 0.1, w * 2.3);
-        at(_p2, 0.42, w * 1.9);
+        markPoint(m, _p0, -0.05, w * 1.5);
+        markPoint(m, _p1, 0.1, w * 2.3);
+        markPoint(m, _p2, 0.42, w * 1.9);
         f.tri(_p0, _p1, _p2, MARK_COL, 0.4 * al, 0.4 * al, 0.08 * al);
       } else if (m.kind === 'print') {
         // a sole cut to a toe, and a heel behind it
-        at(_p0, 0.02, -0.042);
-        at(_p1, 0.02, 0.042);
-        at(_p2, 0.13, 0.055);
-        at(_p3, 0.13, -0.055);
+        markPoint(m, _p0, 0.02, -0.042);
+        markPoint(m, _p1, 0.02, 0.042);
+        markPoint(m, _p2, 0.13, 0.055);
+        markPoint(m, _p3, 0.13, -0.055);
         f.tri(_p0, _p1, _p2, MARK_COL, 0.56 * al);
         f.tri(_p0, _p2, _p3, MARK_COL, 0.56 * al);
-        at(_p0, 0.2, 0.012);
-        at(_p1, 0.2, -0.03);
+        markPoint(m, _p0, 0.2, 0.012);
+        markPoint(m, _p1, 0.2, -0.03);
         f.tri(_p3, _p2, _p0, MARK_COL, 0.56 * al, 0.56 * al, 0.4 * al);
         f.tri(_p3, _p0, _p1, MARK_COL, 0.56 * al, 0.4 * al, 0.4 * al);
-        at(_p0, -0.1, -0.036);
-        at(_p1, -0.1, 0.036);
-        at(_p2, -0.03, 0.04);
-        at(_p3, -0.03, -0.04);
+        markPoint(m, _p0, -0.1, -0.036);
+        markPoint(m, _p1, -0.1, 0.036);
+        markPoint(m, _p2, -0.03, 0.04);
+        markPoint(m, _p3, -0.03, -0.04);
         f.tri(_p0, _p1, _p2, MARK_COL, 0.62 * al);
         f.tri(_p0, _p2, _p3, MARK_COL, 0.62 * al);
-        at(_p2, -0.125, 0);
+        markPoint(m, _p2, -0.125, 0);
         f.tri(_p0, _p2, _p1, MARK_COL, 0.62 * al);
       } else if (m.kind === 'pock') {
         // the hole, and the cracks it starts
         for (let i = 0; i < 5; i++) {
           const a0 = m.seed * 6 + (i / 5) * 6.2832;
           const a1 = m.seed * 6 + ((i + 1) / 5) * 6.2832;
-          at(_p0, 0, 0);
-          at(_p1, Math.cos(a0), Math.sin(a0));
-          at(_p2, Math.cos(a1), Math.sin(a1));
+          markPoint(m, _p0, 0, 0);
+          markPoint(m, _p1, Math.cos(a0), Math.sin(a0));
+          markPoint(m, _p2, Math.cos(a1), Math.sin(a1));
           f.tri(_p0, _p1, _p2, HOLE_COL, 0.8 * al, 0.6 * al, 0.6 * al);
         }
         for (let i = 0; i < 3; i++) {
           const a0 = m.seed * 9 + (i / 3) * 6.2832 + hash(i, m.seed);
           const r1 = 1.9 + 1.4 * hash(i + 3, m.seed);
-          at(_p0, Math.cos(a0 - 0.22) * 0.9, Math.sin(a0 - 0.22) * 0.9);
-          at(_p1, Math.cos(a0 + 0.22) * 0.9, Math.sin(a0 + 0.22) * 0.9);
-          at(_p2, Math.cos(a0) * r1, Math.sin(a0) * r1);
+          markPoint(m, _p0, Math.cos(a0 - 0.22) * 0.9, Math.sin(a0 - 0.22) * 0.9);
+          markPoint(m, _p1, Math.cos(a0 + 0.22) * 0.9, Math.sin(a0 + 0.22) * 0.9);
+          markPoint(m, _p2, Math.cos(a0) * r1, Math.sin(a0) * r1);
           f.tri(_p0, _p1, _p2, MARK_COL, 0.5 * al, 0.5 * al, 0.1 * al);
         }
       } else {
@@ -910,9 +950,9 @@ export class Vfx {
           const a1 = ((i + 1) / k) * 6.2832;
           const r0 = 0.7 + 0.3 * hash(i, m.seed);
           const r1 = 0.7 + 0.3 * hash((i + 1) % k, m.seed);
-          at(_p0, 0, 0);
-          at(_p1, Math.cos(a0) * r0 * 1.5, Math.sin(a0) * r0);
-          at(_p2, Math.cos(a1) * r1 * 1.5, Math.sin(a1) * r1);
+          markPoint(m, _p0, 0, 0);
+          markPoint(m, _p1, Math.cos(a0) * r0 * 1.5, Math.sin(a0) * r0);
+          markPoint(m, _p2, Math.cos(a1) * r1 * 1.5, Math.sin(a1) * r1);
           f.tri(_p0, _p1, _p2, MARK_COL, 0.34 * al, 0.1 * al, 0.1 * al);
         }
       }
@@ -924,6 +964,32 @@ export class Vfx {
     _v.set(p.x, p.y, p.z);
     const z = _a.subVectors(_v, this.eye).dot(_f);
     if (z < 0.45) return;
+    if (p.shape === 'dust' || p.shape === 'fire' || p.shape === 'smoke') {
+      const dust = p.shape === 'dust', fire = p.shape === 'fire';
+      const r = Math.min(z * (dust ? 0.074 : 0.128), p.s0 + (p.s1 - p.s0) * Math.min(1, u * 2.3))
+        * (1 - sstep(dust ? 0.55 : 0.43, 1, u)) * sstep(0.45, 1.22, z);
+      if (r < 0.006) return;
+      const a = dust ? p.a * (1 - u * u) : 1;
+      const light = fire ? 1 : fxLight.value;
+      const sun = atmo.uSunDir.value;
+      const sx = sun.dot(_r), sy = sun.dot(_u);
+      rgb(tint, p.r * light * 1.68, p.g * light * 1.53, p.b * light * 1.25);
+      rgb(shade, p.r * light * 0.43, p.g * light * 0.45, p.b * light * 0.53);
+      if (fire) rgb(shade, 2.4, 0.39, 0.038);
+      const turn = id * 2.4 + u * 0.46;
+      const h = dust ? 0.59 : fire ? 0.63 : 0.91;
+      _p0.copy(_v).addScaledVector(_r, Math.cos(turn) * r).addScaledVector(_u, Math.sin(turn) * r * h);
+      for (let j = 1; j <= 6; j++) {
+        const angle = turn + j * Math.PI / 3;
+        const x = Math.cos(angle), y = Math.sin(angle);
+        const size = j % 2 === 0 ? r : r * 0.83;
+        _p1.copy(_v).addScaledVector(_r, x * size).addScaledVector(_u, y * size * h);
+        const lit = x * (sx * 0.866 - sy * 0.5) + y * (sy * 0.866 + sx * 0.5);
+        this.facets.tri(_v, _p0, _p1, lit > 0 ? tint : shade, a);
+        _p0.copy(_p1);
+      }
+      return;
+    }
     const alpha = sstep(0.45, 1.42, z) * p.a * (1 - u * u);
     const spark = p.shape === 'spark', drop = p.shape === 'drop';
     const rad = Math.min(p.s0, z * 0.064);
@@ -942,7 +1008,10 @@ export class Vfx {
     rgb(tint, p.r * light, p.g * light, p.b * light);
     rgb(shade, tint[0] * 0.56, tint[1] * 0.48, tint[2] * 0.45);
     if (p.shape === 'soil') {
-      if (_b.dot(atmo.uSunDir.value) < 0) _p2.copy(_v).addScaledVector(_b, -w), _p3.copy(_v).addScaledVector(_b, w);
+      if (_b.dot(atmo.uSunDir.value) < 0) {
+        _p2.copy(_v).addScaledVector(_b, -w);
+        _p3.copy(_v).addScaledVector(_b, w);
+      }
       rgb(tint, p.r * light * 1.9, p.g * light * 2.1, p.b * light * 2.3);
       rgb(shade, p.r * light * 0.25, p.g * light * 0.18, p.b * light * 0.14);
     }
@@ -965,9 +1034,9 @@ export class Vfx {
       this.fireAcc = 0;
       for (const f of this.fires) {
         if (f.distanceToSquared(camera.position) > 70 * 70) continue;
-        this.burst(f, { n: 2, speed: [0.2, 0.7], life: [0.35, 0.7], size: [0.28, 0.5], grow: 0.25, color: [7, 2.6, 0.5], add: true, up: 1.9, spread: 0.16, drag: 0.6 });
-        if (Math.random() < 0.5) this.burst(f, { n: 1, speed: [0.3, 1.2], life: [0.8, 1.8], size: [0.03, 0.05], color: [8, 3.4, 0.8], add: true, up: 2.4, spread: 0.2, gravity: -1.2 });
-        if (Math.random() < 0.35) this.burst(_v.copy(f).setY(f.y + 0.9), { n: 1, speed: [0.1, 0.4], life: [1.6, 3], size: [0.35, 0.5], grow: 3.4, color: [0.26, 0.22, 0.22], alpha: 0.2, up: 1.4, drag: 0.3 });
+        this.burst(f, CAMP[0]);
+        if (Math.random() < 0.5) this.burst(f, CAMP[1]);
+        if (Math.random() < 0.35) this.burst(_v.copy(f).setY(f.y + 0.9), CAMP[2]);
       }
     }
 
@@ -984,14 +1053,13 @@ export class Vfx {
     const wind = 0.5 + atmo.uDust.value * 6;
     let n = 0;
     const live = this.livePs;
-    for (let i = live.length - 1; i >= 0; i--) {
+    for (let i = this.alive - 1; i >= 0; i--) {
       const id = live[i]!;
       const p = this.ps[id]!;
       p.life -= dt;
       if (p.life <= 0) {
-        live[i] = live[live.length - 1]!;
-        live.pop();
-        this.free.push(id);
+        live[i] = live[--this.alive];
+        this.free[this.alive] = id;
         continue;
       }
       const dr = Math.exp(-p.drag * dt);
@@ -1056,14 +1124,13 @@ export class Vfx {
       // Its width is held on screen, not in the world: a hot core a pixel or two wide inside a soft
       // edge of its own colour, never more than a dozen pixels across however near the lens it passes
       // (in metres with no limit it was a milky band 60 to 120 px wide beside the drifter).
-      const px = (d: number, lo: number, hi: number, k: number) => (THREE.MathUtils.clamp(((t.w * scale) / d) * k, lo, hi) * d) / scale;
-      const ca = px(da, 0.5, 1.3, 0.3);
-      const cb = px(db, 0.75, 1.8, 0.5);
-      const ha = px(da, 1.4, 4, 1);
-      const hb = px(db, 2.2, 6, 1.6);
+      const ca = widthAt(t.w, scale, da, 0.5, 1.3, 0.3);
+      const cb = widthAt(t.w, scale, db, 0.75, 1.8, 0.5);
+      const ha = widthAt(t.w, scale, da, 1.4, 4, 1);
+      const hb = widthAt(t.w, scale, db, 2.2, 6, 1.6);
       const fade = 1 - u;
-      const col: Rgb = [t.r, t.g, t.bl];
-      const hot: Rgb = [t.r + 1.5, t.g + 1.5, t.bl + 1.5];
+      const col = rgb(tint, t.r, t.g, t.bl);
+      const hot = rgb(shade, t.r + 1.5, t.g + 1.5, t.bl + 1.5);
       _p0.copy(_a).addScaledVector(_side, -ha);
       _p1.copy(_a).addScaledVector(_side, -ca);
       _p2.copy(_a).addScaledVector(_side, ca);
@@ -1083,8 +1150,8 @@ export class Vfx {
     // gun smoke, in the light it hangs in: paler than the ground and a little of its colour
     const gc = atmo.uGroundCol.value;
     const day = Math.min(1, Math.max(gc.r, gc.g, gc.b) * 1.45) * (0.35 + 0.65 * fxLight.value);
-    const top: Rgb = [day * (0.78 + 0.16 * gc.r), day * (0.74 + 0.12 * gc.g), day * (0.7 + 0.1 * gc.b)];
-    const low: Rgb = [top[0] * 0.74, top[1] * 0.7, top[2] * 0.72];
+    const top = rgb(tint, day * (0.78 + 0.16 * gc.r), day * (0.74 + 0.12 * gc.g), day * (0.7 + 0.1 * gc.b));
+    const low = rgb(shade, top[0] * 0.74, top[1] * 0.7, top[2] * 0.72);
     const drift = 0.25 + atmo.uDust.value * 3;
     for (const p of this.puffs) {
       if (!p.live) continue;
@@ -1189,7 +1256,7 @@ export class Vfx {
         const rr = s.r * (0.34 + 0.5 * e);
         const th = s.r * 0.115 * (1 - u) * (blind ? 0.6 : 1);
         const al = (u < 0.4 ? 0.88 : u < 0.7 ? 0.6 : 0.34) * Math.abs(sign);
-        const dim: Rgb = [s.c1[0] * 0.86, s.c1[1] * 0.78, s.c1[2] * 0.62];
+        const dim = rgb(tint, s.c1[0] * 0.86, s.c1[1] * 0.78, s.c1[2] * 0.62);
         for (let i = 0; i < segs; i++) {
           const f0 = i / segs;
           const f1 = (i + 1) / segs;
@@ -1230,7 +1297,7 @@ export class Vfx {
           const a1 = s.seed * 3 + ((i + 1) / 5) * 6.2832;
           _p0.copy(_a).addScaledVector(_r, Math.cos(a0) * cr).addScaledVector(_u, Math.sin(a0) * cr);
           _p1.copy(_a).addScaledVector(_r, Math.cos(a1) * cr).addScaledVector(_u, Math.sin(a1) * cr);
-          fc.tri(_a, _p0, _p1, i % 2 ? s.c1 : [s.c1[0] * 0.8, s.c1[1] * 0.8, s.c1[2] * 0.8], sign);
+          fc.tri(_a, _p0, _p1, i % 2 ? s.c1 : rgb(tint, s.c1[0] * 0.8, s.c1[1] * 0.8, s.c1[2] * 0.8), sign);
         }
       }
     }

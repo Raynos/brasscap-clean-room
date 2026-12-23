@@ -158,7 +158,7 @@ window.strip=async (start,light)=>{
       gpu.render(scene,camera);
       const w=width,h=w*.48;
       ctx.drawImage(gpu.domElement,0,(height-h)/2,w,h,590+k*299,y+2,296,138);
-      if(i<3 && k===2) {
+      if((i<3||i===12) && k===2) {
         simulate(i,1.05);
         gpu.render(scene,camera);
         ctx.drawImage(gpu.domElement,0,(height-h)/2,w,h,1188,y+2,148,69);
@@ -172,7 +172,8 @@ window.strip=async (start,light)=>{
 };
 
 // Worst close blast. Sum projected bounding areas of the submitted point
-// quads, clipped to the screen. A 96-column grid also measures their overlap.
+// quads and rasterize the clipped triangles on the same 96-column grid.
+// Count each covered sample even if depth would have rejected it.
 function overdraw() {
   const src=points.geometry.attributes, count=points.geometry.drawRange.count;
   const view=new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
@@ -192,6 +193,40 @@ function overdraw() {
     for(let j=Math.ceil(t*rows-.5);j<b*rows-.5;j++)
       for(let k=Math.ceil(l*num-.5);k<right*num-.5;k++)peak=Math.max(peak,++cells[j*num+k]);
   }
+  const mesh=scene.children.find(o=>o.isMesh&&!o.isInstancedMesh&&o.geometry.attributes.color);
+  if(mesh?.visible) {
+    const pos=mesh.geometry.attributes.position;
+    function raster(a,b,c) {
+      const edge=(p,q,x,y)=>(x-p.x)*(q.y-p.y)-(y-p.y)*(q.x-p.x);
+      const sign=Math.sign(edge(a,b,c.x,c.y));
+      if(!sign)return;
+      const l=Math.max(0,Math.floor(Math.min(a.x,b.x,c.x)));
+      const r=Math.min(num,Math.ceil(Math.max(a.x,b.x,c.x)));
+      const t=Math.max(0,Math.floor(Math.min(a.y,b.y,c.y)));
+      const d=Math.min(rows,Math.ceil(Math.max(a.y,b.y,c.y)));
+      for(let j=t;j<d;j++)for(let k=l;k<r;k++){
+        const x=k+.5,y=j+.5;
+        if(sign*edge(a,b,x,y)<0||sign*edge(b,c,x,y)<0||sign*edge(c,a,x,y)<0)continue;
+        area+=1/(num*rows);
+        peak=Math.max(peak,++cells[j*num+k]);
+      }
+    }
+    for(let i=0;i<mesh.geometry.drawRange.count;i+=3) {
+      const tri=[0,1,2].map(j=>v().fromBufferAttribute(pos,i+j).applyMatrix4(camera.matrixWorldInverse));
+      const poly=[];
+      for(let j=0;j<3;j++){
+        const a=tri[j],b=tri[(j+1)%3];
+        if(a.z<=-camera.near)poly.push(a);
+        if((a.z<=-camera.near)!==(b.z<=-camera.near))
+          poly.push(a.clone().lerp(b,(-camera.near-a.z)/(b.z-a.z)));
+      }
+      for(const p of poly){
+        p.applyMatrix4(camera.projectionMatrix);
+        p.x=(p.x+1)*num*.5;p.y=(1-p.y)*rows*.5;
+      }
+      for(let j=2;j<poly.length;j++)raster(poly[0],poly[j-1],poly[j]);
+    }
+  }
   return {area,peak};
 }
 
@@ -210,11 +245,14 @@ window.measure=async()=>{
   const rand=Math.random;
   let n=921;
   Math.random=()=>((n=Math.imul(1664525,n)+1013904223>>>0)/4294967296);
-  fire(12);
-  for(let i=0;i<40;i++){
-    fx.update(1/60,camera,innerHeight);
-    const o=overdraw();
-    maxQuads=Math.max(maxQuads,o.area);maxPeak=Math.max(maxPeak,o.peak);
+  for(let trial=0;trial<6;trial++){
+    fx.update(32,camera,innerHeight);
+    fire(12);
+    for(let i=0;i<136;i++){
+      fx.update(1/60,camera,innerHeight);
+      const o=overdraw();
+      maxQuads=Math.max(maxQuads,o.area);maxPeak=Math.max(maxPeak,o.peak);
+    }
   }
   const times=[];
   for(let run=0;run<15;run++){
@@ -235,5 +273,5 @@ window.measure=async()=>{
   }
   Math.random=rand;
   times.sort((a,b)=>a-b);
-  return {width:innerWidth,height:innerHeight,dpr:devicePixelRatio,draws,tris,maxQuads,maxPeak,median:times[times.length>>1],p95:times[Math.floor(times.length*.95)]};
+  return {width:innerWidth,height:innerHeight,dpr:devicePixelRatio,draws,tris,maxScreens:maxQuads,maxPeak,median:times[times.length>>1],p95:times[Math.floor(times.length*.95)]};
 };
