@@ -16,7 +16,7 @@ import { SEAMS } from '../world/beds';
 import { strataTexture } from '../world/terrain';
 import { N, air, fall, fogAmount, horizon, srgb, veiledNormal } from './air';
 import { cloudTexture, detailTexture } from './detail';
-import { roofed, skyVis } from './light';
+import { boreAt, fromMouth, roofed, skyVis } from './light';
 import { hewn, lodeGlow, lodeRock } from './lode';
 import { keyRim } from './rim';
 import { keyHandles } from '../render/key';
@@ -271,7 +271,7 @@ function litNodes(m: any, opts: any, u: any): void {
   if (opts.rim && u.uKeyDir) {
     // the edge the sun or the nearest lamp draws, on its own side, so a figure lifts off what is behind it
     // (twice: half is what people and beasts ask for)
-    glow = glow.add(keyRim(u.uKeyDir, u.uKeyCol).mul(u.uRim).mul(2));
+    glow = glow.add(keyRim(u.uKeyDir, u.uKeyCol, min(alb, vec3(1)).mul(drawn)).mul(u.uRim).mul(2));
   } else if (opts.rim) {
     // plants, crates and the hand at the lens: a back-light from the low sun and the sky
     const V = normalize(cameraPosition.sub(positionWorld));
@@ -333,10 +333,16 @@ export function terrainNode(): THREE.Material {
   const groundOf = (wp: any, n: any) => {
     // (all of it laid on the map. Two of these were laid by slanted projections, and a bank that
     // leaned along one's blind direction had its edge of sand and rock drawn out in long streaks:
-    // rain down the pump house's cave wall, and smears on the canyon's near rock.)
+    // rain down the pump house's cave wall, and smears on the canyon's near rock. But a map says nothing
+    // of up and down: where the ground turns over a rim the edge hung in square teeth down the wall, so
+    // there it is laid along the wall and up it. By the facet: the rounded normal still says ground on
+    // the upper half of an upright one.)
+    const sn = normalize(vSn);
+    const wall = N(vec2(select(abs(sn.x).greaterThan(abs(sn.z)), wp.z, wp.x), wp.y).div(3.3).add(0.17));
+    const lie = smoothstep(0.4, 0.75, n.y);
     const nMid = N(wp.xz.div(46)).g;
-    const nFine = N(wp.xz.div(5).add(0.31)).b;
-    const nGrain = N(wp.xz.div(3.3).add(0.17)).b;
+    const nFine = mix(wall.g, N(wp.xz.div(5).add(0.31)).b, lie);
+    const nGrain = mix(wall.b, N(wp.xz.div(3.3).add(0.17)).b, lie);
     return smoothstep(0.5, 0.9, upOf(n).add(nFine.sub(0.5).mul(0.16)).add(nGrain.sub(0.5).mul(0.3)).add(nMid.sub(0.5).mul(0.24)));
   };
   const strata = strataTexture();
@@ -356,7 +362,7 @@ export function terrainNode(): THREE.Material {
     // projection's blind direction had its grain drawn out in long streaks, like rain down the
     // pump house's cave wall and the canyon's near rock.
     const sn = normalize(vSn);
-    const grainUv = select(sn.y.greaterThan(0.65), wp.xz, vec2(select(abs(sn.x).greaterThan(abs(sn.z)), wp.z, wp.x), wp.y));
+    const grainUv = select(n.y.greaterThan(0.6), wp.xz, vec2(select(abs(sn.x).greaterThan(abs(sn.z)), wp.z, wp.x), wp.y));
     const nFine = N(grainUv.div(5).add(0.31)).b;
     const nGrain = N(grainUv.div(3.3).add(0.17)).b;
     // Rock faces: the beds by their height in the rock, the same table and the same roll the ledges
@@ -378,6 +384,12 @@ export function terrainNode(): THREE.Material {
       const lens = float(1).sub(smoothstep(thick.mul(0.5).sub(0.5), thick.mul(0.5).add(0.12), off)).mul(smoothstep(0.35, 1.3, thick));
       rock.assign(mix(rock, srgb(178, 134, 104), lens.mul(0.72)));
     }
+    // The pale cap over each mouth of the train's bore (world/ledges.ts), and the bed it grows out of,
+    // which runs back into the cliff on either side and is lost within a stone's throw.
+    // (it begins where the ledge ends: nearer, it lay across the red buttress. And its edge is a block's
+    // edge, moved by the tone of each: broken up by the fine noise it was a fringe of fur)
+    const capBed = fall(18, 46, fromMouth(wp)).mul(smoothstep(14.5, 17.5, fromMouth(wp))).mul(fall(0.8, 1.15, abs(wp.y.sub(35).add(vTone.sub(0.5).mul(2.4))))).mul(0.45);
+    rock.assign(mix(rock, srgb(208, 150, 92), max(capBed, step(6.5, vMat).mul(0.92))));
     // each block weathers to a tone of its own (baked with it), and broad stains lie over many
     rock.mulAssign(vTone.sub(0.5).mul(0.3).add(1));
     rock.mulAssign(float(1).sub(smoothstep(0.56, 0.78, nFace).mul(0.2)));
@@ -523,11 +535,20 @@ export function terrainNode(): THREE.Material {
         // (where a passage breaks out under the sky its rock is the mesa's own again: the stair's head
         // on Mission Butte lay as charcoal slabs across the courtyard)
         const under = max(float(1).sub(smoothstep(0.3, 0.7, skyVis)), float(1).sub(flatness).mul(0.92)); // a shaft's walls stay dark
-        alb.assign(mix(alb, mix(rock.mul(vec3(0.8, 0.7, 0.7)), srgb(78, 63, 62).mul(nGrain.mul(0.3).add(0.8)), flatness), under));
+        // The train's bore is cold: slate blue rock, its beds told by light and dark alone. So blue that
+        // the orange of a lamp only brings it round to violet, and what is warm in there is a timber, a
+        // face, a warning on a roof. (As the country's red rock under those lamps it was all one orange,
+        // the Queen's teeth and her mark with it. The halls in Mission Butte, far above, keep theirs.)
+        const bore = boreAt(vMat, wp);
+        const wall = mix(rock.mul(vec3(0.8, 0.7, 0.7)), vec3(0.24, 0.33, 1.2).mul(dot(rock, vec3(0.3, 0.5, 0.2))).mul(vTone.mul(0.7).add(0.65)), bore);
+        const bed = mix(srgb(78, 63, 62), srgb(50, 56, 84), bore).mul(nGrain.mul(0.3).add(0.8));
+        alb.assign(mix(alb, mix(wall, bed, flatness), under));
       })
       .ElseIf(vMat.greaterThan(2.5).and(vMat.lessThan(3.5)), () => {
-        const mrock = mix(rock, vec3(dot(rock, vec3(0.3, 0.5, 0.2))), 0.5).mul(vec3(0.6, 0.54, 0.52));
-        alb.assign(mix(mrock, srgb(84, 68, 66).mul(nGrain.mul(0.35).add(0.75)), flatness));
+        const cold = boreAt(vMat, wp);
+        const grey = dot(rock, vec3(0.3, 0.5, 0.2));
+        const mrock = mix(mix(rock, vec3(grey), 0.5).mul(vec3(0.6, 0.54, 0.52)), vec3(0.36, 0.33, 1.0).mul(grey).mul(vTone.mul(0.6).add(0.7)), cold);
+        alb.assign(mix(mrock, mix(srgb(84, 68, 66), srgb(66, 60, 82), cold).mul(nGrain.mul(0.35).add(0.75)), flatness));
         // a hewn wall is blocks and the fractures between them (lode.ts); only where no sky is seen
         alb.mulAssign(mix(float(1), hewn(vec2(along, wp.y), D), float(1).sub(flatness).mul(float(1).sub(smoothstep(0, 0.3, skyVis)))));
       })

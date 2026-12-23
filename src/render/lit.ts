@@ -13,6 +13,8 @@ export const lighting = {
   uProbe: { value: null as THREE.Texture | null },
   uProbeO: { value: new THREE.Vector3() },
   uProbeInv: { value: new THREE.Vector3(1, 1, 1) },
+  /** The two mouths of the train's bore on the map (world/rail.ts): x, z and x, z. Its cold begins inside them. */
+  uMouths: { value: new THREE.Vector4(1e6, 1e6, 1e6, 1e6) },
 };
 
 export interface LitOpts {

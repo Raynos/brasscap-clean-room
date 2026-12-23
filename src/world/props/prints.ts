@@ -212,6 +212,8 @@ function wear(c: Ctx, W: number, H: number, r: () => number, much: number, joint
 }
 
 export class PrintPage {
+  /** Re-ink only the affected cells. UVs, geometry and texture stay put. */
+  reprint?: (prefix: string, replace?: Painter['paint']) => void;
   mesh: THREE.Mesh | null = null;
   private cells = new Map<string, Cell>();
   /** Four corners a print: where, and which cell. */
@@ -323,7 +325,7 @@ export class PrintPage {
     canvas.height = H;
     const c = canvas.getContext('2d')!;
     // (Node's stand-in canvas, world/headless.node.ts, draws nothing: there the page stays blank)
-    if (typeof Path2D !== 'undefined') for (const q of this.cells.values()) {
+    const paint = (q: Cell) => {
       c.save();
       c.beginPath();
       c.rect(q.x, q.y, q.w, q.h);
@@ -331,8 +333,17 @@ export class PrintPage {
       c.translate(q.x, q.y);
       q.paint(c, q.w, q.h);
       c.restore();
-    }
+    };
+    if (typeof Path2D !== 'undefined') for (const q of this.cells.values()) paint(q);
     const tex = new THREE.CanvasTexture(canvas);
+    this.reprint = (prefix, replace) => {
+      for (const [key, q] of this.cells) if (key.startsWith('print:' + prefix)) {
+        c.clearRect(q.x, q.y, q.w, q.h);
+        if (replace) paint({ ...q, paint: (ctx, w, h) => replace(ctx, w, h, rng(key)) });
+        else paint(q);
+      }
+      tex.needsUpdate = true;
+    };
     tex.flipY = false;
     tex.colorSpace = THREE.NoColorSpace;
     tex.anisotropy = 4;
@@ -358,9 +369,9 @@ export class PrintPage {
     // (a board goes from in front of the lens: what is painted on it goes with it)
     const mat = makeLit({ map: tex, side: THREE.DoubleSide, lens: true });
     // paper torn at its edge, a stencil's ink: what is not printed is not there
-    const paint = mat as unknown as { maskNode: { and(o: unknown): unknown } | null };
+    const cut = mat as unknown as { maskNode: { and(o: unknown): unknown } | null };
     const ink = texture(tex, uv()).a.greaterThan(0.5);
-    (paint as { maskNode: unknown }).maskNode = paint.maskNode ? paint.maskNode.and(ink) : ink;
+    (cut as { maskNode: unknown }).maskNode = cut.maskNode ? cut.maskNode.and(ink) : ink;
     const mesh = new THREE.Mesh(g, mat);
     mesh.name = 'prints';
     mesh.userData.cost = 'prints';

@@ -52,6 +52,46 @@
       "size": [6.28, 2.46, 4.08],
       "max": [602, 298, 154]
     },
+    "juniper_a": {
+      "why": "sown over the open country (scatter.ts), instanced by the Dresser: the old wrung one",
+      "size": [3.42, 3.08, 2.8],
+      "max": [917, 274, 114]
+    },
+    "juniper_b": {
+      "why": "sown over the open country (scatter.ts), instanced by the Dresser: two stems",
+      "size": [3.43, 2.98, 3.17],
+      "max": [836, 252, 106]
+    },
+    "juniper_c": {
+      "why": "sown over the open country (scatter.ts), instanced by the Dresser: a young one",
+      "size": [2.33, 2.99, 2.04],
+      "max": [707, 218, 98]
+    },
+    "cottonwood_a": {
+      "why": "sown over the open country (scatter.ts), instanced by the Dresser: by water, green",
+      "size": [5.83, 7.99, 5.52],
+      "max": [1063, 318, 130]
+    },
+    "cottonwood_b": {
+      "why": "sown over the open country (scatter.ts), instanced by the Dresser: by water, turned gold",
+      "size": [5.87, 8.0, 5.22],
+      "max": [990, 296, 122]
+    },
+    "agave": {
+      "why": "sown over the open country (scatter.ts), instanced by the Dresser: in twos and threes",
+      "size": [1.19, 0.61, 1.05],
+      "max": [130, 65, 13]
+    },
+    "yucca": {
+      "why": "sown over the open country (scatter.ts), instanced by the Dresser: with its stalk",
+      "size": [1.35, 1.7, 1.33],
+      "max": [214, 99, 31]
+    },
+    "ocotillo": {
+      "why": "sown over the open country (scatter.ts), instanced by the Dresser: red at the tips",
+      "size": [1.78, 3.41, 1.58],
+      "max": [330, 200, 118]
+    },
     "pear_1": {
       "why": "every prickly pear in the country: replaces pricklyPear()",
       "size": [1.46, 1.0, 0.61],

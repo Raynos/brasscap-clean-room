@@ -20,6 +20,10 @@ export const air = {
   skyCol: uniform(atmo.uSkyCol.value),
   groundCol: uniform(atmo.uGroundCol.value),
   dust: uniform(0),
+  /** The same between the eye and what it sees: none where the eye is under rock, for no wind blows there. */
+  dustHere: uniform(0),
+  /** How far dust that no sun reaches is violet, and not the storm's amber (atmosphere.ts `uDustCool`). */
+  dustCool: uniform(0),
   fogDensity: uniform(0.00046),
   /** game time, seconds */
   time: uniform(0),
@@ -69,8 +73,8 @@ export function placeHaze(eye: THREE.Vector3): void {
   });
 }
 
-/** Copy the numbers the game animates (vectors and colours are shared by reference). */
-export function syncAir(): void {
+/** Copy the numbers the game animates (vectors and colours are shared by reference). `open`: 0 with the eye under rock, 1 in the open. */
+export function syncAir(open = 1): void {
   const line = lighting.uSunLine.value;
   if (line && sunLineMap.value !== line) {
     sunLineMap.value = line;
@@ -78,6 +82,8 @@ export function syncAir(): void {
     lineInv.value.copy(lighting.uSunLineInv.value);
   }
   air.dust.value = atmo.uDust.value;
+  air.dustHere.value = atmo.uDust.value * open;
+  air.dustCool.value = atmo.uDustCool.value;
   air.fogDensity.value = atmo.uFogDensity.value;
   air.time.value = atmo.uTime.value;
 }
@@ -101,9 +107,11 @@ export const sunAz = Fn(([d]: any) => clamp(dot(normalize(d.xz.add(1e-5)), norma
  * clear-evening purple, so a gap in a wall showed a different day.)
  */
 // (and it rolls: great soft masses of it, lighter and darker, drift across; one even tone was a wall)
-const stormCol = (k: any, d: any) => {
+// (`sun`: whether the sun gets to it. In a mesa's shade only the top of the sky does, and it is violet.)
+const stormCol = (k: any, d: any, sun: any = null) => {
   const roll = C(d.xz.div(abs(d.y).add(0.7)).mul(0.3).add(vec2(air.time.mul(0.012), 0.3)));
-  return vec3(1.0, 0.5, 0.3).mul(k.mul(0.55).add(0.68)).mul(roll.r.mul(0.7).add(roll.g.mul(0.3)).mul(0.62).add(0.7));
+  const lit = vec3(1.0, 0.5, 0.3).mul(k.mul(0.55).add(0.68));
+  return (sun ? mix(vec3(0.36, 0.2, 0.33), lit, sun) : lit).mul(roll.r.mul(0.7).add(roll.g.mul(0.3)).mul(0.62).add(0.7));
 };
 
 /** Colour of the sky right at the horizon in direction d. */
@@ -144,7 +152,7 @@ const ACROSS = vec2(-0.33, 0.944);
  * even veil that thickened with distance: at fifteen metres nothing, at a hundred an orange wall.)
  */
 const SHEETS = [[12, 0.42, 11], [27, 0.62, 19], [60, 0.8, 34], [135, 1.0, 66]];
-const billows = (cam: any, d: any, dist: any) => {
+const billows = (cam: any, d: any, dist: any, dust: any = air.dust) => {
   const light = vec3(0).toVar();
   const left = float(1).toVar();
   const k = sunAz(d);
@@ -159,8 +167,9 @@ const billows = (cam: any, d: any, dist: any) => {
     const up = C(q.add(vec2(-0.045, 0.06))).level(0).r;
     const mass = smoothstep(0.4, 0.66, n);
     const lit = clamp(n.sub(up).mul(3).add(0.6).sub(mass.mul(0.3)), 0, 1);
-    const a = float(1).sub(exp(mass.mul(much * 1.5).add(much * 0.16).mul(low).mul(air.dust).mul(smoothstep(at * 0.7, at * 1.25, dist)).negate()));
-    light.addAssign(mix(deep, pale, lit).mul(a).mul(left));
+    const a = float(1).sub(exp(mass.mul(much * 1.5).add(much * 0.16).mul(low).mul(dust).mul(smoothstep(at * 0.7, at * 1.25, dist)).negate()));
+    const sun = mix(float(1), airLit(p), air.dustCool);
+    light.addAssign(mix(mix(vec3(0.17, 0.095, 0.17), deep, sun), mix(vec3(0.46, 0.26, 0.4), pale, sun), lit).mul(a).mul(left));
     left.mulAssign(float(1).sub(a));
   });
   return vec4(light, left);
@@ -177,7 +186,7 @@ export const fogAmount = Fn(([wp, cam]: any) => {
   const dist = length(v).toVar();
   const d = v.div(max(dist, 1e-4)).toVar();
   const far = max(dist.sub(12), 0);
-  const od = air.fogDensity.mul(0.45).add(air.dust.mul(0.005)).mul(far).toVar();
+  const od = air.fogDensity.mul(0.45).add(air.dustHere.mul(0.005)).mul(far).toVar();
   const H = 46;
   const dy = d.y.mul(dist);
   const t = select(abs(dy).greaterThan(0.01), dy.div(H), float(1));
@@ -221,18 +230,18 @@ export const fogAmount = Fn(([wp, cam]: any) => {
   // (never whole: the far side of a chasm or a mesa on the skyline keeps a little of its own red and
   // its beds, where fogged to the full it was a flat card of one tone)
   const f = clamp(float(1).sub(exp(thick.negate())), 0, 0.86).toVar();
-  If(air.dust.greaterThan(0.004), () => {
+  If(air.dustHere.greaterThan(0.004), () => {
     // sand streams over the ground in long low ribbons, faster than the dust above it
     const g = dot(wp.xz, GALE);
     const c = dot(wp.xz, ACROSS);
     const off = max(wp.y.sub(lineAt(wp).g), 0);
     const snake = smoothstep(0.5, 0.74, C(vec2(g.sub(air.time.mul(13)).div(26), c.div(3.4).add(C(wp.xz.div(40)).level(0).g))).level(0).r);
-    const sand = snake.mul(exp(off.mul(-2.4))).mul(smoothstep(2, 9, dist)).mul(air.dust).mul(0.5);
-    const base = stormCol(az.mul(az), d);
-    col.assign(mix(col, base, air.dust.mul(0.85)));
+    const sand = snake.mul(exp(off.mul(-2.4))).mul(smoothstep(2, 9, dist)).mul(air.dustHere).mul(0.5);
+    const base = stormCol(az.mul(az), d, mix(float(1), sun, air.dustCool));
+    col.assign(mix(col, base, air.dustHere.mul(0.85)));
     col.assign(mix(col, base.mul(1.18), sand.div(max(sand.add(f), 1e-4))));
     f.assign(float(1).sub(float(1).sub(f).mul(float(1).sub(sand))));
-    const b = billows(cam, d, dist);
+    const b = billows(cam, d, dist, air.dustHere);
     const all = float(1).sub(b.a.mul(float(1).sub(f)));
     col.assign(b.rgb.add(col.mul(f).mul(b.a)).div(max(all, 1e-4)));
     f.assign(min(all, 0.985));
