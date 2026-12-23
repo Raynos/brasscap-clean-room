@@ -279,7 +279,8 @@ export class Folk implements Humanoid {
     }
     const head = this.rig.bones[B.head]!;
     this.root.updateWorldMatrix(true, true);
-    this.hang?.update(dt, this.root, this.holds && this.sockets.handR.userData.gripCurl !== undefined);
+    const carrying = this.holds && !this.root.userData.drawing;
+    this.hang?.update(dt, this.root, this.holds && (!carrying || this.sockets.handR.userData.gripCurl !== undefined));
     if (this.heard !== lips.n) {
       this.heard = lips.n;
       if (lips.who === this.who && lips.line) this.face.say(lips.line);
@@ -290,7 +291,7 @@ export class Folk implements Humanoid {
     const q = 1 - Math.exp(-dt * 40);
     const curl = .28 + .54 * (this.root.userData.runningGrip ?? 0);
     for (const [i, s] of [this.sockets.handL, this.sockets.handR].entries()) {
-      const target = s.userData.gripCurl ?? (s.children.length || (i && this.holds) ? 1 : curl);
+      const target = s.userData.gripCurl ?? (s.userData.hammer ? .60 : s.children.length || (i && carrying) ? 1 : curl);
       this.face.grip[i] += (target - this.face.grip[i]!) * (dt ? q : 1);
     }
     _m.copy(head.matrixWorld).invert();

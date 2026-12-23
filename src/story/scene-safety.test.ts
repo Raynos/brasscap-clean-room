@@ -239,7 +239,7 @@ it.each(SCENES)('$id keeps the clock its sound is on when play is slowed', def =
     realDt: 1 / 60, gfx: { camera: { aspect: 402 / 874 } }, train: { loco: { model: { cab: [0, 0, 0] } }, toWorld: noop },
   });
   Object.assign(st['g'].player, { pos: new Vector3() });
-  Object.assign(st, { going: [], anchor: new Vector3(), cast: { update: noop }, opening: { on: true, update: noop } });
+  Object.assign(st, { going: [], anchor: new Vector3(), cast: { update: noop, get: () => undefined }, opening: { on: true, update: noop }, npcAt: () => undefined });
   Object.assign(st.page, { soft: noop });
   expect(st.play(def.id)).toBe(true);
   for (let i = 0; i < 60; i++) st.update(1 / 240);

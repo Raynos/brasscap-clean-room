@@ -43,6 +43,8 @@ const OPENING = flag('opening');
 const AIR = flag('air');
 // (a browser of its own each run: two runs that shared one closed it under each other)
 const SESSION = process.env.LOOK_SESSION || `world-${process.pid}`;
+// (stopped half way it takes its browser with it: left open, one stood in the way of another project's measuring)
+for (const [sig, code] of [['SIGINT', 130], ['SIGTERM', 143]]) process.once(sig, () => closeSession(SESSION).finally(() => process.exit(code)));
 
 const golden = {};
 for (const l of execFileSync('node', [join(HERE, '../budget-lenses.mjs')], { encoding: 'utf8' }).trim().split('\n')) {

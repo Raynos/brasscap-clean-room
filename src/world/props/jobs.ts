@@ -42,7 +42,8 @@ export const JOB_LIST: Record<CutName, Job> = {
   peaches: { w: 0.36, stock: 'label', tone: '#f3e4bc', rows: [[['Fort Mercy', 0.55, 'slab'], ['Peaches', 1.2, 'tuscan', 'spot'], ['In syrup', 0.55, 'slab'], ['Four dozen', 0.4, 'gothic']]] },
   coffee: { w: 0.36, stock: 'label', tone: '#ecdcb0', rows: [[['Trail Coffee', 1.2, 'tuscan', 'spot'], ['On at six · on at seven', 0.45, 'gothic']]] },
   soap: { w: 0.3, stock: 'label', tone: '#f2e8d0', rows: [[['Sorrow River', 0.55, 'slab'], ['Soap', 1.3, 'tuscan', 'spot'], ['Comes up clean', 0.4, 'gothic']]] },
-  'tooth-powder': { w: 0.09, fine: 2, stock: 'label', tone: '#eee8d6', rows: [[['Halloran’s', 0.6, 'slab'], ['Tooth Powder', 1, 'tuscan', 'spot'], ['For those you have left', 0.4, 'gothic']]] },
+  // (the packet, printed large on card for the doctor's wall)
+  'tooth-powder': { w: 0.3, stock: 'label', tone: '#eee8d6', rows: [[['Halloran’s', 0.6, 'slab'], ['Tooth Powder', 1, 'tuscan', 'spot'], ['For those you have left', 0.4, 'gothic']]] },
   sunflower: { w: 0.09, fine: 2, stock: 'label', tone: '#f2e6c2', rows: [[['Sunflower', 1, 'tuscan', 'spot']], [['Pruitt’s seed · 5¢', 1, 'slab']]] },
   radish: { w: 0.09, fine: 2, stock: 'label', tone: '#f1e7cb', rows: [[['Radish', 1, 'tuscan', 'spot']], [['Pruitt’s seed', 0.8, 'slab'], ['5¢ a packet', 0.6, 'gothic']]] },
   // ---- cures

@@ -35,6 +35,8 @@ export interface Shot {
   round?: number;
   /** How tall `second` is, metres: in a fight the view tilts, and the arm grows, to have all of them in it. */
   tall?: number;
+  /** Half how wide `second` is, metres: the arm goes further round a big one. */
+  broad?: number;
 
   // ---- a set shot: the lens is placed. Any of these makes it one
   /** What it is a picture of, usually a face. Read again every frame. */
@@ -59,6 +61,8 @@ export interface Shot {
   fixed?: boolean;
   /** Laid out by hand to the last thing in it (a scene): what is near the lens is meant to be, so nothing fades, he least of all. */
   whole?: boolean;
+  /** In a scene nobody fades unless it says so here: then whoever stands between the lens and the drifter does. */
+  thin?: boolean;
   /** Metres over the subject the lens looks (under: negative), on a wide screen and on a tall one, whose bottom is thumbs and words. */
   aim?: number;
   aimTall?: number;
@@ -185,6 +189,8 @@ export const SWING = {
   widths: 1.5,
   /** His width, metres (shoulders and coat). */
   body: 0.62,
+  /** A foe no wider than this either side of his middle is a man, metres; what a bigger one has over it is swung clear as well. */
+  man: 0.45,
   /** The arm swings round him no further than this, radians (60 degrees). */
   most: 1.05,
   /** Further off than this, metres, a foe stands clear over his shoulder. */
@@ -234,7 +240,8 @@ export function pairTurn(sep: number, half: number): number {
   return Math.sign(sep) * Math.min(a / 2, most) * keep;
 }
 
-export function partSwing(off: number, dist: number, arm: number, side: -1 | 1, least = 0): { swing: number; side: -1 | 1 } {
+export function partSwing(off: number, dist: number, arm: number, side: -1 | 1, least = 0, wide = 0): { swing: number; side: -1 | 1 } {
+  const more = Math.max(0, wide - SWING.man);
   if (dist > SWING.far && !least) return { swing: 0, side };
   // (held on the side he is on until he is well over to the other: crossing takes the lens right round behind.
   // The same goes for one at his back, between him and the lens)
@@ -248,21 +255,26 @@ export function partSwing(off: number, dist: number, arm: number, side: -1 | 1, 
   const need = (SWING.widths * SWING.body) / arm;
   // how far round he must be for that: the angle grows with phi up to well past square
   let phi = least;
-  while (phi < 1.9 && partAngle(phi, dist, arm) < need) phi += 0.02;
+  while (phi < 1.9 && partAngle(phi, dist, arm) < need + moreAngle(phi, dist, arm, more)) phi += 0.02;
   if (have < phi) return { swing: -s * Math.min(SWING.most, phi - have), side: s };
   // and at his back he must be as far off the line, and off the lens: nearer it he is the wider of the two
-  if (have < Math.PI / 2 || dist > arm + SWING.past) return { swing: 0, side: s };
+  if (have < Math.PI / 2 || dist > arm + SWING.past + more) return { swing: 0, side: s };
   let back = Math.PI;
-  while (back > Math.PI / 2 && !backClear(back, dist, arm)) back -= 0.02;
+  while (back > Math.PI / 2 && !backClear(back, dist, arm, more)) back -= 0.02;
   if (have <= back) return { swing: 0, side: s };
   return { swing: s * Math.min(SWING.most, have - back), side: s };
 }
 
+/** Metres from a lens `arm` behind him to a foe `dist` from him, `phi` round from dead ahead. */
+const lensTo = (phi: number, dist: number, arm: number): number => Math.sqrt(arm * arm + dist * dist + 2 * arm * dist * Math.cos(phi));
+/** The picture (radians) `more` metres of a foe's side take from there. */
+const moreAngle = (phi: number, dist: number, arm: number, more: number): number => (more > 0 ? Math.asin(Math.min(1, more / lensTo(phi, dist, arm))) : 0);
+
 /** Is a foe `dist` behind him, `phi` round from dead ahead, clear of him and of a lens `arm` metres back? */
-function backClear(phi: number, dist: number, arm: number): boolean {
-  const lens = Math.sqrt(arm * arm + dist * dist + 2 * arm * dist * Math.cos(phi));
-  if (lens < SWING.clear) return false;
-  const half = Math.asin(Math.min(1, (SWING.body * 0.5) / lens)) + Math.asin(Math.min(1, (SWING.body * 0.5) / arm));
+function backClear(phi: number, dist: number, arm: number, more = 0): boolean {
+  const lens = lensTo(phi, dist, arm);
+  if (lens < SWING.clear + more) return false;
+  const half = Math.asin(Math.min(1, (SWING.body * 0.5 + more) / lens)) + Math.asin(Math.min(1, (SWING.body * 0.5) / arm));
   // (atan2: past the lens's own level the angle goes on growing)
   return partAngle(phi, dist, arm) > half + SWING.gap;
 }

@@ -12,7 +12,7 @@ export interface V3 {
  */
 export interface GameEvents {
   // --- combat
-  'enemy:killed': { uid: number; defId: string; level: number; pos: V3; rare: boolean; elite: boolean; boss: boolean };
+  'enemy:killed': { uid: number; defId: string; level: number; pos: V3; rare: boolean; elite: boolean; boss: boolean; /** `<region>.<camp>`, or `hap:<id>` for one a happening brought. */ camp?: string };
   'enemy:damaged': { uid: number; defId: string; amount: number; crit: boolean; pos: V3; killed: boolean };
   'enemy:aggro': { uid: number; defId: string };
   'player:damaged': { amount: number; source: string; pos?: V3 };

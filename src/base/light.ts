@@ -63,7 +63,7 @@ const SLAB = (() => {
 /** What is left of the sky's fill, by colour, on a rock face turned from that quarter. */
 const LEE = vec3(0.48, 0.56, 0.78);
 /** What fills the lee side of the canyon's lower walls, by colour, of what would fill it higher up. */
-const LOW_LEE = vec3(0.4, 0.74, 1.36);
+const LOW_LEE = vec3(0.22, 0.62, 1.6);
 /** The sky's fill, by colour, on Main Street's ground. */
 const STREET_SHADE = vec3(0.52, 0.9, 1.34);
 
@@ -215,10 +215,11 @@ class MesaAmbientNode extends THREE.AnalyticLightNode {
       builder.context.irradiance.addAssign(WEST.mul(west).mul(mix(own, float(1), afar)).mul(steep).mul(float(1).sub(air.dust.mul(0.8))).mul(Math.PI));
       // the canyon's own fill, below, comes by the same way: hard, too, or its walls were all one red
       key.assign(smoothstep(-0.15, 0.8, to));
-      const away = steep.mul(smoothstep(0.25, -0.35, to));
+      const away = steep.mul(fall(-0.35, 0.25, to));
       a.mulAssign(mix(vec3(1), LEE, away));
       // low in the canyon little red gets round to that side: under the orange rim the face is a cool plum
-      lee.assign(mix(vec3(1), LOW_LEE, away.mul(fall(80, 150, positionWorld.y))));
+      // (it begins on faces that still half look that way: only past the corner, the buttress had a brick-red side)
+      lee.assign(mix(vec3(1), LOW_LEE, steep.mul(fall(-0.2, 0.45, to)).mul(fall(80, 150, positionWorld.y))));
       a.mulAssign(lee);
       // and the lee side is not lit evenly either: the sky is paler to the north than over the land
       // the sun has left, so there too one face of a buttress stands off from the next
@@ -340,6 +341,8 @@ const _oi = new THREE.Matrix4();
 /** The evening glow in a far cliff's shadow, of the sun's own colour, and how much of it is left in the open. */
 const GLOW = vec4(0.6, 0.7, 1.1, 0);
 const GLOW_OPEN = 0.45;
+/** What a wall deep in the canyon keeps of the sun, by colour, where it does not look west. */
+const ASLANT = vec3(0.22, 0.6, 1.5);
 /** Frames a still map may stand before it is drawn again though the hero has not moved on: a door, a thing taken. */
 const STILL_FOR = 600;
 const _c = new THREE.Vector3();
@@ -450,6 +453,13 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
       // (out on the open mesa less of it: there a butte's shadow lies dark and violet across the ground)
       const glow = GLOW.mul(mix(float(1), float(GLOW_OPEN), smoothstep(0.5, 0.85, skyVis)));
       lit.addAssign(float(1).sub(lit).mul(local).mul(glow));
+      // Low in the canyon a wall that does not look west keeps little of the sun's red: it was that, and not the sky's
+      // fill, which held the shaded flank of a red butte at brick. (By the west and not by the sun, which stands a little
+      // south of it: a flank that faces south is struck squarely, and is painted plum. Not the floor.)
+      if (builder.material?.userData?.ground) {
+        const aslant = fall(0.15, 0.65, dot(normalWorld, WEST_TO)).mul(fall(0.35, 0.7, normalWorld.y)).mul(fall(80, 150, positionWorld.y));
+        lit.mulAssign(vec4(mix(vec3(1), ASLANT, aslant), 1));
+      }
       // no sun underground, whatever the maps think
       return lit.mul(smoothstep(0, 0.03, skyVis)).mul(cloudShade(positionWorld)).mul(vec4(beam, 1));
     })();

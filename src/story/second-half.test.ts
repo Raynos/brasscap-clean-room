@@ -1,7 +1,7 @@
 // The actual sets, actors and camera tracks, with an empty world behind them.
 // Include everything visible in the set, even just outside the frustum.
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { lookFor } from '../chars/looks';
 import type { Game } from '../game/game';
 import { Actor, Cast } from './actors';
@@ -37,8 +37,11 @@ function rehearsal(id: string) {
   const st = { cast, npcAt: noop } as unknown as Story;
   const rope = Object.assign(new THREE.Group(), { hang: () => rope.position.setScalar(0) });
   const train = { vehicles, quiet: false, scripted: false };
+  const boss = new Map([['deacon', 'boss_deacon'], ['hobb', 'boss_ma_hobb'], ['crowe', 'boss_crowe'], ['bess', 'boss_bess']]).get(id);
+  const resume = vi.fn();
+  const foe = { def: { id: boss }, pos: new THREE.Vector3(), body: { root: new THREE.Group() }, waitForEntrance: vi.fn(() => resume) };
   const g = {
-    train, player, terrain: { heightAt: () => 245 }, mobs: { list: [] }, cam: {}, queen: {}, sound: { cue: noop },
+    train, player, terrain: { heightAt: () => 245 }, mobs: { list: boss ? [foe] : [] }, cam: {}, queen: {}, sound: { cue: noop },
     rides: { bellRope: rope, winch: { turn: -0.37 } },
     gfx: { scene, camera, fx: { exposure: 1, vignette: 0.3, bloom: 0.5, desat: 0 }, heldEye: null },
   };
@@ -62,6 +65,11 @@ function rehearsal(id: string) {
   return (how: string, at: number) => {
     expect(d.play(def)).toBe(true);
     set.begin();
+    if (boss) {
+      expect(foe.waitForEntrance).toHaveBeenCalledOnce();
+      expect(foe.body.root.visible).toBe(false);
+      expect(resume).not.toHaveBeenCalled();
+    }
     for (let frame = 0; d.scene && frame <= def.length * 10 + 2; frame++) {
       cast.update(0.1);
       set.tick(d.t, 0.1);
@@ -80,6 +88,10 @@ function rehearsal(id: string) {
       if (how === 'strike') d.strike();
     }
     dead = false;
+    if (boss) {
+      expect(resume).toHaveBeenCalledOnce();
+      expect(foe.body.root.visible).toBe(true);
+    }
     expect(held).toBe(false);
     expect(commits).toBe(1);
     expect(releases).toBe(1);

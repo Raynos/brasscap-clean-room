@@ -52,6 +52,7 @@ export class BessSet extends SceneSet {
     this.cab.cord.visible = false;
     const node = this.cab.node;
     this.foe = g.mobs.list.find((m) => m.def.id === 'boss_bess' && !m.dead);
+    if (this.foe) this.after(this.foe.waitForEntrance());
     this.after(() => this.foe && (this.foe.body.root.visible = true));
     this.her = this.bring('bess', lookFor('boss_bess'), 9, node);
     const tools = shovel();

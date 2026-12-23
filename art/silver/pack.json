@@ -1,0 +1,141 @@
+{
+  "place": "The Mother Lode below the High Rim.",
+  "licence": "ours: art/silver/pieces.py",
+  "pieces": {
+    "silver_seam": {
+      "why": "The forked seam worked by the steam drill, set into the rock at the angle of the bank.",
+      "size": [
+        4.22,
+        3.32,
+        1.11
+      ],
+      "max": [
+        4500,
+        900,
+        300
+      ],
+      "near": [
+        9,
+        33
+      ],
+      "far": 85
+    },
+    "seam_chip": {
+      "why": "A sheared piece with a vein running through it at the edge of the drill spoil.",
+      "size": [
+        0.9,
+        0.85,
+        0.55
+      ],
+      "max": [
+        1000,
+        200,
+        80
+      ]
+    },
+    "native_ore": {
+      "why": "Broken lumps of silver knocked loose at the foot of the bank.",
+      "size": [
+        0.51,
+        0.33,
+        0.46
+      ],
+      "max": [
+        500,
+        100,
+        30
+      ]
+    },
+    "cast_silver": {
+      "why": "Three courses of cast metal, the stamped top bar knocked askew on the furnace deck, dais and shipping cases.",
+      "size": [
+        0.87,
+        0.35,
+        0.45
+      ],
+      "max": [
+        1000,
+        200,
+        80
+      ]
+    },
+    "quartz_sprout": {
+      "why": "The youngest shoots at the foot of a stand.",
+      "size": [
+        0.32,
+        0.48,
+        0.29
+      ],
+      "max": [
+        500,
+        100,
+        30
+      ]
+    },
+    "quartz_fan": {
+      "why": "Blue crystal spreading on the bank, up to a knee.",
+      "size": [
+        0.46,
+        0.72,
+        0.43
+      ],
+      "max": [
+        1000,
+        200,
+        80
+      ]
+    },
+    "quartz_spear": {
+      "why": "Tall points between the massive columns that shelter the fight.",
+      "size": [
+        0.63,
+        1,
+        0.61
+      ],
+      "max": [
+        1000,
+        200,
+        80
+      ]
+    },
+    "assay_tray": {
+      "why": "Six sorted lots on the corner of the survey map.",
+      "size": [
+        0.56,
+        0.1,
+        0.31
+      ],
+      "max": [
+        500,
+        100,
+        30
+      ]
+    },
+    "silver_dust": {
+      "why": "Ground silver for the assay beside the map.",
+      "size": [
+        0.27,
+        0.06,
+        0.2
+      ],
+      "max": [
+        500,
+        100,
+        30
+      ]
+    },
+    "split_geode": {
+      "why": "Two broken halves cut open beside the lantern on the assay table.",
+      "size": [
+        0.35,
+        0.16,
+        0.13
+      ],
+      "max": [
+        500,
+        100,
+        30
+      ]
+    }
+  }
+}

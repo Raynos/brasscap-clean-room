@@ -53,7 +53,7 @@ const LOOKOUTS = [
   344, 300, 376, 196, 392, 186, 250, 252, 447, 191, 97, 396, 150, 60, 140, 58, 300, 60, 330, 470,
 ];
 /** The layers, by the number their spots draw from: a new one takes a new number, and the others stay as they are. */
-const LAYER = { sentinel: 1, mark: 2, markSet: 3, tree: 4, rock: 5, talus: 6, scrub: 7, ground: 8, bone: 9, bar: 10, wood: 11, bank: 12, steer: 13, bunch: 14 };
+const LAYER = { sentinel: 1, mark: 2, markSet: 3, tree: 4, rock: 5, talus: 6, scrub: 7, ground: 8, bone: 9, bar: 10, wood: 11, bank: 12, steer: 13, bunch: 14, clump: 15, dung: 16 };
 /** Where a giant saguaro is wanted by name (x then z pairs): by the Lazy K's hay rack. */
 const SENTINELS = [436, 248];
 const ROCK_TAN = rgb(0xb07d5c);
@@ -477,7 +477,7 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
     // modelled into the cell, not a kind of its own: a still thing costs no draw there
     const col = rockCol(k, y, 0.3);
     const flat = rng.chance(0.6);
-    build(x, z, y - F.SL[k]! * 0.15, (m) => rock(m, rng, 0.34 * s, (flat ? 0.16 : 0.27) * s * R(0.8, 1.25), 0.27 * s, col, { style: flat ? 'slab' : 'boulder', sink: 0.35, cheap: true }), 0.7);
+    build(x, z, y - F.SL[k]! * 0.15, (m) => rock(m, rng, 0.34 * s, (flat ? 0.16 : 0.27) * s * R(0.8, 1.25), 0.27 * s, col, { style: flat && !clumped ? 'slab' : 'boulder', sink: 0.35, cheap: true }), 0.7);
     count('stone');
   };
   const putBunch = (x: number, z: number): void => {
@@ -503,8 +503,9 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
   };
 
   const SCRUB_TINT: Record<string, RGB> = {
-    sage: [1, 1, 1],
-    pale: [1.04, 1.04, 0.9],
+    // (dusty: at its full tone the low sun made paper of every bush)
+    sage: [0.58, 0.66, 0.62],
+    pale: [0.74, 0.77, 0.66],
     rabbit: [1.14, 1.04, 0.6],
     grease: [0.84, 0.95, 0.7],
     black: [0.8, 0.8, 0.6],
@@ -571,6 +572,46 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
       y,
     );
   };
+  /**
+   * A big rock as a body meets it: an upright drum of radius `r` about (x, z), its top cut to the rock
+   * drawn in `m` from the index `from` on, and drawn in where the rock is narrower. (Under a flat top he
+   * stood up to 0.7 m over the block's low side.) Draws nothing random.
+   */
+  const rockSolid = (m: MeshBuilder, from: number, x: number, y: number, z: number, r: number): void => {
+    /** The top of the drawing over (dx, dz), over the foot; -Infinity beside it. */
+    const topAt = (dx: number, dz: number): number => {
+      let top = -Infinity;
+      for (let i = from; i < m.idx.length; i += 3) {
+        const [a, b, c] = [m.idx[i]! * 3, m.idx[i + 1]! * 3, m.idx[i + 2]! * 3];
+        const [ax, az, bx, bz, cx, cz] = [m.pos[a]! - x - dx, m.pos[a + 2]! - z - dz, m.pos[b]! - x - dx, m.pos[b + 2]! - z - dz, m.pos[c]! - x - dx, m.pos[c + 2]! - z - dz];
+        const area = (bx - ax) * (cz - az) - (bz - az) * (cx - ax);
+        if (Math.abs(area) < 1e-7) continue;
+        const u = (bx * cz - bz * cx) / area;
+        const v = (cx * az - cz * ax) / area;
+        if (u < 0 || v < 0 || u + v > 1) continue;
+        top = Math.max(top, u * m.pos[a + 1]! + v * m.pos[b + 1]! + (1 - u - v) * m.pos[c + 1]! - y);
+      }
+      return top;
+    };
+    const pts: [number, number, number][] = [];
+    for (let i = 0; i < 12; i++) {
+      const [c, s] = [Math.cos((i / 6) * Math.PI), Math.sin((i / 6) * Math.PI)];
+      let k = r;
+      while (k > r * 0.4 && topAt(c * k, s * k) < 0.2) k -= r * 0.05;
+      pts.push([c * k, -0.5, s * k], [c * k, Math.max(0.2, topAt(c * k, s * k)), s * k]);
+    }
+    // its own corners, where they stand inside the drum
+    const seen = new Set<string>();
+    for (let i = from; i < m.idx.length; i++) {
+      const a = m.idx[i]! * 3;
+      const p: [number, number, number] = [m.pos[a]! - x, m.pos[a + 1]! - y, m.pos[a + 2]! - z];
+      const key = p.map((v) => v.toFixed(2)).join();
+      if (p[1] < 0.2 || Math.hypot(p[0], p[2]) > r || seen.has(key)) continue;
+      seen.add(key);
+      pts.push(p);
+    }
+    d.hull(x, z, 0, y, pts);
+  };
   const putRock = (x: number, z: number, r: number, o: RockOpts & { flat?: number; col?: RGB; solid?: boolean } = {}): void => {
     const k = at(x, z);
     const y = g.heightAt(x, z);
@@ -578,18 +619,21 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
     const style = o.style ?? 'boulder';
     const ry = r * (o.flat ?? (style === 'slab' ? R(0.3, 0.5) : style === 'block' ? R(0.8, 1.5) : style === 'cobble' ? R(0.7, 1.0) : R(0.95, 1.6)));
     const col = o.col ?? rockCol(k, y, r < 0.4 ? 0.4 : r < 0.8 ? 0.15 : 0);
+    const drawn: { m: MeshBuilder | null; from: number } = { m: null, from: 0 };
     build(
       x,
       z,
       y - sl * r * 0.5,
       (m) => {
+        drawn.m = m;
+        drawn.from = m.idx.length;
         m.rotate(R(-0.16, 0.16), 0, R(-0.16, 0.16));
         rock(m, rng, r * R(0.85, 1.2), ry, r * R(0.75, 1.1), col, { style, sink: o.sink ?? 0.32, cheap: o.cheap ?? r < 0.4, seam: o.seam ?? (r > 0.7 && rng.chance(0.3) ? 0xdcb08a : undefined) });
       },
       0.7,
     );
     claim(x, z, r * 0.9);
-    if (o.solid && r >= 0.95 && ry > 0.9) d.post(x, y - 0.5, z, r * 0.78, ry * 0.8 + 0.5);
+    if (o.solid && r >= 0.95 && ry > 0.9 && drawn.m) rockSolid(drawn.m, drawn.from, x, y, z, r * 0.78);
     count(r < 0.4 ? 'scree' : 'rock');
   };
   /** A block pile: one rock, smaller ones leaning on it, stones and grass at its foot. */
@@ -816,10 +860,12 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
       } else if (u < (acc += cotton)) {
         if (sl > 0.5 || !openBig(x, z, 2.6, 4)) continue;
         const giant = rng.chance(0.08);
-        trees(`cottonwood_${rng.pick(['a', 'a', 'b'])}`, x, z, g.heightAt(x, z), (giant ? 1.45 : 1) * R(0.72, 1.15), 0.34, 4.5, 3.5);
+        // (the yellow crown is the one bright note of the country: by the water, and nowhere else)
+        const gold = rng.pick(['a', 'b', 'b']);
+        trees(`cottonwood_${wet < 9 || bank < 2.4 ? gold : 'a'}`, x, z, g.heightAt(x, z), (giant ? 1.45 : 1) * R(0.72, 1.15), 0.34, 4.5, 3.5);
       } else if (u < (acc += mesq)) {
         if (sl > 0.45 || !openBig(x, z, 2, 4.5)) continue;
-        trees(`mesquite_${rng.pick(['a', 'b'])}`, x, z, g.heightAt(x, z), R(0.8, 1.3), 0.3, 2.4, 2.6);
+        trees(`mesquite_${rng.pick(['a', 'b', 'c'])}`, x, z, g.heightAt(x, z), R(0.8, 1.3), 0.3, 2.4, 2.6);
       } else if (u < (acc += will)) {
         if (sl > 1.1 || !open(x, z, 3, 1.5) || taken(x, z, 1)) continue;
         const v = R(0.88, 1.1);
@@ -974,6 +1020,141 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
     }
   }
 
+  // ================================================================ clumps
+  // What grows in the open grows together, with bare ground between: a big sage, tall dry grass behind it, a prickly
+  // pear beside, a tuft of green in front and stones at the foot (docs/v3/art/packs/c06-plants.jpg). Sown one by one
+  // and evenly they were a spotted cloth. Nothing in a clump is solid. (`?natoff=clump`: the even sowing, to compare.)
+  const CLUMP_STEP = 5.5;
+  const clumped = !off.includes('clump');
+  /** Where the loose cattle graze (x, z, head count, how far they have spread): it is cropped, and no clump stands there. */
+  const RANGES = [
+    [425, 254, 5, 7],
+    [438, 265, 4, 6],
+    [491, 262, 5, 10],
+  ] as const;
+  const grazed = (x: number, z: number): boolean =>
+    RANGES.some(([cx, cz, , r]) => (cx - x) ** 2 + (cz - z) ** 2 < (r + 3) ** 2) || yardCattle.some(([cx, cz]) => (cx - x) ** 2 + (cz - z) ** 2 < 3.5 ** 2);
+  const clumps = new Map<number, number[]>();
+  /** Metres to the middle of the nearest clump (99: none within four). */
+  const toClump = (x: number, z: number): number => {
+    let best = 99;
+    for (let dz = -4; dz <= 4; dz += 4) {
+      for (let dx = -4; dx <= 4; dx += 4) {
+        const a = clumps.get(bucket(x + dx, z + dz));
+        if (a) for (let i = 0; i < a.length; i += 2) best = Math.min(best, Math.hypot(a[i]! - x, a[i + 1]! - z));
+      }
+    }
+    return best;
+  };
+  const ringOfStones = (x: number, z: number, yaw: number, s: number): void => {
+    if (!open(x, z, 0.8)) return;
+    const v = R(0.85, 1.05);
+    build(x, z, g.heightAt(x, z), (m) => void (m.push().scale(s), m.field?.add('skirt', m.matrix(), { tint: [v, v, v], bare: true, low: true }), m.pop()), 1, yaw);
+    count('skirt');
+  };
+  /** One clump: `fx, fz` is the way it shows its face. */
+  const clump = (x: number, z: number, fx: number, fz: number, dry: boolean, tint: RGB): void => {
+    const side = rng.chance(0.5) ? 1 : -1;
+    const big = R(0.85, 1.15);
+    /** `a` to its right, `b` toward whoever looks. */
+    const to = (a: number, b: number): [number, number] => [x + (fz * a * side + fx * b) * big, z + (-fx * a * side + fz * b) * big];
+    const face = Math.atan2(fx, fz);
+    const [sx, sz] = to(-0.5, -0.05);
+    if (!putScrub(sx, sz, 'sage_a', tint, 1.12 * big)) return;
+    if (rng.chance(0.55)) putScrub(...to(-1.45 + R(-0.2, 0.2), -0.4 + R(-0.3, 0.3)), rng.chance(0.5) ? 'sage_a' : 'sage_c', tint, 0.66 * big);
+    const tall = (a: number, b: number, s: number): void => {
+      const [bx, bz] = to(a, b);
+      if (!open(bx, bz, 0.8)) return;
+      const k = at(bx, bz);
+      const v = R(0.95, 1.12);
+      d.put('bunch', bx, g.heightAt(bx, bz) - F.SL[k]! * 0.15, bz, R(0, 6.3), s, [v * 1.04, v, v * 0.86], s * R(1, 1.25), R(-0.08, 0.08));
+      count('bunch');
+    };
+    tall(0.25, -0.5, R(1.05, 1.4) * big);
+    if (rng.chance(0.3)) tall(R(0.8, 1.2), -0.6, R(0.75, 1) * big);
+    const pear = dry && rng.chance(0.42);
+    const [px, pz] = to(0.85, 0.05);
+    if (pear && open(px, pz, 1.6, 1) && !taken(px, pz, 0.5)) {
+      const size = R(0.95, 1.4) * big;
+      build(px, pz, g.heightAt(px, pz) - F.SL[at(px, pz)]! * 0.15, (m) => plant(m, () => pricklyPear(m, rng, size)));
+      claim(px, pz, 0.5);
+      count('pear');
+    } else if (!pear && rng.chance(0.5)) putScrub(px, pz, 'sage_c', tint, 0.8 * big);
+    // the green one, low and in front
+    const tufts = rng.int(1, 2);
+    for (let i = 0; i < tufts; i++) {
+      const [tx, tz] = to(0.1 + i * 0.5 + R(-0.15, 0.15), 0.6 + R(-0.1, 0.15));
+      if (!open(tx, tz)) continue;
+      const v = R(0.85, 1.05);
+      const s = R(0.95, 1.35) * big;
+      d.put('grass_a', tx, g.heightAt(tx, tz) - F.SL[at(tx, tz)]! * 0.12, tz, R(0, 6.3), s, [v * 0.66, v * 0.92, v * 0.5], s * R(0.9, 1.15), R(-0.1, 0.1));
+      count('tuft');
+    }
+    // the ground it holds together
+    ringOfStones(sx, sz, face + R(-0.5, 0.5), R(1.2, 1.5) * big);
+    if (rng.chance(0.6)) ringOfStones(px, pz, face + R(-0.7, 0.7) + 0.5 * side, R(0.9, 1.2) * big);
+    // (one stone the size of a hat, modelled; the small ones are a kind, for five modelled to a clump were 9 MB)
+    const [qx, qz] = to(R(-1.2, 1.4), R(0.6, 1.1));
+    if (open(qx, qz, 0.8)) {
+      const k = at(qx, qz);
+      const y = g.heightAt(qx, qz);
+      const r = R(0.14, 0.27);
+      const c = rockCol(k, y, 0.35);
+      const col: RGB = [c[0], c[1] * 1.04, c[2] * 1.25];
+      build(qx, qz, y - F.SL[k]! * 0.1, (m) => rock(m, rng, r * R(0.95, 1.35), r * R(0.6, 0.9), r * R(0.8, 1.1), col, { style: 'boulder', sink: 0.35, cheap: true }), 0.7);
+      count('stone');
+    }
+    if (rng.chance(0.6)) putStones(...to(R(-1, 1.2), R(0.5, 0.9)), 0.9);
+  };
+  for (let gz = -M; gz < (clumped && !off.includes('scrub') ? ZONE + M : -M); gz += CLUMP_STEP) {
+    for (let gx = -M; gx < ZONE + M; gx += CLUMP_STEP) {
+      spot(LAYER.clump, nth(gx, CLUMP_STEP), nth(gz, CLUMP_STEP));
+      const x = gx + R(0.5, CLUMP_STEP - 0.5);
+      const z = gz + R(0.5, CLUMP_STEP - 0.5);
+      const u = rng.next();
+      const k = at(x, z);
+      const zn = F.ZN[k]!;
+      if (zn < FLOOR || F.SL[k]! > 0.45 || F.CLR[k]) continue;
+      const edge = roadEdge(x, z);
+      const keepD = F.KEEP[k]!;
+      if (edge < 2.4 || keepD < 1.8 || grazed(x, z) || taken(x, z, 0.9)) continue;
+      const wet = F.WET[k]! < 7;
+      // thick stretches and empty ones, a long stone's throw across; and it grows where something holds the ground or
+      // the water runs: at a rock's foot, along the track, by a fence, at the rim, under a wall
+      const patch = smoothstep(0.38, 0.62, f01(x / 34 + 80, z / 34 - 33, 2));
+      const pull = 1 + (taken(x, z, 2.2) ? 1.3 : 0) + (edge < 7 ? 0.8 : 0) + (keepD < 5 ? 0.6 : 0) + (F.RIM[k]! < 8 ? 0.5 : 0) + (F.FOOT[k]! < 12 ? 0.6 : 0) + (wet ? 0.5 : 0);
+      const most = zn === TOP ? 0.62 : zn === FLOOR ? 0.58 : zn === HIGH ? 0.4 : 0.52;
+      if (u >= most * (0.2 + 0.8 * patch) * pull) continue;
+      // it shows its face to whoever comes by the road, and off the road to anyone
+      let fx = roadEdge(x - 1, z) - roadEdge(x + 1, z);
+      let fz = roadEdge(x, z - 1) - roadEdge(x, z + 1);
+      const len = Math.hypot(fx, fz);
+      const a = R(0, 6.3);
+      if (edge > 14 || len < 0.2) (fx = Math.cos(a)), (fz = Math.sin(a));
+      else (fx /= len), (fz /= len);
+      const b = bucket(x, z);
+      let at4 = clumps.get(b);
+      if (!at4) clumps.set(b, (at4 = []));
+      at4.push(x, z);
+      const tint = zn === FLOOR ? SCRUB_TINT[rng.chance(0.5) ? 'sage' : 'grease']! : zn === BENCH ? SCRUB_TINT.pale! : SCRUB_TINT[rng.chance(0.7) ? 'sage' : 'pale']!;
+      clump(x, z, fx, fz, zn !== FLOOR && !wet, tint);
+      count('clump');
+    }
+  }
+
+  // ---- what horses leave, on the riding trails
+  for (let gz = 0; gz < (clumped ? ZONE : 0); gz += 5) {
+    for (let gx = 0; gx < ZONE; gx += 5) {
+      spot(LAYER.dung, nth(gx, 5), nth(gz, 5));
+      const x = gx + R(0, 5);
+      const z = gz + R(0, 5);
+      const k = at(x, z);
+      if (!rng.chance(0.16) || F.ZN[k]! < FLOOR || F.KEEP[k]! < 0.8 || F.SL[k]! > 0.4 || roadEdge(x, z) > 0.4) continue;
+      build(x, z, g.heightAt(x, z), (m) => void m.field?.add('dung', m.matrix(), { low: true }), 1);
+      count('dung');
+    }
+  }
+
   // ================================================================ scrub
   const SCRUB_STEP = 1.6;
   for (let gz = -M; gz < (off.includes('scrub') ? -M : ZONE + M); gz += SCRUB_STEP) {
@@ -1005,6 +1186,8 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
       else dens = 0.02 + 0.05 * thick;
       dens *= (0.12 + 0.88 * road) * fence * foot;
       if (u >= dens) continue;
+      // (between the clumps a few that stand alone, and none in the bare ring round one)
+      if (clumped && !grazed(x, z) && (u >= dens * 0.2 || toClump(x, z) < 3.4)) continue;
       let kind: 'sage_a' | 'sage_b' | 'sage_c';
       let tint: RGB;
       if (zn === TOP || zn === HIGH) {
@@ -1120,6 +1303,17 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
       const gravel = smoothstep(0.05, 0.5, noise2(x / 4.5 + 31, z / 4.5 - 17));
       stonesD = stonesD * (0.15 + 2.2 * gravel) + shoulder;
       stoneD *= 0.1 + 2.2 * gravel;
+      if (clumped && u < 1.6 * (tuft + bunch + stonesD + stoneD) && !grazed(x, z)) {
+        // grass and stones gather to a clump and leave the ground round it bare
+        const near = toClump(x, z);
+        const lone = near < 1.7 ? 1.5 : near < 3 ? 0.1 : 0.3;
+        tuft *= zn === FLOOR && F.WET[k]! < 10 ? Math.max(lone, 0.8) : lone;
+        bunch *= near < 3.4 ? 0 : 0.14;
+        stonesD *= near < 1.7 ? 1.2 : 0.42;
+        // (these had what room the grass left them)
+        stoneD *= 0.5;
+        reed *= 0.45;
+      }
       let acc = 0;
       if (u < (acc += tuft)) {
         if (taken(x, z, 0)) continue;
@@ -1335,11 +1529,7 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
       claim(x, z, 1.55);
     }
     // bunches on open ground: x, z, head count, how far they have spread
-    for (const [bx, bz, n, spread] of [
-      [425, 254, 5, 7],
-      [438, 265, 4, 6],
-      [491, 262, 5, 10],
-    ] as const) {
+    for (const [bx, bz, n, spread] of RANGES) {
       // a bunch grazes one way, more or less
       spot(LAYER.bunch, bx, bz);
       const face = R(0, 6.3);

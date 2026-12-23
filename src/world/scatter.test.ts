@@ -43,6 +43,12 @@ async function sow(keep: KeepOut[]): Promise<{ all: Sown[]; solid: Sown[] }> {
       all.push(s);
       solid.push(s);
     },
+    // (a big rock's own shape: ring points and corners, about its foot)
+    hull: (x: number, z: number, yaw: number, y: number, pts: readonly (readonly number[])[]) => {
+      const s = at('hull', x, z, yaw, y, ...pts.flat());
+      all.push(s);
+      solid.push(s);
+    },
   };
   scatterNature(d as unknown as Dresser, keep);
   return { all, solid };
