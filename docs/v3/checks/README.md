@@ -20,6 +20,8 @@ written in `../build/judge/`. Bake and build first, then serve the build:
 | `phone.mjs load --workers`       | the same, worker threads slowed as well  |
 | `phone.mjs load --wait=15`       | the same, 15 s on the title first        |
 | `workers-proof.mjs`              | that `--workers` slows a worker by four  |
+| `quiet.mjs`                      | all the start times in one table         |
+| `first-lit.mjs`                  | when the screen is black and lit again   |
 | `phone.mjs [tour] [views]`       | the simulated phone, in real time        |
 | `sound.mjs [--slow=4]`           | the first tap starts the sound, both ways|
 | `stops.mjs`                      | pictures of where a straight run stopped |
