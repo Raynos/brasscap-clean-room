@@ -180,3 +180,6 @@ export function handWheel(m: MeshBuilder, r: number, col: Col): void {
   m.cyl(0, 0.1, 0.16, 0, 0.1, 0.06, 8, 0xc9973a, 0.7);
   m.pop();
 }
+
+// (their names, and the call that throws them, are the running game's too: it may import nothing from this folder)
+export { POINTS, setPoints } from '../underhalt-points';

@@ -7,10 +7,25 @@
 //   dresser.hinges.hands('guns-shutters')      where each leaf is taken hold of, now
 //   dresser.hinges.stand('guns-shutters')      where whoever shuts them stands, and faces
 //   dresser.hinges.show('cistern-bell', true)  a piece that was modelled with `piece`
+//   dresser.hinges.set('underhalt-blades', t)  a part that was modelled with `part`: 0 as modelled, 1 gone over
 //
 // All of these may be asked before the land is there: it comes up as it was left.
-import { Vector3, type BufferAttribute, type Mesh } from 'three';
+import { Matrix4, Vector3, type BufferAttribute, type Mesh } from 'three';
 import type { MeshBuilder } from '../chars/build';
+
+type V3 = readonly [x: number, y: number, z: number];
+
+/** How a part goes over, in the frame of its builder: it turns about a line and slides at once. */
+export interface Move {
+  /** The line it turns about, through `at` along `axis`, and how far (radians, right-handed). */
+  turn?: { at: V3; axis: V3; angle: number };
+  by?: V3;
+  /** Seen only from this far over up to that (a red glass until half way, a green one after). */
+  from?: number;
+  to?: number;
+  /** Where a hand takes it. */
+  hand?: V3;
+}
 
 /** A leaf in the frame of its builder: its pin, how far it turns to shut (radians about up), where a hand takes it, and who stands where to do it. */
 export interface Leaf {
@@ -34,11 +49,26 @@ export interface LeafSpan {
     hand: { x: number; y: number; z: number };
     stand: { x: number; y: number; z: number; facing: number };
   };
+  /** (Of a part.) */
+  move?: { at: V3; axis: V3; angle: number; by: V3; from: number; to: number; hand?: V3 };
 }
 
 interface Bound {
   span: LeafSpan;
+  /** `angle`: of a leaf, how far it is turned; of a part, how far it is over. */
   put(angle: number, away: boolean): void;
+}
+
+const _m = new Matrix4();
+const _t = new Matrix4();
+const _v = new Vector3();
+
+/** Where a part stands when it is `t` over. */
+function over(move: NonNullable<LeafSpan['move']>, t: number): Matrix4 {
+  const { at, axis, angle, by } = move;
+  _m.makeRotationAxis(_v.set(...axis), angle * t);
+  _m.multiply(_t.makeTranslation(-at[0], -at[1], -at[2]));
+  return _m.premultiply(_t.makeTranslation(at[0] + by[0] * t, at[1] + by[1] * t, at[2] + by[2] * t));
 }
 
 export class Hinges {
@@ -46,8 +76,9 @@ export class Hinges {
   private bound = new Map<string, Bound[]>();
   private shut = new Map<string, [number, number]>();
   private shown = new Map<string, boolean>();
+  private gone = new Map<string, number>();
 
-  private span(key: string, m: MeshBuilder, build: () => void, more: Pick<LeafSpan, 'away' | 'hung'>): void {
+  private span(key: string, m: MeshBuilder, build: () => void, more: Pick<LeafSpan, 'away' | 'hung' | 'move'>): void {
     const start = m.count;
     build();
     if (m.count === start) return;
@@ -71,6 +102,21 @@ export class Hinges {
     this.span(key, m, build, there ? {} : { away: true });
   }
 
+  /** Model a part that goes over, as it stands at 0, with `build`. Several may share a key, each with its own way of going. */
+  part(key: string, m: MeshBuilder, move: Move, build: () => void): void {
+    const point = (p: V3): V3 => {
+      const q = m.xf(...p);
+      return [q.x, q.y, q.z];
+    };
+    const o = point([0, 0, 0]);
+    const way = (p: V3): V3 => {
+      const q = point(p);
+      return [q[0] - o[0], q[1] - o[1], q[2] - o[2]];
+    };
+    const { turn = { at: [0, 0, 0], axis: [0, 1, 0], angle: 0 }, by = [0, 0, 0], from = 0, to = Infinity, hand } = move;
+    this.span(key, m, build, { move: { at: point(turn.at), axis: way(turn.axis), angle: turn.angle, by: way(by), from, to, ...(hand && { hand: point(hand) }) } });
+  }
+
   spans(m: MeshBuilder): LeafSpan[] | undefined {
     return this.pending.get(m);
   }
@@ -90,7 +136,13 @@ export class Hinges {
         const c = Math.cos(angle);
         const s = Math.sin(angle);
         const pos = g.getAttribute('position') as BufferAttribute;
+        const moved = span.move && !away ? over(span.move, angle) : null;
         for (let i = 0; i < n; i++) {
+          if (moved) {
+            _v.fromArray(rest, i * 3).applyMatrix4(moved).toArray(pos.array, (from + i) * 3);
+            continue;
+          }
+          // (a leaf, or a thing folded to a point)
           const k = away ? 0 : i * 3;
           const x = rest[k]! - px;
           const z = rest[k + 2]! - pz;
@@ -106,7 +158,7 @@ export class Hinges {
       const list = this.bound.get(span.key) ?? [];
       list.push({ span, put });
       this.bound.set(span.key, list);
-      if (span.away || this.shut.get(span.key) || this.shown.has(span.key)) this.settle(span.key, [list[list.length - 1]!]);
+      if (span.away || this.shut.get(span.key) || this.shown.has(span.key) || this.gone.get(span.key) || span.move?.from) this.settle(span.key, [list[list.length - 1]!]);
     }
   }
 
@@ -117,7 +169,21 @@ export class Hinges {
   }
 
   private settle(key: string, list = this.bound.get(key) ?? []): void {
-    for (const { span, put } of list) put(this.angle(key, span.hung?.sweep ?? 0), !(this.shown.get(key) ?? !span.away));
+    const t = this.gone.get(key) ?? 0;
+    for (const { span, put } of list) {
+      const there = this.shown.get(key) ?? !span.away;
+      if (!span.move) put(this.angle(key, span.hung?.sweep ?? 0), !there);
+      else if (there && t >= span.move.from && t < span.move.to) put(t, false);
+      else put(0, true);
+    }
+  }
+
+  /** How far a part is over: 0 as it was modelled, 1 gone over. */
+  set(key: string, t: number): void {
+    const to = Math.min(1, Math.max(0, t));
+    if (to === (this.gone.get(key) ?? 0)) return;
+    this.gone.set(key, to);
+    this.settle(key);
   }
 
   /** 0 open against the wall, 1 shut. Omit the second angle to swing the pair together. */
@@ -137,9 +203,10 @@ export class Hinges {
     this.settle(key);
   }
 
-  /** Where each leaf is taken hold of, as it stands now: the one on the left as the street sees it first. */
+  /** Where each leaf or part is taken hold of, as it stands now: of a pair, the one on the left as the street sees it first. */
   hands(key: string): Vector3[] {
-    return (this.bound.get(key) ?? []).flatMap(({ span: { hung } }) => {
+    return (this.bound.get(key) ?? []).flatMap(({ span: { hung, move } }) => {
+      if (move?.hand) return [new Vector3(...move.hand).applyMatrix4(over(move, this.gone.get(key) ?? 0))];
       if (!hung) return [];
       const { pin, hand, sweep } = hung;
       const turn = this.angle(key, sweep);
