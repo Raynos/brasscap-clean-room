@@ -59,7 +59,7 @@ function chimney(m: MeshBuilder, y: number): void {
 }
 
 /** A green tin shade on a rod from the ceiling, its lamp hung in it with the glass and the brass font showing under the rim; `y` the rim and `top` where the rod is hooked. */
-export function shadeLamp(m: MeshBuilder, x: number, y: number, z: number, top: number, col: Col = 0x2a7a58): void {
+export function shadeLamp(m: MeshBuilder, x: number, y: number, z: number, top: number, col: Col = 0x1c4f3a): void {
   m.push().translate(x, y, z);
   turned(m, [[0.012, -0.24], [0.036, -0.225], [0.05, -0.18], [0.034, -0.14], [0.03, -0.12]], 8, BRASS, 0.75);
   chimney(m, -0.12);
@@ -295,7 +295,7 @@ export function bar(m: MeshBuilder, len: number, col: Col = MAHOGANY): void {
   // the top, polished by sleeves
   m.grainPush(1, 1, 0, 0);
   slab(m, 0, 1.03, -d / 2 + 0.05, len + 0.14, 0.05, d + 0.16, shade(col, 0.76), 'xXyzZ', 0.5);
-  slab(m, 0, 1.072, -d / 2 + 0.07, len + 0.2, 0.036, d + 0.24, shade(col, 1.24), 'xXyYzZ', 0.62);
+  slab(m, 0, 1.072, -d / 2 + 0.07, len + 0.2, 0.036, d + 0.24, 0x9a5c38, 'xXyYzZ', 0.62);
   m.grainPop();
   // brass: at the elbow, and at the boot
   const rail = (y: number, z: number, r: number, reach: number): void => {
