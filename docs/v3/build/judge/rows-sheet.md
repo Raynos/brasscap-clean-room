@@ -92,6 +92,10 @@ W1, W5, W7, M3, M6, M10, M12, U1, U4, U7, U8 and U10 also hold tests that ask
 several newcomers. Those tests are never a yes here, so these rows stay at 8 or
 under until people have played. U7 is capped at 8 by the review rules.
 
+The lead's rulings: all picture rows are taken on the one build the lead names,
+in one evening light. Testers are agents only, so a test that asks newcomers is
+never a yes. U4, P5 and P6 are scored on the simulated phone and say so.
+
 ## Order on the day
 
 1. The checks that count: `world.ts`, `live.mjs`, `long.mjs`, `stops.mjs`.
