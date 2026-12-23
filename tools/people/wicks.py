@@ -34,11 +34,12 @@ def bow_tie(t, colour, level):
     nk = t.neck_drum
     n = (30, 18, 10)[level]
     a = np.linspace(0, 2 * np.pi, n + 1)
-    y = lambda v: 1.528 - .030 * (.5 + .5 * np.cos(a)) + v * .007
-    rows = [nk.c * [1, 0, 1] + np.stack([np.sin(a) * r, h, np.cos(a) * r], 1) for r, h in ((nk.rad(a, 0 * a + 1.55) + o, y(v)) for v, o in ((1, .009), (0, .011), (-1, .009)))]
+    hug = lambda b: np.max([nk.rad(b, h + 0 * b) for h in (1.515, 1.53, 1.545, 1.56)], 0) + .004   # (as the collar goes)
+    y = lambda v: 1.545 - .012 * (.5 + .5 * np.cos(a)) + v * .007
+    rows = [nk.c * [1, 0, 1] + np.stack([np.sin(a) * r, h, np.cos(a) * r], 1) for r, h in ((hug(a) + o, y(v)) for v, o in ((1, .006), (0, .008), (-1, .006)))]
     out = [outward(sheet(rows, colour, 'wool', .7, t, loop=True, both=True, W=kerchief_bones(np.array(rows).reshape(-1, 3))))]
-    r = float(nk.rad(0., 1.55)) + .016
-    c = nk.c * [1, 0, 1] + np.array([0, 1.498, r])
+    r = float(hug(np.zeros(1))[0]) + .013
+    c = nk.c * [1, 0, 1] + np.array([0, 1.533, r])
     for s in (1, -1):
         m = (6, 4, 2)[level]
         rows, shade = [], []
@@ -53,6 +54,20 @@ def bow_tie(t, colour, level):
         T, N = T[:, ::-1], -N
     out.append(made(P, T, N, U * .02, colour, 'wool', .7, bone((CHEST, 1))))
     return out
+
+
+def bib(t, top, colour, level):
+    """the shirt's front between the collar's foot and the buttons: it closes the throat"""
+    nk, d = t.neck_drum, cover_of(top + [t.neck], low=1.38, high=1.56).ease(2)
+    n, k = ((26, 6), (14, 4), (6, 2))[level]
+    a = np.linspace(-1.75, 1.75, n + 1)
+    foot = np.max([nk.rad(a, h + 0 * a) for h in (1.515, 1.53, 1.545, 1.56)], 0) + .003
+    rows = []
+    for v in np.linspace(0, 1, k + 1):
+        y = 1.540 - .095 * v
+        r = np.maximum(foot, d.rad(a, y + 0 * a) + .004)
+        rows.append(d.c * [1, 0, 1] + np.stack([np.sin(a) * r, 0 * a + y, np.cos(a) * r], 1))
+    return outward(sheet(rows, colour, 'linen', .86, t, both=True, W=kerchief_bones(np.array(rows).reshape(-1, 3))))
 
 
 def lift_key(c, colour, level):
@@ -72,8 +87,10 @@ def lift_key(c, colour, level):
 
 
 def dressed(t, c, level):
-    top = shirt(t, c['shirt'], c['brass'], level, open_to=1.49, low=1.0, band=False, full=.004, buttons=False)
+    top = shirt(t, c['shirt'], c['brass'], level, open_to=1.49, low=1.0, band=False, full=-.003, buttons=False)
     vest = wear.waistcoat(t, c['vest'], star=False, brass=c['brass'])
+    for p in vest[:3]:   # (clear of the shirt, or it frays along its edge)
+        p.P = p.P + p.N * .003
     legs = wear.trousers(t, c['trousers'], into=.120, top=1.05, room=.002)
     return top, vest, legs, wear.boots(t, c['boots'], top=.19, blunt=.5)
 
@@ -84,9 +101,10 @@ def wicks(t, c, level):
     tie = bow_tie(t, c['tie'], level)
     hips = cover_of(vest[:1] + legs, low=.8, high=1.2)
     key = lift_key(hips.at(.62, .962, .014), c['brass'], level)
-    for p in [collar] + tie + key:
+    front = bib(t, top, c['shirt'], level)
+    for p in [collar, front] + tie + key:
         p.fine = True
-    return top + vest + legs + boots + [collar] + tie + garters(t, c['tie'], level) + key
+    return top + vest + legs + boots + [front, collar] + tie + garters(t, c['tie'], level) + key
 
 
 def stranger(t, c, level):
