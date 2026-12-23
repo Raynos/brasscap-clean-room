@@ -8,7 +8,7 @@ import { SUN_DIR } from '../render/atmosphere';
 import { lighting } from '../render/lit';
 import { sunLine } from './haze';
 import { castsStatic } from '../render/shadows';
-import { Blocks, piece } from './blocks';
+import { Blocks, piece, type Piece } from './blocks';
 
 import type { FarManifest } from './farland';
 import { loadGround } from './world-files';
@@ -336,6 +336,8 @@ export class Terrain {
       if (c.g === 0) castsStatic(mesh, geo.boundingSphere);
       if (c.g === 0) this.blocks.add('ground', piece(mesh, geo.boundingBox));
       this.group.add(mesh);
+      const inner = c.g === 1 ? piece(mesh, geo.boundingBox) : null;
+      if (inner) this.blocks.alone(inner), this.inside.push(inner);
       this.chunks.push({ mesh, interior: c.g === 1, center, radius, positions, indices });
     }
     const wholes = this.blocks.build(() => ({ type: 'mesh', made: (o) => castsStatic(o, (o as THREE.Mesh).geometry.boundingSphere!) }));
@@ -400,11 +402,13 @@ export class Terrain {
     return v / 255;
   }
 
+  /** The inside of the mines, chunk by chunk. */
+  private readonly inside: Piece[] = [];
   /** Hide underground chunks that the camera cannot be seeing; draw far blocks of the outside whole. */
   cull(cam: THREE.Vector3): void {
-    for (const c of this.chunks) {
-      if (!c.interior) continue;
-      c.mesh.visible = c.center.distanceTo(cam) < c.radius + 150;
+    for (const p of this.inside) {
+      const s = (p.o as THREE.Mesh).geometry.boundingSphere!;
+      p.want = s.center.distanceTo(cam) < s.radius + 150;
     }
     this.blocks.update(cam);
   }
