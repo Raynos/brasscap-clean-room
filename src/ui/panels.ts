@@ -48,6 +48,8 @@ export interface PanelDeps {
   say?: (id: string | null) => void;
   /** Who made the voices, under the sound settings. */
   voiceCredit?: string;
+  /** And the music (its licence asks for it: docs/v3/build/licences.md). */
+  musicCredit?: string;
   /** "Save & Quit to title". Defaults to location.reload(). */
   quit?: () => void;
   /** "Unstuck": the nearest open ground, or pressed again soon after, the hitching post (game/unstuck.ts). */
@@ -2213,7 +2215,8 @@ export class Panels {
       ${this.slider('music', 'Music', p.music, `${Math.round(p.music * 100)}%`)}
       ${this.slider('voice', 'Voices', p.voice, `${Math.round(p.voice * 100)}%`)}
       ${this.slider('sfx', 'Effects', p.sfx, `${Math.round(p.sfx * 100)}%`)}
-      ${this.deps.voiceCredit ? `<p class="pn-note">${this.deps.voiceCredit}</p>` : ''}`;
+      ${this.deps.voiceCredit ? `<p class="pn-note">${this.deps.voiceCredit}</p>` : ''}
+      ${this.deps.musicCredit ? `<p class="pn-note">${this.deps.musicCredit}</p>` : ''}`;
   }
 
   private controlsHtml(): string {

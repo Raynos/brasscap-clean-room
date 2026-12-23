@@ -8,6 +8,7 @@
 //   game.uiSystems.push(game.rpg.ui) // real-time tick (panels, minimap, tags)
 
 import { speak, VOICE_CREDIT } from '../../story/voices';
+import { MUSIC_CREDIT } from '../../audio/score';
 import '../../ui/rpg.css';
 import * as THREE from 'three';
 import { bus, type GameEvents } from '../../core/events';
@@ -167,6 +168,7 @@ export class Rpg implements System {
       onVolume: (m, mu, s, v) => (g as unknown as { sound?: VolumeSink }).sound?.setVolumes(m, mu, s, v),
       say: (id) => speak(id, Number(st.getFlag('drifter') ?? 0)),
       voiceCredit: VOICE_CREDIT,
+      musicCredit: MUSIC_CREDIT,
       quit: () => quitToTitle(g),
       unstuck: () => g.unstuck.press(),
       // (the chat is made once the people are; the panel only asks once it is open)
