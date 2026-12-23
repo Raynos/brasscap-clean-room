@@ -32,6 +32,14 @@ def plant(k):
     k.reach = 0.3
 
 
+# how far a trunk may go under its foot: enough to stand on a slope (packs.test.ts allows 0.2)
+ROOT = -0.18
+
+
+def rooted(q):
+    return v3(q[0], max(q[1], ROOT), q[2])
+
+
 def leaf_part(k, c, limit=8):
     p = k.part('leaf', c, 0.0, None, limit)
     p.decal = True
@@ -317,7 +325,7 @@ def ribbed(k, pts, radii, ribs, c, spines=0, tone=(0.62, 1.0)):
         cols.append(cc)
     p = k.part('leaf', c, 0.06, None, 34 if k.lod == 0 else 50)
     for r_, c_ in zip(rows, cols):
-        k.put(p, r_)
+        k.put(p, [rooted(q) for q in r_])
         p.vcol = (p.vcol or []) + c_
     for i in range(H):
         for j in range(n):
@@ -414,7 +422,7 @@ def limb(k, path, r0, r1, sides, c, turn=0.5, end=False):
         for j in range(sides):
             a = j / sides * math.tau + turn * i
             w = r * (k.r(0.82, 1.2) if k.lod == 0 else 1)
-            ring.append(q + (s * math.cos(a) + t * math.sin(a)) * w)
+            ring.append(rooted(q + (s * math.cos(a) + t * math.sin(a)) * w))
             tones.append(col(c) * ((0.78 if j % 2 else 1.08) * (0.72 + 0.4 * u)))
         k.put(p, ring)
         p.vcol = (p.vcol or []) + tones
