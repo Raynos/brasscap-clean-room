@@ -686,7 +686,7 @@
     for (let i = 0; i < 160 && panels.isOpen; i++) {
       const t = panels.talk;
       if (!t) {
-        hands.click(pn('[data-act="close"]'));
+        hands.click(pn('[data-act="close"]') ?? pn('.pn-x'));
         await sleep(250);
         continue;
       }
@@ -806,6 +806,8 @@
     want.sort((a, b) => b.v - a.v);
     const once = new Set();
     hands.tap('bags');
+    // (a Mac with other work on it takes its time to open them)
+    for (let t = 0; t < 30 && !g.rpg.panels.isOpen; t++) await sleep(100);
     await sleep(500);
     for (const w of want) {
       if (once.has(w.slot) || !g.rpg.panels.isOpen) continue;
