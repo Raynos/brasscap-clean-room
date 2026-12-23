@@ -45,8 +45,8 @@ function feathers(picker: boolean, l: Level) {
     k = [8, 5, 3][l],
     n = [13, 8, 4][l];
   const dark = picker ? 0x352d32 : 0x211a1b,
-    wing = picker ? 0xd9c4ab : 0x493328,
-    down = picker ? 0xf0ddc2 : 0x6b4937;
+    wing = picker ? 0xefdcc0 : 0x493328,
+    down = picker ? 0xfff0d4 : 0x6b4937;
   const ruff = 0xffebce,
     red = 0xb6402f,
     crimson = 0x6f241e,
@@ -203,7 +203,7 @@ function feathers(picker: boolean, l: Level) {
         p([x + 0.143 * u, 0.01 + 0.033 * u, -0.38 + 0.047 * Math.cos(u * 4)]),
         far ? 0.097 : 0.062,
         0.014,
-        mixCol(dark, picker ? 0x87715d : 0xaf8260, 0.35 + 0.28 * u),
+        mixCol(dark, picker ? 0xa9957d : 0xaf8260, 0.35 + 0.28 * u),
         skin,
         true,
       );
