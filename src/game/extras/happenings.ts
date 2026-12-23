@@ -594,7 +594,8 @@ export class Happenings {
         raidAfter(p, up);
         const { runs, point } = (run.watch ??= new RaidWatch()).step(dt, up);
         g.mobs.pointed = point;
-        if (point) this.beam(0, point.wpos.x, point.wpos.y, point.wpos.z);
+        // (it shows where a far one is; at arm's length it only hid him)
+        if (point && point.wpos.distanceTo(p) > 12) this.beam(0, point.wpos.x, point.wpos.y, point.wpos.z);
         else this.beams.show(0, false);
         // (the clock is for the fight, not for the wait between one wave and the next)
         if (!runs) run.left += dt;

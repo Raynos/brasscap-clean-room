@@ -11,42 +11,46 @@ export interface Leaning extends Ladder {
   over: readonly [number, number];
 }
 
-const SPOTS: readonly (readonly [id: string, foot: P3, head: P3])[] = [
+/** The feet of a wader (game/wade-logic.ts): the ladders stand in the water, since nobody can stand on the bank. */
+const WADING = 7.05;
+
+/** A point on the bank, the way up from it, and where along that way the foot and the head stand, m; the head's height. */
+const SPOTS: readonly (readonly [id: string, at: [number, number], up: [number, number], foot: number, head: number, y1: number])[] = [
   // under Rosa's camp, both ways off the point
-  ['rosa', [325.8, 12.0, 288.0], [328.2, 16.13, 289.8]],
-  ['rosa_up', [331.8, 11.74, 282.0], [334.8, 15.45, 282.6]],
+  ['rosa', [325.8, 288.0], [2.4, 1.8], -4.8, 3.0, 16.13],
+  ['rosa_up', [331.8, 282.0], [3.0, 0.6], -5.45, 3.8, 16.1],
   // the south bank, down-river from her
-  ['south_1', [301.8, 12.54, 306.0], [304.2, 15.93, 307.8]],
-  ['south_2', [275.4, 11.75, 318.0], [278.4, 15.74, 319.2]],
-  ['south_3', [159.6, 11.98, 336.0], [156.0, 16.4, 337.8]],
+  ['south_1', [301.8, 306.0], [2.4, 1.8], -7.65, 3.6, 16.2],
+  ['south_2', [275.4, 318.0], [3.0, 1.2], -5.05, 4.2, 16.25],
+  ['south_3', [159.6, 336.0], [-3.6, 1.8], -8.9, 4.4, 16.6],
   // the north bank, from the Halt's side
-  ['north_1', [298.2, 12.57, 274.8], [297.0, 15.24, 273.0]],
-  ['north_2', [270.0, 12.47, 289.2], [269.4, 15.15, 286.8]],
-  ['north_3', [222.0, 12.43, 300.6], [220.2, 16.58, 299.4]],
-  ['north_4', [178.8, 12.57, 310.2], [177.0, 17.04, 307.8]],
+  ['north_1', [298.2, 274.8], [-1.2, -1.8], -5.75, 3.0, 16.1],
+  ['north_2', [270.0, 289.2], [-0.6, -2.4], -6.2, 3.8, 16.1],
+  ['north_3', [222.0, 300.6], [-1.8, -1.2], -7.1, 2.4, 16.7],
+  ['north_4', [178.8, 310.2], [-1.8, -2.4], -8.05, 2.5, 16.7],
   // up-river
-  ['up_1', [349.8, 12.12, 252.6], [351.0, 15.17, 255.0]],
-  ['up_2', [318.6, 12.48, 252.6], [317.4, 15.5, 250.2]],
-  ['up_3', [333.0, 12.44, 198.6], [331.2, 15.2, 196.8]],
-  ['up_4', [366.0, 12.38, 140.4], [364.2, 16.28, 139.8]],
-  ['up_5', [397.8, 11.97, 150.0], [400.2, 16.55, 151.8]],
+  ['up_1', [349.8, 252.6], [1.2, 2.4], -7.15, 3.7, 16.2],
+  ['up_3', [333.0, 198.6], [-1.8, -1.8], -6.1, 3.7, 16.1],
+  ['up_4', [366.0, 140.4], [-1.8, -0.6], -5.9, 2.4, 16.6],
+  ['up_5', [397.8, 150.0], [2.4, 1.8], -6.2, 3.1, 16.6],
 ];
 
-export const BANK_LADDERS: readonly Leaning[] = SPOTS.map(([id, foot, head]) => {
-  const [dx, dz] = [head[0] - foot[0], head[2] - foot[2]];
-  const L = Math.hypot(dx, dz);
+export const BANK_LADDERS: readonly Leaning[] = SPOTS.map(([id, [x, z], up, s0, s1, y1]) => {
+  const L = Math.hypot(...up);
+  const [ux, uz] = [up[0] / L, up[1] / L];
+  const on = (s: number, y: number): P3 => [x + ux * s, y, z + uz * s];
   // (he goes up a hand off the rungs, and steps off half a metre past the head)
-  const out = 0.34;
+  const [cx, , cz] = on(s0 - 0.34, 0);
   return {
     id: `bank_${id}`,
-    x: foot[0] - (dx / L) * out,
-    z: foot[2] - (dz / L) * out,
-    y0: foot[1],
-    y1: head[1],
-    yaw: Math.atan2(dx, dz),
-    bottom: foot,
-    top: [head[0] + (dx / L) * 0.5, head[1], head[2] + (dz / L) * 0.5],
-    over: [dx, dz],
+    x: cx,
+    z: cz,
+    y0: WADING,
+    y1,
+    yaw: Math.atan2(ux, uz),
+    bottom: on(s0, WADING),
+    top: on(s1 + 0.5, y1),
+    over: [ux * (s1 - s0), uz * (s1 - s0)],
   };
 });
 
