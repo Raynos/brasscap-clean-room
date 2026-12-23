@@ -12,6 +12,6 @@ it('gives all twelve jobs a likeness, the twins two, and keeps the old paper bud
   expect(sheets).toHaveLength(8);
   expect(sheets.reduce((area, [,p]) => area + p.w ** 2 / p.shape, 0)).toBeLessThanOrEqual(5 * 0.5 ** 2 / 0.76);
   const png = readFileSync('public/wanted.png');
-  expect(png.length).toBeLessThan(120000);
-  expect([png.readUInt32BE(16),png.readUInt32BE(20),png[24]]).toEqual([800,800,1]);
+  expect(png.length).toBeLessThan(90000);
+  expect([png.readUInt32BE(16),png.readUInt32BE(20),png[24]]).toEqual([800,800,2]);
 });

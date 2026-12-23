@@ -14,7 +14,7 @@ it('keeps the paper behind the story, including the two ends of the opening and 
     expect(e.headline.length).toBeLessThan(40);
     const png = readFileSync('public' + cutUrl(e));
     expect(png.length).toBeLessThan(25000);
-    expect(png[24]).toBe(1);
+    expect(png[24]).toBe(2);
     save.quests[e.after] = { state: e.step ? 'active' : 'done', count: 0, objective: e.step ?? q.objectives.length };
     expect(due(save,e)).toBe(true);
     expect(issues(save)).not.toContain(i);
