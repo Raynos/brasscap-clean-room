@@ -9,8 +9,8 @@ import { type MeshBuilder, mixCol, shade, type Col } from '../../chars/build';
 import { Rng } from '../../core/noise';
 import { GROUPS_WORLD } from '../../physics/physics';
 import type { Dresser } from '../dress';
-import { baulk, endGrain, IRON_DARK, planks, quad, tbox, type V3 } from './joinery';
-import { crate, PAINT, roofPlane, WOOD } from './town';
+import { baulk, endGrain, IRON_DARK, planks, quad, roofPlane, tbox, type V3 } from './joinery';
+import { crate, PAINT, WOOD } from './town';
 
 /** Floor height of a building over its ground (town.ts `building`). */
 const FL = 0.34;

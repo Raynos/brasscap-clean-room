@@ -4,7 +4,7 @@ import { bus } from '../core/events';
 import { getEnemy } from '../game/data/enemies';
 import type { Game } from '../game/game';
 import { RiderBody } from '../game/mobs/body';
-import { HOLD, pace, REACH, runAt } from './chase-logic';
+import { HOLD, pace, REACH, runAt, startFor } from './chase-logic';
 import type { Story } from './story';
 
 export class Chase {
@@ -67,8 +67,9 @@ export class Chase {
     if (!def) return this.catch();
     this.body = new RiderBody({ ...def, name: 'Tin Hand foreman' }, 5);
     this.g.gfx.scene.add(this.body.root);
-    this.s = this.t = this.near = this.said = 0;
-    this.yaw = runAt(0).yaw;
+    this.t = this.near = this.said = 0;
+    this.s = startFor(this.g.player.pos.x, this.g.player.pos.z);
+    this.yaw = runAt(this.s).yaw;
     this.g.horse.call();
     this.st.bark('3.11');
     this.st.page.hint('Ride him down', this.st.keyName('mount'), 4);

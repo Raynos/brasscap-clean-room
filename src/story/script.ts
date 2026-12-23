@@ -5,7 +5,7 @@
 // Quests 1 to 5 are here in full. `keep` marks a line of V2's that stays word
 // for word. `mood` is the direction for whoever says it: close, tired, amused;
 // nobody plays the joke, and nobody puts on an accent. `secs` is the timed read
-// (tools/story/clock.sh, macOS `say` at 165 words a minute, plus a breath).
+// (tools/story/clock.py, macOS `say` at 165 words a minute, plus a breath).
 //
 // The rules of the writing: dry, short, human. Say a thing once. The drifter
 // stops before the feeling. Nobody ever says what the drifter is: "drifter",

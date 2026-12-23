@@ -7,6 +7,8 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deflateSync } from 'node:zlib';
 import { freeAt, useAsBuilt } from '../../src/world/density';
+import { RAILS } from '../../src/world/rails-data';
+import { HAND_RAILS } from '../../src/world/rails-hand';
 import { bakeFar } from './far';
 import { APRON, INTERIOR_MATS, ZONE, trackPath, riverPath } from '../../src/world/layout';
 
@@ -30,7 +32,7 @@ if (args.includes('--if-stale') && existsSync(join(outDir, 'manifest.json'))) {
     ...readdirSync(here).map((f) => join(here, f)),
     join(root, 'src/core/noise.ts'),
   ];
-  const BAKE_INPUTS = /(layout|density|scarp|beds|pins|mines|houses|mission|spline|noise|bake|worker|far)\.ts$/;
+  const BAKE_INPUTS = /(layout|density|scarp|beds|pins|mines|houses|mission|spline|noise|bake|worker|far|rails-data|rails-hand)\.ts$/;
   const stale = srcs.some((f) => BAKE_INPUTS.test(f) && statSync(f).mtimeMs > outTime);
   if (!stale) {
     console.log('[bake] up to date');
@@ -97,6 +99,90 @@ function ranges(n: number, parts: number): [number, number][] {
   return out;
 }
 
+/** The notch by the Rim Run course: 80 m deep, a fence on most of its sides and not on all. */
+const SHUT: [number, number, number][] = [[341.5, 113, 4]];
+function railed(x: number, y: number, z: number): boolean {
+  for (const [sx, sz, r] of SHUT) if (Math.hypot(x - sx, z - sz) < r) return false;
+  for (const { a, b } of [...RAILS, ...HAND_RAILS]) {
+    const ex = b[0] - a[0];
+    const ez = b[2] - a[2];
+    const t = Math.max(0, Math.min(1, ((x - a[0]) * ex + (z - a[2]) * ez) / (ex * ex + ez * ez || 1)));
+    if (Math.abs(a[1] + (b[1] - a[1]) * t - y) < 6 && Math.hypot(x - a[0] - ex * t, z - a[2] - ez * t) < 3.5) return true;
+  }
+  return false;
+}
+
+/**
+ * A slot one cell wide between two level pieces of ground is a crack a boot drops into and a horse
+ * wedges in (tools/world/cracks.ts finds them in the mesh). Close it: at each height it takes the
+ * thinner of the rock at its two sides, so it is full where both are, and stays as it was lower down
+ * wherever it opens out. An inside corner of a rim is no slot and is left alone, and so is any slot
+ * no one can walk up to, which is what a cliff face is made of; and one with a guard rail along it is
+ * looked after already (closed, it buried the rail or left it standing in open ground), but for those
+ * named in SHUT, whose rails are gone. Returns how many columns.
+ */
+function closeCracks(): number {
+  const DEEP = 1.6;
+  const YARD = Math.ceil(120 / (cell * cell));
+  const M = nx * nz;
+  let sum = 0;
+  for (let pass = 0; pass < 3; pass++) {
+    // the ground: where each column's rock first ends, from the top
+    const H = new Float32Array(M);
+    for (let c = 0; c < M; c++) {
+      let iy = ny - 1;
+      while (iy > 0 && vol[c * ny + iy]! <= 0) iy--;
+      const a = vol[c * ny + iy]!;
+      const b = iy + 1 < ny ? vol[c * ny + iy + 1]! : -1;
+      H[c] = y0 + (iy + (a > 0 ? a / (a - b) : 0)) * cell;
+    }
+    // stretches of it a boot can cross
+    const yard = new Int32Array(M);
+    const size = [0];
+    for (let s = 0; s < M; s++) {
+      if (yard[s]) continue;
+      const all = [s];
+      yard[s] = size.length;
+      for (let q = 0; q < all.length; q++) {
+        const c = all[q]!;
+        const ix = c % nx;
+        for (const at of [ix ? c - 1 : -1, ix < nx - 1 ? c + 1 : -1, c - nx, c + nx])
+          if (at >= 0 && at < M && !yard[at] && Math.abs(H[at]! - H[c]!) < cell * 0.6) (yard[at] = size.length), all.push(at);
+      }
+      size.push(all.length);
+    }
+    const walked = (c: number): boolean => size[yard[c]!]! >= YARD;
+    /** Is `c` a slot between c - d and c + d? */
+    const slot = (c: number, d: number): boolean =>
+      c - d >= 0 && c + d < M && H[c - d]! - H[c]! > DEEP && H[c + d]! - H[c]! > DEEP && Math.abs(H[c - d]! - H[c + d]!) < 2.5 && (walked(c - d) || walked(c + d));
+    const shut: [number, number][] = [];
+    for (let iz = 3; iz < nz - 3; iz++)
+      for (let ix = 3; ix < nx - 3; ix++) {
+        const c = iz * nx + ix;
+        if (slot(c, 1)) shut.push([c, 1]);
+        else if (slot(c, nx)) shut.push([c, nx]);
+        // (on the slant it is a slot only if it goes on: else it is the inside of a corner)
+        else if (slot(c, nx + 1) && (slot(c + nx - 1, nx + 1) || slot(c - nx + 1, nx + 1))) shut.push([c, nx + 1]);
+        else if (slot(c, nx - 1) && (slot(c + nx + 1, nx - 1) || slot(c - nx - 1, nx - 1))) shut.push([c, nx - 1]);
+      }
+    let n = 0;
+    for (const [c, d] of shut) {
+      if (railed(x0 + (c % nx) * cell, Math.min(H[c - d]!, H[c + d]!), z0 + ((c / nx) | 0) * cell)) continue;
+      n++;
+      if (args.includes('--cracks')) console.log(`  closed (${x0 + (c % nx) * cell}, ${Math.min(H[c - d]!, H[c + d]!).toFixed(1)}, ${z0 + ((c / nx) | 0) * cell}) ${(Math.min(H[c - d]!, H[c + d]!) - H[c]!).toFixed(1)} deep`);
+      for (let iy = 0; iy < ny; iy++) {
+        const v = Math.min(vol[(c - d) * ny + iy]!, vol[(c + d) * ny + iy]!);
+        if (v <= vol[c * ny + iy]!) continue;
+        vol[c * ny + iy] = v;
+        mats[c * ny + iy] = mats[(c - d) * ny + iy]!;
+      }
+    }
+    sum += n;
+    if (!n) break;
+  }
+  return sum;
+}
+
 async function main() {
   // ---- 1. density
   await runJobs(ranges(nz, nWorkers * 6).map(([zFrom, zTo]) => ({ type: 'density', zFrom, zTo })));
@@ -113,6 +199,7 @@ async function main() {
     }
   }
   lap(`density ${nx}x${ny}x${nz} @ ${cell}m`);
+  if (!asBuilt) console.log(`[bake] cracks closed: ${closeCracks()} columns`);
 
   // ---- 2. the mesh: full detail inside the cube, half detail on the apron. Dual contouring: one
   // vertex to a lattice cell the surface passes through, put where the planes of the faces that cross
