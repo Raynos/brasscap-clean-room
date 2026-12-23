@@ -76,6 +76,7 @@ function boiler(): { root: THREE.Group; fire: THREE.Mesh } {
 }
 
 export class Cab {
+  readonly firebox: THREE.Group;
   readonly node: THREE.Object3D;
   readonly cord: THREE.Mesh;
   sam: Actor | null = null;
@@ -90,7 +91,7 @@ export class Cab {
   ) {
     this.node = set.car(0, space).node;
     const b = boiler();
-    set.add(b.root, this.node);
+    this.firebox = set.add(b.root, this.node);
     this.cord = rope(1.35);
     this.cord.position.set(CORD.x, 3.62, CORD.z);
     set.add(this.cord, this.node);

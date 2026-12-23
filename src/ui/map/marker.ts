@@ -21,6 +21,11 @@ const distance = (a: Position, b: Position) => Math.hypot(a.x-b.x,a.z-b.z,a.y-b.
 
 // A height query through the mouth of a shaft hits the bottom.
 export function destination(wp: Waypoint, save: SaveData, heightAt: (x:number,z:number)=>number): Position {
+  // The first walk up Main Street trips a 16 m circle around the Brass
+  // Bell. The hat scene starts in the street, before the saloon door.
+  if (wp.questId === 'mq01' && wp.poi === 'saloon') {
+    return { x: 229, y: heightAt(229, wp.z), z: wp.z };
+  }
   if (wp.poi === 'consolidated_head' && wp.questId === 'mq10' && wp.y == null) {
     const cage = SHAFTS.find(l=>l.id==='consolidated_cage')!;
     const at = save.quests.mq10?.objective === 2 ? 1 : cage.stops.length - 1;

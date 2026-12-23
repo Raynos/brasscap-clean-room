@@ -42,13 +42,12 @@ nothing under 400 Hz. No iPhone and no Safari has been tested.
 - **Memory:** 6 to 7 MB decoded in a fight and in the opening, measured before
   the newest recordings. Recorded lines add 8 MB at most, and are counted.
 
-The plan's section 5.1 has no line for audio. I worked to 24 MB decoded and
-12 MB to fetch on a phone. Somebody should agree that or change it.
+The budget on a phone, agreed by the Lead: 24 MB decoded, 12 MB to fetch.
 
 ## What is still wrong
 
 - **No voice is in the game yet.** For quests 1 to 4 and the raid 36 recordings
-  are missing: the Mac's memory gate is shut (swap 9.6 GB, limit 8).
+  are missing: the Mac was short of memory, then had to stay quiet.
 - On an iPhone older than iOS 16.4 the ring switch may mute the game.
 - The skip check in the coat scene was red once, on slow frames. The limit was
   loosened and it has not been run since.
@@ -60,10 +59,10 @@ The plan's section 5.1 has no line for audio. I worked to 24 MB decoded and
 ## What is next
 
 1. The 36 lines, then quest by quest as Story says the words are final.
-2. A fight's music, then the Queen's, the train's and the other seven tracks.
-3. The rest of the effects: hits, pain, doors, horse, bell, and beds for the
-   rim, river, mine and mission.
-4. Memory and download again with everything in, on a phone if there is one.
+2. The Director's eight scenes, "She wakes" first, keyed to named beats.
+3. A fight's music, then the Queen's, the train's and the other seven tracks.
+4. The rest of the effects: hits, pain, doors, horse, bell, and four more beds.
+5. Memory and download again with everything in, on a phone if there is one.
 
 ## Hooks in other lanes' files, each in its own commit
 

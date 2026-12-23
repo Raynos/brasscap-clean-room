@@ -17,7 +17,7 @@ import { makeLit } from '../../render/lit';
 import { LAYER_SHADOW_FAR, LAYER_SHADOW_NEAR, castsFarOnly, castsStatic } from '../../render/shadows';
 import { inRock, mesaHidden, rockSeen, storey } from '../cull-logic';
 import { smallBase } from '../small';
-import { PIECES, levelOf, packsLoaded, type PieceDef } from './packs';
+import { PIECES, detailReady, levelOf, packRevision, packsLoaded, type PieceDef } from './packs';
 import { DENSE, PrintPage } from './prints';
 
 export interface Quality {
@@ -196,6 +196,7 @@ export class PackField {
   private near: Placed[] = [];
   /** Not all of it could be written at the last look, or it was made before the view was known: look again. */
   private owing = false;
+  private detail = -1;
 
   /** Everything lettered, on one page and in one draw. */
   constructor(private d: Dresser, readonly prints = new PrintPage()) {
@@ -499,7 +500,7 @@ export class PackField {
   // ------------------------------------------------------------ the picture
   private want(p: Placed, dist: number, k: number): number {
     const q = this.q.reach * k;
-    if (dist < reachOf(p.def, 0, p.r) * q) return 0;
+    if (dist < reachOf(p.def, 0, p.r) * q) return detailReady(p.name) ? 0 : 1;
     if (dist < reachOf(p.def, 1, p.r) * q) return 1;
     return dist < reachOf(p.def, 2, p.r) * this.q.reach ? 2 : -1;
   }
@@ -512,7 +513,8 @@ export class PackField {
     if (!this.mesh) return;
     const moved = this.was.distanceToSquared(cam) > 0.8 * 0.8;
     const turned = this.eye.known && this.looked.dot(this.eye.dir) < Math.cos(THREE.MathUtils.degToRad(7));
-    if (!moved && !turned && !this.owing) return;
+    if (!moved && !turned && !this.owing && this.detail === packRevision()) return;
+    this.detail = packRevision();
     this.owing = !this.eye.known;
     this.was.copy(cam);
     this.looked.copy(this.eye.dir);

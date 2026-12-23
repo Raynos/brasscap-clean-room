@@ -16,7 +16,72 @@ const quest = (g, id, step) => {
   for (let i = 1; i <= step; i++) q.scripts(def.onStep?.[i]);
 };
 
+// Start at the middle of the hunt's own surveyed span. For the last shot
+// take the real kill, so both the quest and the dead body's clock are running.
+const trestle = async (g, kill) => {
+  const q = g.queen, tr = g.train, car = tr.vehicles[4];
+  if (!kill && q.mob) q.dismiss();
+  if (kill) g.state.setFlag('script:scene:rises', 1);
+  q.survey();
+  const near = tr.path.nearestXZ(232, 317).s;
+  const mid = q.trestles.map(t => (t.s0 + t.s1) / 2).sort((a, b) => Math.abs(a - near) - Math.abs(b - near))[0];
+  tr.speed = 0;
+  q.along = car.off;
+  tr.jump(mid + car.off);
+  g.story.opening.put(car, g.player.pos.clone().set(0, car.model.decks[0].y + 0.06, 0));
+  quest(g, 'mq13', 4);
+  if (kill) {
+    await until(() => q.atStand && !q.mob.burrowed && q.mob.body.p.raised > 0.95);
+    g.mobs.damage(q.mob, q.mob.maxHp * 4, { dir: g.player.pos.clone().set(1, 0, 0), kind: 'bullet' });
+  }
+  await playing(g, kill ? 'falls' : 'rises');
+};
+
 const STANDS = {
+  rises: {
+    again: true,
+    car: true,
+    frames: [1.93, 2.65, 3.32, 3.59, 4.08, 4.73, 5.72],
+    title: '13  She rises (quest 13, free)', query: 'new&opening=none&peace', settle: 0.5,
+    async setup(g) { await trestle(g, false); },
+  },
+  falls: {
+    car: true,
+    frames: [0.24, 1.14, 1.87, 2.61, 3.45, 4.29, 4.73, 6.94],
+    title: '14  She falls (quest 13)', query: 'new&opening=none&peace', settle: 0.8,
+    async setup(g) { await trestle(g, true); },
+  },
+  scales: {
+    again: true, settle: 0.8,
+    frames: [0.72, 2.76, 4.27, 6.5, 8.45, 9.53],
+    title: '10  The wall has scales (quest 11)', query: 'new&opening=none&poi=pump_house',
+    async setup(g) {
+      quest(g, 'mq11', 5);
+      await playing(g, 'scales');
+    },
+    also(g) { return g.state.getFlag('script:pumps:running') ? [] : ['the pumps are off']; },
+  },
+  crowe: {
+    again: true,
+    frames: [0.63, 2.51, 3.58, 5.42, 7.72, 10.52, 11.59],
+    title: '11  Tinplate Crowe (quest 12)', query: 'new&opening=none&poi=mother_lode',
+    async setup(g) {
+      g.player.teleport(386, 6.1, 422, Math.PI / 2);
+      quest(g, 'mq12', 7);
+      await playing(g, 'crowe');
+    },
+  },
+  wakes: {
+    again: true, settle: 0.8,
+    frames: [1.48, 5.46, 6.31, 7.44, 8.61, 9.47, 11.88, 14.85],
+    title: '12  She wakes (quest 12)',
+    query: 'new&opening=none&poi=mother_lode',
+    async setup(g) {
+      g.player.teleport(392, 6.1, 424, 0);
+      quest(g, 'mq12', 10);
+      await playing(g, 'wakes');
+    },
+  },
   hand: {
     title: '1  Thrown off the train (quest 1)',
     query: 'new&opening=roof',
@@ -59,6 +124,49 @@ const STANDS = {
       await wait(0.4);
       g.story.play('dollar');
       await playing(g, 'dollar');
+    },
+  },
+  deacon: {
+    again: true,
+    frames: [0.54, 1.65, 3.75, 5.42],
+    title: '5  The Deacon (quest 5, yields)',
+    query: 'new&opening=none&poi=mission',
+    // (awake, he comes for you)
+    settle: 1.5,
+    async setup(g) {
+      quest(g, 'mq05', 5);
+      g.player.teleport(88.4, 336.2, 219.2, Math.PI / 2);
+      g.cam.yaw = Math.PI / 2;
+      await playing(g, 'deacon');
+    },
+  },
+  bess: {
+    again: true,
+    car: true,
+    frames: [0.98, 2.64, 3.62, 4.56],
+    title: '8  Boiler Bess (quest 8, yields)',
+    query: 'new&opening=none',
+    settle: 1.5,
+    async setup(g) {
+      quest(g, 'mq08', 3);
+      const tender = g.train.vehicles[1];
+      const v = g.player.pos.clone();
+      g.train.toWorld(tender, v.set(0, 2.8, -2.4), v);
+      g.player.teleport(v.x, v.y, v.z, tender.node.rotation.y);
+      await playing(g, 'bess');
+    },
+  },
+  hobb: {
+    again: true,
+    frames: [1.01, 2.23, 3.56, 5.48],
+    title: '9  Ma Hobb (quest 9, yields)',
+    query: 'new&opening=none&poi=houses_river',
+    settle: 1.5,
+    async setup(g) {
+      quest(g, 'mq09', 3);
+      g.player.teleport(90, 18.3, 331, -Math.PI / 2);
+      g.cam.yaw = -Math.PI / 2;
+      await playing(g, 'hobb');
     },
   },
   // not a scene: the first fight, on a car's roof in the open, and the next in the tunnel

@@ -7,6 +7,7 @@ import { BALCONY_Y, building } from './frontier';
 import { JOINER_TOP, PUMP_HINGE, SAW_CUT, SAW_TOP, handPump, joinerBench, sawBench } from './furniture';
 import { REACH, addSpot, clearSpots, type JobName } from './spots';
 import { bountyBoard, dressMainStreet } from '../props/dressing';
+import { IRON_DARK, hoop, staves, wire } from '../props/joinery';
 import { PAINT, WOOD, barrel, bench, campfire, crate, fence, fenceBays, hitchingPost, lampPost, telegraphPole, tent, trough, wagon, waterTower, well, windmill } from '../props/town';
 
 const E = Math.PI / 2; // facing east (+x)
@@ -38,7 +39,7 @@ export function buildBrasscap(d: Dresser, keep: KeepOut[]): void {
   // ------------------------------------------------ west side, north to south
   building(d, WEST_X, 58, E, { w: 9, d: 9, h: 3.6, wall: WOOD.grey, trim: WOOD.dark, front: 2.1, frontStyle: 'square', door: 'single', windows: 2, lit: 2, finish: 'sawn', cover: 'shingle', sign: 'Sheriff', chimney: true, seed: 1, room: 'sheriff' });
   building(d, WEST_X, 78, E, { w: 11, d: 11, h: 6.5, wall: PAINT.green, trim: PAINT.pale, front: 1.5, frontStyle: 'stepped', porch: 'balcony', door: 'double', windows: 2, upper: 4, lit: 1, finish: 'scroll', sign: 'Mesa House', signSub: 'Rooms · Baths', seed: 2 });
-  building(d, WEST_X, 89.5, E, { w: 8, d: 9, h: 3.5, wall: WOOD.raw, trim: WOOD.black, front: 2.0, frontStyle: 'peak', door: 'single', windows: 2, lit: 2, finish: 'sawn', cover: 'board', sign: "Fitch's Guns", signBg: '#2c2420', chimney: true, seed: 3, room: 'guns' });
+  building(d, WEST_X, 89.5, E, { w: 8, d: 9, h: 3.5, wall: WOOD.raw, trim: WOOD.black, front: 2.0, frontStyle: 'peak', door: 'single', windows: 2, lit: 2, finish: 'sawn', cover: 'board', sign: "Fitch's Guns", signBg: '#2c2420', chimney: true, seed: 3, room: 'guns', shutters: 'guns-shutters' });
   building(d, WEST_X, 107, E, { w: 8, d: 8, h: 3.5, wall: PAINT.cream, trim: PAINT.blue, front: 2.0, frontStyle: 'square', door: 'single', windows: 2, lit: 1, finish: 'scroll', cover: 'tin', sign: 'Doc Halloran', signSub: 'Physician & Surgeon', signBg: '#39485a', seed: 4 });
   building(d, WEST_X, 118.5, E, { w: 8.5, d: 9, h: 3.5, wall: WOOD.tan, trim: WOOD.dark, front: 1.9, frontStyle: 'stepped', door: 'single', windows: 2, lit: 0, finish: 'sawn', cover: 'board', sign: 'Undertaker', signBg: '#221c1a', seed: 5 });
 
@@ -119,7 +120,7 @@ export function buildBrasscap(d: Dresser, keep: KeepOut[]): void {
   // Up to the roof: a lid at 1.2 m (over a 0.9 m rim) was a step a jump landed on, in the shaft
   d.post(228, d.ground.heightAt(228, 88) - 0.1, 88, 1.12, 2.7);
   // and its roof, past the posts' tops and out to the eaves, so a camera craned over a hat stays out of it
-  d.solid(228, 88, 0, d.ground.heightAt(228, 88), 0, 2.98, 0, 1.45, 0.34, 1.02);
+  d.prism(228, 88, 0, d.ground.heightAt(228, 88), [[-1.02, 2.62], [1.02, 2.62], [1.02, 2.7], [0, 3.33], [-1.02, 2.7]], -1.45, 1.45, true);
   const lampsAt: [number, number][] = [
     [221.6, 50],
     [234.4, 66.5],
@@ -149,6 +150,21 @@ export function buildBrasscap(d: Dresser, keep: KeepOut[]): void {
     d.place(x, z, E, (m) => hitchingPost(m, 0, 0, 0, 3.2));
     d.solid(x, z, E, d.ground.heightAt(x, z), 0, 0.6, 0, 1.7, 0.6, 0.1);
   }
+  // under the lamp by the saloon's trough: the pail somebody filled it with, and a coil of line
+  d.place(234.75, 65.8, 0.5, (m) => {
+    staves(m, 0, 0, 0.02, 0.33, 0.13, 0.17, 9, WOOD.raw, 7, { k0: 0.7, k1: 1.05 });
+    for (const [y, r] of [[0.06, 0.137], [0.25, 0.161]] as const) hoop(m, 0, 0, y, r, 9, 0.03);
+    m.cyl(0, 0.25, 0.262, 0, 0.152, 0.152, 9, 0x35464c, 0.9);
+    // (its bail fallen to one side)
+    for (let i = 0; i < 6; i++) {
+      const p = (k: number): [number, number, number] => [0.172 * Math.cos((k / 6) * Math.PI), 0.32 - 0.05 * Math.sin((k / 6) * Math.PI), 0.02 + 0.19 * Math.sin((k / 6) * Math.PI)];
+      wire(m, p(i), p(i + 1), 0.008, IRON_DARK, 0.4);
+    }
+  });
+  d.packs.place('coil', 234.0, 65.45, 2.2, undefined, 1.35);
+  // and across the way a crate set down against the Mesa House's walk, short of its rail
+  d.place(220.42, 74.6, 0.12, (m) => crate(m, 0, 0, 0, 0.6, 0, WOOD.tan));
+  d.solid(220.42, 74.6, 0.12, d.ground.heightAt(220.42, 74.6), 0, 0.3, 0, 0.3, 0.3, 0.3);
   // two of them have somebody leaning on them, on the houses' side, looking at the street
   const lean = (id: string, [x, z]: [number, number, number], along: number) => {
     const out = x < 228 ? E : W;
@@ -191,8 +207,12 @@ export function buildBrasscap(d: Dresser, keep: KeepOut[]): void {
   d.solid(224.2, 100.5, 0.25, d.ground.heightAt(224.2, 100.5), 0, 0.9, 0, 0.9, 0.9, 1.8);
   // (it is being loaded from the street side: who is seen first, up Main Street from the lift)
   mark('street-wagon', 'crate', 224.2 + 1.5, 100.1, W + 0.25, 0, 0.45);
+  // (and a second hand at its tail, where the flour is)
+  mark('street-wagon-tail', 'crate', 223.68, 98.05, S + 0.25, 0, 0.45);
   d.place(232.6, 117, Math.PI - 0.15, (m) => wagon(m, 0, 0, 0, true));
-  d.solid(232.6, 117, Math.PI - 0.15, d.ground.heightAt(232.6, 117), 0, 1.3, 0, 0.95, 1.3, 1.8);
+  // the bed and its sides, and the canvas over them, round on its bows
+  d.solid(232.6, 117, Math.PI - 0.15, d.ground.heightAt(232.6, 117), 0, 0.78, 0, 0.95, 0.78, 1.8);
+  d.prism(232.6, 117, Math.PI - 0.15, d.ground.heightAt(232.6, 117), [[-0.87, 1.5], [0.87, 1.5], [0.75, 2.06], [0.44, 2.5], [0, 2.67], [-0.44, 2.5], [-0.75, 2.06]], -1.8, 1.8);
   // its freight goes from the tail of it to the crates on the depot's porch, and back for more
   mark('depot-wagon', 'crate', 232.6 + 1.55, 117.6, W, 0, 0.45);
   mark('depot-porch', 'crate', EAST_X - 1.75, 118.4, E, 0, 0.45, { x: EAST_X, z: 121.6, up: WALK });

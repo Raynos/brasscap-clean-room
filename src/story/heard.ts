@@ -20,15 +20,12 @@ export const HEARD: readonly Heard[] = [
   { on: 'script:home:1', say: ['2.25'], wait: 0 },
   { on: 'script:home:2', say: ['2.26'], wait: 0 },
   { on: 'script:home:3', say: ['2.27'], wait: 0 },
-  // the Deacon, counting his flock up in the tower
-  { on: 'mq05.5', say: ['5.20'], wait: 0.6 },
   // Jubal, after you
   { on: 'mq06.5', say: ['6.22'], wait: 2 },
   // Rosa, from beside her posts, and as you come up over the bluff
   { on: 'mq07.0', say: ['7.10'], wait: 2.5 },
   { on: 'mq07.2', say: ['7.11', '7.12'], wait: 1.5 },
-  // Ma Hobb hears you on her ladders; Wen Li, out of the cage
-  { on: 'mq09.3', say: ['9.10'], wait: 0.5 },
+  // Wen Li, out of the cage
   { on: 'use:wen_cage', say: ['9.15'], wait: 0.8 },
   // Crowe, down the speaking tube by the cage (10.12 is his last word as it drops: story.ts)
   { on: 'mq10.1', say: ['10.10', '10.11'], wait: 0.8 },

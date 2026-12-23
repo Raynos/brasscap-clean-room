@@ -737,6 +737,10 @@ export class Train implements System {
       v.body.setTranslation(_t3, false);
       v.body.setRotation(this.quat(v.tyaw), false);
     }
+    // (the lens sweeps after this, from where he is now: physics.ts `lead`)
+    const his = this.riding ?? this.airborneFrom;
+    if (his && this.settled) g.physics.lead.subVectors(his.tpos, his.pos);
+    else g.physics.lead.set(0, 0, 0);
     if (!this.settled) {
       // first frame: nothing to interpolate from
       this.settled = true;
