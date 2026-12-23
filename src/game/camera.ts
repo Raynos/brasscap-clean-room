@@ -291,7 +291,8 @@ export class CameraRig {
         // (somebody to talk to is not left behind a porch post when the other side shows them whole)
         if (!fighting && !this.sees(foe, off, this.swingSide) && this.sees(foe, off, -this.swingSide as -1 | 1)) this.swingSide = -this.swingSide as -1 | 1;
       }
-      const sw = partSwing(off, Math.hypot(foe.x - player.pos.x, foe.z - player.pos.z), Math.max(2.5, this.curBoom), this.swingSide);
+      if (dir.round) this.swingSide = dir.round < 0 ? -1 : 1;
+      const sw = partSwing(off, Math.hypot(foe.x - player.pos.x, foe.z - player.pos.z), Math.max(2.5, this.curBoom), this.swingSide, Math.abs(dir.round));
       swingWant = sw.swing;
       this.swingSide = sw.side;
     }
@@ -542,9 +543,11 @@ export class CameraRig {
         p.push(this.foeAt.set(foe.x, foe.y + 1.1, foe.z));
         // (what fades is on the line to the middle of the two, and wide enough for both)
         const d = Math.hypot(foe.x - player.pos.x, foe.z - player.pos.z);
-        const w = Math.min(0.5, 2 / Math.max(0.1, d));
-        atmo.uLensTo.value.set(player.pos.x + (foe.x - player.pos.x) * w, player.pos.y + 1.1, player.pos.z + (foe.z - player.pos.z) * w);
-        dir.wideWant = Math.min(1.2, 0.3 + d * w * 0.5);
+        // (of a big one it is all of its face that is to be seen: the line goes to that)
+        const big = dir.round !== 0;
+        const w = big ? 1 : Math.min(0.5, 2 / Math.max(0.1, d));
+        atmo.uLensTo.value.set(player.pos.x + (foe.x - player.pos.x) * w, big ? this.foeAt.y : player.pos.y + 1.1, player.pos.z + (foe.z - player.pos.z) * w);
+        dir.wideWant = big ? 0.6 : Math.min(1.2, 0.3 + d * w * 0.5);
       }
       dir.judgeArm(dt, _look, fov, p, e < 0.5 && player.mode !== 'dead');
     }
