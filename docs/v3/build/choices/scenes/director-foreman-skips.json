@@ -1,0 +1,234 @@
+{
+ "catch": {
+  "goes": 5,
+  "wrong": 0,
+  "at": [
+   0.08,
+   1.17,
+   1.3399999999999999
+  ],
+  "rows": [
+   {
+    "id": "catch",
+    "how": "watch",
+    "at": 0,
+    "why": "end",
+    "bad": [],
+    "next": null,
+    "step": "mq01:-1 mq02:-1 mq03:4 mq04:-1 mq05:-1 mq06:-1 mq07:-1 mq08:-1 mq09:-1 mq10:-1 mq11:-1 mq12:-1 mq13:-1",
+    "on": "ground",
+    "pos": [
+     428.2,
+     249.77,
+     321.9
+    ],
+    "fx": [
+     1,
+     0,
+     0.75
+    ],
+    "cast": 0
+   },
+   {
+    "id": "catch",
+    "how": "skip",
+    "at": 0.08,
+    "why": "skip",
+    "bad": [],
+    "next": null,
+    "step": "mq01:-1 mq02:-1 mq03:4 mq04:-1 mq05:-1 mq06:-1 mq07:-1 mq08:-1 mq09:-1 mq10:-1 mq11:-1 mq12:-1 mq13:-1",
+    "on": "ground",
+    "pos": [
+     428.2,
+     249.77,
+     321.9
+    ],
+    "fx": [
+     1,
+     0,
+     0.75
+    ],
+    "cast": 0
+   },
+   {
+    "id": "catch",
+    "how": "skip",
+    "at": 1.17,
+    "why": "skip",
+    "bad": [],
+    "next": null,
+    "step": "mq01:-1 mq02:-1 mq03:4 mq04:-1 mq05:-1 mq06:-1 mq07:-1 mq08:-1 mq09:-1 mq10:-1 mq11:-1 mq12:-1 mq13:-1",
+    "on": "ground",
+    "pos": [
+     428.2,
+     249.77,
+     321.9
+    ],
+    "fx": [
+     1,
+     0,
+     0.75
+    ],
+    "cast": 0
+   },
+   {
+    "id": "catch",
+    "how": "skip",
+    "at": 1.34,
+    "why": "skip",
+    "bad": [],
+    "next": null,
+    "step": "mq01:-1 mq02:-1 mq03:4 mq04:-1 mq05:-1 mq06:-1 mq07:-1 mq08:-1 mq09:-1 mq10:-1 mq11:-1 mq12:-1 mq13:-1",
+    "on": "ground",
+    "pos": [
+     428.2,
+     249.77,
+     321.9
+    ],
+    "fx": [
+     1,
+     0,
+     0.75
+    ],
+    "cast": 0
+   },
+   {
+    "id": "catch",
+    "how": "die",
+    "at": 0.94,
+    "why": "dead",
+    "bad": [],
+    "next": null,
+    "step": "mq01:-1 mq02:-1 mq03:4 mq04:-1 mq05:-1 mq06:-1 mq07:-1 mq08:-1 mq09:-1 mq10:-1 mq11:-1 mq12:-1 mq13:-1",
+    "on": "ground",
+    "pos": [
+     428.2,
+     249.77,
+     321.9
+    ],
+    "fx": [
+     1,
+     0,
+     0.75
+    ],
+    "cast": 0
+   }
+  ]
+ },
+ "deed": {
+  "goes": 5,
+  "wrong": 0,
+  "at": [
+   0.08,
+   0.925,
+   0.8500000000000001
+  ],
+  "rows": [
+   {
+    "id": "deed",
+    "how": "watch",
+    "at": 0,
+    "why": "end",
+    "bad": [],
+    "next": null,
+    "step": "mq01:-1 mq02:-1 mq03:-1 mq04:-1 mq05:-1 mq06:-1 mq07:-1 mq08:-1 mq09:-1 mq10:-1 mq11:-1 mq12:-1 mq13:-1",
+    "on": "ground",
+    "pos": [
+     430.01,
+     250.31,
+     328.73
+    ],
+    "fx": [
+     1,
+     0,
+     0.75
+    ],
+    "cast": 0
+   },
+   {
+    "id": "deed",
+    "how": "skip",
+    "at": 0.08,
+    "why": "skip",
+    "bad": [],
+    "next": null,
+    "step": "mq01:-1 mq02:-1 mq03:-1 mq04:-1 mq05:-1 mq06:-1 mq07:-1 mq08:-1 mq09:-1 mq10:-1 mq11:-1 mq12:-1 mq13:-1",
+    "on": "ground",
+    "pos": [
+     430.01,
+     250.31,
+     328.73
+    ],
+    "fx": [
+     1,
+     0,
+     0.75
+    ],
+    "cast": 0
+   },
+   {
+    "id": "deed",
+    "how": "skip",
+    "at": 0.93,
+    "why": "skip",
+    "bad": [],
+    "next": null,
+    "step": "mq01:-1 mq02:-1 mq03:-1 mq04:-1 mq05:-1 mq06:-1 mq07:-1 mq08:-1 mq09:-1 mq10:-1 mq11:-1 mq12:-1 mq13:-1",
+    "on": "ground",
+    "pos": [
+     430.01,
+     250.31,
+     328.73
+    ],
+    "fx": [
+     1,
+     0,
+     0.75
+    ],
+    "cast": 0
+   },
+   {
+    "id": "deed",
+    "how": "skip",
+    "at": 0.85,
+    "why": "skip",
+    "bad": [],
+    "next": null,
+    "step": "mq01:-1 mq02:-1 mq03:-1 mq04:-1 mq05:-1 mq06:-1 mq07:-1 mq08:-1 mq09:-1 mq10:-1 mq11:-1 mq12:-1 mq13:-1",
+    "on": "ground",
+    "pos": [
+     430.01,
+     250.31,
+     328.73
+    ],
+    "fx": [
+     1,
+     0,
+     0.75
+    ],
+    "cast": 0
+   },
+   {
+    "id": "deed",
+    "how": "die",
+    "at": 0.74,
+    "why": "dead",
+    "bad": [],
+    "next": null,
+    "step": "mq01:-1 mq02:-1 mq03:-1 mq04:-1 mq05:-1 mq06:-1 mq07:-1 mq08:-1 mq09:-1 mq10:-1 mq11:-1 mq12:-1 mq13:-1",
+    "on": "ground",
+    "pos": [
+     430.01,
+     250.31,
+     328.73
+    ],
+    "fx": [
+     1,
+     0,
+     0.75
+    ],
+    "cast": 0
+   }
+  ]
+ }
+}

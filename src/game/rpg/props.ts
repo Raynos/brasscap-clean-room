@@ -282,7 +282,9 @@ export class RpgProps {
         const at = pickupAt(pk.item, p);
         prop = this.makeProp(key, at.x, this.groundAt(p, at.x - p.x, at.z - p.z), at.z, true, true);
         prop.beam = this.beam();
-        prop.group.add(this.solid(this.bagGeo, this.brass), prop.beam);
+        // The foreman's own saddle carries the deed. Only its beacon is ours.
+        if (pk.item !== 'lazy_k_deed') prop.group.add(this.solid(this.bagGeo, this.brass));
+        prop.group.add(prop.beam);
         prop.group.rotation.y = pickupTurn(pk.item);
         this.pickups.set(key, prop);
         const item = pk.item;
@@ -291,12 +293,17 @@ export class RpgProps {
           id: key,
           pos: prop.pos,
           radius: 2.4,
-          label: `Pick up ${itemName(item)}`,
+          label: item === 'lazy_k_deed' ? 'Take the deed from the saddlebag' : `Pick up ${itemName(item)}`,
           icon: 'interact',
           kind: 'pickup',
-          priority: 0.4,
-          enabled: () => pr.live,
-          use: () => this.take(key, item),
+          priority: item === 'lazy_k_deed' ? 2 : 0.4,
+          enabled: () => pr.live && (item !== 'lazy_k_deed' || (!this.game.horse?.mounted && !this.game.story?.chase.takePaper)),
+          use: () => {
+            const story = this.game.story;
+            if (item === 'lazy_k_deed' && story?.chase.body && !story.seen('deed')) {
+              story.chase.takePaper = () => this.take(key, item);
+            } else this.take(key, item);
+          },
         });
       }
       prop.live = true;
@@ -316,7 +323,7 @@ export class RpgProps {
     bus.emit('interact', { id: key, kind: 'pickup' });
     bus.emit('sfx', { name: 'pickup' });
     const prop = this.pickups.get(key);
-    if (prop) this.game.vfx.glitter(prop.pos, 16);
+    if (prop && item !== 'lazy_k_deed') this.game.vfx.glitter(prop.pos, 16);
     this.refresh();
   }
 
@@ -329,6 +336,15 @@ export class RpgProps {
     (this.lamp.uniforms.uTint!.value as THREE.Color).setScalar(0.72 + 0.4 * k);
     const pl = this.game.player.pos;
     const eye = this.game.gfx.camera.position;
+    const deed = this.pickups.get('pickup:mq03:lazy_k_deed');
+    if (deed?.live) {
+      if (deed.beam) deed.beam.visible = !this.game.story?.chase.takePaper;
+      const bag = this.quests.markWorld.running?.('foreman:caught');
+      if (bag) {
+        deed.pos.copy(bag);
+        deed.settled = true;
+      }
+    }
     for (let i = 0; i < this.props.length; i++) {
       const p = this.props[i]!;
       const dx = pl.x - p.pos.x;

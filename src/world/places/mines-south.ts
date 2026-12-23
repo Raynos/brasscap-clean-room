@@ -1,5 +1,5 @@
 // The south workings under the High Rim: Underhalt, the Deep Workings, the Mother Lode.
-import { baulk, planks as boards, tbox } from '../props/joinery';
+import { baulk, planks as boards, slab, tbox } from '../props/joinery';
 import { stationEquipment } from '../props/rolling-stops';
 import * as THREE from 'three';
 import type { MeshBuilder, Ring } from '../../chars/build';
@@ -7,6 +7,10 @@ import { mixCol, shade, type Col } from '../../chars/build';
 import { fbm3, hash1 } from '../../core/noise';
 import type { Dresser } from '../dress';
 import { nameBoard } from './boards';
+import { hopper, kneeBrace, stagePost, stageRail, steps as treads } from './candlewick';
+import { luggageTruck } from './halt';
+import { house } from './homestead';
+import { deckFrame, gantry, handWheel, strip, wheelOfLamps } from './underhalt';
 import { UNDERHALT_Y, chamber, galleryPath, type Chamber } from '../mines';
 import { WOOD, barrel, bench, crate, lanternBody, made, telegraphPole } from '../props/town';
 import { cup } from './furniture';
@@ -25,6 +29,8 @@ const RUST: Col = 0x6a3d2a;
 const TIN: Col = 0xb9bec2;
 const CONCRETE: Col = 0x8a867c;
 const FLAME: Col = [6.5, 3.4, 1.0];
+/** Lantern glass, as the north workings have it (mines-north.ts says why it is no brighter). */
+const GLASS: Col = [3.0, 2.05, 1.05];
 const RED_LENS: Col = [7.0, 0.5, 0.3];
 const GREEN_LENS: Col = [0.4, 5.0, 1.6];
 const LAMP = 0xffa550;
@@ -194,14 +200,9 @@ function sandbags(d: Dresser, x0: number, z0: number, x1: number, z1: number, y:
 
 /** Planks side by side filling a rectangle in the builder's frame; `along` is the way the boards run. */
 function planks(m: MeshBuilder, x0: number, x1: number, z0: number, z1: number, y: number, along: 'x' | 'z', seed: number, col: Col = PLANK): void {
-  const span = along === 'x' ? z1 - z0 : x1 - x0;
-  const n = Math.max(1, Math.round(span / 0.36));
-  for (let k = 0; k < n; k++) {
-    const u = (k + 0.5) / n;
-    const c = shade(col, 0.74 + 0.34 * hash1(k * 5.3 + seed));
-    if (along === 'x') m.box((x0 + x1) / 2, y - 0.05, z0 + span * u, x1 - x0, 0.1, span / n - 0.02, c, 0);
-    else m.box(x0 + span * u, y - 0.05, (z0 + z1) / 2, span / n - 0.02, 0.1, z1 - z0, c, 0);
-  }
+  const o = { bw: 0.29, gap: 0.014, th: 0.1, ends: 3, edges: true, under: true, k0: 0.88, k1: 1.02 };
+  if (along === 'x') boards(m, [x0, y, z0], [0, 0, z1 - z0], [x1 - x0, 0, 0], shade(col, 0.92), seed, o);
+  else boards(m, [x1, y, z0], [x0 - x1, 0, 0], [0, 0, z1 - z0], shade(col, 0.92), seed, o);
 }
 
 /** A flight of plank steps from (x, z) at yTop down along `yaw` to yBot. Solid. */
@@ -214,21 +215,12 @@ function steps(d: Dresser, x: number, z: number, yaw: number, yTop: number, yBot
     z,
     yaw,
     (m) => {
-      for (let i = 1; i < n; i++) {
-        tbox(m, 0, -i * rise - 0.04, (i - 0.5) * RUN, width, 0.08, RUN + 0.04, shade(PLANK, 0.78 + 0.3 * hash1(i * 3.1 + x)));
-        tbox(m, 0, -i * rise - 0.04 - rise / 2, (i - 1) * RUN + 0.02, width - 0.1, rise, 0.03, shade(TIM_D, 0.9));
-      }
-      const zEnd = (n - 1) * RUN;
-      const yEnd = -(n - 1) * rise;
-      for (const sx of [-1, 1]) {
-        m.rod([(sx * width) / 2, -0.18, -0.05], [(sx * width) / 2, yEnd - 0.2, zEnd + 0.1], 0.09, 0.09, 4, TIM, 0);
-        if (rail === 2 || rail === sx) {
-          const rx = (sx * width) / 2;
-          m.rod([rx, 0.95, 0], [rx, yEnd - rise + 0.95, zEnd + 0.3], 0.045, 0.045, 4, shade(TIM, 1.2), 0);
-          tbox(m, rx, 0.45, 0, 0.09, 1.0, 0.09, TIM);
-          tbox(m, rx, yEnd - rise + 0.45, zEnd + 0.3, 0.09, 1.0, 0.09, TIM);
-        }
-      }
+      // (built from its foot, climbing back toward the deck)
+      m.push().translate(0, yBot - yTop, (n - 1) * RUN).rotate(0, Math.PI, 0);
+      treads(m, n - 1, rise, RUN, width, rail === 0 || rail === 2 ? rail : ((-rail) as -1 | 1), Math.round(x) % 50);
+      // a board behind every tread
+      for (let i = 0; i < n; i++) slab(m, 0, (i + 0.5) * rise - 0.03, i * RUN + 0.02, width - 0.12, rise - 0.05, 0.02, shade(TIM_D, 1.15 + 0.3 * hash1(i * 2.7 + x)), 'z');
+      m.pop();
     },
     yTop,
   );
@@ -240,11 +232,8 @@ function steps(d: Dresser, x: number, z: number, yaw: number, yTop: number, yBot
 }
 
 /** A run of post-and-rail along local z at x, from z0 to z1, standing on y. */
-function railing(m: MeshBuilder, x: number, y: number, z0: number, z1: number, col: Col = TIM, h = 1.05): void {
-  const n = Math.max(1, Math.round(Math.abs(z1 - z0) / 2.1));
-  for (let i = 0; i <= n; i++) m.box(x, y + h / 2, z0 + ((z1 - z0) * i) / n, 0.1, h, 0.1, col, 0);
-  m.box(x, y + h, (z0 + z1) / 2, 0.08, 0.08, Math.abs(z1 - z0) + 0.1, shade(col, 1.15), 0);
-  m.box(x, y + h * 0.5, (z0 + z1) / 2, 0.05, 0.07, Math.abs(z1 - z0), shade(col, 0.9), 0);
+function railing(m: MeshBuilder, x: number, y: number, z0: number, z1: number, col: Col = TIM): void {
+  stageRail(m, [x, y, z0], [x, y, z1], shade(col, 1.2), Math.round(x * 3 + z0 * 5) + 100, 1.6);
 }
 
 /** Narrow ore-cart track through points given in the builder's frame. */
@@ -279,19 +268,7 @@ function chandelier(d: Dresser, x: number, y: number, z: number, chain: number, 
       // the made one (art/lamps): the chain takes its ring, and its lamps stand on the wheel, just under the light
       if (made(m, 'chandelier', 0, 0.5, 0, 0, [1.25, 1.25, 1.25])) {
         m.rod([0, 0.47, 0], [0, chain, 0], 0.025, 0.025, 4, IRON, 0.3);
-        return;
-      }
-      m.rod([0, 0.9, 0], [0, chain, 0], 0.025, 0.025, 4, IRON, 0.3);
-      const R = 1.15;
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * Math.PI * 2;
-        const b = ((i + 1) / 6) * Math.PI * 2;
-        m.rod([Math.cos(a) * R, 0, Math.sin(a) * R], [Math.cos(b) * R, 0, Math.sin(b) * R], 0.05, 0.05, 4, TIM_D, 0);
-        if (i % 2 === 0) m.rod([Math.cos(a) * R, 0, Math.sin(a) * R], [-Math.cos(a) * R, 0, -Math.sin(a) * R], 0.035, 0.035, 4, TIM_D, 0);
-        if (i % 2 === 0) m.rod([Math.cos(a) * R, 0, Math.sin(a) * R], [0, 0.9, 0], 0.012, 0.012, 3, IRON, 0.3);
-        spark(m, Math.cos(a) * R, -0.32, Math.sin(a) * R);
-      }
-      m.box(0, 0, 0, 0.2, 0.14, 0.2, IRON, 0.4);
+      } else wheelOfLamps(m, 1.35, chain, GLASS);
     },
     y,
   );
@@ -312,23 +289,9 @@ function underhalt(d: Dresser): void {
   const SEG = 3.75;
 
   // ---- the trackside strip follows the line, a hand's width off the cars
+  d.place(f.x, f.z, f.yaw, (m) => strip(m, f, sm, { edge: 1.95, back: 6.24, half: SEG * 2, y: DECK, floor: fl, against: [-3.4, 7.5] }), f.y);
   for (let i = 0; i < 4; i++) {
     const fs = trackFrame(sm + (i - 1.5) * SEG);
-    d.place(
-      fs.x,
-      fs.z,
-      fs.yaw,
-      (m) => {
-        planks(m, 1.95, 6.25, -SEG / 2, SEG / 2, DECK, 'x', i * 17.3);
-        tbox(m, 2.0, DECK - 0.2, 0, 0.24, 0.3, SEG + 0.05, shade(TIM, 0.9));
-        m.box(2.02, DECK + 0.005, 0, 0.16, 0.012, SEG + 0.05, 0xcfc3a4, 0);
-        for (const lx of [2.25, 4.2, 6.1]) tbox(m, lx, (DECK - 0.15 + fl) / 2 - 0.1, 0, 0.2, DECK - 0.15 - fl + 0.2, 0.2, shade(TIM, 0.85 + 0.2 * hash1(lx + i)));
-        tbox(m, 4.2, DECK - 0.24, 0, 4.1, 0.22, 0.2, TIM);
-        // the face toward the track is boarded in
-        for (let k = 0; k < 3; k++) tbox(m, 2.1, fl + 0.2 + k * 0.33, 0, 0.05, 0.28, SEG, shade(TIM_D, 0.8 + 0.25 * hash1(k + i * 3)));
-      },
-      fs.y,
-    );
     d.solid(fs.x, fs.z, fs.yaw, fs.y, 4.1, (DECK + fl) / 2, 0, 2.15, (DECK - fl) / 2, SEG / 2 + 0.02);
   }
 
@@ -340,24 +303,23 @@ function underhalt(d: Dresser): void {
   const STAIR_Z = 2.2; // main stairs, off the north edge toward the shaft
   const STAIR_W = 3.2;
   const ESTAIR_X = 7.4; // side stairs, off the east end toward the yard
+  const HUT = [9.9, -1.75] as const; // the telegraph hut, at the west end of the deck
+  {
+    const [hx, hz] = loc(f, HUT[0], HUT[1] + 1.45);
+    house(d, hx, hz, f.yaw, {
+      w: 3.2, dep: 2.9, h: 2.7, fl: 0.3, y: top - 0.3, onDeck: true, gable: 'front', pitch: 0.7, style: 'board', wall: WOOD.tan, trim: 0x4f6b54, door: 0x3d5a4a, tin: true, paint: 0x5a4c46, age: 0.7, seed: 23,
+      front: [{ k: 'door', u: 0 }],
+      left: [{ k: 'win', u: 0, w: 1.1, h: 1.0, y: 1.0, lit: 2 }],
+      right: [{ k: 'win', u: 0, w: 1.1, h: 1.0, y: 1.0, lit: 2 }],
+    });
+  }
   d.place(
     f.x,
     f.z,
     f.yaw,
     (m) => {
       planks(m, X0, X1, Z0, Z1, DECK, 'x', 3.3);
-      for (let iz = 0; iz < 6; iz++) {
-        const z = Z0 + 0.25 + (iz * (Z1 - Z0 - 0.5)) / 5;
-        for (const x of [X0 + 0.3, (X0 + X1) / 2, X1 - 0.2]) tbox(m, x, (DECK - 0.15 + fl) / 2 - 0.1, z, 0.22, DECK - 0.15 - fl + 0.2, 0.22, shade(TIM, 0.85 + 0.2 * hash1(x * 3 + iz)));
-        tbox(m, (X0 + X1) / 2, DECK - 0.24, z, X1 - X0, 0.24, 0.2, TIM);
-        if (iz < 5) {
-          const z2 = Z0 + 0.25 + ((iz + 1) * (Z1 - Z0 - 0.5)) / 5;
-          m.rod([X1 - 0.2, DECK - 0.35, z], [X1 - 0.2, fl + 0.1, z2], 0.05, 0.05, 4, shade(TIM, 0.8), 0);
-          m.rod([X1 - 0.2, fl + 0.1, z], [X1 - 0.2, DECK - 0.35, z2], 0.05, 0.05, 4, shade(TIM, 0.8), 0);
-        }
-      }
-      tbox(m, X1 - 0.02, DECK - 0.16, (Z0 + Z1) / 2, 0.08, 0.3, Z1 - Z0, TIM_D);
-      tbox(m, (X0 + X1) / 2, DECK - 0.16, Z1 - 0.02, X1 - X0, 0.3, 0.08, TIM_D);
+      deckFrame(m, X0, X1, Z0, Z1, DECK, fl);
       // rails round the open sides, gaps at the stairs
       railing(m, X1 - 0.08, DECK, Z0, STAIR_Z - STAIR_W / 2);
       railing(m, X1 - 0.08, DECK, STAIR_Z + STAIR_W / 2, Z1);
@@ -368,15 +330,10 @@ function underhalt(d: Dresser): void {
       m.pop();
 
       // ---- the name board on a gantry over the back of the strip, lettered for the train and for the cavern
-      for (const z of [-0.6, 5.0]) {
-        tbox(m, X0 + 0.1, DECK + 2.1, z, 0.18, 4.2, 0.18, TIM_D);
-        m.rod([X0 + 0.1, DECK + 3.0, z + (z < 0 ? 0.1 : -0.1)], [X0 + 0.1, DECK + 4.05, z + (z < 0 ? 1.0 : -1.0)], 0.05, 0.05, 4, TIM_D, 0);
-      }
-      tbox(m, X0 + 0.1, DECK + 4.2, 2.2, 0.2, 0.22, 6.4, shade(TIM, 1.1));
-      m.box(X0 + 0.1, DECK + 3.42, 2.2, 0.1, 1.0, 5.3, 0x2c2420, 0);
+      gantry(m, X0 + 0.1, -0.6, 5.0, DECK, 4.2, { w: 5.2, h: 0.92, y: DECK + 3.3 });
       for (const turn of [Math.PI / 2, -Math.PI / 2]) {
-        m.push().translate(X0 + 0.1, DECK + 3.42, 2.2).rotate(0, turn, 0);
-        d.sign(m, 'UNDERHALT', 0, 0, 0.065, 5.1, 0.84, { bg: '#e8dcc0', ink: '#2c2420', border: '#2c2420', sub: 'Brasscap & Sorrow R.R. · 750 ft below the rim' });
+        m.push().translate(X0 + 0.1, DECK + 3.3, 2.2).rotate(0, turn, 0);
+        d.sign(m, 'UNDERHALT', 0, 0, 0.055, 5.1, 0.82, { bg: '#e8dcc0', ink: '#2c2420', border: '#2c2420', sub: 'Brasscap & Sorrow R.R. · 750 ft below the rim' });
         m.pop();
       }
       hang(d, m, X0 + 0.1, DECK + 2.55, -0.05, 15);
@@ -384,58 +341,14 @@ function underhalt(d: Dresser): void {
 
       // ---- the telegraph hut at the west end of the deck
       {
-        const hx = 9.9;
-        const hz = -1.75;
-        const HW = 3.2; // along x
-        const HD = 2.9; // along z
-        const HH = 2.5;
-        m.push().translate(hx, DECK, hz);
-        // walls: boards on all four sides with a door to the east and a lit window to the track and the cavern
-        const nb = 8;
-        for (let k = 0; k < nb; k++) {
-          const u = (k + 0.5) / nb;
-          const c = shade(WOOD.grey, 0.72 + 0.3 * hash1(k * 2.9));
-          const c2 = shade(WOOD.grey, 0.72 + 0.3 * hash1(k * 4.1 + 2));
-          // west wall (solid) and east wall (door in the middle)
-          m.box(-HW / 2 + HW * u, HH / 2, -HD / 2, HW / nb - 0.02, HH, 0.07, c, 0);
-          if (Math.abs(u - 0.5) > 0.17) m.box(-HW / 2 + HW * u, HH / 2, HD / 2, HW / nb - 0.02, HH, 0.07, c2, 0);
-          else m.box(-HW / 2 + HW * u, HH - 0.22, HD / 2, HW / nb - 0.02, 0.44, 0.07, c2, 0);
-          // south (track) and north (cavern) walls with a window each
-          const win = Math.abs(u - 0.5) < 0.2;
-          for (const sx of [-1, 1]) {
-            const cc = sx < 0 ? c2 : c;
-            if (!win) m.box((sx * HW) / 2, HH / 2, -HD / 2 + HD * u, 0.07, HH, HD / nb - 0.02, cc, 0);
-            else {
-              m.box((sx * HW) / 2, 0.55, -HD / 2 + HD * u, 0.07, 1.1, HD / nb - 0.02, cc, 0);
-              m.box((sx * HW) / 2, HH - 0.25, -HD / 2 + HD * u, 0.07, 0.5, HD / nb - 0.02, cc, 0);
-            }
-          }
-        }
-        for (const sx of [-1, 1]) {
-          m.box((sx * HW) / 2 - sx * 0.03, 1.55, 0, 0.03, 0.9, 1.1, [3.4, 2.0, 0.75], 0);
-          tbox(m, (sx * HW) / 2 + sx * 0.02, 1.55, 0, 0.05, 0.94, 0.05, WOOD.dark);
-          tbox(m, (sx * HW) / 2 + sx * 0.02, 1.55, 0, 0.05, 0.05, 1.14, WOOD.dark);
-          tbox(m, (sx * HW) / 2 + sx * 0.04, 1.07, 0, 0.12, 0.06, 1.3, WOOD.dark);
-        }
-        // door, ajar
-        m.push().translate(0.5, 0, HD / 2).rotate(0, -0.5, 0);
-        m.box(-0.45, 1.0, 0, 0.9, 2.0, 0.05, shade(WOOD.green, 0.9), 0);
-        m.box(-0.8, 1.0, 0.04, 0.05, 0.12, 0.05, 0xb8893a, 0.6);
-        m.pop();
-        for (const sx of [-1, 1]) for (const sz of [-1, 1]) tbox(m, (sx * HW) / 2, HH / 2, (sz * HD) / 2, 0.12, HH + 0.1, 0.12, WOOD.dark);
-        // a tin shed roof, and the stove pipe
-        m.push().translate(0, HH + 0.22, 0).rotate(0, 0, -0.1);
-        for (let k = 0; k < 6; k++) m.box(0, (k % 2) * 0.02, -HD / 2 - 0.2 + (k + 0.5) * ((HD + 0.4) / 6), HW + 0.5, 0.05, (HD + 0.4) / 6 - 0.02, shade(0x7f8388, 0.75 + 0.3 * hash1(k * 3.3)), 0.35);
-        m.pop();
-        m.cyl(0.9, HH, HH + 1.5, -0.8, 0.09, 0.09, 6, IRON, 0.3);
-        m.cyl(0.9, HH + 1.5, HH + 1.62, -0.8, 0.15, 0.12, 6, IRON, 0.3);
-        m.push().translate(0, HH - 0.3, HD / 2 + 0.05);
-        nameBoard(d, m, 'TELEGRAPH', 0, 0, 0.03, 1.5, 0.34, { bg: '#2c2420', ink: '#e8c060', border: '#b8893a' });
-        m.pop();
+        // (the hut itself is a house, and stands by itself below)
+        const [hx, hz] = HUT;
+        m.push().translate(hx, DECK + 2.72, hz + 1.45 + 0.05);
+        nameBoard(d, m, 'TELEGRAPH', 0, 0, 0.03, 1.35, 0.31, { bg: '#2c2420', ink: '#e8c060', border: '#b8893a' });
         m.pop();
         // the wire: a pole by the hut, and the line running off along the tunnel roof
         telegraphPole(m, hx - 2.0, hz - 0.4, 0, fl);
-        m.rod([hx - 2.0, fl + 6.6, hz - 0.4], [hx - 0.9, DECK + HH + 0.2, hz - 0.2], 0.012, 0.012, 3, IRON, 0.2);
+        m.rod([hx - 2.0, fl + 6.6, hz - 0.4], [hx - 0.9, DECK + 2.98, hz - 0.2], 0.012, 0.012, 3, IRON, 0.2);
         m.rod([hx - 2.0, fl + 6.6, hz - 0.4], [1.2, 6.2, -22], 0.012, 0.012, 3, IRON, 0.2);
         m.rod([hx - 2.0, fl + 6.6, hz + 0.3], [1.0, 6.3, 30], 0.012, 0.012, 3, IRON, 0.2);
       }
@@ -457,16 +370,7 @@ function underhalt(d: Dresser): void {
       }
       // a baggage barrow
       m.push().translate(4.6, DECK, -1.6).rotate(0, 1.2, 0);
-      tbox(m, 0, 0.62, 0, 1.0, 0.08, 1.9, PLANK);
-      tbox(m, 0, 0.95, -0.92, 1.0, 0.7, 0.06, shade(PLANK, 0.9));
-      for (const sx of [-1, 1]) {
-        m.push().translate(sx * 0.56, 0.34, 0.1).rotate(0, 0, Math.PI / 2);
-        m.cyl(0, -0.03, 0.03, 0, 0.34, 0.34, 8, WOOD.dark, 0);
-        m.pop();
-        m.rod([sx * 0.4, 0.62, 0.9], [sx * 0.42, 0.85, 1.7], 0.03, 0.03, 4, WOOD.dark, 0);
-      }
-      m.box(0, 0.86, 0, 0.7, 0.4, 0.5, 0x5a3a2a, 0.1);
-      m.box(0.1, 1.15, 0.3, 0.5, 0.2, 0.36, 0x7a6a4a, 0);
+      luggageTruck(m);
       m.pop();
       // a green starting signal at the west end of the strip
       tbox(m, 5.9, DECK + 1.5, -7.2, 0.14, 3.0, 0.14, TIM_D);
@@ -476,12 +380,12 @@ function underhalt(d: Dresser): void {
     f.y,
   );
   d.solid(f.x, f.z, f.yaw, f.y, (X0 + X1) / 2, (DECK + fl) / 2, (Z0 + Z1) / 2, (X1 - X0) / 2, (DECK - fl) / 2, (Z1 - Z0) / 2);
-  // rails, hut and stacks are solid too
-  d.solid(f.x, f.z, f.yaw, f.y, X1 - 0.08, DECK + 0.55, (Z0 + STAIR_Z - STAIR_W / 2) / 2, 0.07, 0.55, (STAIR_Z - STAIR_W / 2 - Z0) / 2);
-  d.solid(f.x, f.z, f.yaw, f.y, X1 - 0.08, DECK + 0.55, (Z1 + STAIR_Z + STAIR_W / 2) / 2, 0.07, 0.55, (Z1 - STAIR_Z - STAIR_W / 2) / 2);
-  d.solid(f.x, f.z, f.yaw, f.y, (ESTAIR_X + 1.0 + X1) / 2, DECK + 0.55, Z1 - 0.08, (X1 - ESTAIR_X - 1.0) / 2, 0.55, 0.07);
-  d.solid(f.x, f.z, f.yaw, f.y, (9.4 + X1) / 2, DECK + 0.55, Z0 + 0.08, (X1 - 9.4) / 2, 0.55, 0.07);
-  d.solid(f.x, f.z, f.yaw, f.y, 9.9, DECK + 1.3, -1.75, 1.65, 1.3, 1.5);
+  // rails and stacks are solid too (the hut's own walls and roof come with it)
+  const RAILS = [0.56, 1.02];
+  d.rails(f.x, f.z, f.yaw, f.y, X1 - 0.08, DECK + 0.55, (Z0 + STAIR_Z - STAIR_W / 2) / 2, 0.07, 0.55, (STAIR_Z - STAIR_W / 2 - Z0) / 2, RAILS);
+  d.rails(f.x, f.z, f.yaw, f.y, X1 - 0.08, DECK + 0.55, (Z1 + STAIR_Z + STAIR_W / 2) / 2, 0.07, 0.55, (Z1 - STAIR_Z - STAIR_W / 2) / 2, RAILS);
+  d.rails(f.x, f.z, f.yaw, f.y, (ESTAIR_X + 1.0 + X1) / 2, DECK + 0.55, Z1 - 0.08, (X1 - ESTAIR_X - 1.0) / 2, 0.55, 0.07, RAILS);
+  d.rails(f.x, f.z, f.yaw, f.y, (9.4 + X1) / 2, DECK + 0.55, Z0 + 0.08, (X1 - 9.4) / 2, 0.55, 0.07, RAILS);
   d.solid(f.x, f.z, f.yaw, f.y, 10.6, DECK + 0.6, 6.7, 1.0, 0.6, 0.6);
   {
     const [px, pz] = loc(f, 7.9, -2.15);
@@ -506,29 +410,24 @@ function underhalt(d: Dresser): void {
       m.translate(0, fl, 0); // y = 0 is the cavern floor from here on
       for (const sx of [-1, 1]) {
         for (const sz of [-1, 1]) {
-          tbox(m, BX + sx * 1.5, BH / 2, BZ + sz * 1.5, 0.28, BH + 0.3, 0.28, shade(TIM, 0.9 + 0.1 * sx));
-          // knee braces under the hopper
-          m.rod([BX + sx * 1.5, 2.6, BZ + sz * 1.5], [BX + sx * 0.5, 4.1, BZ + sz * 1.5], 0.07, 0.07, 4, TIM_D, 0);
+          stagePost(m, BX + sx * 1.5, BZ + sz * 1.5, BH + 0.1, 0.28, shade(TIM, 1.2 + 0.1 * sx), 7 + sx * 2 + sz);
+          kneeBrace(m, [BX + sx * 1.5, 2.6, BZ + sz * 1.5], [BX + sx * 0.6, 3.82, BZ + sz * 1.5], shade(TIM, 1.15), 12 + sz);
         }
-        // cross bracing on all four sides
-        m.rod([BX + sx * 1.5, 0.3, BZ - 1.5], [BX + sx * 1.5, 3.7, BZ + 1.5], 0.06, 0.06, 4, shade(TIM, 0.8), 0);
-        m.rod([BX + sx * 1.5, 3.7, BZ - 1.5], [BX + sx * 1.5, 0.3, BZ + 1.5], 0.06, 0.06, 4, shade(TIM, 0.8), 0);
-        m.rod([BX - 1.5, 0.3, BZ + sx * 1.5], [BX + 1.5, 3.7, BZ + sx * 1.5], 0.06, 0.06, 4, shade(TIM, 0.8), 0);
-        m.rod([BX + 1.5, 0.3, BZ + sx * 1.5], [BX - 1.5, 3.7, BZ + sx * 1.5], 0.06, 0.06, 4, shade(TIM, 0.8), 0);
-        for (const y of [3.9, BH - 0.1]) {
-          tbox(m, BX + sx * 1.5, y, BZ, 0.2, 0.24, 3.3, shade(TIM, 1.1));
-          tbox(m, BX, y, BZ + sx * 1.5, 3.3, 0.24, 0.2, shade(TIM, 1.1));
+        // a cross of boards on all four sides, one lapped over the other
+        baulk(m, [BX + sx * 1.6, 0.3, BZ - 1.45], [BX + sx * 1.6, 3.7, BZ + 1.45], 0.07, 0.17, shade(TIM, 1.15), { caps: 0, seed: 14 + sx });
+        baulk(m, [BX + sx * 1.53, 3.7, BZ - 1.45], [BX + sx * 1.53, 0.3, BZ + 1.45], 0.07, 0.17, shade(TIM, 1.0), { caps: 0, seed: 16 + sx });
+        baulk(m, [BX - 1.45, 0.3, BZ + sx * 1.6], [BX + 1.45, 3.7, BZ + sx * 1.6], 0.07, 0.17, shade(TIM, 1.1), { caps: 0, seed: 18 + sx });
+        baulk(m, [BX + 1.45, 0.3, BZ + sx * 1.53], [BX - 1.45, 3.7, BZ + sx * 1.53], 0.07, 0.17, shade(TIM, 0.95), { caps: 0, seed: 20 + sx });
+        for (const y of [3.95, BH - 0.1]) {
+          baulk(m, [BX + sx * 1.5, y, BZ - 1.75], [BX + sx * 1.5, y, BZ + 1.75], 0.19, 0.25, shade(TIM, 1.25), { arris: true, seed: 22 + sx + y });
+          baulk(m, [BX - 1.75, y + 0.02, BZ + sx * 1.5], [BX + 1.75, y + 0.02, BZ + sx * 1.5], 0.19, 0.23, shade(TIM, 1.15), { seed: 25 + sx + y });
         }
       }
-      // the hopper: staves, iron bands, a heap of ore on top
-      for (let k = 0; k < 6; k++) {
-        const y0 = 4.15 + k * 0.42;
-        const w0 = 1.7 + k * 0.2;
-        m.taper(BX, y0 + 0.2, BZ, w0, 0.4, w0, (w0 + 0.2) / w0, (w0 + 0.2) / w0, shade(PLANK, 0.62 + 0.3 * hash1(k * 4.7)), 0);
-      }
-      m.box(BX, 4.9, BZ, 2.14, 0.07, 2.14, IRON, 0.4);
-      m.box(BX, 5.95, BZ, 2.66, 0.07, 2.66, IRON, 0.4);
-      m.blob(BX + 0.1, 6.7, BZ, 1.2, 0.35, 1.2, 6, 2, 0x6a5a52, 0);
+      // the hopper: a box of planks on a funnel of planks, a heap of ore on top
+      m.push().translate(BX, 0, 0);
+      hopper(m, BZ, 4.1, 5.3, 6.62, [0.75, 0.75], [1.34, 1.34]);
+      m.pop();
+      m.blob(BX + 0.1, 6.6, BZ, 1.2, 0.42, 1.2, 7, 3, 0x6a5a52, 0);
       // the chute over the platform to the cars
       m.push().translate(BX - 0.9, 4.45, BZ + 0.3);
       const run = BX - 0.9 - 2.3;
@@ -556,7 +455,7 @@ function underhalt(d: Dresser): void {
       const x0 = BX + 1.5;
       const hAt = (x: number) => (BH * (footX - x)) / RUNX;
       // stringers, rails and ties
-      for (const sz of [-1, 1]) m.rod([x0, BH - 0.08, BZ + sz * 0.5], [footX, -0.05, BZ + sz * 0.5], 0.11, 0.11, 4, TIM, 0);
+      for (const sz of [-1, 1]) baulk(m, [x0, BH - 0.08, BZ + sz * 0.5], [footX, -0.05, BZ + sz * 0.5], 0.17, 0.24, shade(TIM, 1.2), { arris: true, caps: 0, seed: 40 + sz });
       cartTrack(m, [[BX - 1.5, BH + 0.1, BZ], [x0, BH + 0.1, BZ]], 3);
       cartTrack(m, [[x0, BH + 0.08, BZ], [footX, 0.0, BZ]], 5);
       // the haulage rope up the middle to a sheave over the bin
@@ -568,13 +467,14 @@ function underhalt(d: Dresser): void {
       // bents
       for (let x = x0 + 3.1; x < footX - 3; x += 3.1) {
         const h = hAt(x);
-        for (const sz of [-1, 1]) m.rod([x, -0.2, BZ + sz * (0.75 + h * 0.07)], [x, h - 0.1, BZ + sz * 0.6], 0.12, 0.1, 5, shade(TIM, 0.85 + 0.25 * hash1(x)), 0);
-        tbox(m, x, h - 0.2, BZ, 0.2, 0.2, 1.7, shade(TIM, 1.1));
+        const k = Math.round(x * 3);
+        for (const sz of [-1, 1]) baulk(m, [x, -0.2, BZ + sz * (0.75 + h * 0.07)], [x, h - 0.24, BZ + sz * 0.6], 0.2, 0.2, shade(TIM, 1.0 + 0.25 * hash1(x)), { arris: true, caps: 0, seed: k + sz, k0: 0.68 });
+        baulk(m, [x, h - 0.28, BZ - 0.88], [x, h - 0.28, BZ + 0.88], 0.2, 0.22, shade(TIM, 1.25), { arris: true, seed: k + 3 });
         if (h > 2.2) {
-          m.rod([x, 0.3, BZ - 0.75 - h * 0.06], [x, h - 0.5, BZ + 0.6], 0.045, 0.045, 4, shade(TIM, 0.8), 0);
-          m.rod([x, 0.3, BZ + 0.75 + h * 0.06], [x, h - 0.5, BZ - 0.6], 0.045, 0.045, 4, shade(TIM, 0.8), 0);
+          baulk(m, [x + 0.12, 0.3, BZ - 0.75 - h * 0.06], [x + 0.12, h - 0.5, BZ + 0.6], 0.06, 0.15, shade(TIM, 1.1), { caps: 0, seed: k + 5 });
+          baulk(m, [x - 0.12, 0.3, BZ + 0.75 + h * 0.06], [x - 0.12, h - 0.5, BZ - 0.6], 0.06, 0.15, shade(TIM, 0.98), { caps: 0, seed: k + 6 });
         }
-        if (h > 3.6) tbox(m, x, h * 0.5, BZ, 0.12, 0.14, 1.6 + h * 0.07, TIM_D);
+        if (h > 3.6) baulk(m, [x, h * 0.5, BZ - 0.85 - h * 0.035], [x, h * 0.5, BZ + 0.85 + h * 0.035], 0.11, 0.16, shade(TIM, 1.1), { seed: k + 7 });
       }
       // carts: one tipping into the bin, one on its way up
       m.push().translate(BX - 0.75, BH + 0.22, BZ).rotate(0.5, -Math.PI / 2, 0);
@@ -1041,9 +941,8 @@ function underhalt(d: Dresser): void {
         for (const side of [-1, 1]) {
           for (let k = 0; k < 4; k++) for (let i = 0; i < 9; i++) m.box(-0.3 - i * 0.48, 0.3 + k * 1.15, side * 0.13, 0.06, 0.06, 0.03, 0x5a5856, 0.7);
           // the locking wheel and its bars
-          m.push().translate(-W / 2 - 0.9, 2.0, side * 0.16).rotate(Math.PI / 2, 0, 0);
-          m.cyl(0, -0.03, 0.03, 0, 0.44, 0.44, 10, 0x8a2a20, 0.4);
-          m.cyl(0, -0.06, 0.06, 0, 0.1, 0.1, 6, IRON, 0.5);
+          m.push().translate(-W / 2 - 0.9, 2.0, side * 0.3).rotate(0, side > 0 ? 0 : Math.PI, 0);
+          handWheel(m, 0.62, 0x8a4a30);
           m.pop();
           m.box(-W / 2 - 0.9, 2.0, side * 0.14, 2.6, 0.08, 0.04, STEEL, 0.5);
           // rust weeping from the bottom rail

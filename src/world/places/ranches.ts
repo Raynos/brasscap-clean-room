@@ -15,6 +15,7 @@ import { cup } from './furniture';
 import { stairs } from './canyon';
 import { barn, house, stoneChimney } from './homestead';
 import { ranchPost, ranchRail, ranchYard } from './ranch-yard';
+import { ranchCover } from './ranch-cover';
 
 const E = Math.PI / 2; // facing east (+x)
 const W = -Math.PI / 2; // facing west
@@ -121,21 +122,20 @@ function leanRoof(m: MeshBuilder, w: number, y0: number, z0: number, y1: number,
 function boardsH(m: MeshBuilder, x0: number, x1: number, y0: number, y1: number, col: Col, bh = 0.2, z = 0): void {
   const n = Math.max(1, Math.round((y1 - y0) / bh));
   const h = (y1 - y0) / n;
+  m.grainPush(1, 1, 0, 0);
   for (let i = 0; i < n; i++) {
     let a = x0;
+    const ya = y0 + i * h;
     while (a < x1 - 0.01) {
       const b = Math.min(x1, a + 1.4 + rg.next() * 2.2);
       const c = vary(col, 0.84, 0.26);
-      const ya = y0 + i * h;
-      const i0 = m.vert(a, ya, z + 0.025, shade(c, 0.8), 0);
-      const i1 = m.vert(b, ya, z + 0.025, shade(c, 0.8), 0);
-      const i2 = m.vert(b, ya + h, z, c, 0);
-      const i3 = m.vert(a, ya + h, z, c, 0);
-      m.tri(i0, i1, i2);
-      m.tri(i0, i2, i3);
+      quad(m, [a, ya, z + 0.028], [b, ya, z + 0.028], [b, ya + h, z], [a, ya + h, z], c, c, shade(c, 0.72), shade(c, 0.72));
       a = b;
     }
+    // the butts of the course, and the shadow under them
+    quad(m, [x0, ya, z - 0.002], [x1, ya, z - 0.002], [x1, ya, z + 0.028], [x0, ya, z + 0.028], shade(col, 0.32));
   }
+  m.grainPop();
 }
 
 /**
@@ -1196,6 +1196,7 @@ function buildLazyK(d: Dresser, keep: KeepOut[]): void {
   keep.push({ x: 484, z: 247.2, r: 0, hx: 8, hz: 3.4, yaw: 0 });
   // the yard itself stays trodden bare
   keep.push({ x: 437, z: 244, r: 8 });
+  ranchCover(d);
 }
 
 // ====================================================================== The Rim Race
@@ -1575,9 +1576,9 @@ export function shed(d: Dresser, x: number, z: number, yaw: number, o: { w: numb
         m.box(doorU, 1.0, -0.1, DW, 2.1, 0.04, 0x120d0a, 0);
         // the door, standing ajar
         m.push().translate(doorU - DW / 2, 0, 0.06).rotate(0, -1.2, 0);
-        for (let i = 0; i < 3; i++) m.box(DW / 6 + (i * DW) / 3, 1.02, 0, DW / 3 - 0.015, 2.0, 0.045, vary(o.wall, 0.8, 0.25), 0);
-        m.box(DW / 2, 1.65, 0.035, DW * 0.92, 0.1, 0.025, shade(o.wall, 0.6), 0);
-        m.box(DW / 2, 0.4, 0.035, DW * 0.92, 0.1, 0.025, shade(o.wall, 0.6), 0);
+        for (let i = 0; i < 3; i++) tbox(m, DW / 6 + (i * DW) / 3, 1.02, 0, DW / 3 - 0.015, 2.0, 0.045, vary(o.wall, 0.8, 0.25));
+        tbox(m, DW / 2, 1.65, 0.035, DW * 0.92, 0.1, 0.025, shade(o.wall, 0.6));
+        tbox(m, DW / 2, 0.4, 0.035, DW * 0.92, 0.1, 0.025, shade(o.wall, 0.6));
         m.pop();
       }
     },

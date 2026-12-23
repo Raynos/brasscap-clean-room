@@ -23,6 +23,59 @@ def cover_of(pieces, low=1.0, high=1.62):
     return Drum(q.P, q.T, cz=-.01, low=low, high=high)
 
 
+def clear_of(p, under, gap=.004, reach=.02):
+    """push a piece out until it lies `gap` over what is really beneath it, a little more smoothly than point by point"""
+    Q = np.concatenate([u.P for u in under])
+    N = np.concatenate([u.N for u in under])
+    out = (N * (Q - [0, 0, -.01]) * [1, 0, 1]).sum(1) > 0   # (not the inside of a hem)
+    Q, N = Q[out], N[out]
+    tree, own = cKDTree(Q), cKDTree(p.P)
+    near = own.query(p.P, k=min(12, len(p.P)))[1]
+    for _ in range(2):
+        d, i = tree.query(p.P, k=6)
+        w = 1 / (d + .002) ** 2
+        w /= w.sum(1, keepdims=True)
+        high = (((p.P[:, None] - Q[i]) * N[i]).sum(2) * w).sum(1)
+        n = (N[i] * w[..., None]).sum(1)
+        n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
+        more = (gap - high).clip(0, reach) * (d[:, 0] < .03)
+        more = np.maximum(more, more[near].mean(1))
+        p.P = p.P + n * more[:, None]
+    return p
+
+
+def settled(p, eps=.0016):
+    """a clean cut leaves needles along it: points closer than this become one, and what is then flat goes"""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    e = np.concatenate([p.T[:, [0, 1]], p.T[:, [1, 2]], p.T[:, [2, 0]]])
+    e = e[np.linalg.norm(p.P[e[:, 0]] - p.P[e[:, 1]], axis=1) < eps]
+    n = len(p.P)
+    _, own = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(n, n)), directed=False)
+    first = np.full(own.max() + 1, n)
+    np.minimum.at(first, own, np.arange(n))
+    T = first[own][p.T]
+    p.T = T[(T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 2] != T[:, 0])]
+    return p
+
+
+def dickey(t, top, colour, level, high=1.540, low=1.445, gap=.004):
+    """the shirt's front between the collar's foot and its buttons: it closes the throat. Its lower edge runs into the shirt"""
+    nk, d = t.neck_drum, cover_of(top, low=1.38, high=1.56).ease(2)
+    n, k = ((26, 7), (14, 4), (6, 2))[level]
+    a = np.linspace(-1.75, 1.75, n + 1)
+    foot = np.max([nk.rad(a, h + 0 * a) for h in (1.515, 1.53, 1.545, 1.56)], 0) + .003
+    rows = []
+    for v in np.linspace(0, 1, k + 1):
+        y = high - (high - low) * v
+        r = np.maximum(foot, d.rad(a, y + 0 * a) + .004 - .007 * step(.75, 1, v))
+        rows.append(d.c * [1, 0, 1] + np.stack([np.sin(a) * r, 0 * a + y, np.cos(a) * r], 1))
+    p = outward(sheet(rows, colour, 'linen', .86, t, both=True, W=kerchief_bones(np.array(rows).reshape(-1, 3))))
+    skin = (t.P[:, 1] > 1.38) & (t.P[:, 1] < 1.62) & (np.abs(t.P[:, 0]) < .16)
+    p = clear_of(p, [Piece(t.P[skin], np.zeros((0, 3), int), t.N[skin])], gap)
+    return settled(clip(p, .080 - np.abs(p.P[:, 0])), .004)   # (never out over the shoulders)
+
+
 class Limb:
     """the outside of a sleeve, asked by turn and height, to lay patches and cuffs on it"""
 
@@ -133,9 +186,9 @@ def stitches(d, t, x, y, many, colour, back=False, out=.004):
     return parts
 
 
-def neck_cloth(t, over, colour, level=0, knot=(.004, 1.487), long_=.175, room=0.):
+def neck_cloth(t, over, colour, level=0, knot=(.004, 1.487), long_=.175, room=0., out=.050):
     """a cloth rolled round the neck under the shirt's collar, drawn down to a loose knot, with two ends that hang close together.
-    `room`: how far from the neck it may lie at the sides, to come over the shirt of somebody broad"""
+    `room`: how far from the neck it may lie at the sides, to come over the shirt of somebody broad; `out`: the same in front"""
     nk, d = t.neck_drum, over.ease(3)
     n = (36, 20, 10)[level]
     a = np.linspace(0, 2 * np.pi, n + 1)
@@ -145,7 +198,7 @@ def neck_cloth(t, over, colour, level=0, knot=(.004, 1.487), long_=.175, room=0.
     for v in np.linspace(0, 1, (9, 6, 4)[level]):
         roll = np.sin(v * np.pi * 2.6 + .6 * np.sin(a * 2 + .5))
         y = 1.558 - (1.558 - knot[1] - .014) * fr - v * (.030 + .006 * fr)
-        reach = np.maximum(hug, np.minimum(d.rad(a, y), hug + .050 * fr + room * step(-.9, -.2, np.cos(a))))
+        reach = np.maximum(hug, np.minimum(d.rad(a, y), hug + out * fr + room * step(-.9, -.2, np.cos(a))))
         if room:  # it covers the shoulder it lies on, from the neck out
             lie = step(0, .2, v)
             reach, y = hug + (reach - hug) * lie, y + (.038 * fr + .006) * (1 - lie)
@@ -460,6 +513,9 @@ def coffee_pot(colour, iron, level=0):
 def sam(t, c, level):
     """off a chain gang and glad of it: a brick shirt, braces, baggy trousers tied into work boots, one iron still on the wrist"""
     top = shirt(t, c['shirt'], c['brass'], level, open_to=1.33, wide=.046, low=1.035, roll=1.205)
+    for p in top:  # soot, in long smears where he leans and wipes his hands
+        s = np.clip(wear.ripple(p.P * [1, .45, 1], np.array([15., 13, 15]), 41) - .12, 0, 1) * 1.1 + .35 * wear.step(1.12, 1.03, p.P[:, 1])
+        p.more['color'][:, :3] *= (1 - .62 * np.clip(s, 0, 1))[:, None]
     legs = wear.trousers(t, c['trousers'], into=.255, top=1.05, room=.028, blouse=.016)
     d = cover_of(top + legs, low=.9)
     parts = top + legs + work_boots(t, c, level, .285) + waistband(t, legs[0], c['trousers'] * .85, c['brass'], level)

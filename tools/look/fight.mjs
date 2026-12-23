@@ -18,9 +18,19 @@ const street=['townswoman_a','townsman_b','miner'].map(id=>take(id,'shots',[0,.1
 const duel=['elite_dandy_jim','amos','drifter'].map(id=>take(id,'duel',[0,.2,.48,1.2,2.39,2.62,3.06,3.76]));
 const leads=['drifter','amos','larkin'];
 const roof=leads.map(id=>take(id,'roof',[0,.65,.9,.95,1,1.067,1.167,1.35]));
+const rungs=['drifter',...leads].map((id,i)=>take(id,i?'climb':'before climb',[0,2,4,6,9,12,15,23].map(f=>f/60)));
 const recovery=leads.map(id=>take(id,'recovery',[0,.105,.22,.32,.42,.54,.67,.8]));
+const deed=leads.map(id=>take(id,'deed',[0,.34,.64,.89,1.1,1.33,1.61,1.84]));
+const volley=[0,.18,.33,.40,.48,.64,.89,1.11];
+const siege=[take(gun,'trough',volley),take(rifle,'rail',volley),take('kessler','window',volley)];
 const shots={
-  roof,profileRoof:roof,recovery,profileRecovery:recovery,
+  releaseFist:[take(bess,'steam',[0,.15,.39,.74,1.18,1.4,1.5,1.68])],
+  deed,profileDeed:deed,siege,profileSiege:siege,
+  peer:[take(gun,'peek trough',volley),take(rifle,'peek rail',volley)],
+  breakaway:[take('tin_rider','foreman_look',[0,.18,.32,.45,.55,.7,.92,1.1]),
+    take('tin_rider','foreman_shot',[0,.34,.69,1.1,1.4,1.47,1.6,1.89]),
+    take(gun,'break',[0,.21,.39,.6,.86,1.09,1.36,1.7])],
+  roof,profileRoof:roof,recovery,profileRecovery:recovery,rungs,profileRungs:rungs,
   pass:['old','brisk','heavy','regular','tired'].map((walk,i)=>take(
     ['townsman_a','townswoman_a','townsman_b','townswoman_b','miner'][i],walk,[0,.12,.24,.36,.48,.6,.72,.84])),
   saddle:['front','left','right'].map(side=>take('tin_rider',side,[0,.1,.15,.25,.39,.56,.75,1.25])),
@@ -56,7 +66,7 @@ const shots={
 function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildWeapon,fairAttack,reactionOf,Mob) {
   const T=A.THREE,g=A.g,p=g.player;
   const tick=g.cam.update.bind(g.cam);
-  let dog,alarm,draw,passing,rider,roofTick;
+  let dog,alarm,draw,passing,rider,roofTick,horse,cover,foreman;
   let body,h,anim,clock,action,ground,gun,who,corpse,profile,baseline,release,ledge;
   g.cam.update=(dt,pl)=>{
     tick(dt,pl);
@@ -104,19 +114,27 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
     if(h)(rider?body:h).root.removeFromParent();
     if(dog)dog.root.removeFromParent();
     dog=null;
+    horse?.root.removeFromParent();horse=null;
     if(gun)gun.mesh.removeFromParent();
     if(anim?.off)anim.off.mesh.removeFromParent();
     if(ground)ground.removeFromParent();
     action=act;who=id;
+    cover={rail:1.2,trough:.7,window:'window'}[act.replace('peek ','')];
+    foreman=act.startsWith('foreman_');
     const def=enemies.get(id);
     passing=def?-1:['old','brisk','heavy','regular','tired'].indexOf(act);
     rider=id==='tin_rider';
     body=rider?new window.RiderBody(def,act==='right'?18:19,g.physics):def?new HumanBody(def,act==='duel'?7:19):null;
+    if(body && id==='boss_bess' && models.painted)body.become(models.painted);
     const human=rider?body.man:body;
     h=human?.human??models[passing>=0?'pass_'+id:id];
     anim=human?.anim??new HumanAnim(h);
     if(baseline&&act!=='duel'){anim.fight=undefined;anim.gang=undefined}
     if(!body){anim.loose=1;anim.seed=17}
+    if(id.startsWith('job_')){
+      anim.seed=window.workSeed[id];
+      anim.setJob(act,true);
+    }
     alarm=null;
     if(act==='shots'){
       anim.seed={townswoman_a:401,townsman_b:424,miner:447}[id]*.37;
@@ -133,6 +151,38 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
       root.position.z-=anim.speed*1.5;
     }
     if(rider){body.setMove(6,0);body.aim(.9,0)}
+    if(act.endsWith('climb')){
+      // Real coach, real Climb up launch, sampled in the car's moving frame.
+      const model=window.coachStudy;
+      ground=model.mesh;
+      ground.position.copy(flat);g.gfx.scene.add(ground);
+      const v={node:ground,model,pos:flat,yaw:0};
+      const speed=new T.Vector3();
+      const player={anim,platformVel:new T.Vector3(),pos:root.position,
+        launch(x,y,z){speed.set(x,y,z);root.rotation.y=Math.atan2(x,z)}};
+      const train=Object.assign(Object.create(window.TrainStudy.prototype),{
+        g:{player,cam:{fovPunch:0},sound:{cue(){}}},speed:0,riding:v,
+      });
+      root.position.add(new T.Vector3(1.018,1.205,5.78));
+      gun=buildWeapon('sabre');h.sockets.handR.add(gun.mesh);
+      anim.weapon=gun;anim.carry='blade';anim.seed=0;
+      for(let k=0;k<30;k++)anim.update(1/60);
+      train.climb(v);
+      if(!anim.trainClimb)throw Error('Climb up did not start');
+      if(act==='before climb')anim.trainClimb=undefined;
+      let k=0;
+      roofTick=at=>{
+        while(k<Math.round(at*60)){
+          k++;
+          speed.y-=26/60;
+          root.position.addScaledVector(speed,1/60);
+          anim.speed=Math.hypot(speed.x,speed.z);
+          anim.vy=speed.y;anim.grounded=k/60<.08;
+          anim.update(1/60);
+        }
+      };
+      clock=0;return;
+    }
     if(act==='roof'){
       const m=new build.MeshBuilder();
       m.box(0,1.75,-2.45,4,3.5,4.8,0x814525);
@@ -181,6 +231,31 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
       h.sockets.handR.add(gun.mesh);
       anim.weapon=gun;anim.carry=act==='sabre'?'blade':'pistol';
     }
+    if(cover){
+      const m=new build.MeshBuilder();
+      const wood=0x93562e,dark=0x60351f,trim=0xc38d58;
+      if(cover===.7){
+        for(let j=0;j<4;j++)m.box(0,.185+j*.14,.88,2.44,.138,.066,wood+j*0x060502);
+        m.box(0,.656,.88,2.54,.088,.11,trim).box(0,.656,.49,2.54,.088,.09,trim);
+        for(const x of [-1.1,-.71,.71,1.1])m.box(x,.36,.93,.09,.7,.056,dark);
+      } else if(cover===1.2){
+        for(const x of [-.83,.83])m.box(x,.635,.7,.13,1.27,.15,dark);
+        for(let i=0;i<3;i++)m.box(0,.35+i*.39,.78,3.1,.14,.08,wood);
+      } else {
+        for(let i=0;i<18;i++){
+          const y=i*.16+.08;
+          if(i<8||i>15)m.box(0,y,.34,4,.155,.09,wood);
+          else for(const x of [-1.28,1.28])m.box(x,y,.34,1.44,.155,.09,wood);
+        }
+        for(const x of [-.61,.61])m.box(x,1.94,.41,.11,1.41,.16,dark);
+        for(const y of [1.27,2.6])m.box(0,y,.4,1.43,.08,.25,trim);
+        h.root.position.y+=.61;
+        gun=buildWeapon('coachgun');anim.weapon=gun;anim.carry='rifle';h.sockets.handR.add(gun.mesh);
+      }
+      ground=new T.Mesh(m.geometry(),lit.makeLit({rim:.1}));
+      ground.position.copy(flat);g.gfx.scene.add(ground);
+      anim.siege(-1,cover);
+    }
     if(act==='pet'){
       dog=new window.Dog();
       dog.root.position.copy(flat);dog.root.position.z+=1.42;
@@ -220,6 +295,15 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
     }
     clock=0;
     if(act==='duel')anim.play('duel_ready',{exclusive:false});
+    if(act==='deed'){
+      horse=new window.RiderBody(enemies.get('tin_rider'),5).horse;
+      horse.seat.clear();horse.root.position.copy(flat);g.gfx.scene.add(horse.root);
+      horse.update(1/60);
+      const m=anim.takeDeed(horse.root,1);
+      root.position.set(m.x,m.y,m.z);root.rotation.y=m.yaw;anim.update(0);
+    }
+    if(foreman){body.aim(0,0);anim.play(act)}
+    if(act==='break'){body.signal('panic',1.35);body.setMove(5,0,0)}
     if(alarm&&!baseline)anim.shelter=alarm;
     const windup=release?times[5]:times.at(-1);
     if(act==='draw'){new BodyDraw(h,anim).draw(gun);anim.aim=1}
@@ -239,7 +323,7 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
     }
     if(act==='last')anim.play('death_back');
     if(act==='fall')anim.play('death_fwd');
-    if(rider){
+    if(rider&&!foreman){
       const from={front:0,left:Math.PI/2,right:-Math.PI/2}[act];
       body.flinch(.82,from);body.die(from);body.aim(0,0);
     }else if(['left','right','back'].includes(act)){
@@ -262,7 +346,7 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
     }
   };
   window.frame=async t=>{
-    if(action==='roof'){roofTick(t);clock=t}
+    if(action==='roof'||action.endsWith('climb')){roofTick(t);clock=t}
     while(clock<t-1e-6){
       const dt=Math.min(1/60,t-clock);
       clock+=dt;
@@ -295,7 +379,15 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
         if(t<1.3)draw.at(gun,33*Math.min(1,t/(1.3*.96)));
         else if(t-dt<1.3){draw.finish();anim.fire()}
       }
-      if(rider)body.setMove(0,0);
+      if(horse)horse.update(dt);
+      if(cover){
+        const peek=action.startsWith('peek ');
+        anim.siege(clock-.4,cover,peek);
+        if(!peek&&clock>=.4&&clock-dt<.4)anim.fire();
+      }
+      if(action==='break'){anim.siegeRun(clock);h.root.position.z+=dt*5}
+      if(foreman&&action==='foreman_shot'&&clock>=1.4&&clock-dt<1.4)body.fire();
+      if(rider)body.setMove(foreman?8:0,0);
       if(passing>=0)h.root.position.z+=anim.speed*dt;
       if(action==='walk')body.setMove(clock>=4?1.8:0,0,0);
       if(action==='landing'){
@@ -312,6 +404,7 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
     const at=(rider?body:h).root.position.clone(),s=rider?body.root.scale.y:h.root.scale.y;
     let angle=-.63,up=1,d=2.6,ahead=.05,rise=.25;
     if(who.startsWith('boss_')){d=3.25;angle=-.48;up=1.14}
+    if(who.startsWith('job_')){d=action==='sweep'?2.43:1.77;angle=-.35;up=action==='sweep'?.89:1.24;rise=.44;ahead=.24}
     if(['slope','step','edge','rise','last','fall'].includes(action)){
       d=5.1;angle=action==='edge'?.32:-1.19;up=.68;rise=1.45;
       if(action==='edge'){at.x=flat.x-(.36+1.31*Math.min(1,t/.78))*s;at.y=flat.y+.68;rise=1.32;angle=-.73;d=5.58}
@@ -341,11 +434,20 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
     if(dog){angle=profile?-Math.PI/2:-1.06;up=.88;d=4.66;ahead=.46;rise=.48}
     if(ledge){angle=0;d=5.86;rise=.22}
     if(action==='roof'){angle=profile?-Math.PI/2:2.65;d=profile?3.94:3.55;rise=.34;up=.93;ahead=.045}
+    if(action.endsWith('climb')){angle=profile?1.39:-.46;d=3.45;rise=.43;up=.96;ahead=-.08}
     if(action==='recovery'){angle=profile?Math.PI/2:.78;d=profile?5.03:4.2;rise=.69;up=.72;ahead=-.34}
+    if(cover){
+      angle=profile?(action==='window'?.67:-1.33):action==='window'?-.22:-.35;
+      up=action==='window'?1.24:.94;d=action==='window'?3.55:3.41;
+      rise=profile?.53:.55;ahead=.31;
+    }
+    if(foreman){angle=-1.95;up=1.87;d=4.75;rise=.73;ahead=-.05;at.x=(rider?body:h).root.position.x}
+    if(action==='break'){angle=-2.24;up=.94;d=3.67;rise=.35}
+    if(horse){angle=profile?.09:2.38;d=2.58;up=1.27;rise=.35;at.x-=.28;ahead=-.02}
     at.y+=up*s;at.z+=ahead*s;
     const from=at.clone().add(new T.Vector3(d*Math.sin(angle)*s,rise,d*Math.cos(angle)*s));
     g.cam.director.ask('study',{rank:'scene',from,subject:at,fov:53,fovTall:53,fixed:true,blend:0});
-    if(!body)h.update?.(0,g.gfx.camera);
+    if(!body||models.painted===h)h.update?.(0,g.gfx.camera);
     await M.step(2);
   };
   // The media clock is frozen between frames. Measure the animator on
@@ -376,15 +478,20 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
     release=name.startsWith('release');
     profile=name.startsWith('profile')||name.startsWith('flinches');
     baseline=name.endsWith('before');
-    sheet.width=8*166;sheet.height=rows*380+44;
+    const close=name.startsWith('workers');
+    sheet.width=8*(close?232:166);sheet.height=rows*380+44;
     ctx.fillStyle='#1c1715';ctx.fillRect(0,0,sheet.width,sheet.height);
     ctx.fillStyle='#ffe2b2';ctx.font='bold 22px system-ui';
     ctx.fillText(name.replaceAll('_',' ').toUpperCase()+'    /    SIMULATED    402 × 874    3×',10,30);
   };
   window.expose=async(data,i,j,t,label)=>{
     const img=new Image();img.src='data:image/jpeg;base64,'+data;await img.decode();
-    const x=166*i,y=44+j*380;
-    ctx.drawImage(img,x+1,y,164,356);
+    const close=sheet.width===8*232;
+    const x=(close?232:166)*i,y=44+j*380;
+    if(close){
+      const height=img.width*356/230;
+      ctx.drawImage(img,0,(img.height-height)/2,img.width,height,x+1,y,230,356);
+    }else ctx.drawImage(img,x+1,y,164,356);
     ctx.fillStyle='#ffe2b2';ctx.font='bold 14px system-ui';
     ctx.fillText(!i?label.toUpperCase():t.toFixed(2)+' s',x+5,y+373,157);
   };
@@ -403,7 +510,28 @@ try {
     A.third(true);A.emptyStreet();A.marks(false);M.camFree();
     const {makeFolk}=await import('/src/chars/folk/folk.ts');
     const models={};
+    if(${process.argv.some(a=>/rungs|all/i.test(a))}){
+      window.coachStudy=(await import('/src/world/props/rolling.ts')).buildCoach();
+      window.TrainStudy=(await import('/src/game/train.ts')).Train;
+    }
+    if(${process.argv.includes('releaseFist')})models.painted=await makeFolk('bess-h',{tier:g.gfx.tier.name,renderer:g.gfx.renderer});
     const {buildHumanoid}=await import('/src/chars/humanoid.ts'),{lookFor}=await import('/src/chars/looks.ts');
+    const {NPC_LOOKS}=await import('/src/game/rpg/looks.ts');
+    models.kessler=buildHumanoid(NPC_LOOKS.kessler,3);
+    if(${process.argv.includes('trades')}){
+      const {NPCS}=await import('/src/game/data/npcs.ts');
+      const {trades}=await import('/src/chars/handWork.ts');
+      const {newBody}=await import('/src/chars/folk/cast.ts');
+      window.workSeed={};window.trades=[];
+      for(const [i,def] of NPCS.entries()){
+        const id='job_'+def.id,look=NPC_LOOKS[def.look],seed=101+17*i;
+        models[id]=await newBody(def.look,look,seed,g.gfx)??buildHumanoid(look,seed);
+        window.workSeed[id]=1+i*3.7;
+        // After the 1.5 s warmup, catch both ends of this worker's first full look up.
+        const glance=4.5-2*((window.workSeed[id]*.618034)%1);
+        window.trades.push([id,trades[def.id],[0,.24,.46,.7,1.04,1.48,glance+.6,glance+1.85]]);
+      }
+    }
     window.StreetAlarm=(await import('/src/chars/shelter.ts')).StreetAlarm;
     window.RiderBody=(await import('/src/game/mobs/body.ts')).RiderBody;
     for(const [i,id] of ['townsman_a','townswoman_a','townsman_b','townswoman_b','miner'].entries())
@@ -418,6 +546,16 @@ try {
       (await import('/src/game/mobs/mob.ts')).Mob);
   })()`,120000);
   const [take,...names]=process.argv.slice(2);
+  if(names.includes('trades')){
+    const list=await P.eval('window.trades');
+    const groups=[];
+    for(let i=0;i<list.length;i+=4){
+      const name='workers'+(1+i/4);
+      shots[name]=list.slice(i,i+4);
+      groups.push(name);
+    }
+    names.splice(names.indexOf('trades'),1,...groups);
+  }
   if(names.some(n=>/roof|all/i.test(n))){
     await import('tsx/esm');
     const {roofArc}=await import('./roof.ts');

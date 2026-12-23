@@ -228,9 +228,9 @@ const s = (x: number, z: number, y?: number): ExtraSite => (y === undefined ? { 
 export const HAPPENING_SITES: Record<string, ExtraSite[]> = {
   // Main Street's two ends, where the Tin Hand ride in
   raid: [s(226, 138), s(233, 141), s(220, 135), s(238, 137), s(228, 42), s(221, 38), s(235, 44)],
-  stage_road: [s(300, 36), s(192, 15), s(357, 33), s(234, 6), s(324, 102), s(333, 12)],
-  telegraph_hill: [s(108, 60), s(156, 96), s(132, 6), s(66, 24), s(156, 48), s(114, 96)],
-  needles: [s(384, 60), s(339, 96), s(414, 6), s(432, 60)],
+  stage_road: [s(300, 36), s(192, 15), s(346, 33), s(234, 6), s(324, 102), s(333, 12)],
+  telegraph_hill: [s(108, 60), s(156, 96), s(177, 33), s(66, 24), s(156, 48), s(114, 96)],
+  needles: [s(384, 60), s(342, 79), s(414, 6), s(432, 60)],
   lazy_k: [s(450, 330), s(492, 222), s(492, 420), s(432, 264), s(390, 312), s(450, 399)],
   boot_hill: [s(42, 216), s(186, 240), s(6, 318), s(6, 150), s(48, 276), s(144, 216)],
   draw: [s(148, 164, 169.7), s(6, 33), s(128, 122), s(24, 66, 235.6)],

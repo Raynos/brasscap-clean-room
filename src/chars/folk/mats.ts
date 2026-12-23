@@ -4,7 +4,7 @@
 // screen-space trick, one shine per light.
 import * as THREE from 'three/webgpu';
 import {
-  Fn, If, abs, atan, min, attribute, cameraPosition, cameraWorldMatrix, clamp, cross, dFdx, dFdy, diffuseColor, dot, faceDirection, float, fract, fwidth, length, max, mix, mx_noise_float,
+  Fn, If, abs, atan, min, attribute, cameraPosition, cameraWorldMatrix, clamp, cross, dFdx, dFdy, diffuseColor, dot, faceDirection, float, floor, fract, fwidth, length, max, mix, mx_noise_float,
   normalLocal, normalView, normalViewGeometry, normalWorld, normalize, positionGeometry, positionLocal, positionView, positionViewDirection, positionWorld, pow, reflect, screenCoordinate, select, sin, smoothstep, sqrt,
   step, texture, transformNormalToView, uniform, uv, varying, vec2, vec3, vec4,
 } from 'three/tsl';
@@ -132,9 +132,12 @@ export function fleshMaterial(file, h) {
   const m = new FleshMaterial();
   const part = attribute('part', 'vec4');
   const id = varying(part.x.mul(255)).setInterpolation('flat');
-  const sky = amount(part.y);
-  const thinV = amount(part.z);
-  const shell = amount(part.w); // the painted body of the hair, raised off the skull: no blood under it
+  // (what is passed from the points to the pixels is counted: a card takes sixteen, and the light and the air need most of them.
+  // So the amounts of a material go together, four to a place. A new one joins them here, and does not get a place of its own)
+  const had = amount(part.yzw);
+  const sky = had.x;
+  const thinV = had.y;
+  const shell = had.z; // the painted body of the hair, raised off the skull: no blood under it
   const isEye = step(0.5, id).mul(step(id, 2.5));
   const isMouth = step(2.5, id);
   const isTooth = isMouth.mul(step(id, 3.5));
@@ -147,13 +150,14 @@ export function fleshMaterial(file, h) {
   const near = smoothstep(1.5, 0.35, length(positionView));
   const mottled = mx_noise_float(at.mul(90)).mul(0.6).add(mx_noise_float(at.mul(260)).mul(0.4));
   // (the evening sun is strongly orange: her brown is held by leaving out some of the red that the sun puts back)
-  let col = map.rgb.mul(h.uTint).mul(mix(vec3(0.46, 0.58, 0.8), vec3(0.62, 0.7, 0.75), shell));
+  const held = h.uTint.mul(mix(vec3(0.46, 0.58, 0.8), vec3(0.62, 0.7, 0.75), shell));
+  let col = map.rgb.mul(held);
   col = col.mul(mix(vec3(1), vec3(1.05, 0.965, 0.95), smoothstep(-0.3, 0.6, mottled)));
   // (a closed lid is painted from a sliver of skin: it takes the tone round it)
   for (const [i, e] of h.eyes.entries()) {
     const q = at.sub(e.xyz).div(vec3(0.0175, 0.0115, 0.03));
     const on = smoothstep(1, 0.5, length(vec3(q.x, q.y, q.z.sub(0.4).mul(0.6)))).mul(i ? h.shut.y : h.shut.x);
-    col = mix(col, map.level(5).rgb.mul(vec3(0.86, 0.76, 0.72)), on.mul(0.8).mul(skin));
+    col = mix(col, map.level(5).rgb.mul(held).mul(vec3(0.92, 0.86, 0.84)), on.mul(0.8).mul(skin));
   }
   col = mix(col, vec3(0.42, 0.4, 0.38), h.clay);
   // --- the inside of the mouth: the deeper the darker
@@ -280,13 +284,15 @@ export function hairMaterial(file, h, tier) {
   const { info } = file;
   const m = new HairMaterial({ side: info.planes ? THREE.FrontSide : THREE.DoubleSide, metalness: 0 });
   const lock = attribute('lock', 'vec4');
-  const own = varying(lock.y), sky = amount(lock.z), grey = amount(lock.w);
+  const had = amount(lock.yzw); // (together, as the skin's)
+  const own = had.x, sky = had.y, grey = had.z;
   const col = varying(lock.x.mul(255)).setInterpolation('flat');
   const s = uv().mul(SPAN.hair);
   const solid = step(7.5, col); // the shell under the locks, and hair cut in planes
   const brow = step(6.5, col).mul(step(col, 7.5));
   const st = vec2(min(col, 7).add(s.x.mul(0.96).add(0.02)).div(8), s.y);
   const lockTex = texture(file.locks, st);
+  m.locks = lockTex;
   const along = normalize(transformNormalToView(varying(attribute('along', 'vec3'))));
   const strands = info.planes ? float(0.5) : fabric(vec2(s.x.mul(9), s.y.mul(0.5)), 6).r;
   const bright = mix(lockTex.r, mix(0.25, 0.8, strands), solid);
@@ -359,14 +365,23 @@ export function wearMaterial(file, h, opts = {}) {
   const m = new WearMaterial({ side: opts.side ?? THREE.DoubleSide });
   const c = attribute('color', 'vec4');
   const stuff = attribute('stuff', 'vec4');
-  const col = amount(c.rgb), sky = amount(c.a);
-  const weave = varying(stuff.x.mul(255)).setInterpolation('flat');
-  const rough = amount(stuff.y), metal = amount(stuff.z), worn = amount(stuff.w);
+  // (a gang's points say which dye they are in, beside their weave: tools/people/gang.py)
+  const tag = stuff.x.mul(255), slot = floor(tag.add(0.5).div(8));
+  const dye = opts.dyes?.reduce((d, u, i) => select(abs(slot.sub(i + 1)).lessThan(0.5), u, d), vec3(1));
+  const col = amount(dye ? c.rgb.mul(dye) : c.rgb), had = amount(vec4(stuff.yzw, c.a)), sky = had.w; // (together, as the skin's)
+  const weave = varying(dye ? tag.sub(slot.mul(8)) : tag).setInterpolation('flat');
   const near = info.planes ? float(0.25) : smoothstep(9, 1.2, length(positionView));
-  const g = fabric(place, weave);
+  // (only somebody with painted scrollwork has the sums for it in their program)
+  const g = fabric(place, info.braid ? min(weave, 7) : weave);
+  const gilt = info.braid ? g.a.mul(step(7.5, weave)).mul(step(weave, 8.5)) : null;
+  const metal = gilt ? max(had.y, gilt.mul(0.55)) : had.y;
+  const rough = gilt ? mix(had.x, float(0.42), gilt) : had.x;
+  const worn = had.z;
   const at = varying(positionGeometry);
   const blot = mx_noise_float(at.mul(9)).mul(0.6).add(mx_noise_float(at.mul(31)).mul(0.4));
-  const lin = col.mul(col).mul(col.mul(0.305).add(0.683)).add(col.mul(0.0125)); // (the file's colours are sRGB)
+  let lin = col.mul(col).mul(col.mul(0.305).add(0.683)).add(col.mul(0.0125)); // (the file's colours are sRGB)
+  // gold laid on as paint, or the same lines woven into silk, tone on tone
+  if (gilt) lin = mix(lin.mul(mix(vec3(1), vec3(0.62, 0.55, 0.42), g.a.mul(step(8.5, weave)))), vec3(...info.braid), gilt);
   // sun and dust: paler where it rubs, darker in the weave
   let cc = lin.mul(g.b.sub(0.5).mul(0.55).mul(near).add(1)).mul(blot.mul(0.13).add(1));
   cc = mix(cc, cc.mul(0.55).add(vec3(0.16, 0.075, 0.04).mul(0.55)), clamp(worn.add(blot.mul(0.3).mul(worn)), 0, 0.8));
@@ -397,7 +412,7 @@ export function wearMaterial(file, h, opts = {}) {
   const Rv = reflect(normalize(positionWorld.sub(cameraPosition)), normalWorld);
   const mirror = mix(air.groundCol, skyCol(vec3(Rv.x, max(Rv.y, 0.02), Rv.z)), smoothstep(-0.2, 0.2, Rv.y)).mul(cc).mul(metal).mul(skyVis.mul(0.8).add(0.12)).mul(sky);
   m.emissiveNode = mix(mirror.add(edgeOn(h, sky, cc.mul(h.uTint).mul(0.6))), h.uFlashCol.mul(edge.mul(0.9).add(0.015)), h.uFlash);
-  m.wear = new WearLight(kept(h, info, { brim: 0.85, head: 0.8 }), smoothstep(0.75, 1, rough));
+  m.wear = new WearLight(opts.dyes ? () => float(1) : kept(h, info, { brim: 0.85, head: 0.8 }), smoothstep(0.75, 1, rough));
   // (a shadow is cast by a plainer body than the one it falls on: drawn in by a centimetre, it leaves no blotches there)
   // (and by three where the hair is: the plain body's is a thicker cap, and put her own silver locks in the dark)
   if (opts.caster) {
@@ -405,6 +420,39 @@ export function wearMaterial(file, h, opts = {}) {
     const hair = step(1.5, g.y).mul(step(g.y, 1.735)).mul(step(length(g.xz), 0.15));
     m.castShadowPositionNode = positionLocal.sub(normalLocal.mul(hair.mul(0.022).add(0.01)));
   }
+  m.uniforms = h;
+  return m;
+}
+
+// ---------------------------------------------------------------- the gangs
+/** what a gang's points may be dyed with, in the order of tools/people/gang.py SLOTS */
+export const DYES = ['shirt', 'trousers', 'coat', 'hat', 'accent', 'tin', 'skin'];
+/** how much lighter than its dye a place may be (gang.py ROOM) */
+const DYE_ROOM = 1.6;
+/** a handle of whichever foe is being drawn */
+const ofFoe = (name, start) => uniform(start).onObjectUpdate((f) => f.object?.material?.uniforms?.[name]?.value);
+const foeNodes = {};
+
+/** One foe's material. All foes have one set of nodes between them, so the card has one program for every gang and a newcomer
+ *  costs nothing to write; the colours, the blow and the edge are each foe's own. `caster`: the plain body that casts the shadow */
+export function foeMaterial(dyes, caster = false) {
+  const m = new WearMaterial({ side: THREE.DoubleSide });
+  const h = {
+    uFlash: { value: 0 }, uFlashCol: { value: new THREE.Color(3, 1.9, 1.1) }, uTint: { value: new THREE.Color(1, 1, 1) }, uOpacity: { value: 1 }, uWet: { value: 0 },
+    ...keyHandles(),
+  };
+  // (kept as the picture's own numbers, as the points are: a product of two such is the product of the lights)
+  for (const d of DYES) h[`dye_${d}`] = { value: new THREE.Vector3(...[16, 8, 0].map((s) => Math.min(1, (((parseInt(dyes[d] ?? '808080', 16) >> s) & 255) / 255) * DYE_ROOM ** (1 / 2.4)))) };
+  let first = foeNodes[caster];
+  if (!first) {
+    const u = {};
+    for (const [k, v] of Object.entries(h)) u[k] = ofFoe(k, v.value?.clone ? v.value.clone() : v.value);
+    first = foeNodes[caster] = wearMaterial({ info: { eyes: [] } }, u, { caster, dyes: DYES.map((d) => u[`dye_${d}`]) });
+    first.uniforms = null;
+    first.faint = u.uOpacity;
+  }
+  for (const n of ['colorNode', 'roughnessNode', 'metalnessNode', 'specularIntensityNode', 'aoNode', 'normalNode', 'emissiveNode', 'castShadowPositionNode', 'wear']) m[n] = first[n];
+  h.uOpacity.node = first.faint;
   m.uniforms = h;
   return m;
 }

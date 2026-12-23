@@ -5,6 +5,8 @@ import type { SceneDef } from '../scene-def';
 import type { Story } from '../story';
 import { BellSet } from './bell';
 import { BessSet } from './bess';
+import { CatchSet, DeedSet } from './catch';
+import { CountSet } from './count';
 import { CroweSet } from './crowe';
 import { DaylightSet } from './daylight';
 import { DeaconSet } from './deacon';
@@ -12,6 +14,7 @@ import { DollarSet } from './dollar';
 import { EmptySet } from './empty';
 import { HandSet } from './hand';
 import { HobbSet } from './hobb';
+import { KnockSet } from './knock';
 import { LiftSet } from './lift';
 import { RiverSet } from './river';
 import { ScalesSet } from './scales';
@@ -20,6 +23,8 @@ import { WakesSet } from './wakes';
 import type { SceneSet } from './set';
 
 const SETS: Record<string, new (g: Game, st: Story, def: SceneDef) => SceneSet> = {
+  catch: CatchSet,
+  deed: DeedSet,
   scales: ScalesSet,
   crowe: CroweSet,
   wakes: WakesSet,
@@ -35,6 +40,8 @@ const SETS: Record<string, new (g: Game, st: Story, def: SceneDef) => SceneSet> 
   bess: BessSet,
   cord: EmptySet,
   hobb: HobbSet,
+  knock: KnockSet,
+  count: CountSet,
 };
 
 export const makeSet = (def: SceneDef, g: Game, st: Story): SceneSet | null => (SETS[def.id] ? new SETS[def.id]!(g, st, def) : null);

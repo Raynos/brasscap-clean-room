@@ -55,10 +55,14 @@ describe('who stays dead', () => {
 
 describe('in the world', () => {
   let a: Arena;
-  const id = 'lazy_k.siege_north.0';
+  // The siege posts retire for good. Use a regular quest camp to exercise
+  // the return after hand-in and travel to another region.
+  const id = 'telegraph_hill.pruitt_rustlers.0';
+  const mq02 = QUESTS.find((q) => q.id === 'mq02')!;
+  const raid = mq02.objectives.findIndex((o) => o.type === 'kill' && o.region === 'telegraph_hill');
   const spawn = SPAWNS.find((s) => s.id === id)!;
-  const log = { revision: 1, list: (s: string) => (s === 'active' && log.on ? [{ id: 'mq03', current: step }] : []), def: () => mq03, on: true };
-  let region = 'lazy_k';
+  const log = { revision: 1, list: (s: string) => (s === 'active' && log.on ? [{ id: 'mq02', current: raid }] : []), def: () => mq02, on: true };
+  let region = 'telegraph_hill';
   /** Seconds of play that nobody need sit through. */
   const later = (s: number): void => void (a.state.save.playSeconds += s);
   const up = () => a.g.mobs.list.find((m: Mob) => m.spawnId === id && !m.dead);
@@ -70,11 +74,11 @@ describe('in the world', () => {
   beforeAll(async () => {
     a = await arena({ level: 5 });
     (a.g as unknown as { rpg: unknown }).rpg = { quests: log, regions: { at: () => region }, talkPartner: null };
-    a.state.save.quests.mq03 = { state: 'active', objective: step, count: 4 };
+    a.state.save.quests.mq02 = { state: 'active', objective: raid, count: 3 };
     a.g.mobs.addSpawns([{ ...spawn, x: 0, z: 0, y: 0 }]);
   });
 
-  it('a siege man killed is still dead an hour on, after a load, and after the hand-in till they have left the country', () => {
+  it('a rustler killed is still dead an hour on, after a load, and after the hand-in till they have left the country', () => {
     stand(40);
     const m = up()!;
     expect(m).toBeTruthy();
@@ -82,8 +86,8 @@ describe('in the world', () => {
     a.run(12);
     expect(up()).toBeUndefined();
     expect(String(a.state.save.flags[FALLEN])).toContain(id);
-    // (seven others of the eight are not in this world: held because the log still counts him, not by luck)
-    a.state.save.quests.mq03!.count = 8;
+    // (five others of the six are not in this world: held because the log still counts him, not by luck)
+    a.state.save.quests.mq02!.count = 6;
     log.revision++;
     later(3600);
     stand(200);
@@ -104,7 +108,7 @@ describe('in the world', () => {
     expect(up()).toBeUndefined();
     region = 'needles';
     stand(200);
-    region = 'lazy_k';
+    region = 'telegraph_hill';
     stand(40);
     expect(up()).toBeTruthy();
     expect(String(a.state.save.flags[FALLEN])).not.toContain(id);

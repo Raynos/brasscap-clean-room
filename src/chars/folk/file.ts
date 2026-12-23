@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 type Kind = 'f32' | 'i16' | 'u16' | 'u32' | 'i8' | 'u8';
-interface Run { at: number; n: number; size: number; kind: Kind; norm?: boolean; scale?: number }
+export interface Run { at: number; n: number; size: number; kind: Kind; norm?: boolean; scale?: number }
 export interface MoveRun { ids: Run; by: Run; turn: Run }
 export interface PieceInfo {
   tris: number;
@@ -26,6 +26,8 @@ export interface FolkInfo {
   brim?: { y: number; z: number; rx: number; rz: number; dip: number };
   /** the middle of the hat's band at rest, metres: where the bone `hat` sits, if anything rides on it */
   hat?: [number, number, number];
+  /** the colour (as light, not as picture numbers) of scrollwork painted on their clothes, if there is any: grain.ts */
+  braid?: [number, number, number];
   pieces: Record<string, PieceInfo>;
   /** plain planes instead of soft skin */
   planes?: boolean;
@@ -45,7 +47,7 @@ export interface FolkInfo {
     hang?: { bone: number; at: [number, number, number]; /** it hangs from the wrist: the hand holds nothing */ worn?: boolean };
   };
 }
-export interface FolkFile { info: FolkInfo; data: ArrayBuffer; color: THREE.Texture; detail: THREE.Texture; locks: THREE.Texture; base: string; astc: boolean }
+export interface FolkFile { info: FolkInfo; data: ArrayBuffer; color: THREE.Texture; detail: THREE.Texture; locks: THREE.Texture; fullLocks?: () => Promise<THREE.Texture>; base: string; astc: boolean }
 
 const KINDS = { f32: Float32Array, i16: Int16Array, u16: Uint16Array, u32: Uint32Array, i8: Int8Array, u8: Uint8Array } as const;
 
@@ -132,16 +134,19 @@ const setup = (t: THREE.Texture, colour: boolean) => {
 /** VkFormat of the blocks we write, plain and sRGB (KTX 2.0) */
 const ASTC: Record<number, THREE.CompressedPixelFormat> = { 165: THREE.RGBA_ASTC_6x6_Format, 166: THREE.RGBA_ASTC_6x6_Format, 171: THREE.RGBA_ASTC_8x8_Format, 172: THREE.RGBA_ASTC_8x8_Format };
 /** a KTX2 file whose blocks go to the card as they are: a header, a list of levels, and the blocks. No transcoder. */
-export function blocks(b: ArrayBuffer, colour: boolean): THREE.CompressedTexture {
+export function blocks(b: ArrayBuffer, colour: boolean, first = 0): THREE.CompressedTexture {
   const v = new DataView(b);
   const format = ASTC[v.getUint32(12, true)];
   if (v.getUint32(0) !== 0xab4b5458 || !format || v.getUint32(44, true)) throw new Error(`not a KTX2 of plain ASTC (format ${v.getUint32(12, true)})`);
   const w = v.getUint32(20, true), h = v.getUint32(24, true);
-  const mips = Array.from({ length: v.getUint32(40, true) }, (_, i) => ({
-    data: new Uint8Array(b, Number(v.getBigUint64(80 + i * 24, true)), Number(v.getBigUint64(88 + i * 24, true))),
-    width: Math.max(1, w >> i), height: Math.max(1, h >> i),
-  }));
-  const t = new THREE.CompressedTexture(mips as unknown as THREE.CompressedTextureMipmap[], w, h, format);
+  const mips = Array.from({ length: v.getUint32(40, true) - first }, (_, j) => {
+    const i = first + j;
+    return {
+      data: new Uint8Array(b, Number(v.getBigUint64(80 + i * 24, true)), Number(v.getBigUint64(88 + i * 24, true))),
+      width: Math.max(1, w >> i), height: Math.max(1, h >> i),
+    };
+  });
+  const t = new THREE.CompressedTexture(mips as unknown as THREE.CompressedTextureMipmap[], w >> first, h >> first, format);
   t.needsUpdate = true;
   return setup(t, colour) as THREE.CompressedTexture;
 }
@@ -158,6 +163,30 @@ function picture(url: string, colour: boolean, astc: boolean): Promise<THREE.Tex
   if (!p) pictures.set(url, (p = fresh(url, colour, astc)));
   return p;
 }
+/** Only the opening rider owns the small texture. Everyone shares the full one. */
+export async function rideLocks(url: string): Promise<Pick<FolkFile, 'locks' | 'fullLocks'>> {
+  if (!pictures.has(url)) {
+    try {
+      const low = await unzipped(await got(url + '.ride.bin'));
+      const locks = blocks(low, false, 1);
+      const restore = async () => {
+        try {
+          const high = await unzipped(await got(url + '.detail.bin'));
+          const bytes = new Uint8Array(low.byteLength + high.byteLength);
+          bytes.set(new Uint8Array(low));
+          bytes.set(new Uint8Array(high), low.byteLength);
+          return blocks(bytes.buffer, false);
+        } catch { return fresh(url, false, true); }
+      };
+      return { locks, fullLocks: () => {
+        if (!pictures.has(url)) pictures.set(url, restore());
+        return pictures.get(url)!;
+      } };
+    } catch { /* Older deployment or broken prefix. Use the whole file. */ }
+  }
+  return { locks: await picture(url, false, true) };
+}
+
 /** the face at twice the size, for the one person in close-up; whoever asks frees it */
 export async function closeUp(file: FolkFile): Promise<[THREE.Texture, THREE.Texture] | null> {
   if (!file.astc) return null;
@@ -168,10 +197,11 @@ export async function closeUp(file: FolkFile): Promise<[THREE.Texture, THREE.Tex
 }
 
 /** A person without the level for talk. `astc`: this card reads ASTC (every phone of the plan does); others get plain pictures. */
-export async function loadFolk(id: string, astc = false, dir = `${import.meta.env?.BASE_URL ?? '/'}people`): Promise<FolkFile> {
+export async function loadFolk(id: string, astc = false, dir = `${import.meta.env?.BASE_URL ?? '/'}people`, ride = false): Promise<FolkFile> {
   const base = `${dir}/${id}`;
-  const [{ info, data }, color, detail, locks] = await Promise.all([
-    got(`${base}.bin`).then(unpack), picture(`${base}-color`, true, astc), picture(`${base}-detail`, false, astc), picture(`${dir}/locks`, false, astc),
+  const [{ info, data }, color, detail, hair] = await Promise.all([
+    got(`${base}.bin`).then(unpack), picture(`${base}-color`, true, astc), picture(`${base}-detail`, false, astc),
+    ride && astc ? rideLocks(`${dir}/locks`) : picture(`${dir}/locks`, false, astc).then(locks => ({ locks })),
   ]);
-  return { info, data, color, detail, locks, base, astc };
+  return { info, data, color, detail, ...hair, base, astc };
 }

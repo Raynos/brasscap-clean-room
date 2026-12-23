@@ -1,5 +1,8 @@
 # The Brasscap & Sorrow train
 
+[Opening roof ride and Bess’s fight](ride.md) ·
+[Halt and the way to the lift](halt.md)
+
 ## Built
 
 The eight cars keep the existing boxes, jump distances, ladders and decks.

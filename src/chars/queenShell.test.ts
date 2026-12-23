@@ -38,6 +38,16 @@ describe('the silver skin', () => {
     expect(mesh.geometry).toBe(near);
     q.dispose();
   });
+  it('places one hard silver highlight on each of the seven plates per station at both distances', () => {
+    const q = new QueenBody();
+    for (const geo of [q.near, q.far]) {
+      const c = geo.attributes.color!;
+      let highlights = 0;
+      for (let i = 0; i < c.count; i++) if (Math.round(c.getW(i) * 255) === 245) highlights++;
+      expect(highlights).toBe(27 * 7);
+    }
+    q.dispose();
+  });
   it('hinges the loose ledges without pulling their roots away and dries the wet film', () => {
     const q = new QueenBody(),
       p = restingPose();
@@ -125,6 +135,20 @@ describe('the silver skin', () => {
     q.dispose();
   });
 
+  it('switches from foam to rock when the moving coil reaches a bank away from its root', () => {
+    const q = new QueenBody(), p = restingPose(), point = new Vector3();
+    q.mesh.position.y = 4;
+    p.raised = 1;
+    q.pose(p);
+    for (const y of [4, 18, 4]) {
+      let probes = 0;
+      expect(q.wakeOn(point, 4, 8.2, 0, {heightAt() { probes++; return y; }})).toBe(true);
+      expect(point.y).toBe(Math.max(8.2, y));
+      expect(probes).toBeLessThanOrEqual(4);
+    }
+    q.dispose();
+  });
+
   it('shows fractures at either distance and frees a ledge from the moving spine', () => {
     const q = new QueenBody(), p = restingPose();
     p.raised = 1;
@@ -178,6 +202,7 @@ describe('the silver skin', () => {
     q.soak(8.2);
     q.pose(p);
     expect(q.spine[0]!.getWorldPosition(new Vector3()).y).toBeCloseTo(8.35);
+    expect(q.spine[count - 1]!.position.z).toBeLessThan(-12);
     q.dispose();
   });
 

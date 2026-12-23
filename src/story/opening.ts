@@ -34,7 +34,7 @@ const LOOKOUTS: readonly [car: number, z: number][] = [[5, 0.5], [3, 0], [2, 1]]
 /** The lens at the drifter's shoulder, in front of the cupola. */
 const CLOSE = { rank: 'ride', arm: 2.1, lift: 0.2 } as const;
 
-/** The least of black before the first picture (s). */
+/** The shortest pause before the first cue (s). */
 const BREATH = 0.6;
 /** Seconds since the drifter was chosen, or the game asked for by its address (game.ts marks it); 0 if nobody did. */
 export function sinceChoice(now = performance.now()): number {
@@ -44,6 +44,9 @@ export function sinceChoice(now = performance.now()): number {
 
 export class Opening {
   on = false;
+  /** The lit roof can show before the first instruction. A quest card
+   * started in that short gap would flash, disappear and then return. */
+  waitingForCue = false;
   /** Off the train; the bank is next. */
   private wet = false;
   private t = 0;
@@ -89,6 +92,13 @@ export class Opening {
     return this.on && this.wet;
   }
 
+  /** All the lookouts are alerted at once. A guard four cars away
+   * does not have the drifter in a fight on this roof. */
+  get guarding(): boolean {
+    const p = this.g.player.pos;
+    return this.fighters.some(m => !m.dead && !m.gone && m.wpos.distanceToSquared(p) < 36);
+  }
+
   /** How hard it is blowing where the drifter is, 0 to 1 (the sound asks). */
   get blowing(): number {
     return this.rain?.visible ? (this.on ? 1 : 1 - this.lull) : 0;
@@ -97,11 +107,12 @@ export class Opening {
   start(mode: OpeningMode): void {
     const g = this.g;
     const tr = g.train;
-    // a wait for the world to load was dark enough: that long the less of ours, but for a breath of it
+    // Keep the cue timing, but the player can move on the first roof frame.
     const less = (full: number): number => Math.max(BREATH, full - sinceChoice());
     this.on = true;
+    this.waitingForCue = mode === 'roof';
     this.t = 0;
-    this.st.page.black(1, 0);
+    this.st.page.black(mode === 'river' ? 1 : 0, 0);
     this.st.signal();
     tr.scripted = true;
     this.mouth = g.world.rail.portals.find((p) => p.out < 0)?.s ?? 527;
@@ -121,6 +132,10 @@ export class Opening {
     this.put(last, _v.set(0, top.y + 0.06, top.maxZ - 0.8));
     g.player.yaw = g.cam.yaw = last.yaw;
     g.cam.pitch = -0.12;
+    g.cam.cutArm(CLOSE.arm, CLOSE.lift);
+    // The train and scenery choose detail before CameraRig's first update.
+    // Seed their eye here, or frame one draws the distant train at arm's length.
+    g.gfx.camera.position.copy(g.player.pos);
     for (const [car, z] of LOOKOUTS) {
       const v = tr.vehicles[car]!;
       const m = g.mobs.spawn('tin_cutthroat', 0, v.frame.y, z, Math.PI, { frame: v.frame, camp: 'opening', level: 1, rare: false });
@@ -133,10 +148,12 @@ export class Opening {
     looks.forEach((k, i) => this.st.cast.bring(`coach${i}`, lookFor(k), 40 + i, coach.node).at(i % 2 ? 0.7 : -0.7, y, 1.6 - i * 1.6, i % 2 ? Math.PI / 2 : -Math.PI / 2).anim.play('sit', { exclusive: false }));
     this.hang();
     this.storm(true);
-    const dark = less(2.6);
-    this.st.later(dark, () => this.st.page.black(0, dark < 2 ? 1 : 1.4));
-    this.st.later(dark + 0.6, () => this.st.page.hint('Go on', 'Get to Sam on the engine', 3.5));
-    this.st.later(dark + 2.9, () => this.st.bark('1.01'));
+    const cue = less(2.6);
+    this.st.later(cue + 0.6, () => {
+      this.waitingForCue = false;
+      this.st.page.hint('Go on', g.hud.root.classList.contains('ph') ? 'Slide left thumb up' : 'Get to Sam on the engine', 3.5);
+    });
+    this.st.later(cue + 2.9, () => this.st.bark('1.01'));
   }
 
   private hang(): void {
@@ -250,7 +267,11 @@ export class Opening {
     const z = on2 ? tr.toLocal(on2, pl.pos, _v).z : 0;
     this.gain += ((Math.abs(z - this.wasZ) / Math.max(dt, 1e-3)) - this.gain) * Math.min(1, dt * 8);
     this.wasZ = z;
-    this.stopped = freight(on2) && input.moveY > 0.4 && this.gain < 0.8 ? this.stopped + dt : 0;
+    // At the end of the freight the hand on the ladder takes over.
+    // Never ask for Jump over a climb, including a jump already named.
+    const climb = this.g.rpg.climbOffered;
+    if (climb && this.st.page.names === 'jump') this.st.page.hush();
+    this.stopped = freight(on2) && !climb && input.moveY > 0.4 && this.gain < 0.8 ? this.stopped + dt : 0;
     if (this.stopped > 0.5 && this.t > this.tellAt) {
       this.tellAt = this.t + 8;
       this.st.page.hint('Over the top', this.st.keyName('jump'), 3, 'jump');

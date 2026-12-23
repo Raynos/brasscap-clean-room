@@ -4,11 +4,54 @@ import { trackPath } from '../world/layout';
 import { BLOWN, FAST, HOLD, pace, REACH, RUN as RANGE, runAt } from './chase-logic';
 import { ahead, CAUGHT, ducked, lost, openingFor, RUN, startS, TO_TUNNEL } from './opening-logic';
 import { CALLS, callAt, COUNT } from './roll';
+import { lineSecs } from './script';
 import { LIFT } from './sets/marks';
 import { liftSpeed } from '../game/rides';
 import { LONG_DROP } from '../world/places/canyon';
 
 describe('the opening', () => {
+  it.each(['jump','dodge'] as const)('a ladder cancels a freight jump but preserves the tunnel warning (%s)', names => {
+    const hush = vi.fn(), hint = vi.fn();
+    const car = { model: { kind:'flatcar' } };
+    const opening: Opening = Object.assign(Object.create(Opening.prototype), {
+      on:true, through:true, waitingFrom:null, stopped:1, t:20, tellAt:0, gain:0, wasZ:2,
+      g: { player:{}, rpg:{climbOffered:true}, state:{save:{hp:10},maxHp:10},
+        train:{riding:car, vehicles:[null,null,null,car], toLocal:()=>({z:2})} },
+      st: { director:{}, page:{names,hush,hint} },
+      weather() {}, lamplight() {}, behind() {}, fall() {},
+    });
+    opening.update(.05);
+    expect(hush).toHaveBeenCalledTimes(names === 'jump' ? 1 : 0);
+    expect(hint).not.toHaveBeenCalled();
+  });
+
+  it.each(['roof', 'river'] as const)('shows the posed roof immediately but protects the river cut (%s)', mode => {
+    const black = vi.fn(), later = vi.fn(), cutArm = vi.fn(), copy = vi.fn();
+    const pos = { x: 23, y: 14, z: 9 };
+    const car = { off: 0, yaw: 0, frame: { y: 1 }, model: { decks: [{ y: 1, maxZ: 4 }] } };
+    const opening: Opening = Object.assign(Object.create(Opening.prototype), {
+      g: {
+        world: { rail: { portals: [] } }, train: { vehicles: Array(8).fill(car), hold() {}, jump() {}, path: { length: 900 } },
+        player: { pos }, gfx: { camera: { position: { copy } } }, cam: { cutArm }, terrain: {}, mobs: { spawn() {} },
+        hud: { root: { classList: {contains: () => true} } },
+      },
+      st: { signal() {}, page: { black, hint() {} }, later, cast: { bring: () => ({ at: () => ({ anim: { play() {} } }) }) } },
+      put() {}, hang() {}, storm() {},
+    });
+    opening.start(mode);
+    expect(opening.waitingForCue).toBe(mode === 'roof');
+    expect(black.mock.calls).toEqual([[mode === 'roof' ? 0 : 1, 0]]);
+    if (mode === 'roof') {
+      later.mock.calls[0]![1]();
+      expect(opening.waitingForCue).toBe(false);
+      expect(cutArm).toHaveBeenCalledWith(2.1, 0.2);
+      expect(copy).toHaveBeenCalledWith(pos);
+    } else {
+      expect(cutArm).not.toHaveBeenCalled();
+      expect(copy).not.toHaveBeenCalled();
+    }
+  });
+
   it('holds an early cut to the bank under black until its ground is present', () => {
     const black = vi.fn(), fadeTo = vi.fn(() => false);
     const terrain: { finishGround?: () => void } = { finishGround() {} };
@@ -121,8 +164,10 @@ describe('the count', () => {
     expect(callAt(COUNT.sam + 0.1).call?.who.name).toBe('Samuel Reddick');
     expect(callAt(COUNT.length).n).toBe(60);
     expect(CALLS.filter((c) => c.by === 'sato').length).toBe(11);
-    // about a minute: long enough to feel, short enough to stay for
+    // nobody answers for the eleven, and there is room to hear that
+    for (const c of CALLS.filter((c) => c.who.dead)) expect(c.secs - lineSecs(c.say!), c.who.name).toBeGreaterThanOrEqual(1.3);
+    // a little over a minute: long enough to feel, short enough to stay for
     expect(COUNT.length).toBeGreaterThan(50);
-    expect(COUNT.length).toBeLessThan(75);
+    expect(COUNT.length).toBeLessThan(80);
   });
 });
