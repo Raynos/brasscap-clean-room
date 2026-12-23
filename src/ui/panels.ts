@@ -2318,10 +2318,12 @@ export class Panels {
     const p = this.prefs;
     const look = (m: number) => (m - 0.3) / 2.2;
     const touch = this.layout() !== 'desktop' || input.device === 'touch';
+    const mouse = !new URLSearchParams(location.search).has('touch') &&
+      matchMedia('(any-pointer: fine) and (any-hover: hover)').matches;
     return `<h4 class="pz-h">Settings</h4>
       <h5 class="pn-h">Aiming</h5>
       ${touch ? this.slider('look', 'Touch look speed', look(p.look), `${p.look.toFixed(1)}×`) : ''}
-      ${this.slider('mouse', 'Mouse sensitivity', look(p.mouse), `${p.mouse.toFixed(1)}×`)}
+      ${mouse ? this.slider('mouse', 'Mouse sensitivity', look(p.mouse), `${p.mouse.toFixed(1)}×`) : ''}
       ${this.toggle('invertY', 'Invert look up / down')}
       ${touch ? this.toggle('gyro', 'Gyro aim', 'Tilt the phone to fine-tune your aim') : ''}
       <h5 class="pn-h">Sound</h5>
