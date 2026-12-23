@@ -3,6 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { arena, type Arena } from '../arena.node';
 import type { Mob } from './mob';
+import { HAND, LouRope } from '../lou';
 
 const ROPE = { kind: 'rope', windup: 1.1, fly: 0.45, drag: 1.8, pull: 6, recover: 0.8, mult: 0.35 } as const;
 
@@ -176,5 +177,65 @@ describe('Lariat Lou', () => {
     expect(m.dead).toBe(true);
     const b = m.body as unknown as { thrown: boolean; loose?: unknown; horse: { dead: boolean } };
     expect([b.thrown, !!b.loose, b.horse.dead]).toEqual([true, true, false]);
+  });
+
+  it('calls one hand with a rope of his own when he is first thrown, and only one', () => {
+    const ropes = new LouRope(a.g);
+    const kinds: string[] = [];
+    let was: unknown = null;
+    let most = 0;
+    let last = a.real;
+    const seen = new Set<number>();
+    const tully = (): Mob | undefined => a.mobs.list.find((o) => o !== m && !o.dead && o.def.id === HAND.def);
+    const watch = (t: number): void => {
+      heal();
+      m.hp = Math.max(m.hp, Math.floor(m.maxHp * 0.5));
+      ropes.update(t - last);
+      last = t;
+      const hands = a.mobs.list.filter((o) => o.def.id === HAND.def && !o.dead);
+      for (const o of hands) seen.add(o.uid);
+      most = Math.max(most, hands.length);
+      const o = tully();
+      const cur = (o as unknown as { cur: { kind: string } | null } | undefined)?.cur ?? null;
+      if (cur && cur !== was) kinds.push(cur.kind);
+      was = cur;
+      // (whoever plays looks at whoever comes: nobody throws from where they cannot be seen)
+      if (o) a.g.cam.yaw = Math.atan2(o.wpos.x - a.player.pos.x, o.wpos.z - a.player.pos.z);
+    };
+    a.run(3, watch);
+    expect(tully()).toBeUndefined();
+    m.unseat();
+    a.run(1, watch);
+    expect(tully()).toBeUndefined();
+    a.run(30, watch);
+    expect(most).toBe(1);
+    expect(kinds).toContain('rope');
+    a.g.mobs.damage(tully()!, 1e5, { kind: 'shot', dir: new THREE.Vector3(0, 0, 1) });
+    if (!m.afoot) m.unseat();
+    a.run(12, watch);
+    expect(seen.size).toBe(1);
+  });
+
+  it('rides down whoever the other one has caught', () => {
+    const ropes = new LouRope(a.g);
+    m.mem.chargeAt = 1e9;
+    m.unseat();
+    let last = a.real;
+    const watch = (t: number): void => {
+      heal();
+      m.hp = m.maxHp;
+      ropes.update(t - last);
+      last = t;
+    };
+    a.run(6, watch);
+    const o = a.mobs.list.find((q) => q !== m && q.def.id === HAND.def)!;
+    for (let i = 0; i < 40 && m.afoot; i++) a.run(0.5, watch);
+    m.mem.chargeAt = m.mem.ropeAt = 1e9;
+    let held = false;
+    const tip = new THREE.Vector3();
+    for (let i = 0; i < 300 && !held; i++) a.run(0.1, (t) => (watch(t), (held ||= o.roping(tip) === 'held')));
+    expect(held).toBe(true);
+    a.run(0.1, watch);
+    expect(m.mem.chargeAt).toBeLessThan(1e9);
   });
 });

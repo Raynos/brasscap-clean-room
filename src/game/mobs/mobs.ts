@@ -625,13 +625,14 @@ export class Mobs implements System, MobHost {
     m.body.signal?.(h.kind, h.delay);
   }
 
-  spawnAdd(m: Mob, defId: string, x: number, z: number): void {
+  spawnAdd(m: Mob, defId: string, x: number, z: number): Mob | null {
     const add = this.spawn(defId, x, m.pos.y, z, m.yaw, { camp: m.camp, frame: m.frame ?? undefined, level: Math.max(1, m.level - 1), rare: false });
-    if (!add) return;
+    if (!add) return null;
     // called in under the day's rule, it fights under it
     if (m.rule) add.underRule({ id: m.rule, foeHp: m.hpScale, foeDamage: m.dmgScale });
     add.alerted = true;
     this.vfx.poof(add.center(_a), [0.9, 0.6, 0.4], 1);
+    return add;
   }
 
   bark(m: Mob, text: string): void {
