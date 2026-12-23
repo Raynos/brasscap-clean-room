@@ -88,6 +88,9 @@ const ONCE = `async (id, how, at) => {
       await wait(S.settle ?? 4.5);
     }
     if (d.scene) bad.push(d.scene.id + ' never ended');
+    // (the Bugle's card for the next chapter stops the world while it is up: tapped away, as a player does)
+    await until(() => document.querySelector('.bugle-turn'), 1.5).catch(() => {});
+    if (document.querySelector('.bugle-turn')) { click('.bugle-turn', 'click'); await wait(2); }
     // ---- what must be so
     const pl = g.player;
     const free = !st.held && !document.querySelector('#ui .story')?.classList.contains('held');

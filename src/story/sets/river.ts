@@ -8,11 +8,13 @@ import { lookFor } from '../../chars/looks';
 import type { Actor } from '../actors';
 import { Lantern } from '../props/lamp';
 import { Steam } from '../props/steam';
+import { OnTheBench } from './bench';
 import { Cab } from './cab';
 import { STORM } from './hand';
 import { CORD } from './marks';
 import { coachRoom, floorShade, Nine } from './nine';
 import { feel, fromChest, handTo, lastWord, setPose } from './pose';
+import { Drying, soak } from '../wet';
 import { SceneSet } from './set';
 
 /** The drifter's seat on the bank: the lens looks past it, down the trestle. */
@@ -101,6 +103,8 @@ export class RiverSet extends SceneSet {
 
   override update(t: number, dt: number): void {
     const pl = this.g.player;
+    soak(pl.human, 1);
+    soak(this.sato.human, 1);
     // on the ground, knees up; the feet of the body are the seat less the height of a hip
     this.stand(this.bank, [0, -0.76, 0], t < this.cut(1) ? 0.55 : 0.12);
     feel(pl.human, t < this.cut(2) ? MOODS.hard! : { ...MOODS.sad, browDownL: 0.3, browDownR: 0.3, press: 0.2 }, [t < this.cut(2) ? 0.3 : 0.16, 0.05]);
@@ -167,6 +171,11 @@ export class RiverSet extends SceneSet {
     this.g.train.hold('story', null);
     this.g.train.jump(IN_THE_TUNNEL);
     this.st.beside('sato');
+    // "Sit. Breathe."
+    const sato = this.st.npcAt('sato');
+    const bench = sato && OnTheBench.sit(this.g, sato);
+    if (bench) this.st.goOn(bench);
+    this.st.goOn(new Drying(() => [this.g.player.human, this.st.npcAt('sato')?.human]));
     this.st.later(0.25, () => this.st.page.black(0, 0.7));
   }
 }
