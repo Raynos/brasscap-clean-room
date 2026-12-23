@@ -184,7 +184,9 @@ export const SPAWN_REGIONS: SpawnRegion[] = [
     pack('flats_coyotes', 346, 34, [COY, COY, COY], { r: 4, yaw: W }),
     pack('east_rattlers', 312, 96, [RAT, RAT, RAT], { r: 6 }),
     camp('east_rustlers', 322, 114, [RUS, RGN, RGN]),
-    named('old_scratch', 290, 127, 'elite_old_scratch', [COY, COY, COY], { r: 5, yaw: N }),
+    // (60 m off the road from the lift, and in sight of it: a danger seen, not met; and under 130 m
+    // from the trailhead his poster names, or the hunt's mark stays there: marks.ts)
+    named('old_scratch', 302, 122, 'elite_old_scratch', [COY, COY, COY], { r: 5, yaw: N }),
     // the mesa tip south of town, between the Draw and the cliff lift
     camp('lift_rustlers', 206, 160, [RUS, RGN, RUS], { r: 3.5 }),
   ]),

@@ -54,6 +54,23 @@ rooms, all the media) is `docs/plans/fable-2026-12-02-brasscap-remaster.md`.
   nearest lamp (`src/render/key.ts`, `src/base/rim.ts`), by who matters
   (`src/game/roles.ts`) | hero, mount, foe 1, others in the fight 0.5, the
   street 0.22; sun 4.4, 2.7, 1.25; a lamp 2.6 in its own colour
+- no entry | the train's bore is cold (`boreAt`, `src/base/light.ts`): slate
+  blue rock and a blue fill, so a lamp warms timber and faces and the rock only
+  goes violet; it comes on from 7 to 24 m inside each mouth | albedo 0.24,
+  0.33, 1.2 of the bed's brightness; fill 0.11, 0.18, 0.4 on lit planes
+- no entry | the mines' deep rock is violet by the same `boreAt`, and brown in
+  the upper workings, so the rock tells the depth | albedo 0.36, 0.33, 1.0;
+  gone between y 97 and 113, where no chamber is
+- no entry | an edge of light takes the body's own colour, with a little of the
+  lamp's on the thin line, and has a ceiling | 1.1 of it, 0.13 and 0.4 of the
+  lamp's own, never over 1.9
+- no entry | a window's light is boosted on a room's floor alone, not on laps
+  and skirts | up to 0.25 m over the boards, gone at 0.4
+- no entry | a storm's dust goes by the sky the eye sees, so it stops at a
+  cave's mouth; as it dies its shade turns violet (`uDustCool`) | open from
+  0.02 to 0.16 of the sky; 30 s
+- §5.4 | the tunnel mouths' ledges are hand-made jointed blocks laid into the
+  mesh by the bake (`src/world/ledges.ts`) | 1,939 triangles for both
 - §2.4 | the near map's bias toward the sun is centimetres, so a small thing's
   shadow touches it | 6 cm phone, 5 desktop, normal 5 and 4
 - §3.2 | haze laid by hand: 14 shallow heaps (`src/world/haze.ts`), the nearest

@@ -247,8 +247,6 @@ export const DOORS: Door[] = [
 export const TOWNSFOLK_LOOKS = ['townsman_a', 'townswoman_a', 'townsman_b', 'townswoman_b', 'miner'] as const;
 /** How many townsfolk there are, and how many may be out in the street at once. */
 export const TOWNSFOLK = 12;
-/** What passers-by on Main Street say. */
-export const TOWNSFOLK_LINES = ['Hot one today.', 'Stage is late again.', 'Mind the well, it bites shins.', 'Saw a light up on the hill last night.', 'Mags is pouring early.', 'Doc says it is only dust.'];
 export const TOWNSFOLK_OUT = 8;
 
 /**

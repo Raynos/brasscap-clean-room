@@ -12,6 +12,12 @@
 //          name=@px,py,pz:yaw[,pitch][:foe,ahead,aside]  (the game's own camera
 //          behind him, yaw in degrees; a foe of that id before him, held)
 //   --cost also writes <lens>-<view>.cost.txt, by pass and by source
+//   --opening leaves the opening's own dust storm blowing in the canyon, as a new
+//          game has it until the first ride up (it is cleared otherwise)
+//   --air  also measures the air: how far apart the light and the dark are within
+//          15 m (5th to 95th part in a hundred, in L*, 0 to 100), the colour of
+//          the shade (the darkest quarter within 60 m), of what stands past 60 m,
+//          and of the sky, in sRGB
 //
 // d is the desktop tier at 1440x900, p the phone tier at 402x874 at 2x (a
 // simulated phone: no phone draws this). Rows go to <dir>/stats.tsv. The
@@ -33,6 +39,8 @@ const Q = opt('q', '');
 const WAIT = Number(opt('wait', 40));
 const COST = flag('cost');
 const STORM = flag('storm'); // every lens in the dust storm
+const OPENING = flag('opening');
+const AIR = flag('air');
 // (a browser of its own each run: two runs that shared one closed it under each other)
 const SESSION = process.env.LOOK_SESSION || `world-${process.pid}`;
 
@@ -97,6 +105,22 @@ for (const a of args.length ? args : ['golden']) {
     names.push(name);
   } else if (lens[a]) names.push(a);
   else { console.error('no lens', a, '\n', Object.keys(lens).join(' ')); process.exit(1); }
+}
+
+/** What the air does to a picture, by how far off each part of it is. */
+function airOf(file, { nx, ny, d }) {
+  const px = execFileSync('magick', [file, '-filter', 'box', '-resize', `${nx * 3}x${ny * 3}!`, '-sample', `${nx}x${ny}!`, '-depth', '8', 'rgb:-'], { maxBuffer: 1 << 26 });
+  const lin = (b) => (b / 255 <= 0.04045 ? b / 255 / 12.92 : ((b / 255 + 0.055) / 1.055) ** 2.4);
+  const all = d.map((far, i) => {
+    const c = [px[i * 3], px[i * 3 + 1], px[i * 3 + 2]];
+    const y = 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
+    return { far, c, l: y > 0.008856 ? 116 * Math.cbrt(y) - 16 : 903.3 * y };
+  }).sort((a, b) => a.l - b.l);
+  const mean = (a) => (a.length ? [0, 1, 2].map((k) => Math.round(a.reduce((s, p) => s + p.c[k], 0) / a.length)).join(',') : 'none');
+  const near = all.filter((p) => p.far <= 15);
+  const mid = all.filter((p) => p.far <= 60);
+  const at = (a, q) => a[Math.min(a.length - 1, Math.floor(a.length * q))]?.l ?? 0;
+  return `air: near ${(at(near, 0.95) - at(near, 0.05)).toFixed(1)} L* (${near.length} points), shade ${mean(mid.slice(0, mid.length >> 2))}, past 60 m ${mean(all.filter((p) => p.far > 60 && p.far < 400))}, sky ${mean(all.filter((p) => p.far >= 400))}`;
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -164,7 +188,7 @@ try {
         if (hap) { hap.nextAuto = Infinity; }
         // (a new game's canyon floor lies in the opening's own storm until the first ride up)
         const op = g.story?.opening;
-        if (op && !op.on && !window.__calm) { window.__calm = 1; if (op.rain) op.storm(false); op.update = () => {}; }
+        if (op && !op.on && !window.__calm && !${OPENING}) { window.__calm = 1; if (op.rain) op.storm(false); op.update = () => {}; }
         const G = g.gfx, sh = G.shadows;
         if (!sh.__hook) { const p0 = sh.place.bind(sh); sh.place = (t, ...r) => { p0(t, ...r); if (t.def.radius > 0) sh.__near = 1; }; sh.__hook = 1; }
         const frame = () => new Promise((r) => requestAnimationFrame(r));
@@ -178,13 +202,27 @@ try {
         const med = (x) => x.sort((p, q) => p - q)[x.length >> 1] ?? 0;
         sh.eager = false;
         const mem = G.renderer.info.memory;
-        return { usual: med(T0), draws: med(D), tris: med(T), n: D.length, mem: JSON.parse(JSON.stringify(mem)), cost: G.cost ? G.cost.table() : '' };
+        let far = null;
+        if (${AIR}) {
+          // how far off each part of the picture is, 96 across
+          const c = G.camera, nx = 96, ny = Math.round((96 * innerHeight) / innerWidth), V = c.position.constructor;
+          const dirs = new Float32Array(nx * ny * 3), out = new Float32Array(nx * ny);
+          c.updateMatrixWorld();
+          for (let j = 0, k = 0; j < ny; j++) for (let i = 0; i < nx; i++, k += 3) {
+            const d = new V(((i + 0.5) / nx) * 2 - 1, 1 - ((j + 0.5) / ny) * 2, 0.5).unproject(c).sub(c.position).normalize();
+            dirs[k] = d.x; dirs[k + 1] = d.y; dirs[k + 2] = d.z;
+          }
+          g.cam.director.drawn.cast(c.position, dirs, nx * ny, 400, out);
+          far = { nx, ny, d: [...out].map((v) => +v.toFixed(1)) };
+        }
+        return { far, usual: med(T0), draws: med(D), tris: med(T), n: D.length, mem: JSON.parse(JSON.stringify(mem)), cost: G.cost ? G.cost.table() : '' };
       })()`, 120000);
       writeFileSync(join(OUT, `${name}-${v}.jpg`), await P.shot(w, h, v === 'p' ? 0.75 : 1, 88));
       if (COST) writeFileSync(join(OUT, `${name}-${v}.cost.txt`), st.cost + '\n');
       const MB = (b) => (b === undefined ? '' : (b / 1048576).toFixed(1));
       rows.push([v, name, st.draws, st.tris, MB(st.mem.total), MB(st.mem.texturesSize), MB(st.mem.attributesSize), st.usual].join('\t'));
       console.log(rows[rows.length - 1]);
+      if (st.far) console.log('  ' + airOf(join(OUT, `${name}-${v}.jpg`), st.far));
     }
     writeFileSync(join(OUT, `mem-${v}.json`), JSON.stringify(await P.eval('JSON.parse(JSON.stringify(__bc.game.gfx.renderer.info.memory))'), null, 1));
   }

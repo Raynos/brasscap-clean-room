@@ -1,0 +1,42 @@
+{
+ "name": "sam",
+ "views": { "quarter": [1090, 0, 1590, 480] },
+ "mirror": true,
+ "throat": 1.30,
+ "root": [0.03, 0.022, 0.018],
+ "hairline": 50,
+ "flatten": 0.6,
+ "lines": 0.4,
+ "tint": [0.62, 0.58, 0.55],
+ "brow": 42,
+ "brow tail": 54,
+ "beard": -104,
+ "temples": -34,
+ "soot": [[52, 12, 12, 16, 0.4], [50, -26, 10, 9, 0.35]],
+ "lashes": { "upper": 20, "lower": 6, "length": 5.5 },
+ "headgear": "headscarf",
+ "outfit": "sam",
+ "hair": { "cut": "tangle", "many": 520, "seed": 11, "full": 1.0 },
+ "bare": 1.29,
+ "shape": { "0": -2.2, "1": -1.0 },
+ "colours": {
+  "hat": "9c6c32", "band": "9c6c32", "shirt": "77382c", "trousers": "4a423a", "patch": "7b5f43", "belt": "4b3a2d",
+  "boots": "4a382b", "lace": "7d6243", "tin": "b9bcc0", "cord": "15120f", "iron": "6a655f", "brass": "b8862f"
+ },
+ "look": {
+  "iris": [0.055, 0.028, 0.014],
+  "ring": [0.015, 0.01, 0.008],
+  "hairRoot": [0.012, 0.009, 0.008],
+  "hairTip": [0.05, 0.036, 0.028],
+  "grey": [0.09, 0.065, 0.05],
+  "gloss": 0.12
+ },
+ "rest": { "smileL": 0.18, "smileR": 0.24, "browUp": 0.08, "browOutL": 0.12 },
+ "parts": { "tails": false, "skirt": false, "guns": 0, "hang": { "bone": 25, "at": [-0.261, 0.94, -0.004], "worn": true } },
+ "tidy": true,
+ "levels": [
+  { "hands": 2600, "wear": 13500 },
+  { "flesh": 3600, "hands": 800, "hair": 2400, "wear": 6000 },
+  { "flesh": 560, "hands": 130, "hair": 330, "wear": 900 }
+ ]
+}

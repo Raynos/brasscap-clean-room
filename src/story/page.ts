@@ -3,6 +3,7 @@
 // director and story.ts say what is on it. Ticked on the clock, not the game's.
 import './story.css';
 import { input } from '../input';
+import { hintDevice } from '../ui/hint-device';
 import { npcName } from './names';
 import { callAt, COUNT } from './roll';
 import { COAT_NAME, cleanName, ROSTER } from './roster';
@@ -29,7 +30,7 @@ export class StoryPage {
     this.root.id = 'story';
     this.root.innerHTML = `<div class="bars"></div><div class="black"></div><div class="roll"><div class="up"></div><div class="trade"></div><div class="n"></div></div>
       <div class="hint"></div><div class="sub" aria-live="polite"></div><button type="button" class="tap"></button>
-      <button type="button" class="skip"><i></i><span></span></button><div class="sheet"></div>`;
+      <div class="sheet"></div><button type="button" class="skip"><i></i><span></span></button>`;
     const q = (s: string) => this.root.querySelector<HTMLElement>(s)!;
     this.el = { black: q('.black'), sub: q('.sub'), hint: q('.hint'), skip: q('.skip'), tap: q('.tap'), sheet: q('.sheet'), roll: q('.roll') };
     hud.append(this.root);
@@ -62,12 +63,13 @@ export class StoryPage {
     this.hud.classList.toggle('story-on', on);
     this.down.clear();
     this.pressed = false;
-    if (on) this.el.skip.querySelector('span')!.textContent = input.device === 'touch' ? 'Hold to skip' : 'Hold Space to skip';
+    if (on) this.el.skip.querySelector('span')!.textContent = hintDevice(input.device, this.hud) === 'kbm' ? 'Hold Space to skip' : 'Hold to skip';
   }
 
   /** A free scene has the lens: the HUD is out of the picture, but every button still answers. */
   soft(on: boolean): void {
     this.hud.classList.toggle('story-soft', on);
+    if (!on) this.hud.classList.remove('story-card');
   }
 
   /** Something is up over the scene (the pause menu): its keys are not ours, and none is held through it. */

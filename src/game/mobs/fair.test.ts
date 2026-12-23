@@ -166,8 +166,8 @@ describe('a minute with every foe there is', () => {
       log.length = 0;
       a.run(60);
       expect(log.length, id).toBeLessThan(40);
-      // (one who stands still: a burst of six owes six rests, so the Deacon's are far apart)
-      expect(log.length, id).toBeGreaterThanOrEqual(4);
+      // (one who stands still: a burst of six owes six rests, and the Deacon lands five)
+      expect(log.length, id).toBeGreaterThanOrEqual(5);
     }
   }, 900_000);
 });

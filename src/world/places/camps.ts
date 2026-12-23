@@ -12,7 +12,8 @@ import { semaphore } from '../rail-fixtures';
 import { RIVER_Y } from '../layout';
 import type { KeepOut } from '../scatter';
 import { WOOD, barrel, campfire, cartWheel, crate, lanternBody, trough } from '../props/town';
-import { shed, stoneChimney } from './ranches';
+import { stoneChimney } from './homestead';
+import { shed } from './ranches';
 
 type V3 = [number, number, number];
 

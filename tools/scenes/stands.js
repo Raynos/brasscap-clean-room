@@ -28,6 +28,10 @@ const STANDS = {
     title: '2  Up the wall (quest 1, free)',
     // (struck down in the cage, the ride goes on: it is over at the top)
     dieSettle: 15,
+    // (taken over before the cut to the street, they are still in the cage, at the top; from the cut on, where watching leaves them)
+    ends: { before: 17.6, pos: [257.4, 250.4, 187.5] },
+    // the cage waits at the top for whoever rides it next
+    also(g) { const l = g.rides.lift('long_drop'); return l.at === 1 && !l.v ? [] : ['the cage is at stop ' + l.at + ', moving ' + l.v]; },
     query: 'new&opening=none&poi=brasscap_halt',
     async setup(g) {
       quest(g, 'mq01', 2);
