@@ -35,6 +35,7 @@ import {
   type Station,
   giveWay,
   passDog,
+  stepAside,
   BERTH,
 } from './townlife-logic';
 
@@ -332,6 +333,26 @@ describe('a town with hours: giving the drifter room', () => {
     }
     expect(near).toBeGreaterThan(0.9);
     expect(t).toBeLessThan(20 / WALK + 6);
+  });
+
+  it('steps out from behind somebody who does not move, and goes on', () => {
+    for (const lean of [0, 0.2, -0.3]) {
+      let x = lean, z = 7.5, held = 0, t = 0;
+      const dt = 1 / 30;
+      for (; t < 60 && z < 19.9; t += dt) {
+        const d = Math.hypot(x, 20 - z);
+        let w = giveWay(-x / d, (20 - z) / d, -x, 8 - z);
+        if (w.wait) {
+          held += dt;
+          if (held > 2) w = stepAside(-x / d, (20 - z) / d, -x, 8 - z);
+        }
+        if (!w.wait) {
+          x += w.x * WALK * dt;
+          z += w.z * WALK * dt;
+        }
+      }
+      expect(t).toBeLessThan(12.5 / WALK + 6);
+    }
   });
 
   it('keeps a straight line past someone off to the side or behind', () => {

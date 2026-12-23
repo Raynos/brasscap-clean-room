@@ -501,6 +501,16 @@ export function giveWay(tx: number, tz: number, px: number, pz: number, room: nu
   return { x: x / l, z: z / l, wait: false };
 }
 
+/**
+ * Whoever has waited nose to nose with somebody who does not move steps out
+ * sideways, on the side they already lean to. (Two of them stood inside each
+ * other behind a drifter for a minute.)
+ */
+export function stepAside(tx: number, tz: number, px: number, pz: number): ReturnType<typeof giveWay> {
+  const side = px * tz - pz * tx >= 0 ? -1 : 1;
+  return { x: side * tz, z: -side * tx, wait: false };
+}
+
 /** Pass the kneeling pair together. Otherwise allow a shorter step round the dog. */
 export function passDog(way: ReturnType<typeof giveWay>, at: P, dog: P): ReturnType<typeof giveWay> {
   const x = dog.x - at.x, z = dog.z - at.z;
