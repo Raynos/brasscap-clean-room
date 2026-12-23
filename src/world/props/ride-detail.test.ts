@@ -11,7 +11,7 @@ import { registerNature } from './nature';
 import { PackField } from './field';
 import { detailReady, finishPacks, giveShapes, levelOf, loadPacks, packShapes, PIECES, readPack } from './packs';
 import { loadPacksFromDisk, packFile } from './packs.node';
-import { later, splitPacks } from './ride-detail';
+import { firstLevel, splitPacks } from './ride-detail';
 
 const files = new Map<string, Uint8Array>();
 beforeAll(() => {
@@ -42,9 +42,9 @@ it('keeps lighter levels byte exact, then restores every corner and index withou
   for (const [name, def] of PIECES) {
     const full = original.get(def.pack);
     if (!full) continue;
-    expect(detailReady(name), name).toBe(!later(name, def));
+    expect(detailReady(name), name).toBe(firstLevel(def.pack, name, def) === 0);
     for (let l = 0; l < def.levels.length; l++) {
-      const [v, n, i, k] = def.levels[l === 0 && later(name, def) ? 1 : l];
+      const [v, n, i, k] = def.levels[Math.max(l, firstLevel(def.pack, name, def))];
       const shape = levelOf(name, l)!;
       expect(full.subarray(v, v + n * 16).equals(shape.u8), name).toBe(true);
       expect(full.subarray(i, i + k * 2).equals(new Uint8Array(shape.idx.buffer, shape.idx.byteOffset, shape.idx.byteLength)), name).toBe(true);
@@ -62,7 +62,7 @@ it('keeps lighter levels byte exact, then restores every corner and index withou
   const lever = new LiftLever('up', 'lift_lever', 1, 0xabcdef);
   lever.part.see(1);
   const points = () => lever.part.geometry.getAttribute('position').count;
-  expect(points()).toBe(PIECES.get('lift_lever')!.levels[1][1]);
+  expect(points()).toBe(PIECES.get('lift_lever')!.levels[2][1]);
   await finishPacks();
   lever.part.see(1);
   expect(points()).toBe(PIECES.get('lift_lever')!.levels[0][1]);
@@ -94,11 +94,11 @@ it('builds the same permanent plant shapes from the worker’s early bytes', () 
 it('defers off-route props and keeps the saddle and permanent batches whole', async () => {
   serve();
   await loadPacks('/packs/', true);
-  for (const name of ['bridle', 'ore_cart', 'bell_rope', 'seed_rack', 'dry_well', 'obelisk', 'mirror_bar', 'silver_seam']) {
+  for (const name of ['saguaro_3', 'dung', 'bridle', 'ore_cart', 'bell_rope', 'seed_rack', 'dry_well', 'obelisk', 'mirror_bar', 'silver_seam']) {
     expect(PIECES.has(name), name).toBe(true);
     expect(detailReady(name), name).toBe(false);
   }
-  for (const name of ['saddle', 'mine_set', 'grave_cross', 'grave_board', 'grave_stone', 'cairn'])
+  for (const name of ['pear_1', 'pear_2', 'pear_3', 'skirt', 'saddle', 'mine_set', 'grave_cross', 'grave_board', 'grave_stone', 'cairn'])
     expect(detailReady(name), name).toBe(true);
   await finishPacks();
 });
@@ -123,10 +123,19 @@ it('upgrades the already drawn piano and plate without moving the camera', async
       expect(drawn.some(i => i >= p.at && i < p.at + p.n), p.name).toBe(true);
     }
   };
-  check(1);
+  check(2);
   await finishPacks();
   expect(requests).toContain('saloon.detail.pack');
   check(0);
+});
+
+it('can turn off staging and get all levels without requesting either part', async () => {
+  const requests = serve();
+  await loadPacks('/packs/', false);
+  await finishPacks();
+  expect(requests.filter(s => /\.(ride|detail)\.pack$/.test(s))).toEqual([]);
+  for (const pack of splitPacks) expect(requests).toContain(pack + '.pack');
+  for (const name of PIECES.keys()) expect(detailReady(name), name).toBe(true);
 });
 
 it('recovers a short ride pack and keeps a real middle shape when detail fails', async () => {

@@ -19,7 +19,7 @@ import { Blocks } from '../blocks';
 import { inRock, mesaHidden, rockSeen, storey } from '../cull-logic';
 import { clear, underRock } from '../unseen';
 import { smallBase } from '../small';
-import { PIECES, detailReady, levelOf, packRevision, packsLoaded, type PieceDef } from './packs';
+import { PIECES, availableLevel, levelOf, packRevision, packsLoaded, type PieceDef } from './packs';
 import { DENSE, PrintPage } from './prints';
 
 export interface Quality {
@@ -522,12 +522,12 @@ export class PackField {
     // to hold that circle alone (e.g. a warehouse of crates) can shrink it.
     const close = 5 * Math.min(1, k / 0.15);
     const q = this.q.reach * k;
-    if (dist < close) return detailReady(p.name) ? 0 : 1;
+    if (dist < close) return availableLevel(p.name, 0);
     // Spend spare corners on the next turn, never at the expense of what
     // is in the picture. The view already includes an eleven-degree margin.
     if (!seen && dist > reachOf(p.def, 2, p.r) * q) return -1;
-    if (dist < reachOf(p.def, 0, p.r) * q) return detailReady(p.name) ? 0 : 1;
-    if (dist < reachOf(p.def, 1, p.r) * q) return 1;
+    if (dist < reachOf(p.def, 0, p.r) * q) return availableLevel(p.name, 0);
+    if (dist < reachOf(p.def, 1, p.r) * q) return availableLevel(p.name, 1);
     return dist < reachOf(p.def, 2, p.r) * this.q.reach ? 2 : -1;
   }
 
