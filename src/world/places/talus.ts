@@ -39,8 +39,11 @@ export function bank(d: Dresser, sections: Section[], seed: number) {
       // A shallow hollow across the middle, easing into the flatter toe.
       p.y -= Math.sin(t * Math.PI) * ((rim[1] - foot[1]) * 0.105 + 0.42 * r.next());
       p.z += Math.sin(t * Math.PI) * 1.15;
-      if (j === rows - 1) p.y = foot[1] + (rim[1] - foot[1]) * 0.065;
-      if (j === rows) p.z += 0.82;
+      if (j === rows - 1) {
+        p.y = foot[1] + (rim[1] - foot[1]) * 0.044;
+        p.z += 0.26;
+      }
+      if (j === rows) p.z += 1.9;
       const i = points.push(p) - 1;
       if (i >= n && i % n) faces.push(i - n - 1, i - 1, i - n, i, i - n, i - 1);
     }
