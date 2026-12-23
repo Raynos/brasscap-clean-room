@@ -7,7 +7,9 @@
 import { execFile, execFileSync } from 'node:child_process';
 
 const abEnv = (session) => {
-  const env = { ...process.env, AGENT_BROWSER_SESSION: session };
+  // (we talk past its daemon, which takes that for nothing going on: with a short idle time in its settings it
+  // shut the browser under a shoot, and that looked like the game crashing)
+  const env = { AGENT_BROWSER_IDLE_TIMEOUT_MS: '1800000', ...process.env, AGENT_BROWSER_SESSION: session };
   delete env.AGENT_BROWSER_INIT_SCRIPTS;
   return env;
 };
