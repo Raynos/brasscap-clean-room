@@ -71,3 +71,18 @@ the courier at (336, 412). For the second half I moved the courier
 the rising ground to 7.9 cm above it. The most expensive frame made
 five ground queries for the rope. Only six links can ask, all within
 36 m of the player. The portrait crops cut the horns at full stretch.
+
+## A3 · The moving spine
+
+[Cliff and rail](spine.jpg) use one 28-joint skin. The crest passes each
+2.25 m joint 0.30 s after its neighbour. The jaw can reach the roof
+while the coils below it are still [catching up](spine-motion.jpg).
+In the tunnel the long tail follows the curve of the rails.
+The [simulated bite](spine-simulated.jpg) stays at two draws and
+25,456 triangles before the shell cracks.
+
+[At the bank and river](wake-simulated.jpg) the inspection camera shows
+the whole body and the point where the scales meet each surface. This
+staged test calls the shared rock and water effects directly at the
+posed spine crossing plus the local radius. One of the drops comes
+from the jaw. The hunt connection follows the six moves separately.
