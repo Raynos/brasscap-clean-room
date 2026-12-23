@@ -262,7 +262,7 @@ export function hollow(d: Dresser, s: HollowSpec): void {
       doorIn(m, { kind: 'single', x: o.x, y: o.y, trim: def.trim, col: shade(def.trim, 0.55), glow: null, finish: 'sawn', over: false }, (_, fn) => fn());
       m.pop();
     }
-    boards(m, c, def.floor, s.seed);
+    boards(m, c, def.floor, s.seed, s.kind === 'saloon');
     if (def.open) trusses(m, c, def, roofRise(w));
     else {
       ceiling(m, c, def.ceiling, def.beams);
@@ -358,7 +358,7 @@ function lining(m: MeshBuilder, def: RoomDef, s: { w: number; fl: number; top: n
  * sees them lie level, worn a little paler down the middle where the boots go.
  * They are near one tone: the light through the windows is what is drawn on them.
  */
-function boards(m: MeshBuilder, c: RoomCtx, col: Col, seed: number): void {
+function boards(m: MeshBuilder, c: RoomCtx, col: Col, seed: number, worn: boolean): void {
   const rng = new Rng(seed * 401 + 3);
   const z0 = c.zf + 0.1;
   const n = Math.round((z0 - c.zb) / 0.29);
@@ -372,10 +372,19 @@ function boards(m: MeshBuilder, c: RoomCtx, col: Col, seed: number): void {
     while (x < c.hx - 0.01) {
       let q = x + 1.9 + rng.next() * 2.6;
       if (q > c.hx - 0.9) q = c.hx;
-      const k = 0.92 + 0.16 * rng.next();
+      const k = worn ? 0.75 + 0.43 * rng.next() : 0.92 + 0.16 * rng.next();
       const t = (at: number): Col => shade(mixCol(col, 0xb48c64, 0.3 * Math.exp((-at * at) / 2.6)), k);
-      // (waxed, which also keeps the grain faint: mat.ts)
-      quad(m, [x, y, a], [q, y, a], [q, y, b], [x, y, b], t(x), t(q), t(q), t(x), 0.3);
+      quad(m, [x, y, a], [q, y, a], [q, y, b], [x, y, b], t(x), t(q), t(q), t(x), worn ? 0.12 : 0.3);
+      if (worn) {
+        // A streak in the cut and a rubbed lip, even in the cheap material.
+        const start = x + 0.1 * (q - x);
+        const end = q - 0.25 * (q - x);
+        const z = a - 0.042 - 0.17 * hash1(i * 29 + x);
+        quad(m, [start, y + 0.003, z], [end, y + 0.003, z + 0.007],
+          [end, y + 0.003, z - 0.003], [start, y + 0.003, z - 0.017], t(x), shade(col, 0.52), t(q), shade(col, 0.77));
+        quad(m, [x, y + 0.002, a], [q, y + 0.002, a], [q, y + 0.002, a - 0.011], [x, y + 0.002, a - 0.006],
+          shade(col, 1.67), t(q), t(q), t(x));
+      }
       x = q + 0.004;
     }
   }
@@ -531,6 +540,14 @@ function settleLight(m: MeshBuilder, c: RoomCtx, glows: readonly Glow[], def: Ro
     lift(0, 1);
     lift(1, 0.86);
     lift(2, 0.7);
+    if (def === ROOMS.saloon) {
+      const side = Math.max(0, 1 - (c.hx - Math.abs(lx)) / 3.6);
+      const end = Math.max(0, 1 - Math.min(c.zf - lz, lz - c.zb) / 3.6);
+      const shade = Math.min(1, 0.35 * (side + end) + 0.43 * side * end) / (1 + warm);
+      m.col[k0] = m.col[k0]! * (1 - 0.91 * shade);
+      m.col[k0 + 1] = m.col[k0 + 1]! * (1 - 0.88 * shade);
+      m.col[k0 + 2] = m.col[k0 + 2]! * (1 - 0.59 * shade) + 0.009 * shade;
+    }
   }
 }
 
@@ -556,7 +573,7 @@ const SHERIFF_BARRED = [-3.5, -2.4, -1.3];
 
 const ROOMS: Record<RoomKind, RoomDef> = {
   saloon: {
-    wall: 0x76906e, dado: 0x8c342e, trim: 0x8a5034, floor: 0x86604a, ceiling: 0x7a5038, beams: 0x8e5636, rail: 1.05, boards: 'batten', sides: 'upper', open: [-1.76, -6, -10.24],
+    wall: 0x606e62, dado: 0x4b2428, trim: 0x633922, floor: 0x674635, ceiling: 0x493132, beams: 0x5b3828, rail: 1.05, boards: 'batten', sides: 'upper', open: [-1.76, -6, -10.24],
     // three windows over the gallery at the back, a shut door either side of them, and one below
     back: [{ x: -2.6, y: 5.3, w: 1.0, h: 1.3 }, { x: 0, y: 5.3, w: 1.0, h: 1.3 }, { x: 2.6, y: 5.3, w: 1.0, h: 1.3 }],
     shut: [{ x: 1.4, y: 0.34 }, { x: -4.05, y: 3.75 }, { x: 5.85, y: 3.75 }],
@@ -595,10 +612,10 @@ function saloon(c: RoomCtx): void {
   const ZF = -1.76; // and along the front
   const XL = -5.6; // the landing at the head of the stair
   const ZL = -8.2;
-  const wood = 0x8e5636;
+  const wood = 0x603725;
   const dark = shade(wood, 0.78);
   const turnings = 0x38221e; // the balusters: near black against the green
-  const boardsUp = 0x9a6a48;
+  const boardsUp = 0x694330;
 
   // ---- the gallery: joists, boards over and under, a deep beam at its edge
   const deck = (x0: number, x1: number, z0: number, z1: number, along: 'x' | 'z'): void => {
@@ -702,7 +719,9 @@ function saloon(c: RoomCtx): void {
   const BX = X - 0.22; // its face
   const BL = 7.2;
   const BZ = -6.5;
-  if (!fit('long_bar', BX, fl, BZ, -Math.PI / 2)) put(m, BX, fl, BZ, -Math.PI / 2, () => bar(m, BL, 0x8e3e30));
+  put(m, BX, fl, BZ, -Math.PI / 2, () => {
+    if (!house.counter()) bar(m, BL, 0x542d20);
+  });
   c.solid(BX + 0.3, fl + 0.55, BZ, 0.36, 0.55, BL / 2 + 0.05);
   // (its top runs 0.65 back from its face; whoever wipes it stands between that and the shelves, left of the till)
   c.spot('saloon-bar', 'wipe', BX + 0.65 + REACH.edge, BZ - 0.55, -Math.PI / 2, 1.09, 0.3);
