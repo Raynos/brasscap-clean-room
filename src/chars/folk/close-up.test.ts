@@ -27,6 +27,42 @@ it('releases a half-loaded pair and leaves the small pictures alone', async () =
   expect(dispose).toHaveBeenCalledOnce();
 });
 
+it('keeps passers-by small and lends one pair for the entire conversation, starting before the mesh arrives', async () => {
+  const next = deferred();
+  const borrow = vi.spyOn(files, 'closeUp').mockReturnValue(next.promise);
+  const make = () => Object.assign(Object.create(Folk.prototype), {
+    root: { visible: true }, face: {}, near: 'here', level: 'near', facing: 1, away: 0,
+    file: { color: new Texture(), detail: new Texture() },
+    mats: { flesh: { face: {}, lines: {}, focus: { value: 1 } } },
+  });
+  const partner = make(), other = make();
+  const pair: [Texture, Texture] = [new Texture(), new Texture()];
+  for (const t of pair) vi.spyOn(t, 'dispose');
+  try {
+    partner.shot = 'street';
+    partner.keepNear(.02, 1);
+    expect(borrow).not.toHaveBeenCalled();
+    partner.shot = 'talk';
+    partner.near = 'coming';
+    partner.level = 'mid';
+    partner.keepNear(.02, 3);
+    expect(borrow).toHaveBeenCalledWith(partner.file);
+    next.resolve(pair);
+    await next.promise;
+    other.face.line = {};
+    other.keepNear(.02, 1);
+    partner.keepNear(.02, 3);
+    expect(borrow).toHaveBeenCalledOnce();
+    for (const t of pair) expect(t.dispose).not.toHaveBeenCalled();
+    partner.shot = 'street';
+    partner.keepNear(.02, 1);
+    for (const t of pair) expect(t.dispose).toHaveBeenCalledOnce();
+  } finally {
+    partner.letGo();
+    other.letGo();
+  }
+});
+
 it.each(['success', 'failure'])('a stale close-up %s cannot take a new request’s turn', async (result) => {
   const first = deferred();
   const next = deferred();

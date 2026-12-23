@@ -108,6 +108,7 @@ export class Folk implements Humanoid {
   private gone = false;
   private noBig = false;
   private pendingFace: ReturnType<typeof closeUp> | null = null;
+  private shot?: 'street' | 'talk';
   private facing = 1;
   /** the revolver that waits in the holster: shown while the holster's bone says it is there */
   readonly iron = buildWeapon('revolvers').mesh;
@@ -247,10 +248,16 @@ export class Folk implements Humanoid {
     for (const m of this.levels.far) this.level === 'far' ? m.layers.enable(0) : m.layers.disable(0);
   }
 
+  /** One pair on loan. A conversation keeps it through pauses and replies.
+   * In a scene the speaker takes precedence over a silent close-up. */
+  private get priority(): number {
+    return this.shot === 'talk' ? 3 : this.shot === 'street' ? 0 : this.face.line ? 2 : 1;
+  }
+
   /** bring the near level when it is about to be wanted, and let it go when nobody has been by for a while */
   private keepNear(dt: number, far: number): void {
     const seen = this.root.visible;
-    const want = seen && (this.pin === 'near' || (!this.pin && (far < BRING.at || !!this.face.line)));
+    const want = seen && (this.pin === 'near' || (!this.pin && (far < BRING.at || this.shot === 'talk' || !!this.face.line)));
     if (want && this.near === 'none') {
       this.near = 'coming';
       loadNear(this.file).then((f) => {
@@ -272,15 +279,17 @@ export class Folk implements Humanoid {
       this.nearFile = null;
       this.near = 'none';
     }
-    // the turn goes to a face that is seen (the drifter in a talk is seen from behind), and to whoever speaks before anyone
     if (this.big) {
       // A slow frame while the pair uploads mustn't swallow the whole dissolve.
       const focus = this.mats.flesh.focus;
       focus.value = Math.min(1, focus.value + Math.min(dt, 0.05) / 0.4);
     }
-    const says = !!this.face.line;
-    const close = seen && this.near === 'here' && this.level === 'near' && (says || (far < CLOSE && this.facing > 0.1));
-    if (close && !this.noBig && inCloseUp !== this && (!inCloseUp || (says && !inCloseUp.face.line))) {
+    // At the start of a talk fetch the maps alongside the near mesh, before
+    // the camera has settled or a voice starts. Walking past costs no maps.
+    const priority = this.priority;
+    const framed = this.near === 'here' && this.level === 'near' && (priority === 2 || (far < CLOSE && this.facing > 0.1));
+    const close = seen && (this.shot === 'talk' || (priority > 0 && framed));
+    if (close && !this.noBig && inCloseUp !== this && (!inCloseUp || priority > inCloseUp.priority)) {
       inCloseUp?.letGo();
       inCloseUp = this;
       const request = this.pendingFace = closeUp(this.file);
@@ -297,7 +306,7 @@ export class Folk implements Humanoid {
         if (inCloseUp === this) inCloseUp = null;
         console.warn(`${this.file.info.name} has no close-up pictures`, e);
       });
-    } else if (inCloseUp === this && (!seen || (!says && (far > CLOSE * 1.4 || this.facing < -0.2)))) this.letGo();
+    } else if (inCloseUp === this && (!seen || !priority || (priority === 1 && (far > CLOSE * 1.4 || this.facing < -0.2)))) this.letGo();
   }
 
   private letGo(): void {
@@ -360,7 +369,8 @@ export class Folk implements Humanoid {
   }
 
   /** after the skeleton is posed: choose the level, move the face, tell the materials where the head is */
-  update(dt: number, camera: THREE.Camera, lookAt: THREE.Vector3 | null = null): void {
+  update(dt: number, camera: THREE.Camera, lookAt: THREE.Vector3 | null = null, shot?: 'street' | 'talk'): void {
+    this.shot = shot;
     // A hidden speaker still ages out even a late delivery. Skip the entire pose.
     if (!this.root.visible) {
       if (this.near !== 'none' || inCloseUp === this) this.keepNear(dt, Infinity);
