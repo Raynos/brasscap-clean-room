@@ -1091,3 +1091,268 @@ portrait. Match its lighting, camera, eye line, background and dark lower
 quarter closely. Absolutely no broad brim, braid, satchel, neckerchief or gun.
 
 </details>
+
+## Additional inventory
+
+The same 512 × 512 transparent PNG format and 472 px working size apply.
+These 28 pictures bring the inventory to 54. Use the mug for both coffees
+and the plain tin for jerky and peaches. Fourteen golden buttons sit above
+the rattle’s black and cream base.
+The spoor is sand fused to amber glass where a wyrm surfaced.
+
+| Item | File |
+| --- | --- |
+| Enamel mug | [item-mug.png](item-mug.png) |
+| Plain food tin | [item-food-tin.png](item-food-tin.png) |
+| Whiskey bottle | [item-whiskey.png](item-whiskey.png) |
+| Dropper bottle | [item-dropper.png](item-dropper.png) |
+| Hatchet | [item-hatchet.png](item-hatchet.png) |
+| Rolled hide | [item-hide.png](item-hide.png) |
+| Tooth | [item-tooth.png](item-tooth.png) |
+| Feather | [item-feather.png](item-feather.png) |
+| Grey scale | [item-scale.png](item-scale.png) |
+| Twisted tin scrap | [item-tin-scrap.png](item-tin-scrap.png) |
+| Stinger | [item-stinger.png](item-stinger.png) |
+| Bat wing | [item-bat-wing.png](item-bat-wing.png) |
+| Blasting cap | [item-blasting-cap.png](item-blasting-cap.png) |
+| Deck of cards | [item-cards.png](item-cards.png) |
+| Pendant on chain | [item-pendant.png](item-pendant.png) |
+| Iron key | [item-iron-key.png](item-iron-key.png) |
+| Folded map | [item-map.png](item-map.png) |
+| Ledger | [item-ledger.png](item-ledger.png) |
+| Torn poster | [item-poster.png](item-poster.png) |
+| Spectacles | [item-spectacles.png](item-spectacles.png) |
+| Round brass disc | [item-brass-disc.png](item-brass-disc.png) |
+| Valve wheel | [item-valve-wheel.png](item-valve-wheel.png) |
+| Railway spike | [item-railway-spike.png](item-railway-spike.png) |
+| Rattler’s rattle | [item-rattle.png](item-rattle.png) |
+| Bell clapper | [item-bell-clapper.png](item-bell-clapper.png) |
+| Tin breastplate | [item-breastplate.png](item-breastplate.png) |
+| Serape | [item-serape.png](item-serape.png) |
+| Wyrm spoor | [item-spoor.png](item-spoor.png) |
+
+<details>
+<summary>Additional inventory prompts</summary>
+
+Use the shared inventory direction above, then append the corresponding
+prompt. Reference paths begin in `docs/v3/art/`.
+
+**Enamel mug** — packs/c13-food.jpg.
+
+A single speck-free midnight cobalt blue enamel coffee mug from reference. A
+large open loop handle at right. Simple cream-white rolled rim in oval
+perspective and black coffee seen inside, one elegant tan reflection. No steam
+or saucer. Three quarter view slightly from above.
+
+**Plain food tin** — game/item-beans.png.
+
+One UNOPENED short wide frontier tin of trail food in three-quarter view,
+bright silver rolled seams and tin lid, a broad plain seal of warm sun-faded
+golden ochre with thin vermilion bands around the can. No pull tab, lettering,
+picture or label design.
+
+**Whiskey bottle** — packs/c13-food.jpg.
+
+One square-shouldered flat flask of WHISKEY made of very translucent warm
+amber glass. Short exposed dark cork and neck with a narrow burgundy band,
+broad blank glass body tapering to thick ochre base with rich warm highlights,
+a glimpse of darker copper liquid. No label, wax, printing, handle or other
+object.
+
+**Dropper bottle** — game/item-tonic.png.
+
+One unmistakable narrow turquoise-blue faceted apothecary drops bottle tilted
+slightly. A large dark indigo rubber squeeze bulb at the top seated in a broad
+brass collar. No paper, wax or illustration. A pale glint along left edge of
+small blue body, strongly distinct pipette bulb.
+
+**Hatchet** — packs/b04-arms.jpg.
+
+The single hatchet at lower right of the picture, isolated. A compact western
+woodcutting axe. Short stout curved hickory handle down left, broad flaring
+dark forged steel blade widened to a crescent with a thick clean silver edge
+facing right, small contrasting copper wedge at eye. Keep heroic short broad
+proportions and a separate legible poll.
+
+**Rolled hide** — packs/c11-livery.jpg.
+
+One tawny hide rolled into a chunky oblong bundle and cinched with a narrow
+dark leather strap. Broad softened wavy rough-cut edge with a little tufty
+chestnut fur, pale tan underside and spiral of rolled leather visible at the
+closer end. Long axis diagonal. No buckles or other objects.
+
+**Tooth** — cast/queen.jpg.
+
+One great curved ivory wyrm fang with thick chunky hollow weathered
+honey-brown root upper left, gleaming cream enamel planes taper down to an
+immaculate rightward hooked tip. A tiny warm gold bevel at the root, otherwise
+natural. No blood or flesh, no chain, no animal.
+
+**Feather** — cast/beasts-2.jpg.
+
+A single large sweeping vulture quill feather, strong diagonal from ivory stem
+bottom left to a gracefully recurved tip top right. Near-black indigo vanes
+with a broad saturated golden amber band and a few generous notches with open
+clear space. Broad sculpted facets. Feather only.
+
+**Grey scale** — cast/queen.jpg.
+
+A SINGLE detached shield-shaped natural silver-grey scale from the Queen’s
+back, one broad convex overlapping scute with a strong central ridge, few deep
+ridges fanning from the base toward a tapered end and one chipped irregular
+side. Contrasting cool dark lower edge and bright silver rim. Not a rock or
+shield object.
+
+**Twisted tin scrap** — cast/foes-tin-hand.jpg.
+
+One twisted, dented scrap of weathered blue-grey tin SHEET torn from Tin Hand
+armour. Thin edges and angular broken corners, a single punched rivet hole
+with the transparent background seen through, one diagonal band of chipped
+scarlet paint across it. One edge curls around in a sharp fold. No body,
+markings or text.
+
+**Stinger** — cast/beasts-2.jpg.
+
+One hooked detached scorpion tail barb. Chunky amber chitin bulb, two short
+linked plates and one sweeping glossy dark hooked tip ending in a strong
+curved point. No whole animal, legs, gore or liquid. Broad amber glint.
+
+**Bat wing** — cast/beasts.jpg.
+
+A single expanded deep plum cave bat wing held open, copper ribs sweeping from
+a short joint at lower left toward three high points to right, deeply
+scalloped glowing russet-purple membranes. Transparent all round and between
+the tips, no animal attached.
+
+**Blasting cap** — game/item-brass-key.png.
+
+A single stylized tiny copper blasting cap collectible from an old frontier
+game, intact and inert. It reads as a short chunky burnished orange-copper
+cylindrical cap tipped on the diagonal, crimped lip and dark inset circular
+end. No wires, fuses, tools, sparks or internal components.
+
+**Deck of cards** — packs/b08-paper.jpg.
+
+One small deck of antique cream playing cards held in a tight spread with
+THREE cards visibly fanned. Front card has just one large red heart pip,
+behind are a dark spade pip and a red diamond pip. No suit letters or numbers.
+Bold cream stock, vermilion edges. No hand, no loose cards.
+
+**Pendant on chain** — game/item-watch.png.
+
+A single antique silver oval locket in a bold brass bezel with a dark ruby-red
+cabochon at its centre. Thick gold oval-link chain sweeps into an open loop
+above, pendant hangs below. Simple solid silhouettes, visible big holes, no
+etching, religious or written symbol.
+
+**Iron key** — game/item-brass-key.png.
+
+A big hand-forged blackened iron gate key, tilted diagonally from a square
+open bow upper left to a deep toothed ward lower right, stocky iron shaft with
+a raised ring. Bright icy metallic bevels, deep gunmetal blue shadows. Follow
+the outline except use a SQUARE handle with open hole. No gold.
+
+**Folded map** — game/map-guide.jpg.
+
+A small open accordion-folded map with three broad buff paper panels at
+different angles and strong zigzag edges. A single thick turquoise S bend
+river and thin vermilion dotted path traversing the panels, a tiny ochre mesa.
+No writing, symbols or compass. No surrounding world.
+
+**Ledger** — packs/b08-paper.jpg.
+
+A single closed thick oxblood clothbound account book, standing at a slight
+diagonal in three-quarter view. Cream block of pages, three raised gold bands
+at spine, simple blank gilt inset rectangle on cover, dark red ribbon peeks
+from foot. No pages floating, no lettering.
+
+**Torn poster** — game/wanted-hale.png.
+
+One warm parchment wanted poster scrap, held flat with a wide diagonal tear
+through its jagged lower edge and dogeared top. A large bold DARK BROWN
+printed woodcut of just a shadowy anonymous outlaw head wearing wide-brimmed
+hat like reference in centre. Mouth missing below the tear. No letters, price,
+numerals or lines of pretend type. No backing.
+
+**Spectacles** — cast/wen.jpg.
+
+Wen’s antique wire spectacles alone. TWO perfectly round glasses angled a
+little off horizontal, exaggerated thick golden brass rims, raised nose
+bridge, thin folding temples clearly splayed behind. A fine branching crack
+catches bright light in one lens. Barely blue transparent lenses, no eyeballs,
+skin or case.
+
+**Round brass disc** — game/item-watch.png.
+
+A single round thick surveyor’s brass benchmark disc, slightly tilted to show
+its rim, satin gold face, glint at upper left and amber worn edges. Two
+concentric raised rings and a small round dimple at the very centre. Plain and
+unmistakably circular, no crown, loop, lettering, hands, numbers or engraving.
+
+**Valve wheel** — places/pump-house.jpg.
+
+ONE industrial cast iron handwheel from an old mine pump, red vermilion enamel
+with a few worn silver bevels. Stout circular rim with SIX bold red open
+spokes radiating from a hexagonal bare iron hub and square hole. Almost
+straight on but slightly tipped, clear open spaces. No pipes or other
+hardware.
+
+**Railway spike** — game/item-spike-maul.png.
+
+A single stout old railway spike. Oversized offset flared dog head with a
+broad battered gold top surface at upper right, long straight square-section
+dark forged shaft and angular pale steel wedge point at lower left. Give one
+broad warm honey gold reflection down one side. No loose hardware, no hammer
+or handles.
+
+**Rattler’s rattle** — cast/beasts-2.jpg.
+
+Only the desert rattlesnake’s RATTLE at tail tip, detached, dry and intact:
+column of fourteen interlocking rounded honey-coloured and bone ridged buttons
+curving gently from chunky black and cream banded base lower left to small
+pale gold rounded tip upper right. Side view. No head, snake, eye, flesh or
+other object.
+
+On the second pass, use the first rattle as reference and repeat the prompt
+with this addition.
+
+Match this existing icon very closely but add TWO MORE articulated ridges in
+the broad golden middle: exactly fourteen DISTINCT stacked segments total
+including the two dark base rings and rounded tip. It must read as a
+rattlesnake rattle, each broad button with a small side notch where it
+interlocks with the next one. Keep entire silhouette and transparent ground.
+
+**Bell clapper** — game/news-mission-bell.png.
+
+Only the heavy swinging internal clapper of a mission bell, laid on the
+diagonal. Round iron hanging eye at top left, strong tapered dark bronze stem
+with one brass collar, one heavy round golden brass ball weight with short
+projecting dark tip low right. A ball suspended on an iron bar, all one
+object. No bell housing.
+
+**Tin breastplate** — cast/foes-tin-hand.jpg.
+
+A single empty frontier boiler-iron CUIRASS from the Tin Hand gang, solid
+broad hammered silver grey breastplate, rounded belly with one chipped
+rust-red diagonal stripe, dark rivets around rim, two stubby leather shoulder
+tabs. View 3/4 front. No shoulder armour, helmet, wearer, limbs or background.
+
+**Serape** — packs/b02-clothes.jpg.
+
+One single 1880s heavy wool serape poncho from the bottom right of the dress
+plate. Broad stepped folds in a V, narrow dark opening at top, rich russet red
+cloth with one wide cream zigzag chevron and dark teal stripe near pointed
+fringed lower edge. Empty garment displayed at a slight angle. No person or
+hanger.
+
+**Wyrm spoor** — game/item-silver.png.
+
+An irregular single lump of warm desert sand fused into translucent amber
+glass by the heat of a tunnelling wyrm. Low asymmetrical chunky mass, one
+curling glass wave on top, glowing rich honey-orange with a sharp translucent
+lemon-yellow edge. Bottom third still matte rough ochre sandstone, with a
+handful of sandy granules fused into its dark amber underside. A few trapped
+golden bubbles and a warm curved glint. Neither jewellery nor a cut gem, no
+footprints, animal or loose sand.
+
+</details>
