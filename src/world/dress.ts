@@ -175,14 +175,16 @@ export class Dresser {
    * camera is within `sight` metres of its bounds: nobody reads a shop's shelves from down the
    * street, and in the cells one room near enough to see would bring in every other in its cell.
    */
-  room(name: string, sight: number, x: number, z: number, yaw: number, y: number, fn: (m: MeshBuilder) => void): void {
+  room(name: string, sight: number, x: number, z: number, yaw: number, y: number, fn: (m: MeshBuilder, cast: MeshBuilder) => void): void {
     const m = new MeshBuilder();
     m.push().translate(x, y, z).rotate(0, yaw, 0);
-    fn(m);
+    // Leave cast empty to use the visible mesh for the sun as well.
+    const cast = new MeshBuilder().setMatrix(m.matrix());
+    fn(m, cast);
     m.pop();
-    this.inner.push({ name, m, sight });
+    this.inner.push({ name, m, sight, cast });
   }
-  private inner: { name: string; m: MeshBuilder; sight: number }[] = [];
+  private inner: { name: string; m: MeshBuilder; sight: number; cast: MeshBuilder }[] = [];
 
   /**
    * A far level for what is modelled into the cells: everything `fn` models
@@ -545,7 +547,10 @@ export class Dresser {
     const cells = Array.from(this.preparedCells());
     const moving = Array.from(this.moving, ([name, m]) => ({ name, shape: m.count ? packGeometry(m.geometry()) : null }));
     this.moving.clear();
-    const inner = this.inner.splice(0).map(({ name, m, sight }) => ({ name, sight, shape: packGeometry(m.geometry()) }));
+    const inner = this.inner.splice(0).map(({ name, m, sight, cast }) => ({
+      name, sight, shape: packGeometry(m.geometry()),
+      shadow: cast.count ? { pos: new Float32Array(cast.pos), index: new Uint32Array(cast.idx) } : null,
+    }));
     return { cells, moving, inner };
   }
 
@@ -604,11 +609,24 @@ export class Dresser {
       this.movers.set(name, mesh);
       tris += shape.indices.length / 3;
     }
-    for (const { name, sight, shape } of data.inner) {
+    for (const { name, sight, shape, shadow } of data.inner) {
       const mesh = new THREE.Mesh(unpackGeometry(shape), this.propMat);
       mesh.name = name;
       mesh.userData.cost = 'rooms';
-      castsDynamic(mesh);
+      if (shadow) {
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.BufferAttribute(shadow.pos, 3));
+        g.setIndex(new THREE.BufferAttribute(shadow.index, 1));
+        g.computeBoundingSphere();
+        g.computeBoundingBox();
+        const proxy = new THREE.Mesh(g, new THREE.MeshBasicMaterial());
+        proxy.name = name + ' cast';
+        proxy.userData.cost = 'rooms';
+        castsDynamic(proxy);
+        proxy.layers.disable(0);
+        mesh.add(proxy); // same sight cut as the room
+        tris += shadow.index.length / 3;
+      } else castsDynamic(mesh);
       this.watch(mesh, null, mesh.geometry.boundingSphere!, mesh.geometry.boundingBox!, sight, false);
       this.group.add(mesh);
       tris += shape.indices.length / 3;
