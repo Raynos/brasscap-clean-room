@@ -1,7 +1,7 @@
 # Brasscap Mesa V3 · Fifteen storyboards
 
-Read the original 29 frames from left to right. Heights are suggested lens positions
-above the local surface. Times include the transitions. Dialogue, names and
+Read the original 29 frames from left to right. Measure the suggested lens
+heights above the local surface. Times include transitions. Dialogue, names and
 prompts are added in game. Leave the bottom of each shot for a subtitle.
 
 The [shot list](../../research/story-scenes-voices.md) supplies the timings.
@@ -97,9 +97,14 @@ the script do not replace any of these nine.
 
 Every strip is 1632 × 874. Read the timing key, then three 402 × 874
 pictures. Their left edges are at 410, 820 and 1230 px. The short ticks
-in the gutters mark the middle three fifths. Leave that region free of
-type. Preserve the player's view in free shots. If an attack interrupts
+in the gutters mark the middle three fifths. Keep subtitles below that
+region. Preserve the player's view in free shots. If an attack interrupts
 a boss introduction, return control immediately.
+
+Keep the fixed violet and rose sunset with amber clouds throughout.
+The last frame of Up the wall and the sky in Daylight lean too blue.
+Use the sky in She rises for both. Match all hair and hats to the cast
+sheets, including the player's chosen drifter.
 
 ## [02 · Up the wall · Quest 1 · 8 s](up-the-wall.jpg)
 
@@ -486,5 +491,278 @@ trickles of dust catch his light, as if the wall has just breathed. No surface
 sunlight, letters, treasure, coins or other people. Three vividly different
 shot distances. Deliver landscape 4:3 canvas with THREE EQUAL ULTRA TALL PHONE
 SHOTS side by side.
+
+</details>
+
+## [11 · Crowe · Quest 12 · 12 s](crowe.jpg)
+
+0–3 s — The picks stop. Track along the row. Let the last blow ring.
+
+3–9 s — Out of the steam. Pull back from boots to boiler. At 6 s cut to eyes
+behind glass.
+
+9–12 s — Sam sees you. Push in at the winch for 2 s. At 11 s hold the name
+card.
+
+The last ladder leads to five shots. The pictures mark the track, the pullback
+and the start of the push. Hold Crowe’s eyes from 6 to 9 s for his line. His
+visor sits low enough to leave the bald crown and grey side hair clear. From 9
+to 11 s close to Sam’s waist, keeping the two ochre scarf ends and the whistle
+in frame. His right cuff needs its short chain, lost against the winch here.
+Cut back to Crowe for the last second with the card at belt height.
+
+References used for the painting include [crowe](../cast/crowe.jpg),
+[sam](../cast/sam.jpg), [mother-lode](../places/mother-lode.jpg).
+
+<details>
+<summary>Painting prompts</summary>
+
+Paint a landscape film strip for Brasscap Mesa, original 1880s Western.
+Overall canvas aspect 1.38:1, divided into exactly THREE equal-width,
+full-height VERY TALL 9:19.5 PORTRAIT phone illustrations side by side edge to
+edge with straight vertical cuts at thirds. No horizontal splits, no outer
+borders. ZERO text, dialogue, UI, titles, lettering, symbols, lines or
+numbers. Richly colored stylized real-time 3D game cinematography, handsome
+deliberate faceted planes, angular cut shapes, beautifully clear composition,
+warm hard light and cool indigo shadows, tactile but no photo textures, bold
+value separation. Fully clothed fictional adults only. Match the characters
+and sets in the supplied concept art but make three NEW story moments. Make
+each portrait instantly readable by itself. CRITICAL safe areas: position ALL
+key action, hands, heads and faces within the MIDDLE 60 PERCENT vertically of
+each frame. Leave the upper 20% for unimportant ceiling or sky, lower 20% dark
+ground or clothing for subtitles. No essential detail at the very top or
+bottom. One single clear focal subject per picture. Any visible sky is the
+fixed sunset, soft violet above rose streaked with amber cloud, NEVER clear
+blue. Copy hair and hats from the cast sheet exactly. TINPLATE CROWE. The
+Mother Lode, deep below ground. Dark blue cavern, great banks of white steam,
+warm oil light from wooden galleries and hammered silver reflections in the
+wet floor. Three cuts, from sudden silence to power to recognition. LEFT:
+end-on perspective along one row of exhausted adult mine workers in 1880s
+dusty work shirts, miner caps and braces, receding sharply into the distance.
+The swinging picks have all just stopped, a rhythm of strong individual dark
+iron pick heads and angled wood handles, each gripped by its own man. Nearest
+pick head and faces 40 percent down. MIDDLE: low camera looking up at
+Cornelius Crowe striding towards us out of bright backlit steam, the wet mine
+rails at his feet. Full figure occupying only middle 56 percent of image
+height, empty cave above his head and wet reflection below his boots. Enormous
+riveted domed tin boiler armour with ONE horizontal red stripe, BURGUNDY
+CRAVAT, one short brass stack behind his LEFT shoulder on viewer right. Right
+hand on viewer left carries heavy square steel railway hammer DOWN. Other hand
+carries short side by side coach gun pointing DOWN. Same bald crown, windswept
+grey side hair and tremendous silver walrus moustache as cast sheet; tiny eyes
+behind clear narrow brass framed industrial safety glass, bare head, no helmet
+or hat. RIGHT: intimate waist up of SAM at a big old timber cable winch. Our
+wiry 33 year old Black friend turns in shock and recognition then just the
+start of a wry sideways smile, tired eyes connect straight to camera. Leave a
+top quarter of empty shadow and lamp above Sam's head. Sam's HIGH tight black
+curls above a narrow ochre scarf tied at HIS LEFT temple with TWO tails on
+viewer right, absolutely no hat. Rust work shirt, braces and tiny silver
+pennywhistle necklace. His hand rests on the winch handle, single cuff on HIS
+RIGHT wrist on viewer LEFT. Centre eyes 42 percent down. Faces uncluttered, no
+text. 4:3 landscape overall with three extra tall equal width phone images.
+
+Outpaint, preserving this exact landscape 4:3 film triptych of the mine
+beautifully. Pull back the lens in ALL THREE PANELS 25 percent so each
+character is smaller, showing more cave at the top and more wet mine floor or
+lower body below. CRUCIAL: in the MIDDLE frame all of the big armoured man,
+from crown of bald head at 24% down image, to soles at 76% down, must fit in
+the MIDDLE HALF of the height. Extend more of the glorious backlit steam and
+rock arch over him and reflections of him in wet tracks below. Same pose and
+face, glasses, hair and equipment as before, keep both weapons low. LEFT keep
+this same row of miners, with more space above heads, picks held raised a
+little higher in midair, all still. RIGHT same Sam at same cable winch with
+his hand and iron right cuff clearly visible, his tight black curls and ochre
+headscarf with two short tails pointing right just as before, same smile and
+silver pennywhistle and lamplight. Make him slightly smaller so his entire
+hair is below the top quarter of picture. No text, same three full height
+vertical smartphone portraits, landscape 4:3 overall.
+
+</details>
+
+## [13 · She rises · Quest 13 · 6 s](she-rises.jpg)
+
+0–2.5 s — The swell. Lock straight down on the rails. Keep the train moving.
+
+2.5–4 s — Past the windows. Tilt up with the silver brow. Let the last spray
+fall away.
+
+4–6 s — Above the train. Continue the tilt to her jaws. Keep the coach lamps
+in sight.
+
+Two shots. The last two frames share a continuous tilt from the far bank.
+Begin it at water height. The middle painting already has her chin above the
+cars. Keep a single train length and the real passenger count throughout, even
+where the framing hides the rest of the train. Use the cast eye. Sato drives
+through the rise. The player can look around and still takes the final shot.
+
+References used for the painting include [queen](../cast/queen.jpg),
+[c10-train](../packs/c10-train.jpg), [queen-six](../bosses/queen-six.jpg).
+
+<details>
+<summary>Painting prompts</summary>
+
+Paint a landscape film strip for Brasscap Mesa, original 1880s Western.
+Overall canvas aspect 1.38:1, divided into exactly THREE equal-width,
+full-height VERY TALL 9:19.5 PORTRAIT phone illustrations side by side edge to
+edge with straight vertical cuts at thirds. No horizontal splits, no outer
+borders. ZERO text, dialogue, UI, titles, lettering, symbols, lines or
+numbers. Richly colored stylized real-time 3D game cinematography, handsome
+deliberate faceted planes, angular cut shapes, beautifully clear composition,
+warm hard light and cool indigo shadows, tactile but no photo textures, bold
+value separation. Fully clothed fictional adults only. Match the characters
+and sets in the supplied concept art but make three NEW story moments. Make
+each portrait instantly readable by itself. CRITICAL safe areas: position ALL
+key action, hands, heads and faces within the MIDDLE 60 PERCENT vertically of
+each frame. Leave the upper 20% for unimportant ceiling or sky, lower 20% dark
+ground or clothing for subtitles. No essential detail at the very top or
+bottom. One single clear focal subject per picture. Any visible sky is the
+fixed sunset, soft violet above rose streaked with amber cloud, NEVER clear
+blue. Copy hair and hats from the cast sheet exactly. SHE RISES. The
+tyrannical scale of an ancient silver river wyrm beside a moving steam train
+in Sorrow Canyon. Dramatic light, great sweeping shapes, joyful glints of
+amber, cool long shadows. Dramatic fixed violet and rose sunset sky with long
+broken flat amber clouds and layered crimson mesas. Dark timber railroad
+trestle high over a wide green-turquoise river. The lamps in each green
+varnished coach window are lit like a string of amber jewels. Three different
+perspectives, same train, same crossing. No people visible.
+LEFT: TRUE FROM DIRECTLY OVERHEAD, down at the river. One perfectly straight
+trestle track runs VERTICALLY up the dead centre with rails extending ahead of
+a little black steam engine pulling dark coaches, engine midway through
+picture, steam trailing behind it. A single great mysterious round swell in
+the water pushes pale foam out in arcs on BOTH sides of the track shadow, a
+dark serpentine shadow moving beneath water. No visible head yet. No horizon
+in this shot.
+MIDDLE: camera at trestle height looking sideways across the river. In profile
+the head and first part of the enormous Queen burst upwards through a veil of
+spray from the river, just REACHING the level of the lit coaches. Her head
+centred at 47% down. She is on the near side of the bridge, train passes
+horizontally BEHIND her. No floating train or missing rails. Heavy blunt
+wedge-shaped head on a thick silver plated neck, jaw closed, sheets of water
+falling away, following first reference. 
+RIGHT: tilt up, low looking up from just under the bridge, the same moving lit
+train crossing horizontally at 70% down in FRONT of her. She towers to her
+full height, dwarfing the train, huge heavy tapering neck curving powerfully
+up, her whole head seen in 3/4 against a light band of sky, looking down
+toward the carriage, tip of nose at 37 percent down. Luminous rim on broad
+brow of beaten native silver. Old intelligent eyes, open maw worn ivory teeth
+and dark throat, pale folded underside, NO fins, whiskers, horns, frills,
+limbs, wings, spines or decorative dragon features. Dominant beautiful and
+terrible sheer height. Leave top quarter empty sky. One continuous undulating
+silhouette. Use just three ultra tall vertical portraits, 4:3 landscape
+overall. No captions or UI.
+
+Refine this beautiful 4:3 film triptych, the same three tall panels. Maintain
+current lighting, silhouette, character and sky colours exactly. Three small
+continuity fixes. LEFT engine moving upwards from overhead, so the steam must
+drift BACK down the page over the carriage roofs. Leave the track ahead of the
+engine clear of smoke. MIDDLE keep all of the illuminated wet silver creature
+as she breaches, but remove the extra locomotive smokestack and steam among
+the carriages. Only matching amber-windowed green passenger coaches behind
+her, passing to the left. RIGHT ONLY zoom out just enough for the entire
+open-mouthed head to sit comfortably within the picture, with a full quarter
+of the frame as empty glowing violet, rose and amber sunset sky ABOVE her
+silver brow. The head must stay massive and fierce, same long thick upright
+neck, lovely amber rimlight. Leave train exactly as is in the foreground on
+the right. No lettering. Landscape 4:3, 3 ultra tall equal-width panels.
+
+One single precise change in MIDDLE panel ONLY. Keep left and right paintings
+pixel perfect. MIDDLE panel: we must view this moment from the SAME side of
+the trestle as the right panel for continuity. The bridge in the middle panel
+MUST PASS ACROSS THE FOREGROUND, in front of the Queen's lower neck, well
+BELOW her chin. Move the whole middle panel bridge and all its illuminated
+train cars DOWN to cross at 64% down that panel. The three carriages run in
+one horizontal unbroken line from left edge to right edge, their windows just
+below her chin, fully visible IN FRONT OF HER, with timber structure below.
+See her spray and dark river through the gaps between trestle legs. All sky
+and distant mesas where trains were behind her. Keep the head, closed mouth,
+brow, water streaming down chin, size and shape of this beautiful immense
+creature EXACTLY the same. Change nothing in other two panels. Preserve 4:3
+triptych full bleed with same 3 equal tall vertical images.
+
+</details>
+
+## [14 · She falls · Quest 13 · 8 s](she-falls.jpg)
+
+0–3 s — She lets go. After the player’s last shot, hold straight down on the
+river.
+
+3–6 s — The wave. Back away at river level. Lift the crest to the top third.
+
+6–8 s — Empty water. Lock to the same horizon. Wait. Then the four notes.
+
+The player lands the shot before the camera takes over. Start with the tail
+still gripping a bent of the trestle. The first painting catches it just
+clear. Keep the broken plates from the fight and the game’s full body length.
+The canyon banks crowd the overhead view here. Use the actual river width. Let
+the wave pass the lens before the still. Long, short, short, long. Return the
+player to the moving roof for the ride home.
+
+References used for the painting include [she-rises](../scenes/she-rises.jpg),
+[queen](../cast/queen.jpg).
+
+<details>
+<summary>Painting prompts</summary>
+
+Paint a landscape film strip for Brasscap Mesa, original 1880s Western.
+Overall canvas aspect 1.38:1, divided into exactly THREE equal-width,
+full-height VERY TALL 9:19.5 PORTRAIT phone illustrations side by side edge to
+edge with straight vertical cuts at thirds. No horizontal splits, no outer
+borders. ZERO text, dialogue, UI, titles, lettering, symbols, lines or
+numbers. Richly colored stylized real-time 3D game cinematography, handsome
+deliberate faceted planes, angular cut shapes, beautifully clear composition,
+warm hard light and cool indigo shadows, tactile but no photo textures, bold
+value separation. Fully clothed fictional adults only. Match the characters
+and sets in the supplied concept art but make three NEW story moments. Make
+each portrait instantly readable by itself. CRITICAL safe areas: position ALL
+key action, hands, heads and faces within the MIDDLE 60 PERCENT vertically of
+each frame. Leave the upper 20% for unimportant ceiling or sky, lower 20% dark
+ground or clothing for subtitles. No essential detail at the very top or
+bottom. One single clear focal subject per picture. Any visible sky is the
+fixed sunset, soft violet above rose streaked with amber cloud, NEVER clear
+blue. Copy hair and hats from the cast sheet exactly. SHE FALLS. Three final
+moments in the exact same place as reference 1, a timber train trestle
+crossing Sorrow Canyon, towering red angular sandstone mesas stretching away
+into violet, the same gorgeous permanent violet rose sunset streaked with long
+amber clouds, same emerald jade river, same train of varnished dark green
+passenger coaches with lit golden windows. This is the aftermath of the
+struggle. Her immense weight releases and falls away. A thundering impact
+followed by silence. No people, no weapons or gore. 
+LEFT PANEL ONLY: straight DOWN from very high overhead at the river. The
+trestle runs vertically near the LEFT edge, its moving coaches already sailing
+away up the frame. Beside it one single train-length Silver Queen falling away
+into green water, seen from ABOVE along her heavy silver back. Her long
+tapering limbless body uncoiling in one graceful S down the length of our
+frame. Tail has slipped free of bridge but still curves near a bridge pillar,
+powerful broad wedge-shaped CLOSED head at 67 percent down, plunging into foam
+at the bottom of that S. Show the real anatomy of the second reference.
+Battered, some silver plates lost, dark gaps in the overlapping irregular
+silver ore ridges along the length of her back. 
+MIDDLE: water-level view. The Queen has disappeared underwater, now no animal
+anywhere. A single immense impact wave of translucent jade water crests at one
+third from top like an advancing wall, hurling glittering amber sunlit foam
+toward our lens. A fleck of the trestle recedes on far left, distant red
+canyon sunset behind. Powerful, with physical weight. 
+RIGHT: precisely the SAME water level same heading and landscape silhouettes
+as middle, after the wave passes. Very quiet and simple. Nothing but empty
+rippling dark glassy water in the lower two thirds, one thin expanding oval of
+remaining foam catching the amber light in the center, a long broken golden
+reflection, layered wine purple and rose mesas framing the river, a sliver of
+that dark empty timber trestle at far left. No serpent, no train in last
+frame. Absolutely no figures, lettering or symbols. Three tall equal
+full-bleed portraits within 4:3 LANDSCAPE composite.
+
+Keep the beautiful 4:3 landscape three-panel film strip exactly as it is
+EXCEPT the LEFT overhead frame, where the lens needs to pull back. LEFT frame
+ONLY: Zoom out 40% farther from the trestle and the same long silver serpent.
+Her WHOLE S including tail and head must fit in the CENTRAL HALF of the height
+of the image. Tail tip at 24 percent down next to the bridge, head in foam at
+74 percent down. Extend the river and track above and below. Keep her
+silhouette, taper, patches of missing silver scales and broken sun ripples the
+same. The train on the bridge is seen from directly above so we see the top of
+each coach with an uninterrupted plain arched charcoal roof, amber light leaks
+at the edges, NOT windows on their roofs. Let the last dark coach be one third
+of the way down. Keep MIDDLE and RIGHT unchanged, especially the exact two
+matching horizons, the receding timber bridge, wave, circular foam and gold
+light. No text. Equal width ultra tall phone portraits.
 
 </details>
