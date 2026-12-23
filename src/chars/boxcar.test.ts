@@ -34,7 +34,10 @@ it('runs off the flat car, climbs outside the boxcar end and lands on its roof',
   const flat = tr.vehicles[3], box = tr.vehicles[2], h = pl.human, b = h.rig.bones;
   const p = new Vector3();
   try {
-    for(const hz of [60,30,20]) for(const x of [-.97,0]){
+    // Sample between the usual ticks too. The toe swings furthest from
+    // the shin on the way to the rung. The last take uses Climb up from
+    // the centre of the coupling, outside reach of the side ladder.
+    for(const hz of [20,24,25,30,40,48,50,60,90,120]) for(const x of [-.97,-.85,-.70,-.48,0]){
       tr.riding = null;
       tr['hopT'] = 0;
       tr.jump(300);
@@ -77,7 +80,7 @@ it('runs off the flat car, climbs outside the boxcar end and lands on its roof',
       expect.soft(landed).toBe(true);
       expect.soft(clearance).toBeGreaterThan(0);
       expect.soft(shin).toBeGreaterThan(0);
-      if(x<0){
+      if(x<=-.70){
         expect.soft(grip).toBeLessThan(.02);
         expect.soft(step).toBeLessThan(.02);
       }
