@@ -20,7 +20,7 @@ import type { HitInfo } from './mobs/mobs';
 import type { Mob } from './mobs/mob';
 import { COMBO_CHAIN, playerHit, reloadSeconds, TRIGGER_REPEAT } from './rules';
 import { Trail } from './vfx';
-import { Climb, planReload, reloadLength, roundsIn, type Reload } from './hands-logic';
+import { Climb, DRAW, planReload, reloadLength, roundsIn, type Reload } from './hands-logic';
 import { Viewmodel } from './viewmodel';
 import { BodyDraw } from './body-draw';
 import { wakePost } from './rpg/posts';
@@ -200,6 +200,8 @@ export class Combat implements System {
   /** The body's own draw, and the blade put by while it lasts. */
   bodyDraw!: BodyDraw;
   private blade: WeaponModel | null = null;
+  /** The left revolver of a pair, when the body is what is seen aiming (`?aim=third`). */
+  private pair: WeaponModel | null = null;
 
   /** Lay a blade by: a long-hafted one in the off hand, a short one through the belt behind the holster. */
   private layBy(m: WeaponModel): void {
@@ -279,6 +281,17 @@ export class Combat implements System {
       pl.human.sockets.handR.add(this.held.mesh);
       this.held.mesh.traverse((o) => o.layers.mask = pl.human.mesh.layers.mask);
     }
+    if (this.pair) {
+      this.pair.mesh.removeFromParent();
+      this.pair.mesh.geometry.dispose();
+      this.pair = null;
+    }
+    if (g.cam.third && w?.cls === 'revolvers') {
+      this.pair = buildWeapon(w.cls);
+      pl.human.sockets.handL.add(this.pair.mesh);
+      this.pair.mesh.layers.mask = pl.human.mesh.layers.mask;
+    }
+    pl.anim.off = this.pair;
     pl.anim.weapon = this.held;
     pl.anim.carry = w ? (CARRY[w.cls] ?? 'none') : 'none';
     // what is not in hand is worn: revolvers in the holsters (empty if none are owned), a long gun slung on the back
@@ -381,6 +394,12 @@ export class Combat implements System {
       pl.anim.aim = 1;
       pl.anim.aimPitch = cam.pitch;
       pl.anim.aimYaw = 0;
+      if (this.pair) {
+        // (it leaves its holster as the hand closes on it)
+        const out = this.vm.drawn > DRAW.grip / 60;
+        this.pair.mesh.visible = out;
+        pl.anim.gunsOut = out ? 2 : 1;
+      }
     } else if (!this.swinging) pl.anim.aim = 0;
     this.vm.update(dt, { on: gunOut && !busy, seen: !cam.third, ads: cam.ads, speed: pl.speed, lookX: input.lookX, lookY: input.lookY, sprint: false, air: !pl.grounded, tanY: Math.tan((g.gfx.camera.fov * DEG) / 2), aspect: g.gfx.camera.aspect, far: this.markFar(dt) });
     if (gunOut) {
@@ -935,8 +954,12 @@ export class Combat implements System {
     const maxDist = (w.falloff?.[1] ?? 80) * (special?.reach ?? 1);
     const shoved = new Set<Mob>();
     if (this.steadyT > 0) mult *= SKILL.buffalo_steady!.mult;
-    this.vm.fire(Math.min(2.2, 0.6 + (w.recoil ?? 2) * 0.16), cam.ads > 0.5);
-    const muzzle = cam.third && this.held ? new THREE.Vector3().copy(this.held.tip).applyMatrix4(this.held.mesh.matrixWorld) : this.vm.muzzle(cg, new THREE.Vector3());
+    this.vm.fire(Math.min(2.2, 0.6 + (w.recoil ?? 2) * 0.16), cam.ads > 0.5 && !this.pair);
+    // (the side is already the next one's)
+    const left = !!this.pair && this.vm.side === 0;
+    g.player.anim.offFired = left;
+    const inHand = left ? this.pair : this.held;
+    const muzzle = cam.third && inHand ? new THREE.Vector3().copy(inHand.tip).applyMatrix4(inHand.mesh.matrixWorld) : this.vm.muzzle(cg, new THREE.Vector3());
     g.vfx.muzzle(muzzle, base, w.cls === 'coachgun' || w.cls === 'buffalo' ? 1.6 : 1, false);
     const right = new THREE.Vector3().crossVectors(base, cg.up).normalize();
     const up = new THREE.Vector3().crossVectors(right, base);

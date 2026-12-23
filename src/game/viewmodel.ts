@@ -168,6 +168,11 @@ export class Viewmodel {
     this.reloadT = -1;
   }
 
+  /** Seconds into the draw. */
+  get drawn(): number {
+    return this.drawS;
+  }
+
   /** Is it up far enough to fire? */
   get ready(): boolean {
     return this.drawS >= DRAW_FIRE;
