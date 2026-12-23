@@ -564,6 +564,7 @@ export class Mobs implements System, MobHost {
     const pp = this.game.player.pos;
     if (Math.hypot(pp.x - p.x, pp.z - p.z) < h.radius + 0.3 && Math.abs(pp.y - p.y) < 2.6) this.blows.bookHazard(this.game.time, h);
     this.warn(p.x, p.y, p.z, h.radius, h.delay, z.frame, undefined, m);
+    m.body.signal?.(h.kind, h.delay);
   }
 
   spawnAdd(m: Mob, defId: string, x: number, z: number): void {

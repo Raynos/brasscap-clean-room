@@ -11,7 +11,7 @@ import { bus } from '../core/events';
 import type { Game, System } from '../game/game';
 import type { Shot } from '../game/director-logic';
 import type { NpcActor } from '../game/rpg/npcs';
-import { SCRIPT_SPOTS } from '../game/rpg/logic';
+import { REGION_BANDS, REGION_NAMES, SCRIPT_SPOTS } from '../game/rpg/logic';
 import { RECAP_FLAG } from '../game/rules/migrate-v3';
 import { input } from '../input';
 import { hintDevice } from '../ui/hint-device';
@@ -487,6 +487,12 @@ export class Story implements System, Stage {
       }
       case 'hush':
         return;
+      case 'brasscap':
+        // the town's own card, as the street opens and not again at its edge
+        if (g.state.getFlag('seen:brasscap')) return;
+        g.state.setFlag('seen:brasscap', 1);
+        document.getElementById('ui')?.classList.add('story-card');
+        return bus.emit('banner', { title: REGION_NAMES.brasscap!, sub: REGION_BANDS.brasscap });
       case 'page':
         return this.page.ledger(this.name);
       case 'page_off':

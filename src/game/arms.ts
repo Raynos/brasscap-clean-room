@@ -145,8 +145,8 @@ function coatMaterial() {
   const mat = fabric as unknown as MeshStandardNodeMaterial;
   if (mat.colorNode) {
     const p = positionGeometry;
-    const cloth = weave(vec2(p.x.sub(p.z.mul(0.7)), p.y).mul(6), WEAVE.canvas);
-    mat.colorNode = mat.colorNode.mul(cloth.b.sub(0.56).mul(0.96).add(1));
+    const cloth = weave(vec2(p.x.sub(p.z.mul(0.7)), p.y).mul(18), WEAVE.canvas);
+    mat.colorNode = mat.colorNode.mul(cloth.b.sub(0.56).mul(0.48).add(1));
   }
   return fabric;
 }
@@ -168,7 +168,7 @@ function pose(cls: WeaponClass, hold: Hold, s: number) {
     const v = new V(p.x - s * 0.173, p.z - 0.044, 0.841 - p.y);
     if (hold === 'support') return v.set(-v.z, -v.x + 0.014, v.y + 0.044);
     if (hold === 'feed') return v;
-    if (pistol) return v.applyAxisAngle(across, 0.42).add(new V(0, -0.012, -0.012));
+    if (pistol) return v.set(v.x * 0.81, v.y * 0.8, v.z * 0.8).applyAxisAngle(across, 0.29).add(new V(0, -0.012, -0.012));
     return v.set(v.x, v.y + 0.018, v.z + triggerZ - 0.074);
   };
   const wrist = base(new V(0.202 * s, 0.901, 0));
@@ -180,6 +180,19 @@ function pose(cls: WeaponClass, hold: Hold, s: number) {
   const turn = new THREE.Quaternion().setFromUnitVectors(up, axis.normalize());
   function fit(p: THREE.Vector3, q: THREE.Vector3, pull: number) {
     const v = base(q);
+    // The body's closed grip fits a thinner prop. Follow the cheeks of
+    // the Navy stock with the three fingers below its guard, keeping the
+    // cross section of each finger from the resting hand.
+    if (pistol && hold === 'grip' && p.z <= 0.0065 && p.y < 0.852) {
+      const little = p.z < -0.043, ring = p.z < -0.019;
+      const t = THREE.MathUtils.clamp((0.844 - p.y) / (little ? 0.038 : ring ? 0.063 : 0.087), 0, 1);
+      const angle = t * (little ? 2.75 : 3.28);
+      const centre = 0.207 - (little ? 0.044 : ring ? 0.04 : 0.035) * t * t;
+      const pad = THREE.MathUtils.clamp(p.x * s - centre, -0.008, 0.009);
+      const finger = new V(s * (0.021 + pad) * Math.cos(angle), (p.z - 0.025) * 0.79, (0.024 + pad) * Math.sin(angle));
+      finger.applyAxisAngle(across, 0.29).add(new V(0, -0.012, -0.012));
+      v.lerp(finger, smooth(0.852 - p.y, 0, 0.025));
+    }
     if (p.y > 0.88) {
       const arm = new V(p.x - s * 0.208, p.y - 0.901, p.z).applyQuaternion(turn).add(wrist);
       return v.lerp(arm, smooth(p.y, 0.88, 0.93));
@@ -188,6 +201,12 @@ function pose(cls: WeaponClass, hold: Hold, s: number) {
     // The index occupies the strip between the middle finger (up to
     // 7 mm) and the thumb web (34 mm). Keep both sides of it together.
     const thumb = p.z > 0.034 && s * p.x < 0.183 && p.y > 0.808;
+    if (thumb && pistol && hold === 'grip') {
+      // Seat the original web inside the rounded thenar pad. A second
+      // raised silhouette beside the hammer would read as two thumbs.
+      const reach = smooth(0.881 - p.y, 0, 0.055);
+      return v.lerp(new V(-s * 0.018, -0.028 + reach * 0.066, -0.045 + 0.011 * reach), Math.min(1, reach * 2));
+    }
     if (thumb) {
       const tip = new V((p.x - s * 0.15) * 1.14, (p.z - 0.05) * 1.1, 0.83 - p.y);
       if (hold === 'feed') tip.add(new V(-s * 0.014, 0.004, 0.042));
@@ -323,6 +342,47 @@ function sleeve(coat: Cut | undefined, cloth: Col, length: number, s: number, ho
   return m.geometry({ normals: true });
 }
 
+// At reading distance the packed hand has only two cross-sections per
+// fingertip. Give its pads enough volume to meet the curved walnut cheek.
+// The rings ride in the same grip frame and take the same strip of skin.
+function navyGrip(m: MeshBuilder, uv: number[], s: number) {
+  const first = m.count;
+  const skin = m.color;
+  const digit = (path: [number, number, number, number][], axis: THREE.Vector3) => {
+    const points = path.map(([x,y,z]) => new V(x * s, y, z));
+    m.grid(points.map((p, i) => {
+      const tangent = new V().subVectors(points[Math.min(i + 1, points.length - 1)], points[Math.max(0, i - 1)]).normalize();
+      const across = new V().crossVectors(axis, tangent).normalize();
+      const vertical = new V().crossVectors(tangent, across);
+      return Array.from({length: 8}, (_, j) => {
+        const a = j * Math.PI / 4, r = path[i][3];
+        const pt = p.clone().addScaledVector(across, r * Math.cos(a)).addScaledVector(vertical, r * Math.sin(a));
+        return { p: pt.toArray() as Point, col: shade(skin, (i === 4 ? 0.78 : 1) * (0.95 + 0.18 * Math.sin(a))) };
+      });
+    }), true, false);
+  };
+  m.push().translate(0,-0.012,-0.012).rotate(0.29,0,0);
+  m.blob(s * 0.008, -0.033, -0.031, 0.029, 0.04, 0.026, 9, 5, skin, 0.04);
+  for (let i = 0; i < 3; i++) {
+    const y = -0.022 - i * 0.019;
+    const r = 0.0106 - 0.0006 * i;
+    const offset = i === 2 ? 0.006 : 0;
+    digit([
+      [0.027,y,-0.019,r], [0.028,y,0.008,r], [0.021,y,0.024,r],
+      [0.005,y,0.03+offset,r], [-0.012,y,0.029+offset,r*0.91],
+      [-0.022,y,0.022+offset,r], [-0.025,y,0.006+offset,r],
+      [-0.024,y+0.001,-0.007+offset,r*0.94], [-0.022,y+0.002,-0.013+offset,r*0.65],
+      [-0.021,y+0.002,-0.016+offset,0.0004],
+    ], up);
+  }
+  m.pop();
+  digit([[0.016,-0.043,-0.063,0.018],[-0.004,-0.031,-0.053,0.021],
+    [-0.017,-0.014,-0.044,0.018],[-0.023,0.004,-0.035,0.014],
+    [-0.022,0.02,-0.033,0.011],[-0.017,0.036,-0.034,0.011],
+    [-0.012,0.048,-0.036,0.009],[-0.01,0.054,-0.037,0.001]], across);
+  for (let i = first; i < m.count; i++) uv.push(0.52 + 2 * m.pos[i * 3], 0.954 + m.pos[i * 3 + 1] * 0.12);
+}
+
 export function buildArm(file: FolkFile | undefined, cloth: Col, skin: Col, cls: WeaponClass, hold: Hold, s: number) {
   const arm = file && crop(file, s);
   const { wrist, turn, length, fit, triggerZ } = pose(cls, hold, s);
@@ -342,6 +402,7 @@ export function buildArm(file: FolkFile | undefined, cloth: Col, skin: Col, cls:
       uv.length = 0;
       uv.push(...arm.skin.uv);
       soften(m, uv);
+      if (cls === 'revolvers' && hold === 'grip') navyGrip(m, uv, s);
     } else glove(m, skin, s, hold, hold === 'feed' ? 0.04 : triggerZ, pull, wrist);
     return m;
   };

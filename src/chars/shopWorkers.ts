@@ -11,7 +11,7 @@ import { WORK_SPOTS } from '../world/places/spots';
 // filled the lists. The remaining marks are alternatives, not extra bodies.
 export const STAFF_MARKS = [
   'saloon-bar', 'saloon-cards', 'sheriff-floor', 'guns-bench', 'store-stock',
-  'telegraph-bench', 'fitch-pump', 'joiner-trestles', 'saloon-rail', 'livery-yard',
+  'telegraph-bench', 'fitch-pump', 'joiner-trestles', 'saloon-rail', 'livery-yard', 'street-wagon',
 ] as const;
 export function roomStaff(): ShopWorkers | undefined {
   if (!WORK_SPOTS.saloon.length) return;

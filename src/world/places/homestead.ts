@@ -145,6 +145,8 @@ interface Run {
 }
 
 interface Gallery {
+  /** Posts and a roof only: the floor is somebody else's. */
+  bare?: boolean;
   fl: number;
   /** Clear height under the beam; the roof's height at its outer edge and at the wall. */
   ph: number;
@@ -160,14 +162,10 @@ interface Gallery {
 /** How far a porch roof runs out past its deck. */
 const OVER = 0.3;
 
-/** One side of a porch, in the frame of its wall: x along it, +z out. Deck, posts, beam, rails, rafters and roof. */
-function porchRun(m: MeshBuilder, g: Gallery, s: Run, near: Near): void {
-  const rng = new Rng(g.seed * 613 + Math.round(s.xb * 31));
-  const { fl, col } = g;
-  const { D, xa, xb } = s;
-  // ---- the deck, and the dark under it
+/** The deck of a porch, and the dark under it. */
+function porchDeck(m: MeshBuilder, g: Gallery, { D, xa, xb }: Run, rim: Col): void {
+  const { fl } = g;
   planks(m, [xb, fl, 0], [xa - xb, 0, 0], [0, 0, D], shade(WOOD.grey, 0.98), g.seed + 3, { bw: 0.27, gap: 0.014, th: 0.055, uneven: 0.03, ends: 2, edges: true, k0: 0.74, k1: 1.04 });
-  const rim = mixCol(WOOD.grey, WOOD.dark, 0.55);
   m.grainPush(1, 1, 0, 0);
   pane(m, xa + 0.05, xb - 0.05, fl - 0.21, fl - 0.055, D - 0.09, shade(mixCol(rim, DUST, 0.35), 0.86), shade(rim, 0.8));
   m.grainPop();
@@ -178,6 +176,15 @@ function porchRun(m: MeshBuilder, g: Gallery, s: Run, near: Near): void {
   quad(m, [xb - 0.05, -0.4, D - 0.09], [xb - 0.05, -0.4, 0], [xb - 0.05, fl - 0.055, 0], [xb - 0.05, fl - 0.055, D - 0.09], lo, lo, hi, hi);
   quad(m, [xa + 0.05, -0.4, 0], [xa + 0.05, -0.4, D - 0.09], [xa + 0.05, fl - 0.055, D - 0.09], [xa + 0.05, fl - 0.055, 0], lo, lo, hi, hi);
   m.grainPop();
+}
+
+/** One side of a porch, in the frame of its wall: x along it, +z out. Deck, posts, beam, rails, rafters and roof. */
+function porchRun(m: MeshBuilder, g: Gallery, s: Run, near: Near): void {
+  const rng = new Rng(g.seed * 613 + Math.round(s.xb * 31));
+  const { fl, col } = g;
+  const { D, xa, xb } = s;
+  const rim = mixCol(WOOD.grey, WOOD.dark, 0.55);
+  if (!g.bare) porchDeck(m, g, s, rim);
   // ---- posts on their piers, and the beam they carry
   const zb = D - 0.14;
   const yb = fl + g.ph;
@@ -185,7 +192,7 @@ function porchRun(m: MeshBuilder, g: Gallery, s: Run, near: Near): void {
     postAt(m, x, zb, fl, yb, shade(col, 0.95 + rng.next() * 0.1), g.finish, g.seed + i);
     if (x > s.beam[0] + 0.6) bracket(m, x, zb, yb, -1, col, g.finish);
     if (x < s.beam[1] - 0.6) bracket(m, x, zb, yb, 1, col, g.finish);
-    if (x < xa || x > xb) return;
+    if (g.bare || x < xa || x > xb) return;
     m.grainPush(1, 0, 1, 0);
     slab(m, x, fl / 2 - 0.23, D - 0.14, 0.26, fl + 0.34, 0.2, shade(mixCol(rim, WOOD.grey, 0.5), 0.9 + rng.next() * 0.2), 'xXZ');
     m.grainPop();
@@ -319,9 +326,11 @@ export interface Feat {
   h?: number;
   /** Sill height above the floor (windows). */
   y?: number;
-  /** 0 dark, 1 dim, 2 lit. */
+  /** 0 dark, 1 dim, 2 lit (a door's glass: 0 dark, else dim). */
   lit?: 0 | 1 | 2;
   shut?: Col;
+  /** A light over a door. */
+  over?: boolean;
   /** Planks nailed across it. */
   boarded?: boolean;
 }
@@ -338,8 +347,16 @@ export interface HouseSpec {
   style: 'board' | 'clap' | 'log';
   wall: Col;
   trim: Col;
+  /** Its floor's level, where it does not stand on the ground. */
+  y?: number;
+  /** It stands on a platform that is there already: no deck, steps, rails or footing of its own, only a roof on posts. */
+  onDeck?: boolean;
+  /** How many bays the front porch has (as many as fit, if not said). */
+  bays?: number;
   /** Laid in tin, not shingles. */
   tin?: boolean;
+  /** The paint on the tin. */
+  paint?: Col;
   door?: Col;
   /** Front porch depth (0 = none), and its clear height. */
   porch?: number;
@@ -379,7 +396,7 @@ function nailedUp(m: MeshBuilder, x: number, y: number, w: number, h: number, se
 
 /** A house. Adds its collision and returns the ground height it stands at. */
 export function house(d: Dresser, x: number, z: number, yaw: number, s: HouseSpec): number {
-  const gy = d.ground.heightAt(x, z);
+  const gy = s.y ?? d.ground.heightAt(x, z);
   const { w, dep, h } = s;
   const fl = s.fl ?? 0.36;
   const pitch = s.pitch ?? 0.5;
@@ -391,14 +408,14 @@ export function house(d: Dresser, x: number, z: number, yaw: number, s: HouseSpe
   const ph = s.porchH ?? 2.3;
   const xl = -w / 2 - (dir === -1 ? sd : 0);
   const xr = w / 2 + (dir === 1 ? sd : 0);
-  const steps = s.steps ?? (pd ? [0] : []);
+  const steps = s.steps ?? (pd && !s.onDeck ? [0] : []);
   const sideSteps = s.sideSteps ?? [];
   const seed = s.seed ?? Math.round(Math.abs(x * 3 + z * 7)) % 97;
   const doorCol = s.door ?? shade(WOOD.dark, 1.1);
-  const roofCol: Col = s.tin ? TIN_ROOF : SHINGLE;
+  const roofCol: Col = s.tin ? (s.paint ?? TIN_ROOF) : SHINGLE;
   const fin: Finish = s.finish ?? 'sawn';
   // posts along the porch fronts (shared by the model and the rail colliders)
-  const np = Math.max(2, Math.round((xr - xl) / 2.7));
+  const np = s.bays ?? Math.max(2, Math.round((xr - xl) / 2.7));
   const postX = (i: number): number => xl + 0.14 + ((xr - xl - 0.28) * i) / np;
   const ns = Math.max(1, Math.round(dep / 2.7));
   const postZ = (j: number): number => -dep + 0.14 + ((dep - 0.14) * j) / ns;
@@ -412,7 +429,7 @@ export function house(d: Dresser, x: number, z: number, yaw: number, s: HouseSpe
     (m) => {
       const near: Near = (dist, fn) => d.far(dist, fn);
       // ---- the stones it stands on, back under the walls
-      mbox(m, 0, fl / 2 - 0.4, -dep / 2, w - 0.1, fl + 0.76, dep - 0.1, shade(STONE, 0.5));
+      if (!s.onDeck) mbox(m, 0, fl / 2 - 0.4, -dep / 2, w - 0.1, fl + 0.76, dep - 0.1, shade(STONE, 0.5));
 
       // ---- four walls, each in its own outward-facing frame
       const walls = [
@@ -426,7 +443,7 @@ export function house(d: Dresser, x: number, z: number, yaw: number, s: HouseSpe
         m.push().translate(wd.tx, 0, wd.tz).rotate(0, wd.ry, 0);
         const wins: (WindowSpec & { boarded?: boolean })[] = [];
         const holes: Hole[] = [];
-        const doors: number[] = [];
+        const doors: Feat[] = [];
         (wd.f ?? []).forEach((f, i) => {
           if (f.k === 'win') {
             const wh = f.h ?? 1.25;
@@ -434,8 +451,8 @@ export function house(d: Dresser, x: number, z: number, yaw: number, s: HouseSpe
             wins.push(o);
             holes.push(holeOf(o));
           } else {
-            doors.push(f.u);
-            holes.push(doorHole('single', f.u, fl, false));
+            doors.push(f);
+            holes.push(doorHole('single', f.u, fl, !!f.over));
           }
         });
         const log = s.style === 'log';
@@ -451,17 +468,17 @@ export function house(d: Dresser, x: number, z: number, yaw: number, s: HouseSpe
           windowIn(m, o, near);
           if (o.boarded) nailedUp(m, o.x, o.y, o.w, o.h, o.seed);
         }
-        for (const u of doors) doorIn(m, { kind: 'single', x: u, y: fl, trim: s.trim, col: doorCol, glow: GLASS_DIM, finish: fin, over: false }, near);
+        for (const f of doors) doorIn(m, { kind: 'single', x: f.u, y: fl, trim: s.trim, col: doorCol, glow: f.lit === 0 ? null : GLASS_DIM, finish: fin, over: !!f.over }, near);
         m.pop();
         if (!log) {
           m.grainPush(1, 0, 1, 0);
           for (const sx of [-1, 1]) slab(m, sx * (L / 2 - 0.06), (fl + h) / 2, 0.028, 0.2, h - fl, 0.056, s.trim, 'xXZ');
           m.grainPop();
           // a skirting board where the deck meets the wall
-          if (wd.deck) for (const [a, b] of spans(-L / 2, L / 2, doors.map((u): [number, number] => [u - 0.64, u + 0.64]))) slab(m, (a + b) / 2, fl + 0.09, 0.035, b - a, 0.18, 0.07, shade(s.trim, 0.86), 'xXYZ');
+          if (wd.deck) for (const [a, b] of spans(-L / 2, L / 2, doors.map(({ u }): [number, number] => [u - 0.64, u + 0.64]))) slab(m, (a + b) / 2, fl + 0.09, 0.035, b - a, 0.18, 0.07, shade(s.trim, 0.86), 'xXYZ');
         }
         // the foot of a wall that stands on the ground, and the dust banked on it
-        if (!wd.deck) {
+        if (!wd.deck && !s.onDeck) {
           const at = (lx: number): number => lie(wd.tx + lx * Math.cos(wd.ry), wd.tz - lx * Math.sin(wd.ry));
           plinth(m, -L / 2 - 0.03, L / 2 + 0.03, fl, at, sv);
           drift(m, L / 2 + 0.1, 0.04, -L / 2 - 0.1, 0.04, (lx, lz) => lie(wd.tx + lx * Math.cos(wd.ry) + lz * Math.sin(wd.ry), wd.tz - lx * Math.sin(wd.ry) + lz * Math.cos(wd.ry)), sv);
@@ -486,7 +503,7 @@ export function house(d: Dresser, x: number, z: number, yaw: number, s: HouseSpe
 
       // ---- the porch, along the front and round the side
       const ey = fl + ph + 0.2;
-      const g: Gallery = { fl, ph, ey, hy: Math.min(h - 0.04, ey + 0.75), col: s.trim, finish: fin, roof: roofCol, tin: !!s.tin, seed };
+      const g: Gallery = { bare: s.onDeck, fl, ph, ey, hy: Math.min(h - 0.04, ey + 0.75), col: s.trim, finish: fin, roof: roofCol, tin: !!s.tin, seed };
       if (pd) {
         const bays = Array.from({ length: np }, (_, i): [number, number] => [postX(i), postX(i + 1)]);
         porchRun(
@@ -498,7 +515,7 @@ export function house(d: Dresser, x: number, z: number, yaw: number, s: HouseSpe
             D: pd,
             posts: Array.from({ length: np + 1 }, (_, i) => postX(i)),
             beam: [xl + 0.02, xr - 0.02],
-            rails: s.rail === false ? [] : bays.filter(([a, b]) => !steps.some((u) => u > a && u < b)),
+            rails: s.rail === false || s.onDeck ? [] : bays.filter(([a, b]) => !steps.some((u) => u > a && u < b)),
             steps,
             hip: dir ? { s: dir, c: (dir * w) / 2, reach: sd + OVER } : undefined,
           },
@@ -539,7 +556,7 @@ export function house(d: Dresser, x: number, z: number, yaw: number, s: HouseSpe
 
   // ---- collision: the body, the decks (walkable), the steps, the rails
   d.solid(x, z, yaw, gy, 0, (h + rise) / 2, -dep / 2, w / 2, (h + rise) / 2 + 0.5, dep / 2);
-  if (pd) {
+  if (pd && !s.onDeck) {
     d.solid(x, z, yaw, gy, (xl + xr) / 2, fl / 2 - 0.3, pd / 2, (xr - xl) / 2, fl / 2 + 0.3, pd / 2);
     for (const u of steps) d.solid(x, z, yaw, gy, u, fl / 4 - 0.3, pd + 0.24, 0.85, fl / 4 + 0.3, 0.23);
     if (s.rail !== false) {

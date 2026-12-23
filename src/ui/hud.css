@@ -978,11 +978,17 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* (to the right of the drifter's knees, as on a phone: in the middle it lay across their chest) */
 #ui.desktop .prompt {
-  bottom: 30%;
+  left: calc(50% + 11vh);
+  bottom: 22%;
+  transform: translateY(8px);
   zoom: var(--k, 1);
   padding: 7px 16px 7px 8px;
   font-size: 15px;
+}
+#ui.desktop .prompt.on {
+  transform: none;
 }
 #ui.desktop .prompt .k {
   width: 26px;

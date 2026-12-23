@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { disposeTree } from '../../render/dispose';
 import { buildCreature, Wyrm, type Creature, type CreatureAct } from '../../chars/creatures';
 import { HumanAnim, type Carry } from '../../chars/humanAnim';
+import { FightPose } from '../../chars/fightPose';
 import { B, buildHumanoid, type Humanoid } from '../../chars/humanoid';
 import { lookForEnemy } from '../../chars/looks';
 import { STEED, STEEDS, Steed } from '../../chars/steed';
@@ -39,6 +40,8 @@ export interface Body {
   setAir(on: boolean): void;
   setSunk(v: number): void;
   warnEruption?(at: THREE.Vector3, seconds: number): void;
+  signal?(kind: string, seconds: number): void;
+  cancelWindup?(): void;
   /** Struck. `from`: where the blow came from against its facing, radians (0 in front, + on its left). */
   flinch(strength: number, from?: number): void;
   stagger(from?: number): void;
@@ -116,6 +119,7 @@ export class HumanBody implements Body {
     this.root.scale.multiplyScalar(def.scale);
     this.anim = new HumanAnim(this.human);
     this.anim.seed = seed * 1.37;
+    FightPose.dress(this.anim, def.id);
     this.weapon = def.weapon ? buildWeapon(def.weapon) : null;
     if (this.weapon) {
       this.human.sockets.handR.add(this.weapon.mesh);
@@ -140,8 +144,19 @@ export class HumanBody implements Body {
     this.anim.lookYaw = Math.abs(yaw) < 2 ? Math.max(-1.1, Math.min(1.1, yaw)) : 0;
   }
 
+  signal(kind: string, seconds: number): void {
+    if (kind === 'shot' || kind === 'fan') this.anim.fight?.wind(kind, seconds);
+    else this.anim.fight?.signal(kind, seconds);
+  }
+
+  cancelWindup(): void {
+    this.anim.fight?.cancel();
+  }
+
   attack(a: Attack): void {
     const an = this.anim;
+    if (a.kind === 'melee' || a.kind === 'aoe') an.fight?.wind(a.anim ?? 'slash', a.windup);
+    else if (a.kind !== 'shot') an.fight?.wind(a.kind, a.windup);
     let clip = 'slash_1';
     if (a.kind === 'melee' || a.kind === 'aoe') {
       const key = a.anim ?? (this.anim.carry === 'heavy' ? 'heavy' : 'slash');
@@ -212,6 +227,7 @@ export class HumanBody implements Body {
   }
 
   die(from: number, weak = false): void {
+    this.anim.fight?.clear();
     if (this.lying) {
       // (killed where he lies, he stays there)
       this.anim.play(this.lying.clip, { mirror: this.lying.mirror, speed: 3 });

@@ -95,10 +95,11 @@ const ONCE = `async (id, how, at) => {
     if (Number(getComputedStyle(document.querySelector('#ui .black')).opacity) > 0.02) bad.push('black');
     if (committed !== 1) bad.push('outcome sent ' + committed + ' times');
     for (const e of new Set((scene.events ?? []).map((x) => x.do))) { const want = scene.events.filter((x) => x.do === e).length; if ((happened[e] ?? 0) !== want) bad.push(e + ' happened ' + (happened[e] ?? 0) + ' times, not ' + want); }
+    bad.push(...(S.also?.(g) ?? []));
     const seenAgain = d.scene ? false : d.play(scene);
     if (seenAgain) { bad.push('played twice'); d.stop('skip'); }
     const v = g.train.riding;
-    return { id, how, at: +at.toFixed(2), why, bad, next, on: v ? 'car ' + g.train.vehicles.indexOf(v) : 'ground', pos: [pl.pos.x, pl.pos.y, pl.pos.z].map((x) => +x.toFixed(2)), fx: [g.gfx.fx.exposure, g.gfx.fx.desat, g.gfx.fx.vignette].map((x) => +x.toFixed(2)), cast: [...st.cast.on.keys()].length, def: { length: scene.length, cuts: scene.shots.map((x) => x.t), tap: scene.tap?.t ?? null } };
+    return { id, how, at: +at.toFixed(2), why, bad, next, step: ['mq01', 'mq02', 'mq03', 'mq04', 'mq05', 'mq06', 'mq07', 'mq08', 'mq09', 'mq10', 'mq11', 'mq12', 'mq13'].map((q) => q + ':' + st.step(q)).join(' '), on: v ? 'car ' + g.train.vehicles.indexOf(v) : 'ground', pos: [pl.pos.x, pl.pos.y, pl.pos.z].map((x) => +x.toFixed(2)), fx: [g.gfx.fx.exposure, g.gfx.fx.desat, g.gfx.fx.vignette].map((x) => +x.toFixed(2)), cast: [...st.cast.on.keys()].length, def: { length: scene.length, cuts: scene.shots.map((x) => x.t), tap: scene.tap?.t ?? null } };
   } finally { st.act = act; st.commit = commit; delete st.reins; }
 }`;
 
@@ -168,6 +169,7 @@ async function go(id, how, at) {
   }
 }
 
+const STAND = new Function(stands + '\n;return STANDS;')();
 const report = OUT && existsSync(join(ROOT, OUT)) ? JSON.parse(readFileSync(join(ROOT, OUT), 'utf8')) : {};
 let wrong = 0;
 try {
@@ -184,7 +186,12 @@ try {
       rows.push(r);
       delete r.def;
       // the same place, the same light, however much was watched
-      if (r.pos && seen.pos && Math.hypot(r.pos[0] - seen.pos[0], r.pos[1] - seen.pos[1], r.pos[2] - seen.pos[2]) > 2.5) r.bad.push(`ends ${Math.hypot(r.pos[0] - seen.pos[0], r.pos[1] - seen.pos[1], r.pos[2] - seen.pos[2]).toFixed(1)} m from where watching it does`);
+      // (but for a scene whose stand says where else it leaves them, cut short before a given moment)
+      const e = STAND[id].ends;
+      const to = e && how !== 'watch' && t < e.before ? e.pos : seen.pos;
+      const off = r.pos && to ? Math.hypot(r.pos[0] - to[0], r.pos[1] - to[1], r.pos[2] - to[2]) : 0;
+      if (off > (t >= length - 1 ? 0.6 : 2.5)) r.bad.push(`ends ${off.toFixed(1)} m from where it should`);
+      if (r.step !== seen.step) r.bad.push(`the quests are at ${r.step}, not ${seen.step}`);
       if (r.fx && seen.fx && r.fx.some((x, i) => Math.abs(x - seen.fx[i]) > 0.12)) r.bad.push('light not as it was: ' + r.fx + ' against ' + seen.fx);
       wrong += r.bad.length ? 1 : 0;
       console.log(`${id} ${r.how} ${String(r.at).padStart(5)}  ${r.bad.length ? 'WRONG: ' + r.bad.join('; ') : 'ok'}  (${r.why ?? '-'}, ${r.on ?? '-'}, ${r.pos ?? '-'})`);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isSet, JUDGE, judgeRays, PAIR, pairTurn, partAngle, partSwing, passes, RANKS, shotSpot, SWING, topShot, TRIES, worth, type Seen, type Shot } from './director-logic';
+import { AFTER_TALK, afterTalk, isSet, JUDGE, judgeRays, PAIR, pairTurn, partAngle, partSwing, passes, RANKS, shotSpot, SWING, topShot, TRIES, worth, type Seen, type Shot } from './director-logic';
 
 const ask = (who: string, shot: Shot, n: number) => ({ who, shot, n });
 
@@ -111,5 +111,21 @@ describe('two in one picture', () => {
       expect(Math.abs(t - was)).toBeLessThan(0.02);
       was = t;
     }
+  });
+});
+
+describe('the walking view after a talk', () => {
+  const off = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+  it('is his own as it was, with the one he spoke with ahead in it', () => {
+    for (const d of [-1.1, -0.3, 0, 0.8]) expect(afterTalk(2 + d, 2)).toBe(2 + d);
+  });
+  it('and else over his shoulder, never from behind the one he spoke with', () => {
+    for (let yaw = -Math.PI; yaw < Math.PI; yaw += 0.1)
+      for (const to of [-3, -1, 0.5, 3]) {
+        const at = afterTalk(yaw, to);
+        expect(off(at, to)).toBeLessThanOrEqual(AFTER_TALK.most + 1e-9);
+        // (on the side it was)
+        if (off(yaw, to) > AFTER_TALK.most && off(yaw, to) < 3) expect(off(at, yaw)).toBeLessThan(off(to, yaw));
+      }
   });
 });

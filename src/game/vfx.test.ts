@@ -25,6 +25,24 @@ function stage() {
   return { scene, fx, camera, step, count, mesh };
 }
 
+describe('the Queen’s wake', () => {
+  it.each([true, false])('shares the batch and leaves no bullet marks (wet = %s)', wet => {
+    const { fx, step, scene, count } = stage();
+    fx.queenWake(at, wet, 0);
+    step(0.01);
+    expect(count()).toBe(0);
+    for (let i = 0; i < 15; i++) {
+      fx.queenWake(at, wet, 1);
+      step(0.07);
+    }
+    expect(count()).toBeGreaterThan(20);
+    expect(scene.children.length).toBe(2);
+    expect(at.toArray()).toEqual([0, 1, 0]);
+    step(2);
+    expect(count()).toBe(0);
+  });
+});
+
 describe('bullet strikes', () => {
   it('reads collider tags first, then water, ground slope and moving bodies', () => {
     const ph = { userData: new Map(), terrainHandles: new Set([1]) } as Physics;

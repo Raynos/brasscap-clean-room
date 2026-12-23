@@ -6,7 +6,7 @@
 import { IRON_DARK, IRON_RUST, baulk, hoop, mbox, pane, planks, quad, roofPlane, staves, tbox, trod } from '../props/joinery';
 import type { MeshBuilder } from '../../chars/build';
 import { mixCol, shade, type Col } from '../../chars/build';
-import { Rng } from '../../core/noise';
+import { Rng, hash1 } from '../../core/noise';
 import type { Dresser } from '../dress';
 import type { KeepOut } from '../scatter';
 import { WOOD, barrel, campfire, cartWheel, crate, hitchingPost, lanternBody, tent, trough, well } from '../props/town';
@@ -294,6 +294,23 @@ function hayBale(m: MeshBuilder, x: number, y: number, z: number, yaw = 0, tilt 
   const end = shade(mixCol(HAY, 0x7a5c34, 0.4), 0.86);
   m.poly(ring.map((_, k) => at(prof.length - 1, 7 - k)), end, 0);
   m.poly(ring.map((_, k) => at(0, k)), shade(end, 0.92), 0);
+  // the cut ends of the stalks: short strokes every way, pale ones and dark ones
+  // (off the place and not the dice, so nothing after a bale moves)
+  for (const s of [-1, 1]) {
+    for (let q = 0; q < 14; q++) {
+      const h = (n: number): number => hash1(q * 7.3 + n * 3.1 + s * 11 + x * 5.7 + z * 2.9 + y);
+      const a = h(1) * Math.PI;
+      const l = 0.03 + 0.045 * h(2);
+      const [cy, cz] = [0.23 + (h(3) - 0.5) * 0.34, (h(4) - 0.5) * 0.36];
+      const [dy, dz] = [Math.sin(a), Math.cos(a)];
+      const w = 0.006 + 0.004 * h(5);
+      const px = s * 0.504;
+      const p = (u: number, v: number): V3 => [px, cy + dy * u + dz * v, cz + dz * u - dy * v];
+      const c = shade(0xd2b878, h(6) > 0.4 ? 0.8 + 0.4 * h(7) : 0.36);
+      if (s > 0) quad(m, p(-l, -w), p(-l, w), p(l, w), p(l, -w), c);
+      else quad(m, p(-l, w), p(-l, -w), p(l, -w), p(l, w), c);
+    }
+  }
   m.grainPop();
   // stalks that got away from the press
   for (let q = 0; q < 18; q++) {
@@ -2757,6 +2774,8 @@ function buildNeedlesCamp(d: Dresser, keep: KeepOut[]): void {
   });
   d.solid(434.2, 53.6, 1.2, g.heightAt(434.2, 53.6), 0, 0.6, 0, 1.4, 0.6, 0.12);
   keep.push({ x: 434.2, z: 53.9, r: 2.4 });
+  // (the way out of the camp to the north-east: no boulder may settle across it)
+  keep.push({ x: 440.2, z: 60.4, r: 0, hx: 1.8, hz: 6.8, yaw: Math.atan2(8, 11) });
 
   // ---- the line rider's shack at the mouth of the pocket, wired to the pole outside its door
   const LX = 431.6;
