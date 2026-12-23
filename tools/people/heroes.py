@@ -15,7 +15,7 @@ wear.HATS.update(
 )
 
 
-def beard(face, info):
+def beard(face, info, short=False):
     """Short, wiry locks rooted on the cheeks and chin. The grey comes up from below.
     The roots follow the fitted jaw, including when a line is spoken."""
     rng = np.random.default_rng(92)
@@ -29,29 +29,29 @@ def beard(face, info):
     # A continuous dark undercoat. Taper it where it grows out of the skin.
     tris = face.T[mask[face.T].all(1)]
     ids, t = np.unique(tris, return_inverse=True)
-    rise = step(0, 13, np.minimum(top - y, y - lower)) * (5 + 5 * step(-44, -94, y))
+    rise = step(0, 13, np.minimum(top - y, y - lower)) * ((2.6 + 2.4 * step(-44, -94, y)) if short else (5 + 5 * step(-44, -94, y)))
     normal = face.N[ids]
     base = face.P[ids] + normal * rise[ids, None]
     grey = step(-44, -102, y[ids])
     cap = Piece(base, t.reshape(-1, 3), U=face.U[ids] * 5,
-                lock=np.stack([0*grey + 8/255, .26 + .18*grey, .68 + 0*grey, .15 + .41*grey], 1),
+                lock=np.stack([0*grey + 8/255, .26 + .18*grey, .68 + 0*grey, (.15 + .41*grey) * (.2 if short else 1)], 1),
                 along=np.tile([0, -1, 0], (len(ids), 1)))
     cap.moves = {'jaw': face.moves['jaw'][ids]}
     parts = [cap]
     # Sample by area, or the dense topology of the lips gets most of the hair.
     a, b, c = face.P[tris].transpose(1, 0, 2)
     area = np.linalg.norm(np.cross(b-a, c-a), axis=1)
-    for tri in tris[rng.choice(len(tris), 355, p=area / area.sum())]:
+    for tri in tris[rng.choice(len(tris), 300 if short else 355, p=area / area.sum())]:
         w = rng.dirichlet([1, 1, 1])
         p, n = w @ face.P[tri], w @ face.N[tri]
         n /= np.linalg.norm(n)
         u = np.linspace(0, 1, 5)[:, None]
         side = np.array([n[2], 0, -n[0]])
-        fall = np.array([-.2 * np.sign(p[0]), -1, .13]) * rng.uniform(8, 15)
+        fall = np.array([-.2 * np.sign(p[0]), -1, .13]) * (rng.uniform(4, 8) if short else rng.uniform(8, 15))
         curl = np.sin(u * 7 + rng.uniform(0, 6.28))
-        line = p + n * (w @ rise[tri] - 2 + 6 * np.sin(u * 2.1)) + fall*u + side*curl*1.2
+        line = p + n * (w @ rise[tri] - (1 if short else 2) + (2.6 if short else 6) * np.sin(u * 2.1)) + fall*u + side*curl*1.2
         q = hair.strip(line, np.tile(n, (5, 1)), [2, 4, 5, 3, 1], rng.integers(2, 6), rng.uniform(),
-                       rng.uniform(.27, .68) * (.38 + .62 * step(-42, -86, p[1])), across=1)
+                       rng.uniform(.27, .68) * (.38 + .62 * step(-42, -86, p[1])) * (.2 if short else 1), across=1)
         q.moves['jaw'] = np.tile(w @ face.moves['jaw'][tri], (len(q.P), 1))
         parts.append(q)
     return joined(parts)

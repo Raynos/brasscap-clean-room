@@ -31,7 +31,7 @@ export const ARM = {
  * glass that the view may not turn against: his back to a house on a strip a metre wide, the lens sat on his hat
  * for as long as he stood there.
  */
-export const THROUGH = { at: 0.7, hold: 1.2, walk: 1.2 } as const;
+export const THROUGH = { at: 0.7, hold: 1.2, walk: 1.8 } as const;
 
 export interface ArmIn {
   /** The arm's full length, metres. */

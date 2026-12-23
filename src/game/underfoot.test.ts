@@ -10,6 +10,8 @@ it('tells dirt, rock, boards, tin and water apart', () => {
   expect(groundOf(on({ on: 'built' }))).toBe('wood');
   expect(groundOf(on({ on: 'built', stone: true }))).toBe('rock');
   expect(groundOf(on({ y: 8 }))).toBe('water');
+  // Crowe's hall, two metres under the river's level
+  expect(groundOf(on({ y: 6.1, under: true }))).toBe('rock');
   expect(groundOf(on({ on: 'train', car: 'coach', deck: 4 }))).toBe('metal');
   expect(groundOf(on({ on: 'train', car: 'coach', deck: 1.2 }))).toBe('wood');
   expect(groundOf(on({ on: 'train', car: 'flatcar', deck: 1.2 }))).toBe('wood');

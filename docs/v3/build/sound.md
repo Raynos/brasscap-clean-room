@@ -9,69 +9,71 @@ nothing under 400 Hz. No iPhone and no Safari has been tested.
 - **The first tap** on the title starts the sound, and the theme plays while
   the world loads. The sound device is opened before the tap, not inside it.
 - **The desk.** Effects, beds, music and voices each have a level; all step
-  back while somebody speaks. A limiter stops anything above -1.2 dB.
+  back for a voice, the drifter's own cry most. Nothing goes over -1.2 dB.
 - **Scenes.** The opening and the Director's eight have their sounds on named
-  marks. "She falls" is silent from the killing blow to 1.25 s. In Bess, Hobb
-  and Crowe the train, place and music sink before each small sound.
-- **The train** is one voice, driven by where she is and how fast she goes.
+  marks. In Bess, Hobb and Crowe all else sinks before each small sound.
 - **Guns** are recorded, one bang a shot, and the canyon answers from where its
-  walls stand. The ground decides the boot and the hoof.
-- **Creatures** sound when they strike: coyote, wyrm, crawler, cougar.
-- **Voices.** Quests 1 to 4 and the raid: 112 files, every line. A line stays
-  up until its voice is done; files are fetched by scene, or as you walk up.
+  walls stand. The ground decides the boot; creatures sound when they strike.
+- **Voices.** Quests 1 to 4, the raid, and the lines of the eight scenes: 123
+  files. A line stays up until its voice is done. Files are fetched before they
+  are wanted: by quest step, by scene, and from 25 m as you walk up.
 - **Music.** The theme and Main Street are recorded. Everything else is made in
   code, and so is any recording that has not loaded.
 
 ## What was measured
 
-| Moment                       | LUFS  |
-|------------------------------|-------|
-| A fight, staged              | -16.4 |
-| The ride in, staged          | -15.7 |
-| A storm, staged              | -16.7 |
-| Main Street, staged          | -19.4 |
-| Thrown off the train, played | -13.3 |
-| Sato's bank, played          | -15.0 |
-
+- **Loudness**, LUFS: a fight -16.4, the ride in -15.7, a storm -16.7, Main
+  Street -19.4 (staged); thrown off the train -13.3, Sato's bank -15.0 (played).
 - **The tap**, 5 times each way in turn, 4x slowdown, quiet Mac (load 5 to 7):
   sound calls in the tap 57 ms before, 0.3 ms now; first sound at 0.10 s
-  before, 0.05 s now. The page stands 59 ms under the title while the device
-  opens. On a busy Mac (load 146 to 177) the old way cost 518 to 1,349 ms.
-- **The eight scenes** in the running game: 47 of 47 cues asked for and heard,
-  the latest 50 ms after its mark.
+  before, 0.05 s now. The page stands 59 ms under the title instead.
+- **The eight scenes**, played: 47 of 47 cues heard, the latest 50 ms late.
+- **Voices over all else**, 400 to 4000 Hz, in the eight scenes: 8 to 26 dB.
+  Only 13.13 is touched, 0.2 s of it, by the Queen's breach. In Crowe's fight,
+  guns going, 12.34 to 12.36 stand 9 to 13 dB over all else.
+- **Talks** of quests 2 to 4: within 0.1 s of their words, at a sprint too.
 - **Voice files:** -18.7 to -16.9 LUFS, none clipped, at most 0.03 s of silence
   before and 0.11 s after, words right to the Whisper check.
-- **To fetch:** 2.3 MB in `public/audio` (134 kB before the game is up) and
-  2.9 MB of voices. One player's quest 1 is 846 kB of voice, quest 2 758 kB.
-- **Memory:** 6 to 7 MB decoded in a fight and in the opening, measured before
-  the newest recordings. Recorded lines add 8 MB at most, and are counted.
+- **Files today:** 2.3 MB in `public/audio` and 3.1 MB of voices, 2.8 MB of
+  them for one player. No sound file before the tap, 134 kB before the game.
+- **Memory:** 6 to 7 MB decoded in a fight, before the newest recordings.
 
-The budget on a phone, agreed by the Lead: 24 MB decoded, 12 MB to fetch.
+## What a phone may fetch and hold
+
+24 MB decoded; 12 MB fetched in one sitting of up to two hours; 20 MB for the
+whole main story. **Changed by the Lead on 23 December**, from "12 MB to fetch":
+the story was 16, then 18, on estimates of mine that were too low, and is 20
+because a loop heard as one now lasts a minute. It does not move again: if the
+sum is higher, something gets smaller. Estimates, nothing measured yet:
+
+| What one phone fetches        | Limit | Estimate |
+|-------------------------------|-------|----------|
+| Quests 1 to 6 in one sitting  | 12 MB | 11.5 MB  |
+| Quests 10 to 13 in one        | 12 MB | 11.2 MB  |
+| Whole main story              | 20 MB | 19.6 MB  |
+
+Voices 7.8, music 10, effects 1.8. Side quest talk adds 4.4. The theme stays at
+53 s, because a longer loop of it joins badly.
 
 ## What is still wrong
 
-- None of the eight scenes has a recorded line yet, only subtitles.
-- Line 3.10 is recorded in its old words.
-- On an iPhone older than iOS 16.4 the ring switch may mute the game. Safari
-  still opens the device inside the tap.
-- The skip check in the coat scene was red once, on slow frames. The limit was
-  loosened and it has not been run since.
-- The voices of quests 3 and 4 were not yet played in the running game.
+- Before iOS 16.4 the ring switch may mute the game.
+- In the opening, the "m" of "Sam!" (1.04) ends under the fourth whistle.
+- The hat scene is being made new; its skip check has to be run on that.
 - Howl, snort and saloon: the takes were bad, so they are still made in code.
-- The Queen's plates and bite were never measured.
-- Bess's coal is only 2 dB over her shovel.
+- The Queen's bite was never measured; Bess's coal is 2 dB over her shovel.
 
 ## What is next
 
-1. The eight scenes' lines, and the check for cues over them.
-2. The fight's music, the Queen's, the train's, then the other seven tracks.
-3. The rest of the effects: hits, pain, doors, horse, bell, and four more beds.
-4. Memory and download again with everything in, on a phone if there is one.
+Music for fight, train and Queen; boots, blows and pain; new voices and quests 5
+to 11, and with them the sitting of quests 1 to 6 is measured; horse and bell;
+seven tracks; beds and doors; quests 12 and 13; side quest talk; the whole sum.
 
 ## Tools, in `tools/audio/`
 
 `door.mjs` and `tap.mjs` (first tap), `hear.mjs` (a scene's cues and level),
-`voices.mjs`, `talks.mjs`, `beasts.mjs` and `shots.mjs` listen to the running
-game. `bench.mjs` draws a moment offline, `measure.py` measures it and the
-voice files. `queue-all.sh` records, `pack.py` cuts effects, `score.py` makes
-loops, `tools/voice/record.py` records and cuts the lines.
+`fight.mjs` (a boss's words in the fight), `voices.mjs`, `talks.mjs`,
+`beasts.mjs` and `shots.mjs` listen to the running game. `bench.mjs` draws a
+moment offline, `measure.py` measures it and the voice files. `queue-all.sh`
+records, `pack.py` cuts effects, `score.py` makes loops, and
+`tools/voice/record.py` records and cuts the lines.

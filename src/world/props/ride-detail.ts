@@ -1,29 +1,25 @@
 import { instancePieces } from './instance-pieces';
 
-// The field can change detail while playing. Keep both lighter shapes for
-// every piece, plus the closest shape of anything within reach of the roof.
-// Plants make permanent meshes during placement. Keep the Halt intact for
-// the cart and crane beside the train. Its markers and the hitching rail
-// are built once at every level, outside the field.
+// Every piece has a silhouette for shadows and a starting shape for the field.
+// Permanent batches and close pieces on the roof path keep all their levels.
+// Keep the Halt intact for the cart and crane beside the train. Its markers
+// and the hitching rail are built once at every level, outside the field.
 export const splitPacks = [
   'street', 'wagons', 'lamps', 'lift', 'livery', 'mine', 'mission',
-  'paper', 'perdition', 'graves', 'saloon', 'silver',
+  'paper', 'perdition', 'graves', 'saloon', 'silver', 'plants',
 ];
 const early = new Set([
   'barrel', 'bench', 'crate', 'lantern', 'street_lamp', 'hitch', 'saddle', 'skull',
+  // The camera can pass these while looking back from the last coach.
+  'pear_1', 'pear_2', 'pear_3', 'skirt',
   ...instancePieces.values(),
 ]);
 
 type Piece = { levels: number[][] };
-export const later = (name: string, def: Piece) => def.levels.length >= 3 && !early.has(name);
 
-/** Byte runs in pack order, with the original offsets for every other shape. */
-export function detailRuns(pieces: Iterable<[string, Piece]>): [number, number][] {
-  const runs: [number, number][] = [];
-  for (const [name, def] of pieces) {
-    if (!later(name, def)) continue;
-    const [v, n, i, k] = def.levels[0];
-    runs.push([v, n * 16], [i, k * 2]);
-  }
-  return runs.sort((a, b) => a[0] - b[0]);
+// Only the field and distance-driven parts can change shape after assembly.
+const distant = new Set(['graves', 'livery', 'mission', 'paper', 'perdition', 'saloon', 'silver', 'lift', 'mine', 'plants']);
+export function firstLevel(pack: string, name: string, def: Piece): number {
+  if (def.levels.length < 3 || early.has(name)) return 0;
+  return distant.has(pack) ? 2 : 1;
 }
