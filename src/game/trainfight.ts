@@ -14,7 +14,6 @@
 import * as THREE from 'three';
 import { bus } from '../core/events';
 import type { Deck, VehicleModel } from '../world/props/rolling';
-import { RARITY_COLOR, getDef, itemName } from './data';
 import type { Game, System } from './game';
 import type { Mob, MobFrame, FrameSolid } from './mobs/mob';
 import type { Train } from './train';
@@ -234,9 +233,6 @@ export class TrainFight implements System {
   private boostPhase = 1;
   private shielding = false;
   private barkT = 0;
-  private pending: { id: string; count: number }[] = [];
-  private pendT = 0;
-  private fullT = 0;
   private bessAt: number;
   private keyAt: number;
 
@@ -256,9 +252,6 @@ export class TrainFight implements System {
     this.bessAt = q ? q.objectives.findIndex((o) => o.type === 'kill' && (Array.isArray(o.enemy) ? o.enemy.includes(BESS) : o.enemy === BESS)) : -1;
     this.keyAt = q ? q.objectives.findIndex((o) => o.type === 'collect' && o.item === THROTTLE_KEY) : -1;
 
-    // a kill aboard pays straight into the saddlebags: a bag on the deck would be left on the line
-    const prev = g.mobs.onDrops;
-    g.mobs.onDrops = (m, drops) => (this.isCrew(m) ? this.award(m, drops) : prev(m, drops));
     // warnings, hazards, dynamite and spit that land on a car ride it
     g.mobs.frameAt = (p) => this.frameAt(p);
     bus.on('enemy:killed', ({ uid, defId }) => {
@@ -342,18 +335,9 @@ export class TrainFight implements System {
 
     this.runBess(dt, q);
 
-    // ---- loot that did not fit yet
-    this.fullT -= dt;
-    if (q.state === 'active' && q.objective === this.keyAt && this.keyAt >= 0 && g.state.getFlag(`script:${BESS_DOWN}`) && !g.state.inv.has(THROTTLE_KEY) && !this.pending.some((p) => p.id === THROTTLE_KEY)) {
-      // the key must never be lost to full bags or a reload
-      this.pending.push({ id: THROTTLE_KEY, count: 1 });
-    }
-    if (this.pending.length) {
-      this.pendT -= dt;
-      if (this.pendT <= 0) {
-        this.pendT = 2;
-        this.flush();
-      }
+    // Recover a lost key on old saves. Quest items always fit.
+    if (q.state === 'active' && q.objective === this.keyAt && this.keyAt >= 0 && g.state.getFlag(`script:${BESS_DOWN}`) && !g.state.inv.has(THROTTLE_KEY)) {
+      g.state.grant(THROTTLE_KEY);
     }
   }
 
@@ -489,43 +473,6 @@ export class TrainFight implements System {
     if (first) bus.emit('banner', { title: 'The Brasscap & Sorrow', sub: 'She is yours. Open her up and run the gauntlet.' });
   }
 
-  // ---------------------------------------------------------------- loot
-
-  private award(m: Mob, drops: { id: string; count: number }[]): void {
-    const g = this.g;
-    let money = 0;
-    for (const d of drops) {
-      if (d.id === '$') money += d.count;
-      else this.pending.push({ id: d.id, count: d.count });
-    }
-    m.center(_v);
-    if (money > 0) {
-      g.state.addMoney(money);
-      g.vfx.glitter(_v, 10);
-      g.hud.number(_v.setY(m.wpos.y + m.height + 0.9), `+$${money}`, 'xp');
-      bus.emit('sfx', { name: 'coin' });
-    }
-    if (this.pending.length) this.flush();
-  }
-
-  private flush(): void {
-    const g = this.g;
-    const left: { id: string; count: number }[] = [];
-    for (const it of this.pending) {
-      const rest = g.state.giveItem(it.id, it.count);
-      const got = it.count - rest;
-      if (got > 0) {
-        const def = getDef(it.id);
-        bus.emit('toast', { text: `${itemName(it.id)}${got > 1 ? ` ×${got}` : ''}`, kind: 'loot', color: RARITY_COLOR[def?.rarity ?? 'common'] });
-      }
-      if (rest > 0) left.push({ id: it.id, count: rest });
-    }
-    this.pending = left;
-    if (left.length && this.fullT <= 0) {
-      this.fullT = 8;
-      bus.emit('toast', { text: 'Saddlebags full: make room and the loot is yours', kind: 'warn' });
-    }
-  }
 }
 
 const SHIELD_LINES = ["Get past my boys first!", "You ain't touchin' my footplate!", "Boys! Earn your pay!"];

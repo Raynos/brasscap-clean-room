@@ -20,7 +20,7 @@ import { POIS, type Poi } from '../../world/pois';
 import type { Game, System } from '../game';
 import { QuestLog } from '../quests/questlog';
 import { Autosave, defaultStorage, deleteSave } from '../rules/save';
-import { quitToTitle } from '../front';
+import { inPlay, quitToTitle } from '../front';
 import {
   boardConversation,
   boardMarker,
@@ -201,6 +201,8 @@ export class Rpg implements System {
     this.daily = new Daily(g);
     // waypoints to a person point at where they stand, not at their place's POI
     this.quests.npcAt = (id) => this.npcs.get(id)?.pos;
+    // and to a hunt, at whoever of them is still standing
+    this.quests.markWorld = { foe: (id) => g.mobs.foeAt(id), drop: (id) => g.pickups.lying(id) };
     for (const a of this.npcs.list) {
       this.npcTags.set(a, this.tags.add(a.pos, a.tagHeight, a.def.name, a.def.role));
       this.interact.add({
@@ -266,6 +268,12 @@ export class Rpg implements System {
       : new Autosave({
           storage: defaultStorage(),
           world: g.worldStamp,
+          mark: g.loaded.mark,
+          may: inPlay,
+          onStale: () => {
+            if (!this.toldStale) bus.emit('toast', { text: 'You have played on in another tab. Nothing is saved here: reload to carry on from there.', kind: 'warn' });
+            this.toldStale = true;
+          },
           get: () => {
             const s = st.save;
             // never the spot he is in now (a car's roof, a crease, the rock): the last open ground, else the post
@@ -291,16 +299,32 @@ export class Rpg implements System {
     };
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') flush();
+      else this.reloadIfStale();
     });
     addEventListener('pagehide', flush);
+    // (a page a phone froze, or the back button kept, wakes as it was)
+    addEventListener('pageshow', (e) => {
+      if (e.persisted) this.reloadIfStale();
+    });
+    document.addEventListener('resume', () => this.reloadIfStale());
 
     this.ui = { update: (dt) => this.uiUpdate(dt) };
     this.refresh();
   }
 
+  private toldStale = false;
+
+  /** This page's game is older than the one stored: load that one. (What was played here was written as it was left.) */
+  reloadIfStale(): boolean {
+    if (this.forgotten || !this.autosave?.stale) return false;
+    this.autosave.dispose();
+    location.reload();
+    return true;
+  }
+
   /** Write the save now (Save & Quit). */
-  saveNow(): void {
-    this.autosave?.flush(true);
+  saveNow(): string | null {
+    return this.autosave ? this.autosave.saveNow() : 'Saving is disabled in this session.';
   }
 
   /** Wipe the save and stop writing it (New game, just before the page reloads). */
@@ -429,14 +453,14 @@ export class Rpg implements System {
   private talkKey: PointLight | null = null;
 
   talkTo(a: NpcActor, chained = false): void {
-    if (this.panels.isOpen) return;
+    // (nor in a scene: one that breaks in on a talk ends it, and the next job is not offered behind it)
+    if (this.panels.isOpen || input.heldBy('scene')) return;
     const g = this.game;
     const id = a.def.id;
-    if (!chained) bus.emit('npc:talked', { npcId: id });
+    this.npcs.beginTalk(a, chained);
     const conv = buildConversation(this.quests, id, g.state.level);
     const handIns = conv.turnIns.length > 0;
     this.talkWork = handIns || conv.offers.length > 0;
-    a.talking = true;
     g.combat.putAway();
     this.talkWith = a;
     this.talkStart.copy(g.player.pos);
@@ -448,7 +472,7 @@ export class Rpg implements System {
     g.player.yaw = Math.atan2(a.pos.x - g.player.pos.x, a.pos.z - g.player.pos.z);
     this.frameTalk(a);
     this.panels.openDialogue(conv, () => {
-      a.talking = false;
+      this.npcs.endTalk(a);
       this.heard.set(a, g.time);
       if (this.talkWith === a) this.talkWith = null;
       g.cam.director.drop('talk');
@@ -626,7 +650,7 @@ export class Rpg implements System {
     const full = mode !== null || this.panels.asking;
     if (full !== this.pausedByUs) {
       this.pausedByUs = full;
-      this.game.paused = full;
+      this.game.stop('panel', full);
       this.tags.setHidden(full);
     }
     if (this.lastMode === 'shop' && mode !== 'shop') this.autosave?.request();

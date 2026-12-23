@@ -22,6 +22,8 @@ CAST = json.loads((ROOT / "tools/voice/cast.json").read_text())
 RUN = "bin/speech/run.sh"
 VOX = "--model ~/projects/weights/store/voxcpm2-mlx"
 TAKES = {"vox": 3, "drama": 2}
+# the quests recorded so far: the rest have no voices cast yet
+LAST = 5
 LOUD = re.compile(r"shout|yell|bellow|whoop|brassy|big, flat|urgent")
 
 
@@ -29,6 +31,8 @@ def script():
     raw = subprocess.run(["npx", "tsx", "tools/story/lines.ts"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
     out = []
     for l in json.loads(raw):
+        if int(l["id"].split(".")[0]) > LAST:
+            continue
         for who in ([f"player-{i}" for i in range(3)] if l["who"] == "player" else [l["who"]]):
             out.append({**l, "voice": who, "file": l["id"].replace(".", "_") + (who[6:] if who.startswith("player") else "")})
     return out
@@ -70,7 +74,7 @@ def jobs(kind, rnd="1"):
     write(f"brass-{kind}-{rnd}.json", rows, f"{VOX if kind == 'vox' else ''} --out {OUT}/{kind}-{rnd} --takes {TAKES[kind]} --seed {int(rnd) * 10 + 1}")
 
 
-NUM = {"eleven": "11", "thirty": "30", "forty": "40", "four": "4", "nine": "9", "six": "6", "ten": "10", "one": "1", "two": "2"}
+NUM = {"eleven": "11", "thirty": "30", "forty": "40", "sixty": "60", "four": "4", "nine": "9", "six": "6", "ten": "10", "one": "1", "two": "2"}
 
 
 def norm(s):
@@ -156,6 +160,23 @@ AF = ("silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.03,ar
       "dynaudnorm=f=400:g=9:m=30,acompressor=threshold=-20dB:ratio=3:attack=5:release=120,loudnorm=I=-17:TP=-1.5:LRA=7")
 
 
+RATE = 20
+
+
+def loudness(mp3):
+    """How loud the finished file is, 0 to 1, RATE times a second: what a mouth and a hand can follow. And its length (s)."""
+    import numpy as np
+    sr = 16000
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", mp3, "-ar", str(sr), "-ac", "1", "-f", "f32le", "-"], check=True, capture_output=True).stdout
+    x = np.frombuffer(raw, np.float32)
+    n = sr // RATE
+    pad = np.concatenate([x, np.zeros(-len(x) % n, np.float32)]).reshape(-1, n)
+    db = 20 * np.log10(np.sqrt((pad**2).mean(1)) + 1e-9)
+    # the loudest syllable is 1, and 36 dB under it is a shut mouth
+    v = np.clip((db - db.max() + 36) / 36, 0, 1)
+    return [round(float(a), 2) for a in v], round(len(x) / sr, 2)
+
+
 def cut(kind, to=None):
     ship = Path(to).resolve() if to else ROOT / "public/voice"
     if kind == "drama" and (not to or "brasscap-clean-room" in ship.parts):
@@ -168,9 +189,10 @@ def cut(kind, to=None):
             continue
         dst = ship / f"{k}.mp3"
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", OUT / v["take"], "-af", AF, "-ar", "32000", "-ac", "1", "-b:a", "56k", dst], check=True)
-        secs = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", dst], capture_output=True, text=True).stdout
-        takes[k] = round(float(secs), 2)
-    (ROOT / "src/story/voiced.json" if kind == "vox" else ship / "voiced.json").write_text(json.dumps(takes, indent=1) + "\n")
+        loud, secs = loudness(dst)
+        # (with the words it says: a line rewritten after this fails voices.test.ts, and the game leaves the file alone)
+        takes[k] = {"secs": secs, "text": v["text"], "loud": loud}
+    (ROOT / "src/story/voiced.json" if kind == "vox" else ship / "voiced.json").write_text("{\n" + ",\n".join(f"{json.dumps(k)}:{json.dumps(v, separators=(chr(44), chr(58)))}" for k, v in sorted(takes.items())) + "\n}\n")
     print(len(takes), "files,", round(sum(f.stat().st_size for f in ship.glob("*.mp3")) / 1e6, 2), "MB")
 
 

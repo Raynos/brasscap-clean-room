@@ -99,7 +99,7 @@ try {
     for (let i = 0; i < Math.min(N, camps.length); i++) {
       const k = camps[Math.min(camps.length - 1, Math.floor(i * step + (thumb ? step / 2 : 0)))];
       const there = JSON.parse(await P.eval(`(async () => {
-        const g = __bc.game, k = __k; k.rows = []; k.hits = []; k.seen.clear(); k.level(8);
+        const g = __bc.game, k = __k; k.rows = []; k.hits = []; k.seen = new WeakMap(); k.level(8);
         for (let q = 0; q < 40 && (g.state.dead || g.rpg.panels.isOpen); q++) { __bc.input.inject.tap('confirm'); await k.run(0.5); }
         const a = ${(i * 2.1).toFixed(2)}, x = ${k.x} + Math.sin(a) * 7, z = ${k.z} + Math.cos(a) * 7;
         // (the ground under a cave or the canyon floor is only made solid once he is near it)

@@ -15,11 +15,15 @@ export interface Layer {
   r: [number, number, number];
   /** How much of the view it takes, looked through level at its heart by the shorter way (optical depth). */
   thick: number;
+  /** The least share of the sun it is given, for dust that stands in a mesa's long shadow and must still catch the light. */
+  lit?: number;
 }
 
 export const LAYERS: Layer[] = [
   // Main Street: dust hangs past the wagons, between the last roofs and the rock
   { id: 'street end', at: [230, 253, 152], r: [70, 5, 24], thick: 0.6 },
+  // what the wagons have just raised: low, thin and full of sun, so the rock stands well behind them
+  { id: 'wagon dust', at: [226, 252.2, 124], r: [34, 2.6, 9], thick: 0.62, lit: 0.85 },
   // and the breath of the canyon stands over the rim behind it
   { id: 'town gulf', at: [240, 236, 226], r: [130, 20, 46], thick: 0.55 },
   // the chasm between the Longrope's shelf and the Needles' wall

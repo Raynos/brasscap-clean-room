@@ -3,6 +3,7 @@ import { Rng } from '../../core/noise';
 import type { Dresser } from '../dress';
 import type { KeepOut } from '../scatter';
 import { brasscapBacks } from '../props/backs';
+import { bountyBoard, dressMainStreet } from '../props/dressing';
 import { building } from './frontier';
 import { PAINT, WOOD, barrel, bench, campfire, crate, fence, hitchingPost, lampPost, telegraphPole, tent, trough, wagon, waterTower, well, windmill } from '../props/town';
 
@@ -28,17 +29,17 @@ export function buildBrasscap(d: Dresser, keep: KeepOut[]): void {
   keep.push({ x: 228, z: 88, r: 50 });
 
   // ------------------------------------------------ west side, north to south
-  building(d, WEST_X, 58, E, { w: 9, d: 9, h: 3.6, wall: WOOD.grey, trim: WOOD.dark, front: 2.1, frontStyle: 'square', door: 'single', windows: 2, lit: 2, finish: 'sawn', cover: 'shingle', sign: 'Sheriff', chimney: true, seed: 1 });
+  building(d, WEST_X, 58, E, { w: 9, d: 9, h: 3.6, wall: WOOD.grey, trim: WOOD.dark, front: 2.1, frontStyle: 'square', door: 'single', windows: 2, lit: 2, finish: 'sawn', cover: 'shingle', sign: 'Sheriff', chimney: true, seed: 1, room: 'sheriff' });
   building(d, WEST_X, 78, E, { w: 11, d: 11, h: 6.5, wall: PAINT.green, trim: PAINT.pale, front: 1.5, frontStyle: 'stepped', porch: 'balcony', door: 'double', windows: 2, upper: 4, lit: 1, finish: 'scroll', sign: 'Mesa House', signSub: 'Rooms · Baths', seed: 2 });
-  building(d, WEST_X, 89.5, E, { w: 8, d: 9, h: 3.5, wall: WOOD.raw, trim: WOOD.black, front: 2.0, frontStyle: 'peak', door: 'single', windows: 2, lit: 2, finish: 'sawn', cover: 'board', sign: "Fitch's Guns", signBg: '#2c2420', chimney: true, seed: 3 });
+  building(d, WEST_X, 89.5, E, { w: 8, d: 9, h: 3.5, wall: WOOD.raw, trim: WOOD.black, front: 2.0, frontStyle: 'peak', door: 'single', windows: 2, lit: 2, finish: 'sawn', cover: 'board', sign: "Fitch's Guns", signBg: '#2c2420', chimney: true, seed: 3, room: 'guns' });
   building(d, WEST_X, 107, E, { w: 8, d: 8, h: 3.5, wall: PAINT.cream, trim: PAINT.blue, front: 2.0, frontStyle: 'square', door: 'single', windows: 2, lit: 1, finish: 'scroll', cover: 'tin', sign: 'Doc Halloran', signSub: 'Physician & Surgeon', signBg: '#39485a', seed: 4 });
   building(d, WEST_X, 118.5, E, { w: 8.5, d: 9, h: 3.5, wall: WOOD.tan, trim: WOOD.dark, front: 1.9, frontStyle: 'stepped', door: 'single', windows: 2, lit: 0, finish: 'sawn', cover: 'board', sign: 'Undertaker', signBg: '#221c1a', seed: 5 });
 
   // ------------------------------------------------ east side
-  building(d, EAST_X, 52, W, { w: 8, d: 8, h: 3.5, wall: PAINT.mustard, trim: WOOD.dark, front: 2.0, frontStyle: 'square', door: 'single', windows: 2, lit: 2, finish: 'scroll', cover: 'shingle', sign: 'Telegraph', signSub: 'Western Territorial', seed: 6 });
+  building(d, EAST_X, 52, W, { w: 8, d: 8, h: 3.5, wall: PAINT.mustard, trim: WOOD.dark, front: 2.0, frontStyle: 'square', door: 'single', windows: 2, lit: 2, finish: 'scroll', cover: 'shingle', sign: 'Telegraph', signSub: 'Western Territorial', seed: 6, room: 'telegraph' });
   building(d, EAST_X, 61.8, W, { w: 9, d: 10, h: 3.8, wall: PAINT.blue, trim: PAINT.pale, front: 1.9, frontStyle: 'peak', door: 'double', windows: 2, lit: 0, siding: 'clap', finish: 'scroll', cover: 'tin', sign: 'Cattlemens Bank', signBg: '#27323f', seed: 7 });
-  building(d, EAST_X, 75.2, W, { w: 14, d: 13, h: 6.6, wall: PAINT.red, trim: 0xb08234, front: 1.9, frontStyle: 'stepped', porch: 'balcony', door: 'batwing', windows: 4, upper: 5, lit: 2, siding: 'batten', finish: 'scroll', porchCol: 0x7a2f24, sign: 'The Brass Bell', signSub: 'Saloon', signBg: '#5a1c16', chimney: true, seed: 8 });
-  building(d, EAST_X, 98, W, { w: 11, d: 11, h: 3.8, wall: WOOD.tan, trim: WOOD.red, front: 2.0, frontStyle: 'square', door: 'double', windows: 2, lit: 1, finish: 'scroll', cover: 'shingle', sign: 'Quint Mercantile', signSub: 'Dry Goods · Provisions', seed: 9 });
+  building(d, EAST_X, 75.2, W, { w: 14, d: 13, h: 6.6, wall: PAINT.red, trim: 0xb08234, front: 1.9, frontStyle: 'stepped', porch: 'balcony', door: 'batwing', windows: 4, upper: 5, lit: 2, siding: 'batten', finish: 'scroll', porchCol: 0x7a2f24, sign: 'The Brass Bell', signSub: 'Saloon', signBg: '#5a1c16', chimney: true, seed: 8, room: 'saloon' });
+  building(d, EAST_X, 98, W, { w: 11, d: 11, h: 3.8, wall: WOOD.tan, trim: WOOD.red, front: 2.0, frontStyle: 'square', door: 'double', windows: 2, lit: 1, finish: 'scroll', cover: 'shingle', sign: 'Quint Mercantile', signSub: 'Dry Goods · Provisions', seed: 9, room: 'store' });
   building(d, EAST_X, 109.6, W, { w: 8, d: 8, h: 3.5, wall: WOOD.grey, trim: PAINT.green, front: 1.9, frontStyle: 'peak', door: 'single', windows: 2, lit: 1, finish: 'sawn', cover: 'tin', sign: 'Assay Office', seed: 10 });
   building(d, EAST_X, 121.6, W, { w: 12, d: 10, h: 4.2, wall: WOOD.raw, trim: WOOD.dark, door: 'barn', windows: 2, lit: 1, finish: 'sawn', cover: 'board', sign: 'Brasscap Depot', signSub: 'Freight · The Long Drop', porch: 'roof', seed: 11 });
 
@@ -198,47 +199,7 @@ export function buildBrasscap(d: Dresser, keep: KeepOut[]): void {
   clutter(EAST_X - 0.8, 125.6, W, 3);
 
   // the bounty board outside the sheriff's
-  d.place(221.2, 64.2, E, (m) => {
-    m.box(-0.9, 1.2, 0, 0.12, 2.4, 0.12, WOOD.dark, 0);
-    m.box(0.9, 1.2, 0, 0.12, 2.4, 0.12, WOOD.dark, 0);
-    m.box(0, 1.55, 0, 2.0, 1.3, 0.08, WOOD.raw, 0);
-    m.taper(0, 2.4, 0, 2.3, 0.3, 0.5, 0.9, 0.2, 0x5a4334, 0);
-    // Five wanted posters, each a printed sheet: WANTED across the head, a likeness cut in black
-    // (hat, head and shoulders), the name and the price. The names are the board's own bounties
-    // (src/game/data/quests.ts). Each sheet's shape is written out here: nothing is drawn by lot.
-    const INK = 0x2e2018;
-    const posters: { at: [number, number, number]; name: string; pay: string; paper: number; brim: number; crown: number; top: number; head: number; back: number }[] = [
-      { at: [-0.56, 1.86, 0.03], name: 'Dandy Jim', pay: '$40 Reward', paper: 0xe2d4b0, brim: 0.15, crown: 0.06, top: 0.95, head: 0.07, back: 0.22 },
-      { at: [0, 1.85, -0.04], name: 'Coyote Kate', pay: '$55 Reward', paper: 0xdccba2, brim: 0.21, crown: 0.045, top: 0.7, head: 0.065, back: 0.19 },
-      { at: [0.56, 1.87, 0.045], name: 'The Deacon', pay: '$75 Reward', paper: 0xe8dcbc, brim: 0.17, crown: 0.075, top: 0.85, head: 0.068, back: 0.21 },
-      { at: [-0.3, 1.22, -0.035], name: 'One-Eyed Ezra', pay: '$90 Reward', paper: 0xe6d8b4, brim: 0, crown: 0, top: 1, head: 0.078, back: 0.25 },
-      { at: [0.31, 1.21, 0.04], name: 'Three-Finger Hale', pay: '$55 Reward', paper: 0xdfd0a8, brim: 0.19, crown: 0.05, top: 0.6, head: 0.07, back: 0.23 },
-    ];
-    for (const o of posters) {
-      m.push().translate(o.at[0], o.at[1], 0.05).rotate(0, 0, o.at[2]).scale(0.92);
-      // the sheet and the tack that holds it
-      m.box(0, 0, 0, 0.5, 0.62, 0.01, o.paper, 0);
-      m.box(0, 0.285, 0.012, 0.022, 0.022, 0.014, 0x3a2a20, 0);
-      d.sign(m, 'Wanted', 0, 0.2, 0.012, 0.44, 0.11, { bg: '#2e2018', ink: '#f1e2b8', border: '#2e2018' });
-      // the likeness: a tan ground, the wanted man in black on it
-      const cy = 0.03;
-      m.box(0, cy, 0.008, 0.44, 0.22, 0.008, 0xc7b288, 0);
-      m.taper(0, cy - 0.075, 0.015, o.back, 0.07, 0.008, 0.5, 1, INK, 0);
-      m.box(0, cy - 0.005, 0.015, o.head, 0.085, 0.008, INK, 0);
-      if (o.brim) {
-        m.box(0, cy + 0.036, 0.016, o.brim, 0.016, 0.008, INK, 0);
-        m.taper(0, cy + 0.044 + o.crown / 2, 0.016, 0.1, o.crown, 0.008, o.top, 1, INK, 0);
-      } else {
-        // bare-headed, with a patch over one eye
-        m.box(0, cy + 0.044, 0.015, o.head + 0.012, 0.022, 0.008, INK, 0);
-        m.box(0.012, cy + 0.012, 0.02, 0.03, 0.022, 0.004, o.paper, 0);
-      }
-      d.sign(m, o.name, 0, -0.135, 0.012, 0.44, 0.11, { bg: '#f6ead0', ink: '#2a1a10', border: '#f6ead0' });
-      d.sign(m, o.pay, 0, -0.24, 0.012, 0.36, 0.09, { bg: '#f6ead0', ink: '#8a2a1a', border: '#f6ead0' });
-      m.pop();
-    }
-    d.sign(m, 'Wanted', 0, 2.42, 0.27, 1.5, 0.375, { bg: '#3a2418' });
-  });
+  bountyBoard(d, 221.2, 64.2, E);
   d.solid(221.2, 64.2, E, d.ground.heightAt(221.2, 64.2), 0, 1.2, 0, 1.0, 1.2, 0.12);
 
   // telegraph wire running north out of town along the stage road
@@ -295,5 +256,6 @@ export function buildBrasscap(d: Dresser, keep: KeepOut[]): void {
   keep.push({ x: 192, z: 92, r: 8 });
   // what stands behind the fronts: back doors, lean-tos, the saloon's outside stair, woodpiles, privies
   brasscapBacks(d);
+  dressMainStreet(d);
   void rng;
 }

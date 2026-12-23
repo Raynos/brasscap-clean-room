@@ -98,6 +98,11 @@ export class Pickups implements System {
     this.marks = new Facets(game.gfx.scene, MARKED * 44, 19);
   }
 
+  /** Where a bag with `item` in it lies, if one does. */
+  lying(item: string): THREE.Vector3 | undefined {
+    return this.bags.find((b) => b.live && b.items.some((i) => i.id === item))?.group.position;
+  }
+
   /** Scatter a kill's loot at a point. */
   drop(pos: THREE.Vector3, drops: { id: string; count: number }[]): void {
     const g = this.game;

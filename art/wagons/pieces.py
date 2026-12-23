@@ -5,8 +5,9 @@ import math
 from kit import *
 from shapes import *
 
-BODY = 0x3F6058  # the freight company's green, gone chalky
-GEAR = 0x8A3E26  # running gear in oxide red
+BODY = 0x5E7C38  # the freight company's green (yellower than it should be: the light here is half purple)
+STAKE = 0x837A46  # the stakes on its sides, never repainted
+GEAR = 0xA23A22  # running gear in oxide red, which is what a wagon is known by from far away
 
 
 def running_gear(k, front=1.12, rear=-1.12, rf=0.5, rr=0.62, track=0.86, spokes=(12, 14), c=GEAR, bed=0.98):
@@ -30,7 +31,7 @@ def running_gear(k, front=1.12, rear=-1.12, rf=0.5, rr=0.62, track=0.86, spokes=
         k.sheet([[(math.cos(a) * R, bed - 0.137, front + math.sin(a) * R) for a in [i / 10 * math.tau for i in range(11)]] for R in (0.2, 0.26)], 'iron', IRON, 0.35, both=False) if k.lod == 0 else None
 
 
-def tongue(k, z0=1.2, y0=0.5, L=2.75, y1=0.1, c=0x8C7458):
+def tongue(k, z0=1.2, y0=0.5, L=2.75, y1=0.1, c=GEAR):
     """The pole down in the dirt, its evener and two swingletrees with their hooks."""
     a, b = v3(0, y0, z0), v3(0.05, y1, z0 + L)
     k.board(a, b, 0.09, 0.085, (0, 1, 0), c, seg=4, ch=0.014, two=True, rough=1.6, taper=0.72)
@@ -80,9 +81,9 @@ def bed(k, L=3.4, W=1.16, H=0.62, y=0.98, c=BODY, boards=3, inside=0x8A7254, tai
                 q.f.append(((0, 1, 2, 3) if sx > 0 else (3, 2, 1, 0), False, None, None))
         if k.lod < 2:
             for z in (-L / 2 + 0.16, -L / 6, L / 6, L / 2 - 0.16):
-                k.board((x + sx * (t / 2 + 0.022), y - 0.14, z), (x + sx * (t / 2 + 0.022), y + H + 0.03, z), 0.075, 0.044, (sx, 0, 0), shade(c, 0.86), seg=2, ch=0.008, endch=True)
-                for q in (0.12, 0.34, 0.54):
-                    k.nail((x + sx * (t / 2 + 0.044), y + q, z), (sx, 0, 0), 0.011)
+                k.board((x + sx * (t / 2 + 0.022), y - 0.14, z), (x + sx * (t / 2 + 0.022), y + H + 0.09, z), 0.082, 0.044, (sx, 0, 0), STAKE, seg=2, ch=0.01, endch=True)
+                for q in (0.06, 0.3, 0.54):
+                    k.nail((x + sx * (t / 2 + 0.044), y + q, z), (sx, 0, 0), 0.0135, h=0.007)
             # a wear strip along the top edge
             k.plate((x, y - 0.03 + H - 0.003, 0), (0, 1, 0), (0, 0, 1), L - 0.02, t + 0.014, 0.005, 0x4A4642)
     for sz in (-1, 1) if tail else (1,):
@@ -162,7 +163,7 @@ def freight_wagon(k):
         with k.at(0.26, y, -0.72, ry=1.5):
             sack_flat(k, 0.62, 0.4, 0.19)
     with k.at(0.22, y, 0.02, ry=0.05):
-        crate_box(k, 0.62, 0.5, 0.46, PINE, 3, brace=False, t=0.018)
+        crate_box(k, 0.64, 0.5, 0.5, PINE, 2)
     with k.at(-0.29, y, -0.08, ry=-0.12):
         barrel(k, 0.22, 0.6, 0.185, OAK, 14, (0.07, 0.24, 0.76, 0.93), hoop_w=0.03)
     # the cover, rolled up and lashed behind the seat

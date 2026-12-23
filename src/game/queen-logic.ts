@@ -41,18 +41,33 @@ export const BORE = {
   /** The drifter this far into the tunnel before she comes, and this far from its end when she leaves, m. */
   into: 24,
   out: 60,
+  /** Her teeth meet the roof this far short of the middle of the mark, on her side of it, m. */
+  short: 1.1,
   /** The share of her health the trestle is owed. */
   keep: 0.12,
+  /** The lens under the rock: its arm, m; how far off the middle of the line the timbers leave room for it; how near its own side they come before it goes to the other. */
+  arm: 3.8,
+  elbow: 2.1,
+  cross: 0.6,
 } as const;
 
+/** How far round from the line to her the lens stands, radians, for someone `x` metres off the middle toward its side. */
+export function boreRound(x: number): number {
+  return Math.min(0.95, Math.asin(Math.min(1, Math.max(0.1, (BORE.elbow - x) / (BORE.arm * 1.08)))));
+}
+
 /** Is there room for her on the roofs: the drifter well inside, and the way out not too near? */
-export function boreRoom(tunnels: readonly Span[], s: number, length: number): { in: boolean; left: number } {
+export function boreRoom(tunnels: readonly Span[], s: number, length: number, out = { in: false, left: 0 }) {
   for (const t of tunnels) {
     const p = s < t.s0 ? s + length : s;
     if (p < t.s0 || p > t.s1) continue;
-    return { in: p - t.s0 > BORE.into && t.s1 - p > BORE.out, left: t.s1 - p };
+    out.left = t.s1 - p;
+    out.in = p - t.s0 > BORE.into && out.left > BORE.out;
+    return out;
   }
-  return { in: false, left: 0 };
+  out.in = false;
+  out.left = 0;
+  return out;
 }
 
 export interface Span {
@@ -100,7 +115,7 @@ export function ahead(s: number, to: number, length: number): number {
  * The speed to hold so as to stop at the middle of the next trestle: full
  * running speed until the brakes are needed, then down to nothing.
  */
-export function standSpeed(s: number, trestles: Span[], length: number, run: number): { speed: number; on: boolean } {
+export function standSpeed(s: number, trestles: Span[], length: number, run: number, out = { speed: 0, on: false }) {
   let best = Infinity;
   for (const t of trestles) {
     const mid = (t.s0 + t.s1) / 2;
@@ -109,9 +124,9 @@ export function standSpeed(s: number, trestles: Span[], length: number, run: num
     const near = d > length - 4 ? 0 : d;
     if (near < best) best = near;
   }
-  if (best === Infinity) return { speed: run, on: false };
-  if (best < 1.5) return { speed: 0, on: true };
-  return { speed: Math.min(run, Math.sqrt(2 * HUNT.brake * 0.8 * best) + 0.6), on: false };
+  out.on = best < 1.5;
+  out.speed = out.on ? 0 : Math.min(run, Math.sqrt(2 * HUNT.brake * 0.8 * best) + 0.6);
+  return out;
 }
 
 /** What is left of her when a hunt is picked up again: all, two thirds, or the last third. */

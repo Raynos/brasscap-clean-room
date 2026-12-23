@@ -130,7 +130,8 @@ export class Mission implements System {
     if (this.isOpen && Math.abs(p.x - MISSION_DOOR.x) < 6 && Math.abs(p.z - MISSION_DOOR.z) < 6 && this.wanted()) bus.emit('interact', { id: 'mission_gate', kind: 'quest' });
 
     // the bell: it carries to Boot Hill and no further
-    if (g.state.getFlag(SILENCED)) return;
+    // (it falls silent with him, not when Ada hears of it)
+    if (g.state.getFlag(SILENCED) || g.rpg.quests.past('mq05', 6)) return;
     const d = Math.hypot(p.x - this.bell.x, p.z - this.bell.z);
     if (d > 150) {
       this.tollT = 2;

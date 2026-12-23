@@ -464,30 +464,32 @@ def buckle(c, o, w, h, bar, colour, t, W=None):
     return joined([made(p, q, n, v * .02, colour, 'plain', .35, t.weights(p) if W is None else W, metal=1.) for p, q, n, v in ((P, T, N, U), (P2, T2, N2, U2))])
 
 
-def trousers(t, colour, into=.345, fold_=1., top=1.06):
-    """long legs with a crease, breaking over the boot"""
+def trousers(t, colour, into=.345, fold_=1., top=1.06, room=0., blouse=0.):
+    """long legs with a crease, breaking over the boot; `room`: how much fuller than close they are, `blouse`: how far they
+    bag out over the boot they are tucked into, metres"""
     P, W = t.P, t.W
-    leg = W[:, [0, 1, 11, 12, 14, 15]].sum(1) > .5
+    over = into < .2  # worn over the boots, not tucked in
+    leg = W[:, [0, 1, 11, 12, 14, 15] + ([13, 16] if over else [])].sum(1) > .5
     mask = leg & (P[:, 1] < 1.06) & (P[:, 1] > into - .05)
 
     def fold(p):
         y, s = p[:, 1], np.sign(p[:, 0])
         a = np.arctan2(p[:, 0] - s * .1, p[:, 2])
         knee = np.exp(-((y - .52) / .09) ** 2)
-        low = step(.54, .44, y) * step(.36, .42, y)
+        low = step(.30, .16, y) * step(into, into + .05, y) if over else step(into + .195, into + .095, y) * step(into + .015, into + .075, y) * (1 + 40 * blouse)
         crotch = np.exp(-((y - .90) / .05) ** 2) * np.exp(-(p[:, 0] / .09) ** 2) * (p[:, 2] > 0)
         legs = step(.92, .84, y)
         crease = np.exp(-(a / .10) ** 2) * legs * .0032
         k = np.sin(y * 105 + 1.6 * np.sin(a + s) + 1.5 * np.sin(y * 23 + a * 2 + s * 2))
         return fold_ * (.0045 * knee * k + .0085 * low * np.sin(y * 88 + 1.3 * np.sin(a * 1 + s * 1.7) + 1.2 * np.sin(a * 2)) + .003 * crotch * np.sin(np.abs(p[:, 0]) * 160 + y * 70) + crease + .0030 * legs * ripple(p, np.array([26., 9, 26]), 12))
-    c = t.cloth(mask, lambda p: .009 + .011 * step(.64, .47, p[:, 1]) + .005 * step(.9, .7, p[:, 1]) - .017 * step(.43, .37, p[:, 1]), colour, 'wool', .93, ease=12, fold=fold, centre=lambda p: np.stack([np.sign(p[:, 0]) * .1 * step(.95, .86, p[:, 1]), 0 * p[:, 0]], 1),
+    c = t.cloth(mask, lambda p: .009 + room * step(1.02, .86, p[:, 1]) + .011 * step(.64, .47, p[:, 1]) + .005 * step(.9, .7, p[:, 1]) + (.016 * step(.45, .15, p[:, 1]) if over else blouse * step(into + .30, into + .12, p[:, 1]) - (.017 + room + blouse) * step(into + .085, into + .025, p[:, 1])), colour, 'wool', .93, ease=12, fold=fold, centre=lambda p: np.stack([np.sign(p[:, 0]) * .1 * step(.95, .86, p[:, 1]), 0 * p[:, 0]], 1),
                 tint=lambda p: 1 - .28 * np.exp(-((np.abs(p[:, 0]) - (.1 + .085)) / .004) ** 2))
     c.U[:, 0] = np.where(True, c.U[:, 0], 0)
     return [clip(c, np.minimum(c.P[:, 1] - into, top - c.P[:, 1]))]
 
 
-def boots(t, colour, top=.385, sole=None):
-    """riding boots: a tall shaft, a low heel, a toe that narrows"""
+def boots(t, colour, top=.385, sole=None, blunt=0.):
+    """riding boots: a tall shaft, a low heel, a toe that narrows; `blunt` 1: a working boot, broad and high in the toe"""
     P, W = t.P, t.W
     out = []
     dark = hexa(0x1d130d) if sole is None else sole
@@ -507,10 +509,10 @@ def boots(t, colour, top=.385, sole=None):
         L = (q.P - c0) @ R
         foot = step(.13, .07, L[:, 1])
         toe = step(.06, .19, L[:, 2])
-        mid = np.where(toe > 0, L[:, 0] * (1 - .42 * toe ** 1.4 * foot), L[:, 0])
-        L[:, 0] = mid - s * .006 * toe * foot
-        L[:, 2] += .030 * toe * foot
-        L[:, 1] = np.where(L[:, 1] < .09, np.maximum(L[:, 1], .0) * .80 + .022, L[:, 1])
+        mid = np.where(toe > 0, L[:, 0] * (1 - (.42 - .40 * blunt) * toe ** 1.4 * foot), L[:, 0])
+        L[:, 0] = (mid - s * .006 * toe * foot) * (1 + .10 * blunt * foot)
+        L[:, 2] += (.030 - .020 * blunt) * toe * foot
+        L[:, 1] = np.where(L[:, 1] < .09, np.maximum(L[:, 1], .0) * (.80 + .22 * blunt * toe) + .022 + .017 * blunt * toe * step(.012, .045, L[:, 1]), L[:, 1])
         q.P = L @ R.T + c0
         q.N = seam_normals(q)
         q = clip(q, top + .012 * np.cos((np.arctan2(q.P[:, 0] - s * .1, q.P[:, 2])) * 2) - q.P[:, 1])
@@ -616,7 +618,7 @@ def kerchief_bones(P):
     return w
 
 
-def collar(t, scarf, colour):
+def collar(t, scarf, colour, spread=1.):
     """the shirt's collar: it stands close about the scarf and turns over it in a narrow leaf with two short points; it never reaches the waistcoat"""
     q = joined([Piece(p.P, p.T, p.N) for p in scarf])
     d = Drum(q.P, q.T, cz=-.01, low=1.45, high=1.62, H=60).ease(2)
@@ -627,34 +629,40 @@ def collar(t, scarf, colour):
     tip = (1 - back) ** 5
     ring = gaussian_filter(np.maximum.reduce([d.rad(b, y + 0 * a) for y in (1.55, 1.54, 1.53)]), 2)
     rows, shade = [], []
-    for y, q, c in ((1.500, .000, .5), (1.556 - .010 * tip, .003, .85), (1.564 - .012 * tip, .007, 1.08), (1.560 - .015 * tip, .012, 1.06), (1.546 - .020 * tip, .015 + .003 * tip, 1.), (1.532 - .028 * tip, .017 + .007 * tip, .9)):
-        r_, y = ring + q, y + .012 * back
+    for y, q, c in ((1.500 - .035 * back, .000, .5), (1.556 - .010 * tip, .003, .85), (1.564 - .012 * tip, .007, 1.08), (1.560 - .015 * tip, .012, 1.06), (1.546 - .020 * tip, .015 + .003 * tip, 1.), (1.532 - .028 * tip, .017 + .007 * tip, .9)):
+        r_, y = ring + q * spread, y + .012 * back
         rows.append(d.c + np.stack([np.sin(b) * r_, 0 * b + y, np.cos(b) * r_], 1))
         shade.append(np.full(len(a), c))
     return [turned(sheet(rows, np.asarray(colour) * 1.03, 'linen', .85, t, both=True, shade=np.concatenate(shade), W=kerchief_bones(np.array(rows).reshape(-1, 3))))]
 
 
+# mm. reach: how far the brim goes; roll: up (or down) at the sides; dip: down in front and behind; wave: how uneven the brim is; taper, pinch,
+# crease, dents, rise: the crown; plait: links in a plaited band
+HATS = dict(
+    sheriff=dict(reach=94, roll=84, dip=13, tall=122, base=49, wave=4., pinch=.20, taper=32, rise=7, crease=17, dents=9),
+    drifter=dict(reach=186, roll=9, dip=9, tall=78, base=47, wave=4., pinch=.02, taper=24, rise=3, crease=1, dents=0),  # broad and flat, dipping in front
+    slouch=dict(reach=116, roll=-46, dip=4, tall=86, base=50, wave=12., pinch=.16, taper=30, rise=4, crease=10, dents=9, plait=26))  # old and soft: Amos's
+
+
 def hat(colour, band, style='sheriff', fine=1.):
     """felt, in millimetres about the middle of the eyes: a crown pinched in front, a wide brim rolled up at the sides"""
     n = int(48 * fine)
-    if style == 'sheriff':
-        reach, roll, dip, tall, base = 94, 84, 13, 122, 49
-    else:  # the drifter's: broad and flat, dipping in front
-        reach, roll, dip, tall, base = 186, 9, 9, 78, 47
+    S = HATS[style]
+    reach, roll, dip, tall, base = (S[k] for k in ('reach', 'roll', 'dip', 'tall', 'base'))
 
     def brim(u, t):
         a = u * 2 * np.pi
         x, z = np.sin(a), np.cos(a)
         r = t * t
         w = reach * t
-        return np.array([(94 + w) * x, base + 2 * x + 3 * z + roll * r * r * np.abs(x) ** 2.8 - dip * r * z * z + 5 * r * np.sin(3 * a + .5) * .8 - 3 * t, -76 + (112 + w * .80) * z])
+        return np.array([(94 + w) * x, base + 2 * x + 3 * z + roll * r * r * np.abs(x) ** 2.8 - dip * r * z * z + S['wave'] * r * np.sin(3 * a + .5) - 3 * t, -76 + (112 + w * .80) * z])
 
     def crown(u, t):
         a = u * 2 * np.pi
         x, z = np.sin(a), np.cos(a)
         pinch = np.exp(-((np.abs(a if a < np.pi else a - 2 * np.pi) - .55) / .34) ** 2) * step(.45, 1, t)
-        r = 1 - (.20 if style == 'sheriff' else .02) * pinch
-        return np.array([(96 - (32 if style == 'sheriff' else 24) * t * t - 6 * t * z) * x * r, base - 3 + 2 * x + 3 * z + tall * t - (8 + 20 * z * z) * t ** 3, -76 + (113 - 27 * t * t) * z * r - 6 * t])
+        r = 1 - S['pinch'] * pinch
+        return np.array([(96 - S['taper'] * t * t - 6 * t * z) * x * r, base - 3 + 2 * x + 3 * z + tall * t - (8 + 20 * z * z) * t ** 3, -76 + (113 - 27 * t * t) * z * r - 6 * t])
     parts = []
 
     def felt(f, k, m=n, c=1., flip=False, weave='felt', col=colour, rough=.94, worn=0., shade=None):
@@ -681,8 +689,8 @@ def hat(colour, band, style='sheriff', fine=1.):
         e = crown(u, 1)
         x, z = e[0] * (1 - t), (e[2] + 82) * (1 - t)
         r = t
-        rise = (7 if style == 'sheriff' else 3) * np.sin(min(r * 2.4, 1) * np.pi / 2)
-        dent = (17 if style == 'sheriff' else 1) * np.exp(-(x / 13) ** 2) * step(0, .35, r) * step(-90, -40, z) + (9 if style == 'sheriff' else 0) * np.exp(-((np.abs(x) - 42) / 14) ** 2) * np.exp(-((z - 40) / 26) ** 2) * step(0, .2, r)
+        rise = S['rise'] * np.sin(min(r * 2.4, 1) * np.pi / 2)
+        dent = S['crease'] * np.exp(-(x / 13) ** 2) * step(0, .35, r) * step(-90, -40, z) + S['dents'] * np.exp(-((np.abs(x) - 42) / 14) ** 2) * np.exp(-((z - 40) / 26) ** 2) * step(0, .2, r)
         return np.array([x, e[1] * (1 - r) + (tall + base - 14) * r + rise - dent, z - 82])
     P, T, N, U = grid(n, int(6 * k + .5), top)
     if N[:, 1].sum() < 0:
@@ -693,14 +701,19 @@ def hat(colour, band, style='sheriff', fine=1.):
     parts.append(dict(P=P, T=T[ok], N=N, U=P[:, [0, 2]] / 1000, c=np.outer(1 - .18 * deep, colour), weave='felt', rough=.94))
 
     def ribbon(u, t):
-        e = crown(u, .035 + .21 * t)
+        e = crown(u, .035 + (.13 if 'plait' in S else .21) * t)
         o = 2.2 + 1.2 * np.sin(np.clip(t, 0, 1) * np.pi) ** .4
+        if 'plait' in S:  # three thongs over and under one another
+            o = 1.5 + np.sin(np.clip(t, 0, 1) * np.pi) ** .5 * (4 + 1.6 * np.sin(u * 2 * np.pi * S['plait'] + (6 if t > .5 else -6) * (t - .5)))
         return e + np.array([np.sin(u * 2 * np.pi), 0, np.cos(u * 2 * np.pi)]) * o
-    P, T, N, U = grid(n, 4 if fine > .6 else 2, ribbon)
+    many = S['plait'] * 5 if 'plait' in S and fine > .6 else n
+    P, T, N, U = grid(many, 4 if fine > .6 else 2, ribbon)
     if (N * (P - [0, 60, -76])).sum() < 0:
         T, N = T[:, ::-1], -N
     s = 1 - .35 * (np.abs(U[:, 1] - .5) > .45)
-    parts.append(dict(P=P, T=T, N=N, U=U * [.6, .03], c=np.outer(s, band), weave='linen', rough=.6))
+    if 'plait' in S:
+        s = s * (1 + .45 * np.sin(U[:, 0] * 2 * np.pi * S['plait'] + np.where(U[:, 1] > .5, 6, -6) * (U[:, 1] - .5)))
+    parts.append(dict(P=P, T=T, N=N, U=U * [.6, .03], c=np.outer(s, band), weave='leather' if 'plait' in S else 'linen', rough=.6))
     for q in parts:  # to the head it sits on
         q['P'] = (q['P'] - [0, 0, -76]) * [.88, 1, .92] + [0, 0, -76]
         q['N'] = q['N'] / [.88, 1, .92]
@@ -710,7 +723,7 @@ def hat(colour, band, style='sheriff', fine=1.):
 
 def hat_brim(style='sheriff'):
     """the brim as a leaning oval, for the shade it throws on the face: mm"""
-    return dict(sheriff=dict(y=47, z=-76, rx=160, rz=168), drifter=dict(y=43, z=-76, rx=246, rz=240))[style]
+    return dict(sheriff=dict(y=47, z=-76, rx=160, rz=168), drifter=dict(y=43, z=-76, rx=246, rz=240), slouch=dict(y=42, z=-76, rx=172, rz=180))[style]
 
 
 def holster(t, colour, side=-1, y=.925, gun=True):

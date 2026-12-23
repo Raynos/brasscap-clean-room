@@ -16,15 +16,16 @@ import { KbmInput } from './kbm';
 import { TouchInput } from './touch';
 import {
   defaultSettings,
-  isUiAction,
+  passes,
   type Action,
   type ButtonOpts,
   type Device,
+  type Holder,
   type InputSettings,
 } from './types';
 
-export type { Action, ButtonOpts, Device, InputSettings } from './types';
-export { ACTIONS, UI_ACTIONS, defaultSettings, isUiAction } from './types';
+export type { Action, ButtonOpts, Device, Holder, InputSettings } from './types';
+export { ACTIONS, PANEL_ACTIONS, UI_ACTIONS, defaultSettings, isUiAction } from './types';
 export { lookCurve, stickResponse } from './curves';
 export { requestGyroPermission } from './gyro';
 
@@ -53,7 +54,13 @@ export interface Input {
 
   /** Gameplay context changes how raw input maps to look speed. */
   setLookScale(scale: number): void;
-  /** false while a menu is open: gameplay actions are swallowed, UI actions still fire. */
+  /**
+   * Take the input off the player, or give it back, by name (types.ts `Holder`): gameplay is his again
+   * when nobody has it, so whoever lets go gives back what was before and never plain "on".
+   */
+  take(who: Holder, on: boolean): void;
+  heldBy(who: Holder): boolean;
+  /** The nameless holder (tests, tools): false swallows gameplay actions, UI actions still fire. */
   setEnabled(gameplay: boolean): void;
   readonly enabled: boolean;
   /** Desktop: ask for pointer lock on the canvas (call from a click). */
@@ -106,6 +113,7 @@ class InputImpl implements Input, Core {
 
   private _device: Device = guessDevice();
   private _enabled = true;
+  private readonly holders = new Set<Holder>();
   private _lookScale = 1;
   private pendX = 0;
   private pendY = 0;
@@ -128,6 +136,9 @@ class InputImpl implements Input, Core {
 
   get enabled(): boolean {
     return this._enabled;
+  }
+  get menu(): boolean {
+    return this.holders.has('panel') || this.holders.has('other');
   }
   get lookScale(): number {
     return this._lookScale;
@@ -172,7 +183,7 @@ class InputImpl implements Input, Core {
   }
 
   private gate(a: Action): boolean {
-    return this._enabled || isUiAction(a);
+    return this._enabled || passes(a, this.holders);
   }
   down(a: Action): boolean {
     return this.gate(a) && this.actions.down(a);
@@ -236,6 +247,17 @@ class InputImpl implements Input, Core {
   }
 
   setEnabled(gameplay: boolean): void {
+    this.take('other', !gameplay);
+  }
+
+  heldBy(who: Holder): boolean {
+    return this.holders.has(who);
+  }
+
+  take(who: Holder, on: boolean): void {
+    if (on) this.holders.add(who);
+    else this.holders.delete(who);
+    const gameplay = this.holders.size === 0;
     if (gameplay === this._enabled) return;
     this._enabled = gameplay;
     if (!gameplay) {

@@ -18,8 +18,9 @@ export interface Rec {
 
 const mech = (S: Fx, t: number, f: number, amp: number) => S.nz({ t, ft: 'bandpass', f, q: 1.4, a: 0.0003, d: 0.012, amp });
 
+/** Each `amp` is set by `measure.py levels`: as loud as the code-made sound it stands in for, a little over it on a phone. */
 export const REC: Partial<Record<SfxName, Rec>> = {
-  shot_revolver: { clip: 'revolver', amp: 1, low: [150, 50, 0.16, 0.7] },
+  shot_revolver: { clip: 'revolver', amp: 0.45, low: [150, 50, 0.16, 0.65] },
   shot_lever: { clip: 'rifle', amp: 1, low: [130, 45, 0.18, 0.7] },
   shot_coachgun: { clip: 'shotgun', amp: 1.1, low: [110, 34, 0.3, 0.9] },
   shot_buffalo: { clip: 'buffalo', amp: 1.2, low: [100, 26, 0.5, 1] },
@@ -44,9 +45,9 @@ export const REC: Partial<Record<SfxName, Rec>> = {
   snort: { clip: 'snort', amp: 0.6 },
   mount: { clip: 'saddle', amp: 0.6 },
   train_bell: { clip: 'engine_bell', amp: 0.6 },
-  coupler_clank: { clip: 'coupler', amp: 0.8, low: [110, 55, 0.14, 0.4] },
+  coupler_clank: { clip: 'coupler', amp: 0.65, low: [110, 55, 0.14, 0.4] },
   steam_burst: { clip: 'steam', amp: 0.7 },
-  brake_screech: { clip: 'brakes', amp: 0.6 },
+  brake_screech: { clip: 'brakes', amp: 0.5 },
   queen_roar: { clip: 'queen_roar', amp: 1.1, low: [46, 28, 3.2, 0.7] },
   queen_bite: { clip: 'queen_bite', amp: 1.1, low: [90, 34, 0.35, 0.6] },
   wyrm_roar: { clip: 'wyrm_roar', amp: 1, low: [60, 36, 1.6, 0.5] },

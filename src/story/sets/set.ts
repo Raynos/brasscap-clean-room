@@ -7,6 +7,7 @@
 // moment. A set of its own only says where the drifter stands when it is over
 // (`leave`), and that is the same place whether the scene was watched or not.
 import * as THREE from 'three';
+import { disposeTree } from '../../render/dispose';
 import type { Game } from '../../game/game';
 import type { Vehicle } from '../../game/train';
 import type { HumanLook } from '../../chars/humanoid';
@@ -132,14 +133,7 @@ export abstract class SceneSet {
   /** A thing that is only there for the scene. */
   add<T extends THREE.Object3D>(o: T, to: THREE.Object3D = this.g.gfx.scene): T {
     to.add(o);
-    this.after(() => {
-      o.removeFromParent();
-      o.traverse((m) => {
-        const geo = (m as THREE.Mesh).geometry as THREE.BufferGeometry | undefined;
-        // (sculpted things are kept for the next time: props/ marks them)
-        if (geo && !geo.userData.kept) geo.dispose();
-      });
-    });
+    this.after(() => disposeTree(o));
     return o;
   }
 

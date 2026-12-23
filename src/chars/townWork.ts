@@ -67,7 +67,7 @@ export class TownWork {
 
     if (job === 'horse') {
       const horse = this.horse = new Steed(STEEDS.horse_wild, 18);
-      horse.root.position.set(0,0,.805);
+      horse.root.position.set(0,0,.8125);
       horse.root.rotation.y = Math.PI / 2;
       this.station.add(horse.root);
     }
