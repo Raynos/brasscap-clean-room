@@ -13,7 +13,7 @@
 (() => {
   const { game: g, bus, THREE } = window.__bc;
   const Q = { t0: g.time, met: -1, won: -1, died: -1, taken: 0, hits: 0, rolls: 0, shots: 0, landed: 0, onBody: 0, hitAt: -1, swings: 0, tonics: 0, drunk: 0, hid: 0, up: 0, gap: 0, gapMax: 0, tells: {}, immune: false, log: [], path: [], falls: 0, deaths: 0, off: 0, leaps: 0, where: '' };
-  let bellT = 0, barrelT = 0, leapt = -9, leaps = true;
+  let bellT = 0, barrelT = 0, upT = 0, leapt = -9, leaps = true;
   let BOSS = '';
   let o = {};
   let n = 0;
@@ -69,8 +69,9 @@
   };
   const held = [];
   let nextId = 20;
-  const tap = (act, frames = 3) => {
-    for (const b of document.querySelectorAll(`[data-act="${act}"]`)) {
+  const tap = (act, frames = 3) => tapAny(document.querySelectorAll(`[data-act="${act}"]`), frames);
+  const tapAny = (els, frames = 3) => {
+    for (const b of els) {
       const r = b.getBoundingClientRect();
       const cs = getComputedStyle(b);
       if (r.width < 8 || cs.visibility === 'hidden' || cs.display === 'none') continue;
@@ -279,6 +280,16 @@
         return;
       }
     } else baitT = 0;
+    // she has gone up on a roof: up the ladder after her, when the glass offers it
+    upT = rd && boss && boss.wpos.y - pl.pos.y > 1.6 ? upT + 0.1 : 0;
+    if (upT > (o.person ? 1.5 : 0.5)) {
+      const p = g.hud.promptEl;
+      if (p.classList.contains('on') && /Climb up/.test(g.hud.promptText.textContent) && tapAny([p])) {
+        Q.climbs = (Q.climbs ?? 0) + 1;
+        upT = -1;
+        return;
+      }
+    }
     if (hp < g.state.maxHp * (o.drink ?? 0.5) && g.time > healAt) {
       healAt = g.time + 1.5;
       if (tap('heal')) Q.tonics++;
@@ -351,7 +362,7 @@
       taken: Q.taken,
       hits: Q.hits,
       hp: `${g.state.hp}/${g.state.maxHp}`,
-      leaps: Q.leaps, drunk: Q.drunk, tonics: Q.tonics,
+      leaps: Q.leaps, climbs: Q.climbs, drunk: Q.drunk, tonics: Q.tonics,
       rolls: Q.rolls,
       shots: Q.shots,
       landed: Q.landed,
