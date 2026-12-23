@@ -26,6 +26,8 @@ for (const [id, pick] of [['mq11', 'lever_express'], ['mq12', 'rev_engraved']] a
   st.save.quests[id] = { state: 'ready', objective: def.objectives.length, count: 0 };
   if (!log.turnIn(id, pick)) throw new Error(`${id} was not handed in`);
 }
+// (the pumps may be started by the scene at the valve wheel, not by the hand-in)
+recordWorldScript(st, 'pumps:running');
 if (log.stateOf('mq13') !== 'active') throw new Error(`quest 13 has not begun: ${log.stateOf('mq13')}`);
 writeFileSync(out, JSON.stringify({ ...raw, ...st.save }));
 console.log(`level ${st.level}, $${st.save.money}, quest 13:`, st.save.quests.mq13, st.save.equipped);
