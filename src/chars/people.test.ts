@@ -21,6 +21,16 @@ describe('people budgets', () => {
   const foes = ENEMIES.filter((e) => e.rig === 'humanoid');
   const foeIds = new Set(foes.flatMap((e) => [e.id, e.look]));
 
+  it('softens the lamp across Agnes’s cheeks without adding a second mesh or more faces', () => {
+    const look = NPC_LOOKS.agnes!;
+    const before = buildHumanoid({ ...look, softLight: false }, 7);
+    const after = buildHumanoid(look, 7);
+    const g = after.mesh.geometry;
+    expect(g.index!.count).toBe(before.mesh.geometry.index!.count);
+    expect(g.getAttribute('normal').count).toBe(g.getAttribute('position').count);
+    expect(after.material.uniforms.uRim!.value).toBeLessThan(before.material.uniforms.uRim!.value);
+  });
+
   it('the drifter fits the hero budget', () => {
     const n = tris(lookFor('drifter'), 1);
     out.push(`hero drifter ${n}`);

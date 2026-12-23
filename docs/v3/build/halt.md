@@ -57,8 +57,8 @@ The two grades have separate shoulders. The spur crosses open timber
 where the bank drops. In the gap between tracks the hollow uses Main
 Street’s sky in the first study. The [second study](choices/halt/water-phone.jpg)
 compares that with a smaller, darker pool on the simulated phone.
-[Desktop comparison](choices/halt/water-desktop.jpg). The wall and post
-now appear upside down. Three ripples break the amber streak. It is a
+[Desktop comparison](choices/halt/water-desktop.jpg). The plum wall meets violet sky.
+Three fine ripples break the amber door light. It is a
 painted reflection and cannot show a moving train or a passing rider.
 Ballast raised the same three cells from 14,342 to 17,750 triangles.
 
@@ -71,8 +71,8 @@ second points left around the notice board. Worn planks and four lanterns
 lead to the last arrow on the rail. The north bench moved 55 cm toward
 the door. All 71 solids and the bench used by the story stayed put.
 
-Two lights, four reused lanterns and 555 static triangles take the three
-cells to 18,305 triangles. Eighteen of twenty views kept the same draws.
+Two lights, four reused lanterns and 619 static triangles take the three
+cells to 18,369 triangles. Eighteen of twenty views kept the same draws.
 The two close views of the hollow added one each, 114 to 115 on the
 simulated phone and 162 to 163 on desktop. The signs are readable over
-the route. A casing still clips the last letter on the distant cage board.
+the route. Both faces of the cage sign now clear their support posts.

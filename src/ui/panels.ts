@@ -808,7 +808,7 @@ export class Panels {
     const walk = primary?.questId === 'mq01' && this.deps.state.save.quests.mq01?.objective === 2
       ? liftWalk(this.deps.player.pos) : undefined;
     if (primary && walk) {
-      this.walkingAim = {...walk.pts[0]!, last:walk.pts.length === 1, remaining:walk.walk};
+      this.walkingAim = {...walk.pts[0]!, last:walk.pts.length === 1, remaining:walk.walk, leg:walk.leg};
       this.guided.length = this.wps.length;
       this.guided[0] = {...primary, ...this.walkingAim};
       for (let i=1; i<this.wps.length; i++) this.guided[i] = this.wps[i]!;

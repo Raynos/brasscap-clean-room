@@ -186,3 +186,137 @@ describe('the gaps between the cars', () => {
     expect(r.hints[1]).toMatch(/^Run at the gap/);
   });
 });
+
+// The train adopts a new rider inside update(), after the drop.
+function leaveDeck(tr: Train) {
+  tr.riding = null;
+}
+
+// A tap has a lower apex than holding Jump. Drop into the pocket with no
+// run-up. Count only a grounded exit aboard, never a rescue or a fall.
+function dropIn(r: Ride, car: number, x: number, z: number, deck: number) {
+  const { pl, tr, op, frame } = r;
+  const v = tr.vehicles[car]!;
+  const d = v.model.decks[deck]!;
+  const local = new THREE.Vector3();
+  input.inject.move(0, 0);
+  // Drain the previous tap's short input buffer before dropping again.
+  for (let i = 0; i < 6; i++) frame();
+  tr.jump(300);
+  op.put(v, local.set(x, d.y + 0.16, z));
+  pl.teleport(pl.pos.x, pl.pos.y, pl.pos.z, v.yaw, false);
+  leaveDeck(tr);
+  pl.grounded = false;
+  const caught = op.caught;
+  for (let i = 0; i < 9; i++) {
+    if (i && !pl.grounded) tr.velocity(v, pl.platformVel);
+    frame();
+  }
+  const start = tr.toLocal(v, pl.pos, new THREE.Vector3());
+  if (!pl.grounded || tr.riding !== v || op.caught !== caught || Math.hypot(x - start.x, z - start.z) > 0.18)
+    throw Error(`Missed drop on ${car} at ${x},${z}: ${start.toArray()}`);
+  return { start, v, caught };
+}
+
+function escapePocket(r: Ride, car: number, x: number, z: number, heading: number, tap: boolean, deck: number) {
+  const { g, pl, tr, op, frame, dt } = r;
+  const { start, v, caught } = dropIn(r, car, x, z, deck);
+  const local = new THREE.Vector3();
+  const dx = Math.sin(heading * Math.PI / 4), dz = Math.cos(heading * Math.PI / 4);
+  input.inject.move(-dx, dz);
+  for (let i = 0; i < Math.round(3 / dt); i++) {
+    g.cam.yaw = v.yaw;
+    if (tap && i % Math.round(0.4 / dt) === 0) input.inject.tap('jump');
+    frame();
+    if (op.caught !== caught) break;
+    if (!pl.grounded || !tr.riding) continue;
+    tr.toLocal(v, pl.pos, local);
+    const across = tap && !heading && v.model.kind === 'flatcar';
+    const clear = across ? local.z > 3.82 : (local.x - start.x) * dx + (local.z - start.z) * dz > 1.2;
+    if (tr.riding !== v || clear) return i + 1;
+  }
+  return 0;
+}
+
+// Both loads have the same seven footprints. The first three starts cover
+// the approach. The others lie between cases, kegs, and the forward stack.
+const freightGaps = [
+  [-0.7, -4.3], [0, -4.35], [0.6, -4.25],
+  [-0.85, -1.48], [-0.3, -1.78], [0.94, -1.22],
+  [-0.08, 0.13], [-0.74, 0.75], [0.77, 1.4], [-0.62, 3.1],
+] as const;
+
+// Eight headings with and without Jump. Some face a wall or open air.
+// Each pocket needs a way out. On freight, straight ahead with short
+// taps must get right through the last stack, even from the far end.
+it('escapes the pockets from caboose to engine in three seconds', async () => {
+  const r = await ride(1 / 30);
+  const failed: string[] = [];
+  function check(car: number, x: number, z: number, deck = 0) {
+    const where = `${car} at ${x},${z}`;
+    const walk: number[] = [], jump: number[] = [];
+    for (let h = 0; h < 8; h++) {
+      walk.push(escapePocket(r, car, x, z, h, false, deck));
+      jump.push(escapePocket(r, car, x, z, h, true, deck));
+    }
+    if (!walk.some(Boolean) || (!deck && !jump.some(Boolean))) failed.push(where);
+    if (deck) {
+      // The last platform has a wall ahead and no car behind. Up its
+      // ladder is the way forward. A sideways shuffle alone won't do.
+      const { v, caught } = dropIn(r, car, x, z, deck);
+      r.tr.climb(v);
+      for (let i = 0; i < 90 && !r.tr.riding; i++) r.frame();
+      const at = r.tr.toLocal(v, r.pl.pos, new THREE.Vector3());
+      if (r.op.caught !== caught || r.tr.riding !== v || at.y < v.model.decks[0]!.y - 0.1) failed.push(where + ' ladder');
+    }
+    if ((car === 3 || car === 6) && !jump[0]) failed.push(where + ' forward');
+  }
+  for (let car = 7; car >= 0; car--) {
+    const m = r.tr.vehicles[car]!.model;
+    if (m.kind === 'flatcar') {
+      for (const [x, z] of freightGaps) check(car, x, z);
+    } else {
+      // Both sides of the cupola, unbroken roofs, and the ends of
+      // every lower landing a fall between two cars can reach.
+      for (const [i, d] of m.decks.entries()) {
+        if (d.maxZ - d.minZ < 2) check(car, 0, (d.minZ + d.maxZ) / 2, i);
+        else for (const z of [d.minZ + 0.65, d.maxZ - 0.65]) check(car, 0, z, i);
+      }
+    }
+  }
+  expect(failed).toEqual([]);
+}, 180_000);
+
+// A fall through a coupling may need the opening's catch. It only counts
+// once the feet are back on a car and at least a body clear of the gap.
+it('gets clear of all seven couplings within three seconds', async () => {
+  const { g, pl, tr, op, frame, dt } = await ride(1 / 30);
+  for (let car = 7; car >= 1; car--) {
+    const v = tr.vehicles[car]!, deck = v.model.decks[0]!;
+    const next = tr.vehicles[car - 1]!;
+    const gap = (v.front + v.off - next.off + next.rear) / 2;
+    let exits = 0;
+    for (let h = 0; h < 8; h++) for (const tap of [false, true]) {
+      input.inject.move(0, 0);
+      for (let i = 0; i < 6; i++) frame();
+      tr.jump(300);
+      op.put(v, new THREE.Vector3(0, deck.y + 0.04, deck.maxZ - 0.72));
+      const p = tr.toWorld(v, new THREE.Vector3(0, 4.6, gap), new THREE.Vector3());
+      pl.teleport(p.x, p.y, p.z, v.yaw, false);
+      pl.grounded = false;
+      leaveDeck(tr);
+      for (let i = 0; i < Math.round(3 / dt); i++) {
+        if (i === 1) tr.velocity(v, pl.platformVel);
+        if (i === 4) input.inject.move(-Math.sin(h * Math.PI / 4), Math.cos(h * Math.PI / 4));
+        g.cam.yaw = v.yaw;
+        if (tap && i >= 4 && (i - 4) % 12 === 0) input.inject.tap('jump');
+        frame();
+        if (pl.grounded && tr.riding && Math.abs(tr.toLocal(v, pl.pos, p).z - gap) > 0.7) {
+          exits++;
+          break;
+        }
+      }
+    }
+    expect(exits, NAMES[car]).toBeGreaterThan(0);
+  }
+}, 180_000);

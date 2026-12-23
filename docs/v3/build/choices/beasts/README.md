@@ -185,3 +185,10 @@ bush 35 cm from the pied steer's root was cleared without moving the
 other nine animals. [The shoulder](shoulder-simulated.jpg) follows the
 blade down to the elbow. The pale patch crosses the joint. The change
 brings a standing steer to 896 triangles near and a lying one to 744.
+
+[The worker-built yard](yard-worker-simulated.jpg) starts from New Game
+on the title screen. The worker returned all eleven placements. One skin
+with 55 bones reached the simulated gate view, 6,592 triangles per pass.
+The live dog test also plays the step, sit and wag against the kneeling
+courier. Peak hand distance from the moving crown was 2.82 cm across
+30 and 60 Hz.

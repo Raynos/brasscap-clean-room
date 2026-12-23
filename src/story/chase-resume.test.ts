@@ -6,6 +6,9 @@ import { QuestLog } from '../game/quests/questlog';
 import { PlayerState } from '../game/rules/player-state';
 import { MemoryStorage, readSave, writeSave } from '../game/rules/save';
 import { Chase } from './chase';
+import { getScene } from './scenes';
+import { CatchSet } from './sets/catch';
+import { heldSecs } from './held';
 import type { Story } from './story';
 
 afterEach(() => bus.clear());
@@ -16,12 +19,12 @@ function ranch(state: PlayerState) {
   const muzzle = vi.fn();
   const game = {
     state, player, gfx: { scene: new Scene() }, terrain: { heightAt: () => 250 },
-    horse: { mounted: true }, cam: {}, physics: { shot: () => null }, vfx: { muzzle, tracer: vi.fn() },
+    horse: { mounted: true, present: true, pos: new Vector3(431, 250, 250), call: vi.fn() }, cam: {}, physics: { shot: () => null }, vfx: { muzzle, tracer: vi.fn() },
   };
-  const st = { step: () => state.save.quests.mq03!.objective, page: { hint: vi.fn() }, bark: vi.fn() };
+  const st = { step: () => state.save.quests.mq03!.objective, page: { hint: vi.fn() }, bark: vi.fn(), keyName: () => 'Mount' };
   const chase = new Chase(game as unknown as Game, st as unknown as Story);
   log.markWorld.running = () => chase.at;
-  return { state, log, chase, player, muzzle };
+  return { state, log, chase, player, muzzle, horse: game.horse };
 }
 
 function reload(state: PlayerState) {
@@ -58,7 +61,12 @@ it('restores the pursuit, a half-finished throw and the empty saddle before taki
   const c = reload(b.state);
   c.chase.update(1 / 60);
   expect(c.chase.caught).toBe(true);
-  c.chase.land();
+  const clearSaddle = vi.fn((p: Vector3) => p.clone());
+  const cut = new CatchSet({ horse: { clearSaddle } } as unknown as Game, { chase: c.chase } as Story, getScene('catch')!);
+  cut.strike();
+  cut.strike();
+  expect(clearSaddle).toHaveBeenCalledOnce();
+  expect(clearSaddle.mock.results[0]!.value).toEqual(c.chase.at);
   bus.emit('script', { key: 'foreman:caught' });
   expect(c.state.save.quests.mq03!.objective).toBe(4);
   expect(c.state.inv.has('lazy_k_deed')).toBe(false);
@@ -76,6 +84,39 @@ it('restores the pursuit, a half-finished throw and the empty saddle before taki
   expect(d.state.inv.count('lazy_k_deed')).toBe(1);
   expect(d.state.save.quests.mq03!.state).toBe('ready');
   for (const stage of [a, b, c, d]) stage.chase.body?.dispose();
+});
+
+it('points to the bay until mounted, then the foreman, then the bag', () => {
+  const { horse, chase } = ranch(start(3));
+  horse.mounted = false;
+  chase.update(1 / 30);
+  expect(chase.at).toBe(horse.pos);
+  for (let i = 0; i < Math.ceil(heldSecs('3.10') * 30); i++) chase.update(1 / 30);
+  expect(chase.body).toBeTruthy();
+  expect(chase.at).toBe(horse.pos);
+  horse.mounted = true;
+  expect(chase.at).toBe(chase.pos);
+  chase.body?.dispose();
+});
+
+it('checks his horse short of a stationary rider and can still be pursued on foot', () => {
+  const s = start(3);
+  s.setFlag('chase:s', 2);
+  s.setFlag('chase:time', 60);
+  const { player, horse, chase } = ranch(s);
+  player.pos.set(436, 250, 257);
+  for (let i = 0; i < 450; i++) {
+    chase.update(1 / 30);
+    expect(chase.pos.distanceTo(player.pos)).toBeGreaterThan(7);
+    expect(chase.caught).toBe(false);
+  }
+  horse.mounted = false;
+  for (let i = 0; i < 100 && !chase.caught; i++) {
+    player.pos.addScaledVector(chase.pos.clone().sub(player.pos).normalize(), 5 / 30);
+    chase.update(1 / 30);
+  }
+  expect(chase.caught).toBe(true);
+  chase.body?.dispose();
 });
 
 it('parks a horse for a legacy collect save without a saved run', () => {

@@ -1,5 +1,22 @@
 import { expect, it } from 'vitest';
-import { bearing, openingTurn } from './gun-guide';
+import { bearing, LegTurn, openingTurn } from './gun-guide';
+
+it('faces the engine once after a fight and yields permanently to a look', () => {
+  const turn = new LegTurn();
+  const step = (leg:number, fight = false, drag = false, yaw = 1.6) => turn.follow(leg,yaw,fight,drag,.1);
+  expect(step(1)).toBe(false);
+  expect(step(1,true)).toBe(false);
+  expect(step(1)).toBe(true);
+  expect(step(1,false,true)).toBe(false);
+  expect(step(1)).toBe(false);
+  expect(step(2,false,false,Math.PI*2-.1)).toBe(false);
+  expect(step(3)).toBe(true);
+  for (let i=0;i<15;i++) step(3);
+  expect(step(3)).toBe(false);
+  expect(step(4,true)).toBe(false);
+  expect(step(4,false,true)).toBe(false);
+  expect(step(4)).toBe(false);
+});
 
 it('tracks the car underfoot, then the next bend even close to the lift', () => {
   const aim = {x:5, y:3, z:2, last:false, remaining:7};

@@ -5,7 +5,7 @@ import { bus } from '../core/events';
 import { COUNT } from '../story/roll';
 import { arena } from './arena.node';
 import { HUNT, QUEEN } from './queen-logic';
-import { Holds } from './train-hold';
+import { Holds, LIP, aloft, overDeck } from './train-hold';
 
 describe('who has the train', () => {
   it('nobody, until somebody takes hold', () => {
@@ -38,6 +38,33 @@ describe('who has the train', () => {
   });
 });
 
+describe('a jump on a moving car', () => {
+  it('goes round a bend with the car: where they jumped from is still under them', () => {
+    // a bend of 60 m at 15 m/s, jumped 4 m forward of the middle: 0.8 s in the air
+    let x = 0.4;
+    let z = 4;
+    const dt = 1 / 60;
+    const turn = (15 / 60) * dt;
+    let yaw = 0;
+    for (let t = 0; t < 0.8; t += dt) {
+      const o = aloft(x, z, turn);
+      x += o.x;
+      z += o.z;
+      yaw += turn;
+    }
+    // back into the car's own frame
+    expect(x * Math.cos(yaw) - z * Math.sin(yaw)).toBeCloseTo(0.4);
+    expect(x * Math.sin(yaw) + z * Math.cos(yaw)).toBeCloseTo(4);
+  });
+
+  it('comes down on the roof', () => {
+    const d = { minX: -1.4, maxX: 1.4 };
+    expect(overDeck(0.7, d)).toBe(0.7);
+    expect(overDeck(-1.9, d)).toBeCloseTo(-1.4 + LIP);
+    expect(overDeck(2.5, d)).toBeCloseTo(1.4 - LIP);
+  });
+});
+
 describe('the ending, from the kill to its last frame', () => {
   it('stands at the Halt until the story lets it go, whatever the hunt does', async () => {
     const a = await arena({ level: 18 });
@@ -57,7 +84,7 @@ describe('the ending, from the kill to its last frame', () => {
     bus.emit('enemy:killed', { uid: 1, defId: QUEEN, level: 18, pos: { x: 0, y: 0, z: 0 }, rare: false, elite: false, boss: true });
     // (the story, with the player standing calm: 0.35 s of quiet, 3 s, 1 s of black; and 14 s after "Here.")
     const takes = 4.35;
-    const here = takes + COUNT.length + 3;
+    const here = takes + COUNT.length + 10;
     const gives = here + 14;
     let took = false;
     let gave = false;
