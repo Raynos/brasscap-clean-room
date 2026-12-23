@@ -12,7 +12,8 @@
 //   __fight.report()   // how long, how much of it she could not be hit, every warning's length
 (() => {
   const { game: g, bus, THREE } = window.__bc;
-  const Q = { t0: g.time, met: -1, won: -1, died: -1, taken: 0, hits: 0, rolls: 0, shots: 0, landed: 0, onBody: 0, hitAt: -1, swings: 0, tonics: 0, drunk: 0, hid: 0, up: 0, gap: 0, gapMax: 0, tells: {}, immune: false, log: [], path: [], falls: 0, deaths: 0, off: 0, where: '' };
+  const Q = { t0: g.time, met: -1, won: -1, died: -1, taken: 0, hits: 0, rolls: 0, shots: 0, landed: 0, onBody: 0, hitAt: -1, swings: 0, tonics: 0, drunk: 0, hid: 0, up: 0, gap: 0, gapMax: 0, tells: {}, immune: false, log: [], path: [], falls: 0, deaths: 0, off: 0, leaps: 0, where: '' };
+  let bellT = 0, barrelT = 0, leapt = -9, leaps = true;
   let BOSS = '';
   let o = {};
   let n = 0;
@@ -168,7 +169,16 @@
         foe = m;
       }
     }
-    if (foe) {
+    // (the Deacon's bells: what the line on the glass says to shoot, once it has been read)
+    const bells = BOSS === 'boss_deacon' ? g.systems.find((s) => s.bells)?.bells.filter((b) => b.tolling) ?? [] : [];
+    bellT = bells.length ? bellT + 1 / 60 : 0;
+    const clear = (q) => g.physics.lineOfSight(g.gfx.camera.position, q);
+    const bell = bellT > (o.person ? 2.5 : 0.5) ? bells.map((b) => new __bc.THREE.Vector3(b.pos.x, b.pos.y - 0.42, b.pos.z)).filter(clear).sort((a, b) => a.distanceTo(pl.pos) - b.distanceTo(pl.pos))[0] : null;
+    if (bell) {
+      const e = g.gfx.camera.position;
+      const w = o.person && Q.shots > 4 ? hand.wide * 0.08 : 0;
+      look(Math.atan2(bell.x - e.x, bell.z - e.z) + w, Math.atan2(bell.y - e.y, Math.hypot(bell.x - e.x, bell.z - e.z)));
+    } else if (foe) {
       foe.center(c);
       if (o.person) {
         // where they were when the eye last caught up, a wide one now and then, and a look about every ten seconds
@@ -245,6 +255,15 @@
       }
     }
     if (pl.mode === 'roll') return;
+    // Bess's barrels: over them, on the one button
+    if (rd && g.trainFight?.barrels.coming(pl.pos)) {
+      if (!barrelT) leaps = Math.random() < (o.person ? 0.75 : 1);
+      barrelT += 0.1;
+      if (leaps && barrelT > (o.person ? 0.55 : 0.4) && g.time > leapt + 1) {
+        leapt = g.time;
+        if (tap('jump') || tap('dodge')) Q.leaps++;
+      }
+    } else barrelT = 0;
     // Crowe behind his plate: what the line on the glass says to do (for a person, once it has been read)
     if (boss && boss.mem.vent > 0 && !(boss.openT > 0)) {
       baitT += 0.1;
@@ -274,7 +293,7 @@
     }
     const d = foe.wpos.distanceTo(pl.pos);
     const gunOut = g.combat.stance === 'gun';
-    const wantGun = o.arms === 'gun' || (o.arms !== 'blade' && (d > 6 || (gunOut && d > 3.2)));
+    const wantGun = !!bell || o.arms === 'gun' || (o.arms !== 'blade' && (d > 6 || (gunOut && d > 3.2)));
     if (wantGun !== gunOut) {
       if (n % 30 === 0) tap('holster');
       return;
@@ -291,6 +310,15 @@
     // (a press while she is loading fires what is home and drops the rest: with a finger tapping all the time she had
     // one round in the gun from the first empty to the last)
     if (wantGun && g.combat.loading) return;
+    // (nobody shoots at a wall because there is a man behind it: he goes to where he can see him)
+    if (wantGun && !bell) {
+      foe.center(c);
+      const e = g.gfx.camera.position, k = Math.max(0, 1 - ((foe.radius ?? 0.5) + 0.5) / c.distanceTo(e));
+      if (!clear(c.sub(e).multiplyScalar(k).add(e))) {
+        if (!rd) move(side * 0.4, 0.8);
+        return;
+      }
+    }
     if (o.person) {
       if (hand.away) return;
       if (wantGun && n % 24) return;
@@ -321,7 +349,7 @@
       taken: Q.taken,
       hits: Q.hits,
       hp: `${g.state.hp}/${g.state.maxHp}`,
-      drunk: Q.drunk, tonics: Q.tonics,
+      leaps: Q.leaps, drunk: Q.drunk, tonics: Q.tonics,
       rolls: Q.rolls,
       shots: Q.shots,
       landed: Q.landed,
