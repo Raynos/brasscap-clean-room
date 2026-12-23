@@ -3,7 +3,8 @@ import { Rng } from '../../core/noise';
 import type { Dresser } from '../dress';
 import type { KeepOut } from '../scatter';
 import { brasscapBacks } from '../props/backs';
-import { PAINT, WOOD, barrel, bench, building, campfire, crate, fence, hitchingPost, lampPost, telegraphPole, tent, trough, wagon, waterTower, well, windmill } from '../props/town';
+import { building } from './frontier';
+import { PAINT, WOOD, barrel, bench, campfire, crate, fence, hitchingPost, lampPost, telegraphPole, tent, trough, wagon, waterTower, well, windmill } from '../props/town';
 
 const E = Math.PI / 2; // facing east (+x)
 const W = -Math.PI / 2; // facing west
@@ -27,19 +28,19 @@ export function buildBrasscap(d: Dresser, keep: KeepOut[]): void {
   keep.push({ x: 228, z: 88, r: 50 });
 
   // ------------------------------------------------ west side, north to south
-  building(d, WEST_X, 58, E, { w: 9, d: 9, h: 3.6, wall: WOOD.grey, trim: WOOD.dark, front: 1.7, frontStyle: 'square', door: 'single', windows: 2, lit: 2, sign: 'Sheriff', chimney: true, seed: 1 });
-  building(d, WEST_X, 78, E, { w: 11, d: 11, h: 6.5, wall: PAINT.green, trim: PAINT.pale, front: 1.5, frontStyle: 'stepped', porch: 'balcony', door: 'double', windows: 2, upper: 4, lit: 1, sign: 'Mesa House', signSub: 'Rooms · Baths', seed: 2 });
-  building(d, WEST_X, 89.5, E, { w: 8, d: 9, h: 3.5, wall: WOOD.raw, trim: WOOD.black, front: 2.0, frontStyle: 'peak', door: 'single', windows: 2, lit: 2, sign: "Fitch's Guns", signBg: '#2c2420', chimney: true, seed: 3 });
-  building(d, WEST_X, 107, E, { w: 8, d: 8, h: 3.5, wall: PAINT.cream, trim: PAINT.blue, front: 1.6, frontStyle: 'square', door: 'single', windows: 2, lit: 1, sign: 'Doc Halloran', signSub: 'Physician & Surgeon', signBg: '#39485a', seed: 4 });
-  building(d, WEST_X, 118.5, E, { w: 8.5, d: 9, h: 3.5, wall: WOOD.tan, trim: WOOD.dark, front: 1.6, frontStyle: 'stepped', door: 'single', windows: 2, lit: 0, sign: 'Undertaker', signBg: '#221c1a', seed: 5 });
+  building(d, WEST_X, 58, E, { w: 9, d: 9, h: 3.6, wall: WOOD.grey, trim: WOOD.dark, front: 2.1, frontStyle: 'square', door: 'single', windows: 2, lit: 2, finish: 'sawn', cover: 'shingle', sign: 'Sheriff', chimney: true, seed: 1 });
+  building(d, WEST_X, 78, E, { w: 11, d: 11, h: 6.5, wall: PAINT.green, trim: PAINT.pale, front: 1.5, frontStyle: 'stepped', porch: 'balcony', door: 'double', windows: 2, upper: 4, lit: 1, finish: 'scroll', sign: 'Mesa House', signSub: 'Rooms · Baths', seed: 2 });
+  building(d, WEST_X, 89.5, E, { w: 8, d: 9, h: 3.5, wall: WOOD.raw, trim: WOOD.black, front: 2.0, frontStyle: 'peak', door: 'single', windows: 2, lit: 2, finish: 'sawn', cover: 'board', sign: "Fitch's Guns", signBg: '#2c2420', chimney: true, seed: 3 });
+  building(d, WEST_X, 107, E, { w: 8, d: 8, h: 3.5, wall: PAINT.cream, trim: PAINT.blue, front: 2.0, frontStyle: 'square', door: 'single', windows: 2, lit: 1, finish: 'scroll', cover: 'tin', sign: 'Doc Halloran', signSub: 'Physician & Surgeon', signBg: '#39485a', seed: 4 });
+  building(d, WEST_X, 118.5, E, { w: 8.5, d: 9, h: 3.5, wall: WOOD.tan, trim: WOOD.dark, front: 1.9, frontStyle: 'stepped', door: 'single', windows: 2, lit: 0, finish: 'sawn', cover: 'board', sign: 'Undertaker', signBg: '#221c1a', seed: 5 });
 
   // ------------------------------------------------ east side
-  building(d, EAST_X, 52, W, { w: 8, d: 8, h: 3.5, wall: PAINT.mustard, trim: WOOD.dark, front: 1.6, frontStyle: 'square', door: 'single', windows: 2, lit: 2, sign: 'Telegraph', signSub: 'Western Territorial', seed: 6 });
-  building(d, EAST_X, 61.8, W, { w: 9, d: 10, h: 3.8, wall: PAINT.blue, trim: PAINT.pale, front: 1.9, frontStyle: 'peak', door: 'double', windows: 2, lit: 0, sign: 'Cattlemens Bank', signBg: '#27323f', seed: 7 });
-  building(d, EAST_X, 75.2, W, { w: 14, d: 13, h: 6.6, wall: PAINT.red, trim: 0xc89a3c, front: 1.9, frontStyle: 'stepped', porch: 'balcony', door: 'batwing', windows: 4, upper: 5, lit: 2, sign: 'The Brass Bell', signSub: 'Saloon', signBg: '#5a1c16', chimney: true, seed: 8 });
-  building(d, EAST_X, 98, W, { w: 11, d: 11, h: 3.8, wall: WOOD.tan, trim: WOOD.red, front: 2.0, frontStyle: 'square', door: 'double', windows: 2, lit: 1, sign: 'Quint Mercantile', signSub: 'Dry Goods · Provisions', seed: 9 });
-  building(d, EAST_X, 109.6, W, { w: 8, d: 8, h: 3.5, wall: WOOD.grey, trim: PAINT.green, front: 1.6, frontStyle: 'peak', door: 'single', windows: 2, lit: 1, sign: 'Assay Office', seed: 10 });
-  building(d, EAST_X, 121.6, W, { w: 12, d: 10, h: 4.2, wall: WOOD.raw, trim: WOOD.dark, door: 'barn', windows: 2, lit: 1, sign: 'Brasscap Depot', signSub: 'Freight · The Long Drop', porch: 'roof', seed: 11 });
+  building(d, EAST_X, 52, W, { w: 8, d: 8, h: 3.5, wall: PAINT.mustard, trim: WOOD.dark, front: 2.0, frontStyle: 'square', door: 'single', windows: 2, lit: 2, finish: 'scroll', cover: 'shingle', sign: 'Telegraph', signSub: 'Western Territorial', seed: 6 });
+  building(d, EAST_X, 61.8, W, { w: 9, d: 10, h: 3.8, wall: PAINT.blue, trim: PAINT.pale, front: 1.9, frontStyle: 'peak', door: 'double', windows: 2, lit: 0, siding: 'clap', finish: 'scroll', cover: 'tin', sign: 'Cattlemens Bank', signBg: '#27323f', seed: 7 });
+  building(d, EAST_X, 75.2, W, { w: 14, d: 13, h: 6.6, wall: PAINT.red, trim: 0xb08234, front: 1.9, frontStyle: 'stepped', porch: 'balcony', door: 'batwing', windows: 4, upper: 5, lit: 2, siding: 'batten', finish: 'scroll', porchCol: 0x7a2f24, sign: 'The Brass Bell', signSub: 'Saloon', signBg: '#5a1c16', chimney: true, seed: 8 });
+  building(d, EAST_X, 98, W, { w: 11, d: 11, h: 3.8, wall: WOOD.tan, trim: WOOD.red, front: 2.0, frontStyle: 'square', door: 'double', windows: 2, lit: 1, finish: 'scroll', cover: 'shingle', sign: 'Quint Mercantile', signSub: 'Dry Goods · Provisions', seed: 9 });
+  building(d, EAST_X, 109.6, W, { w: 8, d: 8, h: 3.5, wall: WOOD.grey, trim: PAINT.green, front: 1.9, frontStyle: 'peak', door: 'single', windows: 2, lit: 1, finish: 'sawn', cover: 'tin', sign: 'Assay Office', seed: 10 });
+  building(d, EAST_X, 121.6, W, { w: 12, d: 10, h: 4.2, wall: WOOD.raw, trim: WOOD.dark, door: 'barn', windows: 2, lit: 1, finish: 'sawn', cover: 'board', sign: 'Brasscap Depot', signSub: 'Freight · The Long Drop', porch: 'roof', seed: 11 });
 
   // ------------------------------------------------ off the street
   // Reed Livery: a big barn and corral west of town
@@ -87,7 +88,7 @@ export function buildBrasscap(d: Dresser, keep: KeepOut[]): void {
   }
   // the first house a traveller comes to: the stage office, its front and its lamp turned up the road to meet him
   const STAGE = Math.atan2(250 - 248.5, 8 - 37.5);
-  building(d, 248.5, 37.5, STAGE, { w: 7, d: 6, h: 3.2, wall: PAINT.mustard, trim: WOOD.dark, front: 1.5, frontStyle: 'square', door: 'single', windows: 2, lit: 2, sign: 'Overland Stage', signSub: 'Fort Mercy · Mail · Express', signBg: '#2c2420', deck: 1.6, chimney: true, seed: 19 });
+  building(d, 248.5, 37.5, STAGE, { w: 7, d: 6, h: 3.2, wall: PAINT.mustard, trim: WOOD.dark, front: 2.0, frontStyle: 'square', door: 'single', windows: 2, lit: 2, finish: 'sawn', cover: 'shingle', sign: 'Overland Stage', signSub: 'Fort Mercy · Mail · Express', signBg: '#2c2420', deck: 1.6, chimney: true, seed: 19 });
   keep.push({ x: 248.5, z: 37.5, r: 9 });
   d.place(248.5, 37.5, STAGE, (m) => {
     // trunks off the last coach, a mail sack, the bench the driver waits on
