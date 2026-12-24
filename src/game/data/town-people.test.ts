@@ -4,9 +4,9 @@ import { CLIP_NAMES } from '../../chars/humanAnim';
 import { LOOKS } from '../../chars/looks';
 import { PARTS, partsAt, standAt, wayLength } from './town-people';
 
-describe('who has a place on Main Street', () => {
-  it('has more of them at each stage, and children only once they come home', () => {
-    const n = ([1, 2, 3, 4] as const).map((s) => partsAt(s).length);
+describe('who has a place in town', () => {
+  it.each(['street', 'halt', 'hill'] as const)('has more of them at each stage in the %s, and children only once they come home', (place) => {
+    const n = ([1, 2, 3, 4] as const).map((s) => partsAt(s).filter((p) => (p.place ?? 'street') === place).length);
     for (let i = 1; i < 4; i++) expect(n[i]).toBeGreaterThan(n[i - 1]!);
     expect(n[0]).toBeLessThanOrEqual(3);
     // (a body is a draw, and one more in the sun's map)

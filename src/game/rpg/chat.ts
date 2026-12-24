@@ -79,8 +79,8 @@ export class Chat {
     }
     const p = this.game.player.pos;
     for (const f of this.town.folk) {
-      // (a child has nobody's recorded voice)
-      if (!f.out || f.part?.child) continue;
+      // (a child has nobody's recorded voice, and what these say is said on Main Street)
+      if (!f.out || f.part?.child || (f.part?.place ?? 'street') !== 'street') continue;
       const dist = Math.hypot(f.pos.x - p.x, f.pos.z - p.z);
       if (dist >= HEAR) continue;
       out.push({ name: f.look.includes('woman') ? 'A townswoman' : f.look === 'miner' ? 'A miner' : 'A townsman',

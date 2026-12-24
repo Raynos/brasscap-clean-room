@@ -14,6 +14,7 @@ import { B } from '../chars/humanoid';
 import { forwardSeat } from '../chars/gait';
 import { STEED, STEEDS, Steed } from '../chars/steed';
 import { MareSeat } from '../chars/mareSeat';
+import { TACK_FLAG, tackOf } from './data/tack';
 import { HorseRefuge } from './horse-refuge';
 import { MareHearing } from '../chars/mareLife';
 import { bus } from '../core/events';
@@ -203,6 +204,12 @@ export class Horse implements System {
     this.body.root.visible = false;
     castsDynamic(this.body.root);
     g.gfx.scene.add(this.body.root);
+    const dress = (): void => {
+      const tack = tackOf(g.state.save.flags[TACK_FLAG])?.tack;
+      if (tack) this.body.dress({ ...tack, bought: true });
+    };
+    dress();
+    bus.on('item:used', ({ itemId }) => { if (tackOf(itemId)) dress(); });
 
     const w = g.physics.world;
     this.rb = w.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, -400, 0));

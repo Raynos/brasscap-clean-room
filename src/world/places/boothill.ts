@@ -24,6 +24,7 @@ import { GROUPS_WORLD } from '../../physics/physics';
 import { CELL, type Dresser } from '../dress';
 import { crag } from './crag';
 import { building } from './frontier';
+import { hillStages } from './hill-stages';
 import { WOOD, barrel, crate, lanternBody, made } from '../props/town';
 import { familyRail, gravePiece } from './graves';
 import { roadEdge } from '../roads';
@@ -2265,6 +2266,7 @@ export function buildBootHill(d: Dresser, keep: KeepOut[]): void {
   buildHangingTree(d);
   buildRobbersDig(d);
   buildCrypt(d);
+  hillStages(d);
   sowGraves(d);
   sowPassRows(d);
   sowTheDead(d, keep);

@@ -144,6 +144,17 @@ export const PARTS: readonly Part[] = [
   { id: 'halt-porter', place: 'halt', from: 4, to: 4, look: HE!, wears: 0x147553, at: on(-3.2, 0), way: [on(-5.3, -9.6), on(-5.2, 0.6)], pace: 1.1, load: 'trunk' },
   { id: 'halt-chase-1', place: 'halt', from: 4, to: 4, look: SHE!, wears: 0xa8763f, child: 0.68, at: on(-9, 8), way: [on(-14.2, 7.9), on(-7.4, 7.9), on(-5.9, 7.0)], pace: 2.4 },
   { id: 'halt-chase-2', place: 'halt', from: 4, to: 4, look: HE!, wears: 0x3a6c96, child: 0.72, at: on(-9, 8), way: [on(-14.2, 7.9), on(-7.4, 7.9), on(-5.9, 7.0)], pace: 2.4, phase: 0.06 },
+
+  // ================================================================ Boot Hill
+  { id: 'at-amos', place: 'hill', from: 2, to: 3, look: SHE!, wears: 0x39485a, at: { x: 151.6, z: 233.5 }, yaw: N, act: 'bowed' },
+  { id: 'roofer', place: 'hill', from: 3, to: 3, look: HIM!, wears: 0xa07a34, at: { x: 143.9, z: 228.3 }, yaw: W, act: 'work' },
+  { id: 'roofer-too', place: 'hill', from: 3, to: 3, look: HAND!, wears: 0x5e6a42, at: { x: 144.4, z: 224.9 }, yaw: E - 0.3, act: 'talk' },
+  { id: 'mourns-1', place: 'hill', from: 4, to: 4, look: HER!, wears: 0x39485a, at: { x: 148.0, z: 228.3 }, yaw: N, act: 'bowed' },
+  { id: 'mourns-2', place: 'hill', from: 4, to: 4, look: HE!, wears: 0x46505a, at: { x: 148.8, z: 228.4 }, yaw: N - 0.2, act: 'lean' },
+  { id: 'mourns-child', place: 'hill', from: 4, to: 4, look: SHE!, wears: 0xe0d5b8, child: 0.66, at: { x: 147.4, z: 228.6 }, yaw: N + 0.3, act: 'bowed' },
+  { id: 'crew-widow', place: 'hill', from: 4, to: 4, look: SHE!, wears: 0x4a3a44, at: { x: 150.3, z: 228.7 }, yaw: N + 0.4, act: 'bowed' },
+  { id: 'visits-amos', place: 'hill', from: 4, to: 4, look: HIM!, wears: 0x7a8a6a, at: { x: 151.6, z: 233.6 }, yaw: N, act: 'bowed' },
+  { id: 'to-chapel', place: 'hill', from: 4, to: 4, look: HAND!, wears: 0xc9bda0, at: { x: 143.6, z: 231.3 }, yaw: E - 0.6, act: 'talk', waves: true },
 ];
 
 export const partsAt = (stage: Stage): Part[] => PARTS.filter((p) => stage >= p.from && stage <= p.to);

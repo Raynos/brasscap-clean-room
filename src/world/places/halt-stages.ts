@@ -166,7 +166,7 @@ function stall(d: Dresser, m: MeshBuilder): void {
   m.push().translate(-11.7, DECK, 6.35);
   const [w, hw] = [2.7, 1.35];
   planks(m, [-hw, 0.05, 0.25], [w, 0, 0], [0, 0.88, 0], shade(RAIL_GREEN, 1.1), 41, { bw: 0.22 });
-  for (const x of [-hw, hw]) planks(m, [x, 0.05, -0.25], [0, 0, 0.5], [0, 0.88, 0], shade(RAIL_GREEN, 0.9), 43, { bw: 0.22 });
+  for (const s of [-1, 1]) planks(m, [s * hw, 0.05, s * 0.25], [0, 0, -s * 0.5], [0, 0.88, 0], shade(RAIL_GREEN, 0.9), 43, { bw: 0.22 });
   slab(m, 0, 0.97, 0, w + 0.16, 0.06, 0.66, shade(WOOD.tan, 1.05), 'xXyYzZ');
   for (const x of [-hw, hw]) for (const z of [-0.95, 0.55]) baulk(m, [x, 0, z], [x, z < 0 ? 2.65 : 2.2, z], 0.08, 0.08, WOOD.raw, { caps: 2, seed: 5 });
   // the awning, green and gold by turns, its hem cut in tongues

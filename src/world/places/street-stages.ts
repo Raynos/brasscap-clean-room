@@ -90,7 +90,7 @@ function frameOf(m: MeshBuilder, w: number, dep: number, h: number): void {
   const col = 0xc99a5c;
   const t = (a: V3, b: V3, k = 1, s = 0.1): void => baulk(m, a, b, s, s, shade(col, k), { caps: 0, seed: 5 });
   for (const z of [0, -dep / 2, -dep]) t([-w / 2, 0.26, z], [w / 2, 0.26, z], 0.8, 0.16);
-  planks(m, [-w / 2, 0.36, -dep], [w, 0, 0], [0, 0, dep * 0.72], shade(col, 0.95), 9, { bw: 0.24 });
+  planks(m, [w / 2, 0.36, -dep], [-w, 0, 0], [0, 0, dep * 0.72], shade(col, 0.95), 9, { bw: 0.24 });
   const n = Math.round(w / 0.9);
   for (let i = 0; i <= n; i++) {
     const x = -w / 2 + (w * i) / n;
@@ -127,9 +127,12 @@ function sidePaint(d: Dresser, back: number): void {
       const y = 0.3 + (3.14 * i) / n;
       const to = back >= 8.9 ? 8.9 : back + 0.55 * Math.sin(i * 2.4) + 0.3 * Math.sin(i * 5.1);
       const c = shade(0xc7963a, 0.94 + 0.1 * ((i * 7) % 5) / 4);
-      planks(m, [-4.06, y, -0.12], [0, 0, 0.12 - to], [0, 3.14 / n - 0.012, 0], c, 30 + i, { bw: 0.3 });
+      // (round the window in the middle of the wall)
+      const window = y > 0.8 && y < 2.62;
+      for (const [a, b] of window ? [[0.12, 3.34], [4.76, to]] as const : [[0.12, to]] as const)
+        if (b > a + 0.1) planks(m, [-4.1, y, -a], [0, 3.14 / n - 0.012, 0], [0, 0, a - b], c, 30 + i, { bw: 0.3 });
     }
-    for (const z of [-0.06, ...(back >= 8.9 ? [-8.96] : [])]) baulk(m, [-4.07, 0.25, z], [-4.07, 3.5, z], 0.16, 0.05, PAINT.pale, { caps: 0, seed: 2 });
+    for (const z of [-0.06, ...(back >= 8.9 ? [-8.96] : [])]) slab(m, -4.11, 1.88, z, 0.05, 3.26, 0.16, PAINT.pale, 'xzZ');
   });
 }
 
@@ -147,8 +150,8 @@ function sheerlegs(d: Dresser): void {
     m.push().translate(0.1, 4.05, 0.05).rotate(0, -0.22, -0.42);
     m.box(0, 0, 0, w + 0.1, h + 0.1, 0.06, shade(WOOD.grey, 0.75), 0);
     d.sign(m, 'The Company', 0, 0, 0.036, w, h, { bg: '#d9d2bf', ink: '#1c1614', border: '#7a1f18', sub: 'Holds the paper on this street' });
-    baulk(m, [-w * 0.44, -h * 0.42, 0.07], [w * 0.44, h * 0.4, 0.07], 0.22, 0.02, 0x2f7a55, { caps: 3, seed: 1 });
-    baulk(m, [-w * 0.42, h * 0.4, 0.08], [w * 0.43, -h * 0.4, 0.08], 0.22, 0.02, 0x2f7a55, { caps: 3, seed: 2 });
+    baulk(m, [-w * 0.44, -h * 0.42, 0.07], [w * 0.44, h * 0.4, 0.07], 0.22, 0.03, 0x2f7a55, { caps: 3, seed: 1, up: [0, 0, 1] });
+    baulk(m, [-w * 0.42, h * 0.4, 0.08], [w * 0.43, -h * 0.4, 0.09], 0.22, 0.03, 0x2f7a55, { caps: 3, seed: 2, up: [0, 0, 1] });
     // (one post came away with it)
     baulk(m, [w * 0.4, -h * 0.5 - 1.0, -0.09], [w * 0.4, h * 0.55, -0.09], 0.13, 0.11, shade(WOOD.dark, 1.1), { caps: 3, seed: 3 });
     m.pop();

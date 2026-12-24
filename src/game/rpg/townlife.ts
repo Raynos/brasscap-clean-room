@@ -19,7 +19,8 @@ import type { Game } from '../game';
 import { numberOf, voiceOfLook } from '../../story/small-talk';
 import { remarkSecs } from '../../story/voices';
 import type { Stage } from '../data/town-stages';
-import { PARTS, standAt, type Part } from '../data/town-people';
+import { PARTS, PLACE_Y, standAt, type Part } from '../data/town-people';
+import { during, STAGE_PLACES } from '../data/town-stages';
 import { streetLimit } from '../extras/town-talk';
 import { inHand } from './in-hand';
 import { riderPost } from '../horse-logic';
@@ -52,6 +53,8 @@ import {
 const TOWN = { x: 228, z: 88, y: 250, r: 120 };
 /** A drifter on the road stops for the drifter this close, and for a fight this close. */
 const PASS_STOP = 1.6;
+/** The Halt and Boot Hill have people about while the drifter is this near, and they stay down this long after a fight. */
+const AWAY = { r: 90, high: 30, down: 5 };
 const FIGHT_NEAR = 40;
 const WALKS: Record<string, HumanAnim['walk']> = {
   townsman_a: 'old', townswoman_a: 'brisk', townsman_b: 'heavy', miner: 'tired',
@@ -218,6 +221,7 @@ export class TownLife {
     this.workers ??= roomStaff();
     this.workers?.update(g.gfx.scene, p, dt, !!alarm, alarm, g.world?.dresser.hinges, (w) => g.world.dresser.now(w));
     this.updateFolk(dt, inTown, !!alarm);
+    this.updateAway(dt, fighting);
     if (this.speaking) {
       if (g.time >= this.until || !this.speaking.out || fighting || alarm) {
         this.speaking = undefined;
@@ -229,6 +233,42 @@ export class TownLife {
   }
 
   // ------------------------------------------------------------------ townsfolk
+
+  private ducks = 0;
+  /** Those with a place at the Halt or on Boot Hill: no doors there, so from a fight they get down where they are. A scene there brings its own people. */
+  private updateAway(dt: number, fighting: boolean): void {
+    const g = this.game;
+    const p = g.player.pos;
+    const scene = g.story?.director.scene;
+    this.ducks = fighting ? AWAY.down : Math.max(0, this.ducks - dt);
+    let built = false;
+    for (const f of this.folk) {
+      const place = f.part?.place;
+      if (!place || place === 'street') continue;
+      const at = STAGE_PLACES[place];
+      const here = Math.abs(p.y - PLACE_Y[place]) < AWAY.high && Math.hypot(p.x - at.x, p.z - at.z) < AWAY.r;
+      if (!here || (scene && !scene.free) || !during({ ...f.part!, place }, g.world.dresser.stages[place])) {
+        if (f.out) this.goIn(f);
+        continue;
+      }
+      if (!f.out) {
+        if (built && !f.human) continue;
+        built ||= !f.human;
+        this.takePlace(f);
+      } else if (this.ducks > 0) {
+        const a = f.anim!;
+        if (!a.isPlaying('cower')) a.play('cower');
+        a.speed = 0;
+        a.update(dt);
+      } else {
+        if (f.anim!.isPlaying('cower')) {
+          f.anim!.stop('cower');
+          if (f.part!.act) f.anim!.play(f.part!.act);
+        }
+        this.atPlace(f, dt);
+      }
+    }
+  }
 
   /** The doors a body can walk out of: ground under the step and a clear line to the lane. */
   private openDoors(): number[] {
@@ -262,7 +302,7 @@ export class TownLife {
     if (!inTown) {
       // nobody about while the drifter is away: everyone indoors, bodies hidden
       for (const f of this.folk) {
-        if (f.out) this.goIn(f);
+        if (f.out && (f.part?.place ?? 'street') === 'street') this.goIn(f);
       }
       return;
     }
@@ -274,6 +314,7 @@ export class TownLife {
     let built = false;
     for (const f of this.folk) {
       if (f.part) {
+        if ((f.part.place ?? 'street') !== 'street') continue;
         if (stage < f.part.from || stage > f.part.to) {
           if (f.out) this.goIn(f);
           f.fled = false;
@@ -404,7 +445,7 @@ export class TownLife {
     // (whoever goes to and fro takes it up where the way begins)
     if (from && part.way) f.t = -(part.phase ?? 0);
     const s = standAt(part, f.t);
-    if (!from) f.pos.set(s.x, TOWN.y, s.z);
+    if (!from) f.pos.set(s.x, f.groundY, s.z);
     this.stoodOn(f, true);
     f.yaw = from ? f.yaw : s.yaw;
     const a = f.anim!;
@@ -416,8 +457,11 @@ export class TownLife {
     const g = this.game;
     if (f.part?.up) f.groundY = g.terrain.heightAt(f.pos.x, f.pos.z) + f.part.up;
     else {
-      const gy = g.physics.groundY(f.pos.x, (now ? TOWN.y : f.groundY) + (now ? 3 : 1.6), f.pos.z, now ? 6 : 4);
-      f.groundY = gy > -Infinity ? gy : g.terrain.heightAt(f.pos.x, f.pos.z);
+      const land = g.terrain.heightAt(f.pos.x, f.pos.z);
+      // (the first look is from over whatever they may stand on: a boardwalk, the platform)
+      const from = !now ? f.groundY + 1.6 : (f.part?.place === 'hill' ? land : PLACE_Y[f.part?.place ?? 'street']) + 3;
+      const gy = g.physics.groundY(f.pos.x, from, f.pos.z, now ? 8 : 4);
+      f.groundY = gy > -Infinity ? gy : land;
     }
     if (now) f.pos.y = f.groundY;
   }

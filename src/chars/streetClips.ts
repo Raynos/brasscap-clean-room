@@ -27,6 +27,11 @@ export const STREET_CLIPS: Record<string, ClipDef> = {
   hurry: loop(3, [0, { head: [0.42, 0, 0], spine: [0.12, 0, 0] }], [0.5, { head: [0.36, 0.12, 0], spine: [0.12, 0, 0] }], [1, { head: [0.42, 0, 0], spine: [0.12, 0, 0] }]),
   /** Hand over hand on a rope that comes down from over their heads. */
   haul: loop(1.8, [0, { armL: [-2.2, 0, 0.1], foreL: [-0.5, 0, 0], armR: [-1.2, 0, -0.1], foreR: [-1.1, 0, 0], chest: [-0.12, 0.12, 0], head: [-0.35, 0, 0] }], [0.5, { armL: [-1.2, 0, 0.1], foreL: [-1.1, 0, 0], armR: [-2.2, 0, -0.1], foreR: [-0.5, 0, 0], chest: [-0.12, -0.12, 0], head: [-0.35, 0, 0] }], [1, { armL: [-2.2, 0, 0.1], foreL: [-0.5, 0, 0], armR: [-1.2, 0, -0.1], foreR: [-1.1, 0, 0], chest: [-0.12, 0.12, 0], head: [-0.35, 0, 0] }]),
+  /** Down on their hams with their arms over their heads (the knees come of the hips). */
+  cower: {
+    dur: 1.6, loop: true, upper: true, fadeIn: 0.18, fadeOut: 0.6,
+    keys: [0, 0.5, 1].map((t) => ({ t, hips: [0, -0.4, -0.06], r: { spine: [0.42, 0, 0], chest: [0.3, t === 0.5 ? 0.05 : 0, 0], head: [0.35, t === 0.5 ? -0.08 : 0.04, 0], armL: [-2.1, 0, -0.15], foreL: [-1.9, 0, -0.35], armR: [-2.1, 0, 0.15], foreR: [-1.9, 0, 0.35] } })),
+  },
   /** A brush up and down a wall. */
   paint: loop(1.7, [0, { armR: [-2.3, 0, -0.1], foreR: [-0.35, 0, 0], armL: [-0.2, 0, 0.15], foreL: [-0.7, 0, 0], head: [-0.32, 0, 0] }], [0.5, { armR: [-1.1, 0, -0.1], foreR: [-0.75, 0, 0], armL: [-0.2, 0, 0.15], foreL: [-0.7, 0, 0], head: [-0.05, 0, 0] }], [1, { armR: [-2.3, 0, -0.1], foreR: [-0.35, 0, 0], armL: [-0.2, 0, 0.15], foreL: [-0.7, 0, 0], head: [-0.32, 0, 0] }]),
 };
