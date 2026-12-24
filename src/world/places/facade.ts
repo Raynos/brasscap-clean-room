@@ -1139,7 +1139,7 @@ export function drift(m: MeshBuilder, ax: number, az: number, bx: number, bz: nu
   });
   // (the street's own earth, with grit in it: darker and redder than that, each was a plate laid on the ground)
   const c = (y: number, k: number): Col => shade(0xa66c4e, k * (0.92 + 0.5 * y));
-  m.grainPush(3);
+  m.grainPush(4);
   for (let i = 0; i < n; i++) {
     const p = ring[i]!;
     const q = ring[i + 1]!;

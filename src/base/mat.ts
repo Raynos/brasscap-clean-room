@@ -130,12 +130,25 @@ const built = Fn(([gloss]: any) => {
   const where = smoothstep(0.54, 0.66, texture(c, q.div(7.3).add(0.63)).r);
   const stone = float(1).sub(D.r.mul(where).mul(0.3)).mul(float(1).add(D.g.sub(0.5).mul(0.22).mul(where.mul(0.8).add(0.2))));
   out.assign(mix(out, stone.mul(float(1).add(runs.mul(0.6))), stoneK));
-  // (a bed of broken stone, the railway's: fist-sized pieces, each a tone of its own, dark where they part. Bare, the
-  // stone between the ties was a sheet of felt)
-  If(g4.y.greaterThan(0.5), () => {
-    const some = step(0.5, texture(c, q.div(1.9).add(0.17)).b);
-    const bit = texture(d, q.add(some.mul(0.37)).div(mix(1.15, 1.7, some)));
-    out.assign(bit.g.sub(0.5).mul(1.1).add(1).mul(float(1).sub(bit.r.mul(0.62))));
+  // (a bed of broken stone, the railway's: three sizes of angular stones over one another, each a tone of its own with its
+  // faces and its shadow. Bare, the stone between the ties was a sheet of felt; drawn as one net of cells, crazy paving)
+  If(g4.y.greaterThan(0.75), () => {
+    const sun = normalize(air.sunDir.xz);
+    const near = fall(8, 26, length(positionWorld.sub(cameraPosition))).toVar();
+    const far = texture(d, q.div(1.05)).g.sub(0.5).mul(0.45).add(0.92).toVar();
+    const bed = mix(far, float(0.5), near).toVar();
+    If(near.greaterThan(0.002), () => {
+      for (const [cell, turn, seed] of [[0.1, 0.4, 3], [0.135, 1.3, 17], [0.18, 2.2, 29]] as const) {
+        const st = stoneAt(p.xz, sun, cell, turn, seed, float(1));
+        bed.mulAssign(st.dark.mul(near).mul(-0.45).add(1));
+        bed.assign(mix(bed, st.tone.mul(0.55).add(0.72).mul(dot(st.lean, sun).mul(0.8).add(1)), st.cover.mul(near)));
+      }
+    });
+    out.assign(bed);
+  }).ElseIf(g4.y.greaterThan(0.25), () => {
+    // (dust heaped by the wind: the ground's own tooth, a little finer)
+    const lump = (p: any) => texture(c, p.div(1.1)).b.mul(0.6).add(texture(c, p.div(0.53).add(0.3)).g.mul(0.4));
+    out.assign(lump(q).sub(lump(q.add(vec2(0.012, 0.01)))).mul(1.5).add(1));
   });
   });
   return out;
@@ -937,8 +950,9 @@ export function terrainNode(): THREE.Material {
     If(gd.lessThan(13).and(up.greaterThan(0.82)).and(vMat.lessThan(3.5)), () => {
       const k = fall(5, 13, gd).mul(flatness).mul(lie).mul(level).mul(float(1).sub(scree)).toVar();
       const lump = (p: any) => N(p.div(1.3)).b.mul(0.6).add(N(p.div(0.61).add(0.3)).g.mul(0.4));
-      alb.mulAssign(lump(wp.xz).sub(lump(wp.xz.add(sunXZ.mul(0.016)))).mul(1.9).mul(k).add(1));
       const run = smoothstep(0.44, 0.66, N(wp.xz.div(4.3).add(0.41)).g).mul(w.mul(-0.45).add(1)).toVar();
+      // (rough where the grit lies, trodden smoother between: all of one roughness it was orange peel)
+      alb.mulAssign(lump(wp.xz).sub(lump(wp.xz.add(sunXZ.mul(0.016)))).mul(run.mul(1.1).add(0.6)).mul(k).add(1));
       for (const [cell, turn, seed, most] of [[0.19, 0.5, 71, 0.4], [0.085, 1.9, 83, 0.6]] as const) {
         const st = stoneAt(wp.xz, sunXZ, cell, turn, seed, run.mul(most));
         const on = st.cover.mul(k).toVar();

@@ -23,9 +23,9 @@ export const lanternPost = (lod: number): THREE.BufferGeometry | null => joined(
  * soil, and there each foot was in an orange saucer.
  */
 export function bareFoot(g: THREE.BufferGeometry | null): THREE.BufferGeometry | null {
-  const [p, c, i] = [g?.attributes.position, g?.attributes.color, g?.index];
-  if (!g || !p || !c || !i) return g;
-  const earth = (v: number): boolean => p.getY(v) < 0.05 && c.getX(v) > 0.2 && c.getX(v) > c.getY(v) * 2.2;
+  const [p, i] = [g?.attributes.position, g?.index];
+  if (!g || !p || !i) return g;
+  const earth = (v: number): boolean => p.getY(v) < 0.06; // (the heap and its crumbs: of the rest only the posts' undersides lie so low)
   const keep: number[] = [];
   for (let k = 0; k < i.count; k += 3) {
     const t = [i.getX(k), i.getX(k + 1), i.getX(k + 2)];
