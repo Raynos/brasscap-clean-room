@@ -133,8 +133,8 @@ export function sameNumbers(v: any, kept: number[]): boolean {
 
 /** Call once the renderer is up, after `lean`. `place`: the nodes that are numbers of a thing's place, `matrixOf` the node of a picture's own matrix (three's node language is had only from its WebGPU build, which this file stays free of). Returns its counts, or null where three is not the release this was read against. */
 export function still(renderer: any, release: string, place: object[] = [], matrixOf: (t: any) => object = () => place): { on: boolean; ask: boolean; drawn: number; whole: number; why: Map<string, number> } | null {
-  const { _nodes: nodes, _bindings: bindings, _textures: textures, _attributes: attributes, backend } = renderer;
-  if (THREE.REVISION !== release || !renderer._renderObjectDirect || !nodes?.needsRefresh || !bindings?._update || !attributes || !textures || !backend?.draw) {
+  const { _nodes: nodes, _pipelines: pipelines, _bindings: bindings, _textures: textures, _attributes: attributes, backend } = renderer;
+  if (THREE.REVISION !== release || !renderer._renderObjectDirect || !nodes?.needsRefresh || !bindings?._update || !pipelines?.isReady || !attributes || !textures || !backend?.draw) {
     console.info(`three r${THREE.REVISION}: render/still.ts is off`);
     return null;
   }
@@ -430,6 +430,11 @@ export function still(renderer: any, release: string, place: object[] = [], matr
     const ro = caught;
     caught = held;
     if (ro === null) return;
+    // (its program is still being compiled beside the game, and nothing was drawn: there is nothing to go on yet)
+    if (!pipelines.isReady(ro)) {
+      if (k !== undefined) k.calm = 0;
+      return;
+    }
     if (k !== undefined && k.ro === ro && k.reads.why) {
       if (stat.ask) stat.why.set(k.reads.why, (stat.why.get(k.reads.why) ?? 0) + 1);
       return;
