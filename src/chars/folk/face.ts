@@ -85,12 +85,13 @@ export class Soft {
 
   /**
    * Bring the mesh to these weights; false if it was there already, or so near that nobody could see it
-   * (`slack` times a fiftieth of a millimetre: more for a face further off, see `slackAt`).
+   * (`slack` times a fiftieth of a millimetre: more for a face further off, see `slackAt`). `turned`: the camera
+   * is behind the head, so only the hands count, which are in the same mesh.
    */
-  set(w: Record<string, number>, yaw: [number, number], pitch: number, slack = 1): boolean {
+  set(w: Record<string, number>, yaw: [number, number], pitch: number, slack = 1, turned = false): boolean {
     let same = true;
-    for (const k in this.moves) if (Math.abs((w[k] ?? 0) - (this.on[k] ?? 0)) > 0.002 * slack) same = false;
-    for (let i = 0; i < this.balls.length; i++) {
+    for (const k in this.moves) if ((!turned || k === 'gripL' || k === 'gripR') && Math.abs((w[k] ?? 0) - (this.on[k] ?? 0)) > 0.002 * slack) same = false;
+    for (let i = 0; !turned && i < this.balls.length; i++) {
       const b = this.balls[i]!;
       if (Math.abs(b.yaw - yaw[i]!) > 0.001 * slack || Math.abs(b.pitch - pitch) > 0.001 * slack) same = false;
     }

@@ -222,3 +222,16 @@ it('turns the red rim with grip_r even at rest, in the car draw', () => {
     expect(draws).toBe(1);
   }
 });
+
+it('knows whether any car of the far train is in the picture', async () => {
+  const { anyInView } = await import('./rolling-view');
+  const camera = new THREE.PerspectiveCamera(50, 0.5, 0.1, 2000);
+  camera.updateMatrixWorld();
+  const at = (x: number, z: number) => ({ pos: new THREE.Vector3(x, 0, z) });
+  expect(anyInView([at(0, 100), at(0, 200)], camera)).toBe(false);
+  expect(anyInView([at(0, 100), at(0, -200)], camera)).toBe(true);
+  // just past the edge: he may turn before the next frame
+  const edge = Math.tan(Math.atan(Math.tan(25 * Math.PI / 180) * 0.5)) * 200;
+  expect(anyInView([at(edge + 10, -200)], camera)).toBe(true);
+  expect(anyInView([at(edge + 40, -200)], camera)).toBe(false);
+});

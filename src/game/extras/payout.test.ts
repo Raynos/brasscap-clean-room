@@ -18,7 +18,7 @@ afterEach(() => bus.clear());
 function world(state = new PlayerState(newGame())) {
   return {
     state, player: { pos: new Vector3() }, gfx: { scene: new Scene() }, terrain: { heightAt: () => 0 },
-    mines: {}, rpg: { interact: { add() {} } }, pickups: { drop: vi.fn() },
+    rpg: { interact: { add() {} } }, pickups: { drop: vi.fn() },
     vfx: { glitter: vi.fn(), dust() {} }, sound: { cue() {} }, hud: { number() {} },
   };
 }
@@ -74,6 +74,8 @@ it.each(ACTIVITIES)('credits $id on the first finish only', def => {
 it('never puts a nonrefilling chest on the ground, including behind a locked lid', () => {
   const g = world();
   g.state.inv.capacity = g.state.inv.used;
+  // (some are not there until a map is bought or the pumps run)
+  for (const c of CONTAINERS) if (c.ifFlag) g.state.setFlag(c.ifFlag, 1);
   const boxes = new Containers(g as never);
   const once = CONTAINERS.filter(c => !c.refill);
   expect(once.length).toBeGreaterThan(0);

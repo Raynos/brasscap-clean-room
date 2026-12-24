@@ -20,6 +20,9 @@ const STAND = { x: -0.62, z: 0.465, yaw: -Math.PI / 2 } as const;
 /** Main Street, by the lamp before the depot: the wagon, the pump and the water tower are all up the street from there. */
 const STREET = { x: 222.5, z: 115.5, yaw: Math.PI - 0.15 } as const;
 
+/** Amos, with the cup: before whoever is cut to the street, a step to the right. (He was left by the winding house, a hundred feet behind their back.) */
+const AMOS = { x: 224.1, z: 111.6 } as const;
+
 /** The middle of it, as seen from the lift. */
 const TOWN = { x: 228, z: 92 } as const;
 
@@ -91,6 +94,8 @@ export class LiftSet extends SceneSet {
     this.g.cam.yaw = STREET.yaw;
     this.g.cam.pitch = 0.05;
     this.faced = true;
+    if (this.st.step('mq01') === 3)
+      this.st.npcAt('amos')?.moveTo(AMOS.x, this.g.physics.groundY(AMOS.x, this.g.player.pos.y + 2, AMOS.z, 5), AMOS.z, Math.atan2(STREET.x - AMOS.x, STREET.z - AMOS.z), this.g);
     this.town();
   }
 

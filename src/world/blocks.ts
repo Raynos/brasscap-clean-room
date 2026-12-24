@@ -11,6 +11,7 @@ import { LAYER_SHADOW_FAR, LAYER_SHADOW_NEAR } from '../render/shadows';
 import { agreed, blockKey, drawnRange, LEVELS, type Band, type PieceWant, type Reach } from './blocks-logic';
 import { blockedAt, standFor, underRock, type HeightAt } from './unseen';
 import { hideOutside } from './room-view';
+import { tier } from '../base/tier';
 import { Bunch, bunching, layoutOf, type Bunched } from '../render/bunch';
 
 /** A band of what is not drawn far (blocks-logic.ts `Reach`), with the box of its triangles. */
@@ -565,7 +566,7 @@ export class Blocks {
   private readonly asked = new THREE.Vector3(Infinity, 0, 0);
 
   /**
-   * Ask whether the land hides them: of a sixteenth of the pieces a frame while the camera moves, of all
+   * Ask whether the land hides them: of a sixteenth of the pieces a call while the camera moves (`tier.hideIn`), of all
    * at once when it has jumped, of none while it stands.
    */
   private hide(cam: THREE.Vector3): void {
@@ -583,7 +584,7 @@ export class Blocks {
       this.asked.copy(cam);
     }
     if (this.left <= 0) return;
-    const n = jump ? this.all.length : Math.ceil(this.all.length / 16);
+    const n = jump ? this.all.length : Math.ceil(this.all.length / tier.hideIn);
     this.left -= n;
     for (let k = 0; k < n; k++) {
       const p = this.all[(this.next + k) % this.all.length]!;
