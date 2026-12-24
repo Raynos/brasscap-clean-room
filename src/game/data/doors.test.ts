@@ -95,6 +95,17 @@ describe('the rooms off Main Street', () => {
     expect(D.lasting(again, D.BATH)).toBe(0);
   });
 
+  it('neither is sold again while most of the last one is still to come', () => {
+    const s = newGame();
+    for (const of of [D.BATH, D.BED]) {
+      expect(D.worth(s, of)).toBe(true);
+      D.begin(s, of);
+      expect(D.worth(s, of)).toBe(false);
+      s.playSeconds += of.lasts / 2 + 1;
+      expect(D.worth(s, of)).toBe(true);
+    }
+  });
+
   it('the account keeps its name to itself until Crowe has told it', () => {
     const s = newGame();
     expect(D.reads(s, 'bank')).not.toContain('Crowe');

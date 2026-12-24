@@ -18,6 +18,8 @@ export const BED = { cost: 40, lasts: 30 * 60, flag: 'door:rested' } as const;
 export const SOAK = 0.006;
 
 export const lasting = (save: Held, of: { flag: string }): number => Math.max(0, (Number(save.flags[of.flag]) || 0) - save.playSeconds);
+/** Whether it is worth paying for again: not while most of the last one is still to come. */
+export const worth = (save: Held, of: { flag: string; lasts: number }): boolean => lasting(save, of) < of.lasts / 2;
 export function begin(save: Held, of: { flag: string; lasts: number }): void {
   save.flags[of.flag] = Math.round(save.playSeconds + of.lasts);
 }

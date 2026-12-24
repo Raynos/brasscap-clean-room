@@ -60,6 +60,8 @@ export interface RoomCtx {
   post(x: number, z: number, r: number, h: number, y?: number): void;
   light(x: number, y: number, z: number, radius: number, intensity?: number, haloScale?: number): void;
   sign(text: string, x: number, y: number, z: number, yaw: number, w: number, h: number, style?: SignStyle): void;
+  /** Daylight from a window there, cool against the lamps: in the colours only, no lamp of its own. */
+  day(x: number, y: number, z: number, radius: number, strength?: number): void;
   /** A place to work at what has just been built (spots.ts): the boots on the floor, the way they face, the height worked at, the free radius. */
   spot(id: string, job: JobName, x: number, z: number, yaw: number, surface: number, clearance: number): void;
 }
@@ -78,6 +80,8 @@ export interface RoomDef {
   /** Height of the dado's rail over the floor. */
   rail: number;
   boards: 'clap' | 'batten';
+  /** Curtains at the windows, and cool daylight in at them. */
+  curtain?: Col | undefined;
   /** Which side windows are real: all, or only an upper floor's. */
   sides: 'all' | 'upper';
   /** Barred windows in the back wall, x and y of the middle, in the building's frame. */
@@ -85,8 +89,8 @@ export interface RoomDef {
   /** A way out through the back wall that is never shut: x of its middle. */
   way?: number;
   /** Its colours before anybody has put it right (stage 1), and while they do (stage 2). */
-  worn?: Partial<Pick<RoomDef, 'wall' | 'dado' | 'trim' | 'floor' | 'ceiling' | 'fill'>>;
-  mending?: Partial<Pick<RoomDef, 'wall' | 'dado' | 'trim' | 'floor' | 'ceiling' | 'fill'>>;
+  worn?: Partial<Pick<RoomDef, 'wall' | 'dado' | 'trim' | 'floor' | 'ceiling' | 'fill' | 'curtain'>>;
+  mending?: Partial<Pick<RoomDef, 'wall' | 'dado' | 'trim' | 'floor' | 'ceiling' | 'fill' | 'curtain'>>;
   /** Doors in the back wall that stay shut: x, and the floor they stand on. */
   shut?: { x: number; y: number }[];
   /** The beams under the ceiling, where they are not of its colour. */
@@ -228,6 +232,7 @@ export function hollow(d: Dresser, s: HollowSpec, stage?: Stage): void {
   const T = THICK;
   const top = h - 0.07;
   const glows: Glow[] = [];
+  const days: Glow[] = [];
   d.room(`room:${s.kind}${stage ? `:${stage}` : ''}`, 14, x, z, yaw, gy, (m, cast) => {
     // The shell already casts the roof and floor; the packs cast the furniture.
     // Keep the window cuts and the gallery in the phone's moving shadow map.
@@ -253,6 +258,7 @@ export function hollow(d: Dresser, s: HollowSpec, stage?: Stage): void {
         d.lamps.push({ pos: m.xf(px, py, pz), color: 0xffa24a, radius, flicker: 0.1, intensity, haloScale });
         glows.push({ x: px, y: py, z: pz, r: radius, k: intensity });
       },
+      day: (px, py, pz, radius, strength = 0.6) => void days.push({ x: px, y: py, z: pz, r: radius, k: strength }),
       sign: (text, sx, sy, sz, syaw, sw, sh, style) => {
         m.push().translate(sx, sy, sz).rotate(0, syaw, 0);
         d.sign(m, text, 0, 0, 0, sw, sh, style ?? {});
@@ -263,6 +269,12 @@ export function hollow(d: Dresser, s: HollowSpec, stage?: Stage): void {
     const line = (px: number, pz: number, r: number, width: number, holes: Hole[], doors: Hole[], seed: number): void => {
       m.push().translate(px, 0, pz).rotate(0, r, 0);
       lining(m, def, { w: width, fl, top, holes, doors, seed });
+      if (def.curtain !== undefined) for (const o of holes) {
+        curtains(m, o, def.curtain, seed);
+        // (where that is in the room, from the wall it is in)
+        const [cx, out] = [(o.x0 + o.x1) / 2, 0.5];
+        c.day(px + Math.cos(r) * cx + Math.sin(r) * out, (o.y0 + o.y1) / 2, pz - Math.sin(r) * cx + Math.cos(r) * out, 2.4, 0.75);
+      }
       skin(m, width + T, fl - 0.12, top + 0.06, [...holes, ...doors]);
       if (shadow) {
         shadow.push().setMatrix(m.matrix());
@@ -328,7 +340,7 @@ export function hollow(d: Dresser, s: HollowSpec, stage?: Stage): void {
       c.solid(hx + sx * lw * 0.46, fl + 1.1, -0.13 - lw * 0.19, lw * 0.46, 1.1, lw * 0.19 + 0.03);
     }
     def.build(c);
-    settleLight(m, c, glows, def);
+    settleLight(m, c, glows, days, def);
   });
   // where the light finds it: just inside the lining, so no outside face is ever in it
   const f = d.at(x, z, yaw, gy);
@@ -514,6 +526,31 @@ function trusses(m: MeshBuilder, c: RoomCtx, def: RoomDef, rise: number): void {
   }
 }
 
+/** Two curtains on a rod, drawn back to the sides of a window: hung in folds, in the frame of the wall it is in. */
+function curtains(m: MeshBuilder, o: Hole, col: Col, seed: number): void {
+  const w = o.x1 - o.x0;
+  const [y1, y0] = [o.y1 + 0.16, Math.max(0.42, o.y0 - 0.2)];
+  wire(m, [o.x0 - 0.2, y1, 0.1], [o.x1 + 0.2, y1, 0.1], 0.014, BRASS, 0.6);
+  const n = 6;
+  for (const s of [-1, 1]) {
+    const edge = s < 0 ? o.x0 - 0.14 : o.x1 + 0.14;
+    // (tied back at the sill: wide above, narrow where the tie is)
+    const at = (i: number, k: 0 | 1 | 2): V3 => {
+      const wide = [0.4, 0.17, 0.25][k]! * w;
+      const fold = 0.028 * (i % 2 ? 1 : -1) + 0.008 * hash1(i * 3 + seed);
+      return [edge - s * wide * (i / n), [y1, y0 + (y1 - y0) * 0.36, y0][k]!, 0.1 + fold];
+    };
+    for (let i = 0; i < n; i++) for (const k of [0, 1] as const) {
+      const f = i % 2 ? 0.82 : 1.06;
+      const [a, b, d, e] = [at(i, (k + 1) as 1 | 2), at(i + 1, (k + 1) as 1 | 2), at(i + 1, k), at(i, k)];
+      const [lo, hi] = [shade(col, f * 0.86), shade(col, f)];
+      if (s < 0) quad(m, a, b, d, e, lo, lo, hi, hi);
+      else quad(m, b, a, e, d, lo, lo, hi, hi);
+    }
+    slab(m, edge - s * w * 0.085, y0 + (y1 - y0) * 0.36, 0.105, 0.19 * w, 0.045, 0.08, shade(col, 0.7), 'xXyYZ');
+  }
+}
+
 /** A lamp of a room, in the room's frame. */
 interface Glow {
   x: number;
@@ -529,7 +566,7 @@ interface Glow {
  * (the phone: base/pools.ts), a wall gets nothing from them, so there the lamps'
  * light on what stands upright is put in its colours here.
  */
-function settleLight(m: MeshBuilder, c: RoomCtx, glows: readonly Glow[], def: RoomDef): void {
+function settleLight(m: MeshBuilder, c: RoomCtx, glows: readonly Glow[], days: readonly Glow[], def: RoomDef): void {
   const PHONE = smallBase.per < 1000; // (base/gfx.ts sets it by tier before the world is built)
   const inv = m.xf(0, 0, 0);
   const ax = m.xf(1, 0, 0).sub(inv);
@@ -588,12 +625,17 @@ function settleLight(m: MeshBuilder, c: RoomCtx, glows: readonly Glow[], def: Ro
       warm += high * (0.44 * end + 0.18 * Math.max(0, 1 - Math.abs(ly - 4.1) / 2.1));
     }
     // (kept under 1: brighter than that a colour is a light of its own, lit.ts)
-    const lift = (i: number, tint: number): void => {
-      m.col[k0 + i] = Math.min(Math.max(0.92, m.col[k0 + i]! * q), m.col[k0 + i]! * q * (1 + warm * tint));
+    let cool = 0;
+    for (const g of days) {
+      const t = Math.max(0, 1 - Math.hypot(lx - g.x, ly - g.y, lz - g.z) / g.r);
+      cool += g.k * t * t;
+    }
+    const lift = (i: number, tint: number, day: number): void => {
+      m.col[k0 + i] = Math.min(Math.max(0.92, m.col[k0 + i]! * q), m.col[k0 + i]! * q * (1 + warm * tint) * (1 + Math.min(1, cool) * day));
     };
-    lift(0, 1);
-    lift(1, 0.86);
-    lift(2, 0.7);
+    lift(0, 1, 0.1);
+    lift(1, 0.86, 0.5);
+    lift(2, 0.7, 1.15);
     if (def === ROOMS.saloon) {
       const side = Math.max(0, 1 - (c.hx - Math.abs(lx)) / 3.6);
       const end = Math.max(0, 1 - Math.min(c.zf - lz, lz - c.zb) / 3.6);

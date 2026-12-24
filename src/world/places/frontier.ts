@@ -375,7 +375,7 @@ export function building(d: Dresser, x: number, z: number, yaw: number, s: Build
         const kind = balcony ? 'balcony' : 'roof';
         const head = two ? 2.98 : Math.min(2.52, h - 0.8);
         const cover = s.cover ?? (tinRoof ? 'tin' : pr.pick(['shingle', 'shingle', 'board', 'tin'] as const));
-        made = raisePorch(b, { w, deck, fl, head, kind, post: s.porchCol === undefined ? trim : aged(s.porchCol, 0.1), finish: fin, cover, roof: cover === 'shingle' ? roofCol : undefined, seed: s.seed ?? 1 });
+        made = raisePorch(b, { w, deck, fl, head, kind, post: s.porchCol === undefined ? trim : aged(s.porchCol, 0.1), finish: fin, cover, roof: cover === 'shingle' ? roofCol : undefined, seed: s.seed ?? 1, bays: s.insides ? 3 : undefined });
         const [l, r, top] = [-w / 2 - 0.34, w / 2 + 0.34, kind === 'balcony' ? made.edgeY : made.wallY - 0.1];
         d.awning(x, z, yaw, gy, [l, r, top], [l, r, made.edgeY], made.edgeZ);
         settle(b, -w / 2, w / 2, fl + 0.4, fl + head, kind === 'balcony' ? 0.03 : 0.035 + 0.05 * pr.next(), (pr.next() - 0.5) * 0.012);

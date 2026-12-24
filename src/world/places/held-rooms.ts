@@ -125,6 +125,88 @@ function shavings(m: MeshBuilder, x: number, y: number, z: number, seed: number)
 
 // ------------------------------------------------------------------ what a good one has
 
+/** A cloth on a round table of radius `r`, its top at `y`: linen in the blue of skimmed milk, a stripe round its hem. */
+function cloth(m: MeshBuilder, r: number, y: number, col: Col = 0xb9cbe0, hem: Col = 0x3a5f8a): void {
+  const n = 20;
+  const ring = (rad: number, up: number, wave: number): V3[] => Array.from({ length: n }, (_, i): V3 => {
+    const a = (i / n) * Math.PI * 2;
+    const q = rad + wave * (i % 2 ? 1 : -0.4);
+    return [Math.sin(a) * q, up, Math.cos(a) * q];
+  });
+  const rows = [ring(r + 0.012, y + 0.006, 0), ring(r + 0.03, y - 0.15, 0.022), ring(r + 0.035, y - 0.2, 0.026), ring(r + 0.045, y - 0.27, 0.034)];
+  const tone = [col, col, hem, col];
+  for (let k = 0; k < 3; k++) for (let i = 0; i < n; i++) {
+    const [j, f] = [(i + 1) % n, i % 2 ? 0.86 : 1.02];
+    const c = shade(tone[k + 1]!, f * (k ? 0.9 : 1));
+    quad(m, rows[k + 1]![i]!, rows[k + 1]![j]!, rows[k]![j]!, rows[k]![i]!, c, c, c, c);
+  }
+  for (let i = 0; i < n; i++) m.tri(m.vert(...rows[0]![i]!, col), m.vert(...rows[0]![(i + 1) % n]!, col), m.vert(0, y + 0.007, 0, shade(col, 1.04)));
+}
+
+const PETALS: readonly Col[] = [0xe4e2ec, 0x5f7fc0, 0xe8c23c, 0xb8405a];
+/** Something picked by the road, in a jar. */
+function posy(m: MeshBuilder, x: number, y: number, z: number, seed: number, k = 1): void {
+  put(m, x, y, z, seed, () => {
+    turned(m, [[0.03 * k, 0], [0.042 * k, 0.02], [0.044 * k, 0.09 * k], [0.032 * k, 0.12 * k]], 8, 0x86a4b4, 0.6, false, 0);
+    for (let i = 0; i < 9; i++) {
+      const a = i * 2.4 + seed;
+      const r = (0.03 + 0.075 * hash1(i * 3 + seed)) * k;
+      const h = (0.21 + 0.11 * hash1(i * 7 + seed)) * k;
+      wire(m, [0, 0.1 * k, 0], [Math.sin(a) * r, h, Math.cos(a) * r], 0.004, 0x4f7a44);
+      m.blob(Math.sin(a) * r, h, Math.cos(a) * r, 0.026 * k, 0.02 * k, 0.026 * k, 6, 3, PETALS[(i + seed) % PETALS.length]!);
+    }
+    m.blob(0, 0.15 * k, 0, 0.06 * k, 0.045 * k, 0.06 * k, 6, 3, 0x4f7a44);
+  });
+}
+
+/** A high-backed settle for two, its face to +z: panels in its back, a blue pad on its seat. */
+function settle(m: MeshBuilder, w: number, wood: Col): void {
+  for (const s of [-1, 1]) {
+    slab(m, s * (w / 2 - 0.03), 0.62, -0.2, 0.06, 1.24, 0.08, wood, 'xXyYzZ', 0.25);
+    slab(m, s * (w / 2 - 0.03), 0.33, 0.04, 0.05, 0.66, 0.44, shade(wood, 0.94), 'xXyYzZ', 0.25);
+  }
+  slab(m, 0, 0.43, 0.02, w - 0.12, 0.05, 0.46, shade(wood, 1.08), 'xXyYzZ', 0.25);
+  slab(m, 0, 0.22, 0.2, w - 0.12, 0.36, 0.03, shade(wood, 0.86), 'yYzZ', 0.2);
+  slab(m, 0, 1.2, -0.2, w, 0.09, 0.1, shade(wood, 1.1), 'xXyYzZ', 0.25);
+  slab(m, 0, 0.8, -0.21, w - 0.1, 0.74, 0.03, shade(wood, 0.8), 'zZ', 0.2);
+  const n = Math.round(w / 0.4);
+  for (let i = 0; i < n; i++) slab(m, ((i + 0.5) / n - 0.5) * (w - 0.14), 0.82, -0.185, (w - 0.14) / n - 0.07, 0.58, 0.03, shade(wood, 1.02 + 0.06 * (i % 2)), 'xXyYZ', 0.25);
+  slab(m, 0, 0.485, 0.03, w - 0.18, 0.07, 0.4, 0x3a5f8a, 'xXyYzZ', 0.04);
+}
+
+/** A stand for hats and coats, with what `n` people came in. */
+function hatStand(m: MeshBuilder, n: number, seed: number): void {
+  turned(m, [[0.2, 0], [0.19, 0.03], [0.05, 0.07], [0.032, 0.14], [0.03, 1.62], [0.045, 1.68], [0.02, 1.78], [0.001, 1.8]], 9, 0x5a3020, 0.35, false, 0);
+  const coats: readonly Col[] = [0x35506e, 0x6e6a5c, 0x2f5a4a, 0x7a3a34];
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + seed;
+    const [s, k] = [Math.sin(a), Math.cos(a)];
+    wire(m, [s * 0.03, 1.56, k * 0.03], [s * 0.2, 1.63, k * 0.2], 0.012, BRASS, 0.7);
+    if (i % 2 === 0 && i / 2 < n) {
+      const c = coats[(i / 2 + seed) % coats.length]!;
+      // a coat by its loop: narrow at the hook, the shoulders, and down
+      put(m, s * 0.2, 0, k * 0.2, a, () => turned(m, [[0.17, 0.62], [0.15, 0.95], [0.13, 1.3], [0.1, 1.48], [0.02, 1.6]], 9, c, 0.05, false, 3));
+    } else if (i % 2 && (i - 1) / 2 < n) put(m, s * 0.22, 1.58, k * 0.22, a, () => hat(m, [0x8a7450, 0x3a3430, 0xb8a888][(i - 1) / 2]!, 0.3));
+  }
+}
+
+/** Letters that wait for whoever is staying: three rows of envelopes behind tapes, on a green board. */
+function letterRack(m: MeshBuilder, w: number, h: number, full: boolean): void {
+  slab(m, 0, 0, 0.012, w, h, 0.024, 0x2f6656, 'xXyYZ', 0.1);
+  for (const s of [-1, 1]) slab(m, s * w * 0.5, 0, 0.018, 0.04, h + 0.04, 0.036, 0x6a3a22, 'xXyYZ', 0.3), slab(m, 0, s * h * 0.5, 0.018, w + 0.04, 0.04, 0.036, 0x6a3a22, 'xXyYZ', 0.3);
+  for (let r = 0; r < 3; r++) {
+    const y = h * (0.28 - r * 0.29);
+    for (let i = 0; i < 5; i++) {
+      if (hash1(r * 7 + i * 3) > (full ? 0.85 : 0.5)) continue;
+      m.push().translate(w * (-0.38 + 0.19 * i), y + 0.035, 0.028 + 0.002 * i).rotate(0, 0, 0.25 * (hash1(r + i * 5) - 0.5));
+      slab(m, 0, 0, 0, 0.12, 0.08, 0.003, [0xd9dfe6, 0xe0d4b4, 0xc9d4e2][(r + i) % 3]!, 'xXyYZ');
+      slab(m, 0.042, 0.022, 0.002, 0.018, 0.022, 0.002, i % 2 ? 0xa03a2c : 0x3a5f8a, 'Z');
+      m.pop();
+    }
+    slab(m, 0, y, 0.036, w - 0.05, 0.014, 0.004, 0xb8403a, 'yYZ');
+  }
+}
+
 /** A settee for two or three: a carved back rail, buttoned cloth, its face to +z; `w` wide. */
 function settee(m: MeshBuilder, w: number, cloth: Col, wood: Col = 0x4c2618): void {
   const d = 0.62;
@@ -268,13 +350,13 @@ const FLAGS: readonly Col[] = [0x9a3a28, 0xe0d0a8, 0x2f6a58, 0xc8963a];
 // ================================================================== Mesa House
 
 export const HOTEL: Omit<RoomDef, 'build'> = {
-  wall: 0xb9b48a, dado: 0x7a3a2c, trim: 0x6a3a22, floor: 0x83593c, ceiling: 0x8a6a4c, beams: 0x5e3826, rail: 1.0, boards: 'clap', sides: 'all', open: [-4.6, -7.7],
+  wall: 0xc4c4a6, dado: 0x2f6656, trim: 0x6a3a22, curtain: 0xb4c8dc, floor: 0x83593c, ceiling: 0x8a6a4c, beams: 0x5e3826, rail: 1.0, boards: 'clap', sides: 'all', open: [-4.6, -7.7],
   back: [{ x: -3.4, y: 4.9, w: 1.1, h: 1.2 }, { x: 3.0, y: 4.9, w: 1.1, h: 1.2 }],
   way: 0.4,
   flue: [2.5, -5.75],
   fill: [0.8, 0.62],
-  worn: { wall: 0x8a8470, dado: 0x5c4a3c, trim: 0x54443a, floor: 0x73604c, ceiling: 0x6e5e4c, fill: [0.42, 0.42] },
-  mending: { wall: 0x9c967a, dado: 0x66483a, floor: 0x7a5c44, fill: [0.7, 0.56] },
+  worn: { curtain: undefined, wall: 0x8a8470, dado: 0x5c4a3c, trim: 0x54443a, floor: 0x73604c, ceiling: 0x6e5e4c, fill: [0.42, 0.42] },
+  mending: { curtain: undefined, wall: 0x9c967a, dado: 0x66483a, floor: 0x7a5c44, fill: [0.7, 0.56] },
 };
 
 /**
@@ -328,7 +410,8 @@ export function hotel(c: RoomCtx): void {
       quad(m, [hx, y - rise, za + 0.01], [XS, y - rise, za + 0.01], [XS, y - 0.03, za + 0.01], [hx, y - 0.03, za + 0.01], shade(wood, 0.6), shade(wood, 0.6), shade(wood, 0.76), shade(wood, 0.76));
       if (!shut) slab(m, (XS + hx) / 2, y + 0.004, za + run / 2 - 0.02, 0.7, 0.006, run + 0.05, i % 2 ? 0x7a2c26 : 0x842f28, 'xXYz');
       m.grainPop();
-      c.solid((XS + hx) / 2, y - rise * 1.2, za + run / 2, (hx - XS) / 2, rise * 1.2, run / 2 + 0.01);
+      // (down to the floor: it is boarded in, and what is behind the boards is no place to wake up in)
+      c.solid((XS + hx) / 2, (y + fl) / 2, za + run / 2, (hx - XS) / 2, (y - fl) / 2, run / 2 + 0.01);
     }
     baulk(m, [XS, fl, z0 - 0.05], [XS, G - 0.2, ZE], 0.07, 0.34, wood, { caps: 1, seed: 2 });
     // boarded in under it, both ways round
@@ -485,6 +568,7 @@ export function hotel(c: RoomCtx): void {
   const board = (x: number, z: number, seats: readonly number[], laid: () => void): void => {
     put(m, x, fl, z, 0, () => {
       roundTable(m, 0.56);
+      if (open) cloth(m, 0.56, 0.768);
       laid();
     });
     c.post(x, z, 0.5, 0.78);
@@ -497,8 +581,9 @@ export function hotel(c: RoomCtx): void {
       else plates(m, px, 0.768, pz, 1);
       mug(m, px + 0.13, 0.768, pz + 0.09);
     }
-    if (i) piece(c, 'cut_loaf', 0, 0.768, 0, 0.6);
-    else oilLamp(m, 0, 0.768, 0);
+    if (i) piece(c, 'cut_loaf', 0, 0.775, 0, 0.6);
+    else oilLamp(m, 0, 0.775, 0);
+    posy(m, 0.12, 0.775, -0.1, 3 + i, 0.9);
   };
   if (shut) {
     // a table under its sheet, the chairs piled on another
@@ -542,6 +627,13 @@ export function hotel(c: RoomCtx): void {
     if (full) board(-1.95, -4.0 + 0.25, [1.9, 5.0], meal(1));
     // whoever is at breakfast, and by the trunks
     const sits = (x: number, z: number, a: number, act: string, n: number): void => company(c, 'hotel', act, n, x + Math.sin(a) * 0.86, z + Math.cos(a) * 0.86, a + Math.PI);
+    // between the desk and the stair: a settle by the stove with its back to the stair, a stand for coats, the letters
+    put(m, 3.8, fl, -5.9, -Math.PI / 2, () => settle(m, 1.35, 0x7a4630));
+    c.solid(3.84, fl + 0.62, -5.9, 0.26, 0.62, 0.7);
+    put(m, 1.72, fl, zb + 0.42, 0, () => hatStand(m, full ? 3 : 2, 1));
+    c.post(1.72, zb + 0.42, 0.24, 1.7);
+    put(m, 2.75, fl + 1.62, zb + 0.01, 0, () => letterRack(m, 1.0, 0.72, full));
+    posy(m, DX + 1.75, fl + COUNTER_TOP + 0.0, DZ - 0.05, 9, 1.5);
     sits(-3.3, -2.3, full ? 2.3 : 3.9, 'sit_cards', 0);
     if (full) {
       sits(-3.3, -2.3, 4.0, 'sit', 1);
@@ -553,6 +645,7 @@ export function hotel(c: RoomCtx): void {
     put(m, 3.4, fl, -2.2, 0, () => {
       roundTable(m, 0.42);
       papers(m, 0.02, 0.768, 0.02, 3, 11, 0.3, 0.42);
+      posy(m, 0.2, 0.768, -0.22, 6);
       if (full) piece(c, 'whisky', -0.2, 0.768, 0.15);
     });
     c.post(3.4, -2.2, 0.4, 0.78);
@@ -580,7 +673,9 @@ export function hotel(c: RoomCtx): void {
     if (stage === 2) {
       put(m, 3.1, up, -1.3, 0.1, () => foldedBlanket(m, 0, 0.0, 0, 0.7, 0.5, [0x7a2f2a, 0xd0c4a4, 0x7a2f2a], 3));
       put(m, 2.2, up, -1.7, 0.5, () => foldedBlanket(m, 0, 0.0, 0, 0.7, 0.5, [0x34506a, 0xd0c4a4, 0x34506a], 5));
-      paintPot(m, 1.5, up, -3.2, 0x7a3a2c);
+      paintPot(m, 1.5, up, -3.2, 0x2f6656);
+      shadeLamp(m, 0.6, up + 2.15, -2.3, up + 3.1, 0x3a3a34);
+      c.light(0.6, up + 2.0, -2.3, 6.5, 0.8);
     }
   }
   c.solid(-3.75, up + 0.36, -1.5, 1.06, 0.36, 0.76);
@@ -598,17 +693,28 @@ export function hotel(c: RoomCtx): void {
     c.solid(-hx + 0.3, up + 0.38, -3.7, 0.25, 0.38, 0.46);
     rocker(m, 1.25, up, -1.15, -0.35 + Math.PI, 0x5a3420);
     c.post(1.25, -1.15, 0.3, 0.9, up);
-    // the rooms over the hall are let by the bed when there are no more rooms
-    const cots = full ? 3 : 1;
-    for (let i = 0; i < cots; i++) {
-      const [x, z] = [[4.3, -0.72], [4.3, -1.95], [3.0, -3.35]][i]! as [number, number];
-      put(m, x, up, z, i === 2 ? 0 : Math.PI, () => cot(m, () => bedding(m, 1.8, 0.68, 40 + i * 3, [0x34506a, 0x6a5a3a, 0x5a3a44][i]!, !full)));
-      c.solid(x, up + 0.28, z, 0.95, 0.28, 0.36);
-      if (full) boots(m, x - 1.15, up, z + 0.1, 0.4 + i, i + 2);
+    // (over the door, to the right, is the room that is let for good: `hotel:mine`, kept clear)
+    mark(c, 'hotel:mine', 3.6, up - fl, -1.75, Math.PI);
+    if (full) {
+      // no more rooms: a cot on the landing
+      put(m, -0.2, up, -3.98, 0, () => cot(m, () => bedding(m, 1.8, 0.68, 46, 0x34506a, false)));
+      c.solid(-0.2, up + 0.28, -3.98, 0.95, 0.28, 0.36);
+      boots(m, 0.95, up, -3.9, 0.4, 2);
     }
     put(m, 0, up, zf - 0.02, Math.PI, () => sconce(m, 1.2, 1.75));
     put(m, 0, up, zf - 0.02, Math.PI, () => sconce(m, -1.2, 1.75));
     c.light(-1.4, up + 1.85, zf - 0.5, 6, 0.9);
+    // a lamp over the middle of it, one by the good bed, and flowers with it
+    shadeLamp(m, 0.6, up + 2.15, -2.3, up + 3.1, 0x2f6656);
+    c.light(0.6, up + 2.0, -2.3, 7.5, 1.35);
+    put(m, -2.38, up, -0.62, 0, () => {
+      roundTable(m, 0.26);
+      cloth(m, 0.26, 0.768);
+      oilLamp(m, -0.05, 0.775, 0);
+      posy(m, 0.13, 0.775, 0.06, 2, 0.9);
+    });
+    c.post(-2.38, -0.62, 0.26, 0.78, up);
+    c.light(-2.4, up + 1.2, -0.7, 4.5, 0.7, 0);
   }
 
   // ---- and everybody has come home, or is on their way
@@ -633,11 +739,11 @@ export function hotel(c: RoomCtx): void {
 // ================================================================== the Cattlemens Bank
 
 export const BANK: Omit<RoomDef, 'build'> = {
-  wall: 0xc2b79a, dado: 0x4a5a5c, trim: 0x5a3220, floor: 0x7a5a42, ceiling: 0x9a8a70, beams: 0x5a3826, rail: 1.05, boards: 'clap', sides: 'all',
+  wall: 0xc2b79a, dado: 0x2f5270, trim: 0x5a3220, curtain: 0x2f6656, floor: 0x7a5a42, ceiling: 0x9a8a70, beams: 0x5a3826, rail: 1.05, boards: 'clap', sides: 'all',
   way: -0.8,
   flue: [4.02, -5.98],
   fill: [0.74, 0.5],
-  worn: { wall: 0x8c8572, dado: 0x4e504c, trim: 0x4e4036, floor: 0x6a5a4a, ceiling: 0x786c5a, fill: [0.4, 0.36] },
+  worn: { curtain: undefined, wall: 0x8c8572, dado: 0x4e504c, trim: 0x4e4036, floor: 0x6a5a4a, ceiling: 0x786c5a, fill: [0.4, 0.36] },
   mending: { wall: 0x9a927c, trim: 0x54382a, floor: 0x72584a, fill: [0.44, 0.44] },
 };
 

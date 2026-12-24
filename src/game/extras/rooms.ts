@@ -94,8 +94,8 @@ export class Rooms {
       on(`${room}:keeper`, 2.5, `Talk to ${TELLERS[room].name}`, () => this.speak(room), { kind: 'npc', priority: 0.2, enabled: () => TELLERS[room].at[this.stage].length > 0 });
     }
     for (const [room, spot] of Object.entries(STAFF) as [Room, string][]) on(`staff:${spot}`, 1.9, `Talk to ${TELLERS[room].name}`, () => this.speak(room), { kind: 'npc' });
-    on('hotel:bath', 1.7, `Take a bath · $${D.BATH.cost}`, () => this.bath(), { enabled: () => this.stage >= 3 });
-    on('hotel:bed', 1.8, `Sleep the night · $${D.BED.cost}`, () => this.sleep(), { enabled: () => this.stage >= 3 });
+    on('hotel:bath', 1.7, `Take a bath · $${D.BATH.cost}`, () => this.bath(), { enabled: () => this.stage >= 3 && D.worth(g.state.save, D.BATH) });
+    on('hotel:bed', 1.8, `Sleep the night · $${D.BED.cost}`, () => this.sleep(), { enabled: () => this.stage >= 3 && D.worth(g.state.save, D.BED) });
     on('bank:notes', 1.7, 'Read the debts on the wall', () => this.debts());
     on('bank:strongbox', 1.6, 'Look in the open box', () => this.found('bank'), { enabled: () => this.stage >= 3 });
     on('assay:counter', 1.9, 'Read the card', () => g.rpg.panels.openAside(GONE.title, [GONE.text]), { enabled: () => !TELLERS.assay.at[this.stage].length });
@@ -103,7 +103,7 @@ export class Rooms {
     for (const [mark, room, label] of [
       ['hotel:letter', 'hotel', 'Look in pigeonhole seven'], ['assay:drawer', 'assay', 'Pull the drawer that sticks'], ['saloon:find', 'saloon', 'Look at the photograph'],
       ['sheriff:find', 'sheriff', 'Read the card by the coffee'], ['guns:find', 'guns', 'Read the ticket'], ['store:find', 'store', 'Turn the ledger over'], ['telegraph:find', 'telegraph', 'Look under the last wire'],
-    ] as const) on(mark, 1.45, label, () => this.found(room), { enabled: () => !flags()[D.findFlag(room)] || (!!FINDS[room].then && flags()[D.findFlag(room)] !== D.reads(g.state.save, room).length) });
+    ] as const) on(mark, 1.45, label, () => this.found(room), { priority: 0.6, enabled: () => !flags()[D.findFlag(room)] || (!!FINDS[room].then && flags()[D.findFlag(room)] !== D.reads(g.state.save, room).length) });
     this.was.soaked = D.lasting(g.state.save, D.BATH);
     this.was.rested = D.lasting(g.state.save, D.BED);
   }
