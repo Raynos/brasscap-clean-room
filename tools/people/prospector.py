@@ -18,18 +18,19 @@ wear.HATS.setdefault('battered', dict(wear.HATS['slouch'], reach=88, roll=-26, d
 
 def pan(g, c, level):
     """a round pan, its hollow to his back, roped to the pack so high that it stands behind his hat"""
-    back = -float(g.t.drum.rad(np.pi, 1.30)) - .215
+    back = -float(g.t.drum.rad(np.pi, 1.30)) - .160
     W = bone((CHEST, .85), (SPINE, .15))
     n = (30, 18, 9)[level]
-    o = np.array([.01, 1.43, back])
+    o = np.array([.01, 1.47, back])
     q = tin(lathed(o, ((0, 0), (.125, .002), (.178, .034), (.190, .034), (.190, .040), (.176, .040)), n, c['pan'], 'plain', .55, W, axis=(0, .10, -1), ahead=(0, 1, 0)))
     if (q.N[:, 2] * (np.hypot(q.P[:, 0] - o[0], q.P[:, 1] - o[1]) < .1)).sum() > 0:
         q.T, q.N = q.T[:, ::-1], -q.N
+    q.fine = True
     out = [q]
     if level < 2:   # the rope over it
         z = back - .012
-        out.append(rod([[.01, 1.63, back - .02], [.012, 1.52, z - .004], [.008, 1.36, z - .006], [.0, 1.22, back - .035]], .0065, 5, c['rope'], 'braid', .9, W))
-        out.append(rod([[-.165, 1.20, back + .06], [-.08, 1.215, back - .012], [0, 1.22, back - .035], [.08, 1.215, back - .012], [.165, 1.20, back + .06]], .0065, 5, c['rope'], 'braid', .9, W))
+        out.append(rod([[.01, 1.67, back - .02], [.012, 1.56, z - .004], [.008, 1.36, z - .006], [.0, 1.22, back - .035]], .0065, 5, c['rope'], 'braid', .9, W))
+        out.append(rod([[-.165, 1.20, back + .03], [-.08, 1.215, back - .012], [0, 1.22, back - .035], [.08, 1.215, back - .012], [.165, 1.20, back + .03]], .0065, 5, c['rope'], 'braid', .9, W))
     return out
 
 
