@@ -10,6 +10,7 @@ import { cameFrom, PARRY, PERFECT, reactionOf, REPRIEVE, strainOf } from '../blo
 import * as THREE from 'three';
 import { turn } from '../../chars/pace';
 import { fall, often } from '../frames';
+import type { Burst } from '../vfx';
 import { bus } from '../../core/events';
 import { Rng } from '../../core/noise';
 import { isDeck } from '../data/dungeon-spawns';
@@ -83,6 +84,8 @@ const _fly = new THREE.Vector3();
 /** Seconds of a roll in which nothing lands (player.ts tryRoll). */
 const ROLL_FREE = 0.42;
 const UP = new THREE.Vector3(0, 1, 0);
+/** The fire about one of Bess's coals as it flies. */
+const COAL: Burst = { shape: 'fire', n: 1, speed: [0, 0.9], life: [0.16, 0.34], size: [0.26, 0.4], grow: 1.5, color: [1, 1, 1], drag: 2, up: 0.5 };
 
 interface Warn {
   /** Whose blow it marks, if it goes when they do. */
@@ -483,7 +486,8 @@ export class Mobs implements System, MobHost {
   }
 
   // ================================================================ MobHost
-  hurtPlayer(m: Mob, mult: number, o: { knockback?: number; kind?: 'melee' | 'shot' | 'blast' } = {}): boolean {
+  /** `stood`: it is no blow of theirs but fire on the ground, and has burnt there for so many seconds (the checks count that as its warning). */
+  hurtPlayer(m: Mob, mult: number, o: { knockback?: number; kind?: 'melee' | 'shot' | 'blast'; stood?: number } = {}): boolean {
     return this.hurtPlayerRaw(m.level, m.dmgMult, mult, m.wpos, m.def.id, o.knockback ?? 0, o.kind === 'melee' ? m : undefined);
   }
 
@@ -654,8 +658,10 @@ export class Mobs implements System, MobHost {
     s.mult = mult;
     s.life = 5;
     const hot = m.def.rig === 'humanoid';
-    (s.mesh.material as THREE.MeshBasicMaterial).color.setRGB(hot ? 5 : 2.6, hot ? 2.2 : 3.2, hot ? 0.5 : 4.4);
-    s.mesh.scale.setScalar(Math.max(0.16, radius * 0.5));
+    (s.mesh.material as THREE.MeshBasicMaterial).color.setRGB(hot ? 4.2 : 2.6, hot ? 1.5 : 3.2, hot ? 0.25 : 4.4);
+    // (Bess's coals: a coal, with its fire about it. As wide as the fire it was one flat colour with six straight sides, and
+    // three of them side by side hid her)
+    s.mesh.scale.setScalar(hot ? radius * 0.15 : Math.max(0.16, radius * 0.5));
     s.mesh.visible = m.def.id !== 'boss_silver_queen';
   }
 
@@ -1519,6 +1525,8 @@ export class Mobs implements System, MobHost {
       if (river) {
         if (!end) (this.silver ??= new SilverVolley(g.gfx.scene)).add(s.mesh, _n);
         riverSpray(this.vfx, s.pos, end);
+      } else if (s.owner.def.rig === 'humanoid') {
+        if (Math.random() < often(0.7, dt)) this.vfx.burst(s.pos, COAL);
       } else this.vfx.burst(s.pos, { n: 1, speed: [0, 0.6], life: [0.2, 0.45], size: [s.radius * 0.5, s.radius * 0.8], grow: 0.2, color: [col.r, col.g, col.b], add: true });
       if (end) {
         s.live = false;

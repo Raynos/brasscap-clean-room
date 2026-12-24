@@ -1,6 +1,6 @@
 # Sound: where it stands
 
-23 December 2026, branch `v3/sound`. **No person has heard any of this. It was
+24 December 2026, branch `v31/sound`. **No person has heard any of this. It was
 only measured.** Every phone figure is simulated: a made-up small speaker with
 nothing under 400 Hz. No iPhone and no Safari has been tested.
 
@@ -14,21 +14,20 @@ nothing under 400 Hz. No iPhone and no Safari has been tested.
   the bell in the well have their sounds on named marks.
 - **Guns, blows, boots and cries** are recorded. The ground decides the boot;
   each of the three drifters cries out at a pitch of their own.
-- **Voices.** Every line in the script: the story, the side quests and all 54
-  shouts, 477 files, each fetched before it is wanted, from 25 m as you walk
-  up to somebody and from 65 m before a foe who will shout.
+- **Voices.** The story, the side quests and all 54 shouts, each fetched before
+  it is wanted, from 25 m as you walk up to somebody and from 65 m before a foe
+  who will shout.
 - **Music.** Iron is the main theme: four notes nearly alone, then the tune.
-  Recorded too: the fight, the train, Main Street, the Queen, Crowe's fight,
-  the Deacon's fight. Everything else is made in code, and so is any recording
-  that has not loaded.
+  Recorded too: the fight, the train, Main Street, the canyon, the mine, Boot
+  Hill, the run out of the mine, the count, the way home and the bosses. Made
+  in code is what has not loaded.
 
-## Voices: two models, one for each person
+## Voices: one model for everybody
 
 Jake chose Fish Audio on 23 December; its credit stands under the sound
-settings (`licences.md`). Fish speaks for those first heard in quest 5 or later
-(`fish` in `tools/voice/cast.json`). Whoever spoke before keeps their VoxCPM2
-voice, so nobody changes voice on the way. Both start from the same clip of a
-person, so the others can be switched later, each whole.
+settings (`licences.md`). Since 24 December every recorded line is spoken by
+it, 545 files, from the first clip VoxCPM2 made of each person. A line that is
+not recorded stays words on the screen.
 
 ## What was measured
 
@@ -38,38 +37,57 @@ person, so the others can be switched later, each whole.
 - **The scenes**, played: 64 of 64 cues heard, the latest 50 ms late.
 - **Voices over all else**, 400 to 4000 Hz: 8 to 26 dB in the scenes, 5 to 16
   in the fights with Crowe, the Deacon and Lou.
-- **Voice files:** -18.7 to -16.7 LUFS, none clipped, words right to the
-  Whisper check. Words that only sound alike were passed by their spelling,
-  not by an ear.
+- **Voice files:** each heard by the recogniser as it ships, and its first 40
+  and last 80 ms held against the take. Before 24 December a fixed threshold
+  cut soft last sounds ("rails" became "rail"); all were cut again. Words that
+  only sound alike were passed by their spelling, not by an ear.
 
 ## What a phone may fetch and hold
 
-24 MB decoded; 6 to 7 in a fight, measured before the last voices. Fetched:
-
-| What one phone fetches        | Limit | Measured |
-|-------------------------------|-------|----------|
-| Quests 1 to 6 in one sitting  | 12 MB |  9.2 MB  |
-| Quests 10 to 13 in one        | 12 MB |  8.4 MB  |
-| Whole main story              | 20 MB | 14.9 MB  |
-
-Added up from the files, as if all of it were asked for. Side quests add
-4.5 MB of voices, each track still to come about 0.8 MB.
+24 MB decoded. The files of the whole main story, each fetched once, for one
+drifter: 8.6 MB of voices, 12.4 MB of music, 2.2 MB of effects, 23 MB in all.
+**That is over the 20 MB we set ourselves**, by the seven new tunes. No step of
+a quest asks for more than 45 s of speech at once; a test holds that.
 
 ## What is still wrong
 
 - Before iOS 16.4 the ring switch may mute the game.
 - In the opening, the "m" of "Sam!" (1.04) ends under the fourth whistle.
-- Small talk that has no number in the script is still silent.
-- Jubal's 28.01 is heard by the checker as "Hold thunders", Ignacio's 33.20 as
-  "set a Mass".
+- Much small talk, and most lines numbered 96 to 104 (the houses, the road,
+  what money buys), are not recorded: words on the screen.
+- "set a Mass" is what the recogniser hears in Ignacio's 33.20.
 
-## What is next
+## What is missing for a 9
 
-Music for the mine, the canyon, Boot Hill, the run out of the mine, the count
-at the end; the people shipped with VoxCPM2 through Fish Audio, each whole;
-drums of the fight on their own; horse, bell, howl, saloon, doors and some
-beds, all still made in code. A person has to listen: Ma Hobb and Lou first,
-then Iron.
+A 9 means: with closed eyes one knows where one is, who is near and how the
+fight goes. From the first table of `tools/audio/listen.sh`:
+
+| Stop          | Music | World | What it lacks                         |
+|---------------|-------|-------|---------------------------------------|
+| Main Street   |  -29  |  -30  | Who is near: small talk half silent   |
+| Canyon        |  -28  |  -23  | The tune lies 5 dB under the wind     |
+| Crowe, scene  |  -33  |  -24  | Nothing found; lines 19 dB clear      |
+| Crowe, fight  |  -31  |  -22  | The tune does not follow the fight    |
+
+(dBFS in the game's own output; speech is at least 12 dB over the rest.)
+
+1. **How the fight goes.** The music is one loop from the first shot to the
+   last. It wants a second layer, drums on their own, that comes in when a boss
+   turns and drops away when he is nearly down.
+2. **Who is near.** The rest of the small talk, recorded.
+3. **Where one is.** Horse, bell, howl, saloon and doors are still made in
+   code; they are the sounds one knows a place by.
+4. **An ear.** No person has listened. `listen.md` says where to begin.
+
+## Checks that run by themselves
+
+- `bash tools/audio/listen.sh` writes down the game's own output, at the last
+  node of the mix, muted on the Mac, at each place, scene and fight; `lines`
+  does so for every recorded line. Red: silence, clipping, a line that is
+  missing, too soft beside the rest or cut off, two tunes at once. With
+  `prove` it must turn red on the title and with the sound turned down.
+- `python -B tools/voice/record.py files` hears every finished voice file and
+  holds its first and last sounds against the take (needs the takes).
 
 ## Tools, in `tools/audio/`
 

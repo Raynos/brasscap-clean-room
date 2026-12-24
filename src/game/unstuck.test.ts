@@ -163,6 +163,24 @@ describe('the last safe spot (what a save writes)', () => {
     const [x, y, z] = u.spotToSave();
     expect(checkSpot(r.probe, x, y, z).ok).toBe(true);
   });
+
+  it('set down by a teleport and standing still: where he stands, not the post; but the post out of a trap', async () => {
+    const r = await world();
+    const { u, pl } = game(r);
+    pl.teleport(0, G, 0, 0, false);
+    run(u, pl, r.ph, 0.5);
+    pl.teleport(5, G, -8, 0, false); // (the line of the bottles; he shoots from it, and a raid begins)
+    run(u, pl, r.ph, 3);
+    const [x, , z] = u.spotToSave();
+    expect(Math.hypot(x - 5, z + 8)).toBeLessThan(0.1);
+    // walls all round, higher than he jumps: standing in there he would wake in there
+    for (const [cx, cz, hx, hz] of [[-25, 8, 2.2, 0.2], [-25, 12, 2.2, 0.2], [-27, 10, 0.2, 2.2], [-23, 10, 0.2, 2.2]] as const) r.ph.addBox(new THREE.Vector3(cx, G + 3, cz), new THREE.Vector3(hx, 3, hz));
+    r.ph.step();
+    pl.teleport(-25, G, 10, 0, false);
+    run(u, pl, r.ph, 0.5);
+    expect(checkSpot(r.probe, -25, G, 10).ok).toBe(true);
+    expect(u.spotToSave()).toEqual([POST.x, POST.y, POST.z]);
+  });
 });
 
 describe('the stuck watch at run time (the real drifter)', () => {
