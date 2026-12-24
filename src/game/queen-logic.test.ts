@@ -2,7 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { loadHeightField } from '../world/heightfield.node';
 import { RAIL_Y, trackPath } from '../world/layout';
 import { buildBoxcar, buildCaboose, buildCoach, buildFlatcar, buildTender } from '../world/props/rolling';
-import { BRASS, HUNT, Lure, QUEEN_LAST, ahead, healthFor, inSpan, phaseFor, plateSpots, shoveClear, spans, standSpeed } from './queen-logic';
+import { BRASS, HUNT, Lure, QUEEN_LAST, ahead, healthFor, inHead, inSpan, phaseFor, plateSpots, shoveClear, spans, standSpeed } from './queen-logic';
+
+it('knows a lens that is in her head, where there is only black to see', () => {
+  expect(inHead({ x: 0, y: 0.4, z: 3.3 })).toBe(true);
+  expect(inHead({ x: 0, y: 0, z: 0 })).toBe(true);
+  // (a roof's width before her teeth, and beside her cheek)
+  expect(inHead({ x: 0, y: 0, z: 7 })).toBe(false);
+  expect(inHead({ x: 3.2, y: 0, z: 2 })).toBe(false);
+});
 
 describe('the brass on the cars', () => {
   it('keeps the last ring in mind, for a while', () => {

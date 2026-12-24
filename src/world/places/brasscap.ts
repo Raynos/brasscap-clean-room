@@ -21,6 +21,20 @@ const N = Math.PI;
 const WEST_X = 217.4;
 const EAST_X = 238.6;
 
+/** The street lamps. */
+export const LAMPS: readonly [number, number][] = [
+  [221.6, 50],
+  [234.4, 66.5],
+  [221.6, 71.5],
+  [234.4, 85],
+  [221.6, 96],
+  [234.4, 104.5],
+  [221.6, 113],
+  [234.4, 128],
+  [226, 140],
+  [243, 148],
+];
+
 export function buildBrasscap(d: Dresser, keep: KeepOut[]): void {
   const rng = new Rng(1881);
   clearSpots();
@@ -123,19 +137,7 @@ export function buildBrasscap(d: Dresser, keep: KeepOut[]): void {
   d.post(228, d.ground.heightAt(228, 88) - 0.1, 88, 1.12, 2.7);
   // and its roof, past the posts' tops and out to the eaves, so a camera craned over a hat stays out of it
   d.prism(228, 88, 0, d.ground.heightAt(228, 88), [[-1.02, 2.62], [1.02, 2.62], [1.02, 2.7], [0, 3.33], [-1.02, 2.7]], -1.45, 1.45, true);
-  const lampsAt: [number, number][] = [
-    [221.6, 50],
-    [234.4, 66.5],
-    [221.6, 71.5],
-    [234.4, 85],
-    [221.6, 96],
-    [234.4, 104.5],
-    [221.6, 113],
-    [234.4, 128],
-    [226, 140],
-    [243, 148],
-  ];
-  streetLamps(d, lampsAt);
+  streetLamps(d, LAMPS);
   // hitching rails and troughs out front
   const rails: [number, number, number][] = [
     [221.7, 56, 0],

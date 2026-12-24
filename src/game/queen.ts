@@ -31,7 +31,7 @@ import { QueenSight, SIGHT } from './queen-sight';
 import { introFlag } from './boss-stage';
 import { lights, type PointLight } from '../render/lit';
 import type { Vehicle } from './train';
-import { BORE, BRASS, HUNT, QUEEN, boreRoom, boreRound, QUEEN_LAST, ahead, healthFor, inSpan, phaseFor, shoveClear, spans, standSpeed, type Span } from './queen-logic';
+import { BORE, BRASS, HUNT, QUEEN, boreRoom, boreRound, inHead, QUEEN_LAST, ahead, healthFor, inSpan, phaseFor, shoveClear, spans, standSpeed, type Span } from './queen-logic';
 
 /** Set when the main quest's last chapter is taken (mq13 onAccept, a recorded script). */
 const HUNT_FLAG = 'script:queen:hunt';
@@ -135,7 +135,10 @@ export class QueenHunt implements System {
     bus.on('script', ({ key }) => {
       if (key === 'queen:driven_off') {
         this.testOff++;
-        this.say(this.testOff >= 2 ? 'off_2' : 'off_1', this.testOff >= 2 ? '13.11 13.12' : '13.10');
+        if (this.testOff >= 2) this.say('off_2', '13.11 13.12');
+        // (she goes over them first: Sam calls it when she is in the ground on the other side)
+        else if (BOSS_ON.queen && !this.passed) this.owed = 9;
+        else this.say('off_1', '13.10');
       }
       if (key === 'ending:roll') this.ending();
     });
@@ -327,6 +330,7 @@ export class QueenHunt implements System {
     this.hands.end();
     this.over.stop(m0);
     this.passed = false;
+    this.owed = this.waitedT = 0;
     if (this.rocked) this.rocked.aloft.roll = 0;
     this.rocked = null;
     this.lifted = this.due = false;
@@ -520,11 +524,18 @@ export class QueenHunt implements System {
 
     // ---- driven off for the first time, she goes over the train and not under it
     if (BOSS_ON.queen && !this.passed && m.burrowed && m.mem.off === 2 && !inTunnel && tr.riding && this.lift.state === 'off') {
-      this.passed = true;
-      this.over.start(this.along, this.lat >= 0 ? 1 : -1);
-      m.mem.upAt = m.time + overFor + 0.3;
-      this.outT = overFor + 0.8;
-      this.rock(car);
+      // (where there is air on both sides of the train, and not through the rock beside the bore)
+      if (this.open(s) || (this.waitedT += dt) > 4) {
+        this.passed = true;
+        this.over.start(this.along, this.lat >= 0 ? 1 : -1);
+        m.mem.upAt = m.time + overFor + 0.3;
+        this.outT = overFor + 0.8;
+        this.rock(car);
+      } else m.mem.upAt = Math.max(m.mem.upAt ?? 0, m.time + 0.3);
+    }
+    if (this.owed > 0 && ((this.owed -= dt) <= 0 || (this.passed && !this.over.on))) {
+      this.owed = 0;
+      this.say('off_1', '13.10');
     }
     if (this.over.on && !m.burrowed) this.over.stop(m);
 
@@ -569,6 +580,7 @@ export class QueenHunt implements System {
     else this.job(m.burrowed ? null : this.todo(m, m.body instanceof QueenFoe ? m.body.lunge : 0));
     if (m.body instanceof QueenFoe) m.body.wall = Math.abs(this.lat) - 1.47;
     this.clear(m, yaw);
+    this.blind(m, dt);
 
     // ---- the ground she tears up
     const up = !m.burrowed;
@@ -652,6 +664,18 @@ export class QueenHunt implements System {
   private over!: QueenOver;
   /** She has gone over the train once in this hunt. */
   private passed = false;
+  /** Seconds in which Sam's word on it is still to come, and waited for room to go over. */
+  private owed = 0;
+  private waitedT = 0;
+
+  /** No rock over the rails within a few lengths of the car to either side, `s` along the line. */
+  private open(s: number): boolean {
+    this.g.train.path.at(s, _p);
+    this.g.train.path.tangent(s, _t);
+    const l = Math.hypot(_t[0], _t[2]) || 1;
+    for (const d of [-15, -8, 8, 15]) if (this.g.terrain.heightAt(_p[0] + (_t[2] / l) * d, _p[2] - (_t[0] / l) * d) > RAIL_Y + 2.5) return false;
+    return true;
+  }
   /** Until when the coach's lamps are out, and what is still rocking: a car, and since when (game time). */
   private outT = -1;
   private rocked: Vehicle | null = null;
@@ -832,6 +856,7 @@ export class QueenHunt implements System {
     this.herald(foe);
     mem.open = k > 0.9 && foe.bites > 0 ? 1 : 0;
     this.job(this.going ? null : this.todo(m, k));
+    this.blind(m, dt);
     // nobody stands in her head: whoever is on the spot when it comes down is shoved off along the roof
     if (k > 0.6) {
       const pl = g.player;
@@ -883,6 +908,21 @@ export class QueenHunt implements System {
     if (!push) return;
     pl.impulse.x = Math.sin(yaw) * push;
     pl.impulse.z = Math.cos(yaw) * push;
+  }
+
+  private hidT = 0;
+  /** The lens in her head sees black and nothing else: for as long as that takes she is a cloud of dust. */
+  private blind(m: Mob, dt: number): void {
+    const foe = m.body;
+    if (!(foe instanceof QueenFoe) || m.dead || foe.lunge < 0.3) return void (this.hidT = 0);
+    const skull = foe.body.spine[0]!;
+    skull.updateWorldMatrix(true, false);
+    if (!inHead(skull.worldToLocal(_w.copy(this.g.gfx.camera.position)))) return void (this.hidT = 0);
+    foe.body.mesh.visible = false;
+    if (this.hidT <= 0) {
+      this.hidT = 0.12;
+      this.g.vfx.poof(_w.copy(foe.mark).applyMatrix4(this.node.matrixWorld), [0.9, 0.6, 0.4], 4);
+    } else this.hidT -= dt;
   }
 
   /** The car they are on, in the frame she fights from, for what is done to the whole of one. */
