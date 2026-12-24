@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { MeshStandardNodeMaterial } from 'three/webgpu';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Blocks, piece } from '../world/blocks';
-import { bunching, drawInBunches, drawnAs, type Bunched, type Shared } from './bunch';
+import { bunching, drawInBunches, drawnAs, gatherCrowd, type Bunched, type Shared } from './bunch';
 import { setTier, tier } from '../base/tier';
 import { ROOFED } from './shadows';
 
@@ -48,6 +48,16 @@ describe('still pieces drawn together', () => {
     expect(bunching()).toBe(true);
     const m = new THREE.Mesh(box(0), mat);
     expect(draw([m])[0]!.mesh).toBe(m);
+  });
+
+  it('draws nobody of the last picture in the crowd while the crowd cannot be put together', () => {
+    const mesh = Object.assign(new THREE.Mesh(box(0), mat), { runs: [0, 36, 0, 0, 1], members: [new THREE.Object3D()] });
+    const begin = () => void (mesh.runs.length = mesh.members.length = 0);
+    gatherCrowd({ mesh, begin } as never);
+    const got = draw([mesh]);
+    gatherCrowd(null);
+    expect(got).toHaveLength(1); // (so that its program is made)
+    expect(got[0]!.runs).toEqual([]);
   });
 
   it('leaves no piece out while the stand-in it steps to is still being made', () => {

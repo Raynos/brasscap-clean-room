@@ -41,7 +41,7 @@ function rehearsal(id: string, landed = false, packed?: { lead: Folk; wen?: Folk
   const cast = new Cast();
   const st = { cast, npcAt: noop } as unknown as Story;
   const rope = Object.assign(new THREE.Group(), { hang: () => rope.position.setScalar(0) });
-  const train = { vehicles, quiet: false, scripted: false };
+  const train = { vehicles, s: 388, quiet: false, scripted: false };
   const cage = { node: vehicles[0]!.node, lamp: { intensity: 1.1 }, at: landed ? 1 : -1 };
   const cue = vi.fn();
   const boss = new Map([['deacon', 'boss_deacon'], ['hobb', 'boss_ma_hobb'], ['crowe', 'boss_crowe'], ['bess', 'boss_bess']]).get(id);

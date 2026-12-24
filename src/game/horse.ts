@@ -365,6 +365,15 @@ export class Horse implements System {
     pl.launch(a.vx, a.vy, a.vz, T + 0.3);
   }
 
+  /** Under him at once, where he stands: he was in the saddle when the page began again (here.ts). */
+  under(): void {
+    if (!this.owned || this.mounted) return;
+    const p = this.g.player.pos;
+    this.warp(p.x, p.y, p.z, this.g.player.yaw);
+    this.hurry = false;
+    this.sit();
+  }
+
   /** Step down to whichever side is free (the near side by habit). */
   dismount(): void {
     if (this.state !== 'ridden') return;

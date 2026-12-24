@@ -97,10 +97,8 @@ export interface PanelDeps {
   onVolume?: (master: number, music: number, sfx: number, voice: number) => void;
   /** Say a script line (its number) as it comes up in a talk, or hush (null). */
   say?: (id: string | null, words?: { who: string; text: string }) => void;
-  /** Who made the voices, under the sound settings. */
-  voiceCredit?: string;
-  /** And the music (its licence asks for it: docs/v3/build/licences.md). */
-  musicCredit?: string;
+  /** Everything it is made with (story/credits.ts), a line each, under Settings. */
+  credits?: readonly string[];
   /** "Save & Quit to title". Defaults to location.reload(). */
   quit?: () => string | void;
   /** "Unstuck": the nearest open ground, or pressed again soon after, the hitching post (game/unstuck.ts). */
@@ -2781,8 +2779,7 @@ export class Panels {
       ${this.slider('music', 'Music', p.music, `${Math.round(p.music * 100)}%`)}
       ${this.slider('voice', 'Voices', p.voice, `${Math.round(p.voice * 100)}%`)}
       ${this.slider('sfx', 'Effects', p.sfx, `${Math.round(p.sfx * 100)}%`)}
-      ${this.deps.voiceCredit ? `<p class="pn-note">${this.deps.voiceCredit}</p>` : ''}
-      ${this.deps.musicCredit ? `<p class="pn-note">${this.deps.musicCredit}</p>` : ''}`;
+      ${this.deps.credits?.length ? `<h5 class="pn-h">Credits</h5>${this.deps.credits.map((c) => `<p class="pn-note">${c}</p>`).join('')}` : ''}`;
   }
 
   private controlsHtml(): string {

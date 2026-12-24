@@ -170,8 +170,8 @@
 .ts-who button:active { filter: brightness(.85); }
 
 .title-screen[data-page='title'] :is(h2, .ts-who, .ts-back),
-.title-screen[data-page='who'] :is(header, nav),
-.title-screen.answered :is(nav, .ts-back) { display: none; }
+.title-screen[data-page='who'] :is(header, nav, .ts-credits),
+.title-screen.answered :is(nav, .ts-back, .ts-credits, .ts-page) { display: none; }
 .title-screen.answered button { pointer-events: none; outline: none; }
 .title-screen.answered .ts-who button:not(.picked) { opacity: 0.35; }
 .ts-who button.picked { border-color: var(--gold); }
@@ -226,3 +226,11 @@
 @media (prefers-reduced-motion: reduce) {
   .ts-still { transition: none; }
 }
+
+/* The credits: a quiet word in the corner, and their page over the picture. */
+.title-screen .ts-credits { position: absolute; right: calc(env(safe-area-inset-right, 0px) + 10px); bottom: calc(env(safe-area-inset-bottom, 0px) + 4px); min-height: 44px; padding: 0 12px; border: 0; background: none; box-shadow: none; font-size: 14px; letter-spacing: 0.08em; opacity: 0.8; text-shadow: 0 1px 5px #000; }
+.title-screen .ts-page { position: absolute; inset: 0; z-index: 3; overflow-y: auto; overscroll-behavior: contain; padding: calc(env(safe-area-inset-top, 0px) + 9vh) max(8vw, calc(50vw - 340px)) calc(env(safe-area-inset-bottom, 0px) + 24px); background: rgba(12, 6, 8, 0.9); text-align: center; font-size: 16px; line-height: 1.6; }
+.title-screen .ts-page p { margin: 0 0 14px; }
+.title-screen .ts-page .gone { opacity: 0.6; }
+.title-screen .ts-page .made { margin: 0 0 6px; font-size: 14px; opacity: 0.9; }
+.title-screen .ts-page button { margin-top: 18px; min-height: 48px; min-width: 140px; }

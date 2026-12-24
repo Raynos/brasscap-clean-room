@@ -1,6 +1,7 @@
 // What a drifter has on. Their own hat, coat and boots lie in their file as pieces of their own; what they find lies in a second
 // file cut for their body (tools/people/gear.py), fetched when something from it is first worn. Whatever is on is joined into one
 // piece with the item's own colours laid in, so a change of clothes adds no draw and no material.
+import { steadyBytes } from '../../core/steady';
 import * as THREE from 'three';
 import { floats, unpack, view, type FolkFile, type PieceInfo } from './file';
 
@@ -163,9 +164,8 @@ const coming = new Map<string, Promise<GearFile>>();
 export function loadGear(base: string): Promise<GearFile> {
   let p = coming.get(base);
   if (!p) {
-    p = fetch(`${base}.gear`).then(async (r) => {
-      if (!r.ok) throw new Error(`${base}.gear: ${r.status}`);
-      const { info, data } = await unpack(await r.arrayBuffer());
+    p = steadyBytes(`${base}.gear`).then(async (b) => {
+      const { info, data } = await unpack(b);
       return { info, data };
     });
     coming.set(base, p);

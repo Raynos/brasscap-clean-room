@@ -21,6 +21,30 @@ invert, gyro) and is not part of the save.
 
 Nine rooms share one origin, so every key is this room's own.
 
+## A page that begins again in the same tab
+
+The save holds the last safe spot. A reload, a lost graphics card or a tab
+the browser put to sleep should cost the player nothing at all, so the tab
+itself also keeps where he is (`game/here-logic.ts`): the exact spot, which
+way he and the lens face, the train car he rides and where the train is, and
+whether he is in the saddle. It lies in `history.state` and, for what is written
+while the page is being left, in `sessionStorage`: both live through all three
+and end with the tab. It is written every 5 seconds in play, with
+every save, and when the page is hidden, left or lost.
+
+- A bare address with such a note goes straight back into play
+  (`main.ts`). Save & Quit clears the note, so after it a reload comes to
+  the title. A new tab has none and comes to the title.
+- The note counts only with the very save it was written beside (`run` and
+  `rev`), and its spot only if it is open ground. Otherwise the save's spot
+  stands.
+- If the browser would not store the save (full, or forbidden), the note
+  carries the progress as well.
+- The same note lies in `localStorage` too (`brasscap.here`), written with
+  every save and when the page is left: Continue on the title puts him on the
+  same spot in another tab or on another day, by the same rules.
+- He cannot be hurt for 3 seconds after coming back.
+
 ## Two tabs, one save
 
 The envelope also holds `run` (a new one with each New game, kept in

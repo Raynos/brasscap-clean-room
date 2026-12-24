@@ -5,6 +5,7 @@
 //
 // Each is made by whatever makes the real one, so that they are of a kind. None is ever shown.
 import * as THREE from 'three';
+import { flameSheets } from './fires';
 import { buildCreature } from '../chars/creatures';
 import { bus } from '../core/events';
 import { firsts } from '../render/firsts';
@@ -166,7 +167,14 @@ function* early(g: Game): Generator<THREE.Object3D | null> {
   // ---- built things that come and go: a rope, a bag, a bell, a cask
   for (const o of [{ rim: 0.5, side: THREE.DoubleSide }, { rim: 0.5 }, {}, { side: THREE.DoubleSide }]) yield new THREE.Mesh(s, makeLit(o));
   yield new THREE.InstancedMesh(s, makeLit({}), 1);
-  yield new THREE.InstancedMesh(s, new THREE.MeshBasicMaterial({ vertexColors: true }), 1); // (tongues of fire: fires.ts)
+  // (Old Thunder's stones: thunder.ts)
+  const stone = shape();
+  stone.deleteAttribute('uv');
+  stone.setAttribute('grain', new THREE.BufferAttribute(new Int8Array(stone.attributes.position!.count * 4).fill(-127), 4, true));
+  const tooth = new THREE.InstancedMesh(stone, makeLit({ rim: 0.25, grain: true }), 1);
+  tooth.castShadow = tooth.receiveShadow = true;
+  yield tooth;
+  yield flameSheets(1); // (the bosses' fires: fires.ts)
   if (g.cam.plants) yield* g.cam.plants.samples();
   // (the one foe with a hide of his own)
   yield buildCreature('boss_old_thunder')!.root;
@@ -289,7 +297,7 @@ export const NEEDS: Readonly<Record<string, readonly [quest: string, from: numbe
   aboard: ['mq13', 2, 2, [...LAMP, 'passenger']],
   rises: ['mq13', 4, 4, ['surge', 'foam', 'windows']],
   falls: ['mq13', 5, 5, ['surge', 'foam', 'windows']],
-  count: ['mq13', 5, 5, [...HANDS, ...CAST, 'hide', 'glaze', 'metal', 'paper', 'steam', 'shade']],
+  count: ['mq13', 5, 5, [...HANDS, 'passenger', ...CAST, 'hide', 'glaze', 'metal', 'paper', 'steam', 'shade']],
 };
 
 /** Told of sooner than two steps before, by so many: from Crowe dead to the scene that follows is half a minute, and `wakes` takes a phone longer. */

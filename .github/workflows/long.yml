@@ -1,0 +1,63 @@
+# Two hours of play in one page, without drawing (bots.yml has the short runs and says how): what the page holds is
+# counted every minute, and the run fails if the last half holds more than the first (tools/bots/flat.mjs).
+# By a push to ci/long. Logs, saves and counts are the runs' artifacts.
+name: long
+on:
+  push:
+    branches: ['ci/long']
+permissions:
+  contents: read
+concurrency:
+  group: long-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - uses: actions/cache@v4
+        with:
+          path: public/world
+          key: world-${{ github.sha }}
+          restore-keys: world-
+      - run: npx tsx tools/bake/bake.ts --if-stale
+      - run: npx vite build
+      - run: npx tsx tools/bots/navmap.ts && npx esbuild tools/bots/data.ts --bundle --format=esm --outfile=.shots/data.js --log-level=warning
+      - run: tar cf game.tar dist .shots/nav.bin .shots/nav.json .shots/data.js
+      - uses: actions/upload-artifact@v4
+        with: { name: game, path: game.tar, retention-days: 1, compression-level: 1, if-no-files-found: error }
+  play:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { tag: new, from: '', minutes: 135 }
+          - { tag: q09, from: '--save=public/chapters/09.json', minutes: 135 }
+          # (the first word on it, long before the others are done)
+          - { tag: short, from: '--save=public/chapters/05.json', minutes: 40 }
+    env:
+      JUDGE_URL: http://127.0.0.1:5310/
+      JUDGE_CHROME: google-chrome
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - uses: actions/download-artifact@v4
+        with: { name: game }
+      - run: tar xf game.tar && rm game.tar
+      - run: |
+          node docs/v3/checks/lib/serve.mjs > serve.log 2>&1 &
+          sleep 2
+          node tools/bots/run.mjs --nodraw --count --soak ${{ matrix.from }} --tag=${{ matrix.tag }} --minutes=${{ matrix.minutes }} || true
+          tail -n 1 .shots/run/${{ matrix.tag }}/counts.jsonl
+          node tools/bots/flat.mjs .shots/run/${{ matrix.tag }}/counts.jsonl --minutes=$((${{ matrix.minutes }} - 5))
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "${{ matrix.tag }}", path: .shots/run, retention-days: 14, include-hidden-files: true }

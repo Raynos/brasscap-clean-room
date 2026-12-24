@@ -31,21 +31,72 @@ export function thunderMesh(l: Level) {
       }
   };
   const tube = (path: Slice[], n = near ? 8 : far ? 3 : 5, gloss = 0.08) => sections(m, path, n, gloss);
-  // A continuous furrowed hide. The belly wrinkles run round the
-  // animal and the spine plates shingle in the opposite direction.
-  const rings = [23, 14, 8][l],
-    folds = [5, 2, 1][l];
-  grid(rings, 10 * folds, (u, v) => {
-    const a = (u - 0.5) * tau,
-      k = 10 * v,
-      j = Math.floor(k),
-      skin: Skin = [j + 1, min(j + 2, crown), k - j];
-    const fold = cos(k * 6.28 + 0.76 * cos(a * 4 + k * 0.42) + 0.33 * sin(9 * a - k));
-    const crease = sin(a * 16 + 0.68 * sin(k * 9));
-    const r = barrel(k) * (1 + 0.056 * fold + 0.018 * crease);
-    const col = abs(a) < 0.92 ? 0xb08361 : abs(a) < 1.88 ? leather : ash;
-    m.vert(...around(a, k * gap, r), shade(col, 0.78 + 0.24 * fold + 0.12 * crease), 0.07, skin);
-  });
+  // The hide: a dark skin with grit in it, and over that plates that lie one
+  // over the next, each with a worn edge that stands off and its own shade.
+  // From far off it is one furrowed grid.
+  const rings = [23, 14, 8][l];
+  const at = (k: number): Skin => {
+    const j = max(0, min(9, Math.floor(k)));
+    return [j + 1, min(j + 2, crown), max(0, min(1, k - j))];
+  };
+  const some = (n: number) => abs(sin(n * 127.1 + 11.7) * 43758.5) % 1;
+  if (far)
+    grid(rings, 10, (u, v) => {
+      const a = (u - 0.5) * tau,
+        k = 10 * v;
+      const col = abs(a) < 0.92 ? 0xb08361 : abs(a) < 1.88 ? leather : ash;
+      m.vert(...around(a, k * gap, barrel(k)), shade(col, 0.8 + 0.3 * some(Math.floor(k * 1.01) + abs(Math.round(a * 2)))), 0.07, at(k));
+    });
+  else {
+    grid(near ? 6 : 7, 10, (u, v) => m.vert(...around((u - 0.5) * tau, 10 * v * gap, barrel(10 * v) * 0.9), 0x43251c, 0.02, at(10 * v)));
+    // One plate: `a` its middle, `w` half its width, from `low` to `high` (in joints), `n` across.
+    const scale = (a: number, w: number, low: number, high: number, n: number, col: Col, seed: number) => {
+      const own = 0.8 + 0.36 * some(seed),
+        lift = 0.03 * some(seed + 5);
+      const rows = near ? [0, 0.4, 0.84, 0.97, 1] : [0, 0.6, 0.95, 1];
+      const last = rows.length - 1;
+      grid(n, last, (u, v) => {
+        const i = Math.round(v * last),
+          q = rows[i],
+          x = 2 * u - 1;
+        const chip = some(seed * 3 + Math.round(u * n)) - 0.5;
+        // the free edge hangs lowest in the middle, and is broken along its length
+        const k = high + (low - high) * q + q * (0.17 * x * x + 0.13 * chip) + (i === last ? 0.05 : 0);
+        const out = i === last ? 0.93 : 0.925 + (0.165 + lift) * sin(1.62 * q) - 0.05 * x ** 4 + 0.022 * chip * q;
+        const c: Col = i === last ? 0x24130f : i === 0 ? 0x5e2d1b : i === last - 1 ? shade(0xe0b58a, own) : shade(col, own * (0.86 + 0.2 * q + 0.12 * chip));
+        m.vert(...around(a + x * w * (0.93 + 0.07 * q), k * gap, barrel(max(0, k)) * out), c, i === last - 1 ? 0.24 : 0.09, at(k));
+      });
+    };
+    for (let j = 0; j < 10; j++) {
+      const two = near ? 2 : 1;
+      for (let s = 0; s < two; s++) {
+        const low = j + s / two,
+          high = low + 1 / two + 0.13;
+        scale(0.07 * sin(j * 2.3 + s), 0.86 + 0.07 * sin(j * 5 + s * 2), low - 0.05, high, near ? 6 : 3, 0xb08361, j * 2 + s);
+        for (const d of sides)
+          for (let c = 0; c < two; c++) {
+            const up = 0.25 * ((c + s) % 2) + 0.06 * d;
+            scale(d * (near ? 1.05 + 0.45 * c : 1.28), near ? 0.27 : 0.52, low - 0.06 + up * 0.5, high + up * 0.5, 2, c ? 0x6f4433 : leather, 40 + j * 8 + s * 4 + c * 2 + (d > 0 ? 1 : 0));
+          }
+      }
+    }
+    // Old cuts across the plates, healed pale.
+    if (near)
+      for (const [a0, k0, a1, k1] of [
+        [-0.62, 7.75, 0.3, 6.5],
+        [-0.42, 7.95, 0.52, 6.75],
+        [0.72, 4.5, 0.1, 3.05],
+      ]) {
+        const p = (t: number, side: number, h: number) => {
+          const k = k0 + (k1 - k0) * t;
+          return around(a0 + (a1 - a0) * t + side, k * gap, barrel(k) * h);
+        };
+        for (let i = 0; i < 4; i++) {
+          const [t, e] = [i / 4, (i + 1.25) / 4];
+          point(m, p(t, -0.05, 1.04), p(t + 0.05, 0, 1.135), p(t, 0.05, 1.04), p(e, 0, 1.105), i % 2 ? 0xe9b596 : 0xd18e74, at(k0 + (k1 - k0) * t), 0.2);
+        }
+      }
+  }
   m.loft(
     [
       { p: [0, -0.93, 0], rx: 0.38, rz: 0.38, col: ink, skin: 1 },
@@ -98,7 +149,8 @@ export function thunderMesh(l: Level) {
     const upper = e > 0,
       b = upper ? crown : jaw,
       size = upper ? 1 : 0.935;
-    grid(near ? 18 : far ? 6 : 10, near ? 17 : far ? 5 : 8, (u, v) => {
+    // (17 along: with 15 his skull hides the drifter a frame longer as it lands, thunder-view.test.ts)
+    grid(near ? 16 : far ? 6 : 10, near ? 17 : far ? 5 : 8, (u, v) => {
       const z = 0.902 * v - 0.15,
         a = (u - 0.5) * PI;
       const w = width(z),
@@ -177,6 +229,15 @@ export function thunderMesh(l: Level) {
         v * v * (3 - 2 * v),
       ]);
     });
+    // Tatters of old skin along the jaw.
+    if (!far)
+      for (let j = 0; j < (near ? 8 : 2); j++) {
+        const z = 0.02 + (near ? 0.088 : 0.3) * j,
+          x = 0.935 * width(z) * 0.985,
+          drop = 0.1 + 0.11 * some(j * 2 + d) + 0.05 * sin(j * 1.3);
+        const h = lip(z) + 0.012;
+        point(m, skull(d * x, -h, z - 0.04), skull(d * (x + 0.026), -h - 0.02, z), skull(d * x, -h, z + 0.04), skull(d * (x + 0.012), -h - drop, z - 0.07), j % 3 ? 0x9a6a49 : 0xc79a70, jaw);
+      }
     // Amber under a knotted brow, a broken arc of pits on the upper lip.
     if (!far) {
       m.blob(...skull(d * 0.291, 0.119, 0.303), 0.039, 0.1, 0.058, near ? 10 : 6, near ? 4 : 3, ink, 0.02, crown);

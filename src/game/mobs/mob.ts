@@ -690,6 +690,12 @@ export class Mob implements MobView {
     this.splitUntil = this.time + seconds;
   }
 
+  /** Something great has gone up beside it: off its feet, away from (x, z). */
+  thrown(x: number, z: number, seconds: number): void {
+    if (this.dead || this.invulnerable) return;
+    this.knock(wrap(Math.atan2(x - this.wpos.x, z - this.wpos.z) - this.yaw), seconds);
+  }
+
   /** Off its feet, away from a blow that came from `from`, and up again when `seconds` are nearly out. */
   private knock(from: number, seconds: number): void {
     this.callOff();
@@ -717,9 +723,10 @@ export class Mob implements MobView {
   whistle(): void {
     this.body.whistle?.();
   }
-  remount(): boolean {
-    if (this.dead || this.busy || this.staggered) return false;
-    const yaw = this.body.remount?.(_a);
+  /** `now`: under a cut, wherever the horse has got to. */
+  remount(now = false): boolean {
+    if (this.dead || (!now && (this.busy || this.staggered))) return false;
+    const yaw = this.body.remount?.(_a, now);
     if (yaw === undefined || yaw === null) return false;
     this.pos.copy(_a);
     this.yaw = yaw;
@@ -799,6 +806,8 @@ export class Mob implements MobView {
 
   /** A boss's own shot has it (boss-stage.ts): it breathes, and that is all. It is still in its fight, so its bar and its music stay. */
   held = false;
+  /** A boss nobody has laid eyes on yet: no bar and no name, though it is roused (game/queen-sight.ts). */
+  unseen = false;
   /** How fast whoever holds him is taking him along, m/s, for his legs or his horse's. */
   pace = 0;
   /** Its death is played by somebody else: no slowing of the clock over it. */
@@ -2058,7 +2067,7 @@ export class Mob implements MobView {
     // aim at the chest, in the world
     const chest = _b.set(s.x, s.y + (s.mounted ? 1.9 : 1.15), s.z);
     const sp = Math.hypot(s.vx, s.vz);
-    const spread = a.spread + (sp > 3 ? 1.6 : 0) + (sp > 6.5 ? 1.6 : 0) + (s.rolling ? 14 : 0) + (s.mounted ? 2.5 : 0);
+    const spread = (this.shots === 1 ? (a.first ?? a.spread) : a.spread) + (sp > 3 ? 1.6 : 0) + (sp > 6.5 ? 1.6 : 0) + (s.rolling ? 14 : 0) + (s.mounted ? 2.5 : 0);
     // an aimed shot goes where the sights settled, not where the drifter is now
     const base = _c.subVectors(a.sight && this.locked ? this.aimAt : chest, muzzle);
     const range = base.length();
