@@ -1453,7 +1453,8 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
       const r = Math.min(0.7, 0.13 / Math.pow(1 - p * 0.975, 0.5));
       const damp = bank < 0.12 ? 0.62 : bank < 0.3 ? 0.82 : 1;
       const col = shade(mixCol(bedColour(y + R(0, 70)), rng.pick(WORN), R(0.5, 0.8)), damp * R(0.9, 1.1));
-      build(x, z, y - r * 0.12, (m) => rock(m, rng, r * R(0.9, 1.25), r * R(0.5, 0.8), r * R(0.8, 1.1), col, { style: 'cobble', sink: 0.35, cheap: r < 0.3 }), 0.5);
+      const bed = bedOf(x, z, y, r);
+      build(x, z, Math.min(y - r * 0.12, bed ?? y), (m) => rock(bed === null ? new MeshBuilder() : m, rng, r * R(0.9, 1.25), r * R(0.5, 0.8), r * R(0.8, 1.1), col, { style: 'cobble', sink: 0.35, cheap: r < 0.3 }), 0.5);
       count('cobble');
     }
   }
