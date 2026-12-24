@@ -2610,7 +2610,13 @@ function trailHeads(d: Dresser, keep: KeepOut[]): void {
     m.box(2.16, 1.6, 0, 0.04, 0.7, 0.5, 0xd8ccb4, 0);
     for (let k = 0; k < 5; k++) m.box(2.185, 1.82 - k * 0.11, 0, 0.004, 0.02, 0.38, 0x3a3431, 0);
     barrel(m, 2.9, -1.2);
-    block(m, -2.9, 0.2, 0.6, 0.8, 0.4, 0.6, 3);
+    // (the block to mount from is two steps of plank with iron over the edge: as one bare stone it looked like a thing left unpainted)
+    for (const [y, z, dep] of [[0.4, 0.46, 0.38], [0.2, 0.82, 0.34]] as const) {
+      for (const sx of [-0.33, 0.33]) tbox(m, -2.9 + sx, y / 2 - 0.08, z, 0.07, y + 0.1, dep - 0.05, TIMBER);
+      tbox(m, -2.9, y / 2 - 0.05, z + dep / 2 - 0.06, 0.62, y, 0.04, shade(PLANK, 0.75));
+      for (const k of [-1, 1]) tbox(m, -2.9, y, z + (k * dep) / 4, 0.84, 0.06, dep / 2 - 0.012, shade(PLANK, k > 0 ? 1.08 : 0.92));
+      for (const sx of [-0.27, 0.27]) m.box(-2.9 + sx, y + 0.004, z, 0.05, 0.066, dep + 0.012, IRON, 0.4);
+    }
   });
   d.solid(243.2, 8.6, Math.PI / 2, g.heightAt(243.2, 8.6), 0, 0.3, -1.7, 1.6, 0.3, 0.22);
   d.place(256.2, 6.6, -0.3, (m) => {
