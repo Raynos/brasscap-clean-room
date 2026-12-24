@@ -9,9 +9,9 @@ import { getWant, hasWant, shown, wantFlag } from '../data/wants';
 import type { Game } from '../game';
 import { requestSave } from './common';
 
-/** Inside Reed's fence (places/brasscap.ts: x 184 to 206, z 119 to 132), by the rail on the side of the street; and outside it, where one is led out to. */
-const STALL = { x: 203.6, z: 125.4, yaw: 1.25 };
-const LED = { x: 209.4, z: 123.6, yaw: 1.2 };
+/** Inside Reed's fence (places/brasscap.ts: x 184 to 206, z 119 to 132), his head over the rail on the side of the alley from the street; and the open ground at the alley's mouth, where one is led out to. */
+export const STALL = { x: 204.1, z: 124.8, yaw: 1.35 };
+export const LED = { x: 217, z: 128.5, yaw: 1.5 };
 /** Rides that count, how long one is (seconds at more than a walk), and the still moment he asks for before each. */
 const RIDES = 3;
 const RIDE = 25;
@@ -36,7 +36,7 @@ export class Major {
     if (this.out) this.change(false);
     g.horse.wary = () => this.wary();
     g.rpg.interact.add({
-      id: 'want:horse', pos: this.at.clone().setY(this.at.y + 1), radius: 4.2, label: 'The horse in the yard', icon: 'mount', priority: -0.2,
+      id: 'want:horse', pos: this.at.clone().setY(this.at.y + 1), radius: 5.2, label: 'The horse in the yard', icon: 'mount', priority: -0.2,
       enabled: () => this.resting() !== null && !g.horse.mounted && g.mobs.inCombat <= 0,
       use: () => (hasWant(g.state, 'horse') ? this.ask() : offer()),
     });

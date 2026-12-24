@@ -155,6 +155,8 @@ export function roomNine(m: MeshBuilder, has: { bed: boolean; wall: boolean; tak
   wall(m, 'z', LEFT, BACK, DOOR.to, 0, HIGH, 1);
   wall(m, 'z', LEFT, DOOR.from, FRONT, 0, HIGH, 1);
   wall(m, 'z', LEFT, DOOR.to, DOOR.from, DOOR.high, HIGH, 1);
+  // the post the two walls meet at
+  slab(m, LEFT - 0.005, UP + HIGH / 2, BACK - 0.005, 0.12, HIGH, 0.12, 0x5a3020, 'xXzZ', 0.15);
   // the doorway's frame, and the door itself, stood open against the wall outside, with its number
   for (const z of [DOOR.from, DOOR.to]) slab(m, LEFT, UP + DOOR.high / 2, z, 0.15, DOOR.high, 0.07, 0x5a3020, 'xXzZ', 0.15);
   slab(m, LEFT, UP + DOOR.high + 0.03, mid(DOOR.from, DOOR.to), 0.16, 0.08, DOOR.from - DOOR.to + 0.1, 0x5a3020, 'xXyYzZ', 0.15);
