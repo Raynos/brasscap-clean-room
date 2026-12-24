@@ -508,10 +508,12 @@ def sung(midi, secs):
     return norm(cut(shape(x, [(0, 0), (0.05, 1), (max(0.1, secs - 0.22), 0.8), (secs, 0)]), "highpass", 180))
 
 
-def figure(p, t, short, gain, notes=4, down=0):
+def figure(p, t, short, gain, notes=4, down=0, tuned=False):
     for m, beats in FIGURE[:notes]:
         y = sung(m, beats * short * 0.97)
-        p.lay(t, shift(y, -down)[: int(beats * short * SR)] if down else y, gain - (3 if m == 79 else 0))
+        # (alone, its first note would be heard to be a little sharp, as it was played)
+        by = -down - (0.2 if tuned and m == 72 else 0)
+        p.lay(t, shift(y, by)[: int(beats * short * SR)] if by else y, gain - (3 if m == 79 else 0))
         t += beats * short
 
 
@@ -559,6 +561,18 @@ def ending_hum():
     return ring(23, body)
 
 
+def ending_four(down=0):
+    """The four notes and nothing else, on the instrument that has them in the theme, with no room round it: C minor."""
+    p = Piece(5.6)
+    figure(p, 0.05, 0.62, 0, down=down, tuned=True)
+    return p.end(0, out=0.3)
+
+
+def ending_four_g():
+    """The same a fourth lower, in G minor: the key of the count."""
+    return ending_four(5)
+
+
 def ending_dark():
     """The tunnel. A long way down something holds one note; now and then a plate is struck by nobody."""
     def body(p):
@@ -586,7 +600,7 @@ def ending_knock():
     return p.end(0.3, 1.4, 0.5, 3000)
 
 
-WANT = {f.__name__: f for f in (ending_sight, ending_hum, ending_dark, ending_knock, thunder_finish, hobb_finish, lou_finish, bess_finish, deacon_finish, crowe_finish, queen_finish,
+WANT = {f.__name__: f for f in (ending_sight, ending_four, ending_four_g, ending_hum, ending_dark, ending_knock, thunder_finish, hobb_finish, lou_finish, bess_finish, deacon_finish, crowe_finish, queen_finish,
                                 thunder_turn, hobb_turn, lou_turn, bess_turn, deacon_turn, crowe_turn, queen_turn, hold)}
 
 
@@ -674,7 +688,7 @@ def pack():
     sent = 0
     for who in ("thunder", "hobb", "lou", "bess", "deacon", "crowe", "queen", "hold", "ending"):
         parts, clips = [np.zeros((int(0.05 * SR), 2)), np.array([[0.9, 0.9], [-0.9, -0.9]]), np.zeros((int(0.2 * SR), 2))], {}
-        for k in (["hold"] if who == "hold" else ["ending_sight", "ending_knock"] if who == "ending" else [f"{who}_turn", f"{who}_finish"]):
+        for k in (["hold"] if who == "hold" else ["ending_sight", "ending_knock", "ending_four", "ending_four_g"] if who == "ending" else [f"{who}_turn", f"{who}_finish"]):
             x, _ = sf.read(OUT / f"{k}.wav", always_2d=True)
             n = len(x) / SR
             if who == "hold":
