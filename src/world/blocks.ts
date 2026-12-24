@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { LAYER_SHADOW_FAR, LAYER_SHADOW_NEAR } from '../render/shadows';
 import { agreed, blockKey, drawnRange, LEVELS, type Band, type PieceWant, type Reach } from './blocks-logic';
-import { clear, standFor, underRock, type HeightAt } from './unseen';
+import { blockedAt, standFor, underRock, type HeightAt } from './unseen';
 import { hideOutside } from './room-view';
 import { Bunch, bunching, type Bunched } from '../render/bunch';
 
@@ -33,6 +33,8 @@ export interface Piece extends PieceWant {
   reach?: BoxReach;
   /** Points of it that stand for the whole, and whether the land hides every one from the camera (unseen.ts). */
   pts?: Float32Array;
+  /** How far along each point's line the rock was that hid it when last asked; 0: none. */
+  by?: Float32Array;
   hid?: boolean;
   tris?: number;
 }
@@ -514,8 +516,10 @@ export class Blocks {
   /** Show each block whole or by what is in it, as its pieces' own culls want, for a camera at `cam`. */
   update(cam: THREE.Vector3): void {
     this.hide(cam);
+    // (where every picture is looked at with its view just before it is drawn, `see` does this better: once is enough)
+    if (!this.framed || this.cam.distanceToSquared(cam) > 36) for (const n of this.roots) this.visit(n, cam, null);
+    this.framed = false;
     this.cam.copy(cam);
-    for (const n of this.roots) this.visit(n, cam, null);
     for (const p of this.lone) show(p.o, p.want, p.sees && !p.hid);
   }
 
@@ -553,12 +557,24 @@ export class Blocks {
       const far = p.box.distanceToPoint(cam) > LEVELS[LEVELS.length - 1]!.near;
       let hid = far;
       const q = p.pts!;
-      for (let i = 0; hid && i < q.length; i += 3) if (clear(h, cam.x, cam.y, cam.z, q[i]!, q[i + 1]!, q[i + 2]!)) hid = false;
+      const by = (p.by ??= new Float32Array(q.length / 3));
+      for (let i = 0; hid && i < q.length; i += 3) {
+        const x = q[i]!;
+        const y = q[i + 1]!;
+        const z = q[i + 2]!;
+        if ((by[i / 3] = blockedAt(h, cam.x, cam.y, cam.z, x, y, z, by[i / 3]!)) > 0) continue;
+        hid = false;
+        // (asked first the next time: a step on, what was in view mostly still is)
+        for (let k = 0; i > 0 && k < 3; k++) q[i + k] = q[k]!;
+        if (i > 0) (q[0] = x), (q[1] = y), (q[2] = z), (by[i / 3] = by[0]!), (by[0] = 0);
+      }
       p.hid = hid;
     }
     this.next = (this.next + n) % this.all.length;
   }
 
+  /** `see` has been round since the last update. */
+  private framed = false;
   /** Where the camera stood at the last update. */
   private readonly cam = new THREE.Vector3();
 
@@ -604,6 +620,7 @@ export class Blocks {
    * sphere, which for a block 200 m across reaches far past what a tall phone screen takes in.)
    */
   see(fr: THREE.Frustum): void {
+    this.framed = true;
     for (let i = 0; i < this.roots.length; i++) this.visit(this.roots[i]!, this.cam, fr);
     hideOutside(fr, this.cam, this.roots);
   }
