@@ -72,7 +72,7 @@ export const CUES: Record<MusicState, Cue> = {
   flock: { track: 'flock', drums: [0.7, 1], gain: 1.05, in: 0.8, made: 'boss', top: true },
   tinplate: { track: 'tinplate', drums: [0.8, 1], gain: 1.05, in: 0.8, made: 'boss', top: true },
   queen: { track: 'queen', drums: [0.7, 1], gain: 1.1, in: 0.8, made: 'boss', top: true },
-  // Old Thunder, Lou Garnet and Ma Hobb, who had none of their own
+  // Old Thunder, Lariat Lou and Ma Hobb, who had none of their own
   thunder_fight: { track: 'thunder', drums: [0.7, 1], gain: 1.05, in: 0.5, made: 'boss', top: true },
   run: { track: 'everybodyout', drums: [0.8, 1], gain: 1.05, in: 0.6, made: 'combat', top: true },
   count: { track: 'count', drums: [1, 1], gain: 1, in: 1.5, made: 'explore', top: true },
