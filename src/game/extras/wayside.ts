@@ -2,6 +2,7 @@
 // shape, drawn only within fifty-four metres, so seldom more than three at a time and none from Main Street. Nothing is solid.
 // All of them share one prompt, which goes to whichever is nearest: a hundred more of them would cost the drifter nothing.
 import * as THREE from 'three';
+import { tier } from '../../base/tier';
 import { bus } from '../../core/events';
 import { PLACES, WAYSIDE, waysideFlag, waysideId, type WaysideDef, type WaysidePlace, type WaysideText } from '../data/wayside';
 import type { Game } from '../game';
@@ -10,7 +11,7 @@ import { extrasMaterial, groundAt, payReward, requestSave } from './common';
 import { Happenings } from './happenings';
 import { waysideModel } from './wayside-art';
 
-/** Drawn within this, metres. */
+/** Drawn within this at most, metres (tier.findsTo). */
 export const WAYSIDE_CULL = 54;
 const REACH = 2.4;
 const LOOKED = 1;
@@ -50,7 +51,7 @@ export class Wayside {
       const def = WAYSIDE[kind];
       let batch = by.get(kind);
       if (!batch) {
-        batch = new Batch(g.gfx.scene, waysideModel(kind), mat, PLACES.filter((q) => q[0] === kind).length, WAYSIDE_CULL);
+        batch = new Batch(g.gfx.scene, waysideModel(kind), mat, PLACES.filter((q) => q[0] === kind).length, tier.findsTo, tier.findsCast);
         by.set(kind, batch);
         this.batches.push(batch);
       }

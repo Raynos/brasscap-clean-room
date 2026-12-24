@@ -11,7 +11,7 @@ import { STAMPEDE_LANES, STAMPEDE_ROUTES } from '../data/happenings';
 import type { ExtraSite } from '../data/extras-sites';
 
 /** Coats: some steers to each, and each lot in a step of its own (one shape a coat, so no two beside each other keep time). */
-const COATS = [[0xa65b34, 1], [0x88482b, 2], [0xa95129, 0], [0xc48a55, 3], [0x6b3a26, 1]] as const;
+const HIDES = [[0xa65b34, 1], [0x88482b, 2], [0xa95129, 0], [0xc48a55, 3], [0x6b3a26, 1]] as const;
 /** So many abreast, and between one and the next, m: across, and nose to tail. The first row's distance behind the lead. */
 const ABREAST = 4;
 const ACROSS = 1.8;
@@ -88,7 +88,9 @@ export class Herd {
   /** Where the lead is, and the last of them. */
   readonly head = new THREE.Vector3();
   readonly rear = new THREE.Vector3();
-  private readonly steers = [new Steer(true), ...COATS.map(([hide, pattern]) => new Steer(false, hide, pattern))];
+  /** (each coat is a shape to swing the legs of, and a draw and its shadow's: a phone has two) */
+  private readonly coats = HIDES.slice(0, tier.herdCoats);
+  private readonly steers = [new Steer(true), ...this.coats.map(([hide, pattern]) => new Steer(false, hide, pattern))];
   private readonly batches: Batch[];
   /** How many run behind the lead. */
   readonly behind = tier.herd - 1;
@@ -98,13 +100,13 @@ export class Herd {
   private shown = false;
 
   constructor(scene: THREE.Object3D, mat: THREE.Material, private readonly heightAt: (x: number, z: number) => number) {
-    this.batches = this.steers.map((s, i) => new Batch(scene, s.geometry, mat, i ? Math.ceil(this.behind / COATS.length) : 1, 220));
+    this.batches = this.steers.map((s, i) => new Batch(scene, s.geometry, mat, i ? Math.ceil(this.behind / this.coats.length) : 1, 220));
     for (let i = 0; i <= this.behind; i++) this.batches[this.lot(i)]!.add(0, 0, 0, 0, i ? 0.94 + 0.05 * (i % 3) : 1.06);
     this.clear();
   }
 
   private lot(i: number): number {
-    return i ? 1 + ((i - 1) % COATS.length) : 0;
+    return i ? 1 + ((i - 1) % this.coats.length) : 0;
   }
 
   clear(): void {
@@ -154,7 +156,7 @@ export class Herd {
       const y = (over && d > long ? overRim(s - long - over.rim, over.speed, edge, ground) : ground) + Math.abs(Math.sin(beat)) * 0.14 * gait;
       // (each turns his own way about, and none quite square to the next)
       const face = (i ? Math.atan2(w.dx, w.dz) + Math.sin(i * 2.3) * (0.09 + 0.5 * turn) : this.yaw) + turn * Math.PI * (i % 2 ? -1 : 1);
-      const slot = i ? Math.floor((i - 1) / COATS.length) : 0;
+      const slot = i ? Math.floor((i - 1) / this.coats.length) : 0;
       const b = this.batches[lot]!;
       b.set(slot, x, y, z, face, Math.sin(beat) * 0.09 * gait, i ? 0.94 + 0.05 * (i % 3) : 1.06);
       b.show(slot, true);
