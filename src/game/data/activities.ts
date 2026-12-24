@@ -57,6 +57,15 @@ export function haltSpot(lx: number, lz: number): { x: number; z: number; y: num
   return { x: Math.round((p[0] + lx * c + lz * sn) * 10) / 10, z: Math.round((p[2] - lx * sn + lz * c) * 10) / 10, y: Math.round(HALT_DECK_Y * 100) / 100, yaw: yaw + Math.PI / 2 };
 }
 
+export interface ActivityOnlooker {
+  /** chars/looks.ts */
+  look: string;
+  x: number;
+  z: number;
+  yaw: number;
+  clip: 'clap' | 'wave';
+}
+
 export interface ActivityDef {
   id: string;
   name: string;
@@ -85,6 +94,10 @@ export interface ActivityDef {
   targets?: ActivityTarget[];
   /** Courses: gates in order (the last is the finish). */
   checkpoints?: ActivityCheckpoint[];
+  /** Who has come to look on, and what they do while somebody is at it. */
+  onlookers?: readonly ActivityOnlooker[];
+  /** What is got on or taken hold of to begin (rpg interactable id), and the word for it. */
+  mount?: { id: string; say: string };
   /** Metres a stationary run may wander from the start before it is called off. */
   stay?: number;
 }
@@ -124,6 +137,7 @@ export const ACTIVITIES: ActivityDef[] = [
     reward: { money: 10, xp: 0.03 },
     weapon: 'ranged',
     targets: [t(176, 69, 1.4), t(173, 71.5, 1.9), t(175, 74, 1.2), t(172, 76.5, 2), t(175, 79, 1.4), t(173, 81.5, 1.8), t(176, 84, 1.3)],
+    onlookers: [{ look: 'townsman_b', x: 188.6, z: 78.6, yaw: 2.2, clip: 'clap' }],
     stay: 4,
   },
   {
@@ -153,7 +167,11 @@ export const ACTIVITIES: ActivityDef[] = [
     limit: 60,
     medals: [28, 22, 18],
     reward: { money: 15, xp: 0.04 },
-    checkpoints: [c(280, 128), c(305, 118), c(325, 108), c(345, 98), c(360, 90)],
+    onlookers: [
+      { look: 'townswoman_a', x: 266.8, z: 145.2, yaw: -2.2, clip: 'clap' },
+      { look: 'miner', x: 268.4, z: 143.6, yaw: -2.4, clip: 'wave' },
+    ],
+    checkpoints: [c(269, 137), c(286, 125.5), c(305, 118), c(325, 108), c(345, 98), c(360, 90)],
   },
   {
     id: 'act_staircase',
@@ -258,6 +276,7 @@ export const ACTIVITIES: ActivityDef[] = [
     medals: [25, 22, 20.3],
     reward: { money: 30, xp: 0.05 },
     needs: 'carts',
+    mount: { id: 'cart:ore_line', say: 'Get in the tub' },
     checkpoints: [{ x: 303, z: 49.4, y: 60.3, under: true }],
   },
   {
@@ -272,6 +291,7 @@ export const ACTIVITIES: ActivityDef[] = [
     medals: [24, 18, 14],
     reward: { money: 15, xp: 0.04 },
     needs: 'zipline',
+    mount: { id: 'zip:pruitt_wire', say: 'Take hold of the wire' },
     checkpoints: [c(150, 80)],
   },
 ];

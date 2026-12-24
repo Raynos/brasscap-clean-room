@@ -11,6 +11,7 @@ import { HumanAnim } from '../../chars/humanAnim';
 import { LOOKS } from '../../chars/looks';
 import { Steed, STEEDS } from '../../chars/steed';
 import { scriptLine } from '../../story/script';
+import { unseen } from './sight';
 import { begins, has, ROADSIDE, roadFlag, stepNow, type P2, type RoadChoice, type RoadPlay, type RoadProp, type Roadside } from '../data/roadside';
 import type { Game } from '../game';
 import type { Mob } from '../mobs/mob';
@@ -31,8 +32,6 @@ const PEOPLE: Record<string, HumanLook> = {
   novice_bare: { ...LOOKS.townswoman_b!, hat: 'none', coat: 'dress', coatCol: 0x24201f, coatTrim: 0x3a1614, sash: 0x8a2f28 },
 };
 
-/** Out of sight at this distance wherever the lens points: a speck. */
-const SPECK = 62;
 /** People and beasts are set down from this far on (they need the time to be unseen). */
 const SET = 90;
 /** The lying man gets up when somebody bends over him. */
@@ -42,7 +41,6 @@ const OVER = { far: 42, secs: 70 };
 const UP = 0.8;
 
 const _v = new THREE.Vector3();
-const _w = new THREE.Vector3();
 
 /** How far along a path, and which way it goes there. */
 export function along(path: readonly P2[], s: number): { x: number; z: number; yaw: number; end: boolean } {
@@ -145,14 +143,8 @@ export class Road {
     return !g.state.dead && !this.busy() && !Happenings.stage(g) && !g.mobs.inCombat && !g.rpg.panels.isOpen && !g.duels?.active && !g.extras.happenings.run;
   }
 
-  /** Can nobody see it now? Behind the lens, behind something, or a speck. */
   private unseen(p: THREE.Vector3, h = 1.2): boolean {
-    const cam = this.g.gfx.camera;
-    if (p.distanceTo(cam.position) > SPECK) return true;
-    _w.copy(p).setY(p.y + h);
-    _v.copy(_w).project(cam);
-    if (_v.z > 1 || Math.abs(_v.x) > 1.15 || Math.abs(_v.y) > 1.25) return true;
-    return !this.g.physics.lineOfSight(cam.position, _w) && !this.g.physics.lineOfSight(cam.position, _v.copy(_w).setY(p.y + 0.3));
+    return unseen(this.g, p, h);
   }
 
   // ================================================================ what there is to do with it

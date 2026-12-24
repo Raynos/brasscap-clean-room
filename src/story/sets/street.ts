@@ -18,9 +18,12 @@ import { Steam } from '../props/steam';
 
 /** Where smoke goes up: the telegraph office and the stage office (beside the water tower, from the lens), the sheriff's stove, Fitch's, the cook's behind the saloon. Metres over the ground. */
 const FLUES: readonly [x: number, z: number, up: number][] = [[243.2, 52, 6.4], [247.6, 39, 6.2], [212.6, 56.2, 7.1], [212, 88, 6.8], [246.6, 64, 7.4]];
-/** Somebody riding in: down the middle of the street, and to the rail before the depot. */
-const IN: readonly [number, number][] = [[229.6, 76], [228.4, 97], [231.4, 109], [233.4, 113.6]];
+/** Somebody riding in: down the street, east of the well and of who stands at it, and to the rail before the depot. */
+const IN: readonly [number, number][] = [[229.6, 76], [231.9, 88], [230.4, 97], [231.4, 109], [233.4, 113.6]];
 const TROT = 3;
+/** The drifter and the lens behind them (story/scenes.ts `lift`, its last picture), and how long (s) people go round the two. */
+export const FRONT = [{ x: 222.5, z: 115.5 }, { x: 222.9, z: 120.3 }] as const;
+const PICTURE = 12;
 /** The fires are fed for so long (s), and the tolls of the bell. */
 const FIRES = 75;
 const TOLLS = [0.35, 3.3, 6.25] as const;
@@ -65,12 +68,14 @@ export class TownAtDusk {
     g.gfx.scene.add(this.horse.root);
     for (let i = 1; i < IN.length; i++) this.left += Math.hypot(IN[i]![0] - IN[i - 1]![0], IN[i]![1] - IN[i - 1]![1]);
     this.ride(0);
+    g.rpg.town.keepOff = FRONT;
     g.rpg.town.peopled(7);
   }
 
   /** False when there is nothing left of it to see. */
   update(dt: number): boolean {
     this.t += dt;
+    if (this.t > PICTURE && this.g.rpg.town.keepOff === FRONT) this.g.rpg.town.keepOff = [];
     while (this.tolled < TOLLS.length && this.t >= TOLLS[this.tolled]!) {
       this.tolled++;
       this.g.sound.cue('bell_toll', _v.set(240, 262, 60));
@@ -85,6 +90,7 @@ export class TownAtDusk {
   }
 
   dispose(): void {
+    if (this.g.rpg.town.keepOff === FRONT) this.g.rpg.town.keepOff = [];
     disposeTree(this.smoke.mesh);
     disposeTree(this.rider.root, [this.rider.material]);
     disposeTree(this.horse.root);

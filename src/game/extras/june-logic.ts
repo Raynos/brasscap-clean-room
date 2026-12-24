@@ -9,8 +9,8 @@ import { approach, clamp, HORSE, lerp, smooth, turnRate, wrap } from '../horse-l
  * Sisters, up the dry wash, home. (Measured on the built world: june.world.test.ts.)
  */
 export const LOOP: readonly (readonly [x: number, z: number, left: number, right: number])[] = [
-  [413, 262, 3.5, 3.75],
-  [419, 256.8, 2.5, 4],
+  [413, 262, 2.6, 2.6],
+  [419, 256.8, 2.5, 2.6],
   [426, 250.4, 2.5, 4],
   [432, 244.4, 2.5, 4],
   [436.6, 240, 0.75, 4],

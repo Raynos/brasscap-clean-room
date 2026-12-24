@@ -3,6 +3,7 @@
 import { writeFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { MeshBuilder } from '../../chars/build';
 import { buildHumanoid } from '../../chars/humanoid';
 import { input } from '../../input';
 import { GROUPS_PLAYER, RAPIER } from '../../physics/physics';
@@ -15,6 +16,7 @@ import { NPC_LOOKS } from '../rpg/looks';
 import { NpcActors } from '../rpg/npcs';
 import { June, START } from './june';
 import { HorseBody } from './june-body';
+import { raceStart, RIDERS_LANE } from './stands';
 import { farOf, gateMarks, JuneRide, Loop, RIDE } from './june-logic';
 
 const GATES = [{ x: 440, z: 240 }, { x: 431, z: 336 }, { x: 403, z: 306 }, { x: 413, z: 262 }];
@@ -45,6 +47,15 @@ describe("June's line on the ranch", () => {
         // (type 6 is the land itself: the bank up from the road is ridden over, not round)
         const hit = ph.world.intersectionWithShape({ x: o.x, y: y + 1.35, z: o.z }, q, box, undefined, GROUPS_PLAYER, undefined, undefined, (c) => (c.shape.type as number) !== 6);
         if (hit || Math.abs(y - mid) > 1.2) shut.push(`${s.toFixed(1)} m on, ${lat.toFixed(2)} to the side (${o.x.toFixed(1)}, ${o.z.toFixed(1)})`);
+      }
+    }
+    // (and clear of the poles and the ropes of the start)
+    for (const pole of raceStart(new MeshBuilder(), () => 0, { x: 413, z: 262 }, GATES[0]!, 4.2, RIDERS_LANE)) {
+      for (let s = 0; s < 14; s += 0.25) {
+        for (const lat of [-loop.left(s), loop.right(s)]) {
+          loop.at(s, lat, o);
+          if (Math.hypot(o.x - pole.x, o.z - pole.z) < 0.55) shut.push(`a pole of the start, ${s} m on, ${lat} to the side`);
+        }
       }
     }
     if (process.env.JUNE) writeFileSync('.shots/shut.txt', shut.join('\n'));
