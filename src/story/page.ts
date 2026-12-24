@@ -68,6 +68,7 @@ export class StoryPage {
   held(on: boolean, yields = false): void {
     this.root.classList.toggle('yields', on && yields);
     if (!on) this.uncard();
+    if (!on) this.clear(false);
     if (on === this.isHeld) return;
     this.isHeld = on;
     this.root.classList.toggle('held', on);
@@ -76,6 +77,14 @@ export class StoryPage {
     this.pressed = false;
     if (on) this.el.skip.querySelector('span')!.textContent = hintDevice(input.device, this.hud) === 'kbm' ? 'Hold Space to skip' : 'Hold to skip';
   }
+
+  /** Not even the skip over a picture that is held (it still answers). */
+  clear(on: boolean): void {
+    if (on === this.isClear) return;
+    this.isClear = on;
+    this.root.classList.toggle('clear', on);
+  }
+  private isClear = false;
 
   /** A free scene has the lens: the HUD is out of the picture, but every button still answers. */
   soft(on: boolean): void {

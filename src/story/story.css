@@ -26,7 +26,8 @@
 #ui.landscape #story .name { bottom: calc(var(--sb) + 26%); font-size: 34px; }
 #story button { pointer-events: auto; font-family: var(--f-body); color: var(--cream); background: rgba(27,15,11,.7); border: 1px solid var(--brass-lo); border-radius: 6px; min-height: 44px; padding: 0 18px; font-size: 15px; }
 #story .skip { position: absolute; right: calc(var(--sr) + 16px); bottom: calc(var(--sb) + 16px); display: none; overflow: hidden; touch-action: none; }
-#story.held .skip { display: block; }
+#story.held .skip { display: block; transition: opacity .6s; }
+#story.clear .skip { opacity: 0; }
 #story .skip i { position: absolute; inset: 0; transform-origin: 0 50%; transform: scaleX(0); background: rgba(214,169,78,.45); }
 #story .skip span { position: relative; }
 #story .tap { position: absolute; left: 50%; bottom: calc(var(--sb) + 24%); transform: translateX(-50%); display: none; min-width: 180px; min-height: 60px; font: 600 24px/1 var(--f-title); border-color: var(--brass); }
