@@ -16,7 +16,7 @@ export class RopeLine {
   private readonly strand: Strand;
   private readonly loop: Strand;
 
-  constructor(scene: THREE.Object3D, thick = 0.045) {
+  constructor(scene: THREE.Object3D, thick = 0.06) {
     this.strand = new Strand(N, thick, 0);
     this.loop = new Strand(R, thick, N * 4);
     const col = new Float32Array((N + R) * 16);

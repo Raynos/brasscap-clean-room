@@ -208,6 +208,8 @@ export class BessCut {
     this.t += dt;
     const { t } = this;
     tr.setLag(BOX, draw(tr.vehicles[BOX]!.lag, gapAt(t), 9, dt), dt);
+    // (her steam does not carry over a gap, and would only hide it)
+    if (b) b.mem.steamAt = Math.max(b.mem.steamAt ?? 0, b.time + 2);
     const lag = tr.vehicles[BOX]!.lag;
     DROPS.forEach((d, k) => {
       const gone = t - d.at;
@@ -648,15 +650,17 @@ export class BessCut {
         this.beat = 2;
         const u = (t - TURN.look) / (TURN.long - TURN.look);
         // low on the roof beside him, and out over the end of it: the rails, the drop, and her going
-        this.lens(s, BOX, [0.75 - u * 0.25, ROOF + 0.95 + u * 0.5, 2.5 + u * 1.1], [-0.1, 2.3 - u * 1.3, 8.8], 60, 82, cut !== 2);
-        if (cut !== 2) g.mobs.bark(m, '52.14');
+        this.lens(s, BOX, [0.7 - u * 0.3, ROOF + 0.9 + u * 0.2, 2.9 + u * 1.5], [-0.1, 2.5 + u * 0.3, 8.8], 60, 82, cut !== 2);
+        if (cut !== 2) bus.emit('script', { key: 'shout', value: '52.14' });
         m.yaw = BACK;
       }
     },
-    over: () => {
+    over: (m) => {
       const g = this.g;
       this.state = 'apart';
       this.t = 0;
+      // (his feet and a look at it, before anything comes over)
+      m.mem.cd = m.time + 2;
       if (this.pin) this.pin.visible = false;
       g.combat.lend(null);
       g.player.anim.stop('stagger_back');
@@ -699,7 +703,7 @@ export class BessCut {
         this.g.cam.shake(0.22);
       }
       this.vent(m, dt, 0.16);
-      this.lens(s, LOCO, [4.9, 1.95, -4.3 + 0.12 * Math.sin(t * 0.7)], [0, 1.95, -3.95], 46, 74, t <= 0);
+      this.lens(s, LOCO, [4.9, 1.95, -4.3 + 0.12 * Math.sin(t * 0.7)], [0, 2, -3.95], 64, 78, t <= 0);
     },
     blow: (m, t, dt, _n, s) => {
       const g = this.g;
@@ -710,7 +714,7 @@ export class BessCut {
         g.sound.cue('coupler_clank', m.wpos);
         this.sparks(TENDER, HITCH.front, HITCH.y, 2);
         g.cam.shake(0.4);
-        g.mobs.bark(m, '52.15');
+        bus.emit('script', { key: 'shout', value: '52.15' });
         g.player.anim.stop('pull_pin');
       }
       if (t < LAST.look) {
@@ -718,7 +722,7 @@ export class BessCut {
         this.showPin(LOCO, -3.45, HITCH.y + f * f * 0.75, 0);
       } else this.pin!.visible = false;
       const f = Math.max(0, t - LAST.pin);
-      const lag = f < 2.5 ? 2.6 * f * f : 16.25 + (f - 2.5) * 12;
+      const lag = f < 2.5 ? 1.9 * f * f : 11.9 + (f - 2.5) * 9.5;
       for (let i = TENDER; i < tr.vehicles.length; i++) tr.setLag(i, Math.max(tr.vehicles[i]!.lag, lag), dt);
       if (t < LAST.bursts) this.vent(m, dt, 0.05);
       if (past(LAST.bursts)) {
@@ -737,11 +741,17 @@ export class BessCut {
       const cut = this.beat;
       if (t < LAST.look) {
         this.beat = 1;
-        this.lens(s, LOCO, [4.9, 1.95, -4.3], [0, 1.95, -3.95], 46, 74, cut !== 1);
+        this.lens(s, LOCO, [4.9, 1.95, -4.3], [0, 2, -3.95], 64, 78, cut !== 1);
       } else {
         this.beat = 2;
         // out of the cab, past him, down the line
-        this.lens(s, LOCO, [-0.72, 3.3, -1.95], [0.1, 2.35, -9], 50, 72, cut !== 2);
+        // (and after her, round whatever bend it is)
+        tr.toWorld(tr.loco, _v.set(-0.72, 3.3, -1.95), _a);
+        tr.toWorld(tr.loco, _v.set(0.1, 2.35, -9), _b);
+        tr.toWorld(tr.vehicles[TENDER]!, _v.set(0, 2.6, 0), _hand);
+        _b.lerp(_hand, THREE.MathUtils.smoothstep(t, LAST.look + 0.3, LAST.bursts));
+        const near = THREE.MathUtils.smoothstep(t, 1.6, LAST.bursts);
+        s.look(_a, _b, 50 - 14 * near, 72 - 26 * near, cut !== 2);
       }
     },
     over: () => {

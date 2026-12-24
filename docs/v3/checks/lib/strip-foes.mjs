@@ -3,7 +3,7 @@
 const go = (P, js) => P.eval(`(async () => { const g = __bc.game, S = __s, inj = __bc.input.inject, sys = (n) => g.systems.find((s) => s.constructor?.name === n || s.boss_name === n); ${js}; return 1; })()`);
 
 export const PLACES = {
-  thunder: { id: 'boss_old_thunder', lvl: 20, at: [436, 372.3, 462, 1.57], flags: ['script:queen:wakes'] },
+  thunder: { id: 'boss_old_thunder', lvl: 20, at: [334, 251, 412, 1.57], flags: ['script:queen:wakes'] },
   hobb: { id: 'boss_ma_hobb', lvl: 12, at: [84.6, 18.5, 340, 3.14], story: 'mq09' },
   lou: { id: 'elite_lariat_lou', lvl: 10, at: [309, 17.4, 233, 1.57], story: 'mq06' },
 };
