@@ -710,9 +710,10 @@ export class Panels {
     this.show(was === null);
   }
 
-  openAside(name: string, lines: string[], choices: Aside['choices'] = []): void {
+  /** (A line with a number in the script is spoken when there is a take of it.) */
+  openAside(name: string, lines: (string | { text: string; id: string })[], choices: Aside['choices'] = []): void {
     if (this.isOpen || !this.mayOpen('quests')) return;
-    this.openDialogue({ npc: 'passer', lines: lines.map(text => ({ who: 'passer', text })), offers: [], turnIns: [] },
+    this.openDialogue({ npc: 'passer', lines: lines.map(l => typeof l === 'string' ? { who: 'passer', text: l } : { who: 'passer', ...l }), offers: [], turnIns: [] },
       () => {}, { name, choices });
   }
 

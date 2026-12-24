@@ -70,7 +70,7 @@ describe('containers: data', () => {
   });
 
   it('stands the mine placeholders on a mine floor, not in the rock (density field)', () => {
-    const bad = CONTAINERS.filter((c) => c.pending).flatMap((c) => footingProblems(c.x, c.y!, c.z).map((p) => `${c.id} (${c.x}, ${c.y}, ${c.z}): ${p}`));
+    const bad = CONTAINERS.filter((c) => c.pending || c.inside).flatMap((c) => footingProblems(c.x, c.y!, c.z).map((p) => `${c.id} (${c.x}, ${c.y}, ${c.z}): ${p}`));
     expect(bad).toEqual([]);
   });
 });
@@ -79,7 +79,7 @@ describe('containers: placement', () => {
   it.skipIf(!hf)('stands on reachable, open, dry ground off the rails and out of buildings (baked heightmap)', () => {
     const bad: string[] = [];
     for (const c of CONTAINERS) {
-      if (c.pending) continue;
+      if (c.pending || c.inside) continue;
       for (const p of extraSiteProblems(hf!, patches, c)) bad.push(`${c.id} (${c.x}, ${c.z}): ${p}`);
     }
     expect(bad).toEqual([]);

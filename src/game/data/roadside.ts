@@ -1,0 +1,250 @@
+// What lies along the main quest's roads, so that nobody walks them for long
+// with nothing new (roads.test.ts times every one of them). Each thing is met
+// once in a save (flag `road:<id>`; for a choice, what was chosen), and goes
+// round the story: `on` names the steps it may begin on, and a chase, a siege,
+// a duel or a ride is never one of them. extras/road.ts plays them; what is
+// said is in the script (64.xx).
+import type { Reward } from './collectibles';
+
+/** Kinds of thing: no two alike follow one another on a road (roads.test.ts). */
+export type RoadKind = 'wildlife' | 'wreck' | 'ambush' | 'stranger' | 'view' | 'loot' | 'sound';
+export type P2 = readonly [x: number, z: number];
+export type P3 = readonly [x: number, y: number, z: number];
+
+export interface RoadChoice {
+  label: string;
+  /** Kept in the flag. */
+  value: string;
+  /** Script line in answer. */
+  say?: string;
+  /** Dollars it costs. */
+  cost?: number;
+  reward?: Reward;
+  /** Flags it sets besides. */
+  sets?: readonly string[];
+  /** Offered only with this flag in the save. */
+  needs?: string;
+  /** Words on the screen after it. */
+  toast?: string;
+  /** Leaves things as they are: it may be chosen again. */
+  stays?: boolean;
+}
+
+export type RoadPlay =
+  /** Horses run by. */
+  | { t: 'herd'; path: readonly P2[]; n: number }
+  /** Something lies there with a story, and something to take or leave. */
+  | { t: 'read'; label: string; title: string; lines: readonly string[]; choices: readonly RoadChoice[] }
+  /** Animals at a carcass: they break and run when somebody comes. */
+  | { t: 'feed'; def: string; n: number }
+  /** `rise`: they have waited behind cover. `dead`: one lies in the road, and gets up. Two more come from wherever nobody looks. */
+  | { t: 'ambush'; open: 'rise' | 'dead'; foes: readonly string[]; posts: readonly P2[]; call: string }
+  /** Somebody by the road. `lines` by a flag's value, or '' for anybody. */
+  | { t: 'stranger'; name: string; look: string; yaw: number; clip: string; hail?: string; lines: Readonly<Record<string, readonly string[]>>; by?: string; choices: readonly RoadChoice[] }
+  /** Birds (or bats) break out and away. */
+  | { t: 'burst'; from: P3; to: P3; n: number; dark?: boolean }
+  /** Something goes by under the ground. */
+  | { t: 'under'; path: readonly P2[] }
+  /** The rock shakes. */
+  | { t: 'rumble'; secs: number; cue: string; dust: boolean }
+  /** A row of vistas.ts or containers.ts: they play themselves. */
+  | { t: 'view'; vista: string }
+  | { t: 'loot'; box: string };
+
+export type RoadProp = readonly [model: 'handcart' | 'crate' | 'sack' | 'keg' | 'carcass' | 'hood' | 'ledger' | 'pails' | 'stones', x: number, z: number, yaw: number];
+
+export interface Roadside {
+  id: string;
+  kind: RoadKind;
+  /** Steps of the main quest it may begin on: `mq02.5`; `.to` is the way to the giver, `.back` to the hand-in. With a `+`: from there on, until it is done. */
+  on: readonly string[];
+  x: number;
+  z: number;
+  /** Feet; omitted on the mesa tops. */
+  y?: number;
+  /** It begins, or is seen, from this near (m). */
+  r: number;
+  play: RoadPlay;
+  /** Stand there from the first day (from `on` with `late`). */
+  props?: readonly RoadProp[];
+  late?: boolean;
+  /** Amos, when he is by: as it begins, and when it is over. He stands `wait` seconds for it. */
+  amos?: { say?: string; after?: string; wait: number };
+}
+
+const S = 0;
+const E = Math.PI / 2;
+const W = -Math.PI / 2;
+
+export const ROADSIDE: readonly Roadside[] = [
+  // ---------------------------------------------------------------- quest 2: home by the rim, with Amos
+  {
+    id: 'amos_horses', kind: 'wildlife', on: ['mq02.5'], x: 147, z: 101, r: 5, amos: { say: '64.01', wait: 5 },
+    // up from behind on the rim side, across in front, and away north past the Pruitt place
+    play: { t: 'herd', n: 5, path: [[116, 90], [119, 104], [131, 117], [146, 128], [161, 132], [172, 125], [175, 108], [171, 84], [166, 60], [160, 34], [150, 12]] },
+  },
+  {
+    id: 'amos_cart', kind: 'wreck', on: ['mq02.5+'], x: 158.5, z: 118, r: 13, amos: { say: '64.02', after: '64.03', wait: 9 },
+    props: [['handcart', 158.5, 118, 0.7], ['crate', 156, 116.5, 0.4], ['sack', 160.6, 119.6, 1.1], ['sack', 156.8, 119.8, 2.6]],
+    play: {
+      t: 'read', label: 'Look over the cart', title: 'A peddler’s handcart',
+      lines: [
+        'TAPLEY. NOTIONS, PINS AND THREAD. One wheel is off, and the axle was cut, not broken.',
+        'The waybill: forty papers of pins, two bolts of calico, one map, NOT FOR SALE. The map is gone.',
+      ],
+      choices: [
+        { label: 'Take what is left', value: 'took', reward: { money: 8, items: [{ id: 'coffee', count: 1 }, { id: 'tonic_small', count: 1 }] } },
+        { label: 'Leave it be', value: 'left', reward: { xp: 0.02 } },
+      ],
+    },
+  },
+  { id: 'amos_view', kind: 'view', on: ['mq02.5+'], x: 181, z: 132.5, r: 5, amos: { say: '64.04', wait: 5 }, play: { t: 'view', vista: 'draw_from_the_rim' } },
+  {
+    id: 'amos_rustlers', kind: 'ambush', on: ['mq02.5'], x: 199, z: 139, r: 6, amos: { say: '64.05', after: '64.06', wait: 0 },
+    play: { t: 'ambush', open: 'rise', foes: ['rustler', 'rustler'], call: '62.12', posts: [[180, 116], [180, 122], [178, 146], [184, 150], [212, 158], [216, 128], [222, 140]] },
+  },
+  // ---------------------------------------------------------------- quest 3: past the Needles to the Longrope
+  {
+    id: 'map_seller', kind: 'stranger', on: ['mq03.0+'], x: 285, z: 79.4, r: 13,
+    play: {
+      t: 'stranger', name: 'A man with a map', look: 'map_seller', yaw: W, clip: 'talk', hail: '64.11', lines: { '': ['64.12'] },
+      choices: [
+        { label: 'Buy the map · $10', value: 'bought', cost: 10, say: '64.13', sets: ['road:map'], toast: 'The cross is south of the road, by two standing stones.' },
+        { label: '“That is Tapley’s map.”', value: 'shamed', needs: 'road:amos_cart', say: '64.14', sets: ['road:map'], toast: 'He lets go of it. The cross is south of the road, by two standing stones.' },
+        { label: 'Not today', value: 'no', say: '64.15', stays: true },
+      ],
+    },
+  },
+  {
+    id: 'needles_carcass', kind: 'wildlife', on: ['mq03.0', 'mq03.1'], x: 312, z: 77, r: 17, props: [['carcass', 312, 77, 0.8]],
+    play: { t: 'feed', def: 'coyote', n: 3 },
+  },
+  { id: 'needles_cache', kind: 'loot', on: ['mq03.0+'], x: 303, z: 92, r: 16, props: [['stones', 304.6, 93.6, 0.5]], play: { t: 'loot', box: 'tapley_cache' } },
+  // ---------------------------------------------------------------- quest 5: up through the Mission, and home again
+  {
+    id: 'mission_book', kind: 'wreck', on: ['mq05.4+'], x: 75.6, z: 247, y: 291, r: 8, props: [['ledger', 75.6, 247, W]],
+    play: {
+      t: 'read', label: 'Read the counting book', title: 'The Deacon’s counting book',
+      lines: [
+        'Names, in one careful hand, and a price by each. A mule. A ring. A house in town, signed over.',
+        'The last page: OWED BY THE TOWN OF BRASSCAP, EVERYTHING. Under it somebody small has written: I only came for the soup.',
+      ],
+      choices: [
+        { label: 'Tear out the debts', value: 'torn', reward: { xp: 0.03 }, toast: 'They owe nobody now.' },
+        { label: 'Take the coins on the page', value: 'took', reward: { money: 24 } },
+      ],
+    },
+  },
+  { id: 'mission_window', kind: 'view', on: ['mq05.4+'], x: 71, z: 234.6, y: 291, r: 2.4, play: { t: 'view', vista: 'mission_window' } },
+  {
+    id: 'mission_novice', kind: 'stranger', on: ['mq05.4', 'mq05.5'], x: 86.2, z: 243.4, y: 325.7, r: 9,
+    play: {
+      t: 'stranger', name: 'One of the flock', look: 'novice', yaw: E, clip: 'dazed', hail: '64.21', lines: { '': ['64.22'] },
+      choices: [
+        { label: '“The stair is clear. Go home.”', value: 'freed', say: '64.23' },
+        { label: '“Give me the key to the alms box.”', value: 'key', say: '64.24', sets: ['road:alms_key'], toast: 'You have the key to the alms box.' },
+      ],
+    },
+  },
+  { id: 'mission_alms', kind: 'loot', on: ['mq05.4+'], x: 91.6, z: 240.4, y: 325.5, r: 9, play: { t: 'loot', box: 'mission_alms' } },
+  {
+    id: 'stair_doves', kind: 'wildlife', on: ['mq05.back'], x: 94, z: 213, y: 305.6, r: 5,
+    // (off the sill of the north slit, over your head, and out)
+    play: { t: 'burst', from: [89.5, 304.6, 213.4], to: [86.8, 308, 196], n: 12 },
+  },
+  {
+    id: 'mission_hoods', kind: 'wreck', on: ['mq05.back+'], late: true, x: 121, z: 239.4, y: 265, r: 8,
+    props: [['hood', 121, 239.4, 0.4], ['hood', 119.6, 236.7, 2.2], ['hood', 123.4, 236.6, 4], ['sack', 122.4, 239.9, 1]],
+    play: {
+      t: 'read', label: 'Look at what they dropped', title: 'Hoods on the floor',
+      lines: ['Nine black hoods, let fall in a hurry, and a plate of the last collection. The flock has gone down the hill bareheaded.'],
+      choices: [
+        { label: 'Take the plate for the town', value: 'took', reward: { money: 20 } },
+        { label: 'Leave it for whoever comes back', value: 'left', reward: { xp: 0.03 } },
+      ],
+    },
+  },
+  {
+    id: 'ledge_novice', kind: 'stranger', on: ['mq05.back'], x: 113, z: 185.4, y: 250.2, r: 12,
+    play: {
+      t: 'stranger', name: 'One who was of the flock', look: 'novice_bare', yaw: 0.9, clip: 'talk', by: 'road:mission_novice', lines: { freed: ['64.31'], key: ['64.32'], '': ['64.33'] },
+      choices: [
+        { label: '“What did you save?”', value: 'gift', needs: 'road:mission_novice=freed', say: '64.34', reward: { money: 45, items: [{ id: 'tonic', count: 2 }] }, sets: ['box:mission_alms'] },
+        { label: 'Give $5 for the road', value: 'paid', cost: 5, say: '64.35', reward: { xp: 0.04 } },
+        { label: '“Mind how you go.”', value: 'went' },
+      ],
+    },
+  },
+  {
+    id: 'road_dead_man', kind: 'ambush', on: ['mq05.back'], x: 146, z: 125.6, r: 4.5,
+    play: { t: 'ambush', open: 'dead', foes: ['grave_robber', 'grave_robber', 'grave_robber'], call: '64.41', posts: [[132, 112], [138, 104], [164, 138], [168, 132], [150, 98], [172, 120]] },
+  },
+  // ---------------------------------------------------------------- quest 6: the bench trail and Perdition
+  {
+    id: 'bench_powder', kind: 'wreck', on: ['mq06.3+'], x: 221.4, z: 277.3, y: 73.6, r: 7, props: [['keg', 220.9, 277.7, 0.2]],
+    play: {
+      t: 'read', label: 'Read the tag on the keg', title: 'A keg of powder, returned',
+      lines: [
+        'JUBAL, PERDITION. BLACK POWDER, 1 KEG. Stamped REFUSED by the freight office, three times over.',
+        'On the back, in pencil: Carry it up yourself, you old goat. They got it this far.',
+      ],
+      choices: [
+        { label: 'Take the sticks tied to it', value: 'took', reward: { items: [{ id: 'dynamite_stick', count: 3 }] } },
+        { label: 'Leave it for him', value: 'left', reward: { xp: 0.03 } },
+      ],
+    },
+  },
+  { id: 'perdition_under', kind: 'wildlife', on: ['mq06.3', 'mq06.4'], x: 208, z: 277, y: 121.2, r: 7, play: { t: 'under', path: [[205, 285], [194, 283], [182, 280], [170, 280], [158, 284]] } },
+  {
+    id: 'tower_swifts', kind: 'wildlife', on: ['mq07.to'], x: 222, z: 274, y: 76, r: 7,
+    play: { t: 'burst', from: [221, 72, 279], to: [236, 78, 306], n: 14, dark: true },
+  },
+  // ---------------------------------------------------------------- quest 11: under Candlewick
+  {
+    id: 'mine_pails', kind: 'wreck', on: ['mq11.4+'], x: 224.4, z: 105.4, y: 60, r: 9, props: [['pails', 224.4, 105.4, 0.2]],
+    play: {
+      t: 'read', label: 'Look at the dinner pails', title: 'Six dinner pails',
+      lines: ['Six pails in a row, lids on, a name scratched in each. The water came up during the shift. Five are full.', 'The sixth is empty, and there is a chalk mark by it: ATE EARLY. GOT OUT. T.'],
+      choices: [
+        { label: 'Take the empty one up', value: 'took', reward: { xp: 0.03, items: [{ id: 'canned_peaches', count: 1 }] } },
+        { label: 'Straighten the row', value: 'left', reward: { xp: 0.04 } },
+      ],
+    },
+  },
+  { id: 'mine_water', kind: 'sound', on: ['mq11.5'], x: 224, z: 103, y: 60, r: 9, play: { t: 'rumble', secs: 5, cue: 'splash', dust: false } },
+  { id: 'mine_box', kind: 'loot', on: ['mq11.5+'], x: 143.6, z: 106, y: 35.8, r: 9, play: { t: 'loot', box: 'mine_drained' } },
+  { id: 'mine_bats', kind: 'wildlife', on: ['mq11.back'], x: 157, z: 116.6, y: 44.6, r: 6, play: { t: 'burst', from: [165, 50, 116.8], to: [143, 37.5, 109], n: 14, dark: true } },
+  // ---------------------------------------------------------------- quest 12: up out of the Mother Lode, and she is awake
+  { id: 'queen_below', kind: 'sound', on: ['mq12.10'], x: 364, z: 466, y: 54, r: 9, play: { t: 'rumble', secs: 6, cue: 'queen_roar', dust: true } },
+];
+
+const MAINS = 13;
+/** Where a step stands in the story: `mq05.to` < `mq05.0` < … < `mq05.back`. */
+export function orderOf(key: string): number {
+  const [q, step] = key.split('.') as [string, string];
+  return Number(q.slice(2)) * 100 + (step === 'to' ? 0 : step === 'back' ? 99 : Number(step) + 1);
+}
+
+/** The step the main story is on, or `mq14.to` when it is over. */
+export function stepNow(q: { stateOf(id: string): string; objectiveIndex(id: string): number }): string {
+  for (let i = 1; i <= MAINS; i++) {
+    const id = `mq${String(i).padStart(2, '0')}`;
+    const st = q.stateOf(id);
+    if (st === 'done') continue;
+    return `${id}.${st === 'active' ? q.objectiveIndex(id) : st === 'ready' ? 'back' : 'to'}`;
+  }
+  return 'mq14.to';
+}
+
+/** May it begin on this step? */
+export function begins(r: Pick<Roadside, 'on'>, step: string): boolean {
+  return r.on.some((k) => (k.endsWith('+') ? orderOf(step) >= orderOf(k.slice(0, -1)) : k === step));
+}
+
+export const roadFlag = (id: string) => `road:${id}`;
+
+/** `needs`: a flag, or a flag with its value. */
+export function has(flags: Readonly<Record<string, unknown>>, needs: string): boolean {
+  const [k, v] = needs.split('=') as [string, string?];
+  return v === undefined ? !!flags[k] : flags[k] === v;
+}
