@@ -21,6 +21,7 @@ import { groundMarks, groundsAt, soilOf, stonesOf } from './grounds';
 import { boreAt, fromMouth, rockAtt, rockSn, roofed, skyVis } from './light';
 import { hewn, lodeRock } from './lode';
 import { keyRim } from './rim';
+import { masked } from './whole';
 import { acrossTrack, hollowBed, layStraw, nearHollow, onStreet, poolSky, rutLean, streetMarks } from './street';
 import { keyHandles } from '../render/key';
 
@@ -236,6 +237,7 @@ export function litNode(opts: any = {}): THREE.Material {
     }
     Object.assign(m, nodes);
     if (opts.lens) m.maskNode = lensMask(false);
+    if (m.maskNode) masked(m);
     m.side = opts.side ?? THREE.FrontSide;
     m.depthWrite = opts.depthWrite ?? true;
     m.uniforms = h;
@@ -253,6 +255,7 @@ export function litNode(opts: any = {}): THREE.Material {
     uWind: uniform(opts.wind ?? 0),
   };
   litNodes(m, opts, u);
+  if (m.maskNode) masked(m);
   if (opts.grain) m.userData.built = true; // (its walls and undersides have less of the sky's fill: light.ts)
   m.side = opts.side ?? THREE.FrontSide;
   m.transparent = opts.transparent ?? false;
