@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { expect, it } from 'vitest';
-import { keepPlaces, placeNow } from './places';
+import { keepPlaces, placeBelow, placeNow } from './places';
 
 /** Two scenes alike, one walked three's way and one ours. */
 function pair(n: number) {
@@ -52,7 +52,7 @@ it('stands everything where three does, whatever is done to it between', () => {
           o.position.y = 9;
           o.updateWorldMatrix(true, true);
           o.position.y = was;
-        } else if (what === 7) o.updateMatrixWorld();
+        } else if (what === 7) (w === b ? placeBelow : (x: THREE.Object3D) => x.updateMatrixWorld())(o);
         else if (what === 9) o.updateWorldMatrix(true, false);
         else if (what === 10) placeNow(o);
         else if (what === 11) {

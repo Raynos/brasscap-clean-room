@@ -56,6 +56,9 @@ const desk = {
   // ---- the sun's shadow (base/light.ts)
   /** What moves throws a shadow within this many metres of the lens. Beyond, a body has the soft blot under it alone. */
   castTo: Infinity,
+  /** The small finds off the road throw one too (extras/wayside.ts), and are drawn within this many metres. */
+  findsCast: true,
+  findsTo: 54,
   /** Five reads of the maps for a dot of the picture, three near and two far, and not five of each. */
   fewReads: false,
 
@@ -96,6 +99,8 @@ const phone: Numbers = {
   trainRests: true,
   dots: 3,
   castTo: 20,
+  findsCast: false,
+  findsTo: 40,
   fewReads: true,
   shortGlow: true,
   adoptIn: 20,

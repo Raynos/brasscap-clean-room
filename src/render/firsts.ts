@@ -305,6 +305,8 @@ export function spread(renderer: any): Firsts {
     };
   }
   added = (some) => {
+    // (whatever comes may bring one with it)
+    if (lamps) for (const o of some) if (o && ((o as any).isLight || o.children.length)) o.traverse((p) => void ((p as any).isLight && (lamps = null)));
     // (before the scene has been gone through, that finds them)
     if (gone) for (const o of some) if (o && !(o as any).isLight) walk.push(o);
   };
@@ -518,6 +520,16 @@ export function spread(renderer: any): Firsts {
       hurry = false;
     }
   }
+  /** Every light in the scene, in the order three comes to them; null: one was hung on something since. */
+  let lamps: any[] | null = null;
+  /** For whoever looks for lights: three goes through all that is in the scene for them each time that something is made, 4 ms on a phone. */
+  const lit = function (this: any, see: (o: any) => void): void {
+    if (!lamps) {
+      const all: any[] = (lamps = []);
+      this.traverse((o: any) => void (o.isLight && all.push(o)));
+    }
+    for (const l of lamps) if (standing(l) === 2) see(l);
+  };
   const batch: any = new THREE.Object3D();
   batch.matrixWorldAutoUpdate = false;
   /** the same road as the picture's own first draw: its target, its depth of calls, its colour space */
@@ -541,6 +553,8 @@ export function spread(renderer: any): Firsts {
     batch.children = some;
     calls++;
     F.making = true;
+    // (that is the first thing three does, and all that it asks the scene in this way)
+    picture.scene.traverseVisible = lit;
     try {
       r.outputColorSpace = picture.space;
       r.setRenderTarget(picture.target);
@@ -550,6 +564,7 @@ export function spread(renderer: any): Firsts {
       r.compileAsync(batch, picture.camera, picture.scene).catch((e: unknown) => console.warn('firsts: made on first sight instead', e)).finally(() => calls--);
     } finally {
       F.making = false;
+      delete picture.scene.traverseVisible;
       r._createObjectPipeline = queue;
       r._callDepth = was.depth;
       r.contextNode = was.node;

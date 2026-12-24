@@ -3,10 +3,9 @@
 // resting angles of the loose stones come from the same triangles as the dirt.
 import { Matrix4, Vector3 } from 'three';
 import { Rng } from '../../core/noise';
-import { MeshBuilder, mixCol, shade, type Col } from '../../chars/build';
-import { bedColour, rock } from '../props/nature';
+import type { Col, MeshBuilder } from '../../chars/build';
 import type { Dresser } from '../dress';
-import { fracture } from './fracture';
+import { slopeColour, talusBlock, weather, type Style } from '../props/talus-block';
 import type { V3 } from '../props/joinery';
 
 type Section = [rim: V3, foot: V3];
@@ -94,7 +93,7 @@ export function bank(d: Dresser, sections: Section[], seed: number) {
   }
 
   function stone(u: number, v: number, yaw: number, size: number, style: Style): void {
-    const col = mixCol(bedColour(seat(u, 0).p.y), 0xb07d5c, 0.41);
+    const col = slopeColour(seat(u, 0).p.y);
     function lay(x: number, on: number, width: number, shape: Style, main: boolean) {
       const t = restingAt(on, (v) => seat(x, v).normal.y);
       const { p, normal, across } = seat(x, t);
@@ -134,30 +133,19 @@ export function bank(d: Dresser, sections: Section[], seed: number) {
   return { seat, stone };
 }
 
-type Style = 'block' | 'boulder' | 'slab';
-
-function weather(col: Col, rng: Rng, main: boolean): Col {
-  const dust = mixCol(col, 0xc08e62, main ? 0.06 : rng.range(0.29, 0.61));
-  const tone = shade(dust, rng.range(0.86, 1.15));
-  return [tone[0] * 0.72, tone[1] * 0.59, tone[2] * 0.68];
-}
-
 function placeRock(d: Dresser, m: MeshBuilder, centre: Vector3, piece: number, style: Style,
   r: number, high: number, depth: number, colour: Col, main: boolean, onTerrain: boolean): void {
   const start = m.pos.length;
-  const target = main && r > 0.91 ? new MeshBuilder().setMatrix(m.matrix()) : m;
-  rock(target, new Rng(piece), r, high, depth, colour, { style, cheap: r < 0.24, sink: 0.55 });
   // Pin the buried corners below the downhill side as well. The placed
   // aprons use their own triangles, independent of the ground height map.
-  if (onTerrain) {
-    const pos = target.pos;
-    for (let i = target === m ? start : 0; i < pos.length; i += 3) {
+  const pin = (pos: number[], from: number): void => {
+    for (let i = from; i < pos.length; i += 3) {
       if (pos[i + 1]! < centre.y - high * 0.1) {
         pos[i + 1] = Math.min(pos[i + 1]!, d.ground.heightAt(pos[i]!, pos[i + 2]!) - 0.16 * r);
       }
     }
-  }
-  if (target !== m) m.push().reset().merge(fracture(target, piece + 712, r, colour)).pop();
+  };
+  talusBlock(m, piece, style, r, high, depth, colour, main, onTerrain ? pin : undefined);
   if (main || r > 0.54) {
     const hull = m.pos.slice(start).map((v, i) => v - centre.getComponent(i % 3));
     d.physics.addHull(centre, new Float32Array(hull));
@@ -174,7 +162,7 @@ export function rubble(d: Dresser, seed: number, runs: Fracture[]): void {
   for (const [x, z, tx, tz, strike, size, style, dustDepth = 0] of runs) {
     const dx = tx - x, dz = tz - z;
     const w = Math.hypot(dx, dz);
-    const col = mixCol(bedColour(h(x, z) + rng.range(3, 18)), 0xb07d5c, 0.41);
+    const col = slopeColour(h(x, z) + rng.range(3, 18));
     const stone = (px: number, pz: number, r: number, shape: Style, main = false): void => {
       // The height map rounds a steep corner across a whole two-metre
       // cell. Seat gravel on the lower of the two possible diagonals.

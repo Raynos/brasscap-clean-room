@@ -1,10 +1,9 @@
-// Works out the far blocks' coarser bodies, lot by lot, in the order they were sent (coarse.ts).
+// Works out the far blocks' coarser bodies, a lot at a time (coarse.ts). Each answer has the number of its lot.
 import { coarser, type Lot } from './coarse';
 
-let line: Promise<void> = Promise.resolve();
-self.onmessage = ({ data }: MessageEvent<Lot>) => {
-  line = line.then(() => coarser(data)).then(
-    (out) => self.postMessage(out, { transfer: out.map((a) => a.buffer) }),
-    () => self.postMessage(null),
+self.onmessage = ({ data: [n, lot] }: MessageEvent<[number, Lot]>) => {
+  coarser(lot).then(
+    (out) => self.postMessage([n, out], { transfer: out.map((a) => a.buffer) }),
+    () => self.postMessage([n, null]),
   );
 };
