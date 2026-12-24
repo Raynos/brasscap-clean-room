@@ -51,14 +51,13 @@ of the lift, off the cliff.
 Close behind: Kenji and the woman of "TICKET!" as cardboard dolls in the best
 scene of the game, on the phone (37-49).
 
-**In the build of 03:54, as far as I got (phone, 506 to 618 s):** the arrow in
-town, the signpost to the farm, the snakes behind the bottles and the long wait
-for the raid are mended; the first gun bites (about eight hits a rustler). Not
-looked at again yet: the camera (1), Continue on the train (3), the air beside
-the train (4). Still there or new: aim help that takes a passing coyote for the
-man I aim at (615), Continue that sets me down in town, 102 m from the raid I
-was in (575), and an arrow that points through the wall of the duck gallery
-(588-596).
+**Seen again since (phone to 745 s on 5389, big screen to 144 s on 5390):**
+mended are the arrow in town, the signpost to the farm, the snakes behind the
+bottles, the wait for the raid, the weak first gun, Continue after the train,
+the nameless start and the second Kenji. Not mended on 5390: the camera with a
+living enemy beside or behind me (1), and the air beside the red boxcar (4).
+The lead has mended the turn from a roof to the man below since; I have not
+seen that build.
 
 ## The three best, which must not be touched
 
@@ -412,6 +411,64 @@ there. Several faults were already mended in this build.
 - **615-618** | My cross is on a rustler; bar and numbers (2, 6) go to a Ghost
   Coyote running past | annoyed | the bullets for the man I aim at | **4** |
   `ra05/0616.5b`
+- **618.7** | Closed in the raid at 2 of 6; Continue: the garden fence and 2
+  of 6 | delight | nothing better | **-** | `ra06/0618.7`
+- **627-633** | Three men below the cliff, twelve bullets, two of them down |
+  delight: the gun feels like a gun | nothing better | **-** | `ra08/0630.1a`
+- **640-642** | I press reload and run: nothing goes in, no word why | annoyed
+  | to reload on the run, or be told | **3** | `ra08/0641.2`
+- **641-646** | A dark man under my cross takes six bullets: no number, no
+  name, no step | confused | a name over anybody I can shoot at | **3** |
+  `ra08/0643.9`
+- **649** | The last rustler falls; nobody at the farm says a word | confused
+  | Hester about her fence | **2** | `ra09/0649.2`
+- **653** | "Walk home WITH Amos", and he says "You go on. I'll wait." |
+  confused | one of the two | **3** | `ra09/0653.5`
+- **664-676** | The walk home: "Nobody's ever shot at me on the long way." |
+  delight: the best company in the game | nothing better | **-** |
+  `ra09/0670.4`
+- **682-685** | At the rim: "Not with them at your back." for 1.5 s, nobody in
+  the picture (I waited under 3 s) | lost | who, where, and what to do | **4**
+  | `ra09/0682.9`
+- **686-706** | Amos on his box, the train far below: "Somebody you know, down
+  there?" "Used to be." | delight: the second best scene | nothing better |
+  **-** | `ra10/0695.5`
+- **713-745** | Home by the arrow in 24 s; "Said you shot well and swore
+  worse." QUEST 2 DONE at 745 s | delight | nothing better | **-** |
+  `ra10/0728.5`
+
+## The big screen again, in the build of the morning (port 5390)
+
+A new game, to see again the camera, Continue on the train and the air beside
+it.
+
+- **2.3** | "Eight cars. My partner Sam's chained in the first."; keys on the
+  buttons | delight: mended | nothing better | **-** | `rd01/0003.0`
+- **6-7.2** | On the ladder, hands off: half a turn in 1.2 s, to the bandit
+  below | lost | the picture to stay where I look | **5** | `rd01/0006.6`
+- **9.9-13** | W only: off the roof and back to the caboose | lost | "forward"
+  to be forward | **5** | `rd01/0011.7`
+- **36.9-41** | W held, and I run on the spot at the end of the boxcar |
+  annoyed | "Space to jump", or a jump by itself | **3** | `rd02/0039.3`
+- **49-51** | W held towards the engine; the picture swings to the bandit on
+  my right | lost | as at 6 | **5** | `rd02/0050.4`
+- **52-54** | In the air beside the red boxcar, a metre off the roof (held at
+  the edge on the first cars) | ugly | the same edge on every car | **4** |
+  `rd02/0053.2`
+- **58-67** | The hand, "Sam!", "You're late.", "TICKET!", the fall, the title
+  | delight | nothing better | **-** | `rd02/0061.4`
+- **70-95** | One Kenji on the river bank; "There's people on it. Chained.";
+  the coach full of them | delight: now I know what is at stake | nothing
+  better | **-** | `rd03/0082.9`
+- **82.9** | A straight vertical edge in the sky behind the train | ugly | one
+  sky | **2** | `rd03/0082.9`
+- **79-86** | Closed in that scene; Continue begins it again, the train stays
+  won | delight: mended | nothing better | **-** | `rd03/0082.9`
+- **106-124** | F opens the talk, but only Enter goes on in it | annoyed | the
+  key my finger is on | **2** | `rd03/0115.8`
+- **134-143** | After the talk the picture stands inside the station: dotted
+  wall over half of it | ugly | the two of us on the bench | **4** |
+  `rd03/0138.1`
 
 ## What I think this game is about, and what I would do next
 
