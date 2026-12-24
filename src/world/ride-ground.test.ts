@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
-import { gzipSync } from 'node:zlib';
+import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
+import { br, gz } from '../../tools/pack-twice';
 import { splitOpening } from '../../tools/ride-ground';
 import { HeightField } from './heightfield';
 import { surveyRail } from './rail-survey';
@@ -16,16 +17,22 @@ beforeAll(() => {
   parts = splitOpening('public/world')!;
   corners = new Float32Array(Uint8Array.from(baked('terrain.pos.bin')).buffer).map(settle);
 });
-afterEach(() => { vi.unstubAllGlobals(); });
+/** An older deployment has only the gzip files. */
+let brotliHere = true;
+afterEach(() => { vi.unstubAllGlobals(); brotliHere = true; });
 
 function serve(broken = '') {
   const requests: string[] = [];
   vi.stubGlobal('fetch', async (url: string) => {
     const file = url.split('/').pop()!;
-    requests.push(file);
-    const part = file.split('.')[0] as keyof typeof parts;
-    const data = file === broken ? gzipSync('broken') : parts[part] ?? readFileSync('public' + url);
-    return new Response(Uint8Array.from(data));
+    const [part, end] = file.split('.') as [keyof typeof parts, string];
+    const data = parts[part];
+    // (the ride's own parts by their name, however they are packed)
+    requests.push(data ? part : file);
+    if (!data) return new Response(Uint8Array.from(readFileSync('public' + url)));
+    if (end === 'br' && !brotliHere) return new Response('', { status: 404 });
+    const own = part === broken ? Buffer.from('broken') : data;
+    return new Response(Uint8Array.from(end === 'br' ? brotliCompressSync(own, { params: { [constants.BROTLI_PARAM_QUALITY]: 1 } }) : gzipSync(own, { level: 1 })));
   });
   return requests;
 }
@@ -38,26 +45,29 @@ function whole(buffers: Record<string, ArrayBuffer>) {
 }
 
 it('is small: what a first ride waits for, and all of it', () => {
-  const kb = Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, Math.round(v.byteLength / 1000)]));
+  const kb = Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, Math.round(gz(v).length / 1000)]));
   expect(kb.outset!, JSON.stringify(kb)).toBeLessThan(400);
   expect(kb.survey!, JSON.stringify(kb)).toBeLessThan(150);
   expect(kb.along! + kb.land!, JSON.stringify(kb)).toBeLessThan(3300);
+  // (and smaller again for a browser that unpacks Brotli)
+  expect(br(parts.outset).length).toBeLessThan(gz(parts.outset).length * 0.95);
 });
 
 it.each([true, false])('delivers the baked mesh in order, waiting for all of it on Continue (opening %s)', async opening => {
+  brotliHere = opening;
   const requests = serve();
   let exact!: () => Promise<void>;
   const result = await loadGround(true, opening, (...a) => { exact = a[3]; }, true);
   const { manifest, chunks, buffers } = result;
-  expect(requests.includes('along.bin.gz.bin')).toBe(!opening);
-  expect(requests.includes('land.bin.gz.bin')).toBe(!opening);
+  expect(requests.includes('along')).toBe(!opening);
+  expect(requests.includes('land')).toBe(!opening);
   const seen = [...chunks];
   if (opening) {
     expect(chunks.length).toBeGreaterThan(0);
     expect(chunks.length).toBeLessThan(manifest.stream!.first.length);
     seen.push(...await result.track!());
     expect(seen.length).toBe(manifest.stream!.first.length);
-    expect(requests).not.toContain('land.bin.gz.bin');
+    expect(requests).not.toContain('land');
     seen.push(...await result.remainder!());
   } else {
     expect(result.track).toBeUndefined();
@@ -71,12 +81,12 @@ it.each([true, false])('delivers the baked mesh in order, waiting for all of it 
   whole(buffers);
 });
 
-it.each(['', 'survey.bin.gz.bin', 'exact.bin.gz.bin'])('places by the very fields that were baked, even with a bad %s', async broken => {
+it.each(['', 'survey', 'exact'])('places by the very fields that were baked, even with a bad %s', async broken => {
   const requests = serve(broken);
   const [ground, sky] = [baked('height.bin'), baked('probe.bin')];
   let manifest!: TerrainManifest, height!: ArrayBuffer, probe!: ArrayBuffer, exact!: () => Promise<void>;
   await loadGround(true, true, (...a) => { [manifest, height, probe, exact] = a; }, true);
-  expect(requests).not.toContain('exact.bin.gz.bin');
+  expect(requests).not.toContain('exact');
   const rough = new Float32Array(height), real = new Float32Array(Uint8Array.from(ground).buffer);
   expect(rough.every((v, i) => Math.abs(v - real[i]!) <= 1 / 8)).toBe(true);
   // (and the line it is laid by is the same line all the way round)
@@ -90,7 +100,7 @@ it.each(['', 'survey.bin.gz.bin', 'exact.bin.gz.bin'])('places by the very field
 });
 
 it.each(['outset', 'along', 'land'])('recovers from a damaged %s without leaving holes, seams or duplicate chunks', async part => {
-  const requests = serve(part + '.bin.gz.bin');
+  const requests = serve(part);
   let exact!: () => Promise<void>;
   const result = await loadGround(true, true, (...a) => { exact = a[3]; }, true);
   const seen = [...result.chunks, ...(await result.track?.() ?? [])];

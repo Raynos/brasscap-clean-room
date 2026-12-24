@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { gzipSync } from 'node:zlib';
 import type { Plugin } from 'vite';
+import { packTwice } from './pack-twice';
 import { loadHeightField } from '../src/world/heightfield.node';
 import { trackPath } from '../src/world/layout';
 import type { Buffers, Chunk } from '../src/world/mesh-pack';
@@ -35,7 +35,7 @@ function splitFields(dir: string, m: TerrainManifest, mouth: number) {
         if ((a - i) ** 2 + (b - j) ** 2 < r * r) beside[b * m.height.nx + a] = 1;
   }
   const { survey, exact } = packSurvey(new Float32Array(height.buffer), light, m.height, seen, (i) => !!beside[i]);
-  return { survey: gzipSync(survey, { level: 9 }), exact: gzipSync(exact, { level: 9 }) };
+  return { survey, exact };
 }
 
 /** The finished bake as it travels, chunk by chunk (src/world/rock-pack.ts): never remeshed, and the manifest as it is.
@@ -56,11 +56,10 @@ export function splitOpening(dir: string) {
   const near = m.chunks.filter((_, i) => first.has(i));
   const mask = rideMask(near, mouth);
   const packed = (chunks: Chunk[]) => packRock(chunks, buffers);
-  const zip = (...data: Uint8Array[]) => gzipSync(Buffer.concat(data), { level: 9 });
   return {
-    outset: zip(mask, packed(near.filter((_, i) => mask[i]))),
-    along: zip(packed(near.filter((_, i) => !mask[i]))),
-    land: zip(packed(m.chunks.filter((_, i) => !first.has(i)))),
+    outset: Buffer.concat([mask, packed(near.filter((_, i) => mask[i]))]),
+    along: packed(near.filter((_, i) => !mask[i])),
+    land: packed(m.chunks.filter((_, i) => !first.has(i))),
     ...splitFields(dir, m, mouth),
   };
 }
@@ -71,9 +70,8 @@ export function rideGround(): Plugin {
     name: 'ride-ground', apply: 'build',
     configResolved(config) { dir = join(config.publicDir, 'world'); },
     buildStart() {
-      for (const [part, source] of Object.entries(splitOpening(dir) ?? {})) {
-        this.emitFile({ type: 'asset', fileName: `world/${part}.bin.gz.bin`, source });
-      }
+      for (const [part, data] of Object.entries(splitOpening(dir) ?? {}))
+        for (const file of packTwice(`world/${part}`, data)) this.emitFile({ type: 'asset', ...file });
     },
   };
 }

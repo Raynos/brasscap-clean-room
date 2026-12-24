@@ -2,10 +2,10 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { gzipSync } from 'node:zlib';
 import type { Plugin } from 'vite';
+import { br, gz } from './pack-twice';
 
-export function externalizeRapier(code: string, wasm: Buffer, packedUrl: string, sums?: string): string {
+export function externalizeRapier(code: string, wasm: Buffer, packedUrl: string, sums?: string, smallUrl?: string): string {
   const inline = /[\w$]+\.toByteArray\("(AGFzbQ[A-Za-z0-9+/=]+)"\)\.buffer/;
   const url = 'new URL("rapier_wasm3d_bg.wasm",import.meta.url)';
   if (sums) {
@@ -23,12 +23,16 @@ export function externalizeRapier(code: string, wasm: Buffer, packedUrl: string,
   return `import rawWasm from './rapier_wasm3d_bg.wasm?url';
 async function physicsBinary() {
   if (typeof DecompressionStream !== 'undefined') {
-    try {
-      const r = await fetch(${packedUrl});
-      if (r.ok && r.body) return new Response(r.body.pipeThrough(new DecompressionStream('gzip')), {
-        headers: { 'Content-Type': 'application/wasm' }
-      });
-    } catch {}
+    // (Brotli is a fifth smaller, where the browser unpacks it itself: src/base/unpack.ts)
+    for (const [url, format] of [${smallUrl ? `[${smallUrl}, 'brotli'], ` : ''}[${packedUrl}, 'gzip']]) {
+      try {
+        const unpack = new DecompressionStream(format);
+        const r = await fetch(url);
+        if (r.ok && r.body) return new Response(r.body.pipeThrough(unpack), {
+          headers: { 'Content-Type': 'application/wasm' }
+        });
+      } catch {}
+    }
   }
   return fetch(rawWasm);
 }
@@ -54,8 +58,9 @@ export function rapierAsset(): Plugin {
       if (stock ? !id.endsWith('/@dimforge/rapier3d-compat/dist/rapier.mjs') : id !== join(dir, 'rapier.mjs')) return;
       const sums = stock ? undefined : readFileSync(join(dir, 'SHA256SUMS'), 'utf8');
       const wasm = readFileSync(join(dirname(id), 'rapier_wasm3d_bg.wasm'));
-      const ref = this.emitFile({ type: 'asset', name: 'physics.gz.bin', source: gzipSync(wasm) });
-      return externalizeRapier(code, wasm, 'import.meta.ROLLUP_FILE_URL_' + ref, sums);
+      const ref = this.emitFile({ type: 'asset', name: 'physics.gz.bin', source: gz(wasm) });
+      const small = this.emitFile({ type: 'asset', name: 'physics.br.bin', source: br(wasm) });
+      return externalizeRapier(code, wasm, 'import.meta.ROLLUP_FILE_URL_' + ref, sums, 'import.meta.ROLLUP_FILE_URL_' + small);
     },
   };
 }

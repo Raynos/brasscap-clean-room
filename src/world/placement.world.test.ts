@@ -100,7 +100,7 @@ it.skipIf(!hasBake())('the real worker returns the same world and every solid in
   // around. Allow 16 m for the camera, deck height and sample spacing.
   const route = ridePath(p.portals.find(v => v.out < 0)?.s ?? 527);
   const near = t.manifest.chunks.filter((_, i) => t.manifest.stream!.first.includes(i));
-  const mask = gunzipSync(splitOpening(BAKE_DIR)!.outset).subarray(0, near.length);
+  const mask = splitOpening(BAKE_DIR)!.outset.subarray(0, near.length);
   const deferred = near.filter((_, i) => !mask[i]);
   expect(deferred.length).toBeGreaterThan(0);
   // The gust the ride sets out in lets nothing through past GUST metres (base/air.ts). From wherever the lens

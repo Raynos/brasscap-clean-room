@@ -1,3 +1,4 @@
+import { fetchPacked } from '../base/unpack';
 import type { TerrainManifest } from './terrain';
 import type { FarManifest } from './farland';
 import { MAP_N } from './far';
@@ -32,6 +33,9 @@ async function fetchWorld(name: string, packed: boolean): Promise<ArrayBuffer> {
   if (!response.ok || !response.body) throw new Error(`${url}: ${response.status}`);
   return packed ? new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : response.arrayBuffer();
 }
+
+/** A part of the bake that the build made for the ride: tools/ride-ground.ts. */
+const fetchPart = (part: string): Promise<ArrayBuffer> => fetchPacked(`${import.meta.env.BASE_URL}world/${part}`);
 
 async function groundFile<T>(name: string, packed: boolean, read: (data: ArrayBuffer) => T): Promise<T> {
   try {
@@ -79,12 +83,12 @@ export async function loadGround(
   const maps = (async () => {
     if (stage && stream) {
       try {
-        const f = readSurvey(new Uint8Array(await fetchWorld('survey.bin', true)), manifest.height, sizes['probe.bin']);
+        const f = readSurvey(new Uint8Array(await fetchPart('survey')), manifest.height, sizes['probe.bin']);
         buffers['height.bin'] = f.height;
         buffers['probe.bin'] = f.probe;
         exact = async () => {
           try {
-            finishSurvey(new Uint8Array(await fetchWorld('exact.bin', true)), f.height, f.probe);
+            finishSurvey(new Uint8Array(await fetchPart('exact')), f.height, f.probe);
           } catch {
             // (the fields as they were baked, into the memory that is already in use)
             const whole = async (name: 'height.bin' | 'probe.bin', to: ArrayBuffer) =>
@@ -127,7 +131,7 @@ export async function loadGround(
     if (complete) return away;
     if (stage) {
       try {
-        await unpackRock(away, buffers, new Uint8Array(await fetchWorld('land.bin', true)));
+        await unpackRock(away, buffers, new Uint8Array(await fetchPart('land')));
         return away;
       } catch { /* The bake's own file of it, below. */ }
     }
@@ -142,14 +146,14 @@ export async function loadGround(
   const start = async () => {
     if (stage) {
       try {
-        const data = new Uint8Array(await fetchWorld('outset.bin', true));
+        const data = new Uint8Array(await fetchPart('outset'));
         const mask = data.subarray(0, near.length);
         if (mask.length !== near.length || !mask.includes(1) || mask.some(b => b > 1)) throw new Error('Invalid ride mask');
         const chunks = near.filter((_, i) => mask[i]);
         const rest = near.filter((_, i) => !mask[i]);
         await unpackRock(chunks, buffers, data.subarray(mask.length));
         const track = async () => {
-          try { await unpackRock(rest, buffers, new Uint8Array(await fetchWorld('along.bin', true))); }
+          try { await unpackRock(rest, buffers, new Uint8Array(await fetchPart('along'))); }
           catch { await corridor(); }
           return rest;
         };
