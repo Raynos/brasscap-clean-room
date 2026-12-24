@@ -8,14 +8,16 @@ import * as THREE from 'three';
 import { stampingOf } from '../physics/stamp';
 import { atmo } from '../render/atmosphere';
 import type { Bunched } from '../render/bunch';
+import { firsts, type Firsts } from '../render/firsts';
 import { WorldKeep } from '../render/letgo';
 import { sending } from '../render/send';
 import { castsFarOnly } from '../render/shadows';
 import type { Placement } from '../world/placement';
 import { GUST } from '../world/ride-path';
 import type { RideWorld } from '../world/ride-world';
+import type { World } from '../world/world-view';
 import { buildRoadMask, roadMask } from '../world/roads';
-import { inSlices } from '../world/slices';
+import { inSlices, type Slices } from '../world/slices';
 import { built } from './drawn';
 import type { Game } from './game';
 import { PlantLens } from './lens';
@@ -30,6 +32,10 @@ const UNSEEN = 40;
 const LULL = 7;
 /** What the first stretch was drawn from is let go of so long after it has gone: the frames being drawn may still have it, ms. */
 const AFTER = 5000;
+
+/** At most so long is what will be seen of it made ready to be drawn, before it is, ms; and what that is, is asked again so often: the train goes on. */
+const WARM = 7000;
+const AGAIN = 1200;
 
 const _vp = new THREE.Matrix4();
 const _fr = new THREE.Frustum();
@@ -90,6 +96,9 @@ export class LateWorld {
     const met = await inSlices(countrySystems(g), slice, 'country');
     g.systems.splice(g.systems.indexOf(g.bossStage), 0, ...met);
 
+    const made = firsts();
+    if (made) await inSlices(readying(world, made, () => this.unseen(), () => g.gfx.camera.position), slice, 'ready');
+
     terrain.setRoadMask(roads);
     world.dresser.hold();
     g.world = world;
@@ -109,6 +118,13 @@ export class LateWorld {
     performance.mark('boot:world ready');
   }
 
+  /** What nobody sees come, from where the lens is now: behind it, or behind the dust. */
+  private unseen(): (b: THREE.Box3) => boolean {
+    const cam = this.g.gfx.camera;
+    _fr.setFromProjectionMatrix(_vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), cam.coordinateSystem);
+    return (b) => b.distanceToPoint(cam.position) > GUST || !_fr.intersectsBox(_b.copy(b).expandByScalar(2));
+  }
+
   /** It may be put together: before the first picture, if it was there in time; or else once that is on the screen. */
   begin(): void {
     this.go();
@@ -126,9 +142,7 @@ export class LateWorld {
     const { g } = this;
     if (!this.solid) return;
     if (this.held) {
-      const cam = g.gfx.camera;
-      _fr.setFromProjectionMatrix(_vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), cam.coordinateSystem);
-      this.held = g.world.dresser.admit((b) => b.distanceToPoint(cam.position) > GUST || !_fr.intersectsBox(_b.copy(b).expandByScalar(2)));
+      this.held = g.world.dresser.admit(this.unseen());
     }
     if (!this.held) this.leave();
     // (the rock too: of what lies past the first stretch nothing is there yet)
@@ -170,5 +184,26 @@ export class LateWorld {
       // (its materials the world wears now)
       for (const geo of shapes) geo.dispose();
     }, AFTER);
+  }
+}
+
+/**
+ * What will be drawn of it from about here, made ready a little at a time while it is not in the picture yet. Put in without
+ * this, all of it was new to the frame that drew it first, and a slow phone stood still for a second and a half.
+ */
+export function* readying(world: Pick<World, 'group' | 'dresser'>, made: Pick<Firsts, 'prime' | 'ready'>, unseen: () => (b: THREE.Box3) => boolean, eye: () => THREE.Vector3, now = () => performance.now()): Slices<void> {
+  const { group, dresser } = world;
+  group.updateMatrixWorld(true);
+  const until = now() + WARM;
+  for (let some: THREE.Object3D[], all = false; !all && now() < until; ) {
+    // (as `update` will let it in)
+    dresser.hold();
+    dresser.admit(unseen());
+    dresser.cull(eye());
+    some = [];
+    group.traverseVisible((o) => void ((o as THREE.Mesh).isMesh && some.push(o)));
+    yield;
+    const again = now() + AGAIN;
+    while (!(all = made.prime(some, 2) && some.every((o) => made.ready(o))) && now() < again) yield;
   }
 }
