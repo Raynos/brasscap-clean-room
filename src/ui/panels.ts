@@ -252,7 +252,7 @@ function fmtInt(n: number): string {
 }
 
 function coin(n: number, cls = ''): string {
-  return `<span class="cn ${cls}">${icon('coin')}<b>${fmtInt(n)}</b></span>`;
+  return `<span class="cn ${cls}">${icon('cash')}<b>${fmtInt(n)}</b></span>`;
 }
 
 function hexA(hex: string, a: number): string {
@@ -1878,7 +1878,7 @@ export class Panels {
         const text = l.emote ? `<i>${esc(l.text)}</i>` : esc(l.text);
         const tint = l.color ? ` style="color:${esc(l.color)}"` : '';
         const item = l.channel === 'loot' ? receipt(l.text, l.color) : undefined;
-        const picture = item ? tile(item) : l.channel === 'money' ? `<span class="it purse">${painting('coin-purse')}${icon('coin')}</span>` : '';
+        const picture = item ? tile(item) : l.channel === 'money' ? `<span class="it purse">${painting('coin-purse')}${icon('cash')}</span>` : '';
         return `<div class="row ct-row${l.forYou ? ' you' : ''}">${picture}<span class="rw-t">${who}<small${tint}>${text}</small></span></div>`;
       })
       .join('');
@@ -2963,7 +2963,7 @@ export class Panels {
     const board = t.conv.npc === 'board';
     const name = t.aside?.name ?? (me ? 'You' : (who?.name ?? npc?.name ?? (board ? 'Bounty Board' : '')));
     const role = me ? '' : (who?.role ?? (board && s.k === 'line' ? (this.payrollSheet ? 'SILVER PAYROLL' : 'TODAY') : ''));
-    const trade = t.conv.shop ? `<button type="button" class="pb ghost sm" data-act="trade">${icon('coin')}<span>Trade</span></button>` : '';
+    const trade = t.conv.shop ? `<button type="button" class="pb ghost sm" data-act="trade">${icon('cash')}<span>Trade</span></button>` : '';
     let body = '';
     let acts = '';
     if (board && s.k === 'line') {
@@ -2983,7 +2983,7 @@ export class Panels {
       const run = this.deps.payroll?.();
       if (run?.available && this.payrollSheet) {
         body = `<div class="dl-card notices">${PAYROLL.map((q, i) =>
-          `<button type="button" class="poster" data-act="run-take" data-arg="${i}"><small>PAYROLL</small>${icon('coin')}<strong>${q.name}</strong><span>${q.spots.length} guard${i ? 's' : ''} · Rear cars</span><span>Board at the Halt</span><b>$${q.pay}</b></button>`).join('')}</div>`;
+          `<button type="button" class="poster" data-act="run-take" data-arg="${i}"><small>PAYROLL</small>${icon('cash')}<strong>${q.name}</strong><span>${q.spots.length} guard${i ? 's' : ''} · Rear cars</span><span>Board at the Halt</span><b>$${q.pay}</b></button>`).join('')}</div>`;
         acts = '<button type="button" class="pb grow" data-act="run-list">Back to posters</button>';
       } else if (run?.available) {
         const label = run.active ? 'Call off run' : run.wait ? 'Payroll in ' + formatClock(run.wait) : 'Silver payroll';

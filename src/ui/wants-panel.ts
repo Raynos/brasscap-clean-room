@@ -21,7 +21,7 @@ export interface WantsDeps {
 export interface Page { cls?: string; list: string; detail: string; key: string; foot: string; empty?: string }
 
 const PRE = 'want:';
-const money = (n: number, bad = false): string => `<span class="cn${bad ? ' bad' : ''}">${icon('coin')}<b>${n}</b></span>`;
+const money = (n: number, bad = false): string => `<span class="cn${bad ? ' bad' : ''}">${icon('cash')}<b>${n}</b></span>`;
 
 export class WantsPanel {
   /** Which of Fitch's names is picked. */

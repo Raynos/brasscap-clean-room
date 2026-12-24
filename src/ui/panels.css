@@ -520,9 +520,9 @@
   font-variant-numeric: tabular-nums;
 }
 #ui .cn .ic {
-  width: 15px;
-  height: 15px;
-  color: #dfe3e8;
+  width: 18px;
+  height: 18px;
+  filter: none;
 }
 .cn.bad b {
   color: #ff8a70;
@@ -536,8 +536,8 @@
   background: rgba(0, 0, 0, 0.32);
 }
 #ui .cn.purse .ic {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
 }
 
 /* ------------------------------------------------------------ buttons */
@@ -579,10 +579,6 @@
 .pb.pri .cn,
 .pb.pri .cn b {
   color: #2a160d;
-}
-#ui .pb.pri .cn .ic {
-  color: #2a160d;
-  filter: none;
 }
 .pb.ghost {
   background: rgba(0, 0, 0, 0.3);
