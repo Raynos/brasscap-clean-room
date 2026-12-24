@@ -524,9 +524,10 @@ export class LouRing implements System {
     const comes = this.state === 'pass' && this.doing !== 'rest';
     const sits = this.state === 'pull' || this.state === 'over' || this.state === 'last';
     const gap = comes ? this.lane.a : this.state === 'last' ? this.yaw : this.round;
+    // (and for the last of it it is up again as he is hauled through it)
     // (and a little wherever he is behind it: his shoulders and his hat go round over the top of it)
     const wide = comes ? 0.34 : sits ? 0.42 : this.state === 'pass' ? 0.24 : 0;
-    const down = this.state === 'over' ? Math.max(0, Math.min(1, (this.atT - 0.95) * 4)) : 1;
+    const down = this.state === 'over' ? Math.max(0, Math.min(1, (this.atT - 0.95) * 4)) : this.state === 'last' ? Math.max(0, Math.min(1, (1.6 - this.atT) * 4)) : 1;
     const sunk = 1 - down * (comes ? 0.86 : sits ? 0.75 : 0.45);
     for (let i = 0; i < RING.tongues; i++) {
       const u = ((i + 0.5) / RING.tongues) * Math.PI * 2;
@@ -794,6 +795,7 @@ export class LouRing implements System {
       this.mine ??= new RopeLine(g.gfx.scene, 0.028);
       g.combat.lend('bare');
       g.player.anim.play('lasso_spin', { exclusive: false });
+      this.atT = 0;
       if (this.state === 'ring') this.state = 'last';
     },
     hold: (m, t, dt, _n, s) => {
@@ -806,6 +808,7 @@ export class LouRing implements System {
     blow: (m, t, dt, _n, s) => {
       const g = this.g;
       const pl = g.player;
+      this.atT = t;
       const past = (at: number) => t >= at && t - dt < at;
       if (past(0.02)) g.sound.cue('lariat_throw', pl.pos);
       if (past(0.5)) {
