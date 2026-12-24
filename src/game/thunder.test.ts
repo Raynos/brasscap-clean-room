@@ -156,8 +156,11 @@ describe('Old Thunder', () => {
     expect(a.player.mode).toBe('move');
     step(1.5);
     expect(a.player.pos.y).toBeCloseTo(Y, 0);
-    step(16);
-    expect(ride.state).toBe('none');
+    // he is back before the stones are down: they go all the same, and he throws up a ring of his own
+    m = a.foe('boss_old_thunder', TEETH.x, TEETH.z + 8);
+    m.setAggro(true);
+    until(() => ride.state === 'none', 8);
+    until(() => ride.state === 'ring', 30, () => hurt(0));
   });
 });
 

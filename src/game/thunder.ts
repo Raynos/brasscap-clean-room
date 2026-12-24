@@ -246,9 +246,17 @@ export class ThunderRide implements System {
 
   // ---------------------------------------------------------------- frame
 
+  private who: Mob | null = null;
+
   update(dt: number): void {
     const g = this.g;
     const m = this.foe();
+    // (gone alive, a save loaded or his camp put away: the ring is not for whoever comes back)
+    if (this.who && m !== this.who && !this.who.dead && this.state !== 'none' && this.state !== 'sinking') {
+      if (this.state === 'ride') this.thrown(null, false);
+      this.sink();
+    }
+    this.who = m;
     if (this.state === 'none' && !m) return;
     this.t += dt;
     const on = !!m && m.aggro && !g.state.dead;
@@ -806,6 +814,8 @@ export class ThunderRide implements System {
       }
     },
     over: (m) => {
+      // (broken off, and put away already: update)
+      if (this.state !== 'turn') return;
       const g = this.g;
       this.pose(m, {}, 1);
       for (const k of this.teeth) k.out = 1;
@@ -910,7 +920,7 @@ export class ThunderRide implements System {
       pl.anim.stop('plunge_aim');
       pl.anim.stop('land_hero');
       g.cam.director.cutTo(m.yaw + Math.PI, -0.12);
-      if (done) return this.sink();
+      if (done || this.state !== 'last') return this.sink();
       this.last = false;
       this.crashes = 2;
       this.state = 'ring';

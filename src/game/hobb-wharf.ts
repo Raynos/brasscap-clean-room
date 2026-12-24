@@ -100,6 +100,9 @@ export class HobbWharf implements System {
   update(dt: number): void {
     const g = this.g;
     const m = this.foe();
+    // (gone alive, a save loaded or her camp put away: whoever comes back has a whole wharf)
+    if (this.who && m !== this.who && !this.who.dead && this.state !== 'none') this.clear();
+    this.who = m ?? this.who;
     const far = Math.hypot(g.player.pos.x - 87, g.player.pos.z - 335) > 90;
     if (this.state === 'none') {
       if (!m || far) return;
@@ -146,6 +149,7 @@ export class HobbWharf implements System {
   }
 
   private offT = 0;
+  private who: Mob | null = null;
 
   private light(runs: number): void {
     this.lit = 0;
@@ -331,6 +335,8 @@ export class HobbWharf implements System {
       }
     },
     over: () => {
+      // (broken off, and put away already: update)
+      if (this.state !== 'set') return;
       // (skipped: it has gone all the same)
       while (this.lit >= 0) this.spark(0.2);
       this.g.cam.director.cutTo(Math.atan2(SHE.x - this.g.player.pos.x, SHE.z - this.g.player.pos.z), -0.15);
