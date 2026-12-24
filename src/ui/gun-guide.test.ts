@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { bearing, LegTurn, openingTurn } from './gun-guide';
+import { bearing, LegTurn, openingTurn, pointing } from './gun-guide';
 
 it('faces the engine once after a fight and yields permanently to a look', () => {
   const turn = new LegTurn();
@@ -35,4 +35,11 @@ it('points left or right relative to the camera, wraps at north, and retires at 
   expect(bearing(135, 0, Math.PI)?.side).toBe('right');
   expect(bearing(-1, -135, Math.PI - .02)?.side).toBe('ahead');
   expect(bearing(6, 8, 0)).toBeUndefined();
+});
+
+it('the sign points at a goal near by and behind, and at none one stands on', () => {
+  const aim = {x:0,y:0,z:-8,last:true,remaining:8};
+  expect(Math.abs(pointing(0, aim, 0, 0)!)).toBeCloseTo(Math.PI);
+  expect(pointing(0, {...aim, remaining:2}, 0, 0)).toBeUndefined();
+  expect(pointing(0, undefined, 0, 0)).toBeUndefined();
 });
