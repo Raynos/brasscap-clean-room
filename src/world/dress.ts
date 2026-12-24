@@ -15,7 +15,7 @@ import { holdsStanding, stands } from '../render/standing';
 import { bySize } from './small';
 import { cellKey, inRock, mesaHidden, MESA_TOP, rockSeen } from './cull-logic';
 import { RAILS } from './rails-data';
-import { guardSolid, UNBUILT } from './rails-logic';
+import { guardSolid, clearOfDecks, UNBUILT } from './rails-logic';
 import { PackField } from './props/field';
 import { PIECES, shapeOf } from './props/packs';
 import { instancePieces } from './props/instance-pieces';
@@ -617,8 +617,8 @@ export class Dresser {
   /** The guards along the deadly drops (rails-data.ts): colliders only, the art lane dresses them. */
   guards(): void {
     for (const s of RAILS) {
-      if (UNBUILT.has(s.id)) continue;
-      this.guard(s.a, s.b);
+      const left = UNBUILT.has(s.id) ? null : clearOfDecks(s);
+      if (left) this.guard(left.a, left.b);
     }
   }
 
