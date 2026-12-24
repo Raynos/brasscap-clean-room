@@ -10,12 +10,14 @@
 // the room's filmic grade.
 //
 // Flags: gl (the WebGL2 backend), tier=phone|desktop, pre (a prepass), nopre
-// (no screen-space effects), noao, notraa, lamps=N, noclust.
+// (no screen-space effects), noao, notraa, traa (three's own, no rebuilding), px=N (the desktop's
+// scene budget in millions of pixels), lamps=N, noclust.
 import * as THREE from 'three/webgpu';
 import { changedPrefix } from '../render/stream';
 import {
-  Fn, If, Loop, attribute, builtinAOContext, cameraPosition, clamp, dot, float, fract, length, log2, max, mix, modelNormalMatrix, modelWorldMatrixInverse, mrt, normalView, output, packNormalToRGB, pass, textureMatrix,
-  positionGeometry, positionLocal, positionWorld, pow, sample, screenCoordinate, screenUV, sin, smoothstep, texture, uniform, unpackRGBToNormal, vec2, vec3, vec4, velocity,
+  Fn, If, Loop, attribute, builtinAOContext, cameraPosition, clamp, dot, float, fract, length, log2, max, mix, modelNormalMatrix,
+  modelWorldMatrixInverse, mrt, normalView, output, packNormalToRGB, pass, positionGeometry, positionLocal, positionWorld, pow, rtt, sample,
+  screenCoordinate, screenUV, sin, smoothstep, texture, textureMatrix, uniform, unpackRGBToNormal, vec2, vec3, vec4, velocity,
 } from 'three/tsl';
 import { ClusteredLighting } from 'three/addons/lighting/ClusteredLighting.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
@@ -40,9 +42,11 @@ import { CostMeter } from './cost';
 import { lens, throughLens } from './focus';
 import { litNode, surface, terrainNode, thinNode } from './mat';
 import { poolTier } from './pools';
+import { crisp, deskSize, finer, rebuild, shareFor } from './upscale';
 import { frame, fxLight, installPorts, particleTwin, unported } from './ports';
 
 const q = new URLSearchParams(location.search);
+const budget = q.has('px') ? Number(q.get('px')) : undefined;
 
 // (?touch: a desk standing in for a phone gets the phone's picture too, so review shots are honest)
 const isTouch = navigator.maxTouchPoints > 0 || 'ontouchstart' in window || q.has('touch');
@@ -121,9 +125,17 @@ export class BaseGfx {
   /** The sun's shadow maps; the game sets `farDirty` when the static world is built. */
   readonly shadows: any;
   readonly shadowFocus: THREE.Vector3;
+  /** The size the scene is drawn at; the desktop's canvas is larger (upscale.ts). */
   width = 1;
   height = 1;
+  /** The governor's share, 1 at full sharpness. */
   resScale = 1;
+  /** Desktop: the scene's share of the canvas' width and height, before the governor's. */
+  private share = 1;
+  private canvasW = 1;
+  private canvasH = 1;
+  /** Whatever is sized by the canvas and must follow the scene: told the scene's share of it. */
+  private readonly sized: ((share: number, w: number, h: number) => void)[] = [];
   /** Final-pass controls driven by the game. */
   readonly fx = { exposure: 1.0, bloom: 0.8, god: 0.28, vignette: 0.75, damage: 0, desat: 0, fade: 0 };
   /** What the last frame cost. */
@@ -131,7 +143,7 @@ export class BaseGfx {
 
   private lamps: Lamps;
   private pipeline: any;
-  private u = { exposure: uniform(1), bloom: uniform(0.8), vignette: uniform(0.75), damage: uniform(0), desat: uniform(0), fade: uniform(0), god: uniform(0), sunUv: uniform(new THREE.Vector2(0.5, 0.5)), aspect: uniform(1) };
+  private u = { exposure: uniform(1), bloom: uniform(0.8), vignette: uniform(0.75), damage: uniform(0), desat: uniform(0), fade: uniform(0), god: uniform(0), sunUv: uniform(new THREE.Vector2(0.5, 0.5)), aspect: uniform(1), crisp: uniform(0) };
   private cpu: number[] = [];
 
   constructor(readonly renderer: THREE.WebGPURenderer) {
@@ -158,10 +170,18 @@ export class BaseGfx {
     const pipeline = (this.pipeline = new THREE.RenderPipeline(renderer));
     const scenePass = pass(scene, camera, tier.screen === 'none' ? { samples: tier.samples } : {});
     let hdr: any = scenePass;
+    // (all three were 8 bytes a pixel; a direction is well served by 4, and motion has two parts)
+    if (tier.screen === 'one') {
+      scenePass.getTexture('normal').type = THREE.UnsignedByteType;
+      scenePass.getTexture('velocity').format = THREE.RGFormat;
+    }
+    const up = tier.screen === 'one' && !q.has('notraa') && !q.has('traa');
+    if (tier.screen === 'one') this.sized.push((k, w, h) => scenePass.setResolutionScale(k).setSize(w, h));
     let skyDepth: any = null;
     const occlusion = (depth: any, normal: any) => {
       const occ = ao(depth, normal, camera);
       occ.resolutionScale = 0.5;
+      if (tier.screen === 'one') this.sized.push((k) => (occ.resolutionScale = 0.5 * k));
       occ.useTemporalFiltering = !q.has('notraa');
       occ.radius.value = 1.2;
       occ.thickness.value = 1.5;
@@ -199,9 +219,12 @@ export class BaseGfx {
           return unpackRGBToNormal(t.rgb.div(max(float(1).sub(t.a), 0.02)));
         }));
         const luma = dot(lit.rgb, vec3(0.3, 0.5, 0.2));
-        hdr = vec4(lit.rgb.mul(mix(occ, float(1), max(smoothstep(0.35, 1.6, luma).mul(0.75), nrm.a))), lit.a);
+        hdr = rtt(vec4(lit.rgb.mul(mix(occ, float(1), max(smoothstep(0.35, 1.6, luma).mul(0.75), nrm.a))), lit.a), null, null, { depthBuffer: false });
+        const shaded = hdr;
+        this.sized.push((k, w, h) => shaded.setResolutionScale(k).setSize(w, h));
       }
-      if (!q.has('notraa')) hdr = traa(hdr, depth, scenePass.getTextureNode('velocity'), camera);
+      if (up) hdr = rebuild(hdr, depth, scenePass.getTextureNode('velocity'), camera).getTextureNode();
+      else if (!q.has('notraa')) hdr = traa(hdr, depth, scenePass.getTextureNode('velocity'), camera);
     }
     this.scenePass = scenePass;
     const glow = bloom(hdr, 0.22, 0.7, 1.15);
@@ -229,7 +252,8 @@ export class BaseGfx {
       return rays;
     });
     const graded = Fn(([grain]: any) => {
-      const lin = (q.has('nofocus') ? hdr.rgb : throughLens(hdr.rgb, scenePass.getTextureNode('output'), scenePass.getTextureNode('depth'))).add(glow.rgb.mul(u.bloom.div(0.8))).toVar();
+      const seen = up ? crisp(hdr, screenUV, u.crisp) : hdr.rgb;
+      const lin = (q.has('nofocus') ? seen : throughLens(seen, scenePass.getTextureNode('output'), scenePass.getTextureNode('depth'))).add(glow.rgb.mul(u.bloom.div(0.8))).toVar();
       if (skyDepth) lin.addAssign(vec3(1.0, 0.62, 0.26).mul(shafts()).mul(0.7));
       const col = lin.mul(u.exposure.mul(0.58)).toVar();
       // tone map with hue kept: map the peak channel, scale the others
@@ -299,12 +323,22 @@ export class BaseGfx {
     const canvas = this.renderer.domElement;
     const cw = canvas.clientWidth || innerWidth;
     const ch = canvas.clientHeight || innerHeight;
-    const dpr = Math.min(devicePixelRatio || 1, this.tier.maxDpr) * this.resScale;
-    const w = Math.max(2, Math.round(cw * dpr));
-    const h = Math.max(2, Math.round(ch * dpr));
-    if (w === this.width && h === this.height) return;
-    this.width = w;
-    this.height = h;
+    const inside = this.tier.screen === 'one';
+    const dpr = Math.min(devicePixelRatio || 1, this.tier.maxDpr);
+    const small = dpr * this.resScale;
+    const [w, h] = inside ? deskSize(cw, ch, dpr) : [Math.max(2, Math.round(cw * small)), Math.max(2, Math.round(ch * small))];
+    const share = inside ? shareFor(w, h, budget) * this.resScale : 1;
+    if (w === this.canvasW && h === this.canvasH && share === this.share) return;
+    this.share = share;
+    // (sized now and not as they are drawn: the first frame's step to the side is reckoned in their pixels)
+    for (const f of this.sized) f(share, w, h);
+    // (drawn at the window's own size it is as sharp as it should be)
+    this.u.crisp.value = 0.6 * Math.min(1, (1 - share) / 0.35);
+    this.width = Math.floor(w * share);
+    this.height = Math.floor(h * share);
+    if (w === this.canvasW && h === this.canvasH) return;
+    this.canvasW = w;
+    this.canvasH = h;
     this.renderer.setPixelRatio(1);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
@@ -691,6 +725,11 @@ export async function installBase(canvas: HTMLCanvasElement): Promise<void> {
   const farlod = (q.get('farlod') ?? '0.15,0.3').split(',').map(Number);
   terrainBase.far = pickTier().name === 'phone' && farlod[0]! > 0 ? { 75: farlod[0]!, 150: farlod[1] ?? farlod[0]! } : null;
   smallBase.per = pickTier().name === 'phone' ? 480 : 1000;
+  if (pickTier().screen === 'one') {
+    const dpr = Math.min(devicePixelRatio || 1, pickTier().maxDpr);
+    const [w, h] = deskSize(canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight, dpr);
+    finer(renderer, Math.log2(shareFor(w, h, budget)));
+  }
   ready = renderer;
 }
 
