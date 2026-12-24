@@ -6,7 +6,7 @@
 import type { EnemyDef } from '../defs';
 import { BRASS, QUEEN_LAST } from '../queen-logic';
 import { throughLanding } from '../siege-logic';
-import { HALL, LAST, LASTS, MEN, NEED, PAR, PIPES, STEP, STEPS } from '../crowe-logic';
+import { HALL, LAST, LASTS, MEN, NEED, PAR, PIPES, roundsAt, STEP, STEPS } from '../crowe-logic';
 import { WARN } from './fair-logic';
 import { habitOf, lookedAt, MARCH, MINE, PLOD, RAVES, ROUT, type Habit } from './habits';
 import { HOLD_FAR, HOLD_NEAR } from './slots-logic';
@@ -1676,7 +1676,7 @@ const croweFight: Fight = (m) => {
       mem.fanAt = m.time + 0.6;
       mem.shoveAt = m.time + 4;
     } else if (p === STEP.last) {
-      mem.rounds = LAST.rounds[much];
+      mem.rounds = roundsAt(m.time - mem.began!);
       // (with the silver down about them he does not run yet: crowe-boil.ts `heart`)
       mem.heart = mem.silver === 1 ? 1 : 0;
     }

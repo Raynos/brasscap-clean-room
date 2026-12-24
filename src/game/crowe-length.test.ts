@@ -16,7 +16,7 @@ import { Interactions } from './rpg/logic';
 interface Fight { secs: number; won: boolean; steps: number[]; least: number }
 
 /** `boil`: with his big moment (boss-on.ts), and the shots that go with it. */
-async function fights(level: number, seeds: readonly number[], boil = false): Promise<Fight[]> {
+async function fights(level: number, seeds: readonly number[], boil = false, gear = level, bottles = 9): Promise<Fight[]> {
   const a = await arena({ level, floor: HALL.y, at: HALL });
   a.g.rpg.interact = new Interactions();
   a.g.rpg.quests = new QuestLog(a.state);
@@ -33,7 +33,7 @@ async function fights(level: number, seeds: readonly number[], boil = false): Pr
     stage.update(dt);
   };
   const posts = (room as unknown as { posts: { x: number; z: number; down: boolean }[]; boil: CroweBoil | null });
-  for (const id of kitIds(wellGeared(level))) {
+  for (const id of kitIds(wellGeared(gear))) {
     a.state.giveItem(id, 1);
     a.state.equip(id);
   }
@@ -42,7 +42,7 @@ async function fights(level: number, seeds: readonly number[], boil = false): Pr
     a.clear();
     a.state.save.level = level;
     a.state.revive(1);
-    a.state.giveItem(tonicOf(level), 9);
+    a.state.giveItem(tonicOf(gear), bottles);
     a.player.teleport(HALL.x - 12, HALL.y, HALL.z, Math.PI / 2);
     const m = a.mobs.spawn('boss_crowe', HALL.x + 6, HALL.y, HALL.z, -Math.PI / 2, { camp: 'arena' })!;
     m.setAggro(true);
@@ -70,7 +70,7 @@ async function fights(level: number, seeds: readonly number[], boil = false): Pr
       const d = Math.hypot(q.x - c.x, q.z - c.z) || 1;
       return { x: q.x + ((q.x - c.x) / d) * 2, z: q.z + ((q.z - c.z) / d) * 2 };
     };
-    const p = person(a, { seed, tonic: tonicOf(level), room: { x: HALL.x, z: HALL.z, r: 13 }, boss: () => (m.dead ? undefined : m), others: () => m.mem.men === 1, goal });
+    const p = person(a, { seed, tonic: tonicOf(gear), room: { x: HALL.x, z: HALL.z, r: 13 }, boss: () => (m.dead ? undefined : m), others: () => m.mem.men === 1, goal });
     const t0 = a.g.time as number;
     const f: Fight = { secs: 0, won: false, steps: [], least: 1 };
     for (let t = 0; t < 420 && !m.dead; t++)
@@ -84,7 +84,7 @@ async function fights(level: number, seeds: readonly number[], boil = false): Pr
     f.secs = (a.g.time as number) - t0;
     if (process.env.LENGTHS && !m.dead) process.stderr.write(JSON.stringify({ mem: m.mem, hp: m.hp / m.maxHp, least: m.least / m.maxHp, stage: stage.playing, open: m.openT }) + '\n');
     f.won = m.dead;
-    if (process.env.LENGTHS) process.stderr.write(`CROWE L${level} ${f.secs.toFixed(0)} s, ${p.drunk} bottles, ${p.deaths} deaths\n`);
+    if (process.env.LENGTHS) process.stderr.write(`CROWE L${level} gear ${gear} ${f.secs.toFixed(0)} s, ${p.drunk} bottles, ${p.deaths} deaths\n`);
     return f;
   });
 }
@@ -111,5 +111,10 @@ describe("Crowe by a person's hands", () => {
       expect(f.secs).toBeGreaterThan(130);
       expect(f.secs).toBeLessThan(270);
     }
+  }, 240_000);
+
+  it('can be won with the gear of four levels under, and five of its bottles', async () => {
+    const all = await fights(16, [1, 2, 3], true, 12, 5);
+    expect(all.filter((f) => f.won).length).toBeGreaterThanOrEqual(2);
   }, 240_000);
 });

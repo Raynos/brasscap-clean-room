@@ -11,6 +11,7 @@ import { lights, makeLit, type PointLight } from '../render/lit';
 import { BOSS_ON } from './boss-on';
 import { CroweBoil } from './crowe-boil';
 import { CREAKS, HALL, keepsAt, LAST, OPENED, PIPES, POSTS, rammed, STEP } from './crowe-logic';
+import { tonicOf } from './data/kit';
 import type { Game, System } from './game';
 import type { HumanBody } from './mobs/body';
 import type { Mob } from './mobs/mob';
@@ -159,6 +160,7 @@ export class CroweRoom implements System {
     }
     this.dim(shut || boil?.dark ? 0 : 1, dt);
     const step = c?.mem.phase ?? 1;
+    if (on) this.bottle(step);
     const men = on && c.mem.men === 1 ? this.men(c) : 0;
     const pipes = on ? (c.mem.pipes ?? 0) : 0;
     // the last of him: the fire shows through what is left of his plate, and when he has run himself out he stands open
@@ -178,6 +180,29 @@ export class CroweRoom implements System {
     this.shake(shut ? c : null, dt);
     this.fall(dt);
     boil?.update(c, dt);
+  }
+
+  private had = 0;
+  private fell = false;
+  /**
+   * Whoever comes to the next part of it hurt, and with nothing left to drink, finds a bottle; and two when they come at him again
+   * after he has had them. (The bot with the gear of four levels under fell to him with 9 in the 100 of him to go, and
+   * had none for its other tries.)
+   */
+  private bottle(step: number): void {
+    const st = this.g.state;
+    if (st.dead) {
+      this.fell = true;
+      this.had = 0;
+      return;
+    }
+    if (step === this.had) return;
+    this.had = step;
+    const again = this.fell;
+    this.fell = false;
+    if (st.bestTonic() || (!again && (step < STEP.shut || st.save.hp > st.maxHp * 0.6))) return;
+    st.giveItem(tonicOf(st.save.level), again ? 2 : 1);
+    bus.emit('toast', { text: again ? "Two bottles, out of Crowe's own stores" : "A bottle rolls out of Crowe's stores", kind: 'loot' });
   }
 
   /** How many of his are still up: he waits behind them (brains.ts croweMen). */

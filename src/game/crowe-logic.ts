@@ -52,7 +52,13 @@ export const MEN = {
 export const PIPES = { n: { plain: 3, more: 5 }, blows: 3, gap: 0.3, turn: 0.75, most: 26, open: 5.5 } as const;
 
 /** The last of him: the boiler splits and he cannot stop. So many runs, each from where the last one left him, and then he is spent for so long, s. */
-export const LAST = { runs: 3, spent: 4.5, rounds: { plain: 3, more: 4 } } as const;
+export const LAST = { runs: 3, spent: 4.5, rounds: { plain: 3, most: 6 }, till: 172, each: 9 } as const;
+/**
+ * How many rounds of it: by the clock, not by how hard they hit. Whoever has him here `at` s after it began, when
+ * others are still among the pipes, has more of them to see, so that it ends no sooner than `till` (about).
+ * (The strongest gear had him down in 150 s.)
+ */
+export const roundsAt = (at: number): number => Math.max(LAST.rounds.plain, Math.min(LAST.rounds.most, Math.round((LAST.till - at) / LAST.each)));
 
 /**
  * The share of his health he cannot be brought under now. `busy`: he is shut, or behind his men, and not open. In
