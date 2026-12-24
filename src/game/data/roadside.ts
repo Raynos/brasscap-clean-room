@@ -122,6 +122,11 @@ export const ROADSIDE: readonly Roadside[] = [
   { id: 'needles_cache', kind: 'loot', on: ['mq03.0+'], x: 303, z: 92, r: 16, props: [['stones', 304.6, 93.6, 0.5]], play: { t: 'loot', box: 'tapley_cache' } },
   // ---------------------------------------------------------------- quest 5: up through the Mission, and home again
   {
+    // (off the hanging tree while all of it is in view, and low along the lip of the draw; in the yard past the arch the vultures would be first)
+    id: 'hanging_crows', kind: 'wildlife', on: ['mq05.3'], x: 104, z: 186, r: 9,
+    play: { t: 'burst', from: [109.5, 255, 181.5], to: [130, 254, 184], n: 12, dark: true },
+  },
+  {
     // (under the butte, past the arch: the last of the robbers has let it fall)
     id: 'graves_haul', kind: 'wreck', on: ['mq05.3+'], late: true, x: 136.8, z: 211, r: 9,
     props: [['crate', 136.8, 211, 0.9], ['sack', 137.7, 212.2, 0.3], ['sack', 136.9, 209.6, 2.1]],
@@ -136,11 +141,6 @@ export const ROADSIDE: readonly Roadside[] = [
         { label: 'Take the rings', value: 'took', reward: { money: 26 } },
       ],
     },
-  },
-  {
-    id: 'yard_crows', kind: 'wildlife', on: ['mq05.3'], x: 144.5, z: 238, r: 6,
-    // (off the roof of the Mission Gate's stair, over your head and away east)
-    play: { t: 'burst', from: [136.8, 256, 246], to: [150, 260.5, 231], n: 12, dark: true },
   },
   {
     id: 'mission_book', kind: 'wreck', on: ['mq05.4+'], x: 75.8, z: 242.6, y: 291, r: 8, props: [['ledger', 75.8, 242.6, W]],
