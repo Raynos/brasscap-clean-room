@@ -72,6 +72,8 @@ async function walks(name) {
 const lines = (n = 6) => { for (const l of new Set(P.lines)) if (!/favicon/.test(l)) console.log('       ' + l.split('\n')[0].slice(0, 170)); P.lines.length = 0; };
 const goes = async (secs) => { const a = await state(); await sleep(secs * 1000); const b = await state(); return b.born === a.born ? b.pictures - a.pictures : -1; };
 
+/** He stands on that car of the moving train. */
+const SEAT = (car) => `(() => { const g = __bc.game, v = g.train.vehicles[${car}], d = v.model.decks[0]; g.train.seat(v, new __bc.THREE.Vector3(0, d.y + 0.05, (d.minZ + d.maxZ) / 2), g.train.s, g.train.speed); })()`;
 const TRY = {
   async throw() {
     await start();
@@ -145,7 +147,7 @@ const TRY = {
   },
   async train() {
     await start({ chapter: '09' });
-    await P.eval(`(() => { const g = __bc.game, v = g.train.vehicles[4], d = v.model.decks[0]; g.train.seat(v, new __bc.THREE.Vector3(0, d.y + 0.05, (d.minZ + d.maxZ) / 2), g.train.s, g.train.speed); })()`);
+    await P.eval(SEAT(4));
     await sleep(2500);
     const was = await state();
     const t0 = Date.now();
@@ -155,9 +157,11 @@ const TRY = {
     lines();
   },
   async boss() {
-    for (const chapter of ['deacon', 'queen', 'hobb']) {
+    for (const chapter of ['bess', 'deacon', 'queen', 'hobb']) {
       await start({ chapter, stand: true });
+      if (chapter === 'bess') await P.eval(SEAT(1));
       await sleep(3000);
+      if (shots) await P.shot(join(SHOTS, `fight-${chapter}.jpg`), { px: 0.5 });
       const was = await state();
       const t0 = Date.now();
       await B.send('Browser.crashGpuProcess').catch(() => {});
