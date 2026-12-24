@@ -1,3 +1,4 @@
+import { tackOf } from './tack';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { POIS } from '../../world/pois';
@@ -222,7 +223,7 @@ describe('references resolve', () => {
     for (const id of Object.keys(BAG_UPGRADE_SLOTS)) expect(getDef(id)?.type, id).toBe('item');
     for (const i of ITEMS) {
       expect(i.stack, i.id).toBeGreaterThanOrEqual(1);
-      if (i.kind === 'consumable' && !(i.id in BAG_UPGRADE_SLOTS)) {
+      if (i.kind === 'consumable' && !(i.id in BAG_UPGRADE_SLOTS) && !tackOf(i.id)) {
         expect(i.heal || i.healOverTime || i.stamina || i.buff, i.id).toBeTruthy();
       }
     }

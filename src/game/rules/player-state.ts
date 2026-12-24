@@ -7,6 +7,7 @@ import { fittedGun } from '../extras/fittings';
 import type { GearDef, ItemDef, SaveData, WeaponDef } from '../defs';
 import { BAG_UPGRADE_SLOTS, cooldownGroup, getDef, getGear, getItem, getWeapon, STARTER_WEAPON } from '../data';
 import { poi } from '../../world/pois';
+import { TACK_FLAG, tackOf } from '../data/tack';
 import { BASE_BAG_SLOTS, type EquipResult, type EquipSlot, Inventory } from './inventory';
 import { MAX_LEVEL, playerBaseHp, playerBaseStamina, xpToNext } from './leveling';
 
@@ -406,6 +407,15 @@ export class PlayerState {
       this.takeItem(id, 1);
       this.save.flags[BAG_SLOTS_FLAG] = (Number(this.save.flags[BAG_SLOTS_FLAG]) || 0) + bagSlots;
       this.inv.capacity = this.bagCapacity;
+      bus.emit('item:used', { itemId: id });
+      return { ok: true };
+    }
+
+    if (tackOf(id)) {
+      const on = tackOf(this.save.flags[TACK_FLAG]);
+      this.takeItem(id, 1);
+      this.save.flags[TACK_FLAG] = id;
+      if (on) this.giveItem(on.id, 1);
       bus.emit('item:used', { itemId: id });
       return { ok: true };
     }

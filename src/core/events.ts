@@ -66,6 +66,11 @@ export interface GameEvents {
   // --- sound & feel
   /** Ask for a sound by cue name; the audio bridge maps cues to voices. */
   'sfx': { name: string; pos?: V3; vol?: number };
+  /**
+   * A boss's own hit of music (audio/stings.ts): once, at the start of the piece. `hold` is the held breath
+   * before a last blow: `on: true` begins it, `on: false` stops it dead.
+   */
+  'music:hit': { id: string; on?: boolean };
   // --- ui
   /** Plain text (never HTML); `color` tints it (loot names by rarity). */
   /** `key`: lines with one key are one line (a running count): a newer one takes the older one's place. */
