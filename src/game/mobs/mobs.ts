@@ -465,6 +465,11 @@ export class Mobs implements System, MobHost {
     for (const m of this.list) if (!m.dead && m.aggro) m.setAggro(false);
   }
 
+  /** Whoever has not seen the drifter yet looks the other way for so long (s); a shot into one still rouses it. */
+  overlook(secs: number): void {
+    for (const m of this.list) if (!m.dead && !m.aggro && !m.def.boss) m.mem.letGo = Math.max(m.mem.letGo ?? 0, m.time + secs);
+  }
+
   // ================================================================ MobHost
   hurtPlayer(m: Mob, mult: number, o: { knockback?: number; kind?: 'melee' | 'shot' | 'blast' } = {}): boolean {
     return this.hurtPlayerRaw(m.level, m.dmgMult, mult, m.wpos, m.def.id, o.knockback ?? 0, o.kind === 'melee' ? m : undefined);
