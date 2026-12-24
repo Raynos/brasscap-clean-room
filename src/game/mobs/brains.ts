@@ -1115,6 +1115,8 @@ interface WyrmKit {
   erupt: () => Attack;
   surface: [number, number];
   track: [number, number];
+  /** Seconds under after which it comes up wherever it has got to (8, if not said). */
+  most?: number;
   moves: (m: MobView) => Move[];
   /** Hooks for bosses: each think on the surface / right after rising. */
   extra?: (m: MobView) => void;
@@ -1177,7 +1179,7 @@ function wyrmFight(k: WyrmKit): Fight {
         }
         // cannot reach them (a ledge, a roof): come up anyway so it can be fought, behind the same
         // second of warning as any rise. (It came up where it was, with no ring.)
-        if (m.stateTime > 8 && !m.player.dead && m.attack(k.erupt())) {
+        if (m.stateTime > (k.most ?? 8) && !m.player.dead && m.attack(k.erupt())) {
           mem.cd = m.time + m.def.attackEvery * rand(m, 0.6, 0.9);
           m.setState('rise');
         }
@@ -1845,6 +1847,8 @@ function thunderKit(d: EnemyDef): WyrmKit {
     erupt: () => ({ kind: 'erupt', windup: 1.3, recover: 1.1, radius: 5, mult: 1.45, knockback: 9 }),
     surface: [8, 12],
     track: [1.5, 2.5],
+    // (whoever ran from him had 8.3 s with nothing to shoot at)
+    most: 3.4,
     moves: (m) => {
       const r = m.def.range;
       const ph = m.mem.phase ?? 1;
