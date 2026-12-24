@@ -14,9 +14,11 @@ import { hasBake, headlessWorld, type HeadlessWorld } from './headless.node';
 import { SHELF } from './places/crossings';
 import { RAILS } from './rails-data';
 import { HAND_RAILS } from './rails-hand';
-import { clearOfDecks, UNBUILT } from './rails-logic';
+import { clearOfDecks, DECKS, UNBUILT } from './rails-logic';
 import { ROADS } from './roads';
 
+/** No way for a horse: stairs, the footpath to the tower, the planks and wire of the Longrope and the gulch. */
+const ON_FOOT = new Set(['longrope_path', 'bench_trail', 'hill_stair_path', 'longrope', 'gulch']);
 const GUARDS = [...RAILS.filter((s) => !UNBUILT.has(s.id)), ...HAND_RAILS];
 
 describe('the guards at the bridges', () => {
@@ -138,6 +140,89 @@ describe.skipIf(!hasBake())('the coach bridge and the draw road', () => {
           }
       r.leave?.();
       expect(Object.entries(got).filter(([, v]) => v !== 'there')).toEqual([]);
+    }, 600_000);
+
+  // Every road and every bridge of the map, both ways, with the real body and no jump. Two fences lay across the only
+  // road in one night, each found by hand. One goes down the middle, and where that is shut a quarter of the width to
+  // either side, as somebody does who sees a trough in his way; where all three are shut, the road is.
+  const WAYS: { id: string; pts: [number, number][]; w: number; mare: boolean }[] = [
+    ...ROADS.map((r) => ({ id: r.id, pts: r.pts, w: r.width, mare: !ON_FOOT.has(r.id) })),
+    ...DECKS.map((k) => {
+      const len = Math.hypot(k.b[0] - k.a[0], k.b[1] - k.a[1]);
+      const [ux, uz] = [(k.b[0] - k.a[0]) / len, (k.b[1] - k.a[1]) / len];
+      return { id: `${k.id} bridge`, pts: [[k.a[0] - ux, k.a[1] - uz], [k.b[0] + ux, k.b[1] + uz]] as [number, number][], w: k.half, mare: !ON_FOOT.has(k.id) };
+    }),
+  ];
+  for (const [who, make] of [
+    ['the drifter', () => footRunner(w.physics)],
+    ['the mare', () => mareRunner(w.physics, w.heightAt)],
+  ] as const)
+    it(`${who} gets along every road and over every bridge of the map, both ways, without a jump`, () => {
+      const r = make();
+      const DT = 1 / 30;
+      // (at a canter she takes a corner wide, and went round and round a mark she had to touch)
+      const near = who === 'the mare' ? 3 : 1.6;
+      const shut: string[] = [];
+      let metres = 0;
+      for (const way of WAYS) {
+        if (who === 'the mare' && !way.mare) continue;
+        for (const back of [false, true]) {
+          const line = back ? [...way.pts].reverse() : way.pts;
+          const at: number[] = [0];
+          for (let i = 1; i < line.length; i++) at.push(at[i - 1]! + Math.hypot(line[i]![0] - line[i - 1]![0], line[i]![1] - line[i - 1]![1]));
+          const len = at[at.length - 1]!;
+          /** The point `m` metres along, `side` metres off. */
+          const point = (m: number, side: number): [number, number] => {
+            let i = 1;
+            while (i < line.length - 1 && at[i]! < m) i++;
+            const [[ax, az], [bx, bz]] = [line[i - 1]!, line[i]!];
+            const l = at[i]! - at[i - 1]!;
+            const t = Math.min(1, Math.max(0, (m - at[i - 1]!) / l));
+            return [ax + (bx - ax) * t - ((bz - az) / l) * side, az + (bz - az) * t + ((bx - ax) / l) * side];
+          };
+          const inside = (m: number) => point(m, 0).every((v) => v > 8 && v < 492);
+          let m = 0;
+          while (m < len && !inside(m)) m += 0.5;
+          let end = len;
+          while (end > m && !inside(end)) end -= 0.5;
+          const lanes = [0, way.w / 4, -way.w / 4];
+          let lane = 0;
+          let stuckAt = -9;
+          const set = () => {
+            const [x, z] = point(m, lanes[lane]!);
+            const y = w.heightAt(x, z);
+            w.physics.ensureTerrain({ x, y, z });
+            const g = w.physics.groundY(x, y + 1.6, z, 6);
+            const [tx, tz] = point(m + 2, lanes[lane]!);
+            r.place(x, (g > -Infinity ? g : y) + 0.05, z, Math.atan2(tx - x, tz - z));
+          };
+          set();
+          let best = m;
+          let still = 0;
+          for (let f = 0; m < end - 0.6; f++) {
+            if (f % 15 === 0) w.physics.ensureTerrain(r.pos);
+            const [x, z] = point(m + 1.6, lanes[lane]!);
+            r.frame(DT, Math.atan2(x - r.pos.x, z - r.pos.z), true);
+            while (m < end && Math.hypot(point(m + 1.6, lanes[lane]!)[0] - r.pos.x, point(m + 1.6, lanes[lane]!)[1] - r.pos.z) < near) (m += 0.1), (metres += 0.1);
+            if (m > best + 0.3) (best = m), (still = 0);
+            else if ((still += DT) > 1.2) {
+              if (Math.abs(m - stuckAt) > 4) (stuckAt = m), (lane = -1);
+              if (++lane < lanes.length) m = Math.max(0, stuckAt - 3);
+              else {
+                shut.push(`${way.id}${back ? ' back' : ''} at ${r.pos.x.toFixed(1)}, ${r.pos.y.toFixed(1)}, ${r.pos.z.toFixed(1)}`);
+                lane = 0;
+                m = Math.min(end, stuckAt + 5);
+              }
+              best = m;
+              still = 0;
+              set();
+            }
+          }
+        }
+      }
+      r.leave?.();
+      expect(shut).toEqual([]);
+      expect(metres).toBeGreaterThan(2000);
     }, 600_000);
 
   it('no guard crosses the middle of a marked road or trail', () => {
