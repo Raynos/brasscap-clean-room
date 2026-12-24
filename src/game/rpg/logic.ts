@@ -180,6 +180,8 @@ export const EXTRA_ANCHORS: readonly Anchor[] = [
   { region: 'stage_road', x: 200, z: 14 },
   { region: 'brasscap', x: 228, z: 70 },
   { region: 'brasscap', x: 228, z: 110 },
+  // the field south of Hester's fence, where the cellar rattlers had their hole: a rustler shot down there is one of hers
+  { region: 'telegraph_hill', x: 153.6, z: 113.6 },
   // the Hanging Houses: the alcove and the Walk down the face (world/houses.ts); the Landing below is the Sorrow's
   { region: 'hanging_houses', x: 96, z: 276, y: 216 },
   { region: 'hanging_houses', x: 101.5, z: 285, y: 190 },
@@ -623,4 +625,12 @@ interface P3 {
   x: number;
   y: number;
   z: number;
+}
+
+/** Which way one looks who wakes at `me` with the next thing to do at `to`: toward it, or as near to that as leaves the lens room behind them. Null: they are there already. */
+export function wakeYaw(me: { x: number; z: number }, to: { x: number; z: number }, room: (yaw: number) => boolean): number | null {
+  const [dx, dz] = [to.x - me.x, to.z - me.z];
+  if (Math.hypot(dx, dz) < 3) return null;
+  const yaw = Math.atan2(dx, dz);
+  return yaw + ([0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05].find((a) => room(yaw + a)) ?? 0);
 }

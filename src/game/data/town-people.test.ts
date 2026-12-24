@@ -14,6 +14,16 @@ describe('who has a place in town', () => {
     expect(PARTS.filter((p) => p.child && p.from < 4)).toEqual([]);
   });
 
+  it('puts three on the rim over the Houses and two at the gate of the Mission whatever the day, and the rest only while no foe is back', () => {
+    const at = (place: string, daily: boolean) => PARTS.filter((p) => p.place === place && !!p.daily === daily);
+    expect(at('houses', false)).toHaveLength(3);
+    expect(at('mission', false)).toHaveLength(2);
+    // (a floor of its own is always inside: where the day's run is)
+    for (const p of [...at('houses', true), ...at('mission', true)]) expect(p.y, p.id).toBeDefined();
+    for (const p of PARTS.filter((q) => !q.daily)) expect(p.y, p.id).toBeUndefined();
+    for (const p of PARTS.filter((q) => q.place === 'houses' || q.place === 'mission')) expect([p.from, p.to], p.id).toEqual([2, 4]);
+  });
+
   it('gives each a body that exists and something it can do', () => {
     expect(new Set(PARTS.map((p) => p.id)).size).toBe(PARTS.length);
     for (const p of PARTS) {

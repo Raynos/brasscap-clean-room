@@ -11,6 +11,8 @@ export interface Way {
   /** By a rounded corner: not, with its own edges in sight, just where they are, or with them beyond the corner. */
   cut: '' | 'in' | 'even' | 'over';
   multiply: boolean;
+  /** Set down between two dots of the screen: drawn softly, as a moving one is, but not aslant. */
+  between: boolean;
   /** In several tiles, one above the other. */
   tall: boolean;
   /** With a shadow of its own shape. */
@@ -24,8 +26,10 @@ export function ways(): Way[] {
   for (const moving of ['', 'alone', 'framed'] as const) {
     for (const faint of YES_NO) {
       for (const cut of ['', 'in', 'even', 'over'] as const) {
-        for (const multiply of YES_NO) for (const tall of YES_NO) out.push({ moving, faint, cut, multiply, tall, shadow: false });
-        out.push({ moving, faint, cut, multiply: false, tall: false, shadow: true });
+        for (const between of moving ? [true] : YES_NO) {
+          for (const multiply of YES_NO) for (const tall of YES_NO) out.push({ moving, faint, cut, between, multiply, tall, shadow: false });
+          out.push({ moving, faint, cut, between, multiply: false, tall: false, shadow: true });
+        }
       }
     }
   }
@@ -39,7 +43,8 @@ function strips(tall: boolean): HTMLElement {
   const all = ways().filter((w) => w.tall === tall);
   all.forEach((w, i) => {
     const box = document.createElement('div');
-    box.style.cssText = `position:absolute;top:${tall ? 2 : 92}%;left:${(i / all.length) * 100}%;width:${70 / all.length}%;height:${tall ? 88 : 5}%;${w.cut ? 'overflow:hidden;border-radius:5px;' : ''}`;
+    const at = (x: number) => (w.between ? x + 0.37 : Math.round(x)) + 'px';
+    box.style.cssText = `position:absolute;top:${at(innerHeight * (tall ? 0.02 : 0.92))};left:${at((i / all.length) * innerWidth)};width:${at((0.7 / all.length) * innerWidth)};height:${at(innerHeight * (tall ? 0.88 : 0.05))};${w.cut ? 'overflow:hidden;border-radius:5px;' : ''}`;
     const strip = document.createElement('div');
     // (a plain colour is no picture, and has a program of its own)
     strip.style.cssText = `position:absolute;inset:${w.cut === 'over' ? '-9px' : w.cut === 'even' ? '0' : '1px'};background:linear-gradient(#7b4c28,#e6ba84);will-change:transform,opacity;${w.faint ? 'opacity:.5;' : ''}${w.multiply ? 'mix-blend-mode:multiply;' : ''}${w.shadow ? 'filter:drop-shadow(0 1px 1px #000);' : ''}`;
@@ -136,6 +141,16 @@ function patches(round: boolean): HTMLElement {
     }
   }
   sheet.append(...cells);
+  // (a picture laid over another within one sheet, as the grain is over the rider in their frame)
+  for (const how of ['mix-blend-mode:multiply', 'opacity:.5']) {
+    for (const edge of ['', 'border-radius:5px']) {
+      const frame = document.createElement('i');
+      frame.style.cssText = `position:absolute;left:${(cells.length % 16) * 17}px;top:${Math.floor(cells.length / 16) * 17}px;width:14px;height:14px;overflow:hidden;isolation:isolate;background:#e6ba84;${edge}`;
+      frame.innerHTML = `<b style="position:absolute;inset:0;background:radial-gradient(#0000 44%,#260f0366 92%),linear-gradient(#461d0a45,#0000);${how}"></b>`;
+      sheet.append(frame);
+      cells.push(frame);
+    }
+  }
   // (and once more over what is painted: that is another program again)
   requestAnimationFrame(() => requestAnimationFrame(() => cells.forEach((c) => { c.style.width = '13px'; })));
   return sheet;
