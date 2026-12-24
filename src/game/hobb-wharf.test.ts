@@ -7,7 +7,7 @@ import { input } from '../input';
 import { arena, DT, type Arena } from './arena.node';
 import { BossStage } from './boss-stage';
 import { outlivesFire } from './fired-at.node';
-import { CAGE, BUTTS, CHAIN, DECK, HOBB_AT, inStrip, MATCH, offFire, ROLL, ROWS } from './hobb-logic';
+import { CAGE, BUTTS, CHAIN, DECK, HOBB_AT, inStrip, MATCH, offFire, ROLL, ROLLS_FROM, ROWS } from './hobb-logic';
 import { BANGS, CLIMBS, HE, LAST, pieces } from './hobb-last';
 import { RAILS } from './hobb-shapes';
 import { HobbWharf } from './hobb-wharf';
@@ -38,10 +38,10 @@ describe("Ma Hobb's wharf", () => {
     throw new Error(`not in ${most} s: ${ok}`);
   };
   /** Past the kegs she rolls, clear of them. */
-  const rolled = () => {
+  const rolled = (each?: () => void) => {
     hurt();
-    until(() => w.tricks.now === 'rolls', 3);
-    until(() => w.tricks.now === 'none', 14);
+    until(() => w.tricks.now === 'rolls', 3, each);
+    until(() => w.tricks.now === 'none', 14, each);
   };
   const toWater = () => {
     const [p, to, y] = [a.player.pos, w.tricks.butt, a.g.cam.yaw];
@@ -312,6 +312,60 @@ describe("Ma Hobb's wharf", () => {
       expect(a.mobs.coming.size).toBe(0);
     }
     expect(hits).toBeGreaterThan(2);
+  });
+
+  it('no blast of hers without 0.7 s to see it: a mark on the boards under them, a fire that burns there, or a match in plain sight', () => {
+    let now = 0;
+    const marks: { x: number; z: number; r: number; at: number }[] = [];
+    const warn = a.mobs.warn.bind(a.mobs);
+    a.mobs.warn = (x, y, z, r, ...rest) => {
+      marks.push({ x, z, r, at: now });
+      warn(x, y, z, r, ...rest);
+    };
+    const seen = new Set<number>();
+    const late: string[] = [];
+    const hurts = a.mobs.hurtPlayer.bind(a.mobs);
+    a.mobs.hurtPlayer = (who, k, o) => {
+      const p = a.player.pos;
+      const marked = marks.filter((q) => Math.hypot(q.x - p.x, q.z - p.z) < q.r + 0.1 && now - q.at < 1.6).map((q) => now - q.at);
+      const had = Math.max(o?.stood ?? 0, 0, ...marked);
+      seen.add(k);
+      if (had < 0.7) late.push(`${k} at ${p.x.toFixed(1)} ${p.z.toFixed(1)}: ${had.toFixed(2)} s`);
+      return hurts(who, k, o);
+    };
+    const each = () => void (now += DT);
+    // the row in the open fight and the floor it leaves, with somebody who stays where they are
+    hurt();
+    until(() => w.gone === 1 && !stage.active, 9, each);
+    rolled(each);
+    hurt();
+    a.player.teleport(84, DECK.y, 340.5, 0);
+    until(() => w.gone === 2, 14, () => {
+      each();
+      hurt();
+    });
+    a.player.teleport(84, DECK.y, 340.5, 0);
+    step(2, each);
+    // the kegs she rolls, from each of her corners at somebody who stands anywhere on what is left of the deck
+    for (const from of ROLLS_FROM)
+      for (const x of [78.6, 81, 84, 90.6])
+        for (const z of [328.6, 332, 338]) {
+          if (Math.hypot(x - from.x, z - from.z) < 6 || inStrip(ROWS[1]!, from.x, from.z)) continue;
+          w.tricks.off();
+          a.player.teleport(x, DECK.y, z, 0);
+          m.put(from.x, DECK.y, from.z, 0);
+          w.tricks.roll(m);
+          until(() => w.tricks.now === 'none', 14, each);
+        }
+    // and the one on their ankle
+    a.player.teleport(84, DECK.y, 336, 0);
+    until(() => w.tricks.now === 'chained' && !stage.active, 20, () => {
+      each();
+      hurt();
+    });
+    until(() => w.tricks.now === 'none', 16, each);
+    expect(late).toEqual([]);
+    expect([...seen].sort()).toEqual([0.35, 1.1, 1.2, 1.5]);
   });
 
   it('a keg shot beside her knocks her open; one met at arm\'s length goes back to her', () => {
