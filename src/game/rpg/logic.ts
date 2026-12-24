@@ -603,12 +603,24 @@ export function talkHolds(t: { moved: number; apart: number; hurt: boolean; figh
  * far side from the drifter, wherever they stand. (It went straight away from them, so for one who stood before the
  * bench it was pushed back into him, and he was taken out of his own picture.)
  */
-export function seatedLens(him: { x: number; y: number; z: number }, yaw: number, me: { x: number; z: number }): { x: number; y: number; z: number } {
+export function seatedLens(him: P3, yaw: number, me: { x: number; z: number }, sees?: (from: P3, to: P3) => boolean): P3 {
   const [s, c] = [Math.sin(yaw), Math.cos(yaw)];
   const [dx, dz] = [me.x - him.x, me.z - him.z];
-  const before = dx * s + dz * c;
-  // (one who stands before the bench has the lens further round, so that their back is not in it; and one behind it has
-  // it on their own side, or they would look over his shoulder)
-  const side = (dx * c - dz * s >= 0 ? -1 : 1) * (before > 0.5 ? 0.85 : before < -0.5 ? -0.85 : 0.45);
-  return { x: him.x + s * 1.45 + c * side, y: him.y + 1.22, z: him.z + c * 1.45 - s * side };
+  const lens = (side: number): P3 => ({ x: him.x + s * 1.45 + c * side, y: him.y + 1.22, z: him.z + c * 1.45 - s * side });
+  // (one behind the bench has it on their own side, or they would look over his shoulder)
+  const away = (dx * c - dz * s >= 0 ? -1 : 1) * (dx * s + dz * c < -0.5 ? -1 : 1);
+  // a post of the porch stands at one end of the bench: the first from which nothing crosses him, half a metre to either side
+  const open = (l: P3): boolean => {
+    const [ax, az] = [l.x - him.x, l.z - him.z];
+    const d = Math.hypot(ax, az);
+    return [-0.5, 0, 0.5].every((o) => sees!(l, { x: him.x + (ax * 0.4 + az * o) / d, y: him.y + 1.15, z: him.z + (az * 0.4 - ax * o) / d }));
+  };
+  const all = [0.85, 0.45, -0.85, -0.45].map((k) => lens(away * k));
+  return (sees && all.find(open)) || all[0]!;
+}
+
+interface P3 {
+  x: number;
+  y: number;
+  z: number;
 }

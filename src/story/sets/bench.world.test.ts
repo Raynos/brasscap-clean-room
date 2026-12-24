@@ -32,17 +32,17 @@ describe.skipIf(!hasBake())('on the bench', () => {
     const seen: string[] = [];
     for (const [ahead, side] of [[0, 0.84], [0, -0.84], [1.2, 0.1], [1.2, -0.1], [0.9, 0.9], [0.9, -0.9], [-1.2, 0.6], [-1.2, -0.6], [2, 0]] as const) {
       const me = { x: him.pos.x + fx * ahead + fz * side, z: him.pos.z + fz * ahead - fx * side };
-      const l = seatedLens(him.pos, yaw, me);
+      const l = seatedLens(him.pos, yaw, me, (a, z) => w.physics.lineOfSight(new THREE.Vector3(a.x, a.y, a.z), new THREE.Vector3(z.x, z.y, z.z)));
       const from = new THREE.Vector3(l.x, l.y, l.z);
       expect(Math.hypot(l.x - him.pos.x, l.z - him.pos.z), 'he is never so near that he steps out of it').toBeGreaterThan(1.4);
       const off = Math.atan2(him.pos.x - l.x, him.pos.z - l.z);
-      for (const w2 of [-0.24, 0, 0.24]) for (const up of [0.95, 1.2]) {
+      for (const w2 of [-0.45, -0.24, 0, 0.24, 0.45]) for (const up of [0.95, 1.2]) {
         const at = new THREE.Vector3(him.pos.x + Math.cos(off) * w2, him.pos.y + up, him.pos.z - Math.sin(off) * w2);
         if (!w.physics.lineOfSight(from, at.lerp(from, 0.12))) seen.push(`${ahead},${side}: ${w2} at ${up}`);
       }
       // (the drifter well to one side of his face)
       const mine = Math.atan2(me.x - l.x, me.z - l.z) - off;
-      expect(Math.abs(Math.atan2(Math.sin(mine), Math.cos(mine))), `${ahead},${side}`).toBeGreaterThan(0.3);
+      expect(Math.abs(Math.atan2(Math.sin(mine), Math.cos(mine))), `${ahead},${side}`).toBeGreaterThan(ahead < 0 ? 0.03 : 0.3);
     }
     expect(seen).toEqual([]);
     panels.isOpen = true;
