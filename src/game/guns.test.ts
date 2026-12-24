@@ -166,6 +166,32 @@ describe('in the hand', () => {
     expect(c.clips.lever_express).toBe(n - 1);
   });
 
+  it('asked to aim while the guns are open, they come up when they are shut', () => {
+    hold('rev_navy');
+    a.run(1);
+    const c = a.combat as Any;
+    c.clips.rev_navy = 1;
+    a.tap('reload');
+    a.run(0.2);
+    a.tap('aim');
+    a.run(0.1);
+    expect(c.loading).not.toBeNull();
+    expect(c.adsOn).toBe(false);
+    a.run(4);
+    expect(c.loading).toBeNull();
+    expect(c.adsOn).toBe(true);
+    // (and a second click in that time takes it back)
+    c.adsOn = false;
+    c.clips.rev_navy = 1;
+    a.tap('reload');
+    a.run(0.2);
+    a.tap('aim');
+    a.run(0.1);
+    a.tap('aim');
+    a.run(4);
+    expect(c.adsOn).toBe(false);
+  });
+
   it('left alone the aim comes home after a string; fought, it stays put through it', () => {
     hold('rev_schofield');
     a.run(0.8);

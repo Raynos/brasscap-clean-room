@@ -201,6 +201,8 @@ export class Survey {
     this.requested = true;
     const url = (name: string) => new URL(`${import.meta.env.BASE_URL}map/${name}.webp`, location.href).href;
     const paper = new Image();
+    // (it may be asked for over the title, with the game itself on its way)
+    paper.fetchPriority = 'low';
     // (unpacked beside the game, and not as it is first drawn)
     paper.onload = () => void paper.decode().catch(() => {}).then(() => {
       this.page = paper;
