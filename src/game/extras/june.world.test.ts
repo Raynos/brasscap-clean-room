@@ -20,6 +20,8 @@ import { raceStart, RIDERS_LANE } from './stands';
 import { farOf, gateMarks, JuneRide, Loop, RIDE } from './june-logic';
 
 const GATES = [{ x: 440, z: 240 }, { x: 431, z: 336 }, { x: 403, z: 306 }, { x: 413, z: 262 }];
+/** The lantern post of the race, on the left of the start. */
+const POST = { x: 411.7, z: 260.4 };
 const loop = new Loop();
 let w: HeadlessWorld;
 
@@ -208,12 +210,19 @@ describe("June's line on the ranch", () => {
       const p = (her as unknown as { pos: THREE.Vector3; yaw: number });
       const q = { x: 0, y: Math.sin(p.yaw / 2), z: 0, w: Math.cos(p.yaw / 2) };
       const hit = w.physics.world.intersectionWithShape({ x: p.pos.x, y: p.pos.y + 1.4, z: p.pos.z }, q, box, undefined, GROUPS_PLAYER, undefined, undefined, (c) => (c.shape.type as number) !== 6 && !c.parent()?.isKinematic());
-      if (hit) through.add(`${p.pos.x.toFixed(1)}, ${p.pos.z.toFixed(1)}`);
+      if (hit || Math.hypot(p.pos.x - POST.x, p.pos.z - POST.z) < 0.9) through.add(`${p.pos.x.toFixed(1)}, ${p.pos.z.toFixed(1)}`);
     }
     expect([...through], 'round what stands in the yard').toEqual([]);
     expect(back, 'home by herself').toBeLessThan(45);
     expect(said).toHaveLength(3);
-    for (let i = 0; i < 900 && june.led; i++) tick(0, false);
+    const horse = (her as unknown as { pos: THREE.Vector3 }).pos;
+    for (let i = 0; i < 900 && june.led; i++) {
+      tick(0, false);
+      // (the palomino stands along x there: a metre and a bit each way, and half a metre wide)
+      const inside = Math.abs(june.pos.x - horse.x) < 1.4 && Math.abs(june.pos.z - horse.z) < 0.55;
+      expect(inside, `June walks through her horse at (${june.pos.x.toFixed(1)}, ${june.pos.z.toFixed(1)})`).toBe(false);
+      expect(Math.hypot(june.pos.x - POST.x, june.pos.z - POST.z), 'and not into the lantern post').toBeGreaterThan(0.5);
+    }
     expect(Math.hypot(june.pos.x - 412, june.pos.z - 258.6)).toBeLessThan(0.5);
     expect(june.free).toBe(true);
     expect(june.human!.root.rotation.x).toBe(0);

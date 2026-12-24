@@ -18,6 +18,8 @@ import { farOf, gateMarks, JuneRide, Loop, type Rival } from './june-logic';
 const RAIL = { x: 409.3, z: 262.6, yaw: -1.35 };
 /** From where she pulls up, back down the roped lane (stands.ts) to the rail. */
 const HOME: readonly (readonly [x: number, z: number])[] = [[418.6, 257.4], [413.4, 261.6], [RAIL.x, RAIL.z]];
+/** On her own feet from there: behind the palomino, and between the post with the lantern (activities.ts) and the line. */
+const WALK: readonly (readonly [x: number, z: number])[] = [[411.4, 263.4], [412.8, 261.4]];
 /** Side by side at the line: she has the inside, m from the middle of the lane (+ is to the right). */
 const HERS = 1.8;
 const YOURS = -1.6;
@@ -206,7 +208,7 @@ export class June {
     const x = this.pos.x + Math.cos(this.yaw) * 0.8;
     const z = this.pos.z - Math.sin(this.yaw) * 0.8;
     a.saddle(this.g, false);
-    this.g.rpg.npcs.home(a, x, z, this.yaw);
+    this.g.rpg.npcs.home(a, x, z, this.yaw, WALK);
     this.ride = null;
     this.state = 'home';
   }

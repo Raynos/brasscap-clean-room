@@ -593,11 +593,17 @@ export class NpcActors {
   }
   private readonly out = new Map<NpcActor, { from: { x: number; z: number }; yaw: number; led: NpcActor['led'] }>();
 
-  /** On their own feet again at (x, z): they walk from there to where they stand by day. */
-  home(a: NpcActor, x: number, z: number, yaw: number): void {
+  /** On their own feet again at (x, z): they walk from there, by `way`, to where they stand by day. */
+  home(a: NpcActor, x: number, z: number, yaw: number, way: readonly (readonly [x: number, z: number])[] = []): void {
     const to = this.homes.get(a);
     a.moveTo(x, this.game.terrain.heightAt(x, z), z, yaw, this.game);
-    if (to) a.led = walkOver(a, to.spot, () => to.spot.yaw, () => (a.led = null));
+    if (!to) return;
+    let go = walkOver(a, to.spot, () => to.spot.yaw, () => (a.led = null));
+    for (const [wx, wz] of [...way].reverse()) {
+      const then = go;
+      go = walkOver(a, { x: wx, z: wz }, () => a.yaw, () => (a.led = then));
+    }
+    a.led = go;
   }
 
   /** One of them, breathing and looking at the drifter while the rest of the world is stopped. */
