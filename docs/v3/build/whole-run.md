@@ -2,8 +2,8 @@
 
 What counts: one drifter, from a new game to the end of quest 13, in legs
 from its own saves, without help. Unstuck is help. A mend made in between is
-said here, and then one more run goes from the start on that code without a
-stop. The bot plays with real inputs, on GitHub's machines, with no picture:
+said here. One more run from the start, on one code without a stop, was planned
+and has not been made: the long runs were ended on 24 December. The bot plays with real inputs, on GitHub's machines, with no picture:
 what it proves is that the game can be finished, not how it looks.
 
 **Two finishes, each in two legs with a mend in between. None yet in one run on
@@ -11,14 +11,14 @@ one code.**
 
 ## The runs
 
-| Drifter | fps | Quests done | Min | Deaths | Unstuck | State (24 Dec, 04:15) |
+| Drifter | fps | Quests done | Min | Deaths | Unstuck | State (24 Dec, 07:20) |
 |---|---|---|---|---|---|---|
 | 1 | 120 | 1-13, the end | 132 | 3 | 0 | two legs, two codes |
 | 0 | 60 | 1-13, the end | 99 | 2 | 0 | two legs, two codes |
 | 2 | 120 | 1-11 | - | 9 | 0 | stopped at Crowe in 12 |
 | 0, fresh | 60 | 1-9 | 56 | 0 | 2 | cancelled in 10: Unstuck |
 | 1, fresh | 120 | 1-4 | 20 | 0 | 0 | stopped in 5 (the bot) |
-| 1, again | 120 | 1-4 | 14 | 0 | 0 | playing, 0360dc79 |
+| 1, again | 120 | 1-5 | 29 | 0 | 0 | cancelled in 6, not stuck |
 | 0 | 60 | 1-9 | 108 | 8 | 2 | stopped in 10 (the bot) |
 | 2 | 60 | 1-8 | 72 | 5 | 1 | stopped in 9 |
 | 0 | 120 | 1-8 | 67 | 3 | 1 | stopped in 9 |
@@ -29,8 +29,8 @@ Unstuck. **The second: drifter 0 at 60**, 1 h 39 min, 2 deaths, both by the
 Queen, never Unstuck. Each is two legs: both stood before the same old wyrm in
 quest 12 (63e139f8 and 51f795c9), which would not come up, and went on from
 their own save on the mended game (a7551e73 and 68b7b3e6). The minutes lost at
-the wyrm are not counted. One run on one code, from the start to the end, is
-still to come: it starts on the code of release 3.
+the wyrm are not counted. No run on one code, from the start to the end,
+has been made, and none at all on the code of release 3.
 
 The two marked "fresh" began from a new game on fb423993. Drifter 2 at 120
 changed code inside quest 6 (to d7aeacc9) and was on one code from there to
@@ -99,6 +99,8 @@ The same again on 853ea7a8 (9 also on 74c42918):
 | go along its bed, unseen | |
 | The arrow: ropes, river ladders, holes, hatches | 507dcc8b |
 | Boots on the drawn roof of a car, to its edge | 7453db48 |
+| What a foe drops in the river floats | d6d4c98d |
+| Doves on the dry way from Rosa's camp | 9f64e1e9 |
 | The bot: a step done while it shopped | d7aeacc9 |
 | The bot: Crowe's last runs, medicine, walls | fb423993 |
 
