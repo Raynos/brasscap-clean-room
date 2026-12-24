@@ -51,13 +51,15 @@ export function turnBy(off: number, quiet: number, dt: number, mouse = false): n
 
 /** Walked away from: further round than this from the way the stick points, radians. */
 const AWAY = 1.2;
+/** With a mouse to look with, or on a train, where the way is one way, the way held is theirs: only a foe about ahead of it turns the view. */
+export const HELD = 0.6;
 /**
  * Are they going away from the foe, or past him? Then the view is let be. The way the view looks is the way they
  * walk: turned to the coyote at their heels, somebody who only held W ran in a ring round it, and never got away.
  * `x`, `y`: the stick (x to the right). `off`: the foe's bearing from the middle of the picture.
  */
-export function leaving(x: number, y: number, off: number): boolean {
-  return Math.hypot(x, y) > 0.3 && Math.abs(wrap(off - Math.atan2(-x, y))) > AWAY;
+export function leaving(x: number, y: number, off: number, away: number = AWAY): boolean {
+  return Math.hypot(x, y) > 0.3 && Math.abs(wrap(off - Math.atan2(-x, y))) > away;
 }
 
 /**

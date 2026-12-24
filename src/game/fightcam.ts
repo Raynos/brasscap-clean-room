@@ -5,7 +5,7 @@
 
 import { input } from '../input';
 import { BodyLens } from './bodies';
-import { FC, frameFor, leaving, otherFloor, ROOF, shoulder, turnBy, weigh, wrap } from './fightcam-logic';
+import { FC, frameFor, HELD, leaving, otherFloor, ROOF, shoulder, turnBy, weigh, wrap } from './fightcam-logic';
 import { BASE } from './director';
 import type { Shot } from './director-logic';
 import type { Game, System } from './game';
@@ -120,7 +120,7 @@ export class FightCam implements System {
       // a foe right underfoot has no bearing worth turning for
       if (dist > (foe.burrowed ? 2.5 : 0.6)) {
         const off = wrap(Math.atan2(foe.wpos.x - pl.pos.x, foe.wpos.z - pl.pos.z) - cam.yaw);
-        if (!leaving(input.moveX, input.moveY, off)) cam.director.carry(turnBy(off, cam.director.idle, dt, input.device !== 'touch'));
+        if (!leaving(input.moveX, input.moveY, off, input.device !== 'touch' || g.train?.riding ? HELD : undefined)) cam.director.carry(turnBy(off, cam.director.idle, dt, input.device !== 'touch'));
       }
     }
   }
