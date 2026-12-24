@@ -112,6 +112,8 @@ interface Run {
   intro?: Intro;
   fin?: Finish;
   n: number;
+  /** When the button was last pressed under the last blow, s after it. */
+  hit: number;
   phase: 'hold' | 'blow';
   killed: boolean;
   others: Mob[];
@@ -119,6 +121,9 @@ interface Run {
 
 /** The button takes no press for this long after it comes up: whoever was hammering the trigger sees it first. */
 export const LOOK_FIRST = 0.55;
+/** A last blow can be skipped so long after it, by a press that has none before it for so long, s. */
+const SKIP_FROM = 1;
+const SKIP_ALONE = 0.6;
 export const introFlag = (boss: string): string => `boss:met:${boss}`;
 
 const _d = new THREE.Vector3();
@@ -236,7 +241,7 @@ export class BossStage implements System, Stage {
     const g = this.g;
     const pl = g.player;
     if (g.horse?.mounted) g.horse.dismount();
-    this.run = { m, t: 0, intro, fin, n: 0, phase: 'hold', killed: false, others: [] };
+    this.run = { m, t: 0, intro, fin, n: 0, hit: 0, phase: 'hold', killed: false, others: [] };
     this.tapped = false;
     this.view = null;
     // everybody else stands where he is and watches
@@ -335,8 +340,11 @@ export class BossStage implements System, Stage {
       }
     }
     if (f.skips && last && !r.killed) {
-      if (r.t > 0.6 && !this.el.skip.classList.contains('on')) this.offer();
-      if (press && r.t > 0.6) r.t = Math.max(r.t, f.kill);
+      // (not for whoever is still hammering the button from the fight: a press by itself, a second after the last blow or later)
+      if (r.t > SKIP_FROM && !this.el.skip.classList.contains('on')) this.offer();
+      const alone = r.t - r.hit > SKIP_ALONE;
+      if (press) r.hit = r.t;
+      if (press && alone && r.t > SKIP_FROM) r.t = Math.max(r.t, f.kill);
     }
     if (r.phase === 'hold') f.hold(m, r.t, real, r.n, this);
     else f.blow(m, r.t, real, r.n, this);

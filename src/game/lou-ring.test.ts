@@ -117,8 +117,14 @@ describe("Lariat Lou's ring", () => {
   it('his last fall can be skipped, and he is as dead, at their boots, with the fire out', () => {
     until(() => stage.playing?.phase === 'hold', 200, hurt);
     step(1);
-    input.inject.tap('attack');
-    step(0.75);
+    // (whoever hammers the button from the fight on does not skip it)
+    for (let i = 0; i < 8; i++) {
+      input.inject.tap('attack');
+      step(0.2);
+    }
+    expect(stage.playing?.t).toBeLessThan(1.7);
+    expect(m.dead).toBe(false);
+    step(0.7);
     expect(m.dead).toBe(false);
     input.inject.tap('attack');
     until(() => m.dead, 0.2);
