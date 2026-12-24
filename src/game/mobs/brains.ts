@@ -1638,11 +1638,8 @@ function crowePipes(m: MobView): boolean {
   }
   if (m.time < (mem.fanAt ?? 0)) return true;
   mem.fanAt = m.time + 2.6;
-  for (const off of [-0.62, 0, 0.62])
-    for (let k = 1; k <= 3; k++) {
-      const [a, r] = [m.yaw + off, 2.7 * k];
-      m.hazard({ kind: 'steam', x: m.x + Math.sin(a) * r, z: m.z + Math.cos(a) * r, radius: 1 + 0.22 * k, delay: 1 + 0.12 * k, mult: 0.6, linger: 0.8, knockback: 4 });
-    }
+  // (three wide ones, a fan before him; nine small ones were nine rings on the floor, and none of them to be read)
+  for (const off of [-0.72, 0, 0.72]) m.hazard({ kind: 'steam', x: m.x + Math.sin(m.yaw + off) * 5.2, z: m.z + Math.cos(m.yaw + off) * 5.2, radius: 2.5, delay: 1.25, mult: 0.6, linger: 0.8, knockback: 4 });
   return true;
 }
 

@@ -50,6 +50,8 @@ const WILD = {
 /** Where the set piece of each lives. */
 const PIECE = { crowe: `g.systems.find((s) => s.boil)?.boil`, deacon: `null`, thunder: `g.systems.find((s) => s.crashes !== undefined)`, bess: `g.trainFight?.cut`, hobb: `g.systems.find((s) => s.gone !== undefined && s.lit !== undefined)`, lou: `g.systems.find((s) => s.constructor.name === 'LouRing' || (s.from !== undefined && s.way !== undefined))` };
 const SPEED = args.includes('--speed');
+// --rush: he is brought down as fast as his steps let him be, and it ends when every wild moment has been timed (for --speed)
+const RUSH = args.includes('--rush');
 // --nodraw: with a graphics chip that does nothing (tools/bots/nodraw.js): scripts only, no pictures, as many at once as you like (.github/workflows/bosses.yml)
 const NODRAW = args.includes('--nodraw') ? readFileSync(join(ROOT, 'tools/bots/nodraw.js'), 'utf8') : '';
 const PERSON = opt('hands') === 'person', GEAR = opt('kit', 'right');
@@ -176,6 +178,7 @@ try {
       const t0 = Date.now();
       for (let t = 0; t < MAX; t += 5) {
         res = JSON.parse(await P.eval(`(async () => { await __jc.step(300, { draw: 4, each: () => { __k.watch(1 / 60); return __D.tick(); } }); const D = __D, b = D.boss(), g = __bc.game; return JSON.stringify({ on: D.on, dead: D.dead, secs: +(D.T - D.t0).toFixed(0), deaths: D.deaths, falls: D.falls, longest: +Math.max(D.longest, D.wait).toFixed(1), waitAt: D.waitAt, waits: D.waits, underShare: +(D.under / Math.max(1, D.T - D.t0)).toFixed(2), shutShare: +(D.shut / Math.max(1, D.T - D.t0)).toFixed(2), sightShare: +(D.seen / Math.max(1, D.T - D.t0)).toFixed(2), kinds: D.kinds, stage: D.stage, rope: D.rope, bell: D.bell, lost: +(D.lostT ?? 0).toFixed(1), states: D.states, hp: D.hp, hero: g.state.hp + '/' + g.state.maxHp, bossHp: b ? +(b.hp / b.maxHp).toFixed(2) : null, blows: __k.hits.length, unwarned: __k.hits.filter((h) => h.warned < 0.5).length, at: g.player.pos.toArray().map(Math.round), rolls: __k.B.rolls, log: __k.log.slice(-6) }); })()`));
+        if (RUSH) await P.eval(`(() => { const g = __bc.game, b = __D.boss(); g.state.save.hp = g.state.maxHp; if (b && !b.dead) for (let i = 0; i < 40 && b.hp > b.least + 1; i++) g.mobs.damage(b, b.hp, { kind: 'bullet', dir: g.player.pos.clone().sub(b.wpos).normalize(), flat: true }); return 1; })()`);
         const wild = SPEED && await P.eval('__D.wild ?? null');
         if (wild) {
           await P.eval('__D.wild = null, __fr.at.length = 0, __fr.on = true, __jc.go(), 1');
@@ -188,6 +191,7 @@ try {
         if (!NODRAW && t % 15 === 0 && shots < 14) { shots++; await P.shot(join(OUT, 'bosses', `${name}-${String(t).padStart(3, '0')}.jpg`), { px: 1, quality: 72 }); }
         // (kept as it goes: a long fight may run out of its seat)
         put(tag, { ...res, wall: Math.round((Date.now() - t0) / 1000) });
+        if (RUSH && WILD[name] && Object.keys(speed).length === Object.keys(WILD[name]).length) break;
         if (res.dead || res.deaths >= 3 || (!res.on && t > 40)) break;
       }
       if (SPEED) res.speed = speed;

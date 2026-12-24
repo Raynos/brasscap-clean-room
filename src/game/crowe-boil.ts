@@ -161,6 +161,8 @@ export class CroweBoil {
   private met = false;
   private cut = 0;
   private key: PointLight | null = null;
+  /** The silver's light on the drifter's back edge: they were black against that floor. (One of the lights there are, not one more.) */
+  private rim: PointLight | null = null;
   private yaw = 0;
   private who: Mob | null = null;
   private spears: Spear[] = [];
@@ -201,6 +203,13 @@ export class CroweBoil {
       lodeLight.value = this.heartT >= 0 && this.heartT < Infinity ? this.charge() : 0.45 + 1.25 * beat(this.t * quick);
       if (step >= STEP.last && c && !g.bossStage.active && !g.state.dead) this.heart(c, dt);
       this.heat = Math.min(1, this.heat + dt);
+      const [p, e] = [g.player.pos, g.gfx.camera.position];
+      const d = Math.hypot(p.x - e.x, p.z - e.z) || 1;
+      this.rim ??= lights.add(p, 0xa8ccff, 4.2, { priority: 2, intensity: 1.5 });
+      this.rim.pos.set(p.x + ((p.x - e.x) / d) * 1.5, p.y + 2.3, p.z + ((p.z - e.z) / d) * 1.5);
+    } else if (this.rim) {
+      lights.remove(this.rim);
+      this.rim = null;
     }
     this.draw(dt);
   }
@@ -213,6 +222,8 @@ export class CroweBoil {
     this.plates = [];
     for (const l of this.lamps) lights.remove(l);
     this.lamps = [];
+    if (this.rim) lights.remove(this.rim);
+    this.rim = null;
     this.state = 'none';
     this.done = false;
     this.wait = this.heat = this.t = 0;

@@ -254,6 +254,9 @@ describe('the fight', () => {
     m = begin(1);
     delete m.mem.began;
     step(0.5);
+    // (he looks up first: how long that takes is his own affair)
+    for (let i = 0; i < 20 && m.state === 'notice'; i++) step(0.1);
+    step(0.1);
     expect(m.hp / m.maxHp).toBeLessThan(STEPS[0]);
     expect(m.hp / m.maxHp).toBeGreaterThan(STEPS[1]);
     expect(m.mem.phase).toBe(STEP.shut);
