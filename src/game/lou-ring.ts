@@ -72,7 +72,7 @@ export class LouRing implements System {
   private hp = 0;
   /** Where round it he is, as an angle of the world, and how wide the fire is now. */
   private round = 0;
-  private now: number = RING.r;
+  now: number = RING.r;
   /** Ground height round the ring, so that nothing is asked of the physics each frame. */
   private readonly heights = new Float32Array(RING.tongues);
 
@@ -144,7 +144,17 @@ export class LouRing implements System {
       }
       if (this.state === 'ring') {
         if (this.step < LOU.spent) this.now = Math.min(this.now, width(this.t));
-        if (m.hp <= m.least + 0.5 && g.player.grounded) {
+        const done = m.hp <= m.least + 0.5;
+        // (however hard they hit, it shuts on them first: then it runs in, with a roar)
+        if (done && this.step === LOU.ring && this.now > RING.least) {
+          if (!this.rushed) {
+            this.rushed = true;
+            g.sound.cue('explosion_far', g.player.pos);
+            g.cam.shake(0.35);
+          }
+          this.now = Math.max(RING.least, this.now - RING.rush * dt);
+        } else if (done && g.player.grounded) {
+          this.rushed = false;
           if (this.step === LOU.ring) this.out2(m, LOU.pass);
           else if (this.step === LOU.shut) g.bossStage.play(m, this.leap);
         }
@@ -159,6 +169,7 @@ export class LouRing implements System {
   }
 
   private tries = 0;
+  private rushed = false;
   /** Before he shuts them in there is only him: the hand he called for has been seen to, or has had long enough. */
   private oneLeft(m: Mob, dt: number): boolean {
     const was = this.waitT;
@@ -246,7 +257,7 @@ export class LouRing implements System {
     const quick = this.step === LOU.again ? 1 : 0;
     const L = this.lane;
     this.atT += dt;
-    this.now += Math.max(-dt, Math.min(dt * 1.5, 9.5 - this.now));
+    this.now += Math.max(-dt, Math.min(dt * 1.5, 8.6 - this.now));
     const far = this.now + 3.4;
     if (this.doing === 'rest') {
       // (from wherever he is, out to it)

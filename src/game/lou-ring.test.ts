@@ -84,6 +84,16 @@ describe("Lariat Lou's ring", () => {
     expect(ring.state).toBe('none');
   });
 
+  it('a blow that would kill ten of him does not: the fire has shut on them, and closed in, before he can be brought any lower', () => {
+    const ten = (): void => void a.mobs.damage(m, m.maxHp * 10, { kind: 'bullet', dir: new THREE.Vector3(0, 0, 1), flat: true });
+    let least = Infinity;
+    until(() => ring.state === 'ring', 35, ten);
+    expect(m.hp).toBeGreaterThan(m.maxHp * 0.5);
+    until(() => ((least = Math.min(least, ring.now)), ring.state === 'pass'), 6, ten);
+    expect(least).toBeLessThanOrEqual(RING.least + 0.05);
+    expect(m.hp).toBeGreaterThan(m.maxHp * 0.5);
+  });
+
   it('the fire hurts whoever runs into it, and throws him back', () => {
     until(() => ring.state === 'ring', 35, hurt);
     step(1);

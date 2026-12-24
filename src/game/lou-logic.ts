@@ -30,7 +30,9 @@ export function keeps(s: number, u: number): number {
 
 export const RING = {
   /** How wide he rides it, how wide it burns down to, and the seconds that takes, m and s. */
-  r: 11, least: 9, shuts: 40,
+  r: 11, least: 8, shuts: 24,
+  /** What it runs in at once he has had all he can have in it, m/s: it is always shut before he comes through it. */
+  rush: 1.7,
   /** How fast he rides it with the log behind him, m/s, and how far behind the log is, radians of the ring. */
   pace: 14, behind: 0.46,
   /** How near the fire burns, m either side; how many tongues it has. */

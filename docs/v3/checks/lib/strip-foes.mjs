@@ -117,6 +117,7 @@ export const STRIPS = {
   },
   async lou(P, F, film, from) {
     await wake(P, F);
+    await go(P, `S.face = '${F.id}'`);
     const is = (what) => `await S.until(() => { S.hurt('${F.id}', 0); for (const o of g.mobs.list) if (o.mem.hand === 1 && o.def.id !== '${F.id}') g.mobs.despawn(o); return S.ring.state === '${what}'; }, 60)`;
     await go(P, `S.ring = g.systems.find((s) => s.lane && s.way !== undefined); await S.until(() => ${playing('intro')}, 6)`);
     if (from === 'turn') await film('meet', [0.3, 1, 1.8, 2.8]);
@@ -125,6 +126,8 @@ export const STRIPS = {
       await film('turn', [0.4, 1, 1.7, 2, 2.4, 2.9]);
       await go(P, `await S.until(() => !g.bossStage.active, 9)`);
       await film('rides', [0.8, 2, 3.5]);
+      await go(P, is('ring'));
+      await film('shuts', [0.4, 1, 1.7]);
       await go(P, is('pass'));
       for (const n of [1, 2]) {
         await go(P, `await S.until(() => S.ring.doing === 'gap', 9)`);
