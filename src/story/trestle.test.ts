@@ -12,7 +12,7 @@ import { FALLS as beats } from './sets/marks';
 import { TrestleSet } from './sets/trestle';
 import type { Story } from './story';
 
-function crossing(side: number, fall: boolean) {
+function crossing(side: number) {
   const scene = new THREE.Scene();
   const car = (z: number, coach = false) => {
     const node = new THREE.Group();
@@ -34,13 +34,13 @@ function crossing(side: number, fall: boolean) {
   const mob = { mem: { side }, frame: { node }, body: foe };
   const vfx = { burst: vi.fn(), queenWake: vi.fn() };
   const game = { player, train: { vehicles: [riding, coach], riding }, queen: { mob }, gfx: { scene }, vfx };
-  const set = new TrestleSet(game as unknown as Game, {} as Story, fall ? FALLS : RISES);
+  const set = new TrestleSet(game as unknown as Game, {} as Story, RISES);
   set.begin();
   return { set, foe, riding, coach, vfx, node };
 }
 
 it.each([-1, 1])('the shadow passes over the coach and the live breach follows bank %s', side => {
-  const { set, foe, coach, riding, vfx, node } = crossing(side, false);
+  const { set, foe, coach, riding, vfx, node } = crossing(side);
   try {
     const at = new THREE.Vector3();
     set.place('span', [0, 0, 0], at);
@@ -72,21 +72,10 @@ it.each([-1, 1])('the shadow passes over the coach and the live breach follows b
   } finally { set.strike(); foe.dispose(); }
 });
 
-it('the eye goes dark on the roof, the falling head reaches water and the river clears', () => {
-  const { set, foe, vfx } = crossing(1, true);
-  try {
-    const y = foe.body.spine[0]!.position.y;
-    expect(foe.body.eyeLight.value).toBe(1);
-    set.tick(1.1, 0.1);
-    expect(foe.body.eyeLight.value).toBe(0);
-    expect(foe.body.mesh.visible).toBe(true);
-    set.tick(beats.wave - 0.02, 0.1);
-    expect(foe.body.spine[0]!.position.y).toBeLessThan(y - 10);
-    set.tick(4, 0.1);
-    expect(foe.body.mesh.visible).toBe(false);
-    expect(vfx.burst).toHaveBeenCalled();
-    set.tick(beats.river, 0.1);
-    expect(set.spaces.get('span')!.children[0]!.visible).toBe(false);
-    expect(foe.p.limp).toBe(0);
-  } finally { set.strike(); foe.dispose(); }
+it('she is gone when the fall begins, and nothing is said, shown or cut until the whistle', () => {
+  expect(FALLS.lines ?? []).toEqual([]);
+  expect(FALLS.events ?? []).toEqual([]);
+  expect(FALLS.shots).toHaveLength(2);
+  expect(beats.notes).toBeGreaterThan(6);
+  expect(beats.notes).toBeLessThan(beats.end - 2);
 });

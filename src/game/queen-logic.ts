@@ -183,7 +183,7 @@ export function standSpeed(s: number, trestles: Span[], length: number, run: num
 }
 
 /** Half as wide as her head, and a drifter's shoulders, m. */
-const HEAD_ROOM = 2.6;
+const HEAD_ROOM = 3.6;
 
 /**
  * Her head is down across a car, and somebody is `along` metres up the line
@@ -198,6 +198,9 @@ export function shoveClear(along: number, ahead: number, behind: number): number
   const fore = on <= back ? ahead > on || behind <= back : ahead > on && behind <= back;
   return Math.min(14, 6 * (fore ? on : back) + 0.6) * (fore ? 1 : -1);
 }
+
+/** Is a point in the frame of her skull inside her head, or so near its skin that there is nothing else to see? */
+export const inHead = (at: { x: number; y: number; z: number }): boolean => ((at.x / 2.6) ** 2 + ((at.y + 0.3) / 3.1) ** 2 + ((at.z - 2.4) / 4.2) ** 2) < 1;
 
 /** What is left of her when a hunt is picked up again: all, two thirds, or the last third. */
 export function healthFor(drivenOff: number): number {

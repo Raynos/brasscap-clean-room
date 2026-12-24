@@ -19,6 +19,8 @@ export interface Laid {
   /** Where the lens is by the end of the shot, and what it looks at. */
   to?: P3;
   lookTo?: P3;
+  /** Not straight there: drawn round by this point (it does not touch it). */
+  by?: P3;
   fovTo?: number;
   /** Fraction of the shot held still before the move begins. */
   hold?: number;

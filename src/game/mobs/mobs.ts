@@ -1296,11 +1296,13 @@ export class Mobs implements System, MobHost {
       for (const m of this.list) {
         if (!m.aggro || m.dead) continue;
         const t = m.landsIn();
-        if (!(t <= WARN_LEAD)) continue;
+        // (she comes from any side of a train, and as fast on the heels of her last blow: she is pointed at from the start of it)
+        const lead = m.def.id === 'boss_silver_queen' ? 1.6 : WARN_LEAD;
+        if (!(t <= lead)) continue;
         m.center(_a).project(cam);
         // (in the picture but behind a post or a rock from the lens is not to be seen either: an eagle-eye's shot came out of a wall)
         const onScreen = _a.z < 1 && _a.z > -1 && Math.abs(_a.x) < 1 && Math.abs(_a.y) < 1 && (t < 0 || g.physics.lineOfSight(cam.position, m.center(_a)));
-        if (!edgeWarn(t, onScreen)) continue;
+        if (!edgeWarn(t, onScreen, lead)) continue;
         inc.push({ uid: m.uid, ang: Math.atan2(m.wpos.x - pp.x, m.wpos.z - pp.z) - g.cam.yaw, t });
       }
       for (const c of this.coming) {
@@ -1611,7 +1613,7 @@ export class Mobs implements System, MobHost {
     let b: Mob | null = null;
     let bd = 70 * 70;
     for (const m of this.list) {
-      if (!m.def.boss || m.dead || !m.aggro) continue;
+      if (!m.def.boss || m.dead || !m.aggro || m.unseen) continue;
       const d = m.wpos.distanceToSquared(pp);
       if (d < bd) {
         bd = d;
