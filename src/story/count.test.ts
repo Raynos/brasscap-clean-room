@@ -4,6 +4,8 @@ import { getScene } from './scenes';
 import { alongAt, CALLS, COUNT, saidAt } from './roll';
 import { ROSTER } from './roster';
 import { lineSecs, scriptLine } from './script';
+import { clothes } from './passengers';
+import { doffed, manner, MANNERS } from './sets/manner';
 import { lensAt, placeOf, ROW, SATO_AT } from './sets/row';
 
 const crew = CALLS.filter((c) => c.who.dead);
@@ -72,5 +74,20 @@ describe('the count', () => {
     expect(def.shots.filter((s) => s.t > COUNT.you && s.t < said.t + 5)).toEqual([]);
     expect(COUNT.nothing).toBeGreaterThanOrEqual(3);
     expect(alongAt(COUNT.length)).toBeCloseTo(CALLS.length, 5);
+  });
+
+  it('gives each who answers one thing of their own, over by the time they say it', () => {
+    const who = CALLS.filter((c) => c.answer).map((c) => c.who);
+    expect(Object.keys(MANNERS).sort()).toEqual(who.map((w) => w.name).sort());
+    expect(new Set(Object.values(MANNERS).map((m) => JSON.stringify([m.l, m.r, m.move, m.hat]))).size).toBe(15);
+    for (const w of who) {
+      const m = MANNERS[w.name]!;
+      // (nobody takes off a hat they do not have)
+      if (m.hat) expect(clothes(w).hat, w.name).not.toBe('none');
+      expect(manner(m, -5), w.name).toBe(1);
+      expect(manner(m, 0.1), w.name).toBe(m.keeps ? 1 : 0);
+    }
+    expect(doffed('hat_off_heart', -5)).toBe(0);
+    for (let t = -4; t < 3; t += 0.05) expect(Math.abs(doffed('hat_off_slow', t + 0.05) - doffed('hat_off_slow', t))).toBeLessThan(0.06);
   });
 });

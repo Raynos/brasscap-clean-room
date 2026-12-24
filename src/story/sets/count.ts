@@ -25,6 +25,7 @@ import { Steam } from '../props/steam';
 import { CALLS, COUNT, type Call } from '../roll';
 import { scriptLine } from '../script';
 import { feel, fingerOn } from './pose';
+import { doffed, looks, manner, MANNERS, stands } from './manner';
 import { lensAt, placeOf, ROW, SATO_AT } from './row';
 import { SceneSet } from './set';
 
@@ -47,7 +48,7 @@ const _w = new THREE.Vector3();
 const ease = THREE.MathUtils.smoothstep;
 type Light = { light: { intensity: number } };
 
-interface Answers { a: Actor; c: Call; at: Place; felt: object | null }
+interface Answers { a: Actor; c: Call; at: Place; hands: (k: number, t: number) => void }
 
 export class CountSet extends SceneSet {
   private stop = 0;
@@ -96,7 +97,7 @@ export class CountSet extends SceneSet {
         const who = scriptLine(c.answer!.id).who;
         const a = this.bring(who, who === 'wen' ? lookFor('wen') : clothes(c.who), c.who.lamp, halt, undefined, c.who.name);
         a.at(at.at.x, at.at.y, at.at.z, at.yaw);
-        this.answers.push({ a, c, at, felt: null });
+        this.answers.push({ a, c, at, hands: stands(a, MANNERS[c.who.name], c.who.lamp) });
       });
     });
     for (let k = 0; k < rest.length; k += LOT) {
@@ -223,11 +224,28 @@ export class CountSet extends SceneSet {
       w.a.at(at.x + Math.sin(yaw) * out, at.y, at.z + Math.cos(yaw) * out, yaw);
       w.a.anim.speed = said > -0.2 && said < 0.45 ? 0.6 : 0;
       w.a.root.visible = Math.abs(placeOf(CALLS.indexOf(w.c)) - z) < 7 || t < first || t >= you;
+      const m = MANNERS[w.c.who.name];
+      const own = looks(said);
       const mouth = Math.max(0, 1 - Math.abs(said - 0.32) / 0.3);
-      const mood = s < -0.4 ? MOODS.plain! : said < 0.7 ? { browUp: 0.35, jaw: 0.22 * mouth } : MOODS.warm!;
-      // (their eyes are on the book, and a moment on whoever is looking)
-      feel(w.a.human, mood, [0.12 * Math.sin(t * 0.5 + w.c.t), s > 0 ? 0.02 : -0.08]);
+      const mood = own > 0.5 ? m?.mood ?? MOODS.plain! : said < 0.7 ? { browUp: 0.35, jaw: 0.22 * mouth } : MOODS.warm!;
+      if (m?.hat && w.a.root.visible) this.on(w.a, m.hat, doffed(m.hat, said));
+      w.hands(manner(m, said), t);
+      // (their eyes are on whatever is theirs, then on the book, and a moment on whoever is looking)
+      const yaw2 = (m?.look?.[0] ?? 0) * own;
+      const pitch = (m?.look?.[1] ?? -0.08) * own;
+      w.a.anim.lookYaw = yaw2;
+      w.a.anim.lookPitch = pitch;
+      feel(w.a.human, mood, [yaw2 * 0.4 + 0.1 * Math.sin(t * 0.5 + w.c.t), pitch * 0.4]);
     }
+    // (the rest of them breathe, and shift their weight: each four a little, by a lean of the whole mesh from the boards up)
+    this.still.forEach((m, i) => {
+      const x = 0.007 * Math.sin(t * 0.55 + i * 1.9);
+      const z = 0.006 * Math.sin(t * 0.41 + i * 2.7);
+      const y = 0.0016 * Math.sin(t * 1.45 + i);
+      m.matrixAutoUpdate = false;
+      m.matrix.set(1, x, 0, -x * DECK, 0, 1 + y, 0, -y * DECK, 0, z, 1, -z * DECK, 0, 0, 0, 1);
+      m.matrixWorldNeedsUpdate = true;
+    });
 
     // ---- Sato, at the end of his eleven
     this.sato.root.visible = t >= dead - 6 && t < sam;
