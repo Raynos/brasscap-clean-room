@@ -1,7 +1,7 @@
 // The trunk in room nine: what is put in it stays there. Kept in the save as one flag, "id:count,id:count", so an older
 // build only leaves it alone. Pure.
 import { getDef } from '../data';
-import { Inventory, takesRoom, type Bags } from '../rules/inventory';
+import { Inventory, ordinary, type Bags } from '../rules/inventory';
 import type { PlayerState } from '../rules/player-state';
 import { hasWant } from './wants';
 
@@ -28,8 +28,11 @@ const keep = (st: PlayerState, bags: Bags): void => {
 };
 const chest = (st: PlayerState): Inventory => new Inventory(inTrunk(st), {} as Inventory['equipped'], trunkRoom(st));
 
+/** Slots of it in use. */
+export const trunkUsed = (st: PlayerState): number => chest(st).used;
+
 /** What a job asks for is not to be put where one could forget it. */
-export const stowable = (id: string): boolean => !!getDef(id) && takesRoom(id);
+export const stowable = (id: string): boolean => !!getDef(id) && ordinary(id);
 
 /** Put slot `i` of the bags in the trunk, as much of it as fits. How many went. */
 export function stow(st: PlayerState, i: number): number {
