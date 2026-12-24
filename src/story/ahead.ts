@@ -2,18 +2,24 @@
 // begins; but nobody walks up to a boss's words or to Amos's on the way home, and on a phone's network a file asked for as
 // the subtitle comes up is heard a third of a second after it. So: when a quest's step begins, whatever that step and the
 // next may call for.
+import { QUESTS } from '../game/data/quests';
 import { HEARD } from './heard';
 import { SCRIPT } from './script';
+
+const road = (ten: string): string[] => SCRIPT.filter((l) => l.id.startsWith(`102.${ten}`)).map((l) => l.id);
 
 /** What a step may call for that heard.ts does not name by its step: a fight's words, a chase's, a walk's; and the lines
  *  that open a scene in its first half second. */
 const OVER: Readonly<Record<string, readonly string[]>> = {
   'mq01.0': ['1.01', '1.02', '1.03'],
   'mq02.3': ['2.20', '2.21'],
-  'mq02.5': ['2.25', '2.26', '2.27', '2.28'],
+  // (102: what is met on the road, extras/road.ts)
+  'mq02.5': ['2.25', '2.26', '2.27', '2.28', ...road('0')],
+  'mq03.0': road('1'),
   'mq03.3': ['3.10', '3.11', '3.12', '3.13'],
   'mq04.1': ['4.05'],
-  'mq05.5': ['5.21', '5.22', '5.23'],
+  'mq05.4': road('2'),
+  'mq05.5': ['5.21', '5.22', '5.23', ...road('3'), ...road('4')],
   'mq08.3': ['8.10', '8.11', '8.12'],
   'mq09.3': ['9.11', '9.12'],
   'mq09.4': ['9.15'],
@@ -52,6 +58,25 @@ export function linesAhead(step: string): string[] {
     OVER[on]?.forEach((id) => out.add(id));
   }
   return [...out];
+}
+
+/** Who has a body of their own in a scene (sets/*.ts `bring`): their files are here before it opens, or they stand in it as the old
+ *  faceted people until they come (Sam did, at Crowe's winch). */
+const IN_SCENE: Readonly<Record<string, readonly string[]>> = {
+  rim: ['amos'], dollar: ['jim', 'third', 'amos'], bell: ['larkin'], deacon: ['deacon'], bess: ['bess'], hobb: ['hobb', 'wen'], scales: ['pim'],
+  crowe: ['sam'], aboard: ['sato', 'sam', 'wen'], count: ['larkin', 'sato', 'sam'],
+};
+/** The scenes no objective names (story.ts `entrance`), by the step they open in. */
+const ENTERS: Readonly<Record<string, string>> = { 'mq05.4': 'deacon', 'mq08.3': 'bess', 'mq09.3': 'hobb', 'mq11.5': 'scales', 'mq12.7': 'crowe', 'mq13.2': 'aboard' };
+
+/** Whose bodies to have at hand from the moment a step begins: those of its own scene and of the next step's. */
+export function castAhead(step: string): string[] {
+  const at = (s: string) => {
+    const [q, n] = s.split('.');
+    const o = QUESTS.find((d) => d.id === q)?.objectives[Number(n)];
+    return ENTERS[s] ?? (o?.type === 'event' && o.key?.startsWith('scene:') ? o.key.slice(6) : '');
+  };
+  return [...new Set([step, nextOf(step)].flatMap((s) => IN_SCENE[at(s)] ?? []))];
 }
 
 /** From here the nearest person with something to say has the first of it fetched, from here all of it, and out here they

@@ -1,6 +1,9 @@
 // Bodies for a still group at a distance. One batch per moving floor. No
 // skeleton, shadow pass, collider, or work per frame. All dimensions in m.
 import { Mesh, Vector3 } from 'three';
+import { stillGroup } from '../../chars/folk/still';
+import { NINE } from '../sets/nine';
+import { COACH_POSES } from '../../chars/sitting';
 import { MeshBuilder, shade } from '../../chars/build';
 import { makeLit } from '../../render/lit';
 import { clothes } from '../passengers';
@@ -68,7 +71,17 @@ export function passenger(m: MeshBuilder, p: Bought, place: Place): void {
   m.pop();
 }
 
+/** how each of them sits: the nine as they always did, the rest by turns (nobody else asleep) */
+const awake = COACH_POSES.filter((p) => p !== 'sit_asleep' && p !== 'sit_door' && p !== 'sit_window');
+const sits = (p: Bought, i: number) => NINE.find((n) => n.name === p.name)?.sit ?? awake[i % awake.length]!;
+
+/** In the bodies the town wears (chars/folk/still.ts); in these simpler ones if the wardrobe has not come. */
 export function group(people: readonly Bought[], marks: Place[]): Mesh {
+  const whole = stillGroup(people.map((p, i) => ({ ...marks[i]!, look: clothes(p), seed: p.lamp, sit: sits(p, i) })));
+  if (whole) {
+    whole.name = 'Underhalt: ' + people.map((p) => p.name).join(', ');
+    return whole;
+  }
   const m = new MeshBuilder();
   for (const [i, p] of people.entries()) passenger(m, p, marks[i]!);
   const mesh = new Mesh(m.geometry(), makeLit({ wrap: 0.26, rim: 0.2 }));

@@ -111,12 +111,14 @@ export function mergeShared(geos: THREE.BufferGeometry[]): { whole: THREE.Buffer
   const index = verts > 65535 ? new Uint32Array(idx) : new Uint16Array(idx);
   const parts: THREE.BufferGeometry[] = [];
   const ranges: [number, number][] = [];
+  const bases: number[] = [];
   let base = 0;
   let at = 0;
   for (const g of geos) {
     const src = g.index!.array;
     for (let i = 0; i < src.length; i++) index[at + i] = src[i]! + base;
     ranges.push([at, src.length]);
+    bases.push(base);
     at += src.length;
     base += g.attributes.position!.count;
   }
@@ -129,6 +131,7 @@ export function mergeShared(geos: THREE.BufferGeometry[]): { whole: THREE.Buffer
     for (const n of names) p.setAttribute(n, whole.attributes[n]!);
     p.setIndex(whole.index);
     p.setDrawRange(ranges[i]![0], ranges[i]![1]);
+    p.userData.base = bases[i]!;
     p.boundingBox = g.boundingBox!.clone();
     p.boundingSphere = g.boundingSphere!.clone();
     box.union(p.boundingBox);
@@ -138,6 +141,12 @@ export function mergeShared(geos: THREE.BufferGeometry[]): { whole: THREE.Buffer
   whole.computeBoundingSphere();
   return { whole, parts, ranges };
 }
+
+/**
+ * Where a piece's own corners begin in the buffers its geometry has. (Not to be had from its range of the
+ * index: that goes to whichever of its bands is in view, at every look: `banded`.)
+ */
+export const firstCorner = (g: THREE.BufferGeometry): number => (g.userData.base as number | undefined) ?? 0;
 
 /** One instanced batch holding every instance of the given batches (same geometry and material). */
 export function mergeInstanced(ims: THREE.InstancedMesh[]): THREE.InstancedMesh {

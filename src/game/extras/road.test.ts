@@ -90,12 +90,12 @@ describe('the ambush on the way home', () => {
       expect(v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1).toBe(true);
       expect(m.aggro).toBe(true);
     }
-    expect(w.said).toEqual(['62.12', '64.05']);
+    expect(w.said).toEqual(['62.12', '102.05']);
     expect(w.amos.led).toBeTypeOf('function');
     w.foes.forEach((m) => (m.dead = true));
     w.run(0.3);
     expect(w.amos.led).toBeNull();
-    expect(w.said.at(-1)).toBe('64.06');
+    expect(w.said.at(-1)).toBe('102.06');
     w.run(2);
     expect(w.foes.length).toBe(2);
   });
@@ -172,6 +172,6 @@ describe('the dead man', () => {
     expect(w.foes[0]!.aggro).toBe(true);
     expect(w.foes[0]!.staggerT).toBeLessThan(1);
     expect(w.foes.length).toBeGreaterThan(1);
-    expect(w.said).toContain('64.41');
+    expect(w.said).toContain('102.41');
   });
 });

@@ -10,10 +10,12 @@
 // it in this frame's step, so next frame the drifter's own controller stands
 // on it: grounded, no fall, no landings, exactly where the seat is.
 import * as THREE from 'three';
+import { ease, fall } from './frames';
 import { B } from '../chars/humanoid';
 import { forwardSeat } from '../chars/gait';
 import { STEED, STEEDS, Steed } from '../chars/steed';
 import { MareSeat } from '../chars/mareSeat';
+import { TACK_FLAG, tackOf } from './data/tack';
 import { HorseRefuge } from './horse-refuge';
 import { MareHearing } from '../chars/mareLife';
 import { bus } from '../core/events';
@@ -203,6 +205,12 @@ export class Horse implements System {
     this.body.root.visible = false;
     castsDynamic(this.body.root);
     g.gfx.scene.add(this.body.root);
+    const dress = (): void => {
+      const tack = tackOf(g.state.save.flags[TACK_FLAG])?.tack;
+      if (tack) this.body.dress({ ...tack, bought: true });
+    };
+    dress();
+    bus.on('item:used', ({ itemId }) => { if (tackOf(itemId)) dress(); });
 
     const w = g.physics.world;
     this.rb = w.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, -400, 0));
@@ -470,8 +478,9 @@ export class Horse implements System {
       dYaw = 0;
     }
     if (input.pressed('jump')) this.jumpQueued = HORSE.coyote;
-    this.body.lookYaw *= 0.9;
-    this.body.lookPitch *= 0.9;
+    const still = 1 - ease(0.1, dt);
+    this.body.lookYaw *= still;
+    this.body.lookPitch *= still;
     this.drive(dt, dYaw, want, true);
 
     const galloping = this.grounded && this.chargeT <= 0 && this.speed > HORSE.canter + 0.8;
@@ -902,6 +911,12 @@ export class Horse implements System {
     this.skidding = false;
     this.present = true;
     this.leap = null;
+    // (nor held by a rear, bending along a rim or turned off a wall from where she was: here she starts afresh)
+    this.holdT = this.rimT = this.wallT = this.hungT = this.veerT = this.lean = this.feelT = this.jumpQueued = this.jumpCd = 0;
+    this.refused = false;
+    this.rim = 0;
+    this.veer = 1;
+    this.veerBy = 55;
     this.stride.reset();
     this.body.root.visible = true;
     this.coveredHere = false;
@@ -1014,7 +1029,7 @@ export class Horse implements System {
     if (this.grounded && this.vy < 0) this.vy = -2;
 
     // ---- move the capsule
-    _d.set(this.vel.x * dt, this.vy * dt, this.vel.z * dt);
+    _d.set(this.vel.x * dt, this.vy * dt + (this.grounded ? 0 : fall(HORSE.gravity, dt)), this.vel.z * dt);
     this.lean = Math.max(0, this.lean - dt);
     this.veerT -= dt;
     if (this.lean > 0 && this.rimT <= 0 && want > 0.3 && this.grounded) {

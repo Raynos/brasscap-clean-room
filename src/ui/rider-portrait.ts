@@ -39,6 +39,8 @@ export class RiderPortrait {
   private clothes?: THREE.Mesh;
   private drawnClothes?: THREE.BufferGeometry;
   private sized = false;
+  /** Its programs: not asked for, being made, made. Lamps of its own, so none of the game's will do. */
+  private made: 0 | 1 | 2 = 0;
   private reduced = matchMedia('(prefers-reduced-motion: reduce)');
   private rider: ReturnType<typeof stand>;
   private mare: ReturnType<typeof stand>;
@@ -125,7 +127,7 @@ export class RiderPortrait {
   }
 
   draw(dt: number): void {
-    if (!this.sized) return;
+    if (!this.sized || this.made === 1) return;
     // A new wardrobe can arrive after the still portrait was painted.
     if (this.clothes && this.drawnClothes !== this.clothes.geometry) {
       this.drawnClothes = this.clothes.geometry;
@@ -154,7 +156,16 @@ export class RiderPortrait {
     if (this.target) {
       const prev = renderer.getCanvasTarget();
       renderer.setCanvasTarget(this.target);
-      try { renderer.render(scene, camera); }
+      try {
+        if (this.made === 2) renderer.render(scene, camera);
+        else {
+          // (seven of them: drawn at once, the picture stood for up to three seconds)
+          this.made = 1;
+          this.dirty = true;
+          const done = () => { this.made = 2; };
+          renderer.compileAsync(scene, camera).then(done, done);
+        }
+      }
       finally { renderer.setCanvasTarget(prev); }
     } else {
       // WebGL can only draw to its original canvas. Copy the small viewport

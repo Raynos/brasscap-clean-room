@@ -46,8 +46,8 @@ export interface ContainerDef {
   table?: string;
   /** Seconds of play before it fills again (none refill today). */
   refill?: number;
-  /** Down a mine: it stands on the mine's floor, which the land's own tests know nothing of. */
-  pending?: 'mines';
+  /** Under ground: on a mine's floor, not on the open land. */
+  under?: 'mines';
   /** Only there once this flag is in the save. */
   ifFlag?: string;
   /** Shut fast until this flag is in the save. */
@@ -104,7 +104,7 @@ export const CONTAINERS: ContainerDef[] = (
     ['gulch_payroll', 'strongbox', '7-9', 'gulch', 400, 385, 153.7, W],
     ['perdition_bank', 'chest', '7-9', 'perdition', 192, 268, 124.2, N],
     ['perdition_gallows', 'strongbox', '7-9', 'perdition', 180, 275, 123.4, E],
-    ['high_rim_survey', 'strongbox', '7-9', 'high_rim', 310, 478, undefined, S, { table: 'chest_rich' }],
+    ['high_rim_survey', 'strongbox', '7-9', 'high_rim', 329, 435, undefined, S, { table: 'chest_rich' }],
     ['hollis_cache', 'cache', '7-9', 'high_rim', 225, 456, undefined, N],
     // ---- the Sorrow (10-12)
     ['narrows_camp', 'saddlebag', '10-12', 'sorrow', 400, 190, 18.1, W],
@@ -114,12 +114,12 @@ export const CONTAINERS: ContainerDef[] = (
     ['west_flats', 'cache', '10-12', 'sorrow', 60, 420, 18.1, E],
     ['east_flats', 'chest', '10-12', 'sorrow', 470, 175, 18.1, W],
     // ---- the mines (placed when they are dug)
-    ['candlewick_store', 'chest', '13-15', 'hollow', 140, 58, 120, S, { pending: 'mines' }],
-    ['pump_house_payroll', 'strongbox', '13-15', 'consolidated', 300, 62, 60, E, { pending: 'mines' }],
+    ['candlewick_store', 'chest', '13-15', 'hollow', 140, 58, 120, S, { under: 'mines' }],
+    ['pump_house_payroll', 'strongbox', '13-15', 'consolidated', 300, 62, 60, E, { under: 'mines' }],
     // left dry by the pumps, on the way up from the Sump
-    ['mine_drained', 'chest', '13-15', 'hollow', 142.4, 98.4, 31, W, { ifFlag: 'script:pumps:running', pending: 'mines' }],
-    ['underhalt_mailbag', 'saddlebag', '16-18', 'underhalt', 330, 470, 20.36, W, { pending: 'mines' }],
-    ['mother_lode_hoard', 'chest', '16-18', 'mother_lode', 386, 427, 6, N, { pending: 'mines', table: 'chest_rich' }],
+    ['mine_drained', 'chest', '13-15', 'hollow', 142.4, 98.4, 31, W, { ifFlag: 'script:pumps:running', under: 'mines' }],
+    ['underhalt_mailbag', 'saddlebag', '16-18', 'underhalt', 330, 470, 20.36, W, { under: 'mines' }],
+    ['mother_lode_hoard', 'chest', '16-18', 'mother_lode', 386, 427, 6, N, { under: 'mines', table: 'chest_rich' }],
   ] as Row[]
 ).map(row);
 

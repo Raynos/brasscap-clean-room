@@ -3,7 +3,7 @@
 // once in a save (flag `road:<id>`; for a choice, what was chosen), and goes
 // round the story: `on` names the steps it may begin on, and a chase, a siege,
 // a duel or a ride is never one of them. extras/road.ts plays them; what is
-// said is in the script (64.xx).
+// said is in the script (102.xx).
 import type { Reward } from './collectibles';
 
 /** Kinds of thing: no two alike follow one another on a road (roads.test.ts). */
@@ -79,12 +79,12 @@ const W = -Math.PI / 2;
 export const ROADSIDE: readonly Roadside[] = [
   // ---------------------------------------------------------------- quest 2: home by the rim, with Amos
   {
-    id: 'amos_horses', kind: 'wildlife', on: ['mq02.5'], x: 149, z: 101, r: 12, amos: { say: '64.01', wait: 5 },
+    id: 'amos_horses', kind: 'wildlife', on: ['mq02.5'], x: 149, z: 101, r: 12, amos: { say: '102.01', wait: 5 },
     // up from behind on the rim side, across in front, and away north past the Pruitt place
     play: { t: 'herd', n: 5, path: [[116, 90], [119, 104], [131, 117], [146, 128], [161, 132], [172, 125], [175, 108], [171, 84], [166, 60], [160, 34], [150, 12]] },
   },
   {
-    id: 'amos_cart', kind: 'wreck', on: ['mq02.5+'], x: 166.6, z: 128, r: 12, amos: { say: '64.02', after: '64.03', wait: 9 },
+    id: 'amos_cart', kind: 'wreck', on: ['mq02.5+'], x: 166.6, z: 128, r: 12, amos: { say: '102.02', after: '102.03', wait: 9 },
     props: [['handcart', 166.6, 128, 0.7], ['crate', 164.1, 126.6, 0.4], ['sack', 168.7, 129.6, 1.1], ['sack', 164.9, 129.8, 2.6]],
     play: {
       t: 'read', label: 'Look over the cart', title: 'A peddler’s handcart',
@@ -98,20 +98,20 @@ export const ROADSIDE: readonly Roadside[] = [
       ],
     },
   },
-  { id: 'amos_view', kind: 'view', on: ['mq02.5+'], x: 188, z: 136.2, r: 5, amos: { say: '64.04', wait: 5 }, play: { t: 'view', vista: 'draw_from_the_rim' } },
+  { id: 'amos_view', kind: 'view', on: ['mq02.5+'], x: 188, z: 136.2, r: 5, amos: { say: '102.04', wait: 5 }, play: { t: 'view', vista: 'draw_from_the_rim' } },
   {
-    id: 'amos_rustlers', kind: 'ambush', on: ['mq02.5'], x: 209, z: 142.2, r: 9, amos: { say: '64.05', after: '64.06', wait: 0 },
+    id: 'amos_rustlers', kind: 'ambush', on: ['mq02.5'], x: 209, z: 142.2, r: 9, amos: { say: '102.05', after: '102.06', wait: 0 },
     play: { t: 'ambush', open: 'rise', foes: ['rustler', 'rustler'], call: '62.12', posts: [[188, 148], [184, 143], [181, 137], [206, 114], [224, 122], [234, 134]] },
   },
   // ---------------------------------------------------------------- quest 3: past the Needles to the Longrope
   {
     id: 'map_seller', kind: 'stranger', on: ['mq03.0+'], x: 285, z: 79.4, r: 13,
     play: {
-      t: 'stranger', name: 'A man with a map', look: 'map_seller', yaw: W, clip: 'talk', hail: '64.11', lines: { '': ['64.12'] },
+      t: 'stranger', name: 'A man with a map', look: 'map_seller', yaw: W, clip: 'talk', hail: '102.11', lines: { '': ['102.12'] },
       choices: [
-        { label: 'Pay $10', value: 'bought', cost: 10, say: '64.13', sets: ['road:map'], toast: 'The cross is south of the road, by two standing stones.' },
-        { label: 'That’s Tapley’s', value: 'shamed', needs: 'road:amos_cart', say: '64.14', sets: ['road:map'], toast: 'He lets go of it. The cross is south of the road, by two standing stones.' },
-        { label: 'Not today', value: 'no', say: '64.15', stays: true },
+        { label: 'Pay $10', value: 'bought', cost: 10, say: '102.13', sets: ['road:map'], toast: 'The cross is south of the road, by two standing stones.' },
+        { label: 'That’s Tapley’s', value: 'shamed', needs: 'road:amos_cart', say: '102.14', sets: ['road:map'], toast: 'He lets go of it. The cross is south of the road, by two standing stones.' },
+        { label: 'Not today', value: 'no', say: '102.15', stays: true },
       ],
     },
   },
@@ -139,10 +139,10 @@ export const ROADSIDE: readonly Roadside[] = [
   {
     id: 'mission_novice', kind: 'stranger', on: ['mq05.4', 'mq05.5'], x: 86.2, z: 243.4, y: 325.7, r: 9,
     play: {
-      t: 'stranger', name: 'One of the flock', look: 'novice', yaw: E, clip: 'dazed', hail: '64.21', lines: { '': ['64.22'] },
+      t: 'stranger', name: 'One of the flock', look: 'novice', yaw: E, clip: 'dazed', hail: '102.21', lines: { '': ['102.22'] },
       choices: [
-        { label: 'The way is clear', value: 'freed', say: '64.23' },
-        { label: 'I want the key', value: 'key', say: '64.24', sets: ['road:alms_key'], toast: 'You have the key to the alms box.' },
+        { label: 'The way is clear', value: 'freed', say: '102.23' },
+        { label: 'I want the key', value: 'key', say: '102.24', sets: ['road:alms_key'], toast: 'You have the key to the alms box.' },
       ],
     },
   },
@@ -167,17 +167,17 @@ export const ROADSIDE: readonly Roadside[] = [
   {
     id: 'ledge_novice', kind: 'stranger', on: ['mq05.back'], x: 113, z: 185.4, y: 250.2, r: 12, late: true, props: [['sack', 114.2, 186, 0.6]],
     play: {
-      t: 'stranger', name: 'One who was of the flock', look: 'novice_bare', yaw: 0.9, clip: 'talk', by: 'road:mission_novice', lines: { freed: ['64.31'], key: ['64.32'], '': ['64.33'] },
+      t: 'stranger', name: 'One who was of the flock', look: 'novice_bare', yaw: 0.9, clip: 'talk', by: 'road:mission_novice', lines: { freed: ['102.31'], key: ['102.32'], '': ['102.33'] },
       choices: [
-        { label: 'The sack?', value: 'gift', needs: 'road:mission_novice=freed', say: '64.34', reward: { money: 45, items: [{ id: 'tonic', count: 2 }] }, sets: ['box:mission_alms'] },
-        { label: 'Give $5', value: 'paid', cost: 5, say: '64.35', reward: { xp: 0.04 } },
+        { label: 'The sack?', value: 'gift', needs: 'road:mission_novice=freed', say: '102.34', reward: { money: 45, items: [{ id: 'tonic', count: 2 }] }, sets: ['box:mission_alms'] },
+        { label: 'Give $5', value: 'paid', cost: 5, say: '102.35', reward: { xp: 0.04 } },
         { label: 'Go careful', value: 'went' },
       ],
     },
   },
   {
     id: 'road_dead_man', kind: 'ambush', on: ['mq05.back'], x: 151, z: 120, r: 4.5, // (clear of the bridge's deck)
-    play: { t: 'ambush', open: 'dead', foes: ['grave_robber', 'grave_robber', 'grave_robber'], call: '64.41', posts: [[132, 112], [138, 104], [164, 138], [168, 132], [150, 98], [172, 120]] },
+    play: { t: 'ambush', open: 'dead', foes: ['grave_robber', 'grave_robber', 'grave_robber'], call: '102.41', posts: [[132, 112], [138, 104], [164, 138], [168, 132], [150, 98], [172, 120]] },
   },
   // ---------------------------------------------------------------- quest 6: the bench trail and Perdition
   {

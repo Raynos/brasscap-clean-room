@@ -32,13 +32,13 @@ describe('containers: data', () => {
     const band = new Map(SPAWN_REGIONS.map((r) => [r.id, r.band]));
     band.set('brasscap', '1-3');
     for (const c of CONTAINERS) {
-      if (c.pending) continue;
+      if (c.under) continue;
       expect(c.band, c.id).toBe(band.get(c.region));
     }
   });
 
   it('has something to open in every outdoor band, and every kind in use', () => {
-    const bands = new Set(CONTAINERS.filter((c) => !c.pending).map((c) => c.band));
+    const bands = new Set(CONTAINERS.filter((c) => !c.under).map((c) => c.band));
     for (const b of ['1-3', '4-6', '7-9', '10-12']) expect(bands.has(b as never), b).toBe(true);
     for (const k of Object.keys(CONTAINER_KINDS)) expect(CONTAINERS.some((c) => c.kind === k), k).toBe(true);
     expect(CONTAINERS.length).toBeGreaterThanOrEqual(24);
@@ -61,16 +61,16 @@ describe('containers: data', () => {
     }
   });
 
-  it('puts the mine placeholders under a mine, with a height', () => {
-    for (const c of CONTAINERS.filter((x) => x.pending)) {
+  it('puts the finds of the mines under a mine, with a height', () => {
+    for (const c of CONTAINERS.filter((x) => x.under)) {
       expect(c.y, c.id).toBeDefined();
       const d = Math.min(...POIS.filter((p) => p.region === c.region).map((p) => Math.hypot(p.x - c.x, p.z - c.z)));
       expect(d, c.id).toBeLessThan(30);
     }
   });
 
-  it('stands the mine placeholders on a mine floor, not in the rock (density field)', () => {
-    const bad = CONTAINERS.filter((c) => c.pending || c.inside).flatMap((c) => footingProblems(c.x, c.y!, c.z).map((p) => `${c.id} (${c.x}, ${c.y}, ${c.z}): ${p}`));
+  it('stands the finds of the mines on a mine floor, not in the rock (density field)', () => {
+    const bad = CONTAINERS.filter((c) => c.under || c.inside).flatMap((c) => footingProblems(c.x, c.y!, c.z).map((p) => `${c.id} (${c.x}, ${c.y}, ${c.z}): ${p}`));
     expect(bad).toEqual([]);
   });
 });
@@ -79,7 +79,7 @@ describe('containers: placement', () => {
   it.skipIf(!hf)('stands on reachable, open, dry ground off the rails and out of buildings (baked heightmap)', () => {
     const bad: string[] = [];
     for (const c of CONTAINERS) {
-      if (c.pending || c.inside) continue;
+      if (c.under || c.inside) continue;
       for (const p of extraSiteProblems(hf!, patches, c)) bad.push(`${c.id} (${c.x}, ${c.z}): ${p}`);
     }
     expect(bad).toEqual([]);

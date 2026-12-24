@@ -12,6 +12,7 @@
 // All of these may be asked before the land is there: it comes up as it was left.
 import { Matrix4, Vector3, type BufferAttribute, type Mesh } from 'three';
 import type { MeshBuilder } from '../chars/build';
+import { firstCorner } from './blocks';
 
 type V3 = readonly [x: number, y: number, z: number];
 
@@ -123,8 +124,6 @@ export class Hinges {
 
   bindSpans(spans: LeafSpan[] | undefined, mesh: Mesh): void {
     if (!spans) return;
-    // (a far block's merge moves all of a cell's indices by one amount: retire.ts)
-    const first = mesh.geometry.index!.getX(0);
     for (const span of spans) {
       const { start, end } = span;
       const n = end - start;
@@ -132,7 +131,7 @@ export class Hinges {
       const { x: px, z: pz } = span.hung?.pin ?? { x: 0, z: 0 };
       const put = (angle: number, away: boolean): void => {
         const g = mesh.geometry;
-        const from = g.index!.getX(g.drawRange.start) - first + start;
+        const from = firstCorner(g) + start;
         const c = Math.cos(angle);
         const s = Math.sin(angle);
         const pos = g.getAttribute('position') as BufferAttribute;

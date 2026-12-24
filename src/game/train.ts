@@ -22,6 +22,7 @@ import type { Path } from '../world/spline';
 import type { Game, System } from './game';
 import type { MobFrame } from './mobs/mob';
 import { MOVE } from './player';
+import { CUT } from './bess-logic';
 import { HUNT, QUEEN } from './queen-logic';
 import { Holds, aloft, heldAcross, overDeck } from './train-hold';
 
@@ -40,6 +41,9 @@ export interface Vehicle {
   zb: number;
   /** Distance of the model origin behind the head of the train. */
   off: number;
+  /** Metres it has fallen behind that place, and how fast (Boiler Bess tears the train in two: bess-cut.ts). */
+  lag: number;
+  lagV: number;
   /** Where the colliders are now, and where they were a frame ago. */
   pos: THREE.Vector3;
   yaw: number;
@@ -178,6 +182,8 @@ export class Train implements System {
         za: c.za ?? rear + 2,
         zb: c.zb ?? front - 2,
         off: behind + front,
+        lag: 0,
+        lagV: 0,
         pos: new THREE.Vector3(),
         yaw: 0,
         ppos: new THREE.Vector3(),
@@ -210,7 +216,7 @@ export class Train implements System {
     // A save puts the rider on open ground, even in the middle of the hunt.
     const start = this.underhaltStep();
     if (start) this.waitAtUnderhalt(start === 'signal' ? this.underhaltA : this.underhaltB);
-    else if (this.bessJob()) {
+    else if (this.wantsRider()) {
       this.returning = 'halt';
       this.jump(this.haltStop - HALT_FROM);
     } else this.jump(this.s);
@@ -220,6 +226,7 @@ export class Train implements System {
       if (step === 'signal') this.waitAtUnderhalt(this.underhaltA);
       else if (step === 'board') this.waitAtUnderhalt(this.underhaltB);
       else if (questId === 'mq13' && !step) this.leaveUnderhalt();
+      else if (questId === 'mq12' && this.wantsRider() && !this.riding && !this.holds.has('halt')) this.returning = 'halt';
     };
     bus.on('quest:accepted', station);
     bus.on('quest:objective', station);
@@ -230,7 +237,7 @@ export class Train implements System {
     // TrainFight counts a landing on the dirt, never a leap between cars.
     const returnForRider = () => {
       if (this.underhaltStep() === 'hunt' && !this.holds.has('underhalt')) this.returning = 'underhalt';
-      if (this.bessJob() && !this.holds.has('halt')) this.returning = 'halt';
+      if (this.wantsRider() && !this.holds.has('halt')) this.returning = 'halt';
     };
     bus.on('train:left', () => {
       const known = this.returning;
@@ -416,9 +423,19 @@ export class Train implements System {
     return step === 'board' || step === 'hunt';
   }
 
-  /** Quest 8 from the leap aboard to the whistle: whoever is off the train has to get back on it. */
-  private bessJob(): boolean {
+  /**
+   * Quest 8 from the leap aboard to the whistle, and quest 12 from Sato's word till she is at Underhalt: whoever is off
+   * the train has to get on it, and it comes to the Halt and waits. (In quest 12 it went by at a walk once a lap, and
+   * a bot stood there for a quarter of an hour.)
+   */
+  private wantsRider(): boolean {
     const q = this.g.rpg.quests;
+    const j = q?.objectiveIndex('mq12') ?? -1;
+    if (j >= 0) {
+      const steps = q.def('mq12')!.objectives;
+      const board = steps.findIndex((o) => o.type === 'event' && o.event === 'train:boarded');
+      return j === board || j === board + 1;
+    }
     const i = q?.objectiveIndex('mq08') ?? -1;
     return i > 0 && i > q.def('mq08')!.objectives.findIndex((o) => o.type === 'event' && o.event === 'train:boarded');
   }
@@ -500,7 +517,7 @@ export class Train implements System {
 
   /** Work out where a vehicle sits with the head of the train at `head`. */
   private place(v: Vehicle, head: number): void {
-    const origin = head - v.off;
+    const origin = head - v.off - v.lag;
     this.path.at(this.wrap(origin + v.za), _p);
     this.path.at(this.wrap(origin + v.zb), _q);
     const dx = _q[0] - _p[0];
@@ -526,7 +543,21 @@ export class Train implements System {
 
   /** Velocity of the vehicle (m/s, world). */
   velocity(v: Vehicle, out: THREE.Vector3): THREE.Vector3 {
-    return out.set(Math.sin(v.yaw) * this.speed, 0, Math.cos(v.yaw) * this.speed);
+    const k = this.speed - v.lagV;
+    return out.set(Math.sin(v.yaw) * k, 0, Math.cos(v.yaw) * k);
+  }
+
+  /** Car `i` is `lag` metres behind its place, and was where it is now `dt` seconds ago. */
+  setLag(i: number, lag: number, dt: number): void {
+    const v = this.vehicles[i]!;
+    v.lagV = dt > 0 ? (lag - v.lag) / dt : 0;
+    v.lag = lag;
+  }
+
+  /** Where car `i` would be if it had never been let go of. */
+  place0(i: number, out: THREE.Vector3): THREE.Vector3 {
+    this.path.at(this.wrap(this.s - this.vehicles[i]!.off), _p);
+    return out.set(_p[0], _p[1], _p[2]);
   }
 
   /**
@@ -590,6 +621,8 @@ export class Train implements System {
     if (dir > 0 ? v.front - deck.maxZ > 2.2 : deck.minZ - v.rear > 2.2) return false;
     const next = this.vehicles[this.vehicles.indexOf(v) - dir];
     if (!next || !next.model.decks.length) return false;
+    // (torn apart: a stride takes so much of a gap and no more)
+    if (Math.abs(next.lag - v.lag) > CUT.leap) return false;
     // roof to roof where there is one at about this height, else whatever the near end offers
     const ds = next.model.decks;
     let to = ds[0]!;
@@ -867,7 +900,7 @@ export class Train implements System {
       }
     }
 
-    if ((this.returning === 'halt' || this.holds.has('halt')) && !this.bessJob()) this.leaveHalt();
+    if ((this.returning === 'halt' || this.holds.has('halt')) && !this.wantsRider()) this.leaveHalt();
     this.hurryBack();
 
     // ---- the engineer

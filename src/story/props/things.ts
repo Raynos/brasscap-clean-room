@@ -255,16 +255,18 @@ export class Chain {
       for (const v of q) v.add(_d);
     }
     const h = Math.min(dt, 1 / 30);
+    // (what a link keeps of its swing: 0.985 a frame at sixty)
+    const keep = 0.985 ** (h * 60);
     // the frame moves (a train): the links move with it, and feel only what is left over
     _d.copy(head).sub(p[0]!);
     for (let i = 1; i < p.length; i++) {
       const v = p[i]!;
       const w = q[i]!;
-      v.addScaledVector(_d, 0.985);
-      w.addScaledVector(_d, 0.985);
-      const vx = (v.x - w.x) * 0.985;
-      const vy = (v.y - w.y) * 0.985;
-      const vz = (v.z - w.z) * 0.985;
+      v.addScaledVector(_d, keep);
+      w.addScaledVector(_d, keep);
+      const vx = (v.x - w.x) * keep;
+      const vy = (v.y - w.y) * keep;
+      const vz = (v.z - w.z) * keep;
       w.copy(v);
       v.x += vx + wind * h * h;
       v.y += vy - 9.8 * h * h;

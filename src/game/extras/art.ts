@@ -232,31 +232,6 @@ export function gateModel(): THREE.BufferGeometry {
   return done(m);
 }
 
-/** A longhorn steer at a gallop pose; the lead wears a brass bell. */
-export function steerModel(lead: boolean): THREE.BufferGeometry {
-  const m = new MeshBuilder();
-  const hide: Col = lead ? 0x5a3a26 : 0x8a5a3a;
-  const pale: Col = 0xd8cbb0;
-  m.box(0, 1.0, 0, 0.7, 0.6, 1.5, hide, 0.1);
-  m.box(0, 1.05, -0.2, 0.72, 0.5, 0.5, pale, 0.1);
-  m.box(0, 1.15, 0.9, 0.36, 0.38, 0.5, hide, 0.1);
-  m.box(0, 1.05, 1.15, 0.3, 0.24, 0.12, pale, 0.1);
-  // the horns (the lead has only one)
-  m.rod([0.12, 1.33, 0.85], [0.75, 1.55, 0.8], 0.05, 0.02, 5, 0xe8dcc0, 0.4);
-  if (!lead) m.rod([-0.12, 1.33, 0.85], [-0.75, 1.55, 0.8], 0.05, 0.02, 5, 0xe8dcc0, 0.4);
-  else m.blob(0, 0.78, 0.82, 0.1, 0.1, 0.1, 6, 3, BRASS_GLOW, 0.9);
-  for (const [x, z, a] of [
-    [0.24, 0.55, 0.5],
-    [-0.24, 0.55, -0.3],
-    [0.24, -0.6, -0.4],
-    [-0.24, -0.6, 0.4],
-  ] as const) {
-    m.rod([x, 0.8, z], [x, 0.02, z + a * 0.5], 0.08, 0.06, 5, shade(hide, 0.8), 0);
-  }
-  m.rod([0, 1.2, -0.75], [0, 0.6, -1.05], 0.04, 0.03, 4, hide, 0);
-  return done(m);
-}
-
 /** A US Mail sack. */
 export function sackModel(): THREE.BufferGeometry {
   const m = new MeshBuilder();

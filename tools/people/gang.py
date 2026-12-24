@@ -155,11 +155,17 @@ def one(g, name, spec, c):
     q = [marked(p) for p in maker(g, make)(g, c, g.level, **o) if len(p.T)]
     if not q or not tris[g.level - 1]:  # (too small to be seen from there)
         return None
-    p = joined(q)
+    kept = [x for x in q if getattr(x, 'whole', False)]
+    p = joined([x for x in q if not getattr(x, 'whole', False)])
     sky = Solid(g.solid + [(p.P, p.T)], cell=.012, room=.6)
     p.more['color'][:, 3] = np.maximum(.42, sky.open(p.P, p.N, rays=40, off=1.5) ** .8)
-    if len(p.T) > tris[g.level - 1]:
-        p = slim(p, tris[g.level - 1], moves=False)
+    most = tris[g.level - 1] - sum(len(x.T) for x in kept)
+    if len(p.T) > most:
+        p = slim(p, most, moves=False)
+    if kept:
+        for x in kept:
+            x.more['color'][:, 3] = .75
+        p = joined([p, *kept])
     p = sewn(outward(p))
     p.U = np.clip(p.U, -60, 60)
     return p

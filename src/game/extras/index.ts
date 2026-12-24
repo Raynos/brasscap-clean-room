@@ -21,6 +21,7 @@ import { Payroll } from './payroll';
 import { Bugle } from './bugle';
 import { Grey } from './grey';
 import { Lookouts } from './lookouts';
+import { Rooms } from './rooms';
 import { TownTalk } from './town-talk';
 import { formatScore, medalFor, type Medal } from './logic';
 
@@ -57,6 +58,7 @@ export class Extras implements System {
   readonly bugle: Bugle;
   readonly talk: TownTalk;
   readonly lookouts: Lookouts;
+  readonly rooms: Rooms;
   readonly grey: Grey;
   readonly hud: ExtrasHud;
   readonly collect: Collect;
@@ -70,6 +72,7 @@ export class Extras implements System {
     this.talk.listen();
     this.grey = new Grey(g);
     this.lookouts = new Lookouts(g, this.talk);
+    this.rooms = new Rooms(g, this.talk);
     this.railway = new Railway(g);
     this.hud = new ExtrasHud(g.hud.root);
     this.payroll = new Payroll(g, this.hud);
@@ -102,6 +105,7 @@ export class Extras implements System {
     this.railway.update(dt);
     this.bugle.update(dt);
     this.lookouts.update(dt);
+    this.rooms.update(dt);
     this.grey.update(dt);
     this.payroll.update(dt);
     this.collect.update(dt);

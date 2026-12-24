@@ -10,17 +10,22 @@ export type Solid = { at: number[]; group?: number } & (
 
 export class Solids implements StaticSolids {
   list: Solid[] = [];
+  /** (each hands back what it wrote down, as the live physics hands back its collider: dress.ts `stampOnly`) */
+  private add(s: Solid): Solid {
+    this.list.push(s);
+    return s;
+  }
   addBox(c: THREE.Vector3, h: THREE.Vector3, q?: THREE.Quaternion, group?: number, fence?: Fence) {
-    this.list.push({ at: c.toArray(), half: h.toArray(), turn: q?.toArray(), group, fence });
+    return this.add({ at: c.toArray(), half: h.toArray(), turn: q?.toArray(), group, fence });
   }
   addHull(c: THREE.Vector3, points: Float32Array, q?: THREE.Quaternion, group?: number) {
-    this.list.push({ at: c.toArray(), points: points.slice(), turn: q?.toArray(), group });
+    return this.add({ at: c.toArray(), points: points.slice(), turn: q?.toArray(), group });
   }
   addCylinder(c: THREE.Vector3, height: number, radius: number, group?: number) {
-    this.list.push({ at: c.toArray(), height, radius, group });
+    return this.add({ at: c.toArray(), height, radius, group });
   }
   addTrimesh(mesh: Float32Array, index: Uint32Array, group?: number) {
-    this.list.push({ at: [0, 0, 0], mesh: mesh.slice(), index: index.slice(), group });
+    return this.add({ at: [0, 0, 0], mesh: mesh.slice(), index: index.slice(), group });
   }
 }
 

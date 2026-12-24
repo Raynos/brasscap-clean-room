@@ -33,6 +33,8 @@ import {
   WALK,
   type RoundInput,
   type Station,
+  apart,
+  ELBOWS,
   giveWay,
   passDog,
   stepAside,
@@ -352,6 +354,24 @@ describe('a town with hours: giving the drifter room', () => {
         }
       }
       expect(t).toBeLessThan(12.5 / WALK + 6);
+    }
+  });
+
+  it('two held up in the same place do not stand one inside the other', () => {
+    for (const gap of [0, 0.01, 0.2]) {
+      const two = [{ x: 0, z: 0 }, { x: gap, z: 0 }, { x: 5, z: 0 }];
+      let most = 0;
+      for (let t = 0; t < 3; t += 1 / 30) {
+        const by = two.map((_, i) => apart(two, i, 1 / 30));
+        for (const [i, b] of by.entries()) {
+          two[i]!.x += b.x;
+          two[i]!.z += b.z;
+          most = Math.max(most, Math.hypot(b.x, b.z) * 30);
+        }
+      }
+      expect(Math.hypot(two[0]!.x - two[1]!.x, two[0]!.z - two[1]!.z)).toBeGreaterThan(0.6);
+      expect(most).toBeLessThanOrEqual(ELBOWS.speed + 1e-6);
+      expect(two[2]).toEqual({ x: 5, z: 0 });
     }
   });
 

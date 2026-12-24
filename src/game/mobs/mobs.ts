@@ -7,6 +7,7 @@ import { scriptIds } from '../../story/heard';
 import { scriptLine } from '../../story/script';
 import { cameFrom, PARRY, PERFECT, reactionOf, REPRIEVE, strainOf } from '../blows-logic';
 import * as THREE from 'three';
+import { fall, often } from '../frames';
 import { bus } from '../../core/events';
 import { Rng } from '../../core/noise';
 import { isDeck } from '../data/dungeon-spawns';
@@ -73,6 +74,7 @@ const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
 const _c = new THREE.Vector3();
 const _n = new THREE.Vector3();
+const _fly = new THREE.Vector3();
 /** Seconds of a roll in which nothing lands (player.ts tryRoll). */
 const ROLL_FREE = 0.42;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -917,7 +919,7 @@ export class Mobs implements System, MobHost {
    * or coming up out of the ground goes out with it. (Ma Hobb's last powder
    * killed a drifter two seconds after she was down.)
    */
-  private douse(m: Mob): void {
+  douse(m: Mob): void {
     const out = (o: { live: boolean; mesh: THREE.Mesh; pos: THREE.Vector3 }): void => {
       o.live = false;
       o.mesh.visible = false;
@@ -960,11 +962,11 @@ export class Mobs implements System, MobHost {
     // a rare or better goes down with ceremony
     if (d.boss) {
       this.douse(m);
-      g.slow(0.25, 1.4);
-      g.cam.shake(0.8);
+      if (!m.staged) g.slow(0.25, 1.4);
+      g.cam.shake(m.staged ? 0.3 : 0.8);
       this.vfx.glitter(m.center(_a), 60);
     } else if (d.elite || d.rareOf) {
-      g.slow(0.4, 0.5);
+      if (!m.staged) g.slow(0.4, 0.5);
       this.vfx.glitter(m.center(_a), 24);
     }
   }
@@ -1394,8 +1396,9 @@ export class Mobs implements System, MobHost {
       carryIn(b);
       if (!b.rest) {
         b.vel.y -= 20 * dt;
-        const sp = b.vel.length();
-        _n.copy(b.vel).divideScalar(sp || 1);
+        _fly.copy(b.vel).setY(b.vel.y + fall(20, dt) / dt);
+        const sp = _fly.length();
+        _n.copy(_fly).divideScalar(sp || 1);
         const h = this.physics.shot(b.pos, _n, sp * dt + 0.06);
         if (h) {
           b.pos.copy(h.point).addScaledVector(h.normal, 0.05);
@@ -1417,13 +1420,13 @@ export class Mobs implements System, MobHost {
               this.warn(b.pos.x, b.pos.y, b.pos.z, b.radius, b.fuse, null, undefined, b.owner);
             }
           }
-        } else b.pos.addScaledVector(b.vel, dt);
+        } else b.pos.addScaledVector(_fly, dt);
         b.spin += dt * 14;
       }
       carryOut(b);
       b.mesh.position.copy(b.pos);
       b.mesh.rotation.set(b.spin, b.spin * 0.7, 1.2);
-      if (Math.random() < 0.7) this.vfx.burst(_a.copy(b.pos).setY(b.pos.y + 0.12), { n: 1, speed: [0.5, 2.5], life: [0.12, 0.3], size: [0.03, 0.06], color: [9, 5, 1.6], add: true, gravity: 6 });
+      if (Math.random() < often(0.7, dt)) this.vfx.burst(_a.copy(b.pos).setY(b.pos.y + 0.12), { n: 1, speed: [0.5, 2.5], life: [0.12, 0.3], size: [0.03, 0.06], color: [9, 5, 1.6], add: true, gravity: 6 });
       if (b.fuse <= 0) {
         b.live = false;
         b.mesh.visible = false;
@@ -1444,14 +1447,15 @@ export class Mobs implements System, MobHost {
       s.life -= dt;
       carryIn(s);
       s.vel.y -= s.g * dt;
-      const sp = s.vel.length();
-      _n.copy(s.vel).divideScalar(sp || 1);
+      _fly.copy(s.vel).setY(s.vel.y + fall(s.g, dt) / dt);
+      const sp = _fly.length();
+      _n.copy(_fly).divideScalar(sp || 1);
       const h = this.physics.shot(s.pos, _n, sp * dt + 0.05);
       let end = s.life <= 0;
       if (h) {
         s.pos.copy(h.point);
         end = true;
-      } else s.pos.addScaledVector(s.vel, dt);
+      } else s.pos.addScaledVector(_fly, dt);
       carryOut(s);
       g.player.center(_a);
       let struck = false;
@@ -1501,7 +1505,7 @@ export class Mobs implements System, MobHost {
         }
         g.cam.shake(Math.max(0, 0.7 - g.player.pos.distanceTo(z.pos) / 30));
       }
-      if (h.kind === 'steam') this.vfx.burst(z.pos, { n: 3, speed: [3, 8], dir: UP, cone: 0.35, life: [0.4, 0.9], size: [0.5, 1.0], grow: 2.2, color: [0.95, 0.95, 1.0], alpha: 0.4, spread: h.radius * 0.5, drag: 1.2 });
+      if (h.kind === 'steam' && Math.random() < often(1, dt)) this.vfx.burst(z.pos, { n: 3, speed: [3, 8], dir: UP, cone: 0.35, life: [0.4, 0.9], size: [0.5, 1.0], grow: 2.2, color: [0.95, 0.95, 1.0], alpha: 0.4, spread: h.radius * 0.5, drag: 1.2 });
       z.tick -= dt;
       if (z.tick <= 0) {
         z.tick = HAZARD_TICK;
