@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { spread } from './firsts';
 
+interface Drawn { object: THREE.Object3D; material: { uuid: string }; scene: THREE.Scene; camera: THREE.Camera }
+
 /** As much of three's renderer as `spread` reaches into; each new thing takes `cost` ms and one program a material. */
 function stand(cost = 0) {
   const drawn: string[] = [];
@@ -12,25 +14,31 @@ function stand(cost = 0) {
     caches: new Map<string, object>(),
     _releasePipeline(p: { cacheKey: string }) { this.caches.delete(p.cacheKey); },
     _releaseProgram() {},
-    getForRender(o: { material: { uuid: string } }, promises: Promise<void>[] | null = null) {
+    getForRender(o: Drawn) {
+      if (!this.caches.has(o.material.uuid)) this._getRenderPipeline(o, null, null, o.material.uuid, null);
+    },
+    _getRenderPipeline(o: Drawn, _v: null, _f: null, key: string, promises: Promise<void>[] | null) {
       asked.push(promises);
-      if (this.caches.has(o.material.uuid)) return;
-      this.caches.set(o.material.uuid, { cacheKey: o.material.uuid });
+      this.caches.set(key, { cacheKey: key });
       promises?.push(Promise.resolve());
     },
-    updateForRender(o: never) { this.getForRender(o); },
+    ready: true,
+    isReady(_o: Drawn) { return this.ready; },
+    get: () => ({ pipeline: {} }),
+    backend: { createRenderPipeline: (_o: Drawn, promises: null) => void asked.push(promises) },
+    updateForRender(o: Drawn) { this.getForRender(o); },
   };
   const r = {
     _pipelines: pipelines,
     _nodes: { nodeFrame: { frameId: 1 }, nodeBuilderCache: new Map() },
     _currentRenderContext: {},
     _renderTarget: null, _mrt: null, contextNode: null, outputColorSpace: '', _callDepth: 1,
-    _renderObjectDirect(object: THREE.Object3D, material: { uuid: string }) {
+    _renderObjectDirect(object: THREE.Object3D, material: { uuid: string }, scene: THREE.Scene, camera: THREE.Camera) {
       hook.before?.(); // (what three does in `updateBefore`)
       if (owner.get(object) !== material.uuid) {
         owner.set(object, material.uuid);
         for (const t = performance.now(); performance.now() - t < cost;);
-        this._pipelines.updateForRender({ material } as never);
+        this._pipelines.updateForRender({ object, material, scene, camera });
       }
       drawn.push(object.name);
     },
@@ -40,9 +48,13 @@ function stand(cost = 0) {
   const camera = new THREE.PerspectiveCamera();
   const draw = (o: THREE.Mesh, m: object = o.material as THREE.Material, c: THREE.Camera = camera) =>
     (r._renderObjectDirect as (...a: unknown[]) => void)(o, m, scene, c, null, null, null, null);
-  const mesh = (name: string) => {
+  /** small and far off unless told: what may come late */
+  const mesh = (name: string, z = -300) => {
     const o = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial());
     o.name = name;
+    o.position.z = z;
+    o.updateMatrixWorld();
+    o.geometry.computeBoundingSphere();
     scene.add(o);
     return o;
   };
@@ -59,7 +71,7 @@ describe('nothing new holds a frame up', () => {
   it('in play, puts off what does not fit in the frame, and draws it in the next', () => {
     const s = stand(5);
     s.F.on = true;
-    const all = ['a', 'b', 'c'].map(s.mesh);
+    const all = ['a', 'b', 'c'].map((n) => s.mesh(n));
     for (const o of all) s.draw(o);
     expect(s.drawn).toEqual(['a']);
     expect(s.F.putOff).toBe(2);
@@ -128,5 +140,88 @@ describe('nothing new holds a frame up', () => {
     s.F.on = true;
     s.draw(o, new THREE.MeshBasicMaterial());
     expect(s.asked.map((p) => p !== null)).toEqual([false, true]);
+  });
+  it('never holds back a body, what is near, what is large, or what is marked', () => {
+    const s = stand(5);
+    s.F.on = true;
+    s.draw(s.mesh('far'));
+    const skin = new THREE.SkinnedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial());
+    skin.name = 'foe';
+    skin.position.z = -400;
+    skin.updateMatrixWorld();
+    const flash = s.mesh('flash');
+    flash.userData.now = true;
+    const mesa = s.mesh('mesa', -900);
+    mesa.scale.setScalar(60);
+    mesa.updateMatrixWorld();
+    for (const o of [skin, s.mesh('gun', -1), flash, mesa]) s.draw(o);
+    s.draw(s.mesh('pebble'));
+    expect(s.drawn).toEqual(['far', 'foe', 'gun', 'flash', 'mesa']);
+    // each had no program: said, for whoever makes them ready ahead
+    expect(s.F.missed).toHaveLength(4);
+    expect(s.asked.map((p) => p !== null)).toEqual([true, false, false, false, false]);
+  });
+  it('makes a program that is still coming at once for a body', () => {
+    const s = stand();
+    s.F.on = true;
+    s.pipelines.ready = false;
+    const material = { uuid: 'm' };
+    const scene = s.scene, camera = new THREE.PerspectiveCamera();
+    s.pipelines.isReady({ object: s.mesh('far'), material, scene, camera });
+    expect(s.asked).toHaveLength(0);
+    s.pipelines.isReady({ object: s.mesh('gun', -1), material, scene, camera });
+    expect(s.asked).toEqual([null]);
+  });
+  it('writes the shader of what has not been met a stage a frame, and gives the renderer back in between', () => {
+    const s = stand();
+    const r = s.r as unknown as Record<string, unknown> & { _nodes: Record<string, unknown> };
+    const did: string[] = [];
+    let inside = 0;
+    const slow = () => { for (const t = performance.now(); performance.now() - t < 2;); };
+    const say = (what: string) => () => { expect(inside).toBe(1); did.push(what); slow(); };
+    Object.assign(r, {
+      setRenderTarget() {}, setMRT() {},
+      _beginPreCompile() { inside++; },
+      _finishPreCompile() { inside--; },
+      _compilationPromises: [] as unknown[],
+      _createObjectPipeline(this: { _compilationPromises: unknown[] }, object: THREE.Mesh) { this._compilationPromises.push({ object, precompilationState: {} }); },
+      compileAsync(this: { _createObjectPipeline(o: THREE.Object3D): void }, lot: THREE.Object3D) {
+        for (const o of lot.children) if (o.visible && o.layers.test(new THREE.Layers())) this._createObjectPipeline(o);
+        return Promise.resolve();
+      },
+      _objects: { get: (object: THREE.Mesh) => ({ object, material: object.material, scene: s.scene, camera: new THREE.PerspectiveCamera() }) },
+      _geometries: { updateForRender() {} },
+      _bindings: { updateForRender() {} },
+    });
+    const node = { build: () => say('build')() };
+    Object.assign(r._nodes, {
+      get: () => ({}),
+      getForRenderCacheKey: () => 'k',
+      _createNodeBuilder: () => ({ context: {}, flowNodes: { vertex: [node], fragment: [node] }, prebuild: say('prebuild'), setBuildStage() {}, setShaderStage() {}, flowNode: say('flow'), buildCode: say('code'), buildUpdateNodes() {} }),
+      _createNodeBuilderState: () => 'written',
+      updateBefore() {}, updateForRender() {}, updateAfter() {},
+    });
+    s.F.on = true;
+    s.draw(s.mesh('seen')); // (how the picture is drawn is known from here)
+    s.r._nodes.nodeFrame.frameId++;
+    const hidden = s.mesh('hidden');
+    hidden.material = new THREE.MeshNormalMaterial() as never;
+    hidden.visible = false;
+    // (as a body's plainest level is while it is near: off the lens's layer, casting its shadow)
+    Object.assign(hidden, { isSkinnedMesh: true });
+    hidden.layers.disable(0);
+    const mask = hidden.layers.mask;
+    let most = 0;
+    for (let i = 0; i < 40 && s.asked.length < 2; i++) {
+      const before = did.length;
+      s.F.ahead(2);
+      most = Math.max(most, did.length - before);
+    }
+    expect(did).toEqual(['prebuild', 'build', 'build', 'build', 'build', 'flow', 'flow', 'code']);
+    expect(most).toBe(1);
+    expect(inside).toBe(0);
+    expect(hidden.visible).toBe(false);
+    expect(hidden.layers.mask).toBe(mask);
+    expect(r._nodes.nodeBuilderCache).toEqual(new Map([['k', 'written']]));
   });
 });

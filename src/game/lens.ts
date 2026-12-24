@@ -198,6 +198,24 @@ export class PlantLens {
     this.fades.delete(i);
   }
 
+  /** One see-through copy of each kind of plant, not shown, for their programs to be made ahead of the first (samples.ts). */
+  *samples(): Generator<THREE.Object3D> {
+    const done = new Set<THREE.Material>();
+    for (const ref of this.grid.refs) {
+      if (!ref) continue;
+      const im = ref.mesh;
+      const m = im.material as THREE.Material;
+      const make = this.mats.get(m);
+      if (!make || done.has(m)) continue;
+      done.add(m);
+      const mat = make();
+      this.pools.set(m, [mat]);
+      const one = new THREE.InstancedMesh(im.geometry, mat, 1);
+      if (im.instanceColor) one.setColorAt(0, _col.setRGB(1, 1, 1));
+      yield one;
+    }
+  }
+
   /** How many plants are fading or faded now. */
   get fading(): number {
     return this.fades.size;

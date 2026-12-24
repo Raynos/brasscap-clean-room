@@ -26,6 +26,7 @@ import { AudioBridge } from './audiobridge';
 import { CameraRig } from './camera';
 import { built, DrawnNear } from './drawn';
 import { PlantLens } from './lens';
+import { laySamples } from './samples';
 import { Combat } from './combat';
 import { DUNGEON_SPAWNS } from './data/dungeon-spawns';
 import { kitIds, progress, wellGeared } from './data/kit';
@@ -551,6 +552,7 @@ export class Game {
     if (streamFar) void g.finishLandscape();
     void body?.finishLocks();
     if (staged) void bringGangs();
+    laySamples(g);
     return g;
   }
 

@@ -66,6 +66,23 @@ interface Mark {
   head: boolean;
 }
 
+/** One of Dead Eye's crosses. */
+export function eyeCross(): THREE.Mesh {
+  const g = new THREE.BufferGeometry();
+  // two bars, crossed
+  const p: number[] = [];
+  for (const a of [Math.PI / 4, -Math.PI / 4]) {
+    const [c, s] = [Math.cos(a), Math.sin(a)];
+    const q = (x: number, y: number) => p.push(x * c - y * s, x * s + y * c, 0);
+    q(-1, -0.17), q(1, -0.17), q(1, 0.17), q(-1, -0.17), q(1, 0.17), q(-1, 0.17);
+  }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 0.12, 0.06), depthTest: false, depthWrite: false, transparent: true, side: THREE.DoubleSide }));
+  m.renderOrder = 30;
+  m.frustumCulled = false;
+  return m;
+}
+
 /** Red crosses hung on the marked, the same size on the glass however far off. */
 class EyeMarks {
   private mesh: THREE.Mesh[] = [];
@@ -73,18 +90,7 @@ class EyeMarks {
 
   show(at: readonly THREE.Vector3[], cam: THREE.PerspectiveCamera): void {
     while (this.mesh.length < at.length) {
-      const g = new THREE.BufferGeometry();
-      // two bars, crossed
-      const p: number[] = [];
-      for (const a of [Math.PI / 4, -Math.PI / 4]) {
-        const [c, s] = [Math.cos(a), Math.sin(a)];
-        const q = (x: number, y: number) => p.push(x * c - y * s, x * s + y * c, 0);
-        q(-1, -0.17), q(1, -0.17), q(1, 0.17), q(-1, -0.17), q(1, 0.17), q(-1, 0.17);
-      }
-      g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
-      const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 0.12, 0.06), depthTest: false, depthWrite: false, transparent: true, side: THREE.DoubleSide }));
-      m.renderOrder = 30;
-      m.frustumCulled = false;
+      const m = eyeCross();
       this.scene.add(m);
       this.mesh.push(m);
     }
@@ -174,6 +180,8 @@ export class Combat implements System {
   /** Dead Eye: real seconds left to mark, the marks made, and the shots being let go. */
   private eye: { left: number; marks: Mark[]; same: number; last: Mob | null; firing: boolean; next: number; mult: number; max: number } | null = null;
   private eyeMarks: EyeMarks;
+  /** Hands and a gun as the lens sees them, for samples.ts. */
+  readonly handSample: () => THREE.Object3D;
   /** Hatchets lying where they struck. */
   private stuck: { pos: THREE.Vector3; mob: Mob | null; at: THREE.Vector3; mesh: THREE.Object3D; t: number; reach: number }[] = [];
   /** A lit stick in the hand: seconds held, and how many sticks it has become. */
@@ -189,7 +197,13 @@ export class Combat implements System {
     const look = g.player.human.look;
     // (gloves are dulled toward a grey-brown: saddle leather lit a hand from the eye came out orange,
     // where on the body his hands are near black)
-    this.vm = new Viewmodel(g.gfx.camera, look.coat && look.coat !== 'none' && look.coat !== 'vest' ? (look.coatCol ?? look.shirt) : look.shirt, look.gloves !== undefined ? mixCol(look.gloves, 0x332d2a, 0.65) : look.skin, g.player.human);
+    const arms = [look.coat && look.coat !== 'none' && look.coat !== 'vest' ? (look.coatCol ?? look.shirt) : look.shirt, look.gloves !== undefined ? mixCol(look.gloves, 0x332d2a, 0.65) : look.skin, g.player.human] as const;
+    this.vm = new Viewmodel(g.gfx.camera, ...arms);
+    this.handSample = () => {
+      const at = new THREE.Object3D();
+      new Viewmodel(at, ...arms).set('revolvers');
+      return at;
+    };
     this.trail = new Trail(g.gfx.scene);
     this.eyeMarks = new EyeMarks(g.gfx.scene);
     // what the fight leaves on the ground (scuffs, holes, prints: vfx.ts) lies on whatever is solid under it

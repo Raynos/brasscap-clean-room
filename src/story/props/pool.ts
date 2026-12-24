@@ -66,7 +66,7 @@ export function shaft(top: number, foot: number, tall: number, color: readonly [
   const motes = mx_noise_float(vec3(p.x.mul(2.6), p.y.mul(0.55).sub(air.time.mul(0.06)), p.z.mul(2.6).add(air.time.mul(0.05))));
   const down = uv().y;
   const a = pow(face, 2.4).mul(down.mul(0.75).add(0.25)).mul(motes.mul(0.45).add(0.75));
-  m.colorNode = vec4(vec3(...color).mul(a), 1);
+  m.colorNode = vec4(uniform(new THREE.Vector3(...color)).mul(a), 1);
   m.opacityNode = a;
   return new THREE.Mesh(new THREE.CylinderGeometry(top, foot, tall, 40, 1, true), m);
 }
