@@ -55,7 +55,7 @@ const TOWN = { x: 228, z: 88, y: 250, r: 120 };
 /** A drifter on the road stops for the drifter this close, and for a fight this close. */
 const PASS_STOP = 1.6;
 /** The Halt and Boot Hill have people about while the drifter is this near, and they stay down this long after a fight. */
-const AWAY = { r: 90, high: 30, down: 5 };
+const AWAY = { r: 90, high: 30, down: 5, fight: 60 };
 const FIGHT_NEAR = 40;
 const WALKS: Record<string, HumanAnim['walk']> = {
   townsman_a: 'old', townswoman_a: 'brisk', townsman_b: 'heavy', miner: 'tired',
@@ -241,7 +241,9 @@ export class TownLife {
     const g = this.game;
     const p = g.player.pos;
     const scene = g.story?.director.scene;
-    this.ducks = fighting ? AWAY.down : Math.max(0, this.ducks - dt);
+    // (a wyrm that comes up a quarter of a mile off sends nobody at a grave to the ground)
+    const near = fighting && g.mobs.list.some((m) => m.aggro && !m.dead && m.wpos.distanceToSquared(p) < AWAY.fight * AWAY.fight);
+    this.ducks = near ? AWAY.down : Math.max(0, this.ducks - dt);
     let built = false;
     for (const f of this.folk) {
       const place = f.part?.place;

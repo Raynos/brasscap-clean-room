@@ -90,11 +90,12 @@ it('goes through a corner to a doorway, stays inside until twenty seconds after 
 
 it('has whoever is on Boot Hill down where they stand from the first of a fight, and up again after', () => {
   const stages = { street: 4, halt: 4, hill: 4 };
+  const foe = { aggro: true, dead: false, wpos: new Vector3(152,250,260) };
   const g = {
     player:{pos:new Vector3(152,250,239)}, gfx:{scene:new Group()},rpg:{talkPartner:null},
     train:{s:12,speed:0,length:25,haltS:0,path:{length:500}},
     world:{dresser:{stages,now:()=>true}},
-    terrain:{heightAt:()=>250.2},physics:{groundY:()=>250.2,lineOfSight:()=>true},mobs:{inCombat:2},time:0,
+    terrain:{heightAt:()=>250.2},physics:{groundY:()=>250.2,lineOfSight:()=>true},mobs:{inCombat:1,list:[foe]},time:0,
   } as unknown as Game;
   const town = new TownLife(g,{add:()=>({})} as unknown as Tags);
   town.drifters.length = 0;
@@ -106,7 +107,7 @@ it('has whoever is on Boot Hill down where they stand from the first of a fight,
   expect(root.position.distanceTo(new Vector3(f.part!.at.x,250.2,f.part!.at.z))).toBeLessThan(.01);
   expect(f.anim!.isPlaying('cower')).toBe(true);
   expect(town.folk.some(({part,out})=>out && part?.place==='halt')).toBe(false);
-  g.mobs.inCombat = 0;
+  foe.wpos.x = 400; // (still a fight, but a long way off)
   frames(5*60+30);
   expect(f.anim!.isPlaying('cower')).toBe(false);
   expect(f.anim!.isPlaying('bowed')).toBe(true);
