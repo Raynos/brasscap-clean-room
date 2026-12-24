@@ -524,7 +524,9 @@ describe.each([1, 2])('on a phone, the picture %i deep', (deep) => {
     behind.frustumCulled = false;
     behind.scale.x = -1;
     behind.updateMatrixWorld();
-    expect(shown([behind], look, {})).toBe(0);
+    drawn.length = 0;
+    shown([behind], look, {});
+    expect(drawn).toEqual([]);
     behind.position.z = -20;
     behind.updateMatrixWorld();
     drawn.length = 0;
@@ -532,9 +534,30 @@ describe.each([1, 2])('on a phone, the picture %i deep', (deep) => {
     expect(drawn.map((d) => d.mesh)).toEqual([behind]);
     behind.position.z = 60;
     behind.updateMatrixWorld();
+    drawn.length = 0;
     behind.geometry.attributes.position!.needsUpdate = true;
     shown([behind], look, {});
     expect(drawn.map((d) => d.mesh)).toEqual([behind]);
+  });
+
+  it('leaves nothing out while things are made ready ahead: they stand anywhere', () => {
+    const behind = thing(0, 0, 60);
+    behind.frustumCulled = false;
+    behind.renderOrder = 1;
+    // (a shape nobody has touched since it was made: `translate` counts as a change, and what changes is never left out)
+    behind.geometry.setAttribute('position', behind.geometry.attributes.position!.clone());
+    expect(behind.geometry.attributes.position!).toHaveProperty('version', 0);
+    const firsts = { making: true };
+    Object.assign(renderer, { firsts });
+    try {
+      shown([behind], look, {});
+      expect(drawn.map((d) => d.mesh)).toEqual([behind]);
+      firsts.making = false;
+      shown([behind], look, {});
+      expect(drawn).toEqual([]);
+    } finally {
+      delete (renderer as { firsts?: unknown }).firsts;
+    }
   });
 
   it('draws into the map of what moves only what can throw its shadow into the picture', () => {

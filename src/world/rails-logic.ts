@@ -45,6 +45,8 @@ export const DECKS: readonly { id: string; a: readonly [number, number]; b: read
   // (from the foot of its ramp to the end of its apron)
   { id: 'coach', a: [149.61, 122.39], b: [95.23, 176.77], half: 2.25, y: 251 },
   { id: 'gulch', a: [381.49, 410.75], b: [432.69, 381.22], half: 0.7, y: 251 },
+  // (from before its north portal to past the south one, where hand-lazy_k-4 and -5 shut the only way to the ranch)
+  { id: 'longrope', a: [375.27, 76.02], b: [437.42, 228.44], half: 0.8, y: 250 },
 ];
 
 /** What is built of a guard: all of it, the longer piece that is left beside a bridge's deck, or nothing (null). */
