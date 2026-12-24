@@ -5,6 +5,7 @@
 import { bus } from '../core/events';
 import { input } from '../input';
 import { checkSpot } from '../physics/open-ground';
+import { ON_FOOT, wayOn } from '../physics/way-on';
 import { OCULUS } from '../world/mission';
 import type { Game, System } from './game';
 import { inShaft } from './ride-solids';
@@ -53,9 +54,12 @@ export class SetBack implements System {
     const edge = this.foot.at;
     if (!edge || !this.own || !this.may() || !setsBack(hurt, g.state.hp, edge.y - pl.pos.y)) return false;
     if (down(edge) || down(pl.pos)) return false;
-    const at = this.spot(edge);
+    // (on a ledge he only fell to: back to where he first fell from)
+    const rim = this.foot.edge!;
+    const at = this.spot(rim);
     if (!at) return false;
-    this.to = { at, yaw: awayFrom(edge, at) };
+    if (this.circle(at)) return false;
+    this.to = { at, yaw: awayFrom(rim, at) };
     this.t = 0;
     pl.rising = SETBACK.black + SETBACK.settle + SETBACK.rise;
     pl.iframes = Math.max(pl.iframes, pl.rising + 0.5);
@@ -63,6 +67,17 @@ export class SetBack implements System {
     g.sound.cue('hit_heavy', pl.pos);
     return true;
   }
+
+  /** Put back on the same ledge twice over, with no way off it (loaded there, say): then the fall is a fall, and he wakes at a post. */
+  private circle(at: At): boolean {
+    const l = this.last;
+    if (!l || Math.hypot(at.x - l.at.x, at.y - l.at.y, at.z - l.at.z) > 6) {
+      this.last = { at, n: 1 };
+      return false;
+    }
+    return ++l.n > 2 && !wayOn(this.g.unstuck.probe, at, ON_FOOT);
+  }
+  private last: { at: At; n: number } | null = null;
 
   private may(): boolean {
     const g = this.g;

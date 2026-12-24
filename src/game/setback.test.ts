@@ -29,9 +29,9 @@ afterEach(() => {
 });
 
 /** A table of rock whose edge runs along x = 0, `deep` over the floor on its far side; he stands `in_` metres in, facing the drop. */
-async function table(deep: number, more: Record<string, unknown> = {}, in_ = 9) {
+async function table(deep: number, more: Record<string, unknown> = {}, in_ = 9, ledges: TerrainChunk[] = []) {
   const ph = await Physics.create();
-  ph.setTerrain([rock(-40, TOP - 60, -30, 0, TOP, 30), rock(0, TOP - deep - 4, -30, 60, TOP - deep, 30)]);
+  ph.setTerrain([rock(-40, TOP - 60, -30, 0, TOP, 30), rock(0, TOP - deep - 4, -30, 60, TOP - deep, 30), ...ledges]);
   ph.streamTerrain(new THREE.Vector3(0, TOP, 0), true, 300, 400);
   ph.step();
   const pl = new Player(ph, new THREE.Scene());
@@ -161,6 +161,46 @@ describe('a fall from a rim', () => {
     const { log, run } = await table(40, {}, 0.6);
     run(8, 1, () => log.includes('died') || log.includes('light'));
     expect(log.at(-1)).toBe('died');
+  }, 60_000);
+
+  // Under Perdition's bench, a hundred metres over the river: he fell to a ledge, stepped off it, and was put back on it, for good.
+  it.each([
+    ['one drop', [rock(-1, TOP - 13, -30, 14, TOP - 8, 30)]],
+    ['ledge to ledge', [rock(-1, TOP - 13, -30, 10, TOP - 5, 30), rock(9, TOP - 17, -30, 22, TOP - 11, 30)]],
+  ])('over the edge of a ledge he only fell to (%s): back up where he first fell from, not on the ledge', async (_, ledges) => {
+    const { pl, log, run } = await table(60, {}, 9, ledges);
+    let ledge = false;
+    expect(run(20, 1, () => ((ledge ||= pl.grounded && pl.pos.y < TOP - 4 && pl.pos.y > TOP - 14), log.includes('gets up')))).toBe(true);
+    expect(ledge).toBe(true);
+    expect(pl.pos.y).toBeCloseTo(TOP, 0);
+    expect(pl.pos.x).toBeLessThan(0);
+    expect(log).not.toContain('died');
+  }, 60_000);
+
+  it('over the edge of a ledge he came to on purpose, by a ladder or a rope: back on that ledge', async () => {
+    const { pl, log, run } = await table(60, {}, 9, [rock(-1, TOP - 13, -30, 12, TOP - 8, 30)]);
+    run(0.5, 0);
+    // (where a climb ends he is put: Player.teleport)
+    pl.teleport(5, TOP - 8, 0, Math.PI / 2, false);
+    expect(run(12, 1, () => log.includes('gets up'))).toBe(true);
+    expect(pl.pos.y).toBeCloseTo(TOP - 8, 0);
+    expect(pl.pos.x).toBeGreaterThan(4);
+  }, 60_000);
+
+  it('long after an old fall, from another rim: back on that rim', async () => {
+    const { pl, log, run } = await table(60, {}, 9, [rock(-1, TOP - 13, -30, 46, TOP - 8, 30)]);
+    expect(run(25, 1, () => log.includes('gets up'))).toBe(true);
+    expect(pl.pos.y).toBeCloseTo(TOP - 8, 0);
+    expect(pl.pos.x).toBeGreaterThan(38);
+  }, 60_000);
+
+  it('put on a ledge with no way off (a save made there): by the third time over it is a fall, and he wakes at a post', async () => {
+    const { pl, log, run } = await table(60, {}, 9, [rock(-1, TOP - 40, -8, 9, TOP - 20, 8)]);
+    pl.teleport(1, TOP - 20, 0, Math.PI / 2, false);
+    expect(run(40, 1, () => log.includes('died'))).toBe(true);
+    const n = log.filter((l) => l === 'gets up').length;
+    expect(n).toBeGreaterThan(0);
+    expect(n).toBeLessThan(3);
   }, 60_000);
 });
 
