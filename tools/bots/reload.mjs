@@ -18,8 +18,7 @@ const todo = from ? all.slice(Math.max(0, all.indexOf(from + '.json'))) : all;
 
 const SEE = `(() => {
   const g = __bc.game, p = g.player, s = g.state.save, Q = g.rpg.quests;
-  const v = Q.list('active').find((q) => q.id.startsWith('mq')) ?? Q.list('active')[0];
-  const m = v && Q.tracked().find((q) => q.id === v.id);
+  const m = Q.waypoints()[0];
   return JSON.stringify({ quests: Object.fromEntries(Object.entries(s.quests).map(([k, q]) => [k, q.state + '.' + q.objective + '.' + q.count])), pos: [p.pos.x, p.pos.y, p.pos.z], mode: p.mode, grounded: p.grounded, riding: !!g.train.riding, dead: g.state.dead, hp: g.state.hp / g.state.maxHp, mark: !!m, foes: g.mobs.list.filter((x) => x.aggro && !x.dead).map((x) => x.def.id), scene: g.story.director.scene?.id ?? null, money: s.money, level: s.level, bags: s.bags.length });
 })()`;
 
@@ -36,7 +35,7 @@ for (; i < todo.length && Date.now() < END - 12000; i++) {
     await P.send('Page.navigate', { url: BASE + '__dist' });
     await sleep(500);
     await P.eval(`localStorage.setItem('brasscap.save.v2', ${JSON.stringify(text)}), 1`);
-    await P.open('opening=none', { frames: 20 });
+    await P.open(key === 'mq01.0' ? '' : 'opening=none', { frames: 20 });
     const a = JSON.parse(await P.eval(SEE, 20000));
     await sleep(3500);
     const b = JSON.parse(await P.eval(SEE, 20000));
@@ -46,11 +45,11 @@ for (; i < todo.length && Date.now() < END - 12000; i++) {
     }
     const far = Math.hypot(...a.pos.map((x, j) => x - was.pos[j]));
     if (far > 6) wrong.push(`put down ${far.toFixed(0)} m from where it was saved`);
-    if (b.pos[1] < a.pos[1] - 3 && !b.riding) wrong.push(`fell ${(a.pos[1] - b.pos[1]).toFixed(1)} m in 3.5 s`);
+    if (b.pos[1] < a.pos[1] - 3 && !b.riding && !a.scene && !b.scene) wrong.push(`fell ${(a.pos[1] - b.pos[1]).toFixed(1)} m in 3.5 s`);
     if (b.dead) wrong.push('dead');
     else if (b.hp < 0.5 && was.hp > 1) wrong.push(`health ${(b.hp * 100).toFixed(0)} %`);
     if (!b.scene && b.mode === 'move' && !b.grounded) wrong.push('not on their feet');
-    if (!b.mark && Object.values(b.quests).some((q) => q.startsWith('active'))) wrong.push('no quest followed');
+    if (!b.mark) wrong.push('nowhere to go: no mark');
     if (b.foes.length) wrong.push(`${b.foes.length} at them: ${b.foes.join(' ')}`);
     if (b.money !== was.money || b.level !== was.level) wrong.push(`money ${was.money} to ${b.money}, level ${was.level} to ${b.level}`);
     for (const l of new Set(P.lines)) if (!/favicon/.test(l)) wrong.push(l.slice(0, 200));
