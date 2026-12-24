@@ -33,27 +33,32 @@ export async function coarser({ pos, blocks }: Lot): Promise<Uint32Array[]> {
   return blocks.map(({ idx, err }) => S.simplify(idx.map((i) => weld[i]!), pos, 3, 0, err, ['LockBorder', 'ErrorAbsolute'])[0]);
 }
 
-/** In a worker; here, if there is none to be had. */
-async function beside(lots: Lot[], each: (n: number, out: Uint32Array[]) => void): Promise<void> {
+/** In a worker, one lot at a time; here, if there is none to be had. */
+async function beside(lots: (() => Lot)[], each: (n: number, out: Uint32Array[]) => void): Promise<void> {
   let done = 0;
   try {
     const worker = new Worker(new URL('./coarse.worker.ts', import.meta.url), { type: 'module' });
     try {
       await new Promise<void>((resolve, reject) => {
+        const next = () => {
+          if (done === lots.length) return resolve();
+          const lot = lots[done]!();
+          worker.postMessage(lot, [lot.pos.buffer, ...lot.blocks.map((b) => b.idx.buffer)]);
+        };
         worker.onerror = worker.onmessageerror = reject;
         worker.onmessage = ({ data }: MessageEvent<Uint32Array[] | null>) => {
           if (!data) return reject(new Error('the worker could not'));
           each(done++, data);
-          if (done === lots.length) resolve();
+          next();
         };
-        for (const lot of lots) worker.postMessage(lot);
+        next();
       });
     } finally {
       worker.terminate();
     }
   } catch {
     while (done < lots.length) {
-      const out = await coarser(lots[done]!);
+      const out = await coarser(lots[done]!());
       each(done++, out);
       await new Promise((r) => setTimeout(r));
     }
@@ -62,28 +67,25 @@ async function beside(lots: Lot[], each: (n: number, out: Uint32Array[]) => void
 
 /** `far`: the metres allowed, by how near a block may be drawn whole. Gives the triangles saved. */
 export async function coarsen(wholes: THREE.Object3D[], far: Record<number, number>): Promise<number> {
-  const byPos = new Map<Float32Array, THREE.BufferGeometry[]>();
-  const errs = new Map<THREE.BufferGeometry, number>();
+  const byPos = new Map<ArrayLike<number>, { geo: THREE.BufferGeometry; err: number }[]>();
   for (const o of wholes) {
     const err = far[o.userData.block as number];
     if (!err) continue;
     const geo = (o as THREE.Mesh).geometry;
-    const pos = geo.attributes.position!.array as Float32Array;
-    errs.set(geo, err);
-    byPos.set(pos, [...(byPos.get(pos) ?? []), geo]);
+    const pos = geo.attributes.position!.array;
+    byPos.set(pos, [...(byPos.get(pos) ?? []), { geo, err }]);
   }
-  if (!byPos.size) return 0;
-  const geos = [...byPos.values()];
-  const lots = [...byPos].map(([pos, all]) => ({
-    pos,
-    blocks: all.map((geo) => {
-      const { start, count } = geo.drawRange;
-      return { idx: Uint32Array.from(geo.index!.array.subarray(start, start + count)), err: errs.get(geo)! };
-    }),
-  }));
+  const all = [...byPos.values()];
   let saved = 0;
-  await beside(lots, (n, out) => out.forEach((idx, i) => {
-    const geo = geos[n]![i]!;
+  if (all.length) await beside(all.map((blocks) => () => ({
+    // (copies: these are windows on lists that all the blocks share, and a window is sent with the whole of its list)
+    pos: (blocks[0]!.geo.attributes.position!.array as Float32Array).slice(),
+    blocks: blocks.map(({ geo, err }) => {
+      const { start, count } = geo.drawRange;
+      return { idx: Uint32Array.from(geo.index!.array.subarray(start, start + count)), err };
+    }),
+  })), (n, out) => out.forEach((idx, i) => {
+    const { geo } = all[n]![i]!;
     saved += (geo.drawRange.count - idx.length) / 3;
     geo.setIndex(new THREE.BufferAttribute(idx, 1));
     geo.setDrawRange(0, Infinity);
