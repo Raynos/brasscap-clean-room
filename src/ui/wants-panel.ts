@@ -37,10 +37,11 @@ export class WantsPanel {
   }
 
   /** How far the purse goes toward it. */
-  private purse(price: number): string {
+  private purse(price: number, level = 0): string {
     const have = Math.min(this.d.state.money, price);
     const short = price - have;
-    return `<div class="wt-bar" role="img" aria-label="$${have} of $${price}"><i style="width:${Math.round((have / price) * 100)}%"></i></div><p class="wt-sum"><b>$${have}</b> of $${price}${short ? ` · $${short} to go` : ' · you can pay for it'}</p>`;
+    const paid = level > this.d.state.level ? ` · yours to buy at level ${level}` : ' · you can pay for it';
+    return `<div class="wt-bar" role="img" aria-label="$${have} of $${price}"><i style="width:${Math.round((have / price) * 100)}%"></i></div><p class="wt-sum"><b>$${have}</b> of $${price}${short ? ` · $${short} to go` : paid}</p>`;
   }
 
   private card(r: Rung, more = ''): string {
@@ -77,7 +78,7 @@ export class WantsPanel {
     return {
       cls: 'shop wants',
       list: `<div class="rows">${list}</div>`,
-      detail: pick ? this.card(pick, this.purse(pick.price)) : mine ? this.card(mine) : '',
+      detail: pick ? this.card(pick, this.purse(pick.price, pick.level)) : mine ? this.card(mine) : '',
       key: at ?? '',
       foot: pick ? this.saveButton(pick.id) : mine?.id === 'longcoat' ? this.coatButton() : '',
       empty: '<p class="wt-none">Pick one thing to save for. You will hear when it can be paid.</p>',
