@@ -27,7 +27,7 @@ type V3 = [number, number, number];
 
 /** What the Company nails on a door it has taken. */
 const NOTICE = { sign: 'Held for debt', sub: 'By order of the Company' };
-const CLOTH = { bg: '#e6dabc', ink: '#17573f', border: '#17573f' } as const;
+export const CLOTH = { bg: '#e6dabc', ink: '#17573f', border: '#17573f' } as const;
 
 /** One house in two coats: what is solid is the first coat's, from the start. */
 function coats(d: Dresser, before: StandKey, after: StandKey, x: number, z: number, yaw: number, s: BuildingSpec, was: Partial<BuildingSpec>): void {
@@ -62,7 +62,7 @@ export function streetLamps(d: Dresser, at: readonly (readonly [number, number])
 }
 
 /** A painted board on two posts, its foot on the ground at the frame's origin, facing +z. */
-function hoarding(d: Dresser, m: MeshBuilder, text: string, sub: string, w: number, h: number, up: number, style: { bg: string; ink: string; border: string }): void {
+export function hoarding(d: Dresser, m: MeshBuilder, text: string, sub: string, w: number, h: number, up: number, style: { bg: string; ink: string; border: string }): void {
   for (const s of [-1, 1]) baulk(m, [s * w * 0.4, -0.2, -0.07], [s * w * 0.4, up + h + 0.12, -0.07], 0.13, 0.11, shade(WOOD.dark, 1.1), { caps: 2, seed: 3 });
   m.box(0, up + h / 2, 0, w + 0.1, h + 0.1, 0.05, shade(WOOD.grey, 0.75), 0);
   d.sign(m, text, 0, up + h / 2, 0.03, w, h, { ...style, sub });

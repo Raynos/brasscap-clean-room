@@ -6,7 +6,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { STAGES, STANDS, during, stageOf, type Stage } from '../../game/data/town-stages';
 import { HAPPENING_SITES } from '../../game/data/happenings';
 import { NPCS } from '../../game/data/npcs';
-import { PARTS, standAt, wayLength } from '../../game/data/street-people';
+import { PARTS, standAt, wayLength } from '../../game/data/town-people';
 import { QUESTS, QUESTS_BY_ID } from '../../game/data/quests';
 import { SHOPS } from '../../game/data/shops';
 import { VISTAS } from '../../game/data/vistas';

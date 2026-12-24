@@ -19,7 +19,7 @@ import type { Game } from '../game';
 import { numberOf, voiceOfLook } from '../../story/small-talk';
 import { remarkSecs } from '../../story/voices';
 import type { Stage } from '../data/town-stages';
-import { PARTS, standAt, type Part } from '../data/street-people';
+import { PARTS, standAt, type Part } from '../data/town-people';
 import { streetLimit } from '../extras/town-talk';
 import { inHand } from './in-hand';
 import { riderPost } from '../horse-logic';
@@ -79,7 +79,7 @@ export interface Folk {
   groundT: number;
   /** Seconds stood behind the drifter. */
   held?: number;
-  /** One with a place in the street (data/street-people.ts), and whether they are at it or on their way to or from a door. */
+  /** One with a place in the street (data/town-people.ts), and whether they are at it or on their way to or from a door. */
   part?: Part;
   there?: boolean;
   /** They went in from something, and come out by the door again; and are on their way back to their place. */

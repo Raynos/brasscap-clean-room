@@ -88,5 +88,14 @@ export const STANDS = {
     'school': [4, 4],
     'school-lot': [3, 3],
   }),
+  ...span('halt')({
+    'halt-lamps-dark': [1, 1],
+    'halt-lamps-lit': [2, 4],
+    'halt-held': [1, 1],
+    'halt-camp': [2, 2],
+    'halt-line': [3, 4],
+    'halt-cloth': [3, 3],
+    'halt-home': [4, 4],
+  }),
 } satisfies Record<string, When>;
 export type StandKey = keyof typeof STANDS;

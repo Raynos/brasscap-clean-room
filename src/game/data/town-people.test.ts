@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { STREET_CLIPS } from '../../chars/streetClips';
 import { CLIP_NAMES } from '../../chars/humanAnim';
 import { LOOKS } from '../../chars/looks';
-import { PARTS, partsAt, standAt, wayLength } from './street-people';
+import { PARTS, partsAt, standAt, wayLength } from './town-people';
 
 describe('who has a place on Main Street', () => {
   it('has more of them at each stage, and children only once they come home', () => {

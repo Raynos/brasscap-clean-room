@@ -4,7 +4,7 @@ import { MeshBuilder, shade } from '../../chars/build';
 import { baulk } from '../../world/props/joinery';
 import { WOOD, crate } from '../../world/props/town';
 import { caseOf } from '../extras/reopened';
-import type { Part } from '../data/street-people';
+import type { Part } from '../data/town-people';
 
 export type Load = NonNullable<Part['load']>;
 const made = new Map<Load, THREE.BufferGeometry>();

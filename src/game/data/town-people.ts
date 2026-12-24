@@ -1,8 +1,9 @@
-// Who has a place on Main Street at each stage, besides those who walk from door to door: few and heads
-// down while the town is held, at work when the bell is down and on the railway, and a street full when
-// the names come home. One table; rpg/townlife.ts puts them there and sends them indoors from a fight.
+// Who has a place on Main Street, at the Halt and on Boot Hill at each stage, besides those who walk the
+// street from door to door: few and heads down while the town is held, at work when the bell is down and
+// on the railway, and a street full when the names come home. One table; rpg/townlife.ts puts them there,
+// sends those in the street indoors from a fight and has the others get down.
 // Pure: no three.js, nothing of the world.
-import type { Stage } from './town-stages';
+import type { Stage, StagePlace } from './town-stages';
 
 export interface Spot {
   x: number;
@@ -12,6 +13,8 @@ export interface Part {
   id: string;
   from: Stage;
   to: Stage;
+  /** Main Street, if nothing is said. */
+  place?: StagePlace;
   /** A key of chars/looks.ts. */
   look: string;
   /** Shirt, or dress. */
@@ -45,6 +48,19 @@ const S = 0;
 const E = Math.PI / 2;
 const W = -Math.PI / 2;
 const [HE, SHE, HIM, HER, HAND] = ['townsman_a', 'townswoman_a', 'townsman_b', 'townswoman_b', 'miner'];
+
+/** The Halt's own frame (world/rail.ts trackFrame at the stop): x out from the rails, z the way the train runs. */
+export const HALT_FRAME = { x: 266.70278, z: 208.81824, yaw: -0.76851 } as const;
+/** How high one stands: what the ground is looked for from. */
+export const PLACE_Y: Readonly<Record<StagePlace, number>> = { street: 250, halt: 21.75, hill: 250 };
+const on = (x: number, z: number): Spot => {
+  const [c, s] = [Math.cos(HALT_FRAME.yaw), Math.sin(HALT_FRAME.yaw)];
+  return { x: HALT_FRAME.x + x * c + z * s, z: HALT_FRAME.z - x * s + z * c };
+};
+const RAILS = E + HALT_FRAME.yaw;
+const HOUSE = W + HALT_FRAME.yaw;
+const UP = N + HALT_FRAME.yaw;
+const DOWN = S + HALT_FRAME.yaw;
 
 /** Round the well, clear of its flowers. */
 const ring = (x: number, z: number, r: number, n = 10): Spot[] => Array.from({ length: n }, (_, i) => ({ x: x + r * Math.sin((i / n) * 2 * Math.PI), z: z + r * Math.cos((i / n) * 2 * Math.PI) }));
@@ -105,6 +121,29 @@ export const PARTS: readonly Part[] = [
   { id: 'bread-child', from: 4, to: 4, look: HE!, wears: 0x3a6c96, child: 0.68, at: { x: 223.3, z: 36.5 }, yaw: W - 0.2, act: 'bowed' },
   { id: 'teacher', from: 4, to: 4, look: HER!, wears: 0x39485a, at: { x: 223.6, z: 141.2 }, yaw: N - 0.3, act: 'talk', waves: true },
   { id: 'pupil', from: 4, to: 4, look: HE!, wears: 0x8a4a34, child: 0.72, at: { x: 224.6, z: 140.4 }, yaw: W + 0.4, act: 'lean' },
+
+  // ================================================================ the Halt
+  { id: 'halt-waits', place: 'halt', from: 1, to: 1, look: HE!, wears: 0x5c5a5e, at: on(-5.5, 9.3), yaw: RAILS, act: 'bowed' },
+  // Sato's section gang, camped behind the platform
+  { id: 'gang-ties', place: 'halt', from: 2, to: 2, look: HIM!, wears: 0x9a4935, at: on(-8.9, 8.3), yaw: DOWN, act: 'work' },
+  { id: 'gang-fire', place: 'halt', from: 2, to: 2, look: HAND!, wears: 0x5e6a42, at: on(-19.4, 9.6), yaw: DOWN + 0.5, act: 'talk' },
+  { id: 'gang-fire-too', place: 'halt', from: 2, to: 2, look: HE!, wears: 0xa07a34, at: on(-17.2, 12.4), yaw: HOUSE + 0.5, act: 'lean' },
+  { id: 'gang-carries', place: 'halt', from: 2, to: 2, look: HAND!, wears: 0xc9bda0, at: on(-3.2, 0), way: [on(-3.2, -12.2), on(-3.2, 10.4)], pace: 1.25, phase: 0.2, load: 'board' },
+  // the line's own: freight going aboard, and people to go with it
+  { id: 'halt-freight', place: 'halt', from: 3, to: 3, look: HIM!, wears: 0x41666a, at: on(-3.2, 0), way: [on(-5.5, -9.6), on(-3.2, -8), on(-3.2, 9.6)], pace: 1.2, load: 'crate' },
+  { id: 'halt-traveller', place: 'halt', from: 3, to: 3, look: HER!, wears: 0x556b8a, at: on(-4.9, 9.2), yaw: RAILS + 0.4, act: 'talk', waves: true },
+  { id: 'halt-traveller-too', place: 'halt', from: 3, to: 3, look: HE!, wears: 0x46505a, at: on(-4.0, 9.9), yaw: UP - 0.5, act: 'lean' },
+  { id: 'stall-keeper', place: 'halt', from: 3, to: 4, look: SHE!, wears: 0xd8ccb4, at: on(-11.7, 5.55), yaw: DOWN, act: 'talk', waves: true },
+  { id: 'stall-buyer', place: 'halt', from: 3, to: 4, look: HAND!, wears: 0x8a4a34, at: on(-11.3, 7.15), yaw: UP, act: 'lean' },
+  // home: some for the next train and some for whoever is on it
+  { id: 'meets-1', place: 'halt', from: 4, to: 4, look: HER!, wears: 0xa83f30, at: on(-3.4, -6.2), yaw: RAILS - 0.3, act: 'wave' },
+  { id: 'meets-2', place: 'halt', from: 4, to: 4, look: HE!, wears: 0xc9bda0, at: on(-4.3, -6.9), yaw: RAILS, act: 'clap', waves: true },
+  { id: 'meets-child', place: 'halt', from: 4, to: 4, look: HIM!, wears: 0xc8952e, child: 0.66, at: on(-3.5, -7.4), yaw: RAILS + 0.2, act: 'wave' },
+  { id: 'together-1', place: 'halt', from: 4, to: 4, look: SHE!, wears: 0x41666a, at: on(-4.6, 9.0), yaw: DOWN + 0.3, act: 'talk', waves: true },
+  { id: 'together-2', place: 'halt', from: 4, to: 4, look: HIM!, wears: 0x6f8494, at: on(-4.2, 10.0), yaw: UP + 0.3, act: 'talk', waves: true },
+  { id: 'halt-porter', place: 'halt', from: 4, to: 4, look: HE!, wears: 0x147553, at: on(-3.2, 0), way: [on(-5.3, -9.6), on(-5.2, 0.6)], pace: 1.1, load: 'trunk' },
+  { id: 'halt-chase-1', place: 'halt', from: 4, to: 4, look: SHE!, wears: 0xa8763f, child: 0.68, at: on(-9, 8), way: [on(-14.2, 7.9), on(-7.4, 7.9), on(-5.9, 7.0)], pace: 2.4 },
+  { id: 'halt-chase-2', place: 'halt', from: 4, to: 4, look: HE!, wears: 0x3a6c96, child: 0.72, at: on(-9, 8), way: [on(-14.2, 7.9), on(-7.4, 7.9), on(-5.9, 7.0)], pace: 2.4, phase: 0.06 },
 ];
 
 export const partsAt = (stage: Stage): Part[] => PARTS.filter((p) => stage >= p.from && stage <= p.to);
