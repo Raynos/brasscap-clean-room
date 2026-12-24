@@ -9,6 +9,7 @@ import type { Dresser } from '../dress';
 import { SHINGLE, TIN_ROOF, baulk, quad, roofPlane, slab } from '../props/joinery';
 import { CASING, DOOR, GLASS_DIM, GLASS_LIT, STEP, batwings, blindFoot, cornice, doorHole, doorIn, drift, eave, falseBack, holeOf, patch, plinth, raking, wall as boardUp, windowIn, type DoorKind, type Hole, type WindowSpec } from './facade';
 import { WOOD, lanternBody, wallLamp } from '../props/town';
+import { oldRoom } from './old-rooms';
 import { boardwalk, porch as raisePorch, settle, treads, type Cover, type Finish, type PorchMade } from './porch';
 import { backHoles, backWay, flueOf, gableSolid, hollow, hollowSolids, realSides, shell, type HollowSpec, type RoomKind } from './rooms';
 import { bellFront, porchShade } from './bell-front';
@@ -433,7 +434,7 @@ export function building(d: Dresser, x: number, z: number, yaw: number, s: Build
     s.insides(inside);
   } else if (inside) {
     hollowed();
-    hollow(d, inside);
+    oldRoom(d, inside, hollow(d, inside));
   } else body();
   if (s.front) {
     // the false front stands up past the roof: a wall to its top, and its crown

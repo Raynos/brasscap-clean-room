@@ -4,7 +4,7 @@
 // costs nothing at a stage it does not stand at.
 import { shade, type Col, type MeshBuilder } from '../../chars/build';
 import type { StandKey } from '../../game/data/town-stages';
-import { STANDS } from '../../game/data/town-stages';
+import { STANDS, WHOLE } from '../../game/data/town-stages';
 import type { Dresser } from '../dress';
 import { RAIL_GOLD, RAIL_GREEN, banner, flag, flowerBox, flowerTub, lanterns, pennants, washing } from '../props/bunting';
 import { baulk, planks, slab, wire } from '../props/joinery';
@@ -42,6 +42,11 @@ function coats(d: Dresser, before: StandKey, after: StandKey, x: number, z: numb
  * room can be found before it is open.
  */
 function lived(d: Dresser, room: LivingRoom, before: StandKey, after: StandKey, x: number, z: number, yaw: number, s: BuildingSpec, was: Partial<BuildingSpec>): void {
+  if (!WHOLE.has(room)) {
+    coats(d, before, after, x, z, yaw, s, was);
+    for (const n of [1, 2, 3, 4] as const) d.staged(`${room}-${n}`, () => {});
+    return;
+  }
   let shut: HollowSpec | undefined;
   let open: HollowSpec | undefined;
   coats(d, before, after, x, z, yaw, { ...s, room, insides: (h) => (open = h) }, { ...was, insides: (h) => (shut = h) });

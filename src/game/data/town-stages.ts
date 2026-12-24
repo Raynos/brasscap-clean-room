@@ -70,6 +70,8 @@ export const STANDS = {
     'hotel-1': [1, 1], 'hotel-2': [2, 2], 'hotel-3': [3, 3], 'hotel-4': [4, 4],
     'bank-1': [1, 1], 'bank-2': [2, 2], 'bank-3': [3, 3], 'bank-4': [4, 4],
     'assay-1': [1, 1], 'assay-2': [2, 2], 'assay-3': [3, 3], 'assay-4': [4, 4],
+    // the five that were always open: what is laid over each as the town mends (old-rooms.ts)
+    'rooms-1': [1, 1], 'rooms-2': [2, 2], 'rooms-3': [3, 3], 'rooms-4': [4, 4],
     'undertaker': [1, 3],
     'carpenter': [4, 4],
     // in the street itself
@@ -92,3 +94,9 @@ export const STANDS = {
   }),
 } satisfies Record<string, When>;
 export type StandKey = keyof typeof STANDS;
+
+/**
+ * The houses that can be walked into, of those that were held; one left out is what it was before it had a room: a
+ * front, solid behind it, with nobody and nothing to use inside. 'old': the layers over the five old rooms (old-rooms.ts).
+ */
+export const WHOLE: Set<'hotel' | 'bank' | 'assay' | 'old'> = new Set(['hotel', 'bank', 'assay', 'old']);

@@ -103,9 +103,15 @@ export class Rooms {
     for (const [mark, room, label] of [
       ['hotel:letter', 'hotel', 'Look in pigeonhole seven'], ['assay:drawer', 'assay', 'Pull the drawer that sticks'], ['saloon:find', 'saloon', 'Look at the photograph'],
       ['sheriff:find', 'sheriff', 'Read the card by the coffee'], ['guns:find', 'guns', 'Read the ticket'], ['store:find', 'store', 'Turn the ledger over'], ['telegraph:find', 'telegraph', 'Look under the last wire'],
-    ] as const) on(mark, 1.45, label, () => this.found(room), { priority: 0.6, enabled: () => !flags()[D.findFlag(room)] || (!!FINDS[room].then && flags()[D.findFlag(room)] !== D.reads(g.state.save, room).length) });
+    ] as const) on(mark, mark === 'sheriff:find' ? 2.1 : 1.45, label, () => this.found(room), { priority: 0.6, enabled: () => (mark !== 'hotel:letter' || this.deskSide()) && (!flags()[D.findFlag(room)] || (!!FINDS[room].then && flags()[D.findFlag(room)] !== D.reads(g.state.save, room).length)) });
     this.was.soaked = D.lasting(g.state.save, D.BATH);
     this.was.rested = D.lasting(g.state.save, D.BED);
+  }
+
+  /** The pigeonholes hang on the wall of the bath: they are not to be had through it. */
+  private deskSide(): boolean {
+    const m = this.mark('hotel:letter');
+    return !!m && this.g.player.pos.x > m.at.x - 0.3;
   }
 
   private get stage(): Stage {

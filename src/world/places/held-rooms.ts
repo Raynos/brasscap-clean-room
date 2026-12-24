@@ -13,6 +13,7 @@ import {
   shelves, stove, turned, wallMap,
 } from './furniture';
 import { newel } from './porch';
+import { HOTEL } from './held-looks';
 import { lining, mark, piece, pillar, type RoomCtx, type RoomDef } from './rooms';
 import { basin, bedding, boots, crumpled, foldedBlanket, groundBed, rocker, telegram, towel, trunk } from './used';
 
@@ -55,7 +56,7 @@ function dustSheet(m: MeshBuilder, w: number, h: number, d: number, seed: number
 }
 
 /** The Company's ticket on a thing it means to sell: buff card on a string. */
-function lot(m: MeshBuilder, x: number, y: number, z: number, yaw = 0): void {
+export function lot(m: MeshBuilder, x: number, y: number, z: number, yaw = 0): void {
   m.push().translate(x, y, z).rotate(0, yaw, 0.12);
   slab(m, 0, 0, 0, 0.15, 0.1, 0.004, 0xd9d2bf, 'xXyYzZ');
   slab(m, 0, 0.033, 0.003, 0.12, 0.012, 0.001, 0x7a1f18, 'Z');
@@ -73,7 +74,7 @@ function candle(m: MeshBuilder, x: number, y: number, z: number): void {
 }
 
 /** Sand blown in under a boarded window and along a wall, thin at its edge; `yaw` as the wall's. */
-function blownIn(m: MeshBuilder, x: number, y: number, z: number, yaw: number, w: number, out: number, seed: number): void {
+export function blownIn(m: MeshBuilder, x: number, y: number, z: number, yaw: number, w: number, out: number, seed: number): void {
   put(m, x, y + 0.004, z, yaw, () => {
     const n = 9;
     const at = (i: number, k: number): V3 => {
@@ -86,7 +87,7 @@ function blownIn(m: MeshBuilder, x: number, y: number, z: number, yaw: number, w
 }
 
 /** A pot of paint, its lid off and a brush across it. */
-function paintPot(m: MeshBuilder, x: number, y: number, z: number, col: Col, brush = true): void {
+export function paintPot(m: MeshBuilder, x: number, y: number, z: number, col: Col, brush = true): void {
   put(m, x, y, z, x * 5, () => {
     turned(m, [[0.085, 0], [0.09, 0.02], [0.09, 0.17]], 9, 0x8a8680, 0.5, false, 0);
     turned(m, [[0.084, 0.15], [0.001, 0.151]], 9, col, 0.5);
@@ -113,7 +114,7 @@ function scaffold(c: RoomCtx, x: number, z: number, yaw: number, len: number, up
 }
 
 /** Sawdust and offcuts where somebody has been sawing. */
-function shavings(m: MeshBuilder, x: number, y: number, z: number, seed: number): void {
+export function shavings(m: MeshBuilder, x: number, y: number, z: number, seed: number): void {
   for (let i = 0; i < 14; i++) {
     const a = i * 2.4 + seed;
     const r = 0.09 * Math.sqrt(i) + 0.05;
@@ -145,7 +146,7 @@ function cloth(m: MeshBuilder, r: number, y: number, col: Col = 0xb9cbe0, hem: C
 
 const PETALS: readonly Col[] = [0xe4e2ec, 0x5f7fc0, 0xe8c23c, 0xb8405a];
 /** Something picked by the road, in a jar. */
-function posy(m: MeshBuilder, x: number, y: number, z: number, seed: number, k = 1): void {
+export function posy(m: MeshBuilder, x: number, y: number, z: number, seed: number, k = 1): void {
   put(m, x, y, z, seed, () => {
     turned(m, [[0.03 * k, 0], [0.042 * k, 0.02], [0.044 * k, 0.09 * k], [0.032 * k, 0.12 * k]], 8, 0x86a4b4, 0.6, false, 0);
     for (let i = 0; i < 9; i++) {
@@ -332,7 +333,7 @@ function rug(m: MeshBuilder, x: number, y: number, z: number, w: number, l: numb
 }
 
 /** A long line of small flags under the ceiling from a to b, for a full house. */
-function streamer(m: MeshBuilder, a: V3, b: V3, sag: number, cols: readonly Col[]): void {
+export function streamer(m: MeshBuilder, a: V3, b: V3, sag: number, cols: readonly Col[]): void {
   const n = Math.max(4, Math.round(Math.hypot(b[0] - a[0], b[2] - a[2]) / 0.34));
   const at = (t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t];
   for (let i = 0; i < n; i++) {
@@ -345,19 +346,9 @@ function streamer(m: MeshBuilder, a: V3, b: V3, sag: number, cols: readonly Col[
     m.tri(m.vert(...v, c), m.vert(...low, shade(c, 0.8)), m.vert(...u, c));
   }
 }
-const FLAGS: readonly Col[] = [0x9a3a28, 0xe0d0a8, 0x2f6a58, 0xc8963a];
+export const FLAGS: readonly Col[] = [0x9a3a28, 0xe0d0a8, 0x2f6a58, 0xc8963a];
 
 // ================================================================== Mesa House
-
-export const HOTEL: Omit<RoomDef, 'build'> = {
-  wall: 0xc4c4a6, dado: 0x2f6656, trim: 0x6a3a22, curtain: 0xb4c8dc, floor: 0x83593c, ceiling: 0x8a6a4c, beams: 0x5e3826, rail: 1.0, boards: 'clap', sides: 'all', open: [-4.6, -7.7],
-  back: [{ x: -3.4, y: 4.9, w: 1.1, h: 1.2 }, { x: 3.0, y: 4.9, w: 1.1, h: 1.2 }],
-  way: 0.4,
-  flue: [2.5, -5.75],
-  fill: [0.8, 0.62],
-  worn: { curtain: undefined, wall: 0x8a8470, dado: 0x5c4a3c, trim: 0x54443a, floor: 0x73604c, ceiling: 0x6e5e4c, fill: [0.42, 0.42] },
-  mending: { curtain: undefined, wall: 0x9c967a, dado: 0x66483a, floor: 0x7a5c44, fill: [0.7, 0.56] },
-};
 
 /**
  * Mesa House. The street door opens under the upper floor, low and dim; past it the hall goes up to the roof,
@@ -738,15 +729,6 @@ export function hotel(c: RoomCtx): void {
 
 // ================================================================== the Cattlemens Bank
 
-export const BANK: Omit<RoomDef, 'build'> = {
-  wall: 0xc2b79a, dado: 0x2f5270, trim: 0x5a3220, curtain: 0x2f6656, floor: 0x7a5a42, ceiling: 0x9a8a70, beams: 0x5a3826, rail: 1.05, boards: 'clap', sides: 'all',
-  way: -0.8,
-  flue: [4.02, -5.98],
-  fill: [0.74, 0.5],
-  worn: { curtain: undefined, wall: 0x8c8572, dado: 0x4e504c, trim: 0x4e4036, floor: 0x6a5a4a, ceiling: 0x786c5a, fill: [0.4, 0.36] },
-  mending: { wall: 0x9a927c, trim: 0x54382a, floor: 0x72584a, fill: [0.44, 0.44] },
-};
-
 /** The steel front of the strongroom, `w` by `h`, its face at z = 0, and what is in it; its door hung on its right side. */
 function strongroom(c: RoomCtx, w: number, h: number, stage: number): void {
   const { m } = c;
@@ -995,15 +977,6 @@ function clockOn(m: MeshBuilder, x: number, y: number, z: number): void {
 }
 
 // ================================================================== the Assay Office
-
-export const ASSAY: Omit<RoomDef, 'build'> = {
-  wall: 0xa89468, dado: 0x5e4630, trim: 0x2f5a44, floor: 0x6a5038, ceiling: 0x7a6044, rail: 1.0, boards: 'batten', sides: 'all',
-  way: 1.2,
-  flue: [-2.95, -7.05],
-  fill: [0.7, 0.46],
-  worn: { wall: 0x7e7460, dado: 0x4e4438, trim: 0x46504a, floor: 0x5e5244, ceiling: 0x5e5444, fill: [0.42, 0.36] },
-  mending: { wall: 0x948460, trim: 0x3a5648, fill: [0.66, 0.44] },
-};
 
 /** The assayer's furnace: brick, waist high with a hood over it, iron doors in its face to +z; `hot`: they stand open on the coals. */
 function furnace(m: MeshBuilder, pipe: number, hot: boolean): void {

@@ -24,7 +24,8 @@ import {
   BRASS, COUNTER_TOP, MAHOGANY, backBar, balustrade, bar, bars, batteries, books, bottle, brassBell, cards, chair, clock, coffeePot, cot, hungPan, counter, desk, goods, gunRack, hat, keyRing, ledger, mug, oilLamp, papers, pegs, piano,
   picture, pigeonholes, put, roundTable, sack, safe, scales, sconce, shadeLamp, shelves, spittoon, star, stool, stove, telegraphSet, tumbler, turned, wallMap, wheelLamp,
 } from './furniture';
-import { ASSAY, BANK, HOTEL, assay, bank, hotel } from './held-rooms';
+import { ASSAY, BANK, HOTEL } from './held-looks';
+import { assay, bank, hotel } from './held-rooms';
 import { newel } from './porch';
 import { bedding, billsOnNail, chalkTally, climbers, crumpled, drunk, insulator, pencil, telegram, wallShelf } from './used';
 import { saloonKit } from './saloon';
@@ -141,7 +142,7 @@ export interface HollowSpec {
   shut?: boolean;
 }
 
-const flip = (h: Hole): Hole => ({ ...h, x0: -h.x1, x1: -h.x0 });
+export const flip = (h: Hole): Hole => ({ ...h, x0: -h.x1, x1: -h.x0 });
 
 /** A room's windows in the back wall, in that wall's frame seen from outside. */
 export const backHoles = (kind: RoomKind): Hole[] => (ROOMS[kind].back ?? []).map((b) => flip(holeOf(b)));
@@ -224,8 +225,8 @@ export function gableSolid(d: Dresser, x: number, z: number, yaw: number, gy: nu
   d.prism(x, z, yaw, gy, [[-w / 2, from], [w / 2, from], [w / 2, eave], [0, ridge], [-w / 2, eave]], -dep, 0);
 }
 
-/** The room itself: its lining, then what is in it. `stage`: as it is at that stage of the town, inside a `Dresser.staged` of its own. */
-export function hollow(d: Dresser, s: HollowSpec, stage?: Stage): void {
+/** The room itself: its lining, then what is in it, and gives back where its lamps are. `stage`: as it is at that stage of the town, inside a `Dresser.staged` of its own. */
+export function hollow(d: Dresser, s: HollowSpec, stage?: Stage): readonly Glow[] {
   const def: RoomDef = { ...ROOMS[s.kind], ...(stage === 1 ? ROOMS[s.kind].worn : stage === 2 ? ROOMS[s.kind].mending : undefined) };
   const back = backWay(s.kind, s.fl);
   const { w, dep, h, fl, x, z, yaw, gy } = s;
@@ -360,6 +361,7 @@ export function hollow(d: Dresser, s: HollowSpec, stage?: Stage): void {
     ...(d.stagedNow && { when: d.stagedNow }),
     portals: s.kind === 'saloon' ? bellOpenings(x, gy, z, w, dep, s.front, (def.back ?? []).map(holeOf), s.left, s.right) : undefined,
   });
+  return glows;
 }
 
 const four = (c: Col): [Col, Col, Col, Col] => [c, c, c, c];
@@ -527,7 +529,7 @@ function trusses(m: MeshBuilder, c: RoomCtx, def: RoomDef, rise: number): void {
 }
 
 /** Two curtains on a rod, drawn back to the sides of a window: hung in folds, in the frame of the wall it is in. */
-function curtains(m: MeshBuilder, o: Hole, col: Col, seed: number): void {
+export function curtains(m: MeshBuilder, o: Hole, col: Col, seed: number): void {
   const w = o.x1 - o.x0;
   const [y1, y0] = [o.y1 + 0.16, Math.max(0.42, o.y0 - 0.2)];
   wire(m, [o.x0 - 0.2, y1, 0.1], [o.x1 + 0.2, y1, 0.1], 0.014, BRASS, 0.6);
@@ -552,7 +554,7 @@ function curtains(m: MeshBuilder, o: Hole, col: Col, seed: number): void {
 }
 
 /** A lamp of a room, in the room's frame. */
-interface Glow {
+export interface Glow {
   x: number;
   y: number;
   z: number;
@@ -566,7 +568,7 @@ interface Glow {
  * (the phone: base/pools.ts), a wall gets nothing from them, so there the lamps'
  * light on what stands upright is put in its colours here.
  */
-function settleLight(m: MeshBuilder, c: RoomCtx, glows: readonly Glow[], days: readonly Glow[], def: RoomDef): void {
+export function settleLight(m: MeshBuilder, c: RoomCtx, glows: readonly Glow[], days: readonly Glow[], def: RoomDef): void {
   const PHONE = smallBase.per < 1000; // (base/gfx.ts sets it by tier before the world is built)
   const inv = m.xf(0, 0, 0);
   const ax = m.xf(1, 0, 0).sub(inv);
@@ -667,7 +669,7 @@ function knee(m: MeshBuilder, x: number, z: number, y: number, dx: number, dz: n
  */
 const SHERIFF_BARRED = [-3.5, -2.4, -1.3];
 
-const ROOMS: Record<RoomKind, RoomDef> = {
+export const ROOMS: Record<RoomKind, RoomDef> = {
   saloon: {
     wall: 0x606e62, dado: 0x4b2428, trim: 0x633922, floor: 0x73513d, ceiling: 0x493132, beams: 0x5b3828, rail: 1.05, boards: 'batten', sides: 'upper', open: [-1.76, -6, -10.24],
     // three windows over the gallery at the back, a shut door either side of them, and one below
