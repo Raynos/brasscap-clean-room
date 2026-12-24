@@ -36,7 +36,7 @@ interface Ride {
   safe: boolean;
 }
 
-async function ride(from?: unknown, more = false): Promise<Ride> {
+async function ride(from?: unknown, more = false, car: number = CAR.tender): Promise<Ride> {
   bus.clear();
   const a = await arena({ level: 11 });
   const { Train } = await import('./train');
@@ -114,11 +114,11 @@ async function ride(from?: unknown, more = false): Promise<Ride> {
   };
   a.physics.step();
   R.run(0.05);
-  R.stand(CAR.tender, -2);
+  R.stand(car, -2);
   R.run(0.7);
   // (her alone: the others have their own tests)
   for (const m of [...a.mobs.list]) if (m.def.id !== 'boss_bess') a.mobs.despawn(m);
-  R.stand(CAR.tender, -2);
+  R.stand(car, -2);
   R.bess().setAggro(true);
   R.run(0.5);
   return R;
@@ -170,6 +170,23 @@ describe('Bess tears the train in two', () => {
     r.hurtTo(0);
     expect(b.dead).toBe(false);
     expect(b.hp / b.maxHp).toBeCloseTo(BESS_AT.apart, 1);
+  });
+
+  it('can be hurt from the boxcar roof as soon as he has fought his way to it', async () => {
+    const save = newGame();
+    save.quests.mq08 = { state: 'active', objective: 2, count: 0 };
+    r = await ride(save, false, CAR.flatcar1);
+    const b = r.bess();
+    const shot = () => {
+      const was = b.hp;
+      r.a.mobs.damage(b, 100, { kind: 'bullet', dir: FWD, flat: true });
+      return was - b.hp;
+    };
+    // (from further back her men are the job)
+    expect(shot()).toBe(0);
+    r.stand(CAR.boxcar1, -4);
+    r.run(0.5);
+    expect(shot()).toBeGreaterThan(50);
   });
 
   it('waits for the next trestle, hurrying to it, is not shot dead on the way, and the pin goes over the drop', () => {

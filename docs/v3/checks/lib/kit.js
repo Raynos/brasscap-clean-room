@@ -147,9 +147,12 @@
       const e = cam.position;
       if (how.person) { // (a person's hands, as tools/bots/fight.js has them: at where he was 0.4 s ago, and two shots in five go wide)
         if (B.whom !== foe.uid) { B.whom = foe.uid; B.seen = []; }
-        B.seen.push([g.time, m]);
+        // (on the train he follows them on the train: the place in the world is 5 m behind by then, and one shot in 1,351 landed)
+        const car = g.train?.riding;
+        if (B.car !== car) { B.car = car; B.seen = []; }
+        B.seen.push([g.time, car ? g.train.toLocal(car, m, new T.Vector3()) : m]);
         while (B.seen.length > 1 && B.seen[1][0] <= g.time - 0.4) B.seen.shift();
-        m = B.seen[0][1];
+        m = car ? g.train.toWorld(car, B.seen[0][1], new T.Vector3()) : B.seen[0][1];
       }
       const wide = how.person ? (B.wide ?? 0) * Math.atan2((foe.radius ?? 0.5) * 1.5 + 0.5, Math.max(3, d)) : 0;
       const yaw = Math.atan2(m.x - e.x, m.z - e.z) + wide, pitch = Math.atan2(m.y - e.y, Math.hypot(m.x - e.x, m.z - e.z));
