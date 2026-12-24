@@ -97,10 +97,8 @@ export interface PanelDeps {
   onVolume?: (master: number, music: number, sfx: number, voice: number) => void;
   /** Say a script line (its number) as it comes up in a talk, or hush (null). */
   say?: (id: string | null, words?: { who: string; text: string }) => void;
-  /** Who made the voices, under the sound settings. */
-  voiceCredit?: string;
-  /** And the music (its licence asks for it: docs/v3/build/licences.md). */
-  musicCredit?: string;
+  /** Everything it is made with (story/credits.ts), a line each, under Settings. */
+  credits?: readonly string[];
   /** "Save & Quit to title". Defaults to location.reload(). */
   quit?: () => string | void;
   /** "Unstuck": the nearest open ground, or pressed again soon after, the hitching post (game/unstuck.ts). */
@@ -114,6 +112,8 @@ export interface ChatDeps {
   readonly log: ChatLog;
   /** Bumped on every new line. */
   readonly revision: number;
+  /** Who is within earshot, in words. */
+  readonly near?: string;
   quick(id: string): void;
   setOpen(on: boolean): void;
 }
@@ -1641,7 +1641,7 @@ export class Panels {
       case 'chat': {
         const chat = this.deps.chat;
         title = 'Talk';
-        sub = 'Folk within earshot';
+        sub = chat?.near ?? 'Folk within earshot';
         if (chat) {
           this.chatRev = chat.revision;
           tabs = this.tabsHtml([
@@ -1843,7 +1843,7 @@ export class Panels {
     const lines = chat.log.tab(this.chatTab).slice().reverse();
     if (!lines.length) {
       return this.chatTab === 'talk'
-        ? this.emptyHtml('chat', 'Quiet', 'Nobody has said anything yet. Folk nearby talk now and then; say howdy.')
+        ? this.emptyHtml('chat', 'Quiet', 'What is called out near you is written down here. Say howdy, and see who answers.')
         : this.emptyHtml('bags', 'Nothing yet', 'Loot and money picked up on the road are written down here.');
     }
     const rows = lines
@@ -1857,7 +1857,7 @@ export class Panels {
       })
       .join('');
     // (a short log does not leave the page looking unfinished: a line says that is all of it)
-    const end = this.chatTab === 'talk' ? 'That is all anyone has said. Folk nearby talk now and then.' : 'That is all you have picked up so far.';
+    const end = this.chatTab === 'talk' ? 'What is called out near you is written down here.' : 'That is all you have picked up so far.';
     return `<div class="rows">${rows}</div><p class="ct-end">${end}</p>`;
   }
 
@@ -1890,7 +1890,7 @@ export class Panels {
     const slot = this.compareSlot ?? this.selSlot;
     const trial = preview && slot && slotsFor(preview).includes(slot);
     const attrs = trial ? ` data-preview="${preview.id}" data-slot="${slot}"` : '';
-    const portrait = `<button type="button" class="ch-portrait" aria-label="Turn your rider and mare"><canvas${attrs}></canvas><span>Drag to turn</span></button>`;
+    const portrait = `<button type="button" class="ch-portrait" aria-label="Turn your rider and mare"><i>${icon('hat')}</i><canvas${attrs}></canvas><span>Drag to turn</span></button>`;
     const upright = this.layout() === 'portrait';
     if (trial) {
       const locked = reqLevel(preview) > st.level;
@@ -2779,8 +2779,7 @@ export class Panels {
       ${this.slider('music', 'Music', p.music, `${Math.round(p.music * 100)}%`)}
       ${this.slider('voice', 'Voices', p.voice, `${Math.round(p.voice * 100)}%`)}
       ${this.slider('sfx', 'Effects', p.sfx, `${Math.round(p.sfx * 100)}%`)}
-      ${this.deps.voiceCredit ? `<p class="pn-note">${this.deps.voiceCredit}</p>` : ''}
-      ${this.deps.musicCredit ? `<p class="pn-note">${this.deps.musicCredit}</p>` : ''}`;
+      ${this.deps.credits?.length ? `<h5 class="pn-h">Credits</h5>${this.deps.credits.map((c) => `<p class="pn-note">${c}</p>`).join('')}` : ''}`;
   }
 
   private controlsHtml(): string {

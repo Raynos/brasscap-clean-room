@@ -813,6 +813,8 @@ export class Mob implements MobView {
 
   /** A boss's own shot has it (boss-stage.ts): it breathes, and that is all. It is still in its fight, so its bar and its music stay. */
   held = false;
+  /** A boss nobody has laid eyes on yet: no bar and no name, though it is roused (game/queen-sight.ts). */
+  unseen = false;
   /** How fast whoever holds him is taking him along, m/s, for his legs or his horse's. */
   pace = 0;
   /** Its death is played by somebody else: no slowing of the clock over it. */

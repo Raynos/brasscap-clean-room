@@ -15,6 +15,8 @@ export interface Part {
   to: Stage;
   /** Main Street, if nothing is said. */
   place?: StagePlace;
+  /** One of those the train brought home, by their name in the book (story/roster.ts): in their own clothes, with their own line for the drifter. */
+  who?: string;
   /** A key of chars/looks.ts. */
   look: string;
   /** Shirt, or dress. */
@@ -108,34 +110,34 @@ export const PARTS: readonly Part[] = [
   { id: 'house-guest-too', from: 3, to: 3, look: HE!, wears: 0x5c5a6a, at: { x: 225.6, z: 112.6 }, yaw: E - 0.4, act: 'lean', waves: true },
 
   // ---- 4. home: the street is for standing about in
-  { id: 'dance-1', from: 4, to: 4, look: HIM!, wears: 0x8a4a34, at: { x: 229.2, z: 98.6 }, dance: { wide: 1.35, pair: 0, side: 0 } },
-  { id: 'dance-2', from: 4, to: 4, look: SHE!, wears: 0xa83f30, at: { x: 229.2, z: 98.6 }, dance: { wide: 1.35, pair: 0, side: 1 } },
-  { id: 'dance-3', from: 4, to: 4, look: HE!, wears: 0x6f8494, at: { x: 229.2, z: 98.6 }, dance: { wide: 1.35, pair: 0.5, side: 0 } },
-  { id: 'dance-4', from: 4, to: 4, look: HER!, wears: 0x41666a, at: { x: 229.2, z: 98.6 }, dance: { wide: 1.35, pair: 0.5, side: 1 } },
-  { id: 'claps-1', from: 4, to: 4, look: HAND!, wears: 0xc9bda0, at: { x: 232.6, z: 97.2 }, yaw: W + 0.3, act: 'clap' },
-  { id: 'claps-2', from: 4, to: 4, look: SHE!, wears: 0xc8952e, at: { x: 232.7, z: 99.2 }, yaw: W, act: 'clap' },
-  { id: 'claps-3', from: 4, to: 4, look: HE!, wears: 0xa07a34, at: { x: 227.6, z: 102.2 }, yaw: N - 0.4, act: 'clap' },
+  { id: 'dance-1', who: 'Kit Yarrow', from: 4, to: 4, look: HIM!, wears: 0x8a4a34, at: { x: 229.2, z: 98.6 }, dance: { wide: 1.35, pair: 0, side: 0 } },
+  { id: 'dance-2', who: 'Clara Voss', from: 4, to: 4, look: SHE!, wears: 0xa83f30, at: { x: 229.2, z: 98.6 }, dance: { wide: 1.35, pair: 0, side: 1 } },
+  { id: 'dance-3', who: 'Will Sorley', from: 4, to: 4, look: HE!, wears: 0x6f8494, at: { x: 229.2, z: 98.6 }, dance: { wide: 1.35, pair: 0.5, side: 0 } },
+  { id: 'dance-4', who: 'Annie Mackay', from: 4, to: 4, look: HER!, wears: 0x41666a, at: { x: 229.2, z: 98.6 }, dance: { wide: 1.35, pair: 0.5, side: 1 } },
+  { id: 'claps-1', who: 'Big Otto Kranz', from: 4, to: 4, look: HAND!, wears: 0xc9bda0, at: { x: 232.6, z: 97.2 }, yaw: W + 0.3, act: 'clap' },
+  { id: 'claps-2', who: 'Nettie Boone', from: 4, to: 4, look: SHE!, wears: 0xc8952e, at: { x: 232.7, z: 99.2 }, yaw: W, act: 'clap' },
+  { id: 'claps-3', who: 'Josiah Pell', from: 4, to: 4, look: HE!, wears: 0xa07a34, at: { x: 227.6, z: 102.2 }, yaw: N - 0.4, act: 'clap' },
   // (a ring of them all the way round, and the music up on a box, so that it is a party from either end of the street)
   { id: 'fiddler', from: 4, to: 4, look: HAND!, wears: 0x3a6c96, at: { x: 229.9, z: 94.6 }, yaw: S, up: 0.62, act: 'fiddle' },
-  { id: 'claps-4', from: 4, to: 4, look: HIM!, wears: 0x6f8494, at: { x: 225.7, z: 97.4 }, yaw: E - 0.2, act: 'clap' },
-  { id: 'claps-5', from: 4, to: 4, look: HER!, wears: 0x556b8a, at: { x: 225.6, z: 99.5 }, yaw: E, act: 'clap' },
-  { id: 'claps-6', from: 4, to: 4, look: SHE!, wears: 0x5e6a42, at: { x: 231.6, z: 101.6 }, yaw: W - 0.5, act: 'clap' },
-  { id: 'claps-7', from: 4, to: 4, look: HER!, wears: 0xa8763f, at: { x: 227.4, z: 95.5 }, yaw: S + 0.4, act: 'clap' },
+  { id: 'claps-4', who: 'Mateo Vega', from: 4, to: 4, look: HIM!, wears: 0x6f8494, at: { x: 225.7, z: 97.4 }, yaw: E - 0.2, act: 'clap' },
+  { id: 'claps-5', who: 'Ruth Ann Tully', from: 4, to: 4, look: HER!, wears: 0x556b8a, at: { x: 225.6, z: 99.5 }, yaw: E, act: 'clap' },
+  { id: 'claps-6', who: 'Bridget Noonan', from: 4, to: 4, look: SHE!, wears: 0x5e6a42, at: { x: 231.6, z: 101.6 }, yaw: W - 0.5, act: 'clap' },
+  { id: 'claps-7', who: 'Lupe Arriaga', from: 4, to: 4, look: HER!, wears: 0xa8763f, at: { x: 227.4, z: 95.5 }, yaw: S + 0.4, act: 'clap' },
   { id: 'claps-child-2', from: 4, to: 4, look: HE!, wears: 0xa83f30, child: 0.66, at: { x: 226.3, z: 101.1 }, yaw: N - 0.7, act: 'clap' },
   { id: 'claps-child', from: 4, to: 4, look: HER!, wears: 0x8a4a34, child: 0.7, at: { x: 228.7, z: 102.4 }, yaw: N - 0.1, act: 'clap' },
   // a family that has found each other
   { id: 'found-her', from: 4, to: 4, look: HER!, wears: 0x556b8a, at: { x: 224.6, z: 111.4 }, yaw: S + 0.7, act: 'talk', waves: true },
-  { id: 'found-him', from: 4, to: 4, look: HAND!, wears: 0x8a4a34, at: { x: 225.6, z: 112.1 }, yaw: W - 0.6, act: 'talk', waves: true },
+  { id: 'found-him', who: 'Walker Dunne', from: 4, to: 4, look: HAND!, wears: 0x8a4a34, at: { x: 225.6, z: 112.1 }, yaw: W - 0.6, act: 'talk', waves: true },
   { id: 'found-child', from: 4, to: 4, look: HE!, wears: 0xc8952e, child: 0.66, at: { x: 224.7, z: 112.6 }, yaw: E + 0.4, act: 'lean', waves: true },
   // and one still coming up from the depot
   { id: 'comes-him', from: 4, to: 4, look: HIM!, wears: 0x5e6a42, at: { x: 228, z: 116 }, way: [{ x: 227.6, z: 128 }, { x: 227.4, z: 108 }], pace: 1.15, phase: 0.1, load: 'trunk' },
-  { id: 'comes-her', from: 4, to: 4, look: SHE!, wears: 0x6a4058, at: { x: 229, z: 116 }, way: [{ x: 228.7, z: 128.3 }, { x: 228.5, z: 108.3 }], pace: 1.15, phase: 0.1 },
+  { id: 'comes-her', who: 'Hanna Lindqvist', from: 4, to: 4, look: SHE!, wears: 0x6a4058, at: { x: 229, z: 116 }, way: [{ x: 228.7, z: 128.3 }, { x: 228.5, z: 108.3 }], pace: 1.15, phase: 0.1 },
   { id: 'comes-child', from: 4, to: 4, look: HER!, wears: 0x41666a, child: 0.64, at: { x: 230, z: 116 }, way: [{ x: 229.5, z: 127.6 }, { x: 229.3, z: 107.6 }], pace: 1.15, phase: 0.1 },
   { id: 'chase-1', from: 4, to: 4, look: HIM!, wears: 0xa83f30, child: 0.7, at: { x: 228, z: 88 }, way: ring(228, 88, 3.75), round: true, pace: 2.7 },
   { id: 'chase-2', from: 4, to: 4, look: SHE!, wears: 0xe0d5b8, child: 0.64, at: { x: 228, z: 88 }, way: ring(228, 88, 3.75), round: true, pace: 2.7, phase: 0.13 },
-  { id: 'at-the-rail', from: 4, to: 4, look: HER!, wears: 0xa8763f, at: { x: 222.8, z: 60.4 }, yaw: E, act: 'talk', waves: true },
+  { id: 'at-the-rail', who: 'Hattie Rusk', from: 4, to: 4, look: HER!, wears: 0xa8763f, at: { x: 222.8, z: 60.4 }, yaw: E, act: 'talk', waves: true },
   { id: 'at-the-rail-too', from: 4, to: 4, look: HE!, wears: 0x46505a, at: { x: 223.5, z: 61.6 }, yaw: N + 0.3, act: 'lean', waves: true },
-  { id: 'bread', from: 4, to: 4, look: SHE!, wears: 0xd8ccb4, at: { x: 223.0, z: 35.4 }, yaw: W, act: 'talk', waves: true },
+  { id: 'bread', who: 'Sofia Petrakis', from: 4, to: 4, look: SHE!, wears: 0xd8ccb4, at: { x: 223.0, z: 35.4 }, yaw: W, act: 'talk', waves: true },
   { id: 'bread-child', from: 4, to: 4, look: HE!, wears: 0x3a6c96, child: 0.68, at: { x: 223.3, z: 36.5 }, yaw: W - 0.2, act: 'bowed' },
   { id: 'teacher', from: 4, to: 4, look: HER!, wears: 0x39485a, at: { x: 223.6, z: 141.2 }, yaw: N - 0.3, act: 'talk', waves: true },
   { id: 'pupil', from: 4, to: 4, look: HE!, wears: 0x8a4a34, child: 0.72, at: { x: 224.6, z: 140.4 }, yaw: W + 0.4, act: 'lean' },
@@ -154,15 +156,17 @@ export const PARTS: readonly Part[] = [
   { id: 'halt-early-too', place: 'halt', from: 3, to: 3, look: HE!, wears: 0x46505a, at: on(-4.8, -13.3), yaw: HOUSE + 0.6, act: 'lean' },
   { id: 'halt-traveller', place: 'halt', from: 3, to: 3, look: HER!, wears: 0x556b8a, at: on(-4.9, 9.2), yaw: RAILS + 0.4, act: 'talk', waves: true },
   { id: 'halt-traveller-too', place: 'halt', from: 3, to: 3, look: HE!, wears: 0x46505a, at: on(-4.0, 9.9), yaw: UP - 0.5, act: 'lean' },
-  { id: 'stall-keeper', place: 'halt', from: 3, to: 4, look: SHE!, wears: 0xd8ccb4, at: on(-11.7, 5.55), yaw: DOWN, act: 'talk', waves: true },
-  { id: 'stall-buyer', place: 'halt', from: 3, to: 4, look: HAND!, wears: 0x8a4a34, at: on(-11.3, 7.15), yaw: UP, act: 'lean' },
+  { id: 'stall-keeper', place: 'halt', from: 3, to: 3, look: SHE!, wears: 0xd8ccb4, at: on(-11.7, 5.55), yaw: DOWN, act: 'talk', waves: true },
+  { id: 'stall-keeper-home', who: 'Pearl Jessup', place: 'halt', from: 4, to: 4, look: SHE!, wears: 0xd8ccb4, at: on(-11.7, 5.55), yaw: DOWN, act: 'talk', waves: true },
+  { id: 'stall-buyer', place: 'halt', from: 3, to: 3, look: HAND!, wears: 0x8a4a34, at: on(-11.3, 7.15), yaw: UP, act: 'lean' },
+  { id: 'stall-buyer-home', who: 'Chen Bao', place: 'halt', from: 4, to: 4, look: HAND!, wears: 0x8a4a34, at: on(-11.3, 7.15), yaw: UP, act: 'lean' },
   // home: some for the next train and some for whoever is on it
   { id: 'meets-1', place: 'halt', from: 4, to: 4, look: HER!, wears: 0xa83f30, at: on(-3.4, -6.2), yaw: RAILS - 0.3, act: 'wave' },
   { id: 'meets-2', place: 'halt', from: 4, to: 4, look: HE!, wears: 0xc9bda0, at: on(-4.3, -6.9), yaw: RAILS, act: 'clap', waves: true },
   { id: 'meets-child', place: 'halt', from: 4, to: 4, look: HIM!, wears: 0xc8952e, child: 0.66, at: on(-3.5, -7.4), yaw: RAILS + 0.2, act: 'wave' },
-  { id: 'together-1', place: 'halt', from: 4, to: 4, look: SHE!, wears: 0x41666a, at: on(-4.6, 9.0), yaw: DOWN + 0.3, act: 'talk', waves: true },
-  { id: 'together-2', place: 'halt', from: 4, to: 4, look: HIM!, wears: 0x6f8494, at: on(-4.2, 10.0), yaw: UP + 0.3, act: 'talk', waves: true },
-  { id: 'halt-porter', place: 'halt', from: 4, to: 4, look: HE!, wears: 0x147553, at: on(-3.2, 0), way: [on(-5.3, -9.6), on(-5.2, 0.6)], pace: 1.1, load: 'trunk' },
+  { id: 'together-1', who: 'Tilda Horne', place: 'halt', from: 4, to: 4, look: SHE!, wears: 0x41666a, at: on(-4.6, 9.0), yaw: DOWN + 0.3, act: 'talk', waves: true },
+  { id: 'together-2', who: 'Moses Abbott', place: 'halt', from: 4, to: 4, look: HIM!, wears: 0x6f8494, at: on(-4.2, 10.0), yaw: UP + 0.3, act: 'talk', waves: true },
+  { id: 'halt-porter', who: 'Leander Cobb', place: 'halt', from: 4, to: 4, look: HE!, wears: 0x147553, at: on(-3.2, 0), way: [on(-5.3, -9.6), on(-5.2, 0.6)], pace: 1.1, load: 'trunk' },
   { id: 'halt-chase-1', place: 'halt', from: 4, to: 4, look: SHE!, wears: 0xa8763f, child: 0.68, at: on(-9, 8), way: [on(-14.2, 7.9), on(-7.4, 7.9), on(-5.9, 7.0)], pace: 2.4 },
   { id: 'halt-chase-2', place: 'halt', from: 4, to: 4, look: HE!, wears: 0x3a6c96, child: 0.72, at: on(-9, 8), way: [on(-14.2, 7.9), on(-7.4, 7.9), on(-5.9, 7.0)], pace: 2.4, phase: 0.06 },
 
@@ -175,7 +179,7 @@ export const PARTS: readonly Part[] = [
   { id: 'mourns-child', place: 'hill', from: 4, to: 4, look: SHE!, wears: 0xe0d5b8, child: 0.66, at: { x: 147.4, z: 228.6 }, yaw: N + 0.3, act: 'bowed' },
   { id: 'crew-widow', place: 'hill', from: 4, to: 4, look: SHE!, wears: 0x4a3a44, at: { x: 150.3, z: 228.7 }, yaw: N + 0.4, act: 'bowed' },
   { id: 'visits-amos', place: 'hill', from: 4, to: 4, look: HIM!, wears: 0x7a8a6a, at: { x: 151.6, z: 233.6 }, yaw: N, act: 'bowed' },
-  { id: 'to-chapel', place: 'hill', from: 4, to: 4, look: HAND!, wears: 0xc9bda0, at: { x: 143.6, z: 231.3 }, yaw: E - 0.6, act: 'talk', waves: true },
+  { id: 'to-chapel', who: 'Abel Greer', place: 'hill', from: 4, to: 4, look: HAND!, wears: 0xc9bda0, at: { x: 143.6, z: 231.3 }, yaw: E - 0.6, act: 'talk', waves: true },
 
   // ================================================================ the Hanging Houses, won: on the rim always, below while nobody is there to fight
   { id: 'rim-cook', place: 'houses', from: 2, to: 4, look: SHE!, wears: 0x8a4a34, at: { x: 109.2, z: 273.0 }, yaw: W - 0.3, act: 'talk', waves: true },

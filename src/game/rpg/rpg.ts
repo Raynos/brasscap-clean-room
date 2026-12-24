@@ -8,9 +8,9 @@
 //   game.uiSystems.push(game.rpg.ui) // real-time tick (panels, minimap, tags)
 
 import { TalkAhead } from '../../story/ahead';
-import { readyLines, speak, VOICE_CREDIT } from '../../story/voices';
+import { MADE_WITH } from '../../story/credits';
+import { readyLines, speak } from '../../story/voices';
 import { DialogueMotion } from '../../chars/dialogueMotion';
-import { MUSIC_CREDIT } from '../../audio/score';
 import '../../ui/rpg.css';
 import * as THREE from 'three';
 import { bus, type GameEvents } from '../../core/events';
@@ -203,8 +203,7 @@ export class Rpg implements System {
         else if (line.who === 'player') this.gestures.cue(line, game.player.anim, partner);
         else this.gestures.cue(line, partner, game.player.anim);
       },
-      voiceCredit: VOICE_CREDIT,
-      musicCredit: MUSIC_CREDIT,
+      credits: MADE_WITH,
       quit: () => quitToTitle(g),
       unstuck: () => g.unstuck.press(),
       // (the chat is made once the people are; the panel only asks once it is open)
@@ -214,6 +213,9 @@ export class Rpg implements System {
         },
         get revision() {
           return self.chat.revision;
+        },
+        get near() {
+          return self.chat.near;
         },
         quick: (id) => self.chat.quick(id),
         setOpen: (on) => self.chat.setOpen(on),
@@ -357,6 +359,11 @@ export class Rpg implements System {
     this.autosave.dispose();
     location.reload();
     return true;
+  }
+
+  /** The browser does not keep the save (game/here.ts carries it from page to page then). */
+  get unsaved(): boolean {
+    return this.autosave?.unsaved ?? false;
   }
 
   /** Write the save now (Save & Quit). */

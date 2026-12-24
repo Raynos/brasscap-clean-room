@@ -1763,8 +1763,13 @@ const queenFight: Fight = (m) => {
     m.facePlayer();
     if (mem.near === 1 && m.burrowed) m.burrow(false);
     // (the next is a breath after she has drawn back, not on the heels of it)
-    const bite: Attack = brass ? { ...BORE_BITE, at: brass, recover: BRASS.lodged } : BORE_BITE;
-    if (mem.near === 1 && mem.off !== 1 && ready(m) && fire(m, bite)) mem.cd = m.time + bite.windup + bite.recover + rand(m, 0.9, 1.7);
+    // (two in one breath, and then her head lies there to be shot at: the second is as plain in the coming, and shorter)
+    const again = !brass && mem.twice === 1;
+    const bite: Attack = brass ? { ...BORE_BITE, at: brass, recover: BRASS.lodged } : again ? { ...BORE_BITE, windup: 1.2 } : { ...BORE_BITE, recover: 0.8 };
+    if (mem.near === 1 && mem.off !== 1 && ready(m) && fire(m, bite)) {
+      mem.twice = brass || again ? 0 : 1;
+      mem.cd = m.time + bite.windup + bite.recover + (mem.twice ? 0.4 : rand(m, 0.8, 1.4));
+    }
     return;
   }
   if (mem.off === 1) {
@@ -1795,7 +1800,7 @@ const queenFight: Fight = (m) => {
   }
   m.facePlayer();
   if (!ready(m)) return;
-  const e = ph >= 3 ? 0.8 : 1;
+  const e = ph >= 3 ? 0.76 : ph === 2 ? 0.88 : 1;
   if (brass) {
     fire(m, { kind: 'aoe', anim: 'slam', windup: 1.45 * e, recover: BRASS.lodged, radius: 3.4, mult: 1.6, at: brass, knockback: 2.5, armored: true });
     return;
@@ -1816,6 +1821,14 @@ const queenFight: Fight = (m) => {
       if (!fire(m, { kind: 'aoe', anim: 'slam', windup: 1.6, recover: BRASS.lodged, radius: 3.4, mult: 1.6, at: 'player', knockback: 2.5, armored: true })) mem.turn--;
       return;
     }
+  }
+  // two that belong together: what she has just done leaves them where the next one comes down. It is told as long
+  // as any other, and it is the breath between the two that is gone
+  if (mem.then) {
+    const slam = mem.then === 1;
+    mem.then = 0;
+    if (fire(m, { kind: 'aoe', anim: slam ? 'slam' : 'below', windup: 1.3, recover: 1.3, radius: slam ? 3.4 : 3, mult: 1.5, at: 'player', knockback: slam ? 2.5 : 5, armored: true }, mem.holds === 1 ? 1.6 : 0.8)) mem.last = slam ? 1 : 3;
+    return;
   }
   // the car they are on, as the hunt has measured it (none of what is done to a whole car without one)
   const half = mem.carHalf ?? 0;
@@ -1848,7 +1861,17 @@ const queenFight: Fight = (m) => {
     { a: moves[4]!, w: w(4, ph >= 2 ? 2.5 * has : 0), max: 1e3 },
     { a: moves[5]!, w: w(5, ph >= 3 ? 3 * has : 0), max: 1e3 },
   ]);
-  if (a && fire(m, a, ph >= 3 ? 0.7 : 0.9)) mem.last = moves.indexOf(a);
+  if (!a) return;
+  const which = moves.indexOf(a);
+  // (after her silver, her head; after her head, up through the floor where they ran to; after her tail, her head)
+  let then = which === 0 ? 1 : which === 1 && ph >= 2 ? 2 : which === 2 && ph >= 2 ? 1 : 0;
+  // (with the coach in her coils there is something else to shoot at: every other one is alone, and there is time after it)
+  if (mem.holds === 1 && then && (mem.pair = 1 - (mem.pair ?? 1)) === 1) then = 0;
+  if (then && a.kind !== 'deck') a.recover = 0.5;
+  if (!fire(m, a, mem.holds === 1 ? 1.5 : ph >= 3 ? 0.5 : 0.7)) return;
+  mem.last = which;
+  mem.then = then;
+  if (then) mem.cd = m.time + a.windup + 0.5;
 };
 
 const THUNDER_LINES = ['*the mesa trembles*', '*Old Thunder bellows*', '*the High Rim cracks open*'];
