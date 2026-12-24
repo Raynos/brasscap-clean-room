@@ -156,11 +156,6 @@ export class Opening {
       const m = g.mobs.spawn('tin_cutthroat', 0, v.frame.y, z, Math.PI, { frame: v.frame, camp: 'opening', level: 1, rare: false });
       if (m) this.fighters.push(m);
     }
-    // the coach: people at the windows, and a hand held to the glass
-    const coach = tr.vehicles[4]!;
-    const y = coach.model.decks.at(-1)!.y;
-    const looks = ['townswoman_a', 'townsman_b', 'miner'];
-    looks.forEach((k, i) => this.st.cast.bring(`coach${i}`, lookFor(k), 40 + i, coach.node).at(i % 2 ? 0.7 : -0.7, y, 1.6 - i * 1.6, i % 2 ? Math.PI / 2 : -Math.PI / 2).anim.play('sit', { exclusive: false }));
     this.hang();
     this.storm(true);
     const cue = less(2.6);
@@ -172,6 +167,14 @@ export class Opening {
     this.st.later(cue + 0.2, () => this.st.bark('103.01'));
     this.st.later(cue + 2.9, () => this.st.bark('1.01'));
     this.st.later(cue + 5, () => comesOn('sato_bank', this.g.gfx));
+    // the coach: people at the windows, and a hand held to the glass
+    const coach = tr.vehicles[4]!;
+    const y = coach.model.decks.at(-1)!.y;
+    const looks = ['townswoman_a', 'townsman_b', 'miner'];
+    // (three cars ahead, behind glass and dust: one after another once the ride is under way, not all in the first frame)
+    looks.forEach((k, i) => this.st.later(1 + i * 0.5, () => {
+      if (this.on) this.st.cast.bring(`coach${i}`, lookFor(k), 40 + i, coach.node).at(i % 2 ? 0.7 : -0.7, y, 1.6 - i * 1.6, i % 2 ? Math.PI / 2 : -Math.PI / 2).anim.play('sit', { exclusive: false });
+    }));
   }
 
   private hang(): void {

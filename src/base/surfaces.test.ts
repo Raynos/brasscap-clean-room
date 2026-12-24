@@ -18,10 +18,17 @@ it('a blocked or stalled worker leaves all textures available to the local build
   vi.stubGlobal('Worker', class { constructor() { throw Error('blocked'); } });
   await prepareSurfaces();
   const end = vi.fn();
-  vi.stubGlobal('Worker', class { terminate = end; });
+  let late!: { onmessage: (e: { data: unknown }) => void };
+  vi.stubGlobal('Worker', class { terminate = end; constructor() { late = this as unknown as typeof late; } });
   const slow = prepareSurfaces();
   await vi.runAllTimersAsync();
   await slow;
-  expect(end).toHaveBeenCalledOnce();
   expect(surface).toEqual({});
+  // (it was not given up: what comes after all is there for whoever asks then, and the last of it is the end)
+  const [cloud, grain] = [new Uint8Array(4), new Uint8Array(8)];
+  late.onmessage({ data: { cloud } });
+  expect(end).not.toHaveBeenCalled();
+  late.onmessage({ data: { grain } });
+  expect(surface).toEqual({ cloud, grain });
+  expect(end).toHaveBeenCalledOnce();
 });

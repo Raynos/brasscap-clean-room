@@ -31,6 +31,7 @@ import { built, DrawnNear } from './drawn';
 import { PlantLens } from './lens';
 import { programs, readySetting, readyTrain } from './setting';
 import { layBodies, layFirst, laySamples, type Samples } from './samples';
+import { MapRenderer } from '../ui/minimap';
 import { sheetsOnTitle } from '../ui/sheets-on-title';
 import { Combat } from './combat';
 import { DUNGEON_SPAWNS } from './data/dungeon-spawns';
@@ -255,6 +256,7 @@ export class Game {
     const bodies = new Promise<Promise<unknown>[]>((r) => (cast = r)).then((all) => Promise.allSettled(all));
     let placement: ReturnType<typeof prepareWorld> | undefined;
     let line: Promise<typeof import('../world/ride-world')> | undefined;
+    let heights: Promise<void> | undefined;
     let worldProgress = 0, showingWorld = false;
     let ahead: Promise<unknown> = Promise.resolve();
     /** The heights and the light are the bake's own to the last bit. */
@@ -262,6 +264,7 @@ export class Game {
     if (entry) {
       const flags = new URLSearchParams(location.search);
       const { fields, rock, exact } = g.terrain.prime(entry.answer.then(a => a.what === 'new' && !flags.has('opening')));
+      heights = fields;
       line = import('../world/ride-world');
       void line.catch(() => {}); // (asked for again where it is needed)
       // (and first of all the rest of the rock beside the line, which the train slows down without)
@@ -309,6 +312,8 @@ export class Game {
     if (staged) someone = Promise.race([lookout, chosen]);
     // (the train is made ready while the ground is on its way: it has nothing else to wait for but its lamps)
     const coupled = staged ? lamps.then(() => readyTrain(g)).catch((e) => console.warn('The train is made ready with the first picture instead', e)) : undefined;
+    // (and the map in the corner is painted, which the first frame did)
+    if (staged) void Promise.all([coupled, heights]).then(() => MapRenderer.ahead(g.terrain)).catch(() => {});
     // the terrain says 0.1 with its manifest, 0.6 with its data fetched, 1 with its mesh built
     await g.terrain.load((f) => {
       performance.mark('boot:ground ' + f);

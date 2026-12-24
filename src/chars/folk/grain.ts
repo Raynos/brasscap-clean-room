@@ -7,6 +7,7 @@ import { int, texture, vec2 } from 'three/tsl';
 /** `braid` and `brocade` have no picture of their own: they are the plain one with its scrollwork, in gold and tone on tone (mats.ts);
  *  `calico` is the linen one with the sprigs printed on it */
 export const WEAVE = { pores: 0, linen: 1, wool: 2, leather: 3, felt: 4, canvas: 5, strands: 6, plain: 7, braid: 8, brocade: 9, calico: 10 } as const;
+import { surface } from '../../base/surfaces';
 import { grainPixels, S } from './grain-pixels';
 
 let stack: THREE.DataArrayTexture | null = null;
@@ -40,7 +41,7 @@ export function prepareGrain(): Promise<void> {
 function made(pixels?: Uint8Array): THREE.DataArrayTexture {
   if (stack) return stack;
   const n = 8;
-  const px = pixels ?? grainPixels();
+  const px = pixels ?? surface.grain ?? grainPixels();
   stack = new THREE.DataArrayTexture(px, S, S, n);
   stack.format = THREE.RGBAFormat;
   stack.wrapS = stack.wrapT = THREE.RepeatWrapping;

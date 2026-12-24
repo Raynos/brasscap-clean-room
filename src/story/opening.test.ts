@@ -64,7 +64,7 @@ describe('the opening', () => {
   });
 
   it.each(['roof', 'river'] as const)('shows the posed roof immediately but protects the river cut (%s)', mode => {
-    const black = vi.fn(), later = vi.fn(), cutArm = vi.fn(), copy = vi.fn();
+    const black = vi.fn(), later = vi.fn(), cutArm = vi.fn(), copy = vi.fn(), bring = vi.fn(() => ({ at: () => ({ anim: { play() {} } }) }));
     const pos = { x: 23, y: 14, z: 9 };
     const car = { off: 0, yaw: 0, frame: { y: 1 }, model: { decks: [{ y: 1, maxZ: 4 }] } };
     const opening: Opening = Object.assign(Object.create(Opening.prototype), {
@@ -73,7 +73,7 @@ describe('the opening', () => {
         player: { pos }, gfx: { camera: { position: { copy } } }, cam: { cutArm }, terrain: {}, mobs: { spawn() {} },
         hud: { root: { classList: {contains: () => true} } },
       },
-      st: { signal() {}, keyName: () => 'Walk', page: { black, hint() {} }, later, cast: { bring: () => ({ at: () => ({ anim: { play() {} } }) }) } },
+      st: { signal() {}, keyName: () => 'Walk', page: { black, hint() {} }, later, cast: { bring } },
       put() {}, hang() {}, storm() {},
     });
     opening.start(mode);
@@ -84,6 +84,12 @@ describe('the opening', () => {
       expect(opening.waitingForCue).toBe(false);
       expect(cutArm).toHaveBeenCalledWith(2.1, 0.2);
       expect(copy).toHaveBeenCalledWith(pos);
+      // (the people in the coach are sculpted one by one once it rolls, none of them in the first frame)
+      expect(bring).not.toHaveBeenCalled();
+      const coach = later.mock.calls.slice(-3);
+      expect(new Set(coach.map(([t]) => t)).size).toBe(3);
+      for (const [t, come] of coach) (expect(t).toBeGreaterThanOrEqual(1), come());
+      expect(bring).toHaveBeenCalledTimes(3);
     } else {
       expect(cutArm).not.toHaveBeenCalled();
       expect(copy).not.toHaveBeenCalled();

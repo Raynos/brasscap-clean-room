@@ -210,9 +210,24 @@ export class MapRenderer {
     return this.relief !== null;
   }
 
+  /** One painted before there is a HUD to show it, for whichever is drawn first over the same land. */
+  private static early: MapRenderer | null = null;
+  /** Paint it now, while the page waits for something else: a third of a second on a slow phone, which fell to the first frame. */
+  static ahead(terrain: { heightAt(x: number, z: number): number }): void {
+    (MapRenderer.early = new MapRenderer(terrain)).build();
+  }
+
   /** Paint the relief and the sheet. Called lazily by the first draw. */
   build(): void {
     if (this.relief) return;
+    const early = MapRenderer.early;
+    if (early?.terrain === this.terrain) {
+      this.relief = early.relief;
+      this.heights = early.heights;
+      this.glyphs = early.glyphs;
+      MapRenderer.early = null;
+      return;
+    }
     const t0 = performance.now();
     this.relief = this.paintRelief();
     inkGround(this.relief, this.terrain);
