@@ -99,6 +99,8 @@ export interface Firsts {
   waiting: number;
   /** What draws this thing in the picture, if not it itself (render/bunch.ts): that is made ready in its place. */
   drawnAs: ((o: THREE.Object3D) => THREE.Object3D | null) | null;
+  /** Things are being made ready: whoever leaves out what is not in the picture must not (render/bunch.ts). */
+  making: boolean;
   /** What had to be drawn at once in play and had no program yet: each of these held a frame. */
   missed: string[];
 }
@@ -132,7 +134,7 @@ export function spread(renderer: any): Firsts {
   /** how the scene itself is drawn, for `ahead` to make things ready the same way */
   let picture: any = null;
 
-  const F: Firsts = (made = { on: false, ahead, settle, room: () => 2, ready: isMade, first, log: null, putOff: 0, waiting: 0, drawnAs: null, missed: [] });
+  const F: Firsts = (made = { on: false, ahead, settle, room: () => 2, ready: isMade, first, log: null, putOff: 0, waiting: 0, drawnAs: null, making: false, missed: [] });
 
   // ---- a program once made is kept
   const releasePipeline = pipelines._releasePipeline;
@@ -509,6 +511,7 @@ export function spread(renderer: any): Firsts {
     }
     batch.children = some;
     calls++;
+    F.making = true;
     try {
       r.outputColorSpace = picture.space;
       r.setRenderTarget(picture.target);
@@ -517,6 +520,7 @@ export function spread(renderer: any): Firsts {
       r._callDepth = picture.depth - 1;
       r.compileAsync(batch, picture.camera, picture.scene).catch((e: unknown) => console.warn('firsts: made on first sight instead', e)).finally(() => calls--);
     } finally {
+      F.making = false;
       r._createObjectPipeline = queue;
       r._callDepth = was.depth;
       r.contextNode = was.node;
