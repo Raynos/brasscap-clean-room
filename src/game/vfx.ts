@@ -913,7 +913,7 @@ export class Vfx {
     // (over the shoulder of whoever fires it the star's middle is a flat plate a hand across: rays alone, and small)
     const close = smoke === 'none';
     const k = THREE.MathUtils.clamp(dist * 0.072, 0.078, 0.34) * (split ? 1.58 : close ? 0.55 : own && gun === 'revolvers' ? 1.4 : 1);
-    this.star(at, { n: 5, r: k, w: k * (rifle ? 0.077 : 0.13), life: 0.05, hole: 0.06, dir, tongue: close ? k * 0.9 : k * 1.91, core: close ? 0 : 0.23, c0: [2.1, 0.47, 0.05], c1: [4.3, 2.15, 0.54], add: true, tip: 0, near: !own });
+    this.star(at, { n: 5, r: k, w: k * (rifle ? 0.077 : 0.13), life: 0.05, hole: 0.06, dir, tongue: close ? k * 0.9 : k * 1.91, core: close ? 0 : own ? 0.34 : 0.23, c0: [2.1, 0.47, 0.05], c1: [4.3, 2.15, 0.54], add: true, tip: 0, near: !own });
     if (split) {
       for (let s = -1; s <= 1; s += 2) {
         _p4.copy(dir).addScaledVector(_u, s * 0.245).normalize();
@@ -1462,7 +1462,9 @@ export class Vfx {
       for (let i = 0; i < s.n; i++) {
         const ang = fan > 0 ? a0 + ((i + 0.5 + 0.5 * (hash(i, s.seed) - 0.5)) / s.n - 0.5) * 2 * fan : s.seed * 6.2832 + ((i + 0.4 * hash(i, s.seed)) / s.n) * 6.2832;
         const reach = s.r * (0.55 + 0.45 * hash(i + 17, s.seed)) * (fan > 0 ? 1.25 - 0.5 * Math.abs((i + 0.5) / s.n - 0.5) : 1);
-        const r0 = reach * (s.hole + (0.62 - s.hole) * e);
+        // (off the drifter's own barrel, a hand from the eye, the rays keep their feet in the fire: let go of,
+        // they were five loose paper triangles about an empty middle)
+        const r0 = reach * (s.hole + (0.62 - s.hole) * e * (s.near ? 1 : 0.3));
         const r1 = reach * (0.6 + 0.4 * e);
         const hw = s.w * (1 - u * 0.9);
         const cx = Math.cos(ang);
