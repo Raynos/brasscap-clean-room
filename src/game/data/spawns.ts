@@ -208,7 +208,7 @@ export const SPAWN_REGIONS: SpawnRegion[] = [
     pack('chimney_rattlers', 172, 8, [RAT, RAT, RAT], { r: 6 }),
     // (well off the bottle fence, and out of the line of the shots at it: the misses woke them behind it, and they
     // broke up the shooting match. And off the way Amos walks you home by)
-    pack('cellar_rattlers', 134, 113, [RAT, RAT, RAT], { r: 4 }),
+    pack('cellar_rattlers', 136, 104, [RAT, RAT, RAT], { r: 4 }),
   ]),
 
   // ======================================================== The Needles, 4-6
@@ -294,8 +294,8 @@ export const SPAWN_REGIONS: SpawnRegion[] = [
     // the street itself belongs to what lives in the ground.
     camp('west_end', 146.5, 275.8, [RIF, DYN, RIF], { y: 125.3, r: 2.2 }),
     // (in the open street by the gallows, where the hunt's waypoint stands: under
-    // the chapel floor they came up on its roof, and nobody found them there)
-    pack('bench_wyrms', 180.6, 273.4, [DWY, DWY, DWY], { y: 123, r: 2.4 }),
+    // the chapel floor they came up on its roof, and nobody found them there; three metres on, one lay in the bank)
+    pack('bench_wyrms', 180.6, 276.2, [DWY, DWY, DWY], { y: 123.2, r: 2 }),
     pack('gallows_scorpions', 163, 281, [SCO, SCO], { y: 123, r: 2 }),
     line('east_riflemen', 215, 236, 215, 241, [RIF, RIF], { y: 125.5, yaw: N }),
     lone('ledge_cougar', 211, 254, COU, { y: 122.5, yaw: N }),

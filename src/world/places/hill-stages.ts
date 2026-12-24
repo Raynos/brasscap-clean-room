@@ -24,8 +24,8 @@ export const CREW = { x: 148.7, z: 226.3 } as const;
 /** The chapel's open front, its middle (boothill.ts buildChapel), and the undertaker's door. */
 const CHAPEL = { x: 140.8, z: 229.8 } as const;
 const UNDERTAKER = { x: 159, z: 238 } as const;
-/** Lamps beside the way from the arch down to the yard, clear of it. */
-const LAMPS: readonly (readonly [number, number, number])[] = [[121.6, 198.9, 0], [130.6, 200.9, W], [136.0, 211.4, E], [141.0, 219.4, E], [149.6, 221.9, W], [155.4, 235.4, W]];
+/** Lamps beside the way from the arch down to the yard, clear of it, and of the robbers' haul at (137, 211) (game/data/roadside.ts). */
+const LAMPS: readonly (readonly [number, number, number])[] = [[121.6, 198.9, 0], [130.6, 200.9, W], [137.9, 214.4, E], [141.0, 219.4, E], [149.6, 221.9, W], [155.4, 235.4, W]];
 
 /** A headboard with a rounded top, its foot at the origin, facing +z. */
 function headboard(m: MeshBuilder, w: number, h: number, col: Col): void {

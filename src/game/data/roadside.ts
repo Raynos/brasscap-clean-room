@@ -122,6 +122,27 @@ export const ROADSIDE: readonly Roadside[] = [
   { id: 'needles_cache', kind: 'loot', on: ['mq03.0+'], x: 303, z: 92, r: 16, props: [['stones', 304.6, 93.6, 0.5]], play: { t: 'loot', box: 'tapley_cache' } },
   // ---------------------------------------------------------------- quest 5: up through the Mission, and home again
   {
+    // (off the hanging tree while all of it is in view, and low along the lip of the draw; in the yard past the arch the vultures would be first)
+    id: 'hanging_crows', kind: 'wildlife', on: ['mq05.3'], x: 104, z: 186, r: 9,
+    play: { t: 'burst', from: [109.5, 255, 181.5], to: [130, 254, 184], n: 12, dark: true },
+  },
+  {
+    // (under the butte, past the arch: the last of the robbers has let it fall)
+    id: 'graves_haul', kind: 'wreck', on: ['mq05.3+'], late: true, x: 136.8, z: 211, r: 9,
+    props: [['crate', 136.8, 211, 0.9], ['sack', 137.7, 212.2, 0.3], ['sack', 136.9, 209.6, 2.1]],
+    play: {
+      t: 'read', label: 'Look in the crate', title: 'What the robbers dug up',
+      lines: [
+        'Rings, a set of teeth, eleven brass buttons, all tipped in together, with the clay still on them.',
+        'A watch, stopped. Inside the lid: AMBROSE. COME HOME FOR SUPPER. YOUR DOT.',
+      ],
+      choices: [
+        { label: 'Bury it again', value: 'buried', reward: { xp: 0.04 }, toast: 'Back in the ground, with a stone on it.' },
+        { label: 'Take the rings', value: 'took', reward: { money: 26 } },
+      ],
+    },
+  },
+  {
     id: 'mission_book', kind: 'wreck', on: ['mq05.4+'], x: 75.8, z: 242.6, y: 291, r: 8, props: [['ledger', 75.8, 242.6, W]],
     play: {
       t: 'read', label: 'Read the counting book', title: 'The Deacon’s counting book',
