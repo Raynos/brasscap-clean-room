@@ -152,6 +152,40 @@ describe("Ma Hobb's wharf", () => {
     expect(w.gone).toBe(0);
   });
 
+  it('nobody walks into the cage while she fights: nothing of hers reaches them in there, and shots go in and out of its door as before', () => {
+    const p = a.player.pos;
+    const push = (x: number, z: number) => {
+      const y = a.g.cam.yaw;
+      input.inject.move(-(x * Math.cos(y) - z * Math.sin(y)), x * Math.sin(y) + z * Math.cos(y));
+    };
+    // (its walls and its open door, as world/places/houses.ts builds them)
+    for (const [x, z, hx, hz] of [[0, -0.95, 1, 0.06], [0, 0.95, 1, 0.06], [-0.95, 0, 0.06, 1], [0.95, -0.68, 0.06, 0.28], [0.95, 0.72, 0.06, 0.24]] as const)
+      a.g.physics.addBox(new THREE.Vector3(CAGE.x + x, DECK.y + 1.2, CAGE.z + z), new THREE.Vector3(hx, 1.2, hz));
+    step(DT);
+    for (const z of [-0.25, 0.04, 0.3]) {
+      a.player.teleport(90.5, DECK.y, CAGE.z + z, 0);
+      let least = 99;
+      for (let i = 0; i < 120; i++) {
+        m.held = true;
+        push(-1, 0);
+        step(DT);
+        if (Math.abs(p.z - CAGE.z) < 0.9) least = Math.min(least, p.x);
+      }
+      expect(least).toBeLessThan(90);
+      expect(least, 'in at the door').toBeGreaterThan(CAGE.x + 1);
+    }
+    const eye = new THREE.Vector3(90.5, DECK.y + 1.4, CAGE.z);
+    expect(a.g.physics.lineOfSight(eye, new THREE.Vector3(CAGE.x, DECK.y + 1.4, CAGE.z))).toBe(true);
+    input.inject.move(0, 0);
+  });
+
+  it('and whoever stands in it when the wharf is laid is put out at the door, not shut in', () => {
+    const w2 = new HobbWharf(a.game);
+    a.player.teleport(CAGE.x, DECK.y, CAGE.z, 0);
+    w2.update(DT);
+    expect(a.player.pos.x).toBeGreaterThan(CAGE.x + 1.4);
+  });
+
   it('the burning deck gives a second to step off before it hurts, each time, and then it does hurt', () => {
     m.setAggro(true);
     m.held = true;
