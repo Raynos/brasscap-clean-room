@@ -611,7 +611,8 @@ function gather(list: Item[], depth: number, shadow: boolean, r: any, scene: THR
   // (what `it.z` is divided by for a thing's height in dots)
   const dots = seen && tier.dots ? camera.projectionMatrix.elements[5]! * (r._currentRenderContext?.height ?? 0) : 0;
   // (its program is made beside the game like any other: till it is there each body is drawn by itself)
-  const many = seen && crowd && tier.crowdFrom < Infinity && scene === crowd.mesh.parent && ready(crowd.mesh as unknown as Stand, id, r, lights, passId) ? crowd : null;
+  // (the see-through things come in a list of their own, after: the crowd stays as it was drawn)
+  const many = seen && crowd && list.length > 0 && !list[0]!.material.transparent && tier.crowdFrom < Infinity && scene === crowd.mesh.parent && ready(crowd.mesh as unknown as Stand, id, r, lights, passId) ? crowd : null;
   if (many) {
     many.begin();
     _eye.setFromMatrixPosition(camera.matrixWorld);
