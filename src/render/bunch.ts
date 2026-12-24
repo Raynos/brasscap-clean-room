@@ -600,7 +600,7 @@ function gather(list: Item[], depth: number, shadow: boolean, r: any, scene: THR
   const moving = shadow && byView(r, scene, camera);
   if (moving) box.setFromProjectionMatrix(_m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth);
   // (the picture itself, whose view has just been noted)
-  const seen = tier.phone && !shadow && depth === picture && (camera as THREE.PerspectiveCamera).isPerspectiveCamera;
+  const seen = tier.phone && !shadow && !r.firsts?.making && depth === picture && (camera as THREE.PerspectiveCamera).isPerspectiveCamera;
   // (what `it.z` is divided by for a thing's height in dots)
   const dots = seen && tier.dots ? camera.projectionMatrix.elements[5]! * (r._currentRenderContext?.height ?? 0) : 0;
   for (let i = 0; i < list.length; i++) {
