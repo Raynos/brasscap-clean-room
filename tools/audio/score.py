@@ -41,7 +41,9 @@ RATE, FRAME = 32000, 1152
 KBIT = {"base": 96, "drums": 48}
 LUFS = -20.0
 # (takes with more flat peaks than a quiet tune can hide)
-MEND = {"canyon_iron/2"}
+MEND = {"canyon_iron/2", "ending_iron/2"}
+# (a tune on G, C, D and B flat, with hardly a third in it: the scale finder says G major, and it has no B. The four notes are G, B flat, C, D)
+KEYS = {"ending_iron/2": (5, "G minor")}
 # who carries the four notes besides the theme: the canyon, the mine, Boot Hill, the count at the end
 KIN = ("sorrow", "hollow", "boothill", "count")
 NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
@@ -205,6 +207,7 @@ def look(only):
                 m = librosa.resample(x.mean(1), orig_sr=sr, target_sr=22050)
                 i, tp, lra = lufs(x, sr)
                 key, name, sure = key_of(m, 22050)
+                key, name = KEYS.get(plain(k), (key, name))
                 seen[k] = {"track": track, "loop": loop_of(x, sr), "key": key, "keyname": name, "sure": round(sure, 3), "lufs": i, "peak": tp, "lra": lra, **faults(x, sr)}
                 cache.write_text(json.dumps(seen, indent=1))
             s = seen[k]

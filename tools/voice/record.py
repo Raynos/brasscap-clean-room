@@ -30,10 +30,10 @@ RUN = "bin/speech/run.sh"
 VOX = "--model ~/projects/weights/store/voxcpm2-mlx"
 TAKES = {"vox": 3, "drama": 3}
 # the quests whose words are final: only these are listened to, recorded and cut
-QUESTS = (*range(1, 15), *range(21, 36), *range(41, 45), *range(51, 58), *range(61, 64), *range(71, 100))
-# what is recorded first: the ending's new lines (99); the story; then the rooms off Main Street, the Assay Office (97) after the rest; then small talk
+QUESTS = (*range(1, 15), *range(21, 36), *range(41, 45), *range(51, 58), *range(61, 64), *range(71, 102))
+# what is recorded first: the ending's new lines (99); the story; then the rooms off Main Street, the Assay Office (97) after the rest, what is said over things bought (100); then small talk
 def turn(n):
-    return -1 if n == 99 else 0 if n < 71 else 1 if n in (95, 96, 98) else 2 if n == 97 else 9
+    return -1 if n == 99 else 0 if n < 71 else 1 if n in (95, 96, 98) else 2 if n == 97 else 3 if n == 100 else 9
 
 
 # (words that wait for something)
