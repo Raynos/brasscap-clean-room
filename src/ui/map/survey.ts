@@ -1,5 +1,6 @@
 // The guide is an illustration, not a projection. Its little cuts are
 // registered individually to the survey. All distances stay in world metres.
+import { cutOut } from './cut-out';
 import { DOORS } from '../../game/rpg/townlife-logic';
 import { inWorkings, MINE_REGIONS } from '../../game/rpg/region-label';
 import { MISSION_DOOR } from '../../game/ride-solids';
@@ -181,8 +182,10 @@ export function fitScale(w: number, h: number): number {
   return Math.min(w / 500, (h - 22) / 340);
 }
 
+type Sheet = HTMLCanvasElement | ImageBitmap;
+
 export class Survey {
-  private pencil?: HTMLCanvasElement;
+  private pencil?: Sheet;
   private pending = new Set<string>();
   private bleed = 0;
   private opened = false;
@@ -196,52 +199,44 @@ export class Survey {
     this.opened = false;
   }
   private page?: HTMLImageElement;
-  private prints?: HTMLCanvasElement;
+  private prints?: Sheet;
   private requested = false;
   load(redraw: () => void): void {
     if (this.requested) return;
     this.requested = true;
-    for (const name of ['paper', 'cuts']) {
+    const url = (name: string) => new URL(`${import.meta.env.BASE_URL}map/${name}.webp`, location.href).href;
+    const paper = new Image();
+    // (unpacked beside the game, and not as it is first drawn)
+    paper.onload = () => void paper.decode().catch(() => {}).then(() => {
+      this.page = paper;
+      redraw();
+    });
+    paper.src = url('paper');
+    const put = ([prints, pencil]: [Sheet, Sheet]): void => {
+      this.prints = prints;
+      this.pencil = pencil;
+      redraw();
+    };
+    const here = (): void => {
       const im = new Image();
-      im.onload = () => {
-        if (name === 'paper') this.page = im;
-        else {
-          const cv = document.createElement('canvas');
-          cv.width = im.width; cv.height = im.height;
-          // (its points are read back below: kept off the graphics chip, or the page waits 145 ms for them)
-          const c = cv.getContext('2d', { willReadFrequently: true })!;
-          c.drawImage(im,0,0);
-          c.globalCompositeOperation = 'destination-in';
-          for (let i = 0; i < cuts.length; i++) {
-            c.save();
-            c.setTransform(96,0,0,66,(i%3)*192+96,Math.floor(i/3)*132+66);
-            c.beginPath(); c.rect(-1,-1,2,2); c.clip();
-            const g = c.createRadialGradient(0,0,.48,0,0,1);
-            g.addColorStop(0,'#000'); g.addColorStop(1,'transparent');
-            c.fillStyle = g; c.fillRect(-1,-1,2,2);
-            c.restore();
-          }
-          this.prints = cv;
-          // A pencil rubbing of the same cut. Only edges keep their ink.
-          const outline = document.createElement('canvas');
-          outline.width = cv.width;
-          outline.height = cv.height;
-          const pencil = outline.getContext('2d')!;
-          const pixels = c.getImageData(0, 0, cv.width, cv.height);
-          const ink = pixels.data;
-          for (let i = 0; i < ink.length; i += 4) {
-            const value = ink[i+1]!;
-            const diff = Math.abs(value - (ink[i+5] ?? value)) + Math.abs(value - (ink[i+4*cv.width+1] ?? value));
-            ink[i+3] = ink[i+3]! * Math.min(.87, diff / 98 + (210 - value) / 475);
-            ink[i] = 70; ink[i+1] = 40; ink[i+2] = 19;
-          }
-          pencil.putImageData(pixels,0,0);
-          this.pencil = outline;
-        }
-        redraw();
-      };
-      im.src = import.meta.env.BASE_URL + 'map/' + name + '.webp';
+      im.onload = () => put(cutOut(im, cuts.length, (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h })));
+      im.src = url('cuts');
+    };
+    if (typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined') return here();
+    let worker: Worker;
+    try {
+      worker = new Worker(new URL('./cut-out.worker.ts', import.meta.url), { type: 'module' });
+    } catch {
+      return here();
     }
+    const end = (both: [ImageBitmap, ImageBitmap] | null): void => {
+      worker.terminate();
+      if (both) put(both);
+      else here();
+    };
+    worker.onerror = worker.onmessageerror = () => end(null);
+    worker.onmessage = ({ data }) => end(data);
+    worker.postMessage({ url: url('cuts'), n: cuts.length });
   }
 
   draw(c: Brush, w: number, h: number, ox: number, oy: number, s: number, relief: HTMLCanvasElement, layer: Layer, ground: Ground, marks: readonly MapMark[]): void {
@@ -299,7 +294,7 @@ export class Survey {
         if (layer !== 'All' && placeLevel(p,ground) !== layer) continue;
         const r = size * s * 1.2;
         const x = ox+p.x*s, y = oy+p.z*sy;
-        const draw = (source: HTMLCanvasElement) => c.drawImage(source,i%3*192,Math.floor(i/3)*132,192,132,x-r/2,y-r*.54,r,r*.6875);
+        const draw = (source: Sheet) => c.drawImage(source,i%3*192,Math.floor(i/3)*132,192,132,x-r/2,y-r*.54,r,r*.6875);
         const found = marks.some(m => m.id === id && m.discovered);
         const fresh = this.pending.has(id);
         if (!found || fresh) draw(this.pencil!);
