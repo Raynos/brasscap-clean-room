@@ -5,6 +5,7 @@
 //
 // Each is made by whatever makes the real one, so that they are of a kind. None is ever shown.
 import * as THREE from 'three';
+import { flameSheets } from './fires';
 import { buildCreature } from '../chars/creatures';
 import { castsDynamic } from '../render/shadows';
 import { foeFor, foeReady } from '../chars/folk/foe';
@@ -168,6 +169,8 @@ function* all(g: Game): Generator<THREE.Object3D | null> {
   tooth.castShadow = tooth.receiveShadow = true;
   yield tooth;
   if (g.cam.plants) yield* g.cam.plants.samples();
+  // (the bosses' fires: fires.ts)
+  yield flameSheets(1);
   // ---- the scenes' stuff
   for (const m of [flesh(), hide(), cloth(), metal(), glaze(), hemp(), glass(), ember(0xffffff, 1), flame(), fire()]) yield new THREE.Mesh(s, m);
   // (hands: src/story/props/hand.ts; and bodies made in code, chars/humanoid.ts)
