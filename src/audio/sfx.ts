@@ -1412,7 +1412,8 @@ const META: Partial<Record<SfxName, Meta>> = {
   hoof: { ...STEP, prio: 3, range: 60, ref: 4, vol: 0.8 }, hoof_rock: { ...STEP, prio: 3, range: 80, ref: 4, vol: 0.8, send: 0.12 }, hoof_wood: { ...STEP, prio: 3, range: 80, ref: 4, vol: 0.85, send: 0.1 },
   whinny: { ...CREATURE, range: 120 }, snort: { ...CREATURE, range: 40, ref: 3 }, mount: { ...MECH, range: 30 },
   mare_bell: { ...STEP, prio: 2, range: 34, ref: 3, vol: 0.7, pv: 0.01, send: 0.1 }, piano_roll: { prio: 6, range: 44, ref: 5, send: 0.2, pv: 0, loose: 0, vol: 0.8 },
-  fiddle_reel: { prio: 5, range: 40, ref: 5, send: 0.25, pv: 0, loose: 0, vol: 0.55 }, fiddle_tune: { prio: 6, range: 44, ref: 6, send: 0.3, pv: 0, loose: 0, duck: 0.35, vol: 0.7 },
+  // (both stand at three metres where the piano does, so that a line spoken beside them is clear)
+  fiddle_reel: { prio: 5, range: 40, ref: 5, send: 0.25, pv: 0, loose: 0, vol: 0.31 }, fiddle_tune: { prio: 6, range: 44, ref: 6, send: 0.3, pv: 0, loose: 0, duck: 0.35, vol: 0.29 },
   tack: { ...STEP, prio: 1, range: 14 }, breath: { ...STEP, prio: 1, range: 18, pv: 0.12 },
   whistle_long: { prio: 9, range: 250, ref: 40, send: 0.9, pv: 0, duck: 0.15, loose: 0, vol: 0.8 },
   whistle_1: { prio: 9, range: 250, ref: 40, send: 0.9, pv: 0, duck: 0.15, loose: 0, vol: 0.8 }, whistle_2: { prio: 9, range: 250, ref: 40, send: 0.9, pv: 0, duck: 0.15, loose: 0, vol: 0.8 },
