@@ -137,13 +137,15 @@ function inside(c: Ctx): number {
 }
 
 /**
- * How far under a point of the line a post goes: a foot into the ground, and where the line runs straight over a dip or
- * the shoulder of a slope, down to it. (With one length for all, some stood with their cut feet in the air.)
+ * How far under a point of the line a post goes that would stand `deep` in level ground, when the line is `drop` over the
+ * land there: down to it, where the line runs straight over a dip or the shoulder of a slope. (With one length for all,
+ * some stood with their cut feet in the air.) Past a cliff's edge the land is a canyon's floor, and no post goes to that.
  */
-function foot(c: Ctx, p: V3, deep: number): number {
-  const drop = p[1] + c.mid[1] - c.d.ground.heightAt(p[0] + c.mid[0], p[2] + c.mid[2]);
+export function footDepth(drop: number, deep: number): number {
   return drop > 0.02 && drop < 2.6 ? drop + deep : deep;
 }
+
+const foot = (c: Ctx, p: V3, deep: number): number => footDepth(p[1] + c.mid[1] - c.d.ground.heightAt(p[0] + c.mid[0], p[2] + c.mid[2]), deep);
 
 /** A post on the line at p: sawn square, dark at the foot where the damp is, its cut top pale. */
 function post(c: Ctx, p: V3, w: number, h: number, k: number): void {
