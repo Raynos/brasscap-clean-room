@@ -6,7 +6,7 @@
 import type { SceneDef } from './scene-def';
 import { ABOARD, CROWE, FALLS, RISES, SCALES, WAKES } from './second-half';
 import { COUNT } from './roll';
-import { BESS, COACH, CORD, DAYLIGHT, DEACON, EMPTY, HAND, HOBB, KNOCK, LIFT } from './sets/marks';
+import { BESS, COACH, CORD, DAYLIGHT, DEACON, EMPTY, HAND, HOBB, HOMECOMING, KNOCK, LIFT } from './sets/marks';
 import { lineSecs } from './script';
 
 /** Lines one after another from `t`, each given its time and a gap. */
@@ -264,6 +264,15 @@ export const SCENES: readonly SceneDef[] = [
     lines: [{ t: COUNT.sam + 1.9, id: '13.46' }, { t: COUNT.more, id: '13.50' }, { t: COUNT.length + 0.1, id: '13.51' }],
     events: [{ t: 0, do: 'hush' }, { t: 0, do: 'roll' }, { t: COUNT.length + 1.1, do: 'here' }],
     tap: { t: COUNT.length, label: 'Here.' },
+  },
+  // 13, after Ada has paid: Main Street with everybody home (sets/homecoming.ts). Nobody says anything
+  {
+    id: 'homecoming',
+    length: HOMECOMING.end,
+    shots: [
+      { t: 0, frame: ['you'], laid: { in: 'world', from: [226.8, 254.5, 115.7], look: [228.2, 251.4, 92], to: [227.4, 253.0, 114.2], lookTo: [228.4, 251.2, 90], sway: 0.004 }, fov: 48, tall: { fov: 66 } },
+      { t: HOMECOMING.among, frame: ['you'], laid: { in: 'world', from: [226.0, 251.5, 104.4], look: [229.4, 251.1, 97.8], to: [225.6, 251.5, 101.6], lookTo: [229.4, 251.1, 97.4], ease: 'even', sway: 0.005 }, fov: 40, tall: { fov: 56 } },
+    ],
   },
 ];
 

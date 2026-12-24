@@ -116,8 +116,10 @@ def head(g, c, level, stubble=.5, flush=1., hair=True):
     if level < 2:
         for e in g.eyes:
             R = g.radius + .25
-            for a0, a1, col, rough in ((0, 5.2, (.012, .010, .010), .16), (5.2, 13.5, c['iris'], .2), (13.5, 58, (.40, .36, .32), .32)):
-                q = lathed(e, [(R * np.sin(np.radians(a)), R * np.cos(np.radians(a))) for a in ((a0, a1) if a1 < 50 else (a0, 34, a1))], 9, col, 'plain', rough, bone((HEAD, 1)), axis=(0, 0, 1), ahead=(0, 1, 0))
+            # (as wide as in the named people's eyes, seen.py: an iris half that size is a stare)
+            for a0, a1, col, rough in ((0, 11.5, (.012, .010, .010), .16), (11.5, 28, c['iris'], .2), (28, 58, (.40, .36, .32), .32)):
+                q = lathed(e, [(R * np.sin(np.radians(a)), R * np.cos(np.radians(a))) for a in ((a0, a1) if a1 < 50 else (a0, 42, a1))], 9, col, 'plain', rough, bone((HEAD, 1)), axis=(0, 0, 1), ahead=(0, 1, 0))
+                q.whole = a1 < 50  # (small and dark: the first thing `slim` would take, and then the eye is white)
                 out.append(g.placed(q))
         out += [g.placed(q) for q in brows(g, c)]
     return out
@@ -157,7 +159,8 @@ def patch(g, where, up, colour, weave, rough, folds=0., ends=6.):
 
 
 def beard(g, c, level, full=13., long_=0., colour='hair'):
-    q = patch(g, lambda P: np.minimum.reduce([(-40 - P[:, 1]) * .8 + 26 * np.exp(-((np.abs(P[:, 0]) - 66) / 14) ** 2), P[:, 2] + 66, P[:, 1] + 138, np.hypot(P[:, 0] / 1.5, P[:, 1] - g.seam) - 6.5]), full, c[colour], 'strands', .85, folds=3.)
+    """low on the cheeks, up before the ears, and open round the lips (as high as the nose all across, it was a black mask from 5 m)"""
+    q = patch(g, lambda P: np.minimum.reduce([(np.interp(np.abs(P[:, 0]), [0, 16, 26, 34, 50, 60, 72], [g.seam + 17, g.seam + 15, g.seam + 3, g.seam - 6, -56, -30, -6]) - P[:, 1]) * .8, P[:, 2] + 66, P[:, 1] + 138, np.hypot(P[:, 0] / 2.6, P[:, 1] - g.seam) - 7.5]), full, c[colour], 'strands', .85, folds=3.)
     return [q]
 
 

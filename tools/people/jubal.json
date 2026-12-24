@@ -1,0 +1,37 @@
+{
+ "name": "jubal",
+ "views": { "quarter": [1100, 90, 1640, 630] },
+ "mirror": true,
+ "shut": true,
+ "root": [0.30, 0.28, 0.26],
+ "hairline": 62,
+ "flatten": 0.65,
+ "lines": 0.9,
+ "white": 1.0,
+ "beard": -84,
+ "full beard": { "much": 0.55, "grey": 1.0, "many": 430, "long": [30, 135], "side": true, "up": 13, "back": 60, "seed": 23 },
+ "moustache": { "grey": 0.95, "wide": 36, "drop": 20, "thick": 7, "many": 120 },
+ "hat": "battered",
+ "outfit": "jubal",
+ "hair": { "cut": "curling", "many": 190, "grey": 0.97, "curl": 2.4, "low": [-34, -78], "start": 54, "seed": 74, "full": 1.3 },
+ "bare": 1.24,
+ "shape": { "0": -1.6, "1": -0.8, "2": 0.4 },
+ "colours": {
+  "hat": "4a3527", "band": "33261f", "shirt": "7c2d25", "trousers": "574733", "patch": "3f3734", "patch2": "6b5436", "belt": "4a3323",
+  "brass": "b98f4d", "boots": "3d2c22", "lace": "2b211a", "scarf": "3c4c66", "sack": "8d7b58", "pan": "6f7478", "rope": "a58a5c",
+  "powder": "a3322a", "iron": "5f5c58", "wood": "5d4a33"
+ },
+ "look": {
+  "iris": [0.17, 0.20, 0.17], "ring": [0.04, 0.05, 0.05],
+  "hairRoot": [0.30, 0.285, 0.26], "hairTip": [0.46, 0.43, 0.38],
+  "grey": [0.50, 0.475, 0.43], "gloss": 0.25
+ },
+ "rest": { "smileL": 0.22, "smileR": 0.12, "browUp": 0.35, "squint": 0.12 },
+ "parts": { "guns": 0, "skirt": false, "tails": false },
+ "tidy": true,
+ "levels": [
+  { "hands": 2200, "wear": 10300 },
+  { "flesh": 3600, "hands": 700, "hair": 2300, "wear": 5800 },
+  { "flesh": 560, "hands": 110, "hair": 320, "wear": 1050 }
+ ]
+}

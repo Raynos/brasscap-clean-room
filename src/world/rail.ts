@@ -137,7 +137,9 @@ export function buildRailroad(d: Dresser, keep: KeepOut[]): Railroad {
     // ballast under grade and tunnel; a trestle carries its ties on timber
     const bal: { p: [number, number, number]; col: Col; gloss: number }[][] = [];
     const flush = () => {
+      m.grainPush(3);
       if (bal.length > 1) m.grid(bal, false, false);
+      m.grainPop();
       bal.length = 0;
     };
     for (let r = 0; r <= rows; r++) {

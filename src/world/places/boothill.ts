@@ -24,6 +24,7 @@ import { GROUPS_WORLD } from '../../physics/physics';
 import { CELL, type Dresser } from '../dress';
 import { crag } from './crag';
 import { building } from './frontier';
+import { hillStages } from './hill-stages';
 import { WOOD, barrel, crate, lanternBody, made } from '../props/town';
 import { familyRail, gravePiece } from './graves';
 import { roadEdge } from '../roads';
@@ -2061,7 +2062,9 @@ function buildOpenGraves(d: Dresser): void {
       for (const sx of [-1, 1]) tbox(m, sx * 0.2, 0.9, 0, 0.05, 1.9, 0.04, WOOD.raw);
       for (let r = 0; r < 6; r++) tbox(m, 0, 0.25 + r * 0.3, 0, 0.4, 0.04, 0.03, WOOD.raw);
       m.pop();
-      // the first tenant, waiting on two battens with his lid nailed down
+      // the first tenant, waiting on two battens with his lid nailed down (where the ground has fallen away a little)
+      const lie = d.lie(151.7, z, 0, gy);
+      m.push().translate(0, lie(-3.5, 0.05, 0.45, 1), 0);
       tbox(m, -3.5, 0.06, -0.55, 0.9, 0.1, 0.1, WOOD.raw);
       tbox(m, -3.5, 0.06, 0.65, 0.9, 0.1, 0.1, WOOD.raw);
       m.push().translate(-3.5, 0.12 + 0.18, -1.0).rotate(Math.PI / 2, 0, 0).rotate(0, 0, 0.04);
@@ -2071,10 +2074,12 @@ function buildOpenGraves(d: Dresser): void {
       m.push().translate(-3.5, 0, 0.1);
       crown(m, 0.56, 0.7, 0.11, 0.09, 0x4a3a30);
       m.pop();
+      m.pop();
       // rope coiled for the lowering, a lantern for digging late
-      m.cyl(-2.4, 0, 0.1, 1.5, 0.3, 0.3, 8, 0x9a8760, 0);
-      m.cyl(-2.4, 0.1, 0.18, 1.5, 0.24, 0.24, 8, 0x8a7750, 0);
-      lantern(d, m, 3.1, 0, -1.3, false);
+      const coil = lie(-2.4, 1.5, 0.2);
+      m.cyl(-2.4, coil, coil + 0.1, 1.5, 0.3, 0.3, 8, 0x9a8760, 0);
+      m.cyl(-2.4, coil + 0.1, coil + 0.18, 1.5, 0.24, 0.24, 8, 0x8a7750, 0);
+      lantern(d, m, 3.1, lie(3.1, -1.3), -1.3, false);
       // the reservation
       m.box(3.3, 0.6, -2.1, 0.1, 1.6, 0.1, DARKWOOD, 0);
       m.push().translate(3.3, 1.2, -2.03).rotate(0, 0, 0.04);
@@ -2340,6 +2345,7 @@ export function buildBootHill(d: Dresser, keep: KeepOut[]): void {
   buildHangingTree(d);
   buildRobbersDig(d);
   buildCrypt(d);
+  hillStages(d);
   sowGraves(d);
   sowPassRows(d);
   sowTheDead(d, keep);

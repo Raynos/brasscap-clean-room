@@ -62,6 +62,18 @@ export async function foes(): Promise<void> {
     g.gfx.scene.add(b.root);
     return b;
   });
+  if (q.has('still')) { // ?foes=nine&still : the Underhalt's still crowd behind them, some on a bench
+    const { group } = await import('../story/props/passenger');
+    const crowd = COACH.concat(BOXES[0]!).slice(0, 18);
+
+    const mesh = group(crowd, crowd.map((_, i) => {
+      const [across, back] = [((i % 6) - 2.5) * 0.95, 1.2 + 1.3 * Math.floor(i / 6)];
+      const [x, z] = [spot.x + side.x * across - toCam.x * back, spot.z + side.z * across - toCam.z * back];
+      return { at: new THREE.Vector3(x, g.terrain.heightAt(x, z), z), yaw: a + Math.sin(i * 3) * 0.6, seat: i < 6 ? 0.46 : 0 };
+    }));
+    g.gfx.scene.add(mesh);
+    for (const b of bodies) b.root.visible = false;
+  }
   const behind = toCam.clone().multiplyScalar(Math.min(6, dist + 1.5));
   g.player.teleport(spot.x + behind.x, (spot.y ?? g.terrain.heightAt(spot.x, spot.z)) + 0.3, spot.z + behind.z, 0);
   const ui = document.getElementById('ui');

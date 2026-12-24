@@ -49,6 +49,8 @@ const WILD = {
 /** Where the set piece of each lives. */
 const PIECE = { deacon: `null`, thunder: `g.systems.find((s) => s.crashes !== undefined)`, bess: `g.trainFight?.cut`, hobb: `g.systems.find((s) => s.gone !== undefined && s.lit !== undefined)`, lou: `g.systems.find((s) => s.constructor.name === 'LouRing' || (s.from !== undefined && s.way !== undefined))` };
 const SPEED = args.includes('--speed');
+// --nodraw: with a graphics chip that does nothing (tools/bots/nodraw.js): scripts only, no pictures, as many at once as you like (.github/workflows/bosses.yml)
+const NODRAW = args.includes('--nodraw') ? readFileSync(join(ROOT, 'tools/bots/nodraw.js'), 'utf8') : '';
 const PERSON = opt('hands') === 'person', GEAR = opt('kit', 'right');
 /** What a well-geared drifter wears at a level, from the game's own tables. */
 const kitAt = async (level) => {
@@ -70,7 +72,7 @@ try {
     if (GEAR === 'strong') F.lvl = Math.min(20, F.lvl + 3);
     const gear = GEAR === 'below' ? '=' + (await kitAt(F.lvl - 4)) : '';
     const tag = name + (SCREEN === 'phone' ? '' : '_' + SCREEN) + (GEAR === 'right' ? '' : '_' + GEAR) + (PERSON ? '_person' : '');
-    const P = await B.page({ screen: SCREEN, first: SPEED ? FRAMES : '' });
+    const P = await B.page({ screen: SCREEN, first: NODRAW || (SPEED ? FRAMES : '') });
     try {
       await P.open(`play&bosses=all&opening=none&lvl=${F.lvl}&gear${gear}`);
       await P.eval(KIT);
@@ -146,7 +148,7 @@ try {
           speed[wild] = { fps: Math.round((gap.length * 1000) / gap.reduce((a, b) => a + b, 0)), gap: [pick(gap, 0.5), pick(gap, 0.95), pick(gap, 1)], size: await P.eval('__bc.game.gfx.width + "x" + __bc.game.gfx.height'), draws: await P.eval('__bc.game.gfx.stat.draws') };
           console.log('  ', wild, JSON.stringify(speed[wild]));
         }
-        if (t % 15 === 0 && shots < 14) { shots++; await P.shot(join(OUT, 'bosses', `${name}-${String(t).padStart(3, '0')}.jpg`), { px: 1, quality: 72 }); }
+        if (!NODRAW && t % 15 === 0 && shots < 14) { shots++; await P.shot(join(OUT, 'bosses', `${name}-${String(t).padStart(3, '0')}.jpg`), { px: 1, quality: 72 }); }
         // (kept as it goes: a long fight may run out of its seat)
         put(tag, { ...res, wall: Math.round((Date.now() - t0) / 1000) });
         if (res.dead || res.deaths >= 3 || (!res.on && t > 40)) break;

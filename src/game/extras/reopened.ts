@@ -8,7 +8,8 @@ import { nearestTrackS, trackFrame } from '../../world/rail';
 import { haltWindows, semaphore } from '../../world/rail-fixtures';
 import type { RailSite } from './rail-sites';
 
-function caseOf(m: MeshBuilder, x: number, y: number, z: number, yaw: number, colour: number): void {
+/** A travelling case, standing at (x, y, z). */
+export function caseOf(m: MeshBuilder, x: number, y: number, z: number, yaw: number, colour: number): void {
   m.push().translate(x, y, z).rotate(0, yaw, 0);
   m.box(0, 0.21, 0, 0.76, 0.42, 0.37, colour);
   for (const side of [-1, 1]) {
