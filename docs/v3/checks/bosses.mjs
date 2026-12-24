@@ -57,7 +57,7 @@ try {
           // the bosses' own shots (game/boss-stage.ts): an intro is watched, and the last blow is pressed as somebody new would
           const S = g.bossStage?.playing;
           if (S) { D.stage ??= []; const n = S.boss + ':' + S.phase; if (D.stage.at(-1)?.[0] !== n) D.stage.push([n, +(D.T - D.t0).toFixed(1)]); D.wait = 0; if (S.phase === 'hold' && S.t > 1.5) __bc.input.inject.tap('attack'); return; }
-          const rope = g.rpg.interact.get('bess:rope');
+          const rope = ['bess:rope', 'thunder:rope'].map((id) => g.rpg.interact.get(id)).find((r) => r?.enabled());
           if (rope?.enabled()) { D.rope = (D.rope ?? 0) + 1; rope.use(); }
           if (g.state.dead) { if (!D.was) { D.deaths++; D.was = true; D.dmg.push('DIED ' + D.T.toFixed(0)); } return; }
           // sent to town by a death: back to the fight, and the boss starts again
