@@ -2,7 +2,7 @@
 // a time, and let in where nobody sees it come.
 import * as THREE from 'three';
 import { afterEach, expect, it, vi } from 'vitest';
-import { readying } from './late-world';
+import { LateWorld, readying } from './late-world';
 import { plain, sending } from '../render/send';
 import { Blocks, piece } from '../world/blocks';
 import { atOnce, inSlices, type Slices } from '../world/slices';
@@ -128,4 +128,17 @@ it('is ready to be drawn before it is let in: what is seen from where the lens h
   const never = readying({ group, dresser } as never, { prime: () => false }, () => () => true, () => new THREE.Vector3(), () => clock);
   while (!never.next().done) clock += 60;
   expect(clock).toBeLessThan(8500);
+});
+
+it('is marked as near by the time whoever waits for it goes on', async () => {
+  const late = new LateWorld({ uiSystems: [], terrain: {}, physics: {} } as never, {} as never);
+  let give!: (p: never) => void;
+  void late.arrive(new Promise<never>((r) => (give = r)));
+  let near: boolean | undefined;
+  const waits = late.known.then(() => (near = late.near));
+  await Promise.resolve();
+  expect(near).toBeUndefined();
+  give({} as never);
+  await waits;
+  expect(near).toBe(true);
 });

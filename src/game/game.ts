@@ -289,7 +289,8 @@ export class Game {
       line = import('../world/ride-world');
       void line.catch(() => {}); // (asked for again where it is needed)
       // (and first of all the rest of the rock beside the line, which the train slows down without)
-      ahead = Promise.allSettled([starting, lamps, rock, line, bodies]).then(() => g.terrain.askTrack?.());
+      // (whoever has chosen is waited for before it. While the title is still being read nobody is, and the country is placed meanwhile)
+      ahead = Promise.allSettled([starting, lamps, rock, line]).then(() => (answered ? bodies : undefined)).then(() => g.terrain.askTrack?.());
       grounded = rock.catch(() => {});
       void fields.then(() => performance.mark('boot:fields'), () => {}) // (load() reports errors)
         // (while the title is read there is nothing better to fetch)
@@ -674,7 +675,7 @@ export class Game {
     show();
     await paint();
     // (a line so quick that the world is all but there: a moment more, and the ride begins in it)
-    if (g.late && packed) await Promise.race([placement, new Promise((r) => setTimeout(r, MOMENT))]);
+    if (g.late && packed) await Promise.race([g.late.known, new Promise((r) => setTimeout(r, MOMENT))]);
     if (g.late?.near) {
       g.late.begin();
       await arriving;

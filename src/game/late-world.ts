@@ -46,6 +46,9 @@ export class LateWorld {
   solid = false;
   /** Where everything stands is known: it is being put together. */
   near = false;
+  private tell!: () => void;
+  /** Kept once it is near. (Whoever waited for the placement itself went on a few steps before `near` was true, and set out without a country that was there.) */
+  readonly known = new Promise<void>((r) => (this.tell = r));
   private seen = false;
   private since = Infinity;
   private go!: () => void;
@@ -77,6 +80,7 @@ export class LateWorld {
     const slice = (): number => this.slice;
     const packet = await placement;
     this.near = true;
+    this.tell();
     performance.mark('boot:worker ready');
     // (asked for now, that it be here when it is its turn)
     void import('./country-systems').catch(() => {});
