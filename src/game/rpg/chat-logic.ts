@@ -56,6 +56,12 @@ export class ChatLog {
     return l;
   }
 
+  /** Were these words written down a moment ago? (One remark comes by two ways: from whoever chose it, and from whoever heard it.) */
+  has(text: string, since: number): boolean {
+    for (let i = this.lines.length - 1; i >= 0 && this.lines[i]!.at >= since; i--) if (this.lines[i]!.text === text) return true;
+    return false;
+  }
+
   /** Lines meant for the drifter that came in since they last looked. */
   get badge(): number {
     let n = 0;
@@ -72,6 +78,15 @@ export class ChatLog {
   tab(t: ChatTab): ChatLine[] {
     return this.lines.filter((l) => tabOf(l.channel) === t);
   }
+}
+
+/** Who can be spoken to from here, nearest first, for the sheet's second line. */
+export function earshot(people: readonly { name: string; dist: number }[], room = 30): string {
+  const names = [...new Set([...people].filter((p) => p.dist < HEAR).sort((a, b) => a.dist - b.dist).map((p) => p.name))];
+  if (!names.length) return 'Nobody within earshot';
+  // (two names if they are all, and short: the line shares its row with the sheets' buttons)
+  if (names.length === 1 || (names.length === 2 && names.join(', ').length <= room)) return `Near you: ${names.join(', ')}`;
+  return `Near you: ${names[0]} and ${names.length - 1} more`;
 }
 
 /** When the next passing remark is due; one at most per gap. */
