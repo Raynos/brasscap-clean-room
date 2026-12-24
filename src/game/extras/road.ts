@@ -426,7 +426,7 @@ export class Road {
   private live(it: Item, dt: number): void {
     const { human, anim, done } = it.person!;
     const p = it.r.play as Extract<RoadPlay, { t: 'stranger' }>;
-    const spoken = this.g.rpg.gaze(it.at);
+    const spoken = this.g.rpg.gaze?.(it.at) ?? null;
     const you = spoken ?? this.g.player.pos;
     const d = Math.hypot(you.x - it.at.x, you.z - it.at.z);
     human.root.visible = d < 70 && Math.abs(you.y - it.at.y) < 25;
