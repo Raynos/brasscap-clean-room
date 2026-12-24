@@ -43,10 +43,11 @@ const WILD = {
   thunder: { stones: `S?.phase === 'intro' && g.bossStage.playing.t > 1.5 && Y?.state === 'turn'`, burst: `Y?.state === 'ride' && Y.crashes > 0`, fall: `S?.phase === 'blow'` },
   bess: { tear: `S?.phase === 'intro' && S.boss === 'boss_bess' && S.t > 0.6 && D.T - D.t0 > 5`, apart: `Y?.state === 'apart'`, blow: `S?.phase === 'blow'` },
   hobb: { row: `S?.phase === 'intro' && Y?.lit > 1.2`, fire: `Y?.gone > 1 && !S`, blow: `S?.phase === 'blow' && S.t > 1.4` },
+  deacon: { bell: `S?.phase === 'intro' && S.t > 1`, below: `g.combat.gongs.size === 1 && g.mobs.list.some((m) => m.def.id === 'boss_deacon' && m.mem.met === 1)`, blow: `S?.phase === 'blow' && S.t > 1.2` },
   lou: { turn: `S?.phase === 'intro' && Y?.state === 'turn' && S.t > 1.4`, ring: `Y?.state === 'ring'`, blow: `S?.phase === 'blow'` },
 };
 /** Where the set piece of each lives. */
-const PIECE = { thunder: `g.systems.find((s) => s.crashes !== undefined)`, bess: `g.trainFight?.cut`, hobb: `g.systems.find((s) => s.gone !== undefined && s.lit !== undefined)`, lou: `g.systems.find((s) => s.constructor.name === 'LouRing' || (s.from !== undefined && s.way !== undefined))` };
+const PIECE = { deacon: `null`, thunder: `g.systems.find((s) => s.crashes !== undefined)`, bess: `g.trainFight?.cut`, hobb: `g.systems.find((s) => s.gone !== undefined && s.lit !== undefined)`, lou: `g.systems.find((s) => s.constructor.name === 'LouRing' || (s.from !== undefined && s.way !== undefined))` };
 const SPEED = args.includes('--speed');
 const PERSON = opt('hands') === 'person', GEAR = opt('kit', 'right');
 /** What a well-geared drifter wears at a level, from the game's own tables. */
@@ -87,7 +88,7 @@ try {
           const S = g.bossStage?.playing;
           ${SPEED && WILD[name] ? `const Y = ${PIECE[name]}; D.did ??= {}; ${Object.entries(WILD[name]).map(([k, on]) => `if (!D.did.${k} && (${on})) { D.did.${k} = 1; D.wild = '${k}'; return false; }`).join(' ')}` : ''}
           if (S) { D.stage ??= []; const n = S.boss + ':' + S.phase; if (D.stage.at(-1)?.[0] !== n) D.stage.push([n, +(D.T - D.t0).toFixed(1)]); D.wait = 0; if (S.phase === 'hold' && S.t > 1.5) __bc.input.inject.tap('attack'); return; }
-          const rope = ['bess:rope', 'thunder:rope'].map((id) => g.rpg.interact.get(id)).find((r) => r?.enabled());
+          const rope = ['bess:rope', 'thunder:rope', 'deacon_well'].map((id) => g.rpg.interact.get(id)).find((r) => r?.enabled());
           if (rope?.enabled()) { D.rope = (D.rope ?? 0) + 1; rope.use(); }
           if (g.state.dead) { if (!D.was) { D.deaths++; D.was = true; D.dmg.push('DIED ' + D.T.toFixed(0)); } return; }
           // sent to town by a death: back to the fight, and the boss starts again

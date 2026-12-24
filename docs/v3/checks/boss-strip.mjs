@@ -1,6 +1,6 @@
 // The set pieces of a boss as a strip of pictures, on the frame clock: how it
 // comes in, the turn, the moment and the last blow, one row a phone, one a desk.
-//   node docs/v3/checks/boss-strip.mjs bess|thunder|hobb|lou [--screen=both|phone|desktop] [--from=turn|cross|finish]
+//   node docs/v3/checks/boss-strip.mjs bess|thunder|hobb|deacon|lou [--screen=both|phone|desktop] [--from=turn|cross|finish]
 import { copyFileSync, mkdirSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -14,7 +14,7 @@ const opt = (n, d) => args.find((a) => a.startsWith(`--${n}=`))?.split('=')[1] ?
 const FROM = opt('from', 'turn');
 const OUT = join(HERE, '../../../../.shots/strip');
 // (the one picture that says what this boss is: whole, for a wall)
-const POSTER = { bess: 'turn-2.5', thunder: 'teeth-3.1', hobb: 'turn-2.3', lou: 'rides-3.5' }[name];
+const POSTER = { bess: 'turn-2.5', thunder: 'teeth-3.1', hobb: 'turn-2.3', deacon: 'turn-1.7', lou: 'rides-3.5' }[name];
 const KIT = readFileSync(join(HERE, 'kit.js'), 'utf8');
 
 const HELP = `(() => { const g = __bc.game, T = __bc.THREE;

@@ -13,7 +13,9 @@ import { makeLit } from '../render/lit';
 import { MISSION, OCULUS, room } from '../world/mission';
 import { brassBell, lyingBellHull, setTowerBell, setWellBroken } from '../world/mission-bell';
 import { MISSION_TOP } from '../world/place-data';
+import { BOSS_ON } from './boss-on';
 import type { DeaconBells } from './deacon-bells';
+import { DeaconLast } from './deacon-last';
 import type { Game, System } from './game';
 import type { Mob } from './mobs/mob';
 import { DEACON_BELOW, DEACON_FALL } from './mobs/shouts';
@@ -83,10 +85,25 @@ export class DeaconFall implements System {
   /** Where he waits for whoever follows: across the pool, his back to the rock. */
   private readonly seat = V(97.3, room('cistern').floorY, OCULUS.z);
 
+  /** The two shots of him and the water, if they are on (boss-on.ts). */
+  private readonly shots: DeaconLast | null;
+  private who: Mob | null = null;
+
   constructor(
     private readonly g: Game,
     private readonly bells: Pick<DeaconBells, 'stop'>,
+    on: boolean = BOSS_ON.deacon,
   ) {
+    const self = this;
+    this.shots = on
+      ? new DeaconLast(g, {
+          get t() { return self.t; },
+          get bell() { return self.bell; },
+          get past() { return self.past; },
+          get down() { return self.past || self.state === 'below'; },
+          get met() { return self.state === 'below' && self.who?.mem.met === 1 && !self.who.dead && !self.above && !g.state.dead; },
+        })
+      : null;
     g.rpg?.interact.add({
       id: 'deacon_well',
       pos: { x: OCULUS.x, y: TOP + 1.2, z: OCULUS.z },
@@ -115,6 +132,10 @@ export class DeaconFall implements System {
     const g = this.g;
     this.toldFor += dt;
     const m = g.mobs.list.find((o) => o.def.id === 'boss_deacon') ?? null;
+    // (gone alive, a save loaded: whoever stands in the nave now has not brought anything down)
+    if (this.who && m !== this.who && !this.who.dead && this.state !== 'nave') this.leave();
+    this.who = m;
+    this.shots?.flood(dt);
     if (this.past) {
       this.show(true);
       if (this.state !== 'nave') this.leave();
@@ -153,7 +174,6 @@ export class DeaconFall implements System {
     this.home.yaw = m.homeYaw;
     m.invulnerable = true;
     this.build();
-    g.mobs.bark(m, DEACON_FALL);
     g.sound.cue('bell_toll', _v.set(T.x, TOP + 15, T.z), 2);
     g.cam.shake(0.35);
     // out over the fallen stretch of the south wall, over the garth, and in at the ring when the bell has gone before him
@@ -168,6 +188,12 @@ export class DeaconFall implements System {
     const long = legs.reduce((s, l) => s + l.s, 0);
     legs.push({ to: V(OCULUS.x, TOP - 1, OCULUS.z + 0.2), s: 0.75, up: 1.6 }, { to: V(OCULUS.x, TOP - 9, OCULUS.z + 0.4), s: 0.8, up: 0 });
     m.go([{ to: m.pos.clone(), s: Math.max(0.3, SPLASH - 0.4 - long), up: 0 }, ...legs]);
+    if (this.shots) {
+      bus.emit('music:hit', { id: 'deacon_turn' });
+      this.pose();
+      g.bossStage?.play(m, this.shots.turn);
+    }
+    g.mobs.bark(m, DEACON_FALL);
   }
 
   private fall(m: Mob, dt: number): void {
@@ -317,6 +343,7 @@ export class DeaconFall implements System {
   }
 
   private build(): void {
+    this.shots?.build();
     if (this.bell) return;
     const b = new MeshBuilder();
     // (made mouth down from its lip; it turns about its middle)

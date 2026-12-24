@@ -1,0 +1,203 @@
+// The Brass Bell comes down past the Deacon, the water comes up, and in the end the bell comes down over him.
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import { bus } from '../core/events';
+import { input } from '../input';
+import { room } from '../world/mission';
+import { arena, DT, type Arena } from './arena.node';
+import { BossStage } from './boss-stage';
+import { DeaconFall, FALL } from './deacon-fall';
+import { DEACON_LAST, FLOOD, flooded, LAST, lip, tipping } from './deacon-last';
+import type { Mob } from './mobs/mob';
+import { QuestLog } from './quests/questlog';
+import { Interactions } from './rpg/logic';
+
+const FLOOR = 336;
+const BELOW = room('cistern').floorY;
+const FWD = new THREE.Vector3(0, 0, 1);
+
+describe("the Deacon's bell", () => {
+  let a: Arena;
+  let stage: BossStage;
+  let fall: DeaconFall;
+  let m: Mob;
+  const shown = new Map<string, boolean>();
+  const hits: string[] = [];
+  const step = (seconds: number, each?: () => void) =>
+    a.run(seconds, () => {
+      each?.();
+      if (!a.state.dead) a.state.save.hp = a.state.maxHp;
+    });
+  const until = (ok: () => boolean, most: number, each?: () => void): number => {
+    for (let t = 0; t < most; t += DT) {
+      if (ok()) return t;
+      step(DT, each);
+    }
+    throw new Error(`not in ${most} s: ${ok}`);
+  };
+  const hurt = () => {
+    for (let i = 0; i < 40 && m.hp > m.least + 1; i++) a.mobs.damage(m, m.hp, { kind: 'bullet', dir: FWD, flat: true });
+  };
+  /** To the bottom, both of them on their feet there. */
+  const below = () => {
+    hurt();
+    until(() => fall.state === 'below', 12);
+    a.player.teleport(92, BELOW, 249, Math.PI, false);
+    until(() => m.mem.met === 1, 4);
+  };
+
+  beforeEach(async () => {
+    bus.clear();
+    shown.clear();
+    hits.length = 0;
+    a = await arena({ level: 8, floor: FLOOR, at: { x: 92, z: 219 } });
+    Object.assign(a.g, { world: { dresser: { hinges: { show: (k: string, on: boolean) => void shown.set(k, on) } } } });
+    a.g.rpg.interact = new Interactions();
+    a.g.rpg.quests = new QuestLog(a.state);
+    a.g.rpg.props = { travelSpot: () => null };
+    a.g.bossStage = stage = new BossStage(a.game);
+    fall = new DeaconFall(a.game, { stop: () => undefined }, true);
+    const foes = a.mobs.update.bind(a.mobs);
+    a.mobs.update = (dt: number) => {
+      foes(dt);
+      fall.update(dt);
+      stage.update(dt);
+    };
+    bus.on('music:hit', ({ id }) => void hits.push(id));
+    a.physics.addBox(new THREE.Vector3(92, BELOW - 0.5, 246), new THREE.Vector3(9, 0.5, 9));
+    a.physics.step();
+    m = a.foe('boss_deacon', 97, 219, { idle: true });
+    m.setAggro(true);
+    step(0.2);
+  }, 60_000);
+  afterEach(() => {
+    bus.clear();
+    input.inject.move(0, 0);
+    a.physics.world.free();
+  });
+
+  it('the whole of it: the turn, the well, the shot at the chain, and he falls out of his bell', () => {
+    hurt();
+    until(() => stage.playing?.phase === 'intro', 1);
+    expect(hits).toContain('deacon_turn');
+    until(() => !stage.active, 8);
+    until(() => fall.state === 'below', 3);
+    a.player.teleport(92, BELOW, 249, Math.PI, false);
+    until(() => m.mem.met === 1, 4);
+    hurt();
+    expect(m.hp / m.maxHp).toBeCloseTo(DEACON_LAST, 1);
+    until(() => stage.playing?.phase === 'hold', 2);
+    expect(shown.get('cistern-bell')).toBe(false);
+    // it waits as long as he likes
+    step(15);
+    expect(stage.playing?.phase).toBe('hold');
+    expect(m.dead).toBe(false);
+    input.inject.tap('attack');
+    until(() => stage.playing?.phase === 'blow' && stage.playing.t > LAST.down + 0.1, 3);
+    expect(hits).toContain('deacon_finish');
+    expect(m.body.root.visible).toBe(false);
+    until(() => m.dead, 4);
+    expect(m.body.root.visible).toBe(true);
+    until(() => !stage.active, 5);
+    expect(shown.get('cistern-bell')).toBe(true);
+    expect(a.player.mode).toBe('move');
+    expect(a.player.pos.y).toBeCloseTo(BELOW, 0);
+    expect(m.pos.y).toBeGreaterThan(BELOW - 0.6);
+  });
+
+  it('a tap ends the turn, and the bell and he go on down the well all the same', () => {
+    hurt();
+    until(() => stage.playing?.phase === 'intro', 1);
+    step(0.8);
+    input.inject.tap('attack');
+    until(() => !stage.active, 0.5);
+    expect(a.player.mode).toBe('move');
+    expect(until(() => fall.state === 'below', 8)).toBeGreaterThan(3);
+    expect(m.home.y).toBeLessThan(FLOOR - 9);
+  });
+
+  it('the water comes up while they fight, stays under the rim of the pool, and runs off when it is over', () => {
+    below();
+    const depth = () => (fall as unknown as { shots: { depth: number } }).shots.depth;
+    step(10);
+    expect(depth()).toBeGreaterThan(0.05);
+    expect(FLOOD.most).toBeLessThan(0.6);
+    expect(flooded(FLOOD.most, true, 5)).toBe(FLOOD.most);
+    m.setAggro(false);
+    a.player.teleport(92, FLOOR, 219, 0);
+    step(6, () => m.setAggro(false));
+    expect(depth()).toBe(0);
+  });
+
+  it('they die of it at the last: the bell is back in the pool, and he is there to be fought', () => {
+    below();
+    hurt();
+    until(() => stage.playing?.phase === 'hold', 2);
+    a.state.save.hp = 0;
+    a.player.mode = 'dead';
+    a.run(0.2);
+    expect(stage.active).toBe(false);
+    expect(shown.get('cistern-bell')).toBe(true);
+    expect(m.dead).toBe(false);
+    expect(m.body.root.visible).toBe(true);
+    expect(m.pos.y).toBeCloseTo(BELOW, 0);
+  });
+
+  it.each(['the turn', 'below', 'the last'])('a save loaded in %s: the bell is in its tower, and whoever stands in the nave is fought from the first', (when) => {
+    if (when === 'the turn') {
+      hurt();
+      until(() => stage.playing?.phase === 'intro', 1);
+      step(1);
+    } else below();
+    if (when === 'the last') {
+      hurt();
+      until(() => stage.playing?.phase === 'hold', 2);
+    }
+    a.mobs.despawn(m);
+    a.player.teleport(92, FLOOR, 219, 0);
+    m = a.foe('boss_deacon', 97, 219, { idle: true });
+    step(0.3);
+    expect(stage.active).toBe(false);
+    expect(fall.state).toBe('nave');
+    expect(shown.get('tower-bell')).toBe(true);
+    expect(shown.get('cistern-bell')).toBe(false);
+    expect(a.combat.gongs.size).toBe(0);
+    expect(m.invulnerable).toBe(false);
+    m.setAggro(true);
+    hurt();
+    expect(m.hp / m.maxHp).toBeCloseTo(FALL.at, 1);
+    until(() => fall.state === 'below', 12);
+  });
+
+  it('met again another day he dies where he stands, with no shot of it', () => {
+    a.state.setFlag('script:mission:bell_silenced', 1);
+    step(0.2);
+    m.least = 0;
+    hurt();
+    a.mobs.damage(m, m.maxHp * 5, { kind: 'bullet', dir: FWD, flat: true });
+    step(0.1);
+    expect(m.dead).toBe(true);
+    expect(stage.active).toBe(false);
+  });
+});
+
+describe('the bell on its chain', () => {
+  it('slips four times, then comes down whole on the beat', () => {
+    expect(lip(0)).toBeGreaterThan(2.9);
+    for (const at of LAST.slips) expect(lip(at)).toBeLessThan(lip(at - 0.01) - 0.1);
+    // (it is still well over his hat when it parts)
+    expect(lip(LAST.parts)).toBeGreaterThan(2.2);
+    expect(lip(LAST.down)).toBe(0);
+  });
+  it('goes over from its lip to where it lies for good', () => {
+    const [p, q] = [new THREE.Vector3(), new THREE.Quaternion()];
+    tipping(0, p, q);
+    expect(p.y).toBeCloseTo(0.95);
+    expect(q.w).toBeCloseTo(1);
+    tipping(1, p, q);
+    expect(p.y).toBeCloseTo(0.8);
+    // on its side, its mouth to where he is seen from
+    const mouth = new THREE.Vector3(0, -1, 0).applyQuaternion(q);
+    expect(mouth.x).toBeGreaterThan(0.8);
+  });
+});

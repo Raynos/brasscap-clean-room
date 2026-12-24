@@ -9,6 +9,8 @@ export const BOSS_ON = {
   thunder: all,
   /** Her wharf goes up in rows (hobb-wharf.ts). */
   hobb: all,
+  /** His own bell comes down over him (deacon-last.ts). */
+  deacon: all,
   /** The ring of fire (lou-ring.ts). */
   lou: all,
 };

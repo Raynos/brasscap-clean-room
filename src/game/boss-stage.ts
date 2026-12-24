@@ -91,6 +91,8 @@ export interface Finish {
   /** Seconds after the last press: his death goes through, and the drifter has the reins again. */
   kill: number;
   end: number;
+  /** Not for this one of him at all: he dies as anybody does (the Deacon met again another day). */
+  when?(m: Mob): boolean;
   /** More than worn down: he has to be where it is played (Old Thunder ridden, Bess on her tender). */
   ready?(m: Mob): boolean;
   begin(m: Mob, s: Stage): void;
@@ -199,7 +201,8 @@ export class BossStage implements System, Stage {
     if (this.run) return this.step(this.run, real);
     for (const m of g.mobs.list) {
       if (m.dead) continue;
-      const f = this.finishes.get(m.def.id);
+      let f = this.finishes.get(m.def.id);
+      if (f?.when?.(m) === false) f = undefined;
       if (f) {
         // (it cannot be given him from where they are, and has not been for a while: then any ball will do)
         const down = m.hp <= Math.ceil(f.at * m.maxHp) + 0.5;

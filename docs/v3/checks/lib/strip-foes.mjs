@@ -4,6 +4,7 @@ const go = (P, js) => P.eval(`(async () => { const g = __bc.game, S = __s, inj =
 
 export const PLACES = {
   thunder: { id: 'boss_old_thunder', lvl: 20, at: [334, 251, 412, 1.57], flags: ['script:queen:wakes'] },
+  deacon: { id: 'boss_deacon', lvl: 8, at: [90.4, 336.2, 219.2, 1.57], story: 'mq05', flags: ['scene:deacon'] },
   hobb: { id: 'boss_ma_hobb', lvl: 12, at: [84.6, 18.5, 340, 3.14], story: 'mq09' },
   lou: { id: 'elite_lariat_lou', lvl: 10, at: [309, 17.4, 233, 1.57], story: 'mq06' },
 };
@@ -32,6 +33,18 @@ export const STRIPS = {
     }
     await go(P, `await S.until(() => ${playing('hold')}, 60)`);
     await last(P, film, [0.2, 0.5, 0.9, 1.4, 2, 3, 4.5, 7]);
+  },
+  async deacon(P, F, film) {
+    await wake(P, F);
+    await go(P, `await S.until(() => !g.state.sceneHeld && !g.bossStage.active, 20); await S.until(() => { S.hurt('${F.id}', 0.3); return ${playing('intro')}; }, 20)`);
+    await film('turn', [0.5, 0.9, 1.3, 1.7, 2.1, 2.5, 2.9, 3.4, 4, 4.5, 4.8, 5.6]);
+    await go(P, `await S.until(() => g.rpg.interact.get('deacon_well').enabled(), 9)`);
+    await film('well', [0.3]);
+    await go(P, `g.rpg.interact.get('deacon_well').use(); await S.until(() => S.boss('${F.id}').mem.met === 1, 9)`);
+    await film('below', [0.5, 12, 30]);
+    await go(P, `await S.until(() => { S.hurt('${F.id}', 0); return ${playing('hold')}; }, 40)`);
+    await last(P, film, [0.2, 0.8, 1.2, 1.5, 1.7, 2.3, 3.2, 3.8, 4.1, 4.4, 5, 6.5]);
+    await film('after', [2]);
   },
   async hobb(P, F, film) {
     await wake(P, F);
