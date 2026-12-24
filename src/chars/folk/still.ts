@@ -158,6 +158,8 @@ export function stillGroup(people: readonly Stand[], plain = false): THREE.Skinn
   g.setIndex(new THREE.BufferAttribute(index, 1));
   g.computeBoundingSphere();
   const mesh = new THREE.SkinnedMesh(g, white);
+  // (detached: the one bone stands still at nothing, and they go where the coach goes)
+  mesh.bindMode = THREE.DetachedBindMode;
   mesh.bind(new THREE.Skeleton([new THREE.Bone()], [new THREE.Matrix4()]), _b.identity());
   mesh.boundingSphere = g.boundingSphere!.clone();
   mesh.receiveShadow = true;

@@ -22,7 +22,7 @@ def pan(g, c, level):
     W = bone((CHEST, .85), (SPINE, .15))
     n = (30, 18, 9)[level]
     o = np.array([.01, 1.47, back])
-    q = tin(lathed(o, ((0, 0), (.125, .002), (.178, .034), (.190, .034), (.190, .040), (.176, .040)), n, c['pan'], 'plain', .55, W, axis=(0, .10, -1), ahead=(0, 1, 0)))
+    q = tin(lathed(o, ((0, 0), (.125, .002), (.178, .034), (.190, .034), (.190, .040), (.176, .040)), n, c['pan'], 'plain', .74, W, axis=(0, .10, -1), ahead=(0, 1, 0)), metal=.45)
     if (q.N[:, 2] * (np.hypot(q.P[:, 0] - o[0], q.P[:, 1] - o[1]) < .1)).sum() > 0:
         q.T, q.N = q.T[:, ::-1], -q.N
     q.fine = True

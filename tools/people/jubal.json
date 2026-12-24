@@ -30,7 +30,7 @@
  "parts": { "guns": 0, "skirt": false, "tails": false },
  "tidy": true,
  "levels": [
-  { "hands": 2200, "wear": 10800 },
+  { "hands": 2200, "wear": 10300 },
   { "flesh": 3600, "hands": 700, "hair": 2300, "wear": 5800 },
   { "flesh": 560, "hands": 110, "hair": 320, "wear": 1050 }
  ]

@@ -2,7 +2,7 @@
 // nobody costs more than the gangs' bodies do.
 import { readFileSync, statSync } from 'node:fs';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { PerspectiveCamera, Vector3 } from 'three';
+import { Object3D, PerspectiveCamera, Vector3 } from 'three';
 import { TOWNSFOLK_LOOKS } from '../../game/rpg/townlife-logic';
 import { BOXES, clothes, COACH } from '../../story/passengers';
 import { NINE } from '../../story/sets/nine';
@@ -83,6 +83,14 @@ describe('a still group', () => {
     clearView(m, new Vector3(20, 6, 0.8), new Vector3(24, 6, 0.2));
     expect(drawn()).toEqual(all);
     expect(m.geometry.index!.count % 2).toBe(0);
+    // aboard something that moves they go with it
+    const car = new Object3D();
+    car.add(m);
+    car.position.set(300, 20, 470);
+    car.updateMatrixWorld(true);
+    m.skeleton.update();
+    const at = m.localToWorld(m.getVertexPosition(0, new Vector3())), was = new Vector3().fromBufferAttribute(P, 0);
+    expect(at.distanceTo(was.add(car.position))).toBeLessThan(1e-3);
   });
 });
 
