@@ -114,12 +114,17 @@ try {
   }
   if (parts.includes('talk')) {
     const at = JSON.parse(await P.eval(`(() => { const n = __bc.game.rpg.npcs.list.find((n) => n.def.shop); return JSON.stringify([n.pos.x, n.pos.y, n.pos.z, n.yaw, n.def.id]); })()`));
+    // (out of the saddle first: from up there the key gets him down)
+    if (await P.eval(`!!__bc.game.horse?.mounted`)) { await P.eval(`(() => { __bc.game.horse.dismount(); return 1; })()`); await sleep(2500); }
+    let talking = false;
     await take('talk', async () => {
       await P.eval(`(() => { __k.at(${at[0]} + Math.sin(${at[3]}) * 2, ${at[1]} + 0.1, ${at[2]} + Math.cos(${at[3]}) * 2, ${at[3]} + Math.PI); return 1; })()`);
       await sleep(1200); await tap('KeyF'); await sleep(4000);
+      talking = await P.eval(`!!__bc.game.rpg.talkWith`);
     });
     console.log(`   (${at[4]})`);
-    await tap('Escape'); await sleep(500);
+    if (!talking) { bad++; console.log('   the talk did not open: these pictures show nothing of it'); }
+    else { await tap('Escape'); await sleep(500); }
   }
   for (const id of opt('scene', 'ledger,wakes').split(',')) if (parts.includes('scene')) {
     let ok;
