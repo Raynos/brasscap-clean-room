@@ -16,6 +16,7 @@ describe('activities: data', () => {
   it('has unique ids, every DESIGN.md activity (bar the duels) and every quest key', () => {
     expect(dupes(ACTIVITIES.map((a) => a.id))).toEqual([]);
     const acts = [...design.slice(design.indexOf('## Activities'), design.indexOf('## Happenings')).matchAll(/`(act_[a-z_]+)`/g)].map((m) => m[1]!);
+    expect(acts.length, 'activities named in DESIGN.md').toBeGreaterThanOrEqual(5);
     for (const a of acts) if (!a.startsWith('act_duel')) expect(getActivity(a), a).toBeDefined();
     for (const q of QUESTS) {
       for (const o of q.objectives) if (o.type === 'event' && o.event === 'activity:finished' && o.key) expect(getActivity(o.key), `${q.id} ${o.key}`).toBeDefined();

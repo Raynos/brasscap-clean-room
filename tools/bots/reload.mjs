@@ -3,6 +3,7 @@
 // a mark to go to, nobody at their throat, and a quiet console.
 //   JUDGE_URL=http://127.0.0.1:5365/ node tools/bots/reload.mjs --tag=whole [--from=mq05.3] [--secs=90]
 // It stops after --secs and says where to go on from. Findings go to .shots/run/<tag>/reload.txt too.
+// Ends 1 if there is anything to look at, or nothing was loaded.
 import { appendFileSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BASE, launch, sleep } from '../../docs/v3/checks/lib/chrome.mjs';
@@ -14,6 +15,7 @@ const say = (s) => { console.log(s); appendFileSync(join(DIR, 'reload.txt'), s +
 const order = (f) => { const [, q, s] = /^(mq\d+|sq_\w+|bounty_\w+)\.(\w+)\.json$/.exec(f) ?? []; return q ? q + '.' + (/^\d+$/.test(s) ? s.padStart(2, '0') : s === 'available' ? '-' : 'z') : null; };
 const all = readdirSync(DIR).filter(order).sort((a, b) => (order(a) < order(b) ? -1 : 1));
 const from = arg('from', null);
+if (from && !all.includes(from + '.json')) throw new Error(`no save ${from}.json in ${DIR}`);
 const todo = from ? all.slice(Math.max(0, all.indexOf(from + '.json'))) : all;
 
 const SEE = `(() => {
@@ -63,5 +65,6 @@ for (; i < todo.length && Date.now() < END - 12000; i++) {
   await P.close();
 }
 say(`-- ${n} loaded, ${bad} to look at${i < todo.length ? `; go on with --from=${todo[i].replace('.json', '')}` : '; that was all'}`);
+if (!n) say('-- FAILED: no save was loaded');
 await B.close();
-process.exit(0);
+process.exit(bad || !n ? 1 : 0);

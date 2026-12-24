@@ -57,12 +57,12 @@ const worker = (pid) => {
 };
 const dists = opt('dists', 'dist').split(',');
 const B = await launch({ flags: has('uncapped') ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : [] });
-console.log(`load ${load()}`);
 try {
   for (let t = 0; t < Number(opt('times', 1)); t++) for (const dist of dists) {
     const srv = spawn(process.execPath, [join(HERE, 'serve.mjs')], { env: { ...process.env, JUDGE_PORT: PORT, JUDGE_DIST: dist }, stdio: ['ignore', 'pipe', 'inherit'] });
     await new Promise((ok, bad) => { srv.stdout.once('data', ok); srv.once('exit', () => bad(new Error(`${dist} could not be served on ${PORT}: is something else there?`))); });
     if ((await build()).dist !== resolve(HERE, '../../../..', dist)) throw new Error(`what is served on ${PORT} is not ${dist}`);
+    console.log(`load ${load()}`);
     const P = await B.page({ screen: opt('screen', 'small'), clock: false, slow: has('settle') ? 1 : Number(opt('slow', 1)), before: METER });
     try {
       // (the processor's own time for this thread: a crowded machine makes a frame longer, not this)

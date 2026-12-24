@@ -7,7 +7,10 @@ const git = (...a: string[]): string => execFileSync('git', a, { encoding: 'utf8
 
 export function buildName(now = new Date()): string {
   try {
-    return `${git('rev-parse', '--short=8', 'HEAD')}${git('status', '--porcelain', '--untracked-files=no') ? ' with changes' : ''}, built ${now.toISOString().slice(0, 16)}Z`;
+    // (what is changed and not committed is named: whether a mend is in the build is the first thing asked)
+    const changed = git('diff', 'HEAD', '--name-only').split('\n').filter(Boolean);
+    const and = changed.length ? ` with changes in ${changed.slice(0, 4).join(', ')}${changed.length > 4 ? ` and ${changed.length - 4} more` : ''}` : '';
+    return `${git('rev-parse', '--short=8', 'HEAD')}${and}, built ${now.toISOString().slice(0, 16)}Z`;
   } catch {
     return `no commit known, built ${now.toISOString().slice(0, 16)}Z`;
   }

@@ -9,7 +9,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { HERE, launch, load, sleep } from './lib/chrome.mjs';
+import { HERE, build, launch, load, sleep } from './lib/chrome.mjs';
 
 const OUT = join(HERE, '../../../..', '.shots/checks');
 mkdirSync(OUT, { recursive: true });
@@ -20,6 +20,7 @@ const METER = readFileSync(join(HERE, 'meter.js'), 'utf8') + `
 ;(() => { const raf = requestAnimationFrame.bind(window); let last = 0; window.requestAnimationFrame = (f) => raf((t) => { const a = performance.now(); f(t); const b = performance.now(); if (b - a > 0.3) { __m.frames.push([+(a - last).toFixed(2), +(b - a).toFixed(2)]); last = a; __m.endFrame(); } }); })();`;
 const p = (xs, k) => { const s = [...xs].sort((a, b) => a - b); return s.length ? +s[Math.min(s.length - 1, Math.floor(k * s.length))].toFixed(1) : 'none'; }; // (nothing measured is not 0 ms)
 const busy = () => Number(execFileSync('sh', ['-c', "ioreg -r -d 1 -c IOAccelerator | grep -o '\"Device Utilization %\"=[0-9]*' | head -1 | cut -d= -f2"]).toString());
+await build(); // (the first line says which build the numbers are of)
 const other = [];
 for (let i = 0; i < 4; i++) { other.push(busy()); await sleep(400); }
 console.log(`chip already ${Math.min(...other)} to ${Math.max(...other)}% busy, load ${load()}`);
