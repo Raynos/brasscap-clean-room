@@ -1944,16 +1944,8 @@ function leavings(d: Dresser, keep: KeepOut[]): void {
     [205.6, 269.4, 0.5],
     [158.6, 281.8, 0.4],
   ] as [number, number, number][]) {
-    d.place(x, z, hash1(x) * 6, (m) => {
-      const rng = new Rng(Math.round(x * 17 + z));
-      m.blob(0, r * 0.85, 0, r, r * 0.82, r * 0.92, 6, 3, shade(0x8a7350, 0.8 + 0.3 * rng.next()), 0);
-      for (let k = 0; k < 14; k++) {
-        const a = rng.next() * Math.PI * 2;
-        const e = (rng.next() - 0.3) * 1.4;
-        const q: P3 = [Math.cos(a) * Math.cos(e) * r * 1.2, r * 0.85 + Math.sin(e) * r * 1.15, Math.sin(a) * Math.cos(e) * r * 1.2];
-        m.rod([q[0] * 0.3, r * 0.85 + (q[1] - r * 0.85) * 0.3, q[2] * 0.3], q, 0.012, 0.006, 3, shade(0x6f5a3c, 0.8 + 0.4 * rng.next()), 0);
-      }
-    });
+    // (the pack's: made here of one six-sided lump with spines on it, it was a mine by Jubal's feet)
+    d.packs.place('tumbleweed', x, z, hash1(x) * 6, undefined, r / 0.34, { solid: false });
   }
 
   // ---- the old river stair off the east end: five steps and then air

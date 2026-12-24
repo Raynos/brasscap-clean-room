@@ -949,12 +949,13 @@ export function terrainNode(): THREE.Material {
     });
     // Under one's boots the earth has a tooth: lumps with a lit side, and here and there a run of broken grit, each piece
     // with its faces and its shadow. (Where people stop to talk there was a blur with flat spots on it.)
-    If(gd.lessThan(11).and(up.greaterThan(0.82)).and(vMat.lessThan(3.5)), () => {
-      const k = fall(6, 11, gd).mul(flatness).mul(lie).mul(level).mul(float(1).sub(scree)).toVar();
+    If(gd.lessThan(11).and(up.greaterThan(0.6)).and(vMat.lessThan(3.5)), () => {
+      // (up a bank too: the lumps stopped at its foot, and the bank stood over them like a sheet of glass. Its stones are its own, above)
+      const k = fall(6, 11, gd).mul(flatness).mul(lie).toVar();
       const lump = (p: any) => dot(N(p.div(0.95)).gb, vec2(0.4, 0.6));
-      const run = patch.mul(w.mul(-0.45).add(1)).toVar();
+      const run = patch.mul(w.mul(-0.45).add(1)).mul(level).mul(float(1).sub(scree)).toVar();
       // (rough where the grit lies, trodden smoother between: all of one roughness it was orange peel)
-      alb.mulAssign(lump(wp.xz).sub(lump(wp.xz.add(sunXZ.mul(0.016)))).mul(run.mul(1.1).add(0.6)).mul(k).add(1));
+      alb.mulAssign(lump(wp.xz).sub(lump(wp.xz.add(sunXZ.mul(0.016)))).mul(run.mul(1.1).add(scree.mul(0.9)).add(0.6)).mul(k).add(1));
       If(run.greaterThan(0.02), () => {
         const st = stoneAt(wp.xz, sunXZ, 0.12, 0.5, 71, run.mul(0.6));
         const on = st.cover.mul(k).toVar();
