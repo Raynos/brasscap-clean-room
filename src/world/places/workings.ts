@@ -418,8 +418,10 @@ function headframe(d: Dresser, s: MineShaft, top: number, head: number, keep: Ke
       m.push().translate(-7.4, at.bin, 2.0);
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) tbox(m, sx * 1.5, 1.3, sz * 1.3, 0.22, 2.6, 0.22, TIM);
       m.taper(0, 1.5, 0, 2.2, 1.9, 2.2, 1.55, 1.4, shade(PLANK, 0.8), 0);
-      tbox(m, 0, 3.45, 0, 3.6, 0.1, 3.2, TIM_D);
-      m.blob(0, 3.5, 0, 1.4, 0.5, 1.2, 6, 2, 0x6a5a52, 0);
+      // a rim of timber round its mouth, and the ore heaped in it. (Both were a metre up, a black lid with nothing under it.)
+      for (const sz of [-1, 1]) tbox(m, 0, 2.42, sz * 1.5, 3.4, 0.16, 0.14, TIM_D);
+      for (const sx of [-1, 1]) tbox(m, sx * 1.62, 2.42, 0, 0.14, 0.16, 3.1, TIM_D);
+      m.blob(0, 2.36, 0, 1.45, 0.5, 1.3, 7, 2, 0x6a5a52, 0);
       m.pop();
       oreCart(m, -4.6, at.full, 4.6, 0.25, true);
       oreCart(m, -4.2, at.empty, 6.6, 0.25, false);

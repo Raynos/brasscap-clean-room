@@ -817,8 +817,9 @@ function sowPassRows(d: Dresser): void {
             const drop = y - g.heightAt(fx, fz);
             if (y < 249 || y > 262 || drop < -0.3 || drop > 1.05) continue;
             if (rnd(idx * 2.9 + row * 11) < 0.14) continue;
-            // (the pile lies along the slope: laid level, its foot was a yard or two in the air)
-            d.put('bh_cairn', hx, y - 0.07, hz, yaw + (rnd(idx * 4.3) - 0.5) * 0.3, sc, tint, sc, Math.atan2(drop, 2.05) * 0.85 - 0.05 * rnd(idx * 6.1), 0);
+            // (the pile lies along the slope, down toward the lane: laid level, its foot was a yard or two in the air)
+            const lies = new THREE.Euler(Math.atan2(drop, 2.05) * 0.85, yaw + (rnd(idx * 4.3) - 0.5) * 0.3, 0, 'YXZ').reorder('XYZ');
+            d.put('bh_cairn', hx, y - 0.07, hz, lies.y, sc, tint, sc, lies.x, lies.z);
           } else continue;
           placed.push([hx, hz]);
           n++;
