@@ -265,6 +265,9 @@ def check(kind, heard=None):
     if cache.exists():
         seen = json.loads(cache.read_text())
     for l in script():
+        # (nobody has made them a voice yet)
+        if not ref(l["voice"])[0].exists():
+            continue
         if l["voice"] not in home:
             home[l["voice"]] = pitch(ref(l["voice"])[0])[0]
         was = had.get(l["file"])
