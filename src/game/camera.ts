@@ -233,6 +233,14 @@ export class CameraRig {
   /** The last set shot, held while it is eased out of, and its weight over the arm's picture. */
   private shotLast = { from: new THREE.Vector3(), at: new THREE.Vector3(), fov: 40, out: 0, shot: null as object | null };
   private shotW = 0;
+  /**
+   * A scene has the lens, or a boss's own shot: whatever is played with bars asks for it with the rank `scene`. Then
+   * nothing of play's own is in the picture: no hands, no guns, no trigger (combat.ts), and the drifter is seen, eyes
+   * or no eyes. What they had drawn and aimed stays as it was under it, and is there again afterwards.
+   */
+  filmed = false;
+  /** The hands and guns before the eye (combat.ts gives them; they hang on the lens). */
+  hands: THREE.Object3D | null = null;
   private time = 0;
   private eyeY = 1.66;
   readonly forward = new THREE.Vector3(0, 0, 1);
@@ -633,6 +641,11 @@ export class CameraRig {
       else this.shotW = 0;
       if (this.shotW < 0.004) this.shotW = 0;
     }
+    if (live) this.filmed = live.shot!.rank === 'scene';
+    else if (this.shotW < 0.5) this.filmed = false;
+    // (here, after the guns have had their turn: a shot begins on a cut, and they hung in its first pictures)
+    if (this.filmed && this.hands) this.hands.visible = false;
+    const inEyes = this.filmed ? 0 : e;
     const set = this.shotW > 0;
     if (set) {
       const w = this.shotW * this.shotW * (3 - 2 * this.shotW);
@@ -652,11 +665,11 @@ export class CameraRig {
     const whole = shot && !!this.shot?.shot?.whole;
     /** A scene's shot: who fades in it is the scene's own to say. */
     const silent = shot && this.shot?.shot?.rank === 'scene' && !this.shot.shot.thin;
-    this.heroAlpha = e > 0.5 ? 0 : whole ? 1 : shot && this.shot?.shot?.facing !== undefined ? (this.shot.alone ? 0 : 1) : heroAlpha(dist, shot);
+    this.heroAlpha = inEyes > 0.5 ? 0 : whole ? 1 : shot && this.shot?.shot?.facing !== undefined ? (this.shot.alone ? 0 : 1) : heroAlpha(dist, shot);
     this.showHero(player);
-    this.plants?.update(dt, cam.position, _hips, _head, e < 0.5);
+    this.plants?.update(dt, cam.position, _hips, _head, inEyes < 0.5);
     if (this.bodies) this.bodies.fight = fighting ? foe : null;
-    this.bodies?.update(dt, cam.position, _hips, _head, whole || silent ? 'off' : e < 0.5 ? 'arm' : 'eye', shot && this.shot ? dir.of(this.shot.shot!) : null);
+    this.bodies?.update(dt, cam.position, _hips, _head, whole || silent ? 'off' : inEyes < 0.5 ? 'arm' : 'eye', shot && this.shot ? dir.of(this.shot.shot!) : null);
     // what fills the lens or hides him, judged by what is drawn, fades (the arm's own picture; a set shot is judged as it is chosen)
     dir.through = !shot && this.throughT > 0;
     if (shot) atmo.uLensTo.value.copy(last.at);
@@ -684,7 +697,7 @@ export class CameraRig {
     else this.footing(dt, player);
     dir.fades(dt);
 
-    const near = e > 0.5 || whole ? 0.04 : 0.12;
+    const near = inEyes > 0.5 || whole ? 0.04 : 0.12;
     if (Math.abs(cam.fov - fov) > 0.01 || cam.near !== near) {
       cam.fov = fov;
       cam.near = near;

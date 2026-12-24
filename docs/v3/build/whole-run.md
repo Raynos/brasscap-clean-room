@@ -11,14 +11,14 @@ one code.**
 
 ## The runs
 
-| Drifter | fps | Quests done | Min | Deaths | Unstuck | State (24 Dec, 04:00) |
+| Drifter | fps | Quests done | Min | Deaths | Unstuck | State (24 Dec, 04:15) |
 |---|---|---|---|---|---|---|
 | 1 | 120 | 1-13, the end | 132 | 3 | 0 | two legs, two codes |
 | 0 | 60 | 1-13, the end | 99 | 2 | 0 | two legs, two codes |
-| 2 | 120 | 1-10 | - | 2 | 0 | in 11, playing |
-| 0, fresh | 60 | 1-8 | 42 | 0 | 2 | in 9; does not count |
+| 2 | 120 | 1-11 | - | 9 | 0 | stopped at Crowe in 12 |
+| 0, fresh | 60 | 1-9 | 56 | 0 | 2 | cancelled in 10: Unstuck |
 | 1, fresh | 120 | 1-4 | 20 | 0 | 0 | stopped in 5 (the bot) |
-| 1, again | 120 | - | - | - | - | from a new game, 0360dc79 |
+| 1, again | 120 | 1-4 | 14 | 0 | 0 | playing, 0360dc79 |
 | 0 | 60 | 1-9 | 108 | 8 | 2 | stopped in 10 (the bot) |
 | 2 | 60 | 1-8 | 72 | 5 | 1 | stopped in 9 |
 | 0 | 120 | 1-8 | 67 | 3 | 1 | stopped in 9 |
@@ -33,7 +33,9 @@ the wyrm are not counted. One run on one code, from the start to the end, is
 still to come: it starts on the code of release 3.
 
 The two marked "fresh" began from a new game on fb423993. Drifter 2 at 120
-changed code inside quest 6 (to d7aeacc9) and has been on one code since.
+changed code inside quest 6 (to d7aeacc9) and was on one code from there to
+Crowe, who beat it seven times in 900 s: its bot was the old one, which buys
+no medicine, and it met the old Crowe.
 
 Five earlier runs (efd4ae13, 5931a413) were stopped in quest 5 or 6: two by
 hand, for a newer code, and one by the Deacon (three deaths; the bot stood
@@ -99,3 +101,24 @@ The same again on 853ea7a8 (9 also on 74c42918):
 | Boots on the drawn roof of a car, to its edge | 7453db48 |
 | The bot: a step done while it shopped | d7aeacc9 |
 | The bot: Crowe's last runs, medicine, walls | fb423993 |
+
+## For release 4
+
+- The bot does not read a card. When Crowe's boiler runs over, the screen says
+  "Get behind the silver" and four blasts follow, about 3.4 s apart; the bot
+  stands in the open and takes them. Two thirds of what killed it on dc2c83ab
+  was this. It should walk to the far side of the silver while the card is up.
+- A drifter who has no medicine is not told so before a boss.
+- Air underfoot, the whole land measured on 24 December: of 207,787 spots one
+  can stand on, 361 have nothing drawn within 0.3 m of the boots. Most are the
+  thin tops of fences and rounded rocks. Worth mending, because the solid is a
+  plain box or drum and the drawing is not:
+
+| What | At (x, z) | Gap |
+|---|---|---|
+| The roof fall in the south mine | 361, 433; 361, 435 | 2-3.5 m |
+| A long low solid there | 352, 448 | 1.1 m |
+| A box in the north mine | 297, 48 | 1.1 m |
+| A roof of the Hanging Houses | 93, 276 | 1.4 m |
+| Tents of the camps, five | 338, 284; 342, 297; 119, 373; | 0.9 m |
+| | 124, 387; 361, 276 | |

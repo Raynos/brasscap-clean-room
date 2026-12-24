@@ -31,13 +31,17 @@ const SOUNDS: [string, Shape, number][] = [
 ];
 const PAUSE: Record<string, number> = { ',': 3, ';': 4, ':': 4, '.': 6, '?': 6, '!': 5, '—': 4 };
 
+/** The one word sixty people say, close by: by its letters the r made a duck's bill of it. A small open mouth, a little wide. */
+const HERE: Shape = { jaw: 0.3, stretch: 0.3, lowerDown: 0.26, upperUp: 0.08 };
+
 /** a spoken line out of its words */
 export function mouth(text: string, seconds = Math.max(0.8, text.length / 15)): Line {
   const s = text.toLowerCase();
   const run: [Shape, number][] = [];
   for (let i = 0; i < s.length; ) {
     const c = s[i]!;
-    if (PAUSE[c]) run.push([SHUT, PAUSE[c]!]), i++;
+    if (/^here\b/.test(s.slice(i, i + 5)) && !/[a-z]/.test(s[i - 1] ?? ' ')) run.push([HERE, 3]), (i += 4);
+    else if (PAUSE[c]) run.push([SHUT, PAUSE[c]!]), i++;
     else if (c === ' ') {
       // (words run on into one another: only a breath of a gap)
       const last = run[run.length - 1];

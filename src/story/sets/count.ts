@@ -33,6 +33,12 @@ import { lensAt, placeOf, ROW, SATO_AT } from './row';
 import { SceneSet } from './set';
 
 const _head = new THREE.Vector3();
+/** The brow and the eyes at the last word, for each of the three. */
+const BROWS = [
+  { down: -1.1, frown: -0.6, up: 0.95, out: -0.65, wide: 0.1, squint: 0.3, smile: 0 },
+  { down: 0, frown: -0.2, up: 0.12, out: 0, wide: 1.25, squint: 0.1, smile: 0 },
+  { down: 0.12, frown: -0.8, up: 0.05, out: -0.45, wide: 1.8, squint: 0, smile: 0.2 },
+] as const;
 /** Metres short of the stop when the picture opens, and seconds until the wheel stands. */
 const ROLLS = 2.7;
 const STOPS = 2.1;
@@ -366,7 +372,8 @@ export class CountSet extends SceneSet {
     if (mine) {
       const after = ease(t, length + 0.7, length + 2.1);
       const up = ease(t, you + 0.5, you + 1.5);
-      feel(pl.human, { browDownL: -1.1, browDownR: -1.1, frown: -0.6, browUp: 0.95 + 0.15 * after, browOutL: -0.65, browOutR: -0.65, wide: 0.1 * up, press: 0.12 * (1 - ease(t, length, length + 0.2)), smileL: 0.42 * after, smileR: 0.36 * after, squint: 0.3 * after }, [0, -0.16 + 0.2 * up]);
+      const b = this.brow;
+      feel(pl.human, { browDownL: b.down, browDownR: b.down, frown: b.frown, browUp: b.up + 0.15 * after, browOutL: b.out, browOutR: b.out, wide: b.wide * up, press: 0.12 * (1 - ease(t, length, length + 0.2)), smileL: b.smile + 0.42 * after, smileR: b.smile + 0.36 * after, squint: b.squint * after }, [0, -0.16 + 0.2 * up]);
     }
   }
 
@@ -441,6 +448,8 @@ export class CountSet extends SceneSet {
   }
 
   private four = false;
+  /** Whose face it is: what lets the long coat's brow go makes the other two tired of it all. */
+  private readonly brow = { ...BROWS[Number(this.g.state.getFlag('drifter')) || 0] ?? BROWS[0]! };
 
   /** The eleven flames: each by itself, never still, and it stands up a little when its name is said. */
   private flicker(t: number): void {

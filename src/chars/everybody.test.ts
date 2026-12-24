@@ -108,6 +108,8 @@ const SEAT = 0.4725;
 /** stand, or sit as they do on the train, till the pose has settled */
 function settle(body: Humanoid, sits = false): void {
   const anim = new HumanAnim(body);
+  // (the idle sway begins anywhere: the same place each time here, or the answer is a throw of dice)
+  anim.seed = 0;
   if (sits) {
     anim.seat = { y: SEAT, z: 0 };
     anim.play('sit_straight');
