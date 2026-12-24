@@ -77,6 +77,32 @@ export function rings(m: MeshBuilder, h: Ground, x: number, z: number): void {
   }
 }
 
+/** A thin pole behind a keg, with a red cloth on it that is seen over the brush. */
+function keep(m: MeshBuilder, h: Ground, x: number, z: number, from: { x: number; z: number }): void {
+  const l = Math.hypot(x - from.x, z - from.z) || 1;
+  const [dx, dz] = [(x - from.x) / l, (z - from.z) / l];
+  const [px, pz] = [x + dx * 0.8, z + dz * 0.8];
+  const y = h(px, pz);
+  m.rod([px, y - 0.3, pz], [px, y + 2.7, pz], 0.045, 0.035, 6, CREAM, 0);
+  const on = (s: number, up: number): V3 => [px - dz * s, y + up, pz + dx * s];
+  m.poly([on(0.03, 2.62), on(0.03, 1.96), on(1.0, 2.16), on(0.8, 2.36), on(1.0, 2.56)], RED, 0, 0, true);
+}
+
+/** Flags strung high over a row of bottles, from one end of it to the other: what is under them is what is to be hit. */
+function overRow(m: MeshBuilder, h: Ground, row: readonly { x: number; z: number }[]): void {
+  const [a, b] = [row[0]!, row.at(-1)!];
+  const l = Math.hypot(b.x - a.x, b.z - a.z);
+  const [dx, dz] = [(b.x - a.x) / l, (b.z - a.z) / l];
+  const end = (p: { x: number; z: number }, out: number): V3 => {
+    const [x, z] = [p.x + dx * out - dz * -0.5, p.z + dz * out + dx * -0.5];
+    const y = h(x, z);
+    m.rod([x, y - 0.3, z], [x, y + 3.1, z], 0.07, 0.055, 6, RED, 0);
+    m.blob(x, y + 3.16, z, 0.11, 0.13, 0.11, 6, 3, GOLD, 0.5);
+    return [x, y + 3.0, z];
+  };
+  pennants(m, end(a, -1.1), end(b, 1.1), 0.4, FLAGS, 0.6, 0.5);
+}
+
 /** Behind the tins, m from the nearest and furthest of them; the counter is this far before the shooter. */
 const BACK = 2.2;
 const COUNTER = 1.7;
@@ -161,7 +187,12 @@ export function booth(m: MeshBuilder, h: Ground, def: ActivityDef): void {
 export function standFor(def: ActivityDef, h: Ground): THREE.BufferGeometry | null {
   const m = new MeshBuilder();
   if (def.kind === 'gallery') booth(m, h, def);
-  else if (def.kind === 'dynamite') for (const t of def.targets!) rings(m, h, t.x, t.z);
+  else if (def.kind === 'dynamite') {
+    for (const t of def.targets!) {
+      rings(m, h, t.x, t.z);
+      keep(m, h, t.x, t.z, def.start);
+    }
+  } else if (def.kind === 'bottles') overRow(m, h, def.targets!);
   else if (def.kind === 'course' && (!def.needs || def.needs === 'horse')) raceStart(m, h, def.start, def.checkpoints![0]!, def.needs ? 4.2 : 2.6, def.needs ? 12 : 9.6);
   else return null;
   return m.geometry();
