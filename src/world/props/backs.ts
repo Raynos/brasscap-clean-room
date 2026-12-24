@@ -23,6 +23,8 @@ const TIN: Col = 0x7f8388;
 export interface BackKit {
   /** A back door on a stoop, at x. */
   door?: number;
+  /** That door is a way into a room, and stands open: the house has the hole, the frame and the leaf of it (places/frontier.ts). */
+  way?: boolean;
   /** A lean-to against the wall: its middle and its width. */
   leanTo?: [number, number];
   /** An outside stair to a door on the upper floor: x of the landing, and the way the flight climbs (+1 toward +x). */
@@ -284,7 +286,8 @@ export function back(d: Dresser, b: BackOf, seed = 1): void {
       m.push().translate(0, 0, -dep).rotate(0, Math.PI, 0);
       if (kit.door !== undefined) {
         const dx = fit(kit.door, 0.7);
-        backDoor(m, dx, FL, wall, trim, rng);
+        if (kit.way) seedOf(rng);
+        else backDoor(m, dx, FL, wall, trim, rng);
         stoop(m, dx, lie(dx, 0.6));
       }
       if (kit.leanTo) {
@@ -393,14 +396,14 @@ export function brasscapBacks(d: Dresser): void {
   if (typeof location !== 'undefined' && (new URLSearchParams(location.search).get('natoff') ?? '').split(',').includes('backs')) return;
   const backs: BackOf[] = [
     { x: WEST_X, z: 58, yaw: E, w: 9, d: 9, wall: WOOD.grey, trim: WOOD.dark, kit: { door: -1.6, woodpile: 2.6, barrel: 0.6 } },
-    { x: WEST_X, z: 78, yaw: E, w: 11, d: 11, wall: PAINT.green, trim: PAINT.pale, kit: { door: -0.4, leanTo: [3.4, 3.4], crates: -4.2, barrel: -2.2 } },
+    { x: WEST_X, z: 78, yaw: E, w: 11, d: 11, wall: PAINT.green, trim: PAINT.pale, kit: { door: -0.4, way: true, leanTo: [3.4, 3.4], crates: -4.2, barrel: -2.2 } },
     { x: WEST_X, z: 89.5, yaw: E, w: 8, d: 9, wall: WOOD.raw, trim: WOOD.black, kit: { door: 1.6, crates: -2.6 } },
     { x: WEST_X, z: 107, yaw: E, w: 8, d: 8, wall: PAINT.cream, trim: PAINT.blue, kit: { door: 0.4, woodpile: 2.9, barrel: 1.5 } },
     { x: WEST_X, z: 118.5, yaw: E, w: 8.5, d: 9, wall: WOOD.tan, trim: WOOD.dark, kit: { door: 2.4, leanTo: [-2.2, 3.2] } },
-    { x: EAST_X, z: 61.8, yaw: W, w: 9, d: 10, wall: PAINT.blue, trim: PAINT.pale, kit: { door: 0.8, crates: -3.2, barrel: 3 } },
+    { x: EAST_X, z: 61.8, yaw: W, w: 9, d: 10, wall: PAINT.blue, trim: PAINT.pale, kit: { door: 0.8, way: true, crates: -3.2, barrel: 3 } },
     { x: EAST_X, z: 75.2, yaw: W, w: 14, d: 13, wall: PAINT.red, trim: PAINT.pale, kit: { stair: [-1.6, 1], door: 2.6, crates: 4.6, barrel: 1.3, privy: [4.4, 7.5] } },
     { x: EAST_X, z: 98, yaw: W, w: 11, d: 11, wall: WOOD.tan, trim: WOOD.red, kit: { door: 0.6, leanTo: [-3.3, 3.6], crates: 2.6, woodpile: 4.3 } },
-    { x: EAST_X, z: 109.6, yaw: W, w: 8, d: 8, wall: WOOD.grey, trim: PAINT.green, kit: { door: -1.2, woodpile: 2.2 } },
+    { x: EAST_X, z: 109.6, yaw: W, w: 8, d: 8, wall: WOOD.grey, trim: PAINT.green, kit: { door: -1.2, way: true, woodpile: 2.2 } },
     { x: 203, z: 110, yaw: E, w: 12, d: 14, wall: PAINT.red, trim: PAINT.pale, kit: { door: 3.6, leanTo: [-2.6, 4.2], barrel: 1.6 } },
     { x: 198, z: 80, yaw: E, w: 8, d: 6, wall: WOOD.raw, trim: WOOD.dark, kit: { door: -1.4, woodpile: 1.8, privy: [2.4, 6] } },
     { x: 262, z: 62, yaw: W, w: 6, d: 6, wall: WOOD.tan, trim: WOOD.dark, kit: { door: 1.2, barrel: -1.6, privy: [-1.6, 5.5] } },

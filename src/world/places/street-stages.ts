@@ -13,6 +13,7 @@ import { semaphore } from '../rail-fixtures';
 import { building, type BuildingSpec } from './frontier';
 import { SAW_CUT, SAW_TOP, brassBell, chair, cot, desk, sawBench } from './furniture';
 import { REACH, addSpot, type JobName } from './spots';
+import { hollow, type HollowSpec, type LivingRoom } from './rooms';
 import { bedding, trunk } from './used';
 
 const E = Math.PI / 2;
@@ -35,18 +36,30 @@ function coats(d: Dresser, before: StandKey, after: StandKey, x: number, z: numb
   d.staged(after, () => building(d, x, z, yaw, s), 'none');
 }
 
+/**
+ * The same for a house one can walk into, with the room as it is at each of the four stages (rooms.ts). Its front door
+ * is nailed up in the first coat; the way through its back wall never is, so that nobody is shut in, and the
+ * room can be found before it is open.
+ */
+function lived(d: Dresser, room: LivingRoom, before: StandKey, after: StandKey, x: number, z: number, yaw: number, s: BuildingSpec, was: Partial<BuildingSpec>): void {
+  let shut: HollowSpec | undefined;
+  let open: HollowSpec | undefined;
+  coats(d, before, after, x, z, yaw, { ...s, room, insides: (h) => (open = h) }, { ...was, insides: (h) => (shut = h) });
+  for (const n of [1, 2, 3, 4] as const) d.staged(`${room}-${n}`, () => hollow(d, n <= STANDS[before].to ? shut! : open!, n));
+}
+
 // The six fronts that change, each called by brasscap.ts where the house has always stood in its order (the
 // world's stamp is of its solids as they were put up: physics/stamp.ts).
 export const mesaHouse = (d: Dresser) =>
-  coats(d, 'hotel-shut', 'hotel-open', WEST_X, 78, E, { w: 11, d: 11, h: 6.5, wall: 0x2f7a55, trim: PAINT.pale, front: 1.5, frontStyle: 'stepped', porch: 'balcony', door: 'double', windows: 2, upper: 4, lit: 2, finish: 'scroll', sign: 'Mesa House', signSub: 'Rooms · Baths', signBg: '#5a1c16', doorCol: 0x7a2f24, seed: 2 }, { wall: PAINT.green, bleached: 1, flakes: 1, signBg: undefined, doorCol: undefined, shut: NOTICE });
+  lived(d, 'hotel', 'hotel-shut', 'hotel-open', WEST_X, 78, E, { w: 11, d: 11, h: 6.5, wall: 0x2f7a55, trim: PAINT.pale, front: 1.5, frontStyle: 'stepped', porch: 'balcony', door: 'double', windows: 2, upper: 4, lit: 2, finish: 'scroll', sign: 'Mesa House', signSub: 'Rooms · Baths', signBg: '#5a1c16', doorCol: 0x7a2f24, seed: 2 }, { wall: PAINT.green, bleached: 1, flakes: 1, signBg: undefined, doorCol: undefined, shut: NOTICE });
 export const docs = (d: Dresser) =>
   coats(d, 'doc-worn', 'doc-fresh', WEST_X, 107, E, { w: 8, d: 8, h: 3.5, wall: 0xdccfa8, trim: 0x35648c, front: 2.0, frontStyle: 'square', door: 'single', windows: 2, lit: 2, finish: 'scroll', cover: 'tin', sign: 'Doc Halloran', signSub: 'Physician & Surgeon', signBg: '#39485a', seed: 4 }, { wall: PAINT.cream, trim: PAINT.blue, bleached: 0.8, flakes: 1, lit: 1 });
 export const undertakers = (d: Dresser) =>
   coats(d, 'undertaker', 'carpenter', WEST_X, 118.5, E, { w: 8.5, d: 9, h: 3.5, wall: 0xb5702e, trim: PAINT.pale, front: 1.9, frontStyle: 'stepped', door: 'single', windows: 2, lit: 2, finish: 'sawn', cover: 'board', sign: 'J. Whitlow', signSub: 'Carpenter & Joiner', signBg: '#24484a', seed: 5 }, { wall: WOOD.tan, trim: WOOD.dark, lit: 0, sign: 'Undertaker', signSub: undefined, signBg: '#221c1a' });
 export const bank = (d: Dresser) =>
-  coats(d, 'bank-shut', 'bank-open', EAST_X, 61.8, W, { w: 9, d: 10, h: 3.8, wall: 0x3a6c96, trim: 0xe0d5b8, front: 1.9, frontStyle: 'peak', door: 'double', windows: 2, lit: 2, siding: 'clap', finish: 'scroll', cover: 'tin', sign: 'Cattlemens Bank', signBg: '#27323f', doorCol: 0x7a4a24, seed: 7 }, { wall: PAINT.blue, trim: PAINT.pale, bleached: 0.9, flakes: 1, doorCol: undefined, shut: NOTICE });
+  lived(d, 'bank', 'bank-shut', 'bank-open', EAST_X, 61.8, W, { w: 9, d: 10, h: 3.8, wall: 0x3a6c96, trim: 0xe0d5b8, front: 1.9, frontStyle: 'peak', door: 'double', windows: 2, lit: 2, siding: 'clap', finish: 'scroll', cover: 'tin', sign: 'Cattlemens Bank', signBg: '#27323f', doorCol: 0x7a4a24, seed: 7 }, { wall: PAINT.blue, trim: PAINT.pale, bleached: 0.9, flakes: 1, doorCol: undefined, shut: NOTICE });
 export const assay = (d: Dresser) =>
-  coats(d, 'assay-shut', 'assay-open', EAST_X, 109.6, W, { w: 8, d: 8, h: 3.5, wall: 0xa9793f, trim: 0x2f6b4c, front: 1.9, frontStyle: 'peak', door: 'single', windows: 2, lit: 2, finish: 'sawn', cover: 'tin', sign: 'Assay Office', signBg: '#1f4a3a', seed: 10 }, { wall: WOOD.grey, trim: PAINT.green, bleached: 1, signBg: undefined, shut: NOTICE });
+  lived(d, 'assay', 'assay-shut', 'assay-open', EAST_X, 109.6, W, { w: 8, d: 8, h: 3.5, wall: 0xa9793f, trim: 0x2f6b4c, front: 1.9, frontStyle: 'peak', door: 'single', windows: 2, lit: 2, finish: 'sawn', cover: 'tin', sign: 'Assay Office', signBg: '#1f4a3a', seed: 10 }, { wall: WOOD.grey, trim: PAINT.green, bleached: 1, signBg: undefined, shut: NOTICE });
 export const depot = (d: Dresser) =>
   coats(d, 'depot-shut', 'depot-open', EAST_X, 121.6, W, { w: 12, d: 10, h: 4.2, wall: 0x9c3d28, trim: 0xe0d5b8, door: 'barn', windows: 2, lit: 2, finish: 'sawn', cover: 'board', sign: 'Brasscap Depot', signSub: 'Freight · The Long Drop', signBg: '#14513c', porch: 'roof', seed: 11 }, { wall: WOOD.raw, trim: WOOD.dark, bleached: 0.7, signBg: undefined, shut: NOTICE });
 

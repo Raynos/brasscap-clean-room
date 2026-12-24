@@ -10,6 +10,7 @@
 // the room running back along -z, y from the ground.
 import { rackGun, trayGun } from '../../chars/iron-far';
 import type * as THREE from 'three';
+import type { Stage } from '../../game/data/town-stages';
 import { mixCol, shade, type Col, type MeshBuilder } from '../../chars/build';
 import { hash1, Rng } from '../../core/noise';
 import type { Dresser, SignStyle } from '../dress';
@@ -23,6 +24,7 @@ import {
   BRASS, COUNTER_TOP, MAHOGANY, backBar, balustrade, bar, bars, batteries, books, bottle, brassBell, cards, chair, clock, coffeePot, cot, hungPan, counter, desk, goods, gunRack, hat, keyRing, ledger, mug, oilLamp, papers, pegs, piano,
   picture, pigeonholes, put, roundTable, sack, safe, scales, sconce, shadeLamp, shelves, spittoon, star, stool, stove, telegraphSet, tumbler, turned, wallMap, wheelLamp,
 } from './furniture';
+import { ASSAY, BANK, HOTEL, assay, bank, hotel } from './held-rooms';
 import { newel } from './porch';
 import { bedding, billsOnNail, chalkTally, climbers, crumpled, drunk, insulator, pencil, telegram, wallShelf } from './used';
 import { saloonKit } from './saloon';
@@ -31,7 +33,9 @@ import { REACH, addSpot, type JobName } from './spots';
 /** How thick the walls of a hollow building are. */
 export const THICK = 0.16;
 
-export type RoomKind = 'saloon' | 'sheriff' | 'guns' | 'store' | 'telegraph';
+export type RoomKind = 'saloon' | 'sheriff' | 'guns' | 'store' | 'telegraph' | 'hotel' | 'bank' | 'assay';
+/** The three that are held for debt when the story starts, and are lived in more at each stage of the town (street-stages.ts). */
+export type LivingRoom = 'hotel' | 'bank' | 'assay';
 
 export interface RoomCtx {
   d: Dresser;
@@ -46,6 +50,10 @@ export interface RoomCtx {
   top: number;
   /** Where the building's stovepipe goes through its roof. */
   flue: [x: number, z: number];
+  /** The way the house faces. */
+  yaw: number;
+  /** The stage of the town this is the room of (game/data/town-stages.ts); 4 for a room that is always the same. */
+  stage: Stage;
   /** A box a body meets: its middle and half its size. */
   solid(cx: number, cy: number, cz: number, hx: number, hy: number, hz: number): void;
   /** An upright round one, from the floor (or `y`). */
@@ -56,7 +64,7 @@ export interface RoomCtx {
   spot(id: string, job: JobName, x: number, z: number, yaw: number, surface: number, clearance: number): void;
 }
 
-interface RoomDef {
+export interface RoomDef {
   wall: Col;
   dado: Col;
   trim: Col;
@@ -69,6 +77,11 @@ interface RoomDef {
   sides: 'all' | 'upper';
   /** Barred windows in the back wall, x and y of the middle, in the building's frame. */
   back?: { x: number; y: number; w: number; h: number }[];
+  /** A way out through the back wall that is never shut: x of its middle. */
+  way?: number;
+  /** Its colours before anybody has put it right (stage 1), and while they do (stage 2). */
+  worn?: Partial<Pick<RoomDef, 'wall' | 'dado' | 'trim' | 'floor' | 'ceiling' | 'fill'>>;
+  mending?: Partial<Pick<RoomDef, 'wall' | 'dado' | 'trim' | 'floor' | 'ceiling' | 'fill'>>;
   /** Doors in the back wall that stay shut: x, and the floor they stand on. */
   shut?: { x: number; y: number }[];
   /** The beams under the ceiling, where they are not of its colour. */
@@ -115,12 +128,19 @@ export interface HollowSpec {
   leaves: 0 | 1 | 2;
   flue: [number, number];
   seed: number;
+  /** Its street door is nailed shut. */
+  shut?: boolean;
 }
 
 const flip = (h: Hole): Hole => ({ ...h, x0: -h.x1, x1: -h.x0 });
 
 /** A room's windows in the back wall, in that wall's frame seen from outside. */
 export const backHoles = (kind: RoomKind): Hole[] => (ROOMS[kind].back ?? []).map((b) => flip(holeOf(b)));
+/** The way through its back wall, in the building's own frame, or null. */
+export const backWay = (kind: RoomKind, fl: number): Hole | null => {
+  const x = ROOMS[kind].way;
+  return x === undefined ? null : doorHole('shop', x, fl, false);
+};
 export const realSides = (kind: RoomKind): 'all' | 'upper' => ROOMS[kind].sides;
 
 /** The bare panes a window shows from down the street, in the town's own cells. */
@@ -138,7 +158,8 @@ export function shell(m: MeshBuilder, s: HollowSpec): void {
     sheath(m, width, fl, h, holes, 0, lo, hi);
     m.pop();
   };
-  side(0, -dep + T, 0, w - T * 2, [...(def.back ?? []).map(holeOf), ...(def.shut ?? []).map((o) => doorHole('single', o.x, o.y, false))]);
+  const way = backWay(s.kind, fl);
+  side(0, -dep + T, 0, w - T * 2, [...(way ? [way] : []), ...(def.back ?? []).map(holeOf), ...(def.shut ?? []).map((o) => doorHole('single', o.x, o.y, false))]);
   side(w / 2 - T, -dep / 2, -Math.PI / 2, dep - T * 2, s.right.map(flip));
   side(-w / 2 + T, -dep / 2, Math.PI / 2, dep - T * 2, s.left.map(flip));
   const a = w / 2 - T;
@@ -160,23 +181,28 @@ export function hollowSolids(d: Dresser, s: HollowSpec): void {
   const { x, z, yaw, gy, w, dep, h, fl } = s;
   const t = THICK / 2;
   const box = (cx: number, cy: number, cz: number, hx: number, hy: number, hz: number) => d.solid(x, z, yaw, gy, cx, cy, cz, hx, hy, hz);
-  // the front, in columns: a column a door stands in is solid under it and over it
-  const xs = [-w / 2, ...s.doors.flatMap((o) => [o.x0, o.x1]), w / 2].sort((p, q) => p - q);
-  for (let i = 0; i < xs.length - 1; i++) {
-    const a = xs[i]!;
-    const b = xs[i + 1]!;
-    if (b - a < 0.01) continue;
-    const mid = (a + b) / 2;
-    let y = -0.6;
-    for (const o of s.doors.filter((q) => q.x0 < mid && q.x1 > mid).sort((p, q) => p.y0 - q.y0)) {
-      if (o.y0 > y + 0.01) box(mid, (y + o.y0) / 2, -t, (b - a) / 2, (o.y0 - y) / 2, t);
-      y = o.y1;
+  // a wall with ways through it, in columns: a column a door stands in is solid under it and over it
+  const pierced = (doors: readonly Hole[], z0: number): void => {
+    const xs = [-w / 2, ...doors.flatMap((o) => [o.x0, o.x1]), w / 2].sort((p, q) => p - q);
+    for (let i = 0; i < xs.length - 1; i++) {
+      const a = xs[i]!;
+      const b = xs[i + 1]!;
+      if (b - a < 0.01) continue;
+      const mid = (a + b) / 2;
+      let y = -0.6;
+      for (const o of doors.filter((q) => q.x0 < mid && q.x1 > mid).sort((p, q) => p.y0 - q.y0)) {
+        if (o.y0 > y + 0.01) box(mid, (y + o.y0) / 2, z0, (b - a) / 2, (o.y0 - y) / 2, t);
+        y = o.y1;
+      }
+      if (h > y) box(mid, (y + h) / 2, z0, (b - a) / 2, (h - y) / 2, t);
     }
-    if (h > y) box(mid, (y + h) / 2, -t, (b - a) / 2, (h - y) / 2, t);
-  }
+  };
+  pierced(s.shut ? s.doors.filter((o) => o.y0 > 2) : s.doors, -t);
   const hy = (h + 0.6) / 2;
+  const way = backWay(s.kind, fl);
   for (const sx of [-1, 1]) box(sx * (w / 2 - t), h / 2 - 0.3, -dep / 2, t, hy, dep / 2);
-  box(0, h / 2 - 0.3, -dep + t, w / 2, hy, t);
+  if (way) pierced([way], -dep + t);
+  else box(0, h / 2 - 0.3, -dep + t, w / 2, hy, t);
   box(0, fl / 2 - 0.3, -dep / 2, w / 2, fl / 2 + 0.3, dep / 2);
   gableSolid(d, x, z, yaw, gy, w, dep, h, h - 0.06);
 }
@@ -189,14 +215,15 @@ export function gableSolid(d: Dresser, x: number, z: number, yaw: number, gy: nu
   d.prism(x, z, yaw, gy, [[-w / 2, from], [w / 2, from], [w / 2, eave], [0, ridge], [-w / 2, eave]], -dep, 0);
 }
 
-/** The room itself: its lining, then what is in it. */
-export function hollow(d: Dresser, s: HollowSpec): void {
-  const def = ROOMS[s.kind];
+/** The room itself: its lining, then what is in it. `stage`: as it is at that stage of the town, inside a `Dresser.staged` of its own. */
+export function hollow(d: Dresser, s: HollowSpec, stage?: Stage): void {
+  const def: RoomDef = { ...ROOMS[s.kind], ...(stage === 1 ? ROOMS[s.kind].worn : stage === 2 ? ROOMS[s.kind].mending : undefined) };
+  const back = backWay(s.kind, s.fl);
   const { w, dep, h, fl, x, z, yaw, gy } = s;
   const T = THICK;
   const top = h - 0.07;
   const glows: Glow[] = [];
-  d.room(`room:${s.kind}`, 14, x, z, yaw, gy, (m, cast) => {
+  d.room(`room:${s.kind}${stage ? `:${stage}` : ''}`, 14, x, z, yaw, gy, (m, cast) => {
     // The shell already casts the roof and floor; the packs cast the furniture.
     // Keep the window cuts and the gallery in the phone's moving shadow map.
     const shadow = s.kind === 'saloon' && smallBase.per <= 500 ? cast : undefined;
@@ -210,6 +237,8 @@ export function hollow(d: Dresser, s: HollowSpec): void {
       fl,
       top,
       flue: s.flue,
+      yaw,
+      stage: stage ?? 4,
       solid: (cx, cy, cz, hx, hy, hz) => d.solid(x, z, yaw, gy, cx, cy, cz, hx, hy, hz),
       post: (px, pz, r, ph, y = fl) => {
         const p = m.xf(px, y, pz);
@@ -224,7 +253,7 @@ export function hollow(d: Dresser, s: HollowSpec): void {
         d.sign(m, text, 0, 0, 0, sw, sh, style ?? {});
         m.pop();
       },
-      spot: (id, job, px, pz, turn, surface, clearance) => addSpot(s.kind, id, job, m.xf(px, fl, pz), yaw + turn, surface, clearance),
+      spot: (id, job, px, pz, turn, surface, clearance) => addSpot(s.kind, id, job, m.xf(px, fl, pz), yaw + turn, surface, clearance, d.stagedNow ?? undefined),
     };
     const line = (px: number, pz: number, r: number, width: number, holes: Hole[], doors: Hole[], seed: number): void => {
       m.push().translate(px, 0, pz).rotate(0, r, 0);
@@ -251,7 +280,7 @@ export function hollow(d: Dresser, s: HollowSpec): void {
     line(w / 2 - T, -dep / 2, -Math.PI / 2, dep - T * 2, s.right.map(flip), [], s.seed + 2);
     line(-w / 2 + T, -dep / 2, Math.PI / 2, dep - T * 2, s.left.map(flip), [], s.seed + 3);
     const shut = (def.shut ?? []).map((o) => doorHole('single', o.x, o.y, false));
-    line(0, -dep + T, 0, w - T * 2, (def.back ?? []).map(holeOf), shut, s.seed + 4);
+    line(0, -dep + T, 0, w - T * 2, (def.back ?? []).map(holeOf), back ? [...shut, back] : shut, s.seed + 4);
     for (const o of def.shut ?? []) {
       m.push().translate(0, 0, -dep + T);
       doorIn(m, { kind: 'single', x: o.x, y: o.y, trim: def.trim, col: shade(def.trim, 0.55), glow: null, finish: 'sawn', over: false }, (_, fn) => fn());
@@ -270,10 +299,24 @@ export function hollow(d: Dresser, s: HollowSpec): void {
     m.grainPush(1, 0, 1, 0);
     for (const sx of [-1, 1]) for (const pz of [c.zf, c.zb]) slab(m, sx * (c.hx - 0.02), (fl + top) / 2, pz + (pz === c.zf ? -0.02 : 0.02), 0.07, top - fl, 0.07, shade(def.trim, 0.8), 'xXzZ', 0.1);
     m.grainPop();
+    if (back) {
+      // the door of it, pushed back against the wall
+      m.push().translate(0, 0, -dep).rotate(0, Math.PI, 0);
+      openLeaf(m, -back.x1, fl, back.x1 - back.x0, -1, 2.75, shade(def.trim, 0.7));
+      m.pop();
+      c.solid(back.x1 + 0.6, fl + 1.1, -dep + 0.13 + 0.25, 0.6, 1.1, 0.28);
+    }
     // the street door stands open, back against what is beside it
     const way = s.doors[0]!;
     const lw = (way.x1 - way.x0) / Math.max(1, s.leaves);
-    for (const sx of s.leaves === 2 ? ([-1, 1] as const) : s.leaves === 1 ? ([-1] as const) : []) {
+    if (s.shut) {
+      // nailed up: its two leaves from behind, and a bar across them
+      m.push().translate(0, 0, -T).rotate(0, Math.PI, 0);
+      doorIn(m, { kind: s.leaves === 2 ? 'double' : 'shop', x: 0, y: fl, trim: def.trim, col: shade(s.leaf, 0.6), glow: null, finish: 'sawn' }, (_, fn) => fn());
+      m.pop();
+      slab(m, 0, fl + 1.12, -T - 0.07, way.x1 - way.x0 + 0.5, 0.16, 0.07, WOOD.dark, 'xXyYzZ');
+    }
+    for (const sx of s.shut ? [] : s.leaves === 2 ? ([-1, 1] as const) : s.leaves === 1 ? ([-1] as const) : []) {
       const hx = sx < 0 ? way.x0 : way.x1;
       // (folded back near the wall: standing straight in, it hid half the room from whoever came through)
       openLeaf(m, hx, fl, lw, sx, 2.75, s.leaf);
@@ -297,6 +340,7 @@ export function hollow(d: Dresser, s: HollowSpec): void {
     front: front.divideScalar(Math.max(0.01, front.lengthSq())),
     fill: def.fill,
     // The Bell's back doors are shut and its real side windows are upstairs.
+    ...(d.stagedNow && { when: d.stagedNow }),
     portals: s.kind === 'saloon' ? bellOpenings(x, gy, z, w, dep, s.front, (def.back ?? []).map(holeOf), s.left, s.right) : undefined,
   });
 }
@@ -323,7 +367,7 @@ function skin(m: MeshBuilder, w: number, y0: number, y1: number, holes: readonly
 }
 
 /** One wall from the inside: a dado of upright boards, a rail, the wall over it, its skirting and its crown, and the frames of its holes. */
-function lining(m: MeshBuilder, def: RoomDef, s: { w: number; fl: number; top: number; holes: Hole[]; doors: Hole[]; seed: number }): void {
+export function lining(m: MeshBuilder, def: RoomDef, s: { w: number; fl: number; top: number; holes: Hole[]; doors: Hole[]; seed: number }): void {
   const all = [...s.holes, ...s.doors];
   const yr = s.fl + def.rail;
   wall(m, { w: s.w, y0: s.fl, y1: yr, col: def.dado, style: 'batten', holes: all, seed: s.seed, inside: true });
@@ -557,7 +601,7 @@ function settleLight(m: MeshBuilder, c: RoomCtx, glows: readonly Glow[], def: Ro
 }
 
 /** A square post from the floor to `top`, chamfered, with a base and a cap. */
-function pillar(m: MeshBuilder, x: number, z: number, y0: number, y1: number, col: Col, w = 0.19): void {
+export function pillar(m: MeshBuilder, x: number, z: number, y0: number, y1: number, col: Col, w = 0.19): void {
   baulk(m, [x, y0, z], [x, y1, z], w, w, col, { caps: 0, arris: true, seed: Math.round(x * 7 + z * 3) });
   slab(m, x, y0 + 0.14, z, w + 0.08, 0.28, w + 0.08, shade(col, 0.86), 'xXYzZ');
 }
@@ -593,6 +637,9 @@ const ROOMS: Record<RoomKind, RoomDef> = {
   },
   guns: { wall: 0x9c7a56, dado: 0x6c4c36, trim: 0x54402e, floor: 0x5e4632, ceiling: 0x6a4e38, rail: 0.9, boards: 'clap', sides: 'all', fill: [0.6, 0.42], build: guns },
   store: { wall: 0xc0ac84, dado: 0x8a5038, trim: 0x8a4028, floor: 0x705236, ceiling: 0x76593e, rail: 0.9, boards: 'clap', sides: 'all', fill: [0.6, 0.42], build: store },
+  hotel: { ...HOTEL, build: hotel },
+  bank: { ...BANK, build: bank },
+  assay: { ...ASSAY, build: assay },
   telegraph: { wall: 0xb4a272, dado: 0x745a3e, trim: 0x5e4230, floor: 0x6e5238, ceiling: 0x76593e, rail: 1.0, boards: 'clap', sides: 'all', fill: [0.6, 0.42], build: telegraph },
 };
 
@@ -1286,7 +1333,7 @@ function targetSheet(m: MeshBuilder, x: number, y: number): void {
 }
 
 /** A made piece in a room, whose builder has no field of its own (saloon.ts has the same for its fittings). */
-function piece({ m, d }: RoomCtx, name: string, x: number, y: number, z: number, yaw = 0, scale: readonly [number, number, number] = [1, 1, 1], tint?: readonly [number, number, number]): boolean {
+export function piece({ m, d }: RoomCtx, name: string, x: number, y: number, z: number, yaw = 0, scale: readonly [number, number, number] = [1, 1, 1], tint?: readonly [number, number, number]): boolean {
   if (!d.packs.ready) return false;
   m.push().translate(x, y, z).rotate(0, yaw, 0).scale(...scale);
   d.packs.add(name, m.matrix(), { tint, bare: true });

@@ -66,6 +66,10 @@ export const STANDS = {
     'depot-open': [3, 4],
     'doc-worn': [1, 1],
     'doc-fresh': [2, 4],
+    // the three houses one can walk into that were held, as they are inside at each stage
+    'hotel-1': [1, 1], 'hotel-2': [2, 2], 'hotel-3': [3, 3], 'hotel-4': [4, 4],
+    'bank-1': [1, 1], 'bank-2': [2, 2], 'bank-3': [3, 3], 'bank-4': [4, 4],
+    'assay-1': [1, 1], 'assay-2': [2, 2], 'assay-3': [3, 3], 'assay-4': [4, 4],
     'undertaker': [1, 3],
     'carpenter': [4, 4],
     // in the street itself
