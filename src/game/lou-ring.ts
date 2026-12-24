@@ -13,7 +13,7 @@ import { alone } from './boss-alone';
 import type { Finish, Intro } from './boss-stage';
 import { Fires } from './fires';
 import type { Game, System } from './game';
-import { burnt, CLOSES, inRing, keeps, LOU, LOU_AT, MORE, PAR, PASS, PULL, RING, width } from './lou-logic';
+import { burnt, CLOSES, inRing, keeps, LOU, LOU_AT, MORE, PAR, PASS, PULL, RING, STRAY, width } from './lou-logic';
 import { RiderBody } from './mobs/body';
 import type { Mob } from './mobs/mob';
 import { sag } from './lariat-logic';
@@ -165,7 +165,7 @@ export class LouRing implements System {
           this.rushed = false;
           if (this.step === LOU.ring) this.out2(m, LOU.pass);
           else if (this.step === LOU.shut) g.bossStage.play(m, this.leap);
-        }
+        } else this.fetch(m, dt);
       }
       if (this.state === 'pass') this.pass(m, dt);
       if (this.state === 'pull') this.pull(m, dt);
@@ -176,6 +176,36 @@ export class LouRing implements System {
     this.flames(dt, m);
   }
 
+  /** How long he has been out of it, how long nothing has hit him, and he is on his way back in. */
+  private strayT = 0;
+  private idleT = 0;
+  private lastHp = 0;
+  private fetching = false;
+  /**
+   * They are shut in, so he may not ride off: down on the river he could not be seen from in there, and it stood still for a
+   * minute and a half. Whenever he strays, or nobody has hit him for long, he comes in over the fire again.
+   */
+  private fetch(m: Mob, dt: number): void {
+    const [dx, dz] = [m.pos.x - this.c.x, m.pos.z - this.c.z];
+    const d = Math.hypot(dx, dz);
+    const off = d > this.now + STRAY.far || Math.abs(m.pos.y - this.c.y) > STRAY.low;
+    this.strayT = off ? this.strayT + dt : Math.max(0, this.strayT - dt * 2);
+    this.idleT = m.hp < this.lastHp ? 0 : this.idleT + dt;
+    this.lastHp = m.hp;
+    if (!this.fetching) {
+      if (m.staggered || !(this.strayT > STRAY.wait || (this.idleT > STRAY.idle && d > this.now + 1))) return;
+      this.up(m);
+      this.round = Math.atan2(dx, dz);
+      this.fetching = true;
+      this.g.sound.cue('whinny', m.wpos);
+    }
+    const at = this.now + 2.4;
+    this.sit(m, d + Math.max(-dt * 14, Math.min(dt * 14, at - d)), 0, dt);
+    m.pace = 12;
+    this.g.vfx.dust(m.wpos, 1.2);
+    if (Math.abs(d - at) > 0.6) return;
+    this.back(m, this.step, 'He is in over the fire again');
+  }
   private tries = 0;
   private rushed = false;
   /** The drifter is in the ring, and stays there. */
@@ -345,6 +375,8 @@ export class LouRing implements System {
   private back(m: Mob, step: number, text: string): void {
     this.step = step;
     this.state = 'ring';
+    this.fetching = false;
+    this.strayT = this.idleT = 0;
     this.to('rest');
     // (in over the fire, not left out in the dark behind it)
     const r = this.now - 3;
@@ -580,8 +612,8 @@ export class LouRing implements System {
       g.vfx.burst(_b.set(p.x, p.y + 1, p.z), SNAP);
       // (it burns them for that, but no oftener than standing in it would. It threw them out again the same moment, and burnt them
       // both ways: 60 burns, and the bot dead three times)
-      if (g.player.iframes <= 0 && this.thrownT <= 0) g.mobs.hurtPlayer(m, 0.35, { kind: 'blast' });
-      if (this.thrownT <= 0) this.thrownT = 1.2;
+      if (g.player.iframes <= 0 && this.thrownT <= 0) g.mobs.hurtPlayer(m, 0.2, { kind: 'blast' });
+      if (this.thrownT <= 0) this.thrownT = 1.5;
       this.burnT = 0.6;
       return;
     }
@@ -589,7 +621,9 @@ export class LouRing implements System {
     this.burnT = hot ? this.burnT - dt : 0.12;
     if (this.burnT > 0) return;
     this.burnT = 0.6;
-    g.mobs.hurtPlayer(m, this.state === 'pull' ? 0.5 : 0.35, { kind: 'blast' });
+    // (shut in with it, somebody driven back by a horse runs into it again and again: it throws them each time, and burns them now and then)
+    if (this.state !== 'ring' || this.thrownT <= 0) g.mobs.hurtPlayer(m, this.state === 'pull' ? 0.5 : 0.35, { kind: 'blast' });
+    if (this.state === 'ring' && this.thrownT <= 0) this.thrownT = 1.5;
     // (back in, or on out, whichever way he was over the middle of it)
     // (while he pulls it closes over whoever stands at it: in, always)
     const s = d > r + 0.3 && this.state !== 'pull' && this.state !== 'pass' ? 1 : -1;
@@ -616,6 +650,8 @@ export class LouRing implements System {
     this.t = this.calm = 0;
     this.rope?.hide();
     this.pulls = this.waitT = 0;
+    this.fetching = false;
+    this.strayT = this.idleT = 0;
     this.many = 1;
     this.to('rest');
     const m = this.foe();
@@ -918,7 +954,9 @@ export class LouRing implements System {
         // from the side of it, low: him out of the saddle, the fire, and through it at their boots
         this.beat = 2;
         const k = (t - THROWN.off) / (THROWN.grey - THROWN.off);
-        s.look(_a.set(p.x + sn * (2.2 - 0.6 * k) + c * (5.4 - 1.2 * k), p.y + 0.75 + 0.75 * k, p.z + c * (2.2 - 0.6 * k) - sn * (5.4 - 1.2 * k)), _b.set(p.x + sn * (4.6 - 2.6 * k), p.y + 1.7 - 0.9 * k, p.z + c * (4.6 - 2.6 * k)), 56, 76, was !== 2);
+        // (a phone held upright is too narrow to see all of it at once: there the lens goes with him)
+        const along = g.gfx.camera.aspect < 1 ? r * 0.92 + 0.2 : 4.6 - 2.6 * k;
+        s.look(_a.set(p.x + sn * (2.2 - 0.6 * k) + c * (5.4 - 1.2 * k), p.y + 0.75 + 0.75 * k, p.z + c * (2.2 - 0.6 * k) - sn * (5.4 - 1.2 * k)), _b.set(p.x + sn * along, p.y + 1.7 - 0.9 * k, p.z + c * along), 56, 76, was !== 2);
         return;
       }
       // over him where he lies, to the grey beyond the fire; and it goes down, and there is only her

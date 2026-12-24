@@ -48,6 +48,9 @@ export const RING = {
  */
 export const PULL = { n: 3, r: [8.5, 7.3, 6.2], rest: 2.2, whirl: 1.1, fly: 0.45, pull: 4.6, rolls: 2, hurt: 0.012, most: 7, out: 4.2, pace: 2.6, gives: 0.045, turn: 2 } as const;
 
+/** Shut in with them he strays if he is `far` m beyond the fire, or `low` m above or below it, for `wait` s; and he comes in again if nobody has hit him for `idle` s. */
+export const STRAY = { far: 7, low: 3.5, wait: 2.5, idle: 14 } as const;
+
 /** Seconds he takes to close it. */
 export const CLOSES = (Math.PI * 2 * RING.r) / RING.pace;
 
