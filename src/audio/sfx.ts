@@ -4,8 +4,85 @@ import { Fx } from './core';
 import { REC, recorded } from './recorded';
 import type { SfxName } from './types';
 import {
-  brass, churchBell, cymbalCrash, heart, mtof, pluck, strum, timpani, timpRoll, tom, tubular, whistle, choir,
+  brass, churchBell, cymbalCrash, heart, mtof, piano, pluck, strum, timpani, timpRoll, tom, tubular, whistle, choir,
 } from './instruments';
+
+/** Notes for the fiddle: which, and how many eighths. Both ours. The reel is what they dance to in the street; the tune is the one that is bought: slower, in three, and it comes home. */
+type Bowed = readonly (readonly [note: number, eighths: number])[];
+const REEL: Bowed = [
+  [74, 1], [78, 1], [81, 1], [78, 1], [83, 1], [81, 1], [78, 1], [74, 1], [76, 1], [79, 1], [83, 1], [79, 1], [81, 1], [79, 1], [76, 2],
+  [74, 1], [78, 1], [81, 1], [86, 1], [85, 1], [83, 1], [81, 1], [79, 1], [78, 1], [81, 1], [76, 1], [79, 1], [74, 2], [74, 2],
+  [86, 1], [85, 1], [86, 1], [88, 1], [86, 1], [83, 1], [81, 2], [83, 1], [81, 1], [83, 1], [85, 1], [83, 1], [79, 1], [76, 2],
+  [78, 1], [79, 1], [81, 1], [83, 1], [81, 1], [78, 1], [74, 1], [78, 1], [76, 1], [73, 1], [69, 1], [73, 1], [74, 4],
+];
+const TUNE: Bowed = [
+  [69, 1], [74, 3], [76, 1], [78, 2], [81, 4], [78, 2], [79, 3], [78, 1], [76, 2], [74, 5], [69, 1],
+  [71, 3], [74, 1], [76, 2], [78, 4], [81, 2], [83, 3], [81, 1], [78, 2], [76, 5], [76, 1],
+  [78, 3], [81, 1], [86, 2], [85, 4], [81, 2], [83, 3], [81, 1], [78, 2], [81, 5], [79, 1],
+  [78, 3], [76, 1], [74, 2], [71, 4], [73, 2], [74, 3], [76, 1], [73, 2], [74, 7],
+];
+
+/** One string bowed through a whole tune: a saw with the box's three hums on it, the hand shaking on the long notes, the bow turning at each. */
+function fiddle(S: Fx, notes: Bowed, eighth: number): void {
+  const all = notes.reduce((n, [, k]) => n + k, 0) * eighth;
+  const string = S.osc('sawtooth', mtof(notes[0]![0]) * S.p, 0, all + 0.2);
+  const under = S.osc('sawtooth', mtof(62) * S.p, 0, all + 0.2, 4);
+  const [bow, drone, out] = [S.gain(0), S.gain(0), S.gain(0.5)];
+  const shake = S.lfo(5.6, 1, 0, all + 0.2);
+  const hand = S.gain(0);
+  shake.connect(hand);
+  hand.connect(string.detune);
+  string.connect(bow);
+  under.connect(drone);
+  for (const [f, q, db] of [[470, 1.1, 7], [1150, 1.6, 5], [2900, 1.3, 4]] as const) {
+    const hum = S.filter('peaking', f, q, db);
+    S.con(bow, hum, out);
+    if (f < 1000) S.con(drone, hum);
+  }
+  S.con(out, S.filter('lowpass', 5200, 0.6), S.filter('highpass', 210, 0.6), S.out);
+  let t = 0;
+  notes.forEach(([note, k], i) => {
+    const d = k * eighth;
+    const f = mtof(note) * S.p;
+    // (a finger comes down a little under the note and is on it at once; every other long one takes in the string below)
+    string.frequency.setValueAtTime(f * (k > 1 ? 0.985 : 1), S.at(t));
+    string.frequency.linearRampToValueAtTime(f, S.at(t + 0.045));
+    const loud = (k > 2 ? 0.2 : 0.16) * (i % 2 ? 0.9 : 1);
+    bow.gain.setTargetAtTime(loud, S.at(t), 0.018);
+    bow.gain.setTargetAtTime(loud * 0.32, S.at(t + d * 0.86), 0.022);
+    hand.gain.setTargetAtTime(k > 1 ? 13 : 3, S.at(t + 0.12), 0.09);
+    drone.gain.setTargetAtTime(k > 2 && i % 2 ? 0.045 : 0, S.at(t), 0.05);
+    t += d;
+  });
+  bow.gain.setTargetAtTime(0, S.at(t), 0.06);
+  drone.gain.setTargetAtTime(0, S.at(t), 0.06);
+  S.ext(t + 0.4);
+}
+
+/** When, which note, how long, how loud: stride bass in the left hand, a tune in the right that comes round to where it began. */
+const PIANO_ROLL: readonly (readonly [number, number, number, number])[] = (() => {
+  const beat = 0.29;
+  const out: [number, number, number, number][] = [];
+  // root, and the chord over it, two beats each
+  const bass: [number, number[]][] = [[36, [60, 64, 67]], [43, [59, 62, 65]], [45, [60, 64, 69]], [40, [59, 64, 67]], [41, [60, 65, 69]], [36, [60, 64, 67]], [38, [60, 62, 66]], [43, [59, 62, 65]]];
+  const tune: (readonly [number, number])[][] = [
+    [[76, 0], [79, 0.5], [76, 1], [72, 1.5], [74, 2.5], [76, 3]], [[74, 0], [71, 0.5], [74, 1.5], [79, 2], [77, 3]],
+    [[76, 0], [72, 0.5], [69, 1], [72, 1.5], [76, 2.5], [81, 3]], [[79, 0], [76, 1], [71, 1.5], [76, 2], [79, 3]],
+    [[81, 0], [77, 0.5], [81, 1], [84, 1.5], [81, 2.5], [77, 3]], [[79, 0], [76, 0.5], [72, 1.5], [76, 2], [79, 3]],
+    [[78, 0], [74, 0.5], [78, 1], [81, 1.5], [78, 2.5], [74, 3]], [[79, 0], [77, 0.5], [74, 1], [71, 1.5], [72, 2.5]],
+  ];
+  bass.forEach(([root, chord], bar) => {
+    const at = bar * 4 * beat;
+    for (const [k, low] of [[0, root], [2, root + 7 > 48 ? root - 5 : root + 7]] as const) {
+      out.push([at + k * beat, low, 0.3, 0.22]);
+      for (const n of chord) out.push([at + (k + 1) * beat, n, 0.18, 0.07]);
+    }
+    for (const [n, k] of tune[bar]!) out.push([at + k * beat + 0.006, n, 0.26, 0.2]);
+  });
+  const end = 32 * beat;
+  for (const n of [36, 48, 64, 67, 72]) out.push([end, n, 0.9, 0.16]);
+  return out;
+})();
 
 type Recipe = (S: Fx) => void;
 
@@ -219,6 +296,8 @@ function rollingEchoes(S: Fx, times: readonly number[], amp: number, f: number, 
 
 /** G, B flat and E flat: her three pipes, in the key of the main theme, which plays while she blows. */
 const WHISTLE = [392, 466, 622] as const;
+/** The train's own tune, on its top pipe: C, E flat, F, G, and under each two more of C minor, the key of the main theme. */
+const TUNED = [[311, 392, 523], WHISTLE, [415, 523, 698], [466, 587, 784]] as const;
 /** One pull of the engine's chime whistle: `notes` for `d` seconds. */
 function chime(S: Fx, t: number, notes: readonly number[], d: number): void {
   const bus = S.ahr(t, 0.12, 1, d, 0.4);
@@ -582,6 +661,15 @@ const R: Record<SfxName, Recipe> = {
     S.nz({ ft: 'bandpass', f: S.r(1300, 1900), q: 2, a: 0.0008, d: 0.035, amp: 0.6 });
     S.nz({ k: 'brown', ft: 'bandpass', f: 230 * plank, q: 5, d: 0.13, amp: 0.25 });
   },
+  // the brass bell on her breast strap: bought (game/data/wants.ts), and heard at each of her strides
+  mare_bell: (S) => {
+    S.metal({ f: S.r(2050, 2130), r: [1, 1.52, 2.74, 4.1], amps: [0.5, 0.3, 0.2, 0.08], amp: 0.13, d: 0.42, click: 0.05 });
+    S.metal({ t: S.r(0.09, 0.13), f: S.r(2080, 2160), r: [1, 1.52, 2.74], amps: [0.5, 0.25, 0.12], amp: 0.05, d: 0.3 });
+  },
+  // the Brass Bell's piano with a paper roll in it: eight bars of a rag, ours, a little out of tune
+  piano_roll: (S) => PIANO_ROLL.forEach(([t, note, len, amp]) => piano(S, t, mtof(note) * (1 + 0.0025 * Math.sin(note * 7.3)), len, amp)),
+  fiddle_reel: (S) => fiddle(S, REEL, 0.18),
+  fiddle_tune: (S) => fiddle(S, TUNE, 0.24),
   whinny: (S) => {
     vox(S, {
       c: [[0, 500], [0.12, 950], [0.35, 860], [1.25, 360]], d: 1.35, amp: 0.4,
@@ -623,6 +711,11 @@ const R: Record<SfxName, Recipe> = {
   // Sam's hand on the cord: the same notes, long or short (story.ts has the pattern)
   whistle_long: (S) => chime(S, 0, WHISTLE, 0.85),
   whistle_short: (S) => chime(S, 0, WHISTLE, 0.22),
+  // the four notes: long, short, short, long
+  whistle_1: (S) => chime(S, 0, TUNED[0], 0.85),
+  whistle_2: (S) => chime(S, 0, TUNED[1], 0.3),
+  whistle_3: (S) => chime(S, 0, TUNED[2], 0.3),
+  whistle_4: (S) => chime(S, 0, TUNED[3], 1.7),
   // a hammer on a guide rail, a long way off down the iron
   knock_iron: (S) => {
     S.metal({ t: 0, f: 196, r: [1, 2.76, 5.4, 8.9], amps: [1, 0.55, 0.3, 0.12], amp: 0.5, d: 0.9, click: 0.7 });
@@ -821,6 +914,11 @@ const R: Record<SfxName, Recipe> = {
 
   // ---- world
   bell_toll: (S) => churchBell(S, 0, 220, 0.45, 7),
+  // a small one, rung by hand, twice
+  gate_bell: (S) => {
+    churchBell(S, 0, 587, 0.16, 2.6);
+    churchBell(S, 0.62, 587, 0.13, 3);
+  },
   crow: (S) => {
     const n = 2 + Math.floor(S.r(0, 2));
     for (let i = 0; i < n; i++) {
@@ -1318,8 +1416,12 @@ const META: Partial<Record<SfxName, Meta>> = {
   step_water: { ...STEP, vol: 0.8 },
   hoof: { ...STEP, prio: 3, range: 60, ref: 4, vol: 0.8 }, hoof_rock: { ...STEP, prio: 3, range: 80, ref: 4, vol: 0.8, send: 0.12 }, hoof_wood: { ...STEP, prio: 3, range: 80, ref: 4, vol: 0.85, send: 0.1 },
   whinny: { ...CREATURE, range: 120 }, snort: { ...CREATURE, range: 40, ref: 3 }, mount: { ...MECH, range: 30 },
+  mare_bell: { ...STEP, prio: 2, range: 34, ref: 3, vol: 0.7, pv: 0.01, send: 0.1 }, piano_roll: { prio: 6, range: 44, ref: 5, send: 0.2, pv: 0, loose: 0, vol: 0.8 },
+  fiddle_reel: { prio: 5, range: 40, ref: 5, send: 0.25, pv: 0, loose: 0, vol: 0.55 }, fiddle_tune: { prio: 6, range: 44, ref: 6, send: 0.3, pv: 0, loose: 0, duck: 0.35, vol: 0.7 },
   tack: { ...STEP, prio: 1, range: 14 }, breath: { ...STEP, prio: 1, range: 18, pv: 0.12 },
   whistle_long: { prio: 9, range: 250, ref: 40, send: 0.9, pv: 0, duck: 0.15, loose: 0, vol: 0.8 },
+  whistle_1: { prio: 9, range: 250, ref: 40, send: 0.9, pv: 0, duck: 0.15, loose: 0, vol: 0.8 }, whistle_2: { prio: 9, range: 250, ref: 40, send: 0.9, pv: 0, duck: 0.15, loose: 0, vol: 0.8 },
+  whistle_3: { prio: 9, range: 250, ref: 40, send: 0.9, pv: 0, duck: 0.15, loose: 0, vol: 0.8 }, whistle_4: { prio: 9, range: 250, ref: 40, send: 0.9, pv: 0, duck: 0.15, loose: 0, vol: 0.8 },
   whistle_short: { prio: 9, range: 250, ref: 40, send: 0.9, pv: 0, duck: 0.1, loose: 0, vol: 0.8 },
   knock_iron: { prio: 9, range: 60, ref: 12, send: 1, pv: 0.02, loose: 0.15 },
   whistle: { prio: 9, range: 250, ref: 40, send: 0.9, pv: 0.01, duck: 0.15, loose: 0 },
@@ -1348,6 +1450,7 @@ const META: Partial<Record<SfxName, Meta>> = {
   queen_bite: { prio: 10, range: 200, ref: 18, send: 0.5, pv: 0.06, vol: 1, duck: 0.35 },
   grunt: PERSON, pain: { ...PERSON, yields: 0.4 }, death: PERSON, shout: { ...PERSON, range: 100, send: 0.35 },
   bell_toll: { prio: 7, range: 250, ref: 40, send: 0.8, pv: 0.005, loose: 0.1, yields: 0.6 },
+  gate_bell: { prio: 4, range: 130, ref: 16, send: 0.6, pv: 0.005, loose: 0.1, yields: 0.6 },
   crow: { ...CREATURE, range: 150, send: 0.5 },
   wind_gust: { prio: 3, range: 1e9, ref: 1e9, send: 0.1, pv: 0.15 },
   thunder_far: { prio: 6, range: 1e9, ref: 1e9, send: 0.5, pv: 0.15 },

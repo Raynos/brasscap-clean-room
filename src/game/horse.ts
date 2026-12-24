@@ -105,7 +105,11 @@ const RIM_LOOK = [1.4, 2.6, 4, 5.5];
 
 export class Horse implements System {
   /** The animal, saddled (its `seat` is where the drifter sits). */
-  readonly body: Steed;
+  body: Steed;
+  /** What a toast calls the one that is out. */
+  private called = 'the bay';
+  /** Asked as one goes to mount: true, and this one steps off (Major, until he is won over: extras/major.ts). */
+  wary: (() => boolean) | null = null;
   private rider = new MareSeat();
   private hearing = new MareHearing();
   /** Hooves (ground under her), world. */
@@ -285,6 +289,18 @@ export class Horse implements System {
     else this.call();
   }
 
+  /** Another body on the same legs: whichever of the drifter's two is out. `at`: led out to there. */
+  become(body: Steed, called: string, at?: { x: number; z: number; yaw: number }): void {
+    if (this.mounted || this.state === 'vault') return;
+    this.body.root.visible = false;
+    this.body = body;
+    this.called = called;
+    this.state = 'idle';
+    body.root.visible = this.present;
+    if (at) this.warp(at.x, this.g.terrain.heightAt(at.x, at.z), at.z, at.yaw);
+    else if (this.present) this.pose(0, 0);
+  }
+
   /** Whistle: she runs up from where she is, or from just out of view. */
   call(): void {
     const g = this.g;
@@ -298,7 +314,7 @@ export class Horse implements System {
       return;
     }
     if (g.train.riding || g.train.driving) {
-      bus.emit('toast', { text: 'She cannot reach you on the train.', kind: 'warn' });
+      bus.emit('toast', { text: `${this.called === 'Major' ? 'He' : 'She'} cannot reach you on the train.`, kind: 'warn' });
       return;
     }
     const dist = this.present ? Math.hypot(pl.pos.x - this.pos.x, pl.pos.z - this.pos.z) : Infinity;
@@ -320,12 +336,19 @@ export class Horse implements System {
       bus.emit('toast', { text: 'No open ground here for a horse.', kind: 'warn' });
       return;
     }
-    bus.emit('toast', { text: 'You whistle for the bay', kind: 'info' });
+    bus.emit('toast', { text: `You whistle for ${this.called}`, kind: 'info' });
   }
 
   /** Vault into the saddle. */
   mount(): void {
     if (!this.canMount(false)) return;
+    if (this.wary?.()) {
+      this.eager = false;
+      this.voice('snort', 0.8);
+      this.body.rearHeight = 0.35;
+      this.body.act('rear', 0.2, 0.45);
+      return;
+    }
     const pl = this.g.player;
     this.hurry = this.speed > 4 || this.g.mobs.inCombat > 0;
     this.refuge.reset();
@@ -672,7 +695,7 @@ export class Horse implements System {
             this.stuck = 0;
             if (this.rehomed || !this.bringIn(true)) {
               this.state = 'idle';
-              bus.emit('toast', { text: 'The bay cannot find a way to you.', kind: 'warn' });
+              bus.emit('toast', { text: `${this.called === 'Major' ? 'Major' : 'The bay'} cannot find a way to you.`, kind: 'warn' });
             }
           }
         }
