@@ -815,9 +815,10 @@ function sowPassRows(d: Dresser): void {
             // too steep to dig: stones piled on the man where he lies
             const y = g.heightAt(hx, hz);
             const drop = y - g.heightAt(fx, fz);
-            if (y < 249 || y > 262 || drop < -0.3 || drop > 2.6) continue;
+            if (y < 249 || y > 262 || drop < -0.3 || drop > 1.05) continue;
             if (rnd(idx * 2.9 + row * 11) < 0.14) continue;
-            d.put('bh_cairn', hx, y - 0.05, hz, yaw + (rnd(idx * 4.3) - 0.5) * 0.3, sc, tint, sc, -0.04 - 0.08 * rnd(idx * 6.1));
+            // (the pile lies along the slope: laid level, its foot was a yard or two in the air)
+            d.put('bh_cairn', hx, y - 0.07, hz, yaw + (rnd(idx * 4.3) - 0.5) * 0.3, sc, tint, sc, Math.atan2(drop, 2.05) * 0.85 - 0.05 * rnd(idx * 6.1), 0);
           } else continue;
           placed.push([hx, hz]);
           n++;
@@ -1266,6 +1267,11 @@ function buildUndertaker(d: Dresser): void {
     seed: 77,
   });
   const gy = d.ground.heightAt(UX, UZ);
+  const lie = d.lie(UX, UZ, YAW, gy);
+  // (the ground falls away south of the shack: the hearse stood a hand's breadth in the air on the shack's own level)
+  const [fore, aft] = [lie(W / 2 + 2.9, -1.25, 0.86, 0.1), lie(W / 2 + 2.9, -3.7, 0.86, 0.1)];
+  const hearseLean = -Math.atan2(fore - aft, 2.45);
+  const hearseY = (fore + aft) / 2;
   // local frame of the shack: +z west (out of the door), +x south
   d.place(
     UX,
@@ -1331,7 +1337,7 @@ function buildUndertaker(d: Dresser): void {
       barrel(m, X1 + 0.5, -0.9, 0, WOOD.dark);
       // headboards and crosses made up ahead, by the porch
       for (let i = 0; i < 4; i++) {
-        m.push().translate(W / 2 + 0.35 + i * 0.12, 0, -0.8 - i * 0.5).rotate(0, Math.PI / 2, 0).rotate(-0.22, 0, 0);
+        m.push().translate(W / 2 + 0.35 + i * 0.12, lie(W / 2 + 0.35 + i * 0.12, -0.8 - i * 0.5, 0.2) - 0.02, -0.8 - i * 0.5).rotate(0, Math.PI / 2, 0).rotate(-0.22, 0, 0);
         if (i % 2) roundTop(m, 0.56, 1.05, 0.05, shade(BLEACHED, 0.9 + 0.1 * i));
         else cross(m, 1.4, 0.76, 0.12, shade(BLEACHED, 0.85 + 0.1 * i));
         m.pop();
@@ -1342,7 +1348,7 @@ function buildUndertaker(d: Dresser): void {
       for (const sx of [-0.6, 0.6]) tbox(m, W / 2 - 1.1 + sx, 0.34 + 0.22, 0.5, 0.07, 0.45, 0.36, WOOD.dark);
       m.rod([W / 2 - 1.75, 0.34 + 0.5, 0.42], [W / 2 - 0.45, 0.34 + 0.5, 0.56], 0.015, 0.015, 3, 0xd8c890, 0);
       // ---- the hearse, drawn up along the south wall with its pole to the yard
-      m.push().translate(W / 2 + 2.9, 0, -2.5).rotate(0, 0.06, 0);
+      m.push().translate(W / 2 + 2.9, hearseY, -2.5).rotate(hearseLean, 0.06, 0);
       hearse(m);
       m.pop();
     },
@@ -1352,7 +1358,7 @@ function buildUndertaker(d: Dresser): void {
   d.solid(UX, UZ, YAW, gy, -W / 2 - 0.3, 1.0, -2.45, 0.32, 1.0, 1.75);
   d.solid(UX, UZ, YAW, gy, -W / 2 - 1.95, 0.5, -2.5, 0.65, 0.5, 1.1);
   d.solid(UX, UZ, YAW, gy, -W / 2 - 1.5, 1.2, -D + 0.3, 1.45, 1.2, 0.08);
-  d.solid(UX, UZ, YAW, gy, W / 2 + 2.9, 1.4, -2.6, 0.9, 1.4, 1.95);
+  d.solid(UX, UZ, YAW, gy, W / 2 + 2.9, 1.4 + hearseY, -2.6, 0.9, 1.4, 1.95);
 }
 
 function buildToolShed(d: Dresser): void {
@@ -1363,6 +1369,7 @@ function buildToolShed(d: Dresser): void {
   const W = 2.8;
   const D = 2.0;
   const gy = d.ground.heightAt(SX + 1, SZ);
+  const lie = d.lie(SX, SZ, YAW, gy);
   d.place(
     SX,
     SZ,
@@ -1405,7 +1412,7 @@ function buildToolShed(d: Dresser): void {
         m.pop();
       }
       // the barrow outside, tipped on its nose, and a lantern on the corner post
-      m.push().translate(W / 2 + 0.9, 0, 0.9).rotate(0, -0.6, 0);
+      m.push().translate(W / 2 + 0.9, lie(W / 2 + 0.9, 0.9, 0.7), 0.9).rotate(0, -0.6, 0);
       m.taper(0, 0.5, 0, 0.7, 0.3, 1.0, 1.3, 1.15, WOOD.raw, 0);
       m.push().translate(0, 0.26, 0.62).rotate(0, 0, Math.PI / 2);
       m.cyl(0, -0.04, 0.04, 0, 0.26, 0.26, 8, DARKWOOD, 0);

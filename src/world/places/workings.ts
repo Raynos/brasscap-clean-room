@@ -356,6 +356,12 @@ function headframe(d: Dresser, s: MineShaft, top: number, head: number, keep: Ke
   const gy = d.ground.heightAt(s.x + Math.sin(yaw) * 8, s.z + Math.cos(yaw) * 8);
   const base = gy - top;
   const HY = head + 0.9; // sheave axle above the top landing
+  // what stands in the yard stands on its own ground, not on the hoist house's
+  const lie = d.lie(s.x, s.z, yaw, top);
+  const at = {
+    bin: lie(-7.4, 2.0, 1.5, 1.3), full: lie(-4.6, 4.6, 0.4, 0.6), empty: lie(-4.2, 6.6, 0.4, 0.6),
+    stack: lie(5.54, -0.95, 0.5, 2.3), barrel: lie(4.6, 5.2, 0.3), crate: lie(5.6, 5.0, 0.4),
+  };
   d.place(
     s.x,
     s.z,
@@ -409,17 +415,17 @@ function headframe(d: Dresser, s: MineShaft, top: number, head: number, keep: Ke
       hang(d, m, 1.9, 3.0, -2.2, 15);
       hang(d, m, 0, HY - 0.9, 0.9, 12);
       // ---- the yard: ore bin, a couple of carts on a spur, timber stack
-      m.push().translate(-7.4, base, 2.0);
+      m.push().translate(-7.4, at.bin, 2.0);
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) tbox(m, sx * 1.5, 1.3, sz * 1.3, 0.22, 2.6, 0.22, TIM);
       m.taper(0, 1.5, 0, 2.2, 1.9, 2.2, 1.55, 1.4, shade(PLANK, 0.8), 0);
       tbox(m, 0, 3.45, 0, 3.6, 0.1, 3.2, TIM_D);
       m.blob(0, 3.5, 0, 1.4, 0.5, 1.2, 6, 2, 0x6a5a52, 0);
       m.pop();
-      oreCart(m, -4.6, base, 4.6, 0.25, true);
-      oreCart(m, -4.2, base, 6.6, 0.25, false);
-      for (let i = 0; i < 7; i++) tbox(m, 5.2 + (i % 3) * 0.34, base + 0.14 + Math.floor(i / 3) * 0.27, -1.0 + (i % 2) * 0.1, 0.3, 0.25, 4.6, shade(TIM, 0.8 + 0.35 * hash1(i * 2.7)));
-      barrel(m, 4.6, 5.2, base);
-      crate(m, 5.6, 5.0, base, 0.8, 0.3);
+      oreCart(m, -4.6, at.full, 4.6, 0.25, true);
+      oreCart(m, -4.2, at.empty, 6.6, 0.25, false);
+      for (let i = 0; i < 7; i++) tbox(m, 5.2 + (i % 3) * 0.34, at.stack + 0.14 + Math.floor(i / 3) * 0.27, -1.0 + (i % 2) * 0.1, 0.3, 0.25, 4.6, shade(TIM, 0.8 + 0.35 * hash1(i * 2.7)));
+      barrel(m, 4.6, 5.2, at.barrel);
+      crate(m, 5.6, 5.0, at.crate, 0.8, 0.3);
     },
     top,
   );
@@ -434,21 +440,21 @@ function headframe(d: Dresser, s: MineShaft, top: number, head: number, keep: Ke
     [1.6, 10.3],
     [-1.6, 10.3],
   ] as [number, number][]) d.post(s.x + lx * c + lz * sn, gy - 0.5, s.z - lx * sn + lz * c, 0.3, 3.2);
-  d.solid(s.x, s.z, yaw, gy, -7.4, 1.75, 2.0, 1.8, 1.75, 1.6);
+  d.solid(s.x, s.z, yaw, top + at.bin, -7.4, 1.75, 2.0, 1.8, 1.75, 1.6);
   // and what stands in the yard: the timber stack, the two carts, the barrel and the crate
-  d.solid(s.x, s.z, yaw, gy, 5.54, 0.41, -0.95, 0.5, 0.41, 2.35);
+  d.solid(s.x, s.z, yaw, top + at.stack, 5.54, 0.41, -0.95, 0.5, 0.41, 2.35);
   const yard = (lx: number, lz: number): [number, number] => [s.x + lx * c + lz * sn, s.z - lx * sn + lz * c];
-  for (const [lx, lz] of [
-    [-4.6, 4.6],
-    [-4.2, 6.6],
-  ] as [number, number][]) {
+  for (const [lx, lz, on] of [
+    [-4.6, 4.6, at.full],
+    [-4.2, 6.6, at.empty],
+  ] as [number, number, number][]) {
     const [x, z] = yard(lx, lz);
-    d.solid(x, z, yaw + 0.25, gy, 0, 0.62, 0, 0.4, 0.62, 0.7);
+    d.solid(x, z, yaw + 0.25, top + on, 0, 0.62, 0, 0.4, 0.62, 0.7);
   }
   const [bx, bz] = yard(4.6, 5.2);
-  d.post(bx, gy, bz, 0.36, 0.92);
+  d.post(bx, top + at.barrel, bz, 0.36, 0.92);
   const [kx, kz] = yard(5.6, 5.0);
-  d.solid(kx, kz, yaw + 0.3, gy, 0, 0.4, 0, 0.4, 0.4, 0.4);
+  d.solid(kx, kz, yaw + 0.3, top + at.crate, 0, 0.4, 0, 0.4, 0.4, 0.4);
   // ---- the hoist house
   const hx = s.x + Math.sin(yaw) * 12.2;
   const hz = s.z + Math.cos(yaw) * 12.2;
