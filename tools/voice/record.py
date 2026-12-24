@@ -184,8 +184,9 @@ first_of = lambda r: f"{Path(r['ref']).stem.split('__')[0]}:{r['id'].split('_')[
 def parts(rnd, rows):
     """The lines that have not all their takes yet, PART at a time: tools/voice/queue.sh runs them till it says there are none."""
     out, seed = OUT / f"drama-{rnd}", int(rnd) * 10 + 1
-    # (small talk and the rooms: two takes; the ending: four)
-    takes = lambda r: 4 if (n := int(r["id"].split("_")[0])) == 99 else 2 if n > 70 else TAKES["drama"]
+    # (the ending: four takes; whoever is wanted first: three; the others two, and what fails is said again)
+    early = {ref(w)[0].name for w in FIRST}
+    takes = lambda r: 4 if r["id"].startswith("99_") else TAKES["drama"] if Path(r["ref"]).name in early else 2
     left = [r for r in rows if not all((out / f"{r['id']}__t{seed + t}.wav").exists() for t in range(takes(r)))]
     if not left:
         print("QUEUE EMPTY")
