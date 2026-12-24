@@ -41,18 +41,35 @@ export const LASTS: readonly number[] = [0, 14, 21, 28];
 export const MEN = {
   who: ['tinplate_guard', 'tinplate_marksman'],
   doors: [{ x: 395.4, z: 409.6 }, { x: 380.6, z: 431.4 }],
-  // (the plain way it is the one guard; the other way both of them, twice)
-  times: { plain: 1, more: 2 },
+  // (the plain way it is the one guard; the other way both of them, three times)
+  times: { plain: 1, more: 3 },
   each: { plain: 1, more: 2 },
   least: 3,
   most: 34,
 } as const;
 
+/**
+ * Whoever fell to him finds him as they left him, near enough: a step back from the furthest they had him, and never
+ * further on than behind his men. `reached` is that step; it gives the share of his health he starts with, and the step before the one it starts at. (With the gear
+ * of four levels under, a person's hands had him down to 43 in the 100 in 150 s, fell, and had all of it to do again, three times over.)
+ */
+export function limps(reached: number): { hp: number; from: number } | null {
+  if (reached < STEP.men) return null;
+  const at = Math.min(STEP.men, reached - 1);
+  return { hp: STEPS[at - 2]! - 0.005, from: at - 1 };
+}
+
 /** The pipes: how many, blows from behind to burst one (none counts within `gap` s of the last), how fast he can turn after somebody, rad/s, how long it can go on, and how long it leaves him open, s. */
 export const PIPES = { n: { plain: 3, more: 5 }, blows: 3, gap: 0.3, turn: 0.75, most: 26, open: 5.5 } as const;
 
 /** The last of him: the boiler splits and he cannot stop. So many runs, each from where the last one left him, and then he is spent for so long, s. */
-export const LAST = { runs: 3, spent: 4.5, rounds: { plain: 3, more: 4 } } as const;
+export const LAST = { runs: 3, spent: 4.5, rounds: { plain: 3, most: 7 }, till: 196, each: 9 } as const;
+/**
+ * How many rounds of it: by the clock, not by how hard they hit. Whoever has him here `at` s after it began, when
+ * others are still among the pipes, has more of them to see, so that it ends no sooner than `till` (about).
+ * (The strongest gear had him down in 150 s; and since no click of a gun is lost any more, the right one of 20 in 160 s.)
+ */
+export const roundsAt = (at: number): number => Math.max(LAST.rounds.plain, Math.min(LAST.rounds.most, Math.round((LAST.till - at) / LAST.each)));
 
 /**
  * The share of his health he cannot be brought under now. `busy`: he is shut, or behind his men, and not open. In
@@ -78,3 +95,45 @@ export function rammed(x: number, z: number, dx: number, dz: number, half: numbe
   }
   return -1;
 }
+
+/**
+ * His boiler with the valve shut (crowe-boil.ts). The turn lasts `turn` s: the silver beats at `beats`, his maul
+ * comes down at `maul`, and each spear of silver takes `fall` s. The drifter `stands` so far off for it, m; then
+ * he has `pipes` s of it. `last`: the share of him the last blow takes. `bells`: when his plates ring down, s
+ * after it, by the piece they are rung on (audio/stings.ts crowe_finish).
+ */
+export const BOIL = { turn: 5.4, beats: [1.2, 2.2], maul: 3, fall: 0.5, stands: 8.6, pipes: 30, last: 0.02, bells: [1.2, 1.55, 1.95, 2.25, 2.6] } as const;
+
+/**
+ * And then he has them (crowe-boil.ts): he plants himself in the middle and it beats out of him, `n` times, each `every` s, the
+ * first after `first`; each time a wall of it goes out over the floor at `speed` m/s as far as `far`. Nothing stops
+ * it but the silver: whoever has one of the spears between them and him is out of it, and that spear is gone, so
+ * they run for the next with fewer left each time. (There are five, and one over for him to run into.) `mult` is what
+ * it takes off whoever is in the open: two of them can be stood, four cannot. A roll through it is as good. Then he is spent.
+ */
+export const HEART = { n: 4, first: 3.4, every: 3.3, speed: 20, far: 15, mult: 1.7, wide: 0.95, over: 4.5 } as const;
+
+/** Which of the spears is between (cx, cz) and somebody at (px, pz), or -1. */
+export function sheltered(cx: number, cz: number, px: number, pz: number, spears: readonly { x: number; z: number; down: boolean }[]): number {
+  const d = Math.hypot(px - cx, pz - cz);
+  if (d < 0.1) return -1;
+  const [ux, uz] = [(px - cx) / d, (pz - cz) / d];
+  let [best, at] = [-1, -Infinity];
+  spears.forEach((s, i) => {
+    if (s.down) return;
+    const along = (s.x - cx) * ux + (s.z - cz) * uz;
+    if (along < 0.5 || along > d + 0.25 || along <= at) return;
+    if (Math.abs((s.x - cx) * uz - (s.z - cz) * ux) > HEART.wide) return;
+    [best, at] = [i, along];
+  });
+  return best;
+}
+
+/** One beat of a heart, `t` seconds after it began and every second after: up at once, a second lesser one, and down. */
+export function beat(t: number): number {
+  const u = ((t % 1) + 1) % 1;
+  return Math.exp(-u * 6) + (u > 0.22 ? 0.55 * Math.exp(-(u - 0.22) * 7) : 0);
+}
+
+/** Where the five spears stand: between the posts, none on the line from a post to the middle, near and far by turns. */
+export const SPEARS: readonly { x: number; z: number; tall: number; lean: number }[] = ([[0.97, 6.4, 4.2, 0.1], [2.23, 8.8, 5.2, -0.08], [3.49, 6.2, 3.8, 0.12], [4.74, 8.6, 5.6, -0.1], [5.98, 6.6, 4.4, 0.07]] as const).map(([a, r, tall, lean]) => ({ x: HALL.x + Math.sin(a) * r, z: HALL.z + Math.cos(a) * r, tall, lean }));

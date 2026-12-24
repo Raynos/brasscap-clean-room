@@ -14,6 +14,7 @@ import type { Finish, Intro, Stage } from './boss-stage';
 import { Fires } from './fires';
 import type { Game, System } from './game';
 import { DECK, goes, HOBB_AT, inStrip, MATCH, offFire, ROWS } from './hobb-logic';
+import { HobbTricks } from './hobb-tricks';
 import type { Mob } from './mobs/mob';
 
 const ID = 'boss_ma_hobb';
@@ -68,6 +69,14 @@ function ruinShape(k: number): THREE.BufferGeometry {
 
 type State = 'none' | 'set' | 'last' | 'burnt';
 
+/** The end of her: seconds after the kick, where from her own feet (m), and how wide. */
+const BANGS = [
+  { at: 1.7, x: 0, y: 0.9, z: 0, r: 7 }, { at: 1.86, x: -1.6, y: 1.2, z: -1.6, r: 6 }, { at: 2.02, x: 1.7, y: 1.6, z: -1.8, r: 6.5 },
+  { at: 2.2, x: -2.6, y: 2.3, z: -2.6, r: 7.5 }, { at: 2.36, x: 2.4, y: 2.8, z: -2.4, r: 8 }, { at: 2.62, x: 0, y: 3.4, z: -2.6, r: 12 },
+] as const;
+/** And when the lens leaves it and goes round to him. */
+const SEES = 3.5;
+
 export class HobbWharf implements System {
   state: State = 'none';
   /** Rows that have gone up. */
@@ -84,8 +93,13 @@ export class HobbWharf implements System {
   private fires: Fires | null = null;
   private ruins: THREE.Mesh[] = [];
   private one: THREE.Mesh | null = null;
+  /** What she does besides (hobb-tricks.ts), and whether she has. */
+  readonly tricks: HobbTricks;
+  private rolled = false;
+  private chained = false;
 
   constructor(private readonly g: Game) {
+    this.tricks = new HobbTricks(g, kegShape);
     g.bossStage.finish(this.finish);
   }
 
@@ -100,6 +114,9 @@ export class HobbWharf implements System {
   update(dt: number): void {
     const g = this.g;
     const m = this.foe();
+    // (gone alive, a save loaded or her camp put away: whoever comes back has a whole wharf)
+    if (this.who && m !== this.who && !this.who.dead && this.state !== 'none') this.clear();
+    this.who = m ?? this.who;
     const far = Math.hypot(g.player.pos.x - 87, g.player.pos.z - 335) > 90;
     if (this.state === 'none') {
       if (!m || far) return;
@@ -114,6 +131,7 @@ export class HobbWharf implements System {
     }
     if (!m && this.state === 'set') this.state = 'burnt';
     if (m && this.state === 'set') this.fight(m, dt);
+    this.tricks.update(m, dt);
     this.burning(dt, m);
     this.kegsNow();
   }
@@ -121,7 +139,12 @@ export class HobbWharf implements System {
   private fight(m: Mob, dt: number): void {
     const g = this.g;
     const stage = g.bossStage;
-    m.least = Math.ceil(m.maxHp * (this.gone < 1 ? HOBB_AT.first : this.gone < 2 ? HOBB_AT.second : 0));
+    m.least = Math.ceil(m.maxHp * (this.gone < 1 ? HOBB_AT.first : !this.rolled ? HOBB_AT.rolls : this.gone < 2 ? HOBB_AT.second : !this.chained ? HOBB_AT.chain : 0));
+    // (dead, or run off, with it round their ankle: it is off)
+    if (this.tricks.now !== 'none' && !stage.active && (g.state.dead || !m.aggro || !this.onDeck)) {
+      this.tricks.off();
+      m.held = false;
+    }
     // (nobody of hers stands in the fire)
     if (this.gone) for (const o of g.mobs.list) {
       if (o.dead || o.camp !== m.camp || o.frame || Math.abs(o.pos.y - DECK.y) > 2) continue;
@@ -131,11 +154,20 @@ export class HobbWharf implements System {
     }
     if (stage.active) return;
     if (this.lit >= 0) return this.spark(dt);
+    if (this.tricks.now !== 'none') return;
     const spent = !g.state.dead && m.aggro && m.hp <= m.least + 0.5;
     // (fought from the bank, it goes up all the same, with nobody on it)
     this.offT = spent && !this.onDeck ? this.offT + dt : 0;
     if (!spent || (!this.onDeck && this.offT < 3)) return;
-    if (!this.onDeck) this.light(MATCH.runs);
+    const from = this.gone === 1 && !this.rolled ? 'rolls' : this.gone > 1 && !this.chained ? 'chain' : 'row';
+    if (from === 'rolls') {
+      if (this.onDeck && (m.staggered || m.openT > 0)) return;
+      this.rolled = true;
+      if (this.onDeck) this.tricks.roll(m);
+    } else if (from === 'chain') {
+      if (!this.onDeck) this.chained = true;
+      else if (g.player.grounded && stage.play(m, this.tricks.shackle)) this.chained = true;
+    } else if (!this.onDeck) this.light(MATCH.runs);
     else if (this.gone === 0) stage.play(m, this.turn);
     else if (this.gone === 1) {
       // in the open fight: the spark is the warning
@@ -146,6 +178,7 @@ export class HobbWharf implements System {
   }
 
   private offT = 0;
+  private who: Mob | null = null;
 
   private light(runs: number): void {
     this.lit = 0;
@@ -209,7 +242,8 @@ export class HobbWharf implements System {
       for (let i = 0; i < n; i++) {
         const u = (i * 0.618034) % 1;
         const v = (i + 0.5) / n;
-        const [x, z] = k ? [r.x0 + 0.4 + v * (r.x1 - r.x0 - 0.8), r.z0 + 0.35 + u * (r.z1 - r.z0 - 0.7)] : [r.x0 + 0.35 + u * (r.x1 - r.x0 - 0.7), r.z0 + 0.4 + v * (r.z1 - r.z0 - 0.8)];
+        const x = k ? r.x0 + 0.4 + v * (r.x1 - r.x0 - 0.8) : r.x0 + 0.35 + u * (r.x1 - r.x0 - 0.7);
+        const z = k ? r.z0 + 0.35 + u * (r.z1 - r.z0 - 0.7) : r.z0 + 0.4 + v * (r.z1 - r.z0 - 0.8);
         // (low along the edge that is stood at, so that the river side can be seen over it)
         const edge = k ? (z - r.z0) / 3 : (x - r.x0) / 4.4;
         F.tongue(_a.set(x, DECK.y, z), 0.6 + 1.5 * Math.min(1, edge) * (0.7 + 0.3 * Math.sin(i * 5.1)), 0.18, 1.2);
@@ -249,6 +283,8 @@ export class HobbWharf implements System {
         g.gfx.scene.add(ruin);
      });
     }
+    this.rolled = this.chained = false;
+    this.tricks.build();
     this.kegs.visible = true;
     this.ruin();
   }
@@ -262,14 +298,16 @@ export class HobbWharf implements System {
     if (!this.kegs) return;
     this.kegs.visible = this.g.story?.director?.scene?.id !== 'hobb';
     let i = 0;
-    ROWS.forEach((r, k) =>
-      r.kegs.forEach((q, n) => {
+    for (let k = 0; k < ROWS.length; k++) {
+      const kegs = ROWS[k]!.kegs;
+      for (let n = 0; n < kegs.length; n++) {
+        const q = kegs[n]!;
         const stands = k > this.gone || (k === this.gone && (this.lit < 0 || n >= this.blown));
         const shake = k === this.gone && this.lit >= 0 ? 0.05 * Math.sin(this.t * 60 + n) : 0;
         _e.set(shake, n * 2.4, 0);
         this.kegs!.setMatrixAt(i++, _m.compose(_a.set(q.x, DECK.y, q.z), _q.setFromEuler(_e), _s.setScalar(stands ? 1 : 0)));
-     }),
-    );
+      }
+    }
     this.kegs.instanceMatrix.needsUpdate = true;
   }
 
@@ -280,6 +318,7 @@ export class HobbWharf implements System {
     this.ruin();
     if (this.kegs) this.kegs.visible = false;
     if (this.one) this.one.visible = false;
+    this.tricks.off(true);
     if (this.fires) {
       this.fires.begin(0);
       this.fires.end();
@@ -331,6 +370,8 @@ export class HobbWharf implements System {
       }
     },
     over: () => {
+      // (broken off, and put away already: update)
+      if (this.state !== 'set') return;
       // (skipped: it has gone all the same)
       while (this.lit >= 0) this.spark(0.2);
       this.g.cam.director.cutTo(Math.atan2(SHE.x - this.g.player.pos.x, SHE.z - this.g.player.pos.z), -0.15);
@@ -339,8 +380,8 @@ export class HobbWharf implements System {
   };
 
   private readonly finish: Finish = {
-    boss: ID, at: HOBB_AT.last, label: 'Kick it', sub: 'Return to sender', sting: 'hobb_finish', kill: 1.7, end: 5,
-    ready: () => this.gone > 1 && this.lit < 0 && this.onDeck,
+    boss: ID, at: HOBB_AT.last, label: 'Kick it', sub: 'Return to sender', sting: 'hobb_finish', kill: 1.7, end: 6,
+    ready: () => this.gone > 1 && this.lit < 0 && this.onDeck && this.chained && this.tricks.now === 'none',
     begin: (m) => {
       const g = this.g;
       this.state = 'last';
@@ -387,22 +428,26 @@ export class HobbWharf implements System {
         if (past(1)) m.body.stagger(0);
         return;
       }
-      if (this.one!.visible) {
-        this.one!.visible = false;
-        _a.set(SHE.x, DECK.y + 0.9, SHE.z);
-        g.vfx.explosion(_a, 6.5);
-        g.vfx.burst(_a, PLANKS);
-        bus.emit('sfx', { name: 'explosion', pos: { x: SHE.x, y: DECK.y, z: SHE.z } });
-        g.cam.shake(1);
-        s.white();
+      this.one!.visible = false;
+      // hers, and then everything she had stacked behind her: along the back of the deck, higher each time, and the last over all of it
+      for (const [i, b] of BANGS.entries()) {
+        if (!past(b.at)) continue;
+        _a.set(SHE.x + b.x, DECK.y + b.y, SHE.z + b.z);
+        g.vfx.explosion(_a, b.r);
+        if (i % 2 === 0) g.vfx.burst(_a, PLANKS);
+        bus.emit('sfx', { name: 'explosion', pos: { x: _a.x, y: _a.y, z: _a.z }, vol: i && i < BANGS.length - 1 ? 0.6 : 1 });
+        g.cam.shake(i && i < BANGS.length - 1 ? 0.5 : 1);
+        if (!i || i === BANGS.length - 1) s.white();
       }
       // up over the smoke, and down on her own boards
       const u = t - 1.7;
       if (u < 0.95) m.pos.y = DECK.y + Math.max(0, 9.4 * u - 10 * u * u);
+      // (from where he kicked it, till the last of them has gone up: him dark against it)
+      if (t < SEES) return this.view(s, t, false);
       const was = this.beat;
       this.beat = 3;
       // from behind her end: him walking out of it, his back to nothing, the river side burning
-      const k = Math.min(1, u / 3);
+      const k = Math.min(1, (t - SEES) / 3);
       s.look(_a.set(80.9 + k * 0.5, DECK.y + 1.5, 331.6 + k * 0.4), _b.set(HE.x + 1.2, DECK.y + 1.35, HE.z), 46, 62, was !== 3);
     },
     over: (m, _s, done) => {

@@ -41,7 +41,7 @@ jobs:
     timeout-minutes: 90
     strategy:
       fail-fast: false
-      matrix: { quest: "${{ fromJSON(inputs.quests || '[\"09\",\"12\",\"12b\"]') }}" }
+      matrix: { quest: "${{ fromJSON(inputs.quests || '[\"12\",\"12o\"]') }}" }
     env:
       JUDGE_URL: http://127.0.0.1:5310/
       JUDGE_CHROME: google-chrome
@@ -58,6 +58,7 @@ jobs:
           # (13+: over the side of the train once in the hunt, and Old Thunder after it)
           Q=${{ matrix.quest }}
           case $Q in
+            12o) cp tools/bots/player-old.js tools/bots/player.js; WHAT="--save=public/chapters/12.json --until=mq12" ;; # (the bot of d7aeacc9: buys nothing after a death, stands in Crowe's line)
             13+) WHAT="--save=public/chapters/13.json --jump=mq13.3 --also=sq_old_thunder" ;;
             *b) WHAT="--save=public/chapters/${Q%b}.json --until=mq${Q%b} --fps=120" ;; # (the same again, at 120 frames)
             *) WHAT="--save=public/chapters/$Q.json --until=mq$Q" ;;

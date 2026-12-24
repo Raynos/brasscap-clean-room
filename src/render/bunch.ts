@@ -16,6 +16,7 @@
 // instance. Elsewhere every piece is drawn on its own as before (`?nobunch` too).
 import * as THREE from 'three';
 import { tier } from '../base/tier';
+import type { Crowd } from './crowd';
 import { SUN_DIR } from './atmosphere';
 import { roomsAt } from './shadows';
 
@@ -548,6 +549,14 @@ function tells(o: THREE.Mesh): boolean {
 }
 
 const box = new THREE.Frustum();
+/** A shape's corners as they were counted when it was first asked for. (One moved into place as it was made has a count too.) */
+const firstVersion = new WeakMap<THREE.BufferGeometry, number>();
+/** Whether its corners have been written again since. */
+function reshaped(g: THREE.BufferGeometry, position: THREE.BufferAttribute): boolean {
+  const was = firstVersion.get(g);
+  if (was === undefined) firstVersion.set(g, position.version);
+  return was !== undefined && was !== position.version;
+}
 /**
  * Whether `o` lies outside `f`, for a thing three was told not to ask that of. (Many a cart and door says so
  * and yet never bends: it was drawn, and into the shadow map too, from the other end of the country.)
@@ -555,7 +564,7 @@ const box = new THREE.Frustum();
 function outside(o: THREE.Mesh, m: THREE.Material, f: THREE.Frustum): boolean {
   if (o.frustumCulled || (o as THREE.SkinnedMesh).isSkinnedMesh || (o as unknown as THREE.InstancedMesh).isInstancedMesh || o.onBeforeRender !== plain) return false;
   const { position } = o.geometry.attributes;
-  if (!(m as { isMeshStandardNodeMaterial?: boolean }).isMeshStandardNodeMaterial || (m as { positionNode?: unknown }).positionNode || o.morphTargetInfluences || !position || (position as THREE.BufferAttribute).version) return false;
+  if (!(m as { isMeshStandardNodeMaterial?: boolean }).isMeshStandardNodeMaterial || (m as { positionNode?: unknown }).positionNode || o.morphTargetInfluences || !position || reshaped(o.geometry, position as THREE.BufferAttribute)) return false;
   if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
   _s.copy(o.geometry.boundingSphere!).applyMatrix4(o.matrixWorld);
   return _s.radius > 0 && !f.intersectsSphere(_s);
@@ -591,6 +600,12 @@ function windowOf(it: Item, b: Bunch, id: number): typeof at | null {
   return at;
 }
 
+/** Who draws the far bodies, once there is a scene to hang it in (base/gfx.ts). */
+let crowd: Crowd | null = null;
+export const gatherCrowd = (c: Crowd | null): void => void (crowd = c);
+const _eye = new THREE.Vector3();
+const _at = new THREE.Vector3();
+
 /** The list with what can be drawn together put together, in the order the nearest of each stood. */
 function gather(list: Item[], depth: number, shadow: boolean, r: any, scene: THREE.Scene, camera: THREE.Camera, lights: any, passId: any): Item[] {
   const out = (lists[depth] ??= []);
@@ -600,13 +615,31 @@ function gather(list: Item[], depth: number, shadow: boolean, r: any, scene: THR
   const moving = shadow && byView(r, scene, camera);
   if (moving) box.setFromProjectionMatrix(_m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth);
   // (the picture itself, whose view has just been noted)
-  const seen = tier.phone && !shadow && depth === picture && (camera as THREE.PerspectiveCamera).isPerspectiveCamera;
+  const seen = tier.phone && !shadow && !r.firsts?.making && depth === picture && (camera as THREE.PerspectiveCamera).isPerspectiveCamera;
   // (what `it.z` is divided by for a thing's height in dots)
   const dots = seen && tier.dots ? camera.projectionMatrix.elements[5]! * (r._currentRenderContext?.height ?? 0) : 0;
+  // (its program is made beside the game like any other: till it is there each body is drawn by itself)
+  // (the see-through things come in a list of their own, after: the crowd stays as it was drawn)
+  const many = seen && crowd && list.length > 0 && !list[0]!.material.transparent && tier.crowdFrom < Infinity && scene === crowd.mesh.parent && ready(crowd.mesh as unknown as Stand, id, r, lights, passId) ? crowd : null;
+  if (many) {
+    many.begin();
+    _eye.setFromMatrixPosition(camera.matrixWorld);
+  }
   for (let i = 0; i < list.length; i++) {
     const it = list[i]!;
     const o = it.object;
     const b = o.bunch;
+    if (crowd && (o as unknown) === crowd.mesh) {
+      if (!many && !shadow) out[n++] = it; // (so that three makes its program)
+      continue;
+    }
+    if (many && (o as unknown as THREE.SkinnedMesh).isSkinnedMesh && _at.setFromMatrixPosition(o.matrixWorld).distanceTo(_eye) > tier.crowdFrom) {
+      // (who is far chooses how plain he is as he is drawn)
+      o.onBeforeRender(r, scene, camera, it.geometry, it.material, null as never);
+      if (many.add(o as unknown as THREE.SkinnedMesh, it.geometry, it.material)) continue;
+    }
+    // (no coins, no flames: a list with nothing in it was set up like any other)
+    if (seen && (o as unknown as THREE.InstancedMesh).isInstancedMesh && !(o as unknown as THREE.InstancedMesh).count && o.onBeforeRender === plain) continue;
     // (a stand-in comes by itself only when somebody makes it ready ahead: `drawnAs`)
     if (it.group || it.material.transparent || (o as unknown as Stand).runs) {
       out[n++] = it;
@@ -679,6 +712,7 @@ function gather(list: Item[], depth: number, shadow: boolean, r: any, scene: THR
       else runs.push(from, count, base, first, copies);
     }
   }
+  if (many && many.mesh.runs.length) out[n++] = { object: many.mesh, geometry: many.mesh.geometry, material: many.mesh.material as THREE.Material, z: tier.crowdFrom, group: null };
   out.length = n;
   return out;
 }

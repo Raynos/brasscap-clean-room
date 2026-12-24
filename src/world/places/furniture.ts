@@ -8,36 +8,18 @@ import { IRON_DARK, baulk, pane, quad, slab, turned, wire, type Turn, type V3 } 
 import { WOOD, made } from '../props/town';
 import { smallBase } from '../small';
 import { face } from './porch';
+import { BRASS, chimney, coat, hat, oilLamp } from '../props/furnishings';
 
-export const BRASS = 0xb0822e;
 export const MAHOGANY = 0x5e2a1c;
 const FLAME: Col = [7.2, 4.0, 1.25];
 const FLAME_LO: Col = [3.0, 1.3, 0.32];
 const PAPER = 0xd8c8a0;
 
-/** Stand something at a spot, turned `yaw`. */
-export function put(m: MeshBuilder, x: number, y: number, z: number, yaw: number, fn: () => void): void {
-  m.push().translate(x, y, z).rotate(0, yaw, 0);
-  fn();
-  m.pop();
-}
-
 export { turned };
+// (those that the game itself stands in a room as well)
+export { BRASS, chair, coat, hat, oilLamp, put, roundTable } from '../props/furnishings';
 
 // ------------------------------------------------------------------ light
-
-/** An oil lamp for a table: a brass font and a glass chimney with the flame in it. */
-export function oilLamp(m: MeshBuilder, x: number, y: number, z: number, s = 1): void {
-  m.push().translate(x, y, z).scale(s);
-  turned(m, [[0.075, 0], [0.07, 0.015], [0.026, 0.04], [0.03, 0.07], [0.062, 0.1], [0.05, 0.15], [0.034, 0.165]], 8, BRASS, 0.75);
-  chimney(m, 0.165);
-  m.pop();
-}
-
-/** The glass of a lamp, its foot at y: brightest round the flame, going to smoke at the lip. */
-function chimney(m: MeshBuilder, y: number): void {
-  turned(m, [[0.03, y, [1.9, 0.86, 0.26]], [0.052, y + 0.05, [4.4, 2.6, 0.95]], [0.044, y + 0.105, [3.2, 1.8, 0.66]], [0.026, y + 0.17, [1.5, 0.86, 0.42]], [0.028, y + 0.215, [1.1, 0.7, 0.42]]], 7, FLAME, 0);
-}
 
 /** A green tin shade on a rod from the ceiling, its lamp hung in it with the glass and the brass font showing under the rim; `y` the rim and `top` where the rod is hooked. */
 export function shadeLamp(m: MeshBuilder, x: number, y: number, z: number, top: number, col: Col = 0x1c4f3a): void {
@@ -109,35 +91,6 @@ function chain(m: MeshBuilder, a: V3, b: V3): void {
 }
 
 // ------------------------------------------------------------------ tables and chairs
-
-export function roundTable(m: MeshBuilder, r = 0.52, col: Col = 0x84482e): void {
-  turned(m, [[r - 0.02, 0.715], [r, 0.73], [r, 0.755], [r - 0.02, 0.768]], 14, col, 0.45);
-  turned(m, [[0.1, 0.07], [0.12, 0.14], [0.05, 0.24], [0.065, 0.42], [0.045, 0.6], [0.16, 0.715]], 7, shade(col, 0.8), 0.2, false, 0);
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * Math.PI * 2 + 0.4;
-    baulk(m, [Math.sin(a) * 0.06, 0.13, Math.cos(a) * 0.06], [Math.sin(a) * 0.34, 0.035, Math.cos(a) * 0.34], 0.06, 0.07, shade(col, 0.74), { caps: 2, seed: i });
-  }
-}
-
-/** A plain chair with a slatted back, its seat to +z: square legs, a dished top rail, three slats. */
-export function chair(m: MeshBuilder, col: Col = 0x74432a): void {
-  const lo = shade(col, 0.72);
-  m.grainPush(1, 0, 0, 1);
-  slab(m, 0, 0.45, 0.01, 0.44, 0.045, 0.43, shade(col, 1.1), 'xXyYzZ', 0.25);
-  m.grainPop();
-  for (const sx of [-1, 1]) {
-    baulk(m, [sx * 0.21, 0, 0.2], [sx * 0.18, 0.43, 0.17], 0.045, 0.045, lo, { caps: 0, seed: 2 });
-    // the back leg and the post of the back are one stick, cranked at the seat
-    baulk(m, [sx * 0.2, 0, -0.23], [sx * 0.185, 0.45, -0.18], 0.045, 0.05, lo, { caps: 0, seed: 3 });
-    baulk(m, [sx * 0.185, 0.45, -0.18], [sx * 0.2, 0.93, -0.27], 0.042, 0.045, col, { caps: 0, seed: 4 });
-    baulk(m, [sx * 0.2, 0.17, 0.18], [sx * 0.195, 0.17, -0.2], 0.024, 0.034, lo, { caps: 0, seed: 5 });
-  }
-  baulk(m, [-0.19, 0.24, 0.185], [0.19, 0.24, 0.185], 0.024, 0.034, lo, { caps: 0, seed: 6 });
-  // the top rail in two lengths, bent back to its middle
-  const hi = shade(col, 1.16);
-  for (const sx of [-1, 1]) baulk(m, sx < 0 ? [-0.235, 0.93, -0.265] : [0, 0.945, -0.295], sx < 0 ? [0, 0.945, -0.295] : [0.235, 0.93, -0.265], 0.032, 0.12, hi, { caps: sx < 0 ? 1 : 2, arris: true, seed: 7 });
-  for (const x of [-0.1, 0, 0.1]) baulk(m, [x, 0.47, -0.185], [x, 0.89, -0.28], 0.014, 0.05, shade(col, 0.94), { caps: 0, seed: 8 });
-}
 
 export function stool(m: MeshBuilder, h = 0.62, col: Col = 0x4a2818): void {
   // a round of red leather, buttoned down over a drum
@@ -906,68 +859,6 @@ export function wallMap(m: MeshBuilder, x: number, y: number, w = 1.2, h = 0.85)
   }
   for (const sx of [-1, 1]) for (const sy of [-1, 1]) turnedAt(m, sx * (w / 2 - 0.025), sy * (h / 2 - 0.025), 0.014, [[0.026, 0], [0.024, 0.01], [0.01, 0.018]], 8, BRASS, 0.85);
   m.pop();
-}
-
-/** A hat, crown up: the brim curled at its sides, a band, the crown pinched in front. */
-export function hat(m: MeshBuilder, col: Col, k = 0): void {
-  const n = 14;
-  const ring = (rx: number, rz: number, y: number, curl: number, pinch = 0): V3[] => Array.from({ length: n + 1 }, (_, i): V3 => {
-    const a = (i / n) * 6.283;
-    const side = Math.sin(a) ** 2;
-    return [Math.sin(a) * rx * (1 - pinch * Math.max(0, Math.cos(a))), y + curl * side - pinch * 0.05 * Math.max(0, Math.cos(a)), Math.cos(a) * rz];
-  });
-  const rows = [ring(0.156, 0.185, -0.004, 0.05 + 0.02 * k), ring(0.125, 0.145, 0.0, 0.016), ring(0.084, 0.102, 0.012, 0), ring(0.085, 0.102, 0.036, 0), ring(0.078, 0.092, 0.1, 0, 0.3), ring(0.056, 0.07, 0.124, 0.008, 0.45)];
-  const tone = [1.12, 0.92, 0.8, 0.42, 1.04, 1.16];
-  for (let r = 0; r < rows.length - 1; r++) for (let i = 0; i < n; i++) {
-    const [p, q] = [rows[r]!, rows[r + 1]!];
-    const [c, e] = [r === 2 ? shade(col, 0.4) : shade(col, tone[r]!), shade(col, r === 2 ? 0.4 : tone[r + 1]!)];
-    quad(m, p[i]!, p[i + 1]!, q[i + 1]!, q[i]!, c, c, e, e);
-    if (r < 2) quad(m, p[i + 1]!, p[i]!, q[i]!, q[i + 1]!, shade(col, 0.6), shade(col, 0.6), shade(col, 0.5), shade(col, 0.5));
-  }
-  // the crown's crease, and the sweat band seen from under
-  const top = rows[5]!;
-  for (let i = 0; i < n; i++) m.tri(...([top[i]!, top[i + 1]!, [0, 0.098, -0.005] as V3].map((p, j) => m.vert(p[0], p[1], p[2], shade(col, j < 2 ? 1.1 : 0.72), 0)) as [number, number, number]));
-  for (let i = 0; i < n; i++) quad(m, rows[2]![i + 1]!, rows[2]![i]!, [0, 0.09, 0], [0, 0.09, 0], shade(col, 0.42));
-}
-
-/** A coat on a peg by its collar, facing +z, its top at y 0: the weight of the cloth in long folds, the sleeves hanging empty. */
-export function coat(m: MeshBuilder, col: Col, seed: number, len = 0.94): void {
-  const r = (k: number): number => hash1(seed * 7.7 + k * 3.3);
-  const n = 14;
-  const rows = [[0, 0.055, 0.035], [-0.05, 0.1, 0.06], [-0.13, 0.155, 0.085], [-0.36, 0.15, 0.1], [-0.66, 0.18, 0.115], [-len, 0.215, 0.125]] as const;
-  const at = (k: number, i: number): V3 => {
-    const [y, w, d] = rows[k]!;
-    const a = -Math.PI / 2 + (i / n) * Math.PI;
-    const deep = k / (rows.length - 1);
-    const f = 1 + deep * 0.24 * Math.sin(i * 2.05 + seed) + deep * 0.1 * (r(i) - 0.5);
-    return [Math.sin(a) * w * (1 + 0.05 * deep * (r(i + 20) - 0.5)), y - (k === rows.length - 1 ? 0.03 * r(i + 40) : 0), 0.012 + Math.cos(a) * d * f];
-  };
-  const tone = (k: number, i: number): Col => shade(col, (0.8 + 0.3 * Math.sin(i * 2.05 + seed) * (k / 5)) * (1.1 - 0.05 * k) * (i === 0 || i === n ? 0.7 : 1));
-  for (let k = 0; k < rows.length - 1; k++) for (let i = 0; i < n; i++) quad(m, at(k + 1, i), at(k + 1, i + 1), at(k, i + 1), at(k, i), tone(k + 1, i), tone(k + 1, i + 1), tone(k, i + 1), tone(k, i));
-  // the opening down its front, buttons, the collar turned over
-  const mid = n / 2;
-  for (let k = 1; k < rows.length - 1; k++) {
-    const [p, q] = [at(k, mid), at(k + 1, mid)];
-    quad(m, [q[0] - 0.004, q[1], q[2] + 0.004], [q[0] + 0.005, q[1], q[2] + 0.004], [p[0] + 0.005, p[1], p[2] + 0.004], [p[0] - 0.004, p[1], p[2] + 0.004], shade(col, 0.34));
-  }
-  for (const y of [-0.2, -0.32, -0.44, -0.56]) slab(m, 0.024, y, 0.104 + (-y - 0.2) * 0.05, 0.016, 0.016, 0.012, 0x9a8a62, 'xXyYZ', 0.5);
-  for (const s of [-1, 1]) {
-    const lapel: V3[] = [[s * 0.004, -0.26, 0.112], [s * 0.075, -0.13, 0.092], [s * 0.062, 0.005, 0.05], [s * 0.012, -0.02, 0.062]];
-    if (s < 0) lapel.reverse();
-    quad(m, lapel[0]!, lapel[1]!, lapel[2]!, lapel[3]!, shade(col, 1.24), shade(col, 1.12), shade(col, 1.3), shade(col, 1.2));
-    // a sleeve: five-sided, its elbow out, the cuff open
-    const line = [[0.135, -0.09, 0.055, 0.05], [0.185, -0.3, 0.065, 0.047], [0.2, -0.46, 0.085, 0.043], [0.188 + 0.02 * r(s + 5), -0.66, 0.11, 0.045]] as const;
-    const sl = (k: number, i: number): V3 => {
-      const [x, y, z, q] = line[k]!;
-      const a = (i / 6) * 6.283;
-      return [s * x + Math.sin(a) * q, y + 0.018 * Math.cos(a), z + Math.cos(a) * q * 0.8];
-    };
-    for (let k = 0; k < 3; k++) for (let i = 0; i < 6; i++) {
-      const c = shade(col, (0.76 + 0.3 * Math.max(0, Math.cos((i / 6) * 6.283))) * (k === 1 ? 1.08 : 1));
-      quad(m, sl(k + 1, i), sl(k + 1, i + 1), sl(k, i + 1), sl(k, i), shade(c, 0.94), shade(c, 0.94), c, c);
-    }
-    for (let i = 0; i < 6; i++) quad(m, sl(3, i + 1), sl(3, i), [s * 0.19, -0.64, 0.11], [s * 0.19, -0.64, 0.11], shade(col, 0.3));
-  }
 }
 
 /** Pegs along a board, with what was hung on them. */

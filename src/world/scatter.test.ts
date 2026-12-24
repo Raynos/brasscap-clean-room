@@ -25,10 +25,12 @@ interface Sown {
   z: number;
 }
 
-async function sow(keep: KeepOut[]): Promise<{ all: Sown[]; solid: Sown[] }> {
+async function sow(keep: KeepOut[]): Promise<{ all: Sown[]; solid: Sown[]; hung: Sown[] }> {
   const { scatterNature } = await import('./scatter');
   const all: Sown[] = [];
   const solid: Sown[] = [];
+  /** Stones with half their foot or more over nothing. */
+  const hung: Sown[] = [];
   const at = (kind: string, x: number, z: number, ...n: number[]): Sown => ({ what: [kind, x, z, ...n].map((v) => (typeof v === 'number' ? v.toFixed(4) : v)).join(' '), x, z });
   const d = {
     ground: { heightAt: land },
@@ -36,7 +38,17 @@ async function sow(keep: KeepOut[]): Promise<{ all: Sown[]; solid: Sown[] }> {
     place: (x: number, z: number, yaw: number, fn: (m: MeshBuilder, y: number) => void, y = 0) => {
       const m = new MeshBuilder();
       fn(m, y);
-      all.push(at('built', x, z, y, yaw, m.pos.length, m.pos[0] ?? 0, m.pos[m.pos.length - 1] ?? 0));
+      const s = at('built', x, z, y, yaw, m.pos.length, m.pos[0] ?? 0, m.pos[m.pos.length - 1] ?? 0);
+      all.push(s);
+      // (a loose rock by its grain, build.ts)
+      if (m.count && m.grn[0] === -127) {
+        const ys = m.pos.filter((_, i) => i % 3 === 1);
+        const lo = Math.min(...ys);
+        const foot = ys.flatMap((v, i) => (v < lo + (Math.max(...ys) - lo) * 0.3 ? [i * 3] : []));
+        const [c, sn] = [Math.cos(yaw), Math.sin(yaw)];
+        const air = foot.filter((i) => y + m.pos[i + 1]! > land(x + m.pos[i]! * c + m.pos[i + 2]! * sn, z - m.pos[i]! * sn + m.pos[i + 2]! * c) + 0.5);
+        if (air.length >= foot.length / 2) hung.push(s);
+      }
     },
     post: (x: number, y: number, z: number, r: number, h: number) => {
       const s = at('post', x, z, y, r, h);
@@ -51,7 +63,7 @@ async function sow(keep: KeepOut[]): Promise<{ all: Sown[]; solid: Sown[] }> {
     },
   };
   scatterNature(d as unknown as Dresser, keep);
-  return { all, solid };
+  return { all, solid, hung };
 }
 
 describe('the sowing', () => {
@@ -71,6 +83,12 @@ describe('the sowing', () => {
     expect(moved.length).toBeGreaterThan(0);
     const far = moved.filter((s) => Math.hypot(s.x - NEW.x, s.z - NEW.z) > 60);
     expect(far.map((s) => s.what)).toEqual([]);
+  }, 120_000);
+
+  it('hangs no stone in the air on the lip of a drop, but for a boulder one can stand on', async () => {
+    const { hung, solid } = await sow([]);
+    const loose = hung.filter((s) => !solid.some((b) => Math.hypot(b.x - s.x, b.z - s.z) < 0.01));
+    expect(loose.map((s) => s.what)).toEqual([]);
   }, 120_000);
 
   it('sets nothing solid on a path less than six metres wide', async () => {

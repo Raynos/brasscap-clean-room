@@ -1,16 +1,19 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { bodyOf } from '../chars/folk/cast';
 import { ENEMIES } from '../game/data/enemies';
 import { QUESTS } from '../game/data/quests';
 import { inVoice, isCommon, leaveLines, spotLines } from '../game/mobs/shouts';
 import { KEEP_CALLS } from '../audio/lines';
-import { castAhead, linesAhead, shoutsOf, TalkAhead } from './ahead';
+import { castAhead, COUNTED, countRest, linesAhead, REST_AT, shoutsOf, TalkAhead } from './ahead';
 import { SCENES } from './scenes';
+import { GROWN_TALK, SMALL_TALK } from './small-talk';
 import { lineSecs, SCRIPT } from './script';
 import { VOICED } from './voices';
 
 const steps = QUESTS.flatMap((q) => q.objectives.map((_, i) => `${q.id}.${i}`));
+
+const secsOf = (ids: readonly string[]): number => ids.reduce((n, id) => n + (VOICED[id.replace('.', '_')]?.secs ?? VOICED[`${id.replace('.', '_')}-0`]?.secs ?? 0), 0);
 
 const common = SCRIPT.filter((l) => isCommon(l.id));
 
@@ -50,7 +53,9 @@ describe('lines fetched ahead', () => {
     const staged = new Set(SCENES.flatMap((s) => (s.lines ?? []).map((l) => l.id)));
     // (the first shout of the raid is fetched by extras/happenings.ts, when one may begin)
     // (and what is shouted in a fight, as whoever shouts it comes near: audiobridge.ts, hail)
-    const ahead = new Set(['14.01', ...linesAhead('shout:14.01'), ...steps.flatMap(linesAhead), ...ENEMIES.flatMap((d) => shoutsOf(d.id)), ...common.map((l) => l.id)]);
+    const ahead = new Set(['14.01', ...linesAhead('shout:14.01'), ...steps.flatMap(linesAhead), ...countRest(), ...ENEMIES.flatMap((d) => shoutsOf(d.id)), ...common.map((l) => l.id)]);
+    // (small talk is fetched from right in front of whoever says it: TalkAhead)
+    for (const [id] of [...SMALL_TALK, ...GROWN_TALK]) ahead.add(id);
     const late = SCRIPT.filter((l) => VOICED[l.id.replace('.', '_')] ?? VOICED[`${l.id.replace('.', '_')}-0`])
       .map((l) => l.id)
       .filter((id) => !talked.has(id) && !staged.has(id) && !ahead.has(id));
@@ -61,16 +66,32 @@ describe('lines fetched ahead', () => {
     const ids = new Set(SCRIPT.map((l) => l.id));
     for (const s of steps) for (const id of linesAhead(s)) expect(ids.has(id), `${s}: ${id}`).toBe(true);
     expect(linesAhead('mq02.4')).toEqual(expect.arrayContaining(['2.22', '2.24', '2.28']));
-    expect(linesAhead('mq05.4')).toEqual(['5.21', '5.22', '5.23']);
+    expect(linesAhead('mq05.4').filter((l) => !l.startsWith('102.'))).toEqual(['5.21', '5.22', '5.23']); // (102: on the road)
     expect(linesAhead('mq09.3')).toEqual(['9.11', '9.12', '9.15']);
     expect(linesAhead('mq12.7')).toEqual(expect.arrayContaining(['12.34', '12.35', '12.36']));
   });
 
   it('never asks for more than is kept: a minute of speech', () => {
     for (const s of steps) {
-      const secs = linesAhead(s).reduce((n, id) => n + (VOICED[id.replace('.', '_')]?.secs ?? VOICED[`${id.replace('.', '_')}-0`]?.secs ?? 0), 0);
-      expect(secs, s).toBeLessThan(45);
+      expect(secsOf(linesAhead(s)), s).toBeLessThan(45);
     }
+    expect(secsOf(countRest())).toBeLessThan(45);
+  });
+
+  it('has every name of the count, and every answer, five seconds before it is said, on a slow line', () => {
+    // 1.6 Mbit/s and 150 ms (docs/v3/checks/startup.mjs), and the music has half of it
+    const RATE = 1.6e6 / 8 / 2, WAIT = 0.15;
+    const file = (id: string) => `${id.replace('.', '_')}${VOICED[id.replace('.', '_')] ? '' : '-0'}.mp3`;
+    const lands = new Map<string, number>();
+    const fetch = (ids: readonly string[], from: number) => {
+      let t = from + WAIT;
+      for (const id of ids) if (!lands.has(id)) lands.set(id, (t += statSync(new URL(`../../public/voice/${file(id)}`, import.meta.url)).size / RATE));
+    };
+    // (the first half is asked for as the last fight begins; here, only when she is dead: three seconds before the picture goes)
+    fetch(linesAhead('mq13.5'), -3);
+    fetch(countRest(), REST_AT);
+    expect(COUNTED.length).toBeGreaterThan(20);
+    for (const c of COUNTED) expect(c.t - (lands.get(c.id) ?? Infinity), `${c.id}, said at ${c.t.toFixed(1)}`).toBeGreaterThan(5);
   });
 });
 

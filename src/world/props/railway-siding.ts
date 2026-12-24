@@ -7,6 +7,8 @@ import { roomSolids } from './railway-room';
 import { buildRailwayCar } from './railway-car';
 import { haltBallast } from './railway-ballast';
 import { made } from './town';
+import { Rng } from '../../core/noise';
+import { bedColour, rock } from './nature';
 
 export function sidingFrame() {
   const halt = nearestTrackS(264, 206);
@@ -93,6 +95,15 @@ export function laySiding(d: Dresser) {
         if (foot < -1.46) m.rod([s * 0.78, foot + 0.15, z], [-s * 0.78, -0.56, z], 0.088, 0.088, 4, 0x734731);
       }
       m.box(0, -0.526, z, 2.21, 0.22, 0.25, wood);
+    }
+    // The butte's foot has slid over the rail on its side, two metres of it: the stones that came down with it. (Bare, the
+    // land went up through the rail and the tie ends stood out of it.) All lower than the private car's floor.
+    const fall = new Rng(6143);
+    const red = bedColour(f.y + 6);
+    for (const [x, z, r] of [[0.82, 5.9, 0.2], [1.05, 6.6, 0.34], [0.62, 6.9, 0.17], [0.98, 7.5, 0.42], [0.5, 7.8, 0.22], [0.86, 8.5, 0.36], [1.3, 9.2, 0.44], [0.55, 9, 0.15], [0.78, 9.9, 0.26], [0.2, 7.3, 0.12], [1.35, 10.3, 0.24], [0.1, 8.4, 0.1]] as const) {
+      m.push().translate(x, Math.max(-0.2, Math.min(0.2, floor(x, z))) - r * 0.12, z).rotate(fall.range(-0.2, 0.2), fall.range(0, 6.3), fall.range(-0.2, 0.2));
+      rock(m, fall, r * 1.15, r * 0.85, r, [red[0] * 0.92, red[1] * 0.68, red[2] * 0.62], { style: 'block', sink: 0.3, cheap: r < 0.24 });
+      m.pop();
     }
     // Thin gravel and dry bunches on the shoulder. No props in either
     // gauge, or on the approach to the boarding steps of the private car.

@@ -180,6 +180,8 @@ export const EXTRA_ANCHORS: readonly Anchor[] = [
   { region: 'stage_road', x: 200, z: 14 },
   { region: 'brasscap', x: 228, z: 70 },
   { region: 'brasscap', x: 228, z: 110 },
+  // the field south of Hester's fence, where the cellar rattlers had their hole: a rustler shot down there is one of hers
+  { region: 'telegraph_hill', x: 153.6, z: 113.6 },
   // the Hanging Houses: the alcove and the Walk down the face (world/houses.ts); the Landing below is the Sorrow's
   { region: 'hanging_houses', x: 96, z: 276, y: 216 },
   { region: 'hanging_houses', x: 101.5, z: 285, y: 190 },
@@ -558,9 +560,12 @@ export function inDiscoverRange(px: number, py: number, pz: number, x: number, y
   return dx * dx + dz * dz <= DISCOVER_RADIUS * DISCOVER_RADIUS && Math.abs(py - y) <= DISCOVER_HEIGHT;
 }
 
-/** Discoveries worth a banner (shops and trailheads only toast). */
-export function discoveryBanner(kind: Poi['kind']): boolean {
-  return kind !== 'shop' && kind !== 'trailhead';
+/** Main Street, from its middle to the lift and the depot, metres. */
+const STREET = { x: 228, z: 92, r: 75 } as const;
+
+/** Discoveries worth a banner. Shops and trailheads only toast, and so does what stands in town: its own name has just been up (three cards came one after the other, one of them for the lift just ridden). */
+export function discoveryBanner(poi: Pick<Poi, 'kind' | 'x' | 'z'>): boolean {
+  return poi.kind !== 'shop' && poi.kind !== 'trailhead' && (poi.kind === 'mine' || Math.hypot(poi.x - STREET.x, poi.z - STREET.z) > STREET.r);
 }
 
 /**
@@ -593,4 +598,39 @@ export const TALK = {
  */
 export function talkHolds(t: { moved: number; apart: number; hurt: boolean; fight: boolean; dead: boolean }): boolean {
   return !t.dead && !t.hurt && !t.fight && t.moved <= TALK.slip && t.apart <= TALK.apart;
+}
+
+/**
+ * Side by side on a bench the drifter's shoulder shows an ear: the lens is laid by hand, before the bench and off the
+ * far side from the drifter, wherever they stand. (It went straight away from them, so for one who stood before the
+ * bench it was pushed back into him, and he was taken out of his own picture.)
+ */
+export function seatedLens(him: P3, yaw: number, me: { x: number; z: number }, sees?: (from: P3, to: P3) => boolean): P3 {
+  const [s, c] = [Math.sin(yaw), Math.cos(yaw)];
+  const [dx, dz] = [me.x - him.x, me.z - him.z];
+  const lens = (side: number): P3 => ({ x: him.x + s * 1.45 + c * side, y: him.y + 1.22, z: him.z + c * 1.45 - s * side });
+  // (one behind the bench has it on their own side, or they would look over his shoulder)
+  const away = (dx * c - dz * s >= 0 ? -1 : 1) * (dx * s + dz * c < -0.5 ? -1 : 1);
+  // a post of the porch stands at one end of the bench: the first from which nothing crosses him, half a metre to either side
+  const open = (l: P3): boolean => {
+    const [ax, az] = [l.x - him.x, l.z - him.z];
+    const d = Math.hypot(ax, az);
+    return [-0.5, 0, 0.5].every((o) => sees!(l, { x: him.x + (ax * 0.4 + az * o) / d, y: him.y + 1.15, z: him.z + (az * 0.4 - ax * o) / d }));
+  };
+  const all = [0.85, 0.45, -0.85, -0.45].map((k) => lens(away * k));
+  return (sees && all.find(open)) || all[0]!;
+}
+
+interface P3 {
+  x: number;
+  y: number;
+  z: number;
+}
+
+/** Which way one looks who wakes at `me` with the next thing to do at `to`: toward it, or as near to that as leaves the lens room behind them. Null: they are there already. */
+export function wakeYaw(me: { x: number; z: number }, to: { x: number; z: number }, room: (yaw: number) => boolean): number | null {
+  const [dx, dz] = [to.x - me.x, to.z - me.z];
+  if (Math.hypot(dx, dz) < 3) return null;
+  const yaw = Math.atan2(dx, dz);
+  return yaw + ([0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05].find((a) => room(yaw + a)) ?? 0);
 }

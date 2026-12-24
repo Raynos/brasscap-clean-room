@@ -101,10 +101,10 @@ describe('V2 saves', () => {
     }
     expect(Object.fromEntries([...same].filter(([k]) => /^mq(01|02|03|04|08|10|12) /.test(k)).sort())).toMatchInlineSnapshot(`
       {
-        "mq01 0": "Take the coffee",
-        "mq01 1": "Take the coffee",
+        "mq01 0": "Speak to Deputy Amos Clay",
+        "mq01 1": "Speak to Deputy Amos Clay",
         "mq01 2": "ready",
-        "mq02 0": "Walk out to the Pruitt place",
+        "mq02 0": "Walk out to the Pruitt farm, west of town",
         "mq02 1": "Ask Hester Pruitt for the use of her fence",
         "mq02 2": "Shoot bottles with Amos for a dollar",
         "mq02 3": "Rustlers! Keep them off the Pruitt place",

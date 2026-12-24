@@ -19,7 +19,9 @@ import { bus } from '../core/events';
 import { makeLit } from '../render/lit';
 import type { Finish, Intro, Stage } from './boss-stage';
 import type { Shot } from './director-logic';
-import { BESS_AT, CUT, draw, DROPS, fireAt, FIRE, gapAt, leapable, overDrop, PLACE } from './bess-logic';
+import { BESS_AT, BESS_MORE, CUT, draw, DROPS, fireAt, FIRE, gapAt, leapable, overDrop, PLACE, SIDE } from './bess-logic';
+import { BessSide } from './bess-side';
+import { BOSS_ON } from './boss-on';
 import { Fires } from './fires';
 import type { Game } from './game';
 import type { Mob, MobFrame } from './mobs/mob';
@@ -98,7 +100,13 @@ export class BessCut {
   private readonly spot = { x: 0, y: 0, z: 0 };
   private readonly smokeAt = new THREE.Vector3();
 
-  constructor(private readonly g: Game, private readonly frame: (car: number) => MobFrame, private readonly aboard: () => boolean) {
+  /** Over the side of her tender, once he is across. */
+  readonly side: BessSide | null;
+  private readonly floors: { readonly waits: number; readonly apart: number };
+
+  constructor(private readonly g: Game, private readonly frame: (car: number) => MobFrame, private readonly aboard: () => boolean, more = BOSS_ON.bessSide) {
+    this.side = more ? new BessSide(g, frame) : null;
+    this.floors = more ? BESS_MORE : BESS_AT;
     g.bossStage?.finish(this.finish);
     g.rpg.interact.add({
       id: 'bess:rope', pos: this.spot, radius: 3, label: 'Rope her tender', icon: 'lariat', kind: 'lariat', priority: 4,
@@ -145,9 +153,11 @@ export class BessCut {
     if (tr.scripted && this.state !== 'whole') return this.mend();
     if (b && b.hp >= b.maxHp && this.state === 'whole') this.done = false;
     if (b && g.bossStage) {
-      const at = this.state === 'whole' && !this.done ? BESS_AT.waits : this.state === 'turn' || this.state === 'apart' ? BESS_AT.apart : 0;
+      const at = this.state === 'whole' && !this.done ? this.floors.waits : this.state === 'turn' || this.state === 'apart' ? this.floors.apart : this.state === 'won' && this.side && this.side.state !== 'did' ? SIDE.at : 0;
       b.least = Math.ceil(at * b.maxHp);
     }
+    if (this.state === 'won' && this.lookT <= 0) this.side?.update(dt, b && b.aggro && !tr.driving && b.frame === this.frame(TENDER) ? b : null);
+    else if (this.side?.busy) this.side.off('no');
     // nobody left to fight over it
     if (this.state === 'apart' || this.state === 'won') {
       this.calm = !b || !b.aggro || g.state.dead || tr.driving ? this.calm + dt : 0;
@@ -488,6 +498,7 @@ export class BessCut {
   // ---------------------------------------------------------------- whole again
 
   private goHome(): void {
+    this.side?.off('no');
     this.state = 'home';
     this.t = 0;
     this.release();
@@ -546,6 +557,7 @@ export class BessCut {
 
   /** All of it back where it belongs, now (a set piece has the train). */
   mend(): void {
+    this.side?.off('no');
     this.release();
     this.whole();
     if (this.zip >= 0) this.letGo();
@@ -675,7 +687,7 @@ export class BessCut {
   private readonly finish: Finish = {
     boss: 'boss_bess', at: BESS_AT.last, label: 'Pull the pin', sub: 'Two can play that', sting: 'bess_finish',
     kill: LAST.bursts, end: LAST.end,
-    ready: (m) => this.done && this.state !== 'home' && this.aboard() && m.frame === this.frame(TENDER) && !this.g.train.driving,
+    ready: (m) => this.done && (!this.side || this.side.state === 'did') && this.state !== 'home' && this.aboard() && m.frame === this.frame(TENDER) && !this.g.train.driving,
     begin: (m) => {
       const g = this.g;
       this.state = 'last';

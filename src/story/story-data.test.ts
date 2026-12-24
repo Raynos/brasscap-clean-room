@@ -76,7 +76,7 @@ describe('the spoken script', () => {
 
   it('has no line that nobody hears', () => {
     const src = (f: string): string => readFileSync(new URL(f, import.meta.url), 'utf8');
-    const places = ['./scenes.ts', './opening.ts', './chase.ts', './story.ts', './heard.ts', '../game/mobs/brains.ts', '../game/queen.ts', '../game/data/quests.ts', '../game/mobs/shouts.ts', '../game/trainfight.ts', '../game/deacon-bells.ts', '../game/bess-cut.ts'].map(src).join('\n');
+    const places = ['./scenes.ts', './opening.ts', './chase.ts', './story.ts', './heard.ts', '../game/mobs/brains.ts', '../game/queen.ts', '../game/data/quests.ts', '../game/mobs/shouts.ts', '../game/trainfight.ts', '../game/deacon-bells.ts', '../game/bess-cut.ts', '../game/data/roadside.ts'].map(src).join('\n');
     const heard = new Set([...places.matchAll(/\b\d+\.\d\d\b/g)].map((m) => m[0]));
     for (const c of CALLS) if (c.say) heard.add(c.say);
     // (small talk is asked for by who says it and what: below)

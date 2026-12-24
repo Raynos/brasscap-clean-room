@@ -1,0 +1,63 @@
+# The bosses, each fought whole by a bot, all at once on GitHub's machines: which, with what gear and whose hands
+# is said in docs/v3/checks/bosses-ci.json. No graphics chip there: the page has one that does nothing
+# (tools/bots/nodraw.js), so there are no pictures and nothing here says how fast it draws.
+# By a push to ci/bosses, or ci/bosses-<anything> for a list of your own. What came of each is its log and its artifact.
+name: bosses
+on:
+  push:
+    branches: ['ci/bosses', 'ci/bosses-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: bosses-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      matrix: ${{ steps.which.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: which
+        run: echo "matrix=$(jq -c . docs/v3/checks/bosses-ci.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - uses: actions/cache@v4
+        with:
+          path: public/world
+          key: world-${{ github.sha }}
+          restore-keys: world-
+      - run: npx tsx tools/bake/bake.ts --if-stale
+      - run: npx vite build
+      - run: tar cf game.tar dist
+      - uses: actions/upload-artifact@v4
+        with: { name: game, path: game.tar, retention-days: 1, compression-level: 1, if-no-files-found: error }
+  fight:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.build.outputs.matrix) }}
+    env:
+      JUDGE_URL: http://127.0.0.1:5310/
+      JUDGE_CHROME: google-chrome
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with: { name: game }
+      - run: tar xf game.tar && rm game.tar
+      - shell: bash # (with pipefail: a fight not won fails)
+        run: |
+          node docs/v3/checks/lib/serve.mjs > serve.log 2>&1 &
+          sleep 2
+          node docs/v3/checks/bosses.mjs ${{ matrix.boss }} --nodraw --screen=small --kit=${{ matrix.kit }} --hands=${{ matrix.hands }} --max=420 | tee fight.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "${{ matrix.boss }}-${{ matrix.kit }}-${{ matrix.hands }}", path: fight.txt, retention-days: 7 }
