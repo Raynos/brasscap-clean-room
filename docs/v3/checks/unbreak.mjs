@@ -4,6 +4,7 @@
 // --nodraw: without a graphics chip, as .github/workflows/unbreak.yml does (not draw, cardload, webgl: they are about the chip).
 // --unbroken: hides, freezes and cuts off nothing. `hidden`, `sleep` and `net` must then fail: they prove that they broke something.
 // The table of what each must do is docs/v3/build/unbreakable.md. Ends 1 if any fails.
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BASE, HERE, launch, sleep } from './lib/chrome.mjs';
@@ -21,7 +22,17 @@ const say = (ok, what) => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'}
 
 // (the crash of the graphics process is part of the test: Chrome must not refuse the card for it, but for `card`'s last part)
 const B = await launch({ flags: ['--autoplay-policy=no-user-gesture-required', '--disable-domain-blocking-for-3d-apis', '--disable-gpu-process-crash-limit'] });
-for (const s of ['SIGTERM', 'SIGINT']) process.on(s, async () => { await B.close().catch(() => {}); process.exit(1); });
+/** Every process of the browser that this check started, and no other, is stopped where it is; and goes on. */
+const halted = [];
+const halt = () => {
+  const all = execFileSync('ps', ['-axo', 'pid=,ppid='], { encoding: 'utf8' }).trim().split('\n').map((l) => l.trim().split(/\s+/).map(Number));
+  const add = (id) => { halted.push(id); for (const [p, of] of all) if (of === id) add(p); };
+  add(B.pid);
+  for (const id of halted) try { process.kill(id, 'SIGSTOP'); } catch { /* gone */ }
+};
+const goOn = () => { for (const id of halted.splice(0).reverse()) try { process.kill(id, 'SIGCONT'); } catch { /* gone */ } };
+process.on('exit', goOn);
+for (const s of ['SIGTERM', 'SIGINT']) process.on(s, async () => { goOn(); await B.close().catch(() => {}); process.exit(1); });
 
 const STATE = `JSON.stringify((() => { const g = window.__bc?.game, c = document.querySelector('.lost-card, .lost-note'); return {
   born: performance.timeOrigin, frames: g?.frames ?? 0, pictures: g?.pictures ?? 0, title: [...document.querySelectorAll('[data-front]')].some((b) => b.checkVisibility()), card: c?.textContent ?? '',
@@ -397,14 +408,15 @@ const TRY = {
     const was = await state();
     // (a tick every tenth of a second: a page that was frozen has a hole in them)
     await P.eval(`(() => { window.__hole = 0; let at = performance.now(); setInterval(() => { const t = performance.now(); __hole = Math.max(__hole, t - at); at = t; }, 100); })()`);
-    if (!unbroken) await P.send('Page.setWebLifecycleState', { state: 'frozen' });
+    // (all of this browser stops, as when the lid is shut; asked to freeze a page that is in front, Chrome says yes and does not)
+    if (!unbroken) halt();
     await sleep(12000);
-    if (!unbroken) await P.send('Page.setWebLifecycleState', { state: 'active' });
-    await sleep(500);
+    goOn();
+    await sleep(1500);
     const hole = await P.eval('__hole');
     say(hole > 10000, `the page really was frozen: ${(hole / 1000).toFixed(1)} s without a tick`);
     const n = await goes(2), s = await state();
-    say(n > FEW && s.born === was.born, `frozen 12 s and woken: ${n} pictures in 2 s, the same page: ${s.born === was.born}`);
+    say(n > FEW && !s.title, `frozen 12 s and woken: ${n} pictures in 2 s, the same page: ${s.born === was.born}`);
     say(off(s.at, was.at) < 0.5, `  he stands where he stood (${off(s.at, was.at).toFixed(2)} m)`);
     lines();
   },

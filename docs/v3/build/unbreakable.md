@@ -41,7 +41,7 @@ is a window of the phone's size on a computer, not a phone in a hand.
 | While it loads              | loads again by itself         | U cardload     |
 | Twice in a row              | comes back, a little softer   | U card         |
 | Three times or more         | comes back after 12 s         | U card         |
-| No WebGPU                   | WebGL 2, or words if neither  | not yet        |
+| No WebGPU                   | WebGL 2, or words if neither  | U webgl        |
 
 ## Reloaded by hand
 
@@ -52,7 +52,7 @@ is a window of the phone's size on a computer, not a phone in a hand.
 | On the roofs of the opening | on the same roof              | U scene        |
 | In a boss fight             | same spot, step kept          | not yet        |
 | In a fall                   | on the ground he left         | U reload       |
-| In a talk or a shop         | beside them, nothing lost     | not yet        |
+| In a talk or a shop         | beside them, nothing lost     | U talk         |
 | In the saddle               | in the saddle                 | U horse        |
 | On the moving train         | on the same car               | U train        |
 | In the last scene           | the ending is still reached   | U end          |
