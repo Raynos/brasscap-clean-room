@@ -78,6 +78,8 @@
     const buf = await (await fetch('/.shots/nav.bin')).arrayBuffer();
     const n = meta.n;
     N = { n, xs: meta.xs, zs: meta.zs, ys: new Float32Array(buf, 0, n), to: new Int32Array(buf, n * 4, n * 8), walk: new Uint8Array(buf, n * 36, n), hop: new Uint8Array(buf, n * 37, n), col: new Map(), bad: new Map() };
+    // (in the river one is borne at the chest, whatever lies under him: his spots are up there, not on the bed)
+    if (g.player.bed) for (let i = 0; i < n; i++) if (N.ys[i] < 7.05 && Math.abs(g.player.bed(N.xs[i], N.zs[i]) - N.ys[i]) < 1) N.ys[i] = 7.05;
     for (let i = 0; i < n; i++) {
       const k = N.xs[i] * 1000 + N.zs[i];
       const c = N.col.get(k);
@@ -343,6 +345,12 @@
     return `he ${p.toArray().map((v) => v.toFixed(1))} foe ${m.wpos.toArray().map((v) => v.toFixed(1))} ${m.wpos.distanceTo(p).toFixed(1)} m, eye ${e.toArray().map((v) => v.toFixed(1))}, ${sees(m) ? 'seen' : 'hidden'}, a shot from the eye ${w ? `ends at ${w.dist.toFixed(1)} of ${far.toFixed(1)} m` : 'goes through'}, targetable ${m.targetable} hp ${f0(m.hp)} of ${m.maxHp}`;
   };
   const beat = (m, o = {}) => {
+    // (the last blow is asked for on the screen: a press by itself, not a trigger held down)
+    if (g.bossStage?.run) {
+      still();
+      if (secs() - (P.staged ?? -9) > 0.6) (P.staged = secs()), hands.tap('interact');
+      return;
+    }
     if ((m.def.boss || m.def.elite) && secs() - (P.tick ?? -9) > 1) {
       P.tick = secs();
       (P.boss ??= []).push([f0(secs()), m.def.id, f0(m.hp), m.maxHp, m.mem.phase ?? 0, f0(g.state.hp), +(m.wpos.distanceTo(pl())).toFixed(1), sees(m) ? 1 : 0, +g.story.clock.toFixed(1)]);

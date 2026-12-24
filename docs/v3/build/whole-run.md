@@ -10,19 +10,23 @@ what it proves is that the game can be finished, not how it looks.
 
 ## The runs
 
-| Drifter | fps | Quests done | Min | Deaths | Unstuck | Now (24 Dec, 02:45) |
+| Drifter | fps | Quests done | Min | Deaths | Unstuck | Now (24 Dec, 03:15) |
 |---|---|---|---|---|---|---|
-| 1 | 120 | 1-11 | 105 | 2 | 0 | in 12, playing |
-| 0 | 60 | 1-8 | 45 | 0 | 0 | in 9, playing |
-| 1, copy | 120 | 1-10 | 76 | 2 | 0 | 11, leg 3 |
-| 2 | 60 | 1-6 | 45 | 5 | 0 | 7, leg 3 |
-| 2 | 120 | 1-5 | 55 | 0 | 0 | 6, leg 2 |
+| 0 | 60 | 1-10 | 73 | 0 | 0 | in 11, playing |
+| 2 | 120 | 1-7 | 70 | 0 | 0 | in 8, playing |
+| 1 | 120 | 1-11 | 130 | 2 | 0 | 12 again, leg 2 |
+| 1, copy | 120 | 1-11 | 88 | 2 | 0 | in 12, playing |
+| 0, fresh | 60 | 1-4 | 15 | 0 | 0 | in 5, playing |
+| 1, fresh | 120 | 1-4 | 15 | 0 | 0 | in 5, playing |
+| 0 | 60 | 1-9 | 108 | 8 | 2 | stopped in 10 (the bot) |
+| 2 | 60 | 1-8 | 72 | 5 | 1 | stopped in 9 |
 | 0 | 120 | 1-8 | 67 | 3 | 1 | stopped in 9 |
-| 0, older | 60 | 1-8 | 84 | 6 | 2 | stopped in 9 |
 
-None of these is on one code from end to end: each leg takes the newest. The
-first drifter plays 63e139f8 from a new game, without a leg or a mend so far.
-"1, copy" goes on from that same drifter's save after quest 7.
+The two marked "fresh" began from a new game on fb423993, with every mend up to
+the ladder at Ma Hobb's wharf. The others took newer code from leg to leg:
+drifter 1 changed code inside quest 12 (63e139f8, then a7551e73), 2 at 120
+inside quest 6 (then d7aeacc9). "1, copy" goes on from drifter 1's save after
+quest 7. Drifter 0 at 60 with no death began on 51f795c9 and is still on it.
 
 Five earlier runs (efd4ae13, 5931a413) were stopped in quest 5 or 6: two by
 hand, for a newer code, and one by the Deacon (three deaths; the bot stood
@@ -37,6 +41,8 @@ What stopped the others:
 | Quest 9 | Off Ma Hobb's wharf: no way back up | the game |
 | Quest 10 | Asked for a step already done | the bot |
 | Quest 12 | A silverback in the rock over its tunnel | the game |
+| Quest 12 | Crowe, with no medicine: 7 and 12 deaths | open |
+| Quest 9 | A foe 1.6 m off behind a thin wall | the bot |
 
 ## Each quest alone, from its own save (8444657e, before the mends)
 
@@ -75,5 +81,7 @@ The same again on 853ea7a8 (9 also on 74c42918):
 | Quest 7: the fence across the south end of the Longrope | 0089bcb9 |
 | Quest 6, 12: buried beasts stay out of the rock | 74c42918 |
 | Quest 6: the three wyrms lie clear of the bank | 527484ec |
-| Quest 9: a ladder beside Ma Hobb's wharf | with this page |
+| Quest 9: a ladder beside Ma Hobb's wharf | fb423993 |
+| Ledges one falls to, and is put back on | 279b145b |
 | The bot: a step done while it shopped | d7aeacc9 |
+| The bot: Crowe's last runs, medicine, walls | fb423993 |
