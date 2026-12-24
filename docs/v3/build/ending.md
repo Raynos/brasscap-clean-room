@@ -3,9 +3,11 @@
 Quest 13, from the boarding at Underhalt to the walk home. The story of The Count
 does not change, only how it is told.
 
-"Now" below is from the code and from the strips of the scenes lane (choices/scenes).
-The film of the whole ending as it was (`ending-strip.mjs`, tag `-was`) is still
-waiting for a browser: this page is corrected when it has been looked at.
+"Now" below is how it was before this lane: from the code, the strips of the scenes
+lane, and one film of my own of the first 48 s (`ending-strip.mjs board`, looked at:
+the boarding is good, with warm windows and Sam on the step; then 15 s of empty
+dark; then she is simply there, behind you, at 35 s). The rest of the old ending has
+not been filmed whole.
 
 ## The one idea
 
@@ -15,21 +17,23 @@ At the Halt the same people are called by name, and answer.
 
 ## The beats
 
-Seconds from the points at Underhalt. The rail sets the clock: a lap is 1150 m and
-about 69 s; the tunnel ends at s 24, the trestles are s 104-144 and s 312-372.
+Seconds from the points at Underhalt, by reckoning: not yet timed in one run. The
+rail sets the clock: a lap is 1150 m; Underhalt is s 775, in the bore, which runs
+from s 532 round to s 24; the trestles are s 104-144 and s 312-372; the river runs
+beside the line at s 364-500.
 
-| Time | Beat | One feels |
-|---|---|---|
-| 0:00 | 1. The dark run | Something is under us |
-| 0:28 | 2. First sight | She is as long as the train |
-| 0:38 | 3. Beside the train | I can do this, with them |
-| 1:08 | 4. In the bore | She is among us |
-| 1:51 | 5. The quiet | They sing. It will be bad |
-| 2:13 | 6. The coach goes up | No. Not them |
-| 3:20 | 7. The caboose | They chose this; I fire it |
-| 3:40 | 8. She falls | Silence. Is it over? |
-| 3:55 | 9. The count | Here |
-| 5:25 | 10. The walk home | This is what it was for |
+| Time | Where | Beat | One feels |
+|---|---|---|---|
+| 0:00 | bore | 1. The dark run: the brass rings | Something is under us |
+| 0:30 | open | 2. The calm: hands, a harmonica | They are all here |
+| 1:05 | s 413 | 3. First sight | As long as the train |
+| 1:20 | river, bore | 4. The fight, among the cars | I can do this |
+| 2:25 | open | 5. The quiet before | It will be bad |
+| 2:45 | s 342 | 6. The coach goes up | No. Not them |
+| 3:45 | s 342 | 7. The caboose, one shot | They chose this |
+| 4:00 | s 342 | 8. She falls; no sound; whistle | Is it over? |
+| 4:15 | Halt | 9. The count, two minutes | Here |
+| 6:20 | street | 10. The walk home | What it was for |
 
 ## What is there, what is missing
 
@@ -38,8 +42,8 @@ about 69 s; the tunnel ends at s 24, the trestles are s 104-144 and s 312-372.
    the first, as she passes beneath; lamps, faces, a cartridge passed up, a car's
    door held open.
 2. **First sight.** Now: none; `rises` comes late, over empty windows. Missing: out
-   of the river at trestle 1 (s 48-144), on the river's side, car after car, until
-   she is as long as the train. The name on the picture; the poster.
+   of the river at s 413, beside the train, car after car, until she is as long as
+   the train. The name on the picture; the poster.
 3. **Beside the train.** Now: random laps of the same three blows. Missing: a
    stretch of open country with a beginning and an end; people at the windows.
 4. **In the bore.** Now: there, and good in kind. Missing: a reason, and an end
@@ -54,9 +58,13 @@ about 69 s; the tunnel ends at s 24, the trestles are s 104-144 and s 312-372.
    knocks, then every car knocks. Ring the plate on the caboose: she lets the coach
    down and takes the empty car. One button: the shot into it, in her jaws.
 8. **She falls.** Now: 8 s, a wave. Missing: the river closing, and no sound at all.
-9. **The count.** Now: 86 s in dusk light, old bodies in the crowd, only Sam and you
-   answer. Missing: morning; the new bodies; the living answer, each in a voice of
-   their own; eleven silences; and for the last "Here", only the face and the voice.
+9. **The count.** Was: 86 s in dusk light, old bodies in the crowd, only Sam and you
+   answer. Now to be: everybody in one row on the platform in the book's order, the
+   train at their backs; the lens walks along it once. Fifteen answer, each in a
+   voice of their own. After Will Sorley the row goes on without a cut: eleven
+   places left open, a lamp and a tag at each, 2.5 s of nothing after each name,
+   Sato at the end with his hat off. Then Sam; then you. After the last "Here" the
+   face, then 3 s of nothing, then the morning.
 10. **The walk home.** Now: three crane shots with banners. Missing: Main Street at
     stage 4, walked by the player, everybody in the place they went home to; then the
     credits; and the game goes on.
