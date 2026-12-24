@@ -66,7 +66,7 @@ export type MadeState = (typeof MADE_STATES)[number];
 /** Every occasion for music. score.ts says which track, or which made state, each has. */
 export const MUSIC_STATES = [
   ...MADE_STATES,
-  'theme', 'canyon', 'graves', 'train', 'flock', 'tinplate', 'queen', 'run', 'count',
+  'theme', 'canyon', 'graves', 'train', 'flock', 'tinplate', 'queen', 'run', 'count', 'thunder_fight',
 ] as const;
 export type MusicState = (typeof MUSIC_STATES)[number];
 
