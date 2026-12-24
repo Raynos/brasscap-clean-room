@@ -9,12 +9,12 @@
 //  with --control off both times: what differs then is only the picture settling after a step)
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 
 const PORT = process.env.JUDGE_PORT ?? '5310';
 const theirs = !!process.env.JUDGE_URL; // (a build that is already served)
 process.env.JUDGE_URL ??= `http://127.0.0.1:${PORT}/`;
-const { HERE, SCREENS, launch, load } = await import('./lib/chrome.mjs');
+const { HERE, SCREENS, build, launch, load } = await import('./lib/chrome.mjs');
 
 const opt = (n, d) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3) ?? d;
 const SWITCH = opt('switch', 'still') === 'places' ? '__places' : '__still';
@@ -24,7 +24,8 @@ const OUT = join(HERE, '../../../..', '.shots/checks/still');
 mkdirSync(OUT, { recursive: true });
 SCREENS.small = { w: 480, h: 300, dpr: 1, touch: false };
 const srv = theirs ? null : spawn(process.execPath, [join(HERE, 'serve.mjs')], { env: { ...process.env, JUDGE_PORT: PORT, JUDGE_DIST: opt('dist', 'dist') }, stdio: ['ignore', 'pipe', 'inherit'] });
-if (srv) await new Promise((ok) => srv.stdout.once('data', ok));
+if (srv) await new Promise((ok, no) => { srv.stdout.once('data', ok); srv.once('exit', () => no(new Error(`port ${PORT} is taken: whatever is served there is not this build`))); });
+if (srv && (await build()).dist !== resolve(HERE, '../../../..', opt('dist', 'dist'))) throw new Error(`what is served on ${PORT} is not ${opt('dist', 'dist')}`);
 const B = await launch();
 console.log(`load ${load()}`);
 let bad = 0, looks = 0;

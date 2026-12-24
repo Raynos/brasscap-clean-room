@@ -17,7 +17,7 @@ Three rules came out of it, and are built in:
 
 ## 1. Jobs on GitHub
 
-- `tools/bots/run.mjs` (bots, whole, long). Claimed: the quest was played. It always ended 0: out of time, given up, page gone. Now ends 1 with every reason, read from the quest log at the start and the end. Seen: six tests in `src/checks/verdict.test.ts`, one of them for each way to fall short. @@BOTS@@
+- `tools/bots/run.mjs` (bots, whole, long). Claimed: the quest was played. It always ended 0: out of time, given up, page gone. Now ends 1 with every reason, read from the quest log at the start and the end. Seen: six tests in `src/checks/verdict.test.ts`, one of them for each way to fall short. On GitHub, run 51533809355 with 7 minutes for each: quest 06 green ("it did what was asked"), quest 05 red ("not done: mq05 (active); its time was up").
 - `whole.yml`, last step. Claimed: all thirteen quests played. It asked only that the file `run.done` was there. Now the file holds what the bot ended with, and the step ends with that. Seen: the step's own lines run here with 0, 1, 143, an empty file and none: only 0 is green. Not yet run on GitHub.
 - `whole.yml`, the list. Claimed: every run on the list is played. An empty or missing list gave no jobs, and green. Now that fails. Seen: `[]` ends 5.
 - `tests.yml`. Claimed: the tests passed. Tests that need the baked world were skipped, and green, when it was missing. Now it stops before the first test and names the files. Seen: world taken away, `CI=1`: ends 1 and names four files.
@@ -42,23 +42,24 @@ Three rules came out of it, and are built in:
 - Every skipped test. On GitHub a skip was green. Now it is named, and ends 1 there; here it is only named. Seen: one skip with `CI=1` ends 1, without it 0. Three that only print tables are let off by name.
 - `world/rails.test.ts`, `mobs/rock.test.ts`. Without the bake they returned at once, and were green. Now they are skipped, which GitHub does not let pass. Seen: world taken away.
 - `chars/folk/folk.test.ts`, hats. Claimed: the hat sits whole on its bone **at every distance**. The place of the hat is written in the first file only, so all 29 close-up files were passed over. Now they are looked at with it. Seen: the first try failed for drifter, spike and survey, which have a hat in the close file. All are right.
-- `chars/folk/folk.test.ts`, pictures. No pictures at all was green. Now there must be one a person or more. Not seen to fail.
+- `chars/folk/folk.test.ts`, pictures. No pictures at all was green. Now there must be one a person or more. Seen: failed with the file ending spoiled.
 - `data/activities.test.ts`, `data/quests.test.ts`, `data/integrity.test.ts`. Claimed: everything named in DESIGN.md is in the game. A heading or a quote mark changed there would have left an empty list, and green. Now the lists have a least length. Seen: a floor set too high failed in the first two.
 - `data/quests.test.ts`, missing items. The list is empty today, so nothing was asked. Now it is compared whole. Seen: failed under the new rule.
 - `data/hunts.test.ts`. A hunt at a place that does not exist was passed over. Now it is a fault. Seen: failed with the places' names spoiled.
+- `data/walkthrough.test.ts`. With no old saves in the file, or no main quest that brings a bounty, two of its tests had nothing to ask. Now both must be there. Not seen to fail.
 - `story/ahead.test.ts`. If no scene's people could be read from the source, it was green. Now more than three scenes must bring somebody. Seen: failed with the word it looks for changed.
-- `game/frames.test.ts`. "The same at every frame rate" was true of 0 at every rate. Now the measure must not be 0. Not seen to fail.
-- `gatestair`, `liftstair`, `minestair` and `runs` (world tests). Claimed: nobody falls off. Whoever is stuck in rock where he is put falls off nothing. Now he must get somewhere from every start. Seen: with a runner who does not move, all three stairs fail; before, those tests were green so. `runs` not seen to fail.
+- `game/frames.test.ts`. "The same at every frame rate" was true of 0 at every rate. Now the measure must not be 0. Seen: failed with every measure made 0.
+- `gatestair`, `liftstair`, `minestair` and `runs` (world tests). Claimed: nobody falls off. Whoever is stuck in rock where he is put falls off nothing. Now he must get somewhere from every start. Seen: with a runner who does not move, the four tests of the three stairs were green as they stood last night, and fail now. `runs` not seen to fail.
 - `places/roofs.world.test.ts`. Claimed: no way up onto a roof. With no free ground, or nothing on it, there was no way up. Now there must be both. Seen: failed with the roofs out of the ray's reach.
 - `chars/speaking.test.ts`, `data/balance.test.ts`, `data/pacing.test.ts`: printers without a question. Each has one now.
 
 ## 3. The checks we quote numbers from
 
 - All that open a page (`lib/chrome.mjs`). Nothing said which build was measured, and with `JUDGE_URL` forgotten they measured whatever stood on port 5310. Now the commit, what was changed and not committed, and the time it was built come first; a build of another folder is refused if no address was given. Seen: refused another agent's build that stood there tonight, and refused when nothing was served.
-- All that ask for `play` (`P.open`). A page that stood at the title was measured. Now refused. @@TITLE@@
-- `fps.mjs`. Gave a number whether he was dead, in a menu, stopped, or 100 m off. Now refused before and after each spot. @@FPS@@
-- `script.mjs`. A place it did not know was measured as `stand` under the name typed; a ride not in the saddle, a walk against a wall and a fight with nobody counted; 0.00 ms when every stretch was left out. Each now ends 1. @@SCRIPT@@
-- `panels.mjs`. Never asked whether the sheet asked for was the one that opened. Now it does, and each miss is BAD. @@PANELS@@
+- All that ask for `play` (`P.open`). A page that stood at the title was measured. Now refused. Seen: a page made to show the title was refused.
+- `fps.mjs`. Gave a number whether he was dead, in a menu, stopped, or 100 m off. Now refused before and after each spot. Seen: refused on the front page, 100 m off, with the pause menu up, stopped, and dead; a number in play and again after the menu was shut.
+- `script.mjs`. A place it did not know was measured as `stand` under the name typed; a ride not in the saddle, a walk against a wall and a fight with nobody counted; 0.00 ms when every stretch was left out. Each now ends 1. Seen: a wrong name stops it; numbers in play. The ride, the wall, the empty fight and the left-out stretches not seen to fail.
+- `panels.mjs`. Never asked whether the sheet asked for was the one that opened. Now it does, and each miss is BAD. Seen: on a loaded Mac the bags had not opened when their time was taken, and the check said so; the old one would have printed a time. A stop of 3.65 s had been written down to the next sheet: now each is waited for, with the same limits.
 - `arrivals.mjs`. Always ended 0; a foe, a talk, a scene or a saddle that never came was only printed. Now NOT DONE, and ends 1. Not seen to fail.
 - `hitches.mjs`. The same for the walk, the shop, the sheets, the ride, the fight and the scenes. Not seen to fail.
 - `early.mjs`. Counted frames for a gun that was not drawn and a mare not mounted. Not seen to fail.
@@ -87,7 +88,7 @@ Three rules came out of it, and are built in:
 - `data/dungeon-spawns.test.ts` takes the floor of the built places from the plan of the props, not from the world as built.
 - `world/rails.test.ts`: where there is no rock at a rail's feet it is taken to be a deck, and nobody asks whether the deck is there.
 - `mobs/fair.test.ts`: that a foe strikes at all is asked only against a drifter who stands still.
-- A test that looks at many things and passes over some says nothing of those. All that end in "the list of faults is empty" were listed (64), and about half were read.
+- A test that looks at many things and passes over some says nothing of those. All that end in "the list of faults is empty" were listed (64) and read by eye; what was found is above.
 - `gallery`, `stops`, `takes` and `boss-strip` make pictures. That somebody looked at them no check can say.
 
 ## Results of the night that do not say what they seemed to
