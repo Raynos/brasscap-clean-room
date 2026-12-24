@@ -2,6 +2,7 @@
 // the procedural audio engine (src/audio), and drives the listener, music
 // state, ambience beds, positioned loops (river, campfires) and the
 // low-health heartbeat from where the player is.
+import { ease } from './frames';
 import * as THREE from 'three';
 import { audio, SFX_NAMES, type LoopHandle, type LoopName, type MusicState, type SfxName } from '../audio';
 import { bus, type V3 } from '../core/events';
@@ -718,8 +719,8 @@ export class AudioBridge implements System {
     r.level = worldIn(this.scene.id, this.scene.t);
     const rail = g.world.rail;
     const in_ = r.riding && rail.kindAt(tr.s - car.off) === 'tunnel' ? 1 : 0;
-    r.bore += (in_ - r.bore) * 0.12;
-    r.hid += ((rail.kindAt(tr.s) === 'tunnel' ? 1 : 0) - r.hid) * 0.08;
+    r.bore += (in_ - r.bore) * ease(0.12, g.realDt);
+    r.hid += ((rail.kindAt(tr.s) === 'tunnel' ? 1 : 0) - r.hid) * ease(0.08, g.realDt);
     const up = g.player.pos.y - car.pos.y;
     r.open = up > 3 || car.model.kind === 'flatcar' ? 1 : car.model.kind === 'coach' ? 0.25 : 0.7;
     return r;
