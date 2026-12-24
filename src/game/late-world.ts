@@ -14,7 +14,7 @@ import { castsFarOnly } from '../render/shadows';
 import type { Placement } from '../world/placement';
 import { GUST } from '../world/ride-path';
 import type { RideWorld } from '../world/ride-world';
-import { buildRoadMask } from '../world/roads';
+import { buildRoadMask, roadMask } from '../world/roads';
 import { inSlices } from '../world/slices';
 import { built } from './drawn';
 import type { Game } from './game';
@@ -69,7 +69,7 @@ export class LateWorld {
     performance.mark('boot:worker ready');
     // (the first picture is being made ready, and every millisecond spent here is one it comes later)
     await this.leaveGiven;
-    const roads = buildRoadMask(ground);
+    const roads = packet.roads ? roadMask(packet.roads) : buildRoadMask(ground);
     // (all that a country is built with, which the line alone has no use for)
     const { assembling } = await import('../world/assemble');
     const { world, solids } = await inSlices(assembling(packet, terrain, physics, () => {}, line.world.dresser), slice, 'assemble');

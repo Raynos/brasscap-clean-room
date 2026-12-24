@@ -1,5 +1,6 @@
 import type { Terrain } from './terrain';
 import { survey } from './fields';
+import { gathering, type Part } from './handover';
 import type { Placement } from './placement';
 
 /** Quit before assembling so the worker's temporary builders can be reclaimed.
@@ -13,9 +14,11 @@ export async function prepareWorld(terrain: Terrain, inputs: Promise<unknown>, p
     const w = worker;
     return await new Promise<Placement>((resolve, reject) => {
       performance.mark('boot:worker started');
-      w.onmessage = ({ data }: MessageEvent<number | Placement>) => {
-        if (typeof data === 'number') progress(data);
-        else resolve(data);
+      const take = gathering();
+      w.onmessage = ({ data }: MessageEvent<number | Part>) => {
+        if (typeof data === 'number') return progress(data);
+        const all = take(data);
+        if (all) resolve(all);
       };
       w.onmessageerror = w.onerror = reject;
       void inputs.then(() => {

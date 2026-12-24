@@ -65,4 +65,4 @@ export function construct(input: ReturnType<typeof survey>, progress: (f: number
     rooms: ROOM_BOXES, spots: WORK_SPOTS, marks: ROOM_MARKS, plants: BUILT_PLANTS,
   };
 }
-export type Placement = ReturnType<typeof construct>;
+export type Placement = ReturnType<typeof construct> & { /** The roads as they are painted on the ground, where a worker can paint (roads.ts). */ roads?: Uint8Array };

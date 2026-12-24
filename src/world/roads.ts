@@ -284,10 +284,46 @@ export function onWay(y: CampYard, w: CampWay, t: number, off = 0): [number, num
 }
 
 export function buildRoadMask(heightAt: (x: number, z: number) => number): THREE.CanvasTexture {
-  const S = 1024;
+  const cv = sheet();
+  cv.getContext('2d')!.putImageData(paintRoads(heightAt, sheet), 0, 0);
+  return asMask(new THREE.CanvasTexture(cv));
+}
+
+const S = 1024;
+function sheet(): HTMLCanvasElement {
   const cv = document.createElement('canvas');
   cv.width = cv.height = S;
-  const ctx = cv.getContext('2d')!;
+  return cv;
+}
+
+/** The same painted in a worker, where one can: it held the page up while it was read back. */
+export function roadPixels(heightAt: (x: number, z: number) => number): Uint8Array | undefined {
+  if (typeof OffscreenCanvas === 'undefined') return undefined;
+  try {
+    return new Uint8Array(paintRoads(heightAt, () => new OffscreenCanvas(S, S)).data.buffer);
+  } catch {
+    return undefined; // (no 2D in a worker here: the page paints them)
+  }
+}
+
+/** And made a texture of. */
+export function roadMask(pixels: Uint8Array): THREE.DataTexture {
+  const tex = asMask(new THREE.DataTexture(pixels, S, S));
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function asMask<T extends THREE.Texture>(tex: T): T {
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.generateMipmaps = false;
+  tex.flipY = false;
+  return tex;
+}
+
+function paintRoads(heightAt: (x: number, z: number) => number, sheet: () => HTMLCanvasElement | OffscreenCanvas): ImageData {
+  const ctx = sheet().getContext('2d') as CanvasRenderingContext2D;
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, S, S);
   const k = S / ZONE;
@@ -349,9 +385,7 @@ export function buildRoadMask(heightAt: (x: number, z: number) => number): THREE
       }
   }
   // wagon roads: a ramp across each one, so the shader knows how far off the centre line it is
-  const cv2 = document.createElement('canvas');
-  cv2.width = cv2.height = S;
-  const c2 = cv2.getContext('2d')!;
+  const c2 = sheet().getContext('2d') as CanvasRenderingContext2D;
   c2.fillStyle = '#000';
   c2.fillRect(0, 0, S, S);
   c2.lineCap = 'round';
@@ -378,12 +412,5 @@ export function buildRoadMask(heightAt: (x: number, z: number) => number): THREE
   const img = ctx.getImageData(0, 0, S, S);
   const ramp = c2.getImageData(0, 0, S, S).data;
   for (let i = 0; i < ramp.length; i += 4) img.data[i + 2] = ramp[i]!;
-  ctx.putImageData(img, 0, 0);
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.NoColorSpace;
-  tex.minFilter = THREE.LinearFilter;
-  tex.magFilter = THREE.LinearFilter;
-  tex.generateMipmaps = false;
-  tex.flipY = false;
-  return tex;
+  return img;
 }

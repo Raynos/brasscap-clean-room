@@ -3,6 +3,7 @@ import { Group } from 'three';
 import { construct, survey } from './placement';
 import * as world from './world';
 import { Terrain } from './terrain';
+import { partsOf } from './handover';
 import { prepareWorld } from './prepare-world';
 
 const terrain = new Terrain();
@@ -32,16 +33,23 @@ it('rejects direct scene additions in the worker before a builder can lose a mes
 });
 
 it('ends the worker after its final message and forwards progress', async () => {
-  const packet = { meshes: [] };
+  // (a list too long for one message, a short one, and what is no list)
+  const packet = { meshes: { cells: [1] }, solids: Array.from({ length: 1900 }, (_, i) => i), lamps: [3], count: 7 };
+  let messages = 0;
   vi.stubGlobal('Worker', class {
     terminate = terminate;
     onmessage!: (event: { data: unknown }) => void;
     postMessage() {
       this.onmessage({ data: 0.2 });
-      this.onmessage({ data: packet });
+      for (const part of partsOf(packet as never)) {
+        messages++;
+        if ('more' in part) expect(part.more!.length).toBeLessThanOrEqual(700);
+        this.onmessage({ data: structuredClone(part) });
+      }
     }
   });
-  expect(await prepareWorld(terrain, Promise.resolve(), progress)).toBe(packet);
+  expect(await prepareWorld(terrain, Promise.resolve(), progress)).toEqual(packet);
+  expect(messages).toBe(7);
   expect(progress).toHaveBeenCalledWith(0.2);
   expect(terminate).toHaveBeenCalledOnce();
   expect(vi.getTimerCount()).toBe(0);

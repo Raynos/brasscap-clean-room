@@ -10,6 +10,7 @@ import { BAKE_DIR, hasBake } from './heightfield.node';
 import { stubDocument } from './headless.node';
 import { readPack } from './props/packs';
 import { loadPacksFromDisk } from './props/packs.node';
+import { gathering } from './handover';
 import { Terrain } from './terrain';
 import { buildWorld, type World } from './world';
 import { assemble, Solids, survey, type Placement } from './placement';
@@ -37,7 +38,8 @@ async function threaded(t: Terrain): Promise<Placement> {
   const worker = new Worker(new URL('./place-test.node.mjs', import.meta.url), { workerData: { ...input, packs } });
   try {
     return await new Promise<Placement>((resolve, reject) => {
-      worker.on('message', (p) => { if (typeof p !== 'number') resolve(p); });
+      const take = gathering();
+      worker.on('message', (p) => { const all = typeof p === 'number' ? undefined : take(p); if (all) resolve(all); });
       worker.once('error', reject);
       worker.once('exit', code => reject(new Error('No placement from worker, exit ' + code)));
     });
