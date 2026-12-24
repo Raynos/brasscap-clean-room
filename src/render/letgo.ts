@@ -105,7 +105,7 @@ export class WorldKeep {
     const f = firsts();
     if (f) {
       f.on = true;
-      f.ahead(2);
+      f.ahead(f.room());
     }
     if (now < this.next) return;
     this.next = now + EVERY;

@@ -58,7 +58,7 @@ function stand(cost = 0) {
     scene.add(o);
     return o;
   };
-  return Object.assign(hook, { r, F, drawn, asked, draw, mesh, scene, pipelines });
+  return Object.assign(hook, { r, F, drawn, asked, draw, mesh, scene, camera, pipelines });
 }
 
 describe('nothing new holds a frame up', () => {
@@ -209,6 +209,92 @@ describe('nothing new holds a frame up', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+  it('has an end: with all made it asks nothing more of the scene, until something is put in or the lens has gone on', async () => {
+    const s = stand();
+    const made: string[] = [];
+    Object.assign(s.r, {
+      setRenderTarget() {}, setMRT() {}, _createObjectPipeline() {},
+      compileAsync(lot: THREE.Object3D) {
+        made.push(...lot.children.map((o) => o.name));
+        return Promise.resolve();
+      },
+    });
+    const paint = new THREE.MeshBasicMaterial();
+    const rock = (i: number, z: number) => Object.assign(s.mesh('rock' + i, z), { material: paint });
+    for (let i = 0; i < 10; i++) rock(i, -30 - i);
+    rock(50, -400);
+    s.F.on = true;
+    s.draw(rock(99, -5));
+    const run = async (n: number) => {
+      for (let i = 0; i < n; i++) {
+        s.r._nodes.nodeFrame.frameId++;
+        s.F.ahead(2);
+        for (let k = 0; k < 5; k++) await Promise.resolve();
+      }
+    };
+    await run(30);
+    expect(made).toHaveLength(10);
+    expect(s.F.waiting).toBe(0);
+    // (nothing of the scene is so much as looked at)
+    let looked = 0;
+    const kids = s.scene.children;
+    Object.defineProperty(s.scene, 'children', { get: () => (looked++, kids), configurable: true });
+    await run(200);
+    expect(looked).toBe(0);
+    Object.defineProperty(s.scene, 'children', { value: kids, writable: true, configurable: true });
+    // somebody put together first and brought in whole, hidden
+    const rider = new THREE.Group();
+    const body = Object.assign(new THREE.SkinnedMesh(new THREE.BoxGeometry(), new THREE.MeshNormalMaterial()), { name: 'body' });
+    rider.visible = false;
+    rider.add(body);
+    await run(4);
+    expect(made).toHaveLength(10);
+    s.scene.add(rider);
+    await run(4);
+    expect(made.slice(10)).toEqual(['body']);
+    // and the far rock when the lens comes near it
+    s.camera.position.z = -380;
+    s.camera.updateMatrixWorld();
+    await run(6);
+    expect(made.slice(11)).toEqual(['rock50']);
+  });
+  it('leaves what only a scene to come has for a moment with time to spare', async () => {
+    const s = stand();
+    const made: string[] = [];
+    Object.assign(s.r, {
+      setRenderTarget() {}, setMRT() {}, _createObjectPipeline() {},
+      compileAsync(lot: THREE.Object3D) {
+        made.push(...lot.children.map((o) => o.name));
+        return Promise.resolve();
+      },
+    });
+    s.F.on = true;
+    s.draw(s.mesh('seen', -5));
+    const run = async (ms: number) => {
+      for (let i = 0; i < 20; i++) {
+        s.r._nodes.nodeFrame.frameId++;
+        s.F.ahead(ms);
+        for (let k = 0; k < 5; k++) await Promise.resolve();
+      }
+    };
+    await run(2);
+    const prop = Object.assign(s.mesh('prop', -900), { material: new THREE.MeshNormalMaterial() });
+    prop.userData.later = true;
+    Object.assign(s.mesh('barrel', -900), { material: new THREE.MeshLambertMaterial() });
+    await run(0);
+    expect(made).toEqual(['barrel']);
+    await run(2);
+    expect(made).toEqual(['barrel', 'prop']);
+    // (and one that is wanted now goes before the rest, spare time or not)
+    const table = Object.assign(s.mesh('table', -900), { material: new THREE.MeshToonMaterial() });
+    table.userData.later = true;
+    await run(0);
+    expect(s.F.ready(table)).toBe(false);
+    s.F.first([table]);
+    await run(0);
+    expect(s.F.ready(table)).toBe(true);
+    expect(made.at(-1)).toBe('table');
   });
   it('writes the shader of what has not been met a stage a frame, and gives the renderer back in between', () => {
     const s = stand();

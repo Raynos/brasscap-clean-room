@@ -26,7 +26,7 @@ import { AudioBridge } from './audiobridge';
 import { CameraRig } from './camera';
 import { built, DrawnNear } from './drawn';
 import { PlantLens } from './lens';
-import { layFirst, laySamples } from './samples';
+import { layFirst, laySamples, type Samples } from './samples';
 import { Combat } from './combat';
 import { DUNGEON_SPAWNS } from './data/dungeon-spawns';
 import { kitIds, progress, wellGeared } from './data/kit';
@@ -84,8 +84,13 @@ export interface System {
   pre?(dt: number): void;
 }
 
+/** The most the title waits, once the first picture is out, for what is met next to be made ready, ms. */
+const SETTLE = 1500;
+
 export class Game {
   gfx!: BaseGfx;
+  /** What the story's scenes are made of, made ready ahead (samples.ts). */
+  samples?: Samples;
   physics!: Physics;
   terrain!: Terrain;
   world!: World;
@@ -543,7 +548,8 @@ export class Game {
     await g.gfx.firstRender(dt, g.time + g.drift);
     // (then what the lens turns to next, and what the first picture leaves to the second: the shade in corners, the light meter)
     const made = firsts();
-    await made?.settle(700);
+    if (made) made.room = () => g.room();
+    await made?.settle(SETTLE);
     g.gfx['draw'](performance.now());
     g.gfx['meter']();
     if (made) made.missed.length = 0;
@@ -562,7 +568,7 @@ export class Game {
     if (streamFar) void g.finishLandscape();
     void body?.finishLocks();
     if (staged) void bringGangs();
-    laySamples(g, lot);
+    g.samples = laySamples(g, lot);
     return g;
   }
 
@@ -636,6 +642,27 @@ export class Game {
     this.fps.frame(now, spent);
     this.frames++;
   };
+
+  /** What a frame may spend now on getting ready what is still to come (render/firsts.ts), ms. */
+  private room(): number {
+    const { player: p, cam } = this;
+    const way = cam.yaw + cam.pitch;
+    const moved = this.rested.at.distanceToSquared(p.pos) > 0.01 || Math.abs(this.rested.way - way) > 0.01;
+    if (moved || (this.mobs.inCombat ?? 0) > 0 || this.story.director.scene) {
+      this.rested.at.copy(p.pos);
+      this.rested.way = way;
+      this.rested.from = performance.now();
+    }
+    // (nobody plays just now: a page is open, somebody talks, he has stood a while)
+    if (this.paused || this.rpg.panels.isOpen || performance.now() - this.rested.from > 2500) return 10;
+    // (a frame that is done early has the time anyway; where none is, a little twice a second, or a scene that
+    // cannot begin behind black would find nothing made)
+    if (this.ms < 8) return 2;
+    if (performance.now() - this.rested.gave < 500) return 0;
+    this.rested.gave = performance.now();
+    return 0.1;
+  }
+  private readonly rested = { at: new THREE.Vector3(), way: 0, from: performance.now(), gave: 0 };
 
   private advance(now: number): number {
     const real = Math.min(0.05, Math.max(0.0005, (now - this.last) / 1000));

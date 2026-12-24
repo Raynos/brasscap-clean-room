@@ -25,6 +25,10 @@ const CLOSE = 25;
 const LARGE = 0.02;
 /** Before anything by distance: the first of its kind. */
 const KIND = -1e6;
+/** What the lens has come near to is asked again when it has gone this far, m. */
+const STEP = 12;
+/** After everything by distance: the first of a kind that only a scene to come has (`userData.later`, game/samples.ts). Made in idle moments. */
+const LATER = 1e7;
 /** Programs kept after the last thing that used them has gone. */
 const KEPT = 600;
 
@@ -73,10 +77,16 @@ interface Next {
 export interface Firsts {
   /** Off while the first picture is made behind the title: there everything is wanted at once. */
   on: boolean;
-  /** Ready ahead of being seen: call between frames, with the ms it may take. Returns what it took. */
+  /** Ready ahead of being seen: call between frames, with the ms it may take: 0 in a frame with none to spare, which still makes a new body or a thing near by ready. Returns what it took. */
   ahead(ms: number): number;
+  /** What `ahead` may take now, ms: the game says (much in an idle moment, nothing in a frame that is late already). */
+  room: () => number;
   /** Behind the title, after the first picture: one of each kind that stands anywhere made ready, many at a time, for at most `ms`. */
   settle(ms: number): Promise<void>;
+  /** One like this can be drawn without holding a frame. */
+  ready(o: THREE.Object3D): boolean;
+  /** These are wanted now, whatever they were marked. */
+  first(some: readonly THREE.Object3D[]): void;
   /** For checks: what was new, when it was drawn first and what it took. */
   log: ((what: { name: string; kind: string; pass: string; ms: number; /** programs compiled for it */ programs: number }) => void) | null;
   /** Things put off to a later frame, in all. */
@@ -90,6 +100,9 @@ export interface Firsts {
 }
 
 let made: Firsts | null = null;
+/** What hears of everything that is hung on anything. */
+let added: ((some: THREE.Object3D[]) => void) | null = null;
+let hooked = false;
 /** The one of the renderer in use, once `spread` has been called. */
 export const firsts = (): Firsts | null => made;
 
@@ -115,7 +128,7 @@ export function spread(renderer: any): Firsts {
   /** how the scene itself is drawn, for `ahead` to make things ready the same way */
   let picture: any = null;
 
-  const F: Firsts = (made = { on: false, ahead, settle, log: null, putOff: 0, waiting: 0, drawnAs: null, missed: [] });
+  const F: Firsts = (made = { on: false, ahead, settle, room: () => 2, ready: isMade, first, log: null, putOff: 0, waiting: 0, drawnAs: null, missed: [] });
 
   // ---- a program once made is kept
   const releasePipeline = pipelines._releasePipeline;
@@ -223,8 +236,9 @@ export function spread(renderer: any): Firsts {
   };
 
   // ---- what stands near, before it is seen
+  // The scene is gone through once, behind the title. After that only what is put into it is looked at, when it is, and
+  // what the drifter comes near to is found in a list of all that has not been drawn: with nothing new there is nothing to do.
   let near: Next[] = [];
-  let looked = -Infinity;
   let calls = 0;
   let each = 0.4;
   const round = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0 ? ROUND[1] : ROUND[0];
@@ -244,73 +258,166 @@ export function spread(renderer: any): Firsts {
     if (!o.bunch && !o.isSkinnedMesh && !o.isInstancedMesh && (o.renderOrder || o.geometry.attributes.position.count > 1600 || !(o.geometry.index?.count <= 6400))) k += ' alone';
     return k;
   };
-  /** Where the walk through the scene has got to: a few thousand things, and the shaders' names to be made for new ones. */
+  /** Branches still to be gone through: the whole scene once, then what was added to it. */
   const walk: any[] = [];
-  const found: Next[] = [];
-  /** kinds with a first in this walk's findings */
+  let gone = false;
+  /** First of a kind, waiting to be made. */
   const met = new Set<string>();
-  const look = (known: WeakSet<object>, eye: THREE.Vector3, until: number): void => {
+  /** Taken from the list, and still being written or compiled. */
+  const doing = new Set<string>();
+  function isMade(o: any): boolean {
+    if (!o.isMesh || Array.isArray(o.material)) return true;
+    const kind = kindOf(o);
+    return kinds.has(kind) && !doing.has(kind);
+  }
+  function first(some: readonly any[]): void {
+    for (const o of some) o.userData.later = false;
+    for (const n of near)
+      if (n.d === LATER && !isLater(n.o)) {
+        n.d = KIND;
+        sorted = false;
+      }
+  }
+  /** All that has been found and not made, near or far, and where the lens was when it was last asked what of it is near. */
+  let rest: { o: any; kind: string }[] = [];
+  const from = new THREE.Vector3(Infinity, 0, 0);
+  const eye = new THREE.Vector3();
+  let asked = 0;
+  if (!hooked) {
+    hooked = true;
+    const { add } = THREE.Object3D.prototype;
+    THREE.Object3D.prototype.add = function (this: THREE.Object3D, ...some: THREE.Object3D[]) {
+      added?.(some);
+      return add.apply(this, some);
+    };
+  }
+  added = (some) => {
+    // (before the scene has been gone through, that finds them)
+    if (gone) for (const o of some) if (o && !(o as any).isLight) walk.push(o);
+  };
+  const isLater = (o: any): boolean => {
+    for (; o; o = o.parent) if (o.userData.later) return true;
+    return false;
+  };
+  /** In the scene, and nothing above it hidden: 2. In it: 1. */
+  const standing = (o: any): 0 | 1 | 2 => {
+    let on: 1 | 2 = 2;
+    for (; o; o = o.parent) {
+      if (o === picture.scene) return on;
+      if (!o.visible) on = 1;
+    }
+    return 0;
+  };
+  const queue = (o: any, d: number, kind?: string): void => {
+    near.push({ o, d, kind });
+    sorted = false;
+  };
+  let sorted = true;
+  const look = (known: WeakSet<object>, until: number): void => {
     let n = 0;
     while (walk.length) {
       if (!(++n & 31) && performance.now() > until) return;
-      const shown: boolean = walk.pop();
       const o = walk.pop();
+      // (put together out of the scene, it comes again with what it is hung on)
+      if (gone && !standing(o)) continue;
       // (what only casts a shadow is never in the picture: a body may come back to it)
       if (o.isMesh && (o.isSkinnedMesh || o.layers.test(picture.camera.layers)) && !Array.isArray(o.material) && o.material?.visible && o.geometry?.attributes.position) {
         const kind = kindOf(o);
         if (known.has(o)) kinds.add(kind);
         else if (!kinds.has(kind) && !met.has(kind)) {
           met.add(kind);
-          found.push({ o: F.drawnAs?.(o) ?? o, d: o.isSkinnedMesh ? 2 * KIND : KIND, kind }); // (bodies first: they are never held back)
-        } else if (shown) {
-          const { d, k } = size(o, eye);
-          const as = d < round || k > LARGE ? (F.drawnAs?.(o) ?? o) : null;
-          if (as && !known.has(as)) found.push({ o: as, d });
+          queue(F.drawnAs?.(o) ?? o, isLater(o) ? LATER : o.isSkinnedMesh ? 2 * KIND : KIND, kind); // (bodies first: they are never held back)
+        } else {
+          rest.push({ o, kind });
+          if (gone && standing(o) === 2) close(o, known);
         }
       }
-      for (const c of o.children) walk.push(c, shown && c.visible);
+      for (const c of o.children) walk.push(c);
     }
-    found.sort((a, b) => b.d - a.d);
-    near = found.splice(0);
-    met.clear();
+    if (!gone) from.x = Infinity;
+    gone = true;
+  };
+  /** Queued, if it is near enough to matter. */
+  const close = (o: any, known: WeakSet<object>): boolean => {
+    const { d, k } = size(o, eye);
+    if (d >= round && k <= LARGE) return false;
+    const as = F.drawnAs?.(o) ?? o;
+    if (!known.has(as)) queue(as, d);
+    return true;
+  };
+  /** What of the rest the lens has come near to, a piece of the list at a time. */
+  const survey = (known: WeakSet<object>, until: number): void => {
+    let n = 0;
+    while (asked < rest.length) {
+      if (!(++n & 31) && performance.now() > until) return;
+      const { o } = rest[asked]!;
+      const s = known.has(o) ? 0 : standing(o);
+      if (!s || (s === 2 && close(o, known))) {
+        rest[asked] = rest[rest.length - 1]!;
+        rest.pop();
+      } else asked++;
+    }
+    asked = 0;
+    from.copy(eye);
   };
   function ahead(ms: number): number {
-    F.waiting = near.length + found.length + (writing ? 1 : 0) + coming;
+    F.waiting = near.length + walk.length + (writing ? 1 : 0) + coming;
     if (!coming && owed.size) {
       for (const t of owed) t.drawn = false;
       owed.clear();
     }
-    if (writing) return on();
+    if (writing) return pause && ms <= 0 && !walk.length && (!near.length || (sorted && near[near.length - 1]!.d === LATER)) ? 0 : on(ms);
+    if (!picture) return 0;
+    eye.setFromMatrixPosition(picture.camera.matrixWorld);
+    const moved = asked > 0 || (gone && !(from.distanceToSquared(eye) < STEP * STEP));
+    if (gone && !walk.length && !near.length && !moved) return 0;
+    const late = sorted && near.length > 0 && near[near.length - 1]!.d === LATER;
+    if (late && ms <= 0 && !walk.length && !moved) return 0;
     // (a frame that had new things of its own has done its share)
-    if (!picture || calls > (hurry ? 12 : 1) || (spent > 1 && renderer._nodes.nodeFrame.frameId === frame)) return 0;
+    if (calls > (hurry ? 12 : 1) || (spent > 1 && renderer._nodes.nodeFrame.frameId === frame)) return 0;
     const t0 = performance.now();
     const known = knownIn(picture.context);
-    // (looked for again while there is still some to make: a body that has just come goes before all that stands about)
-    if (!walk.length && t0 - looked > (near.length ? 1500 : 700)) {
-      looked = t0;
-      walk.push(picture.scene, true);
-    }
-    if (!near.length && !walk.length) return 0;
+    if (!gone && !walk.length) walk.push(picture.scene);
+    // (what has just come first: a body goes before all that stands about)
     if (walk.length) {
-      look(known, _c2.setFromMatrixPosition(picture.camera.matrixWorld), t0 + ms);
+      look(known, t0 + ms);
       return performance.now() - t0;
     }
+    if (moved && !(near.length && near[near.length - 1]!.d <= KIND)) {
+      survey(known, t0 + ms);
+      return performance.now() - t0;
+    }
+    if (!sorted) near.sort((a, b) => b.d - a.d);
+    sorted = true;
+    if (ms <= 0 && near.length && near[near.length - 1]!.d === LATER) return 0;
     const some: any[] = [];
+    let own: string | undefined;
     const n = Math.min(24, Math.max(1, Math.floor(ms / each)));
     while (some.length < n && near.length) {
       const { o, d, kind } = near.pop()!;
+      if (kind) met.delete(kind);
       // (one that has left the scene meanwhile was not made: the next of its kind is)
-      if (!o.parent && !o.runs) continue;
+      if (!o.parent && !o.runs) {
+        const next = kind && rest.find((r) => r.kind === kind && standing(r.o));
+        if (next) {
+          met.add(kind);
+          queue(F.drawnAs?.(next.o) ?? next.o, d, kind);
+          break;
+        }
+        continue;
+      }
       if (kind) kinds.add(kind);
       if (known.has(o)) continue;
+      own = kind;
       known.add(o);
       o.receiveShadow = true;
       some.push(o);
-      if (d <= KIND) break; // (a program to write: by itself)
+      pause = d === LATER;
+      if (kind) break; // (a program to write: by itself)
     }
     if (some.length) {
       const programs = pipelines.caches.size;
-      make(some);
+      make(some, own);
       const took = performance.now() - t0;
       if (took > 8) F.log?.({ name: some[0].name || some[0].type, kind: some[0].material.name || some[0].material.type, pass: `ahead (${some.length})`, ms: took, programs: pipelines.caches.size - programs });
       each += (Math.max(0.02, took / some.length) - each) * 0.3;
@@ -322,8 +429,7 @@ export function spread(renderer: any): Firsts {
   let hurry = false;
   async function settle(ms: number): Promise<void> {
     const t0 = performance.now();
-    const more = () => !!writing || walk.length > 0 || (near.length > 0 && near.at(-1)!.d <= KIND);
-    looked = -Infinity;
+    const more = () => !!writing || !gone || walk.length > 0 || !sorted || (near.length > 0 && near[near.length - 1]!.d !== LATER);
     hurry = true;
     try {
       while (performance.now() - t0 < ms) {
@@ -339,11 +445,10 @@ export function spread(renderer: any): Firsts {
       hurry = false;
     }
   }
-  const _c2 = new THREE.Vector3();
   const batch: any = new THREE.Object3D();
   batch.matrixWorldAutoUpdate = false;
   /** the same road as the picture's own first draw: its target, its depth of calls, its colour space */
-  function make(some: any[]): void {
+  function make(some: any[], kind?: string): void {
     const r = renderer;
     const items: any[] = [];
     const queue = r._createObjectPipeline;
@@ -379,12 +484,17 @@ export function spread(renderer: any): Firsts {
       some.forEach((o, i) => ([o.frustumCulled, o.visible, o.layers.mask] = culled[i] as [boolean, boolean, number]));
       batch.children = [];
     }
-    if (items.length) writing = write(items);
+    if (!items.length) return;
+    writing = write(items, kind);
+    if (kind) doing.add((wrote = kind));
   }
 
   /** A shader being written, a piece at a time: 20 to 60 ms in one go. */
   let writing: Generator<void, void> | null = null;
-  function on(): number {
+  /** What is being written can wait for an idle moment. */
+  let pause = false;
+  let wrote = '';
+  function on(ms: number): number {
     const t0 = performance.now();
     let last = t0;
     let end = false;
@@ -396,14 +506,16 @@ export function spread(renderer: any): Firsts {
       } catch (e) {
         console.warn('firsts: made on first sight instead', e);
         end = true;
+        doing.delete(wrote);
       }
-    } while (!end && performance.now() - last < 1.5 && performance.now() - t0 < 3);
+    } while (!end && (performance.now() - t0 < ms - 2 || (performance.now() - last < 1.5 && performance.now() - t0 < 3)));
     if (end) writing = null;
     return performance.now() - t0;
   }
   /** What three's `compileAsync` does with each thing it was given (Renderer.js) and `NodeBuilder.build` with its shader, but
    *  stopping after each stage. What is written lies where three looks for it, and the rest goes its own way. */
-  function* write(items: any[]): Generator<void, void> {
+  function* write(items: any[], kind = ''): Generator<void, void> {
+    const sinks: Promise<void>[] = [];
     const r = renderer;
     const nodes = r._nodes;
     for (const it of items) {
@@ -463,10 +575,11 @@ export function spread(renderer: any): Firsts {
         r._bindings.updateForRender(o);
         pipelines.getForRender(o, sink);
         nodes.updateAfter(o);
-        for (const p of sink) p.catch(() => {});
+        for (const p of sink) sinks.push(p.catch(() => {}));
       });
       yield;
     }
+    void Promise.all(sinks).then(() => doing.delete(kind));
   }
   renderer.firsts = F; // (for checks: docs/v3/checks/hitches.mjs)
   return F;
