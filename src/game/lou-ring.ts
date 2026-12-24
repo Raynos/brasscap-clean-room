@@ -44,7 +44,7 @@ const THROWN = { off: 0.5, fire: 0.72, lands: 1.4, grey: 2, breath: 2.75, at: 1.
 /** His rope: tarred, and dark, not the drifter's new hemp. */
 const TARRED = new THREE.Color(0x8a6238);
 /** But the one he pulls them with is new, tan with a pale edge, and thick: on a phone nobody saw the dark one. `wide`: the loop round their waist, m. */
-const NOOSE = { tan: new THREE.Color(0xd9a860), pale: new THREE.Color(0xfff0cc), thick: 0.055, wide: 0.36, waist: 1.02 } as const;
+const NOOSE = { tan: new THREE.Color(0xb87f3a), pale: new THREE.Color(0xf6dca4), thick: 0.042, wide: 0.29, waist: 1.02 } as const;
 
 type State = 'none' | 'turn' | 'rides' | 'ring' | 'pass' | 'over' | 'pull' | 'last' | 'dying';
 

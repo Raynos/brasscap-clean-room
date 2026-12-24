@@ -635,16 +635,23 @@ export class CroweBoil {
       // (till the last plate is down: then it is the hall's own again)
       if (t >= 1 && this.state === 'last') lodeLight.value = Math.max(0.12, 3.6 * Math.exp(-(t - 1) * 1.5));
       if (past(BOIL.bells.at(-1)! + 0.2)) this.state = 'broke';
+      const tall = g.gfx.camera.aspect < 1;
       if (t < 1) {
         this.cut = 2;
         // (from the side: the blow first, both of them whole; then up after it, and he stays in the picture)
         const up = THREE.MathUtils.smoothstep(t, 0.3, 1);
-        s.look(this.from(1.2, -6.8, 0.7, _a), this.from(0.9, 0, 1.7 + 1.1 * up, _b), 54, 74, was !== 2);
+        s.look(this.from(1.2, -6.8, 0.7, _a), this.from(tall ? 0.35 : 0.9, 0, 1.7 + 1.1 * up, _b), 54, 74, was !== 2);
       } else {
         this.cut = 3;
         const k = Math.min(1, (t - 1) / 4);
         // a quarter round from the two of them: him going down, and whoever did it stood off
-        s.look(this.from(0.6 + k * 0.9, -6 + k * 0.7, 0.8 + 0.35 * k, _a), this.from(1.7, 0, 1.55 - 0.25 * k, _b), 50, 72, was !== 3);
+        this.from(1.7, 0, 1.55 - 0.25 * k, _b);
+        if (tall) {
+          // (a phone held upright is too narrow for the two of them: there the lens goes down with him. He fell out of the side of it)
+          m.body.head(_b).lerp(m.wpos, 0.5);
+          _b.y += 0.45;
+        }
+        s.look(this.from(0.6 + k * 0.9, -6 + k * 0.7, 0.8 + 0.35 * k, _a), _b, 50, 72, was !== 3);
       }
     },
     over: (m, _s, done) => {
