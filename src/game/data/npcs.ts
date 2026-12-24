@@ -1,7 +1,8 @@
 // The people of Brasscap Mesa. `poi` is where they stand (src/world/pois.ts);
 // quest scripts may move them (Wen Li starts captive in the Hanging Houses).
 
-import { talkOf } from '../../story/small-talk';
+import { ownTalk, talkOf } from '../../story/small-talk';
+import { STAGES } from './town-stages';
 import type { NpcDef } from '../defs';
 
 export const NPCS: NpcDef[] = [
@@ -191,6 +192,9 @@ const STALE: Readonly<Record<string, readonly [quest: string, step: number]>> = 
 
 /** What somebody says with nothing else to say, less what the story has overtaken. */
 export function idleOf(npc: NpcDef, past: (quest: string, step: number) => boolean): string[] {
-  return npc.idle.filter((t) => !(t in STALE) || !past(...STALE[t]!));
+  const said = npc.idle.filter((t) => !(t in STALE) || !past(...STALE[t]!));
+  const stage = STAGES.findLast((s) => !s.after || past(s.after, 99))?.stage ?? 1;
+  const own = ownTalk(npc.id, stage);
+  return own ? [own.text, ...said] : said;
 }
 export const STALE_LINES: readonly string[] = Object.keys(STALE);
