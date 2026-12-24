@@ -1,8 +1,10 @@
 // Foes who are somebody: they fight in the same body they speak in (cast.ts). Their files are big, so they are fetched when
-// the camera comes near, and until then the old body stands in (game/mobs/body.ts swaps it while nothing is going on).
+// the camera comes near, and nobody who has a name stands there before them (`awaited`). Whoever was put there all the same (a
+// line that brought nothing in PATIENCE) has the old body until his own is in (game/mobs/body.ts).
 import type * as THREE from 'three';
 import type { HumanLook } from '../humanoid';
-import { bodyNow, bodyOf, newBody } from './cast';
+import { bodyNow, bodyOf, comesOn, isHere } from './cast';
+import { foeReady, GANG_OF, loadGang } from './foe';
 import type { Folk } from './folk';
 
 /** an enemy's id to their name in cast.ts */
@@ -14,7 +16,9 @@ export const LEADERS: Record<string, string> = {
 };
 
 /** metres from the camera at which a leader's own body is sent for: well before anyone could tell one from the other */
-export const SENT_FOR = 70;
+export const SENT_FOR = 150;
+/** seconds a leader is waited for before he comes in the old body: a fight that never begins is worse */
+export const PATIENCE = 20;
 
 interface Seen {
   tier: { name: string };
@@ -36,4 +40,24 @@ export const leads = (id: string): boolean => !!seen && !!LEADERS[id] && !!bodyO
 export const leaderNow = (id: string, look: HumanLook, seed: number): Folk | null => (seen && leads(id) ? bodyNow(LEADERS[id]!, look, seed, seen) : null);
 
 /** their own body; null if it cannot be had */
-export const leaderFor = (id: string, look: HumanLook, seed: number): Promise<Folk | null> => (seen && leads(id) ? newBody(LEADERS[id]!, look, seed, seen) : Promise.resolve(null));
+export async function leaderFor(id: string, look: HumanLook, seed: number): Promise<Folk | null> {
+  if (!seen || !leads(id)) return null;
+  await comesOn(LEADERS[id]!, seen);
+  return leaderNow(id, look, seed);
+}
+
+const since = new Map<string, number>();
+/**
+ * A boss, or one of the named, is about to be put somewhere: is the body he belongs in still on its way? It is sent for, and
+ * nobody is to put him there yet. (The Deacon met whoever climbed up to him as a doll, and stayed one: his body changes only
+ * while nobody looks, and in a fight somebody always does.) False when it is here, when there is none, and after PATIENCE.
+ */
+export function awaited({ id, boss, elite }: { id: string; boss?: boolean; elite?: boolean }, now = performance.now()): boolean {
+  if (!seen || !(boss || elite) || new URLSearchParams(globalThis.location?.search ?? '').has('oldbody')) return false;
+  const gang = GANG_OF[id];
+  if (gang ? foeReady(id) : !leads(id) || isHere(LEADERS[id]!)) return since.delete(id), false;
+  if (!since.has(id)) since.set(id, now);
+  if (gang) void loadGang(gang).catch(() => {});
+  else void comesOn(LEADERS[id]!, seen);
+  return now - since.get(id)! < PATIENCE * 1000;
+}
