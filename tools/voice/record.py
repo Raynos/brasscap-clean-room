@@ -31,9 +31,9 @@ VOX = "--model ~/projects/weights/store/voxcpm2-mlx"
 TAKES = {"vox": 3, "drama": 3}
 # the quests whose words are final: only these are listened to, recorded and cut
 QUESTS = (*range(1, 15), *range(21, 36), *range(41, 45), *range(51, 58), *range(61, 64), *range(71, 100))
-# what is recorded first: the story; then the rooms off Main Street and the ending's new lines (99), the Assay Office (97) after the rest; then small talk
+# what is recorded first: the ending's new lines (99); the story; then the rooms off Main Street, the Assay Office (97) after the rest; then small talk
 def turn(n):
-    return 0 if n < 71 else 1 if n in (95, 96, 98, 99) else 2 if n == 97 else 9
+    return -1 if n == 99 else 0 if n < 71 else 1 if n in (95, 96, 98) else 2 if n == 97 else 9
 
 
 # (words that wait for something)
@@ -55,6 +55,9 @@ AGAIN = {"33.20"}
 SPELL = {"33.20": "He rests. I said, a Mass, for him. Someone should have, the first time."}
 # said so much faster in the cut, at the same pitch: every take was a little longer than its shot
 TEMPO = {"9.10": 1.15, "13.05": 1.08}
+# (Ada reads eight more names just as she reads the others; and a teacher calls six in a coach that hangs in the air)
+HOW |= {f"99.{n}": "low, even, slow, reading a name" for n in range(40, 47)} | {"99.47": "low, even, slow, softer, reading a name"}
+HOW |= {"99.23": "frightened, holding himself steady for the others, firm"} | {f"99.{n}": "calling out a name, frightened, holding himself steady" for n in range(24, 30)}
 LOUD = re.compile(r"shout|yell|bellow|whoop|brassy|big, flat|urgent")
 
 
@@ -168,7 +171,8 @@ first_of = lambda r: f"{Path(r['ref']).stem.split('__')[0]}:{r['id'].split('_')[
 def parts(rnd, rows):
     """The lines that have not all their takes yet, PART at a time: tools/voice/queue.sh runs them till it says there are none."""
     out, seed = OUT / f"drama-{rnd}", int(rnd) * 10 + 1
-    takes = lambda r: 2 if int(r["id"].split("_")[0]) > 70 else TAKES["drama"]
+    # (small talk and the rooms: two takes; the ending: four)
+    takes = lambda r: 4 if (n := int(r["id"].split("_")[0])) == 99 else 2 if n > 70 else TAKES["drama"]
     left = [r for r in rows if not all((out / f"{r['id']}__t{seed + t}.wav").exists() for t in range(takes(r)))]
     if not left:
         print("QUEUE EMPTY")
@@ -318,7 +322,7 @@ AF = ("highpass=f=75:p=2,highpass=f=75:p=2,silenceremove=start_periods=1:start_t
       "dynaudnorm=f=400:g=9:m=30,acompressor=threshold=-20dB:ratio=3:attack=5:release=120")
 LUFS = -17
 # the fourteen who each say "Here.", with nothing under them: the quiet round the word stays, no breath is pumped up, and they are not as loud as talk
-CALLED = re.compile(r"99[._](0\d|1[0-4])$")
+CALLED = re.compile(r"99[._](0\d|1[0-4]|48)$")
 AF_CALLED = ("highpass=f=75:p=2,highpass=f=75:p=2,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.3,afade=t=in:d=0.12,"
              "areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.4,afade=t=in:d=0.2,areverse")
 
