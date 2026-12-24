@@ -4,6 +4,8 @@ import { homePost } from '../../game/rpg/posts';
 import { type Link, type Route, RouteMap } from './route';
 
 export function accessible(save: SaveData, link: Link, up: boolean): boolean {
+  // (the cliff dwelling is come down through, from the rim: until that way in is found, no arrow leads up it from the river)
+  if (up && link.kind === 'ladder' && !link.id.startsWith('bank_') && save.quests.mq09?.state === 'active' && !save.quests.mq09.objective) return false;
   if (link.kind !== 'lift') return true;
   const lift = LIFTS.find(l => l.id === link.id);
   if (!lift || (lift.lock && !save.flags[lift.lock])) return false;
@@ -25,6 +27,7 @@ export function directions(route: Route): string {
     if (p.by === 'lift') ways.add('lift');
     if (p.by === 'ladder') ways.add('ladder');
     if (p.by === 'wire') ways.add('wire');
+    if (p.by === 'rope') ways.add('rope');
     if (p.by === 'hop') ways.add('jump');
   }
   return Math.round(route.walk) + ' m on foot' + (ways.size ? ' · ' + [...ways].join(' · ') : '');

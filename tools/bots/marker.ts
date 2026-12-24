@@ -2,8 +2,10 @@
 // Restore the start of every objective. Only the production marker tells
 // the real drifter which way to walk. No steering round obstructions here.
 import { readFileSync } from 'node:fs';
+import * as THREE from 'three';
 import { gunzipSync } from 'node:zlib';
 import { QUESTS } from '../../src/game/data/quests.ts';
+import { Player } from '../../src/game/player.ts';
 import { getNpc } from '../../src/game/data/npcs.ts';
 import { footRunner } from '../../src/game/footrunner.node.ts';
 import { newGame, PlayerState } from '../../src/game/rules/index.ts';
@@ -20,7 +22,10 @@ import { headlessWorld } from '../../src/world/headless.node.ts';
 const mains = QUESTS.filter(q => q.kind === 'main');
 const graph = new RouteMap(Uint8Array.from(gunzipSync(readFileSync(new URL('../../public/map/routes.bin',import.meta.url)))).buffer);
 const {heightAt,physics} = await headlessWorld();
-const body = footRunner(physics);
+const pl = new Player(physics, new THREE.Scene());
+// (the river bears him, as it does in the game)
+pl.bed = heightAt;
+const body = footRunner(physics, pl);
 const fmt = (p: Position) => [p.x,p.y,p.z].map(x=>x.toFixed(1)).join(',');
 const scripts = newGame();
 scripts.quests = {};

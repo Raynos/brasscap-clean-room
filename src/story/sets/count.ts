@@ -13,6 +13,7 @@ import { MeshBuilder } from '../../chars/build';
 import { take } from '../props/kept';
 import { MOODS } from '../../chars/folk/face';
 import { lookFor } from '../../chars/looks';
+import { B } from '../../chars/skeleton';
 import { makeLit } from '../../render/lit';
 import { trackFrame } from '../../world/rail';
 import { lanternBody } from '../../world/props/town';
@@ -26,11 +27,12 @@ import { HANDS } from '../hands-ahead';
 import { Steam } from '../props/steam';
 import { callAt, CALLS, COUNT, FOUR, type Call } from '../roll';
 import { scriptLine } from '../script';
-import { feel, fingerOn } from './pose';
+import { feel, fingerOn, lastWord, setPose } from './pose';
 import { doffed, faceOf, looks, manner, MANNERS, stands } from './manner';
 import { lensAt, placeOf, ROW, SATO_AT } from './row';
 import { SceneSet } from './set';
 
+const _head = new THREE.Vector3();
 /** Metres short of the stop when the picture opens, and seconds until the wheel stands. */
 const ROLLS = 2.7;
 const STOPS = 2.1;
@@ -182,6 +184,7 @@ export class CountSet extends SceneSet {
     this.worldLamps(halt.position, 30)(0.1);
     this.lamp([ROW.lens - 1.6, DECK + 4.4, 2.6], 0xfff0d6, 13, { on: this.lens, intensity: 2.3 });
     this.lamp([ROW.lens - 0.6, DECK + 3.4, -3.4], 0xcfe2ff, 11, { on: this.lens, intensity: 0.8 });
+    this.after(lastWord(g.player, () => this.waits()));
     // (the sun on the one face at the end, under the brim)
     this.dawn = this.lamp([YOU.x - 1.25, 2.72, YOU.z - 0.95], 0xffe2b8, 3.4, { on: halt, intensity: 0 });
     this.grade({ eye: 1, exposure: 1.2, dust: 0, bloom: 0.12, desat: 0.05, sun: [6.6, 5.9, 4.7], sky: [1.3, 1.55, 1.8], ground: [0.8, 0.78, 0.74] });
@@ -365,6 +368,21 @@ export class CountSet extends SceneSet {
       const up = ease(t, you + 0.5, you + 1.5);
       feel(pl.human, { browDownL: -1.1, browDownR: -1.1, frown: -0.6, browUp: 0.95 + 0.15 * after, browOutL: -0.65, browOutR: -0.65, wide: 0.1 * up, press: 0.12 * (1 - ease(t, length, length + 0.2)), smileL: 0.42 * after, smileR: 0.36 * after, squint: 0.3 * after }, [0, -0.16 + 0.2 * up]);
     }
+  }
+
+  /**
+   * Whoever holds the last word back stands in a picture two hands wide: the body breathes and the weight goes from foot to
+   * foot, but the face stays where the lens is, and looks nowhere else until it is said. Then a little aside, to the town.
+   */
+  private waits(): void {
+    const t = this.t;
+    const h = this.g.player.human;
+    if (!h.root.visible || t < COUNT.you - 0.2) return;
+    const aside = ease(t, COUNT.length + 0.9, COUNT.length + 2.2);
+    setPose(h, { neck: [0, -0.1 * aside, 0], head: [0.02 + 0.015 * Math.sin(t * 0.43), 0.03 * Math.sin(t * 0.31) - 0.22 * aside, 0.02] }, 0.9);
+    const hips = h.rig.bones[B.hips]!;
+    h.root.updateWorldMatrix(true, true);
+    hips.position.x -= 0.85 * h.root.worldToLocal(h.sockets.head.getWorldPosition(_head)).x;
   }
 
   /**

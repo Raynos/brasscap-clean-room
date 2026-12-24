@@ -1,7 +1,7 @@
 // The zone's optional content layer, as one system: collectible sets,
 // containers, happenings and activities, plus their HUD. game.ts makes one
 // after the train and ticks it. Console: __bc.game.extras (see goto / journal).
-import { ACTIVITIES, getActivity } from '../data/activities';
+import { ACTIVITIES, aimOf, getActivity } from '../data/activities';
 import { loadPortraits } from '../../world/props/portraits';
 import { loadCuts } from '../../world/props/jobs';
 import { FARO_BILL } from '../../world/props/bills';
@@ -168,8 +168,17 @@ export class Extras implements System {
    * or happening's first site (`goto('brass_cap_07')`, `goto('act_gallery')`).
    */
   goto(id: string): boolean {
+    const contest = getActivity(id);
+    if (contest) {
+      // on its line, looking the way it goes
+      const { x, z, y } = contest.start;
+      this.g.player.teleport(x, groundAt(this.g, x, z, y) + 0.03, z);
+      this.g.player.yaw = aimOf(contest);
+      this.g.cam.director.cutTo(this.g.player.yaw, 0.02);
+      return true;
+    }
     const at =
-      getCollectible(id) ?? getContainer(id) ?? getActivity(id)?.start ?? (getHappening(id) ? (HAPPENING_SITES[getHappening(id)!.sites] ?? HAPPENING_SITES[getHappening(id)!.regions[0]!])?.[0] : undefined);
+      getCollectible(id) ?? getContainer(id) ?? (getHappening(id) ? (HAPPENING_SITES[getHappening(id)!.sites] ?? HAPPENING_SITES[getHappening(id)!.regions[0]!])?.[0] : undefined);
     if (!at) return false;
     const y = groundAt(this.g, at.x + 2, at.z + 2, at.y);
     this.g.player.teleport(at.x + 2, y + 0.3, at.z + 2);

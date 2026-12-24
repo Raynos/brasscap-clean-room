@@ -92,6 +92,10 @@ export function dressed(info: Pick<GangInfo, 'pieces' | 'kit'>, asked: HumanLook
   else if (body === 'woman') face = grey ? 'old' : dark ? 'b' : d() < 0.55 ? 'a' : 'c';
   else face = grey ? 'old' : 'a';
 
+  // (one of the flock: the scarf is their hood, and not every face has one)
+  const hood = !!look.female && look.hat === 'hood';
+  if (hood) face = [face, 'b', 'old', 'a'].find((f) => has(body, `headscarf@${f}`)) ?? face;
+
   const wears: string[] = [];
   const on = (...parts: string[]) => {
     for (const p of parts) {
@@ -109,10 +113,10 @@ export function dressed(info: Pick<GangInfo, 'pieces' | 'kit'>, asked: HumanLook
   if (look.female) {
     on('smooth face');
     if (hat === 'bowler' || hat === 'flat hat') hat = 'boater';
-    const scarf = !hat && has(body, `headscarf@${face}`) && d() < 0.4;
+    const scarf = !hat && has(body, `headscarf@${face}`) && (d() < 0.4 || hood);
     if (scarf) {
       on('headscarf');
-      dyes.hat = hex(look.coatTrim ?? 0x8a3428);
+      dyes.hat = hex(hood ? look.hatCol ?? 0x24201f : look.coatTrim ?? 0x8a3428);
     } else {
       on('whole hair');
       if (look.hairStyle === 'long') on('long hair', 'bun');
@@ -129,7 +133,7 @@ export function dressed(info: Pick<GangInfo, 'pieces' | 'kit'>, asked: HumanLook
       on('waistband');
       const more = d();
       if (look.mantle !== undefined) on('shawl');
-      else if (more < 0.4 && !sits) on('linen apron');
+      else if (more < 0.4 && !sits && !hood) on('linen apron');
       if (more > 0.6 && !sits) on('hem band');
       on('shoes');
     } else {

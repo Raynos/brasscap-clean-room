@@ -27,8 +27,8 @@ commit, without `[skip ci]`, to `ci/bosses-<anything>`. Read `dead` and
   fast drifter more last rounds, up to 7, and his men come up to three times.
 - **He runs at whoever stands behind his silver**, though he cannot see them.
   Running into it is what opens him. Without that he walked round it for 25 s.
-- **Whoever fell to Crowe finds him hurt** (`limps`): a step back the first
-  time, at that very step from the second fall on, with one bottle more each
+- **Whoever fell to Crowe finds him hurt** (`limps`): at the step
+  where they fell, though never under 43 in the 100, with one bottle more each
   time, four at most. The help after a third fall is `boss-again.ts`, for all.
 - **Lou's shut ring holds both of them or neither.** He rides back over the
   fire if he strays (`STRAY`); whoever leaves the ring is thrown back in once.
