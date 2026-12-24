@@ -161,6 +161,16 @@ const built = Fn(([gloss]: any) => {
     const low = smoothstep(0.42, 0.6, lay(1.5, 0.71));
     const wisp = texture(c, q.div(2.1)).r.sub(0.5).mul(0.5).add(1);
     out.assign(max(max(low.mul(0.8), mid.mul(1.0)), top.mul(1.22)).mul(0.62).add(0.46).mul(wisp));
+  }).ElseIf(g4.x.lessThan(-0.5), () => {
+    // (a loose rock is a piece of the cliff: beds a hand or two thick, tipped as it came to rest, each a tone of its own
+    // with a dark parting; hairline cracks and the flakes between them. With one colour to a face it was a box)
+    const v = p.y.add(dot(p.xz, vec2(0.23, -0.17))).add(texture(c, q.div(4.1)).r.sub(0.5).mul(0.5)).toVar();
+    const bed = texture(c, vec2(0.37, v.mul(0.55))).g.sub(0.5);
+    const f = fract(v.mul(3.1)).toVar();
+    const part = smoothstep(0.0, 0.05, f).mul(float(1).sub(smoothstep(0.05, 0.16, f))).mul(smoothstep(0.42, 0.6, texture(c, q.div(2.7).add(0.3)).b));
+    const flake = texture(d, q.div(5.3).add(0.19)).toVar();
+    const steep = select(flat, float(0.35), float(1)); // (a top shows one bed, and dust)
+    out.assign(bed.mul(1.1).mul(steep).add(1).mul(part.mul(steep).mul(-0.42).add(1)).mul(flake.r.mul(-0.5).add(1)).mul(flake.g.sub(0.5).mul(0.34).add(1.06)));
   });
   });
   return out;

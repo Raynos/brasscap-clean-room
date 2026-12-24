@@ -1499,7 +1499,8 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
       build(
         x,
         z,
-        y - r * (0.35 + 0.25 * t),
+        // (and deeper the steeper it is: by the ground under its middle alone the lower side of it hung in the air)
+        y - r * (0.35 + 0.25 * t + 0.5 * Math.max(0, sl - 0.6)),
         (m) => {
           m.rotate(R(-0.2, 0.2), 0, R(-0.2, 0.2));
           rock(m, rng, r * R(0.85, 1.25), r * R(0.6, 1.05), r * R(0.75, 1.1), col, { style: rng.chance(0.75) ? 'block' : 'boulder', sink: 0.45, cheap: r < 0.45 });
