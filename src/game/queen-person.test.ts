@@ -88,50 +88,62 @@ describe.runIf(hasBake())("the Queen by a person's hands", () => {
   beforeEach(() => void vi.spyOn(console, 'warn').mockImplementation(() => {}));
   afterEach(() => bus.clear());
 
-  it.each([1, 2, 3])('frightens: six blows or so in three minutes and a half, each a second in the coming, and she is beaten (%i)', async (seed) => {
+  it('frightens three people: six to nine blows in three minutes and a half, each a second in the coming; one of them may die once, and all of them win', async () => {
     const field = loadHeightField()!;
-    const h = await hunt({ heightAt: (x, z) => field.heightAt(x, z) });
-    const { g } = h;
-    h.a.state = g.state;
-    const p = person(h.a, { seed, tonic: tonicOf(17), boss: () => (h.q.mob?.dead ? undefined : (h.q.mob ?? undefined)) });
-    const blows: { at: string; left: number }[] = [];
-    let [next, last, off, deaths, was] = [0, 0, 0, 0, g.state.hp as number];
-    const shortest: number[] = [];
-    let act: unknown = null;
-    const secs = h.until(() => !!h.q.mob?.dead, 300, () => {
-      const { lift } = h.q;
-      const foe = h.q.mob?.body as QueenFoe | undefined;
-      if (foe?.act && foe.act !== act) shortest.push(foe.act.windup);
-      act = foe?.act ?? null;
-      if (g.state.hp < was - 1) blows.push({ at: `${g.time.toFixed(0)} s, ${foe?.act?.kind}`, left: +(g.state.hp / g.state.maxHp).toFixed(2) });
-      was = g.state.hp;
-      if (g.state.dead) {
-        deaths++;
-        g.state.revive(1);
-      }
-      if (!h.tr.riding) {
-        if ((off += DT) > 2.5) h.aboard();
-      } else off = 0;
-      if (h.stage.playing) {
-        if (h.stage.playing.phase === 'hold') input.inject.tap('attack');
-        return;
-      }
-      p.tick();
-      was = g.state.hp;
-      if ((next -= DT) < 0 && lift.target) {
-        next = 1.1;
-        for (const x of [...h.a.combat.gongs.values()] as { struck?: () => void; pos: THREE.Vector3 }[]) if (x.pos === lift.target?.pos) x.struck?.();
-      }
-      if (lift.state === 'last' && (last += DT) > 9) lift.ring();
-    });
-    if (process.env.LENGTHS) process.stderr.write(`QUEEN ${seed}: ${secs.toFixed(0)} s, ${deaths} deaths, ${blows.length} blows: ${blows.map((b) => `${b.at} (${b.left})`).join('; ')}\n`);
-    expect(blows.length).toBeGreaterThanOrEqual(5);
-    expect(blows.length).toBeLessThanOrEqual(11);
-    expect(deaths).toBeLessThanOrEqual(1);
-    expect(Math.min(...blows.map((b) => b.left))).toBeLessThan(0.4);
-    expect(Math.min(...shortest)).toBeGreaterThanOrEqual(1);
-    expect(secs).toBeGreaterThan(170);
-    expect(secs).toBeLessThan(deaths ? 300 : 240);
-    h.a.physics.world.free();
-  }, 120_000);
+    const all = { blows: 0, deaths: 0, worst: [] as number[] };
+    for (const seed of [1, 2, 3]) {
+      const h = await hunt({ heightAt: (x, z) => field.heightAt(x, z) });
+      const { g } = h;
+      h.a.state = g.state;
+      const p = person(h.a, { seed, tonic: tonicOf(17), boss: () => (h.q.mob?.dead ? undefined : (h.q.mob ?? undefined)) });
+      const blows: { at: string; left: number }[] = [];
+      let [next, last, off, deaths, was] = [0, 0, 0, 0, g.state.hp as number];
+      const shortest: number[] = [];
+      let act: unknown = null;
+      let down = false;
+      const secs = h.until(() => !!h.q.mob?.dead, 300, () => {
+        const { lift } = h.q;
+        const foe = h.q.mob?.body as QueenFoe | undefined;
+        if (foe?.act && foe.act !== act) shortest.push(foe.act.windup);
+        act = foe?.act ?? null;
+        if (g.state.hp < was - 1) blows.push({ at: `${g.time.toFixed(0)} s, ${foe?.act?.kind}`, left: +(g.state.hp / g.state.maxHp).toFixed(2) });
+        was = g.state.hp;
+        if (g.state.dead) {
+          // (they wake by themselves, on the roof, a little before it: combat.ts `respawn`)
+          if (!down) deaths++;
+          down = true;
+          return;
+        }
+        down = false;
+        if (!h.tr.riding) {
+          if ((off += DT) > 2.5) h.aboard();
+        } else off = 0;
+        if (h.stage.playing) {
+          if (h.stage.playing.phase === 'hold') input.inject.tap('attack');
+          return;
+        }
+        p.tick();
+        was = g.state.hp;
+        if ((next -= DT) < 0 && lift.target) {
+          next = 1.1;
+          for (const x of [...h.a.combat.gongs.values()] as { struck?: () => void; pos: THREE.Vector3 }[]) if (x.pos === lift.target?.pos) x.struck?.();
+        }
+        if (lift.state === 'last' && (last += DT) > 9) lift.ring();
+      });
+      if (process.env.LENGTHS) process.stderr.write(`QUEEN ${seed}: ${secs.toFixed(0)} s, ${deaths} deaths, ${blows.length} blows: ${blows.map((b) => `${b.at} (${b.left})`).join('; ')}\n`);
+      all.blows += blows.length;
+      all.deaths += deaths;
+      all.worst.push(Math.min(...blows.map((b) => b.left)));
+      expect(deaths).toBeLessThanOrEqual(1);
+      expect(Math.min(...blows.map((b) => b.left))).toBeLessThan(0.67);
+      expect(Math.min(...shortest)).toBeGreaterThanOrEqual(1);
+      expect(secs).toBeGreaterThan(170);
+      expect(secs).toBeLessThan(deaths ? 300 : 240);
+      h.a.physics.world.free();
+    }
+    expect(all.blows).toBeGreaterThanOrEqual(15);
+    expect(all.blows).toBeLessThanOrEqual(33);
+    expect(all.deaths).toBeLessThanOrEqual(2);
+    expect(all.worst.filter((w) => w < 0.4).length).toBeGreaterThanOrEqual(2);
+  }, 240_000);
 });

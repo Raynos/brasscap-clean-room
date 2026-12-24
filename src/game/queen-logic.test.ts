@@ -128,12 +128,12 @@ it('whoever is in her head when it comes down is carried just clear of it, and n
   };
   for (const from of [0, 0.4, -0.4, 1.5, -2.5]) {
     const z = ends(from, 8, 8);
-    expect(Math.abs(z), `from ${from}`).toBeGreaterThan(2.55);
-    expect(Math.abs(z), `from ${from}`).toBeLessThan(4);
+    expect(Math.abs(z), `from ${from}`).toBeGreaterThan(3.5);
+    expect(Math.abs(z), `from ${from}`).toBeLessThan(5);
     expect(Math.sign(z)).toBe(from < 0 ? -1 : 1);
   }
   // a pace from the front end of the car: back through, not over the edge
-  expect(ends(0.5, 1, 12)).toBeLessThan(-2.55);
-  expect(ends(-0.5, 12, 1)).toBeGreaterThan(2.55);
-  expect(shoveClear(2.7, 8, 8)).toBe(0);
+  expect(ends(0.5, 1, 12)).toBeLessThan(-3.5);
+  expect(ends(-0.5, 12, 1)).toBeGreaterThan(3.5);
+  expect(shoveClear(3.7, 8, 8)).toBe(0);
 });

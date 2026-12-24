@@ -1754,7 +1754,7 @@ const queenFight: Fight = (m) => {
     const bite: Attack = brass ? { ...BORE_BITE, at: brass, recover: BRASS.lodged } : again ? { ...BORE_BITE, windup: 1.2 } : { ...BORE_BITE, recover: 0.8 };
     if (mem.near === 1 && mem.off !== 1 && ready(m) && fire(m, bite)) {
       mem.twice = brass || again ? 0 : 1;
-      mem.cd = m.time + bite.windup + bite.recover + (mem.twice ? 0.4 : rand(m, 1, 1.7));
+      mem.cd = m.time + bite.windup + bite.recover + (mem.twice ? 0.4 : rand(m, 0.8, 1.4));
     }
     return;
   }
@@ -1813,7 +1813,7 @@ const queenFight: Fight = (m) => {
   if (mem.then) {
     const slam = mem.then === 1;
     mem.then = 0;
-    if (fire(m, { kind: 'aoe', anim: slam ? 'slam' : 'below', windup: 1.3, recover: 1.3, radius: slam ? 3.4 : 3, mult: 1.5, at: 'player', knockback: slam ? 2.5 : 5, armored: true }, 0.8)) mem.last = slam ? 1 : 3;
+    if (fire(m, { kind: 'aoe', anim: slam ? 'slam' : 'below', windup: 1.3, recover: 1.3, radius: slam ? 3.4 : 3, mult: 1.5, at: 'player', knockback: slam ? 2.5 : 5, armored: true }, mem.holds === 1 ? 1.2 : 0.8)) mem.last = slam ? 1 : 3;
     return;
   }
   // the car they are on, as the hunt has measured it (none of what is done to a whole car without one)
@@ -1850,9 +1850,11 @@ const queenFight: Fight = (m) => {
   if (!a) return;
   const which = moves.indexOf(a);
   // (after her silver, her head; after her head, up through the floor where they ran to; after her tail, her head)
-  const then = which === 0 ? 1 : which === 1 && ph >= 2 ? 2 : which === 2 && ph >= 2 ? 1 : 0;
+  let then = which === 0 ? 1 : which === 1 && ph >= 2 ? 2 : which === 2 && ph >= 2 ? 1 : 0;
+  // (with the coach in her coils there is something else to shoot at: every other one is alone, and there is time after it)
+  if (mem.holds === 1 && then && (mem.pair = 1 - (mem.pair ?? 1)) === 1) then = 0;
   if (then && a.kind !== 'deck') a.recover = 0.5;
-  if (!fire(m, a, ph >= 3 ? 0.5 : 0.7)) return;
+  if (!fire(m, a, mem.holds === 1 ? 1.15 : ph >= 3 ? 0.5 : 0.7)) return;
   mem.last = which;
   mem.then = then;
   if (then) mem.cd = m.time + a.windup + 0.5;

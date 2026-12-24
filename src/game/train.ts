@@ -77,6 +77,8 @@ const _t3 = { x: 0, y: 0, z: 0 };
 
 /** How far off the train is, at most, when somebody wakes at Underhalt to get aboard again, metres. */
 const BACK_FROM = 170;
+/** The pace it has when the hunt is taken up again, m/s. */
+const HUNT_PACE = 12.8;
 /** The same for the Halt in the job against Bess: that far back the line is in its tunnel. */
 const HALT_FROM = 200;
 /** How far past the Halt the engine stands, so that the cars are at the platform. */
@@ -450,6 +452,14 @@ export class Train implements System {
 
   private get haltStop(): number {
     return this.wrap(this.haltS + HALT_PAST);
+  }
+
+  /** Whoever died in the Queen's hunt wakes aboard, at `s` along the line, and it does not go back for them. */
+  goOn(s: number): void {
+    this.returning = null;
+    this.hold('underhalt', null);
+    this.jump(s);
+    this.speed = HUNT_PACE;
   }
 
   /** So many of the coach's four lamps are out. */

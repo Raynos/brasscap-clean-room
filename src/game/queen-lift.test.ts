@@ -159,6 +159,26 @@ describe('she takes the coach', () => {
     h.a.physics.world.free();
   }, 180_000);
 
+  it('whoever dies wakes on the roof a little before it, with the bottles they had, and not at the last coupler', async () => {
+    for (const [from, met, away, most] of [[430, true, 'open', 25], [905, true, 'open', 25], [318, true, 'held', 30]] as const) {
+      const h = await hunt(away === 'held' ? 4 : 3, 0, { met, from });
+      h.g.state.giveItem('tonic_strong', 5);
+      (h.q as unknown as { count(): void }).count();
+      const busy = (): boolean => (away === 'held' ? h.q.lift.state === 'held' : !!h.q.mob?.body && !h.q.mob.burrowed);
+      h.until(busy, 60);
+      h.g.state.inv.remove('tonic_strong', 4);
+      h.g.state.damage(1e6, 'boss_silver_queen');
+      h.step();
+      expect(h.g.state.dead).toBe(true);
+      h.until(() => !h.g.state.dead, 9);
+      h.step();
+      expect(h.tr.riding).toBe(h.tr.vehicles[LIFT.stand]);
+      expect(h.g.state.inv.count('tonic_strong')).toBe(5);
+      expect(h.until(busy, most)).toBeGreaterThan(0);
+      h.a.physics.world.free();
+    }
+  }, 240_000);
+
   it('no ball in the air kills her before the last shot, and the last shot is asked for after a death too', async () => {
     const h = await hunt(4, 0);
     h.until(() => h.q.lift.state === 'held', 60);

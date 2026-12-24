@@ -93,7 +93,7 @@ for (const SCREEN of opt('screen', 'both') === 'both' ? ['phone', 'mac'] : [opt(
       console.log(at, say);
       if (Date.now() - t0 > Number(opt('most', 88)) * 1000) { console.log('time is up'); break; }
     }
-    console.log(P.lines.filter((l) => !/favicon/.test(l)).slice(0, 8).join('\n'));
+    console.log(P.lines.filter((l) => !/favicon|AudioContext/.test(l)).slice(0, 8).join('\n'));
   } catch (e) { console.log('BROKE', e.message.slice(0, 900)); }
   await P?.close();
   const out = join(OUT, `${part}${tag}-${SCREEN}.jpg`);

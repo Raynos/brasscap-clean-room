@@ -183,7 +183,7 @@ export function standSpeed(s: number, trestles: Span[], length: number, run: num
 }
 
 /** Half as wide as her head, and a drifter's shoulders, m. */
-const HEAD_ROOM = 2.6;
+const HEAD_ROOM = 3.6;
 
 /**
  * Her head is down across a car, and somebody is `along` metres up the line

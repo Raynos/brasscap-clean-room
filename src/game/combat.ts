@@ -1625,7 +1625,7 @@ export class Combat implements System {
       const s = strip;
       pl.teleport(s.x, s.y + 0.1, s.z, s.yaw);
       g.cam.director.cutTo(s.yaw);
-      if (s === UNDERHALT_STRIP) bus.emit('toast', { text: 'Sato brings the train back to the platform. Get aboard.', kind: 'info' });
+      if (s === UNDERHALT_STRIP && !g.queen?.back) bus.emit('toast', { text: 'Sato brings the train back to the platform. Get aboard.', kind: 'info' });
     } else if (spot) {
       pl.teleport(spot.x, spot.y + 0.5, spot.z, spot.yaw);
       g.cam.director.cutTo(spot.yaw);
@@ -1636,5 +1636,7 @@ export class Combat implements System {
     } else pl.teleport(best.x, (best.y ?? g.terrain.heightAt(best.x, best.z)) + 0.5, best.z, 0);
     pl.iframes = 2;
     bus.emit('player:respawned', { pos: { x: pl.pos.x, y: pl.pos.y, z: pl.pos.z } });
+    // (nobody does the quiet run twice: from the Queen it is back on the roof, a little before where she had them)
+    g.queen?.comeBack();
   }
 }

@@ -265,6 +265,7 @@ export class QueenHunt implements System {
     this.mob = m;
     this.glow.edges = (m.body.materials[0] as THREE.ShaderMaterial).uniforms;
     this.stood = false;
+    this.count();
     this.brass.hang(true);
     this.say('rails', 'The rails are singing.');
   }
@@ -277,9 +278,41 @@ export class QueenHunt implements System {
     this.glow.pos.set(0, -9999, 0);
   }
 
+  /** Where they are taken up again after a death, metres along the line: set by it, if she was after them. */
+  back: 'first' | 'second' | 'lift' | null = null;
+  /** The bottles they had when that part of it began. */
+  private bottles = new Map<string, number>();
+  private count(): void {
+    this.bottles.clear();
+    for (const { id, count } of this.g.state.inv.bags) if (id.startsWith('tonic')) this.bottles.set(id, (this.bottles.get(id) ?? 0) + count);
+  }
+
+  /** Woken from a death in the hunt: on the roof again, with the bottles they had, a little before where it was. */
+  comeBack(): boolean {
+    const { back: at, g } = this;
+    this.back = null;
+    if (!at || !this.stage() || !g.train) return false;
+    const tr = g.train;
+    tr.goOn(at === 'lift' ? this.lift.stopAt - AGAIN.lift : at === 'second' ? AGAIN.second : AGAIN.first);
+    const v = tr.vehicles[LIFT.stand]!;
+    const deck = v.model.decks[0]!;
+    tr.toWorld(v, _v.set(0, deck.y + 0.05, (deck.minZ + deck.maxZ) / 2), _w);
+    g.player.teleport(_w.x, _w.y, _w.z, v.yaw, true);
+    g.cam.director.cutTo(v.yaw);
+    tr.riding = v;
+    this.off = 0;
+    this.passed = at !== 'first';
+    this.fought = at === 'first' ? 0 : DUE.after + 1;
+    for (const [id, n] of this.bottles) if (g.state.inv.count(id) < n) g.state.inv.add(id, n - g.state.inv.count(id));
+    bus.emit('toast', { text: 'Sato hauls you back aboard.', kind: 'info' });
+    return true;
+  }
+
   private dismiss(): void {
     const g = this.g;
     const m0 = this.mob;
+    // (not seen yet, there is nothing to take up: the platform)
+    if (g.state.dead) this.back = !m0 || m0.unseen || !BOSS_ON.queen ? null : this.lift.state !== 'off' ? 'lift' : this.passed || (m0.mem.phase ?? 1) >= 2 ? 'second' : 'first';
     if (this.mob) {
       if (!this.mob.dead) {
         this.hp = this.mob.hp / this.mob.maxHp;
@@ -446,6 +479,7 @@ export class QueenHunt implements System {
     const has = this.lift.state === 'held' || this.lift.state === 'last';
     if (has) want -= BEYOND;
     if (m.body instanceof QueenFoe) m.body.only = has ? 1 : 0;
+    m.mem.holds = has ? 1 : 0;
     // (not while a blow is coming: its mark would creep along the roof after them)
     if (!m.busy) this.along += (want - this.along) * Math.min(1, dt * (m.mem.bore === 1 ? 4 : 1.2));
     const s = (((tr.s - this.along) % L) + L) % L;
@@ -1037,8 +1071,10 @@ export class QueenHunt implements System {
 const DUE = { after: 26, near: 170 } as const;
 /** What she has at the most when she takes the coach, of her health; and what the portal leaves her with. */
 const TAKES = 0.32;
+/** Where the head of the train is when they wake on it, m along the line: past the place where she is first seen; out of the bore; and before the stop at the trestle. */
+const AGAIN = { first: 432, second: 100, lift: 60 } as const;
 /** How much farther up the line than the drifter she stands while she has the coach, m. */
-const BEYOND = 21;
+const BEYOND = 32;
 const PORTAL = { left: 0.655, after: 20 } as const;
 
 /** Seconds after the hand-in before the roll (the reward toasts get their moment first). */
