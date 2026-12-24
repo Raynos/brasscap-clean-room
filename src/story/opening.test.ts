@@ -4,7 +4,7 @@ import { input } from '../input';
 import { trackPath } from '../world/layout';
 import { BLOWN, FAST, HOLD, pace, REACH, RUN as RANGE, runAt } from './chase-logic';
 import { ahead, CAUGHT, ducked, lost, openingFor, RUN, startS, TO_TUNNEL } from './opening-logic';
-import { CALLS, callAt, COUNT } from './roll';
+import { CALLS, callAt, COUNT, FOUR } from './roll';
 import { lineSecs } from './script';
 import { LIFT } from './sets/marks';
 import { liftSpeed } from '../game/rides';
@@ -197,7 +197,7 @@ describe('the foreman', () => {
 describe('the count', () => {
   it('gives every name its turn, once, and leaves yours for last', () => {
     expect(CALLS.length).toBe(60);
-    CALLS.forEach((c, i) => { if (i) expect(c.t).toBeCloseTo(CALLS[i - 1]!.t + CALLS[i - 1]!.secs, 5); });
+    CALLS.forEach((c, i) => { if (i) expect(c.t).toBeCloseTo(CALLS[i - 1]!.t + CALLS[i - 1]!.secs + (i === 59 ? FOUR.secs : 0), 5); });
     expect(callAt(0)).toEqual({ n: 0, call: null });
     expect(callAt(COUNT.sam + 0.1).call?.who.name).toBe('Samuel Reddick');
     expect(callAt(COUNT.length).n).toBe(60);

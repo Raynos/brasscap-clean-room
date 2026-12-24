@@ -8,6 +8,7 @@
 //
 // Every picture keeps the roll's own clock (roll.ts), and row.ts has the places.
 import * as THREE from 'three';
+import { bus } from '../../core/events';
 import { MeshBuilder } from '../../chars/build';
 import { take } from '../props/kept';
 import { MOODS } from '../../chars/folk/face';
@@ -23,7 +24,7 @@ import { Hand } from '../props/hand';
 import { group, type Place } from '../props/passenger';
 import { HANDS } from '../hands-ahead';
 import { Steam } from '../props/steam';
-import { callAt, CALLS, COUNT, type Call } from '../roll';
+import { callAt, CALLS, COUNT, FOUR, type Call } from '../roll';
 import { scriptLine } from '../script';
 import { feel, fingerOn } from './pose';
 import { doffed, faceOf, looks, manner, MANNERS, stands } from './manner';
@@ -295,6 +296,11 @@ export class CountSet extends SceneSet {
     }
     this.people(t, z);
     if (t > dead - 12 && t < sam + 1) this.flicker(t);
+    // (by the clock and not by an event: whoever skips from before it does not hear it over the town)
+    if (!this.four && t >= COUNT.four + FOUR.wait && t < sam - 5) {
+      this.four = true;
+      bus.emit('music:hit', { id: 'ending_four_g' });
+    }
 
     // ---- Sato, at the end of his eleven
     this.sato.root.visible = t >= dead - 6 && t < sam;
@@ -398,6 +404,8 @@ export class CountSet extends SceneSet {
       });
     }
   }
+
+  private four = false;
 
   /** The eleven flames: each by itself, never still, and it stands up a little when its name is said. */
   private flicker(t: number): void {

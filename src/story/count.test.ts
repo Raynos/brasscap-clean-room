@@ -1,7 +1,9 @@
 // The count at the Halt: who answers, who does not, and that nothing is laid over the eleven.
 import { describe, expect, it } from 'vitest';
 import { getScene } from './scenes';
-import { alongAt, CALLS, COUNT, saidAt } from './roll';
+import { HITS } from '../audio/stings';
+import { countTune } from '../game/audiobridge';
+import { alongAt, CALLS, COUNT, FOUR, saidAt } from './roll';
 import { ROSTER } from './roster';
 import { lineSecs, scriptLine } from './script';
 import { clothes } from './passengers';
@@ -36,6 +38,22 @@ describe('the count', () => {
       expect(def.lines!.filter((l) => l.t >= from && l.t < to)).toEqual([]);
       expect(def.events!.filter((e) => e.t >= from && e.t < to)).toEqual([]);
     }
+  });
+
+  it('has the four notes alone after the last of the eleven, over the lamps, whole and with no word near them', () => {
+    const { end } = HITS.ending_four_g;
+    expect(COUNT.four).toBeCloseTo(crew.at(-1)!.t + crew.at(-1)!.secs, 5);
+    expect(COUNT.four + FOUR.wait + end).toBeLessThan(COUNT.sam);
+    const def = getScene('count')!;
+    for (let t = COUNT.four; t < COUNT.sam - 0.2; t += 0.1) expect(saidAt(t)).toBeNull();
+    expect(def.lines!.filter((l) => l.t > COUNT.four - 1 && l.t < COUNT.sam)).toEqual([]);
+    expect(def.shots.filter((s) => s.t >= COUNT.four && s.t < COUNT.sam - 0.2)).toHaveLength(1);
+    // and after the last word the train answers, before there is any music
+    const from = COUNT.length + COUNT.face + COUNT.nothing;
+    expect(def.events!.find((e) => e.do === 'whistle')!.t).toBeGreaterThan(from);
+    expect(countTune(COUNT.four + 3)).toBe('silence');
+    expect(countTune(from + COUNT.answer - 0.1)).toBe('silence');
+    expect(countTune(from + COUNT.answer + 0.1)).toBe('ending_home');
   });
 
   it('says a name, and then the answer to it, and does not run one into the next', () => {

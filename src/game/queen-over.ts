@@ -18,8 +18,8 @@ export const OVER = {
   /** How big she is drawn, and the middle of her over the rail at the highest, m: a roof is 4.1, a hat on it 6.1. */
   size: 1,
   high: 9.2,
-  /** From her nose to the tip of her tail, m. */
-  long: 61,
+  /** Metres across the line from her nose to the last of her tail that one sees: she is longer, and most of an arch is up and down. */
+  long: 44,
   /** How far up the train of them her head crosses, and the rest of her, m. */
   lead: [2.5, 11],
   /** Seconds before she is over them that they hear her. */
@@ -48,6 +48,8 @@ export class QueenOver {
   private dust = 0;
   /** Under the top of the arch, where the lamps she swallows still light her: for the light that goes with her. */
   readonly under = new THREE.Vector3();
+  /** Where her tail is, in the world: the last of it with any thickness. */
+  private readonly end = new THREE.Vector3();
   private readonly body = Array.from({ length: count }, () => new THREE.Vector3());
 
   constructor(private readonly g: Game) {}
@@ -94,6 +96,7 @@ export class QueenOver {
       return out.set(_p[0] + (_t[2] / l) * lat, RAIL_Y + arch(x), _p[2] - (_t[0] / l) * lat);
     };
     layAlong(line, OVER.size, this.body);
+    this.end.copy(this.body[count - 5]!);
     foe.root.scale.setScalar(OVER.size);
     const { mesh } = foe.body;
     mesh.visible = true;
@@ -112,10 +115,10 @@ export class QueenOver {
     const eye = g.gfx.camera.position;
     let pitch = 0.16;
     if (head < -3) pitch = Math.min(0.5, Math.max(0.05, Math.atan2(line(0, _v).sub(eye).y, Math.hypot(_v.x, _v.z))));
-    else if (tail < -9) {
+    else if (tail < -10) {
       path.at((((g.train.s - this.along + 14) % L) + L) % L, _p);
       _v.set(_p[0] - eye.x, 0, _p[2] - eye.z);
-    } else pitch = Math.max(-0.4, Math.min(0.3, Math.atan2(line(OVER.long - 5, _v).sub(eye).y, Math.hypot(_v.x, _v.z))));
+    } else pitch = Math.max(-0.4, Math.min(0.3, Math.atan2(_v.copy(this.end).sub(eye).y, Math.hypot(_v.x, _v.z))));
     g.cam.director.follow('boss', Math.atan2(_v.x, _v.z), 5.5, dt, { pitch, after: 0.3 });
     line(head, this.under).y -= 4;
     if (this.said === 1 && head > -3) {

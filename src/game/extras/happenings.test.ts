@@ -116,6 +116,10 @@ it('nothing calls the drifter away from the end of the story, and what was asked
     expect(comes(), `${mq12} ${mq13}`).toBeUndefined();
   }
   state.save.quests.mq13 = { state: 'done', objective: 6, count: 0 };
+  // (nor on the walk home through the town)
+  (h.g as { story?: object }).story = { homeward: true };
+  expect(comes()).toBeUndefined();
+  (h.g as { story?: object }).story = { homeward: false };
   expect(comes()).toBe('hap_wyrm_sign');
 });
 

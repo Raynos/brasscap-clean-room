@@ -137,8 +137,7 @@ export class QueenHunt implements System {
         this.testOff++;
         if (this.testOff >= 2) this.say('off_2', '13.11 13.12');
         // (she goes over them first: Sam calls it when she is in the ground on the other side)
-        else if (BOSS_ON.queen && !this.passed) this.owed = 9;
-        else this.say('off_1', '13.10');
+        else this.owed = BOSS_ON.queen && !this.passed ? 9 : 0.01;
       }
       if (key === 'ending:roll') this.ending();
     });

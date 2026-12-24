@@ -10,7 +10,7 @@ import { anvil, bowed, brass, choir, churchBell, cymbalCrash, cymbalSwell, heart
 export const STING_IDS = [
   'thunder_turn', 'thunder_finish', 'hobb_turn', 'hobb_finish', 'lou_turn', 'lou_finish', 'bess_turn', 'bess_finish',
   'deacon_turn', 'deacon_finish', 'crowe_turn', 'crowe_finish', 'queen_turn', 'queen_finish',
-  'ending_sight', 'ending_knock',
+  'ending_sight', 'ending_knock', 'ending_four', 'ending_four_g',
 ] as const;
 export type StingId = (typeof STING_IDS)[number];
 
@@ -33,6 +33,9 @@ export const HITS: Record<StingId, { at: readonly number[]; end: number }> = {
   // she is seen, whole (game/queen-sight.ts); and every car knocks: long, short, short, long
   ending_sight: { at: [10], end: 14 },
   ending_knock: { at: [0.06, 0.78, 1.14, 1.5], end: 3.4 },
+  // the train's four notes, alone: in C minor (Iron, the hum, the walk home) and in G minor (the count)
+  ending_four: { at: [0.05, 1.29, 1.91, 2.53], end: 5.6 },
+  ending_four_g: { at: [0.05, 1.29, 1.91, 2.53], end: 5.6 },
 };
 
 /** Everybody at once, on D or wherever `root` is. */
@@ -49,7 +52,12 @@ function climb(S: Fx, t: number, notes: readonly number[], d: number, amp: numbe
 const DARK = [0, 12, 15, 19, 24] as const;
 const BRIGHT = [0, 12, 16, 19, 24] as const;
 
+/** Long, short, short, long: the four notes on one pipe. */
+const four = (S: Fx, notes: readonly number[]): void => notes.forEach((n, i) => whistle(S, HITS.ending_four.at[i]!, mtof(n), [1.1, 0.5, 0.5, 2.4][i]!, 0.14));
+
 export const STINGS: Record<StingId, (S: Fx) => void> = {
+  ending_four: (S) => four(S, [72, 75, 77, 79]),
+  ending_four_g: (S) => four(S, [67, 70, 72, 74]),
   // the ground goes: a crack, and the stones come up under it
   thunder_turn: (S) => {
     hit(S, 0, 0.7, 26, DARK);

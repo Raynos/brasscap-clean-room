@@ -243,7 +243,7 @@ export const SCENES: readonly SceneDef[] = [
   // 13. The train stops at the Halt (sets/count.ts). Sixty names, then yours
   {
     id: 'count',
-    length: COUNT.length + COUNT.face + COUNT.nothing + 12.5,
+    length: COUNT.length + COUNT.face + COUNT.nothing + 14,
     shots: [
       // the wheel, and it stops; everybody, in one row; and Ada opens the book
       { t: 0, frame: ['train'], laid: { in: 'engine', from: [-2.4, 0.5, 3.0], look: [-0.95, 1.0, -1.5], sway: 0.003 }, fov: 40, tall: { fov: 56 } },
@@ -254,6 +254,8 @@ export const SCENES: readonly SceneDef[] = [
       { t: COUNT.eyes, frame: ['larkin+1.5'], laid: { in: 'halt', from: [-5.75, 2.66, -1.45], look: [-7.3, 2.62, -0.58], to: [-5.95, 2.66, -1.35], sway: 0.003 }, fov: 30, focus: 'larkin+1.6', open: 0.6, tall: { fov: 42 } },
       // and from here without a cut: the last of the living, and the eleven places
       { t: COUNT.back, frame: ['row'], laid: { ...ALONG }, fov: 36, tall: { fov: 48 } },
+      // all eleven at once, and nobody at any of them
+      { t: COUNT.four, frame: ['row'], laid: { in: 'halt', from: [-4.65, 1.82, -0.5], look: [-3.55, 1.55, -6], to: [-4.75, 1.9, 0], lookTo: [-3.55, 1.55, -6], sway: 0.002 }, fov: 38, tall: { fov: 54 } },
       // the coin; and, as it goes in the pocket, his face from the side he turns to
       { t: COUNT.sam - 0.1, frame: ['sam+1.5'], laid: { in: 'halt', from: [-4.75, 2.74, -2.92], look: [-6.33, 2.68, -2.17], sway: 0.003 }, fov: 32, focus: 'sam+1.6', open: 0.35, tall: { fov: 46 } },
       { t: COUNT.sam + COUNT.samHere - 0.4, frame: ['sam+1.5'], laid: { in: 'halt', from: [-6.05, 2.76, -3.65], look: [-6.42, 2.74, -2.36], sway: 0.003 }, fov: 30, focus: 'sam+1.6', open: 0.4, tall: { fov: 40 } },
@@ -264,7 +266,7 @@ export const SCENES: readonly SceneDef[] = [
       { t: COUNT.length + COUNT.face + COUNT.nothing - 0.2, frame: ['train'], laid: { in: 'world', from: [246, 239, 206], look: [234, 246, 120], to: [236, 264, 159], lookTo: [228, 251, 82], ease: 'both' }, fov: 44, tall: { fov: 58 } },
     ],
     lines: [{ t: COUNT.sam + COUNT.samHere, id: '13.46' }, { t: COUNT.more, id: '13.50' }, { t: COUNT.length + 0.1, id: '13.51' }],
-    events: [{ t: 0, do: 'hush' }, { t: 0, do: 'roll' }, { t: COUNT.length + COUNT.face, do: 'nothing' }, { t: COUNT.length + COUNT.face + COUNT.nothing, do: 'here' }],
+    events: [{ t: 0, do: 'hush' }, { t: 0, do: 'roll' }, { t: COUNT.length + COUNT.face, do: 'nothing' }, { t: COUNT.length + COUNT.face + COUNT.nothing, do: 'here' }, { t: COUNT.length + COUNT.face + COUNT.nothing + 0.3, do: 'whistle' }],
     tap: { t: COUNT.length, label: 'Here.' },
   },
   // 13, after Ada has paid: Main Street with everybody home (sets/homecoming.ts). Nobody says anything

@@ -200,7 +200,7 @@ export function shoveClear(along: number, ahead: number, behind: number): number
 }
 
 /** Is a point in the frame of her skull inside her head, or so near its skin that there is nothing else to see? */
-export const inHead = (at: { x: number; y: number; z: number }): boolean => ((at.x / 2.5) ** 2 + ((at.y - 0.2) / 2.5) ** 2 + ((at.z - 2.2) / 3.9) ** 2) < 1;
+export const inHead = (at: { x: number; y: number; z: number }): boolean => ((at.x / 2.6) ** 2 + ((at.y + 0.3) / 3.1) ** 2 + ((at.z - 2.4) / 4.2) ** 2) < 1;
 
 /** What is left of her when a hunt is picked up again: all, two thirds, or the last third. */
 export function healthFor(drivenOff: number): number {

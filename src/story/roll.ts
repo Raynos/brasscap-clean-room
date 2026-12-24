@@ -23,6 +23,8 @@ const BREATH = 0.35;
 const AFTER = 0.5;
 /** After a name nobody answers to: this much quiet, however long the name was. */
 const QUIET = 2.5;
+/** After the last of the eleven: the train's four notes, alone, over the row of lamps (audio/stings.ts `ending_four_g`). */
+export const FOUR = { wait: 0.4, secs: 6.6 } as const;
 /** His name, and "Here." */
 const SAM = 5.2;
 /** The first name: Ada has opened the book, and looked up once. */
@@ -45,6 +47,7 @@ export const CALLS: readonly Call[] = (() => {
     const name = say ? lineSecs(say) : 1.1;
     // (two who raise a hand to it: Silvester Crane, Solomon Weiss)
     const secs = who.dead ? name + QUIET : sam ? SAM : own ? name + BREATH + lineSecs(own) + AFTER : aloud ? name + BREATH + 0.9 : ROLLS;
+    if (sam) t += FOUR.secs;
     const c: Call = { t, secs, who, by: who.dead ? 'sato' : aloud ? 'larkin' : null, say, ...(own ? { answer: { id: own, at: name + BREATH } } : {}) };
     t += secs;
     return c;
@@ -64,6 +67,8 @@ export const COUNT = {
   back: CALLS.find((c) => c.who.name === 'Kit Yarrow')!.t,
   dead: crew[0]!.t,
   sam: end.t,
+  /** All eleven have been called: the lamps, and the four notes. */
+  four: end.t - FOUR.secs,
   /** Sam's own answer, after his name is up. */
   samHere: 2.6,
   more,
@@ -72,6 +77,8 @@ export const COUNT = {
   /** After it is said: the face, and then nothing at all, and then the morning. */
   face: 2.6,
   nothing: 3.2,
+  /** Then the train answers, from below: the same four notes on its whistle, and the music comes in when they are done. */
+  answer: 4.6,
   names: ROSTER.length,
 } as const;
 

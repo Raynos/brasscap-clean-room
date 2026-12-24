@@ -113,8 +113,8 @@ export const PEOPLE = 15;
 export const CRASHES = 3;
 /** What still happens in a scene told in words. */
 const TOLD = new Set(['roll', 'here', 'page', 'page_off', 'knock', 'whistle']);
-/** The whistle's four notes, and the gap after each (s). */
-const NOTES = [['whistle_long', 1.15], ['whistle_short', 0.6], ['whistle_short', 0.6], ['whistle_long', 0]] as const;
+/** The whistle's four notes (long, short, short, long: the tune Iron begins with), and the gap after each (s). */
+const NOTES = [['whistle_1', 1.15], ['whistle_2', 0.6], ['whistle_3', 0.6], ['whistle_4', 0]] as const;
 /** Where the lens comes to stand behind a drifter set down by somebody: metres from the somebody, and how far round (radians). */
 const LENS = 6.2;
 const ASIDE = 0.32;

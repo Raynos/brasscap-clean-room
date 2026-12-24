@@ -216,7 +216,7 @@ export function decideMusic(i: MusicInputs): MusicState {
 /** Under the living there is a tune; under Sato's eleven, Sam and you there is none; and with the morning, the way home. */
 export function countTune(t: number): 'count' | 'silence' | 'ending_home' {
   if (t < COUNT.dead - 1.2) return 'count';
-  return t < COUNT.length + COUNT.face + COUNT.nothing ? 'silence' : 'ending_home';
+  return t < COUNT.length + COUNT.face + COUNT.nothing + COUNT.answer ? 'silence' : 'ending_home';
 }
 
 /**
@@ -687,6 +687,9 @@ export class AudioBridge implements System {
     const out = ['steps', 'guns', 'world'];
     if (g.horse && Math.hypot(g.horse.pos.x - g.player.pos.x, g.horse.pos.z - g.player.pos.z) < 60) out.push('horse');
     if (g.train?.vehicles.length && !this.underground) out.push('train');
+    // (the four notes over the lamps at the Halt)
+    const last = g.state.save.quests.mq13;
+    if (last?.state === 'active' && (last.objective ?? 0) >= 4) out.push(ENDING_PACK);
     if (!near.some((t) => t.d < 110)) return out;
     out.push('hits', 'blast');
     const kinds = new Set<string>();
