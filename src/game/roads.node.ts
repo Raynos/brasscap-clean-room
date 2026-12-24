@@ -73,6 +73,8 @@ interface Thing {
   /** Only while this holds of the save. */
   when?: (flags: Record<string, unknown>, step: string) => boolean;
   kind?: RoadKind;
+  /** Its own reach up and down (m), if not a floor or two. */
+  dy?: number;
 }
 
 const hf = loadHeightField();
@@ -93,7 +95,7 @@ function things(): Thing[] {
   }
   // (a view or a box that is somebody's part of the road is counted there, on its own step)
   const mine = new Set(ROADSIDE.flatMap((r) => (r.play.t === 'view' ? [r.play.vista] : r.play.t === 'loot' ? [r.play.box] : [])));
-  for (const r of ROADSIDE) add(`road ${r.id}`, r, r.r, { kind: r.kind, when: (_, step) => begins(r, step) });
+  for (const r of ROADSIDE) add(`road ${r.id}`, r, r.r, { kind: r.kind, dy: 4, when: (_, step) => begins(r, step) });
   for (const c of CONTAINERS) if (!mine.has(c.id)) add(`box ${c.id}`, c, 16);
   for (const c of COLLECTIBLES) add(`find ${c.id}`, c, 14);
   for (const v of VISTAS) if (!mine.has(v.id)) add(`view ${v.id}`, { x: v.stand[0], y: v.stand[1], z: v.stand[2] }, v.r);
@@ -174,7 +176,7 @@ export function legs(only?: (key: string) => boolean): Leg[] {
         at.push({ t, p });
         for (const th of all) {
           const id = th.again ? `${q.id} ${th.id}` : th.id;
-          if (seen.has(id) || Math.abs(th.y - p.y) > 12 || Math.hypot(th.x - p.x, th.z - p.z) > th.r) continue;
+          if (seen.has(id) || Math.abs(th.y - p.y) > (th.dy ?? 12) || Math.hypot(th.x - p.x, th.z - p.z) > th.r) continue;
           if (th.when && !th.when(copy.flags, key)) continue;
           seen.add(id);
           met.push({ t, what: th.id, kind: th.kind });
@@ -221,7 +223,6 @@ export function legs(only?: (key: string) => boolean): Leg[] {
     }
     apply(q.onComplete);
     save.quests[q.id] = { state: 'done', objective: 0, count: 0 };
-    void log0;
   }
   return out;
 }

@@ -196,8 +196,8 @@ export const ROADSIDE: readonly Roadside[] = [
   },
   { id: 'perdition_under', kind: 'wildlife', on: ['mq06.3', 'mq06.4'], x: 208, z: 277, y: 121.2, r: 7, play: { t: 'under', path: [[205, 285], [194, 283], [182, 280], [170, 280], [158, 284]] } },
   {
-    id: 'tower_swifts', kind: 'wildlife', on: ['mq07.to'], x: 222, z: 274, y: 76, r: 7,
-    play: { t: 'burst', from: [221, 72, 279], to: [236, 78, 306], n: 14, dark: true },
+    id: 'tower_swifts', kind: 'wildlife', on: ['mq07.to'], x: 222, z: 274, y: 72, r: 7,
+    play: { t: 'burst', from: [221, 68, 279], to: [236, 76, 306], n: 14, dark: true },
   },
   // ---------------------------------------------------------------- quest 11: under Candlewick
   {
@@ -212,10 +212,12 @@ export const ROADSIDE: readonly Roadside[] = [
     },
   },
   { id: 'mine_water', kind: 'sound', on: ['mq11.5'], x: 224, z: 103, y: 60, r: 9, play: { t: 'rumble', secs: 5, cue: 'splash', dust: false } },
-  { id: 'mine_box', kind: 'loot', on: ['mq11.5+'], x: 143.6, z: 106, y: 35.8, r: 9, play: { t: 'loot', box: 'mine_drained' } },
+  { id: 'mine_box', kind: 'loot', on: ['mq11.5+'], x: 142.4, z: 98.4, y: 31, r: 9, play: { t: 'loot', box: 'mine_drained' } },
   { id: 'mine_bats', kind: 'wildlife', on: ['mq11.back'], x: 157, z: 116.6, y: 44.6, r: 6, play: { t: 'burst', from: [165, 50, 116.8], to: [143, 37.5, 109], n: 14, dark: true } },
   // ---------------------------------------------------------------- quest 12: up out of the Mother Lode, and she is awake
   { id: 'queen_below', kind: 'sound', on: ['mq12.10'], x: 364, z: 466, y: 54, r: 9, play: { t: 'rumble', secs: 6, cue: 'queen_roar', dust: true } },
+  // (what lives down there is coming up past you)
+  { id: 'queen_bats', kind: 'wildlife', on: ['mq12.10'], x: 371, z: 439, y: 159.6, r: 7, play: { t: 'burst', from: [385, 153.5, 449], to: [350, 162.5, 434], n: 16, dark: true } },
 ];
 
 const MAINS = 13;
