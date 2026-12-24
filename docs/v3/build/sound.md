@@ -71,6 +71,16 @@ drums of the fight on their own; horse, bell, howl, saloon, doors and some
 beds, all still made in code. A person has to listen: Ma Hobb and Lou first,
 then Iron.
 
+## Checks that run by themselves
+
+- `bash tools/audio/listen.sh` writes down the game's own output, at the last
+  node of the mix, muted on the Mac, at each place, scene and fight; `lines`
+  does so for every recorded line. Red: silence, clipping, a line that is
+  missing, too soft beside the rest or cut off, two tunes at once. With
+  `prove` it must turn red on the title and with the sound turned down.
+- `python -B tools/voice/record.py files` hears every finished voice file and
+  holds its first and last sounds against the take (needs the takes).
+
 ## Tools, in `tools/audio/`
 
 `door`, `tap`, `hear`, `fight`, `voices`, `talks`, `beasts` and `shots.mjs`
