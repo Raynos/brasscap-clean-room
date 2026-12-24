@@ -250,15 +250,6 @@ export const STAMPEDE_ROUTES: ExtraSite[][] = [
   [s(431, 336), s(420, 322), s(410, 310), s(403, 306)],
 ];
 
-/**
- * How a herd fills each run (herd.ts): the middle of it so many metres to the right of the way, where the pens, the
- * sheds and the slope leave the most room; and the posts it parts round, [x, z, radius].
- */
-export const STAMPEDE_LANES: { middle: number; posts: [number, number, number][] }[] = [
-  { middle: 0.55, posts: [[419.9, 248.9, 0.3], [419.4, 251.4, 0.45]] },
-  { middle: -1.6, posts: [] },
-];
-
 /** Beside the open line: [arc length along the track, x, z, y]. */
 export const TRACKSIDE: [number, number, number, number][] = [
   [30, 447, 182.5, 20], [30, 441, 190, 20.2], [40, 440, 173.5, 18.2], [40, 432, 187, 18.4], [50, 429, 171, 19.9],

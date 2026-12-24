@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { STAMPEDE_ROUTES } from '../data/happenings';
 import { getHappening } from '../data/happenings';
-import { Herd, placeOf } from './herd';
-import { GATHER, herdGone, herdStep, overRim, pace, rimPast, TAIL, TURNED, WALKS, wheeled, WHEELS, type HerdEnd } from './herd-logic';
+import { Herd } from './herd';
+import { GATHER, herdGone, herdStep, overRim, pace, rimPast, TURNED, WALKS, wheeled, WHEELS, type HerdEnd } from './herd-logic';
 import { routeLength } from './logic';
 import { Steer } from './steer';
 
@@ -76,9 +76,9 @@ describe('a herd when the stampede is over', () => {
 
   it('not turned, it runs on over the edge and falls, and is then put away', () => {
     const h: HerdEnd = { d: 119.5, long: 120, speed: 5, won: false, t: 0, rim: 16 };
-    // the last of them, thirty metres behind, is over it before any is put away
-    run(h, 9.5);
-    expect(h.d - h.long - TAIL).toBeGreaterThan(16);
+    // the last of them, ten metres behind, is over it before any is put away
+    run(h, 5.5);
+    expect(h.d - h.long - 10).toBeGreaterThan(16);
     expect(herdGone(h, 5)).toBe(false);
     run(h, 2);
     expect(herdGone(h, 5)).toBe(true);
@@ -123,46 +123,20 @@ describe('the steers', () => {
     for (let i = 0; i < rest.length; i++) expect(Math.abs(p.array[i]! - rest[i]!)).toBeLessThan(1e-5);
   });
 
-  it('hold the head low and the tail up at a run, and nod as they go', () => {
-    const s = new Steer(false);
-    const p = s.geometry.attributes.position!;
-    // the muzzle, and the switch of the tail
-    const far = (sign: number): number => {
-      let k = 0;
-      for (let i = 0; i < p.count; i++) if (p.getZ(i) * sign > p.getZ(k) * sign) k = i;
-      return k;
-    };
-    const [nose, tuft] = [far(1), far(-1)];
-    const [ny, ty] = [p.getY(nose), p.getY(tuft)];
-    let [lo, hi, tail] = [Infinity, -Infinity, 0];
-    for (let i = 0; i < 24; i++) {
-      s.stride((i / 24) * Math.PI * 2, 0.6);
-      lo = Math.min(lo, p.getY(nose));
-      hi = Math.max(hi, p.getY(nose));
-      tail += (p.getY(tuft) - ty) / 24;
-    }
-    expect(hi - lo).toBeGreaterThan(0.2);
-    expect((hi + lo) / 2).toBeLessThan(ny - 0.08);
-    expect(lo).toBeGreaterThan(0.5);
-    expect(tail).toBeGreaterThan(0.35);
-  });
-
-  it('forty of them, none in another, drawn in six batches; put away, none', () => {
+  it('eight of them, none in another, drawn in four batches; put away, none', () => {
     const scene = new THREE.Scene();
     const h = new Herd(scene, new THREE.MeshBasicMaterial(), () => 0);
     const drawn = () => scene.children.reduce((n, m) => n + (m.visible ? (m as THREE.InstancedMesh).count : 0), 0);
     const r = STAMPEDE_ROUTES[0]!;
     for (let i = 0; i < 60; i++) h.pose(r, 20 + i / 15, 0, 1 / 60, null);
     h.update(1, h.head.x, 0, h.head.z);
-    expect(scene.children).toHaveLength(6);
-    expect(drawn()).toBe(40);
+    expect(scene.children).toHaveLength(4);
+    expect(drawn()).toBe(8);
     expect(h.speed).toBeCloseTo(4, 0);
     const at: THREE.Vector3[] = [];
     const m4 = new THREE.Matrix4();
     for (const m of scene.children as THREE.InstancedMesh[]) for (let i = 0; i < m.count; i++) m.getMatrixAt(i, m4), at.push(new THREE.Vector3().setFromMatrixPosition(m4));
-    for (const a of at) for (const b of at) if (a !== b) expect(a.distanceTo(b)).toBeGreaterThan(1.7);
-    // (the last is no further back than `TAIL`, by which a lost herd is put away)
-    expect(placeOf(h.behind, 0, { lat: 0, back: 0 }).back).toBeLessThan(TAIL);
+    for (const a of at) for (const b of at) if (a !== b) expect(a.distanceTo(b)).toBeGreaterThan(1.9);
     expect(h.near(h.head.x + 1, h.head.z, 1.5, { x: 0, z: 0, d: 0 })?.d).toBeCloseTo(1, 3);
     h.clear();
     h.update(1, h.head.x, 0, h.head.z);

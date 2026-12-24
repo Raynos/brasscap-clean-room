@@ -191,7 +191,7 @@ export function booth(m: MeshBuilder, h: Ground, def: ActivityDef): void {
   m.pop();
 }
 
-/** No rope beyond this at the Lazy K, m: the stampede comes by there (herd.world.test.ts). */
+/** No rope beyond this at the Lazy K, m: the stampede comes by there. */
 export const RIDERS_LANE = 4;
 
 /** All that stands about a contest, or null. */
