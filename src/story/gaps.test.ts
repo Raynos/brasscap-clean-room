@@ -371,3 +371,66 @@ it('gets clear of all seven couplings within three seconds', async () => {
     expect(exits, NAMES[car]).toBeGreaterThan(0);
   }
 }, 180_000);
+
+/** Along the curve below the first butte, where the train turns fastest: 25 degrees a second. */
+const BEND = 480;
+
+/** On a crate, a keg or the cab, not on a deck or a roof: his body, 0.3 m about, rolls off an edge there and is over it for a blink. */
+const onFreight = (v: Ride['tr']['vehicles'][number], l: THREE.Vector3): boolean =>
+  (v.model.kind === 'flatcar' && l.y > v.model.decks[0]!.y + 0.2) || v.model.kind === 'loco';
+
+/** How far under the boots the drawn car is, straight down (m): 9 with nothing drawn there. */
+function paintUnder(v: Ride['tr']['vehicles'][number], l: THREE.Vector3): number {
+  // (a boot may hang over an edge by its own length)
+  let best = 9;
+  const w = onFreight(v, l) ? 0.36 : 0.2;
+  const round: [number, number][] = [[0, 0]];
+  for (let k = 0; k < 16; k++) for (const u of [0.5, 0.75, 1]) round.push([Math.cos((k * Math.PI) / 8) * w * u, Math.sin((k * Math.PI) / 8) * w * u]);
+  for (const [dx, dz] of round) {
+    const ray = new THREE.Raycaster(new THREE.Vector3(l.x + dx, l.y + 0.3, l.z + dz), new THREE.Vector3(0, -1, 0), 0, 6);
+    const h = ray.intersectObject(v.model.mesh, false)[0];
+    if (h) best = Math.min(best, Math.abs(h.distance - 0.3));
+  }
+  return best;
+}
+
+// A newcomer stood in the air beside the cars in three rides of three: the solid roofs were flat lids, as wide as the
+// car, and the drawn ones are pitched or end at a brass rail. The bend carried whoever ran straight on out over them.
+describe('boots on a roof are on the roof one sees', () => {
+  for (const hz of [60, 120]) {
+    it(`round the bend at ${hz} frames a second, whichever way he goes`, async () => {
+      const off: string[] = [];
+      for (const car of [0, 1, 2, 3, 4, 6, 7]) {
+        for (const way of hz > 60 ? [90, 270] : [0, 90, 180, 270]) {
+          const r = await ride(1 / hz);
+          const { g, pl, tr, op } = r;
+          const v = tr.vehicles[car]!;
+          const l = new THREE.Vector3();
+          tr.jump(BEND);
+          op.put(v, new THREE.Vector3(0, v.model.decks[0]!.y + 0.04, v.model.kind === 'caboose' ? -2.4 : 0));
+          pl.vel.set(0, 0, 0);
+          let worst = 0;
+          let at = '';
+          let stood = 0;
+          for (let t = 0; t < 3.5; t += r.dt) {
+            g.cam.yaw = v.yaw + (way * Math.PI) / 180;
+            input.inject.move(0, t > 0.1 && t < 2.5 ? 1 : 0);
+            r.frame();
+            const on = tr.riding;
+            stood = on && pl.grounded && pl.mode === 'move' ? stood + r.dt : 0;
+            // (a boot lands before it stands)
+            if (!on || stood < 0.15) continue;
+            tr.toLocal(on, pl.pos, l);
+            const d = paintUnder(on, l);
+            if (d > worst && d > (onFreight(on, l) ? 0.5 : 0.2)) {
+              worst = d;
+              at = `${on.model.kind} ${l.x.toFixed(2)}, ${l.y.toFixed(2)}, ${l.z.toFixed(2)}`;
+            }
+          }
+          if (worst) off.push(`${NAMES[car]}, ${way} degrees: ${worst.toFixed(2)} m over the paint at ${at}`);
+        }
+      }
+      expect(off).toEqual([]);
+    }, 600_000);
+  }
+});

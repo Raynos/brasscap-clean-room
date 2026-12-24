@@ -1711,7 +1711,7 @@ export class HumanAnim {
       // (nods and small shakes stay as they are: only what goes past them is taken back)
       const past = (v: number, free: number, most: number) => THREE.MathUtils.clamp(Math.sign(v) * Math.max(0, Math.abs(v) - free), -most, most);
       const round = past(this.attendYaw - sum(1), 0.1, 1.3) * this.attended;
-      const up = past(-sum(0), 0.16, 0.5) * this.attended;
+      const up = past(-sum(0), 0.16, 1) * this.attended;
       rot[B.neck * 3 + 1] += round * 0.45;
       rot[B.head * 3 + 1] += round * 0.55;
       rot[B.neck * 3] += up * 0.4;

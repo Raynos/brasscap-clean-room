@@ -40,6 +40,13 @@ test('a head left to itself looks about; one that speaks to somebody stays with 
       expect(s.tip, `seat ${!!seat}, to ${to}`).toBeLessThan(25);
     }
   }
+  // who kneels with the chin on the chest looks up to speak
+  anim.seat = null;
+  anim.play('dazed');
+  anim.attend = 0;
+  watch(pl);
+  expect(watch(pl).tip, 'on the knees').toBeLessThan(30);
+  anim.stop('dazed');
   // and is let go again when the talk is over
   anim.attend = null;
   anim.seat = null;

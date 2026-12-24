@@ -215,6 +215,9 @@ export class Rpg implements System {
         get revision() {
           return self.chat.revision;
         },
+        get near() {
+          return self.chat.near;
+        },
         quick: (id) => self.chat.quick(id),
         setOpen: (on) => self.chat.setOpen(on),
       },

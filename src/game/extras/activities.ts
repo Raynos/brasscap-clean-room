@@ -9,7 +9,7 @@ import { MeshBuilder } from '../../chars/build';
 import { bus } from '../../core/events';
 import { castsDynamic } from '../../render/shadows';
 import { fence } from '../../world/props/town';
-import { ACTIVITIES, activityPaidFlag, type ActivityDef } from '../data/activities';
+import { ACTIVITIES, activityPaidFlag, postOf, type ActivityDef } from '../data/activities';
 import { besieged } from '../siege-logic';
 import type { Game } from '../game';
 import type { Burst } from '../vfx';
@@ -121,7 +121,7 @@ export class Activities {
     this.beams.clear();
 
     for (const def of ACTIVITIES) {
-      const { x, z } = def.post ?? def.start;
+      const { x, z } = postOf(def);
       const y = def.start.y ?? g.terrain.heightAt(x, z);
       const pos = new THREE.Vector3(x, y, z);
       const i = this.postBatch.add(pos.x, y, pos.z, def.start.yaw + Math.PI);
@@ -301,12 +301,8 @@ export class Activities {
     // face what is to be shot (the drifter was left facing whoever they had been talking to, the bottles behind them)
     if ((def.kind === 'bottles' || def.kind === 'gallery' || def.kind === 'dynamite') && run.targets.length) {
       const p = g.player;
-      // to the line, with full guns (from beside the post its lantern hung in the picture, and the first gun was half empty)
-      if (def.kind === 'bottles') {
-        const { x, z } = def.start;
-        p.teleport(x, groundAt(g, x, z, p.pos.y) + 0.03, z);
-        g.combat.refill();
-      }
+      this.toLine(def);
+      if (def.kind === 'bottles') g.combat.refill();
       const mid = run.targets.reduce((a, t) => ((a.x += t.x / run.targets.length), (a.z += t.z / run.targets.length), a), { x: 0, z: 0 });
       p.yaw = Math.atan2(mid.x - p.pos.x, mid.z - p.pos.z);
       g.cam.director.cutTo(p.yaw, 0.02);
@@ -319,6 +315,7 @@ export class Activities {
       this.showGates(run);
       // the first gate straight ahead (it was behind them for eight seconds, and the card said "Gate 1 of 5")
       const to = run.course.gates[0]!;
+      if (!def.needs) this.toLine(def);
       if (!def.needs || def.needs === 'horse') {
         const yaw = Math.atan2(to.x - g.player.pos.x, to.z - g.player.pos.z);
         if (!def.needs) g.player.yaw = yaw;
@@ -335,6 +332,14 @@ export class Activities {
   }
 
   /** Call the run off (debug, or walking away). */
+  /** A contest on foot begins on its line, not where one stood beside the post: there the lantern hung in the picture. */
+  private toLine(def: ActivityDef): void {
+    if (this.g.horse?.mounted) return;
+    const { x, z, y } = def.start;
+    const p = this.g.player;
+    p.teleport(x, groundAt(this.g, x, z, y ?? p.pos.y) + 0.03, z);
+  }
+
   stop(why = 'Called off'): void {
     if (this.run) this.fail(why);
   }
