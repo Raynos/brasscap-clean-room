@@ -149,3 +149,15 @@ Not counted: the car, the debts at the bank ($4300) and the survey sheets
 - The gun's name is a plate: Fitch moves it to another gun for nothing.
 - The long coat goes over whatever is worn. What is worn still counts.
 - Old saves keep their money and find the shelves full.
+- Fitch keeps the next one or two better guns "under the glass": too dear
+  today, or a level or two away. Any of them can be saved for.
+- Reed's bigger bags are on the list too. Each is fitted when it is paid for and
+  sold once. Materials and goods that are only for selling take no slot.
+
+## Left for the next version
+
+- The gun's name on an upright phone: the fire button covers the middle of the
+  plate on a long gun.
+- The fireworks are pale against the afternoon sky.
+- The trunk opens without a stall once the title has rehearsed the sheets, about
+  4 s after the page opens. Whoever presses Continue sooner is not measured.
