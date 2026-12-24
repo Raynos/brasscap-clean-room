@@ -41,3 +41,19 @@ up and dust behind them. The branch (7b72262f) is v31/road as release 3 took it
   while a fight is on. If players feel that as a fault, move the nearest.
 - **June's race** belongs to the glass lane (v31/june). Its gates and ropes are
   final. The ropes must stay 4 m long: the stampede passes just beyond.
+
+## The small finds on the phone: cost still open
+
+Two runs at the Needles on the simulated phone, with and without the finds.
+
+| Run | Without | With | Script, middle frame |
+|---|---|---|---|
+| before the saving | 33.4 fps | 31.8 fps | 24.2 / 25.7 ms |
+| 24 Dec, 04:08 | 41.9 fps | 33.6 fps | 18.6 / 24.2 ms |
+
+The second pair settles nothing: the Mac was loaded (34), and in one of the four
+stretches with the finds 84 more draws were on the screen than in the one before
+it. The finds add two kinds there. Their own work runs five times a second, so
+it should not move the middle frame, but that is reasoned and not measured.
+To do: the same pair on a quiet machine, with each stretch printed by itself
+(the script pooled them).
