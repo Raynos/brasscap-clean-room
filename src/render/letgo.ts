@@ -2,7 +2,7 @@
 // dispose. Check for forgotten draws in development. Owners release them
 // immediately (dispose.ts), or mark a detached prop kept for reuse.
 import * as THREE from 'three';
-import type { Shared } from './bunch';
+import { refuse, type Shared } from './bunch';
 import { firsts } from './firsts';
 
 interface RenderObject {
@@ -67,6 +67,22 @@ export function checkDetached(renderer: unknown, scene: THREE.Scene, now: number
  * given back once nobody has been near them for `DEEP` seconds.
  */
 const PAINT = ['color', 'grain'] as const;
+
+/** Empty a list the card has. (Its kind is still asked for, when a shader is made for it: the same kind, empty.) */
+function letGo(a: THREE.BufferAttribute): void {
+  if (!a.array.length) return;
+  a.array = new (a.array.constructor as new (n: number) => THREE.TypedArray)(0);
+  a.clearUpdateRanges();
+  // whoever changes it from now on hears of it there and then, and nothing is sent
+  let said = false;
+  Object.defineProperty(a, 'needsUpdate', {
+    configurable: true,
+    set(on: boolean) {
+      if (on && !said) refuse(a);
+      said = true;
+    },
+  });
+}
 export const DEEP = 40;
 
 export class WorldKeep {
@@ -89,6 +105,7 @@ export class WorldKeep {
       for (const n of PAINT) {
         const a = m.geometry.attributes[n] as THREE.BufferAttribute | undefined;
         if (!a || !ArrayBuffer.isView(a.array) || a.usage !== THREE.StaticDrawUsage) continue;
+        a.name ||= n;
         if (deep || (a as unknown as { isInterleavedBufferAttribute?: boolean }).isInterleavedBufferAttribute) kept.add(a);
         else all.add(a);
       }
@@ -116,14 +133,15 @@ export class WorldKeep {
       const a = this.paint[i]!;
       // (a block's is a window on a list its whole kind shares, and only that is on the card: render/bunch.ts)
       const { shared = a } = a as Shared;
-      if (r._attributes.get(shared).version === undefined) {
+      const { version } = r._attributes.get(shared);
+      // (nor while a change to it is still to be sent: it could not be, from an empty list)
+      if (version === undefined || (shared.array.length && (version !== shared.version || (a as Shared).unsent?.()))) {
         this.paint[n++] = a;
         continue;
       }
       this.dropped += a.array.byteLength;
-      // (its kind is still asked for, when a shader is made for it: the same kind, empty)
-      a.array = new (a.array.constructor as new (n: number) => THREE.TypedArray)(0);
-      if (shared !== a && shared.array.length) shared.array = new (shared.array.constructor as new (n: number) => THREE.TypedArray)(0);
+      letGo(a);
+      letGo(shared);
     }
     this.paint.length = n;
     for (let i = 0; i < this.deep.length; i++) {

@@ -263,6 +263,8 @@ export function streetStages(d: Dresser): void {
       for (const x of [-3.3, -5.9]) for (const z of [DECK + 0.35, DECK + 1.35]) baulk(m, [x, -0.1, z], [x, 4.4, z], 0.09, 0.09, 0xb98a52, { caps: 2, seed: 2 });
       for (const x of [-3.3, -5.9]) baulk(m, [x, 2.98, DECK + 0.2], [x, 2.98, DECK + 1.5], 0.08, 0.08, 0xa87a46, { caps: 2, seed: 4 });
       planks(m, [-6.2, 3.06, DECK + 0.3], [0, 0, 1.1], [3.2, 0, 0], 0xb98a52, 6, { bw: 0.27, ends: 3, th: 0.05 });
+      // (their undersides and edges, which are what the street sees: without them the painter stood on air)
+      for (let i = 0; i < 4; i++) slab(m, -4.6, 3.032, DECK + 0.3 + 0.275 * (i + 0.5), 3.2, 0.05, 0.262, shade(0xb98a52, 0.8 + 0.07 * (i % 3)), 'xXyzZ');
       baulk(m, [-3.3, 0.2, DECK + 1.4], [-5.9, 2.9, DECK + 1.4], 0.07, 0.05, 0xb98a52, { caps: 0, seed: 3 });
       m.cyl(-3.7, 3.08, 3.32, DECK + 0.8, 0.13, 0.15, 8, 0x2f7a55, 0.3);
       m.cyl(-4.1, 3.08, 3.3, DECK + 0.7, 0.13, 0.15, 8, PAINT.pale, 0.3);
