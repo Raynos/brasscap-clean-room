@@ -382,6 +382,16 @@ export function readSave(storage: StorageLike, key = SAVE_KEY, world?: string): 
   return { data: null, source: 'none', error };
 }
 
+/** Progress carried from page to page because it could not be stored (game/here.ts): read as a save is, or null. */
+export function readKept(kept: { world: string; save: unknown }, world: string): LoadResult | null {
+  try {
+    const data = normalizeSave(kept.save);
+    return { data, source: 'main', spot: kept.world === world ? data.pos : null, stale: kept.world !== world };
+  } catch {
+    return null;
+  }
+}
+
 /** The saved game, or a new one if there is none (or none readable). */
 export function loadOrNew(storage: StorageLike, key = SAVE_KEY): SaveData {
   return readSave(storage, key).data ?? newGame();

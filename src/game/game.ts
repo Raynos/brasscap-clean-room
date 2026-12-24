@@ -7,6 +7,7 @@ import { newGfx, type BaseGfx } from '../base/gfx';
 import { SUN_DIR } from '../render/atmosphere';
 import { B } from '../chars/skeleton';
 import { lights } from '../render/lit';
+import { catchDraws } from '../render/net';
 import { FpsCounter } from '../ui/fps';
 import { Hud } from '../ui/hud';
 import { LipMark } from '../ui/lip';
@@ -48,7 +49,9 @@ import { Eye } from './eye';
 import { Vistas } from './vistas';
 import { FightCam } from './fightcam';
 import { Gauge } from './gauge';
-import { guardDevice } from './lost';
+import { cleanAddress, comeBack, guardDevice } from './lost';
+import { backHere, watchHere } from './here';
+import { goesWith, readHere } from './here-logic';
 import { WorldKeep } from '../render/letgo';
 import { firsts } from '../render/firsts';
 import { Governor } from './governor';
@@ -60,6 +63,7 @@ import { DeaconFall } from './deacon-fall';
 import { LouRope } from './lou';
 import { Ziplines } from './zipline';
 import { Mission } from './mission';
+import { Nets, Watch, WATCH, type Ticks } from './nets';
 import { Rides } from './rides';
 import { giveRoles } from './roles';
 import { Train } from './train';
@@ -70,7 +74,7 @@ import { LouRing } from './lou-ring';
 import { ThunderRide } from './thunder';
 import { TrainFight } from './trainfight';
 import { Rpg } from './rpg/rpg';
-import { PlayerState, defaultStorage, deleteSave, newGame, nukeLegacySaves, readMark, readSave, type SaveMark } from './rules';
+import { PlayerState, defaultStorage, deleteSave, newGame, nukeLegacySaves, readKept, readMark, readSave, type SaveMark } from './rules';
 import { brasscapStamp } from '../physics/stamp';
 import { TownStage } from './town-stage';
 import { SetBack } from './setback';
@@ -176,6 +180,13 @@ export class Game {
   /** Ticked every frame with real time, also while paused (menus, minimap). */
   readonly uiSystems: System[] = [];
   private last = 0;
+  /** What a system throws is caught here, and the frame goes on (nets.ts). */
+  readonly nets = new Nets({
+    now: () => performance.now() / 1000,
+    name: (who) => this.nameOf(who),
+    save: () => void this.rpg?.saveNow(),
+    back: (why) => comeBack(this, why),
+  });
   /** Real seconds this frame took (Dead Eye is timed by the hand, not by the slowed world). */
   realDt = 0;
   frames = 0;
@@ -203,6 +214,7 @@ export class Game {
     show();
     if (entry) await paint();
     g.gfx = newGfx();
+    guardDevice(g);
     g.fps = new FpsCounter(ui, g.gfx);
     performance.mark('boot:graphics');
     if (entry) await paint();
@@ -343,8 +355,12 @@ export class Game {
     }
     const storage = defaultStorage();
     if (answer?.what === 'new') deleteSave(storage);
-    const saved = q.has('new') || answer?.what === 'new' ? null : readSave(storage, undefined, g.worldStamp);
+    let saved = q.has('new') || answer?.what === 'new' ? null : readSave(storage, undefined, g.worldStamp);
     const mark = readMark(storage);
+    // back on a fresh page, in the same tab: where he stood, and what the browser would not store
+    const here = q.has('back') ? readHere(history.state) : null;
+    cleanAddress();
+    if (here?.kept && goesWith(here, mark)) saved = readKept(here.kept, g.worldStamp) ?? saved;
     if (answer?.what === 'continue' && !saved?.data) {
       location.replace(location.pathname);
       return g;
@@ -361,7 +377,6 @@ export class Game {
     const drawn = (g.cam.director.drawn = new DrawnNear());
     drawn.add(g.world.group, built);
     g.gfx.keep = new WorldKeep(g.world.group, g.terrain.group);
-    guardDevice(g);
     performance.mark('boot:player');
     g.state = new PlayerState(saved?.data ?? newGame());
     if (q.has('drifter')) g.state.setFlag('drifter', rider.id);
@@ -508,6 +523,8 @@ export class Game {
     g.systems.push(g.unstuck);
     // the saved spot, now every solid is built (the lifts' landing blocks, the mission door): never before
     g.rpg.placeSaved();
+    backHere(g, here);
+    watchHere(g);
     const feet = new THREE.Vector3();
     bus.on('player:step', ({ speed }) => {
       if (speed > 4.5) g.vfx.dust(feet.copy(g.player.pos), speed > 7 ? 0.7 : 0.35, undefined, g.player.vel, 'boot');
@@ -577,7 +594,10 @@ export class Game {
     if (deferNear) body.pin = null;
     (window as unknown as { __bc: unknown }).__bc = { game: g, input, THREE, bus };
     g.last = performance.now();
+    bus.onThrow = g.nets.heard;
+    catchDraws(g.gfx.renderer);
     requestAnimationFrame(g.frame);
+    g.keepWatch();
     performance.mark('boot:ready');
     if (streamFar) void g.finishLandscape();
     void body?.finishLocks();
@@ -648,15 +668,75 @@ export class Game {
   private frame = (now: number): void => {
     requestAnimationFrame(this.frame);
     const t0 = performance.now();
-    const dt = this.advance(now);
-    rankFoes(this.mobs.list, this.gfx.camera, this.realDt);
-    this.gfx.render(dt, this.time + this.drift);
+    let dt = 0;
+    try {
+      dt = this.advance(now);
+      this.nets.fine(this);
+    } catch (e) {
+      this.nets.core(this, e);
+    }
+    this.nets.one(this.parts.ranks, dt);
+    try {
+      this.gfx.render(dt, this.time + this.drift);
+      this.nets.fine(this.gfx);
+      this.pictures++;
+    } catch (e) {
+      this.nets.core(this.gfx, e);
+    }
     input.endFrame();
     const spent = performance.now() - t0;
     this.ms = this.ms * 0.95 + spent * 0.05;
     this.fps.frame(now, spent);
     this.frames++;
   };
+
+  /** Pictures drawn whole: a frame whose drawing threw is not one. */
+  pictures = 0;
+
+  /** The parts of a frame that are no system of their own and that one can play without, each with its own turn in the net. */
+  private readonly parts: Record<'world' | 'effects' | 'lamps' | 'hud' | 'ranks' | 'looks', Ticks> = {
+    world: { update: (dt) => this.world.update(dt, this.gfx.camera.position, !!this.state.getFlag('script:pumps:running')) },
+    effects: { update: (dt) => this.vfx.update(dt, this.gfx.camera, windowHeight(), this.gfx.height / Math.min(devicePixelRatio || 1, this.gfx.tier.maxDpr)) },
+    lamps: { update: (dt) => lights.update(dt, this.gfx.camera.position, this.time, this.realDt) },
+    hud: { update: (dt) => this.hud.update(dt) },
+    ranks: { update: () => rankFoes(this.mobs.list, this.gfx.camera, this.realDt) },
+    looks: {
+      update: (dt) => {
+        this.wardrobe.follow(this.player.human, this.state.save.equipped);
+        this.player.human.update?.(dt, this.gfx.camera);
+        giveRoles(this.player.human.material, this.horse.body.material, this.player.mode === 'ride', this.mobs.list, this.mobs.focus);
+      },
+    },
+  };
+
+  /** What something is called here, by the name of the field that holds it. */
+  private nameOf(who: object): string {
+    if (who === this) return 'the frame';
+    for (const from of [this, this.parts, this.rpg]) for (const [k, v] of Object.entries(from ?? {})) if (v === who) return k;
+    const i = this.systems.indexOf(who as System);
+    return i < 0 ? 'something on the screen' : `system ${i}`;
+  }
+
+  /** Looks once a second whether the picture still comes, and asks for a fresh page when it does not (nets.ts). */
+  private keepWatch(): void {
+    const watch = new Watch();
+    let owes = false;
+    let dots = devicePixelRatio;
+    setInterval(() => {
+      // (dragged to a screen of other dots the window may keep its size, and then nobody says so)
+      if (dots !== devicePixelRatio) {
+        dots = devicePixelRatio;
+        this.resize();
+      }
+      const shown = document.visibilityState === 'visible';
+      if (watch.look(performance.now(), shown, this.pictures, owes)) comeBack(this, 'the picture');
+      const queue = (this.gfx.renderer as unknown as { backend: { device?: { queue: { onSubmittedWorkDone(): Promise<unknown> } } } }).backend.device?.queue;
+      if (owes || !shown || !queue) return;
+      owes = true;
+      const paid = () => (owes = false);
+      queue.onSubmittedWorkDone().then(paid, paid);
+    }, WATCH.every);
+  }
 
   private advance(now: number): number {
     const real = Math.min(0.05, Math.max(0.0005, (now - this.last) / 1000));
@@ -686,10 +766,17 @@ export class Game {
       const p = this.player;
       this.state.update(dt);
       this.cam.look(real);
-      for (const s of this.systems) s.pre?.(dt);
-      p.update(dt, this.cam.yaw);
-      for (const s of this.systems) s.update(dt);
-      this.world.update(dt, this.gfx.camera.position, !!this.state.getFlag('script:pumps:running'));
+      const nets = this.nets;
+      nets.pre(this.systems, dt);
+      // (a fault in his own step must not hold up everybody else's)
+      try {
+        p.update(dt, this.cam.yaw);
+        nets.fine(p);
+      } catch (e) {
+        nets.core(p, e);
+      }
+      nets.update(this.systems, dt);
+      nets.one(this.parts.world, dt);
       this.physics.streamTerrain(p.pos);
       this.physics.step();
       this.cam.update(real, p);
@@ -705,16 +792,15 @@ export class Game {
           c.updateProjectionMatrix();
         }
       }
-      const { height, tier } = this.gfx;
-      this.vfx.update(dt, this.gfx.camera, windowHeight(), height / Math.min(devicePixelRatio || 1, tier.maxDpr));
-      lights.update(dt, this.gfx.camera.position, this.time, real);
+      nets.one(this.parts.effects, dt);
+      nets.one(this.parts.lamps, dt);
     } else if (this.rpg.panels.asking) {
       // the world waits on an answer; the shot of whoever asks still comes on, and the thumb still leans it
       this.cam.look(real);
       this.cam.update(real, this.player);
     }
-    for (const s of this.uiSystems) s.update(real);
-    this.hud.update(real);
+    this.nets.update(this.uiSystems, real);
+    this.nets.one(this.parts.hud, real);
     if (this.titleCam) {
       this.drift += real;
       this.gfx.shadowFocus.copy(this.titleCam(real, this.gfx.camera));
@@ -724,9 +810,7 @@ export class Game {
     const partner = this.rpg.talkPartner;
     (this.gfx as { portrait?: THREE.Vector3 | null }).portrait = partner ? this.face.copy(partner.pos).setY(partner.pos.y + 1.6) : null;
     this.terrain.cull(this.gfx.camera.position);
-    this.wardrobe.follow(this.player.human, this.state.save.equipped);
-    this.player.human.update?.(dt, this.gfx.camera);
-    giveRoles(this.player.human.material, this.horse.body.material, this.player.mode === 'ride', this.mobs.list, this.mobs.focus);
+    this.nets.one(this.parts.looks, dt);
     return dt;
   }
 }

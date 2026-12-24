@@ -1,0 +1,236 @@
+// Breaks the game on purpose, in a browser, on the wall clock, and looks whether
+// the player is back in it: the same spot, what they had, and how long it took.
+//   JUDGE_URL=http://127.0.0.1:5374/ node docs/v3/checks/unbreak.mjs [throw hero draw still reload horse train scene card cardload net sizes sleep storage] [--screen=mac] [--shots]
+// The table of what each must do is docs/v3/build/unbreakable.md. Ends 1 if any fails.
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { HERE, launch, sleep } from './lib/chrome.mjs';
+
+const args = process.argv.slice(2);
+const want = args.filter((a) => !a.startsWith('--'));
+const on = (k) => !want.length || want.includes(k);
+const screen = args.find((a) => a.startsWith('--screen='))?.slice(9) ?? 'mac';
+const SHOTS = join(HERE, '../../../../.shots/unbreak');
+mkdirSync(SHOTS, { recursive: true });
+const shots = args.includes('--shots');
+let bad = 0;
+const say = (ok, what) => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); };
+
+// (the crash of the graphics process is part of the test: Chrome must not refuse the card for it, but for `card`'s last part)
+const B = await launch({ flags: ['--autoplay-policy=no-user-gesture-required', '--disable-domain-blocking-for-3d-apis', '--disable-gpu-process-crash-limit'] });
+for (const s of ['SIGTERM', 'SIGINT']) process.on(s, async () => { await B.close().catch(() => {}); process.exit(1); });
+
+const STATE = `JSON.stringify((() => { const g = window.__bc?.game, c = document.querySelector('.lost-card'); return {
+  born: performance.timeOrigin, frames: g?.frames ?? 0, pictures: g?.pictures ?? 0, title: !!document.querySelector('[data-front]')?.checkVisibility(), card: c?.textContent ?? '',
+  at: g && [g.player.pos.x, g.player.pos.y, g.player.pos.z], yaw: g?.player.yaw, money: g?.state?.save.money, car: g?.train?.riding ? g.train.vehicles.indexOf(g.train.riding) : -1, s: g?.train?.s,
+  mounted: !!g?.horse?.mounted, scene: g?.story?.director.scene?.id ?? null, aside: g?.nets?.aside ?? [], caught: g?.nets?.caught, paused: g?.paused, scale: g?.gfx?.resScale, quests: g && JSON.stringify(g.state.save.quests) }; })())`;
+let P;
+const state = async () => JSON.parse(await P.eval(STATE, 20000));
+/** A game that saves (no cheats in the address), well under way, on open ground in Main Street. */
+async function start({ x = 228, z = 60, extra = '' } = {}) {
+  P = await B.page({ screen, clock: false });
+  await P.open('opening=none&gov', { frames: 20 });
+  await P.eval(`(() => { const g = __bc.game, s = g.state.save; s.money = 137; s.playSeconds = 99; g.player.teleport(${x}, g.terrain.heightAt(${x}, ${z}) + 0.1, ${z}, 1, true); g.cam.yaw = 1; g.state.setFlag('script:opening:hand', 1); ${extra} })()`);
+  await sleep(700);
+  await P.eval(`__bc.game.rpg.saveNow(), 1`);
+  // (from here on it is a player's page: the address says nothing, and what is broken is broken for a player)
+  await P.eval(`history.replaceState(history.state, '', '/'), 1`);
+}
+/** A fresh page, drawing (or, `title`, at the title). Seconds it took from `t0`. */
+async function again(was, t0, ms = 60000) {
+  for (; Date.now() - t0 < ms; await sleep(100)) {
+    const n = await state().catch(() => null);
+    if (n && n.born !== was.born && (n.pictures > 5 || n.title)) return { ...n, secs: (Date.now() - t0) / 1000 };
+  }
+  return null;
+}
+const off = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+async function backWell(name, was, t0, { far = 1, where = 'spot' } = {}) {
+  const n = await again(was, t0);
+  if (!n) return say(false, `${name}: no game after a minute (${JSON.stringify(await state().catch((e) => e.message))})`);
+  if (shots) await P.shot(join(SHOTS, `${name.replace(/\W+/g, '-')}.jpg`), { px: 0.5 });
+  say(!n.title, `${name}: in play, not at the title, after ${n.secs.toFixed(1)} s`);
+  if (where === 'spot') say(off(n.at, was.at) < far, `${name}: ${off(n.at, was.at).toFixed(2)} m from where he stood`);
+  if (where === 'car') say(n.car === was.car && was.car >= 0, `${name}: on car ${n.car}, was on ${was.car}`);
+  say(n.money === was.money && n.quests === was.quests, `${name}: what he had ($${n.money}, was $${was.money})`);
+  return n;
+}
+const lines = (n = 6) => { for (const l of new Set(P.lines)) if (!/favicon/.test(l)) console.log('       ' + l.split('\n')[0].slice(0, 170)); P.lines.length = 0; };
+const goes = async (secs) => { const a = await state(); await sleep(secs * 1000); const b = await state(); return b.born === a.born ? b.pictures - a.pictures : -1; };
+
+const TRY = {
+  async throw() {
+    await start();
+    await P.eval(`(() => { const g = __bc.game; g.mobs.__own = g.mobs.update; g.mobs.update = () => { throw new Error('broken on purpose'); }; })()`);
+    const n = await goes(2);
+    const s = await state();
+    say(n > 40, `a system that throws every frame: ${n} pictures in 2 s`);
+    say(s.aside.includes('mobs'), `  it is set aside: ${s.aside}`);
+    await P.eval(`delete __bc.game.mobs.update, 1`);
+    await sleep(3000);
+    say(!(await state()).aside.length, '  mended, it goes on again');
+    lines();
+  },
+  async hero() {
+    await start();
+    const was = await state();
+    const t0 = Date.now();
+    await P.eval(`__bc.game.player.update = () => { throw new Error('broken on purpose'); }, 1`);
+    await backWell('the hero throws', was, t0);
+    lines();
+  },
+  async draw() {
+    await start();
+    await P.eval(`(() => { const r = __bc.game.gfx.renderer, own = r._pipelines.updateForRender, bad = __bc.game.player.human.root; window.__n = 0; let one = null; bad.traverse((o) => { if (o.isMesh) one = o; }); r._pipelines.updateForRender = function (o) { if (o.object === one) { __n++; throw new Error('broken on purpose'); } return own.call(this, o); }; })()`);
+    const n = await goes(2);
+    say(n > 40, `one thing that throws while it is drawn: ${n} pictures in 2 s, it was tried ${await P.eval('__n')} times`);
+    const was = await state();
+    const t0 = Date.now();
+    await P.eval(`__bc.game.gfx.pipeline.render = () => { throw new Error('all of it, on purpose'); }, 1`);
+    await backWell('the drawing throws', was, t0);
+    lines();
+  },
+  async still() {
+    await start();
+    const was = await state();
+    const t0 = Date.now();
+    await P.eval(`window.requestAnimationFrame = () => 0, 1`);
+    await backWell('no more frames', was, t0);
+    lines();
+  },
+  async reload() {
+    await start();
+    const was = await state();
+    const t0 = Date.now();
+    await P.send('Page.reload');
+    const n = await backWell('reload in play', was, t0, { far: 0.3 });
+    if (n) say(Math.abs(n.yaw - was.yaw) < 0.2, `  faces ${n.yaw.toFixed(2)}, faced ${was.yaw.toFixed(2)}`);
+    // in a fall: the ground he left
+    await P.eval(`(() => { const p = __bc.game.player; p.pos.y += 9; p.grounded = false; })()`);
+    await sleep(150);
+    const t1 = Date.now(), up = await state();
+    await P.send('Page.reload');
+    await backWell('reload in a fall', { ...up, at: was.at }, t1, { far: 3 });
+    // a new page in a new tab, and Save & Quit, come to the title
+    lines();
+  },
+  async horse() {
+    await start({ extra: `s.flags.horse_owned = 1; s.quests.mq03 = { state: 'done', objective: 9, count: 0 };` });
+    await P.eval(`__bc.game.horse.under(), 1`);
+    await sleep(800);
+    const was = await state();
+    say(was.mounted, 'he is in the saddle');
+    const t0 = Date.now();
+    await P.send('Page.reload');
+    const n = await backWell('reload in the saddle', was, t0, { far: 1.5 });
+    say(!!n?.mounted, '  and in the saddle again');
+    lines();
+  },
+  async train() {
+    await start({ extra: `s.flags.train_owned = 1;` });
+    await P.eval(`(() => { const g = __bc.game, v = g.train.vehicles[4], d = v.model.decks[0]; g.train.seat(v, new __bc.THREE.Vector3(0, d.y + 0.05, (d.minZ + d.maxZ) / 2), g.train.s, g.train.speed); })()`);
+    await sleep(2500);
+    const was = await state();
+    const t0 = Date.now();
+    await P.send('Page.reload');
+    const n = await backWell('reload on the train', was, t0, { where: 'car' });
+    if (n) { console.log(`       the train at ${n.s.toFixed(0)}, was at ${was.s.toFixed(0)}`); await sleep(3000); say((await state()).car === was.car, '  and still on it 3 s later'); }
+    lines();
+  },
+  async card() {
+    await start();
+    for (const i of [1, 2, 3]) {
+      const was = await state();
+      const t0 = Date.now();
+      await B.send('Browser.crashGpuProcess').catch(() => {});
+      await sleep(300);
+      if (shots) await P.shot(join(SHOTS, `card-${i}-gone.jpg`), { px: 0.5 }).catch(() => {});
+      const n = await backWell(`the card is lost, time ${i}`, was, t0);
+      if (n) console.log(`       scale ${n.scale}`);
+      await sleep(1500);
+    }
+    lines();
+  },
+  async cardload() {
+    await start();
+    const was = await state();
+    await P.send('Page.reload');
+    const t0 = Date.now();
+    await sleep(2500);
+    await B.send('Browser.crashGpuProcess').catch(() => {});
+    console.log('       while loading: ' + JSON.stringify(await state().catch((e) => e.message)).slice(0, 200));
+    await backWell('the card is lost while loading', was, t0);
+    lines();
+  },
+  async scene() {
+    await start({ extra: `s.quests.mq01 = { state: 'active', objective: 0, count: 0 }; delete s.flags['script:opening:hand'];` });
+    const was = await state();
+    const t0 = Date.now();
+    await P.send('Page.reload');
+    const n = await again(was, t0);
+    say(!!n && !n.title && n.money === was.money, `reload in the opening: in play after ${n?.secs.toFixed(1)} s, scene ${n?.scene}, car ${n?.car}, $${n?.money}`);
+    if (shots && n) await P.shot(join(SHOTS, 'opening-again.jpg'), { px: 0.5 });
+    lines();
+  },
+  async net() {
+    await start();
+    const was = await state();
+    await P.send('Network.enable');
+    const line = (offline) => P.send('Network.emulateNetworkConditions', { offline, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+    // gone while the page loads, and back after some seconds
+    await P.send('Network.setCacheDisabled', { cacheDisabled: true });
+    await P.send('Page.reload');
+    await sleep(1200);
+    await line(true);
+    await sleep(6000);
+    const mid = await state().catch(() => null);
+    say(!!mid?.card || mid?.pictures > 0, `the net is gone while it loads: the page says "${mid?.card ?? ''}"`);
+    if (shots) await P.shot(join(SHOTS, 'no-net.jpg'), { px: 0.5 }).catch(() => {});
+    const t0 = Date.now();
+    await line(false);
+    await backWell('the net is back', was, t0);
+    lines();
+  },
+  async sizes() {
+    await start();
+    for (const [w, h, d] of [[1728, 998, 2], [900, 700, 2], [900, 700, 1], [1728, 998, 1.25], [320, 200, 3], [1, 1, 1], [402, 874, 3], [874, 402, 3], [1728, 998, 2]]) {
+      await P.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: d, mobile: false });
+      await sleep(1600);
+      const n = await goes(1);
+      const s = JSON.parse(await P.eval(`JSON.stringify({ c: [__bc.game.gfx.canvasW, __bc.game.gfx.canvasH], a: __bc.game.gfx.camera.aspect, caught: __bc.game.nets.caught })`));
+      say(n > 10 && Math.abs(s.a - w / h) < 0.05 * (w / h) && !s.caught, `${w} x ${h} at ${d}: canvas ${s.c}, ${n} pictures a second`);
+    }
+    lines();
+  },
+  async sleep() {
+    await start();
+    const was = await state();
+    await P.send('Page.setWebLifecycleState', { state: 'frozen' });
+    await sleep(12000);
+    await P.send('Page.setWebLifecycleState', { state: 'active' });
+    await sleep(500);
+    const n = await goes(2), s = await state();
+    say(n > 40 && s.born === was.born, `frozen 12 s and woken: ${n} pictures in 2 s, the same page: ${s.born === was.born}`);
+    say(off(s.at, was.at) < 0.5, `  he stands where he stood (${off(s.at, was.at).toFixed(2)} m)`);
+    lines();
+  },
+  async storage() {
+    await start();
+    await P.eval(`(() => { const no = () => { throw new DOMException('full', 'QuotaExceededError'); }; Storage.prototype.setItem = no; __bc.game.state.save.money = 900; })()`);
+    await sleep(300);
+    const was = await state();
+    const t0 = Date.now();
+    await B.send('Browser.crashGpuProcess').catch(() => {});
+    await backWell('the card is lost with the storage full', was, t0);
+    lines();
+  },
+};
+try {
+  for (const [k, f] of Object.entries(TRY)) if (on(k)) {
+    try { await f(); } catch (e) { say(false, `${k}: ${e.message.slice(0, 300)}`); }
+    await P?.close().catch(() => {});
+    P = null;
+  }
+} finally { await B.close(); }
+console.log(bad ? `-- ${bad} failed` : '-- all well');
+process.exit(bad ? 1 : 0);

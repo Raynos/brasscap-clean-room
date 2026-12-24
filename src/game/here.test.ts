@@ -1,0 +1,40 @@
+import { describe, expect, it } from 'vitest';
+import { bootState } from './front-logic';
+import { goesOn, goesWith, readHere, type Here } from './here-logic';
+import { newGame, readKept } from './rules';
+
+const here: Here = { run: 'abc', rev: 7, drifter: 2, at: [228.12, 251, 60.5], yaw: 1.2, look: 1.1, pitch: -0.2 };
+
+describe('where he is, kept in the tab', () => {
+  it('is read back whole, and never with a number missing', () => {
+    const whole: Here = { ...here, car: { i: 3, at: [0, 3.4, 1], s: 812.5, speed: 14 }, mounted: true };
+    expect(readHere(structuredClone({ here: whole }))).toEqual(whole);
+    for (const bad of [null, undefined, 3, 'x', {}, { here: null }, { here: 4 }, { here: { ...here, at: [1, 2] } },
+      { here: { ...here, at: [1, NaN, 2] } }, { here: { ...here, yaw: null } }, { here: { ...here, run: 5 } }]) expect(readHere(bad)).toBeNull();
+    // (a car that is nonsense is no car; the rest stands)
+    expect(readHere({ here: { ...here, car: { i: 1, at: [0, 0, Infinity], s: 1, speed: 1 } } })).toEqual(here);
+  });
+  it('belongs to one save only', () => {
+    expect(goesWith(here, { run: 'abc', rev: 7 })).toBe(true);
+    expect(goesWith(here, { run: 'abc', rev: 8 })).toBe(false);
+    expect(goesWith(here, { run: 'new', rev: 7 })).toBe(false);
+  });
+  it('a reload in play goes on playing; any other page begins as ever', () => {
+    expect(goesOn('/', '', here, true)).toBe('/?back=1');
+    expect(bootState(goesOn('/', '', here, true)!.slice(1))).toBe('play');
+    expect(goesOn('/', '?touch', here, true)).toBe('/?back=1&touch');
+    expect(goesOn('/', '', null, true)).toBeNull();
+    for (const tool of ['?title', '?opening=none', '?lvl=8&gear', '?back=1']) expect(goesOn('/', tool, here, true)).toBeNull();
+    // before the first save: the same drifter, from the top
+    expect(goesOn('/', '', here, false)).toBe('/?ride&drifter=2');
+    expect(bootState('?ride&drifter=2')).toBe('ridein');
+  });
+  it('carries progress the browser would not store', () => {
+    const save = { ...newGame(), money: 137, playSeconds: 60, pos: [228, 251, 60] as [number, number, number] };
+    const h = readHere(JSON.parse(JSON.stringify({ here: { ...here, kept: { world: 'w1', save } } })))!;
+    expect(goesOn('/', '', h, false)).toBe('/?back=1');
+    expect(readKept(h.kept!, 'w1')).toMatchObject({ data: { money: 137 }, spot: [228, 251, 60], stale: false });
+    expect(readKept(h.kept!, 'w2')).toMatchObject({ spot: null, stale: true });
+    expect(readKept({ world: 'w1', save: { level: 'x' } }, 'w1')).toBeNull();
+  });
+});

@@ -3,6 +3,14 @@
 import './ui/hud.css';
 import { prepareSurfaces } from './base/surfaces';
 import { entryTitle } from './game/entry';
+import { goesOn, readHere } from './game/here-logic';
+import { isPlayers } from './game/governor-logic';
+import { failedToStart } from './game/lost-card';
+import { slotSnapshot, titleSlot } from './game/rules/slot';
+
+// Reloaded in play, or brought back by the browser: straight back into it, not to the title.
+const on = goesOn(location.pathname, location.search, readHere(history.state), titleSlot(slotSnapshot()).hasSave);
+if (on) history.replaceState(history.state, '', on);
 
 const q = new URLSearchParams(location.search);
 
@@ -37,11 +45,12 @@ if (q.has('cam') || q.has('show')) {
     .then(({ Game }) => Game.boot(canvas, root, entry))
     .then(() => (q.has('people') ? import('./debug/people') : undefined))
     .then(() => (q.has('foes') ? import('./debug/foes') : undefined))
-    .catch(async (e) => {
-      // (soon after the graphics chip was taken away: a card and a button, not a page of code)
+    .catch((e) => {
+      // (a player is told in words and the page loads again by itself; a tool gets the page of code)
       entry?.screen.close();
-      const { lostAtBoot } = await import('./game/lost');
-      if (lostAtBoot()) console.error(e);
-      else fail(e);
+      if (isPlayers(location.search)) {
+        console.error(e);
+        failedToStart();
+      } else fail(e);
     });
 }

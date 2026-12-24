@@ -99,10 +99,23 @@ class Bus {
     return () => set!.delete(fn);
   }
 
+  /** The game's net (game/nets.ts) hears what a listener throws. Without one it is thrown on, after everybody has heard. */
+  onThrow: ((type: string, e: unknown) => void) | null = null;
+
+  /** Everybody hears it, whatever one of them throws. */
   emit<K extends keyof GameEvents>(type: K, payload: GameEvents[K]): void {
     const set = this.map.get(type);
     if (!set) return;
-    for (const fn of [...set]) fn(payload);
+    let bad: { e: unknown } | null = null;
+    for (const fn of [...set]) {
+      try {
+        fn(payload);
+      } catch (e) {
+        if (this.onThrow) this.onThrow(type, e);
+        else bad ??= { e };
+      }
+    }
+    if (bad) throw bad.e;
   }
 
   /** Remove every listener (tests). */

@@ -379,6 +379,24 @@ export class Train implements System {
     }
   }
 
+  /** Set somebody down on a car as the train stood when they left it (a page begun again, here.ts): no leap, no scene. */
+  seat(v: Vehicle, local: THREE.Vector3, s: number, speed: number): void {
+    const pl = this.g.player;
+    this.riding = null;
+    this.jump(s);
+    this.speed = speed;
+    this.toWorld(v, local, _w);
+    this.g.physics.streamTerrain(_w, true);
+    pl.placeUnchecked(_w.x, _w.y + 0.03, _w.z);
+    pl.platformVel.set(0, 0, 0);
+    pl.ghost = false;
+    pl.mode = 'move';
+    pl.grounded = true;
+    this.riding = v;
+    this.toLocal(v, pl.pos, this.safe);
+    this.safeOn = v;
+  }
+
   get owned(): boolean {
     const st = this.g.state;
     return !!st.getFlag('train_owned') || !!st.getFlag('script:train:player_owned') || !!st.getFlag('script:train:bess_down') || new URLSearchParams(location.search).has('train');
