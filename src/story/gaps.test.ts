@@ -433,4 +433,84 @@ describe('boots on a roof are on the roof one sees', () => {
       expect(off).toEqual([]);
     }, 600_000);
   }
+
+  // The side rail took any step without a floor for a slip over the side, and set him back at the height he had: off a
+  // crate he hung half a metre over the deck in a jumper's pose, for as long as he liked.
+  for (const hz of [60, 120]) {
+    it(`a step down on the same car comes down, at ${hz} frames a second`, async () => {
+      const off: string[] = [];
+      for (const [car, x, y, z, way] of [[3, -1, 1.84, 2, 90], [3, 0, 1.84, 2, 90], [3, 0.5, 1.73, -2, 0], [2, 0, 4.12, 0, 90], [2, 0, 4.12, 0, 270], [5, 0, 4.12, 5, 90], [4, 0, 4.1, 0, 90]] as const) {
+        const r = await ride(1 / hz);
+        const { g, pl, tr } = r;
+        const v = tr.vehicles[car]!;
+        const l = new THREE.Vector3();
+        tr.seat(v, new THREE.Vector3(x, y, z), BEND, RUN);
+        let up = 0;
+        let worst = 0;
+        for (let t = 0; t < 2.5; t += r.dt) {
+          g.cam.yaw = v.yaw + (way * Math.PI) / 180;
+          input.inject.move(0, t < 1.8 ? 1 : 0);
+          r.frame();
+          // (held up by the rail: no fall, and nothing under the boots)
+          up = tr.riding && pl.vel.y === 0 && paintUnder(tr.riding, tr.toLocal(tr.riding, pl.pos, l)) > 0.06 ? up + r.dt : 0;
+          worst = Math.max(worst, up);
+        }
+        if (worst > 0.1 || tr.riding !== v) off.push(`${NAMES[car]} ${x}, ${y}, ${z}, ${way} degrees: ${worst.toFixed(2)} s in the air, now on ${tr.riding?.model.kind} at ${l.toArray().map((n) => n.toFixed(2))}`);
+        input.inject.move(0, 0);
+      }
+      expect(off).toEqual([]);
+    }, 600_000);
+  }
+
+  // (seen in the opening: W held after the climb from the flat car, off the far side of the boxcar's roof and on in the air)
+  for (const hz of [60, 120]) {
+    it(`nobody gets further out than a foot over the drawn edge, on both sides of all eight cars, at ${hz} frames a second`, async () => {
+      const off: string[] = [];
+      let climbed = 0;
+      for (const car of [0, 1, 2, 3, 4, 5, 6, 7]) {
+        for (const side of [90, 270]) {
+          for (const climbs of car === 2 || car === 5 ? [false, true] : [false]) {
+            const r = await ride(1 / hz);
+            const { g, pl, tr, op } = r;
+            const v = tr.vehicles[car]!;
+            const from = tr.vehicles[car + 1]!;
+            const l = new THREE.Vector3();
+            const w = new THREE.Vector3();
+            const deck = v.model.decks[0]!;
+            tr.jump(BEND);
+            if (climbs) op.put(from, new THREE.Vector3(0, from.model.decks[0]!.y + 0.04, from.model.decks[0]!.maxZ - 0.3));
+            else op.put(v, new THREE.Vector3(0, deck.y + 0.04, (deck.minZ + deck.maxZ) / 2));
+            pl.vel.set(0, 0, 0);
+            let up = false;
+            let left = climbs ? 6 : 3;
+            for (let t = 0; t < left; t += r.dt) {
+              if (climbs && !up && t > 0.15 && tr.riding === from && pl.mode === 'move' && pl.grounded) tr.climb(v);
+              if (!up && t > 0.3 && tr.riding === v && pl.grounded && pl.pos.y > v.pos.y + deck.y - 0.5) (up = true), (climbed += Number(climbs)), (left = t + 3);
+              // (W held from the climb on, as the player holds it)
+              g.cam.yaw = v.yaw + (up ? (side * Math.PI) / 180 : 0);
+              input.inject.move(0, up ? 1 : 0);
+              r.frame();
+              if (!up) continue;
+              tr.toLocal(v, pl.pos, l);
+              const out = Math.max(l.x - deck.maxX, deck.minX - l.x);
+              // (the paint itself, and not only the deck's own numbers: a foot is 0.3 m)
+              let near = 9;
+              for (let x = l.x - 0.3; x <= l.x + 0.31; x += 0.1) {
+                const h = new THREE.Raycaster(new THREE.Vector3(x, l.y + 0.5, l.z), new THREE.Vector3(0, -1, 0), 0, 1.2).intersectObject(v.model.mesh, false)[0];
+                if (h) near = Math.min(near, Math.abs(x - l.x));
+              }
+              if (tr.riding !== v || out > 0.3 || near > 0.301) {
+                off.push(`${NAMES[car]}, ${side} degrees${climbs ? ', climbed' : ''}: ${out.toFixed(2)} m out, on ${tr.riding?.model.kind} at ${tr.toLocal(v, pl.pos, w).toArray().map((n) => n.toFixed(2))} after ${t.toFixed(2)} s`);
+                break;
+              }
+            }
+            if (!up) off.push(`${NAMES[car]}: never stood on it`);
+            input.inject.move(0, 0);
+          }
+        }
+      }
+      expect(off).toEqual([]);
+      expect(climbed).toBe(4);
+    }, 600_000);
+  }
 });
