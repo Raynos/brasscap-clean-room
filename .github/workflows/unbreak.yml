@@ -47,6 +47,29 @@ jobs:
           node docs/v3/checks/lib/serve.mjs > serve.log 2>&1 &
           sleep 2
           node docs/v3/checks/sound-leak.mjs nothing decode sfx loops lines calls places train stings hands music
+  # do the checks say so when nothing was broken? Each of these has to fail, and for the right reason.
+  honest:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      JUDGE_URL: http://127.0.0.1:5310/
+      JUDGE_CHROME: google-chrome
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - uses: actions/download-artifact@v4
+        with: { name: game }
+      - run: tar xf game.tar && rm game.tar
+      - run: |
+          node docs/v3/checks/lib/serve.mjs > serve.log 2>&1 &
+          sleep 2
+          for w in hidden sleep net; do
+            node docs/v3/checks/unbreak.mjs $w --unbroken --nodraw --screen=small | tee said.txt
+            grep -q "^FAIL .* really" said.txt || { echo "$w was not broken, and nothing was said"; exit 1; }
+          done
+          if node docs/v3/checks/unbreak.mjs nosuch --nodraw --screen=small; then echo "a case nobody knows, and all is well"; exit 1; fi
   break:
     needs: build
     runs-on: ubuntu-latest
