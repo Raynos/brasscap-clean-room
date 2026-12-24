@@ -59,6 +59,8 @@ const PASS_STOP = 1.6;
 /** The Halt and Boot Hill have people about while the drifter is this near, and they stay down this long after a fight. */
 const AWAY = { r: 90, high: 30, down: 5, fight: 60 };
 const FIGHT_NEAR = 40;
+/** Seconds between two strokes of the clip `work` (chars/humanAnim.ts). */
+const HAMMER = 1.1;
 const WALKS: Record<string, HumanAnim['walk']> = {
   townsman_a: 'old', townswoman_a: 'brisk', townsman_b: 'heavy', miner: 'tired',
 };
@@ -89,6 +91,8 @@ export interface Folk extends Turns {
   /** One with a place in the street (data/town-people.ts), and whether they are at it or on their way to or from a door. */
   part?: Part;
   there?: boolean;
+  /** The day's run was open, or a foe of it alive, when the drifter was last by: they come once the drifter has been away. */
+  kept?: boolean;
   /** They went in from something, and come out by the door again; and are on their way back to their place. */
   fled?: boolean;
   back?: boolean;
@@ -254,10 +258,15 @@ export class TownLife {
       const place = f.part?.place;
       if (!place || place === 'street') continue;
       const at = STAGE_PLACES[place];
-      const here = Math.abs(p.y - PLACE_Y[place]) < AWAY.high && Math.hypot(p.x - at.x, p.z - at.z) < AWAY.r;
+      const here = Math.abs(p.y - (f.part!.y ?? PLACE_Y[place])) < AWAY.high && Math.hypot(p.x - at.x, p.z - at.z) < AWAY.r;
       if (!here || (scene && !scene.free) || !during({ ...f.part!, place }, g.world.dresser.stages[place])) {
         if (f.out) this.goIn(f);
+        if (!here) f.kept = false;
         continue;
+      }
+      if (f.part!.daily && !f.out) {
+        f.kept ||= g.rpg.daily.open(f.part!.daily) || this.foeBy(f.part!);
+        if (f.kept) continue;
       }
       if (!f.out) {
         if (!townSettled() || (built && !f.human)) continue;
@@ -277,6 +286,11 @@ export class TownLife {
         if (t >= 0) this.atPlace(f, t);
       }
     }
+  }
+
+  /** Is one of the day's run left alive near where they would stand? */
+  private foeBy(part: Part): boolean {
+    return this.game.mobs.list.some((m) => !m.dead && m.camp.startsWith(`${part.daily}.`) && Math.hypot(m.wpos.x - part.at.x, m.wpos.y - part.y!, m.wpos.z - part.at.z) < FIGHT_NEAR);
   }
 
   /** The seconds one who is out thinks and moves for in this frame, under 0 when it is not their turn (chars/pace.ts). */
@@ -493,7 +507,7 @@ export class TownLife {
     else {
       const land = g.terrain.heightAt(f.pos.x, f.pos.z);
       // (the first look is from over whatever they may stand on: a boardwalk, the platform)
-      const from = !now ? f.groundY + 1.6 : (f.part?.place === 'hill' ? land : PLACE_Y[f.part?.place ?? 'street']) + 3;
+      const from = !now ? f.groundY + 1.6 : (f.part?.place === 'hill' ? land : f.part?.y ?? PLACE_Y[f.part?.place ?? 'street']) + (f.part?.y ? 1 : 3);
       const gy = g.physics.groundY(f.pos.x, from, f.pos.z, now ? 8 : 4);
       f.groundY = gy > -Infinity ? gy : land;
     }
@@ -549,6 +563,8 @@ export class TownLife {
     const root = f.human!.root;
     root.position.copy(f.pos);
     root.rotation.y = f.yaw;
+    // (a hammer is heard, on the beat of the clip that swings it)
+    if (part.act === 'work' && near < 28 && level && Math.floor(f.t / HAMMER) !== Math.floor((f.t - dt) / HAMMER) && Math.sin(f.t * 0.7) > -0.3) g.sound.cue('impact_wood', f.pos, 0.3);
     // (on a phone they have had their turn already, and out of the picture nobody is posed)
     if (tier.midRate && f.sees === false) return;
     const every = tier.midRate || near < 30 ? 1 : near < 60 ? 2 : 4;

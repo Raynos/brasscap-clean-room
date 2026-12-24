@@ -118,6 +118,8 @@ export class SetBack implements System {
     this.t = -1;
     // (once the place is solid round him, find the lens some room)
     g.cam.arrive(pl, this.to!.yaw);
+    // (and nobody falls on one who is getting up: four coyotes had them before they knew where they were)
+    g.mobs.overlook(SETBACK.rise + 4);
     pl.anim.stopAll();
     pl.anim.getUp();
     pl.rising = SETBACK.rise;

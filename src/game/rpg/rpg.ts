@@ -31,6 +31,7 @@ import {
   boardMarker,
   buildConversation,
   seatedLens,
+  wakeYaw,
   discoveryBanner,
   CLAIM,
   discoveryLine,
@@ -190,6 +191,7 @@ export class Rpg implements System {
       travel: (id) => this.travel(id),
       play: (name) => bus.emit('sfx', { name }),
       onFps: (on) => { g.fps.on = on; },
+      onBar: (always) => { g.hud.bar.always = always; },
       onVolume: (m, mu, s, v) => (g as unknown as { sound?: VolumeSink }).sound?.setVolumes(m, mu, s, v),
       say: (id, words) => {
         const drifter = Number(st.getFlag('drifter') ?? 0);
@@ -659,6 +661,18 @@ export class Rpg implements System {
       return;
     }
     g.unstuck.placeLoaded(l.spot, l.was);
+    this.faceNext();
+  }
+
+  /** Awake, and looking the way the story goes: it was one and the same way for everybody, as often as not their back to it. */
+  private faceNext(): void {
+    const g = this.game, p = g.player.pos;
+    const main = this.quests.waypoints().find((w) => !!w.questId && this.quests.def(w.questId)?.kind === 'main');
+    if (!main || g.train?.riding) return;
+    const yaw = wakeYaw(p, main, (a) => g.physics.lineOfSight(_aim.set(p.x, p.y + 1.6, p.z), _to.set(p.x - Math.sin(a) * 4, p.y + 2, p.z - Math.cos(a) * 4)));
+    if (yaw === null) return;
+    g.player.yaw = yaw;
+    g.cam.director.cutTo(yaw);
   }
 
   // ================================================================== discovery, regions, scripts

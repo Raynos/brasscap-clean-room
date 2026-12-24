@@ -23,7 +23,7 @@ export const SFX_NAMES = [
   // horse
   'hoof', 'hoof_rock', 'hoof_wood', 'whinny', 'snort', 'mount', 'tack', 'breath', 'mare_bell',
   // train
-  'whistle', 'whistle_long', 'whistle_short', 'knock_iron', 'train_bell', 'brake_screech', 'coupler_clank', 'steam_burst',
+  'whistle', 'whistle_long', 'whistle_short', 'whistle_1', 'whistle_2', 'whistle_3', 'whistle_4', 'knock_iron', 'train_bell', 'brake_screech', 'coupler_clank', 'steam_burst',
   // creatures
   'coyote_howl', 'coyote_yip', 'growl', 'rattle', 'snake_hiss',
   'wyrm_roar', 'wyrm_burst', 'vulture_screech', 'bat_squeak',
@@ -32,7 +32,7 @@ export const SFX_NAMES = [
   // people
   'grunt', 'pain', 'death', 'shout',
   // world
-  'bell_toll', 'crow', 'wind_gust', 'thunder_far', 'creak', 'pick_clink',
+  'bell_toll', 'gate_bell', 'crow', 'wind_gust', 'thunder_far', 'creak', 'pick_clink',
   'drip', 'rockfall', 'door', 'batwing', 'piano_roll', 'fiddle_reel', 'fiddle_tune', 'chest_open', 'glass_break', 'target_ding',
   // one scene each (game/foley.ts)
   'wicks', 'seam_open', 'plates_move', 'glasses', 'intake',

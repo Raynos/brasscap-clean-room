@@ -23,22 +23,35 @@ export function stageOf(quests: Readonly<Record<string, { state: string } | unde
   return at;
 }
 
-/** Three places change, each by itself: one that is being looked at waits. */
-export type StagePlace = 'street' | 'halt' | 'hill';
+/** Five places change, each by itself: one that is being looked at waits. */
+export type StagePlace = 'street' | 'halt' | 'hill' | 'houses' | 'mission';
+
+/**
+ * The stage a place is due. The two strongholds know only whether the story has won them (2 and on) or not: the
+ * Mission with the bell, as the town, and the Hanging Houses with a quest of their own.
+ */
+export function stageAt(place: StagePlace, quests: Parameters<typeof stageOf>[0]): Stage {
+  const town = stageOf(quests);
+  return place === 'houses' && quests.mq09?.state !== 'done' ? 1 : town;
+}
 
 /** Where each is, and how far off one must be for it to change unseen (metres; `y`: or so far over or under it). */
 export const STAGE_PLACES: Readonly<Record<StagePlace, { x: number; z: number; y: number; far: number }>> = {
   street: { x: 228, z: 90, y: 250, far: 230 },
   halt: { x: 260, z: 208, y: 19, far: 190 },
   hill: { x: 140, z: 222, y: 250, far: 190 },
+  houses: { x: 96, z: 305, y: 140, far: 190 },
+  mission: { x: 100, z: 236, y: 300, far: 190 },
 };
+/** Seen across half the zone, on a cliff and on a butte: these wait until the eye is turned away as well. */
+export const ALOFT: ReadonlySet<StagePlace> = new Set(['houses', 'mission']);
 /** So far above or below a place, there is rock between. */
 export const STOREYS = 90;
 
 /** May `place` change while one stands at (x, y, z)? */
 export function unseenFrom(place: StagePlace, x: number, y: number, z: number): boolean {
   const p = STAGE_PLACES[place];
-  return Math.hypot(x - p.x, z - p.z) > p.far || (Math.abs(y - p.y) > STOREYS && place !== 'halt');
+  return Math.hypot(x - p.x, z - p.z) > p.far || (Math.abs(y - p.y) > STOREYS && place !== 'halt' && !ALOFT.has(place));
 }
 
 /** From which stage of a place to which something is there. */
@@ -115,6 +128,14 @@ export const STANDS = {
     'hill-chapel-frame': [3, 3],
     'hill-chapel': [4, 4],
     'hill-crew': [4, 4],
+  }),
+  ...span('houses')({
+    'houses-held': [1, 1],
+    'houses-won': [2, 4],
+  }),
+  ...span('mission')({
+    'mission-held': [1, 1],
+    'mission-won': [2, 4],
   }),
 } satisfies Record<string, When>;
 export type StandKey = keyof typeof STANDS;
