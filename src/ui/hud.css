@@ -499,9 +499,8 @@
   padding-left: 2px;
 }
 #ui .money .ic {
-  width: 12px;
-  height: 12px;
-  color: #dfe3e8;
+  width: 15px;
+  height: 15px;
 }
 /* At rest (calm: full health, no fight) a phone puts the bar and the dodge pips away, and the purse
    draws in beside the badge so the two are one piece, not a badge and a coin 150 px apart. The
@@ -577,8 +576,8 @@
   gap: 5px;
 }
 #ui.desktop > .plate .money .ic {
-  width: 17px;
-  height: 17px;
+  width: 19px;
+  height: 19px;
 }
 /* (#ui > .xp: the bar only. A floating "+45 XP" is a span.xp in .nums, and took this rule's
    track with it: a dark line the width of the screen at the height of every kill.) */
