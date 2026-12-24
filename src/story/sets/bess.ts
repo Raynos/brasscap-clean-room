@@ -93,8 +93,8 @@ export class BessSet extends SceneSet {
     // Only the hand and shovel are in the first picture.
     if ('pin' in this.her.human) this.her.human.pin = up ? null : 'mid';
     const a = this.her.anim;
-    if (a.acting?.name !== CLIP) a.play(CLIP);
-    a.scrub(CLIP, Math.min(0.999, t / LONG));
+    // (`stage`, not `play`: somebody who is only playing a clip never changes into a body that comes late)
+    this.her.stage(CLIP, Math.min(0.999, t / LONG));
     const marks = a.acting?.marks;
     if (marks?.shovel && this.shovel.parent !== marks.shovel) marks.shovel.add(this.shovel);
     if (marks?.maul && this.maul.parent !== marks.maul) marks.maul.add(this.maul);

@@ -416,6 +416,70 @@ def knot_of(at, r, size=(33, 27, 23), many=40, ends=7, grey=.7):
     return out
 
 
+def short(skull, hat, seed=5, planes=False, high=9., many=230, long=(34, 56), part=22., grey=.2, curl=1., brow=0., thin=0., side=0.):
+    """a man's hair, cut short and worn without a hat: a close ground of it, and short locks from a parting (`part`, degrees from the
+    middle, + to their left) down to both sides, back over the crown and forward at the brow. `high`: how full it stands, mm;
+    `brow`: how far the hairline has gone back, degrees; `thin`: 0 to 1, how bare the crown is; `side`: how far it comes down before the ear"""
+    r = np.random.default_rng(seed)
+    line_ = lambda a: np.interp(np.abs(a), [0, 20, 38, 52, 62, 72, 84, 98, 112, 140, 180], [32 + brow, 32.5 + brow, 28 + brow * .8, 15, 1 - side, -3 - side, 4, 2, -16, -33, -38]) + 1.6 * np.sin(np.asarray(a, float) * .23 + seed)
+
+    def full(d):
+        az, el = np.degrees(np.arctan2(d[..., 0], d[..., 2])), np.degrees(np.arcsin(np.clip(d[..., 1], -1, 1)))
+        k = np.clip((el - line_(az)) / 26, 0, 1)
+        top = np.clip((el - 15) / 40, 0, 1)
+        return (k * (2 - k)) ** .8 * high * (.42 + .58 * top)
+
+    def ground(u, v):
+        az = u * 360 - 180
+        lo = float(line_(az)) - 1
+        d = way(az, lo + (90 - lo) * v)
+        return C + d * (float(skull(d)) - .9 + (float(full(d)) * .62 + .7 if v > 0 else 0))
+    P, T, N, U = grid(48, 12, ground)
+    if (N * (P - C)).sum() < 0:
+        T, N = T[:, ::-1], -N
+    ok = np.linalg.norm(np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]), axis=1) > 1e-6
+    n = P - C
+    n /= np.linalg.norm(n, axis=1, keepdims=True)
+    down = np.array([0, -1., -.5]) - n * (n @ np.array([0, -1., -.5]))[:, None]
+    out = [Piece(P, T[ok], N, U[:, ::-1] * [9, 1], lock=np.tile([8 / 255, .4, .55, .12 * grey], (len(P), 1)), along=down / (np.linalg.norm(down, axis=1, keepdims=True) + 1e-6))]
+    p0 = np.radians(part)
+    for i in range(many):
+        # roots spread evenly over the head (a sunflower's way), the ones low down first, so that the upper lie over them
+        h = 1 - 1.42 * (many - i - .5) / many
+        a = np.degrees((i * 2.39996) % (2 * np.pi)) - 180
+        el = np.degrees(np.arcsin(np.clip(h, -1, 1)))
+        if el < line_(a) + 1 or r.uniform() < thin * np.clip((el - 40) / 20, 0, 1):
+            continue
+        d0 = way(a, el)
+        x = np.arctan2(d0[0], max(d0[1], .05)) - p0   # which side of the parting it is
+        g = 1 if x > 0 else -1
+        top = np.clip((el - 25) / 35, 0, 1)
+        front = np.clip((d0[2] - .1) / .5, 0, 1)
+        way_ = np.array([g * (1 + .5 * top), -.75 + .3 * front, -.75 + .35 * front]) * [1, 1, 1] + r.normal(0, .22, 3)
+        way_ -= d0 * (way_ @ d0)
+        way_ /= np.linalg.norm(way_)
+        m = 7
+        s = np.linspace(0, 1, m)
+        L = r.uniform(*long) * (.62 + .38 * top) / 98
+        swing = np.cross(d0, way_)
+        q = d0 + (way_[None] * s[:, None] + swing[None] * (.10 * curl * np.sin(s * 3.4 + r.uniform(0, 6)))[:, None]) * L
+        d = q / np.linalg.norm(q, axis=1, keepdims=True)
+        lift = full(d) * .72 + np.sin(np.pi * np.clip(s * .92 + .04, 0, 1)) * r.uniform(1.6, 4.2) * (.5 + .5 * top) + .5
+        line = C + d * (skull(d) + lift)[:, None]
+        w = r.uniform(12, 20) * np.interp(s, [0, .2, .7, 1], [.7, 1, .8, .3])
+        out.append(strip(line, d, w, r.choice((1, 2, 3, 4)), r.uniform(), float(np.clip(r.beta(1.2, 3) * 1.4, .02, .95)) * grey, across=2, bend=.16, v0=.03, v1=.96))
+    # the fringe: fine locks out of the skin all along the brow, up and over the edge of the rest, so that it has no rim
+    for i in range(64):
+        a = np.linspace(-66, 66, 64)[i] + r.normal(0, 1)
+        g = 1 if a > part else -1
+        s = np.linspace(0, 1, 7)
+        el = float(line_(a)) + r.uniform(-3.5, 1) + r.uniform(16, 26) * s
+        d = way(a + g * r.uniform(8, 22) * s ** 1.3, el)
+        line = C + d * (skull(d) + np.maximum(full(d) * .9 + 1.2, 0) * np.clip(s * 3, 0, 1) - .4 + r.uniform(1, 3) * np.sin(np.pi * s))[:, None]
+        out.append(strip(line, d, r.uniform(9, 15) * np.interp(s, [0, .25, .8, 1], [.6, 1, .8, .3]), r.choice((3, 4, 5)), r.uniform(), float(np.clip(r.beta(1.2, 3) * 1.2, .02, .95)) * grey, across=1, bend=.1, v0=.03, v1=.96))
+    return joined(out)
+
+
 def piled(skull, hat, seed=5, planes=False, high=24., wide=17., many=104, broad=84, ringlets=13, grey=1., curl=1., knot=(0, -46., -172.), streak=(46, 80), part=-9.):
     """hair no hat hides: brushed up from the brow and the temples in full waves, over the crown and back into a low knot, with
     ringlets let down before the ears. `high`, `wide`: how full it stands on the crown and at the sides, mm; `streak`: where, in
