@@ -10,6 +10,7 @@ import { cameFrom, PARRY, PERFECT, reactionOf, REPRIEVE, strainOf } from '../blo
 import * as THREE from 'three';
 import { turn } from '../../chars/pace';
 import { fall, often } from '../frames';
+import type { Burst } from '../vfx';
 import { bus } from '../../core/events';
 import { Rng } from '../../core/noise';
 import { isDeck } from '../data/dungeon-spawns';
