@@ -47,6 +47,8 @@ try {
         const a = await at();
         await sleep(Number(opt('secs', 1.5)) * 1000);
         const b = await at(), n = b[1] - a[1];
+        await P.inPlay(name, { at: [x, z] });
+        if (!(n > 0) || !(b[0] > a[0])) throw new Error(`no number for ${name}: ${n} frames, and the chip's own clock went on by ${(b[0] - a[0]).toFixed(2)} ms`);
         got.get(name).push({ chip: (b[0] - a[0]) / n, fps: (n * 1000) / (b[2] - a[2]), js: (b[3] - a[3]) / n, draws: b[4], tris: b[5], w: b[6], h: b[7] });
         if (opt('shots', '') && r === 0) await P.shot(join(OUT, `cost-${opt('shots')}-${name}-${spot.replace(/\W+/g, '_')}.jpg`), { px: 3, quality: 92 });
       }

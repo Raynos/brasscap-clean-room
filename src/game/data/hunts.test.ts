@@ -35,7 +35,7 @@ describe('hunts', () => {
       for (const o of q.objectives) {
         if (o.type !== 'kill' || !o.where) continue;
         const p = POIS.find((x) => x.id === o.where);
-        if (!p) continue;
+        if (!p) { short.push(q.id + ' "' + o.text + '": there is no place ' + o.where); continue; }
         const enemies = Array.isArray(o.enemy) ? o.enemy : [o.enemy];
         if (enemies.every((e) => STAGED.has(e))) continue;
         const n = placed(enemies, p.x, p.z, o.region);

@@ -8,6 +8,7 @@ import { launch, load, sleep } from './lib/chrome.mjs';
 const arg = (k, d) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
 const screen = arg('screen', 'small'), shots = arg('shots', '');
 const SPY = `(() => { const gaps = (window.__gaps = []); let t = 0; const go = (n) => { if (t) gaps.push([t, n - t]); t = n; requestAnimationFrame(go); }; requestAnimationFrame(go); })()`;
+const MODE = { map: 'map', bags: 'bags', rider: 'character', shop: 'shop' }; // (src/ui/panels.ts `Mode`)
 const B = await launch();
 let bad = 0;
 try {
@@ -28,9 +29,19 @@ try {
   await sleep(4000);
   const m = JSON.parse(await P.eval(`JSON.stringify(Object.fromEntries(performance.getEntriesByType('mark').filter((m) => m.name.startsWith('boot:')).map((m) => [m.name.slice(5), Math.round(m.startTime)])))`));
   console.log(`${screen}, load ${load()}; ready ${m.ready}: ${m.ready - m['warm start']} after the warm start, ${m.ready - m['gpu ready']} after the first picture`);
+  /** Is that sheet the one that is up? ('': none.) Without this an unopened sheet was the smoothest of all. */
+  const up = async (mode) => (await P.eval('__bc.game.rpg.panels.current ?? ""')) === mode;
+  /** Until that sheet is up and a frame has been drawn after it, 15 s at most: else a stop is written down to the next sheet. */
+  const settle = async (mode) => {
+    for (let i = 0; i < 150 && !(await up(mode)); i++) await sleep(100);
+    const t = await now();
+    for (let i = 0; i < 150 && !(await P.eval(`__gaps.some((g) => g[0] > ${t})`)); i++) await sleep(100);
+  };
+  await P.inPlay('the sheets');
   const frames = async (a, b) => JSON.parse(await P.eval(`JSON.stringify(__gaps.filter(([t, d]) => t + d > ${a} && t < ${b}).map((g) => g[1]))`)).map(Math.round);
   // (its usual long frame, one in twenty: a single stall of the game must not excuse a sheet)
-  const own = (await frames(quiet, await now())).sort((x, y) => x - y), shut = own[Math.floor(own.length * 0.95)] ?? 17;
+  const own = (await frames(quiet, await now())).sort((x, y) => x - y), shut = own[Math.floor(own.length * 0.95)];
+  if (!own.length) throw new Error('no number for the sheets: no frame was drawn with them shut');
   console.log(`sheets shut: one frame in twenty is ${shut} or longer, the longest ${own.at(-1)}`);
   for (const time of ['first', 'second']) {
     for (const [what, code] of [['map', 'KeyM'], ['bags', 'KeyB'], ['rider', 'KeyK'], ['shop', '']]) {
@@ -38,20 +49,27 @@ try {
       if (code) await tap(code);
       else await P.eval(`__bc.game.rpg.panels.openShop('shop_general', ''), 1`);
       await sleep(900);
+      await settle(MODE[what]);
+      const wrong = [];
+      if (!(await up(MODE[what]))) wrong.push('IT DID NOT OPEN');
       let there = '';
       if (what === 'rider') {
         for (let i = 0; i < 90 && !(await P.eval('__bc.game.hud.portrait?.ready === true')); i++) await sleep(100);
         there = `, portrait within ${Math.round((await now()) - a)}`;
+        if (!(await P.eval('__bc.game.hud.portrait?.ready === true'))) wrong.push('NO PORTRAIT');
       }
       const b = await now();
       if (shots && time === 'first') await P.shot(`${shots}/${what}.jpg`, { px: 3, quality: 90 });
       const c = await now();
       await tap(code || 'Escape');
       await sleep(600);
+      await settle('');
       const [open, close] = [await frames(a, b), await frames(c, await now())];
-      const worst = Math.max(...open, ...close), over = worst > 50.5 && worst > shut + 50;
+      if (!(await up(''))) wrong.push('IT DID NOT SHUT');
+      if (!open.length || !close.length) wrong.push('NO FRAMES');
+      const worst = Math.max(...open, ...close), over = (worst > 50.5 && worst > shut + 50) || wrong.length > 0;
       if (over) bad++;
-      console.log(`${over ? 'BAD' : 'ok '} ${time.padEnd(6)} ${what.padEnd(5)} longest ${worst} | opening ${open.filter((d) => d > 25).join(' ') || '-'} | shutting ${close.filter((d) => d > 25).join(' ') || '-'}${there}`);
+      console.log(`${over ? 'BAD' : 'ok '} ${time.padEnd(6)} ${what.padEnd(5)} longest ${worst} | opening ${open.filter((d) => d > 25).join(' ') || '-'} | shutting ${close.filter((d) => d > 25).join(' ') || '-'}${there}${wrong.length ? ` | ${wrong.join(', ')}` : ''}`);
     }
   }
   if (P.lines.length) bad++;

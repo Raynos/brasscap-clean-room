@@ -126,8 +126,7 @@ it('uses Story’s exact 20 Hz samples only for a matching read', () => {
   }
 });
 
-it('times an active speaker', () => {
-  if (!process.env.MOTION) return;
+it.runIf(!!process.env.MOTION)('times an active speaker (MOTION=1)', () => {
   const {anim,step} = actor();
   step(100);
   for (const before of [true,false]) {
@@ -138,6 +137,7 @@ it('times an active speaker', () => {
       step(178);
     }
     const {user,system} = process.threadCpuUsage(start);
+    expect(user).toBeGreaterThan(0);
     console.log(before?'loop':'speech', {cpuMs:(user+system)/5340000});
     anim.stop('talk');
     step(40);

@@ -62,13 +62,17 @@ describe('the rounded normals of the ground', () => {
     const pos = new Float32Array(read('terrain.pos.bin'));
     const idx = new Uint16Array(read('terrain.idx.bin'));
     const first = new Set(m.stream!.first);
+    let same = 0;
     for (const part of [m.chunks.filter((_, i) => first.has(i)), m.chunks.filter((_, i) => !first.has(i))]) {
       const got = await roundedNormals(pos, idx, [...part].reverse(), breather(Infinity));
       const want = plainly(pos, idx, part);
       for (const c of part) {
         if (Buffer.compare(new Uint8Array(got.buffer, c.vo * 4, c.v * 4), new Uint8Array(want.buffer, c.vo * 4, c.v * 4))) throw new Error(`chunk at ${c.vo} differs`);
+        same++;
       }
     }
+    expect(same).toBe(m.chunks.length);
+    expect(same).toBeGreaterThan(0);
   });
 
   it('are the same with a frame let through at every step', async () => {

@@ -79,10 +79,10 @@ try {
       for (const w of last.wrong) wrong.add(w);
     }
     const here = foe ? await P.eval(`+!!__bc.game.mobs.list.find((m) => m.def.id === '${foe}')`) : 1;
-    console.log(`${place}: ${last.bodies} bodies, ${last.worn} worn; ${here ? '' : 'THE FOE IS NOT HERE; '}${wrong.size} wrong`);
+    console.log(`${place}: ${last.bodies} bodies, ${last.worn} worn; ${here ? '' : 'THE FOE IS NOT HERE; '}${last.bodies ? '' : 'NOBODY IS HERE; '}${wrong.size} wrong`);
     for (const w of wrong) console.log('  WRONG', w);
     console.log('  never left out, on the scene itself:', Object.entries(last.free).map(([n, c]) => (c > 1 ? `${c} ` : '') + n).join(', ') || 'nothing');
-    bad += wrong.size + (here ? 0 : 1);
+    bad += wrong.size + (here && last.bodies ? 0 : 1);
     await P.close?.();
   }
 } finally {

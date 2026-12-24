@@ -103,6 +103,7 @@ describe('quest catalogue', () => {
 
   it('has an intro for every activity and a bounty for every poster', () => {
     const acts = [...design.slice(design.indexOf('## Activities'), design.indexOf('## Happenings')).matchAll(/`(act_[a-z_]+)`/g)].map((m) => m[1]!);
+    expect(acts.length, 'activities named in DESIGN.md').toBeGreaterThanOrEqual(5);
     const keys = new Set(QUESTS.flatMap((q) => q.objectives.flatMap((o) => (o.type === 'event' && o.key ? [o.key] : []))));
     const scripts = new Set(QUESTS.flatMap((q) => questScripts(q)));
     for (const a of acts) expect(keys.has(a) || [...scripts].some((s) => s.includes(a)), a).toBe(true);
@@ -236,10 +237,8 @@ describe('quest references resolve', () => {
   });
 
   it('only declares missing items that are really missing', () => {
-    for (const m of MISSING_ITEMS) {
-      expect(getDef(m.id), m.id).toBeUndefined();
-      expect(m.name && m.desc, m.id).toBeTruthy();
-    }
+    // (none are declared today: the list is compared whole, so that is looked at too)
+    expect(MISSING_ITEMS.filter((m) => getDef(m.id) || !m.name || !m.desc).map((m) => m.id)).toEqual([]);
   });
 });
 

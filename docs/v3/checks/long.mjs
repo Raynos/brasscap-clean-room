@@ -4,7 +4,7 @@
 // Keeps .shots/checks/long.json.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { HERE, launch, load } from './lib/chrome.mjs';
+import { HERE, known, launch, load } from './lib/chrome.mjs';
 
 const ROOT = join(HERE, '../../../..');
 const OUT = join(ROOT, '.shots/checks');
@@ -13,6 +13,7 @@ const FILE = join(OUT, 'long.json');
 const args = process.argv.slice(2);
 const want = args.filter((a) => !a.startsWith('--'));
 const opt = (n, d) => args.find((a) => a.startsWith(`--${n}=`))?.split('=')[1] ?? d;
+known(want, ['garbage', 'memory']);
 const on = (id) => !want.length || want.includes(id);
 const put = (id, v) => { const all = existsSync(FILE) ? JSON.parse(readFileSync(FILE, 'utf8')) : {}; all[id] = v; writeFileSync(FILE, JSON.stringify(all, null, 1)); console.log(`${id} [load ${load()}]`, JSON.stringify(v).slice(0, 3000)); };
 const KIT = readFileSync(join(HERE, 'kit.js'), 'utf8');
@@ -49,6 +50,7 @@ try {
     await stretch('guns', `k.clear(); k.at(300, k.ground(300, 60) + 0.1, 60); (${FOES})(4)`, '__k.fight({ keep: true })');
     await stretch('ride', `k.clear(); k.at(300, k.ground(300, 60) + 0.1, 60); const p = g.player.pos; g.horse.warp(p.x + 1.4, p.y, p.z, 0); __bc.input.inject.move(0, 0); setTimeout(() => __bc.input.inject.tap('mount'), 400); setTimeout(() => __bc.input.inject.move(0, 1), 2500)`, '');
     out.mounted = await P.eval('__bc.game.horse.mounted');
+    if (!out.mounted) throw new Error('no number for ride: he never got into the saddle');
     hear(P, 'garbage ' + screen);
     put('garbage_' + screen, out);
     await P.close();
@@ -59,6 +61,7 @@ try {
     await P.open('play&opening=none&lvl=8&gear&horse');
     await P.eval(KIT);
     const camps = JSON.parse(await P.eval(`JSON.stringify([...new Map(__bc.game.mobs.spawns.filter((s) => s.s.camp && s.s.y == null).map((s) => [s.s.camp.split('.')[0], [s.s.camp, s.s.x, s.s.z]])).values()])`));
+    if (camps.length < 5) throw new Error(`a tour of ${camps.length} camps is no tour`);
     const mem = async (name) => {
       await P.eval(`(() => { const g = __bc.game, k = __k; k.at(228, k.ground(228, 72) + 0.1, 72); __bc.input.inject.move(0, 0); })()`);
       await P.eval('__k.run(40)');

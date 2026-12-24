@@ -94,7 +94,7 @@ for (const SCREEN of opt('screen', 'both') === 'both' ? ['phone', 'mac'] : [opt(
       if (Date.now() - t0 > Number(opt('most', 88)) * 1000) { console.log('time is up'); break; }
     }
     console.log(P.lines.filter((l) => !/favicon|AudioContext/.test(l)).slice(0, 8).join('\n'));
-  } catch (e) { console.log('BROKE', e.message.slice(0, 900)); }
+  } catch (e) { console.log('BROKE', e.message.slice(0, 900)); process.exitCode = 1; }
   await P?.close();
   const out = join(OUT, `${part}${tag}-${SCREEN}.jpg`);
   if (files.length) execFileSync('montage', ['-font', '/System/Library/Fonts/Helvetica.ttc', '-pointsize', '18', '-fill', '#ddd', ...files, '-tile', SCREEN === 'phone' ? '8x' : '4x', '-geometry', SCREEN === 'phone' ? '240x+4+4' : '480x+4+4', '-background', '#111', out]);

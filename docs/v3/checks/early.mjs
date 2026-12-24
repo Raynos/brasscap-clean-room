@@ -34,6 +34,8 @@ try {
   const step = async (what) => {
     const s = JSON.parse(await P.eval(`(() => { const g = __bc.game, c = g.combat; return JSON.stringify([Math.round(performance.now()), c.vm.root.visible ? c.vm.cls : 'no gun', g.player.mode]); })()`));
     steps.push([s[0], what]);
+    // (what the frames are counted for has to have come about)
+    if ((/gun drawn|_/.test(what) && s[1] === 'no gun') || (what === 'mare' && s[2] !== 'ride')) { bad++; console.log(`  NOT DONE: ${what}`); }
     console.log(`  ${s[0]} ${what}: ${s[1]}, ${s[2]}`);
   };
   const spawn = (ids, ahead) => P.eval(`(() => { const g = __bc.game, p = g.player.pos, y = g.cam.yaw; let i = 0; for (const id of ${JSON.stringify(ids)}) { const m = g.mobs.spawn(id, p.x + Math.sin(y) * ${ahead} + (i++ - ${(ids.length - 1) / 2}) * 1.4, p.y, p.z + Math.cos(y) * ${ahead}, y + Math.PI, { camp: 'judge', level: 3, rare: false }); if (!m) throw new Error(id + ' did not come'); } return 1; })()`);

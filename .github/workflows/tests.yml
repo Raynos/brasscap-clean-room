@@ -1,5 +1,5 @@
-# Every test, on GitHub's machines instead of somebody's laptop. The world is baked first: some tests pass
-# silently without it.
+# Every test, on GitHub's machines instead of somebody's laptop. The world is baked first; without it, or with any
+# test skipped or without one `expect`, the run fails (tools/honest-tests.ts).
 name: tests
 on:
   push:

@@ -31,7 +31,9 @@ function table(): string {
 
 describe('level pacing', () => {
   it.runIf(!!process.env.PACING)('prints the table (PACING=1)', () => {
-    console.log(table());
+    const text = table();
+    console.log(text);
+    expect(text).toBeTruthy();
   });
 
   for (const taste of ['even', 'odd'] as const) {

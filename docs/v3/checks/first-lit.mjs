@@ -30,5 +30,6 @@ try {
   const lit = rows.findIndex((r, i) => dim >= 0 && i >= dim && r.light > end * 0.8);
   const r = { load: [before, load()], playableMs: game, blackFrom: rows[dark]?.t ?? null, dimFrom: rows[dim]?.t ?? null, litFrom: rows[lit]?.t ?? null };
   writeFileSync(join(D, 'rows.json'), JSON.stringify({ ...r, rows }, null, 1));
+  if (r.litFrom === null || !game) throw new Error('it was never seen to go dark and come up again: ' + JSON.stringify(r));
   console.log(JSON.stringify(r));
 } finally { await B.close(); }

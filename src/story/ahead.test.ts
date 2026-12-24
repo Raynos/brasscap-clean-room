@@ -27,6 +27,7 @@ describe('people fetched ahead', () => {
     const plays: [string, string][] = [['mq05.4', 'deacon'], ['mq08.3', 'bess'], ['mq09.3', 'hobb'], ['mq11.5', 'scales'], ['mq12.7', 'crowe'], ['mq12.10', 'wakes'], ['mq13.2', 'aboard']];
     for (const q of QUESTS) for (const [i, o] of q.objectives.entries()) if (o.type === 'event' && o.key?.startsWith('scene:')) plays.push([`${q.id}.${i}`, o.key.slice(6)]);
     expect(plays.length).toBeGreaterThan(8);
+    expect(plays.filter(([, id]) => brought.get(id)?.length).length, 'scenes that bring somebody').toBeGreaterThan(3);
     for (const [step, id] of plays) {
       const who = brought.get(id) ?? [];
       const [q, n] = step.split('.');

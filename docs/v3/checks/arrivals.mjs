@@ -20,6 +20,7 @@ const guns = [...new Map(one('src/game/data/weapons.ts', /^  w\('(\w+)', '(\w+)'
 
 const GAPS = `(() => { const G = window.__gaps = []; let t = 0; const go = (n) => { if (t) G.push(n - t); t = n; requestAnimationFrame(go); }; requestAnimationFrame(go); })()`;
 const B = await launch();
+const wrong = []; // (what was to be looked at and did not come about: then the picture and the count are of something else)
 let bad = 0;
 try {
   const P = await B.page({ screen: opt('screen', 'desktop'), clock: false, before: GAPS });
@@ -46,6 +47,8 @@ try {
     if (files.length) execFileSync('magick', ['montage', ...files, '-tile', '6x', '-geometry', '420x+2+2', '-background', '#222', '-quality', '82', join(OUT, `${part}.jpg`)]);
     const r = JSON.parse(await P.eval(`JSON.stringify({ gaps: __gaps, missed: __bc.game.gfx.renderer.firsts?.missed ?? null })`));
     bad += r.missed?.length ?? 0;
+    if (r.missed === null) wrong.push(`${part}: the game does not say what held a frame`);
+    if (!r.gaps.length || !files.length) wrong.push(`${part}: nothing was drawn`);
     const long = r.gaps.filter((g) => g > 33.4).sort((a, b) => b - a);
     console.log(`${part.padEnd(8)} ${files.length} pictures, ${r.gaps.length} frames, over 33 ms: ${long.length} (${long.slice(0, 6).map(Math.round).join(', ')})  held a frame: ${r.missed === null ? 'not known' : r.missed.length ? r.missed.join(', ') : 'none'}`);
   };
@@ -68,6 +71,7 @@ try {
     await tap('KeyV'); await sleep(1500);
     for (let i = 0; i < 8 && !(await P.eval(`__bc.game.player.mode === 'ride'`)); i++) { await P.eval(`(() => { const g = __bc.game, h = g.horse.pos ?? g.horse.body.root.position; __k.at(h.x + 1.2, h.y + 0.1, h.z, g.cam.yaw); return 1; })()`); await sleep(250); await tap('KeyV'); await sleep(700); }
     const mode = await P.eval('__bc.game.player.mode');
+    if (mode !== 'ride') wrong.push('gallop: he is not in the saddle');
     await P.eval(`(() => { const g = __bc.game; g.cam.yaw = Math.atan2(232 - g.player.pos.x, 90 - g.player.pos.z); return 1; })()`);
     await take('gallop', async () => { await key('rawKeyDown', 'ShiftLeft'); await key('rawKeyDown', 'KeyW'); await sleep(7000); await key('keyUp', 'KeyW'); await key('keyUp', 'ShiftLeft'); });
     console.log(`   (${mode}, ended at ${await P.eval('[__bc.game.player.pos.x, __bc.game.player.pos.z].map(Math.round).join()')})`);
@@ -109,6 +113,7 @@ try {
         await sleep(330);
       }
     });
+    if (!said.includes('ok')) wrong.push('foes: none of them came');
     console.log(`   (${ids.join(' ')}) ${said.filter((x) => x !== 'ok').join(', ')}`);
     await P.eval('__k.clear(), 1');
   }
@@ -123,12 +128,13 @@ try {
       talking = await P.eval(`!!__bc.game.rpg.talkWith`);
     });
     console.log(`   (${at[4]})`);
-    if (!talking) { bad++; console.log('   the talk did not open: these pictures show nothing of it'); }
+    if (!talking) { wrong.push('talk: it did not open'); console.log('   the talk did not open: these pictures show nothing of it'); }
     else { await tap('Escape'); await sleep(500); }
   }
   for (const id of opt('scene', 'ledger,wakes').split(',')) if (parts.includes('scene')) {
     let ok;
     await take(`scene-${id}`, async () => { ok = await P.eval(`(() => { try { return __bc.game.story.play('${id}'); } catch { return false; } })()`); await sleep(Number(opt('secs', 7)) * 1000); });
+    if (!ok) wrong.push(`scene ${id}: it did not start`);
     console.log(`   (${id} ${ok ? 'played' : 'did not start'})`);
     await P.eval(`(() => { const d = __bc.game.story.director; d.skip?.(); if (d.scene) d.cancel?.(); return 1; })()`); await sleep(1200);
   }
@@ -138,6 +144,8 @@ try {
   const said = [...new Set(P.lines ?? [])];
   console.log(said.length ? `console: ${said.slice(0, 8).join('\n   ')}` : 'console: nothing');
   console.log(bad ? `${bad} things held a frame` : 'nothing held a frame');
+  if (wrong.length) console.log(`NOT DONE: ${wrong.join('; ')}`);
+  if (bad || wrong.length) process.exitCode = 1;
 } finally {
   await B.close();
 }

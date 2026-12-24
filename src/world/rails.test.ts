@@ -3,10 +3,10 @@
 // ways down that are meant, and stops a drifter who runs into it, though he
 // can jump it.
 import RAPIER from '@dimforge/rapier3d-compat';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { BAKE_DIR } from './heightfield.node';
+import { BAKE_DIR, hasBake } from './heightfield.node';
 import { RAIL_GAPS, RAILS, type RailSegment } from './rails-data';
 import { HAND_RAILS } from './rails-hand';
 import { GUARD, guardBox, guardSolid, segDistance, segLength, type GuardSolid } from './rails-logic';
@@ -21,8 +21,7 @@ const MAX_SLOPE = 54;
 
 /** The baked rock, as the game collides with it (world/terrain.ts, physics.ts), in one Rapier world. */
 let rock: RAPIER.World | null = null;
-function loadRock(): RAPIER.World | null {
-  if (!existsSync(join(BAKE_DIR, 'terrain.pos.bin'))) return null;
+function loadRock(): RAPIER.World {
   const m = JSON.parse(readFileSync(join(BAKE_DIR, 'manifest.json'), 'utf8')) as { chunks: { v: number; i: number; vo: number; io: number }[] };
   const pb = readFileSync(join(BAKE_DIR, 'terrain.pos.bin'));
   const ib = readFileSync(join(BAKE_DIR, 'terrain.idx.bin'));
@@ -64,10 +63,9 @@ describe('rail segments', () => {
     expect(shut).toEqual([]);
   });
 
-  it('stand on walkable ground: rock under them, or something built over it, never buried', async () => {
+  it.skipIf(!hasBake())('stand on walkable ground: rock under them, or something built over it, never buried', async () => {
     await RAPIER.init();
     rock ??= loadRock();
-    if (!rock) return; // no bake in this checkout
     const bad: string[] = [];
     const steep = Math.tan((MAX_SLOPE * Math.PI) / 180);
     for (const s of RAILS) {
@@ -90,10 +88,9 @@ describe('rail segments', () => {
     expect(bad).toEqual([]);
   }, 900_000);
 
-  it('stand on rock for the most part: built ground is decks, bridges and porches, not a habit', async () => {
+  it.skipIf(!hasBake())('stand on rock for the most part: built ground is decks, bridges and porches, not a habit', async () => {
     await RAPIER.init();
     rock ??= loadRock();
-    if (!rock) return;
     let onRock = 0;
     for (const s of RAILS) {
       const mid = [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2, (s.a[2] + s.b[2]) / 2];
