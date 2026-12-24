@@ -52,6 +52,7 @@ export class Major {
 
   private major(): Steed {
     if (!this.black) {
+      const start = performance.now();
       this.black = new Steed({ ...STEEDS.horse_black!, blaze: true, socks: 8, tack: { leather: 0x2c1e18, blanket: [0x1d3a5c, 0xe0c27a, 0x1d3a5c, 0x14100e], roll: 0x3a4a5a } }, 23);
       const root = this.black.root;
       root.name = 'Major';
@@ -60,6 +61,7 @@ export class Major {
       root.visible = false;
       castsDynamic(root);
       this.g.gfx.scene.add(root);
+      performance.measure('major:made', { start });
     }
     return this.black;
   }

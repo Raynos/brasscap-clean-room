@@ -1,7 +1,7 @@
 // What the player's money puts in the world, built and stepped with nothing round it: that it can be made at all (the game
 // does not start when it cannot), and that what is bought is there again when it is made anew from the save.
 import * as THREE from 'three';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bus } from '../../core/events';
 import type { Game } from '../game';
 import { SPOTS } from '../data/want-spots';
@@ -10,6 +10,15 @@ import { PlayerState } from '../rules/player-state';
 import { normalizeSave } from '../rules/save';
 import { Wants } from './wants';
 import { isPlate, PLATE } from './want-shapes';
+
+const studio = vi.hoisted(() => ({ set: 0, struck: 0, plate: '7' }));
+vi.mock('../../ui/photograph', () => ({
+  Sitting: class {
+    constructor() { studio.set++; }
+    end() { studio.struck++; }
+    take() { return Promise.resolve(studio.plate); }
+  },
+}));
 
 afterEach(() => bus.clear());
 
@@ -48,6 +57,37 @@ function owner(): PlayerState {
   for (const x of WANTS) st.setFlag(wantFlag(x.id), x.id === 'gun' ? 'revolver:0' : x.id === 'photo' ? '7'.repeat(PLATE.w * PLATE.h) : 1);
   return new PlayerState(normalizeSave(JSON.parse(JSON.stringify(st.save))));
 }
+
+describe('the photograph', () => {
+  it('is made ready when the saloon\u2019s counter opens, once, and struck when it shuts unsold', async () => {
+    const st = owner();
+    st.setFlag(wantFlag('photo'), 0);
+    const w = around(st, 0, 0), panels = w.g.rpg.panels as { atShop: string | null };
+    const wants = boot(w.g), frame = () => w.g.uiSystems.forEach((s) => s.update(0.016));
+    Object.assign(studio, { set: 0, struck: 0 });
+    panels.atShop = 'shop_general';
+    frame();
+    expect(studio.set).toBe(0);
+    panels.atShop = 'shop_saloon';
+    frame();
+    frame();
+    expect(studio).toMatchObject({ set: 1, struck: 0 });
+    panels.atShop = null;
+    frame();
+    expect(studio).toMatchObject({ set: 1, struck: 1 });
+    // paid for: taken with what was made ready, and kept
+    panels.atShop = 'shop_saloon';
+    frame();
+    st.setFlag(wantFlag('photo'), 1);
+    panels.atShop = null;
+    frame();
+    wants.update(0.016);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(studio).toMatchObject({ set: 2, struck: 1 });
+    expect(st.getFlag(wantFlag('photo'))).toBe('7');
+  });
+});
 
 describe('what money puts up', () => {
   const places = [['saloon', 238.6, 75.2], ...Object.entries(SPOTS).map(([k, p]) => [k, p.x, p.z] as const)] as const;
