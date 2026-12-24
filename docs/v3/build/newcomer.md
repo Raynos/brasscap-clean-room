@@ -77,11 +77,48 @@ hash, or left, with the reason. The times are seconds of play.
   view looks. In a test, 8 s of W past three coyotes went 6 m; now it is 43 m.
   The view still turns to a foe behind for whoever stands or fights.
 - **370, nine bullets for a coyote.** Left: the balance of fights is not mine.
+- **366, 486, 610, the cross is lost on sand and red ground.** Mended
+  (95a0cb19): it has a hard dark edge, and grows with the window at a desk.
+- **358, 437, 581, Continue has my back to where I was going.** Mended
+  (89b1f277): one wakes looking toward the next step of the story.
+- **414, "Walk out to the Pruitt place", where?** Mended (95a0cb19): "Walk out
+  to the Pruitt farm, west of town".
+- **453, SHOOTING GALLERY over a farm.** Mended (7c2b5190), with the cards of
+  the town: it is a line at the side.
+- **388, 597, a chest beside each dead foe.** Left: it is where the loot lies.
+- **333, a lady in blue inside my shoulder.** Left: the crowd is not mine.
+- **446, 573, signs in a fight without a word.** Left: they belong to the
+  fights, and a word for each would be one more line on the glass.
 - **150, "Take the coffee".** Mended (v31/welcome): "Speak to Deputy Amos
   Clay", and he stands before you at the foot of Main Street, cup in hand. He
   had been left by the lift, a hundred feet behind.
 - **The title says "Your horse is saddled".** Mended (v31/welcome): only for
   whoever has a horse. Before that, "Right where you left off".
+
+## The farm
+
+- **482, Amos asks my name again.** Mended (dcebed6a): the name is saved when
+  it is signed. It waited for the next save, and a reload came first.
+- **486 to 498, six shots at the bottles and nothing breaks.** Mended
+  (dcebed6a): the first bottle hit breaks, and starts the contest.
+- **499, 521, a lantern in the middle of the shot.** Mended (dcebed6a): the
+  drifter is set down on the line, clear of the post.
+- **502, the clock runs with four bullets in the guns.** Mended (dcebed6a).
+- **514, a snake behind the bottles.** Mended (89b1f277): the pack lies out of
+  the line of the shots, and off the way home.
+- **517, a second go at the bottles while the raid begins.** Mended
+  (dcebed6a): shut while the rustlers are there.
+- **517 to 551, the alarm, and nothing for 34 s; 604, 658, a hunt a hundred
+  metres off.** Mended (dcebed6a). The first three come into the yard about
+  five seconds after the alarm, the others when those are nearly done or after
+  26 s. After a reload whoever is left comes again.
+- **622, G does nothing.** Partly (95a0cb19): with no dynamite in hand it says
+  so. What the newcomer had in hand then is not known.
+- **658, aiming asked for in a reload is ignored.** Mended (95a0cb19): it comes
+  when the guns are shut.
+- **610, 24 bullets for one man.** Left: the balance of fights is not mine.
+- **581, the rustlers have whole health after Continue.** Left: no save holds a
+  fight half done.
 
 ## The title
 
