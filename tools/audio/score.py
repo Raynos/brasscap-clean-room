@@ -43,7 +43,8 @@ LUFS = -20.0
 # (takes with more flat peaks than a quiet tune can hide)
 MEND = {"canyon_iron/2", "ending_iron/2"}
 # (a tune on G, C, D and B flat, with hardly a third in it: the scale finder says G major, and it has no B. The four notes are G, B flat, C, D)
-KEYS = {"ending_iron/2": (5, "G minor")}
+# (and the run out sits between F and B flat major; it has more E flat than E)
+KEYS = {"ending_iron/2": (5, "G minor"), "run_iron/1": (5, "A# major")}
 # who carries the four notes besides the theme: the canyon, the mine, Boot Hill, the count at the end
 KIN = ("sorrow", "hollow", "boothill", "count")
 NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
