@@ -1,8 +1,8 @@
 /** Lets a frame through each time `ms` of work are done; never, if that is Infinity (behind the loading screen). */
-export function breather(ms: number): () => Promise<void> | undefined {
+export function breather(ms: number | (() => number)): () => Promise<void> | undefined {
   let start = performance.now();
   return () => {
-    if (performance.now() - start < ms) return undefined;
+    if (performance.now() - start < (typeof ms === 'number' ? ms : ms())) return undefined;
     return new Promise((r) => setTimeout(() => {
       start = performance.now();
       r();

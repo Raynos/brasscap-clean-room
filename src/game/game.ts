@@ -173,6 +173,10 @@ export class Game {
   get paused(): boolean {
     return this.stops.size > 0;
   }
+  /** The ride is over and the country is not in yet: nothing on the screen moves, and there is nothing better to do than to build it. */
+  get waiting(): boolean {
+    return this.stops.has('terrain');
+  }
   /** (By no name: the title, a lost device, the tools.) */
   set paused(on: boolean) {
     this.stop('game', on);
@@ -727,7 +731,7 @@ export class Game {
         }
         await built;
         void finishPacks().then(() => performance.mark('boot:detail'));
-        await terrain.finishGround();
+        await terrain.finishGround(() => (this.waiting ? 40 : 4));
         publish();
         performance.mark('boot:country');
         this.gfx.keep = new WorldKeep(this.world.group, terrain.group);

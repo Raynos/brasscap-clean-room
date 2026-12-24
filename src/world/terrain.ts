@@ -131,7 +131,8 @@ export class Terrain {
   askTrack?: () => Promise<unknown>;
   /** Send for what `finishGround` builds. */
   askGround?: () => Promise<unknown>;
-  finishGround?: () => Promise<void>;
+  /** `slice`: the most work between two frames, ms. */
+  finishGround?: (slice?: () => number) => Promise<void>;
 
   private requested?: ReturnType<typeof loadGround>;
 
@@ -228,10 +229,10 @@ export class Terrain {
       await this.addGround(buffers, rest, 4);
       this.finishTrack = undefined;
     };
-    if (remainder) this.finishGround = async () => {
+    if (remainder) this.finishGround = async (slice = () => 4) => {
       await this.finishTrack?.();
       const rest = await remainder();
-      await this.addGround(buffers, rest, 4);
+      await this.addGround(buffers, rest, slice);
       this.chunks.sort((a, b) => a.positions.byteOffset - b.positions.byteOffset);
       this.finishGround = undefined;
     };
@@ -239,7 +240,7 @@ export class Terrain {
   }
 
   /** `slice`: the most ms to work before a frame is let through. The country comes in while he plays. */
-  private async addGround(buffers: Record<string, ArrayBuffer>, chunks: TerrainManifest['chunks'], slice: number): Promise<void> {
+  private async addGround(buffers: Record<string, ArrayBuffer>, chunks: TerrainManifest['chunks'], slice: number | (() => number)): Promise<void> {
     const breathe = breather(slice);
     const pos = new Float32Array(buffers['terrain.pos.bin']!);
     const att = new Uint8Array(buffers['terrain.att.bin']!);
@@ -301,7 +302,7 @@ export class Terrain {
     }
     holdsStanding(this.group);
     // (and what is done with them, their colliders first, has a frame to itself)
-    if (slice < Infinity) await new Promise((r) => setTimeout(r));
+    if (slice !== Infinity) await new Promise((r) => setTimeout(r));
     if (terrainBase.far) {
       const t0 = performance.now();
       // (not waited for in play: the full blocks do till then. Behind the title it is: a block with a list of its own is drawn

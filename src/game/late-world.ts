@@ -63,7 +63,7 @@ export class LateWorld {
     const { g, line } = this;
     const { terrain, physics } = g;
     const ground = (x: number, z: number): number => terrain.heightAt(x, z);
-    const slice = (): number => (!this.seen ? UNSEEN : performance.now() - this.since < EASY ? SLICE : LATER);
+    const slice = (): number => (!this.seen || g.waiting ? UNSEEN : performance.now() - this.since < EASY ? SLICE : LATER);
     const packet = await placement;
     this.near = true;
     performance.mark('boot:worker ready');

@@ -12,7 +12,7 @@ import { QuestLog } from './questlog';
 
 // Only the river and the lighting need a renderer. Use the world clock and
 // the same three mover transforms that a live world receives from the worker.
-vi.mock('../../world/water', () => ({ buildRiver: () => new Group() }));
+vi.mock('../../world/water', () => ({ *buildRiver() { return new Group(); } }));
 vi.mock('../../world/places/rooms', () => ({ lightRooms: () => {} }));
 afterEach(() => bus.clear());
 
