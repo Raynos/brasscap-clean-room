@@ -49,6 +49,8 @@ export const LIFT = {
   lifts: 6.6,
   under: 8.2,
   long: 13,
+  /** Nobody has torn this place open, or rung the caboose, for so long: those aboard do it themselves, s. */
+  help: 42,
   /** Every car knocks, this often while she will not let go, s. */
   knocks: 5.5,
 } as const;
@@ -219,6 +221,8 @@ export class QueenLift {
     over: (m) => {
       this.g.combat.lend(null);
       this.state = 'held';
+      this.idle = 0;
+      this.seat();
       this.called = 0;
       this.callT = 1;
       this.up = LIFT.high[3];
@@ -370,6 +374,7 @@ export class QueenLift {
     if (!at) return;
     const g = this.g;
     this.struck++;
+    this.idle = 0;
     g.vfx.burst(at.pos, { shape: 'drop', n: 14, speed: [4, 11], up: 2, life: [0.3, 0.7], size: [0.08, 0.2], color: [1.6, 2.2, 3], gravity: 13 });
     g.sound.cue('knock_iron', at.pos, 0.8);
     if (this.struck < LIFT.hits) return;
@@ -390,6 +395,15 @@ export class QueenLift {
     if (this.state === 'off' || this.state === 'turn') return;
     if (this.state === 'last') this.knock(dt);
     else if (this.state === 'held') this.roll(dt);
+    if (this.state !== 'let' && this.helped(dt)) {
+      if (this.state === 'last') this.ring();
+      else {
+        this.struck = LIFT.hits - 1;
+        this.waitT = 0;
+        this.hit();
+      }
+      return;
+    }
     const foe = m.body;
     if (!(foe instanceof QueenFoe)) return;
     this.t += dt;
@@ -421,6 +435,24 @@ export class QueenLift {
     if (this.state === 'let' && this.up < 0.03) this.end();
   }
 
+  private idle = 0;
+  /** Never a dead end: they have crowbars in there, and Sam has a hammer. */
+  private helped(dt: number): boolean {
+    this.idle += dt;
+    if (this.idle < LIFT.help) return false;
+    this.idle = 0;
+    return true;
+  }
+
+  /** On the roof of the car behind the coach, face to it: whoever was elsewhere on the train, or off it. */
+  seat(): void {
+    const { train: tr, player: pl } = this.g;
+    const v = tr.vehicles[LIFT.stand]!;
+    const deck = v.model.decks[0]!;
+    tr.toWorld(v, _v.set(0, deck.y + 0.05, (deck.minZ + deck.maxZ) / 2), _w);
+    pl.teleport(_w.x, _w.y, _w.z, v.yaw);
+  }
+
   private callT = 0;
   private called = 0;
   /** In the coach the schoolteacher has them answer to their names, for as long as she holds it. */
@@ -447,6 +479,7 @@ export class QueenLift {
   /** Torn open for the last time: from here it is the brass on the caboose. */
   private keep(): void {
     this.state = 'last';
+    this.idle = 0;
     this.knockT = 0.9;
     this.told = 0;
     this.disarm();

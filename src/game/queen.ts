@@ -350,6 +350,12 @@ export class QueenHunt implements System {
     const tr = g.train;
     const pl = g.player;
     if (tr.driving) return;
+    if (this.lift.state !== 'off') {
+      // (the coach is in the air: there is one roof to be on)
+      if (this.lift.state !== 'turn') this.lift.seat();
+      this.off = 0;
+      return;
+    }
     let on: Vehicle | null = null;
     let best: number = HUNT.gone;
     for (const v of tr.vehicles) {
