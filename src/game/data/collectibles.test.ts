@@ -26,8 +26,9 @@ describe('collectible sets: data', () => {
     const caps = collectiblesOf('brass_cap');
     expect(caps.length).toBe(20);
     expect(caps.map((c) => c.id)).toContain('brass_cap_03');
-    expect(Math.max(...caps.map((c) => c.y ?? hf?.heightAt(c.x, c.z) ?? 250))).toBeGreaterThanOrEqual(370);
-    expect(caps.some((c) => c.pending === 'mines' && c.y! < 20)).toBe(true);
+    // (under the rim's crown, not on it at 372 m: there is no way up, and the set could not be finished)
+    expect(caps.some((c) => c.text === 'The High Rim' && (c.y ?? hf?.heightAt(c.x, c.z) ?? 250) >= 250)).toBe(true);
+    expect(caps.some((c) => c.under === 'mines' && c.y! < 20)).toBe(true);
   });
 
   it('pays in things that exist', () => {
@@ -54,8 +55,8 @@ describe('collectible sets: data', () => {
     expect(bad).toEqual([]);
   });
 
-  it('puts the mine placeholders at a mine, with a height', () => {
-    for (const c of COLLECTIBLES.filter((x) => x.pending)) {
+  it('puts the finds of the mines at a mine, with a height', () => {
+    for (const c of COLLECTIBLES.filter((x) => x.under)) {
       expect(c.y, c.id).toBeDefined();
       const near = POIS.filter((p) => (p.kind === 'mine' || p.kind === 'dungeon' || p.kind === 'camp') && p.y !== undefined && p.y < 200);
       const d = Math.min(...near.map((p) => Math.hypot(p.x - c.x, p.z - c.z)));
@@ -63,8 +64,8 @@ describe('collectible sets: data', () => {
     }
   });
 
-  it('stands the mine placeholders on a mine floor, not in the rock (density field)', () => {
-    const bad = COLLECTIBLES.filter((c) => c.pending).flatMap((c) => footingProblems(c.x, c.y!, c.z).map((p) => `${c.id} (${c.x}, ${c.y}, ${c.z}): ${p}`));
+  it('stands the finds of the mines on a mine floor, not in the rock (density field)', () => {
+    const bad = COLLECTIBLES.filter((c) => c.under).flatMap((c) => footingProblems(c.x, c.y!, c.z).map((p) => `${c.id} (${c.x}, ${c.y}, ${c.z}): ${p}`));
     expect(bad).toEqual([]);
   });
 });
@@ -73,7 +74,7 @@ describe('collectibles: placement', () => {
   it.skipIf(!hf)('stands on reachable, open, dry ground off the rails and out of buildings (baked heightmap)', () => {
     const bad: string[] = [];
     for (const c of COLLECTIBLES) {
-      if (c.pending) continue;
+      if (c.under) continue;
       for (const p of extraSiteProblems(hf!, patches, c)) bad.push(`${c.id} (${c.x}, ${c.z}): ${p}`);
     }
     expect(bad).toEqual([]);

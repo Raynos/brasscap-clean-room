@@ -651,7 +651,7 @@ class Walk {
       }
       const set = CAP_SET.get(o.item);
       if (set) {
-        const spot = COLLECTIBLES.find((c) => c.set === set.id && !c.pending && !this.st.save.collected.includes(c.id));
+        const spot = COLLECTIBLES.find((c) => c.set === set.id && !this.st.save.collected.includes(c.id));
         if (!spot) stuck(`${def.id}: no ${set.id} left to find`);
         // extras/collect.ts take()
         this.goTo({ x: spot.x, y: spot.y ?? groundY(spot.x, spot.z), z: spot.z });
