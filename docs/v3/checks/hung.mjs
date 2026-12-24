@@ -39,6 +39,8 @@ const LOOK = `(() => {
       return;
     }
     if (!own || o.isInstancedMesh || o.isBatchedMesh) return;
+    // (one of each kind, held up so that its program is ready: src/game/samples.ts)
+    for (let p = o.parent; p; p = p.parent) if (p.name === 'samples') return;
     worn++;
     let body = null;
     for (let p = o.parent; p && p !== scene && !body; p = p.parent) body = p.children.find(boned);
@@ -46,6 +48,8 @@ const LOOK = `(() => {
     if (o.geometry.isInstancedBufferGeometry) wrong.push('many in one, judged as one small thing: ' + name(o));
     for (let p = o; p; p = p.parent) if (!p.visible) return;
     c.copy(own.center).applyMatrix4(o.matrixWorld); at.copy(o.geometry.boundingSphere.center).applyMatrix4(o.matrixWorld);
+    // (nothing measured yet)
+    if (own.radius < 0) return;
     const r = own.radius * o.matrixWorld.getMaxScaleOnAxis();
     // (a body is measured a frame late)
     if (c.distanceTo(at) > r + 1) wrong.push('is ' + c.distanceTo(at).toFixed(1) + ' m from a sphere of ' + r.toFixed(1) + ': ' + name(o));
