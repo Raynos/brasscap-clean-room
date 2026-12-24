@@ -157,7 +157,7 @@ export class Mission implements System {
     this.rout();
 
     // won: somebody rings the small one over the gate, now and then
-    if (g.world.dresser.stages.mission >= 2) {
+    if ((g.world?.dresser.stages.mission ?? 1) >= 2) {
       this.ringT -= dt;
       if (this.ringT <= 0) {
         this.ringT = 38 + Math.random() * 30;
