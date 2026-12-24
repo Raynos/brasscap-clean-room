@@ -196,6 +196,25 @@ describe('a minute with every foe there is', () => {
       expect(log.length, id).toBeGreaterThanOrEqual(5);
     }
   }, 900_000);
+
+  it('a duelist who fans his gun at somebody who stands still hits them at least once', () => {
+    const log = watchBlows(a);
+    for (const id of ['boss_hanged_judge', 'boss_gentleman_ash']) {
+      a.clear();
+      a.player.teleport(0, 0, 0, 0);
+      const m = a.foe(id, 0, 9);
+      for (let i = 0; i < 12; i++) {
+        a.run(0.5);
+        while (m.busy) a.run(0.1);
+        a.player.teleport(0, 0, 0, 0);
+        a.mobs.blows.free = -Infinity;
+        log.length = 0;
+        expect(m.attack({ kind: 'shot', windup: 0.75, recover: 0.9, shots: 6, interval: 0.12, spread: 7, first: 2, mult: 0.65 }), id).toBe(true);
+        a.run(2.2);
+        expect(log.length, `${id}, fan ${i}`).toBeGreaterThan(0);
+      }
+    }
+  }, 120_000);
 });
 
 describe.skipIf(!hasBake())('wyrms in the real places', () => {

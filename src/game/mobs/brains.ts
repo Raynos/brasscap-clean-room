@@ -1959,7 +1959,8 @@ function duelistFight(ash: boolean): Fight {
     if (ready(m) && m.los && m.dist <= r * 1.4) {
       const fan = ph >= 3 && chance(m, 0.45);
       const a: Attack = fan
-        ? { kind: 'shot', windup: 0.75, recover: 0.9, shots: 6, interval: 0.12, spread: 7, mult: 0.65 }
+        // (half of these went by on every side of somebody who stood still, and then he owed six blows' rest for nothing: 18 s without one)
+        ? { kind: 'shot', windup: 0.75, recover: 0.9, shots: 6, interval: 0.12, spread: 7, first: 2, mult: 0.65 }
         : { kind: 'shot', windup: ash ? 0.5 : 0.55, recover: 0.45, shots: ph >= 2 ? 4 : 3, interval: 0.2, spread: 2, mult: 0.8 };
       if (fire(m, a)) return;
     }
