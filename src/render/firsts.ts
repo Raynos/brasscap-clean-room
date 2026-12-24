@@ -11,6 +11,7 @@
 //
 // Reaches into three's inside, so it holds for the one release it was read against (as render/lean.ts does).
 import * as THREE from 'three';
+import { quickSpheres } from './spheres';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -288,6 +289,7 @@ export function spread(renderer: any): Firsts {
   let turn = 0;
   if (!hooked) {
     hooked = true;
+    quickSpheres();
     const { add } = THREE.Object3D.prototype;
     THREE.Object3D.prototype.add = function (this: THREE.Object3D, ...some: THREE.Object3D[]) {
       added?.(some);
