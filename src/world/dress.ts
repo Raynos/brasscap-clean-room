@@ -11,6 +11,7 @@ import { GROUPS_LENS, GROUPS_RAIL, GROUPS_WORLD, type Physics } from '../physics
 import { makeLit } from '../render/lit';
 import { castsDynamic, castsFarOnly, castsStatic } from '../render/shadows';
 import { Blocks, piece, type BoxBand, type Piece } from './blocks';
+import { holdsStanding, stands } from '../render/standing';
 import { bySize } from './small';
 import { cellKey, inRock, mesaHidden, MESA_TOP, rockSeen } from './cull-logic';
 import { RAILS } from './rails-data';
@@ -674,6 +675,7 @@ export class Dresser {
       if (rock) blocks.alone(p);
       else blocks.add(source ? `cell:${source}` : base ? 'cell' : 'cell far', p);
       this.watch(mesh, p, mesh.geometry.boundingSphere!, mesh.geometry.boundingBox!, Infinity, rock);
+      stands(mesh);
       this.group.add(mesh);
       tris += shape.indices.length / 3;
     }
@@ -725,6 +727,7 @@ export class Dresser {
         else blocks.add(`kind:${name}`, p);
         this.watch(im, p, im.boundingSphere!, im.boundingBox!, k.maxDist < 1e8 ? k.maxDist : Infinity, rock);
         if (k.levels) this.stepped.push({ o: im, box: im.boundingBox!, k });
+        stands(im);
         this.group.add(im);
         tris += (k.geo.index!.count / 3) * n;
       }
@@ -747,10 +750,12 @@ export class Dresser {
         // (a block is drawn whole only when the nearest edge of it is this far off)
         if (k.levels) (whole as THREE.Mesh).geometry = levelAt(k, whole.userData.block as number, this.packs.reach);
       }
+      stands(whole);
       this.group.add(whole);
     }
     this.group.add(this.packs.build());
     this.tris = tris;
+    holdsStanding(this.group);
     return this.group;
   }
   tris = 0;
