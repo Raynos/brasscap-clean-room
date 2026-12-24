@@ -82,6 +82,10 @@ export const STRIPS = {
     await film('drags', [0.1]);
     await go(P, `${Y} await S.until(() => { water(); return T.now === 'none'; }, 16); inj.move(0, 0)`);
     await film('drowned', [0.1]);
+    // (on the strip that burns, and what they see of it in the second before it hurts)
+    await go(P, `g.player.teleport(84, 18.22, 340.6, Math.PI);`);
+    await film('burns', [0.3, 0.9]);
+    await go(P, `g.player.teleport(84.6, 18.22, 337, Math.PI);`);
     await go(P, `await S.until(() => { S.hurt('${F.id}', 0); return ${playing('hold')}; }, 40)`);
     await last(P, film, [0.4, 0.8, 1.2, 1.55, 1.75, 2, 2.25, 2.5, 2.75, 3.1, 3.7, 4.4, 5.2, 6.4]);
     await go(P, `await S.run(1.6)`);
