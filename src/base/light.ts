@@ -3,7 +3,7 @@
 // material receives, the sun with shadow maps drawn only as often as they
 // change, and the game's lamps and flashes as real point lights.
 import * as THREE from 'three/webgpu';
-import { Fn, abs, attribute, cameraPosition, clamp, dot, float, length, max, min, mix, normalWorld, normalWorldGeometry, normalize, positionWorld, pow, select, shadowPositionWorld, smoothstep, texture3D, varying, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, If, abs, attribute, cameraPosition, clamp, cos, dot, float, interleavedGradientNoise, length, max, min, mix, normalize, normalWorld, normalWorldGeometry, positionWorld, pow, property, screenCoordinate, select, shadowPositionWorld, sin, smoothstep, texture, texture3D, uniform, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { SUN_DIR } from '../render/atmosphere';
 import { indoors, lighting, lights } from '../render/lit';
 import { LAYER_SHADOW_FAR, LAYER_SHADOW_MOVE, LAYER_SHADOW_NEAR, pickNear } from '../render/shadows';
@@ -337,12 +337,20 @@ export interface ShadowTier {
    */
   reach?: number;
   behind?: number;
-  /**
-   * Set: what moves goes in a map of its own of this many texels, over the same box, redrawn at
-   * `every`; the still casters' map is redrawn only when the focus has left its middle.
-   */
+  /** 0: no kept map (`?onemap`): still casters and moving ones are all drawn again at `every`. */
   moving?: number;
 }
+
+/**
+ * What still casters cost is paid once, and a little at a time. Their map is drawn when the focus has
+ * walked on, at most so much of it a frame, into a map nobody reads yet; when it is whole it takes the
+ * old one's place. The map the picture reads is a copy of it with what moves drawn over. (The 100 m map
+ * was drawn afresh every fifth frame: 215 draws and 670,000 triangles more in that frame than in the
+ * four round it. And what moved near by had a map of its own, five more reads for every pixel.)
+ */
+const PART = { draws: 40, tris: 160000 };
+/** How far the focus walks before a kept map follows it, of its half-width. */
+const WALKED = 0.22;
 
 /**
  * A 16-bit depth map: half the memory of the default. Over the deepest box here (1,500 m) a step is
@@ -355,6 +363,204 @@ function short(made: any): any {
 class ShortShadow extends THREE.ShadowNode {
   setupRenderTarget(sh: any, builder: any) {
     return short(super.setupRenderTarget(sh, builder));
+  }
+}
+
+const trisOf = (o: any, g: any, group: any): number => (Math.min(group?.count ?? Infinity, g.drawRange.count, g.index ? g.index.count : g.attributes.position.count) / 3) * (o.isInstancedMesh ? o.count : 1);
+
+/**
+ * A shadow node whose still casters stand in a kept map (see PART). `begin` places the kept map for a
+ * new middle; each `updateShadow` after it draws one part; with the last, the light takes the new place.
+ * With `live` set, the map that is read is then made again: the kept one copied, what moves drawn on it.
+ */
+class KeptShadow extends THREE.ShadowNode {
+  /** The kept map, and the one being drawn. */
+  kept: any = null;
+  private next: any = null;
+  /** Where the map being drawn stands, till it is whole. */
+  private pose: any = null;
+  private rest: Set<any> | null = null;
+  private fresh = false;
+  private whole = false;
+  private left = { draws: 0, tris: 0 };
+  /** Draw the map that is read, this time. */
+  live = false;
+  /** Sees what stands still, as the shadow's own camera sees what moves. */
+  readonly cam = new THREE.OrthographicCamera();
+
+  constructor(light: any, sh: any, layer: number, private pool: { rt: any } | null = null, private transient = false) {
+    super(light, sh);
+    this.cam.layers.set(layer);
+  }
+  setupRenderTarget(sh: any, builder: any) {
+    if (!this.pool) return short(super.setupRenderTarget(sh, builder));
+    return (this.pool.rt ??= short(super.setupRenderTarget(sh, builder)));
+  }
+  get busy(): boolean {
+    return this.pose !== null;
+  }
+  /** Draw the still casters for this place; `whole`: all of them in one go. */
+  begin(pose: any, whole: boolean): void {
+    this.pose = pose;
+    this.rest = null;
+    this.whole = whole;
+    const { cam } = this;
+    const { r, depth } = pose;
+    cam.left = -r;
+    cam.right = r;
+    cam.top = r;
+    cam.bottom = -r;
+    cam.near = 1;
+    cam.far = depth;
+    cam.position.copy(pose.position);
+    cam.lookAt(pose.target);
+    cam.updateMatrixWorld(true);
+  }
+  private target(): any {
+    const { x, y } = this.shadow.mapSize;
+    const rt = new THREE.RenderTarget(x, y, { count: 0 });
+    const d = (rt.depthTexture = new THREE.DepthTexture(x, y, THREE.UnsignedShortType));
+    d.name = 'Shadow / Kept';
+    d.compareFunction = this.shadowMap.depthTexture.compareFunction;
+    d.minFilter = this.shadowMap.depthTexture.minFilter;
+    d.magFilter = this.shadowMap.depthTexture.magFilter;
+    return rt;
+  }
+  updateShadow(frame: any) {
+    if (this.pose) this.drawPart(frame);
+    if (!this.live) return;
+    this.live = false;
+    super.updateShadow(frame);
+  }
+  private drawPart(frame: any): void {
+    const { renderer, scene } = frame;
+    const { cam, shadow, shadowMap } = this;
+    cam.coordinateSystem = shadow.camera.coordinateSystem;
+    cam._reversedDepth = shadow.camera._reversedDepth;
+    cam.updateProjectionMatrix();
+    const first = !this.rest;
+    if (cam.layers.isEnabled(LAYER_SHADOW_NEAR)) pickNear(cam);
+    const into = (this.next ??= this.target());
+    this.left.draws = this.whole ? Infinity : PART.draws;
+    this.left.tris = this.whole ? Infinity : PART.tris;
+    const later = new Set<any>();
+    // the later parts draw what the first one found and had no room for, whatever the cull has made of it since
+    const todo = this.rest;
+    const was: any[] = [];
+    const kids = scene.children;
+    if (todo) {
+      const near = [];
+      for (const o of todo) {
+        if (!o.parent) continue;
+        was.push([o, o.visible, o.layers.mask]);
+        o.visible = true;
+        o.layers.mask |= cam.layers.mask;
+        near.push(o);
+      }
+      scene.children = near;
+    }
+    this.drawing = { cam, clear: first, todo, later };
+    const camera = shadow.camera;
+    this.shadowMap = into;
+    shadow.camera = cam;
+    try {
+      super.updateShadow(frame);
+    } finally {
+      this.shadowMap = shadowMap;
+      shadow.camera = camera;
+      this.drawing = null;
+      if (todo) {
+        scene.children = kids;
+        for (const [o, visible, mask] of was) {
+          o.visible = visible;
+          o.layers.mask = mask;
+        }
+      }
+    }
+    if (later.size) {
+      this.rest = later;
+      return;
+    }
+    // whole: the light stands where the new map was drawn from
+    const { position, target, r, depth } = this.pose;
+    this.next = this.kept;
+    this.kept = into;
+    this.pose = this.rest = null;
+    const c = shadow.camera;
+    c.left = -r;
+    c.right = r;
+    c.top = r;
+    c.bottom = -r;
+    c.near = 1;
+    c.far = depth;
+    c.updateProjectionMatrix();
+    this.light.position.copy(position);
+    this.light.target.position.copy(target);
+    this.light.updateMatrixWorld(true);
+    this.light.target.updateMatrixWorld(true);
+    this.live = true;
+  }
+  private drawing: any = null;
+  getShadowRenderObjectFunction(renderer: any, sh: any) {
+    const draw = super.getShadowRenderObjectFunction(renderer, sh);
+    const d = this.drawing;
+    if (!d) return draw;
+    const { left } = this;
+    return (o: any, scene: any, cam: any, g: any, m: any, group: any, ...more: any[]) => {
+      // (a stand-in for many: render/bunch.ts)
+      const { members } = o;
+      if (!o.castShadow || (d.todo && !members && !d.todo.has(o))) return;
+      const n = members ? o.runs.reduce((s: number, v: number, i: number, r: number[]) => s + (i % 5 === 1 ? (v * r[i + 3]!) / 3 : 0), 0) : trisOf(o, g, group);
+      if (d.later.has(o) || left.draws < 1 || (left.tris < n && left.tris < PART.tris)) {
+        if (members) for (const m of members) d.later.add(m);
+        else d.later.add(o);
+        return;
+      }
+      left.draws--;
+      left.tris -= n;
+      draw(o, scene, cam, g, m, group, ...more);
+    };
+  }
+  renderShadow(frame: any) {
+    const { renderer, scene } = frame;
+    const { shadow, shadowMap, drawing } = this;
+    const name = scene.name;
+    if (drawing) {
+      renderer.autoClearDepth = drawing.clear;
+      scene.name = 'Shadow Map / still';
+      renderer.render(scene, shadow.camera);
+      scene.name = name;
+      return;
+    }
+    shadow.updateMatrices(this.light);
+    scene.name = 'Shadow Map / moving';
+    if (!this.fresh) {
+      // (a map never drawn has to be made before anything can be copied to it)
+      const kids = scene.children;
+      scene.children = [];
+      renderer.render(scene, shadow.camera);
+      scene.children = kids;
+      this.fresh = true;
+    }
+    renderer.copyTextureToTexture(this.kept.depthTexture, shadowMap.depthTexture);
+    if (!this.transient) {
+      renderer.autoClearDepth = false;
+      renderer.render(scene, shadow.camera);
+    }
+    scene.name = name;
+    if (this.transient) {
+      // (nothing moves in the zone's map: its kept one is needed only while it is drawn, 32 MB on a desktop)
+      this.kept.dispose();
+      this.kept = null;
+      this.next?.dispose();
+      this.next = null;
+    }
+  }
+  dispose() {
+    this.kept?.dispose();
+    this.next?.dispose();
+    this.kept = this.next = null;
+    super.dispose();
   }
 }
 
@@ -398,27 +604,31 @@ const GLOW = vec4(0.6, 0.7, 1.1, 0);
 const GLOW_OPEN = 0.45;
 /** What a wall deep in the canyon keeps of the sun, by colour, where it does not look west. */
 const ASLANT = vec3(0.22, 0.6, 1.5);
-/** Frames a still map may stand before it is drawn again though the hero has not moved on: a door, a thing taken. */
+/** Frames a kept map may stand before it is drawn again though the hero has not moved on: a door, a thing taken. */
 const STILL_FOR = 600;
+const ALL_TAPS = typeof location !== 'undefined' && new URLSearchParams(location.search).has('alltaps');
+/** Five points of a Vogel disk. */
+const DISK = Array.from({ length: 5 }, (_, i) => [Math.cos(i * 2.399963229728653) * Math.sqrt((i + 0.5) / 5), Math.sin(i * 2.399963229728653) * Math.sqrt((i + 0.5) / 5)]);
 const _c = new THREE.Vector3();
 const _z = new THREE.Vector3();
 
 /**
  * The sun's shadow from maps of different reach, nearest first. Each is a box
- * round the focus, so turning the camera never invalidates one. What moves near
- * the hero has a map to itself, redrawn every frame or two; what stands still
- * there is redrawn when the hero has walked on, a wider map a few times a
- * second, and the map of the whole zone once, because the sun never moves.
+ * round the focus, so turning the camera never invalidates one. What stands
+ * still is drawn into a kept map when the hero has walked on, and what moves
+ * over a copy of it: every frame or two near the hero, a few times a second in
+ * the wider map (KeptShadow). The map of the whole zone is drawn once, because
+ * the sun never moves, and again as the world grows.
  * A map and its matrix are left as drawn, so a stale map still agrees with
  * itself.
  */
 export class SunShadowNode extends THREE.ShadowBaseNode {
-  readonly tiers: { def: ShadowTier; lw: TierLight; node: any; mat: any; at: THREE.Vector3; drawn: boolean; beyond?: any; live?: any }[] = [];
+  readonly tiers: { def: ShadowTier; lw: TierLight; node: any; mat: any; at: THREE.Vector3; drawn: boolean; beyond?: any; kept: any; since: number }[] = [];
   /** The point the near maps centre on (the drifter). */
   readonly focus = new THREE.Vector3(ZONE / 2, ZONE / 2, ZONE / 2);
   /** Set when the static world has changed (it is built once, so: once). */
   farDirty = true;
-  /** Redraw the still map with the moving one: the dearest frame, which is the one the budget tools hold to its ceiling. */
+  /** Redraw the kept maps with the moving things: the dearest frame, which is the one the budget tools hold to its ceiling. */
   eager = false;
   private frame = -1;
   private tick = 0;
@@ -427,24 +637,21 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
     super(light);
     _o.lookAt(SUN_DIR, new THREE.Vector3(), new THREE.Vector3(0, 1, 0));
     _oi.copy(_o).invert();
-    const make = (def: ShadowTier, layer: number): any => {
+    for (const def of defs) {
       const lw = new TierLight();
       const sh = light.shadow.clone();
       sh.mapSize.set(def.size, def.size);
-      sh.bias = def.bias;
+      sh.bias = def.reach ? (def.bias * 559) / (def.reach + (def.behind ?? 60)) : def.bias;
       sh.normalBias = def.normalBias;
       sh.autoUpdate = false;
       sh.needsUpdate = false;
-      sh.camera.layers.set(layer);
+      sh.filterNode = this.filter;
       lw.shadow = sh;
-      const node = def.radius ? new ShortShadow(lw, sh) : new SharedMapShadow(lw, sh, this.zoneMap, null);
-      return { def, lw, node, mat: wide(sh.matrix), at: new THREE.Vector3(1e9, 0, 0), drawn: false };
-    };
-    for (const def of defs) {
-      const t = make(def, def.radius ? LAYER_SHADOW_NEAR : LAYER_SHADOW_FAR);
-      if (def.moving) t.live = make({ ...def, size: def.moving }, LAYER_SHADOW_MOVE);
-      else if (def.radius) t.lw.shadow.camera.layers.enable(LAYER_SHADOW_MOVE);
-      this.tiers.push(t);
+      const kept = !def.radius || def.moving !== 0;
+      sh.camera.layers.set(def.radius ? LAYER_SHADOW_MOVE : LAYER_SHADOW_FAR);
+      if (!kept) sh.camera.layers.enable(LAYER_SHADOW_NEAR);
+      const node = !kept ? new ShortShadow(lw, sh) : def.radius ? new KeptShadow(lw, sh, LAYER_SHADOW_NEAR) : new KeptShadow(lw, sh, LAYER_SHADOW_FAR, this.zoneMap, true);
+      this.tiers.push({ def, lw, node, mat: wide(sh.matrix), at: new THREE.Vector3(1e9, 0, 0), drawn: false, kept, since: 0 });
     }
     // a near map with a reach reads the zone map for what stands beyond it (see ShadowTier.reach)
     const zone = this.tiers[this.tiers.length - 1]!;
@@ -459,6 +666,19 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
   }
   /** The zone map, drawn by its own node and read by the twins. */
   private zoneMap: { rt: any } = { rt: null };
+  /** How the filter's five taps are turned at this pixel, as (cos, sin): worked out once for all the maps. */
+  private spin = property('vec2', 'sunSpin');
+  /** three's own soft filter (ShadowFilterNode.js PCFShadowFilter: five taps on a turned Vogel disk), with its turn handed in. */
+  private filter = ({ depthTexture, shadowCoord, shadow }: any) => {
+    const texel = float(1).div(shadow.mapSize.x);
+    let sum: any = null;
+    for (const [x, y] of DISK) {
+      const at = vec2(this.spin.x.mul(x).sub(this.spin.y.mul(y)), this.spin.y.mul(x).add(this.spin.x.mul(y)));
+      const tap = texture(depthTexture, shadowCoord.xy.add(at.mul(texel))).compare(shadowCoord.z);
+      sum = sum ? sum.add(tap) : tap;
+    }
+    return sum.mul(1 / 5);
+  };
 
   build(builder: any) {
     builder.addSequentialNode(this); // so `updateBefore` here runs before the maps are drawn
@@ -478,26 +698,42 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
         return deep ? k.mul(smoothstep(0, 0.03, c.z)).mul(smoothstep(1, 0.95, c.z)) : k;
       };
       const n = this.tiers.length;
-      // beyond the widest map there is nothing to say: lit. (Read past its edge, the map smeared its
-      // last texels into stripes across the far desert. It is good to its last few metres: let go of
-      // sooner, a mesa's shadow stopped dead at the edge of the zone, short of the one baked for the
-      // plain beyond.)
-      const lit = mix(vec4(1), vec4(this.tiers[n - 1].node), inside(this.tiers[n - 1].mat, false, 0.975)).toVar('sunShadow');
+      const lit = vec4(1).toVar('sunShadow');
       // what the casters close by leave lit, whatever a cliff a furlong off does (maps with a reach only)
       const local = vec4(1).toVar('sunLocal');
-      for (let i = n - 2; i >= 0; i--) {
+      const phi = interleavedGradientNoise(screenCoordinate.xy).mul(Math.PI * 2);
+      this.spin.assign(vec2(cos(phi), sin(phi)));
+      // A map is read only where it tells: not on a face turned from the sun, which has none of its light
+      // whatever stands before it, nor underground, nor where a nearer map has the whole say. (Every pixel
+      // read all of them, thirty taps.) What the branches use and others use too is worked out before them.
+      const faces = dot(normalWorld, SUN).greaterThan(0).and(skyVis.greaterThan(0)).toVar();
+      const k = this.tiers.map((t, i) => (i === n - 1 ? inside(t.mat, false, 0.975) : inside(t.mat, !!t.beyond)).toVar());
+      // (?alltaps: every map read in every pixel, to measure the branches by)
+      const When = ALL_TAPS ? (_: any, f: () => void) => f() : If;
+      const read = (i: number) => {
         const t = this.tiers[i]!;
-        if (!t.beyond) {
-          lit.assign(mix(lit, vec4(t.node), inside(t.mat)));
-          continue;
+        if (i === n - 1) {
+          // beyond the widest map there is nothing to say: lit. (Read past its edge, the map smeared its
+          // last texels into stripes across the far desert. It is good to its last few metres: let go of
+          // sooner, a mesa's shadow stopped dead at the edge of the zone, short of the one baked for the
+          // plain beyond.)
+          When(k[i].greaterThan(0), () => {
+            lit.assign(mix(vec4(1), vec4(t.node), k[i]));
+          });
+          return;
         }
-        const far = vec4(t.beyond).toVar();
-        const near = vec4(t.node).toVar();
-        // (the lesser of the two: a rider in a post's shadow does not darken it twice)
-        if (t.live) near.assign(min(near, vec4(t.live.node)));
-        lit.assign(mix(lit, near.mul(far), inside(t.mat, true)));
-        local.assign(mix(local, near, inside(t.mat, true)));
-      }
+        When(k[i].lessThan(1), () => read(i + 1));
+        When(k[i].greaterThan(0), () => {
+          const near = vec4(t.node).toVar();
+          if (!t.beyond) {
+            lit.assign(mix(lit, near, k[i]));
+            return;
+          }
+          lit.assign(mix(lit, near.mul(vec4(t.beyond)), k[i]));
+          local.assign(mix(local, near, k[i]));
+        });
+      };
+      When(faces, () => read(0));
       // The evening glow. A place in a mesa's shadow is not lit evenly: the bright sky round the low
       // sun still shines on it from the sun's side, a broad soft key in rose. So where a far cliff
       // hides the sun a part of its light still comes, from the same quarter, and what stands close
@@ -520,72 +756,82 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
     })();
   }
 
-  private place(t: any, centre: THREE.Vector3, r: number, depth: number): void {
-    const cam = t.lw.shadow.camera;
-    // a map with a reach starts `reach` metres toward the sun from the focus (its bias kept in metres)
-    const reach = t.def.reach;
-    const ahead = reach ? reach + 1 : depth * 0.68;
-    if (reach) {
-      depth = reach + 1 + (t.def.behind ?? 60);
-      t.lw.shadow.bias = (t.def.bias * 559) / (depth - 1);
-    }
-    cam.left = -r;
-    cam.right = r;
-    cam.top = r;
-    cam.bottom = -r;
-    cam.near = 1;
-    cam.far = depth;
-    cam.updateProjectionMatrix();
-    // snap the centre to whole texels in light space so the map does not swim
-    const texel = (2 * r) / t.def.size;
-    _c.copy(centre).applyMatrix4(_oi);
-    _c.x = Math.round(_c.x / texel) * texel;
-    _c.y = Math.round(_c.y / texel) * texel;
-    _c.applyMatrix4(_o);
-    t.lw.position.copy(SUN_DIR).multiplyScalar(ahead).add(_c);
-    t.lw.target.position.copy(_c);
-    t.lw.updateMatrixWorld(true);
-    t.lw.target.updateMatrixWorld(true);
-    if (reach) {
-      // the short box leaves out big casters whose box is wide of it (see pickNear)
-      cam.position.copy(t.lw.position);
-      cam.lookAt(_c);
-      cam.updateMatrixWorld(true);
-      if (cam.layers.isEnabled(LAYER_SHADOW_NEAR)) pickNear(cam);
-    }
+  /** Draw a tier's map (its kept one, with `still`) for the middle it has now or is given. */
+  private place(t: any, still: boolean, centre: THREE.Vector3, r: number, depth: number, whole = true): void {
+    if (still) {
+      // a map with a reach starts `reach` metres toward the sun from the focus
+      const reach = t.def.reach;
+      const ahead = reach ? reach + 1 : depth * 0.68;
+      if (reach) depth = reach + 1 + (t.def.behind ?? 60);
+      // snap the centre to whole texels in light space so the map does not swim
+      const texel = (2 * r) / t.def.size;
+      _c.copy(centre).applyMatrix4(_oi);
+      _c.x = Math.round(_c.x / texel) * texel;
+      _c.y = Math.round(_c.y / texel) * texel;
+      _c.applyMatrix4(_o);
+      const pose = { r, depth, target: _c.clone(), position: SUN_DIR.clone().multiplyScalar(ahead).add(_c) };
+      t.at.copy(centre);
+      t.since = this.tick;
+      if (t.kept) t.node.begin(pose, whole);
+      else {
+        const cam = t.lw.shadow.camera;
+        cam.left = -r;
+        cam.right = r;
+        cam.top = r;
+        cam.bottom = -r;
+        cam.near = 1;
+        cam.far = depth;
+        cam.updateProjectionMatrix();
+        t.lw.position.copy(pose.position);
+        t.lw.target.position.copy(pose.target);
+        t.lw.updateMatrixWorld(true);
+        t.lw.target.updateMatrixWorld(true);
+        cam.position.copy(pose.position);
+        cam.lookAt(pose.target);
+        cam.updateMatrixWorld(true);
+        pickNear(cam);
+      }
+      t.drawn = true;
+    } else t.node.live = true;
     t.lw.shadow.needsUpdate = true;
-    t.at.copy(centre);
-    t.drawn = true;
   }
 
   updateBefore(frame: any) {
-    if (frame.frameId === this.frame) return;
+    // (compiling ahead of the first picture visits this, and draws nothing)
+    if (frame.frameId === this.frame || frame.renderer._precompilationState !== null) return;
     this.frame = frame.frameId;
     this.tick++;
     const parent = this.light.parent;
+    let busy = false; // (one kept map is drawn at a time)
+    for (const t of this.tiers) if (t.kept && t.node.busy) busy = true;
     this.tiers.forEach((t, i) => {
       if (t.lw.parent === null && parent) parent.add(t.lw, t.lw.target);
-      if (t.live && t.live.lw.parent === null && parent) parent.add(t.live.lw, t.live.lw.target);
+      if (t.kept && t.node.busy) t.lw.shadow.needsUpdate = true;
       if (t.def.radius === 0) {
         if (!this.farDirty && t.drawn) return;
+        if (t.drawn && busy) return;
         // the whole zone, apron and all
         const half = ZONE / 2;
         const r = Math.hypot(half + APRON, half + APRON) * 1.02;
-        this.place(t, _z.set(half, half, half), r, 1500);
+        this.place(t, true, _z.set(half, half, half), r, 1500, !t.drawn);
         this.farDirty = false;
-        for (const o of this.tiers) if (o.live) o.drawn = false; // (what stands near was not there before either)
+        busy = true;
+        for (const o of this.tiers) if (o !== t) o.since = -1e9; // (what stands near was not there before either)
         return;
       }
-      const moved = t.at.distanceTo(this.focus) > t.def.radius * 0.22;
       const due = (this.tick + i * 3) % t.def.every === 0;
-      if (t.live) {
-        const still = moved || !t.drawn || (due && this.eager) || this.tick - t.live.since > STILL_FOR;
-        if (still) {
-          this.place(t, this.focus, t.def.radius, 560);
-          t.live.since = this.tick;
-        }
-        if (still || due) this.place(t.live, t.at, t.def.radius, 560);
-      } else if (moved || due || !t.drawn) this.place(t, this.focus, t.def.radius, 560);
+      const off = t.at.distanceTo(this.focus) / t.def.radius;
+      if (!t.kept) {
+        if (off > WALKED || due || !t.drawn) this.place(t, true, this.focus, t.def.radius, 560);
+        return;
+      }
+      // (set down somewhere else, he cannot wait for it)
+      const now = !t.drawn || off > 0.7 || (due && this.eager);
+      if (now || (!busy && (off > (t.def.radius > 50 ? WALKED / 2 : WALKED) || this.tick - t.since > STILL_FOR))) {
+        this.place(t, true, this.focus, t.def.radius, 560, now);
+        busy = true;
+      }
+      if (due) this.place(t, false, this.focus, t.def.radius, 560);
     });
   }
 
@@ -594,10 +840,7 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
       t.lw.parent?.remove(t.lw, t.lw.target);
       t.lw.shadow.dispose();
       t.node.dispose();
-      if (!t.live) continue;
-      t.live.lw.parent?.remove(t.live.lw, t.live.lw.target);
-      t.live.lw.shadow.dispose();
-      t.live.node.dispose();
+      t.beyond?.dispose();
     }
     super.dispose();
   }

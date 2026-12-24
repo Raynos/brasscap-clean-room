@@ -70,14 +70,13 @@ export class CostMeter {
 
   private passOf(cam: any): string {
     if (cam === this.camera) return 'scene';
-    const i = this.shadows.tiers.findIndex((t: any) => t.lw.shadow.camera === cam);
-    if (i >= 0) {
-      if (this.shadows.tiers[i].def.radius > 0) this.near = true;
-      return `sun${i}`;
-    }
-    if (this.shadows.tiers.some((t: any) => t.live?.lw.shadow.camera === cam)) {
-      this.near = true;
-      return 'sun moving';
+    const { tiers } = this.shadows;
+    for (let i = 0; i < tiers.length; i++) {
+      const t = tiers[i];
+      const own = t.lw.shadow.camera === cam;
+      if (!own && t.node.cam !== cam) continue;
+      if (t.def.radius > 0) this.near = true;
+      return own && t.kept ? `sun${i} moving` : `sun${i}`;
     }
     return 'post';
   }

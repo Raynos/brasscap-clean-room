@@ -29,6 +29,7 @@ import { litBase } from '../render/lit';
 import { Blocks } from '../world/blocks';
 import { lean } from '../render/lean';
 import { still } from '../render/still';
+import { drawInBunches } from '../render/bunch';
 import { checkDetached, type WorldKeep } from '../render/letgo';
 import { seeFarland } from '../world/farland';
 import { boundMovers, footprints } from '../render/movers';
@@ -709,6 +710,7 @@ export async function installBase(canvas: HTMLCanvasElement): Promise<void> {
   await renderer.init();
   if (q.get('lean') !== '0') lean(renderer);
   if (q.get('still') !== '0') (window as any).__still = still(renderer, '188', [modelNormalMatrix, modelWorldMatrixInverse], textureMatrix);
+  if (!q.has('nobunch')) drawInBunches(renderer);
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.shadowMap.enabled = true;
   installPorts(renderer);

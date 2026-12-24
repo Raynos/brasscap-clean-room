@@ -11,6 +11,7 @@ import { LAYER_SHADOW_FAR, LAYER_SHADOW_NEAR } from '../render/shadows';
 import { agreed, blockKey, drawnRange, LEVELS, type Band, type PieceWant, type Reach } from './blocks-logic';
 import { clear, standFor, underRock, type HeightAt } from './unseen';
 import { hideOutside } from './room-view';
+import { Bunch, bunching, type Bunched } from '../render/bunch';
 
 /** A band of what is not drawn far (blocks-logic.ts `Reach`), with the box of its triangles. */
 export interface BoxBand extends Band {
@@ -226,6 +227,34 @@ function bandedGeometry(whole: THREE.BufferGeometry, pieces: Piece[], range: (p:
   return { g, reach: { base, bands, box: baseBox, sphere: baseBox.getBoundingSphere(new THREE.Sphere()) } };
 }
 
+/** A batch that is a window on a run of all the copies of its kind (render/bunch.ts). */
+function windowOn(all: Bunch, first: number, n: number, im: THREE.InstancedMesh): THREE.InstancedMesh {
+  const { matrix, color } = all.all!;
+  im.instanceMatrix = new THREE.InstancedBufferAttribute((matrix.array as Float32Array).subarray(first * 16, (first + n) * 16), 16);
+  if (color) im.instanceColor = new THREE.InstancedBufferAttribute((color.array as Float32Array).subarray(first * 3, (first + n) * 3), 3);
+  im.count = n;
+  Object.assign(im, { bunch: all, first, firstSeen: im.instanceMatrix.version } satisfies Bunched);
+  return im;
+}
+
+/** Put lists of triangles over the same corners on the end of the list the rest share, so that all are drawn from one. */
+function oneIndex(users: THREE.BufferGeometry[], own: THREE.BufferGeometry[]): void {
+  const first = users[0]!.index!.array;
+  const n = own.reduce((s, g) => s + g.index!.count, first.length);
+  const out = new (first.constructor as new (n: number) => THREE.TypedArray)(n);
+  out.set(first);
+  const index = new THREE.BufferAttribute(out, 1);
+  let at = first.length;
+  for (const g of own) {
+    out.set(g.index!.array, at);
+    const { start, count } = g.drawRange;
+    at += g.index!.count;
+    g.setDrawRange(at - g.index!.count + start, count);
+    g.setIndex(index);
+  }
+  for (const g of users) g.setIndex(index);
+}
+
 /** Hidden triangles that are worth one more draw. */
 const HID_EACH = 1500;
 
@@ -385,32 +414,77 @@ export class Blocks {
     for (const [group, all] of this.open) {
       const mk = how(group);
       for (const p of all) if (p.reach) banded(p.o, p.reach, this.cam);
+      // every copy of the kind in one list, for its batches and far blocks to be drawn from together
+      let kind: Bunch | null = null;
+      let copies = 0;
+      if (mk.type === 'instanced' && bunching()) {
+        const ims = all.map((p) => p.o as THREE.InstancedMesh);
+        const n = ims.reduce((s, im) => s + im.count, 0);
+        kind = new Bunch({
+          matrix: new THREE.InstancedBufferAttribute(new Float32Array(n * 16), 16),
+          color: ims[0]!.instanceColor ? new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3) : null,
+        });
+      }
+      /** The geometries whose buffers all the rest look into: each block's merged one. */
+      const wholes: THREE.BufferGeometry[] = [];
+      const meshes: Bunched[] = [];
       for (const top of bucket(all, LEVELS[0]!.size, this.storeys)) {
         const order: Piece[] = [];
         const root = nest(top, 0, order);
         // a block gets a whole when it holds more than one piece and is not just its one smaller block
         const wanted = (n: Node) => n.pieces.length > 1 && n.kids.length !== 1;
         this.roots.push(root);
-        if (order.length < 2) continue;
+        const from = new Map<Piece, number>();
+        if (kind)
+          for (const p of order) {
+            const im = p.o as THREE.InstancedMesh;
+            const { matrix, color } = kind.all!;
+            (matrix.array as Float32Array).set((im.instanceMatrix.array as Float32Array).subarray(0, im.count * 16), copies * 16);
+            if (color && im.instanceColor) (color.array as Float32Array).set((im.instanceColor.array as Float32Array).subarray(0, im.count * 3), copies * 3);
+            from.set(p, copies);
+            copies += im.count;
+            windowOn(kind, from.get(p)!, im.count, im);
+          }
+        if (!kind) meshes.push(...order.map((p) => p.o as Bunched));
+        if (order.length < 2) {
+          if (mk.type === 'mesh') for (const p of order) wholes.push((p.o as THREE.Mesh).geometry);
+          continue;
+        }
+        /** Far blocks with a list of triangles of their own, till all are on one list. */
+        const own: THREE.Mesh[] = [];
+        const users: THREE.BufferGeometry[] = [];
         let whole: (n: Node) => THREE.Object3D;
         if (mk.type === 'mesh') {
-          const meshes = order.map((p) => p.o as THREE.Mesh);
-          const mat = meshes[0]!.material;
-          const merged = mergeShared(meshes.map((m) => m.geometry));
-          meshes.forEach((m, i) => (m.geometry = merged.parts[i]!));
+          const ms = order.map((p) => p.o as THREE.Mesh);
+          const mat = ms[0]!.material;
+          const merged = mergeShared(ms.map((m) => m.geometry));
+          ms.forEach((m, i) => (m.geometry = merged.parts[i]!));
+          wholes.push(merged.whole);
+          users.push(merged.whole, ...merged.parts);
           const at = new Map(order.map((p, i) => [p, i]));
           whole = (n) => {
             if (n.pieces.some((p) => p.reach)) {
               const b = bandedGeometry(merged.whole, n.pieces, (p) => merged.ranges[at.get(p)!]!, n.box, n.near);
               const o = new THREE.Mesh(b.g, mat);
               banded(o, b.reach, this.cam);
+              own.push(o);
               return o;
             }
             const first = merged.ranges[at.get(n.pieces[0]!)!]!;
             const last = merged.ranges[at.get(n.pieces[n.pieces.length - 1]!)!]!;
-            return new THREE.Mesh(rangeGeometry(merged.whole, first[0], last[0] + last[1] - first[0], n.box), mat);
+            const g = rangeGeometry(merged.whole, first[0], last[0] + last[1] - first[0], n.box);
+            users.push(g);
+            return new THREE.Mesh(g, mat);
           };
-        } else whole = (n) => mergeInstanced(n.pieces.map((p) => p.o as THREE.InstancedMesh));
+        } else if (kind)
+          whole = (n) => {
+            const one = n.pieces[0]!.o as THREE.InstancedMesh;
+            const im = windowOn(kind, from.get(n.pieces[0]!)!, n.pieces.reduce((s, p) => s + (p.o as THREE.InstancedMesh).count, 0), new THREE.InstancedMesh(one.geometry, one.material, 0));
+            im.computeBoundingSphere();
+            im.computeBoundingBox();
+            return im;
+          };
+        else whole = (n) => mergeInstanced(n.pieces.map((p) => p.o as THREE.InstancedMesh));
         const fill = (n: Node) => {
           if (wanted(n)) {
             const o = whole(n);
@@ -418,11 +492,18 @@ export class Blocks {
             o.userData.block = n.near;
             mk.made?.(o);
             made.push(o);
+            if (!kind) meshes.push(o as Bunched);
             n.whole = o;
           }
           n.kids.forEach(fill);
         };
         fill(root);
+        if (own.length) oneIndex(users, own.map((o) => o.geometry));
+      }
+      // and every block of the kind in one set of buffers, to be drawn with one set-up
+      if (mk.type === 'mesh' && bunching()) {
+        const bunch = Bunch.of(wholes);
+        for (const m of meshes) m.bunch = bunch;
       }
     }
     this.open.clear();

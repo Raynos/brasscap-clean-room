@@ -258,6 +258,8 @@ export class Folk implements Humanoid {
       mesh.name = `${file.info.name}.${name}`;
       mesh.frustumCulled = false;
       mesh.receiveShadow = true;
+      // (the far body casts for all: whoever marks the whole person as casting had flesh, hair and clothes cast as well)
+      if (level !== 'far') mesh.userData.casts = false;
       mesh.bind(this.rig.skeleton, _m.identity());
       // (who has been taken out of the picture whole, the drifter with the lens at his eyes, stays out of it: the near level comes in late)
       if (this.unseen) mesh.layers.disable(0);
