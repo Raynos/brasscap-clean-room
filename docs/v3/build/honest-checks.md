@@ -51,6 +51,9 @@ Three rules came out of it, and are built in:
 - `game/frames.test.ts`. "The same at every frame rate" was true of 0 at every rate. Now the measure must not be 0. Seen: failed with every measure made 0.
 - `gatestair`, `liftstair`, `minestair` and `runs` (world tests). Claimed: nobody falls off. Whoever is stuck in rock where he is put falls off nothing. Now he must get somewhere from every start. Seen: with a runner who does not move, the four tests of the three stairs were green as they stood last night, and fail now. `runs` not seen to fail.
 - `places/roofs.world.test.ts`. Claimed: no way up onto a roof. With no free ground, or nothing on it, there was no way up. Now there must be both. Seen: failed with the roofs out of the ray's reach.
+- `story/director.test.ts`. Claimed: every scene frames everyone in it, wide and on a phone. The shots are laid by hand now, its stage had no place to lay them in, and so nothing was shown and **nothing was ever asked**. Now it asks it of the director's own framing, with the people of every scene. Seen: red on GitHub under the new rule. The shots as they are laid are not covered: see the end.
+- `world/round-normals.test.ts`. Compared, and threw if something differed; an empty bake was green. Now it counts the parts. Seen: red under the new rule.
+- `data/dungeon-spawns.test.ts`, the listed few. The list is empty today, so nothing was asked. Seen: red under the new rule.
 - `chars/speaking.test.ts`, `data/balance.test.ts`, `data/pacing.test.ts`: printers without a question. Each has one now.
 
 ## 3. The checks we quote numbers from
@@ -62,16 +65,16 @@ Three rules came out of it, and are built in:
 - `panels.mjs`. Never asked whether the sheet asked for was the one that opened. Now it does, and each miss is BAD. Seen: on a loaded Mac the bags had not opened when their time was taken, and the check said so; the old one would have printed a time. A stop of 3.65 s had been written down to the next sheet: now each is waited for, with the same limits.
 - `arrivals.mjs`. Always ended 0; a foe, a talk, a scene or a saddle that never came was only printed. Now NOT DONE, and ends 1. Seen: with nobody spawned it said "foes: none of them came", over 90 pictures and 1134 good frames.
 - `hitches.mjs`. The same for the walk, the shop, the sheets, the ride, the fight and the scenes. Seen: with the key of the bags spoiled, and with a scene there is none of, NOT DONE and 1.
-- `early.mjs`. Counted frames for a gun that was not drawn and a mare not mounted. Not seen to fail.
+- `early.mjs`. Counted frames for a gun that was not drawn and a mare not mounted. Seen: with the key of the gun spoiled, NOT DONE for each gun and 1; as it is, 0.
 - `menus.mjs`. A menu that did not open had no faults in it. Now it stops. Seen: with the shops kept shut it stops at the first.
 - `live.mjs`. Named parts it no longer has, which ran nothing. No fight at any camp gave "0 bad". Now both stop it. Seen: a wrong name stops it.
 - `long.mjs`, `gallery.mjs`, `takes.mjs`, `phone.mjs`, `menus.mjs`, `world.ts`. A wrong name ran nothing and ended 0. Seen: each stops at a wrong name.
 - `long.mjs`, `phone.mjs`. "Ride" was measured on foot when he had not mounted. Now it stops. Not seen to fail.
 - `long.mjs`, `leak.mjs`. A tour of no camps showed no growth. Now five at least. Not seen to fail.
 - `still.mjs`. Printed "3 differ" and ended 0; a part with nothing to try said "all the same". Now ends 1, and a port that another build has is refused. Seen: with a change that changes nothing, 1; as it is, "all the same, 4 looks", 0.
-- `sound.mjs`. "No sound", "the rule is off, the rest proves nothing" and no Continue all ended 0. Now 1. Not seen to fail.
+- `sound.mjs`. "No sound", "the rule is off, the rest proves nothing" and no Continue all ended 0. Now 1. Seen: with the ear stopped, NOT HEARD and 1.
 - `first-lit.mjs`, `profile.mjs`, `chipcost.mjs`, `chippair.mjs`, `govlive.mjs`. Gave a time or a cost when the screen was never seen dark, no frame ran, the chip had no clock, or he was not in play. Now refused. Not seen to fail.
-- `tools/bots/reload.mjs`. Always ended 0, whatever it found. Now 1 if there is anything to look at or no save was loaded. Not seen to fail.
+- `tools/bots/reload.mjs`. Always ended 0, whatever it found. Now 1 if there is anything to look at or no save was loaded. Seen: with no saves, 1; with a good one, 0. A bad save not seen to fail.
 - `tools/budget.sh`. A view that could not be measured was left out, and so under every ceiling. Now ends 1. Not seen to fail.
 
 ## Looked at and found honest
@@ -85,11 +88,19 @@ Three rules came out of it, and are built in:
 
 ## Known, and not closed
 
+- **No test says whether a scene's people are in the picture.** All its shots are laid by hand, and most of the names in their `frame` are known to no set, so it cannot be worked out from what is written. It takes eyes, on a wide screen and on a phone.
 - `data/dungeon-spawns.test.ts` takes the floor of the built places from the plan of the props, not from the world as built.
 - `world/rails.test.ts`: where there is no rock at a rail's feet it is taken to be a deck, and nobody asks whether the deck is there.
 - `mobs/fair.test.ts`: that a foe strikes at all is asked only against a drifter who stands still.
 - A test that looks at many things and passes over some says nothing of those. All that end in "the list of faults is empty" were listed (64) and read by eye; what was found is above.
+- `menus.mjs` counts and does not judge: it ends 0 whatever it counts. The whole-screen `close` behind a shop is counted as a clash with every button, so a real clash is hard to see among them.
 - `gallery`, `stops`, `takes` and `boss-strip` make pictures. That somebody looked at them no check can say.
+
+## What the new rules found that is not the checks' fault
+
+Run 51543497084, the whole suite on 69201571:
+
+- `game/crowe-length.test.ts`: Crowe's fight takes 160 s on average, and is to take more than 165. The same number here and on GitHub.
 
 ## Results of the night that do not say what they seemed to
 

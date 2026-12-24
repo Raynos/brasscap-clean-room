@@ -121,6 +121,8 @@ describe('dungeon spawns: footing (density field, the same rock the bake meshes)
   });
 
   it('lets the listed few drop onto a floor close under them, and only while they need to', () => {
+    // (nobody is on the list today; whoever is has to be a spawn there is)
+    expect(Object.keys(SETTLE_ONTO_FLOOR).filter((id) => !DUNGEON_SPAWNS.some((d) => d.id === id))).toEqual([]);
     for (const id of Object.keys(SETTLE_ONTO_FLOOR)) {
       const s = DUNGEON_SPAWNS.find((d) => d.id === id);
       expect(s, `${id} still exists`).toBeDefined();
