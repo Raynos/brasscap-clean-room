@@ -353,7 +353,7 @@ const TRY = {
     // shot the bottles from the line he was put on, not a step since, and the rustlers are in the yard: the page is closed, and Continue
     await start();
     const quest = () => P.eval(`(() => { const q = __bc.game.state.save.quests.mq02; return q ? q.state + ' ' + q.objective : 'none'; })()`);
-    const now = await P.eval(`(() => { const g = __bc.game, q = g.state.save.quests, a = Object.values(q)[0]; q.mq02 = { ...structuredClone(a), state: 'active', objective: 3, counts: [], count: 0 }; for (const id of Object.keys(q)) if (/^mq0[3-9]|^mq1/.test(id)) delete q[id]; g.player.teleport(148, g.terrain.heightAt(148, 74) + 0.1, 74, 0, true); return g.extras.activities.start('act_bottles'); })()`);
+    const now = await P.eval(`(() => { const g = __bc.game, q = g.state.save.quests; q.mq02 = { state: 'active', objective: 3, count: 0 }; for (const id of Object.keys(q)) if (/^mq0[3-9]|^mq1/.test(id)) delete q[id]; g.player.teleport(148, g.terrain.heightAt(148, 74) + 0.1, 74, 0, true); return g.extras.activities.start('act_bottles'); })()`);
     await sleep(2500);
     await P.eval(`(() => { const x = __bc.game.extras.activities; x.run = null; __bc.bus.emit('activity:finished', { activityId: 'act_bottles', score: 4.5, best: true }); __bc.game.player.iframes = 60; })()`);
     await sleep(3000);
