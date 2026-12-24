@@ -89,6 +89,20 @@ it('loads the crowd once per stop and keeps it off the fighting decks after a fa
   }
 });
 
+it('has nobody at the windows while the names are read, whatever the quest says', () => {
+  const { state, boarding, vehicles } = stationGame();
+  state.save.quests.mq13 = { state: 'active', objective: 3, count: 0 };
+  const aboard = () => vehicles.reduce((n, v) => n + v.node.children.length, 0);
+  boarding.update(0.1);
+  expect(aboard()).toBeGreaterThan(0);
+  boarding.ashore = true;
+  boarding.update(0);
+  expect(aboard()).toBe(0);
+  boarding.ashore = false;
+  boarding.update(0.1);
+  expect(aboard()).toBeGreaterThan(0);
+});
+
 it.each([
   ['end', 16.4], ['skip', 0], ['skip', 0.44], ['skip', 4], ['skip', 8.35],
   ['skip', 11.9], ['skip', 14.15], ['skip', 16], ['dead', 7.7],
