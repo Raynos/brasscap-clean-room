@@ -6,7 +6,7 @@ import { normalizeSave } from '../rules/save';
 import { getDef } from './index';
 import { LADDER, PAYROLL_THRICE, purse } from './purse';
 import { QUESTS } from './quests';
-import { buyWant, getWant, hasWant, rungs, saveFor, saving, shown, WANTS, whyNot } from './wants';
+import { buyWant, coatOn, getWant, hangCoat, hasWant, LONG_COAT, rungs, seenOn, saveFor, saving, shown, WANTS, whyNot } from './wants';
 
 afterEach(() => bus.clear());
 
@@ -117,5 +117,23 @@ describe('saving for one thing', () => {
     expect(rungs(st).find((r) => r.id === 'car')?.price).toBe(250);
     st.setFlag('rail:car', 4);
     expect(rungs(st).some((r) => r.id === 'car')).toBe(false);
+  });
+});
+
+describe('the long coat', () => {
+  it('is seen over whatever is worn, comes off, and leaves what is worn alone', () => {
+    const st = after(2, getWant('longcoat')!.price);
+    st.save.equipped.coat = 'coat_serape';
+    expect(seenOn(st.save).coat).toBe('coat_serape');
+    hangCoat(st);
+    expect(coatOn(st.save.flags)).toBe(false);
+    const armor = st.armor;
+    expect(buyWant(st, 'longcoat')).toBe(true);
+    expect(seenOn(st.save).coat).toBe(LONG_COAT);
+    expect(st.save.equipped.coat).toBe('coat_serape');
+    expect(st.armor).toBe(armor);
+    hangCoat(st);
+    expect(seenOn(st.save).coat).toBe('coat_serape');
+    expect(hasWant(st, 'longcoat')).toBe(true);
   });
 });
