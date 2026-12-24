@@ -576,7 +576,7 @@ export function terrainNode(): THREE.Material {
         const step2 = a.g.sub(D(h.add(vec2(0.011, 0.02)).div(1.7)).g);
         const sand = N(grainUv.div(0.31)).b.sub(N(grainUv.add(vec2(0.004, 0.006)).div(0.31)).b);
         const bareHere = some.mul(0.65).add(0.35).mul(kk).toVar();
-        rock.mulAssign(step2.mul(0.8).add(a.g.sub(0.5).mul(0.24)).mul(bareHere).add(sand.mul(1.1).mul(kk)).add(1).clamp(0.55, 1.5));
+        rock.mulAssign(step2.mul(0.8).add(a.g.sub(0.5).mul(0.24)).mul(bareHere).add(sand.mul(smoothstep(0.4, 0.62, chips.b).mul(0.5).add(0.12)).mul(kk)).add(1).clamp(0.55, 1.5));
         rock.mulAssign(mix(vec3(1), vec3(0.58, 0.48, 0.54), a.r.mul(bareHere).mul(0.55)));
       });
     });

@@ -516,7 +516,7 @@ export class Dresser {
       const def = PIECES.get(piece)!;
       // (known without the shapes, so a test keeps the camera out of the same crown the game draws)
       k.box = new THREE.Box3(new THREE.Vector3().fromArray(def.lo), new THREE.Vector3().fromArray(def.hi));
-      const levels = def.levels.map((_, l) => shapeOf(piece, l));
+      const levels = def.levels.map((_, l) => shapeOf(piece, l, true));
       if (levels[0]) {
         k.levels = levels as THREE.BufferGeometry[];
         k.geo = levels[0];

@@ -19,7 +19,8 @@ import { mbox, quad, tbox, type V3 } from '../props/joinery';
 import * as THREE from 'three';
 import type { MeshBuilder } from '../../chars/build';
 import { mixCol, shade, type Col } from '../../chars/build';
-import { fbm2, hash1, hash2, noise2 } from '../../core/noise';
+import { fbm2, hash1, hash2, noise2, Rng } from '../../core/noise';
+import { bedColour, rock } from '../props/nature';
 import { GROUPS_WORLD } from '../../physics/physics';
 import { CELL, type Dresser } from '../dress';
 import { crag } from './crag';
@@ -982,7 +983,13 @@ function sowTheDead(d: Dresser, keep: KeepOut[]): void {
     if (pathDist(x, z) < 3 || cleared(x, z, 1.5)) continue;
     const y = Math.min(d.ground.heightAt(x, z), under(x, z, 0.8 * s) + 0.2 * high);
     if (y > 262 || y < 248) continue;
-    d.put(i % 3 === 0 ? 'boulder_c' : i % 3 === 1 ? 'boulder_a' : 'boulder_b', x, y - 0.3, z, rnd(i * 2.3) * 6.28, s, 0.85 + 0.25 * rnd(i * 9.1));
+    const tone = 0.85 + 0.25 * rnd(i * 9.1);
+    // (the big ones at their own size: a small one drawn three times as large had its cracks and beds three times as wide)
+    if (s > 1.5) {
+      const c = bedColour(y + 4);
+      const [w, h, l] = i % 3 === 0 ? [0.74, 1.12, 0.78] : i % 3 === 1 ? [0.92, 0.84, 0.74] : [1.2, 0.6, 0.9];
+      d.place(x, z, rnd(i * 2.3) * 6.28, (m) => rock(m, new Rng(700 + i), w * s, h * s, l * s, [c[0] * 0.92 * tone, c[1] * 0.68 * tone, c[2] * 0.62 * tone], { style: 'block' }), y - 0.3);
+    } else d.put(i % 3 === 0 ? 'boulder_c' : i % 3 === 1 ? 'boulder_a' : 'boulder_b', x, y - 0.3, z, rnd(i * 2.3) * 6.28, s, tone);
     if (s > 1.5) d.post(x, y - 0.3, z, 0.55 * s, 0.8 * s);
   }
   // the dead cottonwoods: a broken ring where the full rows end, a few among them
