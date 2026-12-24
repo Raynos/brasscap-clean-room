@@ -7,6 +7,7 @@
 // The man in the street is a stand-in body until the draw is settled; then
 // the real enemy takes his place (dying of the bullet, or fighting on hurt).
 import * as THREE from 'three';
+import { awaited } from '../chars/folk/leaders';
 import type { Shot as LensShot } from './director-logic';
 import { bus } from '../core/events';
 import { buildWeapon, type WeaponModel } from '../chars/weapons';
@@ -292,6 +293,7 @@ export class Duels implements System {
     st.shown = on;
     st.body.root.visible = on;
     if (on) {
+      st.body.dressNow();
       st.body.root.position.copy(st.pos);
       st.body.root.rotation.y = st.yaw;
       st.body.anim.stopAll();
@@ -606,7 +608,7 @@ export class Duels implements System {
         }
         const near = Math.hypot(p.x - st.pos.x, p.z - st.pos.z) < 110 && Math.abs(p.y - st.pos.y) < 30;
         // two duelists share Main Street: only the one whose quest is open stands there
-        this.show(st, near && !st.mob && this.open(st));
+        this.show(st, near && !st.mob && this.open(st) && (st.shown || !awaited(getEnemy(st.def.enemy)!)));
         if (st.shown && !st.body.anim.isPlaying('lean')) st.body.anim.play('lean', { exclusive: false });
       }
     }

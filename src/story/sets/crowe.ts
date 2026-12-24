@@ -1,5 +1,6 @@
 // Three shifts of the pick. A fourth blow never comes. Instead, the valve.
 import * as THREE from 'three';
+import { take } from '../props/kept';
 import { lookFor } from '../../chars/looks';
 import { SAM_WINCH, WINCH } from '../../world/props/hands-on';
 import type { Actor } from '../actors';
@@ -60,7 +61,7 @@ export class CroweSet extends SceneSet {
     this.shine = helm.shine;
     this.brow = helm.brow;
     this.spaces.set('visor', this.boss.human.sockets.head);
-    this.steam = new Steam();
+    this.steam = take('steam', () => new Steam());
     this.add(this.steam.mesh);
     this.steam.look.lit.value.setRGB(0.79, 0.82, 0.89);
     this.steam.look.dark.value.setRGB(0.09, 0.11, 0.18);

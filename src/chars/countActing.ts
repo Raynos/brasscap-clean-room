@@ -175,11 +175,16 @@ export class CountActing {
       const rest=ease(u,1.32,1.99);
       r.position.x+=[0,.094,.155,-.13][i]*rest;
       r.position.y+=[0,-.09,.129,-.177][i]*rest;
+      // (an arm's bend further out while it passes the chin of somebody who bows)
+      r.position.z+=.07*Math.sin(Math.PI*ease(u,1.15,2.1));
       a.hand('R',r);
       h.sockets.handR.userData.gripCurl=.21+.44*ease(u,.41,.64);
       const band=a.node('hat');
-      band.position.copy(r.position).add(tmp.set(.153,.034,-.084));
-      band.rotation.x=-1.19*rest;
+      // (the crown away from him, and turned so before it comes down past his face: tipped the other
+      // way the brim went through his nose and the crown into his chest)
+      const turn=ease(u,.83,1.3);
+      band.position.copy(r.position).add(tmp.set(.153,.034*(1-turn),-.084+.034*turn));
+      band.rotation.x=1.32*turn;
       band.rotation.z=.23*rest;
       this.lift=ease(u,.64,.83);
     }

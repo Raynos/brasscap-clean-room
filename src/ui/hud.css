@@ -502,22 +502,9 @@
   width: 15px;
   height: 15px;
 }
-/* At rest (calm: full health, no fight) a phone puts the bar and the dodge pips away, and the purse
-   draws in beside the badge so the two are one piece, not a badge and a coin 150 px apart. The
-   desktop keeps its bar: there it is the plate, and without it the badge and the coin count stood
-   370 px apart over the hotbar with nothing between. */
-#ui.calm:not(.desktop) > .plate .bar-hp,
-#ui.calm:not(.desktop) > .plate .pips > i {
-  display: none;
-}
-#ui.calm:not(.desktop) > .plate .bars {
-  width: auto;
-}
-#ui.calm:not(.desktop) > .plate .pips {
-  padding-left: 0;
-}
-/* The plate follows health and stamina. Keyboard shortcuts follow input
-   and cooldowns independently (play.css). */
+/* At rest (calm: full health, no fight) the plate goes, on a phone (phone.css) and at a desk. */
+/* The plate follows health and stamina. The moves come and go by themselves
+   (moves.ts, play.css). */
 #ui.desktop > .plate {
   transition: opacity 0.35s ease, translate 0.35s ease;
 }

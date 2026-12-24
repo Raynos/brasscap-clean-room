@@ -214,7 +214,7 @@ export const ACTIVITIES: ActivityDef[] = [
     id: 'act_horse_race',
     name: 'Round the Rim',
     kind: 'course',
-    desc: "Race June: Pa's fence, the Sisters, the dry wash, home.",
+    desc: "Beat June's time: Pa's fence, the Sisters, the dry wash, home.",
     start: { x: 413, z: 262, yaw: E },
     score: 'time',
     higherIsBetter: false,

@@ -103,3 +103,49 @@ turns a look (looks.ts) into a body, a face and a list of parts.
 - `lap skirt` is for whoever sits all through what they are there for.
 - All parts of one level share one short index: 65,535 points, and it is nearly full.
 - Look: `?foes=town`, `?foes=nine`, `?foes=nine&still`.
+
+## A head for one close look
+
+Fourteen passengers have a head of their own for the count: skin, wet eyes, lids
+and a jaw on the wardrobe's body. It shows when the lens is within 3.6 m; past
+4.2 m they are the wardrobe's again (`src/chars/folk/heads.ts`).
+
+- `tools/people/passengers.json` says who they are made of. `blend.py` takes shares
+  of two or three fitted people (`from`) and paints from others (`paint`), so nobody
+  is only one of them. Paint the clean-shaven from the clean-shaven.
+- Then `person.py <who>.json H` and `squeeze.mjs`. The work folder needs those
+  people's `H-<name>.npz` and `out/H-<name>-color.png`. Compare such a picture with
+  the one that ships before repacking a named person: a work folder may hold an old one.
+- Hair without a hat is `piled` or `short`. `tied_back` is made for under a brim.
+- One head is about 270 KB. All of them stay under 4 MB (a test), and are fetched
+  from the boarding of quest 13 on, never in the first download.
+- They use the named people's materials: no program of their own (a test).
+- The wardrobe's collars are cut for its own thick necks. `hugging` in `heads.ts`
+  draws a collar in to the head's neck, takes away the loose strip under it and
+  lays cloth from the dress's edge up to it. A new piece with a collar: look at it
+  from the front, the side and behind.
+- `rest` in `passengers.json` is the face at rest. A smile over .4 tears small
+  dark ticks into a thin cheek.
+- Lid heights in a person's file are metres. Files packed before 24 December 2026
+  hold them a thousand times too small, which darkened every eye: `unpack` mends it.
+- `bring(key, look, seed, parent, undefined, name)`: the name in the book is the key.
+- Look: `?foes=heads&first=0&many=4&dist=1.7&at=1.55&up=0&fov=50` (`&say`: mouths).
+
+## Nobody is met in the old body
+
+The faceted bodies of V2 are only for `?oldbody` and for a line that brings no
+files.
+
+- **In a scene.** `story/ahead.ts` `IN_SCENE` names everybody a scene brings.
+  They are sent for a step ahead, and the scene stays behind its black until
+  each can be made. `story/no-dolls.test.ts` reads the sets and fails when one
+  brings somebody the table does not name. They are painted from the first
+  frame, so nothing in a set may reach into the old body's mesh: that threw on
+  the new ones (`props/portrait.ts`).
+- **In the world.** A boss, or an elite with a name, does not stand anywhere
+  until his body can be made (`folk/leaders.ts` `awaited`: `mobs.ts`,
+  `trainfight.ts`, `duels.ts`). He is waited for at most 20 s, or until his
+  files have failed twice; then he comes in the old one, and changes in view
+  between two blows. `mobs/named.test.ts` holds this.
+- **Anybody else** is made with `someone()` (`folk/town.ts`), after
+  `townSettled()`, and not with `buildHumanoid`.
