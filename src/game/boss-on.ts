@@ -14,5 +14,7 @@ export const BOSS_ON = {
   /** His own bell comes down over him (deacon-last.ts). */
   deacon: true,
   /** The ring of fire (lou-ring.ts). */
-  lou: all,
+  lou: true,
+  /** He shuts his own valve, and the silver comes down (crowe-boil.ts). */
+  crowe: true,
 };

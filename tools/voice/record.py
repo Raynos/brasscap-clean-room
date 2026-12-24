@@ -43,7 +43,7 @@ FIRST = ("larkin", "sam", "sato", "nettie")
 # (words that wait for something)
 NOT_YET = ()
 # said in a shot that is over so many seconds later (src/story/held.test.ts)
-ROOM = {"4.11": 1.6, "5.20": 3.1, "8.10": 2.45, "9.10": 2.5, "12.32": 3.9, "12.33": 1.6, "52.14": 2.2, "52.15": 2.3,
+ROOM = {"1.10": 3.8, "4.11": 1.6, "5.20": 3.1, "8.10": 2.45, "9.10": 2.5, "12.32": 3.9, "12.33": 1.6, "52.14": 2.2, "52.15": 2.3,
         # (Amos on the road, and a dead man who gets up)
         "102.01": 4.5, "102.02": 6, "102.04": 4.5, "102.05": 2.8, "102.41": 2.8}
 # (the ending: a name and its answer are over before the next name)
@@ -66,12 +66,12 @@ OTHER_VOICE = {"drama-20/99_11"}
 # (how a line is spelled for the model, where it stumbles over the script's own spelling)
 SPELL = {"33.20": "He rests. I said, a Mass, for him. Someone should have, the first time."}
 # said so much faster in the cut, at the same pitch: every take was a little longer than its shot
-TEMPO = {"8.10": 1.12, "12.10": 1.06, "12.42": 0.97, "12.45": 0.93, "9.10": 1.15, "13.05": 1.08, "99.30": 1.05}
+TEMPO = {"1.10": 1.06, "8.10": 1.23, "12.10": 1.06, "12.42": 0.97, "12.45": 0.93, "9.10": 1.2, "13.05": 1.08, "99.30": 1.05}
 # (Ada reads eight more names just as she reads the others; and a teacher calls six in a coach that hangs in the air)
 HOW |= {f"99.{n}": "low, even, slow, reading a name" for n in range(40, 47)} | {"99.47": "low, even, slow, softer, reading a name"}
 HOW |= {"99.23": "frightened, holding himself steady for the others, firm"} | {f"99.{n}": "calling out a name, frightened, holding himself steady" for n in range(24, 30)}
 HOW |= {"12.42": "easy, warm, unhurried", "12.45": "brisk, warm, every word clear"}
-HOW |= {"13.12": "a firm, deep shout", "2.21": "low, slow, quietly amazed", "2.23": "a low hoarse call", "2.28": "low, easy, dry", "1.06": "a deep loud call", "12.10": "reading numbers off a list, exact, even"}
+HOW |= {"1.10": "brisk, exact, not unkind", "13.12": "a firm, deep shout", "2.21": "low, slow, quietly amazed", "2.23": "a low hoarse call", "2.28": "low, easy, dry", "1.06": "a hoarse, low roar", "42.01": "low, easy, plain", "42.02": "easy, plain", "42.21": "low, easy, dry", "12.10": "reading numbers off a list, exact, even"}
 LOUD = re.compile(r"\bloud\b|shout|yell|bellow|whoop|brassy|big, flat|urgent")
 
 
@@ -142,7 +142,7 @@ def page():
         rest = [(k != kind, k, t) for k, d in heard.items() for t, h in d.items() if f"/{f}__" in t and t != pick["take"] and not errors(norm(text[i]), norm(h["heard"]))]
         other = OUT / max(rest)[2] if rest else OUT / f"say/{w}-b__t1.wav"
         for n, src in (("in", OUT / pick["take"]), ("other", other)):
-            finish(src, AF, ROOT / f"docs/v3/build/choices/sound/voice-{w}-{n}.mp3")
+            finish(src, ends(src) + AF, ROOT / f"docs/v3/build/choices/sound/voice-{w}-{n}.mp3")
         print(f"voice-{w}-in.mp3 {pick['take']}, voice-{w}-other.mp3 {other.relative_to(OUT)}: line {i}")
 
 
@@ -196,9 +196,9 @@ first_of = lambda r: f"{Path(r['ref']).stem.split('__')[0]}:{r['id'].split('_')[
 def parts(rnd, rows):
     """The lines that have not all their takes yet, PART at a time: tools/voice/queue.sh runs them till it says there are none."""
     out, seed = OUT / f"drama-{rnd}", int(rnd) * 10 + 1
-    # (the ending: four takes; whoever is wanted first: three; the others two, and what fails is said again)
+    # (the ending: four takes; whoever is wanted first: three; the others one, and what fails is said again)
     early = {ref(w)[0].name for w in FIRST}
-    takes = lambda r: 4 if r["id"].startswith("99_") else TAKES["drama"] if Path(r["ref"]).name in early else 2
+    takes = lambda r: 4 if r["id"].startswith("99_") else TAKES["drama"] if Path(r["ref"]).name in early else 1
     left = [r for r in rows if not all((out / f"{r['id']}__t{seed + t}.wav").exists() for t in range(takes(r)))]
     if not left:
         print("QUEUE EMPTY")
@@ -214,7 +214,7 @@ def parts(rnd, rows):
 ONES = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
 TENS = "zero ten twenty thirty forty fifty sixty seventy eighty ninety".split()
 # the same sounds, spelled another way by the listener
-SAME = {"keene": "keane", "keen": "keane", "ray": "rey", "hear": "here", "mckay": "mackay", "krantz": "kranz", "soorley": "sorley", "wyrm": "worm", "wyrms": "worms", "spoor": "spore", "reata": "riata", "riatta": "riata", "matteo": "mateo", "wen": "when", "crowe": "crow", "seto": "sato", "alright": "all right", "practicing": "practising", "pharaoh": "faro", "scattergun": "scatter gun", "longrope": "long rope", "lampposts": "lamp posts", "grey": "gray", "ok": "okay",
+SAME = {"paw": "pa", "jubil": "jubal", "frye": "fry", "polls": "poles", "keene": "keane", "keen": "keane", "ray": "rey", "hear": "here", "mckay": "mackay", "krantz": "kranz", "soorley": "sorley", "wyrm": "worm", "wyrms": "worms", "spoor": "spore", "reata": "riata", "riatta": "riata", "matteo": "mateo", "wen": "when", "crowe": "crow", "seto": "sato", "alright": "all right", "practicing": "practising", "pharaoh": "faro", "scattergun": "scatter gun", "longrope": "long rope", "lampposts": "lamp posts", "grey": "gray", "ok": "okay",
         "li": "lee", "bored": "board", "past": "pass", "mahob": "ma hobb", "mahab": "ma hobb", "mahop": "ma hobb",
         "crowes": "crows", "patience": "patients", "mourning": "morning", "u": "you", "wens": "when", "breaks": "brakes", "ore": "or", "pym": "pim", "pyms": "pims", "underholt": "underhalt",
         "armour": "armor", "ive": "i", "silvester": "sylvester", "sing": "singh", "kentamori": "kenta mori", "em": "him", "ten": "tin", "wrote": "rode", "jinglebobs": "jingle bobs", "wyrmlings": "wormlings", "hisself": "his self", "ha": "", "pas": "pause", "witch": "which", "woodpile": "wood pile"}
@@ -236,7 +236,7 @@ def norm(s):
     s = re.sub(r"\$(\d+)", r"\1 dollars", s)
     s = re.sub(r"[-–—:]", " ", s)
     s = re.sub(r"\d+", lambda m: f" {words(int(m.group()))} ", s)
-    return " ".join(SAME.get(w, w) for w in re.sub(r"[^a-z0-9 ]", "", s).replace("a round", "around").replace("hand car", "handcar").replace("pete dehaan", "piet de haan").replace("pete de haan", "piet de haan").replace("mags as whiskey", "magss whiskey").split()).split()
+    return " ".join(SAME.get(w, w) for w in re.sub(r"[^a-z0-9 ]", "", s).replace("a round", "around").replace("hand car", "handcar").replace("pete dehaan", "piet de haan").replace("pete dahan", "piet de haan").replace("where its surface is", "where it surfaces").replace("pete de haan", "piet de haan").replace("mags as whiskey", "magss whiskey").split()).split()
 
 
 def errors(a, b):
@@ -359,13 +359,31 @@ def check(kind, heard=None):
 
 # (the model leaves a rumble under 80 Hz, at 12 to 50 Hz, below nearly every voice: first of all that goes, or no line has an end)
 # (the model is often in the middle of a sound at its very first sample: a fade too short to hear, so that it does not tick)
-AF = ("highpass=f=75:p=2,highpass=f=75:p=2,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.03,afade=t=in:d=0.008,areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.12,afade=t=in:d=0.04,areverse,"
-      "dynaudnorm=f=400:g=9:m=30,acompressor=threshold=-20dB:ratio=3:attack=5:release=120")
+# (where it begins and ends goes by its own loudness: ends(). A fixed threshold ate the soft last sound of a quiet take, and "coach guns" was "coach gun")
+LOWS = "highpass=f=75:p=2,highpass=f=75:p=2"
+# (b=1: or the leveller lets go at both ends, and the first and last quarter of a second are 10 dB too soft)
+AF = "dynaudnorm=f=400:g=9:m=30:b=1,acompressor=threshold=-20dB:ratio=3:attack=5:release=120"
 LUFS = -17
 # the fourteen who each say "Here.", with nothing under them: the quiet round the word stays, no breath is pumped up, and they are not as loud as talk
 CALLED = re.compile(r"99[._](0\d|1[0-4]|48)$")
-AF_CALLED = ("highpass=f=75:p=2,highpass=f=75:p=2,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.15,afade=t=in:d=0.08,"
-             "areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.3,afade=t=in:d=0.18,areverse")
+AF_CALLED = "anull"
+
+
+def ends(take, called=False):
+    """The filter that takes the quiet off both ends of a take: from just before its first sound to just after its last, an s at the end included."""
+    import numpy as np
+
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(take), "-af", LOWS, "-ac", "1", "-ar", "16000", "-f", "f32le", "-"], capture_output=True, check=True).stdout
+    x = np.frombuffer(raw, np.float32)
+    n = 160
+    e = 20 * np.log10(np.sqrt((x[: len(x) // n * n].reshape(-1, n).astype(float) ** 2).mean(1)) + 1e-7)
+    e -= e.max()
+    on, sure = np.where(e > -46)[0], np.where(e > -32)[0]
+    # (a take with a breath or a hiss after it: no more than a third of a second beyond its last sure sound)
+    a, b = max(on[0], sure[0] - 25) / 100, min(on[-1] + 1, sure[-1] + 36) / 100
+    before, after, up, down = (0.15, 0.3, 0.08, 0.18) if called else (0.03, 0.12, 0.008, 0.05)
+    a, b = max(0, a - before), min(len(x) / 16000, b + after)
+    return f"{LOWS},atrim={a:.3f}:{b:.3f},asetpts=PTS-STARTPTS,afade=t=in:d={up},afade=t=out:st={b - a - down:.3f}:d={down},"
 
 
 def level(path):
@@ -435,7 +453,7 @@ def cut(kind, to=None, *only):
             print("left out, no good take:", k, v["text"], "|", v["heard"])
             continue
         dst = ship / f"{k}.mp3"
-        finish(OUT / v["take"], (PIPED if k in piped else "") + (AF_CALLED if (called := bool(CALLED.match(k))) else AF) + (f",atempo={TEMPO[number]}" if (number := k.partition("-")[0].replace("_", ".")) in TEMPO else ""), dst, LUFS - 4 if called else LUFS)
+        finish(OUT / v["take"], ends(OUT / v["take"], called := bool(CALLED.match(k))) + (PIPED if k in piped else "") + (AF_CALLED if called else AF) + (f",atempo={TEMPO[number]}" if (number := k.partition("-")[0].replace("_", ".")) in TEMPO else ""), dst, LUFS - 4 if called else LUFS)
         loud, secs = loudness(dst)
         # (with the words it says: a line rewritten after this fails voices.test.ts, and the game leaves the file alone)
         takes[k] = {"secs": secs, "text": v["text"], "loud": loud}
@@ -443,4 +461,71 @@ def cut(kind, to=None, *only):
     print(len(takes), "files,", round(sum(f.stat().st_size for f in ship.glob("*.mp3")) / 1e6, 2), "MB")
 
 
-{"design": design, "say": say, "page": page, "jobs": jobs, "check": check, "cut": cut, "whole": lambda: print(*whole(), sep="\n")}[sys.argv[1]](*sys.argv[2:])
+def sound(path, af="anull"):
+    import numpy as np
+
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-af", f"{LOWS},{af}", "-ac", "1", "-ar", "16000", "-f", "f32le", "-"], capture_output=True, check=True).stdout
+    return np.frombuffer(raw, np.float32).astype(float)
+
+
+def last_sound(take, file, tempo=1.0):
+    """How much quieter the last 80 ms of the take's sound are in the finished file, dB, each against the half second before
+    them; and the same for the first 40 ms. The ear guesses a missing s from the sense: this does not."""
+    import numpy as np
+
+    x, y = sound(take, f"atempo={tempo}" if tempo != 1 else "anull"), sound(file)
+    n = 1 << int(np.ceil(np.log2(len(x) + len(y))))
+    c = np.fft.irfft(np.fft.rfft(x, n) * np.conj(np.fft.rfft(y, n)), n)
+    at = int(np.abs(c).argmax())
+    at = at - n if at > len(x) else at
+    e = 20 * np.log10(np.sqrt((x[: len(x) // 160 * 160].reshape(-1, 160) ** 2).mean(1)) + 1e-7)
+    e -= e.max()
+    sure = np.where(e > -32)[0]
+    on = [i for i in np.where(e > -42)[0] if sure[0] - 25 <= i <= sure[-1] + 30]
+    def db(v, a, b):
+        # (nothing is as good as very quiet: a file that is over has no sound there)
+        w = np.pad(v, 24000)[max(0, a + 24000) : max(1, b + 24000)]
+        return 10 * np.log10((w**2).mean() + 1e-9) if len(w) else -90.0
+
+    a, b = on[0] * 160, (on[-1] + 1) * 160
+    # (the file is evened out, which lifts what is soft: only what it lacks counts)
+    end = (db(x, b - 1280, b) - db(x, b - 9280, b - 1280)) - (db(y, b - 1280 - at, b - at) - db(y, b - 9280 - at, b - 1280 - at))
+    start = (db(x, a, a + 640) - db(x, a + 640, a + 8640)) - (db(y, a - at, a + 640 - at) - db(y, a + 640 - at, a + 8640 - at))
+    return round(end, 1), round(start, 1)
+
+
+def files(*args):
+    """Everything that ships, as it ships: its words, its beginning and its last sound, its peak, and its length in the game's own table.
+    files [ends] [--in=folder] [line ...]     `ends`: without the listening, which takes a second a line. Leaves 1 if anything is red."""
+    where = Path(next((a[5:] for a in args if a.startswith("--in=")), ROOT / "public/voice"))
+    only, quick = {a for a in args if not a.startswith("--") and a != "ends"}, "ends" in args
+    # (whoever is still said by the other model has no take to be held against)
+    ready = whole()[0]
+    table, picks, red, n = json.loads((ROOT / "src/story/voiced.json").read_text()), json.loads((OUT / "drama.json").read_text()) if (OUT / "drama.json").exists() else {}, 0, 0
+    for l in script():
+        k, f = l["file"], where / f"{l['file']}.mp3"
+        if k not in table or (only and k not in only) or not f.exists() or l["voice"] not in ready or not CAST[l["voice"]].get("fish"):
+            continue
+        n += 1
+        bad, v = [], picks.get(k)
+        secs = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(f)], capture_output=True, text=True).stdout)
+        if abs(secs - table[k]["secs"]) > 0.12:
+            bad.append(f"is {secs:.2f} s, and {table[k]['secs']} in the game's table")
+        if v and v["text"] == l["text"] and (OUT / v["take"]).exists():
+            end, start = last_sound(OUT / v["take"], f, TEMPO.get(l["id"], 1))
+            if end > 6:
+                bad.append(f"its last sound is {end:.0f} dB down")
+            if start > 9:
+                bad.append(f"its first sound is {start:.0f} dB down")
+        if not quick:
+            got = hear(f)
+            if errors(norm(l["text"]), norm(got)) > (l["id"] in NEARLY):
+                bad.append(f"heard as: {got}")
+        if bad:
+            red += 1
+            print(f"RED {k} {l['voice']} | {l['text']} | " + "; ".join(bad), flush=True)
+    print(f"{n} files, {red} red")
+    sys.exit(1 if red or not n else 0)
+
+
+{"design": design, "say": say, "page": page, "jobs": jobs, "check": check, "cut": cut, "files": files, "whole": lambda: print(*whole(), sep="\n")}[sys.argv[1]](*sys.argv[2:])

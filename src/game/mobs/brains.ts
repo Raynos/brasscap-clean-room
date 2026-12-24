@@ -6,7 +6,7 @@
 import type { EnemyDef } from '../defs';
 import { BRASS, QUEEN_LAST } from '../queen-logic';
 import { throughLanding } from '../siege-logic';
-import { LAST, LASTS, MEN, NEED, PAR, PIPES, STEP, STEPS } from '../crowe-logic';
+import { HALL, LAST, LASTS, MEN, NEED, PAR, PIPES, roundsAt, STEP, STEPS } from '../crowe-logic';
 import { WARN } from './fair-logic';
 import { habitOf, lookedAt, MARCH, MINE, PLOD, RAVES, ROUT, type Habit } from './habits';
 import { HOLD_FAR, HOLD_NEAR } from './slots-logic';
@@ -1580,7 +1580,8 @@ function croweLast(m: MobView): void {
   }
   if (m.busy || m.staggered) return;
   if (m.time < (mem.runAt ?? 0)) return m.facePlayer();
-  if (!m.los) return approach(m, m.def.speed);
+  // (whoever is behind his silver he runs at all the same: it is what they stand there for. He walked round it for 25 s)
+  if (!m.los && !(mem.silver === 1 && m.dist < 14)) return approach(m, m.def.speed);
   if (m.attack({ kind: 'charge', windup: 1.05, recover: 0.3, speed: 15, seconds: clamp((m.dist + 6) / 15, 0.8, 1.8), width: 2.4, mult: 1.4, knockback: 9 })) mem.runs--;
 }
 
@@ -1641,11 +1642,17 @@ function crowePipes(m: MobView): boolean {
   }
   if (m.time < (mem.fanAt ?? 0)) return true;
   mem.fanAt = m.time + 2.6;
-  for (const off of [-0.62, 0, 0.62])
-    for (let k = 1; k <= 3; k++) {
-      const [a, r] = [m.yaw + off, 2.7 * k];
-      m.hazard({ kind: 'steam', x: m.x + Math.sin(a) * r, z: m.z + Math.cos(a) * r, radius: 1 + 0.22 * k, delay: 1 + 0.12 * k, mult: 0.6, linger: 0.8, knockback: 4 });
-    }
+  // (three wide ones, a fan before him; nine small ones were nine rings on the floor, and none of them to be read)
+  for (const off of [-0.72, 0, 0.72]) m.hazard({ kind: 'steam', x: m.x + Math.sin(m.yaw + off) * 5.2, z: m.z + Math.cos(m.yaw + off) * 5.2, radius: 2.5, delay: 1.25, mult: 0.6, linger: 0.8, knockback: 4 });
+  return true;
+}
+
+/** To the middle of his hall, and there he stands with it beating out of him (crowe-boil.ts counts the beats). True while it has the fight. */
+function croweHeart(m: MobView): boolean {
+  if (m.mem.heart !== 1) return false;
+  m.mem.shut = 1;
+  if (m.busy || m.staggered) return true;
+  if (m.moveTo(HALL.x, HALL.z, m.def.speed * 1.6, 0.5)) m.facePlayer();
   return true;
 }
 
@@ -1654,7 +1661,7 @@ const croweFight: Fight = (m) => {
   mem.began ??= m.time;
   const step = bossPhase(m, STEPS, CROWE_LINES, (m, p) => {
     // (whatever he was at when the last of it went out of him, he is done with)
-    mem.vent = mem.shut = mem.men = mem.pipes = mem.turnRate = 0;
+    mem.vent = mem.shut = mem.men = mem.pipes = mem.turnRate = mem.heart = 0;
     const much = m.time - mem.began! < PAR[p]! ? 'more' : 'plain';
     if (NEED[p]) {
       mem.vent = NEED[p]![much];
@@ -1669,9 +1676,13 @@ const croweFight: Fight = (m) => {
       mem.pipesEnd = m.time + PIPES.most;
       mem.fanAt = m.time + 0.6;
       mem.shoveAt = m.time + 4;
-    } else if (p === STEP.last) mem.rounds = LAST.rounds[much];
+    } else if (p === STEP.last) {
+      mem.rounds = roundsAt(m.time - mem.began!);
+      // (with the silver down about them he does not run yet: crowe-boil.ts `heart`)
+      mem.heart = mem.silver === 1 ? 1 : 0;
+    }
   });
-  if (croweShut(m) || croweMen(m) || crowePipes(m)) return;
+  if (croweShut(m) || croweMen(m) || crowePipes(m) || croweHeart(m)) return;
   if (step >= STEP.last) return croweLast(m);
   // how hard he fights between: the coach gun and the steam from the first time he shuts, the roof and the slam from the second
   const ph = step >= STEP.dark ? 3 : step >= STEP.shut ? 2 : 1;
@@ -1948,7 +1959,8 @@ function duelistFight(ash: boolean): Fight {
     if (ready(m) && m.los && m.dist <= r * 1.4) {
       const fan = ph >= 3 && chance(m, 0.45);
       const a: Attack = fan
-        ? { kind: 'shot', windup: 0.75, recover: 0.9, shots: 6, interval: 0.12, spread: 7, mult: 0.65 }
+        // (half of these went by on every side of somebody who stood still, and then he owed six blows' rest for nothing: 18 s without one)
+        ? { kind: 'shot', windup: 0.75, recover: 0.9, shots: 6, interval: 0.12, spread: 7, first: 2, mult: 0.65 }
         : { kind: 'shot', windup: ash ? 0.5 : 0.55, recover: 0.45, shots: ph >= 2 ? 4 : 3, interval: 0.2, spread: 2, mult: 0.8 };
       if (fire(m, a)) return;
     }

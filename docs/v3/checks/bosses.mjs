@@ -33,7 +33,7 @@ const FOES = {
   hobb: { id: 'boss_ma_hobb', lvl: 12, at: [84.6, 18.5, 340, 3.14], story: 'mq09', floor: 16.5, leash: [84.7, 333.4, 5.6] },
   crowe: { id: 'boss_crowe', lvl: 16, at: [384, 6.3, 422, 1.57], story: 'mq12' },
   thunder: { id: 'boss_old_thunder', lvl: 20, at: [334, 251, 412, 1.57], flags: ['script:queen:wakes'], floor: 246 },
-  lou: { id: 'elite_lariat_lou', lvl: 10, at: [309, 17.4, 233, 1.57], story: 'mq06' },
+  lou: { id: 'elite_lariat_lou', lvl: 13, at: [370, 18, 226, 2.8], story: 'mq06' },
   bess: { id: 'boss_bess', lvl: 11, train: 7, story: 'mq08', steps: 2, crew: true },
   queen: { id: 'boss_silver_queen', lvl: 17, train: 5, story: 'mq13', steps: 3 },
 };
@@ -44,11 +44,14 @@ const WILD = {
   bess: { tear: `S?.phase === 'intro' && S.boss === 'boss_bess' && S.t > 0.6 && D.T - D.t0 > 5`, apart: `Y?.state === 'apart'`, blow: `S?.phase === 'blow'` },
   hobb: { row: `S?.phase === 'intro' && Y?.lit > 1.2`, fire: `Y?.gone > 1 && !S`, blow: `S?.phase === 'blow' && S.t > 1.4` },
   deacon: { bell: `S?.phase === 'intro' && S.t > 1`, below: `g.combat.gongs.size === 1 && g.mobs.list.some((m) => m.def.id === 'boss_deacon' && m.mem.met === 1)`, blow: `S?.phase === 'blow' && S.t > 1.2` },
-  lou: { turn: `S?.phase === 'intro' && Y?.state === 'turn' && S.t > 1.4`, ring: `Y?.state === 'ring'`, blow: `S?.phase === 'blow'` },
+  crowe: { turn: `S?.phase === 'intro' && Y?.state === 'turn' && S.t > 2.9`, dark: `Y?.state === 'dark' && Y.t > 1`, blow: `S?.phase === 'blow' && S.t > 0.9` },
+  lou: { turn: `S?.phase === 'intro' && Y?.state === 'turn' && S.t > 1.4`, ring: `Y?.state === 'ring'`, pass: `Y?.state === 'pass' && Y.doing === 'cross'`, rope: `Y?.state === 'pull' && Y.doing === 'held'`, blow: `S?.phase === 'blow'` },
 };
 /** Where the set piece of each lives. */
-const PIECE = { deacon: `null`, thunder: `g.systems.find((s) => s.crashes !== undefined)`, bess: `g.trainFight?.cut`, hobb: `g.systems.find((s) => s.gone !== undefined && s.lit !== undefined)`, lou: `g.systems.find((s) => s.constructor.name === 'LouRing' || (s.from !== undefined && s.way !== undefined))` };
+const PIECE = { crowe: `g.systems.find((s) => s.boil)?.boil`, deacon: `null`, thunder: `g.systems.find((s) => s.crashes !== undefined)`, bess: `g.trainFight?.cut`, hobb: `g.systems.find((s) => s.gone !== undefined && s.lit !== undefined)`, lou: `g.systems.find((s) => s.constructor.name === 'LouRing' || (s.from !== undefined && s.way !== undefined))` };
 const SPEED = args.includes('--speed');
+// --rush: he is brought down as fast as his steps let him be, and it ends when every wild moment has been timed (for --speed)
+const RUSH = args.includes('--rush');
 // --nodraw: with a graphics chip that does nothing (tools/bots/nodraw.js): scripts only, no pictures, as many at once as you like (.github/workflows/bosses.yml)
 const NODRAW = args.includes('--nodraw') ? readFileSync(join(ROOT, 'tools/bots/nodraw.js'), 'utf8') : '';
 const PERSON = opt('hands') === 'person', GEAR = opt('kit', 'right');
@@ -142,6 +145,25 @@ try {
           if (D.mawT > ${PERSON ? 1 : 0.4}) how.aim = H.hunt.maw;
           if (H?.state === 'lost') { how.run = H.hunt.gunAt; D.lostT = (D.lostT ?? 0) + dt; }
           if (H?.tricks?.now === 'chained') { how.run = H.tricks.butt; D.lostT = (D.lostT ?? 0) + dt; }
+          // Crowe: a lamp post between them when he is shut, round to his back when his boiler runs over, and his silver when it beats
+          if (${name === 'crowe'} && b && !b.dead && b.openT <= 0) {
+            const room = g.systems.find((s) => s.posts && s.boil !== undefined), M = b.mem;
+            const lee = (xs, r) => { const q = xs.filter((x) => !x.down).sort((x, y) => Math.hypot(x.x - p.x, x.z - p.z) - Math.hypot(y.x - p.x, y.z - p.z))[0]; if (!q) return null; const d = Math.hypot(q.x - b.wpos.x, q.z - b.wpos.z) || 1; return { x: q.x + ((q.x - b.wpos.x) / d) * r, z: q.z + ((q.z - b.wpos.z) / d) * r }; };
+            D.readT = M.heart === 1 || M.vent > 0 || M.pipes > 0 ? (D.readT ?? 0) + dt : 0;
+            let to = null;
+            if (M.heart === 1) to = lee(room?.boil?.shelter ?? [], 1.3);
+            else if (M.vent > 0) to = lee(room?.posts ?? [], 2);
+            else if (M.pipes > 0) { const at = Math.atan2(p.x - b.wpos.x, p.z - b.wpos.z), off = Math.atan2(Math.sin(b.yaw + Math.PI - at), Math.cos(b.yaw + Math.PI - at)); if (Math.abs(off) > 0.5) { const n = at + Math.max(-0.8, Math.min(0.8, off)); to = { x: b.wpos.x + Math.sin(n) * 5.5, z: b.wpos.z + Math.cos(n) * 5.5 }; } }
+            if (to && D.readT > ${PERSON ? 2.5 : 1} && Math.hypot(to.x - p.x, to.z - p.z) > 0.5) how.run = to;
+          }
+          // Lou: off the line he is coming down, and out of his rope by two rolls
+          if (${name === 'lou'}) {
+            const Y = ${PIECE.lou ?? 'null'};
+            D.ropeT = Y?.state === 'pull' && Y.doing === 'held' ? (D.ropeT ?? 0) + dt : 0;
+            if (D.ropeT > 0.9 && Math.floor(D.ropeT * 60) % 50 === 0) __bc.input.inject.tap('dodge');
+            D.gapT = Y?.state === 'pass' && Y.doing !== 'rest' ? (D.gapT ?? 0) + dt : 0;
+            if (D.gapT > ${PERSON ? 0.75 : 0.5}) { const L = Y.lane, side = (p.x - L.x) * L.dz - (p.z - L.z) * L.dx; if (Math.abs(side) < 2.4) { const k = side < 0 ? -1 : 1; how.run = { x: p.x + L.dz * 3 * k, z: p.z - L.dx * 3 * k }; } }
+          }
           if (${name === 'deacon'} && g.combat.lent === 'bare') { how.run = { x: 92, z: 243.4 }; D.lostT = (D.lostT ?? 0) + dt; }
           if (H && H.state !== D.st) { D.st = H.state; (D.states ??= []).push([H.state, +(D.T - D.t0).toFixed(1), g.state.hp]); }
           k.fight({ ...how, boss: '${F.id}', roll: ${ROLL}, person: ${PERSON}, sight: ${F.train === undefined}, stand: 16, stay: ${F.train !== undefined && !F.crew}, far: 70, first: ${!F.crew} });
@@ -156,6 +178,7 @@ try {
       const t0 = Date.now();
       for (let t = 0; t < MAX; t += 5) {
         res = JSON.parse(await P.eval(`(async () => { await __jc.step(300, { draw: 4, each: () => { __k.watch(1 / 60); return __D.tick(); } }); const D = __D, b = D.boss(), g = __bc.game; return JSON.stringify({ on: D.on, dead: D.dead, secs: +(D.T - D.t0).toFixed(0), deaths: D.deaths, falls: D.falls, longest: +Math.max(D.longest, D.wait).toFixed(1), waitAt: D.waitAt, waits: D.waits, underShare: +(D.under / Math.max(1, D.T - D.t0)).toFixed(2), shutShare: +(D.shut / Math.max(1, D.T - D.t0)).toFixed(2), sightShare: +(D.seen / Math.max(1, D.T - D.t0)).toFixed(2), kinds: D.kinds, stage: D.stage, rope: D.rope, bell: D.bell, lost: +(D.lostT ?? 0).toFixed(1), states: D.states, hp: D.hp, hero: g.state.hp + '/' + g.state.maxHp, bossHp: b ? +(b.hp / b.maxHp).toFixed(2) : null, blows: __k.hits.length, unwarned: __k.hits.filter((h) => h.warned < 0.5).length, unwarnedBy: __k.hits.filter((h) => h.warned < 0.5).slice(0, 14).map((h) => [h.t, h.id, h.kind, h.mult, ...h.me].join(' ')), at: g.player.pos.toArray().map(Math.round), rolls: __k.B.rolls, log: __k.log.slice(-6) }); })()`));
+        if (RUSH) await P.eval(`(() => { const g = __bc.game, b = __D.boss(); g.state.save.hp = g.state.maxHp; if (b && !b.dead) for (let i = 0; i < 40 && b.hp > b.least + 1; i++) g.mobs.damage(b, b.hp, { kind: 'bullet', dir: g.player.pos.clone().sub(b.wpos).normalize(), flat: true }); return 1; })()`);
         const wild = SPEED && await P.eval('__D.wild ?? null');
         if (wild) {
           await P.eval('__D.wild = null, __fr.at.length = 0, __fr.on = true, __jc.go(), 1');
@@ -164,10 +187,21 @@ try {
           const gap = at.slice(3).map((x, i) => x - at[i + 2]);
           speed[wild] = { fps: Math.round((gap.length * 1000) / gap.reduce((a, b) => a + b, 0)), gap: [pick(gap, 0.5), pick(gap, 0.95), pick(gap, 1)], size: await P.eval('__bc.game.gfx.width + "x" + __bc.game.gfx.height'), draws: await P.eval('__bc.game.gfx.stat.draws') };
           console.log('  ', wild, JSON.stringify(speed[wild]));
+          // --lamp: Crowe's dark hall again without the silver's lamp on the drifter, and once more with it (crowe-boil.ts `rim`)
+          if (args.includes('--lamp') && wild === 'dark') {
+            for (const lamp of [0, 1, 0, 1]) {
+              await P.eval(`(() => { const R = __bc.game.systems.find((s) => s.boil && s.posts).boil; __D.lamp ??= R.rim; const l = __D.lamp; if (l) l.radius = ${lamp} ? 4.2 : 0.001, l.intensity = ${lamp} ? 1.5 : 0; __fr.at.length = 0; __fr.on = true; __jc.go(); return 1; })()`);
+              await sleep(2500);
+              const at = JSON.parse(await P.eval('__fr.on = false, __jc.hold(), JSON.stringify(__fr.at)'));
+              const gap = at.slice(3).map((x, i) => x - at[i + 2]);
+              console.log('   lamp', lamp, JSON.stringify({ fps: Math.round((gap.length * 1000) / gap.reduce((a, b) => a + b, 0)), gap: [pick(gap, 0.5), pick(gap, 0.95), pick(gap, 1)] }));
+            }
+          }
         }
         if (!NODRAW && t % 15 === 0 && shots < 14) { shots++; await P.shot(join(OUT, 'bosses', `${name}-${String(t).padStart(3, '0')}.jpg`), { px: 1, quality: 72 }); }
         // (kept as it goes: a long fight may run out of its seat)
         put(tag, { ...res, wall: Math.round((Date.now() - t0) / 1000) });
+        if (RUSH && WILD[name] && Object.keys(speed).length === Object.keys(WILD[name]).length) break;
         if (res.dead || res.deaths >= 3 || (!res.on && t > 40)) break;
       }
       if (SPEED) res.speed = speed;

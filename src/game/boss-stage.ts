@@ -98,6 +98,8 @@ export interface Finish {
   /** Seconds after the last press: his death goes through, and the drifter has the reins again. */
   kill: number;
   end: number;
+  /** Another press, once the last blow has been seen to land, takes them to his death at once. */
+  skips?: boolean;
   /** Not for this one of him at all: he dies as anybody does (the Deacon met again another day). */
   when?(m: Mob): boolean;
   /** More than worn down: he has to be where it is played (Old Thunder ridden, Bess on her tender). */
@@ -117,6 +119,8 @@ interface Run {
   intro?: Intro;
   fin?: Finish;
   n: number;
+  /** When the button was last pressed under the last blow, s after it. */
+  hit: number;
   phase: 'hold' | 'blow';
   killed: boolean;
   others: Mob[];
@@ -124,6 +128,9 @@ interface Run {
 
 /** The button takes no press for this long after it comes up: whoever was hammering the trigger sees it first. */
 export const LOOK_FIRST = 0.55;
+/** A last blow can be skipped so long after it, by a press that has none before it for so long, s. */
+const SKIP_FROM = 1;
+const SKIP_ALONE = 0.6;
 export const introFlag = (boss: string): string => `boss:met:${boss}`;
 
 const _d = new THREE.Vector3();
@@ -243,7 +250,7 @@ export class BossStage implements System, Stage {
     const g = this.g;
     const pl = g.player;
     if (g.horse?.mounted) g.horse.dismount();
-    this.run = { m, t: 0, intro, fin, n: 0, phase: 'hold', killed: false, others: [] };
+    this.run = { m, t: 0, intro, fin, n: 0, hit: 0, phase: 'hold', killed: false, others: [] };
     this.tapped = false;
     this.view = null;
     // everybody else stands where he is and watches
@@ -268,8 +275,7 @@ export class BossStage implements System, Stage {
       if (this.intros.get(m.def.id) === intro) g.state.setFlag(introFlag(m.def.id), 1);
       this.el.name.querySelector('b')!.textContent = intro.name;
       this.el.name.querySelector('i')!.textContent = intro.sub;
-      this.el.skip.textContent = this.touch() ? 'Tap to go on' : input.device === 'pad' ? 'Press A to go on' : 'Click to go on';
-      this.el.skip.classList.add('on');
+      this.offer();
       intro.begin(m, this);
     } else if (fin) {
       this.el.press.querySelector('span')!.textContent = fin.label;
@@ -283,6 +289,11 @@ export class BossStage implements System, Stage {
       fin.begin(m, this);
     }
     this.step(this.run, 0);
+  }
+
+  private offer(): void {
+    this.el.skip.textContent = this.touch() ? 'Tap to go on' : input.device === 'pad' ? 'Press A to go on' : 'Click to go on';
+    this.el.skip.classList.add('on');
   }
 
   private touch(): boolean {
@@ -315,7 +326,7 @@ export class BossStage implements System, Stage {
     // (whatever his own system says of it, and it says it every frame: balls are in the air, his men's powder lies about, and
     // only the last blow kills him. This runs after all of theirs, so it holds till the next frame's blows are in.)
     const fin = r.fin ?? this.finishes.get(m.def.id);
-      if (!r.killed && fin && (r.fin || fin.when?.(m) !== false)) m.least = Math.max(m.least, Math.ceil(fin.at * m.maxHp));
+    if (!r.killed && fin && (r.fin || fin.when?.(m) !== false)) m.least = Math.max(m.least, Math.ceil(fin.at * m.maxHp));
     g.player.iframes = Math.max(g.player.iframes, 0.3);
     g.player.vel.set(0, g.player.vel.y, 0);
     const press = this.pressed();
@@ -344,6 +355,13 @@ export class BossStage implements System, Stage {
         bus.emit('music:hit', { id: 'hold', on: false });
         bus.emit('music:hit', { id: f.sting });
       }
+    }
+    if (f.skips && last && !r.killed) {
+      // (not for whoever is still hammering the button from the fight: a press by itself, a second after the last blow or later)
+      if (r.t > SKIP_FROM && !this.el.skip.classList.contains('on')) this.offer();
+      const alone = r.t - r.hit > SKIP_ALONE;
+      if (press) r.hit = r.t;
+      if (press && alone && r.t > SKIP_FROM) r.t = Math.max(r.t, f.kill);
     }
     if (r.phase === 'hold') f.hold(m, r.t, real, r.n, this);
     else f.blow(m, r.t, real, r.n, this);

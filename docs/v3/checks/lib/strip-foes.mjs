@@ -6,7 +6,8 @@ export const PLACES = {
   thunder: { id: 'boss_old_thunder', lvl: 20, at: [334, 251, 412, 1.57], flags: ['script:queen:wakes'] },
   deacon: { id: 'boss_deacon', lvl: 8, at: [90.4, 336.2, 219.2, 1.57], story: 'mq05', flags: ['scene:deacon'] },
   hobb: { id: 'boss_ma_hobb', lvl: 12, at: [84.6, 18.5, 340, 3.14], story: 'mq09' },
-  lou: { id: 'elite_lariat_lou', lvl: 10, at: [309, 17.4, 233, 1.57], story: 'mq06' },
+  crowe: { id: 'boss_crowe', lvl: 16, at: [384, 6.3, 422, 1.57], story: 'mq12' },
+  lou: { id: 'elite_lariat_lou', lvl: 13, at: [370, 18, 226, 2.8], story: 'mq06' },
 };
 
 const wake = (P, F) => go(P, `await S.until(() => S.boss('${F.id}'), 8); const b = S.boss('${F.id}'); b.setAggro(true); b.alerted = true`);
@@ -86,14 +87,70 @@ export const STRIPS = {
     await go(P, `await S.run(1.6)`);
     await film('after', [0.1]);
   },
-  async lou(P, F, film) {
+  async crowe(P, F, film, from) {
     await wake(P, F);
-    await go(P, `await S.until(() => { S.hurt('${F.id}', 0); return ${playing('intro')}; }, 30)`);
-    await film('turn', [0.4, 1, 1.7, 2.4]);
+    if (from === 'turn') {
+      await go(P, `await S.until(() => ${playing('intro')}, 12)`);
+      await film('meet', [0.3, 1.1, 2, 2.9]);
+    }
+    await go(P, `await S.until(() => !g.bossStage.active, 20)`);
+    // (his steps one after another, each cut short)
+    await go(P, `await S.until(() => { const b = S.boss('${F.id}'), k = b.mem; if ((k.phase ?? 1) >= 5) return ${playing('intro')}; k.vent = k.shut = k.men = 0; b.openT = 0; S.hurt('${F.id}', 0); return false; }, 60)`);
+    if (from === 'turn') {
+      await film('boil', [0.4, 1.3, 1.9, 2.6, 3.05, 3.4, 3.8, 4.4, 5.1]);
+      await go(P, `await S.until(() => !g.bossStage.active, 9)`);
+      await film('dark', [0.6, 1.8, 3]);
+      return;
+    }
     await go(P, `await S.until(() => !g.bossStage.active, 9)`);
-    await film('rides', [0.8, 2, 3.5, 5, 6.5]);
-    await go(P, `await S.until(() => { S.hurt('${F.id}', 0); return ${playing('hold')}; }, 40)`);
-    await last(P, film, [0.2, 0.6, 1, 1.6, 2.4, 3.4, 5]);
+    await go(P, `await S.until(() => { const b = S.boss('${F.id}'), k = b.mem; k.pipes = k.shut = 0; S.hurt('${F.id}', 0); return (k.phase ?? 1) >= 6; }, 60)`);
+    if (from === 'cross') {
+      // his heart: behind the nearest spear for two beats of it, and out in the open for the third
+      await go(P, `S.lee = (open) => { const b = S.boss('${F.id}'), R = g.systems.find((s) => s.boil && s.posts).boil, q = R.shelter.filter((x) => !x.down)[0], d = Math.hypot(q.x - b.wpos.x, q.z - b.wpos.z), r = open ? 5 : d + 1.5, a = Math.atan2(q.x - b.wpos.x, q.z - b.wpos.z) + (open ? 0.5 : 0); __k.at(b.wpos.x + Math.sin(a) * r, b.wpos.y + 0.1, b.wpos.z + Math.cos(a) * r, a + Math.PI); }; await S.run(1); S.lee(false)`);
+      await go(P, `S.face = '${F.id}'; S.aside = 0.3; for (const o of [...g.mobs.list]) if (o.def.id !== '${F.id}' && o.mem) g.mobs.despawn(o)`);
+      await film('heart', [0.6, 1.4, 2, 2.2, 2.3, 2.4, 2.5, 2.7]);
+      await go(P, `S.lee(false)`);
+      await film('beat', [0.8, 1.6, 2.4, 2.9]);
+      await go(P, `S.lee(true)`);
+      await film('open', [0.8, 1.6, 2.4, 2.9, 3.2]);
+      return;
+    }
+    await go(P, `await S.until(() => { const b = S.boss('${F.id}'), k = b.mem; const R = g.systems.find((s) => s.boil && s.posts).boil; if (${playing('hold')}) return true; if (k.heart !== 1) { k.round = (k.rounds ?? 3) - 1; k.spent = 1; } if (b.openT > 0) S.hurt('${F.id}', 0); return ${playing('hold')}; }, 60)`);
+    await last(P, film, [0.12, 0.5, 0.9, 1.05, 1.3, 1.8, 2.4, 3.4, 4.8]);
+  },
+  async lou(P, F, film, from) {
+    await wake(P, F);
+    await go(P, `S.face = '${F.id}'`);
+    const is = (what) => `await S.until(() => { S.hurt('${F.id}', 0); for (const o of g.mobs.list) if (o.mem.hand === 1 && o.def.id !== '${F.id}') g.mobs.despawn(o); return S.ring.state === '${what}'; }, 60)`;
+    await go(P, `S.ring = g.systems.find((s) => s.lane && s.way !== undefined); await S.until(() => ${playing('intro')}, 6)`);
+    if (from === 'turn') await film('meet', [0.3, 1, 1.8, 2.8]);
+    await go(P, is('turn'));
+    if (from === 'turn') {
+      await film('turn', [0.4, 1, 1.7, 2, 2.4, 2.9]);
+      await go(P, `await S.until(() => !g.bossStage.active, 9)`);
+      await film('rides', [0.8, 2, 3.5]);
+      await go(P, is('ring'));
+      await film('shuts', [0.4, 1, 1.7]);
+      await go(P, is('pass'));
+      for (const n of [1, 2]) {
+        await go(P, `await S.until(() => S.ring.doing === 'gap', 9)`);
+        await film('gap' + n, [0.5, 1, 1.35, 1.6, 1.9]);
+      }
+      return;
+    }
+    await go(P, `__k.keep = true; await S.until(() => { g.state.save.hp = g.state.maxHp; S.hurt('${F.id}', 0); return S.ring.state === 'over'; }, 90)`);
+    if (from === 'cross') {
+      await film('leap', [0.3, 0.7, 1, 1.4, 2.2]);
+      await go(P, `await S.until(() => S.ring.doing === 'whirl', 9)`);
+      await film('whirl', [0.6, 1.2]);
+      await go(P, `await S.until(() => S.ring.doing === 'held', 9)`);
+      await film('held', [0.2, 0.6, 1, 1.4]);
+      await go(P, `await S.until(() => S.ring.pulls > 0, 9)`);
+      await film('burnt', [0.1, 0.5]);
+      return;
+    }
+    await go(P, `await S.until(() => { g.state.save.hp = g.state.maxHp; if (${playing('hold')}) return true; S.hurt('${F.id}', 0); return false; }, 90)`);
+    await last(P, film, [0.1, 0.25, 0.45, 0.6, 0.75, 0.95, 1.2, 1.45, 1.8, 2.1, 2.5, 2.9, 3.2, 3.7, 4.3, 5.2]);
   },
 };
 

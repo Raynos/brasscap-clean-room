@@ -135,7 +135,7 @@ describe('a fall from a rim', () => {
   }, 60_000);
 
   it('off the rim of Old Thunder\'s meadow, with him alive: back from the edge, not dead', async () => {
-    const { log, run, state } = await table(40, { mobs: { boss: { dead: false, def: { id: 'boss_old_thunder' } } } });
+    const { log, run, state } = await table(40, { mobs: { boss: { dead: false, def: { id: 'boss_old_thunder' } }, overlook: () => undefined } });
     run(6, 1, () => log.includes('died') || log.includes('gets up'));
     expect(log).toContain('gets up');
     expect(log).not.toContain('died');

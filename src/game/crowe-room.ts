@@ -8,7 +8,10 @@ import { MeshBuilder } from '../chars/build';
 import { B } from '../chars/humanoid';
 import { bus } from '../core/events';
 import { lights, makeLit, type PointLight } from '../render/lit';
-import { CREAKS, HALL, keepsAt, LAST, OPENED, PIPES, POSTS, rammed, STEP } from './crowe-logic';
+import { BOSS_ON } from './boss-on';
+import { CroweBoil } from './crowe-boil';
+import { BOIL, CREAKS, HALL, keepsAt, LAST, limps, OPENED, PIPES, POSTS, rammed, STEP } from './crowe-logic';
+import { tonicOf } from './data/kit';
 import type { Game, System } from './game';
 import type { HumanBody } from './mobs/body';
 import type { Mob } from './mobs/mob';
@@ -102,7 +105,7 @@ export class CroweRoom implements System {
   private tops: THREE.InstancedMesh | null = null;
   private flames: THREE.InstancedMesh | null = null;
   private pipes: THREE.InstancedMesh | null = null;
-  private crowe: Mob | null = null;
+  private last: Mob | null = null;
   /** 1 lit, 0 out; and the hall's lamps as they burn when they burn. */
   private lit = 1;
   private hall: Map<PointLight, number> | null = null;
@@ -116,7 +119,11 @@ export class CroweRoom implements System {
   private struck = 0;
   private struckAt = -9;
 
+  /** His boiler with the valve shut, and what comes of it (boss-on.ts). */
+  private readonly boil: CroweBoil | null;
+
   constructor(private readonly g: Game) {
+    this.boil = BOSS_ON.crowe ? new CroweBoil(g, { topple: () => this.topple(), mouth: (i, out) => this.mouth(i, out) }) : null;
     g.mobs.pipeHit = (m, at) => this.pipe(m, at);
     g.mobs.rams = (m, dx, dz) => m.def.id === 'boss_crowe' && this.ram(m, dx, dz);
     // (after the mission's own: game.ts makes that first)
@@ -133,38 +140,91 @@ export class CroweRoom implements System {
       return;
     }
     if (!this.posts.length) this.raise();
-    const c = (this.crowe = g.mobs.list.find((m) => m.def.id === 'boss_crowe') ?? null);
+    const c = g.mobs.list.find((m) => m.def.id === 'boss_crowe') ?? null;
     const on = !!c && !c.dead && c.aggro;
     const shut = on && c.mem.vent! > 0;
     // called off, he has his hall put right
     this.calm = on || c?.dead ? 0 : this.calm + dt;
-    if (this.calm > 3 && this.posts.some((q) => q.down)) this.mend();
+    const boil = this.boil;
+    // (or he is at it again from the beginning before that)
+    // (or it is another of him, a save loaded in the middle: he was given no posts to be run into)
+    const other = !!c && !!this.last && c !== this.last;
+    this.last = c ?? this.last;
+    const again = on && boil?.state === 'dark' && (c.mem.phase ?? 1) < STEP.pipes;
+    if (again || other || (this.calm > 3 && (this.posts.some((q) => q.down) || (boil && boil.state !== 'none')))) this.mend();
     if (!on) this.word = false;
     else if (shut && !this.word) {
       this.word = true;
       // (12.36: he says it himself, story/heard.ts)
       bus.emit('script', { key: 'crowe:posts' });
     }
-    this.dim(shut ? 0 : 1, dt);
+    this.dim(shut || boil?.dark ? 0 : 1, dt);
     const step = c?.mem.phase ?? 1;
+    if (c?.dead) this.reached = this.falls = 0;
+    if (c?.dead) this.lame = null;
+    if (on || g.state.dead) this.bottle(step, c);
     const men = on && c.mem.men === 1 ? this.men(c) : 0;
     const pipes = on ? (c.mem.pipes ?? 0) : 0;
     // the last of him: the fire shows through what is left of his plate, and when he has run himself out he stands open
     const last = on && step >= STEP.last;
     if (last) this.rounds(c);
-    if (c && !c.dead) c.least = Math.ceil(c.maxHp * keepsAt(step, c.openT <= 0 && (last || shut || men > 0 || pipes > 0), c.mem.round ?? 0, c.mem.rounds ?? LAST.rounds.plain));
-    this.back(c, step < STEP.pipes ? ON_BACK.length : pipes);
+    if (c && !c.dead) c.least = Math.ceil(c.maxHp * keepsAt(step, c.openT <= 0 && (last || shut || men > 0 || pipes > 0 || c.mem.heart === 1), c.mem.round ?? 0, c.mem.rounds ?? LAST.rounds.plain));
+    // (what was in the air when the last of it began does not take him before the last blow has)
+    if (c && !c.dead && g.bossStage?.active) c.least = Math.max(c.least, Math.ceil(c.maxHp * BOIL.last));
+    this.back(c, step < STEP.pipes || boil?.state === 'turn' ? ON_BACK.length : pipes);
     if (pipes > 0) this.jets(pipes, dt);
-    this.furnace((shut && c.mem.shut === 1) || last ? c : null, dt);
+    this.furnace((shut && c.mem.shut === 1) || last || (c && !c.dead && boil?.dark) ? c : null, dt);
     const open = !!c && c.openT > 0;
     this.tell(
-      last ? (open ? 'He is spent. Hit him now' : 'He cannot stop. Three runs, and he is spent')
+      boil?.toCome && on ? `Get behind the silver: ${boil.toCome} more` : last ? (open ? 'He is spent. Hit him now' : boil?.dark ? 'He cannot stop. Run him into the silver' : 'He cannot stop. Three runs, and he is spent')
       : shut || pipes > 0 ? (open ? 'He is open. Hit him now' : shut ? 'Get a lamp post between you and Crowe' : pipes > 1 ? `His boiler is running over. Get behind him: ${pipes} pipes` : 'One pipe left. Get behind him')
       : men > 0 ? 'He keeps behind his plate. Put his men down first'
       : open && step === STEP.pipes ? 'He is open. Hit him now' : null,
     );
     this.shake(shut ? c : null, dt);
     this.fall(dt);
+    boil?.update(c, dt);
+  }
+
+  private had = 0;
+  private fell = false;
+  private reached = 0;
+  /** How often they have fallen to him; and what he is still to be brought down to for it. */
+  private falls = 0;
+  private lame: ReturnType<typeof limps> = null;
+  /**
+   * Whoever comes to the next part of it hurt, and with nothing left to drink, finds a bottle; and two when they come at him again (one more each time)
+   * after he has had them. (The bot with the gear of four levels under fell to him with 9 in the 100 of him to go, and
+   * had none for its other tries.)
+   */
+  private bottle(step: number, c: Mob | null = null): void {
+    const st = this.g.state;
+    if (st.dead) {
+      if (this.had) this.reached = Math.max(this.reached, this.had);
+      if (this.had > 0) this.falls++;
+      this.fell ||= this.had > 0;
+      this.had = 0;
+      return;
+    }
+    // (he may still be on his way back to his place, and is whole again only when he is there: it waits for that)
+    const lame = this.lame;
+    if (c && lame && c.aggro && c.hp >= c.maxHp * 0.9) {
+      this.lame = null;
+      c.hp = Math.ceil(c.maxHp * lame.hp);
+      c.mem.phase = lame.from;
+      // (no more of it for them than there has to be: PAR)
+      c.mem.began = this.g.time - 300;
+      bus.emit('toast', { text: 'Crowe has not mended his plate since the last time', kind: 'info' });
+    }
+    if (step === this.had) return;
+    this.had = step;
+    const again = this.fell;
+    this.fell = false;
+    if (again) this.lame = limps(this.reached, this.falls);
+    if (st.bestTonic() || (!again && (step < STEP.shut || st.save.hp > st.maxHp * 0.6))) return;
+    const n = again ? Math.min(4, 1 + this.falls) : 1;
+    st.giveItem(tonicOf(st.save.level), n);
+    bus.emit('toast', { text: again ? `${['Two', 'Three', 'Four'][n - 2]} bottles, out of Crowe's own stores` : "A bottle rolls out of Crowe's stores", kind: 'loot' });
   }
 
   /** How many of his are still up: he waits behind them (brains.ts croweMen). */
@@ -218,7 +278,12 @@ export class CroweRoom implements System {
 
   /** The mouth of one of them, in the world. */
   private mouth(i: number, out: THREE.Vector3): THREE.Vector3 {
-    this.pipes!.getMatrixAt(i, _m);
+    // (the room is dressed in its first frame, and his entrance may be before it: then it is about where they will be)
+    if (!this.pipes) {
+      const c = this.g.mobs.list.find((m) => m.def.id === 'boss_crowe');
+      return c ? out.set(c.wpos.x, c.wpos.y + 2.2, c.wpos.z) : out.set(HALL.x, HALL.y + 2.2, HALL.z);
+    }
+    this.pipes.getMatrixAt(i, _m);
     return out.set(0, 0.46, -0.05).applyMatrix4(_m);
   }
 
@@ -298,6 +363,7 @@ export class CroweRoom implements System {
   /** Every one of them up again. */
   private mend(): void {
     const g = this.g;
+    this.boil?.clear();
     for (const q of this.posts) {
       if (!q.down) continue;
       q.down = false;
@@ -309,6 +375,7 @@ export class CroweRoom implements System {
 
   /** Nobody is here to see it. */
   private strike(): void {
+    this.boil?.clear();
     for (const q of this.posts) this.off(q);
     this.posts = [];
     this.relight();
@@ -324,10 +391,22 @@ export class CroweRoom implements System {
     q.lamp = null;
   }
 
+  /** All that are left go over, outward from the middle. */
+  private topple(): void {
+    for (const q of this.posts) {
+      if (q.down) continue;
+      this.off(q);
+      q.down = true;
+      q.t = 0;
+      q.dir.set(q.x - HALL.x, 0, q.z - HALL.z).normalize();
+      this.g.vfx.dust(_v.set(q.x, q.y + SNAP, q.z), 3);
+    }
+  }
+
   /** He has run into one: it goes, and he goes down under it. */
   private ram(m: Mob, dx: number, dz: number): boolean {
     const i = rammed(m.pos.x, m.pos.z, dx, dz, m.body.radius, this.posts);
-    if (i < 0) return false;
+    if (i < 0) return this.boil?.ram(m, dx, dz) ?? false;
     const g = this.g;
     const q = this.posts[i]!;
     this.off(q);
