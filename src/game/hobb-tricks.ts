@@ -35,6 +35,9 @@ interface Keg {
   back: boolean;
   /** It has been on the deck, and so can leave it. */
   on: boolean;
+  /** Seconds till it goes off on its mark, or 0: not marked yet; and whose it is. */
+  in: number;
+  uid: number;
 }
 
 /** One link of the chain: long enough to be seen for one from across the deck. */
@@ -137,12 +140,15 @@ export class HobbTricks {
     // (a little to one side of them and the other: standing still, two of the five go by)
     const wide = [0, 0.16, -0.14, 0, 0.1][this.sent % 5]!;
     const a = Math.atan2(p.x - m.wpos.x, p.z - m.wpos.z) + wide * Math.min(1, 9 / d);
-    const k: Keg = (this.kegs[this.sent] ??= { pos: new THREE.Vector3(), v: new THREE.Vector3(), turn: 0, far: 0, live: false, back: false, on: false });
+    const k: Keg = (this.kegs[this.sent] ??= { pos: new THREE.Vector3(), v: new THREE.Vector3(), turn: 0, far: 0, in: 0, uid: 0, live: false, back: false, on: false });
     k.pos.set(m.wpos.x + Math.sin(a) * 1.1, DECK.y + 0.29, m.wpos.z + Math.cos(a) * 1.1);
     k.v.set(Math.sin(a) * ROLL.speed, 0, Math.cos(a) * ROLL.speed);
     k.turn = k.far = 0;
     k.live = true;
     k.back = k.on = false;
+    k.in = 0;
+    k.uid = m.uid;
+    this.g.mobs.coming.add(k);
     this.g.combat.gongs.set(k, { pos: k.pos, radius: 0.62, deep: 0.6, struck: () => this.struck(k) });
     this.sent++;
   }
@@ -150,11 +156,13 @@ export class HobbTricks {
   private struck(k: Keg): void {
     if (!k.live || k.back) return;
     const p = this.g.player.pos;
+    k.in = 0;
     // at arm's length it is a boot or a blade: back where it came from
     if (Math.hypot(k.pos.x - p.x, k.pos.z - p.z) < ROLL.kick) {
       k.back = true;
       k.v.multiplyScalar(-1.7);
       k.far = 0;
+      if (k.v.lengthSq() < 9) k.v.set(p.x - k.pos.x, 0, p.z - k.pos.z).setLength(ROLL.speed * -1.7);
       this.g.sound.cue('knock_iron', k.pos);
       this.g.cam.shake(0.25);
       return;
@@ -165,6 +173,7 @@ export class HobbTricks {
   private blows(k: Keg): void {
     const g = this.g;
     k.live = false;
+    g.mobs.coming.delete(k);
     g.combat.gongs.delete(k);
     g.vfx.explosion(_a.copy(k.pos).setY(k.pos.y + 0.4), ROLL.blast);
     bus.emit('sfx', { name: 'explosion', pos: { x: k.pos.x, y: k.pos.y, z: k.pos.z }, vol: 0.85 });
@@ -174,6 +183,25 @@ export class HobbTricks {
     const p = g.player.pos;
     if (!g.bossStage.active && Math.hypot(p.x - k.pos.x, p.z - k.pos.z) < ROLL.blast) g.mobs.hurtPlayer(m, 1.2, { kind: 'blast', knockback: 7 });
     if (Math.hypot(m.wpos.x - k.pos.x, m.wpos.z - k.pos.z) < ROLL.blast + 0.8) this.opens(m);
+  }
+
+  /**
+   * It goes off on its own mark, and the mark is there a full second before: where it will pass them, once it is that
+   * near; or where it is, if they have come to it. (Seven of 23 blows in a won fight were kegs nobody had been shown.)
+   */
+  private marks(k: Keg, p: THREE.Vector3, m: Mob | null): void {
+    const [dx, dz] = [p.x - k.pos.x, p.z - k.pos.z];
+    const v = Math.hypot(k.v.x, k.v.z) || 1;
+    const on = (dx * k.v.x + dz * k.v.z) / v;
+    const wide = Math.abs(dx * k.v.z - dz * k.v.x) / v;
+    if (Math.hypot(dx, dz) < ROLL.near) {
+      k.v.set(0, 0, 0);
+      k.in = ROLL.mark;
+    } else if (on > 0 && on <= v * ROLL.mark && wide < ROLL.near) {
+      k.v.multiplyScalar(on / (v * ROLL.mark));
+      k.in = ROLL.mark;
+    } else return;
+    this.g.mobs.warn(k.pos.x + k.v.x * k.in, DECK.y, k.pos.z + k.v.z * k.in, ROLL.blast, k.in, null, undefined, m);
   }
 
   private opens(m: Mob): void {
@@ -206,7 +234,8 @@ export class HobbTricks {
       k.turn += go / 0.29;
       if ((this.tick + live) % 3 === 0) g.vfx.burst(_a.copy(k.pos).setY(k.pos.y + 0.35), FIZZ);
       const p = g.player.pos;
-      const near = !k.back && Math.hypot(p.x - k.pos.x, p.z - k.pos.z) < ROLL.near;
+      if (!k.back && !k.in) this.marks(k, p, m);
+      const near = !k.back && k.in > 0 && (k.in -= dt) <= 0;
       const home = k.back && m && Math.hypot(m.wpos.x - k.pos.x, m.wpos.z - k.pos.z) < 1.8;
       const inside = k.pos.x > DECK.x0 && k.pos.x < DECK.x1 && k.pos.z > DECK.z0 && k.pos.z < DECK.z1;
       const off = k.on && !inside;
@@ -395,6 +424,7 @@ export class HobbTricks {
     for (const k of this.kegs) {
       k.live = false;
       this.g.combat.gongs.delete(k);
+      this.g.mobs.coming.delete(k);
     }
     if (this.mesh) this.mesh.visible = false;
     if (this.chain) this.chain.visible = false;

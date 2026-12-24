@@ -176,7 +176,8 @@ try {
       res.trace = JSON.parse(await P.eval('JSON.stringify(__D.trace ?? [])'));
       console.log(tag, JSON.stringify(res));
       // (a fight nobody won is not a check that passed)
-      if (!res.dead && !SPEED) process.exitCode = 1;
+      // (put back up on a deck by this check more than once, nobody won anything)
+      if ((!res.dead || res.falls > 1) && !SPEED) process.exitCode = 1;
     } catch (e) { console.log(name, 'BROKE', e.message); process.exitCode = 1; const had = existsSync(FILE) ? JSON.parse(readFileSync(FILE, 'utf8'))[name] : null; put(name, { ...had, broke: e.message.slice(0, 300) }); if (had) console.log('so far', JSON.stringify(had)); }
     await P.close();
   }

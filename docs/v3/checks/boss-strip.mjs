@@ -42,6 +42,8 @@ for (const SCREEN of opt('screen', 'both') === 'both' ? ['phone', 'desktop'] : [
 const DIR = join(OUT, `${name}-${SCREEN}-${FROM}`);
 rmSync(DIR, { recursive: true, force: true });
 mkdirSync(DIR, { recursive: true });
+// (nobody is to look at yesterday's)
+for (const old of [`${name}-${SCREEN}-${FROM}.jpg`, `poster-${name}-${SCREEN}.jpg`]) rmSync(join(OUT, old), { force: true });
 const files = [];
 sum = () => {
   if (!files.length) return;
@@ -96,7 +98,7 @@ try {
     }
   }
   console.log(P.lines.filter((l) => !/favicon/.test(l)).slice(0, 8).join('\n'));
-} catch (e) { say('BROKE ' + e.message.slice(0, 900)); }
+} catch (e) { say('BROKE ' + e.message.slice(0, 900)); process.exitCode = 1; }
 await P?.close();
 sum();
 sum = () => {};

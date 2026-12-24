@@ -290,6 +290,14 @@ export class HobbWharf implements System {
     this.ruins.forEach((r, k) => (r.visible = k < this.gone));
   }
 
+  /** Somebody back for another try, with her at `share` of herself: what had gone by then has gone. */
+  again(share: number): void {
+    if (this.state !== 'set' || this.gone || share > HOBB_AT.rolls) return;
+    this.gone = 1;
+    this.rolled = true;
+    this.ruin();
+  }
+
   private kegsNow(): void {
     // (the scene of her chair has a row of its own along here)
     if (!this.kegs) return;

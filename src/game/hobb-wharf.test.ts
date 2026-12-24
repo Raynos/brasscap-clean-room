@@ -159,6 +159,49 @@ describe("Ma Hobb's wharf", () => {
     expect(m.hp / m.maxHp).toBeCloseTo(HOBB_AT.rolls, 1);
   });
 
+  it('no keg of hers hurts anybody who has not had its mark on the boards for a second: standing, crossing or running at them', () => {
+    safe = false;
+    const marks: { x: number; z: number; r: number; at: number }[] = [];
+    let now = 0;
+    const warn = a.mobs.warn.bind(a.mobs);
+    a.mobs.warn = (x, y, z, r, ...rest) => {
+      marks.push({ x, z, r, at: now });
+      warn(x, y, z, r, ...rest);
+    };
+    let hits = 0;
+    const hurts = a.mobs.hurtPlayer.bind(a.mobs);
+    a.mobs.hurtPlayer = (who, k, o) => {
+      const p = a.player.pos;
+      if (w.tricks.now === 'rolls' && k === 1.2) {
+        hits++;
+        const had = marks.filter((q) => Math.hypot(q.x - p.x, q.z - p.z) < q.r + 0.4 && now - q.at < 1.6).map((q) => now - q.at);
+        expect(Math.max(0, ...had), `at ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`).toBeGreaterThan(1);
+      }
+      return hurts(who, k, o);
+    };
+    hurt();
+    until(() => w.gone === 1 && !stage.active, 9);
+    for (const way of ['stands', 'at them', 'across'] as const) {
+      w.again(0.4);
+      w.tricks.off();
+      a.player.teleport(84, DECK.y, 337, 0);
+      m.put(84, DECK.y, 329.5, 0);
+      w.tricks.roll(m);
+      until(() => w.tricks.now === 'none', 14, () => {
+        now += DT;
+        a.state.save.hp = a.state.maxHp;
+        const p = a.player.pos;
+        const k = [...a.mobs.coming][0]?.pos;
+        const [dx, dz] = way === 'at them' && k ? [k.x - p.x, k.z - p.z] : way === 'across' ? [Math.sin(now * 1.3), 0] : [0, 0];
+        const y = a.g.cam.yaw;
+        const n = Math.hypot(dx, dz) || 1;
+        input.inject.move(-(dx * Math.cos(y) - dz * Math.sin(y)) / n, (dx * Math.sin(y) + dz * Math.cos(y)) / n);
+      });
+      expect(a.mobs.coming.size).toBe(0);
+    }
+    expect(hits).toBeGreaterThan(2);
+  });
+
   it('a keg shot beside her knocks her open; one met at arm\'s length goes back to her', () => {
     for (const back of [false, true]) {
       if (back) {
