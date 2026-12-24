@@ -9,7 +9,6 @@ import './signs.css';
 import './paper.css';
 import './talk.css';
 import './trade.css';
-import { paintUnseen } from './first-paint';
 import { artFor, loadItemArt, painting, receipt } from './item-art';
 import './bugle.css';
 import { BUGLE, cutUrl, issues } from '../game/extras/editions';
@@ -18,7 +17,8 @@ import { dailyNotice } from './notices';
 import { hintDevice } from './hint-device';
 import { PanelFocus } from './panel-focus';
 import { WantsPanel } from './wants-panel';
-import { inTrunk, stow, stowable, trunkRoom, unstow } from '../game/data/trunk';
+import { inOrder } from '../game/data/counter';
+import { inTrunk, stow, stowable, trunkRoom, trunkUsed, unstow } from '../game/data/trunk';
 import { GunGuide } from './gun-guide';
 import { bus } from '../core/events';
 import { railMask } from '../game/extras/rail-sites';
@@ -39,7 +39,7 @@ import { BAG_UPGRADE_SLOTS, getDef, getNpc, getShop, getSkill, RARITY_COLOR, RAR
 import { sheets } from '../game/data/doors';
 import type { Conversation, IQuestLog, QuestView, Waypoint } from '../game/quests/types';
 import { armorReduction, weaponBaseHit, weaponDps } from '../game/rules/combat';
-import { slotsFor, type EquipSlot } from '../game/rules/inventory';
+import { roomless, slotsFor, type EquipSlot } from '../game/rules/inventory';
 import { levelColor, type LevelColor } from '../game/rules/leveling';
 import type { PlayerState } from '../game/rules/player-state';
 import { buy, sell, sellValue, shopStock } from '../game/rules/shop';
@@ -685,34 +685,6 @@ export class Panels {
 
   // ================================================================== public
 
-  private painted = false;
-
-  /** Somebody walks up to a counter, or to the trunk: its sheet is painted once, unseen, so that opening it holds nothing up. Once is enough for all of them. */
-  prepare(shopId: string, npcId: string): void {
-    if (this.painted || this.wasOpen || this.isOpen) return;
-    this.painted = true;
-    loadItemArt(this.ui);
-    const copy = this.root.cloneNode(true) as HTMLElement;
-    const put = (at: string, html: string): void => void (copy.querySelector(at)!.innerHTML = html);
-    const was = [this.mode, this.shop, this.qty] as const;
-    // (what it would say with the first thing picked; all in this one breath, so nobody finds it half open)
-    [this.mode, this.shop, this.qty] = ['shop', { id: shopId, npc: npcId, tab: 'sell', sel: '0' }, 1];
-    try {
-      put('.pn-tabs', this.tabsHtml([['buy', 'Buy', -1], ['sell', 'Sell', -1]], 'sell'));
-      put('.pn-title', 'Brasscap');
-      put('.pn-sub', 'Brasscap');
-      put('.pn-body', this.shopHtml());
-    } finally {
-      [this.mode, this.shop, this.qty] = was;
-    }
-    (copy.querySelector('.pn-sheet') as HTMLElement).dataset.panel = 'shop';
-    copy.querySelector('.pn-sheet')!.classList.add('nonav');
-    copy.querySelector('.pn-split')?.classList.add('sel');
-    copy.querySelector('.pn-modal')!.classList.add('on');
-    copy.classList.add('open', 'at-once');
-    void paintUnseen(copy, this.root, () => this.isOpen).catch((e) => console.warn('panels: not painted ahead', e));
-  }
-
   /** The shop whose counter is being looked at. */
   get atShop(): string | null {
     return this.mode === 'shop' ? this.shop.id : null;
@@ -814,10 +786,10 @@ export class Panels {
   }
 
   /** `lines`: words, or a line of the script by its number, which is heard once it is recorded. */
-  openAside(name: string, lines: readonly (string | { id: string; text: string })[], choices: Aside['choices'] = []): void {
+  openAside(name: string, lines: readonly (string | { id: string; text: string })[], choices: Aside['choices'] = [], done = () => {}): void {
     if (this.isOpen || !this.mayOpen('quests')) return;
     this.openDialogue({ npc: 'passer', lines: lines.map(l => typeof l === 'string' ? { who: 'passer', text: l } : { who: 'passer', ...l }), offers: [], turnIns: [] },
-      () => {}, { name, choices });
+      done, { name, choices });
   }
 
   openDialogue(conv: Conversation, done: () => void, aside?: Aside): void {
@@ -1812,19 +1784,17 @@ export class Panels {
     const st = this.deps.state;
     const bags = st.save.bags;
     if (this.selBag >= bags.length) this.selBag = -1;
-    let grid = '';
-    for (let i = 0; i < st.inv.capacity; i++) {
-      const s = bags[i];
-      const def = s ? getDef(s.id) : undefined;
-      if (s && def) {
-        grid += `<button type="button" class="slotb ${i === this.selBag ? 'on' : ''}" data-act="pick" data-arg="${i}" aria-label="${esc(def.name)}">${tile(def, { count: s.count, level: st.level })}</button>`;
-      } else grid += `<span class="slotb empty"><span class="it"></span></span>`;
-    }
-    for (let i = st.inv.capacity; i < bags.length; i++) {
-      const s = bags[i]!;
+    let [grid, small, n] = ['', '', 0];
+    bags.forEach((s, i) => {
       const def = getDef(s.id);
-      if (def) grid += `<button type="button" class="slotb over ${i === this.selBag ? 'on' : ''}" data-act="pick" data-arg="${i}">${tile(def, { count: s.count, level: st.level })}</button>`;
-    }
+      if (!def) return;
+      const free = roomless(s.id);
+      const cell = `<button type="button" class="slotb ${!free && n >= st.inv.capacity ? 'over' : ''} ${i === this.selBag ? 'on' : ''}" data-act="pick" data-arg="${i}" aria-label="${esc(def.name)}">${tile(def, { count: s.count, level: st.level })}</button>`;
+      if (free) small += cell;
+      else [grid, n] = [grid + cell, n + 1];
+    });
+    for (; n < st.inv.capacity; n++) grid += `<span class="slotb empty"><span class="it"></span></span>`;
+    if (small) grid += `<h5 class="pn-h">Takes no room</h5>${small}`;
     const used = st.inv.used;
     const cap = st.inv.capacity;
     const top = `<div class="bg-cap"><span class="lbl">Slots</span><b>${used}</b><span class="of">/ ${cap}</span><i class="bar"><i style="transform:scaleX(${Math.min(1, used / cap).toFixed(3)})"></i></i></div>${coin(
@@ -2605,7 +2575,7 @@ export class Panels {
     const can = !!s && (out || stowable(s.id));
     return this.split({
       cls: 'shop',
-      top: `<div class="bg-cap"><span class="lbl">Trunk</span><b>${inTrunk(st).length}</b><span class="of">/ ${trunkRoom(st)}</span></div><div class="bg-cap"><span class="lbl">Bags</span><b>${st.inv.used}</b><span class="of">/ ${st.inv.capacity}</span></div>`,
+      top: `<div class="bg-cap"><span class="lbl">Trunk</span><b>${trunkUsed(st)}</b><span class="of">/ ${trunkRoom(st)}</span></div><div class="bg-cap"><span class="lbl">Bags</span><b>${st.inv.used}</b><span class="of">/ ${st.inv.capacity}</span></div>`,
       list: `<div class="rows">${list}</div>`,
       detail: s && def ? this.itemCard(def, { count: s.count, compare: targetSlot(def, st) }) : '',
       key: s ? `t${this.shop.tab}${this.shop.sel}:${s.id}` : '',
@@ -2638,15 +2608,19 @@ export class Panels {
     const receipt = (n: number, unit: number) =>
       `<div class="receipt"><span>${n} × $${Math.abs(unit)}</span><b>$${st.money} → $${st.money + unit * n}</b></div>`;
     if (tab === 'buy') {
-      const stock = shopStock(this.shop.id, st.level, true, stageOf(st.save.quests));
+      const stock = shopStock(this.shop.id, st.level, true, stageOf(st.save.quests), st.save.flags);
       const want = this.wants.shelf(this.shop.id, this.shop.sel);
       if (want) [list, detail, foot, key] = [want.list, want.detail, want.foot, want.key];
-      for (const l of stock) {
+      // (Fitch's best stands at the head of the shelf with its price, and what is worse than the gun in hand at its foot)
+      const { glass, rest } = this.shop.id === 'shop_gunsmith' ? inOrder(st, stock) : { glass: [], rest: stock };
+      for (const l of [...glass, ...rest]) {
         const cant = l.price > st.money;
+        const shown = glass.includes(l);
+        if (glass.length && (l === glass[0] || l === rest[0])) list += `<h5 class="pn-h">${shown ? 'Under the glass' : 'On the rack'}</h5>`;
         list += `<button type="button" class="row stk ${l.locked ? 'locked' : ''} ${cant ? 'cant' : ''} ${this.shop.sel === l.id ? 'on' : ''}" data-act="stock" data-arg="${l.id}">${tile(l.def, {
           level: st.level,
-        })}<span class="rw-t"><b style="color:${RARITY_COLOR[l.def.rarity]}">${esc(l.def.name)}</b><small>${stockSummary(l.def, st)}</small></span>${
-          l.locked ? `<span class="lv">${icon('lock')}${l.wait ? 'Later' : `Lv ${l.level}`}</span>` : coin(l.price, cant ? 'bad' : '')
+        })}<span class="rw-t"><b style="color:${RARITY_COLOR[l.def.rarity]}">${esc(l.def.name)}</b><small>${stockSummary(l.def, st)}${shown && l.locked ? ` · Level ${l.level}` : ''}</small></span>${
+          l.locked && !shown ? `<span class="lv">${icon('lock')}${l.wait ? 'Later' : `Lv ${l.level}`}</span>` : coin(l.price, cant ? 'bad' : '')
         }</button>`;
       }
       if (!stock.length && !list) list = this.emptyHtml('coin', 'Sold out', 'Nothing for sale today.');
@@ -2665,7 +2639,7 @@ export class Panels {
               ? 'Saddlebags full'
               : '';
         foot =
-          (why ? '' : receipt(n, -line.price)) + (stack ? this.stepper(n) : '') +
+          (why ? '' : receipt(n, -line.price)) + (stack ? this.stepper(n) : '') + this.wants.saveItem(line.id) +
           `<button type="button" class="pb pri grow" data-act="buy" ${why ? 'disabled' : ''}>${why || `Buy ${n > 1 ? `${n} ` : ''}· ${coin(total)}`}</button>`;
       }
     } else {

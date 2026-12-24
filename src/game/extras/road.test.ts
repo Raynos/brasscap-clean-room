@@ -2,13 +2,16 @@
 // stage is free, brings nobody on in plain sight, leaves nobody behind, lets
 // Amos go again, and keeps what was decided.
 import * as THREE from 'three';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { bringTown } from '../../chars/folk/town';
 import { bus } from '../../core/events';
 import type { Game } from '../game';
 import { Road } from './road';
 
 vi.mock('../../audio', () => ({ audio: { loop: () => ({ setPos() {}, stop() {}, setVol() {}, setPitch() {} }) } }));
 afterEach(() => bus.clear());
+// (nobody is made before the town's clothes are in, or have failed to come)
+beforeAll(() => bringTown(true));
 
 interface Foe { def: { id: string }; pos: THREE.Vector3; wpos: THREE.Vector3; dead: boolean; gone: boolean; leaving: boolean; aggro: boolean; hp: number; maxHp: number; setAggro(on: boolean): void; body: { fall(): void }; [k: string]: unknown }
 
@@ -28,7 +31,7 @@ function game(step: [string, number], x: number, z: number, y = 250, ready = fal
     terrain: { heightAt: () => y }, physics: { groundY: () => y, lineOfSight: () => true },
     gfx: { scene: new THREE.Scene(), camera: cam }, cam: { shake: vi.fn() }, vfx: { dust: vi.fn() }, sound: { cue: vi.fn() }, hud: { number: vi.fn() }, pickups: { drop: vi.fn() },
     extras: { happenings: { run: null }, containers: { settle: vi.fn() } },
-    rpg: { panels, npcs: { get: () => amos }, interact: { add: (i: { id: string; enabled(): boolean; use(): void }) => use.set(i.id, i) }, quests: { stateOf: (q: string) => (q < id ? 'done' : q !== id ? 'locked' : ready ? 'ready' : 'active'), objectiveIndex: () => objective } },
+    rpg: { aside: vi.fn(), panels, npcs: { get: () => amos }, interact: { add: (i: { id: string; enabled(): boolean; use(): void }) => use.set(i.id, i) }, quests: { stateOf: (q: string) => (q < id ? 'done' : q !== id ? 'locked' : ready ? 'ready' : 'active'), objectiveIndex: () => objective } },
     mobs: {
       list: foes, inCombat: false, campNear: () => false,
       spawn: (def: string, fx: number, fy: number, fz: number) => {
@@ -122,7 +125,7 @@ describe('a choice by the road', () => {
     const it = w.use.get('road:map_seller')!;
     expect(it.enabled()).toBe(true);
     it.use();
-    const [, , choices] = w.g.rpg.panels.openAside.mock.calls[0]! as [string, unknown, { label: string; choose(): void }[]];
+    const [, , choices] = w.g.rpg.aside.mock.calls[0]! as [string, unknown, { label: string; choose(): void }[]];
     return { w, it, choices };
   };
   it('offers what can be paid and what is known, and is made once', () => {
@@ -141,7 +144,7 @@ describe('a choice by the road', () => {
     w.look(Math.PI);
     w.run(0.5);
     w.use.get('road:map_seller')!.use();
-    const choices = w.g.rpg.panels.openAside.mock.calls[0]![2] as { label: string; choose(): void }[];
+    const choices = w.g.rpg.aside.mock.calls[0]![2] as { label: string; choose(): void }[];
     choices[1]!.choose();
     expect([w.g.state.money, w.flags['road:map_seller'], w.flags['road:map']]).toEqual([20, 'shamed', 1]);
   });

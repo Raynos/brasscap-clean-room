@@ -168,8 +168,11 @@ export function levelOf(name: string, lod: number): Level | null {
   return l;
 }
 
-/** One level of a piece as a plain shape, for what is instanced and not stood in the field (a tuft of grass); null when its pack is not here. */
-export function shapeOf(name: string, lod: number): THREE.BufferGeometry | null {
+/**
+ * One level of a piece as a plain shape, for what is instanced and not stood in the field (a tuft of grass); null when its
+ * pack is not here. `surfaces`: with what each part is made of, timber, stone or earth (base/mat.ts).
+ */
+export function shapeOf(name: string, lod: number, surfaces = false): THREE.BufferGeometry | null {
   const l = levelOf(name, lod);
   if (!l) return null;
   const def = PIECES.get(name)!;
@@ -188,7 +191,9 @@ export function shapeOf(name: string, lod: number): THREE.BufferGeometry | null 
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('color', new THREE.BufferAttribute(col, 4));
-  g.setAttribute('grain', new THREE.BufferAttribute(new Int8Array(l.n * 4), 4, true));
+  const grn = new Int8Array(l.n * 4);
+  if (surfaces) for (let i = 0; i < l.n; i++) grn.set(def.grains[l.u8[i * 16 + 9]!]!, i * 4);
+  g.setAttribute('grain', new THREE.BufferAttribute(grn, 4, true));
   g.setIndex(new THREE.BufferAttribute(Uint16Array.from(l.idx), 1));
   g.computeBoundingSphere();
   g.computeBoundingBox();
