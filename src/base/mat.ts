@@ -154,13 +154,13 @@ const built = Fn(([gloss]: any) => {
     // flat colour a stack was a boulder)
     const lay = (turn: number, k: number) => {
       const [cs, sn] = [Math.cos(turn), Math.sin(turn)];
-      return texture(c, vec2(q.x.mul(cs).add(q.y.mul(sn)).mul(0.17).add(k), q.y.mul(cs).sub(q.x.mul(sn)).mul(1.9))).g;
+      return texture(c, vec2(q.x.mul(cs).add(q.y.mul(sn)).mul(0.6).add(k), q.y.mul(cs).sub(q.x.mul(sn)).mul(6.5))).g;
     };
-    const top = smoothstep(0.5, 0.64, lay(0.35, 0.1));
-    const mid = smoothstep(0.48, 0.62, lay(-0.6, 0.43));
-    const low = smoothstep(0.42, 0.6, lay(1.5, 0.71));
+    const top = smoothstep(0.46, 0.66, lay(0.35, 0.1));
+    const mid = smoothstep(0.42, 0.62, lay(-0.6, 0.43));
+    const low = smoothstep(0.36, 0.6, lay(1.5, 0.71));
     const wisp = texture(c, q.div(2.1)).r.sub(0.5).mul(0.5).add(1);
-    out.assign(max(max(low.mul(0.8), mid.mul(1.0)), top.mul(1.22)).mul(0.62).add(0.46).mul(wisp));
+    out.assign(max(max(low.mul(0.8), mid.mul(1.0)), top.mul(1.22)).mul(0.46).add(0.66).mul(wisp));
   }).ElseIf(g4.x.lessThan(-0.5), () => {
     // (a loose rock is a piece of the cliff: beds a hand or two thick, tipped as it came to rest, each a tone of its own
     // with a dark parting; hairline cracks and the flakes between them. With one colour to a face it was a box)
@@ -170,7 +170,7 @@ const built = Fn(([gloss]: any) => {
     const part = smoothstep(0.0, 0.05, f).mul(float(1).sub(smoothstep(0.05, 0.16, f))).mul(smoothstep(0.42, 0.6, texture(c, q.div(2.7).add(0.3)).b));
     const flake = texture(d, q.div(5.3).add(0.19)).toVar();
     const steep = select(flat, float(0.35), float(1)); // (a top shows one bed, and dust)
-    out.assign(bed.mul(1.1).mul(steep).add(1).mul(part.mul(steep).mul(-0.42).add(1)).mul(flake.r.mul(-0.5).add(1)).mul(flake.g.sub(0.5).mul(0.34).add(1.06)));
+    out.assign(bed.mul(1.7).mul(steep).add(1).mul(part.mul(steep).mul(-0.42).add(1)).mul(flake.r.mul(steep).mul(-0.3).add(1)).mul(flake.g.sub(0.5).mul(0.34).add(1.06)));
   });
   });
   return out;
@@ -544,8 +544,11 @@ export function terrainNode(): THREE.Material {
       // three beds together, mauve, ochre, mauve, that rise and dip and are broken at each joint; then plain red again
       const bed = fract(yy.add(sin(along.div(23)).mul(1.3)).add(N(vec2(along.div(210), 0.43)).g.sub(0.5).mul(9)).add(vTone.sub(0.5).mul(1.1)).div(47));
       const mauve = smoothstep(0.3, 0.306, bed).mul(fall(0.5, 0.506, bed));
+      // (hardly any of it low in the canyon where the wall looks west: under that gold mauve is salmon pink, and it lay in a
+      // patch on the cliff's foot by the track at the Halt)
+      const gilt = smoothstep(0.45, 0.75, sn.x.negate()).mul(fall(60, 110, wp.y)).mul(-0.9).add(1);
       const ochre = smoothstep(0.36, 0.366, bed).mul(fall(0.43, 0.436, bed));
-      rock.assign(mix(rock, mix(srgb(132, 82, 86), srgb(190, 118, 62), ochre), mauve.mul(LOOK.bands).mul(loud).mul(step(vMat, 1.5))));
+      rock.assign(mix(rock, mix(srgb(132, 82, 86), srgb(190, 118, 62), ochre), mauve.mul(LOOK.bands).mul(loud).mul(step(vMat, 1.5)).mul(gilt)));
     }
     if (LOOK.hue) rock.mulAssign(mix(vec3(1), mix(vec3(1.14, 1.12, 0.84), vec3(0.84, 0.74, 1.12), smoothstep(0.2, 0.8, vTone)), loud.mul(LOOK.hue)));
     rock.mulAssign(vTone.sub(0.5).mul(0.3 * LOOK.tone).add(1));
@@ -560,7 +563,9 @@ export function terrainNode(): THREE.Material {
       const grit = D(q.div(1.7).add(0.11)).toVar();
       const some = smoothstep(0.42, 0.6, N(grainUv.div(6.3).add(0.2)).g).toVar();
       rock.mulAssign(chips.g.sub(0.5).mul(0.3).mul(k).mul(some.mul(0.7).add(0.3)).add(1));
-      rock.mulAssign(mix(vec3(1), vec3(0.55, 0.45, 0.52), chips.r.mul(some).mul(k).mul(0.7)));
+      // (not on rock that leans back: over its slabs, below, the net of cracks was dried mud)
+      const leansBack = smoothstep(0, 0.18, up).mul(fall(0.6, 0.76, up));
+      rock.mulAssign(mix(vec3(1), vec3(0.55, 0.45, 0.52), chips.r.mul(some).mul(k).mul(0.7).mul(leansBack.mul(-0.8).add(1))));
       rock.mulAssign(grit.g.sub(0.5).mul(0.16).add(grit.a.sub(0.5).mul(0.22)).mul(k).add(1));
     });
     // The wall is built of beds (the sibling study's recipe 2, from Signal Dunes): thin pale and dark
@@ -645,11 +650,12 @@ export function terrainNode(): THREE.Material {
     // scree and too flat for the clefts above, it was one smooth sheet of a colour at arm's length. It is the same beds,
     // broken small and stepped: each slab has a face to the front, a back that lies flatter and holds the dust, and the
     // dark of its own foot on the slab below. (Drawn as patches with wandering edges it was marble.)
-    const broken = smoothstep(0.1, 0.3, up).mul(fall(0.6, 0.76, up)).mul(step(vMat, 1.5)).mul(smoothstep(0.05, 0.3, skyVis)).mul(fall(60, 150, gd)).toVar();
+    const broken = smoothstep(0, 0.18, up).mul(fall(0.6, 0.76, up)).mul(step(vMat, 1.5)).mul(smoothstep(0.05, 0.3, skyVis)).mul(fall(60, 150, gd)).toVar();
     If(broken.greaterThan(0.004), () => {
       const soft = gd.mul(0.0014).add(0.012).toVar();
       const bit = D(vec2(along.div(6.1), wp.y.div(4.7)).add(0.61)).toVar();
-      const y = wp.y.add(N(vec2(along.div(41), wp.y.div(67))).g.sub(0.5).mul(2.4)).toVar();
+      // (all but level: let wander by two metres the steps hung in swags, like cloth)
+      const y = wp.y.add(N(vec2(along.div(97), wp.y.div(131))).g.sub(0.5).mul(0.9)).toVar();
       const v = y.div(0.64).add(sin(y.mul(2.7)).mul(0.24)).add(bit.g.sub(0.5).mul(0.07)).toVar();
       const k = floor(v).toVar();
       const f = fract(v).toVar();
@@ -666,9 +672,9 @@ export function terrainNode(): THREE.Material {
       const tread = smoothstep(back.sub(soft), back.add(soft), f).toVar();
       const foot = fall(0.0, mine.mul(0.16).add(0.09), f).toVar();
       const bare = smoothstep(0.3, 0.52, N(vec2(along.div(27), wp.y.div(31)).add(0.4)).g).mul(0.3).add(0.7).mul(broken).toVar(); // here and there it is a little worn (at a third of it, the foot of the cliff by the Halt's track was a smooth bulge with cracks drawn on)
-      const look = vec3(mine.sub(0.5).mul(0.34).add(1)).toVar();
+      const look = vec3(mine.sub(0.5).mul(0.5).add(1)).toVar();
       look.mulAssign(bit.g.sub(0.5).mul(0.24).add(1));
-      look.mulAssign(mix(vec3(1), vec3(1.16, 1.18, 1.16), tread));
+      look.mulAssign(mix(vec3(0.9, 0.87, 0.92), vec3(1.24, 1.26, 1.2), tread));
       look.mulAssign(mix(vec3(1), vec3(0.42, 0.32, 0.42), foot.mul(0.85)));
       look.mulAssign(mix(vec3(1), vec3(0.48, 0.36, 0.44), fall(soft.mul(0.6), soft.mul(1.6).add(0.02), crack).mul(tread.mul(-0.5).add(1)).mul(0.85)));
       look.mulAssign(mix(vec3(1), vec3(0.72, 0.62, 0.68), bit.r.mul(fall(9, 26, gd)).mul(0.6)));
