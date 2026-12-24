@@ -660,8 +660,13 @@ export class Game {
     const dt = g.advance(await new Promise<number>(resolve => requestAnimationFrame(resolve)));
     input.endFrame();
     performance.mark('boot:warm start');
+    // (the longest stage of all on a machine quick at everything else: with no word from it the bar stood at 88 for seconds)
+    load.set('warmup', 0.2);
+    show();
     const lot = layFirst(g);
     await g.gfx.firstRender(dt, g.time + g.drift);
+    load.set('warmup', 0.7);
+    show();
     // (then what the lens turns to next, and what the first picture leaves to the second: the shade in corners, the light meter)
     const made = firsts();
     if (made) made.room = () => g.room();
