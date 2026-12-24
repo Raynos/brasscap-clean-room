@@ -337,6 +337,11 @@
   min-width: 0;
 }
 #ui.desktop .ch-stats .cs { padding: 4px 0; }
+/* (what a figure means stands before it, on its line: under it, the last one was cut by the sheet's edge) */
+#ui.desktop .ch-stats .cs small { width: auto; order: 1; margin-left: auto; }
+#ui.desktop .ch-stats .cs b { order: 2; }
+#ui.desktop .ch-xp { padding: 7px 12px 9px; }
+#ui.desktop .ch-xpt { margin-bottom: 5px; }
 #ui.desktop .char .dslot { padding-block: 4px; }
 #ui.desktop .char .pn-list > .pn-scroll {
   mask-image: linear-gradient(black calc(100% - 12px), transparent);

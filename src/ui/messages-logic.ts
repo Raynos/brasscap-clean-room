@@ -25,6 +25,8 @@ export interface Banner {
   now?: boolean;
   /** A level up: it folds into another banner that comes with it. */
   level?: boolean;
+  /** What a level gave, short enough to ride along with it. */
+  short?: string;
 }
 
 export interface Toast {
@@ -343,7 +345,10 @@ export class Messages {
       else if (!main) main = o;
       else this.tq.unshift({ text: o.sub ? `${o.title}: ${o.sub.toLowerCase()}` : o.title, kind: 'quest' });
     }
-    if (main && level) return { ...main, sub: main.sub ? `${main.sub} · ${level.title}` : level.title };
+    if (main && level) {
+      const up = level.short ? `${level.title}, ${level.short}` : level.title;
+      return { ...main, sub: main.sub ? `${main.sub} · ${up}` : up };
+    }
     return main ?? level;
   }
 
