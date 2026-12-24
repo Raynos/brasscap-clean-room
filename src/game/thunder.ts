@@ -8,21 +8,21 @@
 //
 // Nothing is lost by missing the rope or being thrown: his head comes down again.
 import * as THREE from 'three';
-import { MeshBuilder, mixCol, shade } from '../chars/build';
+import { MeshBuilder, mixCol } from '../chars/build';
 import type { Wyrm } from '../chars/creatures';
 import { bus } from '../core/events';
 import { Rng } from '../core/noise';
 import { input } from '../input';
 import { atmo } from '../render/atmosphere';
 import { makeLit } from '../render/lit';
-import { bedColour, rock } from '../world/props/nature';
+import { slopeColour, talusBlock, weather } from '../world/props/talus-block';
 import type { Finish, Intro, Stage } from './boss-stage';
 import type { Shot } from './director-logic';
 import type { Game, System } from './game';
 import type { Mob } from './mobs/mob';
 import type { CreatureBody } from './mobs/body';
 import { RopeLine } from './rope-line';
-import { cameUp, rein, RIDE, risen, struck, TEETH, THUNDER_AT, toothAt } from './thunder-logic';
+import { cameUp, holds, rein, RIDE, risen, struck, TEETH, THUNDER_AT, toothAt } from './thunder-logic';
 
 const ID = 'boss_old_thunder';
 const SKULL = 11;
@@ -51,69 +51,92 @@ interface Tooth {
   solid: unknown;
 }
 
-/** How the teeth differ: a seed, how far they lean over, and whether the point has broken off. */
-const KINDS = [
-  { seed: 11, lean: 0.2, broken: false },
-  { seed: 29, lean: 0.34, broken: false },
-  { seed: 47, lean: 0.12, broken: true },
-  { seed: 83, lean: 0.27, broken: true },
-] as const;
+/** How the teeth differ: a seed, how far they lean over, and the slope's blocks each is a cluster of: place (m), half width, height, stood on the one before it. */
+const KINDS: { seed: number; lean: number; blocks: [x: number, z: number, r: number, h: number, on?: boolean][] }[] = [
+  { seed: 11, lean: 0.17, blocks: [[0, -0.2, 1.5, 5], [0.1, -0.2, 1.15, 3.9, true], [1.7, 0.4, 1.05, 4.6], [-1.5, 0.6, 1, 2.7]] },
+  { seed: 29, lean: 0.24, blocks: [[0.2, 0, 1.35, 7.6], [-1.5, 0, 1.2, 3.6], [-1.4, 0, 0.95, 2.4, true], [1.5, 0.8, 0.95, 2.2]] },
+  { seed: 47, lean: 0.1, blocks: [[-0.4, 0, 1.7, 5.9], [1.6, -0.2, 1.25, 4.3], [0.2, 1.4, 1, 2.1]] },
+  { seed: 83, lean: 0.21, blocks: [[0.8, -0.2, 1.3, 4.2], [0.8, -0.2, 1.05, 3.2, true], [-1, 0, 1.35, 5], [-2.3, 0.6, 0.95, 2.4]] },
+];
 
 /**
- * A tooth of the rock under the meadow, a metre tall: the land's own beds (props/nature.ts), one on another, each broken
- * its own way, hard ones standing proud of the soft; it leans in, runs to a point or has lost it, and stands in the wet
- * dark earth it came up through.
+ * Tooth `i` of the ring, in metres about its foot, turned and sized as it stands: the largest blocks of the slopes' own
+ * broken rock (world/props/talus-block.ts) stood up on end together, and more of it thrown out round the hole. It is
+ * ground, in the ground's own material, with what the bake would have said of it (world/places/talus.ts `bank` does the
+ * same): its walls are said to lie as a slope of broken rock does, and so they are painted as one (base/mat.ts `broken`).
  */
-function toothShape(kind: (typeof KINDS)[number]): THREE.BufferGeometry {
+export function toothShape(i: number): THREE.BufferGeometry {
+  const kind = KINDS[i % KINDS.length]!;
+  const { turn, size } = toothAt(i);
   const m = new MeshBuilder();
-  const rng = new Rng(kind.seed);
-  const Y = 250;
-  // from the root up: thickness, half width, hard?
-  const beds: [number, number, boolean][] = [[0.13, 0.25, false], [0.07, 0.265, true], [0.13, 0.205, false], [0.055, 0.225, true], [0.12, 0.17, false], [0.05, 0.18, true], [0.11, 0.125, false], [0.045, 0.13, true], [0.1, 0.085, false], [0.09, 0.055, true], [0.1, 0.026, true]];
-  const n = kind.broken ? 7 : beds.length;
-  let y = -0.1;
-  for (let i = 0; i < n; i++) {
-    const [t, w, hard] = beds[i]!;
-    const th = t * rng.range(0.9, 1.12) * 1.02;
-    const u = Math.max(0, y);
-    // (the bed's own colour, further down the wall than the meadow lies: never the colour of the ground it stands on)
-    const col = shade(mixCol(bedColour(Y - 40 - 26 * i), hard ? 0xc99a72 : 0x54261f, hard ? 0.4 : 0.45), rng.range(0.86, 1.1));
-    m.push().translate(rng.range(-0.02, 0.02), y, -kind.lean * u * u - rng.range(0, 0.015)).rotate(-kind.lean * u * 1.1 + rng.range(-0.05, 0.05), 0, rng.range(-0.06, 0.06));
-    rock(m, rng, w * rng.range(0.92, 1.1), th, w * rng.range(0.78, 0.98), col, { style: 'block', sink: 0.16 });
-    // a chip or a flake standing off it
-    if (hard && i < 8) {
-      const a = rng.range(0, 6.3);
-      m.push().translate(Math.sin(a) * w * 0.86, th * 0.1, Math.cos(a) * w * 0.74).rotate(rng.range(-0.3, 0.3), a, rng.range(-0.3, 0.3));
-      rock(m, rng, w * 0.32, th * 1.5, w * 0.26, shade(col, 0.82), { style: 'block', sink: 0.2 });
-      m.pop();
-    }
+  const rng = new Rng(kind.seed + i * 101);
+  /** Where each block's triangles end, its tone, and how much of the sky it sees. */
+  const parts: { end: number; tone: number; open: number }[] = [];
+  const block = (style: 'block' | 'boulder', r: number, high: number, main: boolean, open: number): void => {
+    talusBlock(m, rng.int(1, 999999), style, r, high, r * rng.range(0.66, 0.91), 0x808080, main);
+    parts.push({ end: m.idx.length, tone: rng.range(0.25, 0.75), open });
+  };
+  m.push().rotate(0, turn, 0).scale(size, size, size);
+  m.push().rotate(-kind.lean, 0, 0);
+  let top = 0;
+  for (const [x, z, r, h, on] of kind.blocks) {
+    const y = on ? top - 0.25 : -1.2;
+    const high = h + (on ? 0 : 1.2);
+    m.push().translate(x, y, z).rotate(rng.range(-0.05, 0.05), rng.range(-0.5, 0.5), rng.range(-0.07, 0.07));
+    block('block', r, high, true, 0.9);
     m.pop();
-    y += th * 0.94;
+    top = y + high;
   }
-  if (kind.broken) {
-    // split where it broke: two shards of the next bed left standing
-    for (const x of [-0.055, 0.06]) {
-      m.push().translate(x, y - 0.02, -kind.lean * y * y).rotate(rng.range(-0.2, 0.2), rng.range(0, 3), x * 5);
-      rock(m, rng, 0.055, rng.range(0.07, 0.14), 0.05, shade(bedColour(Y - 230), 0.9), { style: 'block', sink: 0.2 });
-      m.pop();
-    }
-  }
-  // what it threw up: wet earth, dark, and clods of its own rock round the hole
-  for (let i = 0; i < 11; i++) {
-    const a = (i / 11) * Math.PI * 2 + rng.range(-0.2, 0.2);
-    const out = rng.range(0.27, 0.4);
-    const wet = i % 3 !== 0;
-    m.push().translate(Math.sin(a) * out, -0.01, Math.cos(a) * out).rotate(rng.range(-0.5, 0.5), a, rng.range(-0.5, 0.5));
-    rock(m, rng, rng.range(0.05, 0.12), rng.range(0.03, 0.08), rng.range(0.05, 0.1), wet ? 0x2e1712 : 0x7d4430, { cheap: true });
+  m.pop();
+  for (let k = 0; k < 15; k++) {
+    const a = (k / 15) * Math.PI * 2 + rng.range(-0.2, 0.2);
+    const out = rng.range(1.9, 3.3);
+    const r = k % 4 ? rng.range(0.25, 0.5) : rng.range(0.6, 0.9);
+    m.push().translate(Math.sin(a) * out, -0.1, Math.cos(a) * out).rotate(rng.range(-0.36, 0.36), rng.range(-3, 3), rng.range(-0.38, 0.38));
+    // (up out of the wet earth: dark with it, more or less)
+    block(k % 3 ? 'boulder' : 'block', r, r * rng.range(0.64, 0.94), false, k % 3 ? 0.35 : 0.7);
     m.pop();
   }
-  return m.geometry();
+  m.pop();
+  const n = m.idx.length;
+  const pos = new Float32Array(n * 3);
+  const att = new Uint8Array(n * 4);
+  const sn = new Int8Array(n * 4);
+  const [A, B, C] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  let part = 0;
+  for (let t = 0; t < n; t += 3) {
+    while (t >= parts[part]!.end) part++;
+    const { tone, open } = parts[part]!;
+    A.fromArray(m.pos, m.idx[t]! * 3);
+    B.fromArray(m.pos, m.idx[t + 1]! * 3);
+    C.fromArray(m.pos, m.idx[t + 2]! * 3);
+    [A, B, C].forEach((v, k) => v.toArray(pos, (t + k) * 3));
+    const face = B.sub(A).cross(C.sub(A)).normalize();
+    // (a top holds the dust, as the slabs of a slope do)
+    if (face.y < 0.72) face.setY(0).normalize().multiplyScalar(0.9).setY(0.43);
+    for (let k = t; k < t + 3; k++) {
+      att.set([Math.round(open * 255), 70, 0, Math.round(tone * 255)], k * 4);
+      sn.set([Math.round(face.x * 127), Math.round(face.y * 127), Math.round(face.z * 127), 14], k * 4);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('att', new THREE.BufferAttribute(att, 4, true));
+  g.setAttribute('sn', new THREE.BufferAttribute(sn, 4, true));
+  g.setIndex(Array.from({ length: n }, (_, k) => k));
+  g.computeBoundingSphere();
+  return g;
 }
 
-/** One lump of it, half a metre across, for when it bursts. */
+/** One lump of it, a metre across, for when it bursts. */
 function lumpShape(): THREE.BufferGeometry {
   const m = new MeshBuilder();
-  rock(m, new Rng(5), 0.5, 0.8, 0.42, 0xa5623f, { style: 'block', sink: 0.5 });
+  m.grainPush(2);
+  // (about its own middle, which it turns by)
+  m.push().translate(0, -0.25, 0);
+  talusBlock(m, 1886, 'block', 0.5, 0.8, 0.42, weather(slopeColour(261), new Rng(5), true), true);
+  m.pop();
+  m.grainPop();
   return m.geometry();
 }
 const LUMPS = 22;
@@ -133,7 +156,7 @@ export class ThunderRide implements System {
   /** Stones he has been ridden into. */
   crashes = 0;
   readonly teeth: Tooth[] = [];
-  private readonly kinds: THREE.InstancedMesh[] = [];
+  private readonly stands: THREE.Mesh[] = [];
   private lumps: THREE.InstancedMesh | null = null;
   private readonly chunks: Lump[] = [];
   private rope: RopeLine | null = null;
@@ -189,9 +212,25 @@ export class ThunderRide implements System {
 
   // ---------------------------------------------------------------- frame
 
+  private who: Mob | null = null;
+  /** Seconds a fall off him is soft, at the most. */
+  private soft = 0;
+
   update(dt: number): void {
     const g = this.g;
     const m = this.foe();
+    // (gone alive, a save loaded or his camp put away: the ring is not for whoever comes back)
+    if (this.who && m !== this.who && !this.who.dead && this.state !== 'none' && this.state !== 'sinking') {
+      if (this.state === 'ride') this.thrown(null, false);
+      this.sink();
+    }
+    this.who = m;
+    // (off his head it is ten metres down: that is no blow anybody could have answered, so it costs nothing)
+    if (this.soft > 0) {
+      this.soft -= dt;
+      g.player.iframes = Math.max(g.player.iframes, 0.4);
+      if (g.player.grounded && g.player.mode === 'move' && this.soft < 5.5) this.soft = 0;
+    }
     if (this.state === 'none' && !m) return;
     this.t += dt;
     const on = !!m && m.aggro && !g.state.dead;
@@ -306,7 +345,7 @@ export class ThunderRide implements System {
     k.solid = null;
     this.bursts(k, this.state === 'ride' ? 7 : 0);
     _a.set(k.x, k.y + 0.6, k.z);
-    this.broken(_a, 2);
+    this.breach(_a, 2);
     _a.y += TEETH.tall * 0.45;
     g.vfx.burst(_a, COLUMN);
     g.vfx.burst(_a, RUBBLE);
@@ -316,7 +355,7 @@ export class ThunderRide implements System {
   }
 
   /** The ground breaks at `at`; `big`: a tooth's worth is 1. */
-  private broken(at: THREE.Vector3, big: number): void {
+  private breach(at: THREE.Vector3, big: number): void {
     const { vfx } = this.g;
     vfx.burst(at, COLUMN);
     vfx.burst(at, CLODS);
@@ -336,21 +375,8 @@ export class ThunderRide implements System {
       const y = g.physics.groundY(at.x, 262, at.z, 40);
       this.teeth.push({ ...at, y: Number.isFinite(y) ? y : g.terrain.heightAt(at.x, at.z), up: true, out: 0, solid: null });
     }
-    if (!this.kinds.length) {
-      const mat = makeLit({});
-      const add = (shape: THREE.BufferGeometry, n: number, name: string) => {
-        const o = new THREE.InstancedMesh(shape, mat, n);
-        o.name = name;
-        o.frustumCulled = false;
-        o.castShadow = o.receiveShadow = true;
-        g.gfx.scene.add(o);
-        return o;
-      };
-      for (const k of KINDS) this.kinds.push(add(toothShape(k), TEETH.n / KINDS.length, 'thunder teeth'));
-      this.lumps = add(lumpShape(), LUMPS, 'thunder rubble');
-      this.lumps.visible = false;
-    }
-    for (const o of this.kinds) o.visible = true;
+    while (this.stands.length < TEETH.n) this.make();
+    for (const o of this.stands) o.visible = true;
   }
 
   private solidify(): void {
@@ -370,15 +396,33 @@ export class ThunderRide implements System {
     }
   }
 
+  /** One more of them, out of sight: one a frame from when he is met, so that no frame has to make them all. */
+  private make(): void {
+    const g = this.g;
+    if (!this.lumps) {
+      this.lumps = new THREE.InstancedMesh(lumpShape(), makeLit({ rim: 0.25, grain: true }), LUMPS);
+      this.lumps.name = 'thunder rubble';
+      this.lumps.frustumCulled = false;
+      this.lumps.castShadow = this.lumps.receiveShadow = true;
+      this.lumps.visible = false;
+      g.gfx.scene.add(this.lumps);
+    }
+    const o = new THREE.Mesh(toothShape(this.stands.length), g.terrain.material ?? makeLit({}));
+    o.name = 'thunder tooth';
+    o.castShadow = o.receiveShadow = true;
+    o.visible = false;
+    this.stands.push(o);
+    g.gfx.scene.add(o);
+  }
+
   private stones(dt: number): void {
+    if (this.stands.length < TEETH.n) this.make();
     this.flying(dt);
-    if (!this.kinds[0]?.visible) return;
-    this.teeth.forEach((k, i) => {
-      const s = TEETH.tall * k.size;
-      _e.set(0, k.turn, 0);
-      this.kinds[i % KINDS.length]!.setMatrixAt(Math.floor(i / KINDS.length), _m.compose(_a.set(k.x, k.y - s * (1 - k.out) * 1.02, k.z), _q.setFromEuler(_e), _s.set(s * 0.95, s, s * 0.95)));
-    });
-    for (const o of this.kinds) o.instanceMatrix.needsUpdate = true;
+    if (!this.stands[0]?.visible) return;
+    for (let i = 0; i < this.teeth.length; i++) {
+      const k = this.teeth[i]!;
+      this.stands[i]!.position.set(k.x, k.y - TEETH.tall * k.size * (1 - k.out) * 1.05, k.z);
+    }
   }
 
   /** The lumps of a burst stone, till they lie still and have sunk away. */
@@ -386,7 +430,8 @@ export class ThunderRide implements System {
     const M = this.lumps;
     if (!M?.visible) return;
     let live = 0;
-    this.chunks.forEach((c, i) => {
+    for (let i = 0; i < this.chunks.length; i++) {
+      const c = this.chunks[i]!;
       c.t -= dt;
       if (c.t > 0) {
         live++;
@@ -402,7 +447,7 @@ export class ThunderRide implements System {
       }
       _e.set(c.turn, i, c.turn * 0.7);
       M.setMatrixAt(i, _m.compose(c.p, _q.setFromEuler(_e), _s.setScalar(c.size * Math.min(1, Math.max(0, c.t) * 1.6))));
-    });
+    }
     M.visible = live > 0;
     M.instanceMatrix.needsUpdate = true;
   }
@@ -418,9 +463,9 @@ export class ThunderRide implements System {
       const a = i * 2.4;
       const w = 1.7 * (1 - h);
       c.p.set(k.x + Math.sin(a) * w, k.y + 0.6 + h * top * 0.9, k.z + Math.cos(a) * w);
-      const out = 3.5 + 5 * ((i * 0.618) % 1);
-      c.v.set(Math.sin(a) * out + Math.sin(this.yaw) * go, 4 + 7 * ((i * 0.37) % 1), Math.cos(a) * out + Math.cos(this.yaw) * go);
-      c.size = (1.7 - 1.1 * h) * (0.75 + 0.5 * ((i * 0.77) % 1));
+      const out = 2.5 + 5 * ((i * 0.618) % 1);
+      c.v.set(Math.sin(a) * out + Math.sin(this.yaw) * go * 1.5, 7 + 9 * ((i * 0.37) % 1), Math.cos(a) * out + Math.cos(this.yaw) * go * 1.5);
+      c.size = (1.9 - 1.1 * h) * (0.75 + 0.5 * ((i * 0.77) % 1));
       c.spin = 3 + ((i * 1.7) % 6);
       c.t = 2.2 + 0.8 * ((i * 0.43) % 1);
     }
@@ -444,7 +489,7 @@ export class ThunderRide implements System {
     this.crashes = this.own = 0;
     this.last = false;
     this.teeth.length = 0;
-    for (const o of this.kinds) o.visible = false;
+    for (const o of this.stands) o.visible = false;
     if (this.lumps) this.lumps.visible = false;
   }
 
@@ -529,7 +574,7 @@ export class ThunderRide implements System {
       if (this.stun <= 0 && this.crashes >= THUNDER_AT.crash.length) return this.toLast(m);
     } else {
       const was = this.yaw;
-      this.yaw = rein({ x: m.wpos.x, z: m.wpos.z, yaw: this.yaw, stick: input.moveX, dt, teeth: this.teeth.filter(standing) });
+      this.yaw = rein({ x: m.wpos.x, z: m.wpos.z, yaw: this.yaw, stick: input.moveX * holds(this.t), dt, teeth: this.teeth.filter(standing) });
       const turned = Math.atan2(Math.sin(this.yaw - was), Math.cos(this.yaw - was)) / Math.max(1e-3, dt);
       this.bank += (THREE.MathUtils.clamp(turned / RIDE.turn, -1, 1) - this.bank) * Math.min(1, dt * 6);
       const go = RIDE.speed * Math.min(1, 0.35 + this.t * 0.8);
@@ -610,6 +655,8 @@ export class ThunderRide implements System {
     if (m) m.held = false;
     if (g.state.dead) return;
     pl.mode = 'move';
+    pl.grounded = false;
+    this.soft = 6;
     g.cam.director.cutTo(this.yaw, -0.2);
     if (hard) pl.launch(Math.cos(this.yaw) * 7, 7, -Math.sin(this.yaw) * 7, 2.2);
     pl.iframes = Math.max(pl.iframes, 1.5);
@@ -656,12 +703,13 @@ export class ThunderRide implements System {
       const y = g.physics.groundY(x, p.y + 6, z, 30);
       m.put(x, Number.isFinite(y) ? y : p.y, z, this.dir + Math.PI);
       if (t < up) {
-        if (Math.floor(t * 9) !== Math.floor((t - dt) * 9)) this.broken(_c.copy(m.wpos).setY(m.wpos.y + 0.3), 1);
+        if (Math.floor(t * 9) !== Math.floor((t - dt) * 9)) this.breach(_c.copy(m.wpos).setY(m.wpos.y + 0.3), 1);
         g.cam.shake(0.06 + t * 0.05);
       }
+      if (past(0.02)) bus.emit('sfx', { name: 'wyrm_stones', pos: { x, y: p.y, z } });
       if (past(up)) {
         m.burrow(false);
-        this.broken(_c.copy(m.wpos).setY(m.wpos.y + 0.5), 2);
+        this.breach(_c.copy(m.wpos).setY(m.wpos.y + 0.5), 2);
         bus.emit('sfx', { name: 'explosion', pos: { x, y: p.y, z }});
         g.cam.shake(0.9);
       }
@@ -686,7 +734,7 @@ export class ThunderRide implements System {
   };
 
   private readonly turn: Intro = {
-    boss: ID, name: '', sub: '', long: 4.8, named: Infinity,
+    boss: ID, name: '', sub: '', long: 4.4, named: Infinity,
     begin: (m) => {
       const g = this.g;
       this.state = 'turn';
@@ -702,9 +750,9 @@ export class ThunderRide implements System {
         const y = g.physics.groundY(x, 262, z, 40);
         return _a.set(x, Number.isFinite(y) ? y : g.terrain.heightAt(x, z), z);
       };
-      put(-1);
+      put(0.5);
       m.put(_a.x, _a.y, _a.z, this.dir + Math.PI);
-      put(-10.5);
+      put(-8);
       g.player.carry(_a.x, _a.y + 0.03, _a.z, 0);
       g.player.yaw = this.dir;
       m.body.attack({ kind: 'aoe', anim: 'slam', windup: 0.9, recover: 0.6, radius: 1, mult: 0, at: 'self' });
@@ -722,7 +770,7 @@ export class ThunderRide implements System {
         k.out = risen(i, t);
         if (!past(cameUp(i))) return;
         _c.set(k.x, k.y + 0.3, k.z);
-        this.broken(_c, 1);
+        this.breach(_c, 1);
         g.cam.shake(0.35);
         bus.emit('sfx', { name: 'explosion', pos: { x: k.x, y: k.y, z: k.z }, vol: 0.45 });
      });
@@ -731,25 +779,25 @@ export class ThunderRide implements System {
       if (t < 1.35) {
         this.beat = 1;
         // at the drifter's back, and him coming down on the ground
-        this.lens(s, m, [1.9, 1.5, 14.2 - t * 0.5], [-0.2, 3.7, 0], 56, 76, was !== 1);
-      } else if (t < 3.4) {
+        this.lens(s, m, [1.9, 1.5, 13 - t * 0.5], [-0.2, 3.7, 0], 56, 76, was !== 1);
+      } else {
         this.beat = 3;
         this.pose(m, { rear: 0.4, gape: 1 }, Math.min(1, dt * 7));
         // in between two of them, and the whole ring of it comes up round the two
-        const k = (t - 1.35) / 2.05;
+        const k = Math.min(1, (t - 1.35) / 3);
         const a = this.from;
         const far = 29 - k * 2.5;
-        const [x, z] = [TEETH.x + Math.sin(a) * far, TEETH.z + Math.cos(a) * far];
+        // (an upright picture is too narrow for both of the near ones: it stands off to the side, and has one of them, whole)
+        const side = g.gfx.camera.aspect < 1 ? 4.2 : 0;
+        const [x, z] = [TEETH.x + Math.sin(a) * far + Math.cos(a) * side, TEETH.z + Math.cos(a) * far - Math.sin(a) * side];
         const y = g.physics.groundY(x, 270, z, 60);
         const floor = this.teeth[0]?.y ?? m.wpos.y;
-        s.look(_a.set(x, Math.max(floor, Number.isFinite(y) ? y : floor) + 1.9 + k * 0.6, z), _b.set(TEETH.x, floor + 6.2, TEETH.z), 48, 64, was !== 3);
-      } else {
-        this.beat = 2;
-        this.pose(m, {}, Math.min(1, dt * 7));
-        this.lens(s, m, [2.6, 1.7, 13.5 - (t - 3.4) * 0.7], [0, 6.4, 0], 52, 72, was !== 2);
+        s.look(_a.set(x, Math.max(floor, Number.isFinite(y) ? y : floor) + 1.9 + k * 0.6, z), _b.set(TEETH.x, floor + 7.8, TEETH.z), 55, 71, was !== 3);
       }
     },
     over: (m) => {
+      // (broken off, and put away already: update)
+      if (this.state !== 'turn') return;
       const g = this.g;
       this.pose(m, {}, 1);
       for (const k of this.teeth) k.out = 1;
@@ -803,8 +851,10 @@ export class ThunderRide implements System {
       }
       if (past(0.15)) {
         this.skull(m, _c);
-        _c.lerp(pl.pos, 0.35);
-        g.vfx.explosion(_c, 4);
+        _c.x += Math.sin(m.yaw) * 1.4;
+        _c.y += 1;
+        _c.z += Math.cos(m.yaw) * 1.4;
+        g.vfx.explosion(_c, 4.5);
         s.white();
         g.cam.shake(0.7);
         bus.emit('sfx', { name: 'growl', pos: { x: _c.x, y: _c.y, z: _c.z }, vol: 1 });
@@ -852,7 +902,7 @@ export class ThunderRide implements System {
       pl.anim.stop('plunge_aim');
       pl.anim.stop('land_hero');
       g.cam.director.cutTo(m.yaw + Math.PI, -0.12);
-      if (done) return this.sink();
+      if (done || this.state !== 'last') return this.sink();
       this.last = false;
       this.crashes = 2;
       this.state = 'ring';
@@ -898,10 +948,12 @@ export class ThunderRide implements System {
   private down(m: Mob, s: Stage, t: number, cut: boolean): void {
     void m;
     const p = this.g.player.pos;
-    const a = this.from + 0.16 * Math.sin(t * 0.5);
+    // (the sun at our backs: he, the mouth and the country over them are all in the light)
+    const sun = atmo.uSunDir.value;
+    const a = Math.atan2(sun.x, sun.z) + 0.16 * Math.sin(t * 0.5);
     const [ox, oz] = [Math.sin(a), Math.cos(a)];
-    // (34 degrees down)
-    s.look(_a.set(p.x + ox * 6.8, p.y + 3.5, p.z + oz * 6.8), _b.set(p.x - ox * 3.2, p.y + 3.5 - 6.7, p.z - oz * 3.2), 74, 84, cut);
+    // (29 degrees down: the horizon is in the top of it, on a phone too)
+    s.look(_a.set(p.x + ox * 6.6, p.y + 3.3, p.z + oz * 6.6), _b.set(p.x - ox * 3.4, p.y + 3.3 - 5.5, p.z - oz * 3.4), 74, 84, cut);
   }
 
   /** The way across the ring with the most broken stones in it. */

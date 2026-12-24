@@ -110,6 +110,21 @@ describe("Lariat Lou's ring", () => {
     expect(ring.state).toBe('none');
     expect(m.held).toBe(false);
   });
+
+  it('a save loaded in the middle, in the shot, the ride and the ring: the fire goes out, and he can do it again', () => {
+    for (const at of ['turn', 'rides', 'ring'] as const) {
+      until(() => ring.state === at, 35, hurt);
+      a.mobs.despawn(m);
+      step(0.3);
+      expect(stage.active).toBe(false);
+      expect(a.player.mode).toBe('move');
+      m = a.foe(ID, a.player.pos.x, a.player.pos.z + 12);
+      step(8);
+      expect(ring.state, at).toBe('none');
+      expect(m.held).toBe(false);
+    }
+    until(() => ring.state === 'rides', 35, hurt);
+  }, 20_000);
 });
 
 describe('the numbers of it', () => {

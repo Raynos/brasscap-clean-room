@@ -100,6 +100,9 @@ export class HobbWharf implements System {
   update(dt: number): void {
     const g = this.g;
     const m = this.foe();
+    // (gone alive, a save loaded or her camp put away: whoever comes back has a whole wharf)
+    if (this.who && m !== this.who && !this.who.dead && this.state !== 'none') this.clear();
+    this.who = m ?? this.who;
     const far = Math.hypot(g.player.pos.x - 87, g.player.pos.z - 335) > 90;
     if (this.state === 'none') {
       if (!m || far) return;
@@ -146,6 +149,7 @@ export class HobbWharf implements System {
   }
 
   private offT = 0;
+  private who: Mob | null = null;
 
   private light(runs: number): void {
     this.lit = 0;
@@ -209,7 +213,8 @@ export class HobbWharf implements System {
       for (let i = 0; i < n; i++) {
         const u = (i * 0.618034) % 1;
         const v = (i + 0.5) / n;
-        const [x, z] = k ? [r.x0 + 0.4 + v * (r.x1 - r.x0 - 0.8), r.z0 + 0.35 + u * (r.z1 - r.z0 - 0.7)] : [r.x0 + 0.35 + u * (r.x1 - r.x0 - 0.7), r.z0 + 0.4 + v * (r.z1 - r.z0 - 0.8)];
+        const x = k ? r.x0 + 0.4 + v * (r.x1 - r.x0 - 0.8) : r.x0 + 0.35 + u * (r.x1 - r.x0 - 0.7);
+        const z = k ? r.z0 + 0.35 + u * (r.z1 - r.z0 - 0.7) : r.z0 + 0.4 + v * (r.z1 - r.z0 - 0.8);
         // (low along the edge that is stood at, so that the river side can be seen over it)
         const edge = k ? (z - r.z0) / 3 : (x - r.x0) / 4.4;
         F.tongue(_a.set(x, DECK.y, z), 0.6 + 1.5 * Math.min(1, edge) * (0.7 + 0.3 * Math.sin(i * 5.1)), 0.18, 1.2);
@@ -262,14 +267,16 @@ export class HobbWharf implements System {
     if (!this.kegs) return;
     this.kegs.visible = this.g.story?.director?.scene?.id !== 'hobb';
     let i = 0;
-    ROWS.forEach((r, k) =>
-      r.kegs.forEach((q, n) => {
+    for (let k = 0; k < ROWS.length; k++) {
+      const kegs = ROWS[k]!.kegs;
+      for (let n = 0; n < kegs.length; n++) {
+        const q = kegs[n]!;
         const stands = k > this.gone || (k === this.gone && (this.lit < 0 || n >= this.blown));
         const shake = k === this.gone && this.lit >= 0 ? 0.05 * Math.sin(this.t * 60 + n) : 0;
         _e.set(shake, n * 2.4, 0);
         this.kegs!.setMatrixAt(i++, _m.compose(_a.set(q.x, DECK.y, q.z), _q.setFromEuler(_e), _s.setScalar(stands ? 1 : 0)));
-     }),
-    );
+      }
+    }
     this.kegs.instanceMatrix.needsUpdate = true;
   }
 
@@ -331,6 +338,8 @@ export class HobbWharf implements System {
       }
     },
     over: () => {
+      // (broken off, and put away already: update)
+      if (this.state !== 'set') return;
       // (skipped: it has gone all the same)
       while (this.lit >= 0) this.spark(0.2);
       this.g.cam.director.cutTo(Math.atan2(SHE.x - this.g.player.pos.x, SHE.z - this.g.player.pos.z), -0.15);

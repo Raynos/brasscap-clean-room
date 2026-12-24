@@ -5,10 +5,12 @@
 // from where he stands or walked to (under the ground, shut to blows, gone, or
 // out of sight past 45 m).
 //   node docs/v3/checks/bosses.mjs [deacon|bess|hobb|crowe|thunder|lou|queen ...] [--screen=phone] [--roll=0.5] [--max=300] [--lvl=20] [--alone]
+// --speed: at the wildest moments of it (WILD) the clock is let go for 2.5 s with no cap on the frame rate, and the frames
+//   are counted in real time: use --screen=mac, a full window, through turn.sh.
 // --alone: Bess with nobody else aboard, from the red boxcar (the way up the train is its own fight, and longer than a seat).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { HERE, launch, load } from './lib/chrome.mjs';
+import { HERE, launch, load, sleep } from './lib/chrome.mjs';
 
 const ROOT = join(HERE, '../../../..');
 const OUT = join(ROOT, '.shots/checks');
@@ -33,14 +35,28 @@ const FOES = {
   queen: { id: 'boss_silver_queen', lvl: 17, train: 5, story: 'mq13', steps: 3 },
 };
 
-const B = await launch();
+/** By name: the moments in which there is most to draw. */
+const WILD = {
+  thunder: { stones: `S?.phase === 'intro' && g.bossStage.playing.t > 1.5 && Y?.state === 'turn'`, burst: `Y?.state === 'ride' && Y.crashes > 0`, fall: `S?.phase === 'blow'` },
+  bess: { tear: `S?.phase === 'intro' && S.boss === 'boss_bess' && S.t > 0.6 && D.T - D.t0 > 5`, apart: `Y?.state === 'apart'`, blow: `S?.phase === 'blow'` },
+  hobb: { row: `S?.phase === 'intro' && Y?.lit > 1.2`, fire: `Y?.gone > 1 && !S`, blow: `S?.phase === 'blow' && S.t > 1.4` },
+  lou: { turn: `S?.phase === 'intro' && Y?.state === 'turn' && S.t > 1.4`, ring: `Y?.state === 'ring'`, blow: `S?.phase === 'blow'` },
+};
+/** Where the set piece of each lives. */
+const PIECE = { thunder: `g.systems.find((s) => s.crashes !== undefined)`, bess: `g.trainFight?.cut`, hobb: `g.systems.find((s) => s.gone !== undefined && s.lit !== undefined)`, lou: `g.systems.find((s) => s.constructor.name === 'LouRing' || (s.from !== undefined && s.way !== undefined))` };
+const SPEED = args.includes('--speed');
+// (counts real frames while the clock is let go; under the clock's own requestAnimationFrame, so put in before it)
+const FRAMES = `(() => { const raf = requestAnimationFrame.bind(window), now = performance.now.bind(performance); const M = (window.__fr = { on: false, at: [] }); let last = -1; window.requestAnimationFrame = (f) => raf((t) => { if (M.on && t !== last) { last = t; M.at.push(now()); } f(t); }); })();`;
+const pick = (xs, k) => { const o = [...xs].sort((a, b) => a - b); return o.length ? +o[Math.min(o.length - 1, Math.floor(k * o.length))].toFixed(1) : 0; };
+
+const B = await launch({ flags: SPEED ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : [] });
 for (const s of ['SIGINT', 'SIGTERM']) process.on(s, async () => { await B.close(); process.exit(130); });
 try {
   for (const name of want.length ? want : Object.keys(FOES)) {
     const F = { ...FOES[name] };
     if (args.includes('--alone') && F.crew) Object.assign(F, { train: 2, steps: 3, crew: false, alone: true });
     if (opt('lvl')) F.lvl = Number(opt('lvl'));
-    const P = await B.page({ screen: SCREEN });
+    const P = await B.page({ screen: SCREEN, first: SPEED ? FRAMES : '' });
     try {
       await P.open(`play&bosses=all&opening=none&lvl=${F.lvl}&gear`);
       await P.eval(KIT);
@@ -56,8 +72,9 @@ try {
           if (b && !D.on) { D.on = true; D.t0 = D.T; b.setAggro(true); b.alerted = true; }
           // the bosses' own shots (game/boss-stage.ts): an intro is watched, and the last blow is pressed as somebody new would
           const S = g.bossStage?.playing;
+          ${SPEED && WILD[name] ? `const Y = ${PIECE[name]}; D.did ??= {}; ${Object.entries(WILD[name]).map(([k, on]) => `if (!D.did.${k} && (${on})) { D.did.${k} = 1; D.wild = '${k}'; return false; }`).join(' ')}` : ''}
           if (S) { D.stage ??= []; const n = S.boss + ':' + S.phase; if (D.stage.at(-1)?.[0] !== n) D.stage.push([n, +(D.T - D.t0).toFixed(1)]); D.wait = 0; if (S.phase === 'hold' && S.t > 1.5) __bc.input.inject.tap('attack'); return; }
-          const rope = g.rpg.interact.get('bess:rope');
+          const rope = ['bess:rope', 'thunder:rope'].map((id) => g.rpg.interact.get(id)).find((r) => r?.enabled());
           if (rope?.enabled()) { D.rope = (D.rope ?? 0) + 1; rope.use(); }
           if (g.state.dead) { if (!D.was) { D.deaths++; D.was = true; D.dmg.push('DIED ' + D.T.toFixed(0)); } return; }
           // sent to town by a death: back to the fight, and the boss starts again
@@ -96,14 +113,25 @@ try {
         return 1; })()`);
       if (F.alone) await P.eval(`(async () => { const g = __bc.game; await __k.run(1.5); for (const m of [...g.mobs.list]) if (m.def.id !== '${F.id}' && m.frame) g.mobs.despawn(m); return 1; })()`);
       let shots = 0, res;
+      const speed = {};
       const t0 = Date.now();
       for (let t = 0; t < MAX; t += 5) {
-        res = JSON.parse(await P.eval(`(async () => { await __k.run(5, __D.tick); const D = __D, b = D.boss(), g = __bc.game; return JSON.stringify({ on: D.on, dead: D.dead, secs: +(D.T - D.t0).toFixed(0), deaths: D.deaths, falls: D.falls, longest: +Math.max(D.longest, D.wait).toFixed(1), waitAt: D.waitAt, waits: D.waits, underShare: +(D.under / Math.max(1, D.T - D.t0)).toFixed(2), shutShare: +(D.shut / Math.max(1, D.T - D.t0)).toFixed(2), sightShare: +(D.seen / Math.max(1, D.T - D.t0)).toFixed(2), kinds: D.kinds, stage: D.stage, rope: D.rope, hp: D.hp, hero: g.state.hp + '/' + g.state.maxHp, bossHp: b ? +(b.hp / b.maxHp).toFixed(2) : null, blows: __k.hits.length, unwarned: __k.hits.filter((h) => h.warned < 0.5).length, at: g.player.pos.toArray().map(Math.round), rolls: __k.B.rolls, log: __k.log.slice(-6) }); })()`));
+        res = JSON.parse(await P.eval(`(async () => { await __jc.step(300, { draw: 4, each: () => { __k.watch(1 / 60); return __D.tick(); } }); const D = __D, b = D.boss(), g = __bc.game; return JSON.stringify({ on: D.on, dead: D.dead, secs: +(D.T - D.t0).toFixed(0), deaths: D.deaths, falls: D.falls, longest: +Math.max(D.longest, D.wait).toFixed(1), waitAt: D.waitAt, waits: D.waits, underShare: +(D.under / Math.max(1, D.T - D.t0)).toFixed(2), shutShare: +(D.shut / Math.max(1, D.T - D.t0)).toFixed(2), sightShare: +(D.seen / Math.max(1, D.T - D.t0)).toFixed(2), kinds: D.kinds, stage: D.stage, rope: D.rope, hp: D.hp, hero: g.state.hp + '/' + g.state.maxHp, bossHp: b ? +(b.hp / b.maxHp).toFixed(2) : null, blows: __k.hits.length, unwarned: __k.hits.filter((h) => h.warned < 0.5).length, at: g.player.pos.toArray().map(Math.round), rolls: __k.B.rolls, log: __k.log.slice(-6) }); })()`));
+        const wild = SPEED && await P.eval('__D.wild ?? null');
+        if (wild) {
+          await P.eval('__D.wild = null, __fr.at.length = 0, __fr.on = true, __jc.go(), 1');
+          await sleep(2500);
+          const at = JSON.parse(await P.eval('__fr.on = false, __jc.hold(), JSON.stringify(__fr.at)'));
+          const gap = at.slice(3).map((x, i) => x - at[i + 2]);
+          speed[wild] = { fps: Math.round((gap.length * 1000) / gap.reduce((a, b) => a + b, 0)), gap: [pick(gap, 0.5), pick(gap, 0.95), pick(gap, 1)], size: await P.eval('__bc.game.gfx.width + "x" + __bc.game.gfx.height'), draws: await P.eval('__bc.game.gfx.stat.draws') };
+          console.log('  ', wild, JSON.stringify(speed[wild]));
+        }
         if (t % 15 === 0 && shots < 14) { shots++; await P.shot(join(OUT, 'bosses', `${name}-${String(t).padStart(3, '0')}.jpg`), { px: 1, quality: 72 }); }
         // (kept as it goes: a long fight may run out of its seat)
         put(name + (SCREEN === 'phone' ? '' : '_' + SCREEN), { ...res, wall: Math.round((Date.now() - t0) / 1000) });
         if (res.dead || res.deaths >= 3 || (!res.on && t > 40)) break;
       }
+      if (SPEED) res.speed = speed;
       res.wall = Math.round((Date.now() - t0) / 1000); res.load = load(); res.lines = P.lines.filter((l) => !/favicon|index count of 0|solid crowds/.test(l)).slice(0, 5);
       put(name + (SCREEN === 'phone' ? '' : '_' + SCREEN), res);
       console.log(name, JSON.stringify(res));

@@ -151,6 +151,32 @@ describe("Ma Hobb's wharf", () => {
     hurt();
     until(() => w.gone === 1, 6);
   });
+
+  it('a save loaded in the middle, in either half: she comes back whole, and so does her wharf', () => {
+    for (const rows of [1, 2]) {
+      while (w.gone < rows) {
+        hurt();
+        const n = w.gone;
+        until(() => w.gone > n && !stage.active, 12);
+      }
+      a.mobs.despawn(m);
+      step(0.3);
+      expect(a.player.mode).toBe('move');
+      expect(stage.active).toBe(false);
+      m = a.foe('boss_ma_hobb', 84.6, 332.4, { idle: true });
+      m.setAggro(true);
+      step(0.2);
+      expect(w.gone).toBe(0);
+      expect(w.state).toBe('set');
+    }
+    hurt();
+    until(() => w.gone === 1, 6);
+    // gone in the middle of the shot itself
+    a.mobs.despawn(m);
+    step(0.3);
+    expect(stage.active).toBe(false);
+    expect(a.player.mode).toBe('move');
+  });
 });
 
 it('what is left holds her chair, the cage and both of them at the last', () => {
