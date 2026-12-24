@@ -3,7 +3,7 @@ import { Opening } from './opening';
 import { input } from '../input';
 import { trackPath } from '../world/layout';
 import { BLOWN, FAST, HOLD, pace, REACH, RUN as RANGE, runAt } from './chase-logic';
-import { ahead, CAUGHT, ducked, lost, openingFor, RUN, startS, TO_TUNNEL } from './opening-logic';
+import { ahead, CAUGHT, ducked, lost, openingFor, readRoof, roofText, RUN, startS, TO_TUNNEL } from './opening-logic';
 import { CALLS, callAt, COUNT } from './roll';
 import { lineSecs } from './script';
 import { LIFT } from './sets/marks';
@@ -11,6 +11,12 @@ import { liftSpeed } from '../game/rides';
 import { LONG_DROP } from '../world/places/canyon';
 
 describe('the opening', () => {
+  it('keeps the roof he stands on in the save, and believes no nonsense there', () => {
+    const roof = { car: 3, at: [0.25, 4.1, -2.5] as [number, number, number], s: 812.4, down: 5 };
+    expect(readRoof(roofText(roof), 8, 900)).toEqual(roof);
+    for (const bad of [undefined, 3, '', 'x', '3 0 0', '9 0 4 0 100 0', '-1 0 4 0 100 0', '1.5 0 4 0 100 0', '3 NaN 4 0 100 0', '3 0 4 0 -5 0', '3 0 4 0 1e9 0', '3 0 4 0 100 -1']) expect(readRoof(bad, 8, 900)).toBeNull();
+  });
+
   it.each([2,4])('times the button to a usable roll on a roof, never on a low deck (y=%i)', y => {
     const hint = vi.fn(), hush = vi.fn(), bark = vi.fn();
     const car = {off:0,model:{kind:'coach'}};
@@ -71,7 +77,7 @@ describe('the opening', () => {
       g: {
         world: { rail: { portals: [] } }, train: { vehicles: Array(8).fill(car), hold() {}, jump() {}, path: { length: 900 } },
         player: { pos }, gfx: { camera: { position: { copy } } }, cam: { cutArm }, terrain: {}, mobs: { spawn() {} },
-        hud: { root: { classList: {contains: () => true} } },
+        hud: { root: { classList: {contains: () => true} } }, state: { getFlag() {} },
       },
       st: { signal() {}, page: { black, hint() {} }, later, cast: { bring: () => ({ at: () => ({ anim: { play() {} } }) }) } },
       put() {}, hang() {}, storm() {},

@@ -216,10 +216,12 @@ const TRY = {
     // a new game: on the roofs, some cars forward
     P = await B.page({ screen, clock: false });
     await P.open('ride&drifter=0', { frames: 20 });
-    const WHERE = `JSON.stringify((() => { const g = __bc.game, v = g.train.riding, o = g.story.opening; return { on: o.on, busy: o.busy, car: v ? g.train.vehicles.indexOf(v) : -1, z: v ? g.train.toLocal(v, g.player.pos, new __bc.THREE.Vector3()).z : 0, s: g.train.s }; })())`;
+    const WHERE = `JSON.stringify((() => { const g = __bc.game, v = g.train.riding, o = g.story.opening; return { on: o.on, busy: o.busy, car: v ? g.train.vehicles.indexOf(v) : -1, z: v ? g.train.toLocal(v, g.player.pos, new __bc.THREE.Vector3()).z : 0, s: g.train.s, foes: g.mobs.list.filter((m) => !m.dead && !m.gone && m.def.id === 'tin_cutthroat' && m.wpos.distanceTo(g.player.pos) < 90).length }; })())`;
     await sleep(6000);
     const last = JSON.parse(await P.eval(WHERE));
-    await P.eval(`(() => { const g = __bc.game, v = g.train.vehicles[last - 1], d = v.model.decks[0]; g.story.opening.put(v, new __bc.THREE.Vector3(0, d.y + 0.06, 1)); })()`.replace('last', last.car));
+    await P.eval(`(() => { const g = __bc.game, v = g.train.vehicles[last - 1], d = v.model.decks[0]; g.story.opening.put(v, new __bc.THREE.Vector3(0, d.y + 0.06, 1)); })()`      .replace('last', last.car));
+    // (one of the lookouts is down)
+    await P.eval(`(() => { const m = __bc.game.story.opening.fighters.find(Boolean); m.dead = true; m.gone = true; })()`);
     await sleep(6500);
     const was = await state(), a = JSON.parse(await P.eval(WHERE));
     say(a.on && !a.busy && a.car >= 0, `on the roof of car ${a.car} in the opening`);
@@ -231,8 +233,21 @@ const TRY = {
     const c = JSON.parse(await P.eval(WHERE));
     say(!n.title && c.on && c.car === a.car && Math.abs(c.z - a.z) < 1, `reload in the opening: in play after ${n.secs.toFixed(1)} s, car ${c.car} at ${c.z.toFixed(1)}, was ${a.car} at ${a.z.toFixed(1)}`);
     if (shots) await P.shot(join(SHOTS, 'opening-again.jpg'), { px: 0.5 });
+    say(c.foes === a.foes, `  lookouts still up: ${c.foes}, were ${a.foes}`);
     await sleep(3000);
     await walks('the opening again');
+    lines();
+    // the tab closed, and Continue on the title in another
+    const b = JSON.parse(await P.eval(WHERE));
+    await P.send('Page.navigate', { url: 'about:blank' });
+    await sleep(500);
+    await P.close();
+    P = await B.page({ screen, clock: false });
+    await P.nav('');
+    await P.press(`document.querySelector('[data-front="continue"]')`, 'Continue');
+    const t1 = Date.now(), d = await (async () => { for (; Date.now() - t1 < 40000; await sleep(100)) { const n = await state().catch(() => null); if (n?.pictures > 5 && !n.title) return JSON.parse(await P.eval(WHERE)); } return null; })();
+    say(!!d && d.on && d.car === b.car && Math.abs(d.z - b.z) < 1.5 && d.foes === b.foes, `Continue in another tab: car ${d?.car} at ${d?.z.toFixed(1)}, was ${b.car} at ${b.z.toFixed(1)}; lookouts ${d?.foes}, were ${b.foes}`);
+    if (shots) await P.shot(join(SHOTS, 'opening-continue.jpg'), { px: 0.5 });
     lines();
   },
   async net() {

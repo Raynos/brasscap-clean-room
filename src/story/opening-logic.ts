@@ -24,6 +24,29 @@ export const CAUGHT = { secs: 2.5, past: 0.5, under: 2.2, ground: 1.2, away: 16 
 /** Caught this often at one gap, and the hint says how it is done. */
 export const TELL = 2;
 
+/** The save's flag for how far along the roofs he is, and how often it is kept, s. */
+export const ROOF_FLAG = 'opening:roof';
+export const ROOF_EVERY = 0.25;
+
+/** The car he last stood on, where on it, where the train was, and which lookouts are down (a bit each). */
+export interface Roof {
+  car: number;
+  at: [number, number, number];
+  s: number;
+  down: number;
+}
+export const roofText = (r: Roof): string => [r.car, ...r.at.map((x) => x.toFixed(2)), r.s.toFixed(1), r.down].join(' ');
+
+/** What the flag says, if it is a place on this train at all. */
+export function readRoof(text: unknown, cars: number, length: number): Roof | null {
+  if (typeof text !== 'string') return null;
+  const n = text.split(' ').map(Number);
+  if (n.length !== 6 || !n.every(Number.isFinite)) return null;
+  const [car, x, y, z, s, down] = n as [number, number, number, number, number, number];
+  if (!Number.isInteger(car) || car < 0 || car >= cars || s < 0 || s > length || !Number.isInteger(down) || down < 0) return null;
+  return { car, at: [x, y, z], s, down };
+}
+
 /** Where to put the head of the train so a rider `behind` it meets the tunnel mouth at `mouth` in TO_TUNNEL. */
 export const startS = (mouth: number, behind: number, L: number): number => (((mouth + behind - RUN * TO_TUNNEL) % L) + L) % L;
 
