@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { newGame } from '../../game/rules';
+import { accessible } from './directions';
 import { destination, signFor, TrailMarker } from './marker';
 import { RouteMap, encode } from './route';
 
@@ -38,4 +39,18 @@ it('a shared landing hands one ladder to the next without walking off the roof',
   expect(marker.aim({...goal,y:40},goal,save).exit?.y).toBe(20);
   expect(marker.aim({...goal,y:20},goal,save).exit?.y).toBe(0);
   expect(marker.aim(goal,goal,save)).toMatchObject({last:true,remaining:0});
+});
+
+it('leads to the rim over the Hanging Houses, not up through them from the river, until the way in is found', () => {
+  const link = {kind:'ladder' as const,id:'walk_1',a:0,b:1};
+  const save = newGame();
+  save.quests.mq09 = {state:'active',objective:0,count:0};
+  expect(accessible(save,link,true)).toBe(false);
+  save.quests.mq09 = {state:'active',objective:1,count:0};
+  expect(accessible(save,link,false)).toBe(true);
+  save.quests.mq09 = {state:'done',objective:0,count:0};
+  expect(accessible(save,link,true)).toBe(true);
+  save.quests.mq09 = {state:'active',objective:0,count:0};
+  expect(accessible(save,link,false)).toBe(true);
+  expect(accessible(save,{...link,id:'bank_hobb'},true)).toBe(true);
 });
