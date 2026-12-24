@@ -259,6 +259,7 @@ const LOUD = /^(shot_|enemy_shot|explosion|dynamite)/;
 export class AudioBridge implements System {
   /** What is sounding, for whoever counts (tools/bots/count.mjs). */
   readonly stats = audioStats;
+  readonly audio = audio;
   private readonly last = new Map<string, number>();
   private frameCount = 0;
   private offs: (() => void)[] = [];

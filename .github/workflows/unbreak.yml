@@ -28,6 +28,25 @@ jobs:
       - run: tar cf game.tar dist
       - uses: actions/upload-artifact@v4
         with: { name: game, path: game.tar, retention-days: 1, compression-level: 1, if-no-files-found: error }
+  # does every sound let go of its nodes?
+  sound:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      JUDGE_URL: http://127.0.0.1:5310/
+      JUDGE_CHROME: google-chrome
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - uses: actions/download-artifact@v4
+        with: { name: game }
+      - run: tar xf game.tar && rm game.tar
+      - run: |
+          node docs/v3/checks/lib/serve.mjs > serve.log 2>&1 &
+          sleep 2
+          node docs/v3/checks/sound-leak.mjs
   break:
     needs: build
     runs-on: ubuntu-latest
