@@ -5,7 +5,7 @@
 
 import { input } from '../input';
 import { BodyLens } from './bodies';
-import { FC, frameFor, HELD, leaving, otherFloor, ROOF, shoulder, turnBy, weigh, wrap } from './fightcam-logic';
+import { CAR, FC, frameFor, HELD, leaving, otherFloor, ROOF, shoulder, turnBy, weigh, wrap } from './fightcam-logic';
 import { BASE } from './director';
 import type { Shot } from './director-logic';
 import type { Game, System } from './game';
@@ -75,7 +75,7 @@ export class FightCam implements System {
         const d = Math.hypot(m.wpos.x - pl.pos.x, m.wpos.z - pl.pos.z);
         if (d > (m.def.boss ? FC.bossReach : FC.reach) || Math.abs(m.wpos.y - pl.pos.y) > 12) continue;
         const up = m.wpos.y - pl.pos.y;
-        if (!m.def.boss && m.def.rig !== 'flyer' && (otherFloor(up, d) || (g.train?.riding && Math.abs(up) > ROOF))) continue;
+        if (!m.def.boss && m.def.rig !== 'flyer' && (otherFloor(up, d) || (g.train?.riding && (Math.abs(up) > ROOF || (d > CAR && !m.busy))))) continue;
         // the one already in frame keeps it unless another is clearly the better
         // (nor one he is not facing: a swing turns him to the foe it will hit)
         // and of two alike the one already in the picture: the view does not swing off to one behind it)
