@@ -6,7 +6,8 @@
 //
 // Until a track is here, or for good if it never comes, the score written in code (music.ts) plays that occasion.
 import { steadyBytes } from '../core/steady';
-import { clamp, cutOff } from './core';
+import { clamp } from './core';
+import { decoder } from './decode';
 import SCORE from './score.json';
 import type { MadeState, MusicState } from './types';
 
@@ -123,8 +124,7 @@ class Strip {
   readonly out: GainNode;
   private next = -1;
   private busy = false;
-  private over = false;
-  private readonly live = new Map<AudioBufferSourceNode, () => void>();
+  private readonly live = new Set<AudioBufferSourceNode>();
   bytes = 0;
 
   constructor(private readonly ctx: BaseAudioContext, private readonly file: Uint8Array, private readonly info: LayerInfo, private readonly frames: number, to: AudioNode, private readonly wait: (p: Promise<void>) => void) {
@@ -144,7 +144,7 @@ class Strip {
     this.busy = true;
     const from = n * (CHUNK - LAP) - WARM;
     const cut = cutFrames(this.file, this.info.size, this.frames, from, CHUNK + WARM + 1);
-    const p = new OfflineAudioContext(this.info.ch, 1, RATE)
+    const p = decoder(this.info.ch, RATE)
       .decodeAudioData(cut.buffer)
       .then((buf) => this.lay(buf, t0 + n * span))
       .catch(() => undefined)
@@ -153,7 +153,6 @@ class Strip {
   }
 
   private lay(buf: AudioBuffer, at: number): void {
-    if (this.over) return;
     const now = this.ctx.currentTime;
     const dur = CHUNK * FS;
     if (at + dur < now + 0.05) return;
@@ -177,19 +176,23 @@ class Strip {
     s.start(at + late, WARM * FS + late, dur - late);
     const bytes = buf.length * buf.numberOfChannels * 4;
     this.bytes += bytes;
-    const done = () => {
+    this.live.add(s);
+    s.onended = () => {
       s.disconnect();
       g.disconnect();
       this.bytes -= bytes;
       this.live.delete(s);
     };
-    this.live.set(s, done);
-    s.onended = done;
   }
 
   end(): void {
-    this.over = true;
-    for (const [s, done] of this.live) cutOff(s, done);
+    for (const s of this.live) {
+      try {
+        s.stop();
+      } catch {
+        /* it has */
+      }
+    }
     this.out.disconnect();
   }
 }

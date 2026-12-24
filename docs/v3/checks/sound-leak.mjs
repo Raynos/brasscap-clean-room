@@ -1,6 +1,7 @@
 // Which sound is never let go? Every kind of thing that sounds is done many times over in the running game, without a
 // picture, and after each the live sound nodes are counted: those still held by the script (by who made them) and
 // those the browser itself still has. What does not come back leaks.
+// `all`: every kind but the music at once, when a turn in the browser is short.
 //   JUDGE_URL=http://127.0.0.1:5374/ node docs/v3/checks/sound-leak.mjs [sfx loops ..]
 // Ends 1 if a kind of thing leaves more than a node for every ten times it was done.
 import { readFileSync } from 'node:fs';
@@ -13,7 +14,7 @@ const NODRAW = readFileSync(join(HERE, '../../../../tools/bots/nodraw.js'), 'utf
 /** Every maker of nodes remembers what it made (weakly) and for whom. */
 const WRAP = `(() => { const all = (window.__made = []), P = BaseAudioContext.prototype;
   for (const k of Object.getOwnPropertyNames(P)) if (/^create/.test(k) && !/Buffer$|PeriodicWave/.test(k)) { const own = P[k];
-    P[k] = function (...a) { const n = own.apply(this, a); if (!(this instanceof OfflineAudioContext)) window.__ctx = this; all.push({ k: k.slice(6), n: new WeakRef(n), by: new Error().stack.split('\\n').slice(2, 6).map((l) => l.trim().replace(/^at /, '').replace(/\\(?https?:.*\\/([^/]+)\\)?$/, '$1')).join(' < ') }); return n; }; }
+    P[k] = function (...a) { const n = own.apply(this, a); all.push({ k: k.slice(6), n: new WeakRef(n), by: new Error().stack.split('\\n').slice(2, 6).map((l) => l.trim().replace(/^at /, '').replace(/\\(?https?:.*\\/([^/]+)\\)?$/, '$1')).join(' < ') }); return n; }; }
   window.__alive = () => { const m = {}; let n = 0; for (let i = all.length - 1; i >= 0; i--) { if (!all[i].n.deref()) { all.splice(i, 1); continue; } n++; const w = all[i].k + ' by ' + all[i].by; m[w] = (m[w] ?? 0) + 1; } return JSON.stringify({ n, m }); };
 })();`;
 const B = await launch({ flags: ['--autoplay-policy=no-user-gesture-required'] });
@@ -28,7 +29,7 @@ try {
     if (m.method === 'WebAudio.audioNodeWillBeDestroyed') nodes.delete(m.params.nodeId);
   });
   await P.open('opening=none&at=228,60&peace', { frames: 20 });
-  await P.eval(`(() => { const g = __bc.game, s = g.sound; __bc.audio = s.audio; s.audio.unlock(); __bc.ctx = window.__ctx; g.sound.update = () => {}; s.audio.music('silence'); s.audio.setTrain(null); })()`);
+  await P.eval(`(() => { const g = __bc.game, s = g.sound; __bc.audio = s.audio; s.audio.unlock(); g.sound.update = () => {}; s.audio.music('silence'); s.audio.setTrain(null); })()`);
   await sleep(4000);
   const count = async () => {
     for (let i = 0; i < 3; i++) { await P.send('HeapProfiler.collectGarbage'); await sleep(120); }
@@ -38,10 +39,8 @@ try {
   const LINES = ['1_01', '1_02', '1_03'].map((l) => `voice/${l}.mp3`);
   const DO = {
     nothing: [1, 100, ''],
-    // (the browser alone, nothing of ours: does it let go of a source that is unplugged in the same breath as it is stopped?)
-    bare_osc: [100, 20, `const c = __bc.ctx, o = c.createOscillator(); o.connect(c.destination); o.start(); setTimeout(() => { o.stop(); o.disconnect(); }, 100);`],
-    bare_loop: [100, 20, `const c = __bc.ctx, o = c.createBufferSource(); o.buffer = c.createBuffer(1, 4800, 48000); o.loop = true; o.connect(c.destination); o.start(); setTimeout(() => { o.stop(); o.disconnect(); }, 100);`],
-    bare_after: [100, 20, `const c = __bc.ctx, o = c.createOscillator(); o.connect(c.destination); o.start(); o.onended = () => o.disconnect(); setTimeout(() => o.stop(), 100);`],
+    // (the browser alone: a context made to decode one piece, and never started. The music makes one for every few seconds of itself)
+    decode: [100, 20, `const wav = new Uint8Array(44 + 640), v = new DataView(wav.buffer), w = (o, t) => [...t].forEach((c, k) => (wav[o + k] = c.charCodeAt(0))); w(0, 'RIFF'); v.setUint32(4, 676, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 32000, true); v.setUint32(28, 64000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, 640, true); void new OfflineAudioContext(1, 1, 32000).decodeAudioData(wav.buffer);`],
     sfx: [SFX_NAMES.length * 3, 12, `a.play(${JSON.stringify(SFX_NAMES)}[i % ${SFX_NAMES.length}], { pos: at() });`],
     loops: [LOOP_NAMES.length * 8, 30, `const l = a.loop(${JSON.stringify(LOOP_NAMES)}[i % ${LOOP_NAMES.length}], { pos: at() }); setTimeout(() => l.stop(0.1), 200);`],
     lines: [60, 60, `a.speak(${JSON.stringify(LINES)}[i % 3]);`],
@@ -51,12 +50,14 @@ try {
     train: [60, 90, `a.setTrain(i % 3 ? { loco: at(5), car: at(3), speed: 14, riding: i % 2 === 0, bore: 0, hid: 0, open: 1, rail: 3, trucks: 8 } : null);`],
     stings: [60, 90, `a.sting(['hold', 'thunder_turn', 'thunder_finish', 'hobb_turn', 'hobb_finish', 'lou_turn', 'lou_finish'][i % 7], i % 2 === 0);`],
     hands: [100, 20, `a.unlock();`],
+    all: [100, 0, ''],
   };
   let was = await count();
   console.log(`before: ${was.js.n} held by the script, ${was.has} in the browser ${JSON.stringify(was.stats)}`);
   for (const [k, [times, every, code]] of Object.entries(DO)) {
-    if (want.length && !want.includes(k)) continue;
-    await run(times, every, code);
+    if (want.length ? !want.includes(k) : k === 'all') continue;
+    if (k === 'all') await Promise.all(Object.entries(DO).filter(([o]) => !['nothing', 'decode', 'all', 'music'].includes(o)).map(([, d]) => run(...d)));
+    else await run(times, every, code);
     await P.eval(`(() => { const a = __bc.audio; a.music('silence'); a.setTrain(null); a.speak(null); a.sting('hold', false); a.setAmbience({ wind: 0, insects: 0, birds: 0, cave: 0, storm: 0 }, true); a.strike(true); })()`);
     await sleep(k === 'nothing' ? 500 : 5000);
     const now = await count(), js = now.js.n - was.js.n, has = now.has - was.has;

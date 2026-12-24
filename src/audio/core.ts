@@ -29,40 +29,6 @@ export const clamp = (v: number, a: number, b: number): number => (v < a ? a : v
 /** By context, the noises and rooms worked out for it: 15 ms of sums, so index.ts has them done while the game loads. */
 const casts = new WeakMap<BaseAudioContext, Core>();
 
-const drains = new WeakMap<BaseAudioContext, GainNode>();
-/** Heard by nobody, and always at work. */
-function drainOf(ctx: BaseAudioContext): GainNode {
-  let d = drains.get(ctx);
-  if (!d) {
-    drains.set(ctx, (d = ctx.createGain()));
-    d.gain.value = 0;
-    d.connect(ctx.destination);
-  }
-  return d;
-}
-
-/**
- * Stop a source that still sounds, and unplug it. It runs to its end into a drain that nobody hears: pulled out in the
- * same breath as it is stopped, the browser never works it again, never learns that it ended, and keeps it (and what
- * it plays) for good.
- */
-export function cutOff(s: AudioScheduledSourceNode, then?: () => void): void {
-  try {
-    s.disconnect();
-    s.connect(drainOf(s.context));
-    s.onended = () => {
-      s.disconnect();
-      then?.();
-    };
-    s.stop();
-  } catch {
-    /* it has ended */
-    s.onended = null;
-    s.disconnect();
-    then?.();
-  }
-}
-
 export class Core {
   readonly sr: number;
   private rooms = 0;
@@ -88,7 +54,6 @@ export class Core {
     this.hall = cast?.hall ?? this.ir(2.8, 3, { early: 6, dark: 0.45, pre: 0.02 });
     if (cast) this.rooms = cast.rooms;
     casts.set(ctx, this);
-    drainOf(ctx);
   }
 
   /** Decoded bytes the code-made sounds keep: noise, strings, rooms. */
@@ -330,8 +295,6 @@ const PLATE = [1, 2.76, 5.4, 8.93] as const;
 export class Fx {
   readonly nodes: AudioNode[] = [];
   private srcs: AudioScheduledSourceNode[] = [];
-  /** When each of them is over; never, for one that goes round. */
-  private ends: number[] = [];
   readonly ctx: BaseAudioContext;
   out: AudioNode;
   end: number;
@@ -414,7 +377,6 @@ export class Fx {
     }
     this.nodes.push(o);
     this.srcs.push(o);
-    this.ends.push(t1 === undefined ? Infinity : this.at(Math.max(t1, t0 + 0.005)));
     return o;
   }
   buf(b: AudioBuffer, t0: number, rate = 1, t1?: number, loop = false, offset = 0): AudioBufferSourceNode {
@@ -430,7 +392,6 @@ export class Fx {
     } else if (!loop) this.ext(t0 + b.duration / Math.max(0.01, rate));
     this.nodes.push(s);
     this.srcs.push(s);
-    this.ends.push(t1 !== undefined ? this.at(Math.max(t1, t0 + 0.005)) : loop ? Infinity : this.at(t0 + b.duration / Math.max(0.01, rate)));
     return s;
   }
   noise(k: NoiseKind, t0: number, t1?: number, rate = 1): AudioBufferSourceNode {
@@ -552,7 +513,6 @@ export class Fx {
     s.start(this.at(t), c.at + from, len);
     this.nodes.push(s);
     this.srcs.push(s);
-    this.ends.push(this.at(t + real));
     const g = this.gain(0);
     const p = g.gain;
     const amp = o.amp ?? 1;
@@ -594,7 +554,6 @@ export class Fx {
       s.start(this.at(0), c.at + ((from + off * c.len) % c.len));
       this.nodes.push(s);
       this.srcs.push(s);
-      this.ends.push(Infinity);
       const p = this.pan(side);
       s.connect(p);
       p.connect(fade);
@@ -614,8 +573,13 @@ export class Fx {
 
   /** Stop sources and disconnect every node this group created. */
   dispose(): void {
-    const now = this.ctx.currentTime;
-    const sounding = this.srcs.filter((_, i) => this.ends[i]! > now);
+    for (const s of this.srcs) {
+      try {
+        s.stop();
+      } catch {
+        /* already stopped */
+      }
+    }
     for (const n of this.nodes) {
       try {
         n.disconnect();
@@ -623,9 +587,7 @@ export class Fx {
         /* ignore */
       }
     }
-    for (const s of sounding) cutOff(s);
     this.srcs.length = 0;
-    this.ends.length = 0;
     this.nodes.length = 0;
   }
 }

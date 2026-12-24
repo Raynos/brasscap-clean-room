@@ -72,9 +72,6 @@ class MockNode {
   constructor(public ctx: MockCtx) {
     ctx.created++;
   }
-  get context() {
-    return this.ctx;
-  }
   connect(dest: unknown) {
     if (!dest) throw new TypeError('connect to nothing');
     if (!this.connected) liveConnected++;
@@ -92,23 +89,17 @@ class MockSource extends MockNode {
   started = false;
   stopped = false;
   onended: (() => void) | null = null;
-  over = Infinity;
-  buffer: MockBuffer | null = null;
-  loop = false;
-  start(t = 0, offset = 0, dur?: number) {
+  start(t = 0, offset = 0) {
     checkTime(t, 'start');
     checkTime(offset, 'start offset');
     if (this.started) throw new Error('InvalidStateError: start twice');
     this.started = true;
     sources++;
-    if (this.buffer && !this.loop) this.over = Math.max(t, this.ctx.currentTime) + (dur ?? this.buffer.duration) / ((this as unknown as { playbackRate?: MockParam }).playbackRate?.value ?? 1);
-    this.ctx.sounding.add(this);
   }
   stop(t = 0) {
     checkTime(t, 'stop');
     if (!this.started) throw new Error('InvalidStateError: stop before start');
     this.stopped = true;
-    this.over = Math.min(this.over, Math.max(t, this.ctx.currentTime));
   }
 }
 
@@ -132,15 +123,6 @@ class MockCtx {
   sampleRate = 48000;
   state = 'running';
   created = 0;
-  /** Sources not yet ended. As in Chrome, one that is unplugged is not worked any more, so it never ends. */
-  readonly sounding = new Set<MockSource>();
-  work() {
-    for (const s of this.sounding) {
-      if (!s.connected || s.over > this.currentTime) continue;
-      this.sounding.delete(s);
-      s.onended?.();
-    }
-  }
   suspend() {
     this.state = 'suspended';
     return Promise.resolve();
@@ -198,7 +180,6 @@ function run(ctx: MockCtx, eng: Engine, seconds: number, step = 1 / 60): void {
   const n = Math.round(seconds / step);
   for (let i = 0; i < n; i++) {
     ctx.currentTime += step;
-    ctx.work();
     eng.update();
   }
 }
@@ -236,45 +217,6 @@ describe('the train', () => {
     run(ctx, eng, 6);
     expect(eng.stats().loops).toBe(0);
     expect(liveConnected).toBe(rest);
-  });
-});
-
-describe('a source that is cut off', () => {
-  // (what is cut in the middle: a full house of voices, a loop, a place that is left, a tune that changes, the train)
-  it('comes to its end, whatever cut it', () => {
-    const ctx = new MockCtx();
-    const eng = new Engine(ctx as unknown as AudioContext);
-    eng.setListener({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: -1 });
-    run(ctx, eng, 0.1);
-    const rest = ctx.sounding.size;
-    const bridge = { stopLoop: (pr: LoopProxy, f: number) => eng.stopLoop(pr, f), pitchLoop: (pr: LoopProxy) => eng.pitchLoop(pr) };
-    const each: [string, () => void][] = [
-      ['a full house', () => { for (const n of SFX_NAMES) eng.play(n, {}); }],
-      ['struck', () => { for (const n of SFX_NAMES.slice(0, 20)) eng.play(n, {}); eng.strike(true); }],
-      ...LOOP_NAMES.map((n): [string, () => void] => [n, () => {
-        const h = new LoopProxy(bridge, n, { pos: { x: 3, y: 0, z: 0 } });
-        eng.startLoop(h);
-        run(ctx, eng, 1);
-        h.stop(0.1);
-      }]),
-      ['a place', () => {
-        eng.setAmbience({ wind: 1, canyon: 1, cave: 1, storm: 1, town: 1, river: 1, mission: 1, rain: 1, birds: 1, insects: 1 });
-        run(ctx, eng, 3);
-        eng.setAmbience({ wind: 0, canyon: 0, cave: 0, storm: 0, town: 0, river: 0, mission: 0, rain: 0, birds: 0, insects: 0 });
-      }],
-      ...MUSIC_STATES.map((m): [string, () => void] => [m, () => { eng.setMusic(m); run(ctx, eng, 3); eng.setMusic('silence'); }]),
-      ['the train', () => { eng.setTrain(train(30, 12, true)); run(ctx, eng, 3); eng.setTrain(null); }],
-    ];
-    const kept: string[] = [];
-    for (const [name, make] of each) {
-      const was = ctx.sounding.size;
-      make();
-      run(ctx, eng, 14, 0.05);
-      if (ctx.sounding.size > was) kept.push(`${name}: ${ctx.sounding.size - was}`);
-    }
-    expect(kept).toEqual([]);
-    expect(ctx.sounding.size).toBe(rest);
-    expect(audioErrors).toEqual([]);
   });
 });
 

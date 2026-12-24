@@ -4,6 +4,7 @@
 //
 // tools/audio/pack.py makes the files and bank.json. Each file begins with one tick: where the decoder puts that tick
 // says how much silence it added in front, which every browser does a little differently.
+import { decoder } from './decode';
 import INDEX from './bank.json';
 
 export interface Clip {
@@ -43,7 +44,7 @@ const web: Fetch = (url) => fetch(url).then((r) => (r.ok ? r.arrayBuffer() : Pro
 /** Decode a file to a rate of our choosing: a third of the memory of the phone's own 48,000 a second. */
 export async function decodeAt(ctx: BaseAudioContext, bytes: ArrayBuffer, rate: number): Promise<AudioBuffer> {
   try {
-    return await new OfflineAudioContext(1, 1, rate).decodeAudioData(bytes.slice(0));
+    return await decoder(1, rate).decodeAudioData(bytes.slice(0));
   } catch {
     return ctx.decodeAudioData(bytes);
   }
