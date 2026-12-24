@@ -5,6 +5,7 @@ import { Player } from '../game/player';
 import { Train } from '../game/train';
 import { input } from '../input';
 import { Physics } from '../physics/physics';
+import { pitchAt } from '../world/props/rolling';
 import { RUN } from '../story/opening-logic';
 import { rider } from './folk/rider.node';
 import { B } from './skeleton';
@@ -54,7 +55,8 @@ it('runs off the flat car, climbs outside the boxcar end and lands on its roof',
       };
       const outside = (joint:number,y:number,z:number) => {
         box.node.worldToLocal(b[joint].localToWorld(p.set(0,y,z)));
-        return p.y<roof ? wall-p.z : Infinity;
+        // (over the roof as it is drawn there: it falls away from the ridge, and a boot at its edge stands under the ridge's height)
+        return p.y<roof+pitchAt(box.model.decks[0],p.x) ? wall-p.z : Infinity;
       };
       for(let i=0;i<2*hz;i++){
         if(x===0 && i===5) tr.climb(box);

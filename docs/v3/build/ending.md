@@ -104,7 +104,10 @@ In five words: she steals a full coach.
     in `townlife.ts`). After 48 m on foot
     or 80 s, the credits go up over the street (`credits.ts`): the 61, then what it
     is made with. The same list is under Settings. No person's
-    name stands there. Then the game goes on.
+    name stands there. While they go by the light goes too, until the lanterns, the
+    windows and five chimneys are what one sees: WELCOME HOME, for 7 s, with nothing
+    on it. The music has stopped. The four notes from the line below, and black. Then
+    you stand on Main Street, and the game goes on.
 
 ## The four notes
 
@@ -113,6 +116,18 @@ signal on the whistle plays them, from the first ride on. The hum in the calm ha
 them; the lift has the first three, broken off; in the count they are alone over the
 eleven lamps; the whistle gives them back after the last "Here"; the walk home
 begins with them.
+
+## Kept for release 4: out over the canyon
+
+The last picture was to draw back in one take, out over the edge, until town, lift,
+river, Hanging Houses and the train below are in it together. The lens is worked out:
+from [224, 268, 134] by [226, 345, 205] to [244, 370, 400], the look from
+[230, 252, 78] to [238, 189, 180], 13 s, field 46 to 72 (phone 62 to 84); the train at
+s 232 when it stands still, 6.5 m/s, toward us. The town and the train are 47 degrees
+apart from there; from the town's own side the edge always hides the line.
+What stops it: it has to be dark, and the far rock (past the reach of the shadows)
+takes its sun from a fixed number, `openLight` in `src/base/light.ts`. A scene has to
+be able to turn that down first.
 
 ## No dead end
 

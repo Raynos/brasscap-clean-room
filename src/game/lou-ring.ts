@@ -11,9 +11,9 @@ import { bus } from '../core/events';
 import { makeLit } from '../render/lit';
 import { alone } from './boss-alone';
 import type { Finish, Intro } from './boss-stage';
-import { Fires } from './fires';
+import { fireLens, Fires } from './fires';
 import type { Game, System } from './game';
-import { burnt, CLOSES, inRing, keeps, LOU, LOU_AT, MORE, PAR, PASS, PULL, RING, STRAY, width } from './lou-logic';
+import { burnt, CLOSES, inRing, keeps, LOU, LOU_AT, MORE, PAR, PASS, PULL, RING, STRAY, stood, width } from './lou-logic';
 import { RiderBody } from './mobs/body';
 import type { Mob } from './mobs/mob';
 import { sag } from './lariat-logic';
@@ -581,7 +581,7 @@ export class LouRing implements System {
       }
       return;
     }
-    const F = (this.fires ??= new Fires(g.gfx.scene, RING.tongues + 8, 'lou ring'));
+    const F = (this.fires ??= new Fires(g.gfx.scene, RING.tongues + 40, 'lou ring'));
     F.begin(dt);
     const dying = this.state === 'dying';
     const lit = dying ? Math.PI * 2 : this.lit;
@@ -606,7 +606,11 @@ export class LouRing implements System {
       const off = this.from + this.way * u - gap;
       const low = wide ? sunk + (1 - sunk) * Math.max(0, Math.min(1, (Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) - wide) * 7)) : 1;
       this.at(u, r + 0.35 * Math.sin(i * 2.7), _a);
-      F.tongue(_a, (2.9 + 0.8 * Math.sin(i * 1.9)) * k * low, 0.12, 0.6);
+      // (within a few steps of the eye it thins, six sheets deep as it stands: it was one orange wall, and he behind it. At its
+      // foot it burns on as thick as ever, so that it is seen where it burns)
+      const near = THREE.MathUtils.smoothstep(Math.hypot(fireLens.x - _a.x, fireLens.z - _a.z), 1.5, 6) ** 2;
+      F.tongue(_a, (2.9 + 0.8 * Math.sin(i * 1.9)) * k * low, 0.12, 0.6, near);
+      F.tongue(_a, 1.1 * k * Math.max(low, 0.4), 0.12, 0.6, Math.max(0, 0.6 - near) * 4);
     }
     if (this.log?.visible) {
       for (let i = 0; i < 3; i++) F.tongue(this.log.localToWorld(_b.set(0, 0, (i - 1) * 0.8)), 1.5, 0.7, this.log.rotation.y + Math.PI);
@@ -636,7 +640,7 @@ export class LouRing implements System {
       g.vfx.burst(_b.set(p.x, p.y + 1, p.z), SNAP);
       // (it burns them for that, but no oftener than standing in it would. It threw them out again the same moment, and burnt them
       // both ways: 60 burns, and the bot dead three times)
-      if (g.player.iframes <= 0 && this.thrownT <= 0) g.mobs.hurtPlayer(m, 0.2, { kind: 'blast' });
+      if (g.player.iframes <= 0 && this.thrownT <= 0) g.mobs.hurtPlayer(m, 0.2, { kind: 'blast', stood: 9 });
       if (this.thrownT <= 0) this.thrownT = 1.5;
       this.burnT = 0.6;
       return;
@@ -646,7 +650,7 @@ export class LouRing implements System {
     if (this.burnT > 0) return;
     this.burnT = 0.6;
     // (shut in with it, somebody driven back by a horse runs into it again and again: it throws them each time, and burns them now and then)
-    if (this.state !== 'ring' || this.thrownT <= 0) g.mobs.hurtPlayer(m, this.state === 'pull' ? 0.5 : 0.35, { kind: 'blast' });
+    if (this.state !== 'ring' || this.thrownT <= 0) g.mobs.hurtPlayer(m, this.state === 'pull' ? 0.5 : 0.35, { kind: 'blast', stood: this.shut ? 9 : stood(dx, dz, lit, this.from, this.way) });
     if (this.state === 'ring' && this.thrownT <= 0) this.thrownT = 1.5;
     // (back in, or on out, whichever way he was over the middle of it)
     // (while he pulls it closes over whoever stands at it: in, always)
@@ -772,7 +776,7 @@ export class LouRing implements System {
         g.cam.shake(0.2);
       }
       if (went) g.vfx.dust(m.wpos, 2);
-      const F = (this.fires ??= new Fires(g.gfx.scene, RING.tongues + 8, 'lou ring'));
+      const F = (this.fires ??= new Fires(g.gfx.scene, RING.tongues + 40, 'lou ring'));
       F.begin(dt);
       this.fuse(F, m);
       for (let i = 0; i < 3; i++) F.tongue(this.log!.localToWorld(_b.set(0, 0, (i - 1) * 0.8)), 1.5, went ? 0.7 : 0.1, this.log!.rotation.y + Math.PI);

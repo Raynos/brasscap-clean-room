@@ -653,7 +653,8 @@ export class QueenHunt implements System {
     tr.path.at((((tr.s - this.along) % tr.path.length) + tr.path.length) % tr.path.length, _p);
     this.node.position.set(_p[0], RIVER_Y - 4, _p[2]);
     this.node.updateMatrixWorld(true);
-    this.job(null);
+    // (the errand says to drive her off, and for a minute there is nobody to drive)
+    this.job(playing ? null : this.dark ? 'Ride. She is somewhere under the rails' : 'Watch the river');
     this.view(false, dt);
     return true;
   }

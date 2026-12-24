@@ -198,6 +198,8 @@ export class Combat implements System {
   private cook: { t: number; sticks: number; def: WeaponDef; range?: { sticks: number } } | null = null;
   // --- life
   private deadT = -1;
+  /** The trigger is to be let go before it fires again. */
+  private letGo = false;
   private outT = 0;
   private regen = 0;
 
@@ -209,6 +211,7 @@ export class Combat implements System {
     // where on the body his hands are near black)
     const arms = [look.coat && look.coat !== 'none' && look.coat !== 'vest' ? (look.coatCol ?? look.shirt) : look.shirt, look.gloves !== undefined ? mixCol(look.gloves, 0x332d2a, 0.65) : look.skin, g.player.human] as const;
     this.vm = new Viewmodel(g.gfx.camera, ...arms);
+    g.cam.hands = this.vm.root;
     this.handSample = () => {
       const at = new THREE.Object3D();
       new Viewmodel(at, ...arms).set('revolvers');
@@ -1062,15 +1065,18 @@ export class Combat implements System {
     if (kept) this.kept = 0;
     const want = this.eye ? false : kept || auto ? kept || input.down('attack') : input.pressed('attack') || (input.down('attack') && this.fireCd < -TRIGGER_REPEAT);
     const interval = 60 / ((w.rpm ?? 120) * (this.rapidT > 0 ? SKILL.lever_rapid!.params.rpmMult! : 1));
+    // (nobody fires in a shot with bars; and the press that ended it is not the first ball after it)
+    if (cam.filmed) this.letGo = true;
+    else if (!input.down('attack')) this.letGo = false;
     if (this.burst) {
-      this.burst.t -= dt;
+      if (!cam.filmed) this.burst.t -= dt;
       while (this.burst && this.burst.t <= 0) {
         this.clips[w.id] = clip = Math.max(0, clip - 1);
         this.shoot(w, spread * this.burst.spread, this.burst.mult, false);
         this.burst.t += this.burst.interval;
         if (--this.burst.n <= 0) this.burst = null;
       }
-    } else if (want && !busy && !this.loading && this.vm.ready && this.fireCd <= 0 && clip > 0) {
+    } else if (want && !busy && !this.letGo && !this.loading && this.vm.ready && this.fireCd <= 0 && clip > 0) {
       this.fireCd = interval;
       this.clips[w.id] = --clip;
       this.shoot(w, spread, 1, true);

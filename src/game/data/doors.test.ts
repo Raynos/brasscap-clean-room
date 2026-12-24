@@ -98,6 +98,19 @@ describe('the rooms off Main Street', () => {
     expect(D.lasting(again, D.BATH)).toBe(0);
   });
 
+  it('knows what a keeper would say next without its being said', () => {
+    for (const room of ROOMS) for (const stage of [1, 2, 3, 4] as const) {
+      const s = newGame();
+      done(s, 'mq04');
+      for (let n = 0; n < 5; n++) {
+        const before = JSON.stringify(s);
+        const next = D.wouldSay(s, room, stage);
+        expect(JSON.stringify(s)).toBe(before);
+        expect(D.speak(s, room, stage)).toEqual(next);
+      }
+    }
+  });
+
   it('neither is sold again while most of the last one is still to come', () => {
     const s = newGame();
     for (const of of [D.BATH, D.BED]) {
