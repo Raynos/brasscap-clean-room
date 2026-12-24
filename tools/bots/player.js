@@ -1459,9 +1459,15 @@
             await goto(w, 2.5, { max: 500, until: () => g.story.director.scene });
           } else await fight(20);
           still();
-          const asked = secs();
+          let asked = secs();
+          const moved = { x: 1e9, z: 1e9, hx: 1e9, hz: 1e9, told: 0 };
           for (let t = 0; t < 700 && at(id) === oi; t++) {
             await scenes();
+            // (a walk of a hundred and fifty metres is no stall while either of the two gets on)
+            if (n) {
+              if (Math.hypot(pl().x - moved.x, pl().z - moved.z) > 1.5 || Math.hypot(n.pos.x - moved.hx, n.pos.z - moved.hz) > 1.5) (asked = secs()), Object.assign(moved, { x: pl().x, z: pl().z, hx: n.pos.x, hz: n.pos.z });
+              if (secs() - moved.told > 5) (moved.told = secs()), log(`with ${who}: I at ${pl().x.toFixed(1)},${pl().z.toFixed(1)}, he at ${n.pos.x.toFixed(1)},${n.pos.z.toFixed(1)}, ${flat(n.pos, pl()).toFixed(1)} m apart`);
+            }
             // (whoever leads the way has gone on: after them)
             if (n && !g.story.director.scene && flat(n.pos, pl()) > 3.5) await goto(() => ({ x: n.pos.x, y: n.pos.y, z: n.pos.z }), 2.5, { max: 60, until: () => g.story.director.scene });
             if (!g.story.director.scene && secs() - asked > 15) {
