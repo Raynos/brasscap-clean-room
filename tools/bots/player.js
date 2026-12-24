@@ -394,15 +394,16 @@
     let on = { uid: -1, hp: 0, t: 0 };
     while (secs() - t0 < max && !g.state.dead) {
       await sleep(20); // every turn gives the page a frame, whatever below comes back at once
+      // (a drink, also while he looks for a line on somebody: with nobody to strike he forgot it, and was shot dead with ten in the bag)
+      if (g.state.hp < g.state.maxHp * 0.55) hands.tap('heal');
       // (the Deacon goes down the well at his last third, and is not to be hurt till he is followed)
       const well = g.rpg.interact.get('deacon_well');
       if (well?.enabled?.()) {
-        await goto(well.pos, 2.4, { max: 40, until: () => picked()?.id === 'deacon_well' || !well.enabled() });
+        // (at a run, past whoever is about: a walk stops for them, and to stop for them is to come back here, for good)
+        await goto(well.pos, 2.4, { run: true, max: 40, until: () => picked()?.id === 'deacon_well' || !well.enabled() });
         await press((x) => x.id === 'deacon_well');
         continue;
       }
-      // (a drink, also while he looks for a line on somebody: with nobody to strike he forgot it, and was shot dead with ten in the bag)
-      if (g.state.hp < g.state.maxHp * 0.55) hands.tap('heal');
       const list = aggro()
         // (aboard, the ones two cars off are for when he gets there)
         .filter((m) => m.def.boss || !g.train.riding || g.train.speed < 3 || m.wpos.distanceTo(pl()) < 12)

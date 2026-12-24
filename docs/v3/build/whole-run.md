@@ -18,12 +18,18 @@ what it proves is that the game can be finished, not how it looks.
 | A3 | 0 | 120 | efd4ae13 | 1-4 | 21 | 1 | 0 |
 | B0 | 0 | 60 | 5931a413 | playing | | | |
 | B1 | 1 | 60 | 5931a413 | playing | | | |
-| B2 | 2 | 60 | 5931a413 | playing | | | |
+| B2 | 2 | 60 | 5931a413 | 1-4, stopped in 5 | 39 | 3 | 0 |
 | B3 | 0 | 120 | 5931a413 | playing | | | |
+| B2, leg 2 | 2 | 60 | newest | goes on | | | |
+| D1 | 2 | 120 | newest | playing | | | |
 | C1 | 1 | 120 | 63e139f8 | 1-3, playing | 14 | 0 | 0 |
 
 Runs A were stopped by hand in quest 5, for B: the code they had could not
 get through quests 10 and 12 (below).
+
+B2 stopped at the Deacon, 15 minutes and three deaths long: when he goes down
+the well the bot stood still, asking itself by turns to walk and to fight. A
+person walks to the well. The bot was mended, not the game.
 
 ## Each quest alone, from its own save (8444657e, before the mends)
 

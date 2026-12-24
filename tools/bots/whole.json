@@ -1,3 +1,4 @@
 [
-  { "who": 1, "fps": 120, "leg": 1 }
+  { "who": 2, "fps": 60, "leg": 2, "from": { "run": "51516258758", "name": "whole-2-60-first" } },
+  { "who": 2, "fps": 120, "leg": 1 }
 ]
