@@ -1,5 +1,5 @@
 {
-  "boss": ["thunder"],
-  "kit": ["below", "right"],
+  "boss": ["thunder", "hobb", "deacon", "bess"],
+  "kit": ["below", "right", "strong"],
   "hands": ["person"]
 }
