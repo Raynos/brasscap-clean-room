@@ -15,7 +15,7 @@
 // stair up the butte's foot. Out among the rows are the graves with a story.
 import { dressGuards } from '../props/guards';
 import type { RailSegment } from '../rails-data';
-import { mbox, tbox, type V3 } from '../props/joinery';
+import { mbox, quad, tbox, type V3 } from '../props/joinery';
 import * as THREE from 'three';
 import type { MeshBuilder } from '../../chars/build';
 import { mixCol, shade, type Col } from '../../chars/build';
@@ -361,15 +361,53 @@ function coffin(m: MeshBuilder, len: number, col: Col, open = false): void {
   }
 }
 
-/** Upright boards along local x on the plane z, with ragged tops when `rag` > 0. */
+/**
+ * Upright boards along local x on the plane z, with ragged tops when `rag` > 0. Each a finger in or out of the next,
+ * dark at the foot where the damp climbs and bleached at the head, nailed twice; one in three has split from its end.
+ */
 function planks(m: MeshBuilder, x0: number, x1: number, y0: number, y1: number, z: number, col: Col, seed: number, bw = 0.24, rag = 0): void {
   const n = Math.max(1, Math.round((x1 - x0) / bw));
   const w = (x1 - x0) / n;
+  m.grainPush(1, 0, 1, 0);
   for (let i = 0; i < n; i++) {
     const u = rnd(seed + i * 3.7);
     const top = y1 - rag * rnd(seed * 2.3 + i * 1.9);
-    m.box(x0 + (i + 0.5) * w, (y0 + top) / 2, z, w - 0.015, top - y0, 0.035, shade(col, 0.76 + 0.36 * u), 0);
+    const c = shade(mixCol(col, 0x7c5a44, 0.4 * rnd(seed * 1.7 + i * 5.1)), 0.7 + 0.42 * u);
+    const [a, b] = [x0 + i * w + 0.007, x0 + (i + 1) * w - 0.007];
+    const zc = z + (rnd(seed * 5.3 + i * 2.7) - 0.5) * 0.016;
+    const tall = top - y0;
+    const slope = Math.min(0.05, tall * 0.05) * (rnd(seed + i * 9.1) - 0.5);
+    const at = (y: number): number => 0.62 + 0.38 * Math.min(1, (y - y0) / Math.min(0.55, tall)) + 0.12 * Math.max(0, (y - y0) / tall - 0.6);
+    const beds = [y0, y0 + Math.min(0.28, tall * 0.3), y0 + tall * 0.62, top];
+    for (const f of [1, -1]) {
+      const zf = zc + f * 0.0175;
+      const [l, r] = f > 0 ? [a, b] : [b, a];
+      const cut = (x: number): number => (x === a ? slope : -slope);
+      for (let k = 0; k < 3; k++) {
+        const [p, q] = [beds[k]!, beds[k + 1]!];
+        const last = k === 2;
+        quad(m, [l, p, zf], [r, p, zf], [r, q + (last ? cut(r) : 0), zf], [l, q + (last ? cut(l) : 0), zf], shade(c, at(p) * 0.95), shade(c, at(p) * 1.04), shade(c, at(q) * 1.04), shade(c, at(q) * 0.95));
+      }
+      const mid = (a + b) / 2;
+      const nail = shade(0x2a2422, 1);
+      for (const t of [0.16, 0.82]) {
+        const y = y0 + tall * t + 0.02 * (u - 0.5);
+        quad(m, [mid - f * 0.011, y - 0.011, zf + f * 0.002], [mid + f * 0.011, y - 0.011, zf + f * 0.002], [mid + f * 0.011, y + 0.011, zf + f * 0.002], [mid - f * 0.011, y + 0.011, zf + f * 0.002], nail);
+      }
+      const s = rnd(seed * 3.9 + i * 6.7);
+      if (s < 0.34) {
+        // a split, from the head down or the foot up, closing as it goes
+        const x = a + (b - a) * (0.25 + 1.5 * s);
+        const long = tall * (0.18 + 0.9 * s);
+        const [p, q] = s < 0.2 ? [top - 0.03, top - long] : [y0 + 0.02, y0 + long];
+        const [o, e] = [0.007 * f * (q < p ? -1 : 1), zf + f * 0.0015];
+        quad(m, [x - o, p, e], [x + o, p, e], [x + o * 0.2 + 0.012, q, e], [x - o * 0.2 + 0.012, q, e], shade(c, 0.24));
+      }
+    }
+    for (const [x, zz] of [[a, -1], [b, 1]] as const) quad(m, [x, y0, zc - zz * 0.0175], [x, y0, zc + zz * 0.0175], [x, top, zc + zz * 0.0175], [x, top, zc - zz * 0.0175], shade(c, 0.5));
+    quad(m, [a, top + slope, zc + 0.0175], [b, top - slope, zc + 0.0175], [b, top - slope, zc - 0.0175], [a, top + slope, zc - 0.0175], shade(c, 1.2));
   }
+  m.grainPop();
 }
 
 /**

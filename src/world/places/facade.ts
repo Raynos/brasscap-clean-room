@@ -78,7 +78,7 @@ export interface WallSpec {
   rough?: boolean;
   /** Seen from the room: paint the sun has not been at, only smoke and hands. */
   inside?: boolean;
-  /** Clapboard only: how much of its paint has come off in flakes, 0 (none) to 1. For a wall one stands before. */
+  /** How much of its paint has come off in flakes, 0 (none) to 1. For a wall one stands before. */
   flakes?: number;
 }
 
@@ -301,6 +301,17 @@ function batten(m: MeshBuilder, spec: WallSpec, rng: Rng): void {
           const fv = Math.min(f, tv);
           quad(m, [u, e, 0.006], [v, e, 0.006], [v, fv, 0.006], [u, fu, 0.006], shade(paint(c0, wear(u), e, s), tone), shade(paint(c0, wear(v), e, s), tone), shade(paint(c0, wear(v), fv, s), tone), shade(paint(c0, wear(u), fu, s), tone), s.inside ? 0.28 : 0);
         }
+      }
+    }
+    // paint gone in long flakes up the board, most of it low down where the street's dirt is thrown; none across an opening
+    if (s.flakes && !s.inside && !s.holes.some((h) => h.x0 < b + 0.05 && h.x1 > a - 0.05)) {
+      const many = s.flakes * (0.9 + 1.9 * noise(a * 0.7 + s.seed * 3.1, s.seed));
+      for (let f = 0; f < Math.floor(many + hash1(s.seed * 3 + i * 7.7)); f++) {
+        const key = s.seed * 17 + i * 5.3 + f * 11.7;
+        const y = s.y0 + 0.36 + Math.min(2.6, s.y1 - s.y0 - 0.8) * hash1(key) ** 1.7;
+        m.push().translate(b - 0.03, y, 0).rotate(0, 0, Math.PI / 2);
+        flake(m, 0, 0, bw - 0.06, 0.006, 0.006, key, s.flakes);
+        m.pop();
       }
     }
     if (i === 0) continue;
