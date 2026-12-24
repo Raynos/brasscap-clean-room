@@ -719,7 +719,7 @@ describe('bosses', () => {
       run(m, b, T, (mm) => {
         mm.hp = Math.max(0.02, 1 - mm.time / (T * 0.9));
       });
-      expect(m.phases()).toEqual(def.id === 'boss_crowe' || def.id === 'boss_silver_queen' ? [1, 2, 3, 4] : [1, 2, 3]);
+      expect(m.phases()).toEqual(def.id === 'boss_crowe' ? [1, 2, 3, 4, 5, 6] : def.id === 'boss_silver_queen' ? [1, 2, 3, 4] : [1, 2, 3]);
       expect(m.barks.length).toBeGreaterThanOrEqual(3);
       expect(m.attacks.length).toBeGreaterThan(5);
       expect(m.errors).toEqual([]);
@@ -806,7 +806,7 @@ describe('bosses', () => {
     const { m, b } = setup('boss_crowe');
     run(m, b, 80, (mm) => {
       // (his shut spells are crowe-room.test.ts: here he is opened as soon as he shuts)
-      mm.mem.vent = 0;
+      mm.mem.vent = mm.mem.men = mm.mem.pipes = 0;
       mm.hp = Math.max(0.05, 1 - mm.time / 60);
       // the player backs off now and then, into coach gun range
       mm.player.z = mm.z + (mm.time % 8 < 4 ? 2.5 : 7);

@@ -1023,7 +1023,7 @@ export class Mob implements MobView {
     if (this.faceSet) targetYaw = Math.atan2(this.faceX - this.pos.x, this.faceZ - this.pos.z);
     else if (this.wantSpeed > 0.2 && !lockMove) targetYaw = Math.atan2(this.wantX, this.wantZ);
     if (this.rider && this.wantSpeed > 0.2 && !lockMove) targetYaw = Math.atan2(this.wantX, this.wantZ);
-    const maxTurn = (this.rider ? 2.4 : this.wyrm ? 3 : this.def.rig === 'humanoid' ? 9 : 7) * dt;
+    const maxTurn = (this.mem.turnRate || (this.rider ? 2.4 : this.wyrm ? 3 : this.def.rig === 'humanoid' ? 9 : 7)) * dt;
     const dyaw = wrap(targetYaw - this.yaw);
     const turn = this.staggerT > 0 || scripted ? 0 : THREE.MathUtils.clamp(dyaw, -maxTurn, maxTurn);
     this.yaw += turn;

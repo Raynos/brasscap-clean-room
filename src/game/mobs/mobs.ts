@@ -280,7 +280,7 @@ export class Mobs implements System, MobHost {
       // now and then, the mean one
       for (const r of raresOf(def.id)) if (this.rng.chance(r.rareChance ?? 0.06)) def = r;
     }
-    const level = o.level ?? rollEnemyLevel(def, this.rand);
+    const level = o.level ?? rollEnemyLevel(def, this.rand, this.game.state.level);
     const m = new Mob(def, level, brainFor(def), this, Math.floor(this.rng.next() * 1e6) + 1, o.body);
     m.camp = o.camp ?? '';
     m.place(x, y, z, yaw, o.frame ?? null);
@@ -850,6 +850,14 @@ export class Mobs implements System, MobHost {
       ? siteOf(m.body.root, o.point, !!o.head) : undefined;
     const killed = m.takeHit(amount, shove, o.dir, impact);
     if (o.push) m.shove(o.dir, o.push);
+    if (m.mem.pipes! > 0 && !shut) this.pipeHit?.(m, point);
+    // (as far down as he goes till what he is at has been played: his plate rings, and no number lies about it)
+    if (m.hp <= m.least) {
+      this.vfx.clang(point, _n.copy(o.dir).multiplyScalar(-1));
+      g.sound.cue('knock_iron', point, 0.8);
+      m.hitAt = m.time;
+      return false;
+    }
     if (o.finish) m.shut();
     else if (!killed && m.strainBy(strainOf({ stagger: o.stagger ?? 0.2, mult: o.staggerMult, crit: o.crit, poise: m.poise, kind: o.kind ?? 'blast', elite: m.def.elite || !!m.def.rareOf, boss: m.def.boss }))) this.opened(m);
     m.alerted = true;
@@ -1085,6 +1093,9 @@ export class Mobs implements System, MobHost {
     const d = _n.length();
     if (d < 3) return;
     _n.divideScalar(d);
+  /** A blow has got round Crowe's plate while his boiler runs over (crowe-room.ts). */
+  pipeHit: ((m: Mob, at: THREE.Vector3) => void) | undefined;
+
     const k = pull * Math.min(1, (d - 3) / 2);
     // (a pull, not a push added every tick: the impulse is set to it, never past it)
     pl.impulse.x = _n.x * k;
