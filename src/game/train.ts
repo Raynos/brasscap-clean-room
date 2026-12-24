@@ -452,6 +452,11 @@ export class Train implements System {
     return this.wrap(this.haltS + HALT_PAST);
   }
 
+  /** So many of the coach's four lamps are out. */
+  lampsOut(n: number): void {
+    this.rolling.out = n;
+  }
+
   /** Where the train stops for a lost rider, and how far short of it is out of sight. */
   private backAt(): [number, number] {
     return this.returning === 'halt' ? [this.haltStop, HALT_FROM] : [this.underhaltB, BACK_FROM];

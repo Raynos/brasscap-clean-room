@@ -33,7 +33,7 @@ const SECS = Number(opt('secs', F.secs));
 const AT = opt('at', null)?.split(',').map(Number) ?? Array.from({ length: Math.floor(SECS / EVERY) + 1 }, (_, i) => +(i * EVERY).toFixed(2));
 
 const save = JSON.parse(readFileSync(join(HERE, '../saves/quest-13.json'), 'utf8'));
-save.quests.mq13 = F.step >= 6 ? { state: 'ready', objective: 6, count: 0 } : { state: 'active', objective: F.step, count: F.count };
+save.quests.mq13 = F.step >= 6 ? { state: 'ready', objective: 6, count: 0 } : { state: 'active', objective: F.step, count: Number(opt('count', F.count)) };
 for (const f of opt('seen', '').split(',').filter(Boolean)) save.flags[`script:scene:${f}`] = 1;
 if (F.step >= 3) save.flags['script:scene:aboard'] = 1;
 

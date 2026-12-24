@@ -54,6 +54,8 @@ export const LIFT = {
   long: 13,
   /** Nobody has torn this place open, or rung the caboose, for so long: those aboard do it themselves, s. */
   help: 42,
+  /** So much of their health the drifter has at the least when the fight for the coach begins. */
+  breath: 0.6,
   /** Every car knocks, this often while she will not let go, s. */
   knocks: 5.5,
 } as const;
@@ -233,6 +235,9 @@ export class QueenLift {
       this.seat();
       this.called = 0;
       this.callT = 1;
+      // (a breath, while it was being shown: whoever came to it on their last legs can still fight for them)
+      const { state } = this.g;
+      state.save.hp = Math.max(state.save.hp, Math.round(state.maxHp * LIFT.breath));
       this.up = LIFT.top;
       this.slip = 0;
       this.open = 0;
@@ -450,7 +455,12 @@ export class QueenLift {
         this.mark.scale.setScalar(0.85 + 0.2 * Math.sin(this.t * 7) + 0.09 * this.struck);
       }
     }
-    if (this.state === 'let' && this.up < 0.03 && this.drag < 0.02 && this.show < 0.02) this.end();
+    if (this.state === 'let' && this.up < 0.03 && this.drag < 0.02 && this.show < 0.02) {
+      // (down on its rails; she is still at the empty car, and the last shot is still owed her)
+      const { rung } = this;
+      this.end();
+      this.rung = rung;
+    }
   }
 
   /** For whoever does not turn the view themselves: to what is to be shot at. */

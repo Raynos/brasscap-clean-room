@@ -159,6 +159,46 @@ describe('she takes the coach', () => {
     h.a.physics.world.free();
   }, 180_000);
 
+  it('no ball in the air kills her before the last shot, and the last shot is asked for after a death too', async () => {
+    const h = await hunt(4, 0);
+    h.until(() => h.q.lift.state === 'held', 60);
+    h.g.state.save.hp = 0;
+    h.step();
+    h.step();
+    h.g.state.revive(1);
+    const v = h.tr.vehicles[LIFT.stand]!;
+    const p = h.tr.toWorld(v, new THREE.Vector3(0, v.model.decks[0]!.y + 0.04, 0), new THREE.Vector3());
+    h.a.player.teleport(p.x, p.y, p.z, v.yaw, false);
+    h.tr.riding = v;
+    // all of her health, every frame, through all of it
+    const hail = (): void => {
+      const m = h.q.mob;
+      if (m) for (const kind of ['bullet', 'blast', 'melee'] as const) h.a.mobs.damage(m, m.maxHp, { dir: new THREE.Vector3(0, 0, 1), kind, flat: true, crit: true, pierceArmor: 1 });
+      expect(m?.dead ?? false).toBe(false);
+    };
+    h.until(() => h.q.lift.state === 'held', 60, hail);
+    h.until(() => h.q.lift.state === 'last', 30, () => { hail(); shoot(h)(); });
+    for (let i = 0; i < 60 * 4; i++) { hail(); h.step(); }
+    h.q.lift.ring();
+    h.until(() => h.stage.playing?.phase === 'hold', 20);
+    // (longer than the stage waits for a last blow that cannot be given)
+    for (let i = 0; i < 60 * 13; i++) { hail(); h.step(); }
+    expect(h.stage.playing?.phase).toBe('hold');
+    h.until(() => !!h.q.mob?.dead, 12, () => input.inject.tap('attack'));
+    expect(h.q.tune).toBe('silence');
+    h.a.physics.world.free();
+  }, 180_000);
+
+  it('the last shot is asked for if nobody has hit her since the brass rang', async () => {
+    const h = await hunt(4, 0);
+    h.until(() => h.q.lift.state === 'held', 60);
+    h.until(() => h.q.lift.state === 'last', 30, shoot(h));
+    h.q.mob!.hp = Math.ceil(0.31 * h.q.mob!.maxHp);
+    h.q.lift.ring();
+    h.until(() => h.stage.playing?.phase === 'hold', 20);
+    h.a.physics.world.free();
+  }, 120_000);
+
   it('goes on if nobody shoots: they get themselves out', async () => {
     const h = await hunt(4, 0);
     h.until(() => h.q.lift.state === 'held', 60);

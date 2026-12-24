@@ -22,6 +22,7 @@ import type { Mob, MobFrame } from './mobs/mob';
 import { QueenFoe } from './mobs/queen-foe';
 import { DARK, QueenDark } from './queen-dark';
 import { QueenHands } from './queen-hands';
+import { overFor, QueenOver } from './queen-over';
 import { QueenBrass } from './queen-brass';
 import { QueenMarks } from './queen-marks';
 import { BOSS_ON } from './boss-on';
@@ -119,6 +120,7 @@ export class QueenHunt implements System {
     }
     this.night = new QueenDark(g, this.brass);
     this.hands = new QueenHands(g);
+    this.over = new QueenOver(g);
     // (each place torn open is a third of what she has left to lose)
     this.lift.torn = (left) => {
       const m = this.mob;
@@ -277,6 +279,7 @@ export class QueenHunt implements System {
 
   private dismiss(): void {
     const g = this.g;
+    const m0 = this.mob;
     if (this.mob) {
       if (!this.mob.dead) {
         this.hp = this.mob.hp / this.mob.maxHp;
@@ -289,6 +292,10 @@ export class QueenHunt implements System {
     this.stand();
     this.lift.end();
     this.hands.end();
+    this.over.stop(m0);
+    this.passed = false;
+    if (this.rocked) this.rocked.aloft.roll = 0;
+    this.rocked = null;
     this.lifted = this.due = false;
     this.fought = 0;
     this.brass.hang(false);
@@ -387,6 +394,7 @@ export class QueenHunt implements System {
     this.dt = dt;
     this.marks.update(dt);
     this.brass.update(dt);
+    this.shaken(dt);
     if (BOSS_ON.queen && tr.vehicles[LIFT.coach]) this.hands.update(dt, !!this.mob?.unseen && !this.shown);
 
     // she is dead: the train stands a moment over the river, then goes on
@@ -434,6 +442,10 @@ export class QueenHunt implements System {
     const car = tr.riding ?? tr.vehicles[Math.min(2, tr.vehicles.length - 1)]!;
     let want = car.off;
     if (tr.riding) want = car.off - tr.toLocal(car, pl.pos, _v).z;
+    // (with the coach in her coils she stands beyond it, so that whoever looks at her has all of them in the picture)
+    const has = this.lift.state === 'held' || this.lift.state === 'last';
+    if (has) want -= BEYOND;
+    if (m.body instanceof QueenFoe) m.body.only = has ? 1 : 0;
     // (not while a blow is coming: its mark would creep along the roof after them)
     if (!m.busy) this.along += (want - this.along) * Math.min(1, dt * (m.mem.bore === 1 ? 4 : 1.2));
     const s = (((tr.s - this.along) % L) + L) % L;
@@ -453,9 +465,11 @@ export class QueenHunt implements System {
     if (BOSS_ON.queen && !this.lift.rung) {
       m.least = Math.max(m.least, Math.ceil(QUEEN_LAST * m.maxHp));
       m.mem.unfit = 0;
-    }
+    } else if (this.lift.rung) m.hp = Math.min(m.hp, Math.ceil(QUEEN_LAST * m.maxHp)); // (whoever does not shoot once more has done enough: the last blow is asked for)
     // ---- nobody has seen her yet: she keeps under until the river, and is seen there whole (queen-sight.ts)
     if (stage === 1 && this.lift.state === 'off' && this.unseen(m, dt)) return;
+    // (she hunts them whether she has them in her eye or not: without it the last blow was never asked for after a death)
+    if (!m.aggro && !m.dead) m.setAggro(true);
     if (this.underRock(m, car, s, last, dt)) return;
 
     // ---- Sato's hand on the regulator
@@ -469,6 +483,16 @@ export class QueenHunt implements System {
       }
       this.fightFor(m, dt);
     } else tr.hold('queen', inTunnel ? HUNT.run : HUNT.cruise); // no station stops with her alongside
+
+    // ---- driven off for the first time, she goes over the train and not under it
+    if (BOSS_ON.queen && !this.passed && m.burrowed && m.mem.off === 2 && !inTunnel && tr.riding && this.lift.state === 'off') {
+      this.passed = true;
+      this.over.start(this.along, this.lat >= 0 ? 1 : -1);
+      m.mem.upAt = m.time + overFor + 0.3;
+      this.outT = overFor + 0.8;
+      this.rock(car);
+    }
+    if (this.over.on && !m.burrowed) this.over.stop(m);
 
     // ---- her side of the line: she crosses only under the ground
     const side = (m.mem.side ?? 1) >= 0 ? 1 : -1;
@@ -591,6 +615,35 @@ export class QueenHunt implements System {
   private shown = false;
   private night!: QueenDark;
   private hands!: QueenHands;
+  private over!: QueenOver;
+  /** She has gone over the train once in this hunt. */
+  private passed = false;
+  /** Until when the coach's lamps are out, and what is still rocking: a car, and since when (game time). */
+  private outT = -1;
+  private rocked: Vehicle | null = null;
+  private rockT = 0;
+
+  /** What a blow leaves behind it: the car rocks on its springs, and the lamps in the coach come back one by one. */
+  private shaken(dt: number): void {
+    const tr = this.g.train;
+    if (this.outT >= 0) {
+      this.outT -= dt;
+      // (the last second and a half: one, and one, and one)
+      tr.lampsOut(this.outT <= 0 ? 0 : Math.min(9, Math.ceil(this.outT / 0.4)));
+    }
+    const v = this.rocked;
+    if (!v) return;
+    this.rockT += dt;
+    const k = this.rockT < 2 && this.lift.state === 'off' ? 0.06 * Math.exp(-2.1 * this.rockT) * Math.sin(this.rockT * 10.5) : 0;
+    v.aloft.roll = k;
+    if (this.rockT >= 2 || this.lift.state !== 'off') this.rocked = null;
+  }
+  private rock(v: Vehicle): void {
+    if (this.lift.state !== 'off') return;
+    if (this.rocked && this.rocked !== v) this.rocked.aloft.roll = 0;
+    this.rocked = v;
+    this.rockT = 0;
+  }
 
   /** The coach is off the rails, in her coils. */
   get hasCoach(): boolean {
@@ -742,6 +795,7 @@ export class QueenHunt implements System {
     }
     this.landed(m, car);
     this.call(m);
+    this.herald(foe);
     mem.open = k > 0.9 && foe.bites > 0 ? 1 : 0;
     this.job(this.going ? null : this.todo(m, k));
     // nobody stands in her head: whoever is on the spot when it comes down is shoved off along the roof
@@ -811,6 +865,22 @@ export class QueenHunt implements System {
     m.mem.carZ = _w.z;
   }
 
+  /** A blow is coming: heard as well as seen, whichever way they look. */
+  private herald(foe: QueenFoe): void {
+    const g = this.g;
+    const a = foe.act;
+    // (her plates as she draws back, and the air as she comes)
+    if (a && a !== this.heard) {
+      this.heard = a;
+      this.rushed = false;
+      g.sound.cue('queen_plates', foe.head(_w).clone(), 0.9);
+    }
+    if (a && !this.rushed && a.t > a.windup - 0.85) {
+      this.rushed = true;
+      g.sound.cue('wind_gust', this.node.localToWorld(_w.copy(foe.mark)).clone());
+    }
+  }
+
   /** What is seen and heard of the moves that are not a bite: before they land, and when they do. */
   private others(m: Mob): void {
     const foe = m.body;
@@ -818,6 +888,7 @@ export class QueenHunt implements System {
     const g = this.g;
     const a = foe.act;
     const at = (x: number, y: number, z: number): THREE.Vector3 => this.node.localToWorld(_w.set(x, y, z));
+    this.herald(foe);
     const k = foe.side();
     const half = foe.p.half;
     if (a && (this.stirT -= this.dt) <= 0) {
@@ -875,6 +946,8 @@ export class QueenHunt implements System {
     }
   }
   private struck = 0;
+  private heard: QueenFoe['act'] = null;
+  private rushed = false;
   private stirT = 0;
   private dt = 0;
 
@@ -893,6 +966,8 @@ export class QueenHunt implements System {
       if (_v.z <= v.front && _v.z >= v.rear) on = v;
     }
     g.train.toLocal(on, _w, _v);
+    this.rock(on);
+    if (m.mem.bore === 1) this.outT = Math.max(this.outT, 1.9);
     this.marks.bite(on, _v, m.mem.bore === 1 ? 0 : Math.PI / 2);
     // (she is here: nobody need be told she is coming)
     g.hud.messages.unsay(FOLLOWED);
@@ -907,6 +982,7 @@ export class QueenHunt implements System {
   update(dt: number): void {
     const foe = this.mob?.body;
     if (foe instanceof QueenFoe) foe.body.lod(foe.head(_v).distanceTo(this.g.gfx.camera.position));
+    if (this.over.on && this.mob) this.over.update(dt, this.mob);
     if (this.rollT >= 0) this.roll(dt);
     // keep what is left of her, in case the drifter comes off the train
     if (this.mob && !this.mob.dead) this.hp = this.mob.hp / this.mob.maxHp;
@@ -961,6 +1037,8 @@ export class QueenHunt implements System {
 const DUE = { after: 26, near: 170 } as const;
 /** What she has at the most when she takes the coach, of her health; and what the portal leaves her with. */
 const TAKES = 0.32;
+/** How much farther up the line than the drifter she stands while she has the coach, m. */
+const BEYOND = 21;
 const PORTAL = { left: 0.655, after: 20 } as const;
 
 /** Seconds after the hand-in before the roll (the reward toasts get their moment first). */
