@@ -681,8 +681,11 @@ export class Game {
     }
     // (on a slow line the country comes before whoever is in it)
     const stands = arriving?.catch(() => {}) ?? Promise.resolve();
-    if (streamFar) void g.finishLandscape(stands);
-    void stands.then(() => {
+    // (and whoever is in the scenes this ride ends in come before the far rock: nobody is filmed in a stand-in's body)
+    const story = g.story as { bringFirst?: () => Promise<void> };
+    const filmed = stands.then(() => (g.late ? story.bringFirst?.() : undefined)).catch(() => {});
+    if (streamFar) void g.finishLandscape(filmed);
+    void filmed.then(() => {
       void body?.finishLocks();
       if (staged) void bringGangs();
       void bringTown(q.has('oldbody'));

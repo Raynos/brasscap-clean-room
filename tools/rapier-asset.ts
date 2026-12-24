@@ -3,9 +3,10 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import type { Plugin } from 'vite';
+import { unlzma } from '../src/base/unlzma';
 import { br, gz } from './pack-twice';
 
-export function externalizeRapier(code: string, wasm: Buffer, packedUrl: string, sums?: string, smallUrl?: string): string {
+export function externalizeRapier(code: string, wasm: Buffer, packedUrl: string, sums?: string, smallUrl?: string, smallestUrl?: string): string {
   const inline = /[\w$]+\.toByteArray\("(AGFzbQ[A-Za-z0-9+/=]+)"\)\.buffer/;
   const url = 'new URL("rapier_wasm3d_bg.wasm",import.meta.url)';
   if (sums) {
@@ -21,8 +22,13 @@ export function externalizeRapier(code: string, wasm: Buffer, packedUrl: string,
   // Send a real WASM Response so wasm-bindgen can instantiate while the bytes
   // arrive. Keep the ordinary .wasm usable without gzip streams or on a 404.
   return `import rawWasm from './rapier_wasm3d_bg.wasm?url';
-async function physicsBinary() {
-  if (typeof DecompressionStream !== 'undefined') {
+${smallestUrl ? `import { fetchSmall, slowLine } from '../../src/base/slow-line';\nimport { brotli } from '../../src/base/unpack';\n` : ''}async function physicsBinary() {
+${smallestUrl ? `  // (a slow line, and a browser that would take gzip: a quarter less, unpacked in a thread of our own)
+  if (!brotli && slowLine()) {
+    const data = await fetchSmall(${smallestUrl});
+    if (data) return new Response(data, { headers: { 'Content-Type': 'application/wasm' } });
+  }
+` : ''}  if (typeof DecompressionStream !== 'undefined') {
     // (Brotli is a fifth smaller, where the browser unpacks it itself: src/base/unpack.ts)
     for (const [url, format] of [${smallUrl ? `[${smallUrl}, 'brotli'], ` : ''}[${packedUrl}, 'gzip']]) {
       try {
@@ -60,7 +66,13 @@ export function rapierAsset(): Plugin {
       const wasm = readFileSync(join(dirname(id), 'rapier_wasm3d_bg.wasm'));
       const ref = this.emitFile({ type: 'asset', name: 'physics.gz.bin', source: gz(wasm) });
       const small = this.emitFile({ type: 'asset', name: 'physics.br.bin', source: br(wasm) });
-      return externalizeRapier(code, wasm, 'import.meta.ROLLUP_FILE_URL_' + ref, sums, 'import.meta.ROLLUP_FILE_URL_' + small);
+      let smallest: string | undefined;
+      if (!stock) {
+        const source = readFileSync(join(dir, 'physics.lzma'));
+        if (!wasm.equals(unlzma(source))) throw Error('vendor/rapier/physics.lzma is of another binary: python3 tools/pack-lzma.py');
+        smallest = 'import.meta.ROLLUP_FILE_URL_' + this.emitFile({ type: 'asset', name: 'physics.lzma.bin', source });
+      }
+      return externalizeRapier(code, wasm, 'import.meta.ROLLUP_FILE_URL_' + ref, sums, 'import.meta.ROLLUP_FILE_URL_' + small, smallest);
     },
   };
 }

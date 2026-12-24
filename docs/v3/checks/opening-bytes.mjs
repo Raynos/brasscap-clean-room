@@ -1,8 +1,10 @@
 // What a new player's line has to carry before the title moves, and before the train can be ridden: read from a build,
 // with no browser. `phone.mjs load --wire` says what a page really asked for; when the two disagree, this list is wrong.
 //
-//   node docs/v3/checks/opening-bytes.mjs [dist] [--max=KB] [--drifter=drifter-h]
+//   node docs/v3/checks/opening-bytes.mjs [dist] [--max=KB] [--drifter=drifter-h] [--br]
 //
+// Counted as a browser gets it that unpacks no Brotli itself (Chrome, December 2026), from a host that sends gzip; --br: as
+// one that does.
 // Ends with 1 if the ride takes more than --max.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -12,6 +14,7 @@ const args = process.argv.slice(2);
 const opt = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.split('=')[1] ?? d;
 const dist = resolve(args.find((a) => !a.startsWith('--')) ?? 'dist');
 const who = opt('drifter', 'drifter-h');
+const br = args.includes('--br') ? 'br' : 'gz';
 const max = Number(opt('max', Infinity));
 
 const text = /\.(js|css|html|svg|json)$/;
@@ -36,14 +39,14 @@ const styles = (start) => assets.filter((f) => f.startsWith(start + '-') && f.en
 
 const index = named('index', '.js');
 const title = ['index.html', index, ...styles('index'), 'loading-p.jpg'];
-const code = new Set([...closure(named('gfx', '.js')), ...closure(named('game', '.js')), ...closure(named('ride-world', '.js')), ...closure(named('folk', '.js')), named('surface-thread', '.js')]);
+const code = new Set([...closure(named('gfx', '.js')), ...closure(named('game', '.js')), ...closure(named('ride-world', '.js')), ...closure(named('folk', '.js')), named('surface-thread', '.js'), named('unlzma-thread', '.js')]);
 for (const f of title) code.delete(f);
 
 const parts = {
   'the title': title,
   code: [...code, ...styles('game'), ...styles('lost')],
-  physics: [named('physics.br', '.bin')],
-  ground: ['world/manifest.json.gz.bin', 'world/survey.br.bin', 'world/outset.br.bin', 'packs/lamps.ride.pack'],
+  physics: [named(br === 'br' ? 'physics.br' : 'physics.lzma', '.bin')],
+  ground: ['world/manifest.json.gz.bin', `world/survey.${br}.bin`, `world/outset.${br}.bin`, 'packs/lamps.ride.pack'],
   rider: [`people/${who}.bin`, `people/${who}-color.webp`, `people/${who}-detail.webp`, 'people/locks.ride.bin'],
   bandits: ['people/tin-hand.ride.gang'],
   'the choice': ['title/courier.webp', 'title/spike.webp', 'title/survey.webp', 'audio/door.mp3'],

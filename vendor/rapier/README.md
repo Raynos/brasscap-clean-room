@@ -35,6 +35,11 @@ new wasm-bindgen glue with the matching high-level classes. The last step
 checks both rebuilt files against SHA256SUMS without updating this directory.
 The asset test and the production build independently check the same hashes.
 
+`physics.lzma` is the same binary packed for a slow line (src/base/unlzma.ts).
+Make it again after a rebuild with `python3 tools/pack-lzma.py
+vendor/rapier/rapier_wasm3d_bg.wasm vendor/rapier/physics.lzma`; the
+production build stops if the two differ.
+
 | File | SHA-256 |
 | --- | --- |
 | rapier.mjs | `527dc6a85fcf0b199271d8b89b513aa82cbfd5f4e81e25bef1493b00ceb63acf` |
