@@ -27,6 +27,13 @@ export function bookOf(you: string): { home: string[]; crew: string[] } {
   return { home: [...ROSTER.filter((r) => !r.dead).map((r) => r.name), you], crew: ROSTER.filter((r) => r.dead).map((r) => r.name) };
 }
 
+/** All of it as lines, for the title's page of them. */
+export function creditLines(): { cls: string; words: string }[] {
+  const { home, crew } = bookOf('You');
+  const all = [{ cls: 'by', words: BY }, { cls: 'names', words: home.join(' · ') }, { cls: 'names gone', words: crew.join(' · ') }, ...MADE_WITH.map((words) => ({ cls: 'made', words }))];
+  return all.filter((l) => l.words);
+}
+
 /** The scene's clock, seconds: the street alone, the page goes up over it, and the street alone again. */
 export const CREDITS = { up: 2.2, down: 45, end: 48 } as const;
 /** They come once somebody has walked through the town: this far on foot in all, or this long in it, and still in it. */
