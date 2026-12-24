@@ -39,7 +39,7 @@ const DECK = 1.15;
 const ADA = { x: -7.3, z: -0.6, yaw: Math.PI / 2 - 0.15 } as const;
 const SAM = { x: -6.4, z: -2.3, yaw: Math.PI / 2 + 0.5 } as const;
 const YOU = { x: -4.8, z: 2.7, yaw: -Math.PI / 2 - 0.5 } as const;
-/** Bodies are made this many seconds apart, so that no frame has to make them all; and so many of the still ones at once. */
+/** Bodies are made one after another behind the black (`piece`), or where there is none this many seconds apart; and so many of the still ones at once. */
 const EVERY = 0.13;
 const LOT = 4;
 
@@ -235,6 +235,13 @@ export class CountSet extends SceneSet {
     return null;
   }
 
+  /** Forty-eight people: made as the lens went by, they were the only frames of the scene that were felt. */
+  override piece(): boolean {
+    const next = this.todo.shift();
+    next?.();
+    return !!next;
+  }
+
   override update(t: number, dt: number): void {
     const { first, eyes, back, dead, sam, more, you, length } = COUNT;
     const g = this.g;
@@ -256,7 +263,7 @@ export class CountSet extends SceneSet {
     this.sweep();
     while (this.todo.length && t >= this.made * EVERY) {
       this.made++;
-      this.todo.shift()!();
+      this.piece();
     }
 
     // ---- along the row
