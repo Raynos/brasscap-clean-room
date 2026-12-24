@@ -502,10 +502,9 @@ What is left, and where to start, is in `NEXT.md`.
 **For a later version.** The rows under 7 are in `judge/twelfth.md`. Besides:
 
 - Nobody has listened to a voice or a piece of music; levels and words were
-  measured. The mine, the canyon and Boot Hill still play music made in code.
-- Everybody first met before quest 5 speaks with VoxCPM2, not the Fish Audio Jake
-  picked. Small talk without a number in the script is silent. The Deacon can
-  say a line of his sermon twice within 12 s.
+  measured.
+- Everybody speaks through Fish Audio now. Much small talk and most of the lines
+  in the houses are still only words on the screen (`sound.md`).
 - No real iPhone. Everything "on the phone" is simulated. Safari in the iOS
   simulator has no WebGPU and runs the WebGL2 fallback, so only a real iPhone
   can give a true frame rate.

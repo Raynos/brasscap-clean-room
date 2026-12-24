@@ -9,6 +9,7 @@ import { HumanAnim } from '../../chars/humanAnim';
 import type { HumanLook } from '../../chars/humanoid';
 import { lookFor } from '../../chars/looks';
 import { doorLine, FINDS, GONE, TELLERS, THANKS, type Room } from '../../story/door-talk';
+import { readyLines } from '../../story/voices';
 import { ROOM_MARKS, WORK_SPOTS, type RoomMark } from '../../world/places/spots';
 import { getItem } from '../data';
 import * as D from '../data/doors';
@@ -40,6 +41,8 @@ const KEEPERS: Partial<Record<Room, { look: HumanLook; seed: number; does: Recor
 const STAFF: Partial<Record<Room, string>> = { saloon: 'saloon-bar', sheriff: 'sheriff-floor', guns: 'guns-bench', store: 'store-stock', telegraph: 'telegraph-bench' };
 
 const NEAR = 26;
+/** From here the recording of what a keeper would say next is sent for: from inside their own door. */
+const HEARS = 8;
 /** Company is seen to only this near: a room is looked into from its own door. */
 const CLOSE = 17;
 const LOOKS = ['townsman_a', 'townswoman_a', 'miner', 'townswoman_b', 'townsman_b'] as const;
@@ -69,7 +72,7 @@ function stamp(b: MeshBuilder): void {
 
 export class Rooms {
   private readonly bodies = new Map<Room, { root: THREE.Object3D; anim: HumanAnim }>();
-  private readonly posts: { it: Interactable; mark: string; here: boolean }[] = [];
+  private readonly posts: { it: Interactable; mark: string; here: boolean; keeps?: Room }[] = [];
   private stamps: THREE.Mesh | null = null;
   private stamped = '';
   private look = 0;
@@ -79,7 +82,8 @@ export class Rooms {
 
   constructor(private readonly g: Game, private readonly talk: TownTalk) {
     const on = (mark: string, radius: number, label: string | (() => string), use: () => void, more: Partial<Interactable> = {}): void => {
-      const post = { mark, here: false, it: undefined as unknown as Interactable };
+      const keeps = (Object.keys(TELLERS) as Room[]).find((r) => mark === `${r}:keeper` || mark === `staff:${STAFF[r]}`);
+      const post = { mark, here: false, keeps, it: undefined as unknown as Interactable };
       const it: Interactable = {
         id: `door:${mark}`, pos: { x: 0, y: -999, z: 0 }, radius, label: typeof label === 'string' ? label : label(), use,
         ...more,
@@ -309,11 +313,25 @@ export class Rooms {
     g.gfx.scene.add(this.stamps);
   }
 
+  private asked = '';
+  /** What this keeper would say next is at hand before they are spoken to. */
+  private ready(room: Room): void {
+    const { g } = this;
+    const ids = D.wouldSay(g.state.save, room, this.stage).map((text) => doorLine(TELLERS[room].who, text));
+    if (room === 'saloon') ids.push(...g.extras.wants.nextWord());
+    const key = ids.join();
+    if (key === this.asked) return;
+    this.asked = key;
+    if (ids.length) readyLines(ids, Number(g.state.getFlag('drifter') ?? 0));
+  }
+
   private settle(): void {
+    const { pos } = this.g.player;
     for (const p of this.posts) {
       const m = this.mark(p.mark);
       p.here = !!m;
       if (m) Object.assign(p.it.pos, { x: m.at.x, y: m.at.y, z: m.at.z });
+      if (m && p.keeps && Math.hypot(m.at.x - pos.x, m.at.z - pos.z) < HEARS) this.ready(p.keeps);
     }
     this.stampAll();
     const { x, z } = this.g.player.pos;

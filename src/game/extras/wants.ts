@@ -13,6 +13,7 @@ import { stageOf } from '../data/town-stages';
 import { BED, worth } from '../data/doors';
 import { VOICES } from '../../story/script';
 import { CUP_WORDS, SOLD_WORDS, TENTH } from '../../story/want-talk';
+import { readyLines } from '../../story/voices';
 import { requestSave } from './common';
 import { Fireworks } from './fireworks';
 import { Major } from './major';
@@ -223,7 +224,10 @@ export class Wants {
     const it = g.rpg.interact;
     // (here and not beside its declaration: `g` is not there yet when the fields are set)
     this.pianoAt = this.spot(EAST_X, 75.2, WEST, -3, 0.9, BACK + 1.2);
-    this.pup = new Pup(g, () => this.offer('pup', 'June'));
+    this.pup = new Pup(g, () => {
+      readyLines([SOLD_WORDS.pup![0]], 0);
+      this.offer('pup', 'June');
+    });
     const at = (x: number, z: number, up = 0.4) => new THREE.Vector3(x, g.terrain.heightAt(x, z) + up, z);
     it.add({
       id: 'want:bench', pos: at(RIM.x, RIM.z), radius: 1.7, label: 'The bench', icon: 'peak',
@@ -349,12 +353,20 @@ export class Wants {
     g.cam.yaw = 0.25;
   }
 
+  /** What Mags says over the cup next, by its number. */
+  nextWord(): string[] {
+    return hasWant(this.g.state, 'cup') ? [CUP_WORDS[this.word % CUP_WORDS.length]![0]] : [];
+  }
+
   /** What a keeper has of this when they are talked to (rooms.ts): the next thing that is theirs to sell, or what they owe. */
   offers(room: 'bank' | 'hotel', who: string): { label: string; choose(): void }[] {
     const st = this.g.state;
     const next = (room === 'bank' ? ['stake'] : ['room', 'bed', 'wall']).find((id) => shown(st, getWant(id)!) && !hasWant(st, id));
+    // (what is said when it is theirs is sent for while the price is read)
+    if (next && SOLD_WORDS[next]) readyLines([SOLD_WORDS[next][0]], 0);
     if (next) return [{ label: `${getWant(next)!.name} · $${getWant(next)!.price}`, choose: () => this.offer(next, who) }];
     const due = room === 'bank' ? stakeDue(st) : 0;
+    if (due >= 5) readyLines([TENTH[0]], 0);
     return due < 5 ? [] : [{ label: `What has my tenth made? · $${due}`, choose: () => {
       const n = drawStake(st);
       this.g.sound.cue('coin', this.g.player.pos, 0.8);

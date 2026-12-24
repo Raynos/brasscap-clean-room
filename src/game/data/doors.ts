@@ -121,6 +121,9 @@ export function speak(save: Held, room: Room, stage: Stage): string[] {
   return n === 0 ? lines.slice(0, 2) : [lines[(n + 1) % lines.length]!];
 }
 
+/** What they would say if they were spoken to now: `speak`, and nothing is written down. */
+export const wouldSay = (save: Held, room: Room, stage: Stage): string[] => speak({ ...save, flags: { ...save.flags } }, room, stage);
+
 /** What is read at the thing to be found. */
 export function reads(save: Held, room: Room): string {
   const { text, then } = FINDS[room];
