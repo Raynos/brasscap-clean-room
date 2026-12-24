@@ -178,11 +178,11 @@ export class CountSet extends SceneSet {
     // Morning. The canyon has no sun in it yet, but the sky over it is white: it comes down on their faces, from over the
     // lens's shoulder, and goes along the row with it. The Halt's own lamps are nearly out.
     this.worldLamps(halt.position, 30)(0.1);
-    this.lamp([ROW.lens - 1.6, DECK + 4.4, 2.6], 0xf2f4ff, 13, { on: this.lens, intensity: 1.35 });
-    this.lamp([ROW.lens - 0.6, DECK + 3.4, -3.4], 0xb8d0ff, 11, { on: this.lens, intensity: 0.6 });
+    this.lamp([ROW.lens - 1.6, DECK + 4.4, 2.6], 0xfff0d6, 13, { on: this.lens, intensity: 2.3 });
+    this.lamp([ROW.lens - 0.6, DECK + 3.4, -3.4], 0xcfe2ff, 11, { on: this.lens, intensity: 0.8 });
     // (the sun on the one face at the end, under the brim)
     this.dawn = this.lamp([YOU.x - 1.25, 2.72, YOU.z - 0.95], 0xffe2b8, 3.4, { on: halt, intensity: 0 });
-    this.grade({ eye: 1, exposure: 1.2, dust: 0, bloom: 0.12, desat: 0.05, sun: [5.6, 5.3, 4.6], sky: [1.05, 1.35, 1.9], ground: [0.66, 0.7, 0.8] });
+    this.grade({ eye: 1, exposure: 1.2, dust: 0, bloom: 0.12, desat: 0.05, sun: [6.6, 5.9, 4.7], sky: [1.3, 1.55, 1.8], ground: [0.8, 0.78, 0.74] });
   }
 
   /**
