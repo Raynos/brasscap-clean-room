@@ -48,7 +48,7 @@ export function thunderMesh(l: Level) {
       m.vert(...around(a, k * gap, barrel(k)), shade(col, 0.8 + 0.3 * some(Math.floor(k * 1.01) + abs(Math.round(a * 2)))), 0.07, at(k));
     });
   else {
-    grid(near ? 10 : 7, 10, (u, v) => m.vert(...around((u - 0.5) * tau, 10 * v * gap, barrel(10 * v) * 0.9), 0x43251c, 0.02, at(10 * v)));
+    grid(near ? 6 : 7, 10, (u, v) => m.vert(...around((u - 0.5) * tau, 10 * v * gap, barrel(10 * v) * 0.9), 0x43251c, 0.02, at(10 * v)));
     // One plate: `a` its middle, `w` half its width, from `low` to `high` (in joints), `n` across.
     const scale = (a: number, w: number, low: number, high: number, n: number, col: Col, seed: number) => {
       const own = 0.8 + 0.36 * some(seed),
@@ -149,7 +149,8 @@ export function thunderMesh(l: Level) {
     const upper = e > 0,
       b = upper ? crown : jaw,
       size = upper ? 1 : 0.935;
-    grid(near ? 16 : far ? 6 : 10, near ? 15 : far ? 5 : 8, (u, v) => {
+    // (17 along: with 15 his skull hides the drifter a frame longer as it lands, thunder-view.test.ts)
+    grid(near ? 16 : far ? 6 : 10, near ? 17 : far ? 5 : 8, (u, v) => {
       const z = 0.902 * v - 0.15,
         a = (u - 0.5) * PI;
       const w = width(z),
@@ -230,8 +231,8 @@ export function thunderMesh(l: Level) {
     });
     // Tatters of old skin along the jaw.
     if (!far)
-      for (let j = 0; j < (near ? 9 : 2); j++) {
-        const z = 0.02 + (near ? 0.078 : 0.3) * j,
+      for (let j = 0; j < (near ? 8 : 2); j++) {
+        const z = 0.02 + (near ? 0.088 : 0.3) * j,
           x = 0.935 * width(z) * 0.985,
           drop = 0.1 + 0.11 * some(j * 2 + d) + 0.05 * sin(j * 1.3);
         const h = lip(z) + 0.012;
