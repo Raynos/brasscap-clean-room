@@ -571,7 +571,7 @@ export class Happenings {
     this.quake?.setPos(h.head);
     this.quake?.setVol(Math.min(1, h.speed / 5) * loud);
     if (h.speed < 0.4 || (this.hoofT -= dt) > 0) return;
-    this.hoofT = Math.max(0.2, 0.75 - h.speed * 0.11);
+    this.hoofT = Math.max(0.2, 0.6 - h.speed * 0.08);
     const run = Math.min(1, h.speed / 5);
     g.sound.cue('hoof', h.head, (0.4 + 0.6 * run) * loud);
     g.vfx.dust(_v.copy(h.head).setY(g.terrain.heightAt(h.head.x, h.head.z)), 0.6 + run);

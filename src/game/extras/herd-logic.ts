@@ -16,9 +16,9 @@ export interface HerdEnd {
 }
 
 /** Seconds they mill about before they go. */
-export const GATHER = 10;
-const FIRST = 0.7;
-const LAST = 5.2;
+export const GATHER = 13;
+const FIRST = 1.5;
+const LAST = 6.6;
 /** How much of the route a turn costs them, and the seconds it takes: about, back, and about again. */
 export const TURNED = 0.22;
 export const WHEELS = 2.6;

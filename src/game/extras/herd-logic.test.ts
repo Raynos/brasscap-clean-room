@@ -28,14 +28,14 @@ describe('a stampede', () => {
     return t;
   };
 
-  it('gathers way to a run, and takes as long to the rim as it always did', () => {
+  it('gathers way to a run, and leaves time to get there and to turn it', () => {
     const def = getHappening('hap_stampede')!;
     for (const r of STAMPEDE_ROUTES) {
       const long = routeLength(r);
-      expect(pace(0, long)).toBeLessThan(1);
-      expect(pace(long, long)).toBeGreaterThan(5);
-      // (it was 6 s and then all but 10 of the clock)
-      expect(lasts(long, 0)).toBeGreaterThan(20);
+      expect(pace(0, long)).toBeLessThan(2);
+      expect(pace(long, long)).toBeGreaterThan(6);
+      // (it was 41 s, at a walk)
+      expect(lasts(long, 0)).toBeGreaterThan(28);
       expect(lasts(long, 0)).toBeLessThan(def.duration);
       // two turns, and there is still a run left to make the third in
       expect(lasts(long, 2)).toBeGreaterThan(lasts(long, 0) + 2 * WHEELS);
