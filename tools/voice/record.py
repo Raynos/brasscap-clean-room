@@ -71,6 +71,7 @@ TEMPO = {"9.10": 1.15, "13.05": 1.08, "99.30": 1.05}
 HOW |= {f"99.{n}": "low, even, slow, reading a name" for n in range(40, 47)} | {"99.47": "low, even, slow, softer, reading a name"}
 HOW |= {"99.23": "frightened, holding himself steady for the others, firm"} | {f"99.{n}": "calling out a name, frightened, holding himself steady" for n in range(24, 30)}
 HOW |= {"12.42": "easy, warm, unhurried", "12.45": "brisk, warm, every word clear"}
+HOW |= {"2.21": "low, slow, quietly amazed", "2.23": "a low hoarse call", "2.28": "low, easy, dry", "1.06": "a deep loud call", "12.10": "reading numbers off a list, exact, even"}
 LOUD = re.compile(r"\bloud\b|shout|yell|bellow|whoop|brassy|big, flat|urgent")
 
 
