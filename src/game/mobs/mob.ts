@@ -795,6 +795,16 @@ export class Mob implements MobView {
     this.sync();
   }
 
+  /** Set down on another deck, in the middle of whatever it was at. */
+  board(f: MobFrame, x: number, z: number, yaw: number): void {
+    this.hop = null;
+    this.frame = f;
+    f.node.add(this.body.root);
+    this.home.set(x, f.y, z);
+    this.put(x, f.y, z, yaw);
+    this.body.setAir(false);
+  }
+
   private waitingForEntrance = false;
 
   /** A scene has a stand-in for this fighter. An attack begun before

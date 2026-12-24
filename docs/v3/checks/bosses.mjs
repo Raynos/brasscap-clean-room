@@ -52,6 +52,11 @@ try {
           const dt = 1 / 60; D.T += dt;
           const b = D.boss(), p = g.player.pos;
           if (b && !D.on) { D.on = true; D.t0 = D.T; b.setAggro(true); b.alerted = true; }
+          // the bosses' own shots (game/boss-stage.ts): an intro is watched, and the last blow is pressed as somebody new would
+          const S = g.bossStage?.playing;
+          if (S) { D.stage ??= []; const n = S.boss + ':' + S.phase; if (D.stage.at(-1)?.[0] !== n) D.stage.push([n, +(D.T - D.t0).toFixed(1)]); D.wait = 0; if (S.phase === 'hold' && S.t > 1.5) __bc.input.inject.tap('attack'); return; }
+          const rope = g.rpg.interact.get('bess:rope');
+          if (rope?.enabled()) { D.rope = (D.rope ?? 0) + 1; rope.use(); }
           if (g.state.dead) { if (!D.was) { D.deaths++; D.was = true; D.dmg.push('DIED ' + D.T.toFixed(0)); } return; }
           // sent to town by a death: back to the fight, and the boss starts again
           if (D.was) { D.was = false; const A = ${JSON.stringify(F.at ?? null)}; if (A) { k.at(...A); D.wait = 0; D.again = (D.again ?? 0) + 1; const x = D.boss(); if (x) { x.setAggro(true); x.alerted = true; } } }
@@ -90,7 +95,7 @@ try {
       let shots = 0, res;
       const t0 = Date.now();
       for (let t = 0; t < MAX; t += 5) {
-        res = JSON.parse(await P.eval(`(async () => { await __k.run(5, __D.tick); const D = __D, b = D.boss(), g = __bc.game; return JSON.stringify({ on: D.on, dead: D.dead, secs: +(D.T - D.t0).toFixed(0), deaths: D.deaths, falls: D.falls, longest: +Math.max(D.longest, D.wait).toFixed(1), waitAt: D.waitAt, waits: D.waits, underShare: +(D.under / Math.max(1, D.T - D.t0)).toFixed(2), shutShare: +(D.shut / Math.max(1, D.T - D.t0)).toFixed(2), sightShare: +(D.seen / Math.max(1, D.T - D.t0)).toFixed(2), kinds: D.kinds, hp: D.hp, hero: g.state.hp + '/' + g.state.maxHp, bossHp: b ? +(b.hp / b.maxHp).toFixed(2) : null, blows: __k.hits.length, unwarned: __k.hits.filter((h) => h.warned < 0.5).length, at: g.player.pos.toArray().map(Math.round), rolls: __k.B.rolls, log: __k.log.slice(-6) }); })()`));
+        res = JSON.parse(await P.eval(`(async () => { await __k.run(5, __D.tick); const D = __D, b = D.boss(), g = __bc.game; return JSON.stringify({ on: D.on, dead: D.dead, secs: +(D.T - D.t0).toFixed(0), deaths: D.deaths, falls: D.falls, longest: +Math.max(D.longest, D.wait).toFixed(1), waitAt: D.waitAt, waits: D.waits, underShare: +(D.under / Math.max(1, D.T - D.t0)).toFixed(2), shutShare: +(D.shut / Math.max(1, D.T - D.t0)).toFixed(2), sightShare: +(D.seen / Math.max(1, D.T - D.t0)).toFixed(2), kinds: D.kinds, stage: D.stage, rope: D.rope, hp: D.hp, hero: g.state.hp + '/' + g.state.maxHp, bossHp: b ? +(b.hp / b.maxHp).toFixed(2) : null, blows: __k.hits.length, unwarned: __k.hits.filter((h) => h.warned < 0.5).length, at: g.player.pos.toArray().map(Math.round), rolls: __k.B.rolls, log: __k.log.slice(-6) }); })()`));
         if (t % 15 === 0 && shots < 14) { shots++; await P.shot(join(OUT, 'bosses', `${name}-${String(t).padStart(3, '0')}.jpg`), { px: 1, quality: 72 }); }
         if (res.dead || res.deaths >= 3 || (!res.on && t > 40)) break;
       }

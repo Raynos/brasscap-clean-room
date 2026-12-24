@@ -15,6 +15,18 @@ export const BOSS_CLIPS: Record<string, ClipDef> = {
       { t: 1, r: { spine: [0.34, 0, 0], chest: [0.3, 0.04, 0], neck: [-0.1, 0, 0], head: [-0.42, 0, 0], armL: [-0.72, 0, 0.5], foreL: [-0.34, 0, 0], armR: [-0.72, 0, -0.5], foreR: [-0.34, 0, 0], thighL: [-0.86, 0, 0.34], shinL: [1.18, 0, 0], footL: [-0.3, 0, 0], thighR: [-0.62, 0, -0.34], shinR: [1.12, 0, 0], footR: [-0.3, 0, 0] }, hips: [0, -0.24, -0.1] },
     ],
   },
+  // down on his hunkers at the end of a footplate, both hands on something below it
+  pull_pin: {
+    dur: 1.1,
+    loop: true,
+    fadeIn: 0.05,
+    fadeOut: 0.22,
+    keys: [
+      { t: 0, r: { spine: [0.62, 0, 0], chest: [0.5, 0.06, 0], neck: [-0.2, 0, 0], head: [-0.5, 0, 0], armL: [-0.75, 0, -0.12], foreL: [-0.12, 0, 0], armR: [-0.75, 0, 0.12], foreR: [-0.12, 0, 0], thighL: [-1.62, 0, 0.3], shinL: [1.92, 0, 0], footL: [-0.3, 0, 0], thighR: [-1.5, 0, -0.34], shinR: [1.86, 0, 0], footR: [-0.3, 0, 0] }, hips: [0, -0.5, -0.06] },
+      { t: 0.5, r: { spine: [0.54, 0, 0], chest: [0.42, -0.04, 0], neck: [-0.2, 0, 0], head: [-0.46, 0, 0], armL: [-0.68, 0, -0.12], foreL: [-0.26, 0, 0], armR: [-0.68, 0, 0.12], foreR: [-0.26, 0, 0], thighL: [-1.54, 0, 0.3], shinL: [1.84, 0, 0], footL: [-0.3, 0, 0], thighR: [-1.42, 0, -0.34], shinR: [1.78, 0, 0], footR: [-0.3, 0, 0] }, hips: [0, -0.46, -0.08] },
+      { t: 1, r: { spine: [0.62, 0, 0], chest: [0.5, 0.06, 0], neck: [-0.2, 0, 0], head: [-0.5, 0, 0], armL: [-0.75, 0, -0.12], foreL: [-0.12, 0, 0], armR: [-0.75, 0, 0.12], foreR: [-0.12, 0, 0], thighL: [-1.62, 0, 0.3], shinL: [1.92, 0, 0], footL: [-0.3, 0, 0], thighR: [-1.5, 0, -0.34], shinR: [1.86, 0, 0], footR: [-0.3, 0, 0] }, hips: [0, -0.5, -0.06] },
+    ],
+  },
   // hauled through the air on a rope, both hands on it
   haul: {
     dur: 0.8,

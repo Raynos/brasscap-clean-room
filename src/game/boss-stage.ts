@@ -187,7 +187,7 @@ export class BossStage implements System, Stage {
     void dt;
     const g = this.g;
     const real = g.realDt;
-    if (this.run) return this.play(this.run, real);
+    if (this.run) return this.step(this.run, real);
     for (const m of g.mobs.list) {
       if (m.dead) continue;
       const f = this.finishes.get(m.def.id);
@@ -197,6 +197,13 @@ export class BossStage implements System, Stage {
       const i = this.intros.get(m.def.id);
       if (i && !m.rule && !g.state.getFlag(introFlag(m.def.id)) && (i.ready?.(m) ?? true)) return this.begin(m, i);
     }
+  }
+
+  /** Play one now (the turn of a fight), if nobody else has the screen. */
+  play(m: Mob, piece: Intro): boolean {
+    if (this.run || this.g.state.dead || !this.free()) return false;
+    this.begin(m, piece);
+    return true;
   }
 
   /** Nobody else has the screen. */
@@ -228,7 +235,7 @@ export class BossStage implements System, Stage {
     this.root.classList.add('on');
     g.hud.root.classList.add('bstage-on');
     if (intro) {
-      g.state.setFlag(introFlag(m.def.id), 1);
+      if (this.intros.get(m.def.id) === intro) g.state.setFlag(introFlag(m.def.id), 1);
       this.el.name.querySelector('b')!.textContent = intro.name;
       this.el.name.querySelector('i')!.textContent = intro.sub;
       this.el.skip.textContent = this.touch() ? 'Tap to go on' : input.device === 'pad' ? 'Press A to go on' : 'Click to go on';
@@ -244,7 +251,7 @@ export class BossStage implements System, Stage {
       g.cam.shake(0.3);
       fin.begin(m, this);
     }
-    this.play(this.run, 0);
+    this.step(this.run, 0);
   }
 
   private touch(): boolean {
@@ -268,7 +275,7 @@ export class BossStage implements System, Stage {
     return p;
   }
 
-  private play(r: Run, real: number): void {
+  private step(r: Run, real: number): void {
     const g = this.g;
     const { m } = r;
     // broken off: he is gone (left behind, loaded over), or the drifter is

@@ -16,6 +16,7 @@ import { bus } from '../core/events';
 import type { Deck, VehicleModel } from '../world/props/rolling';
 import type { Game, System } from './game';
 import { Barrels } from './bess-barrels';
+import { BessCut } from './bess-cut';
 import type { Mob, MobFrame, FrameSolid } from './mobs/mob';
 import type { Train } from './train';
 
@@ -261,6 +262,8 @@ export class TrainFight implements System {
   private readonly wounds = new Wounds();
   private barkT = 0;
   readonly barrels: Barrels;
+  /** The train in two, and her end. */
+  readonly cut: BessCut;
   private barrelT = 0;
   private bessAt: number;
   private keyAt: number;
@@ -277,6 +280,7 @@ export class TrainFight implements System {
     }
     for (const spot of CREW) this.slots.push({ spot, frame: this.byCar[spot.car]![spot.deck]!, mob: null, diedAt: -1 });
     this.crew = this.slots;
+    this.cut = new BessCut(g, (car) => this.byCar[car]![0]!, () => this.watch.aboard);
 
     const q = g.rpg.quests.def(QUEST);
     this.bessAt = q ? q.objectives.findIndex((o) => o.type === 'kill' && (Array.isArray(o.enemy) ? o.enemy.includes(BESS) : o.enemy === BESS)) : -1;
@@ -484,7 +488,8 @@ export class TrainFight implements System {
         if (b.aggro) g.mobs.bark(b, '52.01');
       }
     } else this.shielding = false;
-    if (b && !b.dead && b.aggro && !shield && !train.driving) this.fallBack(b, dt);
+    if (b && !b.dead && b.aggro && !b.held && !shield && !train.driving) this.fallBack(b, dt);
+    this.cut.update(dt, b, this.watch.aboard, shield);
     this.barrels.update(dt);
 
     // she feeds the firebox as the fight turns on her
@@ -511,7 +516,7 @@ export class TrainFight implements System {
    */
   private fallBack(b: Mob, dt: number): void {
     const g = this.g;
-    const mid = (b.mem.phase ?? 1) === 2;
+    const mid = (b.mem.phase ?? 1) === 2 && !this.cut.hers;
     const f = this.byCar[mid ? CAR.boxcar1 : CAR.tender]![0]!;
     b.mem.perch = mid ? 1 : 0;
     if (b.frame !== f) {

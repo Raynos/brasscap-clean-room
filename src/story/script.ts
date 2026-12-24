@@ -488,6 +488,8 @@ export const SCRIPT: readonly ScriptLine[] = [
   L('52.11', 'bess', 'bellowing, taunting, big', 'Get past my boys first!'),
   L('52.12', 'bess', 'bellowing, proud, fierce', "You ain't touchin' my footplate!"),
   L('52.13', 'bess', 'bellowing, bossy, impatient', 'Boys! Earn your pay!'),
+  L('52.14', 'bess', 'roaring with laughter, pulling away', 'This half is mine!'),
+  L('52.15', 'bess', 'shouting, dismayed, further and further off', "No! No, no! That's MY trick!"),
   // 53. Ma Hobb
   L('53.01', 'hobb', 'sweet, false, certain', 'Honey, you come to the wrong house.'),
   L('53.10', 'hobb', 'a bright, bossy shout', 'Company, boys!'),

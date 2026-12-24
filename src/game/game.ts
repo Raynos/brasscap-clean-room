@@ -63,6 +63,7 @@ import { Mission } from './mission';
 import { Rides } from './rides';
 import { giveRoles } from './roles';
 import { Train } from './train';
+import { BossStage } from './boss-stage';
 import { TrainFight } from './trainfight';
 import { Rpg } from './rpg/rpg';
 import { PlayerState, defaultStorage, deleteSave, newGame, nukeLegacySaves, readMark, readSave, type SaveMark } from './rules';
@@ -121,6 +122,8 @@ export class Game {
   dog!: TownDog;
   /** The Tin Hand crew aboard, Boiler Bess, and the capture. */
   trainFight!: TrainFight;
+  /** The bosses' own shots: how they come in, and the last blow. */
+  bossStage!: BossStage;
   /** The Count: scenes, the opening, the chase, the ending (src/story). */
   story!: Story;
   /** Level, health, bags, quests: everything that is saved. */
@@ -442,6 +445,7 @@ export class Game {
     g.systems.push({ update: (dt) => gauge.update(dt, g.player.pos) });
     g.extras = new Extras(g);
     g.systems.push(g.extras, g.townStage);
+    g.bossStage = new BossStage(g);
     g.trainFight = new TrainFight(g);
     g.systems.push(g.trainFight);
     g.rides = new Rides(g);
@@ -464,6 +468,8 @@ export class Game {
     g.systems.push(new LouRope(g));
     const bells = new DeaconBells(g);
     g.systems.push(bells, new DeaconFall(g, bells));
+    // (after every boss's own system: it plays what they ask for)
+    g.systems.push(g.bossStage);
     g.handcar = new Handcar(g);
     g.systems.push(g.handcar);
     g.horse = new Horse(g);
