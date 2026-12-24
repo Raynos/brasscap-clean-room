@@ -130,3 +130,22 @@ and a jaw on the wardrobe's body. It shows when the lens is within 3.6 m; past
   hold them a thousand times too small, which darkened every eye: `unpack` mends it.
 - `bring(key, look, seed, parent, undefined, name)`: the name in the book is the key.
 - Look: `?foes=heads&first=0&many=4&dist=1.7&at=1.55&up=0&fov=50` (`&say`: mouths).
+
+## Nobody is met in the old body
+
+The faceted bodies of V2 are only for `?oldbody` and for a line that brings no
+files.
+
+- **In a scene.** `story/ahead.ts` `IN_SCENE` names everybody a scene brings.
+  They are sent for a step ahead, and the scene stays behind its black until
+  each can be made. `story/no-dolls.test.ts` reads the sets and fails when one
+  brings somebody the table does not name. They are painted from the first
+  frame, so nothing in a set may reach into the old body's mesh: that threw on
+  the new ones (`props/portrait.ts`).
+- **In the world.** A boss, or an elite with a name, does not stand anywhere
+  until his body can be made (`folk/leaders.ts` `awaited`: `mobs.ts`,
+  `trainfight.ts`, `duels.ts`). He is waited for at most 20 s, or until his
+  files have failed twice; then he comes in the old one, and changes in view
+  between two blows. `mobs/named.test.ts` holds this.
+- **Anybody else** is made with `someone()` (`folk/town.ts`), after
+  `townSettled()`, and not with `buildHumanoid`.
