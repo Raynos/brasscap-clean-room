@@ -10,4 +10,5 @@ it('has each way of laying one layer over another once, and those that were firs
   expect(has({ moving: 'framed', faint: true, cut: 'over', tall: true })).toBe(true);
   expect(has({ moving: '', faint: false, cut: 'even', multiply: true, tall: false })).toBe(true);
   expect(has({ moving: '', faint: false, shadow: true })).toBe(true);
+  expect(has({ moving: '', between: true, faint: false, cut: 'over', multiply: false, tall: true })).toBe(true);
 });

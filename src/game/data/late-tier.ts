@@ -27,11 +27,12 @@ export interface LateRung {
 /**
  * What a level-12 drifter keeps from an average day of dailies, in dollars:
  * three posters and the Mission and the Hanging Houses under the day's rule
- * (about $500), plus what the kills in them drop (about $500), less the
- * quarter that goes on tonics, food and powder (kit.ts CONSUMABLE_SHARE).
+ * (about $500), plus what the kills in them drop (about $700: the whole of the
+ * Tin Hand is in the Houses on such a day), less the quarter that goes on
+ * tonics, food and powder (kit.ts CONSUMABLE_SHARE).
  * late-tier.test.ts checks it against the real numbers.
  */
-export const LATE_DAY_PAY = 750;
+export const LATE_DAY_PAY = 900;
 
 /** The ladder, cheapest first. Every look is an existing one. */
 export const LATE_TIER: readonly LateRung[] = [
