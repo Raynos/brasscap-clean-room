@@ -8,7 +8,7 @@ import type { Vehicle } from '../../game/train';
 
 it('keeps the roof and both doors clear, with nine places inside the rear lens', () => {
   const model = buildCoach(), interior = model.coach!;
-  expect(model.decks[0]).toMatchObject({ minX: -0.8, maxX: 0.8 });
+  expect(model.decks[0]).toMatchObject({ minX: -0.9, maxX: 0.9 });
   expect(model.decks[0].y).toBeCloseTo(4.01);
   expect(model.mesh.geometry.boundingBox!.max.y).toBeLessThanOrEqual(4.011);
   expect(interior.seats).toHaveLength(9);

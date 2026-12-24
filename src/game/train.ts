@@ -17,14 +17,14 @@ import { RollingView } from '../world/props/rolling-view';
 import { stackPuff, stackSparks, steamJet } from '../world/props/rolling-exhaust';
 import { trackPath } from '../world/layout';
 import { poi } from '../world/pois';
-import { buildBoxcar, buildCaboose, buildCoach, buildFlatcar, buildLoco, buildTender, type VehicleModel } from '../world/props/rolling';
+import { buildBoxcar, buildCaboose, buildCoach, buildFlatcar, buildLoco, buildTender, pitchAt, type VehicleModel } from '../world/props/rolling';
 import type { Path } from '../world/spline';
 import type { Game, System } from './game';
 import type { MobFrame } from './mobs/mob';
 import { MOVE } from './player';
 import { CUT } from './bess-logic';
 import { HUNT, QUEEN } from './queen-logic';
-import { Holds, aloft, heldAcross, overDeck } from './train-hold';
+import { Holds, aloft, edgeOf, heldAcross, overDeck } from './train-hold';
 
 /** Query filter: platforms only. */
 const QUERY_PLATFORM = (0xffff << 16) | GROUP.PLATFORM;
@@ -172,6 +172,11 @@ export class Train implements System {
         );
         this.byCollider.set(col.handle, null as unknown as Vehicle);
       }
+      for (const r of c.m.roofs ?? []) {
+        const at: number[] = [];
+        for (const [x, y] of [...r.half, [r.half[r.half.length - 1]![0], r.y0] as const]) for (const s of [-1, 1]) at.push(s * x, y, (r.z ?? 0) - r.hz, s * x, y, (r.z ?? 0) + r.hz);
+        g.physics.world.createCollider(RAPIER.ColliderDesc.convexHull(new Float32Array(at))!.setCollisionGroups(GROUPS_PLATFORM).setFriction(1), body);
+      }
       const top = c.m.decks[0]!;
       const v: Vehicle = {
         model: c.m,
@@ -190,7 +195,7 @@ export class Train implements System {
         pyaw: 0,
         tpos: new THREE.Vector3(),
         tyaw: 0,
-        frame: { node, y: top.y, minX: top.minX, maxX: top.maxX, minZ: top.minZ, maxZ: top.maxZ },
+        frame: { node, y: top.y, minX: top.minX, maxX: top.maxX, minZ: top.minZ, maxZ: top.maxZ, falls: top.falls },
       };
       for (let i = 0; i < body.numColliders(); i++) this.byCollider.set(body.collider(i).handle, v);
       this.vehicles.push(v);
@@ -588,6 +593,27 @@ export class Train implements System {
     return 'end';
   }
 
+  /** Boots on a moving car go as far as the edge one sees, and no further; pushed against, it is felt. (A jump still leaves.) */
+  private holdToEdge(v: Vehicle, dt: number): void {
+    const pl = this.g.player;
+    this.edgeT -= dt;
+    if (this.speed < 3 || this.driving || pl.ghost) return;
+    const l = this.safe;
+    const deck = this.deckOf(v);
+    const x = deck && l.z > deck.minZ && l.z < deck.maxZ && Math.abs(l.y - deck.y - pitchAt(deck, l.x)) < 0.25 ? edgeOf(l.x, deck) : l.x;
+    if (x === l.x) return;
+    // (one that comes down from a jump outside the line is brought in, not put in)
+    l.x += THREE.MathUtils.clamp(x - l.x, -9 * dt, 9 * dt);
+    l.y = Math.max(l.y, deck!.y + pitchAt(deck!, l.x));
+    this.toWorld(v, l, _w);
+    pl.carry(_w.x, _w.y, _w.z, 0);
+    if (this.edgeT > 0) return;
+    this.edgeT = 0.7;
+    this.g.cam.shake(0.12);
+    this.g.vfx.dust(this.toWorld(v, _v.set(l.x + Math.sign(l.x) * 0.25, l.y, l.z), _w), 0.5);
+  }
+  private edgeT = 0;
+
   /** The deck of a car the rider last stood on. */
   private deckOf(v: Vehicle) {
     const l = this.safe;
@@ -821,6 +847,7 @@ export class Train implements System {
       this.hopT -= dt;
       // (a hop leaves the car: nothing is underfoot until it lands)
       if (this.hopT <= 0 && this.hopAcross(on)) on = null;
+      else this.holdToEdge(on, dt);
     } else if (this.riding && (how = this.railed(this.riding))) {
       // walked, rolled or was knocked over the side at speed: the roof keeps its rider (a jump still leaves).
       // Held to the edge, not stopped: they still go along it.
@@ -831,7 +858,13 @@ export class Train implements System {
     if (on && how) {
       this.toLocal(on, pl.pos, _v);
       // (along an end as far as the deck goes and no further: past its corner he walked on over nothing)
+      // (nor along a side further than the car is under them: off the engine's he walked on in the air, past her lamp)
       this.toWorld(on, how === 'side' ? _v.set(this.safe.x, this.safe.y, _v.z) : _v.set(heldAcross(_v.x, this.safe.x, this.deckOf(on)), this.safe.y, this.safe.z), _w);
+      if (how === 'side') {
+        const along = _v.z;
+        if (this.under(_w) === on) this.safe.z = along;
+        else this.toWorld(on, this.safe, _w);
+      }
       pl.carry(_w.x, _w.y, _w.z, 0);
       pl.vel.y = 0;
       pl.impulse.set(0, 0, 0);
