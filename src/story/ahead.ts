@@ -42,7 +42,7 @@ const OVER: Readonly<Record<string, readonly string[]>> = {
   'mq10.1': ['10.12'],
   'mq11.6': ['11.10'],
   'mq12.7': ['12.34', '12.36'],
-  'mq13.2': ['13.07', '13.10', '13.11', '13.12', '13.13'],
+  'mq13.2': ['13.07', '13.10', '13.11'],
   // the Queen: what is called along the roofs, and the roll in the coach she holds up, with the six who answer it
   'mq13.3': SCRIPT.filter((l) => /^99\.(0[13469]|10|2[03-9])/.test(l.id)).map((l) => l.id),
   // the count: the first half of the names in the book, and who answers; countRest() has the others
@@ -53,7 +53,7 @@ const OVER: Readonly<Record<string, readonly string[]>> = {
 
 /** What is said far into a step: fetched as that step begins, and not a step before it. */
 const LATER: Readonly<Record<string, readonly string[]>> = {
-  'mq13.3': ['99.21', '99.22', '99.30', '99.31'],
+  'mq13.3': ['13.12', '13.13', '99.21', '99.22', '99.30', '99.31'],
 };
 
 /** Whose shouts are whose: the number each boss's begin with. They are fetched when he is near, whatever the quests say: he
