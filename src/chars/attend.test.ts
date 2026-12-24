@@ -32,7 +32,7 @@ test('a head left to itself looks about; one that speaks to somebody stays with 
   expect(free.most - free.least).toBeGreaterThan(40);
   for (const seat of [null, { y: 0.4725, z: 0 }]) {
     anim.seat = seat;
-    for (const to of [-1, -0.5, 0, 0.5, 1]) {
+    for (const to of [-1.1, -0.5, 0, 0.5, 1.1]) {
       anim.attend = to;
       const s = watch(pl);
       expect(Math.abs(s.least - to * DEG), `seat ${!!seat}, to ${to}`).toBeLessThan(15);

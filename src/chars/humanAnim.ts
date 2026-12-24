@@ -1708,10 +1708,10 @@ export class HumanAnim {
     rot[B.head * 3] += -this.pitchSm * 0.4 * own;
     if (this.attended > 0.001) {
       const sum = (axis: number) => rot[B.hips * 3 + axis]! + rot[B.spine * 3 + axis]! + rot[B.chest * 3 + axis]! + rot[B.neck * 3 + axis]! + rot[B.head * 3 + axis]!;
-      // (nods and small shakes stay as they are: only what goes past them is taken back)
-      const past = (v: number, free: number, most: number) => THREE.MathUtils.clamp(Math.sign(v) * Math.max(0, Math.abs(v) - free), -most, most);
-      const round = past(this.attendYaw - sum(1), 0.1, 1.3) * this.attended;
-      const up = past(-sum(0), 0.16, 1) * this.attended;
+      // (nods and small shakes stay as they are: only what goes past them is taken back, all of it)
+      const past = (v: number, free: number) => Math.sign(v) * Math.max(0, Math.abs(v) - free);
+      const round = past(this.attendYaw - sum(1), 0.1) * this.attended;
+      const up = THREE.MathUtils.clamp(past(-sum(0), 0.16), -1, 1) * this.attended;
       rot[B.neck * 3 + 1] += round * 0.45;
       rot[B.head * 3 + 1] += round * 0.55;
       rot[B.neck * 3] += up * 0.4;
