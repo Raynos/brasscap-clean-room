@@ -23,6 +23,7 @@ import { BLADE_UP, CLEAR, DROP_AFTER, DROP_NEAR, FEEL_EVERY, RISE_REACH, bladeRe
 import { SWEEP } from './queen-foe';
 import { tailCrosses } from '../../chars/queenMoves';
 import type { Attack, Hazard, MobBrain, MobView, PlayerSense } from './types';
+import { LOST } from './lost-logic';
 
 /** What a mob needs from the world around it (the Mobs manager provides it). */
 export interface MobHost {
@@ -595,6 +596,14 @@ export class Mob implements MobView {
   putHome(): void {
     this.pos.set(this.home.x, this.home.y, this.home.z);
     this.vel.set(0, 0, 0);
+  }
+  /** Lost to the drifter for a minute (lost-logic.ts): back to its own place, and roused if it lies under the ground. */
+  startAgain(): void {
+    if (this.dead || this.invulnerable || this.cur) return;
+    if (this.wyrm || Math.hypot(this.pos.x - this.home.x, this.pos.z - this.home.z) > LOST.strayed || Math.abs(this.pos.y - this.home.y) > 3) this.putHome();
+    if (!this.burrowed) return;
+    this.mem.letGo = 0;
+    this.alerted = true;
   }
   bark(text: string): void {
     this.host.bark(this, text);
@@ -1520,7 +1529,7 @@ export class Mob implements MobView {
       nx += vx * dt;
       nz += vz * dt;
     }
-    let gy = this.burrowed ? ph.groundY(nx, this.pos.y + 1.3, nz, 12) : this.ground(nx, nz);
+    let gy = this.burrowed ? this.floorOver(nx, nz) : this.ground(nx, nz);
     // (a burrower goes under walls, so nothing stops it at the knee: a floor or a
     // footing in its way is a step up it cannot take, or it surfaces on a roof.
     // It goes round instead, to the side it favours, and changes its mind if that side is shut.)
@@ -1528,7 +1537,7 @@ export class Mob implements MobView {
       for (let k = 0; k < 2; k++) {
         const px = this.pos.x - (vz / sp) * this.skirt * sp * dt;
         const pz = this.pos.z + (vx / sp) * this.skirt * sp * dt;
-        const g2 = ph.groundY(px, this.pos.y + 1.3, pz, 12);
+        const g2 = this.floorOver(px, pz);
         if (g2 > -Infinity && g2 <= this.pos.y + 0.45 && g2 >= this.pos.y - 2.6) {
           nx = px;
           nz = pz;
@@ -1554,7 +1563,7 @@ export class Mob implements MobView {
       // goes under the rock, and the flag it surfaced with would hold it there)
       this.blocked = true;
       this.vel.x = this.vel.z = 0;
-      const here = this.burrowed ? ph.groundY(this.pos.x, this.pos.y + 1.3, this.pos.z, 12) : this.ground(this.pos.x, this.pos.z);
+      const here = this.burrowed ? this.floorOver(this.pos.x, this.pos.z) : this.ground(this.pos.x, this.pos.z);
       if (off && this.deck && here < this.home.y - keeps) {
         // (shouldered over the lip by another of them: back to where it last stood)
         this.pos.x = this.stood.x;
@@ -1621,6 +1630,17 @@ export class Mob implements MobView {
       }
     }
     return gy;
+  }
+
+  /**
+   * The floor a burrower is under at (x, z), or -Infinity where that is in the rock. It goes under what is built, but
+   * a gallery's wall it climbed from the inside, half a metre a step, and lay on top of the roof, four metres over
+   * the floor: no tread was felt there and no shot got to it, and quest 12 could not be finished.
+   */
+  private floorOver(x: number, z: number): number {
+    const ph = this.host.physics;
+    const y = ph.groundY(x, this.pos.y + 1.3, z, 12);
+    return y > -Infinity && ph.rock.inside(x, y + 0.4, z) ? -Infinity : y;
   }
 
   private settle(gy: number, dt: number): void {
