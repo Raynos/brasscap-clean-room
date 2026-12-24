@@ -6,7 +6,7 @@ import { bus } from '../core/events';
 import { input } from '../input';
 import { arena, DT, type Arena } from './arena.node';
 import { BossStage } from './boss-stage';
-import { burnt, CLOSES, inRing, LOU, LOU_AT, MORE, PASS, PULL, RING, width } from './lou-logic';
+import { burnt, CLOSES, inRing, LOU, LOU_AT, MORE, PASS, PULL, RING, stood, width } from './lou-logic';
 import { LouRing } from './lou-ring';
 import type { Mob } from './mobs/mob';
 import { QuestLog } from './quests/questlog';
@@ -140,8 +140,14 @@ describe("Lariat Lou's ring", () => {
     blows = 0;
     const r = width(ring.t);
     a.player.teleport(ring.c.x, 0, ring.c.z + r, 0);
+    // (it says of itself that it is a fire, and an old one: a judge counted one burn as a blow of his with no warning)
+    const how: (number | undefined)[] = [];
+    const was = a.mobs.hurtPlayer;
+    a.mobs.hurtPlayer = (by, k, o) => (how.push(o?.stood), was.call(a.mobs, by, k, o));
     step(1.5);
+    a.mobs.hurtPlayer = was;
     expect(blows).toBeGreaterThan(0);
+    for (const x of how) expect(x).toBeGreaterThan(1);
     expect(Math.abs(Math.hypot(a.player.pos.x - ring.c.x, a.player.pos.z - ring.c.z) - width(ring.t))).toBeGreaterThan(0.6);
   });
 
@@ -323,5 +329,10 @@ describe('the numbers of it', () => {
     expect(inRing(0, RING.r, RING.r, 1, 0, 1)).toBe(true);
     expect(inRing(0, -RING.r, RING.r, 1, 0, 1)).toBe(false);
     expect(inRing(0, RING.r - 3, RING.r, 1, 0, 1)).toBe(false);
+  });
+  it('says how long it has burnt at a place, which is all the warning a fire gives', () => {
+    expect(stood(0, RING.r, 0, 0, 1)).toBe(0);
+    expect(stood(0, RING.r, burnt(2), 0, 1)).toBeCloseTo(2 - (RING.behind * RING.r) / RING.pace);
+    expect(stood(RING.r, 0, burnt(2), 0, -1)).toBe(0);
   });
 });

@@ -13,7 +13,7 @@ import { alone } from './boss-alone';
 import type { Finish, Intro } from './boss-stage';
 import { Fires } from './fires';
 import type { Game, System } from './game';
-import { burnt, CLOSES, inRing, keeps, LOU, LOU_AT, MORE, PAR, PASS, PULL, RING, STRAY, width } from './lou-logic';
+import { burnt, CLOSES, inRing, keeps, LOU, LOU_AT, MORE, PAR, PASS, PULL, RING, STRAY, stood, width } from './lou-logic';
 import { RiderBody } from './mobs/body';
 import type { Mob } from './mobs/mob';
 import { sag } from './lariat-logic';
@@ -636,7 +636,7 @@ export class LouRing implements System {
       g.vfx.burst(_b.set(p.x, p.y + 1, p.z), SNAP);
       // (it burns them for that, but no oftener than standing in it would. It threw them out again the same moment, and burnt them
       // both ways: 60 burns, and the bot dead three times)
-      if (g.player.iframes <= 0 && this.thrownT <= 0) g.mobs.hurtPlayer(m, 0.2, { kind: 'blast' });
+      if (g.player.iframes <= 0 && this.thrownT <= 0) g.mobs.hurtPlayer(m, 0.2, { kind: 'blast', stood: 9 });
       if (this.thrownT <= 0) this.thrownT = 1.5;
       this.burnT = 0.6;
       return;
@@ -646,7 +646,7 @@ export class LouRing implements System {
     if (this.burnT > 0) return;
     this.burnT = 0.6;
     // (shut in with it, somebody driven back by a horse runs into it again and again: it throws them each time, and burns them now and then)
-    if (this.state !== 'ring' || this.thrownT <= 0) g.mobs.hurtPlayer(m, this.state === 'pull' ? 0.5 : 0.35, { kind: 'blast' });
+    if (this.state !== 'ring' || this.thrownT <= 0) g.mobs.hurtPlayer(m, this.state === 'pull' ? 0.5 : 0.35, { kind: 'blast', stood: this.shut ? 9 : stood(dx, dz, lit, this.from, this.way) });
     if (this.state === 'ring' && this.thrownT <= 0) this.thrownT = 1.5;
     // (back in, or on out, whichever way he was over the middle of it)
     // (while he pulls it closes over whoever stands at it: in, always)

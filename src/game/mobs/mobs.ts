@@ -483,7 +483,8 @@ export class Mobs implements System, MobHost {
   }
 
   // ================================================================ MobHost
-  hurtPlayer(m: Mob, mult: number, o: { knockback?: number; kind?: 'melee' | 'shot' | 'blast' } = {}): boolean {
+  /** `stood`: it is no blow of theirs but fire on the ground, and has burnt there for so many seconds (the checks count that as its warning). */
+  hurtPlayer(m: Mob, mult: number, o: { knockback?: number; kind?: 'melee' | 'shot' | 'blast'; stood?: number } = {}): boolean {
     return this.hurtPlayerRaw(m.level, m.dmgMult, mult, m.wpos, m.def.id, o.knockback ?? 0, o.kind === 'melee' ? m : undefined);
   }
 
