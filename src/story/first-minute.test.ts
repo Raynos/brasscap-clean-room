@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { input } from '../input';
 import { buildBoxcar, buildCaboose, buildCoach, buildFlatcar } from '../world/props/rolling';
-import { Opening } from './opening';
+import { HOLD_MOST, Opening } from './opening';
 import { IDLE } from './opening-logic';
 
 const DT = 1 / 20;
@@ -123,7 +123,7 @@ describe('somebody at the engine before the country is in', () => {
     const r = roof();
     const hand = vi.fn(), went: unknown[] = [];
     r.op.hand = hand;
-    Object.assign(r.op, { walked: true, holding: false, more: 0, lullFor: 0 });
+    Object.assign(r.op, { walked: true, holding: false, more: 0, lullFor: 0, heldFor: 0 });
     const g = r.op.g;
     g.terrain = { finishGround() {} };
     g.late = { solid: false };
@@ -148,19 +148,31 @@ describe('somebody at the engine before the country is in', () => {
         if (m.frame === r.frames[1] && !m.dead) { m.dead = true; reached++; }
       }
     };
-    r.run(30, step);
+    r.run(HOLD_MOST - 1, step);
     expect(r.hints).toEqual(['Hold the tender. They are coming over the roofs']);
     expect(r.barks).toEqual([]);
     expect(reached).toBeGreaterThan(1);
     expect(hand).not.toHaveBeenCalled();
-    r.run(90, step);
     expect(went.length).toBeLessThanOrEqual(4);
     // the country stands, but not the last of its rock: not yet
     g.late.solid = true;
-    r.run(1, step);
+    r.run(0.5, step);
     expect(hand).not.toHaveBeenCalled();
     delete g.terrain.finishGround;
     r.run(DT, step);
+    expect(hand).toHaveBeenCalled();
+  });
+
+  it('is not held there for ever by a line that brings nothing', () => {
+    const r = roof();
+    const hand = vi.fn();
+    Object.assign(r.op, { hand, walked: true, holding: false, more: 4, lullFor: 0, heldFor: 0 });
+    r.op.g.terrain = { finishGround() {} };
+    r.op.g.late = { solid: false };
+    r.op.g.train.riding = r.cars[1];
+    r.run(HOLD_MOST - 1);
+    expect(hand).not.toHaveBeenCalled();
+    r.run(2);
     expect(hand).toHaveBeenCalled();
   });
 

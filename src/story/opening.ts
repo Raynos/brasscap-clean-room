@@ -31,6 +31,8 @@ const DUST = 0.5;
 const HAZE = 0.0016;
 /** Which cars the lookouts stand on (from the engine: 0), and how far along. */
 const LOOKOUTS: readonly [car: number, z: number][] = [[5, 0.5], [3, 0], [2, 1]];
+/** The longest the tender is held (s). */
+export const HOLD_MOST = 30;
 /** Whoever is at the engine before the country is in holds the tender till it is: at most so many more come at them, from
  *  this car (too far back to be seen through the gust), so long after the one before is down (s). */
 const MORE = { most: 4, car: 5, z: 0.5, after: 2.5 } as const;
@@ -353,6 +355,8 @@ export class Opening {
   private holding = false;
   private more = 0;
   private lullFor = 0;
+  /** So long the tender has been held (s). */
+  private heldFor = 0;
 
   /** On a slow line somebody quick is at the engine before the country is there. The story waits for it in play: a black picture in the middle of it looked like a crash. */
   private holdOn(dt: number): void {
@@ -470,7 +474,8 @@ export class Opening {
 
     // ---- the tender
     if (v && tr.vehicles.indexOf(v) <= 1 && pl.grounded) {
-      if (this.landed) this.hand();
+      // (nobody holds it for ever: on a line that brings nothing the story goes on, and waits before the bank, as it always did)
+      if (this.landed || (this.heldFor += dt) > HOLD_MOST) this.hand();
       else this.holdOn(dt);
     }
   }
