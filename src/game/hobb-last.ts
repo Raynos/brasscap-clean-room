@@ -40,6 +40,12 @@ export const BANGS = [
   { at: 1, x: 0.3, y: 3.6, z: -7.4, r: 15 }, { at: 1.75, x: -3.6, y: 0.9, z: -3, r: 5 }, { at: 2.35, x: 3, y: 0.9, z: -3.8, r: 5 },
 ] as const;
 const BIG = 6;
+/**
+ * And the fire of it goes up the rock, one ball over the other, higher than the frame of a phone held upright: seconds
+ * after the first bang, and where from her own feet (m). (No ball may be drawn wider than a sixth of its way off, so one
+ * great one is no bigger than a small one: it is the pile of them that is tall.)
+ */
+export const CLIMBS = Array.from({ length: 7 }, (_, i) => ({ at: 0.5 + 0.12 * i, x: 0.9 * Math.sin(i * 2.2), y: 2.8 + 1.35 * i, z: -4.6 - 0.25 * i }));
 
 /** What she had left, two abreast and two high, going back from her: x, y, z from her feet. */
 const STACK: readonly (readonly [number, number, number])[] = [
@@ -272,6 +278,7 @@ export class HobbLast {
       }
       m.body.root.visible = false;
       BANGS.forEach((b, i) => past(LAST.goes + b.at) && this.bang(b, i));
+      CLIMBS.forEach((c, i) => past(LAST.goes + c.at) && this.climbs(c, i));
       this.stand(t > LAST.falls + 0.9 ? HAT : SHE);
       // over his shoulder, all of it going away from us; and down to where the hat comes
       const k = THREE.MathUtils.smoothstep(t, LAST.falls, LAST.down);
@@ -315,6 +322,13 @@ export class HobbLast {
     g.hitstop(0.06);
   }
 
+  private climbs(c: (typeof CLIMBS)[number], i: number): void {
+    const v = this.g.vfx;
+    _a.set(SHE.x + c.x, DECK.y + c.y, SHE.z + c.z);
+    v.burst(_a, TOWER);
+    if (i % 2) v.burst(_a, SOOT);
+  }
+
   /** Both arms round it. */
   private holds(m: Mob): void {
     const anim = (m.body as HumanBody).anim;
@@ -346,3 +360,5 @@ export class HobbLast {
 export const FIZZ = { n: 2, speed: [0.6, 2.6] as [number, number], dir: UP, cone: 1.2, life: [0.15, 0.4] as [number, number], size: [0.02, 0.05] as [number, number], color: [7, 4.2, 1.2] as [number, number, number], gravity: 5 };
 const BALL = { shape: 'fire' as const, n: 5, spread: 1, speed: [1.5, 6] as [number, number], dir: UP, cone: 1.2, life: [0.7, 1.3] as [number, number], size: [1, 2] as [number, number], grow: 1.7, color: [1, 1, 1] as [number, number, number], drag: 3, up: 1.8 };
 const COLUMN = { shape: 'smoke' as const, n: 3, spread: 1, speed: [2, 5] as [number, number], dir: UP, cone: 0.7, life: [3, 4.6] as [number, number], size: [1, 2] as [number, number], grow: 2.4, color: [0.2, 0.13, 0.12] as [number, number, number], drag: 1.3, up: 3.4, gravity: -0.8 };
+const TOWER = { shape: 'fire' as const, n: 3, spread: 1.5, speed: [0.6, 2.4] as [number, number], dir: UP, cone: 1.1, life: [0.9, 1.5] as [number, number], size: [1.5, 2.2] as [number, number], grow: 1.6, color: [1, 1, 1] as [number, number, number], drag: 1.6, up: 2.6 };
+const SOOT = { shape: 'smoke' as const, n: 3, spread: 1.8, speed: [1, 3] as [number, number], dir: UP, cone: 0.7, life: [2.6, 3.8] as [number, number], size: [1.4, 2.2] as [number, number], grow: 2, color: [0.14, 0.09, 0.09] as [number, number, number], drag: 1.2, up: 3, gravity: -0.6 };

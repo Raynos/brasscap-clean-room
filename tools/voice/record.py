@@ -502,6 +502,25 @@ def last_sound(take, file, tempo=1.0):
     return round(min(end, whole_end), 1), round(min(start, whole_start), 1)
 
 
+def alike(take, file, tempo=1.0):
+    """Is the file this take at all? How alike their waves are at best, and their loudness curves (0 to 1). Another take of the
+    same words: 0.12 and 0.6 at most; the right one, cut, levelled and put into mp3: 0.18 and 0.65 at least (545 files)."""
+    import numpy as np
+
+    x, y = sound(take, f"atempo={tempo}" if tempo != 1 else "anull"), sound(file)
+
+    def curve(v):
+        e = 20 * np.log10(np.sqrt((v[: len(v) // 160 * 160].reshape(-1, 160) ** 2).mean(1)) + 1e-5)
+        e = np.maximum(e - e.max(), -40)
+        return e - e.mean()
+
+    def best(a, b, size):
+        n = 1 << int(np.ceil(np.log2(len(a) + len(b))))
+        return float(size(np.fft.irfft(np.fft.rfft(a, n) * np.conj(np.fft.rfft(b, n)), n)).max() / np.sqrt((a**2).sum() * (b**2).sum() + 1e-9))
+
+    return best(x, y, np.abs), best(curve(x), curve(y), lambda c: c)
+
+
 def files(*args):
     """Everything that ships, as it ships: its words, its beginning and its last sound, its peak, and its length in the game's own table.
     files [ends] [--in=folder] [line ...]     `ends`: without the listening, which takes a second a line. Leaves 1 if anything is red."""
@@ -519,7 +538,12 @@ def files(*args):
         secs = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(f)], capture_output=True, text=True).stdout)
         if abs(secs - table[k]["secs"]) > 0.12:
             bad.append(f"is {secs:.2f} s, and {table[k]['secs']} in the game's table")
-        if v and v["text"] == l["text"] and (OUT / v["take"]).exists():
+        if not v or not v["ok"] or v["text"] != l["text"]:
+            bad.append("there is no good take of these words")
+        elif (OUT / v["take"]).exists():
+            wave, curve = alike(OUT / v["take"], f, TEMPO.get(l["id"], 1))
+            if wave < 0.15 or curve < 0.62:
+                bad.append(f"is not the take that was chosen ({wave:.2f}, {curve:.2f})")
             end, start = last_sound(OUT / v["take"], f, TEMPO.get(l["id"], 1))
             if end > 3:
                 bad.append(f"its last sound is {end:.0f} dB down")

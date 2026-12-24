@@ -13,7 +13,7 @@ is a window of the phone's size on a computer, not a phone in a hand.
 
 | What happens                | What must happen              | Proof          |
 |-----------------------------|-------------------------------|----------------|
-| Hidden 10 s                 | goes on, the sound too        | picture only   |
+| Hidden for a minute         | goes on, the sound too        | U hidden       |
 | Hidden 10 minutes           | the same                      | not yet        |
 | Hidden over an hour         | the same, or comes back alone | not yet        |
 | Tab thrown out by Chrome    | in play again, not the title  | not yet        |
@@ -52,6 +52,7 @@ is a window of the phone's size on a computer, not a phone in a hand.
 | On the roofs of the opening | on the same roof              | U scene        |
 | In a boss fight             | same spot, step kept          | not yet        |
 | In a fall                   | on the ground he left         | U reload       |
+| Placed by the game, no step | where he was placed           | U raid         |
 | In a talk or a shop         | beside them, nothing lost     | U talk         |
 | In the saddle               | in the saddle                 | U horse        |
 | On the moving train         | on the same car               | U train        |
@@ -97,8 +98,23 @@ after the first ten minutes nothing may climb from quarter to quarter.
 
 | Count                       | Where                         | Result         |
 |-----------------------------|-------------------------------|----------------|
-| JS heap after collection    | GitHub, 135 minutes           | not yet        |
-| Bodies, shapes, looks       | GitHub, 135 minutes           | not yet        |
-| Sound nodes, DOM nodes      | GitHub, 135 minutes           | not yet        |
+| JS heap after collection    | GitHub, 135 minutes           | 40 min: +32 MB |
+| Bodies, shapes, looks       | GitHub, 135 minutes           | looks up 27%   |
+| Sound nodes, DOM nodes      | GitHub, 135 minutes           | 40 min, flat   |
 | Textures, buffers, bytes    | here, full window             | not yet        |
 | Longest frames              | here, full window             | not yet        |
+
+## Left for the next version
+
+- Two hours in a row, with or without drawing, have not been played. The
+  longest run that counted was 40 minutes on GitHub (run 51543104512, commit
+  6b569c84): sound nodes flat, the heap from 105 to 137 MB, level for the last
+  20 minutes. `long.yml` plays 135 minutes when `ci/long` is pushed.
+- The heap grows with the chapters (mq05 109 MB, mq07 132 to 139). What is
+  kept is not known. The build of 23 Dec held about 20 MB less in mq07.
+- Chrome never let go of a decoding context: one is kept for each kind of file
+  now (`src/audio/decode.ts`). `sound-leak.mjs` has not yet measured loops,
+  calls, places, the train and stings one by one.
+- Nobody has seen: a tab hidden for ten minutes or more, a tab the browser
+  threw out, a real laptop sleep, page zoom, a card lost in a scene other than
+  Bess's and Hobb's, Safari, Firefox, or a real phone.

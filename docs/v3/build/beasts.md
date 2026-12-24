@@ -85,7 +85,7 @@ mark is 180 to 240 s, by more that happens and not by more health.
 | Bess         | 112 s *     | a third trick                           |
 | The Deacon   | 135 s       | something the drifter does with the bell |
 | Old Thunder  | 135 s       | a beat before the ride; see below       |
-| Ma Hobb      | 250 s       | nothing                                 |
+| Ma Hobb      | 221 s       | the strong gun: 101 to 162 s            |
 
 \* Not a whole fight: health kept full, the shooter put on her roof. With a
 weak gun 158 s, with a strong one 82 s.
@@ -97,3 +97,9 @@ weak gun 158 s, with a strong one 82 s.
   the ground beside them, to be picked up.
 - **All seven in a row:** the same ring on the ground, the same "Get clear",
   the same pause before "Open". What repeats is to be changed.
+- **Ma Hobb's last explosion** was made taller on the last morning; how fast
+  it draws at its wildest is not measured since.
+- **The keg on her chain:** a bot with a person's hands did not reach the rain
+  butt in one fight of three. Watch a person do it.
+- **Crowe and the rest** are switched in `src/game/boss-on.ts`; `?bosses=all`
+  shows those that are off.
