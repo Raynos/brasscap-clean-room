@@ -17,6 +17,7 @@ import { dailyNotice } from './notices';
 import { hintDevice } from './hint-device';
 import { PanelFocus } from './panel-focus';
 import { WantsPanel } from './wants-panel';
+import { inTrunk, stow, stowable, trunkRoom, unstow } from '../game/data/trunk';
 import { GunGuide } from './gun-guide';
 import { bus } from '../core/events';
 import { railMask } from '../game/extras/rail-sites';
@@ -69,6 +70,8 @@ function stockSummary(def: AnyItemDef, st: PlayerState): string {
 
 export type PanelName = 'map' | 'bags' | 'quests' | 'character' | 'chat' | 'pause';
 type Mode = PanelName | 'shop';
+/** A shop of one's own: the sheet of a shop, and nothing is paid. */
+const TRUNK = 'trunk';
 
 export interface PanelDeps {
   payroll?: () => Payroll;
@@ -1615,11 +1618,11 @@ export class Panels {
       case 'shop': {
         const shop = getShop(this.shop.id);
         const npc = getNpc(this.shop.npc);
-        title = shop?.name ?? 'Store';
-        sub = npc ? `${npc.name} · ${npc.role}` : '';
+        title = this.shop.id === TRUNK ? 'Your trunk' : shop?.name ?? 'Store';
+        sub = this.shop.id === TRUNK ? 'Room nine, the Mesa House' : npc ? `${npc.name} · ${npc.role}` : '';
         tabs = this.tabsHtml([
-          ['buy', 'Buy', -1],
-          ['sell', 'Sell', -1],
+          ['buy', this.shop.id === TRUNK ? 'In the trunk' : 'Buy', -1],
+          ['sell', this.shop.id === TRUNK ? 'In your bags' : 'Sell', -1],
           ...(this.shop.id === 'shop_gunsmith' ? [['fit', 'Fit gun', -1] as [string, string, number]] : []),
         ], this.shop.tab);
         html = this.shopHtml();
@@ -2510,6 +2513,7 @@ export class Panels {
 
   private qtyMax(): number {
     const st = this.deps.state;
+    if (this.shop.id === TRUNK) return 1;
     const sel = this.shop.sel;
     if (!sel) return 1;
     if (this.shop.tab === 'buy') {
@@ -2545,7 +2549,45 @@ export class Panels {
       <div class="rows">${list || this.emptyHtml('hat', 'No gun in hand', 'Equip a gun, then bring it to Fitch.')}</div></div>`;
   }
 
+  /** The trunk in room nine: what is in it, what is in the bags, and a stack goes from the one to the other. */
+  private trunkHtml(): string {
+    const st = this.deps.state;
+    const out = this.shop.tab === 'buy';
+    const from = out ? inTrunk(st) : st.save.bags;
+    const list = from.map((s, i) => {
+      const def = getDef(s.id);
+      if (!def) return '';
+      const no = !out && !stowable(s.id);
+      return `<button type="button" class="row stk ${no ? 'locked' : ''} ${this.shop.sel === String(i) ? 'on' : ''}" data-act="stock" data-arg="${i}">${tile(def, { count: s.count })}<span class="rw-t"><b style="color:${RARITY_COLOR[def.rarity]}">${esc(def.name)}</b><small>${typeLine(def)}</small></span>${no ? '<span class="lv">Keep it by you</span>' : ''}</button>`;
+    }).join('') || (out ? this.emptyHtml('bags', 'An empty trunk', 'Put in what you want to keep and not carry.') : this.emptyHtml('bags', 'Empty saddlebags', 'Nothing to put in.'));
+    const s = this.shop.sel !== null ? from[Number(this.shop.sel)] : undefined;
+    const def = s && getDef(s.id);
+    const can = !!s && (out || stowable(s.id));
+    return this.split({
+      cls: 'shop',
+      top: `<div class="bg-cap"><span class="lbl">Trunk</span><b>${inTrunk(st).length}</b><span class="of">/ ${trunkRoom(st)}</span></div><div class="bg-cap"><span class="lbl">Bags</span><b>${st.inv.used}</b><span class="of">/ ${st.inv.capacity}</span></div>`,
+      list: `<div class="rows">${list}</div>`,
+      detail: s && def ? this.itemCard(def, { count: s.count, compare: targetSlot(def, st) }) : '',
+      key: s ? `t${this.shop.tab}${this.shop.sel}:${s.id}` : '',
+      foot: s && def ? `<button type="button" class="pb pri grow" data-act="${out ? 'buy' : 'sell'}" data-arg="${s.id}" ${can ? '' : 'disabled'}>${out ? 'Take it out' : can ? 'Put it in' : 'Keep it by you'}</button>` : '',
+      empty: this.emptyHtml('bags', 'Your trunk', out ? 'Pick something to take out.' : 'Pick something from your saddlebags to put in.'),
+    });
+  }
+
+  private moveTrunk(): void {
+    const st = this.deps.state;
+    const out = this.shop.tab === 'buy';
+    if (this.shop.sel === null) return;
+    const n = (out ? unstow : stow)(st, Number(this.shop.sel));
+    if (n) this.shop.sel = null;
+    this.deps.play(n ? 'loot' : 'ui_click');
+    if (!n) this.flash(out ? 'Your saddlebags are full' : 'The trunk is full', true);
+    else this.deps.requestSave?.();
+    this.render(false);
+  }
+
   private shopHtml(): string {
+    if (this.shop.id === TRUNK) return this.trunkHtml();
     const st = this.deps.state;
     const tab = this.shop.tab;
     if (tab === 'fit') return this.fitList();
@@ -2626,6 +2668,7 @@ export class Panels {
   }
 
   private doBuy(): void {
+    if (this.shop.id === TRUNK) return this.moveTrunk();
     const st = this.deps.state;
     const id = this.shop.sel;
     if (!id) return;
@@ -2644,6 +2687,7 @@ export class Panels {
   }
 
   private doSell(): void {
+    if (this.shop.id === TRUNK) return this.moveTrunk();
     const st = this.deps.state;
     if (this.shop.sel === null) return;
     const i = Number(this.shop.sel);

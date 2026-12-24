@@ -159,8 +159,9 @@ export class Rooms {
       if (left.length) out.push({ label: 'What was left for me?', choose: () => this.fetch(left, today) });
       const next = D.nextDebt(flags);
       if (next) out.push({ label: `Tear up ${next.whose}’s paper · $${next.owed}`, choose: () => this.tear(next) });
-      return out;
+      return [...out, ...g.extras.wants.offers(room, TELLERS[room].name)];
     }
+    if (room === 'hotel') return g.extras.wants.offers(room, TELLERS[room].name);
     if (room === 'assay') {
       const next = D.nextSheet(flags, this.stage);
       return next ? [{ label: `Buy ${next.name} · $${next.cost}`, choose: () => this.buySheet(next) }] : [];
@@ -193,8 +194,9 @@ export class Rooms {
     this.was.soaked = D.BATH.lasts;
   }
 
-  private sleep(): void {
-    if (this.g.mobs.inCombat || !this.pay(D.BED.cost)) return;
+  /** In the house's bed, or in one's own (extras/wants.ts), which costs nothing. */
+  sleep(cost: number = D.BED.cost): void {
+    if (this.g.mobs.inCombat || (cost && !this.pay(cost))) return;
     D.begin(this.g.state.save, D.BED);
     this.night(2.2);
     this.g.state.heal(this.g.state.maxHp);

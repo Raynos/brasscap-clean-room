@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bus } from '../core/events';
-import { getWant, hasWant, saving, WANTS } from '../game/data/wants';
+import { getWant, hasWant, saving, shown, WANTS } from '../game/data/wants';
 import { PlayerState } from '../game/rules/player-state';
 import { WantsPanel } from './wants-panel';
 
@@ -64,6 +64,6 @@ describe('the shelves and the Journal', () => {
     state.setFlag('train_owned', 1);
     expect(p.posters()).toContain('want-buy" data-arg="whistle"');
     const page = p.journal(null, true);
-    for (const x of WANTS) expect(page.list.includes(`want:${x.id}"`), x.id).toBe(!x.soon && !hasWant(state, x.id));
+    for (const x of WANTS) expect(page.list.includes(`want:${x.id}"`), x.id).toBe(shown(state, x) && !hasWant(state, x.id));
   });
 });

@@ -5,20 +5,29 @@ import * as THREE from 'three';
 import { MeshBuilder } from '../../chars/build';
 import { bus } from '../../core/events';
 import type { Game } from '../game';
-import { buyWant, getWant, hasWant, rungs, SAVING, saveFor, saving, shown, wantFlag, whyNot } from '../data/wants';
+import { buyWant, drawStake, getWant, hasWant, rungs, SAVING, saveFor, saving, shown, stakeDue, wantFlag, whyNot } from '../data/wants';
 import { input } from '../../input';
 import { photograph } from '../../ui/photograph';
 import { SPOTS, type Solid } from '../data/want-spots';
 import { stageOf } from '../data/town-stages';
+import { BED, worth } from '../data/doors';
 import { requestSave } from './common';
 import { Fireworks } from './fireworks';
 import { Major } from './major';
 import { Pup } from './pup';
+import { HOOKS, onTheGlass, PILLOW, roomNine, roomSolids, toLet, TRUNK, UP as UPSTAIRS } from './room-nine';
 import { brassPlate, coatStand, cupOnBar, framed, isPlate, jimsGrave, longCoat, mareBell, rimBench, rocketCrate, stake, stoneTrough, townBoard, townClock } from './want-shapes';
 
 /** The saloon and the store stand on this side of Main Street, their fronts to the west (world/places/brasscap.ts). */
 const EAST_X = 238.6;
 const WEST = -Math.PI / 2;
+/** The Mesa House is across the way. */
+const HOUSE = { x: 217.4, z: 78, yaw: Math.PI / 2 };
+const BANK_Z = 61.8;
+/** Whose things are on the wall: the ones that were brought in. */
+const taken = (g: Game): string[] => HOOKS.filter((id) => g.state.save.quests[`bounty_${id}`]?.state === 'done');
+/** The card is up while the landing is still being painted; the walls go up from the third stage of the town on, when it is sold (held-rooms.ts `hotel:mine`). */
+const roomThere = (g: Game): boolean => shown(g.state, getWant('room')!);
 const UP = new THREE.Vector3(0, 1, 0);
 const FLOOR = 0.34;
 /** In the saloon's frame (world/places/rooms.ts): the bar's face and top, and the back wall the piano is against. */
@@ -146,6 +155,25 @@ const PLACES: Place[] = [
     },
     solids: ({ state }) => (hasWant(state, 'fireworks') ? SPOTS.fireworks.solids : []),
   },
+  {
+    ...HOUSE, far: 32,
+    state: (g) => (roomThere(g) ? `${hasWant(g.state, 'room')}${hasWant(g.state, 'bed')}${hasWant(g.state, 'wall') && taken(g)}` : ''),
+    build(m, g) {
+      if (!roomThere(g)) return;
+      if (!hasWant(g.state, 'room')) toLet(m);
+      else roomNine(m, { bed: hasWant(g.state, 'bed'), wall: hasWant(g.state, 'wall'), taken: taken(g) });
+    },
+    solids: (g) => (roomThere(g) && hasWant(g.state, 'room') ? roomSolids(hasWant(g.state, 'bed')) : []),
+  },
+  {
+    x: EAST_X, z: BANK_Z, yaw: WEST, far: 40,
+    state: ({ state }) => `${hasWant(state, 'stake')}`,
+    build(m, { state }) {
+      if (!hasWant(state, 'stake')) return;
+      m.translate(-2.65, FLOOR + 1.62, 0.035);
+      onTheGlass(m);
+    },
+  },
 ];
 
 /** Three notes of her own, and the gap after each, seconds. (Sam's four are Sam's: story/story.ts.) */
@@ -218,6 +246,18 @@ export class Wants {
       enabled: () => this.dancing() && shown(g.state, getWant('tune')!) && !g.horse.mounted && (!hasWant(g.state, 'tune') || this.bow <= 0),
       use: () => (hasWant(g.state, 'tune') ? this.fiddle(true) : this.offer('tune', 'The fiddler')),
     });
+    // upstairs in the Mesa House: what is to be had there, and what one does in a room of one's own
+    const upstairs = (id: string, spot: { x: number; z: number }, radius: number, icon: string, label: string, when: () => boolean, use: () => void): void => {
+      const pos = this.spot(HOUSE.x, HOUSE.z, HOUSE.yaw, spot.x, UPSTAIRS + 0.6, spot.z);
+      it.add({ id, pos, radius, label, icon, use, enabled: () => roomThere(g) && Math.abs(g.player.pos.y + 0.6 - pos.y) < 1.3 && when() });
+    };
+    const has = (id: string): boolean => hasWant(g.state, id);
+    const sale = 'The card';
+    upstairs('want:room', { x: 3.6, z: -1.9 }, 1.7, 'key', 'Read the card', () => !has('room'), () => this.offer('room', sale));
+    upstairs('want:bed', { x: 4.2, z: -2.3 }, 1.6, 'tent', 'Bare boards', () => has('room') && !has('bed'), () => this.offer('bed', sale));
+    upstairs('want:wall', { x: 2.9, z: -2.75 }, 0.95, 'skull', 'The bare wall', () => has('bed') && !has('wall'), () => this.offer('wall', sale));
+    upstairs('want:sleep', PILLOW, 1.25, 'tent', 'Sleep in your own bed', () => has('bed') && worth(g.state.save, BED), () => g.extras.rooms.sleep(0));
+    upstairs('want:trunk', TRUNK, 1.25, 'bags', 'Open your trunk', () => has('bed'), () => g.rpg.panels.openShop('trunk', ''));
     this.rockets = new Fireworks(g, at(CRATE.x, CRATE.z));
     it.add({
       id: 'want:rockets', pos: at(CRATE.x, CRATE.z), radius: 1.7, label: 'Light the fuse', icon: 'fire',
@@ -306,9 +346,18 @@ export class Wants {
     g.cam.yaw = 0.25;
   }
 
-  /** What a keeper has of this for a talk (world/places' rooms with somebody at a desk): nothing yet. */
-  offers(_room: 'bank' | 'hotel' | 'saloon'): { label: string; choose(): void }[] {
-    return [];
+  /** What a keeper has of this when they are talked to (rooms.ts): the next thing that is theirs to sell, or what they owe. */
+  offers(room: 'bank' | 'hotel', who: string): { label: string; choose(): void }[] {
+    const st = this.g.state;
+    const next = (room === 'bank' ? ['stake'] : ['room', 'bed', 'wall']).find((id) => shown(st, getWant(id)!) && !hasWant(st, id));
+    if (next) return [{ label: `${getWant(next)!.name} · $${getWant(next)!.price}`, choose: () => this.offer(next, who) }];
+    const due = room === 'bank' ? stakeDue(st) : 0;
+    return due < 5 ? [] : [{ label: `What has my tenth made? · $${due}`, choose: () => {
+      const n = drawStake(st);
+      this.g.sound.cue('coin', this.g.player.pos, 0.8);
+      bus.emit('toast', { text: `Your tenth: $${n}.`, kind: 'loot' });
+      requestSave(this.g);
+    } }];
   }
 
   update(dt: number): void {
@@ -358,7 +407,7 @@ export class Wants {
     for (const [x, y, z, hx, hy, hz] of p.solids?.(g) ?? []) {
       const at = this.v.set(x, y, z).applyQuaternion(q).add(was.at);
       was.stops.push(g.physics.addBox(at.clone(), new THREE.Vector3(hx, hy, hz), q));
-      this.aside(x, z, hx, hz, p.yaw, was.at);
+      this.aside(x, y, z, hx, hy, hz, p.yaw, was.at);
     }
     const m = new MeshBuilder();
     p.build(m, g);
@@ -411,11 +460,11 @@ export class Wants {
   }
 
   /** Whoever paid stands where it goes up: a step out of it, by the shorter way. */
-  private aside(x: number, z: number, hx: number, hz: number, yaw: number, at: THREE.Vector3): void {
+  private aside(x: number, y: number, z: number, hx: number, hy: number, hz: number, yaw: number, at: THREE.Vector3): void {
     const g = this.g, pl = g.player;
     const d = pl.pos.clone().sub(at).applyAxisAngle(UP, -yaw);
     const [ox, oz] = [hx + 0.5 - Math.abs(d.x - x), hz + 0.5 - Math.abs(d.z - z)];
-    if (ox <= 0 || oz <= 0 || Math.abs(d.y) > 2.5 || pl.mode !== 'move') return;
+    if (ox <= 0 || oz <= 0 || Math.abs(d.y + 0.9 - y) > hy + 0.8 || pl.mode !== 'move') return;
     if (ox < oz) d.x += Math.sign(d.x - x || 1) * ox;
     else d.z += Math.sign(d.z - z || 1) * oz;
     d.applyAxisAngle(UP, yaw).add(at);

@@ -10,16 +10,16 @@ import { face, slab, turned, wire, type V3 } from '../../world/props/joinery';
 import type { Solid } from '../data/want-spots';
 
 /** The upper floor over the ground, the two walls (the left one, with the door in it, and the back one), and how high they go. */
-const UP = 3.75;
+export const UP = 3.75;
 const [LEFT, RIGHT, BACK, FRONT] = [1.9, 5.34, -3.2, -0.2];
 const HIGH = 2.5;
-/** The doorway in the left wall. */
-const DOOR = { from: -0.5, to: -1.45, high: 2.05 };
+/** The doorway in the left wall, behind the rocking chair of the landing. */
+const DOOR = { from: -1.92, to: -3.08, high: 2.05 };
 const BRASS = 0xc9973a;
 const PAPER = 0x8fa394, STRIPE = 0x7d9384, DADO = 0x6a3a28, BOARD = 0x8f6848;
 /** Where one stands to use the trunk and the bed. */
-export const TRUNK = { x: 2.55, z: -2.52 };
-export const PILLOW = { x: 3.75, z: -1.4 };
+export const TRUNK = { x: 2.24, z: -0.75 };
+export const PILLOW = { x: 3.9, z: -1.9 };
 
 const mid = (a: number, b: number): number => (a + b) / 2;
 
@@ -31,7 +31,7 @@ export function roomSolids(bed: boolean): Solid[] {
     [LEFT, y, mid(FRONT, DOOR.from), 0.05, h, (FRONT - DOOR.from) / 2],
     [4.98, UP + 0.39, -1.18, 0.22, 0.39, 0.22],
   ];
-  if (bed) out.push([4.27, UP + 0.36, -2.42, 1.04, 0.36, 0.72], [TRUNK.x, UP + 0.31, TRUNK.z - 0.02, 0.27, 0.31, 0.47]);
+  if (bed) out.push([4.31, UP + 0.36, -2.5, 1.0, 0.36, 0.64], [TRUNK.x, UP + 0.31, TRUNK.z, 0.27, 0.31, 0.47]);
   return out;
 }
 
@@ -157,17 +157,15 @@ export function roomNine(m: MeshBuilder, has: { bed: boolean; wall: boolean; tak
   wall(m, 'z', LEFT, BACK, DOOR.to, 0, HIGH, 1);
   wall(m, 'z', LEFT, DOOR.from, FRONT, 0, HIGH, 1);
   wall(m, 'z', LEFT, DOOR.to, DOOR.from, DOOR.high, HIGH, 1);
-  // the doorway's frame, and the door itself, stood open against the wall inside, with its number
+  // the doorway's frame, and the door itself, stood open against the wall outside, with its number
   for (const z of [DOOR.from, DOOR.to]) slab(m, LEFT, UP + DOOR.high / 2, z, 0.15, DOOR.high, 0.07, 0x5a3020, 'xXzZ', 0.15);
   slab(m, LEFT, UP + DOOR.high + 0.03, mid(DOOR.from, DOOR.to), 0.16, 0.08, DOOR.from - DOOR.to + 0.1, 0x5a3020, 'xXyYzZ', 0.15);
-  m.push().translate(LEFT + 0.07, UP, DOOR.to - 0.02).rotate(0, Math.PI / 2 - 0.1, 0);
+  m.push().translate(LEFT - 0.1, UP, DOOR.from + 0.02).rotate(0, -Math.PI / 2 - 0.05, 0);
   const wide = DOOR.from - DOOR.to - 0.06;
   slab(m, wide / 2, DOOR.high / 2 + 0.01, 0.02, wide, DOOR.high - 0.04, 0.04, 0x7a4630, 'xXyYzZ', 0.2);
   for (const y of [0.5, 1.45]) slab(m, wide / 2, y, 0.042, wide * 0.62, 0.6, 0.008, 0x8a5438, 'xXyYZ', 0.2);
   m.blob(wide - 0.07, 1.0, 0.07, 0.028, 0.028, 0.028, 8, 5, BRASS, 0.85);
-  m.pop();
-  // the number, outside, by the door
-  m.push().translate(LEFT - 0.06, UP + 1.62, DOOR.to - 0.2).rotate(0, -Math.PI / 2, 0);
+  m.translate(wide / 2, 1.62, 0.052);
   slab(m, 0, 0, 0, 0.15, 0.19, 0.012, BRASS, 'xXyYzZ', 0.85);
   lettered(m, '9', 0, -0.06, 0.0075, { tall: 0.12, col: 0x1c1210, thick: 0.09 });
   m.pop();
@@ -180,7 +178,7 @@ export function roomNine(m: MeshBuilder, has: { bed: boolean; wall: boolean; tak
   slab(m, -0.08, 0.782, 0.11, 0.13, 0.02, 0.1, 0x2f4a6a, 'xXyYzZ', 0.15);
   m.pop();
   // on pegs inside, by the door
-  m.push().translate(LEFT + 0.055, UP + 1.68, -2.05).rotate(0, Math.PI / 2, 0);
+  m.push().translate(LEFT + 0.055, UP + 1.72, -0.8).rotate(0, Math.PI / 2, 0);
   slab(m, 0, 0, 0.012, 0.6, 0.09, 0.024, 0x4a2a1c, 'xXyYZ', 0.2);
   for (const x of [-0.18, 0.18]) wire(m, [x, 0, 0.02], [x, 0.03, 0.1], 0.012, BRASS, 0.7);
   m.push().translate(0.18, 0.01, 0.03);
@@ -189,8 +187,8 @@ export function roomNine(m: MeshBuilder, has: { bed: boolean; wall: boolean; tak
   m.pop();
 
   if (has.bed) {
-    m.push().translate(4.27, UP, -2.42).rotate(0, Math.PI, 0);
-    brassBed(m, 2.02, 1.36, true, 0x34506a);
+    m.push().translate(4.31, UP, -2.5).rotate(0, Math.PI, 0);
+    brassBed(m, 1.95, 1.2, true, 0x34506a);
     m.pop();
     trunk(m, TRUNK.x, UP, TRUNK.z, Math.PI / 2, 0x6a3a2c);
   } else {
@@ -200,7 +198,7 @@ export function roomNine(m: MeshBuilder, has: { bed: boolean; wall: boolean; tak
     for (const x of [-0.24, 0.24]) m.rod([x - 0.02, 0.13, 0], [x + 0.02, 0.13, 0], 0.134, 0.134, 12, 0x5a3420);
     m.pop();
   }
-  boots(m, 3.0, UP, -2.95, 0.5, 4);
+  boots(m, 2.16, UP, -1.5, 1.4, 4);
 
   if (!has.wall) return;
   // over the bed: a board of walnut for each row, a hook and a plate for each, and what is owed to it
@@ -216,4 +214,10 @@ export function roomNine(m: MeshBuilder, has: { bed: boolean; wall: boolean; tak
     m.pop();
   });
   m.pop();
+}
+
+/** The bank's front window has a line of gilt on it for whoever has a tenth: in the bank's frame, `wide` the pane's width. */
+export function onTheGlass(m: MeshBuilder): void {
+  for (const [w, y, tall] of [['The Drifter', 0.13, 0.115], ['one tenth', -0.05, 0.075]] as const) lettered(m, w, 0, y, 0, { tall, col: 0xf2c24a, most: 0.86 });
+  slab(m, 0, 0.065, 0.001, 0.5, 0.008, 0.002, 0xf2c24a, 'Z', 0.7);
 }

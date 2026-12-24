@@ -38,7 +38,6 @@ const w = (id: string, price: number, after: string, name: string, icon: string,
 const SALOON = { shop: 'shop_saloon' };
 const GUNS = { shop: 'shop_gunsmith' };
 const LIVERY = { shop: 'shop_stable' };
-const SOON = { soon: true } as const;
 const MAGS = 'Mags, the Brass Bell';
 const REED = 'Tobias, Reed Livery';
 const HOUSE = 'The Mesa House';
@@ -56,13 +55,13 @@ export const WANTS: readonly Want[] = [
   w('piano', 390, 'mq05', 'The piano, mended', 'star', MAGS, 'New strings from the railhead and a plate over the holes. Then it plays.', 'The piano plays.', SALOON),
   w('trough', 360, 'mq06', 'A pump and a stone trough', 'horseshoe', 'The stakes on Main Street, south end', 'Sweet water for anything with four legs. Your name on the board.', 'There is water on Main Street.'),
   w('count', 450, 'mq06', 'The town board', 'town', 'The stakes on Main Street, by the depot', 'How many live here, painted fresh each time it changes. Everybody counts.', 'The count is up.'),
-  w('room', 890, 'mq07', 'Room nine', 'key', HOUSE, 'A door that locks and a window on the street. Yours for good.', 'Room nine is yours.', SOON),
-  w('bed', 470, 'mq08', 'A brass bed and a trunk', 'tent', HOUSE, 'A quilt on the one and a good lock on the other. What goes in the trunk stays in it.', 'The bed is made, and the trunk is at its foot.', { needs: 'room', ...SOON }),
-  w('wall', 1300, 'mq08', 'A wall for your trophies', 'skull', HOUSE, 'Walnut boards and brass hooks for what you brought down.', 'The wall is up.', { needs: 'room', ...SOON }),
+  w('room', 890, 'mq07', 'Room nine', 'key', HOUSE, 'A door that locks and a window on the street. Yours for good.', 'Room nine is yours.', { from: 'mq08' }),
+  w('bed', 470, 'mq08', 'A brass bed and a trunk', 'tent', HOUSE, 'A quilt on the one and a good lock on the other. What goes in the trunk stays in it.', 'The bed is made, and the trunk is at its foot.', { needs: 'room' }),
+  w('wall', 1300, 'mq08', 'A wall for your trophies', 'skull', HOUSE, 'Walnut boards for what you took off the wanted, and a deep shelf for the trunk to grow into.', 'The wall is up.', { needs: 'bed' }),
   w('tune', 700, 'mq13', 'A tune of your own', 'star', 'The fiddler, Main Street', 'Slow, in three, and nobody else has it. You hear it whenever you come by.', 'The fiddler has your tune.'),
   w('clock', 1600, 'mq07', 'The town clock', 'watch', 'The stakes on Main Street, by the Mesa House', 'Two dials with a lamp behind them. It keeps your time, and strikes the hours.', 'The clock is running.'),
   w('horse', 1850, 'mq03', 'Major, the tall black', 'mount', REED, 'White blaze, Company brand. He threw the officer who had him, and is not sure of you.', 'He is yours. He does not know it yet.', LIVERY),
-  w('stake', 6000, 'mq08', 'A stake in the bank', 'coin', 'The bank', 'A tenth of the bank. It pays you back a little at a time.', 'Your name is on the glass.', SOON),
+  w('stake', 6000, 'mq08', 'A stake in the bank', 'coin', 'The bank', 'A tenth of the bank. It pays you back a little at a time.', 'Your name is on the glass.'),
   w('whistle', 2700, 'mq12', 'The whistle, cut to your tune', 'train', 'The railway board', 'Four new pipes. The whole Mesa hears who is home.', 'Listen for her at the bend.', { flag: 'train_owned', board: true }),
   w('fireworks', 1500, 'mq13', 'A sky full of fireworks', 'flag', 'Odalys, Quint Mercantile', 'A crate of rockets, set down by the town board. Light it when you like.', 'The crate is by the town board.', { shop: 'shop_general' }),
 ];
@@ -89,7 +88,7 @@ export function shown(st: Holder, x: Want): boolean {
 export function whyNot(st: Holder, x: Want): string {
   if (hasWant(st, x.id)) return 'Yours';
   if (!shown(st, x)) return 'Not for sale yet';
-  if (x.from && !done(st, x.from)) return x.id === 'bell' ? 'First get a horse' : 'Not for sale yet';
+  if (x.from && !done(st, x.from)) return x.id === 'bell' ? 'First get a horse' : x.id === 'room' ? 'The paint is wet' : 'Not for sale yet';
   if (st.save.money < x.price) return `$${x.price - st.save.money} short`;
   return '';
 }
@@ -99,8 +98,26 @@ export function buyWant(st: PlayerState, id: string, value: number | string = 1)
   const x = BY_ID.get(id);
   if (!x || !value || whyNot(st, x) || !st.addMoney(-x.price)) return false;
   st.setFlag(wantFlag(id), value);
+  if (id === 'stake') st.setFlag(STAKE_PAID, Math.max(1, Math.floor(st.save.playSeconds)));
   if (st.save.flags[SAVING] === id) delete st.save.flags[SAVING];
   return true;
+}
+
+// ------------------------------------------------------------------ the tenth of the bank
+
+/** When the bank last paid the drifter, in seconds played. */
+export const STAKE_PAID = 'want-stake-paid';
+/** Dollars for an hour in the saddle, and for how many hours it is kept for one who does not come. */
+const [AN_HOUR, KEPT] = [90, 4];
+export function stakeDue(st: Holder): number {
+  if (!hasWant(st, 'stake')) return 0;
+  const since = st.save.playSeconds - (Number(st.save.flags[STAKE_PAID]) || 0);
+  return Math.floor((Math.max(0, Math.min(KEPT, since / 3600)) * AN_HOUR) / 5) * 5;
+}
+export function drawStake(st: PlayerState): number {
+  const n = stakeDue(st);
+  if (n > 0 && st.addMoney(n)) st.setFlag(STAKE_PAID, Math.max(1, Math.floor(st.save.playSeconds)));
+  return n;
 }
 
 // ------------------------------------------------------------------ what one may be saving for
