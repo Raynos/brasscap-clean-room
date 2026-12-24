@@ -1,7 +1,7 @@
-# The whole game, 1 to 13, by the honest bot from a new game: once for each drifter at 60 frames a second, and once
-# at 120, on GitHub's machines (see bots.yml). A machine is lent for six hours: what is not done by then goes on in a
-# second job from the last step's save. Every step's save is kept, also of a run that broke.
-# By hand, or a push to ci/whole.
+# The whole game, 1 to 13, by the honest bot, on GitHub's machines (see bots.yml): the runs that tools/bots/whole.json
+# asks for. `who` is the drifter, `fps` the screen. With `from` (a run's number and the name of what it left) it goes
+# on from that run's last save instead of from a new game. Its log and saves can be fetched every quarter of an hour,
+# while it plays on. By hand, or a push to ci/whole.
 name: whole
 on:
   push:
@@ -9,14 +9,17 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: whole-${{ github.sha }}
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs: { runs: "${{ steps.ask.outputs.runs }}" }
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - { id: ask, run: 'echo "runs=$(jq -c . tools/bots/whole.json)" >> "$GITHUB_OUTPUT"' }
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - run: npm ci
@@ -31,47 +34,59 @@ jobs:
       - run: tar cf game.tar dist .shots/nav.bin .shots/nav.json .shots/data.js
       - uses: actions/upload-artifact@v4
         with: { name: game, path: game.tar, retention-days: 1, compression-level: 1, if-no-files-found: error }
-  first:
+  play:
     needs: build
+    name: play (${{ matrix.run.who }}, ${{ matrix.run.fps }}, ${{ matrix.run.leg }})
     runs-on: ubuntu-latest
-    timeout-minutes: 350
-    strategy: &grid
+    timeout-minutes: 355
+    strategy:
       fail-fast: false
-      matrix:
-        include:
-          - { who: 0, fps: 60 }
-          - { who: 1, fps: 60 }
-          - { who: 2, fps: 60 }
-          - { who: 0, fps: 120 }
-    env: &env
+      matrix: { run: "${{ fromJSON(needs.build.outputs.runs) }}" }
+    env:
       JUDGE_URL: http://127.0.0.1:5310/
       JUDGE_CHROME: google-chrome
-      TAG: whole-${{ matrix.who }}-${{ matrix.fps }}
-    steps: &steps
+      TAG: whole-${{ matrix.run.who }}-${{ matrix.run.fps }}
+      DONE: ''
+    steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
       - uses: actions/download-artifact@v4
         with: { name: game }
       - run: tar xf game.tar && rm game.tar
-      # (what an earlier job of this run left, if there was one)
+      # (what the run before left: its log goes on in the same file)
       - uses: actions/download-artifact@v4
-        if: github.job == 'second'
-        with: { name: "${{ env.TAG }}-first", path: .shots/run }
+        if: matrix.run.from
+        with: { name: "${{ matrix.run.from.name }}", run-id: "${{ matrix.run.from.run }}", github-token: "${{ github.token }}", path: .shots/run }
       - run: |
           D=.shots/run/$TAG
-          if grep -qs '"done":"' "$D/log.txt"; then echo 'it came to its end in the first job'; exit 0; fi
-          node docs/v3/checks/lib/serve.mjs > serve.log 2>&1 &
+          SAVE=${{ matrix.run.from && '1' || '' }}
+          if [ -n "$SAVE" ]; then test -s "$D/last.json"; SAVE="--save=$D/last.json"; fi
+          mkdir -p "$D"
+          nohup node docs/v3/checks/lib/serve.mjs > serve.log 2>&1 &
           sleep 2
-          node tools/bots/run.mjs --nodraw --tag=$TAG --drifter=${{ matrix.who }} --fps=${{ matrix.fps }} --minutes=330 $([ -e "$D/last.json" ] && echo "--save=$D/last.json")
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with: { name: "${{ env.TAG }}-${{ github.job }}", path: .shots/run, retention-days: 14, include-hidden-files: true }
-  second:
-    needs: [build, first]
-    if: ${{ !cancelled() && needs.build.result == 'success' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 350
-    strategy: *grid
-    env: *env
-    steps: *steps
+          nohup bash -c "node tools/bots/run.mjs --nodraw --tag=$TAG --drifter=${{ matrix.run.who }} --fps=${{ matrix.run.fps }} --minutes=320 $SAVE; touch run.done" > run.log 2>&1 &
+          sleep 1
+      - { if: "env.DONE != '1'", uses: ./.github/actions/leg, with: { n: '01', tag: "${{ env.TAG }}" } }
+      - { if: "env.DONE != '1'", uses: ./.github/actions/leg, with: { n: '02', tag: "${{ env.TAG }}" } }
+      - { if: "env.DONE != '1'", uses: ./.github/actions/leg, with: { n: '03', tag: "${{ env.TAG }}" } }
+      - { if: "env.DONE != '1'", uses: ./.github/actions/leg, with: { n: '04', tag: "${{ env.TAG }}" } }
+      - { if: "env.DONE != '1'", uses: ./.github/actions/leg, with: { n: '05', tag: "${{ env.TAG }}" } }
+      - { if: "env.DONE != '1'", uses: ./.github/actions/leg, with: { n: '06', tag: "${{ env.TAG }}" } }
+      - { if: "env.DONE != '1'", uses: ./.github/actions/leg, with: { n: '07', tag: "${{ env.TAG }}" } }
+      - { if: "env.DONE != '1'", uses: ./.github/actions/leg, with: { n: '08', tag: "${{ env.TAG }}" } }
+      - { if: "env.DONE != '1'", uses: ./.github/actions/leg, with: { n: '09', tag: "${{ env.TAG }}" } }
+      - { if: "env.DONE != '1'", uses: ./.github/actions/leg, with: { n: '10', tag: "${{ env.TAG }}" } }
+      - { if: "env.DONE != '1'", uses: ./.github/actions/leg, with: { n: '11', tag: "${{ env.TAG }}" } }
+      - { if: "env.DONE != '1'", uses: ./.github/actions/leg, with: { n: '12', tag: "${{ env.TAG }}" } }
+      - { if: "env.DONE != '1'", uses: ./.github/actions/leg, with: { n: '13', tag: "${{ env.TAG }}" } }
+      - { if: "env.DONE != '1'", uses: ./.github/actions/leg, with: { n: '14', tag: "${{ env.TAG }}" } }
+      - { if: "env.DONE != '1'", uses: ./.github/actions/leg, with: { n: '15', tag: "${{ env.TAG }}" } }
+      - { if: "env.DONE != '1'", uses: ./.github/actions/leg, with: { n: '16', tag: "${{ env.TAG }}" } }
+      - { if: "env.DONE != '1'", uses: ./.github/actions/leg, with: { n: '17', tag: "${{ env.TAG }}" } }
+      - { if: "env.DONE != '1'", uses: ./.github/actions/leg, with: { n: '18', tag: "${{ env.TAG }}" } }
+      - { if: "env.DONE != '1'", uses: ./.github/actions/leg, with: { n: '19', tag: "${{ env.TAG }}" } }
+      - { if: "env.DONE != '1'", uses: ./.github/actions/leg, with: { n: '20', tag: "${{ env.TAG }}" } }
+      - { if: "env.DONE != '1'", uses: ./.github/actions/leg, with: { n: '21', tag: "${{ env.TAG }}" } }
+      - { if: "env.DONE != '1'", uses: ./.github/actions/leg, with: { n: '22', tag: "${{ env.TAG }}" } }
+      - { if: always(), run: tail -40 run.log }
