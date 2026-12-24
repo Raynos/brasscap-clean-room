@@ -722,7 +722,15 @@ export class Panels {
         this.mapFit = this.mapDirty = true;
         this.drawMap();
       }
+      // (something in the rider's frame, which is laid over the sheet by itself)
+      const frame = this.riderCanvas;
+      if (frame) {
+        frame.width = 800;
+        frame.height = 660;
+        frame.getContext('2d')?.fillRect(9, 9, 700, 600);
+      }
       this.mode = null;
+      this.riderCanvas = undefined;
       this.swapped();
       for (let i = 0; i < 6; i++) {
         await new Promise((r) => requestAnimationFrame(r));
