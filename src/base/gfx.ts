@@ -47,6 +47,7 @@ import { LampLighting } from './lamploop';
 import { litNode, surface, terrainNode, thinNode } from './mat';
 import { poolTier } from './pools';
 import { glowOf, whenWanted } from './thrift';
+import { setTier } from './tier';
 import { crisp, deskSize, finer, rebuild, shareFor, toLight, toTones } from './upscale';
 import { frame, fxLight, installPorts, particleTwin, unported } from './ports';
 
@@ -739,6 +740,7 @@ let ready: THREE.WebGPURenderer | null = null;
 
 /** Ready the renderer (it starts asynchronously); main.ts waits for it before the game or the fly camera starts. */
 export async function installBase(canvas: HTMLCanvasElement): Promise<void> {
+  setTier(pickTier().name === 'phone');
   const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, forceWebGL: q.has('gl'), powerPreference: 'high-performance' });
   await renderer.init();
   if (q.get('lean') !== '0') lean(renderer);
