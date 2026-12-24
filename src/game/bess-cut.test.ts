@@ -18,6 +18,9 @@ import { CAR, TrainFight } from './trainfight';
 
 vi.mock('../world/props/rolling-view', () => ({ RollingView: class { update() {} } }));
 
+const files = vi.hoisted(() => ({ late: false }));
+vi.mock('../chars/folk/leaders', async (own) => ({ ...(await own<typeof import('../chars/folk/leaders')>()), awaited: ({ id }: { id: string }) => files.late && id === 'boss_bess' }));
+
 const FWD = new THREE.Vector3(0, 0, 1);
 
 interface Ride {
@@ -351,4 +354,22 @@ describe('the numbers of it', () => {
     expect(draw(5, 0, 2, 1)).toBe(3);
     expect(draw(1, 0, 2, 1)).toBe(0);
   });
+});
+
+it('waits for a Bess whose body is still on its way: she is not down, and steps out though one looks at her place', async () => {
+  const r = await ride();
+  const { g } = r.a;
+  files.late = true;
+  r.a.mobs.despawn(r.bess());
+  // (straight at the tender, which keeps anybody else from stepping out there)
+  const seat = r.tr.vehicles[CAR.tender]!;
+  const look = (): void => { g.gfx.camera.position.copy(seat.pos).add(new THREE.Vector3(0, 9, 14)); g.gfx.camera.lookAt(seat.pos.x, seat.pos.y + 2, seat.pos.z); g.gfx.camera.updateMatrixWorld(); };
+  r.run(4, look);
+  expect(r.bess()).toBeUndefined();
+  expect(r.heard.join()).not.toContain('bess_down');
+  expect(g.state.getFlag('script:train:bess_down')).toBeFalsy();
+  files.late = false;
+  r.run(1, look);
+  expect(r.bess()?.def.id).toBe('boss_bess');
+  expect(r.bess().dead).toBe(false);
 });

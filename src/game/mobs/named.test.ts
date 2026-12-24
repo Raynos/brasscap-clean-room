@@ -26,7 +26,8 @@ import { DUNGEON_SPAWNS } from '../data/dungeon-spawns';
 import { ENEMIES, getEnemy } from '../data/enemies';
 import { SPAWNS } from '../data/spawns';
 import type { SpawnDef } from './mobs';
-import { HumanBody } from './body';
+import { BodyLens } from '../bodies';
+import { HumanBody, RiderBody } from './body';
 
 const gangs = [...new Set(Object.values(GANG_OF))].map((n) => `public/people/${n}.gang`).filter((f) => existsSync(f));
 const camera = new PerspectiveCamera(50, 1.7, 0.1, 500);
@@ -38,7 +39,7 @@ const hold = (): void => void (line = files.held = new Promise((r) => (open = ()
 const drawn = (o: Object3D): boolean => { for (let p: Object3D | null = o; p; p = p.parent) if (!p.visible) return false; return true; };
 const isNew = (h: object): boolean => 'forStage' in h || h instanceof Foe;
 /** those with a name who are drawn, and whether as themselves */
-const named = (a: Arena) => a.mobs.list.filter((m) => (m.def.boss || m.def.elite) && m.body instanceof HumanBody && drawn(m.body.root)).map((m) => [m.def.id, isNew((m.body as HumanBody).human)]);
+const named = (a: Arena) => a.mobs.list.filter((m) => (m.def.boss || m.def.elite) && drawn(m.body.root)).map((m) => [m.def.id, isNew((m.body instanceof RiderBody ? m.body.man : m.body as HumanBody).human)]);
 const settle = async (): Promise<void> => { for (let i = 0; i < 40; i++) await new Promise((r) => setTimeout(r, 5)); };
 
 let a: Arena;
@@ -79,9 +80,9 @@ it.each(['boss_deacon', 'boss_ma_hobb', 'elite_dandy_jim'])('%s stands nowhere u
   expect(named(a)).toEqual([[id, true]]);
 });
 
-it.skipIf(gangs.length < 3)('nor do Crowe and the named of the gangs', async () => {
+it.skipIf(gangs.length < 3)('nor do Crowe, Lariat Lou on his horse, and the named of the gangs', async () => {
   hold();
-  const ids = ['boss_crowe', 'elite_coyote_kate'];
+  const ids = ['boss_crowe', 'elite_coyote_kate', 'elite_lariat_lou'];
   a.mobs.addSpawns(ids.map(at));
   a.run(1);
   expect(gangHere(GANG_OF.boss_crowe!)).toBeUndefined();
@@ -90,6 +91,43 @@ it.skipIf(gangs.length < 3)('nor do Crowe and the named of the gangs', async () 
   await settle();
   a.run(1);
   expect(named(a)).toEqual(ids.map((id) => [id, true]));
+});
+
+it('fades in when he was waited for, and stands there at once when his files came ahead', async () => {
+  const lens = (a.cam.bodies = new BodyLens({ ...a.g, frames: 1, rpg: null } as never));
+  hold();
+  a.mobs.addSpawns([at('boss_deacon')]);
+  a.run(1);
+  // (nobody is dead because he is not there yet, and he is not the fallen either)
+  expect(a.mobs.foeAt('t.boss_deacon')).toBeUndefined();
+  const comes = vi.spyOn(lens, 'comes');
+  open();
+  await settle();
+  for (let i = 0; i < 90 && !a.mobs.list.length; i++) a.run(1 / 60);
+  const m = a.mobs.list.find((o) => o.def.id === 'boss_deacon')!;
+  const thin = (m.body.materials[0] as unknown as { uniforms: { uOpacity: { value: number } } }).uniforms.uOpacity;
+  expect(comes).toHaveBeenCalledTimes(1);
+  expect(thin.value).toBeLessThan(0.3);
+  a.run(1);
+  expect(thin.value).toBe(1);
+  // the drifter dies beside him, and comes back from far away: there he stands, without a wait
+  a.mobs.despawn(m);
+  (a.mobs as unknown as { spawns: { mob: null; away: boolean }[] }).spawns[0]!.mob = null;
+  (a.mobs as unknown as { spawns: { mob: null; away: boolean }[] }).spawns[0]!.away = true;
+  a.run(1);
+  expect(named(a)).toEqual([['boss_deacon', true]]);
+  expect(comes).toHaveBeenCalledTimes(1);
+  a.cam.bodies = null;
+});
+
+it('is not waited for when his files were asked for twice in vain (a bot loses three seconds, not twenty)', async () => {
+  files.lost = true;
+  const cry = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  a.mobs.addSpawns([at('boss_ma_hobb')]);
+  let waited = 0;
+  for (; waited < 20 && !named(a).length; waited++) { a.run(0.5); clock += 500; await settle(); }
+  expect(waited * 0.5).toBeLessThan(4);
+  cry.mockRestore();
 });
 
 it('comes all the same when no file will, and changes before one’s eyes as soon as he has a body and is not in a blow', async () => {
@@ -107,7 +145,7 @@ it('comes all the same when no file will, and changes before one’s eyes as soo
   see(); see();
   files.lost = false;
   cry.mockRestore();
-  clock += 5000;
+  clock += 11_000;
   body.bring();
   await settle();
   body.anim.stopAll();

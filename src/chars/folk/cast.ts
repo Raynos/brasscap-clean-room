@@ -39,7 +39,7 @@ export const bodyOf = (look: string): string | null => (new URLSearchParams(glob
 type Gfx = { tier: { name: string }; renderer: unknown };
 type Make = (o: { tier: string; look: HumanLook; seed: number }) => Folk;
 /** Whose bodies can be made in the frame that asks: their files are here, and read. */
-const held = new Map<string, { make: Make | null; coming: Promise<void> | null; again: number }>();
+const held = new Map<string, { make: Make | null; coming: Promise<void> | null; again: number; failed: number }>();
 /** a file that would not come is asked for again after this, ms */
 const AGAIN = 2000;
 
@@ -52,7 +52,7 @@ export function comesOn(who: string, gfx: Pick<Gfx, 'renderer'>, light = false):
   const id = bodyOf(who);
   if (!id) return Promise.resolve();
   let h = held.get(id);
-  if (!h) held.set(id, (h = { make: null, coming: null, again: 0 }));
+  if (!h) held.set(id, (h = { make: null, coming: null, again: 0, failed: 0 }));
   if (h.make || h.coming) return h.coming ?? Promise.resolve();
   if (performance.now() < h.again) return Promise.resolve();
   const mine = h;
@@ -60,10 +60,13 @@ export function comesOn(who: string, gfx: Pick<Gfx, 'renderer'>, light = false):
   return (h.coming = import('./folk').then((f) => f.folkMaker(id, astc)).then((make) => void (mine.make = make), (e) => {
     console.warn(`${id} could not be loaded`, e);
     mine.again = performance.now() + AGAIN;
+    mine.failed++;
   }).finally(() => (mine.coming = null)));
 }
 /** they can be made now (or have no body but the plain one) */
 export const isHere = (who: string): boolean => !bodyOf(who) || !!held.get(bodyOf(who)!)?.make;
+/** their files were asked for twice, and did not come: not to be waited for */
+export const isLost = (who: string): boolean => (held.get(bodyOf(who) ?? '')?.failed ?? 0) > 1;
 /** nobody but these is wanted for a while: the others' files need not be kept */
 export function letOthersGo(keep: readonly string[]): void {
   const ids = new Set(keep.map(bodyOf));

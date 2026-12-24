@@ -173,14 +173,20 @@ export class HumanBody implements Body {
     return 'forStage' in h ? h as Folk : undefined;
   }
   private gone = false;
+  /** when his files may be asked for once more, ms */
+  private again = 0;
 
   /** Send for the body of somebody who has one of their own. Asked twice it does nothing. */
   bring(): void {
-    if (this.own !== 'no' || !leads(this.def.id)) return;
+    if (this.own !== 'no' || performance.now() < this.again || !leads(this.def.id)) return;
     this.own = 'coming';
     void leaderFor(this.def.id, lookForEnemy(this.def), this.seed).then((h) => {
-      if (!h) return forget(this);
-      if (this.gone || this.own !== 'coming') return h.dispose();
+      if (this.gone || this.own !== 'coming') return h?.dispose();
+      if (!h) {
+        this.own = 'no';
+        this.again = performance.now() + 10_000;
+        return;
+      }
       this.own = h;
     });
   }
