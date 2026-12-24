@@ -27,6 +27,8 @@ import { litBase } from '../render/lit';
 import { Blocks } from '../world/blocks';
 import { lean } from '../render/lean';
 import { still } from '../render/still';
+import { keepPlaces } from '../render/places';
+import { shortLists, walks } from '../render/standing';
 import { checkDetached, type WorldKeep } from '../render/letgo';
 import { seeFarland } from '../world/farland';
 import { boundMovers, footprints } from '../render/movers';
@@ -137,6 +139,11 @@ export class BaseGfx {
   constructor(readonly renderer: THREE.WebGPURenderer) {
     const tier = (this.tier = pickTier());
     const { scene, camera } = this;
+    if (q.get('places') !== '0') {
+      keepPlaces(scene);
+      shortLists(renderer, scene);
+      (window as any).__places = walks; // (for checks: docs/v3/checks/script.mjs --ab)
+    }
     frame.targets = tier.screen === 'one';
     if (tier.clustered) renderer.lighting = new ClusteredLighting(256, 32, 24, 32);
 
