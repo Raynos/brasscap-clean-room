@@ -78,3 +78,20 @@ export function rammed(x: number, z: number, dx: number, dz: number, half: numbe
   }
   return -1;
 }
+
+/**
+ * His boiler with the valve shut (crowe-boil.ts). The turn lasts `turn` s: the silver beats at `beats`, his maul
+ * comes down at `maul`, and each spear of silver takes `fall` s. The drifter `stands` so far off for it, m; then
+ * he has `pipes` s of it. `last`: the share of him the last blow takes. `bells`: when his plates ring down, s
+ * after it, by the piece they are rung on (audio/stings.ts crowe_finish).
+ */
+export const BOIL = { turn: 5.4, beats: [1.2, 2.2], maul: 3, fall: 0.5, stands: 8.6, pipes: 30, last: 0.02, bells: [1.2, 1.55, 1.95, 2.25, 2.6] } as const;
+
+/** One beat of a heart, `t` seconds after it began and every second after: up at once, a second lesser one, and down. */
+export function beat(t: number): number {
+  const u = ((t % 1) + 1) % 1;
+  return Math.exp(-u * 6) + (u > 0.22 ? 0.55 * Math.exp(-(u - 0.22) * 7) : 0);
+}
+
+/** Where the five spears stand: between the posts, none on the line from a post to the middle, near and far by turns. */
+export const SPEARS: readonly { x: number; z: number; tall: number; lean: number }[] = ([[0.97, 6.4, 4.2, 0.1], [2.23, 8.8, 5.2, -0.08], [3.49, 6.2, 3.8, 0.12], [4.74, 8.6, 5.6, -0.1], [5.98, 6.6, 4.4, 0.07]] as const).map(([a, r, tall, lean]) => ({ x: HALL.x + Math.sin(a) * r, z: HALL.z + Math.cos(a) * r, tall, lean }));

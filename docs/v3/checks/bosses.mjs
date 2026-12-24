@@ -40,10 +40,11 @@ const WILD = {
   thunder: { stones: `S?.phase === 'intro' && g.bossStage.playing.t > 1.5 && Y?.state === 'turn'`, burst: `Y?.state === 'ride' && Y.crashes > 0`, fall: `S?.phase === 'blow'` },
   bess: { tear: `S?.phase === 'intro' && S.boss === 'boss_bess' && S.t > 0.6 && D.T - D.t0 > 5`, apart: `Y?.state === 'apart'`, blow: `S?.phase === 'blow'` },
   hobb: { row: `S?.phase === 'intro' && Y?.lit > 1.2`, fire: `Y?.gone > 1 && !S`, blow: `S?.phase === 'blow' && S.t > 1.4` },
+  crowe: { turn: `S?.phase === 'intro' && Y?.state === 'turn' && S.t > 2.9`, dark: `Y?.state === 'dark' && Y.t > 1`, blow: `S?.phase === 'blow' && S.t > 0.9` },
   lou: { turn: `S?.phase === 'intro' && Y?.state === 'turn' && S.t > 1.4`, ring: `Y?.state === 'ring'`, blow: `S?.phase === 'blow'` },
 };
 /** Where the set piece of each lives. */
-const PIECE = { thunder: `g.systems.find((s) => s.crashes !== undefined)`, bess: `g.trainFight?.cut`, hobb: `g.systems.find((s) => s.gone !== undefined && s.lit !== undefined)`, lou: `g.systems.find((s) => s.constructor.name === 'LouRing' || (s.from !== undefined && s.way !== undefined))` };
+const PIECE = { crowe: `g.systems.find((s) => s.constructor.name === 'CroweRoom' || s.boil !== undefined)?.boil`, thunder: `g.systems.find((s) => s.crashes !== undefined)`, bess: `g.trainFight?.cut`, hobb: `g.systems.find((s) => s.gone !== undefined && s.lit !== undefined)`, lou: `g.systems.find((s) => s.constructor.name === 'LouRing' || (s.from !== undefined && s.way !== undefined))` };
 const SPEED = args.includes('--speed');
 // (counts real frames while the clock is let go; under the clock's own requestAnimationFrame, so put in before it)
 const FRAMES = `(() => { const raf = requestAnimationFrame.bind(window), now = performance.now.bind(performance); const M = (window.__fr = { on: false, at: [] }); let last = -1; window.requestAnimationFrame = (f) => raf((t) => { if (M.on && t !== last) { last = t; M.at.push(now()); } f(t); }); })();`;

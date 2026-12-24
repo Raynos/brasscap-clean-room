@@ -8,6 +8,8 @@ import { MeshBuilder } from '../chars/build';
 import { B } from '../chars/humanoid';
 import { bus } from '../core/events';
 import { lights, makeLit, type PointLight } from '../render/lit';
+import { BOSS_ON } from './boss-on';
+import { CroweBoil } from './crowe-boil';
 import { CREAKS, HALL, keepsAt, LAST, OPENED, PIPES, POSTS, rammed, STEP } from './crowe-logic';
 import type { Game, System } from './game';
 import type { HumanBody } from './mobs/body';
@@ -102,7 +104,7 @@ export class CroweRoom implements System {
   private tops: THREE.InstancedMesh | null = null;
   private flames: THREE.InstancedMesh | null = null;
   private pipes: THREE.InstancedMesh | null = null;
-  private crowe: Mob | null = null;
+  private last: Mob | null = null;
   /** 1 lit, 0 out; and the hall's lamps as they burn when they burn. */
   private lit = 1;
   private hall: Map<PointLight, number> | null = null;
@@ -116,7 +118,11 @@ export class CroweRoom implements System {
   private struck = 0;
   private struckAt = -9;
 
+  /** His boiler with the valve shut, and what comes of it (boss-on.ts). */
+  private readonly boil: CroweBoil | null;
+
   constructor(private readonly g: Game) {
+    this.boil = BOSS_ON.crowe ? new CroweBoil(g, { topple: () => this.topple(), mouth: (i, out) => this.mouth(i, out) }) : null;
     g.mobs.pipeHit = (m, at) => this.pipe(m, at);
     g.mobs.rams = (m, dx, dz) => m.def.id === 'boss_crowe' && this.ram(m, dx, dz);
     // (after the mission's own: game.ts makes that first)
@@ -133,19 +139,25 @@ export class CroweRoom implements System {
       return;
     }
     if (!this.posts.length) this.raise();
-    const c = (this.crowe = g.mobs.list.find((m) => m.def.id === 'boss_crowe') ?? null);
+    const c = g.mobs.list.find((m) => m.def.id === 'boss_crowe') ?? null;
     const on = !!c && !c.dead && c.aggro;
     const shut = on && c.mem.vent! > 0;
     // called off, he has his hall put right
     this.calm = on || c?.dead ? 0 : this.calm + dt;
-    if (this.calm > 3 && this.posts.some((q) => q.down)) this.mend();
+    const boil = this.boil;
+    // (or he is at it again from the beginning before that)
+    // (or it is another of him, a save loaded in the middle: he was given no posts to be run into)
+    const other = !!c && !!this.last && c !== this.last;
+    this.last = c ?? this.last;
+    const again = on && boil?.state === 'dark' && (c.mem.phase ?? 1) < STEP.pipes;
+    if (again || other || (this.calm > 3 && (this.posts.some((q) => q.down) || (boil && boil.state !== 'none')))) this.mend();
     if (!on) this.word = false;
     else if (shut && !this.word) {
       this.word = true;
       // (12.36: he says it himself, story/heard.ts)
       bus.emit('script', { key: 'crowe:posts' });
     }
-    this.dim(shut ? 0 : 1, dt);
+    this.dim(shut || boil?.dark ? 0 : 1, dt);
     const step = c?.mem.phase ?? 1;
     const men = on && c.mem.men === 1 ? this.men(c) : 0;
     const pipes = on ? (c.mem.pipes ?? 0) : 0;
@@ -153,18 +165,19 @@ export class CroweRoom implements System {
     const last = on && step >= STEP.last;
     if (last) this.rounds(c);
     if (c && !c.dead) c.least = Math.ceil(c.maxHp * keepsAt(step, c.openT <= 0 && (last || shut || men > 0 || pipes > 0), c.mem.round ?? 0, c.mem.rounds ?? LAST.rounds.plain));
-    this.back(c, step < STEP.pipes ? ON_BACK.length : pipes);
+    this.back(c, step < STEP.pipes || boil?.state === 'turn' ? ON_BACK.length : pipes);
     if (pipes > 0) this.jets(pipes, dt);
-    this.furnace((shut && c.mem.shut === 1) || last ? c : null, dt);
+    this.furnace((shut && c.mem.shut === 1) || last || (c && !c.dead && boil?.dark) ? c : null, dt);
     const open = !!c && c.openT > 0;
     this.tell(
-      last ? (open ? 'He is spent. Hit him now' : 'He cannot stop. Three runs, and he is spent')
+      last ? (open ? 'He is spent. Hit him now' : boil?.dark ? 'He cannot stop. Run him into the silver' : 'He cannot stop. Three runs, and he is spent')
       : shut || pipes > 0 ? (open ? 'He is open. Hit him now' : shut ? 'Get a lamp post between you and Crowe' : pipes > 1 ? `His boiler is running over. Get behind him: ${pipes} pipes` : 'One pipe left. Get behind him')
       : men > 0 ? 'He keeps behind his plate. Put his men down first'
       : open && step === STEP.pipes ? 'He is open. Hit him now' : null,
     );
     this.shake(shut ? c : null, dt);
     this.fall(dt);
+    boil?.update(c, dt);
   }
 
   /** How many of his are still up: he waits behind them (brains.ts croweMen). */
@@ -298,6 +311,7 @@ export class CroweRoom implements System {
   /** Every one of them up again. */
   private mend(): void {
     const g = this.g;
+    this.boil?.clear();
     for (const q of this.posts) {
       if (!q.down) continue;
       q.down = false;
@@ -309,6 +323,7 @@ export class CroweRoom implements System {
 
   /** Nobody is here to see it. */
   private strike(): void {
+    this.boil?.clear();
     for (const q of this.posts) this.off(q);
     this.posts = [];
     this.relight();
@@ -324,10 +339,22 @@ export class CroweRoom implements System {
     q.lamp = null;
   }
 
+  /** All that are left go over, outward from the middle. */
+  private topple(): void {
+    for (const q of this.posts) {
+      if (q.down) continue;
+      this.off(q);
+      q.down = true;
+      q.t = 0;
+      q.dir.set(q.x - HALL.x, 0, q.z - HALL.z).normalize();
+      this.g.vfx.dust(_v.set(q.x, q.y + SNAP, q.z), 3);
+    }
+  }
+
   /** He has run into one: it goes, and he goes down under it. */
   private ram(m: Mob, dx: number, dz: number): boolean {
     const i = rammed(m.pos.x, m.pos.z, dx, dz, m.body.radius, this.posts);
-    if (i < 0) return false;
+    if (i < 0) return this.boil?.ram(m, dx, dz) ?? false;
     const g = this.g;
     const q = this.posts[i]!;
     this.off(q);

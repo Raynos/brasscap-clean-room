@@ -11,4 +11,6 @@ export const BOSS_ON = {
   hobb: all,
   /** The ring of fire (lou-ring.ts). */
   lou: all,
+  /** He shuts his own valve, and the silver comes down (crowe-boil.ts). */
+  crowe: all,
 };

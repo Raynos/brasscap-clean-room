@@ -58,6 +58,7 @@ export class LouRing implements System {
   private readonly heights = new Float32Array(RING.tongues);
 
   constructor(private readonly g: Game) {
+    g.bossStage.intro(this.meet);
     g.bossStage.finish(this.finish);
   }
 
@@ -247,6 +248,40 @@ export class LouRing implements System {
   }
 
   // ---------------------------------------------------------------- the shots
+
+  /** The first time: across the front of them at a canter with the loop going round over his hat, and he pulls up to be looked at. */
+  private readonly meet: Intro = {
+    boss: ID, name: 'Lariat Lou', sub: 'Never thrown, never dropped', long: 3.4, named: 1.2,
+    ready: (m) => !m.afoot && !m.staggered && this.g.player.grounded && m.wpos.distanceTo(this.g.player.pos) < 40,
+    begin: (m) => {
+      const p = this.g.player.pos;
+      this.beat = 0;
+      this.c.copy(p);
+      this.yaw = Math.atan2(m.wpos.x - p.x, m.wpos.z - p.z);
+      this.g.player.yaw = this.yaw;
+      if (m.body instanceof RiderBody) m.body.man.anim.play('lasso_spin', { exclusive: false });
+      this.g.sound.cue('whinny', m.wpos);
+    },
+    frame: (m, t, dt, s) => {
+      // (8 m before the drifter, right to left, and slower)
+      const [sn, c] = [Math.sin(this.yaw), Math.cos(this.yaw)];
+      const p = this.g.player.pos;
+      const k = Math.min(1, t / 2);
+      const x = 8.5 * (1 - k) ** 2 + 0.2;
+      m.pace = 8.5 * (1 - k);
+      const [px, pz] = [p.x + sn * 8 + c * x, p.z + c * 8 - sn * x];
+      const y = this.ground(px, pz, p.y);
+      m.put(px, y, pz, this.yaw - Math.PI / 2 - 0.55 * k);
+      if (k < 1) this.g.vfx.dust(m.wpos, 1.5);
+      void dt;
+      const e = k * k * (3 - 2 * k);
+      s.look(_a.set(p.x + sn * (3.4 + e) - c * 2.2, y + 0.8 + 0.4 * e, p.z + c * (3.4 + e) + sn * 2.2), _b.set(px, y + 1.75, pz), 46, 64, this.beat++ === 0);
+    },
+    over: (m) => {
+      if (m.body instanceof RiderBody) m.body.man.anim.stop('lasso_spin');
+      this.g.cam.director.cutTo(this.yaw, -0.1);
+    },
+  };
 
   private readonly turn: Intro = {
     boss: ID, name: '', sub: '', long: 3.1, named: Infinity,

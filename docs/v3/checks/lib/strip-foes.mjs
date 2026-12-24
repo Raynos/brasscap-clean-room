@@ -5,6 +5,7 @@ const go = (P, js) => P.eval(`(async () => { const g = __bc.game, S = __s, inj =
 export const PLACES = {
   thunder: { id: 'boss_old_thunder', lvl: 20, at: [334, 251, 412, 1.57], flags: ['script:queen:wakes'] },
   hobb: { id: 'boss_ma_hobb', lvl: 12, at: [84.6, 18.5, 340, 3.14], story: 'mq09' },
+  crowe: { id: 'boss_crowe', lvl: 16, at: [384, 6.3, 422, 1.57], story: 'mq12' },
   lou: { id: 'elite_lariat_lou', lvl: 10, at: [309, 17.4, 233, 1.57], story: 'mq06' },
 };
 
@@ -42,8 +43,28 @@ export const STRIPS = {
     await go(P, `await S.until(() => { S.hurt('${F.id}', 0); return ${playing('hold')}; }, 40)`);
     await last(P, film, [0.2, 0.5, 0.9, 1.4, 2, 3, 5]);
   },
+  async crowe(P, F, film, from) {
+    await wake(P, F);
+    if (from === 'turn') {
+      await go(P, `await S.until(() => ${playing('intro')}, 12)`);
+      await film('meet', [0.3, 1.1, 2, 2.9]);
+    }
+    await go(P, `await S.until(() => !g.bossStage.active, 20)`);
+    // (his steps one after another, each cut short)
+    await go(P, `await S.until(() => { const b = S.boss('${F.id}'), k = b.mem; if ((k.phase ?? 1) >= 5) return ${playing('intro')}; k.vent = k.shut = k.men = 0; b.openT = 0; S.hurt('${F.id}', 0); return false; }, 60)`);
+    if (from !== 'finish') {
+      await film('boil', [0.4, 1.3, 1.9, 2.6, 3.05, 3.4, 3.8, 4.4, 5.1]);
+      await go(P, `await S.until(() => !g.bossStage.active, 9)`);
+      await film('dark', [0.6, 1.8, 3, 4.5]);
+    } else await go(P, `await S.until(() => !g.bossStage.active, 9)`);
+    await go(P, `await S.until(() => { const b = S.boss('${F.id}'), k = b.mem; k.pipes = k.shut = 0; if ((k.phase ?? 1) >= 6 && !${playing('hold')}) { k.round = (k.rounds ?? 3) - 1; k.spent = 1; } if (b.openT > 0 || (k.phase ?? 1) < 6) S.hurt('${F.id}', 0); return ${playing('hold')}; }, 60)`);
+    await last(P, film, [0.12, 0.5, 0.9, 1.05, 1.3, 1.8, 2.4, 3.4, 4.8]);
+  },
   async lou(P, F, film) {
     await wake(P, F);
+    await go(P, `await S.until(() => ${playing('intro')}, 6)`);
+    await film('meet', [0.3, 1, 1.8, 2.8]);
+    await go(P, `await S.until(() => !g.bossStage.active, 6)`);
     await go(P, `await S.until(() => { S.hurt('${F.id}', 0); return ${playing('intro')}; }, 30)`);
     await film('turn', [0.4, 1, 1.7, 2.4]);
     await go(P, `await S.until(() => !g.bossStage.active, 9)`);
