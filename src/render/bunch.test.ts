@@ -3,6 +3,8 @@ import { MeshStandardNodeMaterial } from 'three/webgpu';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Blocks, piece } from '../world/blocks';
 import { bunching, drawInBunches, drawnAs, type Bunched, type Shared } from './bunch';
+import { setTier, tier } from '../base/tier';
+import { ROOFED } from './shadows';
 
 type Drawn = { mesh: THREE.Mesh; runs: number[] };
 const drawn: Drawn[] = [];
@@ -215,6 +217,74 @@ describe('still pieces drawn together', () => {
     expect(seen.sort((a, c) => a! - c!)).toEqual(ms.map((_, x) => x));
   });
 
+  it('draws batches of several kinds of one material with one set-up, each its own shape at its own copies', () => {
+    const b = new Blocks();
+    const kinds = [box(0), box(5)];
+    const coarse = box(9);
+    const ims = kinds.map((g, k) => {
+      const im = new THREE.InstancedMesh(g, mat, k + 2);
+      for (let i = 0; i < im.count; i++) im.setMatrixAt(i, new THREE.Matrix4().makeTranslation(100 * k + i, 0, 0));
+      im.computeBoundingBox();
+      im.computeBoundingSphere();
+      b.add(`kind:${k}`, piece(im, im.boundingBox!));
+      return im;
+    });
+    b.build((group) => ({ type: 'instanced', shapes: group === 'kind:1' ? [kinds[1]!, coarse] : undefined }));
+    const got = draw(ims);
+    expect(got).toHaveLength(1);
+    const { mesh, runs } = got[0]!;
+    expect(runs).toHaveLength(10);
+    const m = new THREE.Matrix4();
+    /** The first corner of a stretch, and where its first copy stands. */
+    const says = (r: number[]) => {
+      const { index, attributes } = mesh.geometry;
+      (mesh as THREE.InstancedMesh).getMatrixAt(r[4]!, m);
+      return [r[0], r[1], attributes.position!.getX(index!.getX(r[2]!) + r[3]!), m.elements[12]];
+    };
+    const corner = (g: THREE.BufferGeometry) => g.attributes.position!.getX(g.index!.getX(0));
+    expect(says(runs.slice(0, 5))).toEqual([36, 2, corner(kinds[0]!), 0]);
+    expect(says(runs.slice(5))).toEqual([36, 3, corner(kinds[1]!), 100]);
+    // a coarser shape of the kind is in there too
+    ims[1]!.geometry = coarse;
+    const far = draw(ims);
+    expect(far).toHaveLength(1);
+    expect(says(far[0]!.runs.slice(5))).toEqual([36, 3, corner(coarse), 100]);
+  });
+
+  it('draws a small set of copies among the loose things, as many as it shows, and hears when it changes', () => {
+    const lit = new MeshStandardNodeMaterial();
+    const one = new THREE.Mesh(box(0), lit);
+    const set = new THREE.InstancedMesh(box(3), lit, 4);
+    set.count = 2;
+    for (let i = 0; i < 4; i++) set.setMatrixAt(i, new THREE.Matrix4().makeTranslation(50 + i, 0, 0));
+    set.instanceMatrix.needsUpdate = true;
+    let got = draw([set, one]);
+    expect(got).toHaveLength(1);
+    const im = got[0]!.mesh as THREE.InstancedMesh;
+    expect(got[0]!.runs.filter((_, i) => i % 5 === 1)).toEqual([2, 1]);
+    // (it has a place for each it may show)
+    expect(got[0]!.runs.filter((_, i) => i % 5 === 4)).toEqual([0, 4]);
+    const m = new THREE.Matrix4();
+    const at = (i: number) => (im.getMatrixAt(i, m), m.elements[12]);
+    expect([at(0), at(1)]).toEqual([50, 51]);
+    set.count = 1;
+    set.setMatrixAt(0, new THREE.Matrix4().makeTranslation(7, 0, 0));
+    set.instanceMatrix.needsUpdate = true;
+    got = draw([set, one]);
+    expect(got[0]!.runs[1]).toBe(1);
+    expect(at(0)).toBe(7);
+    set.count = 0;
+    expect(draw([set])).toHaveLength(0);
+    // with colours of its own, or hung on something that has moved, it is drawn by itself
+    const dyed = new THREE.InstancedMesh(box(0), lit, 1);
+    dyed.setColorAt(0, new THREE.Color(1, 0, 0));
+    expect(draw([dyed])[0]!.mesh).toBe(dyed);
+    const hung = new THREE.InstancedMesh(box(0), lit, 1);
+    hung.position.x = 2;
+    hung.updateMatrixWorld();
+    expect(draw([hung])[0]!.mesh).toBe(hung);
+  });
+
   it('draws a far block with bands of its own from the same list of triangles', () => {
     const b = new Blocks();
     const ms = [0, 20, 40].map((x) => new THREE.Mesh(box(x), mat));
@@ -398,5 +468,96 @@ describe('a room of small things that fills up', () => {
       for (let i = 0; i < 700; i++) draw([]);
     }
     expect(size).toBe(12000);
+  });
+});
+
+// (the phone's picture is drawn inside two passes, the desktop's inside one)
+describe.each([1, 2])('on a phone, the picture %i deep', (deep) => {
+  const look = new THREE.PerspectiveCamera(50, 0.5, 0.1, 1000);
+  const sun = new THREE.OrthographicCamera();
+  const moving = { name: 'Shadow Map / moving', overrideMaterial: { isShadowPassMaterial: true } };
+  const lit = new MeshStandardNodeMaterial();
+  const thing = (x: number, y: number, z: number) => {
+    const o = new THREE.Mesh(box(0), lit);
+    o.geometry.computeBoundingSphere();
+    o.castShadow = true;
+    o.position.set(x, y, z);
+    o.updateMatrixWorld();
+    return o;
+  };
+  /** How many of `os` are drawn, by this camera and in this scene. */
+  const shown = (os: THREE.Mesh[], camera: THREE.Camera, scene: object): number => {
+    const list = os.map((object) => ({ object, geometry: object.geometry, material: object.material, z: object.position.distanceTo(look.position), group: null }));
+    drawn.length = 0;
+    (renderer._renderObjects as (...a: unknown[]) => void).call(renderer, list, camera, scene, null, null);
+    return drawn.flatMap(({ runs }) => runs.filter((_, i) => i % 5 === 1)).reduce((a, c) => a + c, 0);
+  };
+  beforeAll(() => {
+    setTier(true);
+    renderer._callDepth = deep;
+    (renderer as unknown as { _currentRenderContext: object })._currentRenderContext = { height: 874 };
+    look.updateMatrixWorld();
+    look.updateProjectionMatrix();
+  });
+  afterAll(() => {
+    setTier(false);
+    renderer._callDepth = 0;
+    ROOFED.length = 0;
+  });
+
+  it('says what will draw a thing in that picture', () => {
+    const o = thing(0, 0, -20);
+    shown([o], look, {});
+    expect(drawnAs(o)).toBe(drawn[0]!.mesh);
+  });
+
+  it('leaves out a loose thing under three dots high, and only there', () => {
+    const [near, far] = [thing(0, 0, -20), thing(0, 0, -900)];
+    expect(shown([near, far], look, {})).toBe(1);
+    tier.dots = 0;
+    expect(shown([near, far], look, {})).toBe(2);
+    tier.dots = 3;
+  });
+
+  it('leaves out a rigid thing out of the picture that says it is never to be asked, unless its shape changes', () => {
+    const behind = thing(0, 0, 60);
+    behind.frustumCulled = false;
+    behind.scale.x = -1;
+    behind.updateMatrixWorld();
+    expect(shown([behind], look, {})).toBe(0);
+    behind.position.z = -20;
+    behind.updateMatrixWorld();
+    drawn.length = 0;
+    shown([behind], look, {});
+    expect(drawn.map((d) => d.mesh)).toEqual([behind]);
+    behind.position.z = 60;
+    behind.updateMatrixWorld();
+    behind.geometry.attributes.position!.needsUpdate = true;
+    shown([behind], look, {});
+    expect(drawn.map((d) => d.mesh)).toEqual([behind]);
+  });
+
+  it('draws into the map of what moves only what can throw its shadow into the picture', () => {
+    shown([], look, {});
+    // the lens looks along -z; the sun stands low in the west (-x) and a little toward it (+z)
+    const ahead = thing(0, 0, -20);
+    const behind = thing(0, 0, 60);
+    // out of the picture on the sun's side: its shadow falls into it
+    const west = thing(-10, 0, -14);
+    const east = thing(40, 0, -20);
+    expect([ahead, behind, west, east].map((o) => shown([o], sun, moving))).toEqual([1, 0, 1, 0]);
+    // the kept map, which outlasts the view, has them all
+    expect(shown([ahead, behind, west, east], sun, { ...moving, name: 'Shadow Map / still' })).toBe(4);
+    // too far off for a shadow to be made out: the blot under it does
+    expect(shown([thing(0, 0, -24)], sun, moving)).toBe(0);
+    // in a room the lens is not near: none; from its door: yes
+    ROOFED.push({ mid: new THREE.Vector3(0, 0, -20), half: new THREE.Vector3(4, 3, 4) });
+    expect(shown([ahead], sun, moving)).toBe(0);
+    // (a house that stands only at some stages of the town hides nobody)
+    ROOFED[0]!.when = {};
+    expect(shown([ahead], sun, moving)).toBe(1);
+    delete ROOFED[0]!.when;
+    ROOFED[0]!.half.z = 18;
+    expect(shown([ahead], sun, moving)).toBe(1);
   });
 });
