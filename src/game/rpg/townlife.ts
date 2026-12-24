@@ -454,6 +454,9 @@ export class TownLife {
     if (!from) f.pos.set(s.x, f.groundY, s.z);
     this.stoodOn(f, true);
     f.yaw = from ? f.yaw : s.yaw;
+    // (now, and not at their first step: in a fight they get down where they are and take none)
+    f.human!.root.position.copy(f.pos);
+    f.human!.root.rotation.y = f.yaw;
     const a = f.anim!;
     const does = part.dance ? 'dance' : part.act;
     if (does && !a.isPlaying(does)) a.play(does, { fadeIn: from ? undefined : 0 });
