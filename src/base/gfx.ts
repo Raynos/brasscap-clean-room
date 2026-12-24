@@ -9,7 +9,7 @@
 // shafts of sun through the dust ->
 // the room's filmic grade.
 //
-// Flags: gl (the WebGL2 backend), tier=phone|desktop, pre (a prepass), nopre
+// Flags: noloop (the phone's lamps written out one by one), gl (the WebGL2 backend), tier=phone|desktop, pre (a prepass), nopre
 // (no screen-space effects), noao, notraa, lamps=N, noclust.
 import * as THREE from 'three/webgpu';
 import { changedPrefix } from '../render/stream';
@@ -37,6 +37,7 @@ import { LAYER_SHADOW_FAR, LAYER_SHADOW_MOVE, LAYER_SHADOW_NEAR } from '../rende
 import { Lamps, MesaAmbient, makeSun, skyAtPoint, syncProbe, type ShadowTier } from './light';
 import { CostMeter } from './cost';
 import { lens, throughLens } from './focus';
+import { LampLighting } from './lamploop';
 import { litNode, surface, terrainNode, thinNode } from './mat';
 import { poolTier } from './pools';
 import { frame, fxLight, installPorts, particleTwin, unported } from './ports';
@@ -138,6 +139,7 @@ export class BaseGfx {
     const { scene, camera } = this;
     frame.targets = tier.screen === 'one';
     if (tier.clustered) renderer.lighting = new ClusteredLighting(256, 32, 24, 32);
+    else if (tier.screen === 'none' && !q.has('noloop')) renderer.lighting = new LampLighting(tier.lamps + 1); // (and the talk's reflector)
 
     haze.layers = q.has('nohaze') ? 0 : tier.screen === 'none' ? 3 : 5; // (before any material is built)
     scene.backgroundNode = skyBackground();
