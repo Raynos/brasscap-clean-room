@@ -331,6 +331,7 @@ export class Happenings {
     g.mobs.hush = null;
     this.run = null;
     this.hud.hideCard();
+    this.gone = null;
     // (a herd is not put away with the rest: it turns off, or goes over)
     if (run.def.kind === 'stampede' && run.phase === 1 && (success || run.d >= routeLength(run.route!) - 0.5)) {
       const long = routeLength(run.route!);
@@ -360,7 +361,9 @@ export class Happenings {
       g.sound.cue('quest_progress');
     } else {
       if (this.wanted.has(def.id)) this.forceAt.set(def.id, this.time + 20);
-      if (!quiet) bus.emit('toast', { text: `${def.name}: ${why || 'it got away from you'}`, kind: 'warn' });
+      // (a herd lost is said as plainly as a herd saved: the line at the side was missed)
+      if (this.gone && !quiet) bus.emit('banner', { title: def.name, sub: 'Over the rim they went' });
+      else if (!quiet) bus.emit('toast', { text: `${def.name}: ${why || 'it got away from you'}`, kind: 'warn' });
     }
     bus.emit('happening:ended', { id: def.id, success });
     requestSave(g);
