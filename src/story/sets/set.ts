@@ -55,6 +55,8 @@ export abstract class SceneSet {
   private readonly lamps: Lamp[] = [];
   private graded: Grade | null = null;
   private struck = false;
+  /** All that it has put up: made ready to be drawn behind the black (story.ts `rolls`). */
+  readonly up: THREE.Object3D[] = [];
 
   constructor(
     readonly g: Game,
@@ -147,6 +149,7 @@ export abstract class SceneSet {
   /** A thing that is only there for the scene. */
   add<T extends THREE.Object3D>(o: T, to: THREE.Object3D = this.g.gfx.scene): T {
     to.add(o);
+    this.up.push(o);
     this.after(() => disposeTree(o));
     return o;
   }
@@ -177,6 +180,7 @@ export abstract class SceneSet {
     const a = this.st.cast.bring(key, look, seed, to, speaker);
     // (they do what the scene says and nothing else)
     a.anim.still = true;
+    this.up.push(a.root);
     this.after(() => {
       if (this.st.cast.get(key) === a) this.st.cast.off(key);
     });
