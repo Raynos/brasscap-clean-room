@@ -25,7 +25,7 @@ import { railMask } from '../game/extras/rail-sites';
 import { accessible, directions, loadRoutes } from './map/directions';
 import { doorway, LAYERS, lookouts, northScale, placeLevel, type Layer } from './map/survey';
 import type { RouteMap } from './map/route';
-import { TrailMarker, type Aim } from './map/marker';
+import { straight, TrailMarker, type Aim } from './map/marker';
 import { liftWalk } from './map/long-drop';
 import { PAYROLL, type Payroll } from '../game/extras/payroll';
 import { PORTRAITS } from '../world/props/portraits';
@@ -909,7 +909,12 @@ export class Panels {
       this.liveMark = this.deps.quests.waypoints().find(w => w.questId === primary.questId) ?? primary;
     }
     const moving = Math.abs(input.moveX) + Math.abs(input.moveY) > .05;
-    const aim = this.walkingAim = this.marker.aim(this.deps.player.pos,this.liveMark,this.deps.state.save,moving ? .1 : 0);
+    // A man on a galloping horse has no footpath to him: found anew at every stride, it began at a foothold just ridden
+    // past, and the sign sent whoever followed it in circles. Straight at him, then.
+    const rider = primary.questId === 'mq03' && this.deps.state.save.quests.mq03?.objective === 3
+      ? this.deps.quests.markWorld?.running?.('foreman:caught') : undefined;
+    const aim = this.walkingAim = rider ? straight(this.deps.player.pos, rider)
+      : this.marker.aim(this.deps.player.pos,this.liveMark,this.deps.state.save,moving ? .1 : 0);
     this.guided.length = this.wps.length;
     this.guided[0] = {...primary, ...aim};
     for (let i=1;i<this.wps.length;i++) this.guided[i] = this.wps[i]!;

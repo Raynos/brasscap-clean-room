@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { bearing, LegTurn, openingTurn, pointing } from './gun-guide';
+import { straight } from './map/marker';
 
 it('faces the engine once after a fight and yields permanently to a look', () => {
   const turn = new LegTurn();
@@ -44,4 +45,11 @@ it('the sign points at a goal near by and behind, and at none one stands on', ()
   // a bend a step to the left, and the way straight on behind it
   expect(pointing(0, {...aim, x:1, z:0, ahead:{x:0,y:0,z:9}}, 0, 0)).toBeCloseTo(0);
   expect(pointing(0, undefined, 0, 0)).toBeUndefined();
+});
+
+it('points straight at a rider who gets away, and at nobody passed by', () => {
+  const to = straight({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 40 });
+  expect(to).toMatchObject({ x: 0, z: 40, last: true, remaining: 40, pin: undefined });
+  expect(pointing(0, to, 0, 0)).toBeCloseTo(0);
+  expect(straight({ x: 0, y: 0, z: 0 }, { x: 3, y: 0, z: 4 }).pin).toMatchObject({ x: 3, z: 4 });
 });

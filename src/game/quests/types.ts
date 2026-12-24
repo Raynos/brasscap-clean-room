@@ -2,6 +2,7 @@
 // implements this; HUD, panels, NPCs and the map only use this interface.
 import type { V3 } from '../../core/events';
 import type { DialogLine } from '../defs';
+import type { MarkWorld } from './marks';
 
 export type QuestState = 'locked' | 'available' | 'active' | 'ready' | 'done';
 
@@ -80,6 +81,8 @@ export interface IQuestLog {
   abandon(id: string): boolean;
   /** Where the current objective of each tracked quest is, main quest first. */
   waypoints(): Waypoint[];
+  /** What the world tells the marks: here, where somebody runs to (marks.ts MarkWorld). */
+  readonly markWorld?: Pick<MarkWorld, 'running'>;
   /** Bounties posted on the board right now. */
   board(): QuestView[];
   /** Feed the player's position (for 'reach' objectives). */

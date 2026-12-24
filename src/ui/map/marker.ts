@@ -69,6 +69,13 @@ export function leadOn(path: readonly Step[], at: number, from: Position): Posit
   return best;
 }
 
+/** Straight to somebody who rides away over open ground: no trail, no bend. */
+export function straight(from: Position, to: Position): Aim {
+  const at = { x: to.x, y: to.y, z: to.z };
+  const remaining = distance(from, at);
+  return { ...at, last: true, remaining, pin: remaining < 14 ? at : undefined };
+}
+
 // A height query through the mouth of a shaft hits the bottom.
 export function destination(wp: Waypoint, save: SaveData, heightAt: (x:number,z:number)=>number): Position {
   // The first walk up Main Street trips a 16 m circle around the Brass
