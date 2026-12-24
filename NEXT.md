@@ -37,7 +37,9 @@ in that browser.
    gear. What must change first is in `beasts.md` and `fights.md`.
 3. **One whole run from a new game to the end on one version,** by a bot, and
    then by a person who has never seen the game.
-4. **The mare, the ordinary gunfights, the rock and the light.** Three pieces
+4. **A slow line waits 42 seconds.** `v31/opening` brings it to 20 and is
+   nearly done; see section 3.
+5. **The mare, the ordinary gunfights, the rock and the light.** Three pieces
    of work planned for 24 December and not begun.
 
 ## 3. Work that is not in the game
@@ -46,7 +48,7 @@ All on GitHub.
 
 | Branch          | What it holds                                         |
 |-----------------|-------------------------------------------------------|
-| `v31/opening`   | A slow line starts in 20 s, not 41 (16d3a9db)         |
+| `v31/opening`   | A slow line starts in 20 s, not 42 (16d3a9db)         |
 | `v31/road-herd` | Real longhorns for the stampede, not finished         |
 | `v31/june`      | June beside you in her own race, not finished         |
 | `v3/fps-crowd`  | A crowd drawn in fewer calls, not finished            |
