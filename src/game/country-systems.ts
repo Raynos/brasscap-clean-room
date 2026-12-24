@@ -6,6 +6,7 @@
 import './mobs/wild-all';
 import '../story/sets/rest';
 import '../story/voiced-rest';
+import { Spur } from '../world/props/railway-spur';
 import type { Slices } from '../world/slices';
 import { BessCut } from './bess-cut';
 import { BOSS_ON } from './boss-on';
@@ -30,6 +31,8 @@ import { Ziplines } from './zipline';
 export function* countrySystems(g: Game): Slices<System[]> {
   const all: System[] = [];
   g.rpg.settle((tags) => new TownLife(g, tags));
+  yield;
+  g.train.rolling.spur = new Spur(g, g.train.vehicles);
   yield;
   all.push((g.extras = new Extras(g)));
   yield;

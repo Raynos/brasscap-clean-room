@@ -8,6 +8,8 @@ export interface Wild {
   creature(id: string, seed: number): Creature | null | undefined;
   wyrm(c: Creature): Wyrm | null;
   queen(): Body;
+  /** Has her tail gone over this place since it was at `was`? */
+  tailCrosses(a: number, o: number, was: number, act: number): boolean;
 }
 
 let all: Wild | null = null;

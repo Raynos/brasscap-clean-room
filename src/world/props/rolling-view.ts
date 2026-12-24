@@ -8,9 +8,7 @@ import { disposeTree } from '../../render/dispose';
 import { lights } from '../../render/lit';
 import { rollingMaterial, type VehicleKind } from './rolling';
 import { movingParts } from './rolling-batch';
-import { CarExchange, ROAD_CAR } from './railway-exchange';
-import { homeSilhouette } from './railway-car';
-import { RailwaySiding } from './railway-siding';
+import type { Spur } from './railway-spur';
 import { Suspension } from './rolling-motion';
 
 const _view = new THREE.Frustum();
@@ -76,17 +74,15 @@ export function silhouette(kind: VehicleKind, length: number, index: number) {
 }
 
 export class RollingView {
-  readonly siding: RailwaySiding;
+  /** The private car: here with the country. */
+  spur?: Spur;
   private readonly suspension: Suspension;
-  private readonly exchange: CarExchange;
   private distant: ReturnType<typeof movingParts>;
   private readonly coach;
   private readonly lamps;
   private lastState = '';
   private far = false;
   constructor(private readonly g: Game, private readonly cars: Vehicle[]) {
-    this.siding = new RailwaySiding(g);
-    this.exchange = new CarExchange(cars[ROAD_CAR], this.siding);
     this.suspension = new Suspension(cars);
     this.coach = cars.find(v => v.model.coach)!;
     // A finite life keeps travelling lights out of the stationary lamp bake.
@@ -96,11 +92,8 @@ export class RollingView {
   }
 
   private distanceModel() {
-    const stage = this.exchange.stage;
     const model = movingParts(this.cars.map(({ model, node }, i) => ({
-      shape: i === ROAD_CAR && stage >= 0
-        ? new MeshBuilder().scale(1, 1, model.length / 12.8).merge(homeSilhouette(stage))
-        : silhouette(model.kind, model.length, i),
+      shape: this.spur?.silhouette(i, model.length) ?? silhouette(model.kind, model.length, i),
       node,
     })), rollingMaterial());
     model.mesh.name = 'Distant train';
@@ -110,11 +103,10 @@ export class RollingView {
   }
 
   update(dt: number) {
-    if (this.exchange.update(this.g, this.siding.stage)) {
+    if (this.spur?.update()) {
       disposeTree(this.distant.mesh, []);
       this.distant = this.distanceModel();
     }
-    this.siding.update(this.exchange.stage >= 0);
     const eye = this.g.gfx.camera.position;
     let range = Infinity;
     for (const v of this.cars) range = Math.min(range, eye.distanceToSquared(v.pos));

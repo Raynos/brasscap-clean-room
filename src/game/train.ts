@@ -147,7 +147,7 @@ export class Train implements System {
   private anchors: { x: number; y: number; z: number }[] = [];
   private cabPos = { x: 0, y: 0, z: 0 };
   private beam: THREE.ShaderMaterial;
-  private readonly rolling: RollingView;
+  readonly rolling: RollingView;
 
   constructor(g: Game) {
     this.g = g;

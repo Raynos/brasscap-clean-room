@@ -22,7 +22,7 @@ import { behind, SHUT } from '../crowe-logic';
 import { RISE } from './body';
 import { BLADE_UP, CLEAR, DROP_AFTER, DROP_NEAR, FEEL_EVERY, RISE_REACH, bladeReaches, clearSpot, fairAttack, flyHeight } from './fair-logic';
 import { SWEEP } from './sweep';
-import { tailCrosses } from '../../chars/queenMoves';
+import { wild } from './wild';
 import type { Attack, Hazard, MobBrain, MobView, PlayerSense } from './types';
 import { LOST } from './lost-logic';
 
@@ -1877,7 +1877,7 @@ export class Mob implements MobView {
         if (a.move === 'sweep') {
           const act = THREE.MathUtils.clamp((t - a.windup) / SWEEP + 0.5, 0, 1);
           const side = this.body.side?.() ?? 1;
-          if (near && !this.fired && tailCrosses(along * side, 0, this.swept, act)) {
+          if (near && !this.fired && wild('a sweeping tail').tailCrosses(along * side, 0, this.swept, act)) {
             this.fired = true;
             if (p.y - this.to.y < TAIL_TOP && !p.rolling) host.hurtPlayer(this, a.mult, { knockback: a.knockback, kind: 'blast' });
           }
