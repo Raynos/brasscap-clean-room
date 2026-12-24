@@ -126,6 +126,12 @@ export interface Falls {
   readonly past: boolean;
 }
 
+/** What is left of a lamp that hangs `high` over the floor, with the water `level` deep: 1 is all of it. */
+export function lampOver(high: number, level: number): number {
+  const left = Math.max(0, high - level) / high;
+  return Math.max(0.03, left * left) * (1 - 0.35 * THREE.MathUtils.smoothstep(level, 0, 0.5));
+}
+
 export class DeaconLast {
   private chain: THREE.Mesh | null = null;
   private cord: THREE.Mesh | null = null;
@@ -189,17 +195,20 @@ export class DeaconLast {
     if (!w) return;
     w.visible = this.level > 0;
     const { c } = room('cistern');
-    this.dim(THREE.MathUtils.smoothstep(this.level, 0.42, 0.95));
+    this.dim(this.level);
     w.position.set(c[0], Y - 0.02 + this.level + 0.008 * Math.sin(this.g.time * 1.3), c[2]);
   }
-  /** The lamps down there that the water comes up to go under it, and the place goes dark but for the day down the well. */
-  private dim(k: number): void {
-    const step = Math.round(k * 12) / 12;
+  /**
+   * A lamp lights what is near it four times as much at half the way, and the water comes up to within a hand of the low
+   * ones: it burned white under them. Each is turned down by as much as the water has come nearer, and all of them a third
+   * more, so that the place goes dark round the two of them.
+   */
+  private dim(level: number): void {
+    const step = Math.round(level * 24) / 24;
     if (step === this.dark) return;
-    if (this.dark === 0) this.drowned = lights.lights.filter((l) => l.ttl === Infinity && Math.hypot(l.pos.x - POOL.x, l.pos.z - POOL.z) < 11 && l.pos.y > Y && l.pos.y < Y + 2).map((l) => ({ l, was: l.intensity }));
+    if (this.dark === 0) this.drowned = lights.lights.filter((l) => l.ttl === Infinity && Math.hypot(l.pos.x - POOL.x, l.pos.z - POOL.z) < 11 && l.pos.y > Y && l.pos.y < Y + 5).map((l) => ({ l, was: l.intensity }));
     this.dark = step;
-    // (one by the wall stands a little higher than the pool's own)
-    for (const { l, was } of this.drowned) l.intensity = was * (1 - step * (l.pos.y < Y + 1.2 ? 0.94 : 0.62));
+    for (const { l, was } of this.drowned) l.intensity = was * lampOver(l.pos.y - Y, step);
     lights.turned++;
   }
   private dark = 0;

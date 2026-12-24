@@ -7,7 +7,7 @@ import { room } from '../world/mission';
 import { arena, DT, type Arena } from './arena.node';
 import { BossStage } from './boss-stage';
 import { DeaconFall, FALL } from './deacon-fall';
-import { DEACON_LAST, DROWN, FLOOD, flooded, LAST, lip, tipping } from './deacon-last';
+import { DEACON_LAST, DROWN, FLOOD, flooded, lampOver, LAST, lip, tipping } from './deacon-last';
 import type { Mob } from './mobs/mob';
 import { QuestLog } from './quests/questlog';
 import { Interactions } from './rpg/logic';
@@ -249,5 +249,22 @@ describe('the bell on its chain', () => {
     // on its side, its mouth to where he is seen from
     const mouth = new THREE.Vector3(0, -1, 0).applyQuaternion(q);
     expect(mouth.x).toBeGreaterThan(0.8);
+  });
+});
+
+describe('the water and the lamps over it', () => {
+  // (what a lamp gives the water right under it, against what it gave the floor: it burned to white at four times)
+  it('is never lit more than the floor was, at any depth', () => {
+    for (const high of [0.9, 1.6, 3.2]) {
+      let was = 1;
+      for (let level = 0; level <= DROWN.deep; level += 0.05) {
+        const off = Math.max(0.3, high - level);
+        const lit = lampOver(high, level) * (high / off) ** 2;
+        expect(lit, `${high} m up, ${level.toFixed(2)} deep`).toBeLessThanOrEqual(1.001);
+        expect(lampOver(high, level)).toBeLessThanOrEqual(was + 1e-9);
+        was = lampOver(high, level);
+      }
+    }
+    expect(lampOver(0.9, 0)).toBe(1);
   });
 });
