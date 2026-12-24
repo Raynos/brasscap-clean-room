@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { MeshBuilder } from '../../chars/build';
 import { someone, townSettled } from '../../chars/folk/town';
+import { CAST_INDOORS, casting } from '../../chars/cast';
 import { HumanAnim } from '../../chars/humanAnim';
 import type { HumanLook } from '../../chars/humanoid';
 import { lookFor } from '../../chars/looks';
@@ -386,12 +387,16 @@ export class Rooms {
       const d = Math.hypot(root.position.x - eye.x, root.position.z - eye.z);
       // (not with the lens in their hat)
       root.visible = !!root.userData.there && d < NEAR && !(d < 0.55 && Math.abs(eye.y - root.position.y - 1) < 1.1);
-      if (root.visible) anim.update(dt);
+      if (!root.visible) continue;
+      anim.update(dt);
+      casting(root, d < CAST_INDOORS);
     }
     for (const { root, anim, there } of this.company) {
       const d = Math.hypot(root.position.x - eye.x, root.position.z - eye.z);
       root.visible = there && d < CLOSE && !(d < 0.55 && Math.abs(eye.y - root.position.y - 1) < 1.1);
-      if (root.visible) anim.update(dt);
+      if (!root.visible) continue;
+      anim.update(dt);
+      casting(root, d < CAST_INDOORS);
     }
     if (this.stamps) this.stamps.visible = Math.hypot(this.stamps.geometry.boundingSphere!.center.x - eye.x, this.stamps.geometry.boundingSphere!.center.z - eye.z) < 14;
     this.lasts(dt);

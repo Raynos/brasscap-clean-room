@@ -33,6 +33,29 @@ export function empty(list: unknown[]): void {
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
+const told = new WeakSet<object>();
+/**
+ * A change to a list that three could not send (a stretch of it that begins past its end, say). Left to throw, it
+ * throws at every draw from then on and the picture stands still for good. So the list is named, once, and sent
+ * whole; one the page has let go of (letgo.ts) has nothing to send, and what the card has of it stays.
+ */
+function whole(renderer: any, a: any, e: unknown): void {
+  const { backend } = renderer;
+  renderer.unsent.times++;
+  if (!told.has(a)) {
+    told.add(a);
+    const parts = (a.updateRanges ?? []).slice(0, 4).map((r: any) => `${r.start}+${r.count}`).join(', ');
+    console.error(`render/lean.ts: a change could not be sent to the card, of ${a.name || 'a list with no name'} (${a.array.constructor.name}, ${a.array.length} long, ${a.count} of ${a.itemSize ?? a.stride}; changed: ${parts || 'all'})`, e);
+  }
+  a.clearUpdateRanges?.();
+  if (!a.array.length) return;
+  try {
+    backend.updateAttribute(a);
+  } catch {
+    a.clearUpdateRanges?.(); // (nor whole: what the card has of it stays)
+  }
+}
+
 const PARTS = ['sort', 'formats', 'attributes', 'ranges', 'lamps'];
 
 /** Call once the renderer is up. Returns what was made lean, and warns of any part it did not find. */
@@ -73,11 +96,17 @@ export function lean(renderer: any): string[] {
   if (attributes?.update && attributes.get) {
     did.push('attributes');
     const own = attributes.update;
+    /** How often a list could not be sent, for whoever watches over the picture. */
+    renderer.unsent = { times: 0 };
     attributes.update = function (a: any, type: number) {
       const data = this.get(a);
       if (data.version === undefined) return own.call(this, a, type);
       if (data.version < a.version || a.usage === THREE.DynamicDrawUsage) {
-        this.backend.updateAttribute(a);
+        try {
+          this.backend.updateAttribute(a);
+        } catch (e) {
+          whole(renderer, a, e);
+        }
         data.version = a.version;
       }
     };

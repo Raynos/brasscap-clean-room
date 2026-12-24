@@ -11,6 +11,7 @@ import { trades } from '../../chars/handWork';
 import { buildHumanoid, type Humanoid } from '../../chars/humanoid';
 import { bus } from '../../core/events';
 import { castsDynamic } from '../../render/shadows';
+import { casting } from '../../chars/cast';
 import { numberOf } from '../../story/small-talk';
 import { loudAt, remarkSecs, voiceOf } from '../../story/voices';
 import { POIS } from '../../world/pois';
@@ -24,6 +25,8 @@ import { NPC_LOOKS } from './looks';
 import { ATTEND, BECKON, ringStations, roundFor, startRound, stepRound, turnStation, type Act, type RoundState, type Station } from './townlife-logic';
 
 export const BUILD_RANGE = 90;
+/** Further off than this nobody's shadow is made out. */
+const CAST_FAR = 34;
 export const HIDE_RANGE = 100;
 /** Turn to face the player inside this. */
 const FACE_RANGE = 6;
@@ -637,6 +640,7 @@ export class NpcActors {
       }
       a.update(dt, p.x, p.y, p.z, this.frame, g);
       a.seen(dt, g);
+      casting(a.human.root, a.dist < CAST_FAR);
     }
   }
 }

@@ -49,6 +49,25 @@ describe('rays at what is drawn', () => {
     expect(out[0]).toBe(5);
   });
 
+  it('a ray that goes by a scaled thing is as clear as before it', () => {
+    const root = new THREE.Group();
+    for (let i = 0; i < 40; i++) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial());
+      post.scale.setScalar(0.7 + i * 0.013);
+      post.rotation.y = i;
+      post.position.set(1.5, 0, 0);
+      root.add(post);
+    }
+    root.updateMatrixWorld(true);
+    const d = new DrawnNear();
+    d.add(root, all);
+    const out = new Float32Array(1);
+    for (const far of [1, 2.35, 4.3]) {
+      d.cast(new THREE.Vector3(), [-1, 0, 0], 1, far, out);
+      expect(clear(out[0]!, far), `${far}`).toBe(true);
+    }
+  });
+
   it('answers for every ray, however many', () => {
     const root = new THREE.Group();
     const wall = new THREE.Mesh(new THREE.BoxGeometry(20, 20, 0.1), new THREE.MeshBasicMaterial());

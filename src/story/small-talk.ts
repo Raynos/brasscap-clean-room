@@ -254,6 +254,27 @@ export const MIRRORS_HINT = 'Mirrors wink east of the Longrope. Both rims.';
 export const GREY_HINT = 'A loose grey grazes north of the Lazy K.';
 const HINTS = street(94, [MIRRORS_HINT, GREY_HINT].flatMap((t) => TOWN_VOICES.map((v) => [v, 'low, confiding', t] as const)));
 
+/**
+ * What the town makes of its third and fourth stages (game/data/town-stages.ts), each somebody's own: the id is a
+ * place in game/data/town-people.ts, in the voice of their look, or one of the cast.
+ */
+const GROWN: readonly (readonly [part: string, from: 3 | 4, name: string, who: string, mood: string, text: string])[] = [
+  ['tobias', 3, 'Tobias Reed', 'tobias', 'easy, dry', 'The railway buys my oats now. The mares have stopped speaking to me.'],
+  ['bank-second', 3, 'A woman at the bank', 'woman2', 'dry, quietly proud', 'Paid in full. The clerk had to hunt for the stamp.'],
+  ['store-hand', 3, 'The store hand', 'man2', 'out of breath, cheerful', 'Eleven crates today. Last month it was one, and empty.'],
+  ['off-the-train', 3, 'A woman off the train', 'woman', 'light, sure', 'I bought it one way. My sister thinks I’m visiting.'],
+  ['freight-hand', 3, 'The freight hand', 'miner', 'gruff, easy', 'I hauled for Crowe six years. These crates weigh less.'],
+  ['house-guest', 3, 'A guest of the house', 'woman2', 'pleased, dry', 'Clean sheets, and a key that’s mine. I may never leave.'],
+  ['tobias', 4, 'Tobias Reed', 'tobias', 'easy, warm', 'Every stall is full, and nobody has asked me for a fast one.'],
+  ['bread', 4, 'The baker', 'woman', 'brisk, warm', 'Whoever came up on that train eats free. So do you.'],
+  ['teacher', 4, 'The schoolteacher', 'woman2', 'level, moved', 'I called the roll this morning. Every name answered.'],
+  ['fiddler', 4, 'The fiddler', 'miner', 'gruff, happy', 'I know four tunes. They keep asking for the fifth.'],
+  ['comes-him', 4, 'A man off the train', 'man2', 'low, amazed', 'They called my name at Underhalt. I’d half lost it.'],
+  ['at-the-rail-too', 4, 'A man at the rail', 'man', 'dry, sheepish', 'I said you’d be dead by Tuesday. I owe Mags a dollar.'],
+];
+/** (after the rooms off Main Street in the script, by their number) */
+export const GROWN_TALK: readonly Said[] = street(101, GROWN.map(([, , , who, mood, text]) => [who, mood, text] as const));
+
 /** All of it, in the order of its numbers. */
 export const SMALL_TALK: readonly Said[] = [...PEOPLE.flat(), ...ROAD, ...EARLY, ...LATE, ...DEEDS, ...HINTS];
 
@@ -261,6 +282,11 @@ const words = (l: readonly Said[]): string[] => l.map((s) => s[3]);
 
 /** Somebody of the cast: all they have to say to nobody in particular. */
 export const talkOf = (who: string): string[] => words(PEOPLE.flat().filter((s) => s[1] === who));
+/** What somebody with a place in the town says at a stage and nobody else does, and what the log calls them. */
+export const ownTalk = (part: string, stage: number): { name: string; text: string } | undefined => {
+  const said = GROWN.findLast(([id, from]) => id === part && from <= stage);
+  return said && { name: said[2], text: said[5] };
+};
 /** The nth on the road (cass, eli, hoyt, mercy, dutch, silas), from 0. */
 export const roadTalk = (n: number): string[] => words(ROAD.slice(2 * n, 2 * n + 2));
 export const SPARES = words(ROAD.slice(12, 15));
@@ -269,7 +295,7 @@ export const AFTER: readonly string[] = words(LATE);
 export type Deed = (typeof TALE_OF)[number];
 export const TALES = Object.fromEntries(TALE_OF.map((d, i) => [d, DEEDS[i]![3]])) as Readonly<Record<Deed, string>>;
 
-const NUMBER: ReadonlyMap<string, string> = new Map(SMALL_TALK.map(([id, who, , text]) => [`${who}|${text}`, id]));
+const NUMBER: ReadonlyMap<string, string> = new Map([...SMALL_TALK, ...GROWN_TALK].map(([id, who, , text]) => [`${who}|${text}`, id]));
 /** The number of these words in this mouth, or null: they are only written. */
 export const numberOf = (who: string, text: string): string | null => NUMBER.get(`${who}|${text}`) ?? null;
 
