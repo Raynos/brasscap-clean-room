@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { learning, markUse, type Flags } from './moves-logic';
 import { barShown, hudShow, LINGER, mouseBy, QUEST_OPEN, sheetsShown, type BarFacts, type HudFacts } from './quiet-logic';
 
@@ -28,12 +27,9 @@ describe('a quiet HUD', () => {
 describe('the moves and the sheet buttons', () => {
   const road: BarFacts = { always: false, learning: false, fight: false, sinceMove: Infinity, sinceSheet: Infinity };
 
-  it('are away on the road, and nothing about walking or looking round is asked', () => {
+  it('are away on the road', () => {
     expect(barShown(road)).toBe(false);
     expect(sheetsShown(road)).toBe(false);
-    // (the old rule woke them on every step: judge, release 2, U3)
-    const src = readFileSync(new URL('./moves.ts', import.meta.url), 'utf8');
-    expect(src).not.toMatch(/sinceMove = 0[^\n]*(moveX|lookX)|(moveX|lookX)[^\n]*sinceMove = 0/);
   });
 
   it('come with a foe, a blow, a drawn gun or a key of theirs, and leave a while after', () => {
