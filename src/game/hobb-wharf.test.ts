@@ -8,7 +8,7 @@ import { arena, DT, type Arena } from './arena.node';
 import { BossStage } from './boss-stage';
 import { outlivesFire } from './fired-at.node';
 import { CAGE, BUTTS, CHAIN, DECK, HOBB_AT, inStrip, MATCH, offFire, ROLL, ROWS } from './hobb-logic';
-import { BANGS, HE, LAST, pieces } from './hobb-last';
+import { BANGS, CLIMBS, HE, LAST, pieces } from './hobb-last';
 import { RAILS } from './hobb-shapes';
 import { HobbWharf } from './hobb-wharf';
 import type { Mob } from './mobs/mob';
@@ -184,6 +184,24 @@ describe("Ma Hobb's wharf", () => {
     a.player.teleport(CAGE.x, DECK.y, CAGE.z, 0);
     w2.update(DT);
     expect(a.player.pos.x).toBeGreaterThan(CAGE.x + 1.4);
+  });
+
+  it('the mare who has come down after them is in none of her shots, and is there again after', () => {
+    const root = { visible: true };
+    const mare = { mounted: false, body: { root } };
+    (a.g as unknown as { horse: unknown }).horse = mare;
+    m.setAggro(true);
+    until(() => stage.active, 12, () => {
+      hurt();
+      root.visible = true; // (as the mare's own update says, every frame)
+    });
+    step(0.2);
+    expect(root.visible).toBe(false);
+    until(() => !stage.active, 12);
+    root.visible = true;
+    step(DT);
+    expect(root.visible).toBe(true);
+    (a.g as unknown as { horse: unknown }).horse = null;
   });
 
   it('the burning deck gives a second to step off before it hurts, each time, and then it does hurt', () => {
@@ -504,6 +522,16 @@ it('the end of her goes up in a row away from the lens, wider and wider, and com
     // (and is seen to come down before the picture ends)
     expect(LAST.goes + p.at + p.down).toBeLessThan(LAST.end - 1);
   }
+});
+
+it('and the fire of it climbs out at the top of the picture at a desk, before the lens goes down to her hat', () => {
+  // (the lens of that shot: 2 m up, 8.9 m from her, looking up 4.5 degrees, 50 high on a desk and 70 on a phone)
+  const top = CLIMBS[CLIMBS.length - 1]!;
+  const off = 341.3 - 332.3 - top.z;
+  expect((top.y - 2) / off).toBeGreaterThan(Math.tan((25 + 4.5) * (Math.PI / 180)));
+  expect(LAST.goes + top.at).toBeLessThan(LAST.falls);
+  // a ball is a metre and a half and more to each side: no gap between two of them
+  for (let i = 1; i < CLIMBS.length; i++) expect(CLIMBS[i]!.y - CLIMBS[i - 1]!.y).toBeLessThan(1.5);
 });
 
 it('what is left holds her chair, the cage and both of them at the last', () => {
