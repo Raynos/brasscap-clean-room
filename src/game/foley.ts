@@ -150,19 +150,13 @@ export const SCENE_CUES: Readonly<Record<string, readonly Cue[]>> = {
     { t: RISES.sheets, name: 'sheets', vol: 0.6 },
     { t: RISES.growl, name: 'wyrm_gape', vol: 1.6, pitch: 0.62 },
   ],
-  // (the four notes over the river are Story's)
-  falls: [
-    { t: FALLS.beams, name: 'beams' },
-    { t: FALLS.head, name: 'breach', vol: 0.9, pitch: 0.85 },
-    { t: FALLS.wash - GONE_BY, name: 'wave' },
-  ],
 };
 
 /**
  * Until when in a scene there is nothing to hear: no gun still ringing, no music, and none of the game's own good news.
- * The Queen has been killed, and we look her in the eye while it goes out.
+ * The river has closed over the Queen, and it is quiet until the whistle.
  */
-const STILL: Readonly<Record<string, number>> = { falls: FALLS.beams };
+const STILL: Readonly<Record<string, number>> = { falls: FALLS.notes };
 export function stillIn(id: string, t: number): boolean {
   return t < (STILL[id] ?? -Infinity);
 }
@@ -185,7 +179,7 @@ const AIR: Readonly<Record<string, readonly (readonly [number, Air])[]>> = {
   // the padres' water; the street with no bell over it; her door; and the altar, where the drifter reads
   ledger: [[0, { cave: 0.3 }], [STREET, { wind: 0.3 }], [ADA, { wind: 0.16 }], [PAGE, { wind: 0.06 }], [SOLD, {}]],
   // the river, with nobody on it
-  falls: [[FALLS.river, { river: 0.9, wind: 0.15 }]],
+  falls: [[0, {}], [FALLS.notes, { river: 0.5, wind: 0.2 }]],
 };
 export function airIn(id: string, t: number): Air {
   let air: Air = null;

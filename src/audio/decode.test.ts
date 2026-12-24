@@ -29,3 +29,22 @@ it('decodes ten minutes of music with a context for each kind of file, not for e
   expect(pieces).toBeGreaterThan(100);
   expect(made).toBeLessThanOrEqual(2);
 });
+
+it('gives each its own when two are read at once, and goes on after one that cannot be', async () => {
+  vi.resetModules();
+  vi.stubGlobal('OfflineAudioContext', class {
+    constructor(_ch: number, _n: number, readonly sampleRate: number) {}
+    async decodeAudioData(b: ArrayBuffer) {
+      const n = b.byteLength;
+      await new Promise((r) => setTimeout(r, 20 - n));
+      if (n === 3) throw new Error('not a sound');
+      return { duration: n, sampleRate: this.sampleRate };
+    }
+  });
+  const { Lines } = await import('./lines');
+  vi.stubGlobal('fetch', async (u: string) => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(Number(u)) }));
+  const l = new Lines();
+  const got = await Promise.all(['1', '3', '7'].map((u) => l.get(u)));
+  expect(got.map((b) => b?.duration ?? null)).toEqual([1, null, 7]);
+  expect((await l.get('5'))!.duration).toBe(5);
+});

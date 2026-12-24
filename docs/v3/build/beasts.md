@@ -74,3 +74,26 @@ left to itself it rolled off and shot at her through the planks.
 1. Play Old Thunder through; correct `PLAYED` in `balance.test.ts`.
 2. Mule-Kick Malone and Sawbones McCready: not played.
 3. The raid again with the mended bot; 75 to 105 s is the mark.
+
+## Release 4: what the bosses still owe (24 December)
+
+Measured by a bot with a person's hands, on GitHub, at the right gear. The
+mark is 180 to 240 s, by more that happens and not by more health.
+
+| boss         | now         | what it needs                           |
+|--------------|-------------|-----------------------------------------|
+| Bess         | 112 s *     | a third trick                           |
+| The Deacon   | 135 s       | something the drifter does with the bell |
+| Old Thunder  | 135 s       | a beat before the ride; see below       |
+| Ma Hobb      | 250 s       | nothing                                 |
+
+\* Not a whole fight: health kept full, the shooter put on her roof. With a
+weak gun 158 s, with a strong one 82 s.
+
+- **Old Thunder, weak gun:** lost twice, three deaths in 285 s each time. A
+  late fall costs too much: had down to 0.37 of his health, he stands at 0.64
+  for the next try. Ma Hobb had the same fault (0.07 to 0.48; now 0.26).
+- **The bottle after the third fall** lies in the bag. It would be nicer on
+  the ground beside them, to be picked up.
+- **All seven in a row:** the same ring on the ground, the same "Get clear",
+  the same pause before "Open". What repeats is to be changed.

@@ -106,8 +106,8 @@ export function landsIn(a: Attack, t: number): number {
 }
 
 /** Should the edge show this attacker now? */
-export function edgeWarn(lands: number, onScreen: boolean): boolean {
-  return !onScreen && lands >= 0 && lands <= WARN_LEAD;
+export function edgeWarn(lands: number, onScreen: boolean, lead: number = WARN_LEAD): boolean {
+  return !onScreen && lands >= 0 && lands <= lead;
 }
 
 /**

@@ -74,6 +74,7 @@ export function showTitle(game: Game, view: TitleView, onChoice: (a: TitleAnswer
     root, ...view, touch: input.device === 'touch',
     still: { p: import.meta.env.BASE_URL + 'loading-p.jpg', d: import.meta.env.BASE_URL + 'loading-d.jpg' },
     onPage: page => title.live(page === 'title'),
+    credits: () => import('../story/credits').then((m) => m.creditLines()),
     onAnswer(a) {
       title.close();
       card = null;

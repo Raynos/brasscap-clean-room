@@ -2,6 +2,8 @@
 // the procedural audio engine (src/audio), and drives the listener, music
 // state, ambience beds, positioned loops (river, campfires) and the
 // low-health heartbeat from where the player is.
+import { CREDITS } from '../story/credits';
+import { COUNT } from '../story/roll';
 import { ease } from './frames';
 import * as THREE from 'three';
 import { audio, audioStats, SFX_NAMES, type LoopHandle, type LoopName, type MusicState, type SfxName } from '../audio';
@@ -166,7 +168,9 @@ export interface MusicInputs {
   /** Horizontal metres to Boot Hill or the mission, whichever is nearer. */
   gravesDist?: number;
   /** What the story is doing: everybody out of the mine, the count at the halt, or a place for the main theme. */
-  story?: 'run' | 'count' | 'theme' | 'silence' | null;
+  story?: 'run' | 'count' | 'theme' | 'silence' | 'ending_home' | null;
+  /** The ending on the train, which has pieces of its own even over the fight (queen.ts `tune`). */
+  ending?: MusicState | null;
 }
 
 /** Bosses with a track of their own. Boiler Bess has the train's. */
@@ -178,6 +182,8 @@ export const PIECES: Record<string, string> = {
   boss_old_thunder: 'boss_thunder', boss_ma_hobb: 'boss_hobb', elite_lariat_lou: 'boss_lou', boss_bess: 'boss_bess',
   boss_deacon: 'boss_deacon', boss_crowe: 'boss_crowe', boss_silver_queen: 'boss_queen',
 };
+/** And what the ending has besides. */
+export const ENDING_PACK = 'ending';
 /** The recorded pieces to have here with this foe about. */
 export const piecesOf = (id: string): string[] => (PIECES[id] ? [PIECES[id]!, 'boss_hold'] : []);
 const FIGHTS: ReadonlySet<MusicState> = new Set<MusicState>(['combat', 'boss', 'flock', 'tinplate', 'queen', 'train']);
@@ -191,10 +197,11 @@ export const COMBAT_HOLD = 4;
 export function decideMusic(i: MusicInputs): MusicState {
   if (i.dead) return 'silence';
   if (i.duel) return 'duel';
+  if (i.ending) return i.ending;
   if ((i.finish ?? 0) > 0) return 'silence';
   if (i.victory > 0) return 'victory';
   if (i.boss) return THEIRS[i.bossId ?? ''] ?? 'boss';
-  if (i.story && i.story !== 'theme') return i.story;
+  if (i.story && i.story !== 'theme' && i.story !== 'ending_home') return i.story;
   if (i.combat) return i.riding ? 'train' : 'combat';
   if (FIGHTS.has(i.prev) && i.sinceCombat < COMBAT_HOLD) return i.prev;
   if (i.story) return i.story;
@@ -205,6 +212,12 @@ export function decideMusic(i: MusicInputs): MusicState {
   const y = i.y ?? Infinity;
   if (y < DEEP || (i.prev === 'canyon' && y < DEEP + 25)) return 'canyon';
   return 'explore';
+}
+
+/** Under the living there is a tune; under Sato's eleven, Sam and you there is none; and with the morning, the way home. */
+export function countTune(t: number): 'count' | 'silence' | 'ending_home' {
+  if (t < COUNT.dead - 1.2) return 'count';
+  return t < COUNT.length + COUNT.face + COUNT.nothing + COUNT.answer ? 'silence' : 'ending_home';
 }
 
 /**
@@ -480,11 +493,12 @@ export class AudioBridge implements System {
     if (!audio.ready) return;
     const p = this.game.player.pos;
     for (const m of this.game.mobs?.list ?? []) {
-      if (m.dead || m.def.rig !== 'humanoid' || this.hailed.has(m) || m.wpos.distanceToSquared(p) > HAILS * HAILS) continue;
+      if (m.dead || this.hailed.has(m) || m.wpos.distanceToSquared(p) > HAILS * HAILS) continue;
       this.hailed.add(m);
+      // (a beast has none of its own, but what the drifter says of it)
       const own = shoutsOf(m.def.id);
       if (own.length) readyLines(own, 0);
-      else if (!m.def.boss) readyCalls(inVoice([...spotLines(m.def), ...leaveLines(m.def)], m));
+      else if (!m.def.boss && m.def.rig === 'humanoid') readyCalls(inVoice([...spotLines(m.def), ...leaveLines(m.def)], m));
     }
   }
 
@@ -614,6 +628,7 @@ export class AudioBridge implements System {
       y: p.y,
       gravesDist: Math.min(flat(this.mission), flat(this.graves)),
       story: this.storyBeat(),
+      ending: this.game.queen?.tune,
       duel: !!this.game.duels?.active,
       prev: this.music,
       dead: this.dead,
@@ -677,30 +692,37 @@ export class AudioBridge implements System {
     const out = ['steps', 'guns', 'world'];
     if (g.horse && Math.hypot(g.horse.pos.x - g.player.pos.x, g.horse.pos.z - g.player.pos.z) < 60) out.push('horse');
     if (g.train?.vehicles.length && !this.underground) out.push('train');
+    // (the four notes over the lamps at the Halt)
+    const last = g.state.save.quests.mq13;
+    if (last?.state === 'active' && (last.objective ?? 0) >= 4) out.push(ENDING_PACK);
     if (!near.some((t) => t.d < 110)) return out;
     out.push('hits', 'blast');
     const kinds = new Set<string>();
     for (const m of g.mobs.list) {
       if (m.dead || Math.abs(m.wpos.x - g.player.pos.x) > 110 || Math.abs(m.wpos.z - g.player.pos.z) > 110) continue;
       for (const p of piecesOf(m.def.id)) kinds.add(p);
+      if (m.def.id === 'boss_silver_queen') kinds.add(ENDING_PACK);
       kinds.add(m.def.id === 'boss_silver_queen' ? 'queen' : m.def.rig === 'humanoid' ? 'people' : /wyrm|thunder/.test(m.def.id) ? 'wyrm' : 'beasts');
     }
     return [...out, ...kinds];
   }
 
   /** The two stretches of the story that have music of their own, wherever they happen. */
-  private storyBeat(): 'run' | 'count' | 'theme' | 'silence' | null {
+  private storyBeat(): 'run' | 'count' | 'theme' | 'silence' | 'ending_home' | null {
     const g = this.game;
     if (this.hushed > 0 || g.story?.stopped || NO_MUSIC.has(g.story?.director.scene?.id ?? '')) return 'silence';
+    // (the last of all: four notes on a whistle, and nothing round them)
+    if (g.story?.director.scene?.id === 'credits' && g.story.director.t > CREDITS.down - 2) return 'silence';
     const q = g.state.save.quests;
     if (q['mq12']?.state === 'active' && q['mq12'].objective === 10) return 'run';
     const end = q['mq13'];
     this.ending = endingTheme(this.lastQuest, end?.state ?? 'none', this.ending);
     this.lastQuest = end?.state ?? 'none';
-    if (end?.state === 'active' && end.objective === 5) return 'count';
+    if (end?.state === 'active' && end.objective === 5) return countTune(g.story?.director.scene?.id === 'count' ? g.story.director.t : 0);
     // the opening (it rains there and nowhere else; a tunnel stops the rain, not the tune), and the ending
     const opening = (g.story?.opening.blowing ?? 0) > 0 || (this.music === 'theme' && !!g.train?.riding);
-    return opening || this.ending > 0 ? 'theme' : null;
+    // (and the way home, until it has been played: score.ts)
+    return opening ? 'theme' : this.ending > 0 || g.story?.homeward ? 'ending_home' : null;
   }
 
   /** The train as the ear has it (null: too far off, or none). */

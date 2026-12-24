@@ -102,6 +102,33 @@ export class QueenBrass {
     g.hitstop(0.03);
   }
 
+  /** She goes by under this car: its brass sings, and calls nobody. */
+  stir(v: Vehicle): void {
+    const g = this.g;
+    for (const p of this.plates) {
+      if (p.v !== v || p.gone) continue;
+      p.t = 0;
+      g.sound.cue('bell_toll', p.pos, 0.3);
+      g.vfx.ring(p.pos, 0.3, 1.8, 0.9, [2.6, 1.5, 0.45]);
+      g.vfx.dust(p.pos, 0.8);
+    }
+  }
+
+  /** Is a plate of this car the one she was called to? */
+  rungOn(v: Vehicle): boolean {
+    return this.called()?.v === v;
+  }
+
+  /** The plates of a car are whole again: they are wanted. */
+  mend(v: Vehicle): void {
+    this.lure.clear();
+    for (const p of this.plates) {
+      if (p.v !== v || !p.gone) continue;
+      p.gone = false;
+      this.g.combat.gongs.set(p, { pos: p.pos, radius: R + 0.12, struck: () => this.ring(p) });
+    }
+  }
+
   /** The plate she has been called to, or null. */
   called(): Plate | null {
     const i = this.lure.target(this.g.time);

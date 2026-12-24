@@ -466,6 +466,31 @@ const TRY = {
     say(n > FEW && s.born === was.born && off(s.at, was.at) < 0.5, `back in front: ${n} pictures in 2 s, the same page: ${s.born === was.born}, ${off(s.at, was.at).toFixed(2)} m away`);
     lines();
   },
+  async voices() {
+    // one context decodes for everybody: two files in the same moment, and one that cannot be read, come out as they would alone
+    await start({ before: `(() => { const own = AudioNode.prototype.connect; AudioNode.prototype.connect = function (to, ...a) { if (to === this.context.destination && this.context instanceof AudioContext) { window.__ear ??= new AnalyserNode(this.context, { fftSize: 32768 }); own.call(this, __ear); } return own.call(this, to, ...a); }; })();` });
+    const files = ['1_01', '1_02', '1_03'].map((l) => `voice/${l}.mp3`);
+    const d = JSON.parse(await P.eval(`(async () => {
+      const get = async (u) => (await fetch(u)).arrayBuffer(), sum = (b) => { let n = 0; for (const v of b.getChannelData(0)) n += v * v; return [b.length, +n.toFixed(4)].join(':'); };
+      const alone = async (u) => sum(await new OfflineAudioContext(1, 1, 32000).decodeAudioData(await get(u)));
+      const [a, b, c] = ${JSON.stringify(files)}, want = [await alone(a), await alone(b), await alone(c)], one = new OfflineAudioContext(1, 1, 32000), raw = [await get(a), await get(b), new ArrayBuffer(900), await get(c)];
+      const all = await Promise.allSettled(raw.map((x) => one.decodeAudioData(x)));
+      const after = sum(await one.decodeAudioData(await get(a)));
+      return JSON.stringify({ want, got: all.map((r) => r.status === 'fulfilled' ? sum(r.value) : 'no'), after });
+    })()`, 20000));
+    say(d.got[0] === d.want[0] && d.got[1] === d.want[1] && d.got[2] === 'no' && d.got[3] === d.want[2] && d.after === d.want[0] && new Set(d.want).size === 3, `three lines and a spoilt file decoded at once by one context: ${d.got.join(' ')}; alone ${d.want.join(' ')}`);
+    // and in the game: is each of them heard?
+    await P.eval(`(() => { const g = __bc.game, a = (window.__a = g.sound.audio); a.unlock(); g.sound.setVolumes(1, 0, 1, 1); g.sound.update = () => {}; a.strike(true); a.setAmbience(Object.fromEntries(['wind', 'canyon', 'cave', 'storm', 'town', 'river', 'mission', 'rain', 'birds', 'insects'].map((k) => [k, 0])), true); a.setTrain(null); for (const u of ${JSON.stringify(files)}) { a.readySpeech([u]); a.readyCalls([u]); } })()`);
+    await sleep(2500);
+    const loud = (code) => P.eval(`(async () => { ${code}; let m = 0; const b = new Float32Array(32768); for (let i = 0; i < 3; i++) { await new Promise((r) => setTimeout(r, 500)); __ear.getFloatTimeDomainData(b); for (const v of b) m = Math.max(m, Math.abs(v)); } return +m.toFixed(4); })()`, 20000);
+    const near = '(({ x, y, z }) => ({ x: x + 2, y, z }))(__bc.game.player.pos)';
+    const rest = await loud('__a.speak(null)');
+    for (const [what, code] of [['a line', `__a.speak('${files[0]}')`], ['a call', `__a.speak(null); await new Promise((r) => setTimeout(r, 800)); void __a.call('${files[1]}', ${near})`], ['a remark', `await new Promise((r) => setTimeout(r, 4000)); void __a.remark('${files[2]}', ${near})`], ['a sting', `await new Promise((r) => setTimeout(r, 4000)); __a.sting('hobb_turn')`]]) {
+      const n = await loud(code);
+      say(n > Math.max(0.01, rest * 3), `${what} is heard: ${n}, at rest ${rest}`);
+    }
+    lines();
+  },
   async storage() {
     await start();
     await P.eval(`(() => { const no = () => { throw new DOMException('full', 'QuotaExceededError'); }; Storage.prototype.setItem = no; __bc.game.state.save.money = 900; })()`);

@@ -77,15 +77,14 @@ describe('the sounds of a scene', () => {
     expect(NO_MUSIC.has('ledger')).toBe(true);
   });
 
-  it('has nothing to say over the dying eye, and the wave gone by when the river is alone', () => {
+  it('has nothing to be heard over the river she went into, until the whistle', () => {
     expect(stillIn('falls', 0)).toBe(true);
-    expect(stillIn('falls', FALLS.beams - 0.01)).toBe(true);
-    expect(stillIn('falls', FALLS.beams)).toBe(false);
+    expect(stillIn('falls', FALLS.notes - 0.01)).toBe(true);
+    expect(stillIn('falls', FALLS.notes)).toBe(false);
     expect(stillIn('hand', 0)).toBe(false);
     expect(stillIn('', -1)).toBe(false);
-    for (const c of SCENE_CUES.falls!) expect(c.t, c.name).toBeGreaterThanOrEqual(FALLS.beams);
-    // (it is over us 1.8 seconds into its sound, and comes on with its picture)
-    expect(Math.abs(SCENE_CUES.falls!.find((c) => c.name === 'wave')!.t - FALLS.wave)).toBeLessThan(0.3);
+    expect(SCENE_CUES.falls).toBeUndefined();
+    expect(airIn('falls', 1)).toEqual({});
   });
 
   it('makes room before each small sound, and until it has been heard', () => {

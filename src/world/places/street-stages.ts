@@ -337,7 +337,8 @@ export function streetStages(d: Dresser): void {
     d.place(0, 0, 0, (m) => {
       for (const [x, z, h] of [[222.4, 93.9, 6.2], [234.0, 90.6, 6.2], [222.6, 66.4, 6.2], [234.2, 47.4, 6.4], [222.6, 52.2, 6.4], [234.2, 114.9, 6.2]] as const) {
         m.push().translate(0, g(x, z), 0);
-        flag(m, x, z, h, 0.5 + z);
+        // (the one beside the cloth over the street hangs away from it: it blew over the W)
+        flag(m, x, z, h, 0.5 + z + (z === 93.9 ? Math.PI : 0));
         m.pop();
       }
     }, 0);

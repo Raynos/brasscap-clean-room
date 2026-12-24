@@ -13,6 +13,10 @@ export interface Place {
   at: Vector3;
   yaw: number;
   seat: number;
+  /** As chars/folk/still.ts has them: the head turned, a hand up, and near enough to have eyes. */
+  turn?: number;
+  wave?: 'L' | 'R';
+  fine?: boolean;
 }
 
 export function passenger(m: MeshBuilder, p: Bought, place: Place): void {
@@ -77,7 +81,7 @@ const sits = (p: Bought, i: number) => NINE.find((n) => n.name === p.name)?.sit 
 
 /** In the bodies the town wears (chars/folk/still.ts); in these simpler ones if the wardrobe has not come. */
 export function group(people: readonly Bought[], marks: Place[]): Mesh {
-  const whole = stillGroup(people.map((p, i) => ({ ...marks[i]!, look: clothes(p), seed: p.lamp, sit: sits(p, i) })));
+  const whole = stillGroup(people.map((p, i) => ({ ...marks[i]!, look: clothes(p), seed: p.lamp, ...(marks[i]!.seat ? { sit: sits(p, i) } : {}) })));
   if (whole) {
     whole.name = 'Underhalt: ' + people.map((p) => p.name).join(', ');
     return whole;

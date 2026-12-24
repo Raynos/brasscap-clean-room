@@ -288,7 +288,8 @@ export class SceneDirector {
     if (l.hold) u = l.hold >= 1 ? 0 : Math.max(0, u - l.hold) / (1 - l.hold);
     const k = l.ease === 'even' ? u : l.ease === 'out' ? 1 - (1 - u) ** 3 : l.ease === 'in' ? u ** 3 : u * u * (3 - 2 * u);
     const mix = (a: P3, b: P3 | undefined): P3 => (b ? [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k] : a);
-    const pos = this.stage.place?.(l.in, mix(l.from, l.to), new Vector3());
+    const round = (a: P3, by: P3, b: P3): P3 => [0, 1, 2].map((i) => (1 - k) ** 2 * a[i]! + 2 * k * (1 - k) * by[i]! + k * k * b[i]!) as unknown as P3;
+    const pos = this.stage.place?.(l.in, l.by && l.to ? round(l.from, l.by, l.to) : mix(l.from, l.to), new Vector3());
     const look = this.stage.place?.(l.in, mix(l.look, l.lookTo), new Vector3());
     if (!pos || !look) return null;
     if (l.sway) {

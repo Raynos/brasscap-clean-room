@@ -173,10 +173,54 @@ export interface QueenPose {
   /** The train's way from where she stands (a level unit vector), toward the side she works from; and half the car. */
   rail: T.Vector3;
   half: number;
+  /** A set piece lays her by hand: her joints, skull first, in her own mesh's space (`layAlong`). Nothing else above is asked then. */
+  laid?: readonly T.Vector3[] | null;
+}
+
+/**
+ * Her 28 joints along a line somebody drew, in the world: `line(d)` is the point `d` metres back from her skull,
+ * `size` how big she is drawn. A joint is the first point a bone's length from the last, so she never stretches.
+ */
+export function layAlong(line: (d: number, out: T.Vector3) => T.Vector3, size: number, out: T.Vector3[]): void {
+  const reach = pitch * size;
+  const step = reach / 9;
+  line(0, out[0]!);
+  let d = 0;
+  for (let j = 1; j < count; j++) {
+    const prev = out[j - 1]!, at = out[j]!;
+    let was = 0;
+    // (a line that turns back on itself still ends: past this she goes on as she was)
+    for (let n = 0; n < 60; n++) {
+      d += step;
+      const l = line(d, at).distanceTo(prev);
+      if (l >= reach) {
+        d -= step * ((l - reach) / Math.max(1e-6, l - was));
+        line(d, at);
+        break;
+      }
+      was = l;
+    }
+  }
 }
 
 export function restingPose(): QueenPose {
   return { t: 0, raised: 0, snap: 0, jaw: 0, aim: new T.Vector3(0, 5, 19), toss: 0, limp: 0, bore: false, bend: 0, look: 0, over: 0, end: 30, move: null, into: 0, warn: 0, act: 0, dip: 0, rail: new T.Vector3(1, 0, 0), half: 6 };
+}
+
+const _up = new T.Vector3(), _side = new T.Vector3(), _along = new T.Vector3(), _basis = new T.Matrix4();
+/** Turn every joint down the line they lie on. Her back is carried along from the skull and rights itself a little at each, so she neither twists over an arch nor ends on her side. */
+export function layBones(spine: readonly T.Bone[], at: readonly T.Vector3[], right = 0.12): void {
+  _up.set(0, 1, 0);
+  for (let i = 0; i < count; i++) {
+    const b = spine[i]!;
+    _along.subVectors(at[max(0, i - 1)]!, at[min(count - 1, i + 1)]!).normalize();
+    _up.addScaledVector(_along, -_up.dot(_along)).normalize();
+    _up.y += right;
+    _up.addScaledVector(_along, -_up.dot(_along)).normalize();
+    b.quaternion.setFromRotationMatrix(_basis.makeBasis(_side.crossVectors(_up, _along), _up, _along));
+    b.position.copy(at[i]!);
+    b.scale.setScalar(1);
+  }
 }
 
 export class QueenBody {
@@ -243,7 +287,8 @@ export class QueenBody {
     // QueenFoe marks every descendant as a caster after construction.
     this.mesh.layers.disable(LAYER_SHADOW_MOVE);
     this.mist?.update(p.t, !p.bore && p.move === 'breath' && p.limp === 0);
-    if (p.bore) this.along(p);
+    if (p.laid) this.byHand(p, p.laid);
+    else if (p.bore) this.along(p);
     else {
       this.reared(p);
       if (p.move && p.into > 0) this.shaped(p, p.move);
@@ -253,6 +298,13 @@ export class QueenBody {
     this.hingeHeight.value = this.spine[0]!.position.y;
     this.eyeLight.value = 1 - smooth(0.04, 0.58, p.limp);
     this.flexPlates(p);
+  }
+  /** Laid by hand: every joint where it is told; and her head is her own, down or up from the way her neck lies. */
+  private byHand(p: QueenPose, at: readonly T.Vector3[]): void {
+    layBones(this.spine, at);
+    this.mandible.rotation.x = QUEEN_SIZE.shut + p.jaw;
+    this.spine[0]!.rotateX(-p.toss);
+    this.spine[0]!.rotateY(p.look);
   }
   private swollen = false;
   private mist?: QueenBreath;
