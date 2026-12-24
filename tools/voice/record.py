@@ -182,7 +182,7 @@ def parts(rnd, rows):
 ONES = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
 TENS = "zero ten twenty thirty forty fifty sixty seventy eighty ninety".split()
 # the same sounds, spelled another way by the listener
-SAME = {"wyrm": "worm", "wyrms": "worms", "spoor": "spore", "reata": "riata", "riatta": "riata", "matteo": "mateo", "wen": "when", "crowe": "crow", "seto": "sato", "alright": "all right", "practicing": "practising", "pharaoh": "faro", "scattergun": "scatter gun", "longrope": "long rope", "lampposts": "lamp posts", "grey": "gray", "ok": "okay",
+SAME = {"hear": "here", "wyrm": "worm", "wyrms": "worms", "spoor": "spore", "reata": "riata", "riatta": "riata", "matteo": "mateo", "wen": "when", "crowe": "crow", "seto": "sato", "alright": "all right", "practicing": "practising", "pharaoh": "faro", "scattergun": "scatter gun", "longrope": "long rope", "lampposts": "lamp posts", "grey": "gray", "ok": "okay",
         "li": "lee", "bored": "board", "past": "pass", "mahob": "ma hobb", "mahab": "ma hobb", "mahop": "ma hobb",
         "crowes": "crows", "patience": "patients", "mourning": "morning", "u": "you", "wens": "when", "breaks": "brakes", "ore": "or", "pym": "pim", "pyms": "pims", "underholt": "underhalt",
         "armour": "armor", "ive": "i", "silvester": "sylvester", "sing": "singh", "kentamori": "kenta mori", "em": "him", "ten": "tin", "wrote": "rode", "jinglebobs": "jingle bobs", "wyrmlings": "wormlings", "hisself": "his self", "ha": "", "pas": "pause", "witch": "which", "woodpile": "wood pile"}
@@ -296,7 +296,7 @@ def check(kind, heard=None):
             hi = 2.3 if LOUD.search(l["mood"]) or "!" in l["text"] else 1.4
             # (what is called out in a fight, 51 to 63, is far over somebody's talking voice, or a growl under it)
             lo, hi = (0.62, 3) if int(l["id"].split(".")[0]) > 50 else (0.7, hi)
-            ok = (wrong == 0 or wrong == 1 and l["id"] in NEARLY) and (lo <= ratio <= hi or l["id"] in PITCH_OK) and s["secs"] >= 0.2 and (len(want) < 4 or 1.3 <= pace <= (5 if l["id"] in ROOM else 4.6)) and s["secs"] / TEMPO.get(l["id"], 1) <= ROOM.get(l["id"], 99) and not abrupt(wav) and s["clip"] < 40
+            ok = (wrong == 0 or wrong == 1 and l["id"] in NEARLY) and (lo <= ratio <= hi or l["id"] in PITCH_OK or CALLED.match(l["voice"]) and not s["f0"]) and s["secs"] >= 0.2 and (len(want) < 4 or 1.3 <= pace <= (5 if l["id"] in ROOM else 4.6)) and s["secs"] / TEMPO.get(l["id"], 1) <= ROOM.get(l["id"], 99) and not abrupt(wav) and s["clip"] < 40
             score = (not ok, wrong, abs(ratio - (1.3 if hi > 2 else 1)) + abs(pace - 2.7) * 0.1 + min(s["clip"], 40) * 0.01)
             if best is None or score < best[0]:
                 best = (score, {"take": key, "ok": ok, "wrong": wrong, "ratio": round(ratio, 2), "pace": round(pace, 1), "secs": s["secs"], "heard": s["heard"]})
@@ -315,6 +315,10 @@ def check(kind, heard=None):
 AF = ("highpass=f=75:p=2,highpass=f=75:p=2,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.03,afade=t=in:d=0.008,areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.12,afade=t=in:d=0.04,areverse,"
       "dynaudnorm=f=400:g=9:m=30,acompressor=threshold=-20dB:ratio=3:attack=5:release=120")
 LUFS = -17
+# the fourteen who each say "Here.", with nothing under them: the quiet round the word stays, no breath is pumped up, and they are not as loud as talk
+CALLED = re.compile(r"here\d+$")
+AF_CALLED = ("highpass=f=75:p=2,highpass=f=75:p=2,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.3,afade=t=in:d=0.12,"
+             "areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.4,afade=t=in:d=0.2,areverse")
 
 
 def level(path):
@@ -322,15 +326,15 @@ def level(path):
     return float(re.findall(r"I:\s+(-?[\d.]+) LUFS", text)[-1])
 
 
-def finish(take, af, dst):
+def finish(take, af, dst, lufs=LUFS):
     """Trimmed and evened out, then brought to one loudness: measured, moved, held under the peak, and once more for what the holding took."""
     with tempfile.TemporaryDirectory() as t:
         w = f"{t}/a.wav"
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", take, "-af", af, "-c:a", "pcm_f32le", w], check=True)
-        gain = LUFS - level(w)
+        gain = lufs - level(w)
         for _ in range(2):
             subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", w, "-af", f"volume={gain:.2f}dB,alimiter=limit=0.68:attack=2:release=60:level=0", "-ar", "32000", "-ac", "1", "-b:a", "56k", dst], check=True)
-            gain += min(4, LUFS - level(dst))
+            gain += min(4, lufs - level(dst))
 
 
 # said down a pipe: no chest and no air in it, two notes that the pipe has, and the far end of it a moment later
@@ -370,7 +374,7 @@ def cut(kind, to=None, *only):
             print("left out, no good take:", k, v["text"], "|", v["heard"])
             continue
         dst = ship / f"{k}.mp3"
-        finish(OUT / v["take"], (PIPED if k in piped else "") + AF + (f",atempo={TEMPO[number]}" if (number := k.partition("-")[0].replace("_", ".")) in TEMPO else ""), dst)
+        finish(OUT / v["take"], (PIPED if k in piped else "") + (AF_CALLED if (called := bool(CALLED.match(v["voice"]))) else AF) + (f",atempo={TEMPO[number]}" if (number := k.partition("-")[0].replace("_", ".")) in TEMPO else ""), dst, LUFS - 4 if called else LUFS)
         loud, secs = loudness(dst)
         # (with the words it says: a line rewritten after this fails voices.test.ts, and the game leaves the file alone)
         takes[k] = {"secs": secs, "text": v["text"], "loud": loud}
