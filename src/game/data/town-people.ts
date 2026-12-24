@@ -129,10 +129,10 @@ export const PARTS: readonly Part[] = [
   { id: 'found-her', from: 4, to: 4, look: HER!, wears: 0x556b8a, at: { x: 224.6, z: 111.4 }, yaw: S + 0.7, act: 'talk', waves: true },
   { id: 'found-him', who: 'Walker Dunne', from: 4, to: 4, look: HAND!, wears: 0x8a4a34, at: { x: 225.6, z: 112.1 }, yaw: W - 0.6, act: 'talk', waves: true },
   { id: 'found-child', from: 4, to: 4, look: HE!, wears: 0xc8952e, child: 0.66, at: { x: 224.7, z: 112.6 }, yaw: E + 0.4, act: 'lean', waves: true },
-  // and one still coming up from the depot
-  { id: 'comes-him', from: 4, to: 4, look: HIM!, wears: 0x5e6a42, at: { x: 228, z: 116 }, way: [{ x: 227.6, z: 128 }, { x: 227.4, z: 108 }], pace: 1.15, phase: 0.1, load: 'trunk' },
-  { id: 'comes-her', who: 'Hanna Lindqvist', from: 4, to: 4, look: SHE!, wears: 0x6a4058, at: { x: 229, z: 116 }, way: [{ x: 228.7, z: 128.3 }, { x: 228.5, z: 108.3 }], pace: 1.15, phase: 0.1 },
-  { id: 'comes-child', from: 4, to: 4, look: HER!, wears: 0x41666a, child: 0.64, at: { x: 230, z: 116 }, way: [{ x: 229.5, z: 127.6 }, { x: 229.3, z: 107.6 }], pace: 1.15, phase: 0.1 },
+  // and one still coming up from the depot: as far as the lens behind the drifter, where they come up (story/sets/marks.ts), and no further
+  { id: 'comes-him', from: 4, to: 4, look: HIM!, wears: 0x5e6a42, at: { x: 228, z: 126 }, way: [{ x: 227.6, z: 138 }, { x: 227.4, z: 118 }], pace: 1.15, phase: 0.1, load: 'trunk' },
+  { id: 'comes-her', who: 'Hanna Lindqvist', from: 4, to: 4, look: SHE!, wears: 0x6a4058, at: { x: 229, z: 126 }, way: [{ x: 228.7, z: 138.3 }, { x: 228.5, z: 118.3 }], pace: 1.15, phase: 0.1 },
+  { id: 'comes-child', from: 4, to: 4, look: HER!, wears: 0x41666a, child: 0.64, at: { x: 230, z: 126 }, way: [{ x: 229.5, z: 137.6 }, { x: 229.3, z: 117.6 }], pace: 1.15, phase: 0.1 },
   { id: 'chase-1', from: 4, to: 4, look: HIM!, wears: 0xa83f30, child: 0.7, at: { x: 228, z: 88 }, way: ring(228, 88, 3.75), round: true, pace: 2.7 },
   { id: 'chase-2', from: 4, to: 4, look: SHE!, wears: 0xe0d5b8, child: 0.64, at: { x: 228, z: 88 }, way: ring(228, 88, 3.75), round: true, pace: 2.7, phase: 0.13 },
   { id: 'at-the-rail', who: 'Hattie Rusk', from: 4, to: 4, look: HER!, wears: 0xa8763f, at: { x: 222.8, z: 60.4 }, yaw: E, act: 'talk', waves: true },

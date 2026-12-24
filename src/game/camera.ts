@@ -693,7 +693,9 @@ export class CameraRig {
       dir.judgeArm(dt, _look, fov, p, e < 0.5 && player.mode !== 'dead');
     }
     // (what he stands on stays in the picture; in a set shot, what whoever it is of stands on, or the lens if that is lower)
-    if (shot) atmo.uLensFoot.value.set(0, 0, Math.min(last.at.y, cam.position.y) - 1.5);
+    // (laid out by hand it may look along a floor, lower than a chest is: over the lanterns of the dead the platform's own
+    // boards were left out of the picture, a strip as wide as a body and as long as the look, and the dark under them seen)
+    if (shot) atmo.uLensFoot.value.set(0, 0, Math.min(last.at.y, cam.position.y) - (whole ? 0.75 : 1.5));
     else this.footing(dt, player);
     dir.fades(dt);
 

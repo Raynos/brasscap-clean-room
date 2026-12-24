@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { Group, Mesh, PointLight, Vector3 } from 'three';
+import * as THREE from 'three';
 import { input } from '../input';
 import { PlayerState } from '../game/rules/player-state';
 import { MemoryStorage, readSave, writeSave } from '../game/rules/save';
@@ -134,6 +135,38 @@ it('shows all that a scene has put up for one picture behind the black, and then
   expect(now()).toEqual([false, true, false]);
   set.all(false);
   expect(now()).toEqual([false, true, false]);
+});
+
+it('leaves what stands on a place of the scene to itself: a lantern is not worn by the people drawn as one beside it', async () => {
+  const { SceneSet } = await import('./sets/set');
+  const { boundMovers } = await import('../render/movers');
+  class Row extends SceneSet { enter(): void {} update(): void {} }
+  const scene = new THREE.Scene();
+  const set = new Row({ gfx: { scene } } as never, {} as never, {} as never);
+  const halt = set.space('halt', 0, 0, 0, 0);
+  const bone = new THREE.Bone();
+  const four = new THREE.SkinnedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial());
+  four.add(bone);
+  four.bind(new THREE.Skeleton([bone]));
+  set.add(four, halt);
+  four.position.x = 90;
+  const tag = set.add(new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1)), halt);
+  const flame = set.add(new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), new THREE.MeshBasicMaterial(), 11), halt);
+  flame.frustumCulled = false;
+  const view = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().makeOrthographic(-9, 9, 9, -9, -9, 9));
+  // (they are looked for one frame in thirty: whichever it is, before the picture behind the black, in it or after it)
+  let frame = 5000;
+  for (const on of [false, true, false, false]) {
+    set.all(on);
+    scene.updateMatrixWorld();
+    boundMovers(scene, (frame += 31));
+    if (on) expect(!four.frustumCulled || view.intersectsObject(four)).toBe(true);
+  }
+  expect([four, tag, flame].map((o) => o.frustumCulled)).toEqual([true, true, false]);
+  expect(view.intersectsObject(tag)).toBe(true);
+  expect((tag as { boundingSphere?: unknown }).boundingSphere).toBeUndefined();
+  expect(flame.boundingSphere).toBeNull();
+  expect(four.boundingSphere).toBeNull();
 });
 
 it('protects the actual Count fade and never records a failed start', () => {

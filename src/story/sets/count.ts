@@ -98,6 +98,10 @@ export class CountSet extends SceneSet {
     tr.quiet = tr.scripted = true;
     this.after(() => (tr.quiet = tr.scripted = false));
     tr.jump(this.stop - ROLLS);
+    // (nobody sits at the windows behind their own row)
+    this.st.boarding.ashore = true;
+    this.st.boarding.update(0);
+    this.after(() => (this.st.boarding.ashore = false));
     this.line('halt', tr.haltS);
     this.line('engine', this.stop - tr.loco.off);
     this.lens = this.line('lens', tr.haltS);
