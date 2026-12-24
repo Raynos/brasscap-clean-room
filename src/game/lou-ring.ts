@@ -538,7 +538,7 @@ export class LouRing implements System {
     const sunk = 1 - down * (comes ? 0.86 : sits ? 0.75 : 0.45);
     // (and at the end of him it goes down all at once)
     const breath = this.state === 'last' ? Math.max(0, Math.min(1, (THROWN.breath + 0.45 - this.atT) / 0.45)) : 1;
-    if (this.down && this.atT > THROWN.fire) F.tongue(this.down.body.head(_b), 0.45, 0.1, 0);
+    if (this.down && this.atT > THROWN.fire) F.tongue(this.down.body.head(_b), 0.28, 0.1, 0);
     for (let i = 0; i < RING.tongues && breath > 0; i++) {
       const u = ((i + 0.5) / RING.tongues) * Math.PI * 2;
       if (u > lit) break;
@@ -809,15 +809,20 @@ export class LouRing implements System {
         this.c.copy(p);
       }
       this.rope ??= new RopeLine(g.gfx.scene, 0.036, TARRED);
+      this.yaw = this.open(this.yaw);
       g.combat.lend('iron');
       this.atT = 0;
       if (this.state === 'ring') this.state = 'last';
       g.sound.cue('lariat_snap', p);
     },
     hold: (m, t, dt, _n, s) => {
-      // round beyond the fire at a canter with his rope on them, and they lean on it and take aim
-      this.yaw += (dt * 6.5) / this.off;
-      this.circle(m, this.off, 6.5);
+      // beyond the fire with his rope on them, his horse leaning back on it a step this way and a step that; and they take aim
+      void dt;
+      const a = this.yaw;
+      this.yaw = a + 0.07 * Math.sin(t * 1.7);
+      this.circle(m, this.off + 0.25 * Math.sin(t * 5), 1.2 * Math.abs(Math.cos(t * 1.7)));
+      this.yaw = a;
+      this.g.player.yaw = a;
       this.alone(m, true);
       this.aims();
       const pl = this.g.player.pos;
@@ -834,7 +839,7 @@ export class LouRing implements System {
       const [sn, c] = [Math.sin(this.yaw), Math.cos(this.yaw)];
       if (t < THROWN.off) {
         this.aims();
-        this.circle(m, this.off, 6.5 * (1 - t));
+        this.circle(m, this.off, 0);
         // the end of it, from where it parted, back at him
         const k = Math.min(1, t / 0.32);
         m.center(_c);
@@ -891,7 +896,7 @@ export class LouRing implements System {
         // from the side of it, low: him out of the saddle, the fire, and through it at their boots
         this.beat = 2;
         const k = (t - THROWN.off) / (THROWN.grey - THROWN.off);
-        s.look(_a.set(p.x + sn * (2.2 - 0.6 * k) + c * (5.4 - 1.2 * k), p.y + 0.7, p.z + c * (2.2 - 0.6 * k) - sn * (5.4 - 1.2 * k)), _b.set(p.x + sn * (4.6 - 2.6 * k), p.y + 1.7 - 0.9 * k, p.z + c * (4.6 - 2.6 * k)), 56, 76, was !== 2);
+        s.look(_a.set(p.x + sn * (2.2 - 0.6 * k) + c * (5.4 - 1.2 * k), p.y + 0.75 + 0.75 * k, p.z + c * (2.2 - 0.6 * k) - sn * (5.4 - 1.2 * k)), _b.set(p.x + sn * (4.6 - 2.6 * k), p.y + 1.7 - 0.9 * k, p.z + c * (4.6 - 2.6 * k)), 56, 76, was !== 2);
         return;
       }
       // over him where he lies, to the grey beyond the fire; and it goes down, and there is only her
@@ -923,6 +928,24 @@ export class LouRing implements System {
 
   /** Who is having the last of it: his hat burns, and goes on burning when he is dead. */
   private down: Mob | null = null;
+
+  /** The way nearest to `yaw` with nothing between the lens and him: a lean-to stood before him when he had to be shot at. */
+  private open(yaw: number): number {
+    const p = this.g.player.pos;
+    for (let i = 0; i < 25; i++) {
+      const a = yaw + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.25;
+      const [sn, c] = [Math.sin(a), Math.cos(a)];
+      let free = Math.abs(this.ground(p.x + sn * this.off, p.z + c * this.off, p.y) - p.y) < 1.3;
+      for (let k = 0; k < 6 && free; k++) {
+        const o = (k % 3) * 1.3 - 1.3;
+        _a.set(p.x - sn * 3.4 + c * 1.1, p.y + 2.1, p.z - c * 3.4 - sn * 1.1);
+        _b.set(p.x + sn * (this.off - 0.6) + c * o, p.y + (k < 3 ? 0.7 : 1.9), p.z + c * (this.off - 0.6) - sn * o);
+        free = this.g.physics.lineOfSight(_a, _b);
+      }
+      if (free) return a;
+    }
+    return yaw;
+  }
 
   private aims(): void {
     const a = this.g.player.anim;
