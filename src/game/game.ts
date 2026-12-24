@@ -138,6 +138,7 @@ export class Game {
   trainFight!: TrainFight;
   /** The bosses' own shots: how they come in, and the last blow. */
   bossStage!: BossStage;
+  bossAgain!: BossAgain;
   /** The Count: scenes, the opening, the chase, the ending (src/story). */
   story!: Story;
   /** Level, health, bags, quests: everything that is saved. */
@@ -484,7 +485,7 @@ export class Game {
     g.systems.push(g.queen);
     g.systems.push(new CroweRoom(g));
     g.systems.push(new LouRope(g));
-    const again = new BossAgain(g);
+    const again = (g.bossAgain = new BossAgain(g));
     const bells = new DeaconBells(g);
     g.systems.push(bells, new DeaconFall(g, bells));
     if (BOSS_ON.thunder) g.systems.push(new ThunderRide(g));
