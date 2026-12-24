@@ -2,7 +2,7 @@
 // and riding him by the rope that hangs on his horn. No three.js, no DOM.
 
 /** Shares of his health: the teeth come up; his head comes down to be roped; where each stone he is ridden into leaves him; the last blow. */
-export const THUNDER_AT = { teeth: 0.6, bows: 0.3, crash: [0.21, 0.12, 0.04], last: 0.04 } as const;
+export const THUNDER_AT = { teeth: 0.6, draws: [0.5, 0.4], bows: 0.3, crash: [0.21, 0.12, 0.04], last: 0.04 } as const;
 
 export const TEETH = {
   /** Middle of the level of his meadow, how far out they stand and how many, how tall and how thick (m). */
@@ -35,6 +35,45 @@ export const RIDE = {
   /** Seconds he is stunned on a stone before he runs on. */
   stun: 0.85,
 } as const;
+
+/** He opens his mouth and the meadow goes into it: seconds before it pulls, and in all; how fast it pulls (m/s), how near is in it, and how many balls down his throat stop it. */
+export const DRAW = { warns: 1.4, long: 5.4, pull: 4.6, bites: 3.8, balls: 3, again: 6 } as const;
+
+/** The drifter without a gun. */
+export const HUNT = {
+  /** Seconds before his first pass and between two; of those, how many the line of it is seen; and lying dazed at a stone. */
+  first: 2.4, waits: 2.1, warns: 1.25, dazed: 3.2,
+  /** How fast he comes and how wide he is; how many stones he leaves standing. */
+  speed: 15, wide: 2.3, leaves: 4,
+  /** How near the gun they are when he throws it on, and when they have it; and the most seconds they are left without. */
+  snatch: 4.5, takes: 1.7, most: 40,
+} as const;
+
+/** Is one of the stones between them and his mouth, near enough to them to hold on to? */
+export function sheltered(p: { x: number; z: number }, maw: { x: number; z: number }, teeth: readonly { x: number; z: number; size: number; up: boolean }[]): boolean {
+  const [dx, dz] = [maw.x - p.x, maw.z - p.z];
+  const long = Math.hypot(dx, dz) || 1;
+  return teeth.some((k) => {
+    if (!k.up) return false;
+    const on = ((k.x - p.x) * dx + (k.z - p.z) * dz) / long;
+    const off = Math.abs((k.x - p.x) * dz - (k.z - p.z) * dx) / long;
+    return on > 0 && on < Math.min(long, 9) && off < TEETH.thick * k.size + 0.4;
+  });
+}
+
+/** Where the gun comes down: across the ring from them, in the open, `n` a different side each time. */
+export function gunSpot(x: number, z: number, teeth: readonly { x: number; z: number; up: boolean }[], n: number): { x: number; z: number } {
+  const a = Math.atan2(TEETH.x - x, TEETH.z - z) + (n ? 0.55 : -0.35);
+  let best: { x: number; z: number } = { x: TEETH.x, z: TEETH.z };
+  let clear = -1;
+  for (let i = 0; i < 7; i++) {
+    const b = a + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.24;
+    const at = { x: TEETH.x + Math.sin(b) * 9.4, z: TEETH.z + Math.cos(b) * 9.4 };
+    const room = Math.min(4, ...teeth.filter((k) => k.up).map((k) => Math.hypot(k.x - at.x, k.z - at.z)));
+    if (room > clear + 0.2) [best, clear] = [at, room];
+  }
+  return best;
+}
 
 const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 

@@ -22,7 +22,8 @@ import type { Game, System } from './game';
 import type { Mob } from './mobs/mob';
 import type { CreatureBody } from './mobs/body';
 import { RopeLine } from './rope-line';
-import { cameUp, holds, rein, RIDE, risen, struck, TEETH, THUNDER_AT, toothAt } from './thunder-logic';
+import { ThunderHunt } from './thunder-hunt';
+import { cameUp, DRAW, holds, rein, RIDE, risen, struck, TEETH, THUNDER_AT, toothAt } from './thunder-logic';
 
 const ID = 'boss_old_thunder';
 const SKULL = 11;
@@ -149,13 +150,19 @@ interface Lump {
   t: number;
 }
 
-type State = 'none' | 'turn' | 'ring' | 'bow' | 'ride' | 'last' | 'sinking';
+type State = 'none' | 'turn' | 'ring' | 'draw' | 'lost' | 'bow' | 'ride' | 'last' | 'sinking';
 
 export class ThunderRide implements System {
   state: State = 'none';
   /** Stones he has been ridden into. */
   crashes = 0;
   readonly teeth: Tooth[] = [];
+  /** What he does in the ring before he can be ridden: how often he has drawn, whether he has had the gun, and whether that has been paid back. */
+  readonly hunt: ThunderHunt;
+  private draws = 0;
+  private hadGun = false;
+  private paid = false;
+  private fails = 0;
   private readonly stands: THREE.Mesh[] = [];
   private lumps: THREE.InstancedMesh | null = null;
   private readonly chunks: Lump[] = [];
@@ -180,6 +187,14 @@ export class ThunderRide implements System {
   private dir = 0;
 
   constructor(private readonly g: Game) {
+    const self = this;
+    this.hunt = new ThunderHunt(g, {
+      get teeth() { return self.teeth; },
+      skull: (m, out) => this.skull(m, out),
+      pose: (m, to, k) => this.pose(m, to, k),
+      breach: (at, big) => this.breach(at, big),
+      breaks: (i) => this.breaks(i),
+    });
     g.bossStage.intro(this.intro);
     g.bossStage.finish(this.finish);
     g.rpg.interact.add({
@@ -238,6 +253,7 @@ export class ThunderRide implements System {
     if (this.state !== 'none' && this.state !== 'sinking' && this.state !== 'last' && this.state !== 'turn') {
       this.calm = on ? 0 : this.calm + dt;
       if (this.calm > 0 && this.state === 'ride') this.thrown(m, false);
+      if ((this.state === 'draw' || this.state === 'lost') && (this.calm > 0 || !this.near(52))) this.lets(m);
       if (this.calm > (m ? 6 : 12)) this.sink();
     }
     if (m) this.fight(m, dt, on);
@@ -252,7 +268,7 @@ export class ThunderRide implements System {
   private fight(m: Mob, dt: number, on: boolean): void {
     const g = this.g;
     const before = this.state === 'none' || this.state === 'sinking' || this.state === 'turn';
-    m.least = this.last ? 0 : Math.ceil(m.maxHp * (before ? THUNDER_AT.teeth : this.crashes ? THUNDER_AT.crash[this.crashes - 1]! : THUNDER_AT.bows));
+    m.least = this.last ? 0 : Math.ceil(m.maxHp * (before ? THUNDER_AT.teeth : this.crashes ? THUNDER_AT.crash[this.crashes - 1]! : (THUNDER_AT.draws[this.draws] ?? THUNDER_AT.bows)));
     if (!on || g.bossStage.active) return;
     switch (this.state) {
       case 'none':
@@ -262,15 +278,43 @@ export class ThunderRide implements System {
         this.pose(m, {}, Math.min(1, dt * 4));
         this.ownTeeth(m);
         // spent: his head has to come down
-        if (m.hp <= Math.ceil(THUNDER_AT.bows * m.maxHp) + 0.5 && g.time >= this.bowAt && !m.burrowed && !m.busy && !m.staggered && this.off(m.wpos) < 34) {
-          this.state = 'bow';
-          this.t = 0;
-          m.hush();
-          m.held = true;
-          bus.emit('sfx', { name: 'growl', pos: { x: m.wpos.x, y: m.wpos.y + 2, z: m.wpos.z }});
-          bus.emit('task', { by: ID, title: 'Old Thunder', text: 'Rope his horn while his head is down' });
-          g.vfx.dust(m.wpos, 4);
+        if (m.hp <= m.least + 0.5 && g.time >= this.bowAt && !m.burrowed && !m.busy && !m.staggered && this.off(m.wpos) < 34) {
+          if (this.draws < THUNDER_AT.draws.length || (this.hadGun && !this.paid)) {
+            this.state = 'draw';
+            this.hunt.begin(m, this.hadGun);
+          } else if (!this.hadGun) {
+            if (this.near(20) && g.player.grounded && g.bossStage.play(m, this.hunt.knock)) this.state = 'lost';
+          } else this.lower(m);
         }
+        break;
+      case 'draw': {
+        const how = this.hunt.draw(m, dt);
+        if (how === 'on') break;
+        m.held = false;
+        this.state = 'ring';
+        this.bowAt = g.time + DRAW.again;
+        bus.emit('task', { by: ID, title: 'Old Thunder', text: 'Keep a stone between you and him' });
+        if (this.hadGun) {
+          // (and if they miss him twice, he is as spent as they are)
+          this.paid = how === 'choked' || ++this.fails >= 2;
+          this.bowAt = g.time + 3;
+          if (how === 'choked') return this.lower(m);
+        } else {
+          this.draws++;
+          if (how === 'choked') {
+            m.knockOpen(3.5);
+            g.mobs.opened(m);
+          }
+        }
+        break;
+      }
+      case 'lost':
+        if (!this.hunt.lost(m, dt)) break;
+        // up over them, with all of his mouth
+        this.hadGun = true;
+        this.rises(m);
+        this.state = 'draw';
+        this.hunt.begin(m, true);
         break;
       case 'bow': {
         m.held = true;
@@ -297,8 +341,44 @@ export class ThunderRide implements System {
   }
 
   /** The teeth can only stand where his meadow is. */
-  private near(): boolean {
-    return Math.hypot(this.g.player.pos.x - TEETH.x, this.g.player.pos.z - TEETH.z) < 40;
+  private near(most = 40): boolean {
+    return Math.hypot(this.g.player.pos.x - TEETH.x, this.g.player.pos.z - TEETH.z) < most;
+  }
+
+  /** Spent: his head comes down where a rope can reach it. */
+  private lower(m: Mob): void {
+    this.state = 'bow';
+    this.t = 0;
+    m.hush();
+    m.held = true;
+    bus.emit('sfx', { name: 'growl', pos: { x: m.wpos.x, y: m.wpos.y + 2, z: m.wpos.z }});
+    bus.emit('task', { by: ID, title: 'Old Thunder', text: 'Rope his horn while his head is down' });
+    this.g.vfx.dust(m.wpos, 4);
+  }
+
+  /** Out of the ground in front of whoever has just got their gun back: over the ring from them, with room to shoot. */
+  private rises(m: Mob): void {
+    const g = this.g;
+    const p = g.player.pos;
+    const a = Math.atan2(TEETH.x - p.x, TEETH.z - p.z);
+    const [x, z] = [p.x + Math.sin(a) * 15, p.z + Math.cos(a) * 15];
+    const y = g.physics.groundY(x, p.y + 4, z, 14);
+    m.put(x, Number.isFinite(y) ? y : p.y, z, a + Math.PI);
+    m.hush();
+    m.burrow(false);
+    this.breach(_c.copy(m.wpos).setY(m.wpos.y + 0.5), 2);
+    bus.emit('sfx', { name: 'explosion', pos: { x, y: m.wpos.y, z } });
+    g.cam.shake(0.9);
+  }
+
+  /** Whoever he had is dead or gone: the gun is theirs again, and he goes about as he did. */
+  private lets(m: Mob | null): void {
+    this.hunt.off();
+    this.state = 'ring';
+    this.bowAt = this.g.time + DRAW.again;
+    if (!m) return;
+    m.held = false;
+    this.pose(m, {}, 1);
   }
 
   /** Spent, he drags himself off to where his head comes down in front of the drifter, not on him. */
@@ -473,6 +553,7 @@ export class ThunderRide implements System {
   }
 
   private sink(): void {
+    this.hunt.off();
     for (const k of this.teeth) {
       if (k.solid) this.g.physics.drop(k.solid);
       k.solid = null;
@@ -486,8 +567,8 @@ export class ThunderRide implements System {
 
   private gone(): void {
     this.state = 'none';
-    this.crashes = this.own = 0;
-    this.last = false;
+    this.crashes = this.own = this.draws = this.fails = 0;
+    this.last = this.hadGun = this.paid = false;
     this.teeth.length = 0;
     for (const o of this.stands) o.visible = false;
     if (this.lumps) this.lumps.visible = false;
@@ -738,8 +819,8 @@ export class ThunderRide implements System {
     begin: (m) => {
       const g = this.g;
       this.state = 'turn';
-      this.crashes = this.own = 0;
-      this.last = false;
+      this.crashes = this.own = this.draws = this.fails = 0;
+      this.last = this.hadGun = this.paid = false;
       this.beat = 0;
       this.plant();
       // the two of them, inside of it, he with the sun behind him
