@@ -1,0 +1,77 @@
+# The whole game, 1 to 13, by the honest bot from a new game: once for each drifter at 60 frames a second, and once
+# at 120, on GitHub's machines (see bots.yml). A machine is lent for six hours: what is not done by then goes on in a
+# second job from the last step's save. Every step's save is kept, also of a run that broke.
+# By hand, or a push to ci/whole.
+name: whole
+on:
+  push:
+    branches: ['ci/whole']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: whole-${{ github.sha }}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - uses: actions/cache@v4
+        with:
+          path: public/world
+          key: world-${{ github.sha }}
+          restore-keys: world-
+      - run: npx tsx tools/bake/bake.ts --if-stale
+      - run: npx vite build
+      - run: npx tsx tools/bots/navmap.ts && npx esbuild tools/bots/data.ts --bundle --format=esm --outfile=.shots/data.js --log-level=warning
+      - run: tar cf game.tar dist .shots/nav.bin .shots/nav.json .shots/data.js
+      - uses: actions/upload-artifact@v4
+        with: { name: game, path: game.tar, retention-days: 1, compression-level: 1, if-no-files-found: error }
+  first:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy: &grid
+      fail-fast: false
+      matrix:
+        include:
+          - { who: 0, fps: 60 }
+          - { who: 1, fps: 60 }
+          - { who: 2, fps: 60 }
+          - { who: 0, fps: 120 }
+    env: &env
+      JUDGE_URL: http://127.0.0.1:5310/
+      JUDGE_CHROME: google-chrome
+      TAG: whole-${{ matrix.who }}-${{ matrix.fps }}
+    steps: &steps
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - uses: actions/download-artifact@v4
+        with: { name: game }
+      - run: tar xf game.tar && rm game.tar
+      # (what an earlier job of this run left, if there was one)
+      - uses: actions/download-artifact@v4
+        if: github.job == 'second'
+        with: { name: "${{ env.TAG }}-first", path: .shots/run }
+      - run: |
+          D=.shots/run/$TAG
+          if grep -qs '"done":"' "$D/log.txt"; then echo 'it came to its end in the first job'; exit 0; fi
+          node docs/v3/checks/lib/serve.mjs > serve.log 2>&1 &
+          sleep 2
+          node tools/bots/run.mjs --nodraw --tag=$TAG --drifter=${{ matrix.who }} --fps=${{ matrix.fps }} --minutes=330 $([ -e "$D/last.json" ] && echo "--save=$D/last.json")
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "${{ env.TAG }}-${{ github.job }}", path: .shots/run, retention-days: 14, include-hidden-files: true }
+  second:
+    needs: [build, first]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy: *grid
+    env: *env
+    steps: *steps

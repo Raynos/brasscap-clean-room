@@ -4,7 +4,7 @@
 // costs nothing at a stage it does not stand at.
 import { shade, type Col, type MeshBuilder } from '../../chars/build';
 import type { StandKey } from '../../game/data/town-stages';
-import { STANDS } from '../../game/data/town-stages';
+import { STANDS, WHOLE } from '../../game/data/town-stages';
 import type { Dresser } from '../dress';
 import { RAIL_GOLD, RAIL_GREEN, banner, flag, flowerBox, flowerTub, lanterns, pennants, washing } from '../props/bunting';
 import { baulk, planks, slab, wire } from '../props/joinery';
@@ -13,6 +13,7 @@ import { semaphore } from '../rail-fixtures';
 import { building, type BuildingSpec } from './frontier';
 import { SAW_CUT, SAW_TOP, brassBell, chair, cot, desk, sawBench } from './furniture';
 import { REACH, addSpot, type JobName } from './spots';
+import { hollow, type HollowSpec, type LivingRoom } from './rooms';
 import { bedding, trunk } from './used';
 
 const E = Math.PI / 2;
@@ -27,7 +28,7 @@ type V3 = [number, number, number];
 
 /** What the Company nails on a door it has taken. */
 const NOTICE = { sign: 'Held for debt', sub: 'By order of the Company' };
-const CLOTH = { bg: '#e6dabc', ink: '#17573f', border: '#17573f' } as const;
+export const CLOTH = { bg: '#e6dabc', ink: '#17573f', border: '#17573f' } as const;
 
 /** One house in two coats: what is solid is the first coat's, from the start. */
 function coats(d: Dresser, before: StandKey, after: StandKey, x: number, z: number, yaw: number, s: BuildingSpec, was: Partial<BuildingSpec>): void {
@@ -35,18 +36,35 @@ function coats(d: Dresser, before: StandKey, after: StandKey, x: number, z: numb
   d.staged(after, () => building(d, x, z, yaw, s), 'none');
 }
 
+/**
+ * The same for a house one can walk into, with the room as it is at each of the four stages (rooms.ts). Its front door
+ * is nailed up in the first coat; the way through its back wall never is, so that nobody is shut in, and the
+ * room can be found before it is open.
+ */
+function lived(d: Dresser, room: LivingRoom, before: StandKey, after: StandKey, x: number, z: number, yaw: number, s: BuildingSpec, was: Partial<BuildingSpec>): void {
+  if (!WHOLE.has(room)) {
+    coats(d, before, after, x, z, yaw, s, was);
+    for (const n of [1, 2, 3, 4] as const) d.staged(`${room}-${n}`, () => {});
+    return;
+  }
+  let shut: HollowSpec | undefined;
+  let open: HollowSpec | undefined;
+  coats(d, before, after, x, z, yaw, { ...s, room, insides: (h) => (open = h) }, { ...was, insides: (h) => (shut = h) });
+  for (const n of [1, 2, 3, 4] as const) d.staged(`${room}-${n}`, () => hollow(d, n <= STANDS[before].to ? shut! : open!, n));
+}
+
 // The six fronts that change, each called by brasscap.ts where the house has always stood in its order (the
 // world's stamp is of its solids as they were put up: physics/stamp.ts).
 export const mesaHouse = (d: Dresser) =>
-  coats(d, 'hotel-shut', 'hotel-open', WEST_X, 78, E, { w: 11, d: 11, h: 6.5, wall: 0x2f7a55, trim: PAINT.pale, front: 1.5, frontStyle: 'stepped', porch: 'balcony', door: 'double', windows: 2, upper: 4, lit: 2, finish: 'scroll', sign: 'Mesa House', signSub: 'Rooms · Baths', signBg: '#5a1c16', doorCol: 0x7a2f24, seed: 2 }, { wall: PAINT.green, bleached: 1, flakes: 1, signBg: undefined, doorCol: undefined, shut: NOTICE });
+  lived(d, 'hotel', 'hotel-shut', 'hotel-open', WEST_X, 78, E, { w: 11, d: 11, h: 6.5, wall: 0x2f7a55, trim: PAINT.pale, front: 1.5, frontStyle: 'stepped', porch: 'balcony', door: 'double', windows: 2, upper: 4, lit: 2, finish: 'scroll', sign: 'Mesa House', signSub: 'Rooms · Baths', signBg: '#5a1c16', doorCol: 0x7a2f24, seed: 2 }, { wall: PAINT.green, bleached: 1, flakes: 1, signBg: undefined, doorCol: undefined, shut: NOTICE });
 export const docs = (d: Dresser) =>
   coats(d, 'doc-worn', 'doc-fresh', WEST_X, 107, E, { w: 8, d: 8, h: 3.5, wall: 0xdccfa8, trim: 0x35648c, front: 2.0, frontStyle: 'square', door: 'single', windows: 2, lit: 2, finish: 'scroll', cover: 'tin', sign: 'Doc Halloran', signSub: 'Physician & Surgeon', signBg: '#39485a', seed: 4 }, { wall: PAINT.cream, trim: PAINT.blue, bleached: 0.8, flakes: 1, lit: 1 });
 export const undertakers = (d: Dresser) =>
   coats(d, 'undertaker', 'carpenter', WEST_X, 118.5, E, { w: 8.5, d: 9, h: 3.5, wall: 0xb5702e, trim: PAINT.pale, front: 1.9, frontStyle: 'stepped', door: 'single', windows: 2, lit: 2, finish: 'sawn', cover: 'board', sign: 'J. Whitlow', signSub: 'Carpenter & Joiner', signBg: '#24484a', seed: 5 }, { wall: WOOD.tan, trim: WOOD.dark, lit: 0, sign: 'Undertaker', signSub: undefined, signBg: '#221c1a' });
 export const bank = (d: Dresser) =>
-  coats(d, 'bank-shut', 'bank-open', EAST_X, 61.8, W, { w: 9, d: 10, h: 3.8, wall: 0x3a6c96, trim: 0xe0d5b8, front: 1.9, frontStyle: 'peak', door: 'double', windows: 2, lit: 2, siding: 'clap', finish: 'scroll', cover: 'tin', sign: 'Cattlemens Bank', signBg: '#27323f', doorCol: 0x7a4a24, seed: 7 }, { wall: PAINT.blue, trim: PAINT.pale, bleached: 0.9, flakes: 1, doorCol: undefined, shut: NOTICE });
+  lived(d, 'bank', 'bank-shut', 'bank-open', EAST_X, 61.8, W, { w: 9, d: 10, h: 3.8, wall: 0x3a6c96, trim: 0xe0d5b8, front: 1.9, frontStyle: 'peak', door: 'double', windows: 2, lit: 2, siding: 'clap', finish: 'scroll', cover: 'tin', sign: 'Cattlemens Bank', signBg: '#27323f', doorCol: 0x7a4a24, seed: 7 }, { wall: PAINT.blue, trim: PAINT.pale, bleached: 0.9, flakes: 1, doorCol: undefined, shut: NOTICE });
 export const assay = (d: Dresser) =>
-  coats(d, 'assay-shut', 'assay-open', EAST_X, 109.6, W, { w: 8, d: 8, h: 3.5, wall: 0xa9793f, trim: 0x2f6b4c, front: 1.9, frontStyle: 'peak', door: 'single', windows: 2, lit: 2, finish: 'sawn', cover: 'tin', sign: 'Assay Office', signBg: '#1f4a3a', seed: 10 }, { wall: WOOD.grey, trim: PAINT.green, bleached: 1, signBg: undefined, shut: NOTICE });
+  lived(d, 'assay', 'assay-shut', 'assay-open', EAST_X, 109.6, W, { w: 8, d: 8, h: 3.5, wall: 0xa9793f, trim: 0x2f6b4c, front: 1.9, frontStyle: 'peak', door: 'single', windows: 2, lit: 2, finish: 'sawn', cover: 'tin', sign: 'Assay Office', signBg: '#1f4a3a', seed: 10 }, { wall: WOOD.grey, trim: PAINT.green, bleached: 1, signBg: undefined, shut: NOTICE });
 export const depot = (d: Dresser) =>
   coats(d, 'depot-shut', 'depot-open', EAST_X, 121.6, W, { w: 12, d: 10, h: 4.2, wall: 0x9c3d28, trim: 0xe0d5b8, door: 'barn', windows: 2, lit: 2, finish: 'sawn', cover: 'board', sign: 'Brasscap Depot', signSub: 'Freight · The Long Drop', signBg: '#14513c', porch: 'roof', seed: 11 }, { wall: WOOD.raw, trim: WOOD.dark, bleached: 0.7, signBg: undefined, shut: NOTICE });
 
@@ -62,7 +80,7 @@ export function streetLamps(d: Dresser, at: readonly (readonly [number, number])
 }
 
 /** A painted board on two posts, its foot on the ground at the frame's origin, facing +z. */
-function hoarding(d: Dresser, m: MeshBuilder, text: string, sub: string, w: number, h: number, up: number, style: { bg: string; ink: string; border: string }): void {
+export function hoarding(d: Dresser, m: MeshBuilder, text: string, sub: string, w: number, h: number, up: number, style: { bg: string; ink: string; border: string }): void {
   for (const s of [-1, 1]) baulk(m, [s * w * 0.4, -0.2, -0.07], [s * w * 0.4, up + h + 0.12, -0.07], 0.13, 0.11, shade(WOOD.dark, 1.1), { caps: 2, seed: 3 });
   m.box(0, up + h / 2, 0, w + 0.1, h + 0.1, 0.05, shade(WOOD.grey, 0.75), 0);
   d.sign(m, text, 0, up + h / 2, 0.03, w, h, { ...style, sub });
@@ -90,7 +108,7 @@ function frameOf(m: MeshBuilder, w: number, dep: number, h: number): void {
   const col = 0xc99a5c;
   const t = (a: V3, b: V3, k = 1, s = 0.1): void => baulk(m, a, b, s, s, shade(col, k), { caps: 0, seed: 5 });
   for (const z of [0, -dep / 2, -dep]) t([-w / 2, 0.26, z], [w / 2, 0.26, z], 0.8, 0.16);
-  planks(m, [-w / 2, 0.36, -dep], [w, 0, 0], [0, 0, dep * 0.72], shade(col, 0.95), 9, { bw: 0.24 });
+  planks(m, [w / 2, 0.36, -dep], [-w, 0, 0], [0, 0, dep * 0.72], shade(col, 0.95), 9, { bw: 0.24 });
   const n = Math.round(w / 0.9);
   for (let i = 0; i <= n; i++) {
     const x = -w / 2 + (w * i) / n;
@@ -116,6 +134,54 @@ function frameOf(m: MeshBuilder, w: number, dep: number, h: number): void {
   t([w / 2 - 0.1, 0.4, 0.04], [w / 2 - 1.7, h - 0.1, 0.04], 0.95);
   // the first boards of its back wall
   planks(m, [-w / 2, 0.36, -dep + 0.07], [0, 1.5, 0], [w, 0, 0], shade(col, 0.82), 12, { bw: 0.25 });
+}
+
+/** New paint on the side of the gunsmith's that looks down the street, from its front corner back, so far. */
+function sidePaint(d: Dresser, back: number): void {
+  d.place(WEST_X, 89.5, E, (m) => {
+    // (board by board, each stopped where the brush was: the last of them ragged)
+    const n = 14;
+    for (let i = 0; i < n; i++) {
+      const y = 0.3 + (3.14 * i) / n;
+      const to = back >= 8.9 ? 8.9 : back + 0.55 * Math.sin(i * 2.4) + 0.3 * Math.sin(i * 5.1);
+      const c = shade(0xc7963a, 0.94 + 0.1 * ((i * 7) % 5) / 4);
+      // (round the window in the middle of the wall)
+      const window = y > 0.8 && y < 2.62;
+      for (const [a, b] of window ? [[0.12, 3.34], [4.76, to]] as const : [[0.12, to]] as const)
+        if (b > a + 0.1) planks(m, [-4.1, y, -a], [0, 3.14 / n - 0.012, 0], [0, 0, a - b], c, 30 + i, { bw: 0.3 });
+    }
+    for (const z of [-0.06, ...(back >= 8.9 ? [-8.96] : [])]) slab(m, -4.11, 1.88, z, 0.05, 3.26, 0.16, PAINT.pale, 'xzZ');
+  });
+}
+
+/** Three spars lashed at the top, and the Company's board coming down off its posts on a rope. */
+function sheerlegs(d: Dresser): void {
+  const [x, z] = [234.0, 91.0];
+  const top: V3 = [0, 7.1, 0];
+  const feet: readonly V3[] = [[-2.2, -0.2, 1.9], [-1.9, -0.2, -2.7], [2.3, -0.2, -0.4]];
+  d.place(x, z, 0, (m) => {
+    feet.forEach((f, i) => baulk(m, f, [top[0] - f[0] * 0.07, top[1] + 0.45, top[2] - f[2] * 0.07], 0.2, 0.2, shade(0xc99a5c, 0.92 + 0.07 * i), { caps: 3, seed: i + 4 }));
+    for (const y of [6.9, 7.0, 7.1]) m.cyl(0, y, y + 0.09, 0, 0.27, 0.27, 7, 0x7a6244, 0);
+    m.cyl(0, 6.3, 6.55, 0, 0.17, 0.17, 8, 0x3a2c20, 0.2);
+    // the board, by one corner, struck out
+    const [w, h] = [3.5, 1.4];
+    m.push().translate(0.1, 4.05, 0.05).rotate(0, -0.22, -0.42);
+    m.box(0, 0, 0, w + 0.1, h + 0.1, 0.06, shade(WOOD.grey, 0.75), 0);
+    d.sign(m, 'The Company', 0, 0, 0.036, w, h, { bg: '#d9d2bf', ink: '#1c1614', border: '#7a1f18', sub: 'Holds the paper on this street' });
+    baulk(m, [-w * 0.44, -h * 0.42, 0.07], [w * 0.44, h * 0.4, 0.07], 0.22, 0.03, 0x2f7a55, { caps: 3, seed: 1, up: [0, 0, 1] });
+    baulk(m, [-w * 0.42, h * 0.4, 0.08], [w * 0.43, -h * 0.4, 0.09], 0.22, 0.03, 0x2f7a55, { caps: 3, seed: 2, up: [0, 0, 1] });
+    // (one post came away with it)
+    baulk(m, [w * 0.4, -h * 0.5 - 1.0, -0.09], [w * 0.4, h * 0.55, -0.09], 0.13, 0.11, shade(WOOD.dark, 1.1), { caps: 3, seed: 3 });
+    m.pop();
+    wire(m, [0, 6.3, 0], [-1.35, 5.3, 0.1], 0.022, 0x8a7350);
+    wire(m, [0, 6.3, 0], [1.6, 4.0, 0.1], 0.022, 0x8a7350);
+    // down to the hands that hold it
+    wire(m, [0.05, 6.4, 0.05], [230.75 - x, 1.5, 95.0 - z], 0.022, 0x8a7350);
+    wire(m, [230.75 - x, 1.5, 95.0 - z], [230.0 - x, 0.9, 96.7 - z], 0.022, 0x8a7350);
+    // what is left of the other
+    baulk(m, [-1.1, -0.1, 0.6], [-1.1, 0.5, 0.6], 0.13, 0.11, shade(WOOD.dark, 1.1), { caps: 3, seed: 6 });
+  });
+  for (const f of feet) d.post(x + f[0] * 0.93, d.ground.heightAt(x + f[0], z + f[2]), z + f[2] * 0.93, 0.14, 2);
 }
 
 /** Loaves in rows on a rack against the wall. */
@@ -185,12 +251,20 @@ export function streetStages(d: Dresser): void {
   });
   spot('lot-frame', 'lot-saw', 'saw', 220.2 + 0.19 + REACH.edge, 47.2 - SAW_CUT + 0.14, W, SAW_TOP, 0.3);
   spot('mending', 'street-saw', 'saw', 233.9 + SAW_CUT - 0.14, 90.4 + 0.19 + REACH.edge, N, SAW_TOP, 0.3);
+  d.staged('guns-half', () => {
+    sidePaint(d, 4.9);
+    d.packs.place('ladder', 216.3, 93.5 + 0.12, S, undefined, 1.05);
+  });
+  d.staged('guns-fresh', () => sidePaint(d, 8.9));
+  d.staged('mending', () => sheerlegs(d));
   d.staged('mending', () => {
     // the Mesa House's paint is not dry: a scaffold at its south end, and its first washing out behind the rail
     d.place(WEST_X, 78, E, (m) => {
       for (const x of [-3.3, -5.9]) for (const z of [DECK + 0.35, DECK + 1.35]) baulk(m, [x, -0.1, z], [x, 4.4, z], 0.09, 0.09, 0xb98a52, { caps: 2, seed: 2 });
       for (const x of [-3.3, -5.9]) baulk(m, [x, 2.98, DECK + 0.2], [x, 2.98, DECK + 1.5], 0.08, 0.08, 0xa87a46, { caps: 2, seed: 4 });
       planks(m, [-6.2, 3.06, DECK + 0.3], [0, 0, 1.1], [3.2, 0, 0], 0xb98a52, 6, { bw: 0.27, ends: 3, th: 0.05 });
+      // (their undersides and edges, which are what the street sees: without them the painter stood on air)
+      for (let i = 0; i < 4; i++) slab(m, -4.6, 3.032, DECK + 0.3 + 0.275 * (i + 0.5), 3.2, 0.05, 0.262, shade(0xb98a52, 0.8 + 0.07 * (i % 3)), 'xXyzZ');
       baulk(m, [-3.3, 0.2, DECK + 1.4], [-5.9, 2.9, DECK + 1.4], 0.07, 0.05, 0xb98a52, { caps: 0, seed: 3 });
       m.cyl(-3.7, 3.08, 3.32, DECK + 0.8, 0.13, 0.15, 8, 0x2f7a55, 0.3);
       m.cyl(-4.1, 3.08, 3.3, DECK + 0.7, 0.13, 0.15, 8, PAINT.pale, 0.3);
@@ -311,6 +385,12 @@ export function streetStages(d: Dresser): void {
 
   // ================================================================ 4. home
   d.staged('home', () => {
+    // what the fiddler stands up on
+    d.place(229.9, 94.6, 0.12, (m) => {
+      crate(m, 0, 0, 0, 0.62, 0, WOOD.ochre);
+      crate(m, 0.66, 0.1, 0, 0.5, 0.5, WOOD.green);
+    });
+    d.solid(229.9, 94.6, 0.12, d.ground.heightAt(229.9, 94.6), 0.18, 0.31, 0, 0.52, 0.31, 0.34);
     acrossTheStreet(d, 93.4, 5.7, 'Welcome home', 'We kept your names', 9, 1.5);
     const gay: readonly Col[] = [RAIL_GREEN, RAIL_GOLD, 0xb8402c, 0xe6dcc6, 0x3a6c96];
     d.place(0, 0, 0, (m) => {

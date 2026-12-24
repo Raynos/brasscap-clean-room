@@ -42,7 +42,6 @@ export class Collect {
   private checkT = 0;
   private glintT = 0;
   private warnT = 0;
-  private pendingT = 0;
 
   constructor(private readonly g: Game) {
     this.found = new Set(g.state.save.collected);
@@ -80,7 +79,7 @@ export class Collect {
     let best: CollectSpot | null = null;
     let bd = Infinity;
     for (const s of this.spots) {
-      if (s.set.id !== setId || this.found.has(s.row.id) || !this.available(s)) continue;
+      if (s.set.id !== setId || this.found.has(s.row.id)) continue;
       const d = Math.hypot(s.row.x - x, s.row.z - z);
       if (d < bd) {
         bd = d;
@@ -90,15 +89,11 @@ export class Collect {
     return best;
   }
 
-  private available(s: Spot): boolean {
-    return !s.row.pending || !!(this.g as unknown as Record<string, unknown>)[s.row.pending];
-  }
-
   private refresh(s: Spot): void {
     const found = this.found.has(s.row.id);
     // a vista's tripod stays where it stood; everything else is carried off
-    s.live = this.available(s) && !found;
-    s.batch.show(s.i, this.available(s) && (!found || s.set.kind === 'vista'));
+    s.live = !found;
+    s.batch.show(s.i, !found || s.set.kind === 'vista');
   }
 
   /** Take one (from walking up to it, or the console). */
@@ -144,11 +139,6 @@ export class Collect {
     for (const b of this.batches.values()) b.update(dt, p.x, p.y, p.z);
 
     this.warnT -= dt;
-    this.pendingT -= dt;
-    if (this.pendingT <= 0) {
-      this.pendingT = 2;
-      for (const s of this.spots) if (s.row.pending && !s.live && !this.found.has(s.row.id) && this.available(s)) this.refresh(s);
-    }
 
     this.checkT -= dt;
     if (this.checkT > 0 || g.state.dead) return;

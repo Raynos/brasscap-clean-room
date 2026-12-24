@@ -24,6 +24,23 @@ function water(m: MeshBuilder) {
   for (let i = 0; i < 19; i++) m.box(0.14, 0.94 + 0.111 * i, 0.7, i % 2 ? 0.046 : 0.019, 0.116, i % 2 ? 0.019 : 0.046, brass, 0.48);
 }
 
+/** The platform signal's place at the Halt: its arm comes down when the line is open (places/halt-stages.ts). */
+const HALT_SIGNAL = { x: 4.05, z: 9.8 } as const;
+export function haltArm(d: Dresser, s: number, clear: boolean): void {
+  const f = trackFrame(s + HALT_SIGNAL.z);
+  d.place(f.x, f.z, f.yaw, (m) => {
+    m.push().translate(-HALT_SIGNAL.x, 1.15 + 3.636, 0.148);
+    signalArm(m, clear);
+    m.pop();
+  }, f.y);
+}
+function signalArm(m: MeshBuilder, clear: boolean): void {
+  m.push().rotate(0, 0, clear ? -Math.PI / 4 : Math.PI / 6);
+  m.box(0.804, 0, 0, 1.75, 0.249, 0.064, red);
+  m.box(1.346, 0, 0, 0.19, 0.258, 0.074, 0xffefd3);
+  m.rod([0, 0, -0.17], [0, 0, 0.15], 0.14, 0.14, 10, clear ? [0.4, 5, 1.6] : [3.3, 0.23, 0.07]);
+  m.pop();
+}
 function signal(m: MeshBuilder, hinges?: Dresser['hinges']) {
   m.cyl(0, 0, 0.49, 0, 0.28, 0.177, 8, iron);
   m.cyl(0, 0.4, 4.16, 0, 0.11, 0.075, 7, 0xeee0b5);
@@ -41,10 +58,6 @@ function signal(m: MeshBuilder, hinges?: Dresser['hinges']) {
     hinges.part(POINTS.signal, m, { turn: { at: [0, 0, 0], axis: [0, 0, 1], angle: -Math.PI / 4 } }, arm);
     hinges.part(POINTS.signal, m, { to: 0.5 }, danger);
     hinges.part(POINTS.signal, m, { from: 0.5 }, () => glass([0.4, 5, 1.6]));
-  } else {
-    m.rotate(0, 0, Math.PI / 6);
-    arm();
-    danger();
   }
   m.rod([0, 0, -0.15], [0, 0, 0.133], 0.241, 0.241, 10, iron);
   m.pop();
@@ -175,7 +188,7 @@ export function stationEquipment(d: Dresser, s: number, side: -1 | 1) {
   for (let i = -half; i <= half; i++) stand(m => edge(m, length, side < 0), 1.88, i * length, side < 0 ? Math.PI : 0);
   if (side < 0) {
     // Beyond Sam and Sato, clear of the approach from the hitching rail.
-    stand(signal, 4.05, 9.8, 0, 0.18, 4.16);
+    stand(signal, HALT_SIGNAL.x, HALT_SIGNAL.z, 0, 0.18, 4.16);
     stand(mail, 5.72, 9.97, -Math.PI / 2, 0.12, 2.7);
     stand(cart, 4.04, 11.61);
     stand(points, 3.86, 13.66, 0, 0.24, 1.55);

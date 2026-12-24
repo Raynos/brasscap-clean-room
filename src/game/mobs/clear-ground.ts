@@ -20,8 +20,9 @@ let drum: RAPIER.Cylinder | null = null;
  * The height of the ground at (x, z) if a circle of `clear` metres round it is
  * free and `head` metres over it are open; null if not. `y` is about where the
  * ground is expected (the drifter's feet): a floor above or below is not it.
+ * `built`: how far off anything built must be, where that is more than the rock.
  */
-export function clearGround(ph: Physics, x: number, y: number, z: number, clear: number, head: number): number | null {
+export function clearGround(ph: Physics, x: number, y: number, z: number, clear: number, head: number, built = clear): number | null {
   const gy = ph.groundY(x, y + 1.4, z, 4);
   if (gy === -Infinity || Math.abs(gy - y) > 1.8) return null;
   // the sky
@@ -40,16 +41,16 @@ export function clearGround(ph: Physics, x: number, y: number, z: number, clear:
     if (g === -Infinity) return null;
   }
   // anything built, however thin: a drum of the ring's size over the ground meets no box and no post
-  drum ??= new RAPIER.Cylinder(1, clear);
-  drum.radius = clear;
+  drum ??= new RAPIER.Cylinder(1, built);
+  drum.radius = built;
   drum.halfHeight = 0.9;
-  let built = false;
+  let met = false;
   ph.world.intersectionsWithShape(
-    _o.set(x, gy + LOW + clear * 0.2 + 0.9, z),
+    _o.set(x, gy + LOW + built * 0.2 + 0.9, z),
     LEVEL,
     drum,
     () => {
-      built = true;
+      met = true;
       return false;
     },
     undefined,
@@ -58,5 +59,10 @@ export function clearGround(ph: Physics, x: number, y: number, z: number, clear:
     undefined,
     (c) => c.shapeType() !== RAPIER.ShapeType.TriMesh,
   );
-  return built ? null : gy;
+  return met ? null : gy;
+}
+
+/** Is there rock overhead, as in a gallery, and not the sky or a roof somebody built? */
+export function underRock(ph: Physics, x: number, y: number, z: number): boolean {
+  return ph.raycast(_o.set(x, y + 0.5, z), UP, 30)?.collider.shapeType() === RAPIER.ShapeType.TriMesh;
 }

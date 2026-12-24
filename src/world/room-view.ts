@@ -2,6 +2,7 @@
 // through one of the windows or doors. Keep all its shadow layers intact.
 import { indoors } from '../render/lit';
 import { ROOFED } from '../render/shadows';
+import type { When } from '../game/data/town-stages';
 import type { V3 } from './props/joinery';
 import { Box3, type Frustum, type Object3D, type Vector3 } from 'three';
 
@@ -13,6 +14,8 @@ interface RoomBox {
   front: Vector3;
   fill: [number, number];
   portals?: Portal[];
+  /** This light only from one stage of the town to another (dress.ts `staged`). */
+  when?: When;
 }
 
 export const ROOM_BOXES: RoomBox[] = ROOFED as RoomBox[];
@@ -112,10 +115,11 @@ const BEAM: V3 = [1.55, 1.5, 1.45];
  * (render/lit.ts `indoors`). Two are never looked into at once: they are a
  * street or a shop apart.
  */
-export function lightRooms(cam: Vector3): void {
+export function lightRooms(cam: Vector3, now: (w: When) => boolean = () => true): void {
   let best = 45;
   let on: (typeof ROOM_BOXES)[number] | null = null;
   for (const r of ROOM_BOXES) {
+    if (r.when && !now(r.when)) continue;
     const dx = Math.max(0, Math.abs(cam.x - r.mid.x) - r.half.x);
     const dy = Math.max(0, Math.abs(cam.y - r.mid.y) - r.half.y);
     const dz = Math.max(0, Math.abs(cam.z - r.mid.z) - r.half.z);

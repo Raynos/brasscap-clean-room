@@ -17,6 +17,35 @@ const WIDE = { f32: 4, i16: 2, u16: 2, u32: 4, i8: 1, u8: 1 };
 const bytes = (r) => data.slice(r.at, r.at + r.n * r.size * WIDE[r.kind]);
 const u16 = (b) => new Uint16Array(b.buffer, b.byteOffset, b.byteLength / 2);
 
+/** Pupils and irises are smaller than what a shorter list may be off by, and an eye without them is white. So they stay as
+ * they are: the triangles of a head that hang together in a patch smaller than this (metres), and all the others. */
+const PATCH = 0.0125;
+function eyesApart(I, P) {
+  const top = Int32Array.from({ length: P.length / 3 }, (_, i) => i);
+  const find = (i) => {
+    while (top[i] !== i) i = top[i] = top[top[i]];
+    return i;
+  };
+  for (let t = 0; t < I.length; t += 3) for (const j of [1, 2]) top[find(I[t + j])] = find(I[t]);
+  const box = new Map();
+  for (const i of I) {
+    const k = find(i);
+    if (!box.has(k)) box.set(k, [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]);
+    const b = box.get(k);
+    for (let a = 0; a < 3; a++) {
+      b[a] = Math.min(b[a], P[i * 3 + a]);
+      b[a + 3] = Math.max(b[a + 3], P[i * 3 + a]);
+    }
+  }
+  const eyes = [], rest = [];
+  for (let t = 0; t < I.length; t += 3) {
+    const b = box.get(find(I[t]));
+    (Math.max(b[3] - b[0], b[4] - b[1], b[5] - b[2]) < PATCH ? eyes : rest).push(I[t], I[t + 1], I[t + 2]);
+  }
+  return { eyes, rest };
+}
+const isHead = (part) => /^(head|(bare |rough |smooth )?face)(@|$)/.test(part);
+
 /** the same body in fewer triangles: for each foe of a gang, a list that looks into the points its level has already */
 function thinner(foes, made, lay) {
   const of = {};
@@ -38,7 +67,10 @@ function thinner(foes, made, lay) {
     for (const [key, level, tris, off] of [['half', 'mid', 4000, 0.02], ['least', 'far', 1300, 0.04]]) {
       const { P, from } = of[level];
       const whole = Uint32Array.from(foe.wears.flatMap((w) => { const k = `${level}.${foe.body}.${w}`; return made[k] ? [...made[k].I].map((i) => i + from[k]) : []; }));
-      const [I, e] = S.simplify(whole, P, 3, Math.min(tris * 3, whole.length), off, ['Sparse', 'ErrorAbsolute']);
+      const eyes = level === 'mid' ? foe.wears.filter(isHead).flatMap((w) => { const k = `${level}.${foe.body}.${w}`; return made[k] ? eyesApart(made[k].I, made[k].P).eyes.map((i) => i + from[k]) : []; }) : [];
+      const own = new Set(eyes), body = eyes.length ? whole.filter((i) => !own.has(i)) : whole;
+      const [J, e] = S.simplify(body, P, 3, Math.min(tris * 3, whole.length) - eyes.length, off, ['Sparse', 'ErrorAbsolute']);
+      const I = [...J, ...eyes];
       said.push(`${key} ${whole.length / 3} to ${I.length / 3}, ${(e * 1000).toFixed(0)} mm off`);
       out[key] = lay(new Uint8Array(Uint16Array.from(I).buffer), I.length, 2, 'i', { size: 1, kind: 'u16' });
     }
@@ -52,7 +84,10 @@ function thinParts(out, made, lay) {
   let was = 0, now = 0;
   for (const [k, { I, P }] of Object.entries(made)) {
     const mid = k.startsWith('mid.');
-    const [J] = S.simplify(Uint32Array.from(I), P, 3, Math.ceil((I.length / 3) * (mid ? 0.5 : 0.78)) * 3, mid ? 0.02 : 0.04, ['ErrorAbsolute']);
+    const { eyes, rest } = mid && isHead(k.split('.')[2]) ? eyesApart(I, P) : { eyes: [], rest: I };
+    const [K] = S.simplify(Uint32Array.from(rest), P, 3, Math.ceil((rest.length / 3) * (mid ? 0.5 : 0.78)) * 3, mid ? 0.02 : 0.04, ['ErrorAbsolute']);
+    const J = [...K, ...eyes];
+    if (eyes.length) console.log(`${k}: ${eyes.length / 3} triangles of the eyes kept`);
     if (mid) [was, now] = [was + I.length, now + J.length];
     out[k].fewer = lay(new Uint8Array(Uint16Array.from(J).buffer), J.length, 2, 'i', { size: 1, kind: 'u16' });
   }
@@ -136,6 +171,11 @@ function ship(file, meta, pieces) {
 if (info.gang || info.gear) { // (a gang or a wardrobe has no face, so no level for talk and no pictures)
   const { pieces, ...rest } = info;
   console.log(name, ship(info.gear ? `${to}/${name.replace('-gear', '.gear')}` : `${to}/${name}.gang`, rest, pieces));
+  process.exit(0);
+}
+if (info.alone) { // (a head for a body of the wardrobe: one level, and its pictures as plain ones, a tenth of the card's own kind)
+  const { pieces, ...rest } = info;
+  console.log(name, 'head', ship(`${to}/${name}.bin`, rest, pieces));
   process.exit(0);
 }
 const { pieces, ...rest } = info;
