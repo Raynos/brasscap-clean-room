@@ -1,6 +1,7 @@
 // The whole game in one object: owns every system and runs the frame.
 import * as THREE from 'three';
 import { bus } from '../core/events';
+import { steadily } from '../core/steady';
 import { input } from '../input';
 import { Physics } from '../physics/physics';
 import { newGfx, type BaseGfx } from '../base/gfx';
@@ -267,7 +268,7 @@ export class Game {
     const lookout = staged ? bringLookout() : undefined;
     const loadRider = async ({ body, look }: Drifter) => {
       try {
-        const { makeFolk } = await import('../chars/folk/folk');
+        const { makeFolk } = await steadily(() => import('../chars/folk/folk'));
         const rider = await makeFolk(body, { tier: g.gfx.tier.name, look, renderer: g.gfx.renderer,
           ride: staged });
         rider.who = 'player';
@@ -312,7 +313,7 @@ export class Game {
       g.terrain.setRoadMask(buildRoadMask((x, z) => g.terrain.heightAt(x, z)));
       g.world = assemble(packet, g.terrain, physics, onWorld);
     } else {
-      const { buildWorld } = await import('../world/world');
+      const { buildWorld } = await steadily(() => import('../world/world'));
       g.world = buildWorld(g.terrain, physics, onWorld);
     }
     load.done('world');
