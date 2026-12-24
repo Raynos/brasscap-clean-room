@@ -41,6 +41,7 @@ if (q.has('cam') || q.has('show')) {
       return import('./game/game');
     })
     .then(({ Game }) => (hush(), Game.boot(canvas, root, entry)))
+    .then(() => document.head.append(Object.assign(document.createElement('link'), { rel: 'icon', type: 'image/png', sizes: '512x512', href: import.meta.env.BASE_URL + 'icon-512.png' })))
     .then(() => (q.has('people') ? import('./debug/people') : undefined))
     .then(() => (q.has('foes') ? import('./debug/foes') : undefined))
     .catch(async (e) => {
