@@ -66,11 +66,12 @@ OTHER_VOICE = {"drama-20/99_11"}
 # (how a line is spelled for the model, where it stumbles over the script's own spelling)
 SPELL = {"33.20": "He rests. I said, a Mass, for him. Someone should have, the first time."}
 # said so much faster in the cut, at the same pitch: every take was a little longer than its shot
-TEMPO = {"9.10": 1.15, "13.05": 1.08, "99.30": 1.05}
+TEMPO = {"12.10": 1.06, "12.42": 0.97, "12.45": 0.93, "9.10": 1.15, "13.05": 1.08, "99.30": 1.05}
 # (Ada reads eight more names just as she reads the others; and a teacher calls six in a coach that hangs in the air)
 HOW |= {f"99.{n}": "low, even, slow, reading a name" for n in range(40, 47)} | {"99.47": "low, even, slow, softer, reading a name"}
 HOW |= {"99.23": "frightened, holding himself steady for the others, firm"} | {f"99.{n}": "calling out a name, frightened, holding himself steady" for n in range(24, 30)}
 HOW |= {"12.42": "easy, warm, unhurried", "12.45": "brisk, warm, every word clear"}
+HOW |= {"13.12": "a firm, deep shout", "2.21": "low, slow, quietly amazed", "2.23": "a low hoarse call", "2.28": "low, easy, dry", "1.06": "a deep loud call", "12.10": "reading numbers off a list, exact, even"}
 LOUD = re.compile(r"\bloud\b|shout|yell|bellow|whoop|brassy|big, flat|urgent")
 
 
@@ -203,7 +204,7 @@ def parts(rnd, rows):
 ONES = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
 TENS = "zero ten twenty thirty forty fifty sixty seventy eighty ninety".split()
 # the same sounds, spelled another way by the listener
-SAME = {"hear": "here", "mckay": "mackay", "krantz": "kranz", "soorley": "sorley", "wyrm": "worm", "wyrms": "worms", "spoor": "spore", "reata": "riata", "riatta": "riata", "matteo": "mateo", "wen": "when", "crowe": "crow", "seto": "sato", "alright": "all right", "practicing": "practising", "pharaoh": "faro", "scattergun": "scatter gun", "longrope": "long rope", "lampposts": "lamp posts", "grey": "gray", "ok": "okay",
+SAME = {"keene": "keane", "keen": "keane", "ray": "rey", "hear": "here", "mckay": "mackay", "krantz": "kranz", "soorley": "sorley", "wyrm": "worm", "wyrms": "worms", "spoor": "spore", "reata": "riata", "riatta": "riata", "matteo": "mateo", "wen": "when", "crowe": "crow", "seto": "sato", "alright": "all right", "practicing": "practising", "pharaoh": "faro", "scattergun": "scatter gun", "longrope": "long rope", "lampposts": "lamp posts", "grey": "gray", "ok": "okay",
         "li": "lee", "bored": "board", "past": "pass", "mahob": "ma hobb", "mahab": "ma hobb", "mahop": "ma hobb",
         "crowes": "crows", "patience": "patients", "mourning": "morning", "u": "you", "wens": "when", "breaks": "brakes", "ore": "or", "pym": "pim", "pyms": "pims", "underholt": "underhalt",
         "armour": "armor", "ive": "i", "silvester": "sylvester", "sing": "singh", "kentamori": "kenta mori", "em": "him", "ten": "tin", "wrote": "rode", "jinglebobs": "jingle bobs", "wyrmlings": "wormlings", "hisself": "his self", "ha": "", "pas": "pause", "witch": "which", "woodpile": "wood pile"}
@@ -225,7 +226,7 @@ def norm(s):
     s = re.sub(r"\$(\d+)", r"\1 dollars", s)
     s = re.sub(r"[-–—:]", " ", s)
     s = re.sub(r"\d+", lambda m: f" {words(int(m.group()))} ", s)
-    return " ".join(SAME.get(w, w) for w in re.sub(r"[^a-z0-9 ]", "", s).replace("a round", "around").replace("mags as whiskey", "magss whiskey").split()).split()
+    return " ".join(SAME.get(w, w) for w in re.sub(r"[^a-z0-9 ]", "", s).replace("a round", "around").replace("hand car", "handcar").replace("pete dehaan", "piet de haan").replace("pete de haan", "piet de haan").replace("mags as whiskey", "magss whiskey").split()).split()
 
 
 def errors(a, b):
@@ -316,7 +317,8 @@ def check(kind, heard=None):
             if "clip" not in s:
                 s["clip"] = clipped(wav)
             ratio = s["f0"] / base if base else 0
-            pace = len(want) / max(0.1, s["secs"])
+            # (as it is cut: a tempo of its own counts)
+            pace = len(want) / max(0.1, s["secs"]) * TEMPO.get(l["id"], 1)
             hi = 2.3 if LOUD.search(l["mood"]) or "!" in l["text"] else 1.4
             # (what is called out in a fight, 51 to 63, is far over somebody's talking voice, or a growl under it)
             lo, hi = (0.62, 3) if 50 < int(l["id"].split(".")[0]) < 70 else (0.7, hi)

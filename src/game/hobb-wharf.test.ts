@@ -6,6 +6,7 @@ import { bus } from '../core/events';
 import { input } from '../input';
 import { arena, DT, type Arena } from './arena.node';
 import { BossStage } from './boss-stage';
+import { outlivesFire } from './fired-at.node';
 import { BUTTS, CHAIN, DECK, HOBB_AT, inStrip, MATCH, offFire, ROLL, ROWS } from './hobb-logic';
 import { HobbWharf } from './hobb-wharf';
 import type { Mob } from './mobs/mob';
@@ -101,9 +102,7 @@ describe("Ma Hobb's wharf", () => {
     hurt();
     until(() => stage.playing?.phase === 'hold', 6);
     step(15);
-    expect(stage.playing?.phase).toBe('hold');
-    input.inject.tap('attack');
-    until(() => m.dead, 3);
+    outlivesFire(m, stage, a.mobs, step);
     until(() => !stage.active, 5);
     expect(a.player.mode).toBe('move');
     expect(a.player.pos.y).toBeCloseTo(DECK.y, 0);

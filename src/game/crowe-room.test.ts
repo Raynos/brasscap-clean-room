@@ -5,6 +5,7 @@ import { RAPIER } from '../physics/physics';
 import { hasBake, headlessWorld } from '../world/headless.node';
 import { arena, type Arena } from './arena.node';
 import { HALL, keepsAt, LAST, NEED, PIPES, POSTS, limps, rammed, roundsAt, SHUT, STEP, STEPS } from './crowe-logic';
+import { BOSS_ON } from './boss-on';
 import { CroweRoom, ended } from './crowe-room';
 import type { Mob } from './mobs/mob';
 
@@ -71,7 +72,7 @@ describe('another try at him', () => {
 describe('a bottle', () => {
   it('is found by whoever comes to the next part of it hurt and with none, two after a fall, and by nobody else', () => {
     const st = { dead: false, maxHp: 100, save: { hp: 30, level: 16 }, n: 0, bestTonic: () => (st.n ? 'x' : null), giveItem: (_: string, k: number) => ((st.n += k), 0) };
-    const room = Object.assign(Object.create(CroweRoom.prototype), { g: { state: st }, had: 0, fell: false }) as unknown as { bottle(step: number): void };
+    const room = Object.assign(Object.create(CroweRoom.prototype), { g: { state: st }, had: 0, fell: false, falls: 0, reached: 0, lame: null }) as unknown as { bottle(step: number): void };
     room.bottle(1);
     expect(st.n).toBe(0);
     room.bottle(2);
@@ -97,7 +98,11 @@ describe('the fight', () => {
   let room: CroweRoom;
   beforeAll(async () => {
     a = await arena({ level: 18, floor: HALL.y, at: HALL });
+    // (without his big moment, which has tests of its own: crowe-boil.test.ts)
+    const was = BOSS_ON.crowe;
+    BOSS_ON.crowe = false;
     room = new CroweRoom(a.g);
+    BOSS_ON.crowe = was;
   });
   const begin = (hp: number): Mob => {
     a.clear();
@@ -261,6 +266,40 @@ describe('the fight', () => {
     expect(m.hp / m.maxHp).toBeGreaterThan(STEPS[1]);
     expect(m.mem.phase).toBe(STEP.shut);
     expect(m.mem.vent).toBe(NEED[2]!.plain);
+  });
+
+  it('one still on his way back is not whole yet: he is found hurt once he is; and after a second fall at the very step', () => {
+    const r = room as unknown as { falls: number; reached: number; lame: unknown; had: number; fell: boolean };
+    const fall = (): void => {
+      a.run(0.2, () => {
+        a.state.save.hp = 0;
+        room.update(1 / 60);
+      });
+      a.state.revive(1);
+    };
+    // (one that is dead ends all of it)
+    Object.assign(r, { falls: 0, reached: 0, lame: null, had: 0, fell: false });
+    let m = begin(1);
+    step(0.2);
+    m.hp = m.maxHp * 0.5;
+    step(1);
+    expect(m.mem.phase).toBe(STEP.men);
+    fall();
+    m = begin(0.44);
+    m.mem.phase = STEP.men;
+    m.state = 'fight';
+    step(0.1);
+    expect(m.hp / m.maxHp).toBeLessThan(0.45);
+    m.hp = m.maxHp;
+    m.mem.phase = 1;
+    step(0.1);
+    expect(m.hp / m.maxHp).toBeLessThan(STEPS[0]);
+    fall();
+    expect(r.falls).toBe(2);
+    m = begin(1);
+    step(0.1);
+    expect(m.hp / m.maxHp).toBeLessThan(STEPS[1]);
+    expect(m.hp / m.maxHp).toBeGreaterThan(STEPS[2]);
   });
 });
 
