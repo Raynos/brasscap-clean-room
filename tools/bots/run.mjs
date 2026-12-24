@@ -7,11 +7,13 @@
 // --count: what the page holds, once a minute (--count=15: every 15 s), in counts.jsonl (flat.mjs reads it).
 // --drifter=0..2: who a new game is played as. --fps=120: with --nodraw, a faster screen. --until=mq05: no further than that quest. --also: side quests to do after the thirteenth. --jump=mq13.3: over the side of the train once, on that step. Without --save it is a new game from the title. In .shots/run/<tag>/: log.txt (what the bot says, the page's
 // own console, everything new a player met), <step>.json (the game's save at each new step), stall-*.jpg.
-// At the end: a table of the quests, and every gap over a minute with nothing new in it.
+// At the end: a table of the quests, and every gap over a minute with nothing new in it. Ends 1 unless the game's own quest
+// log has done what was asked: the quest of --until, else all thirteen and --also, and the --jump (verdict.ts).
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BASE, launch, sleep } from '../../docs/v3/checks/lib/chrome.mjs';
 import { counter } from './count.mjs';
+import { asked, wrongs } from './verdict.ts';
 
 const arg = (k, d) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
 const ROOT = join(import.meta.dirname, '../..');
@@ -51,8 +53,20 @@ const DIARY = `(() => {
 
 let C = null, counted = 0, roams = false;
 let B = null, P = null, conTold = 0, begun = 0;
-const stop = async (why) => { say(`-- ${why}`); try { await sum(); } catch (e) { say(`(no sum: ${e.message})`); } try { await B?.close(); } catch { /* gone */ } process.exit(0); };
-for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { setTimeout(() => process.exit(1), 4000); void stop('stopped from outside'); });
+const until = arg('until', ''), also = arg('also', '').split(',').filter(Boolean), jump = arg('jump', '');
+/** The quests asked for, as the game's own log has them; null: the page does not answer. */
+const states = async () => { try { return JSON.parse(await P.eval(`JSON.stringify(Object.fromEntries(${JSON.stringify(asked({ until, also }))}.map((id) => [id, __bc.game.rpg.quests.def(id) ? __bc.game.rpg.quests.stateOf(id) : null])))`, 2500)); } catch { return null; } };
+let first = null, jumped = false, gone = 0, done = null;
+const stop = async (why, { cut = false, timeUp = false } = {}) => {
+  say(`-- ${why}`);
+  const bad = wrongs({ until, also, jump, soak: process.argv.includes('--soak'), first, last: await states(), jumped, cut, timeUp, done });
+  try { await sum(); } catch (e) { say(`(no sum: ${e.message})`); }
+  if (gone) say(`the page went away ${gone} times`);
+  say(bad.length ? `-- FAILED: ${bad.join('; ')}` : '-- it did what was asked');
+  try { await B?.close(); } catch { /* gone */ }
+  process.exit(bad.length ? 1 : 0);
+};
+for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { setTimeout(() => process.exit(1), 4000); void stop('stopped from outside', { cut: true }); });
 
 const news = []; // [secs, what]
 const T0 = Date.now();
@@ -82,7 +96,8 @@ async function begin(save) {
   say(`== ${new Date().toLocaleString('sv')} ${save ?? 'a new game'} on ${await (await fetch(BASE + '__dist')).text()}, browser ${B.pid}`);
   if (P.touch) await P.eval(THUMBS);
   await P.eval(DIARY + ', 1').catch(() => P.eval(DIARY));
-  await P.eval(`window.__plo = ${JSON.stringify({ also: arg('also', '').split(',').filter(Boolean), jump: arg('jump', '') })}, 1`);
+  await P.eval(`window.__plo = ${JSON.stringify({ also, jump })}, 1`);
+  first ??= await states();
   await P.eval(BOT);
   begun = secs();
   roams = false;
@@ -98,7 +113,7 @@ const ROAM = `(() => { const g = __bc.game, i = __bc.input.inject, all = __pl.sp
 const soak = process.argv.includes('--soak');
 await begin(arg('save', null));
 const heard = new Map();
-const until = arg('until', ''), met = new Set();
+const met = new Set();
 let was, lost = 0, still = { at: [0, 0, 0], t: 0, told: false }, shots = 0, polled = 0;
 while (Date.now() < END) {
   await sleep(1500);
@@ -110,6 +125,7 @@ while (Date.now() < END) {
     if (++lost < 4) continue;
     say(`-- the page went away (${e.message.slice(0, 120)}): on from the last save`);
     lost = 0;
+    gone++;
     const s = join(DIR, 'last.json');
     await begin(existsSync(s) ? s : arg('save', null));
     continue;
@@ -123,7 +139,7 @@ while (Date.now() < END) {
     v.done = null;
   }
   const t = secs();
-  for (const l of v.out) say(`${t.toFixed(0).padStart(6)} |${l}`);
+  for (const l of v.out) { say(`${t.toFixed(0).padStart(6)} |${l}`); if (/over the side at .*, on purpose/.test(l)) jumped = true; }
   for (const w of v.fresh) { news.push([t, w]); say(`${t.toFixed(0).padStart(6)} |            new: ${w}`); }
   for (const l of P.lines.slice(conTold)) {
     const n = (heard.get(l) ?? 0) + 1;
@@ -149,7 +165,8 @@ while (Date.now() < END) {
     counted = t;
     await C.take().then((c) => appendFileSync(join(DIR, 'counts.jsonl'), JSON.stringify({ minute: +(t / 60).toFixed(1), at: v.now, ...c }) + '\n')).catch((e) => say(`(no count: ${e.message.slice(0, 120)})`));
   }
+  done = v.done;
   if (v.done || (until && v.now && !v.now.startsWith(until) && [...met].some((k) => k.startsWith(until)))) break;
   met.add(v.now ?? '');
 }
-await stop(`the end, ${((secs() - begun) / 60).toFixed(1)} minutes of play`);
+await stop(`the end, ${((secs() - begun) / 60).toFixed(1)} minutes of play`, { timeUp: Date.now() >= END && !done });
