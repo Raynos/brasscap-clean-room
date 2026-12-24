@@ -428,11 +428,11 @@ export const SCRIPT_SPOTS: Record<string, { poi: string; dx: number; dz: number;
   amos_home: { poi: 'pruitt_homestead', dx: 5.5, dz: 1.5 },
   amos_rim: { poi: 'cliff_lift_top', dx: -6, dz: 3 },
   amos_office: { poi: 'sheriff_office', dx: 7.5, dz: 0 },
-  amos_porch: { poi: 'saloon', dx: -6.5, dz: 1.5 },
+  amos_porch: { poi: 'saloon', dx: -6.65, dz: 1.5 },
   // Sam at the winch in the cavern, on the Underhalt platform, and home at the Halt; Sato and Ada beside them
   sam_winch: { poi: 'mother_lode', dx: -4, dz: 3, yaw: SAM_WINCH.yaw },
   // (on the trackside strip, clear of its edge and of both stairs: docs/v3/build/underhalt.md)
-  sam_platform: { poi: 'underhalt', dx: -7.8, dz: 4.2, y: 21.75, yaw: 2.74 },
+  sam_platform: { poi: 'underhalt', dx: -7.5, dz: 3.9, y: 21.75, yaw: 2.74 },
   sato_platform: { poi: 'underhalt', dx: -9.4, dz: 5.1, y: 21.75, yaw: 2.41 },
   wen_platform: { poi: 'underhalt', dx: -12, dz: 2.4, y: 21.75, yaw: 1.57 },
   sam_halt: { poi: 'brasscap_halt', dx: -5.5, dz: 4.5, y: 21.75 },
@@ -606,6 +606,8 @@ export interface Speaker {
   pos: P3;
   yaw?: number;
   low?: boolean;
+  /** Turn them this way at once, as the picture is cut to them (whoever can turn). */
+  turn?: (yaw: number) => void;
 }
 
 /**
@@ -626,6 +628,23 @@ export function talkShot(who: Speaker, me: { x: number; z: number }, at: P3): Sh
   const away = (dx * c - dz * s >= 0 ? -1 : 1) * (dx * s + dz * c < -0.5 ? -1 : 1);
   return { ...look, facing: who.yaw, dist: 1.68, height: 0.12, side: away * (who.low ? 0.34 : 0.2), beside: who.low };
 }
+
+/** How far to the drifter's side of the lens one looks who speaks, radians: with the drifter out of the picture, and in it. And how far a head turns on its shoulders. */
+export const GAZE = { out: 0.15, both: 0.2, neck: 1.1 } as const;
+
+/**
+ * Which way they look who speak to the drifter: the drifter is where the picture has them, by the lens and a little to
+ * their own side of it. (They looked to where the drifter stood: with the lens gone round a post that was out of the
+ * picture, and one saw an ear.) `at` is who speaks, `me` the drifter, `eye` the lens, `out`: the drifter is not in the picture.
+ */
+export function gazeYaw(at: { x: number; z: number }, me: { x: number; z: number }, eye: { x: number; z: number }, out: boolean): number {
+  const lens = Math.atan2(eye.x - at.x, eye.z - at.z);
+  const off = Math.atan2(me.x - at.x, me.z - at.z) - lens;
+  const most = out ? GAZE.out : GAZE.both;
+  return lens + Math.max(-most, Math.min(most, Math.atan2(Math.sin(off), Math.cos(off))));
+}
+/** The turn of a head, from a body that looks toward `yaw`, to look toward `to`. */
+export const neckTurn = (yaw: number, to: number): number => Math.max(-GAZE.neck, Math.min(GAZE.neck, Math.atan2(Math.sin(to - yaw), Math.cos(to - yaw))));
 
 interface P3 {
   x: number;

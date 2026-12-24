@@ -72,10 +72,10 @@ export interface ActivityDef {
   kind: ActivityKind;
   /** One line for the prompt / result card. */
   desc: string;
-  /** Where the prompt post stands, and the way a run faces. */
+  /** Where a run begins, and the way it faces. Its lantern post stands to one side (`postOf`). */
   start: ExtraSite & { yaw: number };
-  /** Where the post stands instead, when its lamp at the start would be in the way of the shot (within a step or two). */
-  post?: { x: number; z: number };
+  /** The post is on the left of the start, where the right has something else on it. */
+  postLeft?: boolean;
   /** The start stands on Brasscap Halt's platform deck, not the ground. */
   onHalt?: boolean;
   /** What the score is: points / a time in seconds / things hit. */
@@ -144,7 +144,6 @@ export const ACTIVITIES: ActivityDef[] = [
     kind: 'bottles',
     desc: 'Six bottles on the fence rail. Break them all, fast.',
     start: { x: 150, z: 78, yaw: S },
-    post: { x: 148, z: 77.8 },
     score: 'time',
     higherIsBetter: false,
     limit: 24,
@@ -234,6 +233,7 @@ export const ACTIVITIES: ActivityDef[] = [
     kind: 'course',
     desc: "Beat June's time: Pa's fence, the Sisters, the dry wash, home.",
     start: { x: 413, z: 262, yaw: E },
+    postLeft: true, // (the bank is on the right)
     score: 'time',
     higherIsBetter: false,
     limit: 180,
@@ -301,3 +301,24 @@ export function getActivity(id: string): ActivityDef | undefined {
 
 /** Flag set once a first run of an activity has been paid. */
 export const activityPaidFlag = (id: string) => `act_paid:${id}`;
+
+/** Which way the lens looks as a run begins: at what is to be shot, at the first gate, or as the start says. */
+export function aimOf(def: ActivityDef): number {
+  const { x, z, yaw } = def.start;
+  const t = def.targets;
+  if (t?.length && (def.kind === 'gallery' || def.kind === 'bottles' || def.kind === 'dynamite')) {
+    return Math.atan2(t.reduce((n, p) => n + p.x, 0) / t.length - x, t.reduce((n, p) => n + p.z, 0) / t.length - z);
+  }
+  const gate = def.checkpoints?.[0];
+  return gate && (!def.needs || def.needs === 'horse') ? Math.atan2(gate.x - x, gate.z - z) : yaw;
+}
+
+/** A start's lantern post, m to the side of it: behind it, the lamp hung between the lens and the drifter; before it, over what is to be hit. */
+const ASIDE = 2.1;
+/** (clear of the end of the gallery's counter) */
+const ASIDE_COUNTER = 2.35;
+export function postOf(def: ActivityDef): { x: number; z: number } {
+  const yaw = aimOf(def);
+  const side = (def.kind === 'gallery' ? ASIDE_COUNTER : ASIDE) * (def.postLeft ? -1 : 1);
+  return { x: def.start.x - Math.cos(yaw) * side, z: def.start.z + Math.sin(yaw) * side };
+}

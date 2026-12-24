@@ -150,6 +150,8 @@ export async function arena(o: { level?: number; gear?: string[]; floor?: number
   g.cam = new CameraRig(camera, physics);
   g.mobs = new Mobs(g);
   g.mobs.atPost = () => false;
+  // (a bare floor is a room or a deck, whatever its height: the Sorrow runs over the built land only)
+  if (!o.heightAt) g.mobs.bed = undefined;
   g.combat = new Combat(g);
   g.player.teleport(0, o.floor ?? 0, 0, 0);
   const A: Arena = {

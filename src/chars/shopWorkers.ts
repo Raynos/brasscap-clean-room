@@ -52,7 +52,7 @@ export class ShopWorkers {
     }
   }
 
-  update(parent: Object3D, eye: Vector3, dt: number, fighting: boolean, alarm?: StreetAlarm, hinges?: Hinges, now: (w: When) => boolean = () => true): void {
+  update(parent: Object3D, eye: Vector3, dt: number, fighting: boolean, alarm?: StreetAlarm, hinges?: Hinges, now: (w: When) => boolean = () => true, look: (at: Vector3) => Vector3 | null = () => null): void {
     let built = false;
     for (let i=0; i<this.marks.length; i++) {
       const spot = this.marks[i];
@@ -110,6 +110,10 @@ export class ShopWorkers {
       if (!(WORK_SPOTS.street as readonly WorkSpot[]).includes(spot)) casting(person.root, d2 < CAST_INDOORS ** 2);
       const t = turn(person, dt, Math.sqrt(d2), i, person.root, person.root.position, !!alarm);
       if (t < 0) continue;
+      // (spoken with, they look up from it: game/rpg/rpg.ts `gaze`)
+      const to = look(person.root.position);
+      const off = to ? Math.atan2(to.x - x, to.z - z) - person.root.rotation.y : 0;
+      person.anim.attend = to ? Math.atan2(Math.sin(off), Math.cos(off)) : null;
       const step = person.pace.step(t, Math.sqrt(d2), person.root.position, person.root, !!alarm);
       if (step >= 0 && (!fighting || alarm)) person.anim.update(alarm ? 0 : step, alarm ? undefined : eye);
     }

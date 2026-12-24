@@ -1,5 +1,6 @@
 // The gangs of V3: one file for each gang (tools/people/gang.py), whose parts lie once on the card. A foe is a skeleton, a list of
 // the triangles they wear, and their dyes: one draw for the body and one for its shadow, whatever they have on.
+import { steadyBytes } from '../../core/steady';
 import * as THREE from 'three';
 import { LAYER_SHADOW_MOVE } from '../../render/shadows';
 import type { HumanLook, Humanoid } from '../humanoid';
@@ -57,6 +58,22 @@ const join = (runs: Uint16Array[]): Uint16Array => {
   return all;
 };
 
+/** One bun was made for every head, and stood clear of the narrower ones: how far forward it goes to sit in its own hair. */
+function knotted(info: GangInfo, data: ArrayBuffer, key: string, v: ArrayLike<number>, run: Run): number {
+  const p = info.pieces[key.replace('.bun@', '.whole hair@')];
+  if (!p || info.early) return 0;
+  const hair = p.attributes.position!, h = floats(data, hair);
+  let low = 9, high = -9, front = -9, back = 9;
+  for (let i = 0; i < run.n; i++) {
+    const y = v[i * run.size + 1]!;
+    low = Math.min(low, y);
+    high = Math.max(high, y);
+    front = Math.max(front, v[i * run.size + 2]!);
+  }
+  for (let i = 0; i < hair.n; i++) if (h[i * hair.size + 1]! > low && h[i * hair.size + 1]! < high) back = Math.min(back, h[i * hair.size + 2]!);
+  return back < 9 ? Math.max(0, back + 0.02 - front) : 0;
+}
+
 /** every part of a gang at one level: its points in one set of buffers, and where each part's triangles look in them */
 class Pool {
   readonly at: Record<string, THREE.BufferAttribute> = {};
@@ -82,11 +99,12 @@ class Pool {
       const r = mine[0]![1].attributes[name]!;
       const attr = this.at[name];
       const all = attr?.array ?? (name === 'position' ? new Float32Array(many * 3) : new (view(data, r).constructor as Uint8ArrayConstructor)(many * size));
-      for (const { p, from } of add) {
+      for (const { key, p, from } of add) {
         const run = p.attributes[name]!;
         if (name === 'position') {
           const v = floats(data, run);
-          for (let i = 0; i < run.n; i++) for (let c = 0; c < 3; c++) all[(from + i) * 3 + c] = v[i * run.size + c]!;
+          const back = key.includes('.bun@') ? knotted(info, data, key, v, run) : 0;
+          for (let i = 0; i < run.n; i++) for (let c = 0; c < 3; c++) all[(from + i) * 3 + c] = v[i * run.size + c]! + (c === 2 ? back : 0);
         } else all.set(view(data, run), from * size);
       }
       if (!attr) this.at[name] = new THREE.BufferAttribute(all, size, !!r.norm && name !== 'position');
@@ -413,14 +431,8 @@ const coming = new Map<string, Promise<Gang>>();
 
 const people = `${import.meta.env?.BASE_URL ?? '/'}people`;
 
-async function gangBytes(url: string) {
-  const r = await fetch(url);
-  if (!r.ok) throw Error(`${url}: ${r.status}`);
-  return r.arrayBuffer();
-}
-
 async function readGang(url: string) {
-  const { info, data } = await unpack(await gangBytes(url));
+  const { info, data } = await unpack(await steadyBytes(url));
   return new Gang(info as unknown as GangInfo, data);
 }
 
@@ -441,9 +453,9 @@ export async function bringLookout(dir = people): Promise<void> {
 
 async function finishGang(gang: Gang, base: string) {
   try {
-    await gang.complete(await gangBytes(base + '.detail.gang'));
+    await gang.complete(await steadyBytes(base + '.detail.gang'));
   } catch {
-    await gang.complete(await gangBytes(base + '.gang'));
+    await gang.complete(await steadyBytes(base + '.gang'));
   }
   return gang;
 }
@@ -457,7 +469,7 @@ export function loadGang(name: string, dir = people): Promise<Gang> {
     if (early?.info.early) {
       p = finishGang(early, base);
     } else {
-      p = gangBytes(base + '.gang').then(Gang.bring).then(g => {
+      p = steadyBytes(base + '.gang').then(Gang.bring).then(g => {
         here.set(name, g);
         return g;
       });

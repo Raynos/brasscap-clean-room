@@ -54,6 +54,8 @@
 }
 #ui .pn :is(.seg, .seg button, .pz-b, .pb, .row, .qc) { border-radius: 5px; }
 #ui .pn .seg button { text-transform: none; padding-inline: 3px; gap: 4px; }
+/* four with their counts on a phone: each as wide as its words, or "Available 15" runs into the next */
+#ui.portrait .pn .seg:has(> :nth-child(4)) button { flex: 1 1 auto; letter-spacing: 0.02em; }
 #ui .pn :is(.pb.pri, .pz-b.pri, .seg button.on) {
   background: var(--polish);
   color: #2a160d;

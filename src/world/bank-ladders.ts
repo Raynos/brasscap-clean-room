@@ -37,6 +37,9 @@ const SPOTS: readonly (readonly [id: string, at: [number, number], up: [number, 
   ['up_3', [333.0, 198.6], [-1.8, -1.8], -6.1, 3.7, 16.1],
   ['up_4', [366.0, 140.4], [-1.8, -0.6], -5.9, 2.4, 16.6],
   ['up_5', [397.8, 150.0], [2.4, 1.8], -6.2, 3.1, 16.6],
+  ['up_6', [471.7, 147.0], [0.957, 2.31], -4.0, 4.5, 16.82],
+  // (the far ends, by the edges of the map)
+  ['west', [47.2, 400.2], [1.77, 1.77], -4.24, 4.76, 16.76],
 ];
 
 export const BANK_LADDERS: readonly Leaning[] = SPOTS.map(([id, [x, z], up, s0, s1, y1]) => {

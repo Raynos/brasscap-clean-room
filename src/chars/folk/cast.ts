@@ -2,6 +2,7 @@
 // anybody whose files will not come keep the body of V2.
 import type { Folk } from './folk';
 import type { Humanoid, HumanLook } from '../humanoid';
+import { steadily } from '../../core/steady';
 
 /** NpcDef.look to the name of the files in public/people */
 const BODIES: Record<string, string> = {
@@ -90,7 +91,7 @@ export async function newBody(who: string, look: HumanLook, seed: number, gfx: G
   try {
     const now = bodyNow(who, look, seed, gfx);
     if (now) return now;
-    const f = await (await import('./folk')).makeFolk(id, { tier: gfx.tier.name, look, seed, renderer: gfx.renderer as { hasFeature(name: string): boolean } });
+    const f = await (await steadily(() => import('./folk'))).makeFolk(id, { tier: gfx.tier.name, look, seed, renderer: gfx.renderer as { hasFeature(name: string): boolean } });
     f.who = who;
     f.root.scale.setScalar(look.height ?? 1);
     return f;

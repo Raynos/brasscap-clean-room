@@ -12,6 +12,7 @@ import { input } from '../input';
 import { openTitle, type TitleAnswer } from '../title/title';
 import { bootState, frontNext, type FrontEvent, type FrontState } from './front-logic';
 import type { Game } from './game';
+import { forgetHere } from './here';
 
 let card: HTMLElement | null = null;
 let state: FrontState = 'loading';
@@ -35,6 +36,7 @@ export function inPlay(): boolean {
 function move(game: Game, e: FrontEvent, hasSave: boolean): FrontState {
   state = frontNext(state, e, { hasSave, direct: false });
   game.paused = state === 'title';
+  if (state === 'title') forgetHere();
   return state;
 }
 

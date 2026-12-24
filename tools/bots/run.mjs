@@ -3,14 +3,16 @@
 // so it can be small, muted, and stopped by its PID.
 // --nodraw: with a graphics chip that does nothing (nodraw.js): scripts only, no pictures; for many at once, or where there is none.
 //   JUDGE_URL=http://127.0.0.1:5365/ node tools/bots/run.mjs [--minutes=240] [--save=file] [--tag=whole] [--screen=small|phone] [--also=sq_old_thunder]
+// --soak: the --minutes are what is asked for: when the bot has finished (or given up), the page is kept and he is sent from camp to camp until they are over.
+// --count: what the page holds, once a minute (--count=15: every 15 s), in counts.jsonl (flat.mjs reads it).
 // --drifter=0..2: who a new game is played as. --fps=120: with --nodraw, a faster screen. --until=mq05: no further than that quest. --also: side quests to do after the thirteenth. --jump=mq13.3: over the side of the train once, on that step. Without --save it is a new game from the title. In .shots/run/<tag>/: log.txt (what the bot says, the page's
 // own console, everything new a player met), <step>.json (the game's save at each new step), stall-*.jpg.
 // At the end: a table of the quests, and every gap over a minute with nothing new in it. Ends 1 unless the game's own quest
 // log has done what was asked: the quest of --until, else all thirteen and --also, and the --jump (verdict.ts).
-// --soak: the --minutes are what is asked for: ends 1 if the bot stopped before them.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BASE, launch, sleep } from '../../docs/v3/checks/lib/chrome.mjs';
+import { counter } from './count.mjs';
 import { asked, wrongs } from './verdict.ts';
 
 const arg = (k, d) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
@@ -49,6 +51,7 @@ const DIARY = `(() => {
   setInterval(() => { const c = g.story.director.scene; if (c) first('scene ' + c.id); }, 300);
 })()`;
 
+let C = null, counted = 0, roams = false;
 let B = null, P = null, conTold = 0, begun = 0;
 const until = arg('until', ''), also = arg('also', '').split(',').filter(Boolean), jump = arg('jump', '');
 /** The quests asked for, as the game's own log has them; null: the page does not answer. */
@@ -97,10 +100,17 @@ async function begin(save) {
   first ??= await states();
   await P.eval(BOT);
   begun = secs();
+  roams = false;
+  C = process.argv.some((a) => a.startsWith('--count')) ? await counter(P) : null;
 }
 
 const LOOK = `(() => { const p = JSON.parse(__pl.poll()); p.fresh = __new.splice(0); p.stalled = __pl.stalls.reduce((n, s) => n + s.times, 0); if (window.__plk !== p.now) { window.__plk = p.now; __bc.game.rpg.saveNow(); p.save = localStorage.getItem('brasscap.save.v2'); } p.frames = __bc.game.frames; return JSON.stringify(p); })()`;
 
+/** From camp to camp, all over the land: he walks and swings where he is set down, and is never worn out. */
+const ROAM = `(() => { const g = __bc.game, i = __bc.input.inject, all = __pl.spawns.filter((s) => s.y === undefined || s.y > 60); let n = 0;
+  setInterval(() => { const s = all[(n += 7) % all.length]; g.state.save.hp = g.state.maxHp; if (g.state.dead) return; g.player.teleport(s.x, g.terrain.heightAt(s.x, s.z) + 0.2, s.z, n, true); i.move(0, 1); setTimeout(() => i.move(0, 0), 2500); }, 11000);
+  setInterval(() => { i.look(0.35, 0); i.tap('attack'); g.state.save.hp = g.state.maxHp; }, 700); })()`;
+const soak = process.argv.includes('--soak');
 await begin(arg('save', null));
 const heard = new Map();
 const met = new Set();
@@ -119,6 +129,14 @@ while (Date.now() < END) {
     const s = join(DIR, 'last.json');
     await begin(existsSync(s) ? s : arg('save', null));
     continue;
+  }
+  if (v.done && soak) {
+    if (!roams) {
+      say(`${secs().toFixed(0).padStart(6)} |${v.done}; from camp to camp until the time is up`);
+      await P.eval(ROAM);
+    }
+    roams = true;
+    v.done = null;
   }
   const t = secs();
   for (const l of v.out) { say(`${t.toFixed(0).padStart(6)} |${l}`); if (/over the side at .*, on purpose/.test(l)) jumped = true; }
@@ -142,6 +160,10 @@ while (Date.now() < END) {
     if (polled) say(`${t.toFixed(0).padStart(6)} |(${((v.frames - (was ?? v.frames)) / (t - polled) || 0).toFixed(0)} frames a second, ${v.now} at ${v.pos})`);
     polled = t;
     was = v.frames;
+  }
+  if (C && t - counted >= Number(arg('count', 60))) {
+    counted = t;
+    await C.take().then((c) => appendFileSync(join(DIR, 'counts.jsonl'), JSON.stringify({ minute: +(t / 60).toFixed(1), at: v.now, ...c }) + '\n')).catch((e) => say(`(no count: ${e.message.slice(0, 120)})`));
   }
   done = v.done;
   if (v.done || (until && v.now && !v.now.startsWith(until) && [...met].some((k) => k.startsWith(until)))) break;
