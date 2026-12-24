@@ -10,6 +10,7 @@ import { POIS, type PoiKind } from '../world/pois';
 import { doors, fitScale, hasCut, inkGround, northScale, level, localLevel, placeLevel, sameFloor, seeTrain, Survey, trail, workings, type Layer } from './map/survey';
 import type { Route } from './map/route';
 import { icon } from './icons';
+import { stamp } from './stamp';
 import { PIN_GLYPHS, type MapPin, type PinKind } from './mappins';
 
 export const ZONE_M = 500;
@@ -469,7 +470,7 @@ export class MapRenderer {
    * A quest pin: a drop standing on its spot with "!" or "?" in the head, so
    * it rides above the place glyph instead of covering it.
    */
-  private questPin(c: CanvasRenderingContext2D, kind: PinKind, x: number, y: number, k: number, sel: boolean): void {
+  private questPin(c: CanvasRenderingContext2D, kind: PinKind, x: number, y: number, k: number, sel: boolean, mini = false): void {
     const r = PIN_HEAD * k;
     const cy = y - PIN_RISE * k;
     const low = kind === 'low';
@@ -490,16 +491,22 @@ export class MapRenderer {
       c.lineWidth = 1.2;
       c.stroke();
     }
+    const px = Math.round(r * 1.55);
+    const font = `700 ${px}px Copperplate, 'Copperplate Gothic Bold', Rockwell, Georgia, serif`;
+    if (mini) {
+      stamp(c, QUEST_PIN[kind] ?? '!', font, px, INK, x, cy + r * 0.08);
+      return;
+    }
     c.fillStyle = INK;
-    c.font = `700 ${Math.round(r * 1.55)}px Copperplate, 'Copperplate Gothic Bold', Rockwell, Georgia, serif`;
+    c.font = font;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.fillText(QUEST_PIN[kind] ?? '!', x, cy + r * 0.08);
   }
 
-  private pin(c: CanvasRenderingContext2D, p: MapPin, x: number, y: number, k: number, sel: boolean): void {
+  private pin(c: CanvasRenderingContext2D, p: MapPin, x: number, y: number, k: number, sel: boolean, mini = false): void {
     if (QUEST_PIN[p.kind]) {
-      this.questPin(c, p.kind, x, y, k, sel);
+      this.questPin(c, p.kind, x, y, k, sel, mini);
       return;
     }
     const r = pinRadius(p) * k;
@@ -655,7 +662,7 @@ export class MapRenderer {
         const ox = (p.x - px) * s;
         const oz = (p.z - pz) * s;
         if (ox * ox + oz * oz > lim * lim || placeLevel(p, this.terrain) !== layer) continue;
-        this.pin(c, p, R + ox, R + oz, 0.74 * gk, false);
+        this.pin(c, p, R + ox, R + oz, 0.74 * gk, false, true);
       }
     }
 
