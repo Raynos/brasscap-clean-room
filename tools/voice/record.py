@@ -48,7 +48,7 @@ ROOM = {"4.11": 1.6, "5.20": 3.1, "8.10": 2.45, "9.10": 2.5, "12.32": 3.9, "12.3
         "102.01": 4.5, "102.02": 6, "102.04": 4.5, "102.05": 2.8, "102.41": 2.8}
 # (the ending: a name and its answer are over before the next name)
 ROOM |= {f"99.{n:02}": 0.9 for n in (*range(1, 15), 48)} | {f"99.{n}": 1.7 for n in range(24, 30)} | {f"99.{n}": 1.9 for n in range(40, 48)}
-ROOM |= {"99.20": 3.5, "99.21": 3.5, "99.22": 2, "99.23": 3.9, "99.30": 3.2, "99.31": 2.6}
+ROOM |= {"99.20": 3.5, "99.21": 3.5, "99.22": 2, "99.23": 3.9, "99.30": 3.2, "99.31": 2.6, "103.02": 3.3}
 # (what a model is told instead of the script's own direction, where that took somebody out of their voice or their shot)
 HOW = {"5.21": "low, warm, slow, pleased", "9.10": "quick and low, sweet", "9.22": "calm, plain, slow", "12.43": "low, quiet, very slow", "13.05": "low, thoughtful, slow",
        "13.30": "low, even, slow, reading a name", "13.35": "low, even, slow and clear, reading a name", "13.51": "low, calm, plain, slow", "23.03": "low, flat, a question", "41.01": "dry, slow, very clear", "41.02": "low, dry, unhurried"}
@@ -57,13 +57,14 @@ HOW = {"5.21": "low, warm, slow, pleased", "9.10": "quick and low, sweet", "9.22
 # ("28.20" is whispered and has no pitch; Wicks is only low and quiet in 21.21 and 30.21)
 PITCH_OK = {"24.02", "28.21", "33.02", "31.02", "31.04", "32.20", "34.20", "28.20", "21.21", "30.21"}
 # one word heard wrong in every take, by one sound: "set a Mass" for "said a Mass"
-NEARLY = {"33.20"}
+# (and "mine the jail" for "mind the jail", where nobody's mouth makes a difference)
+NEARLY = {"33.20", "3.04"}
 # (asked for again though a take of it is in the game)
 AGAIN = {"33.20"}
-# (made with a voice, or a spelling, that was thought better of)
-OTHER_VOICE = {"drama-20/99_11", "drama-20/99_47"}
+# (made with a voice that was thought better of)
+OTHER_VOICE = {"drama-20/99_11"}
 # (how a line is spelled for the model, where it stumbles over the script's own spelling)
-SPELL = {"33.20": "He rests. I said, a Mass, for him. Someone should have, the first time.", "99.47": "Will Sorly."}
+SPELL = {"33.20": "He rests. I said, a Mass, for him. Someone should have, the first time."}
 # said so much faster in the cut, at the same pitch: every take was a little longer than its shot
 TEMPO = {"9.10": 1.15, "13.05": 1.08, "99.30": 1.05}
 # (Ada reads eight more names just as she reads the others; and a teacher calls six in a coach that hangs in the air)
@@ -200,7 +201,7 @@ def parts(rnd, rows):
 ONES = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
 TENS = "zero ten twenty thirty forty fifty sixty seventy eighty ninety".split()
 # the same sounds, spelled another way by the listener
-SAME = {"hear": "here", "mckay": "mackay", "krantz": "kranz", "sorely": "sorley", "sorly": "sorley", "sorrley": "sorley", "wyrm": "worm", "wyrms": "worms", "spoor": "spore", "reata": "riata", "riatta": "riata", "matteo": "mateo", "wen": "when", "crowe": "crow", "seto": "sato", "alright": "all right", "practicing": "practising", "pharaoh": "faro", "scattergun": "scatter gun", "longrope": "long rope", "lampposts": "lamp posts", "grey": "gray", "ok": "okay",
+SAME = {"hear": "here", "mckay": "mackay", "krantz": "kranz", "soorley": "sorley", "wyrm": "worm", "wyrms": "worms", "spoor": "spore", "reata": "riata", "riatta": "riata", "matteo": "mateo", "wen": "when", "crowe": "crow", "seto": "sato", "alright": "all right", "practicing": "practising", "pharaoh": "faro", "scattergun": "scatter gun", "longrope": "long rope", "lampposts": "lamp posts", "grey": "gray", "ok": "okay",
         "li": "lee", "bored": "board", "past": "pass", "mahob": "ma hobb", "mahab": "ma hobb", "mahop": "ma hobb",
         "crowes": "crows", "patience": "patients", "mourning": "morning", "u": "you", "wens": "when", "breaks": "brakes", "ore": "or", "pym": "pim", "pyms": "pims", "underholt": "underhalt",
         "armour": "armor", "ive": "i", "silvester": "sylvester", "sing": "singh", "kentamori": "kenta mori", "em": "him", "ten": "tin", "wrote": "rode", "jinglebobs": "jingle bobs", "wyrmlings": "wormlings", "hisself": "his self", "ha": "", "pas": "pause", "witch": "which", "woodpile": "wood pile"}
