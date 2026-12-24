@@ -480,8 +480,8 @@ export class Director {
   /** Ease the fades and hand them to the materials. */
   fades(dt: number): void {
     const ease = (v: number, want: boolean) => (want ? Math.min(1, v + dt / 0.12) : Math.max(0, v - dt / 0.35));
-    // (already too much of the picture: at once)
-    this.fadeNear = this.wantNear && this.seen.built > JUDGE.most * 0.7 ? 1 : ease(this.fadeNear, this.wantNear);
+    // (two of its rays within the metre: at once. A lens swinging past a porch post at 6 m/s had it whole at three)
+    this.fadeNear = this.wantNear && this.seen.built > JUDGE.most * 0.5 ? 1 : ease(this.fadeNear, this.wantNear);
     // (more of him hidden than seen: twice as fast, he is out of the picture until it is done)
     this.fadeLine = this.wantLine && this.seen.sight < 0.5 ? Math.min(1, this.fadeLine + dt / 0.06) : ease(this.fadeLine, this.wantLine);
     this.wide += (this.wideWant - this.wide) * (1 - Math.exp(-dt * 6));

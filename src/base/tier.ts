@@ -37,6 +37,12 @@ const desk = {
   // ---- drawing (render/bunch.ts)
   /** What is near is drawn before what is far, to hide it. (A phone's chip finds what is hidden by itself.) */
   nearFirst: true,
+  /** From this many metres off people are drawn together, as one (render/crowd.ts). */
+  crowdFrom: Infinity,
+  /** In how many calls all blocks are asked whether the land hides them. (A phone calls every half metre, not every frame: world/dress.ts `cull`.) */
+  hideIn: 16,
+  /** The far train is neither posed nor drawn while none of it is in the view (world/props/rolling-view.ts). */
+  trainRests: false,
   /** A small loose thing fewer dots high than this is not drawn. */
   dots: 0,
 
@@ -71,6 +77,9 @@ const phone: Numbers = {
   sceneStage: 1,
   solidCars: 120,
   nearFirst: false,
+  crowdFrom: 20,
+  hideIn: 4,
+  trainRests: true,
   dots: 3,
   castTo: 20,
   fewReads: true,

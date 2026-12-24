@@ -12,6 +12,7 @@ import { trades } from '../../chars/handWork';
 import { buildHumanoid, type Humanoid } from '../../chars/humanoid';
 import { bus } from '../../core/events';
 import { castsDynamic } from '../../render/shadows';
+import { casting } from '../../chars/cast';
 import { numberOf } from '../../story/small-talk';
 import { loudAt, remarkSecs, voiceOf } from '../../story/voices';
 import { POIS } from '../../world/pois';
@@ -25,6 +26,8 @@ import { NPC_LOOKS } from './looks';
 import { ATTEND, BECKON, ringStations, roundFor, startRound, stepRound, turnStation, type Act, type RoundState, type Station } from './townlife-logic';
 
 export const BUILD_RANGE = 90;
+/** Further off than this nobody's shadow is made out. */
+const CAST_FAR = 34;
 export const HIDE_RANGE = 100;
 /** Turn to face the player inside this. */
 const FACE_RANGE = 6;
@@ -639,7 +642,8 @@ export class NpcActors {
         continue;
       }
       // a face filling the lens is no picture: someone the camera has backed into steps out of it
-      const inLens = Math.hypot(eye.x - a.pos.x, eye.z - a.pos.z) < 1.25 && eye.y > a.pos.y - 0.3 && eye.y < a.pos.y + 2.2;
+      // (but whoever is being talked to is the picture: a talk's shot stands as near as 0.96 m)
+      const inLens = Math.hypot(eye.x - a.pos.x, eye.z - a.pos.z) < (a.talking ? 0.55 : 1.25) && eye.y > a.pos.y - 0.3 && eye.y < a.pos.y + 2.2;
       if (a.human.root.visible === inLens) a.human.root.visible = !inLens;
       if (!a.isSettled && (this.frame + a.index) % 6 === 0) a.settle(g);
       const t = turn(a.turns, dt, a.dist, a.index, a.human.root, a.pos, a.talking || a.beckon || a.sits || !!a.led || a.speaks);
@@ -654,6 +658,7 @@ export class NpcActors {
       }
       a.update(t, p.x, p.y, p.z, this.frame, g);
       a.seenTo(t, g);
+      casting(a.human.root, a.dist < CAST_FAR);
     }
   }
 }

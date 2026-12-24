@@ -6,7 +6,7 @@ import { at, forge, painted } from './plate';
 import { hide, metal, paper } from './stuff';
 
 /** One leaf of a pocket book. */
-const W = 0.118;
+export const W = 0.118;
 const H = 0.172;
 const PX = 768;
 const PY = Math.round((PX * H) / W);

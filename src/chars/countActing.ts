@@ -34,6 +34,8 @@ export const COUNT_CLIPS: Record<string,ClipDef>={
     pose(3.4,[.064,-.03,0],-.053,.083,-.077,-.099,.224,.049),
   ]),
 };
+/** From the spine of the small book to where a fist closes on its edge (story/props/count-things.ts: a leaf is 0.118). */
+export const EDGE=.128;
 const descent=['careful','helped','look'];
 for (const [i,style] of descent.entries()) {
   const wait=i===2?.69:i===0?.31:0;
@@ -133,11 +135,13 @@ export class CountActing {
       const last=n==='ada_wait',book=a.node('book');
       const raise=last?ease(t,2.59,3.39):ease(t,.32,.74)*(1-ease(t,1.19,1.61));
       const breath=last?Math.sin(Math.max(0,t-5.6)*1.92):0;
-      book.position.set(.011,1.266-.061*raise+.009*breath,.368-.042*raise);
+      // (she looks up from it and it sinks a little; it never comes in against her, where half of it stood in her vest)
+      book.position.set(.011,1.266-(last?.061:.03)*raise+.009*breath,.368-(last?.042:0)*raise);
       book.rotation.x=.58-.16*raise;
       const point=last?ease(t,.51,1.27):0;
-      r.position.set(-.185+.239*point,-.046-.053*point,-.012-.036*point).applyQuaternion(book.quaternion).add(book.position);
-      l.position.set(.19,-.037,-.012).applyQuaternion(book.quaternion).add(book.position);
+      // a fist on each edge of it: the leaves end EDGE from the spine (they hung 6 cm clear of it, and the book in the air)
+      r.position.set(-EDGE+(.054+EDGE)*point,-.046-.053*point,-.012-.036*point).applyQuaternion(book.quaternion).add(book.position);
+      l.position.set(EDGE,-.037,-.012).applyQuaternion(book.quaternion).add(book.position);
       r.rotation.x=l.rotation.x=book.rotation.x;
       a.hand('R',r);a.hand('L',l);
       h.sockets.handR.userData.gripCurl=.58-.3*point;

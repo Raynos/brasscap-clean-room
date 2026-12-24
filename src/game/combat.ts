@@ -162,6 +162,11 @@ export class Combat implements System {
   private vm: Viewmodel;
   private readonly cycle = new GunCycle();
   private clips: Record<string, number> = {};
+  /** Every chamber full, and whatever was being loaded is home: a contest begins. */
+  refill(): void {
+    this.clips = {};
+    this.loading = null;
+  }
   private fireCd = 0;
   private bloom = 0;
   /** A reload under way: the plan of it, seconds into it, and rounds already home. */
@@ -1041,9 +1046,10 @@ export class Combat implements System {
 
     // ---- trigger
     const auto = w.cls === 'revolvers';
-    if (input.pressed('attack') && !this.vm.ready) this.kept = BUFFER;
+    // (a click before the hammer is back is that shot, a moment later: it was thrown away, and one click in three did nothing)
+    if (input.pressed('attack') && (!this.vm.ready || this.fireCd > 0)) this.kept = BUFFER;
     this.kept -= dt;
-    const kept = this.kept > 0 && this.vm.ready;
+    const kept = this.kept > 0 && this.vm.ready && this.fireCd <= 0;
     if (kept) this.kept = 0;
     const want = this.eye ? false : kept || auto ? kept || input.down('attack') : input.pressed('attack') || (input.down('attack') && this.fireCd < -TRIGGER_REPEAT);
     const interval = 60 / ((w.rpm ?? 120) * (this.rapidT > 0 ? SKILL.lever_rapid!.params.rpmMult! : 1));
