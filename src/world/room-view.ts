@@ -1,6 +1,7 @@
 // From inside the Brass Bell, any visible exterior piece has to be seen
 // through one of the windows or doors. Keep all its shadow layers intact.
 import { indoors } from '../render/lit';
+import { ROOFED } from '../render/shadows';
 import type { When } from '../game/data/town-stages';
 import type { V3 } from './props/joinery';
 import { Box3, type Frustum, type Object3D, type Vector3 } from 'three';
@@ -17,7 +18,7 @@ interface RoomBox {
   when?: When;
 }
 
-export const ROOM_BOXES: RoomBox[] = [];
+export const ROOM_BOXES: RoomBox[] = ROOFED as RoomBox[];
 const aperture = new Box3(), interior = new Box3();
 const visible: Portal[] = [];
 
