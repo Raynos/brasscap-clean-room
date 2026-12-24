@@ -5,6 +5,7 @@ import { changedPrefix } from '../render/stream';
 import { lights } from '../render/lit';
 import { atmo } from '../render/atmosphere';
 import { fxLight } from '../base/ports';
+import { fireLens } from './fires';
 import { bedAt, BEDS, dip } from '../world/beds';
 import { RIVER_Y } from '../world/layout';
 import { Spent } from './spent';
@@ -1286,6 +1287,7 @@ export class Vfx {
     fc.begin();
     this.footCount = -1;
     const eye = this.eye.copy(camera.position);
+    fireLens.copy(eye);
     camera.getWorldDirection(_f);
     _r.setFromMatrixColumn(camera.matrixWorld, 0);
     _u.setFromMatrixColumn(camera.matrixWorld, 1);

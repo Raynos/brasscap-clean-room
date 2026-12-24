@@ -9,6 +9,7 @@
 // "stirrup floor" collider is put under the rider's boots. Rapier refreshes
 // it in this frame's step, so next frame the drifter's own controller stands
 // on it: grounded, no fall, no landings, exactly where the seat is.
+import { turn, type Turns } from '../chars/pace';
 import * as THREE from 'three';
 import { tier } from '../base/tier';
 import { ease, fall } from './frames';
@@ -647,6 +648,8 @@ export class Horse implements System {
 
   // ------------------------------------------------------------------ loose
 
+  private readonly turns: Turns = {};
+
   private loose(dt: number): void {
     const g = this.g;
     const pl = g.player;
@@ -727,9 +730,12 @@ export class Horse implements System {
         break;
       }
       default: {
-        if (this.shy(dt, dist)) break;
-        this.idle(dt, dist, dx, dz);
-        this.drive(dt, 0, 0, false);
+        // (standing about and far off, or behind the lens, a phone has her listen, look and stand in her turn, as it does the townspeople)
+        const t = turn(this.turns, dt, dist, 3, this.body.root, this.pos, dist < 12 || this.speed > 0.01 || !this.grounded);
+        if (t < 0) break;
+        if (this.shy(t, dist)) break;
+        this.idle(t, dist, dx, dz);
+        this.drive(t, 0, 0, false);
       }
     }
   }

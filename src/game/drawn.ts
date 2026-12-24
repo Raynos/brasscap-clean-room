@@ -4,7 +4,6 @@
 // each mesh is cut once into clumps of a few dozen triangles with a box round
 // each, so a ray meets a handful of them. Nothing is copied but the boxes.
 import * as THREE from 'three';
-import { tier } from '../base/tier';
 import { ownRange } from '../world/blocks';
 import { PLANT_KIND } from '../world/lens-logic';
 
@@ -243,8 +242,6 @@ export class DrawnNear {
     this.n = 0;
     this.held.copy(eye);
     this.reach = far;
-    this.left = tier.cutMost;
-    this.short = false;
     if (++this.asked > ZONE.asks || this.middle.distanceTo(eye) + far > this.wide || this.sum !== this.copies() || this.stirred()) this.survey(eye, far + ZONE.room);
     for (let i = 0; i < this.zoned; i++) {
       const z = this.zone[i]!;
@@ -266,13 +263,11 @@ export class DrawnNear {
         z.clumps = -1;
         z.at.copy(m.matrixWorld);
         if (im.isInstancedMesh) z.at.multiply(_m.fromArray(im.instanceMatrix.array, i * 16));
-        if (!touches(d, z.at, eye, far) || !this.mayCut(d)) continue;
+        if (!touches(d, z.at, eye, far)) continue;
         this.near[this.n++] = z;
         t++;
       }
     }
-    // (asked again next time, for those that were left)
-    if (this.short) this.wide = -1;
   }
 
   /** Copies are laid out afresh now and then: one number for all of them. */
@@ -318,21 +313,8 @@ export class DrawnNear {
     }
   }
 
-  /** Triangles that may still be cut into boxes in this asking, and whether something was left for the next. */
-  private left = 0;
-  private short = false;
-  private mayCut(d: Drawn): boolean {
-    if (d.boxes) return true;
-    if (this.left <= 0) {
-      this.short = true;
-      return false;
-    }
-    this.left -= d.tris;
-    return true;
-  }
-
   private take(d: Drawn, at: THREE.Matrix4, copy: boolean, eye: THREE.Vector3, far: number): void {
-    if (!touches(d, at, eye, far) || !this.mayCut(d)) return;
+    if (!touches(d, at, eye, far)) return;
     const z = (this.zone[this.zoned] ??= nearOf());
     z.d = d;
     z.copy = copy;
