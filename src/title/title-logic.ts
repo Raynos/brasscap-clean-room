@@ -14,6 +14,12 @@ export const WHO: readonly { id: number; name: string; sub: string }[] = [
 
 /** Same indices as the save. These three prints belong to the choice only. */
 export const PRINTS = ['courier', 'spike', 'survey'] as const;
+/** The same, twenty dots wide: who stands on a card till the print is here (cwebp -resize 20 25 -q 40). */
+export const BLURS = [
+  'UklGRrAAAABXRUJQVlA4IKQAAABwBQCdASoUABkAPu1qrVCppaQiqAqpMB2JbACxHoR/UBTjyKdY5y7yHOBOFK0rO5Kzj40AAP59Lmf5zxVilTB53W/Z+3doRH/B/s8xgWNehNjC8QRFO+/jpaVTOE8VCNXoO+SagrVxvBoFqaLSrNXayZub4TgzCExpnPgzFzBULQq2kW9CnAfoy+hNXsJ5dlj6bUGU9W1K4GJ1vTxCQPUqRQAAAA==',
+  'UklGRrYAAABXRUJQVlA4IKoAAACwBQCdASoUABkAPu1srFEppaQiqAqpMB2JZgCsMuI3wn/AO/x2iOhY04aDkNpeZUh5ZEos2AAA/n0wFdZuhA1xzipKeqWMPdom6SaiCJ4gQ3tQsD4EcovKBkxeLyZXYNTPCA3pMM76mPeb7gx5DhVj2ziquAbXRa1fyyL8oJekXmRRpfEm2SSIeWo1i/LEb26UQpypteSYBt8xftJI/F0f/j6B/Q976AAAAA==',
+  'UklGRqoAAABXRUJQVlA4IJ4AAAAwBQCdASoUABkAPu1sq1EppaOiqAqpMB2JbACdMtSEABbn8mdvqOpMoPhopwKzfjrBgAD+fS6r4aRaxhrAoWVdDmqf9UifwUWQKIrqGsjB22DT9siYVNubA30JLGRnj36tTwXAbyoYYOtwHDqW/NU5bgodOYj5kKaVrzPmG/rXAKP7497L+KI8x7dcQIbYuFIifKUxOdlOo30ITH8AAA==',
+] as const;
 
 export class TitleLogic {
   page: TitlePage = 'title';

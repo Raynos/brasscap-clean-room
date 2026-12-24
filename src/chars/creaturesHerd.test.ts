@@ -1,3 +1,4 @@
+import '../world/props/prints';
 import { expect, it } from 'vitest';
 import * as T from 'three';
 import { Dresser } from '../world/dress';

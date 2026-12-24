@@ -20,7 +20,7 @@ import { inRock, mesaHidden, rockSeen, storey } from '../cull-logic';
 import { clear, underRock } from '../unseen';
 import { smallBase } from '../small';
 import { PIECES, availableLevel, levelOf, packRevision, packsLoaded, type PieceDef } from './packs';
-import { DENSE, PrintPage } from './prints';
+import { newPage, type Page } from './page';
 import { atOnce, type Slices } from '../slices';
 import type { When } from '../../game/data/town-stages';
 
@@ -223,8 +223,8 @@ export class PackField {
   private detail = -1;
 
   /** Everything lettered, on one page and in one draw. */
-  constructor(private d: Dresser, readonly prints = new PrintPage()) {
-    this.prints.setDensity(smallBase.per > 500 ? DENSE.desktop : DENSE.phone);
+  constructor(private d: Dresser, readonly prints: Page = newPage()) {
+    this.prints.setDensity(smallBase.per > 500 ? 'desktop' : 'phone');
   }
 
   /** The packs' shapes are here: what stands in the field will be seen. */

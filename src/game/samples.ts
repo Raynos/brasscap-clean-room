@@ -11,7 +11,7 @@ import { castsDynamic } from '../render/shadows';
 import { foeFor, foeReady } from '../chars/folk/foe';
 import type { FolkFile } from '../chars/folk/file';
 import { foeMaterial, handles, wearMaterial } from '../chars/folk/mats';
-import type { HumanLook } from '../chars/humanoid';
+import type { Humanoid, HumanLook } from '../chars/humanoid';
 import { makeLit, thinLit } from '../render/lit';
 import { handsAhead } from '../story/hands-ahead';
 import { COACH } from '../story/passengers';
@@ -21,7 +21,7 @@ import { Pool, shaft } from '../story/props/pool';
 import { Sparks } from '../story/props/sparks';
 import { Sump } from '../story/props/sump';
 import { Steam } from '../story/props/steam';
-import { eyeCross } from './combat';
+import { eyeCross, handSample } from './combat';
 import type { Game } from './game';
 import { wild, wildHere } from './mobs/wild';
 
@@ -106,8 +106,8 @@ export function fadedThings(root: THREE.Object3D): THREE.Group {
 
 /** The drifter, piece by piece, as he is seen from behind and as he fades when the lens comes close: with the lens at his eyes he is
  *  out of the picture, and calling the mare, which puts it behind him, asked for all of him in one frame. */
-function* drifter(g: Game): Generator<THREE.Object3D> {
-  const { root } = g.player.human;
+function* drifter(human: Humanoid): Generator<THREE.Object3D> {
+  const { root } = human;
   const done = new Set<THREE.Material>();
   for (const m of root.getObjectsByProperty('isMesh', true) as THREE.SkinnedMesh[]) {
     const mat = m.material as THREE.Material;
@@ -123,8 +123,7 @@ function* drifter(g: Game): Generator<THREE.Object3D> {
 }
 
 /** A gunman of the Tin Hand, before their file is in: their cloth, on the drifter's shape (all gangs have one set of programs). */
-function* gunman(g: Game): Generator<THREE.Object3D> {
-  const { human } = g.player;
+function* gunman(human: Humanoid): Generator<THREE.Object3D> {
   if (!('file' in human)) return;
   for (const [level, caster] of [['mid.wear', false], ['far.all', true]] as const) {
     const like = human.root.getObjectByName(`${(human.file as FolkFile).info.name}.${level}`) as THREE.SkinnedMesh | undefined;
@@ -303,22 +302,41 @@ export function scenesDue(step: (quest: string) => number, seen: (id: string) =>
  * in them, a man of the Tin Hand, a beast (the mare is of a kind with it). They lie far under the ground, and the first picture alone has them in it.
  */
 export function layFirst(g: Game): THREE.Group {
-  const lot = new THREE.Group();
-  lot.name = 'samples';
-  lot.position.y = -400;
+  // (a first ride has had the drifter and the men laid out already, while the rest was on its way: game.ts)
+  const lot = g.bodies ?? layBodies(g.player.human);
   try {
     // (every painted letter in the world is on one page of 33 MB, sent to the chip when the first is seen)
     const signs = g.gfx.scene.getObjectByName('prints') as THREE.Mesh | undefined;
     if (signs) lot.add(Object.assign(bit(signs), { renderOrder: 1 }));
-    const hands = g.combat.handSample();
-    lot.add(hands, together(bothWays(hands)), together(drifter(g)));
-    const men = together(gunman(g));
-    lot.add(men, together(thin(men)));
     // (on a first ride they come after it, with the country)
     if (wildHere()) lot.add(...beast());
   } catch (e) {
     console.warn('samples:', e);
   }
+  unseen(lot);
+  g.gfx.scene.add(lot);
+  return lot;
+}
+
+/** The part of it that needs nothing but the drifter's own body. */
+export function layBodies(human: Humanoid): THREE.Group {
+  const lot = new THREE.Group();
+  lot.name = 'samples';
+  lot.position.y = -400;
+  try {
+    const hands = handSample(human);
+    lot.add(hands, together(bothWays(hands)), together(drifter(human)));
+    const men = together(gunman(human));
+    lot.add(men, together(thin(men)));
+  } catch (e) {
+    console.warn('samples:', e);
+  }
+  unseen(lot);
+  return lot;
+}
+
+/** Drawn as what they stand for is, whatever they are cut from. */
+function unseen(lot: THREE.Group): void {
   lot.traverse((o) => {
     o.visible = o.receiveShadow = true;
     o.frustumCulled = false;
@@ -326,8 +344,6 @@ export function layFirst(g: Game): THREE.Group {
     o.layers.set(0);
   });
   castsDynamic(lot); // (what casts has a program for that too)
-  g.gfx.scene.add(lot);
-  return lot;
 }
 
 /** What the scenes need, as the story asks for it. */

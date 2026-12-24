@@ -46,16 +46,18 @@ export function isDirect(search: string): boolean {
 
 // ------------------------------------------------------------------ loading
 
-export type LoadStage = 'physics' | 'fetch' | 'terrain' | 'world' | 'systems' | 'warmup';
+export type LoadStage = 'code' | 'fetch' | 'terrain' | 'world' | 'physics' | 'systems' | 'warmup';
 
-/** The load in order, each with its share of the bar (measured, roughly, on a phone) and its words. */
-export const LOAD_STAGES: { id: LoadStage; weight: number; label: string }[] = [
-  { id: 'physics', weight: 0.06, label: 'Saddling up' },
-  { id: 'fetch', weight: 0.3, label: 'Riding in the maps' },
-  { id: 'terrain', weight: 0.2, label: 'Raising the mesa' },
-  { id: 'world', weight: 0.22, label: 'Raising Brasscap' },
-  { id: 'systems', weight: 0.1, label: 'Laying track' },
-  { id: 'warmup', weight: 0.12, label: 'Lighting the lamps' },
+/** The load in order, each with its share of the bar (measured on a slow line, docs/v3/build/opening-load.md) and its words. `beside`:
+ *  it comes whenever it comes, and those after it do not tell that it has. */
+export const LOAD_STAGES: { id: LoadStage; weight: number; label: string; beside?: true }[] = [
+  { id: 'code', weight: 0.4, label: 'Saddling up' },
+  { id: 'fetch', weight: 0.16, label: 'Riding in the maps' },
+  { id: 'terrain', weight: 0.06, label: 'Raising the mesa' },
+  { id: 'world', weight: 0.16, label: 'Raising Brasscap' },
+  { id: 'physics', weight: 0.06, label: 'Coupling the cars', beside: true },
+  { id: 'systems', weight: 0.06, label: 'Laying track' },
+  { id: 'warmup', weight: 0.1, label: 'Lighting the lamps' },
 ];
 
 /**
@@ -72,7 +74,7 @@ export class LoadProgress {
     // a stage reporting means every one before it is done
     for (const s of LOAD_STAGES) {
       if (s.id === stage) break;
-      this.f.set(s.id, 1);
+      if (!s.beside) this.f.set(s.id, 1);
     }
   }
 

@@ -1,4 +1,5 @@
 // What stands in the open is not filed with the mines (dress.ts `sortRock`), however it was modelled.
+import './props/prints';
 import { Mesh } from 'three';
 import { describe, expect, it } from 'vitest';
 import { Dresser } from './dress';

@@ -1,3 +1,4 @@
+import '../props/prints';
 import { beforeAll, expect, it } from 'vitest';
 import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
 import type { MeshBuilder } from '../../chars/build';

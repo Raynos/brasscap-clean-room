@@ -1,3 +1,4 @@
+import './prints';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as THREE from 'three';

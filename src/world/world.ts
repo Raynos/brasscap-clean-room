@@ -1,4 +1,5 @@
 // Builds everything that stands on the rock: towns, camps, tracks, plants.
+import './props/prints';
 import { Dresser, type StaticSolids } from './dress';
 import { buildBootHill } from './places/boothill';
 import { buildBrasscap } from './places/brasscap';

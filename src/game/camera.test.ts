@@ -1,3 +1,4 @@
+import '../world/props/prints';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { GROUPS_PLATFORM, Physics, QUERY_LENS } from '../physics/physics';

@@ -43,7 +43,7 @@ describe('the front door', () => {
     const p = new LoadProgress();
     expect(p.fraction).toBe(0);
     expect(p.label).toBe(LOAD_STAGES[0]!.label);
-    p.done('physics');
+    p.done('code');
     const a = p.fraction;
     p.set('fetch', 0.5);
     const b = p.fraction;
@@ -54,6 +54,8 @@ describe('the front door', () => {
     expect(p.label).toBe('Raising Brasscap');
     const c = p.fraction;
     expect(c).toBeGreaterThan(b);
+    // (but not one that comes beside them)
+    expect(p.fraction).toBeCloseTo(0.4 + 0.16 + 0.06 + 0.016, 6);
     // a stage cannot run backwards
     p.set('world', 0);
     expect(p.fraction).toBe(c);

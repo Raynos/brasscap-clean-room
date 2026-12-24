@@ -1,3 +1,4 @@
+import './prints';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';

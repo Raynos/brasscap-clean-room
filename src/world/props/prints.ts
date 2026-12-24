@@ -13,6 +13,7 @@ import { SIGN_H, SIGN_ROOM, letterSign } from '../signs';
 import { lineWidth, set, type Face } from './letters';
 import { PRINTS, type Painter } from './bills';
 import { JOBS } from './jobs';
+import { setPages } from './page';
 import type { When } from '../../game/data/town-stages';
 import { atOnce, type Slices } from '../slices';
 
@@ -231,8 +232,8 @@ export class PrintPage {
   private whens = new Map<number, When>();
   private dense: Density = DENSE.desktop;
   /** (sizes are asked for before the tier is known in a test, so the density is set once, first) */
-  setDensity(d: Density): void {
-    this.dense = d;
+  setDensity(d: keyof typeof DENSE): void {
+    this.dense = DENSE[d];
   }
   get count(): number {
     return this.of.length;
@@ -431,3 +432,5 @@ export class PrintPage {
     this.mesh!.geometry.setDrawRange(0, n);
   }
 }
+
+setPages(() => new PrintPage());

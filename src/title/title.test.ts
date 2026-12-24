@@ -2,7 +2,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { DRIFTERS } from '../story/drifters';
-import { PRINTS, TitleLogic, WHO } from './title-logic';
+import { lineShare } from './title-line';
+import { BLURS, PRINTS, TitleLogic, WHO } from './title-logic';
 
 describe('the title', () => {
   it('continues only a save there is, and only once', () => {
@@ -58,8 +59,25 @@ describe('the title', () => {
     }
   });
 
+  it('has somebody on each card before the prints are here, in a few hundred letters', () => {
+    expect(BLURS).toHaveLength(PRINTS.length);
+    for (const b of BLURS) {
+      expect(Buffer.from(b, 'base64').toString('ascii', 8, 12)).toBe('WEBP');
+      expect(b.length).toBeLessThan(400);
+    }
+  });
+
+  it('moves the bar while the code comes, no faster than the line, and never says it is all here', () => {
+    const got = [{ bytes: 100_000, end: 1000 }];
+    expect(lineShare([], 0, 5000, 1e6)).toBe(0);
+    expect(lineShare(got, 0, 1000, 1e6)).toBeCloseTo(0.1);
+    expect(lineShare(got, 0, 3000, 1e6)).toBeCloseTo(0.3);
+    expect(lineShare(got, 0, 60_000, 1e6)).toBe(0.97);
+    expect(lineShare([...got, { bytes: 500_000, end: 6000 }], 0, 6000, 1e6)).toBeCloseTo(0.6);
+  });
+
   it('imports nothing but its own folder', () => {
-    for (const f of ['title.ts', 'title-logic.ts']) {
+    for (const f of ['title.ts', 'title-logic.ts', 'title-line.ts']) {
       const src = readFileSync(new URL(f, import.meta.url), 'utf8');
       const from = [...src.matchAll(/(?:from|import)\s*\(?\s*'([^']+)'/g)].map((m) => m[1]!);
       expect(from.filter((p) => !/^\.\/title/.test(p)), f).toEqual([]);

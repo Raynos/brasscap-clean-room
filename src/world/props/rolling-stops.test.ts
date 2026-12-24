@@ -1,3 +1,4 @@
+import './prints';
 import { expect, it } from 'vitest';
 import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Triangle, Vector3 } from 'three';
 import { NPCS } from '../../game/data/npcs';

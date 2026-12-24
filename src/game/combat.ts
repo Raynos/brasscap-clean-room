@@ -1,5 +1,6 @@
 // The drifter's hands: blade combos in third person, guns in first person
 // with a proper view model, skills, dynamite, dying and getting back up.
+import type { Humanoid } from '../chars/humanoid';
 import { RIVER_Y } from '../world/layout';
 import { askew, BUFFER, closeSpeed, contactOf, FINISH, gunHold, HEAVY, heavyMult, HIT_AT, REPRIEVE } from './blows-logic';
 import * as THREE from 'three';
@@ -121,6 +122,21 @@ export interface Gong {
   deep?: number;
 }
 
+/** What is seen of him with the lens at his eyes. */
+function armsOf(human: Humanoid) {
+  const { look } = human;
+  // (gloves are dulled toward a grey-brown: saddle leather lit a hand from the eye came out orange,
+  // where on the body his hands are near black)
+  return [look.coat && look.coat !== 'none' && look.coat !== 'vest' ? (look.coatCol ?? look.shirt) : look.shirt, look.gloves !== undefined ? mixCol(look.gloves, 0x332d2a, 0.65) : look.skin, human] as const;
+}
+
+/** Those hands with the guns in them, for whoever needs one of each thing (samples.ts). */
+export function handSample(human: Humanoid): THREE.Object3D {
+  const at = new THREE.Object3D();
+  new Viewmodel(at, ...armsOf(human)).set('revolvers');
+  return at;
+}
+
 export class Combat implements System {
   /** By whoever hung them, who takes them down again. */
   readonly gongs = new Map<object, Gong>();
@@ -185,7 +201,6 @@ export class Combat implements System {
   private eye: { left: number; marks: Mark[]; same: number; last: Mob | null; firing: boolean; next: number; mult: number; max: number } | null = null;
   private eyeMarks: EyeMarks;
   /** Hands and a gun as the lens sees them, for samples.ts. */
-  readonly handSample: () => THREE.Object3D;
   /** Hatchets lying where they struck. */
   private stuck: { pos: THREE.Vector3; mob: Mob | null; at: THREE.Vector3; mesh: THREE.Object3D; t: number; reach: number }[] = [];
   /** A lit stick in the hand: seconds held, and how many sticks it has become. */
@@ -198,16 +213,7 @@ export class Combat implements System {
   constructor(private game: Game) {
     const g = game;
     g.gfx.scene.add(g.gfx.camera);
-    const look = g.player.human.look;
-    // (gloves are dulled toward a grey-brown: saddle leather lit a hand from the eye came out orange,
-    // where on the body his hands are near black)
-    const arms = [look.coat && look.coat !== 'none' && look.coat !== 'vest' ? (look.coatCol ?? look.shirt) : look.shirt, look.gloves !== undefined ? mixCol(look.gloves, 0x332d2a, 0.65) : look.skin, g.player.human] as const;
-    this.vm = new Viewmodel(g.gfx.camera, ...arms);
-    this.handSample = () => {
-      const at = new THREE.Object3D();
-      new Viewmodel(at, ...arms).set('revolvers');
-      return at;
-    };
+    this.vm = new Viewmodel(g.gfx.camera, ...armsOf(g.player.human));
     this.trail = new Trail(g.gfx.scene);
     this.eyeMarks = new EyeMarks(g.gfx.scene);
     // what the fight leaves on the ground (scuffs, holes, prints: vfx.ts) lies on whatever is solid under it

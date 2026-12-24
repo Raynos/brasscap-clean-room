@@ -3,6 +3,8 @@
 import './ui/hud.css';
 import { prepareSurfaces } from './base/surfaces';
 import { entryTitle } from './game/entry';
+import { LOAD_STAGES } from './game/front-logic';
+import { watchLine } from './title/title-line';
 
 const q = new URLSearchParams(location.search);
 
@@ -15,10 +17,12 @@ function fail(e: unknown): void {
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const root = document.getElementById('ui') as HTMLElement;
 const entry = !q.has('cam') && !q.has('show') ? entryTitle(root) : undefined;
+let hush = (): void => {};
 // The render base (src/base) draws everything, on three's WebGPURenderer.
 const painted = entry ? new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))) : Promise.resolve();
 const base = painted.then(async () => {
   performance.mark('boot:paint');
+  if (entry) hush = watchLine((share) => entry.screen.wait(LOAD_STAGES[0]!.label, share * LOAD_STAGES[0]!.weight));
   // (the game's own code beside the renderer's, not after it: a slow line has nothing to wait for between them)
   if (!q.has('cam') && !q.has('show')) void import('./game/game').catch(() => {});
   const [renderer] = await Promise.all([import('./base/gfx'), entry && prepareSurfaces()]);
@@ -36,10 +40,11 @@ if (q.has('cam') || q.has('show')) {
       performance.mark('boot:device');
       return import('./game/game');
     })
-    .then(({ Game }) => Game.boot(canvas, root, entry))
+    .then(({ Game }) => (hush(), Game.boot(canvas, root, entry)))
     .then(() => (q.has('people') ? import('./debug/people') : undefined))
     .then(() => (q.has('foes') ? import('./debug/foes') : undefined))
     .catch(async (e) => {
+      hush();
       // (soon after the graphics chip was taken away: a card and a button, not a page of code)
       entry?.screen.close();
       const { lostAtBoot } = await import('./game/lost');

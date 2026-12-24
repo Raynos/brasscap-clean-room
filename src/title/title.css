@@ -123,7 +123,7 @@
   object-fit: cover;
   object-position: 50% 29%;
   border: 1px solid var(--rule);
-  background: #39231e;
+  background: #39231e 50% 29% / cover no-repeat;
 }
 .ts-caption {
   padding: clamp(6px, 1.5vh, 16px) 4px 3px;
@@ -184,10 +184,12 @@
 .ts-who button.picked { border-color: var(--gold); }
 
 @media (orientation: portrait), (max-width: 599px) {
-  .title-screen h2 { top: calc(env(safe-area-inset-top, 0px) + 3vh); }
-  .title-screen .ts-same { top: calc(env(safe-area-inset-top, 0px) + 3vh + 38px); }
+  /* (the heading, then two lines of words, then the cards) */
+  .title-screen { --words: calc(env(safe-area-inset-top, 0px) + 2vh + clamp(26px, 4.7vh, 46px) * 1.45); }
+  .title-screen h2 { top: calc(env(safe-area-inset-top, 0px) + 2vh); }
+  .title-screen .ts-same { top: var(--words); }
   .ts-who {
-    top: calc(env(safe-area-inset-top, 0px) + 12vh);
+    top: calc(var(--words) + clamp(14px, 1.9vh, 18px) * 2.6 + 10px);
     bottom: calc(env(safe-area-inset-bottom, 0px) + max(72px, 11vh));
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: repeat(3, minmax(0, 1fr));

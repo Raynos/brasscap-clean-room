@@ -1,4 +1,5 @@
 // The points in the yard at Underhalt: three parts that go over (places/underhalt.ts `setPoints`).
+import '../props/prints';
 import { Mesh, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import type { Physics } from '../../physics/physics';

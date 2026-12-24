@@ -1,3 +1,4 @@
+import '../props/prints';
 import { statSync } from 'node:fs';
 import * as THREE from 'three';
 import { beforeAll, describe, it, expect } from 'vitest';

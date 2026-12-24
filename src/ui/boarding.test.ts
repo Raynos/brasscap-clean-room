@@ -9,7 +9,7 @@ it('counts the completed work, reserving 100 for a frame the GPU has finished', 
     load.done(s.id);
     seen.push(progressPercent(load.fraction));
   }
-  expect(seen).toEqual([0, 6, 36, 56, 78, 88, 99]);
+  expect(seen).toEqual([0, 40, 56, 62, 78, 84, 90, 99]);
   expect(progressPercent(load.fraction, 1)).toBe(100);
   expect(progressPercent(1.1)).toBe(99);
   expect(progressPercent(-.1)).toBe(0);

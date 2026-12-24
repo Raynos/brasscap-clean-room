@@ -3,7 +3,7 @@
 export const boarding = `<span class="msg" role="status"></span>
   <div class="bar" role="progressbar" aria-label="Starting the ride" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>`;
 
-/** A weighted share of completed stages, never a clock or a byte count.
+/** A weighted share of completed stages (game/front-logic.ts), and of the code's bytes while that comes (title-line.ts); never a clock.
  * Only the HUD has the frame counter. The title cannot claim the last 1%. */
 export function progressPercent(fraction: number, frames = 0): number {
   if (frames > 0) return 100;

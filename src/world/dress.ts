@@ -21,7 +21,8 @@ import { guardSolid, clearOfDecks, UNBUILT } from './rails-logic';
 import { PackField } from './props/field';
 import { PIECES, shapeOf } from './props/packs';
 import { instancePieces } from './props/instance-pieces';
-import type { Board, PrintPage } from './props/prints';
+import type { Page } from './props/page';
+import type { Board } from './props/prints';
 import { packGeometry, unpackGeometry, unpackReach } from './geometry-packet';
 import { during, STANDS, type Stage, type StagePlace, type StandKey, type When } from '../game/data/town-stages';
 import { Solids, type Solid } from './solids';
@@ -147,7 +148,7 @@ export class Dresser {
   constructor(
     public physics: StaticSolids,
     readonly ground: Ground,
-    prints?: PrintPage,
+    prints?: Page,
     /** One whose materials it shares (game/late-world.ts). */
     like?: Dresser,
   ) {

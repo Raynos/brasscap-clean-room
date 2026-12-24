@@ -13,7 +13,7 @@ import './title.css';
 import './title-boarding.css';
 import './title-air.css';
 import { boarding, ticket } from './title-boarding';
-import { PRINTS, TitleLogic, WHO, type TitleAnswer, type TitlePage } from './title-logic';
+import { BLURS, PRINTS, TitleLogic, WHO, type TitleAnswer, type TitlePage } from './title-logic';
 
 export type { TitleAnswer, TitlePage };
 
@@ -90,6 +90,8 @@ export function openTitle(o: TitleOpts): Title {
   });
   hang();
   upright.addEventListener('change', hang);
+  // (nobody without a save goes anywhere but to the three: their prints come next after the picture)
+  if (!o.hasSave) $<HTMLImageElement>('img').addEventListener('load', () => hangPrints(), { once: true });
   const cont = $<HTMLButtonElement>('[data-front="continue"]');
   const fresh = $<HTMLButtonElement>('[data-front="new"]');
   const cards = new URLSearchParams(location.search).get('cards');
@@ -121,6 +123,8 @@ export function openTitle(o: TitleOpts): Title {
       photo.draggable = false;
       photo.decoding = 'async';
       photo.onerror = () => b.classList.add('missing');
+      photo.style.backgroundImage = `url(data:image/webp;base64,${BLURS[Number(b.dataset.drifter)]})`;
+      photo.fetchPriority = 'high';
       photo.src = import.meta.env.BASE_URL + 'title/' + PRINTS[Number(b.dataset.drifter)] + '.webp';
       b.prepend(photo);
     }

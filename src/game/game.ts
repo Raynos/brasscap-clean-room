@@ -30,7 +30,7 @@ import { CameraRig } from './camera';
 import { built, DrawnNear } from './drawn';
 import { PlantLens } from './lens';
 import { programs, readySetting } from './setting';
-import { layFirst, laySamples, type Samples } from './samples';
+import { layBodies, layFirst, laySamples, type Samples } from './samples';
 import { Combat } from './combat';
 import { DUNGEON_SPAWNS } from './data/dungeon-spawns';
 import { kitIds, progress, tonicOf, wellGeared } from './data/kit';
@@ -64,6 +64,8 @@ import { Rides } from './rides';
 import { giveRoles } from './roles';
 import { buildCars, Train, type Car } from './train';
 import { BossStage } from './boss-stage';
+import { Solids, standingSolids } from '../world/solids';
+import type { RideWorld } from '../world/ride-world';
 import { TrainFight } from './trainfight';
 import { Rpg } from './rpg/rpg';
 import { PlayerState, defaultStorage, deleteSave, newGame, nukeLegacySaves, readMark, readSave, type SaveMark } from './rules';
@@ -115,6 +117,8 @@ export class Game {
   train!: Train;
   /** The train's cars, if a first ride has built them ahead of the train itself. */
   cars?: Car[];
+  /** One of each body of a first ride, laid out while the last of it was on its way (samples.ts). */
+  bodies?: THREE.Group;
   extras!: Extras;
   /** What the town, the Halt and Boot Hill show of the story (data/town-stages.ts). */
   townStage!: TownStage;
@@ -205,6 +209,7 @@ export class Game {
     g.hud = hud;
     // the bar follows the load as it really goes (front-logic.ts): each stage says how far it has got
     const load = new LoadProgress();
+    load.done('code');
     const show = () => {
       hud.loading(load.fraction, load.label);
       entry?.screen.wait(load.label, load.fraction);
@@ -219,13 +224,17 @@ export class Game {
     // What only the built world needs (the rest of the packs, the worker that places it) waits till that is in, and
     // then comes while the systems are made, or while the train is rolling (late-world.ts).
     //
-    // On a slow line they come in the order they can be worked on, two at a time so that it is never idle: the ground (its
-    // programs are made while the physics comes), the physics (the line is laid and the train built, and theirs are made
-    // while whoever rides comes), and the bodies.
+    // On a slow line they come in the order they can be worked on, and two at a time, so that neither it nor we are ever
+    // idle: the ground (the line is laid, the train built, and their programs made while the bodies come), the bodies (and
+    // theirs while the physics comes), and last the physics, which nothing has to be made ready to be drawn with.
     let sendPhysics!: () => void;
     const starting = new Promise<void>((r) => (sendPhysics = r)).then(() => Physics.create());
     void starting.catch(() => {}); // (awaited below)
     let grounded: Promise<unknown> = Promise.resolve();
+    let answered = false;
+    /** One of those who ride is here. Nobody, until it is known who. */
+    let someone: Promise<unknown> | undefined;
+    void entry?.answer.then(() => (answered = true));
     // One build switch returns the ride to complete packs and original textures.
     const stageRide = !!entry && import.meta.env.PROD && import.meta.env.VITE_RIDE_STAGING !== '0';
     const lamps = loadPacks(undefined, stageRide, ['lamps']);
@@ -253,7 +262,9 @@ export class Game {
       // (and first of all the rest of the rock beside the line, which the train slows down without)
       ahead = Promise.allSettled([starting, lamps, rock, line, bodies]).then(() => g.terrain.askTrack?.());
       grounded = rock.catch(() => {});
-      void fields.then(() => performance.mark('boot:fields'), () => {}).then(sendPhysics); // (load() reports errors)
+      void fields.then(() => performance.mark('boot:fields'), () => {}) // (load() reports errors)
+        // (while the title is read there is nothing better to fetch)
+        .then(() => (answered ? grounded.then(() => someone) : undefined)).then(sendPhysics);
       surveyed = ahead.then(exact);
       void surveyed.catch(() => {});
       if (!flags.has('kit') && !flags.has('cost') && !flags.has('natoff') && !flags.has('natlog'))
@@ -290,8 +301,7 @@ export class Game {
     };
     const chosen = answer?.what === 'new' && !q.has('oldbody') ? loadRider(drifterOf(answer.drifter)) : undefined;
     cast([lookout, chosen].filter((p) => p !== undefined));
-    let dressed = false;
-    void bodies.then(() => (dressed = true));
+    if (staged) someone = Promise.race([lookout, chosen]);
     // the terrain says 0.1 with its manifest, 0.6 with its data fetched, 1 with its mesh built
     await g.terrain.load((f) => {
       performance.mark('boot:ground ' + f);
@@ -307,17 +317,52 @@ export class Game {
     // Tool cameras expect the whole horizon on frame one. Players can start without it.
     const streamFar = bootState(location.search) !== 'play';
     if (!streamFar) g.gfx.scene.add(await createFarland(g.terrain.manifest.far));
-    // (a slow line: what he will ride through is made ready to be drawn while the rest is on its way)
-    let landed = false;
-    void starting.then(() => (landed = true), () => {});
-    await paint();
-    if (staged && g.terrain.finishGround && !landed) {
-      const way = ridePath(527);
-      const eye = new THREE.Vector3(...way[6]!).add(_roof);
+    // A new drifter sets out over the line alone, and the country comes after (late-world.ts).
+    const laid = answer?.what === 'new' && g.terrain.finishGround && placement ? await line?.catch(() => undefined) : undefined;
+    const country = laid ? undefined : import('./country-systems');
+    void country?.catch(() => {}); // (awaited below)
+    let early: { first: RideWorld; list: Solids } | undefined;
+    if (laid) {
+      showingWorld = true;
+      load.set('world', 0.1);
+      show();
+      await lamps;
+      // (it is laid into a list, and the list stood up when the physics is here)
+      const list = new Solids();
+      const first = await inSlices(laid.layingLine(g.terrain, list), () => 40, 'line');
+      g.world = first.world;
+      early = { first, list };
+      performance.mark('boot:line');
+      g.gfx.scene.add(g.world.group);
+      const way = ridePath(g.world.rail.portals.find((p) => p.out < 0)?.s ?? 527);
+      const eye = new THREE.Vector3(...way[6]!).add(_roof), to = new THREE.Vector3(...way[18]!).add(_roof);
       g.gfx.resize();
+      g.world.dresser.cull(eye);
       g.terrain.cull(eye);
-      await readySetting(g.gfx, eye, new THREE.Vector3(...way[18]!).add(_roof), 'ground');
-      performance.mark('boot:ground ready');
+      const cars = new THREE.Group();
+      g.cars = buildCars();
+      g.cars.forEach(({ m }, i) => {
+        // (one behind another ahead of the lens; the train puts them where they belong)
+        const at = new THREE.Group().add(m.mesh);
+        at.position.set(...way[8 + i * 2]!);
+        cars.add(at);
+      });
+      g.gfx.scene.add(cars);
+      load.set('world', 0.4);
+      show();
+      await readySetting(g.gfx, eye, to, 'line');
+      performance.mark('boot:setting');
+      load.set('world', 0.7);
+      show();
+      const human = await chosen;
+      if (human) {
+        g.gfx.scene.add((g.bodies = layBodies(human)));
+        await readySetting(g.gfx, eye, to, 'bodies');
+        performance.mark('boot:bodies');
+      }
+      g.gfx.scene.remove(cars);
+      load.done('world');
+      show();
     }
     const physics = await starting;
     g.physics = physics;
@@ -326,22 +371,15 @@ export class Game {
     show();
     physics.setTerrain(g.terrain.chunks);
     performance.mark('boot:rock index');
-    showingWorld = true;
-    load.set('world', worldProgress);
-    show();
-    await paint();
-    // A new drifter sets out over the line alone, and the country comes after (late-world.ts).
-    const laid = answer?.what === 'new' && g.terrain.finishGround && placement ? await line?.catch(() => undefined) : undefined;
-    const country = laid ? undefined : import('./country-systems');
-    void country?.catch(() => {}); // (awaited below)
-    if (laid) {
-      await lamps;
-      const first = await inSlices(laid.layingLine(g.terrain, physics), () => 40, 'line');
-      g.world = first.world;
+    if (early) {
+      const { first, list } = early;
+      first.solids = await inSlices(standingSolids(list.list, physics), () => 40, 'stand');
       g.late = new LateWorld(g, first);
-      load.done('world');
-      performance.mark('boot:line');
     } else {
+      showingWorld = true;
+      load.set('world', worldProgress);
+      show();
+      await paint();
       await Promise.all([packs, surveyed]);
       if (!g.terrain.finishGround) await finishPacks();
       performance.mark('boot:packs');
@@ -395,26 +433,6 @@ export class Game {
     g.gfx.scene.add(g.world.group);
     g.gfx.shadows.farDirty = true;
 
-    // (whoever rides is still on their way: the line and the train they will ride on, meanwhile)
-    if (laid && !dressed) {
-      const way = ridePath(g.world.rail.portals.find((p) => p.out < 0)?.s ?? 527);
-      const eye = new THREE.Vector3(...way[6]!).add(_roof);
-      g.gfx.resize();
-      g.world.dresser.cull(eye);
-      g.terrain.cull(eye);
-      const cars = new THREE.Group();
-      g.cars = buildCars();
-      g.cars.forEach(({ m }, i) => {
-        // (one behind another ahead of the lens; the train puts them where they belong)
-        const at = new THREE.Group().add(m.mesh);
-        at.position.set(...way[8 + i * 2]!);
-        cars.add(at);
-      });
-      g.gfx.scene.add(cars);
-      await readySetting(g.gfx, eye, new THREE.Vector3(...way[18]!).add(_roof), 'line');
-      g.gfx.scene.remove(cars);
-      performance.mark('boot:setting');
-    }
     if (staged || answer?.what === 'continue') await foes;
     if (entry && !entry.unchanged()) {
       // A different tab played on during the download. Show its current slot.

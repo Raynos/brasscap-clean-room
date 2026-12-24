@@ -1,4 +1,5 @@
 // These are the only parts of placement the main thread needs when its worker succeeds.
+import './props/prints';
 import * as THREE from 'three';
 import { MeshBuilder } from '../chars/build';
 import { lighting } from '../render/lit';

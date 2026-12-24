@@ -1,3 +1,4 @@
+import '../props/prints';
 import { createHash } from 'node:crypto';
 import { Mesh, PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
