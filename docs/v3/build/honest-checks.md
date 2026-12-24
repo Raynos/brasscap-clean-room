@@ -22,19 +22,21 @@ Three rules came out of it, and are built in:
 - `whole.yml`, the list. Claimed: every run on the list is played. An empty or missing list gave no jobs, and green. Now that fails. Seen: `[]` ends 5.
 - `tests.yml`. Claimed: the tests passed. Tests that need the baked world were skipped, and green, when it was missing. Now it stops before the first test and names the files. Seen: world taken away, `CI=1`: ends 1 and names four files.
 
-### In files that live on other branches (changes sent, not made here)
+### In files that live on other branches
 
-- `bosses.yml`, the matrix step: `echo "matrix=$(jq ..)"` hides that jq failed. `M=$(jq -ce 'if length > 0 then . else error("empty") end' docs/v3/checks/bosses-ci.json); echo "matrix=$M" >> "$GITHUB_OUTPUT"`.
-- `bosses.mjs`: a fight not won fails since cbd6a9ae. Still green: a `--speed` run in which no wild moment came, and a win in which the check itself put the bot back on its feet after falls. Say the falls in the last line, and end 1 when `speed` is empty.
-- `boss-strip.mjs`: its `catch` prints BROKE and ends 0, and last time's pictures stay. Add `process.exitCode = 1` there, and take the old pictures away first.
-- `long.yml`, `flat.mjs`: "two hours" can be 26 minutes, for 16 counts are enough, and a bot standing still counts as play. Pass `--soak` to `run.mjs`; give `flat.mjs` the minutes asked, and end 1 if the counts do not cover them, if a count is no number, or if no quest step went on.
-- `unbreak.mjs`: a name it does not know runs nothing and says "all well". Use `known(want, Object.keys(TRY))` from `lib/chrome.mjs`.
-- `unbreak.mjs hidden`: never asks whether the page was hidden. Keep `document.visibilityState` while the other tab is in front, and `say(false)` if it is not `hidden`.
-- `unbreak.mjs net`: passes when the page had loaded before the line was cut. Ask that `mid.pictures` is 0 while it is cut.
-- `unbreak.mjs sleep`: never asks whether the page stood still. Ask that `frames` did not go on while it was frozen.
-- `unbreak.mjs talk`: prints whether the talk is open. Make it a `say`.
-- `unbreak.mjs boss`: never asks whether the fight is on. `say(__bc.game.bossStage ..)` or a foe that is roused, before the card is lost.
-- `unbreak.mjs walks`: passes over it without a mark when a scene has him. After `boss` and `talk` that is a fault: `say(false)`.
+Told to their owners and mended there, as read at 03:45 (not run by me):
+
+- `bosses.yml`, the matrix step: `echo "matrix=$(jq ..)"` hid that jq failed, and an empty list was green. Mended on `ci/bosses`; `ci/bosses-queen` still has the old line.
+- `bosses.mjs`: a fight not won was green. Since cbd6a9ae it fails, and since then a win with more than one fall, where the check itself puts the bot back on its feet, fails too. Still green: a `--speed` run in which no wild moment came.
+- `boss-strip.mjs`: printed BROKE and ended 0, and left the last build's pictures lying. Mended on `v31/boss`, not on `v31/next` until that is merged.
+- `long.yml`, `flat.mjs`: "two hours" could be 26 minutes. Now the minutes are asked for, and it fails under them.
+- `unbreak.mjs`: a name it does not know said "all well"; `hidden` never asked whether the page was hidden; `talk` only printed whether the talk was open. All three ask now.
+
+Still open there:
+
+- `flat.mjs` (`ci/long`): a count that is not a number is left out without a word. In its loop: `{ bad++; console.log(k + ': not counted'); continue; }`.
+- `flat.mjs` (`ci/long`): the bot's own end is thrown away (`|| true` in `long.yml`), and nothing asks whether the game went on. Frames or steps that stand still should fail.
+- `unbreak.mjs` (`ci/unbreak`), `walks`: when a scene has him it is passed over with a line in brackets. After `boss` and `talk` that is a fault: `say(false, ..)`.
 
 ## 2. `npm test`
 
@@ -88,7 +90,7 @@ Three rules came out of it, and are built in:
 
 ## Known, and not closed
 
-- **No test says whether a scene's people are in the picture.** All its shots are laid by hand, and most of the names in their `frame` are known to no set, so it cannot be worked out from what is written. It takes eyes, on a wide screen and on a phone.
+- No test says whether a scene's people are in the picture: see "For release 4".
 - `data/dungeon-spawns.test.ts` takes the floor of the built places from the plan of the props, not from the world as built.
 - `world/rails.test.ts`: where there is no rock at a rail's feet it is taken to be a deck, and nobody asks whether the deck is there.
 - `mobs/fair.test.ts`: that a foe strikes at all is asked only against a drifter who stands still.
@@ -100,7 +102,7 @@ Three rules came out of it, and are built in:
 
 Run 51543497084, the whole suite on 69201571:
 
-- `game/crowe-length.test.ts`: Crowe's fight takes 160 s on average, and is to take more than 165. The same number here and on GitHub.
+- `game/crowe-length.test.ts`: Crowe's fight takes 160 s on average, and is to take more than 165. The same number here and on GitHub. Mended on `v31/fights` (0c0d0a9f, 74b9a0c8), as its lane says.
 
 ## Results of the night that do not say what they seemed to
 
@@ -117,3 +119,7 @@ Run 51543497084, the whole suite on 69201571:
 | 51529404628 | red   | Hobb's two wins had 10 and 7 falls            |
 | 51518640886 | red   | two of its runs played 69 and 61 minutes, not |
 |             |       | 135                                           |
+
+## For release 4
+
+- **A check of the people in the frame, for the cameras laid by hand.** There is none. `director.test.ts` asks it only of the director's own framing. On 24 Dec 2026 20 of the 22 scenes were looked at by eye on the wide screen (by the people lane), and the names, Bess and "wakes" on the phone too. The check belongs in the browser run that walks through the scenes, wide and upright: at each shot, project the head of whoever speaks, and fail if it is off the screen or behind the lens. It should also fail if a scene showed no shot, or had nobody to project.
