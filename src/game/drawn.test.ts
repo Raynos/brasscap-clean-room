@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { mergeShared } from '../world/blocks';
 import { clear, DrawnNear } from './drawn';
 
 const all = () => true;
@@ -173,5 +174,58 @@ describe('rays at what is drawn', () => {
       expect(clear(out[0]!, far), `${far}`).toBe(true);
       expect(clear(far - 1e-3, far)).toBe(false);
     }
+  });
+
+  it('goes by a piece\'s own triangles, not by the list its whole block shares', () => {
+    const near = new THREE.BoxGeometry(2, 2, 0.2).translate(0, 0, 3);
+    const other = new THREE.BoxGeometry(2, 2, 0.2).translate(0, 0, 1.5);
+    const { parts } = mergeShared([other, near]);
+    const root = new THREE.Group();
+    const [hidden, wall] = parts.map((g) => new THREE.Mesh(g, new THREE.MeshBasicMaterial()));
+    hidden!.visible = false;
+    root.add(hidden!, wall!);
+    root.updateMatrixWorld(true);
+    // (whoever drew last left only a part of it to draw)
+    wall!.geometry.setDrawRange(wall!.geometry.drawRange.start, 3);
+    const d = new DrawnNear();
+    d.add(root, all);
+    const out = new Float32Array(1);
+    d.cast(new THREE.Vector3(), [0, 0, 1], 1, 5, out);
+    expect(d.looked).toBeLessThanOrEqual(12);
+    expect(out[0]).toBeCloseTo(2.9, 4);
+    hidden!.visible = true;
+    d.cast(new THREE.Vector3(), [0, 0, 1], 1, 5, out);
+    expect(out[0]).toBeCloseTo(1.4, 4);
+  });
+
+  it('cuts what is near a little at a time, and answers the same half cut, cut ahead and not', () => {
+    const root = new THREE.Group();
+    const knot = new THREE.Mesh(new THREE.TorusKnotGeometry(3, 1, 300, 40), new THREE.MeshBasicMaterial());
+    const far = new THREE.Mesh(new THREE.SphereGeometry(2, 40, 40), new THREE.MeshBasicMaterial());
+    far.position.x = 80;
+    root.add(knot, far);
+    root.updateMatrixWorld(true);
+    const eye = new THREE.Vector3(0, 0, 7);
+    const dirs = new Float32Array(24 * 3);
+    for (let i = 0; i < 24; i++) new THREE.Vector3(Math.sin(i) * 0.5, Math.cos(i * 2) * 0.5, -1).normalize().toArray(dirs, i * 3);
+    const after = (n: number): { out: number[]; parts: { boxes: unknown; done: number }[] } => {
+      const d = new DrawnNear();
+      d.add(root, all);
+      for (let i = 0; i < n; i++) d.ahead(eye);
+      const parts = (d as unknown as { list: { boxes: unknown; done: number }[] }).list.map((p) => ({ ...p }));
+      const out = new Float32Array(24);
+      d.cast(eye, dirs, 24, 12, out);
+      return { out: [...out], parts };
+    };
+    const fresh = after(0);
+    const half = after(2);
+    expect(half.parts[0]!.boxes).toBeNull();
+    expect(half.parts[0]!.done).toBeGreaterThan(0);
+    const whole = after(30);
+    expect(whole.parts[0]!.boxes).not.toBeNull();
+    // (nothing of what is far off)
+    expect(whole.parts[1]!.done).toBe(0);
+    expect(half.out).toEqual(fresh.out);
+    expect(whole.out).toEqual(fresh.out);
   });
 });
