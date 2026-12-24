@@ -29,7 +29,7 @@ export const VISTAS: Vista[] = [
   // stepping out of the cage at the bottom: Brasscap Halt and the line, lamps lit
   { id: 'long_drop_foot', stand: [258, 22.6, 187], r: 3, look: [265, 23, 207] },
   // home by the rim with Amos: Stagecoach Draw falling away underfoot, and the Mission on its pillar beyond
-  { id: 'draw_from_the_rim', stand: [181, 250.8, 132.5], r: 5, look: [104, 292, 226] },
+  { id: 'draw_from_the_rim', stand: [188, 250.9, 136.2], r: 5, look: [104, 292, 226] },
   // inside the Mission, the first of the Ossuary's three great windows: the whole west, and how far up you are
   { id: 'mission_window', stand: [71, 291, 234.6], r: 2.4, look: [10, 282, 226], eye: true, from: [69.4, 292.9, 234.6] },
   // Boot Hill: the Mission of the Brass Bell on its pillar over the graves

@@ -12,7 +12,7 @@ afterEach(() => bus.clear());
 
 interface Foe { def: { id: string }; pos: THREE.Vector3; wpos: THREE.Vector3; dead: boolean; gone: boolean; leaving: boolean; aggro: boolean; hp: number; maxHp: number; setAggro(on: boolean): void; body: { fall(): void }; [k: string]: unknown }
 
-function game(step: [string, number], x: number, z: number, y = 250) {
+function game(step: [string, number], x: number, z: number, y = 250, ready = false) {
   const flags: Record<string, unknown> = {};
   const [id, objective] = step;
   const foes: Foe[] = [];
@@ -28,7 +28,7 @@ function game(step: [string, number], x: number, z: number, y = 250) {
     terrain: { heightAt: () => y }, physics: { groundY: () => y, lineOfSight: () => true },
     gfx: { scene: new THREE.Scene(), camera: cam }, cam: { shake: vi.fn() }, vfx: { dust: vi.fn() }, sound: { cue: vi.fn() }, hud: { number: vi.fn() }, pickups: { drop: vi.fn() },
     extras: { happenings: { run: null }, containers: { settle: vi.fn() } },
-    rpg: { panels, npcs: { get: () => amos }, interact: { add: (i: { id: string; enabled(): boolean; use(): void }) => use.set(i.id, i) }, quests: { stateOf: (q: string) => (q < id ? 'done' : q === id ? 'active' : 'locked'), objectiveIndex: () => objective } },
+    rpg: { panels, npcs: { get: () => amos }, interact: { add: (i: { id: string; enabled(): boolean; use(): void }) => use.set(i.id, i) }, quests: { stateOf: (q: string) => (q < id ? 'done' : q !== id ? 'locked' : ready ? 'ready' : 'active'), objectiveIndex: () => objective } },
     mobs: {
       list: foes, inCombat: false, campNear: () => false,
       spawn: (def: string, fx: number, fy: number, fz: number) => {
@@ -52,7 +52,7 @@ function game(step: [string, number], x: number, z: number, y = 250) {
   const run = (secs: number) => { for (let t = 0; t < secs; t += 0.1) road.update(0.1); };
   return { g, road, run, look, foes, said, flags, amos, use };
 }
-const RUSTLERS: [number, number] = [199, 139];
+const RUSTLERS: [number, number] = [209, 142];
 
 describe('the ambush on the way home', () => {
   it('waits while a scene, a talk or a fight has the stage', () => {
@@ -92,7 +92,7 @@ describe('the ambush on the way home', () => {
   it('sends home whoever is out of reach, and whoever is still about after a minute', () => {
     const w = game(['mq02', 5], ...RUSTLERS);
     w.run(0.5);
-    w.foes[0]!.pos.x += 60;
+    w.foes[0]!.pos.x -= 60;
     w.run(0.3);
     expect(w.foes[0]!.leaving).toBe(true);
     expect(w.foes[1]!.leaving).toBe(false);
@@ -145,8 +145,7 @@ describe('a choice by the road', () => {
 
 describe('the dead man', () => {
   it('lies there, and gets up when somebody bends over him', () => {
-    const w = game(['mq05', 9], 146, 170);
-    w.g.rpg.quests.stateOf = (q: string) => (q < 'mq05' ? 'done' : q === 'mq05' ? 'ready' : 'locked');
+    const w = game(['mq05', 9], 146, 170, 250, true);
     w.look(0);
     w.run(0.5);
     expect(w.foes.length).toBe(1);

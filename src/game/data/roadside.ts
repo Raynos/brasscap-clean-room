@@ -79,13 +79,13 @@ const W = -Math.PI / 2;
 export const ROADSIDE: readonly Roadside[] = [
   // ---------------------------------------------------------------- quest 2: home by the rim, with Amos
   {
-    id: 'amos_horses', kind: 'wildlife', on: ['mq02.5'], x: 147, z: 101, r: 5, amos: { say: '64.01', wait: 5 },
+    id: 'amos_horses', kind: 'wildlife', on: ['mq02.5'], x: 142, z: 96, r: 5, amos: { say: '64.01', wait: 5 },
     // up from behind on the rim side, across in front, and away north past the Pruitt place
     play: { t: 'herd', n: 5, path: [[116, 90], [119, 104], [131, 117], [146, 128], [161, 132], [172, 125], [175, 108], [171, 84], [166, 60], [160, 34], [150, 12]] },
   },
   {
-    id: 'amos_cart', kind: 'wreck', on: ['mq02.5+'], x: 158.5, z: 118, r: 13, amos: { say: '64.02', after: '64.03', wait: 9 },
-    props: [['handcart', 158.5, 118, 0.7], ['crate', 156, 116.5, 0.4], ['sack', 160.6, 119.6, 1.1], ['sack', 156.8, 119.8, 2.6]],
+    id: 'amos_cart', kind: 'wreck', on: ['mq02.5+'], x: 167.6, z: 126, r: 11, amos: { say: '64.02', after: '64.03', wait: 9 },
+    props: [['handcart', 167.6, 126, 0.7], ['crate', 165.1, 124.6, 0.4], ['sack', 169.7, 127.6, 1.1], ['sack', 165.9, 127.8, 2.6]],
     play: {
       t: 'read', label: 'Look over the cart', title: 'A peddler’s handcart',
       lines: [
@@ -98,10 +98,10 @@ export const ROADSIDE: readonly Roadside[] = [
       ],
     },
   },
-  { id: 'amos_view', kind: 'view', on: ['mq02.5+'], x: 181, z: 132.5, r: 5, amos: { say: '64.04', wait: 5 }, play: { t: 'view', vista: 'draw_from_the_rim' } },
+  { id: 'amos_view', kind: 'view', on: ['mq02.5+'], x: 188, z: 136.2, r: 5, amos: { say: '64.04', wait: 5 }, play: { t: 'view', vista: 'draw_from_the_rim' } },
   {
-    id: 'amos_rustlers', kind: 'ambush', on: ['mq02.5'], x: 199, z: 139, r: 6, amos: { say: '64.05', after: '64.06', wait: 0 },
-    play: { t: 'ambush', open: 'rise', foes: ['rustler', 'rustler'], call: '62.12', posts: [[180, 116], [180, 122], [178, 146], [184, 150], [212, 158], [216, 128], [222, 140]] },
+    id: 'amos_rustlers', kind: 'ambush', on: ['mq02.5'], x: 209, z: 142.2, r: 6, amos: { say: '64.05', after: '64.06', wait: 0 },
+    play: { t: 'ambush', open: 'rise', foes: ['rustler', 'rustler'], call: '62.12', posts: [[188, 148], [184, 143], [181, 137], [206, 114], [224, 122], [234, 134]] },
   },
   // ---------------------------------------------------------------- quest 3: past the Needles to the Longrope
   {
