@@ -13,17 +13,11 @@ import {
   shelves, stove, turned, wallMap,
 } from './furniture';
 import { newel } from './porch';
-import { lining, piece, pillar, type RoomCtx, type RoomDef } from './rooms';
-import { addMark } from './spots';
+import { lining, mark, piece, pillar, type RoomCtx, type RoomDef } from './rooms';
 import { basin, bedding, boots, crumpled, foldedBlanket, groundBed, rocker, telegram, towel, trunk } from './used';
 
 /** The upper floor of a two-storey house: the balcony's too (frontier.ts BALCONY_Y). */
 const G = 3.75;
-
-/** A thing in the room the game knows by name (spots.ts ROOM_MARKS): (x, y, z) in the room's frame, `y` over its floor. */
-function mark(c: RoomCtx, id: string, x: number, y: number, z: number, yaw = 0): void {
-  addMark(id, c.m.xf(x, c.fl + y, z), c.yaw + yaw, c.d.stagedNow ?? undefined);
-}
 
 /** Somebody who is there for the room's own sake: how they stand or sit (chars/humanAnim.ts, chars/sitting.ts). game/extras/rooms.ts puts them there. */
 function company(c: RoomCtx, room: string, act: string, n: number, x: number, z: number, yaw: number): void {

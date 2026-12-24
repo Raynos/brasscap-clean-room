@@ -28,7 +28,7 @@ import { ASSAY, BANK, HOTEL, assay, bank, hotel } from './held-rooms';
 import { newel } from './porch';
 import { bedding, billsOnNail, chalkTally, climbers, crumpled, drunk, insulator, pencil, telegram, wallShelf } from './used';
 import { saloonKit } from './saloon';
-import { REACH, addSpot, type JobName } from './spots';
+import { REACH, addMark, addSpot, type JobName } from './spots';
 
 /** How thick the walls of a hollow building are. */
 export const THICK = 0.16;
@@ -62,6 +62,11 @@ export interface RoomCtx {
   sign(text: string, x: number, y: number, z: number, yaw: number, w: number, h: number, style?: SignStyle): void;
   /** A place to work at what has just been built (spots.ts): the boots on the floor, the way they face, the height worked at, the free radius. */
   spot(id: string, job: JobName, x: number, z: number, yaw: number, surface: number, clearance: number): void;
+}
+
+/** A thing in the room the game knows by name (spots.ts ROOM_MARKS): (x, y, z) in the room's frame, `y` over its floor. */
+export function mark(c: RoomCtx, id: string, x: number, y: number, z: number, yaw = 0): void {
+  addMark(id, c.m.xf(x, c.fl + y, z), c.yaw + yaw, c.d.stagedNow ?? undefined);
 }
 
 export interface RoomDef {
@@ -862,6 +867,7 @@ function saloon(c: RoomCtx): void {
   c.post(-2.9, zb + 1.05, 0.16, 0.5);
   m.push().translate(0, 0, zb + 0.02);
   picture(m, -0.5, fl + 2.0, 0.9, 0.62, 8);
+  mark(c, 'saloon:find', -0.5, 1.6, 0.2);
   sconce(m, -4.2, fl + 2.0);
   sconce(m, -1.7, fl + 2.0);
   sconce(m, 1.3, G + 1.6);
@@ -1067,6 +1073,7 @@ function sheriff(c: RoomCtx): void {
     if (!piece(c, 'coffee_pot', 0.03, 0.995, 0.06, 0.3)) coffeePot(m, 0.03, 0.995, 0.06);
   });
   c.post(sx, sz, 0.33, 1.1);
+  mark(c, 'sheriff:find', sx, 1.1, sz);
   put(m, -hx + 0.45, fl, -0.95, 1.9, () => chair(m));
   c.post(-hx + 0.45, -0.95, 0.2, 0.95);
   // split wood in a box, across the room where there is space for it
@@ -1187,6 +1194,7 @@ function guns(c: RoomCtx): void {
   put(m, -hx, fl, -1.75, Math.PI / 2, () => shelves(m, 1.9, 1.9, ['boxes', 'ammo', 'ammo', 'ammo', 'tins'], 0x5a3e2a, 5));
   c.solid(-hx + 0.19, fl + 0.95, -1.75, 0.2, 0.95, 0.98);
   put(m, hx, fl, -1.7, -Math.PI / 2, () => gunRack(m, 8, 0x3a281c, 9));
+  mark(c, 'guns:find', hx - 0.3, 1.2, -1.7);
   c.solid(hx - 0.12, fl + 0.7, -1.7, 0.13, 0.7, 0.7);
   // (past the rack, all of it on the wall: the pistols he will not lend out, what he shot, belts for the ones he sells)
   put(m, hx, fl, 0, -Math.PI / 2, () => {
@@ -1408,6 +1416,7 @@ function store(c: RoomCtx): void {
   });
   // ---- the counter, along the left, and what is on it
   const CZ = -5.7;
+  mark(c, 'store:find', -1.0, 1.0, CZ - 0.6);
   put(m, -0.9, fl, CZ - 0.6, 0, () => {
     counter(m, 6.4, 0x8a5a34, 8);
     const y = COUNTER_TOP;
@@ -1505,6 +1514,7 @@ function telegraph(c: RoomCtx): void {
   const CZ = -3.3;
   const L = 5.4;
   const cx = -hx + L / 2 + 0.03;
+  mark(c, 'telegraph:find', cx - 1.4, 1.1, CZ + 0.1);
   put(m, cx, fl, CZ, 0, () => {
     counter(m, L, 0x6a4428, 5, 1.05);
     const y = COUNTER_TOP + 0.07;
