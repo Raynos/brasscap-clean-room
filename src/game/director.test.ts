@@ -202,6 +202,33 @@ describe('a set shot', () => {
       expect(hidden(p)).toBe(false);
     });
 
+    it.each([-1, 1])('puts a post beside the bench out at the edge (%i)', (side) => {
+      cam.aspect = 16 / 9;
+      d.hero = { x: 0, y: 0, z: 4 };
+      const at = { x: 0, y: 0, z: 0 };
+      const shot = talkShot({ pos: { x: 0, y: 0, z: 0 }, yaw: 0, low: true }, d.hero, at);
+      built();
+      d.ask('talk', shot);
+      const p = d.setShot(DT)!;
+      const [f, eye] = [p.at.clone().sub(p.from).setY(0).normalize(), p.from.clone()];
+      // (as near as the one who sits, a third of the way out from the middle)
+      const post = new THREE.Vector3(eye.x + f.x * 1.45 - f.z * 0.42 * side, 1.5, eye.z + f.z * 1.45 + f.x * 0.42 * side);
+      wall(post.x, 1.5, post.z, 0.2, 4, 0.2);
+      built();
+      d.drop('talk');
+      d.setShot(DT);
+      d.ask('talk', shot);
+      const q = d.setShot(DT)!;
+      cam.position.copy(q.from);
+      cam.fov = q.fov;
+      cam.lookAt(q.at);
+      cam.updateProjectionMatrix();
+      cam.updateMatrixWorld(true);
+      expect(q.from.distanceTo(eye)).toBeLessThan(0.01);
+      expect(Math.abs(post.project(cam).x)).toBeGreaterThan(0.85);
+      expect(Math.abs(new THREE.Vector3(0, 1.1, 0).project(cam).x)).toBeLessThan(0.6);
+    });
+
     it('nor does a thumb bring the drifter before the face, or make them come and go', () => {
       built();
       for (let z = 0.6; z < 4; z += 0.2) {

@@ -210,6 +210,7 @@ export class Director {
       this.lean = this.leanUp = 0;
       this.held.set(0, 0);
       this.alone = false;
+      this.edge = 0;
       return null;
     }
     const s = a.shot;
@@ -232,11 +233,13 @@ export class Director {
           const now = worth(this.seen);
           const was = this.at;
           const alone = this.alone;
+          const edge = this.edge;
           const to = this.pick(s);
           // (moved only for a clearly better spot)
           if (worth(this.seen) < now + 0.3) {
             this.at = was;
             this.alone = alone;
+            this.edge = edge;
             // (a talk tries many places: where none is good it is not asked for again at once)
             if (s.facing !== undefined) this.bad = -2;
           } else this.at = to;
@@ -316,6 +319,7 @@ export class Director {
     const pose = this.tryPose;
     let best = 0;
     let bestCost = Infinity;
+    this.edge = 0;
     // (those with the drifter off the face first: it is quickly told, and most often the first of them will do)
     for (let i = 0; i < FACES.length * 2; i++) {
       const t = i % FACES.length;
@@ -336,8 +340,33 @@ export class Director {
     }
     this.place(s, best, pose);
     this.look(pose.from, pose.at, this.pose.fov, this.points(s));
+    if (s.beside && this.camera.aspect > 1) this.besides(s, best, pose);
     this.want();
     return best;
+  }
+
+  /** How far to one side of whoever speaks the lens looks, + with them on the right of the picture: a share of its distance to them. */
+  private edge = 0;
+  /** What stands beside them, a post of the porch, no nearer than they are, goes out at the edge of a wide picture: they stand at a third of it. */
+  private besides(s: Shot, i: number, pose: { from: THREE.Vector3; at: THREE.Vector3 }): void {
+    const far = Math.fround(pose.from.distanceTo(pose.at));
+    // the upper half of it, the left and the right of that
+    const { long, short } = JUDGE;
+    const n = (long * short) / 2;
+    this.some.set(this.rays.subarray(n * 3, n * 6));
+    this.drawn?.cast(pose.from, this.some, n, far, this.out);
+    let side = 0;
+    for (let k = 0; this.drawn && k < n; k++) if (this.out[k]! < far) side += k % long < long / 2 ? -1 : 1;
+    if (!side) return;
+    this.edge = Math.sign(side) * TALKS.edge;
+    this.place(s, i, pose);
+    this.look(pose.from, pose.at, this.pose.fov, this.points(s));
+    // (not if that brings the drifter's back in, or something nearer)
+    if ((!this.alone && this.mySize(pose.from) > TALKS.me / 2) || !passes(this.seen)) {
+      this.edge = 0;
+      this.place(s, i, pose);
+      this.look(pose.from, pose.at, this.pose.fov, this.points(s));
+    }
   }
 
   private facing_ = { turn: 0, mirror: false, k: 1, up: 0 };
@@ -358,6 +387,9 @@ export class Director {
       shotSpot(subject, _d, s.dist ?? 1.7, s.height ?? 0.1, side, this.facing_, _s);
       p.from.set(_s.x, _s.y, _s.z);
       p.at.y += this.camera.aspect < 1 ? (s.aimTall ?? s.aim ?? 0) : (s.aim ?? 0);
+      // (to one side of them: `edge`)
+      p.at.x -= (p.from.z - subject.z) * this.edge;
+      p.at.z += (p.from.x - subject.x) * this.edge;
       return;
     }
     const t = TRIES[i]!;

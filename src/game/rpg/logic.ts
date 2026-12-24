@@ -624,7 +624,7 @@ export function talkShot(who: Speaker, me: { x: number; z: number }, at: P3): Sh
   if (who.yaw === undefined) return { ...look, facing: Math.hypot(dx, dz) > 0.05 ? Math.atan2(dx, dz) : 0, dist: Math.max(1.55, Math.min(1.9, Math.hypot(dx, dz) + 0.2)), height: 0.1, side: 0.2 };
   const [s, c] = [Math.sin(who.yaw), Math.cos(who.yaw)];
   const away = (dx * c - dz * s >= 0 ? -1 : 1) * (dx * s + dz * c < -0.5 ? -1 : 1);
-  return { ...look, facing: who.yaw, dist: 1.68, height: 0.12, side: away * (who.low ? 0.34 : 0.2) };
+  return { ...look, facing: who.yaw, dist: 1.68, height: 0.12, side: away * (who.low ? 0.34 : 0.2), beside: who.low };
 }
 
 interface P3 {

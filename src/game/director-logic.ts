@@ -59,6 +59,8 @@ export interface Shot {
    * place is, the drifter is left out of the picture, never the one who speaks.
    */
   facing?: number;
+  /** A talk: something stands close beside them (a porch over a bench), and is put out at the edge of a wide picture. */
+  beside?: boolean;
   /** How much of the way from the subject to `toward` it looks at, 0..1: 0.5 holds both. */
   share?: number;
   /** Or: the lens stands exactly here (a shot laid out by hand). Judged like the rest, unless `fixed`. */
@@ -182,8 +184,8 @@ export const FACES: readonly (typeof TRIES)[number][] = [
   [0.9, 0.3],
 ].flatMap(([k, up]) => [0, 0.2, 0.4, 0.6, 0.75].flatMap((turn) => [false, true].map((mirror) => ({ turn, mirror, k: k!, up: up! }))));
 
-/** What the judge of a talk asks besides: how much of the picture the drifter may fill, how near him the lens stands in his place, metres, and how far round the face it goes, radians. */
-export const TALKS = { me: 0.34, near: 0.95, round: 1.08 } as const;
+/** What the judge of a talk asks besides: how much of the picture the drifter may fill, how near him the lens stands in his place, metres, how far round the face it goes, radians, and how far to one side of it it looks past a post beside it. */
+export const TALKS = { me: 0.34, near: 0.95, round: 1.08, edge: 0.25 } as const;
 
 /** How wide the drifter is `up` metres over the ground, from the middle, metres: coat, neck, and the brim of the hat. */
 export const girth = (up: number): number => (up < 0 || up > 2 ? 0 : up < 1.5 ? 0.42 : up < 1.6 ? 0.36 : 0.52);
