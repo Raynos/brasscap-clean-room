@@ -109,20 +109,20 @@ export const ROADSIDE: readonly Roadside[] = [
     play: {
       t: 'stranger', name: 'A man with a map', look: 'map_seller', yaw: W, clip: 'talk', hail: '64.11', lines: { '': ['64.12'] },
       choices: [
-        { label: 'Buy the map · $10', value: 'bought', cost: 10, say: '64.13', sets: ['road:map'], toast: 'The cross is south of the road, by two standing stones.' },
-        { label: '“That is Tapley’s map.”', value: 'shamed', needs: 'road:amos_cart', say: '64.14', sets: ['road:map'], toast: 'He lets go of it. The cross is south of the road, by two standing stones.' },
+        { label: 'Pay $10', value: 'bought', cost: 10, say: '64.13', sets: ['road:map'], toast: 'The cross is south of the road, by two standing stones.' },
+        { label: 'That’s Tapley’s', value: 'shamed', needs: 'road:amos_cart', say: '64.14', sets: ['road:map'], toast: 'He lets go of it. The cross is south of the road, by two standing stones.' },
         { label: 'Not today', value: 'no', say: '64.15', stays: true },
       ],
     },
   },
   {
-    id: 'needles_carcass', kind: 'wildlife', on: ['mq03.0', 'mq03.1'], x: 312, z: 77, r: 17, props: [['carcass', 312, 77, 0.8]],
+    id: 'needles_carcass', kind: 'wildlife', on: ['mq03.0', 'mq03.1'], x: 322, z: 69.5, r: 18, props: [['carcass', 322, 69.5, 0.8]],
     play: { t: 'feed', def: 'coyote', n: 3 },
   },
   { id: 'needles_cache', kind: 'loot', on: ['mq03.0+'], x: 303, z: 92, r: 16, props: [['stones', 304.6, 93.6, 0.5]], play: { t: 'loot', box: 'tapley_cache' } },
   // ---------------------------------------------------------------- quest 5: up through the Mission, and home again
   {
-    id: 'mission_book', kind: 'wreck', on: ['mq05.4+'], x: 75.6, z: 247, y: 291, r: 8, props: [['ledger', 75.6, 247, W]],
+    id: 'mission_book', kind: 'wreck', on: ['mq05.4+'], x: 75.8, z: 242.6, y: 291, r: 8, props: [['ledger', 75.8, 242.6, W]],
     play: {
       t: 'read', label: 'Read the counting book', title: 'The Deacon’s counting book',
       lines: [
@@ -131,7 +131,7 @@ export const ROADSIDE: readonly Roadside[] = [
       ],
       choices: [
         { label: 'Tear out the debts', value: 'torn', reward: { xp: 0.03 }, toast: 'They owe nobody now.' },
-        { label: 'Take the coins on the page', value: 'took', reward: { money: 24 } },
+        { label: 'Take the coins', value: 'took', reward: { money: 24 } },
       ],
     },
   },
@@ -141,8 +141,8 @@ export const ROADSIDE: readonly Roadside[] = [
     play: {
       t: 'stranger', name: 'One of the flock', look: 'novice', yaw: E, clip: 'dazed', hail: '64.21', lines: { '': ['64.22'] },
       choices: [
-        { label: '“The stair is clear. Go home.”', value: 'freed', say: '64.23' },
-        { label: '“Give me the key to the alms box.”', value: 'key', say: '64.24', sets: ['road:alms_key'], toast: 'You have the key to the alms box.' },
+        { label: 'The way is clear', value: 'freed', say: '64.23' },
+        { label: 'I want the key', value: 'key', say: '64.24', sets: ['road:alms_key'], toast: 'You have the key to the alms box.' },
       ],
     },
   },
@@ -159,19 +159,19 @@ export const ROADSIDE: readonly Roadside[] = [
       t: 'read', label: 'Look at what they dropped', title: 'Hoods on the floor',
       lines: ['Nine black hoods, let fall in a hurry, and a plate of the last collection. The flock has gone down the hill bareheaded.'],
       choices: [
-        { label: 'Take the plate for the town', value: 'took', reward: { money: 20 } },
-        { label: 'Leave it for whoever comes back', value: 'left', reward: { xp: 0.03 } },
+        { label: 'Take the plate', value: 'took', reward: { money: 20 } },
+        { label: 'Leave the plate', value: 'left', reward: { xp: 0.03 } },
       ],
     },
   },
   {
-    id: 'ledge_novice', kind: 'stranger', on: ['mq05.back'], x: 113, z: 185.4, y: 250.2, r: 12,
+    id: 'ledge_novice', kind: 'stranger', on: ['mq05.back'], x: 113, z: 185.4, y: 250.2, r: 12, late: true, props: [['sack', 114.2, 186, 0.6]],
     play: {
       t: 'stranger', name: 'One who was of the flock', look: 'novice_bare', yaw: 0.9, clip: 'talk', by: 'road:mission_novice', lines: { freed: ['64.31'], key: ['64.32'], '': ['64.33'] },
       choices: [
-        { label: '“What did you save?”', value: 'gift', needs: 'road:mission_novice=freed', say: '64.34', reward: { money: 45, items: [{ id: 'tonic', count: 2 }] }, sets: ['box:mission_alms'] },
-        { label: 'Give $5 for the road', value: 'paid', cost: 5, say: '64.35', reward: { xp: 0.04 } },
-        { label: '“Mind how you go.”', value: 'went' },
+        { label: 'The sack?', value: 'gift', needs: 'road:mission_novice=freed', say: '64.34', reward: { money: 45, items: [{ id: 'tonic', count: 2 }] }, sets: ['box:mission_alms'] },
+        { label: 'Give $5', value: 'paid', cost: 5, say: '64.35', reward: { xp: 0.04 } },
+        { label: 'Go careful', value: 'went' },
       ],
     },
   },
@@ -189,7 +189,7 @@ export const ROADSIDE: readonly Roadside[] = [
         'On the back, in pencil: Carry it up yourself, you old goat. They got it this far.',
       ],
       choices: [
-        { label: 'Take the sticks tied to it', value: 'took', reward: { items: [{ id: 'dynamite_stick', count: 3 }] } },
+        { label: 'Take the sticks', value: 'took', reward: { items: [{ id: 'dynamite_stick', count: 3 }] } },
         { label: 'Leave it for him', value: 'left', reward: { xp: 0.03 } },
       ],
     },
@@ -206,7 +206,7 @@ export const ROADSIDE: readonly Roadside[] = [
       t: 'read', label: 'Look at the dinner pails', title: 'Six dinner pails',
       lines: ['Six pails in a row, lids on, a name scratched in each. The water came up during the shift. Five are full.', 'The sixth is empty, and there is a chalk mark by it: ATE EARLY. GOT OUT. T.'],
       choices: [
-        { label: 'Take the empty one up', value: 'took', reward: { xp: 0.03, items: [{ id: 'canned_peaches', count: 1 }] } },
+        { label: 'Take the empty', value: 'took', reward: { xp: 0.03, items: [{ id: 'canned_peaches', count: 1 }] } },
         { label: 'Straighten the row', value: 'left', reward: { xp: 0.04 } },
       ],
     },

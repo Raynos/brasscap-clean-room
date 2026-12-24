@@ -117,7 +117,7 @@ describe('a choice by the road', () => {
   };
   it('offers what can be paid and what is known, and is made once', () => {
     const { w, it, choices } = seller();
-    expect(choices.map((c) => c.label)).toEqual(['Buy the map · $10', 'Not today']);
+    expect(choices.map((c) => c.label)).toEqual(['Pay $10', 'Not today']);
     choices[1]!.choose();
     expect(w.flags['road:map_seller']).toBeUndefined();
     expect(it.enabled()).toBe(true);

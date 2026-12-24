@@ -273,7 +273,8 @@ export class Road {
     }
     it.t = 0;
     this.mark(r);
-    if (r.amos?.say) this.amosSays(r.amos.say);
+    // (he speaks of the horses once they are there to be seen)
+    if (r.amos?.say) p.t === 'herd' ? g.story?.later(2.2, () => this.amosSays(r.amos!.say!)) : this.amosSays(r.amos.say);
     if (r.amos?.wait) {
       const to = p.t === 'herd' ? p.path[Math.floor(p.path.length / 2)]! : p.t === 'view' ? ([104, 226] as const) : ([r.x, r.z] as const);
       this.hold(to[0], to[1], r.amos.wait);
