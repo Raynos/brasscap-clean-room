@@ -223,6 +223,7 @@ export class Terrain {
     for (const c of chunks) for (let i = c.vo; i < c.vo + c.v; i++) sn[i * 4 + 3] = west[i]!;
     console.info(`terrain: rounded normals for ${chunks.reduce((n, c) => n + c.v, 0)} vertices in ${Math.round(performance.now() - t0)} ms`);
     const made: { c: TerrainManifest['chunks'][number]; mesh: THREE.Mesh; positions: Float32Array; indices: Uint16Array; center: THREE.Vector3; radius: number }[] = [];
+    const inner: Piece[] = [];
     for (const c of chunks) {
       const positions = pos.subarray(c.vo * 3, (c.vo + c.v) * 3);
       const indices = idx.subarray(c.io, c.io + c.i);
@@ -239,12 +240,16 @@ export class Terrain {
       geo.boundingSphere = new THREE.Sphere(center, radius);
       const mesh = new THREE.Mesh(geo, this.material);
       made.push({ c, mesh, positions, indices, center, radius });
+      // (what the land may hide of it is looked for here, a chunk at a time)
+      const own = piece(mesh, geo.boundingBox);
+      if (c.g === 0) this.blocks.add('ground', own);
+      else this.blocks.alone(own), inner.push(own);
       const wait = breathe();
       if (wait) await wait;
     }
     // (these join all at once: what is in the scene but in no block yet is drawn by itself, and that is another program)
     for (const { c, mesh, positions, indices, center, radius } of made) {
-      const box = mesh.geometry.boundingBox!, sphere = mesh.geometry.boundingSphere!;
+      const sphere = mesh.geometry.boundingSphere!;
       mesh.matrixAutoUpdate = false;
       mesh.userData.cost = c.g === 0 ? 'terrain' : 'terrain inside';
       if (c.g === 1) mesh.userData.deep = true; // (render/letgo.ts)
@@ -253,13 +258,11 @@ export class Terrain {
       // and with no sky there is no sun to shadow (base/light.ts), while from outside the rock over them
       // is nearer the sun
       if (c.g === 0) castsStatic(mesh, sphere);
-      if (c.g === 0) this.blocks.add('ground', piece(mesh, box));
       stands(mesh);
       this.group.add(mesh);
-      const inner = c.g === 1 ? piece(mesh, box) : null;
-      if (inner) this.blocks.alone(inner), this.inside.push(inner);
       this.chunks.push({ mesh, interior: c.g === 1, center, radius, positions, indices });
     }
+    this.inside.push(...inner);
     const wholes = this.blocks.build(() => ({ type: 'mesh', made: (o) => castsStatic(o, (o as THREE.Mesh).geometry.boundingSphere!) }));
     // (`?nohide` draws what the land hides all the same, to check that nothing seen is ever hidden)
     if (!new URLSearchParams(location.search).has('nohide')) Blocks.land = (x, z) => this.heightAt(x, z);
