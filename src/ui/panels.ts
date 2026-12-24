@@ -548,6 +548,8 @@ export class Panels {
   private markAge = 0;
   private readonly guided: Waypoint[] = [];
   walkingAim?: Aim;
+  /** The quest that aim is for. */
+  walkingFor?: string;
   private legend = false;
   private selPoi: string | null = null;
   private view: MapView;
@@ -884,6 +886,7 @@ export class Panels {
 
   private guidePoints(): Waypoint[] {
     const primary = this.wps[0];
+    this.walkingFor = primary?.questId;
     // On the first walk the same lamps lead the eye, the map and the
     // tracker. No graph download has to finish before the first turn.
     const walk = primary?.questId === 'mq01' && this.deps.state.save.quests.mq01?.objective === 2

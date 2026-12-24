@@ -7,7 +7,7 @@ import { MoveBar } from './moves';
 import { getSkill } from '../game/data/skills';
 import { Messages, TOAST_HOLD, type Banner } from './messages-logic';
 import { clearDamage, fightBand } from './fight-labels';
-import { GunGuide, LegTurn, openingTurn } from './gun-guide';
+import { GunGuide, LegTurn, openingTurn, pointing } from './gun-guide';
 import { clampLabel, placeNumber } from './spread-logic';
 import { input, type Action } from '../input';
 import type { Game } from '../game/game';
@@ -163,6 +163,7 @@ export class Hud {
   private promptKey!: HTMLElement;
   private promptIc = 'interact';
   private readonly legTurn = new LegTurn();
+  private lastSign = '';
   private readonly openingGuide = new GunGuide();
   private sinceMount = Infinity;
   private quietRide = false;
@@ -713,8 +714,15 @@ export class Hud {
       const metres = roof ? roof.off - g.train.loco.off -
         ((g.player.pos.x-roof.pos.x)*Math.sin(roof.yaw) + (g.player.pos.z-roof.pos.z)*Math.cos(roof.yaw)) : aim?.remaining;
       this.openingGuide.opening(this.root, clear && !blocked && leg !== undefined ? turn : undefined, metres ?? 0);
-      if (turn !== undefined) this.tracker.style.setProperty('--turn', turn.toFixed(2) + 'rad');
-      else if (this.tracker.style.getPropertyValue('--turn')) this.tracker.style.removeProperty('--turn');
+      // The sign by the task points in every quest, however near it is: a diamond said "here" with the sheriff behind the back.
+      const mine = this.tracker.querySelector<HTMLElement>('.q')?.dataset.q;
+      const point = turn ?? (fight || g.story?.director.scene || !mine || mine !== g.rpg?.panels.walkingFor ? undefined : pointing(g.cam.yaw, aim, g.player.pos.x, g.player.pos.z));
+      const sign = point === undefined ? '' : (Math.round(point * 20) / 20).toFixed(2) + 'rad';
+      if (sign !== this.lastSign) {
+        this.lastSign = sign;
+        if (sign) this.tracker.style.setProperty('--turn', sign);
+        else this.tracker.style.removeProperty('--turn');
+      }
       const s = g.state;
       if (s && Math.ceil(s.hp) !== this.lastHp) {
         this.lastHp = Math.ceil(s.hp);

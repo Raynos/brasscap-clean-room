@@ -1,13 +1,13 @@
 # NEXT
 
-Written 23 December 2026, when V3 was finished on `main`. V2 is still the live
-game. The file this replaces (the V2 remaster) is in git: `e8efc7cf:NEXT.md`.
+Written 24 December 2026, at the end of V3.1. V2 is still the live game. The
+page this replaces, of V3, is in git: `ccebc9c8:NEXT.md`.
 
-- The state of the build: `docs/v3/build/STATUS.md`
-- The marks, point by point: `docs/v3/build/judge/twelfth.md`
-- The plan: `docs/V3-MASTER-PLAN.md`
-- Pictures and the picks made:
-  https://claude.ai/artifact/1rM5uYmi8Zd9AXtA7MAU78
+- What is new and where to click: `docs/RELEASE-3.md`
+- The 68 goals with their evidence, every known fault, and the list for the
+  next version: `docs/v3.1-DONE.md`
+- What each part is and how it was built: `docs/v3/build/*.md`
+- The marks, point by point: `docs/v3/build/judge/`
 
 ## Play it
 
@@ -16,96 +16,57 @@ npm run dev -- --port 5330     # then http://localhost:5330/
 ```
 
 `/chapters/index.html` opens any chapter or boss, and replaces the saved game
-in that browser. After a change to `vite.config.ts` or to `three`, reload.
+in that browser.
 
 ## 1. Only a person can do these
 
-1. **Play V3 and say whether it replaces V2.** Everything else waits for this.
+1. **Play it and say whether V3 replaces V2.** Everything else waits for this.
    No host or deploy for V3 is set up in this repository.
-2. **Listen.** No one has heard the voices or the music. Lines 28.01 and 33.20
-   may be mispronounced.
-3. **Try it on a real iPhone:** 60 frames a second, heat, touch, sound. It has
-   only ever run on a simulated phone, and the simulator has no WebGPU.
-4. **Watch somebody new play the first ten minutes.**
+2. **Listen.** Ten minutes, ten entries: `docs/v3/build/listen.md`. Nobody has
+   heard the voices or the music.
+3. **Try it on a real iPhone:** frames a second, heat, touch, sound. All phone
+   numbers here come from a simulated one.
+4. **Say whose name stands in the credits.** Until then nobody's does.
 
-## 2. Not proved yet
+## 2. What to do first in the next version
 
-Played by bots without cheats on 23 December 2026. "Final" is the code on
-`main` now, or that code without its last two small mends (bosses, Wen).
+1. **The phone at 60 frames a second.** About 32 now, walking down Main
+   Street.
+2. **Old Thunder and Crowe.** Both have a new fight that is finished and
+   switched off in `src/game/boss-on.ts`, because the bot lost it with weak
+   gear. What must change first is in `beasts.md` and `fights.md`.
+3. **One whole run from a new game to the end on one version,** by a bot, and
+   then by a person who has never seen the game.
+4. **The mare, the ordinary gunfights, the rock and the light.** Three pieces
+   of work planned for 24 December and not begun.
 
-| Quests  | How it was played                                       |
-|---------|---------------------------------------------------------|
-| 1 to 6  | One run, 39 minutes, one death, on an earlier build     |
-| 7, 8    | One at a time, earlier build; helped over a river in 7  |
-| 9       | Earlier build; final from Ma Hobb to Rosa's reward      |
-| 10      | Earlier build                                           |
-| 11      | Final, whole, 12 minutes, no deaths                     |
-| 12      | In two parts                                            |
-| 13      | Final from the hunt to the hand-in, one death           |
+## 3. Work that is not in the game
 
-- **All 13 in one run has never been done,** by a bot or a person.
-- Dying in Bess's fight and jumping off the train in quest 13 are covered by
-  tests only. Old Thunder has not been fought at his present health.
-- No boss has been judged by a person playing with their own hands.
+All on GitHub.
 
-## 3. The marks still under 7
+| Branch          | What it holds                                         |
+|-----------------|-------------------------------------------------------|
+| `v31/truth`     | Tests that fail when they look at nothing (8d417c24)  |
+| `v31/road-herd` | Real longhorns for the stampede, not finished         |
+| `v31/june`      | June beside you in her own race, not finished         |
+| `v3/fps-crowd`  | A crowd drawn in fewer calls, not finished            |
 
-The plan asks for 7 on every point; the bar set for V3 was 9, and nothing has
-a 9. Of 56 points, 12 are at 8, 33 at 7, 7 at 6, and 4 have no mark (W8, M6,
-M12, P6), because only people can give one.
+`v31/truth` is ready, but it changes how every test run judges itself, so it
+was not taken in during the last hour. Merge it first, and let GitHub run it.
 
-| Row | What holds it at 6                                       |
-|-----|----------------------------------------------------------|
-| P7  | Nobody, bot or person, has gone from 1 to 13 in one run  |
-| P3  | Smeared slopes, bare feet of the buttes, hanging ties    |
-| P2  | Every close look still finds something overlapping       |
-| G2  | The same slopes, and the saloon is plain at 2 m          |
-| M11 | One camp resettled; the street never changes             |
-| W9  | Gaps of 100 to 186 s with nothing new                    |
-| M10 | Unheard, and some tunes are still made in code           |
+## 4. Tidying up, when somebody says so
 
-## 4. Worth doing first in a later version
-
-1. **Fish Audio for everybody met before quest 5.** They still speak with
-   VoxCPM2. Small talk without a number in the script is silent.
-2. **Recorded music for the mine, the canyon and Boot Hill.**
-3. **The ground close up:** slopes, the feet of the buttes, the camps' paths.
-4. **Crowe against a strong player.** 182 s at level 16, about a minute at 19
-   or 20; the plan wants 3 to 4 minutes.
-5. **Faces and bodies:** Old Jubal, the coach's passengers and most street
-   walkers are still the old faceted ones.
-6. **The first download:** 5.6 MB, the aim was 4. The best start is the branch
-   `v3/fixes` (`22c15ab1`), which sends faces and hair in two steps. It clashes
-   with the new faces and has to be fitted to them by hand.
-7. **A street that changes with the story,** and something to spend money on
-   late in the game.
-
-The small faults are listed one by one in `STATUS.md`, "For a later version".
-
-## 5. Work that was started and is not in the game
-
-| Where                         | What it holds                            |
-|-------------------------------|------------------------------------------|
-| `v3/fixes`, 22c15ab1          | Faces and hair in two downloads          |
-| `v3/props`, 352d7d2a          | Campfires, livery and mine. Not run      |
-| `v3/heroes-quest-cuts`        | Rosa's blanket, Odalys's skirt and braid |
-| `v3/heroes-layer-work`        | Layers for the same people               |
-| stash 0, "train roof"         | Train roof and tender, unproved          |
-| stash 1, "powder smoke"       | Far smoke in the siege                   |
-| stash 4, "hook idea"          | Mine cells out of sight are not drawn    |
-
-These branches exist only on this Mac; none of them is on GitHub. The other
-`-wip` branches and stashes are older than what is on `main`, or were dropped.
-
-## 6. Tidying up, when somebody says so
-
-- `tmp/wt/` holds about 30 worktrees, 40 GB. Nothing in the game needs them.
-  Look for unsaved work before removing one, and use
+- `tmp/wt/` holds the worktrees, tens of gigabytes. Nothing in the game needs
+  them. Look for unsaved work before removing one, and use
   `git worktree remove <path>`: it refuses if there is any.
-- `tmp/wt/judge12` has one staged file and an old build, `dist-tip/`.
 - `docs/media` shows the look of early December. To shoot it again, see
   `docs/media/README.md` (about 40 minutes).
-- `docs/v3/build/story.md` still says DRAFT at the top.
+
+## Tests on GitHub
+
+Every push to `main` and `v31/next` runs all tests in six parts
+(`.github/workflows/tests.yml`). "[skip ci]" in the last commit's message
+skips it.
 
 ## How to test
 
