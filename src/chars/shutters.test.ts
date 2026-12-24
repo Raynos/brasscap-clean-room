@@ -7,6 +7,10 @@ import { B } from './skeleton';
 import { ShopWorkers } from './shopWorkers';
 import { StreetAlarm } from './shelter';
 import { SHUTTERS } from './shutters';
+import { bringTown } from './folk/town';
+
+// (the old bodies: no wardrobe comes)
+await bringTown(true);
 
 function shop(hz: number) {
   const room = new Group(), m = new MeshBuilder(), hinges = new Hinges();

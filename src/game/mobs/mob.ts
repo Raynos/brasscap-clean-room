@@ -137,9 +137,10 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 /** How long the dead lie where they fell, and how long the ground takes to have them, seconds. */
 const CORPSE_LIES = 6;
 const CORPSE_SINKS = 3.2;
-/** Height of the feeler that stops a walker at a wall, metres over the feet. */
-/** How far under its own spot a boss will step down, m. */
+/** How far under its own spot a boss will step down, m, and anybody whose post is a deck over a drop. */
 const BOSS_FLOOR = 2.5;
+const DECK_FLOOR = 0.9;
+/** Height of the feeler that stops a walker at a wall, metres over the feet. */
 const KNEE = 0.55;
 /** Under somebody it cannot reach: how near that is, how long before it looks for the way round, how long a try at it (or a stand off) lasts, and how far off it stands. */
 const UNDER_NEAR = 5;
@@ -167,6 +168,8 @@ let looking: Mob | null = null;
 const TREAD = 6;
 /** Seconds under the ground with no clear place to come up before it takes any floor there is. */
 const ANY_FLOOR = 12;
+/** And how far along it will go for one with height enough, m. */
+const FAR_FLOOR = 14;
 
 export class Mob implements MobView {
   readonly uid = nextUid++;
@@ -295,6 +298,9 @@ export class Mob implements MobView {
   private push = new THREE.Vector3();
   private turnRate = 0;
   private flying: boolean;
+  /** Its post is a deck with a drop all round it, and it keeps to it. */
+  deck = false;
+  private stood = new THREE.Vector2();
   /** In the saddle: it goes where the horse is pointed. */
   private get rider(): boolean {
     return this.def.brain === 'rider' && !this.body.afoot;
@@ -347,6 +353,7 @@ export class Mob implements MobView {
     this.frame = frame;
     this.pos.set(x, y, z);
     this.home.set(x, y, z);
+    this.stood.set(x, z);
     this.yaw = this.homeYaw = yaw;
     if (frame) {
       frame.node.add(this.body.root);
@@ -531,21 +538,31 @@ export class Mob implements MobView {
     const clear = Math.max(CLEAR, this.body.radius + 1);
     const head = Math.max(6, this.body.height * 1.3);
     let y = 0;
-    const seek = (x: number, py: number, z: number, reach: number, room = clear, over = head) => {
+    const seek = (x: number, py: number, z: number, reach: number, room = clear, over = head, step?: number) => {
       const ok = (cx: number, cz: number) => {
         const g = clearGround(ph, cx, py, cz, room, over);
         if (g !== null) y = g;
         return g !== null;
       };
-      return clearSpot(x, z, reach, Math.atan2(this.pos.x - x, this.pos.z - z), ok);
+      return clearSpot(x, z, reach, Math.atan2(this.pos.x - x, this.pos.z - z), ok, step);
     };
     const at = (this.dist < 6 && Math.abs(this.dy) < 2 ? seek(p.x, p.y, p.z, RISE_REACH) : null) ?? seek(this.pos.x, this.pos.y, this.pos.z, RISE_REACH)
       // (in a shaft there is no such place at all, and nobody can strike it under there: any floor somebody could stand on, then)
-      ?? (this.stateTime > ANY_FLOOR * (this.def.boss ? 2 : 1) ? seek(this.pos.x, this.pos.y, this.pos.z, RISE_REACH, 0.8, 2.2) : null);
+      ?? (this.stateTime > ANY_FLOOR * (this.def.boss ? 2 : 1) ? this.anyFloor(seek) : null);
     this.riseAt = at ? -1 : this.time + 0.4;
     if (!at) return false;
     this.rise.set(at.x, y, at.z);
     return true;
+  }
+
+  /**
+   * ... with a roof it can stand up under, though it be a way along the gallery. (A silverback stands 5.8 m:
+   * where the roof was 4 m up its head went into the rock.) Only where there is none at all, any floor.
+   */
+  private anyFloor(seek: (x: number, y: number, z: number, reach: number, room: number, over: number, step?: number) => { x: number; z: number } | null): { x: number; z: number } | null {
+    const { x, y, z } = this.pos;
+    const tall = this.body.height + 0.2;
+    return seek(x, y, z, RISE_REACH, 0.8, tall) ?? seek(x, y, z, FAR_FLOOR, 0.8, tall, 1) ?? seek(x, y, z, RISE_REACH, 0.8, 2.2);
   }
 
   hazard(h: Hazard): void {
@@ -1023,7 +1040,7 @@ export class Mob implements MobView {
     if (this.faceSet) targetYaw = Math.atan2(this.faceX - this.pos.x, this.faceZ - this.pos.z);
     else if (this.wantSpeed > 0.2 && !lockMove) targetYaw = Math.atan2(this.wantX, this.wantZ);
     if (this.rider && this.wantSpeed > 0.2 && !lockMove) targetYaw = Math.atan2(this.wantX, this.wantZ);
-    const maxTurn = (this.rider ? 2.4 : this.wyrm ? 3 : this.def.rig === 'humanoid' ? 9 : 7) * dt;
+    const maxTurn = (this.mem.turnRate || (this.rider ? 2.4 : this.wyrm ? 3 : this.def.rig === 'humanoid' ? 9 : 7)) * dt;
     const dyaw = wrap(targetYaw - this.yaw);
     const turn = this.staggerT > 0 || scripted ? 0 : THREE.MathUtils.clamp(dyaw, -maxTurn, maxTurn);
     this.yaw += turn;
@@ -1437,7 +1454,9 @@ export class Mob implements MobView {
       }
     }
     // (a boss keeps to the floor it fights on: the Deacon went down the side of his butte a step at a time)
-    const off = !!this.def.boss && !this.burrowed && gy < this.home.y - BOSS_FLOOR && gy < this.pos.y;
+    // (and Ma Hobb's people to her deck: backing off or thrown, they went over the side, and the fight could not be finished)
+    const keeps = this.deck ? DECK_FLOOR : this.def.boss ? BOSS_FLOOR : Infinity;
+    const off = !this.burrowed && gy < this.home.y - keeps && gy < this.pos.y;
     // (nor in under a stair or a shelf with its head through it: a foe already there may only go to where there is more room)
     const tall = sp > 0.01 && !this.burrowed && gy > -Infinity ? Math.min(this.body.height, DOOR) : 0;
     const room = headroom(ph, nx, gy, nz, tall);
@@ -1451,11 +1470,16 @@ export class Mob implements MobView {
       this.blocked = true;
       this.vel.x = this.vel.z = 0;
       const here = this.burrowed ? ph.groundY(this.pos.x, this.pos.y + 1.3, this.pos.z, 12) : this.ground(this.pos.x, this.pos.z);
-      if (here > -Infinity) this.settle(here, dt);
+      if (off && this.deck && here < this.home.y - keeps) {
+        // (shouldered over the lip by another of them: back to where it last stood)
+        this.pos.x = this.stood.x;
+        this.pos.z = this.stood.y;
+      } else if (here > -Infinity) this.settle(here, dt);
       return;
     }
     this.pos.x = nx;
     this.pos.z = nz;
+    this.stood.set(nx, nz);
     this.settle(gy, dt);
   }
 

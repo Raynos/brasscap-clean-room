@@ -21,6 +21,7 @@ import { clear, underRock } from '../unseen';
 import { smallBase } from '../small';
 import { PIECES, availableLevel, levelOf, packRevision, packsLoaded, type PieceDef } from './packs';
 import { DENSE, PrintPage } from './prints';
+import type { When } from '../../game/data/town-stages';
 
 export interface Quality {
   /** Level reach against the phone's. */
@@ -60,6 +61,8 @@ export interface Placed {
   readonly on: number | null;
   readonly bare: boolean;
   readonly low: boolean;
+  /** There only from one stage of the story to another (dress.ts `staged`). */
+  readonly when?: When;
   /** The level written in the mesh now (-1 none), and where. */
   lod: number;
   at: number;
@@ -270,6 +273,7 @@ export class PackField {
       on: Math.abs(y - top) < 0.12 ? top : null,
       bare: !!o.bare,
       low: !!o.low,
+      ...(this.prints.when && { when: this.prints.when }),
       lod: -1,
       at: 0,
       n: 0,
@@ -359,7 +363,7 @@ export class PackField {
     const by = new Map<string, Placed[]>();
     for (const p of this.placed) {
       if (p.low) continue;
-      const k = `${Math.floor(p.c.x / 90)},${Math.floor(p.c.z / 90)}${storey(p.c.y)}${p.rock ? ',r' : ''}`;
+      const k = `${Math.floor(p.c.x / 90)},${Math.floor(p.c.z / 90)}${storey(p.c.y)}${p.when ? ',s' : ''}${p.rock ? ',r' : ''}`;
       let l = by.get(k);
       if (!l) by.set(k, (l = []));
       l.push(p);
@@ -378,14 +382,21 @@ export class PackField {
       const idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
       let v0 = 0;
       let i0 = 0;
+      const g = new THREE.BufferGeometry();
       for (const p of l) {
         const v = levelOf(p.name, 2);
         if (!v) continue;
         this.corners(p, v, pos, v0);
+        const [i1, v1] = [i0, v0];
         for (let i = 0; i < v.idx.length; i++) idx[i0++] = v.idx[i]! + v0;
+        // (what is not there is folded to a point: too few triangles to be worth a mesh for each stage)
+        if (p.when) this.folds.push(() => {
+          const there = this.d.now(p.when!);
+          for (let i = 0; i < v.idx.length; i++) idx[i1 + i] = there ? v.idx[i]! + v1 : v1;
+          g.index!.needsUpdate = true;
+        });
         v0 += v.n;
       }
-      const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       g.setIndex(new THREE.BufferAttribute(idx, 1));
       g.computeBoundingSphere();
@@ -400,6 +411,13 @@ export class PackField {
       if (key.endsWith(',r')) castsFarOnly(mesh);
       this.group.add(mesh);
     }
+  }
+
+  private folds: (() => void)[] = [];
+  /** A place has come to another stage: what is there now, and nothing else. */
+  restage(): void {
+    for (const f of this.folds) f();
+    this.was.set(1e9, 0, 0);
   }
 
   /** A level's corners, where the piece stands. */
@@ -557,6 +575,10 @@ export class PackField {
     // (an eye in the open does not see into a mine through the rock over it: unseen.ts)
     const land = Blocks.land && !underRock(Blocks.land, cam.x, cam.y, cam.z) ? Blocks.land : null;
     for (const p of this.placed) {
+      if (p.when && !this.d.now(p.when)) {
+        this.drop(p);
+        continue;
+      }
       const d = p.c.distanceTo(cam);
       if (d - p.r > reachOf(p.def, 2, p.r) * this.q.reach) {
         this.drop(p);
@@ -648,7 +670,7 @@ export class PackField {
     this.stat.tris = n / 3;
     this.stat.squeeze = k;
     this.layShades(cam);
-    this.prints.show((o) => this.placed[o]!.lod >= 0 && this.placed[o]!.lod < 2);
+    this.prints.show((o) => this.placed[o]!.lod >= 0 && this.placed[o]!.lod < 2, (w) => this.d.now(w));
   }
 
   /** Close holes incrementally, before making this look's indices. Copy

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { RAPIER } from '../physics/physics';
 import { hasBake, headlessWorld } from '../world/headless.node';
 import { arena, type Arena } from './arena.node';
-import { HALL, LAST, NEED, POSTS, rammed, SHUT } from './crowe-logic';
+import { HALL, keepsAt, LAST, NEED, PIPES, POSTS, rammed, SHUT, STEP, STEPS } from './crowe-logic';
 import { CroweRoom, ended } from './crowe-room';
 import type { Mob } from './mobs/mob';
 
@@ -28,6 +28,29 @@ describe('running into a post', () => {
   });
 });
 
+describe('the steps', () => {
+  it('no gun takes him past one that has not been played, and there is always more of him to be had once he is open', () => {
+    let low = 1;
+    for (let step = 1; step < STEP.last; step++) {
+      const [busy, open] = [step > 1 ? keepsAt(step, true, 0, 3) : 1, keepsAt(step, false, 0, 3)];
+      expect(busy).toBeLessThanOrEqual(low);
+      expect(open).toBeLessThan(busy);
+      // (under the line, or he would stand at it for good)
+      expect(open).toBeLessThan(STEPS[step - 1]!);
+      expect(open).toBeGreaterThan(STEPS[step] ?? 0);
+      low = open;
+    }
+    for (const rounds of [LAST.rounds.plain, LAST.rounds.more]) {
+      for (let r = 0; r < rounds; r++) {
+        expect(keepsAt(STEP.last, true, r, rounds)).toBeLessThan(low);
+        low = keepsAt(STEP.last, false, r, rounds);
+      }
+      expect(low).toBe(0);
+      low = STEPS[4];
+    }
+  });
+});
+
 describe('the fight', () => {
   let a: Arena;
   let room: CroweRoom;
@@ -41,6 +64,8 @@ describe('the fight', () => {
     const m = a.foe('boss_crowe', HALL.x, HALL.z + 5);
     m.home.set(HALL.x, HALL.y, HALL.z);
     m.hp = m.maxHp * hp;
+    // (a slow one: he has the plain way of it. mem.began is his own clock)
+    m.mem.began = -999;
     return m;
   };
   const step = (secs: number, each: () => void = () => {}): void =>
@@ -50,14 +75,14 @@ describe('the fight', () => {
       each();
     });
 
-  it('at two thirds he shuts: hardly a shot is worth anything, till a post is between them when he runs', () => {
-    const m = begin(0.6);
+  it('at three quarters he shuts: hardly a shot is worth anything, till a post is between them when he runs', () => {
+    const m = begin(0.77);
     step(1);
-    expect(m.mem.vent).toBe(NEED[2]);
+    expect(m.mem.vent).toBe(NEED[2]!.plain);
     expect(m.mem.shut).toBe(1);
     const hp = m.hp;
-    a.mobs.damage(m, 1000, { dir: new THREE.Vector3(-Math.sin(m.yaw), 0, -Math.cos(m.yaw)), kind: 'bullet' });
-    expect(hp - m.hp).toBeLessThan(1000 * SHUT * 1.05);
+    a.mobs.damage(m, 200, { dir: new THREE.Vector3(-Math.sin(m.yaw), 0, -Math.cos(m.yaw)), kind: 'bullet' });
+    expect(hp - m.hp).toBeLessThan(200 * SHUT * 1.05);
     // (but the pipes on his back are as good as ever: his ordinary plate stops 40 in the 100)
     const back = m.hp;
     a.mobs.damage(m, 100, { dir: new THREE.Vector3(Math.sin(m.yaw), 0, Math.cos(m.yaw)), kind: 'bullet' });
@@ -78,7 +103,7 @@ describe('the fight', () => {
   });
 
   it('blows itself out in the end for somebody who never finds the way', () => {
-    const m = begin(0.6);
+    const m = begin(0.7);
     let shut = 0;
     step(45, () => {
       a.player.teleport(HALL.x, HALL.y, HALL.z, 0);
@@ -89,8 +114,66 @@ describe('the fight', () => {
     expect(m.mem.shut === 1).toBe(false);
   });
 
+  it('asks more of whoever was quick', () => {
+    const m = begin(0.7);
+    delete m.mem.began;
+    step(1);
+    expect(m.mem.vent).toBe(NEED[2]!.more);
+  });
+
+  it('keeps behind his plate till his men are down', () => {
+    const m = begin(0.59);
+    step(4);
+    const his = a.mobs.list.filter((x) => x !== m && !x.dead);
+    expect(his.length).toBe(1);
+    expect(m.mem.shut).toBe(1);
+    const front = (n: number): void => void a.mobs.damage(m, n, { dir: new THREE.Vector3(-Math.sin(m.yaw), 0, -Math.cos(m.yaw)), kind: 'bullet' });
+    for (let i = 0; i < 40; i++) front(1000);
+    expect(m.hpFrac).toBeGreaterThan(STEPS[2]);
+    for (const x of his) a.mobs.damage(x, 1e6, { dir: new THREE.Vector3(0, 0, 1), kind: 'bullet' });
+    step(0.5);
+    expect(m.mem.shut).toBe(0);
+    front(9000);
+    expect(m.hpFrac).toBeLessThan(STEPS[2]);
+  });
+
+  it('with his boiler running over, it is only from behind that a pipe goes, and the last of them opens him', () => {
+    const m = begin(0.27);
+    step(1);
+    expect(m.mem.pipes).toBe(PIPES.n.plain);
+    const blow = (s: number): void => void a.mobs.damage(m, 5, { dir: new THREE.Vector3(Math.sin(m.yaw) * s, 0, Math.cos(m.yaw) * s), kind: 'bullet' });
+    for (let i = 0; i < 12; i++) step(0.35, i ? undefined : () => blow(-1));
+    expect(m.mem.pipes).toBe(PIPES.n.plain);
+    // (a shotgun's pellets are one blow)
+    for (let i = 0; i < 9; i++) blow(1);
+    expect(m.mem.pipes).toBe(PIPES.n.plain);
+    let n = 0;
+    for (; n < 30 && m.mem.pipes! > 0; n++) {
+      blow(1);
+      step(0.35);
+    }
+    expect(n).toBeGreaterThanOrEqual(PIPES.n.plain * PIPES.blows - 1);
+    expect(m.openT).toBeGreaterThan(PIPES.open - 1);
+    expect(m.mem.shut).toBe(0);
+  });
+
+  it('turns no faster than so much iron can while it does: somebody at a run gets round him', () => {
+    const m = begin(0.27);
+    let t = 0;
+    let round = Infinity;
+    step(12, () => {
+      t += 1 / 60;
+      const at = 0.95 * t; // 5 m off at under 5 m/s
+      a.player.iframes = 1;
+      a.player.teleport(m.pos.x + Math.sin(at) * 5, HALL.y, m.pos.z + Math.cos(at) * 5, 0);
+      const off = Math.abs(Math.atan2(Math.sin(at - m.yaw), Math.cos(at - m.yaw)));
+      if (off > 1.95) round = Math.min(round, t);
+    });
+    expect(round).toBeLessThan(12);
+  });
+
   it('at the last he runs three times and is spent, and again; and is never shut', () => {
-    const m = begin(0.19);
+    const m = begin(0.13);
     const runs: number[] = [];
     let n = 0;
     let was = Infinity;
@@ -109,7 +192,7 @@ describe('the fight', () => {
       open = m.openT > 0;
       expect(m.mem.vent ?? 0).toBe(0);
     });
-    expect(m.mem.phase).toBe(4);
+    expect(m.mem.phase).toBe(STEP.last);
     expect(runs.length).toBeGreaterThanOrEqual(2);
     // (a post he runs into on the way opens him sooner)
     for (const r of runs) expect(r).toBeLessThanOrEqual(LAST.runs);

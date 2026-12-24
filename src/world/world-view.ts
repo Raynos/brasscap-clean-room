@@ -1,12 +1,14 @@
 // Renderer-side assembly shared by the worker and synchronous fallback paths.
 import * as THREE from 'three';
-import { lights } from '../render/lit';
+import { lights, type PointLight } from '../render/lit';
+import { during, type Stage, type StagePlace } from '../game/data/town-stages';
+import { standSolids } from './solids';
 import { LonghornHerd } from '../chars/creaturesHerd';
 import { castsStatic } from '../render/shadows';
 import { SUMP_DRAIN_S, SUMP_DROP, SUMP_MOVERS } from './place-data';
 import { lightRooms } from './room-view';
 import { buildRiver } from './water';
-import type { Apron, Dresser } from './dress';
+import type { Apron, Dresser, StaticSolids } from './dress';
 import type { Railroad } from './rail';
 import type { Terrain } from './terrain';
 
@@ -30,13 +32,26 @@ export interface World {
   group: THREE.Group;
   /** `pumps`: the Consolidated's pumps are running, so the Sump stands dry. */
   update(dt: number, cam: THREE.Vector3, pumps?: boolean): void;
+  /**
+   * Set a changing place to a stage of the story (game/data/town-stages.ts): what stands there, what is solid, which
+   * lamps burn. Call once for each place before the first picture and after the world's stamp is taken; after
+   * that only while nobody can see it.
+   */
+  stage(place: StagePlace, stage: Stage, physics: LiveSolids): void;
 }
+
+/** The live physics, as far as a stage needs it. */
+export type LiveSolids = StaticSolids & { drop(collider: unknown): void };
 
 export function finishWorld(terrain: Terrain, d: Dresser, rail: Railroad, group: THREE.Group, onProgress: (f: number) => void): World {
   group.add(buildRiver((x, z) => terrain.heightAt(x, z)));
   for (const a of d.aprons) group.add(apronMesh(a, terrain.material));
   if (d.stock.length) group.add(new LonghornHerd(d.stock, terrain));
-  for (const l of d.lamps) lights.add(l.pos, l.color, l.radius, { flicker: l.flicker, intensity: l.intensity ?? 1, haloScale: l.haloScale });
+  const light = (l: Dresser['lamps'][number]) => lights.add(l.pos, l.color, l.radius, { flicker: l.flicker, intensity: l.intensity ?? 1, haloScale: l.haloScale });
+  for (const l of d.lamps) if (!l.when) light(l);
+  /** The lamps and the solids of what comes and goes, while they are there. */
+  const burning = new Map<Dresser['lamps'][number], PointLight>();
+  const standing = new Map<Dresser['stagedSolids'][number], unknown[]>();
   onProgress(1);
   // the Sump: 0 = flooded, 1 = pumped dry. Unknown until the first frame says which, so a save loads with it already down.
   let drained = -1;
@@ -45,6 +60,31 @@ export function finishWorld(terrain: Terrain, d: Dresser, rail: Railroad, group:
     dresser: d,
     rail,
     group,
+    stage(place, stage, physics) {
+      d.stages[place] = stage;
+      for (const l of d.lamps) {
+        if (l.when?.place !== place) continue;
+        const there = during(l.when, stage);
+        const was = burning.get(l);
+        if (there && !was) burning.set(l, light(l));
+        else if (!there && was) {
+          lights.remove(was);
+          burning.delete(l);
+        }
+      }
+      lights.turned++;
+      for (const s of d.stagedSolids) {
+        if (s.when.place !== place) continue;
+        const there = during(s.when, stage);
+        const was = standing.get(s);
+        if (there && !was) standing.set(s, standSolids(s.list, physics));
+        else if (!there && was) {
+          for (const c of was) physics.drop(c);
+          standing.delete(s);
+        }
+      }
+      d.restage();
+    },
     update(dt, cam, pumps = false) {
       d.cull(cam);
       lightRooms(cam);

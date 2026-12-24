@@ -8,24 +8,34 @@ import { checkSpot } from '../physics/open-ground';
 import { Physics } from '../physics/physics';
 import { hasBake, headlessWorld } from '../world/headless.node';
 import { buildWorld } from '../world/world';
+import type { World } from '../world/world-view';
 import { BodyLens } from './bodies';
 import { CameraRig } from './camera';
 import { built, DrawnNear } from './drawn';
-import { lensRuns, type LensWorld } from './lensruns.node';
+import { STAGE_PLACES, type Stage, type StagePlace } from './data/town-stages';
+import { lensRuns, TIGHT, type LensWorld } from './lensruns.node';
 import { Player } from './player';
 
 describe.skipIf(!hasBake())('the camera in tight places', () => {
   let w: LensWorld;
   let pl: Player;
+  let world: World;
+  /** The town as the story has it: with no stage set, all four of them stand in the street at once. */
+  const stage = (n: Stage): void => {
+    for (const p of Object.keys(STAGE_PLACES) as StagePlace[]) world.stage(p, n, w.physics);
+    w.drawn.recut();
+    w.physics.step();
+  };
   beforeAll(async () => {
     const h = await headlessWorld();
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const world = buildWorld({ heightAt: h.heightAt, setRoadMask() {}, skyAt: () => 1 } as never, await Physics.create(), () => {});
+    world = buildWorld({ heightAt: h.heightAt, setRoadMask() {}, skyAt: () => 1 } as never, await Physics.create(), () => {});
     vi.restoreAllMocks();
     world.group.updateMatrixWorld(true);
     const drawn = new DrawnNear();
     drawn.add(world.group, built);
     w = { physics: h.physics, heightAt: h.heightAt, group: world.group, drawn };
+    stage(1);
     pl = new Player(h.physics, new THREE.Scene());
   }, 900_000);
 
@@ -41,6 +51,15 @@ describe.skipIf(!hasBake())('the camera in tight places', () => {
     expect(r.rock, r.bad.join('\n')).toBeLessThanOrEqual(3);
     expect(r.worst).toBeLessThan(0.25);
     // (a post going by hides him for the few frames it takes to fade; before the director, up to 1.65 s)
+    expect(r.longest, r.lost).toBeLessThan(0.1);
+  }, 3_600_000);
+
+  it.each(([2, 3, 4] as const).flatMap((n) => [[n, 'on a phone', 402 / 874], [n, 'on a desktop', 1440 / 900]] as const))('nor does anything Main Street has at stage %i, %s', (n, _, aspect) => {
+    stage(n);
+    const r = lensRuns(w, pl, aspect, TIGHT.filter(([name]) => name === 'Main Street'));
+    stage(1);
+    expect(r.frames).toBeGreaterThan(400);
+    expect(r.filled, r.bad.join('\n')).toBe(0);
     expect(r.longest, r.lost).toBeLessThan(0.1);
   }, 3_600_000);
 

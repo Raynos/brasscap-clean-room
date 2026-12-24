@@ -19,8 +19,9 @@ const FLOCK: Kind = { spot: ['63.01', '63.02'], leave: ['63.03'] };
 const POWDER = ['61.06', '61.07'];
 const SADDLE = ['61.17'];
 
-/** Said by Beasts' set pieces: the Deacon as his bell comes down, and Lou calling for a rope. */
+/** Said by Beasts' set pieces: the Deacon as his bell comes down, and to whoever comes down the well after him; Lou calling for a rope. */
 export const DEACON_FALL = '51.05';
+export const DEACON_BELOW = '51.02';
 export const LOU_ROPE = '57.03';
 
 /** Dandy Jim and Lariat Lou are heard in voices of their own, and do not borrow another's. */

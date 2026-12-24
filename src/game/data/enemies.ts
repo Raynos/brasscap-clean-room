@@ -254,7 +254,7 @@ const BOSSES: EnemyDef[] = [
     title: 'Wanted', weapon: 'dynamite', hpMult: 16, dmgMult: 2, range: 18, attackEvery: 2.6, speed: 4, xpMult: 10, sight: 19,
   }),
   boss('boss_crowe', 'Tinplate Crowe', 'humanoid', '16-18', {
-    title: 'Boss of the Tin Hand', weapon: 'maul', scale: 1.5, hpMult: 17, dmgMult: 1.7, range: 3, attackEvery: 1.7, speed: 4.6, poise: 0.95, xpMult: 12,
+    title: 'Boss of the Tin Hand', weapon: 'maul', scale: 1.5, hpMult: 15.5, dmgMult: 1.7, range: 3, attackEvery: 1.7, speed: 4.6, poise: 0.95, xpMult: 12,
   }),
   boss('boss_silver_queen', 'The Silver Queen', 'serpent', '20', {
     // she is fought from the roofs of a moving train, with guns, and in the tunnel as well as out of it

@@ -3,6 +3,7 @@
 import { mixCol, shade, type Col, type MeshBuilder } from '../../chars/build';
 import { Rng, hash1 } from '../../core/noise';
 import type { Dresser } from '../dress';
+import { campWays, onWay, type CampYard } from '../roads';
 import { quad, slab, type V3 } from '../props/joinery';
 
 type Point = [number, number];
@@ -315,69 +316,21 @@ export function freightChest(m: MeshBuilder) {
   m.pop();
 }
 
-/** Worn earth links each gate and tent to the edge of the fire ring.
- * All the scuffs stay in the existing cell. None supplies a solid. */
-export function yardPaths(d: Dresser, cx: number, cz: number, r: number, gate: number, tents: Point[]) {
-  const run = (a: number, outer: number, seed: number, width: number, bend: number) => {
-    const u = Math.cos(a),
-      v = Math.sin(a);
-    const x = cx + outer * u,
-      z = cz + outer * v;
-    const rng = new Rng(seed);
-    const length = outer - 1.22,
-      count = Math.ceil(length / 0.44);
-    d.place(x, z, Math.atan2(u, v), (m, y) => {
-      const pt = (s: number, t: number, rise = 0.018): V3 => [s, d.ground.heightAt(x + s * v + t * u, z - s * u + t * v) - y + rise, t];
-      const centre = (t: number) =>
-        0.14 * Math.sin(t * 1.45) + bend * Math.sin((-t / length) * Math.PI) - (seed === 708 ? Math.max(0, 2.5 + t) * 0.24 : 0);
+/** Stones kicked to either side of the ways between the gate, the tents and the fire. The ways themselves
+ * are painted into the ground (roads.ts, `campWays`): nothing lies on it. */
+export function yardPaths(d: Dresser, yard: CampYard) {
+  for (const w of campWays(yard)) {
+    const rng = new Rng(w.seed);
+    const [x, z] = onWay(yard, w, 0);
+    d.place(x, z, 0, (m, y) => {
       m.grainPush(2);
-      let prev: V3[] = [];
-      for (let i = 0; i <= count; i++) {
-        const t = (-length * i) / count;
-        const w = width * rng.range(0.77, 1.12) * Math.min(1, i / 3, (count - i) / 3);
-        const now = [-1, -0.49, 0.49, 1].map((s) =>
-          pt(
-            centre(t) + s * rng.range(0.56, 0.8) * w,
-            t + rng.range(-0.1, 0.1),
-            Math.abs(s) === 1 ? rng.range(-0.046, 0.011) : rng.range(0.012, 0.023),
-          ),
-        );
-        // (the mud's own colour at the edge, a shade under it where boots go: redder, it lay on the flat like a ribbon)
-        const dirt = 0x886f69,
-          clay = shade(0x7c635c, rng.range(0.88, 1.08));
-        if (i) {
-          quad(m, prev[0], prev[1], now[1], now[0], dirt, clay, clay, dirt);
-          quad(m, prev[1], prev[2], now[2], now[1], clay);
-          quad(m, prev[2], prev[3], now[3], now[2], clay, dirt, dirt, clay);
-        }
-        prev = now;
-      }
-      for (let i = 1; i < count - 1; i++) {
-        const t = (-length * i) / count + rng.range(-0.094, 0.094),
-          s = centre(t) + (i % 2 ? -1 : 1) * rng.range(0.07, 0.27);
-        // A short toe and a few small flakes, kicked to either shoulder.
-        if (rng.chance(0.58)) {
-          const skew = rng.range(-0.05, 0.05);
-          m.poly(
-            [
-              pt(s - 0.051, t, 0.026),
-              pt(s + 0.052, t + skew, 0.026),
-              pt(s + skew + 0.03, t - 0.11, 0.026),
-              pt(s + skew - 0.039, t - 0.12, 0.026),
-            ],
-            shade(0x64493f, rng.range(0.84, 1.08)),
-          );
-        }
-        if (i % 3) continue;
-        const edge = centre(t) + width * (i % 2 ? 1 : -1) * rng.range(0.52, 0.86);
-        const [px, py, pz] = pt(edge, t, 0);
-        stone(m, px, py, pz, rng.range(0.06, 0.18), 0.074, 0.092, 0.2, rng.pick([0x965637, 0xab6843, 0xca955a]));
+      const count = Math.ceil(w.length / 0.44);
+      for (let i = 3; i < count - 1; i += 3) {
+        const t = (w.length * i) / count + rng.range(-0.3, 0.3);
+        const [px, pz] = onWay(yard, w, t, w.width * (i % 2 ? 1 : -1) * rng.range(0.55, 1.05));
+        stone(m, px - x, d.ground.heightAt(px, pz) - y - 0.012, pz - z, rng.range(0.06, 0.16), 0.074, 0.092, 0.2, rng.pick([0x7d5a4c, 0x8f6a58, 0x9c7a66]));
       }
       m.grainPop();
     });
-  };
-  run(gate, r + 3.5, 708, 1, -0.23);
-  for (const [i, [tx, tz]] of tents.entries()) {
-    run(Math.atan2(tz - cz, tx - cx), Math.hypot(tx - cx, tz - cz) - 1.35, 719 + i, i === 0 ? 0.86 : 0.68, i === 0 ? 0.46 : -0.64);
   }
 }

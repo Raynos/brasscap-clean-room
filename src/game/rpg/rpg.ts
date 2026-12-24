@@ -373,6 +373,7 @@ export class Rpg implements System {
   private readonly talkAhead = new TalkAhead<NpcActor>(
     (a) => this.quests.mayTalk(a.def.id),
     (ids) => readyLines(ids, Number(this.game.state.getFlag('drifter') ?? 0)),
+    (a) => this.quests.maySay(a.def.id),
   );
 
   update(dt: number): void {

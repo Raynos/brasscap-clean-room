@@ -84,6 +84,11 @@ export class DrawnNear {
     });
   }
 
+  /** Something of what is drawn has been folded away or put back (world/dress.ts `staged`): its boxes are cut again when next asked for. */
+  recut(): void {
+    for (const d of this.list) d.boxes = d.fine = null;
+  }
+
   get meshes(): number {
     return this.list.length;
   }

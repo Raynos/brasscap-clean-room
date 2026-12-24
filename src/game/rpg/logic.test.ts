@@ -137,7 +137,7 @@ describe('conversations', () => {
     log.rng = () => 0;
     const c = buildConversation(log, 'larkin', st.level);
     expect(c.offers).toEqual([]);
-    expect(c.lines).toEqual([{ who: 'larkin', text: getNpc('larkin')!.idle[0] }]);
+    expect(c.lines).toEqual([{ who: 'larkin', id: '71.01', text: getNpc('larkin')!.idle[0] }]);
     log.dispose();
   });
 

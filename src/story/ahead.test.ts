@@ -80,6 +80,23 @@ describe('a talk fetched ahead', () => {
     expect(w.asked.slice(2)).toEqual([['4.04']]);
   });
 
+  it('has the one line of small talk of whoever has no work for you, from right in front of them, and again next time', () => {
+    const asked: string[][] = [];
+    let next = '72.01';
+    const amos = { dist: 10 };
+    const t = new TalkAhead<typeof amos>(() => [], (ids) => void asked.push([...ids]), () => next);
+    const at = (d: number): void => { amos.dist = d; t.step([amos], 1); };
+    at(10);
+    expect(asked).toEqual([]);
+    at(5);
+    at(4);
+    expect(asked).toEqual([['72.01']]);
+    next = '72.02';
+    at(9);
+    at(5);
+    expect(asked).toEqual([['72.01'], ['72.02']]);
+  });
+
   it('asks again when the quests have moved on, and after a long way off', () => {
     const w = town();
     w.ada.dist = 10;

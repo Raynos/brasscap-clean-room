@@ -171,6 +171,12 @@ export class Physics {
     if (fence) this.fences.set(c.handle, fence);
     return c;
   }
+  /** Take away a static solid one of these put up. */
+  drop(collider: unknown): void {
+    const c = collider as RAPIER.Collider;
+    for (const set of [this.fences, this.thin, this.posts]) set.delete(c.handle);
+    this.world.removeCollider(c, false);
+  }
   /** The boxes that are fences, and what a bullet meets of each (fence.ts). */
   readonly fences = new Map<number, Fence>();
 

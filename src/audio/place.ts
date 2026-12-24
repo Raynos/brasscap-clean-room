@@ -48,7 +48,8 @@ export function soundscape(w: Where): Ambience {
     // more of it the higher, most on the bare rim over the mesa
     wind: in_ ? 0.03 : clamp(0.14 + 0.34 * ramp(w.y, 60, 255) + 0.4 * ramp(w.y, 262, 400)) * (1 - 0.35 * town) * still,
     canyon: ramp(w.y, 225, 90) * out * still,
-    cave: in_ ? clamp((w.overhead - 4) / 12, 0.5, 1) : 0,
+    // (under the mine's own music, not over it: tools/audio/even.ts)
+    cave: in_ ? 0.72 * clamp((w.overhead - 4) / 12, 0.5, 1) : 0,
     storm,
     rain,
     town: town * (1 - 0.6 * storm),
