@@ -131,6 +131,26 @@ describe('a still group', () => {
     const at = m.localToWorld(m.getVertexPosition(0, new Vector3())), was = new Vector3().fromBufferAttribute(P, 0);
     expect(at.distanceTo(was.add(car.position))).toBeLessThan(1e-3);
   });
+
+  it('lifts the hand it is asked to, and is finer for a near lens', async () => {
+    const { stillGroup } = await import('./still');
+    const one = (more: object) => stillGroup([{ look: riders[2]!.look, seed: 3, at: new Vector3(), yaw: 0, seat: 0.46, sit: 'sit_straight', ...more }])!;
+    // points at the height of a face and well beside it
+    const beside = (m: { geometry: { attributes: Record<string, { count: number; getX(i: number): number; getY(i: number): number }> } }, side: number) => {
+      const P = m.geometry.attributes.position!;
+      let n = 0;
+      for (let i = 0; i < P.count; i++) if (P.getY(i) > 1.1 && P.getX(i) * side > 0.26) n++;
+      return n;
+    };
+    const still = one({ turn: 0 }), left = one({ turn: 0, wave: 'L' }), right = one({ turn: 0, wave: 'R' }), fine = one({ turn: 0, wave: 'L', fine: true });
+    const l = beside(still, 1), r = beside(still, -1);
+    expect(beside(left, 1)).toBeGreaterThan(l + 10);
+    expect(beside(left, -1)).toBe(r);
+    expect(beside(right, -1)).toBeGreaterThan(r + 10);
+    expect(beside(right, 1)).toBe(l);
+    expect(fine.geometry.index!.count).toBeGreaterThan(left.geometry.index!.count * 1.5);
+    expect(beside(fine, 1)).toBeGreaterThan(10);
+  });
 });
 
 describe('the wardrobe', () => {
