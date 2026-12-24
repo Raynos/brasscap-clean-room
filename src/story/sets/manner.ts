@@ -3,6 +3,7 @@
 // until they have said it. Everybody else, and they after it, only stand.
 import * as THREE from 'three';
 import { MOODS } from '../../chars/folk/face';
+import { clearHands } from '../../chars/folk/hands';
 import { B } from '../../chars/skeleton';
 import type { Actor } from '../actors';
 import { fromChest, handTo, lastWord } from './pose';
@@ -133,6 +134,7 @@ export function stands(a: Actor, m: Manner | undefined, seed: number): (k: numbe
     // a breath, and the weight from one foot to the other
     const chest = h.rig.bones[B.chest]!;
     chest.quaternion.multiply(_q.setFromEuler(_e.set(0.013 * Math.sin(t * 1.5 + seed), 0, 0.008 * Math.sin(t * 0.43 + seed * 2))));
+    clearHands(h);
   };
   return (now, at) => {
     k = now;
@@ -143,4 +145,26 @@ export function stands(a: Actor, m: Manner | undefined, seed: number): (k: numbe
       lastWord(a, word);
     }
   };
+}
+
+/** Whoever waits behind them: what their hands do, by the seed. Close as they stand, a hand at the side is in a neighbour's hip: most hold them before them. */
+const BEFORE: readonly (readonly [l: P3, r: P3])[] = [
+  [[0.045, -0.37, 0.2], [-0.03, -0.355, 0.23]],
+  [[0.03, -0.31, 0.24], [-0.045, -0.33, 0.215]],
+  [[0.06, -0.4, 0.19], [-0.055, -0.4, 0.2]],
+];
+const set = new WeakSet<object>();
+/** Give somebody of the back rows their hands, once for each body they are in. */
+export function waits(a: Actor, seed: number): void {
+  const h = a.human;
+  if (set.has(h)) return;
+  set.add(h);
+  const at = BEFORE[seed % BEFORE.length]!;
+  lastWord(a, () => {
+    (['L', 'R'] as const).forEach((side, i) => {
+      const [x, y, z] = at[i]!;
+      handTo(h, side, fromChest(h, x, y, z, _to), _pole[side], 0.94);
+    });
+    clearHands(h);
+  });
 }
