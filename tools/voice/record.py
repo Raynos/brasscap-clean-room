@@ -42,6 +42,9 @@ NOT_YET = ()
 ROOM = {"4.11": 1.6, "5.20": 3.1, "8.10": 2.45, "9.10": 2.5, "12.32": 3.9, "12.33": 1.6, "52.14": 2.2, "52.15": 2.3,
         # (Amos on the road, and a dead man who gets up)
         "102.01": 4.5, "102.02": 6, "102.04": 4.5, "102.05": 2.8, "102.41": 2.8}
+# (the ending: a name and its answer are over before the next name)
+ROOM |= {f"99.{n:02}": 0.9 for n in (*range(1, 15), 48)} | {f"99.{n}": 1.7 for n in range(24, 30)} | {f"99.{n}": 1.9 for n in range(40, 48)}
+ROOM |= {"99.20": 3.5, "99.21": 3.5, "99.22": 2, "99.23": 3.9, "99.30": 3.2, "99.31": 2.6}
 # (what a model is told instead of the script's own direction, where that took somebody out of their voice or their shot)
 HOW = {"5.21": "low, warm, slow, pleased", "9.10": "quick and low, sweet", "9.22": "calm, plain, slow", "12.43": "low, quiet, very slow", "13.05": "low, thoughtful, slow",
        "13.30": "low, even, slow, reading a name", "13.35": "low, even, slow and clear, reading a name", "13.51": "low, calm, plain, slow", "23.03": "low, flat, a question", "41.01": "dry, slow, very clear", "41.02": "low, dry, unhurried"}
@@ -325,8 +328,8 @@ AF = ("highpass=f=75:p=2,highpass=f=75:p=2,silenceremove=start_periods=1:start_t
 LUFS = -17
 # the fourteen who each say "Here.", with nothing under them: the quiet round the word stays, no breath is pumped up, and they are not as loud as talk
 CALLED = re.compile(r"99[._](0\d|1[0-4]|48)$")
-AF_CALLED = ("highpass=f=75:p=2,highpass=f=75:p=2,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.3,afade=t=in:d=0.12,"
-             "areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.4,afade=t=in:d=0.2,areverse")
+AF_CALLED = ("highpass=f=75:p=2,highpass=f=75:p=2,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.15,afade=t=in:d=0.08,"
+             "areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.3,afade=t=in:d=0.18,areverse")
 
 
 def level(path):
