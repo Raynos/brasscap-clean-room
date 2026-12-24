@@ -611,6 +611,19 @@
       if (o.until?.()) return still(), true;
       const path = plan(to, r, o.dy ?? 3);
       if (!path) {
+        // (on top of Rosa's bluff: the way down is the rope he came up by)
+        const rope = g.rpg.interact.list.find((x) => /^lariat:.*:top$/.test(x.id) && Math.hypot(x.pos.x - pl().x, x.pos.z - pl().z) < 9 && Math.abs(x.pos.y - pl().y) < 3);
+        if (rope && blocked < 12) {
+          blocked++;
+          push(rope.pos.x - pl().x, rope.pos.z - pl().z, 0.6);
+          for (let t = 0; t < 30 && Math.hypot(rope.pos.x - pl().x, rope.pos.z - pl().z) > 1.2; t++) await sleep(60), push(rope.pos.x - pl().x, rope.pos.z - pl().z, 0.6);
+          still();
+          if (await press((x) => x.id === rope.id)) {
+            await sleep(600);
+            for (let t = 0; t < 60 && g.player.mode === 'ride'; t++) await sleep(100);
+          }
+          continue;
+        }
         if (++blocked === 3 && near(pl(), 3, 2.5) < 0) {
           await unstick('nowhere to walk to from here');
           continue;
@@ -1545,8 +1558,9 @@
       return ENEMIES.filter((e) => t.has(e.loot)).map((e) => e.id);
     };
     log(`the ground: ${await loadNav()} spots`);
-    for (const id of MAINS) {
+    for (const id of [...MAINS, ...(o.also ?? [])]) {
       if (Q.stateOf(id) === 'done') continue;
+      if (id === o.also?.[0]) log('finished all thirteen; and now the rest');
       const began = secs();
       while (Q.stateOf(id) !== 'done') {
         await alive();
@@ -1587,7 +1601,7 @@
       log(`   $${g.state.save.money}; experience: ${PAID.asked[1]} from ${PAID.asked[0]} kills asked for, ${PAID.others[1]} from ${PAID.others[0]} others, ${PAID.rest} from the rest`);
       Object.assign(PAID, { asked: [0, 0], others: [0, 0], rest: 0 });
     }
-    P.done = 'finished all thirteen';
+    P.done = o.also?.length ? `finished all thirteen, and ${o.also}` : 'finished all thirteen';
     log(P.done);
   };
   P.poll = () => {
