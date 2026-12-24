@@ -101,7 +101,7 @@ export function laySiding(d: Dresser) {
       const y = floor(x, z);
       if (y > -0.25 || y < -1.1) continue;
       const s = 0.66 + (i % 4) * 0.09;
-      made(m, 'fall_chips', x, y - 0.04, z, 1.2 + i * 0.13, [0.69, 0.55, 0.68], 0.88);
+      made(m, 'fall_chips', x, y - 0.04, z, 1.2 + i * 0.13, [0.69, 0.55, 0.68], [0.62, 1.2, 2.6]); // (dusted: in the red of the beds they glowed on the pale silt)
       made(m, i % 3 ? 'grass_a' : 'sage_c', x, y - 0.03, z, i * 2.35, [s, s, s]);
       made(m, 'grass_b', x + 0.28, floor(x + 0.28, z + 0.37) - 0.025, z + 0.37, i * 0.87);
     }

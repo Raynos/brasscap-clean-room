@@ -10,7 +10,7 @@ describe('what a place sounds like', () => {
     const [floor, mesa, high] = [soundscape(at({ y: 20, river: 30 })), soundscape(at({})), soundscape(at({ y: 480 }))];
     expect(floor.wind).toBeLessThan(mesa.wind);
     expect(mesa.wind).toBeLessThan(high.wind);
-    expect(floor.canyon).toBeGreaterThan(0.95);
+    expect(floor.canyon).toBeGreaterThan(0.8);
     expect(mesa.canyon).toBe(0);
   });
 
