@@ -23,7 +23,7 @@ import { lanternBody } from '../props/town';
 import { gravePiece } from './graves';
 import { mbox, plasterFace, slab } from '../props/joinery';
 import { CLAY, LIME, brokenWindow, courtyard, gableBell, naveFace } from './mission-front';
-import { ADOBE, BRASS, CLOTH, EMBER, FLAME, IRON, STONE, STONE_D, STONE_L, TIMBER, TORCH, banner, candle, skull } from './mission';
+import { ADOBE, BRASS, CLOTH, EMBER, FLAME, IRON, STONE, STONE_D, STONE_L, TIMBER, TORCH, banner, candle, skull, strip } from './mission';
 import { buildGarth } from './garth';
 import { buildWellHead } from './well-head';
 
@@ -230,8 +230,8 @@ function bellTree(d: Dresser, x: number, z: number, yaw: number, y: number): voi
         m.taper(bx, 2.96 - drop - 0.22, 0, 0.2, 0.22, 0.2, 0.4, 0.4, BRASS, 0.4);
         m.blob(bx, 2.96 - drop - 0.2, 0.1, 0.025, 0.025, 0.01, 4, 2, [2.6, 1.9, 0.6], 0);
       }
-      m.box(-0.5, 2.5, 0.02, 0.2, 0.7, 0.02, CLOTH, 0);
-      m.box(0.75, 2.45, 0.02, 0.16, 0.5, 0.02, shade(CLOTH, 0.8), 0);
+      strip(m, -0.5, 2.5, 0.02, 0.2, 0.7, 0.02);
+      strip(m, 0.75, 2.45, 0.02, 0.16, 0.5, 0.02, shade(CLOTH, 0.8));
       skull(m, 0.03, 3.3, 0.02, 1.1);
     },
     y,
@@ -568,7 +568,7 @@ function atrium(d: Dresser, y: number): void {
         m.rod([0, 3.74, s * 0.8], [0, 3.2, s * 0.8], 0.008, 0.008, 3, 0x9a8a70, 0);
         m.taper(0, 3.0, s * 0.8, 0.18, 0.2, 0.18, 0.4, 0.4, BRASS, 0.4);
       }
-      m.box(0.19, 2.2, 0, 0.02, 1.1, 0.3, CLOTH, 0);
+      strip(m, 0.19, 2.2, 0, 0.02, 1.1, 0.3);
       for (let i = 0; i < 12; i++) {
         const a = (i / 12) * Math.PI * 2;
         candle(m, Math.cos(a) * 1.05, 0.3, Math.sin(a) * 1.05, 0.07 + 0.15 * hash1(i * 4.7), i % 4 !== 1);

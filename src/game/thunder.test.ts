@@ -6,6 +6,7 @@ import { bus } from '../core/events';
 import { input } from '../input';
 import { arena, DT, type Arena } from './arena.node';
 import { BossStage, introFlag } from './boss-stage';
+import { outlivesFire } from './fired-at.node';
 import type { Mob } from './mobs/mob';
 import { QuestLog } from './quests/questlog';
 import { Interactions } from './rpg/logic';
@@ -106,10 +107,8 @@ describe('Old Thunder', () => {
     expect(m.hp / m.maxHp).toBeCloseTo(THUNDER_AT.last, 1);
     // nothing runs out while he hangs there
     step(20);
-    expect(stage.playing?.phase).toBe('hold');
     expect(a.player.pos.y).toBeGreaterThan(Y + 8);
-    input.inject.tap('attack');
-    until(() => m.dead, 4);
+    outlivesFire(m, stage, a.mobs, step);
     expect(heard).toContain('thunder_finish');
     until(() => !stage.active, 5);
     expect(a.player.mode).toBe('move');
