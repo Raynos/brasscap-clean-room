@@ -672,7 +672,8 @@ export class Game {
           c.updateProjectionMatrix();
         }
       }
-      this.vfx.update(dt, this.gfx.camera, innerHeight);
+      const { height, tier } = this.gfx;
+      this.vfx.update(dt, this.gfx.camera, innerHeight, height / Math.min(devicePixelRatio || 1, tier.maxDpr));
       lights.update(dt, this.gfx.camera.position, this.time, real);
     } else if (this.rpg.panels.asking) {
       // the world waits on an answer; the shot of whoever asks still comes on, and the thumb still leans it

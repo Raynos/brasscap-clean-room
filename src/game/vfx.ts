@@ -1197,8 +1197,11 @@ export class Vfx {
   }
 
   // ------------------------------------------------------------ frame
-  update(dt: number, camera: THREE.PerspectiveCamera, viewportH: number): void {
-    this.mat.uniforms.uScale!.value = viewportH / (2 * Math.tan((camera.fov * Math.PI) / 360));
+  /** `viewportH`: the window's height; `sceneH`: the height the scene is drawn at, for a screen of one dot to the pixel. */
+  update(dt: number, camera: THREE.PerspectiveCamera, viewportH: number, sceneH = viewportH): void {
+    const tall = 2 * Math.tan((camera.fov * Math.PI) / 360);
+    // (dust and smoke are sized in the scene's dots: by the window's height they grew when the scene was drawn smaller)
+    this.mat.uniforms.uScale!.value = sceneH / tall;
 
     // camp fires near the camera
     this.fireAcc += dt;
@@ -1267,7 +1270,8 @@ export class Vfx {
     changedPrefix(this.geo.attributes.aCol as THREE.BufferAttribute, n);
     changedPrefix(this.geo.attributes.aSize as THREE.BufferAttribute, n);
 
-    const scale = this.mat.uniforms.uScale!.value as number;
+    // (a bullet's streak is held to so many dots of the window)
+    const scale = viewportH / tall;
     for (const t of this.tracers) {
       if (!t.live) continue;
       t.t += dt;
