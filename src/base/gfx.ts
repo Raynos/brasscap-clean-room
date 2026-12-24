@@ -9,8 +9,8 @@
 // shafts of sun through the dust ->
 // the room's filmic grade.
 //
-// Flags: noloop (the phone's lamps written out one by one), gl (the WebGL2 backend), tier=phone|desktop,
-// pre (a prepass), nopre (no screen-space effects), noao, notraa, traa (three's own, no rebuilding),
+// Flags: nothrift (bloom, shafts and lens as large as they were), noloop (the phone's lamps written out
+// one by one), gl (the WebGL2 backend), tier=phone|desktop, pre (a prepass), nopre (no screen-space effects), noao, notraa, traa (three's own, no rebuilding),
 // px=N (the desktop's scene budget in millions of pixels), lamps=N, noclust.
 import * as THREE from 'three/webgpu';
 import { changedPrefix } from '../render/stream';
@@ -44,6 +44,7 @@ import { lens, throughLens } from './focus';
 import { LampLighting } from './lamploop';
 import { litNode, surface, terrainNode, thinNode } from './mat';
 import { poolTier } from './pools';
+import { glowOf, whenWanted } from './thrift';
 import { crisp, deskSize, finer, rebuild, shareFor, toLight, toTones } from './upscale';
 import { frame, fxLight, installPorts, particleTwin, unported } from './ports';
 
@@ -236,7 +237,8 @@ export class BaseGfx {
       else if (!q.has('notraa')) hdr = traa(hdr, depth, scenePass.getTextureNode('velocity'), camera);
     }
     this.scenePass = scenePass;
-    const glow = bloom(up ? Fn(() => vec4(toLight(hdr.rgb), 1))() : hdr, 0.22, 0.7, 1.15);
+    const thrift = up && !q.has('nothrift');
+    const glow = thrift ? glowOf(hdr, 0.22, 0.7, 1.15) : bloom(up ? Fn(() => vec4(toLight(hdr.rgb), 1))() : hdr, 0.22, 0.7, 1.15);
     const u = this.u;
     // Shafts of sun: from each pixel, walk toward the sun on the screen and count how much of the way
     // is open sky. Whatever stands between (a butte, a roofline, a rider) cuts its shape out of the glow.
@@ -260,10 +262,26 @@ export class BaseGfx {
       });
       return rays;
     });
+    // (a pass of its own, and a small one, only while the camera faces the sun: light in dust has no edges)
+    const rays = thrift ? whenWanted(vec4(shafts(), 0, 0, 1), 0.25, () => u.god.value > 0.002, { format: THREE.RedFormat }) : null;
+    const softRays = () => {
+      const px = vec2(1).div(vec2(rays.size()));
+      const at = (x: number, y: number) => rays.sample(screenUV.add(px.mul(vec2(x, y)))).r;
+      return at(-1, -0.5).add(at(0.5, -1)).add(at(1, 0.5)).add(at(-0.5, 1)).mul(0.25);
+    };
+    const throughGlass = () => throughLens(up ? crisp(hdr, screenUV, u.crisp) : hdr.rgb, scenePass.getTextureNode('output'), scenePass.getTextureNode('depth'));
+    // (and the lens only while a scene has set it on something)
+    const glass = thrift ? whenWanted(vec4(throughGlass(), 1), 1, () => lens.at.value > 0.001) : null;
     const graded = Fn(([grain]: any) => {
-      const seen = up ? crisp(hdr, screenUV, u.crisp) : hdr.rgb;
-      const lin = (q.has('nofocus') ? seen : throughLens(seen, scenePass.getTextureNode('output'), scenePass.getTextureNode('depth'))).add(glow.rgb.mul(u.bloom.div(0.8))).toVar();
-      if (skyDepth) lin.addAssign(vec3(1.0, 0.62, 0.26).mul(shafts()).mul(0.7));
+      let seen: any;
+      if (thrift) {
+        seen = crisp(hdr, screenUV, u.crisp).toVar();
+        If(lens.at.greaterThan(0.001), () => {
+          seen.assign(glass.sample(screenUV).rgb);
+        });
+      } else seen = throughGlass();
+      const lin = seen.add(glow.rgb.mul(u.bloom.div(0.8))).toVar();
+      if (skyDepth) lin.addAssign(vec3(1.0, 0.62, 0.26).mul(thrift ? softRays() : shafts()).mul(0.7));
       const col = lin.mul(u.exposure.mul(0.58)).toVar();
       // tone map with hue kept: map the peak channel, scale the others
       const peak = max(col.r, max(col.g, col.b));
