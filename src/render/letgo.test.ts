@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
+import { Bunch, type Shared } from './bunch';
 import { AWAY, DEEP, checkDetached, WorldKeep } from './letgo';
 
 function fake() {
@@ -89,5 +90,77 @@ describe('the world is held once', () => {
     mine.visible = false;
     keep.update(f.renderer, 105 + 2 * DEEP);
     expect(gone).toBe(2);
+  });
+
+  // three sends a list's changed stretches with `writeBuffer`, which throws for a stretch that begins past the
+  // list's end; the list is then never marked as sent, so it throws at every draw after it (r188 updateAttribute)
+  const send = (a: THREE.BufferAttribute): void => {
+    for (const { start } of a.updateRanges) if (start > a.array.length) throw new Error('Data offset is too large');
+    a.clearUpdateRanges();
+  };
+  /** Two pieces in one set of buffers, on the card, the page's copy of their colours let go. */
+  const bunched = () => {
+    const pair = [box(), box()];
+    const b = Bunch.of(pair.map((m) => m.geometry));
+    const [one, two] = pair.map((m) => m.geometry.attributes.color as Shared);
+    const sent = new Map<object, { version: number }>();
+    const keep = new WorldKeep(new THREE.Group().add(...pair));
+    const renderer = { _attributes: { get: (a: object) => sent.get(a) ?? {} } };
+    const { shared } = two!;
+    /** A draw of them. */
+    const pass = (id: number) => {
+      b.sync(id);
+      send(shared!);
+      sent.set(shared!, { version: shared!.version });
+    };
+    return { one: one!, two: two!, shared: shared!, keep, renderer, pass };
+  };
+
+  it('draws on after a change to what it has let go of', () => {
+    const { two, keep, renderer, pass } = bunched();
+    pass(1);
+    keep.update(renderer, 10);
+    const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      two.needsUpdate = true;
+      for (const id of [2, 3, 4]) expect(() => pass(id)).not.toThrow();
+    } finally {
+      said.mockRestore();
+    }
+  });
+
+  it('refuses such a change when it is made, once and by name', () => {
+    const { two, shared, keep, renderer, pass } = bunched();
+    pass(1);
+    keep.update(renderer, 10);
+    expect(shared.array.length).toBe(0);
+    const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      two.needsUpdate = true;
+      two.needsUpdate = true;
+      shared.needsUpdate = true;
+      expect(said).toHaveBeenCalledTimes(2);
+      expect(said.mock.calls[0]!.join(' ')).toMatch(/let go.*color/);
+      // (and whoever counts the version up by hand)
+      two.version++;
+      for (const id of [2, 3, 4]) expect(() => pass(id)).not.toThrow();
+      expect(said).toHaveBeenCalledTimes(3);
+    } finally {
+      said.mockRestore();
+    }
+  });
+
+  it('does not let go of a list while a change to it is still to be sent', () => {
+    const { two, shared, keep, renderer, pass } = bunched();
+    pass(1);
+    two.array[0] = 9;
+    two.needsUpdate = true;
+    keep.update(renderer, 10);
+    expect(shared.array.length).toBe(192);
+    expect(two.array.length).toBe(96);
+    pass(2);
+    keep.update(renderer, 20);
+    expect(shared.array.length).toBe(0);
+    expect(two.array.length).toBe(0);
   });
 });
