@@ -10,6 +10,8 @@
 // It works on the finished list of a pass: what is seen, hidden, near enough or in view has been
 // decided by then, as it was, and nothing about the pieces themselves is changed.
 //
+// If it ever throws, the list it was at is drawn piece by piece from then on (`singly`), and the console says so once.
+//
 // It reaches into three's inside (as lean.ts), and wants WebGPU: a draw there can begin at any
 // instance. Elsewhere every piece is drawn on its own as before (`?nobunch` too).
 import * as THREE from 'three';
@@ -220,7 +222,7 @@ function sweep(): void {
 }
 
 /** How the small things' room does: how often one was full and filled again, and the most asked of any (`renderer.bunchRoom`). */
-const tally = { refilled: 0, things: 0, corners: 0 };
+const tally = { refilled: 0, things: 0, corners: 0, apart: 0 };
 
 interface Seat {
   of: Loose;
@@ -407,6 +409,34 @@ function looseOf(o: Sitter, g: THREE.BufferGeometry, m: THREE.Material): Loose |
 let pass = 0;
 const lists: Item[][] = [];
 
+const at = { geo: null as unknown as THREE.BufferGeometry, from: 0, base: 0, first: 0, copies: 1 };
+/** Where a piece of a bunch lies in the shared buffers, and what has changed there is sent; null if it is not in them. */
+function windowOf(it: Item, b: Bunch, id: number): typeof at | null {
+  if (b.all) {
+    const im = it.object as unknown as THREE.InstancedMesh & Bunched;
+    at.geo = it.geometry;
+    at.from = at.base = 0;
+    at.first = im.first!;
+    at.copies = im.count;
+    if (at.copies && im.firstSeen !== im.instanceMatrix.version) {
+      // (the piece's list is a window on the whole one: only the card has to be told)
+      b.all.matrix.addUpdateRange(at.first * 16, at.copies * 16);
+      b.all.matrix.needsUpdate = true;
+      im.firstSeen = im.instanceMatrix.version;
+    }
+    return at;
+  }
+  const w = b.windows.get(it.geometry.index!);
+  if (!w) return null;
+  at.geo = w.geo;
+  at.from = w.from;
+  at.base = w.base;
+  at.first = 0;
+  at.copies = 1;
+  b.sync(id);
+  return at;
+}
+
 /** The list with what can be drawn together put together, in the order the nearest of each stood. */
 function gather(list: Item[], depth: number, shadow: boolean, r: any, scene: THREE.Scene, camera: THREE.Camera, lights: any, passId: any): Item[] {
   const out = (lists[depth] ??= []);
@@ -439,33 +469,19 @@ function gather(list: Item[], depth: number, shadow: boolean, r: any, scene: THR
       ({ from, base } = seat.w);
       first = seat.copy;
     } else {
-      let geo = it.geometry;
-      if (b.all) {
-        const im = o as unknown as THREE.InstancedMesh & Bunched;
-        copies = im.count;
-        first = im.first!;
-        if (!copies) continue;
-        if (im.firstSeen !== im.instanceMatrix.version) {
-          // (the piece's list is a window on the whole one: only the card has to be told)
-          b.all.matrix.addUpdateRange(first * 16, copies * 16);
-          b.all.matrix.needsUpdate = true;
-          im.firstSeen = im.instanceMatrix.version;
-        }
-      } else {
-        const w = b.windows.get(geo.index!);
-        // (a far block's rock may have been given a coarser list of triangles of its own: world/terrain.ts)
-        if (!w) {
-          out[n++] = it;
-          continue;
-        }
-        ({ from, base, geo } = w);
-        b.sync(id);
+      const w = windowOf(it, b, id);
+      // (a far block's rock may have been given a coarser list of triangles of its own: world/terrain.ts)
+      if (!w) {
+        out[n++] = it;
+        continue;
       }
+      ({ from, base, first, copies } = w);
+      if (!copies) continue;
       // it may choose its stretch by who is looking (world/blocks.ts `banded`)
       o.onBeforeRender(r, scene, camera, it.geometry, it.material, null as never);
       let band = 0;
       if (!shadow) while (it.z > BANDS[band]!) band++;
-      s = standFor(b, depth * BANDS.length + band, geo, it.material);
+      s = standFor(b, depth * BANDS.length + band, w.geo, it.material);
     }
     const range = it.geometry.drawRange;
     const count = Math.min(range.count, it.geometry.index!.count - range.start);
@@ -499,6 +515,58 @@ function gather(list: Item[], depth: number, shadow: boolean, r: any, scene: THR
   return out;
 }
 
+// ------------------------------------------------------------ if it goes wrong
+// A throw in here would come again every frame, and the picture would stand still for good. So a list that
+// cannot be put together, or not be drawn so, is drawn piece by piece from then on: slower, and all there.
+/** The lists (three keeps one for each scene and camera) that are. */
+const apart = new WeakSet<Item[]>();
+/** A piece's own stand-ins, by render depth. */
+const own = new WeakMap<THREE.Object3D, Stand[]>();
+
+/** The list with each piece by itself. (By a stand-in of its own: its own lists may be empty by now, render/letgo.ts.) */
+function singly(list: Item[], depth: number, shadow: boolean, r: any, scene: THREE.Scene, camera: THREE.Camera): Item[] {
+  const out: Item[] = [];
+  const id = ++pass;
+  for (const it of list) {
+    const o = it.object;
+    const b = o.bunch;
+    if (!b || it.group || it.material.transparent) {
+      out.push(it);
+      continue;
+    }
+    if (shadow && !o.castShadow) continue;
+    try {
+      const w = windowOf(it, b, id);
+      if (w) {
+        const { geo, from, base, first, copies } = w;
+        o.onBeforeRender(r, scene, camera, it.geometry, it.material, null as never);
+        const { start, count } = it.geometry.drawRange;
+        const n = Math.min(count, it.geometry.index!.count - start);
+        if (n <= 0 || !copies) continue;
+        let by = own.get(o);
+        if (!by) own.set(o, (by = []));
+        let s = by[depth];
+        if (!s || s.geometry !== geo || s.material !== it.material) by[depth] = s = b.all ? copiesOf(geo, it.material, b.all.matrix, b.all.color) : dress(new THREE.Mesh(geo, it.material) as unknown as Stand);
+        s.renderOrder = o.renderOrder;
+        s.runs = [from + start, n, base, first, copies];
+        s.members = [o];
+        out.push({ object: s, geometry: geo, material: it.material, z: it.z, group: null });
+        continue;
+      }
+    } catch {
+      // (then as it is, below)
+    }
+    // (an empty list on the card is a fault there, and takes the whole picture with it: better without this one)
+    if (Object.values(it.geometry.attributes).every((a) => a.array.length)) out.push(it);
+  }
+  return out;
+}
+
+function say(what: string, e: unknown): void {
+  tally.apart++;
+  console.error(`render/bunch.ts: ${what}`, e);
+}
+
 /** How deep the picture itself is drawn: inside the pass that puts it on the screen. */
 const PICTURE = 1;
 
@@ -507,6 +575,18 @@ const PICTURE = 1;
  * by itself. For who makes programs ready ahead (render/firsts.ts): one stand-in's is all its pieces need.
  */
 export function drawnAs(o: THREE.Object3D): THREE.Mesh | null {
+  if (!asking) return null;
+  try {
+    return standInOf(o);
+  } catch (e) {
+    asking = false;
+    say('what draws a thing cannot be told; programs are made ready for each by itself from now on', e);
+    return null;
+  }
+}
+let asking = true;
+
+function standInOf(o: THREE.Object3D): THREE.Mesh | null {
   const m = o as THREE.Mesh & Bunched;
   if (!on || !m.isMesh || Array.isArray(m.material) || (m.material as THREE.Material).transparent || (m as unknown as Stand).runs) return null;
   const mat = m.material as THREE.Material;
@@ -533,7 +613,30 @@ export function drawInBunches(renderer: any): void {
   const objects = renderer._renderObjects;
   renderer._renderObjects = function (list: Item[], camera: any, scene: any, lights: any, passId: any) {
     const shadow = !!scene.overrideMaterial?.isShadowPassMaterial;
-    return objects.call(this, gather(list, this._callDepth, shadow, this, scene, camera, lights, passId), camera, scene, lights, passId);
+    const depth = this._callDepth;
+    if (apart.has(list)) return objects.call(this, singly(list, depth, shadow, this, scene, camera), camera, scene, lights, passId);
+    const over = shadow ? scene.overrideMaterial : null;
+    const was = over && OVER.map((k) => over[k]);
+    const source = this._currentSourceMaterial;
+    const context = this._currentRenderContext;
+    try {
+      return objects.call(this, gather(list, depth, shadow, this, scene, camera, lights, passId), camera, scene, lights, passId);
+    } catch (e) {
+      // (as three had it before the draw that fell over)
+      if (was) OVER.forEach((k, i) => (over[k] = was[i]));
+      this._currentSourceMaterial = source;
+      this._currentRenderContext = context;
+      this._callDepth = depth;
+      let done;
+      try {
+        done = objects.call(this, singly(list, depth, shadow, this, scene, camera), camera, scene, lights, passId);
+      } catch {
+        throw e; // (it does not go piece by piece either: something else is wrong)
+      }
+      apart.add(list);
+      say(`${shadow ? 'a shadow map' : 'a picture'} (${camera?.name || camera?.type}, ${list.length} things) cannot be drawn in bunches and is drawn piece by piece from now on`, e);
+      return done;
+    }
   };
   const draw = be._draw;
   be._draw = function (ro: any, info: any, data: any, pipeline: any, bindings: any, buffers: any, params: any, encoder: any, sets: any, slot: any) {
@@ -549,6 +652,8 @@ export function drawInBunches(renderer: any): void {
   };
 }
 
+/** What three swaps on a shadow's material while it draws one thing. */
+const OVER = ['colorNode', 'depthNode', 'positionNode', 'side', 'displacementMap', 'displacementScale', 'displacementBias'];
 const NONE = { update() {} };
 /** The encoder but for its draw. */
 const setup = {

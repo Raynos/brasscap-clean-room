@@ -230,6 +230,88 @@ describe('still pieces drawn together', () => {
   });
 });
 
+describe('a fault in here', () => {
+  const block = (n: number) => {
+    const b = new Blocks();
+    const ms = Array.from({ length: n }, (_, i) => new THREE.Mesh(box(i * 20), mat));
+    for (const m of ms) b.add('cell', piece(m, bounds(m.geometry)));
+    b.build(() => ({ type: 'mesh' }));
+    return ms;
+  };
+  type Row = { object: THREE.Mesh; geometry: THREE.BufferGeometry; material: THREE.Material; z: number; group: null };
+  const row = (o: THREE.Mesh): Row => ({ object: o, geometry: o.geometry, material: o.material as THREE.Material, z: 1, group: null });
+  const pass = (list: Row[], scene: object = {}): Drawn[] => {
+    drawn.length = 0;
+    (renderer._renderObjects as (...a: unknown[]) => void).call(renderer, list, cam, scene, null, null);
+    return [...drawn];
+  };
+  const listen = () => vi.spyOn(console, 'error').mockImplementation(() => {});
+
+  it('has its list drawn piece by piece from then on, says so once, and leaves other lists be', () => {
+    const [bad, good] = [block(3), block(3)];
+    /** Every place in the list of triangles that is drawn. */
+    const drawnAt = (ds: Drawn[]) => ds.flatMap(({ runs }) => Array.from({ length: runs[0]! }, (_, i) => runs[2]! + i));
+    const whole = drawnAt(draw(bad));
+    expect(whole).toHaveLength(108);
+    // (the page has let go of what only the picture reads: render/letgo.ts)
+    for (const m of bad) (m.geometry.attributes.normal as { array: THREE.TypedArray }).array = new Float32Array(0);
+    const { bunch } = bad[0]! as Bunched;
+    (bunch as unknown as { stands: null }).stands = null;
+    const small = new THREE.Mesh(box(5), new MeshStandardNodeMaterial());
+    const list = [...bad.map(row), row(small)];
+    const said = listen();
+    for (let i = 0; i < 3; i++) {
+      const got = pass(list);
+      expect(got).toHaveLength(4);
+      expect(drawnAt(got.slice(0, 3))).toEqual(whole);
+      for (const d of got.slice(0, 3)) expect(d.mesh.geometry.attributes.normal!.array.length).toBeGreaterThan(0);
+      expect(got[3]!.mesh).toBe(small);
+    }
+    expect(said).toHaveBeenCalledTimes(1);
+    expect(pass(good.map(row))).toHaveLength(1);
+    said.mockRestore();
+  });
+
+  it('draws the same when it is the drawing of a stand-in that throws, with a shadow material as it was', () => {
+    const list = block(3).map(row);
+    const together = pass(list)[0]!.mesh;
+    const over: Record<string, unknown> = { isShadowPassMaterial: true, colorNode: null, side: 2 };
+    const scene = { overrideMaterial: over };
+    for (const { object } of list) object.castShadow = true;
+    const real = renderer.backend._draw;
+    let seen: unknown;
+    renderer.backend._draw = function (...a: Parameters<typeof real>) {
+      if ((a[0] as { object: unknown }).object === together) {
+        over.colorNode = 'half way';
+        throw new Error('no');
+      }
+      seen = over.colorNode;
+      real.apply(this, a);
+    };
+    const said = listen();
+    expect(pass(list, scene)).toHaveLength(3);
+    expect(pass(list, scene)).toHaveLength(3);
+    expect(seen).toBe(null);
+    expect(said).toHaveBeenCalledTimes(1);
+    said.mockRestore();
+    renderer.backend._draw = real;
+  });
+
+  it('is not blamed for what does not draw piece by piece either', () => {
+    const list = block(2).map(row);
+    const real = renderer.backend._draw;
+    renderer.backend._draw = () => {
+      throw new Error('the card is gone');
+    };
+    const said = listen();
+    expect(() => pass(list)).toThrow('the card is gone');
+    renderer.backend._draw = real;
+    expect(said).not.toHaveBeenCalled();
+    said.mockRestore();
+    expect(pass(list)).toHaveLength(1);
+  });
+});
+
 describe('a room of small things that fills up', () => {
   // (as in the picture: it is drawn one render deep, so no stand-in is ever made for depth 0)
   beforeAll(() => void (renderer._callDepth = 1));
