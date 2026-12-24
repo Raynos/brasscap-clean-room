@@ -57,7 +57,7 @@ export const MANNERS: Readonly<Record<string, Manner>> = {
   'Ruth Ann Tully': { l: [0.05, -0.3, 0.27], move: 'pat', look: [0.5, 0.05], mood: MOODS.warm, keeps: true, idle: { L: [0.05, -0.33, 0.25] } },
   'Mateo Vega': { hat: 'hat_off_slow', mood: MOODS.wry, idle: { R: [-0.045, -0.37, 0.27] } },
   // (hands behind the back: folded before them, their arms went through Mateo's)
-  'Wen Li': { l: [0.16, -0.42, -0.12], r: [-0.16, -0.42, -0.12], look: [0, 0.03], keeps: true },
+  'Wen Li': { l: [-0.08, -0.36, -0.2], r: [-0.16, -0.42, -0.12], look: [0, 0.03], keeps: true },
   // (four digs, and this was the worst)
   'Patrick Shea': { r: [-0.02, 0.4, 0.17], move: 'wipe', look: [0, -0.15], mood: MOODS.hard },
   'Clara Voss': { l: [0.03, -0.36, 0.23], r: [-0.03, -0.36, 0.24], look: [0.15, -0.5], mood: { ...sad, press: 0.4 }, keeps: true },
