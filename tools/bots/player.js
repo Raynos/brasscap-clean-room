@@ -329,6 +329,8 @@
     }
     const p = pl();
     const c = m.center(new THREE.Vector3());
+    // (over what he stands behind)
+    if (o.hat) c.y = m.wpos.y + m.height * 0.9;
     const d = m.wpos.distanceTo(p);
     const gun = !!g.state.weapon('ranged');
     if (g.state.hp < g.state.maxHp * 0.55) hands.tap('heal');
@@ -390,6 +392,7 @@
   };
   /** Fight until nobody is after you. Somebody he cannot get a line on is walked round to, or let be a while. */
   const shy = new Map();
+  const far = new Map();
   const fight = async (max = 60) => {
     const t0 = secs();
     let blind = 0;
@@ -444,6 +447,20 @@
         continue;
       }
       else if (secs() - on.t > 12 && !m.def.boss && !g.train.riding) {
+        // (twice from here is enough: up to him, and the blade)
+        const tries = (far.get(m.uid) ?? 0) + 1;
+        far.set(m.uid, tries);
+        if (tries % 3 === 2 && Math.abs(m.wpos.y - pl().y) < 3) {
+          log(`goes up to ${m.def.id}: no shot has told on him | ${hands_()} | ${spot(m)}`);
+          still();
+          await goto(() => (m.dead ? null : { x: m.wpos.x, y: m.wpos.y, z: m.wpos.z }), 1.8, { run: true, max: 15, dy: 1.6, foe: m });
+          for (let t = 0; t < 60 && !m.dead && !g.state.dead && m.wpos.distanceTo(pl()) < 5; t++) {
+            beat(m, { melee: true });
+            await sleep(70);
+          }
+          on = { uid: m.uid, hp: m.hp, t: secs() };
+          continue;
+        }
         shy.set(m.uid, secs() + 45);
         log(`lets ${m.def.id} be: 12 s and not a scratch (${f0(m.wpos.y - pl().y)} m up)`);
         log(`  ${hands_()} | ${spot(m)}`);
@@ -464,7 +481,7 @@
         continue;
       }
       // (four seconds of shots into the rail he stands behind: go to him)
-      beat(m, { close: secs() - on.t > 4 });
+      beat(m, { close: secs() - on.t > 4, hat: secs() - on.t > 3 });
       await sleep(70);
     }
     still();
