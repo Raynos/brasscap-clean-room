@@ -313,8 +313,9 @@ function buildChimney(d: Dresser): void {
       m.push().translate(5.25, 1.75, -1.55).rotate(0, Math.PI / 2, 0);
       rag(m, 0, 0, 0, 0.7, 1.0);
       m.pop();
-      crate(m, 5.0, 0, 2.9, 0.6, 0.3);
-      keg(m, 5.9, 0, 2.5, 0.9);
+      const lie = d.lie(c.x, c.z, 0, H.head);
+      crate(m, 5.0, lie(5.0, 2.9, 0.3), 2.9, 0.6, 0.3);
+      keg(m, 5.9, lie(5.9, 2.5, 0.3), 2.5, 0.9);
       lantern(d, m, 0.9, 3.7, 0.3, c.x + 0.9, H.head + 3.4, c.z + 0.3, 12);
     },
     H.head,
