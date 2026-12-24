@@ -835,6 +835,17 @@ export class Dresser {
    * rock hide a cell outright (it casts nothing the picture needs then); a
    * mesa top only leaves the camera's own layer, so it still casts.
    */
+  /** A place has come to another stage: what is not there any more is out of the picture, and out of the camera's way, from now and not from the next cull. */
+  restage(): void {
+    for (const f of this.watched) {
+      if (!f.when) continue;
+      const there = this.now(f.when);
+      if (f.p) f.p.want = there;
+      f.o.visible = there;
+    }
+    this.packs.restage();
+  }
+
   cull(cam: THREE.Vector3): void {
     const sky = this.ground.skyAt ? this.ground.skyAt(cam.x, cam.y, cam.z) : 1;
     for (const f of this.watched) {
