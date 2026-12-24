@@ -19,6 +19,8 @@ const WANT: Record<keyof typeof WORK_SPOTS, JobName[]> = {
   guns: ['wipe', 'sweep', 'hammer'],
   store: ['wipe', 'sweep', 'crate'],
   telegraph: ['paper', 'sweep'],
+  // (whoever is in these three has the room to themselves: game/extras/rooms.ts)
+  hotel: [], bank: [], assay: [],
   street: ['smoke', 'smoke', 'smoke', 'sweep', 'sweep', 'sweep', 'sweep', 'pump', 'hammer', 'saw', 'saw', 'saw', 'crate', 'crate', 'crate', 'crate', 'horse', 'paper'],
 };
 

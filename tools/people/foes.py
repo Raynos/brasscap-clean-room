@@ -157,7 +157,8 @@ def patch(g, where, up, colour, weave, rough, folds=0., ends=6.):
 
 
 def beard(g, c, level, full=13., long_=0., colour='hair'):
-    q = patch(g, lambda P: np.minimum.reduce([(-40 - P[:, 1]) * .8 + 26 * np.exp(-((np.abs(P[:, 0]) - 66) / 14) ** 2), P[:, 2] + 66, P[:, 1] + 138, np.hypot(P[:, 0] / 1.5, P[:, 1] - g.seam) - 6.5]), full, c[colour], 'strands', .85, folds=3.)
+    """low on the cheeks, up before the ears, and open round the lips (as high as the nose all across, it was a black mask from 5 m)"""
+    q = patch(g, lambda P: np.minimum.reduce([(np.interp(np.abs(P[:, 0]), [0, 16, 26, 34, 50, 60, 72], [g.seam + 17, g.seam + 15, g.seam + 3, g.seam - 6, -56, -30, -6]) - P[:, 1]) * .8, P[:, 2] + 66, P[:, 1] + 138, np.hypot(P[:, 0] / 2.6, P[:, 1] - g.seam) - 7.5]), full, c[colour], 'strands', .85, folds=3.)
     return [q]
 
 

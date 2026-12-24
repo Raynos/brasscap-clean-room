@@ -9,6 +9,7 @@
 // it is still, or put where the game says.
 import * as THREE from 'three';
 import { afterAll, describe, expect, it, vi } from 'vitest';
+import { roofArc } from '../../tools/look/roof';
 import { input } from '../input';
 import { arena, type Arena } from './arena.node';
 import { Physics } from '../physics/physics';
@@ -96,6 +97,19 @@ describe('the drifter', () => {
       input.inject.move(0, 0);
       return a.player.pos.z - Z;
     }), 0.02);
+  });
+  it('never sinks through the floor he came down on, not for a frame', async () => {
+    // (on a floor that is a box, as a roof's is: there the controller let him through now and then)
+    const low = await each(async (fps) => {
+      let low = 0;
+      for (const sprint of [false, true]) for (const high of [3.6, 3.67, 3.74]) {
+        const { frames, strike } = await roofArc(fps, sprint, high, sprint ? 0.37 : 0);
+        for (const f of frames.slice(strike)) low = Math.min(low, f.y);
+      }
+      return low;
+    });
+    got['lowest under the floor, m'] = low;
+    for (const [i, y] of low.entries()) expect(y, `at ${RATES[i]} frames a second`).toBeGreaterThan(-0.005);
   });
   it('rolls as far', async () => {
     same('roll, m', await each(async (fps) => {

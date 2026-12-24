@@ -1,6 +1,7 @@
 // The waiting crowd belongs to the quest. The scene borrows the passengers,
 // including Sam on the step, so the last shot carries over into play.
 import { Group, Mesh, Vector3 } from 'three';
+import { clearView } from '../chars/folk/still';
 import { lookFor } from '../chars/looks';
 import { crossing } from '../game/boarding-logic';
 import type { Game } from '../game/game';
@@ -31,6 +32,8 @@ export function coachPlaces(room: CoachRoom) {
   }
   return places;
 }
+
+const _him = new Vector3();
 
 export class Passengers {
   private readonly cast: Cast;
@@ -123,6 +126,7 @@ export class Boarding {
     this.pending = false;
     this.platform ??= new Platform(this.g);
     this.passengers ??= new Passengers(this.g);
+    for (const m of this.passengers.inside) clearView(m, null);
     return { platform: this.platform, riders: this.passengers };
   }
 
@@ -159,6 +163,7 @@ export class Boarding {
       p.pull = 0;
       p.sam.root.visible = p.wen.root.visible = true;
       for (const m of p.inside) m.visible = true;
+      for (const m of p.inside) clearView(m, g.gfx.camera.position, _him.copy(g.player.pos).setY(g.player.pos.y + 1.4));
       p.update(dt);
     } else if (this.passengers) {
       this.passengers.dispose();

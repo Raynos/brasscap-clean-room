@@ -29,6 +29,7 @@ import canary
 import friar
 import stable
 import shift
+import prospector
 import mags
 import hester
 import walt
@@ -319,7 +320,7 @@ OUTFITS.update(heroes.OUTFITS)
 OUTFITS.update(wicks=wicks.wicks, stranger=wicks.stranger, mags=mags.mags, hester=hester.hester, walt=walt.walt, june=june.june)
 OUTFITS.update(quest.OUTFITS)
 OUTFITS.update(deacon=boss_clothes.deacon, hobb=boss_clothes.hobb)
-OUTFITS.update(ignacio=friar.ignacio, tobias=stable.tobias, agnes=shift.agnes)
+OUTFITS.update(ignacio=friar.ignacio, tobias=stable.tobias, agnes=shift.agnes, jubal=prospector.jubal)
 OUTFITS["pim"] = canary.pim
 heads.CAPS.add("canary")
 heads.STYLES["canary"] = canary.cap
