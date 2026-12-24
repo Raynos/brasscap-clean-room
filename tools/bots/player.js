@@ -1538,9 +1538,18 @@
     if (taps.length > 40) taps.shift();
     return tap0(a);
   };
+  let jump = null;
+  let leapt = 0;
   bus.on('player:damaged', (e) => taps.push([`HIT ${e.source} ${f0(e.amount)}`, secs()]));
   setInterval(() => {
     const v = g.train.riding;
+    // (asked to: over the side once on this step, to see what the game does about it)
+    if (jump && v && P.now === jump && secs() - P.since > 25 && g.player.mode === 'move' && g.player.grounded && !g.story.playing) {
+      jump = null;
+      leapt = secs();
+      log(`over the side at ${P.now}, on purpose`);
+      g.player.launch(Math.cos(v.yaw) * 9, 5, -Math.sin(v.yaw) * 9, 0.6);
+    } else if (leapt && secs() - leapt > 1.2 && (v || secs() - leapt > 40)) (log(`${v ? 'back aboard' : 'still off the train'} ${f0(secs() - leapt)} s after, health ${f0(g.state.hp)} of ${f0(g.state.maxHp)}`), (leapt = 0));
     if (v) {
       const l = g.train.toLocal(v, pl(), new THREE.Vector3());
       trail.push(`${g.train.vehicles.indexOf(v)}:${l.x.toFixed(1)},${l.y.toFixed(1)},${l.z.toFixed(1)} ${g.player.mode}`);
@@ -1554,6 +1563,7 @@
 
   P.start = async (o = {}) => {
     const giveUp = o.giveUp ?? 900;
+    jump = o.jump || null;
     // the game's own tables, bundled beside the page by serve.sh
     P.data = await import('/.shots/data.js');
     const { SPAWNS, DUNGEON_SPAWNS, LOOT, ENEMIES } = P.data;
