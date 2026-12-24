@@ -70,6 +70,7 @@ TEMPO = {"9.10": 1.15, "13.05": 1.08, "99.30": 1.05}
 # (Ada reads eight more names just as she reads the others; and a teacher calls six in a coach that hangs in the air)
 HOW |= {f"99.{n}": "low, even, slow, reading a name" for n in range(40, 47)} | {"99.47": "low, even, slow, softer, reading a name"}
 HOW |= {"99.23": "frightened, holding himself steady for the others, firm"} | {f"99.{n}": "calling out a name, frightened, holding himself steady" for n in range(24, 30)}
+HOW |= {"12.42": "easy, warm, unhurried", "12.45": "brisk, warm, every word clear"}
 LOUD = re.compile(r"\bloud\b|shout|yell|bellow|whoop|brassy|big, flat|urgent")
 
 
@@ -224,7 +225,7 @@ def norm(s):
     s = re.sub(r"\$(\d+)", r"\1 dollars", s)
     s = re.sub(r"[-–—:]", " ", s)
     s = re.sub(r"\d+", lambda m: f" {words(int(m.group()))} ", s)
-    return " ".join(SAME.get(w, w) for w in re.sub(r"[^a-z0-9 ]", "", s).replace("a round", "around").split()).split()
+    return " ".join(SAME.get(w, w) for w in re.sub(r"[^a-z0-9 ]", "", s).replace("a round", "around").replace("mags as whiskey", "magss whiskey").split()).split()
 
 
 def errors(a, b):
