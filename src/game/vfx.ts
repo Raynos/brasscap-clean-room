@@ -994,7 +994,7 @@ export class Vfx {
     const near = at.distanceToSquared(this.eye) < 12;
     // Newest particles are visited first. Draw the flash over the smoke.
     this.burst(at, { shape: 'fire', n: near ? 1 : 2, speed: [1, 4 * k], dir: up, cone: 1.24, life: [0.24, 0.38], size: [0.69 * k, 1.02 * k], grow: 1.32, color: [5, 1.35, 0.16], drag: 2.1, up: 0.6 });
-    this.burst(at, { shape: 'smoke', n: near ? 4 : 6, speed: [2.5, 8 * k], dir: up, cone: 1.45, life: [1.4, 2.2], size: [0.54 * k, 0.94 * k], grow: 2.1, color: [0.26, 0.16, 0.13], drag: 2.4, up: 4.4, gravity: -1.1 });
+    this.burst(at, { shape: 'smoke', n: near ? 5 : 9, speed: [2.5, 8 * k], dir: up, cone: 1.45, life: [1.4, 2.2], size: [0.54 * k, 0.94 * k], grow: 2.1, color: [0.26, 0.16, 0.13], drag: 2.4, up: 4.4, gravity: -1.1 });
     this.burst(at, { shape: 'chip', n: 15, spread: 0.39 * k, speed: [5, 16 * k], life: [0.5, 1.2], size: [0.07, 0.2], color: [0.46, 0.29, 0.17], gravity: 18, drag: 0.4, up: 5 });
     this.burst(at, { shape: 'spark', n: 14, spread: 0.32 * k, speed: [7, 19], dir: up, cone: 1.39, life: [0.23, 0.6], size: [0.41, 1.14], color: [9, 4, 0.52], add: true, gravity: 15, up: 3 });
     this.ring(at, 0.5, radius * 1.25, 0.32, [5, 3.4, 1.8]);
@@ -1129,8 +1129,19 @@ export class Vfx {
       this.facets.dustFan(_v, r, p.floor, 1 + (id * 157) % 255, rgb(tint, p.r, p.g, p.b), a, this.feet, z < 14 ? this.footCount : 0);
       return;
     }
+    if (p.shape === 'smoke') {
+      // A blast's smoke: the dust's soft cut, dark, with the fire in it for its first moments. It swells and thins.
+      // (six-sided cards in two flat tones hung in the sky after a blast like blocks of concrete)
+      const r = Math.min(z * 0.16, p.s0 + (p.s1 - p.s0) * (1 - (1 - u) ** 2.4));
+      const a = 0.78 * sstep(0.45, 1.6, z) * sstep(0, 0.05, u) * (1 - sstep(0.3, 1, u));
+      if (r < 0.006 || a < 0.01) return;
+      const hot = (1 - sstep(0.02, 0.24, u)) * 1.5;
+      const light = 0.3 + 1.2 * fxLight.value;
+      this.facets.dustFan(_v, r * 1.5, p.y - 9, 1 + (id * 157) % 255, rgb(tint, p.r * light + hot, p.g * light + hot * 0.36, p.b * light + hot * 0.07), a, NO_FEET, 0);
+      return;
+    }
     const steam = p.shape === 'steam';
-    if (steam || p.shape === 'fire' || p.shape === 'smoke') {
+    if (steam || p.shape === 'fire') {
       const fire = p.shape === 'fire';
       const r = Math.min(z * 0.128, p.s0 + (p.s1 - p.s0) * Math.min(1, u * 2.3))
         * (1 - sstep(0.43, 1, u)) * sstep(0.45, 1.22, z);
