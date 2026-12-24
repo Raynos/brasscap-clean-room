@@ -361,6 +361,45 @@ const STONES = 420;
 
 /** A die thrown for two whole numbers, 0 to 1; `k`: which throw. */
 const die = (a: any, b: any, k: number) => fract(sin(a.mul(12.9898).add(b.mul(78.233)).add(k * 37.719)).mul(43758.5453));
+/**
+ * One layer of loose angular stones on the plane `p` (m), one at most to a cell of `cell` m: how much of the point a stone
+ * covers, which way its face leans there, its tone, and the dark it throws away from the sun. All sums, no texture. A stone
+ * stays inside its own cell, shadow and all, so no neighbour is asked; the rows are shifted and turned to hide the squares.
+ */
+const stoneAt = (p: any, toSun: any, cell: number, turn: number, k: number, fill: any) => {
+  const [c, s] = [Math.cos(turn), Math.sin(turn)];
+  const round = (v: any) => vec2(v.x.mul(c).sub(v.y.mul(s)), v.x.mul(s).add(v.y.mul(c)));
+  const q = round(p).div(cell).toVar();
+  const row = floor(q.y).toVar();
+  const x = q.x.add(die(row, float(0), k + 5)).toVar();
+  const id = floor(x).toVar();
+  const [a, b, e] = [die(id, row, k).toVar(), die(id, row, k + 1).toVar(), die(id, row, k + 2).toVar()];
+  const size = a.mul(0.24).add(0.2).toVar();
+  const at = vec2(x.sub(id), q.y.sub(row)).sub(0.5).sub(vec2(b, e).sub(0.5).mul(float(0.96).sub(size.mul(2)))).toVar();
+  // its own turn, and five sides, each its own way out from the middle
+  const [ca, sa] = [cos(b.mul(6.283)).toVar(), sin(b.mul(6.283)).toVar()];
+  const own = (v: any) => vec2(v.x.mul(ca).add(v.y.mul(sa)), v.y.mul(ca).sub(v.x.mul(sa)));
+  const o = own(at).toVar();
+  const o2 = own(at.add(round(toSun).mul(0.11))).toVar();
+  const best = vec3(-9, 0, 0).toVar();
+  const far = float(-9).toVar();
+  for (let j = 0; j < 5; j++) {
+    const t = j * 1.2566 + [0.2, -0.3, 0.1, 0.35, -0.25][j]!;
+    const dir = vec2(Math.cos(t), Math.sin(t));
+    const r = size.mul(fract(e.mul(3.7 + j * 2.3).add(a.mul(5))).mul(0.42).add(0.58)).toVar();
+    const d = dot(o, dir).div(r).toVar();
+    best.assign(select(d.greaterThan(best.x), vec3(d, dir), best));
+    far.assign(max(far, dot(o2, dir).div(r)));
+  }
+  const on = step(fract(a.mul(7.3)), fill).toVar();
+  const cover = on.mul(fall(0.96, 1.03, best.x)).toVar();
+  // (where its top ends: a flat slab with a rim, or all sides and hardly a top. All with the one rim they were cut gems)
+  const edge = fract(e.mul(5.3).add(b)).mul(0.56).add(0.3).toVar();
+  const side = smoothstep(edge.sub(0.03), edge.add(0.03), best.x).toVar();
+  const slope = vec2(best.y.mul(ca).sub(best.z.mul(sa)), best.y.mul(sa).add(best.z.mul(ca)));
+  const l = mix(vec2(a, e).sub(0.5).mul(0.6), slope.mul(edge.mul(0.55).add(0.25)), side).toVar();
+  return { cover, tone: b, lean: vec2(l.x.mul(c).add(l.y.mul(s)), l.y.mul(c).sub(l.x.mul(s))), dark: on.mul(fall(0.85, 1.15, far)).mul(cover.oneMinus()) };
+};
 
 /** The ground: strata on the faces, sand on the flats, roads, the mines' rock and silver, the river bed. */
 export function terrainNode(): THREE.Material {
@@ -384,6 +423,8 @@ export function terrainNode(): THREE.Material {
   const flatness = property('float', 'GroundFlat');
   /** The light of the Mother Lode's veins, by the same way. */
   const veins = property('vec3', 'LodeGlow');
+  /** How far the broken rock of a slope leans here from the slope's own way, along it and up it: each block has its own face. */
+  const lean = property('vec2', 'GroundLean');
   const strata = strataTexture();
   const detail = detailTexture();
   const D = (p: any) => texture(detail, p);
@@ -392,6 +433,7 @@ export function terrainNode(): THREE.Material {
   m.colorNode = Fn(() => {
     const wp = positionWorld;
     const n = normalWorldGeometry;
+    lean.assign(vec2(0));
     // Rock and sand are each worked out only where some of it shows, and what is drawn close by only close by: with
     // all of it asked of every pixel the ground read a hundred and forty textures, and half the frame went on it.
     // (A value that is read outside the branch it was made in has to be a `toVar`.)
@@ -556,6 +598,40 @@ export function terrainNode(): THREE.Material {
       look.mulAssign(mix(vec3(1), vec3(1.34, 1.36, 1.2), lip.mul(0.8)));
       look.mulAssign(mix(vec3(1), vec3(0.42, 0.3, 0.42), cleft));
       rock.mulAssign(mix(vec3(1), look, plain));
+    });
+    // Rock that leans back: the flared feet of the buttes, the banks by the line, the slope behind a camp. Too steep for
+    // scree and too flat for the clefts above, it was one smooth sheet of a colour at arm's length. It is the same beds,
+    // broken small and stepped: each slab has a face to the front, a back that lies flatter and holds the dust, and the
+    // dark of its own foot on the slab below. (Drawn as patches with wandering edges it was marble.)
+    const broken = smoothstep(0.1, 0.3, up).mul(fall(0.6, 0.76, up)).mul(step(vMat, 1.5)).mul(smoothstep(0.05, 0.3, skyVis)).mul(fall(60, 150, gd)).toVar();
+    If(broken.greaterThan(0.004), () => {
+      const soft = gd.mul(0.0014).add(0.012).toVar();
+      const bit = D(vec2(along.div(6.1), wp.y.div(4.7)).add(0.61)).toVar();
+      const y = wp.y.add(N(vec2(along.div(41), wp.y.div(67))).g.sub(0.5).mul(2.4)).toVar();
+      const v = y.div(0.64).add(sin(y.mul(2.7)).mul(0.24)).add(bit.g.sub(0.5).mul(0.07)).toVar();
+      const k = floor(v).toVar();
+      const f = fract(v).toVar();
+      const u = along.div(1.7).add(die(k, float(0), 21).mul(9)).add(f.sub(0.5).mul(die(k, float(3), 22).sub(0.5)).mul(0.5)).add(bit.g.sub(0.5).mul(0.03)).toVar();
+      const id = floor(u).toVar();
+      const g = fract(u).toVar();
+      const r = die(id, k, 23).toVar();
+      // (some slabs are in two)
+      const cut = die(id, k, 24).mul(0.4).add(0.3).toVar();
+      const two = step(0.4, r).toVar();
+      const mine = die(id.mul(2).add(step(cut, g).mul(two)), k, 25).toVar();
+      const crack = min(min(g, g.oneMinus()), mix(float(1), abs(g.sub(cut)), two)).mul(1.7);
+      const back = float(0.5).add(mine.mul(0.36)).toVar();
+      const tread = smoothstep(back.sub(soft), back.add(soft), f).toVar();
+      const foot = fall(0.0, mine.mul(0.16).add(0.09), f).toVar();
+      const bare = smoothstep(0.3, 0.52, N(vec2(along.div(27), wp.y.div(31)).add(0.4)).g).mul(0.7).add(0.3).mul(broken).toVar(); // here and there it is worn smooth
+      const look = vec3(mine.sub(0.5).mul(0.34).add(1)).toVar();
+      look.mulAssign(bit.g.sub(0.5).mul(0.24).add(1));
+      look.mulAssign(mix(vec3(1), vec3(1.16, 1.18, 1.16), tread));
+      look.mulAssign(mix(vec3(1), vec3(0.42, 0.32, 0.42), foot.mul(0.85)));
+      look.mulAssign(mix(vec3(1), vec3(0.48, 0.36, 0.44), fall(soft.mul(0.6), soft.mul(1.6).add(0.02), crack).mul(tread.mul(-0.5).add(1)).mul(0.85)));
+      look.mulAssign(mix(vec3(1), vec3(0.72, 0.62, 0.68), bit.r.mul(fall(9, 26, gd)).mul(0.6)));
+      rock.mulAssign(mix(vec3(1), look, bare));
+      lean.assign(vec2(mine.sub(0.5).mul(0.7).add(bit.g.sub(0.5).mul(0.3)), mix(float(-0.34), float(0.42), tread).add(bit.b.sub(0.5).mul(0.3))).mul(bare));
     });
     });
     const alb = rock.toVar();
@@ -722,23 +798,36 @@ export function terrainNode(): THREE.Material {
     const rubble = smoothstep(0.36, 0.5, leans).mul(fall(0.84, 0.93, leans)).mul(smoothstep(0.02, 0.2, flatness)).mul(step(vMat, 1.5)).mul(smoothstep(0.05, 0.3, skyVis)).toVar();
     If(rubble.greaterThan(0.01), () => {
       const from = texture(strata, vec2(0.5, yy.add(16).div(512))).level(6).rgb.toVar();
-      // (edges broken by a noise, and lit on one side and dark on the other: outlined they were a giraffe's coat)
-      const p = grainUv.add(N(grainUv.div(2.7)).rg.sub(0.5).mul(0.38)).toVar();
-      const toSun = air.sunDir.xz.normalize();
-      const big = D(p.div(17).add(0.29)).toVar();
-      const little = D(p.div(5.9).add(0.53)).toVar();
-      const bigEdge = D(p.add(toSun.mul(0.09)).div(17).add(0.29)).r.sub(big.r).toVar();
-      const littleEdge = D(p.add(toSun.mul(0.035)).div(5.9).add(0.53)).r.sub(little.r).toVar();
-      const close = fall(16, 60, gd).toVar();
       const wide = fall(120, 420, gd).toVar();
+      const close = fall(18, 60, gd).toVar();
       const chute = N(vec2(atan(sn.z, sn.x).mul(0.9).add(along.div(47)), wp.y.div(170))).g.toVar();
       const run = smoothstep(0.52, 0.66, chute).toVar();
-      const look = vec3(1).toVar();
-      look.mulAssign(big.g.sub(0.5).mul(0.55).mul(wide).mul(float(1).sub(run.mul(0.7))).add(1));
-      look.mulAssign(little.g.sub(0.5).mul(0.5).mul(close).add(1));
-      look.mulAssign(bigEdge.mul(wide).mul(float(1).sub(run)).mul(0.34).add(1));
-      look.mulAssign(littleEdge.mul(close).mul(0.3).add(1));
-      look.mulAssign(mix(vec3(1), vec3(0.6, 0.48, 0.56), big.r.mul(wide).mul(step(big.g, 0.4)).mul(0.6)));
+      // far off, the tone of whole blocks; under the stones by one's feet, what they lie on, broken small
+      const big = D(grainUv.add(N(grainUv.div(2.7)).rg.sub(0.5).mul(0.38)).div(17).add(0.29)).toVar();
+      const little = D(grainUv.div(3.7).add(0.53)).toVar();
+      const look = vec3(big.g.sub(0.5).mul(mix(float(0.55), float(0.16), close)).mul(wide).mul(float(1).sub(run.mul(0.7))).add(1)).toVar();
+      look.mulAssign(little.g.sub(0.5).mul(0.42).mul(close).add(1));
+      look.mulAssign(mix(vec3(1), vec3(0.72, 0.62, 0.7), little.r.mul(close).mul(0.4)));
+      const tilt = vec2(little.g.sub(0.5), sin(little.g.mul(19)).mul(0.5)).mul(0.4).mul(close).toVar();
+      // The stones themselves, each apart from the next, with sides, a top and the dark it throws on what it lies on. (One
+      // sheet of blocks that all met at their edges was a tiled floor, and with its edges torn by a noise the hide of a beast.)
+      If(close.greaterThan(0.01), () => {
+        const flat = n.y.greaterThan(0.6);
+        const lineX = select(abs(sn.x).greaterThan(abs(sn.z)), vec3(0, 0, 1), vec3(1, 0, 0));
+        const toSun = select(flat, air.sunDir.xz, vec2(dot(lineX, air.sunDir), air.sunDir.y));
+        const lay = (cell: number, turn: number, k: number, fill: any, seen: any) => {
+          const st = stoneAt(grainUv, toSun, cell, turn, k, fill);
+          const cover = st.cover.mul(seen).toVar();
+          look.mulAssign(st.dark.mul(seen).mul(-0.55).add(1));
+          look.assign(mix(look, mix(vec3(0.8, 0.74, 0.8), vec3(1.24, 1.2, 1.14), st.tone), cover));
+          tilt.assign(mix(tilt, st.lean, cover));
+        };
+        lay(0.4, 0.7, 31, float(0.78), fall(12, 30, gd));
+        lay(1.05, 2.25, 51, mix(float(0.62), float(0.12), run), close);
+        const w = select(flat, vec3(tilt.x, 0, tilt.y), lineX.mul(tilt.x).add(vec3(0, tilt.y, 0))).toVar();
+        const side = normalize(vec3(sn.z, 0, sn.x.negate()).add(vec3(1e-4, 0, 0)));
+        lean.addAssign(vec2(dot(w, side), dot(w, cross(sn, side))).mul(rubble));
+      });
       look.mulAssign(mix(vec3(1), vec3(0.74, 0.66, 0.74), run));
       look.mulAssign(mix(vec3(1), vec3(1.22, 1.14, 1.04), fall(0.3, 0.42, chute)));
       alb.assign(mix(alb, from.mul(1.12).mul(look), rubble.mul(0.92)));
@@ -869,6 +958,10 @@ export function terrainNode(): THREE.Material {
   m.normalNode = Fn(() => {
     const n = normalWorldGeometry;
     const soft = normalize(mix(n, normalize(vSn), flatness.mul(0.85))).toVar();
+    If(abs(lean.x).add(abs(lean.y)).greaterThan(0.002), () => {
+      const side = normalize(vec3(soft.z, 0, soft.x.negate()).add(vec3(1e-4, 0, 0)));
+      soft.assign(normalize(soft.add(side.mul(lean.x)).add(cross(soft, side).mul(lean.y))));
+    });
     If(onStreet(positionWorld).greaterThan(0.004), () => {
       soft.assign(normalize(soft.add(rutLean(positionWorld, length(positionWorld.sub(cameraPosition))))));
     });
