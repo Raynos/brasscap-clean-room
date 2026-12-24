@@ -518,7 +518,8 @@ What is left, and where to start, is in `NEXT.md`.
 - Not played: Old Thunder at his present health, a jump off the train in quest
   13. A silverback that comes up in a shaft may poke through its roof.
 - In quest 8, whoever falls off the train waits up to 74 s for it at the Halt.
-- In the opening one can stand up to 0.7 m beside a flat car's deck, in the air.
+- OPEN: in the opening one can stand up to 2 m beside a car, in the air, while the
+  train curves (three rides of three, release 2). A straight train does not show it.
 - Nothing in the shops ever has to be bought, and money piles up later on.
 - Main Street looks the same at level 2 and at level 20; one cleared camp has
   visibly changed hands.

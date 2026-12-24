@@ -3,7 +3,8 @@
 // picture, whether it moved, and then in every pass whether it is seen: twice as many as everything else there is.
 //
 // A thing marked here says it stands for good. The walk that places the scene (places.ts) goes by a group's standing
-// things once, and in each pass three is handed only those of them that are not hidden.
+// things once, and in each pass three is handed only those of them that are not hidden, and that its camera asks for:
+// the map of what moves went by the whole town, all of it on other layers.
 //
 // A body's bones are never drawn either, only what is held in a hand or worn on a head: of some seventy to a body three
 // asks each one in every pass. Here a body's first bone knows what hangs on any of them.
@@ -88,9 +89,12 @@ export function shortLists(renderer: any, scene: Object3D): void {
   const line = renderer.drawingPipeline;
   if (!line?.beginRenderList || !line.finishRenderList) return;
   let ours = false;
+  /** The layers this pass is of. */
+  let layers = -1;
   const asked = scene.onBeforeRender;
   scene.onBeforeRender = function (this: any, ...a: any[]) {
     ours = true;
+    layers = (a[2] as Object3D | undefined)?.layers.mask ?? -1;
     return (asked as any).apply(this, a);
   } as typeof scene.onBeforeRender;
   const back = (): void => {
@@ -111,7 +115,11 @@ export function shortLists(renderer: any, scene: Object3D): void {
         sorted(s);
         const short = s.short;
         let n = 0;
-        for (let i = 0; i < s.stand.length; i++) if (s.stand[i]!.visible) short[n++] = s.stand[i]!;
+        for (let i = 0; i < s.stand.length; i++) {
+          const o = s.stand[i]!;
+          // (what hangs on it may be on others)
+          if (o.visible && (o.layers.mask & layers || o.children.length)) short[n++] = o;
+        }
         for (let i = 0; i < s.loose.length; i++) short[n++] = s.loose[i]!;
         short.length = n;
         s.full = s.group.children;

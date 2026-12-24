@@ -59,6 +59,10 @@ export class Containers {
     this.off.push(onExplosion((p) => this.blast(p)));
   }
 
+  private available(def: ContainerDef): boolean {
+    return !def.ifFlag || !!this.g.state.getFlag(def.ifFlag);
+  }
+
   isClosed(id: string): boolean {
     const b = this.boxes.find((x) => x.def.id === id);
     return !!b && this.ready(b.def);
@@ -69,8 +73,13 @@ export class Containers {
     return containerReady(typeof at === 'number' ? at : at === undefined ? undefined : 0, def.refill, this.g.state.save.playSeconds);
   }
 
-  /** Put it in the world with its prompt, shut or open. */
+  /** Put it in the world (once available) with its prompt, shut or open. */
   private place(b: Box): void {
+    if (!this.available(b.def)) {
+      this.shut.get(b.def.kind)!.show(b.shut, false);
+      this.opened.get(b.def.kind)!.show(b.open, false);
+      return;
+    }
     if (!b.placed) {
       b.placed = true;
       const kind = CONTAINER_KINDS[b.def.kind];
@@ -83,7 +92,7 @@ export class Containers {
         kind: 'pickup',
         priority: 0.1,
         enabled: () => b.closed,
-        use: () => (kind.open === 'blast' ? this.locked(b) : this.open(b.def.id)),
+        use: () => (kind.open === 'blast' ? this.locked(b) : b.def.key && !this.g.state.getFlag(b.def.key) ? this.shutFast(b) : this.open(b.def.id)),
       });
     }
     this.setClosed(b, this.ready(b.def));
@@ -95,6 +104,17 @@ export class Containers {
     this.opened.get(b.def.kind)!.show(b.open, !closed);
   }
 
+  private shutFast(b: Box): void {
+    bus.emit('toast', { text: 'Locked. Somebody has the key.', kind: 'info' });
+    this.g.sound.cue('door', b.pos, 0.6);
+  }
+
+  /** Its flag was set by somebody else (what was in it has been given away): it stands open. */
+  settle(id: string): void {
+    const b = this.boxes.find((x) => x.def.id === id);
+    if (b?.placed) this.setClosed(b, this.ready(b.def));
+  }
+
   private locked(b: Box): void {
     const has = !!this.g.state.weapon('thrown');
     bus.emit('toast', { text: has ? 'Locked tight. Dynamite beside it should do.' : 'Locked tight. It would take dynamite.', kind: 'info' });
@@ -104,7 +124,7 @@ export class Containers {
   /** Open it and hand over the loot (also the console's way in). */
   open(id: string): boolean {
     const b = this.boxes.find((x) => x.def.id === id);
-    if (!b || !b.closed) return false;
+    if (!b || !b.closed || !this.available(b.def)) return false;
     const g = this.g;
     const st = g.state;
     const drops = rollLoot(containerTable(b.def), lootLevel(b.def.band, st.level), mathRandom);
@@ -138,7 +158,7 @@ export class Containers {
     let best: ContainerDef | null = null;
     let bd = Infinity;
     for (const b of this.boxes) {
-      if (!b.closed) continue;
+      if (!b.closed || !this.available(b.def)) continue;
       const d = Math.hypot(b.pos.x - x, b.pos.z - z);
       if (d < bd) {
         bd = d;
@@ -157,6 +177,10 @@ export class Containers {
     if (this.checkT > 0) return;
     this.checkT = 1;
     for (const b of this.boxes) {
+      if (!b.placed) {
+        if (this.available(b.def)) this.place(b);
+        continue;
+      }
       const dx = b.pos.x - p.x;
       const dz = b.pos.z - p.z;
       if (!b.settled && dx * dx + dz * dz < 60 * 60) {

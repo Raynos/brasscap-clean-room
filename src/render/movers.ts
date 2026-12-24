@@ -14,8 +14,6 @@ import { keyTo, type KeyHandles } from './key';
 const bodies = new Map<THREE.SkinnedMesh, number>();
 const worn = new Map<THREE.Mesh, THREE.SkinnedMesh>();
 let lastScan = -1e9;
-const _p = new THREE.Vector3();
-const _box = new THREE.Box3();
 const _inv = new THREE.Matrix4();
 const _s = new THREE.Sphere();
 /** The most a worn thing may reach from its own centre and still go with the body (m). */
@@ -30,14 +28,42 @@ type Bounded = THREE.Mesh & { boundingSphere?: THREE.Sphere | null };
  */
 export const footprints: number[] = [];
 
-function shown(o: THREE.Object3D): boolean {
-  for (let p: THREE.Object3D | null = o; p; p = p.parent) if (!p.visible) return false;
-  return true;
+/** 0 out of the scene, 1 in it and hidden, 2 in it and to be seen, 3 the same but asleep: as it was last time (chars/pace.ts). */
+function standing(o: THREE.Object3D, scene: THREE.Scene): 0 | 1 | 2 | 3 {
+  let on: 1 | 2 | 3 = 2;
+  for (let p: THREE.Object3D | null = o; p; p = p.parent) {
+    if (p === scene) return on;
+    if (!p.visible) on = 1;
+    else if (on === 2 && (p as { asleep?: number }).asleep === 1) on = 3;
+  }
+  return 0;
 }
 
-function inScene(o: THREE.Object3D, scene: THREE.Scene): boolean {
-  for (let p: THREE.Object3D | null = o; p; p = p.parent) if (p === scene) return true;
-  return false;
+/** The box about each set of bones, this frame: a body is several meshes on one set. */
+const boxes = new WeakMap<THREE.Skeleton, { at: number; box: THREE.Box3; slept?: boolean }>();
+function boneBox(s: THREE.Skeleton, frame: number, asleep: boolean): THREE.Box3 {
+  let b = boxes.get(s);
+  if (!b) boxes.set(s, (b = { at: -1, box: new THREE.Box3() }));
+  if (b.at === frame) return b.box;
+  // (once more after it lies down: the bones read here are the last frame's)
+  if (asleep && b.slept) return b.box;
+  b.slept = asleep;
+  b.at = frame;
+  let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+  const { bones } = s;
+  for (let i = 0; i < bones.length; i++) {
+    const e = bones[i]!.matrixWorld.elements;
+    const x = e[12]!, y = e[13]!, z = e[14]!;
+    if (x < x0) x0 = x;
+    if (x > x1) x1 = x;
+    if (y < y0) y0 = y;
+    if (y > y1) y1 = y;
+    if (z < z0) z0 = z;
+    if (z > z1) z1 = z;
+  }
+  b.box.min.set(x0, y0, z0);
+  b.box.max.set(x1, y1, z1);
+  return b.box;
 }
 
 function reach(m: THREE.Mesh): number {
@@ -50,6 +76,14 @@ function release(m: Bounded): void {
   m.frustumCulled = false;
   // a plain mesh reads its geometry's bound again
   if (!(m as THREE.SkinnedMesh).isSkinnedMesh) delete m.boundingSphere;
+}
+
+/** The way back from `m`, worked out once for what follows one another with the same: a body's skin, hair, coat and boots. */
+const _of = new THREE.Matrix4().set(NaN, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+function back(m: THREE.Matrix4): THREE.Matrix4 {
+  if (_of.equals(m)) return _inv;
+  _of.copy(m);
+  return _inv.copy(m).invert();
 }
 
 /** Call once a frame before the scene is drawn. */
@@ -80,20 +114,24 @@ export function boundMovers(scene: THREE.Scene, frame: number, dt = 1 / 60): voi
   let at = 0;
   // (`forEach` and counted loops: this is every body, every bone, every frame)
   bodies.forEach((pad, m) => {
-    if (!inScene(m, scene)) {
+    const is = standing(m, scene);
+    if (is === 0) {
       release(m);
       bodies.delete(m);
       return;
     }
-    _box.makeEmpty();
-    const bones = m.skeleton.bones;
-    for (let i = 0; i < bones.length; i++) _box.expandByPoint(_p.setFromMatrixPosition(bones[i]!.matrixWorld));
-    if (shown(m)) {
+    // (nobody sees it, and it is asked again before anybody does)
+    if (is === 1) return;
+    const b = boxes.get(m.skeleton);
+    const still = is === 3 && b?.slept === true && b.at !== frame;
+    const _box = boneBox(m.skeleton, frame, is === 3);
+    {
       footprints[at++] = (_box.min.x + _box.max.x) / 2;
       footprints[at++] = _box.min.y;
       footprints[at++] = (_box.min.z + _box.max.z) / 2;
       footprints[at++] = Math.max(_box.max.x - _box.min.x, _box.max.z - _box.min.z) / 2;
       footprints[at++] = m.id;
+      if (still) return;
       const h = (m.material as THREE.ShaderMaterial).uniforms as unknown as KeyHandles | undefined;
       if (h?.uKeyDir) keyTo(h, (_box.min.x + _box.max.x) / 2, (_box.min.y + _box.max.y) / 2, (_box.min.z + _box.max.z) / 2, frame, dt);
     }
@@ -101,18 +139,20 @@ export function boundMovers(scene: THREE.Scene, frame: number, dt = 1 / 60): voi
     const s = m.boundingSphere!;
     _box.getBoundingSphere(s);
     s.radius += pad + 0.5;
-    s.applyMatrix4(_inv.copy(m.matrixWorld).invert());
+    s.applyMatrix4(back(m.matrixWorld));
   });
   footprints.length = at;
   worn.forEach((b, m) => {
-    if (!bodies.has(b) || !inScene(m, scene) || reach(m) > WORN_MAX) {
+    const is = standing(m, scene);
+    if (is === 0 || !bodies.has(b) || reach(m) > WORN_MAX) {
       release(m);
       worn.delete(m);
       return;
     }
+    if (is === 1 || is === 3) return;
     // the body's sphere in the world, padded by what this thing reaches, in this thing's space
     _s.copy(b.boundingSphere!).applyMatrix4(b.matrixWorld);
     _s.radius += reach(m);
-    (m as Bounded).boundingSphere!.copy(_s).applyMatrix4(_inv.copy(m.matrixWorld).invert());
+    (m as Bounded).boundingSphere!.copy(_s).applyMatrix4(back(m.matrixWorld));
   });
 }

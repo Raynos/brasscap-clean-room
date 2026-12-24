@@ -2,6 +2,7 @@
 // more builds in turn, each served and loaded afresh, so a before and an after come from one run.
 //   JUDGE_PORT=5346 node docs/v3/checks/script.mjs [--dists=dist,.shots/dist-base] [--q=] [--do=stand,walk,ride,fight]
 //     [--secs=4] [--screen=small|phone1|mac|phone] [--slow=1] [--uncapped] [--times=1] [--shots]
+//     [--settle=3]    seconds before the first count; the phone's number (docs/v3/build/phone-budget.md) is counted from 40 on
 //     [--names[=30]]  time by function (build with `npx vite build --minify false`)
 //     [--waste]       bytes a frame by function
 //     [--ab='a|b|..'] page code run before each go at a spot, in turn, twice round: switches compared on one page
@@ -59,14 +60,17 @@ try {
   for (let t = 0; t < Number(opt('times', 1)); t++) for (const dist of dists) {
     const srv = spawn(process.execPath, [join(HERE, 'serve.mjs')], { env: { ...process.env, JUDGE_PORT: PORT, JUDGE_DIST: dist }, stdio: ['ignore', 'pipe', 'inherit'] });
     await new Promise((ok) => srv.stdout.once('data', ok));
-    const P = await B.page({ screen: opt('screen', 'small'), clock: false, slow: Number(opt('slow', 1)), before: METER });
+    const P = await B.page({ screen: opt('screen', 'small'), clock: false, slow: has('settle') ? 1 : Number(opt('slow', 1)), before: METER });
     try {
       // (the processor's own time for this thread: a crowded machine makes a frame longer, not this)
       await P.send('Performance.setTimeDomain', { timeDomain: 'threadTicks' }).catch((e) => console.log('  no thread time:', e.message));
       await P.send('Performance.enable');
       await P.open(['play', 'opening=none', 'lvl=8', 'gear', 'horse', ...opt('q', '').split('+').filter(Boolean)].join('&'), { hold: false, frames: 30 });
       await P.eval('setInterval(() => { const g = __bc.game; g.state.save.hp = g.state.maxHp; }, 200), 1');
-      await sleep(3000);
+      // (`--settle=40`: what is made ready ahead, src/render/firsts.ts, is done by then)
+      if (has('settle')) await P.slow(Number(opt('slow', 1))); // (and the world is built at full speed)
+      if (has('settle')) await P.eval(`__bc.game.player.teleport(228, __bc.game.terrain.heightAt(228, 72) + 0.2, 72, 0, true), 1`);
+      await sleep(1000 * Number(opt('settle', 3)));
       // (of all the renderers this browser has, the one at work now: the page before this one may still be going)
       const then = new Map(renderers().map((p) => [p.pid, p.t]));
       await sleep(1000);
@@ -132,7 +136,7 @@ try {
           cpu.samples.forEach((id, i) => t.set(id, (t.get(id) ?? 0) + cpu.timeDeltas[i] / 1000));
           for (const n of cpu.nodes) n.kids = (n.children ?? []).map((c) => by.get(c));
           tree(cpu.nodes[0], (n) => t.get(n.id) ?? 0, f.length, 'ms');
-          writeFileSync(join(OUT, `script-${what}.cpuprofile`), JSON.stringify({ ...cpu, nodes: cpu.nodes.map(({ kids, ...n }) => n) }));
+          for (const name of [what, `${dist.replace(/\W/g, '_')}-${what}`]) writeFileSync(join(OUT, `script-${name}.cpuprofile`), JSON.stringify({ ...cpu, nodes: cpu.nodes.map(({ kids, ...n }) => n) }));
         }
         if (waste) {
           const kids = (n) => { n.kids = n.children; n.kids.forEach(kids); };

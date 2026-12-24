@@ -23,6 +23,11 @@ export const TIGHT: readonly (readonly [string, number, number, number])[] = [
   ['the camp at 126, 372', 126, 372, 10],
   ['Main Street', 228, 84, 14],
 ];
+/** Where else the story's stages build: looked at with them only. */
+export const STAGED: typeof TIGHT = [
+  ['the Halt', 258, 212, 9],
+  ['Boot Hill', 151, 230, 14],
+];
 
 export interface LensReport {
   frames: number;

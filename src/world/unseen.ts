@@ -19,20 +19,30 @@ const SKIP = 5;
  * doubt. (An arch or a tunnel has rock over it and reads as solid; nothing in
  * the zone is seen only through one from more than 75 m, where this is asked.)
  */
-export function clear(h: HeightAt, ex: number, ey: number, ez: number, x: number, y: number, z: number): boolean {
+export const clear = (h: HeightAt, ex: number, ey: number, ez: number, x: number, y: number, z: number): boolean => blockedAt(h, ex, ey, ez, x, y, z, 0) === 0;
+
+/**
+ * How far along from the point the rock is that hides it from the eye, or 0 when the line is clear. `guess`: where it was
+ * the last time. A step on it is nearly always still there, and one look at the map does for the whole line.
+ */
+export function blockedAt(h: HeightAt, ex: number, ey: number, ez: number, x: number, y: number, z: number, guess: number): number {
   const dx = ex - x;
   const dy = ey - y;
   const dz = ez - z;
   const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
-  if (d < SKIP * 3) return true;
+  if (d < SKIP * 3) return 0;
+  if (guess > EAVES && guess < d - SKIP) {
+    const k = guess / d;
+    if (h(x + dx * k, z + dz * k) - (y + dy * k) >= OVER) return guess;
+  }
   let eaves = true;
   for (let t = SKIP; t < d - SKIP; t += t < 40 || d - t < 40 ? 3 : 6) {
     const k = t / d;
     const over = h(x + dx * k, z + dz * k) - (y + dy * k);
     if (over < OVER) eaves = false;
-    else if (!eaves || t > EAVES) return false;
+    else if (!eaves || t > EAVES) return t;
   }
-  return true;
+  return 0;
 }
 
 /** Is the eye itself under rock (a mine, a tunnel)? Then the map can say nothing of what it sees. */
