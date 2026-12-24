@@ -523,8 +523,8 @@ export class Road {
         b.v.y += Math.sin(b.t * 5 + b.up) * dt * 2;
         b.at.addScaledVector(b.v, dt);
         const yaw = Math.atan2(b.v.x, b.v.z);
-        two[0].set(b.up, b.at.x, b.at.y, b.at.z, yaw, -0.15);
-        two[1].set(b.down, b.at.x, b.at.y, b.at.z, yaw, -0.15);
+        two[0].set(b.up, b.at.x, b.at.y, b.at.z, yaw, -0.15, 1.35);
+        two[1].set(b.down, b.at.x, b.at.y, b.at.z, yaw, -0.15, 1.35);
       }
       two[0].show(b.up, b.t > 0 && !gone && up);
       two[1].show(b.down, b.t > 0 && !gone && !up);

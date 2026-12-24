@@ -351,11 +351,13 @@ export function crateModel(): THREE.BufferGeometry {
 /** A black hood let fall, with its red cord. */
 export function hoodModel(): THREE.BufferGeometry {
   const m = new MeshBuilder();
-  const cloth: Col = 0x2a2422;
-  m.blob(0, 0.05, 0, 0.3, 0.07, 0.24, 9, 3, cloth, 0);
-  m.blob(0.08, 0.12, -0.04, 0.15, 0.1, 0.13, 8, 3, shade(cloth, 1.25), 0);
-  m.rod([-0.26, 0.05, 0.1], [0.1, 0.03, 0.34], 0.018, 0.018, 5, 0x8a2f28, 0.1);
-  m.rod([0.1, 0.03, 0.34], [0.36, 0.03, 0.2], 0.018, 0.018, 5, 0x8a2f28, 0.1);
+  const cloth: Col = 0x342b2a;
+  m.blob(0, 0.06, 0, 0.42, 0.08, 0.34, 9, 3, cloth, 0);
+  m.blob(0.12, 0.17, -0.06, 0.2, 0.15, 0.18, 8, 4, shade(cloth, 1.3), 0);
+  // its mouth, turned out: the red lining
+  m.blob(0.2, 0.16, 0.08, 0.13, 0.1, 0.05, 8, 3, 0x9a3026, 0);
+  m.rod([-0.36, 0.05, 0.14], [0.12, 0.04, 0.46], 0.026, 0.026, 5, 0xa8342a, 0.1);
+  m.rod([0.12, 0.04, 0.46], [0.5, 0.04, 0.26], 0.026, 0.026, 5, 0xa8342a, 0.1);
   return done(m);
 }
 

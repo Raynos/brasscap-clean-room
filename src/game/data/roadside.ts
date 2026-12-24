@@ -149,8 +149,8 @@ export const ROADSIDE: readonly Roadside[] = [
   { id: 'mission_alms', kind: 'loot', on: ['mq05.4+'], x: 91.6, z: 240.4, y: 325.5, r: 9, play: { t: 'loot', box: 'mission_alms' } },
   {
     id: 'stair_doves', kind: 'wildlife', on: ['mq05.back'], x: 94, z: 213, y: 305.6, r: 5,
-    // (off the sill of the north slit, over your head, and out)
-    play: { t: 'burst', from: [89.5, 304.6, 213.4], to: [86.8, 308, 196], n: 12 },
+    // (off the sill of the north slit, up the stair and over your head)
+    play: { t: 'burst', from: [89.5, 305.4, 213.2], to: [101.5, 311.4, 215], n: 14 },
   },
   {
     id: 'mission_hoods', kind: 'wreck', on: ['mq05.back+'], late: true, x: 121, z: 239.4, y: 265, r: 8,
