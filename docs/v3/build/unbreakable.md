@@ -97,8 +97,8 @@ after the first ten minutes nothing may climb from quarter to quarter.
 
 | Count                       | Where                         | Result         |
 |-----------------------------|-------------------------------|----------------|
-| JS heap after collection    | GitHub, 135 minutes           | not yet        |
-| Bodies, shapes, looks       | GitHub, 135 minutes           | not yet        |
-| Sound nodes, DOM nodes      | GitHub, 135 minutes           | not yet        |
+| JS heap after collection    | GitHub, 135 minutes           | 40 min: +32 MB |
+| Bodies, shapes, looks       | GitHub, 135 minutes           | looks up 27%   |
+| Sound nodes, DOM nodes      | GitHub, 135 minutes           | 40 min, flat   |
 | Textures, buffers, bytes    | here, full window             | not yet        |
 | Longest frames              | here, full window             | not yet        |
