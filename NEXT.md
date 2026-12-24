@@ -46,13 +46,14 @@ All on GitHub.
 
 | Branch          | What it holds                                         |
 |-----------------|-------------------------------------------------------|
-| `v31/truth`     | Tests that fail when they look at nothing (8d417c24)  |
+| `v31/opening`   | A slow line starts in 20 s, not 41 (16d3a9db)         |
 | `v31/road-herd` | Real longhorns for the stampede, not finished         |
 | `v31/june`      | June beside you in her own race, not finished         |
 | `v3/fps-crowd`  | A crowd drawn in fewer calls, not finished            |
 
-`v31/truth` is ready, but it changes how every test run judges itself, so it
-was not taken in during the last hour. Merge it first, and let GitHub run it.
+`v31/opening` is the one most worth finishing. It was left out because of one
+frame of 1.1 s on a quick line that nobody could explain. What must be proved
+is at the end of `docs/v3/build/quiet-start.md` on that branch.
 
 ## 4. Tidying up, when somebody says so
 
