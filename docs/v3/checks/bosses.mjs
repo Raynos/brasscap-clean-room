@@ -4,12 +4,12 @@
 // do" is a stretch in which neither the boss nor any of its people can be hit
 // from where he stands or walked to (under the ground, shut to blows, gone, or
 // out of sight past 45 m).
-//   node docs/v3/checks/bosses.mjs [deacon|bess|hobb|crowe|thunder|lou|queen ...] [--screen=phone] [--roll=0.5] [--max=300] [--lvl=20] [--alone]
+//   node docs/v3/checks/bosses.mjs [deacon|bess|hobb|crowe|thunder|lou|queen ...] [--screen=phone] [--roll=0.5] [--max=300] [--lvl=20] [--crew]
 // --hands=person: aims late and shoots wide two times in five, as a person does: how long a fight lasts is told by this. (Else it never misses.)
 // --kit=below: the gear of four levels under; strong: three levels over, with the gear for that. (Else the kit a well-geared drifter has at the level.)
 // --speed: at the wildest moments of it (WILD) the clock is let go for 2.5 s with no cap on the frame rate, and the frames
 //   are counted in real time: use --screen=mac, a full window, through turn.sh.
-// --alone: Bess with nobody else aboard, from the red boxcar (the way up the train is its own fight, and longer than a seat).
+// Bess is fought with nobody else aboard, from the red boxcar: the way up the train is its own fight. --crew: that too.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { build } from 'esbuild';
@@ -29,8 +29,8 @@ const put = (id, v) => { const all = existsSync(FILE) ? JSON.parse(readFileSync(
 /** The story as it stands when `upTo` is taken, by the quest log's own rules. */
 const STORY = `window.__story = (upTo, take) => { const g = __bc.game, Q = g.rpg.quests, st = g.state; const M = ['mq01','mq02','mq03','mq04','mq05','mq06','mq07','mq08','mq09','mq10','mq11','mq12','mq13']; const xp = st.gainXp; st.gainXp = () => 0; try { for (const id of M.slice(0, M.indexOf(upTo))) { const d = Q.def(id); if (Q.stateOf(id) === 'done') continue; if (Q.stateOf(id) !== 'active') Q.start(d); Q.complete(d, undefined, true); } if (take) { const d = Q.def(upTo); if (Q.stateOf(upTo) !== 'active') Q.start(d); } } finally { st.gainXp = xp; } };`;
 const FOES = {
-  deacon: { id: 'boss_deacon', lvl: 7, at: [84, 336.2, 219.2, 1.57], story: 'mq05', leash: [90, 219, 9] },
-  hobb: { id: 'boss_ma_hobb', lvl: 12, at: [84.6, 18.5, 346, 3.14], story: 'mq09' },
+  deacon: { id: 'boss_deacon', lvl: 7, at: [84, 336.2, 219.2, 1.57], story: 'mq05', flags: ['scene:deacon'], leash: [90, 219, 9] },
+  hobb: { id: 'boss_ma_hobb', lvl: 12, at: [84.6, 18.5, 340, 3.14], story: 'mq09', floor: 16.5 },
   crowe: { id: 'boss_crowe', lvl: 16, at: [384, 6.3, 422, 1.57], story: 'mq12' },
   thunder: { id: 'boss_old_thunder', lvl: 20, at: [334, 251, 412, 1.57], flags: ['script:queen:wakes'] },
   lou: { id: 'elite_lariat_lou', lvl: 13, at: [370, 18, 226, 2.8], story: 'mq06' },
@@ -68,7 +68,7 @@ for (const s of ['SIGINT', 'SIGTERM']) process.on(s, async () => { await B.close
 try {
   for (const name of want.length ? want : Object.keys(FOES)) {
     const F = { ...FOES[name] };
-    if (args.includes('--alone') && F.crew) Object.assign(F, { train: 2, steps: 3, crew: false, alone: true });
+    if (!args.includes('--crew') && F.crew) Object.assign(F, { train: 2, steps: 3, crew: false, alone: true });
     if (opt('lvl')) F.lvl = Number(opt('lvl'));
     if (GEAR === 'strong') F.lvl = Math.min(20, F.lvl + 3);
     const gear = GEAR === 'below' ? '=' + (await kitAt(F.lvl - 4)) : '';
@@ -107,6 +107,10 @@ try {
           if (D.was) { D.was = false; const A = ${JSON.stringify(F.at ?? null)}; if (A) { k.at(...A); D.wait = 0; D.again = (D.again ?? 0) + 1; const x = D.boss(); if (x) { x.setAggro(true); x.alerted = true; } } }
           ${F.train !== undefined ? `// off the train: back on where he was, and it is counted
           if (!g.train.riding) { D.off = (D.off ?? 0) + dt; if (D.off > 2.5) { D.falls++; D.off = 0; const c = g.train.vehicles[seat]; g.player.teleport(c.pos.x, c.pos.y + 4.6, c.pos.z, c.yaw, true); } } else { D.off = 0; seat = g.train.vehicles.indexOf(g.train.riding); }` : ''}
+          // down off a deck: back up on it, and it is counted
+          if (${F.floor ?? 0} && p.y < ${F.floor ?? 0}) { D.off = (D.off ?? 0) + dt; if (D.off > 4) { D.falls++; D.off = 0; k.at(${(F.at ?? []).join(',')}); } }
+          // where everybody is, every ten seconds: for a fight that comes to nothing
+          if (Math.floor(D.T / 10) !== Math.floor((D.T - dt) / 10)) (D.trace ??= []).push([+(D.T - D.t0).toFixed(0), b ? +(b.hp / b.maxHp).toFixed(2) : null, b?.state ?? null, b ? [b.wpos.x, b.wpos.y, b.wpos.z].map(Math.round).join(' ') : null, [p.x, p.y, p.z].map(Math.round).join(' '), g.state.hp, k.B.shots, S ? S.phase : g.state.sceneHeld ? 'scene' : g.player.mode, g.combat.stance].join('|'));
           // can he do anything? the boss or one of its people to be hit, with a clear line or a walk
           let can = false, bossUp = false, bossSeen = false;
           const e = g.gfx.camera.position;
@@ -163,7 +167,7 @@ try {
           k.fight({ ...how, boss: '${F.id}', roll: ${ROLL}, person: ${PERSON}, sight: ${F.train === undefined}, stand: 16, stay: ${F.train !== undefined && !F.crew}, far: 70, first: ${!F.crew} });
           ${F.crew ? `// forward along the roofs, when nobody is near
           const near = g.mobs.list.some((m) => !m.dead && m.aggro && !m.invulnerable && m.wpos.distanceTo(p) < 26); const c = g.train.riding; if (c && !near) { const y = c.yaw - g.cam.yaw; __bc.input.inject.look(-Math.max(-0.1, Math.min(0.1, Math.atan2(Math.sin(y), Math.cos(y)))), 0); __bc.input.inject.move(0, 1); D.gap = g.train.toLocal(c, p, v).z; const half = (c.model?.length ?? 9) / 2; if (D.gap > half - 1.6) __bc.input.inject.tap('jump'); }` : ''}
-          if (L && Math.hypot(p.x - L[0], p.z - L[1]) > L[2]) { const y = g.cam.yaw, dx = L[0] - p.x, dz = L[1] - p.z, n = Math.hypot(dx, dz); __bc.input.inject.move(-(dx * Math.cos(y) - dz * Math.sin(y)) / n, (dx * Math.sin(y) + dz * Math.cos(y)) / n); }
+          if (L && !how.run && b?.mem.met !== 1 && Math.hypot(p.x - L[0], p.z - L[1]) > L[2]) { const y = g.cam.yaw, dx = L[0] - p.x, dz = L[1] - p.z, n = Math.hypot(dx, dz); __bc.input.inject.move(-(dx * Math.cos(y) - dz * Math.sin(y)) / n, (dx * Math.sin(y) + dz * Math.cos(y)) / n); }
         };
         return 1; })()`);
       if (F.alone) await P.eval(`(async () => { const g = __bc.game; await __k.run(1.5); for (const m of [...g.mobs.list]) if (m.def.id !== '${F.id}' && m.frame) g.mobs.despawn(m); return 1; })()`);
@@ -189,8 +193,11 @@ try {
       if (SPEED) res.speed = speed;
       res.wall = Math.round((Date.now() - t0) / 1000); res.load = load(); res.lines = P.lines.filter((l) => !/favicon|index count of 0|solid crowds/.test(l)).slice(0, 5);
       put(tag, res);
+      res.trace = JSON.parse(await P.eval('JSON.stringify(__D.trace ?? [])'));
       console.log(tag, JSON.stringify(res));
-    } catch (e) { console.log(name, 'BROKE', e.message); const had = existsSync(FILE) ? JSON.parse(readFileSync(FILE, 'utf8'))[name] : null; put(name, { ...had, broke: e.message.slice(0, 300) }); if (had) console.log('so far', JSON.stringify(had)); }
+      // (a fight nobody won is not a check that passed)
+      if (!res.dead && !SPEED) process.exitCode = 1;
+    } catch (e) { console.log(name, 'BROKE', e.message); process.exitCode = 1; const had = existsSync(FILE) ? JSON.parse(readFileSync(FILE, 'utf8'))[name] : null; put(name, { ...had, broke: e.message.slice(0, 300) }); if (had) console.log('so far', JSON.stringify(had)); }
     await P.close();
   }
 } finally { await B.close(); }
