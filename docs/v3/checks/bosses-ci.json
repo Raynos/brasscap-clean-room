@@ -1,5 +1,1 @@
-{
-  "boss": ["crowe", "lou"],
-  "kit": ["below", "right", "strong"],
-  "hands": ["person"]
-}
+{ "boss": ["crowe"], "kit": ["below"], "hands": ["person"] }
