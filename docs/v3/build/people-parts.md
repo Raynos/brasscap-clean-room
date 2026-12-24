@@ -103,3 +103,22 @@ turns a look (looks.ts) into a body, a face and a list of parts.
 - `lap skirt` is for whoever sits all through what they are there for.
 - All parts of one level share one short index: 65,535 points, and it is nearly full.
 - Look: `?foes=town`, `?foes=nine`, `?foes=nine&still`.
+
+## A head for one close look
+
+Fourteen passengers have a head of their own for the count: skin, wet eyes, lids
+and a jaw on the wardrobe's body. It shows when the lens is within 3.6 m; past
+4.2 m they are the wardrobe's again (`src/chars/folk/heads.ts`).
+
+- `tools/people/passengers.json` says who they are made of. `blend.py` takes shares
+  of two or three fitted people (`from`) and paints from others (`paint`), so nobody
+  is only one of them. Paint the clean-shaven from the clean-shaven.
+- Then `person.py <who>.json H` and `squeeze.mjs`. The work folder needs those
+  people's `H-<name>.npz` and `out/H-<name>-color.png`. Compare such a picture with
+  the one that ships before repacking a named person: a work folder may hold an old one.
+- Hair without a hat is `piled` or `short`. `tied_back` is made for under a brim.
+- One head is about 270 KB. All of them stay under 4 MB (a test), and are fetched
+  from the boarding of quest 13 on, never in the first download.
+- They use the named people's materials: no program of their own (a test).
+- `bring(key, look, seed, parent, undefined, name)`: the name in the book is the key.
+- Look: `?foes=heads&first=0&many=4&dist=1.7&at=1.55&up=0&fov=50` (`&say`: mouths).
