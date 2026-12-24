@@ -95,9 +95,12 @@ const TRY = {
   },
   async draw() {
     await start();
-    await P.eval(`(() => { const r = __bc.game.gfx.renderer, own = r._pipelines.updateForRender, bad = __bc.game.player.human.root; window.__n = 0; let one = null; bad.traverse((o) => { if (o.isMesh) one = o; }); r._pipelines.updateForRender = function (o) { if (o.object === one) { __n++; throw new Error('broken on purpose'); } return own.call(this, o); }; })()`);
+    // (the first thing of his own body that is drawn from now on)
+    await P.eval(`(() => { const g = r._geometries, own = g.updateForRender, his = __bc.game.player.human.root; window.__n = 0; let one = null; const under = (o) => { for (; o; o = o.parent) if (o === his) return true; return false; }; g.updateForRender = function (o) { if (!one && under(o.object)) one = o.object; if (o.object === one) { __n++; throw new Error('broken on purpose'); } return own.call(this, o); }; })()`.replace('const g = r.', 'const g = __bc.game.gfx.renderer.'));
     const n = await goes(2);
-    say(n > 40, `one thing that throws while it is drawn: ${n} pictures in 2 s, it was tried ${await P.eval('__n')} times`);
+    const tried = await P.eval('__n');
+    say(n > 40 && tried > 0, `one thing that throws while it is drawn: ${n} pictures in 2 s, it was tried ${tried} times`);
+    if (shots) await P.shot(join(SHOTS, 'one-thing-left-out.jpg'), { px: 0.5 });
     const was = await state();
     const t0 = Date.now();
     await P.eval(`__bc.game.gfx.pipeline.render = () => { throw new Error('all of it, on purpose'); }, 1`);
