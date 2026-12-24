@@ -12,7 +12,7 @@ import * as THREE from 'three';
 
 /** Places, and the corners and the triangles' ends each has room for. */
 export const PLACES = 24;
-const CORNERS = 3000;
+const CORNERS = 3800;
 const ENDS = 14000;
 /** Numbers a place has: tint and blow, the edge's direction and water, its colour. */
 export const ROW = 3;
