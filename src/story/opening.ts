@@ -162,6 +162,7 @@ export class Opening {
     if (from) {
       tr.jump(from.s);
       this.put(from.car, from.at);
+      g.player.yaw = from.car.yaw;
       if (from.car !== last) g.cam.director.cutTo(from.car.yaw, -0.12);
       // (he has to find his feet first)
       g.player.iframes = Math.max(g.player.iframes, 3);

@@ -260,6 +260,8 @@ const TRY = {
     await walks('the opening again');
     lines();
     // the tab closed, and Continue on the title in another
+    await P.eval(`(() => { const g = __bc.game, v = g.train.vehicles[4], d = v.model.decks[0]; g.story.opening.put(v, new __bc.THREE.Vector3(0, d.y + 0.06, -1)); })()`);
+    await sleep(1200);
     const b = JSON.parse(await P.eval(WHERE));
     await P.send('Page.navigate', { url: 'about:blank' });
     await sleep(500);
