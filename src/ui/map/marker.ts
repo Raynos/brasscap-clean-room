@@ -47,7 +47,8 @@ export function leadOn(path: readonly Step[], at: number, from: Position): Posit
       start = t > 0 ? i + 1 : i;
     }
   }
-  if (start < 0 || near > 6) return undefined;
+  // (as far off as the marker keeps its trail: given up at 6 m, the arrow turned back to a foothold long passed)
+  if (start < 0 || near > 13) return undefined;
   const wide = Math.max(1, near + 0.3);
   let best: Position | undefined;
   for (let j = start; j < path.length && !path[j]!.by; j++) {

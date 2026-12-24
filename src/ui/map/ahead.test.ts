@@ -21,6 +21,14 @@ it.each([0, 0.9, 2, 4])('keeps pointing the way of a straight run %f m beside th
   }
 });
 
+it.each([7, 10, 12.5])('never points back to a foothold passed by, %f m beside the walk', (off) => {
+  const path = line(30);
+  for (let z = 3; z < 60; z += 0.25) {
+    const to = leadOn(path, Math.max(0, Math.ceil(z / 3) - 1), { x: off, y: 0, z })!;
+    expect(to.z, `at ${z}`).toBeGreaterThanOrEqual(z);
+  }
+});
+
 it('shows a bend when it is near, and does not cut the corner from far', () => {
   // north for 12 m, then east
   const path = [...line(5), ...Array.from({ length: 6 }, (_, i) => ({ x: (i + 1) * 3, y: 0, z: 12 }) as Step)];
