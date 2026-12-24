@@ -675,6 +675,11 @@ export class Panels {
 
   // ================================================================== public
 
+  /** The shop whose counter is being looked at. */
+  get atShop(): string | null {
+    return this.mode === 'shop' ? this.shop.id : null;
+  }
+
   get isOpen(): boolean {
     return this.mode !== null || this.talk !== null;
   }

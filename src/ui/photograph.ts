@@ -16,40 +16,77 @@ function powder(): void {
   gone.onfinish = gone.oncancel = () => flash.remove();
 }
 
-/** Hold still. Null when it did not come out (no canvas to read, or nothing on it). */
-export async function photograph(g: Game): Promise<string | null> {
-  const box = document.createElement('div');
-  box.style.cssText = 'position:fixed;left:0;top:0;width:264px;height:336px;opacity:0.001;pointer-events:none;z-index:-1';
-  const canvas = document.createElement('canvas');
-  canvas.style.cssText = 'width:264px;height:336px';
-  box.append(canvas);
-  document.body.append(box);
-  powder();
-  await frame();
-  await frame();
-  const sheet = new RiderPortrait(g, canvas);
-  try {
+const timed = <T>(what: string, f: () => T): T => {
+  const start = performance.now();
+  try { return f(); } finally { performance.measure('photograph:' + what, { start }); }
+};
+
+/** The studio made ready: the rider's copy and its programs, a piece to a frame, from when the shop opens until the plate is taken or the door shuts. */
+export class Sitting {
+  private readonly box = document.createElement('div');
+  private readonly canvas = document.createElement('canvas');
+  private sheet: RiderPortrait | null = null;
+  private gone = false;
+  private readonly ready: Promise<boolean>;
+
+  constructor(private readonly g: Game) {
+    this.box.style.cssText = 'position:fixed;left:0;top:0;width:264px;height:336px;opacity:0.001;pointer-events:none;z-index:-1';
+    this.canvas.style.cssText = 'width:264px;height:336px';
+    this.box.append(this.canvas);
+    document.body.append(this.box);
+    this.ready = this.set().catch((e) => (console.warn('no sitting', e), false));
+  }
+
+  private async set(): Promise<boolean> {
+    await frame();
+    await frame();
+    if (this.gone) return false;
+    const sheet = (this.sheet = timed('stand', () => new RiderPortrait(this.g, this.canvas)));
     // (its size is told it by the page, and a coat may still be on its way to it)
     const from = performance.now();
     while (performance.now() - from < 700 || !sheet.painted) {
-      if (performance.now() - from > 12000) return null;
-      sheet.draw(1);
+      if (performance.now() - from > 12000) return false;
       await frame();
+      if (this.gone) return false;
+      timed('draw', () => sheet.draw(1));
     }
-    const small = document.createElement('canvas');
-    [small.width, small.height] = [PLATE.w, PLATE.h];
-    const c = small.getContext('2d', { willReadFrequently: true })!;
-    c.imageSmoothingQuality = 'high';
-    sheet.draw(1);
-    // (read before the frame is over: a canvas of the graphics chip is blank after it)
-    c.drawImage(canvas, 0, 0, PLATE.w, PLATE.h);
-    return greys(c.getImageData(0, 0, PLATE.w, PLATE.h).data);
-  } catch (e) {
-    console.warn('the photograph did not come out', e);
-    return null;
-  } finally {
-    sheet.dispose();
-    box.remove();
+    return true;
+  }
+
+  /** Hold still. Null when it did not come out (no canvas to read, or nothing on it). */
+  async take(): Promise<string | null> {
+    try {
+      if (!(await this.ready)) return null;
+      powder();
+      await frame();
+      await frame();
+      // (caught before the frame is over: a canvas of the graphics chip is blank after it; and read off it without holding the frame up)
+      const caught = timed('catch', () => {
+        this.sheet!.draw(1);
+        return createImageBitmap(this.canvas, { resizeWidth: PLATE.w, resizeHeight: PLATE.h, resizeQuality: 'high' });
+      });
+      const plate = await caught;
+      return timed('read', () => {
+        const small = document.createElement('canvas');
+        [small.width, small.height] = [PLATE.w, PLATE.h];
+        const c = small.getContext('2d', { willReadFrequently: true })!;
+        c.drawImage(plate, 0, 0);
+        plate.close();
+        return greys(c.getImageData(0, 0, PLATE.w, PLATE.h).data);
+      });
+    } catch (e) {
+      console.warn('the photograph did not come out', e);
+      return null;
+    } finally {
+      this.end();
+    }
+  }
+
+  end(): void {
+    if (this.gone) return;
+    this.gone = true;
+    this.sheet?.dispose();
+    this.box.remove();
   }
 }
 

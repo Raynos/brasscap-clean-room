@@ -7,7 +7,7 @@ import { bus } from '../../core/events';
 import type { Game } from '../game';
 import { buyWant, drawStake, getWant, hasWant, rungs, SAVING, saveFor, saving, shown, stakeDue, wantFlag, whyNot } from '../data/wants';
 import { input } from '../../input';
-import { photograph } from '../../ui/photograph';
+import { Sitting } from '../../ui/photograph';
 import { SPOTS, type Solid } from '../data/want-spots';
 import { stageOf } from '../data/town-stages';
 import { BED, worth } from '../data/doors';
@@ -204,6 +204,8 @@ export class Wants {
   private mare: Game['horse']['body'] | null = null;
   private sat: THREE.Vector3 | null = null;
   private posing = false;
+  /** Mags's plate made ready while the shop is open, so that taking it holds nothing up. */
+  private sitting: Sitting | null = null;
   private pumped = -9;
   private readonly rockets: Fireworks;
   /** The fiddler's: seconds until there is something to play again, and whether the drifter was by. */
@@ -289,6 +291,7 @@ export class Wants {
       return true;
     };
     bus.on('money:changed', ({ delta, total }) => this.paid(delta, total));
+    g.uiSystems.push({ update: () => this.studio() });
   }
 
   /** A place in the frame of something that stands at (x, z). */
@@ -472,10 +475,23 @@ export class Wants {
     pl.teleport(d.x, pl.pos.y + 0.03, d.z, pl.yaw);
   }
 
+  /** (while the game is held by the shop's sheet) */
+  private studio(): void {
+    const g = this.g, flag = g.state.getFlag(wantFlag('photo'));
+    const due = !this.posing && (flag === 1 || (!flag && g.rpg.panels.atShop === 'shop_saloon' && shown(g.state, getWant('photo')!)));
+    if (due) this.sitting ??= new Sitting(g);
+    else if (this.sitting) {
+      this.sitting.end();
+      this.sitting = null;
+    }
+  }
+
   /** Sit still: the plate is made on the day it is paid for (and again another time, if it did not come out). */
   private pose(): void {
     this.posing = true;
-    void photograph(this.g).then((plate) => {
+    const sitting = this.sitting ?? new Sitting(this.g);
+    this.sitting = null;
+    void sitting.take().then((plate) => {
       if (plate && this.g.state.getFlag(wantFlag('photo')) === 1) {
         this.g.state.setFlag(wantFlag('photo'), plate);
         requestSave(this.g);

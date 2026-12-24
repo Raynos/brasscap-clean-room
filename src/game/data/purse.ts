@@ -230,7 +230,7 @@ export function purse(way: Way, ladder: readonly Rung[] = []): PurseRow[] {
     pay('kills', each * ON_THE_WAY * (way === 'most' ? 1.5 : 1));
     for (const x of chests) {
       const from = Number(x.c.band.split('-')[0]);
-      if (x.open || from > level || (x.c.pending && nth < 9)) continue;
+      if (x.open || from > level) continue;
       x.open = true;
       // (one in four is walked past)
       pay('found', both(tableMoney(getLootTable(containerTable(x.c)), level)) * 0.75);

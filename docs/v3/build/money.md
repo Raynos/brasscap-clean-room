@@ -51,13 +51,13 @@ Most:
 | mq05  |  8 |  260 |   639 |   525 | 175 |  2580 |  334 |  750 |  1497 |   94 |
 | mq06  | 10 |  480 |   329 |   588 | 273 |  4251 |  424 |  750 |  3077 |  148 |
 | mq07  | 11 |  445 |   485 |     0 | 134 |  5314 |  514 |  750 |  4051 |  166 |
-| mq08  | 13 |  620 |  1036 |     0 | 222 |  7192 |  604 | 3400 |  3188 |  179 |
-| mq09  | 13 |  450 |   692 |     0 | 149 |  8484 |  694 | 3400 |  4390 |  179 |
-| mq10  | 15 |  685 |   363 |   468 | 204 | 10204 |  784 | 5300 |  4120 |  244 |
-| mq11  | 16 |  730 |   758 |   457 | 213 | 12361 |  874 | 7385 |  4102 |  259 |
+| mq08  | 13 |  620 |  1036 |   254 | 222 |  7446 |  604 | 3400 |  3442 |  179 |
+| mq09  | 13 |  450 |   692 |     0 | 149 |  8737 |  694 | 3400 |  4644 |  179 |
+| mq10  | 15 |  685 |   363 |   214 | 204 | 10203 |  784 | 5300 |  4120 |  244 |
+| mq11  | 16 |  730 |   758 |   457 | 213 | 12360 |  874 | 7385 |  4102 |  259 |
 | mq12  | 18 |  600 |  2394 |     0 | 231 | 15586 |  964 | 7385 |  7237 |  948 |
 | mq13  | 19 | 1620 |  3492 |   948 | 240 | 21886 | 1054 | 7385 | 13447 | 1118 |
-| after | 20 | 1350 |  4410 |     0 | 795 | 28441 | 1144 | 7385 | 19913 | 1118 |
+| after | 20 | 1350 |  4410 |     0 | 795 | 28441 | 1144 | 7385 | 19912 | 1118 |
 
 The purse of the real runs, on taking on quests 2 to 13: $18, $76, $127, $212, $813, $1125, $1528, $2315, $3144, $3590, $4304, $6499.
 From quest 5 on the model (what is left, and the gear) is within about 12% of
@@ -82,9 +82,9 @@ In the order it is priced to be bought:
 | The town board                |   450 | mq06        |
 | Room nine                     |   890 | mq07        |
 | A brass bed and a trunk       |   470 | mq08        |
-| A wall for your trophies      |  1300 | mq08        |
+| A wall for your trophies      |  1100 | mq08        |
 | A tune of your own            |   700 | mq13        |
-| The town clock                |  1600 | mq07        |
+| The town clock                |  1400 | mq07        |
 | Major, the tall black         |  1850 | mq03        |
 | A stake in the bank           |  6000 | mq08        |
 | The whistle, cut to your tune |  2700 | mq12        |
@@ -115,30 +115,30 @@ Road:
 | mq10  |   37 | count    |   450 |  2.3 |
 | mq11  |  327 | room     |   890 |  3.0 |
 | mq12  |  743 | room     |   890 |  0.6 |
-| mq13  |  340 | tune     |   700 |  0.4 |
+| mq13  |  540 | tune     |   700 |  0.2 |
 
 Bought: mq01 cup; mq03 bell; mq04 photo; mq05 marker, bench; mq07 gun; mq08 longcoat; mq09 pup, tack_red; mq10 piano, trough; mq11 count; mq13 room, bed, wall.
 
 Most:
 
-| After | Left | Next      | Price | Jobs |
-|-------|------|-----------|-------|------|
-| mq01  |   39 | bell      |    90 |  2.8 |
-| mq02  |  217 | bell      |    90 | -2.5 |
-| mq03  |    2 | photo     |   130 |  2.3 |
-| mq04  |   47 | bench     |   200 |  2.7 |
-| mq05  |  177 | pup       |   480 |  3.2 |
-| mq06  |  237 | trough    |   360 |  0.8 |
-| mq07  |  401 | room      |   890 |  2.9 |
-| mq08  |  688 | room      |   890 |  1.1 |
-| mq09  |  740 | room      |   890 |  0.8 |
-| mq10  | 1010 | wall      |  1300 |  1.2 |
-| mq11  |  992 | wall      |  1300 |  1.2 |
-| mq12  | 1227 | horse     |  1850 |  0.7 |
-| mq13  | 4887 | stake     |  6000 |  1.0 |
-| after |  253 | fireworks |  1500 |  1.1 |
+| After | Left | Next    | Price | Jobs |
+|-------|------|---------|-------|------|
+| mq01  |   39 | bell    |    90 |  2.8 |
+| mq02  |  217 | bell    |    90 | -2.5 |
+| mq03  |    2 | photo   |   130 |  2.3 |
+| mq04  |   47 | bench   |   200 |  2.7 |
+| mq05  |  177 | pup     |   480 |  3.2 |
+| mq06  |  237 | trough  |   360 |  0.8 |
+| mq07  |  401 | room    |   890 |  2.9 |
+| mq08  |   52 | bed     |   470 |  2.3 |
+| mq09  |  784 | wall    |  1100 |  1.8 |
+| mq10  | 1060 | clock   |  1400 |  1.4 |
+| mq11  | 1042 | clock   |  1400 |  1.4 |
+| mq12  |  412 | horse   |  1850 |  1.5 |
+| mq13  | 4072 | stake   |  6000 |  1.7 |
+| after | 2137 | whistle |  2700 |  0.5 |
 
-Bought: mq01 cup; mq03 bell; mq04 photo, marker; mq05 bench, gun, longcoat; mq06 pup, tack_red, piano; mq07 trough, count; mq10 room, bed; mq12 wall, clock; mq13 tune, horse; after stake, tack_line, whistle.
+Bought: mq01 cup; mq03 bell; mq04 photo, marker; mq05 bench, gun, longcoat; mq06 pup, tack_red, piano; mq07 trough, count; mq08 room; mq09 bed; mq10 wall; mq12 clock; mq13 tune, horse; after stake, tack_line.
 
 Not counted: the car, the debts at the bank ($4300) and the survey sheets
 ($750). Whoever buys those too is further off.
