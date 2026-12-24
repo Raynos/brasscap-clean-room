@@ -214,6 +214,22 @@ try {
       if (SPEED) res.speed = speed;
       res.wall = Math.round((Date.now() - t0) / 1000); res.load = load(); res.lines = P.lines.filter((l) => !/favicon|index count of 0|solid crowds/.test(l)).slice(0, 5);
       put(tag, res);
+      // Ma Hobb down: Wen Li is cut loose at the door of the cage, on foot and from outside, with the wharf as the fight left it
+      if (name === 'hobb' && res.dead && !SPEED) {
+        res.wen = await P.eval(`(async () => { try {
+          const g = __bc.game, Q = g.rpg.quests, p = g.player.pos, inj = __bc.input.inject, q = () => g.state.save.quests.mq09;
+          await __jc.step(60 * 12, { draw: 4 });
+          for (let i = 0; i < 6 && q().objective < 4; i++) Q.advance('mq09');
+          const from = q().objective, tr = [], shut = [];
+          const walk = async (x, z, secs, near) => { for (let i = 0; i < secs * 10 && Math.hypot(x - p.x, z - p.z) > near; i++) { await __jc.step(6, { draw: 4, each: () => { const y = g.cam.yaw, dx = x - p.x, dz = z - p.z, n = Math.hypot(dx, dz) || 1; inj.move(-(dx * Math.cos(y) - dz * Math.sin(y)) / n, (dx * Math.sin(y) + dz * Math.cos(y)) / n); } }); } inj.move(0, 0); tr.push([p.x, p.y, p.z].map((v) => +v.toFixed(2)).join(' ')); };
+          await walk(85, 338.2, 8, 0.6); await walk(89.6, 337.6, 8, 0.6); await walk(89.6, 335.6, 6, 0.5);
+          await walk(87.5, 335.5, 3, 0.3); shut.push(+p.x.toFixed(2));
+          const it = g.rpg.interact.get('wen_cage'), reach = it ? +Math.hypot(it.pos.x - p.x, it.pos.z - p.z).toFixed(2) : null, on = it?.enabled?.() ?? null;
+          for (let i = 0; i < 4 && q().state === 'active' && q().objective === from; i++) { inj.tap('interact'); await __jc.step(60, { draw: 4 }); }
+          return { from, walked: tr, doorHeldAt: shut[0], reach, on, after: [q().state, q().objective] };
+        } catch (e) { return 'BROKE ' + e.message; } })()`);
+        console.log('wen', JSON.stringify(res.wen));
+      }
       res.trace = JSON.parse(await P.eval('JSON.stringify(__D.trace ?? [])'));
       console.log(tag, JSON.stringify(res));
       // (a fight nobody won is not a check that passed)

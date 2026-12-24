@@ -7,7 +7,8 @@ import { arena } from '../arena.node';
 import { ENEMY_BY_ID } from '../data/enemies';
 import { QUESTS } from '../data/quests';
 import { SPAWNS } from '../data/spawns';
-import { WADE } from '../wade-logic';
+import { HALL } from '../crowe-logic';
+import { borne, WADE } from '../wade-logic';
 
 const COUNTED = new Set(QUESTS.flatMap((q) => q.objectives.flatMap((o) => (o.type === 'kill' ? [o.enemy].flat() : []))));
 
@@ -17,6 +18,12 @@ describe.skipIf(!hasBake())('foes at the river', () => {
     await arena({ level: 12 }); // (the browser's stand-ins, before the world asks for them)
     w = await headlessWorld();
   }, 900_000);
+
+  it("do not float in Crowe's hall, which lies lower than the river's face with the hill over it", () => {
+    for (let x = -HALL.r; x <= HALL.r; x += 2)
+      for (let z = -HALL.r; z <= HALL.r; z += 2)
+        if (Math.hypot(x, z) <= HALL.r) expect(borne(HALL.y, w.heightAt(HALL.x + x, HALL.z + z), RIVER_Y), `${x} ${z}`).toBe(HALL.y);
+  });
 
   it('wade in after the drifter with their heads over the water, those a quest counts first', async () => {
     const a = await arena({ level: 12, physics: w.physics, heightAt: w.heightAt });

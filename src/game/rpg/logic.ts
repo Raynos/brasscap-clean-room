@@ -428,11 +428,11 @@ export const SCRIPT_SPOTS: Record<string, { poi: string; dx: number; dz: number;
   amos_home: { poi: 'pruitt_homestead', dx: 5.5, dz: 1.5 },
   amos_rim: { poi: 'cliff_lift_top', dx: -6, dz: 3 },
   amos_office: { poi: 'sheriff_office', dx: 7.5, dz: 0 },
-  amos_porch: { poi: 'saloon', dx: -6.5, dz: 1.5 },
+  amos_porch: { poi: 'saloon', dx: -6.65, dz: 1.5 },
   // Sam at the winch in the cavern, on the Underhalt platform, and home at the Halt; Sato and Ada beside them
   sam_winch: { poi: 'mother_lode', dx: -4, dz: 3, yaw: SAM_WINCH.yaw },
   // (on the trackside strip, clear of its edge and of both stairs: docs/v3/build/underhalt.md)
-  sam_platform: { poi: 'underhalt', dx: -7.8, dz: 4.2, y: 21.75, yaw: 2.74 },
+  sam_platform: { poi: 'underhalt', dx: -7.5, dz: 3.9, y: 21.75, yaw: 2.74 },
   sato_platform: { poi: 'underhalt', dx: -9.4, dz: 5.1, y: 21.75, yaw: 2.41 },
   wen_platform: { poi: 'underhalt', dx: -12, dz: 2.4, y: 21.75, yaw: 1.57 },
   sam_halt: { poi: 'brasscap_halt', dx: -5.5, dz: 4.5, y: 21.75 },

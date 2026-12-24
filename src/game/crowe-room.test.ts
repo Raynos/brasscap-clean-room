@@ -60,12 +60,12 @@ describe('the steps', () => {
 });
 
 describe('another try at him', () => {
-  it('begins a step back from where they fell, not from the beginning, and not beyond his men', () => {
+  it('begins at the step where they fell, from the first fall on, and not beyond the falling of the silver', () => {
     expect(limps(1)).toBeNull();
     expect(limps(2)).toBeNull();
-    expect(limps(3)).toEqual({ hp: STEPS[0] - 0.005, from: 1 });
-    expect(limps(4)).toEqual({ hp: STEPS[1] - 0.005, from: 2 });
-    expect(limps(6)).toEqual({ hp: STEPS[1] - 0.005, from: 2 });
+    expect(limps(3)).toEqual({ hp: STEPS[1] - 0.005, from: 2 });
+    expect(limps(4)).toEqual({ hp: STEPS[2] - 0.005, from: 3 });
+    expect(limps(6)).toEqual({ hp: STEPS[2] - 0.005, from: 3 });
   });
 });
 
@@ -245,7 +245,7 @@ describe('the fight', () => {
     expect(Math.max(...runs)).toBe(LAST.runs);
   });
 
-  it('whoever fell to him behind his men finds him a step short of that, and he goes on from there', () => {
+  it('whoever fell to him behind his men finds him there again, and he goes on from there', () => {
     let m = begin(1);
     step(0.2);
     m.hp = m.maxHp * 0.5;
@@ -262,10 +262,10 @@ describe('the fight', () => {
     // (he looks up first: how long that takes is his own affair)
     for (let i = 0; i < 20 && m.state === 'notice'; i++) step(0.1);
     step(0.1);
-    expect(m.hp / m.maxHp).toBeLessThan(STEPS[0]);
-    expect(m.hp / m.maxHp).toBeGreaterThan(STEPS[1]);
-    expect(m.mem.phase).toBe(STEP.shut);
-    expect(m.mem.vent).toBe(NEED[2]!.plain);
+    expect(m.hp / m.maxHp).toBeLessThan(STEPS[1]);
+    expect(m.hp / m.maxHp).toBeGreaterThan(STEPS[2]);
+    expect(m.mem.phase).toBe(STEP.men);
+    expect(m.mem.calls! + (m.mem.menAt === undefined ? 0 : 1)).toBeGreaterThan(0);
   });
 
   it('one still on his way back is not whole yet: he is found hurt once he is; and after a second fall at the very step', () => {
