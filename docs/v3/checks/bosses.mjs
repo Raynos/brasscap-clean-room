@@ -35,7 +35,7 @@ const FOES = {
   thunder: { id: 'boss_old_thunder', lvl: 20, at: [334, 251, 412, 1.57], flags: ['script:queen:wakes'] },
   lou: { id: 'elite_lariat_lou', lvl: 10, at: [309, 17.4, 233, 1.57], story: 'mq06' },
   bess: { id: 'boss_bess', lvl: 11, train: 7, story: 'mq08', steps: 2, crew: true },
-  queen: { id: 'boss_silver_queen', lvl: 17, train: 5, story: 'mq13', steps: 2 },
+  queen: { id: 'boss_silver_queen', lvl: 17, train: 5, story: 'mq13', steps: 2, tonic: 'tonic_strong' },
 };
 
 /** By name: the moments in which there is most to draw. */
@@ -77,7 +77,7 @@ try {
       await P.open(`play&bosses=all&opening=none&lvl=${F.lvl}&gear${gear}`);
       await P.eval(KIT);
       await P.eval(STORY);
-      await P.eval(`(() => { const g = __bc.game; ${F.story ? `__story('${F.story}', true); for (let i = 0; i < ${F.steps ?? 0}; i++) g.rpg.quests.advance('${F.story}');` : ''} for (const f of ${JSON.stringify(F.flags ?? [])}) g.state.setFlag(f, 1); g.state.save.level = ${F.lvl}; g.state.revive(1); g.state.giveItem('tonic_small', 6); window.__D = { t0: 0, T: 0, wait: 0, longest: 0, waitAt: '', dead: false, deaths: 0, min: 1, kinds: {}, up: 0, seen: 0, under: 0, shut: 0, hits: 0, dmg: [], falls: 0, waits: [], hp: [] }; return 1; })()`);
+      await P.eval(`(() => { const g = __bc.game; ${F.story ? `__story('${F.story}', true); for (let i = 0; i < ${F.steps ?? 0}; i++) g.rpg.quests.advance('${F.story}');` : ''} for (const f of ${JSON.stringify(F.flags ?? [])}) g.state.setFlag(f, 1); g.state.save.level = ${F.lvl}; g.state.revive(1); g.state.giveItem('tonic_small', 6); ${F.tonic ? `g.state.giveItem('${F.tonic}', 5);` : ''} window.__D = { t0: 0, T: 0, wait: 0, longest: 0, waitAt: '', dead: false, deaths: 0, min: 1, kinds: {}, up: 0, seen: 0, under: 0, shut: 0, hits: 0, dmg: [], falls: 0, waits: [], hp: [] }; return 1; })()`);
       if (F.at) await P.eval(`(async () => { const k = __k; __bc.game.physics.ensureTerrain({ x: ${F.at[0]}, y: ${F.at[1]}, z: ${F.at[2]} }); k.at(${F.at.join(',')}); })()`);
       else await P.eval(`(() => { const g = __bc.game, v = g.train.vehicles[${F.train}]; g.player.teleport(v.pos.x, v.pos.y + 4.6, v.pos.z, v.yaw, true); g.cam.yaw = v.yaw; return 1; })()`);
       await P.eval(`(() => { const g = __bc.game, k = __k, D = __D, T = __bc.THREE, v = new T.Vector3(), w = new T.Vector3(); let seat = ${F.train ?? -1};
