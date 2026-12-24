@@ -347,6 +347,10 @@ export class Director {
       _d.copy(_f).addScaledVector(_r, q.x * h).addScaledVector(_u, q.y * v).normalize().toArray(this.dirs, n * 3);
       n++;
     }
+    // (every cast of this picture is from the one spot: what stands near it is found once)
+    let most: number = JUDGE.soon;
+    for (let k = 0; k < points.length; k++) most = Math.max(most, Math.hypot(points[k]!.x - eye.x, points[k]!.y - eye.y, points[k]!.z - eye.z) + 0.2);
+    this.drawn?.hold(eye, most);
     if (this.drawn) this.drawn.cast(eye, this.dirs, n, JUDGE.soon, this.out);
     else this.out.fill(JUDGE.soon);
     let built = 0;
@@ -391,6 +395,7 @@ export class Director {
       }
       if (ok) open++;
     }
+    this.drawn?.letGo();
     seen.sight = points.length ? open / (points.length * 3) : 1;
     seen.inside = this.physics.sphereCast(eye, _up, 0.1, 0.02, QUERY_SOLID, true) < 1e-3;
     return seen;
