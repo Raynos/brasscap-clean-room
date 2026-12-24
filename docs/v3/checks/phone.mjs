@@ -76,6 +76,12 @@ try {
           // the stages of the start, if the page marks them: milliseconds from its opening
           const workers = await P.eval('__workers');
           const stages = await P.eval("performance.getEntriesByType('mark').slice(0, 60).map((m) => [m.name, Math.round(m.startTime)])");
+          // --wire: when each file was asked for, began and was in, ms, and its KB: what waited on what
+          if (process.argv.includes('--wire')) {
+            const wire = await P.eval("performance.getEntriesByType('resource').map((r) => [Math.round(r.startTime), Math.round(r.responseStart), Math.round(r.responseEnd), Math.round(r.transferSize / 1000), r.name.replace(location.origin, '')])");
+            console.log('work', JSON.stringify(await P.eval("performance.getEntriesByType('measure').filter((m) => m.name.startsWith('startup:') || m.duration > 50).map((m) => [m.name, Math.round(m.startTime), Math.round(m.duration), m.detail])")));
+            for (const w of wire.sort((a, b) => a[0] - b[0])) console.log('wire', w.slice(0, 4).map((v) => String(v).padStart(6)).join(' '), w[4]);
+          }
           runs.push({ titleMs: when.title, titleMb: mb(titleFiles), chosenMs: when.who, playableMs: when.game, waitMs: when.game - when.who, loadBefore: before, loadAfter: load(), files: files.length, mb: mb(files), laterFiles: later.length, laterMb: mb(later), workers, stages, lines: P.lines.slice(0, 6) });
           console.log(name, JSON.stringify(runs.at(-1)));
           if (!out.length && !i) out.push({ name });

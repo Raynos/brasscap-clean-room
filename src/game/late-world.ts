@@ -40,6 +40,8 @@ export class LateWorld {
   near = false;
   /** The game is on the screen: no more than a little at a time from now on. */
   seen = false;
+  private go!: () => void;
+  private readonly leaveGiven = new Promise<void>((r) => (this.go = r));
   /** Pieces still to be let in, once it is there. */
   private held = 0;
   private gone = false;
@@ -63,6 +65,8 @@ export class LateWorld {
     const packet = await placement;
     this.near = true;
     performance.mark('boot:worker ready');
+    // (the first picture is being made ready, and every millisecond spent here is one it comes later)
+    await this.leaveGiven;
     const roads = buildRoadMask(ground);
     const { world, solids } = await inSlices(assembling(packet, terrain, physics, () => {}, line.world.dresser), slice, 'assemble');
     // (its lamps burn from now on, where the first stretch's do)
@@ -89,6 +93,11 @@ export class LateWorld {
     // (nothing could be saved while it was not known in what world)
     g.rpg.autosave?.request();
     performance.mark('boot:world ready');
+  }
+
+  /** It may be put together: before the first picture, if it was there in time; or else once that is on the screen. */
+  begin(): void {
+    this.go();
   }
 
   /** Every frame, also while the game is stopped. */

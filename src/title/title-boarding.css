@@ -1,5 +1,7 @@
 /* Punched stock, two rails and the brass head of the train. The fill
-   moves only when actual work is reported, including in reduced motion. */
+   moves only when actual work is reported, including in reduced motion.
+   The sleepers run under it all the while (`translate` alone, which the
+   browser keeps going while the page is busy): the train is not stuck. */
 #ui .boarding {
   position: absolute;
   box-sizing: border-box;
@@ -47,12 +49,29 @@
   height: 10px;
   border-block: 2px solid #46281b;
   overflow: visible;
-  background: repeating-linear-gradient(90deg, #764e2b80 0 2px, transparent 2px 8px);
   box-sizing: border-box;
+  position: relative;
 }
+#ui .boarding .bar::before, #ui .boarding .bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+#ui .boarding .bar::before {
+  clip-path: inset(0);
+  background: #764e2b1c;
+}
+#ui .boarding .bar::after {
+  right: 8px;
+  background: repeating-linear-gradient(90deg, #764e2b80 0 2px, transparent 2px 8px);
+  animation: ts-sleepers .55s linear infinite;
+}
+@keyframes ts-sleepers { from { translate: 8px; } to { translate: 0; } }
+@media (prefers-reduced-motion: reduce) { #ui .boarding .bar::after { animation: none; } }
 #ui .boarding .bar i {
   display: block;
   position: relative;
+  z-index: 1;
   background: #623216;
   height: 100%;
   width: 0;
@@ -71,6 +90,6 @@
   box-shadow: inset 0 0 0 2px #a96f26;
 }
 #ui .title-screen:not(.answered.waiting) .ts-wait { display: none; }
-#ui .title-screen.answered.waiting :is(h2, .ts-who) { display: none; }
+#ui .title-screen.answered.waiting :is(h2, .ts-same, .ts-who) { display: none; }
 #ui .title-screen.answered.waiting header { display: block; }
 #ui:has(> .title-screen) .boot.journey { visibility: hidden; }

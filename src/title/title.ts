@@ -72,6 +72,7 @@ export function openTitle(o: TitleOpts): Title {
     <div class="ts-shade"></div>
     <header><h1><span>Brasscap</span><b>Mesa</b></h1><div class="ts-notes" aria-hidden="true"><i></i><i class="s"></i><i class="s"></i><i></i></div></header>
     <h2>Who is it?</h2>
+    <p class="ts-same">The story is the same for all three. The face, the coat and the voice are your choice.</p>
     <div class="ts-who"></div>
     <button type="button" class="ts-back" data-front="back">Back</button>
     <nav><div class="msg"></div><button type="button" data-front="continue">Continue</button><button type="button" data-front="new">New game</button></nav>

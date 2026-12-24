@@ -2,7 +2,10 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { gzipSync } from 'node:zlib';
 import { splitOpening } from '../../tools/ride-ground';
+import { HeightField } from './heightfield';
+import { surveyRail } from './rail-survey';
 import { settle } from './rock-pack';
+import type { TerrainManifest } from './terrain';
 import { loadGround } from './world-files';
 
 let parts: NonNullable<ReturnType<typeof splitOpening>>;
@@ -37,7 +40,7 @@ function whole(buffers: Record<string, ArrayBuffer>) {
 it('is small: what a first ride waits for, and all of it', () => {
   const kb = Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, Math.round(v.byteLength / 1000)]));
   expect(kb.outset!, JSON.stringify(kb)).toBeLessThan(400);
-  expect(kb.survey!, JSON.stringify(kb)).toBeLessThan(250);
+  expect(kb.survey!, JSON.stringify(kb)).toBeLessThan(150);
   expect(kb.along! + kb.land!, JSON.stringify(kb)).toBeLessThan(3300);
 });
 
@@ -71,11 +74,14 @@ it.each([true, false])('delivers the baked mesh in order, waiting for all of it 
 it.each(['', 'survey.bin.gz.bin', 'exact.bin.gz.bin'])('places by the very fields that were baked, even with a bad %s', async broken => {
   const requests = serve(broken);
   const [ground, sky] = [baked('height.bin'), baked('probe.bin')];
-  let height!: ArrayBuffer, probe!: ArrayBuffer, exact!: () => Promise<void>;
-  await loadGround(true, true, (...a) => { [, height, probe, exact] = a; }, true);
+  let manifest!: TerrainManifest, height!: ArrayBuffer, probe!: ArrayBuffer, exact!: () => Promise<void>;
+  await loadGround(true, true, (...a) => { [manifest, height, probe, exact] = a; }, true);
   expect(requests).not.toContain('exact.bin.gz.bin');
   const rough = new Float32Array(height), real = new Float32Array(Uint8Array.from(ground).buffer);
-  expect(rough.every((v, i) => Math.abs(v - real[i]!) <= 1 / 512)).toBe(true);
+  expect(rough.every((v, i) => Math.abs(v - real[i]!) <= 1 / 8)).toBe(true);
+  // (and the line it is laid by is the same line all the way round)
+  const spans = (h: Float32Array) => surveyRail(new HeightField(manifest.height, h)).spans;
+  expect(spans(rough)).toEqual(spans(real));
   // (in the same memory: the card's texture and whoever holds the heights have them too)
   await exact();
   expect(ground.equals(new Uint8Array(height))).toBe(true);

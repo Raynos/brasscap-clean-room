@@ -20,6 +20,7 @@ import { Terrain } from '../world/terrain';
 import type { World } from '../world/world';
 import { assemble, survey } from '../world/assemble';
 import { inSlices } from '../world/slices';
+import { ridePath } from '../world/ride-path';
 import { LateWorld } from './late-world';
 import { prepareWorld } from '../world/prepare-world';
 import { buildRoadMask } from '../world/roads';
@@ -28,6 +29,7 @@ import { AudioBridge } from './audiobridge';
 import { CameraRig } from './camera';
 import { built, DrawnNear } from './drawn';
 import { PlantLens } from './lens';
+import { programs, readySetting } from './setting';
 import { layFirst, laySamples } from './samples';
 import { Combat } from './combat';
 import { DUNGEON_SPAWNS } from './data/dungeon-spawns';
@@ -95,6 +97,8 @@ export interface System {
 
 /** How long a first ride waits for its world when all of it is on this side of the line already, ms. */
 const MOMENT = 1500;
+/** The eyes of somebody on a carriage roof, over the rails. */
+const _roof = new THREE.Vector3(0, 5.5, 0);
 
 export class Game {
   gfx!: BaseGfx;
@@ -228,8 +232,9 @@ export class Game {
       performance.mark('boot:world ' + f);
       show();
     };
-    /** Everybody the first picture has in it, once it is known who. */
-    const bodies: Promise<unknown>[] = [];
+    /** Everybody the first picture has in it: known once the choice is made, and here once they are all in. */
+    let cast!: (bodies: Promise<unknown>[]) => void;
+    const bodies = new Promise<Promise<unknown>[]>((r) => (cast = r)).then((all) => Promise.allSettled(all));
     let placement: ReturnType<typeof prepareWorld> | undefined;
     let line: Promise<typeof import('../world/ride-world')> | undefined;
     let worldProgress = 0, showingWorld = false;
@@ -241,7 +246,7 @@ export class Game {
       const { fields, rock, exact } = g.terrain.prime(entry.answer.then(a => a.what === 'new' && !flags.has('opening')));
       line = import('../world/ride-world');
       void line.catch(() => {}); // (asked for again where it is needed)
-      ahead = Promise.allSettled([starting, lamps, rock, line]).then(() => Promise.allSettled(bodies));
+      ahead = Promise.allSettled([starting, lamps, rock, line, bodies]);
       void fields.then(() => performance.mark('boot:fields'), () => {}); // (load() reports errors)
       surveyed = ahead.then(exact);
       void surveyed.catch(() => {});
@@ -268,7 +273,6 @@ export class Game {
     const staged = stageRide && answer?.what === 'new' && !q.has('opening') && !q.has('oldbody');
     // The train only spawns cutthroats. Continue can start beside any foe.
     const lookout = staged ? bringLookout() : undefined;
-    if (lookout) bodies.push(lookout);
     const loadRider = async ({ body, look }: Drifter) => {
       try {
         const { makeFolk } = await import('../chars/folk/folk');
@@ -282,7 +286,9 @@ export class Game {
       }
     };
     const chosen = answer?.what === 'new' && !q.has('oldbody') ? loadRider(drifterOf(answer.drifter)) : undefined;
-    if (chosen) bodies.push(chosen);
+    cast([lookout, chosen].filter((p) => p !== undefined));
+    let dressed = false;
+    void bodies.then(() => (dressed = true));
     // the terrain says 0.1 with its manifest, 0.6 with its data fetched, 1 with its mesh built
     await g.terrain.load((f) => {
       performance.mark('boot:ground ' + f);
@@ -366,6 +372,16 @@ export class Game {
     g.gfx.scene.add(g.world.group);
     g.gfx.shadows.farDirty = true;
 
+    // (a slow line: whoever rides is still on their way. What they will ride through is made ready to be drawn meanwhile)
+    if (laid && !dressed) {
+      const way = ridePath(g.world.rail.portals.find((p) => p.out < 0)?.s ?? 527);
+      const eye = new THREE.Vector3(...way[6]!).add(_roof);
+      g.gfx.resize();
+      g.world.dresser.cull(eye);
+      g.terrain.cull(eye);
+      await readySetting(g.gfx, eye, new THREE.Vector3(...way[18]!).add(_roof));
+      performance.mark('boot:setting');
+    }
     if (staged || answer?.what === 'continue') await foes;
     if (entry && !entry.unchanged()) {
       // A different tab played on during the download. Show its current slot.
@@ -585,7 +601,10 @@ export class Game {
     await paint();
     // (a line so quick that the world is all but there: a moment more, and the ride begins in it)
     if (g.late && here) await Promise.race([placement, new Promise((r) => setTimeout(r, MOMENT))]);
-    if (g.late?.near) await arriving;
+    if (g.late?.near) {
+      g.late.begin();
+      await arriving;
+    }
     // Pose once using the same simulation and camera as every subsequent
     // frame. The first picture doubles as warm-up. Keep the clock stopped
     // until the GPU has finished it, including when returning to a save.
@@ -608,6 +627,7 @@ export class Game {
     g.gfx['draw'](performance.now());
     g.gfx['meter']();
     if (made) made.missed.length = 0;
+    performance.measure('startup:programs', { start: 0, detail: programs(g.gfx) });
     performance.mark('boot:settled');
     load.done('warmup');
     show();
@@ -620,7 +640,10 @@ export class Game {
     g.last = performance.now();
     requestAnimationFrame(g.frame);
     performance.mark('boot:ready');
-    if (g.late) g.late.seen = true;
+    if (g.late) {
+      g.late.seen = true;
+      g.late.begin();
+    }
     // (on a slow line the country comes before whoever is in it)
     const stands = arriving?.catch(() => {}) ?? Promise.resolve();
     if (streamFar) void g.finishLandscape(stands);

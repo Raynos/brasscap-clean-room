@@ -1,6 +1,6 @@
 // The two fields things are placed by (the height map and the baked sky), as they travel to a first ride: at once,
-// the heights to the nearest 256th of a metre and the light within sight of the line; and later the rest of both, which
-// makes them the bake's own to the last bit. Nothing is placed for good, and no save is stamped, before that.
+// the heights to the nearest 256th of a metre (away from the line, where nothing of a first ride stands, a quarter of
+// one) and the light within sight of the line; and later the rest of both, which makes them the bake's own to the last bit. Nothing is placed for good, and no save is stamped, before that.
 
 export interface Survey {
   /** Columns and rows of the height map. */
@@ -9,6 +9,8 @@ export interface Survey {
 }
 
 const PER_M = 256;
+/** Away from the line. */
+const COARSE = PER_M / 4;
 const zig = (v: number): number => (v >= 0 ? 2 * v : -2 * v - 1);
 const zag = (v: number): number => (v & 1 ? -((v + 1) / 2) : v / 2);
 
@@ -28,10 +30,10 @@ function joined(from: Uint8Array, n: number, width: number): Uint32Array {
   return words;
 }
 
-/** `near`: whether a probe of the light is within sight of the line, by its number. */
-export function packSurvey(heights: Float32Array, light: Uint8Array, { nx }: Survey, near: (probe: number) => boolean): { survey: Uint8Array; exact: Uint8Array } {
+/** `near`: whether a probe of the light is within sight of a first ride, by its number. `line`: whether a height is by the line. */
+export function packSurvey(heights: Float32Array, light: Uint8Array, { nx }: Survey, near: (probe: number) => boolean, line: (height: number) => boolean): { survey: Uint8Array; exact: Uint8Array } {
   const h = heights.length, n = light.length / 4;
-  const q = Int32Array.from(heights, (v) => Math.round(v * PER_M));
+  const q = Int32Array.from(heights, (v, i) => (line(i) ? Math.round(v * PER_M) : Math.round((v * PER_M) / COARSE) * COARSE));
   const survey = new Uint8Array(h * 3 + n * 4), exact = new Uint8Array(h * 4 + n * 4);
   planes(Uint32Array.from(q, (v, i) => zig(v - guess(q, i, nx))), 3, survey);
   const bits = new Uint32Array(heights.buffer, heights.byteOffset, h), rough = new Uint32Array(Float32Array.from(q, (v) => v / PER_M).buffer);
