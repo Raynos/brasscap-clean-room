@@ -148,6 +148,8 @@ const MAIN_QUESTS: QuestDef[] = [
     level: 2,
     requires: ['mq01'],
     giver: 'fitch',
+    // (the sheriff says "across the street" and means along it: his shop is on her own side, past the Mesa House)
+    giverAt: 'two doors down from the jail',
     turnIn: 'larkin',
     summary: 'Fitch loaned you a pair of old Navies. Learn them on Hester Pruitt\'s fence, against Amos, for a dollar. Then use them.',
     offer: say('2.01', '2.02', '2.03'),

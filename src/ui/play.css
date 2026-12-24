@@ -18,7 +18,8 @@
 /* The one physical disc can mean jump or roll. Light the one visible
    match only, including in the left-handed layout. No flashing. */
 #ui.ph:has(#story .hint.on[data-action="dodge"]) .b-dodge[data-does="dodge"],
-#ui.ph:has(#story .hint.on[data-action="jump"]) .b-dodge[data-does="jump"] {
+#ui.ph:has(#story .hint.on[data-action="jump"]) .b-dodge[data-does="jump"],
+#ui.ph.gun-new:not(.desktop) .b-wheel {
   outline: 3px solid #ffe395;
   outline-offset: 3px;
   box-shadow: 0 0 0 8px #301a0d, 0 0 18px 6px #e8a947a6;

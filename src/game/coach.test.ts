@@ -25,13 +25,32 @@ describe('coach lines follow the device in hand', () => {
     const g = {cam:{},player:{pos:{x:1,z:1}},rpg:{panels:{}},mobs:{list:[]},
       rides:{lifts:[{riding:false,aboard:()=>aboard}]},combat:{stance:'melee'},
       state:{level:4,weapon:()=>true,getFlag:(key:string)=>key!=='coach:gun',setFlag() {}},
-      hud:{root:{classList:{contains:()=>false}},messages:{hintStart:()=>true}}} as unknown as Game;
+      hud:{root:{classList:{contains:()=>false,toggle() {}}},messages:{hintStart:()=>true}}} as unknown as Game;
     const coach = new Coach(g);
     coach.update(5);
     expect(coach['now']).toBeNull();
     aboard = false;
     coach.update(.6);
     expect(coach['now']?.id).toBe('gun');
+  });
+
+  it('lights the wheel of a phone from the first gun until it has been drawn, once and for all', () => {
+    let gun = false;
+    const flags: Record<string, number> = {}, on = new Set<string>();
+    const g = {cam:{cine:{}},player:{pos:{x:1,z:1}},rpg:{panels:{}},mobs:{list:[]},combat:{stance:'melee'},
+      state:{weapon:()=>gun,getFlag:(k:string)=>flags[k],setFlag:(k:string,v:number)=>void (flags[k]=v)},
+      hud:{root:{classList:{contains:()=>false,toggle:(k:string,v:boolean)=>void (v ? on.add(k) : on.delete(k))}}}} as unknown as Game;
+    const lit = (c: Coach) => (c.update(.1), on.has('gun-new'));
+    const coach = new Coach(g);
+    expect(lit(coach)).toBe(false);
+    gun = true;
+    expect(lit(coach)).toBe(true);
+    g.combat.stance = 'gun';
+    expect(lit(coach)).toBe(false);
+    g.combat.stance = 'melee';
+    expect(lit(coach)).toBe(false);
+    // (nor after a reload)
+    expect(lit(new Coach(g))).toBe(false);
   });
 
   it('touch gets thumb words, keys and mouse get key words', () => {

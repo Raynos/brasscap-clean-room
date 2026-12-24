@@ -21,6 +21,7 @@ export interface QuestView {
   state: QuestState;
   /** Giver / turn-in NPC ids ('board', 'auto' possible). */
   giver: string;
+  giverAt?: string;
   turnIn: string;
   summary: string;
   /** All objectives; the ones after the current one are listed but not done. */

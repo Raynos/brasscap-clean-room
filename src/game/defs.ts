@@ -270,6 +270,8 @@ export interface QuestDef {
   /** Quest ids that must be complete first. */
   requires: string[];
   giver: string; // npc id, or 'board' for the bounty board, or 'auto'
+  /** Where the giver is found, for whoever has never been there: said after their name while the quest waits. */
+  giverAt?: string;
   turnIn: string; // npc id, or 'auto'
   summary: string;
   /** What the journal says instead from that step on, when a step turns the story over. */

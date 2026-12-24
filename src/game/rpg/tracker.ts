@@ -23,7 +23,7 @@ export function trackerHtml(qs: readonly QuestView[], level = Infinity, line1 = 
     let line: string;
     if (q.state === 'ready') line = `<p class="done">Return to ${esc(who(q.turnIn))}</p>`;
     // the next main quest, not yet taken: who gives it (and when)
-    else if (q.state === 'available') line = `<p>${level < q.level ? `Reach level ${q.level}, then see` : 'See'} ${esc(who(q.giver))}</p>`;
+    else if (q.state === 'available') line = `<p>${level < q.level ? `Reach level ${q.level}, then see` : 'See'} ${esc(who(q.giver) + (q.giverAt && level >= q.level ? `, ${q.giverAt}` : ''))}</p>`;
     else {
       const o = q.objectives[q.current];
       line = o ? `<p>${esc(o.text)}${o.need ? ` <b>${o.count ?? 0}/${o.need}</b>` : ''}</p>` : '';

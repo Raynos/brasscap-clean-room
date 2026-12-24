@@ -141,6 +141,18 @@ export class Coach implements System {
   /** The device the line on screen was worded for. */
   private shownFor: Device = 'touch';
 
+  /** On a phone a gun is in the wheel, and the large button stays a blade: the wheel is lit from the moment there is one till it has been drawn. */
+  private unwornGun(): void {
+    const { state, combat, hud } = this.g;
+    if (this.drawn) return;
+    this.drawn = combat.stance === 'gun' || !!state.getFlag('coach:drawn');
+    if (this.drawn) state.setFlag('coach:drawn', 1);
+    const lit = !this.drawn && !!state.weapon('ranged');
+    if (lit !== this.lit) hud.root.classList.toggle('gun-new', (this.lit = lit));
+  }
+  private drawn = false;
+  private lit = false;
+
   update(dt: number): void {
     const g = this.g;
     this.age += dt;
@@ -151,6 +163,7 @@ export class Coach implements System {
     this.lastX = p.x;
     this.lastZ = p.z;
 
+    this.unwornGun();
     const busy = !!g.cam.cine || g.rpg.panels.isOpen || g.state.dead || g.paused || !!g.mobs.inCombat ||
       !!g.story?.page.coversBanner || !!g.story?.opening.on || !!g.train?.riding ||
       !!g.rides?.lifts.some(l => l.riding || l.aboard());

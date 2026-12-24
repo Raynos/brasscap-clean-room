@@ -626,7 +626,7 @@ describe('tracking and waypoints', () => {
     // just after the hand-in the tracker is not blank: it names who gives the next step
     const next = log.tracked()[0]!;
     expect(next).toMatchObject({ id: 'mq02', state: 'available', giver: 'fitch' });
-    expect(trackerHtml(log.tracked(), st.level)).toContain('See Gideon Fitch');
+    expect(trackerHtml(log.tracked(), st.level)).toContain('See Gideon Fitch, two doors down from the jail');
     expect(log.accept('mq02')).toBe(true);
     // the loaned Navies are in hand, so the fence will take them
     expect(st.weapon('ranged')?.id).toBe('rev_navy');
