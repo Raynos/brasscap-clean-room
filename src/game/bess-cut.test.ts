@@ -9,6 +9,7 @@ import { input } from '../input';
 import { arena, DT, type Arena } from './arena.node';
 import { BESS_AT, CUT, DROPS, draw, FIRE, fireAt, gapAt, overDrop, PLACE, SIDE } from './bess-logic';
 import { BossStage } from './boss-stage';
+import { outlivesFire } from './fired-at.node';
 import type { Mob } from './mobs/mob';
 import { QuestLog } from './quests/questlog';
 import { Interactions } from './rpg/logic';
@@ -211,9 +212,7 @@ describe('Bess tears the train in two', () => {
     r.hurtTo(0);
     r.until(() => r.stage.playing?.phase === 'hold', 4);
     r.run(25);
-    expect(r.stage.playing?.phase).toBe('hold');
-    expect(r.bess().dead).toBe(false);
-    input.inject.tap('attack');
+    outlivesFire(r.bess(), r.stage, r.a.mobs, r.run);
     r.until(() => r.heard.includes('train:bess_down'), 5);
     expect(r.heard).toContain('bess_finish');
     r.until(() => !r.stage.active, 6);
@@ -379,6 +378,7 @@ describe('Bess knocks him over the side', () => {
     r.run(0.6);
     expect(feet(r, CAR.tender).y).toBeCloseTo(2.77, 1);
     r.until(() => r.stage.playing?.phase === 'hold', 6, () => r.hurtTo(0));
+    outlivesFire(r.bess(), r.stage, r.a.mobs, r.run);
   });
 
   it('every blow has more than a second of warning at the place it lands', () => {
