@@ -146,6 +146,8 @@ export class BaseGfx {
   /** Final-pass controls driven by the game. */
   readonly fx = { exposure: 1.0, bloom: 0.8, god: 0.28, vignette: 0.75, damage: 0, desat: 0, fade: 0 };
   /** What the last frame cost. */
+  /** What a phone does less of (base/tier.ts): here so that a check can turn one number and compare on one page. */
+  readonly less = share;
   readonly stat = { draws: 0, tris: 0, cpu: 0, frames: 0, lamps: 0, backend: '', tier: '', unported: 0 };
 
   private lamps: Lamps;
