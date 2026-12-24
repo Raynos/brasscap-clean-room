@@ -615,6 +615,13 @@
           await unstick('nowhere to walk to from here');
           continue;
         }
+        // (on ground the map does not join to there: as a person would, Unstuck twice, which is the hitching post; not over and over)
+        if (blocked === 4 && secs() - (P.posted ?? -999) > 120) {
+          P.posted = secs();
+          await unstick(`no way on foot to ${f0(to.x)},${f0(to.y)},${f0(to.z)}`);
+          if (!plan(to, r, o.dy ?? 3)) await unstick('and again, for the post');
+          continue;
+        }
         if (blocked > 3) return stall(`no way on foot to ${f0(to.x)},${f0(to.y)},${f0(to.z)}`), still(), false;
         // off the map a little (a crate, a kerb): shuffle and look again
         push(Math.random() - 0.5, Math.random() - 0.5);
@@ -912,6 +919,44 @@
       if (!spots.length) await sleep(1000);
     }
     return at(id) !== oi;
+  };
+  /** Not grown enough for the next job: what a person does, hunt what is near and worth it. */
+  const earn = async (level) => {
+    const L = g.state.level;
+    log(`the next job wants level ${level}: out hunting`);
+    const of = new Map(P.data.ENEMIES.map((e) => [e.id, e]));
+    const mid = (e) => { const [a, b] = e.band.split('-').map(Number); return (a + (b ?? a)) / 2; };
+    const good = P.spawns.filter((s) => {
+      const e = of.get(s.def);
+      return s.respawn !== 0 && !s.unlessFlag && !s.ifFlag && e && !e.boss && !s.def.startsWith('elite_') && Math.abs(mid(e) - L) <= 2.5;
+    });
+    const t0 = secs();
+    const been = new Set();
+    while (g.state.level < level && secs() - t0 < 700) {
+      await alive();
+      const s = good.filter((x) => !been.has(x)).map((x) => ({ x: x.x, y: x.y ?? ground(x.x, x.z), z: x.z, s: x })).sort((a, b) => flat(a, pl()) + 3 * Math.abs(a.y - pl().y) - flat(b, pl()) - 3 * Math.abs(b.y - pl().y))[0];
+      if (!s) {
+        if (!been.size) return stall('nothing near its level to hunt');
+        been.clear();
+        continue;
+      }
+      been.add(s.s);
+      await goto(s, 9, { until: () => foes(30).some((m) => sees(m)), max: 120, dy: 8 });
+      for (let k = 0; k < 6 && g.state.level < level; k++) {
+        const m = foes(34).filter(sees).sort((a, b) => a.wpos.distanceTo(pl()) - b.wpos.distanceTo(pl()))[0];
+        if (!m) break;
+        for (let t = 0; t < 300 && !m.dead && !m.gone && !g.state.dead && (sees(m) || t < 20); t++) {
+          beat(m);
+          await sleep(70);
+        }
+        still();
+        await fight();
+        await loot();
+        await sleep(30);
+      }
+      await mend();
+      await sleep(30);
+    }
   };
   const loot = async () => {
     const bags = (g.pickups.bags ?? []).filter((b) => b.live && flat(b.group.position, pl()) < 22 && Math.abs(b.group.position.y - pl().y) < 3);
@@ -1530,6 +1575,7 @@
         const oi = at(id);
         if (g.train.riding && !g.story.opening.on && (s !== 'active' || !(['mq08', 'mq13'].includes(id) || key === 'mq12.2'))) await leaveTrain();
         if (s === 'active') await step(id, oi, def.objectives[oi]);
+        else if (s === 'available' && g.state.level < def.level) await earn(def.level);
         else if (s === 'available') await talk(def.giver);
         else if (s === 'ready' && def.turnIn !== 'auto') await talk(def.turnIn);
         if (at(id) !== oi || Q.stateOf(id) !== s) P.steps.push({ key, secs: f0(secs() - P.since) });
