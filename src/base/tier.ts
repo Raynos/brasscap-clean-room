@@ -59,6 +59,9 @@ const desk = {
   /** Five reads of the maps for a dot of the picture, three near and two far, and not five of each. */
   fewReads: false,
 
+  /** Everything in the scene is looked over for what is new (base/gfx.ts `adopt`) every twentieth frame, or a part of it in each of so many. */
+  adoptIn: 1,
+
   // ---- after the picture (base/gfx.ts)
   /** The glow from two blurs and not five. */
   shortGlow: false,
@@ -95,6 +98,7 @@ const phone: Numbers = {
   castTo: 20,
   fewReads: true,
   shortGlow: true,
+  adoptIn: 20,
 };
 
 /** The numbers in force: the desk's till `setTier` says otherwise (base/gfx.ts, before anything is built or drawn). */

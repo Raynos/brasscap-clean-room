@@ -50,6 +50,7 @@ import { LampLighting } from './lamploop';
 import { litNode, surface, terrainNode, thinNode } from './mat';
 import { poolTier } from './pools';
 import { glowOf, shortGlow, whenWanted } from './thrift';
+import { Round } from './round';
 import { setTier, tier as share } from './tier';
 import { crisp, deskSize, finer, rebuild, shareFor, toLight, toTones } from './upscale';
 import { frame, fxLight, installPorts, particleTwin, unported } from './ports';
@@ -400,22 +401,26 @@ export class BaseGfx {
    * point cloud gets its quads.
    */
   private adopt(): void {
-    const twins: [THREE.Object3D, THREE.Points][] = [];
-    this.scene.traverse((o: any) => {
-      if (!o.isMesh && !o.isPoints) return;
-      const mat = o.material;
-      o.castShadow = (o.layers.mask & CASTS) !== 0 && !(mat && mat.transparent);
-      o.receiveShadow = true;
-      if (!o.isPoints || !mat || !mat.isShaderMaterial || o.userData.based) return;
-      o.userData.based = true;
-      twins.push([o.parent, o]);
-    });
-    for (const [parent, pts] of twins) {
+    this.adopting.go(share.adoptIn);
+    for (const [parent, pts] of this.twins) {
       parent.add(particleTwin(pts));
       pts.visible = false;
     }
+    this.twins.length = 0;
     this.stat.unported = unported.size;
   }
+  private readonly twins: [THREE.Object3D, THREE.Points][] = [];
+  private readonly adopting = new Round(this.scene, (o: any) => {
+    if (!o.isMesh && !o.isPoints) return;
+    const mat = o.material;
+    o.castShadow = (o.layers.mask & CASTS) !== 0 && !(mat && mat.transparent);
+    o.receiveShadow = true;
+    if (!o.isPoints || !mat || !mat.isShaderMaterial || o.userData.based) return;
+    // (taken away since the round began: it is met again when it is back)
+    if (!o.parent) return;
+    o.userData.based = true;
+    this.twins.push([o.parent, o]);
+  });
 
   /** The eye's opening: 1 under the sky, more underground. */
   /** The head of whoever a talk's close-up is on, or null: the base holds a reflector to the face. */
@@ -681,7 +686,7 @@ export class BaseGfx {
     syncProbe();
     this.lamps.update(dt, this.camera.position, time);
     this.lamps.portrait(this.portrait, this.camera, dt);
-    if (this.stat.frames % 20 === 0) this.adopt();
+    if (share.adoptIn > 1 || this.stat.frames % 20 === 0) this.adopt();
     const { u, fx, stat } = this;
     // The eye opens up underground: where the camera sees no sky the exposure rises, over a couple
     // of seconds, so a mine lit by a few lamps reads without the lamps having to be floodlights.

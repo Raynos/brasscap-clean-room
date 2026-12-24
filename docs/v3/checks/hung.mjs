@@ -3,7 +3,7 @@
 // thing it takes for clothing and is not is left out by where some body stands: gone, in full view. So in the game, for each
 // mesh: what is culled by a sphere it was given must be a body with bones, or hang on such a body, and be inside that sphere.
 //   node docs/v3/checks/hung.mjs [street|lou|bess|hobb|deacon|crowe|thunder|queen ...] [--screen=phone]
-// JUDGE_URL: the server. Ends with 1 if anything is wrong. Headless it cannot be: only the rock and the boxes are built there.
+// JUDGE_URL: the server. A foe the story has not brought there yet is put beside him. Ends with 1 if anything is wrong. Headless it cannot be: only the rock and the boxes are built there.
 import { launch } from './lib/chrome.mjs';
 
 const args = process.argv.slice(2);
@@ -70,7 +70,7 @@ try {
     const wrong = new Set();
     let last;
     for (let i = 0; i < 6; i++) {
-      await P.eval(`(async () => { const b = __bc.game.mobs.list.find((m) => m.def.id === '${foe}'); if (b) { b.setAggro(true); b.alerted = true; } await new Promise((ok) => setTimeout(ok, 2000)); return 1; })()`);
+      await P.eval(`(async () => { const g = __bc.game, p = g.player.pos; let b = ${foe ? `g.mobs.list.find((m) => m.def.id === '${foe}')` : 'null'}; if (!b && ${i === 1 && !!foe}) b = g.mobs.spawn('${foe}', p.x + 6, p.y + 0.3, p.z); if (b) { b.setAggro(true); b.alerted = true; } await new Promise((ok) => setTimeout(ok, 2000)); return 1; })()`);
       last = JSON.parse(await P.eval(`JSON.stringify(${LOOK})`));
       for (const w of last.wrong) wrong.add(w);
     }
