@@ -4,7 +4,7 @@
 // each mesh is cut once into clumps of a few dozen triangles with a box round
 // each, so a ray meets a handful of them. Nothing is copied but the boxes.
 import * as THREE from 'three';
-import { tier } from '../base/tier';
+import { ownRange } from '../world/blocks';
 import { PLANT_KIND } from '../world/lens-logic';
 
 /** Triangles to a clump (they are laid down object by object, so a clump is a small thing or part of one). */
@@ -16,11 +16,14 @@ interface Drawn {
   mesh: THREE.Mesh;
   pos: Float32Array;
   index: ArrayLike<number> | null;
+  /** Where its own corners begin in the list (a piece of a block has the whole block's: world/blocks.ts), and how many triangles they make. */
+  from: number;
   tris: number;
-  /** Clump boxes, six numbers each; made the first time the lens comes near. */
+  /** Clump boxes, six numbers each; made the first time the lens comes near while it is shown. */
   boxes: Float32Array | null;
-  /** The boxes of its pinches. */
+  /** The boxes of its pinches, and how many of them are made. */
   fine: Float32Array | null;
+  done: number;
   /** The whole mesh, in its own space. */
   centre: THREE.Vector3;
   radius: number;
@@ -41,6 +44,9 @@ const nearOf = (): Near => ({ d: null as unknown as Drawn, at: new THREE.Matrix4
 
 /** How much further than asked the zone reaches, metres, and for how many askings it is good. */
 const ZONE = { room: 1.5, asks: 40 } as const;
+
+/** What is cut ahead of the lens: triangles a frame, how far off, metres, and how far it goes before it is looked for again. */
+const AHEAD = { tris: 4000, reach: 30, step: 3 } as const;
 
 const _inv = new THREE.Matrix4();
 const _m = new THREE.Matrix4();
@@ -84,14 +90,17 @@ export class DrawnNear {
       const p = g.attributes.position as THREE.BufferAttribute | undefined;
       if (!p || !(p.array instanceof Float32Array) || (p as unknown as { isInterleavedBufferAttribute?: boolean }).isInterleavedBufferAttribute) return;
       if (!g.boundingSphere) g.computeBoundingSphere();
+      const [from, count] = ownRange(g);
       const mat = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as THREE.Material;
       this.list.push({
         mesh,
         pos: p.array,
         index: g.index ? g.index.array : null,
-        tris: (g.index ? g.index.count : p.count) / 3,
+        from,
+        tris: count / 3,
         boxes: null,
         fine: null,
+        done: 0,
         centre: g.boundingSphere!.center,
         radius: g.boundingSphere!.radius,
         double: mat.side === THREE.DoubleSide,
@@ -104,7 +113,9 @@ export class DrawnNear {
 
   /** Something of what is drawn has been folded away or put back (world/dress.ts `staged`): its boxes are cut again when next asked for. */
   recut(): void {
-    for (const d of this.list) d.boxes = d.fine = null;
+    for (const d of this.list) (d.boxes = d.fine = null), (d.done = 0);
+    this.job = null;
+    this.seenAll = -1;
     this.wide = -1;
     this.cuts++;
   }
@@ -113,25 +124,75 @@ export class DrawnNear {
     return this.list.length;
   }
 
-  private cut(d: Drawn): Float32Array {
-    d.fine = this.boxes(d, PINCH);
-    return (d.boxes = this.boxes(d, CLUMP));
+  /** What is being cut ahead, and where the lens was when nothing near it was left to cut. */
+  private job: Drawn | null = null;
+  private readonly done = new THREE.Vector3();
+  /** (of how many meshes; -1: look again) */
+  private seenAll = -1;
+
+  /**
+   * Cut a little of what the lens may come near next, the nearest first: a house is some 50,000 triangles, 12 ms on a
+   * phone in the frame he walked up to it. (Whatever is not cut when it is asked for is cut then, whole.)
+   */
+  ahead(eye: THREE.Vector3): void {
+    if (this.job?.boxes) this.job = null;
+    if (!this.job) {
+      if (this.seenAll === this.list.length && this.done.distanceToSquared(eye) < AHEAD.step ** 2) return;
+      let best = Infinity;
+      for (let q = 0; q < this.list.length; q++) {
+        const d = this.list[q]!;
+        if (d.boxes || !shown(d.mesh)) continue;
+        // (copies and cars are small shapes: soon done, wherever they stand)
+        const off = d.moves || (d.mesh as THREE.InstancedMesh).isInstancedMesh ? AHEAD.reach / 2 : _c.copy(d.centre).applyMatrix4(d.mesh.matrixWorld).distanceTo(eye) - d.radius;
+        if (off < AHEAD.reach && off < best) (best = off), (this.job = d);
+      }
+      if (!this.job) {
+        this.done.copy(eye);
+        this.seenAll = this.list.length;
+        return;
+      }
+    }
+    const d = this.job;
+    this.pinches(d, d.done + AHEAD.tris / PINCH);
+    if (d.done * PINCH >= d.tris) {
+      this.cut(d);
+      this.job = null;
+    }
   }
 
-  private boxes(d: Drawn, size: number): Float32Array {
-    const n = Math.ceil(d.tris / size);
-    const b = new Float32Array(n * 6);
+  private cut(d: Drawn): Float32Array {
+    const f = this.pinches(d, Infinity);
+    // (a clump is four pinches, and its box the box of theirs)
+    const each = (CLUMP / PINCH) * 6;
+    const b = new Float32Array(Math.ceil(f.length / each) * 6);
+    for (let c = 0, k = 0; k < f.length; c += 6, k += each) {
+      for (let j = 0; j < 6; j++) b[c + j] = f[k + j]!;
+      for (let q = k + 6, to = Math.min(f.length, k + each); q < to; q += 6)
+        for (let j = 0; j < 3; j++) {
+          if (f[q + j]! < b[c + j]!) b[c + j] = f[q + j]!;
+          if (f[q + j + 3]! > b[c + j + 3]!) b[c + j + 3] = f[q + j + 3]!;
+        }
+    }
+    return (d.boxes = b);
+  }
+
+  /** The boxes of its pinches up to `most` of them, going on from where it was left. */
+  private pinches(d: Drawn, most: number): Float32Array {
+    const all = Math.ceil(d.tris / PINCH);
+    const n = Math.min(all, most);
+    const b = (d.fine ??= new Float32Array(all * 6));
+    const ix = d.index;
     const p = d.pos;
-    for (let c = 0; c < n; c++) {
+    for (let c = d.done; c < n; c++) {
       let x0 = Infinity;
       let y0 = Infinity;
       let z0 = Infinity;
       let x1 = -Infinity;
       let y1 = -Infinity;
       let z1 = -Infinity;
-      const to = Math.min(d.tris, (c + 1) * size) * 3;
-      for (let i = c * size * 3; i < to; i++) {
-        const v = (d.index ? d.index[i]! : i) * 3;
+      const to = d.from + Math.min(d.tris, (c + 1) * PINCH) * 3;
+      for (let i = d.from + c * PINCH * 3; i < to; i++) {
+        const v = (ix ? ix[i]! : i) * 3;
         const x = p[v]!;
         const y = p[v + 1]!;
         const z = p[v + 2]!;
@@ -142,8 +203,15 @@ export class DrawnNear {
         if (z < z0) z0 = z;
         if (z > z1) z1 = z;
       }
-      b.set([x0, y0, z0, x1, y1, z1], c * 6);
+      const k = c * 6;
+      b[k] = x0;
+      b[k + 1] = y0;
+      b[k + 2] = z0;
+      b[k + 3] = x1;
+      b[k + 4] = y1;
+      b[k + 5] = z1;
     }
+    d.done = Math.max(d.done, n);
     return b;
   }
 
@@ -174,8 +242,6 @@ export class DrawnNear {
     this.n = 0;
     this.held.copy(eye);
     this.reach = far;
-    this.left = tier.cutMost;
-    this.short = false;
     if (++this.asked > ZONE.asks || this.middle.distanceTo(eye) + far > this.wide || this.sum !== this.copies() || this.stirred()) this.survey(eye, far + ZONE.room);
     for (let i = 0; i < this.zoned; i++) {
       const z = this.zone[i]!;
@@ -197,13 +263,11 @@ export class DrawnNear {
         z.clumps = -1;
         z.at.copy(m.matrixWorld);
         if (im.isInstancedMesh) z.at.multiply(_m.fromArray(im.instanceMatrix.array, i * 16));
-        if (!touches(d, z.at, eye, far) || !this.mayCut(d)) continue;
+        if (!touches(d, z.at, eye, far)) continue;
         this.near[this.n++] = z;
         t++;
       }
     }
-    // (asked again next time, for those that were left)
-    if (this.short) this.wide = -1;
   }
 
   /** Copies are laid out afresh now and then: one number for all of them. */
@@ -249,21 +313,8 @@ export class DrawnNear {
     }
   }
 
-  /** Triangles that may still be cut into boxes in this asking, and whether something was left for the next. */
-  private left = 0;
-  private short = false;
-  private mayCut(d: Drawn): boolean {
-    if (d.boxes) return true;
-    if (this.left <= 0) {
-      this.short = true;
-      return false;
-    }
-    this.left -= d.tris;
-    return true;
-  }
-
   private take(d: Drawn, at: THREE.Matrix4, copy: boolean, eye: THREE.Vector3, far: number): void {
-    if (!touches(d, at, eye, far) || !this.mayCut(d)) return;
+    if (!touches(d, at, eye, far)) return;
     const z = (this.zone[this.zoned] ??= nearOf());
     z.d = d;
     z.copy = copy;
@@ -272,7 +323,13 @@ export class DrawnNear {
     const reach = far / (Math.sqrt(e[0]! * e[0]! + e[1]! * e[1]! + e[2]! * e[2]!) || 1);
     _o.copy(eye);
     if (!at.equals(IDENTITY)) _o.applyMatrix4(_inv.copy(at).invert());
-    const b = d.boxes ?? this.cut(d);
+    // (what is not shown is cut when it is: a house of another chapter, a far block with the lens among its pieces)
+    const b = d.boxes ?? (shown(d.mesh) ? this.cut(d) : null);
+    if (!b) {
+      z.clumps = -1;
+      this.zoned++;
+      return;
+    }
     let n = 0;
     for (let c = 0, k = 0; k < b.length; c++, k += 6) if (within(b, k, _o.x, _o.y, _o.z, reach)) z.which[n++] = c;
     z.clumps = n;
@@ -376,7 +433,8 @@ export class DrawnNear {
         if (this.hitsBox(i, b, k)) this.clump(d, c, i);
       }
     }
-    for (let i = 0; i < n; i++) out[i] = Math.min(out[i]!, best[i]! * scale);
+    // (only what was met: `far` taken into a scaled mesh's space and back comes out a hair short, and a clear ray read as stopped)
+    for (let i = 0; i < n; i++) if (best[i]! < Math.fround(out[i]! / scale)) out[i] = Math.min(out[i]!, best[i]! * scale);
   }
 
   /** Ray `i` against the triangles of clump `c` (Moller and Trumbore; a face turned away is not drawn). */
@@ -395,8 +453,8 @@ export class DrawnNear {
     const dx = this.dir[i * 3]!;
     const dy = this.dir[i * 3 + 1]!;
     const dz = this.dir[i * 3 + 2]!;
-    const to = Math.min(d.tris, (c + 1) * PINCH) * 3;
-    for (let t = c * PINCH * 3; t < to; t += 3) {
+    const to = d.from + Math.min(d.tris, (c + 1) * PINCH) * 3;
+    for (let t = d.from + c * PINCH * 3; t < to; t += 3) {
       this.looked++;
       const a = (ix ? ix[t]! : t) * 3;
       const u = (ix ? ix[t + 1]! : t + 1) * 3;
