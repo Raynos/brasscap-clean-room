@@ -34,8 +34,11 @@ export function creditLines(): { cls: string; words: string }[] {
   return all.filter((l) => l.words);
 }
 
-/** The scene's clock, seconds: the street alone, the page goes up over it, and the street alone again. */
-export const CREDITS = { up: 2.2, down: 45, end: 48 } as const;
+/**
+ * The scene's clock, seconds: the street alone, the page goes up over it while the light goes and the lamps stay, and the
+ * street alone again. Then from below Sam's four notes, the last that is heard; and black.
+ */
+export const CREDITS = { up: 2.2, down: 45, four: 46.6, black: 52, end: 54 } as const;
 /** They come once somebody has walked through the town: this far on foot in all, or this long in it, and still in it. */
 export const STROLL = { metres: 48, secs: 80, street: { x: 228, z: 92, r: 75 } } as const;
 

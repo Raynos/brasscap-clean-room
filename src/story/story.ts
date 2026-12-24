@@ -650,9 +650,9 @@ export class Story implements System, Stage {
       case 'nothing':
         return this.page.black(1, 0.6);
       case 'here':
+        // (the whistle has its own event: with one here as well there were two of them, a third of a second apart)
         this.page.roll(null);
-        this.page.black(0, 2);
-        return this.signal();
+        return this.page.black(0, 2);
     }
   }
 

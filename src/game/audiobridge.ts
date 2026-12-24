@@ -2,6 +2,7 @@
 // the procedural audio engine (src/audio), and drives the listener, music
 // state, ambience beds, positioned loops (river, campfires) and the
 // low-health heartbeat from where the player is.
+import { CREDITS } from '../story/credits';
 import { COUNT } from '../story/roll';
 import { ease } from './frames';
 import * as THREE from 'three';
@@ -706,6 +707,8 @@ export class AudioBridge implements System {
   private storyBeat(): 'run' | 'count' | 'theme' | 'silence' | 'ending_home' | null {
     const g = this.game;
     if (this.hushed > 0 || g.story?.stopped || NO_MUSIC.has(g.story?.director.scene?.id ?? '')) return 'silence';
+    // (the last of all: four notes on a whistle, and nothing round them)
+    if (g.story?.director.scene?.id === 'credits' && g.story.director.t > CREDITS.down - 2) return 'silence';
     const q = g.state.save.quests;
     if (q['mq12']?.state === 'active' && q['mq12'].objective === 10) return 'run';
     const end = q['mq13'];
