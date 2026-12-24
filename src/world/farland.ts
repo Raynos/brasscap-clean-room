@@ -5,6 +5,7 @@ import { MAP_N } from './far';
 import { lidOf } from './far-lid';
 import { farFile, farSizes } from './world-files';
 import { cornersOf, standFor } from './unseen';
+import { Bunch, type Bunched } from '../render/bunch';
 
 export interface FarManifest {
   verts: number;
@@ -81,6 +82,12 @@ export async function createFarland(far?: FarManifest): Promise<THREE.Group> {
   return group;
 }
 
+/** Slices whose points and triangles lie in one geometry's: each from `from` in its triangles, `base` in its points. */
+function together(meshes: THREE.Mesh[], whole: THREE.BufferGeometry, at: { from: number; base: number }[]): void {
+  const bunch = Bunch.over(whole, meshes.map((m, i) => ({ index: m.geometry.index!, ...at[i]! })));
+  for (const m of meshes) (m as unknown as Bunched).bunch = bunch;
+}
+
 async function fill(group: THREE.Group, far: FarManifest): Promise<void> {
   const sizes = farSizes(far);
   const bin = (name: keyof typeof sizes) => farFile(name, sizes[name]);
@@ -100,20 +107,25 @@ async function fill(group: THREE.Group, far: FarManifest): Promise<void> {
   map.needsUpdate = true;
 
   const rockMat = mat.farRockNode(map);
-  for (const p of far.pieces) {
+  const rock = (vo: number, v: number, io: number, i: number): THREE.BufferGeometry => {
     // x, y, z and the height in the rock, side by side
-    const four = new THREE.InterleavedBuffer(new Float32Array(posB, p.vo * 16, p.v * 4), 4);
+    const four = new THREE.InterleavedBuffer(new Float32Array(posB, vo * 16, v * 4), 4);
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.InterleavedBufferAttribute(four, 3, 0));
     geo.setAttribute('bed', new THREE.InterleavedBufferAttribute(four, 1, 3));
-    geo.setAttribute('att', new THREE.BufferAttribute(new Uint8Array(attB, p.vo * 4, p.v * 4), 4, true));
-    geo.setIndex(new THREE.BufferAttribute(new Uint16Array(idxB, p.io * 2, p.i), 1));
-    group.add(slice(new THREE.Mesh(geo, rockMat), 'far mesas'));
-  }
+    geo.setAttribute('att', new THREE.BufferAttribute(new Uint8Array(attB, vo * 4, v * 4), 4, true));
+    geo.setIndex(new THREE.BufferAttribute(new Uint16Array(idxB, io * 2, i), 1));
+    return geo;
+  };
+  const rocks = far.pieces.map((p) => slice(new THREE.Mesh(rock(p.vo, p.v, p.io, p.i), rockMat), 'far mesas'));
+  if (rocks.length) group.add(...rocks);
+  // (the slices in view are drawn as one: render/bunch.ts)
+  together(rocks, rock(0, far.verts, 0, far.indices), far.pieces.map((p) => ({ from: p.io, base: p.vo })));
 
   const plainMat = mat.farPlainNode(map);
   const pos = new THREE.BufferAttribute(new Float32Array(posB, far.verts * 16, far.plain.v * 3), 3);
   const idx = new Uint16Array(idxB, far.indices * 2);
+  const plains: THREE.Mesh[] = [];
   for (const s of far.plain.sectors) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', pos);
@@ -121,7 +133,12 @@ async function fill(group: THREE.Group, far: FarManifest): Promise<void> {
     const mesh = slice(new THREE.Mesh(geo, plainMat), 'far plain');
     mesh.renderOrder = -900;
     group.add(mesh);
+    plains.push(mesh);
   }
+  const plain = new THREE.BufferGeometry();
+  plain.setAttribute('position', pos);
+  plain.setIndex(new THREE.BufferAttribute(idx, 1));
+  together(plains, plain, far.plain.sectors.map((s) => ({ from: s.io, base: 0 })));
   // (the plain has no depth, and beside the canyon it must hide what lies below it)
   const lidMat = mat.farLidNode();
   for (const side of [0, 1]) {

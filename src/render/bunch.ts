@@ -85,6 +85,13 @@ export class Bunch {
     return b;
   }
 
+  /** For geometries whose buffers lie in one already: the whole, and where in it each one's list of triangles begins. */
+  static over(geo: THREE.BufferGeometry, parts: { index: THREE.BufferAttribute; from: number; base: number }[]): Bunch {
+    const b = new Bunch();
+    for (const { index, from, base } of parts) b.windows.set(index, { geo, from, base });
+    return b;
+  }
+
   /** Tell the card of what has changed in the windows since the last pass. */
   sync(id: number): void {
     if (this.synced === id) return;
