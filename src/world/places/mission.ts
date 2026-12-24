@@ -48,15 +48,22 @@ export function candle(m: MeshBuilder, x: number, y: number, z: number, h = 0.16
 
 /** The flock's banner: ox-blood cloth on a cross-pole, a brass bell painted on it. Hangs from (x, y, z), facing local +z. */
 export function banner(m: MeshBuilder, x: number, y: number, z: number, w = 1.0, h = 2.2): void {
-  HELD.push({ at: m.matrix(), x, y, z, w, h });
+  HELD.push({ at: m.matrix(), x, y, z, make: (n) => bannerCloth(n, x, y, z, w, h) });
+}
+/** A strip of the same red, tied on: `w` wide, `h` long, `t` through. */
+export function strip(m: MeshBuilder, x: number, y: number, z: number, w: number, h: number, t: number, col: Col = CLOTH): void {
+  HELD.push({ at: m.matrix(), x, y, z, make: (n) => n.box(x, y, z, w, h, t, col, 0) });
 }
 /** Where they hang: they go with the Deacon (won.ts), and so are built together, apart from what they hang on. */
-const HELD: { at: THREE.Matrix4; x: number; y: number; z: number; w: number; h: number }[] = [];
+const HELD: { at: THREE.Matrix4; x: number; y: number; z: number; make: (m: MeshBuilder) => unknown }[] = [];
 function banners(d: Dresser): void {
   const o = new THREE.Vector3();
-  for (const { at, x, y, z, w, h } of HELD.splice(0)) {
+  for (const { at, x, y, z, make } of HELD.splice(0)) {
     o.set(x, y, z).applyMatrix4(at);
-    d.place(o.x, o.z, 0, (m) => bannerCloth(m.push().setMatrix(at), x, y, z, w, h).pop(), o.y);
+    d.place(o.x, o.z, 0, (m) => {
+      make(m.push().setMatrix(at));
+      m.pop();
+    }, o.y);
   }
 }
 function bannerCloth(m: MeshBuilder, x: number, y: number, z: number, w: number, h: number): MeshBuilder {

@@ -105,7 +105,7 @@ export function missionWon(d: Dresser): void {
     d.place(126.5, 238, E, (m) => {
       for (const s of [-1, 1]) {
         m.push().translate(s * 2.75, 6.1, 0.2);
-        drop(m, 1.15, 3.7, s + 3);
+        drop(m, 1.15, 3.4, s + 3);
         m.pop();
         flowerTub(m, s * 3.4, 0.02, 0.65, 4 + s);
       }
@@ -113,6 +113,7 @@ export function missionWon(d: Dresser): void {
       brassBell(m, 0.3);
       m.pop();
       lanterns(m, [-3.6, 5.9, 0.6], [3.6, 5.9, 0.6], 0.55, 1.1);
+      d.sign(m, 'The Mission', -2.75, 2.05, 0.09, 1.66, 0.54, { ...CLOTH, sub: 'Open · Wipe your boots' });
     }, d.ground.heightAt(126.6, 238) + 0.05);
 
     // ---- the tower: a cloth down every face of it, and strings of lanterns from the belfry to the edge of the rock

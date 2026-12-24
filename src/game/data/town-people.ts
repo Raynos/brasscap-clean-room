@@ -72,7 +72,7 @@ const ring = (x: number, z: number, r: number, n = 10): Spot[] => Array.from({ l
 export const PARTS: readonly Part[] = [
   // ---- 1. held: three who have nothing to do, and look at the ground while they do it
   { id: 'reads-board', from: 1, to: 1, look: HAND!, at: { x: 232.7, z: 92.9 }, yaw: 2.72, act: 'bowed' },
-  { id: 'reads-board-too', from: 1, to: 1, look: SHE!, wears: 0x6a5a4c, at: { x: 232.2, z: 114.6 }, yaw: E + 0.35, act: 'bowed' },
+  { id: 'reads-board-too', from: 1, to: 1, look: SHE!, wears: 0x6a5a4c, at: { x: 225.3, z: 114.4 }, yaw: S + 0.5, act: 'bowed' },
   { id: 'turned-out', from: 1, to: 1, look: HER!, wears: 0x5c5a5e, at: { x: 222.9, z: 76.2 }, yaw: E - 0.3, act: 'bowed' },
 
   // ---- 2. mending: everybody who can hold a hammer
