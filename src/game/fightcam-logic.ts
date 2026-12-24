@@ -49,6 +49,17 @@ export function turnBy(off: number, quiet: number, dt: number, mouse = false): n
   return Math.sign(off) * over * Math.min(1, dt * rate);
 }
 
+/** Walked away from: further round than this from the way the stick points, radians. */
+const AWAY = 1.2;
+/**
+ * Are they going away from the foe, or past him? Then the view is let be. The way the view looks is the way they
+ * walk: turned to the coyote at their heels, somebody who only held W ran in a ring round it, and never got away.
+ * `x`, `y`: the stick (x to the right). `off`: the foe's bearing from the middle of the picture.
+ */
+export function leaving(x: number, y: number, off: number): boolean {
+  return Math.hypot(x, y) > 0.3 && Math.abs(wrap(off - Math.atan2(-x, y))) > AWAY;
+}
+
 /** Extra boom and lift for a foe this tall and this wide (a man is about 1.8 by 0.4). */
 export function frameFor(height: number, radius: number, dist: number): { back: number; up: number } {
   const big = Math.max(0, height - 2.2) * 0.85 + Math.max(0, radius - 0.7) * 1.5;

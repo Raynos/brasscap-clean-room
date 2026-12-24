@@ -133,7 +133,7 @@ const MAIN_QUESTS: QuestDef[] = [
       event('script', 'opening:hand', 'Reach Sam on the engine'),
       talk('sato', 'Talk to Kenji Sato'),
       event('ride:ended', 'long_drop', 'Ride the lift behind the station', { where: 'brasscap_halt' }),
-      talk('amos', 'Take the coffee'),
+      talk('amos', 'Speak to Deputy Amos Clay'),
       reach('saloon', 'Go up Main Street to the sheriff', 16),
       talk('larkin', 'Tell the sheriff what Sato counted'),
     ],

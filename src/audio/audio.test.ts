@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { audioErrors } from './core';
 import { Engine, LoopProxy } from './engine';
+import { STING_IDS } from './stings';
 import { LOOP_NAMES, MUSIC_STATES, SFX_NAMES, type TrainSound } from './types';
 
 let liveConnected = 0;
@@ -308,6 +309,23 @@ describe('audio engine', () => {
     expect(eng.stats().voices).toBe(0);
     expect(eng.remark(words, near)).toBe(false);
     expect(audioErrors).toEqual([]);
+  });
+
+  it('plays every hit of music and the held breath, and lets all of it go', () => {
+    const ctx = new MockCtx();
+    const eng = new Engine(ctx as unknown as AudioContext);
+    eng.setMusic('queen');
+    run(ctx, eng, 1);
+    for (const id of STING_IDS) {
+      eng.hold(true);
+      run(ctx, eng, 5);
+      eng.sting(id);
+      run(ctx, eng, 7.5);
+    }
+    eng.setMusic('silence');
+    run(ctx, eng, 12);
+    expect(audioErrors).toEqual([]);
+    expect(eng.stats()).toMatchObject({ voices: 0, music: 0 });
   });
 
   it('victory returns to the previous state', () => {

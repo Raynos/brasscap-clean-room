@@ -16,8 +16,16 @@ as it is.
 | Spare    |  1 ms | Nobody's. Ask the lead                         |        |
 
 **The one number:** ms a frame on Main Street, standing, by
-`docs/v3/checks/script.mjs` (processor time, so the Mac's load does not count):
-phone upright, slowed 4 times. Every report starts with it, before and after.
+`docs/v3/checks/script.mjs` (all the thread does): phone upright, slowed 4
+times. Every report starts with it, before and after.
+
+**How it is measured:** old and new in one run, in both orders, three times;
+give all three pairs. It is processor time, and still the Mac's load counts:
+one old build read from 42.9 to 51.5 ms in one evening (23 Dec 2026), so a
+number is never set against one from another run. Count from 40 s after the
+start: until then things are being made ready ahead (`ahead` in
+`src/render/firsts.ts`, some 5.6 ms a frame), which nobody pays who has stood
+there a while. The 47 ms above has that in it.
 
 **The second wall:** the graphics chip. A phone's is some 8 to 10 times slower
 than this Mac's, so a phone frame may take at most 1.8 ms here (`gpu` p10 of

@@ -24,8 +24,7 @@ export type Lie = (x: number, z: number) => number;
 export { face };
 
 /** The middle of each post of a porch `w` wide: whole bays of about 2.6 m. */
-export function postLines(w: number): number[] {
-  const n = Math.max(2, Math.round(w / 2.6));
+export function postLines(w: number, n = Math.max(2, Math.round(w / 2.6))): number[] {
   return Array.from({ length: n + 1 }, (_, i) => -w / 2 + 0.14 + ((w - 0.28) * i) / n);
 }
 
@@ -310,6 +309,8 @@ export interface PorchSpec {
   cover: Cover;
   roof?: Col;
   seed: number;
+  /** Its bays, where they are not to be counted by its width: an even number puts a post before the door. */
+  bays?: number;
 }
 
 /** What the caller needs to know of a porch once it stands. */
@@ -342,7 +343,7 @@ export function porch(m: MeshBuilder, s: PorchSpec): PorchMade {
   const hb = 0.25;
   const y0 = fl + s.head; // under the beam
   const yB = y0 + hb; // on top of it
-  const at = postLines(w);
+  const at = postLines(w, s.bays);
   const col = s.post;
   for (let i = 0; i < at.length; i++) {
     const x = at[i]!;

@@ -3,6 +3,7 @@
 // It is the real train on the real loop, held at one speed with its own crew
 // kept off. Until the hand on the cord has been seen nobody dies and nobody
 // leaves: a fall is caught. Then Bess, the river, and Sato's bank.
+import { ease } from '../game/frames';
 import { comesOn } from '../chars/folk/cast';
 import * as THREE from 'three';
 import { disposeTree, retire } from '../render/dispose';
@@ -15,7 +16,7 @@ import { lookFor } from '../chars/looks';
 import { atmo } from '../render/atmosphere';
 import { lights, type PointLight } from '../render/lit';
 import { rideSpeed } from '../world/ride-path';
-import { ahead, DOWN_FOR, ducked, FLOOR, lost, type OpeningMode, RUN, startS, TELL, WARN } from './opening-logic';
+import { ahead, DOWN_FOR, ducked, FLOOR, IDLE, lost, type OpeningMode, RUN, startS, TELL, WARN } from './opening-logic';
 import type { Story } from './story';
 
 const _v = new THREE.Vector3();
@@ -31,6 +32,9 @@ const DUST = 0.5;
 const HAZE = 0.0016;
 /** Which cars the lookouts stand on (from the engine: 0), and how far along. */
 const LOOKOUTS: readonly [car: number, z: number][] = [[5, 0.5], [3, 0], [2, 1]];
+
+/** The tops of the freight on a flatcar that one can spring from, front to back (rolling.ts `cargo`): x, y, z on the car. */
+const CASES: readonly (readonly [number, number, number])[] = [[-0.4, 1.86, 1.9], [0.6, 1.75, -2.2]];
 
 /** The lens at the drifter's shoulder, in front of the cupola. */
 const CLOSE = { rank: 'ride', arm: 2.1, lift: 0.2 } as const;
@@ -49,6 +53,12 @@ export class Opening {
    * started in that short gap would flash, disappear and then return. */
   waitingForCue = false;
   private walked = false;
+  /** The words for the first steps, as they stand on the picture ('' while they do not). */
+  private told = '';
+  /** How long this body has stood with nothing asked of it and nobody near (s); the voice has called; who is on the way. */
+  private stood = 0;
+  private urged = false;
+  private comer: Mob | null = null;
   /** Off the train; the bank is next. */
   private wet = false;
   private t = 0;
@@ -122,6 +132,7 @@ export class Opening {
     this.mouth = g.world.rail.portals.find((p) => p.out < 0)?.s ?? 527;
     if (mode === 'river') {
       this.wet = true;
+      this.st.cast.ahead?.('sato_bank', lookFor('sato'), 31);
       this.st.later(less(3.4), () => {
         this.st.commit('hand');
       });
@@ -155,9 +166,10 @@ export class Opening {
     const cue = less(2.6);
     this.st.later(cue + 0.6, () => {
       this.waitingForCue = false;
-      if (!this.walked && !this.st.page.names)
-        this.st.page.hint('Go on', g.hud.root.classList.contains('ph') ? 'Slide left thumb up' : 'Get to Sam on the engine', 3.5, null, 'move');
+      this.teach();
     });
+    // who this is, and who is up front; then somebody sees them
+    this.st.later(cue + 0.2, () => this.st.bark('103.01'));
     this.st.later(cue + 2.9, () => this.st.bark('1.01'));
     this.st.later(cue + 5, () => comesOn('sato_bank', this.g.gfx));
   }
@@ -204,7 +216,7 @@ export class Opening {
     const pl = g.player;
     const dark =g.world.rail.kindAt(g.train.s - 30) === 'tunnel' && !this.wet;
     const want = dark ? 1 : 0;
-    this.boring += (want - this.boring) * 0.06;
+    this.boring += (want - this.boring) * ease(0.06, this.g.realDt);
     const yaw = (g.train.riding ?? g.train.loco).yaw;
     const cam = g.gfx.camera.position;
     const [rim, fill] = this.bore as [PointLight, PointLight];
@@ -241,6 +253,73 @@ export class Opening {
     this.offFor = 0;
   }
 
+  /** How one walks, in the words of whatever is in this player's hands, up until they have done it. */
+  private teach(): void {
+    if (this.walked || this.waitingForCue || this.st.page.names) return;
+    const how = this.st.keyName('move');
+    if (this.st.page.hinting && this.told === how) return;
+    this.told = how;
+    this.st.page.hint('Get to Sam on the engine', how, 600, null, 'move');
+  }
+
+  /** Nobody is left to stand on a roof and wonder: they are called to, and then one of the lookouts comes for them. */
+  private idle(dt: number): void {
+    const g = this.g;
+    if (this.waitingForCue || !g.train.riding) return;
+    const near = this.guarding;
+    this.stood = near || Math.hypot(input.moveX, input.moveY) > 0.25 ? 0 : this.stood + dt;
+    if (this.stood > IDLE.call && !this.urged) {
+      this.urged = true;
+      this.st.bark('103.02');
+    }
+    if (this.stood > IDLE.come && !this.comer) {
+      const p = g.player.pos;
+      this.comer = this.fighters.filter((m) => !m.dead && !m.gone && m.frame).sort((a, b) => a.wpos.distanceToSquared(p) - b.wpos.distanceToSquared(p))[0] ?? null;
+      if (this.comer) this.st.bark('103.03');
+    }
+    if (this.comer) this.come(this.comer);
+  }
+
+  /** The next car on the way to the rider: along the roof, over the freight, and across the gap. */
+  private come(m: Mob): void {
+    const tr = this.g.train;
+    if (m.dead || m.gone || !m.frame) return void (this.comer = null);
+    if (m.going) return;
+    const to = tr.vehicles.indexOf(tr.riding!);
+    const at = tr.vehicles.findIndex((v) => v.node === m.frame!.node);
+    if (at < 0 || to < 0 || at === to) return void (this.comer = null);
+    const way = to > at ? 1 : -1;
+    const v = tr.vehicles[at]!;
+    const next = tr.vehicles[at + way]!;
+    const f = this.g.mobs.deckUnder?.(tr.toWorld(next, _v.set(0, next.model.decks[0]!.y, 0), _w));
+    if (!f) return void (this.comer = null);
+    const from = m.frame;
+    const side = way > 0 ? from.minZ : from.maxZ;
+    // where they come down on the next car
+    const far = way > 0 ? f.maxZ - 0.3 : f.minZ + 0.3;
+    if (this.leapt !== at) {
+      this.leapt = at;
+      const legs: { to: THREE.Vector3; s: number; up: number }[] = [];
+      const last = m.pos.clone();
+      const step = (x: number, y: number, z: number, up: number): void => {
+        const p = new THREE.Vector3(x, y, z);
+        legs.push({ to: p, s: Math.max(0.3, last.distanceTo(p) / 5.5), up });
+        last.copy(p);
+      };
+      // (the freight on a flatcar has no way round: over the tops of it)
+      if (v.model.kind === 'flatcar') for (const c of CASES) if ((c[2] - m.pos.z) * way < -0.4 && (c[2] - side) * way > 0.4) step(c[0], c[1], c[2], 0.7);
+      step(0, from.y, side, v.model.kind === 'flatcar' ? 0.5 : 0);
+      // across: to the top of the leap over the next car's lip, in this car's own measure
+      const lip = tr.toLocal(v, tr.toWorld(next, _v.set(0, f.y + 0.7, far + way * 0.5), _w), new THREE.Vector3());
+      step(lip.x, Math.max(lip.y, from.y + 0.6), lip.z, 0.3);
+      m.go(legs);
+      m.setAggro(true);
+      return;
+    }
+    if (m.hopTo(f, 0, far)) this.leapt = -1;
+  }
+  private leapt = -1;
+
   /** Runs after the train has carried everybody. */
   update(dt: number): void {
     if (!this.on) {
@@ -271,7 +350,11 @@ export class Opening {
     if (!this.walked && input.moveY > .25) {
       this.walked = true;
       this.st.page.hush('move');
+      // (the coach's first lesson is learned: it came up a minute later, off the train)
+      g.state.setFlag?.('coach:move', 1);
     }
+    if (!this.walked) this.teach();
+    this.idle(dt);
 
     // ---- the freight on a flatcar has no way round: say so once
     // (pl.speed is what the stick asks for; this is what the boots get, along the car)
@@ -398,6 +481,7 @@ export class Opening {
   /** The hand on the whistle cord. The train is over the river when Bess swings. */
   private hand(): void {
     if (!this.st.play('hand')) return;
+    this.st.cast.ahead('sato_bank', lookFor('sato'), 31);
     for (const m of this.fighters) m.gone = true;
     this.fighters.length = 0;
     this.wet = true;

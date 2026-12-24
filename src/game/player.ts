@@ -1,6 +1,7 @@
 // The drifter: a kinematic capsule driven by Rapier's character controller,
 // with run / sprint / jump / dodge-roll and the body that shows it.
 import * as THREE from 'three';
+import { coast, fall } from './frames';
 import { buildHumanoid, type Humanoid } from '../chars/humanoid';
 import type { HumanLook } from '../chars/humanoid';
 import { clipDuration, HumanAnim } from '../chars/humanAnim';
@@ -76,6 +77,8 @@ export class Player {
   moveScale = 1;
   /** Forward push (m/s) from attacks; decays. */
   lunge = 0;
+  /** What it had died away to by itself: any other, and somebody has set it since. */
+  private lungeLeft = 0;
   /** Extra velocity from knock-backs and blasts; decays. */
   readonly impulse = new THREE.Vector3();
   /** While set, platforms (train cars, lifts) do not stop the capsule: a boarding leap passes through a car's side. */
@@ -410,20 +413,26 @@ export class Player {
         bus.emit('player:jump', {});
       }
       // release early for a short hop
-      if (!this.grounded && this.mode !== 'leap' && this.vel.y > 3.2 && !input.down('jump')) this.vel.y -= 30 * dt;
-      this.vel.y = Math.max(-MOVE.terminal, this.vel.y - MOVE.gravity * dt);
+      let pull = MOVE.gravity;
+      if (!this.grounded && this.mode !== 'leap' && this.vel.y > 3.2 && !input.down('jump')) pull += 30;
+      this.vel.y = Math.max(-MOVE.terminal, this.vel.y - pull * dt);
+      const drop = this.grounded || this.vel.y <= -MOVE.terminal ? 0 : fall(pull, dt);
       if (this.grounded && this.vel.y < 0) this.vel.y = -2;
 
       // ------------------------------------------------ move the capsule
       const f = this.forward;
+      // (as far at any frame rate: frames.ts. A lunge somebody holds up every frame is a speed; let go, it dies away)
+      const push = coast(6, dt);
+      const lunge = this.lunge * (this.lunge === this.lungeLeft ? coast(9, dt) : dt);
       _delta.set(
-        (this.vel.x + this.impulse.x + f.x * this.lunge + this.platformVel.x) * dt,
-        (this.vel.y + this.impulse.y + this.platformVel.y) * dt,
-        (this.vel.z + this.impulse.z + f.z * this.lunge + this.platformVel.z) * dt,
+        (this.vel.x + this.platformVel.x) * dt + this.impulse.x * push + f.x * lunge,
+        (this.vel.y + this.platformVel.y) * dt + this.impulse.y * push + drop,
+        (this.vel.z + this.platformVel.z) * dt + this.impulse.z * push + f.z * lunge,
       );
       const damp = Math.exp(-dt * 6);
       this.impulse.multiplyScalar(damp);
       this.lunge *= Math.exp(-dt * 9);
+      this.lungeLeft = this.lunge;
       if (this.vel.y > 0.5) this.ctrl.disableSnapToGround();
       else this.ctrl.enableSnapToGround(0.4);
       const groups = this.ghost ? GROUPS_PLAYER_GHOST : GROUPS_PLAYER;
@@ -439,6 +448,12 @@ export class Player {
       this.pos.x += m.x;
       this.pos.y += m.y;
       this.pos.z += m.z;
+      // The controller now and then lets one who stands on a floor through it by the whole of the step down that keeps
+      // him on it, for a frame: 3 cm at sixty a second, 6 at thirty, and his feet with it. Back on it.
+      if (wasGrounded && this.grounded && !this.ghost && m.y < 0 && m.y <= _delta.y * 0.9) {
+        const y = this.physics.groundY(this.pos.x, this.pos.y + 0.4, this.pos.z, 0.4);
+        if (y > this.pos.y) this.pos.y = y;
+      }
       // hit a ceiling
       if (this.vel.y > 0 && m.y < _delta.y * 0.5) this.vel.y = 0;
       // the river bears him at the chest

@@ -25,6 +25,11 @@ export interface SteedTack {
   blanket: [Col, Col, Col, Col];
   /** The bedroll behind the cantle. */
   roll: Col;
+  /** Buckles, rings and tread, if they are not brass; and the line sewn round the blanket's foot. */
+  metal?: Col;
+  hem?: Col;
+  /** Bought for her (game/data/tack.ts): worn in place of the Lazy K's own indigo. */
+  bought?: boolean;
 }
 
 export interface SteedSpec {
@@ -1009,7 +1014,7 @@ export class Steed extends Base {
   snorted = false;
   /** Metres her mouth has gone forward (+) of where a steady hand would be: a rider's rein hand follows it. */
   reinGive = 0;
-  readonly spec: SteedSpec;
+  spec: SteedSpec;
   readonly legacy = typeof location !== 'undefined' && new URLSearchParams(location.search).has('oldmare');
 
   private st: Stride;
@@ -1084,6 +1089,18 @@ export class Steed extends Base {
       this.seat.position.set(STEED.seat[0], STEED.seat[1] - BODY[0], STEED.seat[2] - BODY[1]);
       this.rig.bones[S.body]!.add(this.seat);
     }
+  }
+
+  /** Another saddle and blanket on her: the same points, coloured again. */
+  dress(tack: SteedTack): void {
+    this.spec = { ...this.spec, tack };
+    if (this.legacy) return;
+    const lod = this.mesh.parent as THREE.LOD;
+    lod.levels.forEach(({ object }, level) => {
+      const mesh = object as THREE.SkinnedMesh;
+      mesh.geometry.dispose();
+      mesh.geometry = mareMesh(this.spec, level as 0 | 1 | 2, STEED.stirrup).geometry({ skinned: true });
+    });
   }
 
   /** Where hoof `i` (near fore, off fore, near hind, off hind) is, in the world as last drawn. */

@@ -1,0 +1,56 @@
+// The set pieces of the bosses who are met on the ground, for boss-strip.mjs:
+// `film(label, seconds[])` takes pictures at those seconds from now.
+const go = (P, js) => P.eval(`(async () => { const g = __bc.game, S = __s, inj = __bc.input.inject, sys = (n) => g.systems.find((s) => s.constructor?.name === n || s.boss_name === n); ${js}; return 1; })()`);
+
+export const PLACES = {
+  thunder: { id: 'boss_old_thunder', lvl: 20, at: [334, 251, 412, 1.57], flags: ['script:queen:wakes'] },
+  hobb: { id: 'boss_ma_hobb', lvl: 12, at: [84.6, 18.5, 340, 3.14], story: 'mq09' },
+  lou: { id: 'elite_lariat_lou', lvl: 10, at: [309, 17.4, 233, 1.57], story: 'mq06' },
+};
+
+const wake = (P, F) => go(P, `await S.until(() => S.boss('${F.id}'), 8); const b = S.boss('${F.id}'); b.setAggro(true); b.alerted = true`);
+const playing = (phase) => `g.bossStage.playing?.phase === '${phase}'`;
+const last = async (P, film, at) => { await film('hold', [0.6, 1.6]); await go(P, `inj.tap('attack')`); await film('last', at); };
+
+export const STRIPS = {
+  async thunder(P, F, film, from) {
+    await wake(P, F);
+    if (from === 'turn') {
+      await go(P, `await S.until(() => ${playing('intro')}, 25)`);
+      await film('intro', [0.3, 1.2, 2.2, 3.2, 4.4]);
+    }
+    await go(P, `await S.until(() => !g.bossStage.active && !S.boss('${F.id}').burrowed, 25)`);
+    await go(P, `await S.until(() => { S.hurt('${F.id}', 0.55); return ${playing('intro')}; }, 25)`);
+    if (from === 'turn') { await film('teeth', [0.5, 1.3, 1.9, 2.5, 3.1, 4]); await go(P, `await S.until(() => !g.bossStage.active, 9)`); await film('ring', [0.4]); }
+    await go(P, `await S.until(() => { if (!g.bossStage.active) S.hurt('${F.id}', 0); return g.rpg.interact.get('thunder:rope').enabled(); }, 60)`);
+    await film('bow', [0.1]);
+    await go(P, `g.rpg.interact.get('thunder:rope').use()`);
+    await film('ride', [0.3, 0.8, 1.5, 2.5, 3.5, 4.5, 6]);
+    await go(P, `await S.until(() => ${playing('hold')}, 60)`);
+    await last(P, film, [0.2, 0.5, 0.9, 1.4, 2, 3, 4.5, 7]);
+  },
+  async hobb(P, F, film) {
+    await wake(P, F);
+    await go(P, `await S.until(() => !g.state.sceneHeld && !g.bossStage.active, 20); await S.until(() => { S.hurt('${F.id}', 0); return ${playing('intro')}; }, 20)`);
+    await film('turn', [0.4, 1, 1.6, 2, 2.3, 2.6, 3.2]);
+    await go(P, `await S.until(() => !g.bossStage.active, 9)`);
+    await film('fire', [0.4, 1.5]);
+    await go(P, `await S.until(() => { S.hurt('${F.id}', 0); return ${playing('hold')}; }, 40)`);
+    await last(P, film, [0.2, 0.5, 0.9, 1.4, 2, 3, 5]);
+  },
+  async lou(P, F, film) {
+    await wake(P, F);
+    await go(P, `await S.until(() => { S.hurt('${F.id}', 0); return ${playing('intro')}; }, 30)`);
+    await film('turn', [0.4, 1, 1.7, 2.4]);
+    await go(P, `await S.until(() => !g.bossStage.active, 9)`);
+    await film('rides', [0.8, 2, 3.5, 5, 6.5]);
+    await go(P, `await S.until(() => { S.hurt('${F.id}', 0); return ${playing('hold')}; }, 40)`);
+    await last(P, film, [0.2, 0.6, 1, 1.6, 2.4, 3.4, 5]);
+  },
+};
+
+/** To the boss's own ground, with the story as it stands then. */
+export async function goTo(P, F) {
+  await P.eval(`(() => { const g = __bc.game, Q = g.rpg.quests, st = g.state; const M = ['mq01','mq02','mq03','mq04','mq05','mq06','mq07','mq08','mq09','mq10','mq11','mq12','mq13']; const upTo = ${JSON.stringify(F.story ?? null)}; const xp = st.gainXp; st.gainXp = () => 0; try { if (upTo) { for (const id of M.slice(0, M.indexOf(upTo))) { const d = Q.def(id); if (Q.stateOf(id) === 'done') continue; if (Q.stateOf(id) !== 'active') Q.start(d); Q.complete(d, undefined, true); } const d = Q.def(upTo); if (Q.stateOf(upTo) !== 'active') Q.start(d); } } finally { st.gainXp = xp; } for (const f of ${JSON.stringify(F.flags ?? [])}) st.setFlag(f, 1); st.save.level = ${F.lvl}; st.revive(1); return 1; })()`);
+  await P.eval(`(async () => { __bc.game.physics.ensureTerrain({ x: ${F.at[0]}, y: ${F.at[1]}, z: ${F.at[2]} }); __k.at(${F.at.join(',')}); await __s.run(1); return 1; })()`);
+}

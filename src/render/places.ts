@@ -17,8 +17,10 @@ let patched = false;
 
 /**
  * Keep the matrices of `scene` by the walk above; `three`'s own runs for whatever has a way of its own (a camera, a body with bones).
+ * With `renderer`, a pass drawn in the middle of another over the scene (a shadow map) does not walk it again: nothing runs
+ * between the two that moves anything.
  */
-export function keepPlaces(scene: Object3D): void {
+export function keepPlaces(scene: Object3D, renderer?: any): void {
   if (!patched) {
     patched = true;
     const { add } = Object3D.prototype;
@@ -34,7 +36,19 @@ export function keepPlaces(scene: Object3D): void {
       return add.apply(this, many as [Object3D]);
     };
   }
+  let frame = -1;
+  let depth = -1;
   scene.updateMatrixWorld = function (force?: boolean) {
+    let again = false;
+    const now = renderer?._nodes?.nodeFrame?.frameId;
+    const at = renderer?._callDepth;
+    if (walks.on && now !== undefined && at !== undefined) {
+      if (now === frame && depth >= 0 && at > depth && force !== true) return;
+      again = now === frame;
+      frame = now;
+      depth = at; // (below 0 when three only makes things ready: that counts for no pass)
+    }
+    if (!again) round++;
     if (walks.on) walk(this, force === true);
     else base.call(this, force);
   };
@@ -63,7 +77,16 @@ export function placeNow(o: Object3D): void {
   else o.updateMatrixWorld(true);
 }
 
+/** Which walk this is, for what sleeps: several passes of one frame are one walk. */
+let round = 2;
+
 function walk(o: any, force: boolean): void {
+  // (a body nobody sees, not posed since the last walk: chars/pace.ts says so afresh every frame)
+  if (o.asleep) {
+    if (o.asleep === 1) o.asleep = round;
+    else if (o.asleep !== round) o.asleep = 0;
+    if (o.asleep && !force) return;
+  }
   if (o.matrixAutoUpdate === true) {
     let k: Float64Array | undefined = o.keptPlace;
     if (k === undefined) (k = o.keptPlace = new Float64Array(10))[0] = NaN;

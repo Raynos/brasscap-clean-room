@@ -313,8 +313,9 @@ function buildChimney(d: Dresser): void {
       m.push().translate(5.25, 1.75, -1.55).rotate(0, Math.PI / 2, 0);
       rag(m, 0, 0, 0, 0.7, 1.0);
       m.pop();
-      crate(m, 5.0, 0, 2.9, 0.6, 0.3);
-      keg(m, 5.9, 0, 2.5, 0.9);
+      const lie = d.lie(c.x, c.z, 0, H.head);
+      crate(m, 5.0, lie(5.0, 2.9, 0.3), 2.9, 0.6, 0.3);
+      keg(m, 5.9, lie(5.9, 2.5, 0.3), 2.5, 0.9);
       lantern(d, m, 0.9, 3.7, 0.3, c.x + 0.9, H.head + 3.4, c.z + 0.3, 12);
     },
     H.head,
@@ -809,7 +810,8 @@ function buildRim(d: Dresser): void {
   // a lookout's nest half way along the ledge: sandbags, a stool, a lamp
   d.place(94.6, 277.5, 0, (m) => {
     for (let r = 0; r < 2; r++) for (let i = 0; i < 4 - r; i++) sack(m, -1.2 + i * 0.85 + r * 0.42, r * 0.3, 0.4, 0.06 * (i - 1.5));
-    m.cyl(1.9, 0, 0.45, -0.5, 0.2, 0.2, 6, TIM, 0);
+    const stool = d.lie(94.6, 277.5, 0, 260.2)(1.9, -0.5, 0.15);
+    m.cyl(1.9, stool, stool + 0.45, -0.5, 0.2, 0.2, 6, TIM, 0);
     tbox(m, -2.2, 1.2, -0.9, 0.09, 2.4, 0.09, TIM_D);
     m.rod([-2.2, 2.36, -0.9], [-2.2, 2.36, -0.3], 0.02, 0.02, 3, IRON, 0.3);
     lantern(d, m, -2.2, 2.0, -0.3, 94.6 - 2.2, 260.2 + 2.0, 277.2, 11);

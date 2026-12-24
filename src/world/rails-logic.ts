@@ -27,7 +27,59 @@ export const GUARD = {
  * edge of the steps, where they took half the lane and were a step up over the stair's own rail (mines-north.ts
  * `flight`, 'held'). They stay in rails-data.ts, which the bake reads.
  */
-export const UNBUILT: ReadonlySet<string> = new Set([127, 128, 131, 133, 134, 135, 136, 137, 140, 141, 142, 143, 144].map((n) => `sorrow-${n}`));
+const DRAIN_STAIR = [127, 128, 131, 133, 134, 135, 136, 137, 140, 141, 142, 143, 144].map((n) => `sorrow-${n}`);
+/**
+ * And on the draw road's west end, along the bank over the Draw: the scan took the middle of the bank for its rim, and
+ * its rocks lay over the road, so that neither the drifter nor the mare got along it. The road goes there on a timber
+ * shelf now, with a rail of its own (places/crossings.ts `drawShelf`).
+ */
+const DRAW_ROAD = [18, 19, 20, 24, 25, 26, 27, 28, 29, 33, 35, 36, 37, 38].map((n) => `draw-${n}`);
+export const UNBUILT: ReadonlySet<string> = new Set([...DRAIN_STAIR, ...DRAW_ROAD]);
+
+/**
+ * The decks of the bridges on the rims (places/crossings.ts has them): the line down the middle from end to end, half
+ * the width a body goes on, and the height. A scan of the rim, or a hand that rails it, sees an edge there and lays its
+ * guard over the planks: hand-draw-13 and -14 shut the coach bridge at Boot Hill's end to all who did not jump.
+ */
+export const DECKS: readonly { id: string; a: readonly [number, number]; b: readonly [number, number]; half: number; y: number }[] = [
+  // (from the foot of its ramp to the end of its apron)
+  { id: 'coach', a: [149.61, 122.39], b: [95.23, 176.77], half: 2.25, y: 251 },
+  { id: 'gulch', a: [381.49, 410.75], b: [432.69, 381.22], half: 0.7, y: 251 },
+  // (from before its north portal to past the south one, where hand-lazy_k-4 and -5 shut the only way to the ranch)
+  { id: 'longrope', a: [375.27, 76.02], b: [437.42, 228.44], half: 0.8, y: 250 },
+];
+
+/** What is built of a guard: all of it, the longer piece that is left beside a bridge's deck, or nothing (null). */
+export function clearOfDecks<T extends { a: readonly number[]; b: readonly number[] }>(s: T): T | null {
+  for (const k of DECKS) {
+    if (Math.abs((s.a[1]! + s.b[1]!) / 2 - k.y) > 4) continue;
+    const len = Math.hypot(k.b[0] - k.a[0], k.b[1] - k.a[1]);
+    const ux = (k.b[0] - k.a[0]) / len;
+    const uz = (k.b[1] - k.a[1]) / len;
+    const on = (p: readonly number[]): [number, number] => [(p[0]! - k.a[0]) * ux + (p[2]! - k.a[1]) * uz, (p[2]! - k.a[1]) * ux - (p[0]! - k.a[0]) * uz];
+    const [l0, w0] = on(s.a);
+    const [l1, w1] = on(s.b);
+    // the part of it, 0 to 1, that is over the deck
+    let t0 = 0;
+    let t1 = 1;
+    for (const [p, q, lo, hi] of [[l0, l1, 0, len], [w0, w1, -k.half, k.half]] as const) {
+      if (Math.abs(q - p) < 1e-6) {
+        if (p <= lo || p >= hi) t1 = -1;
+        continue;
+      }
+      const u = (lo - p) / (q - p);
+      const v = (hi - p) / (q - p);
+      t0 = Math.max(t0, Math.min(u, v));
+      t1 = Math.min(t1, Math.max(u, v));
+    }
+    if (t1 - t0 < 1e-3) continue;
+    const run = Math.hypot(s.b[0]! - s.a[0]!, s.b[2]! - s.a[2]!);
+    if (Math.max(t0, 1 - t1) * run < 0.5) return null;
+    const at = (t: number): number[] => s.a.map((v, i) => v + (s.b[i]! - v) * t);
+    return t0 > 1 - t1 ? { ...s, b: at(t0) } : { ...s, a: at(t1) };
+  }
+  return s;
+}
 
 export interface GuardBox {
   center: [number, number, number];

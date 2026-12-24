@@ -29,7 +29,10 @@ import { litBase } from '../render/lit';
 import { Blocks } from '../world/blocks';
 import { lean } from '../render/lean';
 import { still } from '../render/still';
-import { drawInBunches } from '../render/bunch';
+import { bunching, drawInBunches, gatherCrowd } from '../render/bunch';
+import { Crowd, PLACES, ROW } from '../render/crowd';
+import { crowdMaterial } from '../chars/folk/mats';
+import { BONES } from '../chars/skeleton';
 import { keepPlaces } from '../render/places';
 import { shortLists, walks } from '../render/standing';
 import { checkDetached, type WorldKeep } from '../render/letgo';
@@ -46,7 +49,8 @@ import { lens, throughLens } from './focus';
 import { LampLighting } from './lamploop';
 import { litNode, surface, terrainNode, thinNode } from './mat';
 import { poolTier } from './pools';
-import { glowOf, whenWanted } from './thrift';
+import { glowOf, shortGlow, whenWanted } from './thrift';
+import { setTier, tier as share } from './tier';
 import { crisp, deskSize, finer, rebuild, shareFor, toLight, toTones } from './upscale';
 import { frame, fxLight, installPorts, particleTwin, unported } from './ports';
 
@@ -83,10 +87,11 @@ export function pickTier(): Tier {
       name: 'phone',
       maxDpr: 2,
       shadows: [
-        // the near map holds what stands within 40 m of the drifter toward the sun (?reach=0: all of it)
+        // the near map holds what stands within 40 m of the drifter toward the sun (?reach=0: all of it).
+        // (24 m round him, and not 32, for the same dot of 3 cm from half the map: 1536 for 2048.)
         // (a bias of 6 cm toward the sun: at 22 a rafter's shadow began a hand below the rafter, and a
-        // porch beam wore a row of loose smudges. 32 m round the drifter, a texel is 3 cm.)
-        { radius: 32, size: 2048, every: 2, bias: -0.06 / 559, normalBias: 0.05, reach: Number(q.get('reach') ?? 40), behind: 60, moving: q.has('onemap') ? 0 : 1536 },
+        // porch beam wore a row of loose smudges. A dot of the map is 3 cm.)
+        { radius: 24, size: 1536, every: 2, bias: -0.06 / 559, normalBias: 0.05, reach: Number(q.get('reach') ?? 40), behind: 60, moving: q.has('onemap') ? 0 : 1536 },
         { radius: 0, size: 2048, every: 0, bias: -0.0006, normalBias: 0.6 },
       ],
       screen: 'none',
@@ -144,6 +149,8 @@ export class BaseGfx {
   /** Final-pass controls driven by the game. */
   readonly fx = { exposure: 1.0, bloom: 0.8, god: 0.28, vignette: 0.75, damage: 0, desat: 0, fade: 0 };
   /** What the last frame cost. */
+  /** What a phone does less of (base/tier.ts): here so that a check can turn one number and compare on one page. */
+  readonly less = share;
   readonly stat = { draws: 0, tris: 0, cpu: 0, frames: 0, lamps: 0, backend: '', tier: '', unported: 0 };
 
   private lamps: Lamps;
@@ -155,9 +162,16 @@ export class BaseGfx {
     const tier = (this.tier = pickTier());
     const { scene, camera } = this;
     if (q.get('places') !== '0') {
-      keepPlaces(scene);
+      keepPlaces(scene, renderer);
       shortLists(renderer, scene);
       (window as any).__places = walks; // (for checks: docs/v3/checks/script.mjs --ab)
+    }
+    // far bodies drawn as one: it hangs in the scene from the start, so that its program is there when they are
+    if (share.crowdFrom < Infinity && bunching()) {
+      const rows = Array.from({ length: PLACES * ROW }, () => new THREE.Vector4());
+      const crowd = new Crowd(crowdMaterial(rows, BONES.length) as unknown as THREE.Material, rows, BONES.length);
+      scene.add(crowd.mesh);
+      gatherCrowd(crowd);
     }
     frame.targets = tier.screen === 'one';
     if (tier.clustered) renderer.lighting = new ClusteredLighting(256, 32, 24, 32);
@@ -245,7 +259,7 @@ export class BaseGfx {
     }
     this.scenePass = scenePass;
     const thrift = up && !q.has('nothrift');
-    const glow = thrift ? glowOf(hdr, 0.22, 0.7, 1.15) : bloom(up ? Fn(() => vec4(toLight(hdr.rgb), 1))() : hdr, 0.22, 0.7, 1.15);
+    const glow = thrift ? glowOf(hdr, 0.22, 0.7, 1.15) : share.shortGlow && !up ? shortGlow(scenePass.getTextureNode(), 0.22, 0.7, 1.15) : bloom(up ? Fn(() => vec4(toLight(hdr.rgb), 1))() : hdr, 0.22, 0.7, 1.15);
     const u = this.u;
     // Shafts of sun: from each pixel, walk toward the sun on the screen and count how much of the way
     // is open sky. Whatever stands between (a butte, a roofline, a rider) cuts its shape out of the glow.
@@ -332,7 +346,8 @@ export class BaseGfx {
     // in tones, is gone over once more for its edges. (?nofxaa: without.)
     if (tier.screen === 'none' && !q.has('nofxaa')) {
       const toned = graded(0);
-      const smooth = fxaa(vec4(pow(toned.rgb, vec3(1 / 2.2)), 1));
+      // (in tones: eight bits do)
+      const smooth = fxaa(rtt(vec4(pow(toned.rgb, vec3(1 / 2.2)), 1), null, null, { type: THREE.UnsignedByteType, depthBuffer: false }));
       // (the grain that breaks banding goes on after: laid on before, every speck of it is an edge)
       const out = pow(max(smooth.rgb, 0), vec3(2.2));
       const g = fract(sin(dot(screenCoordinate.xy.add(fract(air.time).mul(61)), vec2(12.9898, 78.233))).mul(43758.5453));
@@ -469,6 +484,9 @@ export class BaseGfx {
   })();
   /** By body: how much of its shade in the lee is laid now, and what it is easing to. */
   private leeOf = new Map<number, { k: number; to: number; due: number; rise: number; bow: number }>();
+  /** How long this frame is, seconds. */
+  private dt = 1 / 60;
+
   private placeLee(n: number, id: number, x: number, y: number, z: number, half: number, fade: number): void {
     let l = this.leeOf.get(id);
     if (!l) this.leeOf.set(id, (l = { k: 0, to: 0, due: 0, rise: 0, bow: 0 }));
@@ -490,7 +508,7 @@ export class BaseGfx {
         l.bow = fall(0.5, 1) - l.rise / 2;
       }
     }
-    l.k += (l.to - l.k) * 0.12;
+    l.k += (l.to - l.k) * (1 - Math.exp(-7.7 * this.dt));
     const at = this.lee.geometry.attributes.k;
     if (l.k < 0.02 || fade < 0.02) {
       at.setX(n, 0);
@@ -532,7 +550,8 @@ export class BaseGfx {
       if (r < 0.05) continue;
       _footM.makeScale(r, 1, r).setPosition(x, fy + 0.03, z);
       // under the sky the sun's own shadow does most of the work
-      k.setX(n, 0.78 * (1 - 0.55 * skyAtPoint(_footP.set(x, fy + 1, z))));
+      // (and where a body is too far off to throw one, this does all of it)
+      k.setX(n, 0.78 * (1 - (d > share.castTo ? 0.2 : 0.55) * skyAtPoint(_footP.set(x, fy + 1, z))));
       this.feet.setMatrixAt(n, _footM);
       this.placeLee(n++, id, x, fy, z, half, (1 - Math.max(up, 0) / 2.5) * (1 - THREE.MathUtils.smoothstep(d, 34, 45)));
     }
@@ -653,6 +672,7 @@ export class BaseGfx {
   }
 
   private prepare(dt: number, time: number): number {
+    this.dt = dt;
     atmo.uTime.value = time;
     // (over a second, so the dust thins as he walks in and does not go out like a lamp)
     this.blown += (THREE.MathUtils.smoothstep(skyAtPoint(this.camera.position), 0.02, 0.16) - this.blown) * Math.min(1, dt * 1.5);
@@ -739,6 +759,7 @@ let ready: THREE.WebGPURenderer | null = null;
 
 /** Ready the renderer (it starts asynchronously); main.ts waits for it before the game or the fly camera starts. */
 export async function installBase(canvas: HTMLCanvasElement): Promise<void> {
+  setTier(pickTier().name === 'phone');
   const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, forceWebGL: q.has('gl'), powerPreference: 'high-performance' });
   await renderer.init();
   if (q.get('lean') !== '0') lean(renderer);

@@ -9,6 +9,7 @@ import type { MeshBuilder } from '../../chars/build';
 import { mixCol, shade, type Col } from '../../chars/build';
 import { hash1 } from '../../core/noise';
 import type { Fence } from '../../physics/fence';
+import { GROUPS_GUARD_FENCE } from '../../physics/physics';
 import type { Dresser } from '../dress';
 import type { KeepOut } from '../scatter';
 import { WOOD, barrel, crate, fireRing, hitchingPost, lanternBody, trough } from '../props/town';
@@ -70,7 +71,7 @@ const _se = new THREE.Euler();
  * cambered or sagging deck piece): `hw` half the width, `th` thick, `over`
  * extra length at each end so neighbours overlap.
  */
-function slab(d: Dresser, a: V3, b: V3, hw: number, th: number, over = 0.06, fence?: Fence): void {
+function slab(d: Dresser, a: V3, b: V3, hw: number, th: number, over = 0.06, fence?: Fence, groups?: number): void {
   const dx = b[0] - a[0];
   const dy = b[1] - a[1];
   const dz = b[2] - a[2];
@@ -84,7 +85,7 @@ function slab(d: Dresser, a: V3, b: V3, hw: number, th: number, over = 0.06, fen
   _sc.y += (a[1] + b[1]) / 2;
   _sc.z += (a[2] + b[2]) / 2;
   _sh.set(hw, th / 2, len / 2 + over);
-  d.physics.addBox(_sc, _sh, _sq, undefined, fence);
+  d.physics.addBox(_sc, _sh, _sq, groups, fence);
 }
 
 /** A hanging lantern (glass, cap, bail) with its light; `lit` false for a cold one. */
@@ -685,6 +686,85 @@ function coachBridge(d: Dresser, keep: KeepOut[]): void {
   }
 }
 
+/** The middle of the draw road where it goes along the bank, from the flat by the hill's foot to the flat in the west. */
+export const SHELF: readonly (readonly [number, number])[] = [[73, 67], [67.5, 67.2], [62, 66.6], [56.3, 62.3], [52.4, 58.8], [48.5, 55.4], [43.6, 49], [39.7, 43.3], [35.5, 39.2], [32, 36]];
+
+/**
+ * The draw road's west end: a timber shelf along a bank too steep to stand on (45 degrees, over a fall of 17 m and
+ * more). Its inner edge lies in the bank; posts carry the outer one, with a rail. It climbs one in three at most.
+ */
+function drawShelf(d: Dresser, keep: KeepOut[]): void {
+  const g = d.ground;
+  const HW = 1.7;
+  const GRADE = 0.33;
+  const curve = new THREE.CatmullRomCurve3(SHELF.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal');
+  const n = Math.round(curve.getLength());
+  const mid = curve.getSpacedPoints(n);
+  // to the walker's left going west, which is down the bank
+  const out = mid.map((_, i) => {
+    const [a, b] = [mid[Math.max(0, i - 1)]!, mid[Math.min(n, i + 1)]!];
+    const l = Math.hypot(b.x - a.x, b.z - a.z);
+    return [(b.z - a.z) / l, -(b.x - a.x) / l] as const;
+  });
+  const under = (i: number, o: number): number => g.heightAt(mid[i]!.x + out[i]![0] * o, mid[i]!.z + out[i]![1] * o);
+  // as high as the bank a foot in from its inner edge, and no steeper than a horse likes
+  const need = mid.map((_, i) => Math.max(under(i, -1.4), under(i, 0), under(i, 1.4)) + 0.06);
+  const y = mid.map((_, i) => need.reduce((top, v, k) => Math.max(top, v - GRADE * Math.abs(i - k)), -1e9));
+  // it begins and ends where it comes down to the flat
+  let i0 = 0;
+  while (y[i0 + 1]! - under(i0 + 1, 0) < 0.2) i0++;
+  let i1 = n;
+  while (y[i1 - 1]! - under(i1 - 1, 0) < 0.2) i1--;
+  // (the last plank at either end dives into the sand)
+  i0 = Math.max(0, i0 - 1);
+  i1 = Math.min(n, i1 + 1);
+  for (const i of [i0, i1]) y[i] = Math.min(under(i, -HW), under(i, 0), under(i, HW)) - 0.12;
+  const at = (i: number, o: number, up = 0): V3 => [mid[i]!.x + out[i]![0] * o, y[i]! + up, mid[i]!.z + out[i]![1] * o];
+  const tcol = (s: number): Col => shade(TIMBER, 0.8 + 0.4 * hash1(s));
+  d.place(
+    0,
+    0,
+    0,
+    (m) => {
+      for (let i = i0; i < i1; i++) {
+        // three planks to the metre, runners for the wheels, a baulk under either edge
+        for (let k = 0; k < 3; k++) {
+          const t = (k + 0.5) / 3;
+          const p = (o: number): V3 => {
+            const [a, b] = [at(i, o, -0.035), at(i + 1, o, -0.035)];
+            return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+          };
+          const more = 0.1 * hash1(i * 5.3 + k);
+          beam(m, p(-HW - more), p(HW + 0.05 + more), 0.36, 0.07, shade(PLANK, 0.7 + 0.36 * hash1(i * 7.1 + k * 3.7)), 0);
+        }
+        for (const o of [-HW + 0.15, HW - 0.15]) beam(m, at(i, o, -0.18), at(i + 1, o, -0.18), 0.16, 0.2, tcol(i + o), 0);
+        slab(d, at(i, 0), at(i + 1, 0), HW, 0.3, 0.12);
+      }
+      for (let i = i0 + 1; i < i1; i += 3) {
+        // a cap across, a post in the bank, a knee out to the edge
+        const o = 0.9;
+        const drop = y[i]! - under(i, o);
+        if (drop < 0.5) continue;
+        beam(m, at(i, -HW, -0.36), at(i, HW + 0.1, -0.36), 0.2, 0.2, tcol(i * 3), 0);
+        beam(m, at(i, o, -0.4), at(i, o, -drop - 0.5), 0.2, 0.2, tcol(i * 3 + 1), 0);
+        if (drop > 1.6) beam(m, at(i, o, -1.5), at(i, HW, -0.42), 0.12, 0.12, tcol(i * 3 + 2), 0);
+      }
+      // the rail, wherever a step off the edge is a fall
+      let from = -1;
+      for (let i = i0; i <= i1; i++) {
+        const falls = i < i1 && y[i]! - Math.min(under(i, HW + 0.6), under(i, HW + 1.6)) > 0.7;
+        if (falls && from < 0) from = i;
+        if (from >= 0 && (!falls || i - from === 3)) {
+          guard(d, m, at(from, HW - 0.05), at(i, HW - 0.05));
+          from = falls ? i : -1;
+        }
+      }
+    },
+    0,
+  );
+  for (let i = i0; i <= i1; i += 2) keep.push({ x: mid[i]!.x, z: mid[i]!.z, r: HW + 0.8 });
+}
+
 // ====================================================================== Gulch Bridge
 
 const RAGS: Col[] = [0xa83a2a, 0xc9973a, 0x4f6478, 0xd8ccb4, 0x4f6b54, 0x7a3a5a, 0xb8683a];
@@ -1021,7 +1101,7 @@ function world(d: Dresser, cx: number, cz: number, fn: (m: MeshBuilder) => void)
  * A post-and-two-rail guard from a to b (world points on the deck), with its collision. `held`: nobody hops over it with
  * the stick held, for these stand on stairs and landings up to a hundred metres high.
  */
-function guard(d: Dresser, m: MeshBuilder, a: V3, b: V3, col: Col = TIMBER, held = true): void {
+function guard(d: Dresser, m: MeshBuilder, a: V3, b: V3, col: Col = TIMBER, held = true, groups?: number): void {
   if (held) d.guard(a, b);
   const len = Math.hypot(b[0] - a[0], b[2] - a[2]);
   const n = Math.max(1, Math.round(len / 1.7));
@@ -1041,7 +1121,7 @@ function guard(d: Dresser, m: MeshBuilder, a: V3, b: V3, col: Col = TIMBER, held
     const p1 = p((k + 1) / ns);
     const hi = Math.max(p0[1], p1[1]) + 1.1;
     const lo = Math.min(p0[1], p1[1]) - 0.15;
-    slab(d, [p0[0], hi, p0[2]], [p1[0], hi, p1[2]], 0.05, hi - lo, 0.02, drawn);
+    slab(d, [p0[0], hi, p0[2]], [p1[0], hi, p1[2]], 0.05, hi - lo, 0.02, drawn, groups);
   }
 }
 
@@ -2426,13 +2506,14 @@ export function gangway(d: Dresser, a: V3, b: V3, hw = 0.75, rails: 'both' | 'no
 // ====================================================================== the four trail heads
 
 /** A rail fence over the ground through `pts` (world x, z), with its collision. */
+/** The fence at the end of the country. Nobody goes over it: past it the country stops them where nothing is seen (a newcomer hung there for six seconds, and woke there). */
 function edgeFence(d: Dresser, pts: [number, number][], col: Col = WOOD.grey): void {
   const g = d.ground;
   world(d, pts[0]![0], pts[0]![1], (m) => {
     for (let i = 0; i < pts.length - 1; i++) {
       const [ax, az] = pts[i]!;
       const [bx, bz] = pts[i + 1]!;
-      guard(d, m, [ax, g.heightAt(ax, az), az], [bx, g.heightAt(bx, bz), bz], col, false);
+      guard(d, m, [ax, g.heightAt(ax, az), az], [bx, g.heightAt(bx, bz), bz], col, false, GROUPS_GUARD_FENCE);
     }
   });
 }
@@ -2483,7 +2564,8 @@ function trailGate(d: Dresser, x: number, z: number, yaw: number, hw: number, te
         for (let k = 0; k < n; k++) m.rod([-hw - 0.9 + ((2 * hw + 0.9) * k) / n, 1.02, 0.3], [-hw - 0.9 + ((2 * hw + 0.9) * (k + 1)) / n, 1.02, 0.3], 0.06, 0.06, 6, k % 2 ? 0xa83a2a : 0xd8ccb4, 0);
         m.box(-hw - 1.0, 1.0, 0.3, 0.5, 0.5, 0.4, IRON, 0.4);
         for (const u of [-hw - 0.2, hw - 0.15]) {
-          for (const sz of [0.18, 0.42]) m.box(u, 0.55, sz, 0.08, 1.1, 0.06, shade(col, 0.9), 0);
+          const low = d.lie(x, z, yaw, gy)(u, 0.3, 0.05, 0.15) - 0.1;
+          for (const sz of [0.18, 0.42]) m.box(u, (1.1 + low) / 2, sz, 0.08, 1.1 - low, 0.06, shade(col, 0.9), 0);
         }
       }
     },
@@ -2493,8 +2575,8 @@ function trailGate(d: Dresser, x: number, z: number, yaw: number, hw: number, te
     const [wx, wz] = loc(f, sx * hw, 0);
     d.post(wx, g.heightAt(wx, wz) - 0.3, wz, 0.22, H + 0.8);
   }
-  if (o.bar === 'gate') d.rails(x, z, yaw, gy, 0, 0.7, 0.05, hw, 0.75, 0.08, [0.365, 0.635, 0.905, 1.175, 1.445], 0.04);
-  else d.rails(x, z, yaw, gy, 0, 0.7, 0.3, hw, 0.75, 0.08, [1.07], 0.06);
+  if (o.bar === 'gate') d.rails(x, z, yaw, gy, 0, 0.7, 0.05, hw, 0.75, 0.08, [0.365, 0.635, 0.905, 1.175, 1.445], 0.04, GROUPS_GUARD_FENCE);
+  else d.rails(x, z, yaw, gy, 0, 0.7, 0.3, hw, 0.75, 0.08, [1.07], 0.06, GROUPS_GUARD_FENCE);
 }
 
 function trailHeads(d: Dresser, keep: KeepOut[]): void {
@@ -2591,7 +2673,14 @@ function trailHeads(d: Dresser, keep: KeepOut[]): void {
     for (let k = 0; k < 7; k++) m.box(0.62 + (k % 4) * 0.09, 1.7 - Math.floor(k / 4) * 0.2, 0.012, 0.012, 0.14, 0.004, 0xd8ccb4, 0);
     m.cyl(0.9, 2.3, 3.2, -1.4, 0.07, 0.07, 6, IRON, 0.4);
     // a wreath left against the post by someone going through
-    for (let k = 0; k < 8; k++) m.blob(-2.6 + Math.cos(k * 0.79) * 0.28, 0.5 + Math.sin(k * 0.79) * 0.28, 2.5, 0.09, 0.09, 0.06, 4, 2, k % 3 ? 0x4f6b54 : 0xd8ccb4, 0);
+    const lay = d.lie(7.4, 244.6, 0, g.heightAt(7.4, 244.6))(-2.6, 2.5, 0.2);
+    m.push().translate(-2.6, lay + 0.33, 2.5);
+    const ring = (k: number): V3 => [Math.cos((k * Math.PI) / 6) * 0.28, Math.sin((k * Math.PI) / 6) * 0.28, 0];
+    for (let k = 0; k < 12; k++) {
+      m.rod(ring(k), ring(k + 1), 0.05, 0.05, 5, shade(0x4f6b54, k % 2 ? 0.7 : 0.85), 0);
+      m.blob(...ring(k), 0.09, 0.085, 0.07, 5, 2, k % 3 ? shade(0x4f6b54, 0.8 + 0.3 * hash1(k * 3.1)) : 0xd8ccb4, 0);
+    }
+    m.pop();
   });
   keep.push({ x: 3.4, z: 250.5, r: 0, hx: 1.4, hz: 4.8, yaw: 0 });
   keep.push({ x: 7.4, z: 243.6, r: 2.4 });
@@ -2775,6 +2864,7 @@ function rangeFence(d: Dresser): void {
 export const PIECES: Record<string, (d: Dresser, keep: KeepOut[]) => void> = {
   coach: coachBridge,
   gulch: gulchBridge,
+  drawShelf,
   hillStair,
   telegraphLine,
   longrope,

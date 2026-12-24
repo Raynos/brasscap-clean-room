@@ -2,7 +2,7 @@
 ## What works
 - **Main Street.** Porches with real posts, beams, rafters and boards.
   Fronts with set-back doors and windows, casings, cornices and louvred
-  shutters. Rooms behind the glass, and three you walk into.
+  shutters. Rooms behind the glass, and eight you walk into.
 - **The guns' shutters** open and shut for the scenes:
   `world.dresser.hinges.close('guns-shutters', 0..1)`.
 - **Homesteads and ranches.** The Lazy K, Pruitt and Hollis stand on one
@@ -28,6 +28,29 @@
   walks a body down and up it (`gatestair.world.test.ts`).
 - **Roofs** are solid where they are drawn (0.15 m), with no way up by
   jumping (`roofs.world.test.ts`).
+
+- What moves in the town's cells (hinges.ts, retire.ts) rewrites its own
+  corners in one list that the blocks share. Where they begin is
+  `firstCorner(geometry)` (blocks.ts), never the index at `drawRange.start`:
+  that range is moved at every look. Read from it, the Cistern's bell was
+  written past the end of the list and the picture stood still for good.
+- A list that cannot be sent to the card is named on the console and counted
+  in `renderer.unsent.times` (render/lean.ts); the picture goes on.
+
+## Rooms off Main Street (v3.1)
+- Five were always open: the Brass Bell, the sheriff, Fitch's, Quint's and the
+  telegraph (places/rooms.ts). Three were held for debt: Mesa House, the bank
+  and the Assay Office (places/held-rooms.ts, held-looks.ts).
+- A held house has one room mesh for each of the town's four stages. Its front
+  is nailed up at stage 1 (the bank's at 2 too); its back door never is.
+- The five old rooms have a thin layer for each stage (places/old-rooms.ts),
+  without solids.
+- `WHOLE` in data/town-stages.ts says which of them are open. A house left out
+  is a solid front again.
+- Who is there, what is sold and what is found: extras/rooms.ts, data/doors.ts,
+  story/door-talk.ts (script 95 to 98). Each place is a `mark` its builder sets.
+- Anything new that is solid in a room: run held-rooms.world.test.ts. It looks
+  for places a loaded save could be shut in, and has found three.
 
 ## Measured
 Phone figures are simulated (402 x 874 at 3x, `?tier=phone`). Main Street's

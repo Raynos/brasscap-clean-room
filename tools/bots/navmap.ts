@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import { headlessWorld } from '../../src/world/headless.node.ts';
 import { LIFTS } from '../../src/game/ride-solids.ts';
 import { CLIMBABLE } from '../../src/world/bank-ladders.ts';
+import { borne } from '../../src/game/wade-logic.ts';
+import { RIVER_Y } from '../../src/world/layout.ts';
 import { POIS } from '../../src/world/pois.ts';
 import { walkMap } from '../../src/world/walk.node.ts';
 
@@ -14,7 +16,12 @@ const { xs, ys, zs, walk, hop, to, near } = walkMap(w);
 const N = xs.length;
 const buf = new ArrayBuffer(N * (4 + 32 + 2));
 const f32 = new Float32Array(buf, 0, N);
-f32.set(ys);
+// (in the river his feet are where it bears him, not on its bed: planning from the bed, he began again every time from the
+// shallow behind him, and stood in it for a quarter of an hour)
+f32.set(ys.map((y, n) => {
+  const bed = w.heightAt(xs[n]!, zs[n]!);
+  return Math.abs(y - bed) < 1 ? borne(y, bed, RIVER_Y) : y;
+}));
 const i32 = new Int32Array(buf, N * 4, N * 8);
 to.forEach((row, n) => i32.set(row, n * 8));
 const u8 = new Uint8Array(buf, N * 36, N * 2);
