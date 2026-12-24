@@ -29,6 +29,45 @@ const nine = NINE.map((s, i) => ({ look: s.look, seed: 60 + i, vary: false }));
 const plain = ['townsman_a', 'townsman_b', 'townswoman_a', 'townswoman_b', 'miner'].map((k, i) => ({ look: LOOKS[k]! as HumanLook, seed: i, vary: false }));
 const wear = (w: { look: HumanLook; seed: number; vary: boolean }) => dressed(info, w.look, w.seed, w);
 
+describe('an eye', () => {
+  it('keeps its iris in every list of a head, short or long, in every gang', async () => {
+    // (without it the eye is a white hole: seen in the last scene, close by)
+    for (const name of ['town', 'outlaws', 'tin-hand', 'crowes-own']) {
+      const b = readFileSync(`public/people/${name}.gang`);
+      const f = await unpack(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer);
+      const { pieces, foes } = f.info as unknown as GangInfo;
+      const heads = Object.entries(pieces).filter(([k]) => /^mid\.\w+\.(head|(rough|smooth|bare) face)(@|$)/.test(k));
+      expect(heads.length, name).toBeGreaterThan(0);
+      const dark = (k: string, list: ArrayLike<number>, from = 0) => {
+        const p = pieces[k]!;
+        const C = view(f.data, p.attributes.color!), S = view(f.data, p.attributes.stuff!), P = floats(f.data, p.attributes.position!), w = p.attributes.position!.size;
+        let n = 0;
+        for (let i = 0; i < list.length; i += 3) {
+          const v = list[i]! - from;
+          // (no dye, dark, and at the height of the eyes on the front of the face)
+          if (v >= 0 && v < p.points && !(S[v * 4]! >> 3) && C[v * 4]! < 110 && Math.abs(P[v * w + 1]! - 1.705) < 0.03 && P[v * w + 2]! > 0.06) n++;
+        }
+        return n;
+      };
+      for (const [k, p] of heads) {
+        expect(dark(k, view(f.data, p.index)), `${name} ${k}`).toBeGreaterThanOrEqual(36);
+        if (p.fewer) expect(dark(k, view(f.data, p.fewer)), `${name} ${k}, the short list`).toBeGreaterThanOrEqual(36);
+      }
+      // (a foe's own short list looks into the points of the whole level, one part after the other)
+      const start = new Map<string, number>();
+      let at = 0;
+      for (const [k, p] of Object.entries(pieces)) if (k.startsWith('mid.')) { start.set(k, at); at += p.points; }
+      for (const [id, foe] of Object.entries(foes)) {
+        if (!foe.half) continue;
+        for (const w of foe.wears) {
+          const k = `mid.${foe.body}.${w}`;
+          if (heads.some(([h]) => h === k)) expect(dark(k, view(f.data, foe.half), start.get(k)), `${name} ${id}`).toBeGreaterThanOrEqual(36);
+        }
+      }
+    }
+  });
+});
+
 describe('a still group', () => {
   it('is one body of the gangs\' own kinds, everybody where they were put', async () => {
     const { stillGroup } = await import('./still');
@@ -91,6 +130,26 @@ describe('a still group', () => {
     m.skeleton.update();
     const at = m.localToWorld(m.getVertexPosition(0, new Vector3())), was = new Vector3().fromBufferAttribute(P, 0);
     expect(at.distanceTo(was.add(car.position))).toBeLessThan(1e-3);
+  });
+
+  it('lifts the hand it is asked to, and is finer for a near lens', async () => {
+    const { stillGroup } = await import('./still');
+    const one = (more: object) => stillGroup([{ look: riders[2]!.look, seed: 3, at: new Vector3(), yaw: 0, seat: 0.46, sit: 'sit_straight', ...more }])!;
+    // points at the height of a face and well beside it
+    const beside = (m: { geometry: { attributes: Record<string, { count: number; getX(i: number): number; getY(i: number): number }> } }, side: number) => {
+      const P = m.geometry.attributes.position!;
+      let n = 0;
+      for (let i = 0; i < P.count; i++) if (P.getY(i) > 1.1 && P.getX(i) * side > 0.26) n++;
+      return n;
+    };
+    const still = one({ turn: 0 }), left = one({ turn: 0, wave: 'L' }), right = one({ turn: 0, wave: 'R' }), fine = one({ turn: 0, wave: 'L', fine: true });
+    const l = beside(still, 1), r = beside(still, -1);
+    expect(beside(left, 1)).toBeGreaterThan(l + 10);
+    expect(beside(left, -1)).toBe(r);
+    expect(beside(right, -1)).toBeGreaterThan(r + 10);
+    expect(beside(right, 1)).toBe(l);
+    expect(fine.geometry.index!.count).toBeGreaterThan(left.geometry.index!.count * 1.5);
+    expect(beside(fine, 1)).toBeGreaterThan(10);
   });
 });
 

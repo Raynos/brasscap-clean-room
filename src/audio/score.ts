@@ -34,6 +34,8 @@ interface TrackInfo {
   beat: number;
   /** Semitones from D that its key note is. */
   key: number;
+  /** It has an end, and is not gone round again. */
+  once?: true;
   base: LayerInfo;
   drums?: LayerInfo;
 }
@@ -76,6 +78,11 @@ export const CUES: Record<MusicState, Cue> = {
   thunder_fight: { track: 'thunder', drums: [0.7, 1], gain: 1.05, in: 0.5, made: 'boss', top: true },
   run: { track: 'everybodyout', drums: [0.8, 1], gain: 1.05, in: 0.6, made: 'combat', top: true },
   count: { track: 'count', drums: [1, 1], gain: 1, in: 1.5, made: 'explore', top: true },
+  // (the lift and the walk home have the fight's and the theme's until their own are recorded)
+  ending_lift: { track: 'queen', drums: [0.7, 1], gain: 1.1, in: 0.8, made: 'boss' },
+  ending_hum: { track: 'hum', drums: [0, 0], gain: 0.5, in: 1.5, made: 'silence', top: true },
+  ending_dark: { track: 'dark', drums: [0, 0], gain: 0.4, in: 2, made: 'silence', top: true },
+  ending_home: { track: 'mesa', drums: [0.7, 1], gain: 0.9, in: 0.3, made: 'explore', top: true },
   duel: { track: null, drums: [0, 0], gain: 0, in: 1, made: 'duel' },
   victory: { track: null, drums: [0, 0], gain: 0, in: 0.4, made: 'victory' },
 };
@@ -101,12 +108,12 @@ export function handOver(now: number, from: { t0: number; beat: number; bpm: num
 type Fetch = (url: string) => Promise<ArrayBuffer>;
 const web: Fetch = (url) => fetch(url).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`${url}: ${r.status}`))));
 
-/** Frames [from, from + n) of a loop, going round its end, as one run of bytes. */
-export function cutFrames(file: Uint8Array, size: number, frames: number, from: number, n: number): Uint8Array<ArrayBuffer> {
+/** Frames [from, from + n) of a loop, going round its end, as one run of bytes; past the end of a tune played `once`, its last, silent one. */
+export function cutFrames(file: Uint8Array, size: number, frames: number, from: number, n: number, once = false): Uint8Array<ArrayBuffer> {
   const out = new Uint8Array(n * size);
   for (let i = 0; i < n; ) {
-    const f = (((from + i) % frames) + frames) % frames;
-    const run = Math.min(n - i, frames - f);
+    const f = once ? Math.max(0, Math.min(from + i, frames - 1)) : (((from + i) % frames) + frames) % frames;
+    const run = once && (from + i < 0 || f === frames - 1) ? 1 : Math.min(n - i, frames - f);
     out.set(file.subarray(f * size, (f + run) * size), i * size);
     i += run;
   }
@@ -121,7 +128,7 @@ class Strip {
   private readonly live = new Set<AudioBufferSourceNode>();
   bytes = 0;
 
-  constructor(private readonly ctx: BaseAudioContext, private readonly file: Uint8Array, private readonly info: LayerInfo, private readonly frames: number, to: AudioNode, private readonly wait: (p: Promise<void>) => void) {
+  constructor(private readonly ctx: BaseAudioContext, private readonly file: Uint8Array, private readonly info: LayerInfo, private readonly frames: number, private readonly once: boolean, to: AudioNode, private readonly wait: (p: Promise<void>) => void) {
     this.out = ctx.createGain();
     this.out.gain.value = 0;
     this.out.connect(to);
@@ -133,11 +140,12 @@ class Strip {
     const span = (CHUNK - LAP) * FS;
     const at = Math.floor((now + 0.05 - t0) / span);
     if (this.next < at) this.next = Math.max(0, at);
+    if (this.once && this.next * (CHUNK - LAP) >= this.frames) return;
     if (t0 + this.next * span > now + AHEAD) return;
     const n = this.next++;
     this.busy = true;
     const from = n * (CHUNK - LAP) - WARM;
-    const cut = cutFrames(this.file, this.info.size, this.frames, from, CHUNK + WARM + 1);
+    const cut = cutFrames(this.file, this.info.size, this.frames, from, CHUNK + WARM + 1, this.once);
     const p = new OfflineAudioContext(this.info.ch, 1, RATE)
       .decodeAudioData(cut.buffer)
       .then((buf) => this.lay(buf, t0 + n * span))
@@ -307,8 +315,8 @@ export class Score {
       };
       this.on = {
         name, info, bus, t0, dieAt: 0,
-        base: new Strip(this.ctx, f.base, info.base, info.frames, bus, wait),
-        drums: f.drums && info.drums ? new Strip(this.ctx, f.drums, info.drums, info.frames, bus, wait) : null,
+        base: new Strip(this.ctx, f.base, info.base, info.frames, !!info.once, bus, wait),
+        drums: f.drums && info.drums ? new Strip(this.ctx, f.drums, info.drums, info.frames, !!info.once, bus, wait) : null,
       };
       changed = true;
     }

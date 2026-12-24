@@ -553,6 +553,10 @@ describe.each([1, 2])('on a phone, the picture %i deep', (deep) => {
     // in a room the lens is not near: none; from its door: yes
     ROOFED.push({ mid: new THREE.Vector3(0, 0, -20), half: new THREE.Vector3(4, 3, 4) });
     expect(shown([ahead], sun, moving)).toBe(0);
+    // (a house that stands only at some stages of the town hides nobody)
+    ROOFED[0]!.when = {};
+    expect(shown([ahead], sun, moving)).toBe(1);
+    delete ROOFED[0]!.when;
     ROOFED[0]!.half.z = 18;
     expect(shown([ahead], sun, moving)).toBe(1);
   });

@@ -1,7 +1,7 @@
 // Renderer-side assembly shared by the worker and synchronous fallback paths.
 import * as THREE from 'three';
 import { lights, type PointLight } from '../render/lit';
-import { during, type Stage, type StagePlace } from '../game/data/town-stages';
+import { during, type Stage, type StagePlace, type When } from '../game/data/town-stages';
 import { standSolids } from './solids';
 import { LonghornHerd } from '../chars/creaturesHerd';
 import { castsStatic } from '../render/shadows';
@@ -56,12 +56,15 @@ export function finishWorld(terrain: Terrain, d: Dresser, rail: Railroad, group:
   // the Sump: 0 = flooded, 1 = pumped dry. Unknown until the first frame says which, so a save loads with it already down.
   let drained = -1;
   let shown = -1;
+  const now = (w: When): boolean => d.now(w);
   return {
     dresser: d,
     rail,
     group,
     stage(place, stage, physics) {
       d.stages[place] = stage;
+      // (what a house was solid as before it had a room in it: dress.ts `stampOnly`)
+      for (const c of d.passing.splice(0)) physics.drop(c);
       for (const l of d.lamps) {
         if (l.when?.place !== place) continue;
         const there = during(l.when, stage);
@@ -87,7 +90,7 @@ export function finishWorld(terrain: Terrain, d: Dresser, rail: Railroad, group:
     },
     update(dt, cam, pumps = false) {
       d.cull(cam);
-      lightRooms(cam);
+      lightRooms(cam, now);
       const want = pumps ? 1 : 0;
       if (drained < 0) drained = want;
       else if (drained < want) drained = Math.min(want, drained + dt / SUMP_DRAIN_S);

@@ -6,7 +6,7 @@ import { inWorkings, MINE_REGIONS } from '../../game/rpg/region-label';
 import { MISSION_DOOR } from '../../game/ride-solids';
 import { RAIL_Y, riverPath, trackPath } from '../../world/layout';
 import { CHAMBERS, GALLERIES, galleryPath, SHAFTS } from '../../world/mines';
-import { poi } from '../../world/pois';
+import { LOOKOUTS, poi } from '../../world/pois';
 import { ROADS } from '../../world/roads';
 import type { MapMark } from '../minimap';
 import type { Route } from './route';
@@ -48,13 +48,8 @@ export function seeTrain(layer: Layer, y: number | undefined): boolean {
 // Not all the painted fronts on Main Street let a person inside.
 const entry: Record<string, Point> = { sheriff_office: DOORS[0]!, gunsmith: DOORS[2]!, telegraph_office: DOORS[5]!,
   saloon: DOORS[7]!, general_store: DOORS[8]!, mission_gate: MISSION_DOOR };
-// The survey records the feature at the summit. The path stops on the
-// nearest reachable shelf of the same rim, where the rider can see it.
-export const lookouts: Record<string, Point> = {
-  needles: {x:436,y:251.94,z:49}, anvil_butte: {x:458,y:258.56,z:308},
-  sisters: {x:421,y:254.81,z:370}, preacher: {x:31,y:267.13,z:309},
-  high_rim: {x:393,y:252.19,z:432}, sentinels: {x:489,y:260.31,z:440},
-};
+// (a feature on a summit: the path stops on the nearest shelf that can be got to)
+export const lookouts: Record<string, Point> = LOOKOUTS;
 export function doorway(id: string): Point | undefined {
   return entry[id];
 }

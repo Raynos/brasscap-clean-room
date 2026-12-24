@@ -562,7 +562,8 @@ export class Game {
     // (then what the lens turns to next, and what the first picture leaves to the second: the shade in corners, the light meter)
     const made = firsts();
     // (and the browser's own programs for the map, the bags and the rest of the sheets, meanwhile)
-    await Promise.all([made?.settle(700), hud.rehearse().then(() => performance.mark('boot:rehearsed'))]);
+    // (the sheets' rehearsal, hud.rehearse(), waits for the version that reaches them all at full size: ?rehearse)
+    await Promise.all([made?.settle(700), q.has('rehearse') && hud.rehearse().then(() => performance.mark('boot:rehearsed'))]);
     g.gfx['draw'](performance.now());
     g.gfx['meter']();
     if (made) made.missed.length = 0;

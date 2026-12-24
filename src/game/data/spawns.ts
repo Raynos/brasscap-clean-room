@@ -307,13 +307,14 @@ export const SPAWN_REGIONS: SpawnRegion[] = [
     camp('homestead_riflemen', 270, 410, [RIF, RIF, DYN]),
     pack('mesa_cougars', 330, 400, [COU, COU]),
     camp('rim_dynamiters', 300, 388, [DYN, RIF, DYN]),
-    pack('rim_vultures', 300, 472, [VUL, VUL, VUL], { r: 6 }),
-    pack('rim_cougars', 380, 455, [COU, COU]),
+    // (under the crown, not on it: nobody can climb up there, and whatever is seen can be got at)
+    pack('rim_vultures', 338, 420, [VUL, VUL, VUL], { r: 6 }),
+    pack('rim_cougars', 372, 414, [COU, COU]),
     camp('west_camp', 150, 430, [RIF, DYN, RIF]),
     pack('west_cougars', 110, 450, [COU, COU]),
     pack('west_scorpions', 175, 455, [SCO, SCO, SCO]),
     line('knob_riflemen', 236, 442, 240, 450, [RIF, RIF], { yaw: W }),
-    pack('fin_vultures', 100, 480, [VUL, VUL], { r: 5 }),
+    pack('fin_vultures', 120, 456, [VUL, VUL], { r: 5 }),
   ]),
 
   // ======================================================== The Sorrow, 10-12
@@ -329,8 +330,8 @@ export const SPAWN_REGIONS: SpawnRegion[] = [
     // (down river of Rosa's camp, 46 m from the way to the foot of the climbing rope: whoever comes to learn the climb has it to themselves)
     pack('basin_wyrms', 294, 323, [CWY, CWY], { y: 18, r: 3 }),
     camp('east_portal', 470, 165, [SHO, BRU, SHO], { y: 18 }),
-    pack('north_bank_wyrms', 436, 112, [CWY, CWY], { y: 18, r: 3 }),
-    lone('ne_ledge', 472, 83, LOO, { y: 128, yaw: S }),
+    pack('north_bank_wyrms', 432, 160, [CWY, CWY], { y: 18, r: 3 }),
+    lone('ne_ledge', 490, 156, LOO, { y: 18, yaw: W }),
     // round Brasscap Halt and Widow's Bend
     pack('halt_wyrms', 326, 160, [DWY, DWY], { y: 18, r: 3 }),
     // (Lou and the rail guards keep HALT_CLEAR off the Halt: the hub stays safe)
@@ -347,7 +348,7 @@ export const SPAWN_REGIONS: SpawnRegion[] = [
     pack('west_wyrms', 12, 378, [CWY, CWY], { y: 18, r: 3 }),
     pack('far_west_riders', 48, 420, [RID, RID], { y: 18, r: 4 }),
     camp('far_west_camp', 24, 434, [BRU, SHO, LOO], { y: 18, r: 3 }),
-    lone('sw_ledge', 14, 344, LOO, { y: 126, yaw: E }),
+    lone('sw_ledge', 24, 368, LOO, { y: 18, yaw: E }),
   ]),
 ];
 

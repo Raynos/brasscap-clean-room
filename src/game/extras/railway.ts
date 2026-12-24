@@ -74,7 +74,7 @@ export class Railway {
   private next = 0;
 
   constructor(private readonly g: Game) {
-    for (const site of RAIL_SITES) if (g.state.getFlag(openFlag(site))) this.restore(site);
+    for (const site of RAIL_SITES) if (g.state.getFlag(openFlag(site)) || this.openedByStory(site)) this.restore(site);
     bus.on('enemy:killed', ({ uid }) => {
       const mob = g.mobs.list.find(m => m.uid === uid);
       if (!mob?.spawnId) return;
@@ -88,7 +88,13 @@ export class Railway {
     });
   }
 
+  /** The town's own railway runs from the third stage on (data/town-stages.ts): its station is open whoever still stands up the line. */
+  private openedByStory(site: RailSite): boolean {
+    return site.kind === 'station' && this.g.world.dresser.stages.halt >= 3;
+  }
+
   private restore(site: RailSite): void {
+    if (this.stops.some((s) => s.site === site)) return;
     const d = this.g.world.dresser;
     d.retire.remove(site.poi);
     const pieces = reopened(site, d.ground);
@@ -102,9 +108,15 @@ export class Railway {
   }
 
   update(dt: number): void {
-    if (!this.stops.length) return;
     this.next -= dt;
-    if (this.next <= 0) {
+    const looks = this.next <= 0;
+    // (the stage comes while nobody is there to see it, and the windows light with it)
+    if (looks) {
+      this.next = 0.22;
+      for (const site of RAIL_SITES) if (this.openedByStory(site)) this.restore(site);
+    }
+    if (!this.stops.length) return;
+    if (looks) {
       this.next = 0.22;
       const p = this.g.player.pos;
       let nearest: Stop | undefined;

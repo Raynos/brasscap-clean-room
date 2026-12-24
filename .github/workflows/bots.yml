@@ -12,8 +12,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: bots-${{ github.ref }}
-  cancel-in-progress: true
+  group: bots-${{ github.sha }}
+  cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-latest

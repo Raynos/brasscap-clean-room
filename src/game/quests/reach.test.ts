@@ -12,11 +12,13 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { hasBake, headlessWorld } from '../../world/headless.node';
 import { LADDERS } from '../../world/houses';
 import { LARIAT_ANCHORS } from '../../world/lariat';
-import { POIS } from '../../world/pois';
+import { LOOKOUTS, POIS } from '../../world/pois';
 import { trackPath } from '../../world/layout';
 import { walkMap, type WalkMap } from '../../world/walk.node';
 import { ZIPS } from '../zipline';
 import { ACTIVITIES } from '../data/activities';
+import { COLLECTIBLES } from '../data/collectibles';
+import { CONTAINERS } from '../data/containers';
 import { DUNGEON_SPAWNS } from '../data/dungeon-spawns';
 import { HAPPENING_SITES, STAMPEDE_ROUTES, TRACKSIDE } from '../data/happenings';
 import { getEnemy } from '../data/index';
@@ -26,7 +28,7 @@ import { getQuest, QUESTS } from '../data/quests';
 import type { SaveData } from '../defs';
 import { LIFTS } from '../ride-solids';
 import { getNpc } from '../data/npcs';
-import { findable, npcFlag, npcPlace, npcSpot, recordWorldScript } from '../rpg/logic';
+import { DISCOVER_RADIUS, findable, npcFlag, npcPlace, npcSpot, recordWorldScript } from '../rpg/logic';
 import { homePost, travelSpotAt, wakePost } from '../rpg/posts';
 import { newGame, PlayerState } from '../rules';
 import { QuestLog, REACH_HEIGHT, REACH_RADIUS } from './questlog';
@@ -243,7 +245,14 @@ describe.skipIf(!hasBake())('every step can be got to from wherever you are set 
     for (const a of ACTIVITIES) want(`match ${a.id}`, a.start);
     for (const d of DUELS) want(`duel ${d.id}`, d.mark);
     for (const s of [...SPAWNS, ...DUNGEON_SPAWNS]) if (getEnemy(s.def)!.boss || getEnemy(s.def)!.elite) want(`lair of ${s.def}`, s);
-    expect(asked).toBeGreaterThan(250);
+    // Every foe that is not a boss, too, at its post (one of these in the rock is a hunt that cannot be ended), and
+    // everything there is to open or to find.
+    for (const s of [...SPAWNS, ...DUNGEON_SPAWNS]) if (!getEnemy(s.def)!.boss && !getEnemy(s.def)!.elite) want(`foe ${s.def} of ${s.camp}`, s);
+    for (const c of CONTAINERS) want(`${c.kind} ${c.id}`, c, 2.5);
+    for (const c of COLLECTIBLES) want(`find ${c.id}`, c, 3);
+    // (and every place that has a name on the map is found by going there, or to the shelf under a summit)
+    for (const p of POIS) foot(`place ${p.id}`, LOOKOUTS[p.id] ?? p, DISCOVER_RADIUS);
+    expect(asked).toBeGreaterThan(700);
     expect(cut).toEqual([]);
   }, 600_000);
 
