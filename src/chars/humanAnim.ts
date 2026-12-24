@@ -1,6 +1,7 @@
 // Procedural animation for people: a locomotion cycle driven by speed, air
 // and landing poses, aiming, authored key-pose clips (attacks, rolls, deaths)
 // layered on top, plus cloth springs. No baked animation data anywhere.
+import { placeBelow } from '../render/places';
 import type { FallGround } from './fallGround';
 import { RollHat } from './rollHat';
 import { FlyingHat } from './flyingHat';
@@ -1946,7 +1947,7 @@ export class HumanAnim {
     const root = this.human.root;
     root.updateWorldMatrix(true, false);
     const hips = bones[B.hips]!;
-    hips.updateMatrixWorld(true);
+    placeBelow(hips, true);
     _floor.copy(root.matrixWorld).invert();
     const k = root.matrixWorld.getMaxScaleOnAxis();
     const base = root.matrixWorld.elements[13];
@@ -1971,7 +1972,7 @@ export class HumanAnim {
     }
     if (low !== 0) {
       hips.position.y -= low;
-      hips.updateMatrixWorld(true);
+      placeBelow(hips, true);
     }
     _fu.set(0, 1, 0);
     if (!this.surface?.fitted) _fu.transformDirection(root.matrixWorld);
@@ -1998,7 +1999,7 @@ export class HumanAnim {
       _fq.setFromAxisAngle(_fx, Math.asin(to) - Math.asin(THREE.MathUtils.clamp(up, -1, 1)));
       b.parent!.getWorldQuaternion(_fr);
       b.quaternion.premultiply(_fr).premultiply(_fq).premultiply(_fr.invert());
-      b.updateMatrixWorld(true);
+      placeBelow(b, true);
     }
   }
 
@@ -2077,7 +2078,7 @@ export class HumanAnim {
     if (this.seated < 0.002) return;
     const root = this.human.root;
     const bones = this.rig.bones;
-    root.updateMatrixWorld(true);
+    placeBelow(root, true);
     if (this.stirrup) {
       root.getWorldQuaternion(_wq);
       for (const side of [1, -1]) {
@@ -2110,7 +2111,7 @@ export class HumanAnim {
     const human = this.human;
     const root = human.root;
     const bones = this.rig.bones;
-    root.updateMatrixWorld(true);
+    placeBelow(root, true);
     const sc = root.scale.x;
     const chest = bones[B.chest]!;
     if (aimW >= 0.002) {
@@ -2134,7 +2135,7 @@ export class HumanAnim {
       _o.copy(sock.position).multiplyScalar(sc).applyQuaternion(_hq);
       _g.sub(_o);
       solveLimb(chest, bones[B.armR]!, bones[B.foreR]!, bones[B.handR]!, _g, POLE_R, _hq, aimW);
-      bones[B.armR]!.updateMatrixWorld(true);
+      placeBelow(bones[B.armR]!, true);
       if (this.off) {
         const kick = this.recoil - back;
         _e.set(-this.aimPitch - kick * 0.22, yaw, 0, 'YXZ');
@@ -2150,7 +2151,7 @@ export class HumanAnim {
         _o.copy(left.position).multiplyScalar(sc).applyQuaternion(_hq);
         _g.sub(_o);
         solveLimb(chest, bones[B.armL]!, bones[B.foreL]!, bones[B.handL]!, _g, POLE_L, _hq, aimW);
-        bones[B.armL]!.updateMatrixWorld(true);
+        placeBelow(bones[B.armL]!, true);
       }
     }
     const support = this.supportW * (1 - (this.fight?.release ?? this.gang?.free ?? 0));

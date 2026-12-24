@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { Vector3 } from 'three';
+import { Group, Mesh, PointLight, Vector3 } from 'three';
 import { input } from '../input';
 import { PlayerState } from '../game/rules/player-state';
 import { MemoryStorage, readSave, writeSave } from '../game/rules/save';
@@ -8,6 +8,8 @@ import { getScene, SCENES } from './scenes';
 import { CRASHES, Story } from './story';
 
 vi.mock('./sets', () => ({ makeSet: () => null }));
+// (who is in them: no-dolls.test.ts)
+vi.mock('../chars/folk/ready', () => ({ TOWN: 'town', allHere: () => true, sendFor: async () => {} }));
 const spoken: unknown[] = [];
 vi.mock('./voices', () => ({ readyLines: () => {}, speak: (id: unknown) => spoken.push(id) }));
 
@@ -78,7 +80,7 @@ it('a scene whose things are not made waits for them behind black, with its cloc
   let asked = 0;
   const black: number[] = [];
   const begun = vi.fn();
-  Object.assign(st['g'], { samples: { ready: () => made, hasten: () => (asked++, made) }, realDt: 0.1, gfx: { camera: { aspect: 1 } }, train: { loco: { model: { cab: [0, 0, 0] } }, toWorld: noop } });
+  Object.assign(st['g'], { samples: { ready: () => made, hasten: () => (asked++, made), show: () => true }, realDt: 0.1, gfx: { camera: { aspect: 1 } }, train: { loco: { model: { cab: [0, 0, 0] } }, toWorld: noop } });
   Object.assign(st['g'].player, { iframes: 0 });
   Object.assign(st.page, { hush: begun, soft: noop, black: (to: number) => { black.push(to); Object.assign(st.page, { dark: to === 1 }); } });
   Object.assign(st, { going: [], anchor: new Vector3(), cast: { update: noop }, opening: { on: true, update: noop }, rollFrom: -1 });
@@ -88,16 +90,19 @@ it('a scene whose things are not made waits for them behind black, with its cloc
   run(5);
   expect([black, asked, st.director.t, begun.mock.calls.length]).toEqual([[1], 5, 0, 0]);
   made = true;
+  // (built, put on its marks, and two pictures of it with its clock stopped, all behind black)
+  run(4);
+  expect(begun).toHaveBeenCalledOnce();
+  expect([black, st.director.t]).toEqual([[1], 0]);
   run(1);
   expect(black).toEqual([1, 0]);
-  expect(begun).toHaveBeenCalledOnce();
   expect(st.director.t).toBeCloseTo(0.1);
   st.director.stop('skip');
 
   // never made: it begins all the same
   made = false;
   st.play('crowe');
-  run(25);
+  run(30);
   expect(st.director.t).toBeGreaterThan(0);
   st.director.stop('skip');
 
@@ -110,6 +115,25 @@ it('a scene whose things are not made waits for them behind black, with its cloc
   run(30);
   expect(begun).not.toHaveBeenCalled();
   st.director.stop('skip');
+});
+
+it('shows all that a scene has put up for one picture behind the black, and then each as it was', async () => {
+  const { SceneSet } = await import('./sets/set');
+  class Two extends SceneSet { enter(): void {} update(): void {} }
+  const set = new Two({} as never, {} as never, {} as never);
+  const [seen, hidden, light] = [new Group(), new Mesh(), new PointLight()];
+  hidden.visible = light.visible = false;
+  hidden.frustumCulled = true;
+  set.up.push(seen);
+  seen.add(hidden, light);
+  const now = () => [hidden.visible, hidden.frustumCulled, light.visible];
+  set.all(true);
+  expect(now()).toEqual([true, false, false]);
+  set.all(true);
+  set.all(false);
+  expect(now()).toEqual([false, true, false]);
+  set.all(false);
+  expect(now()).toEqual([false, true, false]);
 });
 
 it('protects the actual Count fade and never records a failed start', () => {

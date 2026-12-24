@@ -2,19 +2,21 @@
 //   ?foes=tin_cutthroat,tin_gunhand   who, side by side (or `tin-hand`: the whole gang)
 //   &dist=4.5   metres from the camera      &turn=20   degrees they are turned from it     &fov=40
 //   ?foes=town  the walkers of Main Street   ?foes=nine | coach | box0 | box1   the passengers   &many=12 &first=0
+//   ?foes=heads  those with a head of their own for a close look (&first=0 &many=4 &dist=1.4 &at=1.6 &up=0 &say: mouths open, a blink)
 //   &spot=x,z   stand somewhere else
 //   &level=mid|far   hold one level         &clip=slash_1 &walk=1.4   as on the people page  &oldbody   the old bodies, to compare
 // window.__people lets a script step time by hand, as the people page does (tools/look/folk.sh takes both).
 import * as THREE from 'three';
 import { Foe, GANG_OF, loadGang } from '../chars/folk/foe';
+import { headed, WITH_HEADS } from '../chars/folk/heads';
 import { bringTown, townBody } from '../chars/folk/town';
 import { HumanAnim } from '../chars/humanAnim';
 import { lookFor } from '../chars/looks';
 import { TOWNSFOLK_LOOKS } from '../game/rpg/townlife-logic';
-import { clothes, COACH, BOXES } from '../story/passengers';
+import { clothes, COACH, BOXES, HELP, WAITING } from '../story/passengers';
 import { NINE } from '../story/sets/nine';
 import { ENEMY_BY_ID } from '../game/data/enemies';
-import { buildHumanoid } from '../chars/humanoid';
+import { buildHumanoid, type Humanoid } from '../chars/humanoid';
 import { HumanBody } from '../game/mobs/body';
 import { SPOTS } from './people-spots';
 
@@ -32,23 +34,31 @@ export async function foes(): Promise<void> {
   const toCam = new THREE.Vector3(Math.sin(a), 0, Math.cos(a));
   const side = new THREE.Vector3(toCam.z, 0, -toCam.x);
   const dist = Number(q.get('dist') ?? 4.5);
-  const sets = { town: 0, nine: NINE, coach: COACH, box0: BOXES[0]!, box1: BOXES[1]! } as const;
+  const sets = { town: 0, nine: NINE, coach: COACH, box0: BOXES[0]!, box1: BOXES[1]!, heads: WITH_HEADS } as const;
   const crowd = asked in sets;
   if (crowd) {
     await bringTown(q.has('oldbody'));
     const first = Number(q.get('first') ?? 0);
     ids.length = 0;
-    for (let i = 0; i < Number(q.get('many') ?? 9); i++) ids.push(`${first + i}`);
+    for (let i = 0; i < Number(q.get('many') ?? (asked === 'heads' ? WITH_HEADS.length : 9)); i++) ids.push(`${first + i}`);
   }
+  const heads = asked === 'heads' ? await Promise.all(ids.map((k) => {
+    const name = WITH_HEADS[Number(k)]!;
+    return headed(name, clothes([...WAITING, ...HELP].find((p) => p.name === name)!), 60 + Number(k), {}, g.gfx.tier.name);
+  })) : [];
   /** a passer-by with the same handles as somebody who fights */
   const passer = (k: number) => {
     const set = sets[asked as keyof typeof sets];
-    const look = set ? ('look' in set[k % set.length]! ? NINE[k % 9]!.look : clothes(COACH.concat(BOXES[0]!, BOXES[1]!)[k]!)) : lookFor(TOWNSFOLK_LOOKS[k % TOWNSFOLK_LOOKS.length]!);
-    const human = q.has('oldbody') ? buildHumanoid(look, 401 + k * 23) : townBody(look, set ? 60 + k : 401 + k * 23, { vary: !set })!;
+    const look = asked === 'heads' ? lookFor('townsman_a') : asked === 'nine' ? NINE[k % 9]!.look : set ? clothes(COACH.concat(BOXES[0]!, BOXES[1]!)[k]!) : lookFor(TOWNSFOLK_LOOKS[k % TOWNSFOLK_LOOKS.length]!);
+    const human = asked === 'heads' ? heads[ids.indexOf(`${k}`)]! : q.has('oldbody') ? buildHumanoid(look, 401 + k * 23) : townBody(look, set ? 60 + k : 401 + k * 23, { vary: !set })!;
     const anim = new HumanAnim(human);
     anim.seed = k * 1.7;
     anim.loose = 1;
-    return { human, anim, root: human.root, setMove: (v: number) => void (anim.speed = v), update: (dt: number) => anim.update(dt) };
+    return { human, anim, root: human.root, setMove: (v: number) => void (anim.speed = v), update: (dt: number) => {
+      anim.update(dt);
+      if (asked === 'heads' && q.has('say')) heads[ids.indexOf(`${k}`)]!.face.mood = k % 2 ? { blinkL: 1, blinkR: 1 } : { jaw: 0.6, browUp: 0.3 };
+      (human as Humanoid).update?.(dt, g.gfx.camera);
+    } };
   };
   const bodies = ids.map((id, i) => {
     const b = crowd ? passer(Number(id)) : new HumanBody(ENEMY_BY_ID.get(id)!, i + 3);

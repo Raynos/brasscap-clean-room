@@ -4,6 +4,7 @@
 import { WAKES } from '../sets/marks';
 import * as THREE from 'three';
 import { attribute, vec3 } from 'three/tsl';
+import { take } from './kept';
 import { metal } from './stuff';
 
 const { sin, cos, PI, abs, max } = Math;
@@ -47,11 +48,12 @@ export function scales(rows: number, cols: number, lid = 0): THREE.Mesh {
   g.setAttribute('position', new THREE.Float32BufferAttribute(xyz, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(rgb, 4));
   g.setIndex(faces);
-  g.computeVertexNormals();
-  const mat = metal({ scale: 0.3, own: !!lid });
+  // (a lid has its own when it is laid on the eye: `open`)
+  if (!lid) g.computeVertexNormals();
+  else g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(xyz.length), 3));
+  const mat = metal({ scale: 0.3, lit: lid ? { kind: 'lid', by: () => vec3(1, 0.27, 0.037).mul(attribute('spill', 'float')) } : undefined });
   if (lid) {
     g.setAttribute('spill', new THREE.Float32BufferAttribute(new Float32Array(xyz.length / 3), 1));
-    mat.emissiveNode = mat.emissiveNode.add(vec3(1, 0.27, 0.037).mul(attribute('spill', 'float')));
   }
   return new THREE.Mesh(g, mat);
 }
@@ -91,7 +93,7 @@ export function sumpWall() {
 
 // A domed amber iris. Threads spread from a ragged collarette to the black
 // limbus. The pupil sits beneath the reflections, and can narrow independently.
-function iris(): THREE.Mesh {
+export function iris(): THREE.Mesh {
   const g = new THREE.PlaneGeometry(2.6, 1.66, 128, 72);
   const p = g.getAttribute('position');
   const colors: number[] = [];
@@ -134,14 +136,53 @@ function lining() {
   return mesh;
 }
 
+/** What three's `computeVertexNormals` gives, number for number, straight from the lists: she opens her eye over two seconds, and
+ *  three's own, which hands every corner about as an object, took more than half of each frame of it on a phone. */
+export function normalsOf(g: THREE.BufferGeometry): void {
+  const p = g.attributes.position.array, i = g.index!.array, normal = g.attributes.normal as THREE.BufferAttribute;
+  const q = normal.array;
+  q.fill(0);
+  for (let k = 0; k < i.length; k += 3) {
+    const a = i[k] * 3, b = i[k + 1] * 3, c = i[k + 2] * 3;
+    const cx = p[c] - p[b], cy = p[c + 1] - p[b + 1], cz = p[c + 2] - p[b + 2];
+    const ax = p[a] - p[b], ay = p[a + 1] - p[b + 1], az = p[a + 2] - p[b + 2];
+    const x = cy * az - cz * ay, y = cz * ax - cx * az, z = cx * ay - cy * ax;
+    q[a] += x; q[a + 1] += y; q[a + 2] += z;
+    q[b] += x; q[b + 1] += y; q[b + 2] += z;
+    q[c] += x; q[c + 1] += y; q[c + 2] += z;
+  }
+  for (let k = 0; k < q.length; k += 3) {
+    const x = q[k], y = q[k + 1], z = q[k + 2];
+    const by = 1 / (Math.sqrt(x * x + y * y + z * z) || 1);
+    q[k] = x * by; q[k + 1] = y * by; q[k + 2] = z * by;
+  }
+  normal.needsUpdate = true;
+}
+
+/** What of a lid's corner is the same however far it is open: its place, how far it is pulled up, and how much light spills on it. */
+function corners(rest: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, down: boolean) {
+  const n = rest.count, x = new Float64Array(n), y = new Float64Array(n), z = new Float64Array(n), pull = new Float64Array(n), glow = new Float64Array(n);
+  for (let k = 0; k < n; k++) {
+    x[k] = rest.getX(k);
+    const own = rest.getY(k), arc = arch(x[k]);
+    y[k] = own + seam(x[k]);
+    z[k] = rest.getZ(k);
+    pull[k] = (down ? -0.43 : 0.55) * arc * (1 - ease(abs(own), 0, 1.86));
+    glow[k] = arc * Math.exp(-5.8 * abs(own)) * (0.09 + 0.36 * ease(z[k], -0.02, 0.14));
+  }
+  return { x, y, z, pull, glow };
+}
+
+export const LIDS = [() => scales(10, 13, 1), () => scales(10, 13, -1)] as const;
+
 export class LodeEye {
   readonly root = new THREE.Group();
-  private readonly gaze = iris();
+  private readonly gaze = take('iris', iris);
   private readonly unshaded = this.gaze.geometry.getAttribute('color').clone();
   private readonly rims = [lining(), lining()];
   private readonly pupil = new THREE.Mesh(new THREE.SphereGeometry(1, 36, 24), new THREE.MeshBasicMaterial({ color: 0x09070a }));
-  private readonly lids = [scales(10, 13, 1), scales(10, 13, -1)];
-  private readonly rest = this.lids.map(m => m.geometry.getAttribute('position').clone());
+  private readonly lids = [take('lid0', LIDS[0]), take('lid1', LIDS[1])];
+  private readonly rest = this.lids.map((m, i) => corners(m.geometry.getAttribute('position'), !!i));
 
   constructor() {
     this.root.add(...this.lids, this.gaze, ...this.rims);
@@ -173,16 +214,16 @@ export class LodeEye {
       const rest = this.rest[i], p = m.geometry.getAttribute('position');
       const spill = m.geometry.getAttribute('spill');
       this.lining(i, gap);
+      const to = p.array, lit = spill.array;
       for (let n = 0; n < p.count; n++) {
-        const x = rest.getX(n), y = rest.getY(n);
-        const arc = arch(x);
-        const pull = gap * arc * (1 - ease(abs(y), 0, 1.86));
-        const h = y + (i ? -0.43 : 0.55) * pull + seam(x);
-        spill.setX(n, gap * arc * Math.exp(-5.8 * abs(y)) * (0.09 + 0.36 * ease(rest.getZ(n), -0.02, 0.14)));
-        p.setXYZ(n, x, h, rest.getZ(n) + 0.425 - 0.19 * Math.min(1.7, x * x + h * h));
+        const x = rest.x[n], h = rest.y[n] + gap * rest.pull[n];
+        lit[n] = gap * rest.glow[n];
+        to[n * 3] = x;
+        to[n * 3 + 1] = h;
+        to[n * 3 + 2] = rest.z[n] + 0.425 - 0.19 * Math.min(1.7, x * x + h * h);
       }
       p.needsUpdate = spill.needsUpdate = true;
-      m.geometry.computeVertexNormals();
+      normalsOf(m.geometry);
     }
   }
 
@@ -207,14 +248,16 @@ export class LodeEye {
   }
 
   private shadow(gap: number): void {
-    const { position: p, color: c } = this.gaze.geometry.attributes;
-    const raw = this.unshaded;
-    for (let n = 0; n < p.count; n++) {
-      const x = p.getX(n) + this.gaze.position.x;
-      const y = p.getY(n) - seam(x);
+    const { position, color: c } = this.gaze.geometry.attributes;
+    const raw = this.unshaded.array, p = position.array, to = c.array;
+    for (let n = 0; n < p.length; n += 3) {
+      const x = p[n] + this.gaze.position.x;
+      const y = p[n + 1] - seam(x);
       const room = gap * arch(x);
       const light = 0.054 + 0.946 * ease(room * 0.445 - y, -0.01, 0.196) * ease(room * 0.344 + y, -0.01, 0.094);
-      c.setXYZ(n, raw.getX(n) * light, raw.getY(n) * light, raw.getZ(n) * light);
+      to[n] = raw[n] * light;
+      to[n + 1] = raw[n + 1] * light;
+      to[n + 2] = raw[n + 2] * light;
     }
     c.needsUpdate = true;
   }

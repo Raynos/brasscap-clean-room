@@ -1,6 +1,7 @@
 // Every enemy in the zone: where they stand, when they wake, how the
 // player's blows find them, the warnings they paint on the ground, the
 // things they throw, and what falls out of their pockets.
+import { awaited, LEADERS, SENT_FOR } from '../../chars/folk/leaders';
 import { siteOf } from '../../chars/impact';
 import { riverSpray, SilverVolley } from '../../chars/queenSilver';
 import { scriptIds } from '../../story/heard';
@@ -62,6 +63,8 @@ interface SpawnState {
   ever: boolean;
   /** Put away alive while the drifter was far off: it stands again when they are back, however near they arrive. */
   away: boolean;
+  /** It should stand there, and waits for its body (chars/folk/leaders.ts `awaited`). */
+  due?: boolean;
 }
 
 export interface HitInfo {
@@ -400,7 +403,8 @@ export class Mobs implements System, MobHost {
         st.nextAt = 0;
         st.away = true;
       }
-      if (!near || now < st.nextAt) continue;
+      // (somebody with a body of his own is sent for from further off than he stands up from)
+      if (now < st.nextAt || !(near || (d < SENT_FOR && LEADERS[s.def]))) continue;
       if (s.ifFlag && !g.state.getFlag(s.ifFlag)) continue;
       if (s.unlessFlag && g.state.getFlag(s.unlessFlag) && !daily?.reopens(s)) continue;
       // (Ma Hobb was put away by the hand-in alone: a save loaded on the way to it had her back, whole, on the landing)
@@ -410,6 +414,11 @@ export class Mobs implements System, MobHost {
       // matter: a ride in to a hitching post, or a ladder down onto a landing, must find
       // whoever lives there at home, or a boss who never comes back is never there at all.)
       if (st.ever && !st.away && d < 26) continue;
+      if (awaited(getEnemy(s.def)!)) {
+        st.due = near;
+        continue;
+      }
+      if (!near) continue;
       const gy = s.y ?? g.terrain.heightAt(s.x, s.z);
       const m = this.spawn(s.def, s.x, gy, s.z, s.yaw ?? this.rng.next() * 6.28, { camp: s.camp ?? s.id });
       if (!m) continue;
@@ -417,6 +426,9 @@ export class Mobs implements System, MobHost {
       const rule = daily?.ruleOverCamp(s.camp ?? s.id);
       if (rule) m.underRule(rule);
       m.spawnId = s.id;
+      // (his body was still on its way when he should have stood there: he does not spring up before one's eyes)
+      if (st.due) g.cam?.bodies?.comes(m);
+      st.due = false;
       st.mob = m;
       st.ever = true;
       st.away = false;
