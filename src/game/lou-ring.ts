@@ -16,6 +16,7 @@ import type { Game, System } from './game';
 import { burnt, CLOSES, inRing, keeps, LOU, LOU_AT, MORE, PAR, PASS, PULL, RING, width } from './lou-logic';
 import { RiderBody } from './mobs/body';
 import type { Mob } from './mobs/mob';
+import { sag } from './lariat-logic';
 import { RopeLine } from './rope-line';
 
 const ID = 'elite_lariat_lou';
@@ -35,6 +36,9 @@ function logShape(): THREE.BufferGeometry {
   m.pop();
   return m.geometry();
 }
+
+/** His rope: tarred, and dark, not the drifter's new hemp. */
+const TARRED = new THREE.Color(0x8a6238);
 
 type State = 'none' | 'turn' | 'rides' | 'ring' | 'pass' | 'over' | 'pull' | 'last' | 'dying';
 
@@ -267,6 +271,8 @@ export class LouRing implements System {
       if (this.atT < PASS.rest[quick] || at < this.now + 2) return;
       this.to('gap');
       g.sound.cue('whinny', m.wpos);
+      // (up on his hind legs, dark over the low place in the fire)
+      if (m.body instanceof RiderBody) m.body.horse.act('rear', 0.12, 0.8);
       L.a = this.round;
       L.hit = false;
       return;
@@ -381,7 +387,7 @@ export class LouRing implements System {
     if (!(m.body instanceof RiderBody)) return;
     const hand = m.body.man.human.sockets.handR.getWorldPosition(_a);
     _h.set(pl.pos.x, pl.pos.y + 1.15, pl.pos.z);
-    const rope = (this.rope ??= new RopeLine(g.gfx.scene, 0.034));
+    const rope = (this.rope ??= new RopeLine(g.gfx.scene, 0.024, TARRED));
     const roll = pl.mode === 'roll';
     if (this.doing === 'rest') {
       if (this.atT < PULL.rest) return;
@@ -471,21 +477,32 @@ export class LouRing implements System {
     const a = this.from + this.way * u;
     this.log.position.copy(_b).setY(_b.y + 0.3 + 0.09 * Math.abs(Math.sin(this.t * 13)));
     this.log.quaternion.setFromEuler(_e.set(0.06 * Math.sin(this.t * 17), a + (this.way * Math.PI) / 2, this.t * 4, 'YXZ'));
-    this.line((this.rope ??= new RopeLine(g.gfx.scene, 0.034)), m, _h.copy(this.log.position), 1);
+    this.line((this.rope ??= new RopeLine(g.gfx.scene, 0.024, TARRED)), m, _h.copy(this.log.position), 1, this.swing());
     void dt;
   }
 
-  private line(rope: RopeLine, m: Mob, to: THREE.Vector3, out: number): void {
+  /** The rope to the log hangs, and jerks: it is pulled up short at every stride. */
+  private swing(): number {
+    return 0.75 + 0.35 * Math.sin(this.g.time * 11) + 0.15 * Math.sin(this.g.time * 23);
+  }
+
+  private line(rope: RopeLine, m: Mob, to: THREE.Vector3, out: number, slack = 0.05): void {
     if (!(m.body instanceof RiderBody)) return;
     m.body.man.human.sockets.handR.getWorldPosition(_a);
-    rope.draw(_a, to, out < 1 ? 0.6 : 0.05, out);
+    rope.draw(_a, to, out < 1 ? 0.6 : slack, out);
   }
 
   /** His rope has caught from the log, and it burns up it toward his hand. */
   private fuse(F: Fires, m: Mob): void {
     if (!(m.body instanceof RiderBody)) return;
     m.body.man.human.sockets.handR.getWorldPosition(_h);
-    for (let i = 1; i <= 4; i++) F.tongue(_b.lerpVectors(this.log!.position, _h, i * 0.17), 0.62 - i * 0.08, 0.8, m.yaw + Math.PI);
+    const long = this.log!.position.distanceTo(_h);
+    const slack = this.swing();
+    for (let i = 1; i <= 6; i++) {
+      const u = i * 0.13;
+      _b.lerpVectors(this.log!.position, _h, u).y -= sag(u, long, slack) + 0.05;
+      F.tongue(_b, 0.85 - i * 0.09, 0.8, m.yaw + Math.PI);
+    }
   }
 
   private flames(dt: number, m: Mob | null): void {
@@ -507,14 +524,16 @@ export class LouRing implements System {
     const comes = this.state === 'pass' && this.doing !== 'rest';
     const sits = this.state === 'pull' || this.state === 'over' || this.state === 'last';
     const gap = comes ? this.lane.a : this.state === 'last' ? this.yaw : this.round;
-    const wide = comes ? 0.26 : sits ? 0.42 : 0;
-    const sunk = comes ? 0.22 : 0.3;
+    // (and a little wherever he is behind it: his shoulders and his hat go round over the top of it)
+    const wide = comes ? 0.34 : sits ? 0.42 : this.state === 'pass' ? 0.24 : 0;
+    const down = this.state === 'over' ? Math.max(0, Math.min(1, (this.atT - 0.95) * 4)) : 1;
+    const sunk = 1 - down * (comes ? 0.86 : sits ? 0.75 : 0.45);
     for (let i = 0; i < RING.tongues; i++) {
       const u = ((i + 0.5) / RING.tongues) * Math.PI * 2;
       if (u > lit) break;
       const k = Math.min(1, (lit - u) * 2.2 + (this.state === 'rides' ? 0 : 1)) * (dying ? Math.max(0, 1 - this.t / 2.5) : 1);
       const off = this.from + this.way * u - gap;
-      const low = wide && Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < wide ? sunk : 1;
+      const low = wide ? sunk + (1 - sunk) * Math.max(0, Math.min(1, (Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) - wide) * 7)) : 1;
       this.at(u, r + 0.35 * Math.sin(i * 2.7), _a);
       F.tongue(_a, (2.9 + 0.8 * Math.sin(i * 1.9)) * k * low, 0.12, 0.6);
     }
@@ -608,7 +627,7 @@ export class LouRing implements System {
         const a = t * 9;
         m.body.man.human.sockets.handR.getWorldPosition(_h);
         m.body.head(_b);
-        (this.rope ??= new RopeLine(this.g.gfx.scene, 0.034)).draw(_h, _b.set(_b.x + Math.sin(a) * 0.5, _b.y + 0.85, _b.z + Math.cos(a) * 0.5), 0.1);
+        (this.rope ??= new RopeLine(this.g.gfx.scene, 0.024, TARRED)).draw(_h, _b.set(_b.x + Math.sin(a) * 0.5, _b.y + 0.85, _b.z + Math.cos(a) * 0.5), 0.1);
       }
       const e = k * k * (3 - 2 * k);
       s.look(_a.set(p.x + sn * (3.4 + e) - c * 2.2, y + 0.8 + 0.4 * e, p.z + c * (3.4 + e) + sn * 2.2), _b.set(px, y + 1.75, pz), 46, 64, this.beat++ === 0);
@@ -722,6 +741,7 @@ export class LouRing implements System {
     frame: (m, t, dt, s) => {
       const g = this.g;
       this.alone(m, true);
+      this.atT = t;
       const past = (at: number) => t >= at && t - dt < at;
       const [sn, c] = [Math.sin(this.round), Math.cos(this.round)];
       const [r0, r1] = [this.now - 6.5, this.now + PULL.out];
@@ -770,7 +790,7 @@ export class LouRing implements System {
         this.off = this.now + 2.6;
       } else this.off = 8;
       this.c.y = p.y;
-      this.rope ??= new RopeLine(g.gfx.scene, 0.034);
+      this.rope ??= new RopeLine(g.gfx.scene, 0.024, TARRED);
       this.mine ??= new RopeLine(g.gfx.scene, 0.028);
       g.combat.lend('bare');
       g.player.anim.play('lasso_spin', { exclusive: false });

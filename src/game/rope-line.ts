@@ -16,13 +16,13 @@ export class RopeLine {
   private readonly strand: Strand;
   private readonly loop: Strand;
 
-  constructor(scene: THREE.Object3D, thick = 0.06) {
+  constructor(scene: THREE.Object3D, thick = 0.06, hemp = HEMP) {
     this.strand = new Strand(N, thick, 0);
     this.loop = new Strand(R, thick, N * 4);
     const col = new Float32Array((N + R) * 16);
     for (let i = 0; i < (N + R) * 4; i++) {
       const sh = i % 2 ? 0.78 : 1;
-      col.set([HEMP.r * sh, HEMP.g * sh, HEMP.b * sh, 0], i * 4);
+      col.set([hemp.r * sh, hemp.g * sh, hemp.b * sh, 0], i * 4);
     }
     const idx: number[] = [];
     this.strand.indices(idx);

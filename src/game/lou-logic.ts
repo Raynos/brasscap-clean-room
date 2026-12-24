@@ -46,7 +46,7 @@ export const RING = {
  * Three ways out of it: `rolls` rolls, `hurt` of his health, or the fire, that burns the rope through and them a little.
  * It lasts no longer than `most` s. He sits `out` m beyond the fire and goes round it at `pace` m/s. `gives` is what can be had off him in all of them.
  */
-export const PULL = { n: 3, r: [8.5, 7.3, 6.2], rest: 2.2, whirl: 1.1, fly: 0.45, pull: 4.6, rolls: 2, hurt: 0.012, most: 7, out: 4.2, pace: 2.6, gives: 0.045, turn: 2.6 } as const;
+export const PULL = { n: 3, r: [8.5, 7.3, 6.2], rest: 2.2, whirl: 1.1, fly: 0.45, pull: 4.6, rolls: 2, hurt: 0.012, most: 7, out: 4.2, pace: 2.6, gives: 0.045, turn: 2 } as const;
 
 /** Seconds he takes to close it. */
 export const CLOSES = (Math.PI * 2 * RING.r) / RING.pace;
