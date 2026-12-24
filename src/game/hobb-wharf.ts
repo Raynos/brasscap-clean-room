@@ -210,7 +210,8 @@ export class HobbWharf implements System {
     const p = g.player.pos;
     const m = this.foe();
     if (m && this.onDeck && inStrip(r, p.x, p.z, 0.2) && !g.bossStage.active) {
-      g.mobs.hurtPlayer(m, 1.1, { kind: 'blast' });
+      // (the match has burnt in plain sight all that while, and the kegs have gone one by one)
+      g.mobs.hurtPlayer(m, 1.1, { kind: 'blast', stood: t });
       this.shove(16);
     }
     if (this.gone > 1) bus.emit('task', { by: ID, text: null });
@@ -229,6 +230,8 @@ export class HobbWharf implements System {
     this.g.player.impulse.set(((to.x - p.x) / d) * speed, 0, ((to.z - p.z) / d) * speed);
   }
 
+  /** How long each strip has been burning, s. */
+  private readonly alight = [0, 0];
   private burning(dt: number, m: Mob | null): void {
     const g = this.g;
     if (!this.gone) return;
@@ -236,6 +239,7 @@ export class HobbWharf implements System {
     F.begin(dt);
     for (let k = 0; k < this.gone; k++) {
       const r = ROWS[k]!;
+      this.alight[k]! += dt;
       const n = k ? 22 : 30;
       for (let i = 0; i < n; i++) {
         const u = (i * 0.618034) % 1;
@@ -252,12 +256,12 @@ export class HobbWharf implements System {
     F.end();
     if (!m || g.bossStage.active || g.state.dead || !this.onDeck) return;
     const p = g.player.pos;
-    const inIt = ROWS.some((r, k) => k < this.gone && inStrip(r, p.x, p.z, -0.35)) && p.y < DECK.y + 0.7;
+    const at = p.y < DECK.y + 0.7 ? ROWS.findIndex((r, k) => k < this.gone && inStrip(r, p.x, p.z, -0.35)) : -1;
     // (a second to see where they stand and step off, before the first of it hurts)
-    this.burnT = inIt ? this.burnT - dt : 1;
+    this.burnT = at >= 0 ? this.burnT - dt : 1;
     if (this.burnT > 0) return;
     this.burnT = 0.6;
-    g.mobs.hurtPlayer(m, 0.35, { kind: 'blast' });
+    g.mobs.hurtPlayer(m, 0.35, { kind: 'blast', stood: this.alight[at] });
     this.shove(9);
   }
 
@@ -267,6 +271,7 @@ export class HobbWharf implements System {
     const g = this.g;
     this.state = 'set';
     this.gone = this.blown = this.calm = 0;
+    this.alight.fill(0);
     this.lit = -1;
     if (!this.kegs) {
       this.kegs = new THREE.InstancedMesh(kegShape(), makeLit({}), KEGS);
@@ -305,6 +310,7 @@ export class HobbWharf implements System {
     this.asked = this.state === 'none' ? share : 1;
     if (this.state !== 'set' || this.gone || share > HOBB_AT.rolls) return;
     this.gone = share > HOBB_AT.second ? 1 : 2;
+    this.alight.fill(9);
     this.rolled = true;
     this.ruin();
   }

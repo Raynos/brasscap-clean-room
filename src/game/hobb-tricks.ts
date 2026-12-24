@@ -181,8 +181,14 @@ export class HobbTricks {
     const m = g.mobs.list.find((o) => o.def.id === ID && !o.dead);
     if (!m) return;
     const p = g.player.pos;
-    if (!g.bossStage.active && Math.hypot(p.x - k.pos.x, p.z - k.pos.z) < ROLL.blast) g.mobs.hurtPlayer(m, 1.2, { kind: 'blast', knockback: 7 });
+    // (one sent back is hers: no mark is laid for it, and it does not hurt whoever sent it)
+    if (!k.back && !g.bossStage.active && Math.hypot(p.x - k.pos.x, p.z - k.pos.z) < ROLL.blast) g.mobs.hurtPlayer(m, 1.2, { kind: 'blast', knockback: 7 });
     if (Math.hypot(m.wpos.x - k.pos.x, m.wpos.z - k.pos.z) < ROLL.blast + 0.8) this.opens(m);
+  }
+
+  /** Seconds till it is past `lo` or `hi` along one way. */
+  private leaves(at: number, v: number, lo: number, hi: number): number {
+    return v > 0 ? (hi - at) / v : v < 0 ? (lo - at) / v : Infinity;
   }
 
   /**
@@ -200,7 +206,13 @@ export class HobbTricks {
     } else if (on > 0 && on <= v * ROLL.mark && wide < ROLL.near) {
       k.v.multiplyScalar(on / (v * ROLL.mark));
       k.in = ROLL.mark;
-    } else return;
+    } else {
+      // going by: it goes up where the boards end (or its match does), and that place has its mark as well
+      const ends = Math.min(this.leaves(k.pos.x, k.v.x, DECK.x0, DECK.x1), this.leaves(k.pos.z, k.v.z, DECK.z0, DECK.z1), (ROLL.far - k.far) / v);
+      if (!k.on || ends > ROLL.mark) return;
+      k.v.multiplyScalar(Math.max(0, ends) / ROLL.mark);
+      k.in = ROLL.mark;
+    }
     this.g.mobs.warn(k.pos.x + k.v.x * k.in, DECK.y, k.pos.z + k.v.z * k.in, ROLL.blast, k.in, null, undefined, m);
   }
 
@@ -358,7 +370,7 @@ export class HobbTricks {
     g.cam.shake(0.9);
     // (dragged to her own feet, it is hers as well)
     if (m && Math.hypot(m.wpos.x - this.drag.x, m.wpos.z - this.drag.z) < 4) this.opens(m);
-    if (m) g.mobs.hurtPlayer(m, 1.5, { kind: 'blast', knockback: 9 });
+    if (m) g.mobs.hurtPlayer(m, 1.5, { kind: 'blast', knockback: 9, stood: CHAIN.fuse });
     this.end(m);
   }
 
