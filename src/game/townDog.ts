@@ -14,9 +14,10 @@ const walk: Stop[] = [
   [220.95, 82.25, 'sit'],
   [223.55, 82.2],
   [228.1, 82.45, 'sniff'],
-  [231.0, 86.2],
-  [230.1, 90.9, 'sniff'], // (the children at the well: game/data/town-people.ts)
-  [231.0, 86.2],
+  [225.2, 89.2],
+  [229.2, 91.9, 'sniff'], // (the children at the well: game/data/town-people.ts)
+  [225.2, 89.2],
+  [228.1, 82.45],
   [232.7, 81.85],
   [235.15, 81.85, 'sit'],
   [232.7, 81.85],

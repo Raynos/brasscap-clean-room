@@ -74,8 +74,8 @@ function needs(box = BOX): Need[] {
   // the scenes that stand somebody in the street (story/sets, story/scenes.ts)
   for (const [what, x, z] of [['the lift scene', 222.5, 115.5], ['the bell', 223.6, 98], ['Ada at the bell', 218.55, 62.1], ['the hat', 231, 80], ['the duel, one end', 228, 59], ['the duel, the other', 228, 72], ['travel post', 221.7, 81.6]] as const) add(what, { x, z }, 1, 4, 1.2);
   // the rider who comes in while the town is first seen (story/sets/street.ts), and the dog's round (game/townDog.ts)
-  for (const [x, z] of [[229.6, 76], [231.0, 87.5], [229.6, 98], [231.4, 109], [233.4, 113.6]] as const) add('the rider in', { x, z }, 1, 1);
-  for (const [x, z] of [[230.05, 57.4], [223.55, 59.1], [220.95, 82.25], [228.1, 82.45], [230.1, 90.9], [235.15, 81.85]] as const) add('the dog', { x, z });
+  for (const [x, z] of [[229.6, 76], [231.9, 88], [230.4, 97], [231.4, 109], [233.4, 113.6]] as const) add('the rider in', { x, z }, 1, 1);
+  for (const [x, z] of [[230.05, 57.4], [223.55, 59.1], [220.95, 82.25], [228.1, 82.45], [225.2, 89.2], [229.2, 91.9], [235.15, 81.85]] as const) add('the dog', { x, z });
   // what the player's money puts up (game/extras/wants.ts): bought from close by, and the pump worked from beside it
   for (const id of ['trough', 'count', 'clock', 'fireworks'] as const) add(`bought: ${id}`, SPOTS[id], 1, 4, 1.7);
   // the stones the ossuary's lockets and the altar's key are taken up at (game/rpg/posts.ts), and the travel post

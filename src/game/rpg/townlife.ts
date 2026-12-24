@@ -57,8 +57,8 @@ import {
 const TOWN = { x: 228, z: 88, y: 250, r: 120 };
 /** A drifter on the road stops for the drifter this close, and for a fight this close. */
 const PASS_STOP = 1.6;
-/** In a cut nobody's way comes this near the drifter: they would fill the picture, or walk through an elbow. */
-const CLEAR_OF_LENS = 7;
+/** In a cut nobody's way comes this near the drifter or the lens: they would fill the picture, or walk through an elbow. */
+const CLEAR_OF_LENS = 6.5;
 /** The Halt and Boot Hill have people about while the drifter is this near, and they stay down this long after a fight. */
 const AWAY = { r: 90, high: 30, down: 5, fight: 60 };
 const FIGHT_NEAR = 40;
@@ -374,7 +374,10 @@ export class TownLife {
         // Keep returns staggered even if the last shot came long after the first.
         if (fight) f.wait = .24 * ((f.seed-401) % 13);
         else f.wait -= dt;
-        if (f.wait <= 0 && townSettled() && !this.clear && this.outCount < limit && mayGoOut(this.outCount, fight)) this.goOut(f, doors);
+        if (f.wait <= 0 && townSettled() && !this.clear && this.outCount < limit && mayGoOut(this.outCount, fight)) {
+          this.goOut(f, doors);
+          if (!f.part && this.inPicture(f)) this.goIn(f);
+        }
         continue;
       }
       // Pick the nearest door once. Replanning on every tick used to
@@ -607,6 +610,12 @@ export class TownLife {
     }
   }
 
+  /** Where a scene has its lens and the drifter: while it is on, whoever has no way round them stays in. */
+  keepOff: readonly P[] = [];
+  private inPicture(f: Folk): boolean {
+    return this.keepOff.some((p) => passesAt(f.pos, f.path, f.leg, p) < CLEAR_OF_LENS);
+  }
+
   /** The street as it is at any hour, for whoever comes on it by a cut: people already on their way, some of it walked. */
   peopled(n: number): void {
     if (!townSettled()) return;
@@ -616,7 +625,7 @@ export class TownLife {
     for (const f of this.folk) {
       if (f.out || f.part) continue;
       if (this.outCount >= most) return;
-      // (a cut has a picture: another way is taken when this one goes by whoever stands in the front of it)
+      // (another way is taken when this one goes through the front of the picture)
       for (let k = 0; k < 8; k++) {
         this.goOut(f, doors);
         let left = lineLength(f.path) * (0.15 + 0.55 * rand());
@@ -631,7 +640,11 @@ export class TownLife {
           if (k < 1) break;
           f.leg++;
         }
-        if (passesAt(f.pos, f.path, f.leg, this.game.player.pos) > CLEAR_OF_LENS) break;
+        if (!this.inPicture(f)) break;
+      }
+      if (this.inPicture(f)) {
+        this.goIn(f);
+        continue;
       }
       f.groundY = f.pos.y = this.game.terrain.heightAt(f.pos.x, f.pos.z);
       f.groundT = 0;

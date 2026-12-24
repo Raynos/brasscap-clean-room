@@ -234,9 +234,6 @@ export function streetStages(d: Dresser): void {
       m.push().translate(-0.45, 0, -0.45).rotate(0, 0.6, 0);
       chair(m);
       m.pop();
-      m.push().translate(1.45, 0, 0.35).rotate(0, -0.9, 0);
-      chair(m, 0x5a3420);
-      m.pop();
     });
     box(223.9, 107.5, -0.35, 0.2, 0.5, 0, 0.95, 0.5, 0.45);
   });
