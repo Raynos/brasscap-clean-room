@@ -10,6 +10,9 @@ export const DARK = {
   waits: 7,
   car: 0.82,
   says: 2,
+  /** Sato's hand on it before anybody has seen her, m/s: 24 s of the dark, and then half a minute of morning. */
+  bore: 17,
+  open: 13.5,
 } as const;
 
 /** The car whose plates sing `t` seconds in (0 is the last of `n`), or -1. */

@@ -20,7 +20,7 @@ import { BOSS_LEVELS } from './data/enemies';
 import type { Game, System } from './game';
 import type { Mob, MobFrame } from './mobs/mob';
 import { QueenFoe } from './mobs/queen-foe';
-import { QueenDark } from './queen-dark';
+import { DARK, QueenDark } from './queen-dark';
 import { QueenHands } from './queen-hands';
 import { QueenBrass } from './queen-brass';
 import { QueenMarks } from './queen-marks';
@@ -562,7 +562,7 @@ export class QueenHunt implements System {
     this.dark = this.tunnels.some((x) => inSpan(x, tr.s, tr.path.length));
     this.night.update(dt, this.dark);
     const d = SIGHT.from - tr.s;
-    tr.hold('queen', playing || d <= 0 ? SIGHT.speed : Math.min(HUNT.run, Math.sqrt(SIGHT.speed ** 2 + 2 * HUNT.brake * 0.8 * d)));
+    tr.hold('queen', playing || d <= 0 ? SIGHT.speed : Math.min(this.dark ? DARK.bore : DARK.open, Math.sqrt(SIGHT.speed ** 2 + 2 * HUNT.brake * 0.8 * d)));
     m.mem.blocked = 1;
     m.mem.cd = m.time + 1;
     this.lat = -HUNT.lateral;
