@@ -10,7 +10,8 @@ import { FOE_STEP } from './foeRank';
 import { DYES } from './mats';
 
 const dir = 'public/people';
-const files = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.gang')) : [];
+// (the wardrobe of the townspeople has nobody ready made in it: town.test.ts)
+const files = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.gang') && f !== 'town.gang') : [];
 const open = async (f: string) => {
   const b = readFileSync(`${dir}/${f}`);
   const { info, data } = await unpack(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer);

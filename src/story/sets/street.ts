@@ -4,7 +4,8 @@
 // back, and puts itself away when nobody is looking.
 import * as THREE from 'three';
 import { HumanAnim } from '../../chars/humanAnim';
-import { B, buildHumanoid } from '../../chars/humanoid';
+import { B } from '../../chars/humanoid';
+import { someone } from '../../chars/folk/town';
 import { lookFor } from '../../chars/looks';
 import { STEED, STEEDS, Steed } from '../../chars/steed';
 import { riderPost } from '../../game/horse-logic';
@@ -32,7 +33,7 @@ export class TownAtDusk {
   private readonly smoke = new Steam();
   private readonly due = FLUES.map((_, i) => i * 0.13);
   private readonly horse: Steed;
-  private readonly rider: ReturnType<typeof buildHumanoid>;
+  private readonly rider: ReturnType<typeof someone>;
   private readonly anim: HumanAnim;
   private leg = 1;
   private left = 0;
@@ -50,7 +51,7 @@ export class TownAtDusk {
     for (let i = 0; i < 110; i++) this.burn(0.1);
 
     this.horse = new Steed(STEEDS.horse_palomino!, 77);
-    this.rider = buildHumanoid(lookFor('townsman_b'), 77);
+    this.rider = someone(lookFor('townsman_b'), 77);
     const a = (this.anim = new HumanAnim(this.rider));
     this.horse.seat!.add(this.rider.root);
     this.rider.root.position.set(0, -STEED.seatDrop, 0);
