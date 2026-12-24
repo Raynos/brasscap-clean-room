@@ -20,7 +20,9 @@
 .title-screen > * { position: absolute; left: 0; right: 0; }
 
 .ts-shade { inset: 0; width: 100%; height: 100%; }
-.ts-still img { object-fit: cover; }
+/* (over the soft one of the page, index.html, once the whole of it is there) */
+.ts-still img { object-fit: cover; opacity: 0; transition: opacity 0.4s; }
+.ts-still img.whole { opacity: 1; }
 /* dusk at the head and foot of the picture, and a soft dark patch behind the name alone: the words read, and the rock keeps its colours */
 .ts-shade {
   background:
@@ -235,5 +237,5 @@
   .title-screen .ts-back { bottom: calc(env(safe-area-inset-bottom, 0px) + 6px); min-height: 48px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ts-still { transition: none; }
+  .ts-still, .ts-still img { transition: none; }
 }

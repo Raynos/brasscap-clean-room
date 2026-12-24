@@ -79,7 +79,8 @@ try {
     const top = (m, n) => [...m].sort((x, y) => y[1] - x[1]).slice(0, n).filter((x) => x[1] >= 3).map(([k, v]) => `${v.toFixed(0)} ${k}`);
     return { all: top(all, 16), own: top(own, 5) };
   };
-  const rows = got.rows.filter((r) => r.t >= from);
+  // (no frame from after the time asked for: to stop the profiler holds the page up too)
+  const rows = got.rows.filter((r) => r.t >= from && r.t + r.gap < from + secs * 1000);
   // (and the steps before it: who has the processor on the way to the first step, and where it has nothing to do)
   const busy = (a, b) => at.reduce((n, [t, d]) => (t >= a && t < b ? n + d : n), 0);
   const steps = got.marks.filter((m) => m[1] <= from).sort((a, b) => a[1] - b[1]);

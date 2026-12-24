@@ -80,7 +80,10 @@ export function openTitle(o: TitleOpts): Title {
   const $ = <T extends HTMLElement>(q: string): T => el.querySelector<T>(q)!;
   const progress = ticket($('.ts-wait'));
   el.querySelector('source')!.srcset = still.p;
-  $<HTMLImageElement>('img').src = still.d;
+  const picture = $<HTMLImageElement>('img');
+  // (every time it loads: a phone that is turned sends for the other one. And should it not come, the soft one stays)
+  picture.addEventListener('load', () => picture.classList.add('whole'));
+  picture.src = still.d;
   $('.msg').textContent = o.msg ?? '';
   const upright = matchMedia('(orientation: portrait)');
   const hang = (): void => el.querySelectorAll<HTMLElement>('.ts-lamp').forEach((l, i) => {
@@ -91,7 +94,7 @@ export function openTitle(o: TitleOpts): Title {
   hang();
   upright.addEventListener('change', hang);
   // (nobody without a save goes anywhere but to the three: their prints come next after the picture)
-  if (!o.hasSave) $<HTMLImageElement>('img').addEventListener('load', () => hangPrints(), { once: true });
+  if (!o.hasSave) picture.addEventListener('load', () => hangPrints(), { once: true });
   const cont = $<HTMLButtonElement>('[data-front="continue"]');
   const fresh = $<HTMLButtonElement>('[data-front="new"]');
   const cards = new URLSearchParams(location.search).get('cards');
