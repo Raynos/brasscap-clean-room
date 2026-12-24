@@ -630,7 +630,7 @@ export function talkShot(who: Speaker, me: { x: number; z: number }, at: P3): Sh
 }
 
 /** How far to the drifter's side of the lens one looks who speaks, radians: with the drifter out of the picture, and in it. And how far a head turns on its shoulders. */
-export const GAZE = { out: 0.15, both: 0.35, neck: 1.1 } as const;
+export const GAZE = { out: 0.15, both: 0.2, neck: 1.1 } as const;
 
 /**
  * Which way they look who speak to the drifter: the drifter is where the picture has them, by the lens and a little to
