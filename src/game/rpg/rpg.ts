@@ -30,6 +30,7 @@ import {
   boardConversation,
   boardMarker,
   buildConversation,
+  seatedLens,
   discoveryBanner,
   CLAIM,
   discoveryLine,
@@ -575,9 +576,7 @@ export class Rpg implements System {
     if (d < 0.6 || d > 6 || Math.abs(a.pos.y - p.y) > 1.5) return;
     this.talkAt.set(a.pos.x, a.pos.y + (a.sits ? 1.1 : 1.5), a.pos.z);
     if (a.sits) {
-      // side by side on a bench the drifter's shoulder shows an ear: laid by hand, from before the bench and off the other's far side
-      const away = 0.45 / d;
-      const from = { x: a.pos.x + Math.sin(a.homeYaw) * 1.45 + (a.pos.x - p.x) * away, y: a.pos.y + 1.22, z: a.pos.z + Math.cos(a.homeYaw) * 1.45 + (a.pos.z - p.z) * away };
+      const from = seatedLens(a.pos, a.homeYaw, p);
       g.cam.director.ask('talk', { rank: 'talk', subject: this.talkAt, from, fixed: true, aimTall: -0.23, fov: 34, fovTall: 54 });
       return;
     }

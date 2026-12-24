@@ -597,3 +597,18 @@ export const TALK = {
 export function talkHolds(t: { moved: number; apart: number; hurt: boolean; fight: boolean; dead: boolean }): boolean {
   return !t.dead && !t.hurt && !t.fight && t.moved <= TALK.slip && t.apart <= TALK.apart;
 }
+
+/**
+ * Side by side on a bench the drifter's shoulder shows an ear: the lens is laid by hand, before the bench and off the
+ * far side from the drifter, wherever they stand. (It went straight away from them, so for one who stood before the
+ * bench it was pushed back into him, and he was taken out of his own picture.)
+ */
+export function seatedLens(him: { x: number; y: number; z: number }, yaw: number, me: { x: number; z: number }): { x: number; y: number; z: number } {
+  const [s, c] = [Math.sin(yaw), Math.cos(yaw)];
+  const [dx, dz] = [me.x - him.x, me.z - him.z];
+  const before = dx * s + dz * c;
+  // (one who stands before the bench has the lens further round, so that their back is not in it; and one behind it has
+  // it on their own side, or they would look over his shoulder)
+  const side = (dx * c - dz * s >= 0 ? -1 : 1) * (before > 0.5 ? 0.85 : before < -0.5 ? -0.85 : 0.45);
+  return { x: him.x + s * 1.45 + c * side, y: him.y + 1.22, z: him.z + c * 1.45 - s * side };
+}

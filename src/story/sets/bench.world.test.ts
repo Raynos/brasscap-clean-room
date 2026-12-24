@@ -5,6 +5,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { RAPIER } from '../../physics/physics';
 import { hasBake, headlessWorld } from '../../world/headless.node';
 import { LONG_DROP } from '../../world/place-data';
+import { nearestTrackS, trackFrame } from '../../world/rail';
+import { seatedLens } from '../../game/rpg/logic';
 import { OnTheBench } from './bench';
 
 describe.skipIf(!hasBake())('on the bench', () => {
@@ -23,13 +25,30 @@ describe.skipIf(!hasBake())('on the bench', () => {
     const b = OnTheBench.sit(g, him)!;
     const eye = () => new THREE.Vector3(pos.x - Math.sin(g.cam.yaw) * 4.6, pos.y + 1.9, pos.z - Math.cos(g.cam.yaw) * 4.6);
     const head = (p: THREE.Vector3) => p.clone().setY(p.y + 1.15);
-    console.log('looks', g.cam.yaw, eye().toArray(), pos.toArray(), him.pos.toArray());
     for (const p of [pos, him.pos]) expect(w.physics.lineOfSight(eye(), head(p).lerp(eye(), 0.08))).toBe(true);
+    // the talk's own lens, from wherever the drifter stands to it: his face and both shoulders, nobody's back, no post
+    const yaw = trackFrame(nearestTrackS(264, 206)).yaw + Math.PI / 2;
+    const [fx, fz] = [Math.sin(yaw), Math.cos(yaw)];
+    const seen: string[] = [];
+    for (const [ahead, side] of [[0, 0.84], [0, -0.84], [1.2, 0.1], [1.2, -0.1], [0.9, 0.9], [0.9, -0.9], [-1.2, 0.6], [-1.2, -0.6], [2, 0]] as const) {
+      const me = { x: him.pos.x + fx * ahead + fz * side, z: him.pos.z + fz * ahead - fx * side };
+      const l = seatedLens(him.pos, yaw, me);
+      const from = new THREE.Vector3(l.x, l.y, l.z);
+      expect(Math.hypot(l.x - him.pos.x, l.z - him.pos.z), 'he is never so near that he steps out of it').toBeGreaterThan(1.4);
+      const off = Math.atan2(him.pos.x - l.x, him.pos.z - l.z);
+      for (const w2 of [-0.24, 0, 0.24]) for (const up of [0.95, 1.2]) {
+        const at = new THREE.Vector3(him.pos.x + Math.cos(off) * w2, him.pos.y + up, him.pos.z - Math.sin(off) * w2);
+        if (!w.physics.lineOfSight(from, at.lerp(from, 0.12))) seen.push(`${ahead},${side}: ${w2} at ${up}`);
+      }
+      // (the drifter well to one side of his face)
+      const mine = Math.atan2(me.x - l.x, me.z - l.z) - off;
+      expect(Math.abs(Math.atan2(Math.sin(mine), Math.cos(mine))), `${ahead},${side}`).toBeGreaterThan(0.3);
+    }
+    expect(seen).toEqual([]);
     panels.isOpen = true;
     b.update();
     panels.isOpen = false;
     b.update();
-    console.log('then', g.cam.yaw, eye().toArray());
     expect(w.physics.lineOfSight(eye(), head(pos).lerp(eye(), 0.08))).toBe(true);
     // (toward the corner of the house the way goes round, on the lift's side)
     const to = Math.atan2(LONG_DROP.x - pos.x, LONG_DROP.z - pos.z);
