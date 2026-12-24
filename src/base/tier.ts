@@ -8,6 +8,10 @@ const desk = {
   // ---- drawing (render/bunch.ts)
   /** What is near is drawn before what is far, to hide it. (A phone's chip finds what is hidden by itself.) */
   nearFirst: true,
+  /** A whole group out of the view is not gone into (render/standing.ts). */
+  wholeGroups: false,
+  /** While the camera stands, the blocks are asked again only so often, in frames (world/blocks.ts). */
+  lookAgain: 0,
   /** A small loose thing fewer dots high than this is not drawn. */
   dots: 0,
 
@@ -29,6 +33,8 @@ export type Numbers = { -readonly [K in keyof typeof desk]: (typeof desk)[K] ext
 const phone: Numbers = {
   phone: true,
   nearFirst: false,
+  wholeGroups: true,
+  lookAgain: 10,
   dots: 3,
   castTo: 20,
   castsRest: true,

@@ -11,7 +11,8 @@ import { LAYER_SHADOW_FAR, LAYER_SHADOW_NEAR } from '../render/shadows';
 import { agreed, blockKey, drawnRange, LEVELS, type Band, type PieceWant, type Reach } from './blocks-logic';
 import { blockedAt, standFor, underRock, type HeightAt } from './unseen';
 import { hideOutside } from './room-view';
-import { Bunch, bunching, layoutOf, type Bunched } from '../render/bunch';
+import { tier } from '../base/tier';
+import { Bunch, bunching, layoutOf, passNow, type Bunched } from '../render/bunch';
 
 /** A band of what is not drawn far (blocks-logic.ts `Reach`), with the box of its triangles. */
 export interface BoxBand extends Band {
@@ -274,6 +275,8 @@ const _vp = new THREE.Matrix4();
  * The sun's map of the whole zone, drawn once, takes everything: it keeps every shadow for
  * wherever the camera goes after.
  */
+let viewPass = 0;
+let viewOf: THREE.Camera | null = null;
 function banded(o: THREE.Object3D, reach: BoxReach, eye: THREE.Vector3): void {
   let geo: THREE.BufferGeometry | null = null;
   let start = 0;
@@ -288,7 +291,13 @@ function banded(o: THREE.Object3D, reach: BoxReach, eye: THREE.Vector3): void {
     let r: [number, number];
     if (zone) r = [0, reach.bands.length ? reach.bands[reach.bands.length - 1]!.end : reach.base];
     else {
-      _fr.setFromProjectionMatrix(_vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem);
+      // (one view for all that are asked in one pass)
+      const now = passNow();
+      if (!now || now !== viewPass || camera !== viewOf) {
+        _fr.setFromProjectionMatrix(_vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem);
+        viewPass = now;
+        viewOf = camera;
+      }
       const base = reach.base > 0 && (near && reach.sphere.radius >= 30 ? boxInView(_fr, reach.box) > 0 : _fr.intersectsSphere(reach.sphere));
       r = drawnRange(reach, base, (b) => b.box.distanceToPoint(eye) <= b.far && boxInView(_fr, b.box) > 0);
     }
@@ -651,7 +660,21 @@ export class Blocks {
 
   /** Every set of far blocks built, for `seeAll`. */
   static readonly all: Blocks[] = [];
-  static seeAll(fr: THREE.Frustum): void {
+  /** The view they were last asked with, and how many frames ago. */
+  private static readonly was = { eye: new THREE.Vector3(Infinity, 0, 0), turn: [] as THREE.Vector3[], ago: 0 };
+  static seeAll(fr: THREE.Frustum, eye?: THREE.Vector3): void {
+    if (tier.lookAgain && eye) {
+      const { was } = Blocks;
+      // (a fifth of a degree: two dots of a phone's picture)
+      const same = was.eye.distanceToSquared(eye) < 0.01 && was.turn.length > 0 && fr.planes.every((p, i) => was.turn[i]!.distanceToSquared(p.normal) < 1.2e-5);
+      if (same && ++was.ago < tier.lookAgain) {
+        for (const b of Blocks.all) b.framed = true;
+        return;
+      }
+      was.ago = 0;
+      was.eye.copy(eye);
+      fr.planes.forEach((p, i) => (was.turn[i] ??= new THREE.Vector3()).copy(p.normal));
+    }
     for (const b of Blocks.all) b.see(fr);
   }
 
@@ -660,6 +683,7 @@ export class Blocks {
    * behind a rim to over it, and the canyon's floor was missing for a quarter of a second.)
    */
   static cut(): void {
+    Blocks.was.ago = Infinity;
     for (const b of Blocks.all) b.next = -1;
   }
 
