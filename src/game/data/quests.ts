@@ -761,11 +761,11 @@ const ACTIVITY_QUESTS: QuestDef[] = [
     requires: ['mq04'],
     giver: 'june',
     turnIn: 'june',
-    summary: 'June Kessler has not lost a race round the rim of the Lazy K since the spring. Race her.',
+    summary: 'June Kessler has not lost a race round the rim of the Lazy K since the spring. Beat her time.',
     offer: say('42.01', '42.02'),
     progress: say('42.10'),
     complete: say('42.20', '42.21'),
-    objectives: [event('activity:finished', 'act_horse_race', "Race June round the rim of the Lazy K", { where: 'race_start' })],
+    objectives: [event('activity:finished', 'act_horse_race', "Beat June's time round the rim of the Lazy K", { where: 'race_start' })],
     rewards: { xp: xp(5, ACTIVITY), money: 25, items: items(['oil_jackrabbit', 2]) },
   },
   {

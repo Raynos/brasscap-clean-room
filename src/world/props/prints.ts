@@ -357,13 +357,36 @@ export class PrintPage {
         yield;
       }
     const tex = new THREE.CanvasTexture(canvas);
+    // Inked again in the game, a print is painted by itself and laid over its old place on the card, one a picture: sending
+    // the page again for a few of them held a phone's picture up by 120 ms.
+    const wet = new Map<Cell, Cell['paint']>();
     this.reprint = (prefix, replace) => {
-      for (const [key, q] of this.cells) if (key.startsWith('print:' + prefix)) {
-        c.clearRect(q.x, q.y, q.w, q.h);
-        if (replace) paint({ ...q, paint: (ctx, w, h) => replace(ctx, w, h, rng(key)) });
-        else paint(q);
-      }
-      tex.needsUpdate = true;
+      for (const [key, q] of this.cells) if (key.startsWith('print:' + prefix)) wet.set(q, replace ? (ctx, w, h) => replace(ctx, w, h, rng(key)) : q.paint);
+    };
+    let inked = -1;
+    const lay = (renderer: THREE.WebGLRenderer) => {
+      const { frame } = renderer.info as unknown as { frame: number };
+      const next = wet.entries().next();
+      if (next.done || frame === inked) return;
+      inked = frame;
+      const [q, paint] = next.value;
+      wet.delete(q);
+      const one = document.createElement('canvas');
+      one.width = q.w;
+      one.height = q.h;
+      const ctx = one.getContext('2d')!;
+      ctx.save();
+      paint(ctx, q.w, q.h);
+      ctx.restore();
+      const from = new THREE.CanvasTexture(one);
+      from.flipY = false;
+      from.colorSpace = THREE.NoColorSpace;
+      from.generateMipmaps = false;
+      from.minFilter = THREE.LinearFilter;
+      // (the page seen from further off is made again once, with the last of them)
+      (tex as { mipmapsAutoUpdate?: boolean }).mipmapsAutoUpdate = wet.size === 0;
+      renderer.copyTextureToTexture(from, tex, null, new THREE.Vector2(q.x, q.y));
+      from.dispose();
     };
     tex.flipY = false;
     tex.colorSpace = THREE.NoColorSpace;
@@ -395,6 +418,7 @@ export class PrintPage {
     (cut as { maskNode: unknown }).maskNode = cut.maskNode ? cut.maskNode.and(ink) : ink;
     const mesh = new THREE.Mesh(g, mat);
     mesh.name = 'prints';
+    mesh.onBeforeRender = lay;
     mesh.userData.cost = 'prints';
     mesh.frustumCulled = false;
     this.mesh = mesh;
