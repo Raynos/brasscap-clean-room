@@ -73,7 +73,7 @@ describe('the opening', () => {
         player: { pos }, gfx: { camera: { position: { copy } } }, cam: { cutArm }, terrain: {}, mobs: { spawn() {} },
         hud: { root: { classList: {contains: () => true} } },
       },
-      st: { signal() {}, keyName: () => 'Walk', page: { black, hint() {} }, later, cast: { bring } },
+      st: { signal() {}, keyName: () => 'Walk', page: { black, hint() {} }, later, bringFirst: async () => {}, cast: { bring } },
       put() {}, hang() {}, storm() {},
     });
     opening.start(mode);

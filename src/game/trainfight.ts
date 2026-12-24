@@ -12,12 +12,14 @@
 //   game.trainFight = new TrainFight(game);   // after game.train
 //   game.systems.push(game.trainFight);       // after game.train: pre() runs after the train's
 import * as THREE from 'three';
+import { awaited } from '../chars/folk/leaders';
 import { bus } from '../core/events';
 import type { Deck, VehicleModel } from '../world/props/rolling';
 import type { Game, System } from './game';
 import { Barrels } from './bess-barrels';
 import { BOSS_ON } from './boss-on';
 import type { BessCut } from './bess-cut';
+import { getEnemy } from './data/enemies';
 import type { Mob, MobFrame, FrameSolid } from './mobs/mob';
 import type { Train } from './train';
 
@@ -230,6 +232,8 @@ interface Slot {
   mob: Mob | null;
   /** When it fell (game time), or -1. */
   diedAt: number;
+  /** Waits for nothing but their body (chars/folk/leaders.ts `awaited`). */
+  due?: boolean;
 }
 
 const _l = new THREE.Vector3();
@@ -424,7 +428,7 @@ export class TrainFight implements System {
       if (done) continue;
       if (s.diedAt >= 0 && g.time - s.diedAt < RESPAWN) continue;
       gate ??= mayCrew({ aboard, nearest, inView: this.inView(), hidden: this.hidden() });
-      if (!gate) {
+      if (!gate && !s.due) {
         // nobody saw this one fall: they may come up out of the camera's eye
         if (s.diedAt >= 0) continue;
         s.frame.node.localToWorld(_v.set(s.spot.x, s.frame.y + 1, s.spot.z));
@@ -434,8 +438,10 @@ export class TrainFight implements System {
         _fr.setFromProjectionMatrix(_pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
         if (!mayFill({ boot: g.time < 2.5, aboard, nearest, seen: _fr.intersectsSphere(_s), dist: _v.distanceTo(pl) })) continue;
       }
-      if (s.mob) s.mob.gone = true; // the corpse, out of sight
       const sp = s.spot;
+      // (put in as soon as her body is here, wherever one looks: her place was free when it was asked for)
+      if ((s.due = awaited(getEnemy(sp.def)!))) continue;
+      if (s.mob) s.mob.gone = true; // the corpse, out of sight
       s.mob = g.mobs.spawn(sp.def, sp.x, s.frame.y, sp.z, sp.yaw, { frame: s.frame, camp: 'train' });
       s.diedAt = -1;
     }

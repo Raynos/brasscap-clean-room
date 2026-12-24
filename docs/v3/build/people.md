@@ -22,6 +22,8 @@ Heroes' seven people: `choices/people/heroes.md`. Licences: `licences.md`.
   A test holds that no two neighbours wear the same.
 - **The still crowd at Underhalt** is posed once and laid into one body, one draw
   (`still.ts`). Whoever stands before the lens is left out for as long.
+- **The count's fourteen close faces** have heads of their own on the wardrobe's
+  bodies, up to 4.2 m from the lens (`heads.ts`; how: people-parts.md).
 - **Who is in a scene** is fetched the step before it (`castAhead`, story/ahead.ts).
 - **A body that comes late** is put on out of view or behind a cut. Seen in the
   running game with the gang's file held back.

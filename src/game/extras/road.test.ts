@@ -2,13 +2,16 @@
 // stage is free, brings nobody on in plain sight, leaves nobody behind, lets
 // Amos go again, and keeps what was decided.
 import * as THREE from 'three';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { bringTown } from '../../chars/folk/town';
 import { bus } from '../../core/events';
 import type { Game } from '../game';
 import { Road } from './road';
 
 vi.mock('../../audio', () => ({ audio: { loop: () => ({ setPos() {}, stop() {}, setVol() {}, setPitch() {} }) } }));
 afterEach(() => bus.clear());
+// (nobody is made before the town's clothes are in, or have failed to come)
+beforeAll(() => bringTown(true));
 
 interface Foe { def: { id: string }; pos: THREE.Vector3; wpos: THREE.Vector3; dead: boolean; gone: boolean; leaving: boolean; aggro: boolean; hp: number; maxHp: number; setAggro(on: boolean): void; body: { fall(): void }; [k: string]: unknown }
 

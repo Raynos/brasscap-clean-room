@@ -289,6 +289,12 @@ export class BodyLens {
     f.alpha = want < f.alpha ? Math.max(want, f.alpha - rate) : Math.min(want, f.alpha + rate);
   }
 
+  /** Somebody who should have stood here all along: he comes out of nothing into the picture in `IN_S`. */
+  comes(m: { body: { root: THREE.Object3D; materials: readonly THREE.Material[] }; wpos: { x: number; y: number; z: number }; height: number; radius: number }): void {
+    this.toward({ root: m.body.root, mats: m.body.materials, x: m.wpos.x, y: m.wpos.y, z: m.wpos.z, h: m.height, r: m.radius, body: null, shoots: false }, 0, OUT_S);
+    this.show(this.faded.get(m.body.root)!);
+  }
+
   private show(f: Faded, done = false): void {
     const a = done ? 1 : f.alpha;
     const hide = a < 0.04;
