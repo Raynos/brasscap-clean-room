@@ -68,7 +68,7 @@ function row(said: number): Map<string, { a: Body; tris: Tri[]; why: string }> {
       if (m?.hat) a.anim.scrub(m.hat, Math.min(0.999, doffed(said)));
       a.anim.lookYaw = (m?.look?.[0] ?? 0) * looks(said);
       a.anim.lookPitch = (m?.look?.[1] ?? -0.08) * looks(said);
-      hands(manner(m, said), c.t);
+      hands(manner(m, said), c.t, doffed(said));
       a.anim.update(dt);
     });
     bodies.set(c.who.name, a);

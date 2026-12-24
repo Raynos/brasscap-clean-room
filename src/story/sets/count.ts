@@ -56,7 +56,7 @@ const _m = new THREE.Matrix4();
 const ease = THREE.MathUtils.smoothstep;
 type Light = { light: { intensity: number } };
 
-interface Answers { a: Actor; c: Call; at: Place; hands: (k: number, t: number) => void }
+interface Answers { a: Actor; c: Call; at: Place; hands: ReturnType<typeof stands> }
 
 /** Four of those who are not heard: one still mesh from far off, and themselves while the lens goes by. */
 interface Lot { who: Call[]; places: Place[]; mesh: THREE.Mesh; z: number; live: (Actor | null)[]; on: boolean }
@@ -296,7 +296,7 @@ export class CountSet extends SceneSet {
       const m = MANNERS[w.c.who.name];
       const own = looks(said);
       if (m?.hat && w.a.root.visible) this.on(w.a, m.hat, doffed(said));
-      w.hands(manner(m, said), t);
+      w.hands(manner(m, said), t, doffed(said));
       // their eyes are on whatever is theirs; then they lift them to whoever is looking, to say it; then to the next who is called
       const to = Math.atan2(z - placeOf(CALLS.indexOf(w.c)), 2.4) * ease(said, -0.7, -0.15) * (1 - ease(said, 1.6, 2.6));
       const next = call && !call.who.dead && said > 1.6 ? 0.5 * ease(said, 1.8, 2.8) * Math.atan2(placeOf(CALLS.indexOf(call)) - placeOf(CALLS.indexOf(w.c)), 1.2) : 0;

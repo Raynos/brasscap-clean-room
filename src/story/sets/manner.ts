@@ -52,10 +52,10 @@ export const MANNERS: Readonly<Record<string, Manner>> = {
   'Nettie Boone': { l: [0.05, -0.3, 0.27], r: [-0.04, -0.28, 0.3], move: 'rub', look: [0, -0.32], mood: MOODS.hard, idle: { L: [0.045, -0.37, 0.24], R: [-0.03, -0.355, 0.27] } },
   // (there are forty-one names in that hem)
   'Lupe Arriaga': { r: [-0.23, -0.5, 0.17], move: 'count', look: [-0.35, -0.42], mood: sad, keeps: true, idle: { L: [0.03, -0.33, 0.2] } },
-  'Josiah Pell': { hat: 'hat_off_heart' },
-  // (a hand for whoever stands next to her)
-  'Ruth Ann Tully': { l: [0.44, 0.02, 0.1], move: 'pat', look: [0.5, 0.05], mood: MOODS.warm, keeps: true },
-  'Mateo Vega': { hat: 'hat_off_slow', mood: MOODS.wry },
+  'Josiah Pell': { hat: 'hat_off_heart', idle: { R: [-0.045, -0.37, 0.25] } },
+  // (a look for whoever stands next to her; as close as they stand, a hand held out to them was in them)
+  'Ruth Ann Tully': { l: [0.05, -0.3, 0.27], move: 'pat', look: [0.5, 0.05], mood: MOODS.warm, keeps: true, idle: { L: [0.05, -0.33, 0.25] } },
+  'Mateo Vega': { hat: 'hat_off_slow', mood: MOODS.wry, idle: { R: [-0.045, -0.37, 0.27] } },
   'Wen Li': { l: [-0.1, -0.24, 0.24], r: [0.1, -0.2, 0.27], look: [0, 0.03], keeps: true },
   // (four digs, and this was the worst)
   'Patrick Shea': { r: [-0.02, 0.4, 0.17], move: 'wipe', look: [0, -0.15], mood: MOODS.hard },
@@ -74,6 +74,7 @@ export const MANNERS: Readonly<Record<string, Manner>> = {
 };
 
 const _to = new THREE.Vector3();
+const _is = new THREE.Vector3();
 const _pole = { L: new THREE.Vector3(0.9, -0.3, -0.7), R: new THREE.Vector3(-0.9, -0.3, -0.7) };
 const _q = new THREE.Quaternion();
 const _e = new THREE.Euler();
@@ -107,11 +108,13 @@ export const manner = (m: Manner | undefined, said: number): number => (!m ? 0 :
 export const looks = (said: number): number => 1 - THREE.MathUtils.smoothstep(said, -0.6, 0);
 
 /**
- * Give somebody of the row their hands. `k`: how much of their manner there is just now (0 to 1); `t`: the scene's clock.
+ * Give somebody of the row their hands. `k`: how much of their manner there is just now (0 to 1); `t`: the scene's clock;
+ * `off`: how far their hat is off, if they take one off (0 to 1).
  * Returns what to call every frame before they are drawn.
  */
-export function stands(a: Actor, m: Manner | undefined, seed: number): (k: number, t: number) => void {
+export function stands(a: Actor, m: Manner | undefined, seed: number): (k: number, t: number, off?: number) => void {
   let k = 0;
+  let hat = 0;
   let t = 0;
   let human: unknown = null;
   const word = () => {
@@ -130,6 +133,14 @@ export function stands(a: Actor, m: Manner | undefined, seed: number): (k: numbe
     else {
       // (the hat is off and stays at the breast; the face comes up out of the bow to answer)
       const up = 1 - k;
+      // (until they reach for it, a hand that would hang in a neighbour is before them)
+      const wait = 1 - THREE.MathUtils.smoothstep(hat, 0.1, 0.32);
+      if (wait > 0) for (const side of ['L', 'R'] as const) {
+        const r = m.idle?.[side];
+        if (!r) continue;
+        h.rig.bones[side === 'L' ? B.handL : B.handR]!.getWorldPosition(_is);
+        handTo(h, side, fromChest(h, r[0], r[1], r[2], _to).lerp(_is, 1 - wait), _pole[side], 0.94);
+      }
       h.rig.bones[B.neck]!.quaternion.multiply(_q.setFromEuler(_e.set(-0.26 * up, 0, 0)));
       h.rig.bones[B.head]!.quaternion.multiply(_q.setFromEuler(_e.set(-0.5 * up, 0, 0)));
     }
@@ -138,9 +149,10 @@ export function stands(a: Actor, m: Manner | undefined, seed: number): (k: numbe
     chest.quaternion.multiply(_q.setFromEuler(_e.set(0.013 * Math.sin(t * 1.5 + seed), 0, 0.008 * Math.sin(t * 0.43 + seed * 2))));
     clearHands(h);
   };
-  return (now, at) => {
+  return (now, at, off = 0) => {
     k = now;
     t = at;
+    hat = off;
     if (human !== a.human) {
       // (their own head comes with a body of its own, a little later)
       human = a.human;
@@ -155,6 +167,8 @@ const BEFORE: readonly (readonly [l: P3, r: P3])[] = [
   [[0.03, -0.31, 0.24], [-0.045, -0.33, 0.215]],
   [[0.06, -0.4, 0.19], [-0.055, -0.4, 0.2]],
 ];
+/** Their elbows are near the body: there is somebody on both sides. */
+const _near = { L: new THREE.Vector3(0.35, -0.6, -0.7), R: new THREE.Vector3(-0.35, -0.6, -0.7) };
 const set = new WeakSet<object>();
 /** Give somebody of the back rows their hands, once for each body they are in. */
 export function waits(a: Actor, seed: number): void {
@@ -165,7 +179,7 @@ export function waits(a: Actor, seed: number): void {
   lastWord(a, () => {
     (['L', 'R'] as const).forEach((side, i) => {
       const [x, y, z] = at[i]!;
-      handTo(h, side, fromChest(h, x, y, z, _to), _pole[side], 0.94);
+      handTo(h, side, fromChest(h, x, y, z, _to), _near[side], 0.94);
     });
     clearHands(h);
   });
