@@ -139,6 +139,10 @@ export function booth(m: MeshBuilder, h: Ground, def: ActivityDef): void {
   for (let i = 0; i < n; i++) {
     const [a, b] = [i * wide - w.half, (i + 1) * wide - w.half];
     m.box((a + b) / 2, TOP / 2 - 0.4, -0.06, wide, TOP + 0.8, 0.08, WOOD.dark, 0);
+    // its back, as Pruitt's farm has it: planks of three ages, two rails and a prop
+    for (let k = 0; k < 5; k++) m.box(a + (k + 0.5) * (wide / 5), TOP / 2 - 0.4, -0.11, wide / 5 - 0.03, TOP + 0.76, 0.03, [WOOD.grey, WOOD.tan, WOOD.raw][(i * 2 + k) % 3]!, 0);
+    for (const y of [0.9, 3.2]) m.box((a + b) / 2, y, -0.17, wide, 0.16, 0.09, WOOD.dark, 0);
+    m.rod([b - 0.1, 3.1, -0.2], [b - 0.1, -0.4, -1.5], 0.07, 0.07, 5, WOOD.grey, 0);
     // evening on canvas, in three bands
     flat([[a, 2.6], [b, 2.6], [b, TOP], [a, TOP]], 0, 0x5d8f9c);
     flat([[a, 1.6], [b, 1.6], [b, 2.6], [a, 2.6]], 0, 0xe6b27c);
