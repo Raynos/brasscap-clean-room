@@ -38,6 +38,16 @@ function emittedCues(): string[] {
 }
 
 describe('cue resolution', () => {
+  it('a ball is heard to land after the shot, and the one that kills after that', () => {
+    const [hit, head, kill] = ['hit_bullet', 'hit_head', 'kill_shot'].map((c) => resolveCue(c)!);
+    expect(hit!.delay).toBeGreaterThan(0.04);
+    expect(head!.delay).toBe(hit!.delay);
+    expect(kill!.delay).toBeGreaterThan(hit!.delay!);
+    expect(kill!.delay).toBeLessThan(0.15);
+    // a blade is its own report: at once
+    expect(resolveCue('hit_blade')!.delay).toBeUndefined();
+  });
+
   it('finds the cues the game emits', () => {
     const cues = emittedCues();
     for (const c of ['draw', 'holster', 'swing', 'swing_heavy', 'hit_blade', 'hit_heavy', 'reload_open', 'load_round', 'shot_revolvers', 'coin', 'enemy_shot', 'explosion']) {
