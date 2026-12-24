@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { MeshStandardNodeMaterial } from 'three/webgpu';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Blocks, piece } from '../world/blocks';
-import { bunching, drawInBunches, drawnAs, stirred, type Bunched, type Shared } from './bunch';
-import { setTier, tier } from '../base/tier';
+import { bunching, drawInBunches, drawnAs, type Bunched, type Shared } from './bunch';
+import { setTier } from '../base/tier';
 import { ROOFED } from './shadows';
 
 type Drawn = { mesh: THREE.Mesh; runs: number[] };
@@ -538,7 +538,6 @@ describe.each([1, 2])('on a phone, the picture %i deep', (deep) => {
   });
 
   it('draws into the map of what moves only what can throw its shadow into the picture', () => {
-    tier.castsRest = true; // (off in the game: it gained nothing there)
     shown([], look, {});
     // the lens looks along -z; the sun stands low in the west (-x) and a little toward it (+z)
     const ahead = thing(0, 0, -20);
@@ -551,17 +550,6 @@ describe.each([1, 2])('on a phone, the picture %i deep', (deep) => {
     expect(shown([ahead, behind, west, east], sun, { ...moving, name: 'Shadow Map / still' })).toBe(4);
     // too far off for a shadow to be made out: the blot under it does
     expect(shown([thing(0, 0, -24)], sun, moving)).toBe(0);
-    // it is drawn again only when something in it has moved by so much as shows
-    shown([ahead], sun, moving);
-    expect(stirred()).toBe(false);
-    ahead.position.y = 0.01;
-    ahead.updateMatrixWorld();
-    expect(stirred()).toBe(false);
-    ahead.position.y = 0.05;
-    ahead.updateMatrixWorld();
-    expect(stirred()).toBe(true);
-    ahead.position.y = 0;
-    ahead.updateMatrixWorld();
     // in a room the lens is not near: none; from its door: yes
     ROOFED.push({ mid: new THREE.Vector3(0, 0, -20), half: new THREE.Vector3(4, 3, 4) });
     expect(shown([ahead], sun, moving)).toBe(0);

@@ -519,43 +519,6 @@ function tells(o: THREE.Mesh): boolean {
   return true;
 }
 
-// ---- whether anything in the map has moved since it was drawn
-/** What was drawn into the map of what moves the last time, and where it was then. */
-const casts: { o: THREE.Mesh; at: number[] }[] = [];
-let casting = 0;
-/** Less than the breadth of a dot of the map, m. */
-const STIR = 0.02;
-const BONES = 8;
-/** Where `o` is, as a few numbers: of a body some of its bones. */
-function whereabouts(o: THREE.Mesh, out: number[]): number {
-  let n = 0;
-  const { bones } = (o as THREE.SkinnedMesh).skeleton ?? {};
-  if (bones) {
-    for (let i = 0; i < BONES; i++) {
-      const e = bones[Math.floor((i * (bones.length - 1)) / (BONES - 1))]!.matrixWorld.elements;
-      for (let k = 12; k < 15; k++) out[n++] = e[k]!;
-    }
-  } else {
-    const e = o.matrixWorld.elements;
-    for (let k = 12; k < 15; k++) out[n++] = e[k]!;
-    for (let k = 0; k < 3; k++) (out[n++] = e[k]!), (out[n++] = e[8 + k]!);
-    const im = o as unknown as THREE.InstancedMesh;
-    if (im.isInstancedMesh) (out[n++] = im.count), (out[n++] = im.instanceMatrix.version);
-  }
-  return n;
-}
-const now: number[] = [];
-/** Whether anything that is in the map of what moves has moved by so much as shows, since that was drawn. */
-export function stirred(): boolean {
-  if (!on) return true;
-  for (let i = 0; i < casting; i++) {
-    const { o, at } = casts[i]!;
-    const n = whereabouts(o, now);
-    for (let k = 0; k < n; k++) if (Math.abs(now[k]! - at[k]!) > STIR) return true;
-  }
-  return false;
-}
-
 const box = new THREE.Frustum();
 /**
  * Whether `o` lies outside `f`, for a thing three was told not to ask that of. (Many a cart and door says so
@@ -607,7 +570,6 @@ function gather(list: Item[], depth: number, shadow: boolean, r: any, scene: THR
   const id = ++pass;
   if (!depth) sweep();
   const moving = shadow && byView(r, scene, camera);
-  if (moving) casting = 0;
   if (moving) box.setFromProjectionMatrix(_m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth);
   // (the picture itself, whose view has just been noted)
   const seen = tier.phone && !shadow && depth === picture && (camera as THREE.PerspectiveCamera).isPerspectiveCamera;
@@ -624,11 +586,6 @@ function gather(list: Item[], depth: number, shadow: boolean, r: any, scene: THR
     }
     if (shadow && (!o.castShadow || (moving && (outside(o, it.material, box) || !tells(o))))) continue;
     if (seen && outside(o, it.material, view)) continue;
-    if (moving && tier.castsRest) {
-      const c = (casts[casting++] ??= { o, at: [] });
-      c.o = o;
-      whereabouts(o, c.at);
-    }
     let s: Stand;
     let from = 0;
     let base = 0;

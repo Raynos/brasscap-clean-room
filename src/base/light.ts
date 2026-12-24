@@ -11,7 +11,6 @@ import { APRON, ZONE } from '../world/layout';
 import { air, cloudShade, fall } from './air';
 import { onStreet } from './street';
 import { bakePools, poolLight, poolTier } from './pools';
-import { stirred } from '../render/bunch';
 import { tier } from './tier';
 import { wide } from './wide';
 
@@ -617,8 +616,6 @@ const ASLANT = vec3(0.22, 0.6, 1.5);
 const STILL_FOR = 600;
 /** `n` points of a Vogel disk. */
 const disk = (n: number) => Array.from({ length: n }, (_, i) => [Math.cos(i * 2.399963229728653) * Math.sqrt((i + 0.5) / n), Math.sin(i * 2.399963229728653) * Math.sqrt((i + 0.5) / n)]);
-/** How many frames the map of what moves may wait on a phone while nothing in it moves: something may have come into it. */
-const REST = 10;
 const _c = new THREE.Vector3();
 const _z = new THREE.Vector3();
 
@@ -633,7 +630,7 @@ const _z = new THREE.Vector3();
  * itself.
  */
 export class SunShadowNode extends THREE.ShadowBaseNode {
-  readonly tiers: { def: ShadowTier; lw: TierLight; node: any; mat: any; at: THREE.Vector3; drawn: boolean; beyond?: any; kept: any; since: number; last: number }[] = [];
+  readonly tiers: { def: ShadowTier; lw: TierLight; node: any; mat: any; at: THREE.Vector3; drawn: boolean; beyond?: any; kept: any; since: number }[] = [];
   /** The point the near maps centre on (the drifter). */
   readonly focus = new THREE.Vector3(ZONE / 2, ZONE / 2, ZONE / 2);
   /** Set when the static world has changed (it is built once, so: once). */
@@ -661,7 +658,7 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
       sh.camera.layers.set(def.radius ? LAYER_SHADOW_MOVE : LAYER_SHADOW_FAR);
       if (!kept) sh.camera.layers.enable(LAYER_SHADOW_NEAR);
       const node = !kept ? new ShortShadow(lw, sh) : def.radius ? new KeptShadow(lw, sh, LAYER_SHADOW_NEAR) : new KeptShadow(lw, sh, LAYER_SHADOW_FAR, this.zoneMap, true);
-      this.tiers.push({ def, lw, node, mat: wide(sh.matrix), at: new THREE.Vector3(1e9, 0, 0), drawn: false, kept, since: 0, last: 0 });
+      this.tiers.push({ def, lw, node, mat: wide(sh.matrix), at: new THREE.Vector3(1e9, 0, 0), drawn: false, kept, since: 0 });
     }
     // a near map with a reach reads the zone map for what stands beyond it (see ShadowTier.reach)
     const zone = this.tiers[this.tiers.length - 1]!;
@@ -847,8 +844,7 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
         this.place(t, true, this.focus, t.def.radius, 560, now);
         busy = true;
       }
-      if (!due || (tier.castsRest && this.tick - t.last < REST && !stirred())) return;
-      t.last = this.tick;
+      if (!due) return;
       this.place(t, false, this.focus, t.def.radius, 560);
     });
   }
