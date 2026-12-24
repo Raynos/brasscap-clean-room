@@ -3,7 +3,7 @@
 // those the browser itself still has. What does not come back leaks.
 // `all`: every kind but the music at once, when a turn in the browser is short.
 //   JUDGE_URL=http://127.0.0.1:5374/ node docs/v3/checks/sound-leak.mjs [sfx loops ..]
-// Ends 1 if a kind of thing leaves more than a node for every ten times it was done.
+// Ends 1 if a kind of thing leaves more than a node for every ten times it was done, or made fewer than that to begin with.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { LOOP_NAMES, MUSIC_STATES, SFX_NAMES } from '../../../src/audio/types.ts';
@@ -23,9 +23,10 @@ let bad = 0;
 try {
   const P = await B.page({ screen: 'small', clock: false, before: NODRAW + '\n' + WRAP });
   const nodes = new Map();
+  let made = 0;
   await P.send('WebAudio.enable');
   P.hear((m) => {
-    if (m.method === 'WebAudio.audioNodeCreated') nodes.set(m.params.node.nodeId, m.params.node.nodeType);
+    if (m.method === 'WebAudio.audioNodeCreated') { made++; nodes.set(m.params.node.nodeId, m.params.node.nodeType); }
     if (m.method === 'WebAudio.audioNodeWillBeDestroyed') nodes.delete(m.params.nodeId);
   });
   await P.open('opening=none&at=228,60&peace', { frames: 20 });
@@ -52,10 +53,13 @@ try {
     hands: [100, 20, `a.unlock();`],
     all: [100, 0, ''],
   };
+  const strange = want.filter((k) => !DO[k]);
+  if (strange.length) throw new Error(`no such kind: ${strange.join(' ')} (there are: ${Object.keys(DO).join(' ')})`);
   let was = await count();
   console.log(`before: ${was.js.n} held by the script, ${was.has} in the browser ${JSON.stringify(was.stats)}`);
   for (const [k, [times, every, code]] of Object.entries(DO)) {
     if (want.length ? !want.includes(k) : k === 'all') continue;
+    const before = made;
     if (k === 'all') await Promise.all(Object.entries(DO).filter(([o]) => !['nothing', 'decode', 'all', 'music'].includes(o)).map(([, d]) => run(...d)));
     else await run(times, every, code);
     await P.eval(`(() => { const a = __bc.audio; a.music('silence'); a.setTrain(null); a.speak(null); a.sting('hold', false); a.setAmbience({ wind: 0, insects: 0, birds: 0, cave: 0, storm: 0 }, true); a.strike(true); })()`);
@@ -65,6 +69,8 @@ try {
     // (`decode` is not ours: it says why src/audio/decode.ts keeps one context. Chrome kept all of a hundred on 24 Dec 2026)
     if (leaks && k !== 'decode') bad++;
     console.log(`${!leaks ? 'ok   ' : k === 'decode' ? 'known' : 'LEAKS'} ${k} x ${times}: ${js >= 0 ? '+' : ''}${js} held by the script, ${has >= 0 ? '+' : ''}${has} in the browser; voices ${now.stats.voices}, loops ${now.stats.loops}, music ${now.stats.music}${leaks ? '\n        ' + JSON.stringify(Object.fromEntries(Object.entries(now.kinds).map(([w, n]) => [w, n - (was.kinds[w] ?? 0)]).filter(([, n]) => n))) + '\n        ' + Object.entries(now.js.m).map(([w, n]) => [w, n - (was.js.m[w] ?? 0)]).filter(([, n]) => n > 2).sort((x, y) => y[1] - x[1]).slice(0, 7).map(([w, n]) => `${n} ${w}`).join('\n        ') : ''}`);
+    // (what never sounded leaves nothing behind either)
+    if (['sfx', 'loops', 'lines', 'calls', 'music', 'all'].includes(k) && made - before < times / 10) { bad++; console.log(`SILENT ${k}: only ${made - before} nodes were made`); }
     was = now;
   }
   const oops = await P.eval('window.__oops ?? ""');
