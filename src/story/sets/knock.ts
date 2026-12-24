@@ -2,8 +2,8 @@
 // the gate. During the wait for a tap the fist stays in the air.
 import * as THREE from 'three';
 import { CAGE_HW } from '../../game/ride-solids';
-import { drifterOf } from '../drifters';
 import { Hand } from '../props/hand';
+import { HANDS } from '../hands-ahead';
 import { KNOCK } from './marks';
 import { feel, lastWord, setPose } from './pose';
 import { SceneSet } from './set';
@@ -44,8 +44,7 @@ export class KnockSet extends SceneSet {
     this.wick = this.lamp([-0.64, 1.74, 0.94], 0xffa95d, 2.4, { on, flicker: 0.06 });
     this.edge = this.lamp([0.55, 1.87, -0.32], 0x78aeed, 2.1, { on });
     this.rail = this.lamp([-0.47, 1.21, 1.21], 0xffaf6b, 1.24, { on });
-    const look = drifterOf(g.state.getFlag('drifter')).look;
-    this.fist = new Hand({ skin: look.skin, sleeve: { col: look.coatCol ?? look.shirt, from: 0.08 }, cell: 0.0032 });
+    this.fist = new Hand(HANDS.knock(g.state.getFlag('drifter')));
     on.add(this.fist.root);
     pl.anim.stopAll();
     // Stage the body only. The rider keeps their actual place on the

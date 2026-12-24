@@ -36,7 +36,7 @@ const relief = (h: any, n = normalView) => {
 };
 const near = smoothstep(2.2, 0.5, length(positionView));
 const P = positionGeometry;
-const noise = (k: number, o = 0) => mx_noise_float(P.mul(k).add(o));
+const noise = (k: any, o = 0) => mx_noise_float(P.mul(k).add(o));
 
 const handles = () => ({ uTint: uniform(new THREE.Color(1, 1, 1)), uOpacity: uniform(1), uFlash: uniform(0), uFlashCol: uniform(new THREE.Color(3, 1.9, 1.1)), uEmissive: uniform(new THREE.Color(0, 0, 0)) });
 
@@ -47,6 +47,8 @@ function base(o: any = {}): any {
   m.uniforms = handles();
   return m;
 }
+// What differs from one lamp, cup or card to the next is a handle and not a number written into the shader: each number
+// written in was another program, and half a second at the cut to the scene that first showed it.
 /** The fill every soft thing gets from sky and ground, as the game's bodies have it. */
 const fill = (col: any, wrap: number) => {
   const f0 = air.skyCol.mul(0.55).add(air.groundCol.mul(0.6));
@@ -134,10 +136,10 @@ export const metal = (o: { scale?: number; own?: boolean } = {}): any => {
   const make = () => {
     const m = base();
     const c = vertexColor();
-    const k = o.scale ?? 1;
-    const pit = noise(260 * k).mul(0.6).add(noise(640 * k, 9).mul(0.4));
-    const stain = smoothstep(0.05, 0.6, noise(48 * k, 5).add(pit.mul(0.3)));
-    m.normalNode = relief(pit.mul(0.00035 / k).mul(near).mul(float(1.15).sub(c.a)));
+    const k = uniform(o.scale ?? 1);
+    const pit = noise(k.mul(260)).mul(0.6).add(noise(k.mul(640), 9).mul(0.4));
+    const stain = smoothstep(0.05, 0.6, noise(k.mul(48), 5).add(pit.mul(0.3)));
+    m.normalNode = relief(pit.mul(float(0.00035).div(k)).mul(near).mul(float(1.15).sub(c.a)));
     const rough = clamp(float(0.78).sub(c.a.mul(0.6)).add(stain.mul(0.2)).add(pit.mul(0.1)), 0.12, 1);
     const col = c.rgb.mul(float(1).sub(stain.mul(0.35)));
     m.colorNode = vec4(col.mul(0.62), 1);
@@ -167,12 +169,12 @@ export const glaze = (): any =>
 export const paper = (map: THREE.Texture, o: { rough?: number; /** How white: a card in the low sun is not a lamp. */ white?: number } = {}): any => {
   const m = base({ side: THREE.DoubleSide });
   const t = texture(map, uv());
-  const ink = pow(t.rgb, vec3(2.2)).mul(o.white ?? 1);
+  const ink = pow(t.rgb, vec3(2.2)).mul(uniform(o.white ?? 1));
   const fib = noise(300).mul(0.5).add(noise(900, 3).mul(0.5));
   m.normalNode = relief(fib.mul(0.00022).mul(near));
   const col = ink.mul(fib.mul(0.08).add(1));
   m.colorNode = vec4(col, 1);
-  m.roughnessNode = float(o.rough ?? 0.93);
+  m.roughnessNode = uniform(o.rough ?? 0.93);
   m.emissiveNode = fill(col, 0.12);
   return m;
 };
@@ -183,19 +185,19 @@ export const glass = (tint = 0xbfd0c8, k = 1): any => {
   m.transparent = true;
   m.depthWrite = false;
   m.side = THREE.DoubleSide;
-  const c = new THREE.Color(tint);
+  const c = uniform(new THREE.Color(tint));
   const edge = pow(float(1).sub(abs(dot(normalView, positionViewDirection))), 2.2);
-  m.colorNode = vec4(vec3(c.r, c.g, c.b).mul(0.16).add(mirror(float(0.12)).mul(1.6)).add(room.warm.mul(edge).mul(0.18)).add(room.cool.mul(edge).mul(0.5)), 1);
-  m.opacityNode = clamp(edge.mul(0.62).add(0.07).add(dot(mirror(float(0.12)), vec3(0.4))), 0, 0.92).mul(k);
+  m.colorNode = vec4(c.mul(0.16).add(mirror(float(0.12)).mul(1.6)).add(room.warm.mul(edge).mul(0.18)).add(room.cool.mul(edge).mul(0.5)), 1);
+  m.opacityNode = clamp(edge.mul(0.62).add(0.07).add(dot(mirror(float(0.12)), vec3(0.4))), 0, 0.92).mul(uniform(k));
   return m;
 };
 
 /** Something that burns: `heat` over 1 blooms. */
 export const ember = (color: number, heat = 3): any => {
   const m = new THREE.MeshBasicNodeMaterial();
-  const c = new THREE.Color(color).multiplyScalar(heat);
+  const c = uniform(new THREE.Color(color).multiplyScalar(heat));
   m.uniforms = { uHeat: uniform(1) };
-  m.colorNode = vec4(vec3(c.r, c.g, c.b).mul(m.uniforms.uHeat), 1);
+  m.colorNode = vec4(c.mul(m.uniforms.uHeat), 1);
   return m;
 };
 
@@ -210,7 +212,7 @@ export const fire = (heat = 3): any => {
   const tongue = n1.mul(0.6).add(n2.mul(0.4)).mul(0.5).add(0.5);
   const h = clamp(float(1.12).sub(p.y).add(tongue.sub(0.5).mul(1.1)), 0, 1.4);
   const col = mix(mix(vec3(0.35, 0.03, 0.005), vec3(1.0, 0.26, 0.03), smoothstep(0.25, 0.65, h)), vec3(1.0, 0.66, 0.24), smoothstep(0.68, 1.15, h));
-  m.colorNode = vec4(col.mul(heat).mul(m.uniforms.uHeat).mul(tongue.mul(0.5).add(0.75)), 1);
+  m.colorNode = vec4(col.mul(uniform(heat)).mul(m.uniforms.uHeat).mul(tongue.mul(0.5).add(0.75)), 1);
   return m;
 };
 
@@ -231,7 +233,7 @@ export const flame = (heat = 4): any => {
   const body = smoothstep(1, 0.25, d);
   const core = smoothstep(0.75, 0, d).mul(smoothstep(0.75, 0.1, p.y));
   const col = mix(vec3(1.0, 0.36, 0.06), vec3(1.0, 0.8, 0.42), core);
-  m.colorNode = vec4(col.mul(heat).mul(m.uniforms.uHeat).mul(body), 1);
+  m.colorNode = vec4(col.mul(uniform(heat)).mul(m.uniforms.uHeat).mul(body), 1);
   m.opacityNode = body;
   return m;
 };

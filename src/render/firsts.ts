@@ -1,10 +1,13 @@
 // The first time a thing is drawn costs far more than every time after: three writes its shader, the graphics
 // chip compiles it, and its points and pictures are sent over. Done in the frame that first sees it, arriving on
 // Main Street held the picture for two seconds. Here no frame pays more than a little of that:
-//   - what is new to a pass gets a share of each frame, nearest first; what does not fit is drawn a frame or two on;
-//   - a new program is compiled beside the game, and its thing is drawn from the frame it is ready;
+//   - of what is new to a pass, the small and far gets a share of each frame, and may come a frame or two late;
+//   - nor does it wait for its program: that is compiled beside the game, and it is drawn from the frame it is ready;
+//   - what the player looks at or fights is never held back (`mustDraw`): it is drawn at once, whatever that costs, and so
+//     its program has to be there before it (`missed` tells of each that was not);
 //   - a program once made is kept, so the next of a kind that had died out does not make it again;
-//   - and what stands near but has not been seen is made ready ahead, a few a frame (`Ahead`).
+//   - and what stands near but has not been seen is made ready ahead, a few a frame (`ahead`), and one of each kind
+//     wherever it is, its shader written a stage a frame (`write`).
 //
 // Reaches into three's inside, so it holds for the one release it was read against (as render/lean.ts does).
 import * as THREE from 'three';
@@ -17,10 +20,48 @@ const AFTER_CUT = 8;
 const CUT = 60;
 /** How far round the lens things are made ready ahead, m: on a desktop, and where memory is short. */
 const ROUND = [160, 80] as const;
+/** Never held back: anything this close to the lens, m, or this large in the picture (its radius over how far it is). */
+const CLOSE = 25;
+const LARGE = 0.02;
 /** Before anything by distance: the first of its kind. */
 const KIND = -1e6;
 /** Programs kept after the last thing that used them has gone. */
 const KEPT = 600;
+
+/** The order three writes a shader in (nodes/core/NodeBuilder.js, `build`). */
+const STAGES = ['setup', 'analyze', 'generate'] as const;
+const SIDES = ['fragment', 'vertex'] as const;
+
+const _p = new THREE.Vector3();
+const _q = new THREE.Vector3();
+/** How far the nearest of it is from the lens, and how large it is there. */
+function size(o: any, eye: THREE.Vector3): { d: number; k: number } {
+  const s = o.boundingSphere ?? o.geometry?.boundingSphere;
+  if (!s || !(s.radius >= 0)) return { d: _p.setFromMatrixPosition(o.matrixWorld).distanceTo(eye), k: 0 };
+  const e = o.matrixWorld.elements;
+  const r = s.radius * Math.sqrt(Math.max(e[0] * e[0] + e[1] * e[1] + e[2] * e[2], e[4] * e[4] + e[5] * e[5] + e[6] * e[6], e[8] * e[8] + e[9] * e[9] + e[10] * e[10]));
+  const d = _p.copy(s.center).applyMatrix4(o.matrixWorld).distanceTo(eye);
+  return { d: d - r, k: r / Math.max(d, 1e-3) };
+}
+
+/**
+ * What a player would see come late: every body (the drifter, the mare, a foe, whoever speaks), whatever is near the lens
+ * (the gun, its flash, the wall), whatever is large in the picture (the ground, a house, a mesa), many things drawn
+ * as one (render/bunch.ts), and what is marked `userData.now`.
+ */
+export function mustDraw(o: any, eye: THREE.Vector3): boolean {
+  if (o.isSkinnedMesh || o.runs || !o.isMesh || o.userData.now) return true;
+  const { d, k } = size(o, eye);
+  return d < CLOSE || k > LARGE;
+}
+
+/** Which thing this is, for the list of what was missed: its own name or that of what it hangs on, and what it is made of. */
+function nameOf(o: any, m: any): string {
+  let at = o;
+  while (at && !at.name) at = at.parent;
+  const own = o.name || `${o.type}${at ? ' in ' + at.name : ''}`;
+  return `${own} ${m.name || m.type} [${Object.keys(o.geometry?.attributes ?? {}).join(' ')}${m.transparent ? ', clear' : ''}]`;
+}
 
 export interface Firsts {
   /** Off while the first picture is made behind the title: there everything is wanted at once. */
@@ -31,6 +72,12 @@ export interface Firsts {
   log: ((what: { name: string; kind: string; pass: string; ms: number; /** programs compiled for it */ programs: number }) => void) | null;
   /** Things put off to a later frame, in all. */
   putOff: number;
+  /** Things still to be made ready ahead. */
+  waiting: number;
+  /** What draws this thing in the picture, if not it itself (render/bunch.ts): that is made ready in its place. */
+  drawnAs: ((o: THREE.Object3D) => THREE.Object3D | null) | null;
+  /** What had to be drawn at once in play and had no program yet: each of these held a frame. */
+  missed: string[];
 }
 
 let made: Firsts | null = null;
@@ -50,18 +97,16 @@ export function spread(renderer: any): Firsts {
   };
   /** the sun's still maps that were drawn without something: drawn again when it is ready */
   const owed = new Set<any>();
-  const sink: Promise<void>[] = [];
   let frame = -1;
   let spent = 0;
   let share = SHARE;
   let late = 0;
   let coming = 0;
-  let beside = false;
   let sun: any = null;
   /** how the scene itself is drawn, for `ahead` to make things ready the same way */
   let picture: any = null;
 
-  const F: Firsts = (made = { on: false, ahead, log: null, putOff: 0 });
+  const F: Firsts = (made = { on: false, ahead, log: null, putOff: 0, waiting: 0, drawnAs: null, missed: [] });
 
   // ---- a program once made is kept
   const releasePipeline = pipelines._releasePipeline;
@@ -74,24 +119,44 @@ export function spread(renderer: any): Firsts {
   };
 
   // (and what three wrote for it: 20 to 60 ms of script a kind)
-  const written = renderer._nodes.nodeBuilderCache;
-  const forget = written.delete;
-  written.delete = function (key: any) {
+  const sums = renderer._nodes.nodeBuilderCache;
+  const forget = sums.delete;
+  sums.delete = function (key: any) {
     return this.size > KEPT && forget.call(this, key);
   };
 
-  // ---- a new one is compiled beside the game
-  pipelines.updateForRender = function (o: any) {
-    if (!beside) {
-      this.getForRender(o);
-      return;
+  // ---- a new one is compiled beside the game, unless what wants it may not wait
+  const create = pipelines._getRenderPipeline;
+  pipelines._getRenderPipeline = function (o: any, vertex: any, fragment: any, key: string, promises: Promise<void>[] | null) {
+    if (promises || !F.on || !o.scene.isScene) return create.call(this, o, vertex, fragment, key, promises);
+    const shade = o.material.isShadowPassMaterial;
+    const waits = shade ? !!tierOf(o.scene, o.camera)?.def.radius : !mustDraw(o.object, _q.setFromMatrixPosition(o.camera.matrixWorld));
+    F.log?.({ name: o.object.name || o.object.type, kind: o.material.name || o.material.type, pass: shade ? 'shadow' : 'scene', ms: 0, programs: 1 });
+    if (!waits) {
+      if (!shade && F.missed.length < 60) F.missed.push(nameOf(o.object, o.material));
+      return create.call(this, o, vertex, fragment, key, null);
     }
-    sink.length = 0;
-    this.getForRender(o, sink);
+    const sink: Promise<void>[] = [];
+    const made = create.call(this, o, vertex, fragment, key, sink);
     for (const p of sink) {
       coming++;
       void p.then(() => coming--);
     }
+    return made;
+  };
+
+  // (one asked for ahead and not there yet, when what may not wait wants it: made again at once)
+  const ready = pipelines.isReady;
+  const again = new WeakSet<object>();
+  pipelines.isReady = function (o: any): boolean {
+    if (ready.call(this, o)) return true;
+    if (!F.on || !o.scene.isScene || o.material.isShadowPassMaterial || !mustDraw(o.object, _q.setFromMatrixPosition(o.camera.matrixWorld))) return false;
+    const p = this.get(o).pipeline;
+    if (!p || again.has(p)) return false;
+    again.add(p);
+    if (F.missed.length < 60) F.missed.push(`${nameOf(o.object, o.material)} (still being made)`);
+    this.backend.createRenderPipeline(o, null);
+    return ready.call(this, o);
   };
 
   let ofCamera: any = null;
@@ -116,21 +181,8 @@ export function spread(renderer: any): Firsts {
   renderer._renderObjectDirect = function (object: any, material: any, scene: any, camera: any, lights: any, group: any, clip: any, pass: any) {
     const context = this._currentRenderContext;
     const known = knownIn(context);
-    if (!scene.isScene) {
+    if (!scene.isScene || known.has(object)) {
       own.call(this, object, material, scene, camera, lights, group, clip, pass);
-      return;
-    }
-    if (known.has(object)) {
-      // (it may still want a new program: a material that has changed, a body drawn thin before the lens)
-      const programs = pipelines.caches.size;
-      const outer = beside; // (the sun's maps are drawn in the middle of the picture's first draw)
-      beside = F.on && !(material.isShadowPassMaterial && !tierOf(scene, camera)?.def.radius);
-      try {
-        own.call(this, object, material, scene, camera, lights, group, clip, pass);
-      } finally {
-        beside = outer;
-      }
-      if (pipelines.caches.size > programs) F.log?.({ name: `${object.name || object.type} again`, kind: material.name || material.type, pass: material.isShadowPassMaterial ? 'shadow' : 'scene', ms: 0, programs: pipelines.caches.size - programs });
       return;
     }
     // (the frame gives everything new this a third of a second later (base/gfx.ts `adopt`), and it was built twice for it)
@@ -145,7 +197,7 @@ export function spread(renderer: any): Firsts {
     const tier = material.isShadowPassMaterial ? tierOf(scene, camera) : null;
     if (!tier && !material.isShadowPassMaterial && camera.isPerspectiveCamera) picture = { target: this._renderTarget, mrt: this._mrt, node: this.contextNode, space: this.outputColorSpace, depth: this._callDepth, context, camera, scene };
     // (the map of the whole zone is drawn once, with everything in it)
-    const waits = F.on && !(material.isShadowPassMaterial && !tier?.def.radius);
+    const waits = F.on && (material.isShadowPassMaterial ? !!tier?.def.radius : !mustDraw(object, _q.setFromMatrixPosition(camera.matrixWorld)));
     if (waits && spent > share) {
       late++;
       F.putOff++;
@@ -154,79 +206,99 @@ export function spread(renderer: any): Firsts {
     }
     known.add(object);
     const t = performance.now();
-    const programs = pipelines.caches.size;
-    const outer = beside;
-    beside = waits;
-    try {
-      own.call(this, object, material, scene, camera, lights, group, clip, pass);
-    } finally {
-      beside = outer;
-    }
+    own.call(this, object, material, scene, camera, lights, group, clip, pass);
     const ms = performance.now() - t;
     spent += ms;
     if (waits && tier && coming) owed.add(tier);
-    F.log?.({ name: object.name || object.type, kind: material.name || material.type, pass: material.isShadowPassMaterial ? 'shadow' : 'scene', ms, programs: pipelines.caches.size - programs });
+    F.log?.({ name: object.name || object.type, kind: material.name || material.type, pass: material.isShadowPassMaterial ? 'shadow' : 'scene', ms, programs: 0 });
   };
 
   // ---- what stands near, before it is seen
   let near: { o: any; d: number }[] = [];
-  let looked = 0;
+  let looked = -Infinity;
   let calls = 0;
   let each = 0.4;
   const round = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0 ? ROUND[1] : ROUND[0];
-  const _c = new THREE.Vector3();
   /** one of each kind is made ready wherever it is, shown or not: a flash, a ring, the rope. The next of its kind is cheap. */
   const kinds = new Set<string>();
+  /** (bodies of a kind have a material each and share its nodes: one program) */
+  const written = new WeakMap<object, string>();
+  const nodesOf = (m: any): string => {
+    let k = written.get(m);
+    if (k === undefined) written.set(m, (k = `${m.type} ${m.customProgramCacheKey?.() ?? m.id} ${m.side} ${m.transparent} ${m.flatShading} ${m.depthWrite} ${m.depthTest} ${m.blending} ${m.polygonOffset} ${m.vertexColors} ${m.forceSinglePass}`));
+    return k;
+  };
   const kindOf = (o: any): string => {
-    let k = `${o.material.id} ${o.isSkinnedMesh ? 's' : o.isInstancedMesh ? 'i' + (o.instanceColor ? 'c' : '') : ''}`;
+    let k = `${nodesOf(o.material)} ${o.isSkinnedMesh ? 's' : o.isInstancedMesh ? 'i' + (o.instanceColor ? 'c' : '') : ''}`;
     for (const n in o.geometry.attributes) k += ' ' + n;
     return k;
   };
-  const look = (o: any, known: WeakSet<object>, eye: THREE.Vector3, shown: boolean): void => {
-    shown &&= o.visible;
-    if (o.isMesh && !Array.isArray(o.material) && o.material?.visible && o.geometry?.attributes.position) {
-      const kind = kindOf(o);
-      if (known.has(o)) kinds.add(kind);
-      else if (!kinds.has(kind)) {
-        kinds.add(kind);
-        near.push({ o, d: KIND });
-      } else if (shown) {
-        const s = o.boundingSphere ?? o.geometry.boundingSphere;
-        const d = s ? _c.copy(s.center).applyMatrix4(o.matrixWorld).distanceTo(eye) - s.radius : _c.setFromMatrixPosition(o.matrixWorld).distanceTo(eye);
-        if (d < round) near.push({ o, d });
+  /** Where the walk through the scene has got to: a few thousand things, and the shaders' names to be made for new ones. */
+  const walk: any[] = [];
+  const found: { o: any; d: number }[] = [];
+  const look = (known: WeakSet<object>, eye: THREE.Vector3, until: number): void => {
+    let n = 0;
+    while (walk.length) {
+      if (!(++n & 31) && performance.now() > until) return;
+      const shown: boolean = walk.pop();
+      const o = walk.pop();
+      // (what only casts a shadow is never in the picture: a body may come back to it)
+      if (o.isMesh && (o.isSkinnedMesh || o.layers.test(picture.camera.layers)) && !Array.isArray(o.material) && o.material?.visible && o.geometry?.attributes.position) {
+        const kind = kindOf(o);
+        if (known.has(o)) kinds.add(kind);
+        else if (!kinds.has(kind)) {
+          kinds.add(kind);
+          found.push({ o: F.drawnAs?.(o) ?? o, d: o.isSkinnedMesh ? 2 * KIND : KIND }); // (bodies first: they are never held back)
+        } else if (shown) {
+          const { d, k } = size(o, eye);
+          const as = d < round || k > LARGE ? (F.drawnAs?.(o) ?? o) : null;
+          if (as && !known.has(as)) found.push({ o: as, d });
+        }
       }
+      for (const c of o.children) walk.push(c, shown && c.visible);
     }
-    for (const c of o.children) look(c, known, eye, shown);
+    found.sort((a, b) => b.d - a.d);
+    near = found.splice(0);
   };
   function ahead(ms: number): number {
+    F.waiting = near.length + found.length + (writing ? 1 : 0) + coming;
     if (!coming && owed.size) {
       for (const t of owed) t.drawn = false;
       owed.clear();
     }
+    if (writing) return on();
     // (a frame that had new things of its own has done its share)
     if (!picture || calls > 1 || (spent > 1 && renderer._nodes.nodeFrame.frameId === frame)) return 0;
     const t0 = performance.now();
     const known = knownIn(picture.context);
     if (!near.length) {
-      if (t0 - looked < 700) return 0;
-      looked = t0;
-      look(picture.scene, known, _c2.setFromMatrixPosition(picture.camera.matrixWorld), true);
-      near.sort((a, b) => b.d - a.d);
+      if (!walk.length) {
+        if (t0 - looked < 700) return 0;
+        looked = t0;
+        walk.push(picture.scene, true);
+      }
+      look(known, _c2.setFromMatrixPosition(picture.camera.matrixWorld), t0 + ms);
       return performance.now() - t0;
     }
     const some: any[] = [];
+    let first = false;
     const n = Math.min(24, Math.max(1, Math.floor(ms / each)));
     while (some.length < n && near.length) {
       const { o, d } = near.pop()!;
-      if (known.has(o) || !o.parent) continue;
+      if (known.has(o) || (!o.parent && !o.runs)) continue;
       known.add(o);
       o.receiveShadow = true;
       some.push(o);
-      if (d === KIND) break; // (a program to write: one a frame)
+      if (d <= KIND) {
+        first = true; // (a program to write: by itself)
+        break;
+      }
     }
     if (some.length) {
-      make(some);
+      const programs = pipelines.caches.size;
+      make(some, first);
       const took = performance.now() - t0;
+      if (took > 8) F.log?.({ name: some[0].name || some[0].type, kind: some[0].material.name || some[0].material.type, pass: `ahead (${some.length})`, ms: took, programs: pipelines.caches.size - programs });
       each += (Math.max(0.02, took / some.length) - each) * 0.3;
       return took;
     }
@@ -236,12 +308,21 @@ export function spread(renderer: any): Firsts {
   const batch: any = new THREE.Object3D();
   batch.matrixWorldAutoUpdate = false;
   /** the same road as the picture's own first draw: its target, its depth of calls, its colour space */
-  function make(some: any[]): void {
+  function make(some: any[], first: boolean): void {
     const r = renderer;
+    const items: any[] = [];
+    const queue = r._createObjectPipeline;
+    if (first)
+      r._createObjectPipeline = function (...a: any[]) {
+        queue.apply(this, a);
+        items.push(this._compilationPromises.pop());
+      };
     const was = { target: r._renderTarget, mrt: r._mrt, node: r.contextNode, space: r.outputColorSpace, depth: r._callDepth };
-    const culled = some.map((o) => [o.frustumCulled, o.visible]);
+    // (a body's plainest level is off the lens's layer until it is far away)
+    const culled = some.map((o) => [o.frustumCulled, o.visible, o.layers.mask]);
     for (const o of some) {
       o.frustumCulled = false;
+      o.layers.mask = picture.camera.layers.mask;
       o.visible = true;
     }
     batch.children = some;
@@ -254,13 +335,102 @@ export function spread(renderer: any): Firsts {
       r._callDepth = picture.depth - 1;
       r.compileAsync(batch, picture.camera, picture.scene).catch((e: unknown) => console.warn('firsts: made on first sight instead', e)).finally(() => calls--);
     } finally {
+      if (first) r._createObjectPipeline = queue;
       r._callDepth = was.depth;
       r.contextNode = was.node;
       r.setMRT(was.mrt);
       r.setRenderTarget(was.target);
       r.outputColorSpace = was.space;
-      some.forEach((o, i) => ([o.frustumCulled, o.visible] = culled[i]!));
+      some.forEach((o, i) => ([o.frustumCulled, o.visible, o.layers.mask] = culled[i] as [boolean, boolean, number]));
       batch.children = [];
+    }
+    if (items.length) writing = write(items);
+  }
+
+  /** A shader being written, a piece at a time: 20 to 60 ms in one go. */
+  let writing: Generator<void, void> | null = null;
+  function on(): number {
+    const t0 = performance.now();
+    let last = t0;
+    let end = false;
+    // (another piece if the last was short)
+    do {
+      last = performance.now();
+      try {
+        end = writing!.next().done === true;
+      } catch (e) {
+        console.warn('firsts: made on first sight instead', e);
+        end = true;
+      }
+    } while (!end && performance.now() - last < 1.5 && performance.now() - t0 < 3);
+    if (end) writing = null;
+    return performance.now() - t0;
+  }
+  /** What three's `compileAsync` does with each thing it was given (Renderer.js) and `NodeBuilder.build` with its shader, but
+   *  stopping after each stage. What is written lies where three looks for it, and the rest goes its own way. */
+  function* write(items: any[]): Generator<void, void> {
+    const r = renderer;
+    const nodes = r._nodes;
+    for (const it of items) {
+      const state = it.precompilationState;
+      state.item = it;
+      const as = <T>(f: () => T): T => {
+        r._beginPreCompile(state);
+        try {
+          return f();
+        } finally {
+          r._finishPreCompile();
+        }
+      };
+      const get = () => {
+        const o = r._objects.get(it.object, it.material, it.scene, it.camera, it.lightsNode, it.renderContext, it.clippingContext, it.passId);
+        o.drawRange = it.object.geometry.drawRange;
+        o.group = it.group;
+        return o;
+      };
+      const o = as(get);
+      const key = nodes.getForRenderCacheKey(o);
+      if (!nodes.get(o).nodeBuilderState && !sums.has(key)) {
+        const b = as(() => {
+          const b = nodes._createNodeBuilder(o, o.material);
+          b.prebuild();
+          return b;
+        });
+        yield;
+        for (const stage of STAGES) {
+          for (const which of SIDES) {
+            as(() => {
+              b.setBuildStage(stage);
+              if (which === SIDES[0] && b.context.position?.isNode) b.flowNodeFromShaderStage('vertex', b.context.position);
+              b.setShaderStage(which);
+              for (const n of b.flowNodes[which]) stage === 'generate' ? b.flowNode(n) : n.build(b);
+            });
+            yield;
+          }
+        }
+        as(() => {
+          b.setBuildStage(null);
+          b.setShaderStage(null);
+          b.buildCode();
+          b.buildUpdateNodes();
+        });
+        // (one that is for this thing alone is not kept, and three writes it itself)
+        if (!b.objectSpecific && !sums.has(key)) sums.set(key, nodes._createNodeBuilderState(b));
+        yield;
+      }
+      if (!it.object.geometry.attributes.position) continue; // (gone meanwhile)
+      as(() => {
+        const o = get();
+        const sink: Promise<void>[] = [];
+        nodes.updateBefore(o);
+        r._geometries.updateForRender(o);
+        nodes.updateForRender(o);
+        r._bindings.updateForRender(o);
+        pipelines.getForRender(o, sink);
+        nodes.updateAfter(o);
+        for (const p of sink) p.catch(() => {});
+      });
+      yield;
     }
   }
   renderer.firsts = F; // (for checks: docs/v3/checks/hitches.mjs)

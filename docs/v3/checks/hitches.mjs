@@ -2,6 +2,7 @@
 // shader modules made, bytes sent to the graphics chip, garbage, files that came in, and the functions that ran.
 //   node docs/v3/checks/hitches.mjs [--over=33] [--screen=mac] [--q=] [--only=walk,turn,..] [--jump] [--top=6] [--tag=x] [--noprof] [--trace]
 // Parts: walk (trailhead to Main Street), turn, panels (map, bags, a shop), ride (the mare, out of town), fight, blast.
+// (and `scene`: cuts straight to each of --scene=ledger,count,..)
 // --only=still stands still: what is long there is not the game's doing (the chip is shared: `others` is what the
 // rest of this Mac took of it in the second round a long frame). --trace: what the browser's graphics process did.
 // --jump: put on the street from the start instead of walking there (the first sight of the town all at once).
@@ -192,13 +193,25 @@ try {
     await tap('Digit1');
     for (let i = 0; i < 6; i++) { f = await foe(); if (f && f[0] > 2.5) await go(f[2], f[3], 1.5, 2); await click(); await sleep(300); }
   }
+  if (parts.includes('guns')) for (const id of opt('guns', 'pick_silvertooth,rev_ash_and_ember,lever_queensbane,coach_boiler_double,buffalo_thunderclap').split(',')) {
+    await phase(`gun ${id}`);
+    await P.eval(`(() => { const st = __bc.game.state; st.save.level = 20; st.giveItem('${id}'); return JSON.stringify(st.equip('${id}')); })()`); await sleep(300);
+    await tap(/^(knife|sabre|hatchet|pick|maul)/.test(id) ? 'Digit1' : 'Digit2'); await sleep(400);
+    for (const type of ['mousePressed', 'mouseReleased']) { await P.send('Input.dispatchMouseEvent', { type, x: 240, y: 150, button: 'left', clickCount: 1 }); await sleep(120); }
+    await sleep(500);
+  }
   if (parts.includes('blast')) { await phase('dynamite'); await tap('KeyG', 300); await sleep(3200); await phase('skills'); await tap('KeyQ'); await sleep(900); await tap('KeyE'); await sleep(1200); await tap('KeyT'); await sleep(1000); }
+  if (parts.includes('scene')) for (const id of opt('scene', 'ledger').split(',')) {
+    await phase(`scene ${id}`);
+    await P.eval(`(() => { try { return __bc.game.story.play('${id}'); } catch { return false; } })()`); await sleep(3500);
+    await P.eval(`(() => { const d = __bc.game.story.director; d.skip?.(); if (d.scene) d.cancel?.(); return 1; })()`); await sleep(800);
+  }
   if (has('trace')) {
     const done = new Promise((ok) => P.hear((m) => m.method === 'Tracing.tracingComplete' && ok()));
     await s('Tracing.end'); await done;
   }
   const { profile } = profiling ? await s('Profiler.stop') : {};
-  const got = JSON.parse(await P.eval(`__w.off = true, JSON.stringify({ rows: __w.rows, fresh: __n, off: __bc.game.gfx.renderer.firsts?.putOff, files: performance.getEntriesByType('resource').map((r) => [r.name.split('/').pop().slice(0, 50), r.responseEnd, r.decodedBodySize]), size: [__bc.game.gfx.width, __bc.game.gfx.height] })`));
+  const got = JSON.parse(await P.eval(`__w.off = true, JSON.stringify({ rows: __w.rows, fresh: __n, missed: __bc.game.gfx.renderer.firsts?.missed, off: __bc.game.gfx.renderer.firsts?.putOff, files: performance.getEntriesByType('resource').map((r) => [r.name.split('/').pop().slice(0, 50), r.responseEnd, r.decodedBodySize]), size: [__bc.game.gfx.width, __bc.game.gfx.height] })`));
   // ---- what ran when
   const at = [];
   if (profile) {
@@ -265,6 +278,7 @@ try {
   for (const [k, p] of Object.entries(out.phases)) { console.log(`${k.padEnd(14)} ${String(p.frames).padStart(6)}  ${String(p.over).padStart(6)}  ${q(p.gaps, 0.5).toFixed(0).padStart(4)}  ${q(p.gaps, 0.95).toFixed(0).padStart(4)}  ${p.worst.toFixed(0).padStart(5)}  ${p.pipes}`); n += p.frames; o += p.over; g50.push(...p.gaps); delete p.gaps; }
   console.log(`${'all'.padEnd(14)} ${String(n).padStart(6)}  ${String(o).padStart(6)}  ${q(g50, 0.5).toFixed(0).padStart(4)}  ${q(g50, 0.95).toFixed(0).padStart(4)}  ${q(g50, 1).toFixed(0).padStart(5)}   over 100 ms: ${g50.filter((x) => x > 100).length}, over 50: ${g50.filter((x) => x > 50).length}`);
   const programs = got.fresh.filter((n) => n[5]);
+  if (got.missed) console.log(`held a frame because it could not wait and had no program yet (${got.missed.length}): ${got.missed.join(', ')}`);
   if (programs.length) console.log(`programs compiled for what was seen first in play (${programs.length}):\n   ` + programs.map((n) => `${(n[0] / 1000).toFixed(1)} s ${n[6]}: ${n[1]} ${n[2]} ${n[3]} ${n[4].toFixed(0)} ms`).join('\n   '));
   if (got.off !== undefined) console.log(`put off to a later frame: ${got.off}`);
   if (P.lines.length) console.log('console: ' + P.lines.slice(0, 6).join('\n         '));

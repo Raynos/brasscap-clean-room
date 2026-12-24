@@ -128,7 +128,8 @@ export class Engine {
   private space: Space = { taps: [{ time: 0.35, gain: 0.3, a: 1 }, { time: 0.62, gain: 0.22, a: 4 }], tail: 0.4 };
   private tidyAt = 0;
 
-  constructor(ctx: AudioContext, bank?: Bank) {
+  /** `gently`: the game is running, so each room is handed over in a moment of its own (the browser takes 5 to 10 ms over one). */
+  constructor(ctx: AudioContext, bank?: Bank, gently = false) {
     this.ctx = ctx;
     const core = (this.core = new Core(ctx));
     this.bank = core.bank = bank ?? new Bank(ctx);
@@ -147,7 +148,8 @@ export class Engine {
     this.echo = new Echo(ctx, this.sendIn, echoRet);
     this.caveRet = g(0.12);
     const cave = ctx.createConvolver();
-    cave.buffer = core.ir(1.4, 2.6, { early: 10, dark: 0.55, pre: 0.008 });
+    if (gently) setTimeout(() => (cave.buffer = core.cave), 400);
+    else cave.buffer = core.cave;
     const caveHp = ctx.createBiquadFilter();
     caveHp.type = 'highpass';
     caveHp.frequency.value = 120;
@@ -158,7 +160,8 @@ export class Engine {
 
     // Music hall reverb.
     const hall = ctx.createConvolver();
-    hall.buffer = core.ir(2.8, 3, { early: 6, dark: 0.45, pre: 0.02 });
+    if (gently) setTimeout(() => (hall.buffer = core.hall), 200);
+    else hall.buffer = core.hall;
     const hallIn = g(1);
     const hallRet = g(0.6);
     hallIn.connect(hall);

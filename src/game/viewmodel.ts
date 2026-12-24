@@ -77,7 +77,7 @@ export class Viewmodel {
   private sleeve: Col;
   private skin: Col;
 
-  constructor(camera: THREE.Camera, sleeve: Col, skin: Col, body?: Humanoid) {
+  constructor(camera: THREE.Object3D, sleeve: Col, skin: Col, body?: Humanoid) {
     if (body && 'file' in body) this.file = body.file as FolkFile;
     this.sleeve = sleeve;
     this.skin = skin;
@@ -88,10 +88,19 @@ export class Viewmodel {
   }
 
   private fittings = 0;
+  /** What the hands were last made for. */
+  private made: WeaponClass | null = null;
   set(cls: WeaponClass | null, fittings = 0, item?: Finish): void {
-    if (cls === this.cls && this.fittings === fittings && this.gunR?.item === item?.id) return;
-    this.fittings = fittings;
+    if (cls === this.cls && (!cls || (this.fittings === fittings && this.gunR?.item === item?.id))) return;
     this.cls = cls;
+    // (put away, they wait out of sight: made again at each draw they cost it a frame or two)
+    if (!cls) return;
+    if (this.made === cls && this.fittings === fittings && this.gunR?.item === item?.id) {
+      this.pull.fill(0);
+      return this.draw();
+    }
+    this.made = cls;
+    this.fittings = fittings;
     this.round.length = this.grips.length = 0;
     this.pull.fill(0);
     this.support = null;
@@ -101,7 +110,6 @@ export class Viewmodel {
       }
     }
     this.gunR = this.gunL = null;
-    if (!cls) return;
     const mk = (g: THREE.Group, mirror: boolean): WeaponModel => {
       const w = buildWeapon(cls, undefined, fittings, item);
       // weapons point +z; the camera looks down -z

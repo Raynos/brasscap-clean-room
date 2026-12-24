@@ -78,8 +78,15 @@ describe('the hands at the eye', () => {
         inspect();
       }
       expect(fed.size).toBe(cls === 'revolvers' ? 2 : 1);
+      // put away they are out of sight, kept for the next draw, and made again only for another gun
+      const sleeve = vm.root.getObjectByName('sleeve');
       vm.set(null);
-      expect(vm.root.getObjectByName('sleeve')).toBeUndefined();
+      vm.update(1 / 60, opts);
+      expect(vm.root.visible).toBe(false);
+      vm.set(cls, 7);
+      expect(vm.root.getObjectByName('sleeve')).toBe(sleeve);
+      vm.set(cls, 0);
+      expect(vm.root.getObjectByName('sleeve')).not.toBe(sleeve);
     }
   });
 });

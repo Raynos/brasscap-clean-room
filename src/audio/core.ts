@@ -26,9 +26,16 @@ export function report(e: unknown): void {
 export const mtof = (m: number): number => 440 * Math.pow(2, (m - 69) / 12);
 export const clamp = (v: number, a: number, b: number): number => (v < a ? a : v > b ? b : v);
 
+/** By context, the noises and rooms worked out for it: 15 ms of sums, so index.ts has them done while the game loads. */
+const casts = new WeakMap<BaseAudioContext, Core>();
+
 export class Core {
   readonly sr: number;
+  private rooms = 0;
   readonly noise: Record<NoiseKind, AudioBuffer>;
+  /** What a cavern gives back, and a music hall. */
+  readonly cave: AudioBuffer;
+  readonly hall: AudioBuffer;
   private curves = new Map<number, Float32Array<ArrayBuffer>>();
   private ks = new Map<string, { buf: AudioBuffer; rate: number }>();
   private waves = new Map<string, PeriodicWave>();
@@ -37,11 +44,16 @@ export class Core {
 
   constructor(readonly ctx: BaseAudioContext) {
     this.sr = ctx.sampleRate;
-    this.noise = {
+    const cast = casts.get(ctx);
+    this.noise = cast?.noise ?? {
       white: this.makeNoise('white', 3),
       pink: this.makeNoise('pink', 3),
       brown: this.makeNoise('brown', 3),
     };
+    this.cave = cast?.cave ?? this.ir(1.4, 2.6, { early: 10, dark: 0.55, pre: 0.008 });
+    this.hall = cast?.hall ?? this.ir(2.8, 3, { early: 6, dark: 0.45, pre: 0.02 });
+    if (cast) this.rooms = cast.rooms;
+    casts.set(ctx, this);
   }
 
   /** Decoded bytes the code-made sounds keep: noise, strings, rooms. */
@@ -51,7 +63,6 @@ export class Core {
     for (const k of this.ks.values()) n += k.buf.length * 4;
     return n;
   }
-  private rooms = 0;
 
   private makeNoise(kind: NoiseKind, seconds: number): AudioBuffer {
     const n = Math.floor(this.sr * seconds);

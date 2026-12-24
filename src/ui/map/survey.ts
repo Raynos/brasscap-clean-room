@@ -208,7 +208,8 @@ export class Survey {
         else {
           const cv = document.createElement('canvas');
           cv.width = im.width; cv.height = im.height;
-          const c = cv.getContext('2d')!;
+          // (its points are read back below: kept off the graphics chip, or the page waits 145 ms for them)
+          const c = cv.getContext('2d', { willReadFrequently: true })!;
           c.drawImage(im,0,0);
           c.globalCompositeOperation = 'destination-in';
           for (let i = 0; i < cuts.length; i++) {
