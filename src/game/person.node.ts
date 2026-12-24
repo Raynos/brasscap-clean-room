@@ -32,6 +32,7 @@ export function person(a: Arena, o: { boss: () => Mob | undefined; goal?: () => 
   let rolled = -9;
   let read = 0;
   let healAt = 0;
+  let had = 0;
   const P: Person = { drunk: 0, deaths: 0, shots: 0, tick };
   const st = a.state;
   function tick(): void {
@@ -39,6 +40,10 @@ export function person(a: Arena, o: { boss: () => Mob | undefined; goal?: () => 
     const p = a.player.pos;
     const cam = a.cam as unknown as { yaw: number; pitch: number };
     const now = a.g.time as number;
+    // (what is gone from the bag: a press while the last one is still going down is not a bottle)
+    const left = o.tonic ? st.inv.count(o.tonic) : 0;
+    if (left < had) P.drunk++;
+    had = left;
     if (st.hp <= 0 || st.dead) {
       P.deaths++;
       st.revive(1);
@@ -95,11 +100,7 @@ export function person(a: Arena, o: { boss: () => Mob | undefined; goal?: () => 
     if (a.player.mode === 'roll') return;
     if (st.hp < st.maxHp * 0.5 && now > healAt) {
       healAt = now + 1.5;
-      if (o.tonic && st.inv.count(o.tonic) > 0) {
-        const was = st.inv.count(o.tonic);
-        a.tap('heal');
-        P.drunk += was > 0 ? 1 : 0;
-      }
+      if (o.tonic && st.inv.count(o.tonic) > 0) a.tap('heal');
     }
     const goal = o.goal?.() ?? null;
     read = goal ? read + 0.1 : 0;

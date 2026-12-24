@@ -145,6 +145,29 @@ describe("Lariat Lou's ring", () => {
     expect(Math.abs(Math.hypot(a.player.pos.x - ring.c.x, a.player.pos.z - ring.c.z) - width(ring.t))).toBeGreaterThan(0.6);
   });
 
+  it('whoever runs at the shut ring for all they are worth stays in it, and is not burnt at every step', () => {
+    until(() => ring.state === 'ring', 35, hurt);
+    a.player.teleport(ring.c.x, 0, ring.c.z, 0);
+    step(0.3);
+    let out = 0;
+    let burns = 0;
+    let hp = a.state.save.hp;
+    a.run(6, () => {
+      const [dx, dz] = [a.player.pos.x - ring.c.x, a.player.pos.z - ring.c.z];
+      const d = Math.hypot(dx, dz) || 1;
+      const y = (a.cam as unknown as { yaw: number }).yaw;
+      const [wx, wz] = d > 0.2 ? [dx / d, dz / d] : [0, 1];
+      input.inject.move(-(wx * Math.cos(y) - wz * Math.sin(y)), wx * Math.sin(y) + wz * Math.cos(y));
+      if (a.state.save.hp < hp) burns++;
+      hp = a.state.save.hp = a.state.maxHp;
+      out = d > width(ring.t) + 1 ? out + DT : 0;
+      expect(out).toBeLessThan(0.3);
+    });
+    input.inject.move(0, 0);
+    expect(burns).toBeGreaterThan(0);
+    expect(burns).toBeLessThan(11);
+  });
+
   /** On the rope, the next time he throws it. */
   const roped = (): void => void until(() => ring.doing === 'held', 8);
 

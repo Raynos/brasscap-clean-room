@@ -180,6 +180,8 @@ export class LouRing implements System {
   private rushed = false;
   /** The drifter is in the ring, and stays there. */
   private within = false;
+  /** Not burnt again for being thrown back, for so long yet, s. */
+  private thrownT = 0;
   /** Before he shuts them in there is only him: the hand he called for has been seen to, or has had long enough. */
   private oneLeft(m: Mob, dt: number): boolean {
     const was = this.waitT;
@@ -567,16 +569,21 @@ export class LouRing implements System {
     // (once it is shut nobody rolls out through it: whoever was in there is thrown back in. The bot was out in the river while he
     // rode through an empty ring for 40 s)
     const d = Math.hypot(dx, dz) || 1;
+    this.thrownT -= dt;
     if (!this.shut || d > r + 5) this.within = this.shut ? false : d < r;
     else if (d < r - 0.5) this.within = true;
     if (this.within && this.shut && d > r + 0.3 && p.y < this.c.y + 3.5) {
-      const k = (r - 0.9) / d;
+      const k = (r - RING.wide - 0.6) / d;
       const [x, z] = [this.c.x + dx * k, this.c.z + dz * k];
       g.player.carry(x, this.ground(x, z) + 0.05, z, 0);
       g.player.impulse.set((-dx / d) * 9, 0, (-dz / d) * 9);
       g.vfx.burst(_b.set(p.x, p.y + 1, p.z), SNAP);
-      if (g.player.iframes > 0) return;
-      this.burnT = 0;
+      // (it burns them for that, but no oftener than standing in it would. It threw them out again the same moment, and burnt them
+      // both ways: 60 burns, and the bot dead three times)
+      if (g.player.iframes <= 0 && this.thrownT <= 0) g.mobs.hurtPlayer(m, 0.35, { kind: 'blast' });
+      if (this.thrownT <= 0) this.thrownT = 1.2;
+      this.burnT = 0.6;
+      return;
     }
     const hot = p.y < this.c.y + 2.4 && inRing(dx, dz, r, lit, this.from, this.way);
     this.burnT = hot ? this.burnT - dt : 0.12;
