@@ -40,7 +40,7 @@ import { CostMeter } from './cost';
 import { lens, throughLens } from './focus';
 import { litNode, surface, terrainNode, thinNode } from './mat';
 import { poolTier } from './pools';
-import { crisp, deskSize, finer, rebuild, shareFor } from './upscale';
+import { crisp, deskSize, finer, rebuild, shareFor, toLight, toTones } from './upscale';
 import { frame, fxLight, installPorts, particleTwin, unported } from './ports';
 
 const q = new URLSearchParams(location.search);
@@ -168,11 +168,8 @@ export class BaseGfx {
     const pipeline = (this.pipeline = new THREE.RenderPipeline(renderer));
     const scenePass = pass(scene, camera, tier.screen === 'none' ? { samples: tier.samples } : {});
     let hdr: any = scenePass;
-    // (all three were 8 bytes a pixel; a direction is well served by 4, and motion has two parts)
-    if (tier.screen === 'one') {
-      scenePass.getTexture('normal').type = THREE.UnsignedByteType;
-      scenePass.getTexture('velocity').format = THREE.RGFormat;
-    }
+    // (a direction is well served by 4 bytes a pixel, not 8)
+    if (tier.screen === 'one') scenePass.getTexture('normal').type = THREE.UnsignedByteType;
     const up = tier.screen === 'one' && !q.has('notraa') && !q.has('traa');
     if (tier.screen === 'one') this.sized.push((k, w, h) => scenePass.setResolutionScale(k).setSize(w, h));
     let skyDepth: any = null;
@@ -202,8 +199,13 @@ export class BaseGfx {
       // underneath, so it fades out under the veil instead of blackening a pale puff of dust.
       // (three blends only the colour target unless told: without this a puff of dust overwrote the
       // normal under it with nothing, and occlusion drew every puff as a dark disc)
-      const targets = mrt({ output, normal: veiledNormal(normalView), velocity });
+      // Motion too belongs to what is underneath: a lantern's halo wrote "nothing moves here" over the
+      // sign behind it, and as the view turned the sign left copies of its letters across the halo.
+      // (its fourth part is how much of it counts: 1 for a thing, 0 for a glow, added light or dust)
+      const motion = Fn((_: any, { material }: any) => (material.blending === THREE.AdditiveBlending || material.blending === THREE.CustomBlending ? vec4(0) : vec4(velocity, 0, 1)));
+      const targets = mrt({ output, normal: veiledNormal(normalView), velocity: motion() });
       targets.setBlendMode('normal', new THREE.BlendMode(THREE.MaterialBlending));
+      targets.setBlendMode('velocity', new THREE.BlendMode(THREE.MaterialBlending));
       scenePass.setMRT(targets);
       const depth = scenePass.getTextureNode('depth');
       skyDepth = depth;
@@ -217,15 +219,19 @@ export class BaseGfx {
           return unpackRGBToNormal(t.rgb.div(max(float(1).sub(t.a), 0.02)));
         }));
         const luma = dot(lit.rgb, vec3(0.3, 0.5, 0.2));
-        hdr = rtt(vec4(lit.rgb.mul(mix(occ, float(1), max(smoothstep(0.35, 1.6, luma).mul(0.75), nrm.a))), lit.a), null, null, { depthBuffer: false });
-        const shaded = hdr;
-        this.sized.push((k, w, h) => shaded.setResolutionScale(k).setSize(w, h));
+        hdr = vec4(lit.rgb.mul(mix(occ, float(1), max(smoothstep(0.35, 1.6, luma).mul(0.75), nrm.a))), lit.a);
       }
-      if (up) hdr = rebuild(hdr, depth, scenePass.getTextureNode('velocity'), camera).getTextureNode();
+      if (up) {
+        const lightNow = hdr;
+        const small: any = rtt(Fn(() => vec4(toTones(lightNow.rgb), 1))(), null, null, { depthBuffer: false });
+        const rebuilt = rebuild(small, depth, scenePass.getTextureNode('velocity'), camera);
+        for (const p of [small, rebuilt.motion]) this.sized.push((k, w, h) => p.setResolutionScale(k).setSize(w, h));
+        hdr = rebuilt.getTextureNode();
+      }
       else if (!q.has('notraa')) hdr = traa(hdr, depth, scenePass.getTextureNode('velocity'), camera);
     }
     this.scenePass = scenePass;
-    const glow = bloom(hdr, 0.22, 0.7, 1.15);
+    const glow = bloom(up ? Fn(() => vec4(toLight(hdr.rgb), 1))() : hdr, 0.22, 0.7, 1.15);
     const u = this.u;
     // Shafts of sun: from each pixel, walk toward the sun on the screen and count how much of the way
     // is open sky. Whatever stands between (a butte, a roofline, a rider) cuts its shape out of the glow.
