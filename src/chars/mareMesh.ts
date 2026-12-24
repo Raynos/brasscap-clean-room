@@ -38,7 +38,7 @@ type Point = [number, number, number];
 // centre, half width, depth ahead and behind, bone(s), pigment, section tilt
 type Section = [number, number, number, number, number, number, Skin, Col, number?];
 const tau = 2 * Math.PI;
-const brass = 0xd69e54;
+const BRASS = 0xd69e54;
 const shadow = 0x211518;
 const indigo = 0x394459;
 const star = 0xf1e4cf;
@@ -54,7 +54,10 @@ export function mareMesh(spec: SteedSpec, level: 0 | 1 | 2, stirrup: Point): Mes
   const black = bay ? 0x1d1718 : spec.points;
   const hair = bay ? 0x201a20 : spec.mane;
   const grey = bay ? 0x4c403d : spec.muzzle;
-  const leather = bay ? 0x64432b : (spec.tack?.leather ?? shadow);
+  // (hers from the Lazy K, until something else is bought for her)
+  const own = bay && !spec.tack?.bought;
+  const leather = own ? 0x64432b : (spec.tack?.leather ?? shadow);
+  const brass = spec.tack?.metal ?? BRASS;
   const welt = shade(leather, 1.65),
     dark = shade(leather, 0.5);
   const N = near ? 16 : far ? 6 : 10;
@@ -458,8 +461,9 @@ export function mareMesh(spec: SteedSpec, level: 0 | 1 | 2, stirrup: Point): Mes
   }
   if (!spec.tack) return m;
   // Blanket drapes down both sides, following the rise at the withers.
-  const field = bay ? indigo : spec.tack.blanket[0];
-  const stripe = bay ? 0xb38047 : spec.tack.blanket[1];
+  const field = own ? indigo : spec.tack.blanket[0];
+  const stripe = own ? 0xb38047 : spec.tack.blanket[1];
+  const hem = own ? 0x8b302b : (spec.tack.hem ?? spec.tack.blanket[2]);
   for (const sx of [-1, 1]) {
     m.push().scale(sx, 1, 1);
     const cloth = [
@@ -475,7 +479,7 @@ export function mareMesh(spec: SteedSpec, level: 0 | 1 | 2, stirrup: Point): Mes
       [0, 1.51, field],
     ] as [number, number, Col][];
     const drape = far ? cloth.filter((_, i) => [0, 4, 7, 9].includes(i)) : cloth;
-    if (bay && !far) cloth.splice(2, 0, [0.34, 1.09, 0x8b302b], [0.341, 1.112, 0x8b302b]);
+    if (bay && !far) cloth.splice(2, 0, [0.34, 1.09, hem], [0.341, 1.112, hem]);
     m.grid(
       (far ? [-0.438, 0.06, 0.32] : [-0.438, -0.29, -0.14, 0.06, 0.21, 0.32]).map((z) =>
         drape.map(([x, y, col]) => ({

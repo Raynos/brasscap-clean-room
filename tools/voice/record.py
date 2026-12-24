@@ -30,11 +30,16 @@ RUN = "bin/speech/run.sh"
 VOX = "--model ~/projects/weights/store/voxcpm2-mlx"
 TAKES = {"vox": 3, "drama": 3}
 # the quests whose words are final: only these are listened to, recorded and cut
-QUESTS = (*range(1, 15), *range(21, 36), *range(41, 45), *range(51, 58), *range(61, 64), *range(71, 95))
+QUESTS = (*range(1, 15), *range(21, 36), *range(41, 45), *range(51, 58), *range(61, 64), *range(71, 99))
+# what is recorded first: the story; then the rooms off Main Street, the Assay Office (97) after the rest; then small talk
+def turn(n):
+    return 0 if n < 71 else 1 if n in (95, 96, 98) else 2 if n == 97 else 9
+
+
 # (words that wait for something)
 NOT_YET = ()
 # said in a shot that is over so many seconds later (src/story/held.test.ts)
-ROOM = {"4.11": 1.6, "5.20": 3.1, "8.10": 2.45, "9.10": 2.5, "12.32": 3.9, "12.33": 1.6}
+ROOM = {"4.11": 1.6, "5.20": 3.1, "8.10": 2.45, "9.10": 2.5, "12.32": 3.9, "12.33": 1.6, "52.14": 2.2, "52.15": 2.3}
 # (what a model is told instead of the script's own direction, where that took somebody out of their voice or their shot)
 HOW = {"5.21": "low, warm, slow, pleased", "9.10": "quick and low, sweet", "9.22": "calm, plain, slow", "12.43": "low, quiet, very slow", "13.05": "low, thoughtful, slow",
        "13.30": "low, even, slow, reading a name", "13.35": "low, even, slow and clear, reading a name", "13.51": "low, calm, plain, slow", "23.03": "low, flat, a question", "41.01": "dry, slow, very clear", "41.02": "low, dry, unhurried"}
@@ -146,7 +151,7 @@ def jobs(kind, rnd="1", *who):
         r = {"id": l["file"], "ref": str(wav)}
         # a direction is how, not what: the business after a semicolon stays off the page
         mood = re.split(r"[;:]", l["mood"])[0].strip()
-        first[l["file"]] = (int(l["id"].split(".")[0]) > 70, met(l["voice"]), l["voice"])
+        first[l["file"]] = (turn(int(l["id"].split(".")[0])), met(l["voice"]), l["voice"])
         rows.append({**r, "text": l["text"], "instruct": HOW.get(l["id"], mood)} if kind == "vox" else {**r, "text": f"[{HOW.get(l['id'], mood)}] {SPELL.get(l['id'], l['text'])}", "ref_text": warm})
     if kind == "drama":
         # (hours of it: a part at a time, so that others get their turn at the model between)

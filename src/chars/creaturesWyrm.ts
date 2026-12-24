@@ -210,6 +210,12 @@ export class CanyonPose {
     if (thunder) this.rope = new Rope();
   }
   side = 0;
+  /**
+   * Old Thunder as a set piece has him (game/thunder.ts), each 0 to 1 and laid over whatever else he is at: his head
+   * down where it can be roped; running with a drifter on his skull, leaning into a turn by `bank`; reared up with his
+   * mouth to the sky; and gone over like a tree.
+   */
+  readonly set = { bow: 0, ride: 0, bank: 0, rear: 0, gape: 0, fell: 0 };
   private elapsed = 0;
   private duration = 0;
   private target = new T.Vector3();
@@ -312,6 +318,7 @@ export class CanyonPose {
         R[h] = Math.cos(angle) * gape;
         R[h + 2] = -Math.sin(angle) * gape;
       }
+    if (this.thunder) this.staged(R, t);
     if (warning) root.worldToLocal(this.at.copy(this.target));
     else this.at.setScalar(0);
     O[72] = this.at.x;
@@ -331,6 +338,32 @@ export class CanyonPose {
     }
     r.apply();
     this.rope?.update(dt, r, root, out, this.distance < 36 ? this.floor : undefined);
+  }
+
+  /** Each link's lean from upright is written down whole, so a pose has the same outline whatever he was at before it. */
+  private staged(R: Float32Array, t: number): void {
+    const { bow, ride, bank, rear, gape, fell } = this.set;
+    const all = Math.min(1, bow + ride + rear + fell);
+    if (all <= 0) return;
+    let was = 0;
+    for (let j = 1; j <= crown; j++) {
+      const u = (j - 1) / (crown - 1);
+      // down in a long bow, and the skull level; a cobra's neck, all of it thrown forward from the ground;
+      // straight up, the skull tipped back past it; and a trunk that has broken at the root
+      const down = lerp(0.42, 2.02, smooth(0, 0.8, u)) - 0.4 * smooth(0.84, 1, u) + 0.02 * Math.sin(t * 2.1 - j * 0.5);
+      const run = 0.86 - 0.62 * smooth(0, 0.5, u) + 1.27 * smooth(0.5, 1, u) + 0.07 * Math.sin(t * 8.5 - j * 0.75);
+      const up = 0.16 * Math.sin(u * 3.1) - 0.34 * smooth(0.55, 1, u) + 0.035 * Math.sin(t * 1.7 - j * 0.6);
+      const log = 1.42 + 0.14 * smooth(0, 0.25, u) - 0.05 * Math.sin(j * 1.9);
+      const at = (bow * down + ride * run + rear * up) * (1 - fell) + fell * log;
+      const h = j * 3;
+      R[h] = lerp(R[h]!, at - was, all);
+      R[h + 1] = lerp(R[h + 1]!, 0, all);
+      R[h + 2] = lerp(R[h + 2]!, (ride * (bank * 0.075 + 0.05 * Math.sin(t * 6.1 - j * 0.9)) + rear * 0.02 * Math.sin(t * 2.3 - j)) * (1 - fell) + fell * 0.045 * Math.sin(j * 0.9), all);
+      was = at;
+    }
+    R[36] = lerp(R[36]!, gape, all);
+    R[39] = -0.13 * R[36]!;
+    R[42] = R[36]! * 0.25;
   }
 }
 

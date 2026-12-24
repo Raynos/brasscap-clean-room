@@ -3,6 +3,7 @@
 
 import type { AnyItemDef } from '../defs';
 import { equipWorth, getDef, getShop } from '../data';
+import { stageOf, type Stage } from '../data/town-stages';
 import type { PlayerState } from './player-state';
 
 /** Share of an equipment piece's worth a shopkeeper pays. */
@@ -14,20 +15,25 @@ export interface StockLine {
   level: number;
   price: number;
   locked: boolean;
+  /** It comes with a later stage of the town: what it waits for. */
+  wait?: string;
   def: AnyItemDef;
 }
 
-/** What a shop shows a player of `level`. Locked lines are included when asked (shown greyed). */
-export function shopStock(shopId: string, level: number, includeLocked = false): StockLine[] {
+const WAITS: Partial<Record<Stage, string>> = { 2: 'When the town is its own', 3: 'When the line is open', 4: 'When they are all home' };
+
+/** What a shop shows a player of `level` at a stage of the town. Locked lines are included when asked (shown greyed). */
+export function shopStock(shopId: string, level: number, includeLocked = false, stage: Stage = 4): StockLine[] {
   const shop = getShop(shopId);
   if (!shop) return [];
   const out: StockLine[] = [];
   for (const line of shop.stock) {
     const def = getDef(line.id);
     if (!def) continue;
-    const locked = line.level > level;
+    const early = (line.stage ?? 1) > stage;
+    const locked = early || line.level > level;
     if (locked && !includeLocked) continue;
-    out.push({ id: line.id, level: line.level, price: buyPrice(line.id), locked, def });
+    out.push({ id: line.id, level: line.level, price: buyPrice(line.id), locked, wait: early ? WAITS[line.stage!] : undefined, def });
   }
   out.sort((a, b) => a.level - b.level || a.price - b.price);
   return out;
@@ -73,7 +79,7 @@ export function buy(player: PlayerState, shopId: string, id: string, count = 1):
   if (!shop) return { ok: false, reason: 'unknown-shop' };
   const line = shop.stock.find((l) => l.id === id);
   if (!line) return { ok: false, reason: 'not-stocked' };
-  if (line.level > player.level) return { ok: false, reason: 'locked' };
+  if (line.level > player.level || (line.stage ?? 1) > stageOf(player.save.quests)) return { ok: false, reason: 'locked' };
   const price = buyPrice(id);
   if (price <= 0) return { ok: false, reason: 'not-for-sale' };
   const total = price * n;

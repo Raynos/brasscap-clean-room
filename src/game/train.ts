@@ -22,6 +22,7 @@ import type { Path } from '../world/spline';
 import type { Game, System } from './game';
 import type { MobFrame } from './mobs/mob';
 import { MOVE } from './player';
+import { CUT } from './bess-logic';
 import { HUNT, QUEEN } from './queen-logic';
 import { Holds, aloft, heldAcross, overDeck } from './train-hold';
 
@@ -40,6 +41,9 @@ export interface Vehicle {
   zb: number;
   /** Distance of the model origin behind the head of the train. */
   off: number;
+  /** Metres it has fallen behind that place, and how fast (Boiler Bess tears the train in two: bess-cut.ts). */
+  lag: number;
+  lagV: number;
   /** Where the colliders are now, and where they were a frame ago. */
   pos: THREE.Vector3;
   yaw: number;
@@ -178,6 +182,8 @@ export class Train implements System {
         za: c.za ?? rear + 2,
         zb: c.zb ?? front - 2,
         off: behind + front,
+        lag: 0,
+        lagV: 0,
         pos: new THREE.Vector3(),
         yaw: 0,
         ppos: new THREE.Vector3(),
@@ -500,7 +506,7 @@ export class Train implements System {
 
   /** Work out where a vehicle sits with the head of the train at `head`. */
   private place(v: Vehicle, head: number): void {
-    const origin = head - v.off;
+    const origin = head - v.off - v.lag;
     this.path.at(this.wrap(origin + v.za), _p);
     this.path.at(this.wrap(origin + v.zb), _q);
     const dx = _q[0] - _p[0];
@@ -526,7 +532,21 @@ export class Train implements System {
 
   /** Velocity of the vehicle (m/s, world). */
   velocity(v: Vehicle, out: THREE.Vector3): THREE.Vector3 {
-    return out.set(Math.sin(v.yaw) * this.speed, 0, Math.cos(v.yaw) * this.speed);
+    const k = this.speed - v.lagV;
+    return out.set(Math.sin(v.yaw) * k, 0, Math.cos(v.yaw) * k);
+  }
+
+  /** Car `i` is `lag` metres behind its place, and was where it is now `dt` seconds ago. */
+  setLag(i: number, lag: number, dt: number): void {
+    const v = this.vehicles[i]!;
+    v.lagV = dt > 0 ? (lag - v.lag) / dt : 0;
+    v.lag = lag;
+  }
+
+  /** Where car `i` would be if it had never been let go of. */
+  place0(i: number, out: THREE.Vector3): THREE.Vector3 {
+    this.path.at(this.wrap(this.s - this.vehicles[i]!.off), _p);
+    return out.set(_p[0], _p[1], _p[2]);
   }
 
   /**
@@ -590,6 +610,8 @@ export class Train implements System {
     if (dir > 0 ? v.front - deck.maxZ > 2.2 : deck.minZ - v.rear > 2.2) return false;
     const next = this.vehicles[this.vehicles.indexOf(v) - dir];
     if (!next || !next.model.decks.length) return false;
+    // (torn apart: a stride takes so much of a gap and no more)
+    if (Math.abs(next.lag - v.lag) > CUT.leap) return false;
     // roof to roof where there is one at about this height, else whatever the near end offers
     const ds = next.model.decks;
     let to = ds[0]!;

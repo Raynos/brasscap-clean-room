@@ -237,8 +237,8 @@ export interface NpcDef {
 export interface ShopDef {
   id: string;
   name: string;
-  /** Ids of weapons, gear and items sold, each with the level they unlock at. */
-  stock: { id: string; level: number }[];
+  /** Ids of weapons, gear and items sold, each with the level they unlock at, and the stage of the town (data/town-stages.ts). */
+  stock: { id: string; level: number; stage?: 1 | 2 | 3 | 4 }[];
 }
 
 // ------------------------------------------------------------------ quests

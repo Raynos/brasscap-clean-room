@@ -67,6 +67,8 @@ export type MadeState = (typeof MADE_STATES)[number];
 export const MUSIC_STATES = [
   ...MADE_STATES,
   'theme', 'canyon', 'graves', 'train', 'flock', 'tinplate', 'queen', 'run', 'count', 'thunder_fight',
+  // the last quest: she holds up a car, the quiet before the worst, the tunnel, and the walk home
+  'ending_lift', 'ending_hum', 'ending_dark', 'ending_home',
 ] as const;
 export type MusicState = (typeof MUSIC_STATES)[number];
 
