@@ -7,9 +7,10 @@ import { ridePacks } from './tools/ride-packs.ts';
 import { checkFiles } from './tools/check-files.ts';
 import { shareCard } from './tools/share-tags.ts';
 import { Honest } from './tools/honest-tests.ts';
+import { sayBuild } from './tools/build-name.ts';
 
 export default defineConfig({
-  plugins: [rapierAsset(), ridePacks(), rideGround(), rideLocksAsset(), rideGangAsset(), shareCard(), {
+  plugins: [rapierAsset(), ridePacks(), rideGround(), rideLocksAsset(), rideGangAsset(), shareCard(), sayBuild(), {
     name: 'check-manifest-files',
     apply: 'build',
     configResolved(config) { checkFiles(config.publicDir); },

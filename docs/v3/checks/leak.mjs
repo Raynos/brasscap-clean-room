@@ -46,6 +46,7 @@ try {
     return JSON.parse(r.result.value);
   };
   const camps = JSON.parse(await P.eval(`JSON.stringify([...new Map(__bc.game.mobs.spawns.filter((s) => s.s.camp && s.s.y == null).map((s) => [s.s.camp.split('.')[0], [s.s.camp, s.s.x, s.s.z]])).values()])`));
+  if (camps.length < 5) throw new Error(`a tour of ${camps.length} camps is no tour`);
   const look = async (name) => {
     await P.eval(`(() => { const g = __bc.game, k = __k; k.at(228, k.ground(228, 72) + 0.1, 72); __bc.input.inject.move(0, 0); })()`);
     // (counted twice: as he walks away, and once any sweep of the game's own has had its time: render/letgo.ts waits 25 s, looking every 3)

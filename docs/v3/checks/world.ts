@@ -19,6 +19,8 @@ const put = (id: string, v: Any): void => {
   console.log(id, JSON.stringify(v).slice(0, 1600));
 };
 const want = process.argv.slice(2);
+const PARTS = ['spots', 'runs', 'mare', 'wyrms', 'warn', 'blows', 'guns', 'lens'];
+for (const w of want) if (!PARTS.includes(w)) throw new Error(`no such part: ${w} (there are: ${PARTS.join(', ')})`);
 const on = (id: string) => !want.length || want.includes(id);
 const DEG = 180 / Math.PI;
 

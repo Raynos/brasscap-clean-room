@@ -8,6 +8,7 @@ import { launch, load, sleep } from './lib/chrome.mjs';
 const arg = (k, d) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
 const screen = arg('screen', 'small'), shots = arg('shots', '');
 const SPY = `(() => { const gaps = (window.__gaps = []); let t = 0; const go = (n) => { if (t) gaps.push([t, n - t]); t = n; requestAnimationFrame(go); }; requestAnimationFrame(go); })()`;
+const MODE = { map: 'map', bags: 'bags', rider: 'character', shop: 'shop' }; // (src/ui/panels.ts `Mode`)
 const B = await launch();
 let bad = 0;
 try {
@@ -28,8 +29,12 @@ try {
   await sleep(4000);
   const m = JSON.parse(await P.eval(`JSON.stringify(Object.fromEntries(performance.getEntriesByType('mark').filter((m) => m.name.startsWith('boot:')).map((m) => [m.name.slice(5), Math.round(m.startTime)])))`));
   console.log(`${screen}, load ${load()}; ready ${m.ready}: ${m.ready - m['warm start']} after the warm start, ${m.ready - m['gpu ready']} after the first picture`);
+  /** Is that sheet the one that is up? ('': none.) Without this an unopened sheet was the smoothest of all. */
+  const up = async (mode) => (await P.eval('__bc.game.rpg.panels.current ?? ""')) === mode;
+  await P.inPlay('the sheets');
   const frames = async (a, b) => JSON.parse(await P.eval(`JSON.stringify(__gaps.filter(([t, d]) => t + d > ${a} && t < ${b}).map((g) => g[1]))`)).map(Math.round);
   const shut = Math.max(...(await frames(quiet, await now())));
+  if (!(shut > 0)) throw new Error('no number for the sheets: no frame was drawn with them shut');
   console.log(`sheets shut: longest ${shut}`);
   for (const time of ['first', 'second']) {
     for (const [what, code] of [['map', 'KeyM'], ['bags', 'KeyB'], ['rider', 'KeyK'], ['shop', '']]) {
@@ -37,10 +42,13 @@ try {
       if (code) await tap(code);
       else await P.eval(`__bc.game.rpg.panels.openShop('shop_general', ''), 1`);
       await sleep(900);
+      const wrong = [];
+      if (!(await up(MODE[what]))) wrong.push('IT DID NOT OPEN');
       let there = '';
       if (what === 'rider') {
         for (let i = 0; i < 90 && !(await P.eval('__bc.game.hud.portrait?.ready === true')); i++) await sleep(100);
         there = `, portrait within ${Math.round((await now()) - a)}`;
+        if (!(await P.eval('__bc.game.hud.portrait?.ready === true'))) wrong.push('NO PORTRAIT');
       }
       const b = await now();
       if (shots && time === 'first') await P.shot(`${shots}/${what}.jpg`, { px: 3, quality: 90 });
@@ -48,9 +56,11 @@ try {
       await tap(code || 'Escape');
       await sleep(600);
       const [open, close] = [await frames(a, b), await frames(c, await now())];
-      const worst = Math.max(...open, ...close), over = worst > 50.5 && worst > shut + 50;
+      if (!(await up(''))) wrong.push('IT DID NOT SHUT');
+      if (!open.length || !close.length) wrong.push('NO FRAMES');
+      const worst = Math.max(...open, ...close), over = (worst > 50.5 && worst > shut + 50) || wrong.length > 0;
       if (over) bad++;
-      console.log(`${over ? 'BAD' : 'ok '} ${time.padEnd(6)} ${what.padEnd(5)} longest ${worst} | opening ${open.filter((d) => d > 25).join(' ') || '-'} | shutting ${close.filter((d) => d > 25).join(' ') || '-'}${there}`);
+      console.log(`${over ? 'BAD' : 'ok '} ${time.padEnd(6)} ${what.padEnd(5)} longest ${worst} | opening ${open.filter((d) => d > 25).join(' ') || '-'} | shutting ${close.filter((d) => d > 25).join(' ') || '-'}${there}${wrong.length ? ` | ${wrong.join(', ')}` : ''}`);
     }
   }
   if (P.lines.length) bad++;

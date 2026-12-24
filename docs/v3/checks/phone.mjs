@@ -12,7 +12,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
 import { join } from 'node:path';
-import { BASE, HERE, launch, load, sleep } from './lib/chrome.mjs';
+import { BASE, HERE, known, launch, load, sleep } from './lib/chrome.mjs';
 
 const ROOT = join(HERE, '../../../..');
 const OUT = join(ROOT, '.shots/checks');
@@ -20,6 +20,7 @@ mkdirSync(OUT, { recursive: true });
 const args = process.argv.slice(2);
 const want = args.filter((a) => !a.startsWith('--'));
 const opt = (n, d) => args.find((a) => a.startsWith(`--${n}=`))?.split('=')[1] ?? d;
+known(want, ['load', 'tour', 'views']);
 const on = (id) => !want.length || want.includes(id);
 const SLOW = Number(opt('slow', 4)), MINS = Number(opt('mins', 10)), TAG = opt('tag', '');
 const FILE = join(OUT, 'phone.json');
@@ -138,6 +139,8 @@ try {
       while (Date.now() < end) { await sleep(Math.min(5000, end - Date.now())); samples.push(await mem(false)); loads.push(Number(load())); await each?.(n++); }
       const { fr, gp } = JSON.parse(await P.eval('JSON.stringify({ fr: __m.frames, gp: __m.gpu })'));
       const is = await metrics();
+      await P.inPlay(name);
+      if (fr.length < secs) throw new Error(`no number for ${name}: ${fr.length} frames in ${secs} s`);
       const r = { ...pace(fr, gp), cpuMsAFrame: +(((is.TaskDuration - was.TaskDuration) / fr.length) * 1000).toFixed(1), scriptMsAFrame: +(((is.ScriptDuration - was.ScriptDuration) / fr.length) * 1000).toFixed(1), load: [Math.min(...loads), Math.max(...loads)], drawsMax: Math.max(...samples.map((s) => s.draws)), trisMax: Math.max(...samples.map((s) => s.tris)), resLeast: Math.min(...samples.map((s) => s.res)), heap: [samples[0].heap, Math.max(...samples.map((s) => s.heap)), samples.at(-1).heap], chip: [samples[0].chip, samples.at(-1).chip], peak: samples.at(-1).peak };
       put(name, { ...r, samples: samples.filter((_, i) => i % 6 === 0).map((s) => `${s.heap}/${s.chip} ${s.draws}d ${Math.round(s.tris / 1000)}k r${s.res} @${s.at}`) });
       return r;
@@ -153,7 +156,7 @@ try {
       await stretch('walk', MINS * 60 * 0.4, next);
       put('mem_walked', await mem(true));
       // up on the mare, by the button
-      await P.eval(`(async () => { const g = __bc.game; for (let i = 0; i < 40 && !g.horse.mounted; i++) { __bc.input.inject.tap('mount'); await new Promise((r) => setTimeout(r, 700)); } return g.horse.mounted; })()`).then((r) => console.log('mounted', r));
+      await P.eval(`(async () => { const g = __bc.game; for (let i = 0; i < 40 && !g.horse.mounted; i++) { __bc.input.inject.tap('mount'); await new Promise((r) => setTimeout(r, 700)); } return g.horse.mounted; })()`).then((r) => { console.log('mounted', r); if (!r) throw new Error('no number for ride: he never got into the saddle'); });
       await stretch('ride', MINS * 60 * 0.3, async () => { if (await P.eval('__s.i >= __s.path.length')) { leg = (leg + 1) % legs.length; await P.eval(`__s.path = ${JSON.stringify(legs[leg])}, __s.i = 0, 1`); } });
       put('mem_ridden', await mem(true));
       const camps = JSON.parse(await P.eval(`JSON.stringify([...new Map(__bc.game.mobs.spawns.filter((s) => s.s.camp && s.s.y == null).map((s) => [s.s.camp, [s.s.x, s.s.z]])).values()])`));

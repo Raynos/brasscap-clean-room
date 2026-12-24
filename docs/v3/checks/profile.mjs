@@ -14,11 +14,14 @@ try {
   if (process.argv.includes('--walk')) await P.eval('__bc.input.inject.move(0, 1), 1');
   await P.send('Profiler.enable');
   await P.send('Profiler.setSamplingInterval', { interval: 200 });
+  await P.inPlay('the profile', process.argv.includes('--walk') ? {} : { at: [x, z] });
   await P.eval('__f.length = 0, 1');
   await P.send('Profiler.start');
   await sleep(Number(opt('secs', 5)) * 1000);
   const { profile } = await P.send('Profiler.stop');
   const f = JSON.parse(await P.eval('JSON.stringify(__f.slice(1))'));
+  await P.inPlay('the profile');
+  if (!f.length) throw new Error('no frame of the game ran');
   const q = (xs, k) => [...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math.floor(k * xs.length))]?.toFixed(1);
   console.log(`load ${load()}  frames ${f.length}  gap ${[0.5, 0.95, 1].map((k) => q(f.map((v) => v[0]), k)).join('/')}  script ${[0.5, 0.95, 1].map((k) => q(f.map((v) => v[1]), k)).join('/')} ms`);
   const by = new Map(profile.nodes.map((n) => [n.id, n])), self = new Map();

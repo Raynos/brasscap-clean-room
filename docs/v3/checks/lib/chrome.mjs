@@ -4,7 +4,7 @@
 import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, loadavg, tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const HERE = dirname(fileURLToPath(import.meta.url));
@@ -20,6 +20,44 @@ export const SCREENS = {
   mac: { w: 1728, h: 998, dpr: 2, touch: false }, // Jake's: a full Chrome window on the MacBook's own screen
 };
 const CLOCK = readFileSync(join(HERE, 'clock.js'), 'utf8');
+const ROOT = resolve(HERE, '../../../..');
+
+/**
+ * Which build answers at JUDGE_URL, said once a build before anything is measured on it: its folder, the commit it was made
+ * from and when (tools/build-name.ts). With no JUDGE_URL it has to be this checkout's own: on 24 Dec 2026 a film was made
+ * of somebody else's game, because the address was left out and theirs was the one on 5310.
+ */
+let named = '';
+export async function build() {
+  let b;
+  try {
+    // (`vite preview` and an older serve.mjs do not know __build: then what can be had of it; a page of HTML is no answer)
+    const get = async (u, type) => { const r = await fetch(BASE + u); return r.ok && !/html/.test(r.headers.get('content-type') ?? '') && (!type || type.test(r.headers.get('content-type') ?? '')) ? (await r.text()).trim() : null; };
+    const all = await get('__build', /json/);
+    b = all ? JSON.parse(all) : { dist: await get('__dist'), name: await get('build.txt') };
+  } catch (e) { throw new Error(`no game is served at ${BASE} (${e.cause?.code ?? e.message}): start lib/serve.mjs, and say where with JUDGE_URL`); }
+  if (!process.env.JUDGE_URL && !b.dist?.startsWith(ROOT + sep)) throw new Error(`JUDGE_URL is not set, and what is served at ${BASE} is not this checkout's: ${b.dist ?? 'not known'}`);
+  const said = `build: ${b.name ?? 'NOT KNOWN (served by something else than this lib/serve.mjs, or built before 24 Dec 2026)'}, ${b.dist ?? BASE}`;
+  if (said !== named) console.log(named = said);
+  return b;
+}
+
+/** The parts of a check asked for by name. One it does not have would run nothing, and nothing found is nothing wrong. */
+export function known(want, names) {
+  const no = want.filter((w) => !names.includes(w));
+  if (no.length) throw new Error(`no such part: ${no.join(', ')} (there are: ${names.join(', ')})`);
+}
+
+/** Page code: why a number taken now would say nothing about play, or ''. */
+const IDLE = `(() => {
+  const g = window.__bc?.game;
+  if (!g) return 'there is no game in the page';
+  if ([...document.querySelectorAll('[data-front]')].some((b) => b.checkVisibility())) return 'it stands at the title';
+  if (g.state.dead) return 'he is dead';
+  if (g.paused) return 'the game is stopped by ' + [...g.stops].join(', ');
+  if (g.rpg.panels.isOpen) return 'a menu or a talk is open';
+  return '';
+})()`;
 
 function chromePath() {
   if (process.env.JUDGE_CHROME) return process.env.JUDGE_CHROME; // (a machine that has its own, as GitHub's do)
@@ -78,6 +116,7 @@ export async function launch({ flags = [] } = {}) {
       const F = SCREENS[screen];
       const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
       const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
+      await build();
       const s = (m, p) => send(m, p, sessionId);
       const lines = [], hear = [];
       on.set(sessionId, hear);
@@ -119,7 +158,17 @@ export async function launch({ flags = [] } = {}) {
           }
           if (hold) await P.eval('__jc.hold(), 1');
         },
-        async open(q, o) { await P.nav(q); await P.ready(o); },
+        async open(q, o) {
+          await P.nav(q);
+          await P.ready(o);
+          if (/(^|&)play(&|=|$)/.test(q) && await P.eval(`[...document.querySelectorAll('[data-front]')].some((b) => b.checkVisibility())`)) throw new Error('the title is up, and not the game that was asked for: ' + q);
+        },
+        /** Throws unless the game is in play: no title, no menu, not stopped, not dead, and (`at`: [x, z]) he is within `r` m of there. For before and after a number is taken. */
+        async inPlay(what, { at = null, r = 25 } = {}) {
+          let why = await P.eval(IDLE);
+          if (!why && at) { const [x, z] = JSON.parse(await P.eval('JSON.stringify([__bc.game.player.pos.x, __bc.game.player.pos.z])')); const d = Math.hypot(x - at[0], z - at[1]); if (!(d <= r)) why = `he is ${d.toFixed(0)} m from where it is measured`; }
+          if (why) throw new Error(`no number for ${what}: ${why}`);
+        },
         /** presses what `find` (page code giving an element) finds, once it can be seen and pressed: a real finger or mouse, in the middle of it; never by script */
         async press(find, what, ms = 60000) {
           for (const t0 = Date.now(); ; await sleep(50)) {

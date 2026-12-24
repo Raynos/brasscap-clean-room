@@ -4,12 +4,13 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { HERE, launch, load } from './lib/chrome.mjs';
+import { HERE, known, launch, load } from './lib/chrome.mjs';
 
 const OUT = join(HERE, '../../../..', '.shots/checks/gallery', process.argv.find((a) => a.startsWith('--tag='))?.slice(6) ?? '');
 const args = process.argv.slice(2);
 const want = args.filter((a) => !a.startsWith('--'));
 const opt = (n, d) => args.find((a) => a.startsWith(`--${n}=`))?.split('=')[1] ?? d;
+known(want, ['people', 'foes', 'sites', 'regions', 'panels', 'cells']);
 const on = (id) => !want.length || want.includes(id);
 const KIT = readFileSync(join(HERE, 'kit.js'), 'utf8');
 const B = await launch();
