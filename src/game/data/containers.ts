@@ -46,7 +46,7 @@ export interface ContainerDef {
   table?: string;
   /** Seconds of play before it fills again (none refill today). */
   refill?: number;
-  /** Not placed until game[pending] exists. */
+  /** Down a mine: it stands on the mine's floor, which the land's own tests know nothing of. */
   pending?: 'mines';
   /** Only there once this flag is in the save. */
   ifFlag?: string;

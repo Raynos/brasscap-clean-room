@@ -60,8 +60,7 @@ export class Containers {
   }
 
   private available(def: ContainerDef): boolean {
-    if (def.ifFlag && !this.g.state.getFlag(def.ifFlag)) return false;
-    return !def.pending || !!(this.g as unknown as Record<string, unknown>)[def.pending];
+    return !def.ifFlag || !!this.g.state.getFlag(def.ifFlag);
   }
 
   isClosed(id: string): boolean {

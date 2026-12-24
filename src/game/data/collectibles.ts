@@ -4,10 +4,9 @@
 //
 // y: mesa tops (and higher) omit it and stand on the highest ground; the
 // canyon floor, benches and side canyons give it (the open-sky surface, read
-// from the bake). `pending` rows wait for the world system named (the mines
-// are being dug by others): they count toward their set but are not placed
-// until that system exists. collectibles.test.ts vets every placed row
-// against the baked ground.
+// from the bake). `pending` rows are down the mines and stand on the mines'
+// own floors. collectibles.test.ts vets every row against the ground it
+// stands on.
 
 /** A pay-out: money, XP (a fraction of a level, see questXp), items, a loot roll. */
 export interface Reward {
@@ -47,7 +46,7 @@ export interface CollectSpot {
   yaw: number;
   /** Shown on pickup: a title, a place, an epitaph. */
   text: string;
-  /** Not placed until game[pending] exists. */
+  /** Down a mine: it stands on the mine's floor, which the land's own tests know nothing of. */
   pending?: 'mines';
 }
 
