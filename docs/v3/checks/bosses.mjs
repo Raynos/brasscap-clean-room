@@ -38,7 +38,7 @@ for (const s of ['SIGINT', 'SIGTERM']) process.on(s, async () => { await B.close
 try {
   for (const name of want.length ? want : Object.keys(FOES)) {
     const F = { ...FOES[name] };
-    if (args.includes('--alone') && F.crew) Object.assign(F, { train: 2, crew: false, alone: true });
+    if (args.includes('--alone') && F.crew) Object.assign(F, { train: 2, steps: 3, crew: false, alone: true });
     if (opt('lvl')) F.lvl = Number(opt('lvl'));
     const P = await B.page({ screen: SCREEN });
     try {
