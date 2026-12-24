@@ -1,8 +1,9 @@
 // The honest bot (player.js) in a browser of its own, with a diary: the same
 // run as player.sh, by the checks' own Chrome (docs/v3/checks/lib/chrome.mjs),
 // so it can be small, muted, and stopped by its PID.
+// --nodraw: with a graphics chip that does nothing (nodraw.js): scripts only, no pictures; for many at once, or where there is none.
 //   JUDGE_URL=http://127.0.0.1:5365/ node tools/bots/run.mjs [--minutes=240] [--save=file] [--tag=whole] [--screen=small|phone] [--also=sq_old_thunder]
-// --also: side quests to do after the thirteenth. Without --save it is a new game from the title. In .shots/run/<tag>/: log.txt (what the bot says, the page's
+// --until=mq05: no further than that quest. --also: side quests to do after the thirteenth. --jump=mq13.3: over the side of the train once, on that step. Without --save it is a new game from the title. In .shots/run/<tag>/: log.txt (what the bot says, the page's
 // own console, everything new a player met), <step>.json (the game's save at each new step), stall-*.jpg.
 // At the end: a table of the quests, and every gap over a minute with nothing new in it.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -18,6 +19,7 @@ const END = Date.now() + Number(arg('minutes', 240)) * 60000;
 mkdirSync(DIR, { recursive: true });
 const say = (s) => { console.log(s); appendFileSync(join(DIR, 'log.txt'), s + '\n'); };
 const BOT = readFileSync(join(ROOT, 'tools/bots/player.js'), 'utf8');
+const NODRAW = process.argv.includes('--nodraw') ? readFileSync(join(ROOT, 'tools/bots/nodraw.js'), 'utf8') : '';
 const THUMBS = readFileSync(join(ROOT, 'tools/bots/thumbs.js'), 'utf8');
 /** What a player meets for the first time, by the game's own news. */
 const DIARY = `(() => {
@@ -65,7 +67,7 @@ async function begin(save) {
   if (B) await B.close().catch(() => {});
   // (nobody presses a real key here: without this the browser keeps the sound back and complains of it every second)
   B = await launch({ flags: ['--autoplay-policy=no-user-gesture-required'] });
-  P = await B.page({ screen, clock: false });
+  P = await B.page({ screen, clock: false, before: NODRAW });
   conTold = 0;
   if (save) {
     await P.send('Page.navigate', { url: BASE + '__dist' });
@@ -76,7 +78,7 @@ async function begin(save) {
   say(`== ${new Date().toLocaleString('sv')} ${save ?? 'a new game'} on ${await (await fetch(BASE + '__dist')).text()}, browser ${B.pid}`);
   if (P.touch) await P.eval(THUMBS);
   await P.eval(DIARY + ', 1').catch(() => P.eval(DIARY));
-  await P.eval(`window.__plo = ${JSON.stringify({ also: arg('also', '').split(',').filter(Boolean) })}, 1`);
+  await P.eval(`window.__plo = ${JSON.stringify({ also: arg('also', '').split(',').filter(Boolean), jump: arg('jump', '') })}, 1`);
   await P.eval(BOT);
   begun = secs();
 }
@@ -85,6 +87,7 @@ const LOOK = `(() => { const p = JSON.parse(__pl.poll()); p.fresh = __new.splice
 
 await begin(arg('save', null));
 const heard = new Map();
+const until = arg('until', ''), met = new Set();
 let was, lost = 0, still = { at: [0, 0, 0], t: 0, told: false }, shots = 0, polled = 0;
 while (Date.now() < END) {
   await sleep(1500);
@@ -123,6 +126,7 @@ while (Date.now() < END) {
     polled = t;
     was = v.frames;
   }
-  if (v.done) break;
+  if (v.done || (until && v.now && !v.now.startsWith(until) && [...met].some((k) => k.startsWith(until)))) break;
+  met.add(v.now ?? '');
 }
 await stop(`the end, ${((secs() - begun) / 60).toFixed(1)} minutes of play`);

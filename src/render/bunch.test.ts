@@ -3,7 +3,7 @@ import { MeshStandardNodeMaterial } from 'three/webgpu';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Blocks, piece } from '../world/blocks';
 import { bunching, drawInBunches, drawnAs, type Bunched, type Shared } from './bunch';
-import { setTier } from '../base/tier';
+import { setTier, tier } from '../base/tier';
 import { ROOFED } from './shadows';
 
 type Drawn = { mesh: THREE.Mesh; runs: number[] };

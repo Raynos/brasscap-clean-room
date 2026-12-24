@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { input } from '../input';
 import { arena, watchBlows, type Arena } from './arena.node';
-import { BUFFER, PARRY, cameFrom, closeSpeed, heavyMult, reactionOf, sideOf, strainOf } from './blows-logic';
+import { BUFFER, PARRY, cameFrom, closeSpeed, gunHold, heavyMult, reactionOf, sideOf, strainOf } from './blows-logic';
 import type { HumanBody } from './mobs/body';
 import type { Mob } from './mobs/mob';
 
@@ -51,6 +51,17 @@ function bladeOff(w: { mesh: THREE.Object3D; base: THREE.Vector3; tip: THREE.Vec
 }
 
 describe('the numbers', () => {
+  it('a ball holds the world for a beat when it kills, finds a head or comes from a heavy gun, and never as long as a maul', () => {
+    const at = (cls: string, o: Partial<{ hits: number; head: boolean; kill: boolean }> = {}) => gunHold({ cls, hits: 1, head: false, kill: false, ...o });
+    expect(at('revolvers', { hits: 0 })).toBe(0);
+    // (three in a second: it would stutter)
+    expect(at('revolvers')).toBe(0);
+    expect(at('revolvers', { kill: true })).toBeGreaterThan(0.04);
+    expect(at('coachgun')).toBeGreaterThan(0.04);
+    expect(at('revolvers', { head: true })).toBeLessThan(at('revolvers', { head: true, kill: true }));
+    expect(at('buffalo', { head: true, kill: true })).toBeLessThan(0.15);
+  });
+
   it('knows which side a blow came from', () => {
     // facing +z; a blow going -z came from in front
     expect(sideOf(cameFrom(0, 0, -1))).toBe('front');

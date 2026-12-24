@@ -76,4 +76,24 @@ describe.skipIf(!hasBake())('the stair to the Mission Gate', () => {
         }
     expect(fell).toEqual([]);
   }, 300_000);
+
+  it('nobody walks off the trail up the butte, on to the ledge that has no way back', () => {
+    const fell: string[] = [];
+    const body = footRunner(w.physics);
+    // (its corners, in the middle of the way)
+    for (const [x, y, z] of [[77, 287.7, 253], [75, 288.9, 251], [73, 290.3, 248], [72, 290.9, 244], [70.5, 291.8, 231], [71, 293.7, 227], [71.5, 294.8, 224], [73, 296, 222], [98, 307.4, 213]] as const) {
+      w.physics.ensureTerrain({ x, y, z });
+      for (let a = 0; a < 16; a++) {
+        body.place(x, y + 0.2, z, 0);
+        // (down the trail itself is no fall: only what is under the last ground he stood on)
+        let stood = body.pos.y;
+        for (let f = 0; f < 120 && body.pos.y > stood - 3; f++) {
+          body.frame(1 / 60, (a * Math.PI) / 8, true);
+          if (body.player.grounded) stood = body.pos.y;
+        }
+        if (body.pos.y <= stood - 3) fell.push(`from ${x}, ${y}, ${z}, heading ${a} of 16, to ${body.pos.x.toFixed(1)}, ${body.pos.y.toFixed(1)}, ${body.pos.z.toFixed(1)}`);
+      }
+    }
+    expect(fell).toEqual([]);
+  }, 300_000);
 });

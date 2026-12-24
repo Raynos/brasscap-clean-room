@@ -1,6 +1,7 @@
 // A living enemy: the body, the numbers, and the machinery that turns a
 // brain's intentions (types.ts) into movement, telegraphed attacks and hurt.
 import * as THREE from 'three';
+import { coast, fall } from '../frames';
 import { bus } from '../../core/events';
 import type { Impact } from '../../chars/impact';
 import { Rng } from '../../core/noise';
@@ -122,6 +123,8 @@ export function keepOnFrame(f: MobFrame, x: number, z: number, r: number, out: {
   return Math.abs(nx - x) > 1e-6 || Math.abs(nz - z) > 1e-6;
 }
 
+/** How far a body slides for each metre a second it was sent off at, against one that keeps its feet. */
+const SLID = Math.exp(-5 / 60);
 const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
 const _c = new THREE.Vector3();
@@ -766,6 +769,47 @@ export class Mob implements MobView {
     this.push.addScaledVector(_c, speed * (1 - this.poise * 0.8));
   }
 
+  /** A boss's own shot has it (boss-stage.ts): it breathes, and that is all. It is still in its fight, so its bar and its music stay. */
+  held = false;
+  /** How fast whoever holds him is taking him along, m/s, for his legs or his horse's. */
+  pace = 0;
+  /** Its death is played by somebody else: no slowing of the clock over it. */
+  staged = false;
+  /** Whatever it was at, it is no longer at it: on its feet, hands down, standing still. */
+  hush(): void {
+    this.callOff();
+    this.staggerT = 0;
+    this.shut();
+    if (this.down) {
+      this.down = false;
+      this.body.rise?.();
+    }
+    this.body.aim(0, 0);
+    this.body.setAir(false);
+    this.legs = [];
+    this.hop = null;
+    this.vel.set(0, 0, 0);
+    this.push.set(0, 0, 0);
+  }
+
+  /** Set down somewhere by a piece that has it (its home stays where it was). */
+  put(x: number, y: number, z: number, yaw = this.yaw): void {
+    this.pos.set(x, y, z);
+    this.yaw = yaw;
+    this.vel.set(0, 0, 0);
+    this.sync();
+  }
+
+  /** Set down on another deck, in the middle of whatever it was at. */
+  board(f: MobFrame, x: number, z: number, yaw: number): void {
+    this.hop = null;
+    this.frame = f;
+    f.node.add(this.body.root);
+    this.home.set(x, f.y, z);
+    this.put(x, f.y, z, yaw);
+    this.body.setAir(false);
+  }
+
   private waitingForEntrance = false;
 
   /** A scene has a stand-in for this fighter. An attack begun before
@@ -917,8 +961,8 @@ export class Mob implements MobView {
     if (this.dead) {
       this.deadT += dt;
       // slide to rest, then sink into the dust
+      this.pos.addScaledVector(this.push, coast(5, dt) * SLID);
       this.push.multiplyScalar(Math.exp(-dt * 5));
-      this.pos.addScaledVector(this.push, dt);
       if (this.frame && !this.flying) {
         // fall on the deck, not off the side of it
         keepOnFrame(this.frame, this.pos.x, this.pos.z, this.body.radius * 0.5, _xz);
@@ -967,6 +1011,13 @@ export class Mob implements MobView {
       this.body.setMove(0, 0, 0);
       this.body.update(dt);
       this.sync();
+      return;
+    }
+
+    if (this.held) {
+      this.body.setMove(this.pace, 0, 0);
+      this.sync();
+      this.body.update(dt, this.dist);
       return;
     }
 
@@ -1071,7 +1122,9 @@ export class Mob implements MobView {
         this.vel.x += (ex / el) * rate;
         this.vel.z += (ez / el) * rate;
       }
-      this.step(dt, this.vel.x + this.push.x, this.vel.z + this.push.z);
+      // (as far at any frame rate)
+      const far = coast(6, dt) / dt;
+      this.step(dt, this.vel.x + this.push.x * far, this.vel.z + this.push.z * far);
       this.push.multiplyScalar(Math.exp(-dt * 6));
     }
 
@@ -1520,7 +1573,7 @@ export class Mob implements MobView {
   private settle(gy: number, dt: number): void {
     if (this.pos.y > gy + 0.02) {
       this.vel.y -= 26 * dt;
-      this.pos.y = Math.max(gy, this.pos.y + this.vel.y * dt);
+      this.pos.y = Math.max(gy, this.pos.y + this.vel.y * dt + fall(26, dt));
     } else {
       this.vel.y = 0;
       this.pos.y += (gy - this.pos.y) * Math.min(1, dt * 18);

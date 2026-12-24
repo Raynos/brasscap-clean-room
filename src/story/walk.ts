@@ -107,7 +107,8 @@ export function stepWalk(w: Walk, you: P2, dt: number, unseen: boolean): Step {
   const go = stray || w.s >= end ? 0 : Math.min(TOP, Math.max(0, (ahead + AHEAD) * 1.4));
   const want = go > 0.5 || (!stray && w.s < end && (ahead > -LEAD || gap < LEAD)) ? Math.max(STROLL, go) : 0;
   w.speed += (want - w.speed) * Math.min(1, dt * 4);
-  if (w.speed < 0.15) w.speed = 0;
+  // (only as he comes to a stand: setting off, one frame's worth of a stroll is less than this at 60 frames a second, and he never did)
+  if (want === 0 && w.speed < 0.15) w.speed = 0;
   w.s = Math.min(end, w.s + w.speed * dt);
   const waits = stray && !w.waited;
   if (stray) w.waited = true;

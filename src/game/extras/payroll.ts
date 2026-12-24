@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bus } from '../../core/events';
 import type { Game } from '../game';
 import type { Mob } from '../mobs/mob';
 import { requestSave } from './common';
@@ -148,6 +149,9 @@ export class Payroll {
       // Cash goes straight into the purse. Only the result card prints it.
       this.g.state.addMoney(job.pay);
       this.g.extras.talk.record('payroll');
+      // (a card came up without a sound, over a roof with nobody on it)
+      this.g.vfx.glitter(this.g.player.pos);
+      bus.emit('sfx', { name: 'quest_progress' });
       requestSave(this.g);
     }
     this.hud.hideCard();

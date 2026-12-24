@@ -22,6 +22,7 @@ export const SCREENS = {
 const CLOCK = readFileSync(join(HERE, 'clock.js'), 'utf8');
 
 function chromePath() {
+  if (process.env.JUDGE_CHROME) return process.env.JUDGE_CHROME; // (a machine that has its own, as GitHub's do)
   const dir = join(homedir(), '.agent-browser/browsers');
   const v = readdirSync(dir).filter((d) => d.startsWith('chrome-')).sort().at(-1);
   const app = readdirSync(join(dir, v)).find((f) => f.endsWith('.app'));
@@ -34,7 +35,7 @@ export async function launch({ flags = [] } = {}) {
     '--headless=new', '--mute-audio', '--use-mock-keychain', '--password-store=basic', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
     '--no-first-run', '--no-default-browser-check', '--disable-background-timer-throttling', '--disable-renderer-backgrounding',
     '--disable-backgrounding-occluded-windows', '--js-flags=--expose-gc',
-    '--enable-precise-memory-info', ...flags, 'about:blank',
+    '--enable-precise-memory-info', ...(process.env.CI ? ['--no-sandbox', '--disable-dev-shm-usage'] : []), ...flags, 'about:blank',
   ], { stdio: ['ignore', 'ignore', 'pipe'] });
   const ws = await new Promise((ok, bad) => {
     let s = '';

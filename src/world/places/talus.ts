@@ -13,6 +13,16 @@ type Section = [rim: V3, foot: V3];
 type Seat = { p: Vector3; normal: Vector3; across: Vector3 };
 
 /**
+ * How far down a bank a stone comes to rest that was let go at `v`: on to where the slope (the upright part of its normal,
+ * at each v) is one a stone will lie on, and at the furthest to the toe. (Boulders the size of a cart clung to a face of
+ * seventy-five degrees.)
+ */
+export function restingAt(v: number, upright: (v: number) => number): number {
+  while (v < 0.82 && upright(v) < 0.6) v += 0.02;
+  return v;
+}
+
+/**
  * The rounded normal at each corner of a bank, by the faces that meet there: the ground's material asks it what is rock
  * and what is sand (base/mat.ts). (Every corner said "level" once, so a face as steep as a cliff was painted as flat
  * sand, seen edge on: a pale smooth sheet between good rock on both sides.)
@@ -85,7 +95,8 @@ export function bank(d: Dresser, sections: Section[], seed: number) {
 
   function stone(u: number, v: number, yaw: number, size: number, style: Style): void {
     const col = mixCol(bedColour(seat(u, 0).p.y), 0xb07d5c, 0.41);
-    function lay(x: number, t: number, width: number, shape: Style, main: boolean) {
+    function lay(x: number, on: number, width: number, shape: Style, main: boolean) {
+      const t = restingAt(on, (v) => seat(x, v).normal.y);
       const { p, normal, across } = seat(x, t);
       // The toe feathers into the baked wash. Once the stone is on the
       // wash, follow that ground instead of the buried lip of the apron.

@@ -191,6 +191,7 @@ function* all(g: Game): Generator<THREE.Object3D | null> {
   yield new THREE.InstancedMesh(s, new THREE.MeshBasicMaterial(clear), 1);
   yield new THREE.InstancedMesh(bare, new THREE.MeshBasicMaterial({ transparent: true }), 1);
   yield new THREE.InstancedMesh(bare, new THREE.MeshBasicMaterial(), 1);
+  yield new THREE.InstancedMesh(s, new THREE.MeshBasicMaterial({ vertexColors: true }), 1); // (tongues of fire: fires.ts)
   const wall = new THREE.Mesh(s);
   yield new Sump(wall).mesh;
   yield wall;

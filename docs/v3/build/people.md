@@ -11,11 +11,18 @@ Heroes' seven people: `choices/people/heroes.md`. Licences: `licences.md`.
   fallback. No Epic data anywhere. I would ship H; everybody below is an H.
 - **In their own body and face:** the three drifters, Amos, Sam, Wen, Bess, Sato,
   Jim, Wicks, Mags, Hester, Walt, June, Ignacio, Tobias, Agnes, Fitch, Doc, Rosa,
-  Odalys, Pim, the Deacon, Ma Hobb and one stranger.
+  Odalys, Pim, the Deacon, Ma Hobb, Old Jubal and one stranger.
 - **Known from across the street:** Walt's lasso, Ignacio's habit and cord,
   Tobias's long duster with reins, Agnes's lamp and pick.
 - **Shirt collars** lie on the cloth (`laid_collar` in `tools/people/town.py`).
-- **The gangs** share one file each, with levels for a crowd.
+- **The gangs** share one file each, with levels for a crowd: the Tin Hand, the
+  road's outlaws (`outlaws.gang`) and Crowe's Own, elites and rares included.
+- **People with no name** (walkers, hands, drifters, the coach's nine) are put
+  together in the game from one wardrobe, `town.gang` (`src/chars/folk/town.ts`).
+  A test holds that no two neighbours wear the same.
+- **The still crowd at Underhalt** is posed once and laid into one body, one draw
+  (`still.ts`). Whoever stands before the lens is left out for as long.
+- **Who is in a scene** is fetched the step before it (`castAhead`, story/ahead.ts).
 - **A body that comes late** is put on out of view or behind a cut. Seen in the
   running game with the gang's file held back.
 - **Worn gear**: hat, coat and boots from rules/data show on all three drifters.
@@ -51,9 +58,6 @@ Triangles as packed. "Phone" is a simulated phone, never a real one.
 
 - Nothing was seen on a real iPhone.
 - Landing at a run, the next boot still skims up to 9 cm over the ground.
-- When Jim's card scene opens, some people stand in their old faceted bodies
-  until the files are in; they change at a cut.
-- Jubal, the coach's passengers and most walkers of the street are still faceted.
 - Sam: plain skin in the open shirt, bald-looking patches in the hair.
 - June: dark brows under orange hair. Tobias: a stiff collar. Hester: no basket.
 - Mags: a white strand behind. Wen: a dark wedge in the collar. Sato: a yellow
@@ -62,5 +66,4 @@ Triangles as packed. "Phone" is a simulated phone, never a real one.
 
 ## What is next
 
-Load the bodies before a scene opens; Jubal; a town family and the coach's
-passengers from the gang kit; the running landing.
+The running landing.
