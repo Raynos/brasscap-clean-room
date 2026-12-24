@@ -552,7 +552,7 @@ export const SCRIPT: readonly ScriptLine[] = [
   ...SMALL_TALK.map((s) => L(...s)),
   // ------------------------------------------------------------ 95 to 98. The rooms off Main Street: door-talk.ts
   ...DOOR_TALK.map((s) => L(...s)),
-  // ------------------------------------------------------------ 99. What the town says once it has grown: small-talk.ts
+  // ------------------------------------------------------------ 101. What the town says once it has grown: small-talk.ts
   ...GROWN_TALK.map((s) => L(...s)),
 ];
 

@@ -14,13 +14,13 @@ it('at the third and fourth stages has six things to say that are somebody’s o
     for (const { p, text } of said) {
       expect(p.child, p.id).toBeUndefined();
       expect(p.place ?? 'street', p.id).toBe('street');
-      expect(numberOf(voiceOfLook(p.look), text), `${p.id}: ${text}`).toMatch(/^99\./);
+      expect(numberOf(voiceOfLook(p.look), text), `${p.id}: ${text}`).toMatch(/^101\./);
       expect(text.length, text).toBeLessThanOrEqual(56);
     }
     // the sixth is Reed's
     const past = (q: string): boolean => STAGES.some((s) => s.after === q && s.stage <= stage);
     const reed = idleOf(getNpc('tobias')!, past)[0]!;
-    expect(numberOf('tobias', reed)).toMatch(/^99\./);
+    expect(numberOf('tobias', reed)).toMatch(/^101\./);
   }
   expect(GROWN_TALK).toHaveLength(12);
   expect(idleOf(getNpc('tobias')!, () => false)).toEqual(getNpc('tobias')!.idle);

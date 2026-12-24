@@ -273,7 +273,7 @@ const GROWN: readonly (readonly [part: string, from: 3 | 4, name: string, who: s
   ['at-the-rail-too', 4, 'A man at the rail', 'man', 'dry, sheepish', 'I said you’d be dead by Tuesday. I owe Mags a dollar.'],
 ];
 /** (after the rooms off Main Street in the script, by their number) */
-export const GROWN_TALK: readonly Said[] = street(99, GROWN.map(([, , , who, mood, text]) => [who, mood, text] as const));
+export const GROWN_TALK: readonly Said[] = street(101, GROWN.map(([, , , who, mood, text]) => [who, mood, text] as const));
 
 /** All of it, in the order of its numbers. */
 export const SMALL_TALK: readonly Said[] = [...PEOPLE.flat(), ...ROAD, ...EARLY, ...LATE, ...DEEDS, ...HINTS];
