@@ -29,7 +29,7 @@ import { AudioBridge } from './audiobridge';
 import { CameraRig } from './camera';
 import { built, DrawnNear } from './drawn';
 import { PlantLens } from './lens';
-import { programs, readySetting } from './setting';
+import { programs, readySetting, readyTrain } from './setting';
 import { layBodies, layFirst, laySamples, type Samples } from './samples';
 import { sheetsOnTitle } from '../ui/sheets-on-title';
 import { Combat } from './combat';
@@ -63,7 +63,7 @@ import type { Ziplines } from './zipline';
 import type { Mission } from './mission';
 import { Rides } from './rides';
 import { giveRoles } from './roles';
-import { buildCars, Train, type Car } from './train';
+import { Train, type Car } from './train';
 import { BossStage } from './boss-stage';
 import { Solids, standingSolids } from '../world/solids';
 import type { RideWorld } from '../world/ride-world';
@@ -307,6 +307,8 @@ export class Game {
     const chosen = answer?.what === 'new' && !q.has('oldbody') ? loadRider(drifterOf(answer.drifter)) : undefined;
     cast([lookout, chosen].filter((p) => p !== undefined));
     if (staged) someone = Promise.race([lookout, chosen]);
+    // (the train is made ready while the ground is on its way: it has nothing else to wait for but its lamps)
+    const coupled = staged ? lamps.then(() => readyTrain(g)).catch((e) => console.warn('The train is made ready with the first picture instead', e)) : undefined;
     // the terrain says 0.1 with its manifest, 0.6 with its data fetched, 1 with its mesh built
     await g.terrain.load((f) => {
       performance.mark('boot:ground ' + f);
@@ -332,6 +334,7 @@ export class Game {
       load.set('world', 0.1);
       show();
       await lamps;
+      await coupled;
       // (it is laid into a list, and the list stood up when the physics is here)
       const list = new Solids();
       const first = await inSlices(laid.layingLine(g.terrain, list), () => 40, 'line');
@@ -344,15 +347,6 @@ export class Game {
       g.gfx.resize();
       g.world.dresser.cull(eye);
       g.terrain.cull(eye);
-      const cars = new THREE.Group();
-      g.cars = buildCars();
-      g.cars.forEach(({ m }, i) => {
-        // (one behind another ahead of the lens; the train puts them where they belong)
-        const at = new THREE.Group().add(m.mesh);
-        at.position.set(...way[8 + i * 2]!);
-        cars.add(at);
-      });
-      g.gfx.scene.add(cars);
       load.set('world', 0.4);
       show();
       await readySetting(g.gfx, eye, to, 'line');
@@ -365,7 +359,6 @@ export class Game {
         await readySetting(g.gfx, eye, to, 'bodies');
         performance.mark('boot:bodies');
       }
-      g.gfx.scene.remove(cars);
       load.done('world');
       show();
     }

@@ -80,11 +80,20 @@ try {
     return { all: top(all, 16), own: top(own, 5) };
   };
   const rows = got.rows.filter((r) => r.t >= from);
+  // (and the steps before it: who has the processor on the way to the first step, and where it has nothing to do)
+  const busy = (a, b) => at.reduce((n, [t, d]) => (t >= a && t < b ? n + d : n), 0);
+  const steps = got.marks.filter((m) => m[1] <= from).sort((a, b) => a[1] - b[1]);
+  out.steps = steps.flatMap(([n, t], i) => {
+    const was = i ? steps[i - 1][1] : 0;
+    return t - was < 150 || !prof ? [] : [{ step: n, from: was, ms: t - was, busy: Math.round(busy(was, t)), ...spent(was, t) }];
+  });
   out.marks = got.marks;
   out.rows = rows.map((r) => [Math.round(r.t - from), Math.round(r.gap), Math.round(r.js)]);
   for (const r of rows.filter((r) => r.gap > OVER)) out.long.push({ at: +((r.t - from) / 1000).toFixed(2), gap: Math.round(r.gap), js: Math.round(r.js), sync: r.sync.length, async: r.async, mods: r.mods, bufMB: +(r.buf / 1e6).toFixed(1), texMB: +(r.tex / 1e6).toFixed(1), came: got.files.filter((f) => f[1] >= r.t && f[1] < r.t + r.gap).map((f) => f[0]), ...spent(r.t, r.t + r.gap) });
   const q = (xs, k) => xs.length ? [...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math.floor(k * xs.length))].toFixed(0) : '-';
   console.log(`${BASE} ${screen} ${slow}x ${net} Mbit/s, load ${out.load}->${load()}; ready at ${(from / 1000).toFixed(1)} s; the country at ${((got.marks.find((m) => m[0] === 'world solid') ?? got.marks.find((m) => m[0] === 'country') ?? [0, 0])[1] / 1000).toFixed(1)} s`);
+  for (const p of out.steps)
+    console.log(`${(p.from / 1000).toFixed(1).padStart(6)} s ${('to ' + p.step).padEnd(20)} ${String(p.ms).padStart(5)} ms, busy ${String(p.busy).padStart(5)}   ${p.own.slice(0, 3).join(' | ')}\n        ${p.all.filter((x) => !/skeleton|render |_render|js-to-wasm|wasm-function/.test(x)).slice(0, 9).join(' | ')}`);
   for (const l of [...out.long].sort((a, b) => b.gap - a.gap).slice(0, Number(opt('list', 14))).sort((a, b) => a.at - b.at))
     console.log(`\n+${l.at} s: ${l.gap} ms (in the loop ${l.js}) pipelines ${l.sync}+${l.async} modules ${l.mods} buffers ${l.bufMB} MB textures ${l.texMB} MB${l.came.length ? ' came: ' + l.came.join(', ') : ''}\n   ran:  ${l.all.join(' | ')}\n   self: ${l.own.join(' | ')}`);
   console.log(`\nseconds after the first step   frames   p50   p95  worst  over ${OVER}  over 100  over 250`);

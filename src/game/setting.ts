@@ -7,10 +7,13 @@
 import * as THREE from 'three';
 import type { WebGPURenderer } from 'three/webgpu';
 import type { BaseGfx } from '../base/gfx';
+import type { Game } from './game';
+import { buildCars } from './train';
 
 /** What of the renderer is used here. */
 interface Inside {
   prepare(dt: number, time: number): number;
+  draw(t0: number): void;
   scenePass: { compileAsync?: (r: WebGPURenderer) => Promise<void> };
 }
 
@@ -39,4 +42,33 @@ export async function readySetting(gfx: BaseGfx, eye: THREE.Vector3, to: THREE.V
     gfx.shadows.farDirty = true;
   }
   performance.measure('startup:setting ' + what, { start, detail: programs(gfx) });
+}
+
+/**
+ * The train by itself under an empty sky, before there is any ground: its programs, the sky's, and by drawing it once those of
+ * the shadows and of everything that is done to a picture after. (The title's picture lies over the canvas.)
+ */
+export async function readyTrain(g: Game): Promise<void> {
+  g.cars = buildCars();
+  if (!(g.gfx.renderer.backend as { device?: unknown }).device) return;
+  const cars = new THREE.Group();
+  g.cars.forEach(({ m }, i) => {
+    // (one behind another ahead of the lens; the train puts them where they belong)
+    const at = new THREE.Group().add(m.mesh);
+    at.position.set(0, 0, -12 - i * 14);
+    cars.add(at);
+  });
+  g.gfx.scene.add(cars);
+  try {
+    g.gfx.resize();
+    await readySetting(g.gfx, new THREE.Vector3(0, 7, 0), new THREE.Vector3(0, 3, -40), 'train');
+    const start = performance.now();
+    (g.gfx as unknown as Inside).draw(start);
+    // (this was no frame of the game's: what is done on its very first is still to do)
+    g.gfx.stat.frames = 0;
+    performance.measure('startup:setting picture', { start, detail: programs(g.gfx) });
+  } finally {
+    g.gfx.scene.remove(cars);
+    for (const { m } of g.cars) m.mesh.removeFromParent();
+  }
 }
