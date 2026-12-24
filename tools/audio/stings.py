@@ -486,7 +486,107 @@ def hold():
     return p
 
 
-WANT = {f.__name__: f for f in (thunder_finish, hobb_finish, lou_finish, bess_finish, deacon_finish, crowe_finish, queen_finish,
+# the last quest: notes of the theme's own solo that ring alone (second, seconds, which note)
+SUNG = {72: (52.16, 1.10), 75: (13.80, 0.70), 77: (12.16, 0.55), 79: (12.16, 0.55), 67: (21.22, 0.74)}
+FIGURE = ((72, 2), (75, 1), (77, 1), (79, 4))
+
+
+def sung(midi, secs):
+    """One note of the theme's solo, as long as it is wanted: its beginning as it was played, the rest drawn out."""
+    at, n = SUNG[midi]
+    x = take("game:mesa")[int((at + 0.01) * SR) :][: int(n * SR)]
+    x = shift(x, 2) if midi == 79 else x
+    n = len(x) / SR
+    if secs > n:
+        a = int(0.18 * SR)
+        x = np.concatenate([x[:a], np.stack([librosa.effects.time_stretch(x[a:, c].copy(), rate=(n - 0.18) / (secs - 0.18)) for c in (0, 1)], 1)])
+    x = x[: int(secs * SR)]
+    # (held by a breath that does not run out: the piece it is from lets the note go sooner)
+    w = np.hanning(int(0.16 * SR))
+    e = np.sqrt(fftconvolve((x**2).mean(1), w / w.sum(), "same").clip(0) + 1e-9)
+    x = x * np.minimum(0.8 * e.max() / e, 12)[:, None]
+    return norm(cut(shape(x, [(0, 0), (0.05, 1), (max(0.1, secs - 0.22), 0.8), (secs, 0)]), "highpass", 180))
+
+
+def figure(p, t, short, gain, notes=4, down=0):
+    for m, beats in FIGURE[:notes]:
+        y = sung(m, beats * short * 0.97)
+        p.lay(t, shift(y, -down)[: int(beats * short * SR)] if down else y, gain - (3 if m == 79 else 0))
+        t += beats * short
+
+
+def ending_sight():
+    """She comes up beside the train, and goes on and on; then all of her."""
+    p = Piece(14)
+    p.lay(0, shape(held(LOWC, 10, -10, grain=0.4), [(0, 0), (0.6, 0.45), (4, 0.5), (9.9, 1), (10, 0)]), -10)
+    p.lay(4, shape(held(LOWC, 6, 2, [(0, -12), (5.95, 0)], 0.3), [(0, 0), (5.9, 1), (6, 0)]), -9)
+    p.lay(4, shape(held(STRINGS, 6, -2, [(0, -12), (3, -5), (5.95, 0)], 0.25), [(0, 0), (2, 0.25), (5.9, 1), (6, 0)]), -9)
+    p.lay(6, shape(held(STRINGS, 4, 10, [(0, -12), (3.95, 0)], 0.15), [(0, 0), (3.9, 1), (4, 0)]), -14)
+    ts = 10 - np.cumsum(np.linspace(0.11, 0.42, 22))[::-1]
+    for i, t in enumerate(ts):
+        p.lay(t, stroke(SMALL[0], D, 0.4, 7), -26 + 17 * (i / len(ts)) ** 1.5)
+    p.lay(10, blow(BIG + DEEP + WIDE[:2], D, 4, 3, 1.0), 0, "all of her")
+    p.lay(10.05, shape(held(LOWC, 3.9, -10), [(0, 0), (0.15, 1), (3.9, 0)]), -8)
+    p.lay(10.05, shape(held(STRINGS, 3.9, -2), [(0, 0), (0.1, 1), (3.9, 0)]), -11)
+    return p.end(0.4, 4.0, 2.2)
+
+
+def ring(secs, body, drone=None):
+    """A piece that goes round: what still sounds at its end is heard over its beginning."""
+    p = Piece(secs + 6)
+    body(p)
+    x = hall(p.x, 3.5, 0.45, 1800)
+    n = int(secs * SR)
+    y = x[:n].copy()
+    y[: len(x) - n] += x[n:]
+    if drone is not None:
+        d, lap = drone, 2 * SR
+        k = np.linspace(0, 1, lap)[:, None]
+        z = d[:n].copy()
+        z[:lap] = z[:lap] * np.sqrt(k) + d[n : n + lap] * np.sqrt(1 - k)
+        y += z
+    q = Piece(secs)
+    q.x = norm(y) * db(-6)
+    return q
+
+
+def ending_hum():
+    """The quiet before the worst. Somebody has the four notes on a harmonica, and somebody lower down has them after."""
+    def body(p):
+        figure(p, 0.6, 0.62, -4)
+        figure(p, 8.6, 0.66, -9, 3)
+        figure(p, 14.6, 0.66, -5)
+    return ring(23, body)
+
+
+def ending_dark():
+    """The tunnel. A long way down something holds one note; now and then a plate is struck by nobody."""
+    def body(p):
+        for t, m, g in ((3.1, 49, -5), (10.4, 44, -8), (16.9, 51, -11), (22.6, 42, -6)):
+            p.lay(t, cut(metal(m), "lowpass", 2600), g)
+    d = held(LOWC, 31, -24, grain=0.6) * db(-13) + cut(held(ORGAN, 31, -27, grain=0.6), "lowpass", 300) * db(-20)
+    return ring(28, body, d)
+
+
+def ending_knock():
+    """Twenty people, on whatever is by them, planks and iron: long, short, short, long."""
+    p = Piece(3.4)
+    for who in range(20):
+        late, wood, pan = rng.normal(0, 0.022), rng.random() < 0.6, rng.uniform(0.15, 0.85)
+        f, k = rng.uniform(170, 520), rng.uniform(0.35, 1)
+        for beat in (0, 2, 3, 4):
+            t = np.arange(int(0.35 * SR)) / SR
+            if wood:
+                y = sum(a * np.sin(2 * np.pi * f * m * t) * np.exp(-t / d) for m, a, d in ((1, 1, 0.045), (2.4, 0.5, 0.02), (4.1, 0.25, 0.01))) + 0.5 * rng.standard_normal(len(t)) * np.exp(-t / 0.004)
+            else:
+                y = 0.6 * iron(48 + 24 * (f - 170) / 350, 0, SR, rng)[: len(t)] * np.exp(-t / 0.09)
+            y = y * np.clip(t / 0.001, 0, 1) * k * rng.uniform(0.8, 1.1) * (1.15 if beat in (0, 4) else 0.9)
+            p.lay(max(0, 0.06 + beat * 0.36 + late + rng.normal(0, 0.008)), np.stack([y * (1 - pan), y * pan], 1))
+    p.hits = [(0.06, "the first of four"), (1.5, "the last")]
+    return p.end(0.3, 1.4, 0.5, 3000)
+
+
+WANT = {f.__name__: f for f in (ending_sight, ending_hum, ending_dark, ending_knock, thunder_finish, hobb_finish, lou_finish, bess_finish, deacon_finish, crowe_finish, queen_finish,
                                 thunder_turn, hobb_turn, lou_turn, bess_turn, deacon_turn, crowe_turn, queen_turn, hold)}
 
 
@@ -518,14 +618,15 @@ def make(names):
 
 
 def page(names):
-    """Level over spectrum, a strip for each, 100 columns to the second; red where a blow was wanted."""
+    """Level over spectrum, a strip for each, 100 columns to the second (fewer for a long one); red where a blow was wanted."""
     import struct
     import zlib
     strips = []
     for k in names or list(WANT):
         x, _ = sf.read(OUT / f"{k}.wav", always_2d=True)
         j = json.loads((OUT / f"{k}.json").read_text())
-        h, w = SR // 100, 720
+        w = 720
+        h = SR // 100 if j["secs"] <= 7.2 else int(np.ceil(len(x) / w))
         im = np.full((190, w, 3), 24, np.uint8)
         e = 20 * np.log10(np.sqrt((x[: len(x) // h * h].reshape(-1, h * 2) ** 2).mean(1)) + 1e-5)
         for i, v in enumerate(e[:w]):
@@ -535,7 +636,7 @@ def page(names):
         z = np.clip((z[np.round(f / SR * 4096).astype(int)][::-1] + 90) / 95, 0, 1)[:, :w]
         im[63:188, : z.shape[1]] = (np.stack([z**0.8, z**1.6, 0.5 * z + 0.1], 2) * 255).astype(np.uint8)
         for t, *_ in j["hits"]:
-            im[::2, int(t * 100)] = (255, 40, 40)
+            im[::2, int(t * SR / h)] = (255, 40, 40)
         strips.append(im)
     strips += [np.zeros_like(strips[0])] * (len(strips) % 2)
     a = np.concatenate([np.concatenate(strips[i : i + 2], 1) for i in range(0, len(strips), 2)], 0)
@@ -545,14 +646,35 @@ def page(names):
     print(OUT / "page.png")
 
 
+def loops():
+    """The two quiet pieces of the ending that go round are tunes to the game, and are written as score.py writes those."""
+    import score
+
+    tracks = json.loads(score.INDEX.read_text())["tracks"]
+    for k, track in (("ending_hum", "hum"), ("ending_dark", "dark")):
+        x, _ = sf.read(OUT / f"{k}.wav", always_2d=True)
+        frames = round(len(x) / SR * score.RATE / score.FRAME)
+        want, lap = frames * score.FRAME, SR // 2
+        to = score.RATE * want / (len(x) / SR * score.RATE)
+        r = librosa.resample(np.concatenate([x[-lap:], x, x[:lap]]).T, orig_sr=SR, target_sr=to).T
+        a = round(lap / SR * to)
+        x = r[a : a + want]
+        i, peak, _ = score.lufs(x, score.RATE)
+        x = x * min(10 ** ((score.LUFS - i) / 20), 0.8 / 10 ** (peak / 20))
+        f = score.OUT / f"tune_{track}.mp3"
+        tracks[track] = {"frames": frames, "bpm": 60, "beat": 0, "key": -2, "take": k, "base": {"file": f.name, "size": score.encode(x, score.KBIT["base"], f), "ch": 2}}
+        print(f"{track:6} {want / score.RATE:.1f} s  {f.stat().st_size / 1024:.0f} KB  {score.lufs(x, score.RATE)[:2]}")
+    score.INDEX.write_text(json.dumps({"tracks": tracks}, separators=(",", ":")) + "\n")
+
+
 def pack():
     """One small stereo file for each boss, laid out as pack.py's are: a tick, then the pieces."""
     index = ROOT / "src/audio/bank.json"
     j = json.loads(index.read_text())
     sent = 0
-    for who in ("thunder", "hobb", "lou", "bess", "deacon", "crowe", "queen", "hold"):
+    for who in ("thunder", "hobb", "lou", "bess", "deacon", "crowe", "queen", "hold", "ending"):
         parts, clips = [np.zeros((int(0.05 * SR), 2)), np.array([[0.9, 0.9], [-0.9, -0.9]]), np.zeros((int(0.2 * SR), 2))], {}
-        for k in (["hold"] if who == "hold" else [f"{who}_turn", f"{who}_finish"]):
+        for k in (["hold"] if who == "hold" else ["ending_sight", "ending_knock"] if who == "ending" else [f"{who}_turn", f"{who}_finish"]):
             x, _ = sf.read(OUT / f"{k}.wav", always_2d=True)
             n = len(x) / SR
             if who == "hold":
@@ -562,17 +684,18 @@ def pack():
             clips[k] = [[round(sum(map(len, parts)) / SR - 0.05, 4), round(n, 4)]]
             parts += [x, np.zeros((int(0.1 * SR), 2))]
         x = np.concatenate(parts)
-        dst = ROOT / f"public/audio/boss_{who}.mp3"
+        name = who if who == "ending" else f"boss_{who}"
+        dst = ROOT / f"public/audio/{name}.mp3"
         with tempfile.NamedTemporaryFile(suffix=".wav") as t:
             sf.write(t.name, x, SR, subtype="FLOAT")
             subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", t.name, "-ar", "32000", "-ac", "2", "-c:a", "libmp3lame", "-b:a", "80k", "-map_metadata", "-1", "-id3v2_version", "0", str(dst)], check=True)
-        j["packs"][f"boss_{who}"] = {"file": dst.name, "rate": 32000, "ch": 2, "secs": round(len(x) / SR, 2), "clips": clips}
+        j["packs"][name] = {"file": dst.name, "rate": 32000, "ch": 2, "secs": round(len(x) / SR, 2), "clips": clips}
         y = decoded(dst.name, 2).reshape(-1, 2)
         sent += dst.stat().st_size
-        print(f"boss_{who:8} {len(x) / SR:5.1f} s  {dst.stat().st_size / 1024:4.0f} KB  {len(x) / SR * 32000 * 8 / 1e6:.1f} MB decoded  peak as it ships {20 * np.log10(np.abs(y[int(0.2 * SR) :]).max()):.1f} dB")
+        print(f"{name:13} {len(x) / SR:5.1f} s  {dst.stat().st_size / 1024:4.0f} KB  {len(x) / SR * 32000 * 8 / 1e6:.1f} MB decoded  peak as it ships {20 * np.log10(np.abs(y[int(0.2 * SR) :]).max()):.1f} dB")
     index.write_text(json.dumps(j, separators=(",", ":")) + "\n")
     print(f"{sent / 1024:.0f} KB in all")
 
 
 if __name__ == "__main__":
-    {"make": make, "page": page, "pack": lambda _: pack()}[sys.argv[1]](sys.argv[2:])
+    {"make": make, "page": page, "pack": lambda _: pack(), "loops": lambda _: loops()}[sys.argv[1]](sys.argv[2:])
