@@ -171,9 +171,10 @@ export class Wants {
   private look = 0;
 
   private readonly pup: Pup;
-  private readonly major: Major;
+  /** Made on the first frame: the game makes its horse after its extras (game.ts). */
+  private major: Major | null = null;
   /** The mare herself, whichever horse is out: the bell is hers. */
-  private readonly mare: Game['horse']['body'];
+  private mare: Game['horse']['body'] | null = null;
   private sat: THREE.Vector3 | null = null;
   private posing = false;
   private pumped = -9;
@@ -190,8 +191,6 @@ export class Wants {
     const it = g.rpg.interact;
     // (here and not beside its declaration: `g` is not there yet when the fields are set)
     this.pianoAt = this.spot(EAST_X, 75.2, WEST, -3, 0.9, BACK + 1.2);
-    this.mare = g.horse.body;
-    this.major = new Major(g, () => this.offer('horse', 'Reed’s yard'));
     this.pup = new Pup(g, () => this.offer('pup', 'June'));
     const at = (x: number, z: number, up = 0.4) => new THREE.Vector3(x, g.terrain.heightAt(x, z) + up, z);
     it.add({
@@ -306,9 +305,13 @@ export class Wants {
     const g = this.g;
     this.playing = Math.max(0, this.playing - dt);
     this.quiet -= dt;
-    this.ring();
     this.pup.update(dt);
+    if (!this.major) {
+      this.mare = g.horse.body;
+      this.major = new Major(g, () => this.offer('horse', 'Reed’s yard'));
+    }
     this.major.update(dt);
+    this.ring();
     this.rest();
     this.rockets.update(dt);
     this.toll(dt);

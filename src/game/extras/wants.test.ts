@@ -30,6 +30,18 @@ function around(state: PlayerState, x: number, z: number) {
   return { g, player, solids, bought: () => scene.children.filter((o) => o.name === 'bought') as THREE.Mesh[] };
 }
 
+/** Made as the game makes it (game.ts): what comes after the extras is not there yet, and is by the first frame. */
+function boot(g: Game): Wants {
+  const later = ['horse', 'rides', 'story', 'dog', 'lariat', 'duels'] as const;
+  const all = g as unknown as Record<string, unknown>;
+  const kept = later.map((k) => all[k]);
+  for (const k of later) delete all[k];
+  const wants = new Wants(g);
+  later.forEach((k, i) => (all[k] = kept[i]));
+  wants.update(0);
+  return wants;
+}
+
 function owner(): PlayerState {
   const st = new PlayerState();
   for (let i = 1; i <= 13; i++) st.save.quests[`mq${String(i).padStart(2, '0')}`] = { state: 'done', objective: 0, count: 0 };
@@ -42,7 +54,7 @@ describe('what money puts up', () => {
 
   it.each(places)('%s: is there from the save, whole', (_, x, z) => {
     const w = around(owner(), x, z);
-    new Wants(w.g).update(0.3);
+    boot(w.g).update(0.3);
     const near = w.bought().filter((o) => o.position.distanceTo(new THREE.Vector3(x, 250, z)) < 1);
     expect(near).toHaveLength(1);
     const p = near[0]!.geometry.getAttribute('position');
@@ -54,7 +66,7 @@ describe('what money puts up', () => {
     const st = owner();
     delete st.save.flags[wantFlag(id)];
     const w = around(st, p.x + 0.3, p.z + 0.1);
-    const wants = new Wants(w.g);
+    const wants = boot(w.g);
     wants.update(0.3);
     const count = () => w.bought().find((o) => o.position.x === p.x && o.position.z === p.z)?.geometry.getAttribute('position').count ?? 0;
     const was = count();
@@ -82,7 +94,7 @@ describe('Major', () => {
     const st = owner();
     const w = around(st, 207, 125);
     const mare = w.g.horse.body;
-    const wants = new Wants(w.g);
+    const wants = boot(w.g);
     expect(w.g.horse.body).toBe(mare);
     const major = swap(w, wants);
     expect(major).not.toBe(mare);
@@ -92,7 +104,7 @@ describe('Major', () => {
     bus.clear();
     const again = around(new PlayerState(normalizeSave(JSON.parse(JSON.stringify(st.save)))), 207, 125);
     const hers = again.g.horse.body;
-    new Wants(again.g);
+    boot(again.g);
     expect(again.g.horse.body).not.toBe(hers);
     expect(swap(w, wants)).toBe(mare);
   });
@@ -100,7 +112,7 @@ describe('Major', () => {
   it('will not be ridden before he has been stood by, but never refuses in a fight', () => {
     const st = owner();
     const w = around(st, 209.4, 123.6);
-    const wants = new Wants(w.g);
+    const wants = boot(w.g);
     swap(w, wants);
     const horse = w.g.horse as unknown as { wary(): boolean; present: boolean; pos: THREE.Vector3 };
     horse.present = true;
