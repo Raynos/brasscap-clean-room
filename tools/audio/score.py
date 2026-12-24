@@ -43,7 +43,8 @@ LUFS = -20.0
 # (takes with more flat peaks than a quiet tune can hide)
 MEND = {"canyon_iron/2", "ending_iron/2"}
 # (a tune on G, C, D and B flat, with hardly a third in it: the scale finder says G major, and it has no B. The four notes are G, B flat, C, D)
-KEYS = {"ending_iron/2": (5, "G minor")}
+# (and the run out sits between F and B flat major; it has more E flat than E)
+KEYS = {"ending_iron/2": (5, "G minor"), "run_iron/1": (5, "A# major")}
 # who carries the four notes besides the theme: the canyon, the mine, Boot Hill, the count at the end
 KIN = ("sorrow", "hollow", "boothill", "count")
 NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
@@ -336,7 +337,7 @@ def build(only):
         if d is not None and (d**2).sum() < 0.004 * (x**2).sum():
             d = None
         # (the theme's four notes: nearly alone at its head; in its kin once a turn, where they fit the chords, and not as loud)
-        x = with_signal(x, sr, s, True) if track == "mesa" else with_signal(x, sr, s, True, 1, iron if track == "hollow" else pipe, 0.75) if track in KIN else x
+        x = with_signal(x, sr, s, True) if track == "mesa" else with_signal(x, sr, s, True, 2, up=0.9, notes=3) if track == "lift" else with_signal(x, sr, s, True, 1, iron if track == "hollow" else pipe, 0.75) if track in KIN else x
         whole, frames = turn(x, sr, lp)
         i, peak, _ = lufs(whole, RATE)
         over = 10 ** ((LUFS - i) / 20) * 10 ** (peak / 20) / 0.89
@@ -431,13 +432,14 @@ def iron(midi, secs, sr, rng):
     return (x + 2.5 * thud) * np.clip(t / 0.002, 0, 1)
 
 
-def signal(key, short, sr, made=None):
+def signal(key, short, sr, made=None, notes=4):
     """The whistle's figure, in a small canyon: long, short, short, long, rising. `key`: semitones from D of its minor key.
+    `notes`: three, and it is broken off before its last.
     `made`: by what (a wooden pipe, or iron: down in the mine it is knocked, all on one note, as the deep crew does)."""
     made = made or pipe
     rng = np.random.default_rng(61)
     out, at = np.zeros(int((8 * short + 2.6) * sr)), 0.0
-    for deg, beats in ((0, 2), (3, 1), (5, 1), (7, 4)):
+    for deg, beats in ((0, 2), (3, 1), (5, 1), (7, 4))[:notes]:
         n = made(74 + key + (0 if made is iron else deg), beats * short * (0.94 if beats > 1 else 0.86), sr, rng)
         a = int(at * sr)
         out[a : a + len(n)] += n[: len(out) - a]
@@ -481,10 +483,10 @@ def room_for(x, sr, lp, key, short, times=2):
     return sorted((t, round(f, 2)) for f, t in got)
 
 
-def with_signal(x, sr, s, say=False, times=0, made=None, up=1.1):
+def with_signal(x, sr, s, say=False, times=0, made=None, up=1.1, notes=4):
     """The take with the figure laid into its loop: the four notes nearly alone to begin with, as the theme was chosen by; or `times` where it fits best."""
     x, short = x.copy(), pace(s["loop"])
-    y = signal(s["key"], short, sr, made)
+    y = signal(s["key"], short, sr, made, notes)
     first = not times
     for t, fit in [(s["loop"]["a"] / sr, 0)] if first else room_for(x, sr, s["loop"], s["key"], short, times):
         a = int(t * sr)
