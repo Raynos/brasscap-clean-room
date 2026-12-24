@@ -9,6 +9,7 @@ import { lighting } from '../render/lit';
 import { sunLine } from './haze';
 import { castsStatic } from '../render/shadows';
 import { Blocks, piece, type Piece } from './blocks';
+import { holdsStanding, stands } from '../render/standing';
 
 import type { FarManifest } from './farland';
 import { loadGround } from './world-files';
@@ -339,6 +340,7 @@ export class Terrain {
       // is nearer the sun
       if (c.g === 0) castsStatic(mesh, geo.boundingSphere);
       if (c.g === 0) this.blocks.add('ground', piece(mesh, geo.boundingBox));
+      stands(mesh);
       this.group.add(mesh);
       const inner = c.g === 1 ? piece(mesh, geo.boundingBox) : null;
       if (inner) this.blocks.alone(inner), this.inside.push(inner);
@@ -349,8 +351,10 @@ export class Terrain {
     if (!new URLSearchParams(location.search).has('nohide')) Blocks.land = (x, z) => this.heightAt(x, z);
     for (const whole of wholes) {
       whole.userData.cost = 'terrain';
+      stands(whole);
       this.group.add(whole);
     }
+    holdsStanding(this.group);
     if (terrainBase.far) {
       const t0 = performance.now();
       try {
