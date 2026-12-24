@@ -11,6 +11,7 @@ import {
 import { air, skyCol } from '../../base/air';
 import { skyVis } from '../../base/light';
 import { keyFall, keyRim } from '../../base/rim';
+import { ofPaint } from '../../render/still';
 import { keyHandles } from '../../render/key';
 import { fabric } from './grain';
 
@@ -446,7 +447,7 @@ export const DYES = ['shirt', 'trousers', 'coat', 'hat', 'accent', 'tin', 'skin'
 /** how much lighter than its dye a place may be (gang.py ROOM) */
 const DYE_ROOM = 1.6;
 /** a handle of whichever foe is being drawn */
-const ofFoe = (name, start) => uniform(start).onObjectUpdate((f) => f.object?.material?.uniforms?.[name]?.value);
+const ofFoe = (name, start) => ofPaint(uniform(start).onObjectUpdate((f) => f.object?.material?.uniforms?.[name]?.value), name);
 const foeNodes = {};
 
 /** One foe's material. All foes have one set of nodes between them, so the card has one program for every gang and a newcomer

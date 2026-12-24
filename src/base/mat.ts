@@ -11,6 +11,7 @@ import {
   uv, varying, vec2, vec3, vec4, vertexColor, cameraViewMatrix, cross, normalWorldGeometry, output, length, dFdx, dFdy, fract, mrt, normalFlat, screenCoordinate,
 } from 'three/tsl';
 import { KNEE } from '../render/atmosphere';
+import { ofPaint } from '../render/still';
 import { hand } from '../render/lit';
 import { RIVER_Y } from '../world/layout';
 import { SEAMS } from '../world/beds';
@@ -23,6 +24,7 @@ import { hewn, lodeGlow, lodeRock } from './lode';
 import { keyRim } from './rim';
 import { acrossTrack, hollowBed, layStraw, nearHollow, onStreet, poolSky, rutLean, streetMarks } from './street';
 import { keyHandles } from '../render/key';
+import { wide } from './wide';
 
 /** Plants lean with the gusts: the old vertex wind, in the model's own space after instancing. */
 const windPos = (amount: any) =>
@@ -173,7 +175,7 @@ export function thinNode(m: any, on: boolean): void {
 }
 
 const handSun = uniform(1).onRenderUpdate(() => hand.sun.value);
-const handKey = uniform(hand.key.value);
+const handKey = wide(hand.key.value);
 
 /**
  * Bodies share their nodes. Three knows a program by the nodes it was made of, so with nodes of its
@@ -183,7 +185,7 @@ const handKey = uniform(hand.key.value);
  */
 const bodies = new Map<string, Pick<THREE.MeshStandardNodeMaterial, 'colorNode' | 'roughnessNode' | 'metalnessNode' | 'emissiveNode'>>();
 /** A handle of whichever body is being drawn. */
-const ofBody = (name: string, start: any): any => uniform(start).onObjectUpdate((f: any) => f.object?.material?.uniforms?.[name]?.value);
+const ofBody = (name: string, start: any): any => ofPaint(uniform(start).onObjectUpdate((f: any) => f.object?.material?.uniforms?.[name]?.value), name);
 const bodyOpacity = ofBody('uOpacity', 1);
 const bodyThin = door().lessThan(bodyOpacity);
 

@@ -6,13 +6,14 @@
 import * as THREE from 'three/webgpu';
 import {
   Fn, abs, attribute, cameraPosition, clamp, dot, float, floor, fract, length, log, max, mix, modelViewProjection, mrt, normalFlat, normalWorldGeometry, normalize,
-  positionWorld, sign, sin, smoothstep, step, texture, uniform, varying, vec2, vec3, vec4, cameraViewMatrix,
+  positionWorld, sign, sin, smoothstep, step, texture, varying, vec2, vec3, vec4, cameraViewMatrix,
 } from 'three/tsl';
 import { FAR_C, MAP } from '../world/far';
 import { strataTexture } from '../world/terrain';
 import { N, air, cloudShade, fall, fogAmount, horizon, skyCol, srgb, veiledNormal } from './air';
 import { openLight } from './light';
 import { ROCK_BANDS, surface } from './mat';
+import { wide } from './wide';
 
 /** A place on the plain, on its map (far.ts `mapU`). */
 const mapUv = (p: any) => {
@@ -50,7 +51,7 @@ const plainColour = (wp: any, m: any, away: any) => {
   return sand;
 };
 
-export const horizonFade = uniform(1);
+export const horizonFade = wide(1);
 const arrive = (col: any) => mix(skyCol(normalize(positionWorld.sub(cameraPosition))), col, horizonFade);
 
 /**

@@ -14,7 +14,7 @@
 import * as THREE from 'three/webgpu';
 import { changedPrefix } from '../render/stream';
 import {
-  Fn, If, Loop, attribute, builtinAOContext, cameraPosition, clamp, dot, float, fract, length, log2, max, mix, mrt, normalView, output, packNormalToRGB, pass,
+  Fn, If, Loop, attribute, builtinAOContext, cameraPosition, clamp, dot, float, fract, length, log2, max, mix, modelNormalMatrix, modelWorldMatrixInverse, mrt, normalView, output, packNormalToRGB, pass, textureMatrix,
   positionGeometry, positionLocal, positionWorld, pow, sample, screenCoordinate, screenUV, sin, smoothstep, texture, uniform, unpackRGBToNormal, vec2, vec3, vec4, velocity,
 } from 'three/tsl';
 import { ClusteredLighting } from 'three/addons/lighting/ClusteredLighting.js';
@@ -26,6 +26,7 @@ import { SUN_DIR, atmo } from '../render/atmosphere';
 import { litBase } from '../render/lit';
 import { Blocks } from '../world/blocks';
 import { lean } from '../render/lean';
+import { still } from '../render/still';
 import { checkDetached, type WorldKeep } from '../render/letgo';
 import { seeFarland } from '../world/farland';
 import { boundMovers, footprints } from '../render/movers';
@@ -673,6 +674,7 @@ export async function installBase(canvas: HTMLCanvasElement): Promise<void> {
   const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, forceWebGL: q.has('gl'), powerPreference: 'high-performance' });
   await renderer.init();
   if (q.get('lean') !== '0') lean(renderer);
+  if (q.get('still') !== '0') (window as any).__still = still(renderer, '188', [modelNormalMatrix, modelWorldMatrixInverse], textureMatrix);
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.shadowMap.enabled = true;
   installPorts(renderer);
