@@ -71,19 +71,19 @@ In the order it is priced to be bought:
 |-------------------------------|-------|-------------|
 | A cup of your own             |    15 | mq01        |
 | A bell for the mare           |    90 | mq01        |
-| A marker for Dandy Jim        |    65 | mq03        |
-| A bench on the rim            |   200 | mq02        |
-| A name on your gun            |   390 | mq03        |
+| Your photograph, framed       |   130 | mq03        |
+| A marker for Dandy Jim        |    65 | mq04        |
+| A bench on the rim            |   200 | mq04        |
+| A name on your gun            |   350 | mq03        |
 | A long coat, made to measure  |   470 | mq02        |
-| A pup from the Lazy K         |   500 | mq04        |
-| Your photograph, framed       |   160 | mq05        |
+| A pup from the Lazy K         |   480 | mq04        |
 | The piano, mended             |   390 | mq05        |
-| A pump and a stone trough     |   340 | mq06        |
+| A pump and a stone trough     |   360 | mq06        |
 | The town board                |   450 | mq06        |
-| Room nine                     |   890 | mq08        |
+| Room nine                     |   890 | mq07        |
 | A brass bed and a trunk       |   470 | mq08        |
 | A wall for your trophies      |  1300 | mq08        |
-| A tune of your own            |   540 | mq07        |
+| A tune of your own            |   700 | mq13        |
 | The town clock                |  1600 | mq07        |
 | Major, the tall black         |  1850 | mq03        |
 | A stake in the bank           |  6000 | mq08        |
@@ -105,19 +105,19 @@ Road:
 |-------|------|----------|-------|------|
 | mq01  |    6 | bell     |    90 |  4.7 |
 | mq02  |   36 | bell     |    90 |  1.1 |
-| mq03  |   39 | marker   |    65 |  0.5 |
-| mq04  |   79 | bench    |   200 |  2.2 |
-| mq05  |  330 | gun      |   390 |  0.7 |
-| mq06  |  296 | gun      |   390 |  0.7 |
-| mq07  |  294 | longcoat |   470 |  1.4 |
-| mq08  |  484 | pup      |   500 |  0.1 |
-| mq09  |  316 | pup      |   500 |  1.0 |
-| mq10  |  357 | tack_red |   650 |  1.6 |
-| mq11  |  287 | piano    |   390 |  0.5 |
-| mq12  |  253 | count    |   450 |  0.8 |
-| mq13  |  945 | clock    |  1600 |  0.7 |
+| mq03  |   39 | photo    |   130 |  1.6 |
+| mq04  |   14 | marker   |    65 |  0.9 |
+| mq05  |  200 | gun      |   350 |  1.8 |
+| mq06  |  166 | gun      |   350 |  1.5 |
+| mq07  |  204 | longcoat |   470 |  2.1 |
+| mq08  |  394 | pup      |   480 |  0.6 |
+| mq09  |  246 | piano    |   390 |  0.8 |
+| mq10  |   37 | count    |   450 |  2.3 |
+| mq11  |  327 | room     |   890 |  3.0 |
+| mq12  |  743 | room     |   890 |  0.6 |
+| mq13  |  340 | tune     |   700 |  0.4 |
 
-Bought: mq01 cup; mq03 bell; mq04 marker; mq05 bench; mq07 gun; mq08 longcoat; mq10 pup; mq11 tack_red, photo; mq12 piano, trough; mq13 count, room, bed, wall, tune.
+Bought: mq01 cup; mq03 bell; mq04 photo; mq05 marker, bench; mq07 gun; mq08 longcoat; mq09 pup, tack_red; mq10 piano, trough; mq11 count; mq13 room, bed, wall.
 
 Most:
 
@@ -125,20 +125,20 @@ Most:
 |-------|------|-----------|-------|------|
 | mq01  |   39 | bell      |    90 |  2.8 |
 | mq02  |  217 | bell      |    90 | -2.5 |
-| mq03  |    2 | marker    |    65 |  1.1 |
-| mq04  |  177 | bench     |   200 |  0.4 |
-| mq05  |  267 | pup       |   500 |  2.5 |
-| mq06  |  147 | trough    |   340 |  1.3 |
-| mq07  |  331 | tune      |   540 |  1.3 |
-| mq08  |  618 | room      |   890 |  1.5 |
-| mq09  |  670 | room      |   890 |  1.2 |
-| mq10  |  940 | wall      |  1300 |  1.5 |
-| mq11  |  922 | wall      |  1300 |  1.5 |
-| mq12  |  617 | horse     |  1850 |  1.3 |
-| mq13  | 4977 | stake     |  6000 |  0.9 |
-| after |  343 | fireworks |  1500 |  1.0 |
+| mq03  |    2 | photo     |   130 |  2.3 |
+| mq04  |   47 | bench     |   200 |  2.7 |
+| mq05  |  177 | pup       |   480 |  3.2 |
+| mq06  |  237 | trough    |   360 |  0.8 |
+| mq07  |  401 | room      |   890 |  2.9 |
+| mq08  |  688 | room      |   890 |  1.1 |
+| mq09  |  740 | room      |   890 |  0.8 |
+| mq10  | 1010 | wall      |  1300 |  1.2 |
+| mq11  |  992 | wall      |  1300 |  1.2 |
+| mq12  | 1227 | horse     |  1850 |  0.7 |
+| mq13  | 4887 | stake     |  6000 |  1.0 |
+| after |  253 | fireworks |  1500 |  1.1 |
 
-Bought: mq01 cup; mq03 bell; mq04 marker; mq05 bench, gun, longcoat; mq06 pup, tack_red, photo, piano; mq07 trough, count; mq10 room, bed; mq12 wall, tune, clock; mq13 horse; after stake, tack_line, whistle.
+Bought: mq01 cup; mq03 bell; mq04 photo, marker; mq05 bench, gun, longcoat; mq06 pup, tack_red, piano; mq07 trough, count; mq10 room, bed; mq12 wall, clock; mq13 tune, horse; after stake, tack_line, whistle.
 
 Not counted: the car, the debts at the bank ($4300) and the survey sheets
 ($750). Whoever buys those too is further off.
