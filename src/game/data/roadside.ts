@@ -100,7 +100,7 @@ export const ROADSIDE: readonly Roadside[] = [
   },
   { id: 'amos_view', kind: 'view', on: ['mq02.5+'], x: 188, z: 136.2, r: 5, amos: { say: '64.04', wait: 5 }, play: { t: 'view', vista: 'draw_from_the_rim' } },
   {
-    id: 'amos_rustlers', kind: 'ambush', on: ['mq02.5'], x: 209, z: 142.2, r: 6, amos: { say: '64.05', after: '64.06', wait: 0 },
+    id: 'amos_rustlers', kind: 'ambush', on: ['mq02.5'], x: 209, z: 142.2, r: 9, amos: { say: '64.05', after: '64.06', wait: 0 },
     play: { t: 'ambush', open: 'rise', foes: ['rustler', 'rustler'], call: '62.12', posts: [[188, 148], [184, 143], [181, 137], [206, 114], [224, 122], [234, 134]] },
   },
   // ---------------------------------------------------------------- quest 3: past the Needles to the Longrope

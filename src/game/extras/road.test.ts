@@ -64,6 +64,16 @@ describe('the ambush on the way home', () => {
       expect(w.flags['road:amos_rustlers']).toBeUndefined();
     }
   });
+  it('lets a line of the story be said to its end', () => {
+    const w = game(['mq02', 5], ...RUSTLERS);
+    const barks: unknown[] = [{ id: '2.26' }];
+    Object.assign(w.g.story, { barks });
+    w.run(1);
+    expect(w.foes).toEqual([]);
+    barks.length = 0;
+    w.run(0.5);
+    expect(w.foes.length).toBe(2);
+  });
   it('comes on no other step', () => {
     for (const step of [['mq02', 4], ['mq03', 3], ['mq04', 0]] as [string, number][]) {
       const w = game(step, ...RUSTLERS);

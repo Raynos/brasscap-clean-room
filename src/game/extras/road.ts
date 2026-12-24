@@ -364,6 +364,8 @@ export class Road {
     const you = g.player.pos;
     this.step = stepNow(g.rpg.quests);
     const calm = this.calm();
+    // (what comes with words waits till the last ones are out: a line of the story's is never broken into)
+    const hush = calm && !g.story?.['barks']?.length;
     for (const it of this.items) {
       const { r } = it;
       const dy = Math.abs(it.at.y - you.y);
@@ -387,7 +389,7 @@ export class Road {
         // (nobody is made for a drifter who is down a mine under them)
         if (open && !it.person && d < SET && dy < 40 && this.unseen(it.at)) this.bring(it, p);
         else if (it.person && (it.person.done || !open) && d > 14 && this.unseen(it.at)) this.leave(it);
-        if (open && calm && it.person && !it.hailed && p.hail && d < r.r && dy < 4) {
+        if (open && hush && it.person && !it.hailed && p.hail && d < r.r && dy < 4) {
           it.hailed = true;
           g.story?.bark(p.hail);
         }
@@ -399,13 +401,13 @@ export class Road {
       if (p.t === 'herd' && !this.herd && d < 30) this.gather(p);
       if (d > r.r || dy > 4) continue;
       // (Amos has a word for the wreck as he comes up to it; what is done about it is the drifter's)
-      if (p.t === 'read' && r.amos && !it.hailed && calm && this.amos()) {
+      if (p.t === 'read' && r.amos && !it.hailed && hush && this.amos()) {
         it.hailed = true;
         this.amosSays(r.amos.say!);
         this.hold(r.x, r.z, r.amos.wait);
       }
       if (p.t === 'loot') this.mark(r);
-      else if (p.t === 'view' ? !g.state.dead : calm) this.begin(it);
+      else if (p.t === 'view' ? !g.state.dead : p.t === 'ambush' || r.amos ? hush : calm) this.begin(it);
     }
   }
 
