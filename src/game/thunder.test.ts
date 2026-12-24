@@ -120,6 +120,23 @@ describe('Old Thunder', () => {
     expect(a.player.pos.y).toBeGreaterThan(Y - 0.1);
   });
 
+  it('a stone is solid as wide as it is drawn: neither the drifter nor the lens is ever inside one', () => {
+    ringed();
+    step(0.1);
+    let worst = 0;
+    ride.teeth.forEach((t, i) => {
+      const at = toothShape(i).getAttribute('position');
+      for (let v = 0; v < at.count; v++) {
+        // (chest and lens: under that it is thrown rubble, that boots go over)
+        if (at.getY(v) < 1.3 || at.getY(v) > 2.4) continue;
+        const p = { x: t.x + at.getX(v), y: t.y + at.getY(v), z: t.z + at.getZ(v) };
+        const near = a.physics.world.projectPoint(p, true)!.point;
+        worst = Math.max(worst, Math.hypot(near.x - p.x, near.z - p.z));
+      }
+    });
+    expect(worst).toBeLessThan(0.65);
+  });
+
   it('can be roped, ridden into three stones, and shot from the air: with no hand on the reins at all', () => {
     ringed();
     roped();

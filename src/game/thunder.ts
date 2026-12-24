@@ -49,7 +49,8 @@ interface Tooth {
   up: boolean;
   /** How far out of the ground it is, 0..1. */
   out: number;
-  solid: unknown;
+  /** One for each of its big blocks: a stone is wider than any one post, and nothing stands in what is drawn. */
+  solid: unknown[] | null;
 }
 
 /** How the teeth differ: a seed, how far they lean over, and the slope's blocks each is a cluster of: place (m), half width, height, stood on the one before it. */
@@ -421,8 +422,7 @@ export class ThunderRide implements System {
     const k = this.teeth[i]!;
     k.up = false;
     k.out = 0.2;
-    if (k.solid) g.physics.drop(k.solid);
-    k.solid = null;
+    this.unsolid(k);
     this.bursts(k, this.state === 'ride' ? 7 : 0);
     _a.set(k.x, k.y + 0.6, k.z);
     this.breach(_a, 2);
@@ -459,16 +459,32 @@ export class ThunderRide implements System {
     for (const o of this.stands) o.visible = true;
   }
 
+  private unsolid(k: Tooth): void {
+    for (const s of k.solid ?? []) this.g.physics.drop(s);
+    k.solid = null;
+  }
+
   private solidify(): void {
     const g = this.g;
     for (const k of this.teeth) {
       if (!k.up || k.solid) continue;
       const h = (TEETH.tall * k.size) / 2;
-      k.solid = g.physics.addCylinder(_a.set(k.x, k.y + h - 0.2, k.z), h, TEETH.thick * k.size);
+      const [s, c] = [Math.sin(k.turn) * k.size, Math.cos(k.turn) * k.size];
+      let wide: number = TEETH.thick * k.size;
+      k.solid = [];
+      const kind = KINDS[this.teeth.indexOf(k) % KINDS.length]!;
+      for (const [x, z0, r, high, on] of kind.blocks) {
+        if (on) continue;
+        // (they lean: where it is at the height of a man)
+        const z = z0 - 1.9 * Math.sin(kind.lean);
+        const half = Math.max(1.4, (high * k.size) / 2);
+        k.solid.push(g.physics.addCylinder(_a.set(k.x + x * c + z * s, k.y + half - 0.2, k.z - x * s + z * c), half, r * 1.06 * k.size));
+        wide = Math.max(wide, (Math.hypot(x, z) + r) * k.size);
+      }
       // (nobody is left standing inside one)
       const p = g.player.pos;
       const d = Math.hypot(p.x - k.x, p.z - k.z);
-      const r = TEETH.thick * k.size + 0.6;
+      const r = wide + 0.5;
       if (d < r && p.y < k.y + h * 2) {
         const a = Math.atan2(TEETH.x - k.x, TEETH.z - k.z);
         g.player.carry(k.x + Math.sin(a) * r, p.y + 0.1, k.z + Math.cos(a) * r, 0);
@@ -555,8 +571,7 @@ export class ThunderRide implements System {
   private sink(): void {
     this.hunt.off();
     for (const k of this.teeth) {
-      if (k.solid) this.g.physics.drop(k.solid);
-      k.solid = null;
+      this.unsolid(k);
     }
     this.state = 'sinking';
     this.t = this.calm = 0;
@@ -1033,8 +1048,8 @@ export class ThunderRide implements System {
     const sun = atmo.uSunDir.value;
     const a = Math.atan2(sun.x, sun.z) + 0.16 * Math.sin(t * 0.5);
     const [ox, oz] = [Math.sin(a), Math.cos(a)];
-    // (29 degrees down: the horizon is in the top of it, on a phone too)
-    s.look(_a.set(p.x + ox * 6.6, p.y + 3.3, p.z + oz * 6.6), _b.set(p.x - ox * 3.4, p.y + 3.3 - 5.5, p.z - oz * 3.4), 74, 84, cut);
+    // (28 degrees down: the horizon is in the top of it, on a phone too, and the mouth is over the button)
+    s.look(_a.set(p.x + ox * 8, p.y + 2.2, p.z + oz * 8), _b.set(p.x - ox * 3.4, p.y + 2.2 - 6.06, p.z - oz * 3.4), 74, 84, cut);
   }
 
   /** The way across the ring with the most broken stones in it. */

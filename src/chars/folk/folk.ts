@@ -1,6 +1,7 @@
 // A person of V3: the game's own skeleton, a real head, three levels of detail. Everything that drives a Humanoid
 // (HumanAnim, sockets, weapons) drives this as it is.
 import * as THREE from 'three';
+import { tier } from '../../base/tier';
 import { retire } from '../../render/dispose';
 import { B, BONES } from '../skeleton';
 import { Rig } from '../rig';
@@ -401,6 +402,12 @@ export class Folk implements Humanoid {
     return out.set(0, e[0]![1] - 1.61, e[0]![2]).applyMatrix4(this.rig.bones[B.head]!.matrixWorld);
   }
 
+  /** There is something for them to say, or they are saying it. */
+  get speaks(): boolean {
+    return this.heard !== lips.n || this.face.line !== null;
+  }
+  private faceIn = 0;
+
   /** after the skeleton is posed: choose the level, move the face, tell the materials where the head is */
   update(dt: number, camera: THREE.Camera, lookAt: THREE.Vector3 | null = null, shot?: 'street' | 'talk'): void {
     this.shot = shot;
@@ -454,7 +461,13 @@ export class Folk implements Humanoid {
     }
     f.update(dt);
     const slack = this.pin ? 1 : slackAt(far, (camera as THREE.PerspectiveCamera).fov ?? 60);
-    for (const s of this.softs[this.level]) s.set(f.w, f.yaw, f.pitch, slack);
+    // (a head's points are written afresh for it: past six metres twenty times a second is as good as every frame, on a phone five)
+    if (far > 6 && !this.pin && dt > 0 && this.level === was) {
+      this.faceIn -= dt;
+      if (this.faceIn > 0) return;
+      this.faceIn = Math.max(0, this.faceIn + (this.speaks ? 0.05 : tier.faceEvery));
+    }
+    for (const s of this.softs[this.level]) s.set(f.w, f.yaw, f.pitch, slack, !this.pin && dt > 0 && this.facing < -0.5);
     const { h } = this;
     h.shut.value.set(f.w.blinkL ?? 0, f.w.blinkR ?? 0);
     const open = (s: number, up: boolean) => {

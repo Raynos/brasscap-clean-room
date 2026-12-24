@@ -69,6 +69,14 @@ function ruinShape(k: number): THREE.BufferGeometry {
 
 type State = 'none' | 'set' | 'last' | 'burnt';
 
+/** The end of her: seconds after the kick, where from her own feet (m), and how wide. */
+const BANGS = [
+  { at: 1.7, x: 0, y: 0.9, z: 0, r: 7 }, { at: 1.86, x: -1.6, y: 1.2, z: -1.6, r: 6 }, { at: 2.02, x: 1.7, y: 1.6, z: -1.8, r: 6.5 },
+  { at: 2.2, x: -2.6, y: 2.3, z: -2.6, r: 7.5 }, { at: 2.36, x: 2.4, y: 2.8, z: -2.4, r: 8 }, { at: 2.62, x: 0, y: 3.4, z: -2.6, r: 12 },
+] as const;
+/** And when the lens leaves it and goes round to him. */
+const SEES = 3.5;
+
 export class HobbWharf implements System {
   state: State = 'none';
   /** Rows that have gone up. */
@@ -372,7 +380,7 @@ export class HobbWharf implements System {
   };
 
   private readonly finish: Finish = {
-    boss: ID, at: HOBB_AT.last, label: 'Kick it', sub: 'Return to sender', sting: 'hobb_finish', kill: 1.7, end: 5,
+    boss: ID, at: HOBB_AT.last, label: 'Kick it', sub: 'Return to sender', sting: 'hobb_finish', kill: 1.7, end: 6,
     ready: () => this.gone > 1 && this.lit < 0 && this.onDeck && this.chained && this.tricks.now === 'none',
     begin: (m) => {
       const g = this.g;
@@ -420,22 +428,26 @@ export class HobbWharf implements System {
         if (past(1)) m.body.stagger(0);
         return;
       }
-      if (this.one!.visible) {
-        this.one!.visible = false;
-        _a.set(SHE.x, DECK.y + 0.9, SHE.z);
-        g.vfx.explosion(_a, 6.5);
-        g.vfx.burst(_a, PLANKS);
-        bus.emit('sfx', { name: 'explosion', pos: { x: SHE.x, y: DECK.y, z: SHE.z } });
-        g.cam.shake(1);
-        s.white();
+      this.one!.visible = false;
+      // hers, and then everything she had stacked behind her: along the back of the deck, higher each time, and the last over all of it
+      for (const [i, b] of BANGS.entries()) {
+        if (!past(b.at)) continue;
+        _a.set(SHE.x + b.x, DECK.y + b.y, SHE.z + b.z);
+        g.vfx.explosion(_a, b.r);
+        if (i % 2 === 0) g.vfx.burst(_a, PLANKS);
+        bus.emit('sfx', { name: 'explosion', pos: { x: _a.x, y: _a.y, z: _a.z }, vol: i && i < BANGS.length - 1 ? 0.6 : 1 });
+        g.cam.shake(i && i < BANGS.length - 1 ? 0.5 : 1);
+        if (!i || i === BANGS.length - 1) s.white();
       }
       // up over the smoke, and down on her own boards
       const u = t - 1.7;
       if (u < 0.95) m.pos.y = DECK.y + Math.max(0, 9.4 * u - 10 * u * u);
+      // (from where he kicked it, till the last of them has gone up: him dark against it)
+      if (t < SEES) return this.view(s, t, false);
       const was = this.beat;
       this.beat = 3;
       // from behind her end: him walking out of it, his back to nothing, the river side burning
-      const k = Math.min(1, u / 3);
+      const k = Math.min(1, (t - SEES) / 3);
       s.look(_a.set(80.9 + k * 0.5, DECK.y + 1.5, 331.6 + k * 0.4), _b.set(HE.x + 1.2, DECK.y + 1.35, HE.z), 46, 62, was !== 3);
     },
     over: (m, _s, done) => {

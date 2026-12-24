@@ -1,6 +1,7 @@
 // A living enemy: the body, the numbers, and the machinery that turns a
 // brain's intentions (types.ts) into movement, telegraphed attacks and hurt.
 import * as THREE from 'three';
+import { type Turns } from '../../chars/pace';
 import { coast, fall } from '../frames';
 import { bus } from '../../core/events';
 import type { Impact } from '../../chars/impact';
@@ -853,6 +854,11 @@ export class Mob implements MobView {
     this.body.setAir(false);
   }
 
+  readonly turns: Turns = {};
+  /** Nothing has happened to it that cannot wait a tenth of a second. */
+  get calm(): boolean {
+    return !this.aggro && !this.dead && !this.alerted && !this.hurt && !this.cur && !this.frame && !this.def.boss && !this.waitingForEntrance && !this.hop && !this.legs.length && this.staggerT <= 0;
+  }
   /** What it has bled since last asked (0 most frames): the manager takes it off and shows it. */
   bled(dt: number): number {
     // (behind a shield or under the ground an old wound waits)

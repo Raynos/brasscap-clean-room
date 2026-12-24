@@ -16,7 +16,7 @@
 import * as THREE from 'three';
 import { MeshBuilder } from '../chars/build';
 import { bus } from '../core/events';
-import { makeLit } from '../render/lit';
+import { lights, makeLit } from '../render/lit';
 import { MISSION, OCULUS, room } from '../world/mission';
 import { BELL, lyingBell } from '../world/mission-bell';
 import type { Finish, Intro, Stage } from './boss-stage';
@@ -41,7 +41,9 @@ const TOP = MISSION.top;
 const Y = room('cistern').floorY;
 const POOL = new THREE.Vector3(OCULUS.x, Y, OCULUS.z);
 /** The fallen stretch of the nave's south wall. */
-const WALL = { x: 94.6, z: 223.4 } as const;
+export const WALL = { x: 94.3, z: 223.9 } as const;
+/** The lens for his moment up there: low, and along the wall. */
+export const WALL_LENS = { x: 89.8, up: 0.5, z: 228 } as const;
 /** The drifter for the last of it: on the stones beside the pool; and where he falls out to. */
 const HERE = { x: 94.6, z: 246.1 } as const;
 const OUT = { x: POOL.x + 3.25, z: POOL.z + 0.6 } as const;
@@ -124,6 +126,12 @@ export interface Falls {
   readonly past: boolean;
 }
 
+/** What is left of a lamp that hangs `high` over the floor, with the water `level` deep: 1 is all of it. */
+export function lampOver(high: number, level: number): number {
+  const left = Math.max(0, high - level) / high;
+  return Math.max(0.03, left * left) * (1 - 0.35 * THREE.MathUtils.smoothstep(level, 0, 0.5));
+}
+
 export class DeaconLast {
   private chain: THREE.Mesh | null = null;
   private cord: THREE.Mesh | null = null;
@@ -187,8 +195,25 @@ export class DeaconLast {
     if (!w) return;
     w.visible = this.level > 0;
     const { c } = room('cistern');
+    this.dim(this.level);
     w.position.set(c[0], Y - 0.02 + this.level + 0.008 * Math.sin(this.g.time * 1.3), c[2]);
   }
+  /**
+   * A lamp lights what is near it four times as much at half the way, and the water comes up to within a hand of the low
+   * ones: it burned white under them. Each is turned down by as much as the water has come nearer, and all of them a third
+   * more, so that the place goes dark round the two of them.
+   */
+  private dim(level: number): void {
+    const step = Math.round(level * 24) / 24;
+    if (step === this.dark) return;
+    if (this.dark === 0) this.drowned = lights.lights.filter((l) => l.ttl === Infinity && Math.hypot(l.pos.x - POOL.x, l.pos.z - POOL.z) < 11 && l.pos.y > Y && l.pos.y < Y + 5).map((l) => ({ l, was: l.intensity }));
+    this.dark = step;
+    for (const { l, was } of this.drowned) l.intensity = was * lampOver(l.pos.y - Y, step);
+    lights.turned++;
+  }
+  private dark = 0;
+  private drowned: { l: (typeof lights.lights)[number]; was: number }[] = [];
+
   get depth(): number {
     return this.level;
   }
@@ -363,12 +388,13 @@ export class DeaconLast {
       const bell = this.f.bell!.position;
       if (t < TURN.cut) {
         // from the grass under the wall: him against the sky, and it comes out of the tower over his shoulder
-        _a.set(90.9, TOP + 0.55, 225.3);
+        // (low, and along the wall: he, the tower and what falls out of it are one behind the other, and it rolls at the lens)
+        _a.set(WALL_LENS.x, TOP + WALL_LENS.up, WALL_LENS.z);
         if (t > 0.35) m.yaw = Math.atan2(_a.x - m.wpos.x, _a.z - m.wpos.z) + 0.35;
         const up = THREE.MathUtils.smoothstep(t, 0.4, 0.8);
         if (t > 0.35 && t < 2.8) this.arms(m, 0.42 + 0.34 * up, 1.25 + 0.72 * up);
         else this.letGo(m);
-        _b.set(m.wpos.x, m.wpos.y + 1.5, m.wpos.z).lerp(bell, 0.3 * (1 - THREE.MathUtils.smoothstep(t, 1.5, 2.6)));
+        _b.set(m.wpos.x, m.wpos.y + 1.5, m.wpos.z).lerp(bell, 0.3 + 0.22 * THREE.MathUtils.smoothstep(t, 1.7, 2.8));
         s.look(_a, _b, 60, 76, this.beat !== 1);
         this.beat = 1;
         return;
