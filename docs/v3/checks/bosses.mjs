@@ -29,7 +29,7 @@ const put = (id, v) => { const all = existsSync(FILE) ? JSON.parse(readFileSync(
 /** The story as it stands when `upTo` is taken, by the quest log's own rules. */
 const STORY = `window.__story = (upTo, take) => { const g = __bc.game, Q = g.rpg.quests, st = g.state; const M = ['mq01','mq02','mq03','mq04','mq05','mq06','mq07','mq08','mq09','mq10','mq11','mq12','mq13']; const xp = st.gainXp; st.gainXp = () => 0; try { for (const id of M.slice(0, M.indexOf(upTo))) { const d = Q.def(id); if (Q.stateOf(id) === 'done') continue; if (Q.stateOf(id) !== 'active') Q.start(d); Q.complete(d, undefined, true); } if (take) { const d = Q.def(upTo); if (Q.stateOf(upTo) !== 'active') Q.start(d); } } finally { st.gainXp = xp; } };`;
 const FOES = {
-  deacon: { id: 'boss_deacon', lvl: 7, at: [84, 336.2, 219.2, 1.57], story: 'mq05', flags: ['scene:deacon'], leash: [90, 219, 9] },
+  deacon: { id: 'boss_deacon', lvl: 7, at: [88.2, 336.2, 219.5, 1.57], story: 'mq05', flags: ['scene:deacon'], leash: [92.6, 219.2, 5] },
   hobb: { id: 'boss_ma_hobb', lvl: 12, at: [84.6, 18.5, 340, 3.14], story: 'mq09', floor: 16.5 },
   crowe: { id: 'boss_crowe', lvl: 16, at: [384, 6.3, 422, 1.57], story: 'mq12' },
   thunder: { id: 'boss_old_thunder', lvl: 20, at: [334, 251, 412, 1.57], flags: ['script:queen:wakes'], floor: 246 },

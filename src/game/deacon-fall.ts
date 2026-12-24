@@ -151,6 +151,7 @@ export class DeaconFall implements System {
     if (m.dead) return this.leave(false);
     if (this.state === 'nave') {
       this.show(false);
+      this.door(m, dt);
       m.least = Math.ceil(m.maxHp * FALL.at);
       if (m.aggro && m.hp <= m.least && !m.invulnerable) this.start(m);
       return;
@@ -165,6 +166,19 @@ export class DeaconFall implements System {
     if (this.state === 'falling') this.fall(m, dt);
     else this.under(m, dt);
   }
+
+  /** He does not come out of his church. Whoever has been outside it a while without a sight of him is told so. */
+  private door(m: Mob, dt: number): void {
+    const p = this.g.player.pos;
+    const out = p.x < 85.8 || p.x > 103 || p.z < 215 || p.z > 223.6;
+    this.outT = m.aggro && !m.dead && !this.g.state.dead && out && !m.los && p.y > TOP - 3 ? this.outT + dt : 0;
+    const told = this.outT > 2.5;
+    if (told === this.toldDoor) return;
+    this.toldDoor = told;
+    bus.emit('task', { by: 'deacon-door', title: 'The Deacon', text: told ? 'He will not come out. Go in to him by the west door' : null });
+  }
+  private outT = 0;
+  private toldDoor = false;
 
   private start(m: Mob): void {
     const g = this.g;

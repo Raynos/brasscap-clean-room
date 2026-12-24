@@ -3,10 +3,12 @@
 // Needs the bake (npm run bake); skipped without it, like the other world tests.
 import * as THREE from 'three';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { bus } from '../core/events';
 import { input } from '../input';
 import { RAPIER } from '../physics/physics';
 import { hasBake, headlessWorld, type HeadlessWorld } from '../world/headless.node';
 import { MISSION, OCULUS, room, stairPath } from '../world/mission';
+import { arena } from './arena.node';
 import { DeaconFall, FALL } from './deacon-fall';
 import { WALL, WALL_LENS } from './deacon-last';
 import type { Game } from './game';
@@ -19,6 +21,8 @@ describe.skipIf(!hasBake())('the way down the well', () => {
   let w: HeadlessWorld;
   beforeAll(async () => {
     await RAPIER.init();
+    // (the arena's page first: the world puts one of its own there that has no plates)
+    await arena({ level: 7 });
     w = await headlessWorld();
   }, 900_000);
   afterEach(() => input.inject.move(0, 0));
@@ -40,6 +44,44 @@ describe.skipIf(!hasBake())('the way down the well', () => {
     const way = (x: number, z: number): number => Math.atan2(x - eye.x, eye.z - z);
     expect(Math.abs(way(106.2, 223.5) - way(WALL.x, WALL.z))).toBeLessThan(0.5);
   });
+
+  it('can be seen and shot from anywhere in his church, all through it, and tells who stays outside where the door is', async () => {
+    const top = MISSION.top;
+    const a = await arena({ level: 7, physics: w.physics, heightAt: w.heightAt });
+    w.physics.ensureTerrain({ x: 92, y: top, z: 219 });
+    const m = a.mobs.spawn('boss_deacon', 96.8, top, 219.2, -Math.PI / 2, { camp: 'mission', level: 7, rare: false })!;
+    m.setAggro(true);
+    const eye = new THREE.Vector3();
+    const chest = new THREE.Vector3();
+    for (const [x, z] of [[87.5, 219.4], [89, 217.2], [91, 221.4], [94.5, 219], [97.5, 221.5]] as const) {
+      a.player.teleport(x, top + 0.05, z, Math.PI / 2);
+      let n = 0;
+      let seen = 0;
+      a.run(20, () => {
+        a.state.save.hp = a.state.maxHp;
+        m.hp = m.maxHp;
+        const p = a.player.pos;
+        if (Math.hypot(p.x - x, p.z - z) > 1) a.player.teleport(x, top + 0.05, z, Math.PI / 2);
+        n++;
+        if (w.physics.lineOfSight(eye.set(p.x, p.y + 1.35, p.z), chest.set(m.wpos.x, m.wpos.y + 1.1, m.wpos.z))) seen++;
+      });
+      expect(seen / n, `from ${x}, ${z}: he is at ${m.wpos.x.toFixed(1)}, ${m.wpos.z.toFixed(1)}`).toBeGreaterThan(0.9);
+    }
+    const told: (string | null)[] = [];
+    const off = bus.on('task', (e) => void (e.by === 'deacon-door' && told.push(e.text)));
+    a.g.rpg.interact = { add() {} };
+    a.g.rpg.quests = { past: () => false };
+    a.g.world = { dresser: { hinges: { show() {} } } };
+    const fall = new DeaconFall(a.game, { stop() {} }, false);
+    a.player.teleport(92, top + 0.05, 211.5, 0);
+    a.run(4, () => fall.update(DT));
+    expect(told.at(-1)).toMatch(/west door/);
+    a.player.teleport(88, top + 0.05, 219.4, 0);
+    a.run(1, () => fall.update(DT));
+    expect(told.at(-1)).toBe(null);
+    off();
+    a.mobs.despawn(m);
+  }, 200_000);
 
   for (const [x, z] of [[92, 240.6], [89.4, 243.4], [94.4, 244.6]] as const) {
     it(`goes from the garth at ${x}, ${z} to the stones of the Cistern`, () => {

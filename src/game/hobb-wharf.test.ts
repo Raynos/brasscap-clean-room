@@ -7,7 +7,9 @@ import { input } from '../input';
 import { arena, DT, type Arena } from './arena.node';
 import { BossStage } from './boss-stage';
 import { outlivesFire } from './fired-at.node';
-import { BUTTS, CHAIN, DECK, HOBB_AT, inStrip, MATCH, offFire, ROLL, ROWS } from './hobb-logic';
+import { CAGE, BUTTS, CHAIN, DECK, HOBB_AT, inStrip, MATCH, offFire, ROLL, ROWS } from './hobb-logic';
+import { BANGS, HE, LAST, pieces } from './hobb-last';
+import { RAILS } from './hobb-shapes';
 import { HobbWharf } from './hobb-wharf';
 import type { Mob } from './mobs/mob';
 import { QuestLog } from './quests/questlog';
@@ -106,8 +108,35 @@ describe("Ma Hobb's wharf", () => {
     until(() => !stage.active, 5);
     expect(a.player.mode).toBe('move');
     expect(a.player.pos.y).toBeCloseTo(DECK.y, 0);
-    // what burnt stays burnt
+    // what burnt stays burnt, and the back of the deck with it; she is not there, and her hat is
     expect(w.gone).toBe(2);
+    const seen = (name: string) => a.g.gfx.scene.getObjectByName(name)!.visible;
+    step(6);
+    expect(['the back of the wharf', 'her hat', 'all she had left'].map(seen)).toEqual([true, true, true]);
+    expect(seen('her last keg')).toBe(false);
+    // and with the next of her, a save loaded, all of it stands as it did
+    a.mobs.despawn(m);
+    m = a.foe('boss_ma_hobb', 84.6, 332.4, { idle: true });
+    step(0.3);
+    expect(['the back of the wharf', 'her hat', 'all she had left'].map(seen)).toEqual([false, false, false]);
+  });
+
+  it('nobody walks or rolls off it where there is a drop; from the bank side it is open', () => {
+    for (const [x, z, yaw] of [[80, 338, -Math.PI / 2], [94, 336, Math.PI / 2], [86, 340, 0], [94, 330, Math.PI]] as const) {
+      a.player.teleport(x, DECK.y, z, yaw);
+      a.g.cam.yaw = yaw + Math.PI;
+      const go = [Math.sin(yaw), Math.cos(yaw)] as const;
+      let n = 0;
+      step(2.5, () => {
+        a.player.impulse.set(go[0] * (n++ % 40 === 0 ? 9 : 0), 0, go[1] * (n % 40 === 1 ? 9 : 0));
+        const y = a.g.cam.yaw;
+        input.inject.move(-(go[0] * Math.cos(y) - go[1] * Math.sin(y)), go[0] * Math.sin(y) + go[1] * Math.cos(y));
+      });
+      input.inject.move(0, 0);
+      const p = a.player.pos;
+      expect(p.x > DECK.x0 - 0.1 && p.x < DECK.x1 + 0.1 && p.z > DECK.z0 - 0.1 && p.z < DECK.z1 + 0.1, `from ${x}, ${z} to ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`).toBe(true);
+    }
+    for (const r of RAILS) expect(Math.max(r.x0, r.x1) < 91 && Math.max(r.z0, r.z1) < 333).toBe(false);
   });
 
   it('she rolls them from her own boards, wherever she was: none goes up as it leaves her hands', () => {
@@ -302,6 +331,24 @@ describe("Ma Hobb's wharf", () => {
     expect(stage.active).toBe(false);
     expect(a.player.mode).toBe('move');
   });
+});
+
+it('the end of her goes up in a row away from the lens, wider and wider, and comes down on nobody', () => {
+  const row = BANGS.slice(0, 7);
+  for (let i = 1; i < row.length; i++) {
+    expect(row[i]!.at - row[i - 1]!.at).toBeGreaterThan(0.1);
+    expect(row[i]!.z).toBeLessThan(i === 1 ? 0 : row[i - 2]!.z);
+  }
+  expect(row[6]!.r).toBeGreaterThan(1.8 * row[0]!.r);
+  const down = pieces().filter((p) => p.down < Infinity);
+  expect(down.length).toBeGreaterThan(20);
+  for (const p of down) {
+    const [x, z] = [p.x + p.vx * p.down, p.z + p.vz * p.down];
+    expect(Math.hypot(x - HE.x, z - HE.z)).toBeGreaterThan(1.4);
+    expect(Math.hypot(x - CAGE.x, z - CAGE.z)).toBeGreaterThan(CAGE.r + 0.6);
+    // (and is seen to come down before the picture ends)
+    expect(LAST.goes + p.at + p.down).toBeLessThan(LAST.end - 1);
+  }
 });
 
 it('what is left holds her chair, the cage and both of them at the last', () => {

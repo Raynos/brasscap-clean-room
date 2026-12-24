@@ -46,6 +46,8 @@ const CSS = `
 .bstage .white{position:absolute;inset:0;background:#fff3d6;opacity:0}
 .bstage .white.go{animation:bstageWhite .34s ease-out}
 @keyframes bstageWhite{0%{opacity:.4}100%{opacity:0}}
+.bstage .white.all{animation:bstageAll .55s ease-out}
+@keyframes bstageAll{0%,18%{opacity:1}100%{opacity:0}}
 #ui.portrait.bstage-on #story .sub{bottom:calc(9vh + var(--sb,0px) + 12px)}
 .bstage-on>*:not(.bstage):not(#story){opacity:0!important;pointer-events:none!important;transition:opacity .2s}
 @media (orientation:landscape){.bstage .press{top:76%}.bstage .name{bottom:calc(12vh + var(--sb,0px))}}
@@ -56,8 +58,8 @@ export interface Stage {
   readonly g: Game;
   /** A picture laid out by hand: the lens at `from`, looking at `at`. `cut`: a new picture, not the same one moving. */
   look(from: THREE.Vector3, at: THREE.Vector3, fov: number, fovTall: number, cut?: boolean): void;
-  /** A white frame, under a blow. */
-  white(): void;
+  /** A white frame, under a blow. `whole`: nothing else is to be seen for a moment. */
+  white(whole?: boolean): void;
 }
 
 export interface Intro {
@@ -185,11 +187,11 @@ export class BossStage implements System, Stage {
     this.g.cam.director.ask('boss-stage', this.view);
   }
 
-  white(): void {
+  white(whole = false): void {
     const w = this.el.white;
     w.className = 'white';
     void w.offsetWidth;
-    w.classList.add('go');
+    w.classList.add(whole ? 'all' : 'go');
   }
 
   // ------------------------------------------------------------------ frame
