@@ -26,7 +26,7 @@ nothing under 400 Hz. No iPhone and no Safari has been tested.
 
 Jake chose Fish Audio on 23 December; its credit stands under the sound
 settings (`licences.md`). Since 24 December every recorded line is spoken by
-it, 545 files, from the first clip VoxCPM2 made of each person. A line that is
+it, 640 files, from the first clip VoxCPM2 made of each person. A line that is
 not recorded stays words on the screen.
 
 ## What was measured
@@ -53,8 +53,9 @@ a quest asks for more than 45 s of speech at once; a test holds that.
 
 - Before iOS 16.4 the ring switch may mute the game.
 - In the opening, the "m" of "Sam!" (1.04) ends under the fourth whistle.
-- Much small talk, and most lines numbered 96 to 104 (the houses, the road,
-  what money buys), are not recorded: words on the screen.
+- Small talk numbered 72 to 94 and 101 is recorded, but not cut and not in the
+  game: words on the screen. So are the takes that failed a measure, some 50 of
+  the houses, the road, what money buys and those who came home.
 - "set a Mass" is what the recogniser hears in Ignacio's 33.20.
 
 ## What is missing for a 9
@@ -65,15 +66,23 @@ fight goes. From the first table of `tools/audio/listen.sh`:
 | Stop          | Music | World | What it lacks                         |
 |---------------|-------|-------|---------------------------------------|
 | Main Street   |  -29  |  -30  | Who is near: small talk half silent   |
+| The mesa      |  -28  |  -21  | The tune lies 7 dB under the wind     |
+| Boot Hill     |  -29  |  -30  | Nothing found                         |
+| The mine      |  -31  |  -25  | The tune lies 6 dB under the cave     |
+| The train     |  -50  |  -19  | Its tune is next to nothing, 31 under |
+| The fiddler   |  -33  |  -30  | A line beside him is 7 dB clear       |
 | Canyon        |  -28  |  -23  | The tune lies 5 dB under the wind     |
 | Crowe, scene  |  -33  |  -24  | Nothing found; lines 19 dB clear      |
 | Crowe, fight  |  -31  |  -22  | The tune does not follow the fight    |
 
-(dBFS in the game's own output; speech is at least 12 dB over the rest.)
+(dBFS in the game's own output. Speech is at least 12 dB over the rest, but for
+the fiddler. The Queen, the Deacon, Bess, Hobb, the count and every line one by
+one were not listened to this way yet.)
 
 1. **How the fight goes.** The music is one loop from the first shot to the
    last. It wants a second layer, drums on their own, that comes in when a boss
-   turns and drops away when he is nearly down.
+   turns and drops away when he is nearly down. `score.ts` has the place for
+   it; no tune has the file.
 2. **Who is near.** The rest of the small talk, recorded.
 3. **Where one is.** Horse, bell, howl, saloon and doors are still made in
    code; they are the sounds one knows a place by.
