@@ -186,24 +186,6 @@ describe("Ma Hobb's wharf", () => {
     expect(a.player.pos.x).toBeGreaterThan(CAGE.x + 1.4);
   });
 
-  it('the mare who has come down after them is in none of her shots, and is there again after', () => {
-    const root = { visible: true };
-    const mare = { mounted: false, body: { root } };
-    (a.g as unknown as { horse: unknown }).horse = mare;
-    m.setAggro(true);
-    until(() => stage.active, 12, () => {
-      hurt();
-      root.visible = true; // (as the mare's own update says, every frame)
-    });
-    step(0.2);
-    expect(root.visible).toBe(false);
-    until(() => !stage.active, 12);
-    root.visible = true;
-    step(DT);
-    expect(root.visible).toBe(true);
-    (a.g as unknown as { horse: unknown }).horse = null;
-  });
-
   it('the burning deck gives a second to step off before it hurts, each time, and then it does hurt', () => {
     m.setAggro(true);
     m.held = true;

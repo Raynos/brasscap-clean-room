@@ -89,8 +89,6 @@ export class HobbWharf implements System {
     }
     if (!m && this.state === 'set') this.state = 'burnt';
     if (m && this.state === 'set') this.fight(m, dt);
-    // (whoever climbed down here finds the mare come after them; she is not to walk through her shots)
-    if (g.bossStage.active && g.horse && !g.horse.mounted) g.horse.body.root.visible = false;
     this.tricks.update(m, dt);
     this.burning(dt, m);
     this.kegsNow();
