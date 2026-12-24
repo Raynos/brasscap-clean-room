@@ -11,6 +11,8 @@ const desk = {
   farRate: 0,
   /** Somebody out of the picture is posed as often as this; 0: not at all, they only go their way. */
   unseenRate: 8,
+  /** Past six metres a face that says nothing is brought up to date after this long, seconds. */
+  faceEvery: 0.05,
   /** Walkers on Main Street at most. */
   walkers: 99,
   /** The arm's picture is judged by all its rays at once, or by one in this many, in turn, the others' last answers kept. */
@@ -40,6 +42,7 @@ const phone: Numbers = {
   midRate: 10,
   farRate: 5,
   unseenRate: 0,
+  faceEvery: 0.2,
   walkers: 4,
   rayTurns: 4,
   lensStep: 0.02,

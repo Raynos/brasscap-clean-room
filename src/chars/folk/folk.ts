@@ -1,6 +1,7 @@
 // A person of V3: the game's own skeleton, a real head, three levels of detail. Everything that drives a Humanoid
 // (HumanAnim, sockets, weapons) drives this as it is.
 import * as THREE from 'three';
+import { tier } from '../../base/tier';
 import { retire } from '../../render/dispose';
 import { B, BONES } from '../skeleton';
 import { Rig } from '../rig';
@@ -460,11 +461,11 @@ export class Folk implements Humanoid {
     }
     f.update(dt);
     const slack = this.pin ? 1 : slackAt(far, (camera as THREE.PerspectiveCamera).fov ?? 60);
-    // (a head's points are written afresh for it: past six metres twenty times a second is as good as every frame)
+    // (a head's points are written afresh for it: past six metres twenty times a second is as good as every frame, on a phone five)
     if (far > 6 && !this.pin && dt > 0 && this.level === was) {
       this.faceIn -= dt;
       if (this.faceIn > 0) return;
-      this.faceIn = Math.max(0, this.faceIn + 0.05);
+      this.faceIn = Math.max(0, this.faceIn + (this.speaks ? 0.05 : tier.faceEvery));
     }
     for (const s of this.softs[this.level]) s.set(f.w, f.yaw, f.pitch, slack, !this.pin && dt > 0 && this.facing < -0.5);
     const { h } = this;
