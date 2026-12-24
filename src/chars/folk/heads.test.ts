@@ -6,6 +6,7 @@ import { DataTexture, Matrix4, PerspectiveCamera } from 'three';
 import { clothes, HELP, WAITING } from '../../story/passengers';
 import { floats, geometry, unpack, view, type FolkFile } from './file';
 import { Headed, headOf, HEAD_STEPS, WITH_HEADS } from './heads';
+import { fleshMaterial, hairMaterial, handles, wearMaterial } from './mats';
 import { dressed, bringTown } from './town';
 import type { Gang } from './foe';
 
@@ -47,6 +48,16 @@ describe('a head of their own', () => {
       for (const a in own) expect([own[a]!.array.constructor.name, own[a]!.itemSize, own[a]!.normalized], `${n} ${k} ${a}`).toEqual([theirs[a]!.array.constructor.name, theirs[a]!.itemSize, theirs[a]!.normalized]);
       expect(p.tris).toBeLessThan(9000);
     }
+  });
+
+  it('is drawn with the named people\'s own programs: one skin, one hair, one cloth for all of them', async () => {
+    const sam = await load('public/people/sam-h.bin');
+    const keys = (f: FolkFile) => {
+      const h = handles(f.info);
+      return [fleshMaterial(f, h), hairMaterial(f, h, 'high'), wearMaterial(f, h)].map((m: any) => m.customProgramCacheKey());
+    };
+    const theirs = keys(sam);
+    for (const [n, f] of files) expect(keys(f), n).toEqual(theirs);
   });
 
   it('can blink and say a word', () => {

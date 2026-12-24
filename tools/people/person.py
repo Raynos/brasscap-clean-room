@@ -583,7 +583,7 @@ def main(person, kind, work, out):
             low = np.nonzero((f.P[:, 1] < 1.56) & (np.round(f.more['part'][:, 0] * 255) == 0))[0]
             yoke.U = f.U[low[cKDTree(f.P[low]).query(yoke.P * [1, 0, 1] + [0, 1.525, 0])[1]]]
             yoke.more['part'][:, 1], yoke.more['part'][:, 2] = .8, .25
-            yoke.P = yoke.P - yoke.N * (.0015 + .010 * step(1.515, 1.475, yoke.P[:, 1]))[:, None]   # (under the thinnest blouse too)
+            yoke.P = yoke.P - yoke.N * (.0015 + .010 * step(1.515, 1.475, yoke.P[:, 1]) + .014 * step(.058, .085, np.hypot(yoke.P[:, 0], yoke.P[:, 2] + .01)))[:, None]   # (under the thinnest blouse too)
             f_ = joined([f_, slim(yoke, 420, moves=False)])
             strands = joined([thin_out(locks, n['hair'], 0), lash])
             pieces['mid.flesh'] = write(file, f_, 'flesh', small=2e-4)
