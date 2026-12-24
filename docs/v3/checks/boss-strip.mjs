@@ -1,6 +1,8 @@
 // The set pieces of a boss as a strip of pictures, on the frame clock: how it
 // comes in, the turn, the moment and the last blow, one row a phone, one a desk.
-//   node docs/v3/checks/boss-strip.mjs bess|thunder|hobb|deacon|lou [--screen=both|phone|desktop] [--from=turn|cross|finish]
+// Several in one run: they are filmed in that order, each step says when it was, and what there is when the
+// seat's time is up is still put together.
+//   node docs/v3/checks/boss-strip.mjs bess|thunder|hobb|deacon|lou ... [--screen=both|phone|desktop] [--from=turn|cross|finish]
 import { copyFileSync, mkdirSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -9,12 +11,13 @@ import { HERE, launch } from './lib/chrome.mjs';
 import { goTo, PLACES, STRIPS } from './lib/strip-foes.mjs';
 
 const args = process.argv.slice(2);
-const name = args.find((a) => !a.startsWith('--')) ?? 'bess';
+const NAMES = args.filter((a) => !a.startsWith('--'));
+if (!NAMES.length) NAMES.push('bess');
 const opt = (n, d) => args.find((a) => a.startsWith(`--${n}=`))?.split('=')[1] ?? d;
 const FROM = opt('from', 'turn');
 const OUT = join(HERE, '../../../../.shots/strip');
 // (the one picture that says what this boss is: whole, for a wall)
-const POSTER = { bess: 'turn-2.5', thunder: 'teeth-3.1', hobb: 'turn-2.3', deacon: 'turn-1.7', lou: 'rides-3.5' }[name];
+const POSTERS = { bess: 'turn-2.5', thunder: 'teeth-3.1', hobb: 'turn-2.3', deacon: 'turn-1.7', lou: 'rides-3.5' };
 const KIT = readFileSync(join(HERE, 'kit.js'), 'utf8');
 
 const HELP = `(() => { const g = __bc.game, T = __bc.THREE;
@@ -29,13 +32,24 @@ const HELP = `(() => { const g = __bc.game, T = __bc.THREE;
 const STORY = `(() => { const g = __bc.game, Q = g.rpg.quests, st = g.state; const M = ['mq01','mq02','mq03','mq04','mq05','mq06','mq07']; const xp = st.gainXp; st.gainXp = () => 0; try { for (const id of M) { const d = Q.def(id); if (Q.stateOf(id) !== 'active' && Q.stateOf(id) !== 'done') Q.start(d); if (Q.stateOf(id) !== 'done') Q.complete(d, undefined, true); } Q.start(Q.def('mq08')); for (let i = 0; i < 3; i++) Q.advance('mq08'); } finally { st.gainXp = xp; } st.setFlag('scene:bess', 1); st.save.level = 11; st.revive(1); return Q.objectiveIndex('mq08'); })()`;
 
 const B = await launch();
-for (const s of ['SIGINT', 'SIGTERM']) process.on(s, async () => { await B.close(); process.exit(130); });
+let sum = () => {};
+for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { console.log('time is up'); sum(); void B.close().finally(() => process.exit(130)); });
 const t0 = Date.now();
+const say = (what) => console.log(`${((Date.now() - t0) / 1000).toFixed(1)} s`, what);
+for (const name of NAMES) {
+const POSTER = POSTERS[name];
 for (const SCREEN of opt('screen', 'both') === 'both' ? ['phone', 'desktop'] : [opt('screen')]) {
 const DIR = join(OUT, `${name}-${SCREEN}-${FROM}`);
 rmSync(DIR, { recursive: true, force: true });
 mkdirSync(DIR, { recursive: true });
 const files = [];
+sum = () => {
+  if (!files.length) return;
+  execFileSync('montage', [...files, '-tile', SCREEN === 'phone' ? '7x' : '4x', '-geometry', SCREEN === 'phone' ? '300x+4+4' : '480x+4+4', '-background', '#111', join(OUT, `${name}-${SCREEN}-${FROM}.jpg`)]);
+  const poster = files.find((f) => f.endsWith(`-${POSTER}.jpg`));
+  if (poster) copyFileSync(poster, join(OUT, `poster-${name}-${SCREEN}.jpg`));
+  say(join(OUT, `${name}-${SCREEN}-${FROM}.jpg`));
+};
 let P;
 try {
   P = await B.page({ screen: SCREEN });
@@ -44,10 +58,12 @@ try {
   const film = async (label, at) => { let t = 0; for (const s of at) { await P.eval(`__s.run(${s - t}).then(() => 1)`); t = s; await shot(`${label}-${s}`); } };
   const F = PLACES[name];
   await P.open(`play&bosses=all&opening=none&lvl=${F?.lvl ?? 11}&gear`);
+  say(`${name} ${SCREEN}: the game is up`);
   await P.eval(KIT);
   await P.eval(HELP);
   if (F) {
     await goTo(P, F);
+    say('there');
     await STRIPS[name](P, F, film, FROM);
   } else if (name === 'bess') {
   console.log('step', await P.eval(STORY));
@@ -72,11 +88,10 @@ try {
     }
   }
   console.log(P.lines.filter((l) => !/favicon/.test(l)).slice(0, 8).join('\n'));
-} catch (e) { console.log('BROKE', e.message.slice(0, 900)); }
+} catch (e) { say('BROKE ' + e.message.slice(0, 900)); }
 await P?.close();
-if (files.length) execFileSync('montage', [...files, '-tile', SCREEN === 'phone' ? '7x' : '4x', '-geometry', SCREEN === 'phone' ? '300x+4+4' : '480x+4+4', '-background', '#111', join(OUT, `${name}-${SCREEN}-${FROM}.jpg`)]);
-const poster = files.find((f) => f.endsWith(`-${POSTER}.jpg`));
-if (poster) copyFileSync(poster, join(OUT, `poster-${name}-${SCREEN}.jpg`));
-console.log(join(OUT, `${name}-${SCREEN}-${FROM}.jpg`), `${Math.round((Date.now() - t0) / 1000)} s`);
+sum();
+sum = () => {};
+}
 }
 await B.close();
