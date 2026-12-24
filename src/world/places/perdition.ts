@@ -4,6 +4,7 @@
 // metres deep: the north row of buildings backs onto the cliff, the south row
 // stands half out over the drop on stilts. The sun sets down the street, so the
 // gallows pier is on the south rim where the arriving rider sees it in the sun.
+import { fieldStone } from '../props/nature';
 import { baulk, mbox, plate, quad, slab, tbox, trod } from '../props/joinery';
 import { levelOf } from '../props/packs';
 import { GHOST, lapped, mound, oldDeck, oldLeaf, oldPorch, oldRoof, oldWindow, type Hole } from './derelict';
@@ -1465,7 +1466,7 @@ function benchTrail(d: Dresser, keep: KeepOut[]): void {
   const FZ = 280.6;
   d.place(FX, FZ, 2.36, (m) => {
     m.rod([0, -0.5, 0], [0.08, 3.0, 0], 0.1, 0.08, 5, WEATHER, 0);
-    for (let k = 0; k < 5; k++) m.blob(Math.cos(k * 1.3) * 0.3, 0.07, Math.sin(k * 1.3) * 0.3, 0.2, 0.15, 0.18, 5, 2, shade(STONE, 0.8 + 0.2 * hash1(k)), 0);
+    for (let k = 0; k < 5; k++) fieldStone(m, Math.cos(k * 1.3) * 0.3, 0.07, Math.sin(k * 1.3) * 0.3, 0.2, 0.15, 0.18, shade(STONE, 0.8 + 0.2 * hash1(k)));
     m.push().translate(0.05, 2.2, 0.08).rotate(0, 0, -0.06);
     tbox(m, 0, 0, -0.03, 1.9, 0.6, 0.04, shade(ASH, 0.9));
     m.poly(
@@ -1625,7 +1626,7 @@ function coachRoad(d: Dresser, keep: KeepOut[]): void {
       m.rod([0, -0.5, 0.02], [0, -0.03, 0.4], 0.018, 0.018, 3, IRON, 0.4);
       hangLamp(d, m, 0, -0.4, 0.6, lit);
       m.pop();
-      for (let k = 0; k < 4; k++) m.blob(Math.cos(k * 1.6) * 0.28, 0.07, Math.sin(k * 1.6) * 0.28, 0.2, 0.15, 0.18, 5, 2, shade(STONE, 0.8 + 0.2 * hash1(k + x)), 0);
+      for (let k = 0; k < 4; k++) fieldStone(m, Math.cos(k * 1.6) * 0.28, 0.07, Math.sin(k * 1.6) * 0.28, 0.2, 0.15, 0.18, shade(STONE, 0.8 + 0.2 * hash1(k + x)));
     }, y);
     d.post(x, y - 0.2, z, 0.11, 2.8);
   }
@@ -1696,7 +1697,7 @@ function coachRoad(d: Dresser, keep: KeepOut[]): void {
       const r = 0.35 + rng.next() * (k < 4 ? 0.9 : 0.4);
       const a = rng.next() * Math.PI * 2;
       const q = k < 4 ? rng.next() * 0.8 : 0.8 + rng.next() * 1.9;
-      m.blob(Math.cos(a) * q, r * 0.45, Math.sin(a) * q * 0.8, r, r * 0.75, r * 0.9, 5, 3, shade(k % 3 ? STONE : SAND, 0.7 + 0.3 * rng.next()), 0);
+      fieldStone(m, Math.cos(a) * q, r * 0.45, Math.sin(a) * q * 0.8, r, r * 0.75, r * 0.9, shade(k % 3 ? STONE : SAND, 0.7 + 0.3 * rng.next()));
     }
     m.rod([-0.8, 0.3, 0.9], [1.5, 0.9, 1.5], 0.045, 0.04, 4, WEATHER, 0); // a rail post it took with it
   });
@@ -1944,16 +1945,8 @@ function leavings(d: Dresser, keep: KeepOut[]): void {
     [205.6, 269.4, 0.5],
     [158.6, 281.8, 0.4],
   ] as [number, number, number][]) {
-    d.place(x, z, hash1(x) * 6, (m) => {
-      const rng = new Rng(Math.round(x * 17 + z));
-      m.blob(0, r * 0.85, 0, r, r * 0.82, r * 0.92, 6, 3, shade(0x8a7350, 0.8 + 0.3 * rng.next()), 0);
-      for (let k = 0; k < 14; k++) {
-        const a = rng.next() * Math.PI * 2;
-        const e = (rng.next() - 0.3) * 1.4;
-        const q: P3 = [Math.cos(a) * Math.cos(e) * r * 1.2, r * 0.85 + Math.sin(e) * r * 1.15, Math.sin(a) * Math.cos(e) * r * 1.2];
-        m.rod([q[0] * 0.3, r * 0.85 + (q[1] - r * 0.85) * 0.3, q[2] * 0.3], q, 0.012, 0.006, 3, shade(0x6f5a3c, 0.8 + 0.4 * rng.next()), 0);
-      }
-    });
+    // (the pack's: made here of one six-sided lump with spines on it, it was a mine by Jubal's feet)
+    d.packs.place('tumbleweed', x, z, hash1(x) * 6, undefined, r / 0.34, { solid: false });
   }
 
   // ---- the old river stair off the east end: five steps and then air

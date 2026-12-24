@@ -3,6 +3,7 @@
 // Everything down in the Sorrow that is not the railroad or the Halt. Each
 // prop stands on the baked ground at its own spot; positions are surveyed
 // against the height map and the game's spawn / chest / post tables.
+import { fieldStone } from '../props/nature';
 import { bankRun, freightChest, hewn, scree, towerRoll, woodpile, yardPaths } from './stockade';
 import { CAMP_YARDS } from '../roads';
 import { beam, mbox, tbox, trod } from '../props/joinery';
@@ -2038,7 +2039,7 @@ function cairn(m: MeshBuilder, x: number, y: number, z: number, r: number, top: 
     const a = rng.next() * Math.PI * 2;
     const q = r * (1 - t) * (0.5 + 0.5 * rng.next());
     const s = 0.2 + 0.16 * (1 - t) + 0.08 * rng.next();
-    m.blob(x + Math.cos(a) * q, y + s * 0.5 + top * t * 0.9, z + Math.sin(a) * q, s, s * 0.62, s * 0.85, 5, 2, shade(k % 2 ? ROCK : ROCK_DK, 0.82 + 0.3 * rng.next()), 0);
+    fieldStone(m, x + Math.cos(a) * q, y + s * 0.5 + top * t * 0.9, z + Math.sin(a) * q, s, s * 0.62, s * 0.85, shade(k % 2 ? ROCK : ROCK_DK, 0.82 + 0.3 * rng.next()));
   }
 }
 
@@ -2353,7 +2354,7 @@ function sluiceClaim(d: Dresser, keep: KeepOut[]): void {
     const A: V3 = [-8.2, 5.4, pz];
     const B: V3 = [1.2, 1.17, pz];
     trod(m, A, B, 0.05, 0.09, TIMBER_LT);
-    m.blob(B[0] - 0.2, B[1] - 0.26, pz, 0.34, 0.26, 0.3, 5, 2, ROCK_DK, 0);
+    fieldStone(m, B[0] - 0.2, B[1] - 0.26, pz, 0.34, 0.26, 0.3, ROCK_DK);
     lash(m, B[0] - 0.2, B[1] - 0.1, pz, 0.12, 0.2);
     const by = h(-8.2, pz) + 1.3;
     m.rod(A, [-8.2, by + 0.4, pz], 0.012, 0.012, 3, ROPE, 0);
@@ -2703,7 +2704,7 @@ function cottonwoodGrave(d: Dresser, keep: KeepOut[]): void {
     m.blob(gx, 0.1, gz, 0.6, 0.24, 1.1, 6, 2, 0x8a6a50, 0);
     for (let k = 0; k < 12; k++) {
       const a = (k / 12) * Math.PI * 2;
-      m.blob(gx + Math.cos(a) * 0.75, 0.06, gz + Math.sin(a) * 1.25, 0.13 + 0.05 * r.next(), 0.1, 0.12, 5, 2, shade(k % 2 ? ROCK : ROCK_DK, 0.85 + 0.25 * r.next()), 0);
+      fieldStone(m, gx + Math.cos(a) * 0.75, 0.06, gz + Math.sin(a) * 1.25, 0.13 + 0.05 * r.next(), 0.1, 0.12, shade(k % 2 ? ROCK : ROCK_DK, 0.85 + 0.25 * r.next()));
     }
     trod(m, [gx, -0.2, gz - 1.5], [gx + 0.03, 1.3, gz - 1.52], 0.05, 0.045, WOOD.grey);
     tbox(m, gx + 0.02, 0.95, gz - 1.51, 0.74, 0.09, 0.05, WOOD.grey);
@@ -2797,7 +2798,7 @@ function widowsShrine(d: Dresser, keep: KeepOut[]): void {
       true,
     );
     m.pop();
-    m.blob(1.5, 0.2, 1.0, 0.42, 0.3, 0.36, 5, 2, ROCK_DK, 0);
+    fieldStone(m, 1.5, 0.2, 1.0, 0.42, 0.3, 0.36, ROCK_DK);
     m.rod([1.32, 0.52, 0.92], [1.7, 0.54, 1.1], 0.03, 0.022, 6, BRASS, 0.8);
     m.box(1.35, 0.5, 1.22, 0.16, 0.03, 0.11, 0xd8ccb4, 0);
     m.blob(1.35, 0.54, 1.22, 0.06, 0.04, 0.05, 4, 2, ROCK, 0);

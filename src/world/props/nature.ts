@@ -300,7 +300,7 @@ function block(m: MeshBuilder, rng: Rng, rx: number, ry: number, rz: number, col
   const W = o.bedded ? ring(ry * rng.range(0.4, 0.58), 1.02, 0.5, 0.5) : null;
   // the upper bed stands a little in from the lower: a ledge
   const W2 = W ? W.map((p) => [p[0] * 0.9, p[1], p[2] * 0.9] as V3) : null;
-  const dusty = mixCol(base, DUST, 0.3);
+  const dusty = mixCol(base, DUST, 0.45);
   // the upper bed: a neighbour of the lower, never a stranger to it
   const upper = o.over ? mixCol(base, o.over, 0.35) : shade(base, 1.06);
   const foot = shade(base, 0.5);
@@ -345,6 +345,22 @@ function block(m: MeshBuilder, rng: Rng, rx: number, ry: number, rz: number, col
  * on top.
  */
 export function rock(m: MeshBuilder, rng: Rng, rx: number, ry: number, rz: number, col: Col, o: RockOpts = {}): void {
+  m.grainPush(6);
+  shapeRock(m, rng, rx, ry, rz, col, o);
+  m.grainPop();
+}
+
+/**
+ * A stone somebody set at a post's foot, round a fire or on a heap: middle and half sizes as a blob's, its shape by where
+ * it lies. (As blobs of five sides they were little double pyramids.)
+ */
+export function fieldStone(m: MeshBuilder, x: number, y: number, z: number, rx: number, ry: number, rz: number, col: Col): void {
+  m.push().translate(x, y - 0.515 * ry, z);
+  rock(m, new Rng(1 + Math.round(Math.abs(x * 1310 + y * 570 + z * 3110 + rx * 9770))), rx, 1.515 * ry, rz, col, { sink: 0.32 });
+  m.pop();
+}
+
+function shapeRock(m: MeshBuilder, rng: Rng, rx: number, ry: number, rz: number, col: Col, o: RockOpts): void {
   const style = o.style ?? 'boulder';
   if (style === 'block' || style === 'slab') {
     block(m, rng, rx, ry, rz, col, { sink: o.sink, chip: !o.cheap, bedded: !o.cheap && rx > 0.8 && ry > 0.8, over: o.seam });
@@ -425,7 +441,7 @@ export function rock(m: MeshBuilder, rng: Rng, rx: number, ry: number, rz: numbe
     const nl = Math.hypot(uy * vz - uz * vy, ny, ux * vy - uy * vx) || 1;
     const up = ny / nl;
     const my = (a[1] + b[1] + c[1]) / 3;
-    let tone: RGB = shade(mixCol(base, dusty, Math.max(0, up) * 0.5), (0.88 + 0.14 * up) * rng.range(0.9, 1.1));
+    let tone: RGB = shade(mixCol(base, dusty, Math.max(0, up) * 0.9), (0.88 + 0.14 * up) * rng.range(0.9, 1.1));
     if (o.seam !== undefined && Math.abs(my - seamY) < ry * 0.14) tone = mixCol(tone, o.seam, 0.4);
     for (const p of [a, b, c]) {
       // darker toward the ground it stands in
