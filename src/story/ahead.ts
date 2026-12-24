@@ -3,6 +3,7 @@
 // the subtitle comes up is heard a third of a second after it. So: when a quest's step begins, whatever that step and the
 // next may call for.
 import { TOWN } from '../chars/folk/ready';
+import { LEARNT } from '../game/data/learnt';
 import { QUESTS } from '../game/data/quests';
 import { HEARD } from './heard';
 import { CALLS, COUNT, type Call } from './roll';
@@ -66,7 +67,9 @@ const SHOUTS: Readonly<Record<string, string>> = {
 export const HAILS = 65;
 export function shoutsOf(defId: string): string[] {
   const n = SHOUTS[defId];
-  return n ? SCRIPT.filter((l) => l.id.startsWith(`${n}.`)).map((l) => l.id) : [];
+  // (and what the drifter has learnt of him, said after a third fall)
+  const learnt = LEARNT[defId];
+  return [...(n ? SCRIPT.filter((l) => l.id.startsWith(`${n}.`)).map((l) => l.id) : []), ...(learnt ? [learnt] : [])];
 }
 
 const nextOf = (step: string): string => {
