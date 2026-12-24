@@ -325,7 +325,10 @@ export const SPAWN_REGIONS: SpawnRegion[] = [
   region('sorrow', '10-12', [
     // east of the Widow
     camp('narrows', 392, 196, [BRU, SHO, SHO, LOO], { y: 18 }),
-    pack('narrows_wyrms', 378, 214, [CWY, CWY], { y: 18, r: 3 }),
+    // (the bench below the Narrows, where his poster says: he fights in a ring of fire, and wants 11 m clear round him.
+    // He was on a shelf under a cliff; the wyrmlings that were here have that)
+    named('lariat_lou', 374, 215, 'elite_lariat_lou', [RID, RID], { y: 18, r: 4 }),
+    pack('narrows_wyrms', 319, 233, [CWY, CWY], { y: 17, r: 3 }),
     camp('east_bank', 366, 242, [BRU, SHO, RID], { y: 18, r: 3 }),
     camp('basin_camp', 354, 276, [LOO, SHO, BRU], { y: 18 }),
     // (down river of Rosa's camp, 46 m from the way to the foot of the climbing rope: whoever comes to learn the climb has it to themselves)
@@ -336,7 +339,6 @@ export const SPAWN_REGIONS: SpawnRegion[] = [
     // round Brasscap Halt and Widow's Bend
     pack('halt_wyrms', 326, 160, [DWY, DWY], { y: 18, r: 3 }),
     // (Lou and the rail guards keep HALT_CLEAR off the Halt: the hub stays safe)
-    named('lariat_lou', 319, 233, 'elite_lariat_lou', [RID, RID], { y: 17, r: 4 }),
     line('rail_guards', 323, 194, 326, 204, [SHO, SHO], { y: 17, yaw: SW }),
     camp('widows_bend', 264, 270, [BRU, SHO, BRU, LOO], { y: 17 }),
     pack('bend_riders', 318, 316, [RID, RID, RID], { y: 17.9 }),

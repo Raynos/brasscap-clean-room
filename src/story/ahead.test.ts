@@ -38,7 +38,8 @@ describe('people fetched ahead', () => {
 describe('lines fetched ahead', () => {
   it('knows whose every shout in a fight is', () => {
     const bosses = new Set(ENEMIES.flatMap((d) => shoutsOf(d.id)));
-    expect(SCRIPT.filter((l) => /^5\d\./.test(l.id) && !bosses.has(l.id)).map((l) => l.id)).toEqual([]);
+    // (58 is what the drifter says to themselves after a third fall, whoever it was: boss-again.ts)
+    expect(SCRIPT.filter((l) => /^5[0-79]\./.test(l.id) && !bosses.has(l.id)).map((l) => l.id)).toEqual([]);
     // (a common foe's are those of his voice: it is all fetched when he is near, and two voices of them are kept)
     const men = ENEMIES.filter((d) => d.rig === 'humanoid' && !d.boss && !shoutsOf(d.id).length);
     const near = new Set(men.flatMap((def) => [0, 1, 2, 3].flatMap((x) => [...inVoice([...spotLines(def), ...leaveLines(def)], { def, homeX: x, homeZ: 0 })])));

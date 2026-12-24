@@ -17,4 +17,7 @@ export const BOSS_ON = {
   lou: all,
   /** She is seen whole by the river, and takes the coach (queen-sight.ts, queen-lift.ts). */
   queen: true,
+  lou: true,
+  /** He shuts his own valve, and the silver comes down (crowe-boil.ts). */
+  crowe: true,
 };
