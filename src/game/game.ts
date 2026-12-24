@@ -731,7 +731,7 @@ export class Game {
         }
         await built;
         void finishPacks().then(() => performance.mark('boot:detail'));
-        await terrain.finishGround(() => (this.waiting ? 40 : 4));
+        await terrain.finishGround(() => (this.waiting ? 40 : 7));
         publish();
         performance.mark('boot:country');
         this.gfx.keep = new WorldKeep(this.world.group, terrain.group);

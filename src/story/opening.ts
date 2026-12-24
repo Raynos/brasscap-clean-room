@@ -31,6 +31,9 @@ const DUST = 0.5;
 const HAZE = 0.0016;
 /** Which cars the lookouts stand on (from the engine: 0), and how far along. */
 const LOOKOUTS: readonly [car: number, z: number][] = [[5, 0.5], [3, 0], [2, 1]];
+/** Whoever is at the engine before the country is in holds the tender till it is: at most so many more come at them, from
+ *  this car (too far back to be seen through the gust), so long after the one before is down (s). */
+const MORE = { most: 4, car: 5, z: 0.5, after: 2.5 } as const;
 
 /** The tops of the freight on a flatcar that one can spring from, front to back (rolling.ts `cargo`): x, y, z on the car. */
 const CASES: readonly (readonly [number, number, number])[] = [[-0.4, 1.86, 1.9], [0.6, 1.75, -2.2]];
@@ -322,6 +325,41 @@ export class Opening {
   }
   private leapt = -1;
 
+  /** Does the bank stand, and all there is round it? What comes after the hand on the cord is played there. */
+  private get landed(): boolean {
+    const g = this.g;
+    return !g.terrain?.finishGround && (!g.late || g.late.solid);
+  }
+
+  /** Is the tender being held till then; how many more have come; and how long nobody has (s). */
+  private holding = false;
+  private more = 0;
+  private lullFor = 0;
+
+  /** On a slow line somebody quick is at the engine before the country is there. The story waits for it in play: a black picture in the middle of it looked like a crash. */
+  private holdOn(dt: number): void {
+    const g = this.g;
+    if (!this.holding) {
+      this.holding = true;
+      // (nobody need call them to the engine now: they are at it)
+      this.urged = true;
+      this.st.page.hint('Hold the tender', 'They are coming over the roofs', 4);
+    }
+    this.fighters = this.fighters.filter((m) => !m.dead && !m.gone);
+    if (this.fighters.length) {
+      this.lullFor = 0;
+      const p = g.player.pos;
+      this.comer ??= this.fighters.reduce((a, b) => (b.wpos.distanceToSquared(p) < a.wpos.distanceToSquared(p) ? b : a));
+      return;
+    }
+    if ((this.lullFor += dt) < MORE.after || this.more >= MORE.most) return;
+    this.more++;
+    this.lullFor = 0;
+    const v = g.train.vehicles[MORE.car]!;
+    const m = g.mobs.spawn('tin_cutthroat', 0, v.frame.y, MORE.z, 0, { frame: v.frame, camp: 'opening', level: 1, rare: false });
+    if (m) this.fighters.push(m);
+  }
+
   /** Runs after the train has carried everybody. */
   update(dt: number): void {
     if (!this.on) {
@@ -406,7 +444,10 @@ export class Opening {
     }
 
     // ---- the tender
-    if (v && tr.vehicles.indexOf(v) <= 1 && pl.grounded) this.hand();
+    if (v && tr.vehicles.indexOf(v) <= 1 && pl.grounded) {
+      if (this.landed) this.hand();
+      else this.holdOn(dt);
+    }
   }
 
   /**

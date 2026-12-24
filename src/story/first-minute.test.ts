@@ -29,7 +29,7 @@ function roof(how = () => 'W A S D') {
     node.position.z = -(z + L / 2);
     z += L + 0.7;
     node.updateMatrixWorld(true);
-    return { node, model: m ?? { kind: 'tender', decks: [{ y: 2.7, minX: -1.3, maxX: 1.3, minZ: -3, maxZ: 2 }] }, off: 0 } as any;
+    return { node, model: m ?? { kind: 'tender', length: L, decks: [{ y: 2.7, minX: -1.3, maxX: 1.3, minZ: -3, maxZ: 2 }] }, off: 0 } as any;
   });
   const frames = cars.map((c) => ({ node: c.node, ...c.model.decks[0], minX: -0.9, maxX: 0.9 }));
   const local = (v: any, p: THREE.Vector3, out: THREE.Vector3) => v.node.worldToLocal(out.copy(p));
@@ -115,5 +115,64 @@ describe('somebody who stands still', () => {
     r.op.fighters = [{ dead: false, gone: false, wpos: r.op.g.player.pos, frame: r.frames[7] }];
     r.run(20);
     expect(r.barks).toEqual([]);
+  });
+});
+
+describe('somebody at the engine before the country is in', () => {
+  it('holds the tender against whoever comes, never in the dark; and the hand on the cord is there as soon as the bank is', () => {
+    const r = roof();
+    const hand = vi.fn(), went: unknown[] = [];
+    r.op.hand = hand;
+    Object.assign(r.op, { walked: true, holding: false, more: 0, lullFor: 0 });
+    const g = r.op.g;
+    g.terrain = { finishGround() {} };
+    g.late = { solid: false };
+    g.train.riding = r.cars[1];
+    r.cars[5].frame = r.frames[5];
+    r.cars[1].node.localToWorld(g.player.pos.set(0, 2.7, 0));
+    g.mobs.spawn = (id: string, x: number, y: number, z: number, _yaw: number, o: any) => {
+      const m: any = { id, frame: o.frame, pos: new THREE.Vector3(x, y, z), wpos: new THREE.Vector3(), dead: false, gone: false, legs: [], u: 0,
+        get going() { return this.legs.length > 0; },
+        go(l: any[]) { this.legs = [...l]; this.u = 0; },
+        setAggro() {},
+        hopTo(f: any, hx: number, hz: number) { this.frame = f; this.pos.set(hx, f.y, hz); return true; } };
+      went.push(m);
+      return m;
+    };
+    let reached = 0;
+    const step = (): void => {
+      for (const m of r.op.fighters) {
+        if (m.legs.length && (m.u += DT) >= m.legs[0].s) { m.pos.copy(m.legs.shift().to); m.u = 0; }
+        m.frame.node.localToWorld(m.wpos.copy(m.pos));
+        // (and is put down as soon as he is across)
+        if (m.frame === r.frames[1] && !m.dead) { m.dead = true; reached++; }
+      }
+    };
+    r.run(30, step);
+    expect(r.hints).toEqual(['Hold the tender. They are coming over the roofs']);
+    expect(r.barks).toEqual([]);
+    expect(reached).toBeGreaterThan(1);
+    expect(hand).not.toHaveBeenCalled();
+    r.run(90, step);
+    expect(went.length).toBeLessThanOrEqual(4);
+    // the country stands, but not the last of its rock: not yet
+    g.late.solid = true;
+    r.run(1, step);
+    expect(hand).not.toHaveBeenCalled();
+    delete g.terrain.finishGround;
+    r.run(DT, step);
+    expect(hand).toHaveBeenCalled();
+  });
+
+  it('knows nothing of it on a quick line', () => {
+    const r = roof();
+    const hand = vi.fn();
+    r.op.hand = hand;
+    r.op.walked = true;
+    r.op.g.terrain = {};
+    r.op.g.train.riding = r.cars[1];
+    r.run(DT);
+    expect(hand).toHaveBeenCalled();
+    expect(r.hints).toEqual([]);
   });
 });
