@@ -21,6 +21,8 @@ import { PIECES, shapeOf } from './props/packs';
 import { instancePieces } from './props/instance-pieces';
 import type { Board, PrintPage } from './props/prints';
 import { packGeometry, unpackGeometry, unpackReach } from './geometry-packet';
+import { during, STANDS, type Stage, type StagePlace, type StandKey, type When } from '../game/data/town-stages';
+import { Solids, type Solid } from './solids';
 
 export const CELL = 50;
 
@@ -31,7 +33,7 @@ export const CELL = 50;
 const COST_APART = typeof location !== 'undefined' && new URLSearchParams(location.search).has('cost') && new URLSearchParams(location.search).get('cost') !== 'inline';
 
 /** Construction only places solids. No builder needs a live Rapier handle. */
-export type StaticSolids = { [K in 'addBox' | 'addHull' | 'addCylinder' | 'addTrimesh']: (...args: Parameters<Physics[K]>) => void };
+export type StaticSolids = { [K in 'addBox' | 'addHull' | 'addCylinder' | 'addTrimesh']: (...args: Parameters<Physics[K]>) => unknown };
 
 /** Ground a builder lays over the baked land, in the land's own attributes. finishWorld draws it. */
 export interface Apron {
@@ -59,6 +61,8 @@ interface Watched {
   d: number;
   /** In the rock: drawn only from close. */
   rock: boolean;
+  /** There only from one stage of the story to another (`staged`). */
+  when: When | null;
   /** On a mesa top: hidden from deep in the rock under it. */
   mesa: boolean;
   minY: number;
@@ -121,7 +125,7 @@ export class Dresser {
    */
   readonly grassMat = makeLit({ wind: 0.5, wrap: 0.35, rim: 0.3, side: THREE.DoubleSide });
   /** Fixed lights to register once the scene is built (lanterns, fires). */
-  readonly lamps: { pos: THREE.Vector3; color: number; radius: number; flicker: number; intensity?: number; haloScale?: number }[] = [];
+  readonly lamps: { pos: THREE.Vector3; color: number; radius: number; flicker: number; intensity?: number; haloScale?: number; when?: When }[] = [];
   /** Where flames burn (the effects system puts fire and smoke here). */
   readonly fires: THREE.Vector3[] = [];
   /** Slopes of loose ground, drawn with the terrain's material. */
@@ -135,7 +139,7 @@ export class Dresser {
   private moving = new Map<string, MeshBuilder>();
 
   constructor(
-    readonly physics: StaticSolids,
+    public physics: StaticSolids,
     readonly ground: Ground,
     prints?: PrintPage,
   ) {
@@ -146,6 +150,51 @@ export class Dresser {
     this.stiffMat.uniforms.uTint!.value.setScalar(0.8);
   }
 
+  // ------------------------------------------------------------ what comes and goes with the story
+  /** The stage each changing place shows now (game/data/town-stages.ts). */
+  readonly stages: Record<StagePlace, Stage> = { street: 1, halt: 1, hill: 1 };
+  /** Is a thing there at the stage its place shows? */
+  now(w: When): boolean {
+    return during(w, this.stages[w.place]);
+  }
+  /** What is solid only while its thing is there. Never in the physics when the world's stamp is taken: a save's spot outlives a stage. */
+  readonly stagedSolids: { when: When; list: Solid[] }[] = [];
+  /** Keys built, for the test that the table and the builders agree. */
+  readonly stagedKeys = new Set<StandKey>();
+  private staging = '';
+
+  /**
+   * Build a thing that is there only while the table says so (game/data/town-stages.ts `STANDS`). `fn` builds as
+   * ever: what it models goes into cells of its own, which are not drawn, cast or lettered at another stage, and
+   * are drawn in one set-up with the rest of the world when they are (blocks.ts, render/bunch.ts). `solids`:
+   * 'staged' come and go with it; 'always' are part of the world from the start (the first of two coats of one
+   * house); 'none' are left out (its second coat). A lamp's light comes and goes; no fires in here.
+   */
+  staged(key: StandKey, fn: () => void, solids: 'staged' | 'always' | 'none' = 'staged'): void {
+    if (this.staging) throw new Error(`${key} is built inside another staged thing`);
+    this.stagedKeys.add(key);
+    const when: When = STANDS[key];
+    const real = this.physics;
+    const own = new Solids();
+    const lamp = this.lamps.length;
+    this.staging = `@${when.place}${when.from}-${when.to}|`;
+    this.packs.prints.when = when;
+    if (solids !== 'always') this.physics = own;
+    try {
+      fn();
+    } finally {
+      this.staging = '';
+      this.packs.prints.when = null;
+      this.physics = real;
+    }
+    for (let i = lamp; i < this.lamps.length; i++) this.lamps[i]!.when = when;
+    if (solids === 'staged' && own.list.length) this.stagedSolids.push({ when, list: own.list });
+  }
+  private static whenOf(key: string): When | null {
+    const m = /^@([a-z]+)(\d)-(\d)\|/.exec(key);
+    return m && { place: m[1] as StagePlace, from: +m[2]! as Stage, to: +m[3]! as Stage };
+  }
+
   /**
    * The cell builder with its transform set to a spot in the world. Model in
    * local space (x right, y up, z = facing), then call `done(m)`.
@@ -153,7 +202,7 @@ export class Dresser {
   at(x: number, z: number, yaw = 0, y?: number, scale = 1): MeshBuilder {
     const top = this.ground.heightAt(x, z);
     const gy = y ?? top;
-    const key = cellKey(x, z, this.rockAt(x, gy, z, top), CELL, gy);
+    const key = this.staging + cellKey(x, z, this.rockAt(x, gy, z, top), CELL, gy);
     let m = this.cells.get(key);
     if (!m) this.cells.set(key, (m = new MeshBuilder()));
     m.field = this.packs;
@@ -665,7 +714,8 @@ export class Dresser {
       this.retire.bindSpans(spans, mesh);
       this.hinges.bindSpans(leaves, mesh);
       const rock = key.endsWith(',r');
-      const source = key.includes('|') ? key.slice(0, key.indexOf('|')) : null;
+      const when = Dresser.whenOf(key);
+      const source = !when && key.includes('|') ? key.slice(0, key.indexOf('|')) : null;
       mesh.userData.cost = source ?? 'props';
       castsStatic(mesh, mesh.geometry.boundingSphere!);
       if (rock) castsFarOnly(mesh);
@@ -673,8 +723,8 @@ export class Dresser {
       // a cell of nothing but what is not drawn far (stones on a bare butte top) is a far block of
       // its own kind: in with the rest, it would make a lone cell's block one to draw whole
       if (rock) blocks.alone(p);
-      else blocks.add(source ? `cell:${source}` : base ? 'cell' : 'cell far', p);
-      this.watch(mesh, p, mesh.geometry.boundingSphere!, mesh.geometry.boundingBox!, Infinity, rock);
+      else blocks.add(source ? `cell:${source}` : when ? key.slice(0, key.indexOf('|')) : base ? 'cell' : 'cell far', p);
+      this.watch(mesh, p, mesh.geometry.boundingSphere!, mesh.geometry.boundingBox!, Infinity, rock, when);
       stands(mesh);
       this.group.add(mesh);
       tris += shape.indices.length / 3;
@@ -737,7 +787,9 @@ export class Dresser {
     const casts = (o: THREE.Object3D) => castsStatic(o, (o as THREE.InstancedMesh).boundingSphere ?? (o as THREE.Mesh).geometry.boundingSphere!);
     for (const whole of blocks.build((group) =>
       group === 'cell' || group === 'cell far'
-        ? { type: 'mesh', made: casts }
+        ? { type: 'mesh', made: casts, share: group === 'cell' ? 'cells' : undefined }
+        : group.startsWith('@')
+          ? { type: 'mesh', made: casts, share: 'cells' }
         : group.startsWith('cell:')
           ? { type: 'mesh', made: (o) => (casts(o), (o.userData.source = group.slice(5))) }
           : { type: 'instanced', made: this.kinds.get(group.slice(5))!.shadow ? casts : undefined },
@@ -770,11 +822,11 @@ export class Dresser {
    * Note a built cell for the cull. (A cell in the rock casts no near shadow,
    * above: nothing ever reads it, cull-logic.ts. The far, static map keeps it.)
    */
-  private watch(o: THREE.Object3D, p: Piece | null, s: THREE.Sphere, b: THREE.Box3, d: number, rock: boolean): void {
+  private watch(o: THREE.Object3D, p: Piece | null, s: THREE.Sphere, b: THREE.Box3, d: number, rock: boolean, when: When | null = null): void {
     if (rock) o.userData.deep = true; // (render/letgo.ts gives its graphics memory back)
     const mesa = !rock && b.min.y >= MESA_TOP;
-    if (d === Infinity && !rock && !mesa) return;
-    this.watched.push({ o, p, c: s.center.clone(), r: s.radius, d, rock, mesa, minY: b.min.y });
+    if (d === Infinity && !rock && !mesa && !when) return;
+    this.watched.push({ o, p, c: s.center.clone(), r: s.radius, d, rock, when, mesa, minY: b.min.y });
   }
 
   /**
@@ -787,7 +839,7 @@ export class Dresser {
     const sky = this.ground.skyAt ? this.ground.skyAt(cam.x, cam.y, cam.z) : 1;
     for (const f of this.watched) {
       const dist = f.c.distanceTo(cam);
-      const want = dist - f.r < f.d && (!f.rock || rockSeen(dist, f.r));
+      const want = (!f.when || this.now(f.when)) && dist - f.r < f.d && (!f.rock || rockSeen(dist, f.r));
       const sees = !f.mesa || !mesaHidden(f.minY, cam.y, sky);
       if (f.p) {
         f.p.want = want;

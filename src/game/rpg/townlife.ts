@@ -18,6 +18,7 @@ import { ROADS } from '../../world/roads';
 import type { Game } from '../game';
 import { numberOf, voiceOfLook } from '../../story/small-talk';
 import { remarkSecs } from '../../story/voices';
+import type { Stage } from '../data/town-stages';
 import { streetLimit } from '../extras/town-talk';
 import { riderPost } from '../horse-logic';
 import type { Tag, Tags } from './tags';
@@ -25,6 +26,7 @@ import {
   alongTrip,
   lineFor,
   DOORS,
+  doorOpens,
   DRIFTERS,
   drifterShown,
   giveWay, stepAside,
@@ -106,6 +108,7 @@ export class TownLife {
   readonly drifters: Drifter[] = [];
   /** Doors whose way to the street is clear (checked once the world is solid). */
   private doors: number[] | null = null;
+  private doorsFor: Stage = 1;
   private showT = 0;
   private frame = 0;
   private readonly speaker: Tag;
@@ -193,7 +196,7 @@ export class TownLife {
     this.alarm.tick(dt, fighting && inTown ? p : undefined);
     const alarm = inTown && this.alarm.remaining ? this.alarm : undefined;
     this.workers ??= roomStaff();
-    this.workers?.update(g.gfx.scene, p, dt, !!alarm, alarm, g.world?.dresser.hinges);
+    this.workers?.update(g.gfx.scene, p, dt, !!alarm, alarm, g.world?.dresser.hinges, (w) => g.world.dresser.now(w));
     this.updateFolk(dt, inTown, !!alarm);
     if (this.speaking) {
       if (g.time >= this.until || !this.speaking.out || fighting || alarm) {
@@ -208,10 +211,22 @@ export class TownLife {
   // ------------------------------------------------------------------ townsfolk
 
   /** The doors a body can walk out of: ground under the step and a clear line to the lane. */
+  private openDoors(): number[] {
+    // (a street that has come to another stage has other doors to come out of)
+    if (!this.doors || this.doorsFor !== this.stage) {
+      this.doorsFor = this.stage;
+      this.doors = this.clearDoors();
+    }
+    return this.doors;
+  }
+  private get stage(): Stage {
+    return this.game.world?.dresser.stages.street ?? 1;
+  }
   private clearDoors(): number[] {
     const ph = this.game.physics;
     const ok: number[] = [];
     DOORS.forEach((d, i) => {
+      if (!doorOpens(d, this.stage)) return;
       const gy = ph.groundY(d.x, TOWN.y + 3, d.z, 6);
       if (!(gy > -Infinity)) return;
       const lane = d.x < 228 ? MAIN_STREET.laneW : MAIN_STREET.laneE;
@@ -231,11 +246,10 @@ export class TownLife {
       }
       return;
     }
-    this.doors ??= this.clearDoors();
-    const doors = this.doors;
+    const doors = this.openDoors();
     if (doors.length < 2) return;
     const p = g.player.pos;
-    const limit = streetLimit(g.train);
+    const limit = streetLimit(g.train, this.stage);
     for (const f of this.folk) {
       if (!f.out) {
         // Keep returns staggered even if the last shot came long after the first.
@@ -349,13 +363,13 @@ export class TownLife {
 
   /** The street as it is at any hour, for whoever comes on it by a cut: people already on their way, some of it walked. */
   peopled(n: number): void {
-    this.doors ??= this.clearDoors();
-    if (this.doors.length < 2) return;
-    const most = Math.min(n, streetLimit(this.game.train));
+    const doors = this.openDoors();
+    if (doors.length < 2) return;
+    const most = Math.min(n, streetLimit(this.game.train, this.stage));
     for (const f of this.folk) {
       if (f.out) continue;
       if (this.outCount >= most) return;
-      this.goOut(f, this.doors);
+      this.goOut(f, doors);
       let left = lineLength(f.path) * (0.15 + 0.55 * rand());
       while (f.leg < f.path.length) {
         const to = f.path[f.leg]!;
