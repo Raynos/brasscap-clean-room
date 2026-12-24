@@ -3,7 +3,7 @@
 name: tests
 on:
   push:
-    branches: ['v3/fps-next', 'v31/**', 'ci/**']
+    branches: ['main', 'v3/fps-next', 'v31/next', 'ci/**']
   workflow_dispatch:
 permissions:
   contents: read
