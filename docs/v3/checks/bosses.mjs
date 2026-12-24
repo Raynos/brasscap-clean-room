@@ -97,6 +97,8 @@ try {
       for (let t = 0; t < MAX; t += 5) {
         res = JSON.parse(await P.eval(`(async () => { await __k.run(5, __D.tick); const D = __D, b = D.boss(), g = __bc.game; return JSON.stringify({ on: D.on, dead: D.dead, secs: +(D.T - D.t0).toFixed(0), deaths: D.deaths, falls: D.falls, longest: +Math.max(D.longest, D.wait).toFixed(1), waitAt: D.waitAt, waits: D.waits, underShare: +(D.under / Math.max(1, D.T - D.t0)).toFixed(2), shutShare: +(D.shut / Math.max(1, D.T - D.t0)).toFixed(2), sightShare: +(D.seen / Math.max(1, D.T - D.t0)).toFixed(2), kinds: D.kinds, stage: D.stage, rope: D.rope, hp: D.hp, hero: g.state.hp + '/' + g.state.maxHp, bossHp: b ? +(b.hp / b.maxHp).toFixed(2) : null, blows: __k.hits.length, unwarned: __k.hits.filter((h) => h.warned < 0.5).length, at: g.player.pos.toArray().map(Math.round), rolls: __k.B.rolls, log: __k.log.slice(-6) }); })()`));
         if (t % 15 === 0 && shots < 14) { shots++; await P.shot(join(OUT, 'bosses', `${name}-${String(t).padStart(3, '0')}.jpg`), { px: 1, quality: 72 }); }
+        // (kept as it goes: a long fight may run out of its seat)
+        put(name + (SCREEN === 'phone' ? '' : '_' + SCREEN), { ...res, wall: Math.round((Date.now() - t0) / 1000) });
         if (res.dead || res.deaths >= 3 || (!res.on && t > 40)) break;
       }
       res.wall = Math.round((Date.now() - t0) / 1000); res.load = load(); res.lines = P.lines.filter((l) => !/favicon|index count of 0|solid crowds/.test(l)).slice(0, 5);

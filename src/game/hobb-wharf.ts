@@ -292,13 +292,16 @@ export class HobbWharf implements System {
     pl.yaw = Math.atan2(to.x - at.x, to.z - at.z);
   }
 
+  /** From where she lit it toward the lens. */
+  private readonly away = Math.atan2(85.4 - 89.2, 329.6 - 330.6);
+
   private readonly turn: Intro = {
     boss: ID, name: '', sub: '', long: 4.4, named: Infinity,
     begin: (m) => {
       const r = ROWS[0]!;
       this.beat = 0;
       this.put(m, { x: 89.2, z: 330.6 }, r.from);
-      this.stand({ x: 89.6, z: 339.2 }, { x: 94, z: 333 });
+      this.stand({ x: 89.4, z: 336.6 }, { x: 94, z: 333 });
       this.light(MATCH.runs);
       m.body.attack({ kind: 'throw', windup: 0.5, recover: 0.5, fuse: 9, radius: 0, mult: 0 });
       this.g.sound.cue('fuse_light', m.wpos);
@@ -315,8 +318,9 @@ export class HobbWharf implements System {
       } else {
         this.beat = 2;
         const k = (t - 1.42) / 3;
-        // from over her end of it: him, and the side of her house going up one after another
-        s.look(_a.set(84.4 - k * 0.8, DECK.y + 4.6 + k * 0.5, 342.6), _b.set(93, DECK.y + 0.9, 334.2), 54, 74, was !== 2);
+        // she has turned her back on it, and the side of her own house goes up behind her
+        s.look(_a.set(85 - k * 0.25, DECK.y + 0.95 + k * 0.25, 329.1 - k * 0.1), _b.set(93.6, DECK.y + 2.5, 334), 50, 70, was !== 2);
+        m.yaw += Math.atan2(Math.sin(this.away - m.yaw), Math.cos(this.away - m.yaw)) * Math.min(1, dt * 7);
         if (t > 2.4 && t - dt <= 2.4) m.body.stagger(0);
       }
     },
