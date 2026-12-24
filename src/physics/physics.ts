@@ -57,10 +57,28 @@ const IDENT = { x: 0, y: 0, z: 0, w: 1 };
 /** Triangles of far rock made solid in one step, once there is one chunk in it. */
 const STEP_TRIS = 3000;
 
+/** A stretch of a piece's triangles, with only the points they have. */
+function partOf(c: TerrainChunk, from: number, to: number): [Float32Array, Uint32Array] {
+  const of = new Map<number, number>();
+  const ends = new Uint32Array(to - from);
+  for (let i = from; i < to; i++) {
+    const v = c.indices[i]!;
+    let n = of.get(v);
+    if (n === undefined) of.set(v, (n = of.size));
+    ends[i - from] = n;
+  }
+  const points = new Float32Array(of.size * 3);
+  for (const [v, n] of of) for (let k = 0; k < 3; k++) points[n * 3 + k] = c.positions[v * 3 + k]!;
+  return [points, ends];
+}
+
 export class Physics {
   world!: RAPIER.World;
   private ray!: RAPIER.Ray;
-  private chunkColliders = new Map<TerrainChunk, RAPIER.Collider>();
+  /** The rock that is solid; on a phone a large piece is so in several parts. */
+  private chunkColliders = new Map<TerrainChunk, RAPIER.Collider[]>();
+  /** The piece that is being made solid, and how much of its list is. */
+  private making: { c: TerrainChunk; cols: RAPIER.Collider[]; at: number } | null = null;
   private chunks: TerrainChunk[] = [];
   private pending: TerrainChunk[] = [];
   /** Arbitrary data attached to colliders (platform owners, surface kinds). */
@@ -134,11 +152,14 @@ export class Physics {
         if (blocking && d < near) this.addChunk(c);
         else this.pending.push(c);
       } else if (has && d > drop) {
-        const col = this.chunkColliders.get(c)!;
-        this.terrainHandles.delete(col.handle);
-        this.world.removeCollider(col, false);
+        this.soften(this.chunkColliders.get(c)!);
         this.chunkColliders.delete(c);
       }
+    }
+    // (a piece that is begun is finished first, wherever he has gone; if it is out of reach by now it goes)
+    if (this.making && !this.pending.includes(this.making.c)) {
+      this.soften(this.making.cols);
+      this.making = null;
     }
     if (this.pending.length) {
       this.pending.sort((a, b) => a.center.distanceToSquared(pos) - b.center.distanceToSquared(pos));
@@ -146,8 +167,13 @@ export class Physics {
       // largest take 5 ms each, and three of those in one step were a dropped frame)
       const most = Math.min(this.pending.length, blocking ? 6 : tier.rockMost);
       let n = 0;
+      if (this.making && !blocking) this.pending.unshift(...this.pending.splice(this.pending.indexOf(this.making.c), 1));
       for (let tris = 0; n < most; n++) {
         const c = this.pending[n]!;
+        if (!blocking && c.indices.length / 3 > tier.rockTris) {
+          if (!this.addPart(c, tier.rockTris * 3)) break;
+          continue;
+        }
         if (n && !blocking && tris > STEP_TRIS && c.center.distanceTo(pos) - c.radius > near) break;
         this.addChunk(c);
         tris += c.indices.length / 3;
@@ -160,12 +186,38 @@ export class Physics {
   }
 
   private addChunk(c: TerrainChunk): void {
-    const desc = RAPIER.ColliderDesc.trimesh(new Float32Array(c.positions), new Uint32Array(c.indices))
-      .setCollisionGroups(GROUPS_WORLD)
-      .setFriction(0.9);
-    const col = this.world.createCollider(desc);
+    // (what is left of one that was begun)
+    this.addPart(c, Infinity);
+  }
+
+  /** Make the next `most` corners' worth of a piece solid. True when all of it is. */
+  private addPart(c: TerrainChunk, most: number): boolean {
+    let m = this.making?.c === c ? this.making : null;
+    if (!m) {
+      m = { c, cols: [], at: 0 };
+      if (most < c.indices.length) {
+        if (this.making) this.soften(this.making.cols);
+        this.making = m;
+      }
+    }
+    const to = Math.min(c.indices.length, m.at + most);
+    const whole = m.at === 0 && to === c.indices.length;
+    const [points, ends] = whole ? [new Float32Array(c.positions), new Uint32Array(c.indices)] : partOf(c, m.at, to);
+    const col = this.world.createCollider(RAPIER.ColliderDesc.trimesh(points, ends).setCollisionGroups(GROUPS_WORLD).setFriction(0.9));
     this.terrainHandles.add(col.handle);
-    this.chunkColliders.set(c, col);
+    m.cols.push(col);
+    m.at = to;
+    if (to < c.indices.length) return false;
+    this.chunkColliders.set(c, m.cols);
+    if (this.making === m) this.making = null;
+    return true;
+  }
+
+  private soften(cols: RAPIER.Collider[]): void {
+    for (const col of cols) {
+      this.terrainHandles.delete(col.handle);
+      this.world.removeCollider(col, false);
+    }
   }
 
   // ------------------------------------------------------------ static props

@@ -44,6 +44,8 @@ const desk = {
   /** Pieces of the rock made solid in one step at most, and the steps between two that are far off (physics/physics.ts `streamTerrain`). */
   rockMost: 3,
   rockWait: 0,
+  /** And of a larger piece than this, so many triangles at a time. */
+  rockTris: Infinity,
   /** One in how many of the blocks in plain view is asked, each time all are, whether the land hides it now. */
   clearIn: 1,
   /** The far train is neither posed nor drawn while none of it is in the view (world/props/rolling-view.ts). */
@@ -86,7 +88,8 @@ const phone: Numbers = {
   hideIn: 4,
   clearIn: 4,
   rockMost: 1,
-  rockWait: 5,
+  rockWait: 3,
+  rockTris: 900,
   trainRests: true,
   dots: 3,
   castTo: 20,
