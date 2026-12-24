@@ -24,6 +24,7 @@ const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
 const _c = new THREE.Vector3();
 const _h = new THREE.Vector3();
+const _w = new THREE.Vector3();
 const _e = new THREE.Euler();
 
 function logShape(): THREE.BufferGeometry {
@@ -42,6 +43,8 @@ function logShape(): THREE.BufferGeometry {
 const THROWN = { off: 0.5, fire: 0.72, lands: 1.4, grey: 2, breath: 2.75, at: 1.9 } as const;
 /** His rope: tarred, and dark, not the drifter's new hemp. */
 const TARRED = new THREE.Color(0x8a6238);
+/** But the one he pulls them with is new, tan with a pale edge, and thick: on a phone nobody saw the dark one. `wide`: the loop round their waist, m. */
+const NOOSE = { tan: new THREE.Color(0xd9a860), pale: new THREE.Color(0xfff0cc), thick: 0.055, wide: 0.36, waist: 1.02 } as const;
 
 type State = 'none' | 'turn' | 'rides' | 'ring' | 'pass' | 'over' | 'pull' | 'last' | 'dying';
 
@@ -57,6 +60,9 @@ export class LouRing implements System {
   private fires: Fires | null = null;
   private log: THREE.Mesh | null = null;
   private rope: RopeLine | null = null;
+  private noose: RopeLine | null = null;
+  /** Which hip his rope comes off, -1 to 1: the one that is on his side in the picture. */
+  private hip = 1;
   private burnT = 0;
   private calm = 0;
   private beat = 0;
@@ -410,7 +416,7 @@ export class LouRing implements System {
     const g = this.g;
     this.pulls++;
     g.player.impulse.multiplyScalar(0.2);
-    this.rope!.hide();
+    this.unrope();
     g.sound.cue('lariat_snap', g.player.pos);
     if (hurt) g.vfx.dust(m.wpos, 3);
     this.to('rest');
@@ -429,8 +435,10 @@ export class LouRing implements System {
     this.sit(m, this.now + PULL.out, this.doing === 'held' ? 0.6 : PULL.pace, dt);
     if (!(m.body instanceof RiderBody)) return;
     const hand = m.body.man.human.sockets.handR.getWorldPosition(_a);
-    _h.set(pl.pos.x, pl.pos.y + 1.15, pl.pos.z);
-    const rope = (this.rope ??= new RopeLine(g.gfx.scene, 0.036, TARRED));
+    _w.set(pl.pos.x, pl.pos.y + NOOSE.waist, pl.pos.z);
+    this.toHip(_h, _w, hand, dt);
+    this.rope?.hide();
+    const rope = (this.noose ??= new RopeLine(g.gfx.scene, NOOSE.thick, NOOSE.tan, NOOSE.pale));
     const roll = pl.mode === 'roll';
     if (this.doing === 'rest') {
       if (this.atT < PULL.rest) return;
@@ -458,7 +466,7 @@ export class LouRing implements System {
       g.cam.shake(0.5);
       bus.emit('task', { by: ID, title: 'Lariat Lou', text: 'He has a rope on you! Roll twice, or shoot him' });
     } else {
-      rope.draw(hand, _h, 0.03);
+      rope.draw(hand, _h, 0.03, 1, NOOSE.wide, _w);
       if (roll && !this.rolling && ++this.rolls >= PULL.rolls) return this.slack(m);
       this.rolling = roll;
       const [dx, dz] = [m.wpos.x - pl.pos.x, m.wpos.z - pl.pos.z];
@@ -478,6 +486,22 @@ export class LouRing implements System {
     }
   }
 
+  private unrope(): void {
+    this.rope?.hide();
+    this.noose?.hide();
+  }
+
+  /** Where the rope meets the loop round `waist`: the hip on his side of the picture, or the drifter's own back hides all of it. */
+  private toHip(out: THREE.Vector3, waist: THREE.Vector3, hand: THREE.Vector3, dt: number): void {
+    const [dx, dz] = [hand.x - waist.x, hand.z - waist.z];
+    const d = Math.hypot(dx, dz) || 1;
+    const cam = this.g.gfx.camera.position;
+    const side = (waist.x - cam.x) * dz - (waist.z - cam.z) * dx >= 0 ? 1 : -1;
+    this.hip += Math.max(-dt * 5, Math.min(dt * 5, side - this.hip));
+    // (seen from above, (-z, x) is the right hand of whoever looks along (x, z))
+    out.set(waist.x - (dz / d) * NOOSE.wide * this.hip, waist.y, waist.z + (dx / d) * NOOSE.wide * this.hip);
+  }
+
   // ---------------------------------------------------------------- the ring
 
   private rides(m: Mob, dt: number): void {
@@ -490,7 +514,7 @@ export class LouRing implements System {
       this.t = 0;
       this.step = LOU.ring;
       this.now = RING.r;
-      this.rope?.hide();
+      this.unrope();
       bus.emit('task', { by: ID, title: 'Lariat Lou', text: 'Keep off the fire: it burns inward' });
       return;
     }
@@ -648,7 +672,7 @@ export class LouRing implements System {
     this.yaw = this.r;
     this.state = 'dying';
     this.t = this.calm = 0;
-    this.rope?.hide();
+    this.unrope();
     this.pulls = this.waitT = 0;
     this.fetching = false;
     this.strayT = this.idleT = 0;
@@ -702,7 +726,7 @@ export class LouRing implements System {
     },
     over: (m) => {
       if (m.body instanceof RiderBody) m.body.man.anim.stop('lasso_spin');
-      this.rope?.hide();
+      this.unrope();
       this.alone(m, false);
       this.g.cam.director.cutTo(this.yaw, -0.1);
     },
@@ -866,6 +890,7 @@ export class LouRing implements System {
         this.off = 8;
         this.c.copy(p);
       }
+      this.noose?.hide();
       this.rope ??= new RopeLine(g.gfx.scene, 0.036, TARRED);
       this.yaw = this.open(this.yaw);
       g.combat.lend('iron');
@@ -970,7 +995,7 @@ export class LouRing implements System {
     over: (m, _s, done) => {
       const g = this.g;
       this.alone(m, false);
-      this.rope?.hide();
+      this.unrope();
       g.combat.lend(null);
       g.player.anim.aim = 0;
       g.cam.director.cutTo(this.atT > THROWN.grey ? this.round : g.player.yaw, -0.1);

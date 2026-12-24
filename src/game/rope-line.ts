@@ -16,13 +16,15 @@ export class RopeLine {
   private readonly strand: Strand;
   private readonly loop: Strand;
 
-  constructor(scene: THREE.Object3D, thick = 0.06, hemp = HEMP) {
+  /** `edge`: the colour of two of its four sides; without it a shade of the first. */
+  constructor(scene: THREE.Object3D, thick = 0.06, hemp = HEMP, edge?: THREE.Color) {
     this.strand = new Strand(N, thick, 0);
     this.loop = new Strand(R, thick, N * 4);
     const col = new Float32Array((N + R) * 16);
     for (let i = 0; i < (N + R) * 4; i++) {
-      const sh = i % 2 ? 0.78 : 1;
-      col.set([hemp.r * sh, hemp.g * sh, hemp.b * sh, 0], i * 4);
+      const c = i % 2 && edge ? edge : hemp;
+      const sh = i % 2 && !edge ? 0.78 : 1;
+      col.set([c.r * sh, c.g * sh, c.b * sh, 0], i * 4);
     }
     const idx: number[] = [];
     this.strand.indices(idx);
@@ -40,15 +42,15 @@ export class RopeLine {
     scene.add(this.mesh);
   }
 
-  /** From `a` to `b`; `slack` 0 is taut; `out` 0..1 is how much of it has flown so far; `wide`: the loop at its end, m. */
-  draw(a: THREE.Vector3, b: THREE.Vector3, slack = 0.15, out = 1, wide = 0.16): void {
+  /** From `a` to `b`; `slack` 0 is taut; `out` 0..1 is how much of it has flown so far; `wide`: the loop at its end, m; `round`: what the loop lies about, if not the rope's own end. */
+  draw(a: THREE.Vector3, b: THREE.Vector3, slack = 0.15, out = 1, wide = 0.16, round?: THREE.Vector3): void {
     const dist = a.distanceTo(b) * out;
     for (let i = 0; i < N; i++) {
       const u = i / (N - 1);
       const p = this.strand.pts[i]!.lerpVectors(a, b, u * out);
       p.y -= sag(u, dist, slack);
     }
-    const e = this.strand.pts[N - 1]!;
+    const e = round ?? this.strand.pts[N - 1]!;
     for (let i = 0; i < R; i++) {
       const t = (i / (R - 1)) * Math.PI * 2;
       this.loop.pts[i]!.set(e.x + Math.cos(t) * wide, e.y + Math.sin(t * 2) * 0.04, e.z + Math.sin(t) * wide);
