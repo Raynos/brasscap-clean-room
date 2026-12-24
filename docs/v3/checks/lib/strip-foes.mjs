@@ -73,7 +73,7 @@ export const STRIPS = {
     await go(P, `await S.until(() => !g.bossStage.active, 9)`);
     const Y = `const W = g.systems.find((s) => s.tricks !== undefined), T = W.tricks, water = () => { const p = g.player.pos, t = T.butt, y = g.cam.yaw, dx = t.x - p.x, dz = t.z - p.z, n = Math.hypot(dx, dz) || 1; inj.move(-(dx * Math.cos(y) - dz * Math.sin(y)) / n, (dx * Math.sin(y) + dz * Math.cos(y)) / n); };`;
     await film('fire', [0.4, 1.5]);
-    await go(P, `${Y} await S.until(() => { S.hurt('${F.id}', 0); return T.now === 'rolls'; }, 20)`);
+    await go(P, `${Y} await S.until(() => { if (T.now === 'none' && S.boss('${F.id}').hp > S.boss('${F.id}').maxHp * 0.51) S.hurt('${F.id}', 0.5); return T.now === 'rolls'; }, 20)`);
     await film('rolls', [1.6, 2.6, 3.4]);
     await go(P, `${Y} await S.until(() => { if (T.now === 'none' && !g.bossStage.active) S.hurt('${F.id}', 0); return T.now === 'chained'; }, 50)`);
     await film('chain', [0.6, 1, 1.6, 2.3, 3]);

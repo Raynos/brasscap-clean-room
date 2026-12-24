@@ -11,8 +11,16 @@ export const ROLL = { n: 5, warns: 1.3, every: 1.05, speed: 6, near: 1.3, far: 1
 
 /** The keg on the drifter's ankle: seconds in its fuse, metres of chain, the share of their pace it takes, and how near the water is near enough. */
 export const CHAIN = { fuse: 14, long: 2, heavy: 0.62, wet: 1.7 } as const;
-/** Where her rain butt may stand, on what is left of the deck: the one that is the furthest walk is the one. */
-export const BUTTS: readonly { x: number; z: number }[] = [{ x: 90.2, z: 330 }, { x: 79.6, z: 337.6 }, { x: 90.2, z: 337.4 }, { x: 79.6, z: 332 }];
+/** The two ways across what is left of the deck, clear of the cage and the table: where the drifter finds it on his ankle, and where the rain butt stands. */
+export const WALKS: readonly { from: { x: number; z: number }; to: { x: number; z: number } }[] = [
+  { from: { x: 81, z: 336.2 }, to: { x: 90.2, z: 330 } },
+  { from: { x: 89.6, z: 330.8 }, to: { x: 79.6, z: 337.6 } },
+];
+export const BUTTS = WALKS.map((w) => w.to);
+/** Where she stands to roll them, the one furthest from the drifter. */
+export const ROLLS_FROM: readonly { x: number; z: number }[] = [{ x: 81, z: 330 }, { x: 90, z: 330 }, { x: 81, z: 340 }, { x: 89.5, z: 340 }];
+/** The cage in the middle of her deck: no shot of it is taken through the bars. */
+export const CAGE = { x: 87.5, z: 335.5, r: 1.5 } as const;
 
 export interface Row {
   /** The kegs, in the order the spark comes to them, and where the match is lit. */

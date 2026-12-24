@@ -13,9 +13,8 @@ import { bus } from '../core/events';
 import { makeLit } from '../render/lit';
 import type { Intro } from './boss-stage';
 import type { Game } from './game';
-import { BUTTS, CHAIN, DECK, offFire, ROLL } from './hobb-logic';
+import { CHAIN, DECK, ROLL, ROLLS_FROM, WALKS } from './hobb-logic';
 import type { Mob } from './mobs/mob';
-import { RopeLine } from './rope-line';
 
 const ID = 'boss_ma_hobb';
 const _a = new THREE.Vector3();
@@ -34,7 +33,19 @@ interface Keg {
   far: number;
   live: boolean;
   back: boolean;
+  /** It has been on the deck, and so can leave it. */
+  on: boolean;
 }
+
+/** One link of the chain: long enough to be seen for one from across the deck. */
+function linkShape(): THREE.BufferGeometry {
+  const m = new MeshBuilder();
+  const [w, l] = [0.055, 0.095];
+  const at: [number, number, number][] = [[-w, 0, -l], [w, 0, -l], [w, 0, l], [-w, 0, l]];
+  at.forEach((a, i) => m.rod(a, at[(i + 1) % 4]!, 0.024, 0.024, 5, i % 2 ? 0x4a4644 : 0x6a6462, 0.6));
+  return m.geometry();
+}
+const LINKS = 16;
 
 /** A rain butt, full: staves, hoops, and the sky in it. */
 function buttShape(): THREE.BufferGeometry {
@@ -58,11 +69,13 @@ export class HobbTricks {
   fuse = 0;
   private t = 0;
   private sent = 0;
+  private hopT = 0;
   private beat = 0;
   private readonly kegs: Keg[] = [];
   private mesh: THREE.InstancedMesh | null = null;
   private tub: THREE.Mesh | null = null;
-  private chain: RopeLine | null = null;
+  private chain: THREE.InstancedMesh | null = null;
+  private readonly stood = new THREE.Vector3();
   private readonly drag = new THREE.Vector3();
   private dragTurn = 0;
   private tick = 0;
@@ -78,9 +91,11 @@ export class HobbTricks {
     const mat = makeLit({});
     this.mesh = new THREE.InstancedMesh(this.shape(), mat, ROLL.n + 1);
     this.mesh.name = 'hobb rolling kegs';
+    this.chain = new THREE.InstancedMesh(linkShape(), mat, LINKS);
+    this.chain.name = 'hobb chain';
     this.tub = new THREE.Mesh(buttShape(), makeLit({}));
     this.tub.name = 'hobb rain butt';
-    for (const o of [this.mesh, this.tub]) {
+    for (const o of [this.mesh, this.chain, this.tub]) {
       o.castShadow = o.receiveShadow = true;
       o.frustumCulled = false;
       o.visible = false;
@@ -95,6 +110,23 @@ export class HobbTricks {
     this.now = 'rolls';
     this.t = this.sent = 0;
     m.hush();
+    // on her own boards, and with the length of them between her and the drifter
+    const p = this.g.player.pos;
+    const near = Math.hypot(p.x - m.wpos.x, p.z - m.wpos.z) < 6;
+    const w = m.wpos;
+    this.hopT = 0;
+    if (near || w.x < DECK.x0 + 0.6 || w.x > 91 || w.z < DECK.z0 + 0.6 || w.z > DECK.z1 - 0.6) {
+      let far = -1;
+      for (const s of ROLLS_FROM) {
+        const d = Math.hypot(s.x - p.x, s.z - p.z);
+        if (d <= far) continue;
+        far = d;
+        this.stood.set(s.x, DECK.y, s.z);
+      }
+      this.hopT = 0.75;
+      m.held = false;
+      m.go([{ to: this.stood.clone(), s: this.hopT, up: 1.5 }]);
+    }
     this.g.sound.cue('fuse_light', m.wpos);
     bus.emit('task', { by: ID, title: 'Ma Hobb', text: 'Shoot the kegs while they are near her' });
   }
@@ -105,12 +137,12 @@ export class HobbTricks {
     // (a little to one side of them and the other: standing still, two of the five go by)
     const wide = [0, 0.16, -0.14, 0, 0.1][this.sent % 5]!;
     const a = Math.atan2(p.x - m.wpos.x, p.z - m.wpos.z) + wide * Math.min(1, 9 / d);
-    const k: Keg = (this.kegs[this.sent] ??= { pos: new THREE.Vector3(), v: new THREE.Vector3(), turn: 0, far: 0, live: false, back: false });
+    const k: Keg = (this.kegs[this.sent] ??= { pos: new THREE.Vector3(), v: new THREE.Vector3(), turn: 0, far: 0, live: false, back: false, on: false });
     k.pos.set(m.wpos.x + Math.sin(a) * 1.1, DECK.y + 0.29, m.wpos.z + Math.cos(a) * 1.1);
     k.v.set(Math.sin(a) * ROLL.speed, 0, Math.cos(a) * ROLL.speed);
     k.turn = k.far = 0;
     k.live = true;
-    k.back = false;
+    k.back = k.on = false;
     this.g.combat.gongs.set(k, { pos: k.pos, radius: 0.62, deep: 0.6, struck: () => this.struck(k) });
     this.sent++;
   }
@@ -156,7 +188,7 @@ export class HobbTricks {
   private rolls(m: Mob | null, dt: number): void {
     const g = this.g;
     this.t += dt;
-    if (m && this.sent < ROLL.n) {
+    if (m && this.sent < ROLL.n && this.t > this.hopT + 0.1) {
       m.held = true;
       m.yaw = Math.atan2(g.player.pos.x - m.wpos.x, g.player.pos.z - m.wpos.z);
       const next = ROLL.warns + this.sent * ROLL.every;
@@ -176,7 +208,9 @@ export class HobbTricks {
       const p = g.player.pos;
       const near = !k.back && Math.hypot(p.x - k.pos.x, p.z - k.pos.z) < ROLL.near;
       const home = k.back && m && Math.hypot(m.wpos.x - k.pos.x, m.wpos.z - k.pos.z) < 1.8;
-      const off = k.pos.x < DECK.x0 || k.pos.x > DECK.x1 || k.pos.z < DECK.z0 || k.pos.z > DECK.z1;
+      const inside = k.pos.x > DECK.x0 && k.pos.x < DECK.x1 && k.pos.z > DECK.z0 && k.pos.z < DECK.z1;
+      const off = k.on && !inside;
+      k.on ||= inside;
       if (near || home || off || k.far > ROLL.far) this.blows(k);
     }
     if (this.sent >= ROLL.n && !live) this.end(m);
@@ -184,19 +218,15 @@ export class HobbTricks {
 
   // ------------------------------------------------------------------ the chain
 
-  /** Which of the places for the water is the furthest walk: it stands there from now on. */
-  private fetch(): void {
+  /** The way across that begins nearest to them: they stand at one end of it, the water at the other. */
+  private fetch(): { x: number; z: number } {
     const p = this.g.player.pos;
-    let far = -1;
-    for (const b of BUTTS) {
-      const y = this.g.physics.groundY(b.x, DECK.y + 1.6, b.z, 3);
-      const d = Math.hypot(b.x - p.x, b.z - p.z);
-      if (d <= far || (Number.isFinite(y) && Math.abs(y - DECK.y) > 0.4)) continue;
-      far = d;
-      this.butt.set(b.x, DECK.y, b.z);
-    }
+    const d = (w: (typeof WALKS)[number]): number => Math.hypot(w.from.x - p.x, w.from.z - p.z);
+    const way = d(WALKS[0]!) <= d(WALKS[1]!) ? WALKS[0]! : WALKS[1]!;
+    this.butt.set(way.to.x, DECK.y, way.to.z);
     this.tub!.position.copy(this.butt);
     this.tub!.visible = true;
+    return way.from;
   }
 
   readonly shackle: Intro = {
@@ -205,12 +235,10 @@ export class HobbTricks {
       const g = this.g;
       this.build();
       this.beat = 0;
+      const to = this.fetch();
       const p = g.player.pos;
-      const to = offFire(2, p.x, p.z, 1.6);
-      g.player.carry(Math.max(DECK.x0 + 1.5, to.x), DECK.y + 0.02, Math.max(DECK.z0 + 1.5, to.z), 0);
+      g.player.carry(to.x, DECK.y + 0.02, to.z, 0);
       g.player.yaw = Math.atan2(m.wpos.x - p.x, m.wpos.z - p.z);
-      this.fetch();
-      this.chain ??= new RopeLine(g.gfx.scene, 0.045);
       this.now = 'chained';
       this.fuse = CHAIN.fuse;
       const [s, c] = [Math.sin(g.player.yaw), Math.cos(g.player.yaw)];
@@ -310,9 +338,22 @@ export class HobbTricks {
     this.set(ROLL.n, at, 0.5, turn);
     this.mesh!.visible = true;
     this.mesh!.instanceMatrix.needsUpdate = true;
-    if (!linked) return this.chain?.hide();
+    this.chain!.visible = linked;
+    if (!linked) return;
     const p = this.g.player.pos;
-    this.chain!.draw(_a.set(p.x, p.y + 0.12, p.z), _s.copy(this.drag).setY(this.drag.y + 0.1), 0.25);
+    // link by link, every other one on its edge, down on to the boards between the two and up again
+    const [dx, dz] = [this.drag.x - p.x, this.drag.z - p.z];
+    const d = Math.hypot(dx, dz) || 1;
+    const slack = Math.max(0, 1 - d / CHAIN.long);
+    const yaw2 = Math.atan2(dx, dz);
+    for (let i = 0; i < LINKS; i++) {
+      const u = (i + 0.5) / LINKS;
+      const side = slack * 0.5 * Math.sin(u * Math.PI * 2);
+      _b.set(p.x + dx * u + (dz / d) * side, p.y + 0.16 - 0.12 * Math.sin(Math.min(1, u * 2) * Math.PI * 0.5) + 0.1 * u * u, p.z + dz * u - (dx / d) * side);
+      _q.setFromAxisAngle(UP, yaw2).multiply(_r.setFromAxisAngle(_s.set(0, 0, 1), i % 2 ? Math.PI / 2 : 0.2));
+      this.chain!.setMatrixAt(i, _m.compose(_b, _q, ONE));
+    }
+    this.chain!.instanceMatrix.needsUpdate = true;
   }
 
   private set(i: number, at: THREE.Vector3 | null, yaw: number, turn: number): void {
@@ -356,7 +397,7 @@ export class HobbTricks {
       this.g.combat.gongs.delete(k);
     }
     if (this.mesh) this.mesh.visible = false;
-    this.chain?.hide();
+    if (this.chain) this.chain.visible = false;
     if (tub && this.tub) this.tub.visible = false;
   }
 }
