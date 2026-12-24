@@ -32,8 +32,8 @@ export class TownStage {
   }
 
   /** The picture is black, or cut to another place: whatever is due may come now, all of it. */
-  cut(to = this.due()): void {
-    for (const p of PLACES) if (this.at(p) !== to) this.show(p, to);
+  cut(to = this.due(), places: readonly StagePlace[] = PLACES): void {
+    for (const p of places) if (this.at(p) !== to) this.show(p, to);
   }
 
   update(dt: number): void {

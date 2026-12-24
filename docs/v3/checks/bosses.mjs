@@ -35,7 +35,7 @@ const FOES = {
   thunder: { id: 'boss_old_thunder', lvl: 20, at: [334, 251, 412, 1.57], flags: ['script:queen:wakes'] },
   lou: { id: 'elite_lariat_lou', lvl: 10, at: [309, 17.4, 233, 1.57], story: 'mq06' },
   bess: { id: 'boss_bess', lvl: 11, train: 7, story: 'mq08', steps: 2, crew: true },
-  queen: { id: 'boss_silver_queen', lvl: 17, train: 5, story: 'mq13', steps: 3, gongs: true },
+  queen: { id: 'boss_silver_queen', lvl: 17, train: 5, story: 'mq13', steps: 2 },
 };
 
 /** By name: the moments in which there is most to draw. */
@@ -111,7 +111,7 @@ try {
             if (mine) { bossUp = ok; bossSeen = ok && line; }
             if (ok && (line || d < 14) && d < 60) can = true;
           }
-          if (g.combat.gongs.size) can = true;
+          if (g.queen?.lift?.target || g.queen?.lift?.state === 'last') can = true;
           if (D.on) {
             if (b?.burrowed) D.under += dt; if (b?.invulnerable) D.shut += dt; if (bossUp) D.up += dt; if (bossSeen) D.seen += dt;
             if (!can) { D.wait += dt; if (D.wait > D.longest) { D.longest = D.wait; D.waitAt = (b ? (b.burrowed ? 'under' : b.invulnerable ? 'shut' : 'out of sight') : 'gone') + ' at ' + (D.T - D.t0).toFixed(0) + ' s'; } }
@@ -129,7 +129,12 @@ try {
           if (D.mawT > ${PERSON ? 1 : 0.4}) how.aim = H.hunt.maw;
           if (H?.state === 'lost') { how.run = H.hunt.gunAt; D.lostT = (D.lostT ?? 0) + dt; }
           if (H && H.state !== D.st) { D.st = H.state; (D.states ??= []).push([H.state, +(D.T - D.t0).toFixed(1), g.state.hp]); }
-          k.fight({ gongs: ${!!F.gongs}, ...how, boss: '${F.id}', roll: ${ROLL}, person: ${PERSON}, sight: ${F.train === undefined}, stand: 16, stay: ${F.train !== undefined && !F.crew}, far: 70, first: ${!F.crew} });
+          // the Queen: where she is torn open, once the line on the glass has been read; then the brass on the empty car
+          const Q = ${name === 'queen'} ? g.queen?.lift : null;
+          D.gripT = Q?.state === 'held' || Q?.state === 'last' ? (D.gripT ?? 0) + dt : 0;
+          if (Q?.target && D.gripT > ${PERSON ? 2.5 : 0.5}) how.gong = Q.target;
+          if (Q?.state === 'last') { D.lastT = (D.lastT ?? 0) + dt; if (D.lastT > ${PERSON ? 6 : 1}) for (const [x, y] of g.combat.gongs) if (x.v === g.train.vehicles[7]) { how.gong = y; break; } }
+          k.fight({ ...how, boss: '${F.id}', roll: ${ROLL}, person: ${PERSON}, sight: ${F.train === undefined}, stand: 16, stay: ${F.train !== undefined && !F.crew}, far: 70, first: ${!F.crew} });
           ${F.crew ? `// forward along the roofs, when nobody is near
           const near = g.mobs.list.some((m) => !m.dead && m.aggro && !m.invulnerable && m.wpos.distanceTo(p) < 26); const c = g.train.riding; if (c && !near) { const y = c.yaw - g.cam.yaw; __bc.input.inject.look(-Math.max(-0.1, Math.min(0.1, Math.atan2(Math.sin(y), Math.cos(y)))), 0); __bc.input.inject.move(0, 1); D.gap = g.train.toLocal(c, p, v).z; const half = (c.model?.length ?? 9) / 2; if (D.gap > half - 1.6) __bc.input.inject.tap('jump'); }` : ''}
           if (L && Math.hypot(p.x - L[0], p.z - L[1]) > L[2]) { const y = g.cam.yaw, dx = L[0] - p.x, dz = L[1] - p.z, n = Math.hypot(dx, dz); __bc.input.inject.move(-(dx * Math.cos(y) - dz * Math.sin(y)) / n, (dx * Math.sin(y) + dz * Math.cos(y)) / n); }

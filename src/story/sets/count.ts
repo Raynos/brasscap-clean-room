@@ -206,6 +206,7 @@ export class CountSet extends SceneSet {
     for (const o of this.gone) o.scale.setScalar(0.0001);
   }
   private readonly gone = new Set<THREE.Object3D>();
+  private built = false;
   private dawn!: ReturnType<CountSet['lamp']>;
 
   /** A place on the line, `s` along it. */
@@ -328,6 +329,11 @@ export class CountSet extends SceneSet {
     const mine = t >= you && t < length + COUNT.face + COUNT.nothing;
     pl.human.root.visible = mine;
     this.dawn.light.intensity = mine ? 1.1 : 0;
+    // (under the black: the last look is at the town as they will find it. It goes back by itself, out of sight, until Ada has paid)
+    if (!this.built && t >= length + COUNT.face + 0.4) {
+      this.built = true;
+      g.townStage?.cut(4, ['street']);
+    }
     this.stand(this.spaces.get('halt')!, [YOU.x, DECK, YOU.z], YOU.yaw);
     // (not the face of the fights: the brow lets go, a breath, the word, and after it what comes up into the eyes by itself)
     if (mine) {

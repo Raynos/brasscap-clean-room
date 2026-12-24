@@ -120,9 +120,9 @@
       const d = m.wpos.distanceTo(p) + (m.def.id === how.boss ? (how.first ? -100 : 3) : 0);
       if (d < best && d < (how.far ?? 45)) { best = d; foe = m; }
     }
-    // (how.gongs: something that is shot at and is nobody, the Queen's grips on the coach, comes before anybody)
-    const gong = how.gongs && [...g.combat.gongs.values()][0];
-    if (gong) foe = { uid: 'gong', wpos: gong.pos, radius: gong.radius, center: (v) => v.copy(gong.pos) };
+    // (how.gong: something that is shot at and is nobody, the Queen's grips on the coach, comes before anybody)
+    const { gong } = how;
+    if (gong) foe = { uid: 'gong', wpos: gong.pos, radius: gong.radius ?? 1, center: (v) => v.copy(gong.pos) };
     const push = (wx, wz, k = 1) => { const y = g.cam.yaw, n = Math.hypot(wx, wz) || 1; input.inject.move((-(wx * Math.cos(y) - wz * Math.sin(y)) / n) * k, ((wx * Math.sin(y) + wz * Math.cos(y)) / n) * k); };
     if (g.state.hp < g.state.maxHp * 0.5) input.inject.tap('heal');
     // a ring under his feet: out of it
