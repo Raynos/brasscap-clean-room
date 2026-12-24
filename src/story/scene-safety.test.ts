@@ -232,9 +232,9 @@ it('the killing blow cannot stretch the roof shot or delay the four notes', () =
   expect(st.play('falls')).toBe(true);
   for (let i = 0; i < 60; i++) st.update(1 / 240);
   expect(st.director.t).toBeCloseTo(1);
-  for (let i = 60; i <= 480; i++) st.update(i < 90 ? 1 / 240 : 1 / 60);
+  for (let i = 60; i <= 700; i++) st.update(i < 90 ? 1 / 240 : 1 / 60);
   expect(at).toHaveLength(1);
-  expect(at[0]).toBeCloseTo(6.28, 1);
+  expect(at[0]).toBeCloseTo(7.4, 1);
   expect(st.director.last).toEqual({ id: 'falls', why: 'end' });
 });
 

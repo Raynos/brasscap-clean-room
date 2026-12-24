@@ -21,6 +21,7 @@ import { LiftSet } from './lift';
 import { RimSet } from './rim';
 import { RiverSet } from './river';
 import { ScalesSet } from './scales';
+import { FallsSet } from './falls';
 import { TrestleSet } from './trestle';
 import { WakesSet } from './wakes';
 import type { SceneSet } from './set';
@@ -33,7 +34,7 @@ const SETS: Record<string, new (g: Game, st: Story, def: SceneDef) => SceneSet> 
   wakes: WakesSet,
   aboard: AboardSet,
   rises: TrestleSet,
-  falls: TrestleSet,
+  falls: FallsSet,
   hand: HandSet,
   river: RiverSet,
   lift: LiftSet,
