@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { lookFor } from '../../chars/looks';
 import { SAM_ABOARD } from '../drifters';
 import { Hand } from '../props/hand';
+import { HANDS } from '../hands-ahead';
 import { Lantern } from '../props/lamp';
 import { LodeEye, scales } from '../props/lode';
 import { at, forge, painted, rivets } from '../props/plate';
@@ -20,7 +21,7 @@ export const MINE = {
 } as const;
 
 function gauntlet(): THREE.Group {
-  const hand = new Hand({ glove: 0x49332a, skin: 0x49332a, size: 1.22, cell: 0.0037 }).pose('flat');
+  const hand = new Hand(HANDS.wakes()).pose('flat');
   // Bands of brass and a row of studs across the back of the knuckles.
   const pieces = [
     painted(new THREE.CylinderGeometry(0.056, 0.041, 0.14, 24), 0x514842, 0.5, at(0, 0.068, 0)),

@@ -6,8 +6,8 @@
 import * as THREE from 'three';
 import { MOODS } from '../../chars/folk/face';
 import { castsDynamic } from '../../render/shadows';
-import { drifterOf } from '../drifters';
 import { Hand } from '../props/hand';
+import { HANDS } from '../hands-ahead';
 import { at, forge, painted, pipe, plate, rivets } from '../props/plate';
 import { metal } from '../props/stuff';
 import { Steam } from '../props/steam';
@@ -80,11 +80,10 @@ export class EmptySet extends SceneSet {
     this.inCoach = this.coach.lamps.map((l) => this.lamp([l.position.x * 0.72, l.position.y - 0.42, l.position.z], 0xffa24a, 3.3, { on: v.node, intensity: 0, flicker: 0.07 }));
 
     // ---- the door, and a hand on it
-    const me = drifterOf(g.state.getFlag('drifter')).look;
     this.door = cabDoor();
     this.door.position.set(DOOR.x, DOOR.y, DOOR.z);
     this.add(this.door, node);
-    this.hand = new Hand({ skin: me.skin, sleeve: { col: me.coatCol ?? me.shirt, from: 0.1, to: 0.66 } });
+    this.hand = new Hand(HANDS.cord(g.state.getFlag('drifter')));
     this.hand.root.position.set(DOOR.w - 0.115, -0.03, -0.075);
     // palm to the door, fingers round the bar of the handle, the arm coming from below and behind the lens
     this.hand.root.quaternion.setFromRotationMatrix(GRIP);

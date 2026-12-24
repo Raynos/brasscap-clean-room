@@ -623,6 +623,9 @@ export class Panels {
     const p = deps.player;
     this.view = { cx: p.pos.x, cz: p.pos.z, scale: 1, dpr: 1, player: p, pois: this.marks, waypoints: this.wps, pins: this.pins, selected: null, corner: { w: 64, h: 170 } };
     this.bindMap();
+    // (the sheet's two pictures are fetched and cut out in a quiet moment, not when it is first opened)
+    const fetchSheet = (): void => this.map.survey.load(() => { this.mapDirty = true; });
+    setTimeout(() => (window.requestIdleCallback ? window.requestIdleCallback(fetchSheet, { timeout: 5000 }) : fetchSheet()), 9000);
 
     // A chat or inventory event must never replace a button between
     // pointerdown and click. Release before click, after this event task.

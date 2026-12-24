@@ -6,6 +6,7 @@
 // every frame. Loops, music state, ambience and volumes set before unlock
 // are remembered and start on unlock. World is y-up; pan uses the
 // horizontal forward vector only.
+import { Core } from './core';
 import { doorContext, shutDoor } from './door';
 import { Engine, LoopProxy } from './engine';
 import { KEEP_CALLS, Lines } from './lines';
@@ -65,7 +66,7 @@ export const audio = {
         const C = ctor();
         if (!C) return;
         const ctx = doorContext() ?? new C({ latencyHint: 'interactive' });
-        eng = new Engine(ctx);
+        eng = new Engine(ctx, undefined, true);
         wake = new Waker(ctx, (up, secs) => eng?.mix.curtain(up, secs));
         eng.setVolumes(vols);
         eng.setAmbience(amb);
@@ -80,6 +81,16 @@ export const audio = {
       wake?.gesture();
     } catch {
       if (!eng) failed = true;
+    }
+  },
+
+  /** While the game loads: the sums the engine wants when it starts, if the title has a context for it. */
+  prepare(): void {
+    const ctx = eng ? null : doorContext();
+    try {
+      if (ctx) new Core(ctx);
+    } catch {
+      /* the engine will say */
     }
   },
 

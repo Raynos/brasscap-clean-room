@@ -11,6 +11,7 @@ import { castsDynamic } from '../../render/shadows';
 import type { Actor } from '../actors';
 import { SAM_ABOARD } from '../drifters';
 import { Hand, type HandLook, type HandPose, type PoseName } from '../props/hand';
+import { HANDS } from '../hands-ahead';
 import { at, forge, painted, pipe, plate, rivets } from '../props/plate';
 import { cloth, fire, glaze, metal } from '../props/stuff';
 import { Chain, cuff, rope } from '../props/things';
@@ -113,7 +114,7 @@ export class Cab {
     a.human.sockets.head!.add(band);
     // (their own right arm is out of the picture: the hand on the cord is this one)
     a.anim.after = () => a.human.rig.bones[B.armR]!.scale.setScalar(0.001);
-    this.takeCord({ skin: SAM_ABOARD.skin, sleeve: { col: 0x7a2a22, from: 0.135, rolled: true } }, true);
+    this.takeCord(HANDS.hand(), true);
     return a;
   }
 
