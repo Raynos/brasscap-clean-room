@@ -4,6 +4,7 @@
 // now and then say something to nobody in particular.
 
 import * as THREE from 'three';
+import { isAsleep, lookFrom, Pace } from '../../chars/pace';
 import { bodyOf, newBody } from '../../chars/folk/cast';
 import { HumanAnim } from '../../chars/humanAnim';
 import { occupation, workLabel } from '../../chars/townWork';
@@ -72,7 +73,7 @@ export class NpcActor {
   private settleTries = 0;
   private baseY = 0;
   private collider: Collider | null = null;
-  private acc = 0;
+  private readonly pace: Pace;
   /** Their work round (station 0 is home); fewer than two means they stand at home. */
   round: Station[] = [];
   private roundSt: RoundState | null = null;
@@ -95,6 +96,7 @@ export class NpcActor {
   constructor(def: NpcDef, index: number) {
     this.def = def;
     this.index = index;
+    this.pace = new Pace(index);
     const h = NPC_LOOKS[def.look]?.height ?? 1;
     this.tagHeight = 1.95 * h + 0.42;
     this.barkCd = 6 + ((index * 7.3) % 14);
@@ -176,6 +178,16 @@ export class NpcActor {
     h.root.rotation.y = this.yaw;
     game.gfx.scene.add(h.root);
   }
+
+  /** `seen`, but for somebody out of the picture only when they are posed or have something to say. */
+  seenTo(dt: number, game: Game): void {
+    this.late += dt;
+    const h = this.human as (Humanoid & { speaks?: boolean }) | null;
+    if (h && isAsleep(h.root) && !h.speaks) return;
+    this.seen(this.late, game);
+    this.late = 0;
+  }
+  private late = 0;
 
   /** Tell a body of V3 where it is seen from, once it is posed: its level, its face, and whom it looks at. */
   seen(dt: number, game: Game): void {
@@ -326,15 +338,12 @@ export class NpcActor {
     }
     if (this.fight || game?.duels?.active) anim.say(null);
 
+    // far ones, and those out of the picture, are posed at a share of the frames
+    const step = this.pace.step(dt, this.dist, this.pos, human.root, !game || this.talking || this.beckon || this.sits);
+    if (step < 0 && !this.pace.seen) return;
     human.root.position.copy(this.pos);
     human.root.rotation.y = this.yaw;
-    // far ones animate at a fraction of the frame rate
-    this.acc += dt;
-    const step = this.dist < 30 ? 1 : this.dist < 60 ? 2 : 4;
-    if ((frame + this.index) % step === 0) {
-      anim.update(this.acc, game?.player?.pos);
-      this.acc = 0;
-    }
+    if (step >= 0) anim.update(step, game?.player?.pos);
   }
 
   /** Count down the bark; true when it may start a new one. */
@@ -580,6 +589,7 @@ export class NpcActors {
     const p = g.player.pos;
     const eye = g.gfx.camera.position;
     this.frame++;
+    lookFrom(g.gfx.camera);
     this.barkGap -= dt;
     for (const a of this.list) {
       if (a.linger <= 0 || a.talking) continue;
@@ -636,7 +646,7 @@ export class NpcActors {
         if (line) this.barkGap = 9;
       }
       a.update(dt, p.x, p.y, p.z, this.frame, g);
-      a.seen(dt, g);
+      a.seenTo(dt, g);
     }
   }
 }
