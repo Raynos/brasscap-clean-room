@@ -3,7 +3,7 @@
 // material receives, the sun with shadow maps drawn only as often as they
 // change, and the game's lamps and flashes as real point lights.
 import * as THREE from 'three/webgpu';
-import { Fn, abs, attribute, cameraPosition, clamp, dot, float, length, max, min, mix, normalWorld, normalWorldGeometry, normalize, positionWorld, pow, select, shadowPositionWorld, smoothstep, texture3D, uniform, varying, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, abs, attribute, cameraPosition, clamp, dot, float, length, max, min, mix, normalWorld, normalWorldGeometry, normalize, positionWorld, pow, select, shadowPositionWorld, smoothstep, texture3D, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { SUN_DIR } from '../render/atmosphere';
 import { indoors, lighting, lights } from '../render/lit';
 import { LAYER_SHADOW_FAR, LAYER_SHADOW_MOVE, LAYER_SHADOW_NEAR, pickNear } from '../render/shadows';
@@ -11,6 +11,7 @@ import { APRON, ZONE } from '../world/layout';
 import { air, cloudShade, fall } from './air';
 import { onStreet } from './street';
 import { bakePools, poolLight, poolTier } from './pools';
+import { wide } from './wide';
 
 // ------------------------------------------------------------ sky visibility
 // The baked probe volume (10 m cells): how much sky a point sees, and the
@@ -20,8 +21,8 @@ const blank = new THREE.Data3DTexture(new Uint8Array([255, 0, 120, 60]), 1, 1, 1
 blank.format = THREE.RGBAFormat;
 blank.needsUpdate = true;
 const probe = texture3D(blank);
-const probeO = uniform(new THREE.Vector3());
-const probeInv = uniform(new THREE.Vector3(1, 1, 1));
+const probeO = wide(new THREE.Vector3());
+const probeInv = wide(new THREE.Vector3(1, 1, 1));
 /** 0 underground, 1 under open sky, at the fragment being shaded. */
 // (The probes cover the zone. Rock that stands past its edge read the edge cell, and where that
 // cell lay inside a cliff the rock beyond it was unlit: a black tower in the gap behind the camp.
@@ -46,7 +47,7 @@ const bounceTo = (n: any) => {
   return bounced.x.mul(a).add(bounced.y.mul(b)).add(bounced.z.mul(float(1).sub(a).sub(b)));
 };
 /** What the light has become when it comes off this rock: the sun's gold, and some of the copper. */
-const BOUNCE = uniform(new THREE.Color(4.1, 2.0, 1.45));
+const BOUNCE = wide(new THREE.Color(4.1, 2.0, 1.45));
 /**
  * The bright quarter of the evening sky, as a rock face takes it. Most of the great walls look away
  * from the sun and stand in their own shade, but not in the dark: the sky from the sun round to the
@@ -90,10 +91,10 @@ const SHELTER = vec3(0.45, 0.28, 0.55);
 /** The sky a building's upright boards give back, before their own four parts in a hundred. */
 const BOARD_SKY = vec3(0.12, 0.34, 0.42);
 
-const roomAt = positionWorld.sub(uniform(indoors.mid));
+const roomAt = positionWorld.sub(wide(indoors.mid));
 /** 0 inside the room the light knows about (render/lit.ts `indoors`), 1 out of it. */
 const outOfRoom = (() => {
-  const out = abs(roomAt).sub(uniform(indoors.half));
+  const out = abs(roomAt).sub(wide(indoors.half));
   return smoothstep(-0.05, 0, max(max(out.x, out.y), out.z));
 })();
 /**
@@ -101,18 +102,18 @@ const outOfRoom = (() => {
  * they hang inside. The sun has its own (`beam`).
  */
 export const roofed = (() => {
-  const fill = uniform(indoors.fill);
-  return mix(mix(fill.y, fill.x, smoothstep(-1, 1.1, dot(roomAt, uniform(indoors.front)))), float(1), outOfRoom);
+  const fill = wide(indoors.fill);
+  return mix(mix(fill.y, fill.x, smoothstep(-1, 1.1, dot(roomAt, wide(indoors.front)))), float(1), outOfRoom);
 })();
 /** `roofed` in the colour that light has indoors. */
-const roomFill = mix(vec3(uniform(indoors.tint)), vec3(1), outOfRoom).mul(roofed);
+const roomFill = mix(vec3(wide(indoors.tint)), vec3(1), outOfRoom).mul(roofed);
 /**
  * What the sun through a window is multiplied by (`indoors.beam`), 1 out of doors: more of it on a
  * floor, which so low a sun only grazes and which is where the shape of the window is read. (On the floor
  * and a little over it, for a rug: a lap in the window took seven suns, and a slate skirt was white.)
  */
-const onFloor = float(1).sub(smoothstep(0.35, 0.5, roomAt.y.add(uniform(indoors.half).y)));
-const beam = mix(vec3(uniform(indoors.beam)).mul(max(normalWorldGeometry.y, 0).mul(3.6).mul(onFloor).add(1)), vec3(1), outOfRoom);
+const onFloor = float(1).sub(smoothstep(0.35, 0.5, roomAt.y.add(wide(indoors.half).y)));
+const beam = mix(vec3(wide(indoors.beam)).mul(max(normalWorldGeometry.y, 0).mul(3.6).mul(onFloor).add(1)), vec3(1), outOfRoom);
 
 /** How much sky a point sees, read from the probe on the CPU: 0 underground, 1 in the open. */
 export function skyAtPoint(p: THREE.Vector3): number {
@@ -143,7 +144,7 @@ export function syncProbe(): void {
 }
 
 /** The two mouths of the train's bore, from `lighting.uMouths`. */
-const mouths = uniform(new THREE.Vector4(1e6, 1e6, 1e6, 1e6));
+const mouths = wide(new THREE.Vector4(1e6, 1e6, 1e6, 1e6));
 /** Metres across the map to the nearer mouth. */
 export const fromMouth = (wp: any) => min(length(wp.xz.sub(mouths.xy)), length(wp.xz.sub(mouths.zw)));
 /**
@@ -437,7 +438,7 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
       sh.camera.layers.set(layer);
       lw.shadow = sh;
       const node = def.radius ? new ShortShadow(lw, sh) : new SharedMapShadow(lw, sh, this.zoneMap, null);
-      return { def, lw, node, mat: uniform(sh.matrix), at: new THREE.Vector3(1e9, 0, 0), drawn: false };
+      return { def, lw, node, mat: wide(sh.matrix), at: new THREE.Vector3(1e9, 0, 0), drawn: false };
     };
     for (const def of defs) {
       const t = make(def, def.radius ? LAYER_SHADOW_NEAR : LAYER_SHADOW_FAR);

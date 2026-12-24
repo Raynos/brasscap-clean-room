@@ -14,6 +14,7 @@ import {
 } from 'three/tsl';
 import { N, air, fall, fogAmount, skyCol } from './air';
 import { skyVis } from './light';
+import { wide } from './wide';
 
 /** A uniform that follows the old material's `{ value }` every frame (objects are shared, numbers copied). */
 const follow = (u: any) => (typeof u.value === 'number' ? uniform(u.value).onRenderUpdate(() => u.value) : uniform(u.value));
@@ -23,7 +24,7 @@ type Port = (m: any, u: Record<string, any>) => void;
 /** Set by the frame: true when the scene pass writes normal and velocity beside its colour. */
 export const frame = { targets: false };
 /** How much daylight reaches the camera (1 in the open, toward 0.3 deep underground): set each frame by the base. */
-export const fxLight = uniform(1);
+export const fxLight = wide(1);
 
 /** An effect is its own light: no lamps, no haze, and nothing written to the scene's normal and velocity. */
 function glowOnly(m: any): void {

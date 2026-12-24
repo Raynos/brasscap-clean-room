@@ -6,47 +6,48 @@
 import * as THREE from 'three/webgpu';
 import {
   Fn, If, abs, atan, clamp, dot, exp, float, floor, fract, length, max, min, mix, normalWorldGeometry, normalize, pow, select, sign, sin, smoothstep, sqrt, tanh,
-  step, texture, uniform, vec2, vec3, vec4, cameraPosition, packNormalToRGB, positionWorld,
+  step, texture, vec2, vec3, vec4, cameraPosition, packNormalToRGB, positionWorld,
 } from 'three/tsl';
 import { atmo } from '../render/atmosphere';
 import { noiseTexture } from '../render/noiseTex';
 import { cloudTexture } from './detail';
 import { lighting } from '../render/lit';
 import { pickLayers } from '../world/haze';
+import { wide } from './wide';
 
 export const air = {
-  sunDir: uniform(atmo.uSunDir.value),
-  sunCol: uniform(atmo.uSunCol.value),
-  skyCol: uniform(atmo.uSkyCol.value),
-  groundCol: uniform(atmo.uGroundCol.value),
-  dust: uniform(0),
+  sunDir: wide(atmo.uSunDir.value),
+  sunCol: wide(atmo.uSunCol.value),
+  skyCol: wide(atmo.uSkyCol.value),
+  groundCol: wide(atmo.uGroundCol.value),
+  dust: wide(0),
   /** The same between the eye and what it sees: none where the eye is under rock, for no wind blows there. */
-  dustHere: uniform(0),
+  dustHere: wide(0),
   /** How far dust that no sun reaches is violet, and not the storm's amber (atmosphere.ts `uDustCool`). */
-  dustCool: uniform(0),
-  fogDensity: uniform(0.00046),
+  dustCool: wide(0),
+  fogDensity: wide(0.00046),
   /** game time, seconds */
-  time: uniform(0),
+  time: wide(0),
   /** the lens (w: 1 while it follows the drifter) and his chest: timbers on the line between them are not drawn */
-  lensAt: uniform(atmo.uLensAt.value),
-  lensTo: uniform(atmo.uLensTo.value),
+  lensAt: wide(atmo.uLensAt.value),
+  lensTo: wide(atmo.uLensTo.value),
   /** what the camera director wants out of the picture (atmosphere.ts `uLensFade`) */
-  lensFade: uniform(atmo.uLensFade.value),
+  lensFade: wide(atmo.uLensFade.value),
   /** ...and what stays in it: the ground he stands on (`uLensFoot`) */
-  lensFoot: uniform(atmo.uLensFoot.value),
+  lensFoot: wide(atmo.uLensFoot.value),
 };
 
 /** How many of the hand-placed layers of haze are drawn at once (gfx.ts sets it, before any material is built). */
 export const haze = { layers: 5 };
 /** Those layers: the heart and how thick (w), and one over the size with how much it counts (w). */
-const beds = Array.from({ length: 5 }, () => ({ at: uniform(new THREE.Vector4()), inv: uniform(new THREE.Vector4(1, 1, 1, 0)), lit: uniform(0) }));
+const beds = Array.from({ length: 5 }, () => ({ at: wide(new THREE.Vector4()), inv: wide(new THREE.Vector4(1, 1, 1, 0)), lit: wide(0) }));
 /** r: the height the sun reaches down to over each column of the country, g: the ground there (world/haze.ts `sunLine`). */
 const lineDummy = new THREE.DataTexture(new Float32Array([-1000, -1000, 0, 0]), 1, 1, THREE.RGFormat, THREE.HalfFloatType);
 lineDummy.image.data = new Uint16Array([THREE.DataUtils.toHalfFloat(-1000), THREE.DataUtils.toHalfFloat(-1000)]);
 lineDummy.needsUpdate = true;
 const sunLineMap = texture(lineDummy);
-const lineO = uniform(new THREE.Vector2());
-const lineInv = uniform(new THREE.Vector2(1, 1));
+const lineO = wide(new THREE.Vector2());
+const lineInv = wide(new THREE.Vector2(1, 1));
 const lineAt = (p: any) => sunLineMap.sample(p.xz.sub(lineO).mul(lineInv)).level(0).rg;
 /** How high a place on a wall stands over the ground before it, metres; far more than any wall where there is no level ground seven metres out. */
 export const overGround = (p: any, n: any) => {

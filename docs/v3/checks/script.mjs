@@ -43,7 +43,6 @@ function tree(head, self, frames, unit) {
 }
 
 const metrics = async (P) => Object.fromEntries((await P.send('Performance.getMetrics')).metrics.map((m) => [m.name, m.value]));
-// the page's own process: of all the renderers this browser has, the one that has worked the most
 const renderers = () => {
   const all = execFileSync('ps', ['-axo', 'pid=,ppid=,time=,command='], { maxBuffer: 1e8 }).toString().split('\n').map((l) => l.trim().split(/\s+/)).map(([pid, up, t, ...c]) => ({ pid: Number(pid), up: Number(up), t: (t ?? '0').split(':').reduce((a, b) => a * 60 + Number(b), 0), c: c.join(' ') }));
   const ours = new Set(all.filter((p) => p.up === process.pid).map((p) => p.pid));
@@ -68,21 +67,28 @@ try {
       await P.open(['play', 'opening=none', 'lvl=8', 'gear', 'horse', ...opt('q', '').split('+').filter(Boolean)].join('&'), { hold: false, frames: 30 });
       await P.eval('setInterval(() => { const g = __bc.game; g.state.save.hp = g.state.maxHp; }, 200), 1');
       await sleep(3000);
-      const pid = renderers()[0]?.pid;
+      // (of all the renderers this browser has, the one at work now: the page before this one may still be going)
+      const then = new Map(renderers().map((p) => [p.pid, p.t]));
+      await sleep(1000);
+      const pid = renderers().sort((a, b) => b.t - (then.get(b.pid) ?? 0) - a.t + (then.get(a.pid) ?? 0))[0]?.pid;
       const work = pid ? worker(pid) : null;
       for (const what of opt('do', 'stand,walk,ride,fight').split(',')) {
         const [x, z, yaw] = SPOTS[what] ?? SPOTS.stand;
-        await P.eval(`(() => { const g = __bc.game; __bc.input.inject.move(0, 0); if (g.horse.mounted) g.horse.leapFrom(); g.player.mode = 'move'; g.player.teleport(${x}, g.terrain.heightAt(${x}, ${z}) + 0.2, ${z}, ${yaw}, true); g.cam.yaw = ${yaw}; g.cam.pitch = -0.08; return 1; })()`);
+        const place = () => P.eval(`(() => { const g = __bc.game; __bc.input.inject.move(0, 0); if (g.horse.mounted) g.horse.leapFrom(); g.player.mode = 'move'; g.player.teleport(${x}, g.terrain.heightAt(${x}, ${z}) + 0.2, ${z}, ${yaw}, true); g.cam.yaw = ${yaw}; g.cam.pitch = -0.08; return 1; })()`);
+        const ways = opt('ab', '').split('|');
+        await place();
         await sleep(2000);
-        if (what === 'walk') await P.eval('__bc.input.inject.move(0, 1), 1');
+        // the same stretch for every way of it, and once before any: what it meets there is compiled by then
+        const walk = async () => { await place(); await sleep(700); await P.eval('__bc.input.inject.move(0, 1), 1'); };
+        if (what === 'walk') { await walk(); await sleep(secs * 1000 + 500); }
         if (what === 'ride') {
           await P.eval(`(async () => { const g = __bc.game, p = g.player.pos; g.horse.warp(p.x + 1.4, p.y, p.z, ${yaw}); for (let i = 0; i < 12 && !g.horse.mounted; i++) { await new Promise((r) => setTimeout(r, 300)); if (!g.horse.mounted) __bc.input.inject.tap('mount'); } __bc.input.inject.move(0, 1); return 1; })()`);
           await sleep(1500);
         }
         if (what === 'fight') await P.eval(`(() => { const g = __bc.game, p = g.player.pos; const id = g.mobs.list.find((m) => !m.dead && Math.hypot(m.pos.x - p.x, m.pos.z - p.z) < 60)?.def.id ?? 'gang_cutthroat'; for (let i = 0; i < 4; i++) { const m = g.mobs.spawn(id, p.x + Math.sin(i - 1) * 5, p.y, p.z + Math.cos(i - 1) * 5); m && g.mobs.alert(m, 1); } clearInterval(window.__hit); window.__hit = setInterval(() => __bc.input.inject.tap('attack'), 450); return id; })()`).then((id) => console.log('  against', id));
-        const ways = opt('ab', '').split('|');
         for (const way of ways.length > 1 ? [...ways, ...ways] : ['']) {
         if (way) { await P.eval(`${way}, 1`); await sleep(700); }
+        if (what === 'walk') await walk();
         const seen = [];
         let stopTrace = null;
         if (has('names')) { await P.send('Profiler.enable'); await P.send('Profiler.setSamplingInterval', { interval: 200 }); await P.send('Profiler.start'); }
@@ -94,21 +100,32 @@ try {
           stopTrace = async () => { await P.send('Tracing.end'); await done; };
         }
         await P.eval('__f.length = 0, 1');
-        const w0 = await work?.read(), n0 = await P.eval('__bc.game.gfx.stat.frames'), m0 = await metrics(P);
-        const heap0 = await P.eval('performance.memory.usedJSHeapSize');
-        await sleep(secs * 1000);
-        void heap0;
+        // Looked at in short stretches: one with a frame over 100 ms in it (a pipeline made while drawing, most times)
+        // is left out of the processor's time, and said.
+        const at = async () => ({ w: (await work?.read()) ?? [0, 0], n: await P.eval('__f.length'), m: await metrics(P) });
+        const sum = { frames: 0, w: [0, 0], m: {} };
+        let left = 0;
+        for (let a = await at(), end = Date.now() + secs * 1000; Date.now() < end; ) {
+          await sleep(400);
+          const b = await at();
+          if (Number(await P.eval(`Math.max(0, ...__f.slice(${Math.max(1, a.n)}, ${b.n}).map((v) => v[0]))`)) > 100) left++;
+          else {
+            sum.frames += b.n - a.n;
+            for (const k of [0, 1]) sum.w[k] += b.w[k] - a.w[k];
+            for (const k in b.m) sum.m[k] = (sum.m[k] ?? 0) + b.m[k] - a.m[k];
+          }
+          a = b;
+        }
         const f = JSON.parse(await P.eval('JSON.stringify(__f.slice(1))'));
-        const m1 = await metrics(P), w1 = await work?.read(), n1 = await P.eval('__bc.game.gfx.stat.frames');
         const cpu = has('names') ? (await P.send('Profiler.stop')).profile : null;
         const waste = has('waste') ? (await P.send('HeapProfiler.stopSampling')).profile : null;
         await stopTrace?.();
         if (!f.length) { console.log(`${dist} ${what}: no frame of the game's ran; stopped by ${await P.eval('JSON.stringify([...(__bc.game.stops ?? [])]) + document.visibilityState + __bc.game.state.dead')}`); await P.shot(join(OUT, `script-stopped.jpg`), { px: 1 }); continue; }
         const gap = f.map((v) => v[0]), js = f.map((v) => v[1]);
         const s = JSON.parse(await P.eval('JSON.stringify({ d: __bc.game.gfx.stat.draws, on: __bc.game.horse.mounted, mode: __bc.game.player.mode })'));
-        console.log(`${dist.replace(/.*dist-/, '').padEnd(8)} ${(what + (way ? ` ${way.slice(-14)}` : '')).padEnd(way ? 22 : 7)} script ${pick(js, 0.5)} / ${pick(js, 0.95)} / ${pick(js, 1)}   mean ${(js.reduce((a, b) => a + b, 0) / js.length).toFixed(2)}   gap ${pick(gap, 0.5)} / ${pick(gap, 0.95)} / ${pick(gap, 1)}   ${f.length} frames, ${s.d} draws, ${s.mode}`);
-        const each = (k) => ((m1[k] - m0[k]) * 1000 / (f.length + 1)).toFixed(2);
-        console.log(`${' '.repeat(9)}processor time a frame: script ${each('ScriptDuration')}, styles ${each('RecalcStyleDuration')}, layout ${each('LayoutDuration')}, all the thread does ${each('TaskDuration')}` + (work ? `; the page's process ${((w1[0] - w0[0]) / 1e6 / (n1 - n0)).toFixed(2)} million instructions, ${((w1[1] - w0[1]) / 1e6 / (n1 - n0)).toFixed(2)} million cycles` : ''));
+        console.log(`${dist.replace(/.*dist-/, '').padEnd(8)} ${(what + (way ? ` ${way.slice(-14)}` : '')).padEnd(way ? 22 : 7)} script ${pick(js, 0.5)} / ${pick(js, 0.95)} / ${pick(js, 1)}   mean ${(js.reduce((a, b) => a + b, 0) / js.length).toFixed(2)}   gap ${pick(gap, 0.5)} / ${pick(gap, 0.95)} / ${pick(gap, 1)}   ${f.length} frames, ${gap.filter((v) => v > 100).length} over 100 ms, ${s.d} draws, ${s.mode}`);
+        const n = Math.max(1, sum.frames), each = (k) => ((sum.m[k] ?? 0) * 1000 / n).toFixed(2);
+        console.log(`${' '.repeat(9)}processor time a frame: script ${each('ScriptDuration')}, styles ${each('RecalcStyleDuration')}, layout ${each('LayoutDuration')}, all the thread does ${each('TaskDuration')}` + (work ? `; the page's process ${(sum.w[0] / 1e6 / n).toFixed(2)} million instructions, ${(sum.w[1] / 1e6 / n).toFixed(2)} million cycles` : '') + ` (${n} frames${left ? `; ${left} stretches with a long frame left out` : ''})`);
         if (has('shots')) await P.shot(join(OUT, `script-${dist.replace(/\W/g, '_')}-${what}${way.replace(/\W/g, '')}.jpg`), { px: 1 });
         if (cpu) {
           const by = new Map(cpu.nodes.map((n) => [n.id, n])), t = new Map();

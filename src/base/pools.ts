@@ -11,7 +11,8 @@
 // that remain are the ones that move or die: gun flashes, dynamite, fires
 // that are lit and put out.
 import * as THREE from 'three/webgpu';
-import { Fn, float, mix, normalWorld, positionWorld, smoothstep, step, texture, uniform } from 'three/tsl';
+import { Fn, float, mix, normalWorld, positionWorld, smoothstep, step, texture } from 'three/tsl';
+import { wide } from './wide';
 
 /** Metres a texel: a lamp's pool is 10 to 20 m across, so 2 m keeps its shape without its hard edge. */
 const TEXEL = 2;
@@ -31,7 +32,7 @@ map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping;
 map.needsUpdate = true;
 
 /** 1 once a bake is in the map: the tiers that light by pools read it, the others never do. */
-export const poolsOn = uniform(0);
+export const poolsOn = wide(0);
 /** Set once at start: does this tier light its fixed lamps from the map (the phone) or as real lights. */
 export const poolTier = { on: false };
 
