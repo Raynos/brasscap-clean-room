@@ -54,6 +54,8 @@ export class LouRing implements System {
   private burnT = 0;
   private calm = 0;
   private beat = 0;
+  /** How far off he goes round for the last of it, m. */
+  private off = 8;
   private yaw = 0;
   /** Passes or pulls he has had, what he is at and since when, rolls out of this one, his health when it bit. */
   pulls = 0;
@@ -173,8 +175,8 @@ m.least = Math.ceil(m.maxHp * keeps(this.step, (this.pulls + 1) / this.many));
     const p = this.g.player.pos;
     let best = Infinity;
     let [bx, by, bz] = [p.x, p.y, p.z];
-    for (let k = 0; k < 17; k++) {
-      const d = k ? (k < 9 ? 7 : 14) : 0;
+    for (let k = 0; k < 25; k++) {
+      const d = k ? 8 * Math.ceil(k / 8) : 0;
       const [x, z] = [p.x + Math.sin(k * 0.785) * d, p.z + Math.cos(k * 0.785) * d];
       const y = d ? this.ground(x, z, p.y) : p.y;
       if (Math.abs(y - p.y) > 1.6) continue;
@@ -184,6 +186,8 @@ m.least = Math.ceil(m.maxHp * keeps(this.step, (this.pulls + 1) / this.many));
         const h = Math.abs(this.ground(x + Math.sin(a) * RING.r, z + Math.cos(a) * RING.r, y) - y);
         if (h > 2.2) bad += 2;
         else if (h > 1) bad += 0.5;
+        // (and room behind that for the lens to stand off at his shoulder: no wall at the edge of it)
+        if (i % 2 && this.ground(x + Math.sin(a) * (RING.r + 8), z + Math.cos(a) * (RING.r + 8), y) - y > 2.5) bad += 1.5;
       }
       if (bad < best) [best, bx, by, bz] = [bad, x, y, z];
     }
@@ -462,6 +466,13 @@ m.least = Math.ceil(m.maxHp * keeps(this.step, (this.pulls + 1) / this.many));
     rope.draw(_a, to, out < 1 ? 0.6 : 0.05, out);
   }
 
+  /** His rope has caught from the log, and it burns up it toward his hand. */
+  private fuse(F: Fires, m: Mob): void {
+    if (!(m.body instanceof RiderBody)) return;
+    m.body.man.human.sockets.handR.getWorldPosition(_h);
+    for (let i = 1; i <= 4; i++) F.tongue(_b.lerpVectors(this.log!.position, _h, i * 0.17), 0.62 - i * 0.08, 0.8, m.yaw + Math.PI);
+  }
+
   private flames(dt: number, m: Mob | null): void {
     const g = this.g;
     if (this.state === 'none' || this.state === 'turn') {
@@ -471,7 +482,7 @@ m.least = Math.ceil(m.maxHp * keeps(this.step, (this.pulls + 1) / this.many));
       }
       return;
     }
-    const F = (this.fires ??= new Fires(g.gfx.scene, RING.tongues + 4, 'lou ring'));
+    const F = (this.fires ??= new Fires(g.gfx.scene, RING.tongues + 8, 'lou ring'));
     F.begin(dt);
     const dying = this.state === 'dying';
     const lit = dying ? Math.PI * 2 : this.lit;
@@ -484,15 +495,16 @@ m.least = Math.ceil(m.maxHp * keeps(this.step, (this.pulls + 1) / this.many));
       const off = this.state === 'pass' && this.doing !== 'rest' ? this.from + this.way * u - this.lane.a : 9;
       const low = Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < 0.26 ? 0.22 : 1;
       this.at(u, r + 0.35 * Math.sin(i * 2.7), _a);
-      F.tongue(_a, (1.9 + 0.8 * Math.sin(i * 1.9)) * k * low, 0.12, 0.6);
+      F.tongue(_a, (2.5 + 0.75 * Math.sin(i * 1.9)) * k * low, 0.12, 0.6);
     }
     if (this.log?.visible) {
-      for (let i = 0; i < 3; i++) F.tongue(this.log.localToWorld(_b.set(0, 0, (i - 1) * 0.8)), 0.9, 0.7, this.log.rotation.y + Math.PI);
+      for (let i = 0; i < 3; i++) F.tongue(this.log.localToWorld(_b.set(0, 0, (i - 1) * 0.8)), 1.5, 0.7, this.log.rotation.y + Math.PI);
+      if (this.state === 'rides' && m) this.fuse(F, m);
       F.reek(g.vfx, this.log.position, 1.2, 0.06);
       if (this.state !== 'rides') this.log.visible = this.state !== 'last' && !dying;
     }
     const u = ((this.t * 5.3) % 1) * lit;
-    F.reek(g.vfx, this.at(u, r, _b), 1.4, 0.12);
+    F.reek(g.vfx, this.at(u, r, _b).setY(_b.y + 1), 3.2, 0.06);
     F.end();
     // ---- whoever runs into it, on foot or behind it
     if (!m || dying || g.bossStage.active || g.state.dead) return;
@@ -615,14 +627,15 @@ m.least = Math.ceil(m.maxHp * keeps(this.step, (this.pulls + 1) / this.many));
         g.cam.shake(0.2);
       }
       if (went) g.vfx.dust(m.wpos, 2);
-      const F = (this.fires ??= new Fires(g.gfx.scene, RING.tongues + 4, 'lou ring'));
+      const F = (this.fires ??= new Fires(g.gfx.scene, RING.tongues + 8, 'lou ring'));
       F.begin(dt);
-      for (let i = 0; i < 3; i++) F.tongue(this.log!.localToWorld(_b.set(0, 0, (i - 1) * 0.8)), 1, went ? 0.7 : 0.1, this.log!.rotation.y + Math.PI);
+      this.fuse(F, m);
+      for (let i = 0; i < 3; i++) F.tongue(this.log!.localToWorld(_b.set(0, 0, (i - 1) * 0.8)), 1.5, went ? 0.7 : 0.1, this.log!.rotation.y + Math.PI);
       const lit = u - RING.behind;
       for (let i = 0; i < RING.tongues; i++) {
         const w = ((i + 0.5) / RING.tongues) * Math.PI * 2;
         if (w > lit) break;
-        F.tongue(this.at(w, RING.r, _b), Math.min(1.9 + 0.8 * Math.sin(i * 1.9), (lit - w) * 4 + 0.3), 0.12, 0.6);
+        F.tongue(this.at(w, RING.r, _b), Math.min(2.5 + 0.75 * Math.sin(i * 1.9), (lit - w) * 5 + 0.4), 0.12, 0.6);
       }
       F.end();
       const was = this.beat;
@@ -707,7 +720,7 @@ m.least = Math.ceil(m.maxHp * keeps(this.step, (this.pulls + 1) / this.many));
   };
 
   private readonly finish: Finish = {
-    boss: ID, at: LOU_AT.last, label: 'Throw', sub: 'Your rope against his', sting: 'lou_finish', kill: 1.4, end: 3.5,
+    boss: ID, at: LOU_AT.last, label: 'Throw', sub: 'Your rope against his', sting: 'lou_finish', kill: 2.15, end: 4.4,
     ready: () => this.step === LOU.spent && this.g.player.grounded && this.state !== 'dying',
     begin: (m) => {
       const g = this.g;
@@ -715,6 +728,13 @@ m.least = Math.ceil(m.maxHp * keeps(this.step, (this.pulls + 1) / this.many));
       this.beat = 0;
       const p = g.player.pos;
       this.yaw = Math.atan2(m.wpos.x - p.x, m.wpos.z - p.z);
+      if (this.state === 'ring') {
+        // (stood in the middle of it, him going round on the other side of the fire)
+        this.now = Math.min(this.now, 7.5);
+        this.lie(this.now);
+        g.player.carry(this.c.x, this.c.y + 0.02, this.c.z, 0);
+        this.off = this.now + 2.6;
+      } else this.off = 8;
       this.c.y = p.y;
       this.rope ??= new RopeLine(g.gfx.scene, 0.034);
       this.mine ??= new RopeLine(g.gfx.scene, 0.028);
@@ -723,9 +743,9 @@ m.least = Math.ceil(m.maxHp * keeps(this.step, (this.pulls + 1) / this.many));
       if (this.state === 'ring') this.state = 'last';
     },
     hold: (m, t, dt, _n, s) => {
-      // round and round him at a canter, the loop over his head
-      this.yaw += (dt * 6.5) / 8;
-      this.circle(m, 8, 6.5);
+      // round and round beyond the fire at a canter, the loop over his head
+      this.yaw += (dt * 6.5) / this.off;
+      this.circle(m, this.off, 6.5);
       this.alone(m, true);
       this.behind(s, t <= 0);
     },
@@ -745,8 +765,8 @@ m.least = Math.ceil(m.maxHp * keeps(this.step, (this.pulls + 1) / this.many));
       }
       if (t < 1.4) {
         const slow = t < 0.5 ? 1 : 0.35;
-        this.yaw += (dt * 6.5 * slow) / 8;
-        this.circle(m, 8, 6.5 * slow);
+        this.yaw += (dt * 6.5 * slow) / this.off;
+        this.circle(m, this.off, 6.5 * slow);
         pl.human.sockets.handR.getWorldPosition(_h);
         const out = Math.min(1, t / 0.45);
         // his to me, mine to him
@@ -755,23 +775,39 @@ m.least = Math.ceil(m.maxHp * keeps(this.step, (this.pulls + 1) / this.many));
         this.mine!.draw(_h, _b, out < 1 ? 0.6 : 0.02, out);
         this.behind(s, false);
       } else {
+        // out of the saddle, and through the fire to the drifter's boots on the end of the drifter's own rope
         const was = this.beat;
         this.beat = 2;
+        const p = pl.pos;
+        const [sn, c] = [Math.sin(this.yaw), Math.cos(this.yaw)];
         if (past(1.4)) {
           m.unseat();
-          g.vfx.dust(m.wpos, 7);
-          g.cam.shake(0.8);
+          g.vfx.dust(m.wpos, 5);
+          g.cam.shake(0.5);
+          g.sound.cue('whinny', m.wpos);
+          this.rope!.hide();
+        }
+        const u = Math.min(1, (t - 1.4) / 0.7);
+        const r = this.off + (2.6 - this.off) * u;
+        if (t < 2.15) {
+          const [x, z] = [p.x + sn * r, p.z + c * r];
+          m.put(x, this.ground(x, z, p.y) + 5.2 * u * (1 - u) + 0.5 * (1 - u), z, this.yaw + Math.PI);
+          if (r < this.off - 1.6) g.vfx.burst(m.center(_b), SNAP);
+        }
+        if (past(1.72)) g.vfx.explosion(m.center(_b), 1.6);
+        if (past(2.1)) {
+          g.vfx.dust(m.wpos, 8);
+          g.cam.shake(0.9);
+          g.hitstop(0.06);
           bus.emit('sfx', { name: 'hit_heavy', pos: { x: m.wpos.x, y: m.wpos.y, z: m.wpos.z } });
           pl.anim.stop('haul');
-          this.rope!.hide();
         }
         m.center(_b);
         pl.human.sockets.handR.getWorldPosition(_h);
-        this.mine!.draw(_h, _b, 0.35);
-        // along the ground from beside him, up at the man with the rope
-        const [sn, c] = [Math.sin(this.yaw), Math.cos(this.yaw)];
-        const p = pl.pos;
-        s.look(_a.set(p.x + sn * 11 + c * 1.6, m.wpos.y + 0.8, p.z + c * 11 - sn * 1.6), _b.set(p.x + sn * 3, p.y + 1.1, p.z + c * 3), 44, 60, was !== 2);
+        this.mine!.draw(_h, _b, 0.1);
+        // from the side of it, low: the rope, the fire, and him coming through it
+        const k = Math.min(1, (t - 1.4) / 2.5);
+        s.look(_a.set(p.x + sn * (1.6 - 0.6 * k) + c * (4.6 - 0.8 * k), p.y + 0.75, p.z + c * (1.6 - 0.6 * k) - sn * (4.6 - 0.8 * k)), _b.set(p.x + sn * (3.4 - 1.6 * k), p.y + 1.35 - 0.3 * k, p.z + c * (3.4 - 1.6 * k)), 54, 74, was !== 2);
       }
     },
     over: (m, _s, done) => {

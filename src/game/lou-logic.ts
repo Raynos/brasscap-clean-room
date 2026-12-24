@@ -30,11 +30,11 @@ export function keeps(s: number, u: number): number {
 
 export const RING = {
   /** How wide he rides it, how wide it burns down to, and the seconds that takes, m and s. */
-  r: 13, least: 9.5, shuts: 60,
+  r: 11, least: 9, shuts: 40,
   /** How fast he rides it with the log behind him, m/s, and how far behind the log is, radians of the ring. */
-  pace: 15, behind: 0.42,
+  pace: 14, behind: 0.46,
   /** How near the fire burns, m either side; how many tongues it has. */
-  wide: 0.9, tongues: 120,
+  wide: 0.9, tongues: 96,
 } as const;
 
 /**
@@ -44,7 +44,7 @@ export const RING = {
  * Three ways out of it: `rolls` rolls, `hurt` of his health, or the fire, that burns the rope through and them a little.
  * It lasts no longer than `most` s. He sits `out` m beyond the fire and goes round it at `pace` m/s. `gives` is what can be had off him in all of them.
  */
-export const PULL = { n: 3, r: [9.5, 8, 6.5], rest: 2.2, whirl: 1.1, fly: 0.45, pull: 4.6, rolls: 2, hurt: 0.012, most: 7, out: 4.2, pace: 2.6, gives: 0.045, turn: 2.6 } as const;
+export const PULL = { n: 3, r: [8.5, 7.3, 6.2], rest: 2.2, whirl: 1.1, fly: 0.45, pull: 4.6, rolls: 2, hurt: 0.012, most: 7, out: 4.2, pace: 2.6, gives: 0.045, turn: 2.6 } as const;
 
 /** Seconds he takes to close it. */
 export const CLOSES = (Math.PI * 2 * RING.r) / RING.pace;

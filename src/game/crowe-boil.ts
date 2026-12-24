@@ -626,11 +626,13 @@ export class CroweBoil {
       if (past(BOIL.bells.at(-1)! + 0.2)) this.state = 'broke';
       if (t < 1) {
         this.cut = 2;
-        s.look(this.from(-6.5, 2.6, 0.6, _a), this.from(0, 0, 3.6 + 1.4 * t, _b), 54, 74, was !== 2);
+        // (from the side: the blow, and all of it going up)
+        s.look(this.from(1.2, -6.2, 0.6, _a), this.from(0.4, 0, 3 + 1.3 * t, _b), 54, 74, was !== 2);
       } else {
         this.cut = 3;
         const k = Math.min(1, (t - 1) / 4);
-        s.look(this.from(-5.4 + k * 0.8, -2.2, 0.9 + 0.3 * k, _a), this.from(0.6, 0, 1.5, _b), 50, 68, was !== 3);
+        // a quarter round from the two of them: him going down, and whoever did it stood off
+        s.look(this.from(0.6 + k * 0.9, -6 + k * 0.7, 0.8 + 0.35 * k, _a), this.from(1.7, 0, 1.55 - 0.25 * k, _b), 50, 72, was !== 3);
       }
     },
     over: (m, _s, done) => {
