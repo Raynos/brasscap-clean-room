@@ -342,10 +342,10 @@ export interface DrifterDef {
   bound: string;
 }
 
-// (Eli's road ends in a Needle, and he rode up it; Cass's goes through the well on Main Street, and she stood on its roof)
+// (Cass's road goes through the well on Main Street, and she stood on its roof)
 export const DRIFTERS: DrifterDef[] = [
   { id: 'cass', name: 'Cass Whitlow', role: 'Drifter', level: 4, look: 'townswoman_a', ride: false, route: ['stage_north'], short: 3, speed: 1.5, phase: 0.2, idle: roadTalk(0), bound: 'Fort Mercy' },
-  { id: 'eli', name: 'Eli Banner', role: 'Rider', level: 6, look: 'townsman_b', ride: true, route: ['east_lane', 'rim_east'], short: 1, speed: 3.2, phase: 0.6, idle: roadTalk(1), bound: 'the Lazy K' },
+  { id: 'eli', name: 'Eli Banner', role: 'Rider', level: 6, look: 'townsman_b', ride: true, route: ['east_lane', 'rim_east'], speed: 3.2, phase: 0.6, idle: roadTalk(1), bound: 'the Lazy K' },
   { id: 'hoyt', name: 'Old Hoyt', role: 'Prospector', level: 3, look: 'miner', ride: false, route: ['cross_west', 'draw_road'], speed: 1.2, phase: 0.45, idle: roadTalk(2), bound: 'the hill' },
   { id: 'mercy', name: 'Mercy Vale', role: 'Rider', level: 9, look: 'townswoman_b', ride: true, route: ['coach_road'], speed: 3.0, phase: 0.1, idle: roadTalk(3), bound: 'the Coach Bridge' },
   { id: 'dutch', name: 'Dutch Okafor', role: 'Drifter', level: 7, look: 'townsman_a', ride: false, route: ['pruitt_lane', 'draw_road'], speed: 1.4, phase: 0.7, idle: roadTalk(4), bound: 'the Pruitt place' },
@@ -395,6 +395,19 @@ export function chainRoads(ids: readonly string[], roads: readonly { id: string;
     line = line.concat(best.d < 0.05 ? next.slice(1) : next);
   }
   return line;
+}
+
+/** How near a walker at `from`, with the corners of `line` from `leg` on still to go, will come to `p`. */
+export function passesAt(from: P, line: readonly P[], leg: number, p: P): number {
+  let near = Math.hypot(from.x - p.x, from.z - p.z);
+  let a = from;
+  for (const b of line.slice(leg)) {
+    const [dx, dz] = [b.x - a.x, b.z - a.z];
+    const k = Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+    near = Math.min(near, Math.hypot(a.x + dx * k - p.x, a.z + dz * k - p.z));
+    a = b;
+  }
+  return near;
 }
 
 export function lineLength(line: readonly P[]): number {

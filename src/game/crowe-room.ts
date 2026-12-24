@@ -278,7 +278,12 @@ export class CroweRoom implements System {
 
   /** The mouth of one of them, in the world. */
   private mouth(i: number, out: THREE.Vector3): THREE.Vector3 {
-    this.pipes!.getMatrixAt(i, _m);
+    // (the room is dressed in its first frame, and his entrance may be before it: then it is about where they will be)
+    if (!this.pipes) {
+      const c = this.g.mobs.list.find((m) => m.def.id === 'boss_crowe');
+      return c ? out.set(c.wpos.x, c.wpos.y + 2.2, c.wpos.z) : out.set(HALL.x, HALL.y + 2.2, HALL.z);
+    }
+    this.pipes.getMatrixAt(i, _m);
     return out.set(0, 0.46, -0.05).applyMatrix4(_m);
   }
 

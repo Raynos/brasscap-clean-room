@@ -179,6 +179,21 @@ export class Soft {
  */
 export const slackAt = (far: number, fov: number): number => Math.min(30, Math.max(1, 3 * far * (Math.tan((fov * Math.PI) / 360) / 0.577)));
 
+/** What the face does now, on its points and in the numbers its materials read (`handles` in mats.ts). */
+export function showFace(f: Face, info: FolkInfo, h: any, softs: readonly Soft[], slack: number, turned = false): void {
+  const { w } = f;
+  for (const s of softs) s.set(w, f.yaw, f.pitch, slack, turned);
+  h.shut.value.set(w.blinkL ?? 0, w.blinkR ?? 0);
+  const open = (s: number, up: boolean) => {
+    const lid = info.lids[s]![up ? 0 : 1]![0]!;
+    const low = info.lids[s]![1]![0]!;
+    const b = (s ? w.blinkR : w.blinkL) ?? 0;
+    return up ? lid + (low - lid) * b - (w.lidsDown ?? 0) * 0.003 - (w.squint ?? 0) * 0.0008 + (w.wide ?? 0) * 0.0015 : low + (w.squint ?? 0) * 0.0018;
+  };
+  h.lids.value.set(open(0, true), open(0, false), open(1, true), open(1, false));
+  h.open.value = Math.min(1, Math.max(0, (w.jaw ?? 0) * (1 - 0.8 * (w.close ?? 0)) * 2.4 + (w.upperUp ?? 0) * 0.4 + (w.lowerDown ?? 0) * 0.4));
+}
+
 /** The parts of a mood that the mouth takes back while it speaks. */
 const MOUTH = /^(smile|press|frown|jaw|close|stretch)/;
 const mouths = new Map<string, boolean>();
@@ -235,11 +250,14 @@ export class Face {
     this.blinkT = 0;
   }
 
+  /** how much of their own face is left in whatever they feel */
+  stays = 0.35;
+
   update(dt: number): void {
     const { w, held, info } = this;
     const ease = 1 - Math.exp(-dt * 7);
     const { mood } = this;
-    const rest = none(mood) ? 1 : 0.35;
+    const rest = none(mood) ? 1 : this.stays;
     // (no lists made: this is every face near by, every frame)
     for (const k in info.rest) held[k] ??= 0;
     for (const k in mood) held[k] ??= 0;

@@ -1384,9 +1384,17 @@ export function registerNature(d: Dresser): void {
   d.kind('barrel', (m) => barrelCactus(m, rng));
   d.kind('dead_a', (m) => snag(m, rng, 3.4), 'stiff');
   d.kind('dead_b', (m) => snag(m, rng, 2.8), 'stiff');
-  d.kind('boulder_a', (m) => rock(m, rng, 0.9, 0.8, 0.7, ROCK));
+  // (`dealt` keeps the stream as it was. As boulders these two were balls of twenty flat sides, man high on Boot Hill)
+  const dealt = (rx: number, ry: number, rz: number): void => rock(new MeshBuilder(), rng, rx, ry, rz, ROCK);
+  d.kind('boulder_a', (m) => {
+    dealt(0.9, 0.8, 0.7);
+    rock(m, new Rng(71), 0.92, 0.84, 0.74, ROCK, { style: 'block' });
+  });
   d.kind('boulder_b', (m) => rock(m, rng, 1.2, 0.6, 0.9, ROCK_D, { style: 'block' }));
-  d.kind('boulder_c', (m) => rock(m, rng, 0.7, 1.1, 0.75, 0xa8663f));
+  d.kind('boulder_c', (m) => {
+    dealt(0.7, 1.1, 0.75);
+    rock(m, new Rng(94), 0.74, 1.12, 0.78, 0xa8663f, { style: 'block' });
+  });
   d.kind('slab', (m) => rock(m, rng, 1.6, 0.35, 1.1, 0x8a4f34, { style: 'slab' }));
   d.kind('pebbles', (m) => {
     for (let i = 0; i < 4; i++) {

@@ -41,7 +41,7 @@ jobs:
     timeout-minutes: 90
     strategy:
       fail-fast: false
-      matrix: { quest: "${{ fromJSON(inputs.quests || '[\"12\",\"12o\"]') }}" }
+      matrix: { quest: "${{ fromJSON(inputs.quests || '[\"12\",\"12o\",\"13+\"]') }}" }
     env:
       JUDGE_URL: http://127.0.0.1:5310/
       JUDGE_CHROME: google-chrome
@@ -58,9 +58,8 @@ jobs:
           # (13+: over the side of the train once in the hunt, and Old Thunder after it)
           Q=${{ matrix.quest }}
           case $Q in
+            12o) cp tools/bots/player-old.js tools/bots/player.js; WHAT="--save=public/chapters/12.json --until=mq12" ;; # (a bot that buys nothing and never hides)
             13+) WHAT="--save=public/chapters/13.json --jump=mq13.3 --also=sq_old_thunder" ;;
-            12o) WHAT="--save=public/chapters/12.json --until=mq12 --query=bosses=all" ;;
-            12) cp tools/bots/player-new.js tools/bots/player.js; WHAT="--save=public/chapters/12.json --until=mq12 --query=bosses=all" ;;
             *b) WHAT="--save=public/chapters/${Q%b}.json --until=mq${Q%b} --fps=120" ;; # (the same again, at 120 frames)
             *) WHAT="--save=public/chapters/$Q.json --until=mq$Q" ;;
           esac

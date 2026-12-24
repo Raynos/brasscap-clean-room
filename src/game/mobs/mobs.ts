@@ -1,6 +1,7 @@
 // Every enemy in the zone: where they stand, when they wake, how the
 // player's blows find them, the warnings they paint on the ground, the
 // things they throw, and what falls out of their pockets.
+import { awaited, LEADERS, SENT_FOR } from '../../chars/folk/leaders';
 import { siteOf } from '../../chars/impact';
 import { riverSpray, SilverVolley } from '../../chars/queenSilver';
 import { scriptIds } from '../../story/heard';
@@ -62,6 +63,8 @@ interface SpawnState {
   ever: boolean;
   /** Put away alive while the drifter was far off: it stands again when they are back, however near they arrive. */
   away: boolean;
+  /** It should stand there, and waits for its body (chars/folk/leaders.ts `awaited`). */
+  due?: boolean;
 }
 
 export interface HitInfo {
@@ -400,7 +403,8 @@ export class Mobs implements System, MobHost {
         st.nextAt = 0;
         st.away = true;
       }
-      if (!near || now < st.nextAt) continue;
+      // (somebody with a body of his own is sent for from further off than he stands up from)
+      if (now < st.nextAt || !(near || (d < SENT_FOR && LEADERS[s.def]))) continue;
       if (s.ifFlag && !g.state.getFlag(s.ifFlag)) continue;
       if (s.unlessFlag && g.state.getFlag(s.unlessFlag) && !daily?.reopens(s)) continue;
       // (Ma Hobb was put away by the hand-in alone: a save loaded on the way to it had her back, whole, on the landing)
@@ -410,6 +414,11 @@ export class Mobs implements System, MobHost {
       // matter: a ride in to a hitching post, or a ladder down onto a landing, must find
       // whoever lives there at home, or a boss who never comes back is never there at all.)
       if (st.ever && !st.away && d < 26) continue;
+      if (awaited(getEnemy(s.def)!)) {
+        st.due = near;
+        continue;
+      }
+      if (!near) continue;
       const gy = s.y ?? g.terrain.heightAt(s.x, s.z);
       const m = this.spawn(s.def, s.x, gy, s.z, s.yaw ?? this.rng.next() * 6.28, { camp: s.camp ?? s.id });
       if (!m) continue;
@@ -417,6 +426,9 @@ export class Mobs implements System, MobHost {
       const rule = daily?.ruleOverCamp(s.camp ?? s.id);
       if (rule) m.underRule(rule);
       m.spawnId = s.id;
+      // (his body was still on its way when he should have stood there: he does not spring up before one's eyes)
+      if (st.due) g.cam?.bodies?.comes(m);
+      st.due = false;
       st.mob = m;
       st.ever = true;
       st.away = false;
@@ -686,10 +698,12 @@ export class Mobs implements System, MobHost {
       if (this.shouted.has(text)) return;
       this.shouted.add(text);
       this.barks.set(m.uid, { text: scriptLine(text).text, t: 3 });
+      bus.emit('heard', { who: m.def.name, text: scriptLine(text).text });
       return bus.emit('enemy:shout', { id: text, uid: m.uid, pos: { x: m.wpos.x, y: m.wpos.y + m.height, z: m.wpos.z } });
     }
     if (scriptIds(text)) return bus.emit('script', { key: 'say', value: text });
     this.barks.set(m.uid, { text, t: 3 });
+    bus.emit('heard', { who: m.def.name, text });
   }
 
   alert(m: Mob, radius: number): void {
@@ -1109,8 +1123,11 @@ export class Mobs implements System, MobHost {
   /** When the next blow may land (game time, so a pause or a hit-stop holds it too). */
   readonly blows = new BlowClock();
 
+  readonly bed = (x: number, z: number): number => this.game.terrain.heightAt(x, z);
+
   mayAttack(m: Mob, a: Attack): boolean {
     const now = this.game.time;
+    if (now < (this.game.bossStage?.quietTill ?? 0)) return false;
     if (!this.unseen.may(m.uid, a, inSight(a, m.center(_a).project(this.game.gfx.camera)), now)) return false;
     this.blows.rest = restFor(this.game.state.level);
     if (!this.blows.open(now, a)) return false;
@@ -1248,6 +1265,8 @@ export class Mobs implements System, MobHost {
     }
   }
 
+  /** What rolls or runs at him by itself (Ma Hobb's kegs): out of the picture, it is pointed at like a blow. */
+  readonly coming = new Set<{ pos: THREE.Vector3; uid: number }>();
   /** Off-screen blows about to land, by bearing (radians from the view, 0 = ahead, + to the left), for the pointers. */
   readonly incoming: { uid: number; ang: number; t: number }[] = [];
   /** Blows that have just landed: where each came from, and how much of its mark is left (1..0). */
@@ -1281,12 +1300,18 @@ export class Mobs implements System, MobHost {
       for (const m of this.list) {
         if (!m.aggro || m.dead) continue;
         const t = m.landsIn();
-        if (!(t <= WARN_LEAD)) continue;
+        // (she comes from any side of a train, and as fast on the heels of her last blow: she is pointed at from the start of it)
+        const lead = m.def.id === 'boss_silver_queen' ? 1.6 : WARN_LEAD;
+        if (!(t <= lead)) continue;
         m.center(_a).project(cam);
         // (in the picture but behind a post or a rock from the lens is not to be seen either: an eagle-eye's shot came out of a wall)
         const onScreen = _a.z < 1 && _a.z > -1 && Math.abs(_a.x) < 1 && Math.abs(_a.y) < 1 && (t < 0 || g.physics.lineOfSight(cam.position, m.center(_a)));
-        if (!edgeWarn(t, onScreen)) continue;
+        if (!edgeWarn(t, onScreen, lead)) continue;
         inc.push({ uid: m.uid, ang: Math.atan2(m.wpos.x - pp.x, m.wpos.z - pp.z) - g.cam.yaw, t });
+      }
+      for (const c of this.coming) {
+        _a.copy(c.pos).project(cam);
+        if (_a.z > 1 || Math.abs(_a.x) > 1 || Math.abs(_a.y) > 1) inc.push({ uid: c.uid, ang: Math.atan2(c.pos.x - pp.x, c.pos.z - pp.z) - g.cam.yaw, t: 0.6 });
       }
       const q = this.pointed;
       if (q && !q.dead && !inc.some((i) => i.uid === q.uid)) inc.push({ uid: q.uid, ang: Math.atan2(q.wpos.x - pp.x, q.wpos.z - pp.z) - g.cam.yaw, t: WARN_LEAD });
@@ -1592,7 +1617,7 @@ export class Mobs implements System, MobHost {
     let b: Mob | null = null;
     let bd = 70 * 70;
     for (const m of this.list) {
-      if (!m.def.boss || m.dead || !m.aggro) continue;
+      if (!m.def.boss || m.dead || !m.aggro || m.unseen) continue;
       const d = m.wpos.distanceToSquared(pp);
       if (d < bd) {
         bd = d;

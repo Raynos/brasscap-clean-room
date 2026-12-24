@@ -1,5 +1,6 @@
 // Reads a person that tools/people made: a file for the far and middle levels, one for talk, and the pictures.
 // Metres, Y up, facing +Z, in the rest pose of the game's skeleton (src/chars/skeleton.ts).
+import { steadily, steadyBytes } from '../../core/steady';
 import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
@@ -100,7 +101,8 @@ async function unzipped(raw: ArrayBuffer): Promise<ArrayBuffer> {
 }
 
 /** what tools/people/squeeze.mjs packed, as it was: what is known, and one block of numbers that the runs point into */
-export async function unpack(raw: ArrayBuffer, into?: ArrayBuffer): Promise<{ info: FolkInfo; data: ArrayBuffer }> {
+/** `breathe`: asked after each list; in play it lets a frame through (world/round-normals.ts `breather`) */
+export async function unpack(raw: ArrayBuffer, into?: ArrayBuffer, breathe: () => Promise<void> | undefined = () => undefined): Promise<{ info: FolkInfo; data: ArrayBuffer }> {
   const [b] = await Promise.all([unzipped(raw), MeshoptDecoder.ready]);
   const n = new DataView(b).getUint32(0, true);
   const { packed, size, ...info } = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))) as FolkInfo & { packed: [number, number, number, 'v' | 'i' | 's', number][]; size: number };
@@ -114,19 +116,22 @@ export async function unpack(raw: ArrayBuffer, into?: ArrayBuffer): Promise<{ in
     else if (mode === 'i') MeshoptDecoder.decodeIndexBuffer(target, count, stride, source);
     else MeshoptDecoder.decodeIndexSequence(target, count, stride, source);
     from += bytes;
+    await breathe();
   }
+  if (info.lids) info.lids = metres(info.lids);
   return { info, data };
 }
 
-async function got(url: string): Promise<ArrayBuffer> {
-  const r = await fetch(url);
-  if (!r.ok) throw new Error(`${url}: ${r.status}`);
-  return r.arrayBuffer();
-}
+/** The files made before the 24th of December 2026 have their lids' heights a thousand times too small: no lid is a hundredth of a
+ * millimetre from the middle of the eye, and no lid's edge bends that sharply. */
+const metres = (lids: FolkInfo['lids']): FolkInfo['lids'] =>
+  lids.map((eye) => eye.map(([a, b, c]) => (Math.abs(c) > 1000 ? [a * 1000, b, c / 1000] : [a, b, c]) as [number, number, number]));
+
+const got = steadyBytes;
 
 /** the level for talk, brought only when somebody comes near (Folk.update) */
-export async function loadNear(file: FolkFile): Promise<FolkFile> {
-  const { info, data } = await unpack(await got(`${file.base}.near.bin`));
+export async function loadNear(file: FolkFile, breathe?: () => Promise<void> | undefined): Promise<FolkFile> {
+  const { info, data } = await unpack(await got(`${file.base}.near.bin`), undefined, breathe);
   return { ...file, info: { ...file.info, pieces: info.pieces }, data };
 }
 
@@ -162,12 +167,16 @@ const textures = new THREE.TextureLoader();
 const pictures = new Map<string, Promise<THREE.Texture>>();
 async function fresh(url: string, colour: boolean, astc: boolean): Promise<THREE.Texture> {
   if (astc) return blocks(await unzipped(await got(`${url}.ktx2`)), colour);
-  return setup(await textures.loadAsync(`${url}.webp`), colour);
+  return setup(await steadily(() => textures.loadAsync(`${url}.webp`)), colour);
 }
 /** one copy of a picture, whoever asks */
 function picture(url: string, colour: boolean, astc: boolean): Promise<THREE.Texture> {
   let p = pictures.get(url);
-  if (!p) pictures.set(url, (p = fresh(url, colour, astc)));
+  if (!p) {
+    pictures.set(url, (p = fresh(url, colour, astc)));
+    // (not to be had now is not never: whoever asks next asks again)
+    p.catch(() => pictures.delete(url));
+  }
   return p;
 }
 /** Only the opening rider owns the small texture. Everyone shares the full one. */
@@ -206,11 +215,11 @@ export async function closeUp(file: FolkFile): Promise<[THREE.Texture, THREE.Tex
 }
 
 /** A person without the level for talk. `astc`: this card reads ASTC (every phone of the plan does); others get plain pictures. */
-export async function loadFolk(id: string, astc = false, dir = `${import.meta.env?.BASE_URL ?? '/'}people`, ride = false): Promise<FolkFile> {
+export async function loadFolk(id: string, astc = false, dir = `${import.meta.env?.BASE_URL ?? '/'}people`, ride = false, hairs = dir): Promise<FolkFile> {
   const base = `${dir}/${id}`;
   const [{ info, data }, color, detail, hair] = await Promise.all([
-    got(`${base}.bin`).then(unpack), picture(`${base}-color`, true, astc), picture(`${base}-detail`, false, astc),
-    ride && astc ? rideLocks(`${dir}/locks`) : picture(`${dir}/locks`, false, astc).then(locks => ({ locks })),
+    got(`${base}.bin`).then((raw) => unpack(raw)), picture(`${base}-color`, true, astc), picture(`${base}-detail`, false, astc),
+    ride && astc ? rideLocks(`${hairs}/locks`) : picture(`${hairs}/locks`, false, astc).then(locks => ({ locks })),
   ]);
   return { info, data, color, detail, ...hair, base, astc };
 }

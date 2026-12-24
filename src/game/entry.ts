@@ -22,6 +22,7 @@ export function entryTitle(root: HTMLElement): Entry | undefined {
     root, hasSave, touch: navigator.maxTouchPoints > 0,
     still: { p: import.meta.env.BASE_URL + 'loading-p.jpg', d: import.meta.env.BASE_URL + 'loading-d.jpg' },
     msg,
+    credits: () => import('../story/credits').then((m) => m.creditLines()),
     onAnswer: accept,
   });
   screen.wait('Saddling up', 0);

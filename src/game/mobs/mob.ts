@@ -7,6 +7,9 @@ import { bus } from '../../core/events';
 import type { Impact } from '../../chars/impact';
 import { Rng } from '../../core/noise';
 import type { Physics } from '../../physics/physics';
+import { RIVER_Y } from '../../world/layout';
+import { pitchAt } from '../../world/props/rolling';
+import { borne } from '../wade-logic';
 import type { EnemyDef } from '../defs';
 import { enemyBaseHp } from '../rules';
 import { ruledFoe } from '../rpg/daily-logic';
@@ -52,6 +55,8 @@ export interface MobHost {
    * attack start now? If so it is booked. Left out (a test's host): always.
    */
   mayAttack?(m: Mob, a: Attack): boolean;
+  /** The bare land's height there (the river's bed). Left out (a test's host): there is no river. */
+  bed?(x: number, z: number): number;
   /** Keeps out of somebody else's fight (a happening beside its camp) unless it is hit itself. */
   hushed?(m: Mob): boolean;
   /** Running in a charge along (dx, dz): has it run into something that stops it for good? */
@@ -79,6 +84,8 @@ export interface MobFrame {
   maxX: number;
   minZ: number;
   maxZ: number;
+  /** The pitch of a roof (rolling.ts `Deck.falls`): boots on it stand lower toward its eaves. */
+  falls?: readonly (readonly [number, number])[];
   /** Footprints (local x/z centre and half extents) of things on the deck to walk round: crates, a cupola. */
   solids?: readonly FrameSolid[];
   /** Half the width of the deck a blow is painted on, where that is narrower than the blow (a roof). */
@@ -690,6 +697,12 @@ export class Mob implements MobView {
     this.splitUntil = this.time + seconds;
   }
 
+  /** Something great has gone up beside it: off its feet, away from (x, z). */
+  thrown(x: number, z: number, seconds: number): void {
+    if (this.dead || this.invulnerable) return;
+    this.knock(wrap(Math.atan2(x - this.wpos.x, z - this.wpos.z) - this.yaw), seconds);
+  }
+
   /** Off its feet, away from a blow that came from `from`, and up again when `seconds` are nearly out. */
   private knock(from: number, seconds: number): void {
     this.callOff();
@@ -800,6 +813,8 @@ export class Mob implements MobView {
 
   /** A boss's own shot has it (boss-stage.ts): it breathes, and that is all. It is still in its fight, so its bar and its music stay. */
   held = false;
+  /** A boss nobody has laid eyes on yet: no bar and no name, though it is roused (game/queen-sight.ts). */
+  unseen = false;
   /** How fast whoever holds him is taking him along, m/s, for his legs or his horse's. */
   pace = 0;
   /** Its death is played by somebody else: no slowing of the clock over it. */
@@ -849,6 +864,7 @@ export class Mob implements MobView {
     this.setState('idle');
     this.vel.set(0, 0, 0);
     this.waitingForEntrance = true;
+    this.body.dressNow?.();
     return () => { this.waitingForEntrance = false; };
   }
 
@@ -1003,7 +1019,8 @@ export class Mob implements MobView {
         this.pos.x = _xz.x;
         this.pos.z = _xz.z;
         // (killed on its way down from a roof)
-        if (this.pos.y > this.frame.y) this.pos.y = Math.max(this.frame.y, this.pos.y - (4 + this.deadT * 14) * dt);
+        const y = this.frame.y + pitchAt(this.frame, this.pos.x);
+        if (this.pos.y > y) this.pos.y = Math.max(y, this.pos.y - (4 + this.deadT * 14) * dt);
       }
       if (this.flying && !this.frame) {
         const gy = host.physics.groundY(this.pos.x, this.pos.y + 0.5, this.pos.z, 60);
@@ -1460,7 +1477,7 @@ export class Mob implements MobView {
       const nx = this.pos.x + vx * dt;
       const nz = this.pos.z + vz * dt;
       if (keepOnFrame(f, nx, nz, this.flying ? 0 : this.body.radius, _xz)) this.blocked = true;
-      this.pos.set(_xz.x, f.y + (this.flying ? this.altNow : 0), _xz.z);
+      this.pos.set(_xz.x, f.y + (this.flying ? this.altNow : pitchAt(f, _xz.x)), _xz.z);
       this.altNow += (this.alt - this.altNow) * Math.min(1, dt * 2.5);
       return;
     }
@@ -1627,8 +1644,10 @@ export class Mob implements MobView {
   private ground(x: number, z: number): number {
     const ph = this.host.physics;
     const y = this.pos.y;
-    const gy = ph.groundY(x, y + 1.3, z, 12);
+    let gy = ph.groundY(x, y + 1.3, z, 12);
     this.roofed = false;
+    // (the river bears them too: they came along its bed, four metres down, where nobody sees them)
+    if (gy < RIVER_Y && this.host.bed) gy = borne(gy, this.host.bed(x, z), RIVER_Y);
     if (gy > y + KNEE) {
       const floor = ph.groundY(x, y + KNEE, z, KNEE + 1);
       if (floor > -Infinity) {
@@ -2058,7 +2077,7 @@ export class Mob implements MobView {
     // aim at the chest, in the world
     const chest = _b.set(s.x, s.y + (s.mounted ? 1.9 : 1.15), s.z);
     const sp = Math.hypot(s.vx, s.vz);
-    const spread = a.spread + (sp > 3 ? 1.6 : 0) + (sp > 6.5 ? 1.6 : 0) + (s.rolling ? 14 : 0) + (s.mounted ? 2.5 : 0);
+    const spread = (this.shots === 1 ? (a.first ?? a.spread) : a.spread) + (sp > 3 ? 1.6 : 0) + (sp > 6.5 ? 1.6 : 0) + (s.rolling ? 14 : 0) + (s.mounted ? 2.5 : 0);
     // an aimed shot goes where the sights settled, not where the drifter is now
     const base = _c.subVectors(a.sight && this.locked ? this.aimAt : chest, muzzle);
     const range = base.length();

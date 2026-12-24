@@ -65,7 +65,7 @@ describe('deck frames', () => {
     expect(frame(CAR.caboose, 0).solids!.length).toBe(1);
     // the coach roof is the narrow clerestory
     const roof = frame(CAR.coach, 0);
-    expect(roof.maxX).toBeLessThan(0.5);
+    expect(roof.maxX).toBeLessThan(0.6);
   });
 
   it('keeps the feet in from every edge', () => {

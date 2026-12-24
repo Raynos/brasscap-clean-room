@@ -19,6 +19,9 @@ import { CAR, TrainFight } from './trainfight';
 
 vi.mock('../world/props/rolling-view', () => ({ RollingView: class { update() {} } }));
 
+const files = vi.hoisted(() => ({ late: false }));
+vi.mock('../chars/folk/leaders', async (own) => ({ ...(await own<typeof import('../chars/folk/leaders')>()), awaited: ({ id }: { id: string }) => files.late && id === 'boss_bess' }));
+
 const FWD = new THREE.Vector3(0, 0, 1);
 
 interface Ride {
@@ -36,7 +39,7 @@ interface Ride {
   safe: boolean;
 }
 
-async function ride(from?: unknown, more = false): Promise<Ride> {
+async function ride(from?: unknown, more = false, car: number = CAR.tender): Promise<Ride> {
   bus.clear();
   const a = await arena({ level: 11 });
   const { Train } = await import('./train');
@@ -114,11 +117,11 @@ async function ride(from?: unknown, more = false): Promise<Ride> {
   };
   a.physics.step();
   R.run(0.05);
-  R.stand(CAR.tender, -2);
+  R.stand(car, -2);
   R.run(0.7);
   // (her alone: the others have their own tests)
   for (const m of [...a.mobs.list]) if (m.def.id !== 'boss_bess') a.mobs.despawn(m);
-  R.stand(CAR.tender, -2);
+  R.stand(car, -2);
   R.bess().setAggro(true);
   R.run(0.5);
   return R;
@@ -170,6 +173,23 @@ describe('Bess tears the train in two', () => {
     r.hurtTo(0);
     expect(b.dead).toBe(false);
     expect(b.hp / b.maxHp).toBeCloseTo(BESS_AT.apart, 1);
+  });
+
+  it('can be hurt from the boxcar roof as soon as he has fought his way to it', async () => {
+    const save = newGame();
+    save.quests.mq08 = { state: 'active', objective: 2, count: 0 };
+    r = await ride(save, false, CAR.flatcar1);
+    const b = r.bess();
+    const shot = () => {
+      const was = b.hp;
+      r.a.mobs.damage(b, 100, { kind: 'bullet', dir: FWD, flat: true });
+      return was - b.hp;
+    };
+    // (from further back her men are the job)
+    expect(shot()).toBe(0);
+    r.stand(CAR.boxcar1, -4);
+    r.run(0.5);
+    expect(shot()).toBeGreaterThan(50);
   });
 
   it('waits for the next trestle, hurrying to it, is not shot dead on the way, and the pin goes over the drop', () => {
@@ -378,6 +398,7 @@ describe('Bess knocks him over the side', () => {
     r.run(0.6);
     expect(feet(r, CAR.tender).y).toBeCloseTo(2.77, 1);
     r.until(() => r.stage.playing?.phase === 'hold', 6, () => r.hurtTo(0));
+    outlivesFire(r.bess(), r.stage, r.a.mobs, r.run);
   });
 
   it('every blow has more than a second of warning at the place it lands', () => {
@@ -462,4 +483,22 @@ describe('the numbers of it', () => {
     expect(draw(5, 0, 2, 1)).toBe(3);
     expect(draw(1, 0, 2, 1)).toBe(0);
   });
+});
+
+it('waits for a Bess whose body is still on its way: she is not down, and steps out though one looks at her place', async () => {
+  const r = await ride();
+  const { g } = r.a;
+  files.late = true;
+  r.a.mobs.despawn(r.bess());
+  // (straight at the tender, which keeps anybody else from stepping out there)
+  const seat = r.tr.vehicles[CAR.tender]!;
+  const look = (): void => { g.gfx.camera.position.copy(seat.pos).add(new THREE.Vector3(0, 9, 14)); g.gfx.camera.lookAt(seat.pos.x, seat.pos.y + 2, seat.pos.z); g.gfx.camera.updateMatrixWorld(); };
+  r.run(4, look);
+  expect(r.bess()).toBeUndefined();
+  expect(r.heard.join()).not.toContain('bess_down');
+  expect(g.state.getFlag('script:train:bess_down')).toBeFalsy();
+  files.late = false;
+  r.run(1, look);
+  expect(r.bess()?.def.id).toBe('boss_bess');
+  expect(r.bess().dead).toBe(false);
 });

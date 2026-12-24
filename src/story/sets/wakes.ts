@@ -6,6 +6,7 @@ import { SAM_ABOARD } from '../drifters';
 import { Hand } from '../props/hand';
 import { HANDS } from '../hands-ahead';
 import { Lantern } from '../props/lamp';
+import { take } from '../props/kept';
 import { LodeEye, scales } from '../props/lode';
 import { at, forge, painted, rivets } from '../props/plate';
 import { glass, glaze, metal } from '../props/stuff';
@@ -52,9 +53,12 @@ function rail(on: THREE.Group): THREE.Group {
   return tray;
 }
 
+/** What the glove lies on. */
+export const silver = (): THREE.Mesh => scales(6, 7);
+
 export class WakesSet extends SceneSet {
   private readonly lanterns: Lantern[] = [];
-  private readonly eye = new LodeEye();
+  private readonly eye = take('eye', () => new LodeEye());
   private readonly glove = gauntlet();
   private tray!: THREE.Group;
   private knock = 0;
@@ -66,7 +70,7 @@ export class WakesSet extends SceneSet {
     this.away('sam', 'mags');
     const stone = this.space('stone', 398, 6.43, 415, 0);
     stone.rotation.x = -Math.PI / 2;
-    const floor = scales(6, 7);
+    const floor = take('silver', silver);
     floor.scale.set(0.5, 0.5, 0.09);
     stone.add(floor, this.glove);
     this.glove.position.set(-0.014, -0.061, 0.05);

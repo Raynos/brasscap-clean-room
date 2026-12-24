@@ -1,3 +1,4 @@
+import { NotThere } from '../../core/steady';
 import { NoColorSpace, SRGBColorSpace, Texture, TextureLoader } from 'three';
 import { afterEach, expect, it, vi } from 'vitest';
 import * as files from './file';
@@ -22,7 +23,7 @@ it('borrows the two close WebPs on a card without ASTC, with only colour in sRGB
 it('releases a half-loaded pair and leaves the small pictures alone', async () => {
   const lone = new Texture<HTMLImageElement>();
   const dispose = vi.spyOn(lone, 'dispose');
-  vi.spyOn(TextureLoader.prototype, 'loadAsync').mockResolvedValueOnce(lone).mockRejectedValueOnce(Error('missing detail'));
+  vi.spyOn(TextureLoader.prototype, 'loadAsync').mockResolvedValueOnce(lone).mockRejectedValueOnce(new NotThere('missing detail'));
   await expect(files.closeUp({ base: '/people/doc-h', astc: false } as files.FolkFile)).rejects.toThrow('missing detail');
   expect(dispose).toHaveBeenCalledOnce();
 });

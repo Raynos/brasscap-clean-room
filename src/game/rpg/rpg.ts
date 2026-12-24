@@ -8,9 +8,9 @@
 //   game.uiSystems.push(game.rpg.ui) // real-time tick (panels, minimap, tags)
 
 import { TalkAhead } from '../../story/ahead';
-import { readyLines, speak, VOICE_CREDIT } from '../../story/voices';
+import { MADE_WITH } from '../../story/credits';
+import { readyLines, speak } from '../../story/voices';
 import { DialogueMotion } from '../../chars/dialogueMotion';
-import { MUSIC_CREDIT } from '../../audio/score';
 import '../../ui/rpg.css';
 import * as THREE from 'three';
 import { bus, type GameEvents } from '../../core/events';
@@ -30,7 +30,8 @@ import {
   boardConversation,
   boardMarker,
   buildConversation,
-  seatedLens,
+  talkShot,
+  type Speaker,
   wakeYaw,
   discoveryBanner,
   CLAIM,
@@ -202,8 +203,7 @@ export class Rpg implements System {
         else if (line.who === 'player') this.gestures.cue(line, game.player.anim, partner);
         else this.gestures.cue(line, partner, game.player.anim);
       },
-      voiceCredit: VOICE_CREDIT,
-      musicCredit: MUSIC_CREDIT,
+      credits: MADE_WITH,
       quit: () => quitToTitle(g),
       unstuck: () => g.unstuck.press(),
       // (the chat is made once the people are; the panel only asks once it is open)
@@ -213,6 +213,9 @@ export class Rpg implements System {
         },
         get revision() {
           return self.chat.revision;
+        },
+        get near() {
+          return self.chat.near;
         },
         quick: (id) => self.chat.quick(id),
         setOpen: (on) => self.chat.setOpen(on),
@@ -356,6 +359,11 @@ export class Rpg implements System {
     this.autosave.dispose();
     location.reload();
     return true;
+  }
+
+  /** The browser does not keep the save (game/here.ts carries it from page to page then). */
+  get unsaved(): boolean {
+    return this.autosave?.unsaved ?? false;
   }
 
   /** Write the save now (Save & Quit). */
@@ -568,27 +576,38 @@ export class Rpg implements System {
   }
 
   /**
-   * A conversation is a close shot over the drifter's shoulder, the head high
-   * in a tall frame so the words have the bottom of the screen. The director
-   * finds the shoulder with the face in plain sight (director.ts).
+   * A conversation is a close shot of the one who speaks, the head high in a
+   * tall frame so the words have the bottom of the screen: from anywhere, the
+   * whole face (logic.ts `talkShot`).
    */
   private frameTalk(a: NpcActor): void {
     const g = this.game;
     const p = g.player.pos;
-    const d = Math.hypot(a.pos.x - p.x, a.pos.z - p.z);
-    if (d < 0.6 || d > 6 || Math.abs(a.pos.y - p.y) > 1.5) return;
-    this.talkAt.set(a.pos.x, a.pos.y + (a.sits ? 1.1 : 1.5), a.pos.z);
-    if (a.sits) {
-      const from = seatedLens(a.pos, a.homeYaw, p, (from, to) => g.physics.lineOfSight(_aim.set(from.x, from.y, from.z), _to.set(to.x, to.y, to.z)));
-      g.cam.director.ask('talk', { rank: 'talk', subject: this.talkAt, from, fixed: true, aimTall: -0.23, fov: 34, fovTall: 54 });
-      return;
-    }
-    g.cam.director.ask('talk', { rank: 'talk', subject: this.talkAt, toward: p, dist: Math.max(1.55, Math.min(1.9, d + 0.2)), height: 0.1, side: 0.2, aimTall: -0.23, fov: 34, fovTall: 54 });
+    g.cam.director.ask('talk', talkShot(a.sits ? { pos: a.pos, yaw: a.homeYaw, low: true } : { pos: a.pos }, p, this.talkAt));
     // under the rock a face is a shadow under a hat brim: a lamp from the eye's side picks it out
     if (!this.talkKey && g.terrain.heightAt(a.pos.x, a.pos.z) - a.pos.y > 10) {
       _aim.set(p.x, p.y + 1.95, p.z).lerp(this.talkAt, 0.45);
       this.talkKey = lights.add(_aim, 0xffd9a8, 4.2, { priority: 6, intensity: 0.85 });
     }
+  }
+
+  /** Who spoke last in passing: what follows on a choice is said by them too. */
+  private spoke: { name: string; who: Speaker } | null = null;
+
+  /**
+   * A word with somebody who has no quests: a keeper behind their counter, a stranger on the road. The same picture as
+   * every other talk. Without `who` it is the one of that name who spoke last, if the drifter is still with them.
+   */
+  aside(name: string, lines: Parameters<Panels['openAside']>[1], choices: Parameters<Panels['openAside']>[2] = [], who?: Speaker): void {
+    const { player, cam } = this.game;
+    if (!who && this.spoke?.name === name && Math.hypot(this.spoke.who.pos.x - player.pos.x, this.spoke.who.pos.z - player.pos.z) < 5) who = this.spoke.who;
+    this.spoke = who ? { name, who } : null;
+    this.panels.openAside(name, lines, choices, () => {
+      if (!who) return;
+      if (cam.director.live('talk')) cam.director.cutTo(afterTalk(cam.yaw, Math.atan2(who.pos.x - player.pos.x, who.pos.z - player.pos.z)));
+      cam.director.drop('talk');
+    });
+    if (who && this.panels.isOpen) cam.director.ask('talk', talkShot(who, player.pos, this.talkAt));
   }
 
   private readBoard(): void {

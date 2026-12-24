@@ -10,9 +10,10 @@ import type { HumanLook } from '../humanoid';
 import { castsDynamic } from '../../render/shadows';
 import { buildWeapon } from '../weapons';
 import { placeNow } from '../../render/places';
-import { Face, slackAt, Soft } from './face';
+import { Face, showFace, slackAt, Soft } from './face';
 import { changes, choice, joined, loadGear, sources, type GearFile, type Worn } from './gear';
 import { prepareGrain } from './grain';
+import { breather } from '../../world/round-normals';
 import { closeUp, geometry, loadFolk, loadNear, type FolkFile } from './file';
 import { lips } from './lips';
 import { fleshMaterial, hairMaterial, handles, wearMaterial } from './mats';
@@ -251,11 +252,19 @@ export class Folk implements Humanoid {
     };
   }
 
-  private build(file: FolkFile): void {
-    for (const [name, p] of Object.entries(file.info.pieces)) {
+  /** One piece to put on: its shape, and its soft face or hands. */
+  private cut(file: FolkFile, name: string): { geo: THREE.BufferGeometry; soft: Soft | null } {
+    const geo = changes(file, name) ? joined(sources(file, name, this.gear, this.pick)) : geometry(file, name);
+    const p = file.info.pieces[name]!;
+    return { geo, soft: p.moves ? new Soft(file, p, geo) : null };
+  }
+
+  /** `ready`: pieces cut already. */
+  private build(file: FolkFile, ready?: Map<string, ReturnType<Folk['cut']>>): void {
+    for (const name of Object.keys(file.info.pieces)) {
       const [level, piece, part] = name.split('.') as [Level, string, string?];
       if (part) continue; // (joined to the piece it is worn over)
-      const geo = changes(file, name) ? joined(sources(file, name, this.gear, this.pick)) : geometry(file, name);
+      const { geo, soft } = ready?.get(name) ?? this.cut(file, name);
       const mesh = new THREE.SkinnedMesh(geo, this.mats[piece]!);
       mesh.name = `${file.info.name}.${name}`;
       mesh.frustumCulled = false;
@@ -267,8 +276,30 @@ export class Folk implements Humanoid {
       if (this.unseen) mesh.layers.disable(0);
       this.root.add(mesh);
       this.levels[level].push(mesh);
-      if (p.moves) this.softs[level].push(new Soft(file, p, geo));
+      if (soft) this.softs[level].push(soft);
     }
+  }
+
+  /** The near level is cut a piece at a time, with frames let through between, and put on in one go. */
+  private async bringNear(): Promise<void> {
+    const breathe = breather(4);
+    const f = await loadNear(this.file, breathe);
+    const { pick, gear } = this;
+    const ready = new Map<string, ReturnType<Folk['cut']>>();
+    for (const name of Object.keys(f.info.pieces)) {
+      if (this.gone) break;
+      if (name.split('.').length > 2) continue;
+      ready.set(name, this.cut(f, name));
+      await breathe();
+    }
+    // (other clothes were put on meanwhile: cut again, in those)
+    const same = pick === this.pick && gear === this.gear;
+    if (this.gone || !same) for (const { geo } of ready.values()) geo.dispose();
+    if (this.gone) return;
+    this.nearFile = f;
+    this.build(f, same ? ready : undefined);
+    this.near = 'here';
+    this.show();
   }
 
   /** Out of the picture whole: the camera (showHero) and game/bodies.ts take the root and all that is under it off its layer. */
@@ -294,13 +325,7 @@ export class Folk implements Humanoid {
     const want = seen && (this.pin === 'near' || (!this.pin && (far < BRING.at || this.shot === 'talk' || !!this.face.line)));
     if (want && this.near === 'none') {
       this.near = 'coming';
-      loadNear(this.file).then((f) => {
-        if (this.gone) return;
-        this.nearFile = f;
-        this.build(f);
-        this.near = 'here';
-        this.show();
-      }, (e: unknown) => console.warn(`${this.file.info.name} stays at the middle level`, e));
+      this.bringNear().catch((e: unknown) => console.warn(`${this.file.info.name} stays at the middle level`, e));
     }
     this.away = want || (seen && far < BRING.gone) ? 0 : this.away + dt;
     if (this.near === 'here' && this.away > BRING.after) {
@@ -467,17 +492,7 @@ export class Folk implements Humanoid {
       if (this.faceIn > 0) return;
       this.faceIn = Math.max(0, this.faceIn + (this.speaks ? 0.05 : tier.faceEvery));
     }
-    for (const s of this.softs[this.level]) s.set(f.w, f.yaw, f.pitch, slack, !this.pin && dt > 0 && this.facing < -0.5);
-    const { h } = this;
-    h.shut.value.set(f.w.blinkL ?? 0, f.w.blinkR ?? 0);
-    const open = (s: number, up: boolean) => {
-      const lid = this.file.info.lids[s]![up ? 0 : 1]![0]!;
-      const low = this.file.info.lids[s]![1]![0]!;
-      const b = (s ? f.w.blinkR : f.w.blinkL) ?? 0;
-      return up ? lid + (low - lid) * b - (f.w.lidsDown ?? 0) * 0.003 - (f.w.squint ?? 0) * 0.0008 + (f.w.wide ?? 0) * 0.0015 : low + (f.w.squint ?? 0) * 0.0018;
-    };
-    h.lids.value.set(open(0, true), open(0, false), open(1, true), open(1, false));
-    h.open.value = Math.min(1, Math.max(0, (f.w.jaw ?? 0) * (1 - 0.8 * (f.w.close ?? 0)) * 2.4 + (f.w.upperUp ?? 0) * 0.4 + (f.w.lowerDown ?? 0) * 0.4));
+    showFace(f, this.file.info, this.h, this.softs[this.level], slack, !this.pin && dt > 0 && this.facing < -0.5);
   }
 
   /** triangles and draws of the level on show */
@@ -488,6 +503,10 @@ export class Folk implements Humanoid {
 }
 
 export async function makeFolk(id: string, o: FolkOpts = {}): Promise<Folk> {
-  const [file] = await Promise.all([loadFolk(id, !!o.renderer?.hasFeature('texture-compression-astc'), undefined, o.ride), prepareGrain()]);
-  return new Folk(file, o);
+  return (await folkMaker(id, !!o.renderer?.hasFeature('texture-compression-astc'), o.ride))(o);
+}
+/** all that takes time in it: what comes back makes one of them, or several, at once */
+export async function folkMaker(id: string, astc: boolean, ride?: boolean): Promise<(o: FolkOpts) => Folk> {
+  const [file] = await Promise.all([loadFolk(id, astc, undefined, ride), prepareGrain()]);
+  return (o) => new Folk(file, o);
 }

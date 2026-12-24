@@ -92,7 +92,13 @@ function chainShape(): THREE.BufferGeometry {
   return m.geometry();
 }
 
-function waterShape(): THREE.BufferGeometry {
+/**
+ * How it shines. Under the ground whatever shines glows along every face seen nearly edge on (src/base/mat.ts), and still
+ * water is all one such face: at 0.9 the whole of it was a white sheet, whatever the lamps did.
+ */
+export const SHINE = 0.18;
+
+export function waterShape(): THREE.BufferGeometry {
   const m = new MeshBuilder();
   const { c, r } = room('cistern');
   // green where the day comes down on it, near black at the walls (the edge of it is in the rock)
@@ -103,7 +109,7 @@ function waterShape(): THREE.BufferGeometry {
     const a = (i / N) * Math.PI * 2;
     const [f, col] = rings[k]!;
     // (its rings are about the pool, its edge is the room's)
-    return m.vert(cx * (1 - f) + Math.sin(a) * r[0] * f, 0, cz * (1 - f) + Math.cos(a) * r[2] * f, col, 0.9);
+    return m.vert(cx * (1 - f) + Math.sin(a) * r[0] * f, 0, cz * (1 - f) + Math.cos(a) * r[2] * f, col, SHINE);
   };
   for (let k = 0; k < rings.length - 1; k++) for (let i = 0; i < N; i++) {
     const [p, q, s, t] = [at(k, i), at(k + 1, i), at(k + 1, i + 1), at(k, i + 1)];

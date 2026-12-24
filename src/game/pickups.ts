@@ -7,6 +7,7 @@ import { bus } from '../core/events';
 import { MeshBuilder } from '../chars/build';
 import { lights, makeLit } from '../render/lit';
 import { RARITY_COLOR, RARITY_RANK, getDef, getItem, itemName } from './data';
+import { fullWord } from './data/counter';
 import type { Rarity } from './defs';
 import type { Game, System } from './game';
 import { Facets } from './vfx';
@@ -395,7 +396,7 @@ export class Pickups implements System {
           b.items = left;
           if (b.warned <= 0) {
             b.warned = 4;
-            bus.emit('toast', { text: 'Saddlebags full', kind: 'warn' });
+            bus.emit('toast', { text: fullWord(g.state), kind: 'warn' });
           }
         } else {
           b.live = false;

@@ -1,10 +1,12 @@
 // The gangs of V3: one file for each gang (tools/people/gang.py), whose parts lie once on the card. A foe is a skeleton, a list of
 // the triangles they wear, and their dyes: one draw for the body and one for its shadow, whatever they have on.
+import { steadyBytes } from '../../core/steady';
 import * as THREE from 'three';
 import { LAYER_SHADOW_MOVE } from '../../render/shadows';
 import type { HumanLook, Humanoid } from '../humanoid';
 import { Rig } from '../rig';
 import { B, BONES } from '../skeleton';
+import { breather } from '../../world/round-normals';
 import { floats, unpack, view, type PieceInfo, type Run } from './file';
 import type { WeaponModel } from '../weapons';
 import { FOE_STEP, PATIENCE, share, type Rank, type Seat } from './foeRank';
@@ -129,16 +131,32 @@ export class Gang {
   private readonly pools: Record<Pooled, Pool>;
   private readonly cut = new Map<string, Record<Pooled, THREE.BufferGeometry>>();
 
-  constructor(readonly info: GangInfo, private readonly data: ArrayBuffer) {
-    this.pools = { mid: new Pool(info, data, 'mid'), far: new Pool(info, data, 'far') };
+  constructor(readonly info: GangInfo, private readonly data: ArrayBuffer, pools?: Record<Pooled, Pool>) {
+    this.pools = pools ?? { mid: new Pool(info, data, 'mid'), far: new Pool(info, data, 'far') };
+  }
+
+  /** The same, with frames let through between: the first gangs come while he plays. */
+  static async bring(raw: ArrayBuffer): Promise<Gang> {
+    const breathe = breather(4);
+    const { info: any, data } = await unpack(raw, undefined, breathe);
+    const info = any as unknown as GangInfo;
+    const mid = new Pool(info, data, 'mid');
+    await breathe();
+    const far = new Pool(info, data, 'far');
+    await breathe();
+    return new Gang(info, data, { mid, far });
   }
 
   async complete(raw: ArrayBuffer): Promise<void> {
-    const { info } = await unpack(raw, this.data);
+    const breathe = breather(4);
+    const { info } = await unpack(raw, this.data, breathe);
     const rest = info as unknown as GangInfo;
     if (rest.name !== this.info.name || !rest.gang) throw Error('Unexpected gang');
     delete this.info.early;
-    for (const level of ['mid', 'far'] as const) this.pools[level].fill(this.info, this.data, level);
+    for (const level of ['mid', 'far'] as const) {
+      this.pools[level].fill(this.info, this.data, level);
+      await breathe();
+    }
     Object.assign(this.info.foes, rest.foes);
   }
 
@@ -396,14 +414,8 @@ const coming = new Map<string, Promise<Gang>>();
 
 const people = `${import.meta.env?.BASE_URL ?? '/'}people`;
 
-async function gangBytes(url: string) {
-  const r = await fetch(url);
-  if (!r.ok) throw Error(`${url}: ${r.status}`);
-  return r.arrayBuffer();
-}
-
 async function readGang(url: string) {
-  const { info, data } = await unpack(await gangBytes(url));
+  const { info, data } = await unpack(await steadyBytes(url));
   return new Gang(info as unknown as GangInfo, data);
 }
 
@@ -424,9 +436,9 @@ export async function bringLookout(dir = people): Promise<void> {
 
 async function finishGang(gang: Gang, base: string) {
   try {
-    await gang.complete(await gangBytes(base + '.detail.gang'));
+    await gang.complete(await steadyBytes(base + '.detail.gang'));
   } catch {
-    await gang.complete(await gangBytes(base + '.gang'));
+    await gang.complete(await steadyBytes(base + '.gang'));
   }
   return gang;
 }
@@ -440,12 +452,14 @@ export function loadGang(name: string, dir = people): Promise<Gang> {
     if (early?.info.early) {
       p = finishGang(early, base);
     } else {
-      p = readGang(base + '.gang').then(g => {
+      p = steadyBytes(base + '.gang').then(Gang.bring).then(g => {
         here.set(name, g);
         return g;
       });
     }
     coming.set(name, p);
+    // (asked for again, it is fetched again)
+    p.catch(() => coming.delete(name));
   }
   return p;
 }

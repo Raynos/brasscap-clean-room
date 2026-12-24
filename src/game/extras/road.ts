@@ -5,11 +5,13 @@
 import * as THREE from 'three';
 import { audio, type LoopHandle } from '../../audio';
 import { bus } from '../../core/events';
-import { buildHumanoid, type HumanLook } from '../../chars/humanoid';
+import { someone, townSettled } from '../../chars/folk/town';
+import type { Humanoid, HumanLook } from '../../chars/humanoid';
 import { HumanAnim } from '../../chars/humanAnim';
 import { LOOKS } from '../../chars/looks';
 import { Steed, STEEDS } from '../../chars/steed';
 import { scriptLine } from '../../story/script';
+import { unseen } from './sight';
 import { begins, has, ROADSIDE, roadFlag, stepNow, type P2, type RoadChoice, type RoadPlay, type RoadProp, type Roadside } from '../data/roadside';
 import type { Game } from '../game';
 import type { Mob } from '../mobs/mob';
@@ -30,8 +32,6 @@ const PEOPLE: Record<string, HumanLook> = {
   novice_bare: { ...LOOKS.townswoman_b!, hat: 'none', coat: 'dress', coatCol: 0x24201f, coatTrim: 0x3a1614, sash: 0x8a2f28 },
 };
 
-/** Out of sight at this distance wherever the lens points: a speck. */
-const SPECK = 62;
 /** People and beasts are set down from this far on (they need the time to be unseen). */
 const SET = 90;
 /** The lying man gets up when somebody bends over him. */
@@ -41,7 +41,6 @@ const OVER = { far: 42, secs: 70 };
 const UP = 0.8;
 
 const _v = new THREE.Vector3();
-const _w = new THREE.Vector3();
 
 /** How far along a path, and which way it goes there. */
 export function along(path: readonly P2[], s: number): { x: number; z: number; yaw: number; end: boolean } {
@@ -58,7 +57,7 @@ export function along(path: readonly P2[], s: number): { x: number; z: number; y
 }
 
 interface Person {
-  human: ReturnType<typeof buildHumanoid>;
+  human: Humanoid;
   anim: HumanAnim;
   /** Said all they had to: they go when nobody looks. */
   done: boolean;
@@ -144,14 +143,8 @@ export class Road {
     return !g.state.dead && !this.busy() && !Happenings.stage(g) && !g.mobs.inCombat && !g.rpg.panels.isOpen && !g.duels?.active && !g.extras.happenings.run;
   }
 
-  /** Can nobody see it now? Behind the lens, behind something, or a speck. */
   private unseen(p: THREE.Vector3, h = 1.2): boolean {
-    const cam = this.g.gfx.camera;
-    if (p.distanceTo(cam.position) > SPECK) return true;
-    _w.copy(p).setY(p.y + h);
-    _v.copy(_w).project(cam);
-    if (_v.z > 1 || Math.abs(_v.x) > 1.15 || Math.abs(_v.y) > 1.25) return true;
-    return !this.g.physics.lineOfSight(cam.position, _w) && !this.g.physics.lineOfSight(cam.position, _v.copy(_w).setY(p.y + 0.3));
+    return unseen(this.g, p, h);
   }
 
   // ================================================================ what there is to do with it
@@ -172,7 +165,9 @@ export class Road {
         enabled: () => !!it.person && !it.person.done && this.open(r) && this.calm(),
         use: () => {
           const said = (p.by && p.lines[String(g.state.getFlag(p.by) ?? '')]) || p.lines['']!;
-          g.rpg.panels.openAside(p.name, said.map((id) => ({ id, text: scriptLine(id).text })), this.answers(it, p.choices));
+          // (who kneels only looks round)
+          const kneels = p.clip === 'dazed';
+          g.rpg.aside(p.name, said.map((id) => ({ id, text: scriptLine(id).text })), this.answers(it, p.choices), kneels ? { pos: it.at, yaw: it.person!.human.root.rotation.y, low: true } : { pos: it.at });
         },
       });
     } else if (p.t === 'ambush' && p.open === 'dead') {
@@ -387,7 +382,7 @@ export class Road {
       const p = r.play;
       if (p.t === 'stranger') {
         // (nobody is made for a drifter who is down a mine under them)
-        if (open && !it.person && d < SET && dy < 40 && this.unseen(it.at)) this.bring(it, p);
+        if (open && !it.person && townSettled() && d < SET && dy < 40 && this.unseen(it.at)) this.bring(it, p);
         else if (it.person && (it.person.done || !open) && d > 14 && this.unseen(it.at)) this.leave(it);
         if (open && hush && it.person && !it.hailed && p.hail && d < r.r && dy < 4) {
           it.hailed = true;
@@ -414,7 +409,7 @@ export class Road {
   // ---------------------------------------------------------------- people
 
   private bring(it: Item, p: Extract<RoadPlay, { t: 'stranger' }>): void {
-    const human = buildHumanoid(PEOPLE[p.look]!, 60 + this.items.indexOf(it));
+    const human = someone(PEOPLE[p.look]!, 60 + this.items.indexOf(it));
     const anim = new HumanAnim(human);
     if (p.clip === 'dazed') anim.play('dazed');
     it.at.y = groundAt(this.g, it.r.x, it.r.z, it.r.y);

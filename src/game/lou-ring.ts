@@ -13,7 +13,7 @@ import { alone } from './boss-alone';
 import type { Finish, Intro } from './boss-stage';
 import { Fires } from './fires';
 import type { Game, System } from './game';
-import { burnt, CLOSES, inRing, keeps, LOU, LOU_AT, MORE, PAR, PASS, PULL, RING, width } from './lou-logic';
+import { burnt, CLOSES, inRing, keeps, LOU, LOU_AT, MORE, PAR, PASS, PULL, RING, STRAY, width } from './lou-logic';
 import { RiderBody } from './mobs/body';
 import type { Mob } from './mobs/mob';
 import { sag } from './lariat-logic';
@@ -24,6 +24,7 @@ const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
 const _c = new THREE.Vector3();
 const _h = new THREE.Vector3();
+const _w = new THREE.Vector3();
 const _e = new THREE.Euler();
 
 function logShape(): THREE.BufferGeometry {
@@ -42,6 +43,8 @@ function logShape(): THREE.BufferGeometry {
 const THROWN = { off: 0.5, fire: 0.72, lands: 1.4, grey: 2, breath: 2.75, at: 1.9 } as const;
 /** His rope: tarred, and dark, not the drifter's new hemp. */
 const TARRED = new THREE.Color(0x8a6238);
+/** But the one he pulls them with is new, tan with a pale edge, and thick: on a phone nobody saw the dark one. `wide`: the loop round their waist, m. */
+const NOOSE = { tan: new THREE.Color(0xb87f3a), pale: new THREE.Color(0xf6dca4), thick: 0.042, wide: 0.29, waist: 1.02 } as const;
 
 type State = 'none' | 'turn' | 'rides' | 'ring' | 'pass' | 'over' | 'pull' | 'last' | 'dying';
 
@@ -57,6 +60,9 @@ export class LouRing implements System {
   private fires: Fires | null = null;
   private log: THREE.Mesh | null = null;
   private rope: RopeLine | null = null;
+  private noose: RopeLine | null = null;
+  /** Which hip his rope comes off, -1 to 1: the one that is on his side in the picture. */
+  private hip = 1;
   private burnT = 0;
   private calm = 0;
   private beat = 0;
@@ -165,7 +171,7 @@ export class LouRing implements System {
           this.rushed = false;
           if (this.step === LOU.ring) this.out2(m, LOU.pass);
           else if (this.step === LOU.shut) g.bossStage.play(m, this.leap);
-        }
+        } else this.fetch(m, dt);
       }
       if (this.state === 'pass') this.pass(m, dt);
       if (this.state === 'pull') this.pull(m, dt);
@@ -176,6 +182,36 @@ export class LouRing implements System {
     this.flames(dt, m);
   }
 
+  /** How long he has been out of it, how long nothing has hit him, and he is on his way back in. */
+  private strayT = 0;
+  private idleT = 0;
+  private lastHp = 0;
+  private fetching = false;
+  /**
+   * They are shut in, so he may not ride off: down on the river he could not be seen from in there, and it stood still for a
+   * minute and a half. Whenever he strays, or nobody has hit him for long, he comes in over the fire again.
+   */
+  private fetch(m: Mob, dt: number): void {
+    const [dx, dz] = [m.pos.x - this.c.x, m.pos.z - this.c.z];
+    const d = Math.hypot(dx, dz);
+    const off = d > this.now + STRAY.far || Math.abs(m.pos.y - this.c.y) > STRAY.low;
+    this.strayT = off ? this.strayT + dt : Math.max(0, this.strayT - dt * 2);
+    this.idleT = m.hp < this.lastHp ? 0 : this.idleT + dt;
+    this.lastHp = m.hp;
+    if (!this.fetching) {
+      if (m.staggered || !(this.strayT > STRAY.wait || (this.idleT > STRAY.idle && d > this.now + 1))) return;
+      this.up(m);
+      this.round = Math.atan2(dx, dz);
+      this.fetching = true;
+      this.g.sound.cue('whinny', m.wpos);
+    }
+    const at = this.now + 2.4;
+    this.sit(m, d + Math.max(-dt * 14, Math.min(dt * 14, at - d)), 0, dt);
+    m.pace = 12;
+    this.g.vfx.dust(m.wpos, 1.2);
+    if (Math.abs(d - at) > 0.6) return;
+    this.back(m, this.step, 'He is in over the fire again');
+  }
   private tries = 0;
   private rushed = false;
   /** The drifter is in the ring, and stays there. */
@@ -345,6 +381,8 @@ export class LouRing implements System {
   private back(m: Mob, step: number, text: string): void {
     this.step = step;
     this.state = 'ring';
+    this.fetching = false;
+    this.strayT = this.idleT = 0;
     this.to('rest');
     // (in over the fire, not left out in the dark behind it)
     const r = this.now - 3;
@@ -378,7 +416,7 @@ export class LouRing implements System {
     const g = this.g;
     this.pulls++;
     g.player.impulse.multiplyScalar(0.2);
-    this.rope!.hide();
+    this.unrope();
     g.sound.cue('lariat_snap', g.player.pos);
     if (hurt) g.vfx.dust(m.wpos, 3);
     this.to('rest');
@@ -397,8 +435,10 @@ export class LouRing implements System {
     this.sit(m, this.now + PULL.out, this.doing === 'held' ? 0.6 : PULL.pace, dt);
     if (!(m.body instanceof RiderBody)) return;
     const hand = m.body.man.human.sockets.handR.getWorldPosition(_a);
-    _h.set(pl.pos.x, pl.pos.y + 1.15, pl.pos.z);
-    const rope = (this.rope ??= new RopeLine(g.gfx.scene, 0.036, TARRED));
+    _w.set(pl.pos.x, pl.pos.y + NOOSE.waist, pl.pos.z);
+    this.toHip(_h, _w, hand, dt);
+    this.rope?.hide();
+    const rope = (this.noose ??= new RopeLine(g.gfx.scene, NOOSE.thick, NOOSE.tan, NOOSE.pale));
     const roll = pl.mode === 'roll';
     if (this.doing === 'rest') {
       if (this.atT < PULL.rest) return;
@@ -426,7 +466,7 @@ export class LouRing implements System {
       g.cam.shake(0.5);
       bus.emit('task', { by: ID, title: 'Lariat Lou', text: 'He has a rope on you! Roll twice, or shoot him' });
     } else {
-      rope.draw(hand, _h, 0.03);
+      rope.draw(hand, _h, 0.03, 1, NOOSE.wide, _w);
       if (roll && !this.rolling && ++this.rolls >= PULL.rolls) return this.slack(m);
       this.rolling = roll;
       const [dx, dz] = [m.wpos.x - pl.pos.x, m.wpos.z - pl.pos.z];
@@ -446,6 +486,22 @@ export class LouRing implements System {
     }
   }
 
+  private unrope(): void {
+    this.rope?.hide();
+    this.noose?.hide();
+  }
+
+  /** Where the rope meets the loop round `waist`: the hip on his side of the picture, or the drifter's own back hides all of it. */
+  private toHip(out: THREE.Vector3, waist: THREE.Vector3, hand: THREE.Vector3, dt: number): void {
+    const [dx, dz] = [hand.x - waist.x, hand.z - waist.z];
+    const d = Math.hypot(dx, dz) || 1;
+    const cam = this.g.gfx.camera.position;
+    const side = (waist.x - cam.x) * dz - (waist.z - cam.z) * dx >= 0 ? 1 : -1;
+    this.hip += Math.max(-dt * 5, Math.min(dt * 5, side - this.hip));
+    // (seen from above, (-z, x) is the right hand of whoever looks along (x, z))
+    out.set(waist.x - (dz / d) * NOOSE.wide * this.hip, waist.y, waist.z + (dx / d) * NOOSE.wide * this.hip);
+  }
+
   // ---------------------------------------------------------------- the ring
 
   private rides(m: Mob, dt: number): void {
@@ -458,7 +514,7 @@ export class LouRing implements System {
       this.t = 0;
       this.step = LOU.ring;
       this.now = RING.r;
-      this.rope?.hide();
+      this.unrope();
       bus.emit('task', { by: ID, title: 'Lariat Lou', text: 'Keep off the fire: it burns inward' });
       return;
     }
@@ -580,8 +636,8 @@ export class LouRing implements System {
       g.vfx.burst(_b.set(p.x, p.y + 1, p.z), SNAP);
       // (it burns them for that, but no oftener than standing in it would. It threw them out again the same moment, and burnt them
       // both ways: 60 burns, and the bot dead three times)
-      if (g.player.iframes <= 0 && this.thrownT <= 0) g.mobs.hurtPlayer(m, 0.35, { kind: 'blast' });
-      if (this.thrownT <= 0) this.thrownT = 1.2;
+      if (g.player.iframes <= 0 && this.thrownT <= 0) g.mobs.hurtPlayer(m, 0.2, { kind: 'blast' });
+      if (this.thrownT <= 0) this.thrownT = 1.5;
       this.burnT = 0.6;
       return;
     }
@@ -589,7 +645,9 @@ export class LouRing implements System {
     this.burnT = hot ? this.burnT - dt : 0.12;
     if (this.burnT > 0) return;
     this.burnT = 0.6;
-    g.mobs.hurtPlayer(m, this.state === 'pull' ? 0.5 : 0.35, { kind: 'blast' });
+    // (shut in with it, somebody driven back by a horse runs into it again and again: it throws them each time, and burns them now and then)
+    if (this.state !== 'ring' || this.thrownT <= 0) g.mobs.hurtPlayer(m, this.state === 'pull' ? 0.5 : 0.35, { kind: 'blast' });
+    if (this.state === 'ring' && this.thrownT <= 0) this.thrownT = 1.5;
     // (back in, or on out, whichever way he was over the middle of it)
     // (while he pulls it closes over whoever stands at it: in, always)
     const s = d > r + 0.3 && this.state !== 'pull' && this.state !== 'pass' ? 1 : -1;
@@ -614,8 +672,10 @@ export class LouRing implements System {
     this.yaw = this.r;
     this.state = 'dying';
     this.t = this.calm = 0;
-    this.rope?.hide();
+    this.unrope();
     this.pulls = this.waitT = 0;
+    this.fetching = false;
+    this.strayT = this.idleT = 0;
     this.many = 1;
     this.to('rest');
     const m = this.foe();
@@ -666,7 +726,7 @@ export class LouRing implements System {
     },
     over: (m) => {
       if (m.body instanceof RiderBody) m.body.man.anim.stop('lasso_spin');
-      this.rope?.hide();
+      this.unrope();
       this.alone(m, false);
       this.g.cam.director.cutTo(this.yaw, -0.1);
     },
@@ -830,6 +890,7 @@ export class LouRing implements System {
         this.off = 8;
         this.c.copy(p);
       }
+      this.noose?.hide();
       this.rope ??= new RopeLine(g.gfx.scene, 0.036, TARRED);
       this.yaw = this.open(this.yaw);
       g.combat.lend('iron');
@@ -918,7 +979,9 @@ export class LouRing implements System {
         // from the side of it, low: him out of the saddle, the fire, and through it at their boots
         this.beat = 2;
         const k = (t - THROWN.off) / (THROWN.grey - THROWN.off);
-        s.look(_a.set(p.x + sn * (2.2 - 0.6 * k) + c * (5.4 - 1.2 * k), p.y + 0.75 + 0.75 * k, p.z + c * (2.2 - 0.6 * k) - sn * (5.4 - 1.2 * k)), _b.set(p.x + sn * (4.6 - 2.6 * k), p.y + 1.7 - 0.9 * k, p.z + c * (4.6 - 2.6 * k)), 56, 76, was !== 2);
+        // (a phone held upright is too narrow to see all of it at once: there the lens goes with him)
+        const along = g.gfx.camera.aspect < 1 ? r * 0.92 + 0.2 : 4.6 - 2.6 * k;
+        s.look(_a.set(p.x + sn * (2.2 - 0.6 * k) + c * (5.4 - 1.2 * k), p.y + 0.75 + 0.75 * k, p.z + c * (2.2 - 0.6 * k) - sn * (5.4 - 1.2 * k)), _b.set(p.x + sn * along, p.y + 1.7 - 0.9 * k, p.z + c * along), 56, 76, was !== 2);
         return;
       }
       // over him where he lies, to the grey beyond the fire; and it goes down, and there is only her
@@ -932,7 +995,7 @@ export class LouRing implements System {
     over: (m, _s, done) => {
       const g = this.g;
       this.alone(m, false);
-      this.rope?.hide();
+      this.unrope();
       g.combat.lend(null);
       g.player.anim.aim = 0;
       g.cam.director.cutTo(this.atT > THROWN.grey ? this.round : g.player.yaw, -0.1);

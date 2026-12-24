@@ -15,7 +15,7 @@ import * as D from '../data/doors';
 import type { Stage } from '../data/town-stages';
 import type { Game } from '../game';
 import { dayKey } from '../rpg/daily-logic';
-import type { Interactable } from '../rpg/logic';
+import type { Interactable, Speaker } from '../rpg/logic';
 import { extrasMaterial, payReward, requestSave } from './common';
 import type { TownTalk } from './town-talk';
 
@@ -127,8 +127,8 @@ export class Rooms {
     return ROOM_MARKS.find((m) => m.id === id && (!m.when || this.g.world.dresser.now(m.when)));
   }
 
-  private say(name: string, lines: (string | { id: string; text: string })[], choices: Choice[] = []): void {
-    this.g.rpg.panels.openAside(name, lines, choices.length ? [...choices, { label: 'Not now', choose: () => {} }] : []);
+  private say(name: string, lines: (string | { id: string; text: string })[], choices: Choice[] = [], who?: Speaker): void {
+    this.g.rpg.aside(name, lines, choices.length ? [...choices, { label: 'Not now', choose: () => {} }] : [], who);
   }
 
   /** Money over the counter; says so if there is too little. */
@@ -145,8 +145,14 @@ export class Rooms {
     const { g } = this;
     const lines = D.speak(g.state.save, room, this.stage);
     if (!lines.length) return;
-    this.say(TELLERS[room].name, lines.map((text) => ({ text, id: doorLine(TELLERS[room].who, text) })), this.offers(room));
+    this.say(TELLERS[room].name, lines.map((text) => ({ text, id: doorLine(TELLERS[room].who, text) })), this.offers(room), this.keeper(room));
     requestSave(g);
+  }
+
+  /** Whoever is there: behind the counter they stay as they stand. */
+  private keeper(room: Room): Speaker | undefined {
+    const m = this.mark(room in STAFF ? `staff:${STAFF[room as keyof typeof STAFF]}` : `${room}:keeper`);
+    return m && { pos: m.at, yaw: m.yaw };
   }
 
   /** What else can be had of whoever is there. */

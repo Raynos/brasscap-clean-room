@@ -15,7 +15,7 @@ import { foeFor, foeReady, type Foe, GANG_OF } from '../../chars/folk/foe';
 import { handOver } from '../../chars/folk/cast';
 import type { Folk } from '../../chars/folk/folk';
 import { awaits, engaged, forget, goOn } from '../../chars/folk/late';
-import { LEADERS, leaderFor, leads, lens, SENT_FOR } from '../../chars/folk/leaders';
+import { LEADERS, leaderFor, leaderNow, leads, lens, SENT_FOR } from '../../chars/folk/leaders';
 import { lookForEnemy } from '../../chars/looks';
 import { STEED, STEEDS, Steed } from '../../chars/steed';
 import { buildWeapon, type WeaponModel } from '../../chars/weapons';
@@ -58,6 +58,8 @@ export interface Body {
   /** Struck. `from`: where the blow came from against its facing, radians (0 in front, + on its left). */
   flinch(strength: number, from?: number, impact?: Impact): void;
   stagger(from?: number): void;
+  /** Into their own body at once, if it is here (nobody is looking). */
+  dressNow?(): void;
   /** Knocked down, and up again (it takes RISE seconds). */
   fall?(from: number): void;
   rise?(): void;
@@ -116,6 +118,8 @@ export class HumanBody implements Body {
   readonly radius: number;
   materials: THREE.ShaderMaterial[];
   readonly armored: boolean;
+  /** (late.ts) */
+  readonly named: boolean;
   human: Humanoid;
   anim: HumanAnim;
   readonly weapon: WeaponModel | null;
@@ -136,7 +140,8 @@ export class HumanBody implements Body {
 
   constructor(private readonly def: EnemyDef, private readonly seed: number) {
     const look = lookForEnemy(def);
-    this.human = foeFor(def.id, look, seed) ?? buildHumanoid(look, seed, true);
+    this.named = !!(def.boss || def.elite);
+    this.human = foeFor(def.id, look, seed) ?? leaderNow(def.id, look, seed) ?? buildHumanoid(look, seed, true);
     this.root = this.human.root;
     this.root.scale.multiplyScalar(def.scale);
     this.anim = new HumanAnim(this.human);
@@ -154,7 +159,7 @@ export class HumanBody implements Body {
     this.radius = 0.36 * def.scale * (look.bulk ?? 1);
     this.materials = (this.human as Partial<Foe>).materials ?? [this.human.material];
     this.armored = (look.tin ?? 0) >= 2;
-    if (LEADERS[def.id]) this.own = 'no';
+    if (LEADERS[def.id]) this.own = 'forStage' in this.human ? 'on' : 'no';
     else if (GANG_OF[def.id] && !(this.human as Partial<Foe>).materials) this.own = 'gang';
     if (this.own !== 'on') awaits(this);
     castsDynamic(this.root);
@@ -168,14 +173,20 @@ export class HumanBody implements Body {
     return 'forStage' in h ? h as Folk : undefined;
   }
   private gone = false;
+  /** when his files may be asked for once more, ms */
+  private again = 0;
 
   /** Send for the body of somebody who has one of their own. Asked twice it does nothing. */
   bring(): void {
-    if (this.own !== 'no' || !leads(this.def.id)) return;
+    if (this.own !== 'no' || performance.now() < this.again || !leads(this.def.id)) return;
     this.own = 'coming';
     void leaderFor(this.def.id, lookForEnemy(this.def), this.seed).then((h) => {
-      if (!h) return forget(this);
-      if (this.gone) return h.dispose();
+      if (this.gone || this.own !== 'coming') return h?.dispose();
+      if (!h) {
+        this.own = 'no';
+        this.again = performance.now() + 10_000;
+        return;
+      }
       this.own = h;
     });
   }
@@ -195,12 +206,22 @@ export class HumanBody implements Body {
     if (h) this.become(h);
   }
 
+  /** Behind the black of their entrance: into their own body now, whatever they were about. */
+  dressNow(): void {
+    if (this.own === 'on' || this.lying || this.dropT >= 0) return;
+    if (this.own === 'no' || this.own === 'coming') this.own = leaderNow(this.def.id, lookForEnemy(this.def), this.seed) ?? this.own;
+    if (typeof this.own !== 'object' && !(this.own === 'gang' && foeReady(this.def.id))) return;
+    forget(this);
+    this.anim.stopAll();
+    this.change();
+  }
+
   /** Go on in another body, where and as they were. */
   private become(h: Humanoid): void {
     const was = this.anim, old = this.human;
     const { root } = old;
     h.root.position.copy(root.position);
-    h.root.quaternion.copy(root.quaternion);
+    h.root.rotation.copy(root.rotation);
     h.root.scale.multiplyScalar(this.def.scale);
     h.root.visible = root.visible;
     root.parent?.add(h.root);

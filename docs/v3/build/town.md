@@ -52,6 +52,43 @@
 - Anything new that is solid in a room: run held-rooms.world.test.ts. It looks
   for places a loaded save could be shut in, and has found three.
 
+## The town grows with the story (v3.1)
+- Four stages, from the quests alone, so any save shows its own: 1 Held, 2 The
+  bell is down (quest 5 done), 3 The line is ours (8), 4 They come home (13).
+  `stageOf` and `STANDS` are in game/data/town-stages.ts; game/town-stage.ts
+  changes them. The Hanging Houses and the Mission have only held and won.
+- Still pieces: `d.staged(key, build)` in the builders. They join the blocks. A
+  fire inside is lit and put out with its stage. The change waits until nobody
+  is looking; for the Houses and the Mission the eye must be turned away too.
+- People: `PARTS` in game/data/town-people.ts. At most 30 to a place at stage 4.
+  They stand clear of all that is solid: town-stages.world.test.ts.
+- The Houses' gang come back until the story sends them away, so what they
+  carry lies where they fall (game/payout.ts). They are not one-time foes.
+- **The first sight**, from the head of the lift (story/sets/street.ts). The
+  picture is narrow and three things hide others in it: Amos in the middle, the
+  trunks by the wagon, whoever stands within 7 m of the lens. On the phone the
+  Company's board and the quarrel are outside it. While it lasts
+  `town.keepOff` holds two spots, the drifter's and the lens's: a passer-by
+  whose way comes within 6.5 m of either stays in.
+
+| First sight, draws        | With | Without |
+|---------------------------|-----:|--------:|
+| Desktop, median           |  197 |     185 |
+| Desktop, 95th percentile  |  271 |     253 |
+| Phone, median             |   95 |      92 |
+| Phone, 95th percentile    |  120 |     112 |
+
+With and without its five new people, 96 frames of each, in turn. The trunks
+are in both. Short counts one after the other said 30 to 40 more: wrong.
+
+### For release 4
+- The sixteen named and the rest of the 48 the train brings home: the ending
+  lane places them. By its count the street has 28 of its 30; the Halt has room.
+- Nobody has yet measured the Halt on the phone with more people than now.
+- Not seen in play, only in tests: the moment the Houses change over.
+- Not listened to: the Mission's small bell (`gate_bell`).
+- Lines 101.13 and 101.14: ask the sound lane whether they are recorded.
+
 ## Measured
 Phone figures are simulated (402 x 874 at 3x, `?tier=phone`). Main Street's
 goal is 700,000 triangles. The draw road's rocks came later: not measured.

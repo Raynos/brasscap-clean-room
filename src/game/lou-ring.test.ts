@@ -168,6 +168,24 @@ describe("Lariat Lou's ring", () => {
     expect(burns).toBeLessThan(11);
   });
 
+  it('he may not ride off from it either: strayed, or not hit for long, he comes in over the fire again', () => {
+    until(() => ring.state === 'ring', 35, hurt);
+    a.player.teleport(ring.c.x, 0, ring.c.z, 0);
+    m.put(ring.c.x + 30, 0, ring.c.z, 0);
+    const out = (): number => Math.hypot(m.pos.x - ring.c.x, m.pos.z - ring.c.z);
+    // (whatever he has a mind to, he is out there)
+    until(() => out() < width(ring.t) && !m.held, 9, () => { if (!m.held) m.put(ring.c.x + 30, 0, ring.c.z, 0); });
+    expect(ring.state).toBe('ring');
+    expect(m.invulnerable).toBe(false);
+    // and killed in the middle of it, nobody holds him
+    m.put(ring.c.x + 30, 0, ring.c.z, 0);
+    until(() => m.held, 9, () => { if (!m.held) m.put(ring.c.x + 30, 0, ring.c.z, 0); });
+    safe = false;
+    a.state.save.hp = 0;
+    step(6);
+    expect(m.held).toBe(false);
+  });
+
   /** On the rope, the next time he throws it. */
   const roped = (): void => void until(() => ring.doing === 'held', 8);
 

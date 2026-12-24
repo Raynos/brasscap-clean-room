@@ -55,6 +55,8 @@ export abstract class SceneSet {
   private readonly lamps: Lamp[] = [];
   private graded: Grade | null = null;
   private struck = false;
+  /** All that it has put up: made ready to be drawn behind the black (story.ts `rolls`). */
+  readonly up: THREE.Object3D[] = [];
 
   constructor(
     readonly g: Game,
@@ -69,6 +71,10 @@ export abstract class SceneSet {
 
   /** Before the first frame: build it, put everybody on their mark. */
   abstract enter(): void;
+  /** Then, still behind the black, whatever it has left to make, one piece in each frame: false when nothing is. */
+  piece(): boolean {
+    return false;
+  }
   /** Every frame, `t` seconds in: hands, faces, things that move. */
   update(_t: number, _dt: number): void {}
   /** One of the scene's events. True: it is dealt with here. */
@@ -92,6 +98,8 @@ export abstract class SceneSet {
       you.still = true;
       this.after(() => (you.still = false));
     }
+    // (whoever it borrows goes back as they were, if it is broken off in the middle of that picture)
+    this.after(() => this.all(false));
     this.enter();
     this.tick(0, 0);
   }
@@ -134,6 +142,29 @@ export abstract class SceneSet {
     this.undo.push(f);
   }
 
+  private hid: { o: THREE.Object3D; visible: boolean; culled: boolean }[] = [];
+
+  /**
+   * For one picture behind the black: all that it has put up is drawn, in every one of its places and wherever the lens looks (a thing's first
+   * picture is its dearest, and it is not to fall on a cut). Off: each as it was.
+   */
+  all(on: boolean): void {
+    for (const { o, visible, culled } of this.hid) {
+      o.visible = visible;
+      o.frustumCulled = culled;
+    }
+    this.hid = [];
+    if (!on) return;
+    for (const root of this.up)
+      root.traverse((o) => {
+        // (a light more or less would be another program for all it falls on)
+        if ((o as THREE.Light).isLight) return;
+        this.hid.push({ o, visible: o.visible, culled: o.frustumCulled });
+        o.visible = true;
+        o.frustumCulled = false;
+      });
+  }
+
   /** A place of the scene's own, standing in the world. */
   space(name: string, x: number, y: number, z: number, yaw: number): THREE.Group {
     const o = new THREE.Group();
@@ -147,6 +178,7 @@ export abstract class SceneSet {
   /** A thing that is only there for the scene. */
   add<T extends THREE.Object3D>(o: T, to: THREE.Object3D = this.g.gfx.scene): T {
     to.add(o);
+    this.up.push(o);
     this.after(() => disposeTree(o));
     return o;
   }
@@ -173,10 +205,11 @@ export abstract class SceneSet {
   }
 
   /** Somebody who is only here for this. */
-  bring(key: string, look: HumanLook, seed: number, to: THREE.Object3D = this.g.gfx.scene, speaker?: Folk): Actor {
-    const a = this.st.cast.bring(key, look, seed, to, speaker);
+  bring(key: string, look: HumanLook, seed: number, to: THREE.Object3D = this.g.gfx.scene, speaker?: Folk, name?: string): Actor {
+    const a = this.st.cast.bring(key, look, seed, to, speaker, name);
     // (they do what the scene says and nothing else)
     a.anim.still = true;
+    this.up.push(a.root);
     this.after(() => {
       if (this.st.cast.get(key) === a) this.st.cast.off(key);
     });

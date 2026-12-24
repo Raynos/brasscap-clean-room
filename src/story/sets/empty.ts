@@ -4,6 +4,7 @@
 // it and then does not; and the cord. Four notes, the canyon gives them back,
 // and nobody answers. No words in it.
 import * as THREE from 'three';
+import { take } from '../props/kept';
 import { MOODS } from '../../chars/folk/face';
 import { castsDynamic } from '../../render/shadows';
 import { Hand } from '../props/hand';
@@ -98,7 +99,7 @@ export class EmptySet extends SceneSet {
     this.onIron = this.lamp([-0.62, 2.95, -2.2], 0xffb070, 1.6, { on: node, intensity: 0 });
     this.onYou = this.lamp([-0.45, 2.75, -1.4], 0xff8a3c, 3, { on: node, intensity: 0, flicker: 0.1 });
 
-    this.steam = new Steam();
+    this.steam = take('steam', () => new Steam());
     this.steam.look.lit.value.setRGB(1.2, 0.86, 0.7);
     this.steam.look.dark.value.setRGB(0.42, 0.3, 0.38);
     this.add(this.steam.mesh);
@@ -196,7 +197,7 @@ export class EmptySet extends SceneSet {
     const from = _w.clone();
     // (skipped, the call goes out in the same moment: the answer still comes after it)
     const late = this.t < EMPTY.out + EMPTY.echo - 0.2 ? EMPTY.echo - EMPTY.call : 0;
-    (['whistle_long', 'whistle_short', 'whistle_short', 'whistle_long'] as const).forEach((n, i) => this.st.later(late + NOTES[i]!,() => g.sound.cue(n, from, 0.28)));
+    (['whistle_1', 'whistle_2', 'whistle_3', 'whistle_4'] as const).forEach((n, i) => this.st.later(late + NOTES[i]!,() => g.sound.cue(n, from, 0.28)));
     return true;
   }
 

@@ -18,8 +18,14 @@ import { makeLit, thinLit } from '../render/lit';
 import { handsAhead } from '../story/hands-ahead';
 import { COACH } from '../story/passengers';
 import { group } from '../story/props/passenger';
+import { keep, taken } from '../story/props/kept';
+import { Lantern } from '../story/props/lamp';
+import { iris, LIDS, LodeEye } from '../story/props/lode';
+import { maul, shovel } from '../story/sets/bess';
+import { boiler, cord } from '../story/sets/cab';
+import { silver } from '../story/sets/wakes';
 import { cloth, ember, fire, flame, flesh, glass, glaze, hemp, hide, metal, paper } from '../story/props/stuff';
-import { Pool, shaft } from '../story/props/pool';
+import { bellPool, bellShaft } from '../story/sets/bell';
 import { Sparks } from '../story/props/sparks';
 import { Sump } from '../story/props/sump';
 import { Steam } from '../story/props/steam';
@@ -192,9 +198,13 @@ function* early(g: Game): Generator<THREE.Object3D | null> {
 const bare = (): THREE.BufferGeometry => new THREE.BoxGeometry(0.1, 0.1, 0.1);
 const of = (m: THREE.Material) => () => [new THREE.Mesh(shape(), m)];
 /** A hand (src/story/props/hand.ts), or a body made in code (chars/humanoid.ts). */
-const skinned = (m: THREE.Material) => () => {
+const skinned = (m: THREE.Material, smooth = false) => () => {
   const bone = new THREE.Bone();
-  const one = new THREE.SkinnedMesh(shape(true), m);
+  const g = shape(true);
+  // (as sculpted: with no place on any picture, and a faceted one with no normals)
+  g.deleteAttribute('uv');
+  if (!smooth) g.deleteAttribute('normal');
+  const one = new THREE.SkinnedMesh(g, m);
   one.add(bone);
   one.bind(new THREE.Skeleton([bone]));
   return [one];
@@ -213,10 +223,10 @@ const STUFF = {
   ember: () => of(ember(0xffffff, 1))(),
   flame: () => of(flame())(),
   fire: () => of(fire())(),
-  hand: () => skinned(flesh())(),
-  glove: () => skinned(hide())(),
+  hand: () => skinned(flesh(), true)(),
+  glove: () => skinned(hide(), true)(),
   body: () => skinned(makeLit({ wrap: 0.22, rim: 0.55 }))(),
-  skin: () => skinned(makeLit({ wrap: 0.22, rim: 0.085, smooth: true }))(),
+  skin: () => skinned(makeLit({ wrap: 0.22, rim: 0.085, smooth: true }), true)(),
   paper: () => {
     const page = document.createElement('canvas');
     page.width = page.height = 4;
@@ -243,17 +253,28 @@ const STUFF = {
     const wall = new THREE.Mesh(shape());
     return [new Sump(wall).mesh, wall];
   },
-  sparks: () => [new Sparks().mesh],
-  steam: () => [new Steam().mesh],
-  pool: () => [new Pool(1).mesh],
-  shaft: () => [shaft(1, 1, 1, [1, 1, 1])],
+  sparks: () => keep('sparks', () => new Sparks()),
+  steam: () => keep('steam', () => new Steam()),
+  pool: () => keep('pool', bellPool),
+  shaft: () => keep('shaft', bellShaft),
+  // ---- and what takes long to shape, the very piece that the scene puts up (story/props/kept.ts)
+  lantern: () => [new Lantern().root],
+  iris: () => keep('iris', iris),
+  lid0: () => keep('lid0', LIDS[0]),
+  lid1: () => keep('lid1', LIDS[1]),
+  eye: () => keep('eye', () => new LodeEye()),
+  silver: () => keep('silver', silver),
+  boiler: () => keep('boiler', boiler),
+  cord: () => keep('cord', cord),
+  shovel: () => keep('shovel', shovel),
+  maul: () => keep('maul', maul),
 } satisfies Record<string, () => THREE.Object3D[]>;
 type Stuff = keyof typeof STUFF;
 
 const CAST: Stuff[] = ['body', 'skin'];
 const HANDS: Stuff[] = ['hand', 'glove', 'cloth'];
-const CAB: Stuff[] = ['metal', 'glaze', 'fire', 'throat', 'hemp', ...HANDS];
-const LAMP: Stuff[] = ['metal', 'glass', 'flame'];
+const CAB: Stuff[] = ['boiler', 'cord', 'metal', 'glaze', 'fire', 'throat', 'hemp', ...HANDS];
+const LAMP: Stuff[] = ['lantern', 'metal', 'glass', 'flame'];
 
 /** Each scene: its quest, the steps it can begin in, and what its set (src/story/sets) is made of. */
 export const NEEDS: Readonly<Record<string, readonly [quest: string, from: number, to: number, of: readonly Stuff[]]>> = {
@@ -266,25 +287,28 @@ export const NEEDS: Readonly<Record<string, readonly [quest: string, from: numbe
   deacon: ['mq05', 4, 5, ['hide', 'glove']],
   ledger: ['mq05', 7, 7, [...HANDS, 'hide', 'metal', 'paper', 'pool', 'shaft']],
   daylight: ['mq06', 1, 1, CAST],
-  bess: ['mq08', 3, 3, [...CAB, 'ember', 'sparks']],
+  bess: ['mq08', 3, 3, [...CAB, 'shovel', 'maul', 'ember', 'sparks']],
   cord: ['mq08', 6, 6, [...CAB, 'steam', 'shade']],
   hobb: ['mq09', 3, 3, ['ember', 'sparks', 'steam', 'glaze', 'hemp', 'match', 'hide', 'metal']],
   knock: ['mq10', 1, 2, HANDS],
   scales: ['mq11', 5, 5, [...LAMP, 'sump', 'drops']],
   crowe: ['mq12', 7, 7, ['flesh', 'glass', 'metal', 'pane', 'steam']],
-  wakes: ['mq12', 10, 10, [...LAMP, ...HANDS, 'glaze']],
+  wakes: ['mq12', 10, 10, ['iris', 'lid0', 'lid1', 'eye', 'silver', ...LAMP, ...HANDS, 'glaze', 'body']],
   aboard: ['mq13', 2, 2, [...LAMP, 'passenger']],
   rises: ['mq13', 4, 4, ['surge', 'foam', 'windows']],
   falls: ['mq13', 5, 5, ['surge', 'foam', 'windows']],
-  count: ['mq13', 5, 5, [...HANDS, ...CAST, 'hide', 'glaze', 'metal', 'paper', 'steam', 'shade']],
+  count: ['mq13', 5, 5, [...HANDS, 'passenger', ...CAST, 'hide', 'glaze', 'metal', 'paper', 'steam', 'shade']],
 };
+
+/** Told of sooner than two steps before, by so many: from Crowe dead to the scene that follows is half a minute, and `wakes` takes a phone longer. */
+const SOONER: Readonly<Record<string, number>> = { wakes: 5 };
 
 /** The scenes to be ready for, with this quest at this step (-1: not under way): what begins in it, or in the next two. */
 export function scenesDue(step: (quest: string) => number, seen: (id: string) => boolean): string[] {
   return Object.keys(NEEDS).filter((id) => {
     const [quest, from, to] = NEEDS[id]!;
     const at = step(quest);
-    return at >= 0 && at >= from - 2 && at <= to && !seen(id);
+    return at >= 0 && at >= from - (SOONER[id] ?? 2) && at <= to && !seen(id);
   });
 }
 
@@ -331,6 +355,8 @@ export interface Samples {
   ready(id: string): boolean;
   /** Behind black: make what is missing, for about `ms`. True once nothing is. */
   hasten(id: string, ms: number): boolean;
+  /** Behind black: all that a scene has put up, in every one of its places, made ready to be drawn, for about `ms`. True once it is. */
+  show(some: readonly THREE.Object3D[], ms: number): boolean;
 }
 
 /**
@@ -355,7 +381,8 @@ export function laySamples(g: Game, lot: THREE.Group): Samples {
     if (all) return all;
     laid.set(k, (all = []));
     try {
-      all.push(...put(STUFF[k](), true));
+      // (each mesh of it, whatever it hangs on: a scene is ready when all of them are)
+      for (const o of put(STUFF[k](), true)) all.push(...(o.getObjectsByProperty('isMesh', true) as THREE.Mesh[]).filter((m) => (m.material as THREE.Material).visible));
     } catch (e) {
       console.warn('samples:', e);
     }
@@ -390,7 +417,10 @@ export function laySamples(g: Game, lot: THREE.Group): Samples {
   };
   const ask = () => {
     for (const id of scenesDue((q) => g.story.step(q), (id) => g.story.seen(id)))
-      for (const k of NEEDS[id]![3]) if (!laid.has(k) && !due.includes(k)) due.push(k);
+      for (const k of NEEDS[id]![3]) {
+        if (taken(k)) laid.delete(k);
+        if (!laid.has(k) && !due.includes(k)) due.push(k);
+      }
     tell();
     if (!due.length) return;
     clearTimeout(timer);
@@ -404,12 +434,18 @@ export function laySamples(g: Game, lot: THREE.Group): Samples {
   handsAhead(g.state.getFlag('drifter'), (id) => g.story.seen(id));
 
   const of = (id: string) => NEEDS[id]?.[3] ?? [];
+  // (what a scene has taken up meanwhile is drawn when it is made)
+  const lies = (o: THREE.Object3D | null): boolean => {
+    for (; o; o = o.parent) if (o === lot) return true;
+    return false;
+  };
   const ready = (id: string): boolean => {
     const f = firsts();
-    return !f || of(id).every((k) => laid.get(k)?.every((o) => f.ready(o)));
+    return !f || of(id).every((k) => laid.get(k)?.every((o) => !lies(o) || f.ready(o)));
   };
   return {
     ready,
+    show: (some, ms) => firsts()?.prime(some, ms) ?? true,
     hasten(id, ms) {
       const f = firsts();
       if (!f) return true;
