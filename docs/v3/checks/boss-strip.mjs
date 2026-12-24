@@ -17,14 +17,14 @@ const opt = (n, d) => args.find((a) => a.startsWith(`--${n}=`))?.split('=')[1] ?
 const FROM = opt('from', 'turn');
 const OUT = join(HERE, '../../../../.shots/strip');
 // (the one picture that says what this boss is: whole, for a wall)
-const POSTERS = { bess: 'turn-2.5', thunder: 'teeth-3.1', hobb: 'turn-2.6', deacon: 'last-0.2', lou: 'leap-0.3', crowe: 'boil-4.4' };
+const POSTERS = { bess: 'turn-2.5', thunder: 'teeth-3.1', hobb: 'turn-2.6', deacon: 'last-0.2', lou: ['leap-0.3', 'held-1'], crowe: ['boil-4.4', 'heart-2.4'] };
 const KIT = readFileSync(join(HERE, 'kit.js'), 'utf8');
 
 const HELP = `(() => { const g = __bc.game, T = __bc.THREE;
   const S = window.__s = { boss: (id) => g.mobs.list.find((m) => m.def.id === id && !m.dead),
     hurt: (id, f) => { const b = S.boss(id); if (b) for (let i = 0; i < 40 && b.hp > Math.max(b.least, f * b.maxHp) + 1; i++) g.mobs.damage(b, b.hp - f * b.maxHp, { kind: 'bullet', dir: new T.Vector3(0, 0, 1), flat: true }); },
     // (S.face: whom they keep their eyes on, as a person does)
-    each: () => { if (!g.state.dead) g.state.save.hp = g.state.maxHp; const b = S.face && !g.bossStage.active && S.boss(S.face); if (b) { const p = g.player.pos, y = Math.atan2(b.wpos.x - p.x, b.wpos.z - p.z) - g.cam.yaw; g.cam.yaw += Math.atan2(Math.sin(y), Math.cos(y)) * 0.12; } },
+    each: () => { if (!g.state.dead) g.state.save.hp = g.state.maxHp; const b = S.face && !g.bossStage.active && S.boss(S.face); if (b) { const p = g.player.pos, y = Math.atan2(b.wpos.x - p.x, b.wpos.z - p.z) + (S.aside ?? 0) - g.cam.yaw; g.cam.yaw += Math.atan2(Math.sin(y), Math.cos(y)) * 0.12; } },
     run: (s, f) => __jc.step(Math.round(s * 60), { draw: 4, each: () => { S.each(); return f?.(); } }),
     until: async (f, most) => { for (let t = 0; t < most; t += 0.1) { if (f()) return +t.toFixed(1); await S.run(0.1); } throw new Error('not in ' + most + ' s: ' + f + ' ' + S.say()); },
     her: () => { const b = g.mobs.list.find((m) => m.def.boss); if (!b) return null; const o = b.body.root, h = o.getObjectByName('hips'), w = new T.Vector3(); o.updateMatrixWorld(true); const d = (n) => { n?.getWorldDirection(w); return n ? +(Math.atan2(w.x, w.z)).toFixed(2) : null; }; return { yaw: +b.yaw.toFixed(2), root: d(o), hips: d(h), head: d(o.getObjectByName('head')), held: b.held, st: b.state, own: b.body.own === 'on', lying: !!b.body.lying, at: [b.pos.x, b.pos.z].map((v) => +v.toFixed(1)) }; },
@@ -39,25 +39,28 @@ for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { console.log('time i
 const t0 = Date.now();
 const say = (what) => console.log(`${((Date.now() - t0) / 1000).toFixed(1)} s`, what);
 for (const name of NAMES) {
-const POSTER = POSTERS[name];
+// (the first is their portrait, the second the fight's five words, where there are two: poster-<name>-<screen>-2.jpg)
+const POSTER = [POSTERS[name]].flat();
 for (const SCREEN of opt('screen', 'both') === 'both' ? ['phone', 'desktop'] : [opt('screen')]) {
 const DIR = join(OUT, `${name}-${SCREEN}-${FROM}`);
 rmSync(DIR, { recursive: true, force: true });
 mkdirSync(DIR, { recursive: true });
 // (nobody is to look at yesterday's)
-for (const old of [`${name}-${SCREEN}-${FROM}.jpg`, `poster-${name}-${SCREEN}.jpg`]) rmSync(join(OUT, old), { force: true });
+rmSync(join(OUT, `${name}-${SCREEN}-${FROM}.jpg`), { force: true });
 const files = [];
 sum = () => {
   if (!files.length) return;
   execFileSync('montage', [...files, '-tile', SCREEN === 'phone' ? '7x' : '4x', '-geometry', SCREEN === 'phone' ? '300x+4+4' : '480x+4+4', '-background', '#111', join(OUT, `${name}-${SCREEN}-${FROM}.jpg`)]);
-  const poster = files.find((f) => f.endsWith(`-${POSTER}.jpg`));
-  if (poster) copyFileSync(poster, join(OUT, `poster-${name}-${SCREEN}.jpg`));
+  POSTER.forEach((label, i) => {
+    const poster = files.find((f) => f.endsWith(`-${label}.jpg`));
+    if (poster) copyFileSync(poster, join(OUT, `poster-${name}-${SCREEN}${i ? '-' + (i + 1) : ''}.jpg`));
+  });
   say(join(OUT, `${name}-${SCREEN}-${FROM}.jpg`));
 };
 let P;
 try {
   P = await B.page({ screen: SCREEN });
-  const shot = async (label) => { const f = join(DIR, `${String(files.length).padStart(2, '0')}-${label}.jpg`); await P.shot(f, { px: 1, quality: label === POSTER ? 92 : 78 }); files.push(f); console.log(label, await P.eval('__s.say()')); };
+  const shot = async (label) => { const f = join(DIR, `${String(files.length).padStart(2, '0')}-${label}.jpg`); await P.shot(f, { px: 1, quality: POSTER.includes(label) ? 92 : 78 }); files.push(f); console.log(label, await P.eval('__s.say()')); };
   /** Pictures at these seconds from now. */
   const film = async (label, at) => { let t = 0; for (const s of at) { await P.eval(`__s.run(${s - t}).then(() => 1)`); t = s; await shot(`${label}-${s}`); } };
   const F = PLACES[name];

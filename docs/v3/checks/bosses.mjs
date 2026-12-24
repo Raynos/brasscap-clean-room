@@ -187,6 +187,16 @@ try {
           const gap = at.slice(3).map((x, i) => x - at[i + 2]);
           speed[wild] = { fps: Math.round((gap.length * 1000) / gap.reduce((a, b) => a + b, 0)), gap: [pick(gap, 0.5), pick(gap, 0.95), pick(gap, 1)], size: await P.eval('__bc.game.gfx.width + "x" + __bc.game.gfx.height'), draws: await P.eval('__bc.game.gfx.stat.draws') };
           console.log('  ', wild, JSON.stringify(speed[wild]));
+          // --lamp: Crowe's dark hall again without the silver's lamp on the drifter, and once more with it (crowe-boil.ts `rim`)
+          if (args.includes('--lamp') && wild === 'dark') {
+            for (const lamp of [0, 1, 0, 1]) {
+              await P.eval(`(() => { const R = __bc.game.systems.find((s) => s.boil && s.posts).boil; __D.lamp ??= R.rim; const l = __D.lamp; if (l) l.radius = ${lamp} ? 4.2 : 0.001, l.intensity = ${lamp} ? 1.5 : 0; __fr.at.length = 0; __fr.on = true; __jc.go(); return 1; })()`);
+              await sleep(2500);
+              const at = JSON.parse(await P.eval('__fr.on = false, __jc.hold(), JSON.stringify(__fr.at)'));
+              const gap = at.slice(3).map((x, i) => x - at[i + 2]);
+              console.log('   lamp', lamp, JSON.stringify({ fps: Math.round((gap.length * 1000) / gap.reduce((a, b) => a + b, 0)), gap: [pick(gap, 0.5), pick(gap, 0.95), pick(gap, 1)] }));
+            }
+          }
         }
         if (!NODRAW && t % 15 === 0 && shots < 14) { shots++; await P.shot(join(OUT, 'bosses', `${name}-${String(t).padStart(3, '0')}.jpg`), { px: 1, quality: 72 }); }
         // (kept as it goes: a long fight may run out of its seat)

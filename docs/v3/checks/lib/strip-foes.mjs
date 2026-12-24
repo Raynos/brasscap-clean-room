@@ -107,7 +107,8 @@ export const STRIPS = {
     if (from === 'cross') {
       // his heart: behind the nearest spear for two beats of it, and out in the open for the third
       await go(P, `S.lee = (open) => { const b = S.boss('${F.id}'), R = g.systems.find((s) => s.boil && s.posts).boil, q = R.shelter.filter((x) => !x.down)[0], d = Math.hypot(q.x - b.wpos.x, q.z - b.wpos.z), r = open ? 5 : d + 1.5, a = Math.atan2(q.x - b.wpos.x, q.z - b.wpos.z) + (open ? 0.5 : 0); __k.at(b.wpos.x + Math.sin(a) * r, b.wpos.y + 0.1, b.wpos.z + Math.cos(a) * r, a + Math.PI); }; await S.run(1); S.lee(false)`);
-      await film('heart', [0.6, 1.4, 2, 2.35, 2.5, 2.7]);
+      await go(P, `S.face = '${F.id}'; S.aside = 0.3; for (const o of [...g.mobs.list]) if (o.def.id !== '${F.id}' && o.mem) g.mobs.despawn(o)`);
+      await film('heart', [0.6, 1.4, 2, 2.2, 2.3, 2.4, 2.5, 2.7]);
       await go(P, `S.lee(false)`);
       await film('beat', [0.8, 1.6, 2.4, 2.9]);
       await go(P, `S.lee(true)`);
