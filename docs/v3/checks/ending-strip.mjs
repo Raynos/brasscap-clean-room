@@ -43,7 +43,8 @@ const HELP = `(() => { const g = __bc.game, T = __bc.THREE;
     // (a man who keeps his feet on the roofs, shoots at her when she is up, and does not die of it)
     each: (fight) => { if (!g.state.dead) g.state.save.hp = g.state.maxHp;
       if (!fight || g.state.sceneHeld || g.story.director.scene) { __bc.input.inject.move(0, 0); return; }
-      __k.fight({ boss: 'boss_silver_queen', keep: true, stay: true, far: 90 }); },
+      const L = g.queen.lift, back = L.state === 'last' && L.told > 1 ? [...g.combat.gongs].find(([x]) => x.v === g.train.vehicles[7])?.[1] : null;
+      __k.fight({ gong: L.target ?? back ?? undefined, boss: 'boss_silver_queen', keep: true, stay: true, far: 90 }); },
     run: (s, fight) => __jc.step(Math.max(1, Math.round(s * 60)), { draw: 30, each: () => { S.each(fight); } }),
     say: () => { const q = S.q(), p = g.player.pos, tr = g.train; return [
       's ' + tr.s.toFixed(0), 'v ' + tr.speed.toFixed(1), 'car ' + (tr.riding ? tr.vehicles.indexOf(tr.riding) : '-'),

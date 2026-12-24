@@ -108,7 +108,7 @@ describe('she takes the coach', () => {
   it('lifts it, and lets it down for the empty car; the last shot is the player\'s', async () => {
     const h = await hunt(4, 0);
     h.until(() => h.q.lift.state === 'held', 60);
-    expect(h.coach()).toBeGreaterThan(7);
+    expect(h.coach()).toBeGreaterThan(5);
     h.until(() => h.q.lift.state === 'last', 30, shoot(h));
     expect(h.heard.filter((k) => k.startsWith('queen:grip'))).toHaveLength(3);
     expect(h.coach()).toBeGreaterThan(1.5);

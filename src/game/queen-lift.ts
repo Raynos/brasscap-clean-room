@@ -31,8 +31,9 @@ export const LIFT = {
   over: 342,
   /** Metres before the stop where she is seen across the rails. */
   seen: 24,
-  /** How high the coach hangs with 3, 2, 1 and 0 grips left, m; and how far out and round for every metre up. */
-  high: [2.2, 4.2, 6.6, 9] as const,
+  /** How high she holds it up to be seen, m; how high it hangs with 0, 1, 2 and 3 grips left (what is to be shot at is before them then, and not over their heads); and how far out and round for every metre up. */
+  top: 9,
+  high: [1.8, 3.2, 4.6, 6] as const,
   out: 0.5,
   turn: 0.045,
   /** To the right of the train, where the sun is; her head is on the other side. */
@@ -181,7 +182,7 @@ export class QueenLift {
     if (!this.tail) {
       this.tail = new QueenTail(foe.body, LIFT.size);
       this.g.gfx.scene.add(this.tail.mesh);
-      this.mark = new THREE.Mesh(new THREE.SphereGeometry(0.62, 14, 10), new THREE.MeshBasicMaterial({ color: new THREE.Color(5.5, 1.5, 0.3), transparent: true, opacity: 0.85, depthWrite: false }));
+      this.mark = new THREE.Mesh(new THREE.SphereGeometry(0.8, 14, 10), new THREE.MeshBasicMaterial({ color: new THREE.Color(5.5, 1.5, 0.3), transparent: true, opacity: 0.85, depthWrite: false }));
       this.mark.name = 'grip';
       this.g.gfx.scene.add(this.mark);
       this.mark.visible = false;
@@ -228,7 +229,7 @@ export class QueenLift {
       this.seat();
       this.called = 0;
       this.callT = 1;
-      this.up = LIFT.high[3];
+      this.up = LIFT.top;
       this.slip = 0;
       this.open = 0;
       this.struck = 0;
@@ -240,7 +241,7 @@ export class QueenLift {
       }
       this.place();
       // (the coach is ahead of the car they stand on, and up)
-      this.g.cam.director.cutTo(this.g.train.vehicles[LIFT.stand]!.yaw, 0.12);
+      this.g.cam.director.cutTo(this.g.train.vehicles[LIFT.stand]!.yaw, 0.2);
     },
   };
   private shot = -1;
@@ -282,7 +283,7 @@ export class QueenLift {
     this.slip = mix(80, 0, ease(t, L.round - 0.3, L.lifts - 0.7));
     this.open = 0.4 * (1 - ease(t, L.lifts - 1.3, L.lifts - 0.2));
     const go = ease(t, L.lifts, L.long - 1);
-    this.up = L.high[3] * go;
+    this.up = L.top * go;
     this.hang();
     this.lay(foe);
     // ---- the rest of her, across the rails before the engine
@@ -354,8 +355,8 @@ export class QueenLift {
   /** The three places that can be hurt, each of them turned to the drifter. */
   private arm(): void {
     this.disarm();
-    // (all three on the loop at the drifter's end: over the roof, on the side of the windows, and under it)
-    for (const d of [20, 14.5, 7]) {
+    // (all three on the loop at the drifter's end: on its one side, on the other, and over the first)
+    for (const d of [14.5, 7, 17]) {
       const spot = { d, pos: new THREE.Vector3(0, -999, 0), radius: 1.15, struck: () => this.hit() };
       this.spots.push(spot);
     }
@@ -396,8 +397,15 @@ export class QueenLift {
   /** Every frame of the fight after the turn. */
   update(dt: number, m: Mob): void {
     if (this.state === 'off' || this.state === 'turn') return;
-    if (this.state === 'last') this.knock(dt);
-    else if (this.state === 'held') this.roll(dt);
+    if (this.state === 'last') {
+      this.knock(dt);
+      // (the brass on the empty car, behind them, once Sam has said it)
+      if (this.told > 1) for (const [p, gong] of this.g.combat.gongs) if ((p as { v?: Vehicle }).v === this.g.train.vehicles[LIFT.caboose]) {
+        this.turnTo(gong.pos, dt);
+        break;
+      }
+    }
+    if (this.state === 'held') this.roll(dt);
     if (this.state !== 'let' && this.helped(dt)) {
       if (this.state === 'last') this.ring();
       else {
@@ -432,11 +440,20 @@ export class QueenLift {
     if (this.mark) {
       this.mark.visible = !!now;
       if (now) {
+        this.turnTo(now.pos, dt);
         this.mark.position.copy(now.pos);
         this.mark.scale.setScalar(0.85 + 0.2 * Math.sin(this.t * 7) + 0.09 * this.struck);
       }
     }
     if (this.state === 'let' && this.up < 0.03 && this.drag < 0.02) this.end();
+  }
+
+  /** For whoever does not turn the view themselves: to what is to be shot at. */
+  private turnTo(at: THREE.Vector3, dt: number): void {
+    const { cam } = this.g;
+    const eye = this.g.gfx.camera.position;
+    const [x, y, z] = [at.x - eye.x, at.y - eye.y, at.z - eye.z];
+    cam.director.follow('boss', Math.atan2(x, z), 2.4, dt, { pitch: Math.atan2(y, Math.hypot(x, z)), after: 0.8 });
   }
 
   private idle = 0;
