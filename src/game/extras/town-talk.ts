@@ -1,6 +1,7 @@
 import { bus } from '../../core/events';
 import type { SaveData } from '../defs';
 import { dayKey } from '../rpg/daily-logic';
+import { numberOf } from '../../story/small-talk';
 import { nextRumour } from './trails';
 import { AFTER, BEFORE, TALES, type Deed } from './town-lines';
 
@@ -70,11 +71,13 @@ export class TownTalk {
     return this.save.quests.mq07?.state === 'done' ? AFTER : BEFORE;
   }
 
-  street(train: TrainClock, rand: () => number): string | undefined {
+  /** `voice`: whose mouth it is for (small-talk.ts); a line is recorded in one voice, and is left for that one while it can be. */
+  street(train: TrainClock, rand: () => number, voice?: string): string | undefined {
     this.roll();
     const f = this.save.flags;
     const tale = TALES[f[TALE] as Deed];
-    if (typeof tale === 'string') {
+    // (a tale waits for whoever has it: it is good for a day)
+    if (typeof tale === 'string' && (!voice || numberOf(voice, tale))) {
       const line = this.say([tale], rand);
       if (line) {
         delete f[TALE];
@@ -86,7 +89,7 @@ export class TownTalk {
     const when = hour(train);
     const set = this.lines;
     const topical = when === 'due' ? set.slice(0, 4) : when === 'gone' ? set.slice(4, 8) : [];
-    return this.say(topical, rand) ?? this.say(set.slice(8), rand);
+    return this.say(topical, rand, voice) ?? this.say(set.slice(8), rand, voice);
   }
 
   rumour(): string | undefined {
@@ -99,10 +102,12 @@ export class TownTalk {
 
   // The chat log and speech bubbles share a clock. Pausing and reloading
   // must not bring a line back. Silence beats saying it twice.
-  say(lines: readonly string[], rand: () => number): string | undefined {
+  say(lines: readonly string[], rand: () => number, voice?: string): string | undefined {
     const now = this.save.playSeconds;
     for (const [text, at] of this.heard) if (now - at >= AGAIN) this.heard.delete(text);
-    const choices = lines.filter(line => !this.heard.has(line));
+    const fresh = lines.filter(line => !this.heard.has(line));
+    const mine = voice ? fresh.filter(line => numberOf(voice, line)) : [];
+    const choices = mine.length ? mine : fresh;
     if (!choices.length) return;
     const line = choices[Math.floor(rand() * choices.length)]!;
     this.heard.set(line, now);

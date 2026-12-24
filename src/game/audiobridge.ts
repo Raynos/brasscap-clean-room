@@ -11,7 +11,7 @@ import type { Ambience, TrainSound } from '../audio/types';
 import { GROUP, QUERY_SOLID, QUERY_WORLD_ONLY } from '../physics/physics';
 import { atmo } from '../render/atmosphere';
 import { HAILS, shoutsOf } from '../story/ahead';
-import { callOut, readyCalls, readyLines } from '../story/voices';
+import { callOut, passRemark, readyCalls, readyLines } from '../story/voices';
 import { RIVER_Y, riverPath } from '../world/layout';
 import { poi } from '../world/pois';
 import { getDef } from './data';
@@ -946,6 +946,12 @@ export class AudioBridge implements System {
           if (this.called.size > 40) this.called.clear();
           this.called.set(uid, nowSec());
         });
+      }),
+    );
+    on.push(
+      bus.on('remark', ({ id, pos }) => {
+        const on = this.game.story?.director.scene;
+        if (!this.still && !(on && !on.free)) passRemark(id, pos);
       }),
     );
     on.push(

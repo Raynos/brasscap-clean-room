@@ -11,6 +11,8 @@ import { trades } from '../../chars/handWork';
 import { buildHumanoid, type Humanoid } from '../../chars/humanoid';
 import { bus } from '../../core/events';
 import { castsDynamic } from '../../render/shadows';
+import { numberOf } from '../../story/small-talk';
+import { loudAt, remarkSecs, voiceOf } from '../../story/voices';
 import { POIS } from '../../world/pois';
 import { idleOf, NPCS } from '../data/npcs';
 import type { NpcDef } from '../defs';
@@ -108,9 +110,12 @@ export class NpcActor {
   }
 
   say(text: string, seconds = 4.5): void {
+    const id = text ? numberOf(this.def.id, text) : null;
     this.bark = text;
-    this.barkLeft = seconds;
-    if (text && !this.fight) this.anim?.say({ who: this.def.id, text, seconds });
+    this.barkLeft = remarkSecs(id, seconds);
+    if (id) bus.emit('remark', { id, pos: { x: this.pos.x, y: this.pos.y + 1.6, z: this.pos.z } });
+    const loud = id && voiceOf(id, 0);
+    if (text && !this.fight) this.anim?.say(loud ? { who: this.def.id, text, seconds: loud.secs, loudAt: (t) => loudAt(id, 0, t) } : { who: this.def.id, text, seconds });
   }
 
   /** Give them a work round (already checked clear by NpcActors). */
@@ -621,7 +626,7 @@ export class NpcActors {
       a.fight = fighting && a.dist < FIGHT_RANGE;
       if (a.tickBark(dt) && !fighting && a.dist < BARK_RANGE && a.dist > 2.2 && !a.talking && this.barkGap <= 0 && !g.story?.hushed && !g.rpg.quests.quiet) {
         const idle = idleOf(a.def, g.rpg.quests.past);
-        const line = g.extras.talk.say(idle, Math.random);
+        const line = g.extras.talk.say(idle, Math.random, a.def.id);
         if (line) a.say(line);
         a.resetBark();
         if (line) this.barkGap = 9;

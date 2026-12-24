@@ -68,6 +68,14 @@ export async function callOut(id: string, pos: { x: number; y: number; z: number
 /** Fetch what he may call. */
 export const readyCalls = (ids: readonly string[]): void => audio.readyCalls(urls(ids, 0));
 
+/** Small talk, from where they stand. */
+export function passRemark(id: string, pos: { x: number; y: number; z: number }): void {
+  const url = voiceUrl(id, 0);
+  if (url) void audio.remark(url, pos);
+}
+/** Seconds the words of a remark stay up: `least`, or as long as they take to say. */
+export const remarkSecs = (id: string | null, least: number): number => Math.max(least, id ? (voiceOf(id, 0)?.secs ?? 0) + 0.5 : 0);
+
 /** Fetch the lines about to be wanted. */
 export function readyLines(ids: readonly string[], drifter: number): void {
   audio.readySpeech(urls(ids, drifter));

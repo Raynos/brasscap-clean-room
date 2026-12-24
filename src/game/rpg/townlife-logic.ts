@@ -3,6 +3,8 @@
 // door to door; named drifters with levels walk or ride the roads between
 // places. The bodies, the casts and the culling live in townlife.ts.
 
+import { roadTalk } from '../../story/small-talk';
+
 export type Act = 'idle' | 'work' | 'lean' | 'talk' | 'interact';
 
 /** One stop on a work round: where, facing which way, doing what, for how long. */
@@ -335,12 +337,12 @@ export interface DrifterDef {
 
 // (Eli's road ends in a Needle, and he rode up it; Cass's goes through the well on Main Street, and she stood on its roof)
 export const DRIFTERS: DrifterDef[] = [
-  { id: 'cass', name: 'Cass Whitlow', role: 'Drifter', level: 4, look: 'townswoman_a', ride: false, route: ['stage_north'], short: 3, speed: 1.5, phase: 0.2, idle: ['Long walk from Fort Mercy.', 'Stage left without me. Again.'], bound: 'Fort Mercy' },
-  { id: 'eli', name: 'Eli Banner', role: 'Rider', level: 6, look: 'townsman_b', ride: true, route: ['east_lane', 'rim_east'], short: 1, speed: 3.2, phase: 0.6, idle: ['Rim road is quiet today.', 'Kessler pays in beef, mostly.'], bound: 'the Lazy K' },
-  { id: 'hoyt', name: 'Old Hoyt', role: 'Prospector', level: 3, look: 'miner', ride: false, route: ['cross_west', 'draw_road'], speed: 1.2, phase: 0.45, idle: ['Silver in them hills. Somewhere.', 'Mind the drop past the hill.'], bound: 'the hill' },
-  { id: 'mercy', name: 'Mercy Vale', role: 'Rider', level: 9, look: 'townswoman_b', ride: true, route: ['coach_road'], speed: 3.0, phase: 0.1, idle: ['Bridge is sound. For now.', 'Seen the Tin Hand on the flats.'], bound: 'the Coach Bridge' },
-  { id: 'dutch', name: 'Dutch Okafor', role: 'Drifter', level: 7, look: 'townsman_a', ride: false, route: ['pruitt_lane', 'draw_road'], speed: 1.4, phase: 0.7, idle: ['Hester makes a fine pie.', 'Coyotes thick out west.'], bound: 'the Pruitt place' },
-  { id: 'silas', name: 'Silas Crane', role: 'Rider', level: 12, look: 'townsman_b', ride: true, route: ['coach_west', 'boot_hill_road'], speed: 3.4, phase: 0.35, idle: ['Boot Hill keeps filling.', 'West trail is no place to walk.'], bound: 'Boot Hill' },
+  { id: 'cass', name: 'Cass Whitlow', role: 'Drifter', level: 4, look: 'townswoman_a', ride: false, route: ['stage_north'], short: 3, speed: 1.5, phase: 0.2, idle: roadTalk(0), bound: 'Fort Mercy' },
+  { id: 'eli', name: 'Eli Banner', role: 'Rider', level: 6, look: 'townsman_b', ride: true, route: ['east_lane', 'rim_east'], short: 1, speed: 3.2, phase: 0.6, idle: roadTalk(1), bound: 'the Lazy K' },
+  { id: 'hoyt', name: 'Old Hoyt', role: 'Prospector', level: 3, look: 'miner', ride: false, route: ['cross_west', 'draw_road'], speed: 1.2, phase: 0.45, idle: roadTalk(2), bound: 'the hill' },
+  { id: 'mercy', name: 'Mercy Vale', role: 'Rider', level: 9, look: 'townswoman_b', ride: true, route: ['coach_road'], speed: 3.0, phase: 0.1, idle: roadTalk(3), bound: 'the Coach Bridge' },
+  { id: 'dutch', name: 'Dutch Okafor', role: 'Drifter', level: 7, look: 'townsman_a', ride: false, route: ['pruitt_lane', 'draw_road'], speed: 1.4, phase: 0.7, idle: roadTalk(4), bound: 'the Pruitt place' },
+  { id: 'silas', name: 'Silas Crane', role: 'Rider', level: 12, look: 'townsman_b', ride: true, route: ['coach_west', 'boot_hill_road'], speed: 3.4, phase: 0.35, idle: roadTalk(5), bound: 'Boot Hill' },
 ];
 
 /** How many drifters may have a body at once (the nearest ones), and how near they must be. */

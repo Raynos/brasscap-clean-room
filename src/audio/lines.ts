@@ -4,6 +4,8 @@ const RATE = 32000;
 export const KEEP_SECS = 60;
 /** Of what common foes call out: all of two voices, 3 MB. They have a store of their own, and push no line of the story out. */
 export const KEEP_CALLS = 24;
+/** Of small talk, the one being said and the one before it. */
+export const KEEP_REMARKS = 10;
 
 export class Lines {
   private readonly at = new Map<string, { buf: Promise<AudioBuffer | null>; secs: number }>();
