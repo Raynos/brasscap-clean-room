@@ -160,7 +160,8 @@ export class CroweRoom implements System {
     }
     this.dim(shut || boil?.dark ? 0 : 1, dt);
     const step = c?.mem.phase ?? 1;
-    if (c?.dead) this.reached = 0;
+    if (c?.dead) this.reached = this.falls = 0;
+    if (c?.dead) this.lame = null;
     if (on || g.state.dead) this.bottle(step, c);
     const men = on && c.mem.men === 1 ? this.men(c) : 0;
     const pipes = on ? (c.mem.pipes ?? 0) : 0;
@@ -188,8 +189,11 @@ export class CroweRoom implements System {
   private had = 0;
   private fell = false;
   private reached = 0;
+  /** How often they have fallen to him; and what he is still to be brought down to for it. */
+  private falls = 0;
+  private lame: ReturnType<typeof limps> = null;
   /**
-   * Whoever comes to the next part of it hurt, and with nothing left to drink, finds a bottle; and two when they come at him again
+   * Whoever comes to the next part of it hurt, and with nothing left to drink, finds a bottle; and two when they come at him again (one more each time)
    * after he has had them. (The bot with the gear of four levels under fell to him with 9 in the 100 of him to go, and
    * had none for its other tries.)
    */
@@ -197,25 +201,30 @@ export class CroweRoom implements System {
     const st = this.g.state;
     if (st.dead) {
       if (this.had) this.reached = Math.max(this.reached, this.had);
+      if (this.had > 0) this.falls++;
       this.fell ||= this.had > 0;
       this.had = 0;
       return;
     }
-    if (step === this.had) return;
-    this.had = step;
-    const again = this.fell;
-    this.fell = false;
-    const lame = again && c ? limps(this.reached) : null;
-    if (c && lame && c.hp >= c.maxHp * 0.9) {
+    // (he may still be on his way back to his place, and is whole again only when he is there: it waits for that)
+    const lame = this.lame;
+    if (c && lame && c.aggro && c.hp >= c.maxHp * 0.9) {
+      this.lame = null;
       c.hp = Math.ceil(c.maxHp * lame.hp);
       c.mem.phase = lame.from;
       // (no more of it for them than there has to be: PAR)
       c.mem.began = this.g.time - 300;
       bus.emit('toast', { text: 'Crowe has not mended his plate since the last time', kind: 'info' });
     }
+    if (step === this.had) return;
+    this.had = step;
+    const again = this.fell;
+    this.fell = false;
+    if (again) this.lame = limps(this.reached, this.falls);
     if (st.bestTonic() || (!again && (step < STEP.shut || st.save.hp > st.maxHp * 0.6))) return;
-    st.giveItem(tonicOf(st.save.level), again ? 2 : 1);
-    bus.emit('toast', { text: again ? "Two bottles, out of Crowe's own stores" : "A bottle rolls out of Crowe's stores", kind: 'loot' });
+    const n = again ? Math.min(4, 1 + this.falls) : 1;
+    st.giveItem(tonicOf(st.save.level), n);
+    bus.emit('toast', { text: again ? `${['Two', 'Three', 'Four'][n - 2]} bottles, out of Crowe's own stores` : "A bottle rolls out of Crowe's stores", kind: 'loot' });
   }
 
   /** How many of his are still up: he waits behind them (brains.ts croweMen). */
