@@ -35,10 +35,12 @@ const HITCH = { back: -3.45, front: 3.45, y: 1 } as const;
 /** The post at the back of her tender that the loop goes over, in its own metres; and the seconds the loop is in the air. */
 const POST = [0, 3.05, -3.12] as const;
 const ZIP = { thrown: 0.26 } as const;
+/** Seconds of the look back at the burning half, once he is over. */
+const LOOK = 1.15;
 /** Seconds of the turn: the maul on the iron, the pin gone, and the whole of it. */
 const TURN = { clank: 0.4, breaks: PLACE.breaks, look: 1.22, long: 2.95 } as const;
 /** And of the last: the pin out, the look back, her boiler. */
-const LAST = { pin: 0.5, look: 1.15, bursts: 3, end: 6.5 } as const;
+const LAST = { pin: 0.5, look: 1.15, bursts: 2.9, end: 5.4 } as const;
 /** Seconds without her in the fight, or without him, before the train is put together again. */
 const CALM = 2.5;
 /** Off it, he may go after her from this near (m), for this long; she can keep no more than this speed up (m/s) and look behind her. */
@@ -163,7 +165,8 @@ export class BessCut {
       case 'won':
         this.t += dt;
         for (let i = BOX; i < tr.vehicles.length; i++) tr.setLag(i, draw(tr.vehicles[i]!.lag, CUT.far, CUT.drop * Math.min(1, 0.3 + this.t * 0.4), dt), dt);
-        if (!this.boomed && this.t > 1.5) {
+        this.lookBack(dt);
+        if (!this.boomed && this.t > 0.45) {
           this.boomed = true;
           this.boom(BOX, 0, 5);
         }
@@ -251,6 +254,7 @@ export class BessCut {
     this.done = true;
     this.t = 0;
     this.boomed = false;
+    this.lookT = LOOK;
     this.release();
     // (down on the coal, and there he stays: the speed he came at is not his own)
     g.player.vel.x = g.player.vel.z = 0;
@@ -262,10 +266,31 @@ export class BessCut {
     bus.emit('task', { by: 'boss_bess', title: 'Boiler Bess', text: 'Take the engine from her' });
     // (boots first, and she did not think he would)
     if (b && !b.dead && b.wpos.distanceToSquared(g.player.pos) < 6 * 6) {
-      b.knockOpen(2.4);
+      b.knockOpen(LOOK + 2.2);
       g.mobs.opened(b);
     }
   }
+
+  /** One look back at what he has just got off, as it goes up; and round again to her. */
+  private lookBack(dt: number): void {
+    if (this.lookT <= 0) return;
+    const g = this.g;
+    const tr = g.train;
+    const tender = tr.vehicles[TENDER]!;
+    this.lookT -= dt;
+    if (this.lookT <= 0 || g.state.dead || g.bossStage.active || tr.riding !== tender) {
+      this.lookT = 0;
+      g.cam.director.drop('bess-back');
+      g.cam.director.cutTo(tender.yaw, -0.18);
+      return;
+    }
+    g.player.iframes = Math.max(g.player.iframes, 0.5);
+    tr.toWorld(tender, _v.set(1.25, 4.35, 1.1 - this.lookT * 0.5), this.eye);
+    tr.toWorld(tr.vehicles[BOX]!, _v.set(-0.3, 3.1, 2.5), this.at);
+    if (this.lookT + dt >= LOOK) this.view = { rank: 'boss', from: this.eye, subject: this.at, fixed: true, whole: true, fov: 52, fovTall: 72, blend: 0, out: 0 };
+    g.cam.director.ask('bess-back', this.view!);
+  }
+  private lookT = 0;
 
   private release(): void {
     this.pace(null);
@@ -406,6 +431,13 @@ export class BessCut {
       for (let k = 0; k < 5; k++) {
         tr.toWorld(v, _v.set(0.7 * Math.sin(k * 2.1 + i), y - 0.1, (k - 2) * 1.8), _a);
         F.tongue(_a, (1.5 + 0.7 * Math.sin(k * 1.7 + i)) * grown, 0.35, wind);
+      }
+    }
+    if (this.state === 'last' && this.popped) {
+      const v = tr.vehicles[TENDER]!;
+      for (let k = 0; k < 6; k++) {
+        tr.toWorld(v, _v.set(0.8 * Math.sin(k * 2.6), 2.5, (k - 2.5) * 0.95), _a);
+        F.tongue(_a, 1.5 + 0.8 * Math.sin(k * 1.7), 0.35, wind);
       }
     }
     F.end();
@@ -567,8 +599,15 @@ export class BessCut {
       g.trainFight.barrels.clear();
       m.board(this.frame(TENDER), 0, -2.35, BACK);
       this.railT = this.plankT = 0;
+      // (her own men are on the half she lets go: back on the flat car with them, out of the picture)
+      let put = 0;
+      for (const o of g.mobs.list) {
+        if (o === m || o.dead || (o.frame !== this.frame(TENDER) && o.frame !== this.frame(BOX) && o.frame !== this.frame(LOCO))) continue;
+        o.board(this.frame(3), 0.6 - 1.2 * (put % 2), 3 - 1.6 * put, 0);
+        put++;
+      }
       m.body.attack({ kind: 'aoe', anim: 'slam', windup: TURN.breaks, recover: 0.8, radius: 1, mult: 0, at: 'self' });
-      this.stand(BOX, -0.55, ROOF + 0.03, 3.3, 0);
+      this.stand(BOX, -0.85, ROOF + 0.03, 3.9, 0);
       g.combat.lend('bare');
       bus.emit('music:hit', { id: 'bess_turn' });
     },
@@ -576,7 +615,7 @@ export class BessCut {
       const g = this.g;
       const tr = g.train;
       const past = (at: number) => t >= at && t - dt < at;
-      this.stand(BOX, -0.55, ROOF + 0.03, 3.3, 0);
+      this.stand(BOX, -0.85, ROOF + 0.03, 3.9, 0);
       if (past(TURN.clank)) {
         this.sparks(TENDER, HITCH.back, HITCH.y, 1);
         g.sound.cue('coupler_clank', m.wpos);
@@ -608,8 +647,8 @@ export class BessCut {
       } else {
         this.beat = 2;
         const u = (t - TURN.look) / (TURN.long - TURN.look);
-        // low on the roof behind his boots, and out over the end of it: the rails, the drop, and her going
-        this.lens(s, BOX, [0.95 - u * 0.1, ROOF + 0.85 + u * 0.75, 1.3 + u * 1.5], [-0.05, 2.5 - u * 1.1, 8.6], 58, 82, cut !== 2);
+        // low on the roof beside him, and out over the end of it: the rails, the drop, and her going
+        this.lens(s, BOX, [0.75 - u * 0.25, ROOF + 0.95 + u * 0.5, 2.5 + u * 1.1], [-0.1, 2.3 - u * 1.3, 8.8], 60, 82, cut !== 2);
         if (cut !== 2) g.mobs.bark(m, '52.14');
         m.yaw = BACK;
       }
@@ -636,7 +675,8 @@ export class BessCut {
       const g = this.g;
       this.state = 'last';
       this.beat = 0;
-      m.board(this.frame(TENDER), 0, 1.35, 0);
+      m.board(this.frame(TENDER), 0, 2.1, 0);
+      this.popped = false;
       this.stand(LOCO, ...PLATE, BACK);
       g.combat.lend('bare');
       g.player.anim.play('pull_pin');
@@ -659,13 +699,13 @@ export class BessCut {
         this.g.cam.shake(0.22);
       }
       this.vent(m, dt, 0.16);
-      this.lens(s, LOCO, [4.9, 2.35, -4.75 + 0.12 * Math.sin(t * 0.7)], [0, 2.85, -4.35], 44, 64, t <= 0);
+      this.lens(s, LOCO, [4.9, 1.95, -4.3 + 0.12 * Math.sin(t * 0.7)], [0, 1.95, -3.95], 46, 74, t <= 0);
     },
     blow: (m, t, dt, _n, s) => {
       const g = this.g;
       const tr = g.train;
       const past = (at: number) => t >= at && t - dt < at;
-      this.stand(LOCO, ...PLATE, BACK * (1 - THREE.MathUtils.smoothstep(t, 4.5, 5.3)));
+      this.stand(LOCO, PLATE[0] + (t < LAST.look ? 0 : 0.38), PLATE[1], PLATE[2], BACK * (1 - THREE.MathUtils.smoothstep(t, 4.3, 5)));
       if (past(LAST.pin)) {
         g.sound.cue('coupler_clank', m.wpos);
         this.sparks(TENDER, HITCH.front, HITCH.y, 2);
@@ -682,6 +722,7 @@ export class BessCut {
       for (let i = TENDER; i < tr.vehicles.length; i++) tr.setLag(i, Math.max(tr.vehicles[i]!.lag, lag), dt);
       if (t < LAST.bursts) this.vent(m, dt, 0.05);
       if (past(LAST.bursts)) {
+        this.popped = true;
         m.center(_a);
         g.vfx.explosion(_a, 6);
         g.vfx.poof(_a, [0.95, 0.95, 0.97], 3);
@@ -696,11 +737,11 @@ export class BessCut {
       const cut = this.beat;
       if (t < LAST.look) {
         this.beat = 1;
-        this.lens(s, LOCO, [4.9, 2.35, -4.75], [0, 2.85, -4.35], 44, 64, cut !== 1);
+        this.lens(s, LOCO, [4.9, 1.95, -4.3], [0, 1.95, -3.95], 46, 74, cut !== 1);
       } else {
         this.beat = 2;
         // out of the cab, past him, down the line
-        this.lens(s, LOCO, [-0.62, 3.02, -0.98], [0.12, 2.5, -9], 50, 70, cut !== 2);
+        this.lens(s, LOCO, [-0.72, 3.3, -1.95], [0.1, 2.35, -9], 50, 72, cut !== 2);
       }
     },
     over: () => {
@@ -714,6 +755,8 @@ export class BessCut {
   };
   private pound = 0;
   private struck = false;
+  /** Her boiler has gone: the tender burns. */
+  private popped = false;
   private ventT = 0;
 
   /** Steam out of the boiler on her back. */

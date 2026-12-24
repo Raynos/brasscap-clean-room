@@ -52,7 +52,7 @@ export const PLACE = {
   /** The pin goes this long after she lifts the maul (s), and that has to be over the drop: from this far before a trestle to this far on to it, m. */
   breaks: 1, before: 1, after: 9,
   /** Speeds, m/s: making for the place, tearing it, and on after that with half a train behind the fire. */
-  toward: 21, tearing: 13, after_it: 12,
+  toward: 21, tearing: 13, after_it: 10,
 } as const;
 
 /** Is this the place: will the coupling be on the near end of a trestle as the pin goes? */

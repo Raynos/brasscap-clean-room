@@ -1,11 +1,12 @@
 // The set pieces of a boss as a strip of pictures, on the frame clock: how it
 // comes in, the turn, the moment and the last blow, one row a phone, one a desk.
-//   node docs/v3/checks/boss-strip.mjs bess [--screen=phone|desktop] [--from=turn|cross|finish]
+//   node docs/v3/checks/boss-strip.mjs bess|thunder|hobb|lou [--screen=phone|desktop] [--from=turn|cross|finish]
 import { mkdirSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { HERE, launch } from './lib/chrome.mjs';
+import { goTo, PLACES, STRIPS } from './lib/strip-foes.mjs';
 
 const args = process.argv.slice(2);
 const name = args.find((a) => !a.startsWith('--')) ?? 'bess';
@@ -36,26 +37,33 @@ try {
   const shot = async (label) => { const f = join(DIR, `${String(files.length).padStart(2, '0')}-${label}.jpg`); await P.shot(f, { px: 1, quality: 80 }); files.push(f); console.log(label, await P.eval('__s.say()')); };
   /** Pictures at these seconds from now. */
   const film = async (label, at) => { let t = 0; for (const s of at) { await P.eval(`__s.run(${s - t}).then(() => 1)`); t = s; await shot(`${label}-${s}`); } };
-  await P.open('play&opening=none&lvl=11&gear');
+  const F = PLACES[name];
+  await P.open(`play&opening=none&lvl=${F?.lvl ?? 11}&gear`);
   await P.eval(KIT);
   await P.eval(HELP);
-  if (name === 'bess') {
-    console.log('step', await P.eval(STORY));
+  if (F) {
+    await goTo(P, F);
+    await STRIPS[name](P, F, film, FROM);
+  } else if (name === 'bess') {
+  console.log('step', await P.eval(STORY));
+    await P.eval('__bc.game.hud?.messages?.clear?.(), 1');
     await P.eval(`(async () => { const g = __bc.game, v = g.train.vehicles[1]; g.story.commit?.('bess'); g.player.teleport(v.pos.x, v.pos.y + 3.2, v.pos.z, v.yaw, true); g.cam.yaw = v.yaw; await __s.run(1.5); for (const m of [...g.mobs.list]) if (m.def.id !== 'boss_bess' && g.trainFight.isCrew(m)) g.mobs.despawn(m); await __s.until(() => __s.boss('boss_bess'), 6); __s.boss('boss_bess').setAggro(true); await __s.until(() => !g.state.sceneHeld, 12); return 1; })()`);
     if (FROM === 'turn') await P.eval(`(async () => { __s.hurt('boss_bess', 0.55); await __s.until(() => __s.boss('boss_bess').mem.perch === 1, 5); await __s.run(1.5); return 1; })()`);
     else await P.eval(`(async () => { const b = __s.boss('boss_bess'); b.mem.phase = 2; b.hp = Math.round(b.maxHp * 0.43); await __s.run(1); return 1; })()`);
+    // a little short of the long trestle, where she does it
+    await P.eval(`(async () => { const g = __bc.game, v = g.train.vehicles[2]; g.train.s = 262; await __s.run(0.1); g.player.teleport(v.pos.x, v.pos.y + 4.1, v.pos.z, v.yaw, true); g.cam.yaw = v.yaw; await __s.run(0.6); return 1; })()`);
     if (FROM === 'turn') await shot('before');
-    await P.eval(`(async () => { __s.hurt('boss_bess', 0); await __s.until(() => __bc.game.trainFight.cut.state === 'turn', 5); return 1; })()`);
-    if (FROM === 'turn') { await film('turn', [0.35, 0.95, 1.15, 1.6, 2.4, 3.4]); await film('apart', [1.2, 4.6, 7.5, 12]); }
+    await P.eval(`(async () => { __s.hurt('boss_bess', 0); await __s.until(() => __bc.game.trainFight.cut.state === 'turn', 9); return 1; })()`);
+    if (FROM === 'turn') { await film('turn', [0.35, 0.95, 1.15, 1.4, 1.9, 2.5, 2.9]); await film('apart', [0.6, 1.5]); }
     else await P.eval(`(async () => { __bc.input.inject.tap('attack'); await __s.until(() => __bc.game.trainFight.cut.state === 'apart', 6); __bc.game.cam.yaw = __bc.game.train.vehicles[2].yaw; await __s.run(2.6); return 1; })()`);
-    await P.eval(`(async () => { await __s.until(() => __bc.game.rpg.interact.get('bess:rope').enabled(), 9); return 1; })()`);
-    if (FROM !== 'finish') { await shot('rope'); await P.eval(`__bc.game.rpg.interact.get('bess:rope').use()`); await film('zip', [0.3, 0.6, 0.9, 1.6, 3]); }
+    await P.eval(`(async () => { await __s.until(() => __bc.game.rpg.interact.get('bess:rope').enabled(), 12); return 1; })()`);
+    if (FROM !== 'finish') { await shot('rope'); await P.eval(`__bc.game.rpg.interact.get('bess:rope').use()`); await film('zip', [0.2, 0.45, 0.65, 0.85, 1.05, 1.5, 1.9, 2.3, 3.5]); }
     else { await P.eval(`(async () => { __bc.game.rpg.interact.get('bess:rope').use(); await __s.until(() => __bc.game.trainFight.cut.state === 'won', 4); await __s.run(3); return 1; })()`); }
     if (FROM !== 'cross') {
       await P.eval(`(async () => { __s.hurt('boss_bess', 0); await __s.until(() => __bc.game.bossStage.playing?.phase === 'hold', 6); return 1; })()`);
       await film('hold', [0.9, 1.6]);
       await P.eval(`__bc.input.inject.tap('attack')`);
-      await film('last', [0.45, 0.9, 1.5, 2.4, 3.1, 3.5, 4.4, 6.1, 9]);
+      await film('last', [0.45, 0.9, 1.4, 2, 2.6, 3, 3.3, 4, 5, 8]);
     }
   }
   console.log(P.lines.filter((l) => !/favicon/.test(l)).slice(0, 8).join('\n'));
