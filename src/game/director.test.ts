@@ -116,6 +116,23 @@ describe('a set shot', () => {
     }
   });
 
+  it('says the same of a picture it has already judged as of a fresh one', () => {
+    wall(0.6, 1.5, 0.9, 0.5, 3, 0.1);
+    wall(-0.9, 1.5, 1.4, 0.8, 1, 0.1);
+    built();
+    const eye = new THREE.Vector3(0, 1.6, 2);
+    const at = new THREE.Vector3(0, 1.5, 0);
+    const spot = (z: number) => eye.setZ(z);
+    for (const z of [2.95, 2.8, 2.6, 2.4, 2.2, 2.05]) {
+      const first = { ...d.look(spot(z), at, 60, [face], false) };
+      const again = { ...d.look(eye, at, 60, [face], false) };
+      const whole = { ...d.look(eye, at, 60, [face]) };
+      expect(first, `${z}`).toEqual(whole);
+      expect(again).toEqual(whole);
+    }
+    expect(d.seen.soon).toBeGreaterThan(0);
+  });
+
   it('goes over the other shoulder when a post hides the face', () => {
     built();
     d.ask('talk', { rank: 'talk', subject: face, dist: 2 });

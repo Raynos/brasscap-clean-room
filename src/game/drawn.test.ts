@@ -68,6 +68,86 @@ describe('rays at what is drawn', () => {
     }
   });
 
+  it('knows whether the same things stand near in the same shape', () => {
+    const root = new THREE.Group();
+    const box = (z: number) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(4, 4, 0.2), new THREE.MeshBasicMaterial());
+      m.position.z = z;
+      root.add(m);
+      return m;
+    };
+    const wall = box(2);
+    const door = box(-2);
+    box(50);
+    root.updateMatrixWorld(true);
+    const d = new DrawnNear();
+    d.add(root, all);
+    const now = () => {
+      d.hold(new THREE.Vector3(), 5);
+      const s = d.standing();
+      d.letGo();
+      return s;
+    };
+    const first = now();
+    expect(now()).toBe(first);
+    door.geometry.attributes.position!.needsUpdate = true; // (swung)
+    const swung = now();
+    expect(swung).not.toBe(first);
+    expect(now()).toBe(swung);
+    wall.visible = false;
+    expect(now()).not.toBe(swung);
+  });
+
+  it('answers a lens that walks along as it would one asked afresh at every step', () => {
+    const root = new THREE.Group();
+    const town = new THREE.Mesh(new THREE.TorusKnotGeometry(9, 2.5, 300, 14), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+    town.position.set(2, 1, -1);
+    town.rotation.y = 0.7;
+    const posts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.4, 3, 0.4), new THREE.MeshBasicMaterial(), 60);
+    const lay = (by: number) => {
+      for (let i = 0; i < 60; i++) posts.setMatrixAt(i, new THREE.Matrix4().makeRotationY(i).setPosition(Math.sin(i * 7 + by) * 14, 0, Math.cos(i * 5 + by) * 14));
+      posts.instanceMatrix.needsUpdate = true;
+    };
+    lay(0);
+    const car = new THREE.Mesh(new THREE.BoxGeometry(3, 3, 3), new THREE.MeshBasicMaterial());
+    const door = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 0.1), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+    root.add(town, posts, car, door);
+    root.updateMatrixWorld(true);
+    const make = () => {
+      const d = new DrawnNear();
+      d.add(root, (m) => m !== car);
+      d.add(root, (m) => m === car, true);
+      return d;
+    };
+    const kept = make();
+    const n = 24;
+    const dirs = new Float32Array(n * 3);
+    const a = new Float32Array(n);
+    const b = new Float32Array(n);
+    const eye = new THREE.Vector3();
+    let met = 0;
+    for (let i = 0; i < 300; i++) {
+      eye.set(Math.sin(i * 0.021) * 12, 1 + Math.sin(i * 0.1), Math.cos(i * 0.017) * 12);
+      car.position.set(Math.sin(i * 0.05) * 10, 0, 4);
+      if (i === 90) door.visible = false;
+      if (i === 120) door.visible = true;
+      if (i === 150) door.position.copy(eye).add(new THREE.Vector3(0, 0, 1.2));
+      if (i === 200) lay(1);
+      root.updateMatrixWorld(true);
+      for (let k = 0; k < n; k++) new THREE.Vector3(Math.sin(k * 1.7 + i), Math.cos(k * 2.9) * 0.8, i % 2 ? Math.cos(k * 1.3 + i) : 1.2).normalize().toArray(dirs, k * 3);
+      const far = i % 3 ? 1.7 : 5;
+      kept.hold(eye, 5);
+      kept.cast(eye, dirs, n, far, a);
+      kept.letGo();
+      make().cast(eye, dirs, n, far, b);
+      // (a still thing carried in from far away is found when the zone is next made)
+      if (i >= 150 && i < 195) continue;
+      expect([...a], `step ${i}`).toEqual([...b]);
+      met += [...b].filter((v) => v < far - 0.01).length;
+    }
+    expect(met).toBeGreaterThan(300);
+  });
+
   it('answers for every ray, however many', () => {
     const root = new THREE.Group();
     const wall = new THREE.Mesh(new THREE.BoxGeometry(20, 20, 0.1), new THREE.MeshBasicMaterial());

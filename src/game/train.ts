@@ -8,6 +8,7 @@
 // the change since last frame, and draws the cars there; `update` then asks
 // for the next transform. Rider, colliders and meshes always agree.
 import * as THREE from 'three';
+import { tier } from '../base/tier';
 import { boxcarRise, trainClimb } from '../chars/trainClimb';
 import { bus } from '../core/events';
 import { input } from '../input';
@@ -51,6 +52,8 @@ export interface Vehicle {
   pyaw: number;
   /** Where they will be after the next step. */
   tpos: THREE.Vector3;
+  /** Too far off to be solid (`tier.solidCars`). */
+  away?: boolean;
   tyaw: number;
   /** For enemies that live on this car. */
   frame: MobFrame;
@@ -367,6 +370,7 @@ export class Train implements System {
       _t3.x = v.pos.x;
       _t3.y = v.pos.y;
       _t3.z = v.pos.z;
+      v.away = false;
       v.body.setTranslation(_t3, true);
       v.body.setRotation(this.quat(v.yaw), true);
       v.node.position.copy(v.pos);
@@ -946,8 +950,12 @@ export class Train implements System {
     // ---- ask physics to move every car
     for (const v of this.vehicles) {
       this.place(v, this.s);
+      // (a car far down the line: nothing can touch it. What is solid of it waits deep under the line, not where it was last near him)
+      const away = v !== this.riding && !this.scripted && Math.hypot(v.tpos.x - pl.pos.x, v.tpos.z - pl.pos.z) > tier.solidCars;
+      if (away && v.away) continue;
+      v.away = away;
       _t3.x = v.tpos.x;
-      _t3.y = v.tpos.y;
+      _t3.y = v.tpos.y - (away ? 1000 : 0);
       _t3.z = v.tpos.z;
       v.body.setTranslation(_t3, false);
       v.body.setRotation(this.quat(v.tyaw), false);
