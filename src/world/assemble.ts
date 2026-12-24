@@ -10,6 +10,7 @@ import { WORK_SPOTS, type SpotPlace } from './places/spots';
 import { packShapes, PIECES } from './props/packs';
 import { trackKinds } from './rail';
 import { smallBase } from './small';
+import { standSolids } from './solids';
 import type { Terrain } from './terrain';
 import { finishWorld } from './world-view';
 
@@ -22,14 +23,8 @@ export function assemble(p: Placement, terrain: Terrain, physics: StaticSolids, 
   const d = new Dresser(physics, terrain);
   d.count = p.count;
   d.installBatches(p.batches);
-  const pos = new THREE.Vector3(), half = new THREE.Vector3(), turn = new THREE.Quaternion();
-  for (const s of p.solids) {
-    pos.fromArray(s.at);
-    if ('mesh' in s) physics.addTrimesh(s.mesh, s.index, s.group);
-    else if ('half' in s) physics.addBox(pos, half.fromArray(s.half), s.turn ? turn.fromArray(s.turn) : undefined, s.group, s.fence);
-    else if ('points' in s) physics.addHull(pos, s.points, s.turn ? turn.fromArray(s.turn) : undefined, s.group);
-    else physics.addCylinder(pos, s.height, s.radius, s.group);
-  }
+  standSolids(p.solids, physics);
+  d.stagedSolids.push(...p.stagedSolids);
   for (const l of p.lamps) d.lamps.push({ ...l, pos: new THREE.Vector3().copy(l.pos) });
   for (const v of p.fires) d.fires.push(new THREE.Vector3().copy(v));
   d.aprons.push(...p.aprons);
@@ -40,10 +35,12 @@ export function assemble(p: Placement, terrain: Terrain, physics: StaticSolids, 
   const mat = new THREE.Matrix4(), board = new MeshBuilder();
   for (const s of p.signs) {
     mat.fromArray(s.matrix);
+    d.packs.prints.when = s.when;
     if (s.kind === 'board') d.packs.prints.board(board.setMatrix(mat), ...s.args);
     else if (s.kind === 'hung') d.packs.prints.hung(mat, ...s.args);
     else d.packs.prints.print(mat, ...s.args);
   }
+  d.packs.prints.when = null;
   for (const place of Object.keys(p.spots) as SpotPlace[]) WORK_SPOTS[place].splice(0, Infinity, ...p.spots[place]);
   ROOM_BOXES.splice(0, Infinity, ...p.rooms);
   BUILT_PLANTS.splice(0, Infinity, ...p.plants);

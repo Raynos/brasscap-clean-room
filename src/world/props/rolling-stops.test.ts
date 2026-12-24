@@ -93,7 +93,9 @@ it.each([-1, 1] as const)('keeps the boarding strip and station door clear of fr
   };
   const shapes: ((x: number, z: number) => number)[] = [];
   const geometry: MeshBuilder[] = [];
-  const d: Pick<Dresser, 'place' | 'far' | 'post' | 'solid' | 'ground' | 'hinges'> = {
+  const d: Pick<Dresser, 'place' | 'far' | 'post' | 'solid' | 'ground' | 'hinges' | 'aprons' | 'physics'> = {
+    aprons: [],
+    physics: { addTrimesh() {} } as unknown as Dresser['physics'],
     hinges: new Hinges(),
     ground: { heightAt: () => centre.y },
     place(x, z, yaw, build, y = centre.y) {

@@ -17,6 +17,7 @@ import { QUESTS } from '../data/quests';
 import { SPAWN_REGIONS } from '../data/spawns';
 import type { Game } from '../game';
 import type { Mob } from '../mobs/mob';
+import { SPARES } from '../../story/small-talk';
 import { readyLines } from '../../story/voices';
 import { RaidWatch, raidAfter, raidEnd, raidStreet } from '../mobs/haven-logic';
 import { sackModel, seamModel, steerModel, wreckModel } from './art';
@@ -159,7 +160,7 @@ export class Happenings {
     const town = g.rpg.town;
     const friend = town.drifters.find(d => d.def.ride && d.shown && d.dist < 15 && Math.abs(d.pos.y - g.player.pos.y) < 3);
     if (!friend) return;
-    const line = g.extras.talk.say(['Here. Half a bottle left.', 'Have mine. I’ve got another.', 'Drink up. I’ll hold the cork.'], Math.random);
+    const line = g.extras.talk.say(SPARES, Math.random);
     if (!line || !st.heal(st.maxHp * .2)) return;
     run.helped = true;
     town.sayFor(friend, line);

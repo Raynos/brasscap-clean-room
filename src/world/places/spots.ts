@@ -5,6 +5,8 @@
 // along. The lists fill while the town is built (world.ts `buildWorld`), and
 // are empty before. spots.world.test.ts stands a body at each.
 
+import type { When } from '../../game/data/town-stages';
+
 /** The jobs, by the names chars/workTools.ts gives them. */
 export type JobName = 'sweep' | 'crate' | 'wipe' | 'smoke' | 'paper' | 'hammer' | 'saw' | 'pump' | 'cards' | 'horse';
 export type SpotPlace = 'saloon' | 'sheriff' | 'guns' | 'store' | 'telegraph' | 'street';
@@ -21,6 +23,8 @@ export interface WorkSpot {
   surfaceHeight: number;
   /** Free radius round the boots, from the knee up (a chair one sits on not counted). */
   clearance: number;
+  /** Worked at only from one stage of the town to another (game/data/town-stages.ts). */
+  when?: When;
 }
 
 /** One list for each room, and one for the street with its porches. */
@@ -42,7 +46,7 @@ export function clearSpots(): void {
   for (const list of Object.values(WORK_SPOTS)) list.length = 0;
 }
 
-export function addSpot(place: SpotPlace, id: string, job: JobName, at: { x: number; y: number; z: number }, facing: number, surfaceHeight: number, clearance: number): void {
+export function addSpot(place: SpotPlace, id: string, job: JobName, at: { x: number; y: number; z: number }, facing: number, surfaceHeight: number, clearance: number, when?: When): void {
   const turn = Math.atan2(Math.sin(facing), Math.cos(facing));
-  WORK_SPOTS[place].push({ id, job, position: { x: at.x, y: at.y, z: at.z }, facing: turn, surfaceHeight, clearance });
+  WORK_SPOTS[place].push({ id, job, position: { x: at.x, y: at.y, z: at.z }, facing: turn, surfaceHeight, clearance, ...(when && { when }) });
 }

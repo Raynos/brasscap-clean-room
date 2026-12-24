@@ -94,6 +94,27 @@ describe("the Deacon's last bell", () => {
     ring();
     expect(m.openT).toBeCloseTo(FALL.listens, 1);
   });
+  it('the bell in the pool is solid while it lies there, and a bullet that stops at it rings it', () => {
+    const middle = (fall as unknown as { gong: { pos: THREE.Vector3; deep: number } }).gong;
+    const across = (): number => {
+      a.g.physics.step();
+      return a.g.physics.raycast(middle.pos.clone().add(new THREE.Vector3(0, 0, 5)), new THREE.Vector3(0, 0, -1), 5)?.dist ?? 99;
+    };
+    const solid = (): boolean => (fall as unknown as { solid: { isEnabled(): boolean } | null }).solid?.isEnabled() ?? false;
+    expect(solid()).toBe(false);
+    run(0.2);
+    hit(m.maxHp * 5);
+    run(8);
+    expect(solid()).toBe(true);
+    const face = across();
+    expect(face).toBeLessThan(4.7);
+    // (a bullet rings a gong whose middle is no further behind its face than this)
+    expect(5 - face).toBeLessThan(middle.deep);
+    // (and it goes with the bell when he is met in the nave again)
+    a.clear();
+    run(0.1);
+    expect(solid()).toBe(false);
+  });
   it('waits till they stand at the bottom, and the fall costs nothing', () => {
     run(0.2);
     hit(m.maxHp * 5);
@@ -105,6 +126,8 @@ describe("the Deacon's last bell", () => {
     // (no Cistern under this bare floor: put on the stones by hand)
     a.g.physics.addBox(new THREE.Vector3(92, 324.97, 248), new THREE.Vector3(8, 0.5, 8));
     a.player.teleport(92, 325.5, 249, Math.PI / 2, false);
+    const said: string[] = [];
+    const off = bus.on('script', ({ key, value }) => void (key === 'say' && said.push(String(value))));
     let hurtBy = -1;
     let stood = -1;
     const t0 = a.real;
@@ -112,6 +135,9 @@ describe("the Deacon's last bell", () => {
       if (stood < 0 && m.mem.met === 1) stood = a.real - t0;
       if (hurtBy < 0 && m.busy) hurtBy = a.real - t0;
     });
+    off();
+    // (nobody was there to hear his last third begin: he says it to them here, once)
+    expect(said.filter((l) => l === '51.02')).toHaveLength(1);
     expect(stood).toBeGreaterThan(FALL.stands - 0.1);
     expect(stood).toBeLessThan(FALL.stands + 0.8);
     if (hurtBy >= 0) expect(hurtBy).toBeGreaterThanOrEqual(stood);

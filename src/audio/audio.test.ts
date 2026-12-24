@@ -292,6 +292,24 @@ describe('audio engine', () => {
     expect(liveConnected).toBe(baseline);
   });
 
+  it('says small talk one at a time, within earshot, never over a line of the story, and stops for one', () => {
+    const ctx = new MockCtx();
+    const eng = new Engine(ctx as unknown as AudioContext);
+    eng.setListener({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: -1 });
+    const words = eng.ctx.createBuffer(1, 32000 * 3, 32000);
+    const near = { x: 4, y: 0, z: -4 };
+    run(ctx, eng, 0.1);
+    expect(eng.remark(words, { x: 60, y: 0, z: 0 })).toBe(false);
+    expect(eng.remark(words, near)).toBe(true);
+    expect(eng.remark(words, near)).toBe(false);
+    run(ctx, eng, 4);
+    expect(eng.remark(words, near)).toBe(true);
+    eng.speak(words);
+    expect(eng.stats().voices).toBe(0);
+    expect(eng.remark(words, near)).toBe(false);
+    expect(audioErrors).toEqual([]);
+  });
+
   it('victory returns to the previous state', () => {
     const ctx = new MockCtx();
     const eng = new Engine(ctx as unknown as AudioContext);

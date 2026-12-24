@@ -9,6 +9,10 @@ import { HumanAnim } from './humanAnim';
 import { lookFor } from './looks';
 import { StreetAlarm } from './shelter';
 import { ShopWorkers } from './shopWorkers';
+import { bringTown } from './folk/town';
+
+// (the old bodies: no wardrobe comes)
+await bringTown(true);
 
 it('ducks first, checks where the noise came from, then breaks into a low run', () => {
   const alarm = new StreetAlarm();

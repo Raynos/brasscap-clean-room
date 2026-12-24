@@ -140,6 +140,18 @@ function say(m: MobView, lines: readonly string[], p = 1, gap = 5): void {
   m.mem.barkAt = m.time + gap;
 }
 
+/** To pass the time: each of `lines` once in a fight (his memory goes with it), and then no more. True: one was said. */
+function preach(m: MobView, lines: readonly string[]): boolean {
+  const said = m.mem.said ?? 0;
+  const left = lines.flatMap((_, i) => (said & (1 << i) ? [] : [i]));
+  if (!left.length || m.time < (m.mem.barkAt ?? 0)) return false;
+  const i = pick(m, left);
+  m.mem.said = said | (1 << i);
+  m.bark(lines[i]!);
+  m.mem.barkAt = m.time + 3;
+  return true;
+}
+
 function swing(anim: string, windup: number, recover: number, reach: number, arc: number, mult: number, extra: Partial<MeleeAttack> = {}): MeleeAttack {
   return { kind: 'melee', anim, windup, recover, reach, arc, mult, ...extra };
 }
@@ -1397,8 +1409,7 @@ const deaconFight: Fight = (m) => {
   mem.bellAt ??= m.time + 6;
   mem.sermon ??= m.time + rand(m, 8, 12);
   if (m.time >= mem.sermon) {
-    mem.sermon = m.time + rand(m, 9, 15);
-    say(m, DEACON_SERMON, 1, 3);
+    mem.sermon = m.time + (preach(m, DEACON_SERMON) ? rand(m, 15, 23) : 2);
   }
   if (m.attackEnded) maybeFlip(m, 0, 0);
   if (m.busy || m.staggered) return;

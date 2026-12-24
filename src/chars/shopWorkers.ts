@@ -1,9 +1,10 @@
 import type { Object3D, Vector3 } from 'three';
 import type { StreetAlarm } from './shelter';
+import type { When } from '../game/data/town-stages';
 import type { Hinges } from '../world/hinges';
 import { SHUTTERS, ShutterRun } from './shutters';
 import { HumanAnim } from './humanAnim';
-import { buildHumanoid } from './humanoid';
+import { someone, townSettled } from './folk/town';
 import { lookFor } from './looks';
 import { castsDynamic } from '../render/shadows';
 import type { WorkSpot } from './townWork';
@@ -15,6 +16,8 @@ import { WORK_SPOTS } from '../world/places/spots';
 export const STAFF_MARKS = [
   'saloon-bar', 'saloon-cards', 'sheriff-floor', 'guns-bench', 'store-stock',
   'telegraph-bench', 'fitch-pump', 'joiner-trestles', 'saloon-rail', 'livery-yard', 'street-wagon', 'street-wagon-tail',
+  // (these while what they work at stands: game/data/town-stages.ts)
+  'mesa-porch', 'street-saw', 'lot-saw', 'bank-porch', 'depot-wagon', 'depot-porch', 'railroad-house-porch', 'bakery-porch',
 ] as const;
 export function roomStaff(): ShopWorkers | undefined {
   if (!WORK_SPOTS.saloon.length) return;
@@ -47,13 +50,17 @@ export class ShopWorkers {
     }
   }
 
-  update(parent: Object3D, eye: Vector3, dt: number, fighting: boolean, alarm?: StreetAlarm, hinges?: Hinges): void {
+  update(parent: Object3D, eye: Vector3, dt: number, fighting: boolean, alarm?: StreetAlarm, hinges?: Hinges, now: (w: When) => boolean = () => true): void {
     let built = false;
     for (let i=0; i<this.marks.length; i++) {
       const spot = this.marks[i];
       const { x, y, z } = spot.position;
       const d2 = (x-eye.x)**2 + (y-eye.y)**2 + (z-eye.z)**2;
       let person = this.staff.get(spot);
+      if (spot.when && !now(spot.when)) {
+        if (person) person.root.visible = false;
+        continue;
+      }
       if (spot.job === 'pump') {
         if (!this.handle) {
           const handle = this.handle = workTools('pump')[0];
@@ -75,10 +82,10 @@ export class ShopWorkers {
       }
       if (!person) {
         // Spread first visits across frames and do not build distant bodies.
-        if (built || (fighting && !stand)) continue;
+        if (built || (fighting && !stand) || !townSettled()) continue;
         const look = lookFor(clothes[spot.job]);
-        const h = buildHumanoid(spot.job === 'sweep' ? { ...look, shirt:0x588599, coat:'none', hair:0x242323 } :
-          spot.job === 'crate' ? { ...look, shirt:0x9a4935, hat:'none', hair:0xc1a177 } : look, 813 + 31*i);
+        const h = someone(spot.job === 'sweep' ? { ...look, shirt:0x588599, coat:'none', hair:0x242323 } :
+          spot.job === 'crate' ? { ...look, shirt:0x9a4935, hat:'none', hair:0xc1a177 } : look, 813 + 31*i, { vary: spot.job !== 'sweep' && spot.job !== 'crate' });
         const anim = new HumanAnim(h);
         h.root.name = spot.id ?? spot.job;
         h.root.scale.setScalar(1);

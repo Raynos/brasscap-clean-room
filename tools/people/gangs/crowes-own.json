@@ -1,0 +1,53 @@
+{
+ "name": "crowes-own",
+ "skin": "9a6440",
+ "bodies": {
+  "lean": { "shape": { "0": -0.3, "1": -1.3, "2": -0.9 }, "face": { "browDownL": 0.8, "browDownR": 0.8, "squint": 0.5, "frown": 0.3 } },
+  "heavy": { "shape": { "0": 1.0, "1": -1.4, "2": -1.3 }, "broad": 0.014, "headsize": 1.03, "from": { "doc": 0.4, "deacon": 0.3 }, "face": { "browDownL": 0.9, "browDownR": 0.9, "squint": 0.5, "frown": 0.6 } }
+ },
+ "colours": {
+  "leather": "4a3222", "belt": "402a1c", "boots": "2f2723", "black": "2b2726", "tan": "4a3a2c", "brass": "c9973a", "iron": "3a3a3c", "hair": "8a8580", "iris": "4a5a60", "rope": "9a8258"
+ },
+ "parts": {
+  "head": { "tris": [1250, 260] },
+  "bare face": { "make": "head", "stubble": 0.6, "tris": [1500, 260] },
+  "crop": { "tris": [220, 60] },
+  "gloves": { "make": "hands", "glove": "black", "tris": [500, 120] },
+  "sleeves": { "tris": [560, 150] },
+  "chest": { "make": "body_cloth", "tris": [300, 100] },
+  "trousers": { "make": "trousers", "room": 0.012, "tris": [760, 190] },
+  "boots": { "make": "boots", "colour": "black", "top": 0.41, "tris": [640, 170] },
+  "greaves": { "tris": [460, 100] },
+  "belt": { "tris": [330, 60] },
+  "mask": { "tris": [520, 120] },
+  "crown helm": { "make": "great_helm", "tris": [520, 130] },
+  "crown": { "tris": [150, 90] },
+  "crested helm": { "make": "dome_helm", "crest": true, "tris": [600, 170] },
+  "beak helm": { "make": "beak_helm", "tris": [900, 240] },
+  "plume": { "tris": [300, 80] },
+  "great plate": { "make": "breastplate", "out": 0.038, "wide": 1.36, "high": 0.035, "tris": [700, 180] },
+  "breastplate over": { "make": "breastplate", "out": 0.052, "back": false, "side": 0.150, "tris": [520, 120] },
+  "pauldrons": { "tris": [560, 130] },
+  "great pauldrons": { "make": "pauldrons", "size": 1.42, "tris": [560, 140] },
+  "skirt plates": { "make": "skirt_plates", "tris": [600, 150] },
+  "cape": { "tris": [520, 110] },
+  "long cape": { "make": "cape", "point": 0.34, "tris": [620, 120] },
+  "duster": { "make": "long_coat", "hem": 0.32, "flare": 0.085, "tris": [1700, 480] },
+  "bandolier": { "tris": [420, 80] },
+  "sash": { "tris": [480, 110] }
+ },
+ "foes": {
+  "tinplate_guard": { "body": "heavy", "wears": ["gloves", "sleeves", "chest", "trousers", "boots", "greaves", "belt", "crown helm", "crown", "great plate", "great pauldrons", "skirt plates", "cape"],
+   "dyes": { "shirt": "39322d", "trousers": "302b28", "accent": "2f2826", "tin": "a8894e", "skin": "96603c" }, "parts": { "guns": 0, "cape": true } },
+  "tinplate_marksman": { "body": "lean", "wears": ["head", "gloves", "chest", "trousers", "boots", "belt", "mask", "crested helm", "plume", "duster", "breastplate over", "bandolier"],
+   "dyes": { "shirt": "39322d", "trousers": "302b28", "coat": "332d29", "accent": "26211f", "tin": "a8894e", "skin": "96603c" }, "parts": { "guns": 0, "tails": true } },
+  "tinplate_captain": { "body": "heavy", "wears": ["gloves", "sleeves", "chest", "trousers", "boots", "belt", "crested helm", "plume", "head", "mask", "great plate", "great pauldrons", "skirt plates", "cape"],
+   "dyes": { "shirt": "39322d", "trousers": "302b28", "accent": "8a2a24", "tin": "b8965a", "skin": "96603c" }, "parts": { "guns": 0, "cape": true } },
+  "tinplate_sniper": { "body": "lean", "wears": ["head", "gloves", "chest", "trousers", "boots", "belt", "mask", "crested helm", "plume", "duster", "breastplate over", "bandolier"],
+   "dyes": { "shirt": "39322d", "trousers": "302b28", "coat": "5a2a26", "accent": "d8ccb4", "tin": "a8894e", "skin": "96603c" }, "parts": { "guns": 0, "tails": true } },
+  "elite_iron_voss": { "body": "heavy", "wears": ["bare face", "crop", "gloves", "sleeves", "chest", "trousers", "boots", "greaves", "belt", "great plate", "great pauldrons", "skirt plates", "long cape"],
+   "dyes": { "shirt": "39322d", "trousers": "302b28", "accent": "8a2a24", "tin": "5c5f66", "skin": "a8704a" }, "parts": { "guns": 0, "cape": true } },
+  "boss_crowe": { "body": "heavy", "wears": ["gloves", "sleeves", "chest", "trousers", "boots", "greaves", "belt", "beak helm", "plume", "great plate", "great pauldrons", "skirt plates", "long cape"],
+   "dyes": { "shirt": "2c2726", "trousers": "2a2524", "coat": "35271f", "accent": "2a2321", "tin": "b0905a", "skin": "c0957a" }, "parts": { "guns": 0, "cape": true } }
+ }
+}

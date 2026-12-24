@@ -8,6 +8,7 @@
   measure.py echo gun-*.wav          how the canyon answers each gun (places.mjs)
   measure.py levels                  each recorded effect against the code-made one it stands in for
   measure.py voices [1_10 ...]       every line in public/voice: length, level, clipping, silence at both ends
+  measure.py even [place ...]        every place of even.ts: how loud its music, its world and a voice in it are, and the walk
   measure.py words clean.mp3 a.wav  how many of a line's words a speech recogniser still gets with all the rest going
 
 LUFS and true peak are ffmpeg's ebur128 (ITU BS.1770). "Phone" is a made-up small speaker: both channels summed,
@@ -254,6 +255,32 @@ def mask(whole, solo):
         print(f"{name:11} " + " ".join(f"{c}:{v:+.0f}" for c, v in zip(BANDS, np.median(o, 0))) + f"   above the rest in 500-4000 Hz {clear:.0%} of the time")
 
 
+def even(names):
+    """Speech over music over world, place by place; and no jump on the way from one to the next."""
+    names = names or sorted(f.stem[5:] for f in WAV.glob("even-*.wav") if f.stem.count("-") == 1 and f.stem != "even-walk")
+    print(f"{'place':8}{'whole':>8}{'peak':>7}{'music':>8}{'world':>8}{'under a voice: voice':>22}{'music':>7}{'world':>7}{'voice over the rest, 500 to 4000 Hz':>38}")
+    for n in names:
+        part = {}
+        for k in ("", "-music", "-amb", "-voice"):
+            x, sr = sf.read(WAV / f"even-{n}{k}.wav", always_2d=True)
+            part[k] = x
+        cut = lambda k, a, b: part[k][int(a * sr) : int(b * sr)]
+        # (8 to 20 s nobody speaks; from 20 on there is a line every eight seconds: only where it sounds is counted)
+        v = part["-voice"]
+        h = sr // 10
+        on = [i for i in range(20 * sr, len(v) - h, h) if loud(v[i : i + h], sr) > -40]
+        said = lambda k: loud(np.concatenate([part[k][i : i + h] for i in on]), sr)
+        over = [np.median((bands(mono(v[i : i + h]), sr) - bands(mono(part["-music"][i : i + h] + part["-amb"][i : i + h]), sr))[3:7]) for i in on]
+        peak = 20 * np.log10(np.abs(part[""]).max() + 1e-9)
+        print(f"{n:8}{loud(cut('', 8, 20), sr):8.1f}{peak:7.1f}{loud(cut('-music', 8, 20), sr):8.1f}{loud(cut('-amb', 8, 20), sr):8.1f}{said('-voice'):22.1f}{said('-music'):7.1f}{said('-amb'):7.1f}{np.median(over):+30.0f} dB, {np.mean(np.array(over) > 0):.0%} of it")
+    walk = WAV / "even-walk.wav"
+    if walk.exists():
+        x, sr = sf.read(walk, always_2d=True)
+        s = [loud(x[i * sr : (i + 3) * sr], sr) for i in range(3, len(x) // sr - 3)]
+        jump = [abs(b - a) for a, b in zip(s, s[3:])]
+        print(f"the walk: {min(s):.1f} to {max(s):.1f} in any three seconds; the greatest step from three seconds to the next three {max(jump):.1f} dB, at {3 + int(np.argmax(jump))} s; peak {20 * np.log10(np.abs(x).max()):.1f} dB")
+
+
 def heard(x, sr):
     """What a speech recogniser makes of it (whisper.cpp, medium, on this Mac)."""
     with tempfile.TemporaryDirectory() as t:
@@ -311,7 +338,7 @@ def voices(names):
     """Every line in public/voice as it ships, and the take it was cut from: length, level, clipping, silence at both ends."""
     said = json.loads((ROOT / "src/story/voiced.json").read_text())
     takes = Path.home() / "ml/speech/out/brass-lines"
-    picks = json.loads((takes / "vox.json").read_text())
+    picks = {**json.loads((takes / "vox.json").read_text()), **json.loads((takes / "drama.json").read_text())}
     rows, bad = [], []
     for k in sorted(names or said):
         f = ROOT / "public/voice" / f"{k}.mp3"
@@ -358,5 +385,7 @@ if __name__ == "__main__":
         voices(args[1:])
     elif args[0] == "levels":
         levels()
+    elif args[0] == "even":
+        even(args[1:])
     elif args[0] == "words":
         words(args[1], args[2:])

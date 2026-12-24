@@ -56,6 +56,10 @@ export interface BuildingSpec {
   /** How the walls are boarded; left out, the seed picks (barns are always board and batten). */
   siding?: 'clap' | 'batten';
   seed?: number;
+  /** Shut up: boards nailed over its windows and its door, no lamp out, and this notice across the door. */
+  shut?: { sign: string; sub?: string };
+  /** How far sun and dust have bleached its paint, 0 to 1. */
+  bleached?: number;
   /** Clapboard: how much of the paint has come off in flakes, 0 to 1 (facade.ts). */
   flakes?: number;
 }
@@ -63,6 +67,30 @@ export interface BuildingSpec {
 function lantern(d: Dresser, m: MeshBuilder, x: number, y: number, z: number, lit = true, radius = 9): void {
   lanternBody(m, x, y - 0.1, z, lit, 0.11);
   if (lit) d.lamps.push({ pos: m.xf(x, y - 0.1, z), color: 0xffa040, radius, flicker: 0.12 });
+}
+
+/** The Company's notices: black on tin white, a red rule. */
+export const HELD = { bg: '#d9d2bf', ink: '#1c1614', border: '#7a1f18' } as const;
+
+/** Boards nailed over a window, or (`cross`) two over a door and one along its foot; (x, y) is its middle, in the front's frame. */
+function boardedUp(m: MeshBuilder, x: number, y: number, w: number, h: number, seed: number, cross = false): void {
+  const rng = new Rng(seed);
+  const board = (cy: number, len: number, tilt: number, z: number): void => {
+    m.push().translate(x + (rng.next() - 0.5) * 0.08, cy, z).rotate(0, 0, tilt);
+    m.grainPush(1, 1, 0, 0);
+    slab(m, 0, 0, 0, len, 0.2 + rng.next() * 0.07, 0.035, shade(rng.chance(0.4) ? WOOD.grey : WOOD.tan, 0.72 + 0.36 * rng.next()), 'xXyYZ');
+    m.grainPop();
+    m.pop();
+  };
+  if (cross) {
+    const a = Math.atan2(h * 0.62, w);
+    board(y, Math.hypot(w, h * 0.62) + 0.3, a, 0.13);
+    board(y, Math.hypot(w, h * 0.62) + 0.3, -a, 0.165);
+    board(y - h * 0.36, w + 0.34, 0.03, 0.13);
+    return;
+  }
+  const n = Math.max(3, Math.round(h / 0.34));
+  for (let i = 0; i < n; i++) if (i !== n - 2 || rng.chance(0.5)) board(y - h / 2 + ((i + 0.5) * h) / n, w + 0.26 + rng.next() * 0.2, (rng.next() - 0.5) * 0.09, 0.13);
 }
 
 /** A whole building. Adds its collision and returns nothing: it is part of the town now. */
@@ -80,7 +108,7 @@ export function building(d: Dresser, x: number, z: number, yaw: number, s: Build
   // a front with any pride has two treads down to the street, wider than its door; a shack has a step
   const flight = s.front ? 2 : 1;
   const stepW = Math.min(w, doorHalf * 2 + (flight === 2 ? 1.2 : 0.9));
-  const lit = s.lit ?? 1;
+  const lit = s.shut ? 0 : (s.lit ?? 1);
   const roofCol = s.roof ?? SHINGLE;
   const tinRoof = roofCol === TIN_ROOF;
   /** The ground at a spot in the building's frame, over the building's own level. */
@@ -93,8 +121,9 @@ export function building(d: Dresser, x: number, z: number, yaw: number, s: Build
   };
   /** What a building one can walk into needs to know of its own walls (filled in as they are built). */
   const inside: HollowSpec | null = s.room ? { kind: s.room, x, z, yaw, gy, w, dep, h, fl, front: [], doors: [], left: [], right: [], leaf: 0, leaves: doorKind === 'double' ? 2 : doorKind === 'shop' ? 1 : 0, flue: flueOf(s.room, w, dep), seed: (s.seed ?? 1) * 7 } : null;
-  const trim = aged(s.trim, 0.1);
-  const wall = aged(s.wall, 0.1);
+  const bleach = (c: Col): [number, number, number] => mixCol(aged(c, 0.1 + 0.42 * (s.bleached ?? 0)), 0xb09a7c, 0.34 * (s.bleached ?? 0));
+  const trim = bleach(s.trim);
+  const wall = bleach(s.wall);
   d.place(
     x,
     z,
@@ -160,8 +189,16 @@ export function building(d: Dresser, x: number, z: number, yaw: number, s: Build
       const start = m.count;
       boardUp(m, { w, y0: fl, y1: top, crown: stepped ? 'stepped' : peak || !s.front ? 'peak' : undefined, rise: crownH, col: wall, style: clad, holes, seed, flakes: (s.flakes ?? 0) * 0.6 });
       for (const o of wins) windowIn(m, o, near);
+      if (s.shut) wins.forEach((o, i) => (o.y < 3 || i % 2 ? boardedUp(m, o.x, o.y, o.w, o.h, seed * 7 + i) : 0));
       const leafCol = aged(s.doorCol ?? (doorKind === 'barn' ? s.wall : WOOD.dark), 0.1);
       doorIn(m, { kind: doorKind, x: 0, y: fl, trim, col: leafCol, glow: lit > 0 ? GLASS_DIM : null, finish: fin, over: overDoor, open: !!inside }, near);
+      if (s.shut && doorKind !== 'none') {
+        const { w: dw, h: dh } = DOOR[doorKind];
+        boardedUp(m, 0, fl + dh * 0.5, dw, dh, seed * 7 + 91, true);
+        const sw = Math.max(1.7, dw * 0.95);
+        d.sign(m, s.shut.sign, 0, fl + dh * 0.62, 0.23, sw, sw * 0.42, { ...HELD, sub: s.shut.sub });
+        m.box(0, fl + dh * 0.62, 0.205, sw + 0.08, sw * 0.42 + 0.08, 0.035, shade(WOOD.dark, 0.7), 0);
+      }
       if (inside) inside.leaf = leafCol;
       if (inside && doorKind === 'batwing') batwings(m, 0, fl, -0.05, DOOR.batwing.w, leafCol, 1.25);
       if (s.room === 'saloon') {

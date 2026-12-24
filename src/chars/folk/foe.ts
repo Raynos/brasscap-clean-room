@@ -31,22 +31,36 @@ export interface FoeSpec {
   half?: Run;
   least?: Run;
 }
-export interface GangInfo { early?: string[]; name: string; gang: true; pieces: Record<string, PieceInfo>; foes: Record<string, FoeSpec> }
+export interface GangInfo { early?: string[]; name: string; gang: true; pieces: Record<string, PieceInfo>; foes: Record<string, FoeSpec>; /** a wardrobe (town.ts): by body, where each hat sits */ kit?: Record<string, Record<string, [number, number, number]>> }
 
 /** which gang's file holds whom (foe.test.ts holds this to the files). Whoever is not here keeps the V2 body. */
-export const GANG_OF: Record<string, string> = Object.fromEntries(
-  ['tin_cutthroat', 'tin_gunhand', 'tin_rifleman', 'tin_dynamiter', 'tin_bruiser', 'tin_rider', 'tin_shotgunner', 'tin_lookout', 'tin_sergeant'].map((id) => [id, 'tin-hand']),
-);
+const GANGS: Record<string, string> = {
+  'tin-hand': 'tin_cutthroat tin_gunhand tin_rifleman tin_dynamiter tin_bruiser tin_rider tin_shotgunner tin_lookout tin_sergeant tin_deadeye tin_sharpshooter tin_powderman tin_breacher tin_eagle_eye ironmonger roughrider_captain elite_three_finger_hale elite_one_eyed_ezra elite_lariat_lou elite_tin_marshal',
+  outlaws: 'rustler rustler_gun grave_robber acolyte claim_jumper blast_sapper rustler_foreman rustler_pistolero body_snatcher bell_ringer claim_boss master_sapper elite_coyote_kate elite_whitlock_cain elite_whitlock_abel elite_sawbones_mccready elite_mule_kick_malone boss_hanged_judge boss_gentleman_ash',
+  'crowes-own': 'tinplate_guard tinplate_marksman tinplate_captain tinplate_sniper elite_iron_voss boss_crowe',
+};
+export const GANG_OF: Record<string, string> = Object.fromEntries(Object.entries(GANGS).flatMap(([gang, who]) => who.split(' ').map((id) => [id, gang])));
 
 const FEW = { position: 3, normal: 4, uv: 2, color: 4, stuff: 4, skinIndex: 4, skinWeight: 4 } as const;
 
 /** where the whole body and the thinner one lie in a foe's list */
 type Cuts = [[number, number], [number, number]];
 
+const join = (runs: Uint16Array[]): Uint16Array => {
+  const all = new Uint16Array(runs.reduce((n, r) => n + r.length, 0));
+  let n = 0;
+  for (const r of runs) {
+    all.set(r, n);
+    n += r.length;
+  }
+  return all;
+};
+
 /** every part of a gang at one level: its points in one set of buffers, and where each part's triangles look in them */
 class Pool {
   readonly at: Record<string, THREE.BufferAttribute> = {};
   private readonly index = new Map<string, Uint16Array>();
+  private readonly less = new Map<string, Uint16Array>();
 
   constructor(info: GangInfo, data: ArrayBuffer, level: Pooled) {
     this.fill(info, data, level);
@@ -81,14 +95,18 @@ class Pool {
         attr.needsUpdate = true;
       }
     }
-    for (const { key, p, from } of add)
+    for (const { key, p, from } of add) {
       this.index.set(key, Uint16Array.from(view(data, p.index), i => i + from));
+      if (p.fewer) this.less.set(key, Uint16Array.from(view(data, p.fewer), i => i + from));
+    }
   }
 
   /** one list for a foe: all their triangles, then the same body in fewer; a draw takes the one stretch or the other */
-  geometry(level: Pooled, foe: FoeSpec, fewer: ArrayLike<number>): THREE.BufferGeometry {
-    // (a pair of spectacles is not there far off)
-    const runs = foe.wears.flatMap((w) => this.index.get(`${level}.${foe.body}.${w}`) ?? []);
+  geometry(level: Pooled, foe: FoeSpec, cut: ArrayLike<number>): THREE.BufferGeometry {
+    // (a pair of spectacles is not there far off; in a wardrobe the man's hats fit everybody)
+    const of = (from: Map<string, Uint16Array>) => foe.wears.flatMap((w) => from.get(`${level}.${foe.body}.${w}`) ?? from.get(`${level}.man.${w}`) ?? []);
+    const runs = of(this.index);
+    const fewer = cut.length ? cut : join(of(this.less));
     const whole = runs.reduce((n, r) => n + r.length, 0);
     const all = new Uint16Array(whole + fewer.length);
     all.set(fewer, whole);
@@ -125,10 +143,12 @@ export class Gang {
   }
 
   /** what this foe wears, made the first time one is met */
-  geometry(id: string): Record<Pooled, THREE.BufferGeometry> {
+  geometry(who: string | FoeSpec): Record<Pooled, THREE.BufferGeometry> {
+    const foe = typeof who === 'string' ? this.info.foes[who]! : who;
+    // (two who wear the same share one list, whatever their dyes)
+    const id = `${foe.body} ${foe.wears.join()}`;
     let g = this.cut.get(id);
     if (!g) {
-      const foe = this.info.foes[id]!;
       const list = (r?: Run) => (r ? (view(this.data, r) as Uint16Array) : []);
       this.cut.set(id, (g = { mid: this.pools.mid.geometry('mid', foe, list(foe.half)), far: this.pools.far.geometry('far', foe, list(foe.least)) }));
     }
@@ -136,8 +156,8 @@ export class Gang {
   }
 
   /** triangles of a foe at each level, the plainest first */
-  tris(id: string): [number, number, number, number] {
-    const { mid, far } = this.geometry(id);
+  tris(foe: string | FoeSpec): [number, number, number, number] {
+    const { mid, far } = this.geometry(foe);
     const n = (g: THREE.BufferGeometry, k: 0 | 1) => (g.userData.cuts as Cuts)[k][1] / 3;
     return [n(far, 1), n(far, 0), n(mid, 1), n(mid, 0)];
   }
@@ -149,6 +169,12 @@ export class Gang {
     return [...own, ...lists].reduce((n, a) => n + (a.array as Uint8Array).byteLength, 0);
   }
 }
+
+/** round anybody however he sits or stoops, in his own frame */
+const ABOUT = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.35);
+
+/** metres off, a passer-by is no longer whole, no longer half, and then the plainest */
+export const CROWD_STEPS = [4.5, 9, 17] as const;
 
 const _eye = new THREE.Vector3();
 
@@ -163,9 +189,20 @@ export class Foe implements Humanoid {
   level: Level = 'far';
   /** hold one level whatever the distance (the review page) */
   pin: Level | null = null;
+  /** one of many who fight nobody: plainer sooner, for there is no purse to share, and not drawn where he cannot be seen */
+  private many = false;
+  get crowd(): boolean {
+    return this.many;
+  }
+  set crowd(on: boolean) {
+    this.many = on;
+    for (const m of [this.mesh, this.far]) {
+      m.frustumCulled = on;
+      m.boundingSphere = on ? ABOUT : null;
+    }
+  }
 
-  constructor(readonly gang: Gang, readonly id: string, readonly look: HumanLook, seed = 1) {
-    const spec = gang.info.foes[id]!;
+  constructor(readonly gang: Gang, readonly id: string, readonly look: HumanLook, seed = 1, private readonly spec: FoeSpec = gang.info.foes[id]!) {
     const { hat } = spec;
     this.rig = new Rig(hat ? BONES.map((b, i) => (i === B.hat ? { ...b, pos: [hat[0], hat[1] - HEAD_Y, hat[2]] as [number, number, number] } : b)) : BONES);
     this.parts = { tails: false, skirt: false, scarf: false, cape: false, guns: 0, ...spec.parts };
@@ -176,7 +213,7 @@ export class Foe implements Humanoid {
       const c = new THREE.Color().setStyle(`#${dyes[name] ?? '808080'}`, THREE.SRGBColorSpace);
       dyes[name] = c.multiplyScalar(1 + r(k) * much).getHexString(THREE.SRGBColorSpace);
     }
-    const g = gang.geometry(id);
+    const g = gang.geometry(spec);
     const mat = foeMaterial(dyes) as unknown as THREE.ShaderMaterial;
     // (the plain body is drawn in by a centimetre in the shadow map only; its own handles are the other's, so a blow shows on both)
     const plain = foeMaterial(dyes, true) as unknown as THREE.ShaderMaterial;
@@ -232,7 +269,10 @@ export class Foe implements Humanoid {
     const c = camera.matrixWorld.elements;
     this.metres = _eye.set(e[12]! - c[12]!, e[13]! - c[13]!, e[14]! - c[14]!).length();
     // (a little slack, so nobody flickers at the line)
-    this.level = this.pin ?? (this.metres < FOE_STEP * (this.level === 'mid' ? 1.08 : 1) ? 'mid' : 'far');
+    if (this.crowd && !this.pin) {
+      const now = LEVELS.indexOf(this.level);
+      this.level = LEVELS[3 - CROWD_STEPS.filter((m, i) => this.metres > m * (3 - i === now ? 1.08 : 1)).length]!;
+    } else this.level = this.pin ?? (this.metres < FOE_STEP * (this.level === 'mid' ? 1.08 : 1) ? 'mid' : 'far');
     this.show();
   }
 
@@ -260,7 +300,7 @@ export class Foe implements Humanoid {
     s.d = d;
     s.fills = fills;
     s.level = LEVELS.indexOf(this.level) as Rank;
-    this.tris ??= this.gang.tris(this.id);
+    this.tris ??= this.gang.tris(this.spec);
     for (let i = 0; i < 4; i++) s.cost[i] = this.tris[i]! + this.gunCost(LEVELS[i]!);
     return true;
   }
@@ -311,7 +351,7 @@ export class Foe implements Humanoid {
   }
 
   cost(level: Level = this.level): { tris: number; draws: number } {
-    return { tris: this.gang.tris(this.id)[LEVELS.indexOf(level)]!, draws: 1 };
+    return { tris: this.gang.tris(this.spec)[LEVELS.indexOf(level)]!, draws: 1 };
   }
 }
 
@@ -410,10 +450,17 @@ export function loadGang(name: string, dir = people): Promise<Gang> {
   return p;
 }
 
-/** Before the first fight. Until a gang is in, and for whoever is in none, the V2 bodies stand in. */
+/** Before the first fight, which is always the Tin Hand's; the others come after them and are not waited for. Until a gang is in, and for
+ *  whoever is in none, the V2 bodies stand in. */
 export async function bringGangs(): Promise<void> {
-  await Promise.all([...new Set(Object.values(GANG_OF))].map(n => loadGang(n).catch(e => missing(n, e))));
+  const [first, ...rest] = Object.keys(GANGS);
+  const bring = (n: string) => loadGang(n).then(() => {}, e => missing(n, e));
+  await bring(first!);
+  void (async () => { for (const n of rest) await bring(n); })();
 }
+
+/** a gang whose file is in */
+export const gangHere = (name: string): Gang | undefined => here.get(name);
 
 /** Check delivery without building a skeleton, materials or geometry. */
 export function foeReady(id: string): boolean {

@@ -187,6 +187,57 @@ describe('the gaps between the cars', () => {
   });
 });
 
+describe('beside a car', () => {
+  it('held at its end he goes along it to the corner, and never out over nothing', async () => {
+    const r = await ride();
+    const { g, pl, tr, op } = r;
+    const l = new THREE.Vector3();
+    for (let car = 7; car >= 2; car--) for (const side of [-1, 1]) for (const end of [-1, 1]) {
+      const v = tr.vehicles[car]!, d = v.model.decks[0]!;
+      input.inject.move(0, 0);
+      for (let i = 0; i < 6; i++) r.frame();
+      tr.jump(300);
+      op.put(v, new THREE.Vector3(0, d.y + 0.05, end > 0 ? d.maxZ - 0.5 : d.minZ + 0.5));
+      pl.vel.set(0, 0, 0);
+      let widest = 0;
+      // up to the end at a walk and along it, for three seconds
+      for (let t = 0; t < 3; t += r.dt) {
+        g.cam.yaw = v.yaw + (end > 0 ? 0 : Math.PI);
+        const way = side * end;
+        input.inject.move(-way * 0.4, t < 0.6 ? 0.4 : 0.1);
+        r.frame();
+        if (tr.riding && pl.grounded) widest = Math.max(widest, Math.abs(tr.toLocal(tr.riding, pl.pos, l).x));
+      }
+      expect(widest, `${NAMES[car]}, side ${side}, end ${end}`).toBeLessThan(1.75);
+    }
+  });
+
+  it('on a platform as high as her decks he is not aboard, however close he stands', async () => {
+    const r = await ride();
+    const { g, pl, tr } = r;
+    tr.hold('story', 0);
+    tr.speed = 0;
+    tr.jump(300);
+    r.frame();
+    const v = tr.vehicles[5]!;
+    const at = tr.toWorld(v, new THREE.Vector3(3.5, 0.9, 0), new THREE.Vector3());
+    // its edge 0.1 m off the car's side
+    g.physics.addBox(at, new THREE.Vector3(1.95, 0.2, 6), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), v.yaw));
+    const spot = tr.toWorld(v, new THREE.Vector3(1.74, 1.15, 0), new THREE.Vector3());
+    tr.riding = null;
+    pl.teleport(spot.x, spot.y, spot.z, v.yaw, false);
+    input.inject.move(0, 0);
+    for (let i = 0; i < 30; i++) {
+      // (as close as his shoulders let him)
+      pl.carry(spot.x, pl.pos.y, spot.z, 0);
+      r.frame();
+    }
+    expect(pl.grounded).toBe(true);
+    expect(tr.toLocal(v, pl.pos, new THREE.Vector3()).y).toBeGreaterThan(0.95);
+    expect(tr.riding).toBeNull();
+  });
+});
+
 // The train adopts a new rider inside update(), after the drop.
 function leaveDeck(tr: Train) {
   tr.riding = null;

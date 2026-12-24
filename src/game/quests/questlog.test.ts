@@ -520,7 +520,7 @@ describe('conversations', () => {
     bus.emit('npc:talked', { npcId: 'fitch' });
     log.turnIn('side1');
     c = log.talk('larkin');
-    expect(c.lines).toEqual([{ who: 'larkin', text: getNpc('larkin')!.idle[0] }]);
+    expect(c.lines).toEqual([{ who: 'larkin', id: '71.01', text: getNpc('larkin')!.idle[0] }]);
     expect(log.talk('fitch').shop).toBe('shop_gunsmith');
   });
 
@@ -778,6 +778,19 @@ it('keeps chance events off the Longrope on the way to Walt, without claiming th
   for (const [x,z] of [[374,75],[381,92],[403,150],[436,225]] as const)
     expect(log.mainHolds({x,y:255,z})).toBe(true);
   expect(log.mainHolds({x:295,y:245,z:150})).toBe(false);
+});
+
+it('nobody says the same small talk twice running, and what they are about to say is known beforehand', () => {
+  const log = new QuestLog(new PlayerState(newGame()));
+  let was = '';
+  for (let i = 0; i < 30; i++) {
+    const next = log.maySay('doc');
+    const said = log.talk('doc').lines[0]!.id!;
+    expect(said).toBe(next);
+    expect(said).not.toBe(was);
+    was = said;
+  }
+  log.dispose();
 });
 
 it('nobody makes small talk between the shot that kills Amos and telling Ada, nor in a raid', () => {
