@@ -338,3 +338,21 @@ it('is coming to the Halt when a save in the fight with Bess is loaded, and goes
   for (let i = 0; i < 60; i++) r.tick();
   expect(r.tr.speed).toBeGreaterThan(0);
 });
+
+it('a page begun again in the middle of the hunt has him on the same car, and the train goes on from there', async () => {
+  const r = await load(saveAt(3));
+  const { tr, pl, tick, fight, coach } = r;
+  const roof = coach.model.decks[0]!;
+  const on = new THREE.Vector3(0.3, roof.y + 0.02, (roof.minZ + roof.maxZ) / 2);
+  tr.seat(coach, on, 300, 16);
+  for (let i = 0; i < 150; i++) {
+    tick();
+    expect(tr.riding).toBe(coach);
+  }
+  expect(fight.aboard).toBe(true);
+  expect(tr.speed).toBeGreaterThan(5);
+  expect(tr.s).toBeGreaterThan(330);
+  // (he is carried at the top of the next frame)
+  tr.pre(0);
+  expect(tr.toLocal(coach, pl.pos, new THREE.Vector3()).distanceTo(on)).toBeLessThan(0.3);
+});

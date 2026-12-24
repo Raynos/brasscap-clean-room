@@ -384,6 +384,8 @@ export class Train implements System {
     const pl = this.g.player;
     this.riding = null;
     this.jump(s);
+    // (the first frame would else put the cars where they are a step later, and leave him behind by it)
+    this.settled = true;
     this.speed = speed;
     this.toWorld(v, local, _w);
     this.g.physics.streamTerrain(_w, true);

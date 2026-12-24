@@ -84,6 +84,16 @@ export function goWhenSeen(go: () => void, ms: number): void {
   }, ms);
 }
 
+/** Neither of the two ways to draw (WebGPU, WebGL 2) is to be had: no number of tries will help. */
+function canDraw(): boolean {
+  if ((navigator as unknown as { gpu?: unknown }).gpu) return true;
+  try {
+    return !!document.createElement('canvas').getContext('webgl2');
+  } catch {
+    return false;
+  }
+}
+
 /**
  * The game did not start: a file did not come (the net is gone, or the page is
  * older than the files), or the browser still refuses the graphics card. Say
@@ -92,6 +102,10 @@ export function goWhenSeen(go: () => void, ms: number): void {
  */
 export function failedToStart(): void {
   const lostCard = kept(LOST_KEY).length > 0;
+  if (!lostCard && !canDraw()) {
+    showCard('This browser gives the game no way to draw. Turn on hardware acceleration in its settings, or open the game in a newer browser. Your game is saved.', () => location.reload());
+    return;
+  }
   const soon = comesBack(countLoss(false));
   const again = (): void => location.reload();
   const net = navigator.onLine === false;

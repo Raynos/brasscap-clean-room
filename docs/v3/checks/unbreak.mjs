@@ -50,6 +50,7 @@ async function backWell(name, was, t0, { far = 1, where = 'spot' } = {}) {
   if (!n) return say(false, `${name}: no game after a minute (${JSON.stringify(await state().catch((e) => e.message))})`);
   if (shots) await P.shot(join(SHOTS, `${name.replace(/\W+/g, '-')}.jpg`), { px: 0.5 });
   say(!n.title, `${name}: in play, not at the title, after ${n.secs.toFixed(1)} s`);
+  if (where === 'spot' && off(n.at, was.at) >= far) console.log('       ' + JSON.stringify({ ...n, quests: undefined }) + '\n       kept: ' + await P.eval('JSON.stringify([history.state, localStorage.getItem("brasscap.save.v2")?.slice(0, 900)])'));
   if (where === 'spot') say(off(n.at, was.at) < far, `${name}: ${off(n.at, was.at).toFixed(2)} m from where he stood`);
   if (where === 'car') say(n.car === was.car && was.car >= 0, `${name}: on car ${n.car}, was on ${was.car}`);
   say(n.money === was.money && n.quests === was.quests, `${name}: what he had ($${n.money}, was $${was.money})`);
