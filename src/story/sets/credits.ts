@@ -13,7 +13,7 @@ const _w = new THREE.Vector3();
 const _s = new THREE.Vector3();
 const _m = new THREE.Matrix4();
 /** The last of the evening: the sun is off the roofs, and what is lit is lit by somebody. */
-const DUSK = { exposure: 0.36, bloom: 0.9, eye: 1, fog: 0.0002, lamps: 4, glow: 4, sun: [0.3, 0.16, 0.27], sky: [0.23, 0.25, 0.74], ground: [0.13, 0.1, 0.24] };
+const DUSK = { exposure: 0.36, bloom: 0.9, eye: 1, fog: 0.0002, lamps: 4, glow: 4, day: 0.2, sun: [0.3, 0.16, 0.27], sky: [0.23, 0.25, 0.74], ground: [0.13, 0.1, 0.24] };
 /** The line, below the edge, where it comes nearest to the town. */
 const BELOW = { x: 262, y: 24, z: 212 } as const;
 /** Five kitchens: the pots of their chimneys. */
@@ -51,6 +51,9 @@ export class CreditsSet extends SceneSet {
   /** (on the object, so that a check can turn it) */
   private readonly dusk = { ...DUSK };
   private lit!: (k: number) => void;
+  /** The one that throws the shadows, and how strong it was. */
+  private sun: THREE.DirectionalLight | undefined;
+  private sunWas = 0;
   private glows!: Glows;
 
   enter(): void {
@@ -65,6 +68,11 @@ export class CreditsSet extends SceneSet {
     const { exposure, bloom } = this.g.gfx.fx;
     const [sun, sky, ground] = [atmo.uSunCol, atmo.uSkyCol, atmo.uGroundCol].map((u) => u.value.toArray() as P3) as [P3, P3, P3];
     this.day = { exposure, bloom, fog: atmo.uFogDensity.value, sun, sky, ground };
+    this.sun = this.g.gfx.scene.children.find((o) => (o as THREE.DirectionalLight).isDirectionalLight && o.castShadow) as THREE.DirectionalLight | undefined;
+    if (this.sun) {
+      this.sunWas = this.sun.intensity;
+      this.after(() => (this.sun!.intensity = this.sunWas));
+    }
     this.lit = this.worldLamps(_v.set(228, 252, 80), 110);
     this.glows = new Glows(lights.lights.filter((l) => l.ttl === Infinity && !l.moves && l.radius <= 22 && l.intensity > 0 && l.color.r > l.color.b).map((l) => l.pos));
     this.add(this.glows.mesh);
@@ -81,6 +89,7 @@ export class CreditsSet extends SceneSet {
       exposure: to(day.exposure, dusk.exposure), bloom: to(day.bloom, dusk.bloom), eye: dusk.eye, fog: to(day.fog, dusk.fog),
       sun: mix(day.sun, dusk.sun), sky: mix(day.sky, dusk.sky), ground: mix(day.ground, dusk.ground),
     });
+    if (this.sun) this.sun.intensity = this.sunWas * to(1, dusk.day);
     // (by steps: a phone has its lamps baked, and bakes them again at each)
     this.lit(1 + (dusk.lamps - 1) * Math.round(k * 4) / 4);
     this.glows.face(this.g.gfx.camera, k * dusk.glow);
