@@ -51,6 +51,9 @@ const _out = new THREE.Vector3();
 const _face = new THREE.Vector3();
 const IDENT = { x: 0, y: 0, z: 0, w: 1 };
 
+/** Triangles of far rock made solid in one step, once there is one chunk in it. */
+const STEP_TRIS = 3000;
+
 export class Physics {
   world!: RAPIER.World;
   private ray!: RAPIER.Ray;
@@ -132,8 +135,16 @@ export class Physics {
     }
     if (this.pending.length) {
       this.pending.sort((a, b) => a.center.distanceToSquared(pos) - b.center.distanceToSquared(pos));
-      const n = Math.min(this.pending.length, blocking ? 6 : 3);
-      for (let i = 0; i < n; i++) this.addChunk(this.pending[i]!);
+      // (rock close by first, three at a time; what is far off waits, with so many triangles a step: the
+      // largest take 5 ms each, and three of those in one step were a dropped frame)
+      const most = Math.min(this.pending.length, blocking ? 6 : 3);
+      let n = 0;
+      for (let tris = 0; n < most; n++) {
+        const c = this.pending[n]!;
+        if (n && !blocking && tris > STEP_TRIS && c.center.distanceTo(pos) - c.radius > near) break;
+        this.addChunk(c);
+        tris += c.indices.length / 3;
+      }
       this.pending.splice(0, n);
     }
     if (blocking) this.world.step();
