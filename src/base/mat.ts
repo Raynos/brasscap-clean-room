@@ -567,6 +567,18 @@ export function terrainNode(): THREE.Material {
       const leansBack = smoothstep(0, 0.18, up).mul(fall(0.6, 0.76, up));
       rock.mulAssign(mix(vec3(1), vec3(0.55, 0.45, 0.52), chips.r.mul(some).mul(k).mul(0.7).mul(leansBack.mul(-0.8).add(1))));
       rock.mulAssign(grit.g.sub(0.5).mul(0.16).add(grit.a.sub(0.5).mul(0.22)).mul(k).add(1));
+      // (and at arm's length: flakes the size of a hand, each a little higher or lower than the next, so that one edge of it
+      // takes the light and the other is dark; hairlines; and the stone's own grit. There was nothing here but blur)
+      If(gd.lessThan(9), () => {
+        const kk = fall(3.5, 9, gd).toVar();
+        const h = grainUv.mul(vec2(1, 1.7)).add(chips.b.sub(0.5).mul(0.1)).toVar();
+        const a = D(h.div(1.7)).toVar();
+        const step2 = a.g.sub(D(h.add(vec2(0.011, 0.02)).div(1.7)).g);
+        const sand = N(grainUv.div(0.31)).b.sub(N(grainUv.add(vec2(0.004, 0.006)).div(0.31)).b);
+        const bareHere = some.mul(0.65).add(0.35).mul(kk).toVar();
+        rock.mulAssign(step2.mul(0.8).add(a.g.sub(0.5).mul(0.24)).mul(bareHere).add(sand.mul(smoothstep(0.4, 0.62, chips.b).mul(0.5).add(0.12)).mul(kk)).add(1).clamp(0.55, 1.5));
+        rock.mulAssign(mix(vec3(1), vec3(0.58, 0.48, 0.54), a.r.mul(bareHere).mul(0.55)));
+      });
     });
     // The wall is built of beds (the sibling study's recipe 2, from Signal Dunes): thin pale and dark
     // leaves about a metre apart in some beds and not others. They run along the strata, so the eye reads laid rock, not paving.
