@@ -8,6 +8,8 @@ const desk = {
   // ---- drawing (render/bunch.ts)
   /** What is near is drawn before what is far, to hide it. (A phone's chip finds what is hidden by itself.) */
   nearFirst: true,
+  /** From this many metres off people are drawn together, as one (render/crowd.ts). */
+  crowdFrom: Infinity,
   /** A small loose thing fewer dots high than this is not drawn. */
   dots: 0,
 
@@ -27,6 +29,7 @@ export type Numbers = { -readonly [K in keyof typeof desk]: (typeof desk)[K] ext
 const phone: Numbers = {
   phone: true,
   nearFirst: false,
+  crowdFrom: 20,
   dots: 3,
   castTo: 20,
   fewReads: true,

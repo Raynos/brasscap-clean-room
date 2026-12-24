@@ -29,7 +29,10 @@ import { litBase } from '../render/lit';
 import { Blocks } from '../world/blocks';
 import { lean } from '../render/lean';
 import { still } from '../render/still';
-import { drawInBunches } from '../render/bunch';
+import { bunching, drawInBunches, gatherCrowd } from '../render/bunch';
+import { Crowd, PLACES, ROW } from '../render/crowd';
+import { crowdMaterial } from '../chars/folk/mats';
+import { BONES } from '../chars/skeleton';
 import { keepPlaces } from '../render/places';
 import { shortLists, walks } from '../render/standing';
 import { checkDetached, type WorldKeep } from '../render/letgo';
@@ -162,6 +165,13 @@ export class BaseGfx {
       keepPlaces(scene);
       shortLists(renderer, scene);
       (window as any).__places = walks; // (for checks: docs/v3/checks/script.mjs --ab)
+    }
+    // far bodies drawn as one: it hangs in the scene from the start, so that its program is there when they are
+    if (share.crowdFrom < Infinity && bunching()) {
+      const rows = Array.from({ length: PLACES * ROW }, () => new THREE.Vector4());
+      const crowd = new Crowd(crowdMaterial(rows, BONES.length) as unknown as THREE.Material, rows, BONES.length);
+      scene.add(crowd.mesh);
+      gatherCrowd(crowd);
     }
     frame.targets = tier.screen === 'one';
     if (tier.clustered) renderer.lighting = new ClusteredLighting(256, 32, 24, 32);
