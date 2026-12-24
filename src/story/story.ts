@@ -5,6 +5,7 @@
 //
 // GameLens is the only thing here that touches the camera. The Solid lane's
 // camera director replaces that one class.
+import { STROLL, strolled } from './credits';
 import * as THREE from 'three';
 import { disposeTree } from '../render/dispose';
 import { bus } from '../core/events';
@@ -863,6 +864,7 @@ export class Story implements System, Stage {
       this.wantHome = false;
       return this.homecoming();
     }
+    if (this.stroll(dt)) return void this.play('credits');
     if (this.wantName) {
       this.wantName = false;
       return void this.namePage();
@@ -1050,6 +1052,25 @@ export class Story implements System, Stage {
     this.later(0.5, () => this.page.black(0, 1.2));
     this.later(14, () => g.train.hold('story', null));
   }
+
+  /** Is it time for the credits: they are home, and have walked about in it for a while? Once, and never from anywhere else. */
+  private stroll(dt: number): boolean {
+    if (!this.seen('homecoming') || this.seen('credits')) return false;
+    const { x, z } = this.g.player.pos;
+    const was = this.strollAt;
+    this.strollAt = { x, z };
+    if (!was) return false;
+    const away = Math.hypot(x - STROLL.street.x, z - STROLL.street.z) + (Math.abs(this.g.player.pos.y - 250) > 14 ? 999 : 0);
+    return strolled(this.strolls, Math.hypot(x - was.x, z - was.z), dt, away);
+  }
+  /** From the first sight of them all at home until the credits have gone by, in the town: the way home is played (game/audiobridge.ts). */
+  get homeward(): boolean {
+    if (this.director.scene?.id === 'homecoming' || this.director.scene?.id === 'credits') return true;
+    const at = this.strollAt;
+    return !!at && this.seen('homecoming') && !this.seen('credits') && Math.hypot(at.x - STROLL.street.x, at.z - STROLL.street.z) < STROLL.street.r;
+  }
+  private readonly strolls = { m: 0, s: 0 };
+  private strollAt: { x: number; z: number } | null = null;
 
   /** Black, and up on Main Street with everybody home: it changed for the last time in the dark. */
   private homecoming(): void {

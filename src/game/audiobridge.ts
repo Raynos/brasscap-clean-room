@@ -712,7 +712,7 @@ export class AudioBridge implements System {
     // the opening (it rains there and nowhere else; a tunnel stops the rain, not the tune), and the ending
     const opening = (g.story?.opening.blowing ?? 0) > 0 || (this.music === 'theme' && !!g.train?.riding);
     // (and the way home, until it has been played: score.ts)
-    return opening ? 'theme' : this.ending > 0 ? 'ending_home' : null;
+    return opening ? 'theme' : this.ending > 0 || g.story?.homeward ? 'ending_home' : null;
   }
 
   /** The train as the ear has it (null: too far off, or none). */

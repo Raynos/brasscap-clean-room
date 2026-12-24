@@ -22,7 +22,7 @@ import { Hand } from '../props/hand';
 import { group, type Place } from '../props/passenger';
 import { HANDS } from '../hands-ahead';
 import { Steam } from '../props/steam';
-import { CALLS, COUNT, type Call } from '../roll';
+import { callAt, CALLS, COUNT, type Call } from '../roll';
 import { scriptLine } from '../script';
 import { feel, fingerOn } from './pose';
 import { doffed, looks, manner, MANNERS, stands } from './manner';
@@ -35,7 +35,7 @@ const STOPS = 2.1;
 /** Where things are in the Halt's own frame: +z the way the train runs, the platform on the -x side. */
 const DECK = 1.15;
 const ADA = { x: -7.3, z: -0.6, yaw: Math.PI / 2 - 0.15 } as const;
-const SAM = { x: -6.4, z: -3.6, yaw: Math.PI / 2 + 0.5 } as const;
+const SAM = { x: -6.4, z: -2.3, yaw: Math.PI / 2 + 0.5 } as const;
 const YOU = { x: -4.8, z: 2.7, yaw: -Math.PI / 2 - 0.5 } as const;
 /** Bodies are made this many seconds apart, so that no frame has to make them all; and so many of the still ones at once. */
 const EVERY = 0.13;
@@ -45,15 +45,23 @@ const LIVING = CALLS.filter((c) => !c.who.dead && c.t < COUNT.sam);
 const CREW = CALLS.filter((c) => c.who.dead);
 const _v = new THREE.Vector3();
 const _w = new THREE.Vector3();
+const _m = new THREE.Matrix4();
 const ease = THREE.MathUtils.smoothstep;
 type Light = { light: { intensity: number } };
 
 interface Answers { a: Actor; c: Call; at: Place; hands: (k: number, t: number) => void }
 
+/** Four of those who are not heard: one still mesh from far off, and themselves while the lens goes by. */
+interface Lot { who: Call[]; places: Place[]; mesh: THREE.Mesh; z: number; live: (Actor | null)[]; on: boolean }
+/** Metres along the row from the lens: they are made before it comes, and let go when it has gone by; it sees two and a half. */
+const AHEAD = 5.6;
+const BEHIND = 3.6;
+
 export class CountSet extends SceneSet {
   private stop = 0;
   private readonly answers: Answers[] = [];
-  private readonly still: THREE.Mesh[] = [];
+  private readonly lots: Lot[] = [];
+  private bornAt = 0;
   private readonly todo: (() => void)[] = [];
   private made = 0;
   private lens!: THREE.Group;
@@ -84,9 +92,6 @@ export class CountSet extends SceneSet {
     const halt = this.spaces.get('halt')!;
     halt.updateWorldMatrix(true, false);
     this.hideDrifter();
-    // (nobody else is on the platform)
-    this.away(...g.rpg.npcs.list.map((n) => n.def.id));
-    this.noWalkers();
 
     // ---- the row: whoever answers is a body of their own, in front; the rest stand behind them by fours
     const rest: Call[] = [];
@@ -108,7 +113,10 @@ export class CountSet extends SceneSet {
           // (called, and no word of theirs is heard: two of them hold up a hand)
           return { ...p, fine: true, ...(c.by ? { wave: j % 2 ? 'L' as const : 'R' as const, turn: 0 } : {}) };
         });
-        this.still.push(this.add(group(lot.map((c) => c.who), places), halt));
+        this.lots.push({
+          who: lot, places, mesh: this.add(group(lot.map((c) => c.who), places), halt), live: [], on: false,
+          z: lot.reduce((sum, c) => sum + placeOf(CALLS.indexOf(c)), 0) / lot.length,
+        });
       });
     }
     // ---- and it goes on
@@ -116,12 +124,23 @@ export class CountSet extends SceneSet {
     CREW.forEach((_c, i) => {
       const { at } = this.spot(placeOf(LIVING.length + i), ROW.front);
       lanternBody(lamps, at.x, at.y + 0.24, at.z, false, 0, 1.25);
+      this.wicks.push(new THREE.Vector3(at.x, at.y + 0.115, at.z));
       const t = this.add(tag(i), halt);
       t.scale.setScalar(2.4);
       t.position.set(at.x - 0.17, at.y + 0.2, at.z);
       t.rotation.z = Math.PI / 2;
     });
     this.add(new THREE.Mesh(lamps.geometry(), makeLit({ rim: 0.2 })), halt).name = 'Eleven lamps';
+    // (a small flame in each, seen through all four panes: a tongue on the glass)
+    const tongue = new MeshBuilder();
+    for (let i = 0; i < 4; i++) {
+      tongue.push().rotate(0, (i * Math.PI) / 2, 0);
+      tongue.poly([[-0.017, 0.022, 0.092], [0, 0, 0.09], [0.017, 0.022, 0.092], [0, 0.085, 0.098]], [3.4, 1.7, 0.5], 0, 0, true);
+      tongue.pop();
+    }
+    this.flames = this.add(new THREE.InstancedMesh(tongue.geometry(), makeLit({}), CREW.length), halt);
+    this.flames.frustumCulled = false;
+    this.flicker(0);
     const end = this.spot(SATO_AT, ROW.front - 0.1);
     this.sato = this.bring('sato', lookFor('sato'), 31, halt).at(end.at.x, end.at.y, end.at.z, end.yaw + 0.55);
 
@@ -151,9 +170,12 @@ export class CountSet extends SceneSet {
     this.steam.look.dark.value.setRGB(0.45, 0.33, 0.42);
     this.steam.look.torn.value = 0.6;
     this.add(this.steam.mesh);
-    // morning: a whiter sun, a bluer sky, and the platform's own lamps nearly out
-    this.worldLamps(halt.position, 30)(0.12);
-    this.grade({ eye: 1, exposure: 0.94, dust: 0, bloom: 0.25, sun: [4.5, 3.5, 2.3], sky: [0.44, 0.52, 0.82], ground: [0.56, 0.42, 0.36] });
+    // Morning. The canyon has no sun in it yet, but the sky over it is white: it comes down on their faces, from over the
+    // lens's shoulder, and goes along the row with it. The Halt's own lamps are nearly out.
+    this.worldLamps(halt.position, 30)(0.1);
+    this.lamp([ROW.lens - 1.6, DECK + 4.4, 2.6], 0xfff0d8, 13, { on: this.lens, intensity: 0.95 });
+    this.lamp([ROW.lens - 0.6, DECK + 3.4, -3.4], 0xcfe0ff, 11, { on: this.lens, intensity: 0.5 });
+    this.grade({ eye: 1, exposure: 1, dust: 0, bloom: 0.16, desat: 0.1, sun: [5.2, 4.5, 3.4], sky: [0.92, 0.98, 1.16], ground: [0.74, 0.62, 0.52] });
   }
 
   /** A place on the line, `s` along it. */
@@ -198,6 +220,7 @@ export class CountSet extends SceneSet {
       g.sound.cue('brake_screech', tr.loco.node.position, 0.4);
     }
     this.breathe(t, dt);
+    this.sweep();
     while (this.todo.length && t >= this.made * EVERY) {
       this.made++;
       this.todo.shift()!();
@@ -237,15 +260,8 @@ export class CountSet extends SceneSet {
       w.a.anim.lookPitch = pitch;
       feel(w.a.human, mood, [yaw2 * 0.4 + 0.1 * Math.sin(t * 0.5 + w.c.t), pitch * 0.4]);
     }
-    // (the rest of them breathe, and shift their weight: each four a little, by a lean of the whole mesh from the boards up)
-    this.still.forEach((m, i) => {
-      const x = 0.007 * Math.sin(t * 0.55 + i * 1.9);
-      const z = 0.006 * Math.sin(t * 0.41 + i * 2.7);
-      const y = 0.0016 * Math.sin(t * 1.45 + i);
-      m.matrixAutoUpdate = false;
-      m.matrix.set(1, x, 0, -x * DECK, 0, 1 + y, 0, -y * DECK, 0, z, 1, -z * DECK, 0, 0, 0, 1);
-      m.matrixWorldNeedsUpdate = true;
-    });
+    this.people(t, z);
+    if (t > dead - 12 && t < sam + 1) this.flicker(t);
 
     // ---- Sato, at the end of his eleven
     this.sato.root.visible = t >= dead - 6 && t < sam;
@@ -281,8 +297,81 @@ export class CountSet extends SceneSet {
     const mine = t >= you && t < length + COUNT.face + COUNT.nothing;
     pl.human.root.visible = mine;
     this.stand(this.spaces.get('halt')!, [YOU.x, DECK, YOU.z], YOU.yaw);
-    if (mine) feel(pl.human, { ...MOODS.plain, press: 0.15 * (1 - ease(t, length, length + 0.2)), ...(t > length + 1 ? MOODS.warm : {}) }, [0, -0.1 + 0.2 * ease(t, you + 0.6, you + 1.4)]);
+    // (not the face of the fights: the brow lets go, a breath, the word, and after it what comes up into the eyes by itself)
+    if (mine) {
+      const after = ease(t, length + 0.7, length + 2.1);
+      const up = ease(t, you + 0.5, you + 1.5);
+      feel(pl.human, { browUp: 0.55 + 0.2 * after, browOutL: 0.2, browOutR: 0.2, wide: 0.12 * up, press: 0.12 * (1 - ease(t, length, length + 0.2)), smileL: 0.42 * after, smileR: 0.36 * after, squint: 0.3 * after }, [0, -0.16 + 0.2 * up]);
+    }
   }
+
+  /**
+   * The rest of them: living bodies of their own from before the lens comes until it has gone by. They shift about as
+   * people do who stand and wait, look at whoever is called, and now and then at whoever is next to them.
+   */
+  private people(t: number, z: number): void {
+    const halt = this.spaces.get('halt')!;
+    const walking = t >= COUNT.first - 1.4 && t < COUNT.sam;
+    const { call } = callAt(t);
+    const at = call && !call.who.dead ? placeOf(CALLS.indexOf(call)) : null;
+    for (const [k, lot] of this.lots.entries()) {
+      const d = z - lot.z;
+      const want = walking && d < AHEAD && d > -BEHIND;
+      if (!want && lot.live.length) {
+        for (const j of lot.live.keys()) this.st.cast.off(`row${k}.${j}`);
+        lot.live = [];
+        lot.on = false;
+        lot.mesh.visible = true;
+      }
+      if (!want) continue;
+      if (lot.live.length < lot.who.length) {
+        // (one body in a frame, and not in every frame)
+        if (t < this.bornAt) continue;
+        this.bornAt = t + 0.07;
+        const j = lot.live.length;
+        const c = lot.who[j]!;
+        const p = lot.places[j]!;
+        const a = this.bring(`row${k}.${j}`, clothes(c.who), c.who.lamp, halt, undefined, c.who.name).at(p.at.x, p.at.y, p.at.z, p.yaw);
+        a.anim.still = false;
+        a.root.visible = false;
+        lot.live.push(a);
+        continue;
+      }
+      if (!lot.on) {
+        lot.on = true;
+        lot.mesh.visible = false;
+        for (const a of lot.live) a!.root.visible = true;
+      }
+      lot.live.forEach((a, j) => {
+        const c = lot.who[j]!;
+        const n = c.who.lamp;
+        const mine = placeOf(CALLS.indexOf(c));
+        const s = t - c.t;
+        // (to their left is + along the platform; those behind see less of a turn)
+        const heed = at === null ? 0 : ease(2.6 - Math.abs(at - mine), 0, 0.8) * (n % 4 ? 1 : 0.3);
+        const to = Math.atan2((at ?? mine) - mine, 0.75);
+        const beat = (t * 0.9 + n * 2.3) % 9;
+        const glance = ease(beat, 0.2, 0.7) * (1 - ease(beat, 1.9, 2.6)) * (1 - heed) * (n % 2 ? 0.75 : -0.75);
+        const named = s > -0.2 && s < c.secs + 0.5;
+        a!.anim.lookYaw = named ? 0 : to * 0.62 * heed + glance;
+        a!.anim.lookPitch = at === null && t > COUNT.dead ? -0.3 : named ? 0.08 : -0.06 - 0.22 * (n % 3 === 0 ? 1 - heed : 0);
+        feel(a!.human, named ? { browUp: 0.3 } : n % 5 === 0 ? MOODS.sad! : heed > 0.5 && n % 3 === 1 ? MOODS.warm! : MOODS.plain!, [a!.anim.lookYaw * 0.3, 0]);
+      });
+    }
+  }
+
+  /** The eleven flames: each by itself, never still, and it stands up a little when its name is said. */
+  private flicker(t: number): void {
+    this.wicks.forEach((at, i) => {
+      const said = t - CREW[i]!.t;
+      const up = 0.3 * ease(said, 0.3, 1) * (1 - ease(said, 2.2, 4.2));
+      const h = 0.92 + 0.1 * Math.sin(t * 7.3 + i * 2.1) * Math.sin(t * 2.9 + i) + 0.05 * Math.sin(t * 17 + i * 5) + up;
+      this.flames.setMatrixAt(i, _m.makeScale(1 + 0.05 * Math.sin(t * 5.1 + i * 3), h, 1).setPosition(at));
+    });
+    this.flames.instanceMatrix.needsUpdate = true;
+  }
+  private readonly wicks: THREE.Vector3[] = [];
+  private flames!: THREE.InstancedMesh;
 
   private on(a: Actor, clip: string, u: number): void {
     if (a.anim.acting?.name !== clip) {

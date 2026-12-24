@@ -5,6 +5,7 @@
 // anything else is a mark story.ts sets (the hand on the cord, a hat, a car).
 import type { Laid, SceneDef } from './scene-def';
 import { ABOARD, CROWE, FALLS, RISES, SCALES, WAKES } from './second-half';
+import { CREDITS } from './credits';
 import { COUNT } from './roll';
 import { ROW } from './sets/row';
 import { BESS, COACH, CORD, DAYLIGHT, DEACON, EMPTY, HAND, HOBB, HOMECOMING, KNOCK, LIFT } from './sets/marks';
@@ -254,11 +255,11 @@ export const SCENES: readonly SceneDef[] = [
       // and from here without a cut: the last of the living, and the eleven places
       { t: COUNT.back, frame: ['row'], laid: { ...ALONG }, fov: 36, tall: { fov: 48 } },
       // the coin; and, as it goes in the pocket, his face from the side he turns to
-      { t: COUNT.sam - 0.1, frame: ['sam+1.5'], laid: { in: 'halt', from: [-4.75, 2.74, -4.22], look: [-6.33, 2.68, -3.47], sway: 0.003 }, fov: 32, focus: 'sam+1.6', open: 0.35, tall: { fov: 46 } },
-      { t: COUNT.sam + COUNT.samHere - 0.4, frame: ['sam+1.5'], laid: { in: 'halt', from: [-6.05, 2.76, -4.95], look: [-6.42, 2.74, -3.66], sway: 0.003 }, fov: 30, focus: 'sam+1.6', open: 0.4, tall: { fov: 40 } },
+      { t: COUNT.sam - 0.1, frame: ['sam+1.5'], laid: { in: 'halt', from: [-4.75, 2.74, -2.92], look: [-6.33, 2.68, -2.17], sway: 0.003 }, fov: 32, focus: 'sam+1.6', open: 0.35, tall: { fov: 46 } },
+      { t: COUNT.sam + COUNT.samHere - 0.4, frame: ['sam+1.5'], laid: { in: 'halt', from: [-6.05, 2.76, -3.65], look: [-6.42, 2.74, -2.36], sway: 0.003 }, fov: 30, focus: 'sam+1.6', open: 0.4, tall: { fov: 40 } },
       // the last line in the book; and whose it is
       { t: COUNT.more - 0.1, frame: ['book'], laid: { in: 'page', from: [-0.03, -0.005, -0.34], look: [-0.05, -0.02, 0], to: [-0.045, -0.045, -0.26], lookTo: [-0.055, -0.052, 0], sway: 0.002 }, fov: 32, focus: 'book', open: 0.12, tall: { fov: 46 } },
-      { t: COUNT.you, frame: ['you+1.5'], laid: { in: 'halt', from: [-5.95, 2.72, 2.05], look: [-4.8, 2.7, 2.7], to: [-5.7, 2.72, 2.2], sway: 0.003 }, fov: 27, focus: 'you+1.6', open: 0.8, tall: { fov: 36 } },
+      { t: COUNT.you, frame: ['you+1.5'], laid: { in: 'halt', from: [-5.95, 2.83, 2.05], look: [-4.8, 2.83, 2.7], to: [-5.72, 2.83, 2.18], sway: 0.003 }, fov: 21, focus: 'you+1.6', open: 1, tall: { fov: 27 } },
       // nothing at all; then back over the river, and up: the Halt, all of the wall, and what stands on it
       { t: COUNT.length + COUNT.face + COUNT.nothing - 0.2, frame: ['train'], laid: { in: 'world', from: [262, 24, 234], look: [262, 21, 204], to: [250, 264, 376], lookTo: [254, 166, 172], fovTo: 64 }, fov: 50, tall: { laid: { fovTo: 76 }, fov: 58 } },
     ],
@@ -273,6 +274,14 @@ export const SCENES: readonly SceneDef[] = [
     shots: [
       { t: 0, frame: ['you'], laid: { in: 'world', from: [226.8, 254.5, 115.7], look: [228.2, 251.4, 92], to: [227.4, 253.0, 114.2], lookTo: [228.4, 251.2, 90], sway: 0.004 }, fov: 48, tall: { fov: 66 } },
       { t: HOMECOMING.among, frame: ['you'], laid: { in: 'world', from: [226.0, 251.5, 104.4], look: [229.4, 251.1, 97.8], to: [225.6, 251.5, 101.6], lookTo: [229.4, 251.1, 97.4], ease: 'even', sway: 0.005 }, fov: 40, tall: { fov: 56 } },
+    ],
+  },
+  // and when they have walked through it: the names, over the street from the roofs (sets/credits.ts)
+  {
+    id: 'credits',
+    length: CREDITS.end,
+    shots: [
+      { t: 0, frame: ['you'], laid: { in: 'world', from: [225.5, 257, 122], look: [228, 251.5, 88], to: [224, 268, 134], lookTo: [230, 252, 78], ease: 'both', sway: 0.004 }, fov: 46, tall: { fov: 62 } },
     ],
   },
 ];
