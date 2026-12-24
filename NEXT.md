@@ -52,6 +52,11 @@ All on GitHub.
 | `v31/road-herd` | Real longhorns for the stampede, not finished         |
 | `v31/june`      | June beside you in her own race, not finished         |
 | `v3/fps-crowd`  | A crowd drawn in fewer calls, not finished            |
+| `v3/fps-stutter`| Unpacking in a worker; its `stutter.md` says the rest |
+| `v3/phone-script`| What is left for the phone's speed: its `script.md`  |
+
+The other `v3/*-wip*`, `v31/*` and trial branches are older drafts, saved so
+that nothing exists only on one computer.
 
 `v31/opening` is the one most worth finishing. It was left out because of one
 frame of 1.1 s on a quick line that nobody could explain. What must be proved
