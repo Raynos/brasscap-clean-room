@@ -61,7 +61,7 @@ export class QueenHands {
   private on = false;
 
   constructor(private readonly g: Game) {
-    g.rpg.interact?.add({
+    g.rpg.interact?.add?.({
       id: 'queen:cartridges', pos: this.spot, radius: 2.6, label: 'Take the cartridges', icon: 'dynamite', priority: 3,
       enabled: () => this.on && !this.given,
       use: () => this.take(),

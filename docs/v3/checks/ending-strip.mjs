@@ -1,6 +1,6 @@
 // The ending as a strip of pictures, on the frame clock: from the lever at
 // Underhalt to the hand-in, a part at a time, one picture every few seconds.
-//   node docs/v3/checks/ending-strip.mjs board|hunt|bore|stand|count|after [--screen=phone|mac|both] [--every=2.5] [--secs=60] [--at=3,4.5]
+//   node docs/v3/checks/ending-strip.mjs board|dark|calm|sight|hunt|lift|bore|stand|count|after [--screen=phone|mac|both] [--every=2.5] [--secs=60] [--at=3,4.5]
 // The fighting is the kit's plain fighter with his health kept; `--hurt=0.3` also takes her down to that share at the start.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
@@ -19,6 +19,8 @@ const tag = opt('tag', '');
 const PARTS = {
   board: { step: 1, count: 0, secs: 48 },
   hunt: { step: 3, count: 0, s: 20, secs: 75 },
+  dark: { step: 3, count: 0, s: 800, secs: 24 },
+  calm: { step: 3, count: 0, s: 60, secs: 20 },
   sight: { step: 3, count: 0, s: 400, secs: 21 },
   lift: { step: 4, count: 0, s: 340, secs: 36 },
   bore: { step: 3, count: 1, s: 520, secs: 50 },
