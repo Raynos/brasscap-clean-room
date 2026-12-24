@@ -5,7 +5,7 @@ import { vec3 } from 'three/tsl';
 import { describe, expect, it } from 'vitest';
 import type { FolkFile } from '../chars/folk/file';
 import { fleshMaterial, hairMaterial, handles, wearMaterial } from '../chars/folk/mats';
-import { litNode } from './mat';
+import { litNode, thinNode } from './mat';
 import { keyRim } from './rim';
 
 const pic = () => new DataTexture(new Uint8Array(4), 1, 1);
@@ -29,5 +29,16 @@ describe("a body's material can be put together", () => {
   it.each([['old bodies', { wrap: 0.22, rim: 0.55 }], ['beasts', { wrap: 0.2, rim: 0.4 }], ['the Queen', { wrap: 0.12, rim: 0.28 }], ['weapons', { rim: 0.5 }], ['tools', { rim: 0.25 }], ['a crate', { rim: 0.3, grain: true }]])('%s', (_, opts) => {
     const m = litNode(opts) as unknown as { emissiveNode: { isNode: boolean }; colorNode: { isNode: boolean } };
     expect(m.emissiveNode.isNode && m.colorNode.isNode).toBe(true);
+  });
+
+  it('and thinned by one mask between bodies that share a handle, so that nobody makes a program of their own in play', () => {
+    const [a, b, c] = [{ wrap: 0.22, rim: 0.55 }, { wrap: 0.22, rim: 0.55 }, { rim: 0.3, grain: true }].map((o) => litNode(o) as unknown as { maskNode: unknown });
+    const own = c!.maskNode;
+    for (const m of [a, b, c]) thinNode(m, true);
+    expect(a!.maskNode).toBeTruthy();
+    expect(b!.maskNode).toBe(a!.maskNode);
+    expect(c!.maskNode).not.toBe(own);
+    for (const m of [a, b, c]) thinNode(m, false);
+    expect([a!.maskNode, c!.maskNode]).toEqual([null, own]);
   });
 });

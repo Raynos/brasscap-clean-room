@@ -15,6 +15,7 @@ import {
 import { N, air, fall, fogAmount, skyCol } from './air';
 import { skyVis } from './light';
 import { wide } from './wide';
+import { drawWhole } from './whole';
 
 /** A uniform that follows the old material's `{ value }` every frame (objects are shared, numbers copied). */
 const follow = (u: any) => (typeof u.value === 'number' ? uniform(u.value).onRenderUpdate(() => u.value) : uniform(u.value));
@@ -278,6 +279,7 @@ class ShaderPort extends THREE.NodeMaterial {
 
 export function installPorts(renderer: THREE.WebGPURenderer): void {
   renderer.library.addMaterial(ShaderPort, 'ShaderMaterial');
+  drawWhole(renderer);
 }
 
 // ------------------------------------------------------------ particles

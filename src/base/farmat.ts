@@ -5,8 +5,8 @@
 // reaches out there and no lamp does, so they cost a phone very little.
 import * as THREE from 'three/webgpu';
 import {
-  Fn, abs, attribute, cameraPosition, clamp, dot, float, floor, fract, length, log, max, mix, modelViewProjection, mrt, normalFlat, normalWorldGeometry, normalize,
-  positionWorld, sign, sin, smoothstep, step, texture, varying, vec2, vec3, vec4, cameraViewMatrix,
+  Fn, If, abs, attribute, cameraPosition, cameraViewMatrix, clamp, dot, float, floor, fract, length, log, max, mix,
+  modelViewProjection, mrt, normalFlat, normalize, normalWorldGeometry, positionWorld, sign, sin, smoothstep, step, texture, uniform, varying, vec2, vec3, vec4,
 } from 'three/tsl';
 import { FAR_C, MAP } from '../world/far';
 import { strataTexture } from '../world/terrain';
@@ -30,7 +30,9 @@ const plainColour = (wp: any, m: any, away: any) => {
   const b = N(wp.xz.div(390).add(0.71)).g;
   sand.assign(mix(sand, sand.mul(vec3(0.76, 0.58, 0.52)), smoothstep(0.44, 0.66, a).mul(0.7)));
   sand.assign(mix(sand, sand.mul(vec3(1.2, 1.13, 1.02)), smoothstep(0.5, 0.72, b).mul(0.6).mul(fall(3000, 9000, away))));
-  sand.mulAssign(N(wp.xz.div(61)).g.sub(0.5).mul(0.3).mul(fall(500, 1700, away)).add(1));
+  If(away.lessThan(1700), () => {
+    sand.mulAssign(N(wp.xz.div(61)).g.sub(0.5).mul(0.3).mul(fall(500, 1700, away)).add(1));
+  });
   // a dry wash is pale sand; a track is the same earth, packed and dusty (the map has either to a few
   // metres; the grain of the ground gives it an edge)
   const rag = N(wp.xz.div(83).add(0.19)).b.sub(0.5).mul(0.5).mul(fall(700, 2200, away));
@@ -41,6 +43,7 @@ const plainColour = (wp: any, m: any, away: any) => {
   // groves painted on the ground, thick along the washes and in stretches between them (the map's
   // blue), each with the dark it throws away from the sun.
   const grove = (p: any) => N(p.div(431)).g.mul(0.5).add(N(p.div(167).add(0.4)).b.mul(0.5)).add(m.b.sub(0.5).mul(0.34));
+  If(away.greaterThan(500), () => {
   const here = grove(wp.xz);
   const toSun = grove(wp.xz.add(normalize(air.sunDir.xz).mul(15)));
   const soft = smoothstep(800, 5000, away).mul(0.1).add(0.03);
@@ -48,11 +51,18 @@ const plainColour = (wp: any, m: any, away: any) => {
   const gs = smoothstep(float(0.56).sub(soft), soft.add(0.56), toSun).mul(smoothstep(500, 1100, away));
   sand.assign(mix(sand, sand.mul(vec3(0.42, 0.36, 0.52)), max(gs.sub(g), 0).mul(0.85)));
   sand.assign(mix(sand, mix(srgb(74, 78, 50), srgb(98, 90, 56), N(wp.xz.div(97)).r), g.mul(fall(5000, 14000, away)).mul(0.86)));
+  });
   return sand;
 };
 
 export const horizonFade = wide(1);
-const arrive = (col: any) => mix(skyCol(normalize(positionWorld.sub(cameraPosition))), col, horizonFade);
+const arrive = (col: any) => {
+  const out = vec3(col).toVar();
+  If(horizonFade.lessThan(1), () => {
+    out.assign(mix(skyCol(normalize(positionWorld.sub(cameraPosition))), out, horizonFade));
+  });
+  return out;
+};
 
 /**
  * How violet the country goes with distance: `plain` and `rock` at the edge of sight, and the violet itself away from
