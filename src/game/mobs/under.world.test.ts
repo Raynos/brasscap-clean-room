@@ -1,6 +1,7 @@
 // Everybody who starts out under the ground, where it really lies: whoever stands on it gets to fight it.
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
+import { input } from '../../input';
 import { hasBake, headlessWorld } from '../../world/headless.node';
 import { arena } from '../arena.node';
 import { DUNGEON_SPAWNS } from '../data/dungeon-spawns';
@@ -106,6 +107,54 @@ describe.skipIf(!hasBake())('whoever sleeps in the ground', () => {
     expect(inRock).toEqual([]);
     expect(lost).toEqual([]);
   }, 900_000);
+
+  // Quest 6: with the drifter running along the bank by the gallows, a dust wyrm climbed the wall under the overhang from
+  // inside the rock and lay on the ledge on top, eight metres over the street: one night, one bot of five got no further.
+  it.each([60, 120])('stays off the ledge over the gallows while he runs along the bank, at %i frames a second', async (fps) => {
+    await arena({ level: 9 });
+    const w = await headlessWorld();
+    const ph = w.physics;
+    ph.ensureTerrain({ x: 183, y: 124, z: 272 }, 60);
+    const a = await arena({ level: 9, physics: ph, heightAt: w.heightAt, fps });
+    const beds = SPAWNS.filter((q) => q.id.startsWith('perdition.bench_wyrms'));
+    let seed = 3;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const up: string[] = [];
+    for (let k = 0; k < (fps > 60 ? 6 : 10); k++) {
+      a.clear();
+      a.player.teleport(190, 123.5, 279, 0);
+      const ms = beds.map((s) => {
+        const m = a.foe(s.def, s.x, s.z);
+        m.pos.set(s.x, s.y!, s.z);
+        m.home.copy(m.pos);
+        m.setAggro(false);
+        m.alerted = false;
+        return m;
+      });
+      const out = new Set<number>();
+      let to = [190, 270];
+      let t = 9;
+      a.run(40, () => {
+        a.state.save.hp = a.state.maxHp;
+        const p = a.player.pos;
+        if ((t += 1 / fps) > 4 || Math.hypot(to[0]! - p.x, to[1]! - p.z) < 1) {
+          t = 0;
+          // (more often than not along the foot of the wall)
+          to = [171 + rnd() * 27, rnd() < 0.65 ? 260 + rnd() * 7 : 267 + rnd() * 15];
+        }
+        a.g.cam.yaw = Math.atan2(to[0]! - p.x, to[1]! - p.z);
+        input.inject.move(0, 1);
+        if (p.y < 118) a.player.teleport(190, 123.5, 279, 0);
+        ms.forEach((m, i) => {
+          if (m.pos.y < 131 || out.has(i)) return;
+          out.add(i);
+          up.push(`fight ${k}: ${m.state} at ${m.pos.toArray().map((v) => v.toFixed(1))}`);
+        });
+      });
+    }
+    a.clear();
+    expect(up).toEqual([]);
+  }, 600_000);
 
   it('comes up by itself after a minute if a quest counts it, wherever it has got to', async () => {
     await arena({ level: 20 });

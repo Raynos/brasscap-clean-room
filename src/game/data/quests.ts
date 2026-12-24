@@ -156,7 +156,7 @@ const MAIN_QUESTS: QuestDef[] = [
     complete: say('2.40', '2.41'),
     objectives: [
       kill(COYOTES, 3, 'Try the Navies on the coyotes north of town', { region: 'stage_road', where: 'north_trailhead' }),
-      reach('pruitt_homestead', 'Walk out to the Pruitt place', 20),
+      reach('pruitt_homestead', 'Walk out to the Pruitt farm, west of town', 20),
       talk('pruitt', 'Ask Hester Pruitt for the use of her fence'),
       event('activity:finished', 'act_bottles', 'Shoot bottles with Amos for a dollar', { where: 'pruitt_homestead' }),
       kill(RUSTLERS, 6, 'Rustlers! Keep them off the Pruitt place', { region: 'telegraph_hill', where: 'pruitt_homestead' }),

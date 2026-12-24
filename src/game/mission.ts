@@ -15,6 +15,8 @@ import { aheadFlag } from './quests/questlog';
 import { MISSION_DOOR, missionDoorBar } from './ride-solids';
 
 export { MISSION_DOOR };
+/** The niche over the arch (world/places/won.ts). */
+const GATE_BELL = { x: 126.9, y: MISSION.gateY + 7.2, z: 238 };
 const OPEN_FLAG = 'mission:gate_open';
 const SILENCED = 'script:mission:bell_silenced';
 
@@ -31,6 +33,7 @@ export class Mission implements System {
   private bar: RAPIER.Collider;
   private isOpen = false;
   private tollT = 4;
+  private ringT = 9;
   private anchor = { x: MISSION_DOOR.x + 0.9, y: MISSION_DOOR.y + 1.2, z: MISSION_DOOR.z };
   private bell = { x: MISSION_TOP.tower.x, y: MISSION.top + 15.5, z: MISSION_TOP.tower.z };
 
@@ -152,6 +155,15 @@ export class Mission implements System {
     if (this.isOpen && Math.abs(p.x - MISSION_DOOR.x) < 6 && Math.abs(p.z - MISSION_DOOR.z) < 6 && this.wanted()) bus.emit('interact', { id: 'mission_gate', kind: 'quest' });
 
     this.rout();
+
+    // won: somebody rings the small one over the gate, now and then
+    if ((g.world?.dresser.stages.mission ?? 1) >= 2) {
+      this.ringT -= dt;
+      if (this.ringT <= 0) {
+        this.ringT = 38 + Math.random() * 30;
+        if (Math.hypot(p.x - GATE_BELL.x, p.z - GATE_BELL.z) < 125 && !g.mobs.inCombat) g.sound.cue('gate_bell', GATE_BELL);
+      }
+    }
 
     // the bell: it carries to Boot Hill and no further
     // (it falls silent with him, not when Ada hears of it)
