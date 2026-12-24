@@ -2,7 +2,7 @@
 
 Night of 24 December 2026, build at port 5384. Big screen: from the title to
 684 s (11:24), to the end of the first gunfight on foot. Phone: a second new
-game, to 252 s. The list was written before any source, plan or story
+game, to 544 s. The list was written before any source, plan or story
 note was read.
 
 How it was played, so that nobody trusts it too far:
@@ -271,6 +271,116 @@ scene of the game, on the phone (37-49).
 - **247** | Turning on the sheriff's porch, the camera is in the roof: a
   dotted hole over half the picture | ugly | a camera under the roof | **3** |
   `ph10/0247.0t2`
+- **253-299** | Round the back of every house of the street for Fitch, who
+  stands on the sheriff's own side of it; FITCH'S GUNS is written a metre
+  high, seen only from the far side | lost for 60 s in all | "three doors
+  down", the marker on his head | **4** | `ph12/0276.1t2`
+- **302-307** | On Fitch's porch, thumb up: I slide off the wall, the camera
+  goes along, I stand outside; then my hero climbs in at the side window |
+  annoyed: three tries to say hello | to stop at the wall; the talk button to
+  stay | **3** | `ph13/0304.5`
+- **309-320** | Fitch's face, his gloves, a quest card with one step on it |
+  delight | nothing better | **-** | `ph13/0315.1`
+- **321-326** | I own two Navies; the word how to draw them comes only at
+  467.6; the button is still a sword | lost; found in the wheel by chance |
+  "Your guns are in the wheel" | **4** | `ph13/0323.3`
+- **327** | Two revolvers over red sleeves | delight | nothing better | **-**
+  | `ph14/0327.0`
+- **334-358** | Running straight at the coyotes: the metres fall evenly, the
+  arrow jumps left, right, down, up | confused: the arrow lies | arrow and
+  metres that agree | **5** | `ph15/0346.0a`
+- **339** | Continue puts my guns away and turns me right round; I run six
+  seconds the wrong way | annoyed | to stand as I stood | **3** |
+  `ph15/0339.0`
+- **364-368** | I run through four rustlers with two drawn guns and none of
+  them minds | confused | that they reach for theirs | **3** | `ph15/0366.2`
+- **381-386** | One thumb fires, the aim leans on the beast, every tap is a
+  shot | delight: easier than the mouse | nothing better | **-** |
+  `ph16/0383.6f0`
+- **381-417** | Twelve shots for the first coyote; 36 s for two and a half |
+  bored | three hits | **4** | `ph17/0399.2f0`
+- **399-401** | The aim help lets go when the coyote is at my feet; four shots
+  over its back | annoyed | help most when it bites | **3** | `ph17/0400.1f1`
+- **428-432** | At a quarter of its life the coyote says "*yelp*" and runs for
+  it | delight | nothing better | **-** | `ph18/0430.5b`
+- **432-512** | "Walk out to the Pruitt place", 153 m: the metres help, the
+  arrow does not; no road, no signpost; a barn, a mine office, rattlesnakes |
+  lost for 80 s (20 of them by the Continue below) | a signpost "PRUITT" at
+  the end of town | **4** | `ph20/0472.4`
+- **444-449** | Guns out along a house: my nose in the boards, the whole
+  picture one brown board for five seconds | ugly | to be held off the wall |
+  **3** | `ph19/0446.4`
+- **465** | Seven Continues, and each one sets me down with the guns away,
+  looking another way than I looked | annoyed | to stand as I stood | **3** |
+  `ph20/0465.0t0`
+- **467.6** | "You have a gun. Press the wheel and slide up to draw it", 147 s
+  after I got it, three dead coyotes later | confused | the same words at
+  Fitch's door | **4** | `ph20/0467.6`
+- **469-472** | A knee-high fence stops me like a wall; the arrow button is
+  the way over | annoyed | a step over it, or one word | **3** | `ph20/0470.0`
+- **476-485** | Over the hill into three rustlers with the sun in my face; a
+  pistol button comes by itself; the gunman circles and hits back | delight:
+  better than the raid I was sent to | nothing better | **-** | `ph20/0480.7b`
+- **485.7** | The game closed in the middle of that fight; Continue: 21 s back
+  at the barn, the fight never was | annoyed | to lose a few seconds at most |
+  **4** | `ph21/0485.7`
+- **509-513** | Green bottles shine on a white fence from 40 m away | delight:
+  the farm explains itself | nothing better | **-** | `ph22/0511.0`
+- **518-524** | Hester Pruitt: "I need both hands for the next forty years." |
+  delight | nothing better | **-** | `ph22/0520.4`
+- **524** | "How long?" "Eleven days.", from Amos, who is not in the picture,
+  to a question I did not ask | confused | the two of us in the picture |
+  **2** | `ph22/0523.7`
+- **528** | A Rustler Gunman walks through Hester's yard long before the raid;
+  nobody minds him | confused: it spoils the alarm | no rustler before "MIND
+  MY FENCE!" | **4** | `ph22/0527.7a`
+- **533-538** | The square marker on the start spot, 3-2-1, a pistol button
+  beside it | delight: clearer than the big screen | nothing better | **-** |
+  `ph23/0535.2`
+- **538-544** | I aim at bottles and hit rattlesnakes behind them: nine shots,
+  at least five on snakes, two bottles | annoyed: feels broken | bottles
+  first, and no snakes in a contest | **4** | `ph23/0540.9a`
+
+## The phone again, in the build of 03:54 (port 5389)
+
+With my own save of second 506 of the run above, so the clock goes on from
+there. Several faults were already mended in this build.
+
+- **506** | "Right where you left off", says the title; I left off 42 m from
+  the farm and stand in town, 82 m from it (the save came from the older
+  build) | confused | the place it promises | **3** | `ra01/0505.8title`
+- **506** | "Walk out to the Pruitt farm, west of town" | delight: now it says
+  where | nothing better | **-** | `ra01/0505.8title`
+- **508-517** | Guns out through town: the arrow turns steadily with me and
+  agrees with the metres | delight: mended | nothing better | **-** |
+  `ra01/0512.2a`
+- **517** | A signpost PRUITT where the path leaves town | delight | nothing
+  better | **-** | `ra01/0517.1`
+- **519-526** | I oversteer into the back wall of a fair: five seconds of
+  plain orange; at the wall's end the arrow says right, a second later left |
+  lost | the arrow to show the farm when the farm is near | **2** |
+  `ra01/0522.2a`
+- **526-531** | "PRUITT - eggs, milk, no credit", the low sun, the house,
+  Hester's name over her head | delight: the best arrival so far | nothing
+  better | **-** | `ra01/0527.9`
+- **533** | I walk to Hester, and the button says "Talk to Amos Clay" |
+  annoyed, second time | the person I am sent to comes first | **3** |
+  `ra01/0533.3a`
+- **533** | Continue in the yard: same spot, looking at Hester | delight |
+  nothing better | **-** | `ra01/0533.3a`
+- **535-538** | "Eleven days a deputy. Thirty years a cook. Nobody ever
+  saluted a stew." | delight | nothing better | **-** | `ra02/0536.5`
+- **535-544** | Amos follows and steps between Hester and me; the button is
+  his until I am two steps from her | annoyed | he keeps out of the way |
+  **2** | `ra02/0539.0`
+- **545-548** | "Dollar says I break 'em faster." | delight: now I know what
+  the bottles are for | nothing better | **-** | `ra02/0546.8`
+- **551** | "Eleven days.", alone, after "I've been practising" | confused | a
+  question before the answer | **2** | `ra02/0551.0m`
+- **551-555** | "Shoot bottles with Amos": bunting over the bottles says
+  contest, but nothing in sight says where to stand; I run past it into the
+  pumpkins | lost | the mark on the ground, seen from the yard | **3** |
+  `ra02/0552.9b`
 
 ## What I think this game is about, and what I would do next
 
