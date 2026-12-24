@@ -230,7 +230,8 @@ export class Thumbs {
     f.hint = g.story?.page.names ?? null;
     // Keep a roll available in a fight on a moving train (at an edge; a crate in the way is still jumped).
     f.marked = !!g.mobs?.underBlow || ((f.fight || !!g.queen?.mob) && !!g.train?.riding && g.train.speed > 3);
-    f.hurt = !gun && !f.fight && st.hp < st.maxHp * 0.75;
+    // (a drink is in reach as soon as there is something to mend)
+    f.hurt = !gun && !f.fight && st.hp < st.maxHp * 0.95;
     f.tonics = f.hurt && st.bestTonic() ? 1 : 0;
     f.hasGun = !this.btns.get('holster')?.classList.contains('hide');
     f.skill1 = !this.btns.get('skill1')?.classList.contains('hide');

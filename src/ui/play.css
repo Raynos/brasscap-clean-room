@@ -205,12 +205,17 @@
 #ui.desktop .actions .btn .cd { border-radius: inherit; }
 #ui.desktop .actions .btn .cdn { bottom: 16px; }
 #ui.desktop .actions .btn:hover { border-color: #ffe9ac; }
-#ui.desktop.bar-idle :is(.actions, .menu):not(:has(:focus-visible)) {
+/* Away (moves.ts): on the road with nobody near. They fade where they stand;
+   nothing is taken out of the page, so nothing else moves. */
+#ui.desktop :is(.actions, .menu).away:not(:has(:focus-visible)) {
   opacity: 0;
   visibility: hidden;
-  transition: opacity .24s, visibility 0s linear .24s;
+  transition: opacity .45s, visibility 0s linear .45s;
 }
-#ui.desktop.bar-idle :is(.actions, .menu):not(:has(:focus-visible)) button { pointer-events: none; }
+#ui.desktop > .xp { transition: opacity .45s; }
+#ui.desktop > .xp.away { opacity: 0; }
+/* On a phone the discs stay under the thumbs, as many and as large, and only grow quiet. */
+#ui.ph:not(.desktop) .actions.away .btn:not(.off, .wi, [data-down]) { opacity: .5; }
 #ui.desktop :is(.actions .btn, .menu .mb):focus-visible { outline: 3px solid #fff1ae; }
 #ui.desktop:has(> .pn.talking) > :is(.actions, .menu, .plate, .ammo, .rider-fx, .foe-fx) {
   visibility: hidden;
