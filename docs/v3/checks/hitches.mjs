@@ -2,7 +2,7 @@
 // shader modules made, bytes sent to the graphics chip, garbage, files that came in, and the functions that ran.
 //   node docs/v3/checks/hitches.mjs [--over=33] [--screen=mac] [--q=] [--only=walk,turn,..] [--jump] [--top=6] [--tag=x] [--noprof] [--trace]
 // Parts: walk (trailhead to Main Street), turn, panels (map, bags, a shop), ride (the mare, out of town), fight, blast.
-// (and `scene`: cuts straight to each of --scene=ledger,count,..)
+// (and `scene`: cuts straight to each of --scene=ledger,count,..; `guns`; `place`: --at=x,z;x,z, each come to on foot)
 // --only=still stands still: what is long there is not the game's doing (the chip is shared: `others` is what the
 // rest of this Mac took of it in the second round a long frame). --trace: what the browser's graphics process did.
 // --jump: put on the street from the start instead of walking there (the first sight of the town all at once).
@@ -145,6 +145,16 @@ try {
     await phase('jump');
     await P.eval('(() => { const g = __bc.game; g.player.teleport(228, g.terrain.heightAt(228, 72) + 0.2, 72, 0, true); g.cam.yaw = 0; g.cam.pitch = -0.08; return 1; })()');
     await sleep(4000);
+  }
+  // (set down 25 m short of each place, and then on foot)
+  if (parts.includes('place')) for (const at of opt('at', '400,64;432,44').split(';')) {
+    const [x, z, dx = 0, dz = 25] = at.split(',').map(Number);
+    await phase(`near ${x},${z}`);
+    await P.eval(`(() => { const g = __bc.game, x = ${x - dx}, z = ${z - dz}, yaw = Math.atan2(${dx}, ${dz}); g.player.teleport(x, g.terrain.heightAt(x, z) + 0.2, z, yaw, true); g.cam.yaw = yaw; g.cam.pitch = -0.08; return 1; })()`);
+    await sleep(4000);
+    await phase(`to ${x},${z}`);
+    say(`${(await go(x, z, 8)).toFixed(0)} m short of ${x},${z}`);
+    await sleep(1500);
   }
   if (parts.includes('still')) { await phase('still'); await sleep(Number(opt('secs', 40)) * 1000); }
   if (parts.includes('walk') && !has('jump')) { await phase('walk'); say(`${(await go(228, 40, 9)).toFixed(0)} m short of the street`); await go(228, 72, 7); await go(228, 92, 5); }
