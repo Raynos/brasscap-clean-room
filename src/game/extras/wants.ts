@@ -172,8 +172,11 @@ const PLACES: Place[] = [
     state: ({ state }) => `${hasWant(state, 'stake')}`,
     build(m, { state }) {
       if (!hasWant(state, 'stake')) return;
-      m.translate(-2.65, FLOOR + 1.62, 0.035);
-      onTheGlass(m);
+      for (const x of [-2.65, 2.65]) {
+        m.push().translate(x, FLOOR, -0.034);
+        onTheGlass(m);
+        m.pop();
+      }
     },
   },
 ];
