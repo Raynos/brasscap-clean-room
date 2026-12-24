@@ -121,6 +121,23 @@ describe("Ma Hobb's wharf", () => {
     expect(['the back of the wharf', 'her hat', 'all she had left'].map(seen)).toEqual([false, false, false]);
   });
 
+  it('the burning deck gives a second to step off before it hurts, each time, and then it does hurt', () => {
+    m.setAggro(true);
+    m.held = true;
+    w.gone = 1;
+    for (let i = 0; i < 2; i++) {
+      a.player.teleport(84, DECK.y, 334, 0);
+      step(1.5);
+      a.player.teleport(93.6, DECK.y, 334, 0);
+      a.player.iframes = 0;
+      blows = 0;
+      let first = 0;
+      until(() => blows > 0, 4, () => void (first += DT));
+      expect(first).toBeGreaterThan(0.8);
+      expect(first).toBeLessThan(2);
+    }
+  });
+
   it('whoever of hers stands by is off their feet when it goes up, and nobody begins a blow for three seconds after', () => {
     const big = a.foe('tin_bruiser', 81, 337);
     const late = a.foe('tin_bruiser', 60, 337);

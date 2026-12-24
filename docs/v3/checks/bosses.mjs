@@ -103,7 +103,7 @@ try {
           if (rope?.enabled()) { D.rope = (D.rope ?? 0) + 1; rope.use(); }
           if (g.state.dead) { if (!D.was) { D.deaths++; D.was = true; D.dmg.push('DIED ' + D.T.toFixed(0)); } return; }
           // sent to town by a death: back to the fight, and the boss starts again
-          if (D.was) { D.was = false; const A = ${JSON.stringify(F.at ?? null)}; if (A) { k.at(...A); D.wait = 0; D.again = (D.again ?? 0) + 1; const x = D.boss(); if (x) { x.setAggro(true); x.alerted = true; } } }
+          if (D.was) { D.was = false; const A = ${JSON.stringify(F.at ?? null)}; if (A) { k.at(...A); D.wait = 0; D.again = (D.again ?? 0) + 1; const x = D.boss(); if (x) { x.setAggro(true); x.alerted = true; /* (he had let them go, for whoever wakes far off and walks back) */ x.mem.letGo = 0; } } }
           ${F.train !== undefined ? `// off the train: back on where he was, and it is counted
           if (!g.train.riding) { D.off = (D.off ?? 0) + dt; if (D.off > 2.5) { D.falls++; D.off = 0; const c = g.train.vehicles[seat]; g.player.teleport(c.pos.x, c.pos.y + 4.6, c.pos.z, c.yaw, true); } } else { D.off = 0; seat = g.train.vehicles.indexOf(g.train.riding); }` : ''}
           // down off a deck: back up on it, and it is counted

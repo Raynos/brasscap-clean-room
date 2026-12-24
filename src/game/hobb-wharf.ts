@@ -248,7 +248,8 @@ export class HobbWharf implements System {
     if (!m || g.bossStage.active || g.state.dead || !this.onDeck) return;
     const p = g.player.pos;
     const inIt = ROWS.some((r, k) => k < this.gone && inStrip(r, p.x, p.z, -0.35)) && p.y < DECK.y + 0.7;
-    this.burnT = inIt ? this.burnT - dt : 0.25;
+    // (a second to see where they stand and step off, before the first of it hurts)
+    this.burnT = inIt ? this.burnT - dt : 1;
     if (this.burnT > 0) return;
     this.burnT = 0.6;
     g.mobs.hurtPlayer(m, 0.35, { kind: 'blast' });
