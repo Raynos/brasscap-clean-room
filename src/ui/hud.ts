@@ -329,13 +329,6 @@ export class Hud {
     this.progress(f, msg);
   }
 
-  /** While the ticket covers all: each sheet painted once (panels.ts `rehearse`). */
-  rehearse(): Promise<void> {
-    const g = this.game;
-    if (!g) return Promise.resolve();
-    return g.rpg.panels.rehearse(this.boot, g.gfx.stat.backend === 'webgpu' ? (canvas) => new RiderPortrait(g, canvas) : undefined);
-  }
-
   loaded(): void {
     if (!this.game) return;
     if (this.game.frames === 0) {

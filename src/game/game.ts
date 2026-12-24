@@ -27,6 +27,7 @@ import { CameraRig } from './camera';
 import { built, DrawnNear } from './drawn';
 import { PlantLens } from './lens';
 import { layFirst, laySamples } from './samples';
+import { sheetsOnTitle } from '../ui/sheets-on-title';
 import { Combat } from './combat';
 import { DUNGEON_SPAWNS } from './data/dungeon-spawns';
 import { kitIds, progress, tonicOf, wellGeared } from './data/kit';
@@ -231,6 +232,10 @@ export class Game {
           if (showingWorld) onWorld(f);
         });
     }
+    // (while the title waits, the browser writes its own programs for what will slide and fade in play)
+    let answered = false;
+    void entry?.answer.then(() => { answered = true; });
+    if (entry) void sheetsOnTitle(ui, () => answered).catch((e) => console.warn('sheets on the title:', e));
     const answer = await entry?.answer;
     performance.mark('boot:choice ready');
     if (answer?.what === 'new') history.replaceState(null, '', rideAddress(answer.drifter));
@@ -545,14 +550,10 @@ export class Game {
     input.endFrame();
     performance.mark('boot:warm start');
     const lot = layFirst(g);
-    // (and the browser's own programs for the map, the bags and the rest of the sheets, while the chip has the first picture)
-    const sheets = hud.rehearse().then(() => performance.mark('boot:rehearsed'));
     await g.gfx.firstRender(dt, g.time + g.drift);
     // (then what the lens turns to next, and what the first picture leaves to the second: the shade in corners, the light meter)
     const made = firsts();
     await made?.settle(700);
-    g.rpg.panels.hurry(200);
-    await sheets;
     g.gfx['draw'](performance.now());
     g.gfx['meter']();
     if (made) made.missed.length = 0;

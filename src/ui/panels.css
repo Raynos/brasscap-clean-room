@@ -104,9 +104,15 @@
   transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s;
 }
 
-/* (the rehearsal behind the loading screen: held halfway in, and put away unseen. panels.ts `rehearse`) */
-#ui .pn:is(.halfway, .at-once) :is(.pn-scrim, .pn-sheet) {
+/* (painted once over the title, too faint to be seen: held halfway in, and then all the way. panels.ts `rehearse`) */
+#ui .pn.halfway :is(.pn-scrim, .pn-sheet) {
   transition: none;
+}
+#ui .pn.unseen {
+  opacity: 0.004 !important;
+  visibility: visible !important;
+  pointer-events: none;
+  z-index: 92 !important;
 }
 /* (truly moving, if slowly: what stands still is painted anew at its size, and that is another program) */
 #ui .pn.halfway :is(.pn-scrim, .pn-sheet) {

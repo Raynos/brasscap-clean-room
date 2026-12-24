@@ -1,7 +1,8 @@
 // Every way the browser lays one layer over another, and draws on a canvas. It writes itself a program for each, on first
 // sight, and holds the picture 130 to 300 ms for it: a hint that faded as it slid, seven seconds into the game; a sheet
 // of the menu coming in. Which program it is hangs on a few things (read off the names in a trace of its graphics
-// process), so a scrap of each is painted once behind the loading screen (panels.ts `rehearse`).
+// process), so a scrap of each is painted once while the title waits for
+// an answer. Not in the ride: each held it as long as it would have later.
 
 export interface Way {
   /** Drawn between two sizes, and not dot for dot: by itself, or with the frame that cuts it. */
@@ -31,41 +32,75 @@ export function ways(): Way[] {
   return out;
 }
 
-/** The strips, side by side, and the scrap of canvas. The caller takes them away again. */
-export function strips(): HTMLElement {
-  const lot = document.createElement('div');
-  lot.setAttribute('aria-hidden', 'true');
-  lot.style.cssText = 'position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:41';
+/** The strips, side by side. */
+function strips(tall: boolean): HTMLElement {
+  const sheet = whole();
   const move = (e: HTMLElement) => e.animate([{ transform: 'translateY(3.3px) scale(.987)' }, { transform: 'translateY(.4px) scale(.996)' }], { duration: 8000, fill: 'both' });
-  for (const tall of YES_NO) {
-    const all = ways().filter((w) => w.tall === tall);
-    all.forEach((w, i) => {
-      const box = document.createElement('div');
-      box.style.cssText = `position:absolute;top:${tall ? 2 : 92}%;left:${(i / all.length) * 100}%;width:${70 / all.length}%;height:${tall ? 88 : 5}%;${w.cut ? 'overflow:hidden;border-radius:5px;' : ''}`;
-      const strip = document.createElement('div');
-      // (a plain colour is no picture, and has a program of its own)
-      strip.style.cssText = `position:absolute;inset:${w.cut === 'over' ? '-9px' : w.cut === 'even' ? '0' : '1px'};background:linear-gradient(#7b4c28,#e6ba84);will-change:transform,opacity;${w.faint ? 'opacity:.5;' : ''}${w.multiply ? 'mix-blend-mode:multiply;' : ''}${w.shadow ? 'filter:drop-shadow(0 1px 1px #000);' : ''}`;
-      box.append(strip);
-      lot.append(box);
-      if (w.moving) move(w.moving === 'framed' ? box : strip);
-    });
-  }
+  const all = ways().filter((w) => w.tall === tall);
+  all.forEach((w, i) => {
+    const box = document.createElement('div');
+    box.style.cssText = `position:absolute;top:${tall ? 2 : 92}%;left:${(i / all.length) * 100}%;width:${70 / all.length}%;height:${tall ? 88 : 5}%;${w.cut ? 'overflow:hidden;border-radius:5px;' : ''}`;
+    const strip = document.createElement('div');
+    // (a plain colour is no picture, and has a program of its own)
+    strip.style.cssText = `position:absolute;inset:${w.cut === 'over' ? '-9px' : w.cut === 'even' ? '0' : '1px'};background:linear-gradient(#7b4c28,#e6ba84);will-change:transform,opacity;${w.faint ? 'opacity:.5;' : ''}${w.multiply ? 'mix-blend-mode:multiply;' : ''}${w.shadow ? 'filter:drop-shadow(0 1px 1px #000);' : ''}`;
+    box.append(strip);
+    sheet.append(box);
+    if (w.moving) move(w.moving === 'framed' ? box : strip);
+  });
+  return sheet;
+}
+
+function whole(): HTMLElement {
+  const sheet = document.createElement('div');
+  sheet.style.cssText = 'position:absolute;inset:0';
+  return sheet;
+}
+
+function map(): HTMLElement {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 96;
   canvas.style.cssText = 'position:absolute;right:0;bottom:0;width:24px;height:24px';
-  lot.append(canvas);
   scrap(canvas);
   // (and again over what is there: a canvas that is not wiped first has programs of its own)
   requestAnimationFrame(() => scrap(canvas));
-  for (const round of YES_NO) lot.append(patches(round));
-  lot.append(shades());
+  return canvas;
+}
+
+/** What is still to be painted: once in the life of a page is enough. */
+let left = [() => strips(false), () => strips(true), shades, map, () => patches(false), () => patches(true)];
+
+function lotOf(): HTMLElement {
+  const lot = document.createElement('div');
+  lot.setAttribute('aria-hidden', 'true');
+  lot.style.cssText = 'position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:91';
   return lot;
+}
+
+/**
+ * While the title waits for an answer: one part after another, over the title and too faint for any screen to show (one
+ * part in 255: at nought, or under the title, it would not be painted at all). Given up as soon as `stop` says so.
+ */
+export async function waysOnTitle(root: HTMLElement, stop: () => boolean): Promise<void> {
+  const lot = lotOf();
+  lot.style.opacity = '0.004';
+  root.append(lot);
+  try {
+    while (left.length && !stop()) {
+      lot.replaceChildren(left[0]!());
+      for (let i = 0; i < 6; i++) {
+        await new Promise((r) => requestAnimationFrame(r));
+        if (stop()) return;
+      }
+      left.shift();
+    }
+  } finally {
+    lot.remove();
+  }
 }
 
 /** Shadows of a thing's own shape, sharp to wide, whole and cut through: the browser reads the cut ones another way. */
 function shades(): HTMLElement {
-  const sheet = document.createElement('div');
-  sheet.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%';
+  const sheet = whole();
   let i = 0;
   for (const wide of [0, 0.5, 1, 1.5, 3, 6, 12]) {
     for (const cut of ['', '-4px', '-12px']) {

@@ -3,7 +3,6 @@
 // dialogue is a separate bottom sheet over the game. #ui's layout class
 // (portrait | landscape | desktop) decides the arrangement.
 
-import { strips } from './ways';
 import { stepsShown } from './quest-steps';
 import './panels.css';
 import './signs.css';
@@ -556,12 +555,16 @@ export class Panels {
   private cueSeen = false;
   private readonly focus: PanelFocus;
 
+  private readonly offs: (() => void)[] = [];
+  private readonly gone = new AbortController();
+
   constructor(deps: PanelDeps) {
+    const { signal } = this.gone;
     this.deps = deps;
     this.root = deps.root;
     this.ui = (deps.root.closest('#ui') as HTMLElement | null) ?? deps.root;
     this.map = new MapRenderer(deps.terrain);
-    bus.on('poi:discovered', ({ poiId }) => this.map.survey.found(poiId));
+    this.offs.push(bus.on('poi:discovered', ({ poiId }) => this.map.survey.found(poiId)));
     this.root.classList.add('pn');
     const query = new URLSearchParams(location.search);
     const trim = query.get('trim');
@@ -572,7 +575,7 @@ export class Panels {
     this.prefs = lp.prefs;
     this.applyPrefs(lp.saved);
     this.ctlDevice = hintDevice(input.device, this.ui);
-    trackRecords(deps.state);
+    this.offs.push(trackRecords(deps.state));
 
     this.root.insertAdjacentHTML(
       'beforeend',
@@ -605,7 +608,7 @@ export class Panels {
       if (this.talk) return this.dlgEl;
       if (this.mode && this.layout() === 'portrait' && this.hasSelection()) return this.body.querySelector('.pn-detail');
       return this.mode ? this.sheet : null;
-    });
+    }, signal);
     this.nav.innerHTML = NAV.map(
       (n) => `<button type="button" class="nv nv-${n.id}" data-act="nav" data-arg="${n.id}">${icon(n.ic)}<span>${n.label}</span><kbd>${n.key}</kbd></button>`,
     ).join('');
@@ -624,8 +627,9 @@ export class Panels {
     const p = deps.player;
     this.view = { cx: p.pos.x, cz: p.pos.z, scale: 1, dpr: 1, player: p, pois: this.marks, waypoints: this.wps, pins: this.pins, selected: null, corner: { w: 64, h: 170 } };
     this.bindMap();
-    // (its pictures are here for the rehearsal: 90 KB, unpacked and cut out beside the game)
-    this.map.survey.load(() => { this.mapDirty = true; });
+    // (the sheet's two pictures are fetched and cut out in a quiet moment, not when it is first opened)
+    const fetchSheet = (): void => { if (!this.gone.signal.aborted) this.map.survey.load(() => { this.mapDirty = true; }); };
+    setTimeout(() => (window.requestIdleCallback ? window.requestIdleCallback(fetchSheet, { timeout: 5000 }) : fetchSheet()), 9000);
 
     // A chat or inventory event must never replace a button between
     // pointerdown and click. Release before click, after this event task.
@@ -635,14 +639,14 @@ export class Panels {
     const release = (e: PointerEvent) => {
       if (e.pointerId === this.heldPointer) this.heldPointer = null;
     };
-    window.addEventListener('pointerup', release);
-    window.addEventListener('pointercancel', release);
-    window.addEventListener('blur', () => { this.heldPointer = null; });
+    window.addEventListener('pointerup', release, { signal });
+    window.addEventListener('pointercancel', release, { signal });
+    window.addEventListener('blur', () => { this.heldPointer = null; }, { signal });
     window.addEventListener('resize', () => {
       // The portrait changes columns, and the wide pause page has a
       // second pane. Rebuild once on rotation, after HUD.layout has run.
       if (this.mode === 'character' || this.mode === 'pause') this.dirty = true;
-    });
+    }, { signal });
     this.root.addEventListener('click', this.onClick);
     this.root.addEventListener('pointerdown', this.onSliderDown);
     this.root.addEventListener('keydown', this.onKey);
@@ -651,7 +655,7 @@ export class Panels {
 
     const touch = () => (this.dirty = true);
     for (const ev of ['item:gained', 'item:lost', 'item:equipped', 'item:used', 'money:changed', 'xp:gained', 'player:levelup', 'poi:discovered', 'quest:accepted', 'quest:progress', 'quest:completed'] as const) {
-      bus.on(ev, touch);
+      this.offs.push(bus.on(ev, touch));
     }
   }
 
@@ -700,87 +704,38 @@ export class Panels {
     this.show(was === null);
   }
 
-  private curtain = Infinity;
-  /** The game is ready: the rehearsal has this long left, ms. */
-  hurry(ms: number): void {
-    this.curtain = Math.min(this.curtain, performance.now() + ms);
+  /**
+   * Every sheet painted once, unseen, for sheets-on-title.ts: held halfway in for a moment, and then all the way, as it
+   * will be. Never of the sheets the game has: to it one would be open meanwhile.
+   */
+  async rehearse(stop: () => boolean): Promise<void> {
+    const { classList } = this.root;
+    this.map.survey.load(() => {});
+    this.shop = { id: 'shop_general', npc: '', tab: 'buy', sel: null };
+    // (the map last: its two pictures are on their way)
+    for (const m of ['bags', 'character', 'shop', 'quests', 'pause', 'map'] as const) {
+      classList.add('open', 'halfway');
+      // (only for as long as it is written down: a key on the title is not for a sheet)
+      this.mode = m;
+      this.render(true);
+      if (m === 'map') {
+        this.mapFit = this.mapDirty = true;
+        this.drawMap();
+      }
+      this.mode = null;
+      this.swapped();
+      for (let i = 0; i < 6; i++) {
+        await new Promise((r) => requestAnimationFrame(r));
+        if (stop()) return;
+        if (i === 2) classList.remove('halfway');
+      }
+    }
   }
 
-  /**
-   * Every sheet painted behind the loading screen, `cover`. The browser writes itself a program for each new way of
-   * painting (a rounded corner, a soft shadow, a sheet half faded in), and the first opening of each sheet waited 200 to
-   * 300 ms for one or two of them. So each is held halfway in, and then all the way, as it will be seen.
-   * `portrait` puts the rider on theirs.
-   */
-  async rehearse(cover: HTMLElement, portrait?: (canvas: HTMLCanvasElement) => { draw(dt: number): void; dispose(): void; readonly ready: boolean }): Promise<void> {
-    if (!cover.isConnected || cover.classList.contains('front') || this.isOpen || document.hidden) return;
-    this.curtain = performance.now() + 4000;
-    const painted = () => new Promise<void>((r) => {
-      const late = setTimeout(r, 1200); // (a page that is put away meanwhile paints nothing)
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        clearTimeout(late);
-        setTimeout(r);
-      }));
-    });
-    const { root } = this;
-    let rider: ReturnType<NonNullable<typeof portrait>> | undefined;
-    let canvas: HTMLCanvasElement | undefined;
-    // (what lies under something solid is not painted at all: a thousandth short of it, and nobody can see that;
-    // and at once, since the cover fades by a transition of its own)
-    cover.style.transition = 'none';
-    cover.style.opacity = '0.999';
-    root.inert = true;
-    const lot = strips();
-    root.after(lot);
-    try {
-      root.classList.add('open', 'halfway');
-      this.shop = { id: 'shop_general', npc: '', tab: 'buy', sel: null };
-      for (const m of ['character', 'bags', 'shop', 'map', 'character', 'quests', 'pause'] as const) {
-        const again = m === 'character' && !!canvas;
-        if (again && !rider?.ready) continue; // (its programs are not made yet)
-        this.mode = m;
-        this.render(true);
-        this.swapped();
-        if (m === 'map') {
-          this.mapFit = this.mapDirty = true;
-          this.drawMap();
-        } else if (again) {
-          this.riderCanvas?.replaceWith(canvas!);
-          rider!.draw(0);
-        } else if (m === 'character' && portrait && this.riderCanvas) {
-          canvas = this.riderCanvas;
-          rider = portrait(canvas);
-        }
-        await painted();
-        if (rider && !again && m === 'character') {
-          rider.draw(0); // (asks for them, now that it has its size)
-          continue;
-        }
-        if (performance.now() > this.curtain) break;
-        root.classList.remove('halfway');
-        await painted();
-        if (performance.now() > this.curtain) break;
-        root.classList.add('halfway');
-      }
-    } catch (e) {
-      console.warn('panels: not rehearsed', e);
-    } finally {
-      this.mode = null;
-      this.riderCanvas = undefined;
-      this.shop = { id: '', npc: '', tab: 'buy', sel: null };
-      this.body.replaceChildren();
-      rider?.dispose();
-      lot.remove();
-      // (gone at once: fading as it goes, it would be seen when the screen lifts)
-      root.classList.add('at-once');
-      root.classList.remove('open', 'halfway');
-      void this.sheet.offsetWidth;
-      root.classList.remove('at-once');
-      root.inert = false;
-      cover.style.opacity = '';
-      void cover.offsetWidth;
-      cover.style.transition = '';
-    }
+  dispose(): void {
+    this.gone.abort();
+    for (const off of this.offs) off();
+    this.root.remove();
   }
 
   openShop(shopId: string, npcId: string): void {
