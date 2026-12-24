@@ -1029,8 +1029,15 @@
 .cross i {
   position: absolute;
   background: #fff7e0;
-  box-shadow: 0 0 2px rgba(0, 0, 0, 0.9);
+  /* (a hard dark edge, and a soft one round it: white alone was lost on red ground and sand) */
+  box-shadow: 0 0 0 1.5px rgba(16, 7, 4, 0.92), 0 0 5px 1px rgba(16, 7, 4, 0.6);
 }
+/* at a desk it grows with the window, as the rest of the glass does: 7 px on a wide screen are a speck */
+#ui.desktop .cross i { --w: calc(2px * var(--k, 1) + 0.5px); --l: calc(9px * var(--k, 1)); }
+#ui.desktop .cross i:nth-child(1) { left: calc(var(--w) / -2); top: calc(-1 * var(--g) - var(--l)); width: var(--w); height: var(--l); }
+#ui.desktop .cross i:nth-child(2) { left: calc(var(--w) / -2); width: var(--w); height: var(--l); }
+#ui.desktop .cross i:nth-child(3) { top: calc(var(--w) / -2); left: calc(-1 * var(--g) - var(--l)); height: var(--w); width: var(--l); }
+#ui.desktop .cross i:nth-child(4) { top: calc(var(--w) / -2); height: var(--w); width: var(--l); }
 .cross i:nth-child(1) { left: -1px; top: calc(-1 * var(--g) - 7px); width: 2px; height: 7px; }
 .cross i:nth-child(2) { left: -1px; top: var(--g); width: 2px; height: 7px; }
 .cross i:nth-child(3) { top: -1px; left: calc(-1 * var(--g) - 7px); height: 2px; width: 7px; }
