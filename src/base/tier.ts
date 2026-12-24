@@ -10,6 +10,8 @@ const desk = {
   nearFirst: true,
   /** From this many metres off people are drawn together, as one (render/crowd.ts). */
   crowdFrom: Infinity,
+  /** The far train is neither posed nor drawn while none of it is in the view (world/props/rolling-view.ts). */
+  trainRests: false,
   /** A small loose thing fewer dots high than this is not drawn. */
   dots: 0,
 
@@ -30,6 +32,7 @@ const phone: Numbers = {
   phone: true,
   nearFirst: false,
   crowdFrom: 20,
+  trainRests: true,
   dots: 3,
   castTo: 20,
   fewReads: true,
