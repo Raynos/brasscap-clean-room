@@ -42,7 +42,7 @@ try {
     if (opt('lvl')) F.lvl = Number(opt('lvl'));
     const P = await B.page({ screen: SCREEN });
     try {
-      await P.open(`play&opening=none&lvl=${F.lvl}&gear`);
+      await P.open(`play&bosses=all&opening=none&lvl=${F.lvl}&gear`);
       await P.eval(KIT);
       await P.eval(STORY);
       await P.eval(`(() => { const g = __bc.game; ${F.story ? `__story('${F.story}', true); for (let i = 0; i < ${F.steps ?? 0}; i++) g.rpg.quests.advance('${F.story}');` : ''} for (const f of ${JSON.stringify(F.flags ?? [])}) g.state.setFlag(f, 1); g.state.save.level = ${F.lvl}; g.state.revive(1); g.state.giveItem('tonic_small', 6); window.__D = { t0: 0, T: 0, wait: 0, longest: 0, waitAt: '', dead: false, deaths: 0, min: 1, kinds: {}, up: 0, seen: 0, under: 0, shut: 0, hits: 0, dmg: [], falls: 0, waits: [], hp: [] }; return 1; })()`);

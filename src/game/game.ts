@@ -64,6 +64,7 @@ import { Rides } from './rides';
 import { giveRoles } from './roles';
 import { Train } from './train';
 import { BossStage } from './boss-stage';
+import { BOSS_ON } from './boss-on';
 import { HobbWharf } from './hobb-wharf';
 import { LouRing } from './lou-ring';
 import { ThunderRide } from './thunder';
@@ -472,7 +473,9 @@ export class Game {
     g.systems.push(new LouRope(g));
     const bells = new DeaconBells(g);
     g.systems.push(bells, new DeaconFall(g, bells));
-    g.systems.push(new ThunderRide(g), new HobbWharf(g), new LouRing(g));
+    if (BOSS_ON.thunder) g.systems.push(new ThunderRide(g));
+    if (BOSS_ON.hobb) g.systems.push(new HobbWharf(g));
+    if (BOSS_ON.lou) g.systems.push(new LouRing(g));
     // (after every boss's own system: it plays what they ask for)
     g.systems.push(g.bossStage);
     g.handcar = new Handcar(g);

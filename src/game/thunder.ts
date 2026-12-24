@@ -182,6 +182,7 @@ export class ThunderRide implements System {
         break;
       case 'bow': {
         m.held = true;
+        this.back(m, dt);
         this.pose(m, { bow: 1 }, Math.min(1, dt * 5));
         this.skull(m, this.horn, true);
         // (the prompt is wherever he stands, when he is near enough)
@@ -206,6 +207,29 @@ export class ThunderRide implements System {
   /** The teeth can only stand where his meadow is. */
   private near(): boolean {
     return Math.hypot(this.g.player.pos.x - TEETH.x, this.g.player.pos.z - TEETH.z) < 40;
+  }
+
+  /** Spent, he drags himself off to where his head comes down in front of the drifter, not on him. */
+  private back(m: Mob, dt: number): void {
+    if (this.t > 1.3 || this.ropeT >= 0) return;
+    const p = this.g.player.pos;
+    const [dx, dz] = [m.wpos.x - p.x, m.wpos.z - p.z];
+    const d = Math.hypot(dx, dz) || 1;
+    const go = Math.min(16.5 - d, dt * 11);
+    if (go <= 0) return;
+    let [x, z] = [m.wpos.x + (dx / d) * go, m.wpos.z + (dz / d) * go];
+    // (no further from the middle than he may run)
+    const out = Math.hypot(x - TEETH.x, z - TEETH.z);
+    if (out > RIDE.edge) {
+      // round the edge of it, then, the way that is further from him
+      const a = Math.atan2(x - TEETH.x, z - TEETH.z);
+      const b = Math.atan2(p.x - TEETH.x, p.z - TEETH.z);
+      const on = a + Math.sign(Math.sin(a - b) || 1) * (go / RIDE.edge);
+      [x, z] = [TEETH.x + Math.sin(on) * RIDE.edge, TEETH.z + Math.cos(on) * RIDE.edge];
+    }
+    const y = this.g.physics.groundY(x, m.wpos.y + 3, z, 12);
+    m.put(x, Number.isFinite(y) ? y : m.wpos.y, z, Math.atan2(p.x - x, p.z - z));
+    this.g.vfx.dust(m.wpos, 3);
   }
 
   /** Coming under the ground he meets one: it breaks, and he comes up stunned. */
@@ -233,6 +257,17 @@ export class ThunderRide implements System {
     g.vfx.dust(_a.setY(k.y + 0.1), 6);
     bus.emit('sfx', { name: 'explosion', pos: { x: k.x, y: k.y, z: k.z }, vol: 0.9 });
     g.cam.shake(0.7);
+  }
+
+  /** The ground breaks at `at`; `big`: a tooth's worth is 1. */
+  private broken(at: THREE.Vector3, big: number): void {
+    const { vfx } = this.g;
+    vfx.burst(at, COLUMN);
+    vfx.burst(at, CLODS);
+    if (big > 1) {
+      vfx.burst(at, COLUMN);
+      vfx.burst(at, RUBBLE);
+    }
   }
 
   // ---------------------------------------------------------------- the teeth
@@ -503,14 +538,13 @@ export class ThunderRide implements System {
       const y = g.physics.groundY(x, p.y + 6, z, 30);
       m.put(x, Number.isFinite(y) ? y : p.y, z, this.dir + Math.PI);
       if (t < up) {
-        g.vfx.dust(m.wpos, 5);
-        if (Math.floor(t * 8) !== Math.floor((t - dt) * 8)) g.vfx.poof(_c.copy(m.wpos).setY(m.wpos.y + 0.4), [0.8, 0.48, 0.32], 1.6);
+        if (Math.floor(t * 9) !== Math.floor((t - dt) * 9)) this.broken(_c.copy(m.wpos).setY(m.wpos.y + 0.3), 1);
         g.cam.shake(0.06 + t * 0.05);
       }
       if (past(0.02)) bus.emit('sfx', { name: 'wyrm_rumble', pos: { x, y: p.y, z } });
       if (past(up)) {
         m.burrow(false);
-        g.vfx.explosion(_c.copy(m.wpos).setY(m.wpos.y + 0.5), 5);
+        this.broken(_c.copy(m.wpos).setY(m.wpos.y + 0.5), 2);
         bus.emit('sfx', { name: 'explosion', pos: { x, y: p.y, z }});
         g.cam.shake(0.9);
       }
@@ -551,9 +585,9 @@ export class ThunderRide implements System {
         const y = g.physics.groundY(x, 262, z, 40);
         return _a.set(x, Number.isFinite(y) ? y : g.terrain.heightAt(x, z), z);
       };
-      put(3.5);
+      put(-1);
       m.put(_a.x, _a.y, _a.z, this.dir + Math.PI);
-      put(-7.5);
+      put(-10.5);
       g.player.carry(_a.x, _a.y + 0.03, _a.z, 0);
       g.player.yaw = this.dir;
       m.body.attack({ kind: 'aoe', anim: 'slam', windup: 0.9, recover: 0.6, radius: 1, mult: 0, at: 'self' });
@@ -571,8 +605,7 @@ export class ThunderRide implements System {
         k.out = risen(i, t);
         if (!past(cameUp(i))) return;
         _c.set(k.x, k.y + 0.3, k.z);
-        g.vfx.poof(_c, [0.85, 0.5, 0.34], 2.4);
-        g.vfx.burst(_c, RUBBLE);
+        this.broken(_c, 1);
         g.cam.shake(0.35);
         bus.emit('sfx', { name: 'explosion', pos: { x: k.x, y: k.y, z: k.z }, vol: 0.45 });
      });
@@ -581,9 +614,10 @@ export class ThunderRide implements System {
       if (t < 1.35) {
         this.beat = 1;
         // at the drifter's back, and him coming down on the ground
-        this.lens(s, m, [1.9, 1.5, 15.6 - t * 0.5], [-0.2, 3.7, 0], 56, 76, was !== 1);
+        this.lens(s, m, [1.9, 1.5, 14.2 - t * 0.5], [-0.2, 3.7, 0], 56, 76, was !== 1);
       } else if (t < 3.4) {
         this.beat = 3;
+        this.pose(m, { rear: 0.4, gape: 1 }, Math.min(1, dt * 7));
         // in between two of them, and the whole ring of it comes up round the two
         const k = (t - 1.35) / 2.05;
         const a = this.from;
@@ -591,14 +625,16 @@ export class ThunderRide implements System {
         const [x, z] = [TEETH.x + Math.sin(a) * far, TEETH.z + Math.cos(a) * far];
         const y = g.physics.groundY(x, 270, z, 60);
         const floor = this.teeth[0]?.y ?? m.wpos.y;
-        s.look(_a.set(x, Math.max(floor, Number.isFinite(y) ? y : floor) + 2.1 + k * 0.8, z), _b.set(TEETH.x, floor + 5.6, TEETH.z), 48, 66, was !== 3);
+        s.look(_a.set(x, Math.max(floor, Number.isFinite(y) ? y : floor) + 1.9 + k * 0.6, z), _b.set(TEETH.x, floor + 6.2, TEETH.z), 48, 64, was !== 3);
       } else {
         this.beat = 2;
+        this.pose(m, {}, Math.min(1, dt * 7));
         this.lens(s, m, [2.6, 1.7, 13.5 - (t - 3.4) * 0.7], [0, 6.4, 0], 52, 72, was !== 2);
       }
     },
-    over: () => {
+    over: (m) => {
       const g = this.g;
+      this.pose(m, {}, 1);
       for (const k of this.teeth) k.out = 1;
       this.solidify();
       this.state = 'ring';
@@ -650,7 +686,8 @@ export class ThunderRide implements System {
       }
       if (past(0.15)) {
         this.skull(m, _c);
-        g.vfx.explosion(_c, 3);
+        _c.lerp(pl.pos, 0.35);
+        g.vfx.explosion(_c, 4);
         s.white();
         g.cam.shake(0.7);
         bus.emit('sfx', { name: 'growl', pos: { x: _c.x, y: _c.y, z: _c.z }, vol: 1 });
@@ -688,7 +725,7 @@ export class ThunderRide implements System {
       }
       // low on the grass, looking back at both of them
       const k = Math.min(1, (t - 1.1) / 4);
-      this.lens(s, m, [7.6 - k * 0.5, 1.15 + k * 0.25, 20.5 - k * 0.7], [2.6, 3.4 - 1.5 * THREE.MathUtils.smoothstep(t, 1.5, 2.7), 9], 50, 68, this.beat !== 2);
+      this.lens(s, m, [7.6 - k * 0.5, 1.15 + k * 0.25, 20.5 - k * 0.7], [1.5, 3.4 - 1.6 * THREE.MathUtils.smoothstep(t, 1.5, 2.7), 10.5], 50, 68, this.beat !== 2);
       this.beat = 2;
     },
     over: (m, _s, done) => {
@@ -767,4 +804,7 @@ export class ThunderRide implements System {
 }
 
 const standing = (k: Tooth): boolean => k.up;
+/** What comes up when the ground is broken from below: a column of its own dust, in the light, and clods. */
+const COLUMN = { shape: 'smoke' as const, n: 8, speed: [3, 10] as [number, number], dir: UP, cone: 0.5, life: [1, 2] as [number, number], size: [0.8, 1.6] as [number, number], grow: 2.3, color: [0.95, 0.56, 0.36] as [number, number, number], drag: 1.9, up: 2, gravity: 0.6, spread: 0.7 };
+const CLODS = { shape: 'soil' as const, n: 15, speed: [6, 14] as [number, number], dir: UP, cone: 0.75, life: [0.8, 1.6] as [number, number], size: [0.16, 0.5] as [number, number], color: [0.42, 0.18, 0.12] as [number, number, number], gravity: 17, spread: 0.8 };
 const RUBBLE = { n: 16, speed: [4, 11] as [number, number], dir: UP, cone: 1.1, life: [0.7, 1.5] as [number, number], size: [0.12, 0.42] as [number, number], grow: 0.9, color: [0.5, 0.22, 0.15] as [number, number, number], vary: 0.3, gravity: 16, spread: 0.8 };

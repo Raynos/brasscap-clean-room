@@ -16,6 +16,7 @@ import { bus } from '../core/events';
 import type { Deck, VehicleModel } from '../world/props/rolling';
 import type { Game, System } from './game';
 import { Barrels } from './bess-barrels';
+import { BOSS_ON } from './boss-on';
 import { BessCut } from './bess-cut';
 import type { Mob, MobFrame, FrameSolid } from './mobs/mob';
 import type { Train } from './train';
@@ -489,7 +490,7 @@ export class TrainFight implements System {
       }
     } else this.shielding = false;
     if (b && !b.dead && b.aggro && !b.held && !shield && !train.driving) this.fallBack(b, dt);
-    this.cut.update(dt, b, this.watch.aboard, shield);
+    if (BOSS_ON.bess) this.cut.update(dt, b, this.watch.aboard, shield);
     this.barrels.update(dt);
 
     // she feeds the firebox as the fight turns on her
@@ -517,7 +518,8 @@ export class TrainFight implements System {
   private fallBack(b: Mob, dt: number): void {
     const g = this.g;
     // (and there she stays, however hurt, till she has torn the train in two: bess-cut.ts)
-    const mid = (b.mem.phase ?? 1) >= 2 && !this.cut.hers;
+    const ph = b.mem.phase ?? 1;
+    const mid = BOSS_ON.bess ? ph >= 2 && !this.cut.hers : ph === 2;
     const f = this.byCar[mid ? CAR.boxcar1 : CAR.tender]![0]!;
     b.mem.perch = mid ? 1 : 0;
     if (b.frame !== f) {

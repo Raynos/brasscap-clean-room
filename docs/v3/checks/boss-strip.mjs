@@ -43,7 +43,7 @@ try {
   /** Pictures at these seconds from now. */
   const film = async (label, at) => { let t = 0; for (const s of at) { await P.eval(`__s.run(${s - t}).then(() => 1)`); t = s; await shot(`${label}-${s}`); } };
   const F = PLACES[name];
-  await P.open(`play&opening=none&lvl=${F?.lvl ?? 11}&gear`);
+  await P.open(`play&bosses=all&opening=none&lvl=${F?.lvl ?? 11}&gear`);
   await P.eval(KIT);
   await P.eval(HELP);
   if (F) {
