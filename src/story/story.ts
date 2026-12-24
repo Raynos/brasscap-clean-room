@@ -265,9 +265,10 @@ export class Story implements System, Stage {
   }
 
   /** What to press, for this player's hands. */
-  keyName(a: 'dodge' | 'mount' | 'jump'): string {
+  keyName(a: 'dodge' | 'mount' | 'jump' | 'move'): string {
     const touch = hintDevice(input.device, this.g.hud.root) === 'touch';
     if (a === 'jump') return touch ? 'Tap the tall arrow to jump' : input.device === 'pad' ? 'Press A to jump' : 'Press Space to jump';
+    if (a === 'move') return touch ? 'Left thumb walks, right thumb looks' : input.device === 'pad' ? 'Left stick walks, right stick looks' : 'W A S D to walk, Shift to run, the mouse to look';
     if (a === 'dodge') return touch ? 'Tap the double arrow to roll' : input.device === 'pad' ? 'Press B to roll' : 'Press C to roll';
     return touch ? 'Tap Mount' : input.device === 'pad' ? 'Mount' : 'Press V beside the bay';
   }

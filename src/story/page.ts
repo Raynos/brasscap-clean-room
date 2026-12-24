@@ -154,6 +154,11 @@ export class StoryPage {
     this.clearOf();
   }
 
+  /** Are big words up? */
+  get hinting(): boolean {
+    return this.hintLeft > 0;
+  }
+
   /** Whatever was being said to the player before a scene began is gone when it does. */
   hush(only?: 'mount' | 'move'): void {
     if (only && only !== this.hintKind) return;
