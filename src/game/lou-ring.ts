@@ -80,6 +80,8 @@ export class LouRing implements System {
     return this.state === 'ring' || this.state === 'last' ? width(this.t) : RING.r;
   }
 
+  private roughT = 0;
+
   update(dt: number): void {
     const g = this.g;
     const m = this.foe();
@@ -102,7 +104,11 @@ export class LouRing implements System {
         if (this.footT - dt <= 1.2) m.whistle();
         if (this.footT > 2.4) m.remount();
       }
-      if (this.state === 'none' && !this.done && !m.afoot && !m.busy && !m.staggered && m.hp <= m.least + 0.5 && g.player.grounded && this.level()) g.bossStage.play(m, this.turn);
+      if (this.state === 'none' && !this.done && !m.afoot && !m.busy && !m.staggered && m.hp <= m.least + 0.5 && g.player.grounded) {
+        if (this.level()) g.bossStage.play(m, this.turn);
+        // (no ground here for a ring: he waits a little for some, and then fights on without)
+        else if ((this.roughT += dt) > 4) this.done = true;
+      } else if (this.done) this.roughT = 0;
       if (this.state === 'rides') this.rides(m, dt);
     }
     this.flames(dt, m);

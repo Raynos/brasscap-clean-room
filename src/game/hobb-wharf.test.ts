@@ -27,10 +27,10 @@ describe("Ma Hobb's wharf", () => {
       if (a.state.save.hp < a.state.maxHp) blows++;
       if (safe && !a.state.dead) a.state.save.hp = a.state.maxHp;
     });
-  const until = (ok: () => boolean, most: number): number => {
+  const until = (ok: () => boolean, most: number, each?: () => void): number => {
     for (let t = 0; t < most; t += DT) {
       if (ok()) return t;
-      step(DT);
+      step(DT, each);
     }
     throw new Error(`not in ${most} s: ${ok}`);
   };
@@ -102,6 +102,25 @@ describe("Ma Hobb's wharf", () => {
     expect(blows).toBeGreaterThan(0);
     expect(inStrip(ROWS[0]!, a.player.pos.x, a.player.pos.z, -0.35)).toBe(false);
     expect(a.player.pos.y).toBeGreaterThan(DECK.y - 0.1);
+  });
+
+  it('shot from the bank, she is no safer: the rows go, and in the end any ball will do', () => {
+    a.player.teleport(85, DECK.y, 316, 0);
+    m.setAggro(true);
+    until(() => w.gone === 1, 12, () => {
+      m.setAggro(true);
+      hurt();
+    });
+    until(() => w.gone === 2, 12, () => {
+      m.setAggro(true);
+      hurt();
+    });
+    until(() => m.dead, 25, () => {
+      m.setAggro(true);
+      hurt();
+      if (!stage.active) a.mobs.damage(m, 40, { kind: 'bullet', dir: FWD, flat: true });
+    });
+    expect(stage.active).toBe(false);
   });
 
   it('skipped, the first row has gone all the same', () => {

@@ -119,6 +119,9 @@ export const introFlag = (boss: string): string => `boss:met:${boss}`;
 
 const _d = new THREE.Vector3();
 
+/** Seconds a boss is kept alive for a last blow that cannot be given. */
+export const UNFIT = 10;
+
 export class BossStage implements System, Stage {
   private readonly intros = new Map<string, Intro>();
   private readonly finishes = new Map<string, Finish>();
@@ -197,7 +200,13 @@ export class BossStage implements System, Stage {
     for (const m of g.mobs.list) {
       if (m.dead) continue;
       const f = this.finishes.get(m.def.id);
-      if (f) m.least = Math.max(m.least, Math.ceil(f.at * m.maxHp));
+      if (f) {
+        // (it cannot be given him from where they are, and has not been for a while: then any ball will do)
+        const down = m.hp <= Math.ceil(f.at * m.maxHp) + 0.5;
+        m.mem.unfit = down && m.aggro && !(f.ready?.(m) ?? true) ? (m.mem.unfit ?? 0) + real : 0;
+        if (m.mem.unfit < UNFIT) m.least = Math.max(m.least, Math.ceil(f.at * m.maxHp));
+        else if (m.least <= Math.ceil(f.at * m.maxHp)) m.least = 0;
+      }
       if (g.state.dead || !m.aggro || !this.free()) continue;
       if (f && m.hp <= Math.ceil(f.at * m.maxHp) + 0.5 && m.least <= Math.ceil(f.at * m.maxHp) && (f.ready?.(m) ?? true)) return this.begin(m, undefined, f);
       const i = this.intros.get(m.def.id);

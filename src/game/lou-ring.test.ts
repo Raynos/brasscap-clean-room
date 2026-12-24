@@ -93,6 +93,12 @@ describe("Lariat Lou's ring", () => {
     expect(Math.abs(Math.hypot(a.player.pos.x - ring.c.x, a.player.pos.z - ring.c.z) - width(ring.t))).toBeGreaterThan(0.6);
   });
 
+  it('where there is no ground for a ring he fights on without one', () => {
+    (ring as unknown as { level(): boolean }).level = () => false;
+    until(() => m.hp < m.maxHp * (LOU_AT.ring - 0.05), 30, hurt);
+    expect(ring.state).toBe('none');
+  });
+
   it('a death puts the fire out, and nobody holds him', () => {
     until(() => ring.state === 'rides', 25, hurt);
     step(1);

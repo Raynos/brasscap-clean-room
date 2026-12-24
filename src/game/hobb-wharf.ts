@@ -131,8 +131,12 @@ export class HobbWharf implements System {
     }
     if (stage.active) return;
     if (this.lit >= 0) return this.spark(dt);
-    if (g.state.dead || !m.aggro || !this.onDeck || m.hp > m.least + 0.5) return;
-    if (this.gone === 0) stage.play(m, this.turn);
+    const spent = !g.state.dead && m.aggro && m.hp <= m.least + 0.5;
+    // (fought from the bank, it goes up all the same, with nobody on it)
+    this.offT = spent && !this.onDeck ? this.offT + dt : 0;
+    if (!spent || (!this.onDeck && this.offT < 3)) return;
+    if (!this.onDeck) this.light(MATCH.runs);
+    else if (this.gone === 0) stage.play(m, this.turn);
     else if (this.gone === 1) {
       // in the open fight: the spark is the warning
       this.light(MATCH.slow);
@@ -140,6 +144,8 @@ export class HobbWharf implements System {
       bus.emit('task', { by: ID, title: 'Ma Hobb', text: 'The front of the wharf is going. Get off it' });
     }
   }
+
+  private offT = 0;
 
   private light(runs: number): void {
     this.lit = 0;
