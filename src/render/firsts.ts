@@ -63,11 +63,20 @@ function nameOf(o: any, m: any): string {
   return `${own} ${m.name || m.type} [${Object.keys(o.geometry?.attributes ?? {}).join(' ')}${m.transparent ? ', clear' : ''}]`;
 }
 
+/** Waiting to be made ready: how far off, and which kind it would be the first of. */
+interface Next {
+  o: any;
+  d: number;
+  kind?: string;
+}
+
 export interface Firsts {
   /** Off while the first picture is made behind the title: there everything is wanted at once. */
   on: boolean;
   /** Ready ahead of being seen: call between frames, with the ms it may take. Returns what it took. */
   ahead(ms: number): number;
+  /** Behind the title, after the first picture: one of each kind that stands anywhere made ready, many at a time, for at most `ms`. */
+  settle(ms: number): Promise<void>;
   /** For checks: what was new, when it was drawn first and what it took. */
   log: ((what: { name: string; kind: string; pass: string; ms: number; /** programs compiled for it */ programs: number }) => void) | null;
   /** Things put off to a later frame, in all. */
@@ -106,7 +115,7 @@ export function spread(renderer: any): Firsts {
   /** how the scene itself is drawn, for `ahead` to make things ready the same way */
   let picture: any = null;
 
-  const F: Firsts = (made = { on: false, ahead, log: null, putOff: 0, waiting: 0, drawnAs: null, missed: [] });
+  const F: Firsts = (made = { on: false, ahead, settle, log: null, putOff: 0, waiting: 0, drawnAs: null, missed: [] });
 
   // ---- a program once made is kept
   const releasePipeline = pipelines._releasePipeline;
@@ -214,7 +223,7 @@ export function spread(renderer: any): Firsts {
   };
 
   // ---- what stands near, before it is seen
-  let near: { o: any; d: number }[] = [];
+  let near: Next[] = [];
   let looked = -Infinity;
   let calls = 0;
   let each = 0.4;
@@ -231,11 +240,15 @@ export function spread(renderer: any): Firsts {
   const kindOf = (o: any): string => {
     let k = `${nodesOf(o.material)} ${o.isSkinnedMesh ? 's' : o.isInstancedMesh ? 'i' + (o.instanceColor ? 'c' : '') : ''}`;
     for (const n in o.geometry.attributes) k += ' ' + n;
+    // (a large thing is drawn by itself, small ones of a stuff together: two programs. render/bunch.ts `looseOf`)
+    if (!o.bunch && !o.isSkinnedMesh && !o.isInstancedMesh && (o.renderOrder || o.geometry.attributes.position.count > 1600 || !(o.geometry.index?.count <= 6400))) k += ' alone';
     return k;
   };
   /** Where the walk through the scene has got to: a few thousand things, and the shaders' names to be made for new ones. */
   const walk: any[] = [];
-  const found: { o: any; d: number }[] = [];
+  const found: Next[] = [];
+  /** kinds with a first in this walk's findings */
+  const met = new Set<string>();
   const look = (known: WeakSet<object>, eye: THREE.Vector3, until: number): void => {
     let n = 0;
     while (walk.length) {
@@ -246,9 +259,9 @@ export function spread(renderer: any): Firsts {
       if (o.isMesh && (o.isSkinnedMesh || o.layers.test(picture.camera.layers)) && !Array.isArray(o.material) && o.material?.visible && o.geometry?.attributes.position) {
         const kind = kindOf(o);
         if (known.has(o)) kinds.add(kind);
-        else if (!kinds.has(kind)) {
-          kinds.add(kind);
-          found.push({ o: F.drawnAs?.(o) ?? o, d: o.isSkinnedMesh ? 2 * KIND : KIND }); // (bodies first: they are never held back)
+        else if (!kinds.has(kind) && !met.has(kind)) {
+          met.add(kind);
+          found.push({ o: F.drawnAs?.(o) ?? o, d: o.isSkinnedMesh ? 2 * KIND : KIND, kind }); // (bodies first: they are never held back)
         } else if (shown) {
           const { d, k } = size(o, eye);
           const as = d < round || k > LARGE ? (F.drawnAs?.(o) ?? o) : null;
@@ -259,6 +272,7 @@ export function spread(renderer: any): Firsts {
     }
     found.sort((a, b) => b.d - a.d);
     near = found.splice(0);
+    met.clear();
   };
   function ahead(ms: number): number {
     F.waiting = near.length + found.length + (writing ? 1 : 0) + coming;
@@ -268,35 +282,35 @@ export function spread(renderer: any): Firsts {
     }
     if (writing) return on();
     // (a frame that had new things of its own has done its share)
-    if (!picture || calls > 1 || (spent > 1 && renderer._nodes.nodeFrame.frameId === frame)) return 0;
+    if (!picture || calls > (hurry ? 12 : 1) || (spent > 1 && renderer._nodes.nodeFrame.frameId === frame)) return 0;
     const t0 = performance.now();
     const known = knownIn(picture.context);
-    if (!near.length) {
-      if (!walk.length) {
-        if (t0 - looked < 700) return 0;
-        looked = t0;
-        walk.push(picture.scene, true);
-      }
+    // (looked for again while there is still some to make: a body that has just come goes before all that stands about)
+    if (!walk.length && t0 - looked > (near.length ? 1500 : 700)) {
+      looked = t0;
+      walk.push(picture.scene, true);
+    }
+    if (!near.length && !walk.length) return 0;
+    if (walk.length) {
       look(known, _c2.setFromMatrixPosition(picture.camera.matrixWorld), t0 + ms);
       return performance.now() - t0;
     }
     const some: any[] = [];
-    let first = false;
     const n = Math.min(24, Math.max(1, Math.floor(ms / each)));
     while (some.length < n && near.length) {
-      const { o, d } = near.pop()!;
-      if (known.has(o) || (!o.parent && !o.runs)) continue;
+      const { o, d, kind } = near.pop()!;
+      // (one that has left the scene meanwhile was not made: the next of its kind is)
+      if (!o.parent && !o.runs) continue;
+      if (kind) kinds.add(kind);
+      if (known.has(o)) continue;
       known.add(o);
       o.receiveShadow = true;
       some.push(o);
-      if (d <= KIND) {
-        first = true; // (a program to write: by itself)
-        break;
-      }
+      if (d <= KIND) break; // (a program to write: by itself)
     }
     if (some.length) {
       const programs = pipelines.caches.size;
-      make(some, first);
+      make(some);
       const took = performance.now() - t0;
       if (took > 8) F.log?.({ name: some[0].name || some[0].type, kind: some[0].material.name || some[0].material.type, pass: `ahead (${some.length})`, ms: took, programs: pipelines.caches.size - programs });
       each += (Math.max(0.02, took / some.length) - each) * 0.3;
@@ -304,19 +318,40 @@ export function spread(renderer: any): Firsts {
     }
     return 0;
   }
+  /** nobody is looking yet: more at a time */
+  let hurry = false;
+  async function settle(ms: number): Promise<void> {
+    const t0 = performance.now();
+    const more = () => !!writing || walk.length > 0 || (near.length > 0 && near.at(-1)!.d <= KIND);
+    looked = -Infinity;
+    hurry = true;
+    try {
+      while (performance.now() - t0 < ms) {
+        const t = performance.now();
+        do {
+          spent = 0;
+          ahead(8);
+        } while (more() && performance.now() - t < 12);
+        if (!more() && !calls && !coming) break;
+        await new Promise((r) => setTimeout(r));
+      }
+    } finally {
+      hurry = false;
+    }
+  }
   const _c2 = new THREE.Vector3();
   const batch: any = new THREE.Object3D();
   batch.matrixWorldAutoUpdate = false;
   /** the same road as the picture's own first draw: its target, its depth of calls, its colour space */
-  function make(some: any[], first: boolean): void {
+  function make(some: any[]): void {
     const r = renderer;
     const items: any[] = [];
     const queue = r._createObjectPipeline;
-    if (first)
-      r._createObjectPipeline = function (...a: any[]) {
-        queue.apply(this, a);
-        items.push(this._compilationPromises.pop());
-      };
+    // (all of it by `write`: of two of a kind three may still write both, 45 ms in one go)
+    r._createObjectPipeline = function (...a: any[]) {
+      queue.apply(this, a);
+      items.push(this._compilationPromises.pop());
+    };
     const was = { target: r._renderTarget, mrt: r._mrt, node: r.contextNode, space: r.outputColorSpace, depth: r._callDepth };
     // (a body's plainest level is off the lens's layer until it is far away)
     const culled = some.map((o) => [o.frustumCulled, o.visible, o.layers.mask]);
@@ -335,7 +370,7 @@ export function spread(renderer: any): Firsts {
       r._callDepth = picture.depth - 1;
       r.compileAsync(batch, picture.camera, picture.scene).catch((e: unknown) => console.warn('firsts: made on first sight instead', e)).finally(() => calls--);
     } finally {
-      if (first) r._createObjectPipeline = queue;
+      r._createObjectPipeline = queue;
       r._callDepth = was.depth;
       r.contextNode = was.node;
       r.setMRT(was.mrt);

@@ -337,7 +337,10 @@ export class Combat implements System {
     pl.anim.gunsOut = !guns.some((x) => x?.cls === 'revolvers') ? 2 : w?.cls === 'revolvers' ? 1 : 0;
     const slung = guns.find((x) => x && x !== w && x.cls !== 'revolvers');
     stowOnBack(pl.human, slung ? slung.cls : null, fittings(slung), slung);
-    this.vm.set(this.stance === 'gun' && w ? w.cls : null, fittings(w), w);
+    // (the gun that comes out next waits with its hands on it: made in the frame of the draw they cost it 28 ms)
+    const next = this.stance === 'gun' ? w : guns[0];
+    this.vm.set(next?.cls ?? null, fittings(next), next);
+    if (this.stance !== 'gun') this.vm.set(null);
     this.cycle.equip(this.held);
     if (this.held) this.trail.reset(pl.pos);
   }
