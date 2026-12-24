@@ -7,6 +7,58 @@ import {
   brass, churchBell, cymbalCrash, heart, mtof, piano, pluck, strum, timpani, timpRoll, tom, tubular, whistle, choir,
 } from './instruments';
 
+/** Notes for the fiddle: which, and how many eighths. Both ours. The reel is what they dance to in the street; the tune is the one that is bought: slower, in three, and it comes home. */
+type Bowed = readonly (readonly [note: number, eighths: number])[];
+const REEL: Bowed = [
+  [74, 1], [78, 1], [81, 1], [78, 1], [83, 1], [81, 1], [78, 1], [74, 1], [76, 1], [79, 1], [83, 1], [79, 1], [81, 1], [79, 1], [76, 2],
+  [74, 1], [78, 1], [81, 1], [86, 1], [85, 1], [83, 1], [81, 1], [79, 1], [78, 1], [81, 1], [76, 1], [79, 1], [74, 2], [74, 2],
+  [86, 1], [85, 1], [86, 1], [88, 1], [86, 1], [83, 1], [81, 2], [83, 1], [81, 1], [83, 1], [85, 1], [83, 1], [79, 1], [76, 2],
+  [78, 1], [79, 1], [81, 1], [83, 1], [81, 1], [78, 1], [74, 1], [78, 1], [76, 1], [73, 1], [69, 1], [73, 1], [74, 4],
+];
+const TUNE: Bowed = [
+  [69, 1], [74, 3], [76, 1], [78, 2], [81, 4], [78, 2], [79, 3], [78, 1], [76, 2], [74, 5], [69, 1],
+  [71, 3], [74, 1], [76, 2], [78, 4], [81, 2], [83, 3], [81, 1], [78, 2], [76, 5], [76, 1],
+  [78, 3], [81, 1], [86, 2], [85, 4], [81, 2], [83, 3], [81, 1], [78, 2], [81, 5], [79, 1],
+  [78, 3], [76, 1], [74, 2], [71, 4], [73, 2], [74, 3], [76, 1], [73, 2], [74, 7],
+];
+
+/** One string bowed through a whole tune: a saw with the box's three hums on it, the hand shaking on the long notes, the bow turning at each. */
+function fiddle(S: Fx, notes: Bowed, eighth: number): void {
+  const all = notes.reduce((n, [, k]) => n + k, 0) * eighth;
+  const string = S.osc('sawtooth', mtof(notes[0]![0]) * S.p, 0, all + 0.2);
+  const under = S.osc('sawtooth', mtof(62) * S.p, 0, all + 0.2, 4);
+  const [bow, drone, out] = [S.gain(0), S.gain(0), S.gain(0.5)];
+  const shake = S.lfo(5.6, 1, 0, all + 0.2);
+  const hand = S.gain(0);
+  shake.connect(hand);
+  hand.connect(string.detune);
+  string.connect(bow);
+  under.connect(drone);
+  for (const [f, q, db] of [[470, 1.1, 7], [1150, 1.6, 5], [2900, 1.3, 4]] as const) {
+    const hum = S.filter('peaking', f, q, db);
+    S.con(bow, hum, out);
+    if (f < 1000) S.con(drone, hum);
+  }
+  S.con(out, S.filter('lowpass', 5200, 0.6), S.filter('highpass', 210, 0.6), S.out);
+  let t = 0;
+  notes.forEach(([note, k], i) => {
+    const d = k * eighth;
+    const f = mtof(note) * S.p;
+    // (a finger comes down a little under the note and is on it at once; every other long one takes in the string below)
+    string.frequency.setValueAtTime(f * (k > 1 ? 0.985 : 1), S.at(t));
+    string.frequency.linearRampToValueAtTime(f, S.at(t + 0.045));
+    const loud = (k > 2 ? 0.2 : 0.16) * (i % 2 ? 0.9 : 1);
+    bow.gain.setTargetAtTime(loud, S.at(t), 0.018);
+    bow.gain.setTargetAtTime(loud * 0.32, S.at(t + d * 0.86), 0.022);
+    hand.gain.setTargetAtTime(k > 1 ? 13 : 3, S.at(t + 0.12), 0.09);
+    drone.gain.setTargetAtTime(k > 2 && i % 2 ? 0.045 : 0, S.at(t), 0.05);
+    t += d;
+  });
+  bow.gain.setTargetAtTime(0, S.at(t), 0.06);
+  drone.gain.setTargetAtTime(0, S.at(t), 0.06);
+  S.ext(t + 0.4);
+}
+
 /** When, which note, how long, how loud: stride bass in the left hand, a tune in the right that comes round to where it began. */
 const PIANO_ROLL: readonly (readonly [number, number, number, number])[] = (() => {
   const beat = 0.29;
@@ -614,6 +666,8 @@ const R: Record<SfxName, Recipe> = {
   },
   // the Brass Bell's piano with a paper roll in it: eight bars of a rag, ours, a little out of tune
   piano_roll: (S) => PIANO_ROLL.forEach(([t, note, len, amp]) => piano(S, t, mtof(note) * (1 + 0.0025 * Math.sin(note * 7.3)), len, amp)),
+  fiddle_reel: (S) => fiddle(S, REEL, 0.18),
+  fiddle_tune: (S) => fiddle(S, TUNE, 0.24),
   whinny: (S) => {
     vox(S, {
       c: [[0, 500], [0.12, 950], [0.35, 860], [1.25, 360]], d: 1.35, amp: 0.4,
@@ -1351,6 +1405,7 @@ const META: Partial<Record<SfxName, Meta>> = {
   hoof: { ...STEP, prio: 3, range: 60, ref: 4, vol: 0.8 }, hoof_rock: { ...STEP, prio: 3, range: 80, ref: 4, vol: 0.8, send: 0.12 }, hoof_wood: { ...STEP, prio: 3, range: 80, ref: 4, vol: 0.85, send: 0.1 },
   whinny: { ...CREATURE, range: 120 }, snort: { ...CREATURE, range: 40, ref: 3 }, mount: { ...MECH, range: 30 },
   mare_bell: { ...STEP, prio: 2, range: 34, ref: 3, vol: 0.7, pv: 0.01, send: 0.1 }, piano_roll: { prio: 6, range: 44, ref: 5, send: 0.2, pv: 0, loose: 0, vol: 0.8 },
+  fiddle_reel: { prio: 5, range: 40, ref: 5, send: 0.25, pv: 0, loose: 0, vol: 0.55 }, fiddle_tune: { prio: 6, range: 44, ref: 6, send: 0.3, pv: 0, loose: 0, duck: 0.35, vol: 0.7 },
   tack: { ...STEP, prio: 1, range: 14 }, breath: { ...STEP, prio: 1, range: 18, pv: 0.12 },
   whistle_long: { prio: 9, range: 250, ref: 40, send: 0.9, pv: 0, duck: 0.15, loose: 0, vol: 0.8 },
   whistle_short: { prio: 9, range: 250, ref: 40, send: 0.9, pv: 0, duck: 0.1, loose: 0, vol: 0.8 },

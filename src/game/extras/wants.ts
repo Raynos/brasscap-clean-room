@@ -30,6 +30,8 @@ const BAR = { x: 2.18, z: -6.5, top: FLOOR + 1.09 };
 const GLASS = { x: -3, z: -0.62, up: 0.58 };
 
 const { bench: RIM, marker: HILL, trough: WATER, count: BOARD, clock: CLOCK, fireworks: CRATE } = SPOTS;
+/** Up on a box in the ring of dancers (data/town-people.ts). */
+const FIDDLER = { x: 229.9, z: 94.6 };
 /** Its seat over the ground, and how far before the middle of it the feet stand (as on the platform, story/sets/bench.ts). */
 const SEAT = { top: 0.49, feet: 0.52 };
 /** Who lives in Brasscap at each stage of the town, by its own count. */
@@ -179,6 +181,9 @@ export class Wants {
   private posing = false;
   private pumped = -9;
   private readonly rockets: Fireworks;
+  /** The fiddler's: seconds until there is something to play again, and whether the drifter was by. */
+  private bow = 0;
+  private by = false;
   private hour = new Date().getHours();
   private strokes = 0;
   private stroke = 0;
@@ -207,6 +212,11 @@ export class Wants {
       id: `want:${id}`, pos: at(p.x, p.z), radius: 1.9, label: 'The stake', icon: 'town',
       enabled: () => shown(g.state, getWant(id)!) && !hasWant(g.state, id) && !g.horse.mounted,
       use: () => this.offer(id, who),
+    });
+    it.add({
+      id: 'want:tune', pos: at(FIDDLER.x, FIDDLER.z, 1.4), radius: 2.6, label: 'The fiddler', icon: 'star',
+      enabled: () => this.dancing() && shown(g.state, getWant('tune')!) && !g.horse.mounted && (!hasWant(g.state, 'tune') || this.bow <= 0),
+      use: () => (hasWant(g.state, 'tune') ? this.fiddle(true) : this.offer('tune', 'The fiddler')),
     });
     this.rockets = new Fireworks(g, at(CRATE.x, CRATE.z));
     it.add({
@@ -315,6 +325,7 @@ export class Wants {
     this.rest();
     this.rockets.update(dt);
     this.toll(dt);
+    this.reel(dt);
     if (this.note >= 0 && (this.noteT -= dt) <= 0) {
       const [cue, gap] = TUNE[this.note]!;
       g.sound.cue(cue, this.noteAt);
@@ -359,6 +370,29 @@ export class Wants {
     was.mesh.castShadow = false;
     was.mesh.receiveShadow = true;
     g.gfx.scene.add(was.mesh);
+  }
+
+  /** Is there a dance in the street (its last stage: data/town-people.ts), and nobody shooting? */
+  private dancing(): boolean {
+    const g = this.g;
+    return stageOf(g.state.save.quests) === 4 && g.mobs.inCombat <= 0 && !g.story?.director.scene;
+  }
+
+  private fiddle(mine: boolean): void {
+    this.bow = (mine ? 25.5 : 12) + 7;
+    this.g.sound.cue(mine ? 'fiddle_tune' : 'fiddle_reel', this.v.set(FIDDLER.x, this.g.terrain.heightAt(FIDDLER.x, FIDDLER.z) + 1.9, FIDDLER.z), 1);
+  }
+
+  /** The dancers have a reel to dance to; and the drifter's own tune, when it is bought, as they come up. */
+  private reel(dt: number): void {
+    this.bow -= dt;
+    const p = this.g.player.pos;
+    const d = Math.hypot(p.x - FIDDLER.x, p.z - FIDDLER.z);
+    const near = d < 34 && this.dancing();
+    const came = near && !this.by;
+    if (near || d > 60) this.by = near;
+    if (!near || this.bow > 0) return;
+    this.fiddle(came && hasWant(this.g.state, 'tune'));
   }
 
   /** The clock strikes the hours for whoever is in the street. */

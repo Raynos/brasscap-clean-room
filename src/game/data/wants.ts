@@ -59,7 +59,7 @@ export const WANTS: readonly Want[] = [
   w('room', 890, 'mq07', 'Room nine', 'key', HOUSE, 'A door that locks and a window on the street. Yours for good.', 'Room nine is yours.', SOON),
   w('bed', 470, 'mq08', 'A brass bed and a trunk', 'tent', HOUSE, 'A quilt on the one and a good lock on the other. What goes in the trunk stays in it.', 'The bed is made, and the trunk is at its foot.', { needs: 'room', ...SOON }),
   w('wall', 1300, 'mq08', 'A wall for your trophies', 'skull', HOUSE, 'Walnut boards and brass hooks for what you brought down.', 'The wall is up.', { needs: 'room', ...SOON }),
-  w('tune', 700, 'mq13', 'A tune of your own', 'star', 'Annie Mackay, Main Street', 'They took the fiddle. A new one, and a tune on it that nobody else has.', 'Annie has your tune.', SOON),
+  w('tune', 700, 'mq13', 'A tune of your own', 'star', 'The fiddler, Main Street', 'Slow, in three, and nobody else has it. You hear it whenever you come by.', 'The fiddler has your tune.'),
   w('clock', 1600, 'mq07', 'The town clock', 'watch', 'The stakes on Main Street, by the Mesa House', 'Two dials with a lamp behind them. It keeps your time, and strikes the hours.', 'The clock is running.'),
   w('horse', 1850, 'mq03', 'Major, the tall black', 'mount', REED, 'White blaze, Company brand. He threw the officer who had him, and is not sure of you.', 'He is yours. He does not know it yet.', LIVERY),
   w('stake', 6000, 'mq08', 'A stake in the bank', 'coin', 'The bank', 'A tenth of the bank. It pays you back a little at a time.', 'Your name is on the glass.', SOON),
