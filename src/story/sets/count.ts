@@ -16,6 +16,7 @@ import { SAM_ABOARD } from '../drifters';
 import { forge, painted } from '../props/plate';
 import { SmallBook, tag, twoBits } from '../props/count-things';
 import { Hand } from '../props/hand';
+import { HANDS } from '../hands-ahead';
 import { Steam } from '../props/steam';
 import { glaze, metal } from '../props/stuff';
 import { CALLS } from '../roll';
@@ -112,8 +113,7 @@ export class CountSet extends SceneSet {
     this.spaces.set('page', this.page);
     this.flat.quaternion.setFromRotationMatrix(new THREE.Matrix4().set(-1, 0, 0, 0, 0, 0, -1, 0, 0, -1, 0, 0, 0, 0, 0, 1));
     this.page.add(this.flat);
-    const ada = lookFor('larkin');
-    this.finger = new Hand({ skin: ada.skin, sleeve: { col: ada.shirt, from: 0.1 }, size: 0.88 });
+    this.finger = new Hand(HANDS.count());
     this.add(this.finger.root, this.flat);
     this.onAda =[this.lamp([-2.6, 3.0, 0.2], 0xffb070, 4, { on: halt, intensity: 0 }), this.lamp([-5.2, 3.2, 2.4], 0xff8a5a, 3.4, { on: halt, intensity: 0 })];
 

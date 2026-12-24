@@ -11,9 +11,9 @@ import { MOODS } from '../../chars/folk/face';
 import { lookFor } from '../../chars/looks';
 import { MISSION, OCULUS, room as rooms } from '../../world/mission';
 import type { Actor } from '../actors';
-import { drifterOf } from '../drifters';
 import { bell, Ledger } from '../props/book';
 import { Hand } from '../props/hand';
+import { HANDS } from '../hands-ahead';
 import { Pool, shaft } from '../props/pool';
 import { feel, fingerOn } from './pose';
 import { SceneSet } from './set';
@@ -100,8 +100,7 @@ export class BellSet extends SceneSet {
     this.book = new Ledger(this.st.name);
     this.add(this.book.root, desk);
     this.after(() => this.book.dispose());
-    const d = drifterOf(g.state.getFlag('drifter') as number | undefined).look;
-    this.hand = new Hand({ skin: d.skin, sleeve: { col: d.coatCol ?? d.shirt, from: 0.1 }, size: 0.96 });
+    this.hand = new Hand(HANDS.ledger(g.state.getFlag('drifter')));
     this.add(this.hand.root, desk);
     this.onPage = [this.lamp([-0.5, 0.34, -0.3], 0xffb878, 2.0, { on: desk, intensity: 0 }), this.lamp([0.7, 0.5, -0.5], 0xff9a4c, 1.6, { on: desk, intensity: 0, flicker: 0.05 })];
 
