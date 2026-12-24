@@ -78,15 +78,15 @@ function screen(nodes: Block[], eye: Vector3, fr: Frustum): void {
   }
 }
 
-/** Called after the block walk has restored each visible camera layer. */
-export function hideOutside(fr: Frustum, eye: Vector3, roots: Block[]): void {
+/** Called after the block walk has restored each visible camera layer. True if it may have taken any away. */
+export function hideOutside(fr: Frustum, eye: Vector3, roots: Block[]): boolean {
   for (const room of ROOM_BOXES) {
     const { mid, half, front, portals } = room;
     if (!portals || front.x >= 0 || Math.abs(front.z) > 1e-6) continue;
     if (Math.abs(eye.x - mid.x) >= half.x - 0.25 || Math.abs(eye.z - mid.z) >= half.z - 0.25 ||
         eye.y < mid.y - half.y + 0.2 || eye.y >= mid.y + half.y - 0.2) continue;
     // A cutscene or an orthographic view can have a different eye.
-    for (let i = 0; i < 4; i++) if (Math.abs(fr.planes[i]!.distanceToPoint(eye)) > 0.001) return;
+    for (let i = 0; i < 4; i++) if (Math.abs(fr.planes[i]!.distanceToPoint(eye)) > 0.001) return false;
     interior.min.copy(mid).sub(half);
     interior.max.copy(mid).add(half);
     interior.expandByScalar(0.4);
@@ -102,8 +102,9 @@ export function hideOutside(fr: Frustum, eye: Vector3, roots: Block[]): void {
       if (fr.intersectsBox(aperture)) visible.push(p);
     }
     screen(roots, eye, fr);
-    return;
+    return true;
   }
+  return false;
 }
 
 /** The light in every room (render/lit.ts `indoors`): what has been round these walls is warm, and the evening sun on a floor is gold. */

@@ -329,6 +329,8 @@ interface Node {
   kids: Node[];
   /** All that is in it is hidden already (its whole is drawn, or nothing). */
   shut: boolean;
+  /** Of a largest block: wholly out of the last picture's view (0), wholly in it (2), or partly. */
+  side: 0 | 1 | 2;
 }
 
 /** How a group's pieces are made whole: merged meshes of one material, or one geometry's instanced batches. */
@@ -437,7 +439,7 @@ export class Blocks {
     const nest = (pieces: Piece[], level: number, order: Piece[]): Node => {
       const kids = level + 1 < LEVELS.length ? bucket(pieces, LEVELS[level + 1]!.size, this.storeys).map((sp) => nest(sp, level + 1, order)) : [];
       if (!kids.length) order.push(...pieces);
-      return { box: boxOf(pieces), near: LEVELS[level]!.near, pieces: kids.length ? kids.flatMap((k) => k.pieces) : pieces, whole: null, kids, shut: false };
+      return { box: boxOf(pieces), near: LEVELS[level]!.near, pieces: kids.length ? kids.flatMap((k) => k.pieces) : pieces, whole: null, kids, shut: false, side: 1 };
     };
     // Kinds of one material and one layout are drawn from one set of shapes and one list of copies.
     const lots = new Map<string, { n: number; color: boolean; shapes: THREE.BufferGeometry[]; bunch: Bunch | null; used: number }>();
@@ -565,6 +567,7 @@ export class Blocks {
     // (where every picture is looked at with its view just before it is drawn, `see` does this better: once is enough)
     if (!this.framed || this.cam.distanceToSquared(cam) > 36) for (const n of this.roots) this.visit(n, cam, null);
     this.framed = false;
+    this.stale = true;
     this.cam.copy(cam);
     for (const p of this.lone) show(p.o, p.want, p.sees && !p.hid);
   }
@@ -573,6 +576,8 @@ export class Blocks {
   static land: HeightAt | null = null;
   private readonly all: Piece[] = [];
   private next = 0;
+  /** How often all have been gone through. */
+  private round = 0;
   /** Pieces still to ask of before the picture is right for where the camera stood at `asked`. */
   private left = 0;
   private readonly asked = new THREE.Vector3(Infinity, 0, 0);
@@ -592,14 +597,18 @@ export class Blocks {
     const jump = this.next < 0 || this.cam.distanceToSquared(cam) > 36;
     if (this.next < 0) this.next = 0;
     if (jump || this.asked.distanceToSquared(cam) > 0.25) {
-      this.left = this.all.length;
+      this.left = this.all.length * tier.clearIn;
       this.asked.copy(cam);
     }
     if (this.left <= 0) return;
     const n = jump ? this.all.length : Math.ceil(this.all.length / tier.hideIn);
     this.left -= n;
     for (let k = 0; k < n; k++) {
-      const p = this.all[(this.next + k) % this.all.length]!;
+      const at = (this.next + k) % this.all.length;
+      const p = this.all[at]!;
+      // Of what was in plain view only some are asked each round: a clear line is the dear one, looked at all along, and
+      // what goes behind the rock unasked is only drawn a little longer. What was hidden is asked every time.
+      if (tier.clearIn > 1 && !jump && p.by && !p.hid && (at + this.round) % tier.clearIn) continue;
       const far = p.box.distanceToPoint(cam) > LEVELS[LEVELS.length - 1]!.near;
       let hid = far;
       const q = p.pts!;
@@ -616,9 +625,12 @@ export class Blocks {
       }
       p.hid = hid;
     }
+    if (this.next + n >= this.all.length) this.round++;
     this.next = (this.next + n) % this.all.length;
   }
 
+  /** What the pieces want, or where the camera is, may be another than when `see` last went round. */
+  private stale = true;
   /** `see` has been round since the last update. */
   private framed = false;
   /** Where the camera stood at the last update. */
@@ -667,8 +679,16 @@ export class Blocks {
    */
   see(fr: THREE.Frustum): void {
     this.framed = true;
-    for (let i = 0; i < this.roots.length; i++) this.visit(this.roots[i]!, this.cam, fr);
-    hideOutside(fr, this.cam, this.roots);
+    for (let i = 0; i < this.roots.length; i++) {
+      const n = this.roots[i]!;
+      const side = boxInView(fr, n.box);
+      // (nothing asked anew, and all of it as far in the view or out of it as it was: every block in it is as it was)
+      if (!this.stale && side !== 1 && side === n.side) continue;
+      n.side = side;
+      this.visit(n, this.cam, fr);
+    }
+    // (what a room's walls take out of one picture is put back for the next)
+    this.stale = hideOutside(fr, this.cam, this.roots);
   }
 
   /** Every set of far blocks built, for `seeAll`. */
