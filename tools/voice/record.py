@@ -30,10 +30,10 @@ RUN = "bin/speech/run.sh"
 VOX = "--model ~/projects/weights/store/voxcpm2-mlx"
 TAKES = {"vox": 3, "drama": 3}
 # the quests whose words are final: only these are listened to, recorded and cut
-QUESTS = (*range(1, 15), *range(21, 36), *range(41, 45), *range(51, 58), *range(61, 64), *range(71, 103))
-# what is recorded first: the ending's new lines (99); the story; then the rooms off Main Street, the Assay Office (97) after the rest, what is said over things bought (100) and along the road (102); then small talk
+QUESTS = (*range(1, 15), *range(21, 36), *range(41, 45), *range(51, 58), *range(61, 64), *range(71, 104))
+# what is recorded first: the ending's new lines (99); the story; then the rooms off Main Street and the new lines of the first minutes (103), the Assay Office (97) after the rest, what is said over things bought (100) and along the road (102); then small talk
 def turn(n):
-    return -1 if n == 99 else 0 if n < 71 else 1 if n in (95, 96, 98) else 2 if n == 97 else 3 if n in (100, 102) else 9
+    return -1 if n == 99 else 0 if n < 71 else 1 if n in (95, 96, 98, 103) else 2 if n == 97 else 3 if n in (100, 102) else 9
 
 
 # (words that wait for something)
@@ -291,26 +291,38 @@ def check(kind, heard=None):
             picks[l["file"]] = was
             continue
         base, want, best = home[l["voice"]], norm(l["text"]), None
+        # (measured first and listened to after, the likeliest first, until one is as good as they come: hours of listening saved)
+        rows = []
         for wav in sorted(OUT.glob(f"{kind}-*/{l['file']}__t*.wav")):
             key = f"{wav.parent.name}/{wav.name}"
-            if key not in seen:
+            s = seen.get(key, {})
+            if "f0" not in s:
                 if heard:
                     continue
                 f0, secs = pitch(wav)
-                seen[key] = {"heard": hear(wav), "f0": round(f0), "secs": round(secs, 2)}
-            s = seen[key]
+                s |= {"f0": round(f0), "secs": round(secs, 2)}
             if "clip" not in s:
                 s["clip"] = clipped(wav)
-            wrong = errors(want, norm(s["heard"]))
             ratio = s["f0"] / base if base else 0
             pace = len(want) / max(0.1, s["secs"])
             hi = 2.3 if LOUD.search(l["mood"]) or "!" in l["text"] else 1.4
             # (what is called out in a fight, 51 to 63, is far over somebody's talking voice, or a growl under it)
-            lo, hi = (0.62, 3) if int(l["id"].split(".")[0]) > 50 else (0.7, hi)
-            ok = (wrong == 0 or wrong == 1 and l["id"] in NEARLY) and (lo <= ratio <= hi or l["id"] in PITCH_OK or CALLED.match(l["id"]) and not s["f0"]) and s["secs"] >= 0.2 and (len(want) < 4 or 1.3 <= pace <= (5 if l["id"] in ROOM else 4.6)) and s["secs"] / TEMPO.get(l["id"], 1) <= ROOM.get(l["id"], 99) and not abrupt(wav) and s["clip"] < 40
-            score = (not ok, wrong, abs(ratio - (1.3 if hi > 2 else 1)) + abs(pace - 2.7) * 0.1 + min(s["clip"], 40) * 0.01)
+            lo, hi = (0.62, 3) if 50 < int(l["id"].split(".")[0]) < 70 else (0.7, hi)
+            fits = (lo <= ratio <= hi or l["id"] in PITCH_OK or CALLED.match(l["id"]) and not s["f0"]) and s["secs"] >= 0.2 and (len(want) < 4 or 1.3 <= pace <= (5 if l["id"] in ROOM else 4.6)) and s["secs"] / TEMPO.get(l["id"], 1) <= ROOM.get(l["id"], 99) and not abrupt(wav) and s["clip"] < 40
+            rows.append((not fits, abs(ratio - (1.3 if hi > 2 else 1)) + abs(pace - 2.7) * 0.1 + min(s["clip"], 40) * 0.01, key, wav, s, ratio, pace))
+        for unfit, off, key, wav, s, ratio, pace in sorted(rows, key=lambda r: r[:3]):
+            if "heard" not in s:
+                if heard:
+                    continue
+                s["heard"] = hear(wav)
+            seen[key] = s
+            wrong = errors(want, norm(s["heard"]))
+            ok = not unfit and (wrong == 0 or wrong == 1 and l["id"] in NEARLY)
+            score = (not ok, wrong, off)
             if best is None or score < best[0]:
                 best = (score, {"take": key, "ok": ok, "wrong": wrong, "ratio": round(ratio, 2), "pace": round(pace, 1), "secs": s["secs"], "heard": s["heard"]})
+            if ok and not wrong or unfit and best and best[1]["ok"]:
+                break
         if best:
             picks[l["file"]] = {**best[1], "voice": l["voice"], "text": l["text"]}
         cache.write_text(json.dumps(seen, indent=1))
