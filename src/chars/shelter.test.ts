@@ -88,6 +88,35 @@ it('goes through a corner to a doorway, stays inside until twenty seconds after 
   expect(f.anim!.shelter).toBeUndefined();
 });
 
+it('has whoever is on Boot Hill down where they stand from the first of a fight, and up again after', () => {
+  const stages = { street: 4, halt: 4, hill: 4 };
+  const foe = { aggro: true, dead: false, wpos: new Vector3(152,250,260) };
+  const g = {
+    player:{pos:new Vector3(152,250,239)}, gfx:{scene:new Group()},rpg:{talkPartner:null},
+    train:{s:12,speed:0,length:25,haltS:0,path:{length:500}},
+    world:{dresser:{stages,now:()=>true}},
+    terrain:{heightAt:()=>250.2},physics:{groundY:()=>250.2,lineOfSight:()=>true},mobs:{inCombat:1,list:[foe]},time:0,
+  } as unknown as Game;
+  const town = new TownLife(g,{add:()=>({})} as unknown as Tags);
+  town.drifters.length = 0;
+  const frames = (n:number) => { for(let i=0;i<n;i++) town.update(1/60); };
+  frames(30);
+  const f = town.folk.find(({part})=>part?.id==='visits-amos')!;
+  const { root } = f.human!;
+  expect(f.out).toBe(true);
+  expect(root.position.distanceTo(new Vector3(f.part!.at.x,250.2,f.part!.at.z))).toBeLessThan(.01);
+  expect(f.anim!.isPlaying('cower')).toBe(true);
+  expect(town.folk.some(({part,out})=>out && part?.place==='halt')).toBe(false);
+  foe.wpos.x = 400; // (still a fight, but a long way off)
+  frames(5*60+30);
+  expect(f.anim!.isPlaying('cower')).toBe(false);
+  expect(f.anim!.isPlaying('bowed')).toBe(true);
+  stages.hill = 3;
+  frames(2);
+  expect(f.out).toBe(false);
+  expect(root.visible).toBe(false);
+});
+
 it('keeps the dealer seated and looks over the table before returning to the cards', () => {
   const mark = {job:'cards' as const, position:{x:0,y:0,z:0},facing:0,surfaceHeight:.768,clearance:.54};
   const crew = new ShopWorkers([mark]), room = new Group(), eye = new Vector3(3,0,2);

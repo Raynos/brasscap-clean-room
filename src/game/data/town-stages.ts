@@ -66,6 +66,8 @@ export const STANDS = {
     'depot-open': [3, 4],
     'doc-worn': [1, 1],
     'doc-fresh': [2, 4],
+    'guns-half': [2, 2],
+    'guns-fresh': [3, 4],
     'undertaker': [1, 3],
     'carpenter': [4, 4],
     // in the street itself
@@ -85,6 +87,28 @@ export const STANDS = {
     'bakery-lot': [3, 3],
     'school': [4, 4],
     'school-lot': [3, 3],
+  }),
+  ...span('halt')({
+    'halt-lamps-dark': [1, 1],
+    'halt-lamps-lit': [2, 4],
+    'halt-held': [1, 1],
+    'halt-signal-stop': [1, 2],
+    'halt-signal-clear': [3, 4],
+    'halt-roof-half': [2, 2],
+    'halt-roof': [3, 4],
+    'halt-camp': [2, 2],
+    'halt-line': [3, 4],
+    'halt-cloth': [3, 3],
+    'halt-home': [4, 4],
+  }),
+  ...span('hill')({
+    'hill-held': [1, 1],
+    'hill-amos': [2, 4],
+    'hill-hands': [2, 3],
+    'hill-lamps': [3, 4],
+    'hill-chapel-frame': [3, 3],
+    'hill-chapel': [4, 4],
+    'hill-crew': [4, 4],
   }),
 } satisfies Record<string, When>;
 export type StandKey = keyof typeof STANDS;

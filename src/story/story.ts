@@ -44,7 +44,7 @@ import { recap } from './recap';
 import { atEnd, HOME_BY_THE_RIM, SAID_AT, startWalk, stepWalk, type Step, type Walk } from './walk';
 import { Hat, HAT_LIES, under } from './props/hat';
 import { makeSet } from './sets';
-import { FALLS, KNOCK } from './sets/marks';
+import { FALLS, HOMECOMING, KNOCK } from './sets/marks';
 import { inNave } from './sets/deacon';
 import { hatLies } from './sets/dollar';
 import { onLanding } from './sets/hobb';
@@ -175,6 +175,7 @@ export class Story implements System, Stage {
     bus.on('npc:talked', ({ npcId }) => {
       if (npcId === 'amos' && g.state.getFlag('name') === undefined) this.wantName = true;
     });
+    bus.on('quest:completed', ({ questId }) => { if (questId === 'mq13') this.wantHome = true; });
     bus.on('mount:changed', ({ mounted }) => { if (mounted) this.page.hush('mount'); });
     bus.on('player:damaged', () => (this.quiet = 0));
     bus.on('quest:objective', ({ questId, objective }) => {
@@ -212,6 +213,8 @@ export class Story implements System, Stage {
     });
   }
   private wantName = false;
+  /** Ada has paid for all of it, and the street has not been seen yet. */
+  private wantHome = false;
   private dropping = false;
 
   // ------------------------------------------------------------ for the rest
@@ -851,6 +854,10 @@ export class Story implements System, Stage {
       this.wantRecap = false;
       return void this.recapPage();
     }
+    if (this.wantHome) {
+      this.wantHome = false;
+      return this.homecoming();
+    }
     if (this.wantName) {
       this.wantName = false;
       return void this.namePage();
@@ -1037,6 +1044,20 @@ export class Story implements System, Stage {
     this.beside('larkin');
     this.later(0.5, () => this.page.black(0, 1.2));
     this.later(14, () => g.train.hold('story', null));
+  }
+
+  /** Black, and up on Main Street with everybody home: it changed for the last time in the dark. */
+  private homecoming(): void {
+    const g = this.g;
+    if (!this.fadeTo('homecoming', 2.4, () => {
+      const { x, z, yaw } = HOMECOMING.you;
+      g.player.teleport(x, g.terrain.heightAt(x, z) + 0.05, z, yaw);
+      g.cam.yaw = yaw;
+      g.cam.pitch = 0.04;
+      g.townStage.cut();
+      this.page.black(0, 1.4);
+    })) return;
+    this.page.black(1, 0.9);
   }
 
   // ------------------------------------------------------------ pages

@@ -30,6 +30,8 @@ import { buyCarStage, CAR_STAGES, railwayCarStage } from '../game/extras/car';
 import { buyFit, FITS, fitName, fittings, fittedGun } from '../game/extras/fittings';
 import { formatClock } from '../game/extras/logic';
 import type { AnyItemDef, GearDef, ItemDef, WeaponClass, WeaponDef } from '../game/defs';
+import { tackOf } from '../game/data/tack';
+import { stageOf } from '../game/data/town-stages';
 import { BAG_UPGRADE_SLOTS, getDef, getNpc, getShop, getSkill, RARITY_COLOR, RARITY_NAME } from '../game/data';
 import type { Conversation, IQuestLog, QuestView, Waypoint } from '../game/quests/types';
 import { armorReduction, weaponBaseHit, weaponDps } from '../game/rules/combat';
@@ -397,6 +399,7 @@ function effectLines(d: ItemDef): string[] {
   }
   const bag = BAG_UPGRADE_SLOTS[d.id];
   if (bag) out.push(`Adds <b>${bag}</b> saddlebag slots`);
+  if (tackOf(d.id)) out.push('Worn by the mare, for all to see');
   if (d.cooldown) out.push(`Cooldown ${d.cooldown} s`);
   return out;
 }
@@ -1780,7 +1783,7 @@ export class Panels {
           : `<button type="button" class="pb ghost" data-act="drop" data-arg="${this.selBag}">Drop</button>`;
       if (def.type === 'item') {
         const usable = def.kind === 'consumable' || BAG_UPGRADE_SLOTS[def.id] !== undefined;
-        const lbl = BAG_UPGRADE_SLOTS[def.id] !== undefined ? 'Fit to saddle' : 'Use';
+        const lbl = BAG_UPGRADE_SLOTS[def.id] !== undefined ? 'Fit to saddle' : tackOf(def.id) ? 'Put on her' : 'Use';
         foot = drop + (usable ? `<button type="button" class="pb pri grow" data-act="use" data-arg="${def.id}">${lbl}</button>` : `<p class="note grow">${def.kind === 'quest' ? 'Needed for a quest' : 'Sell it to a trader'}</p>`);
       } else {
         const lock = reqLevel(def) > st.level;
@@ -2533,13 +2536,13 @@ export class Panels {
     const receipt = (n: number, unit: number) =>
       `<div class="receipt"><span>${n} × $${Math.abs(unit)}</span><b>$${st.money} → $${st.money + unit * n}</b></div>`;
     if (tab === 'buy') {
-      const stock = shopStock(this.shop.id, st.level, true);
+      const stock = shopStock(this.shop.id, st.level, true, stageOf(st.save.quests));
       for (const l of stock) {
         const cant = l.price > st.money;
         list += `<button type="button" class="row stk ${l.locked ? 'locked' : ''} ${cant ? 'cant' : ''} ${this.shop.sel === l.id ? 'on' : ''}" data-act="stock" data-arg="${l.id}">${tile(l.def, {
           level: st.level,
         })}<span class="rw-t"><b style="color:${RARITY_COLOR[l.def.rarity]}">${esc(l.def.name)}</b><small>${stockSummary(l.def, st)}</small></span>${
-          l.locked ? `<span class="lv">${icon('lock')}Lv ${l.level}</span>` : coin(l.price, cant ? 'bad' : '')
+          l.locked ? `<span class="lv">${icon('lock')}${l.wait ? 'Later' : `Lv ${l.level}`}</span>` : coin(l.price, cant ? 'bad' : '')
         }</button>`;
       }
       if (!stock.length) list = this.emptyHtml('coin', 'Sold out', 'Nothing for sale today.');
@@ -2551,7 +2554,7 @@ export class Panels {
         const stack = line.def.type === 'item' && line.def.stack > 1;
         detail = this.itemCard(line.def, { compare: targetSlot(line.def, st), price: `<span>Price ${coin(line.price)}${stack ? ' each' : ''}</span>` });
         const why = line.locked
-          ? `Level ${line.level} needed`
+          ? line.wait ?? `Level ${line.level} needed`
           : total > st.money
             ? 'Not enough money'
             : st.inv.spaceFor(line.id) < n
