@@ -92,6 +92,8 @@ export class CountSet extends SceneSet {
     const halt = this.spaces.get('halt')!;
     halt.updateWorldMatrix(true, false);
     this.hideDrifter();
+    g.extras?.activities.showPosts(false);
+    this.after(() => g.extras?.activities.showPosts(true));
 
     // ---- the row: whoever answers is a body of their own, in front; the rest stand behind them by fours
     const rest: Call[] = [];
@@ -173,9 +175,9 @@ export class CountSet extends SceneSet {
     // Morning. The canyon has no sun in it yet, but the sky over it is white: it comes down on their faces, from over the
     // lens's shoulder, and goes along the row with it. The Halt's own lamps are nearly out.
     this.worldLamps(halt.position, 30)(0.1);
-    this.lamp([ROW.lens - 1.6, DECK + 4.4, 2.6], 0xfff0d8, 13, { on: this.lens, intensity: 0.95 });
-    this.lamp([ROW.lens - 0.6, DECK + 3.4, -3.4], 0xcfe0ff, 11, { on: this.lens, intensity: 0.5 });
-    this.grade({ eye: 1, exposure: 1, dust: 0, bloom: 0.16, desat: 0.1, sun: [5.2, 4.5, 3.4], sky: [0.92, 0.98, 1.16], ground: [0.74, 0.62, 0.52] });
+    this.lamp([ROW.lens - 1.6, DECK + 4.4, 2.6], 0xf2f4ff, 13, { on: this.lens, intensity: 1.05 });
+    this.lamp([ROW.lens - 0.6, DECK + 3.4, -3.4], 0xb8d0ff, 11, { on: this.lens, intensity: 0.6 });
+    this.grade({ eye: 1, exposure: 1.06, dust: 0, bloom: 0.12, desat: 0.08, sun: [4.6, 4.7, 4.6], sky: [0.86, 1.16, 1.78], ground: [0.56, 0.64, 0.78] });
   }
 
   /**
@@ -323,7 +325,7 @@ export class CountSet extends SceneSet {
     if (mine) {
       const after = ease(t, length + 0.7, length + 2.1);
       const up = ease(t, you + 0.5, you + 1.5);
-      feel(pl.human, { browUp: 0.55 + 0.2 * after, browOutL: 0.2, browOutR: 0.2, wide: 0.12 * up, press: 0.12 * (1 - ease(t, length, length + 0.2)), smileL: 0.42 * after, smileR: 0.36 * after, squint: 0.3 * after }, [0, -0.16 + 0.2 * up]);
+      feel(pl.human, { browDownL: -0.75, browDownR: -0.75, frown: -0.3, browUp: 0.5 + 0.2 * after, browOutL: -0.15, browOutR: -0.15, wide: 0.1 * up, press: 0.12 * (1 - ease(t, length, length + 0.2)), smileL: 0.42 * after, smileR: 0.36 * after, squint: 0.3 * after }, [0, -0.16 + 0.2 * up]);
     }
   }
 

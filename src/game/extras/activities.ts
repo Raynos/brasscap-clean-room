@@ -608,6 +608,11 @@ export class Activities {
     return Math.hypot(p.x - run.def.start.x, p.z - run.def.start.z) > s + 2;
   }
 
+  /** The lantern posts where they start, in the picture or out of it (a scene on ground where one stands). */
+  showPosts(on: boolean): void {
+    this.postBatch.mesh.scale.setScalar(on ? 1 : 0.0001);
+  }
+
   update(dt: number): void {
     const g = this.g;
     const p = g.player.pos;

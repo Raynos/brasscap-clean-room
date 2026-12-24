@@ -247,7 +247,7 @@ export const SCENES: readonly SceneDef[] = [
     shots: [
       // the wheel, and it stops; everybody, in one row; and Ada opens the book
       { t: 0, frame: ['train'], laid: { in: 'engine', from: [-2.4, 0.5, 3.0], look: [-0.95, 1.0, -1.5], sway: 0.003 }, fov: 40, tall: { fov: 56 } },
-      { t: 2.3, frame: ['row'], laid: { in: 'halt', from: [-6, 4.4, 14.5], look: [-3.3, 1.5, 0], to: [-5.9, 4, 13], sway: 0.003 }, fov: 42, tall: { fov: 60 } },
+      { t: 2.3, frame: ['row'], laid: { in: 'halt', from: [-5.7, 3.5, 11.6], look: [-3.5, 1.9, 0], to: [-5.6, 3.3, 10.7], sway: 0.003 }, fov: 44, tall: { fov: 62 } },
       { t: COUNT.first - 1.7, frame: ['larkin+1.5'], laid: { in: 'halt', from: [-4.95, 2.62, 0.2], look: [-7.3, 2.55, -0.6], to: [-5.1, 2.62, 0.1], sway: 0.004 }, fov: 30, focus: 'larkin+1.6', open: 0.5, tall: { fov: 42 } },
       // along the row, as they are called: the lens is in a place of its own that goes with the names (sets/row.ts)
       { t: COUNT.first + 0.8, frame: ['row'], laid: { ...ALONG }, fov: 36, tall: { fov: 48 } },
@@ -259,7 +259,7 @@ export const SCENES: readonly SceneDef[] = [
       { t: COUNT.sam + COUNT.samHere - 0.4, frame: ['sam+1.5'], laid: { in: 'halt', from: [-6.05, 2.76, -3.65], look: [-6.42, 2.74, -2.36], sway: 0.003 }, fov: 30, focus: 'sam+1.6', open: 0.4, tall: { fov: 40 } },
       // the last line in the book; and whose it is
       { t: COUNT.more - 0.1, frame: ['book'], laid: { in: 'page', from: [-0.03, -0.005, -0.34], look: [-0.05, -0.02, 0], to: [-0.045, -0.045, -0.26], lookTo: [-0.055, -0.052, 0], sway: 0.002 }, fov: 32, focus: 'book', open: 0.12, tall: { fov: 46 } },
-      { t: COUNT.you, frame: ['you+1.5'], laid: { in: 'halt', from: [-5.95, 2.83, 2.05], look: [-4.8, 2.83, 2.7], to: [-5.72, 2.83, 2.18], sway: 0.003 }, fov: 21, focus: 'you+1.6', open: 1, tall: { fov: 27 } },
+      { t: COUNT.you, frame: ['you+1.5'], laid: { in: 'halt', from: [-5.95, 2.79, 2.05], look: [-4.8, 2.76, 2.7], to: [-5.76, 2.79, 2.16], sway: 0.003 }, fov: 21, focus: 'you+1.6', open: 1, tall: { fov: 27 } },
       // nothing at all; then back over the river, and up: the Halt, all of the wall, and what stands on it
       { t: COUNT.length + COUNT.face + COUNT.nothing - 0.2, frame: ['train'], laid: { in: 'world', from: [262, 24, 234], look: [262, 21, 204], to: [250, 264, 376], lookTo: [240, 226, 118], fovTo: 48 }, fov: 50, tall: { laid: { fovTo: 60 }, fov: 58 } },
     ],

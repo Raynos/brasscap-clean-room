@@ -32,13 +32,24 @@ export function placeOf(i: number): number {
 /** Where Sato stands: past the last of his eleven. */
 export const SATO_AT = placeOf(living + 11) - 0.35;
 
+/** The place abreast of a part of a call. (The last of the living is not left while his name is up: it is under the next that the lens goes on, to where there is nobody.) */
+function abreast(i: number): number {
+  const last = placeOf(living - 1);
+  if (i < living - 1) return placeOf(i);
+  if (i < living) return last;
+  const first = placeOf(living);
+  if (i >= living + 1) return placeOf(i);
+  const k = i - living;
+  return k < 0.5 ? last + (first - last) * k * 2 : first + (placeOf(living + 1) - first) * (k - 0.5) * 2;
+}
+
 /** Where the lens is along the platform at `t`: abreast of whoever is up, a little before the name, and never in a hurry. */
 export function lensAt(t: number): number {
   let sum = 0;
   let weight = 0;
   for (let k = -6; k <= 6; k++) {
     const w = Math.exp(-(k * k) / 14);
-    sum += w * placeOf(Math.min(alongAt(t + 0.35 + k * 0.28), living + 11));
+    sum += w * abreast(Math.min(alongAt(t + 0.35 + k * 0.28), living + 11));
     weight += w;
   }
   return sum / weight;
