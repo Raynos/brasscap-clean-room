@@ -193,6 +193,13 @@ try {
     await tap('Digit1');
     for (let i = 0; i < 6; i++) { f = await foe(); if (f && f[0] > 2.5) await go(f[2], f[3], 1.5, 2); await click(); await sleep(300); }
   }
+  if (parts.includes('guns')) for (const id of opt('guns', 'pick_silvertooth,rev_ash_and_ember,lever_queensbane,coach_boiler_double,buffalo_thunderclap').split(',')) {
+    await phase(`gun ${id}`);
+    await P.eval(`(() => { const st = __bc.game.state; st.save.level = 20; st.giveItem('${id}'); return JSON.stringify(st.equip('${id}')); })()`); await sleep(300);
+    await tap(/^(knife|sabre|hatchet|pick|maul)/.test(id) ? 'Digit1' : 'Digit2'); await sleep(400);
+    for (const type of ['mousePressed', 'mouseReleased']) { await P.send('Input.dispatchMouseEvent', { type, x: 240, y: 150, button: 'left', clickCount: 1 }); await sleep(120); }
+    await sleep(500);
+  }
   if (parts.includes('blast')) { await phase('dynamite'); await tap('KeyG', 300); await sleep(3200); await phase('skills'); await tap('KeyQ'); await sleep(900); await tap('KeyE'); await sleep(1200); await tap('KeyT'); await sleep(1000); }
   if (parts.includes('scene')) for (const id of opt('scene', 'ledger').split(',')) {
     await phase(`scene ${id}`);

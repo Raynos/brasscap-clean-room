@@ -1,6 +1,6 @@
 // Does anything come late? What is new to the picture is drawn a few frames late if it is small and far (render/firsts.ts);
 // what the player looks at or fights may not be. Each part brings in something new and keeps a picture every tenth frame.
-//   node docs/v3/checks/arrivals.mjs [--only=new,gallop,guns,foes,talk,scene,travel] [--q=] [--tag=x] [--screen=desktop] [--slow=4]
+//   node docs/v3/checks/arrivals.mjs [--only=new,gallop,guns,foes,talk,scene,travel] [--q=] [--tag=x] [--screen=desktop] [--slow=4] [--bare]
 // Says, for each part: what had no program when it had to be drawn (`held a frame`), the longest frame, and the console.
 // Pictures: .shots/checks/arrivals/<tag>/<part>.jpg, in rows of six from the top left.
 import { execFileSync } from 'node:child_process';
@@ -60,6 +60,7 @@ try {
     console.log(`ready in ${Date.now() - t0} ms, load ${load()}`);
   }
   await P.eval(readFileSync(join(HERE, 'kit.js'), 'utf8'));
+  if (has('bare')) await P.eval(`(() => { const e = document.createElement('style'); e.textContent = '#ui { visibility: hidden !important } #ui * { visibility: inherit !important }'; document.head.append(e); return 1; })()`); // (at a small size the action bar is over the gun)
   await P.slow(Number(opt('slow', 1)));
   if (parts.includes('gallop')) {
     await P.eval(`(() => { const g = __bc.game, k = __k; k.at(300, k.ground(300, 82) + 0.1, 82, -Math.PI / 2); return 1; })()`);
