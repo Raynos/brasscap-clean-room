@@ -12,6 +12,22 @@ import type { V3 } from '../props/joinery';
 type Section = [rim: V3, foot: V3];
 type Seat = { p: Vector3; normal: Vector3; across: Vector3 };
 
+/**
+ * The rounded normal at each corner of a bank, by the faces that meet there: the ground's material asks it what is rock
+ * and what is sand (base/mat.ts). (Every corner said "level" once, so a face as steep as a cliff was painted as flat
+ * sand, seen edge on: a pale smooth sheet between good rock on both sides.)
+ */
+export function lieOf(points: readonly Vector3[], faces: readonly number[]): Int8Array {
+  const sum = points.map(() => new Vector3());
+  for (let i = 0; i < faces.length; i += 3) {
+    const [a, b, c] = [faces[i]!, faces[i + 1]!, faces[i + 2]!];
+    const n = points[b]!.clone().sub(points[a]!).cross(points[c]!.clone().sub(points[a]!));
+    if (n.y < 0) n.negate();
+    for (const k of [a, b, c]) sum[k]!.add(n);
+  }
+  return new Int8Array(sum.flatMap((n) => [...n.normalize().multiplyScalar(127).toArray().map(Math.round), 4]));
+}
+
 export function bank(d: Dresser, sections: Section[], seed: number) {
   const r = new Rng(seed);
   const h = (x: number, z: number) => d.ground.heightAt(x, z);
@@ -36,17 +52,19 @@ export function bank(d: Dresser, sections: Section[], seed: number) {
       if (i >= n && i % n) faces.push(i - n - 1, i - 1, i - n, i, i - n, i - 1);
     }
   }
-  // Lay the floor's own sand map across the fan. The windblown surface
-  // takes a soft normal, with less open sky up under the scarp. Match the
-  // four baked attributes along the toe (ambient, shine, soil type, tone).
+  // Lay the floor's own map across the fan, with less open sky up under the
+  // scarp. Match the four baked attributes along the toe (ambient, shine,
+  // soil type, tone).
   const pos = new Float32Array(points.flatMap(p => p.toArray()));
-  const att = new Uint8Array(points.length * 4), sn = new Int8Array(points.length * 4);
+  const att = new Uint8Array(points.length * 4);
+  const index = new Uint32Array(faces);
+  const sn = lieOf(points, faces);
   for (let i = 0; i < points.length; i++) {
     const t = Math.floor(i / n) / rows;
     att.set([Math.round(174 + t * 61), 21, 0, 112], i * 4);
-    sn.set([0, 127, Math.round((1 - t) * 21), 4], i * 4);
+    // (the toe feathers into level sand)
+    if (t === 1) sn.set([0, 127, 0, 4], i * 4);
   }
-  const index = new Uint32Array(faces);
   d.aprons.push({ pos, att, sn, index });
   d.physics.addTrimesh(pos, index);
 

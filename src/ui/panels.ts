@@ -700,6 +700,56 @@ export class Panels {
     this.show(was === null);
   }
 
+  /**
+   * Every sheet painted once behind the loading screen, `cover`. The browser writes itself a program for each new way of
+   * painting (a rounded corner, a soft shadow, the blur behind the sheet), and the first opening of the map waited 200 to
+   * 600 ms for them, that of the bags 200 more.
+   */
+  async rehearse(cover: HTMLElement, most = 1500): Promise<void> {
+    if (!cover.isConnected || cover.classList.contains('front') || this.isOpen) return;
+    const end = performance.now() + most;
+    const painted = () => new Promise<void>((r) => {
+      const late = setTimeout(r, 400); // (a page nobody looks at paints nothing)
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        clearTimeout(late);
+        setTimeout(r);
+      }));
+    });
+    // (what lies under something solid is not painted at all: a thousandth short of it, and nobody can see that;
+    // and at once, since the cover fades by a transition of its own)
+    cover.style.transition = 'none';
+    cover.style.opacity = '0.999';
+    this.root.inert = true;
+    try {
+      this.root.classList.add('open');
+      for (const m of ['map', 'bags', 'character', 'quests', 'pause'] as const) {
+        this.mode = m;
+        this.render(true);
+        if (m === 'map') {
+          this.mapFit = this.mapDirty = true;
+          this.drawMap();
+        }
+        await painted();
+        if (performance.now() > end) break;
+      }
+    } catch (e) {
+      console.warn('panels: not rehearsed', e);
+    } finally {
+      this.mode = null;
+      this.riderCanvas = undefined;
+      this.body.replaceChildren();
+      // (gone at once: fading as it goes, it would be seen when the screen lifts)
+      this.root.classList.add('at-once');
+      this.root.classList.remove('open');
+      void this.sheet.offsetWidth;
+      this.root.classList.remove('at-once');
+      this.root.inert = false;
+      cover.style.opacity = '';
+      void cover.offsetWidth;
+      cover.style.transition = '';
+    }
+  }
+
   openShop(shopId: string, npcId: string): void {
     if (this.talk) this.endTalk(false);
     const was = this.mode;

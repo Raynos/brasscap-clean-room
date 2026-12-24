@@ -224,6 +224,16 @@ function lining(m: MeshBuilder): void {
       side(m, [at(u, ya, 0.05), at(v, ya, 0.05), at(v, yb, 0.05), at(u, yb, 0.05)], [-inn[0], 0, -inn[2]], shade(STONE_D, 0.3));
     }
   }
+  // The rock was cut wider than the shaft, and square: by the ring one looked past the stones into the dark, and at a chink
+  // of sky. A collar of flags closes it, two deep; where the rock comes lower than they lie they are in it, out of sight.
+  for (const [k, r0, r1] of [[0, 1.24, 2.0], [1, 1.97, 2.9]] as const) for (let i = 0; i < n; i++) {
+    const [u, v] = [((i + k * 0.5) / n) * TAU + 0.012, ((i + k * 0.5 + 1) / n) * TAU - 0.012];
+    const y = y0 + 0.16 + 0.05 * k;
+    const p = (a: number, r: number): V3 => [Math.sin(a) * r, y, Math.cos(a) * r];
+    const c = shade(mixCol(R(k * 7 + i * 3.7) > 0.5 ? STONE : STONE_D, WET, 0.3), 0.62 + 0.24 * R(i * 1.9 + k));
+    side(m, [p(u, r0), p(v, r0), p(v, r1), p(u, r1)], [0, -1, 0], [c, shade(c, 1.1), shade(c, 0.86), shade(c, 0.8)]);
+  }
+  for (let i = 0; i < n; i++) side(m, [0, 1, 2, 3].map((j): V3 => { const a = ((i + (j === 1 || j === 2 ? 1 : 0)) / n) * TAU; const r = j < 2 ? 1.2 : 2.95; return [Math.sin(a) * r, y0 + 0.24, Math.cos(a) * r]; }) as [V3, V3, V3, V3], [0, -1, 0], shade(STONE_D, 0.18));
   m.grainPop();
 }
 

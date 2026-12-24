@@ -55,7 +55,7 @@ function bit(o: THREE.Mesh): THREE.Mesh {
 
 /** Small things of one stuff are drawn together, a large one by itself (render/bunch.ts), and those are two programs: a bit of each stuff,
  *  drawn both ways. (What has a place in the order is drawn by itself.) */
-function* bothWays(root: THREE.Object3D): Generator<THREE.Object3D> {
+export function* bothWays(root: THREE.Object3D): Generator<THREE.Object3D> {
   const done = new Set<string>();
   for (const o of root.getObjectsByProperty('isMesh', true) as THREE.Mesh[]) {
     const m = o.material as THREE.Material & { isMeshStandardNodeMaterial?: boolean };
@@ -86,6 +86,22 @@ function* thin(root: THREE.Object3D): Generator<THREE.Object3D> {
   }
 }
 
+/** What a body carries that is no body itself, the iron in the holster and on the back, as it is while its owner fades. */
+export function fadedThings(root: THREE.Object3D): THREE.Group {
+  const out = new THREE.Group();
+  const done = new Set<THREE.Material>();
+  for (const o of root.getObjectsByProperty('isMesh', true) as THREE.Mesh[]) {
+    const from = o.material as THREE.ShaderMaterial;
+    if ((o as Partial<THREE.SkinnedMesh>).isSkinnedMesh || Array.isArray(from) || done.has(from) || !(from as { isNodeMaterial?: boolean }).isNodeMaterial || !from.uniforms?.uOpacity) continue;
+    done.add(from);
+    const mat = from.clone();
+    mat.uniforms = from.uniforms;
+    thinLit(mat, true);
+    out.add(new THREE.Mesh(o.geometry, mat));
+  }
+  return out;
+}
+
 /** The drifter, piece by piece, as he is seen from behind and as he fades when the lens comes close: with the lens at his eyes he is
  *  out of the picture, and calling the mare, which puts it behind him, asked for all of him in one frame. */
 function* drifter(g: Game): Generator<THREE.Object3D> {
@@ -100,6 +116,8 @@ function* drifter(g: Game): Generator<THREE.Object3D> {
     yield one;
   }
   yield* thin(root);
+  yield* bothWays(root);
+  yield* bothWays(fadedThings(root));
 }
 
 /** A gunman of the Tin Hand, before their file is in: their cloth, on the drifter's shape (all gangs have one set of programs). */

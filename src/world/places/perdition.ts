@@ -1970,7 +1970,7 @@ function leavings(d: Dresser, keep: KeepOut[]): void {
         m.pop();
       }
       for (const sx of [-1, 1]) {
-        trod(m, [sx * 0.78, -0.05, 0.1], [sx * 0.78, -1.9 - sx * 0.5, 2.6 + sx * 0.6], 0.07, 0.05, TIMBER);
+        trod(m, [sx * 0.78, 0.02, -0.55], [sx * 0.78, -1.9 - sx * 0.5, 2.6 + sx * 0.6], 0.07, 0.05, TIMBER);
         m.rod([sx * 0.85, -0.5, -0.05], [sx * 0.85, 1.15, -0.05], 0.07, 0.06, 5, WEATHER, 0);
       }
       // barred with two boards and a rag
@@ -1988,14 +1988,19 @@ function leavings(d: Dresser, keep: KeepOut[]): void {
         true,
       );
       // what is left of the rest, on the ledge below
-      const by = g.heightAt(SX + 0.4, SZ + 3.4) - sy;
+      // (each timber on the ground under its own two ends: at one height for all they hung in front of the cliff)
+      const by = (x: number, z: number): number => g.heightAt(SX + x, SZ + z) - sy;
       const rng = new Rng(31337);
       for (let k = 0; k < 9; k++) {
         const x0 = (rng.next() - 0.5) * 2.6;
         const z0 = 2.6 + rng.next() * 2.2;
         const a = rng.next() * Math.PI;
         const l = 0.6 + rng.next() * 1.0;
-        trod(m, [x0 - Math.cos(a) * l, by + 0.06 + rng.next() * 0.3, z0 - Math.sin(a) * l * 0.5], [x0 + Math.cos(a) * l, by + 0.06 + rng.next() * 0.5, z0 + Math.sin(a) * l * 0.5], 0.05, 0.05, shade(k % 2 ? WEATHER : TIMBER, 0.7 + 0.4 * rng.next()));
+        const [xa, za, xb, zb] = [x0 - Math.cos(a) * l, z0 - Math.sin(a) * l * 0.5, x0 + Math.cos(a) * l, z0 + Math.sin(a) * l * 0.5];
+        const [ya, yb] = [by(xa, za) + 0.02 + rng.next() * 0.05, by(xb, zb) + 0.02 + rng.next() * 0.05];
+        const col = shade(k % 2 ? WEATHER : TIMBER, 0.7 + 0.4 * rng.next());
+        // (one that would stand on end is one that slid off)
+        if (Math.abs(ya - yb) < 1.6 * l) trod(m, [xa, ya, za], [xb, yb, zb], 0.05, 0.05, col);
       }
     },
     sy,

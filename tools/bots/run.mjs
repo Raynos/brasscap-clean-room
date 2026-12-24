@@ -2,7 +2,7 @@
 // run as player.sh, by the checks' own Chrome (docs/v3/checks/lib/chrome.mjs),
 // so it can be small, muted, and stopped by its PID.
 //   JUDGE_URL=http://127.0.0.1:5365/ node tools/bots/run.mjs [--minutes=240] [--save=file] [--tag=whole] [--screen=small|phone] [--also=sq_old_thunder]
-// --also: side quests to do after the thirteenth. Without --save it is a new game from the title. In .shots/run/<tag>/: log.txt (what the bot says, the page's
+// --also: side quests to do after the thirteenth. --jump=mq13.3: over the side of the train once, on that step. Without --save it is a new game from the title. In .shots/run/<tag>/: log.txt (what the bot says, the page's
 // own console, everything new a player met), <step>.json (the game's save at each new step), stall-*.jpg.
 // At the end: a table of the quests, and every gap over a minute with nothing new in it.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -76,7 +76,7 @@ async function begin(save) {
   say(`== ${new Date().toLocaleString('sv')} ${save ?? 'a new game'} on ${await (await fetch(BASE + '__dist')).text()}, browser ${B.pid}`);
   if (P.touch) await P.eval(THUMBS);
   await P.eval(DIARY + ', 1').catch(() => P.eval(DIARY));
-  await P.eval(`window.__plo = ${JSON.stringify({ also: arg('also', '').split(',').filter(Boolean) })}, 1`);
+  await P.eval(`window.__plo = ${JSON.stringify({ also: arg('also', '').split(',').filter(Boolean), jump: arg('jump', '') })}, 1`);
   await P.eval(BOT);
   begun = secs();
 }

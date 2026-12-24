@@ -4,7 +4,7 @@
 // do" is a stretch in which neither the boss nor any of its people can be hit
 // from where he stands or walked to (under the ground, shut to blows, gone, or
 // out of sight past 45 m).
-//   node docs/v3/checks/bosses.mjs [deacon|bess|hobb|crowe|thunder|lou|queen ...] [--screen=phone] [--roll=0.5] [--max=300]
+//   node docs/v3/checks/bosses.mjs [deacon|bess|hobb|crowe|thunder|lou|queen ...] [--screen=phone] [--roll=0.5] [--max=300] [--lvl=20]
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { HERE, launch, load } from './lib/chrome.mjs';
@@ -36,7 +36,8 @@ const B = await launch();
 for (const s of ['SIGINT', 'SIGTERM']) process.on(s, async () => { await B.close(); process.exit(130); });
 try {
   for (const name of want.length ? want : Object.keys(FOES)) {
-    const F = FOES[name];
+    const F = { ...FOES[name] };
+    if (opt('lvl')) F.lvl = Number(opt('lvl'));
     const P = await B.page({ screen: SCREEN });
     try {
       await P.open(`play&opening=none&lvl=${F.lvl}&gear`);
