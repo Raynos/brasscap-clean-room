@@ -1,7 +1,7 @@
 // The set pieces of a boss as a strip of pictures, on the frame clock: how it
 // comes in, the turn, the moment and the last blow, one row a phone, one a desk.
-//   node docs/v3/checks/boss-strip.mjs bess|thunder|hobb|lou [--screen=phone|desktop] [--from=turn|cross|finish]
-import { mkdirSync, rmSync } from 'node:fs';
+//   node docs/v3/checks/boss-strip.mjs bess|thunder|hobb|lou [--screen=both|phone|desktop] [--from=turn|cross|finish]
+import { copyFileSync, mkdirSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -11,11 +11,10 @@ import { goTo, PLACES, STRIPS } from './lib/strip-foes.mjs';
 const args = process.argv.slice(2);
 const name = args.find((a) => !a.startsWith('--')) ?? 'bess';
 const opt = (n, d) => args.find((a) => a.startsWith(`--${n}=`))?.split('=')[1] ?? d;
-const SCREEN = opt('screen', 'phone'), FROM = opt('from', 'turn');
+const FROM = opt('from', 'turn');
 const OUT = join(HERE, '../../../../.shots/strip');
-const DIR = join(OUT, `${name}-${SCREEN}-${FROM}`);
-rmSync(DIR, { recursive: true, force: true });
-mkdirSync(DIR, { recursive: true });
+// (the one picture that says what this boss is: whole, for a wall)
+const POSTER = { bess: 'turn-2.5', thunder: 'teeth-3.1', hobb: 'turn-2.3', lou: 'rides-3.5' }[name];
 const KIT = readFileSync(join(HERE, 'kit.js'), 'utf8');
 
 const HELP = `(() => { const g = __bc.game, T = __bc.THREE;
@@ -31,10 +30,16 @@ const STORY = `(() => { const g = __bc.game, Q = g.rpg.quests, st = g.state; con
 
 const B = await launch();
 for (const s of ['SIGINT', 'SIGTERM']) process.on(s, async () => { await B.close(); process.exit(130); });
+const t0 = Date.now();
+for (const SCREEN of opt('screen', 'both') === 'both' ? ['phone', 'desktop'] : [opt('screen')]) {
+const DIR = join(OUT, `${name}-${SCREEN}-${FROM}`);
+rmSync(DIR, { recursive: true, force: true });
+mkdirSync(DIR, { recursive: true });
 const files = [];
+let P;
 try {
-  const P = await B.page({ screen: SCREEN });
-  const shot = async (label) => { const f = join(DIR, `${String(files.length).padStart(2, '0')}-${label}.jpg`); await P.shot(f, { px: 1, quality: 80 }); files.push(f); console.log(label, await P.eval('__s.say()')); };
+  P = await B.page({ screen: SCREEN });
+  const shot = async (label) => { const f = join(DIR, `${String(files.length).padStart(2, '0')}-${label}.jpg`); await P.shot(f, { px: 1, quality: label === POSTER ? 92 : 78 }); files.push(f); console.log(label, await P.eval('__s.say()')); };
   /** Pictures at these seconds from now. */
   const film = async (label, at) => { let t = 0; for (const s of at) { await P.eval(`__s.run(${s - t}).then(() => 1)`); t = s; await shot(`${label}-${s}`); } };
   const F = PLACES[name];
@@ -67,6 +72,11 @@ try {
     }
   }
   console.log(P.lines.filter((l) => !/favicon/.test(l)).slice(0, 8).join('\n'));
-} catch (e) { console.log('BROKE', e.message.slice(0, 900)); } finally { await B.close(); }
+} catch (e) { console.log('BROKE', e.message.slice(0, 900)); }
+await P?.close();
 if (files.length) execFileSync('montage', [...files, '-tile', SCREEN === 'phone' ? '7x' : '4x', '-geometry', SCREEN === 'phone' ? '300x+4+4' : '480x+4+4', '-background', '#111', join(OUT, `${name}-${SCREEN}-${FROM}.jpg`)]);
-console.log(join(OUT, `${name}-${SCREEN}-${FROM}.jpg`));
+const poster = files.find((f) => f.endsWith(`-${POSTER}.jpg`));
+if (poster) copyFileSync(poster, join(OUT, `poster-${name}-${SCREEN}.jpg`));
+console.log(join(OUT, `${name}-${SCREEN}-${FROM}.jpg`), `${Math.round((Date.now() - t0) / 1000)} s`);
+}
+await B.close();
