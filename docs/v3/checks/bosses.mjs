@@ -5,11 +5,14 @@
 // from where he stands or walked to (under the ground, shut to blows, gone, or
 // out of sight past 45 m).
 //   node docs/v3/checks/bosses.mjs [deacon|bess|hobb|crowe|thunder|lou|queen ...] [--screen=phone] [--roll=0.5] [--max=300] [--lvl=20] [--alone]
+// --hands=person: aims late and shoots wide two times in five, as a person does: how long a fight lasts is told by this. (Else it never misses.)
+// --kit=below: the gear of four levels under; strong: three levels over, with the gear for that. (Else the kit a well-geared drifter has at the level.)
 // --speed: at the wildest moments of it (WILD) the clock is let go for 2.5 s with no cap on the frame rate, and the frames
 //   are counted in real time: use --screen=mac, a full window, through turn.sh.
 // --alone: Bess with nobody else aboard, from the red boxcar (the way up the train is its own fight, and longer than a seat).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { build } from 'esbuild';
 import { HERE, launch, load, sleep } from './lib/chrome.mjs';
 
 const ROOT = join(HERE, '../../../..');
@@ -45,6 +48,13 @@ const WILD = {
 /** Where the set piece of each lives. */
 const PIECE = { thunder: `g.systems.find((s) => s.crashes !== undefined)`, bess: `g.trainFight?.cut`, hobb: `g.systems.find((s) => s.gone !== undefined && s.lit !== undefined)`, lou: `g.systems.find((s) => s.constructor.name === 'LouRing' || (s.from !== undefined && s.way !== undefined))` };
 const SPEED = args.includes('--speed');
+const PERSON = opt('hands') === 'person', GEAR = opt('kit', 'right');
+/** What a well-geared drifter wears at a level, from the game's own tables. */
+const kitAt = async (level) => {
+  const { outputFiles: [f] } = await build({ stdin: { contents: `export { kitIds, wellGeared } from './src/game/data/kit';`, resolveDir: ROOT, loader: 'ts' }, bundle: true, format: 'esm', write: false });
+  const K = await import('data:text/javascript;base64,' + Buffer.from(f.text).toString('base64'));
+  return K.kitIds(K.wellGeared(level)).join(',');
+};
 // (counts real frames while the clock is let go; under the clock's own requestAnimationFrame, so put in before it)
 const FRAMES = `(() => { const raf = requestAnimationFrame.bind(window), now = performance.now.bind(performance); const M = (window.__fr = { on: false, at: [] }); let last = -1; window.requestAnimationFrame = (f) => raf((t) => { if (M.on && t !== last) { last = t; M.at.push(now()); } f(t); }); })();`;
 const pick = (xs, k) => { const o = [...xs].sort((a, b) => a - b); return o.length ? +o[Math.min(o.length - 1, Math.floor(k * o.length))].toFixed(1) : 0; };
@@ -56,9 +66,12 @@ try {
     const F = { ...FOES[name] };
     if (args.includes('--alone') && F.crew) Object.assign(F, { train: 2, steps: 3, crew: false, alone: true });
     if (opt('lvl')) F.lvl = Number(opt('lvl'));
+    if (GEAR === 'strong') F.lvl = Math.min(20, F.lvl + 3);
+    const gear = GEAR === 'below' ? '=' + (await kitAt(F.lvl - 4)) : '';
+    const tag = name + (SCREEN === 'phone' ? '' : '_' + SCREEN) + (GEAR === 'right' ? '' : '_' + GEAR) + (PERSON ? '_person' : '');
     const P = await B.page({ screen: SCREEN, first: SPEED ? FRAMES : '' });
     try {
-      await P.open(`play&bosses=all&opening=none&lvl=${F.lvl}&gear`);
+      await P.open(`play&bosses=all&opening=none&lvl=${F.lvl}&gear${gear}`);
       await P.eval(KIT);
       await P.eval(STORY);
       await P.eval(`(() => { const g = __bc.game; ${F.story ? `__story('${F.story}', true); for (let i = 0; i < ${F.steps ?? 0}; i++) g.rpg.quests.advance('${F.story}');` : ''} for (const f of ${JSON.stringify(F.flags ?? [])}) g.state.setFlag(f, 1); g.state.save.level = ${F.lvl}; g.state.revive(1); g.state.giveItem('tonic_small', 6); window.__D = { t0: 0, T: 0, wait: 0, longest: 0, waitAt: '', dead: false, deaths: 0, min: 1, kinds: {}, up: 0, seen: 0, under: 0, shut: 0, hits: 0, dmg: [], falls: 0, waits: [], hp: [] }; return 1; })()`);
@@ -105,7 +118,7 @@ try {
             if (b) { D.had = true; D.hpLast = b.hp; }
           }
           const L = ${JSON.stringify(F.leash ?? null)};
-          k.fight({ boss: '${F.id}', roll: ${ROLL}, sight: ${F.train === undefined}, stand: 16, stay: ${F.train !== undefined && !F.crew}, far: 70, first: ${!F.crew} });
+          k.fight({ boss: '${F.id}', roll: ${ROLL}, person: ${PERSON}, sight: ${F.train === undefined}, stand: 16, stay: ${F.train !== undefined && !F.crew}, far: 70, first: ${!F.crew} });
           ${F.crew ? `// forward along the roofs, when nobody is near
           const near = g.mobs.list.some((m) => !m.dead && m.aggro && !m.invulnerable && m.wpos.distanceTo(p) < 26); const c = g.train.riding; if (c && !near) { const y = c.yaw - g.cam.yaw; __bc.input.inject.look(-Math.max(-0.1, Math.min(0.1, Math.atan2(Math.sin(y), Math.cos(y)))), 0); __bc.input.inject.move(0, 1); D.gap = g.train.toLocal(c, p, v).z; const half = (c.model?.length ?? 9) / 2; if (D.gap > half - 1.6) __bc.input.inject.tap('jump'); }` : ''}
           if (L && Math.hypot(p.x - L[0], p.z - L[1]) > L[2]) { const y = g.cam.yaw, dx = L[0] - p.x, dz = L[1] - p.z, n = Math.hypot(dx, dz); __bc.input.inject.move(-(dx * Math.cos(y) - dz * Math.sin(y)) / n, (dx * Math.sin(y) + dz * Math.cos(y)) / n); }
@@ -128,13 +141,13 @@ try {
         }
         if (t % 15 === 0 && shots < 14) { shots++; await P.shot(join(OUT, 'bosses', `${name}-${String(t).padStart(3, '0')}.jpg`), { px: 1, quality: 72 }); }
         // (kept as it goes: a long fight may run out of its seat)
-        put(name + (SCREEN === 'phone' ? '' : '_' + SCREEN), { ...res, wall: Math.round((Date.now() - t0) / 1000) });
+        put(tag, { ...res, wall: Math.round((Date.now() - t0) / 1000) });
         if (res.dead || res.deaths >= 3 || (!res.on && t > 40)) break;
       }
       if (SPEED) res.speed = speed;
       res.wall = Math.round((Date.now() - t0) / 1000); res.load = load(); res.lines = P.lines.filter((l) => !/favicon|index count of 0|solid crowds/.test(l)).slice(0, 5);
-      put(name + (SCREEN === 'phone' ? '' : '_' + SCREEN), res);
-      console.log(name, JSON.stringify(res));
+      put(tag, res);
+      console.log(tag, JSON.stringify(res));
     } catch (e) { console.log(name, 'BROKE', e.message); const had = existsSync(FILE) ? JSON.parse(readFileSync(FILE, 'utf8'))[name] : null; put(name, { ...had, broke: e.message.slice(0, 300) }); if (had) console.log('so far', JSON.stringify(had)); }
     await P.close();
   }
