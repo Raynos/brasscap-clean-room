@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { thickAt } from '../chars/queenTail';
 import { singing, DARK } from './queen-dark';
 import { alongRow, coil, LIFT } from './queen-lift';
+import { HANDS, reachOf } from './queen-hands';
 import { headAt, SIGHT } from './queen-sight';
 
 describe('the coach in her coils', () => {
@@ -47,5 +48,14 @@ describe('before she is seen', () => {
     expect(headAt(SIGHT.breaks)).toBeCloseTo(SIGHT.first);
     expect(headAt(SIGHT.hit)).toBeCloseTo(SIGHT.last);
     for (let t = SIGHT.breaks; t < SIGHT.long; t += 0.1) expect(headAt(t + 0.1)).toBeGreaterThan(headAt(t));
+  });
+});
+
+describe('the hands out of the coach', () => {
+  it('come up for whoever goes over, and only for them', () => {
+    expect(reachOf(0)).toBe(1);
+    expect(reachOf(HANDS.near)).toBe(1);
+    expect(reachOf(-HANDS.far)).toBe(0);
+    expect(HANDS.gift).toBeLessThan(HANDS.bays);
   });
 });

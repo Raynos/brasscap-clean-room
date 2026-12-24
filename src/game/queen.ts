@@ -21,6 +21,7 @@ import type { Game, System } from './game';
 import type { Mob, MobFrame } from './mobs/mob';
 import { QueenFoe } from './mobs/queen-foe';
 import { QueenDark } from './queen-dark';
+import { QueenHands } from './queen-hands';
 import { QueenBrass } from './queen-brass';
 import { QueenMarks } from './queen-marks';
 import { BOSS_ON } from './boss-on';
@@ -114,6 +115,7 @@ export class QueenHunt implements System {
       g.bossStage?.finish(this.lift.finish);
     }
     this.night = new QueenDark(g, this.brass);
+    this.hands = new QueenHands(g);
     // (each place torn open is a third of what she has left to lose)
     this.lift.torn = (left) => {
       const m = this.mob;
@@ -283,6 +285,7 @@ export class QueenHunt implements System {
     this.stood = false;
     this.stand();
     this.lift.end();
+    this.hands.end();
     this.lifted = false;
     this.brass.hang(false);
     this.marks.clear();
@@ -374,6 +377,7 @@ export class QueenHunt implements System {
     this.dt = dt;
     this.marks.update(dt);
     this.brass.update(dt);
+    if (BOSS_ON.queen && tr.vehicles[LIFT.coach]) this.hands.update(dt, !!this.mob?.unseen && !this.shown);
 
     // she is dead: the train stands a moment over the river, then goes on
     if (this.fellT >= 0) {
@@ -382,6 +386,7 @@ export class QueenHunt implements System {
       if (this.mob) this.lift.update(dt, this.mob);
       if (this.fellT <= 0) {
         this.lift.end();
+        this.hands.end();
         this.fellT = -1;
         this.mob = null;
         this.brass.hang(false);
@@ -564,6 +569,7 @@ export class QueenHunt implements System {
   }
   private shown = false;
   private night!: QueenDark;
+  private hands!: QueenHands;
 
   /** The coach is off the rails, in her coils. */
   get hasCoach(): boolean {
