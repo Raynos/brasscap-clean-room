@@ -35,7 +35,7 @@ const AFTER = 5000;
 
 /** At most so long is what will be seen of it made ready to be drawn, before it is, ms; and what that is, is asked again so often: the train goes on. */
 const WARM = 7000;
-const AGAIN = 1200;
+const AGAIN = 2000;
 
 const _vp = new THREE.Matrix4();
 const _fr = new THREE.Frustum();
@@ -191,7 +191,7 @@ export class LateWorld {
  * What will be drawn of it from about here, made ready a little at a time while it is not in the picture yet. Put in without
  * this, all of it was new to the frame that drew it first, and a slow phone stood still for a second and a half.
  */
-export function* readying(world: Pick<World, 'group' | 'dresser'>, made: Pick<Firsts, 'prime' | 'ready'>, unseen: () => (b: THREE.Box3) => boolean, eye: () => THREE.Vector3, now = () => performance.now()): Slices<void> {
+export function* readying(world: Pick<World, 'group' | 'dresser'>, made: Pick<Firsts, 'prime'>, unseen: () => (b: THREE.Box3) => boolean, eye: () => THREE.Vector3, now = () => performance.now()): Slices<void> {
   const { group, dresser } = world;
   group.updateMatrixWorld(true);
   const until = now() + WARM;
@@ -202,8 +202,12 @@ export function* readying(world: Pick<World, 'group' | 'dresser'>, made: Pick<Fi
     dresser.cull(eye());
     some = [];
     group.traverseVisible((o) => void ((o as THREE.Mesh).isMesh && some.push(o)));
+    // (all that is lettered is one thing, shown last, and its picture is the largest there is)
+    if (dresser.packs.prints.mesh) some.push(dresser.packs.prints.mesh);
     yield;
-    const again = now() + AGAIN;
-    while (!(all = made.prime(some, 2) && some.every((o) => made.ready(o))) && now() < again) yield;
+    const again = Math.min(until, now() + AGAIN);
+    while (!(all = made.prime(some, 2)) && now() < again) yield;
   }
+  // (the last of the programs are still being made, beside the game)
+  for (const from = now(); now() < from + 300; ) yield;
 }

@@ -112,19 +112,20 @@ it('is ready to be drawn before it is let in: what is seen from where the lens h
   const near = new THREE.Group().add(box(0)), far = new THREE.Group().add(box(90));
   const group = new THREE.Group().add(near, far);
   let at = 0, clock = 0;
-  const dresser = { hold: () => void (near.visible = far.visible = false), admit: () => 0, cull: () => void (at < 50 ? (near.visible = true) : (far.visible = true)) };
+  const board = box(3);
+  const dresser = { packs: { prints: { mesh: board } }, hold: () => void (near.visible = far.visible = false), admit: () => 0, cull: () => void (at < 50 ? (near.visible = true) : (far.visible = true)) };
   const asked = new Set<THREE.Object3D>();
   // (slow at it: the train is somewhere else before the first are done)
   let turns = 0;
-  const made = { prime: (some: readonly THREE.Object3D[]) => { for (const o of some) asked.add(o); return ++turns > 30; }, ready: () => true };
+  const made = { prime: (some: readonly THREE.Object3D[]) => { for (const o of some) asked.add(o); return ++turns > 45; } };
   const work = readying({ group, dresser } as never, made, () => () => true, () => new THREE.Vector3(at), () => clock);
   let steps = 0;
   for (; !work.next().done; steps++) (clock += 60), (at += 3);
-  expect([...asked]).toEqual([near.children[0], far.children[0]]);
-  expect(steps).toBeLessThan(40);
+  expect([...asked]).toEqual([near.children[0], board, far.children[0]]);
+  expect(steps).toBeLessThan(60);
   // (one that will not be ready keeps nobody waiting for the country)
   clock = 0;
-  const never = readying({ group, dresser } as never, { prime: () => false, ready: () => false }, () => () => true, () => new THREE.Vector3(), () => clock);
+  const never = readying({ group, dresser } as never, { prime: () => false }, () => () => true, () => new THREE.Vector3(), () => clock);
   while (!never.next().done) clock += 60;
   expect(clock).toBeLessThan(8500);
 });
