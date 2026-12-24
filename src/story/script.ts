@@ -633,6 +633,10 @@ export const SCRIPT: readonly ScriptLine[] = [
   L('102.34', 'novice', 'proud of it', 'The alms box. All of it. You take half, and I take the rest home.'),
   L('102.35', 'novice', 'moved, brief', "That's a coach fare. Thank you."),
   L('102.41', 'outlaw', 'getting up, gleeful', 'Folk always stop for a dead man!'),
+  // ------------------------------------------------------------ 103. The first minute
+  L('103.01', 'player', 'low, to nobody, under the wind', "Eight cars. My partner Sam's chained in the first."),
+  L('103.02', 'nettie', 'calling up through a window, urgent, hoarse', "You on the roof! The engine's up front! Move!"),
+  L('103.03', 'hand', 'shouting over wind, eager', "Froze stiff, that one! I'm coming over!"),
 ];
 
 const BY_ID: ReadonlyMap<string, ScriptLine> = new Map(SCRIPT.map((l) => [l.id, l]));

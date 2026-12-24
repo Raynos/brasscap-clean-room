@@ -687,7 +687,7 @@ export class Rpg implements System {
     if (!save.discovered.includes(poi.id)) save.discovered.push(poi.id);
     bus.emit('poi:discovered', { poiId: poi.id });
     // (a title card across the middle of a fight is in the way: mid-fight, or in a scene, a place found is a line at the side)
-    if (discoveryBanner(poi.kind) && this.game.mobs.inCombat === 0 && !this.game.story.director.scene) bus.emit('banner', { title: poi.name, sub: poi.travel ? 'Discovered · Hitching post' : 'Discovered', soft: true });
+    if (discoveryBanner(poi) && this.game.mobs.inCombat === 0 && !this.game.story.director.scene) bus.emit('banner', { title: poi.name, sub: poi.travel ? 'Discovered · Hitching post' : 'Discovered', soft: true });
     else {
       // (a walk down Main Street finds five places in half a minute: they are one line, not five)
       if (!this.found.length) this.foundAge = 0;

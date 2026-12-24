@@ -9,6 +9,7 @@ import type { MeshBuilder } from '../../chars/build';
 import { mixCol, shade, type Col } from '../../chars/build';
 import { hash1 } from '../../core/noise';
 import type { Fence } from '../../physics/fence';
+import { GROUPS_GUARD_FENCE } from '../../physics/physics';
 import type { Dresser } from '../dress';
 import type { KeepOut } from '../scatter';
 import { WOOD, barrel, crate, fireRing, hitchingPost, lanternBody, trough } from '../props/town';
@@ -70,7 +71,7 @@ const _se = new THREE.Euler();
  * cambered or sagging deck piece): `hw` half the width, `th` thick, `over`
  * extra length at each end so neighbours overlap.
  */
-function slab(d: Dresser, a: V3, b: V3, hw: number, th: number, over = 0.06, fence?: Fence): void {
+function slab(d: Dresser, a: V3, b: V3, hw: number, th: number, over = 0.06, fence?: Fence, groups?: number): void {
   const dx = b[0] - a[0];
   const dy = b[1] - a[1];
   const dz = b[2] - a[2];
@@ -84,7 +85,7 @@ function slab(d: Dresser, a: V3, b: V3, hw: number, th: number, over = 0.06, fen
   _sc.y += (a[1] + b[1]) / 2;
   _sc.z += (a[2] + b[2]) / 2;
   _sh.set(hw, th / 2, len / 2 + over);
-  d.physics.addBox(_sc, _sh, _sq, undefined, fence);
+  d.physics.addBox(_sc, _sh, _sq, groups, fence);
 }
 
 /** A hanging lantern (glass, cap, bail) with its light; `lit` false for a cold one. */
@@ -1100,7 +1101,7 @@ function world(d: Dresser, cx: number, cz: number, fn: (m: MeshBuilder) => void)
  * A post-and-two-rail guard from a to b (world points on the deck), with its collision. `held`: nobody hops over it with
  * the stick held, for these stand on stairs and landings up to a hundred metres high.
  */
-function guard(d: Dresser, m: MeshBuilder, a: V3, b: V3, col: Col = TIMBER, held = true): void {
+function guard(d: Dresser, m: MeshBuilder, a: V3, b: V3, col: Col = TIMBER, held = true, groups?: number): void {
   if (held) d.guard(a, b);
   const len = Math.hypot(b[0] - a[0], b[2] - a[2]);
   const n = Math.max(1, Math.round(len / 1.7));
@@ -1120,7 +1121,7 @@ function guard(d: Dresser, m: MeshBuilder, a: V3, b: V3, col: Col = TIMBER, held
     const p1 = p((k + 1) / ns);
     const hi = Math.max(p0[1], p1[1]) + 1.1;
     const lo = Math.min(p0[1], p1[1]) - 0.15;
-    slab(d, [p0[0], hi, p0[2]], [p1[0], hi, p1[2]], 0.05, hi - lo, 0.02, drawn);
+    slab(d, [p0[0], hi, p0[2]], [p1[0], hi, p1[2]], 0.05, hi - lo, 0.02, drawn, groups);
   }
 }
 
@@ -2505,13 +2506,14 @@ export function gangway(d: Dresser, a: V3, b: V3, hw = 0.75, rails: 'both' | 'no
 // ====================================================================== the four trail heads
 
 /** A rail fence over the ground through `pts` (world x, z), with its collision. */
+/** The fence at the end of the country. Nobody goes over it: past it the country stops them where nothing is seen (a newcomer hung there for six seconds, and woke there). */
 function edgeFence(d: Dresser, pts: [number, number][], col: Col = WOOD.grey): void {
   const g = d.ground;
   world(d, pts[0]![0], pts[0]![1], (m) => {
     for (let i = 0; i < pts.length - 1; i++) {
       const [ax, az] = pts[i]!;
       const [bx, bz] = pts[i + 1]!;
-      guard(d, m, [ax, g.heightAt(ax, az), az], [bx, g.heightAt(bx, bz), bz], col, false);
+      guard(d, m, [ax, g.heightAt(ax, az), az], [bx, g.heightAt(bx, bz), bz], col, false, GROUPS_GUARD_FENCE);
     }
   });
 }
@@ -2573,8 +2575,8 @@ function trailGate(d: Dresser, x: number, z: number, yaw: number, hw: number, te
     const [wx, wz] = loc(f, sx * hw, 0);
     d.post(wx, g.heightAt(wx, wz) - 0.3, wz, 0.22, H + 0.8);
   }
-  if (o.bar === 'gate') d.rails(x, z, yaw, gy, 0, 0.7, 0.05, hw, 0.75, 0.08, [0.365, 0.635, 0.905, 1.175, 1.445], 0.04);
-  else d.rails(x, z, yaw, gy, 0, 0.7, 0.3, hw, 0.75, 0.08, [1.07], 0.06);
+  if (o.bar === 'gate') d.rails(x, z, yaw, gy, 0, 0.7, 0.05, hw, 0.75, 0.08, [0.365, 0.635, 0.905, 1.175, 1.445], 0.04, GROUPS_GUARD_FENCE);
+  else d.rails(x, z, yaw, gy, 0, 0.7, 0.3, hw, 0.75, 0.08, [1.07], 0.06, GROUPS_GUARD_FENCE);
 }
 
 function trailHeads(d: Dresser, keep: KeepOut[]): void {

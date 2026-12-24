@@ -265,9 +265,10 @@ export class Story implements System, Stage {
   }
 
   /** What to press, for this player's hands. */
-  keyName(a: 'dodge' | 'mount' | 'jump'): string {
+  keyName(a: 'dodge' | 'mount' | 'jump' | 'move'): string {
     const touch = hintDevice(input.device, this.g.hud.root) === 'touch';
     if (a === 'jump') return touch ? 'Tap the tall arrow to jump' : input.device === 'pad' ? 'Press A to jump' : 'Press Space to jump';
+    if (a === 'move') return touch ? 'Left thumb walks, right thumb looks' : input.device === 'pad' ? 'Left stick walks, right stick looks' : 'W A S D to walk, Shift to run, the mouse to look';
     if (a === 'dodge') return touch ? 'Tap the double arrow to roll' : input.device === 'pad' ? 'Press B to roll' : 'Press C to roll';
     return touch ? 'Tap Mount' : input.device === 'pad' ? 'Mount' : 'Press V beside the bay';
   }
@@ -994,7 +995,7 @@ export class Story implements System, Stage {
         g.duels.soon('act_duel_dandy_jim');
       }
     }
-    if (this.jimShown && this.step('mq01') === 5 && !this.seen('hat') && !this.director.scene && g.player.grounded && this.jimFaces()) this.play('hat');
+    if (this.jimShown && this.step('mq01') === 5 && !this.seen('hat') && !this.director.scene && g.player.grounded && this.jimFaces() && this.jimSeen()) this.play('hat');
     if (!want && this.jimShown && !this.director.scene && !this.jimSeen()) {
       this.jimShown = false;
       this.cast.off('jim');
@@ -1002,7 +1003,7 @@ export class Story implements System, Stage {
   }
 
   private jimStreet = false;
-  /** Would he be seen to go? */
+  /** Is he before the lens? Then he is not taken away; and only then does he shoot (somebody who looked at a shop heard a shot and never knew whose). */
   private jimSeen(): boolean {
     const p = this.cast.get('jim')?.root.position;
     if (!p) return false;
