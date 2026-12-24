@@ -330,6 +330,23 @@ export class Dresser {
     return inRock(y, top, this.ground.skyAt ? this.ground.skyAt(x, y + 1, z) : 1);
   }
 
+  /**
+   * How far over or under `y` the ground is in the frame of (x, z, yaw): for what stands by a building and not on its floor.
+   * With half sizes, the lowest ground under that footprint, so that a thing on a slope goes in at one side and hangs at none.
+   */
+  lie(x: number, z: number, yaw: number, y: number): (lx: number, lz: number, hx?: number, hz?: number) => number {
+    const s = Math.sin(yaw);
+    const c = Math.cos(yaw);
+    return (lx, lz, hx = 0, hz = hx) => {
+      let low = Infinity;
+      for (const i of hx ? [-1, 0, 1] : [0]) for (const j of hz ? [-1, 0, 1] : [0]) {
+        const [px, pz] = [lx + i * hx, lz + j * hz];
+        low = Math.min(low, this.ground.heightAt(x + px * c + pz * s, z - px * s + pz * c) - y);
+      }
+      return low;
+    };
+  }
+
   /** Model something at a spot: `fn` gets the builder (already transformed) and the ground height. */
   place(x: number, z: number, yaw: number, fn: (m: MeshBuilder, y: number) => void, y?: number, scale = 1): void {
     const gy = y ?? this.ground.heightAt(x, z);
@@ -835,6 +852,17 @@ export class Dresser {
    * rock hide a cell outright (it casts nothing the picture needs then); a
    * mesa top only leaves the camera's own layer, so it still casts.
    */
+  /** A place has come to another stage: what is not there any more is out of the picture, and out of the camera's way, from now and not from the next cull. */
+  restage(): void {
+    for (const f of this.watched) {
+      if (!f.when) continue;
+      const there = this.now(f.when);
+      if (f.p) f.p.want = there;
+      f.o.visible = there;
+    }
+    this.packs.restage();
+  }
+
   cull(cam: THREE.Vector3): void {
     const sky = this.ground.skyAt ? this.ground.skyAt(cam.x, cam.y, cam.z) : 1;
     for (const f of this.watched) {

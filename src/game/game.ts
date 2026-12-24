@@ -73,6 +73,7 @@ import { harm } from './setback-logic';
 import { Unstuck } from './unstuck';
 import { Wardrobe } from './wardrobe';
 import { bringGangs, bringLookout, rankFoes } from '../chars/folk/foe';
+import { bringTown } from '../chars/folk/town';
 import { bringLeaders } from '../chars/folk/leaders';
 import { drifterOf, type Drifter } from '../story/drifters';
 import { Story } from '../story/story';
@@ -547,7 +548,8 @@ export class Game {
     await g.gfx.firstRender(dt, g.time + g.drift);
     // (then what the lens turns to next, and what the first picture leaves to the second: the shade in corners, the light meter)
     const made = firsts();
-    await made?.settle(700);
+    // (and the browser's own programs for the map, the bags and the rest of the sheets, meanwhile)
+    await Promise.all([made?.settle(700), hud.rehearse().then(() => performance.mark('boot:rehearsed'))]);
     g.gfx['draw'](performance.now());
     g.gfx['meter']();
     if (made) made.missed.length = 0;
@@ -566,6 +568,7 @@ export class Game {
     if (streamFar) void g.finishLandscape();
     void body?.finishLocks();
     if (staged) void bringGangs();
+    void bringTown(q.has('oldbody'));
     laySamples(g, lot);
     return g;
   }

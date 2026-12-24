@@ -48,14 +48,14 @@ export function buildBrasscap(d: Dresser, keep: KeepOut[]): void {
   // ------------------------------------------------ east side
   building(d, EAST_X, 52, W, { w: 8, d: 8, h: 3.5, wall: PAINT.mustard, trim: WOOD.dark, front: 2.0, frontStyle: 'square', door: 'single', windows: 2, lit: 2, finish: 'scroll', cover: 'shingle', sign: 'Telegraph', signSub: 'Western Territorial', flakes: 0.6, seed: 6, room: 'telegraph' });
   bank(d);
-  building(d, EAST_X, 75.2, W, { w: 14, d: 13, h: 6.6, wall: PAINT.red, trim: 0xb08234, front: 1.9, frontStyle: 'stepped', porch: 'balcony', door: 'batwing', windows: 4, upper: 5, lit: 2, siding: 'batten', finish: 'scroll', porchCol: 0x7a2f24, sign: 'The Brass Bell', signSub: 'Saloon', signBg: '#5a1c16', chimney: true, seed: 8, room: 'saloon' });
+  building(d, EAST_X, 75.2, W, { w: 14, d: 13, h: 6.6, wall: PAINT.red, trim: 0xb08234, front: 1.9, frontStyle: 'stepped', porch: 'balcony', door: 'batwing', windows: 4, upper: 5, lit: 2, siding: 'batten', finish: 'scroll', porchCol: 0x7a2f24, sign: 'The Brass Bell', signSub: 'Saloon', signBg: '#5a1c16', chimney: true, flakes: 0.8, seed: 8, room: 'saloon' });
   building(d, EAST_X, 98, W, { w: 11, d: 11, h: 3.8, wall: WOOD.tan, trim: WOOD.red, front: 2.0, frontStyle: 'square', door: 'double', windows: 2, lit: 1, finish: 'scroll', cover: 'shingle', sign: 'Quint Mercantile', signSub: 'Dry Goods · Provisions', seed: 9, room: 'store' });
   assay(d);
   depot(d);
 
   // ------------------------------------------------ off the street
   // Reed Livery: a big barn and corral west of town
-  building(d, 203, 110, E, { w: 12, d: 14, h: 5.6, wall: PAINT.red, trim: PAINT.pale, door: 'barn', windows: 0, upper: 1, lit: 0, sign: 'Reed Livery', porch: 'none', deck: 0, seed: 12 });
+  building(d, 203, 110, E, { w: 12, d: 14, h: 5.6, wall: PAINT.red, trim: PAINT.pale, door: 'barn', windows: 0, upper: 1, lit: 0, sign: 'Reed Livery', flakes: 0.5, porch: 'none', deck: 0, seed: 12 });
   keep.push({ x: 196, z: 112, r: 0, hx: 16, hz: 17, yaw: 0 });
   d.place(0, 0, 0, (m) => {
     const g = (x: number, z: number) => d.ground.heightAt(x, z);

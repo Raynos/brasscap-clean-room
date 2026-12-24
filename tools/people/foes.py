@@ -148,7 +148,7 @@ def patch(g, where, up, colour, weave, rough, folds=0., ends=6.):
     f = g.face
     m = where(f.P)
     q = take(f, m > 0)
-    P = q.P + q.N * (up * step(0, ends, where(q.P)))[:, None]
+    P = q.P + q.N * ((up(q.P) if callable(up) else up) * step(0, ends, where(q.P)))[:, None]
     if folds:
         P = P + q.N * (folds * ripple(P / 1000, np.array([90., 40, 90]), 4))[:, None]
     N = normals(P, q.T)
@@ -156,8 +156,8 @@ def patch(g, where, up, colour, weave, rough, folds=0., ends=6.):
     return g.neck(g.placed(p))
 
 
-def beard(g, c, level, full=13., long_=0.):
-    q = patch(g, lambda P: np.minimum.reduce([(-40 - P[:, 1]) * .8 + 26 * np.exp(-((np.abs(P[:, 0]) - 66) / 14) ** 2), P[:, 2] + 66, P[:, 1] + 138, np.hypot(P[:, 0] / 1.5, P[:, 1] - g.seam) - 6.5]), full, c['hair'], 'strands', .85, folds=3.)
+def beard(g, c, level, full=13., long_=0., colour='hair'):
+    q = patch(g, lambda P: np.minimum.reduce([(-40 - P[:, 1]) * .8 + 26 * np.exp(-((np.abs(P[:, 0]) - 66) / 14) ** 2), P[:, 2] + 66, P[:, 1] + 138, np.hypot(P[:, 0] / 1.5, P[:, 1] - g.seam) - 6.5]), full, c[colour], 'strands', .85, folds=3.)
     return [q]
 
 
@@ -184,9 +184,9 @@ def hands(g, c, level, glove=None, curl=.50, top=1.29):
 
 # ---------------------------------------------------------------- clothes
 
-def shirt(g, c, level, open_to=1.485, roll=1.235):
+def shirt(g, c, level, open_to=1.485, roll=1.235, low=1.0):
     """a work shirt with its sleeves rolled"""
-    return town.shirt(g.t, c['shirt'], c['brass'], level, open_to=open_to, roll=roll, low=1.0, band=False, wide=.014, full=.004, buttons=False)
+    return town.shirt(g.t, c['shirt'], c['brass'], level, open_to=open_to, roll=roll, low=low, band=False, wide=.014, full=.004, buttons=False)
 
 
 def sleeves(g, c, level, off=.010, dye='shirt', weave='linen', full=0., cuff=.955, hole=1.):

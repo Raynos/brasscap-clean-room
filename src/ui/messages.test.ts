@@ -21,6 +21,15 @@ function run(m: Messages, secs: number, f: MsgFacts = calm, step = 0.05): string
 }
 
 describe('one queue for what the HUD says', () => {
+  it('says that a thing is done even while the card that began it is still up', () => {
+    const m = new Messages();
+    m.banner({ title: 'Raid on the depot', sub: 'Hold the street' });
+    expect(run(m, 1)).toEqual(['b:Raid on the depot / Hold the street']);
+    m.banner({ title: 'Raid on the depot', sub: 'Hold the street' });
+    m.banner({ title: 'Raid on the depot', sub: 'Done. $120' });
+    expect(run(m, 12)).toEqual(['b:Raid on the depot / Done. $120']);
+  });
+
   it('waits through consecutive spoken lines and their fade before starting the quest banner', () => {
     const m = new Messages();
     const speaking = { talk: false, fight: true, holdBanners: true };
