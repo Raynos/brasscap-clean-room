@@ -21,7 +21,7 @@ const B = await launch({ flags: ['--autoplay-policy=no-user-gesture-required', '
 for (const s of ['SIGTERM', 'SIGINT']) process.on(s, async () => { await B.close().catch(() => {}); process.exit(1); });
 
 const STATE = `JSON.stringify((() => { const g = window.__bc?.game, c = document.querySelector('.lost-card'); return {
-  born: performance.timeOrigin, frames: g?.frames ?? 0, pictures: g?.pictures ?? 0, title: !!document.querySelector('[data-front]')?.checkVisibility(), card: c?.textContent ?? '',
+  born: performance.timeOrigin, frames: g?.frames ?? 0, pictures: g?.pictures ?? 0, title: [...document.querySelectorAll('[data-front]')].some((b) => b.checkVisibility()), card: c?.textContent ?? '',
   at: g && [g.player.pos.x, g.player.pos.y, g.player.pos.z], yaw: g?.player.yaw, money: g?.state?.save.money, car: g?.train?.riding ? g.train.vehicles.indexOf(g.train.riding) : -1, s: g?.train?.s,
   mounted: !!g?.horse?.mounted, scene: g?.story?.director.scene?.id ?? null, aside: g?.nets?.aside ?? [], caught: g?.nets?.caught, paused: g?.paused, scale: g?.gfx?.resScale, quests: g && JSON.stringify(g.state.save.quests) }; })())`;
 let P;
@@ -53,7 +53,7 @@ async function backWell(name, was, t0, { far = 1, where = 'spot' } = {}) {
   if (!n) return say(false, `${name}: no game after a minute (${JSON.stringify(await state().catch((e) => e.message))})`);
   if (shots) await P.shot(join(SHOTS, `${name.replace(/\W+/g, '-')}.jpg`), { px: 0.5 });
   say(!n.title, `${name}: in play, not at the title, after ${n.secs.toFixed(1)} s`);
-  if (where === 'spot' && off(n.at, was.at) >= far) console.log('       ' + JSON.stringify({ ...n, quests: undefined }) + '\n       kept: ' + await P.eval('JSON.stringify([history.state, localStorage.getItem("brasscap.save.v2")?.slice(0, 900)])'));
+  if (where === 'spot' && off(n.at, was.at) >= far) console.log('       ' + JSON.stringify({ ...n, quests: undefined }) + '\n       kept: ' + await P.eval('JSON.stringify([history.state, sessionStorage.getItem("brasscap.here"), localStorage.getItem("brasscap.save.v2")?.slice(-120)])'));
   if (where === 'spot') say(off(n.at, was.at) < far, `${name}: ${off(n.at, was.at).toFixed(2)} m from where he stood`);
   if (where === 'car') say(n.car === was.car && was.car >= 0, `${name}: on car ${n.car}, was on ${was.car}`);
   say(n.money === was.money && n.quests === was.quests, `${name}: what he had ($${n.money}, was $${was.money})`);

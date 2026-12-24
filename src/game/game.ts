@@ -51,7 +51,7 @@ import { FightCam } from './fightcam';
 import { Gauge } from './gauge';
 import { cleanAddress, comeBack, guardDevice } from './lost';
 import { backHere, watchHere } from './here';
-import { carries, readHere } from './here-logic';
+import { carries, fromTab } from './here-logic';
 import { WorldKeep } from '../render/letgo';
 import { firsts } from '../render/firsts';
 import { Governor } from './governor';
@@ -358,7 +358,7 @@ export class Game {
     let saved = q.has('new') || answer?.what === 'new' ? null : readSave(storage, undefined, g.worldStamp);
     const mark = readMark(storage);
     // back on a fresh page, in the same tab: where he stood, and what the browser would not store
-    const here = q.has('back') ? readHere(history.state) : null;
+    const here = q.has('back') ? fromTab() : null;
     cleanAddress();
     const kept = carries(here, mark);
     const carried = kept && readKept(kept, g.worldStamp);
@@ -571,7 +571,7 @@ export class Game {
     // Pose once using the same simulation and camera as every subsequent
     // frame. The first picture doubles as warm-up. Keep the clock stopped
     // until the GPU has finished it, including when returning to a save.
-    openFrontDoor(g, answer?.what === 'continue');
+    openFrontDoor(g, answer?.what === 'continue' || q.has('back')); // (`back` is out of the address by now)
     // The first pose uses the middle mesh already in the body file. Wait
     // until it is on screen before asking for a close-up of the player.
     const deferNear = body?.pin === null;

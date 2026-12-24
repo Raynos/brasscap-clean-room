@@ -27,8 +27,9 @@ The save holds the last safe spot. A reload, a lost graphics card or a tab
 the browser put to sleep should cost the player nothing at all, so the tab
 itself also keeps where he is (`game/here-logic.ts`): the exact spot, which
 way he and the lens face, the train car he rides and where the train is, and
-whether he is in the saddle. It lies in `history.state`, which lives through
-all three and ends with the tab. It is written every 5 seconds in play, with
+whether he is in the saddle. It lies in `history.state` and, for what is written
+while the page is being left, in `sessionStorage`: both live through all three
+and end with the tab. It is written every 5 seconds in play, with
 every save, and when the page is hidden, left or lost.
 
 - A bare address with such a note goes straight back into play

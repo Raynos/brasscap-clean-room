@@ -13,6 +13,8 @@ export interface Here {
   /** Which save it goes with (rules/save.ts SaveMark): with any other it says nothing. */
   run: string;
   rev: number;
+  /** When it was written (Date.now). */
+  when: number;
   drifter: number;
   /** Feet, his heading, and the lens. */
   at: At;
@@ -35,15 +37,59 @@ const at = (x: unknown): x is At => Array.isArray(x) && x.length === 3 && x.ever
 export function readHere(state: unknown): Here | null {
   const h = (state as { here?: Partial<Here> } | null | undefined)?.here;
   if (!h || typeof h !== 'object') return null;
-  if (typeof h.run !== 'string' || !num(h.rev) || !num(h.drifter) || !at(h.at) || !num(h.yaw) || !num(h.look) || !num(h.pitch)) return null;
-  const { run, rev, drifter, yaw, look, pitch } = h;
-  const out: Here = { run, rev, drifter, at: h.at, yaw, look, pitch };
+  if (typeof h.run !== 'string' || !num(h.rev) || !num(h.when) || !num(h.drifter) || !at(h.at) || !num(h.yaw) || !num(h.look) || !num(h.pitch)) return null;
+  const { run, rev, when, drifter, yaw, look, pitch } = h;
+  const out: Here = { run, rev, when, drifter, at: h.at, yaw, look, pitch };
   const c = h.car;
   if (c && num(c.i) && at(c.at) && num(c.s) && num(c.speed)) out.car = { i: c.i, at: c.at, s: c.s, speed: c.speed };
   if (h.opening === true) out.opening = true;
   if (h.mounted === true) out.mounted = true;
   if (h.kept && typeof h.kept.world === 'string' && h.kept.save && typeof h.kept.save === 'object') out.kept = h.kept;
   return out;
+}
+
+const KEY = 'brasscap.here';
+
+/**
+ * What this tab keeps. It lies in two places: the history entry says that this
+ * very page was in play (an address typed anew has none of it), but what is
+ * written there while the page is being left comes too late for a reload. The
+ * tab's own storage still takes it then, so the later of the two counts.
+ */
+export function newest(state: unknown, stored: string | null): Here | null {
+  const here = readHere(state);
+  if (!here || !stored) return here;
+  try {
+    const late = readHere({ here: JSON.parse(stored) });
+    return late && late.run === here.run && late.when > here.when ? late : here;
+  } catch {
+    return here;
+  }
+}
+
+export function fromTab(): Here | null {
+  let stored: string | null = null;
+  try {
+    stored = sessionStorage.getItem(KEY);
+  } catch {
+    /* forbidden: the history entry has it */
+  }
+  return newest(history.state, stored);
+}
+
+export function toTab(here: Here | null): void {
+  try {
+    const { here: _, ...rest } = (history.state ?? {}) as Record<string, unknown>;
+    history.replaceState(here ? { ...rest, here } : rest, '');
+  } catch {
+    /* too often for this browser, or too much for it: the save has the rest */
+  }
+  try {
+    if (here) sessionStorage.setItem(KEY, JSON.stringify(here));
+    else sessionStorage.removeItem(KEY);
+  } catch {
+    /* full or forbidden */
+  }
 }
 
 /** Does it belong to the save in the slot? (Another tab may have played on, or a new game begun.) */

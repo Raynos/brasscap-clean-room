@@ -3,13 +3,13 @@
 import './ui/hud.css';
 import { prepareSurfaces } from './base/surfaces';
 import { entryTitle } from './game/entry';
-import { goesOn, readHere } from './game/here-logic';
+import { fromTab, goesOn } from './game/here-logic';
 import { isPlayers } from './game/governor-logic';
 import { failedToStart, sayWhenWaiting } from './game/lost-card';
 import { slotSnapshot, titleSlot } from './game/rules/slot';
 
 // Reloaded in play, or brought back by the browser: straight back into it, not to the title.
-const on = goesOn(location.pathname, location.search, readHere(history.state), titleSlot(slotSnapshot()).hasSave);
+const on = goesOn(location.pathname, location.search, fromTab(), titleSlot(slotSnapshot()).hasSave);
 if (on) history.replaceState(history.state, '', on);
 
 const q = new URLSearchParams(location.search);

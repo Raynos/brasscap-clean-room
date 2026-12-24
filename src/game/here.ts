@@ -4,7 +4,7 @@ import { bus } from '../core/events';
 import { checkSpot } from '../physics/open-ground';
 import type { Game } from './game';
 import { inPlay } from './front';
-import { goesWith, readHere, type At, type Here } from './here-logic';
+import { fromTab, goesWith, toTab, type At, type Here } from './here-logic';
 
 /** Written this often in play, s. (And when the page is left, hidden or lost, and with every save.) */
 const EVERY = 5;
@@ -15,30 +15,21 @@ const r = (x: number): number => +x.toFixed(3);
 const three = (v: THREE.Vector3): At => [r(v.x), r(v.y), r(v.z)];
 const _v = new THREE.Vector3();
 
-function put(here: Here | null): void {
-  try {
-    const { here: _, ...rest } = (history.state ?? {}) as Record<string, unknown>;
-    history.replaceState(here ? { ...rest, here } : rest, '');
-  } catch {
-    /* too often for this browser, or too much for it: the save has the rest */
-  }
-}
-
 /** Not in play any more (the title): a reload comes to the title. */
-export const forgetHere = (): void => put(null);
+export const forgetHere = (): void => toTab(null);
 
 /** Keep where he is now. `kept`: the progress goes along too, since the browser would not store it. */
 export function keepHere(g: Game, kept = g.rpg?.unsaved): void {
   if (!inPlay() || !g.rpg) return;
   const p = g.player;
   const mark = g.loaded.mark ?? { run: '', rev: 0 };
-  const was = readHere(history.state);
+  const was = fromTab();
   // (dead, he is nowhere: he wakes at a post. And a spot that is no number is no spot)
   if (g.state.dead || ![p.pos.x, p.pos.y, p.pos.z, p.yaw, g.cam.yaw, g.cam.pitch].every(Number.isFinite)) {
-    return was ? put({ ...was, at: [0, -1000, 0], car: undefined, mounted: undefined, run: mark.run, rev: mark.rev }) : undefined;
+    return was ? toTab({ ...was, at: [0, -1000, 0], car: undefined, mounted: undefined, run: mark.run, rev: mark.rev, when: Date.now() }) : undefined;
   }
   const here: Here = {
-    run: mark.run, rev: mark.rev, drifter: Number(g.state.getFlag('drifter') ?? 0) || 0,
+    run: mark.run, rev: mark.rev, when: Date.now(), drifter: Number(g.state.getFlag('drifter') ?? 0) || 0,
     // (in the saddle he sits a metre over the ground she stands on)
     at: three(g.horse.mounted ? g.horse.pos : p.pos), yaw: r(p.yaw), look: r(g.cam.yaw), pitch: r(g.cam.pitch),
   };
@@ -49,7 +40,7 @@ export function keepHere(g: Game, kept = g.rpg?.unsaved): void {
   if (v && (roofs || !g.train.scripted)) here.car = { i: g.train.vehicles.indexOf(v), at: three(g.train.toLocal(v, p.pos, _v)), s: r(g.train.s), speed: r(g.train.speed) };
   if (g.horse.mounted) here.mounted = true;
   if (kept) here.kept = { world: g.worldStamp, save: JSON.parse(JSON.stringify({ ...g.state.save, pos: g.unstuck.spotToSave() })) };
-  put(here);
+  toTab(here);
 }
 
 /** From here on it is kept by itself. */

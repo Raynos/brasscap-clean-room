@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { bootState } from './front-logic';
-import { carries, goesOn, goesWith, readHere, type Here } from './here-logic';
+import { carries, goesOn, goesWith, newest, readHere, type Here } from './here-logic';
 import { Autosave, MemoryStorage, newGame, readKept } from './rules';
 
-const here: Here = { run: 'abc', rev: 7, drifter: 2, at: [228.12, 251, 60.5], yaw: 1.2, look: 1.1, pitch: -0.2 };
+const here: Here = { run: 'abc', rev: 7, when: 1000, drifter: 2, at: [228.12, 251, 60.5], yaw: 1.2, look: 1.1, pitch: -0.2 };
 
 describe('where he is, kept in the tab', () => {
   it('is read back whole, and never with a number missing', () => {
@@ -13,6 +13,14 @@ describe('where he is, kept in the tab', () => {
       { here: { ...here, at: [1, NaN, 2] } }, { here: { ...here, yaw: null } }, { here: { ...here, run: 5 } }]) expect(readHere(bad)).toBeNull();
     // (a car that is nonsense is no car; the rest stands)
     expect(readHere({ here: { ...here, car: { i: 1, at: [0, 0, Infinity], s: 1, speed: 1 } } })).toEqual(here);
+  });
+  it('the later of the two places counts, and none without the history entry', () => {
+    const late = { ...here, rev: 8, when: 1200 };
+    expect(newest({ here }, JSON.stringify(late))).toEqual(late);
+    expect(newest({ here: late }, JSON.stringify(here))).toEqual(late);
+    expect(newest({ here }, JSON.stringify({ ...late, run: 'other' }))).toEqual(here);
+    for (const s of [null, '', '{', 'null', '7']) expect(newest({ here }, s)).toEqual(here);
+    expect(newest(null, JSON.stringify(late))).toBeNull();
   });
   it('belongs to one save only', () => {
     expect(goesWith(here, { run: 'abc', rev: 7 })).toBe(true);
