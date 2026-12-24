@@ -19,7 +19,9 @@ import type { Game } from '../game';
 import { numberOf, voiceOfLook } from '../../story/small-talk';
 import { remarkSecs } from '../../story/voices';
 import type { Stage } from '../data/town-stages';
+import { PARTS, standAt, type Part } from '../data/street-people';
 import { streetLimit } from '../extras/town-talk';
+import { inHand } from './in-hand';
 import { riderPost } from '../horse-logic';
 import type { Tag, Tags } from './tags';
 import {
@@ -77,6 +79,16 @@ export interface Folk {
   groundT: number;
   /** Seconds stood behind the drifter. */
   held?: number;
+  /** One with a place in the street (data/street-people.ts), and whether they are at it or on their way to or from a door. */
+  part?: Part;
+  there?: boolean;
+  /** They went in from something, and come out by the door again; and are on their way back to their place. */
+  fled?: boolean;
+  back?: boolean;
+  /** Seconds into what they do; until when they wave, and when they may again. */
+  t: number;
+  waving: number;
+  load?: THREE.Object3D;
 }
 
 export interface Drifter {
@@ -141,8 +153,16 @@ export class TownLife {
         yaw: 0,
         groundY: TOWN.y,
         groundT: 0,
+        t: 0,
+        waving: 0,
       });
     }
+    PARTS.forEach((part, i) =>
+      this.folk.push({
+        look: part.look, seed: 1201 + i * 37, human: null, anim: null, out: false, wait: 0, door: 0, path: [], leg: 0,
+        pace: WALK * (0.95 + 0.03 * (i % 5)), pos: new THREE.Vector3(part.at.x, TOWN.y, part.at.z), yaw: part.yaw ?? 0, groundY: TOWN.y, groundT: 0, part, t: 0, waving: -9 - i,
+      }),
+    );
     for (const def of DRIFTERS) {
       const line = lineFor(def, ROADS);
       const L = lineLength(line);
@@ -180,10 +200,10 @@ export class TownLife {
     return remarkSecs(id, least);
   }
 
-  /** Townsfolk out in the street now. */
+  /** Townsfolk walking the street now, from door to door. */
   get outCount(): number {
     let n = 0;
-    for (const f of this.folk) if (f.out) n++;
+    for (const f of this.folk) if (f.out && !f.part) n++;
     return n;
   }
 
@@ -249,8 +269,29 @@ export class TownLife {
     const doors = this.openDoors();
     if (doors.length < 2) return;
     const p = g.player.pos;
-    const limit = streetLimit(g.train, this.stage);
+    const stage = this.stage;
+    const limit = streetLimit(g.train, stage);
+    let built = false;
     for (const f of this.folk) {
+      if (f.part) {
+        if (stage < f.part.from || stage > f.part.to) {
+          if (f.out) this.goIn(f);
+          f.fled = false;
+          continue;
+        }
+        if (!f.out) {
+          // (one body a frame: a street full of them at once is a frame that is felt)
+          if (fight || this.clear || (built && !f.human)) continue;
+          built ||= !f.human;
+          if (!f.fled) this.takePlace(f);
+          else if ((f.wait -= dt) <= 0) this.goOut(f, doors);
+          continue;
+        }
+        if (f.there && !fight && !this.clear?.(f.pos)) {
+          this.atPlace(f, dt);
+          continue;
+        }
+      }
       if (!f.out) {
         // Keep returns staggered even if the last shot came long after the first.
         if (fight) f.wait = .24 * ((f.seed-401) % 13);
@@ -303,7 +344,8 @@ export class TownLife {
         f.pos.z = tgt.z;
         f.leg++;
         if (f.leg >= f.path.length) {
-          this.goIn(f);
+          if (f.back) this.takePlace(f, true);
+          else this.goIn(f);
           continue;
         }
       } else if (step > 0) {
@@ -331,6 +373,108 @@ export class TownLife {
     }
   }
 
+  /** A body for one who has none yet. */
+  private clothe(f: Folk): void {
+    const g = this.game;
+    if (!f.human) {
+      const { part } = f;
+      const own = lookFor(f.look);
+      const wears = part?.wears === undefined ? {} : own.female ? { coatCol: part.wears } : { shirt: part.wears };
+      // (a child: a big head for the body, no whiskers, and nobody's working hat)
+      const small = part?.child ? { height: part.child, bulk: 0.92, beard: false, moustache: false, hat: 'none' as const } : {};
+      const h = buildHumanoid(part ? { ...own, ...wears, ...small, lean: true } : own, f.seed);
+      f.human = h;
+      f.anim = new HumanAnim(h);
+      f.anim.seed = f.seed * 0.37;
+      f.anim.walk = part ? 'regular' : WALKS[f.look] ?? 'regular';
+      if (part?.load) h.root.add((f.load = inHand(part.load, g.world.dresser.propMat)));
+      castsDynamic(h.root);
+      g.gfx.scene.add(h.root);
+    }
+    f.human.root.visible = true;
+    f.out = true;
+  }
+
+  /** At their place, or (`from` a door) come to it: what they are in the middle of. */
+  private takePlace(f: Folk, from = false): void {
+    const part = f.part!;
+    this.clothe(f);
+    f.there = true;
+    f.fled = f.back = false;
+    // (whoever goes to and fro takes it up where the way begins)
+    if (from && part.way) f.t = -(part.phase ?? 0);
+    const s = standAt(part, f.t);
+    if (!from) f.pos.set(s.x, TOWN.y, s.z);
+    this.stoodOn(f, true);
+    f.yaw = from ? f.yaw : s.yaw;
+    const a = f.anim!;
+    const does = part.dance ? 'dance' : part.act;
+    if (does && !a.isPlaying(does)) a.play(does, { fadeIn: from ? undefined : 0 });
+  }
+
+  private stoodOn(f: Folk, now: boolean): void {
+    const g = this.game;
+    if (f.part?.up) f.groundY = g.terrain.heightAt(f.pos.x, f.pos.z) + f.part.up;
+    else {
+      const gy = g.physics.groundY(f.pos.x, (now ? TOWN.y : f.groundY) + (now ? 3 : 1.6), f.pos.z, now ? 6 : 4);
+      f.groundY = gy > -Infinity ? gy : g.terrain.heightAt(f.pos.x, f.pos.z);
+    }
+    if (now) f.pos.y = f.groundY;
+  }
+
+  /** Where they are a moment later: along their way, round their partner, or where they stand, a step aside for the drifter. */
+  private atPlace(f: Folk, dt: number): void {
+    const g = this.game;
+    const part = f.part!;
+    const a = f.anim!;
+    const p = g.player.pos;
+    const level = Math.abs(p.y - f.pos.y) < 2;
+    // whoever has a way to go waits for one who is in it
+    const next = standAt(part, f.t + 0.5);
+    const blocked = !!part.way && level && Math.hypot(p.x - next.x, p.z - next.z) < 0.95;
+    if (!blocked) f.t += dt;
+    const s = standAt(part, f.t);
+    let [x, z] = [s.x, s.z];
+    let near = Math.hypot(x - p.x, z - p.z);
+    if (level && near < BERTH.stop && !blocked) {
+      const k = (BERTH.stop - near) / (near || 1);
+      x += near ? (x - p.x) * k : BERTH.stop;
+      z += (z - p.z) * k;
+    }
+    const ease = 1 - Math.exp(-dt * 9);
+    f.pos.x += (x - f.pos.x) * ease;
+    f.pos.z += (z - f.pos.z) * ease;
+    near = Math.hypot(f.pos.x - p.x, f.pos.z - p.z);
+    // a hand up to the drifter, now and then
+    const greets = part.waves && level && near < 11 && !g.rpg.talkPartner;
+    if (greets && g.time > f.waving + 24) {
+      f.waving = g.time;
+      a.play('wave');
+    }
+    const waving = part.waves && g.time - f.waving < 3 && g.time >= f.waving;
+    if (part.waves && !waving) a.stop('wave');
+    f.yaw = turnToward(f.yaw, waving ? Math.atan2(p.x - f.pos.x, p.z - f.pos.z) : s.yaw, part.dance ? 12 : 5, dt);
+    f.groundT -= dt;
+    if (f.groundT <= 0) {
+      f.groundT = 0.25;
+      this.stoodOn(f, false);
+    }
+    f.pos.y += (f.groundY - f.pos.y) * Math.min(1, dt * 10);
+    if (f.load && f.load.visible !== s.full) {
+      f.load.visible = s.full;
+      const how = part.load === 'board' ? 'shoulder' : 'carry';
+      if (s.full) a.play(how);
+      else a.stop(how);
+    } else if (f.load && s.full && !a.isPlaying(part.load === 'board' ? 'shoulder' : 'carry')) a.play(part.load === 'board' ? 'shoulder' : 'carry');
+    a.speed = blocked ? 0 : s.speed;
+    a.moveAngle = s.slant;
+    const root = f.human!.root;
+    root.position.copy(f.pos);
+    root.rotation.y = f.yaw;
+    const every = near < 30 ? 1 : near < 60 ? 2 : 4;
+    if ((this.frame + f.seed) % every === 0) a.update(dt * every);
+  }
+
   private goOut(f: Folk, doors: number[]): void {
     const g = this.game;
     const from = doors.includes(f.door) ? f.door : doors[Math.floor(rand() * doors.length)]!;
@@ -340,25 +484,28 @@ export class TownLife {
       rand,
     );
     const to = doors[k]!;
-    f.path = streetPath(DOORS[from]!, DOORS[to]!);
+    f.path = streetPath(DOORS[from]!, f.part ? { ...standAt(f.part, -(f.part.phase ?? 0)), yaw: 0 } : DOORS[to]!);
     f.leg = 1;
-    f.door = to;
+    f.there = false;
+    f.back = !!f.part;
+    f.door = f.part ? from : to;
     const d = DOORS[from]!;
     const gy = g.physics.groundY(d.x, TOWN.y + 3, d.z, 6);
     f.groundY = gy > -Infinity ? gy : g.terrain.heightAt(d.x, d.z);
     f.pos.set(d.x, f.groundY, d.z);
     f.yaw = d.yaw;
-    if (!f.human) {
-      const h = buildHumanoid(lookFor(f.look), f.seed);
-      f.human = h;
-      f.anim = new HumanAnim(h);
-      f.anim.seed = f.seed * 0.37;
-      f.anim.walk = WALKS[f.look] ?? 'regular';
-      castsDynamic(h.root);
-      g.gfx.scene.add(h.root);
+    this.clothe(f);
+    // held for debt, nobody lingers and nobody looks up
+    const a = f.anim!;
+    const pace = WALK * (0.85 + ((((f.seed - 401) / 23) * 37) % 10) / 30);
+    if (!f.part) f.pace = this.stage === 1 ? Math.max(pace, 1.75) : pace;
+    if (!f.part && this.stage === 1) {
+      a.walk = 'brisk';
+      if (!a.isPlaying('hurry')) a.play('hurry');
+    } else if (!f.part) {
+      a.walk = WALKS[f.look] ?? 'regular';
+      a.stop('hurry');
     }
-    f.human.root.visible = true;
-    f.out = true;
   }
 
   /** The street as it is at any hour, for whoever comes on it by a cut: people already on their way, some of it walked. */
@@ -367,7 +514,7 @@ export class TownLife {
     if (doors.length < 2) return;
     const most = Math.min(n, streetLimit(this.game.train, this.stage));
     for (const f of this.folk) {
-      if (f.out) continue;
+      if (f.out || f.part) continue;
       if (this.outCount >= most) return;
       this.goOut(f, doors);
       let left = lineLength(f.path) * (0.15 + 0.55 * rand());
@@ -391,6 +538,14 @@ export class TownLife {
   private readonly leaving = new Set<Folk>();
   private headIn(f: Folk, doors: number[]): void {
     if (!doors.length) return;
+    if (f.part) f.fled = true;
+    f.back = false;
+    if (f.there) {
+      // whatever is in their hands stays where it is dropped, and they run
+      f.there = false;
+      f.anim!.stopAll();
+      if (f.load) f.load.visible = false;
+    }
     let best = doors[0]!;
     let bd = Infinity;
     for (const i of doors) {
@@ -409,6 +564,7 @@ export class TownLife {
 
   private goIn(f: Folk): void {
     f.out = false;
+    f.there = false;
     f.wait = f.anim?.shelter ? 0 : 8 + rand() * 22;
     if (f.anim) f.anim.shelter = undefined;
     if (f.human) f.human.root.visible = false;

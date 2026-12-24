@@ -118,6 +118,51 @@ function frameOf(m: MeshBuilder, w: number, dep: number, h: number): void {
   planks(m, [-w / 2, 0.36, -dep + 0.07], [0, 1.5, 0], [w, 0, 0], shade(col, 0.82), 12, { bw: 0.25 });
 }
 
+/** New paint on the side of the gunsmith's that looks down the street, from its front corner back, so far. */
+function sidePaint(d: Dresser, back: number): void {
+  d.place(WEST_X, 89.5, E, (m) => {
+    // (board by board, each stopped where the brush was: the last of them ragged)
+    const n = 14;
+    for (let i = 0; i < n; i++) {
+      const y = 0.3 + (3.14 * i) / n;
+      const to = back >= 8.9 ? 8.9 : back + 0.55 * Math.sin(i * 2.4) + 0.3 * Math.sin(i * 5.1);
+      const c = shade(0xc7963a, 0.94 + 0.1 * ((i * 7) % 5) / 4);
+      planks(m, [-4.06, y, -0.12], [0, 0, 0.12 - to], [0, 3.14 / n - 0.012, 0], c, 30 + i, { bw: 0.3 });
+    }
+    for (const z of [-0.06, ...(back >= 8.9 ? [-8.96] : [])]) baulk(m, [-4.07, 0.25, z], [-4.07, 3.5, z], 0.16, 0.05, PAINT.pale, { caps: 0, seed: 2 });
+  });
+}
+
+/** Three spars lashed at the top, and the Company's board coming down off its posts on a rope. */
+function sheerlegs(d: Dresser): void {
+  const [x, z] = [234.0, 91.0];
+  const top: V3 = [0, 7.1, 0];
+  const feet: readonly V3[] = [[-2.2, -0.2, 1.9], [-1.9, -0.2, -2.7], [2.3, -0.2, -0.4]];
+  d.place(x, z, 0, (m) => {
+    feet.forEach((f, i) => baulk(m, f, [top[0] - f[0] * 0.07, top[1] + 0.45, top[2] - f[2] * 0.07], 0.2, 0.2, shade(0xc99a5c, 0.92 + 0.07 * i), { caps: 3, seed: i + 4 }));
+    for (const y of [6.9, 7.0, 7.1]) m.cyl(0, y, y + 0.09, 0, 0.27, 0.27, 7, 0x7a6244, 0);
+    m.cyl(0, 6.3, 6.55, 0, 0.17, 0.17, 8, 0x3a2c20, 0.2);
+    // the board, by one corner, struck out
+    const [w, h] = [3.5, 1.4];
+    m.push().translate(0.1, 4.05, 0.05).rotate(0, -0.22, -0.42);
+    m.box(0, 0, 0, w + 0.1, h + 0.1, 0.06, shade(WOOD.grey, 0.75), 0);
+    d.sign(m, 'The Company', 0, 0, 0.036, w, h, { bg: '#d9d2bf', ink: '#1c1614', border: '#7a1f18', sub: 'Holds the paper on this street' });
+    baulk(m, [-w * 0.44, -h * 0.42, 0.07], [w * 0.44, h * 0.4, 0.07], 0.22, 0.02, 0x2f7a55, { caps: 3, seed: 1 });
+    baulk(m, [-w * 0.42, h * 0.4, 0.08], [w * 0.43, -h * 0.4, 0.08], 0.22, 0.02, 0x2f7a55, { caps: 3, seed: 2 });
+    // (one post came away with it)
+    baulk(m, [w * 0.4, -h * 0.5 - 1.0, -0.09], [w * 0.4, h * 0.55, -0.09], 0.13, 0.11, shade(WOOD.dark, 1.1), { caps: 3, seed: 3 });
+    m.pop();
+    wire(m, [0, 6.3, 0], [-1.35, 5.3, 0.1], 0.022, 0x8a7350);
+    wire(m, [0, 6.3, 0], [1.6, 4.0, 0.1], 0.022, 0x8a7350);
+    // down to the hands that hold it
+    wire(m, [0.05, 6.4, 0.05], [230.75 - x, 1.5, 95.0 - z], 0.022, 0x8a7350);
+    wire(m, [230.75 - x, 1.5, 95.0 - z], [230.0 - x, 0.9, 96.7 - z], 0.022, 0x8a7350);
+    // what is left of the other
+    baulk(m, [-1.1, -0.1, 0.6], [-1.1, 0.5, 0.6], 0.13, 0.11, shade(WOOD.dark, 1.1), { caps: 3, seed: 6 });
+  });
+  for (const f of feet) d.post(x + f[0] * 0.93, d.ground.heightAt(x + f[0], z + f[2]), z + f[2] * 0.93, 0.14, 2);
+}
+
 /** Loaves in rows on a rack against the wall. */
 function breadRack(m: MeshBuilder, x: number, z: number): void {
   m.push().translate(x, WALK, z);
@@ -185,6 +230,12 @@ export function streetStages(d: Dresser): void {
   });
   spot('lot-frame', 'lot-saw', 'saw', 220.2 + 0.19 + REACH.edge, 47.2 - SAW_CUT + 0.14, W, SAW_TOP, 0.3);
   spot('mending', 'street-saw', 'saw', 233.9 + SAW_CUT - 0.14, 90.4 + 0.19 + REACH.edge, N, SAW_TOP, 0.3);
+  d.staged('guns-half', () => {
+    sidePaint(d, 4.9);
+    d.packs.place('ladder', 216.3, 93.5 + 0.12, S, undefined, 1.05);
+  });
+  d.staged('guns-fresh', () => sidePaint(d, 8.9));
+  d.staged('mending', () => sheerlegs(d));
   d.staged('mending', () => {
     // the Mesa House's paint is not dry: a scaffold at its south end, and its first washing out behind the rail
     d.place(WEST_X, 78, E, (m) => {

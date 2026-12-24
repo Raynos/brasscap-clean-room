@@ -66,6 +66,8 @@ export const STANDS = {
     'depot-open': [3, 4],
     'doc-worn': [1, 1],
     'doc-fresh': [2, 4],
+    'guns-half': [2, 2],
+    'guns-fresh': [3, 4],
     'undertaker': [1, 3],
     'carpenter': [4, 4],
     // in the street itself

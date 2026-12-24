@@ -6,6 +6,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { STAGES, STANDS, during, stageOf, type Stage } from '../../game/data/town-stages';
 import { HAPPENING_SITES } from '../../game/data/happenings';
 import { NPCS } from '../../game/data/npcs';
+import { PARTS, standAt, wayLength } from '../../game/data/street-people';
 import { QUESTS, QUESTS_BY_ID } from '../../game/data/quests';
 import { SHOPS } from '../../game/data/shops';
 import { VISTAS } from '../../game/data/vistas';
@@ -135,6 +136,28 @@ describe.skipIf(!hasBake())('Main Street at each stage', () => {
       if (Math.abs(n.z - z) < wide / 2 && deep > 0 && deep < Math.abs(back)) wrong.push(`${n.what} in ${k}`);
     }
     expect(wrong).toEqual([]);
+  });
+
+  it('everybody with a place in the street stands clear of whatever is there, all along their way', () => {
+    const body = new RAPIER.Capsule(0.45, 0.2);
+    const wrong = new Set<string>();
+    for (const stage of [1, 2, 3, 4] as const) {
+      w.stage(stage);
+      w.physics.step();
+      for (const p of PARTS) {
+        if (stage < p.from || stage > p.to) continue;
+        const secs = p.way ? (2 * wayLength(p)) / (p.pace ?? 1.3) + 6 : p.dance ? 16 : 0;
+        for (let t = 0; t <= secs; t += 0.4) {
+          const s = standAt(p, t);
+          const land = w.heightAt(s.x, s.z);
+          const y = p.up ? land + p.up : w.physics.groundY(s.x, land + 2.6, s.z, 6);
+          const at = p.id + ' at ' + s.x.toFixed(1) + ', ' + s.z.toFixed(1);
+          if (!p.up && (y < land - 0.1 || y > land + 0.6)) wrong.add(at + ' stands ' + (y - land).toFixed(1) + ' m up');
+          else if (w.physics.world.intersectionWithShape({ x: s.x, y: y + 1.05, z: s.z }, { x: 0, y: 0, z: 0, w: 1 }, body, undefined, QUERY_WORLD_ONLY)) wrong.add(at + ' is in something');
+        }
+      }
+    }
+    expect([...wrong]).toEqual([]);
   });
 
   it('a door that opens can be stepped out of', () => {

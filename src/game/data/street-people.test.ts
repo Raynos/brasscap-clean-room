@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest';
+import { STREET_CLIPS } from '../../chars/streetClips';
+import { CLIP_NAMES } from '../../chars/humanAnim';
+import { LOOKS } from '../../chars/looks';
+import { PARTS, partsAt, standAt, wayLength } from './street-people';
+
+describe('who has a place on Main Street', () => {
+  it('has more of them at each stage, and children only once they come home', () => {
+    const n = ([1, 2, 3, 4] as const).map((s) => partsAt(s).length);
+    for (let i = 1; i < 4; i++) expect(n[i]).toBeGreaterThan(n[i - 1]!);
+    expect(n[0]).toBeLessThanOrEqual(3);
+    // (a body is a draw, and one more in the sun's map)
+    expect(n[3]).toBeLessThanOrEqual(26);
+    expect(PARTS.filter((p) => p.child && p.from < 4)).toEqual([]);
+  });
+
+  it('gives each a body that exists and something it can do', () => {
+    expect(new Set(PARTS.map((p) => p.id)).size).toBe(PARTS.length);
+    for (const p of PARTS) {
+      expect(LOOKS[p.look], p.id).toBeDefined();
+      if (p.act) expect(CLIP_NAMES, p.id).toContain(p.act);
+      expect(!!p.act || !!p.way || !!p.dance, p.id).toBe(true);
+    }
+    for (const c of Object.keys(STREET_CLIPS)) expect(CLIP_NAMES).toContain(c);
+  });
+
+  it('never jumps: a way joins up at its ends, and so does a dance', () => {
+    for (const p of PARTS) {
+      const secs = p.way ? (2 * wayLength(p)) / (p.pace ?? 1.3) + 8 : 20;
+      for (let t = 0; t < secs; t += 0.05) {
+        const [a, b] = [standAt(p, t), standAt(p, t + 0.05)];
+        expect(Math.hypot(b.x - a.x, b.z - a.z), p.id).toBeLessThan(0.05 * (Math.max(a.speed, b.speed) + 0.1) + 1e-6);
+      }
+    }
+  });
+});

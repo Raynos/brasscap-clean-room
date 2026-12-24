@@ -20,6 +20,7 @@ import type { FightPose } from './fightPose';
 import { Acting, ACTING_CLIPS } from './acting';
 import { Speaking, type SpokenLine } from './speaking';
 import { TownWork, type WorkSpot } from './townWork';
+import { STREET_CLIPS } from './streetClips';
 import { SEAT_CLIPS, LapSling, sitOn, seatCloth, holdPoint, cradleHead, type Contact, type HandSide, type Seat } from './sitting';
 import type { Task } from './workTools';
 import * as THREE from 'three';
@@ -571,7 +572,7 @@ const C: Record<string, ClipDef> = {
   },
 };
 
-Object.assign(C, HIT_CLIPS, ACTING_CLIPS, CHASE_CLIPS);
+Object.assign(C, HIT_CLIPS, ACTING_CLIPS, CHASE_CLIPS, STREET_CLIPS);
 
 const CLIPS: Record<string, Clip> = {};
 for (const k of Object.keys(C)) CLIPS[k] = compile(C[k]!);
