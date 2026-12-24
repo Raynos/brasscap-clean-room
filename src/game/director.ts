@@ -17,7 +17,7 @@ import * as THREE from 'three';
 import { tier } from '../base/tier';
 import { QUERY_SOLID, type Physics } from '../physics/physics';
 import { atmo } from '../render/atmosphere';
-import { isSet, JUDGE, judgeRays, passes, rankOf, shotSpot, THUMB, topShot, TRIES, worth, type P3, type Rank, type Seen, type Shot } from './director-logic';
+import { besideMe, covers, FACES, isSet, JUDGE, judgeRays, passes, rankOf, shotSpot, TALKS, THUMB, topShot, TRIES, worth, type P3, type Rank, type Seen, type Shot } from './director-logic';
 import { clear, type DrawnNear } from './drawn';
 
 interface Ask {
@@ -32,6 +32,8 @@ export interface Pose {
   at: THREE.Vector3;
   fov: number;
   shot?: Shot;
+  /** The drifter is out of the picture: a talk with no other place for the lens. */
+  alone?: boolean;
   /** Only in a shot set the old way (camera.ts `cine =`). */
   blend?: number;
   out?: number;
@@ -205,6 +207,7 @@ export class Director {
     this.liveAsk = a;
     if (!a) {
       this.lean = this.leanUp = 0;
+      this.alone = false;
       return null;
     }
     const s = a.shot;
@@ -226,10 +229,13 @@ export class Director {
           this.bad = 0;
           const now = worth(this.seen);
           const was = this.at;
+          const alone = this.alone;
           const to = this.pick(s);
           // (moved only for a clearly better spot)
-          if (worth(this.seen) < now + 0.3) this.at = was;
-          else this.at = to;
+          if (worth(this.seen) < now + 0.3) {
+            this.at = was;
+            this.alone = alone;
+          } else this.at = to;
         }
         this.want();
       }
@@ -249,7 +255,67 @@ export class Director {
       const h = Math.atan2(_d.x, _d.z) + this.lean;
       this.pose.from.set(this.pose.at.x + Math.sin(h) * Math.cos(el) * len, this.pose.at.y + Math.sin(el) * len, this.pose.at.z + Math.cos(h) * Math.cos(el) * len);
     }
+    // (and it may lean the drifter across the face)
+    if (s.facing !== undefined && !this.alone && this.mine(this.pose.from, s)) this.alone = true;
+    this.pose.alone = this.alone;
     return this.pose;
+  }
+
+  /** In a talk: the drifter is not in the picture. */
+  private alone = false;
+  /** Does the drifter stand before the face (and a hand round it) shot `s` is of, seen from `eye`? */
+  private mine(eye: THREE.Vector3, s: Shot): boolean {
+    if (besideMe(this.hero, eye)) return false;
+    const f = s.subject!;
+    const flat = Math.hypot(f.x - eye.x, f.z - eye.z) || 1;
+    for (let k = 0; k < 9; k++) {
+      const o = ((k % 3) - 1) * 0.24;
+      _d.set(f.x - ((f.z - eye.z) / flat) * o - eye.x, f.y + ((k / 3) | 0) * 0.22 - 0.2 - eye.y, f.z + ((f.x - eye.x) / flat) * o - eye.z);
+      const far = _d.length();
+      _d.divideScalar(far);
+      if (covers(this.hero, eye, _d.x, _d.y, _d.z, far - 0.1)) return true;
+    }
+    return false;
+  }
+  /** How much of the picture the drifter fills, seen from `eye` (by the rays `look` has just cast). */
+  private mySize(eye: THREE.Vector3): number {
+    if (besideMe(this.hero, eye)) return 0;
+    let n = 0;
+    const all = JUDGE.long * JUDGE.short;
+    for (let i = 0; i < all; i++) if (covers(this.hero, eye, this.rays[i * 3]!, this.rays[i * 3 + 1]!, this.rays[i * 3 + 2]!, 2.5)) n++;
+    return n / all;
+  }
+  private rays = new Float32Array(JUDGE.long * JUDGE.short * 3);
+
+  /**
+   * The place for a talk. First one with the whole face free, nothing before it and the drifter to one side; then one
+   * without the drifter; then those where a thing stands before some of the picture, not the face; then the best there is.
+   */
+  private pickFace(s: Shot): number {
+    const pose = this.tryPose;
+    let best = 0;
+    let bestCost = Infinity;
+    // (those with the drifter off the face first: it is quickly told, and most often the first of them will do)
+    for (let i = 0; i < FACES.length * 2 && bestCost > 1; i++) {
+      const t = i % FACES.length;
+      this.place(s, t, pose);
+      let crossed = this.mine(pose.from, s);
+      if (crossed !== (i >= FACES.length)) continue;
+      if (crossed && bestCost < 2) break;
+      const seen = this.look(pose.from, pose.at, this.pose.fov, this.points(s));
+      crossed ||= this.mySize(pose.from) > TALKS.me;
+      const before = Math.max(seen.soon, seen.built) + seen.rockSoon;
+      const cost = (passes(seen) ? 0 : 100 - worth(seen) * 10) + (before > TALKS.before ? 5 + before * 10 : 0) + (crossed ? 2 : 0) + t * 0.01;
+      if (cost < bestCost) {
+        bestCost = cost;
+        best = t;
+        this.alone = crossed;
+      }
+    }
+    this.place(s, best, pose);
+    this.look(pose.from, pose.at, this.pose.fov, this.points(s));
+    this.want();
+    return best;
   }
 
   /** Where the lens stands and looks for shot `s` on try `i`. */
@@ -257,6 +323,13 @@ export class Director {
     const subject = s.subject ?? s.from!;
     const to = s.toward ?? this.hero;
     p.at.set(subject.x, subject.y, subject.z);
+    if (s.facing !== undefined) {
+      _d.set(subject.x + Math.sin(s.facing), subject.y, subject.z + Math.cos(s.facing));
+      shotSpot(subject, _d, s.dist ?? 1.7, s.height ?? 0.1, s.side ?? 0.2, FACES[i]!, _s);
+      p.from.set(_s.x, _s.y, _s.z);
+      p.at.y += this.camera.aspect < 1 ? (s.aimTall ?? s.aim ?? 0) : (s.aim ?? 0);
+      return;
+    }
     const t = TRIES[i]!;
     if (s.from) {
       if (i === 0) p.from.set(s.from.x, s.from.y, s.from.z);
@@ -291,11 +364,24 @@ export class Director {
     p.length = 0;
     if (s.subject) p.push(s.subject);
     if (s.subject && s.share && s.toward) p.push(s.toward);
+    // (a face is more than its middle: the brow, and the chest under it)
+    if (s.subject && s.facing !== undefined) {
+      this.brow.x = this.chest.x = s.subject.x;
+      this.brow.z = this.chest.z = s.subject.z;
+      this.brow.y = s.subject.y + 0.22;
+      this.chest.y = s.subject.y - 0.3;
+      p.push(this.brow, this.chest);
+    }
     return p;
   }
 
+  private brow = { x: 0, y: 0, z: 0 };
+  private chest = { x: 0, y: 0, z: 0 };
+
   /** The first try that passes, or the best of them; the picture it found is left in `seen`. */
   private pick(s: Shot): number {
+    this.alone = false;
+    if (s.facing !== undefined) return this.pickFace(s);
     const pose = this.tryPose;
     let best = 0;
     let bestW = -Infinity;
@@ -350,6 +436,7 @@ export class Director {
       _d.copy(_f).addScaledVector(_r, q.x * h).addScaledVector(_u, q.y * v).normalize().toArray(this.dirs, n * 3);
       n++;
     }
+    if (set) this.rays.set(this.dirs.subarray(0, n * 3));
     // (every cast of this picture is from the one spot: what stands near it is found once)
     let most: number = JUDGE.soon;
     for (let k = 0; k < points.length; k++) most = Math.max(most, Math.hypot(points[k]!.x - eye.x, points[k]!.y - eye.y, points[k]!.z - eye.z) + 0.2);

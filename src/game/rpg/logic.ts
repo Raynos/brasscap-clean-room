@@ -6,6 +6,7 @@ import type { V3 } from '../../core/events';
 import type { NpcDef } from '../defs';
 import type { Conversation, IQuestLog, QuestMarker, QuestView } from '../quests/types';
 import type { Poi } from '../../world/pois';
+import type { Shot } from '../director-logic';
 import { SPAWN_REGIONS } from '../data/spawns';
 import { SAM_WINCH } from '../../world/props/hands-on';
 import { MINE_REGIONS } from './region-label';
@@ -601,24 +602,21 @@ export function talkHolds(t: { moved: number; apart: number; hurt: boolean; figh
 }
 
 /**
- * Side by side on a bench the drifter's shoulder shows an ear: the lens is laid by hand, before the bench and off the
- * far side from the drifter, wherever they stand. (It went straight away from them, so for one who stood before the
- * bench it was pushed back into him, and he was taken out of his own picture.)
+ * The picture of a talk, one rule for everybody the drifter can speak with: the lens is laid before the speaker's face,
+ * and the director goes round it until nothing is before that face, not the drifter either (director.ts `pickFace`).
+ * Whoever stands has turned to the drifter; whoever `sits` looks where the seat does, and is seen from the far side of
+ * it (one behind the bench has it on their own side, or they would look over a shoulder). `at` is the face: keep it.
  */
-export function seatedLens(him: P3, yaw: number, me: { x: number; z: number }, sees?: (from: P3, to: P3) => boolean): P3 {
-  const [s, c] = [Math.sin(yaw), Math.cos(yaw)];
+export function talkShot(him: P3, me: { x: number; z: number }, sits: number | null, at: P3): Shot {
   const [dx, dz] = [me.x - him.x, me.z - him.z];
-  const lens = (side: number): P3 => ({ x: him.x + s * 1.45 + c * side, y: him.y + 1.22, z: him.z + c * 1.45 - s * side });
-  // (one behind the bench has it on their own side, or they would look over his shoulder)
+  at.x = him.x;
+  at.y = him.y + (sits === null ? 1.5 : 1.1);
+  at.z = him.z;
+  const look = { rank: 'talk', subject: at, aimTall: -0.23, fov: 34, fovTall: 54 } as const;
+  if (sits === null) return { ...look, facing: Math.hypot(dx, dz) > 0.05 ? Math.atan2(dx, dz) : 0, dist: Math.max(1.55, Math.min(1.9, Math.hypot(dx, dz) + 0.2)), height: 0.1, side: 0.2 };
+  const [s, c] = [Math.sin(sits), Math.cos(sits)];
   const away = (dx * c - dz * s >= 0 ? -1 : 1) * (dx * s + dz * c < -0.5 ? -1 : 1);
-  // a post of the porch stands at one end of the bench: the first from which nothing crosses him, half a metre to either side
-  const open = (l: P3): boolean => {
-    const [ax, az] = [l.x - him.x, l.z - him.z];
-    const d = Math.hypot(ax, az);
-    return [-0.5, 0, 0.5].every((o) => sees!(l, { x: him.x + (ax * 0.4 + az * o) / d, y: him.y + 1.15, z: him.z + (az * 0.4 - ax * o) / d }));
-  };
-  const all = [0.85, 0.45, -0.85, -0.45].map((k) => lens(away * k));
-  return (sees && all.find(open)) || all[0]!;
+  return { ...look, facing: sits, dist: 1.68, height: 0.12, side: away * 0.34 };
 }
 
 interface P3 {

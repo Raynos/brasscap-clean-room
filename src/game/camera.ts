@@ -652,7 +652,7 @@ export class CameraRig {
     const whole = shot && !!this.shot?.shot?.whole;
     /** A scene's shot: who fades in it is the scene's own to say. */
     const silent = shot && this.shot?.shot?.rank === 'scene' && !this.shot.shot.thin;
-    this.heroAlpha = e > 0.5 ? 0 : whole ? 1 : heroAlpha(dist, shot);
+    this.heroAlpha = e > 0.5 || (shot && this.shot!.alone) ? 0 : whole ? 1 : heroAlpha(dist, shot);
     this.showHero(player);
     this.plants?.update(dt, cam.position, _hips, _head, e < 0.5);
     if (this.bodies) this.bodies.fight = fighting ? foe : null;
