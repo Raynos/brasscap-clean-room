@@ -49,7 +49,7 @@ export const WANTS: readonly Want[] = [
   w('photo', 130, 'mq03', 'Your photograph, framed', 'eye', MAGS, 'One plate, one minute, no blinking. It hangs behind the bar.', 'You are on the wall.', SALOON),
   w('marker', 65, 'mq04', 'A marker for Dandy Jim', 'cross', 'Boot Hill, by the undertaker', 'Nobody paid for him. A pine board and his name.', 'His name is on the hill.'),
   w('bench', 200, 'mq04', 'A bench on the rim', 'peak', 'The rim, north of the Long Drop', 'Where Amos sat with the pot beside him. Cedar, and his name on the back.', 'The bench is up. Sit a while.'),
-  w('gun', 350, 'mq03', 'A name on your gun', 'fire', "Fitch, Fitch's Guns", 'Silver scroll let into the frame, and a name of your choosing. It shoots no straighter.', 'Fitch has cut the name.', GUNS),
+  w('gun', 350, 'mq03', 'A name on your gun', 'fire', "Fitch, Fitch's Guns", 'A silver plate let into the gun, with a name of your choosing. It shoots no straighter.', 'Fitch has cut the name.', GUNS),
   w('longcoat', 470, 'mq02', 'A long coat, made to measure', 'coat', 'Odalys, Quint Mercantile', 'Oxblood broadcloth to the boot. It goes over whatever you have on, and stops no lead.', 'It fits. It ought to.', { shop: 'shop_general' }),
   w('pup', 480, 'mq04', 'A pup from the Lazy K', 'star', 'June, the Lazy K', 'The last of the litter. Follows whoever feeds it.', 'The pup is yours.'),
   w('piano', 390, 'mq05', 'The piano, mended', 'star', MAGS, 'New strings from the railhead and a plate over the holes. Then it plays.', 'The piano plays.', SALOON),
