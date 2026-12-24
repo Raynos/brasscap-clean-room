@@ -4,7 +4,8 @@
 // do" is a stretch in which neither the boss nor any of its people can be hit
 // from where he stands or walked to (under the ground, shut to blows, gone, or
 // out of sight past 45 m).
-//   node docs/v3/checks/bosses.mjs [deacon|bess|hobb|crowe|thunder|lou|queen ...] [--screen=phone] [--roll=0.5] [--max=300] [--lvl=20]
+//   node docs/v3/checks/bosses.mjs [deacon|bess|hobb|crowe|thunder|lou|queen ...] [--screen=phone] [--roll=0.5] [--max=300] [--lvl=20] [--alone]
+// --alone: Bess with nobody else aboard, from the red boxcar (the way up the train is its own fight, and longer than a seat).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { HERE, launch, load } from './lib/chrome.mjs';
@@ -37,6 +38,7 @@ for (const s of ['SIGINT', 'SIGTERM']) process.on(s, async () => { await B.close
 try {
   for (const name of want.length ? want : Object.keys(FOES)) {
     const F = { ...FOES[name] };
+    if (args.includes('--alone') && F.crew) Object.assign(F, { train: 2, crew: false, alone: true });
     if (opt('lvl')) F.lvl = Number(opt('lvl'));
     const P = await B.page({ screen: SCREEN });
     try {
@@ -92,6 +94,7 @@ try {
           if (L && Math.hypot(p.x - L[0], p.z - L[1]) > L[2]) { const y = g.cam.yaw, dx = L[0] - p.x, dz = L[1] - p.z, n = Math.hypot(dx, dz); __bc.input.inject.move(-(dx * Math.cos(y) - dz * Math.sin(y)) / n, (dx * Math.sin(y) + dz * Math.cos(y)) / n); }
         };
         return 1; })()`);
+      if (F.alone) await P.eval(`(async () => { const g = __bc.game; await __k.run(1.5); for (const m of [...g.mobs.list]) if (m.def.id !== '${F.id}' && m.frame) g.mobs.despawn(m); return 1; })()`);
       let shots = 0, res;
       const t0 = Date.now();
       for (let t = 0; t < MAX; t += 5) {
@@ -104,7 +107,7 @@ try {
       res.wall = Math.round((Date.now() - t0) / 1000); res.load = load(); res.lines = P.lines.filter((l) => !/favicon|index count of 0|solid crowds/.test(l)).slice(0, 5);
       put(name + (SCREEN === 'phone' ? '' : '_' + SCREEN), res);
       console.log(name, JSON.stringify(res));
-    } catch (e) { console.log(name, 'BROKE', e.message); put(name, { broke: e.message.slice(0, 300) }); }
+    } catch (e) { console.log(name, 'BROKE', e.message); const had = existsSync(FILE) ? JSON.parse(readFileSync(FILE, 'utf8'))[name] : null; put(name, { ...had, broke: e.message.slice(0, 300) }); if (had) console.log('so far', JSON.stringify(had)); }
     await P.close();
   }
 } finally { await B.close(); }

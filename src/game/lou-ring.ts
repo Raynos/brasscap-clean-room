@@ -289,9 +289,11 @@ export class LouRing implements System {
         s.look(_a.setY(_a.y + 0.7), _b.setY(_b.y + 1.7), 46, 62, was !== 1);
       } else {
         this.beat = 2;
-        // over the drifter's shoulder, going round with him
+        // low inside the ring, further round: he comes at the lens with the fire running after him, and by
         const a = this.from + u * 0.8;
-        s.look(_a.set(p.x - Math.sin(a) * 4.6 + c * 0.9, p.y + 2.6, p.z - Math.cos(a) * 4.6 - sn * 0.9), _b.set(p.x + Math.sin(a + 0.1) * 9, p.y + 1.2, p.z + Math.cos(a + 0.1) * 9), 58, 80, was !== 2);
+        this.at(1.2, RING.r - 5, _a);
+        this.at(Math.max(0.12, u - 0.05), RING.r, _b);
+        s.look(_a.setY(_a.y + 0.75), _b.setY(_b.y + 1.75), 44, 64, was !== 2);
         g.player.yaw = a;
       }
       this.yaw = u;
