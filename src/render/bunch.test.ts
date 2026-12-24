@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { MeshStandardNodeMaterial } from 'three/webgpu';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Blocks, piece } from '../world/blocks';
 import { bunching, drawInBunches, drawnAs, type Bunched, type Shared } from './bunch';
 
@@ -227,5 +227,94 @@ describe('still pieces drawn together', () => {
     expect(whole!.geometry.index).toBe(ms[0]!.geometry.index);
     expect(whole!.geometry.index!.count).toBe(216);
     expect([whole!.geometry.drawRange.start, whole!.geometry.drawRange.count]).toEqual([108, 108]);
+  });
+});
+
+describe('a room of small things that fills up', () => {
+  // (as in the picture: it is drawn one render deep, so no stand-in is ever made for depth 0)
+  beforeAll(() => void (renderer._callDepth = 1));
+  afterAll(() => void (renderer._callDepth = 0));
+  const room = () => (renderer as unknown as { bunchRoom: { refilled: number } }).bunchRoom;
+  const things = (n: number, m: THREE.Material, x0 = 0) =>
+    Array.from({ length: n }, (_, i) => {
+      const o = new THREE.Mesh(box(x0 + i), m);
+      o.updateMatrixWorld();
+      return o;
+    });
+  /** Where each stretch's first corner lies, read as the card would read it. */
+  const places = (got: Drawn[]) =>
+    got.flatMap(({ mesh, runs }) => {
+      const at: number[] = [];
+      for (let i = 0; i < runs.length; i += 5) {
+        const { index, attributes } = mesh.geometry;
+        let x = 0;
+        for (let k = 0; k < runs[i]!; k++) x += attributes.position!.getX(index!.getX(runs[i + 2]! + k) + runs[i + 3]!) / runs[i]!;
+        at.push(Math.round(x));
+      }
+      return at;
+    });
+
+  it('goes on drawing every one, in the pass that fills it and after', () => {
+    const lit = new MeshStandardNodeMaterial();
+    const ms = things(300, lit);
+    const before = room().refilled;
+    const all = Array.from({ length: 300 }, (_, i) => i);
+    const got = draw(ms);
+    expect(room().refilled).toBeGreaterThan(before);
+    expect(places(got)).toEqual(all);
+    draw(ms);
+    const after = room().refilled;
+    const again = draw(ms);
+    expect(places(again)).toEqual(all);
+    expect(again).toHaveLength(1);
+    // all are seated by now: it is not filled again every frame
+    draw(ms);
+    expect(room().refilled).toBe(after);
+  });
+
+  it('lets go of the full one only when nothing that is being drawn can still want it', () => {
+    const lit = new MeshStandardNodeMaterial();
+    const [first] = draw(things(100, lit));
+    let freed = 0;
+    first!.mesh.geometry.addEventListener('dispose', () => freed++);
+    draw(things(100, lit, 100));
+    expect(freed).toBe(0);
+    const frames = (n: number) => {
+      renderer._callDepth = 0;
+      for (let i = 0; i < n; i++) draw([]);
+      renderer._callDepth = 1;
+    };
+    frames(200);
+    expect(freed).toBe(0); // (a program for it may still be on its way: render/firsts.ts)
+    const later = performance.now() + 11000;
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(later);
+    frames(1);
+    clock.mockRestore();
+    expect(freed).toBe(1);
+    // whoever still has it in a list can tell
+    expect((first!.mesh as THREE.Mesh & { runs?: number[] }).runs).toBeUndefined();
+  });
+
+  it('is not filled by who only asks what will draw a thing', () => {
+    const lit = new MeshStandardNodeMaterial();
+    const before = room().refilled;
+    const ms = things(1000, lit);
+    const s = drawnAs(ms[0]!)!;
+    for (const m of ms) expect(drawnAs(m)).toBe(s);
+    expect(room().refilled).toBe(before);
+    // and that is the one it is drawn by
+    expect(draw([ms[999]!])[0]!.mesh).toBe(s);
+  });
+
+  it('does not grow for ever with the shapes of things long gone', () => {
+    const lit = new MeshStandardNodeMaterial();
+    let size = 0;
+    for (let round = 0; round < 60; round++) {
+      const got = draw(things(50, lit));
+      expect(places(got)).toHaveLength(50);
+      size = Math.max(...got.map(({ mesh }) => mesh.geometry.attributes.position!.count));
+      for (let i = 0; i < 700; i++) draw([]);
+    }
+    expect(size).toBe(12000);
   });
 });

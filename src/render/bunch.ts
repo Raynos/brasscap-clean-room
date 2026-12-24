@@ -203,6 +203,21 @@ function standFor(b: Bunch, slot: number, geo: THREE.BufferGeometry, mat: THREE.
 /** The most corners a thing may have to be copied, and to begin with how many things and corners a material has room for. */
 const SMALL = 1600;
 const ROOM = { things: 128, corners: 12000 };
+/** A thing drawn within so many passes is still about (some thirty frames). */
+const LATELY = 600;
+/**
+ * What a full room was made of is let go of so much later: outermost passes, and ms. The lists being drawn
+ * may still have it, those of the passes round this one too, and a stand-in may be in the hands of
+ * render/firsts.ts, which makes programs ready over many frames. (Freed at once, it also took its programs
+ * with it, and the new stand-in had to have them made again.)
+ */
+const KEEP = { passes: 60, ms: 10000 };
+const aside: { pass: number; ms: number; free(): void }[] = [];
+let outermost = 0;
+function sweep(): void {
+  outermost++;
+  while (aside.length && outermost - aside[0]!.pass > KEEP.passes && performance.now() - aside[0]!.ms > KEEP.ms) aside.shift()!.free();
+}
 
 /** How the small things' room does: how often one was full and filled again, and the most asked of any (`renderer.bunchRoom`). */
 const tally = { refilled: 0, things: 0, corners: 0 };
@@ -212,11 +227,21 @@ interface Seat {
   /** Which filling of its buffers it was written in. */
   fill: number;
   copy: number;
-  w: { from: number; base: number };
+  w: Lot;
   geo: THREE.BufferGeometry;
   mat: THREE.Material;
   /** The versions of its shape's buffers when they were copied. */
   v: number;
+  /** The pass it was last drawn in. */
+  used: number;
+}
+
+/** Where a shape lies in its room's buffers. */
+interface Lot {
+  from: number;
+  base: number;
+  corners: number;
+  indices: number;
 }
 
 const versions = (g: THREE.BufferGeometry): number => {
@@ -229,46 +254,77 @@ const versions = (g: THREE.BufferGeometry): number => {
 class Loose {
   private geo!: THREE.BufferGeometry;
   private matrix!: THREE.InstancedBufferAttribute;
-  private shapes = new Map<THREE.BufferGeometry, { from: number; base: number }>();
-  private readonly room = { ...ROOM };
-  private n = { things: 0, corners: 0, indices: 0 };
+  private shapes = new Map<THREE.BufferGeometry, Lot>();
+  private seats: Seat[] = [];
+  private room = ROOM;
+  private n = { corners: 0, indices: 0 };
   fill = 0;
-  stands: Stand[] = [];
+  private stands: Stand[] = [];
   constructor(private like: THREE.BufferGeometry, private mat: THREE.Material) {
-    this.empty();
+    this.begin(ROOM);
   }
-  private empty(): void {
-    for (const s of this.stands) (s as unknown as THREE.InstancedMesh | undefined)?.dispose?.(); // (a depth nothing was drawn at has none)
-    this.geo?.dispose();
-    this.stands = [];
-    this.shapes.clear();
-    this.fill++;
-    this.n = { things: 0, corners: 0, indices: 0 };
-    const g = (this.geo = new THREE.BufferGeometry());
+  /** Empty buffers with this much room. (All are made before any takes its place: a throw here leaves the old ones whole.) */
+  private begin(room: typeof ROOM): void {
+    const geo = new THREE.BufferGeometry();
     for (const k in this.like.attributes) {
       const a = this.like.attributes[k] as THREE.BufferAttribute;
-      g.setAttribute(k, new THREE.BufferAttribute(new (a.array.constructor as new (n: number) => THREE.TypedArray)(this.room.corners * a.itemSize), a.itemSize, a.normalized));
+      geo.setAttribute(k, new THREE.BufferAttribute(new (a.array.constructor as new (n: number) => THREE.TypedArray)(room.corners * a.itemSize), a.itemSize, a.normalized));
     }
-    g.setIndex(new THREE.BufferAttribute(new Uint16Array(this.room.corners * 3), 1));
-    this.matrix = new THREE.InstancedBufferAttribute(new Float32Array(this.room.things * 16), 16);
-    this.matrix.setUsage(THREE.StreamDrawUsage);
+    geo.setIndex(new THREE.BufferAttribute(new Uint16Array(room.corners * 3), 1));
+    const matrix = new THREE.InstancedBufferAttribute(new Float32Array(room.things * 16), 16);
+    matrix.setUsage(THREE.StreamDrawUsage);
+    if (this.geo) {
+      const { geo: old, stands } = this;
+      aside.push({
+        pass: outermost,
+        ms: performance.now(),
+        free() {
+          stands.forEach((s) => {
+            (s as unknown as THREE.InstancedMesh).dispose();
+            (s as { runs?: number[] }).runs = undefined; // (so firsts.ts passes over one it still has in its list)
+          });
+          old.dispose();
+        },
+      });
+    }
+    this.geo = geo;
+    this.matrix = matrix;
+    this.room = room;
+    this.stands = [];
+    this.shapes = new Map();
+    this.seats = [];
+    this.n = { corners: 0, indices: 0 };
+    this.fill++;
+  }
+  /** Begin again, with room for twice what has been drawn lately: a room fills with the shapes of things long gone, too. */
+  private refill(corners: number, indices: number): void {
+    const lots = new Set<Lot>();
+    let things = 1;
+    for (const s of this.seats)
+      if (pass - s.used <= LATELY) {
+        things++;
+        lots.add(s.w);
+      }
+    for (const w of lots) {
+      corners += w.corners;
+      indices += w.indices;
+    }
+    this.begin({ things: Math.max(ROOM.things, things * 2), corners: Math.max(ROOM.corners, corners * 2, indices) });
+    tally.refilled++;
   }
   seat(o: THREE.Mesh): Seat {
     const g = o.geometry;
     const v = g.attributes.position!.count;
     const i = g.index!.count;
     let w = this.shapes.get(g);
-    const { n, room } = this;
-    if (n.things >= room.things || (!w && (n.corners + v > room.corners || n.indices + i > room.corners * 3))) {
-      // full, perhaps of things long gone: begin again with more room, and whoever is still about sits down again
-      room.things *= 2;
-      room.corners = Math.min(65000, room.corners * 2);
-      tally.refilled++;
-      this.empty();
+    // full: whoever is still about sits down again
+    if (this.seats.length >= this.room.things || (!w && (this.n.corners + v > this.room.corners || this.n.indices + i > this.room.corners * 3))) {
+      this.refill(v, i);
       w = undefined;
     }
     if (!w) {
-      w = { from: this.n.indices, base: this.n.corners };
+      const { n } = this;
+      w = { from: n.indices, base: n.corners, corners: v, indices: i };
       for (const k in g.attributes) {
         const a = g.attributes[k] as THREE.BufferAttribute;
         const to = this.geo.attributes[k] as THREE.BufferAttribute;
@@ -280,19 +336,22 @@ class Loose {
       to.array.set(g.index!.array, w.from);
       to.addUpdateRange(w.from, i);
       to.needsUpdate = true;
-      this.n.corners += v;
-      this.n.indices += i;
+      n.corners += v;
+      n.indices += i;
       this.shapes.set(g, w);
     }
-    tally.things = Math.max(tally.things, this.n.things + 1);
+    const seat = { of: this, fill: this.fill, copy: this.seats.length, w, geo: g, mat: this.mat, v: versions(g), used: pass };
+    this.seats.push(seat);
+    tally.things = Math.max(tally.things, this.seats.length);
     tally.corners = Math.max(tally.corners, this.n.corners);
-    return { of: this, fill: this.fill, copy: this.n.things++, w, geo: g, mat: this.mat, v: versions(g) };
+    return seat;
   }
-  /** Its matrix, if it has moved. */
-  put(copy: number, m: THREE.Matrix4): void {
+  /** It is drawn: its matrix, if it has moved. */
+  put(seat: Seat, m: THREE.Matrix4): void {
+    seat.used = pass;
     const a = this.matrix.array;
     const e = m.elements;
-    const at = copy * 16;
+    const at = seat.copy * 16;
     let same = true;
     for (let i = 0; i < 16; i++)
       if (a[at + i] !== Math.fround(e[i]!)) {
@@ -317,9 +376,16 @@ function seatOf(o: Sitter, g: THREE.BufferGeometry, m: THREE.Material): Seat | n
   const s = o.seat;
   if (s === null) return null;
   if (s && s.geo === g && s.mat === m) {
-    if (s.v !== versions(g)) return (o.seat = null); // (its shape is changed as it goes: it is no rigid thing)
+    if (!g.index || s.v !== versions(g)) return (o.seat = null); // (its shape is changed as it goes: it is no rigid thing)
     if (s.fill === s.of.fill) return s;
   }
+  const l = looseOf(o, g, m);
+  return l && (o.seat = l.seat(o));
+}
+
+/** The room it would sit in. */
+function looseOf(o: Sitter, g: THREE.BufferGeometry, m: THREE.Material): Loose | null {
+  if (o.seat === null) return null;
   const n = g.attributes.position?.count ?? Infinity;
   const can =
     !(o as { isSkinnedMesh?: boolean }).isSkinnedMesh && !(o as { isInstancedMesh?: boolean }).isInstancedMesh && (m as { isMeshStandardNodeMaterial?: boolean }).isMeshStandardNodeMaterial &&
@@ -335,7 +401,7 @@ function seatOf(o: Sitter, g: THREE.BufferGeometry, m: THREE.Material): Seat | n
   const k = layoutOf(g).slice(1);
   let l = by.get(k);
   if (!l) by.set(k, (l = new Loose(g, m)));
-  return (o.seat = l.seat(o));
+  return l;
 }
 
 let pass = 0;
@@ -346,6 +412,7 @@ function gather(list: Item[], depth: number, shadow: boolean, r: any, scene: THR
   const out = (lists[depth] ??= []);
   let n = 0;
   const id = ++pass;
+  if (!depth) sweep();
   for (let i = 0; i < list.length; i++) {
     const it = list[i]!;
     const o = it.object;
@@ -367,7 +434,7 @@ function gather(list: Item[], depth: number, shadow: boolean, r: any, scene: THR
         out[n++] = it;
         continue;
       }
-      seat.of.put(seat.copy, o.matrixWorld);
+      seat.of.put(seat, o.matrixWorld);
       s = seat.of.stand(depth);
       ({ from, base } = seat.w);
       first = seat.copy;
@@ -444,8 +511,8 @@ export function drawnAs(o: THREE.Object3D): THREE.Mesh | null {
   if (!on || !m.isMesh || Array.isArray(m.material) || (m.material as THREE.Material).transparent || (m as unknown as Stand).runs) return null;
   const mat = m.material as THREE.Material;
   if (!m.bunch) {
-    const seat = seatOf(m, m.geometry, mat);
-    return seat ? (seat.of.stand(PICTURE) as unknown as THREE.Mesh) : null;
+    // (asked of all that stands within a furlong: only what is drawn is given a seat)
+    return (looseOf(m, m.geometry, mat)?.stand(PICTURE) as unknown as THREE.Mesh | undefined) ?? null;
   }
   const geo = m.bunch.all ? m.geometry : m.bunch.windows.get(m.geometry.index!)?.geo;
   return geo ? (standFor(m.bunch, PICTURE * BANDS.length, geo, mat) as unknown as THREE.Mesh) : null;
