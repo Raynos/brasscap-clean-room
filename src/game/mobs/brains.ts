@@ -1580,7 +1580,8 @@ function croweLast(m: MobView): void {
   }
   if (m.busy || m.staggered) return;
   if (m.time < (mem.runAt ?? 0)) return m.facePlayer();
-  if (!m.los) return approach(m, m.def.speed);
+  // (whoever is behind his silver he runs at all the same: it is what they stand there for. He walked round it for 25 s)
+  if (!m.los && !(mem.silver === 1 && m.dist < 14)) return approach(m, m.def.speed);
   if (m.attack({ kind: 'charge', windup: 1.05, recover: 0.3, speed: 15, seconds: clamp((m.dist + 6) / 15, 0.8, 1.8), width: 2.4, mult: 1.4, knockback: 9 })) mem.runs--;
 }
 
