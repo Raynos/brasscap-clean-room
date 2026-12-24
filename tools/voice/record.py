@@ -44,6 +44,8 @@ HOW = {"5.21": "low, warm, slow, pleased", "9.10": "quick and low, sweet", "9.22
 PITCH_OK = {"24.02", "28.21", "33.02", "31.02", "31.04", "32.20", "34.20", "28.20", "21.21", "30.21"}
 # one word heard wrong in every take, by one sound: "set a Mass" for "said a Mass"
 NEARLY = {"33.20"}
+# (asked for again though a take of it is in the game)
+AGAIN = {"33.20"}
 # (how a line is spelled for the model, where it stumbles over the script's own spelling)
 SPELL = {"33.20": "He rests. I said, a Mass, for him. Someone should have, the first time."}
 # said so much faster in the cut, at the same pitch: every take was a little longer than its shot
@@ -81,9 +83,14 @@ def write(name, rows, cmd):
     print(f"{len(rows)} jobs\ncd ~/projects/localai && {RUN} {cmd} --jobs {JOBS / name}")
 
 
-def design():
+def design(auto=None):
     rows = [{"id": w, "text": c["warm"], "instruct": c["voice"]} for w, c in CAST.items() if "ref" not in c and not (OUT / f"design/{w}__t1.wav").exists()]
+    if auto and not rows:
+        print("QUEUE EMPTY")
+        return
     write("brass-cast.json", rows, f"{VOX} --out {OUT}/design --takes 2 --seed 1")
+    if auto:
+        print(f"--model {Path.home()}/projects/weights/store/voxcpm2-mlx --jobs {JOBS}/brass-cast.json --out {OUT}/design --takes 2 --seed 1")
 
 
 # one line each to know them by; `take` in cast.json says which of the two voices it is, 1 (a) or 2 (b)
@@ -124,8 +131,14 @@ def jobs(kind, rnd="1", *who):
     if not only:
         out |= {w for w, c in CAST.items() if bool(c.get("fish")) != (kind == "drama")}
     picks = OUT / f"{kind}.json"
-    good = {k for k, v in json.loads(picks.read_text()).items() if v["ok"]} if picks.exists() and rnd != "1" else set()
-    rows = []
+    good = {k for k, v in json.loads(picks.read_text()).items() if v["ok"]} - {i.replace(".", "_") for i in AGAIN} if picks.exists() and rnd != "1" else set()
+    rows, first = [], {}
+    # whoever is met first is recorded first, all their lines together; small talk after everything
+    at = {}
+    for l in script():
+        q = int(l["id"].split(".")[0])
+        at[l["voice"]] = min(at.get(l["voice"], 99), q)
+    met = lambda who: at[who]
     for l in script():
         if l["file"] in good or l["voice"] in out or (only and l["voice"] not in only) or (nums and not any(int(l["id"].split(".")[0]) in r for r in nums)):
             continue
@@ -133,14 +146,16 @@ def jobs(kind, rnd="1", *who):
         r = {"id": l["file"], "ref": str(wav)}
         # a direction is how, not what: the business after a semicolon stays off the page
         mood = re.split(r"[;:]", l["mood"])[0].strip()
+        first[l["file"]] = (int(l["id"].split(".")[0]) > 70, met(l["voice"]), l["voice"])
         rows.append({**r, "text": l["text"], "instruct": HOW.get(l["id"], mood)} if kind == "vox" else {**r, "text": f"[{HOW.get(l['id'], mood)}] {SPELL.get(l['id'], l['text'])}", "ref_text": warm})
     if kind == "drama":
         # (hours of it: a part at a time, so that others get their turn at the model between)
-        return parts(rnd, rows)
+        return parts(rnd, sorted(rows, key=lambda r: first[r["id"]]))
     write(f"brass-{kind}-{rnd}.json", rows, f"{VOX if kind == 'vox' else ''} --out {OUT}/{kind}-{rnd} --takes {TAKES[kind]} --seed {int(rnd) * 10 + 1}")
 
 
 PART = 24
+first_of = lambda r: f"{Path(r['ref']).stem.split('__')[0]}:{r['id'].split('_')[0]}"
 
 
 def parts(rnd, rows):
@@ -156,7 +171,7 @@ def parts(rnd, rows):
     JOBS.mkdir(parents=True, exist_ok=True)
     job = JOBS / f"brass-drama-{rnd}-now.json"
     job.write_text(json.dumps(now, indent=1))
-    print(f"{len(left)} lines to go\n--jobs {job} --out {out} --takes {n} --seed {seed}")
+    print(f"{len(left)} lines to go, now {' '.join(dict.fromkeys(first_of(r) for r in now))}\n--jobs {job} --out {out} --takes {n} --seed {seed}")
 
 
 ONES = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
@@ -250,6 +265,9 @@ def check(kind, heard=None):
     if cache.exists():
         seen = json.loads(cache.read_text())
     for l in script():
+        # (nobody has made them a voice yet)
+        if not ref(l["voice"])[0].exists():
+            continue
         if l["voice"] not in home:
             home[l["voice"]] = pitch(ref(l["voice"])[0])[0]
         was = had.get(l["file"])
