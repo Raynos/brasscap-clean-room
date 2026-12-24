@@ -16,6 +16,7 @@ import { buildLariat } from './places/lariat';
 import { buildMission } from './places/mission';
 import { buildWorkings } from './places/workings';
 import { buildGuards } from './props/guards';
+import { RAILS } from './rails-data';
 import { registerNature } from './props/nature';
 import { buildRailroad, type Railroad } from './rail';
 import { buildRoadMask } from './roads';
@@ -29,7 +30,7 @@ export function buildWorld(terrain: Terrain, physics: StaticSolids, onProgress: 
   terrain.setRoadMask(buildRoadMask((x, z) => terrain.heightAt(x, z)));
   const d = new Dresser(physics, terrain);
   const rail = placeWorld(d, onProgress);
-  return finishWorld(terrain, d, rail, d.finish(), onProgress);
+  return finishWorld(terrain, d, rail, d.finish(d.prepare(RAILS)), onProgress);
 }
 
 /** Deterministic placement, also run by the one-shot construction worker. */

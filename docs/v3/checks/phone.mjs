@@ -79,6 +79,7 @@ try {
           // --wire: when each file was asked for, began and was in, ms, and its KB: what waited on what
           if (process.argv.includes('--wire')) {
             const wire = await P.eval("performance.getEntriesByType('resource').map((r) => [Math.round(r.startTime), Math.round(r.responseStart), Math.round(r.responseEnd), Math.round(r.transferSize / 1000), r.name.replace(location.origin, '')])");
+            console.log('unpacks', await P.eval("['gzip', 'brotli', 'zstd'].filter((k) => { try { return !!new DecompressionStream(k); } catch { return false; } }).join(' ')"));
             console.log('work', JSON.stringify(await P.eval("performance.getEntriesByType('measure').filter((m) => m.name.startsWith('startup:') || m.duration > 50).map((m) => [m.name, Math.round(m.startTime), Math.round(m.duration), m.detail])")));
             for (const w of wire.sort((a, b) => a[0] - b[0])) console.log('wire', w.slice(0, 4).map((v) => String(v).padStart(6)).join(' '), w[4]);
           }

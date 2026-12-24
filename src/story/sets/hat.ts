@@ -13,6 +13,7 @@ import type { Actor } from '../actors';
 import { hatTo, loose, untie } from './dollar';
 import { feel, handTo, lastWord, pointHeld, setPose } from './pose';
 import { SceneSet } from './set';
+import { WAITS } from './where';
 
 const ease = THREE.MathUtils.smoothstep;
 const _v = new THREE.Vector3();
@@ -20,8 +21,7 @@ const _w = new THREE.Vector3();
 const _way = new THREE.Vector3();
 const _c = new THREE.Vector3();
 
-/** Where he waits for somebody to come up the street, and where he goes back to (the porch). */
-export const WAITS = { x: 231, z: 80 } as const;
+/** Where he goes back to (the porch). */
 const HOME = { x: 235, z: 77.5 } as const;
 /** How near he comes, metres. */
 const COMES = 5.2;

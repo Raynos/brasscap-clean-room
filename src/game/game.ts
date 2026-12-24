@@ -303,7 +303,7 @@ export class Game {
     await paint();
     // A new drifter sets out over the line alone, and the country comes after (late-world.ts).
     const laid = answer?.what === 'new' && g.terrain.finishGround && placement ? await line?.catch(() => undefined) : undefined;
-    const country = laid ? undefined : import('./country-systems').then(async (c) => (await import('../story/voiced-rest'), c));
+    const country = laid ? undefined : import('./country-systems');
     void country?.catch(() => {}); // (awaited below)
     if (laid) {
       await lamps;

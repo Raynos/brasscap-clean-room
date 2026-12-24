@@ -10,6 +10,7 @@ import { BUILT_PLANTS } from './lens-logic';
 import { ROOM_BOXES } from './places/rooms';
 import { ROOM_MARKS, WORK_SPOTS } from './places/spots';
 import { giveShapes } from './props/packs';
+import { RAILS } from './rails-data';
 import { PrintPage } from './props/prints';
 import type { survey } from './assemble';
 import { smallBase } from './small';
@@ -52,7 +53,7 @@ export function construct(input: ReturnType<typeof survey>, progress: (f: number
     throw new Error(`d.group.add(${names}) in world worker: send placement data and assemble the draw on the main thread`);
   };
   const { kinds, portals, spans } = placeWorld(d, progress);
-  const meshes = d.prepare();
+  const meshes = d.prepare(RAILS);
   const batches = d.batches();
   return {
     meshes, batches, count: d.count, kinds, portals, spans, mouths: lighting.uMouths.value.toArray(),

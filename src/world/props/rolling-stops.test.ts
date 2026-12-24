@@ -63,7 +63,7 @@ it('drops the platform semaphore and exchanges the red and green glass even when
   setPoints(hinges, 1);
   const d = new Dresser({ addBox() {}, addCylinder() {}, addHull() {}, addTrimesh() {} }, { heightAt: () => 20 });
   stationEquipment(d, 775, 1);
-  const cell = d.prepare().cells.find(c => c.leaves?.some(s => s.key === POINTS.signal))!;
+  const cell = d.prepare([]).cells.find(c => c.leaves?.some(s => s.key === POINTS.signal))!;
   const parts = cell.leaves!.filter(s => s.key === POINTS.signal);
   expect(parts).toHaveLength(3);
   const [arm, danger, clear] = parts;

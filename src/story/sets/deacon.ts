@@ -13,15 +13,14 @@ import { bellGloves } from '../props/bell-gloves';
 import { portrait, vowels } from '../props/portrait';
 import { feel } from './pose';
 import { SceneSet } from './set';
+import { NAVE } from './where';
 
 const CLIP = 'deacon_count';
 const LONG = 6;
 /** At the rope north of the altar, facing down the nave. */
 const YAW = -1.95;
 /** Who has come in: up the runner from the door. */
-export const NAVE = { x: 90.4, y: 336.15, z: 219.2, yaw: Math.PI / 2 } as const;
 /** Inside the great door, on the church's own floor. */
-export const inNave = (p: { x: number; y: number; z: number }): boolean => p.x > 87.2 && p.x < 98 && Math.abs(p.z - 219.2) < 4 && Math.abs(p.y - NAVE.y) < 1.6;
 export class DeaconSet extends SceneSet {
   private him!: Actor;
   private foe: Mob | undefined;

@@ -78,7 +78,7 @@ export class LateWorld {
     await inSlices(sending(world.group, g.gfx.renderer), slice, 'send');
 
     // (and what is only met in it: the bosses, the duels, the carts and the wires)
-    const [{ countrySystems }] = await Promise.all([import('./country-systems'), import('../story/voiced-rest')]);
+    const { countrySystems } = await import('./country-systems');
     const met = await inSlices(countrySystems(g), slice, 'country');
     g.systems.splice(g.systems.indexOf(g.bossStage), 0, ...met);
 

@@ -1,8 +1,10 @@
 // What is only ever met once the train has been left: the bosses' rooms, the duels, the ways to ride that are not the
-// train. A first ride sets out without the code of any of it (late-world.ts brings it with the country they are in, before
-// anybody can be there); every other start has it at once.
+// train, the sets of the scenes there and what is said in them. A first ride sets out without the code of any of it
+// (late-world.ts brings it with the country they are in, before anybody can be there); every other start has it at once.
 //
 // Made one at a time, for between frames. The order is the order they are updated in.
+import '../story/sets/rest';
+import '../story/voiced-rest';
 import type { Slices } from '../world/slices';
 import { BOSS_ON } from './boss-on';
 import { Carts } from './carts';

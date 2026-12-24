@@ -26,6 +26,6 @@ export function* layingLine(terrain: Terrain, to: StaticSolids): Slices<RideWorl
   yield;
   buildLineLamps(d, rail);
   // (the guards of the whole country are the world's: they are laid by `prepare`, and here there is no country)
-  const group = yield* d.finishing(d.prepare(false));
+  const group = yield* d.finishing(d.prepare([]));
   return { world: yield* finishingWorld(terrain, d, rail, group, () => {}, false), solids };
 }

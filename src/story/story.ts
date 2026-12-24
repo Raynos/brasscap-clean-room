@@ -45,11 +45,8 @@ import { atEnd, HOME_BY_THE_RIM, SAID_AT, startWalk, stepWalk, type Step, type W
 import { Hat, HAT_LIES, under } from './props/hat';
 import { makeSet } from './sets';
 import { FALLS, HOMECOMING, KNOCK } from './sets/marks';
-import { inNave } from './sets/deacon';
-import { hatLies } from './sets/dollar';
-import { onLanding } from './sets/hobb';
-import { WAITS } from './sets/hat';
 import type { SceneSet } from './sets/set';
+import { hatLies, inNave, onLanding, WAITS } from './sets/where';
 
 const _v = new THREE.Vector3();
 const _d = new THREE.Vector3();

@@ -39,11 +39,6 @@ const _w = new THREE.Vector3();
 const ease = THREE.MathUtils.smoothstep;
 
 /** Near enough to have come for her: on the wharf, or stepping down to it. */
-export const onLanding = (p: { x: number; y: number; z: number }): boolean => {
-  const w = HOUSES.wharf;
-  return p.x > w.x0 - 3 && p.x < w.x1 + 2 && p.z > w.z0 - 9 && p.z < w.z1 + 1 && p.y < Y + 5 && p.y > Y - 1;
-};
-
 export class HobbSet extends SceneSet {
   private ma!: Actor;
   private wen!: Actor;

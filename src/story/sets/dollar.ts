@@ -22,9 +22,9 @@ import { glaze } from '../props/stuff';
 import { card, coffeePot, dollar, faroTable } from '../props/table';
 import { feel, handTo, lastWord, setPose } from './pose';
 import { SceneSet } from './set';
+import { LAY, WALL } from './where';
 
 /** The front wall of the saloon (world/places/brasscap.ts): it faces the street, west. */
-const WALL = { x: 238.6, z: 75.2, yaw: -Math.PI / 2 } as const;
 const TABLE = [2.35, 0, 1.2] as const;
 const JIM = { x: 3.3, z: 1.05, yaw: -Math.PI / 2 } as const;
 /** Where Amos stands to say it; by the post, and the way out to the street. */
@@ -35,7 +35,6 @@ const POST = { x: 1.372, y: 1.6, z: 2.24 } as const;
 /** A third at the table, their back to the street. */
 const THIRD = { x: 1.56, z: 1.74, yaw: 2.13 } as const;
 /** Where the hat came to rest, in the porch's own measure: past the shadow of the houses over the way, where the last sun comes in between them. */
-const LAY = { x: 0.45, z: 5.5 } as const;
 /** The seat of a chair, and what a body's feet are under it. */
 const SEAT = 0.47;
 const HIP = 0.8;
@@ -117,12 +116,6 @@ export function untie(h: Humanoid): () => void {
 }
 
 /** Where the hat lies when the scene is over (story.ts leaves it there until Jim is seen to). */
-export function hatLies(g: { terrain: { heightAt(x: number, z: number): number } }): { x: number; y: number; z: number; yaw: number } {
-  const x = WALL.x - LAY.z;
-  const z = WALL.z + LAY.x;
-  return { x, y: g.terrain.heightAt(x, z) + HAT_LIES, z, yaw: WALL.yaw + 2.5 };
-}
-
 export class DollarSet extends SceneSet {
   private porch!: THREE.Group;
   private jim!: Actor;

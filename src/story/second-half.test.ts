@@ -11,6 +11,7 @@ import { Actor, Cast } from './actors';
 import { SceneDirector } from './director';
 import { getScene } from './scenes';
 import { makeSet } from './sets';
+import './sets/rest';
 import { stroke } from './sets/knock';
 import { KNOCK, WAKES } from './sets/marks';
 import type { Story } from './story';

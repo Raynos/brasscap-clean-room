@@ -14,7 +14,7 @@ import { Blocks, piece, type BoxBand, type Piece } from './blocks';
 import { holdsStanding, stands } from '../render/standing';
 import { bySize } from './small';
 import { cellKey, inRock, mesaHidden, MESA_TOP, rockSeen } from './cull-logic';
-import { RAILS } from './rails-data';
+import type { RailSegment } from './rails-data';
 import { guardSolid, clearOfDecks, UNBUILT } from './rails-logic';
 import { PackField } from './props/field';
 import { PIECES, shapeOf } from './props/packs';
@@ -622,8 +622,8 @@ export class Dresser {
   }
 
   /** The guards along the deadly drops (rails-data.ts): colliders only, the art lane dresses them. */
-  guards(): void {
-    for (const s of RAILS) {
+  guards(rails: readonly RailSegment[]): void {
+    for (const s of rails) {
       const left = UNBUILT.has(s.id) ? null : clearOfDecks(s);
       if (left) this.guard(left.a, left.b);
     }
@@ -735,9 +735,9 @@ export class Dresser {
     this.spans.clear();
   }
 
-  /** `guards`: with the guards of the whole country's drops (not for the first stretch of line: ride-world.ts). */
-  prepare(guards = true) {
-    if (guards) this.guards();
+  /** `rails`: the guards of the whole country's drops, rails-data.ts (none for the first stretch of line: ride-world.ts). */
+  prepare(rails: readonly RailSegment[]) {
+    this.guards(rails);
     this.bakeStill();
     this.sortRock();
     const cells = Array.from(this.preparedCells());
@@ -775,7 +775,7 @@ export class Dresser {
   }
 
   /** Build everything into meshes on the render thread. */
-  finish(data = this.prepare()): THREE.Group {
+  finish(data = this.prepare([])): THREE.Group {
     return atOnce(this.finishing(data));
   }
   /** The same, a cell or a batch at a time. */
