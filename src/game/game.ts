@@ -26,7 +26,7 @@ import { AudioBridge } from './audiobridge';
 import { CameraRig } from './camera';
 import { built, DrawnNear } from './drawn';
 import { PlantLens } from './lens';
-import { laySamples } from './samples';
+import { layFirst, laySamples } from './samples';
 import { Combat } from './combat';
 import { DUNGEON_SPAWNS } from './data/dungeon-spawns';
 import { kitIds, progress, wellGeared } from './data/kit';
@@ -50,6 +50,7 @@ import { FightCam } from './fightcam';
 import { Gauge } from './gauge';
 import { guardDevice } from './lost';
 import { WorldKeep } from '../render/letgo';
+import { firsts } from '../render/firsts';
 import { Governor } from './governor';
 import { Handcar } from './handcar';
 import { QueenHunt } from './queen';
@@ -538,7 +539,15 @@ export class Game {
     const dt = g.advance(await new Promise<number>(resolve => requestAnimationFrame(resolve)));
     input.endFrame();
     performance.mark('boot:warm start');
+    const lot = layFirst(g);
     await g.gfx.firstRender(dt, g.time + g.drift);
+    // (then what the lens turns to next, and what the first picture leaves to the second: the shade in corners, the light meter)
+    const made = firsts();
+    await made?.settle(700);
+    g.gfx['draw'](performance.now());
+    g.gfx['meter']();
+    if (made) made.missed.length = 0;
+    performance.mark('boot:settled');
     load.done('warmup');
     show();
     g.frames++;
@@ -553,7 +562,7 @@ export class Game {
     if (streamFar) void g.finishLandscape();
     void body?.finishLocks();
     if (staged) void bringGangs();
-    laySamples(g);
+    laySamples(g, lot);
     return g;
   }
 
