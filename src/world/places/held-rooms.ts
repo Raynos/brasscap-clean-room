@@ -25,6 +25,11 @@ function mark(c: RoomCtx, id: string, x: number, y: number, z: number, yaw = 0):
   addMark(id, c.m.xf(x, c.fl + y, z), c.yaw + yaw, c.d.stagedNow ?? undefined);
 }
 
+/** Somebody who is there for the room's own sake: how they stand or sit (chars/humanAnim.ts, chars/sitting.ts). game/extras/rooms.ts puts them there. */
+function company(c: RoomCtx, room: string, act: string, n: number, x: number, z: number, yaw: number): void {
+  mark(c, `company:${room}:${act}:${n}`, x, 0, z, yaw);
+}
+
 // ------------------------------------------------------------------ what a shut house is full of
 
 /** A dust sheet over something `w` by `d` and `h` high, its middle at the origin: it hangs in folds and lies out on the floor. */
@@ -471,10 +476,10 @@ export function hotel(c: RoomCtx): void {
   }
   // what it is hung with
   put(m, hx, fl, 0, -Math.PI / 2, () => {
-    if (!shut) picture(m, -3.4, 1.9, 0.9, 0.62, 21);
+    if (!shut) picture(m, -1.15, 1.95, 1.0, 0.68, 21);
     else {
       // (where a picture was: the boards behind it never saw the sun)
-      slab(m, -3.4, 1.9, 0.004, 0.9, 0.62, 0.004, 0xa8a084, 'Z');
+      slab(m, -1.15, 1.95, 0.004, 1.0, 0.68, 0.004, 0xa8a084, 'Z');
     }
   });
 
@@ -516,6 +521,7 @@ export function hotel(c: RoomCtx): void {
     boots(m, -3.2, fl, -7.4, 0.5, 3);
     piece(c, 'enamel_cup', -3.5, fl, -6.85, 1);
     c.light(DX + 0.7, fl + 1.35, DZ - 0.35, 5, 0.85);
+    c.light(1.6, fl + 1.9, -3.0, 6, 0.32, 0);
     for (let i = 0; i < 7; i++) crumpled(m, -1.5 + 3.2 * hash1(i * 3), fl, -1.2 - 7 * hash1(i * 7), i, 0.05);
     pane(m.push().translate(0.35, fl, -6.4).rotate(-Math.PI / 2, 0, 0), -0.24, 0.24, -0.4, 0.4, 0.006, 0x8e7c66), m.pop();
   } else if (stage === 2) {
@@ -532,6 +538,7 @@ export function hotel(c: RoomCtx): void {
     put(m, 3.1, fl + 0.82, -2.2, 0.12, () => slab(m, 0, 0.02, 0, 2.0, 0.045, 0.86, 0x9c7650, 'xXyYzZ', 0.1));
     shavings(m, 3.0, fl, -1.5, 2);
     shavings(m, 2.4, fl, -2.9, 7);
+    company(c, 'hotel', 'work', 0, 2.9, -3.0, 0.12);
     put(m, -2.6, fl, -1.6, 0.3, () => dustSheet(m, 0.7, 0.22, 0.5, 3));
     shadeLamp(m, -0.6, fl + 2.2, -5.0, G - 0.35);
     c.light(DX + 0.7, fl + 1.75, DZ, 6.5, 1.05);
@@ -539,6 +546,15 @@ export function hotel(c: RoomCtx): void {
   } else {
     board(-3.3, -2.3, full ? [0.5, 2.3, 4.0, 5.4] : [0.6, 3.9], meal(0));
     if (full) board(-1.95, -4.0 + 0.25, [1.9, 5.0], meal(1));
+    // whoever is at breakfast, and by the trunks
+    const sits = (x: number, z: number, a: number, act: string, n: number): void => company(c, 'hotel', act, n, x + Math.sin(a) * 0.86, z + Math.cos(a) * 0.86, a + Math.PI);
+    sits(-3.3, -2.3, full ? 2.3 : 3.9, 'sit_cards', 0);
+    if (full) {
+      sits(-3.3, -2.3, 4.0, 'sit', 1);
+      sits(-1.95, -3.75, 5.0, 'sit_lean', 2);
+      company(c, 'hotel', 'talk', 3, 0.95, -2.7, 0.9);
+      company(c, 'hotel', 'lean', 4, 1.75, -2.1, 0.9 + Math.PI);
+    }
     // the paper, a week old, and two good chairs
     put(m, 3.4, fl, -2.2, 0, () => {
       roundTable(m, 0.42);
@@ -550,7 +566,7 @@ export function hotel(c: RoomCtx): void {
     c.post(4.45, -2.2, 0.3, 0.9);
     rocker(m, 2.55, fl, -1.65, 1.9, 0x5a3420);
     c.post(2.55, -1.65, 0.3, 0.9);
-    put(m, 0, 0, zf - 0.02, Math.PI, () => pegs(m, 1.45, fl + 1.72, full ? 4 : 2, 8));
+    put(m, 0, 0, zf - 0.02, Math.PI, () => pegs(m, 4.5, fl + 1.72, full ? 4 : 2, 8));
     shadeLamp(m, -0.4, fl + 2.35, -2.6, G - 0.16);
     c.light(-0.4, fl + 2.2, -2.6, 6, 1.0);
     c.light(DX + 0.7, fl + 1.75, DZ, 6.5, 1.15);
@@ -823,7 +839,8 @@ export function bank(c: RoomCtx): void {
     crate(m, 0.1, -6.8, fl, 0.5, 0.5);
     c.solid(0.1, fl + 0.25, -6.8, 0.3, 0.25, 0.3);
     c.light(DX + 0.5, fl + 1.2, DZ + 0.15, 5, 0.9);
-    c.light(1.6, fl + 1.8, -6.4, 4, 0.2, 0);
+    c.light(1.6, fl + 1.8, -6.4, 5, 0.3, 0);
+    c.light(0.8, fl + 1.9, -2.2, 5.5, 0.34, 0);
   } else if (stage === 2) {
     // the windows are boarded yet: they are at it behind them, by lamplight
     scaffold(c, 3.0, -2.5, Math.PI / 2, 2.0, 0.8);
@@ -836,6 +853,7 @@ export function bank(c: RoomCtx): void {
     });
     for (const [x, z, s] of [[-0.3, -6.6, 0.6], [0.35, -7.1, 0.5], [-0.25, -6.6, 0.4]] as const) crate(m, x, z, s === 0.4 ? fl + 0.6 : fl, s, x);
     c.solid(-0.1, fl + 0.4, -6.8, 0.6, 0.4, 0.6);
+    company(c, 'bank', 'work', 0, 2.25, -2.4, Math.PI / 2);
     shadeLamp(m, -0.8, fl + 2.15, -5.9, top);
     c.light(-0.8, fl + 2.0, -5.9, 6.5, 1.1);
     c.light(1.6, fl + 1.9, -2.6, 5, 0.6, 0);
@@ -852,13 +870,18 @@ export function bank(c: RoomCtx): void {
       papers(m, -0.75, 0, 0.1, 3, 17, 0.2, 0.12);
       goods(m, -4.1, -3.5, 0, 0.1, 'books', 8, 0.3);
     });
+    // whoever has business there: one who has come to look at it, and then a queue
+    company(c, 'bank', 'talk', 0, -0.75, -3.92, Math.PI);
     if (full) {
+      company(c, 'bank', 'lean', 1, -0.85, -2.95, Math.PI - 0.2);
+      company(c, 'bank', 'talk', 2, -1.75, -2.1, 0.7);
+      company(c, 'bank', 'lean', 3, -1.15, -1.55, 0.7 + Math.PI);
       trunk(m, 3.75, fl, -3.6, -1.4, 0x4c5a6a);
       c.solid(3.8, fl + 0.32, -3.6, 0.3, 0.32, 0.5);
       for (const [x, z, s] of [[-3.7, -3.6, 1], [-3.3, -3.75, 2], [-3.55, -3.35, 3]] as const) sack(m, x, fl, z, s, 0.8);
       c.solid(-3.55, fl + 0.25, -3.6, 0.45, 0.25, 0.35);
       streamer(m, [-hx, top - 0.35, -1.5], [hx, top - 0.35, -3.2], 0.25, FLAGS);
-      put(m, 0, 0, zf - 0.02, Math.PI, () => pegs(m, 1.5, fl + 1.72, 3, 12));
+      put(m, 0, 0, zf - 0.02, Math.PI, () => pegs(m, 3.85, fl + 1.72, 3, 12));
       for (let i = 0; i < 3; i++) piece(c, 'sack', 0.2 + i * 0.42, fl, -9.3 + 0.2 * (i % 2), i, [0.8, 0.8, 0.8], [0.9, 0.86, 0.78]);
       c.solid(0.62, fl + 0.3, -9.25, 0.5, 0.3, 0.25);
     }
@@ -1073,7 +1096,7 @@ export function assay(c: RoomCtx): void {
     if (shut) slab(m, -5.6, 1.75, 0.004, 1.9, 1.3, 0.004, 0x968a70, 'Z');
     else wallMap(m, -5.6, 1.75, 1.8, 1.2);
   });
-  put(m, 0, 0, zf - 0.02, Math.PI, () => pegs(m, 1.45, fl + 1.72, shut ? 1 : 3, 15));
+  put(m, 0, 0, zf - 0.02, Math.PI, () => pegs(m, 3.4, fl + 1.72, shut ? 1 : 3, 15));
 
   if (shut) {
     blownIn(m, -2.4, fl, zf - 0.02, Math.PI, 2.0, 0.7, 44);
@@ -1087,7 +1110,7 @@ export function assay(c: RoomCtx): void {
     put(m, -1.7, fl, -1.6, 0.4, () => dustSheet(m, 0.9, 0.7, 0.8, 51));
     c.post(-1.7, -1.6, 0.45, 0.7);
     // (nobody is in at the first stage: what light there is comes through the boards)
-    c.light(0.4, fl + 1.9, -2.6, 5, 0.22, 0);
+    c.light(0.4, fl + 1.9, -2.6, 6, 0.42, 0);
   } else if (stage === 2) {
     crate(m, 2.7, -4.7, fl, 0.7, 0.2);
     crate(m, 3.0, -5.45, fl, 0.6, 0.7);
@@ -1105,7 +1128,10 @@ export function assay(c: RoomCtx): void {
     c.light(hx - 0.8, fl + 1.9, -1.75, 4.5, 0.8);
     piece(c, 'quartz_spear', -hx + 0.5, fl, -0.75, 0.3, [0.9, 0.9, 0.9]);
     c.post(-hx + 0.5, -0.75, 0.3, 0.9);
+    if (full) company(c, 'assay', 'lean', 1, -0.55, -2.35, Math.PI + 0.5);
+    company(c, 'assay', 'talk', 0, cx + 0.55, -2.4, Math.PI);
     if (full) {
+      company(c, 'assay', 'talk', 2, 2.3, -1.75, Math.PI / 2);
       for (const [x, z, s] of [[2.75, -4.55, 1], [3.2, -4.9, 2], [2.85, -5.15, 3], [3.3, -5.45, 4]] as const) sack(m, x, fl, z, s);
       c.solid(3.05, fl + 0.3, -5.0, 0.5, 0.3, 0.65);
       piece(c, 'pick', -1.35, fl, zf - 0.25, 0.4);
