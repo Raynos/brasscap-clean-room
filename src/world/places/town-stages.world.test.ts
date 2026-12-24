@@ -16,6 +16,7 @@ import { DOORS, doorOpens, roundFor } from '../../game/rpg/townlife-logic';
 import { QUERY_WORLD_ONLY, RAPIER } from '../../physics/physics';
 import { hasBake, headlessWorld, type HeadlessWorld } from '../headless.node';
 import { PLATFORM } from '../place-data';
+import { LAMPS } from './brasscap';
 import { POIS, poi } from '../pois';
 import { nearestTrackS, trackFrame } from '../rail';
 
@@ -219,6 +220,11 @@ describe.skipIf(!hasBake())('the town at each stage', () => {
       }
     }
     expect([...wrong]).toEqual([]);
+  });
+
+  it('what the player pays for stands clear of the street lamps', () => {
+    const near = Object.entries(SPOTS).flatMap(([id, p]) => LAMPS.filter(([x, z]) => Math.hypot(x - p.x, z - p.z) < 1.6).map(([x, z]) => `${id} by the lamp at ${x}, ${z}`));
+    expect(near).toEqual([]);
   });
 
   it('a door that opens can be stepped out of', () => {

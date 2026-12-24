@@ -16,8 +16,8 @@ export const SPOTS = {
   trough: { x: 223.5, z: 125, yaw: Math.PI / 2, solids: [[0, 0.32, 0, 1.17, 0.35, 0.43], [1.37, 0.6, 0, 0.2, 0.6, 0.2]] },
   /** The town board, facing south. */
   count: { x: 225, z: 129.5, yaw: 0, solids: [[0, 1.2, 0, 1.06, 1.2, 0.08]] },
-  /** The clock, its dials north and south, between the bank and the saloon (the newspaper has the other side of the street). */
-  clock: { x: 233.8, z: 66.2, yaw: 0, solids: [[0, 1.4, 0, 0.36, 1.4, 0.36]] },
+  /** The clock, its dials north and south, across from the well and clear of the street lamps, which stand 4.5 m and more away. */
+  clock: { x: 222, z: 91.2, yaw: 0, solids: [[0, 1.4, 0, 0.36, 1.4, 0.36]] },
   /** The rocket crate, beside the board. */
   fireworks: { x: 222.7, z: 130.2, yaw: 0.3, solids: [[0, 0.3, 0, 0.33, 0.3, 0.3]] },
   /** On the rim, where Amos had his box in the scene (story/sets/rim.ts): far enough back from the rail for the knees of who sits there. */

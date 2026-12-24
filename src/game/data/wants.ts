@@ -59,7 +59,7 @@ export const WANTS: readonly Want[] = [
   w('bed', 470, 'mq08', 'A brass bed and a trunk', 'tent', HOUSE, 'A quilt on the one and a good lock on the other. What goes in the trunk stays in it.', 'The bed is made, and the trunk is at its foot.', { needs: 'room' }),
   w('wall', 1100, 'mq08', 'A wall for your trophies', 'skull', HOUSE, 'Walnut boards for what you took off the wanted, and a deep shelf for the trunk to grow into.', 'The wall is up.', { needs: 'bed' }),
   w('tune', 700, 'mq13', 'A tune of your own', 'star', 'The fiddler, Main Street', 'Slow, in three, and nobody else has it. You hear it whenever you come by.', 'The fiddler has your tune.'),
-  w('clock', 1400, 'mq07', 'The town clock', 'watch', 'The stake on Main Street, by the bank', 'Two dials with a lamp behind them. It keeps your time, and strikes the hours.', 'The clock is running.'),
+  w('clock', 1400, 'mq07', 'The town clock', 'watch', 'The stake on Main Street, by the well', 'Two dials with a lamp behind them. It keeps your time, and strikes the hours.', 'The clock is running.'),
   w('horse', 1850, 'mq03', 'Major, the tall black', 'mount', REED, 'White blaze, Company brand. He threw the officer who had him, and is not sure of you.', 'He is yours. He does not know it yet.', LIVERY),
   w('stake', 6000, 'mq08', 'A stake in the bank', 'coin', 'The bank', 'A tenth of the bank. It pays you back a little at a time.', 'Your name is on the glass.'),
   w('whistle', 2700, 'mq12', 'The whistle, cut to your tune', 'train', 'The railway board', 'Four new pipes. The whole Mesa hears who is home.', 'Listen for her at the bend.', { flag: 'train_owned', board: true }),
