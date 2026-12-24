@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { STAMPEDE_ROUTES } from '../data/happenings';
 import { getHappening } from '../data/happenings';
 import { Herd } from './herd';
-import { GATHER, herdGone, herdStep, overRim, pace, TURNED, WALKS, wheeled, WHEELS, type HerdEnd } from './herd-logic';
+import { GATHER, herdGone, herdStep, overRim, pace, rimPast, TURNED, WALKS, wheeled, WHEELS, type HerdEnd } from './herd-logic';
 import { routeLength } from './logic';
 import { Steer } from './steer';
 
@@ -60,7 +60,7 @@ describe('a stampede', () => {
 
 describe('a herd when the stampede is over', () => {
   it('turned, it wheels about, walks back a way and stands, and is there as long as somebody is', () => {
-    const h: HerdEnd = { d: 80, long: 120, speed: 12, won: true, t: 0 };
+    const h: HerdEnd = { d: 80, long: 120, speed: 12, won: true, t: 0, rim: 5 };
     run(h, 1);
     expect(o.turn).toBeGreaterThan(0.4);
     expect(h.d).toBeGreaterThan(80);
@@ -75,12 +75,16 @@ describe('a herd when the stampede is over', () => {
   });
 
   it('not turned, it runs on over the edge and falls, and is then put away', () => {
-    const h: HerdEnd = { d: 119.5, long: 120, speed: 12, won: false, t: 0 };
-    run(h, 2);
-    expect(h.d).toBeGreaterThan(140);
+    const h: HerdEnd = { d: 119.5, long: 120, speed: 5, won: false, t: 0, rim: 16 };
+    // the last of them, ten metres behind, is over it before any is put away
+    run(h, 5.5);
+    expect(h.d - h.long - 10).toBeGreaterThan(16);
     expect(herdGone(h, 5)).toBe(false);
-    run(h, 2.1);
+    run(h, 2);
     expect(herdGone(h, 5)).toBe(true);
+    // (the edge is where the ground goes, not where the route ends: from there they fall, and do not drop at once)
+    expect(rimPast((m) => (m < 16.2 ? 249 - m * 0.1 : 190))).toBe(16);
+    expect(rimPast(() => 249)).toBe(40);
     expect(overRim(-1, 12, 250, 251)).toBe(251);
     expect(overRim(12, 12, 250, 200)).toBeCloseTo(243, 5);
     expect(overRim(60, 12, 250, 200)).toBe(200);

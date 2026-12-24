@@ -11,6 +11,8 @@ export interface HerdEnd {
   speed: number;
   won: boolean;
   t: number;
+  /** Metres past the end of the route to the edge itself (`rimPast`). */
+  rim: number;
 }
 
 /** Seconds they mill about before they go. */
@@ -28,8 +30,9 @@ export const GIVES = 1.3;
 export const WHEEL = 1.8;
 export const WALKS = 13;
 export const WALK = 2.6;
-/** Seconds the last of them needs to be over the edge and out of sight. */
-export const OVER = 4;
+/** How far the last of them is behind the lead, m, and the seconds he needs to fall out of sight. */
+const TAIL = 10;
+const FALLS = 1.8;
 const FALL = 14;
 
 const ease = (u: number): number => {
@@ -69,10 +72,16 @@ export function herdStep(h: HerdEnd, dt: number, out: { turn: number; gait: numb
 
 /** May they be put away? A turned herd stands for as long as there is somebody to see it. */
 export function herdGone(h: HerdEnd, away: number): boolean {
-  return h.won ? away > 75 : h.t > OVER;
+  return h.won ? away > 75 : h.t > (h.rim + TAIL) / Math.max(1, h.speed) + FALLS;
 }
 
-/** The height of one of them `past` metres beyond the end of the route: along its fall, or on the ground if that is higher. */
+/** How far past the end of a route the ground goes from under them. (`at`: its height so many metres on.) */
+export function rimPast(at: (past: number) => number): number {
+  for (let d = 0.5; d < 40; d += 0.5) if (at(d) < at(d - 0.5) - 1.5) return d - 0.5;
+  return 40;
+}
+
+/** The height of one of them `past` metres beyond the edge: along its fall, or on the ground if that is higher. */
 export function overRim(past: number, speed: number, edge: number, ground: number): number {
   if (past <= 0) return ground;
   const s = past / Math.max(1, speed);

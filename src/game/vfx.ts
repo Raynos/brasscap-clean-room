@@ -742,6 +742,11 @@ export class Vfx {
     if (kind) this.burst(at, grit);
   }
 
+  /** What a herd throws up behind it: a few slow cuts the size of a steer. `k`: how hard they run, 0..1. */
+  trample(at: THREE.Vector3, k: number): void {
+    this.burst(at, { n: 4, speed: [0.5, 1.4 + 1.4 * k], dir: up, cone: 1.25, life: [0.9, 1.6], size: [0.34 + 0.2 * k, 0.55 + 0.45 * k], grow: 2.3, color: [0.95, 0.62, 0.38], alpha: 0.3 + 0.16 * k, drag: 1.5, spread: 1.3, up: 0.5, gravity: -0.1 });
+  }
+
   sparks(at: THREE.Vector3, dir: THREE.Vector3, n = 8): void {
     this.burst(at, { shape: 'spark', n, speed: [2.2, 7], dir, cone: 1.22, life: [0.12, 0.34], size: [0.085, 0.24], color: [7, 2.8, 0.41], add: true, gravity: 15, drag: 1.4, up: 1.4 });
   }

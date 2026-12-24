@@ -75,7 +75,7 @@ export class Herd {
     const dx = Math.sin(this.yaw);
     const dz = Math.cos(this.yaw);
     const past = over ? d - over.long : 0;
-    const edge = past > 0 ? this.heightAt(a.x, a.z) : 0;
+    const edge = past > 0 ? this.heightAt(a.x + a.dx * over!.rim, a.z + a.dz * over!.rim) : 0;
     for (let i = 0; i <= BEHIND; i++) {
       const j = i - 1;
       const lat = i ? ((j % 3) - 1) * ACROSS + Math.sin(j * 7.1) * 0.6 : 0;
@@ -86,7 +86,7 @@ export class Herd {
       const lot = this.lot(i);
       const beat = this.step + lot * 1.9;
       const ground = this.heightAt(x, z);
-      const y = (over ? overRim(past > 0 ? on : -1, over.speed, edge, ground) : ground) + Math.abs(Math.sin(beat)) * 0.14 * gait;
+      const y = (over ? overRim(past > 0 ? on - over.rim : -1, over.speed, edge, ground) : ground) + Math.abs(Math.sin(beat)) * 0.14 * gait;
       // (each turns his own way about, and none quite square to the next)
       const face = this.yaw + (i ? Math.sin(j * 2.3) * (0.12 + 0.5 * turn) : 0) + turn * Math.PI * (i % 2 ? -1 : 1);
       const slot = i ? Math.floor(j / COATS.length) : 0;

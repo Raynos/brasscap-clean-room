@@ -7,7 +7,7 @@
 // `happening:started` / `happening:ended {id, success}` and cools down.
 import * as THREE from 'three';
 import { Herd } from './herd';
-import { GATHER, GIVES, herdGone, herdStep, pace, SHOULDER, WALKS, wheeled, WHEELS, type HerdEnd } from './herd-logic';
+import { GATHER, GIVES, herdGone, herdStep, pace, rimPast, SHOULDER, WALKS, wheeled, WHEELS, type HerdEnd } from './herd-logic';
 import { audio, type LoopHandle } from '../../audio';
 import { bus } from '../../core/events';
 import { atmo } from '../../render/atmosphere';
@@ -25,7 +25,7 @@ import { sackModel, seamModel, wreckModel } from './art';
 import { Batch, beamGeometry, beamMaterial } from './batch';
 import { extrasMaterial, groundAt, onPlayerShot, payReward, requestSave, type ShotRay } from './common';
 import type { ExtrasHud } from './hud';
-import { clampLevel, eligibleHappenings, formatClock, mathRandom, pickSite, rayHitSphere, SAME_LEVEL, routeLength, weightedPick, PassedBy } from './logic';
+import { alongRoute, clampLevel, eligibleHappenings, formatClock, mathRandom, pickSite, rayHitSphere, SAME_LEVEL, routeLength, weightedPick, PassedBy } from './logic';
 
 /** Flag set when a quest-asked happening has been seen through once. */
 export const happeningDoneFlag = (id: string) => `hap_done:${id}`;
@@ -85,6 +85,7 @@ const _v = new THREE.Vector3();
 const _w = new THREE.Vector3();
 const _herd = { turn: 0, gait: 0 };
 const _wheel = { d: 0, turn: 0 };
+const _end = { x: 0, z: 0, dx: 0, dz: 1 };
 const _by = { x: 0, z: 0, d: 0 };
 const _lead = { x: 0, y: 0, z: 0 };
 
@@ -332,7 +333,9 @@ export class Happenings {
     this.hud.hideCard();
     // (a herd is not put away with the rest: it turns off, or goes over)
     if (run.def.kind === 'stampede' && run.phase === 1 && (success || run.d >= routeLength(run.route!) - 0.5)) {
-      this.gone = { d: run.d, long: routeLength(run.route!), speed: pace(run.d, routeLength(run.route!)), won: success, t: 0 };
+      const long = routeLength(run.route!);
+      const e = alongRoute(run.route!, long, _end);
+      this.gone = { d: run.d, long, speed: pace(run.d, long), won: success, t: 0, rim: rimPast((m) => g.terrain.heightAt(e.x + e.dx * m, e.z + e.dz * m)) };
       this.goneBy = run.route!;
     } else this.herd.clear();
     for (const b of [this.wreck, this.seam, this.sack, this.beams]) b.clear();
@@ -572,7 +575,8 @@ export class Happenings {
     const run = Math.min(1, h.speed / 5);
     g.sound.cue('hoof', h.head, (0.4 + 0.6 * run) * loud);
     g.vfx.dust(_v.copy(h.head).setY(g.terrain.heightAt(h.head.x, h.head.z)), 0.6 + run);
-    g.vfx.dust(h.rear, 0.8 + 1.6 * run);
+    g.vfx.trample(h.rear, run);
+    g.vfx.trample(_v.lerp(h.rear, 0.45), run);
     if (far < 32) g.cam.shake(0.13 * run * (1 - far / 32));
     // (in among them on foot: shouldered aside, and not hurt)
     if (h.speed < 1.5 || g.horse?.mounted) return;
@@ -595,7 +599,7 @@ export class Happenings {
     // (standing: nothing to move)
     if (h.won && h.t > WALKS + 1) return;
     herd.pose(this.goneBy, h.d, turn, dt, h);
-    if (h.won || h.d < h.long + 12) this.hooves(dt, 0.8);
+    if (h.won || h.d < h.long + h.rim) this.hooves(dt, 0.8);
   }
 
   private herdAt(run: Run, dt: number): void {
@@ -609,7 +613,10 @@ export class Happenings {
     }
     this.herd.pose(route, run.d, turn, dt, null);
     run.site.copy(this.herd.head).setY(this.g.terrain.heightAt(this.herd.head.x, this.herd.head.z));
-    this.beam(0, run.site.x, run.site.y, run.site.z);
+    // (it shows where he is from far off; near by it stood on him, and hid the one horn he is known by)
+    const p = this.g.player.pos;
+    if (Math.hypot(run.site.x - p.x, run.site.z - p.z) > 30) this.beam(0, run.site.x, run.site.y, run.site.z);
+    else this.beams.show(0, false);
     this.hooves(dt, 1);
   }
 
