@@ -26,6 +26,7 @@ import { SUN_DIR, atmo } from '../render/atmosphere';
 import { litBase } from '../render/lit';
 import { Blocks } from '../world/blocks';
 import { lean } from '../render/lean';
+import { drawInBunches } from '../render/bunch';
 import { checkDetached, type WorldKeep } from '../render/letgo';
 import { seeFarland } from '../world/farland';
 import { boundMovers, footprints } from '../render/movers';
@@ -673,6 +674,7 @@ export async function installBase(canvas: HTMLCanvasElement): Promise<void> {
   const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, forceWebGL: q.has('gl'), powerPreference: 'high-performance' });
   await renderer.init();
   if (q.get('lean') !== '0') lean(renderer);
+  if (!q.has('nobunch')) drawInBunches(renderer);
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.shadowMap.enabled = true;
   installPorts(renderer);

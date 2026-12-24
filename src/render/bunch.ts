@@ -1,0 +1,465 @@
+// Many still pieces, one set-up. three works through every mesh it draws on its own: finds its
+// draw, asks whether anything about it changed, its bindings, its pipeline. On the street that was
+// most of the script time of a frame. But the pieces of the world (world/blocks.ts) share one
+// material and one set of buffers, and differ only in which stretch of them they draw. So just
+// before a pass is drawn, all the pieces in its list that share are put on one stand-in, which three
+// sets up once, and their stretches are drawn one after the other with nothing changed between.
+// Small rigid things that move (`Loose`) are copied into buffers of their material's, and each is
+// drawn as one copy with its own matrix.
+//
+// It works on the finished list of a pass: what is seen, hidden, near enough or in view has been
+// decided by then, as it was, and nothing about the pieces themselves is changed.
+//
+// It reaches into three's inside (as lean.ts), and wants WebGPU: a draw there can begin at any
+// instance. Elsewhere every piece is drawn on its own as before (`?nobunch` too).
+import * as THREE from 'three';
+
+/** The release this was read against. */
+const FOR = '188';
+
+/** Where a list of triangles lies in its bunch's own: its first index, and what is added to each. */
+interface Window {
+  geo: THREE.BufferGeometry;
+  from: number;
+  base: number;
+}
+
+/** What may share a stand-in: things with the same one of these, the same shape's buffers and the same material. */
+export class Bunch {
+  /** Stand-ins, by render depth and nearness (a pass can begin inside another), then by shape. */
+  readonly stands: Map<object, Stand>[] = [];
+  /** For meshes: where each list of triangles lies in the buffers all share. */
+  readonly windows = new Map<THREE.BufferAttribute, Window>();
+  private readonly parts: { a: THREE.BufferAttribute; all: THREE.BufferAttribute; at: number; seen: number }[] = [];
+  private synced = -1;
+  constructor(
+    /** For copies: every copy of the kind there is, each batch a run of it from `first`. */
+    readonly all: { matrix: THREE.InstancedBufferAttribute; color: THREE.InstancedBufferAttribute | null } | null = null,
+  ) {}
+
+  /**
+   * Put geometries of one layout in one set of buffers. Each keeps its own attributes, which become windows
+   * on the shared ones: what reads or changes a place in them (a door, world/hinges.ts) goes on as it did.
+   */
+  static of(geos: THREE.BufferGeometry[]): Bunch {
+    const b = new Bunch();
+    const sets = new Map<string, THREE.BufferGeometry[]>();
+    for (const g of geos) {
+      const k = layoutOf(g);
+      const set = sets.get(k);
+      if (set) set.push(g);
+      else sets.set(k, [g]);
+    }
+    for (const set of sets.values()) {
+      const geo = new THREE.BufferGeometry();
+      const n = set.reduce((s, g) => s + g.attributes.position!.count, 0);
+      for (const name in set[0]!.attributes) {
+        const one = set[0]!.attributes[name] as THREE.BufferAttribute;
+        const all = new THREE.BufferAttribute(new (one.array.constructor as new (n: number) => THREE.TypedArray)(n * one.itemSize), one.itemSize, one.normalized);
+        let at = 0;
+        for (const g of set) {
+          const a = g.attributes[name] as THREE.BufferAttribute;
+          const len = a.array.length;
+          all.array.set(a.array, at);
+          a.array = all.array.subarray(at, at + len);
+          (a as Shared).shared = all;
+          b.parts.push({ a, all, at, seen: a.version });
+          at += len;
+        }
+        geo.setAttribute(name, all);
+      }
+      const ni = set.reduce((s, g) => s + g.index!.count, 0);
+      const index = new THREE.BufferAttribute(new (set[0]!.index!.array.constructor as new (n: number) => THREE.TypedArray)(ni), 1);
+      geo.setIndex(index);
+      let from = 0;
+      let base = 0;
+      for (const g of set) {
+        const a = g.index!;
+        index.array.set(a.array, from);
+        a.array = index.array.subarray(from, from + a.array.length);
+        b.windows.set(a, { geo, from, base });
+        from += a.count;
+        base += g.attributes.position!.count;
+      }
+    }
+    return b;
+  }
+
+  /** Tell the card of what has changed in the windows since the last pass. */
+  sync(id: number): void {
+    if (this.synced === id) return;
+    this.synced = id;
+    for (const p of this.parts) {
+      const { a, all, at } = p;
+      if (a.version === p.seen) continue;
+      p.seen = a.version;
+      if (a.updateRanges.length) for (const r of a.updateRanges) all.addUpdateRange(at + r.start, r.count);
+      else all.addUpdateRange(at, a.array.length);
+      a.clearUpdateRanges();
+      all.needsUpdate = true;
+    }
+  }
+}
+
+/** An attribute that is a window on another: only that one is ever on the card. */
+export type Shared = THREE.BufferAttribute & { shared?: THREE.BufferAttribute };
+
+const layoutOf = (g: THREE.BufferGeometry): string => {
+  let k = `${g.index!.array.BYTES_PER_ELEMENT}`;
+  for (const n in g.attributes) {
+    const a = g.attributes[n] as THREE.BufferAttribute;
+    k += `|${n}${a.itemSize}${a.array.constructor.name}${a.normalized ? 'n' : ''}`;
+  }
+  return k;
+};
+
+/** Marks a piece: it draws a stretch of its bunch's buffers, or a run of its copies. */
+export interface Bunched {
+  bunch?: Bunch;
+  /** Its first copy among all of them. */
+  first?: number;
+  /** How its own copies' list stood when last looked at (game/lens.ts folds a plant away in it). */
+  firstSeen?: number;
+}
+
+type Stand = THREE.Mesh & {
+  /** Stretches to draw, five numbers each: first index, how many, what is added to each index, first copy, how many. */
+  runs: number[];
+  /** The pieces it stands for, this pass. */
+  members: THREE.Object3D[];
+  pass: number;
+};
+
+interface Item {
+  object: THREE.Mesh & Bunched;
+  geometry: THREE.BufferGeometry;
+  material: THREE.Material;
+  z: number;
+  group: unknown;
+}
+
+/** Pieces are put together by how far off they are, so what is near is still drawn first and hides what it hides. */
+const BANDS = [25, 80, Infinity];
+
+let on = false;
+/** Whether pieces are drawn in bunches: ask before giving things up that only a draw of its own needs. */
+export const bunching = (): boolean => on;
+
+function dress(s: Stand): Stand {
+  s.matrixAutoUpdate = false;
+  s.castShadow = s.receiveShadow = true;
+  s.userData.kept = true; // (render/letgo.ts: it hangs in no scene and is drawn every frame)
+  s.runs = [];
+  s.members = [];
+  s.pass = -1;
+  return s;
+}
+
+function copiesOf(geo: THREE.BufferGeometry, mat: THREE.Material, matrix: THREE.InstancedBufferAttribute, color: THREE.InstancedBufferAttribute | null): Stand {
+  const im = new THREE.InstancedMesh(geo, mat, 0);
+  im.instanceMatrix = matrix;
+  im.instanceColor = color;
+  im.count = matrix.count;
+  return dress(im as unknown as Stand);
+}
+
+function standFor(b: Bunch, slot: number, geo: THREE.BufferGeometry, mat: THREE.Material): Stand {
+  const by = (b.stands[slot] ??= new Map());
+  let s = by.get(geo);
+  if (s) return s;
+  s = b.all ? copiesOf(geo, mat, b.all.matrix, b.all.color) : dress(new THREE.Mesh(geo, mat) as unknown as Stand);
+  by.set(geo, s);
+  return s;
+}
+
+// ------------------------------------------------------------ small rigid things
+/** The most corners a thing may have to be copied, and to begin with how many things and corners a material has room for. */
+const SMALL = 1600;
+const ROOM = { things: 128, corners: 12000 };
+
+/** How the small things' room does: how often one was full and filled again, and the most asked of any (`renderer.bunchRoom`). */
+const tally = { refilled: 0, things: 0, corners: 0 };
+
+interface Seat {
+  of: Loose;
+  /** Which filling of its buffers it was written in. */
+  fill: number;
+  copy: number;
+  w: { from: number; base: number };
+  geo: THREE.BufferGeometry;
+  mat: THREE.Material;
+  /** The versions of its shape's buffers when they were copied. */
+  v: number;
+}
+
+const versions = (g: THREE.BufferGeometry): number => {
+  let v = g.index!.version;
+  for (const n in g.attributes) v += (g.attributes[n] as THREE.BufferAttribute).version;
+  return v;
+};
+
+/** The small rigid things of one material and layout: their shapes in one set of buffers, a matrix each. */
+class Loose {
+  private geo!: THREE.BufferGeometry;
+  private matrix!: THREE.InstancedBufferAttribute;
+  private shapes = new Map<THREE.BufferGeometry, { from: number; base: number }>();
+  private readonly room = { ...ROOM };
+  private n = { things: 0, corners: 0, indices: 0 };
+  fill = 0;
+  stands: Stand[] = [];
+  constructor(private like: THREE.BufferGeometry, private mat: THREE.Material) {
+    this.empty();
+  }
+  private empty(): void {
+    for (const s of this.stands) (s as unknown as THREE.InstancedMesh).dispose?.();
+    this.geo?.dispose();
+    this.stands = [];
+    this.shapes.clear();
+    this.fill++;
+    this.n = { things: 0, corners: 0, indices: 0 };
+    const g = (this.geo = new THREE.BufferGeometry());
+    for (const k in this.like.attributes) {
+      const a = this.like.attributes[k] as THREE.BufferAttribute;
+      g.setAttribute(k, new THREE.BufferAttribute(new (a.array.constructor as new (n: number) => THREE.TypedArray)(this.room.corners * a.itemSize), a.itemSize, a.normalized));
+    }
+    g.setIndex(new THREE.BufferAttribute(new Uint16Array(this.room.corners * 3), 1));
+    this.matrix = new THREE.InstancedBufferAttribute(new Float32Array(this.room.things * 16), 16);
+    this.matrix.setUsage(THREE.StreamDrawUsage);
+  }
+  seat(o: THREE.Mesh): Seat {
+    const g = o.geometry;
+    const v = g.attributes.position!.count;
+    const i = g.index!.count;
+    let w = this.shapes.get(g);
+    const { n, room } = this;
+    if (n.things >= room.things || (!w && (n.corners + v > room.corners || n.indices + i > room.corners * 3))) {
+      // full, perhaps of things long gone: begin again with more room, and whoever is still about sits down again
+      room.things *= 2;
+      room.corners = Math.min(65000, room.corners * 2);
+      tally.refilled++;
+      this.empty();
+      w = undefined;
+    }
+    if (!w) {
+      w = { from: this.n.indices, base: this.n.corners };
+      for (const k in g.attributes) {
+        const a = g.attributes[k] as THREE.BufferAttribute;
+        const to = this.geo.attributes[k] as THREE.BufferAttribute;
+        to.array.set(a.array, w.base * a.itemSize);
+        to.addUpdateRange(w.base * a.itemSize, a.array.length);
+        to.needsUpdate = true;
+      }
+      const to = this.geo.index!;
+      to.array.set(g.index!.array, w.from);
+      to.addUpdateRange(w.from, i);
+      to.needsUpdate = true;
+      this.n.corners += v;
+      this.n.indices += i;
+      this.shapes.set(g, w);
+    }
+    tally.things = Math.max(tally.things, this.n.things + 1);
+    tally.corners = Math.max(tally.corners, this.n.corners);
+    return { of: this, fill: this.fill, copy: this.n.things++, w, geo: g, mat: this.mat, v: versions(g) };
+  }
+  /** Its matrix, if it has moved. */
+  put(copy: number, m: THREE.Matrix4): void {
+    const a = this.matrix.array;
+    const e = m.elements;
+    const at = copy * 16;
+    let same = true;
+    for (let i = 0; i < 16; i++)
+      if (a[at + i] !== Math.fround(e[i]!)) {
+        same = false;
+        a[at + i] = e[i]!;
+      }
+    if (same) return;
+    this.matrix.addUpdateRange(at, 16);
+    this.matrix.needsUpdate = true;
+  }
+  stand(depth: number): Stand {
+    return (this.stands[depth] ??= copiesOf(this.geo, this.mat, this.matrix, null));
+  }
+}
+
+type Sitter = THREE.Mesh & { seat?: Seat | null };
+const loose = new WeakMap<THREE.Material, Map<string, Loose>>();
+const plain = THREE.Object3D.prototype.onBeforeRender;
+
+/** Its seat among the small things of its material, or null for what has to be drawn by itself. */
+function seatOf(o: Sitter, g: THREE.BufferGeometry, m: THREE.Material): Seat | null {
+  const s = o.seat;
+  if (s === null) return null;
+  if (s && s.geo === g && s.mat === m) {
+    if (s.v !== versions(g)) return (o.seat = null); // (its shape is changed as it goes: it is no rigid thing)
+    if (s.fill === s.of.fill) return s;
+  }
+  const n = g.attributes.position?.count ?? Infinity;
+  const can =
+    !(o as { isSkinnedMesh?: boolean }).isSkinnedMesh && !(o as { isInstancedMesh?: boolean }).isInstancedMesh && (m as { isMeshStandardNodeMaterial?: boolean }).isMeshStandardNodeMaterial &&
+    o.onBeforeRender === plain && !o.renderOrder && !o.morphTargetInfluences && g.index && n <= SMALL && g.index.count <= SMALL * 4 && o.matrixWorld.determinant() > 0;
+  if (!can) return (o.seat = null);
+  for (const k in g.attributes) {
+    const a = g.attributes[k] as THREE.BufferAttribute & { isInterleavedBufferAttribute?: boolean };
+    // (a list the page has let go of cannot be copied)
+    if (a.isInterleavedBufferAttribute || a.usage !== THREE.StaticDrawUsage || a.array.length !== n * a.itemSize) return (o.seat = null);
+  }
+  let by = loose.get(m);
+  if (!by) loose.set(m, (by = new Map()));
+  const k = layoutOf(g).slice(1);
+  let l = by.get(k);
+  if (!l) by.set(k, (l = new Loose(g, m)));
+  return (o.seat = l.seat(o));
+}
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
+let pass = 0;
+const lists: Item[][] = [];
+
+/** The list with what can be drawn together put together, in the order the nearest of each stood. */
+function gather(list: Item[], depth: number, shadow: boolean, r: any, scene: THREE.Scene, camera: THREE.Camera): Item[] {
+  const out = (lists[depth] ??= []);
+  let n = 0;
+  const id = ++pass;
+  for (let i = 0; i < list.length; i++) {
+    const it = list[i]!;
+    const o = it.object;
+    const b = o.bunch;
+    // (a stand-in comes by itself only when somebody makes it ready ahead: `drawnAs`)
+    if (it.group || it.material.transparent || (o as unknown as Stand).runs) {
+      out[n++] = it;
+      continue;
+    }
+    if (shadow && !o.castShadow) continue;
+    let s: Stand;
+    let from = 0;
+    let base = 0;
+    let first = 0;
+    let copies = 1;
+    if (!b) {
+      const seat = seatOf(o, it.geometry, it.material);
+      if (!seat) {
+        out[n++] = it;
+        continue;
+      }
+      seat.of.put(seat.copy, o.matrixWorld);
+      s = seat.of.stand(depth);
+      ({ from, base } = seat.w);
+      first = seat.copy;
+    } else {
+      let geo = it.geometry;
+      if (b.all) {
+        const im = o as unknown as THREE.InstancedMesh & Bunched;
+        copies = im.count;
+        first = im.first!;
+        if (!copies) continue;
+        if (im.firstSeen !== im.instanceMatrix.version) {
+          // (the piece's list is a window on the whole one: only the card has to be told)
+          b.all.matrix.addUpdateRange(first * 16, copies * 16);
+          b.all.matrix.needsUpdate = true;
+          im.firstSeen = im.instanceMatrix.version;
+        }
+      } else {
+        const w = b.windows.get(geo.index!);
+        // (a far block's rock may have been given a coarser list of triangles of its own: world/terrain.ts)
+        if (!w) {
+          out[n++] = it;
+          continue;
+        }
+        ({ from, base, geo } = w);
+        b.sync(id);
+      }
+      // it may choose its stretch by who is looking (world/blocks.ts `banded`)
+      o.onBeforeRender(r, scene, camera, it.geometry, it.material, null as never);
+      let band = 0;
+      if (!shadow) while (it.z > BANDS[band]!) band++;
+      s = standFor(b, depth * BANDS.length + band, geo, it.material);
+    }
+    const range = it.geometry.drawRange;
+    const count = Math.min(range.count, it.geometry.index!.count - range.start);
+    if (count <= 0) continue;
+    from += range.start;
+    if (s.pass !== id) {
+      s.pass = id;
+      s.runs.length = 0;
+      s.members.length = 0;
+      s.renderOrder = o.renderOrder;
+      out[n++] = { object: s, geometry: s.geometry, material: it.material, z: it.z, group: null };
+    }
+    s.members.push(o);
+    const { runs } = s;
+    const k = runs.length - 5;
+    if (k >= 0 && runs[k + 2] === base && runs[k + 3] === first && runs[k + 4] === copies && runs[k]! + runs[k + 1]! === from) runs[k + 1]! += count;
+    else if (k >= 0 && b?.all && runs[k] === from && runs[k + 1] === count && runs[k + 3]! + runs[k + 4]! === first) runs[k + 4]! += copies;
+    else runs.push(from, count, base, first, copies);
+  }
+  out.length = n;
+  return out;
+}
+
+/** How deep the picture itself is drawn: inside the pass that puts it on the screen. */
+const PICTURE = 1;
+
+/**
+ * What would draw this in the picture: a stand-in, made if it is not there yet, or null for a thing drawn
+ * by itself. For who makes programs ready ahead (render/firsts.ts): one stand-in's is all its pieces need.
+ */
+export function drawnAs(o: THREE.Object3D): THREE.Mesh | null {
+  const m = o as THREE.Mesh & Bunched;
+  if (!on || !m.isMesh || Array.isArray(m.material) || (m.material as THREE.Material).transparent || (m as unknown as Stand).runs) return null;
+  const mat = m.material as THREE.Material;
+  if (!m.bunch) {
+    const seat = seatOf(m, m.geometry, mat);
+    return seat ? (seat.of.stand(PICTURE) as unknown as THREE.Mesh) : null;
+  }
+  const geo = m.bunch.all ? m.geometry : m.bunch.windows.get(m.geometry.index!)?.geo;
+  return geo ? (standFor(m.bunch, PICTURE * BANDS.length, geo, mat) as unknown as THREE.Mesh) : null;
+}
+
+/** Call once the renderer is up, and before the world is built. */
+export function drawInBunches(renderer: any): void {
+  const be = renderer.backend;
+  if (!be.isWebGPUBackend || !be._draw || !renderer._renderObjects) return;
+  if (THREE.REVISION !== FOR) {
+    console.info(`three r${THREE.REVISION}: render/bunch.ts was read against r${FOR} and is off`);
+    return;
+  }
+  on = true;
+  // (render/firsts.ts makes programs ready ahead: a stand-in's, not its pieces')
+  if (renderer.firsts) renderer.firsts.drawnAs = drawnAs;
+  renderer.bunchRoom = tally;
+  const objects = renderer._renderObjects;
+  renderer._renderObjects = function (list: Item[], camera: any, scene: any, lights: any, passId: any) {
+    const shadow = !!scene.overrideMaterial?.isShadowPassMaterial;
+    return objects.call(this, gather(list, this._callDepth, shadow, this, scene, camera), camera, scene, lights, passId);
+  };
+  const draw = be._draw;
+  be._draw = function (ro: any, info: any, data: any, pipeline: any, bindings: any, buffers: any, params: any, encoder: any, sets: any, slot: any) {
+    const runs: number[] | undefined = ro.object.runs;
+    if (!runs) return draw.call(this, ro, info, data, pipeline, bindings, buffers, params, encoder, sets, slot);
+    // three sets everything up and draws nothing; then the stretches
+    params.vertexCount = params.instanceCount = 0;
+    draw.call(this, ro, NONE, data, pipeline, bindings, buffers, params, SETUP(encoder), sets, slot);
+    for (let i = 0; i < runs.length; i += 5) {
+      encoder.drawIndexed(runs[i + 1], runs[i + 4], runs[i], runs[i + 2], runs[i + 3]);
+      info.update(ro.object, runs[i + 1], runs[i + 4]);
+    }
+  };
+}
+
+const NONE = { update() {} };
+/** The encoder but for its draw. */
+const setup = {
+  to: null as any,
+  setPipeline(a: any) { this.to.setPipeline(a); },
+  setBindGroup(a: any, b: any) { this.to.setBindGroup(a, b); },
+  setIndexBuffer(a: any, b: any) { this.to.setIndexBuffer(a, b); },
+  setVertexBuffer(a: any, b: any) { this.to.setVertexBuffer(a, b); },
+  setStencilReference(a: any) { this.to.setStencilReference(a); },
+  setBlendConstant(a: any) { this.to.setBlendConstant(a); },
+  drawIndexed() {},
+};
+const SETUP = (encoder: any) => {
+  setup.to = encoder;
+  return setup;
+};

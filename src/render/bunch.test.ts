@@ -1,0 +1,193 @@
+import * as THREE from 'three';
+import { MeshStandardNodeMaterial } from 'three/webgpu';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { Blocks, piece } from '../world/blocks';
+import { bunching, drawInBunches, drawnAs, type Bunched, type Shared } from './bunch';
+
+type Drawn = { mesh: THREE.Mesh; runs: number[] };
+const drawn: Drawn[] = [];
+/** As much of three's renderer as bunch.ts takes hold of: what it is told to draw is noted, stretch by stretch. */
+const renderer = {
+  backend: { isWebGPUBackend: true, _draw(_ro: unknown, _i: unknown, _d: unknown, _p: unknown, _b: unknown, _v: unknown, _q: unknown, enc: { drawIndexed(): void }) { enc.drawIndexed(); } },
+  _callDepth: 0,
+  _renderObjects(this: { backend: { _draw: (...a: unknown[]) => void } }, list: { object: THREE.Mesh }[]) {
+    for (const { object } of list) {
+      const runs: number[] = [];
+      this.backend._draw({ object }, { update() {} }, 0, 0, 0, 0, {}, { drawIndexed: (...a: number[]) => runs.push(...a) }, 0, 0);
+      drawn.push({ mesh: object, runs });
+    }
+  },
+};
+const cam = new THREE.PerspectiveCamera();
+const draw = (os: THREE.Object3D[], z: (o: THREE.Object3D) => number = () => 1, scene: object = {}): Drawn[] => {
+  drawn.length = 0;
+  const list = os.filter((o) => o.visible).map((o) => ({ object: o as THREE.Mesh, geometry: (o as THREE.Mesh).geometry, material: (o as THREE.Mesh).material, z: z(o), group: null }));
+  (renderer._renderObjects as (...a: unknown[]) => void).call(renderer, list, cam, scene, null, null);
+  return [...drawn];
+};
+const mat = new THREE.MeshBasicMaterial();
+const box = (x: number, z = 0): THREE.BufferGeometry => {
+  const g = new THREE.BoxGeometry(1, 1, 1).translate(x, 0, z);
+  g.computeBoundingBox();
+  g.computeBoundingSphere();
+  return g;
+};
+const bounds = (g: THREE.BufferGeometry) => g.boundingBox!;
+
+beforeAll(() => drawInBunches(renderer));
+
+describe('still pieces drawn together', () => {
+  it('is on where the renderer is WebGPU, and draws a mesh of no bunch as it is', () => {
+    expect(bunching()).toBe(true);
+    const m = new THREE.Mesh(box(0), mat);
+    expect(draw([m])[0]!.mesh).toBe(m);
+  });
+
+  it('draws the pieces of a block with one set-up, each its own triangles, near ones first', () => {
+    const b = new Blocks();
+    const ms = [0, 20, 40].map((x) => new THREE.Mesh(box(x), mat));
+    for (const m of ms) b.add('cell', piece(m, bounds(m.geometry)));
+    b.build(() => ({ type: 'mesh' }));
+    const [a, c] = [ms[2]!, ms[0]!];
+    const got = draw([a, c]);
+    expect(got).toHaveLength(1);
+    const { mesh, runs } = got[0]!;
+    // (index count, copies, first index, base, first copy)
+    expect(runs).toEqual([36, 1, a.geometry.drawRange.start, 0, 0, 36, 1, c.geometry.drawRange.start, 0, 0]);
+    // (theirs are windows on the stand-in's)
+    const { shared } = a.geometry.attributes.position as Shared;
+    expect(mesh.geometry.attributes.position).toBe(shared);
+    expect((a.geometry.attributes.position!.array as Float32Array).buffer).toBe(shared!.array.buffer);
+    // far off they go on a stand-in of their own, so near things are not drawn after far ones
+    expect(draw([a, c], (o) => (o === a ? 1 : 300))).toHaveLength(2);
+    // side by side they are one stretch
+    const all = [...ms].sort((p, q) => p.geometry.drawRange.start - q.geometry.drawRange.start);
+    expect(draw(all)[0]!.runs).toEqual([108, 1, 0, 0, 0]);
+  });
+
+  it('leaves out of a shadow map what casts none', () => {
+    const b = new Blocks();
+    const ms = [0, 20].map((x) => new THREE.Mesh(box(x), mat));
+    for (const m of ms) b.add('cell', piece(m, bounds(m.geometry)));
+    b.build(() => ({ type: 'mesh' }));
+    ms[0]!.castShadow = true;
+    const got = draw(ms, undefined, { overrideMaterial: { isShadowPassMaterial: true } });
+    expect(got[0]!.runs).toEqual([36, 1, ms[0]!.geometry.drawRange.start, 0, 0]);
+  });
+
+  it('draws batches of one kind from one list of copies, and hears when a copy is folded away', () => {
+    const b = new Blocks();
+    const geo = box(0);
+    const batch = (x: number, n: number) => {
+      const im = new THREE.InstancedMesh(geo, mat, n);
+      for (let i = 0; i < n; i++) im.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x + i, 0, 0));
+      im.computeBoundingBox();
+      im.computeBoundingSphere();
+      return im as THREE.InstancedMesh & Bunched;
+    };
+    const ims = [batch(0, 2), batch(60, 3)];
+    for (const im of ims) b.add('kind:x', piece(im, im.boundingBox!));
+    const [whole] = b.build(() => ({ type: 'instanced' })) as THREE.InstancedMesh[];
+    const m = new THREE.Matrix4();
+    const at = (im: THREE.InstancedMesh, i: number) => (im.getMatrixAt(i, m), m.elements[12]);
+    expect([at(ims[0]!, 1), at(ims[1]!, 2), at(whole!, 0), at(whole!, 4)]).toEqual([1, 62, 0, 62]);
+    expect(whole!.count).toBe(5);
+    let got = draw([ims[1]!]);
+    expect(got[0]!.runs).toEqual([36, 3, 0, 0, 2]);
+    // both together are one run of copies
+    expect(draw(ims)[0]!.runs).toEqual([36, 5, 0, 0, 0]);
+    const all = got[0]!.mesh as THREE.InstancedMesh;
+    const v = all.instanceMatrix.version;
+    ims[1]!.instanceMatrix.array.set(new Float32Array(16), 0);
+    ims[1]!.instanceMatrix.needsUpdate = true;
+    got = draw([ims[1]!]);
+    expect(all.instanceMatrix.version).toBe(v + 1);
+    expect(all.instanceMatrix.updateRanges).toEqual([{ start: 32, count: 48 }]);
+    expect(at(all, 2)).toBe(0);
+    expect(at(whole!, 2)).toBe(0);
+  });
+
+  it('draws two blocks from one set of buffers, and tells the card when a door in one of them moves', () => {
+    const b = new Blocks();
+    const ms = [0, 20, 1000, 1020].map((x) => new THREE.Mesh(box(x), mat));
+    for (const m of ms) b.add('cell', piece(m, bounds(m.geometry)));
+    b.build(() => ({ type: 'mesh' }));
+    const [a, c] = [ms[0]!, ms[3]!];
+    expect(a.geometry.index).not.toBe(c.geometry.index);
+    let got = draw([a, c]);
+    expect(got).toHaveLength(1);
+    // the second block's corners come after the first's: added to each of its indices
+    expect(got[0]!.runs[3]).toBe(0);
+    expect(got[0]!.runs[8]).toBe(48);
+    const all = got[0]!.mesh.geometry.attributes.position as THREE.BufferAttribute;
+    const p = c.geometry.attributes.position as THREE.BufferAttribute;
+    const v = all.version;
+    p.setX(30, 7);
+    p.needsUpdate = true;
+    got = draw([c]);
+    expect(all.version).toBe(v + 1);
+    expect(all.getX(48 + 30)).toBe(7);
+  });
+
+  it('says what will draw a thing, for whoever makes it ready ahead', () => {
+    const b = new Blocks();
+    const ms = [0, 20].map((x) => new THREE.Mesh(box(x), mat));
+    for (const m of ms) b.add('cell', piece(m, bounds(m.geometry)));
+    b.build(() => ({ type: 'mesh' }));
+    const s = drawnAs(ms[0]!)! as THREE.Mesh & { runs: number[] };
+    expect(s.runs).toBeDefined();
+    expect(drawnAs(ms[1]!)).toBe(s);
+    expect(s.castShadow && s.receiveShadow).toBe(true);
+    expect(drawnAs(new THREE.Mesh(box(0), mat))).toBeNull();
+    expect(drawnAs(s)).toBeNull();
+    // and it is let through as it is
+    expect(draw([s])[0]!.mesh).toBe(s);
+  });
+
+  it('draws small rigid things of one material with one set-up, each where it stands', () => {
+    const lit = new MeshStandardNodeMaterial();
+    const ms = [1, 2, 3].map((x) => {
+      const m = new THREE.Mesh(box(0), lit);
+      m.position.x = x;
+      m.updateMatrixWorld();
+      return m;
+    });
+    const got = draw(ms);
+    expect(got).toHaveLength(1);
+    // (one copy each, the first, second and third)
+    expect(got[0]!.runs.filter((_, i) => i % 5 === 1)).toEqual([1, 1, 1]);
+    expect(got[0]!.runs.filter((_, i) => i % 5 === 4)).toEqual([0, 1, 2]);
+    const im = got[0]!.mesh as THREE.InstancedMesh;
+    const m = new THREE.Matrix4();
+    const at = (i: number) => (im.getMatrixAt(i, m), m.elements[12]);
+    expect([at(0), at(1), at(2)]).toEqual([1, 2, 3]);
+    const v = im.instanceMatrix.version;
+    draw(ms);
+    expect(im.instanceMatrix.version).toBe(v); // (nothing moved)
+    ms[1]!.position.x = 9;
+    ms[1]!.updateMatrixWorld();
+    draw(ms);
+    expect(at(1)).toBe(9);
+    // one turned inside out is drawn by itself
+    ms[2]!.scale.x = -1;
+    ms[2]!.updateMatrixWorld();
+    const odd = new THREE.Mesh(box(0), lit);
+    odd.scale.x = -1;
+    odd.updateMatrixWorld();
+    expect(draw([odd])[0]!.mesh).toBe(odd);
+  });
+
+  it('draws a far block with bands of its own from the same list of triangles', () => {
+    const b = new Blocks();
+    const ms = [0, 20, 40].map((x) => new THREE.Mesh(box(x), mat));
+    ms.forEach((m, i) => {
+      const bb = bounds(m.geometry);
+      const s = m.geometry.boundingSphere!;
+      b.add('cell', piece(m, bb, i ? undefined : { base: 24, bands: [{ far: 500, end: 36, box: bb }], box: bb, sphere: s }));
+    });
+    const [whole] = b.build(() => ({ type: 'mesh' })) as THREE.Mesh[];
+    expect(whole!.geometry.index).toBe(ms[0]!.geometry.index);
+    expect(whole!.geometry.index!.count).toBe(216);
+    expect([whole!.geometry.drawRange.start, whole!.geometry.drawRange.count]).toEqual([108, 108]);
+  });
+});

@@ -2,6 +2,7 @@
 // dispose. Check for forgotten draws in development. Owners release them
 // immediately (dispose.ts), or mark a detached prop kept for reuse.
 import * as THREE from 'three';
+import type { Shared } from './bunch';
 
 interface RenderObject {
   object: THREE.Object3D;
@@ -95,13 +96,16 @@ export class WorldKeep {
     let n = 0;
     for (let i = 0; i < this.paint.length; i++) {
       const a = this.paint[i]!;
-      if (r._attributes.get(a).version === undefined) {
+      // (a block's is a window on a list its whole kind shares, and only that is on the card: render/bunch.ts)
+      const { shared = a } = a as Shared;
+      if (r._attributes.get(shared).version === undefined) {
         this.paint[n++] = a;
         continue;
       }
       this.dropped += a.array.byteLength;
       // (its kind is still asked for, when a shader is made for it: the same kind, empty)
       a.array = new (a.array.constructor as new (n: number) => THREE.TypedArray)(0);
+      if (shared !== a && shared.array.length) shared.array = new (shared.array.constructor as new (n: number) => THREE.TypedArray)(0);
     }
     this.paint.length = n;
     for (let i = 0; i < this.deep.length; i++) {
