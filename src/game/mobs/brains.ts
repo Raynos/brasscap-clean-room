@@ -556,8 +556,11 @@ function meleeFight(moves: Move[], habit: Habit | null): Fight {
         if (m.stateTime >= mem.bt) m.setState('close');
         return;
       case 'out':
-        // out of reach at a run, and round
-        orbit(m, r + 3, sp, m.dist > r + 2);
+        // out of reach, and round: a dart at a run, a prowler backing off with his point on them
+        if (way === 'prowl') {
+          if (m.dist < r + 1.2) retreat(m, sp * 0.8, 0.4);
+          else orbit(m, r + 1.6, sp * 0.42);
+        } else orbit(m, r + 3, sp, m.dist > r + 2);
         if (m.stateTime >= mem.ct || m.blocked) m.setState('close');
         return;
       default: {
@@ -589,11 +592,14 @@ function afterBlow(m: MobView, way: Habit['way'] | undefined): void {
       mem.side = chance(m, 0.5) ? 1 : -1;
       mem.ct = rand(m, 0.9, 1.6);
       return;
+    case 'prowl':
+      m.setState('out');
+      mem.ct = rand(m, 1, 1.5);
+      return;
     case 'feint':
       mem.feinted = 0;
       m.setState('close');
       return;
-    case 'prowl':
     case 'creep':
     case 'rush':
     case 'plod':
@@ -620,7 +626,7 @@ function comeOn(m: MobView, way: Habit['way'] | undefined, r: number, sp: number
       // (a lunge is good from r + 2: the ring is just inside that)
       maybeFlip(m, 3, 5);
       if (m.dist > r + 3.5) approach(m, sp, 0);
-      else orbit(m, r + 1.5, sp * (m.dist < r ? 0.7 : 0.42));
+      else orbit(m, r + 1.5, sp * 0.42);
       return;
     case 'creep': {
       // he stops when they look round, for as long as his patience lasts, and then comes a few steps anyway

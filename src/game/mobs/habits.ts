@@ -41,7 +41,7 @@ export const RAVES = 1.3;
 /** A creeper is looked at when he is within this of the middle of their view, radians. */
 export const LOOKED_AT = 0.6;
 /** Halt, step, halt: seconds of each, and how much quicker the step is than his usual pace, so that he gets there no later. */
-export const MARCH = { step: 0.75, halt: 0.4, pace: 1.5 } as const;
+export const MARCH = { step: 0.8, halt: 0.6, pace: 1.6 } as const;
 /** A plodder runs once he has been this far behind for this long. */
 export const PLOD = { far: 7, after: 1.6, walk: 0.8, run: 1.65 } as const;
 /** The stick a sapper leaves: seconds to get off it, how wide, and how often he has one ready. */
