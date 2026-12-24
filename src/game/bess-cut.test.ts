@@ -378,6 +378,7 @@ describe('Bess knocks him over the side', () => {
     r.run(0.6);
     expect(feet(r, CAR.tender).y).toBeCloseTo(2.77, 1);
     r.until(() => r.stage.playing?.phase === 'hold', 6, () => r.hurtTo(0));
+    outlivesFire(r.bess(), r.stage, r.a.mobs, r.run);
   });
 
   it('every blow has more than a second of warning at the place it lands', () => {

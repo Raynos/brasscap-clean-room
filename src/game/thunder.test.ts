@@ -17,6 +17,23 @@ const Y = 250;
 const ID = 'boss_old_thunder';
 
 describe('Old Thunder', () => {
+  it('is never under for as long as six seconds, however fast they run from him', () => {
+    until(() => !m.burrowed, 20);
+    let under = 0;
+    let most = 0;
+    let way = 0;
+    step(60, () => {
+      under = m.burrowed ? under + DT : 0;
+      most = Math.max(most, under);
+      const p = a.player.pos;
+      // (away from him, round the meadow, faster than he follows)
+      way = m.burrowed ? Math.atan2(p.x - TEETH.x, p.z - TEETH.z) + DT * 1.1 : way;
+      if (m.burrowed) a.player.teleport(TEETH.x + Math.sin(way) * 16, Y, TEETH.z + Math.cos(way) * 16, 0);
+    });
+    expect(most).toBeGreaterThan(2);
+    expect(most).toBeLessThan(6);
+  });
+
   let a: Arena;
   let ride: ThunderRide;
   let stage: BossStage;

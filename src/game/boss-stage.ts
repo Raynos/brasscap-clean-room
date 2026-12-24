@@ -46,18 +46,25 @@ const CSS = `
 .bstage .white{position:absolute;inset:0;background:#fff3d6;opacity:0}
 .bstage .white.go{animation:bstageWhite .34s ease-out}
 @keyframes bstageWhite{0%{opacity:.4}100%{opacity:0}}
+.bstage .white.all{animation:bstageAll .55s ease-out}
+@keyframes bstageAll{0%,18%{opacity:1}100%{opacity:0}}
+/* (what is said in the last of one is over the button, not across it) */
+#ui.bstage-fin #story .sub{top:calc(12vh + 10px);bottom:auto!important}
 #ui.portrait.bstage-on #story .sub{bottom:calc(9vh + var(--sb,0px) + 12px)}
 .bstage-on>*:not(.bstage):not(#story){opacity:0!important;pointer-events:none!important;transition:opacity .2s}
 @media (orientation:landscape){.bstage .press{top:76%}.bstage .name{bottom:calc(12vh + var(--sb,0px))}}
 `;
+
+/** Seconds without a new blow from anybody: after the last of a boss, and after any other piece. */
+export const QUIET = { last: 3, other: 0.8 } as const;
 
 /** Everything a piece may ask of the stage. */
 export interface Stage {
   readonly g: Game;
   /** A picture laid out by hand: the lens at `from`, looking at `at`. `cut`: a new picture, not the same one moving. */
   look(from: THREE.Vector3, at: THREE.Vector3, fov: number, fovTall: number, cut?: boolean): void;
-  /** A white frame, under a blow. */
-  white(): void;
+  /** A white frame, under a blow. `whole`: nothing else is to be seen for a moment. */
+  white(whole?: boolean): void;
 }
 
 export interface Intro {
@@ -174,6 +181,8 @@ export class BossStage implements System, Stage {
     return !!this.run || this.g.time - this.endedAt < 3.5;
   }
   private endedAt = -99;
+  /** Game time till which nobody begins a blow: whoever comes out of one of these has a moment to see where they are. */
+  quietTill = -99;
   /** Which, for tests and checks. */
   get playing(): { boss: string; phase: 'intro' | 'hold' | 'blow'; t: number } | null {
     const r = this.run;
@@ -192,11 +201,11 @@ export class BossStage implements System, Stage {
     this.g.cam.director.ask('boss-stage', this.view);
   }
 
-  white(): void {
+  white(whole = false): void {
     const w = this.el.white;
     w.className = 'white';
     void w.offsetWidth;
-    w.classList.add('go');
+    w.classList.add(whole ? 'all' : 'go');
   }
 
   // ------------------------------------------------------------------ frame
@@ -247,6 +256,9 @@ export class BossStage implements System, Stage {
     // everybody else stands where he is and watches
     for (const o of g.mobs.list) {
       if (o === m || o.dead || o.held || (!o.aggro && o.wpos.distanceToSquared(m.wpos) > 45 * 45)) continue;
+      // (whatever they were at is off: a stick thrown before it was in the air for the first picture after it)
+      o.hush();
+      g.mobs.douse(o);
       o.held = true;
       this.run.others.push(o);
     }
@@ -273,6 +285,7 @@ export class BossStage implements System, Stage {
       bus.emit('music:hit', { id: 'hold', on: true });
       this.white();
       g.cam.shake(0.3);
+      g.hud.root.classList.add('bstage-fin');
       fin.begin(m, this);
     }
     this.step(this.run, 0);
@@ -313,7 +326,7 @@ export class BossStage implements System, Stage {
     // (whatever his own system says of it, and it says it every frame: balls are in the air, his men's powder lies about, and
     // only the last blow kills him. This runs after all of theirs, so it holds till the next frame's blows are in.)
     const fin = r.fin ?? this.finishes.get(m.def.id);
-    if (!r.killed && fin) m.least = Math.max(m.least, Math.ceil(fin.at * m.maxHp));
+    if (!r.killed && fin && fin.when?.(m) !== false) m.least = Math.max(m.least, Math.ceil(fin.at * m.maxHp));
     g.player.iframes = Math.max(g.player.iframes, 0.3);
     g.player.vel.set(0, g.player.vel.y, 0);
     const press = this.pressed();
@@ -383,7 +396,8 @@ export class BossStage implements System, Stage {
     this.endedAt = g.time;
     if (r.fin) bus.emit('music:hit', { id: 'hold', on: false });
     this.root.classList.remove('on');
-    g.hud.root.classList.remove('bstage-on');
+    g.hud.root.classList.remove('bstage-on', 'bstage-fin');
+    this.quietTill = g.time + (r.fin ? QUIET.last : QUIET.other);
     this.el.name.classList.remove('on');
     this.el.press.classList.remove('on');
     this.el.skip.classList.remove('on');

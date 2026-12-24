@@ -83,7 +83,9 @@ export const STRIPS = {
     await go(P, `${Y} await S.until(() => { water(); return T.now === 'none'; }, 16); inj.move(0, 0)`);
     await film('drowned', [0.1]);
     await go(P, `await S.until(() => { S.hurt('${F.id}', 0); return ${playing('hold')}; }, 40)`);
-    await last(P, film, [0.2, 0.5, 0.9, 1.4, 2, 3, 5]);
+    await last(P, film, [0.4, 0.8, 1.2, 1.55, 1.75, 2, 2.25, 2.5, 2.75, 3.1, 3.7, 4.4, 5.2, 6.4]);
+    await go(P, `await S.run(1.6)`);
+    await film('after', [0.1]);
   },
   async crowe(P, F, film, from) {
     await wake(P, F);

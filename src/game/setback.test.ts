@@ -125,13 +125,21 @@ describe('a fall from a rim', () => {
   }, 60_000);
 
   it.each<[string, Record<string, unknown>]>([
-    ['with a boss', { mobs: { boss: { dead: false } } }],
+    ['with a boss', { mobs: { boss: { dead: false, def: { id: 'boss_deacon' } } } }],
     ['on the train', { train: { riding: {} } }],
     ['in a scene', { story: { director: { scene: 'x' } } }],
   ])('%s everything stays as it was', async (_, more) => {
     const { log, run } = await table(40, more);
     run(6, 1, () => log.includes('died'));
     expect(log).toEqual(['took 100', 'died']);
+  }, 60_000);
+
+  it('off the rim of Old Thunder\'s meadow, with him alive: back from the edge, not dead', async () => {
+    const { log, run, state } = await table(40, { mobs: { boss: { dead: false, def: { id: 'boss_old_thunder' } } } });
+    run(6, 1, () => log.includes('died') || log.includes('gets up'));
+    expect(log).toContain('gets up');
+    expect(log).not.toContain('died');
+    expect(state.hp).toBeGreaterThan(0);
   }, 60_000);
 
   it('off something that carried him, or off a horse or a rope, everything stays as it was', async () => {

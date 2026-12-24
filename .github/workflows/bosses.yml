@@ -21,7 +21,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - id: which
-        run: echo "matrix=$(jq -c . docs/v3/checks/bosses-ci.json)" >> "$GITHUB_OUTPUT"
+        run: |
+          M=$(jq -ce 'if length > 0 then . else error("empty") end' docs/v3/checks/bosses-ci.json)
+          echo "matrix=$M" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - run: npm ci
