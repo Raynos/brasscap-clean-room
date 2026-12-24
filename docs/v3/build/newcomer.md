@@ -71,6 +71,11 @@ hash, or left, with the reason. The times are seconds of play.
   the hammer is back is that shot, a moment later. The guns fire no faster.
 - **374, two counters for one coyote.** Mended (v31/welcome): the day's poster
   counts in silence while a job counts the same beasts.
+- **89, 114, 229, 425 to 443, "it takes the wheel out of my hands".** Mended
+  (v31/welcome). Only W held, and the run went round in a ring: with the mouse
+  still, the view turned to the coyote behind, and the way walked is the way the
+  view looks. In a test, 8 s of W past three coyotes went 6 m; now it is 43 m.
+  The view still turns to a foe behind for whoever stands or fights.
 - **370, nine bullets for a coyote.** Left: the balance of fights is not mine.
 - **150, "Take the coffee".** Mended (v31/welcome): "Speak to Deputy Amos
   Clay", and he stands before you at the foot of Main Street, cup in hand. He
