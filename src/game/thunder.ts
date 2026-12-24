@@ -659,7 +659,6 @@ export class ThunderRide implements System {
         if (Math.floor(t * 9) !== Math.floor((t - dt) * 9)) this.broken(_c.copy(m.wpos).setY(m.wpos.y + 0.3), 1);
         g.cam.shake(0.06 + t * 0.05);
       }
-      if (past(0.02)) bus.emit('sfx', { name: 'wyrm_rumble', pos: { x, y: p.y, z } });
       if (past(up)) {
         m.burrow(false);
         this.broken(_c.copy(m.wpos).setY(m.wpos.y + 0.5), 2);
