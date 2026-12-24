@@ -226,8 +226,9 @@ export class Happenings {
       this.nextAuto = Math.max(this.nextAuto, this.time + 60);
       return;
     }
-    // and nothing at all calls the drifter away from the end of the story: what was asked for comes after it
-    if (g.rpg.quests.finale()) {
+    // and nothing at all calls the drifter away from the end of the story: what was asked for comes after it,
+    // the walk home through the town and the credits too
+    if (g.rpg.quests.finale() || g.story?.homeward) {
       this.nextAuto = Math.max(this.nextAuto, this.time + 60);
       for (const id of this.wanted) this.forceAt.set(id, this.time + 60);
       return;

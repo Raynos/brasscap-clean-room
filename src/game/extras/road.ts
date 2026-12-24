@@ -26,7 +26,7 @@ const MODEL: Record<RoadProp[0], () => THREE.BufferGeometry> = {
 };
 
 /** The strangers' clothes. */
-const PEOPLE: Record<string, HumanLook> = {
+export const PEOPLE: Record<string, HumanLook> = {
   map_seller: { ...LOOKS.townsman_b!, hat: 'gambler', hatCol: 0x5a4632, coat: 'duster', coatCol: 0x6a5842, pack: 'frame' },
   novice: { ...LOOKS.townswoman_b!, hat: 'hood', hatCol: 0x24201f, coat: 'dress', coatCol: 0x24201f, coatTrim: 0x3a1614, sash: 0x8a2f28 },
   novice_bare: { ...LOOKS.townswoman_b!, hat: 'none', coat: 'dress', coatCol: 0x24201f, coatTrim: 0x3a1614, sash: 0x8a2f28 },
@@ -437,6 +437,8 @@ export class Road {
     if (!kneels) human.root.rotation.y += turn * Math.min(1, dt * 3);
     if (done && p.clip === 'dazed') anim.stop('dazed');
     anim.lookYaw = d < 12 ? THREE.MathUtils.clamp(turn, -1, 1) : 0;
+    // (the clip has the chin on the chest, and from above there was no face at all: they look up at whoever comes)
+    anim.lookPitch = kneels ? (d < 12 ? 1.25 : 0.7) : 0;
     anim.update(dt, you);
   }
 

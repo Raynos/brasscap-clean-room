@@ -297,7 +297,7 @@ export const NEEDS: Readonly<Record<string, readonly [quest: string, from: numbe
   aboard: ['mq13', 2, 2, [...LAMP, 'passenger']],
   rises: ['mq13', 4, 4, ['surge', 'foam', 'windows']],
   falls: ['mq13', 5, 5, ['surge', 'foam', 'windows']],
-  count: ['mq13', 5, 5, [...HANDS, ...CAST, 'hide', 'glaze', 'metal', 'paper', 'steam', 'shade']],
+  count: ['mq13', 5, 5, [...HANDS, 'passenger', ...CAST, 'hide', 'glaze', 'metal', 'paper', 'steam', 'shade']],
 };
 
 /** Told of sooner than two steps before, by so many: from Crowe dead to the scene that follows is half a minute, and `wakes` takes a phone longer. */

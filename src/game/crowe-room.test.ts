@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { RAPIER } from '../physics/physics';
 import { hasBake, headlessWorld } from '../world/headless.node';
 import { arena, type Arena } from './arena.node';
-import { HALL, keepsAt, LAST, NEED, PIPES, POSTS, rammed, SHUT, STEP, STEPS } from './crowe-logic';
+import { HALL, keepsAt, LAST, NEED, PIPES, POSTS, limps, rammed, roundsAt, SHUT, STEP, STEPS } from './crowe-logic';
+import { BOSS_ON } from './boss-on';
 import { CroweRoom, ended } from './crowe-room';
 import type { Mob } from './mobs/mob';
 
@@ -29,6 +30,13 @@ describe('running into a post', () => {
 });
 
 describe('the steps', () => {
+  it('the last of him goes by the clock: more of it for whoever has him there early, and never more than he has breath for', () => {
+    expect(roundsAt(100)).toBe(LAST.rounds.most);
+    expect(roundsAt(155)).toBe(5);
+    expect(roundsAt(200)).toBe(LAST.rounds.plain);
+    expect(roundsAt(999)).toBe(LAST.rounds.plain);
+  });
+
   it('no gun takes him past one that has not been played, and there is always more of him to be had once he is open', () => {
     let low = 1;
     for (let step = 1; step < STEP.last; step++) {
@@ -40,7 +48,7 @@ describe('the steps', () => {
       expect(open).toBeGreaterThan(STEPS[step] ?? 0);
       low = open;
     }
-    for (const rounds of [LAST.rounds.plain, LAST.rounds.more]) {
+    for (const rounds of [LAST.rounds.plain, LAST.rounds.most]) {
       for (let r = 0; r < rounds; r++) {
         expect(keepsAt(STEP.last, true, r, rounds)).toBeLessThan(low);
         low = keepsAt(STEP.last, false, r, rounds);
@@ -51,12 +59,50 @@ describe('the steps', () => {
   });
 });
 
+describe('another try at him', () => {
+  it('begins at the step where they fell, from the first fall on, and not beyond the falling of the silver', () => {
+    expect(limps(1)).toBeNull();
+    expect(limps(2)).toBeNull();
+    expect(limps(3)).toEqual({ hp: STEPS[1] - 0.005, from: 2 });
+    expect(limps(4)).toEqual({ hp: STEPS[2] - 0.005, from: 3 });
+    expect(limps(6)).toEqual({ hp: STEPS[2] - 0.005, from: 3 });
+  });
+});
+
+describe('a bottle', () => {
+  it('is found by whoever comes to the next part of it hurt and with none, two after a fall, and by nobody else', () => {
+    const st = { dead: false, maxHp: 100, save: { hp: 30, level: 16 }, n: 0, bestTonic: () => (st.n ? 'x' : null), giveItem: (_: string, k: number) => ((st.n += k), 0) };
+    const room = Object.assign(Object.create(CroweRoom.prototype), { g: { state: st }, had: 0, fell: false, falls: 0, reached: 0, lame: null }) as unknown as { bottle(step: number): void };
+    room.bottle(1);
+    expect(st.n).toBe(0);
+    room.bottle(2);
+    room.bottle(2);
+    expect(st.n).toBe(1);
+    room.bottle(3);
+    expect(st.n).toBe(1);
+    st.n = 0;
+    st.save.hp = 90;
+    room.bottle(4);
+    expect(st.n).toBe(0);
+    room.bottle(5);
+    st.dead = true;
+    room.bottle(5);
+    st.dead = false;
+    room.bottle(1);
+    expect(st.n).toBe(2);
+  });
+});
+
 describe('the fight', () => {
   let a: Arena;
   let room: CroweRoom;
   beforeAll(async () => {
     a = await arena({ level: 18, floor: HALL.y, at: HALL });
+    // (without his big moment, which has tests of its own: crowe-boil.test.ts)
+    const was = BOSS_ON.crowe;
+    BOSS_ON.crowe = false;
     room = new CroweRoom(a.g);
+    BOSS_ON.crowe = was;
   });
   const begin = (hp: number): Mob => {
     a.clear();
@@ -197,6 +243,63 @@ describe('the fight', () => {
     // (a post he runs into on the way opens him sooner)
     for (const r of runs) expect(r).toBeLessThanOrEqual(LAST.runs);
     expect(Math.max(...runs)).toBe(LAST.runs);
+  });
+
+  it('whoever fell to him behind his men finds him there again, and he goes on from there', () => {
+    let m = begin(1);
+    step(0.2);
+    m.hp = m.maxHp * 0.5;
+    step(1);
+    expect(m.mem.phase).toBe(STEP.men);
+    a.run(0.2, () => {
+      a.state.save.hp = 0;
+      room.update(1 / 60);
+    });
+    a.state.revive(1);
+    m = begin(1);
+    delete m.mem.began;
+    step(0.5);
+    // (he looks up first: how long that takes is his own affair)
+    for (let i = 0; i < 20 && m.state === 'notice'; i++) step(0.1);
+    step(0.1);
+    expect(m.hp / m.maxHp).toBeLessThan(STEPS[1]);
+    expect(m.hp / m.maxHp).toBeGreaterThan(STEPS[2]);
+    expect(m.mem.phase).toBe(STEP.men);
+    expect(m.mem.calls! + (m.mem.menAt === undefined ? 0 : 1)).toBeGreaterThan(0);
+  });
+
+  it('one still on his way back is not whole yet: he is found hurt once he is; and after a second fall at the very step', () => {
+    const r = room as unknown as { falls: number; reached: number; lame: unknown; had: number; fell: boolean };
+    const fall = (): void => {
+      a.run(0.2, () => {
+        a.state.save.hp = 0;
+        room.update(1 / 60);
+      });
+      a.state.revive(1);
+    };
+    // (one that is dead ends all of it)
+    Object.assign(r, { falls: 0, reached: 0, lame: null, had: 0, fell: false });
+    let m = begin(1);
+    step(0.2);
+    m.hp = m.maxHp * 0.5;
+    step(1);
+    expect(m.mem.phase).toBe(STEP.men);
+    fall();
+    m = begin(0.44);
+    m.mem.phase = STEP.men;
+    m.state = 'fight';
+    step(0.1);
+    expect(m.hp / m.maxHp).toBeLessThan(0.45);
+    m.hp = m.maxHp;
+    m.mem.phase = 1;
+    step(0.1);
+    expect(m.hp / m.maxHp).toBeLessThan(STEPS[0]);
+    fall();
+    expect(r.falls).toBe(2);
+    m = begin(1);
+    step(0.1);
+    expect(m.hp / m.maxHp).toBeLessThan(STEPS[1]);
+    expect(m.hp / m.maxHp).toBeGreaterThan(STEPS[2]);
   });
 });
 

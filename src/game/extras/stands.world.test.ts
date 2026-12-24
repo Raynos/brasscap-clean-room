@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { RAPIER } from '../../physics/physics';
 import { hasBake, headlessWorld, type HeadlessWorld } from '../../world/headless.node';
-import { ACTIVITIES, type ActivityDef } from '../data/activities';
+import { ACTIVITIES, aimOf, postOf, type ActivityDef } from '../data/activities';
 import { boothWall, standFor } from './stands';
 
 describe.skipIf(!hasBake())('the start of a contest', () => {
@@ -63,6 +63,31 @@ describe.skipIf(!hasBake())('the start of a contest', () => {
       }
     }
     expect([...bad]).toEqual([]);
+  });
+
+  it('has its lantern to one side, never between the lens and the drifter, and in reach of the start', () => {
+    const bad: string[] = [];
+    for (const a of ACTIVITIES) {
+      const post = postOf(a);
+      const [px, pz] = [post.x - a.start.x, post.z - a.start.z];
+      if (Math.hypot(px, pz) > 2.4) bad.push(`${a.id}: the prompt does not reach the start`);
+      for (const yaw of [aimOf(a), a.start.yaw]) {
+        // the line back to the lens, 6 m of it
+        const back = Math.max(0, Math.min(6, -(px * Math.sin(yaw) + pz * Math.cos(yaw))));
+        const off = Math.hypot(px + Math.sin(yaw) * back, pz + Math.cos(yaw) * back);
+        if (off < 1.5) bad.push(`${a.id}: the post is ${off.toFixed(1)} m from the line to the lens`);
+      }
+      // it stands on the same floor as the drifter does, with nothing between them
+      const y = a.start.y ?? w.heightAt(a.start.x, a.start.z);
+      const l = Math.hypot(px, pz);
+      w.physics.streamTerrain(at.set(a.start.x, y, a.start.z), true, 40);
+      w.physics.step();
+      if (w.physics.raycast(eye.set(a.start.x, y + 0.9, a.start.z), at.set(px / l, 0, pz / l), l + 0.3)) bad.push(`${a.id}: something is between the start and the post`);
+      const floor = w.physics.groundY(post.x, y + 1.5, post.z, 6);
+      if (!(Math.abs(floor - y) <= 0.7)) bad.push(`${a.id}: the post stands ${(floor - y).toFixed(1)} m off the start's floor`);
+      if (process.env.SAY) process.stderr.write(`POST ${a.id} ${post.x.toFixed(1)},${post.z.toFixed(1)} floor ${floor.toFixed(2)} start ${y.toFixed(2)}\n`);
+    }
+    expect(bad).toEqual([]);
   });
 
   it('is cheap: each stand is one shape of a few thousand triangles', () => {

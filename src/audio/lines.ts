@@ -1,5 +1,6 @@
 // The recorded lines at hand: fetched when somebody is about to speak, decoded at the rate they were made at (not the
 // device's, half as much again), and let go oldest first. A minute of speech is 8 MB; without a limit it is a script.
+import { decoder } from './decode';
 const RATE = 32000;
 export const KEEP_SECS = 60;
 /** Of what common foes call out: all of two voices, 3 MB. They have a store of their own, and push no line of the story out. */
@@ -56,5 +57,5 @@ export class Lines {
 async function fetched(url: string, rate: number): Promise<AudioBuffer> {
   const r = await fetch(url);
   if (!r.ok) throw new Error(String(r.status));
-  return new OfflineAudioContext(1, 1, rate).decodeAudioData(await r.arrayBuffer());
+  return decoder(1, rate).decodeAudioData(await r.arrayBuffer());
 }

@@ -197,7 +197,7 @@ export class EmptySet extends SceneSet {
     const from = _w.clone();
     // (skipped, the call goes out in the same moment: the answer still comes after it)
     const late = this.t < EMPTY.out + EMPTY.echo - 0.2 ? EMPTY.echo - EMPTY.call : 0;
-    (['whistle_long', 'whistle_short', 'whistle_short', 'whistle_long'] as const).forEach((n, i) => this.st.later(late + NOTES[i]!,() => g.sound.cue(n, from, 0.28)));
+    (['whistle_1', 'whistle_2', 'whistle_3', 'whistle_4'] as const).forEach((n, i) => this.st.later(late + NOTES[i]!,() => g.sound.cue(n, from, 0.28)));
     return true;
   }
 
