@@ -442,7 +442,7 @@ function headframe(d: Dresser, s: MineShaft, top: number, head: number, keep: Ke
     [1.6, 10.3],
     [-1.6, 10.3],
   ] as [number, number][]) d.post(s.x + lx * c + lz * sn, gy - 0.5, s.z - lx * sn + lz * c, 0.3, 3.2);
-  d.solid(s.x, s.z, yaw, top + at.bin, -7.4, 1.75, 2.0, 1.8, 1.75, 1.6);
+  d.solid(s.x, s.z, yaw, top + at.bin, -7.4, 1.25, 2.0, 1.75, 1.25, 1.6);
   // and what stands in the yard: the timber stack, the two carts, the barrel and the crate
   d.solid(s.x, s.z, yaw, top + at.stack, 5.54, 0.41, -0.95, 0.5, 0.41, 2.35);
   const yard = (lx: number, lz: number): [number, number] => [s.x + lx * c + lz * sn, s.z - lx * sn + lz * c];
