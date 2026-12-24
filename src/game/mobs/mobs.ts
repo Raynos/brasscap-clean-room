@@ -919,7 +919,7 @@ export class Mobs implements System, MobHost {
    * or coming up out of the ground goes out with it. (Ma Hobb's last powder
    * killed a drifter two seconds after she was down.)
    */
-  private douse(m: Mob): void {
+  douse(m: Mob): void {
     const out = (o: { live: boolean; mesh: THREE.Mesh; pos: THREE.Vector3 }): void => {
       o.live = false;
       o.mesh.visible = false;
@@ -962,11 +962,11 @@ export class Mobs implements System, MobHost {
     // a rare or better goes down with ceremony
     if (d.boss) {
       this.douse(m);
-      g.slow(0.25, 1.4);
-      g.cam.shake(0.8);
+      if (!m.staged) g.slow(0.25, 1.4);
+      g.cam.shake(m.staged ? 0.3 : 0.8);
       this.vfx.glitter(m.center(_a), 60);
     } else if (d.elite || d.rareOf) {
-      g.slow(0.4, 0.5);
+      if (!m.staged) g.slow(0.4, 0.5);
       this.vfx.glitter(m.center(_a), 24);
     }
   }
