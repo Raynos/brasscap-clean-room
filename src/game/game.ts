@@ -85,7 +85,7 @@ import { Unstuck } from './unstuck';
 import { Wardrobe } from './wardrobe';
 import { seenOn } from './data/wants';
 import { bringGangs, bringLookout, rankFoes } from '../chars/folk/foe';
-import { bringTown } from '../chars/folk/town';
+import { bringTown, townAfter } from '../chars/folk/town';
 import { bringLeaders } from '../chars/folk/leaders';
 import { drifterOf, type Drifter } from '../story/drifters';
 import { Story } from '../story/story';
@@ -724,14 +724,15 @@ export class Game {
     g.late?.shown();
     // (on a slow line the country comes before whoever is in it)
     const stands = arriving?.catch(() => {}) ?? Promise.resolve();
-    // (and whoever is in the scenes this ride ends in come before the far rock: nobody is filmed in a stand-in's body. The
-    // country's files are in when it is known where everything stands; while it is put together, half a minute on a slow
-    // phone, the line is theirs, and the rock's after them)
+    // (the country's files are in when it is known where everything stands. While it is put together, half a minute on a slow
+    // phone, the line belongs to what the ride's end needs: the far rock and whoever is in the scenes there, who are never
+    // filmed in a stand-in's body. The town's wardrobe, more than a megabyte, is for after them)
     const known = g.late ? placement?.then(() => {}, () => stands) ?? stands : stands;
     const filmed = known.then(() => (g.story.opening.on ? g.story.bringFirst() : undefined)).catch(() => {});
     if (streamFar) {
-      void filmed.then(() => g.terrain.askGround?.());
-      void g.finishLandscape(Promise.all([stands, filmed]).then(() => {}));
+      const land = known.then(() => g.terrain.askGround?.());
+      if (g.late) townAfter(land);
+      void g.finishLandscape(stands);
     }
     void filmed.then(() => {
       void body?.finishLocks();

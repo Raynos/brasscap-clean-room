@@ -78,6 +78,8 @@ export class LateWorld {
     const packet = await placement;
     this.near = true;
     performance.mark('boot:worker ready');
+    // (asked for now, that it be here when it is its turn)
+    void import('./country-systems').catch(() => {});
     // (the first picture is being made ready, and every millisecond spent here is one it comes later)
     await this.leaveGiven;
     const roads = packet.roads ? roadMask(packet.roads) : buildRoadMask(ground);

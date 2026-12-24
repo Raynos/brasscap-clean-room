@@ -357,6 +357,8 @@ export class Mobs implements System, MobHost {
     const daily = g.rpg?.daily;
     if (!this.recalled) this.recall();
     this.recount();
+    // (a first ride whose country is not in yet: nobody could be seen in it, and to put them up took the line and the frame from it)
+    if (g.late && !g.late.solid) return;
     const { held, wanted, asked } = this.tally;
     const since = Math.min(1, now - this.scanned);
     this.scanned = now;

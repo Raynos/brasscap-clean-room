@@ -202,10 +202,14 @@ export function dressed(info: Pick<GangInfo, 'pieces' | 'kit'>, asked: HumanLook
 export const manner = (s: FoeSpec): string => [s.body, ...s.wears.filter((w) => !/hands|shoes|boots|belt|collar/.test(w))].join(' ');
 
 let settled = false;
+let first: Promise<unknown> = Promise.resolve();
+/** What the line is wanted for before the wardrobe: on a slow one it is a sixth of all that comes, and the way on waited for it. */
+export const townAfter = (what: Promise<unknown>): void => void (first = what);
 /** The wardrobe, fetched behind the game. Whoever is built before it is in wears the old body. */
 export async function bringTown(never = false): Promise<Gang | null> {
   try {
     if (never) return null;
+    await first;
     return await loadGang(TOWN);
   } catch (e) {
     console.warn('the townspeople could not be loaded; the old bodies stand in', e);

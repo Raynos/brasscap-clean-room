@@ -345,10 +345,10 @@ export class Opening {
   }
   private leapt = -1;
 
-  /** Does the bank stand, and all there is round it? What comes after the hand on the cord is played there. */
+  /** Does the bank stand, and all there is round it, and is everybody here who is in the scene? What comes after the hand on the cord is played there. */
   private get landed(): boolean {
     const g = this.g;
-    return !g.terrain?.finishGround && (!g.late || g.late.solid);
+    return !g.terrain?.finishGround && (!g.late || g.late.solid) && this.st.peopled('hand');
   }
 
   /** Is the tender being held till then; how many more have come; and how long nobody has (s). */

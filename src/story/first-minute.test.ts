@@ -13,6 +13,7 @@ function roof(how = () => 'W A S D') {
   const hints: string[] = [];
   const barks: string[] = [];
   const flags: Record<string, number> = {};
+  const here = { now: true };
   let left = 0;
   let kind: string | undefined;
   const page = {
@@ -42,11 +43,11 @@ function roof(how = () => 'W A S D') {
       train: { vehicles: cars, riding: cars[7], toLocal: local, toWorld: world, path: { length: 900 }, s: 0 },
       mobs: { deckUnder: (p: THREE.Vector3) => frames.find((_, i) => Math.abs(local(cars[i], p, new THREE.Vector3()).z) < cars[i].model.length / 2) ?? null },
     },
-    st: { director: {}, page, bark: (id: string) => barks.push(id), keyName: how },
+    st: { peopled: () => here.now, director: {}, page, bark: (id: string) => barks.push(id), keyName: how },
     weather() {}, lamplight() {}, behind() {}, fall() {}, hand() {},
   });
   const run = (secs: number, each?: () => void) => { for (let t = 0; t < secs; t += DT) { left -= DT; op.update(DT); each?.(); } };
-  return { op, hints, barks, flags, page, cars, frames, run };
+  return { here, op, hints, barks, flags, page, cars, frames, run };
 }
 
 describe('the first steps', () => {
@@ -156,9 +157,14 @@ describe('somebody at the engine before the country is in', () => {
     expect(went.length).toBeLessThanOrEqual(4);
     // the country stands, but not the last of its rock: not yet
     g.late.solid = true;
-    r.run(0.5, step);
+    r.run(0.4, step);
     expect(hand).not.toHaveBeenCalled();
+    // nor while anybody is missing who is in the scene
     delete g.terrain.finishGround;
+    r.here.now = false;
+    r.run(DT, step);
+    expect(hand).not.toHaveBeenCalled();
+    r.here.now = true;
     r.run(DT, step);
     expect(hand).toHaveBeenCalled();
   });

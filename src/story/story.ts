@@ -266,6 +266,11 @@ export class Story implements System, Stage {
     for (const who of new Set(scenes.flatMap(castOf))) await sendFor([who], this.g.gfx, true);
   }
 
+  /** Is everybody here who is in this scene? Whoever is not is sent for. */
+  peopled(scene: string): boolean {
+    return allHere(castOf(scene), this.g.gfx);
+  }
+
   private heard(on: string): void {
     if (on.startsWith('mq')) this.comes(on);
     for (const h of HEARD) if (h.on === on && !(h.unless && getScene(h.unless))) this.later(h.wait, () => h.say.forEach((id) => this.bark(id)));
