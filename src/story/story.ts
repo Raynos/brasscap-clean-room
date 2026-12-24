@@ -5,6 +5,8 @@
 //
 // GameLens is the only thing here that touches the camera. The Solid lane's
 // camera director replaces that one class.
+import { FarmRaid } from './raid';
+import { requestSave } from '../game/extras/common';
 import * as THREE from 'three';
 import { disposeTree } from '../render/dispose';
 import { bus } from '../core/events';
@@ -216,6 +218,7 @@ export class Story implements System, Stage {
     });
   }
   private wantName = false;
+  private readonly raid = new FarmRaid();
   /** Ada has paid for all of it, and the street has not been seen yet. */
   private wantHome = false;
   private dropping = false;
@@ -881,6 +884,7 @@ export class Story implements System, Stage {
       if (id && !this.seen(id)) return this.insert(id);
     }
     this.walkHome();
+    this.raid.update(g, this.step('mq02') === 4 && !this.director.scene, dt);
     this.fight.update(g.mobs.list, g.player.pos, dt);
     this.heldUp(dt);
     if (!this.calm(dt)) return;
@@ -1108,6 +1112,8 @@ export class Story implements System, Stage {
     this.sheet(true);
     const n = await this.page.book(this.name);
     g.state.setFlag('name', n);
+    // (signed is signed: opened again before the next save, Amos asked for it a second time)
+    requestSave(g);
     this.sheet(false);
     bus.emit('toast', { text: `Amos writes: ${n}`, kind: 'quest' });
   }

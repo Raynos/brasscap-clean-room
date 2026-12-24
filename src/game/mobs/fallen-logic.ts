@@ -56,20 +56,22 @@ export interface Counting extends UnderWay {
   count: number;
 }
 
-/** Of those who are down: whom a quest keeps down, and whom a step is short of. `up`: one who could be met now. */
-export function counted(quests: readonly Counting[], down: ReadonlySet<string>, up: (id: string) => boolean): { held: Set<string>; wanted: Set<string> } {
+/** Of those who are down: whom a quest keeps down, and whom a step is short of; and all a step under way asks for, up or down. `up`: one who could be met now. */
+export function counted(quests: readonly Counting[], down: ReadonlySet<string>, up: (id: string) => boolean): { held: Set<string>; wanted: Set<string>; asked: Set<string> } {
   const held = new Set([...wonGround(quests)].filter((id) => down.has(id)));
   const wanted = new Set<string>();
+  const asked = new Set<string>();
   for (const q of quests) {
     const o: ObjectiveDef | undefined = q.objectives[q.at];
     if (!o) continue;
     const ids = quarry(o).map((s) => s.id);
+    for (const id of ids) asked.add(id);
     // (what is carried does not always fall: those are never held, and come back soon)
     const enough = o.type !== 'collect' && ids.filter(up).length >= ('count' in o ? o.count ?? 1 : 1) - q.count;
     for (const id of ids) if (down.has(id)) (enough ? held : wanted).add(id);
   }
   for (const id of wanted) held.delete(id);
-  return { held, wanted };
+  return { held, wanted, asked };
 }
 
 /** May one who is down stand again (out of sight, for the next time they are near)? */
