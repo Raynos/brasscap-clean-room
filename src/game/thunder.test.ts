@@ -1,0 +1,175 @@
+// Old Thunder's ring of stones and the ride on his skull, with the real
+// drifter and the real beast on a level floor: roped, steered, thrown, missed,
+// died on, and finished by hand.
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { bus } from '../core/events';
+import { input } from '../input';
+import { arena, DT, type Arena } from './arena.node';
+import { BossStage, introFlag } from './boss-stage';
+import type { Mob } from './mobs/mob';
+import { Interactions } from './rpg/logic';
+import { ThunderRide } from './thunder';
+import { rein, RIDE, risen, TEETH, THUNDER_AT, toothAt } from './thunder-logic';
+
+const Y = 250;
+const ID = 'boss_old_thunder';
+
+describe('Old Thunder', () => {
+  let a: Arena;
+  let ride: ThunderRide;
+  let stage: BossStage;
+  let m: Mob;
+  let safe = true;
+  const heard: string[] = [];
+  const step = (seconds: number, each?: () => void) =>
+    a.run(seconds, () => {
+      each?.();
+      if (safe && !a.state.dead) a.state.save.hp = a.state.maxHp;
+      ride.update(DT);
+      stage.update(DT);
+    });
+  const until = (ok: () => boolean, most: number, each?: () => void): number => {
+    for (let t = 0; t < most; t += DT) {
+      if (ok()) return t;
+      step(DT, each);
+    }
+    throw new Error(`not in ${most} s: ${ok} (${ride.state}, ${m.hp / m.maxHp})`);
+  };
+  const hurt = (to: number) => a.mobs.damage(m, Math.max(0, m.hp - to * m.maxHp), { kind: 'bullet', dir: a.player.pos.clone().set(0, 0, 1), flat: true });
+  /** The stones are up and he is worn down as far as shot will take him. */
+  const ringed = () => {
+    until(() => !m.burrowed && !m.busy, 20);
+    hurt(0);
+    until(() => stage.playing?.phase === 'intro', 12);
+    until(() => ride.state === 'ring', 8);
+  };
+  const roped = () => {
+    until(() => !m.burrowed, 12);
+    hurt(0);
+    until(() => ride.state === 'bow', 25);
+    const rope = a.g.rpg.interact.get('thunder:rope');
+    until(() => rope.enabled(), 3);
+    rope.use();
+    until(() => ride.state === 'ride', 3);
+  };
+
+  beforeEach(async () => {
+    bus.clear();
+    heard.length = 0;
+    bus.on('music:hit', ({ id }) => heard.push(id));
+    safe = true;
+    a = await arena({ level: 20, floor: Y, at: { x: TEETH.x, z: TEETH.z } });
+    a.g.rpg.interact = new Interactions();
+    a.g.bossStage = stage = new BossStage(a.game);
+    ride = new ThunderRide(a.game);
+    a.state.setFlag(introFlag(ID), 1);
+    a.player.teleport(TEETH.x, Y, TEETH.z - 6, 0);
+    m = a.foe(ID, TEETH.x, TEETH.z + 5);
+    step(0.2);
+  }, 60_000);
+  afterEach(() => {
+    bus.clear();
+    input.inject.move(0, 0);
+    a.physics.world.free();
+  });
+
+  it('throws the stones up at six tenths, and nobody stands inside one', () => {
+    ringed();
+    expect(m.hp / m.maxHp).toBeCloseTo(THUNDER_AT.teeth, 1);
+    expect(heard).toContain('thunder_turn');
+    expect(ride.teeth.filter((t) => t.up && t.solid)).toHaveLength(TEETH.n);
+    for (const t of ride.teeth) expect(Math.hypot(t.x - a.player.pos.x, t.z - a.player.pos.z)).toBeGreaterThan(TEETH.thick);
+    expect(a.player.pos.y).toBeGreaterThan(Y - 0.1);
+  });
+
+  it('can be roped, ridden into three stones, and shot from the air: with no hand on the reins at all', () => {
+    ringed();
+    roped();
+    let rides = 1;
+    until(() => stage.playing?.phase === 'hold', 180, () => {
+      const rope = a.g.rpg.interact.get('thunder:rope');
+      if (rope.enabled()) {
+        rides++;
+        rope.use();
+      }
+    });
+    expect(rides).toBeLessThan(4);
+    expect(ride.crashes).toBe(3);
+    expect(m.hp / m.maxHp).toBeCloseTo(THUNDER_AT.last, 1);
+    // nothing runs out while he hangs there
+    step(20);
+    expect(stage.playing?.phase).toBe('hold');
+    expect(a.player.pos.y).toBeGreaterThan(Y + 8);
+    input.inject.tap('attack');
+    until(() => m.dead, 4);
+    expect(heard).toContain('thunder_finish');
+    until(() => !stage.active, 5);
+    expect(a.player.mode).toBe('move');
+    step(1);
+    expect(a.player.pos.y).toBeCloseTo(Y, 0);
+    step(4);
+    expect(ride.state).toBe('none');
+  });
+
+  it('missed, his head comes down again within a few seconds of fighting', () => {
+    ringed();
+    until(() => !m.burrowed, 12);
+    hurt(0);
+    until(() => ride.state === 'bow', 25);
+    until(() => ride.state === 'ring', RIDE.bow + 1);
+    expect(m.held).toBe(false);
+    until(() => ride.state === 'bow', 30);
+  });
+
+  it('killed in the middle of the ride: the drifter is let go, the stones go down, and he can be fought again', () => {
+    ringed();
+    roped();
+    step(0.6);
+    safe = false;
+    a.state.save.hp = 1;
+    a.state.damage(1e6, ID);
+    a.player.mode = 'dead';
+    step(0.2);
+    expect(ride.state).toBe('ring');
+    expect(m.held).toBe(false);
+    until(() => ride.state === 'none', 12);
+    expect(ride.teeth).toHaveLength(0);
+    a.state.revive(1);
+    a.player.mode = 'move';
+    safe = true;
+    a.player.teleport(TEETH.x, Y, TEETH.z - 6, 0);
+    m.setAggro(true);
+    until(() => ride.state === 'ring', 30, () => hurt(0));
+  });
+
+  it('he is gone in the middle of it (a save loaded, a camp put away): nothing is left holding the drifter', () => {
+    ringed();
+    roped();
+    a.mobs.despawn(m);
+    step(0.3);
+    expect(a.player.mode).toBe('move');
+    step(1.5);
+    expect(a.player.pos.y).toBeCloseTo(Y, 0);
+    step(16);
+    expect(ride.state).toBe('none');
+  });
+});
+
+describe('the numbers of it', () => {
+  it('the teeth stand apart, round a ring with room in it', () => {
+    const T = Array.from({ length: TEETH.n }, (_, i) => toothAt(i));
+    for (const [i, t] of T.entries()) {
+      const n = T[(i + 1) % T.length]!;
+      expect(Math.hypot(t.x - n.x, t.z - n.z)).toBeGreaterThan(7);
+      expect(risen(i, 9)).toBe(1);
+      expect(risen(i, 0)).toBeCloseTo(0);
+    }
+  });
+  it('the reins turn him the way the stick is pushed, and past the edge he comes round by himself', () => {
+    const at = { x: TEETH.x, z: TEETH.z, yaw: 0, dt: 0.1, teeth: [] };
+    expect(rein({ ...at, stick: 1 })).toBeLessThan(0);
+    expect(rein({ ...at, stick: -1 })).toBeGreaterThan(0);
+    const out = rein({ ...at, z: TEETH.z + RIDE.edge + 1, yaw: 0.1, stick: 0 });
+    expect(Math.abs(out)).toBeGreaterThan(0.1);
+  });
+});

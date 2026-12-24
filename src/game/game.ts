@@ -64,6 +64,7 @@ import { Rides } from './rides';
 import { giveRoles } from './roles';
 import { Train } from './train';
 import { BossStage } from './boss-stage';
+import { ThunderRide } from './thunder';
 import { TrainFight } from './trainfight';
 import { Rpg } from './rpg/rpg';
 import { PlayerState, defaultStorage, deleteSave, newGame, nukeLegacySaves, readMark, readSave, type SaveMark } from './rules';
@@ -468,6 +469,7 @@ export class Game {
     g.systems.push(new LouRope(g));
     const bells = new DeaconBells(g);
     g.systems.push(bells, new DeaconFall(g, bells));
+    g.systems.push(new ThunderRide(g));
     // (after every boss's own system: it plays what they ask for)
     g.systems.push(g.bossStage);
     g.handcar = new Handcar(g);
