@@ -81,11 +81,12 @@ export class ChatLog {
 }
 
 /** Who can be spoken to from here, nearest first, for the sheet's second line. */
-export function earshot(people: readonly { name: string; dist: number }[], most = 2): string {
+export function earshot(people: readonly { name: string; dist: number }[], room = 30): string {
   const names = [...new Set([...people].filter((p) => p.dist < HEAR).sort((a, b) => a.dist - b.dist).map((p) => p.name))];
   if (!names.length) return 'Nobody within earshot';
-  const more = names.length - most;
-  return `Near you: ${names.slice(0, most).join(', ')}${more > 0 ? ` and ${more} more` : ''}`;
+  // (two names if they are all, and short: the line shares its row with the sheets' buttons)
+  if (names.length === 1 || (names.length === 2 && names.join(', ').length <= room)) return `Near you: ${names.join(', ')}`;
+  return `Near you: ${names[0]} and ${names.length - 1} more`;
 }
 
 /** When the next passing remark is due; one at most per gap. */

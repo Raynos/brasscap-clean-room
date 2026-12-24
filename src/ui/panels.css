@@ -443,6 +443,7 @@
   font-size: var(--caption);
 }
 #ui.desktop .nv .ic {
+  flex: none;
   width: 18px;
   height: 18px;
 }

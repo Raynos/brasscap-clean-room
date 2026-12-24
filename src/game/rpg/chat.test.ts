@@ -125,6 +125,7 @@ describe('what is called out near the drifter', () => {
     expect(earshot([])).toBe('Nobody within earshot');
     expect(earshot([p('Mags', 40)])).toBe('Nobody within earshot');
     expect(earshot([p('Mags', 9), p('Rosa', 4)])).toBe('Near you: Rosa, Mags');
-    expect(earshot([p('Mags', 9), p('Rosa', 4), p('A miner', 12), p('A miner', 13), p('Pim', 20)])).toBe('Near you: Rosa, Mags and 2 more');
+    expect(earshot([p('Mags', 9), p('Rosa', 4), p('A miner', 12), p('A miner', 13), p('Pim', 20)])).toBe('Near you: Rosa and 3 more');
+    expect(earshot([p('Brother Ignacio Vela', 9), p('Big Mags Dolan', 4)]), 'too long for the row').toBe('Near you: Big Mags Dolan and 1 more');
   });
 });
