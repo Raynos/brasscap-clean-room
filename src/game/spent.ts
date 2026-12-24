@@ -21,6 +21,8 @@ function strip(f: Facets, pos: THREE.Vector3, a: number, start: number, end: num
 
 export class Spent {
   private at = 0;
+  /** They fall and lie as ever, but are not drawn (camera.ts `filmed`). */
+  unseen = false;
   readonly cases = Array.from({ length: 18 }, () => ({
     pos: new V(), v: new V(), spin: 0, speed: 0, ttl: 0, still: false, shell: false,
   }));
@@ -60,6 +62,7 @@ export class Spent {
           }
         }
       }
+      if (this.unseen) continue;
       if (along.subVectors(pos, eye).dot(forward) < 0.18) continue;
       const r = c.shell ? 0.033 : 0.024;
       const a = Math.min(1, c.ttl * 3);

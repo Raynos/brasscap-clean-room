@@ -9,6 +9,8 @@ import { arena, type Arena } from './arena.node';
 import { BossStage, type Finish, type Intro } from './boss-stage';
 import { ENEMIES } from './data/enemies';
 import type { Mob } from './mobs/mob';
+import { Spent } from './spent';
+import type { Facets } from './vfx';
 
 const from = new THREE.Vector3(6, 2, 3);
 const at = new THREE.Vector3(0, 1.4, 3);
@@ -128,6 +130,47 @@ describe('in a shot with bars', () => {
     a.run(2);
     isBack('the scene');
   }, 60_000);
+
+  it('the empty cases of a pair just loaded again are not in it, and lie there after', () => {
+    const brass = (a.cam.brass = new Spent());
+    const at = a.g.gfx.camera.position.clone().add(new THREE.Vector3(0, 0, 3));
+    let drawn = 0;
+    const f = { tri: () => drawn++ } as unknown as Facets;
+    const see = (): number => {
+      drawn = 0;
+      brass.draw(1 / 60, f, new THREE.Vector3(at.x, at.y, at.z - 1), new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), null);
+      return drawn;
+    };
+    brass.toss(at, new THREE.Vector3(1, 0, 0), false);
+    a.run(0.1);
+    expect(see()).toBeGreaterThan(0);
+    a.cam.director.ask('scene', { rank: 'scene', from, subject: at, fixed: true, blend: 0, out: 0 });
+    a.run(1 / 60);
+    expect(a.cam.filmed).toBe(true);
+    expect(see()).toBe(0);
+    a.cam.director.drop('scene');
+    a.run(0.2);
+    expect(see()).toBeGreaterThan(0);
+  });
+
+  it('a pair still being loaded lets its cases out where the drifter stands, not before the lens', () => {
+    a.combat.setStance('gun');
+    a.run(0.8);
+    const c = (a.combat as unknown as { clips: Record<string, number> }).clips;
+    for (const k of Object.keys(c)) c[k] = 1;
+    const out: number[] = [];
+    a.g.vfx.eject = (p: THREE.Vector3) => {
+      const b = a.player.pos;
+      if (a.cam.filmed) out.push(Math.hypot(p.x - b.x, p.z - b.z));
+    };
+    a.tap('reload');
+    a.run(0.1);
+    const far = a.player.pos.clone().add(new THREE.Vector3(20, 2, 0));
+    a.cam.director.ask('scene', { rank: 'scene', from: far, subject: a.player.pos, fixed: true, blend: 0, out: 0 });
+    a.run(2.5);
+    expect(out.length).toBeGreaterThan(2);
+    for (const d of out) expect(d).toBeLessThan(2);
+  });
 
   it('a talk or a view in play is not one: the guns stay', () => {
     aims();
