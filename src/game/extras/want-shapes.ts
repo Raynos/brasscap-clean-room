@@ -115,7 +115,12 @@ export function stake(m: MeshBuilder, words: readonly string[]): void {
   baulk(m, [0, -0.2, 0], [0.02, 1.02, 0], 0.07, 0.06, 0x7a5a3a, { caps: 2, seed: 3 });
   m.push().translate(0.02, 0.86, 0.05).rotate(-0.06, 0, 0.03);
   slab(m, 0, 0, 0, 0.72, 0.36, 0.026, 0xcdb48a, 'xXyYzZ', 0.05);
-  words.forEach((w, i) => lettered(m, w, 0, 0.08 - i * 0.135 - (words.length === 1 ? 0.09 : 0), 0.0145, { tall: 0.082, col: 0x3a2018, most: 0.64 }));
+  // (written on both sides: people come up the street and down it)
+  for (const turn of [0, Math.PI]) {
+    m.push().rotate(0, turn, 0);
+    words.forEach((w, i) => lettered(m, w, 0, 0.08 - i * 0.135 - (words.length === 1 ? 0.09 : 0), 0.0145, { tall: 0.082, col: 0x3a2018, most: 0.64 }));
+    m.pop();
+  }
   m.pop();
 }
 
@@ -181,7 +186,7 @@ export function stoneTrough(m: MeshBuilder): void {
   // the lip is worn pale, and the inside is dark and wet down to the water
   for (const [x, z, w, d] of [[0, W / 2 - t / 2, L + 0.05, t + 0.05], [0, -W / 2 + t / 2, L + 0.05, t + 0.05], [L / 2 - t / 2, 0, t + 0.05, W], [-L / 2 + t / 2, 0, t + 0.05, W]] as const) slab(m, x, H + 0.02, z, w, 0.07, d, shade(rock, 1.22), 'xXYzZy', 0.04);
   const [a, b, y] = [L / 2 - t, W / 2 - t, H - 0.09];
-  face(m, [[-a, y, b], [a, y, b], [a, y, -b], [-a, y, -b]], [0x2c4852, 0x35565f, 0x5f6f86, 0x3c5a66]);
+  face(m, [[-a, y, b], [a, y, b], [a, y, -b], [-a, y, -b]], [0x2c4852, 0x35565f, 0x5f6f86, 0x3c5a66].map((c) => shade(c, 1)));
   // the pump: a cast column, its spout over the water, and the long handle
   const iron = 0x2f4a3c;
   m.push().translate(L / 2 + 0.22, 0, 0);

@@ -41,6 +41,10 @@ export class RiderPortrait {
   private sized = false;
   /** Its programs: not asked for, being made, made. Lamps of its own, so none of the game's will do. */
   private made: 0 | 1 | 2 = 0;
+  /** Set while they are being made: what it is made of is let go of after that. */
+  private making?: Promise<void>;
+  /** There is a picture on the canvas. */
+  painted = false;
   private reduced = matchMedia('(prefers-reduced-motion: reduce)');
   private rider: ReturnType<typeof stand>;
   private mare: ReturnType<typeof stand>;
@@ -157,13 +161,16 @@ export class RiderPortrait {
       const prev = renderer.getCanvasTarget();
       renderer.setCanvasTarget(this.target);
       try {
-        if (this.made === 2) renderer.render(scene, camera);
+        if (this.made === 2) {
+          renderer.render(scene, camera);
+          this.painted = true;
+        }
         else {
           // (seven of them: drawn at once, the picture stood for up to three seconds)
           this.made = 1;
           this.dirty = true;
           const done = () => { this.made = 2; };
-          renderer.compileAsync(scene, camera).then(done, done);
+          this.making = renderer.compileAsync(scene, camera).then(done, done);
         }
       }
       finally { renderer.setCanvasTarget(prev); }
@@ -179,18 +186,24 @@ export class RiderPortrait {
       try {
         renderer.render(scene, camera);
         this.ctx!.drawImage(src, 0, 0, w, h, 0, 0, width, height);
+        this.painted = true;
       } finally { renderer.setViewport(this.viewport); }
     }
   }
 
   dispose(): void {
     this.observer.disconnect();
-    this.target?.dispose();
-    retire(this.scene);
-    this.undress();
-    this.scene.traverse(o => { if (o instanceof THREE.SkinnedMesh) o.skeleton.dispose(); });
-    this.shade.dispose();
-    this.shadow.dispose();
+    const free = () => {
+      this.undress();
+      this.target?.dispose();
+      retire(this.scene);
+      this.scene.traverse(o => { if (o instanceof THREE.SkinnedMesh) o.skeleton.dispose(); });
+      this.shade.dispose();
+      this.shadow.dispose();
+    };
+    // (closed while its programs are being made: they are still asking for its canvas)
+    if (this.made === 1) void this.making!.then(free);
+    else free();
     if (this.canvas.parentElement) this.canvas.parentElement.onclick = null;
     this.canvas.onpointerdown = this.canvas.onpointermove = null;
   }

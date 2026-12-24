@@ -20,8 +20,8 @@ export const SPOTS = {
   clock: { x: 222.5, z: 67.5, yaw: 0, solids: [[0, 1.4, 0, 0.36, 1.4, 0.36]] },
   /** The rocket crate, beside the board. */
   fireworks: { x: 222.7, z: 130.2, yaw: 0.3, solids: [[0, 0.3, 0, 0.33, 0.3, 0.3]] },
-  /** On the rim, where Amos had his box in the scene (story/sets/rim.ts): a stride back from the edge, looking out over it. */
-  bench: { x: 246.9, z: 163.75, yaw: 0, solids: [[0, 0.25, -0.05, 0.85, 0.25, 0.22], [0, 0.6, -0.27, 0.85, 0.42, 0.06]] },
-  /** Dandy Jim, by the undertaker's and away from Amos. */
-  marker: { x: 157.5, z: 234.5, yaw: -Math.PI / 2, solids: [] },
+  /** On the rim, where Amos had his box in the scene (story/sets/rim.ts): far enough back from the rail for the knees of who sits there. */
+  bench: { x: 246.9, z: 162.95, yaw: 0, solids: [[0, 0.25, -0.05, 0.85, 0.25, 0.22], [0, 0.6, -0.27, 0.85, 0.42, 0.06]] },
+  /** Dandy Jim, in the yard, over the lane from Amos. */
+  marker: { x: 147.5, z: 239.3, yaw: -Math.PI / 2, solids: [] },
 } as const satisfies Record<string, Spot>;

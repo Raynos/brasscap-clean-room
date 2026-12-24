@@ -17,8 +17,12 @@ export async function photograph(g: Game): Promise<string | null> {
   const sheet = new RiderPortrait(g, canvas);
   try {
     // (its size is told it by the page, and a coat may still be on its way to it)
-    const until = performance.now() + 700;
-    while (performance.now() < until) await frame();
+    const from = performance.now();
+    while (performance.now() - from < 700 || !sheet.painted) {
+      if (performance.now() - from > 12000) return null;
+      sheet.draw(1);
+      await frame();
+    }
     const small = document.createElement('canvas');
     [small.width, small.height] = [PLATE.w, PLATE.h];
     const c = small.getContext('2d', { willReadFrequently: true })!;

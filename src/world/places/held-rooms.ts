@@ -238,7 +238,7 @@ function settee(m: MeshBuilder, w: number, cloth: Col, wood: Col = 0x4c2618): vo
 }
 
 /** A brass bedstead with a proper bed in it, along x, its head at -x; `made`: turned down for tonight, or a bare tick. */
-function brassBed(m: MeshBuilder, L: number, w: number, made: boolean, quilt: Col): void {
+export function brassBed(m: MeshBuilder, L: number, w: number, made: boolean, quilt: Col): void {
   for (const [x, h] of [[-L / 2, 1.28], [L / 2, 0.86]] as const) {
     for (const z of [-w / 2, w / 2]) {
       m.push().translate(x, 0, z);
@@ -317,7 +317,7 @@ function screen(m: MeshBuilder, leaf: number, h: number, cloth: Col): void {
 }
 
 /** A runner or a rug on the boards: a border and a row of lozenges; along z, `w` by `l`. */
-function rug(m: MeshBuilder, x: number, y: number, z: number, w: number, l: number, col: Col, ink: Col): void {
+export function rug(m: MeshBuilder, x: number, y: number, z: number, w: number, l: number, col: Col, ink: Col): void {
   put(m, x, y + 0.006, z, 0, () => {
     const q = (a: number, b: number, e: number, f: number, up: number, k: Col): void => quad(m, [a, up, f], [b, up, f], [b, up, e], [a, up, e], k);
     q(-w / 2, w / 2, -l / 2, l / 2, 0, shade(col, 0.7));

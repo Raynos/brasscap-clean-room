@@ -11,7 +11,7 @@ import { groundAt } from './common';
 const COAT = [0x2b211d, 0x1b1513, 0xf3dcb4, 0x120d0c] as const;
 const SIZE = 0.44;
 /** Its sack beside June (game/rpg/logic.ts has her at 412, 258.6), and which way it looks. */
-export const LITTER = { x: 413.5, z: 259.5, yaw: 0.5 } as const;
+export const LITTER = { x: 407.5, z: 254.5, yaw: 0.9 } as const;
 /** Heel: so far behind and to the left. */
 const HEEL = { back: 1.25, side: 0.95 } as const;
 const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
