@@ -1153,8 +1153,9 @@ export class Story implements System, Stage {
   /** From the first sight of them all at home until the credits have gone by, in the town: the way home is played (game/audiobridge.ts). */
   get homeward(): boolean {
     if (this.wantHome || (this.fading && this.next === 'homecoming') || this.director.scene?.id === 'homecoming' || this.director.scene?.id === 'credits') return true;
-    const at = this.strollAt;
-    return !!at && this.seen('homecoming') && !this.seen('credits') && Math.hypot(at.x - STROLL.street.x, at.z - STROLL.street.z) < STROLL.street.r;
+    // (where they stand, not where the walk was last counted from: that begins a moment after the scene, and into that moment fell the newspaper)
+    const at = this.g.player.pos;
+    return this.seen('homecoming') && !this.seen('credits') && Math.hypot(at.x - STROLL.street.x, at.z - STROLL.street.z) < STROLL.street.r;
   }
   private readonly strolls = { m: 0, s: 0 };
   private strollAt: { x: number; z: number } | null = null;
