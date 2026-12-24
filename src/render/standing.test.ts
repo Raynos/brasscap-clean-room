@@ -1,11 +1,7 @@
 import * as THREE from 'three';
-import { MeshStandardNodeMaterial } from 'three/webgpu';
-import { afterEach, expect, it } from 'vitest';
-import { setTier } from '../base/tier';
+import { expect, it } from 'vitest';
 import { keepPlaces } from './places';
 import { holdsStanding, shortLists, stands } from './standing';
-
-afterEach(() => setTier(false));
 
 /** Three's own way through a scene, as far as it matters here: what it would draw, by name. */
 function pipeline(scene: THREE.Scene) {
@@ -139,45 +135,4 @@ it('asks a body for what hangs on its bones, and not every bone', () => {
   expect(pass()).toEqual(['badge', 'skin']);
   bones[0]!.visible = false;
   expect(pass()).toEqual(['skin']);
-});
-
-it('on a phone does not go into a group that is out of the view, and into any whose reach it cannot tell', () => {
-  setTier(true);
-  const scene = new THREE.Scene();
-  const group = (name: string, x: number, o: THREE.Object3D = new THREE.Mesh(new THREE.BoxGeometry(), new MeshStandardNodeMaterial())) => {
-    o.name = name;
-    (o as THREE.Mesh).geometry?.computeBoundingSphere();
-    const g = new THREE.Group().add(o);
-    g.position.x = x;
-    scene.add(g);
-    return g;
-  };
-  const near = group('cart', 0);
-  const far = group('lift', 300);
-  // (it says it is not to be asked, and never changes its shape)
-  (far.children[0] as THREE.Mesh).frustumCulled = false;
-  group('rope', 300, Object.assign(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial()), { frustumCulled: false }));
-  const camera = new THREE.PerspectiveCamera();
-  camera.position.z = 10;
-  camera.updateMatrixWorld();
-  const p = pipeline(scene);
-  shortLists(p.renderer, scene);
-  const all = [...scene.children];
-  expect(p.pass(scene, camera)).toEqual(['cart', 'rope']);
-  expect(scene.children).toEqual(all);
-  // it comes into the view, and the other goes
-  far.position.x = 2;
-  near.position.x = -300;
-  expect(p.pass(scene, camera)).toEqual(['lift', 'rope']);
-  // something with a longer reach is hung in the one that went
-  const pole = new THREE.Mesh(new THREE.BoxGeometry(), new MeshStandardNodeMaterial());
-  pole.name = 'pole';
-  pole.geometry.computeBoundingSphere();
-  pole.position.x = 299;
-  near.add(pole);
-  expect(p.pass(scene, camera)).toEqual(['cart', 'lift', 'pole', 'rope']);
-  // a still map's own list is left as it is
-  scene.name = 'Shadow Map / still';
-  far.position.x = 300;
-  expect(p.pass(scene, camera)).toContain('lift');
 });

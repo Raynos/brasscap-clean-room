@@ -538,6 +538,7 @@ describe.each([1, 2])('on a phone, the picture %i deep', (deep) => {
   });
 
   it('draws into the map of what moves only what can throw its shadow into the picture', () => {
+    tier.castsRest = true; // (off in the game: it gained nothing there)
     shown([], look, {});
     // the lens looks along -z; the sun stands low in the west (-x) and a little toward it (+z)
     const ahead = thing(0, 0, -20);

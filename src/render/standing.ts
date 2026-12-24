@@ -8,8 +8,7 @@
 //
 // A body's bones are never drawn either, only what is held in a hand or worn on a head: of some seventy to a body three
 // asks each one in every pass. Here a body's first bone knows what hangs on any of them.
-import { Frustum, Matrix4, Object3D, Sphere, Vector3, type Camera, type Mesh, type Scene } from 'three';
-import { tier } from '../base/tier';
+import { Object3D } from 'three';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -56,48 +55,9 @@ function mindBones(): void {
     const own = all[way];
     all[way] = function (this: any, ...a: any[]) {
       if (this.isBone === true) hung++;
-      if (tier.wholeGroups) changed(this);
       return own.apply(this, a);
     };
   }
-}
-
-// ---- whole groups out of the view (on a phone)
-/**
- * How far from its own middle anything in `o` reaches, metres, with a step to spare; Infinity where that cannot be
- * told (a lamp, a rope, dust): such a group is always gone into. Measured again now and then, and when anything is
- * hung in it or taken out.
- */
-interface Reach {
-  r: number;
-  due: number;
-}
-const _at = new Vector3();
-const _sphere = new Sphere();
-/** Room for what moves within a group (an arm, a gate), m. */
-const SPARE = 1.5;
-/** Passes between two measurings. */
-const MEASURE = 120;
-function reachOf(o: any): number {
-  let r = 0;
-  _at.setFromMatrixPosition(o.matrixWorld);
-  o.traverse((c: any) => {
-    if (r === Infinity || c.isBone) return;
-    if (c.isLight || c.isPoints || c.isSprite || c.isLine) return void (r = Infinity);
-    if (!c.isMesh) return;
-    const m = c as Mesh & { boundingSphere?: Sphere | null; isInstancedMesh?: boolean; isSkinnedMesh?: boolean };
-    // (one that says it is not to be culled may still be measured if it is rigid and never changes its shape)
-    const own = m.boundingSphere ?? (m.isSkinnedMesh || m.isInstancedMesh ? null : m.geometry.boundingSphere);
-    const position = m.geometry.attributes.position as { version?: number } | undefined;
-    if (!own || !(own.radius > 0) || (!m.frustumCulled && (m.isSkinnedMesh || m.isInstancedMesh || position?.version || !(m.material as any).isMeshStandardNodeMaterial))) return void (r = Infinity);
-    _sphere.copy(own).applyMatrix4(m.matrixWorld);
-    r = Math.max(r, _sphere.center.distanceTo(_at) + _sphere.radius);
-  });
-  return r + SPARE;
-}
-/** What is hung in a group, or taken from it, makes its reach another. */
-function changed(o: any): void {
-  for (let p = o; p; p = p.parent) if (p.reach) p.reach.due = 0;
 }
 
 /** Off: three walks everything itself, as it did (for checks: a running game is switched to and fro). */
@@ -131,53 +91,13 @@ export function shortLists(renderer: any, scene: Object3D): void {
   let ours = false;
   /** The layers this pass is of. */
   let layers = -1;
-  let camera: Camera | null = null;
-  const view = new Frustum();
-  const vp = new Matrix4();
-  /** All that hangs in the scene itself, while three has the short list in its place. */
-  let all: Object3D[] | null = null;
-  const some: Object3D[] = [];
-  let pass = 0;
   const asked = scene.onBeforeRender;
   scene.onBeforeRender = function (this: any, ...a: any[]) {
     ours = true;
-    camera = a[2] ?? null;
     layers = (a[2] as Object3D | undefined)?.layers.mask ?? -1;
     return (asked as any).apply(this, a);
   } as typeof scene.onBeforeRender;
-  /** Of the scene's own children, those that reach into this pass's view. */
-  const near = (cam: any): void => {
-    pass++;
-    view.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), cam.coordinateSystem, cam.reversedDepth);
-    const kids = scene.children;
-    let n = 0;
-    for (let i = 0; i < kids.length; i++) {
-      const o = kids[i] as any;
-      if (!o.visible) continue;
-      if (o.children.length && !o.standing) {
-        const k: Reach = (o.reach ??= { r: Infinity, due: 0 });
-        // (in turn, by their numbers, so that no pass measures them all)
-        if (pass >= k.due) {
-          k.r = reachOf(o);
-          k.due = pass + MEASURE + (o.id % MEASURE);
-        }
-        if (k.r < Infinity) {
-          _sphere.center.setFromMatrixPosition(o.matrixWorld);
-          _sphere.radius = k.r;
-          if (!view.intersectsSphere(_sphere)) continue;
-        }
-      }
-      some[n++] = o;
-    }
-    some.length = n;
-    all = kids;
-    scene.children = some;
-  };
   const back = (): void => {
-    if (all) {
-      scene.children = all;
-      all = null;
-    }
     for (const s of groups) {
       if (s.full === null) continue;
       s.group.children = s.full;
@@ -205,8 +125,6 @@ export function shortLists(renderer: any, scene: Object3D): void {
         s.full = s.group.children;
         s.group.children = short;
       }
-      // (the still maps are given lists of their own: base/light.ts)
-      if (tier.wholeGroups && camera && (scene as Scene).name !== 'Shadow Map / still') near(camera);
     }
     return begin.call(this, list);
   };

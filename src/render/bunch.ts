@@ -473,9 +473,6 @@ function looseOf(o: Sitter, g: THREE.BufferGeometry, m: THREE.Material): Loose |
 }
 
 let pass = 0;
-/** The pass whose list is being gathered, by number; 0 outside of that. */
-let gathering = 0;
-export const passNow = (): number => gathering;
 const lists: Item[][] = [];
 
 // ------------------------------------------------------------ whose shadow is seen
@@ -664,9 +661,7 @@ function gather(list: Item[], depth: number, shadow: boolean, r: any, scene: THR
       ({ from, base, first, copies } = w);
       if (!copies) continue;
       // it may choose its stretch by who is looking (world/blocks.ts `banded`)
-      gathering = id;
       o.onBeforeRender(r, scene, camera, it.geometry, it.material, null as never);
-      gathering = 0;
       let band = 0;
       if (!shadow && tier.nearFirst) while (it.z > BANDS[band]!) band++;
       s = standFor(b, depth * BANDS.length + band, w.geo, it.material);

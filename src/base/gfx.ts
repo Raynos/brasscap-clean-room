@@ -709,7 +709,7 @@ export class BaseGfx {
       const cam = this.camera;
       cam.updateMatrixWorld();
       _view.setFromProjectionMatrix(_vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), cam.coordinateSystem);
-      Blocks.seeAll(_view, cam.position);
+      Blocks.seeAll(_view);
       seeFarland(_view);
     }
     // the skinned bodies culled by a bound about their bones (render/movers.ts)
