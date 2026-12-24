@@ -319,7 +319,7 @@ export class Wants {
     const x = getWant(id)!;
     const no = whyNot(st, x);
     const on = st.getFlag(SAVING) === id;
-    this.g.rpg.panels.openAside(who, [`${x.name}. ${x.note} $${x.price}.`], [
+    this.g.rpg.aside(who, [`${x.name}. ${x.note} $${x.price}.`], [
       no ? { label: `$${x.price}: ${no}`, choose: () => undefined } : { label: `Pay $${x.price}`, choose: () => this.pay(id, who) },
       { label: on ? 'Stop saving for it' : 'Save for it', choose: () => (saveFor(st, id), requestSave(this.g)) },
     ]);
@@ -334,7 +334,7 @@ export class Wants {
     requestSave(g);
     // (off a card on a chair nobody says anything)
     const words = SOLD_WORDS[id];
-    if (words && (words[1] === 'june' ? 'June' : VOICES[words[1]]) === who) g.rpg.panels.openAside(who, [said(words)]);
+    if (words && (words[1] === 'june' ? 'June' : VOICES[words[1]]) === who) g.rpg.aside(who, [said(words)]);
   }
 
   /** On the bench until the stick is touched, looking at the canyon. */
@@ -360,7 +360,7 @@ export class Wants {
       this.g.sound.cue('coin', this.g.player.pos, 0.8);
       bus.emit('toast', { text: `Your tenth: $${n}.`, kind: 'loot' });
       requestSave(this.g);
-      this.g.rpg.panels.openAside(who, [said(TENTH)]);
+      this.g.rpg.aside(who, [said(TENTH)]);
     } }];
   }
 
