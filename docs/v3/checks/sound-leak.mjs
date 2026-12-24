@@ -13,7 +13,7 @@ const NODRAW = readFileSync(join(HERE, '../../../../tools/bots/nodraw.js'), 'utf
 /** Every maker of nodes remembers what it made (weakly) and for whom. */
 const WRAP = `(() => { const all = (window.__made = []), P = BaseAudioContext.prototype;
   for (const k of Object.getOwnPropertyNames(P)) if (/^create/.test(k) && !/Buffer$|PeriodicWave/.test(k)) { const own = P[k];
-    P[k] = function (...a) { const n = own.apply(this, a); all.push({ k: k.slice(6), n: new WeakRef(n), by: new Error().stack.split('\\n').slice(2, 6).map((l) => l.trim().replace(/^at /, '').replace(/\\(?https?:.*\\/([^/]+)\\)?$/, '$1')).join(' < ') }); return n; }; }
+    P[k] = function (...a) { const n = own.apply(this, a); if (!(this instanceof OfflineAudioContext)) window.__ctx = this; all.push({ k: k.slice(6), n: new WeakRef(n), by: new Error().stack.split('\\n').slice(2, 6).map((l) => l.trim().replace(/^at /, '').replace(/\\(?https?:.*\\/([^/]+)\\)?$/, '$1')).join(' < ') }); return n; }; }
   window.__alive = () => { const m = {}; let n = 0; for (let i = all.length - 1; i >= 0; i--) { if (!all[i].n.deref()) { all.splice(i, 1); continue; } n++; const w = all[i].k + ' by ' + all[i].by; m[w] = (m[w] ?? 0) + 1; } return JSON.stringify({ n, m }); };
 })();`;
 const B = await launch({ flags: ['--autoplay-policy=no-user-gesture-required'] });
@@ -21,23 +21,27 @@ for (const s of ['SIGTERM', 'SIGINT']) process.on(s, async () => { await B.close
 let bad = 0;
 try {
   const P = await B.page({ screen: 'small', clock: false, before: NODRAW + '\n' + WRAP });
-  const nodes = new Set();
+  const nodes = new Map();
   await P.send('WebAudio.enable');
   P.hear((m) => {
-    if (m.method === 'WebAudio.audioNodeCreated') nodes.add(m.params.node.nodeId);
+    if (m.method === 'WebAudio.audioNodeCreated') nodes.set(m.params.node.nodeId, m.params.node.nodeType);
     if (m.method === 'WebAudio.audioNodeWillBeDestroyed') nodes.delete(m.params.nodeId);
   });
   await P.open('opening=none&at=228,60&peace', { frames: 20 });
-  await P.eval(`(() => { const g = __bc.game, s = g.sound; __bc.audio = s.audio; s.audio.unlock(); g.sound.update = () => {}; s.audio.music('silence'); s.audio.setTrain(null); })()`);
+  await P.eval(`(() => { const g = __bc.game, s = g.sound; __bc.audio = s.audio; s.audio.unlock(); __bc.ctx = window.__ctx; g.sound.update = () => {}; s.audio.music('silence'); s.audio.setTrain(null); })()`);
   await sleep(4000);
   const count = async () => {
     for (let i = 0; i < 3; i++) { await P.send('HeapProfiler.collectGarbage'); await sleep(120); }
-    return { js: JSON.parse(await P.eval('__alive()')), has: nodes.size, stats: JSON.parse(await P.eval('JSON.stringify(__bc.game.sound.stats())')) };
+    return { js: JSON.parse(await P.eval('__alive()')), has: nodes.size, kinds: [...nodes.values()].reduce((o, k) => ((o[k] = (o[k] ?? 0) + 1), o), {}), stats: JSON.parse(await P.eval('JSON.stringify(__bc.game.sound.stats())')) };
   };
   const run = (times, every, code) => P.eval(`new Promise((done) => { const a = __bc.audio, p = __bc.game.player.pos, at = (d = 4) => ({ x: p.x + d, y: p.y, z: p.z }); let i = 0; const t = setInterval(() => { if (i >= ${times}) { clearInterval(t); return done(1); } try { ${code} } catch (e) { window.__oops = e.message; } i++; }, ${every}); })`);
   const LINES = ['1_01', '1_02', '1_03'].map((l) => `voice/${l}.mp3`);
   const DO = {
     nothing: [1, 100, ''],
+    // (the browser alone, nothing of ours: does it let go of a source that is unplugged in the same breath as it is stopped?)
+    bare_osc: [100, 20, `const c = __bc.ctx, o = c.createOscillator(); o.connect(c.destination); o.start(); setTimeout(() => { o.stop(); o.disconnect(); }, 100);`],
+    bare_loop: [100, 20, `const c = __bc.ctx, o = c.createBufferSource(); o.buffer = c.createBuffer(1, 4800, 48000); o.loop = true; o.connect(c.destination); o.start(); setTimeout(() => { o.stop(); o.disconnect(); }, 100);`],
+    bare_after: [100, 20, `const c = __bc.ctx, o = c.createOscillator(); o.connect(c.destination); o.start(); o.onended = () => o.disconnect(); setTimeout(() => o.stop(), 100);`],
     sfx: [SFX_NAMES.length * 3, 12, `a.play(${JSON.stringify(SFX_NAMES)}[i % ${SFX_NAMES.length}], { pos: at() });`],
     loops: [LOOP_NAMES.length * 8, 30, `const l = a.loop(${JSON.stringify(LOOP_NAMES)}[i % ${LOOP_NAMES.length}], { pos: at() }); setTimeout(() => l.stop(0.1), 200);`],
     lines: [60, 60, `a.speak(${JSON.stringify(LINES)}[i % 3]);`],
@@ -58,7 +62,7 @@ try {
     const now = await count(), js = now.js.n - was.js.n, has = now.has - was.has;
     const leaks = Math.max(js, has) > Math.max(8, times / 10);
     if (leaks) bad++;
-    console.log(`${leaks ? 'LEAKS' : 'ok   '} ${k} x ${times}: ${js >= 0 ? '+' : ''}${js} held by the script, ${has >= 0 ? '+' : ''}${has} in the browser; voices ${now.stats.voices}, loops ${now.stats.loops}, music ${now.stats.music}${leaks ? '\n        ' + Object.entries(now.js.m).map(([w, n]) => [w, n - (was.js.m[w] ?? 0)]).filter(([, n]) => n > 2).sort((x, y) => y[1] - x[1]).slice(0, 7).map(([w, n]) => `${n} ${w}`).join('\n        ') : ''}`);
+    console.log(`${leaks ? 'LEAKS' : 'ok   '} ${k} x ${times}: ${js >= 0 ? '+' : ''}${js} held by the script, ${has >= 0 ? '+' : ''}${has} in the browser; voices ${now.stats.voices}, loops ${now.stats.loops}, music ${now.stats.music}${leaks ? '\n        ' + JSON.stringify(Object.fromEntries(Object.entries(now.kinds).map(([w, n]) => [w, n - (was.kinds[w] ?? 0)]).filter(([, n]) => n))) + '\n        ' + Object.entries(now.js.m).map(([w, n]) => [w, n - (was.js.m[w] ?? 0)]).filter(([, n]) => n > 2).sort((x, y) => y[1] - x[1]).slice(0, 7).map(([w, n]) => `${n} ${w}`).join('\n        ') : ''}`);
     was = now;
   }
   const oops = await P.eval('window.__oops ?? ""');

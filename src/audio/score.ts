@@ -6,7 +6,7 @@
 //
 // Until a track is here, or for good if it never comes, the score written in code (music.ts) plays that occasion.
 import { steadyBytes } from '../core/steady';
-import { clamp } from './core';
+import { clamp, cutOff } from './core';
 import SCORE from './score.json';
 import type { MadeState, MusicState } from './types';
 
@@ -123,7 +123,8 @@ class Strip {
   readonly out: GainNode;
   private next = -1;
   private busy = false;
-  private readonly live = new Set<AudioBufferSourceNode>();
+  private over = false;
+  private readonly live = new Map<AudioBufferSourceNode, () => void>();
   bytes = 0;
 
   constructor(private readonly ctx: BaseAudioContext, private readonly file: Uint8Array, private readonly info: LayerInfo, private readonly frames: number, to: AudioNode, private readonly wait: (p: Promise<void>) => void) {
@@ -152,6 +153,7 @@ class Strip {
   }
 
   private lay(buf: AudioBuffer, at: number): void {
+    if (this.over) return;
     const now = this.ctx.currentTime;
     const dur = CHUNK * FS;
     if (at + dur < now + 0.05) return;
@@ -175,23 +177,19 @@ class Strip {
     s.start(at + late, WARM * FS + late, dur - late);
     const bytes = buf.length * buf.numberOfChannels * 4;
     this.bytes += bytes;
-    this.live.add(s);
-    s.onended = () => {
+    const done = () => {
       s.disconnect();
       g.disconnect();
       this.bytes -= bytes;
       this.live.delete(s);
     };
+    this.live.set(s, done);
+    s.onended = done;
   }
 
   end(): void {
-    for (const s of this.live) {
-      try {
-        s.stop();
-      } catch {
-        /* it has */
-      }
-    }
+    this.over = true;
+    for (const [s, done] of this.live) cutOff(s, done);
     this.out.disconnect();
   }
 }
