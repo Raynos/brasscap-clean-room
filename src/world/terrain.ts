@@ -9,6 +9,7 @@ import { lighting } from '../render/lit';
 import { sunLine } from './haze';
 import { castsStatic } from '../render/shadows';
 import { Blocks, piece, type Piece } from './blocks';
+import { coarsen } from './coarse';
 import { breather, roundedNormals } from './round-normals';
 import { holdsStanding, stands } from '../render/standing';
 
@@ -92,50 +93,6 @@ export function strataTexture(): THREE.DataTexture {
  * whole (blocks-logic.ts LEVELS).
  */
 export const terrainBase: { far: Record<number, number> | null; make?: () => THREE.Material } = { far: null };
-
-/**
- * A coarser body for each far block of the rock: its triangles simplified (meshoptimizer) to within
- * `err` metres of the full one, with the block's edge held where it is, so it meets its neighbours,
- * whole or in pieces, without a crack. The pieces stay full: only what is drawn from afar changes.
- * The baked chunks repeat a vertex where two meet; welded first, so a seam inside a block is free to go.
- */
-async function coarsen(wholes: THREE.Object3D[], far: Record<number, number>): Promise<number> {
-  // @ts-expect-error three ships the simplifier without types
-  const { MeshoptSimplifier: S } = await import('three/addons/libs/meshopt_simplifier.module.js');
-  await S.ready;
-  const welds = new Map<ArrayLike<number>, Uint32Array>();
-  const weld = (pos: Float32Array): Uint32Array => {
-    let w = welds.get(pos);
-    if (w) return w;
-    w = new Uint32Array(pos.length / 3);
-    const seen = new Map<string, number>();
-    for (let i = 0; i < w.length; i++) {
-      const k = `${pos[i * 3]},${pos[i * 3 + 1]},${pos[i * 3 + 2]}`;
-      const j = seen.get(k);
-      if (j === undefined) seen.set(k, (w[i] = i));
-      else w[i] = j;
-    }
-    welds.set(pos, w);
-    return w;
-  };
-  let saved = 0;
-  for (const o of wholes) {
-    const err = far[o.userData.block as number];
-    if (!err) continue;
-    const geo = (o as THREE.Mesh).geometry;
-    const pos = geo.attributes.position!.array as Float32Array;
-    const w = weld(pos);
-    const src = geo.index!.array;
-    const { start, count } = geo.drawRange;
-    const idx = new Uint32Array(count);
-    for (let i = 0; i < count; i++) idx[i] = w[src[start + i]!]!;
-    const [out] = S.simplify(idx, pos, 3, 0, err, ['LockBorder', 'ErrorAbsolute']);
-    saved += (count - out.length) / 3;
-    geo.setIndex(new THREE.BufferAttribute(out, 1));
-    geo.setDrawRange(0, Infinity);
-  }
-  return saved;
-}
 
 // ---------------------------------------------------------------- loading
 
@@ -316,12 +273,11 @@ export class Terrain {
     if (slice < Infinity) await new Promise((r) => setTimeout(r));
     if (terrainBase.far) {
       const t0 = performance.now();
-      try {
-        const saved = await coarsen(wholes, terrainBase.far);
-        console.info(`terrain: far blocks coarsened by ${Math.round(saved / 1000)}k triangles in ${Math.round(performance.now() - t0)} ms`);
-      } catch (error) {
-        console.warn('Terrain simplifier unavailable. Keeping full blocks.', error);
-      }
+      // (not waited for: the full blocks do till then)
+      void coarsen(wholes, terrainBase.far).then(
+        (saved) => console.info(`terrain: far blocks coarsened by ${Math.round(saved / 1000)}k triangles in ${Math.round(performance.now() - t0)} ms`),
+        (error) => console.warn('Terrain simplifier unavailable. Keeping full blocks.', error),
+      );
     }
   }
 
