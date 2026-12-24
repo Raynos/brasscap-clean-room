@@ -51,7 +51,7 @@ import { FightCam } from './fightcam';
 import { Gauge } from './gauge';
 import { cleanAddress, comeBack, guardDevice } from './lost';
 import { backHere, watchHere } from './here';
-import { carries, fromTab } from './here-logic';
+import { besideSave, carries, fromTab } from './here-logic';
 import { WorldKeep } from '../render/letgo';
 import { firsts } from '../render/firsts';
 import { Governor } from './governor';
@@ -358,7 +358,8 @@ export class Game {
     let saved = q.has('new') || answer?.what === 'new' ? null : readSave(storage, undefined, g.worldStamp);
     const mark = readMark(storage);
     // back on a fresh page, in the same tab: where he stood, and what the browser would not store
-    const here = q.has('back') ? fromTab() : null;
+    // (and Continue on the title, in whatever tab: the same spot too)
+    const here = q.has('back') ? fromTab() : answer?.what === 'continue' ? besideSave() : null;
     cleanAddress();
     const kept = carries(here, mark);
     const carried = kept && readKept(kept, g.worldStamp);
@@ -529,7 +530,7 @@ export class Game {
     g.systems.push(g.unstuck);
     // the saved spot, now every solid is built (the lifts' landing blocks, the mission door): never before
     g.rpg.placeSaved();
-    backHere(g, here);
+    backHere(g, saved?.stale ? null : here); // (a spot in a world that has changed since is no spot)
     watchHere(g);
     const feet = new THREE.Vector3();
     bus.on('player:step', ({ speed }) => {

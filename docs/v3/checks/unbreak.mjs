@@ -154,6 +154,17 @@ const TRY = {
     await P.send('Page.reload');
     const n = await backWell('reload on the train', was, t0, { where: 'car' });
     if (n) { console.log(`       the train at ${n.s.toFixed(0)}, was at ${was.s.toFixed(0)}`); await sleep(3000); say((await state()).car === was.car, '  and still on it 3 s later'); }
+    // the tab closed, and Continue on the title in another
+    await P.send('Page.navigate', { url: 'about:blank' });
+    await sleep(400);
+    await P.close();
+    P = await B.page({ screen, clock: false });
+    await P.nav('');
+    await P.press(`document.querySelector('[data-front="continue"]')`, 'Continue');
+    const t1 = Date.now();
+    let m = null;
+    for (; Date.now() - t1 < 40000 && !m; await sleep(100)) { const x = await state().catch(() => null); if (x?.pictures > 5 && !x.title) m = x; }
+    say(!!m && m.car === was.car && m.money === was.money, `Continue in another tab: on car ${m?.car}, was on ${was.car}, after ${((Date.now() - t1) / 1000).toFixed(1)} s`);
     lines();
   },
   async boss() {
@@ -218,7 +229,9 @@ const TRY = {
     await P.open('ride&drifter=0', { frames: 20 });
     const WHERE = `JSON.stringify((() => { const g = __bc.game, v = g.train.riding, o = g.story.opening; return { on: o.on, busy: o.busy, car: v ? g.train.vehicles.indexOf(v) : -1, z: v ? g.train.toLocal(v, g.player.pos, new __bc.THREE.Vector3()).z : 0, s: g.train.s, foes: g.mobs.list.filter((m) => !m.dead && !m.gone && m.def.id === 'tin_cutthroat' && m.wpos.distanceTo(g.player.pos) < 90).length }; })())`;
     await sleep(6000);
-    const last = JSON.parse(await P.eval(WHERE));
+    let last = JSON.parse(await P.eval(WHERE));
+    for (const t = Date.now(); !(last.on && last.car > 1) && Date.now() - t < 15000; await sleep(300)) last = JSON.parse(await P.eval(WHERE));
+    console.log('       ' + JSON.stringify(last));
     await P.eval(`(() => { const g = __bc.game, v = g.train.vehicles[last - 1], d = v.model.decks[0]; g.story.opening.put(v, new __bc.THREE.Vector3(0, d.y + 0.06, 1)); })()`      .replace('last', last.car));
     // (one of the lookouts is down)
     await P.eval(`(() => { const m = __bc.game.story.opening.fighters.find(Boolean); m.dead = true; m.gone = true; })()`);

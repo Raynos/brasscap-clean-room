@@ -92,6 +92,27 @@ export function toTab(here: Here | null): void {
   }
 }
 
+/**
+ * Beside the save as well, for Continue on the title in another tab or on
+ * another day: written with every save and when the page is left. (Never the
+ * progress: that is the save's.)
+ */
+export function besideSave(): Here | null {
+  try {
+    return readHere({ here: JSON.parse(localStorage.getItem(KEY) ?? 'null') });
+  } catch {
+    return null;
+  }
+}
+
+export function toSaveSide(here: Here): void {
+  try {
+    localStorage.setItem(KEY, JSON.stringify({ ...here, kept: undefined }));
+  } catch {
+    /* full or forbidden: Continue has the save's own spot */
+  }
+}
+
 /** Does it belong to the save in the slot? (Another tab may have played on, or a new game begun.) */
 export const goesWith = (h: Here, mark: { run: string; rev: number }): boolean => h.run === mark.run && h.rev === mark.rev;
 

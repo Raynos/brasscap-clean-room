@@ -40,6 +40,9 @@ every save, and when the page is hidden, left or lost.
   stands.
 - If the browser would not store the save (full, or forbidden), the note
   carries the progress as well.
+- The same note lies in `localStorage` too (`brasscap.here`), written with
+  every save and when the page is left: Continue on the title puts him on the
+  same spot in another tab or on another day, by the same rules.
 - He cannot be hurt for 3 seconds after coming back.
 
 ## Two tabs, one save

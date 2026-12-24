@@ -4,7 +4,7 @@ import { bus } from '../core/events';
 import { checkSpot } from '../physics/open-ground';
 import type { Game } from './game';
 import { inPlay } from './front';
-import { fromTab, goesWith, toTab, type At, type Here } from './here-logic';
+import { fromTab, goesWith, toSaveSide, toTab, type At, type Here } from './here-logic';
 
 /** Written this often in play, s. (And when the page is left, hidden or lost, and with every save.) */
 const EVERY = 5;
@@ -19,13 +19,14 @@ const _v = new THREE.Vector3();
 export const forgetHere = (): void => toTab(null);
 
 /** Keep where he is now. `kept`: the progress goes along too, since the browser would not store it. */
-export function keepHere(g: Game, kept = g.rpg?.unsaved): void {
+export function keepHere(g: Game, kept = g.rpg?.unsaved, beside = false): void {
   if (!inPlay() || !g.rpg) return;
   const p = g.player;
   const mark = g.loaded.mark ?? { run: '', rev: 0 };
   const was = fromTab();
   // (dead, he is nowhere: he wakes at a post. And a spot that is no number is no spot)
   if (g.state.dead || ![p.pos.x, p.pos.y, p.pos.z, p.yaw, g.cam.yaw, g.cam.pitch].every(Number.isFinite)) {
+    if (beside) toSaveSide({ run: '', rev: -1, when: 0, drifter: 0, at: [0, -1000, 0], yaw: 0, look: 0, pitch: 0 });
     return was ? toTab({ ...was, at: [0, -1000, 0], car: undefined, mounted: undefined, run: mark.run, rev: mark.rev, when: Date.now() }) : undefined;
   }
   const here: Here = {
@@ -41,6 +42,7 @@ export function keepHere(g: Game, kept = g.rpg?.unsaved): void {
   if (g.horse.mounted) here.mounted = true;
   if (kept) here.kept = { world: g.worldStamp, save: JSON.parse(JSON.stringify({ ...g.state.save, pos: g.unstuck.spotToSave() })) };
   toTab(here);
+  if (beside) toSaveSide(here);
 }
 
 /** From here on it is kept by itself. */
@@ -53,7 +55,7 @@ export function watchHere(g: Game): void {
       keepHere(g);
     },
   });
-  const now = (): void => keepHere(g);
+  const now = (): void => keepHere(g, undefined, true);
   bus.on('save:written', now);
   document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && now());
   addEventListener('pagehide', now);
