@@ -150,6 +150,8 @@ describe('a daily dungeon opens once a calendar day after its story clear', () =
     expect(back).toContain('mission.nave.1');
     expect(back).toContain('hanging_houses.landing.hobb');
     expect(back).toContain('hanging_houses.landing_b.0');
+    // (the Tin Hand on the roofs and the decks with her; their Marshal keeps his own hours)
+    expect(DUNGEON_SPAWNS.filter((s) => s.camp?.startsWith('hanging_houses.') && !back.includes(s.id)).map((s) => s.id)).toEqual(['hanging_houses.marshal.0']);
     expect(back).toContain('mother_lode.crowe.0');
     expect(back).toContain('mother_lode.crowe.2');
     expect(back.filter((id) => id.startsWith('mission.')).length).toBe(DUNGEON_SPAWNS.filter((s) => s.camp?.startsWith('mission.')).length);

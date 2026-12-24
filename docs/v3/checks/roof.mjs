@@ -1,6 +1,6 @@
 // The first half minute on the roof, as a new player has it: a new game by its own buttons on a slow phone and a slow line,
 // every long frame after the first picture, and what ran in it.
-//   node docs/v3/checks/roof.mjs [--screen=phone] [--slow=4] [--net=1.6] [--secs=30] [--over=50] [--list=14] [--tag=x] [--noprof]
+//   node docs/v3/checks/roof.mjs [--screen=phone] [--slow=4] [--net=1.6] [--secs=30] [--over=50] [--list=14] [--tag=x] [--noprof] [--q=nosheets]
 // --slow: how many times slower the processor; --net: Mbit/s with 150 ms of delay (0: no brake).
 // Names of functions: build with `npx vite build --minify false`. The profiler itself costs something: compare like with like.
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -41,7 +41,7 @@ try {
   await s('Network.enable');
   await s('Network.setCacheDisabled', { cacheDisabled: true });
   if (net) await s('Network.emulateNetworkConditions', { offline: false, latency: 150, downloadThroughput: (net * 1e6) / 8, uploadThroughput: 1e6 / 8 });
-  await P.nav('');
+  await P.nav(opt('q', ''));
   await P.press(`document.querySelector('[data-front="new"]')`, 'New game');
   await sleep(500);
   const prof = !process.argv.includes('--noprof');

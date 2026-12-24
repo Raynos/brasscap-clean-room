@@ -238,7 +238,8 @@ export class Game {
     let someone: Promise<unknown> | undefined;
     void entry?.answer.then(() => (answered = true));
     // (while the title waits, the browser writes its own programs for what will slide and fade in play)
-    if (entry) void sheetsOnTitle(ui, () => answered).catch((e) => console.warn('sheets on the title:', e));
+    // (?nosheets: without, to time the load by)
+    if (entry && !new URLSearchParams(location.search).has('nosheets')) void sheetsOnTitle(ui, () => answered).catch((e) => console.warn('sheets on the title:', e));
     // One build switch returns the ride to complete packs and original textures.
     const stageRide = !!entry && import.meta.env.PROD && import.meta.env.VITE_RIDE_STAGING !== '0';
     const lamps = loadPacks(undefined, stageRide, ['lamps']);

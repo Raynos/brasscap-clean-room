@@ -1,4 +1,5 @@
 // The north workings under Brasscap: the Hollow and Candlewick, the Pump House, the Sump, the Singing Cave.
+import { fieldStone } from '../props/nature';
 import { SUMP_WL } from '../place-data';
 export { SUMP_DRAIN_S, SUMP_DROP, SUMP_MOVERS } from '../place-data';
 import { baulk, mixCol, planks as boardsOf, quad, roofPlane, slab, tbox, trod } from '../props/joinery';
@@ -1139,7 +1140,7 @@ function spring(d: Dresser, FY: number): void {
       // the basin: a ring of set stones round dark water
       for (let i = 0; i < 9; i++) {
         const a = (i / 9) * Math.PI * 2;
-        m.blob(Math.cos(a) * 1.35, 0.12, Math.sin(a) * 1.05, 0.42 + 0.14 * R(i), 0.26 + 0.1 * R(i + 3), 0.36, 5, 3, shade(ROCK, 0.85 + 0.3 * R(i * 3)), 0);
+        fieldStone(m, Math.cos(a) * 1.35, 0.12, Math.sin(a) * 1.05, 0.42 + 0.14 * R(i), 0.26 + 0.1 * R(i + 3), 0.36, shade(ROCK, 0.85 + 0.3 * R(i * 3)));
       }
       m.cyl(0, 0.1, 0.2, 0, 1.25, 1.25, 9, 0x1e3038, 0.95);
       // the launder: a split-log trough from a crack in the rock
@@ -1405,7 +1406,7 @@ function buildHollow(d: Dresser): void {
       if (walk(x, z) < 1.25) continue;
       const r = 0.05 + 0.13 * R(i * 7.1 + 3) ** 2;
       const tone = R(i * 2.3 + 4);
-      m.blob(x, r * 0.3, z, r * (0.8 + 0.5 * R(i + 5)), r * 0.55, r, 5, 2, shade(ROCK, tone < 0.5 ? 0.4 + 0.5 * tone : 1.0 + 0.7 * (tone - 0.5)), 0);
+      fieldStone(m, x, r * 0.3, z, r * (0.8 + 0.5 * R(i + 5)), r * 0.55, r, shade(ROCK, tone < 0.5 ? 0.4 + 0.5 * tone : 1.0 + 0.7 * (tone - 0.5)));
     }
   });
 

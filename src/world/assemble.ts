@@ -34,6 +34,7 @@ export function* assembling(p: Placement, terrain: Terrain, physics: StaticSolid
   d.stagedSolids.push(...p.stagedSolids);
   for (const l of p.lamps) d.lamps.push({ ...l, pos: new THREE.Vector3().copy(l.pos) });
   for (const v of p.fires) d.fires.push(new THREE.Vector3().copy(v));
+  for (const f of p.stagedFires) d.stagedFires.push({ when: f.when, at: new THREE.Vector3().copy(f.at) });
   d.aprons.push(...p.aprons);
   d.stock.push(...p.stock);
   for (const a of p.placed) d.packs.placed.push({

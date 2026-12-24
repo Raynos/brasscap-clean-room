@@ -85,7 +85,7 @@ export class Chat {
       if (!f.out || f.part?.child || (f.part?.place ?? 'street') !== 'street') continue;
       const dist = Math.hypot(f.pos.x - p.x, f.pos.z - p.z);
       if (dist >= HEAR) continue;
-      const own = f.part && ownTalk(f.part.id, this.game.world.dresser.stages.street);
+      const own = f.part && ownTalk(f.part.id, this.game.world.dresser.stages[f.part.place ?? 'street']);
       if (own && !this.game.extras.talk.said(own.text)) {
         out.push({ name: own.name, lines: [own.text], dist, own: true, voice: voiceOfLook(f.look), say: text => town.sayInStreet(f, text) });
         continue;

@@ -1732,9 +1732,8 @@ function buildMissionGate(d: Dresser): void {
       d.lamps.push({ pos: m.xf(2.75, 1.5, 0.6), color: 0xffa040, radius: 9, flicker: 0.24 });
       candles(m, -2.4, 0.02, 0.3, 4, 63, 0.3, 0.14);
 
-      // ---- the warning
+      // ---- the board, and what it says (won.ts, once the Mission is won)
       m.box(-2.75, 2.05, 0.06, 1.74, 0.62, 0.05, DARKWOOD, 0);
-      d.sign(m, 'Turn back', -2.75, 2.05, 0.09, 1.66, 0.54, { bg: '#d9cdb0', ink: '#6a1a14', border: '#3a2a20', sub: 'The bell tolls for the Deacon now' });
       for (const sx of [-1, 1]) m.box(-2.75 + sx * 0.76, 2.26, 0.12, 0.04, 0.04, 0.03, IRON, 0.5);
       // the cross's lost arm, where it landed
       m.push().translate(1.1, 0.12, 2.3).rotate(0.2, 0.8, 0.1);
@@ -1743,6 +1742,7 @@ function buildMissionGate(d: Dresser): void {
     },
     T,
   );
+  d.staged('mission-held', () => d.place(GX, GZ, YAW, (m) => d.sign(m, 'Turn back', -2.75, 2.05, 0.09, 1.66, 0.54, { bg: '#d9cdb0', ink: '#6a1a14', border: '#3a2a20', sub: 'The bell tolls for the Deacon now' }), T));
   // piers, the wall over the arch, the terrace, the hanging leaf
   for (const sx of [-1, 1]) d.solid(GX, GZ, YAW, T, sx * 2.75, 2.2, ZC, 0.95, 3.8, TH / 2);
   d.solid(GX, GZ, YAW, T, 0, 6.6, ZC, HALF, 1.6, TH / 2);
