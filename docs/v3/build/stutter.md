@@ -54,7 +54,7 @@ Not the thin lists: every triangle of all 69 far blocks lies in its own block,
 and the 31 that had been drawn were the same on the card as in the page. The
 rock was drawn through the sun's camera: a shadow map drawn in the middle of
 the picture wrote to the camera's numbers, and `src/render/still.ts` took them
-for up to date. The shadow lane mends it.
+for up to date. Mended by the shadow lane in `171d4a71`.
 
 ## Checks
 
