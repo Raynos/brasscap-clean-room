@@ -3,12 +3,14 @@
 // so it can be small, muted, and stopped by its PID.
 // --nodraw: with a graphics chip that does nothing (nodraw.js): scripts only, no pictures; for many at once, or where there is none.
 //   JUDGE_URL=http://127.0.0.1:5365/ node tools/bots/run.mjs [--minutes=240] [--save=file] [--tag=whole] [--screen=small|phone] [--also=sq_old_thunder]
+// --count: what the page holds, once a minute, in counts.jsonl (flat.mjs reads it).
 // --drifter=0..2: who a new game is played as. --fps=120: with --nodraw, a faster screen. --until=mq05: no further than that quest. --also: side quests to do after the thirteenth. --jump=mq13.3: over the side of the train once, on that step. Without --save it is a new game from the title. In .shots/run/<tag>/: log.txt (what the bot says, the page's
 // own console, everything new a player met), <step>.json (the game's save at each new step), stall-*.jpg.
 // At the end: a table of the quests, and every gap over a minute with nothing new in it.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BASE, launch, sleep } from '../../docs/v3/checks/lib/chrome.mjs';
+import { counter } from './count.mjs';
 
 const arg = (k, d) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
 const ROOT = join(import.meta.dirname, '../..');
@@ -46,6 +48,7 @@ const DIARY = `(() => {
   setInterval(() => { const c = g.story.director.scene; if (c) first('scene ' + c.id); }, 300);
 })()`;
 
+let C = null, counted = 0;
 let B = null, P = null, conTold = 0, begun = 0;
 const stop = async (why) => { say(`-- ${why}`); try { await sum(); } catch (e) { say(`(no sum: ${e.message})`); } try { await B?.close(); } catch { /* gone */ } process.exit(0); };
 for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { setTimeout(() => process.exit(1), 4000); void stop('stopped from outside'); });
@@ -81,6 +84,7 @@ async function begin(save) {
   await P.eval(`window.__plo = ${JSON.stringify({ also: arg('also', '').split(',').filter(Boolean), jump: arg('jump', '') })}, 1`);
   await P.eval(BOT);
   begun = secs();
+  C = process.argv.includes('--count') ? await counter(P) : null;
 }
 
 const LOOK = `(() => { const p = JSON.parse(__pl.poll()); p.fresh = __new.splice(0); p.stalled = __pl.stalls.reduce((n, s) => n + s.times, 0); if (window.__plk !== p.now) { window.__plk = p.now; __bc.game.rpg.saveNow(); p.save = localStorage.getItem('brasscap.save.v2'); } p.frames = __bc.game.frames; return JSON.stringify(p); })()`;
@@ -125,6 +129,10 @@ while (Date.now() < END) {
     if (polled) say(`${t.toFixed(0).padStart(6)} |(${((v.frames - (was ?? v.frames)) / (t - polled) || 0).toFixed(0)} frames a second, ${v.now} at ${v.pos})`);
     polled = t;
     was = v.frames;
+  }
+  if (C && t - counted >= 60) {
+    counted = t;
+    await C.take().then((c) => appendFileSync(join(DIR, 'counts.jsonl'), JSON.stringify({ minute: +(t / 60).toFixed(1), at: v.now, ...c }) + '\n')).catch((e) => say(`(no count: ${e.message.slice(0, 120)})`));
   }
   if (v.done || (until && v.now && !v.now.startsWith(until) && [...met].some((k) => k.startsWith(until)))) break;
   met.add(v.now ?? '');
