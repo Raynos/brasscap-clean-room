@@ -19,10 +19,8 @@
 .title-screen * { box-sizing: border-box; }
 .title-screen > * { position: absolute; left: 0; right: 0; }
 
-.ts-still, .ts-still img, .ts-shade { inset: 0; width: 100%; height: 100%; }
-.ts-still { transition: opacity 0.9s ease; }
-.ts-still img { position: absolute; object-fit: cover; }
-.title-screen.live .ts-still { opacity: 0; }
+.ts-shade { inset: 0; width: 100%; height: 100%; }
+.ts-still img { object-fit: cover; }
 /* dusk at the head and foot of the picture, and a soft dark patch behind the name alone: the words read, and the rock keeps its colours */
 .ts-shade {
   background:

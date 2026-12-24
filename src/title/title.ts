@@ -11,6 +11,7 @@
 //   title.close();                     // the player has the reins
 import './title.css';
 import './title-boarding.css';
+import './title-air.css';
 import { boarding, ticket } from './title-boarding';
 import { PRINTS, TitleLogic, WHO, type TitleAnswer, type TitlePage } from './title-logic';
 
@@ -48,6 +49,16 @@ export interface Title {
   close(): void;
 }
 
+/** Where a lamp burns in the picture, percent of it: on the wide one, and on the upright one. */
+const LAMPS: readonly (readonly [d: readonly [number, number] | null, p: readonly [number, number] | null])[] = [
+  [[29.7, 60.6], [19.4, 52.6]], [[64.4, 59.7], [74.4, 49]], [[41.1, 54], [98.8, 59.8]], [[69.5, 57], [73.2, 54]], [[86.7, 38], null], [[56.8, 48.4], null],
+];
+const air = `
+      <div class="ts-train">${'<i></i>'.repeat(8)}</div>
+      <div class="ts-sun"></div>
+      ${LAMPS.map(() => '<b class="ts-lamp"></b>').join('')}
+      <div class="ts-dust"></div><div class="ts-dust b"></div><div class="ts-dust c"></div>`;
+
 const STILL: Still = { p: '/loading-p.jpg', d: '/loading-d.jpg' };
 
 export function openTitle(o: TitleOpts): Title {
@@ -57,7 +68,7 @@ export function openTitle(o: TitleOpts): Title {
   el.className = 'title-screen';
   el.dataset.page = 'title';
   el.innerHTML = `
-    <picture class="ts-still"><source media="(orientation: portrait)"><img alt=""></picture>
+    <div class="ts-ground"><div class="ts-stage"><picture class="ts-still"><source media="(orientation: portrait)"><img alt=""></picture>${air}</div></div>
     <div class="ts-shade"></div>
     <header><h1><span>Brasscap</span><b>Mesa</b></h1><div class="ts-notes" aria-hidden="true"><i></i><i class="s"></i><i class="s"></i><i></i></div></header>
     <h2>Who is it?</h2>
@@ -70,6 +81,14 @@ export function openTitle(o: TitleOpts): Title {
   el.querySelector('source')!.srcset = still.p;
   $<HTMLImageElement>('img').src = still.d;
   $('.msg').textContent = o.msg ?? '';
+  const upright = matchMedia('(orientation: portrait)');
+  const hang = (): void => el.querySelectorAll<HTMLElement>('.ts-lamp').forEach((l, i) => {
+    const at = LAMPS[i]![upright.matches ? 1 : 0];
+    l.hidden = !at;
+    if (at) [l.style.left, l.style.top] = [`${at[0]}%`, `${at[1]}%`];
+  });
+  hang();
+  upright.addEventListener('change', hang);
   const cont = $<HTMLButtonElement>('[data-front="continue"]');
   const fresh = $<HTMLButtonElement>('[data-front="new"]');
   const cards = new URLSearchParams(location.search).get('cards');
@@ -188,6 +207,7 @@ export function openTitle(o: TitleOpts): Title {
     },
     close() {
       removeEventListener('keydown', key, true);
+      upright.removeEventListener('change', hang);
       el.remove();
     },
   };

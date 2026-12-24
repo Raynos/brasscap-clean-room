@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 import { rapierAsset } from './tools/rapier-asset.ts';
 import { rideGround } from './tools/ride-ground.ts';
@@ -9,6 +10,13 @@ import { shareCard } from './tools/share-tags.ts';
 
 export default defineConfig({
   plugins: [rapierAsset(), ridePacks(), rideGround(), rideLocksAsset(), rideGangAsset(), shareCard(), {
+    // Everything is drawn by three/webgpu. Plain `three` is its core and the old WebGL renderer besides, which nobody
+    // here asks for: but `import * as THREE` is handed whole to the checks (`__bc.THREE`), and so all of it was shipped,
+    // 90 KB for nothing. In a build the name means the core alone.
+    name: 'three-is-its-core',
+    apply: 'build',
+    config: () => ({ resolve: { alias: [{ find: /^three$/, replacement: fileURLToPath(new URL('./node_modules/three/build/three.core.js', import.meta.url)) }] } }),
+  }, {
     name: 'check-manifest-files',
     apply: 'build',
     configResolved(config) { checkFiles(config.publicDir); },

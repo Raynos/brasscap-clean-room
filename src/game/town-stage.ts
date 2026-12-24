@@ -31,6 +31,11 @@ export class TownStage {
     g.cam.director.drawn?.recut();
   }
 
+  /** The world itself is another (late-world.ts): every place is set to what is due in it. */
+  again(): void {
+    for (const p of PLACES) this.show(p, this.due());
+  }
+
   /** The picture is black, or cut to another place: whatever is due may come now, all of it. */
   cut(to = this.due()): void {
     for (const p of PLACES) if (this.at(p) !== to) this.show(p, to);

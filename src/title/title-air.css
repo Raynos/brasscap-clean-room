@@ -1,0 +1,109 @@
+/* The title's picture is alive from the first second: a train goes by behind the town, dust goes down the street, the
+   lamps burn. Only `transform` and `opacity` move here, so that the browser keeps it going by itself while the page is
+   busy with the game's code; and it is all drawn from gradients, so that it costs the load two kilobytes. */
+.ts-ground { inset: 0; overflow: hidden; transition: opacity 0.9s ease; }
+.title-screen.live .ts-ground { opacity: 0; }
+/* (laid out as `object-fit: cover` lays the picture, so that a lamp's glow stays on its lamp) */
+.ts-stage {
+  --r: 1.6;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(100vw, calc(100vh * var(--r)));
+  aspect-ratio: var(--r);
+  translate: -50% -50%;
+  animation: ts-nearer 70s ease-out both;
+}
+.ts-stage * { position: absolute; }
+.ts-stage picture, .ts-stage img { inset: 0; width: 100%; height: 100%; }
+@keyframes ts-nearer { from { transform: scale(1); } to { transform: scale(1.07); } }
+
+/* ---- the train: its smoke, going by between the mesas */
+.ts-train { left: 0; top: 41.6%; width: 100%; height: 0; animation: ts-goes-by 46s linear -9s infinite; }
+.ts-train i {
+  left: 0;
+  width: 2.7%;
+  aspect-ratio: 1.5;
+  margin: -1.3% 0 0 -1.35%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 226, 196, 0.9), rgba(236, 176, 150, 0.5) 52%, rgba(214, 140, 130, 0));
+  animation: ts-smoke 7.2s linear infinite;
+}
+.ts-train i:nth-child(2) { animation-delay: -0.9s; }
+.ts-train i:nth-child(3) { animation-delay: -1.8s; }
+.ts-train i:nth-child(4) { animation-delay: -2.7s; }
+.ts-train i:nth-child(5) { animation-delay: -3.6s; }
+.ts-train i:nth-child(6) { animation-delay: -4.5s; }
+.ts-train i:nth-child(7) { animation-delay: -5.4s; }
+.ts-train i:nth-child(8) { animation-delay: -6.3s; }
+@keyframes ts-goes-by {
+  0% { transform: translateX(43%); opacity: 0; }
+  8% { opacity: 1; }
+  84% { opacity: 1; }
+  92%, 100% { transform: translateX(63%); opacity: 0; }
+}
+@keyframes ts-smoke {
+  0% { transform: translate(0, 0) scale(0.22); opacity: 0; }
+  8% { opacity: 0.95; }
+  100% { transform: translate(-230%, -95%) scale(1.7); opacity: 0; }
+}
+
+/* ---- the dust: low down the street, one bank behind another */
+.ts-dust {
+  left: -60%;
+  width: 220%;
+  height: 24%;
+  top: 41%;
+  opacity: 0;
+  background:
+    radial-gradient(closest-side, rgba(255, 178, 120, 0.62), rgba(255, 164, 110, 0)) 8% 60% / 34% 78% no-repeat,
+    radial-gradient(closest-side, rgba(255, 190, 134, 0.5), rgba(255, 164, 110, 0)) 46% 40% / 40% 66% no-repeat,
+    radial-gradient(closest-side, rgba(255, 170, 116, 0.6), rgba(255, 164, 110, 0)) 90% 70% / 30% 80% no-repeat;
+  animation: ts-blows 23s linear infinite;
+}
+.ts-dust.b { top: 55%; height: 32%; animation-duration: 17s; animation-delay: -8s; }
+.ts-dust.c { top: 70%; height: 40%; animation-duration: 12s; animation-delay: -3s; }
+@keyframes ts-blows {
+  0% { transform: translateX(-30%); opacity: 0; }
+  22%, 74% { opacity: 0.8; }
+  100% { transform: translateX(30%); opacity: 0; }
+}
+
+/* ---- the light: the low sun comes and goes on the dust, and the lamps burn */
+.ts-sun {
+  inset: 0;
+  background: linear-gradient(102deg, rgba(255, 186, 104, 0.34) 0%, rgba(255, 150, 90, 0.13) 40%, rgba(255, 140, 90, 0) 68%);
+  animation: ts-breathes 9s ease-in-out infinite alternate;
+}
+@keyframes ts-breathes { from { opacity: 0.12; } to { opacity: 0.9; } }
+.ts-lamp {
+  width: 5.6%;
+  aspect-ratio: 1;
+  margin: -2.8% 0 0 -2.8%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 214, 120, 0.85), rgba(255, 160, 60, 0.34) 34%, rgba(255, 140, 50, 0));
+  animation: ts-burns 2.7s linear infinite;
+}
+.ts-lamp:nth-of-type(2n) { animation-duration: 3.4s; animation-delay: -1.3s; }
+.ts-lamp:nth-of-type(3n) { animation-duration: 4.1s; animation-delay: -2.2s; }
+@keyframes ts-burns {
+  0%, 100% { opacity: 0.62; } 13% { opacity: 0.95; } 21% { opacity: 0.7; } 34% { opacity: 1; }
+  47% { opacity: 0.8; } 58% { opacity: 0.98; } 66% { opacity: 0.66; } 83% { opacity: 0.92; }
+}
+
+@media (orientation: portrait) {
+  .ts-stage { --r: 0.46; }
+  .ts-train { top: 42.4%; animation-name: ts-goes-by-p; }
+  .ts-train i { width: 7%; margin: -3.4% 0 0 -3.5%; }
+  .ts-lamp { width: 13%; margin: -6.5% 0 0 -6.5%; }
+}
+@keyframes ts-goes-by-p {
+  0% { transform: translateX(34%); opacity: 0; }
+  8% { opacity: 1; }
+  80% { opacity: 1; }
+  90%, 100% { transform: translateX(84%); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ts-stage, .ts-stage * { animation: none !important; }
+  .ts-train { opacity: 0; }
+}

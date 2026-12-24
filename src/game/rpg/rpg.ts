@@ -108,7 +108,7 @@ export class Rpg implements System {
   private readonly boardPos: THREE.Vector3;
   private readonly tracker: Tracker;
   private readonly waymark = new Waymark();
-  private readonly autosave: Autosave | null;
+  readonly autosave: Autosave | null;
   private readonly fadeEl: HTMLElement;
   private readonly miniCtx: CanvasRenderingContext2D | null;
   private miniSize = 0;
@@ -291,9 +291,12 @@ export class Rpg implements System {
       ? null
       : new Autosave({
           storage,
-          world: g.worldStamp,
+          // (a first ride sets out before its world is stamped, late-world.ts: till then nothing is written)
+          get world() {
+            return g.worldStamp;
+          },
           mark: g.loaded.mark,
-          may: inPlay,
+          may: () => inPlay() && !!g.worldStamp,
           onStorageWarning: (show) => {
             const text = 'Autosave failed. Check browser storage before leaving.';
             if (show) g.hud.toast(text, 'warn');

@@ -79,6 +79,8 @@ export class Bunch {
         for (const g of set) {
           const a = g.attributes[name] as THREE.BufferAttribute;
           const len = a.array.length;
+          // (let go of by the page already, render/letgo.ts: every piece after it would get the wrong corners)
+          if (len !== a.count * a.itemSize) throw new Error(`Bunch: a list of ${name} was let go of before it was put with the rest`);
           all.array.set(a.array, at);
           a.array = all.array.subarray(at, at + len);
           Object.assign(a as Shared, { shared: all, unsent });

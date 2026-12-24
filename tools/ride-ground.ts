@@ -1,68 +1,54 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { gzipSync, gunzipSync } from 'node:zlib';
+import { gzipSync } from 'node:zlib';
 import type { Plugin } from 'vite';
 import { loadHeightField } from '../src/world/heightfield.node';
 import { trackPath } from '../src/world/layout';
-import { meshBytes } from '../src/world/mesh-pack';
+import type { Buffers, Chunk } from '../src/world/mesh-pack';
+import { packRock } from '../src/world/rock-pack';
+import { packSurvey } from '../src/world/survey-pack';
+import { groundSizes } from '../src/world/world-files';
 import { surveyRail } from '../src/world/rail-survey';
 import { rideMask, ridePath } from '../src/world/ride-path';
 import type { TerrainManifest } from '../src/world/terrain';
 
-/** Keep every height bit and every sky sample for placement. Only the
- * three bounce channels beyond the storm travel with the second mesh. */
+/** The two fields things are placed by, in two deliveries: src/world/survey-pack.ts. */
 function splitFields(dir: string, m: TerrainManifest, mouth: number) {
-  const height = readFileSync(join(dir, 'height.bin'));
-  const light = readFileSync(join(dir, 'probe.bin'));
+  const height = Uint8Array.from(readFileSync(join(dir, 'height.bin'))), light = Uint8Array.from(readFileSync(join(dir, 'probe.bin')));
   const { nx, ny, nz, cell, x0, z0 } = m.probe;
-  const h = m.height.nx * m.height.nz, n = nx * ny * nz;
-  if (height.length !== h * 4 || light.length !== n * 4) throw Error('Incomplete placement fields');
-  const fields = Buffer.alloc(height.length + light.length);
-  const bounce = Buffer.alloc(3 * n);
-  let prev = 0;
-  for (let i = 0; i < h; i++) {
-    const value = height.readUInt32LE(4 * i);
-    for (let b = 0; b < 4; b++) fields[b * h + i] = (value - prev) >>> (8 * b);
-    prev = value;
-  }
+  if (height.length !== m.height.nx * m.height.nz * 4 || light.length !== nx * ny * nz * 4) throw Error('Incomplete placement fields');
   const path = ridePath(mouth);
-  for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) {
-    const near = path.some(([u, , v]) => (u - x0 - x * cell) ** 2 + (v - z0 - z * cell) ** 2 <= 120 ** 2);
-    for (let y = 0; y < ny; y++) {
-      const i = (z * ny + y) * nx + x;
-      fields[height.length + i] = light[i * 4]!;
-      for (let c = 1; c < 4; c++) {
-        const value = light[i * 4 + c]!;
-        if (near) fields[height.length + n * c + i] = value;
-        else bounce[n * (c - 1) + i] = value;
-      }
-    }
-  }
-  return { fields: gzipSync(fields), bounce: gzipSync(bounce) };
+  const near = Array.from({ length: nx * nz }, (_, i) =>
+    path.some(([u, , v]) => (u - x0 - (i % nx) * cell) ** 2 + (v - z0 - Math.floor(i / nx) * cell) ** 2 <= 90 ** 2));
+  const { survey, exact } = packSurvey(new Float32Array(height.buffer), light, m.height, (i) => near[Math.floor(i / (nx * ny)) * nx + (i % nx)]!);
+  return { survey: gzipSync(survey, { level: 9 }), exact: gzipSync(exact, { level: 9 }) };
 }
 
-/** Repartition the finished bake, chunk by chunk. Never remesh, requantise
- * or change the manifest. The first byte per corridor chunk says which
- * delivery contains it, in the bake's own order. */
+/** The finished bake as it travels, chunk by chunk (src/world/rock-pack.ts): never remeshed, and the manifest as it is.
+ * `outset`: what a new rider sees through the storm's gust, its first bytes saying which chunks of the corridor those
+ * are, in the bake's own order; `along`: the rest of the corridor; `land`: the rest of the country. */
 export function splitOpening(dir: string) {
   const m: TerrainManifest = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8'));
   if (!m.stream) return;
   const { spans } = surveyRail(loadHeightField(dir)!);
   const entrance = spans.find((a, i) => a.kind !== 'tunnel' && spans[(i + 1) % spans.length].kind === 'tunnel');
   const mouth = entrance ? entrance.s1 % trackPath().length : 527;
+  const buffers: Buffers = {};
+  for (const [name, bytes] of Object.entries(groundSizes(m))) if (name.startsWith('terrain.')) {
+    buffers[name] = Uint8Array.from(readFileSync(join(dir, name))).buffer;
+    if (buffers[name].byteLength !== bytes) throw new Error('Incomplete ' + name);
+  }
   const first = new Set(m.stream.first);
   const near = m.chunks.filter((_, i) => first.has(i));
   const mask = rideMask(near, mouth);
-  const data = gunzipSync(readFileSync(join(dir, 'opening.bin.gz.bin')));
-  if (data.length !== meshBytes(near)) throw new Error('Incomplete opening mesh');
-  const ride: Uint8Array[] = [mask], track: Uint8Array[] = [];
-  let at = 0;
-  for (const [i, c] of near.entries()) {
-    const n = meshBytes([c]);
-    (mask[i] ? ride : track).push(data.subarray(at, at + n));
-    at += n;
-  }
-  return { ride: gzipSync(Buffer.concat(ride)), track: gzipSync(Buffer.concat(track)), ...splitFields(dir, m, mouth) };
+  const packed = (chunks: Chunk[]) => packRock(chunks, buffers);
+  const zip = (...data: Uint8Array[]) => gzipSync(Buffer.concat(data), { level: 9 });
+  return {
+    outset: zip(mask, packed(near.filter((_, i) => mask[i]))),
+    along: zip(packed(near.filter((_, i) => !mask[i]))),
+    land: zip(packed(m.chunks.filter((_, i) => !first.has(i)))),
+    ...splitFields(dir, m, mouth),
+  };
 }
 
 export function rideGround(): Plugin {

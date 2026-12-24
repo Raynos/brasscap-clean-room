@@ -176,18 +176,29 @@ export class Terrain {
 
   /** Both title choices need the same fields and first mesh. Let placement
    * use the fields as soon as they arrive, without waiting for the mesh. */
-  prime(opening: Promise<boolean>): Promise<void> {
-    return new Promise<void>((resolve, reject) => {
-      this.requested = loadGround(undefined, opening, (m, height, probe) => {
+  prime(opening: Promise<boolean>): { fields: Promise<void>; rock: Promise<void>; exact: () => Promise<void> } {
+    let onRock!: () => void;
+    let rest!: () => Promise<void>;
+    const rock = new Promise<void>((resolve) => (onRock = resolve));
+    const fields = new Promise<void>((resolve, reject) => {
+      this.requested = loadGround(undefined, opening, (m, height, probe, exact) => {
+        rest = exact;
         this.manifest = m;
         this.heights = new Float32Array(height);
         this.sky = new Uint8Array(probe);
         resolve();
-      }, import.meta.env.PROD);
+      }, import.meta.env.PROD, onRock);
       // Free a waiting worker if the fields fail. load() still awaits the
       // original request, including a possible later failure of the mesh.
-      void this.requested.catch(reject);
+      void this.requested.then(onRock, reject);
     });
+    // (what a first ride starts with is rounded: `exact` makes the fields the bake's own, for whoever places things by them)
+    let whole: Promise<void> | undefined;
+    const exact = () => (whole ??= fields.then(() => rest()).then(() => {
+      // (the card's copy of the light, if it has one yet)
+      if (lighting.uProbe.value) lighting.uProbe.value.needsUpdate = true;
+    }));
+    return { fields, rock, exact };
   }
 
   async load(onProgress?: (f: number) => void): Promise<void> {
@@ -239,7 +250,6 @@ export class Terrain {
     await this.addGround(buffers, chunks, Infinity);
     if (track) this.finishTrack = async () => {
       const rest = await track();
-      probe.needsUpdate = true;
       await this.addGround(buffers, rest, 4);
       this.finishTrack = undefined;
     };

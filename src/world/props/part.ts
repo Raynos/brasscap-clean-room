@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MeshBuilder } from '../../chars/build';
 import { makeLit } from '../../render/lit';
-import { availableLevel, shapeOf } from './packs';
+import { availableLevel, packRevision, shapeOf } from './packs';
 
 /** A level of a piece as a shape, one for everything that wears it; `sides` of it stand round the origin (a fence is made as one side). */
 const shapes = new Map<string, THREE.BufferGeometry | null>();
@@ -18,7 +18,8 @@ function shape(piece: string, lod: number, sides = 1): THREE.BufferGeometry | nu
       s = mergeGeometries(Array.from({ length: sides }, (_, i) => one.clone().rotateY((i / sides) * Math.PI * 2)), false);
       s.computeBoundingSphere();
     }
-    shapes.set(key, s);
+    // (its pack may still be on its way, game/late-world.ts: ask again)
+    if (s) shapes.set(key, s);
   }
   return s;
 }
@@ -45,6 +46,8 @@ export class Part extends THREE.Mesh {
   private readonly reach: readonly [near: number, mid: number, gone: number];
   private readonly sides: number;
   private lod = 2;
+  /** It wears the plain boxes. */
+  private bare: boolean;
 
   constructor(piece: string, reach: readonly [number, number, number], plain: (m: MeshBuilder) => void, sides = 1) {
     // (the pack did not come: plain boxes)
@@ -53,22 +56,29 @@ export class Part extends THREE.Mesh {
       plain(m);
       return m.geometry();
     };
-    super(shape(piece, 2, sides) ?? old(), partMaterial());
+    const made = shape(piece, 2, sides);
+    super(made ?? old(), partMaterial());
+    this.bare = !made;
     this.name = piece;
     this.piece = piece;
     this.reach = reach;
     this.sides = sides;
   }
 
+  private asked = packRevision();
+
   see(d: number): void {
     const [near, mid, gone] = this.reach;
     this.visible = this.shown && d < gone;
     // Never cache a temporary shape under the name of a finer one.
     const lod = availableLevel(this.piece, d < near ? 0 : d < mid ? 1 : 2);
-    if (lod === this.lod) return;
+    if (lod === this.lod && !(this.bare && packRevision() !== this.asked)) return;
     this.lod = lod;
+    this.asked = packRevision();
     const s = shape(this.piece, lod, this.sides);
-    if (s) this.geometry = s;
+    if (!s) return;
+    this.geometry = s;
+    this.bare = false;
   }
 }
 

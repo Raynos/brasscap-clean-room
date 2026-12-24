@@ -1,0 +1,144 @@
+// A new drifter rides out before the country is built. The train, its line and the rock beside it are there from the
+// first picture (world/ride-world.ts); towns, camps, trees and what is solid of them are placed in a worker meanwhile,
+// put together here a few milliseconds at a time, and let in piece by piece where nobody sees them come: behind the
+// lens, or behind the dust. For as long as anything is still to come the storm the ride begins in blows a gust that
+// nobody sees forty metres through; then it thins to what it always was. On a line quick enough the whole world is
+// there before the first picture, and there is no gust and none of this.
+import * as THREE from 'three';
+import { stampingOf } from '../physics/stamp';
+import { atmo } from '../render/atmosphere';
+import type { Bunched } from '../render/bunch';
+import { WorldKeep } from '../render/letgo';
+import { sending } from '../render/send';
+import { castsFarOnly } from '../render/shadows';
+import { assembling } from '../world/assemble';
+import type { Placement } from '../world/placement';
+import { GUST } from '../world/ride-path';
+import type { RideWorld } from '../world/ride-world';
+import { buildRoadMask } from '../world/roads';
+import { inSlices } from '../world/slices';
+import { built } from './drawn';
+import type { Game } from './game';
+import { PlantLens } from './lens';
+
+/** The most work between two frames, ms; and while there is no picture yet. */
+const SLICE = 4;
+const UNSEEN = 40;
+/** How long the gust takes to blow itself out, s. */
+const LULL = 7;
+/** What the first stretch was drawn from is let go of so long after it has gone: the frames being drawn may still have it, ms. */
+const AFTER = 5000;
+
+const _vp = new THREE.Matrix4();
+const _fr = new THREE.Frustum();
+const _b = new THREE.Box3();
+
+export class LateWorld {
+  /** Its solids stand and its stamp is taken: anybody may walk in it, and a save may be written. */
+  solid = false;
+  /** Where everything stands is known: it is being put together. */
+  near = false;
+  /** The game is on the screen: no more than a little at a time from now on. */
+  seen = false;
+  /** Pieces still to be let in, once it is there. */
+  private held = 0;
+  private gone = false;
+  private gust = 1;
+
+  /** `line`: what the ride set out over. */
+  constructor(
+    private readonly g: Game,
+    private readonly line: RideWorld,
+  ) {
+    atmo.uGust.value = 1;
+    g.uiSystems.push(this);
+  }
+
+  /** Put it together from `placement`, whenever that is known. */
+  async arrive(placement: Promise<Placement>): Promise<void> {
+    const { g, line } = this;
+    const { terrain, physics } = g;
+    const ground = (x: number, z: number): number => terrain.heightAt(x, z);
+    const slice = (): number => (this.seen ? SLICE : UNSEEN);
+    const packet = await placement;
+    this.near = true;
+    performance.mark('boot:worker ready');
+    const roads = buildRoadMask(ground);
+    const { world, solids } = await inSlices(assembling(packet, terrain, physics, () => {}, line.world.dresser), slice, 'assemble');
+    // (its lamps burn from now on, where the first stretch's do)
+    line.world.douse();
+    const lens = new PlantLens(world.group, world.dresser, true);
+    await inSlices(lens.counting(), slice, 'plants');
+    const stamp = await inSlices(stampingOf(solids, ground, terrain.manifest.stream!.rock), slice, 'stamp');
+    await inSlices(sending(world.group, g.gfx.renderer), slice, 'send');
+
+    terrain.setRoadMask(roads);
+    world.dresser.hold();
+    g.world = world;
+    g.worldStamp = stamp;
+    g.gfx.scene.add(world.group);
+    for (const c of line.solids) physics.drop(c);
+    g.vfx.setFires(world.dresser.fires);
+    g.cam.plants = lens;
+    g.cam.director.drawn?.add(world.group, built);
+    g.gfx.keep = new WorldKeep(world.group, terrain.group);
+    g.townStage.again();
+    this.held = Infinity;
+    this.solid = true;
+    world.dresser.cull(g.gfx.camera.position);
+    // (nothing could be saved while it was not known in what world)
+    g.rpg.autosave?.request();
+    performance.mark('boot:world ready');
+  }
+
+  /** Every frame, also while the game is stopped. */
+  update(real: number): void {
+    const { g } = this;
+    if (!this.solid) return;
+    if (this.held) {
+      const cam = g.gfx.camera;
+      _fr.setFromProjectionMatrix(_vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), cam.coordinateSystem);
+      this.held = g.world.dresser.admit((b) => b.distanceToPoint(cam.position) > GUST || !_fr.intersectsBox(_b.copy(b).expandByScalar(2)));
+    }
+    if (!this.held) this.leave();
+    // (the rock too: of what lies past the first stretch nothing is there yet)
+    if (this.held || g.terrain.finishTrack) return;
+    this.gust = Math.max(0, this.gust - real / LULL);
+    atmo.uGust.value = THREE.MathUtils.smootherstep(this.gust, 0, 1);
+    if (!this.gust) g.uiSystems.splice(g.uiSystems.indexOf(this), 1);
+  }
+
+  /** The picture is black: whatever still waits may come at once. */
+  cut(): void {
+    if (!this.solid) return;
+    this.g.world.dresser.admit(() => true);
+    this.held = 0;
+    this.gust = 0;
+    this.update(0);
+  }
+
+  /** The last of the world is in: the first stretch, which lies in it a second time, goes. */
+  private leave(): void {
+    if (this.gone) return;
+    this.gone = true;
+    const { g, line } = this;
+    const { group, dresser } = line.world;
+    group.removeFromParent();
+    dresser.blocks.leave();
+    g.cam.director.drawn?.drop(group);
+    g.gfx.shadows.farDirty = true;
+    performance.mark('boot:world whole');
+    setTimeout(() => {
+      const shapes = new Set<THREE.BufferGeometry>();
+      group.traverse((o) => {
+        const m = o as THREE.Mesh & Bunched;
+        if (!m.isMesh) return;
+        castsFarOnly(m);
+        shapes.add(m.geometry);
+        for (const w of m.bunch?.windows.values() ?? []) shapes.add(w.geo);
+      });
+      // (its materials the world wears now)
+      for (const geo of shapes) geo.dispose();
+    }, AFTER);
+  }
+}

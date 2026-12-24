@@ -19,6 +19,8 @@ const entry = !q.has('cam') && !q.has('show') ? entryTitle(root) : undefined;
 const painted = entry ? new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))) : Promise.resolve();
 const base = painted.then(async () => {
   performance.mark('boot:paint');
+  // (the game's own code beside the renderer's, not after it: a slow line has nothing to wait for between them)
+  if (!q.has('cam') && !q.has('show')) void import('./game/game').catch(() => {});
   const [renderer] = await Promise.all([import('./base/gfx'), entry && prepareSurfaces()]);
   return renderer;
 }).then((b) => {

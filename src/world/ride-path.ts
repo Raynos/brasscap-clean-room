@@ -27,13 +27,22 @@ export function ridePath(mouth: number) {
   return points;
 }
 
+/** Through the gust a first ride sets out in (game/late-world.ts) nothing is seen further off than this, metres. */
+export const GUST = 46;
+/** How far from the middle of the line the lens may stand, up on a roof with an arm behind him. */
+const LEAN = 5;
+/** Between how high over the rails. */
+const EYES = [3, 9] as const;
+
+/** Is any of the box within `r` metres of a lens at `p` of the line? */
+export function sees([x, y, z]: readonly [number, number, number], c: Pick<Chunk, 'min' | 'max'>, r = GUST + LEAN): boolean {
+  const off = (k: number, lo: number, hi: number) => Math.max(c.min[k]! - hi, 0, lo - c.max[k]!);
+  return Math.hypot(off(0, x, x), off(1, y + EYES[0], y + EYES[1]), off(2, z, z)) < r;
+}
+
+/** Which chunks of the corridor a first ride sets out with: all that can be seen from the train through the gust, from
+ * where it starts to where it would wait. The Halt and the trailhead come with the rest, before anybody can be there. */
 export function rideMask(near: Chunk[], mouth: number) {
   const path = ridePath(mouth);
-  return Uint8Array.from(near, c => {
-    const covers = (x: number, z: number, r: number) =>
-      c.min[0] <= x + r && c.max[0] >= x - r && c.min[2] <= z + r && c.max[2] >= z - r;
-    // The baked corridor is 40 m wide on each side. Keep its full margin,
-    // the spawn before the camera cuts, and the Halt.
-    return Number(covers(250, 8, 40) || covers(264, 206, 48) || path.some(([x, , z]) => covers(x, z, 44)));
-  });
+  return Uint8Array.from(near, c => Number(path.some((p) => sees(p, c))));
 }

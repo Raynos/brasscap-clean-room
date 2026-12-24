@@ -84,6 +84,13 @@ export class DrawnNear {
     });
   }
 
+  /** What stood under `root` is gone. */
+  drop(root: THREE.Object3D): void {
+    const gone = new Set<THREE.Object3D>();
+    root.traverse((o) => void gone.add(o));
+    this.list = this.list.filter((d) => !gone.has(d.mesh));
+  }
+
   /** Something of what is drawn has been folded away or put back (world/dress.ts `staged`): its boxes are cut again when next asked for. */
   recut(): void {
     for (const d of this.list) d.boxes = d.fine = null;

@@ -18,7 +18,7 @@ import { ROOM_BOXES } from './places/rooms';
 import { PIECES } from './props/packs';
 import { firstLevel, splitPacks } from './props/ride-detail';
 import { reachOf } from './props/field';
-import { ridePath } from './ride-path';
+import { GUST, ridePath } from './ride-path';
 import { splitOpening } from '../../tools/ride-ground';
 import { splitPack } from '../../tools/ride-packs';
 import { gunzipSync } from 'node:zlib';
@@ -100,13 +100,14 @@ it.skipIf(!hasBake())('the real worker returns the same world and every solid in
   // around. Allow 16 m for the camera, deck height and sample spacing.
   const route = ridePath(p.portals.find(v => v.out < 0)?.s ?? 527);
   const near = t.manifest.chunks.filter((_, i) => t.manifest.stream!.first.includes(i));
-  const mask = gunzipSync(splitOpening(BAKE_DIR)!.ride).subarray(0, near.length);
+  const mask = gunzipSync(splitOpening(BAKE_DIR)!.outset).subarray(0, near.length);
   const deferred = near.filter((_, i) => !mask[i]);
   expect(deferred.length).toBeGreaterThan(0);
-  const need = [...route, [250, 0, 8], [264, 0, 206]];
-  expect(deferred.some(c => need.some(([x, , z]) =>
-    c.min[0] <= x + 40 && c.max[0] >= x - 40 && c.min[2] <= z + 40 && c.max[2] >= z - 40
-  )), 'the actual opening path, initial spawn and Halt have ground').toBe(false);
+  // The gust the ride sets out in lets nothing through past GUST metres (base/air.ts). From wherever the lens
+  // may stand on the roofs, all along the way the train may go before the rest is here, no rock within that is missing.
+  const lens = route.flatMap(([x, y, z]) => [3.5, 8.5].flatMap((up) => [[-4, 0], [4, 0], [0, -4], [0, 4]].map(([a, b]) => [x + a!, y + up, z + b!])));
+  expect(deferred.some(c => lens.some((p) => Math.hypot(...p.map((v, k) => Math.max(c.min[k]! - v, 0, v - c.max[k]!))) < GUST)),
+    'all the rock that can be seen from the train is there').toBe(false);
   const missed = new Set<string>();
   for (const { name, c, r } of p.placed) {
     const def = PIECES.get(name)!;

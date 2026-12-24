@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { MeshBuilder } from '../../chars/build';
 import { bus } from '../../core/events';
 import { castsDynamic } from '../../render/shadows';
+import { shapeOf, whenPacks } from '../../world/props/packs';
 import { fence } from '../../world/props/town';
 import { ACTIVITIES, activityPaidFlag, type ActivityDef } from '../data/activities';
 import { besieged } from '../siege-logic';
@@ -100,6 +101,7 @@ export class Activities {
     const scene = g.gfx.scene;
     const mat = extrasMaterial();
     this.postBatch = new Batch(scene, startPostModel(), mat, ACTIVITIES.length, 120);
+    if (!shapeOf('marker_post', 2)) whenPacks(() => void (this.postBatch.mesh.geometry = startPostModel()));
     for (const k of TINS) this.tins.set(k, new Batch(scene, tinModel(k), mat, 8, 90));
     const bottleN = ACTIVITIES.reduce((n, a) => n + (a.kind === 'bottles' || a.kind === 'train_bottles' ? a.targets!.length : 0), 0);
     this.bottles = new Batch(scene, bottleModel(), mat, bottleN, 70, false);

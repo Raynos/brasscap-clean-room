@@ -101,10 +101,24 @@ export function readPack(pack: string, wire: Uint8Array, part: 'all' | 'ride' = 
   return raw.buffer;
 }
 
-/** Fetch and unpack every pack. A pack that does not come leaves its places bare, and says so once. */
-export async function loadPacks(base = `${import.meta.env.BASE_URL}packs/`, stage = false): Promise<void> {
+let coming = 0;
+const waiting: (() => void)[] = [];
+/** Do it once the packs that were asked for have come or failed: now, unless a ride set out ahead of them (game/late-world.ts). */
+export function whenPacks(fn: () => void): void {
+  if (coming) waiting.push(fn);
+  else fn();
+}
+
+/** Fetch and unpack packs, every one unless `names` says which. A pack that does not come leaves its places bare, and says so once. */
+export async function loadPacks(base = `${import.meta.env.BASE_URL}packs/`, stage = false, names: readonly string[] = PACK_NAMES): Promise<void> {
   if (new URLSearchParams(location.search).get('packs') === 'off') return;
-  await Promise.all(PACK_NAMES.map(async pack => {
+  coming++;
+  await fetchPacks(base, stage, names);
+  if (!--coming) for (const fn of waiting.splice(0)) fn();
+}
+
+async function fetchPacks(base: string, stage: boolean, names: readonly string[]): Promise<void> {
+  await Promise.all(names.map(async pack => {
     if (stage && splitPacks.includes(pack)) {
       try {
         giveShapes(pack, readPack(pack, await fetchPack(base + pack + '.ride.pack'), 'ride'));

@@ -11,8 +11,8 @@ export function atOnce<T>(work: Slices<T>): T {
   }
 }
 
-/** `ms` of it, then whatever else the page has to do, and so on to the end. A step longer than 8 ms is marked, for the checks. */
-export async function inSlices<T>(work: Slices<T>, ms: number, name = 'slices'): Promise<T> {
+/** So many `ms` of it, then whatever else the page has to do, and so on to the end. A step longer than 8 ms is marked, for the checks. */
+export async function inSlices<T>(work: Slices<T>, ms: () => number, name = 'slices'): Promise<T> {
   let start = performance.now();
   let last = start;
   for (;;) {
@@ -21,7 +21,7 @@ export async function inSlices<T>(work: Slices<T>, ms: number, name = 'slices'):
     const now = performance.now();
     if (now - last > 8) performance.measure(`long:${name}`, { start: last, end: now });
     last = now;
-    if (now - start < ms) continue;
+    if (now - start < ms()) continue;
     await new Promise<void>((go) => setTimeout(go));
     start = last = performance.now();
   }

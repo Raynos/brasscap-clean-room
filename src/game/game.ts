@@ -18,10 +18,12 @@ import { poi } from '../world/pois';
 import { createFarland, streamFarland } from '../world/farland';
 import { Terrain } from '../world/terrain';
 import type { World } from '../world/world';
-import { assemble } from '../world/assemble';
+import { assemble, survey } from '../world/assemble';
+import { inSlices } from '../world/slices';
+import { LateWorld } from './late-world';
 import { prepareWorld } from '../world/prepare-world';
 import { buildRoadMask } from '../world/roads';
-import { finishPacks, loadPacks } from '../world/props/packs';
+import { finishPacks, loadPacks, PACK_NAMES } from '../world/props/packs';
 import { AudioBridge } from './audiobridge';
 import { CameraRig } from './camera';
 import { built, DrawnNear } from './drawn';
@@ -91,6 +93,9 @@ export interface System {
   pre?(dt: number): void;
 }
 
+/** How long a first ride waits for its world when all of it is on this side of the line already, ms. */
+const MOMENT = 1500;
+
 export class Game {
   gfx!: BaseGfx;
   physics!: Physics;
@@ -135,6 +140,8 @@ export class Game {
   state!: PlayerState;
   /** The stamp of the world as built at boot (physics/stamp.ts): a save's spot is kept only under the same stamp. */
   worldStamp = '';
+  /** The built world, while a first ride is on its way to it (late-world.ts). */
+  late?: LateWorld;
   /** The loaded save's spot, when written in this very world (still to be checked for open ground), and the spot it held at all. */
   loaded: { spot: [number, number, number] | null; was: [number, number, number] | null; stale: boolean; mark?: SaveMark } = { spot: null, was: null, stale: false };
   private readonly wardrobe = new Wardrobe();
@@ -206,16 +213,14 @@ export class Game {
     g.fps = new FpsCounter(ui, g.gfx);
     performance.mark('boot:graphics');
     if (entry) await paint();
-    // Finish the streamed physics module first. Eight competing requests
-    // here kept it and the load indicator waiting for most of the transfer.
-    const physics = await Physics.create();
-    g.physics = physics;
-    load.done('physics');
-    performance.mark('boot:physics');
-    show();
-    // One build switch returns the phone to complete packs and original textures.
-    const stageRide = !!entry && import.meta.env.PROD && g.gfx.tier.name === 'phone' && import.meta.env.VITE_RIDE_STAGING !== '0';
-    const packs = loadPacks(undefined, stageRide);
+    // What the first picture needs comes together: the physics, the ground, the lamps along the line and what lays it.
+    // What only the built world needs (the rest of the packs, the worker that places it) waits till that is in, and
+    // then comes while the systems are made, or while the train is rolling (late-world.ts).
+    const starting = Physics.create();
+    void starting.catch(() => {}); // (awaited below)
+    // One build switch returns the ride to complete packs and original textures.
+    const stageRide = !!entry && import.meta.env.PROD && import.meta.env.VITE_RIDE_STAGING !== '0';
+    const lamps = loadPacks(undefined, stageRide, ['lamps']);
     performance.mark('boot:packs started');
     g.terrain = new Terrain();
     const onWorld = (f: number) => {
@@ -223,21 +228,37 @@ export class Game {
       performance.mark('boot:world ' + f);
       show();
     };
+    /** Everybody the first picture has in it, once it is known who. */
+    const bodies: Promise<unknown>[] = [];
     let placement: ReturnType<typeof prepareWorld> | undefined;
+    let line: Promise<typeof import('../world/ride-world')> | undefined;
     let worldProgress = 0, showingWorld = false;
+    let ahead: Promise<unknown> = Promise.resolve();
+    /** The heights and the light are the bake's own to the last bit. */
+    let surveyed: Promise<void> | undefined;
     if (entry) {
       const flags = new URLSearchParams(location.search);
-      const fields = g.terrain.prime(entry.answer.then(a => a.what === 'new' && !flags.has('opening')));
-      // Fetch the script alongside its inputs. Start placing as soon as
-      // the survey is ready, even if the mesh or the choice is still pending.
-      const inputs = Promise.all([fields.then(() => performance.mark('boot:fields')), packs]);
-      void inputs.catch(() => {}); // load() and packs report errors even without a worker
+      const { fields, rock, exact } = g.terrain.prime(entry.answer.then(a => a.what === 'new' && !flags.has('opening')));
+      line = import('../world/ride-world');
+      void line.catch(() => {}); // (asked for again where it is needed)
+      ahead = Promise.allSettled([starting, lamps, rock, line]).then(() => Promise.allSettled(bodies));
+      void fields.then(() => performance.mark('boot:fields'), () => {}); // (load() reports errors)
+      surveyed = ahead.then(exact);
+      void surveyed.catch(() => {});
       if (!flags.has('kit') && !flags.has('cost') && !flags.has('natoff') && !flags.has('natlog'))
-        placement = prepareWorld(g.terrain, inputs, f => {
+        placement = ahead.then(() => prepareWorld(g.terrain, Promise.all([surveyed, packs]), f => {
           worldProgress = f;
           if (showingWorld) onWorld(f);
-        });
+        }));
     }
+    let here = false;
+    const packs = Promise.all([lamps, ahead.then(() => loadPacks(undefined, stageRide, PACK_NAMES.filter((n) => n !== 'lamps')))]);
+    void packs.then(() => (here = true));
+    const physics = await starting;
+    g.physics = physics;
+    load.done('physics');
+    performance.mark('boot:physics');
+    show();
     const answer = await entry?.answer;
     performance.mark('boot:choice ready');
     if (answer?.what === 'new') history.replaceState(null, '', rideAddress(answer.drifter));
@@ -247,6 +268,7 @@ export class Game {
     const staged = stageRide && answer?.what === 'new' && !q.has('opening') && !q.has('oldbody');
     // The train only spawns cutthroats. Continue can start beside any foe.
     const lookout = staged ? bringLookout() : undefined;
+    if (lookout) bodies.push(lookout);
     const loadRider = async ({ body, look }: Drifter) => {
       try {
         const { makeFolk } = await import('../chars/folk/folk');
@@ -259,12 +281,10 @@ export class Game {
         return undefined;
       }
     };
-    let chosen: ReturnType<typeof loadRider> | undefined;
+    const chosen = answer?.what === 'new' && !q.has('oldbody') ? loadRider(drifterOf(answer.drifter)) : undefined;
+    if (chosen) bodies.push(chosen);
     // the terrain says 0.1 with its manifest, 0.6 with its data fetched, 1 with its mesh built
     await g.terrain.load((f) => {
-      // Use the connection during mesh assembly, after the terrain bytes are in.
-      if (f >= 0.6 && answer?.what === 'new' && !q.has('oldbody'))
-        chosen ??= loadRider(drifterOf(answer.drifter));
       performance.mark('boot:ground ' + f);
       if (f <= 0.6) load.set('fetch', f / 0.6);
       else load.set('terrain', (f - 0.6) / 0.4);
@@ -284,25 +304,36 @@ export class Game {
     load.set('world', worldProgress);
     show();
     await paint();
-    await packs;
-    if (!g.terrain.finishGround) await finishPacks();
-    performance.mark('boot:packs');
-    const packet = await placement;
-    placement = undefined;
-    if (packet) {
-      performance.mark('boot:worker ready');
-      g.terrain.setRoadMask(buildRoadMask((x, z) => g.terrain.heightAt(x, z)));
-      g.world = assemble(packet, g.terrain, physics, onWorld);
+    // A new drifter sets out over the line alone, and the country comes after (late-world.ts).
+    const laid = answer?.what === 'new' && g.terrain.finishGround && placement ? await line?.catch(() => undefined) : undefined;
+    if (laid) {
+      await lamps;
+      const first = await inSlices(laid.layingLine(g.terrain, physics), () => 40, 'line');
+      g.world = first.world;
+      g.late = new LateWorld(g, first);
+      load.done('world');
+      performance.mark('boot:line');
     } else {
-      const { buildWorld } = await import('../world/world');
-      g.world = buildWorld(g.terrain, physics, onWorld);
+      await Promise.all([packs, surveyed]);
+      if (!g.terrain.finishGround) await finishPacks();
+      performance.mark('boot:packs');
+      const packet = await placement;
+      if (packet) {
+        performance.mark('boot:worker ready');
+        g.terrain.setRoadMask(buildRoadMask((x, z) => g.terrain.heightAt(x, z)));
+        g.world = assemble(packet, g.terrain, physics, onWorld);
+      } else {
+        const { buildWorld } = await import('../world/world');
+        g.world = buildWorld(g.terrain, physics, onWorld);
+      }
+      load.done('world');
+      performance.mark('boot:world ready');
+      // the world stamp: every static solid buildWorld placed and the baked rock, before a save is read
+      g.worldStamp = brasscapStamp(physics, (x, z) => g.terrain.heightAt(x, z), undefined,
+        // (of the rock as it was baked: what travels is rounded, world/rock-pack.ts)
+        g.terrain.manifest.stream?.rock);
+      performance.mark('boot:stamp');
     }
-    load.done('world');
-    performance.mark('boot:world ready');
-    // the world stamp: every static solid buildWorld placed and the baked rock, before a save is read
-    g.worldStamp = brasscapStamp(physics, (x, z) => g.terrain.heightAt(x, z), undefined,
-      g.terrain.finishGround ? g.terrain.manifest.stream!.rock : undefined);
-    performance.mark('boot:stamp');
     show();
     await paint();
     // the render base bakes fixed lamp light onto the floor under each lamp: tell it where that floor is
@@ -543,8 +574,18 @@ export class Game {
 
     load.done('systems');
     performance.mark('boot:systems');
+    // (the worker failed or was refused: the same is worked out here, and it holds the game up)
+    const arriving = g.late?.arrive(placement!.then(async (p) => (await surveyed, p) ?? (await import('../world/placement')).construct(survey(g.terrain), () => {})));
+    void arriving?.catch((e) => {
+      console.error(e);
+      g.stop('terrain', true);
+      g.hud.showBanner('The maps could not load', 'Reconnect and reload to continue', true);
+    });
     show();
     await paint();
+    // (a line so quick that the world is all but there: a moment more, and the ride begins in it)
+    if (g.late && here) await Promise.race([placement, new Promise((r) => setTimeout(r, MOMENT))]);
+    if (g.late?.near) await arriving;
     // Pose once using the same simulation and camera as every subsequent
     // frame. The first picture doubles as warm-up. Keep the clock stopped
     // until the GPU has finished it, including when returning to a save.
@@ -579,15 +620,21 @@ export class Game {
     g.last = performance.now();
     requestAnimationFrame(g.frame);
     performance.mark('boot:ready');
-    if (streamFar) void g.finishLandscape();
-    void body?.finishLocks();
-    if (staged) void bringGangs();
-    void bringTown(q.has('oldbody'));
+    if (g.late) g.late.seen = true;
+    // (on a slow line the country comes before whoever is in it)
+    const stands = arriving?.catch(() => {}) ?? Promise.resolve();
+    if (streamFar) void g.finishLandscape(stands);
+    void stands.then(() => {
+      void body?.finishLocks();
+      if (staged) void bringGangs();
+      void bringTown(q.has('oldbody'));
+    });
     laySamples(g, lot);
     return g;
   }
 
-  private async finishLandscape(): Promise<void> {
+  /** `built`: the world stands. */
+  private async finishLandscape(built: Promise<void>): Promise<void> {
     const terrain = this.terrain;
     if (terrain.finishGround) {
       // The train can keep moving through the cab scene. Hold only the
@@ -611,6 +658,7 @@ export class Game {
           publish();
           performance.mark('boot:track');
         }
+        await built;
         void finishPacks().then(() => performance.mark('boot:detail'));
         await terrain.finishGround();
         publish();

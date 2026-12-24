@@ -409,10 +409,11 @@ export class Opening {
     const g = this.g;
     // Keep the cut to black until the bank is solid. The saved opening:bank
     // trigger retries this transition when the country has arrived.
-    if (g.terrain.finishGround) {
+    if (g.terrain.finishGround || (g.late && !g.late.solid)) {
       this.st.page.black(1, 0);
       return;
     }
+    g.late?.cut();
     if (!this.st.fadeTo('river', 3, () => {
       this.st.page.black(0, 1.2);
       this.on = false;

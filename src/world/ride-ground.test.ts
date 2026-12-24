@@ -2,10 +2,17 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { gzipSync } from 'node:zlib';
 import { splitOpening } from '../../tools/ride-ground';
+import { settle } from './rock-pack';
 import { loadGround } from './world-files';
 
 let parts: NonNullable<ReturnType<typeof splitOpening>>;
-beforeAll(() => { parts = splitOpening('public/world')!; });
+const baked = (name: string) => readFileSync('public/world/' + name);
+/** The bake as a player has it: the corners to the nearest 256th of a metre, everything else to the last bit. */
+let corners: Float32Array;
+beforeAll(() => {
+  parts = splitOpening('public/world')!;
+  corners = new Float32Array(Uint8Array.from(baked('terrain.pos.bin')).buffer).map(settle);
+});
 afterEach(() => { vi.unstubAllGlobals(); });
 
 function serve(broken = '') {
@@ -20,19 +27,34 @@ function serve(broken = '') {
   return requests;
 }
 
-it.each([true, false])('delivers the real baked mesh in order, waiting for all of it on Continue (opening %s)', async opening => {
+function whole(buffers: Record<string, ArrayBuffer>) {
+  for (const [name, data] of Object.entries(buffers)) {
+    const want = name === 'terrain.pos.bin' ? Buffer.from(corners.buffer) : baked(name);
+    expect(want.equals(new Uint8Array(data)), name).toBe(true);
+  }
+}
+
+it('is small: what a first ride waits for, and all of it', () => {
+  const kb = Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, Math.round(v.byteLength / 1000)]));
+  expect(kb.outset!, JSON.stringify(kb)).toBeLessThan(400);
+  expect(kb.survey!, JSON.stringify(kb)).toBeLessThan(250);
+  expect(kb.along! + kb.land!, JSON.stringify(kb)).toBeLessThan(3300);
+});
+
+it.each([true, false])('delivers the baked mesh in order, waiting for all of it on Continue (opening %s)', async opening => {
   const requests = serve();
-  const result = await loadGround(true, opening, undefined, true);
+  let exact!: () => Promise<void>;
+  const result = await loadGround(true, opening, (...a) => { exact = a[3]; }, true);
   const { manifest, chunks, buffers } = result;
-  expect(requests.includes('track.bin.gz.bin')).toBe(!opening);
-  expect(requests.includes('country.bin.gz.bin')).toBe(!opening);
+  expect(requests.includes('along.bin.gz.bin')).toBe(!opening);
+  expect(requests.includes('land.bin.gz.bin')).toBe(!opening);
   const seen = [...chunks];
   if (opening) {
     expect(chunks.length).toBeGreaterThan(0);
     expect(chunks.length).toBeLessThan(manifest.stream!.first.length);
     seen.push(...await result.track!());
     expect(seen.length).toBe(manifest.stream!.first.length);
-    expect(requests).not.toContain('country.bin.gz.bin');
+    expect(requests).not.toContain('land.bin.gz.bin');
     seen.push(...await result.remainder!());
   } else {
     expect(result.track).toBeUndefined();
@@ -41,42 +63,36 @@ it.each([true, false])('delivers the real baked mesh in order, waiting for all o
   expect(seen).toHaveLength(manifest.chunks.length);
   expect(new Set(seen).size).toBe(seen.length);
   expect(requests).not.toContain('opening.bin.gz.bin');
-  for (const [name, data] of Object.entries(buffers))
-    expect(readFileSync('public/world/' + name).equals(new Uint8Array(data)), name).toBe(true);
+  expect(requests).not.toContain('country.bin.gz.bin');
+  await exact();
+  whole(buffers);
 });
 
-it.each(['', 'fields.bin.gz.bin', 'bounce.bin.gz.bin'])('keeps placement and lighting exact even with a bad %s', async broken => {
+it.each(['', 'survey.bin.gz.bin', 'exact.bin.gz.bin'])('places by the very fields that were baked, even with a bad %s', async broken => {
   const requests = serve(broken);
-  const sky = readFileSync('public/world/probe.bin');
-  const ground = readFileSync('public/world/height.bin');
-  const placed = vi.fn();
-  const result = await loadGround(true, true, (_, height, probe) => {
-    placed(Buffer.from(height).equals(ground), Buffer.from(probe).every((x, i) => i % 4 !== 0 || x === sky[i]));
-  }, true);
-  expect(placed).toHaveBeenCalledWith(true, true);
-  expect(requests).toContain('fields.bin.gz.bin');
-  expect(requests).not.toContain('bounce.bin.gz.bin');
-  const original = result.buffers['probe.bin']!;
-  if (!broken) {
-    expect(parts.fields.byteLength).toBeLessThan(560000);
-    expect(requests).not.toContain('height.bin.gz.bin');
-    expect(requests).not.toContain('probe.bin.gz.bin');
-  }
-  await result.track!();
-  expect(result.buffers['probe.bin']).toBe(original);
-  expect(sky.equals(new Uint8Array(original))).toBe(true);
-  if (broken !== 'fields.bin.gz.bin') expect(requests).toContain('bounce.bin.gz.bin');
+  const [ground, sky] = [baked('height.bin'), baked('probe.bin')];
+  let height!: ArrayBuffer, probe!: ArrayBuffer, exact!: () => Promise<void>;
+  await loadGround(true, true, (...a) => { [, height, probe, exact] = a; }, true);
+  expect(requests).not.toContain('exact.bin.gz.bin');
+  const rough = new Float32Array(height), real = new Float32Array(Uint8Array.from(ground).buffer);
+  expect(rough.every((v, i) => Math.abs(v - real[i]!) <= 1 / 512)).toBe(true);
+  // (in the same memory: the card's texture and whoever holds the heights have them too)
+  await exact();
+  expect(ground.equals(new Uint8Array(height))).toBe(true);
+  expect(sky.equals(new Uint8Array(probe))).toBe(true);
+  expect(requests.includes('height.bin.gz.bin')).toBe(!!broken);
 });
 
-it.each(['ride', 'track'])('recovers from a damaged %s without leaving holes or duplicate chunks', async part => {
+it.each(['outset', 'along', 'land'])('recovers from a damaged %s without leaving holes, seams or duplicate chunks', async part => {
   const requests = serve(part + '.bin.gz.bin');
-  const result = await loadGround(true, true, undefined, true);
+  let exact!: () => Promise<void>;
+  const result = await loadGround(true, true, (...a) => { exact = a[3]; }, true);
   const seen = [...result.chunks, ...(await result.track?.() ?? [])];
-  expect(requests).toContain('opening.bin.gz.bin');
+  expect(requests.includes('opening.bin.gz.bin')).toBe(part !== 'land');
   expect(new Set(seen).size).toBe(result.manifest.stream!.first.length);
   expect(seen.length).toBe(new Set(seen).size);
-  expect(requests).not.toContain('country.bin.gz.bin');
   await result.remainder!();
-  for (const [name, data] of Object.entries(result.buffers))
-    expect(readFileSync('public/world/' + name).equals(new Uint8Array(data)), name).toBe(true);
+  expect(requests.includes('country.bin.gz.bin')).toBe(part === 'land');
+  await exact();
+  whole(result.buffers);
 });

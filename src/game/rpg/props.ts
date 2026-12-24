@@ -15,6 +15,7 @@ import { MeshBuilder } from '../../chars/build';
 import { makeLit } from '../../render/lit';
 import { castsDynamic } from '../../render/shadows';
 import { MARK_LIGHT, markLantern, markPost, travelRail } from '../../world/props/marks';
+import { whenPacks } from '../../world/props/packs';
 import { hitchingPost, WOOD } from '../../world/props/town';
 import { POIS, type Poi } from '../../world/pois';
 import { itemName } from '../data';
@@ -116,9 +117,11 @@ export class RpgProps {
   private readonly bagGeo: THREE.BufferGeometry;
   /** The lantern's own light breathes, so a marked spot catches the eye from across a yard. */
   private readonly lamp = makeLit({ rim: 0.1 });
-  private readonly post: THREE.BufferGeometry[] | null;
-  private readonly lantern: THREE.BufferGeometry[] | null;
-  private readonly hitch: THREE.BufferGeometry[] | null;
+  private post: THREE.BufferGeometry[] | null = null;
+  private lantern: THREE.BufferGeometry[] | null = null;
+  private hitch: THREE.BufferGeometry[] | null = null;
+  /** What each stand-in is made of is chosen once the packs have come. */
+  private readonly unmade: (() => void)[] = [];
   private t = 0;
   private frame = 0;
 
@@ -150,16 +153,18 @@ export class RpgProps {
     m.box(0, 0.18, 0.18, 0.08, 0.1, 0.02, 0xf0c060, 0.9);
     this.bagGeo = m.geometry();
 
-    this.post = levels(markPost);
-    this.lantern = levels(markLantern);
-    this.hitch = levels(travelRail);
-
     for (const ph of PLACEHOLDERS) {
       const p = poiById.get(ph.poi);
       if (!p) continue;
       if (ph.kind === 'quest') this.addQuestPost(ph, p);
       else this.addHitch(ph, p);
     }
+    whenPacks(() => {
+      this.post = levels(markPost);
+      this.lantern = levels(markLantern);
+      this.hitch = levels(travelRail);
+      for (const make of this.unmade.splice(0)) make();
+    });
     // Brasscap's hitching rail is already on Main Street
     const b = poiById.get('brasscap');
     if (b) {
@@ -188,8 +193,10 @@ export class RpgProps {
     const z = p.z + ph.dz;
     const prop = this.makeProp(ph.id, x, this.groundAt(p, ph.dx, ph.dz), z, false, true);
     prop.beam = this.beam();
-    if (this.post && this.lantern) this.form(prop, this.post, this.wood).form(prop, this.lantern, this.lamp);
-    else prop.group.add(this.solid(this.postGeo, this.wood), this.solid(this.capGeo, this.brass));
+    this.unmade.push(() => {
+      if (this.post && this.lantern) this.form(prop, this.post, this.wood).form(prop, this.lantern, this.lamp);
+      else prop.group.add(this.solid(this.postGeo, this.wood), this.solid(this.capGeo, this.brass));
+    });
     prop.group.add(prop.beam);
     prop.group.rotation.y = Math.atan2(p.x - x, p.z - z);
     this.placed.set(ph.id, prop.pos);
@@ -214,8 +221,10 @@ export class RpgProps {
     const x = p.x + ph.dx;
     const z = p.z + ph.dz;
     const prop = this.makeProp(ph.id, x, this.groundAt(p, ph.dx, ph.dz), z, true, false);
-    if (this.hitch) this.form(prop, this.hitch, this.wood);
-    else prop.group.add(this.solid(this.hitchGeo, this.wood));
+    this.unmade.push(() => {
+      if (this.hitch) this.form(prop, this.hitch, this.wood);
+      else prop.group.add(this.solid(this.hitchGeo, this.wood));
+    });
     prop.group.rotation.y = Math.atan2(p.x - x, p.z - z) + Math.PI / 2;
     this.placed.set(ph.id, prop.pos);
     this.addTravelInteract(p.id, prop.pos);
