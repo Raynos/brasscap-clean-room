@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import * as THREE from 'three';
 import { Physics } from '../physics/physics';
 import { BAKE_DIR, hasBake, loadHeightField } from './heightfield.node.ts';
+import { STAGE_PLACES, type Stage, type StagePlace } from '../game/data/town-stages';
 import type { Board } from './props/prints';
 import type { TerrainChunk } from './terrain';
 import type { World } from './world';
@@ -68,6 +69,10 @@ export interface HeadlessWorld {
   /** What is drawn, as meshes a ray can be cast at, to measure by: the zone's own, and `loose` within `r` metres, the packs' pieces (drawn round the camera only). */
   meshes: readonly THREE.Mesh[];
   loose(x: number, z: number, r: number): THREE.Mesh[];
+  /** Bring the town, the Halt and Boot Hill to a stage of the story, as the game does after the stamp is taken (before it, nothing that comes and goes is solid). */
+  stage(n: Stage): void;
+  /** Everything of the table of stages that was built (dress.ts `staged`). */
+  staged: ReadonlySet<string>;
   /** What the builders complained of while they built. */
   warnings: string[];
 }
@@ -119,5 +124,9 @@ export async function headlessWorld(dir = BAKE_DIR): Promise<HeadlessWorld> {
     if (!made.has(p)) made.set(p, pieceMesh(p));
     return made.get(p) ?? [];
   });
-  return { physics, heightAt, boards: world.dresser.boards, faces: field.prints.faces, meshes, loose, warnings };
+  const stage = (n: Stage): void => {
+    for (const p of Object.keys(STAGE_PLACES) as StagePlace[]) world.stage(p, n, physics);
+    physics.step();
+  };
+  return { physics, heightAt, boards: world.dresser.boards, faces: field.prints.faces, meshes, loose, warnings, stage, staged: world.dresser.stagedKeys };
 }

@@ -3,6 +3,8 @@
 // door to door; named drifters with levels walk or ride the roads between
 // places. The bodies, the casts and the culling live in townlife.ts.
 
+import { STANDS, during, type Stage, type StandKey } from '../data/town-stages';
+
 export type Act = 'idle' | 'work' | 'lean' | 'talk' | 'interact';
 
 /** One stop on a work round: where, facing which way, doing what, for how long. */
@@ -247,6 +249,8 @@ export function turnToward(yaw: number, target: number, rate: number, dt: number
 export interface Door extends P {
   /** Facing out of the door, into the street. */
   yaw: number;
+  /** The house is shut but while this stands (data/town-stages.ts). */
+  open?: StandKey;
 }
 
 /** Main Street: the walking lanes either side of the well, and the doorsteps on the boardwalks. */
@@ -259,10 +263,14 @@ export const ROUND_WAGONS = [
 ] as const;
 
 /** Doorsteps along Main Street (on the boardwalk, in front of each door). */
+const HOUSES: Readonly<Record<number, StandKey>> = { 78: 'hotel-open', 61.8: 'bank-open', 109.6: 'assay-open', 121.6: 'depot-open', 45.5: 'lot-house', 34.6: 'bakery' };
 export const DOORS: Door[] = [
-  ...[58, 78, 89.5, 107, 118.5].map((z) => ({ x: 219.8, z, yaw: E })),
-  ...[52, 61.8, 75.2, 98, 109.6, 121.6].map((z) => ({ x: 236.2, z, yaw: W })),
+  ...[58, 78, 89.5, 107, 118.5].map((z) => ({ x: 219.8, z, yaw: E, open: HOUSES[z] })),
+  ...[52, 61.8, 75.2, 98, 109.6, 121.6].map((z) => ({ x: 236.2, z, yaw: W, open: HOUSES[z] })),
+  ...[45.5, 34.6].map((z) => ({ x: 219.8, z, yaw: E, open: HOUSES[z] })),
 ];
+/** Is a door one that opens, with the street at this stage? */
+export const doorOpens = (d: Door, stage: Stage): boolean => !d.open || during(STANDS[d.open], stage);
 
 export const TOWNSFOLK_LOOKS = ['townsman_a', 'townswoman_a', 'townsman_b', 'townswoman_b', 'miner'] as const;
 /** How many townsfolk there are, and how many may be out in the street at once. */

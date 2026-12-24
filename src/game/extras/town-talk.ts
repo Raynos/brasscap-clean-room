@@ -1,4 +1,5 @@
 import { bus } from '../../core/events';
+import type { Stage } from '../data/town-stages';
 import type { SaveData } from '../defs';
 import { dayKey } from '../rpg/daily-logic';
 import { nextRumour } from './trails';
@@ -17,9 +18,10 @@ export function hour(train: TrainClock): Hour {
   return past - train.length < Math.min(140, train.speed * 14) ? 'gone' : 'quiet';
 }
 
-export function streetLimit(train: TrainClock): number {
+/** How many may be about: a train brings them out, and so does a town that has something to come out for. */
+export function streetLimit(train: TrainClock, stage: Stage = 1): number {
   const phase = hour(train);
-  return phase === 'quiet' ? 3 : phase === 'gone' ? 5 : 8;
+  return Math.min(8, (phase === 'quiet' ? 3 : phase === 'gone' ? 5 : 8) + stage - 1);
 }
 
 const SAID = 'town:heard';

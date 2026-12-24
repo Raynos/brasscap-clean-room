@@ -5,10 +5,12 @@ import type { KeepOut } from '../scatter';
 import { brasscapBacks } from '../props/backs';
 import { BALCONY_Y, building } from './frontier';
 import { JOINER_TOP, PUMP_HINGE, SAW_CUT, SAW_TOP, handPump, joinerBench, sawBench } from './furniture';
+import { STANDS, type StandKey } from '../../game/data/town-stages';
+import { assay, bank, depot, docs, mesaHouse, streetLamps, streetStages, undertakers } from './street-stages';
 import { REACH, addSpot, clearSpots, type JobName } from './spots';
 import { bountyBoard, dressMainStreet } from '../props/dressing';
 import { IRON_DARK, hoop, staves, wire } from '../props/joinery';
-import { PAINT, WOOD, barrel, bench, campfire, crate, fence, fenceBays, hitchingPost, lampPost, telegraphPole, tent, trough, wagon, waterTower, well, windmill } from '../props/town';
+import { PAINT, WOOD, barrel, bench, campfire, crate, fence, fenceBays, hitchingPost, telegraphPole, tent, trough, wagon, waterTower, well, windmill } from '../props/town';
 
 const E = Math.PI / 2; // facing east (+x)
 const W = -Math.PI / 2; // facing west
@@ -23,8 +25,8 @@ export function buildBrasscap(d: Dresser, keep: KeepOut[]): void {
   const rng = new Rng(1881);
   clearSpots();
   // a place to work out of doors (spots.ts): on the ground, or `up` over the ground a building stands on
-  const mark = (id: string, job: JobName, x: number, z: number, facing: number, surface: number, clearance: number, on?: { x: number; z: number; up: number }) =>
-    addSpot('street', id, job, { x, y: on ? d.ground.heightAt(on.x, on.z) + on.up : d.ground.heightAt(x, z), z }, facing, surface, clearance);
+  const mark = (id: string, job: JobName, x: number, z: number, facing: number, surface: number, clearance: number, on?: { x: number; z: number; up: number }, key?: StandKey) =>
+    addSpot('street', id, job, { x, y: on ? d.ground.heightAt(on.x, on.z) + on.up : d.ground.heightAt(x, z), z }, facing, surface, clearance, key && STANDS[key]);
   const WALK = 0.34; // a boardwalk over its building's ground
   // what the street furniture stops: a trough (2.2 x 0.7, 0.6 high, local x along it), an A tent
   // (3.2 long, 3 wide at the foot, 1.9 to the ridge: a wide low box and a narrow high one)
@@ -38,18 +40,18 @@ export function buildBrasscap(d: Dresser, keep: KeepOut[]): void {
 
   // ------------------------------------------------ west side, north to south
   building(d, WEST_X, 58, E, { w: 9, d: 9, h: 3.6, wall: WOOD.grey, trim: WOOD.dark, front: 2.1, frontStyle: 'square', door: 'single', windows: 2, lit: 2, finish: 'sawn', cover: 'shingle', sign: 'Sheriff', chimney: true, seed: 1, room: 'sheriff' });
-  building(d, WEST_X, 78, E, { w: 11, d: 11, h: 6.5, wall: PAINT.green, trim: PAINT.pale, front: 1.5, frontStyle: 'stepped', porch: 'balcony', door: 'double', windows: 2, upper: 4, lit: 1, finish: 'scroll', sign: 'Mesa House', signSub: 'Rooms · Baths', seed: 2 });
+  mesaHouse(d);
   building(d, WEST_X, 89.5, E, { w: 8, d: 9, h: 3.5, wall: WOOD.raw, trim: WOOD.black, front: 2.0, frontStyle: 'peak', door: 'single', windows: 2, lit: 2, finish: 'sawn', cover: 'board', sign: "Fitch's Guns", signBg: '#2c2420', chimney: true, seed: 3, room: 'guns', shutters: 'guns-shutters' });
-  building(d, WEST_X, 107, E, { w: 8, d: 8, h: 3.5, wall: PAINT.cream, trim: PAINT.blue, front: 2.0, frontStyle: 'square', door: 'single', windows: 2, lit: 1, finish: 'scroll', cover: 'tin', sign: 'Doc Halloran', signSub: 'Physician & Surgeon', signBg: '#39485a', flakes: 0.9, seed: 4 });
-  building(d, WEST_X, 118.5, E, { w: 8.5, d: 9, h: 3.5, wall: WOOD.tan, trim: WOOD.dark, front: 1.9, frontStyle: 'stepped', door: 'single', windows: 2, lit: 0, finish: 'sawn', cover: 'board', sign: 'Undertaker', signBg: '#221c1a', seed: 5 });
+  docs(d);
+  undertakers(d);
 
   // ------------------------------------------------ east side
   building(d, EAST_X, 52, W, { w: 8, d: 8, h: 3.5, wall: PAINT.mustard, trim: WOOD.dark, front: 2.0, frontStyle: 'square', door: 'single', windows: 2, lit: 2, finish: 'scroll', cover: 'shingle', sign: 'Telegraph', signSub: 'Western Territorial', flakes: 0.6, seed: 6, room: 'telegraph' });
-  building(d, EAST_X, 61.8, W, { w: 9, d: 10, h: 3.8, wall: PAINT.blue, trim: PAINT.pale, front: 1.9, frontStyle: 'peak', door: 'double', windows: 2, lit: 0, siding: 'clap', finish: 'scroll', cover: 'tin', sign: 'Cattlemens Bank', signBg: '#27323f', flakes: 0.6, seed: 7 });
+  bank(d);
   building(d, EAST_X, 75.2, W, { w: 14, d: 13, h: 6.6, wall: PAINT.red, trim: 0xb08234, front: 1.9, frontStyle: 'stepped', porch: 'balcony', door: 'batwing', windows: 4, upper: 5, lit: 2, siding: 'batten', finish: 'scroll', porchCol: 0x7a2f24, sign: 'The Brass Bell', signSub: 'Saloon', signBg: '#5a1c16', chimney: true, seed: 8, room: 'saloon' });
   building(d, EAST_X, 98, W, { w: 11, d: 11, h: 3.8, wall: WOOD.tan, trim: WOOD.red, front: 2.0, frontStyle: 'square', door: 'double', windows: 2, lit: 1, finish: 'scroll', cover: 'shingle', sign: 'Quint Mercantile', signSub: 'Dry Goods · Provisions', seed: 9, room: 'store' });
-  building(d, EAST_X, 109.6, W, { w: 8, d: 8, h: 3.5, wall: WOOD.grey, trim: PAINT.green, front: 1.9, frontStyle: 'peak', door: 'single', windows: 2, lit: 1, finish: 'sawn', cover: 'tin', sign: 'Assay Office', seed: 10 });
-  building(d, EAST_X, 121.6, W, { w: 12, d: 10, h: 4.2, wall: WOOD.raw, trim: WOOD.dark, door: 'barn', windows: 2, lit: 1, finish: 'sawn', cover: 'board', sign: 'Brasscap Depot', signSub: 'Freight · The Long Drop', porch: 'roof', seed: 11 });
+  assay(d);
+  depot(d);
 
   // ------------------------------------------------ off the street
   // Reed Livery: a big barn and corral west of town
@@ -133,10 +135,7 @@ export function buildBrasscap(d: Dresser, keep: KeepOut[]): void {
     [226, 140],
     [243, 148],
   ];
-  for (const [x, z] of lampsAt) {
-    d.place(x, z, x < 228 ? 0 : Math.PI, (m) => lampPost(d, m, 0, 0));
-    d.post(x, d.ground.heightAt(x, z), z, 0.12, 3);
-  }
+  streetLamps(d, lampsAt);
   // hitching rails and troughs out front
   const rails: [number, number, number][] = [
     [221.7, 56, 0],
@@ -175,8 +174,8 @@ export function buildBrasscap(d: Dresser, keep: KeepOut[]): void {
   // and one on the saloon's balcony (its rail stands 6 cm in from the edge of the deck, which is 2.6 deep)
   mark('saloon-balcony', 'smoke', EAST_X - (2.54 - REACH.rail), 76.9, W, 0.94, 0.3, { x: EAST_X, z: 75.2, up: BALCONY_Y });
   // the porches that get swept
-  mark('bank-porch', 'sweep', EAST_X - 1.3, 64.1, N, 0, 0.7, { x: EAST_X, z: 61.8, up: WALK });
-  mark('mesa-porch', 'sweep', WEST_X + 1.3, 79.6, S, 0, 0.7, { x: WEST_X, z: 78, up: WALK });
+  mark('bank-porch', 'sweep', EAST_X - 1.3, 64.1, N, 0, 0.7, { x: EAST_X, z: 61.8, up: WALK }, 'bank-open');
+  mark('mesa-porch', 'sweep', WEST_X + 1.3, 79.6, S, 0, 0.7, { x: WEST_X, z: 78, up: WALK }, 'hotel-open');
   d.place(234.2, 68.5, E, (m) => trough(m, 0, 0, 0));
   d.place(221.8, 84.5, E, (m) => trough(m, 0, 0, 0));
   troughSolid(234.2, 68.5, E);
@@ -225,8 +224,8 @@ export function buildBrasscap(d: Dresser, keep: KeepOut[]): void {
   d.solid(232.6, 117, Math.PI - 0.15, d.ground.heightAt(232.6, 117), 0, 0.78, 0, 0.95, 0.78, 1.8);
   d.prism(232.6, 117, Math.PI - 0.15, d.ground.heightAt(232.6, 117), [[-0.87, 1.5], [0.87, 1.5], [0.75, 2.06], [0.44, 2.5], [0, 2.67], [-0.44, 2.5], [-0.75, 2.06]], -1.8, 1.8);
   // its freight goes from the tail of it to the crates on the depot's porch, and back for more
-  mark('depot-wagon', 'crate', 232.6 + 1.55, 117.6, W, 0, 0.45);
-  mark('depot-porch', 'crate', EAST_X - 1.75, 118.4, E, 0, 0.45, { x: EAST_X, z: 121.6, up: WALK });
+  mark('depot-wagon', 'crate', 232.6 + 1.55, 117.6, W, 0, 0.45, undefined, 'depot-open');
+  mark('depot-porch', 'crate', EAST_X - 1.75, 118.4, E, 0, 0.45, { x: EAST_X, z: 121.6, up: WALK }, 'depot-open');
   // a horse is brushed before the livery's doors: it stands across him, 0.8 m ahead
   mark('livery-yard', 'horse', 203 + 3.9, 112.4, W, 0, 0.45);
   d.place(243, 132, 1.9, (m) => wagon(m, 0, 0, 0, false));
@@ -335,5 +334,6 @@ export function buildBrasscap(d: Dresser, keep: KeepOut[]): void {
   // what stands behind the fronts: back doors, lean-tos, the saloon's outside stair, woodpiles, privies
   brasscapBacks(d);
   dressMainStreet(d);
+  streetStages(d);
   void rng;
 }
