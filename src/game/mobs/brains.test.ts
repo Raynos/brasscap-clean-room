@@ -684,6 +684,14 @@ describe('leash', () => {
     expect(m.aggro).toBe(false);
   });
 
+  it('the Deacon preaches each line of his sermon once in a fight, and not twice', () => {
+    const { m, b } = setup('boss_deacon');
+    m.player.z = 10;
+    run(m, b, 200);
+    const said = m.barks.filter((l) => /^51\.1[1-9]$/.test(l));
+    expect([...said].sort()).toEqual(['51.11', '51.12', '51.13', '51.14']);
+  });
+
   it('gives up when the player dies, and never attacks a corpse', () => {
     const { m, b } = setup('tin_cutthroat');
     m.player.z = 3;
