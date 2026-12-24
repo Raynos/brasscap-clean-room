@@ -7,6 +7,7 @@ import type { EnemyDef } from '../defs';
 import { BRASS, QUEEN_LAST } from '../queen-logic';
 import { throughLanding } from '../siege-logic';
 import { LAST, LASTS, MEN, NEED, PAR, PIPES, STEP, STEPS } from '../crowe-logic';
+import { WARN } from './fair-logic';
 import { HOLD_FAR, HOLD_NEAR } from './slots-logic';
 import { inVoice, leaveLines, spotLines } from './shouts';
 import type { Attack, Hazard, MobBrain, MobView } from './types';
@@ -570,7 +571,8 @@ function gunShot(m: MobView): Attack {
     case 'coachgun':
       return { kind: 'shot', windup: 0.75, recover: 0.9, shots: rare(m.def) && chance(m, 0.5) ? 2 : 1, interval: 0.4, spread: 9, pellets: 6, mult: 1.6 };
     case 'buffalo':
-      return { kind: 'shot', windup: 1.2, recover: 0.9, shots: 1, interval: 0, spread: 0.6, mult: 1.9, sight: 0.45 };
+      // (the spot is painted, and the aim stops, a whole warning before the ball comes: it was 0.45 s)
+      return { kind: 'shot', windup: 1.35, recover: 0.9, shots: 1, interval: 0, spread: 0.6, mult: 1.9, sight: WARN };
     case 'revolvers':
       return { kind: 'shot', windup: 0.6, recover: 0.5, shots: 3, interval: 0.28, spread: 4, mult: 0.7 };
     default:
@@ -1431,8 +1433,6 @@ function croweLast(m: MobView): void {
   if (m.attack({ kind: 'charge', windup: 1.05, recover: 0.3, speed: 15, seconds: clamp((m.dist + 6) / 15, 0.8, 1.8), width: 2.4, mult: 1.4, knockback: 9 })) mem.runs--;
 }
 
-const croweFight: Fight = (m) => {
-  const mem = m.mem;
 /** One or two of his men, in by the doors. */
 function callMen(m: MobView): void {
   m.mem.calls!--;
@@ -1498,6 +1498,8 @@ function crowePipes(m: MobView): boolean {
   return true;
 }
 
+const croweFight: Fight = (m) => {
+  const mem = m.mem;
   mem.began ??= m.time;
   const step = bossPhase(m, STEPS, CROWE_LINES, (m, p) => {
     // (whatever he was at when the last of it went out of him, he is done with)
