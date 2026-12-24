@@ -46,7 +46,7 @@ jobs:
       - run: |
           node docs/v3/checks/lib/serve.mjs > serve.log 2>&1 &
           sleep 2
-          node docs/v3/checks/sound-leak.mjs
+          node docs/v3/checks/sound-leak.mjs nothing decode sfx loops lines calls places train stings hands music
   break:
     needs: build
     runs-on: ubuntu-latest
