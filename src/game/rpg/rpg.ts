@@ -30,6 +30,7 @@ import {
   boardConversation,
   boardMarker,
   buildConversation,
+  seatedLens,
   discoveryBanner,
   CLAIM,
   discoveryLine,
@@ -69,6 +70,7 @@ const FOUND_MAX = 30;
 const WAKE = 3.4;
 const AUTOSAVE_EVERY = 30;
 const _aim = new THREE.Vector3();
+const _to = new THREE.Vector3();
 const REGION_TITLES = new Set<string>(Object.values(REGION_NAMES));
 /** A region's "you are entering" card (soft, titled with the region's name). */
 const isRegionCard = (b: { title: string }): boolean => REGION_TITLES.has(b.title);
@@ -575,9 +577,7 @@ export class Rpg implements System {
     if (d < 0.6 || d > 6 || Math.abs(a.pos.y - p.y) > 1.5) return;
     this.talkAt.set(a.pos.x, a.pos.y + (a.sits ? 1.1 : 1.5), a.pos.z);
     if (a.sits) {
-      // side by side on a bench the drifter's shoulder shows an ear: laid by hand, from before the bench and off the other's far side
-      const away = 0.45 / d;
-      const from = { x: a.pos.x + Math.sin(a.homeYaw) * 1.45 + (a.pos.x - p.x) * away, y: a.pos.y + 1.22, z: a.pos.z + Math.cos(a.homeYaw) * 1.45 + (a.pos.z - p.z) * away };
+      const from = seatedLens(a.pos, a.homeYaw, p, (from, to) => g.physics.lineOfSight(_aim.set(from.x, from.y, from.z), _to.set(to.x, to.y, to.z)));
       g.cam.director.ask('talk', { rank: 'talk', subject: this.talkAt, from, fixed: true, aimTall: -0.23, fov: 34, fovTall: 54 });
       return;
     }

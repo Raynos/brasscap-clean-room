@@ -454,6 +454,7 @@ export class Director {
   private armT = 0;
   /** Judge the arm's own picture (`points`: him, and the foe beside him). In first person nothing fades. */
   judgeArm(dt: number, at: THREE.Vector3, fov: number, points: readonly P3[], on: boolean): void {
+    this.drawn?.ahead(this.camera.position);
     if (!on) {
       this.wantNear = this.wantLine = false;
       return;

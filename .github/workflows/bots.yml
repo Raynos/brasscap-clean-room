@@ -1,6 +1,6 @@
 # The honest bot at quests 5 to 13, each from its own save, all at once on GitHub's machines. They have no
 # graphics chip: the page is given one that does nothing (tools/bots/nodraw.js), and the game runs on its scripts.
-# By hand, or a push to ci/bots. Logs and saves are the runs' artifacts.
+# By hand, or a push to ci/bots (which plays what the list under `matrix` says). Logs and saves are the runs' artifacts.
 name: bots
 on:
   push:
@@ -41,7 +41,7 @@ jobs:
     timeout-minutes: 90
     strategy:
       fail-fast: false
-      matrix: { quest: "${{ fromJSON(inputs.quests || '[\"05\",\"06\",\"07\",\"08\",\"09\",\"10\",\"11\",\"12\",\"13\"]') }}" }
+      matrix: { quest: "${{ fromJSON(inputs.quests || '[\"09\",\"12\",\"12b\"]') }}" }
     env:
       JUDGE_URL: http://127.0.0.1:5310/
       JUDGE_CHROME: google-chrome
@@ -55,7 +55,14 @@ jobs:
       - run: |
           node docs/v3/checks/lib/serve.mjs > serve.log 2>&1 &
           sleep 2
-          node tools/bots/run.mjs --nodraw --save=public/chapters/${{ matrix.quest }}.json --until=mq${{ matrix.quest }} --tag=q${{ matrix.quest }} --minutes=${{ inputs.minutes || '60' }}
+          # (13+: over the side of the train once in the hunt, and Old Thunder after it)
+          Q=${{ matrix.quest }}
+          case $Q in
+            13+) WHAT="--save=public/chapters/13.json --jump=mq13.3 --also=sq_old_thunder" ;;
+            *b) WHAT="--save=public/chapters/${Q%b}.json --until=mq${Q%b} --fps=120" ;; # (the same again, at 120 frames)
+            *) WHAT="--save=public/chapters/$Q.json --until=mq$Q" ;;
+          esac
+          node tools/bots/run.mjs --nodraw $WHAT --tag=q$Q --minutes=${{ inputs.minutes || '60' }}
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: "q${{ matrix.quest }}", path: .shots/run, retention-days: 7, include-hidden-files: true }

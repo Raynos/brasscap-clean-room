@@ -3,6 +3,7 @@
 // undersides of bridges are in it as well. The honest bot walks by it
 // (tools/bots/navmap.ts), and reach.test.ts asks it what can be got to.
 import * as THREE from 'three';
+import { GROUP } from '../physics/physics';
 import { LIFTS } from '../game/ride-solids';
 import type { HeadlessWorld } from './headless.node';
 import { CLIMBABLE } from './bank-ladders';
@@ -14,6 +15,8 @@ const STEP = 0.5;
 const HOP = 1.05;
 const DROP = 3.2;
 const MAX = 900_000;
+/** The guards and fences that a ray and a bullet go through, and a body does not. */
+const QUERY_GUARD = (0xffff << 16) | GROUP.RAIL;
 /**
  * Where a metre is too coarse: Perdition and Telegraph Hill, whose
  * landings are a metre and a half deep between rails. [x0, z0, x1, z1], walked
@@ -82,6 +85,8 @@ export function walkMap({ physics, heightAt }: Pick<HeadlessWorld, 'physics' | '
     const L = d.length();
     d.divideScalar(L);
     for (const h of [0.82, 1.42]) if (physics.sphereCast(o.set(x, hi + h, z), d, 0.3, L) < L - 0.02) return false;
+    // (close along a guard is a way, as over a rope bridge; through one is none: it led the bot against the fence at Rosa's)
+    if (physics.sphereCast(o.set(x, hi + 0.7, z), d, 0.04, L, QUERY_GUARD) < L - 0.02) return false;
     return true;
   };
 
@@ -122,15 +127,19 @@ export function walkMap({ physics, heightAt }: Pick<HeadlessWorld, 'physics' | '
           by = 'hop';
         } else {
           // (a slope from afar may be a rock's steps: steeper anywhere than the 54 degrees a drifter climbs is no walk)
+          let steep = false;
           let was = y;
           for (const t of [0.25, 0.5, 0.75, 1]) {
             const g = t === 1 ? f : t === 0.5 ? mid : physics.groundY(x + dx * t, y + HOP + 0.6, z + dz * t, 4);
-            if (g - was > 0.36 && up <= HOP) by = 'hop';
+            if (g - was > 0.36 * Math.hypot(dx, dz)) steep = true;
             was = g;
           }
           // (nor up a bank steeper than that on the slant, which only looks gentle along the way gone)
           const at2 = (a: number, b: number): number => physics.groundY(x + dx / 2 + a, y + HOP + 0.6, z + dz / 2 + b, 4);
-          if (up <= HOP && Math.hypot(at2(0.25, 0) - at2(-0.25, 0), at2(0, 0.25) - at2(0, -0.25)) > 0.5 * 1.3) by = 'hop';
+          if (Math.hypot(at2(0.25, 0) - at2(-0.25, 0), at2(0, 0.25) - at2(0, -0.25)) > 0.5 * 1.3) steep = true;
+          // (higher than a hop there is no way up it at all: the river's banks)
+          if (steep && up > HOP) continue;
+          if (steep) by = 'hop';
         }
       }
       if (!open(x, y, z, nx, f, nz)) continue;
