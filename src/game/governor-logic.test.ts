@@ -1,36 +1,85 @@
 import { describe, expect, it } from 'vitest';
-import { GOV, govStart, govern } from './governor-logic';
+import { DESK, GOV, type GovState, PHONE, type Room, govStart, govern, isPlayers, screenFrame, typical } from './governor-logic';
 
-const feed = (ms: number[], s = govStart()) => ms.reduce((st, m) => govern(st, m), s);
+/**
+ * A machine: what the graphics chip takes at each of the scales, and the script. The two overlap: a
+ * frame is as long as the longer of them, and never shorter than the screen's own.
+ */
+const run = (room: Room, chip: (at: number, i: number) => number, windows: number, { hz = 60, script = 4 } = {}) => {
+  let s: GovState = govStart(room);
+  const at: number[] = [s.at];
+  const screen = 1000 / hz;
+  for (let i = 0; i < windows; i++) at.push((s = govern(s, { ms: Math.max(screen, chip(s.at, i), script + 1), script, screen }, room)).at);
+  return { s, at, last: at.at(-1), softest: Math.max(...at), steps: at.filter((a, i) => i > 0 && a !== at[i - 1]).length };
+};
 
-describe('frame-rate governor', () => {
-  it('leaves a phone that keeps up alone', () => {
-    expect(feed(Array(40).fill(16.7)).scale).toBe(1);
-    expect(feed(Array(40).fill(9)).scale).toBe(1);
+describe.each([['a phone', PHONE], ['a desk', DESK]])('frame-rate governor: %s', (_, room) => {
+  it('leaves a machine that keeps up alone, on any screen', () => {
+    expect(run(room, () => 9, 200).steps).toBe(0);
+    expect(run(room, () => 6, 200, { hz: 120 }).steps).toBe(0);
+    expect(run(room, () => 6, 200, { hz: 240 }).steps).toBe(0); // (120 is enough)
   });
 
   it('steps down after two slow windows in a row, not one', () => {
-    expect(feed([30]).scale).toBe(1);
-    expect(feed([30, 16, 30, 16, 30]).scale).toBe(1);
-    expect(feed([30, 30]).scale).toBe(0.9);
-    expect(feed([30, 30, 30, 30]).scale).toBe(0.8);
+    const w = (ms: number) => ({ ms, script: 4, screen: 1000 / 60 });
+    const feed = (ms: number[]) => ms.reduce((s, m) => govern(s, w(m), room), govStart(room)).at;
+    expect(feed([30])).toBe(0);
+    expect(feed([30, 16, 30, 16, 30])).toBe(0);
+    expect(feed([30, 30])).toBe(1);
   });
 
-  it('never goes softer than the floor', () => {
-    expect(feed(Array(60).fill(40)).scale).toBe(GOV.min);
+  it('goes softer when the chip is behind, and stops where that is enough', () => {
+    const r = run(room, (at) => 24 - at * 8, 12);
+    expect(r.last).toBe(1);
+    expect(r.steps).toBe(1);
   });
 
-  it('climbs back slowly, and only with real room to spare', () => {
-    const low = feed([30, 30, 30, 30]);
-    expect(feed(Array(7).fill(10), low).scale).toBe(0.8);
-    expect(feed(Array(8).fill(10), low).scale).toBe(0.9);
-    expect(feed(Array(40).fill(16.7), low).scale).toBe(0.8);
-    expect(feed(Array(40).fill(10), low).scale).toBe(1);
+  it('never softens the picture for a slow script', () => {
+    expect(run(room, () => 4, 300, { script: 44 }).steps).toBe(0);
+    expect(run(room, () => 4, 300, { script: 12, hz: 120 }).steps).toBe(0);
   });
 
-  it('does not hunt: a scale that just fixed the frame rate stays put', () => {
-    let s = feed([30, 30]);
-    s = feed(Array(30).fill(17), s);
-    expect(s.scale).toBe(0.9);
+  it('takes the sharp picture back when softer was no faster', () => {
+    const r = run(room, () => 25, 30);
+    expect(r.last).toBe(0);
+    expect(r.steps).toBe(room.scales.length);
+  });
+
+  it('climbs back at 60 a second, where no frame ever says there is room', () => {
+    const r = run(room, (at, i) => (i < 8 ? 40 - at * 4 : 10), 120);
+    expect(r.softest).toBeGreaterThan(0);
+    expect(r.last).toBe(0);
+  });
+
+  it('tries sharper ever more seldom: no pumping', () => {
+    const r = run(room, (at) => 24 - at * 8, 1200); // half an hour
+    expect(r.steps).toBeLessThan(16);
+    expect(r.s.wait).toBe(GOV.waitMost);
+  });
+
+  it('goes only a little softer for the rate of a fast screen', () => {
+    expect(run(room, (at) => 11 - at * 3, 12, { hz: 120 }).last).toBe(1);
+    expect(run(room, (at) => 16 - at * 1.5, 12, { hz: 120 }).softest).toBe(room.mild);
+  });
+
+  it('starts softer after the chip was taken away', () => {
+    expect(room.scales[govStart(room, 0.8).at]).toBeLessThanOrEqual(0.8);
+    expect(govStart(room, 0.3).at).toBe(room.scales.length - 1);
+  });
+});
+
+describe('what the governor goes by', () => {
+  it('does not take a hitch for slowness', () => {
+    expect(typical([...Array(88).fill(16.7), 100, 100])).toBeCloseTo(16.7);
+  });
+
+  it('knows a fast screen by its shortest frames, though most are missed', () => {
+    expect(screenFrame([16.7, 16.7, 8.3, 16.7, 16.7, 25, 16.7, 16.7, 8.4, 16.7])).toBeCloseTo(8.3);
+    expect(screenFrame(Array(50).fill(16.7))).toBeCloseTo(16.7);
+  });
+
+  it('works for a player and never for a tool', () => {
+    expect(['', '?ride&drifter=2', '?back=1', '?play&gov'].every(isPlayers)).toBe(true);
+    expect(['?play', '?at=1,2', '?back=1&noao'].some(isPlayers)).toBe(false);
   });
 });

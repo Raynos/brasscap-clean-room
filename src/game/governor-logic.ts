@@ -1,49 +1,122 @@
-// The frame-rate governor, as rules. A phone that cannot hold the frame rate
-// at full sharpness gets a slightly softer picture rather than a slow one:
-// the render scale steps down when frames run long for a while, and climbs
-// back, more carefully, when there is room. No three.js, no DOM.
+// The frame-rate governor, as rules. A machine that cannot hold the frame rate
+// at full sharpness gets a slightly softer picture rather than a slow one: the
+// render scale steps down when frames run long for a while, and climbs back,
+// more carefully. It aims at the screen's own rate, up to 120 a second. A softer
+// picture only helps where the graphics chip is behind, so it steps down only
+// then, and takes a step back that turned out to gain nothing. No three.js, no DOM.
+
+/** What a kind of machine may give up. */
+export interface Room {
+  /** Shares of the full size, sharpest first. */
+  scales: readonly number[];
+  /** The softest (which of `scales`) for a frame rate that is short of the screen's own but not poor. */
+  mild: number;
+}
+/** A phone's whole picture is drawn smaller. */
+export const PHONE: Room = { scales: [1, 0.9, 0.8, 0.7, 0.6], mild: 2 };
+/** At a desk only the scene is, and rebuilt at the window's size (base/upscale.ts). */
+export const DESK: Room = { scales: [1, 0.85, 0.72], mild: 1 };
 
 export const GOV = {
   /** Seconds of frames judged at a time. */
   window: 1.5,
-  /** Mean frame, ms: over this is too slow (under ~46 fps), under that is room to spare. */
-  slow: 21.5,
-  fast: 12.5,
-  /** Windows in a row before acting: quick to protect the frame rate, slow to spend it again. */
+  /** The shortest frame asked for, ms: 120 a second. */
+  best: 1000 / 120,
+  /** Typical frame, in frames of the screen, over which it is too slow. */
+  over: 1.1,
+  /** Typical frame, ms, over which every step is worth it (under some 54 a second). */
+  poor: 18.5,
+  /** The page's own work, as a share of the frame, over which the script is what is behind. */
+  script: 0.7,
+  /** Windows in a row before stepping down. */
   slowRuns: 2,
-  fastRuns: 8,
-  step: 0.1,
-  min: 0.6,
-  max: 1,
+  /** A step down must take this share off the frame to have been worth it. */
+  gain: 0.05,
+  /** Windows without a step after steps that did nothing (a minute). */
+  barred: 40,
+  /**
+   * Good windows before a try sharper. A screen's frames come no faster than it shows them, so they
+   * never say there is room to spare: it has to be tried. Twice as many after each try that failed.
+   */
+  wait: 12,
+  waitMost: 320,
+  /** Slow within this many windows of a try: the try did it. */
+  trial: 6,
 } as const;
 
 export interface GovState {
-  scale: number;
+  /** Which of the room's scales. */
+  at: number;
   slow: number;
-  fast: number;
+  good: number;
+  wait: number;
+  barred: number;
+  /** Windows since a step sharper that is still on trial; -1: none. */
+  tried: number;
+  /** Where a run of steps down that has shown no gain yet began, and its frame then. */
+  from: { at: number; ms: number } | null;
 }
 
-export const govStart = (): GovState => ({ scale: GOV.max, slow: 0, fast: 0 });
+/** `scale`: what the page starts at (less after the graphics chip was taken away). */
+export const govStart = (room: Room, scale = 1): GovState => {
+  const i = room.scales.findIndex((s) => s <= scale + 1e-6);
+  return { at: i < 0 ? room.scales.length - 1 : i, slow: 0, good: 0, wait: GOV.wait, barred: 0, tried: -1, from: null };
+};
 
-/** One window's mean frame time in; the state after it. The scale changes only when a run completes. */
-export function govern(s: GovState, meanMs: number): GovState {
-  let { scale, slow, fast } = s;
-  if (meanMs > GOV.slow) {
-    slow++;
-    fast = 0;
-  } else if (meanMs < GOV.fast) {
-    fast++;
-    slow = 0;
-  } else {
-    slow = 0;
-    fast = 0;
-  }
-  if (slow >= GOV.slowRuns && scale > GOV.min) {
-    scale = Math.max(GOV.min, Math.round((scale - GOV.step) * 100) / 100);
-    slow = 0;
-  } else if (fast >= GOV.fastRuns && scale < GOV.max) {
-    scale = Math.min(GOV.max, Math.round((scale + GOV.step) * 100) / 100);
-    fast = 0;
-  }
-  return { scale, slow, fast };
+/** One window: its typical frame and the page's own work in one, and the screen's own frame, ms. */
+export interface Window {
+  ms: number;
+  script: number;
+  screen: number;
 }
+
+/** One window in; the state after it. */
+export function govern(s: GovState, { ms, script, screen }: Window, room: Room): GovState {
+  const enough = Math.max(GOV.best, screen) * GOV.over;
+  const n: GovState = { ...s, barred: Math.max(0, s.barred - 1), tried: s.tried < 0 || s.tried >= GOV.trial ? -1 : s.tried + 1 };
+  if (ms <= enough) {
+    n.from = null;
+    n.slow = 0;
+    n.good++;
+    return n.at > 0 && n.good >= n.wait ? { ...n, at: n.at - 1, good: 0, tried: 0 } : n;
+  }
+  n.good = 0;
+  if (n.from && ms <= n.from.ms * (1 - GOV.gain)) n.from = null; // (it helped)
+  if (script >= ms * GOV.script) {
+    // the script is behind: nothing given up here would come back as speed, nor is any of it needed
+    n.slow = 0;
+    if (n.from) return { ...n, at: n.from.at, from: null, barred: GOV.barred };
+    return n;
+  }
+  if (n.barred || ++n.slow < GOV.slowRuns) return n;
+  n.slow = 0;
+  if (n.tried >= 0) return { ...n, at: n.at + 1, tried: -1, wait: Math.min(GOV.waitMost, n.wait * 2) };
+  if (n.at < (ms > GOV.poor ? room.scales.length - 1 : room.mild)) return { ...n, at: n.at + 1, from: n.from ?? { at: n.at, ms } };
+  return n.from ? { ...n, at: n.from.at, from: null, barred: GOV.barred } : n;
+}
+
+/** The typical one of a window: the mean without the longest tenth, so a hitch does not count as slowness. */
+export function typical(all: readonly number[]): number {
+  const s = [...all].sort((a, b) => a - b);
+  const n = Math.max(1, Math.floor(s.length * 0.9));
+  return s.slice(0, n).reduce((a, b) => a + b, 0) / n;
+}
+
+/**
+ * The screen's own frame, ms, from the gaps between its frames' times: they are
+ * whole numbers of it, so it is the shortest that comes more than once in a while.
+ */
+export function screenFrame(gaps: readonly number[]): number {
+  const s = gaps.filter((g) => g > 3).sort((a, b) => a - b);
+  return s[Math.floor(s.length * 0.05)] ?? 1000 / 60;
+}
+
+const PLAYERS = ['ride', 'drifter', 'back', 'touch'];
+/**
+ * Whether an address is a player's (or, with `gov`, a test of the governor's): a tool's pictures must
+ * not depend on how busy the machine taking them is.
+ */
+export const isPlayers = (search: string): boolean => {
+  const keys = [...new URLSearchParams(search).keys()];
+  return keys.includes('gov') || keys.every((k) => PLAYERS.includes(k));
+};
