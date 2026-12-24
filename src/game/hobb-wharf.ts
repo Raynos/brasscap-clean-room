@@ -149,7 +149,7 @@ export class HobbWharf implements System {
     const told = this.underT > 1.2;
     if (told === this.told) return;
     this.told = told;
-    bus.emit('task', { by: 'hobb-under', title: 'Ma Hobb', text: told ? 'You are under her floor. The way up is the bank, to the west' : null });
+    bus.emit('task', { by: 'hobb-under', title: 'Ma Hobb', text: told ? 'Climb back up: the ladder by the lantern, east along the water' : null });
   }
   private underT = 0;
   private told = false;

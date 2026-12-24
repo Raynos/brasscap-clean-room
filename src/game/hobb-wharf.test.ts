@@ -122,8 +122,10 @@ describe("Ma Hobb's wharf", () => {
   });
 
   it('whoever of hers stands by is off their feet when it goes up, and nobody begins a blow for three seconds after', () => {
-    const big = a.foe('tin_bruiser', 81, 337, { idle: true });
-    big.setAggro(true);
+    const big = a.foe('tin_bruiser', 81, 337);
+    const late = a.foe('tin_bruiser', 60, 337);
+    late.setAggro(true);
+    late.held = true;
     w.again(0.4);
     w.gone = 2;
     (w as unknown as { chained: boolean }).chained = true;
@@ -137,10 +139,15 @@ describe("Ma Hobb's wharf", () => {
     until(() => w.last.since > 0.3, 4);
     expect(big.down).toBe(true);
     until(() => !stage.active, 9);
-    a.player.teleport(big.pos.x + 1.2, DECK.y, big.pos.z, 0);
+    // (and one who was not there to be thrown: only the rule holds his hand)
+    a.mobs.despawn(big);
+    late.held = false;
+    late.pos.set(81, DECK.y, 337);
+    a.player.teleport(82.2, DECK.y, 337, 0);
     let first = 0;
-    until(() => big.busy, 12, () => void (first += DT));
-    expect(first).toBeGreaterThan(2.9);
+    const before = late.attacks;
+    until(() => late.attacks > before, 12, () => void (first += DT));
+    expect(first, `${first} s`).toBeGreaterThan(2.9);
     expect(a.mobs.incoming.length).toBe(0);
   });
 
