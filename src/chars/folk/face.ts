@@ -178,6 +178,21 @@ export class Soft {
  */
 export const slackAt = (far: number, fov: number): number => Math.min(30, Math.max(1, 3 * far * (Math.tan((fov * Math.PI) / 360) / 0.577)));
 
+/** What the face does now, on its points and in the numbers its materials read (`handles` in mats.ts). */
+export function showFace(f: Face, info: FolkInfo, h: any, softs: readonly Soft[], slack: number): void {
+  const { w } = f;
+  for (const s of softs) s.set(w, f.yaw, f.pitch, slack);
+  h.shut.value.set(w.blinkL ?? 0, w.blinkR ?? 0);
+  const open = (s: number, up: boolean) => {
+    const lid = info.lids[s]![up ? 0 : 1]![0]!;
+    const low = info.lids[s]![1]![0]!;
+    const b = (s ? w.blinkR : w.blinkL) ?? 0;
+    return up ? lid + (low - lid) * b - (w.lidsDown ?? 0) * 0.003 - (w.squint ?? 0) * 0.0008 + (w.wide ?? 0) * 0.0015 : low + (w.squint ?? 0) * 0.0018;
+  };
+  h.lids.value.set(open(0, true), open(0, false), open(1, true), open(1, false));
+  h.open.value = Math.min(1, Math.max(0, (w.jaw ?? 0) * (1 - 0.8 * (w.close ?? 0)) * 2.4 + (w.upperUp ?? 0) * 0.4 + (w.lowerDown ?? 0) * 0.4));
+}
+
 /** The parts of a mood that the mouth takes back while it speaks. */
 const MOUTH = /^(smile|press|frown|jaw|close|stretch)/;
 const mouths = new Map<string, boolean>();

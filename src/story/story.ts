@@ -36,7 +36,8 @@ import { heldSecs } from './held';
 import { scriptLine } from './script';
 import { DialogueMotion } from '../chars/dialogueMotion';
 import { comesOn } from '../chars/folk/cast';
-import { castAhead, linesAhead } from './ahead';
+import { castAhead, headsFrom, linesAhead } from './ahead';
+import { headsAhead } from '../chars/folk/heads';
 import { HEARD, idleTalk, scriptIds } from './heard';
 import { callAt } from './roll';
 import { readyLines, speak } from './voices';
@@ -240,6 +241,7 @@ export class Story implements System, Stage {
   private comes(step: string): void {
     this.ready(linesAhead(step));
     for (const who of castAhead(step)) comesOn(who, this.g.gfx);
+    if (headsFrom(step)) void headsAhead();
   }
 
   private heard(on: string): void {

@@ -74,6 +74,9 @@ export function castAhead(step: string): string[] {
   return [...new Set([step, nextOf(step)].flatMap((s) => IN_SCENE[at(s)] ?? []))];
 }
 
+/** From the boarding on, the faces of the count (chars/folk/heads.ts) come in behind the fight: nobody else needs them. */
+export const headsFrom = (step: string): boolean => /^mq13\.[2-5]$/.test(step);
+
 /** From here the nearest person with something to say has the first of it fetched, from here all of it, and out here they
  *  are forgotten (others may have taken the room). A sprint is three seconds from the first to their face. */
 const FIRST = 25;

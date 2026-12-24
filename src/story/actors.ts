@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { bodyOf, handOver, newBody } from '../chars/folk/cast';
 import { foeWithout } from '../chars/folk/foe';
 import type { Folk } from '../chars/folk/folk';
+import { headed, headOf } from '../chars/folk/heads';
 import { awaits, engaged, forget, goOn } from '../chars/folk/late';
 import { bringTown, townBody, type TownWish } from '../chars/folk/town';
 import { disposeTree } from '../render/dispose';
@@ -111,18 +112,29 @@ export class Actor {
   }
 }
 
+/** who sits all through what they are there for */
+const SITS = /^(nine|coach)\d/;
+
 export class Cast {
   private readonly on = new Map<string, Actor>();
   constructor(private readonly seen?: () => Seen) {}
   get(key: string): Actor | undefined {
     return this.on.get(key);
   }
-  bring(key: string, look: HumanLook, seed: number, parent: THREE.Object3D, speaker?: Folk): Actor {
+  /** `name`: theirs in the Deacon's book. Some have a head of their own for a close look (chars/folk/heads.ts). */
+  bring(key: string, look: HumanLook, seed: number, parent: THREE.Object3D, speaker?: Folk, name = ''): Actor {
     this.off(key);
     // (Crowe is a foe, with a helmet of the scene's own that opens)
     const made = key === 'crowe' ? foeWithout('boss_crowe', ['beak helm', 'plume'], look, seed) : null;
-    const a = new Actor(look, seed, parent, bodyOf(key) || look.tin ? undefined : { sits: /^(nine|coach)\d/.test(key) }, made);
+    const a = new Actor(look, seed, parent, bodyOf(key) || look.tin ? undefined : { sits: SITS.test(key) }, made);
     this.on.set(key, a);
+    if (this.seen && headOf(name)) {
+      void headed(name, look, seed, { sits: SITS.test(key) }, this.seen().tier.name).then((h) => {
+        if (!h) return;
+        awaits(a);
+        a.dress(h);
+      });
+    }
     if (this.seen && bodyOf(key)) {
       awaits(a);
       if (speaker?.who === key) a.dress(speaker.forStage({ look, seed, tier: this.seen().tier.name }));

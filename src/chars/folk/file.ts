@@ -206,11 +206,11 @@ export async function closeUp(file: FolkFile): Promise<[THREE.Texture, THREE.Tex
 }
 
 /** A person without the level for talk. `astc`: this card reads ASTC (every phone of the plan does); others get plain pictures. */
-export async function loadFolk(id: string, astc = false, dir = `${import.meta.env?.BASE_URL ?? '/'}people`, ride = false): Promise<FolkFile> {
+export async function loadFolk(id: string, astc = false, dir = `${import.meta.env?.BASE_URL ?? '/'}people`, ride = false, hairs = dir): Promise<FolkFile> {
   const base = `${dir}/${id}`;
   const [{ info, data }, color, detail, hair] = await Promise.all([
     got(`${base}.bin`).then(unpack), picture(`${base}-color`, true, astc), picture(`${base}-detail`, false, astc),
-    ride && astc ? rideLocks(`${dir}/locks`) : picture(`${dir}/locks`, false, astc).then(locks => ({ locks })),
+    ride && astc ? rideLocks(`${hairs}/locks`) : picture(`${hairs}/locks`, false, astc).then(locks => ({ locks })),
   ]);
   return { info, data, color, detail, ...hair, base, astc };
 }
