@@ -37,7 +37,7 @@ describe('who has a place in town', () => {
 
   it('has some of those the train brought home among them, each once, grown, and under a name from the book', () => {
     const named = PARTS.filter((p) => p.who);
-    expect(named.length).toBeGreaterThan(12);
+    expect(named.length).toBeGreaterThan(20);
     expect(new Set(named.map((p) => p.who)).size).toBe(named.length);
     for (const p of named) {
       const b = ROSTER.find((r) => r.name === p.who);

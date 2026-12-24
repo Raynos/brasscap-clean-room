@@ -120,7 +120,7 @@ export const PARTS: readonly Part[] = [
   { id: 'claps-child', from: 4, to: 4, look: HER!, wears: 0x8a4a34, child: 0.7, at: { x: 228.7, z: 102.4 }, yaw: N - 0.1, act: 'clap' },
   // a family that has found each other
   { id: 'found-her', from: 4, to: 4, look: HER!, wears: 0x556b8a, at: { x: 224.6, z: 111.4 }, yaw: S + 0.7, act: 'talk', waves: true },
-  { id: 'found-him', from: 4, to: 4, look: HAND!, wears: 0x8a4a34, at: { x: 225.6, z: 112.1 }, yaw: W - 0.6, act: 'talk', waves: true },
+  { id: 'found-him', who: 'Walker Dunne', from: 4, to: 4, look: HAND!, wears: 0x8a4a34, at: { x: 225.6, z: 112.1 }, yaw: W - 0.6, act: 'talk', waves: true },
   { id: 'found-child', from: 4, to: 4, look: HE!, wears: 0xc8952e, child: 0.66, at: { x: 224.7, z: 112.6 }, yaw: E + 0.4, act: 'lean', waves: true },
   // and one still coming up from the depot
   { id: 'comes-him', from: 4, to: 4, look: HIM!, wears: 0x5e6a42, at: { x: 228, z: 116 }, way: [{ x: 227.6, z: 128 }, { x: 227.4, z: 108 }], pace: 1.15, phase: 0.1, load: 'trunk' },
@@ -130,7 +130,7 @@ export const PARTS: readonly Part[] = [
   { id: 'chase-2', from: 4, to: 4, look: SHE!, wears: 0xe0d5b8, child: 0.64, at: { x: 228, z: 88 }, way: ring(228, 88, 3.75), round: true, pace: 2.7, phase: 0.13 },
   { id: 'at-the-rail', who: 'Hattie Rusk', from: 4, to: 4, look: HER!, wears: 0xa8763f, at: { x: 222.8, z: 60.4 }, yaw: E, act: 'talk', waves: true },
   { id: 'at-the-rail-too', from: 4, to: 4, look: HE!, wears: 0x46505a, at: { x: 223.5, z: 61.6 }, yaw: N + 0.3, act: 'lean', waves: true },
-  { id: 'bread', from: 4, to: 4, look: SHE!, wears: 0xd8ccb4, at: { x: 223.0, z: 35.4 }, yaw: W, act: 'talk', waves: true },
+  { id: 'bread', who: 'Sofia Petrakis', from: 4, to: 4, look: SHE!, wears: 0xd8ccb4, at: { x: 223.0, z: 35.4 }, yaw: W, act: 'talk', waves: true },
   { id: 'bread-child', from: 4, to: 4, look: HE!, wears: 0x3a6c96, child: 0.68, at: { x: 223.3, z: 36.5 }, yaw: W - 0.2, act: 'bowed' },
   { id: 'teacher', from: 4, to: 4, look: HER!, wears: 0x39485a, at: { x: 223.6, z: 141.2 }, yaw: N - 0.3, act: 'talk', waves: true },
   { id: 'pupil', from: 4, to: 4, look: HE!, wears: 0x8a4a34, child: 0.72, at: { x: 224.6, z: 140.4 }, yaw: W + 0.4, act: 'lean' },
@@ -149,15 +149,17 @@ export const PARTS: readonly Part[] = [
   { id: 'halt-early-too', place: 'halt', from: 3, to: 3, look: HE!, wears: 0x46505a, at: on(-4.8, -13.3), yaw: HOUSE + 0.6, act: 'lean' },
   { id: 'halt-traveller', place: 'halt', from: 3, to: 3, look: HER!, wears: 0x556b8a, at: on(-4.9, 9.2), yaw: RAILS + 0.4, act: 'talk', waves: true },
   { id: 'halt-traveller-too', place: 'halt', from: 3, to: 3, look: HE!, wears: 0x46505a, at: on(-4.0, 9.9), yaw: UP - 0.5, act: 'lean' },
-  { id: 'stall-keeper', place: 'halt', from: 3, to: 4, look: SHE!, wears: 0xd8ccb4, at: on(-11.7, 5.55), yaw: DOWN, act: 'talk', waves: true },
-  { id: 'stall-buyer', place: 'halt', from: 3, to: 4, look: HAND!, wears: 0x8a4a34, at: on(-11.3, 7.15), yaw: UP, act: 'lean' },
+  { id: 'stall-keeper', place: 'halt', from: 3, to: 3, look: SHE!, wears: 0xd8ccb4, at: on(-11.7, 5.55), yaw: DOWN, act: 'talk', waves: true },
+  { id: 'stall-keeper-home', who: 'Pearl Jessup', place: 'halt', from: 4, to: 4, look: SHE!, wears: 0xd8ccb4, at: on(-11.7, 5.55), yaw: DOWN, act: 'talk', waves: true },
+  { id: 'stall-buyer', place: 'halt', from: 3, to: 3, look: HAND!, wears: 0x8a4a34, at: on(-11.3, 7.15), yaw: UP, act: 'lean' },
+  { id: 'stall-buyer-home', who: 'Chen Bao', place: 'halt', from: 4, to: 4, look: HAND!, wears: 0x8a4a34, at: on(-11.3, 7.15), yaw: UP, act: 'lean' },
   // home: some for the next train and some for whoever is on it
   { id: 'meets-1', place: 'halt', from: 4, to: 4, look: HER!, wears: 0xa83f30, at: on(-3.4, -6.2), yaw: RAILS - 0.3, act: 'wave' },
   { id: 'meets-2', place: 'halt', from: 4, to: 4, look: HE!, wears: 0xc9bda0, at: on(-4.3, -6.9), yaw: RAILS, act: 'clap', waves: true },
   { id: 'meets-child', place: 'halt', from: 4, to: 4, look: HIM!, wears: 0xc8952e, child: 0.66, at: on(-3.5, -7.4), yaw: RAILS + 0.2, act: 'wave' },
   { id: 'together-1', who: 'Tilda Horne', place: 'halt', from: 4, to: 4, look: SHE!, wears: 0x41666a, at: on(-4.6, 9.0), yaw: DOWN + 0.3, act: 'talk', waves: true },
   { id: 'together-2', who: 'Moses Abbott', place: 'halt', from: 4, to: 4, look: HIM!, wears: 0x6f8494, at: on(-4.2, 10.0), yaw: UP + 0.3, act: 'talk', waves: true },
-  { id: 'halt-porter', place: 'halt', from: 4, to: 4, look: HE!, wears: 0x147553, at: on(-3.2, 0), way: [on(-5.3, -9.6), on(-5.2, 0.6)], pace: 1.1, load: 'trunk' },
+  { id: 'halt-porter', who: 'Leander Cobb', place: 'halt', from: 4, to: 4, look: HE!, wears: 0x147553, at: on(-3.2, 0), way: [on(-5.3, -9.6), on(-5.2, 0.6)], pace: 1.1, load: 'trunk' },
   { id: 'halt-chase-1', place: 'halt', from: 4, to: 4, look: SHE!, wears: 0xa8763f, child: 0.68, at: on(-9, 8), way: [on(-14.2, 7.9), on(-7.4, 7.9), on(-5.9, 7.0)], pace: 2.4 },
   { id: 'halt-chase-2', place: 'halt', from: 4, to: 4, look: HE!, wears: 0x3a6c96, child: 0.72, at: on(-9, 8), way: [on(-14.2, 7.9), on(-7.4, 7.9), on(-5.9, 7.0)], pace: 2.4, phase: 0.06 },
 

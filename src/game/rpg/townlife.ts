@@ -75,6 +75,11 @@ const WALKS: Record<string, HumanAnim['walk']> = {
 const MEETS = 4.6;
 /** So near, the head that is theirs is sent for (it shows from 3.6 m). */
 const KNOWN = 16;
+/** Those the train brought home who have no place of their own (data/town-people.ts): they are who walks the street. */
+export const WALK_HOME: readonly string[] = (() => {
+  const placed = new Set(PARTS.map((p) => p.who));
+  return ROSTER.filter((r) => !r.dead && !placed.has(r.name) && homeTalk(r.name)).map((r) => r.name);
+})();
 const boughtBy = (name: string | undefined): Bought | undefined => (name ? ROSTER.find((r) => r.name === name) : undefined);
 
 const _a = new THREE.Vector3();
@@ -115,6 +120,8 @@ export interface Folk extends Turns {
   waving: number;
   /** They have said their line to the drifter. */
   met?: boolean;
+  /** Home (stage 4): whoever walks the street is one of those the train brought, by their name in the book. */
+  who?: string;
   load?: THREE.Object3D;
 }
 
@@ -460,6 +467,7 @@ export class TownLife {
       a.speed = step > 0 ? pace : sidles > 0.15 ? sidles : 0;
       a.moveAngle = step > 0 || sidles <= 0.15 ? 0 : Math.atan2(sidle.x, sidle.z) - f.yaw;
       const dist = Math.hypot(px, pz);
+      if (f.who && dist < MEETS && Math.abs(p.y - f.pos.y) < 3 && !fight) this.meets(f, f.who);
       // far ones, and those out of the picture, are posed at a share of the frames
       const paced = (f.paced ??= new Pace(f.seed));
       const t = paced.step(dt, dist, f.pos, h.root, !!a.shelter);
@@ -471,11 +479,20 @@ export class TownLife {
   }
 
   /** A body for one who has none yet. */
+  private homes = 0;
   private clothe(f: Folk): void {
     const g = this.game;
+    // (for good, the first time they come out of a door once everybody is home: a new body is not made at every walk)
+    if (!f.part && !f.who && this.stage === 4 && this.homes < WALK_HOME.length) {
+      const { human } = f;
+      f.who = WALK_HOME[this.homes++]!;
+      f.met = f.faced = false;
+      f.human = f.anim = null;
+      if (human) disposeTree(human.root, [human.material]);
+    }
     if (!f.human) {
       const { part } = f;
-      const bought = boughtBy(part?.who);
+      const bought = boughtBy(part?.who ?? f.who);
       const own = bought ? clothes(bought) : lookFor(f.look);
       const wears = bought || part?.wears === undefined ? {} : own.female ? { coatCol: part.wears } : { shirt: part.wears };
       // (a child: a big head for the body, no whiskers, and nobody's working hat)
@@ -561,12 +578,7 @@ export class TownLife {
       a.play('wave');
     }
     // somebody who came up on that train, and knows who is passing: once, and not two at a time
-    const bought = level && near < MEETS && !f.met && !this.speaking && !g.rpg.talkPartner && !g.story?.director.scene ? boughtBy(part.who) : undefined;
-    if (bought) {
-      f.met = true;
-      const own = homeTalk(bought.name);
-      this.sayInStreet(f, own?.text ?? bought.line, bought.name, own?.id ?? null);
-    }
+    if (level && near < MEETS) this.meets(f, part.who);
     const waving = part.waves && g.time - f.waving < 3 && g.time >= f.waving;
     if (part.waves && !waving) a.stop('wave');
     f.yaw = turnToward(f.yaw, waving ? Math.atan2(p.x - f.pos.x, p.z - f.pos.z) : s.yaw, part.dance ? 12 : 5, dt);
@@ -595,6 +607,14 @@ export class TownLife {
     if ((this.frame + f.seed) % every === 0) a.update(dt * every);
     if (near < KNOWN && !f.faced && !this.facing && part.who) this.ownHead(f, part.who);
     f.human!.update?.(dt, g.gfx.camera, null);
+  }
+  /** One the train brought home has the drifter in front of them: their line, once, and not two at a time. */
+  private meets(f: Folk, who: string | undefined): void {
+    const g = this.game;
+    if (!who || f.met || this.speaking || g.rpg.talkPartner || g.story?.director.scene) return;
+    f.met = true;
+    const own = homeTalk(who);
+    this.sayInStreet(f, own?.text ?? boughtBy(who)!.line, who, own?.id ?? null);
   }
   private facing = false;
 
