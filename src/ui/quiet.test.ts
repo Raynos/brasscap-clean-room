@@ -1,18 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { deskIdle, hudShow, LINGER, QUEST_OPEN, type HudFacts } from './quiet-logic';
+import { learning, markUse, type Flags } from './moves-logic';
+import { barShown, hudShow, LINGER, mouseBy, QUEST_OPEN, sheetsShown, type BarFacts, type HudFacts } from './quiet-logic';
 
 const rest: HudFacts = { fight: false, hp: 100, hpMax: 100, stamina: 3, staminaMax: 3, sinceStir: Infinity, sinceQuest: Infinity };
 
 describe('a quiet HUD', () => {
-  it('keeps the desktop keys until both recent input and the last ability have settled', () => {
-    expect(deskIdle(3, 4, false, Infinity)).toBe(false);
-    expect(deskIdle(5, 4, true, Infinity)).toBe(false);
-    expect(deskIdle(5, 4, false, 0)).toBe(false);
-    expect(deskIdle(5, 4, false, LINGER - .01)).toBe(false);
-    expect(deskIdle(5, 4, false, LINGER)).toBe(true);
-    expect(deskIdle(5, 9, false, LINGER)).toBe(false);
-  });
-
   it('shows health only in a fight, when not full, or a moment after', () => {
     expect(hudShow(rest).bars).toBe(false);
     expect(hudShow({ ...rest, fight: true }).bars).toBe(true);
@@ -29,5 +21,58 @@ describe('a quiet HUD', () => {
     expect(hudShow({ ...rest, sinceQuest: 1 }).tracker).toBe('full');
     expect(hudShow({ ...rest, sinceQuest: QUEST_OPEN + 1 }).tracker).toBe('line');
     expect(hudShow({ ...rest, fight: true }).tracker).toBe('full');
+  });
+});
+
+describe('the moves and the sheet buttons', () => {
+  const road: BarFacts = { always: false, learning: false, fight: false, sinceMove: Infinity, sinceSheet: Infinity };
+
+  it('are away on the road', () => {
+    expect(barShown(road)).toBe(false);
+    expect(sheetsShown(road)).toBe(false);
+  });
+
+  it('come with a foe, a blow, a drawn gun or a key of theirs, and leave a while after', () => {
+    expect(barShown({ ...road, fight: true })).toBe(true);
+    expect(barShown({ ...road, sinceMove: 0 })).toBe(true);
+    expect(barShown({ ...road, sinceMove: LINGER - 0.01 })).toBe(true);
+    expect(barShown({ ...road, sinceMove: LINGER })).toBe(false);
+    // the sheets have nothing to do with a fight
+    expect(sheetsShown({ ...road, fight: true, sinceMove: 0 })).toBe(false);
+    expect(sheetsShown({ ...road, sinceSheet: 1 })).toBe(true);
+    expect(barShown({ ...road, sinceSheet: 1 })).toBe(false);
+  });
+
+  it('never leave when the settings say so, nor while somebody new is learning them', () => {
+    for (const f of [{ ...road, always: true }, { ...road, learning: true }]) {
+      expect(barShown(f)).toBe(true);
+      expect(sheetsShown(f)).toBe(true);
+    }
+  });
+
+  it('a loose mouse finds them by going where they stand', () => {
+    const W = 1728, H = 998, k = 1.08;
+    expect(mouseBy(W - 40, H - 40, W, H, k)).toBe('sheets');
+    expect(mouseBy(W - 340 * k, H - 50, W, H, k)).toBe('sheets');
+    expect(mouseBy(W / 2, H - 40, W, H, k)).toBe('bar');
+    expect(mouseBy(W / 2, H / 2, W, H, k)).toBeNull();
+    expect(mouseBy(W - 40, H / 2, W, H, k)).toBeNull();
+  });
+});
+
+describe('a move tried', () => {
+  const on = ['attack', 'dodge', 'jump'];
+
+  it('the bar stays for a new drifter until each move has been tried once, or the first quest is over', () => {
+    const f: Flags = {};
+    expect(learning(f, false, on)).toBe(true);
+    markUse(f, 'attack');
+    markUse(f, 'dodge');
+    expect(learning(f, false, on)).toBe(true);
+    expect(learning(f, true, on)).toBe(false);
+    markUse(f, 'jump');
+    expect(learning(f, false, on)).toBe(false);
+    // a skill come with a new blade is new again
+    expect(learning(f, false, [...on, 'sabre_whirl'])).toBe(true);
   });
 });

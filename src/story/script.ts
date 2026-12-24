@@ -13,7 +13,7 @@
 // "friend", "you".
 import { DOOR_TALK } from './door-talk';
 import { WANT_TALK } from './want-talk';
-import { GROWN_TALK, SMALL_TALK } from './small-talk';
+import { GROWN_TALK, HOME_TALK, SMALL_TALK } from './small-talk';
 import SECS from './secs.json';
 
 export interface ScriptLine {
@@ -640,6 +640,8 @@ export const SCRIPT: readonly ScriptLine[] = [
   L('103.01', 'player', 'low, to nobody, under the wind', "Eight cars. My partner Sam's chained in the first."),
   L('103.02', 'nettie', 'calling up through a window, urgent, hoarse', "You on the roof! The engine's up front! Move!"),
   L('103.03', 'hand', 'shouting over wind, eager', "Froze stiff, that one! I'm coming over!"),
+  // ------------------------------------------------------------ 104. Those the train brought home, in town
+  ...HOME_TALK.map((s) => L(...s)),
 ];
 
 const BY_ID: ReadonlyMap<string, ScriptLine> = new Map(SCRIPT.map((l) => [l.id, l]));
