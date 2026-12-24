@@ -36,6 +36,8 @@ export const LIFT = {
   high: [1.8, 3.2, 4.6, 6] as const,
   out: 0.5,
   turn: 0.045,
+  /** While it is fought for it hangs turned this far, rad: its whole side, with every window lit, is to whoever stands on the car behind. */
+  shows: 0.68,
   /** To the right of the train, where the sun is; her head is on the other side. */
   side: -1 as -1 | 1,
   size: 1.2,
@@ -143,6 +145,8 @@ export class QueenLift {
   private struck = 0;
   private waitT = 0;
   private up = 0;
+  /** How far it has come round to show them its windows, 0 to 1. */
+  private show = 0;
   /** How far she has dragged it off to the side after her last grip was torn, 0 to 1. */
   private drag = 0;
   private slip = 1e3;
@@ -173,9 +177,9 @@ export class QueenLift {
     // (she will not let go: she drags it out over the river)
     a.up = this.up + 2.6 * this.drag + 0.22 * sway * Math.sin(this.t * 0.9);
     a.out = LIFT.side * (LIFT.out * this.up + 3.4 * this.drag);
-    a.turn = -LIFT.side * LIFT.turn * this.up;
+    a.turn = -LIFT.side * (LIFT.turn * this.up * (1 - this.show) + LIFT.shows * this.show);
     a.roll = sway * (0.05 * Math.sin(this.t * 0.7) + LIFT.side * -0.06) + LIFT.side * -0.2 * this.drag;
-    if (this.up < 0.02 && this.drag < 0.02) a.up = a.out = a.turn = a.roll = 0;
+    if (this.up < 0.02 && this.drag < 0.02 && this.show < 0.02) a.up = a.out = a.turn = a.roll = 0;
   }
 
   private bring(foe: QueenFoe): QueenTail {
@@ -212,7 +216,7 @@ export class QueenLift {
       this.state = 'turn';
       this.rung = false;
       this.grips = 3;
-      this.up = this.drag = 0;
+      this.up = this.drag = this.show = 0;
       this.slip = 90;
       this.open = 0.9;
       this.shot = -1;
@@ -241,7 +245,7 @@ export class QueenLift {
       }
       this.place();
       // (the coach is ahead of the car they stand on, and up)
-      this.g.cam.director.cutTo(this.g.train.vehicles[LIFT.stand]!.yaw, 0.2);
+      this.g.cam.director.cutTo(this.g.train.vehicles[LIFT.stand]!.yaw + LIFT.side * 0.35, 0.18);
     },
   };
   private shot = -1;
@@ -421,6 +425,7 @@ export class QueenLift {
     const want = this.state === 'let' ? 0 : LIFT.high[this.grips]!;
     // (it drops as if let slip, and is caught)
     this.up += (want - this.up) * (1 - Math.exp(-dt * (this.state === 'let' ? 1.6 : 3.4)));
+    this.show += ((this.state === 'let' ? 0 : 1) - this.show) * (1 - Math.exp(-dt * 1.7));
     this.drag += ((this.state === 'last' ? 1 : 0) - this.drag) * (1 - Math.exp(-dt * (this.state === 'last' ? 0.35 : 1.8)));
     if (this.state === 'let') this.slip = Math.min(90, this.slip + dt * 26);
     this.hang();
@@ -445,7 +450,7 @@ export class QueenLift {
         this.mark.scale.setScalar(0.85 + 0.2 * Math.sin(this.t * 7) + 0.09 * this.struck);
       }
     }
-    if (this.state === 'let' && this.up < 0.03 && this.drag < 0.02) this.end();
+    if (this.state === 'let' && this.up < 0.03 && this.drag < 0.02 && this.show < 0.02) this.end();
   }
 
   /** For whoever does not turn the view themselves: to what is to be shot at. */
@@ -655,7 +660,7 @@ export class QueenLift {
       Object.assign(last.aloft, { up: 0, out: 0, turn: 0, roll: 0 });
       last.node.visible = true;
     }
-    this.up = this.drag = 0;
+    this.up = this.drag = this.show = 0;
     this.hang();
     this.disarm();
     if (this.mark) {

@@ -505,7 +505,7 @@ export class QueenHunt implements System {
     this.call(m);
     // (standing on the trestle too: with the errand written over it nobody was told to jump her tail)
     if (this.lift.state === 'last') this.job('Ring the brass on the caboose');
-    else if (this.lift.state === 'held') this.job(this.lift.target ? 'Shoot her where she is torn open' : 'She is slipping. Keep your feet');
+    else if (this.lift.state === 'held') this.job(this.lift.target ? 'Shoot where her coil glows' : 'She is slipping. Keep your feet');
     else if (this.stood && !m.busy && !this.brass.called() && !(m.burrowed && (m.mem.phase ?? 1) >= 4)) this.job('Finish her while she is out of the river');
     else if (m.burrowed && (m.mem.phase ?? 1) >= 4) this.job('She is going round the train. Turn about');
     else this.job(m.burrowed ? null : this.todo(m, m.body instanceof QueenFoe ? m.body.lunge : 0));
@@ -785,7 +785,7 @@ export class QueenHunt implements System {
   /** Out in the open too nobody stands in her head: it lies across the car, so the way off is along it. */
   private clear(m: Mob, yaw: number): void {
     const foe = m.body;
-    if (!(foe instanceof QueenFoe) || foe.act?.kind !== 'slam' || foe.lunge < 0.9) return;
+    if (!(foe instanceof QueenFoe) || foe.act?.kind !== 'slam' || foe.lunge < 0.5) return; // (before she is down: the lens is not for an instant between her jaws)
     const pl = this.g.player;
     this.node.worldToLocal(_v.copy(pl.pos));
     if (Math.abs(_v.y - foe.mark.y) > 2) return;
