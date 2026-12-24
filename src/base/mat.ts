@@ -609,7 +609,10 @@ export function terrainNode(): THREE.Material {
       const chips = D(q.div(6.1).add(0.37)).toVar();
       const grit = D(q.div(1.7).add(0.11)).toVar();
       const some = smoothstep(0.42, 0.6, N(grainUv.div(6.3).add(0.2)).g).toVar();
-      const slab = some.mul(0.5).add(0.5).mul(k).toVar();
+      // (how squarely the wall's own two ways, along and up, lie on this triangle: on one that leans and turns away from both
+      // the flakes were drawn out into streaks)
+      const square = select(n.y.greaterThan(0.6), float(1), smoothstep(0.42, 0.68, max(abs(n.x), abs(n.z)))).toVar();
+      const slab = some.mul(0.5).add(0.5).mul(k).mul(square).toVar();
       rock.mulAssign(chips.g.sub(0.5).mul(0.34).mul(slab).add(1));
       const under = chips.g.sub(D(q.add(vec2(0.02, 0.055)).div(6.1).add(0.37)).g).toVar();
       rock.mulAssign(under.mul(0.95).mul(slab).add(1).clamp(0.5, 1.45));
@@ -626,7 +629,7 @@ export function terrainNode(): THREE.Material {
         const a = D(h.div(1.7)).toVar();
         const step2 = a.g.sub(D(h.add(vec2(0.011, 0.02)).div(1.7)).g);
         const sand = N(grainUv.div(0.31)).b.sub(N(grainUv.add(vec2(0.004, 0.006)).div(0.31)).b);
-        const bareHere = some.mul(0.65).add(0.35).mul(kk).toVar();
+        const bareHere = some.mul(0.65).add(0.35).mul(kk).mul(square).toVar();
         rock.mulAssign(step2.mul(0.8).add(a.g.sub(0.5).mul(0.24)).mul(bareHere).add(sand.mul(smoothstep(0.4, 0.62, chips.b).mul(0.5).add(0.12)).mul(kk)).add(1).clamp(0.55, 1.5));
         rock.mulAssign(mix(vec3(1), vec3(0.58, 0.48, 0.54), a.r.mul(bareHere).mul(0.55)));
         faces.addAssign(vec2(sin(a.g.mul(17)).mul(0.5), a.g.sub(0.5)).mul(0.5).mul(bareHere));
@@ -925,7 +928,7 @@ export function terrainNode(): THREE.Material {
     const leans = mix(up, n.y, 0.65).toVar();
     // (and by the rounded one too, off the roads: a level triangle at a wall's foot lay there bare and pale among the
     // stones of its neighbours, like a sheet of glass)
-    const byFacet = smoothstep(0.36, 0.5, leans).mul(fall(0.84, 0.93, leans));
+    const byFacet = smoothstep(0.36, 0.5, leans).mul(fall(0.86, 0.955, leans));
     const byLand = smoothstep(0.36, 0.5, up).mul(fall(0.85, 0.94, up)).mul(smoothstep(0.55, 0.7, n.y)).mul(float(1).sub(w.min(1))).mul(0.9);
     const rubble = max(byFacet, byLand).mul(smoothstep(0.02, 0.2, flatness)).mul(wild).mul(smoothstep(0.05, 0.3, skyVis)).toVar();
     scree.assign(rubble);
@@ -964,7 +967,7 @@ export function terrainNode(): THREE.Material {
       });
       look.mulAssign(mix(vec3(1), vec3(0.74, 0.66, 0.74), run));
       look.mulAssign(mix(vec3(1), vec3(1.22, 1.14, 1.04), fall(0.3, 0.42, chute)));
-      alb.assign(mix(alb, mix(from.mul(1.12), alb.mul(1.08), max(channel.mul(0.55), byLand.sub(byFacet).clamp(0, 1).mul(0.85))).mul(look), rubble.mul(0.92)));
+      alb.assign(mix(alb, mix(from.mul(1.12), alb.mul(1.08), max(channel.mul(0.85), byLand.sub(byFacet).clamp(0, 1).mul(0.85))).mul(look), rubble.mul(0.92)));
     });
     });
     const worked = float(0).toVar();
