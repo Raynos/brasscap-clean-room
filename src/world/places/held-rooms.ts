@@ -941,8 +941,9 @@ export function bank(c: RoomCtx): void {
     c.light(1.6, fl + 1.9, -2.6, 5, 0.6, 0);
   } else {
     clockOn(m, 0, fl + 2.75, zb + 0.03);
-    shadeLamp(m, -0.75, fl + 2.2, CZ + 0.1, top);
-    c.light(-0.75, fl + 2.05, CZ + 0.3, 7, 1.2);
+    // (well out over the floor and higher than the board: hung before it, its glow washed the word out)
+    shadeLamp(m, -2.05, fl + 2.45, CZ + 0.75, top);
+    c.light(-2.05, fl + 2.3, CZ + 0.75, 7.5, 1.3, 0.6);
     shadeLamp(m, 1.75, fl + 2.35, -6.6, top, 0x3a3a34);
     c.light(1.75, fl + 2.2, -6.6, 6, 1.0);
     rug(m, 0.2, fl, -2.5, 1.5, 3.2, 0x2f4a5a, 0xc8a868);

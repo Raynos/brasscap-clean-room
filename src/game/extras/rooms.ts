@@ -7,7 +7,7 @@ import { someone, townSettled } from '../../chars/folk/town';
 import { HumanAnim } from '../../chars/humanAnim';
 import type { HumanLook } from '../../chars/humanoid';
 import { lookFor } from '../../chars/looks';
-import { FINDS, GONE, TELLERS, THANKS, type Room } from '../../story/door-talk';
+import { doorLine, FINDS, GONE, TELLERS, THANKS, type Room } from '../../story/door-talk';
 import { ROOM_MARKS, WORK_SPOTS, type RoomMark } from '../../world/places/spots';
 import { getItem } from '../data';
 import * as D from '../data/doors';
@@ -126,7 +126,7 @@ export class Rooms {
     return ROOM_MARKS.find((m) => m.id === id && (!m.when || this.g.world.dresser.now(m.when)));
   }
 
-  private say(name: string, lines: string[], choices: Choice[] = []): void {
+  private say(name: string, lines: (string | { id: string; text: string })[], choices: Choice[] = []): void {
     this.g.rpg.panels.openAside(name, lines, choices.length ? [...choices, { label: 'Not now', choose: () => {} }] : []);
   }
 
@@ -144,7 +144,7 @@ export class Rooms {
     const { g } = this;
     const lines = D.speak(g.state.save, room, this.stage);
     if (!lines.length) return;
-    this.say(TELLERS[room].name, lines, this.offers(room));
+    this.say(TELLERS[room].name, lines.map((text) => ({ text, id: doorLine(TELLERS[room].who, text) })), this.offers(room));
     requestSave(g);
   }
 

@@ -18,7 +18,7 @@ export const BANK: Omit<RoomDef, 'build'> = {
   flue: [4.02, -5.98],
   fill: [0.74, 0.5],
   worn: { curtain: undefined, wall: 0x8c8572, dado: 0x4e504c, trim: 0x4e4036, floor: 0x6a5a4a, ceiling: 0x786c5a, fill: [0.4, 0.36] },
-  mending: { wall: 0x9a927c, trim: 0x54382a, floor: 0x72584a, fill: [0.44, 0.44] },
+  mending: { curtain: undefined, wall: 0x9a927c, trim: 0x54382a, floor: 0x72584a, fill: [0.44, 0.44] },
 };
 
 export const ASSAY: Omit<RoomDef, 'build'> = {

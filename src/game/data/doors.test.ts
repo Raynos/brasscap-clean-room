@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DOOR_TALK, FINDS, TELLERS, THANKS, type Room } from '../../story/door-talk';
 import { ROSTER } from '../../story/roster';
-import { SCRIPT } from '../../story/script';
+import { SCRIPT, VOICES } from '../../story/script';
 import { buildPins } from '../../ui/mappins';
 import { newGame } from '../rules/player-state';
 import { getItem } from './index';
@@ -18,8 +18,11 @@ describe('the rooms off Main Street', () => {
   it('every line has a number of its own, none of them the script’s, and is short', () => {
     const ids = DOOR_TALK.map((l) => l[0]);
     expect(new Set(ids).size).toBe(ids.length);
-    const taken = new Set(SCRIPT.map((l) => l.id));
-    expect(ids.filter((id) => taken.has(id))).toEqual([]);
+    // (in the script too, once each: the recorder and the voices look there)
+    const all = SCRIPT.map((l) => l.id);
+    expect(new Set(all).size).toBe(all.length);
+    expect(DOOR_TALK.filter(([id, who, , text]) => !SCRIPT.some((l) => l.id === id && l.who === who && l.text === text))).toEqual([]);
+    for (const r of ROOMS) expect(VOICES[TELLERS[r].who]).toBe(TELLERS[r].name);
     expect(new Set(DOOR_TALK.map((l) => l[3])).size).toBe(DOOR_TALK.length);
     expect(DOOR_TALK.filter((l) => l[3].length > 110).map((l) => l[0])).toEqual([]);
   });

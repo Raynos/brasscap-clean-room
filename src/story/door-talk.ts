@@ -1,6 +1,6 @@
 // What is said and read in the rooms off Main Street (game/extras/rooms.ts): whoever is in each has something to say at
 // each of the town's four stages, and something about what the drifter has done. Numbered from 95 on, where the small talk
-// stops. Not in the script (script.ts) until somebody records them: till then they are words on the screen only.
+// stops, and part of the script (script.ts): words on the screen until somebody records them.
 //
 // Nothing here imports anything of the running game.
 import type { Stage } from '../game/data/town-stages';
@@ -49,7 +49,7 @@ export const TELLERS: Readonly<Record<Room, Part>> = {
       ['bath', 'dry, amused', "You've left half the canyon in my bath."],
       ['bed', 'dry, kind', 'You slept. I had them walk the mules round by the livery.'],
       ['raid', 'level, grateful', "You kept them off my porch. The paint wasn't even dry."],
-      ['letter', 'soft, plain', 'That one in seven? I dust it. It is somebody’s.'],
+      ['letter', 'soft, plain', "That one in seven? I dust it. It is somebody's."],
     ],
   },
   bank: {
@@ -227,3 +227,6 @@ export const DOOR_TALK: readonly (readonly [id: string, who: Teller, mood: strin
   });
   return out;
 })();
+
+/** The script's number for these words in this mouth. */
+export const doorLine = (who: Teller, text: string): string => DOOR_TALK.find((l) => l[1] === who && l[3] === text)![0];

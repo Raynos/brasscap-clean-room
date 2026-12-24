@@ -711,9 +711,10 @@ export class Panels {
     this.show(was === null);
   }
 
-  openAside(name: string, lines: string[], choices: Aside['choices'] = []): void {
+  /** `lines`: words, or a line of the script by its number, which is heard once it is recorded. */
+  openAside(name: string, lines: readonly (string | { id: string; text: string })[], choices: Aside['choices'] = []): void {
     if (this.isOpen || !this.mayOpen('quests')) return;
-    this.openDialogue({ npc: 'passer', lines: lines.map(text => ({ who: 'passer', text })), offers: [], turnIns: [] },
+    this.openDialogue({ npc: 'passer', lines: lines.map(l => typeof l === 'string' ? { who: 'passer', text: l } : { who: 'passer', ...l }), offers: [], turnIns: [] },
       () => {}, { name, choices });
   }
 
