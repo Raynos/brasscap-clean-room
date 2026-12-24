@@ -4,6 +4,7 @@
 //     [--secs=4] [--screen=small|phone1|mac|phone] [--slow=1] [--uncapped] [--times=1] [--shots]
 //     [--settle=3]    seconds before the first count; the phone's number (docs/v3/build/phone-budget.md) is counted from 40 on
 //     [--names[=30]]  time by function (build with `npx vite build --minify false`)
+//     [--first]       the walk is counted the first time it is gone, with what is met there for the first time
 //     [--waste]       bytes a frame by function
 //     [--ab='a|b|..'] page code run before each go at a spot, in turn, twice round: switches compared on one page
 //     [--trace]       what the page's main thread does outside its script: style, layout, paint, GC
@@ -84,7 +85,7 @@ try {
         await sleep(2000);
         // the same stretch for every way of it, and once before any: what it meets there is compiled by then
         const walk = async () => { await place(); await sleep(700); await P.eval('__bc.input.inject.move(0, 1), 1'); };
-        if (what === 'walk') { await walk(); await sleep(secs * 1000 + 500); }
+        if (what === 'walk' && !has('first')) { await walk(); await sleep(secs * 1000 + 500); }
         if (what === 'ride') {
           await P.eval(`(async () => { const g = __bc.game, p = g.player.pos; g.horse.warp(p.x + 1.4, p.y, p.z, ${yaw}); for (let i = 0; i < 12 && !g.horse.mounted; i++) { await new Promise((r) => setTimeout(r, 300)); if (!g.horse.mounted) __bc.input.inject.tap('mount'); } __bc.input.inject.move(0, 1); return 1; })()`);
           await sleep(1500);

@@ -31,9 +31,13 @@ VOX = "--model ~/projects/weights/store/voxcpm2-mlx"
 TAKES = {"vox": 3, "drama": 3}
 # the quests whose words are final: only these are listened to, recorded and cut
 QUESTS = (*range(1, 15), *range(21, 36), *range(41, 45), *range(51, 58), *range(61, 64), *range(71, 104))
-# what is recorded first: the ending's new lines (99); the story; then the rooms off Main Street and the new lines of the first minutes (103), the Assay Office (97) after the rest, what is said over things bought (100) and along the road (102); then small talk
+# what is recorded first: the ending's new lines (99); the story, and the new lines of the first minutes (103) with it; then the rooms off Main Street, the Assay Office (97) after the rest, what is said over things bought (100) and along the road (102); then small talk
 def turn(n):
-    return -1 if n == 99 else 0 if n < 71 else 1 if n in (95, 96, 98, 103) else 2 if n == 97 else 3 if n in (100, 102) else 9
+    return -1 if n == 99 else 0 if n < 71 or n == 103 else 1 if n in (95, 96, 98) else 2 if n == 97 else 3 if n in (100, 102) else 9
+
+
+# those without whom the names at the Halt would be half read: whole, and before anybody else, their main quests first
+FIRST = ("larkin", "sam", "sato", "nettie")
 
 
 # (words that wait for something)
@@ -44,7 +48,7 @@ ROOM = {"4.11": 1.6, "5.20": 3.1, "8.10": 2.45, "9.10": 2.5, "12.32": 3.9, "12.3
         "102.01": 4.5, "102.02": 6, "102.04": 4.5, "102.05": 2.8, "102.41": 2.8}
 # (the ending: a name and its answer are over before the next name)
 ROOM |= {f"99.{n:02}": 0.9 for n in (*range(1, 15), 48)} | {f"99.{n}": 1.7 for n in range(24, 30)} | {f"99.{n}": 1.9 for n in range(40, 48)}
-ROOM |= {"99.20": 3.5, "99.21": 3.5, "99.22": 2, "99.23": 3.9, "99.30": 3.2, "99.31": 2.6}
+ROOM |= {"99.20": 3.5, "99.21": 3.5, "99.22": 2, "99.23": 3.9, "99.30": 3.2, "99.31": 2.6, "103.02": 3.3}
 # (what a model is told instead of the script's own direction, where that took somebody out of their voice or their shot)
 HOW = {"5.21": "low, warm, slow, pleased", "9.10": "quick and low, sweet", "9.22": "calm, plain, slow", "12.43": "low, quiet, very slow", "13.05": "low, thoughtful, slow",
        "13.30": "low, even, slow, reading a name", "13.35": "low, even, slow and clear, reading a name", "13.51": "low, calm, plain, slow", "23.03": "low, flat, a question", "41.01": "dry, slow, very clear", "41.02": "low, dry, unhurried"}
@@ -53,18 +57,20 @@ HOW = {"5.21": "low, warm, slow, pleased", "9.10": "quick and low, sweet", "9.22
 # ("28.20" is whispered and has no pitch; Wicks is only low and quiet in 21.21 and 30.21)
 PITCH_OK = {"24.02", "28.21", "33.02", "31.02", "31.04", "32.20", "34.20", "28.20", "21.21", "30.21"}
 # one word heard wrong in every take, by one sound: "set a Mass" for "said a Mass"
-NEARLY = {"33.20"}
+# (and "mine the jail" for "mind the jail", where nobody's mouth makes a difference)
+NEARLY = {"33.20", "3.04"}
 # (asked for again though a take of it is in the game)
 AGAIN = {"33.20"}
-# (made with a voice, or a spelling, that was thought better of)
-OTHER_VOICE = {"drama-20/99_11", "drama-20/99_47"}
+# (made with a voice that was thought better of)
+OTHER_VOICE = {"drama-20/99_11"}
 # (how a line is spelled for the model, where it stumbles over the script's own spelling)
-SPELL = {"33.20": "He rests. I said, a Mass, for him. Someone should have, the first time.", "99.47": "Will Sorely."}
+SPELL = {"33.20": "He rests. I said, a Mass, for him. Someone should have, the first time."}
 # said so much faster in the cut, at the same pitch: every take was a little longer than its shot
 TEMPO = {"9.10": 1.15, "13.05": 1.08, "99.30": 1.05}
 # (Ada reads eight more names just as she reads the others; and a teacher calls six in a coach that hangs in the air)
 HOW |= {f"99.{n}": "low, even, slow, reading a name" for n in range(40, 47)} | {"99.47": "low, even, slow, softer, reading a name"}
 HOW |= {"99.23": "frightened, holding himself steady for the others, firm"} | {f"99.{n}": "calling out a name, frightened, holding himself steady" for n in range(24, 30)}
+HOW |= {"12.42": "easy, warm, unhurried", "12.45": "brisk, warm, every word clear"}
 LOUD = re.compile(r"\bloud\b|shout|yell|bellow|whoop|brassy|big, flat|urgent")
 
 
@@ -163,7 +169,8 @@ def jobs(kind, rnd="1", *who):
         r = {"id": l["file"], "ref": str(wav)}
         # a direction is how, not what: the business after a semicolon stays off the page
         mood = re.split(r"[;:]", l["mood"])[0].strip()
-        first[l["file"]] = (turn(int(l["id"].split(".")[0])), met(l["voice"]), l["voice"])
+        n, v = int(l["id"].split(".")[0]), l["voice"]
+        first[l["file"]] = (-2, FIRST.index(v), "", not (n < 15 or n > 70)) if v in FIRST else (turn(n), met(v), v, False)
         rows.append({**r, "text": l["text"], "instruct": HOW.get(l["id"], mood)} if kind == "vox" else {**r, "text": f"[{HOW.get(l['id'], mood)}] {SPELL.get(l['id'], l['text'])}", "ref_text": warm})
     if kind == "drama":
         # (hours of it: a part at a time, so that others get their turn at the model between)
@@ -178,8 +185,9 @@ first_of = lambda r: f"{Path(r['ref']).stem.split('__')[0]}:{r['id'].split('_')[
 def parts(rnd, rows):
     """The lines that have not all their takes yet, PART at a time: tools/voice/queue.sh runs them till it says there are none."""
     out, seed = OUT / f"drama-{rnd}", int(rnd) * 10 + 1
-    # (small talk and the rooms: two takes; the ending: four)
-    takes = lambda r: 4 if (n := int(r["id"].split("_")[0])) == 99 else 2 if n > 70 else TAKES["drama"]
+    # (the ending: four takes; whoever is wanted first: three; the others two, and what fails is said again)
+    early = {ref(w)[0].name for w in FIRST}
+    takes = lambda r: 4 if r["id"].startswith("99_") else TAKES["drama"] if Path(r["ref"]).name in early else 2
     left = [r for r in rows if not all((out / f"{r['id']}__t{seed + t}.wav").exists() for t in range(takes(r)))]
     if not left:
         print("QUEUE EMPTY")
@@ -195,7 +203,7 @@ def parts(rnd, rows):
 ONES = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
 TENS = "zero ten twenty thirty forty fifty sixty seventy eighty ninety".split()
 # the same sounds, spelled another way by the listener
-SAME = {"hear": "here", "mckay": "mackay", "krantz": "kranz", "sorely": "sorley", "wyrm": "worm", "wyrms": "worms", "spoor": "spore", "reata": "riata", "riatta": "riata", "matteo": "mateo", "wen": "when", "crowe": "crow", "seto": "sato", "alright": "all right", "practicing": "practising", "pharaoh": "faro", "scattergun": "scatter gun", "longrope": "long rope", "lampposts": "lamp posts", "grey": "gray", "ok": "okay",
+SAME = {"hear": "here", "mckay": "mackay", "krantz": "kranz", "soorley": "sorley", "wyrm": "worm", "wyrms": "worms", "spoor": "spore", "reata": "riata", "riatta": "riata", "matteo": "mateo", "wen": "when", "crowe": "crow", "seto": "sato", "alright": "all right", "practicing": "practising", "pharaoh": "faro", "scattergun": "scatter gun", "longrope": "long rope", "lampposts": "lamp posts", "grey": "gray", "ok": "okay",
         "li": "lee", "bored": "board", "past": "pass", "mahob": "ma hobb", "mahab": "ma hobb", "mahop": "ma hobb",
         "crowes": "crows", "patience": "patients", "mourning": "morning", "u": "you", "wens": "when", "breaks": "brakes", "ore": "or", "pym": "pim", "pyms": "pims", "underholt": "underhalt",
         "armour": "armor", "ive": "i", "silvester": "sylvester", "sing": "singh", "kentamori": "kenta mori", "em": "him", "ten": "tin", "wrote": "rode", "jinglebobs": "jingle bobs", "wyrmlings": "wormlings", "hisself": "his self", "ha": "", "pas": "pause", "witch": "which", "woodpile": "wood pile"}
@@ -217,7 +225,7 @@ def norm(s):
     s = re.sub(r"\$(\d+)", r"\1 dollars", s)
     s = re.sub(r"[-–—:]", " ", s)
     s = re.sub(r"\d+", lambda m: f" {words(int(m.group()))} ", s)
-    return " ".join(SAME.get(w, w) for w in re.sub(r"[^a-z0-9 ]", "", s).replace("a round", "around").split()).split()
+    return " ".join(SAME.get(w, w) for w in re.sub(r"[^a-z0-9 ]", "", s).replace("a round", "around").replace("mags as whiskey", "magss whiskey").split()).split()
 
 
 def errors(a, b):

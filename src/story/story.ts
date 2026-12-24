@@ -5,6 +5,8 @@
 //
 // GameLens is the only thing here that touches the camera. The Solid lane's
 // camera director replaces that one class.
+import { FarmRaid } from './raid';
+import { requestSave } from '../game/extras/common';
 import * as THREE from 'three';
 import { disposeTree } from '../render/dispose';
 import { bus } from '../core/events';
@@ -36,7 +38,7 @@ import { heldSecs } from './held';
 import { scriptLine } from './script';
 import { DialogueMotion } from '../chars/dialogueMotion';
 import { comesOn } from '../chars/folk/cast';
-import { castAhead, linesAhead } from './ahead';
+import { castAhead, countRest, linesAhead, REST_AT } from './ahead';
 import { HEARD, idleTalk, scriptIds } from './heard';
 import { callAt } from './roll';
 import { readyLines, speak } from './voices';
@@ -138,6 +140,8 @@ export class Story implements System, Stage {
   private ending = 0;
   private signalled = false;
   private rollFrom = -1;
+  /** The second half of the count's names has been sent for. */
+  private restAsked = false;
   private held = false;
   private booted = false;
   private jimShown = false;
@@ -216,6 +220,7 @@ export class Story implements System, Stage {
     });
   }
   private wantName = false;
+  private readonly raid = new FarmRaid();
   /** Ada has paid for all of it, and the street has not been seen yet. */
   private wantHome = false;
   private dropping = false;
@@ -268,9 +273,10 @@ export class Story implements System, Stage {
   }
 
   /** What to press, for this player's hands. */
-  keyName(a: 'dodge' | 'mount' | 'jump'): string {
+  keyName(a: 'dodge' | 'mount' | 'jump' | 'move'): string {
     const touch = hintDevice(input.device, this.g.hud.root) === 'touch';
     if (a === 'jump') return touch ? 'Tap the tall arrow to jump' : input.device === 'pad' ? 'Press A to jump' : 'Press Space to jump';
+    if (a === 'move') return touch ? 'Left thumb walks, right thumb looks' : input.device === 'pad' ? 'Left stick walks, right stick looks' : 'W A S D to walk, Shift to run, the mouse to look';
     if (a === 'dodge') return touch ? 'Tap the double arrow to roll' : input.device === 'pad' ? 'Press B to roll' : 'Press C to roll';
     return touch ? 'Tap Mount' : input.device === 'pad' ? 'Mount' : 'Press V beside the bay';
   }
@@ -728,6 +734,8 @@ export class Story implements System, Stage {
     // (the roll keeps the scene's own time, so a skip takes it along)
     if (this.rollFrom >= 0) {
       const on = this.director.scene?.id === 'count' && !this.director.tapped;
+      if (on && !this.restAsked && this.director.t >= REST_AT) this.ready(countRest());
+      this.restAsked = on && this.director.t >= REST_AT;
       this.page.roll(on ? this.director.t : null, this.name);
       // the names that are said: they are on the screen already, so there is no subtitle
       const say = on ? (callAt(this.director.t).call?.say ?? null) : null;
@@ -880,6 +888,7 @@ export class Story implements System, Stage {
       if (id && !this.seen(id)) return this.insert(id);
     }
     this.walkHome();
+    this.raid.update(g, this.step('mq02') === 4 && !this.director.scene, dt);
     this.fight.update(g.mobs.list, g.player.pos, dt);
     this.heldUp(dt);
     if (!this.calm(dt)) return;
@@ -997,7 +1006,7 @@ export class Story implements System, Stage {
         g.duels.soon('act_duel_dandy_jim');
       }
     }
-    if (this.jimShown && this.step('mq01') === 5 && !this.seen('hat') && !this.director.scene && g.player.grounded && this.jimFaces()) this.play('hat');
+    if (this.jimShown && this.step('mq01') === 5 && !this.seen('hat') && !this.director.scene && g.player.grounded && this.jimFaces() && this.jimSeen()) this.play('hat');
     if (!want && this.jimShown && !this.director.scene && !this.jimSeen()) {
       this.jimShown = false;
       this.cast.off('jim');
@@ -1005,7 +1014,7 @@ export class Story implements System, Stage {
   }
 
   private jimStreet = false;
-  /** Would he be seen to go? */
+  /** Is he before the lens? Then he is not taken away; and only then does he shoot (somebody who looked at a shop heard a shot and never knew whose). */
   private jimSeen(): boolean {
     const p = this.cast.get('jim')?.root.position;
     if (!p) return false;
@@ -1107,6 +1116,8 @@ export class Story implements System, Stage {
     this.sheet(true);
     const n = await this.page.book(this.name);
     g.state.setFlag('name', n);
+    // (signed is signed: opened again before the next save, Amos asked for it a second time)
+    requestSave(g);
     this.sheet(false);
     bus.emit('toast', { text: `Amos writes: ${n}`, kind: 'quest' });
   }

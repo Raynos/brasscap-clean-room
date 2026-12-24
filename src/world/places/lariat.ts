@@ -2,6 +2,7 @@
 // of the face, forked where a loop will catch, a red rag tied in the fork so
 // it shows from below; and a little cairn at the foot where you stand to
 // throw. One look and a player knows the next one.
+import { fieldStone } from '../props/nature';
 import type { MeshBuilder } from '../../chars/build';
 import { shade } from '../../chars/build';
 import { hash1 } from '../../core/noise';
@@ -53,7 +54,7 @@ function snag(m: MeshBuilder, h: number, lean: [number, number], seed: number): 
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * 6.28 + seed;
     const r = 0.45 + 0.2 * hash1(seed + i * 7);
-    m.blob(Math.cos(a) * r - lx * 0.35, 0.08, Math.sin(a) * r - lz * 0.35, 0.3 + 0.12 * hash1(i + seed), 0.2, 0.26, 5, 3, i % 2 ? STONE : STONE_D, 0);
+    fieldStone(m, Math.cos(a) * r - lx * 0.35, 0.08, Math.sin(a) * r - lz * 0.35, 0.3 + 0.12 * hash1(i + seed), 0.2, 0.26, i % 2 ? STONE : STONE_D);
   }
 }
 
@@ -83,7 +84,7 @@ function anchor(d: Dresser, a: LariatAnchor, i: number, keep: KeepOut[]): void {
       const rad = 0.42 - r * 0.1;
       for (let k = 0; k < n; k++) {
         const an = (k / n) * 6.28 + r * 0.7;
-        m.blob(Math.cos(an) * rad, y + 0.1, Math.sin(an) * rad, 0.2 - r * 0.02, 0.12, 0.18 - r * 0.02, 5, 3, (k + r) % 2 ? STONE : STONE_D, 0);
+        fieldStone(m, Math.cos(an) * rad, y + 0.1, Math.sin(an) * rad, 0.2 - r * 0.02, 0.12, 0.18 - r * 0.02, (k + r) % 2 ? STONE : STONE_D);
       }
       y += 0.19;
     });
@@ -111,7 +112,7 @@ function perch(d: Dresser, keep: KeepOut[]): void {
       for (const s of [-1, 1]) for (let k = 0; k < Math.min(2, 3 - c); k++) stone(c * 9 + 4 + k * 2 + s, s * (0.66 + c * 0.02), sy, -0.18 + k * 0.42, Math.PI / 2);
     }
     m.cyl(0, -0.3, -0.03, 0.02, 0.74, 0.7, 11, shade(STONE, 0.72), 0);
-    if (!fireRing(m, 0, -0.03, 0, 0.85)) for (let k = 0; k < 7; k++) m.blob(Math.cos(k * 0.9) * 0.42, 0.04, Math.sin(k * 0.9) * 0.42, 0.16, 0.11, 0.14, 5, 3, k % 2 ? STONE_D : shade(STONE_D, 0.7), 0);
+    if (!fireRing(m, 0, -0.03, 0, 0.85)) for (let k = 0; k < 7; k++) fieldStone(m, Math.cos(k * 0.9) * 0.42, 0.04, Math.sin(k * 0.9) * 0.42, 0.16, 0.11, 0.14, k % 2 ? STONE_D : shade(STONE_D, 0.7));
     cup(m, -0.62, -0.02, -0.42, 2.2, true);
     // a bedroll along the bench, a canteen by its head
     m.push().translate(-1.42, -0.4, 0.1).rotate(0, 0.12, Math.PI / 2);

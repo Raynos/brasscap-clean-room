@@ -106,3 +106,12 @@ describe('happenings: placement', () => {
     expect(bad).toEqual([]);
   });
 });
+
+it.skipIf(!hf)("counts whoever falls round Hester's farm as Telegraph Hill's, to the edge of the mesa", () => {
+  const off: string[] = [];
+  for (const [x, z] of [[142, 72], [150, 90], [137, 89], [122, 98], [108, 68], [134, 75], [150, 104], [152, 114], [150, 122], [160, 110]] as const) {
+    const r = regions!.at({ x, y: hf!.heightAt(x, z), z });
+    if (r !== 'telegraph_hill') off.push(`(${x}, ${z}): ${r}`);
+  }
+  expect(off).toEqual([]);
+});

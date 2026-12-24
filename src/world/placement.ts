@@ -56,7 +56,7 @@ export function construct(input: ReturnType<typeof survey>, progress: (f: number
   const batches = d.batches();
   return {
     meshes, batches, count: d.count, kinds, portals, spans, mouths: lighting.uMouths.value.toArray(),
-    lamps: d.lamps, fires: d.fires, aprons: d.aprons, stock: d.stock, signs: signs.commands, solids: solids.list, stagedSolids: d.stagedSolids,
+    lamps: d.lamps, fires: d.fires, stagedFires: d.stagedFires, aprons: d.aprons, stock: d.stock, signs: signs.commands, solids: solids.list, stagedSolids: d.stagedSolids,
     // (which of the solids go at the first stage, by their place in the list: dress.ts `stampOnly`)
     passing: d.passing.map((s) => solids.list.indexOf(s as Solid)),
     placed: d.packs.placed.map(({ def, ...p }) => p),

@@ -438,6 +438,8 @@ export class QuestLog implements IQuestLog {
       const beat = beatOf(d.progress, npcId);
       if (beat.length) {
         conv.lines.push(...beat);
+        // (told for the first time, it is no moment for his wares: ask him again)
+        if (owed?.has(d.id) || this.talkTarget(d) === npcId) delete conv.shop;
         break;
       }
     }
@@ -477,7 +479,9 @@ export class QuestLog implements IQuestLog {
     this.bump();
     bus.emit('quest:accepted', { questId: def.id });
     bus.emit('toast', { text: `New quest: ${def.name}`, kind: 'quest' });
-    bus.emit('banner', { title: def.name, sub: def.kind === 'main' ? 'Main quest accepted' : def.kind === 'bounty' ? 'Bounty taken' : 'Quest accepted' });
+    // (the first of all is there from the first picture, and its name comes up over the black at the end of the ride:
+    // the card stood in front of the first of them as he struck)
+    if (def.id !== 'mq01') bus.emit('banner', { title: def.name, sub: def.kind === 'main' ? 'Main quest accepted' : def.kind === 'bounty' ? 'Bounty taken' : 'Quest accepted' });
     this.scripts(def.onAccept);
     this.settle(def.id);
   }
@@ -726,6 +730,14 @@ export class QuestLog implements IQuestLog {
   private inRegion(pos: V3, region: string): boolean {
     if (this.regionAt) return this.regionAt(pos) === region;
     return this.region === region || nearestPoi(pos)?.region === region;
+  }
+
+  /** Is a job under way that counts these? (Then no poster counts them aloud beside it: "1/3" and "1/8" for one coyote.) */
+  counting(defId: string): boolean {
+    return this.activeIds().some((id) => {
+      const o = this.current(id)?.o;
+      return o?.type === 'kill' && enemyMatches(o.enemy, defId);
+    });
   }
 
   private onKill(defId: string, pos: V3): void {

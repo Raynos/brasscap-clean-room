@@ -15,6 +15,9 @@ export function previewSlot(slot: readonly (string | null)[]): boolean {
   return titleSlot(slot).hasSave;
 }
 
+/** The line under the name for whoever has been here before. (On the roof of the train nobody has a horse yet.) */
+export const welcomeBack = (flags: unknown): string => ((flags as Record<string, unknown> | undefined)?.has_horse ? 'Your horse is saddled' : 'Right where you left off');
+
 export function titleSlot([main, backup]: readonly (string | null)[]): { hasSave: boolean; msg: string } {
   for (const text of [main, backup]) {
     if (!text) continue;
@@ -25,7 +28,7 @@ export function titleSlot([main, backup]: readonly (string | null)[]): { hasSave
         return { hasSave: false, msg: 'Your save needs a newer version. Reload to continue.' };
       if ((v === 2 || v === SAVE_VERSION) && typeof raw.world === 'string' && raw.world &&
           typeof raw.level === 'number' && raw.equipped && typeof raw.equipped === 'object' &&
-          !Array.isArray(raw.equipped) && Array.isArray(raw.bags)) return { hasSave: true, msg: 'Your horse is saddled' };
+          !Array.isArray(raw.equipped) && Array.isArray(raw.bags)) return { hasSave: true, msg: welcomeBack(raw.flags) };
     } catch { /* broken primary, try its backup */ }
   }
   return { hasSave: false, msg: 'A long way from Fort Mercy' };

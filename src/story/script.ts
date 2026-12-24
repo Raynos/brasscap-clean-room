@@ -12,6 +12,7 @@
 // stops before the feeling. Nobody ever says what the drifter is: "drifter",
 // "friend", "you".
 import { DOOR_TALK } from './door-talk';
+import { WANT_TALK } from './want-talk';
 import { GROWN_TALK, SMALL_TALK } from './small-talk';
 import SECS from './secs.json';
 
@@ -609,6 +610,8 @@ export const SCRIPT: readonly ScriptLine[] = [
   L('99.46', 'larkin', 'reading a name, giving it room', 'Bridget Noonan.'),
   L('99.47', 'larkin', 'reading a name, the last of them, softer', 'Will Sorley.'),
   L('99.48', 'wen', 'exact, dry, pleased', 'Here.'),
+  // ------------------------------------------------------------ 100. What money buys: want-talk.ts
+  ...WANT_TALK.map((s) => L(...s)),
   // ------------------------------------------------------------ 101. What the town says once it has grown: small-talk.ts
   ...GROWN_TALK.map((s) => L(...s)),
   // ------------------------------------------------------------ 102. What is met on the road (game/data/roadside.ts)
@@ -633,6 +636,10 @@ export const SCRIPT: readonly ScriptLine[] = [
   L('102.34', 'novice', 'proud of it', 'The alms box. All of it. You take half, and I take the rest home.'),
   L('102.35', 'novice', 'moved, brief', "That's a coach fare. Thank you."),
   L('102.41', 'outlaw', 'getting up, gleeful', 'Folk always stop for a dead man!'),
+  // ------------------------------------------------------------ 103. The first minute
+  L('103.01', 'player', 'low, to nobody, under the wind', "Eight cars. My partner Sam's chained in the first."),
+  L('103.02', 'nettie', 'calling up through a window, urgent, hoarse', "You on the roof! The engine's up front! Move!"),
+  L('103.03', 'hand', 'shouting over wind, eager', "Froze stiff, that one! I'm coming over!"),
 ];
 
 const BY_ID: ReadonlyMap<string, ScriptLine> = new Map(SCRIPT.map((l) => [l.id, l]));

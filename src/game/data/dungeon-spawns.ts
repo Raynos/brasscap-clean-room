@@ -138,7 +138,8 @@ export const MINE_SOUTH_SPAWNS: SpawnDef[] = [
   ]),
   // what crawls in up the gulch adit
   ...pack('deep_workings.adit', [[DEEP, 380.3, 160, 416.0, -0.69], [DEEP, 381.9, 160, 415.5, -0.69], [SILVER, 381.4, 160, 413.3, -0.69]]),
-  ...pack('deep_workings.winze_one', [[SILVER, 359.68, 131.4, 467.05, 1.34], [DEEP, 362, 132.58, 468.48, 1.42], [DEEP, 357.51, 130.24, 465.38, 1.26]]),
+  // (no silverback on the first winze: the gallery is 4 m high there and a silverback stands 5.8)
+  ...pack('deep_workings.winze_one', [[DEEP, 359.68, 131.4, 467.05, 1.34], [DEEP, 362, 132.58, 468.48, 1.42], [DEEP, 357.51, 130.24, 465.38, 1.26]]),
   ...pack('deep_workings.third', [[DEEP, 366.5, 80, 444, -1.81], [SILVER, 367, 79.25, 441.5, -1.66]]),
   ...pack('deep_workings.widowmaker', [['elite_widowmaker', 355, 40, 439, -0.43], [DEEP, 352.5, 40, 439, -0.22], [DEEP, 355, 40, 436.5, -0.35]]),
 
@@ -150,6 +151,8 @@ export const MINE_SPAWNS: SpawnDef[] = [...MINE_NORTH_SPAWNS, ...MINE_SOUTH_SPAW
 
 const LOO = 'tin_lookout';
 const BRU = 'tin_bruiser';
+/** The Tin Hand are out of the Houses once the story has won them, and back with Ma Hobb for a day's run (rpg/daily-logic.ts). */
+const GANG = { unlessFlag: 'script:houses:cleared' };
 
 /**
  * The Hanging Houses: the Tin Hand's own, tier by tier (world/houses.ts). The
@@ -158,23 +161,24 @@ const BRU = 'tin_bruiser';
 export const HOUSES_SPAWNS: SpawnDef[] = [
   // (the ledge lookout watches from the back roof, under the rim: up on the ledge his rifle
   // reached the Mission Gate and Boot Hill, where a level 6 drifter walks)
-  ...band('hanging_houses.ledge', LOO, [[97.3, 218.6, 272.1, -1.57]]),
-  ...band('hanging_houses.back_roof', LOO, [[101.2, 218.6, 271.6, -1.57]]),
-  ...band('hanging_houses.back_roof_b', BRU, [[93.4, 218.6, 272.6, -1.57]]),
-  ...band('hanging_houses.front_roof_b', BRU, [[97.8, 215.1, 276.9, 1.57]]),
-  ...band('hanging_houses.yard', BRU, [[106.6, 211.6, 277.9, -1.57], [109.9, 211.6, 277.6, -1.57]]),
-  ...band('hanging_houses.yard_b', LOO, [[108.4, 211.6, 274.8, -1.57]]),
-  ...band('hanging_houses.deck_1', BRU, [[98.0, 199.6, 286.0, 1.57]]),
-  ...band('hanging_houses.deck_1b', LOO, [[100.4, 199.6, 287.4, 1.57]]),
-  ...band('hanging_houses.deck_2', LOO, [[105.3, 187.6, 286.9, -1.57]]),
-  ...band('hanging_houses.deck_2b', BRU, [[103.4, 187.6, 285.6, -1.57]]),
-  ...band('hanging_houses.deck_3', BRU, [[98.2, 175.6, 286.6, 1.57]]),
-  ...band('hanging_houses.deck_3b', LOO, [[99.4, 175.6, 285.4, 1.57]]),
-  ...band('hanging_houses.deck_4', LOO, [[104.9, 163.6, 285.2, -1.57]]),
-  ...band('hanging_houses.deck_4b', BRU, [[105.4, 163.6, 283.9, -1.57]]),
-  ...band('hanging_houses.deck_5', BRU, [[98.2, 151.6, 284.4, 1.57], [99.6, 151.6, 287.3, 1.57]]),
-  ...band('hanging_houses.deck_6', LOO, [[105.3, 139.6, 287.0, -1.57]]),
-  ...band('hanging_houses.deck_6b', BRU, [[103.2, 139.6, 284.6, -1.57]]),
+  ...band('hanging_houses.ledge', LOO, [[97.3, 218.6, 272.1, -1.57]], GANG),
+  ...band('hanging_houses.back_roof', LOO, [[101.2, 218.6, 271.6, -1.57]], GANG),
+  ...band('hanging_houses.back_roof_b', BRU, [[93.4, 218.6, 272.6, -1.57]], GANG),
+  ...band('hanging_houses.front_roof_b', BRU, [[97.8, 215.1, 276.9, 1.57]], GANG),
+  ...band('hanging_houses.yard', BRU, [[106.6, 211.6, 277.9, -1.57], [109.9, 211.6, 277.6, -1.57]], GANG),
+  ...band('hanging_houses.yard_b', LOO, [[108.4, 211.6, 274.8, -1.57]], GANG),
+  ...band('hanging_houses.deck_1', BRU, [[98.0, 199.6, 286.0, 1.57]], GANG),
+  ...band('hanging_houses.deck_1b', LOO, [[100.4, 199.6, 287.4, 1.57]], GANG),
+  ...band('hanging_houses.deck_2', LOO, [[105.3, 187.6, 286.9, -1.57]], GANG),
+  ...band('hanging_houses.deck_2b', BRU, [[103.4, 187.6, 285.6, -1.57]], GANG),
+  ...band('hanging_houses.deck_3', BRU, [[98.2, 175.6, 286.6, 1.57]], GANG),
+  ...band('hanging_houses.deck_3b', LOO, [[99.4, 175.6, 285.4, 1.57]], GANG),
+  // (clear of the ladder's hole: set down over it, he fell through to the deck below)
+  ...band('hanging_houses.deck_4', LOO, [[102.9, 163.6, 286.1, -1.57]], GANG),
+  ...band('hanging_houses.deck_4b', BRU, [[105.4, 163.6, 283.9, -1.57]], GANG),
+  ...band('hanging_houses.deck_5', BRU, [[98.2, 151.6, 284.4, 1.57], [99.6, 151.6, 287.3, 1.57]], GANG),
+  ...band('hanging_houses.deck_6', LOO, [[105.3, 139.6, 287.0, -1.57]], GANG),
+  ...band('hanging_houses.deck_6b', BRU, [[103.2, 139.6, 284.6, -1.57]], GANG),
   // the Tin Marshal keeps the head of the powder hoist on the lowest deck: the last fight before the Landing
   ...band('hanging_houses.marshal', 'elite_tin_marshal', [[104.0, 139.6, 288.0, -1.57]], { respawn: ELITE_RESPAWN }),
 ];
