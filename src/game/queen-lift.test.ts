@@ -185,7 +185,7 @@ describe('she takes the coach', () => {
     h.g.state.giveItem('tonic_strong', 2);
     (h.q as unknown as { count(): void }).count();
     const again = new BossAgain(h.a.game);
-    const bottles = (): number => h.g.state.inv.bags.reduce((n, b) => n + (b.id.startsWith('tonic') ? b.count : 0), 0);
+    const bottles = (): number => h.g.state.inv.bags.reduce((n: number, b: { id: string; count: number }) => n + (b.id.startsWith('tonic') ? b.count : 0), 0);
     const had = bottles();
     const busy = (): boolean => !!h.q.mob?.aggro && !h.q.mob.unseen && !h.q.mob.burrowed;
     for (let fall = 1; fall <= 3; fall++) {
