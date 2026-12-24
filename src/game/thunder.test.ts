@@ -10,7 +10,7 @@ import type { Mob } from './mobs/mob';
 import { QuestLog } from './quests/questlog';
 import { Interactions } from './rpg/logic';
 import { ThunderRide, toothShape } from './thunder';
-import { holds, rein, RIDE, risen, struck, TEETH, THUNDER_AT, toothAt } from './thunder-logic';
+import { DRAW, gunSpot, holds, HUNT, rein, RIDE, risen, sheltered, struck, TEETH, THUNDER_AT, toothAt } from './thunder-logic';
 
 const Y = 250;
 const ID = 'boss_old_thunder';
@@ -44,8 +44,38 @@ describe('Old Thunder', () => {
     until(() => stage.playing?.phase === 'intro', 12);
     until(() => ride.state === 'ring', 8);
   };
+  /** Three balls down his throat, as soon as his mouth is open. */
+  const shoots = () => {
+    if (ride.state === 'draw') a.combat.gongs.get(ride.hunt)?.struck();
+  };
+  /** As far as his taking the gun, and to the gun and past it, till it is theirs. */
+  const disarmed = () => {
+    until(() => ride.state === 'lost' && !stage.active, 40, () => {
+      hurt(0);
+      shoots();
+    });
+  };
+  const runs = () => {
+    const [p, to] = [a.player.pos, ride.hunt.gunAt];
+    const y = a.g.cam.yaw;
+    const [dx, dz] = [to.x - p.x, to.z - p.z];
+    const n = Math.hypot(dx, dz) || 1;
+    input.inject.move(-(dx * Math.cos(y) - dz * Math.sin(y)) / n, (dx * Math.sin(y) + dz * Math.cos(y)) / n);
+  };
+  const armed = () => {
+    until(() => ride.state !== 'lost', 40, runs);
+    input.inject.move(0, 0);
+  };
+  const bowed = () => {
+    disarmed();
+    armed();
+    until(() => ride.state === 'bow', 30, () => {
+      hurt(0);
+      shoots();
+    });
+  };
   const roped = () => {
-    until(() => ride.state === 'bow', 30, () => hurt(0));
+    bowed();
     const rope = a.g.rpg.interact.get('thunder:rope');
     until(() => rope.enabled(), 3);
     rope.use();
@@ -119,9 +149,106 @@ describe('Old Thunder', () => {
     expect(ride.state).toBe('none');
   });
 
+  it('he draws twice, a little lower each time, and three balls down his throat stop him with his head hanging', () => {
+    ringed();
+    for (const at of THUNDER_AT.draws) {
+      until(() => ride.state === 'draw', 30, () => hurt(0));
+      expect(m.hp / m.maxHp).toBeCloseTo(at, 1);
+      until(() => ride.state === 'ring', DRAW.long + 0.5, shoots);
+      expect(m.openT).toBeGreaterThan(2);
+      expect(a.combat.gongs.size).toBe(0);
+    }
+  });
+
+  it('nobody is bitten in the first second and a half; whoever stands in the open is drawn in; behind a stone they are not', () => {
+    ringed();
+    until(() => ride.state === 'draw', 30, () => hurt(0));
+    m.put(TEETH.x, Y, TEETH.z, 0);
+    const spot = () => ({ x: a.player.pos.x, z: a.player.pos.z });
+    a.player.teleport(TEETH.x + 1, Y, TEETH.z + 12, 0);
+    let was = spot();
+    step(DRAW.warns - 0.5);
+    expect(Math.hypot(spot().x - was.x, spot().z - was.z)).toBeLessThan(0.2);
+    const hurtAt = until(() => ride.state !== 'draw' || a.state.save.hp < a.state.maxHp, DRAW.long);
+    expect(hurtAt).toBeGreaterThan(0.8);
+    // the second time, behind one of them
+    until(() => ride.state === 'draw', 30, () => hurt(0));
+    m.put(TEETH.x, Y, TEETH.z, 0);
+    const k = ride.teeth.find((x) => x.up)!;
+    const r = Math.hypot(k.x - TEETH.x, k.z - TEETH.z);
+    const out = (r + TEETH.thick * k.size + 1.2) / r;
+    a.player.teleport(TEETH.x + (k.x - TEETH.x) * out, Y, TEETH.z + (k.z - TEETH.z) * out, 0);
+    was = spot();
+    until(() => ride.state !== 'draw', DRAW.long + 0.5);
+    expect(Math.hypot(spot().x - was.x, spot().z - was.z)).toBeLessThan(1);
+  });
+
+  it('he takes the gun: it can always be got back, he throws it on once, and enough stones are left for the ride', () => {
+    a.state.giveItem('rev_navy', 1);
+    a.state.equip('rev_navy');
+    ringed();
+    disarmed();
+    expect(ride.hunt.disarmed).toBe(true);
+    const first = ride.hunt.gunAt.clone();
+    expect(Math.hypot(first.x - a.player.pos.x, first.z - a.player.pos.z)).toBeGreaterThan(9);
+    armed();
+    expect(ride.hunt.gunAt.distanceTo(first)).toBeGreaterThan(5);
+    expect(ride.hunt.disarmed).toBe(false);
+    expect(a.combat.stance).toBe('gun');
+    expect(ride.teeth.filter((k) => k.up).length).toBeGreaterThanOrEqual(THUNDER_AT.crash.length);
+    // (up in front of them, not under them)
+    expect(m.wpos.distanceTo(a.player.pos)).toBeGreaterThan(9);
+  });
+
+  it('somebody who never goes for it has it turned up at their feet, and the fight goes on', () => {
+    ringed();
+    disarmed();
+    until(() => ride.state !== 'lost', HUNT.most * 2 + 8, () => {
+      const p = a.player.pos;
+      if (Math.hypot(ride.hunt.gunAt.x - p.x, ride.hunt.gunAt.z - p.z) < 5) runs();
+      else input.inject.move(0, 0);
+    });
+    input.inject.move(0, 0);
+    expect(ride.hunt.disarmed).toBe(false);
+  });
+
+  it('a stand in the open costs less than half of them a pass, and there is more than a second to see each one', () => {
+    ringed();
+    disarmed();
+    safe = false;
+    a.state.save.hp = a.state.maxHp;
+    a.player.teleport(TEETH.x, Y, TEETH.z, 0);
+    const t = until(() => a.state.save.hp < a.state.maxHp, 12);
+    expect(t).toBeGreaterThan(1);
+    expect(a.state.save.hp).toBeGreaterThan(a.state.maxHp * 0.5);
+  });
+
+  it('dead with no gun: it is in their hand again when they are up, and he starts over', () => {
+    ringed();
+    disarmed();
+    safe = false;
+    a.state.save.hp = 1;
+    a.state.damage(1e6, ID);
+    a.player.mode = 'dead';
+    step(0.2);
+    expect(ride.hunt.disarmed).toBe(false);
+    expect(m.held).toBe(false);
+    until(() => ride.state === 'none', 14);
+  });
+
+  it('a save loaded with no gun, or in the draught: nothing is left of it', () => {
+    ringed();
+    disarmed();
+    a.mobs.despawn(m);
+    step(0.3);
+    expect(ride.hunt.disarmed).toBe(false);
+    expect(a.combat.gongs.size).toBe(0);
+    until(() => ride.state === 'none', 8);
+  });
+
   it('missed, his head comes down again within a few seconds of fighting', () => {
     ringed();
-    until(() => ride.state === 'bow', 30, () => hurt(0));
+    bowed();
     until(() => ride.state === 'ring', RIDE.bow + 1);
     expect(m.held).toBe(false);
     until(() => ride.state === 'bow', 30);
@@ -225,6 +352,23 @@ describe('the numbers of it', () => {
       expect(risen(i, 9)).toBe(1);
       expect(risen(i, 0)).toBeCloseTo(0);
     }
+  });
+  it('the gun comes down in the open, across from them, wherever they are', () => {
+    const teeth = Array.from({ length: TEETH.n }, (_, i) => ({ ...toothAt(i), up: true }));
+    for (let i = 0; i < 24; i++) for (const n of [0, 1]) {
+      const a = (i / 24) * Math.PI * 2;
+      const [x, z] = [TEETH.x + Math.sin(a) * 8, TEETH.z + Math.cos(a) * 8];
+      const at = gunSpot(x, z, teeth, n);
+      expect(Math.hypot(at.x - x, at.z - z)).toBeGreaterThan(9);
+      for (const k of teeth) expect(Math.hypot(at.x - k.x, at.z - k.z)).toBeGreaterThan(TEETH.thick * k.size + 0.8);
+    }
+  });
+  it('a stone shelters whoever is behind it, and nobody beside it', () => {
+    const teeth = [{ x: 0, z: 0, size: 1, up: true }];
+    expect(sheltered({ x: 0, z: 3 }, { x: 0, z: -12 }, teeth)).toBe(true);
+    expect(sheltered({ x: 4, z: 3 }, { x: 4, z: -12 }, teeth)).toBe(false);
+    expect(sheltered({ x: 0, z: 3 }, { x: 0, z: 12 }, teeth)).toBe(false);
+    expect(sheltered({ x: 0, z: 3 }, { x: 0, z: -12 }, [{ ...teeth[0]!, up: false }])).toBe(false);
   });
   it('the reins turn him the way the stick is pushed, and past the edge he comes round by himself', () => {
     const at = { x: TEETH.x, z: TEETH.z, yaw: 0, dt: 0.1, teeth: [] };

@@ -124,6 +124,8 @@
     if (g.state.hp < g.state.maxHp * 0.5) input.inject.tap('heal');
     // a ring under his feet: out of it
     if (g.mobs.underBlow && how.roll) { const a = g.cam.yaw + 1.57 * B.side; push(Math.sin(a), Math.cos(a)); if (g.time - (B.rt ?? -9) > 0.7) { B.rt = g.time; input.inject.tap('dodge'); B.rolls++; } return foe; }
+    // a place to run to, with nothing in his hand
+    if (how.run) { push(how.run.x - p.x, how.run.z - p.z); return foe; }
     if (!foe) { input.inject.move(0, 0); return null; }
     const dx = foe.wpos.x - p.x, dz = foe.wpos.z - p.z, d = Math.hypot(dx, dz);
     if (how.roll) for (const x of g.mobs.list) {
@@ -141,7 +143,7 @@
       return foe;
     }
     if (how.thumb || !how.blade) {
-      let m = foe.center(new T.Vector3());
+      let m = how.aim?.clone() ?? foe.center(new T.Vector3());
       const e = cam.position;
       if (how.person) { // (a person's hands, as tools/bots/fight.js has them: at where he was 0.4 s ago, and two shots in five go wide)
         if (B.whom !== foe.uid) { B.whom = foe.uid; B.seen = []; }

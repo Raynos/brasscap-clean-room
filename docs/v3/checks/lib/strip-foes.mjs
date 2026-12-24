@@ -23,7 +23,18 @@ export const STRIPS = {
     await go(P, `await S.until(() => !g.bossStage.active && !S.boss('${F.id}').burrowed, 25)`);
     await go(P, `await S.until(() => { S.hurt('${F.id}', 0.55); return ${playing('intro')}; }, 25)`);
     if (from === 'turn') { await film('teeth', [0.5, 1.3, 1.9, 2.5, 3.1, 3.9]); await go(P, `await S.until(() => !g.bossStage.active, 9)`); await film('ring', [0.4]); }
-    await go(P, `await S.until(() => { if (!g.bossStage.active) S.hurt('${F.id}', 0); return g.rpg.interact.get('thunder:rope').enabled(); }, 60)`);
+    const ring = `const Y = g.systems.find((s) => s.crashes !== undefined), gun = () => { const p = g.player.pos, t = Y.hunt.gunAt, y = g.cam.yaw, dx = t.x - p.x, dz = t.z - p.z, n = Math.hypot(dx, dz) || 1; inj.move(-(dx * Math.cos(y) - dz * Math.sin(y)) / n, (dx * Math.sin(y) + dz * Math.cos(y)) / n); }, shoots = () => { if (Y.state === 'draw') g.combat.gongs.get(Y.hunt)?.struck(); };`;
+    await go(P, `${ring} await S.until(() => { S.hurt('${F.id}', 0); return Y.state === 'draw'; }, 40)`);
+    await film('draw', [0.5, 1.6, 2.6]);
+    await go(P, `${ring} await S.until(() => { if (Y.state !== 'lost' && !g.bossStage.active) S.hurt('${F.id}', 0); shoots(); return ${playing('intro')} && Y.state === 'lost'; }, 60)`);
+    await film('knock', [0.4, 0.9, 1.4, 1.9, 2.4, 3]);
+    await go(P, `await S.until(() => !g.bossStage.active, 6)`);
+    await film('hunted', [0.3, 1.8, 2.7]);
+    await go(P, `${ring} await S.until(() => { gun(); return Y.hunt.thrown === 1; }, 40)`);
+    await film('further', [0.3]);
+    await go(P, `${ring} await S.until(() => { gun(); return Y.state === 'draw'; }, 40); inj.move(0, 0)`);
+    await film('deep', [0.3, 1.2]);
+    await go(P, `${ring} await S.until(() => { shoots(); if (!g.bossStage.active && Y.state !== 'lost') S.hurt('${F.id}', 0); return g.rpg.interact.get('thunder:rope').enabled(); }, 60)`);
     await film('bow', [0.1]);
     await go(P, `g.rpg.interact.get('thunder:rope').use()`);
     await film('ride', [0.5, 1.1]);
