@@ -716,8 +716,9 @@ export class Hud {
       this.openingGuide.opening(this.root, clear && !blocked && leg !== undefined ? turn : undefined, metres ?? 0);
       // The sign by the task points in every quest, however near it is: a diamond said "here" with the sheriff behind the back.
       // (in a scene one walks about in too, such as the shot-off hat; a filmed one has no display at all)
+      // (and with something after him: outside town something nearly always is, and running from it is when one asks the way)
       const mine = this.tracker.querySelector<HTMLElement>('.q')?.dataset.q;
-      const point = turn ?? (fight || !mine || mine !== g.rpg?.panels.walkingFor ? undefined : pointing(g.cam.yaw, aim, g.player.pos.x, g.player.pos.z));
+      const point = turn ?? (!mine || mine !== g.rpg?.panels.walkingFor ? undefined : pointing(g.cam.yaw, aim, g.player.pos.x, g.player.pos.z));
       const sign = point === undefined ? '' : (Math.round(point * 20) / 20).toFixed(2) + 'rad';
       if (sign !== this.lastSign) {
         this.lastSign = sign;
