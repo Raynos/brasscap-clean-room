@@ -1,6 +1,6 @@
 // Breaks the game on purpose, in a browser, on the wall clock, and looks whether
 // the player is back in it: the same spot, what they had, and how long it took.
-//   JUDGE_URL=http://127.0.0.1:5374/ node docs/v3/checks/unbreak.mjs [throw hero draw still reload horse train scene card cardload net sizes sleep storage] [--screen=mac] [--shots]
+//   JUDGE_URL=http://127.0.0.1:5374/ node docs/v3/checks/unbreak.mjs [name ..] [--screen=mac] [--shots]
 // The table of what each must do is docs/v3/build/unbreakable.md. Ends 1 if any fails.
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -206,13 +206,26 @@ const TRY = {
     lines();
   },
   async scene() {
-    await start({ extra: `s.quests.mq01 = { state: 'active', objective: 0, count: 0 }; delete s.flags['script:opening:hand'];` });
-    const was = await state();
+    // a new game: on the roofs, some cars forward
+    P = await B.page({ screen, clock: false });
+    await P.open('ride&drifter=0', { frames: 20 });
+    const WHERE = `JSON.stringify((() => { const g = __bc.game, v = g.train.riding, o = g.story.opening; return { on: o.on, busy: o.busy, car: v ? g.train.vehicles.indexOf(v) : -1, z: v ? g.train.toLocal(v, g.player.pos, new __bc.THREE.Vector3()).z : 0, s: g.train.s }; })())`;
+    await sleep(6000);
+    const last = JSON.parse(await P.eval(WHERE));
+    await P.eval(`(() => { const g = __bc.game, v = g.train.vehicles[last - 1], d = v.model.decks[0]; g.story.opening.put(v, new __bc.THREE.Vector3(0, d.y + 0.06, 1)); })()`.replace('last', last.car));
+    await sleep(6500);
+    const was = await state(), a = JSON.parse(await P.eval(WHERE));
+    say(a.on && !a.busy && a.car >= 0, `on the roof of car ${a.car} in the opening`);
+    if (shots) await P.shot(join(SHOTS, 'opening.jpg'), { px: 0.5 });
     const t0 = Date.now();
     await P.send('Page.reload');
     const n = await again(was, t0);
-    say(!!n && !n.title && n.money === was.money, `reload in the opening: in play after ${n?.secs.toFixed(1)} s, scene ${n?.scene}, car ${n?.car}, $${n?.money}`);
-    if (shots && n) await P.shot(join(SHOTS, 'opening-again.jpg'), { px: 0.5 });
+    if (!n) return say(false, 'reload in the opening: no game after a minute');
+    const c = JSON.parse(await P.eval(WHERE));
+    say(!n.title && c.on && c.car === a.car && Math.abs(c.z - a.z) < 1, `reload in the opening: in play after ${n.secs.toFixed(1)} s, car ${c.car} at ${c.z.toFixed(1)}, was ${a.car} at ${a.z.toFixed(1)}`);
+    if (shots) await P.shot(join(SHOTS, 'opening-again.jpg'), { px: 0.5 });
+    await sleep(3000);
+    await walks('the opening again');
     lines();
   },
   async net() {
@@ -232,6 +245,84 @@ const TRY = {
     const t0 = Date.now();
     await line(false);
     await backWell('the net is back', was, t0);
+    lines();
+  },
+  async talk() {
+    await start();
+    await P.eval(`(() => { const g = __bc.game, a = g.rpg.npcs.get('amos') ?? g.rpg.npcs.get('fitch'); g.player.teleport(a.pos.x + 1.3, a.pos.y + 0.1, a.pos.z + 0.6, 0, true); })()`);
+    await sleep(900);
+    for (const [name, open] of [['a talk', `__bc.game.rpg.talkTo(__bc.game.rpg.npcs.get('amos') ?? __bc.game.rpg.npcs.get('fitch')), 1`], ['a shop', `__bc.game.rpg.panels.openShop('shop_gunsmith', 'fitch'), 1`]]) {
+      await P.eval(open);
+      await sleep(1200);
+      const was = await state();
+      console.log(`       ${name} is open: ${await P.eval('__bc.game.rpg.panels.isOpen')}`);
+      if (shots) await P.shot(join(SHOTS, `${name.replace(/\W+/g, '-')}.jpg`), { px: 0.5 });
+      const t0 = Date.now();
+      await P.send('Page.reload');
+      if (await backWell(`reload in ${name}`, was, t0, { far: 1 })) await walks(name);
+    }
+    lines();
+  },
+  async end() {
+    await start({ chapter: 'queen', stand: true, extra: `const n = g.rpg.quests.def('mq13').objectives.findIndex((o) => o.key === 'scene:count'); s.quests.mq13 = { state: 'active', objective: n, count: 0 };` });
+    let was = await state();
+    for (const t = Date.now(); was.scene !== 'count' && Date.now() - t < 20000; await sleep(200)) was = await state();
+    say(was.scene === 'count', `the last scene runs (${was.scene})`);
+    await sleep(3000);
+    if (shots) await P.shot(join(SHOTS, 'last-scene.jpg'), { px: 0.5 });
+    const t0 = Date.now();
+    await P.send('Page.reload');
+    let n = await again(was, t0);
+    say(!!n && !n.title && n.money === was.money, `reload in the last scene: in play after ${n?.secs.toFixed(1)} s, $${n?.money}`);
+    for (const t = Date.now(); n && n.scene !== 'count' && Date.now() - t < 25000; await sleep(200)) n = await state();
+    say(n?.scene === 'count', `  and the ending comes to him again (${n?.scene})`);
+    await sleep(2500);
+    if (shots) await P.shot(join(SHOTS, 'last-scene-again.jpg'), { px: 0.5 });
+    lines();
+  },
+  async quit() {
+    await start();
+    const was = await state();
+    await P.eval(`__bc.game.rpg.panels.deps.quit(), 1`);
+    await sleep(2500);
+    say((await state()).title, 'Save & Quit: the title is up');
+    const t0 = Date.now();
+    await P.send('Page.reload');
+    const n = await again(was, t0);
+    say(!!n?.title, 'reloaded after it: the title');
+    if (shots) await P.shot(join(SHOTS, 'title.jpg'), { px: 0.5 });
+    lines();
+  },
+  async tabs() {
+    await start();
+    const was = await state();
+    // (another tab played on: the same game, a later save)
+    await P.eval(`(() => { const k = 'brasscap.save.v2', s = JSON.parse(localStorage.getItem(k)); s.rev += 5; s.money = 777; localStorage.setItem(k, JSON.stringify(s)); })()`);
+    const t0 = Date.now();
+    await P.send('Page.reload');
+    const n = await again(was, t0);
+    say(!!n && n.money === 777, `another tab played on: its save is the one that loads ($${n?.money}), at the title: ${n?.title}`);
+    lines();
+  },
+  async empty() {
+    await start();
+    const was = await state();
+    await P.eval(`(() => { const own = Storage.prototype.setItem, k = 'brasscap.save.v2'; localStorage.setItem(k, localStorage.getItem(k).slice(0, 700)); Storage.prototype.setItem = function (at, v) { if (!/save/.test(at)) own.call(this, at, v); }; })()`);
+    const t0 = Date.now();
+    await P.send('Page.reload');
+    const n = await again(was, t0);
+    say(!!n, `the save cut off in the middle: title ${n?.title}, $${n?.money}, had $${was.money}`);
+    if (shots) await P.shot(join(SHOTS, 'cut-save.jpg'), { px: 0.5 });
+    lines();
+  },
+  async webgl() {
+    // (a browser with no WebGPU at all)
+    P = await B.page({ screen, clock: false, before: 'delete Navigator.prototype.gpu;' });
+    await P.open('opening=none&gov', { frames: 20 });
+    say(await P.eval('!__bc.game.gfx.renderer.backend.isWebGPUBackend'), 'no WebGPU: the other backend draws');
+    const n = await goes(3);
+    say(n > 20, `  ${n} pictures in 3 s`);
+    if (shots) await P.shot(join(SHOTS, 'webgl.jpg'), { px: 0.5 });
     lines();
   },
   async sizes() {
