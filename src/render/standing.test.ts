@@ -18,9 +18,9 @@ function pipeline(scene: THREE.Scene) {
   const renderer = { drawingPipeline: line };
   return {
     renderer,
-    pass(of: THREE.Object3D = scene): string[] {
+    pass(of: THREE.Object3D = scene, camera?: THREE.Camera): string[] {
       scene.updateMatrixWorld();
-      if (of === scene) (scene.onBeforeRender as () => void)();
+      if (of === scene) (scene.onBeforeRender as (...a: unknown[]) => void)(null, scene, camera);
       line.beginRenderList();
       project(of);
       line.finishRenderList();
@@ -53,6 +53,15 @@ it('draws what is seen of what stands, wherever it is hung, and leaves the group
   expect(p.pass()).toEqual(['lift', 'wall']);
   expect(town.children).toEqual([wall, far, lift]);
   expect(wall.matrixWorld.elements[12]).toBe(4);
+
+  // a camera of another layer is not even handed what is not on it, unless something hangs on that
+  const other = new THREE.Camera();
+  other.layers.set(3);
+  expect(p.pass(scene, other)).toEqual(['lift']);
+  const vane = Object.assign(new THREE.Mesh(), { name: 'vane' });
+  wall.add(vane);
+  expect(p.pass(scene, other)).toEqual(['lift', 'vane', 'wall']);
+  wall.remove(vane);
 
   // hidden and shown between passes
   wall.visible = false;

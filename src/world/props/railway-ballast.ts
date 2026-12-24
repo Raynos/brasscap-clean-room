@@ -21,6 +21,7 @@ export function haltBallast(m: MeshBuilder, s: number, floor: (x: number, z: num
     m.tri(a, b, t).tri(b, d, t).tri(d, e, t).tri(e, a, t);
   }
 
+  m.grainPush(3);
   for (const spur of [false, true]) {
     const n = spur ? 34 : 54;
     let prev: number[] = [];
@@ -65,4 +66,5 @@ export function haltBallast(m: MeshBuilder, s: number, floor: (x: number, z: num
       }
     }
   }
+  m.grainPop();
 }

@@ -2,6 +2,7 @@
 // merged mesh per 50 m cell (a handful of draw calls for a whole town);
 // vegetation and clutter are instanced per cell so they can sway and cull.
 import * as THREE from 'three';
+import { tier } from '../base/tier';
 import { MeshBuilder } from '../chars/build';
 import { Hinges } from './hinges';
 import { Retire } from './retire';
@@ -9,6 +10,7 @@ import type { Stock } from '../chars/creaturesHerd';
 import type { Fence } from '../physics/fence';
 import { GROUPS_LENS, GROUPS_RAIL, GROUPS_WORLD, type Physics } from '../physics/physics';
 import { makeLit } from '../render/lit';
+import { casting } from '../chars/cast';
 import { castsDynamic, castsFarOnly, castsStatic } from '../render/shadows';
 import { Blocks, piece, type BoxBand, type Piece } from './blocks';
 import { holdsStanding, stands } from '../render/standing';
@@ -106,6 +108,9 @@ export interface SignStyle {
   border?: string;
   sub?: string;
 }
+
+/** A room casts for a camera this near its bounds, in metres. */
+const ROOM_CASTS = 3;
 
 export class Dresser {
   readonly retire = new Retire();
@@ -870,7 +875,7 @@ export class Dresser {
           ? { type: 'mesh', made: casts, share: 'cells' }
         : group.startsWith('cell:')
           ? { type: 'mesh', made: (o) => (casts(o), (o.userData.source = group.slice(5))) }
-          : { type: 'instanced', made: this.kinds.get(group.slice(5))!.shadow ? casts : undefined },
+          : { type: 'instanced', made: this.kinds.get(group.slice(5))!.shadow ? casts : undefined, shapes: this.kinds.get(group.slice(5))!.levels },
     )) {
       const geo = (whole as THREE.Mesh).geometry;
       whole.userData.cost = whole.userData.source ?? 'props';
@@ -923,6 +928,7 @@ export class Dresser {
       f.o.visible = there && !f.p?.held && !this.heldRooms.has(f.o);
     }
     this.packs.restage();
+    this.askAgain = 0;
   }
 
   private readonly heldRooms = new Set<THREE.Object3D>();
@@ -935,11 +941,40 @@ export class Dresser {
   /** Let in what `unseen` says nobody sees come. Returns how many still wait. */
   admit(unseen: (box: THREE.Box3) => boolean): number {
     for (const o of this.heldRooms) if (unseen((o as THREE.Mesh).geometry.boundingBox!)) this.heldRooms.delete(o);
-    return this.blocks.admit(unseen) + this.packs.admit(unseen) + this.heldRooms.size;
+    const left = this.blocks.admit(unseen) + this.packs.admit(unseen) + this.heldRooms.size;
+    // (what is let in is asked after in this same frame: `cull` else keeps its answer for a third of a second, and by then it may be looked at)
+    if (left !== this.waiting) this.culledFor = this.askAgain = 0, this.culledAt.setX(Infinity);
+    return (this.waiting = left);
   }
+  private waiting = -1;
+  private askAgain = 0;
+  private readonly asked = new THREE.Vector3(Infinity, 0, 0);
 
   cull(cam: THREE.Vector3): void {
+    // (on a phone when the lens has gone a step, or a moment has gone by)
+    if (tier.cullEvery) {
+      const now = performance.now();
+      if (now < this.askAgain && this.asked.distanceToSquared(cam) < tier.cullStep ** 2) return;
+      this.askAgain = now + tier.cullEvery * 1000;
+      this.asked.copy(cam);
+    }
     const sky = this.ground.skyAt ? this.ground.skyAt(cam.x, cam.y, cam.z) : 1;
+    // (asked again once the camera has gone half a step, and now and then: every distance here is tens of metres)
+    if (this.culledAt.distanceToSquared(cam) > 0.16 || sky !== this.culledSky || ++this.culledFor > 20) {
+      this.culledAt.copy(cam);
+      this.culledSky = sky;
+      this.culledFor = 0;
+      this.want(cam, sky);
+    }
+    this.packs.update(cam, sky);
+    // then each block is shown whole or by its pieces, as they want
+    this.blocks.update(cam);
+  }
+  private readonly culledAt = new THREE.Vector3(Infinity, 0, 0);
+  private culledSky = -1;
+  private culledFor = 0;
+
+  private want(cam: THREE.Vector3, sky: number): void {
     for (const f of this.watched) {
       const dist = f.c.distanceTo(cam);
       const want = (!f.when || this.now(f.when)) && dist - f.r < f.d && (!f.rock || rockSeen(dist, f.r));
@@ -947,14 +982,15 @@ export class Dresser {
       if (f.p) {
         f.p.want = want && !f.p.held;
         f.p.sees = sees;
-      } else f.o.visible = want && !this.heldRooms.has(f.o);
+      } else {
+        f.o.visible = want && !this.heldRooms.has(f.o);
+        // (a room lies in the shade of its house: what it casts is seen from inside it, or at its door)
+        if (f.d < Infinity && f.o.userData.cost === 'rooms') casting(f.o, dist - f.r < ROOM_CASTS);
+      }
     }
     for (const { o, box, k } of this.stepped) {
       const g = levelAt(k, box.distanceToPoint(cam), this.packs.reach);
       if (o.geometry !== g) o.geometry = g;
     }
-    this.packs.update(cam, sky);
-    // then each block is shown whole or by its pieces, as they want
-    this.blocks.update(cam);
   }
 }

@@ -207,6 +207,11 @@ export class StoryPage {
   }
   private carded: HTMLElement | null = null;
 
+  /** Nothing of the world can be seen. */
+  get dark(): boolean {
+    return this.blackNow === 1;
+  }
+
   /** Fade to black (1) or out of it (0) over `secs`. */
   black(to: number, secs = 0.4): void {
     this.blackTo = to;

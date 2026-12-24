@@ -14,6 +14,7 @@
 // ends a set shot of a low rank, leans the lens in a talk or a scene, and
 // nothing turns the view while it moves.
 import * as THREE from 'three';
+import { tier } from '../base/tier';
 import { QUERY_SOLID, type Physics } from '../physics/physics';
 import { atmo } from '../render/atmosphere';
 import { isSet, JUDGE, judgeRays, passes, rankOf, shotSpot, THUMB, topShot, TRIES, worth, type P3, type Rank, type Seen, type Shot } from './director-logic';
@@ -343,6 +344,8 @@ export class Director {
     const v = Math.tan((fov * Math.PI) / 360);
     const h = v * this.camera.aspect;
     let n = 0;
+    if (tall !== this.fan.tall) this.fan.near = NaN;
+    this.fan.tall = tall;
     for (const q of rays) {
       _d.copy(_f).addScaledVector(_r, q.x * h).addScaledVector(_u, q.y * v).normalize().toArray(this.dirs, n * 3);
       n++;
@@ -351,32 +354,33 @@ export class Director {
     let most: number = JUDGE.soon;
     for (let k = 0; k < points.length; k++) most = Math.max(most, Math.hypot(points[k]!.x - eye.x, points[k]!.y - eye.y, points[k]!.z - eye.z) + 0.2);
     this.drawn?.hold(eye, most);
-    if (this.drawn) this.drawn.cast(eye, this.dirs, n, JUDGE.soon, this.out);
-    else this.out.fill(JUDGE.soon);
-    let built = 0;
-    let rock = 0;
-    let soon = 0;
-    let rockSoon = 0;
-    // (a ray into the solid world costs a kilobyte of wrappers: none are cast where no rock is that near)
-    const rocky = this.physics.rockWithin(eye, JUDGE.soon);
-    for (let i = 0; i < n; i++) {
-      _d.fromArray(this.dirs, i * 3);
-      const hit = rocky ? this.physics.raycast(eye, _d, JUDGE.soon, QUERY_SOLID) : null;
-      if (hit && this.physics.terrainHandles.has(hit.collider.handle) && hit.dist < this.out[i]!) {
-        rockSoon++;
-        if (hit.dist < JUDGE.near) rock++;
-        continue;
-      }
-      if (this.out[i]! < JUDGE.near) built++;
-      if (this.out[i]! < JUDGE.soon) soon++;
+    // (he stands, and so does the lens and all that is near it: what fills the picture is what it was)
+    const near = this.drawn ? this.drawn.standing() : NaN;
+    const step = (set ? 1e-4 : tier.lensStep) ** 2;
+    const same = near === this.fan.near && this.fan.eye.distanceToSquared(eye) < step && this.fan.way.distanceToSquared(_f) < step * 0.01 && this.fan.v === v && this.fan.h === h;
+    // (on a phone the arm's picture is asked for by some of its rays at a time; a cut, or a jump of the lens, by all of them)
+    const turns = set || this.fan.eye.distanceToSquared(eye) > 0.25 || this.fan.way.distanceToSquared(_f) > 0.1 ? 1 : tier.rayTurns;
+    this.fan.turn++;
+    if (!same) this.fan.left = turns;
+    if (this.fan.left > 0) {
+      this.fan.left--;
+      this.fan.near = near;
+      this.fan.eye.copy(eye);
+      this.fan.way.copy(_f);
+      this.fan.v = v;
+      this.fan.h = h;
+      this.fill(eye, n, turns);
     }
-    seen.built = built / n;
-    seen.rock = rock / n;
-    seen.soon = soon / n;
-    seen.rockSoon = rockSoon / n;
     // the points that matter, and a hand to either side of each, stopping short of the body they are in
     let open = 0;
+    const { sides } = this.fan;
+    const whole = turns === 1 || sides.length !== points.length * 3;
+    sides.length = points.length * 3;
     for (let k = 0; k < points.length * 3; k++) {
+      if (!whole && (k + this.fan.turn) % 3) {
+        if (sides[k]) open++;
+        continue;
+      }
       const p = points[(k / 3) | 0]!;
       const o = ((k % 3) - 1) * 0.16;
       _d.set(p.x + _r.x * o - eye.x, p.y - eye.y, p.z + _r.z * o - eye.z);
@@ -393,12 +397,56 @@ export class Director {
           ok = clear(this.out[0]!, far);
         }
       }
+      sides[k] = ok;
       if (ok) open++;
     }
     this.drawn?.letGo();
     seen.sight = points.length ? open / (points.length * 3) : 1;
     seen.inside = this.physics.sphereCast(eye, _up, 0.1, 0.02, QUERY_SOLID, true) < 1e-3;
     return seen;
+  }
+
+  /** The picture last filled in, and from where. */
+  private readonly fan = { near: NaN, eye: new THREE.Vector3(), way: new THREE.Vector3(), v: 0, h: 0, tall: false, turn: 0, left: 0, sides: [] as boolean[] };
+  /** What each ray of it last met: built near, built soon, rock near, rock soon (1, 2, 4, 8). */
+  private readonly met = new Uint8Array(64);
+  private readonly some = new Float32Array(64 * 3);
+
+  /** How much of the picture something near the lens fills: `n` rays along `dirs`. */
+  private fill(eye: THREE.Vector3, all: number, turns: number): void {
+    const seen = this.seen;
+    const { met, some } = this;
+    // one in `turns` of them, spread over the picture
+    let n = 0;
+    for (let i = this.fan.turn % turns; i < all; i += turns) {
+      for (let k = 0; k < 3; k++) some[n * 3 + k] = this.dirs[i * 3 + k]!;
+      n++;
+    }
+    if (this.drawn) this.drawn.cast(eye, some, n, JUDGE.soon, this.out);
+    else this.out.fill(JUDGE.soon);
+    let built = 0;
+    let rock = 0;
+    let soon = 0;
+    let rockSoon = 0;
+    // (a ray into the solid world costs a kilobyte of wrappers: none are cast where no rock is that near)
+    const rocky = this.physics.rockWithin(eye, JUDGE.soon);
+    for (let i = 0; i < n; i++) {
+      const at = (this.fan.turn % turns) + i * turns;
+      const hit = rocky ? this.physics.raycast(eye, _d.fromArray(some, i * 3), JUDGE.soon, QUERY_SOLID) : null;
+      if (hit && this.physics.terrainHandles.has(hit.collider.handle) && hit.dist < this.out[i]!) met[at] = hit.dist < JUDGE.near ? 12 : 8;
+      else met[at] = (this.out[i]! < JUDGE.near ? 1 : 0) | (this.out[i]! < JUDGE.soon ? 2 : 0);
+    }
+    for (let i = 0; i < all; i++) {
+      const m = met[i]!;
+      if (m & 1) built++;
+      if (m & 2) soon++;
+      if (m & 4) rock++;
+      if (m & 8) rockSoon++;
+    }
+    seen.built = built / all;
+    seen.rock = rock / all;
+    seen.soon = soon / all;
+    seen.rockSoon = rockSoon / all;
   }
 
   // ---- fading what is in the way
@@ -431,8 +479,8 @@ export class Director {
   /** Ease the fades and hand them to the materials. */
   fades(dt: number): void {
     const ease = (v: number, want: boolean) => (want ? Math.min(1, v + dt / 0.12) : Math.max(0, v - dt / 0.35));
-    // (already too much of the picture: at once)
-    this.fadeNear = this.wantNear && this.seen.built > JUDGE.most * 0.7 ? 1 : ease(this.fadeNear, this.wantNear);
+    // (two of its rays within the metre: at once. A lens swinging past a porch post at 6 m/s had it whole at three)
+    this.fadeNear = this.wantNear && this.seen.built > JUDGE.most * 0.5 ? 1 : ease(this.fadeNear, this.wantNear);
     // (more of him hidden than seen: twice as fast, he is out of the picture until it is done)
     this.fadeLine = this.wantLine && this.seen.sight < 0.5 ? Math.min(1, this.fadeLine + dt / 0.06) : ease(this.fadeLine, this.wantLine);
     this.wide += (this.wideWant - this.wide) * (1 - Math.exp(-dt * 6));

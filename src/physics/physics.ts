@@ -24,6 +24,8 @@ export const GROUPS_WORLD = groups(GROUP.WORLD, 0xffff);
 export const GROUPS_PLATFORM = groups(GROUP.PLATFORM, 0xffff);
 export const GROUPS_PLAYER = groups(GROUP.PLAYER, GROUP.WORLD | GROUP.PLATFORM | GROUP.RAIL);
 export const GROUPS_RAIL = groups(GROUP.RAIL, GROUP.PLAYER);
+/** A fence with a fall past it: solid wood to a bullet, a ray and the lens, and a guard to whoever would climb it by walking on. */
+export const GROUPS_GUARD_FENCE = groups(GROUP.WORLD | GROUP.RAIL, 0xffff);
 /** Query filter: hit the solid world (rock, props, platforms). */
 export const QUERY_SOLID = groups(0xffff, GROUP.WORLD | GROUP.PLATFORM);
 export const QUERY_WORLD_ONLY = groups(0xffff, GROUP.WORLD);
