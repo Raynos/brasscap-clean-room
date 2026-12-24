@@ -6,7 +6,7 @@ export const THUNDER_AT = { teeth: 0.6, bows: 0.3, crash: [0.21, 0.12, 0.04], la
 
 export const TEETH = {
   /** Middle of the level of his meadow, how far out they stand and how many, how tall and how thick (m). */
-  x: 346, z: 411, out: 14, n: 8, tall: 8.6, thick: 1.7,
+  x: 346, z: 411, out: 14, n: 8, tall: 8.6, thick: 2.1,
   /** This many he may break by himself, coming at the drifter under the ground: three more are for the ride. */
   own: 3,
 } as const;
@@ -37,6 +37,9 @@ export const RIDE = {
 } as const;
 
 const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
+
+/** How much of the reins the rider has, by the seconds since the last stone: nearly all, and then less and less, till he finds one by himself. */
+export const holds = (t: number): number => Math.max(0.1, Math.min(1, 1.6 - t / 8));
 
 /**
  * His heading a moment on. `stick` -1..1 is to the player's left or right; the nearest stone in front draws him a

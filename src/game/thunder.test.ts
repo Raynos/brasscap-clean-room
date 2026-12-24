@@ -10,7 +10,7 @@ import type { Mob } from './mobs/mob';
 import { QuestLog } from './quests/questlog';
 import { Interactions } from './rpg/logic';
 import { ThunderRide } from './thunder';
-import { rein, RIDE, risen, TEETH, THUNDER_AT, toothAt } from './thunder-logic';
+import { holds, rein, RIDE, risen, struck, TEETH, THUNDER_AT, toothAt } from './thunder-logic';
 
 const Y = 250;
 const ID = 'boss_old_thunder';
@@ -146,6 +146,39 @@ describe('Old Thunder', () => {
     a.player.teleport(TEETH.x, Y, TEETH.z - 6, 0);
     m.setAggro(true);
     until(() => ride.state === 'ring', 30, () => hurt(0));
+  });
+
+  it('bucked off, from as high as his head is, the drifter lands whole', () => {
+    ringed();
+    roped();
+    step(1);
+    const fell: number[] = [];
+    bus.on('player:land', () => fell.push(a.player.iframes));
+    expect(a.player.pos.y).toBeGreaterThan(Y + 5);
+    (ride as unknown as { thrown(m: Mob, hard: boolean): void }).thrown(m, true);
+    until(() => a.player.mode === 'move' && a.player.grounded, 6);
+    expect(fell.length).toBeGreaterThan(0);
+    for (const left of fell) expect(left).toBeGreaterThan(0);
+  });
+
+  it('a rider who only holds the stick over still comes to every stone he needs', () => {
+    for (const x of [-1, 1]) {
+      let [px, pz, yaw, t] = [TEETH.x, TEETH.z, 0, 0];
+      const teeth = Array.from({ length: TEETH.n }, (_, i) => ({ ...toothAt(i), up: true }));
+      for (let n = 0; n < 3; n++) {
+        for (t = 0; t < RIDE.long; t += DT) {
+          yaw = rein({ x: px, z: pz, yaw, stick: x * holds(t), dt: DT, teeth: teeth.filter((k) => k.up) });
+          px += Math.sin(yaw) * RIDE.speed * DT;
+          pz += Math.cos(yaw) * RIDE.speed * DT;
+          const i = struck(px, pz, teeth);
+          if (i >= 0) {
+            teeth[i]!.up = false;
+            break;
+          }
+        }
+        expect(t).toBeLessThan(RIDE.long - 1);
+      }
+    }
   });
 
   it('he is gone in the middle of it (a save loaded, a camp put away): nothing is left holding the drifter', () => {
