@@ -6,7 +6,7 @@ import { Dresser, type StaticSolids } from './dress';
 import { BUILT_PLANTS } from './lens-logic';
 import type { Placement } from './placement';
 import { ROOM_BOXES } from './room-view';
-import { WORK_SPOTS, type SpotPlace } from './places/spots';
+import { ROOM_MARKS, WORK_SPOTS, type SpotPlace } from './places/spots';
 import { packShapes, PIECES } from './props/packs';
 import { trackKinds } from './rail';
 import { smallBase } from './small';
@@ -23,7 +23,8 @@ export function assemble(p: Placement, terrain: Terrain, physics: StaticSolids, 
   const d = new Dresser(physics, terrain);
   d.count = p.count;
   d.installBatches(p.batches);
-  standSolids(p.solids, physics);
+  const stood = standSolids(p.solids, physics);
+  for (const i of p.passing) d.passing.push(stood[i]);
   d.stagedSolids.push(...p.stagedSolids);
   for (const l of p.lamps) d.lamps.push({ ...l, pos: new THREE.Vector3().copy(l.pos) });
   for (const v of p.fires) d.fires.push(new THREE.Vector3().copy(v));
@@ -42,6 +43,7 @@ export function assemble(p: Placement, terrain: Terrain, physics: StaticSolids, 
   }
   d.packs.prints.when = null;
   for (const place of Object.keys(p.spots) as SpotPlace[]) WORK_SPOTS[place].splice(0, Infinity, ...p.spots[place]);
+  ROOM_MARKS.splice(0, Infinity, ...p.marks);
   ROOM_BOXES.splice(0, Infinity, ...p.rooms);
   BUILT_PLANTS.splice(0, Infinity, ...p.plants);
   lighting.uMouths.value.fromArray(p.mouths);

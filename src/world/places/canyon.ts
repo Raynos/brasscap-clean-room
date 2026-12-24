@@ -1,5 +1,6 @@
 // Down in the Sorrow: Brasscap Halt on the line, and the Long Drop that
 // hangs its cage off the rim above it.
+import { haltStages } from './halt-stages';
 import { LONG_DROP, WINDING } from '../place-data';
 export { LONG_DROP, WINDING } from '../place-data';
 import * as THREE from 'three';
@@ -168,7 +169,7 @@ export function buildHalt(d: Dresser, keep: KeepOut[]): void {
       m.pop();
       stationWire(d, m, f);
       // lamps along the back of the strip
-      for (const z of [-13, -4.2, 6.6, 14.5]) lampPost(d, m.push().translate(-6.1, DECK, z), 0, 0, false, DEEP_LAMP), m.pop();
+      for (const z of [-4.2, 6.6]) lampPost(d, m.push().translate(-6.1, DECK, z), 0, 0, false, DEEP_LAMP), m.pop();
       // name boards at both ends, lettered for the driver and for the platform. The board itself, 14 cm
       // thick, is in rolling-stops.ts: the lettering stands clear of it, both sides
       for (const z of [-15.2, 15.2]) {
@@ -185,6 +186,7 @@ export function buildHalt(d: Dresser, keep: KeepOut[]): void {
     f.y,
   );
   platformFloor(d, f, s0);
+  haltStages(d, f);
   // rails are solid too; the back ones stand over near four metres of air, so there they are guards: a horse does not try to jump them
   d.rails(f.x, f.z, f.yaw, f.y, X0 + 0.08, DECK + 0.55, (Z0 - 7.2) / 2, 0.07, 0.55, (-7.2 - Z0) / 2, [0.52, 0.99], 0.065, GROUPS_RAIL);
   d.rails(f.x, f.z, f.yaw, f.y, X0 + 0.08, DECK + 0.55, (Z1 - 4.8) / 2, 0.07, 0.55, (Z1 + 4.8) / 2, [0.52, 0.99], 0.065, GROUPS_RAIL);

@@ -28,6 +28,7 @@ const BODIES: Record<string, string> = {
   ignacio: 'ignacio-h',
   tobias: 'tobias-h',
   agnes: 'agnes-h',
+  jubal: 'jubal-h',
   // (whoever sits with their back to the street at the card table: nobody anybody knows)
   third: 'stranger-h',
 };

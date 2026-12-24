@@ -3,6 +3,7 @@
 // and where the named enemies you have put down come back. Pure: a SaveData
 // and the quest log in, plain rows out (mappins.test.ts).
 
+import { sheeted } from '../game/data/doors';
 import { crossing, traveller } from '../game/boarding-logic';
 import { ACTIVITIES } from '../game/data/activities';
 import { getCollectible, getCollectSet, type CollectKind } from '../game/data/collectibles';
@@ -89,6 +90,12 @@ export function buildPins(save: SaveData, quests: Quests, out: MapPin[] = []): M
     const set = c && getCollectSet(c.set);
     if (!c || !set) continue;
     out.push({ id: `find:${id}`, kind: 'find', x: c.x, z: c.z, y: c.y, name: set.noun, note: c.text, glyph: FIND_GLYPH[set.kind], medal: '' });
+  }
+
+  // ---- and what the survey's sheets show that has not been found (bought at the Assay office)
+  for (const c of sheeted(save)) {
+    const set = getCollectSet(c.set)!;
+    out.push({ id: `sheet:${c.id}`, kind: 'find', x: c.x, z: c.z, y: c.y, name: set.noun, note: 'Pencilled on the survey’s sheet. Nobody has been to look.', glyph: FIND_GLYPH[set.kind], medal: '' });
   }
 
   // ---- named enemies beaten (they come back: the pin is where)

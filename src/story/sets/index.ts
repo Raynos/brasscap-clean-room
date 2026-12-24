@@ -16,6 +16,7 @@ import { EmptySet } from './empty';
 import { HandSet } from './hand';
 import { HatSet } from './hat';
 import { HobbSet } from './hobb';
+import { HomecomingSet } from './homecoming';
 import { KnockSet } from './knock';
 import { LiftSet } from './lift';
 import { RimSet } from './rim';
@@ -48,6 +49,7 @@ const SETS: Record<string, new (g: Game, st: Story, def: SceneDef) => SceneSet> 
   hobb: HobbSet,
   knock: KnockSet,
   count: CountSet,
+  homecoming: HomecomingSet,
 };
 
 export const makeSet = (def: SceneDef, g: Game, st: Story): SceneSet | null => (SETS[def.id] ? new SETS[def.id]!(g, st, def) : null);

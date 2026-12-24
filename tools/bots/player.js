@@ -195,7 +195,7 @@
         const len = k & 1 ? 1.414 : 1;
         // off the edges where there is a middle, and no drops for choice
         const fall = N.ys[i] - N.ys[j];
-        go(j, len * (sides < 8 ? 1.7 : 1) + (N.hop[i] & (1 << k) ? 4 : 0) + (fall > 1 ? 3 + fall * 2 : 0));
+        go(j, len * (sides < 8 ? 1.7 : 1) + (N.hop[i] & (1 << k) ? 9 : 0) + (fall > 1 ? 3 + fall * 2 : 0));
       }
       for (const w of N.ways.get(i) ?? []) if (!locked(w)) go(w.to, w.cost, w);
     }

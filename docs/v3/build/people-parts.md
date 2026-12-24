@@ -90,3 +90,16 @@ parts and colours each item is, and joins them to the body: no draw is added.
 - A new part: a function in `gear.py`, its triangles in `TRIS`, its name in `PARTS`.
 - The dye called `trousers` is the boots' here. Trousers keep their own colour.
 - Look: `?people=drifter-h&worn=hat_vaquero,coat_serape,boots_vaquera`.
+
+## The town's wardrobe
+
+`gangs/town.json` has no foes but a `kit`. `dressed()` in `src/chars/folk/town.ts`
+turns a look (looks.ts) into a body, a face and a list of parts.
+
+- A body has several faces, `a`, `b`, `c` and `old`. Parts that lie on a face are
+  cut for each: `beard@old`.
+- `samples` are the people drawn for looking and held to the budget. They do not ship.
+- The dye called `tin` is the hair's here. A skirt takes the trousers' dye.
+- `lap skirt` is for whoever sits all through what they are there for.
+- All parts of one level share one short index: 65,535 points, and it is nearly full.
+- Look: `?foes=town`, `?foes=nine`, `?foes=nine&still`.

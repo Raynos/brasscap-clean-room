@@ -61,6 +61,9 @@
 #ui .pn .dl-x { top: 0; right: 0; color: var(--cream); z-index: 2; }
 #ui .pn .dl-acts { margin-top: 8px; gap: 8px; }
 #ui .pn .dl-acts .pb { padding-inline: 12px; text-transform: none; }
+/* what a choice says is shown whole: a long one has a line to itself */
+#ui .pn .dl-acts:has([data-act=aside]) { flex-wrap: wrap; }
+#ui .pn .dl-acts .pb[data-act=aside] { flex: 1 1 auto; max-width: 100%; }
 #ui .pn .dl-more {
   min-width: 48px;
   min-height: 48px;
