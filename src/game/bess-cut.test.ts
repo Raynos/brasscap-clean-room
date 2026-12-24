@@ -171,6 +171,22 @@ describe('Bess tears the train in two', () => {
     expect(b.hp / b.maxHp).toBeCloseTo(BESS_AT.apart, 1);
   });
 
+  it('waits for the next trestle, hurrying to it, is not shot dead on the way, and the pin goes over the drop', () => {
+    const s0 = (r.tr.s + 260) % r.tr.path.length;
+    r.a.g.world.rail.spans = [{ kind: 'trestle', s0, s1: s0 + 60 }];
+    r.hurtTo(0.58);
+    r.until(() => r.bess().mem.phase === 2 && r.bess().mem.perch === 1, 4);
+    r.run(2);
+    r.hurtTo(0);
+    const took = r.until(() => r.fight.cut.state === 'turn', 30, () => r.hurtTo(0));
+    expect(took).toBeGreaterThan(3);
+    expect(r.bess().hp / r.bess().maxHp).toBeCloseTo(BESS_AT.waits, 1);
+    r.run(PLACE.breaks);
+    const hitch = r.tr.s - PLACE.hitch;
+    expect(hitch).toBeGreaterThan(s0 - 4);
+    expect(hitch).toBeLessThan(s0 + 14);
+  });
+
   it('her own men go with the half she lets go: nobody stands in the gap or beside her', () => {
     const roof = (r.fight.cut as unknown as { frame(car: number): NonNullable<Mob['frame']> }).frame(CAR.boxcar1);
     const man = r.a.mobs.spawn('tin_lookout', 0, roof.y, 2, 0, { frame: roof, camp: 'train' })!;
