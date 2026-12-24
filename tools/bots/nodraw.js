@@ -88,6 +88,31 @@
       return (this.__none ??= { canvas: this, configure: nop, unconfigure: nop, getConfiguration: () => null, getCurrentTexture: () => texture({ size: [this.width, this.height], format: 'bgra8unorm' }) });
     };
   }
+  // a screen of another rate than the machine's (run.mjs --fps=120): the frames come by the clock
+  const rate = window.__rate;
+  if (rate) {
+    let n = 0, next = performance.now(), due = new Map(), set = false;
+    const tick = () => {
+      set = false;
+      const now = performance.now();
+      if (now < next - 0.5) return arm();
+      next = Math.max(next + 1000 / rate, now - 50);
+      const all = due;
+      due = new Map();
+      for (const f of all.values()) try { f(now); } catch (e) { reportError(e); }
+      if (due.size) arm();
+    };
+    const port = new MessageChannel();
+    port.port1.onmessage = tick;
+    const arm = () => {
+      if (set) return;
+      set = true;
+      const left = next - performance.now();
+      if (left > 5) setTimeout(tick, left - 4); else port.port2.postMessage(0);
+    };
+    window.requestAnimationFrame = (f) => (due.set(++n, f), arm(), n);
+    window.cancelAnimationFrame = (i) => void due.delete(i);
+  }
   // once it has drawn a while (what is made on the first frame is made), the renderer is left out
   const wait = setInterval(() => {
     const g = window.__bc?.game?.gfx;

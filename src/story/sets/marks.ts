@@ -42,3 +42,5 @@ export const ABOARD = { throw: 0.58, wheels: 2, brake: 8.2, stop: 10.1, hands: 1
 export const RISES = { brakes: 0, swell: 1.2, breach: 2.52, sheets: 3.5, growl: 5.1 } as const;
 /** Nothing is heard until `notes`: the whistle. */
 export const FALLS = { far: 4.2, notes: 7.4, end: 10.4 } as const;
+/** After quest 13: where the drifter comes up on Main Street, down it from over their head, and in among them. */
+export const HOMECOMING = { you: { x: 228, z: 110, yaw: Math.PI }, tolls: [0.5, 3.4, 6.3], among: 5.2, end: 9.6 } as const;

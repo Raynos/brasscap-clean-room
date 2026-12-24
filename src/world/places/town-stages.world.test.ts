@@ -6,6 +6,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { STAGES, STANDS, during, stageOf, type Stage } from '../../game/data/town-stages';
 import { HAPPENING_SITES } from '../../game/data/happenings';
 import { NPCS } from '../../game/data/npcs';
+import { HALT_FRAME, PARTS, PLACE_Y, standAt, wayLength } from '../../game/data/town-people';
 import { QUESTS, QUESTS_BY_ID } from '../../game/data/quests';
 import { SHOPS } from '../../game/data/shops';
 import { VISTAS } from '../../game/data/vistas';
@@ -13,11 +14,16 @@ import { SCRIPT_SPOTS, TOWN_SPOTS } from '../../game/rpg/logic';
 import { DOORS, doorOpens, roundFor } from '../../game/rpg/townlife-logic';
 import { QUERY_WORLD_ONLY, RAPIER } from '../../physics/physics';
 import { hasBake, headlessWorld, type HeadlessWorld } from '../headless.node';
+import { PLATFORM } from '../place-data';
 import { POIS, poi } from '../pois';
+import { nearestTrackS, trackFrame } from '../rail';
 
 type Need = { what: string; x: number; z: number; from: Stage; to: Stage; near: number };
-const BOX = { x0: 180, x1: 270, z0: 20, z1: 165 };
-const inTown = (p: { x: number; z: number; y?: number }) => p.x > BOX.x0 && p.x < BOX.x1 && p.z > BOX.z0 && p.z < BOX.z1 && (p.y === undefined || p.y > 240);
+type Box = { x0: number; x1: number; z0: number; z1: number; from: readonly [number, number] };
+const BOX: Box = { x0: 180, x1: 270, z0: 20, z1: 165, from: [228, 108] };
+/** The Boot Hill yard, from the arch in the pass to the foot of the mission's stair. */
+const HILL: Box = { x0: 112, x1: 176, z0: 186, z1: 262, from: [146, 232] };
+const within = (box: Box) => (p: { x: number; z: number; y?: number }) => p.x > box.x0 && p.x < box.x1 && p.z > box.z0 && p.z < box.z1 && (p.y === undefined || p.y > 240);
 
 /** The stages a quest can be open in: from what must be done before it, up to what it brings itself. */
 function open(id: string): [Stage, Stage] {
@@ -35,7 +41,8 @@ function open(id: string): [Stage, Stage] {
   return [from, from];
 }
 
-function needs(): Need[] {
+function needs(box = BOX): Need[] {
+  const inTown = within(box);
   const out: Need[] = [];
   const add = (what: string, p: { x: number; z: number; y?: number } | undefined, from: Stage = 1, to: Stage = 4, near = 0.8): void => {
     if (p && inTown(p)) out.push({ what, x: p.x, z: p.z, from, to, near });
@@ -67,42 +74,70 @@ function needs(): Need[] {
   // the rider who comes in while the town is first seen (story/sets/street.ts), and the dog's round (game/townDog.ts)
   for (const [x, z] of [[229.6, 76], [228.4, 97], [231.4, 109], [233.4, 113.6]] as const) add('the rider in', { x, z }, 1, 1);
   for (const [x, z] of [[230.05, 57.4], [223.55, 59.1], [220.95, 82.25], [228.1, 82.45], [235.15, 81.85]] as const) add('the dog', { x, z });
+  // the stones the ossuary's lockets and the altar's key are taken up at (game/rpg/posts.ts), and the travel post
+  for (const [what, x, z] of [['the ossuary', 143, 228], ['the key', 142.3, 230.4], ['the hill\u2019s post', 146, 232], ['under the arch', 125, 200]] as const) add(what, { x, z }, 1, 4, 1);
   return out;
 }
 
-describe.skipIf(!hasBake())('Main Street at each stage', () => {
+const STEP = 0.5;
+const key = (i: number, j: number) => `${i},${j}`;
+const TURNS = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
+/** Everywhere that can be got to from one cell of a grid. */
+function flood(from: readonly [number, number], free: (i: number, j: number) => boolean): Set<string> {
+  const seen = new Set([key(...from)]);
+  const queue = [from];
+  for (let n = 0; n < queue.length; n++)
+    for (const [a, b] of TURNS) {
+      const [i, j] = [queue[n]![0] + a, queue[n]![1] + b];
+      if (seen.has(key(i, j)) || !free(i, j)) continue;
+      seen.add(key(i, j));
+      queue.push([i, j]);
+    }
+  return seen;
+}
+const near = (seen: Set<string>, i: number, j: number, metres: number): boolean => {
+  const r = Math.ceil(metres / STEP);
+  for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) if (Math.hypot(a, b) * STEP <= metres + 0.01 && seen.has(key(Math.round(i) + a, Math.round(j) + b))) return true;
+  return false;
+};
+
+describe.skipIf(!hasBake())('the town at each stage', () => {
   let w: HeadlessWorld;
-  /** Where a body can get to from the middle of the street, on a half-metre grid, by stage (0: with nothing there that comes and goes). */
-  const reach = new Map<Stage | 0, Set<string>>();
-  const STEP = 0.5;
-  const key = (i: number, j: number) => `${i},${j}`;
+  /** Where a body can get to from the middle of the street, of the yard on the hill, and from Sato on the platform and the ground behind it, by stage (0: with nothing there that comes and goes). */
+  const reach = { street: new Map<Stage | 0, Set<string>>(), hill: new Map<Stage | 0, Set<string>>(), deck: new Map<Stage | 0, Set<string>>(), yard: new Map<Stage | 0, Set<string>>() };
+  const f = trackFrame(nearestTrackS(264, 206));
+  /** A grid cell in the Halt's own frame. */
+  const halt = (i: number, j: number): { x: number; z: number } => {
+    const [x, z, c, s] = [i * STEP, j * STEP, Math.cos(f.yaw), Math.sin(f.yaw)];
+    return { x: f.x + x * c + z * s, z: f.z - x * s + z * c };
+  };
   beforeAll(async () => {
     w = await headlessWorld();
-    w.physics.streamTerrain(new THREE.Vector3(228, w.heightAt(228, 90), 90), true, 110);
+    for (const [x, z, r] of [[228, 90, 110], [146, 226, 70], [258, 206, 40]] as const) w.physics.streamTerrain(new THREE.Vector3(x, w.heightAt(x, z), z), true, r);
     const body = new RAPIER.Cylinder(0.55, 0.3);
+    // (past the notice board to the back stair is a lane as wide as a body)
+    const slim = new RAPIER.Cylinder(0.55, 0.24);
+    const empty = (x: number, y: number, z: number, as = body): boolean => !w.physics.world.intersectionWithShape({ x, y: y + 0.62 + 0.55, z }, { x: 0, y: 0, z: 0, w: 1 }, as, undefined, QUERY_WORLD_ONLY);
     for (const stage of [0, 1, 2, 3, 4] as const) {
       if (stage) w.stage(stage);
-      const free = (i: number, j: number): boolean => {
-        const [x, z] = [BOX.x0 + i * STEP, BOX.z0 + j * STEP];
-        if (!inTown({ x, z })) return false;
+      w.physics.step();
+      for (const [name, box] of [['street', BOX], ['hill', HILL]] as const) {
         // (over a boardwalk and its treads: what is up to the knee is stepped on)
-        const at = { x, y: w.heightAt(x, z) + 0.62 + 0.55, z };
-        return !w.physics.world.intersectionWithShape(at, { x: 0, y: 0, z: 0, w: 1 }, body, undefined, QUERY_WORLD_ONLY);
-      };
-      const seen = new Set<string>();
-      const from: [number, number] = [(228 - BOX.x0) / STEP, (108 - BOX.z0) / STEP];
-      const queue = [from];
-      seen.add(key(...from));
-      for (let n = 0; n < queue.length; n++) {
-        const [i, j] = queue[n]!;
-        for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
-          const k = key(i + a, j + b);
-          if (seen.has(k) || !free(i + a, j + b)) continue;
-          seen.add(k);
-          queue.push([i + a, j + b]);
-        }
+        reach[name].set(stage, flood([(box.from[0] - box.x0) / STEP, (box.from[1] - box.z0) / STEP], (i, j) => {
+          const [x, z] = [box.x0 + i * STEP, box.z0 + j * STEP];
+          return within(box)({ x, z }) && empty(x, w.heightAt(x, z), z);
+        }));
       }
-      reach.set(stage, seen);
+      const deck = f.y + PLATFORM.floor;
+      reach.deck.set(stage, flood([-9, 7], (i, j) => {
+        const { x, z } = halt(i, j);
+        return Math.abs(i * STEP + 9) < 9 && Math.abs(j * STEP) < 17 && Math.abs(w.physics.groundY(x, deck + 0.6, z, 2) - deck) < 0.15 && empty(x, deck, z, slim);
+      }));
+      reach.yard.set(stage, flood([-38, -8], (i, j) => {
+        const { x, z } = halt(i, j);
+        const y = w.heightAt(x, z);
+        return i * STEP > -26 && i * STEP < -13 && Math.abs(j * STEP - 6) < 20 && y < f.y && empty(x, y, z);
+      }));
     }
   }, 900_000);
 
@@ -110,20 +145,36 @@ describe.skipIf(!hasBake())('Main Street at each stage', () => {
     expect([...w.staged].sort()).toEqual(Object.keys(STANDS).sort());
   });
 
-  it('whatever is needed of the street can be walked to when it is needed', () => {
-    const all = needs();
-    expect(all.length).toBeGreaterThan(80);
-    const met = (n: Need, stage: Stage | 0): boolean => {
-      const seen = reach.get(stage)!;
-      const r = Math.ceil(n.near / STEP);
-      const [ci, cj] = [Math.round((n.x - BOX.x0) / STEP), Math.round((n.z - BOX.z0) / STEP)];
-      for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) if (Math.hypot(a, b) * STEP <= n.near + 0.01 && seen.has(key(ci + a, cj + b))) return true;
-      return false;
-    };
+  it.each([['street', BOX, 80, ['tobias checking the tack']], ['hill', HILL, 8, []]] as const)('whatever is needed of the %s can be walked to when it is needed', (name, box, least, never) => {
+    const all = needs(box);
+    expect(all.length).toBeGreaterThan(least);
+    const met = (n: Need, stage: Stage | 0): boolean => near(reach[name].get(stage)!, (n.x - box.x0) / STEP, (n.z - box.z0) / STEP, n.near);
     // (one stop of Tobias's round was always in the doctor's back wall: the game leaves such a one out)
-    expect([...new Set(all.filter((n) => !met(n, 0)).map((n) => n.what))]).toEqual(['tobias checking the tack']);
+    expect([...new Set(all.filter((n) => !met(n, 0)).map((n) => n.what))]).toEqual(never);
     const lost = all.filter((n) => met(n, 0)).flatMap((n) => STAGES.filter(({ stage }) => stage >= n.from && stage <= n.to && !met(n, stage)).map(({ stage }) => `${n.what} (${n.x}, ${n.z}) at stage ${stage}`));
     expect([...new Set(lost)]).toEqual([]);
+  });
+
+  it('nothing stands in the way at the Halt: of who is met there, of the last scene, of either stair or of the lift', () => {
+    expect([HALT_FRAME.x - f.x, HALT_FRAME.z - f.z, HALT_FRAME.yaw - f.yaw].every((v) => Math.abs(v) < 1e-3)).toBe(true);
+    const spot = (x: number, z: number): [number, number] => {
+      const [dx, dz, c, s] = [x - f.x, z - f.z, Math.cos(f.yaw), Math.sin(f.yaw)];
+      return [dx * c - dz * s, dx * s + dz * c];
+    };
+    const { sam_halt: sam, larkin_halt: ada } = SCRIPT_SPOTS as Record<string, { dx: number; dz: number }>;
+    const on: [string, number, number][] = [
+      ['Sato', ...spot(TOWN_SPOTS.sato?.x ?? 260.9, TOWN_SPOTS.sato?.z ?? 208.2)], ['Sam', ...spot(264 + sam!.dx, 206 + sam!.dz)], ['Ada', ...spot(264 + ada!.dx, 206 + ada!.dz)],
+      ['the travel post', ...spot(261, 209)], ['the handcar', -4.4, -7], ['a ride', -4.4, 5], ['the other ride', -4.4, -1],
+      // (story/sets/count.ts)
+      ['Ada in the last scene', -4.3, 1.4], ['Sam in it', -3.1, -3.6], ['the drifter in it', -2.5, 2.7], ...([[-6.1, 0.2], [-5.6, -1.0], [-6.4, 2.5], [-5.4, 3.4], [-5.9, -2.2]] as const).map(([x, z], i): [string, number, number] => [`one of the nine ${i}`, x, z]),
+      ['the hands', -5.4, -2.35], ['the way they come', -10.5, 7.8], ['the back stair', -15, -6], ['the south stair', -14.4, 10],
+    ];
+    const lost: string[] = [];
+    for (const stage of [0, 1, 2, 3, 4] as const) {
+      for (const [what, x, z] of on) if (!near(reach.deck.get(stage)!, x / STEP, z / STEP, 0.8)) lost.push(`${what} at ${stage}`);
+      for (const [what, x, z] of [['the lift', -19.5, -9], ['the foot of the south stair', -17, 21]] as const) if (!near(reach.yard.get(stage)!, x / STEP, z / STEP, 1.5)) lost.push(`${what} at ${stage}`);
+    }
+    expect(lost).toEqual([]);
   });
 
   it('nobody has business in a house that is shut', () => {
@@ -137,10 +188,35 @@ describe.skipIf(!hasBake())('Main Street at each stage', () => {
     expect(wrong).toEqual([]);
   });
 
+  it('everybody with a place in town stands clear of whatever is there, all along their way', () => {
+    const body = new RAPIER.Capsule(0.45, 0.2);
+    const wrong = new Set<string>();
+    for (const stage of [1, 2, 3, 4] as const) {
+      w.stage(stage);
+      w.physics.step();
+      for (const p of PARTS) {
+        if (stage < p.from || stage > p.to) continue;
+        const secs = p.way ? (2 * wayLength(p)) / (p.pace ?? 1.3) + 6 : p.dance ? 16 : 0;
+        for (let t = 0; t <= secs; t += 0.4) {
+          const s = standAt(p, t);
+          const ground = w.heightAt(s.x, s.z);
+          // (the platform's boards are the floor there, for whoever is not down behind it)
+          const over = p.place === 'halt' ? w.physics.groundY(s.x, PLACE_Y.halt + 1.5, s.z, 2) : -Infinity;
+          const land = over > -Infinity ? over : ground;
+          const y = p.up ? land + p.up : w.physics.groundY(s.x, land + 2.6, s.z, 6);
+          const at = p.id + ' at ' + s.x.toFixed(1) + ', ' + s.z.toFixed(1);
+          if (!p.up && (y < land - 0.1 || y > land + 0.6)) wrong.add(at + ' stands ' + (y - land).toFixed(1) + ' m up');
+          else if (w.physics.world.intersectionWithShape({ x: s.x, y: y + 1.05, z: s.z }, { x: 0, y: 0, z: 0, w: 1 }, body, undefined, QUERY_WORLD_ONLY)) wrong.add(at + ' is in something');
+        }
+      }
+    }
+    expect([...wrong]).toEqual([]);
+  });
+
   it('a door that opens can be stepped out of', () => {
     const lost = STAGES.flatMap(({ stage }) => DOORS.filter((d) => doorOpens(d, stage)).filter((d) => {
       const [i, j] = [Math.round((d.x - BOX.x0) / STEP), Math.round((d.z - BOX.z0) / STEP)];
-      return ![[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => reach.get(stage)!.has(key(i + a!, j + b!)));
+      return ![[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => reach.street.get(stage)!.has(key(i + a!, j + b!)));
     }).map((d) => `${d.x}, ${d.z} at ${stage}`));
     expect(lost).toEqual([]);
   });

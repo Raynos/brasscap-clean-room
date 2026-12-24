@@ -28,6 +28,7 @@ from pathlib import Path
 import librosa
 import numpy as np
 import soundfile as sf
+from scipy.interpolate import CubicSpline
 from scipy.ndimage import minimum_filter1d, uniform_filter1d
 from scipy.signal import butter, fftconvolve, sosfiltfilt
 
@@ -39,6 +40,8 @@ JOBS = json.loads(Path(__file__).with_name("jobs-music.json").read_text())["jobs
 RATE, FRAME = 32000, 1152
 KBIT = {"base": 96, "drums": 48}
 LUFS = -20.0
+# (takes with more flat peaks than a quiet tune can hide)
+MEND = {"canyon_iron/2"}
 # who carries the four notes besides the theme: the canyon, the mine, Boot Hill, the count at the end
 KIN = ("sorrow", "hollow", "boothill", "count")
 NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
@@ -154,8 +157,23 @@ def plain(k):
     return k.rstrip("~").partition("@")[0]
 
 
+def mended(x):
+    """A peak the model ran flat into full scale (half a thousandth of a second at most) is drawn over the top again, by the curve of the six samples on each side of it."""
+    x = x.copy()
+    for c in x.T:
+        d = np.flatnonzero(np.diff(np.concatenate([[0], (np.abs(c) >= 0.999).astype(int), [0]])))
+        for a, b in zip(d[::2], d[1::2]):
+            if b - a < 2 or a < 6 or b > len(c) - 6:
+                continue
+            t = np.r_[a - 6 : a, b : b + 6]
+            y = CubicSpline(t, c[t])(np.arange(a, b))
+            c[a:b] = np.sign(c[a]) * np.clip(np.abs(y), 1, 1.4)
+    return x
+
+
 def read(k):
     x, sr = sf.read(RAW / f"{plain(k)}.wav", always_2d=True)
+    x = mended(x) if plain(k) in MEND else x
     return played(x, sr, k), sr
 
 

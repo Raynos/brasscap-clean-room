@@ -1,6 +1,7 @@
 // Who sells what, and from which player level each line appears.
 
 import type { ShopDef } from '../defs';
+import { TACK } from './tack';
 
 const s = (id: string, level: number) => ({ id, level });
 
@@ -103,6 +104,8 @@ export const SHOPS: ShopDef[] = [
       s('saddlebag_tooled', 14),
       // the late tier (late-tier.ts)
       s('saddlebag_cavalry', 10),
+      // what the mare wears (tack.ts), as the town comes back
+      ...TACK.map((t) => ({ id: t.id, level: 1, stage: t.stage })),
     ],
   },
   {

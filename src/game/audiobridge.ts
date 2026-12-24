@@ -212,6 +212,12 @@ export function decideMusic(i: MusicInputs): MusicState {
   return 'explore';
 }
 
+/** Under the living there is a tune; under Sato's eleven, Sam and you there is none; and with the morning, the way home. */
+export function countTune(t: number): 'count' | 'silence' | 'theme' {
+  if (t < COUNT.dead - 1.2) return 'count';
+  return t < COUNT.length + COUNT.face + COUNT.nothing ? 'silence' : 'theme';
+}
+
 /**
  * Seconds of the main theme still owed to the ending. The names are called and everybody is home: it begins there, and
  * goes on a little after the sheriff has said her thanks. Only as it happens: a save made after it is an ordinary day.
@@ -701,7 +707,7 @@ export class AudioBridge implements System {
     const end = q['mq13'];
     this.ending = endingTheme(this.lastQuest, end?.state ?? 'none', this.ending);
     this.lastQuest = end?.state ?? 'none';
-    if (end?.state === 'active' && end.objective === 5) return 'count';
+    if (end?.state === 'active' && end.objective === 5) return countTune(g.story?.director.scene?.id === 'count' ? g.story.director.t : 0);
     // the opening (it rains there and nowhere else; a tunnel stops the rain, not the tune), and the ending
     const opening = (g.story?.opening.blowing ?? 0) > 0 || (this.music === 'theme' && !!g.train?.riding);
     return opening || this.ending > 0 ? 'theme' : null;
