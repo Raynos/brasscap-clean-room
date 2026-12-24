@@ -171,6 +171,15 @@ describe('Bess tears the train in two', () => {
     expect(b.hp / b.maxHp).toBeCloseTo(BESS_AT.apart, 1);
   });
 
+  it('her own men go with the half she lets go: nobody stands in the gap or beside her', () => {
+    const roof = (r.fight.cut as unknown as { frame(car: number): NonNullable<Mob['frame']> }).frame(CAR.boxcar1);
+    const man = r.a.mobs.spawn('tin_lookout', 0, roof.y, 2, 0, { frame: roof, camp: 'train' })!;
+    torn(r);
+    expect(man.frame).not.toBe(roof);
+    r.run(1);
+    expect(r.tr.toLocal(r.tr.vehicles[CAR.flatcar1]!, man.wpos, new THREE.Vector3()).length()).toBeLessThan(8);
+  });
+
   it('is won back by the rope, and the last blow is his own: no press, no end to it; one press, and she is down', () => {
     torn(r);
     const rope = r.a.g.rpg.interact.get('bess:rope');
