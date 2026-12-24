@@ -32,6 +32,25 @@ function game(flags: Record<string, number | string | boolean> = {}) {
 }
 
 describe('a small thing off the road', () => {
+  it('costs nothing between its looks, nor where there is none of its kind', () => {
+    const { g, w, go } = game();
+    const kinds = (w as unknown as { kinds: { batch: { mesh: THREE.InstancedMesh; update(...a: number[]): void } }[] }).kinds;
+    const asked = kinds.map((k) => vi.spyOn(k.batch, 'update'));
+    const count = () => asked.reduce((n, a) => n + a.mock.calls.length, 0);
+    go('fire_0');
+    const drawn = kinds.filter((k) => k.batch.mesh.visible).length;
+    expect(drawn).toBeGreaterThan(0);
+    expect(count()).toBe(drawn);
+    for (let i = 0; i < 10; i++) w.update(0.016);
+    expect(count()).toBe(drawn);
+    // far from all of them: put away once, and then never asked again; and a jump is seen at once
+    g.player.pos.set(-900, 250, -900);
+    w.update(0.001);
+    expect(kinds.some((k) => k.batch.mesh.visible)).toBe(false);
+    const put = count();
+    for (let i = 0; i < 20; i++) w.update(0.3);
+    expect(count()).toBe(put);
+  });
   it('asks with one prompt, wherever one stands', () => {
     const { go, prompts } = game();
     expect(go('fire_0').label).toBe(WAYSIDE.fire.label);
