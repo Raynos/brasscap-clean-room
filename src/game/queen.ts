@@ -89,6 +89,9 @@ export class QueenHunt implements System {
   private lifted = false;
   /** The place for the first sight of her went by and it could not be played: the hunt goes on without. */
   private missed = false;
+  /** Seconds they have fought her in the open and in the dark; and it is time for the trestle. */
+  private fought = 0;
+  private due = false;
   private rung = 0;
   private glow: PointLight;
   private glowX = 0;
@@ -286,7 +289,8 @@ export class QueenHunt implements System {
     this.stand();
     this.lift.end();
     this.hands.end();
-    this.lifted = false;
+    this.lifted = this.due = false;
+    this.fought = 0;
     this.brass.hang(false);
     this.marks.clear();
     this.job(null);
@@ -438,14 +442,20 @@ export class QueenHunt implements System {
       if (inSpan(tunnel, s, L)) { inTunnel = true; break; }
     }
 
-    const last = stage === 2 || (m.mem.phase ?? 1) >= 3;
+    // (the rail is the clock of this fight, not her health: the next time they come to the high trestle she takes the
+    // coach, however much or little they have done to her)
+    if (BOSS_ON.queen && !m.unseen && !this.lifted) {
+      this.fought += dt;
+      if (this.fought > DUE.after && ahead(tr.s, this.lift.stopAt, L) < DUE.near) this.due = true;
+    }
+    const last = stage === 2 || (m.mem.phase ?? 1) >= 3 || this.due;
     // ---- she does not fall before the trestle, however well they shoot: not till the empty car has been rung
     if (BOSS_ON.queen && !this.lift.rung) {
       m.least = Math.max(m.least, Math.ceil(QUEEN_LAST * m.maxHp));
       m.mem.unfit = 0;
     }
     // ---- nobody has seen her yet: she keeps under until the river, and is seen there whole (queen-sight.ts)
-    if (stage === 1 && this.unseen(m, dt)) return;
+    if (stage === 1 && this.lift.state === 'off' && this.unseen(m, dt)) return;
     if (this.underRock(m, car, s, last, dt)) return;
 
     // ---- Sato's hand on the regulator
@@ -606,7 +616,13 @@ export class QueenHunt implements System {
     const d = d0 > L - 6 ? 0 : d0;
     stop.on = d < 0.8;
     stop.speed = stop.on ? 0 : Math.min(HUNT.run, Math.sqrt(2 * HUNT.brake * 0.8 * d) + 0.6);
-    if (!this.lifted && lift.state === 'off' && d < LIFT.seen) this.g.bossStage.play(m, lift.turn);
+    if (!this.lifted && lift.state === 'off' && d < LIFT.seen) {
+      if (this.g.bossStage.play(m, lift.turn)) {
+        // (what there was still to do before the last of it is done: nobody says over this that she is off)
+        this.said.add('off_1').add('off_2');
+        m.hp = Math.min(m.hp, Math.floor(TAKES * m.maxHp));
+      }
+    }
     return stop;
   }
 
@@ -750,6 +766,15 @@ export class QueenHunt implements System {
         mem.bore = 0;
         mem.near = 0;
         mem.blocked = 1;
+        // (out of the dark at that speed, the timbers of the portal are the last she gets: it drives her off once)
+        if (BOSS_ON.queen && (mem.phase ?? 1) < 2 && this.fought > PORTAL.after) {
+          m.hp = Math.min(m.hp, Math.floor(PORTAL.left * m.maxHp));
+          foe.head(_v);
+          g.vfx.poof(_v, [0.95, 0.7, 0.5], 4);
+          g.vfx.burst(_v, { n: 26, spread: 2, speed: [5, 15], dir: _w.set(0, 1, 0), cone: 1.4, life: [0.6, 1.4], size: [0.1, 0.4], color: [0.36, 0.23, 0.14], gravity: 14 });
+          g.sound.cue('queen_roar', _v, 1);
+          g.cam.shake(0.6);
+        }
         m.pos.set(0, 0, 0);
         this.stand();
       }
@@ -931,6 +956,12 @@ export class QueenHunt implements System {
     g.cam.director.ask('roll', this.rollShow!);
   }
 }
+
+/** So long fought, s, and so near before the place where the coach stops, m, and Sato runs for it. */
+const DUE = { after: 26, near: 170 } as const;
+/** What she has at the most when she takes the coach, of her health; and what the portal leaves her with. */
+const TAKES = 0.32;
+const PORTAL = { left: 0.655, after: 20 } as const;
 
 /** Seconds after the hand-in before the roll (the reward toasts get their moment first). */
 const ROLL_LEAD = 2.2;

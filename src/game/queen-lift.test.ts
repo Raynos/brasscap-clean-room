@@ -9,20 +9,21 @@ import { QuestLog } from './quests/questlog';
 import { Interactions } from './rpg/logic';
 import { newGame, PlayerState } from './rules/player-state';
 import { TrainFight } from './trainfight';
+import { hasBake, loadHeightField } from '../world/heightfield.node';
 import { LIFT } from './queen-lift';
 import { QUEEN_LAST } from './queen-logic';
 
 vi.mock('../world/props/rolling-view', () => ({ RollingView: class { update() {} } }));
 
 /** On the train, by the trestle, with this much of quest 13 behind them. */
-async function hunt(objective: number, count: number) {
+async function hunt(objective: number, count: number, o: { met?: boolean; from?: number; heightAt?: (x: number, z: number) => number } = {}) {
   bus.clear();
-  const a = await arena({ level: 18 });
+  const a = await arena({ level: 18, heightAt: o.heightAt });
   const { Train } = await import('./train');
   const { QueenHunt } = await import('./queen');
   const save = newGame();
   save.quests.mq13 = { state: 'active', objective, count };
-  Object.assign(save.flags, { 'script:queen:hunt': 1, train_owned: 1, 'boss:met:boss_silver_queen': 1 });
+  Object.assign(save.flags, { 'script:queen:hunt': 1, train_owned: 1 }, (o.met ?? true) && { 'boss:met:boss_silver_queen': 1 });
   const g = a.g;
   g.state = new PlayerState(JSON.parse(JSON.stringify(save)));
   g.state.save.level = 18;
@@ -70,13 +71,31 @@ async function hunt(objective: number, count: number) {
     throw new Error(`not in ${most} s: ${ok}: ${JSON.stringify({ lift: q.lift.state, grips: q.lift.grips, s: tr.s, v: tr.speed, stage: stage.playing, hp: q.mob && q.mob.hp / q.mob.maxHp, dead: g.state.dead, on: !!tr.riding })}`);
   };
   const v = tr.vehicles[LIFT.stand]!;
-  tr.jump(q.lift.stopAt - 70);
+  tr.jump(o.from ?? q.lift.stopAt - 70);
   step();
   const p = tr.toWorld(v, new THREE.Vector3(0, v.model.decks[0]!.y + 0.04, 0), new THREE.Vector3());
   pl.teleport(p.x, p.y, p.z, v.yaw, false);
   tr.riding = v;
   return { a, g, tr, q, stage, step, until, heard, coach: () => tr.vehicles[LIFT.coach]!.aloft.up };
 }
+
+/** From the last coupler out of Underhalt to her death, s: they would need `need` seconds of hitting her to kill her by that alone. */
+function whole(h: Awaited<ReturnType<typeof hunt>>, need: number): number {
+  let last = 0;
+  let next = 0;
+  return h.until(() => !!h.q.mob?.dead, 420, () => {
+    const m = h.q.mob;
+    const L = h.q.lift;
+    if (m && !m.burrowed && !m.invulnerable && !h.stage.playing) h.a.mobs.damage(m, (m.maxHp / need) * DT, { dir: new THREE.Vector3(0, 0, 1), kind: 'bullet' });
+    if ((next -= DT) < 0 && L.target) {
+      next = 0.75;
+      shoot(h)();
+    }
+    if (L.state === 'last' && (last += DT) > 9) L.ring();
+    if (h.stage.playing?.phase === 'hold') input.inject.tap('attack');
+  });
+}
+
 /** Five hits on what is open, as fast as it opens. */
 const shoot = (h: Awaited<ReturnType<typeof hunt>>) => () => {
   for (const x of [...h.a.combat.gongs.values()] as { struck?: () => void; pos: THREE.Vector3 }[]) if (x.pos === h.q.lift.target?.pos) x.struck?.();
@@ -146,4 +165,20 @@ describe('she takes the coach', () => {
     h.until(() => h.q.lift.rung, LIFT.help * 4 + 20);
     h.a.physics.world.free();
   }, 180_000);
+
+  it.runIf(hasBake())('lasts as long as the way does, not as long as her health', async () => {
+    const field = loadHeightField()!;
+    const heightAt = (x: number, z: number): number => field.heightAt(x, z);
+    const secs: number[] = [];
+    for (const need of [45, 400]) {
+      const h = await hunt(3, 0, { met: false, from: 900, heightAt });
+      secs.push(whole(h, need));
+      expect(h.g.rpg.quests.objectiveIndex('mq13')).toBeGreaterThan(3);
+      h.a.physics.world.free();
+    }
+    const [strong, weak] = secs as [number, number];
+    expect(strong).toBeGreaterThan(170);
+    expect(weak).toBeLessThan(240);
+    expect(weak - strong).toBeLessThan(25);
+  }, 240_000);
 });
