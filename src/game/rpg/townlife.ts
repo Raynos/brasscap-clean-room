@@ -9,6 +9,8 @@ import { bus } from '../../core/events';
 import { StreetAlarm } from '../../chars/shelter';
 import { forwardSeat } from '../../chars/gait';
 import { HumanAnim } from '../../chars/humanAnim';
+import { tier } from '../../base/tier';
+import { lookFrom, Pace, turn, type Turns } from '../../chars/pace';
 import { roomStaff, type ShopWorkers } from '../../chars/shopWorkers';
 import { B, type Humanoid } from '../../chars/humanoid';
 import { someone, townSettled } from '../../chars/folk/town';
@@ -65,7 +67,7 @@ const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
 const rand = () => Math.random();
 
-export interface Folk {
+export interface Folk extends Turns {
   look: string;
   seed: number;
   human: Humanoid | null;
@@ -83,6 +85,7 @@ export interface Folk {
   groundT: number;
   /** Seconds stood behind the drifter. */
   held?: number;
+  paced?: Pace;
   /** One with a place in the street (data/town-people.ts), and whether they are at it or on their way to or from a door. */
   part?: Part;
   there?: boolean;
@@ -95,7 +98,7 @@ export interface Folk {
   load?: THREE.Object3D;
 }
 
-export interface Drifter {
+export interface Drifter extends Turns {
   def: DrifterDef;
   line: P[];
   L: number;
@@ -115,6 +118,7 @@ export interface Drifter {
   barkLeft: number;
   /** Metres off the road's line (stepping round the drifter). */
   off: number;
+  paced?: Pace;
 }
 
 export class TownLife {
@@ -126,7 +130,6 @@ export class TownLife {
   private doors: number[] | null = null;
   private doorsFor: Stage = 1;
   private showT = 0;
-  private frame = 0;
   private readonly speaker: Tag;
   private speaking?: Folk;
   private until = 0;
@@ -214,13 +217,14 @@ export class TownLife {
   update(dt: number): void {
     const g = this.game;
     const p = g.player.pos;
-    this.frame++;
+    lookFrom(g.gfx.camera);
     const fighting = (g.mobs?.inCombat ?? 0) > 0;
     const inTown = Math.abs(p.y - TOWN.y) < 30 && Math.hypot(p.x - TOWN.x, p.z - TOWN.z) < TOWN.r;
     this.alarm.tick(dt, fighting && inTown ? p : undefined);
     const alarm = inTown && this.alarm.remaining ? this.alarm : undefined;
     this.workers ??= roomStaff();
     this.workers?.update(g.gfx.scene, p, dt, !!alarm, alarm, g.world?.dresser.hinges, (w) => g.world.dresser.now(w));
+    this.frame++;
     this.updateFolk(dt, inTown, !!alarm);
     this.updateAway(dt, fighting);
     if (this.speaking) {
@@ -236,6 +240,7 @@ export class TownLife {
   // ------------------------------------------------------------------ townsfolk
 
   private ducks = 0;
+  private frame = 0;
   /** Those with a place at the Halt or on Boot Hill: no doors there, so from a fight they get down where they are. A scene there brings its own people. */
   private updateAway(dt: number, fighting: boolean): void {
     const g = this.game;
@@ -268,9 +273,16 @@ export class TownLife {
           f.anim!.stop('cower');
           if (f.part!.act) f.anim!.play(f.part!.act);
         }
-        this.atPlace(f, dt);
+        const t = this.turnOf(f, dt);
+        if (t >= 0) this.atPlace(f, t);
       }
     }
+  }
+
+  /** The seconds one who is out thinks and moves for in this frame, under 0 when it is not their turn (chars/pace.ts). */
+  private turnOf(f: Folk, dt: number, now = false): number {
+    const p = this.game.player.pos;
+    return turn(f, dt, Math.hypot(p.x - f.pos.x, p.z - f.pos.z), f.seed, f.human!.root, f.pos, now);
   }
 
   /** The doors a body can walk out of: ground under the step and a clear line to the lane. */
@@ -300,7 +312,7 @@ export class TownLife {
     return ok;
   }
 
-  private updateFolk(dt: number, inTown: boolean, fight: boolean): void {
+  private updateFolk(gone: number, inTown: boolean, fight: boolean): void {
     const g = this.game;
     if (!inTown) {
       // nobody about while the drifter is away: everyone indoors, bodies hidden
@@ -313,10 +325,11 @@ export class TownLife {
     if (doors.length < 2) return;
     const p = g.player.pos;
     const stage = this.stage;
-    const limit = streetLimit(g.train, stage);
+    const limit = Math.min(tier.walkers, streetLimit(g.train, stage));
     const abroad = this.folk.filter((f) => f.out).map((f) => f.pos);
     let built = false;
     for (const f of this.folk) {
+      let dt = gone;
       if (f.part) {
         if ((f.part.place ?? 'street') !== 'street') continue;
         if (stage < f.part.from || stage > f.part.to) {
@@ -329,14 +342,17 @@ export class TownLife {
           if (fight || this.clear || !townSettled() || (built && !f.human)) continue;
           built ||= !f.human;
           if (!f.fled) this.takePlace(f);
-          else if ((f.wait -= dt) <= 0) this.goOut(f, doors);
+          else if ((f.wait -= gone) <= 0) this.goOut(f, doors);
           continue;
         }
+        dt = this.turnOf(f, gone, fight || !!this.clear);
+        if (dt < 0) continue;
         if (f.there && !fight && !this.clear?.(f.pos)) {
           this.atPlace(f, dt);
           continue;
         }
-      }
+      } else if (f.out) dt = this.turnOf(f, gone, fight || !!this.clear);
+      if (dt < 0) continue;
       if (!f.out) {
         // Keep returns staggered even if the last shot came long after the first.
         if (fight) f.wait = .24 * ((f.seed-401) % 13);
@@ -414,11 +430,13 @@ export class TownLife {
       a.speed = step > 0 ? pace : sidles > 0.15 ? sidles : 0;
       a.moveAngle = step > 0 || sidles <= 0.15 ? 0 : Math.atan2(sidle.x, sidle.z) - f.yaw;
       const dist = Math.hypot(px, pz);
-      // far ones animate at a fraction of the frame rate
-      const every = dist < 30 ? 1 : dist < 60 ? 2 : 4;
+      // far ones, and those out of the picture, are posed at a share of the frames
+      const paced = (f.paced ??= new Pace(f.seed));
+      const t = paced.step(dt, dist, f.pos, h.root, !!a.shelter);
+      if (t < 0 && !paced.seen) continue;
       h.root.position.copy(f.pos);
       h.root.rotation.y = f.yaw;
-      if ((this.frame + f.seed) % every === 0) a.update(dt * every);
+      if (t >= 0) a.update(t);
     }
   }
 
@@ -531,7 +549,9 @@ export class TownLife {
     const root = f.human!.root;
     root.position.copy(f.pos);
     root.rotation.y = f.yaw;
-    const every = near < 30 ? 1 : near < 60 ? 2 : 4;
+    // (on a phone they have had their turn already, and out of the picture nobody is posed)
+    if (tier.midRate && f.sees === false) return;
+    const every = tier.midRate || near < 30 ? 1 : near < 60 ? 2 : 4;
     if ((this.frame + f.seed) % every === 0) a.update(dt * every);
   }
 
@@ -573,7 +593,7 @@ export class TownLife {
     if (!townSettled()) return;
     const doors = this.openDoors();
     if (doors.length < 2) return;
-    const most = Math.min(n, streetLimit(this.game.train, this.stage));
+    const most = Math.min(n, tier.walkers, streetLimit(this.game.train, this.stage));
     for (const f of this.folk) {
       if (f.out || f.part) continue;
       if (this.outCount >= most) return;
@@ -633,19 +653,21 @@ export class TownLife {
 
   // ------------------------------------------------------------------ drifters
 
-  private updateDrifters(dt: number, fighting: boolean): void {
+  private updateDrifters(gone: number, fighting: boolean): void {
     const g = this.game;
     const p = g.player.pos;
     for (const d of this.drifters) {
       d.dist = Math.abs(p.y - d.pos.y) > 40 ? Infinity : Math.hypot(p.x - d.pos.x, p.z - d.pos.z);
     }
-    this.showT -= dt;
+    this.showT -= gone;
     if (this.showT <= 0) {
       this.showT = 0.5;
       const on = drifterShown(this.drifters.map((d) => d.dist));
       this.drifters.forEach((d, i) => this.show(d, on[i]!));
     }
     for (const d of this.drifters) {
+      const dt = turn(d, gone, d.dist, d.def.level, d.root, d.pos, !!this.clear);
+      if (dt < 0) continue;
       // they step round the drifter in their way and stop only when right on them, or while a fight is near;
       // otherwise they keep going, seen or not
       const hold = d.dist < PASS_STOP || (fighting && d.dist < FIGHT_NEAR);
@@ -686,11 +708,12 @@ export class TownLife {
       }
       d.tag.dist = d.dist;
       const root = d.root!;
+      const paced = (d.paced ??= new Pace(d.def.level));
+      const step = paced.step(dt, d.dist, d.pos, root);
+      if (step < 0 && !paced.seen) continue;
       root.position.copy(d.pos);
       root.rotation.y = d.yaw;
-      const every = d.dist < 30 ? 1 : d.dist < 70 ? 2 : 4;
-      if ((this.frame + d.def.level) % every !== 0) continue;
-      const step = dt * every;
+      if (step < 0) continue;
       const a = d.anim!;
       if (d.steed) {
         const horse = d.steed;

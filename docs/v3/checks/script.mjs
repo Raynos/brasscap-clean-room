@@ -60,7 +60,7 @@ try {
   for (let t = 0; t < Number(opt('times', 1)); t++) for (const dist of dists) {
     const srv = spawn(process.execPath, [join(HERE, 'serve.mjs')], { env: { ...process.env, JUDGE_PORT: PORT, JUDGE_DIST: dist }, stdio: ['ignore', 'pipe', 'inherit'] });
     await new Promise((ok) => srv.stdout.once('data', ok));
-    const P = await B.page({ screen: opt('screen', 'small'), clock: false, slow: Number(opt('slow', 1)), before: METER });
+    const P = await B.page({ screen: opt('screen', 'small'), clock: false, slow: has('settle') ? 1 : Number(opt('slow', 1)), before: METER });
     try {
       // (the processor's own time for this thread: a crowded machine makes a frame longer, not this)
       await P.send('Performance.setTimeDomain', { timeDomain: 'threadTicks' }).catch((e) => console.log('  no thread time:', e.message));
@@ -68,6 +68,7 @@ try {
       await P.open(['play', 'opening=none', 'lvl=8', 'gear', 'horse', ...opt('q', '').split('+').filter(Boolean)].join('&'), { hold: false, frames: 30 });
       await P.eval('setInterval(() => { const g = __bc.game; g.state.save.hp = g.state.maxHp; }, 200), 1');
       // (`--settle=40`: what is made ready ahead, src/render/firsts.ts, is done by then)
+      if (has('settle')) await P.slow(Number(opt('slow', 1))); // (and the world is built at full speed)
       if (has('settle')) await P.eval(`__bc.game.player.teleport(228, __bc.game.terrain.heightAt(228, 72) + 0.2, 72, 0, true), 1`);
       await sleep(1000 * Number(opt('settle', 3)));
       // (of all the renderers this browser has, the one at work now: the page before this one may still be going)

@@ -343,7 +343,7 @@ export class TrainFight implements System {
 
   /** After the train has moved its cars: bring the crew's world positions with them before anyone swings or shoots. */
   pre(_dt: number): void {
-    for (const v of this.train.vehicles) v.node.updateMatrixWorld();
+    for (const v of this.train.vehicles) if (!v.away) v.node.updateMatrixWorld();
     for (const m of this.g.mobs.list) {
       if (!this.isCrew(m)) continue;
       m.frame!.node.localToWorld(m.wpos.copy(m.pos));
