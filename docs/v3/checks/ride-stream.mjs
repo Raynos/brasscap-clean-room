@@ -37,7 +37,7 @@ try {
     return {
       foes: Object.keys(s.opening.fighters[0]?.body.human.gang?.info.foes ?? {}),
       hair: g.player.human.file.locks.image.width,
-      material: g.player.human.mats.hair.locks.value.image.width,
+      material: g.player.human.h.locks.value.image.width,
       train: g.train.s, length: g.train.path.length, speed: g.train.speed,
       roof: s.opening.on, scene: s.director.scene?.id, paused: g.paused,
       cut: document.querySelector('#story .black').style.opacity,

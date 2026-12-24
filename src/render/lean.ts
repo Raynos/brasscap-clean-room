@@ -8,6 +8,7 @@
 // These reach into three's inside, so they hold for the one release they were
 // read against: on any other, nothing is changed and three runs as it comes.
 import * as THREE from 'three';
+import { spread } from './firsts';
 
 /** The release this was read against. */
 export const LEAN_FOR = '188';
@@ -117,6 +118,7 @@ export function lean(renderer: any): string[] {
       return own.call(this, force, ignores);
     };
   }
+  if (typeof location === 'undefined' || new URLSearchParams(location.search).get('firsts') !== '0') spread(renderer);
   const missing = PARTS.filter((n) => !did.includes(n));
   if (missing.length) console.warn('render/lean.ts: not to be found in three:', missing.join(', '));
   return did;

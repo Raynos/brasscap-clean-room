@@ -1,12 +1,12 @@
 // Pictures for the 56 rows: the same subjects, from the same places, on any build.
-//   node docs/v3/checks/gallery.mjs [people] [foes] [sites] [regions] [panels] [cells] [--screen=phone]
+//   node docs/v3/checks/gallery.mjs [people] [foes] [sites] [regions] [panels] [cells] [--screen=phone] [--who=jim,wen] [--tag=before]
 // Kept in .shots/checks/gallery/<set>/, with one sheet a set beside them.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { HERE, launch, load } from './lib/chrome.mjs';
 
-const OUT = join(HERE, '../../../..', '.shots/checks/gallery');
+const OUT = join(HERE, '../../../..', '.shots/checks/gallery', process.argv.find((a) => a.startsWith('--tag='))?.slice(6) ?? '');
 const args = process.argv.slice(2);
 const want = args.filter((a) => !a.startsWith('--'));
 const opt = (n, d) => args.find((a) => a.startsWith(`--${n}=`))?.split('=')[1] ?? d;
@@ -53,7 +53,7 @@ try {
     const P = await page('desktop');
     if (on('people')) {
       const d = fresh('people');
-      const all = JSON.parse(await P.eval(`JSON.stringify(__bc.game.rpg.npcs.list.map((n) => ({ id: n.def.id, p: [n.pos.x, n.pos.y, n.pos.z], yaw: n.yaw })))`));
+      const all = JSON.parse(await P.eval(`JSON.stringify(__bc.game.rpg.npcs.list.map((n) => ({ id: n.def.id, p: [n.pos.x, n.pos.y, n.pos.z], yaw: n.yaw })))`)).filter((n) => !opt('who', '') || opt('who', '').split(',').includes(n.id));
       for (const n of all) {
         const [x, y, z] = n.p, s = Math.sin(n.yaw), c = Math.cos(n.yaw);
         const see = (dist, h, at, fov, side = 0) => P.eval(`__lens([${x + (s * Math.cos(side) + c * Math.sin(side)) * dist}, ${y + h}, ${z + (c * Math.cos(side) - s * Math.sin(side)) * dist}], [${x}, ${y + at}, ${z}], ${fov})`);

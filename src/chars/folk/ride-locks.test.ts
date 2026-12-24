@@ -16,7 +16,7 @@ it.each([false, true])('publishes once and frees only the private texture (dispo
   const file = { locks: first, fullLocks: async () => full };
   const node = { value: first };
   const rider: Folk = Object.assign(Object.create(Folk.prototype), {
-    file, nearFile: { ...file }, mats: { hair: { locks: node } }, gone: false,
+    file, nearFile: { ...file }, h: { locks: node }, gone: false,
   });
   const pending = rider.finishLocks();
   if (gone) Object.assign(rider, { gone: true });
