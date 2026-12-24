@@ -330,6 +330,23 @@ export class Dresser {
     return inRock(y, top, this.ground.skyAt ? this.ground.skyAt(x, y + 1, z) : 1);
   }
 
+  /**
+   * How far over or under `y` the ground is in the frame of (x, z, yaw): for what stands by a building and not on its floor.
+   * With half sizes, the lowest ground under that footprint, so that a thing on a slope goes in at one side and hangs at none.
+   */
+  lie(x: number, z: number, yaw: number, y: number): (lx: number, lz: number, hx?: number, hz?: number) => number {
+    const s = Math.sin(yaw);
+    const c = Math.cos(yaw);
+    return (lx, lz, hx = 0, hz = hx) => {
+      let low = Infinity;
+      for (const i of hx ? [-1, 0, 1] : [0]) for (const j of hz ? [-1, 0, 1] : [0]) {
+        const [px, pz] = [lx + i * hx, lz + j * hz];
+        low = Math.min(low, this.ground.heightAt(x + px * c + pz * s, z - px * s + pz * c) - y);
+      }
+      return low;
+    };
+  }
+
   /** Model something at a spot: `fn` gets the builder (already transformed) and the ground height. */
   place(x: number, z: number, yaw: number, fn: (m: MeshBuilder, y: number) => void, y?: number, scale = 1): void {
     const gy = y ?? this.ground.heightAt(x, z);

@@ -113,9 +113,11 @@ describe.skipIf(!hasBake())('the town at each stage', () => {
   };
   beforeAll(async () => {
     w = await headlessWorld();
-    for (const [x, z, r] of [[228, 90, 110], [146, 226, 70]] as const) w.physics.streamTerrain(new THREE.Vector3(x, w.heightAt(x, z), z), true, r);
+    for (const [x, z, r] of [[228, 90, 110], [146, 226, 70], [258, 206, 40]] as const) w.physics.streamTerrain(new THREE.Vector3(x, w.heightAt(x, z), z), true, r);
     const body = new RAPIER.Cylinder(0.55, 0.3);
-    const empty = (x: number, y: number, z: number): boolean => !w.physics.world.intersectionWithShape({ x, y: y + 0.62 + 0.55, z }, { x: 0, y: 0, z: 0, w: 1 }, body, undefined, QUERY_WORLD_ONLY);
+    // (past the notice board to the back stair is a lane as wide as a body)
+    const slim = new RAPIER.Cylinder(0.55, 0.24);
+    const empty = (x: number, y: number, z: number, as = body): boolean => !w.physics.world.intersectionWithShape({ x, y: y + 0.62 + 0.55, z }, { x: 0, y: 0, z: 0, w: 1 }, as, undefined, QUERY_WORLD_ONLY);
     for (const stage of [0, 1, 2, 3, 4] as const) {
       if (stage) w.stage(stage);
       w.physics.step();
@@ -129,7 +131,7 @@ describe.skipIf(!hasBake())('the town at each stage', () => {
       const deck = f.y + PLATFORM.floor;
       reach.deck.set(stage, flood([-9, 7], (i, j) => {
         const { x, z } = halt(i, j);
-        return Math.abs(i * STEP + 9) < 9 && Math.abs(j * STEP) < 17 && Math.abs(w.physics.groundY(x, deck + 0.6, z, 2) - deck) < 0.15 && empty(x, deck, z);
+        return Math.abs(i * STEP + 9) < 9 && Math.abs(j * STEP) < 17 && Math.abs(w.physics.groundY(x, deck + 0.6, z, 2) - deck) < 0.15 && empty(x, deck, z, slim);
       }));
       reach.yard.set(stage, flood([-38, -8], (i, j) => {
         const { x, z } = halt(i, j);

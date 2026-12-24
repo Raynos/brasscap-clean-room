@@ -32,10 +32,10 @@ def main(work, name, level='mid', *only):
         a = p['attributes']
         return Piece(run(a['position'])[:, :3], run(p['index']).astype(int).reshape(-1, 3), run(a['normal'])[:, :3], run(a['uv']) * SPAN['far'], color=run(a['color']), stuff=run(a['stuff']))
     views = []
-    for k, foe in info['foes'].items():
+    for k, foe in {**info['foes'], **info.get('samples', {})}.items():
         if only and k not in only:
             continue
-        p = joined([piece(f"{level}.{foe['body']}.{w}") for w in foe['wears']])
+        p = joined([piece(q) for q in (f"{level}.{foe['body']}.{w}" for w in foe['wears']) if q in info['pieces']] + [piece(f'{level}.man.{w}') for w in foe['wears'] if f"{level}.{foe['body']}.{w}" not in info['pieces'] and f'{level}.man.{w}' in info['pieces']])
         slot = np.round(p.more['stuff'][:, 0] * 255).astype(int) // 8
         dye = np.ones((len(SLOTS), 3))
         for i, s in enumerate(SLOTS):

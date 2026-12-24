@@ -1459,9 +1459,15 @@
             await goto(w, 2.5, { max: 500, until: () => g.story.director.scene });
           } else await fight(20);
           still();
-          const asked = secs();
+          let asked = secs();
+          const moved = { x: 1e9, z: 1e9, hx: 1e9, hz: 1e9, told: 0 };
           for (let t = 0; t < 700 && at(id) === oi; t++) {
             await scenes();
+            // (a walk of a hundred and fifty metres is no stall while either of the two gets on)
+            if (n) {
+              if (Math.hypot(pl().x - moved.x, pl().z - moved.z) > 1.5 || Math.hypot(n.pos.x - moved.hx, n.pos.z - moved.hz) > 1.5) (asked = secs()), Object.assign(moved, { x: pl().x, z: pl().z, hx: n.pos.x, hz: n.pos.z });
+              if (secs() - moved.told > 5) (moved.told = secs()), log(`with ${who}: I at ${pl().x.toFixed(1)},${pl().z.toFixed(1)}, he at ${n.pos.x.toFixed(1)},${n.pos.z.toFixed(1)}, ${flat(n.pos, pl()).toFixed(1)} m apart`);
+            }
             // (whoever leads the way has gone on: after them)
             if (n && !g.story.director.scene && flat(n.pos, pl()) > 3.5) await goto(() => ({ x: n.pos.x, y: n.pos.y, z: n.pos.z }), 2.5, { max: 60, until: () => g.story.director.scene });
             if (!g.story.director.scene && secs() - asked > 15) {
@@ -1532,9 +1538,18 @@
     if (taps.length > 40) taps.shift();
     return tap0(a);
   };
+  let jump = null;
+  let leapt = 0;
   bus.on('player:damaged', (e) => taps.push([`HIT ${e.source} ${f0(e.amount)}`, secs()]));
   setInterval(() => {
     const v = g.train.riding;
+    // (asked to: over the side once on this step, to see what the game does about it)
+    if (jump && v && P.now === jump && secs() - P.since > 25 && g.player.mode === 'move' && g.player.grounded && !g.story.playing) {
+      jump = null;
+      leapt = secs();
+      log(`over the side at ${P.now}, on purpose`);
+      g.player.launch(Math.cos(v.yaw) * 9, 5, -Math.sin(v.yaw) * 9, 0.6);
+    } else if (leapt && secs() - leapt > 1.2 && (v || secs() - leapt > 40)) (log(`${v ? 'back aboard' : 'still off the train'} ${f0(secs() - leapt)} s after, health ${f0(g.state.hp)} of ${f0(g.state.maxHp)}`), (leapt = 0));
     if (v) {
       const l = g.train.toLocal(v, pl(), new THREE.Vector3());
       trail.push(`${g.train.vehicles.indexOf(v)}:${l.x.toFixed(1)},${l.y.toFixed(1)},${l.z.toFixed(1)} ${g.player.mode}`);
@@ -1548,6 +1563,7 @@
 
   P.start = async (o = {}) => {
     const giveUp = o.giveUp ?? 900;
+    jump = o.jump || null;
     // the game's own tables, bundled beside the page by serve.sh
     P.data = await import('/.shots/data.js');
     const { SPAWNS, DUNGEON_SPAWNS, LOOT, ENEMIES } = P.data;

@@ -10,7 +10,7 @@ describe('who has a place in town', () => {
     for (let i = 1; i < 4; i++) expect(n[i]).toBeGreaterThan(n[i - 1]!);
     expect(n[0]).toBeLessThanOrEqual(3);
     // (a body is a draw, and one more in the sun's map)
-    expect(n[3]).toBeLessThanOrEqual(26);
+    expect(n[3]).toBeLessThanOrEqual(30);
     expect(PARTS.filter((p) => p.child && p.from < 4)).toEqual([]);
   });
 

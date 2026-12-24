@@ -16,6 +16,8 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 import foes
+import frocks
+import outlaws
 import hair
 import head
 import towns
@@ -37,9 +39,23 @@ class Cut:
 
     def __init__(self, who, name, work, level, skin):
         o = who['bodies'][name]
-        self.name, self.level, self.kept, self.skin = name, level, {}, skin
+        self.name, self.level, self.kept, self.skin, self.work, self.o = name, level, {}, skin, work, o
         P, T, W, G = body(f"{work}/mhr/a/{('', 'lod3', 'lod4')[level]}.npz", f"{work}/mhr/a/rig.npz", {int(k): v for k, v in o['shape'].items()})
+        self.town = 'has' in o
         self.t, self.grip, self.broad = Tailor(P, T, W), G, o.get('broad', 0.)
+        self.wear_face(o)
+        P_ = self.t.P, self.t.T
+        n = self.placed(self.face_piece())
+        neck = foes.take(n, (n.P[:, 1] < 1.60) & (np.hypot(n.P[:, 0], n.P[:, 2] + .01) < .085))
+        self.t.neck, self.t.neck_drum = neck, Drum(neck.P, neck.T, cz=-.01, low=1.45, high=1.62, H=60).ease(3)
+        self.solid = [P_, (n.P, n.T)]
+        if o.get('laced'):
+            self.t = frocks.figure(self.t, *o['laced'])
+
+    def wear_face(self, o):
+        """another head on the same body: `o` says how the free head is bent to it"""
+        work = self.work
+        self.kept.pop('head drum', None)
         d = np.load(f'{work}/H.npz')
         d = {k: d[k] for k in d.files}
         d['P'] = d['P'] + sum((d[f'id_{int(k)}'] * v for k, v in o.get('head', {}).items()), 0.)
@@ -55,16 +71,13 @@ class Cut:
         f = Piece(f.P, f.T, f.N, f.U)
         f = foes.take(f, (ids < .5) & (f.P[:, 2] > -400))
         top = self.placed(Piece(f.P.copy(), f.T))
-        k = np.minimum(top.P[:, 1] - 1.47, np.interp(top.P[:, 1], [1.47, 1.535, 1.57, 1.59], [.084, .092, .115, 1.]) - np.hypot(top.P[:, 0], top.P[:, 2] + .01))
+        low = o.get('neck', 1.47)
+        k = np.minimum(top.P[:, 1] - low, np.interp(top.P[:, 1], [low, 1.535, 1.57, 1.59], [.084, .092, .115, 1.]) - np.hypot(top.P[:, 0], top.P[:, 2] + .01))
         # (inside the mouth nothing is kept: these lips stay shut)
-        inner = (np.abs(f.P[:, 0]) < 40) & (np.abs(f.P[:, 1] - self.seam) < 26) & (f.P[:, 2] < info['seam'][2] - 10 - .022 * f.P[:, 0] ** 2)
+        inner = (np.abs(f.P[:, 0]) < 40) & (np.abs(f.P[:, 1] - self.seam) < 26) & (f.P[:, 2] > -40) & (f.P[:, 2] < info['seam'][2] - 10 - .022 * f.P[:, 0] ** 2)
         self.face = keep_above(f, lambda P: np.where(inner, -1., k))
         ahead = self.face.P[:, 2] > -20
         self._front = cKDTree(self.face.P[ahead][:, :2]), self.face.P[ahead][:, 2]
-        n = self.placed(self.face_piece())
-        neck = foes.take(n, (n.P[:, 1] < 1.60) & (np.hypot(n.P[:, 0], n.P[:, 2] + .01) < .085))
-        self.t.neck, self.t.neck_drum = neck, Drum(neck.P, neck.T, cz=-.01, low=1.45, high=1.62, H=60).ease(3)
-        self.solid = [(P, T), (n.P, n.T)]
 
     def face_piece(self):
         return Piece(self.face.P.copy(), self.face.T, self.face.N.copy())
@@ -125,11 +138,21 @@ def marked(p):
     return p
 
 
+def maker(g, make):
+    """the function that makes a part. A gang's hats and waistcoats fit the gang; `towns:hat` asks for the town's"""
+    where, _, name = make.rpartition(':')
+    for m in {'towns': (towns,), 'foes': (foes,)}.get(where, (towns, foes, outlaws) if g.town else (outlaws, foes, towns)):
+        if hasattr(m, name):
+            return getattr(m, name)
+    raise KeyError(make)
+
+
 def one(g, name, spec, c):
     o = dict(spec)
-    make, tris = o.pop('make', name), o.pop('tris')
-    o.pop('on', None)
-    q = [marked(p) for p in (getattr(towns, make, None) or getattr(foes, make))(g, c, g.level, **o) if len(p.T)]
+    make, tris = o.pop('make', name).replace(' ', '_'), o.pop('tris')
+    for k in ('on', 'facial'):
+        o.pop(k, None)
+    q = [marked(p) for p in maker(g, make)(g, c, g.level, **o) if len(p.T)]
     if not q or not tris[g.level - 1]:  # (too small to be seen from there)
         return None
     p = joined(q)
@@ -145,15 +168,28 @@ def one(g, name, spec, c):
 def main(spec, work, only=()):
     who = json.load(open(spec))
     c = dyes(who['colours'])
+    for k, dye in who.get('dyed', {}).items():  # (a colour of the gang that is another dye here: hair, where nobody wears tin)
+        c[k] = c[dye].copy()
     skin = hexa(int(who.get('skin', '8a5634'), 16))
     foes_ = {k: v for k, v in who['foes'].items() if not only or set(only) & set(v['wears'])}
     file, pieces, count, rests = File(), {}, {}, {}
     for body_ in who['bodies']:
-        need = list(dict.fromkeys(w for f in foes_.values() if f['body'] == body_ for w in f['wears']))
+        need = list(dict.fromkeys([w for f in foes_.values() if f['body'] == body_ for w in f['wears']] + [w for w in who['bodies'][body_].get('has', []) if not only or w in only]))
         for level, word in ((1, 'mid'), (2, 'far')) if need else ():
             g = Cut(who, body_, work, level, skin)
-            for name in need:
-                p = one(g, name, who['parts'][name], c)
+            faces = who['bodies'][body_].get('faces')
+            # (what is cut from the head itself is cut for every face: "beard@old")
+            if faces:
+                many = [(f'{n}@{f}', n, f) for f in faces for n in need if 'has' in who['bodies'][body_] and '@' not in n and who['parts'][n].get('facial') and n not in faces[f].get('not', [])]
+                order = [(n, n, None) for n in need if '@' not in n and not (many and who['parts'][n].get('facial'))] + many + sorted(((n, *n.split('@')) for n in need if '@' in n), key=lambda q: q[2])
+            else:
+                order = [(n, n, None) for n in need]
+            now = None
+            for name, plain, face in order:
+                if face != now:
+                    now = face
+                    g.wear_face({**who['bodies'][body_], **faces[face]})
+                p = one(g, plain, who['parts'][plain], c)
                 if p is None:
                     count[word, body_, name] = 0
                     continue
@@ -174,6 +210,9 @@ def main(spec, work, only=()):
         if at:
             f['hat'] = at[0]
     meta = dict(name=who['name'], gang=True, pieces=pieces, foes=foes_)
+    if any('has' in b for b in who['bodies'].values()):  # a wardrobe: the game puts people together from it (src/chars/folk/town.ts)
+        meta['samples'] = who.get('samples', {})
+        meta['kit'] = {b: {w: rests[b, w] for (b_, w) in rests if b_ == b} for b in who['bodies']}
     h = json.dumps(meta, separators=(',', ':')).encode()
     h += b' ' * (-(len(h) + 4) % 4)
     with open(f"{work}/out/{who['name']}.bin", 'wb') as o:

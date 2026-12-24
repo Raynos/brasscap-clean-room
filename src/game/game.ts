@@ -73,6 +73,7 @@ import { harm } from './setback-logic';
 import { Unstuck } from './unstuck';
 import { Wardrobe } from './wardrobe';
 import { bringGangs, bringLookout, rankFoes } from '../chars/folk/foe';
+import { bringTown } from '../chars/folk/town';
 import { bringLeaders } from '../chars/folk/leaders';
 import { drifterOf, type Drifter } from '../story/drifters';
 import { Story } from '../story/story';
@@ -566,6 +567,7 @@ export class Game {
     if (streamFar) void g.finishLandscape();
     void body?.finishLocks();
     if (staged) void bringGangs();
+    void bringTown(q.has('oldbody'));
     laySamples(g, lot);
     return g;
   }

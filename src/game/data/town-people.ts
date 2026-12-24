@@ -104,6 +104,13 @@ export const PARTS: readonly Part[] = [
   { id: 'claps-1', from: 4, to: 4, look: HAND!, wears: 0xc9bda0, at: { x: 232.6, z: 97.2 }, yaw: W + 0.3, act: 'clap' },
   { id: 'claps-2', from: 4, to: 4, look: SHE!, wears: 0xc8952e, at: { x: 232.7, z: 99.2 }, yaw: W, act: 'clap' },
   { id: 'claps-3', from: 4, to: 4, look: HE!, wears: 0xa07a34, at: { x: 227.6, z: 102.2 }, yaw: N - 0.4, act: 'clap' },
+  // (a ring of them all the way round, and the music up on a box, so that it is a party from either end of the street)
+  { id: 'fiddler', from: 4, to: 4, look: HAND!, wears: 0x3a6c96, at: { x: 229.9, z: 94.6 }, yaw: S, up: 0.62, act: 'fiddle' },
+  { id: 'claps-4', from: 4, to: 4, look: HIM!, wears: 0x6f8494, at: { x: 225.7, z: 97.4 }, yaw: E - 0.2, act: 'clap' },
+  { id: 'claps-5', from: 4, to: 4, look: HER!, wears: 0x556b8a, at: { x: 225.6, z: 99.5 }, yaw: E, act: 'clap' },
+  { id: 'claps-6', from: 4, to: 4, look: SHE!, wears: 0x5e6a42, at: { x: 231.6, z: 101.6 }, yaw: W - 0.5, act: 'clap' },
+  { id: 'claps-7', from: 4, to: 4, look: HER!, wears: 0xa8763f, at: { x: 227.4, z: 95.5 }, yaw: S + 0.4, act: 'clap' },
+  { id: 'claps-child-2', from: 4, to: 4, look: HE!, wears: 0xa83f30, child: 0.66, at: { x: 226.3, z: 101.1 }, yaw: N - 0.7, act: 'clap' },
   { id: 'claps-child', from: 4, to: 4, look: HER!, wears: 0x8a4a34, child: 0.7, at: { x: 228.7, z: 102.4 }, yaw: N - 0.1, act: 'clap' },
   // a family that has found each other
   { id: 'found-her', from: 4, to: 4, look: HER!, wears: 0x556b8a, at: { x: 226.9, z: 77.4 }, yaw: S + 0.7, act: 'talk', waves: true },
@@ -128,7 +135,7 @@ export const PARTS: readonly Part[] = [
   { id: 'gang-ties', place: 'halt', from: 2, to: 2, look: HIM!, wears: 0x9a4935, at: on(-8.9, 8.3), yaw: DOWN, act: 'work' },
   { id: 'gang-fire', place: 'halt', from: 2, to: 2, look: HAND!, wears: 0x5e6a42, at: on(-19.4, 9.6), yaw: DOWN + 0.5, act: 'talk' },
   { id: 'gang-fire-too', place: 'halt', from: 2, to: 2, look: HE!, wears: 0xa07a34, at: on(-17.2, 12.4), yaw: HOUSE + 0.5, act: 'lean' },
-  { id: 'gang-carries', place: 'halt', from: 2, to: 2, look: HAND!, wears: 0xc9bda0, at: on(-3.2, 0), way: [on(-3.2, -12.2), on(-3.2, 10.4)], pace: 1.25, phase: 0.2, load: 'board' },
+  { id: 'gang-carries', place: 'halt', from: 2, to: 2, look: HAND!, wears: 0xc9bda0, at: on(-3.2, 0), way: [on(-3.2, -12.2), on(-3.2, 9.4)], pace: 1.25, phase: 0.2, load: 'board' },
   // the line's own: freight going aboard, and people to go with it
   { id: 'halt-freight', place: 'halt', from: 3, to: 3, look: HIM!, wears: 0x41666a, at: on(-3.2, 0), way: [on(-5.5, -9.6), on(-3.2, -8), on(-3.2, 9.6)], pace: 1.2, load: 'crate' },
   { id: 'halt-traveller', place: 'halt', from: 3, to: 3, look: HER!, wears: 0x556b8a, at: on(-4.9, 9.2), yaw: RAILS + 0.4, act: 'talk', waves: true },

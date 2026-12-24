@@ -327,8 +327,11 @@ export function stageDeck(m: MeshBuilder, x0: number, x1: number, y: number, z0:
   m.grainPop();
 }
 
-/** A flight of `n` steps climbing along +z: treads hollowed pale by boots, two stringers, a hand rail down the side(s) asked for. */
-export function steps(m: MeshBuilder, n: number, rise: number, run: number, width: number, rail: -1 | 0 | 1 | 2, seed: number): void {
+/**
+ * A flight of `n` steps climbing along +z: treads hollowed pale by boots, two stringers, a hand rail down the side(s) asked for.
+ * `legs`: it stands on a floor at its foot, and has posts down to that; without, a tower round it carries it.
+ */
+export function steps(m: MeshBuilder, n: number, rise: number, run: number, width: number, rail: -1 | 0 | 1 | 2, seed: number, legs = true): void {
   const [Y, Z] = [n * rise, n * run];
   const w = width / 2 - 0.04;
   m.grainPush(1, 1, 0, 0);
@@ -351,7 +354,7 @@ export function steps(m: MeshBuilder, n: number, rise: number, run: number, widt
   for (const sx of [-1, 1]) {
     const x = (sx * width) / 2;
     baulk(m, [x, -0.16, -0.08], [x, Y - 0.16, Z], 0.08, 0.27, shade(TIM, 1.04), { seed: seed + sx, caps: 3 });
-    for (const [u, k] of [
+    if (legs) for (const [u, k] of [
       [0.5, 0.11],
       [0.97, 0.13],
     ] as const) baulk(m, [x, -0.3, Z * u], [x, Y * u - 0.24, Z * u], k, k, shade(TIM, 0.86), { caps: 0, seed: seed + 3, k0: 0.7 });

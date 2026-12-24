@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { HumanAnim } from '../../chars/humanAnim';
-import { buildHumanoid } from '../../chars/humanoid';
+import { someone, townSettled } from '../../chars/folk/town';
 import { bus } from '../../core/events';
 import type { Game } from '../game';
 import { NPC_LOOKS } from '../rpg/looks';
@@ -24,8 +24,9 @@ class Hand {
     const look = second
       ? { ...NPC_LOOKS.sato!, skin: 0x85492c, shirt: 0xc78645, coatCol: 0x553c29, hatCol: 0x3a4239, height: 1.03 }
       : { ...NPC_LOOKS.wen!, shirt: 0x6b918a, hatCol: 0xc39c67, hat: 'stetson' as const, height: 0.98 };
-    this.body = buildHumanoid({ ...look, lean: true }, second ? 977 : 809);
+    this.body = someone({ ...look, lean: true }, second ? 977 : 809);
     this.anim = new HumanAnim(this.body);
+    this.anim.loose = 1;
     this.anim.seed = second ? 0.75 : 3.5;
     this.body.root.name = 'Railway hand';
     g.gfx.scene.add(this.body.root);
@@ -139,7 +140,7 @@ export class Railway {
           gravity: -0.15, grow: 4, color: [0.75, 0.72, 0.66], alpha: 0.24,
         });
       }
-      if (nearest !== this.here) {
+      if (nearest !== this.here && (this.hands || townSettled())) {
         this.here = nearest;
         this.hands ??= [new Hand(this.g, false), new Hand(this.g, true)];
         this.hands.forEach((h, i) => h.place(nearest?.crew[i]));

@@ -365,6 +365,12 @@ export function streetStages(d: Dresser): void {
 
   // ================================================================ 4. home
   d.staged('home', () => {
+    // what the fiddler stands up on
+    d.place(229.9, 94.6, 0.12, (m) => {
+      crate(m, 0, 0, 0, 0.62, 0, WOOD.ochre);
+      crate(m, 0.66, 0.1, 0, 0.5, 0.5, WOOD.green);
+    });
+    d.solid(229.9, 94.6, 0.12, d.ground.heightAt(229.9, 94.6), 0.18, 0.31, 0, 0.52, 0.31, 0.34);
     acrossTheStreet(d, 93.4, 5.7, 'Welcome home', 'We kept your names', 9, 1.5);
     const gay: readonly Col[] = [RAIL_GREEN, RAIL_GOLD, 0xb8402c, 0xe6dcc6, 0x3a6c96];
     d.place(0, 0, 0, (m) => {
