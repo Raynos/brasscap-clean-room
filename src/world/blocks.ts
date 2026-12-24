@@ -432,6 +432,15 @@ export class Blocks {
    * A mesh piece's geometry is swapped for its range of the merged one.
    */
   build(how: (group: string) => Make): THREE.Object3D[] {
+    const work = this.building(how);
+    for (;;) {
+      const step = work.next();
+      if (step.done) return step.value;
+    }
+  }
+
+  /** The same, a block at a time. Of what is given nothing may be drawn before it is done: a piece's geometry changes. */
+  *building(how: (group: string) => Make): Generator<void, THREE.Object3D[]> {
     const made: THREE.Object3D[] = [];
     // pieces into blocks within blocks; a block's pieces end up side by side in `order`
     const nest = (pieces: Piece[], level: number, order: Piece[]): Node => {
@@ -545,6 +554,7 @@ export class Blocks {
         };
         fill(root);
         if (own.length) oneIndex(users, own.map((o) => o.geometry));
+        yield;
       }
     }
     // and every block of the kind in one set of buffers, to be drawn with one set-up

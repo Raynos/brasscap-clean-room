@@ -2,6 +2,7 @@
 // Metres, Y up, facing +Z, in the rest pose of the game's skeleton (src/chars/skeleton.ts).
 import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { unzip } from '../../core/unzip';
 
 type Kind = 'f32' | 'i16' | 'u16' | 'u32' | 'i8' | 'u8';
 export interface Run { at: number; n: number; size: number; kind: Kind; norm?: boolean; scale?: number }
@@ -94,15 +95,10 @@ export function geometry(file: FolkFile, name: string): THREE.BufferGeometry {
   return g;
 }
 
-/** undo gzip; the browser does it itself */
-async function unzipped(raw: ArrayBuffer): Promise<ArrayBuffer> {
-  return new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-}
-
 /** what tools/people/squeeze.mjs packed, as it was: what is known, and one block of numbers that the runs point into */
 /** `breathe`: asked after each list; in play it lets a frame through (world/round-normals.ts `breather`) */
 export async function unpack(raw: ArrayBuffer, into?: ArrayBuffer, breathe: () => Promise<void> | undefined = () => undefined): Promise<{ info: FolkInfo; data: ArrayBuffer }> {
-  const [b] = await Promise.all([unzipped(raw), MeshoptDecoder.ready]);
+  const [b] = await Promise.all([unzip(raw), MeshoptDecoder.ready]);
   const n = new DataView(b).getUint32(0, true);
   const { packed, size, ...info } = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))) as FolkInfo & { packed: [number, number, number, 'v' | 'i' | 's', number][]; size: number };
   if (into && into.byteLength !== size) throw Error('Mismatched gang parts');
@@ -163,7 +159,7 @@ export function blocks(b: ArrayBuffer, colour: boolean, first = 0): THREE.Compre
 const textures = new THREE.TextureLoader();
 const pictures = new Map<string, Promise<THREE.Texture>>();
 async function fresh(url: string, colour: boolean, astc: boolean): Promise<THREE.Texture> {
-  if (astc) return blocks(await unzipped(await got(`${url}.ktx2`)), colour);
+  if (astc) return blocks(await unzip(await got(`${url}.ktx2`)), colour);
   return setup(await textures.loadAsync(`${url}.webp`), colour);
 }
 /** one copy of a picture, whoever asks */
@@ -176,11 +172,11 @@ function picture(url: string, colour: boolean, astc: boolean): Promise<THREE.Tex
 export async function rideLocks(url: string): Promise<Pick<FolkFile, 'locks' | 'fullLocks'>> {
   if (!pictures.has(url)) {
     try {
-      const low = await unzipped(await got(url + '.ride.bin'));
+      const low = await unzip(await got(url + '.ride.bin'));
       const locks = blocks(low, false, 1);
       const restore = async () => {
         try {
-          const high = await unzipped(await got(url + '.detail.bin'));
+          const high = await unzip(await got(url + '.detail.bin'));
           const bytes = new Uint8Array(low.byteLength + high.byteLength);
           bytes.set(new Uint8Array(low));
           bytes.set(new Uint8Array(high), low.byteLength);

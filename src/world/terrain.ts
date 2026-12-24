@@ -247,9 +247,8 @@ export class Terrain {
       const wait = breathe();
       if (wait) await wait;
     }
-    // (these join all at once: what is in the scene but in no block yet is drawn by itself, and that is another program)
-    for (const { c, mesh, positions, indices, center, radius } of made) {
-      const sphere = mesh.geometry.boundingSphere!;
+    // Far blocks and all, before any of it is in the scene.
+    for (const { c, mesh } of made) {
       mesh.matrixAutoUpdate = false;
       mesh.userData.cost = c.g === 0 ? 'terrain' : 'terrain inside';
       if (c.g === 1) mesh.userData.deep = true; // (render/letgo.ts)
@@ -257,13 +256,23 @@ export class Terrain {
       // cannot be seen (shadows.ts); the inside of the mines casts nothing: its walls see no sky,
       // and with no sky there is no sun to shadow (base/light.ts), while from outside the rock over them
       // is nearer the sun
-      if (c.g === 0) castsStatic(mesh, sphere);
+      if (c.g === 0) castsStatic(mesh, mesh.geometry.boundingSphere!);
       stands(mesh);
+    }
+    const work = this.blocks.building(() => ({ type: 'mesh', made: (o) => castsStatic(o, (o as THREE.Mesh).geometry.boundingSphere!) }));
+    let step = work.next();
+    while (!step.done) {
+      const wait = breathe();
+      if (wait) await wait;
+      step = work.next();
+    }
+    const wholes = step.value;
+    // (these join all at once: what is in the scene but in no block yet is drawn by itself, and that is another program)
+    for (const { c, mesh, positions, indices, center, radius } of made) {
       this.group.add(mesh);
       this.chunks.push({ mesh, interior: c.g === 1, center, radius, positions, indices });
     }
     this.inside.push(...inner);
-    const wholes = this.blocks.build(() => ({ type: 'mesh', made: (o) => castsStatic(o, (o as THREE.Mesh).geometry.boundingSphere!) }));
     // (`?nohide` draws what the land hides all the same, to check that nothing seen is ever hidden)
     if (!new URLSearchParams(location.search).has('nohide')) Blocks.land = (x, z) => this.heightAt(x, z);
     for (const whole of wholes) {

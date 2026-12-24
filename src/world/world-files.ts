@@ -1,3 +1,4 @@
+import { unzip } from '../core/unzip';
 import type { TerrainManifest } from './terrain';
 import type { FarManifest } from './farland';
 import { MAP_N } from './far';
@@ -28,7 +29,8 @@ async function fetchWorld(name: string, packed: boolean): Promise<ArrayBuffer> {
   const url = `${import.meta.env.BASE_URL}world/${name}${packed ? '.gz.bin' : ''}`;
   const response = await fetch(url);
   if (!response.ok || !response.body) throw new Error(`${url}: ${response.status}`);
-  return packed ? new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : response.arrayBuffer();
+  const raw = await response.arrayBuffer();
+  return packed ? unzip(raw) : raw;
 }
 
 async function groundFile<T>(name: string, packed: boolean, read: (data: ArrayBuffer) => T): Promise<T> {
