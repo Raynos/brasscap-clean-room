@@ -27,13 +27,22 @@ interface Window {
   base: number;
 }
 
+/** One list of one piece, at its place in the list all share. */
+interface Part {
+  a: THREE.BufferAttribute;
+  all: THREE.BufferAttribute;
+  at: number;
+  /** Its version when the card was last told of it. */
+  seen: number;
+}
+
 /** What may share a stand-in: things with the same one of these, the same shape's buffers and the same material. */
 export class Bunch {
   /** Stand-ins, by render depth and nearness (a pass can begin inside another), then by shape. */
   readonly stands: Map<object, Stand>[] = [];
   /** For meshes: where each list of triangles lies in the buffers all share. */
   readonly windows = new Map<THREE.BufferAttribute, Window>();
-  private readonly parts: { a: THREE.BufferAttribute; all: THREE.BufferAttribute; at: number; seen: number }[] = [];
+  private readonly parts: Part[] = [];
   private synced = -1;
   constructor(
     /** For copies: every copy of the kind there is, each batch a run of it from `first`. */
@@ -63,17 +72,21 @@ export class Bunch {
       for (const name in set[0]!.attributes) {
         const one = set[0]!.attributes[name] as THREE.BufferAttribute;
         const all = new THREE.BufferAttribute(new (one.array.constructor as new (n: number) => THREE.TypedArray)(n * one.itemSize), one.itemSize, one.normalized);
+        all.name = name;
         let at = 0;
+        const parts: Part[] = [];
+        const unsent = () => parts.some((p) => p.a.version !== p.seen);
         for (const g of set) {
           const a = g.attributes[name] as THREE.BufferAttribute;
           const len = a.array.length;
           all.array.set(a.array, at);
           a.array = all.array.subarray(at, at + len);
-          (a as Shared).shared = all;
-          b.parts.push({ a, all, at, seen: a.version });
+          Object.assign(a as Shared, { shared: all, unsent });
+          parts.push({ a, all, at, seen: a.version });
           at += len;
           yield;
         }
+        b.parts.push(...parts);
         geo.setAttribute(name, all);
       }
       const ni = set.reduce((s, g) => s + g.index!.count, 0);
@@ -109,6 +122,12 @@ export class Bunch {
       const { a, all, at } = p;
       if (a.version === p.seen) continue;
       p.seen = a.version;
+      if (!all.array.length) {
+        // (a stretch that begins past the end of a list makes three throw, at this draw and at every one after)
+        refuse(all);
+        a.clearUpdateRanges();
+        continue;
+      }
       if (a.updateRanges.length) for (const r of a.updateRanges) all.addUpdateRange(at + r.start, r.count);
       else all.addUpdateRange(at, a.array.length);
       a.clearUpdateRanges();
@@ -118,7 +137,16 @@ export class Bunch {
 }
 
 /** An attribute that is a window on another: only that one is ever on the card. */
-export type Shared = THREE.BufferAttribute & { shared?: THREE.BufferAttribute };
+export type Shared = THREE.BufferAttribute & {
+  shared?: THREE.BufferAttribute;
+  /** Whether a change in any window on the shared one is still to be sent. */
+  unsent?(): boolean;
+};
+
+/** Say that a list was changed whose copy in the page is gone (render/letgo.ts). What the card has goes on being drawn. */
+export function refuse(a: THREE.BufferAttribute): void {
+  console.error(`a list the page has let go of was changed (${a.name || 'no name'}, ${a.count} corners): the change is not drawn (render/letgo.ts)`, new Error().stack);
+}
 
 const layoutOf = (g: THREE.BufferGeometry): string => {
   let k = `${g.index!.array.BYTES_PER_ELEMENT}`;

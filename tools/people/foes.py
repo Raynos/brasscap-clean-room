@@ -116,8 +116,10 @@ def head(g, c, level, stubble=.5, flush=1., hair=True):
     if level < 2:
         for e in g.eyes:
             R = g.radius + .25
-            for a0, a1, col, rough in ((0, 5.2, (.012, .010, .010), .16), (5.2, 13.5, c['iris'], .2), (13.5, 58, (.40, .36, .32), .32)):
-                q = lathed(e, [(R * np.sin(np.radians(a)), R * np.cos(np.radians(a))) for a in ((a0, a1) if a1 < 50 else (a0, 34, a1))], 9, col, 'plain', rough, bone((HEAD, 1)), axis=(0, 0, 1), ahead=(0, 1, 0))
+            # (as wide as in the named people's eyes, seen.py: an iris half that size is a stare)
+            for a0, a1, col, rough in ((0, 11.5, (.012, .010, .010), .16), (11.5, 28, c['iris'], .2), (28, 58, (.40, .36, .32), .32)):
+                q = lathed(e, [(R * np.sin(np.radians(a)), R * np.cos(np.radians(a))) for a in ((a0, a1) if a1 < 50 else (a0, 42, a1))], 9, col, 'plain', rough, bone((HEAD, 1)), axis=(0, 0, 1), ahead=(0, 1, 0))
+                q.whole = a1 < 50  # (small and dark: the first thing `slim` would take, and then the eye is white)
                 out.append(g.placed(q))
         out += [g.placed(q) for q in brows(g, c)]
     return out

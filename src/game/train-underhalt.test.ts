@@ -301,6 +301,35 @@ it.each(['falls', 'dies'] as const)('comes round and waits at the Halt for whoev
   expect(tr.speed).toBeGreaterThan(0);
 });
 
+it.each(['told by Sato', 'on a save'] as const)('comes to the Halt and waits for whoever is to drive her to Underhalt, %s', async (how) => {
+  const r = await load(saveAt(how === 'told by Sato' ? 0 : 1, 'mq12'));
+  const { tr, pl, tick, state } = r;
+  pl.teleport(HALT.x - 4, UNDERHALT_Y, HALT.z, 0, false);
+  if (how === 'told by Sato') {
+    for (let i = 0; i < 300; i++) tick();
+    expect(tr.speed).toBeGreaterThan(0);
+    state.save.quests.mq12!.objective = 1;
+    bus.emit('quest:objective', { questId: 'mq12', objective: 0 } as never);
+  }
+  expect(untilStill(r)).toBeLessThan(35);
+  expect(tr.s).toBeCloseTo(haltAt, 3);
+  for (let i = 0; i < 3000; i++) tick();
+  expect(tr.s).toBeCloseTo(haltAt, 3);
+  r.board();
+  state.save.quests.mq12!.objective = 2;
+  for (let i = 0; i < 60; i++) tick();
+  expect(tr.speed).toBeGreaterThan(0);
+  // (and off it on the way: it comes round again)
+  pl.teleport(HALT.x - 4, UNDERHALT_Y, HALT.z, 0, false);
+  tick();
+  untilStill(r);
+  expect(tr.s).toBeCloseTo(haltAt, 3);
+  // there, on foot: she is let go
+  state.save.quests.mq12!.objective = 3;
+  for (let i = 0; i < 60; i++) tick();
+  expect(tr.speed).toBeGreaterThan(0);
+});
+
 it('is coming to the Halt when a save in the fight with Bess is loaded, and goes on once she is dealt with', async () => {
   const r = await load(saveAt(3, 'mq08'));
   expect(untilStill(r)).toBeLessThan(35);

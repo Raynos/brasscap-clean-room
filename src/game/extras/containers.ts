@@ -59,10 +59,6 @@ export class Containers {
     this.off.push(onExplosion((p) => this.blast(p)));
   }
 
-  private available(def: ContainerDef): boolean {
-    return !def.pending || !!(this.g as unknown as Record<string, unknown>)[def.pending];
-  }
-
   isClosed(id: string): boolean {
     const b = this.boxes.find((x) => x.def.id === id);
     return !!b && this.ready(b.def);
@@ -73,13 +69,8 @@ export class Containers {
     return containerReady(typeof at === 'number' ? at : at === undefined ? undefined : 0, def.refill, this.g.state.save.playSeconds);
   }
 
-  /** Put it in the world (once available) with its prompt, shut or open. */
+  /** Put it in the world with its prompt, shut or open. */
   private place(b: Box): void {
-    if (!this.available(b.def)) {
-      this.shut.get(b.def.kind)!.show(b.shut, false);
-      this.opened.get(b.def.kind)!.show(b.open, false);
-      return;
-    }
     if (!b.placed) {
       b.placed = true;
       const kind = CONTAINER_KINDS[b.def.kind];
@@ -113,7 +104,7 @@ export class Containers {
   /** Open it and hand over the loot (also the console's way in). */
   open(id: string): boolean {
     const b = this.boxes.find((x) => x.def.id === id);
-    if (!b || !b.closed || !this.available(b.def)) return false;
+    if (!b || !b.closed) return false;
     const g = this.g;
     const st = g.state;
     const drops = rollLoot(containerTable(b.def), lootLevel(b.def.band, st.level), mathRandom);
@@ -147,7 +138,7 @@ export class Containers {
     let best: ContainerDef | null = null;
     let bd = Infinity;
     for (const b of this.boxes) {
-      if (!b.closed || !this.available(b.def)) continue;
+      if (!b.closed) continue;
       const d = Math.hypot(b.pos.x - x, b.pos.z - z);
       if (d < bd) {
         bd = d;
@@ -166,10 +157,6 @@ export class Containers {
     if (this.checkT > 0) return;
     this.checkT = 1;
     for (const b of this.boxes) {
-      if (!b.placed) {
-        if (this.available(b.def)) this.place(b);
-        continue;
-      }
       const dx = b.pos.x - p.x;
       const dz = b.pos.z - p.z;
       if (!b.settled && dx * dx + dz * dz < 60 * 60) {
