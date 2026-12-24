@@ -11,7 +11,6 @@ import type { Bunched } from '../render/bunch';
 import { WorldKeep } from '../render/letgo';
 import { sending } from '../render/send';
 import { castsFarOnly } from '../render/shadows';
-import { assembling } from '../world/assemble';
 import type { Placement } from '../world/placement';
 import { GUST } from '../world/ride-path';
 import type { RideWorld } from '../world/ride-world';
@@ -68,6 +67,8 @@ export class LateWorld {
     // (the first picture is being made ready, and every millisecond spent here is one it comes later)
     await this.leaveGiven;
     const roads = buildRoadMask(ground);
+    // (all that a country is built with, which the line alone has no use for)
+    const { assembling } = await import('../world/assemble');
     const { world, solids } = await inSlices(assembling(packet, terrain, physics, () => {}, line.world.dresser), slice, 'assemble');
     // (its lamps burn from now on, where the first stretch's do)
     line.world.douse();
@@ -75,6 +76,11 @@ export class LateWorld {
     await inSlices(lens.counting(), slice, 'plants');
     const stamp = await inSlices(stampingOf(solids, ground, terrain.manifest.stream!.rock), slice, 'stamp');
     await inSlices(sending(world.group, g.gfx.renderer), slice, 'send');
+
+    // (and what is only met in it: the bosses, the duels, the carts and the wires)
+    const [{ countrySystems }] = await Promise.all([import('./country-systems'), import('../story/voiced-rest')]);
+    const met = await inSlices(countrySystems(g), slice, 'country');
+    g.systems.splice(g.systems.indexOf(g.bossStage), 0, ...met);
 
     terrain.setRoadMask(roads);
     world.dresser.hold();

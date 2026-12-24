@@ -9,18 +9,32 @@ import { packRock } from '../src/world/rock-pack';
 import { packSurvey } from '../src/world/survey-pack';
 import { groundSizes } from '../src/world/world-files';
 import { surveyRail } from '../src/world/rail-survey';
-import { rideMask, ridePath } from '../src/world/ride-path';
+import { GUST, rideMask, ridePath } from '../src/world/ride-path';
 import type { TerrainManifest } from '../src/world/terrain';
 
 /** The two fields things are placed by, in two deliveries: src/world/survey-pack.ts. */
 function splitFields(dir: string, m: TerrainManifest, mouth: number) {
   const height = Uint8Array.from(readFileSync(join(dir, 'height.bin'))), light = Uint8Array.from(readFileSync(join(dir, 'probe.bin')));
-  const { nx, ny, nz, cell, x0, z0 } = m.probe;
+  const { nx, ny, nz, cell, x0, y0, z0 } = m.probe;
   if (height.length !== m.height.nx * m.height.nz * 4 || light.length !== nx * ny * nz * 4) throw Error('Incomplete placement fields');
-  const path = ridePath(mouth);
-  const near = Array.from({ length: nx * nz }, (_, i) =>
-    path.some(([u, , v]) => (u - x0 - (i % nx) * cell) ** 2 + (v - z0 - Math.floor(i / nx) * cell) ** 2 <= 90 ** 2));
-  const { survey, exact } = packSurvey(new Float32Array(height.buffer), light, m.height, (i) => near[Math.floor(i / (nx * ny)) * nx + (i % nx)]!);
+  const ride = ridePath(mouth);
+  // (what the gust lets through, and the probes on either side of it)
+  const seen = (i: number) => {
+    const [x, y, z] = [x0 + (i % nx) * cell, y0 + (Math.floor(i / nx) % ny) * cell, z0 + Math.floor(i / (nx * ny)) * cell];
+    return ride.some((p) => Math.hypot(p[0] - x, p[1] + 5 - y, p[2] - z) < GUST + 2 * cell);
+  };
+  // (all the way round: the tunnels and the trestles of the whole line are told from the ground beside it)
+  const track = trackPath();
+  const beside = new Uint8Array(m.height.nx * m.height.nz);
+  for (let s = 0; s < track.length; s += 1) {
+    const p: [number, number, number] = [0, 0, 0];
+    track.at(s, p);
+    const [i, j, r] = [(p[0] - m.height.x0) / m.height.cell, (p[2] - m.height.z0) / m.height.cell, 24 / m.height.cell];
+    for (let b = Math.max(0, Math.ceil(j - r)); b <= Math.min(m.height.nz - 1, j + r); b++)
+      for (let a = Math.max(0, Math.ceil(i - r)); a <= Math.min(m.height.nx - 1, i + r); a++)
+        if ((a - i) ** 2 + (b - j) ** 2 < r * r) beside[b * m.height.nx + a] = 1;
+  }
+  const { survey, exact } = packSurvey(new Float32Array(height.buffer), light, m.height, seen, (i) => !!beside[i]);
   return { survey: gzipSync(survey, { level: 9 }), exact: gzipSync(exact, { level: 9 }) };
 }
 

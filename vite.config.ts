@@ -7,9 +7,10 @@ import { rideLocksAsset } from './tools/ride-locks.ts';
 import { ridePacks } from './tools/ride-packs.ts';
 import { checkFiles } from './tools/check-files.ts';
 import { shareCard } from './tools/share-tags.ts';
+import { voicedParts } from './tools/voiced-parts.ts';
 
 export default defineConfig({
-  plugins: [rapierAsset(), ridePacks(), rideGround(), rideLocksAsset(), rideGangAsset(), shareCard(), {
+  plugins: [voicedParts(), rapierAsset(), ridePacks(), rideGround(), rideLocksAsset(), rideGangAsset(), shareCard(), {
     // Everything is drawn by three/webgpu. Plain `three` is its core and the old WebGL renderer besides, which nobody
     // here asks for: but `import * as THREE` is handed whole to the checks (`__bc.THREE`), and so all of it was shipped,
     // 90 KB for nothing. In a build the name means the core alone.

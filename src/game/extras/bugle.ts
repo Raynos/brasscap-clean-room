@@ -69,7 +69,7 @@ export class Bugle {
     const issue = Number(save.flags['bugle:printed']) !== this.wall ? issues(save)[0] : undefined;
     if (issue !== undefined && issue !== this.wall) void this.print(issue);
     if (this.pending < 0 || !input.enabled || g.story?.hushed || g.story?.opening.on || g.story?.director.scene ||
-        g.rpg.panels.isOpen || g.mobs.inCombat || g.state.dead || g.duels.active || !p.grounded) return;
+        g.rpg.panels.isOpen || g.mobs.inCombat || g.state.dead || g.duels?.active || !p.grounded) return;
     if (this.pending === 7 && !town) return;
     const e = BUGLE[this.pending]!;
     this.pending = -1;

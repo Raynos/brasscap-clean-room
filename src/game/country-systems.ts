@@ -1,0 +1,49 @@
+// What is only ever met once the train has been left: the bosses' rooms, the duels, the ways to ride that are not the
+// train. A first ride sets out without the code of any of it (late-world.ts brings it with the country they are in, before
+// anybody can be there); every other start has it at once.
+//
+// Made one at a time, for between frames. The order is the order they are updated in.
+import type { Slices } from '../world/slices';
+import { BOSS_ON } from './boss-on';
+import { Carts } from './carts';
+import { CroweRoom } from './crowe-room';
+import { DeaconBells } from './deacon-bells';
+import { DeaconFall } from './deacon-fall';
+import { Duels } from './duels';
+import type { Game, System } from './game';
+import { Handcar } from './handcar';
+import { HobbWharf } from './hobb-wharf';
+import { Lariat } from './lariat';
+import { LouRope } from './lou';
+import { LouRing } from './lou-ring';
+import { Mission } from './mission';
+import { QueenHunt } from './queen';
+import { ThunderRide } from './thunder';
+import { Ziplines } from './zipline';
+
+export function* countrySystems(g: Game): Slices<System[]> {
+  const all: System[] = [];
+  all.push((g.carts = new Carts(g)));
+  yield;
+  all.push((g.duels = new Duels(g)));
+  yield;
+  all.push((g.mission = new Mission(g)));
+  yield;
+  all.push((g.lariat = new Lariat(g)));
+  yield;
+  all.push((g.zipline = new Ziplines(g)));
+  yield;
+  all.push((g.queen = new QueenHunt(g)));
+  yield;
+  // (after the mission's own: each asks the one before it who is barred)
+  all.push(new CroweRoom(g), new LouRope(g));
+  const bells = new DeaconBells(g);
+  all.push(bells, new DeaconFall(g, bells));
+  yield;
+  if (BOSS_ON.thunder) all.push(new ThunderRide(g));
+  if (BOSS_ON.hobb) all.push(new HobbWharf(g));
+  if (BOSS_ON.lou) all.push(new LouRing(g));
+  yield;
+  all.push((g.handcar = new Handcar(g)));
+  return all;
+}

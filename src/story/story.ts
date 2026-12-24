@@ -742,7 +742,7 @@ export class Story implements System, Stage {
   private calm(dt: number): boolean {
     const g = this.g;
     const pl = g.player;
-    const ok = !this.director.scene && !g.state.dead && !g.rpg.panels.isOpen && !this.page.sheetUp && !this.fight.on && pl.mode === 'move' && pl.grounded && !g.duels.active;
+    const ok = !this.director.scene && !g.state.dead && !g.rpg.panels.isOpen && !this.page.sheetUp && !this.fight.on && pl.mode === 'move' && pl.grounded && !g.duels?.active;
     this.quiet = ok ? this.quiet + dt : 0;
     return this.quiet > 0.35;
   }

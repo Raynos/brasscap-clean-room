@@ -18,8 +18,7 @@ import { poi } from '../world/pois';
 import { createFarland, streamFarland } from '../world/farland';
 import { Terrain } from '../world/terrain';
 import type { World } from '../world/world';
-import { assemble, survey } from '../world/assemble';
-import { inSlices } from '../world/slices';
+import { atOnce, inSlices } from '../world/slices';
 import { ridePath } from '../world/ride-path';
 import { LateWorld } from './late-world';
 import { prepareWorld } from '../world/prepare-world';
@@ -43,10 +42,10 @@ import { Pickups } from './pickups';
 import { payEnemyLoot } from './payout';
 import { Vfx } from './vfx';
 import { Player } from './player';
-import { Carts } from './carts';
-import { Duels } from './duels';
+import type { Carts } from './carts';
+import type { Duels } from './duels';
+import type { Lariat } from './lariat';
 import { Ladders } from './ladders';
-import { Lariat } from './lariat';
 import { Coach } from './coach';
 import { Eye } from './eye';
 import { Vistas } from './vistas';
@@ -56,22 +55,14 @@ import { guardDevice } from './lost';
 import { WorldKeep } from '../render/letgo';
 import { firsts } from '../render/firsts';
 import { Governor } from './governor';
-import { Handcar } from './handcar';
-import { QueenHunt } from './queen';
-import { CroweRoom } from './crowe-room';
-import { DeaconBells } from './deacon-bells';
-import { DeaconFall } from './deacon-fall';
-import { LouRope } from './lou';
-import { Ziplines } from './zipline';
-import { Mission } from './mission';
+import type { Handcar } from './handcar';
+import type { QueenHunt } from './queen';
+import type { Ziplines } from './zipline';
+import type { Mission } from './mission';
 import { Rides } from './rides';
 import { giveRoles } from './roles';
 import { Train } from './train';
 import { BossStage } from './boss-stage';
-import { BOSS_ON } from './boss-on';
-import { HobbWharf } from './hobb-wharf';
-import { LouRing } from './lou-ring';
-import { ThunderRide } from './thunder';
 import { TrainFight } from './trainfight';
 import { Rpg } from './rpg/rpg';
 import { PlayerState, defaultStorage, deleteSave, newGame, nukeLegacySaves, readMark, readSave, type SaveMark } from './rules';
@@ -312,6 +303,8 @@ export class Game {
     await paint();
     // A new drifter sets out over the line alone, and the country comes after (late-world.ts).
     const laid = answer?.what === 'new' && g.terrain.finishGround && placement ? await line?.catch(() => undefined) : undefined;
+    const country = laid ? undefined : import('./country-systems').then(async (c) => (await import('../story/voiced-rest'), c));
+    void country?.catch(() => {}); // (awaited below)
     if (laid) {
       await lamps;
       const first = await inSlices(laid.layingLine(g.terrain, physics), () => 40, 'line');
@@ -327,6 +320,7 @@ export class Game {
       if (packet) {
         performance.mark('boot:worker ready');
         g.terrain.setRoadMask(buildRoadMask((x, z) => g.terrain.heightAt(x, z)));
+        const { assemble } = await import('../world/assemble');
         g.world = assemble(packet, g.terrain, physics, onWorld);
       } else {
         const { buildWorld } = await import('../world/world');
@@ -502,31 +496,15 @@ export class Game {
     g.systems.push(g.trainFight);
     g.rides = new Rides(g);
     g.systems.push(g.rides);
-    g.carts = new Carts(g);
-    g.systems.push(g.carts);
-    g.duels = new Duels(g);
-    g.systems.push(g.duels);
-    g.mission = new Mission(g);
-    g.systems.push(g.mission);
     g.ladders = new Ladders(g);
     g.systems.push(g.ladders);
-    g.lariat = new Lariat(g);
-    g.systems.push(g.lariat);
-    g.zipline = new Ziplines(g);
-    g.systems.push(g.zipline);
-    g.queen = new QueenHunt(g);
-    g.systems.push(g.queen);
-    g.systems.push(new CroweRoom(g));
-    g.systems.push(new LouRope(g));
-    const bells = new DeaconBells(g);
-    g.systems.push(bells, new DeaconFall(g, bells));
-    if (BOSS_ON.thunder) g.systems.push(new ThunderRide(g));
-    if (BOSS_ON.hobb) g.systems.push(new HobbWharf(g));
-    if (BOSS_ON.lou) g.systems.push(new LouRing(g));
+    // (what is only met off the train: a first ride has it with the country, late-world.ts)
+    if (!g.late) {
+      const { countrySystems } = await country!;
+      g.systems.push(...atOnce(countrySystems(g)));
+    }
     // (after every boss's own system: it plays what they ask for)
     g.systems.push(g.bossStage);
-    g.handcar = new Handcar(g);
-    g.systems.push(g.handcar);
     g.horse = new Horse(g);
     g.systems.push(g.horse);
     g.vfx.dustFeet = (out) => {
@@ -565,7 +543,7 @@ export class Game {
       g.hud.showBanner(`Level ${level}`, 'You feel the mesa give a little', true);
       // XP arrives on the killing blow, one tick before the director takes
       // the roof. Leave the reward intact without a ring across the shot.
-      if (g.state.sceneHeld || g.story.director.filming || g.queen.mob?.dead) return;
+      if (g.state.sceneHeld || g.story.director.filming || g.queen?.mob?.dead) return;
       g.vfx.glitter(g.player.center(feet), 50);
       g.vfx.ring(g.player.pos, 0.3, 5, 0.7, [6, 4.4, 1.6]);
       g.slow(0.4, 0.35);
@@ -591,7 +569,7 @@ export class Game {
     load.done('systems');
     performance.mark('boot:systems');
     // (the worker failed or was refused: the same is worked out here, and it holds the game up)
-    const arriving = g.late?.arrive(placement!.then(async (p) => (await surveyed, p) ?? (await import('../world/placement')).construct(survey(g.terrain), () => {})));
+    const arriving = g.late?.arrive(placement!.then(async (p) => (await surveyed, p) ?? (await import('../world/placement')).construct((await import('../world/assemble')).survey(g.terrain), () => {})));
     void arriving?.catch((e) => {
       console.error(e);
       g.stop('terrain', true);
