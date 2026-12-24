@@ -119,7 +119,8 @@ export const ROADSIDE: readonly Roadside[] = [
     id: 'needles_carcass', kind: 'wildlife', on: ['mq03.0', 'mq03.1'], x: 322, z: 69.5, r: 13, props: [['carcass', 322, 69.5, 0.8]],
     play: { t: 'feed', def: 'coyote', n: 3 },
   },
-  { id: 'needles_cache', kind: 'loot', on: ['mq03.0+'], x: 303, z: 92, r: 16, props: [['stones', 304.6, 93.6, 0.5]], play: { t: 'loot', box: 'tapley_cache' } },
+  // (two stones as tall as a man, seen from the road's far side as well)
+  { id: 'needles_cache', kind: 'loot', on: ['mq03.0+'], x: 303, z: 92, r: 20, props: [['stones', 304.6, 93.6, 0.5]], play: { t: 'loot', box: 'tapley_cache' } },
   // ---------------------------------------------------------------- quest 5: up through the Mission, and home again
   {
     // (off the hanging tree while all of it is in view, and low along the lip of the draw; in the yard past the arch the vultures would be first)
@@ -220,6 +221,12 @@ export const ROADSIDE: readonly Roadside[] = [
     id: 'tower_swifts', kind: 'wildlife', on: ['mq07.to'], x: 222, z: 274, y: 72, r: 7,
     // (up the open side of the tower, beside whoever is climbing)
     play: { t: 'burst', from: [226.6, 68.5, 283], to: [227.2, 76, 262], n: 14 },
+  },
+  // ---------------------------------------------------------------- quest 9: from Rosa's camp to the Long Drop, dry-shod
+  {
+    id: 'bend_doves', kind: 'wildlife', on: ['mq09.0'], x: 266, z: 250, y: 17, r: 8,
+    // (off the foot of the cliff ahead, and out over the bench toward the river)
+    play: { t: 'burst', from: [264.5, 17.8, 239], to: [250, 28, 236], n: 14 },
   },
   // ---------------------------------------------------------------- quest 11: under Candlewick
   {
