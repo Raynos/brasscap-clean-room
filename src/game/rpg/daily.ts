@@ -93,7 +93,8 @@ export class Daily {
     for (const p of this.posters()) {
       if (!countsFor(p, defId, look, camp) || posterCount(this.flags, p) >= p.need) continue;
       const n = countPoster(this.flags, p);
-      bus.emit('toast', { text: n >= p.need ? `${p.name}: done. The board pays.` : `${p.name} ${n}/${p.need}`, kind: 'quest' });
+      if (n >= p.need) bus.emit('toast', { text: `${p.name}: done. The board pays.`, kind: 'quest' });
+      else if (!this.game.rpg.quests.counting(defId)) bus.emit('toast', { text: `${p.name} ${n}/${p.need}`, kind: 'quest' });
     }
     const dg = DAILY_DUNGEONS.find((d) => d.boss === defId);
     if (dg && claimDungeon(this.flags, dg.id)) {
