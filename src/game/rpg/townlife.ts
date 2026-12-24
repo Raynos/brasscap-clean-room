@@ -10,7 +10,8 @@ import { StreetAlarm } from '../../chars/shelter';
 import { forwardSeat } from '../../chars/gait';
 import { HumanAnim } from '../../chars/humanAnim';
 import { roomStaff, type ShopWorkers } from '../../chars/shopWorkers';
-import { B, buildHumanoid, type Humanoid } from '../../chars/humanoid';
+import { B, type Humanoid } from '../../chars/humanoid';
+import { someone, townSettled } from '../../chars/folk/town';
 import { lookFor } from '../../chars/looks';
 import { STEED, STEEDS, Steed } from '../../chars/steed';
 import { castsDynamic } from '../../render/shadows';
@@ -255,7 +256,7 @@ export class TownLife {
         // Keep returns staggered even if the last shot came long after the first.
         if (fight) f.wait = .24 * ((f.seed-401) % 13);
         else f.wait -= dt;
-        if (f.wait <= 0 && !this.clear && this.outCount < limit && mayGoOut(this.outCount, fight)) this.goOut(f, doors);
+        if (f.wait <= 0 && townSettled() && !this.clear && this.outCount < limit && mayGoOut(this.outCount, fight)) this.goOut(f, doors);
         continue;
       }
       // Pick the nearest door once. Replanning on every tick used to
@@ -349,10 +350,11 @@ export class TownLife {
     f.pos.set(d.x, f.groundY, d.z);
     f.yaw = d.yaw;
     if (!f.human) {
-      const h = buildHumanoid(lookFor(f.look), f.seed);
+      const h = someone(lookFor(f.look), f.seed, { vary: true });
       f.human = h;
       f.anim = new HumanAnim(h);
       f.anim.seed = f.seed * 0.37;
+      f.anim.loose = 1;
       f.anim.walk = WALKS[f.look] ?? 'regular';
       castsDynamic(h.root);
       g.gfx.scene.add(h.root);
@@ -363,6 +365,7 @@ export class TownLife {
 
   /** The street as it is at any hour, for whoever comes on it by a cut: people already on their way, some of it walked. */
   peopled(n: number): void {
+    if (!townSettled()) return;
     const doors = this.openDoors();
     if (doors.length < 2) return;
     const most = Math.min(n, streetLimit(this.game.train, this.stage));
@@ -496,7 +499,8 @@ export class TownLife {
   }
 
   private show(d: Drifter, on: boolean): void {
-    if (on === d.shown) return;
+    // (nobody is built before the wardrobe is in, or has failed)
+    if (on === d.shown || (on && !d.root && !townSettled())) return;
     d.shown = on;
     if (on && !d.root) this.build(d);
     if (d.root) d.root.visible = on;
@@ -509,9 +513,10 @@ export class TownLife {
   private build(d: Drifter): void {
     const g = this.game;
     const seed = 900 + d.def.level * 31;
-    const h = buildHumanoid(lookFor(d.def.look), seed);
+    const h = someone(lookFor(d.def.look), seed);
     const a = new HumanAnim(h);
     a.seed = seed * 0.11;
+    a.loose = 1;
     d.human = h;
     d.anim = a;
     if (d.def.ride) {

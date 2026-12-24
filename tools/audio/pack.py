@@ -286,7 +286,8 @@ def ease(x, bed):
 
 def build():
     OUT.mkdir(parents=True, exist_ok=True)
-    packs, bytes_, held = {}, 0, 0
+    # (the bosses' pieces are stings.py's: they stay as they are)
+    packs, bytes_, held = {k: v for k, v in json.loads(INDEX.read_text())["packs"].items() if k.startswith("boss_")} if INDEX.exists() else {}, 0, 0
     jobs = {p: (r, k, list(c)) for p, (r, k, c) in PACKS.items()} | {b: (r, k, [b]) for b, (_, r, k, _) in BEDS.items()}
     for pack, (rate, kbit, clips) in jobs.items():
         bed = pack in BEDS

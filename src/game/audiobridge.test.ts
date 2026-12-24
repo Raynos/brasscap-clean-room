@@ -2,7 +2,8 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { SFX_NAMES } from '../audio/types';
-import { CUES, decideMusic, endingTheme, enemyVoice, missingCues, pushOf, resolveCue, type MusicInputs } from './audiobridge';
+import { packInfo } from '../audio/bank';
+import { CUES, decideMusic, endingTheme, enemyVoice, missingCues, PIECES, piecesOf, pushOf, resolveCue, type MusicInputs } from './audiobridge';
 import { ENEMIES } from './data/enemies';
 import type { WeaponClass } from './defs';
 
@@ -162,5 +163,19 @@ describe('music state', () => {
     expect(m({ prev: 'explore', townDist: 80 })).toBe('explore');
     expect(m({ prev: 'town', townDist: 80 })).toBe('town');
     expect(m({ prev: 'town', townDist: 95 })).toBe('explore');
+  });
+});
+
+describe('the pieces over the turn and the end of a boss fight', () => {
+  it('are fetched with a boss who is in the game, and hold a turn, a finish and the breath before it', () => {
+    expect(Object.keys(PIECES).filter((id) => !ENEMIES.some((e) => e.id === id))).toEqual([]);
+    for (const [id, pack] of Object.entries(PIECES)) {
+      expect(piecesOf(id)).toEqual([pack, 'boss_hold']);
+      const who = pack.slice('boss_'.length);
+      expect(Object.keys(packInfo[pack]!.clips)).toEqual([`${who}_turn`, `${who}_finish`]);
+      expect(statSync(new URL(`../../public/audio/${packInfo[pack]!.file}`, import.meta.url)).size).toBeLessThan(150_000);
+    }
+    expect(packInfo['boss_hold']!.clips['hold']![0]![1]).toBeGreaterThan(6);
+    expect(piecesOf('coyote')).toEqual([]);
   });
 });

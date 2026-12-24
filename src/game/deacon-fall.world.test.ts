@@ -9,6 +9,7 @@ import { hasBake, headlessWorld, type HeadlessWorld } from '../world/headless.no
 import { MISSION, OCULUS, room, stairPath } from '../world/mission';
 import { DeaconFall, FALL } from './deacon-fall';
 import type { Game } from './game';
+import { DEACON_BELOW } from './mobs/shouts';
 import { Player } from './player';
 
 const DT = 1 / 60;
@@ -26,13 +27,14 @@ describe.skipIf(!hasBake())('the way down the well', () => {
       const pl = new Player(w.physics, new THREE.Scene());
       const m = { def: { id: 'boss_deacon' }, spawnId: 'mission.deacon', mem: { below: 1 } as Record<string, number>, aggro: true, dead: false, hp: 10, maxHp: 40, time: 0 };
       let down: { enabled?: () => boolean; use: () => void } | undefined;
+      const said: string[] = [];
       const g = {
         player: pl,
         physics: w.physics,
         world: { dresser: { hinges: { show() {} } } },
         cam: { yaw: 0 },
         state: { getFlag: () => 0 },
-        mobs: { list: [m], markAt: new Map() },
+        mobs: { list: [m], markAt: new Map(), bark: (_: unknown, line: string) => void said.push(line) },
         rpg: { interact: { add: (i: typeof down) => void (down = i) }, quests: { past: () => false } },
       };
       const fall = new DeaconFall(g as unknown as Game, { stop() {} });
@@ -55,6 +57,7 @@ describe.skipIf(!hasBake())('the way down the well', () => {
       expect(down!.enabled!()).toBe(true);
       down!.use();
       expect(run(5, () => m.mem.met === 1)).toBeLessThan(2 + FALL.stands);
+      expect(said).toEqual([DEACON_BELOW]);
       // on the stones or the ring of the pool, clear of the bell
       const floor = room('cistern').floorY;
       expect(pl.grounded).toBe(true);

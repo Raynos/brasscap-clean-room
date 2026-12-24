@@ -83,7 +83,7 @@ export function finishWorld(terrain: Terrain, d: Dresser, rail: Railroad, group:
           standing.delete(s);
         }
       }
-      d.packs.restage();
+      d.restage();
     },
     update(dt, cam, pumps = false) {
       d.cull(cam);

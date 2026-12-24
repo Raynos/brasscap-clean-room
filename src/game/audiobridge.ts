@@ -165,6 +165,13 @@ export interface MusicInputs {
 
 /** Bosses with a track of their own. Boiler Bess has the train's. */
 const THEIRS: Record<string, MusicState> = { boss_deacon: 'flock', boss_crowe: 'tinplate', boss_silver_queen: 'queen', boss_old_thunder: 'queen', boss_bess: 'train' };
+/** Who has pieces of music of their own for the turn and the end of the fight: the pack they are in (tools/audio/stings.py). */
+export const PIECES: Record<string, string> = {
+  boss_old_thunder: 'boss_thunder', boss_ma_hobb: 'boss_hobb', elite_lariat_lou: 'boss_lou', boss_bess: 'boss_bess',
+  boss_deacon: 'boss_deacon', boss_crowe: 'boss_crowe', boss_silver_queen: 'boss_queen',
+};
+/** The recorded pieces to have here with this foe about. */
+export const piecesOf = (id: string): string[] => (PIECES[id] ? [PIECES[id]!, 'boss_hold'] : []);
 const FIGHTS: ReadonlySet<MusicState> = new Set<MusicState>(['combat', 'boss', 'flock', 'tinplate', 'queen', 'train']);
 /** Below this the walls stand over you. */
 const DEEP = 150;
@@ -664,6 +671,7 @@ export class AudioBridge implements System {
     const kinds = new Set<string>();
     for (const m of g.mobs.list) {
       if (m.dead || Math.abs(m.wpos.x - g.player.pos.x) > 110 || Math.abs(m.wpos.z - g.player.pos.z) > 110) continue;
+      for (const p of piecesOf(m.def.id)) kinds.add(p);
       kinds.add(m.def.id === 'boss_silver_queen' ? 'queen' : m.def.rig === 'humanoid' ? 'people' : /wyrm|thunder/.test(m.def.id) ? 'wyrm' : 'beasts');
     }
     return [...out, ...kinds];

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { MeshBuilder } from '../../chars/build';
-import { buildHumanoid } from '../../chars/humanoid';
+import { someone, townSettled } from '../../chars/folk/town';
 import { HumanAnim } from '../../chars/humanAnim';
 import type { Game } from '../game';
 import { NPC_LOOKS } from '../rpg/looks';
@@ -42,7 +42,7 @@ function draughts(south: boolean) {
 type Bank = typeof rims[number];
 class Lookout {
   private table?: THREE.Mesh;
-  private actor?: ReturnType<typeof buildHumanoid>;
+  private actor?: ReturnType<typeof someone>;
   private anim?: HumanAnim;
   private at: THREE.Vector3;
   private mirror: THREE.Vector3;
@@ -103,12 +103,12 @@ class Lookout {
       this.pulse = beat;
       if (this.reply > 0 && (this.reply -= dt) <= 0) this.glint();
     }
-    if (d < 64 * 64 && !this.table) {
+    if (d < 64 * 64 && !this.table && townSettled()) {
       this.table = draughts(south);
       this.table.position.copy(this.at);
       this.table.rotation.y = this.yaw;
       const base = south ? NPC_LOOKS.june! : NPC_LOOKS.sato!;
-      this.actor = buildHumanoid({ ...base, lean: true, hat: 'stetson', gunbelt: true,
+      this.actor = someone({ ...base, lean: true, hat: 'stetson', gunbelt: true,
         hatCol: south ? 0x32221d : 0xbd9055, shirt: south ? 0xa6402e : 0x5f8790,
         bandana: south ? 0xe34928 : 0xd6a34c }, south ? 93 : 105);
       const root = this.actor.root;
@@ -116,6 +116,7 @@ class Lookout {
       root.position.y = g.terrain.heightAt(root.position.x, root.position.z);
       root.rotation.y = this.yaw;
       this.anim = new HumanAnim(this.actor);
+      this.anim.loose = 1;
       this.anim.play('talk');
       g.gfx.scene.add(root, this.table);
     }

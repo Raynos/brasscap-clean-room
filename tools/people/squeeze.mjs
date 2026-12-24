@@ -38,7 +38,7 @@ function thinner(foes, made, lay) {
     for (const [key, level, tris, off] of [['half', 'mid', 4000, 0.02], ['least', 'far', 1300, 0.04]]) {
       const { P, from } = of[level];
       const whole = Uint32Array.from(foe.wears.flatMap((w) => { const k = `${level}.${foe.body}.${w}`; return made[k] ? [...made[k].I].map((i) => i + from[k]) : []; }));
-      const [I, e] = S.simplify(whole, P, 3, tris * 3, off, ['Sparse', 'ErrorAbsolute']);
+      const [I, e] = S.simplify(whole, P, 3, Math.min(tris * 3, whole.length), off, ['Sparse', 'ErrorAbsolute']);
       said.push(`${key} ${whole.length / 3} to ${I.length / 3}, ${(e * 1000).toFixed(0)} mm off`);
       out[key] = lay(new Uint8Array(Uint16Array.from(I).buffer), I.length, 2, 'i', { size: 1, kind: 'u16' });
     }
@@ -47,7 +47,19 @@ function thinner(foes, made, lay) {
   }));
 }
 
-function pack(pieces, foes) {
+/** a wardrobe is put together in the game, so each of its parts brings its own shorter list: its edges stay where the next part meets them */
+function thinParts(out, made, lay) {
+  let was = 0, now = 0;
+  for (const [k, { I, P }] of Object.entries(made)) {
+    const mid = k.startsWith('mid.');
+    const [J] = S.simplify(Uint32Array.from(I), P, 3, Math.ceil((I.length / 3) * (mid ? 0.5 : 0.78)) * 3, mid ? 0.02 : 0.04, ['ErrorAbsolute']);
+    if (mid) [was, now] = [was + I.length, now + J.length];
+    out[k].fewer = lay(new Uint8Array(Uint16Array.from(J).buffer), J.length, 2, 'i', { size: 1, kind: 'u16' });
+  }
+  console.log(`parts: half is ${((100 * now) / was).toFixed(0)}% of them`);
+}
+
+function pack(pieces, foes, kit) {
   const made = {};
   const head = [], body = [];
   let at = 0, put = 0;
@@ -107,13 +119,14 @@ function pack(pieces, foes) {
     }
     out[k] = q;
   }
+  if (kit) thinParts(out, made, lay);
   const thin = foes && thinner(foes, made, lay);
   return { pieces: out, foes: thin, packed: head, size: at, put, body: Buffer.concat(body) };
 }
 
 function ship(file, meta, pieces) {
-  const p = pack(pieces, meta.foes);
-  const h = Buffer.from(JSON.stringify({ ...meta, ...(p.foes && { foes: p.foes }), pieces: p.pieces, packed: p.packed, size: p.size }));
+  const p = pack(pieces, meta.foes, meta.kit);
+  const h = Buffer.from(JSON.stringify({ ...meta, samples: undefined, ...(p.foes && { foes: p.foes }), pieces: p.pieces, packed: p.packed, size: p.size }));
   const n = Buffer.alloc(4);
   n.writeUInt32LE(h.length);
   const z = gzipSync(Buffer.concat([n, h, p.body]), { level: 9 });

@@ -78,7 +78,7 @@ export interface WallSpec {
   rough?: boolean;
   /** Seen from the room: paint the sun has not been at, only smoke and hands. */
   inside?: boolean;
-  /** Clapboard only: how much of its paint has come off in flakes, 0 (none) to 1. For a wall one stands before. */
+  /** How much of its paint has come off in flakes, 0 (none) to 1. For a wall one stands before. */
   flakes?: number;
 }
 
@@ -160,9 +160,9 @@ export function wall(m: MeshBuilder, s: WallSpec): void {
  * far longer than high, and the chips that went with it. `ya`, `h` the board; `zp`, `zq` how far it stands out at its foot
  * and its head.
  */
-function flake(m: MeshBuilder, x: number, ya: number, h: number, zp: number, zq: number, seed: number, wear: number): void {
+function flake(m: MeshBuilder, x: number, ya: number, h: number, zp: number, zq: number, seed: number, wear: number, bare?: Col): void {
   const r = (k: number): number => hash1(seed * 9.1 + k * 4.7);
-  const wood = shade(mixCol(WOOD.grey, WOOD.tan, 0.3 * r(6)), 0.36 + 0.2 * r(7));
+  const wood = shade(bare ?? mixCol(WOOD.grey, WOOD.tan, 0.3 * r(6)), 0.36 + 0.2 * r(7));
   const at = (u: number, t: number, off = 0.0022): V3 => [x + u, ya + h * Math.min(0.97, Math.max(0.012, t)), lerp(zp, zq, t) + off];
   const streak = (x0: number, L: number, low: number, tall: number, k0: number): void => {
     const n = Math.max(3, Math.min(12, Math.round(L / 0.042)));
@@ -303,6 +303,25 @@ function batten(m: MeshBuilder, spec: WallSpec, rng: Rng): void {
         }
       }
     }
+    // paint gone in long flakes up the board, most of it low down where the street's dirt is thrown; none across an opening
+    if (s.flakes && !s.inside && !s.holes.some((h) => h.x0 < b + 0.05 && h.x1 > a - 0.05)) {
+      const many = s.flakes * (1.6 + 3.4 * noise(a * 0.7 + s.seed * 3.1, s.seed));
+      // (grey wood by a red wall read as green paint: this has some of the wall's colour still in its grain)
+      const wood = shade(mixCol(mixCol(WOOD.tan, WOOD.grey, 0.3), s.col, 0.22), 1.25);
+      for (let f = 0; f < Math.floor(many + hash1(s.seed * 3 + i * 7.7)); f++) {
+        const key = s.seed * 17 + i * 5.3 + f * 11.7;
+        const y = s.y0 + 0.36 + Math.min(2.6, s.y1 - s.y0 - 0.8) * hash1(key) ** 1.7;
+        m.push().translate(b - 0.03, y, 0).rotate(0, 0, Math.PI / 2);
+        flake(m, 0, 0, bw - 0.06, 0.006, 0.006, key, s.flakes, wood);
+        m.pop();
+      }
+      // a wall taller than a board is long: each board is two, and they meet where they were cut
+      if (s.y1 - s.y0 > 4.4) {
+        const y = s.y0 + 2.3 + 1.5 * hash1(s.seed * 7.3 + i * 3.1);
+        quad(m, [a + 0.03, y, 0.0085], [b - 0.03, y, 0.0085], [b - 0.03, y + 0.014, 0.0085], [a + 0.03, y + 0.014, 0.0085], shade(s.col, 0.2));
+        quad(m, [a + 0.03, y + 0.014, 0.0085], [b - 0.03, y + 0.014, 0.0085], [b - 0.03, y + 0.05, 0.0085], [a + 0.03, y + 0.05, 0.0085], shade(s.col, 1.25), shade(s.col, 1.25), shade(s.col, 0.95), shade(s.col, 0.95));
+      }
+    }
     if (i === 0) continue;
     // the strip over the joint: a low ridge, lit on one side and shaded on the other
     const k = 0.84 + rng.next() * 0.14;
@@ -312,6 +331,11 @@ function batten(m: MeshBuilder, spec: WallSpec, rng: Rng): void {
       const hi = shade(paint(s.col, wear(a), q, s), k * tone);
       quad(m, [a - 0.036, p, 0.006], [a - 0.01, p, 0.042], [a - 0.01, q, 0.042], [a - 0.036, q, 0.006], shade(lo, 1.12), shade(lo, 1.12), shade(hi, 1.12), shade(hi, 1.12));
       quad(m, [a - 0.01, p, 0.042], [a + 0.036, p, 0.006], [a + 0.036, q, 0.006], [a - 0.01, q, 0.042], shade(lo, 0.78), shade(lo, 0.78), shade(hi, 0.78), shade(hi, 0.78));
+      // nailed down its middle, with a run of rust under each head
+      if (s.flakes && !s.inside) for (let y = p + 0.22 + 0.1 * hash1(i * 5.1); y < Math.min(q, s.y0 + 3.2); y += 0.62) {
+        quad(m, [a - 0.02, y - 0.09, 0.0445], [a - 0.004, y - 0.09, 0.0445], [a, y, 0.0445], [a - 0.022, y, 0.0445], shade(mixCol(s.col, 0x5a2a18, 0.5), 0.8), shade(mixCol(s.col, 0x5a2a18, 0.5), 0.8), shade(0x4a2416, 0.8));
+        quad(m, [a - 0.023, y, 0.0455], [a + 0.003, y, 0.0455], [a + 0.003, y + 0.024, 0.0455], [a - 0.023, y + 0.024, 0.0455], IRON_DARK);
+      }
     }
   }
   m.grainPop();
