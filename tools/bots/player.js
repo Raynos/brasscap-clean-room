@@ -311,6 +311,16 @@
     return false;
   };
   /** One beat of a fight with `m`: eye on it, off the line of a blow, hit it. */
+  /** What his body and his hands are at, and where a foe is from him: for the log, when nothing he does tells. */
+  const hands_ = () => {
+    const q = g.player, c = g.combat, e = g.state.save.equipped;
+    return `mode ${q.mode} ghost ${!!q.ghost} grounded ${q.grounded} stance ${c.stance} busy ${!!c.busy} loading ${!!c.loading} ${c.gunSlot} ${e[c.gunSlot]} clips ${JSON.stringify(c.clips)} hp ${f0(g.state.hp)} heal ${tonics()} scene ${!!g.story.director.scene} page ${document.querySelector('.page.open, dialog[open]')?.id ?? ''} marks ${offMarks.on ?? 0}`;
+  };
+  const spot = (m) => {
+    const p = pl(), k = m.center(new THREE.Vector3()), e = g.gfx.camera.position, d = k.clone().sub(e), far = d.length();
+    const w = g.physics.shot(e, d.clone().normalize(), far);
+    return `he ${p.toArray().map((v) => v.toFixed(1))} foe ${m.wpos.toArray().map((v) => v.toFixed(1))} ${m.wpos.distanceTo(p).toFixed(1)} m, eye ${e.toArray().map((v) => v.toFixed(1))}, ${sees(m) ? 'seen' : 'hidden'}, a shot from the eye ${w ? `ends at ${w.dist.toFixed(1)} of ${far.toFixed(1)} m` : 'goes through'}, targetable ${m.targetable} hp ${f0(m.hp)} of ${m.maxHp}`;
+  };
   const beat = (m, o = {}) => {
     if ((m.def.boss || m.def.elite) && secs() - (P.tick ?? -9) > 1) {
       P.tick = secs();
@@ -433,6 +443,7 @@
       else if (secs() - on.t > 12 && !m.def.boss && !g.train.riding) {
         shy.set(m.uid, secs() + 45);
         log(`lets ${m.def.id} be: 12 s and not a scratch (${f0(m.wpos.y - pl().y)} m up)`);
+        log(`  ${hands_()} | ${spot(m)}`);
         // A man under the bridge can be within four metres. Then left()
         // deliberately keeps him in the fight. Give the frame back before
         // picking again, or neither of us can take another step.

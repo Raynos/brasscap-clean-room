@@ -41,7 +41,7 @@ jobs:
     timeout-minutes: 90
     strategy:
       fail-fast: false
-      matrix: { quest: "${{ fromJSON(inputs.quests || '[\"13+\"]') }}" }
+      matrix: { quest: "${{ fromJSON(inputs.quests || '[\"05\",\"09\",\"10\",\"11\",\"12\"]') }}" }
     env:
       JUDGE_URL: http://127.0.0.1:5310/
       JUDGE_CHROME: google-chrome
