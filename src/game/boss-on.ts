@@ -12,7 +12,7 @@ export const BOSS_ON = {
   /** Her wharf goes up in rows (hobb-wharf.ts). */
   hobb: all,
   /** His own bell comes down over him (deacon-last.ts). */
-  deacon: all,
+  deacon: true,
   /** The ring of fire (lou-ring.ts). */
   lou: true,
   /** He shuts his own valve, and the silver comes down (crowe-boil.ts). */

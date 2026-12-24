@@ -65,7 +65,8 @@ describe('another try at a great one', () => {
     expect(m.hp).toBe(1000);
     expect(had).toBe(0);
     expect(stepBack('boss_ma_hobb', 0.6)?.from).toBeCloseTo(0.74);
-    expect(stepBack('boss_ma_hobb', 0.1)?.from).toBeCloseTo(0.48);
+    expect(stepBack('boss_ma_hobb', 0.3)?.from).toBeCloseTo(0.48);
+    expect(stepBack('boss_ma_hobb', 0.07)?.from).toBeCloseTo(0.26);
   });
 
   for (const id of Object.keys(LEARNT)) {

@@ -30,7 +30,7 @@ const put = (id, v) => { const all = existsSync(FILE) ? JSON.parse(readFileSync(
 const STORY = `window.__story = (upTo, take) => { const g = __bc.game, Q = g.rpg.quests, st = g.state; const M = ['mq01','mq02','mq03','mq04','mq05','mq06','mq07','mq08','mq09','mq10','mq11','mq12','mq13']; const xp = st.gainXp; st.gainXp = () => 0; try { for (const id of M.slice(0, M.indexOf(upTo))) { const d = Q.def(id); if (Q.stateOf(id) === 'done') continue; if (Q.stateOf(id) !== 'active') Q.start(d); Q.complete(d, undefined, true); } if (take) { const d = Q.def(upTo); if (Q.stateOf(upTo) !== 'active') Q.start(d); } } finally { st.gainXp = xp; } };`;
 const FOES = {
   deacon: { id: 'boss_deacon', lvl: 7, at: [88.2, 336.2, 219.5, 1.57], story: 'mq05', flags: ['scene:deacon'], leash: [92.6, 219.2, 5] },
-  hobb: { id: 'boss_ma_hobb', lvl: 12, at: [84.6, 18.5, 340, 3.14], story: 'mq09', floor: 16.5 },
+  hobb: { id: 'boss_ma_hobb', lvl: 12, at: [84.6, 18.5, 340, 3.14], story: 'mq09', floor: 16.5, leash: [84.7, 333.4, 5.6] },
   crowe: { id: 'boss_crowe', lvl: 16, at: [384, 6.3, 422, 1.57], story: 'mq12' },
   thunder: { id: 'boss_old_thunder', lvl: 20, at: [334, 251, 412, 1.57], flags: ['script:queen:wakes'], floor: 246 },
   lou: { id: 'elite_lariat_lou', lvl: 13, at: [370, 18, 226, 2.8], story: 'mq06' },
@@ -106,7 +106,7 @@ try {
           if (rope?.enabled()) { D.rope = (D.rope ?? 0) + 1; rope.use(); }
           if (g.state.dead) { if (!D.was) { D.deaths++; D.was = true; D.dmg.push('DIED ' + D.T.toFixed(0)); } return; }
           // sent to town by a death: back to the fight, and the boss starts again
-          if (D.was) { D.was = false; const A = ${JSON.stringify(F.at ?? null)}; if (A) { k.at(...A); D.wait = 0; D.again = (D.again ?? 0) + 1; const x = D.boss(); if (x) { x.setAggro(true); x.alerted = true; } } }
+          if (D.was) { D.was = false; const A = ${JSON.stringify(F.at ?? null)}; if (A) { k.at(...A); D.wait = 0; D.again = (D.again ?? 0) + 1; const x = D.boss(); if (x) { x.setAggro(true); x.alerted = true; /* (he had let them go, for whoever wakes far off and walks back) */ x.mem.letGo = 0; } } }
           ${F.train !== undefined ? `// off the train: back on where he was, and it is counted
           if (!g.train.riding) { D.off = (D.off ?? 0) + dt; if (D.off > 2.5) { D.falls++; D.off = 0; const c = g.train.vehicles[seat]; g.player.teleport(c.pos.x, c.pos.y + 4.6, c.pos.z, c.yaw, true); } } else { D.off = 0; seat = g.train.vehicles.indexOf(g.train.riding); }` : ''}
           // down off a deck: back up on it, and it is counted
@@ -177,7 +177,7 @@ try {
       const speed = {};
       const t0 = Date.now();
       for (let t = 0; t < MAX; t += 5) {
-        res = JSON.parse(await P.eval(`(async () => { await __jc.step(300, { draw: 4, each: () => { __k.watch(1 / 60); return __D.tick(); } }); const D = __D, b = D.boss(), g = __bc.game; return JSON.stringify({ on: D.on, dead: D.dead, secs: +(D.T - D.t0).toFixed(0), deaths: D.deaths, falls: D.falls, longest: +Math.max(D.longest, D.wait).toFixed(1), waitAt: D.waitAt, waits: D.waits, underShare: +(D.under / Math.max(1, D.T - D.t0)).toFixed(2), shutShare: +(D.shut / Math.max(1, D.T - D.t0)).toFixed(2), sightShare: +(D.seen / Math.max(1, D.T - D.t0)).toFixed(2), kinds: D.kinds, stage: D.stage, rope: D.rope, bell: D.bell, lost: +(D.lostT ?? 0).toFixed(1), states: D.states, hp: D.hp, hero: g.state.hp + '/' + g.state.maxHp, bossHp: b ? +(b.hp / b.maxHp).toFixed(2) : null, blows: __k.hits.length, unwarned: __k.hits.filter((h) => h.warned < 0.5).length, at: g.player.pos.toArray().map(Math.round), rolls: __k.B.rolls, log: __k.log.slice(-6) }); })()`));
+        res = JSON.parse(await P.eval(`(async () => { await __jc.step(300, { draw: 4, each: () => { __k.watch(1 / 60); return __D.tick(); } }); const D = __D, b = D.boss(), g = __bc.game; return JSON.stringify({ on: D.on, dead: D.dead, secs: +(D.T - D.t0).toFixed(0), deaths: D.deaths, falls: D.falls, longest: +Math.max(D.longest, D.wait).toFixed(1), waitAt: D.waitAt, waits: D.waits, underShare: +(D.under / Math.max(1, D.T - D.t0)).toFixed(2), shutShare: +(D.shut / Math.max(1, D.T - D.t0)).toFixed(2), sightShare: +(D.seen / Math.max(1, D.T - D.t0)).toFixed(2), kinds: D.kinds, stage: D.stage, rope: D.rope, bell: D.bell, lost: +(D.lostT ?? 0).toFixed(1), states: D.states, hp: D.hp, hero: g.state.hp + '/' + g.state.maxHp, bossHp: b ? +(b.hp / b.maxHp).toFixed(2) : null, blows: __k.hits.length, unwarned: __k.hits.filter((h) => h.warned < 0.5).length, unwarnedBy: __k.hits.filter((h) => h.warned < 0.5).slice(0, 14).map((h) => [h.t, h.id, h.kind, h.mult, ...h.me].join(' ')), at: g.player.pos.toArray().map(Math.round), rolls: __k.B.rolls, log: __k.log.slice(-6) }); })()`));
         if (RUSH) await P.eval(`(() => { const g = __bc.game, b = __D.boss(); g.state.save.hp = g.state.maxHp; if (b && !b.dead) for (let i = 0; i < 40 && b.hp > b.least + 1; i++) g.mobs.damage(b, b.hp, { kind: 'bullet', dir: g.player.pos.clone().sub(b.wpos).normalize(), flat: true }); return 1; })()`);
         const wild = SPEED && await P.eval('__D.wild ?? null');
         if (wild) {

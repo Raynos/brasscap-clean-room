@@ -326,7 +326,7 @@ export class BossStage implements System, Stage {
     // (whatever his own system says of it, and it says it every frame: balls are in the air, his men's powder lies about, and
     // only the last blow kills him. This runs after all of theirs, so it holds till the next frame's blows are in.)
     const fin = r.fin ?? this.finishes.get(m.def.id);
-    if (!r.killed && fin && fin.when?.(m) !== false) m.least = Math.max(m.least, Math.ceil(fin.at * m.maxHp));
+    if (!r.killed && fin && (r.fin || fin.when?.(m) !== false)) m.least = Math.max(m.least, Math.ceil(fin.at * m.maxHp));
     g.player.iframes = Math.max(g.player.iframes, 0.3);
     g.player.vel.set(0, g.player.vel.y, 0);
     const press = this.pressed();

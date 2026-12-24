@@ -17,7 +17,7 @@ const opt = (n, d) => args.find((a) => a.startsWith(`--${n}=`))?.split('=')[1] ?
 const FROM = opt('from', 'turn');
 const OUT = join(HERE, '../../../../.shots/strip');
 // (the one picture that says what this boss is: whole, for a wall)
-const POSTERS = { bess: 'turn-2.5', thunder: 'teeth-3.1', hobb: 'turn-2.6', deacon: 'last-0.2', lou: ['leap-0.3', 'held-1'], crowe: ['boil-4.4', 'heart-2.5'] };
+const POSTERS = { bess: 'turn-2.5', thunder: 'teeth-3.1', hobb: 'last-1.55', deacon: 'last-0.2', lou: ['leap-0.3', 'held-1'], crowe: ['boil-4.4', 'heart-2.5'] };
 const KIT = readFileSync(join(HERE, 'kit.js'), 'utf8');
 
 const HELP = `(() => { const g = __bc.game, T = __bc.THREE;

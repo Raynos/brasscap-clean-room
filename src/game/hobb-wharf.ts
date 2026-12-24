@@ -248,7 +248,8 @@ export class HobbWharf implements System {
     if (!m || g.bossStage.active || g.state.dead || !this.onDeck) return;
     const p = g.player.pos;
     const inIt = ROWS.some((r, k) => k < this.gone && inStrip(r, p.x, p.z, -0.35)) && p.y < DECK.y + 0.7;
-    this.burnT = inIt ? this.burnT - dt : 0.25;
+    // (a second to see where they stand and step off, before the first of it hurts)
+    this.burnT = inIt ? this.burnT - dt : 1;
     if (this.burnT > 0) return;
     this.burnT = 0.6;
     g.mobs.hurtPlayer(m, 0.35, { kind: 'blast' });
@@ -284,16 +285,21 @@ export class HobbWharf implements System {
     this.last.clear();
     this.kegs.visible = true;
     this.ruin();
+    if (this.asked < 1) this.again(this.asked);
   }
 
   private ruin(): void {
     this.ruins.forEach((r, k) => (r.visible = k < this.gone));
   }
 
+  private asked = 1;
+
   /** Somebody back for another try, with her at `share` of herself: what had gone by then has gone. */
   again(share: number): void {
+    // (she may be met before the wharf is laid, by whoever comes at her from far off: then it is laid that way)
+    this.asked = this.state === 'none' ? share : 1;
     if (this.state !== 'set' || this.gone || share > HOBB_AT.rolls) return;
-    this.gone = 1;
+    this.gone = share > HOBB_AT.second ? 1 : 2;
     this.rolled = true;
     this.ruin();
   }
