@@ -149,6 +149,18 @@ const built = Fn(([gloss]: any) => {
     // (dust heaped by the wind: the ground's own tooth, a little finer)
     const lump = (p: any) => texture(c, p.div(1.1)).b.mul(0.6).add(texture(c, p.div(0.53).add(0.3)).g.mul(0.4));
     out.assign(lump(q).sub(lump(q.add(vec2(0.012, 0.01)))).mul(1.5).add(1));
+  }).ElseIf(g4.x.greaterThan(0.5), () => {
+    // (hay: straws lying three ways over one another, the top ones pale, and the dark of the heap between them. In one
+    // flat colour a stack was a boulder)
+    const lay = (turn: number, k: number) => {
+      const [cs, sn] = [Math.cos(turn), Math.sin(turn)];
+      return texture(c, vec2(q.x.mul(cs).add(q.y.mul(sn)).mul(0.17).add(k), q.y.mul(cs).sub(q.x.mul(sn)).mul(1.9))).g;
+    };
+    const top = smoothstep(0.5, 0.64, lay(0.35, 0.1));
+    const mid = smoothstep(0.48, 0.62, lay(-0.6, 0.43));
+    const low = smoothstep(0.42, 0.6, lay(1.5, 0.71));
+    const wisp = texture(c, q.div(2.1)).r.sub(0.5).mul(0.5).add(1);
+    out.assign(max(max(low.mul(0.8), mid.mul(1.0)), top.mul(1.22)).mul(0.62).add(0.46).mul(wisp));
   });
   });
   return out;
@@ -643,7 +655,7 @@ export function terrainNode(): THREE.Material {
       const back = float(0.5).add(mine.mul(0.36)).toVar();
       const tread = smoothstep(back.sub(soft), back.add(soft), f).toVar();
       const foot = fall(0.0, mine.mul(0.16).add(0.09), f).toVar();
-      const bare = smoothstep(0.3, 0.52, N(vec2(along.div(27), wp.y.div(31)).add(0.4)).g).mul(0.7).add(0.3).mul(broken).toVar(); // here and there it is worn smooth
+      const bare = smoothstep(0.3, 0.52, N(vec2(along.div(27), wp.y.div(31)).add(0.4)).g).mul(0.3).add(0.7).mul(broken).toVar(); // here and there it is a little worn (at a third of it, the foot of the cliff by the Halt's track was a smooth bulge with cracks drawn on)
       const look = vec3(mine.sub(0.5).mul(0.34).add(1)).toVar();
       look.mulAssign(bit.g.sub(0.5).mul(0.24).add(1));
       look.mulAssign(mix(vec3(1), vec3(1.16, 1.18, 1.16), tread));

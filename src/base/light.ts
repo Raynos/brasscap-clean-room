@@ -602,6 +602,8 @@ const _oi = new THREE.Matrix4();
 /** The evening glow in a far cliff's shadow, of the sun's own colour, and how much of it is left in the open. */
 const GLOW = vec4(0.6, 0.7, 1.1, 0);
 const GLOW_OPEN = 0.45;
+/** What is left of it, by colour, on a rock face that looks west low in the canyon. */
+const ROSE_OFF = vec3(0.85, 0.72, 0.4);
 /** What a wall deep in the canyon keeps of the sun, by colour, where it does not look west. */
 const ASLANT = vec3(0.22, 0.6, 1.5);
 /** Frames a kept map may stand before it is drawn again though the hero has not moved on: a door, a thing taken. */
@@ -734,7 +736,12 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
       // than one in the sun.)
       // (out on the open mesa less of it: there a butte's shadow lies dark and violet across the ground)
       const glow = GLOW.mul(mix(float(1), float(GLOW_OPEN), smoothstep(0.5, 0.85, skyVis)));
-      lit.addAssign(float(1).sub(lit).mul(local).mul(glow));
+      // (not in rose on a rock face that looks west low in the canyon: the sky's gold is on it already, and red rock under
+      // the two of them was salmon pink, by the track at the Halt)
+      const shade = builder.material?.userData?.ground
+        ? glow.mul(vec4(mix(vec3(1), ROSE_OFF, smoothstep(0.5, 0.8, dot(normalWorld, WEST_TO)).mul(fall(80, 150, positionWorld.y))), 1))
+        : glow;
+      lit.addAssign(float(1).sub(lit).mul(local).mul(shade));
       // Low in the canyon a wall that does not look west keeps little of the sun's red: it was that, and not the sky's
       // fill, which held the shaded flank of a red butte at brick. (By the west and not by the sun, which stands a little
       // south of it: a flank that faces south is struck squarely, and is painted plum. Not the floor.)

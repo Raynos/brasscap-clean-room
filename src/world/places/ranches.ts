@@ -367,8 +367,10 @@ function hayBale(m: MeshBuilder, x: number, y: number, z: number, yaw = 0, tilt 
 /** A loose heap of hay. */
 function hayHeap(m: MeshBuilder, x: number, y: number, z: number, r: number, h: number): void {
   if (made(m, 'hay_heap', x, y, z, x * 3 + z, [r * 1.06, h * 1.2, r])) return skip(2);
+  m.grainPush(5);
   m.blob(x, y + h * 0.36, z, r, h * 0.62, r * 0.9, 7, 3, vary(HAY, 0.86, 0.2), 0);
   m.blob(x + r * 0.3, y + h * 0.62, z - r * 0.1, r * 0.62, h * 0.42, r * 0.6, 6, 3, vary(HAY, 0.98, 0.2), 0);
+  m.grainPop();
 }
 
 /** A weathered stack: a lumpy dome lofted in rings, dark and damp at the foot, bleached on the crown. */
@@ -384,7 +386,9 @@ function hayStack(m: MeshBuilder, r: number, h: number): void {
     [1, 0.1, 1.16],
   ];
   for (const [t, k, c] of prof) rings.push({ p: [(rg.next() - 0.5) * 0.25 * r * t, t * h - 0.1, (rg.next() - 0.5) * 0.25 * r * t], rx: r * k * (0.94 + rg.next() * 0.12), rz: r * k * (0.9 + rg.next() * 0.12), col: shade(HAY, c * (0.94 + rg.next() * 0.1)), twist: rg.next() * 0.4 });
+  m.grainPush(5);
   m.loft(rings, 9, false, true);
+  m.grainPop();
 }
 
 function wheel(m: MeshBuilder, x: number, y: number, z: number, r: number, yaw = 0, lean = 0): void {
@@ -407,7 +411,9 @@ function hayWagon(m: MeshBuilder): void {
     tbox(m, sx * 0.78, 1.95, 0, 0.05, 0.1, 3.4, vary(WOOD.grey, 0.8, 0.2));
   }
   hayHeap(m, 0, 1.0, -0.2, 0.95, 1.5);
+  m.grainPush(5);
   m.blob(0.1, 1.5, 1.0, 0.7, 0.5, 0.7, 6, 3, vary(HAY, 0.9, 0.2), 0);
+  m.grainPop();
   m.rod([0, 0.82, 1.7], [0, 0.12, 4.1], 0.055, 0.045, 4, WOOD.grey, 0);
   tbox(m, 0, 0.14, 4.0, 1.3, 0.07, 0.09, WOOD.grey);
   // a fork stuck in the load
@@ -456,7 +462,9 @@ function feedRack(m: MeshBuilder, len = 2.6): void {
     for (let i = 0; i <= n; i++) m.rod([-len / 2 + 0.1 + ((len - 0.2) * i) / n, 0.55, sz * 0.08], [-len / 2 + 0.1 + ((len - 0.2) * i) / n, 1.4, sz * 0.62], 0.022, 0.022, 3, vary(WOOD.tan, 0.8, 0.3), 0);
   }
   tbox(m, 0, 0.55, 0, len, 0.07, 0.2, WOOD.grey);
+  m.grainPush(5);
   m.blob(0, 1.2, 0, len * 0.42, 0.42, 0.44, 7, 3, vary(HAY, 0.9, 0.2), 0);
+  m.grainPop();
 }
 
 /** A salt block in a low box on a post, licked hollow. */
@@ -1050,7 +1058,7 @@ function buildLazyK(d: Dresser, keep: KeepOut[]): void {
       [-4.6, 2.4, 0.8],
       [-10.6, 2.2, 1.1],
     ] as [number, number, number][])
-      m.blob(dx, 0.01, dz, r, 0.05, r * 0.8, 7, 2, vary(HAY, 0.7, 0.2), 0);
+      m.grainPush(5).blob(dx, 0.01, dz, r, 0.05, r * 0.8, 7, 2, vary(HAY, 0.7, 0.2), 0), m.grainPop();
     for (const [dx, dz] of [
       [-3.4, 0.2],
       [-8.6, 1.8],
@@ -1149,8 +1157,12 @@ function buildLazyK(d: Dresser, keep: KeepOut[]): void {
   // ------------------------------------------------ the west feed ground: haystack, racks, salt
   d.place(420.5, 238, 0.4, (m) => {
     hayStack(m, 2.25, 3.2);
+    m.grainPush(5);
     m.blob(-1.7, 0.2, 1.6, 1.0, 0.36, 0.8, 6, 2, shade(HAY, 0.74), 0);
+    m.grainPop();
+    m.grainPush(5);
     m.blob(1.2, 0.12, -2.0, 0.8, 0.26, 0.6, 6, 2, shade(HAY, 0.7), 0);
+    m.grainPop();
     // a tarp roped over the crown, stones on the ropes
     m.grid(
       [
@@ -2511,7 +2523,9 @@ function buildPruitt(d: Dresser, keep: KeepOut[]): void {
     tbox(m, 0, 0.62, -3.02, 4.2, 0.08, 0.6, vary(WOOD.raw, 0.75, 0.2));
     tbox(m, 0, 0.42, -2.74, 4.2, 0.5, 0.06, vary(WOOD.raw, 0.8, 0.2));
     for (const sx of [-2.0, 0, 2.0]) tbox(m, sx, 0.3, -2.76, 0.09, 0.7, 0.09, WOOD.dark);
+    m.grainPush(5);
     m.blob(-0.5, 0.82, -3.0, 1.5, 0.26, 0.26, 7, 2, vary(HAY, 0.9, 0.2), 0);
+    m.grainPop();
     cow(m, -0.7, 0, -1.6, Math.PI, 0x8a5434, 0xe2d8c8);
     // the stool and pail, the tether
     m.cyl(0.35, 0.3, 0.36, -1.4, 0.17, 0.17, 7, WOOD.raw, 0);
@@ -2542,7 +2556,9 @@ function buildPruitt(d: Dresser, keep: KeepOut[]): void {
   keep.push({ x: 161.4, z: 84, r: 0, hx: 3.4, hz: 5.2, yaw: 0 });
   d.place(161.2, 78.9, 0.8, (m) => {
     hayStack(m, 1.5, 2.3);
+    m.grainPush(5);
     m.blob(1.3, 0.14, 0.9, 0.7, 0.26, 0.6, 6, 2, shade(HAY, 0.74), 0);
+    m.grainPop();
   });
   d.post(161.2, g.heightAt(161.2, 78.9), 78.9, 1.3, 1.8);
   keep.push({ x: 161.2, z: 78.9, r: 2.6 });
