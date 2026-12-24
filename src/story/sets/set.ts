@@ -94,6 +94,8 @@ export abstract class SceneSet {
       you.still = true;
       this.after(() => (you.still = false));
     }
+    // (whoever it borrows goes back as they were, if it is broken off in the middle of that picture)
+    this.after(() => this.all(false));
     this.enter();
     this.tick(0, 0);
   }
@@ -134,6 +136,29 @@ export abstract class SceneSet {
   /** Something to do when it is over. */
   after(f: () => void): void {
     this.undo.push(f);
+  }
+
+  private hid: { o: THREE.Object3D; visible: boolean; culled: boolean }[] = [];
+
+  /**
+   * For one picture behind the black: all that it has put up is drawn, in every one of its places and wherever the lens looks (a thing's first
+   * picture is its dearest, and it is not to fall on a cut). Off: each as it was.
+   */
+  all(on: boolean): void {
+    for (const { o, visible, culled } of this.hid) {
+      o.visible = visible;
+      o.frustumCulled = culled;
+    }
+    this.hid = [];
+    if (!on) return;
+    for (const root of this.up)
+      root.traverse((o) => {
+        // (a light more or less would be another program for all it falls on)
+        if ((o as THREE.Light).isLight) return;
+        this.hid.push({ o, visible: o.visible, culled: o.frustumCulled });
+        o.visible = true;
+        o.frustumCulled = false;
+      });
   }
 
   /** A place of the scene's own, standing in the world. */

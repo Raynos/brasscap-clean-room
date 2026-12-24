@@ -162,6 +162,8 @@ export const under = (id: StingId): number => (id.endsWith('_finish') ? 0 : 0.22
 
 /** One bar of the held breath before a last blow: a heart, a low string, and a high one that does not move. */
 export const HOLD_BAR = 2;
+/** Bars of it in the recorded piece. */
+export const HOLD_BARS = 3;
 export function holdBar(S: Fx): void {
   for (const t of [0, 1]) heart(S, t, 0.5);
   bowed(S, 0, mtof(26), HOLD_BAR, 0.14, 0.5);
