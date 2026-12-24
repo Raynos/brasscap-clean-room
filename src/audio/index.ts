@@ -11,6 +11,7 @@ import { doorContext, shutDoor } from './door';
 import { Engine, LoopProxy } from './engine';
 import { KEEP_CALLS, KEEP_REMARKS, Lines } from './lines';
 import type { Space } from './space';
+import { STINGS, type StingId } from './stings';
 import { Waker } from './wake';
 import type { Ambience, LoopHandle, LoopName, MusicState, PlayOpts, SfxName, TrainSound, V3 } from './types';
 
@@ -263,6 +264,17 @@ export const audio = {
       musicPush = push;
       if (eng) shutDoor();
       eng?.setMusic(state, push);
+    } catch {
+      /* ignore */
+    }
+  },
+
+  /** A boss's hit of music (stings.ts), or the held breath before a last blow. */
+  sting(id: string, on = true): void {
+    try {
+      if (!running()) return;
+      if (id === 'hold') eng!.hold(on);
+      else if (id in STINGS) eng!.sting(id as StingId);
     } catch {
       /* ignore */
     }
