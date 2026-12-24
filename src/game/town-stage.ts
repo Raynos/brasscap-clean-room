@@ -37,7 +37,7 @@ export class TownStage {
 
   /** The world itself is another (late-world.ts): every place is set to what is due in it. */
   again(): void {
-    for (const p of PLACES) this.show(p, this.due());
+    for (const p of PLACES) this.show(p, this.due(p));
   }
 
   /** The picture is black, or cut to another place: whatever is due may come now, all of it. */
