@@ -57,6 +57,8 @@ it('waits for the whole car to be out of view, then waits for the swap and check
 it.each([0, 1, 2])('tier %i warns for over one second, pays once and keeps the ten-minute clock through saves', tier => {
   const { state, train, payroll, guards } = fixture();
   const money = state.save.money;
+  const heard: string[] = [];
+  bus.on('sfx', (e) => heard.push(e.name));
   expect(payroll.start(tier)).toBe(true);
   expect(payroll.start(tier)).toBe(false);
   payroll.update(0.1);
@@ -73,6 +75,7 @@ it.each([0, 1, 2])('tier %i warns for over one second, pays once and keeps the t
   payroll.update(0.05);
   payroll.update(0.05);
   expect(state.save.money).toBe(money + PAYROLL[tier]!.pay);
+  expect(heard).toEqual(['quest_progress']);
   expect(payroll.busy).toBe(false);
   const reloaded = normalizeSave(JSON.parse(JSON.stringify(state.save)));
   expect(reloaded.flags['rail:payroll:next']).toBe(600);

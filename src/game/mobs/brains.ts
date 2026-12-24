@@ -753,6 +753,8 @@ const gunnerFight = (way: Habit['way'] | undefined): Fight => (m) => {
   if (ready(m) && m.los && m.dist <= maxFire && m.dist >= 2.5) {
     if (fire(m, gunShot(m))) return;
   }
+  // (he stood three seconds for every two steps, like any other: he is the one who keeps on coming)
+  if (way === 'advance' && m.los && m.dist > 6 && m.dist <= hi) return approach(m, sp * 0.3, 0);
   const still = buffalo || way === 'plant' || way === 'advance';
   holdRange(m, way === 'plant' ? r * 0.5 : way === 'hold' || way === 'advance' ? 5 : r * 0.4, hi, sp, still ? 0 : sp * 0.55);
 };

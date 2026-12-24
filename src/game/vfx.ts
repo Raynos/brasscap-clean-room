@@ -845,6 +845,16 @@ export class Vfx {
     this.mark('scuff', _p0, dir, big ? 1.6 : 1.2, 8, 1);
   }
 
+  /**
+   * What a maul adds to a hit: a short broad star square to the eye where it landed, and a ring of the
+   * blow going out along the ground. (The streak of `hit` lies along the swing, and a maul's swing is
+   * straight away from the eye: the heaviest blow in the game showed the least.) `feet`: the ground under them.
+   */
+  thump(at: THREE.Vector3, feet: THREE.Vector3): void {
+    this.star(at, { n: 6, r: 0.62, w: 0.075, life: 0.11, hole: 0.2, tip: 0, add: true, c0: [3.4, 2.1, 0.95], c1: [1.5, 1.1, 0.7] });
+    this.ring(feet, 0.35, 1.7, 0.3, [2.2, 1.5, 0.85]);
+  }
+
   /** A glint off a barrel or a scope: a four-point star of light, the tell before a shot. `size` is its reach in metres. */
   glint(at: THREE.Vector3, size: number, life: number, color: Rgb): void {
     // Use coverage for red so even two overlapping refreshes stay red.
@@ -902,7 +912,7 @@ export class Vfx {
     const split = gun === 'coachgun' || (!gun && power >= 1.5);
     // (over the shoulder of whoever fires it the star's middle is a flat plate a hand across: rays alone, and small)
     const close = smoke === 'none';
-    const k = THREE.MathUtils.clamp(dist * 0.072, 0.078, 0.34) * (split ? 1.58 : close ? 0.55 : 1);
+    const k = THREE.MathUtils.clamp(dist * 0.072, 0.078, 0.34) * (split ? 1.58 : close ? 0.55 : own && gun === 'revolvers' ? 1.4 : 1);
     this.star(at, { n: 5, r: k, w: k * (rifle ? 0.077 : 0.13), life: 0.05, hole: 0.06, dir, tongue: close ? k * 0.9 : k * 1.91, core: close ? 0 : 0.23, c0: [2.1, 0.47, 0.05], c1: [4.3, 2.15, 0.54], add: true, tip: 0, near: !own });
     if (split) {
       for (let s = -1; s <= 1; s += 2) {

@@ -18,7 +18,7 @@ export interface Habit {
    *  march    halt, step, halt: straight on in time, and never a step back
    * With a gun, after a shot:
    *  scatter  runs for it sideways
-   *  advance  walks on toward them
+   *  advance  walks on toward them, slowly, and stops only to fire
    *  plant    stands where he is, and falls back if they come near
    *  press    comes up close to fire, and backs off to load
    *  shift    goes to another post

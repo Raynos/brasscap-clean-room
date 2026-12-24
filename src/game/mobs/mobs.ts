@@ -839,7 +839,7 @@ export class Mobs implements System, MobHost {
    * Land a blow. `stagger` is the weapon's shove (0..1), `dir` the direction it
    * travels. Does the numbers, the sparks, the loot. Returns true on a kill.
    */
-  damage(m: Mob, amount: number, o: { crit?: boolean; stagger?: number; staggerMult?: number; dir: THREE.Vector3; point?: THREE.Vector3; kind?: 'melee' | 'bullet' | 'blast'; head?: boolean; pierceArmor?: number; push?: number; flat?: boolean; finish?: boolean }): boolean {
+  damage(m: Mob, amount: number, o: { crit?: boolean; stagger?: number; staggerMult?: number; dir: THREE.Vector3; point?: THREE.Vector3; kind?: 'melee' | 'bullet' | 'blast'; head?: boolean; pierceArmor?: number; push?: number; flat?: boolean; finish?: boolean; blunt?: boolean }): boolean {
     if (m.dead) return false;
     const g = this.game;
     const point = o.point ?? m.center(_c);
@@ -882,7 +882,8 @@ export class Mobs implements System, MobHost {
       this.vfx.clang(point, _n);
       g.sound.cue('knock_iron', point, 0.8);
     } else if (m.body.armored && !o.head && o.kind === 'bullet') this.vfx.clang(point, _n);
-    else this.vfx.hit(point, o.dir, !!o.crit || killed, false, !!o.finish);
+    else this.vfx.hit(point, o.dir, !!o.crit || killed || !!o.blunt, false, !!o.finish);
+    if (o.blunt) this.vfx.thump(point, _b.copy(m.wpos).setY(m.wpos.y + 0.05));
     bus.emit('enemy:damaged', { uid: m.uid, defId: m.def.id, amount, crit: !!o.crit, pos: { x: point.x, y: point.y, z: point.z }, killed });
     if (killed) this.killed(m);
     return killed;

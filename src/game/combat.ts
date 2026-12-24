@@ -642,7 +642,7 @@ export class Combat implements System {
       _dir.set(m.wpos.x - pl.pos.x, 0, m.wpos.z - pl.pos.z).normalize();
       m.center(_b);
       this.touch(m, _b);
-      if (g.mobs.damage(m, r.damage, { crit: r.crit, stagger: o.stagger ?? w.stagger, staggerMult: mult, dir: _dir.clone(), point: _b.clone(), kind: 'melee', pierceArmor: o.pierceArmor, finish: end, flat: end })) kill = true;
+      if (g.mobs.damage(m, r.damage, { crit: r.crit, stagger: o.stagger ?? w.stagger, staggerMult: mult, dir: _dir.clone(), point: _b.clone(), kind: 'melee', pierceArmor: o.pierceArmor, finish: end, flat: end, blunt: w.cls === 'maul' })) kill = true;
       else o.on?.(m, r.damage);
       crit ||= r.crit;
       n++;
