@@ -516,8 +516,8 @@
 #ui.calm:not(.desktop) > .plate .pips {
   padding-left: 0;
 }
-/* The plate follows health and stamina. Keyboard shortcuts follow input
-   and cooldowns independently (play.css). */
+/* The plate follows health and stamina. The moves come and go by themselves
+   (moves.ts, play.css), and their names stand in the room under the plate. */
 #ui.desktop > .plate {
   transition: opacity 0.35s ease, translate 0.35s ease;
 }
@@ -535,7 +535,7 @@
 #ui.desktop > .plate {
   left: 50%;
   top: auto;
-  bottom: 88px;
+  bottom: 112px;
   transform: translateX(-50%);
   zoom: var(--k, 1);
   gap: 10px;
@@ -1095,7 +1095,7 @@
   right: auto;
   left: 50%;
   margin-left: 250px;
-  bottom: 100px;
+  bottom: 124px;
   zoom: var(--k, 1);
   text-align: left;
   font-size: 30px;
