@@ -20,11 +20,11 @@ interface Look {
   flags: readonly (readonly [y: number, z: number])[];
 }
 export const LOOKS: Partial<Record<HollowSpec['kind'], Look>> = {
-  saloon: { curtain: 0x8a2f34, paint: 0x3f7a5e, flags: [[4.6, -6.4], [4.6, -9.6]] },
-  sheriff: { curtain: 0x3f6288, paint: 0x3f6288, flags: [[3.2, -2.3]] },
-  guns: { curtain: 0x66784c, paint: 0x4c6a48, flags: [[3.1, -2.4]] },
+  saloon: { curtain: 0x8a2f34, paint: 0x3f7a5e, flags: [[3.5, -3.3], [4.6, -6.6]] },
+  sheriff: { curtain: 0x3f6288, paint: 0x3f6288, flags: [[3.42, -2.6]] },
+  guns: { curtain: 0x66784c, paint: 0x4c6a48, flags: [[3.36, -2.9]] },
   store: { curtain: 0x3f7a86, paint: 0x3f7a86, flags: [[3.4, -2.6], [3.4, -5.0]] },
-  telegraph: { curtain: 0xc09a48, paint: 0x2f5a6a, flags: [[3.1, -2.2]] },
+  telegraph: { curtain: 0xc09a48, paint: 0x2f5a6a, flags: [[3.36, -2.4]] },
 };
 
 /** `glows`: where the room's own lamps are (rooms.ts `hollow`), so what is hung here takes the same light. */
