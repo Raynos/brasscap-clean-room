@@ -57,7 +57,7 @@
 #story .roll .up.quiet { color: #b9b0a2; }
 #story .roll .up.soft { font-size: 27px; opacity: .85; }
 /* (what is said of the dead is read once, over whatever shirt goes by) */
-#story .roll .trade { padding: 0 18px; font-size: 31px; line-height: 1.25; font-weight: 500; color: var(--cream); min-height: 1.25em; }
+#story .roll .trade { padding: 0 18px; font-size: 31px; line-height: 1.25; font-weight: 500; color: var(--cream); min-height: 1.25em; text-wrap: balance; }
 #story .roll .n { margin-top: 4px; font-size: 14px; letter-spacing: .12em; color: var(--brass-hi); }
 .story-soft:not(.at-title) > *:not(#story):not(.pn.open):not(.banner) { opacity: 0 !important; transition: opacity .4s; }
 /* (a card only when the scene has put it up) */
