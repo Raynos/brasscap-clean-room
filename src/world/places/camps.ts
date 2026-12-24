@@ -9,6 +9,7 @@ import { beam, mbox, tbox, trod } from '../props/joinery';
 import type { MeshBuilder } from '../../chars/build';
 import { shade, type Col } from '../../chars/build';
 import { Rng, hash1 } from '../../core/noise';
+import type { StandKey } from '../../game/data/town-stages';
 import type { Dresser } from '../dress';
 import { semaphore } from '../rail-fixtures';
 import { RIVER_Y } from '../layout';
@@ -1599,8 +1600,8 @@ function gunRack(m: MeshBuilder): void {
   }
 }
 
-/** A small outlying picket: fire, a lean-to, a banner, a pike. No walls: not a base. */
-function tinPicket(d: Dresser, keep: KeepOut[], x: number, z: number, faceX: number, faceZ: number, seed: number): void {
+/** A small outlying picket: fire, a lean-to, a banner, a pike. No walls: not a base. `held`: its banner and its pike are there only so long (game/data/town-stages.ts). */
+function tinPicket(d: Dresser, keep: KeepOut[], x: number, z: number, faceX: number, faceZ: number, seed: number, held?: StandKey): void {
   tinFire(d, x, z, seed);
   const a = Math.atan2(z - faceZ, x - faceX); // behind the fire, away from what they watch
   const lx = x + Math.cos(a) * 6.4;
@@ -1617,11 +1618,15 @@ function tinPicket(d: Dresser, keep: KeepOut[], x: number, z: number, faceX: num
   d.solid(lx, lz, yaw, d.ground.heightAt(lx, lz), 0, 0.7, -0.5, 1.7, 0.7, 0.9);
   const px = x + Math.cos(a + 1.9) * 5.6;
   const pz = z + Math.sin(a + 1.9) * 5.6;
-  d.place(px, pz, toward(px, pz, faceX, faceZ), (m) => banner(m, 4.6, SOOT, BLOOD, seed));
-  d.post(px, d.ground.heightAt(px, pz), pz, 0.1, 4);
   const kx = x + Math.cos(a - 2.0) * 5.8;
   const kz = z + Math.sin(a - 2.0) * 5.8;
-  d.place(kx, kz, seed, (m) => pike(m, 2.4, 0.1));
+  const marks = (): void => {
+    d.place(px, pz, toward(px, pz, faceX, faceZ), (m) => banner(m, 4.6, SOOT, BLOOD, seed));
+    d.post(px, d.ground.heightAt(px, pz), pz, 0.1, 4);
+    d.place(kx, kz, seed, (m) => pike(m, 2.4, 0.1));
+  };
+  if (held) d.staged(held, marks);
+  else marks();
   keep.push({ x, z, r: 4 }, { x: lx, z: lz, r: 3 });
 }
 
@@ -2922,7 +2927,7 @@ function buildFloor(d: Dresser, keep: KeepOut[]): void {
   // pickets at the fires the Tin Hand keep on open sand
   tinPicket(d, keep, 366, 242, 350, 242, 51);
   tinPicket(d, keep, 354, 276, 336, 276, 52);
-  tinPicket(d, keep, 96, 312, 96, 325, 53);
+  tinPicket(d, keep, 96, 312, 96, 325, 53, 'houses-held'); // (at the foot of the Hanging Houses)
   tinPicket(d, keep, 468.3, 162.3, 468.3, 175, 54);
   tinPicket(d, keep, 72, 406, 97, 400, 55);
   tinPicket(d, keep, 24, 434, 50, 425, 56);
