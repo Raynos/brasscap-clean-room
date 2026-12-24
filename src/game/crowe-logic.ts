@@ -56,7 +56,7 @@ export const MEN = {
  */
 export function limps(reached: number, falls = 1): { hp: number; from: number } | null {
   if (reached < STEP.men) return null;
-  const at = falls > 1 ? Math.min(STEP.dark, reached) : Math.min(STEP.men, reached - 1);
+  const at = falls > 0 ? Math.min(STEP.dark, reached) : Math.min(STEP.men, reached - 1);
   return { hp: STEPS[at - 2]! - 0.005, from: at - 1 };
 }
 
