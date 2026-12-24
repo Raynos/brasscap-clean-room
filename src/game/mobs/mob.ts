@@ -130,6 +130,7 @@ const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
 const _c = new THREE.Vector3();
 const _d = new THREE.Vector3();
+const UP = new THREE.Vector3(0, 1, 0);
 const _q = new THREE.Quaternion();
 const _xz = { x: 0, z: 0 };
 /** The drifter's middle to the front of them, m. */
@@ -1456,8 +1457,10 @@ export class Mob implements MobView {
     if (this.flying) {
       // it looks where it is going a few times a second, far enough ahead to turn, and slides off rock
       this.feelT -= dt;
-      if (this.feelT <= 0 && sp > 0.3) {
-        this.feelT = FEEL_EVERY;
+      const feel = this.feelT <= 0;
+      if (feel) this.feelT = FEEL_EVERY;
+      if (feel) this.keepOutOfRock();
+      if (feel && sp > 0.3) {
         const h = ph.raycast(_a.copy(this.pos), _b.set(vx / sp, 0, vz / sp), this.body.radius + 0.5 + sp * FEEL_EVERY * 2);
         const l = h ? Math.hypot(h.normal.x, h.normal.z) : 0;
         this.wallOn = l > 0.3;
@@ -1477,9 +1480,21 @@ export class Mob implements MobView {
       this.altNow += (this.alt - this.altNow) * Math.min(1, dt * 2);
       // (from just over itself first: from six metres up, the roof of a cave was its ground)
       let gy = ph.groundY(this.pos.x, this.pos.y + 1, this.pos.z, 80);
+      // (that metre over itself may be the roof of a mine, which it took for its floor and climbed from, into the
+      // rock: with a floor close under it as well, that one is its ground)
+      if (gy > this.pos.y) {
+        const under = ph.groundY(this.pos.x, this.pos.y, this.pos.z, 12);
+        if (under > -Infinity) gy = under;
+      }
       if (gy === -Infinity) gy = ph.groundY(this.pos.x, this.pos.y + 6, this.pos.z, 80);
       const own = gy > -Infinity ? gy : this.home.y;
-      const want = this.aggro && !this.leaving ? flyHeight(own, this.player.y, this.altNow) : own + this.altNow;
+      // (a mine's drift is four metres high: under its roof, not up through it into the rock)
+      if (feel) {
+        const up = gy > -Infinity ? ph.raycast(_a.set(this.pos.x, gy + 0.4, this.pos.z), UP, 16) : null;
+        this.roof = up ? gy + 0.4 + up.dist : Infinity;
+      }
+      let want = this.aggro && !this.leaving ? flyHeight(own, this.player.y, this.altNow) : own + this.altNow;
+      want = Math.min(want, Math.max(own + 0.6, this.roof - this.body.height - 0.3));
       this.pos.y += (want - this.pos.y) * Math.min(1, dt * 3);
       return;
     }
@@ -1566,6 +1581,27 @@ export class Mob implements MobView {
   private wallOn = false;
   private wall = new THREE.Vector3();
   private outBy = 1;
+  /** Under what it flies, and the last place it was known to be in the air. */
+  private roof = Infinity;
+  private readonly air = new THREE.Vector3(NaN, 0, 0);
+
+  /** A flyer that has got into the rock since its last look is put back where it was. A post it went round is no rock. */
+  private keepOutOfRock(): void {
+    const d = this.air.distanceTo(this.pos);
+    // (under a roof only: over open ground it clears a hill by itself. Not if it is new here, or was carried off)
+    if (d < 14 && this.roof < Infinity) {
+      const ph = this.host.physics;
+      const there = d > 0.05 ? ph.raycast(this.air, _b.copy(this.pos).sub(this.air).divideScalar(d), d)?.dist : undefined;
+      if (there !== undefined) {
+        const thick = d - there - (ph.raycast(this.pos, _b.negate(), d)?.dist ?? 0);
+        if (thick < 0.03 || thick > 0.7) {
+          this.pos.copy(this.air);
+          return;
+        }
+      }
+    }
+    this.air.copy(this.pos);
+  }
 
   /** The last `ground` found rock hanging over open ground lower than the probe starts. */
   private roofed = false;
@@ -1940,6 +1976,8 @@ export class Mob implements MobView {
             host.hurtPlayer(this, a.mult, { kind: 'melee' });
           }
           this.vel.set(0, 0, 0);
+          // (a dive goes by whoever it was at: that is a way through the air)
+          if (u < 0.5) this.air.set(p.x, p.y + 1.2, p.z);
           this.altNow = Math.max(0.5, this.altNow);
           return 'scripted';
         }

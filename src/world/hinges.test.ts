@@ -1,6 +1,7 @@
 import { Mesh, Vector3, type BufferAttribute } from 'three';
 import { expect, it } from 'vitest';
 import { MeshBuilder } from '../chars/build';
+import { mergeShared } from './blocks';
 import { Hinges } from './hinges';
 
 /** A window 1.2 m wide in a wall that faces +z before `yaw` turns it, a leaf 0.7 m wide hung open either side of it. */
@@ -172,4 +173,16 @@ it('a part asked for before the land is there comes up gone over', () => {
   expect(middle(0).y).toBeCloseTo(5 - Math.SQRT1_2, 3);
   // and no leaf of a window is counted among them
   expect(h.keys()).toEqual([]);
+});
+
+it('moves its own leaves also when the piece was last looked at by a band of it alone', () => {
+  const { h, mesh } = pair(1);
+  const own = mesh.geometry;
+  mesh.geometry = mergeShared([own, own]).parts[1]!;
+  const p = mesh.geometry.getAttribute('position') as BufferAttribute;
+  // (blocks.ts `banded`: its last leaf is all of it that was in view)
+  mesh.geometry.drawRange.start += 72;
+  h.close('pair', 0.7);
+  expect(p.updateRanges).toEqual([{ start: 96, count: 24 }, { start: 120, count: 24 }]);
+  expect([...p.array.slice(0, 96)]).toEqual([...own.getAttribute('position').array, ...own.getAttribute('position').array.slice(0, 24)]);
 });

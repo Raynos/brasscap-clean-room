@@ -742,6 +742,13 @@ export class Vfx {
     if (kind) this.burst(at, grit);
   }
 
+  /** What a herd throws up behind it: a few slow cuts the size of a steer. `k`: how hard they run, 0..1. */
+  trample(at: THREE.Vector3, k: number): void {
+    // (paler than the ground it comes from: of its own colour it did not show, sand on sand)
+    const l = 0.5 + 0.75 * fxLight.value;
+    this.burst(at, { shape: 'dust', n: 7, speed: [0.5, 1.4 + 1.6 * k], dir: up, cone: 1.2, life: [1.1, 2], size: [0.5 + 0.3 * k, 0.8 + 0.5 * k], grow: 2, color: [l, 0.63 * l, 0.36 * l], alpha: 0.42 + 0.26 * k, drag: 1.3, spread: 1.6, up: 0.8, gravity: -0.12 });
+  }
+
   sparks(at: THREE.Vector3, dir: THREE.Vector3, n = 8): void {
     this.burst(at, { shape: 'spark', n, speed: [2.2, 7], dir, cone: 1.22, life: [0.12, 0.34], size: [0.085, 0.24], color: [7, 2.8, 0.41], add: true, gravity: 15, drag: 1.4, up: 1.4 });
   }
