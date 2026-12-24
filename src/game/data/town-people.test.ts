@@ -4,6 +4,7 @@ import { STREET_CLIPS } from '../../chars/streetClips';
 import { CLIP_NAMES } from '../../chars/humanAnim';
 import { LOOKS } from '../../chars/looks';
 import { ROSTER } from '../../story/roster';
+import { HOMECOMING } from '../../story/sets/marks';
 import { PARTS, partsAt, standAt, wayLength } from './town-people';
 
 describe('who has a place in town', () => {
@@ -77,6 +78,15 @@ describe('who has a place in town', () => {
       expect(p.from, p.id).toBe(4);
       expect(p.child, p.id).toBeUndefined();
     }
+  });
+
+  it('leaves room round the drifter when they come home, and four metres behind them for the lens', () => {
+    const { x, z } = HOMECOMING.you;
+    for (const p of partsAt(4).filter((p) => (p.place ?? 'street') === 'street'))
+      for (const [dz, r] of [[0, 1.8], [2, 1.8], [4, 1.8]] as const) {
+        const d = p.way ? passesAt(p.way[0]!, p.way, 1, { x, z: z + dz }) : Math.hypot(p.at.x - x, p.at.z - z - dz);
+        expect(d, `${p.id}, ${dz} m behind`).toBeGreaterThan(r);
+      }
   });
 
   it('never jumps: a way joins up at its ends, and so does a dance', () => {

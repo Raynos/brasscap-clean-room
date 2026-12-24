@@ -734,6 +734,18 @@ export class Train implements System {
     return true;
   }
 
+  /** Is there floor of the car he rides right under his boots, a step down? Then he comes down on it, and is not held up over it. */
+  private stepDown(v: Vehicle): boolean {
+    this.toLocal(v, this.g.player.pos, _v);
+    // (boots a hand over the lip of a deck still come down on it)
+    const d = v.model.decks.find((k) => k.y < _v.y + 0.3 && k.y > _v.y - 0.8 && _v.x > k.minX - 0.12 && _v.x < k.maxX + 0.12 && _v.z > k.minZ - 0.12 && _v.z < k.maxZ + 0.12);
+    if (d) _v.set(THREE.MathUtils.clamp(_v.x, d.minX + 0.03, d.maxX - 0.03), _v.y, THREE.MathUtils.clamp(_v.z, d.minZ + 0.03, d.maxZ - 0.03));
+    _v.y += 0.3;
+    const h = this.g.physics.raycast(this.toWorld(v, _v, _w), _down, 1.1, QUERY_PLATFORM);
+    // (not down the flank of the boiler)
+    return !!h && h.normal.y > 0.8 && this.byCollider.get(h.collider.handle) === v;
+  }
+
   /** The vehicle whose deck is under a point, if any. */
   under(pos: THREE.Vector3, reach = 0.7): Vehicle | null {
     _v.set(pos.x, pos.y + 0.5, pos.z);
@@ -932,6 +944,8 @@ export class Train implements System {
       on = this.riding;
       // (at an end with a stride on, the gap is taken after all)
       if (how === 'end' && this.hopT <= 0 && this.hopAcross(on, 'end')) on = null;
+      // (and a step down on the same car is a step down: off a crate he was held up in the air, half a metre over the deck)
+      else if (this.stepDown(on)) how = null;
     }
     if (on && how) {
       this.toLocal(on, pl.pos, _v);

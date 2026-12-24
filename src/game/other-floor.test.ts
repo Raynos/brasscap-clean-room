@@ -26,6 +26,8 @@ it('the view does not turn to a man down on the flatcar from a boxcar roof, near
 
 it('and does to one on the same roof, one on a slope, a vulture and a boss', () => {
   expect(turned(0.3, 3, { train: true })).toBeGreaterThan(1.5);
+  expect(turned(0.3, 9, { train: true })).toBe(0);
+  expect(turned(0.3, 9)).toBeGreaterThan(1.5);
   expect(turned(2.4, 6)).toBeGreaterThan(1.5);
   expect(turned(4, 3, { rig: 'flyer' })).toBeGreaterThan(1.5);
   expect(turned(5, 4, { boss: true })).toBeGreaterThan(1.5);

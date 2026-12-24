@@ -46,6 +46,14 @@ interface Lamp {
 
 const _v = new THREE.Vector3();
 
+/** A bound that is in every view, whoever writes in it. */
+class Everywhere extends THREE.Sphere {
+  constructor() {
+    super();
+    Object.defineProperty(this, 'radius', { get: () => 1e6, set: () => {} });
+  }
+}
+
 export abstract class SceneSet {
   /** The scene's places, by the names its shots use. */
   readonly spaces = new Map<string, THREE.Object3D>();
@@ -142,16 +150,18 @@ export abstract class SceneSet {
     this.undo.push(f);
   }
 
-  private hid: { o: THREE.Object3D; visible: boolean; culled: boolean }[] = [];
+  private hid: { o: THREE.Object3D; visible: boolean; culled: boolean; ball?: THREE.Sphere | null }[] = [];
 
   /**
    * For one picture behind the black: all that it has put up is drawn, in every one of its places and wherever the lens looks (a thing's first
    * picture is its dearest, and it is not to fall on a cut). Off: each as it was.
    */
   all(on: boolean): void {
-    for (const { o, visible, culled } of this.hid) {
+    // (the last first: what hangs on a place of the scene is come to twice, by itself and under it)
+    for (const { o, visible, culled, ball } of this.hid.reverse()) {
       o.visible = visible;
       o.frustumCulled = culled;
+      if (ball !== undefined) (o as THREE.SkinnedMesh).boundingSphere = ball;
     }
     this.hid = [];
     if (!on) return;
@@ -159,9 +169,14 @@ export abstract class SceneSet {
       root.traverse((o) => {
         // (a light more or less would be another program for all it falls on)
         if ((o as THREE.Light).isLight) return;
-        this.hid.push({ o, visible: o.visible, culled: o.frustumCulled });
+        const body = o as THREE.SkinnedMesh;
+        // (still people hung straight on a place: not culled, they were taken for a body and all that is small there for
+        // what it wears (render/movers.ts), and the lanterns of the dead had no flames wherever those four were not seen)
+        const still = body.isSkinnedMesh && o.frustumCulled;
+        this.hid.push({ o, visible: o.visible, culled: o.frustumCulled, ...(still ? { ball: body.boundingSphere } : {}) });
         o.visible = true;
-        o.frustumCulled = false;
+        if (still) body.boundingSphere = new Everywhere();
+        else o.frustumCulled = false;
       });
   }
 

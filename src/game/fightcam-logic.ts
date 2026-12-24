@@ -73,6 +73,8 @@ export function otherFloor(up: number, d: number): boolean {
 
 /** The same on a train, where a car's roof is a floor however far along it he stands. */
 export const ROOF = 1.6;
+/** And one further off than this on a train is on a car of his own, and no fight till he comes or strikes. */
+export const CAR = 6;
 
 /** Extra boom and lift for a foe this tall and this wide (a man is about 1.8 by 0.4). */
 export function frameFor(height: number, radius: number, dist: number): { back: number; up: number } {

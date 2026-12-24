@@ -32,7 +32,7 @@ const OVER: Readonly<Record<string, readonly string[]>> = {
   'mq01.0': ['103.01', '103.02', '103.03', '1.01', '1.02', '1.03'],
   'mq02.3': ['2.20', '2.21'],
   // (102: what is met on the road, extras/road.ts)
-  'mq02.5': ['2.25', '2.26', '2.27', '2.28', ...road('0')],
+  'mq02.5': ['2.25', '2.26', '2.27', '2.28'],
   'mq03.0': road('1'),
   'mq03.3': ['3.10', '3.11', '3.12', '3.13'],
   'mq04.1': ['4.05'],
@@ -55,6 +55,8 @@ const OVER: Readonly<Record<string, readonly string[]>> = {
 
 /** What is said far into a step: fetched as that step begins, and not a step before it. */
 const LATER: Readonly<Record<string, readonly string[]>> = {
+  // (what Amos says of the road, on the walk home)
+  'mq02.5': road('0'),
   'mq13.3': ['13.12', '13.13', '99.21', '99.22', '99.30', '99.31'],
 };
 

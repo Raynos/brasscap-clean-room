@@ -669,7 +669,8 @@ export class Horse implements System {
       }
       return;
     }
-    this.body.root.visible = true;
+    // (loose, she is in no boss's own shot: she came after them down to Ma Hobb's wharf and stood before the lens)
+    this.body.root.visible = !g.bossStage?.active;
 
     switch (this.state) {
       case 'vault': {
