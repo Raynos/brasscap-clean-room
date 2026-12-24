@@ -6,6 +6,7 @@ import { input } from '../input';
 import { icon } from '../ui/icons';
 import { hintDevice } from '../ui/hint-device';
 import { npcName } from './names';
+import { below } from './clear';
 import { callAt, COUNT } from './roll';
 import { COAT_NAME, cleanName, ROSTER } from './roster';
 import { scriptLine } from './script';
@@ -115,6 +116,7 @@ export class StoryPage {
     const who = document.createElement('b');
     who.textContent = npcName(l.who);
     this.el.sub.append(who, l.text);
+    this.lineUnder(true);
   }
 
   /** The HUD lets a spoken line finish before showing a quest card. */
@@ -152,6 +154,7 @@ export class StoryPage {
     this.el.hint.classList.add('on');
     this.hintLeft = secs;
     this.clearOf();
+    if (this.line) this.lineUnder();
   }
 
   /** Are big words up? */
@@ -186,6 +189,24 @@ export class StoryPage {
     }
     if (y !== mine.top) h.style.top = `${y - all.top}px`;
   }
+
+  /**
+   * A spoken line goes under every card that is up, however many lines each has. `anew`: words just put there; a line being
+   * read only ever gives way, it does not climb back when the card is gone.
+   */
+  private lineUnder(anew = false): void {
+    const s = this.el.sub;
+    const ui = s.closest('#ui');
+    this.lookIn = 0.5;
+    if (!ui) return;
+    if (anew) s.style.translate = '';
+    // (in a scene the words are at the foot, and there are no cards)
+    if (this.isHeld) return;
+    const cards = [...ui.querySelectorAll('#story .hint.on, .target.on, .bossbar.on, .coach.on, .tracker .q')].filter((c) => getComputedStyle(c).visibility !== 'hidden');
+    const down = below(s.getBoundingClientRect(), cards.map((c) => c.getBoundingClientRect()), 8);
+    if (down) s.style.translate = `0 ${(parseFloat(s.style.translate.split(' ')[1] ?? '') || 0) + down}px`;
+  }
+  private lookIn = 0;
 
   /** The name of the thing, over black. */
   title(text: string, sub: string, secs: number): void {
@@ -234,6 +255,7 @@ export class StoryPage {
       this.el.black.style.opacity = String(this.blackNow);
     }
     if (this.hintLeft > 0 && (this.hintLeft -= dt) <= 0) this.el.hint.classList.remove('on');
+    if (this.line && (this.lookIn -= dt) <= 0) this.lineUnder();
     if (this.isHeld) (this.el.skip.firstElementChild as HTMLElement).style.transform = `scaleX(${s.held})`;
     const on = !!s.waiting;
     if (this.el.tap.classList.contains('on') !== on) {

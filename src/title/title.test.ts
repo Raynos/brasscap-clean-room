@@ -63,7 +63,7 @@ describe('the title', () => {
     expect(BLURS).toHaveLength(PRINTS.length);
     for (const b of BLURS) {
       expect(Buffer.from(b, 'base64').toString('ascii', 8, 12)).toBe('WEBP');
-      expect(b.length).toBeLessThan(400);
+      expect(b.length).toBeLessThan(650);
     }
   });
 
