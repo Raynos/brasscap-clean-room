@@ -1,22 +1,26 @@
 // Is what is drawn the short way (src/render/still.ts) drawn right? The game is played with it on and stopped at one
 // instant after another; there the same frame is drawn with it off, on and off again, and the three are laid
 // over each other. On against off must differ no more than off against off.
-//   JUDGE_PORT=5346 node docs/v3/checks/still.mjs [--dist=dist] [--part=hands|town|opening]
-// (hands: things changed by hand on one still frame, without the anti-aliasing, so that a dot out of place shows)
+//   JUDGE_PORT=5346 node docs/v3/checks/still.mjs [--dist=dist] [--part=hands|many|town|opening]
+// (hands: things changed by hand on one still frame, without the anti-aliasing, so that a dot out of place shows;
+//  many: the same for what is drawn many at once, src/render/bunch.ts)
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const PORT = process.env.JUDGE_PORT ?? '5310';
-process.env.JUDGE_URL = `http://127.0.0.1:${PORT}/`;
+const theirs = !!process.env.JUDGE_URL; // (a build that is already served)
+process.env.JUDGE_URL ??= `http://127.0.0.1:${PORT}/`;
 const { HERE, SCREENS, launch, load } = await import('./lib/chrome.mjs');
 
 const opt = (n, d) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3) ?? d;
+const PART = opt('part', 'town');
+const byHand = PART === 'hands' || PART === 'many';
 const OUT = join(HERE, '../../../..', '.shots/checks/still');
 mkdirSync(OUT, { recursive: true });
 SCREENS.small = { w: 480, h: 300, dpr: 1, touch: false };
-const srv = spawn(process.execPath, [join(HERE, 'serve.mjs')], { env: { ...process.env, JUDGE_PORT: PORT, JUDGE_DIST: opt('dist', 'dist') }, stdio: ['ignore', 'pipe', 'inherit'] });
-await new Promise((ok) => srv.stdout.once('data', ok));
+const srv = theirs ? null : spawn(process.execPath, [join(HERE, 'serve.mjs')], { env: { ...process.env, JUDGE_PORT: PORT, JUDGE_DIST: opt('dist', 'dist') }, stdio: ['ignore', 'pipe', 'inherit'] });
+if (srv) await new Promise((ok) => srv.stdout.once('data', ok));
 const B = await launch();
 console.log(`load ${load()}`);
 let bad = 0;
@@ -48,22 +52,22 @@ try {
     writeFileSync(join(OUT, `${name}-off.png`), Buffer.from(off, 'base64'));
   };
   const put = (x, z, yaw) => P.eval(`(() => { const g = __bc.game; g.player.teleport(${x}, g.terrain.heightAt(${x}, ${z}) + 0.2, ${z}, ${yaw}, true); g.cam.yaw = ${yaw}; g.cam.pitch = -0.08; return 1; })()`);
-  if (opt('part', 'town') === 'opening') {
+  if (PART === 'opening') {
     // the opening's cutscene and the ride after it
     await P.open('play&new');
     await P.eval(LAY);
     for (const [i, n] of [60, 150, 150, 200, 200, 300, 300, 300].entries()) { await P.step(n, 3); await look(`opening-${i}`); }
   } else {
-    await P.open('play&opening=none&lvl=8&gear&horse' + (opt('part', 'town') === 'hands' ? '&notraa' : ''));
+    await P.open('play&opening=none&lvl=8&gear&horse' + (byHand ? '&notraa' : ''));
     await P.eval(LAY);
     await put(228, 72, 0);
     await P.step(150, 3);
     await look('street');
-    if (opt('part', 'town') === 'hands') {
+    if (byHand) {
     // a door swung: half way, then shut
     const door = await P.eval(`(() => { const h = __bc.game.world.dresser.hinges, p = __bc.game.player.pos; let best = null, bd = 1e9; for (const [k, list] of h.bound) for (const b of list) { const q = b.hung?.pin ?? b.span?.hung?.pin; if (!q) continue; const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < bd) { bd = d; best = [k, q.x, q.z, d]; } } window.__door = best?.[0]; return best; })()`);
     console.log('  door', JSON.stringify(door));
-    if (door) {
+    if (door && PART === 'hands') {
       await put(door[1] + 3, door[2] + 3, Math.PI * 1.25);
       await P.step(120, 3);
       await look('door-as-it-was');
@@ -81,6 +85,7 @@ try {
       await P.eval(`(() => { ${off}; return 1; })()`);
       await look(`${name}-put-back`, true);
     };
+    if (PART === 'hands') {
     await hand('flash', `(() => { window.__m = [...new Set(__seen.flatMap((o) => o.material))].filter((m) => m.uniforms?.uFlash); for (const m of __m) m.uniforms.uFlash.value = 1; return __m.length + ' materials'; })()`, 'for (const m of __m) m.uniforms.uFlash.value = 0');
     await hand('tint', `(() => { window.__m = [...new Set(__seen.flatMap((o) => o.material))].filter((m) => m.uniforms?.uTint?.value?.isColor); window.__was = __m.map((m) => m.uniforms.uTint.value.clone()); for (const m of __m) m.uniforms.uTint.value.setRGB(0.2, 1, 0.2); return __m.length + ' materials'; })()`, '__m.forEach((m, i) => m.uniforms.uTint.value.copy(__was[i]))');
     await hand('sun', `(() => { window.__m = []; __bc.game.gfx.scene.traverse((o) => o.isDirectionalLight && __m.push([o, o.intensity])); for (const [o] of __m) o.intensity *= 0.3; return __m.length + ' suns'; })()`, 'for (const [o, i] of __m) o.intensity = i');
@@ -88,6 +93,24 @@ try {
     await hand('hidden', `(() => { window.__m = __seen.filter((o) => !o.isSkinnedMesh).slice(0, 12); for (const o of __m) o.visible = false; return __m.length + ' things'; })()`, 'for (const o of __m) o.visible = true');
     await hand('moved', `(() => { window.__m = __seen.filter((o) => !o.isSkinnedMesh && !o.isInstancedMesh && o.matrixAutoUpdate).slice(0, 12); for (const o of __m) o.position.y += 0.6; return __m.length + ' things'; })()`, 'for (const o of __m) o.position.y -= 0.6');
     await hand('reshaped', `(() => { window.__m = __seen.filter((o) => !o.isSkinnedMesh && !o.isInstancedMesh && !o.geometry.attributes.position.isInterleavedBufferAttribute).slice(0, 4); for (const o of __m) { const p = o.geometry.attributes.position; o.__p = p.array.slice(); for (let i = 1; i < p.array.length; i += 3) p.array[i] *= 1.15; p.needsUpdate = true; } return __m.length + ' things'; })()`, 'for (const o of __m) { const p = o.geometry.attributes.position; p.array.set(o.__p); p.needsUpdate = true; }');
+    }
+    // things that are drawn many at once (src/render/bunch.ts, where it is on): the one that stands for them is still, they are not
+    const many = PART === 'many' && await P.eval(`(() => { const r = __bc.game.gfx.renderer, be = r.backend, own = be.draw; if (!r.bunchRoom) return null; window.__n = { short: 0, whole: 0, people: new Map() }; let was = __still.drawn; be.draw = function (ro, i) { if (ro.object.runs) __still.drawn > was ? __n.short++ : __n.whole++; was = __still.drawn; return own.call(this, ro, i); }; return 1; })()`);
+    if (many) {
+      await P.eval('__still.why.clear(), __still.ask = true, 1');
+      await draw(24);
+      console.log('  the ones that stand for many:', await P.eval("__still.ask = false, `${__n.short} drawn the short way, ${__n.whole} the whole way`"));
+      console.log('  why the whole way:', await P.eval("[...__still.why].sort((a, b) => b[1] - a[1]).slice(0, 24).map(([k, n]) => `${n} ${k.slice(0, 110)}`).join('\\n    ')"));
+      await P.eval(`window.__seen = ${seen}, 1`);
+      const pick = (test, n) => `window.__m = __seen.filter((o) => ${test}).slice(0, ${n})`;
+      await hand('piece-hidden', `(() => { ${pick('o.bunch && !o.bunch.all', 6)}; for (const o of __m) o.visible = false; return __m.length + ' pieces'; })()`, 'for (const o of __m) o.visible = true');
+      await hand('piece-reshaped', `(() => { ${pick('o.bunch && !o.bunch.all', 6)}; for (const o of __m) { const p = o.geometry.attributes.position; o.__p = p.array.slice(); for (let i = 1; i < p.array.length; i += 3) p.array[i] += 1; p.needsUpdate = true; } return __m.length + ' pieces'; })()`, 'for (const o of __m) { const p = o.geometry.attributes.position; p.array.set(o.__p); p.needsUpdate = true; }');
+      await hand('copies-hidden', `(() => { ${pick('o.bunch && o.bunch.all', 8)}; for (const o of __m) o.visible = false; return __m.length + ' batches'; })()`, 'for (const o of __m) o.visible = true');
+      await hand('copies-moved', `(() => { ${pick('o.bunch && o.bunch.all', 8)}; for (const o of __m) { const a = o.instanceMatrix; for (let i = 13; i < o.count * 16; i += 16) a.array[i] += 1; a.needsUpdate = true; } return __m.length + ' batches'; })()`, 'for (const o of __m) { const a = o.instanceMatrix; for (let i = 13; i < o.count * 16; i += 16) a.array[i] -= 1; a.needsUpdate = true; }');
+      await hand('small-moved', `(() => { ${pick('o.seat', 12)}; for (const o of __m) { o.__a = [o.matrixAutoUpdate, o.matrix.clone()]; o.matrixAutoUpdate = false; o.matrix.elements[13] += 0.5; o.matrixWorldNeedsUpdate = true; } return __m.length + ' small things'; })()`, 'for (const o of __m) { o.matrix.copy(o.__a[1]); o.matrixAutoUpdate = o.__a[0]; o.matrixWorldNeedsUpdate = true; }');
+      await hand('small-hidden', `(() => { ${pick('o.seat', 12)}; for (const o of __m) o.visible = false; return __m.length + ' small things'; })()`, 'for (const o of __m) o.visible = true');
+      await hand('other-paint', `(() => { ${pick('(o.bunch && !o.bunch.all) || o.seat', 8)}; const of = [...new Set(__seen.filter((o) => !o.isSkinnedMesh && !o.isInstancedMesh && !Array.isArray(o.material) && !o.material.transparent).map((o) => o.material))]; for (const o of __m) { o.__q = o.material; const like = of.find((m) => m !== o.material && m.type === o.material.type); if (like) o.material = like; } return __m.length + ' things, of ' + of.length + ' paints'; })()`, 'for (const o of __m) o.material = o.__q');
+    }
     } else {
     await P.eval('__bc.input.inject.move(0, 1), 1');
     for (let i = 0; i < 3; i++) { await P.step(100, 2); await look(`walking-${i}`); }
@@ -103,5 +126,5 @@ try {
     }
   }
   console.log(P.lines.length ? 'console: ' + [...new Set(P.lines)].slice(0, 6).join(' | ') : 'no line in the console');
-} finally { await B.close(); srv.kill(); }
+} finally { await B.close(); srv?.kill(); }
 console.log(bad ? `${bad} differ` : 'all the same');
