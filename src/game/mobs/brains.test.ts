@@ -526,8 +526,8 @@ describe('attacks', () => {
     expect(Math.max(...firsts) - Math.min(...firsts)).toBeGreaterThan(0.2);
   });
 
-  it('melee mobs in a crowd sometimes circle before stepping in', () => {
-    const { m, b } = setup('rustler');
+  it('a man with no habit of his own, in a crowd, sometimes circles before stepping in', () => {
+    const { m, b } = setup(ENEMIES.find((d) => d.elite && d.brain === 'melee')!.id);
     m.allies = 3;
     m.player.z = 6;
     run(m, b, 30);

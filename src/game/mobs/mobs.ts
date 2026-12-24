@@ -8,6 +8,7 @@ import { scriptLine } from '../../story/script';
 import { cameFrom, PARRY, PERFECT, reactionOf, REPRIEVE, strainOf } from '../blows-logic';
 import * as THREE from 'three';
 import { turn } from '../../chars/pace';
+import { fall, often } from '../frames';
 import { bus } from '../../core/events';
 import { Rng } from '../../core/noise';
 import { isDeck } from '../data/dungeon-spawns';
@@ -74,6 +75,7 @@ const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
 const _c = new THREE.Vector3();
 const _n = new THREE.Vector3();
+const _fly = new THREE.Vector3();
 /** Seconds of a roll in which nothing lands (player.ts tryRoll). */
 const ROLL_FREE = 0.42;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -508,6 +510,9 @@ export class Mobs implements System, MobHost {
         g.combat?.answer(REPRIEVE.counter);
         g.hud.number(_a, 'PERFECT', 'crit');
         g.cam.fovPunch = 3;
+        // (a beat held, and a pale ring off their boots: on a phone the word alone was over the foe's own number)
+        g.hitstop(0.05);
+        this.vfx.ring(pl.pos, 0.4, 2.3, 0.3, [2, 2.5, 3]);
         bus.emit('sfx', { name: 'skill' });
       } else if (this.reprieve <= 0) g.hud.number(_a, 'DODGE', 'miss');
       return false;
@@ -837,7 +842,7 @@ export class Mobs implements System, MobHost {
    * Land a blow. `stagger` is the weapon's shove (0..1), `dir` the direction it
    * travels. Does the numbers, the sparks, the loot. Returns true on a kill.
    */
-  damage(m: Mob, amount: number, o: { crit?: boolean; stagger?: number; staggerMult?: number; dir: THREE.Vector3; point?: THREE.Vector3; kind?: 'melee' | 'bullet' | 'blast'; head?: boolean; pierceArmor?: number; push?: number; flat?: boolean; finish?: boolean }): boolean {
+  damage(m: Mob, amount: number, o: { crit?: boolean; stagger?: number; staggerMult?: number; dir: THREE.Vector3; point?: THREE.Vector3; kind?: 'melee' | 'bullet' | 'blast'; head?: boolean; pierceArmor?: number; push?: number; flat?: boolean; finish?: boolean; blunt?: boolean }): boolean {
     if (m.dead) return false;
     const g = this.game;
     const point = o.point ?? m.center(_c);
@@ -880,7 +885,8 @@ export class Mobs implements System, MobHost {
       this.vfx.clang(point, _n);
       g.sound.cue('knock_iron', point, 0.8);
     } else if (m.body.armored && !o.head && o.kind === 'bullet') this.vfx.clang(point, _n);
-    else this.vfx.hit(point, o.dir, !!o.crit || killed, false, !!o.finish);
+    else this.vfx.hit(point, o.dir, !!o.crit || killed || !!o.blunt, false, !!o.finish);
+    if (o.blunt) this.vfx.thump(point, _b.copy(m.wpos).setY(m.wpos.y + 0.05));
     bus.emit('enemy:damaged', { uid: m.uid, defId: m.def.id, amount, crit: !!o.crit, pos: { x: point.x, y: point.y, z: point.z }, killed });
     if (killed) this.killed(m);
     return killed;
@@ -1011,6 +1017,7 @@ export class Mobs implements System, MobHost {
     s.mounted = pl.mode === 'ride';
     s.rolling = pl.mode === 'roll';
     s.aiming = g.cam.fpTarget > 0.5;
+    s.facing = g.cam.yaw;
     s.sheltered = this.atPost(pl.pos);
     s.haven = inHaven(pl.pos, g.state.save.quests?.mq01?.state === 'active' || g.state.save.quests?.mq01?.state === 'ready');
     s.aboard = this.lineBlind && !!g.trainFight?.aboard;
@@ -1393,8 +1400,9 @@ export class Mobs implements System, MobHost {
       carryIn(b);
       if (!b.rest) {
         b.vel.y -= 20 * dt;
-        const sp = b.vel.length();
-        _n.copy(b.vel).divideScalar(sp || 1);
+        _fly.copy(b.vel).setY(b.vel.y + fall(20, dt) / dt);
+        const sp = _fly.length();
+        _n.copy(_fly).divideScalar(sp || 1);
         const h = this.physics.shot(b.pos, _n, sp * dt + 0.06);
         if (h) {
           b.pos.copy(h.point).addScaledVector(h.normal, 0.05);
@@ -1416,13 +1424,13 @@ export class Mobs implements System, MobHost {
               this.warn(b.pos.x, b.pos.y, b.pos.z, b.radius, b.fuse, null, undefined, b.owner);
             }
           }
-        } else b.pos.addScaledVector(b.vel, dt);
+        } else b.pos.addScaledVector(_fly, dt);
         b.spin += dt * 14;
       }
       carryOut(b);
       b.mesh.position.copy(b.pos);
       b.mesh.rotation.set(b.spin, b.spin * 0.7, 1.2);
-      if (Math.random() < 0.7) this.vfx.burst(_a.copy(b.pos).setY(b.pos.y + 0.12), { n: 1, speed: [0.5, 2.5], life: [0.12, 0.3], size: [0.03, 0.06], color: [9, 5, 1.6], add: true, gravity: 6 });
+      if (Math.random() < often(0.7, dt)) this.vfx.burst(_a.copy(b.pos).setY(b.pos.y + 0.12), { n: 1, speed: [0.5, 2.5], life: [0.12, 0.3], size: [0.03, 0.06], color: [9, 5, 1.6], add: true, gravity: 6 });
       if (b.fuse <= 0) {
         b.live = false;
         b.mesh.visible = false;
@@ -1443,14 +1451,15 @@ export class Mobs implements System, MobHost {
       s.life -= dt;
       carryIn(s);
       s.vel.y -= s.g * dt;
-      const sp = s.vel.length();
-      _n.copy(s.vel).divideScalar(sp || 1);
+      _fly.copy(s.vel).setY(s.vel.y + fall(s.g, dt) / dt);
+      const sp = _fly.length();
+      _n.copy(_fly).divideScalar(sp || 1);
       const h = this.physics.shot(s.pos, _n, sp * dt + 0.05);
       let end = s.life <= 0;
       if (h) {
         s.pos.copy(h.point);
         end = true;
-      } else s.pos.addScaledVector(s.vel, dt);
+      } else s.pos.addScaledVector(_fly, dt);
       carryOut(s);
       g.player.center(_a);
       let struck = false;
@@ -1500,7 +1509,7 @@ export class Mobs implements System, MobHost {
         }
         g.cam.shake(Math.max(0, 0.7 - g.player.pos.distanceTo(z.pos) / 30));
       }
-      if (h.kind === 'steam') this.vfx.burst(z.pos, { n: 3, speed: [3, 8], dir: UP, cone: 0.35, life: [0.4, 0.9], size: [0.5, 1.0], grow: 2.2, color: [0.95, 0.95, 1.0], alpha: 0.4, spread: h.radius * 0.5, drag: 1.2 });
+      if (h.kind === 'steam' && Math.random() < often(1, dt)) this.vfx.burst(z.pos, { n: 3, speed: [3, 8], dir: UP, cone: 0.35, life: [0.4, 0.9], size: [0.5, 1.0], grow: 2.2, color: [0.95, 0.95, 1.0], alpha: 0.4, spread: h.radius * 0.5, drag: 1.2 });
       z.tick -= dt;
       if (z.tick <= 0) {
         z.tick = HAZARD_TICK;

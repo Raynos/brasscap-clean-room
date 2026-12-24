@@ -65,8 +65,9 @@ export function groundMarks(g: any, wp: any, alb: any, gloss: any, D: any, flat:
   on(g.stage, () => {
     const k = g.stage.mul(flat).toVar();
     // tracks: each wagon took its own way, so they part and meet all over the flat, along the road (it runs west to east)
-    const lane = wp.z.add(N(vec2(wp.x.div(140), wp.z.div(400))).g.sub(0.5).mul(16)).toVar();
-    const cell = lane.div(4.6).add(N(wp.xz.div(97).add(0.13)).r.mul(0.9)).toVar();
+    // (in long bends: a team pulls straight. By the noise they wriggled like worms, a bend to every two paces)
+    const lane = wp.z.add(sin(wp.x.mul(0.047)).mul(2.4)).add(sin(wp.x.mul(0.019).add(1.1)).mul(4)).toVar();
+    const cell = lane.div(4.6).add(sin(wp.x.mul(0.033).add(wp.z.mul(0.06))).mul(0.3)).toVar();
     const off = fract(cell).sub(0.5).mul(4.6);
     const track = abs(abs(off).sub(0.74));
     const some = smoothstep(0.3, 0.48, N(vec2(wp.x.div(47), floor(cell).mul(0.37))).g);
@@ -105,17 +106,22 @@ export function groundMarks(g: any, wp: any, alb: any, gloss: any, D: any, flat:
   on(g.slick, () => {
     const k = g.slick.mul(flat).mul(float(1).sub(road.mul(0.7))).toVar();
     // Old dunes turned to stone: sets of ribs a few paces wide, each swept its own way and cut off by the next.
-    const warp = N(wp.xz.div(67).add(0.11)).toVar();
+    // (Swept by sines, not by the noise: that comes in 255 steps, and one step in the way a set runs, four hundred metres
+    // from where the map begins, moved it by two whole ribs. They were rings in a sawn plank, with saw teeth on them.)
     const set = step(0.5, N(wp.xz.div(39).add(0.47)).g).toVar();
-    const a = mix(float(0.5), float(1.25), set).add(warp.r.sub(0.5).mul(0.9)).toVar();
-    const t = dot(wp.xz, vec2(cos(a), sin(a))).add(warp.g.mul(13)).toVar();
+    const p = wp.xz.sub(vec2(442, 48)).toVar();
+    const a = mix(float(0.5), float(1.25), set);
+    const sweep = sin(p.x.mul(0.071).add(sin(p.y.mul(0.043)).mul(1.3))).mul(2.6).add(sin(p.y.mul(0.093).add(p.x.mul(0.031)).add(set.mul(2))).mul(1.5));
+    const t = dot(p, vec2(cos(a), sin(a))).add(sweep).toVar();
     // broad beds of cream and rose
     const bed = sin(t.mul(0.62)).mul(0.6).add(sin(t.mul(0.23).add(1.3)).mul(0.4)).mul(0.5).add(0.5);
     alb.assign(mix(alb, mix(srgb(178, 104, 84), srgb(214, 160, 124), smoothstep(0.15, 0.85, bed)), k.mul(mid.mul(0.3).add(0.3))));
     // the ribs on them: a lit brow, a dark foot
     const rib = fract(t.mul(1.55).add(N(wp.xz.div(11)).g.mul(0.9))).toVar();
-    const brow = fall(0.0, 0.16, rib).mul(near);
-    const foot = smoothstep(0.7, 0.95, rib).mul(near);
+    // (and in places they are worn away)
+    const left = smoothstep(0.34, 0.6, N(wp.xz.div(17).add(0.23)).r).mul(0.85).add(0.15).mul(near).toVar();
+    const brow = fall(0.0, 0.16, rib).mul(left);
+    const foot = smoothstep(0.7, 0.95, rib).mul(left);
     alb.mulAssign(float(1).add(brow.mul(0.24).mul(k)));
     alb.mulAssign(mix(vec3(1), vec3(0.72, 0.62, 0.68), foot.mul(k)));
     // sand lies in the hollows, smooth

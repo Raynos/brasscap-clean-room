@@ -470,6 +470,9 @@ export class BaseGfx {
   })();
   /** By body: how much of its shade in the lee is laid now, and what it is easing to. */
   private leeOf = new Map<number, { k: number; to: number; due: number; rise: number; bow: number }>();
+  /** How long this frame is, seconds. */
+  private dt = 1 / 60;
+
   private placeLee(n: number, id: number, x: number, y: number, z: number, half: number, fade: number): void {
     let l = this.leeOf.get(id);
     if (!l) this.leeOf.set(id, (l = { k: 0, to: 0, due: 0, rise: 0, bow: 0 }));
@@ -491,7 +494,7 @@ export class BaseGfx {
         l.bow = fall(0.5, 1) - l.rise / 2;
       }
     }
-    l.k += (l.to - l.k) * 0.12;
+    l.k += (l.to - l.k) * (1 - Math.exp(-7.7 * this.dt));
     const at = this.lee.geometry.attributes.k;
     if (l.k < 0.02 || fade < 0.02) {
       at.setX(n, 0);
@@ -654,6 +657,7 @@ export class BaseGfx {
   }
 
   private prepare(dt: number, time: number): number {
+    this.dt = dt;
     atmo.uTime.value = time;
     // (over a second, so the dust thins as he walks in and does not go out like a lamp)
     this.blown += (THREE.MathUtils.smoothstep(skyAtPoint(this.camera.position), 0.02, 0.16) - this.blown) * Math.min(1, dt * 1.5);
