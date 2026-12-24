@@ -30,10 +30,10 @@ RUN = "bin/speech/run.sh"
 VOX = "--model ~/projects/weights/store/voxcpm2-mlx"
 TAKES = {"vox": 3, "drama": 3}
 # the quests whose words are final: only these are listened to, recorded and cut
-QUESTS = (*range(1, 15), *range(21, 36), *range(41, 45), *range(51, 58), *range(61, 64), *range(71, 99))
-# what is recorded first: the story; then the rooms off Main Street, the Assay Office (97) after the rest; then small talk
+QUESTS = (*range(1, 15), *range(21, 36), *range(41, 45), *range(51, 58), *range(61, 64), *range(71, 100))
+# what is recorded first: the story; then the rooms off Main Street and the ending's new lines (99), the Assay Office (97) after the rest; then small talk
 def turn(n):
-    return 0 if n < 71 else 1 if n in (95, 96, 98) else 2 if n == 97 else 9
+    return 0 if n < 71 else 1 if n in (95, 96, 98, 99) else 2 if n == 97 else 9
 
 
 # (words that wait for something)
@@ -73,6 +73,8 @@ def script():
 
 
 def ref(who):
+    # (`as`: the same person under another name in the script)
+    who = CAST[who].get("as", who)
     c = CAST[who]
     if "ref" in c:
         src = (ROOT / "tools/voice/audition.py").read_text()
@@ -89,7 +91,7 @@ def write(name, rows, cmd):
 
 
 def design(auto=None):
-    rows = [{"id": w, "text": c["warm"], "instruct": c["voice"]} for w, c in CAST.items() if "ref" not in c and not (OUT / f"design/{w}__t1.wav").exists()]
+    rows = [{"id": w, "text": c["warm"], "instruct": c["voice"]} for w, c in CAST.items() if "ref" not in c and "as" not in c and not (OUT / f"design/{w}__t1.wav").exists()]
     if auto and not rows:
         print("QUEUE EMPTY")
         return
@@ -296,7 +298,7 @@ def check(kind, heard=None):
             hi = 2.3 if LOUD.search(l["mood"]) or "!" in l["text"] else 1.4
             # (what is called out in a fight, 51 to 63, is far over somebody's talking voice, or a growl under it)
             lo, hi = (0.62, 3) if int(l["id"].split(".")[0]) > 50 else (0.7, hi)
-            ok = (wrong == 0 or wrong == 1 and l["id"] in NEARLY) and (lo <= ratio <= hi or l["id"] in PITCH_OK or CALLED.match(l["voice"]) and not s["f0"]) and s["secs"] >= 0.2 and (len(want) < 4 or 1.3 <= pace <= (5 if l["id"] in ROOM else 4.6)) and s["secs"] / TEMPO.get(l["id"], 1) <= ROOM.get(l["id"], 99) and not abrupt(wav) and s["clip"] < 40
+            ok = (wrong == 0 or wrong == 1 and l["id"] in NEARLY) and (lo <= ratio <= hi or l["id"] in PITCH_OK or CALLED.match(l["id"]) and not s["f0"]) and s["secs"] >= 0.2 and (len(want) < 4 or 1.3 <= pace <= (5 if l["id"] in ROOM else 4.6)) and s["secs"] / TEMPO.get(l["id"], 1) <= ROOM.get(l["id"], 99) and not abrupt(wav) and s["clip"] < 40
             score = (not ok, wrong, abs(ratio - (1.3 if hi > 2 else 1)) + abs(pace - 2.7) * 0.1 + min(s["clip"], 40) * 0.01)
             if best is None or score < best[0]:
                 best = (score, {"take": key, "ok": ok, "wrong": wrong, "ratio": round(ratio, 2), "pace": round(pace, 1), "secs": s["secs"], "heard": s["heard"]})
@@ -316,7 +318,7 @@ AF = ("highpass=f=75:p=2,highpass=f=75:p=2,silenceremove=start_periods=1:start_t
       "dynaudnorm=f=400:g=9:m=30,acompressor=threshold=-20dB:ratio=3:attack=5:release=120")
 LUFS = -17
 # the fourteen who each say "Here.", with nothing under them: the quiet round the word stays, no breath is pumped up, and they are not as loud as talk
-CALLED = re.compile(r"here\d+$")
+CALLED = re.compile(r"99[._](0\d|1[0-4])$")
 AF_CALLED = ("highpass=f=75:p=2,highpass=f=75:p=2,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.3,afade=t=in:d=0.12,"
              "areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.4,afade=t=in:d=0.2,areverse")
 
@@ -374,7 +376,7 @@ def cut(kind, to=None, *only):
             print("left out, no good take:", k, v["text"], "|", v["heard"])
             continue
         dst = ship / f"{k}.mp3"
-        finish(OUT / v["take"], (PIPED if k in piped else "") + (AF_CALLED if (called := bool(CALLED.match(v["voice"]))) else AF) + (f",atempo={TEMPO[number]}" if (number := k.partition("-")[0].replace("_", ".")) in TEMPO else ""), dst, LUFS - 4 if called else LUFS)
+        finish(OUT / v["take"], (PIPED if k in piped else "") + (AF_CALLED if (called := bool(CALLED.match(k))) else AF) + (f",atempo={TEMPO[number]}" if (number := k.partition("-")[0].replace("_", ".")) in TEMPO else ""), dst, LUFS - 4 if called else LUFS)
         loud, secs = loudness(dst)
         # (with the words it says: a line rewritten after this fails voices.test.ts, and the game leaves the file alone)
         takes[k] = {"secs": secs, "text": v["text"], "loud": loud}
