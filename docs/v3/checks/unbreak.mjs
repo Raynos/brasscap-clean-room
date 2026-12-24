@@ -27,8 +27,8 @@ const STATE = `JSON.stringify((() => { const g = window.__bc?.game, c = document
 let P;
 const state = async () => JSON.parse(await P.eval(STATE, 20000));
 /** A game that saves (no cheats in the address), well under way, on open ground in Main Street. */
-async function start({ x = 228, z = 60, extra = '', chapter = '05', stand = false } = {}) {
-  P = await B.page({ screen, clock: false });
+async function start({ x = 228, z = 60, extra = '', chapter = '05', stand = false, before = '' } = {}) {
+  P = await B.page({ screen, clock: false, before });
   await P.send('Page.navigate', { url: BASE + '__dist' });
   await sleep(400);
   await P.eval(`localStorage.setItem('brasscap.save.v2', ${JSON.stringify(readFileSync(join(HERE, '../../../../public/chapters', chapter + '.json'), 'utf8'))}), 1`);
@@ -324,12 +324,14 @@ const TRY = {
   },
   async webgl() {
     // (a browser with no WebGPU at all)
-    P = await B.page({ screen, clock: false, before: 'delete Navigator.prototype.gpu;' });
-    await P.open('opening=none&gov', { frames: 20 });
+    await start({ before: 'delete Navigator.prototype.gpu;' });
     say(await P.eval('!__bc.game.gfx.renderer.backend.isWebGPUBackend'), 'no WebGPU: the other backend draws');
     const n = await goes(3);
     say(n > 20, `  ${n} pictures in 3 s`);
     if (shots) await P.shot(join(SHOTS, 'webgl.jpg'), { px: 0.5 });
+    const was = await state(), t0 = Date.now();
+    await B.send('Browser.crashGpuProcess').catch(() => {});
+    await backWell('no WebGPU, and the card is lost', was, t0);
     lines();
   },
   async sizes() {
@@ -353,6 +355,35 @@ const TRY = {
     const n = await goes(2), s = await state();
     say(n > 40 && s.born === was.born, `frozen 12 s and woken: ${n} pictures in 2 s, the same page: ${s.born === was.born}`);
     say(off(s.at, was.at) < 0.5, `  he stands where he stood (${off(s.at, was.at).toFixed(2)} m)`);
+    lines();
+  },
+  async clock() {
+    // the lid shut for three hours: every clock of the page is suddenly three hours on
+    await start({ before: `(() => { const skip = () => window.__skip ?? 0, now = performance.now.bind(performance), date = Date.now.bind(Date), raf = requestAnimationFrame.bind(window); performance.now = () => now() + skip(); Date.now = () => date() + skip(); window.requestAnimationFrame = (f) => raf((t) => f(t + skip())); })();` });
+    await P.eval(`(() => { const g = __bc.game; g.horse.under(); })()`);
+    await sleep(600);
+    const was = await state(), sun = await P.eval('__bc.game.time');
+    await P.eval('window.__skip = 3 * 3600e3, 1');
+    await sleep(8000);
+    const n = await goes(2), s = await state();
+    say(n > 40 && s.born === was.born, `the clock jumps three hours: ${n} pictures in 2 s, the same page: ${s.born === was.born}`);
+    say(off(s.at, was.at) < 0.5 && !s.caught && !s.aside.length, `  he is where he was (${off(s.at, was.at).toFixed(2)} m), nothing threw`);
+    console.log(`       the game's own time went on by ${(await P.eval('__bc.game.time') - sun).toFixed(0)} s, sound: ${await P.eval('__bc.game.sound?.ctx?.state ?? "?"')}`);
+    lines();
+  },
+  async hidden() {
+    // another tab in front, for as long as a turn allows
+    await start();
+    const was = await state();
+    const { targetId } = await B.send('Target.createTarget', { url: 'about:blank' });
+    await B.send('Target.activateTarget', { targetId });
+    await sleep(20000);
+    const mid = await state().catch(() => null);
+    await B.send('Target.closeTarget', { targetId });
+    await P.send('Page.bringToFront');
+    await sleep(800);
+    const n = await goes(2), s = await state();
+    say(n > 40 && s.born === was.born && off(s.at, was.at) < 0.5, `behind another tab for 20 s (${(mid?.pictures ?? 0) - was.pictures} pictures there): ${n} pictures in 2 s after it, ${off(s.at, was.at).toFixed(2)} m away`);
     lines();
   },
   async storage() {
