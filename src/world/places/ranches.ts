@@ -3,6 +3,7 @@
 // Everything here stands on the mesa tops outside Brasscap. The game runs
 // routes through these yards (the stampede, the Rim Race, the wire ride, the
 // bottle fence), so each spread is laid out round its routes, never on them.
+import { fieldStone } from '../props/nature';
 import { PRUITT_WIRE } from '../place-data';
 export { PRUITT_WIRE } from '../place-data';
 import { IRON_DARK, IRON_RUST, baulk, hoop, mbox, pane, planks, quad, roofPlane, slab, staves, tbox, trod, wire } from '../props/joinery';
@@ -807,9 +808,9 @@ function ranchGate(d: Dresser, x: number, z: number, yaw: number, name: string, 
         // an iron band where the ground damp stops
         m.cyl(sx * HW, 0.7, 0.8, 0, 0.222, 0.222, 9, IRON, 0.4);
         // stones heaped at the foot
-        m.blob(sx * HW + 0.3, 0.1, 0.25, 0.4, 0.26, 0.34, 5, 2, vary(STONE, 0.7, 0.3), 0);
-        m.blob(sx * HW - 0.32, 0.08, -0.2, 0.34, 0.22, 0.3, 5, 2, vary(STONE, 0.7, 0.3), 0);
-        m.blob(sx * HW + 0.05, 0.08, -0.4, 0.3, 0.2, 0.3, 5, 2, vary(0x9a6a4a, 0.7, 0.3), 0);
+        fieldStone(m, sx * HW + 0.3, 0.1, 0.25, 0.4, 0.26, 0.34, vary(STONE, 0.7, 0.3));
+        fieldStone(m, sx * HW - 0.32, 0.08, -0.2, 0.34, 0.22, 0.3, vary(STONE, 0.7, 0.3));
+        fieldStone(m, sx * HW + 0.05, 0.08, -0.4, 0.3, 0.2, 0.3, vary(0x9a6a4a, 0.7, 0.3));
         // rope lashings where the pole sits
         m.cyl(sx * HW * 0.99, 5.0, 5.3, 0, 0.19, 0.18, 6, ROPE, 0);
       }
@@ -1176,8 +1177,8 @@ function buildLazyK(d: Dresser, keep: KeepOut[]): void {
     for (const sz of [-1, 1]) {
       m.rod([-1.1, 2.55, sz * 0.7], [-2.5, 0.2, sz * 0.9], 0.016, 0.016, 3, ROPE, 0);
       m.rod([1.3, 2.55, sz * 0.7], [2.6, 0.2, sz * 0.9], 0.016, 0.016, 3, ROPE, 0);
-      m.blob(-2.5, 0.1, sz * 0.9, 0.22, 0.16, 0.2, 5, 2, vary(STONE, 0.7, 0.3), 0);
-      m.blob(2.6, 0.1, sz * 0.9, 0.22, 0.16, 0.2, 5, 2, vary(STONE, 0.7, 0.3), 0);
+      fieldStone(m, -2.5, 0.1, sz * 0.9, 0.22, 0.16, 0.2, vary(STONE, 0.7, 0.3));
+      fieldStone(m, 2.6, 0.1, sz * 0.9, 0.22, 0.16, 0.2, vary(STONE, 0.7, 0.3));
     }
     // a ladder against it
     for (const sx of [-0.25, 0.25]) m.rod([1.9 + sx * 0.2, 0, 2.3 + sx], [0.9 + sx * 0.2, 2.9, 1.0 + sx], 0.035, 0.035, 4, WOOD.grey, 0);
@@ -1287,8 +1288,8 @@ function turnMarker(d: Dresser, x: number, z: number, yaw: number, col: Col): vo
   d.place(x, z, yaw, (m) => {
     pennantPole(m, 4.6, col, 0.03);
     markerBarrel(m, 0.75, 0.2);
-    m.blob(-0.4, 0.08, 0.3, 0.3, 0.2, 0.26, 5, 2, vary(STONE, 0.7, 0.3), 0);
-    m.blob(-0.2, 0.06, -0.4, 0.24, 0.16, 0.22, 5, 2, vary(0x9a6a4a, 0.7, 0.3), 0);
+    fieldStone(m, -0.4, 0.08, 0.3, 0.3, 0.2, 0.26, vary(STONE, 0.7, 0.3));
+    fieldStone(m, -0.2, 0.06, -0.4, 0.24, 0.16, 0.22, vary(0x9a6a4a, 0.7, 0.3));
   });
   d.post(x + 0.75 * Math.cos(yaw) + 0.2 * Math.sin(yaw), d.ground.heightAt(x, z), z - 0.75 * Math.sin(yaw) + 0.2 * Math.cos(yaw), 0.4, 0.9);
   d.post(x, d.ground.heightAt(x, z), z, 0.09, 3);
@@ -1321,8 +1322,8 @@ function buildRimRace(d: Dresser, keep: KeepOut[]): void {
         // painted bands, a brace, stones at the foot
         for (let k = 0; k < 3; k++) m.cyl(x, p.dy + 0.5 + k * 0.7, p.dy + 0.85 + k * 0.7, 0, 0.165 - k * 0.006, 0.16 - k * 0.006, 6, k % 2 ? 0xe2d4b0 : 0xb53a2a, 0);
         m.rod([x, p.dy + 1.6, 0], [x + p.sx * 1.5, p.dy - 0.2, 0], 0.05, 0.05, 4, WOOD.grey, 0);
-        m.blob(x + 0.2, p.dy + 0.08, 0.3, 0.3, 0.2, 0.26, 5, 2, vary(STONE, 0.7, 0.3), 0);
-        m.blob(x - 0.25, p.dy + 0.06, -0.25, 0.26, 0.16, 0.24, 5, 2, vary(0x9a6a4a, 0.7, 0.3), 0);
+        fieldStone(m, x + 0.2, p.dy + 0.08, 0.3, 0.3, 0.2, 0.26, vary(STONE, 0.7, 0.3));
+        fieldStone(m, x - 0.25, p.dy + 0.06, -0.25, 0.26, 0.16, 0.24, vary(0x9a6a4a, 0.7, 0.3));
         // a pennant at each masthead
         m.poly(
           [
@@ -1760,7 +1761,7 @@ export function rootCellar(d: Dresser, x: number, z: number, yaw: number, o: { l
           const [px, py, pz] = on(0.55 + 2.1 * hash1(i * 3.7 + x), i * 2.39996);
           if (pz > -0.75) continue;
           const s = 0.05 + 0.13 * hash1(i * 5.1) ** 2;
-          m.blob(px * 0.985, py, pz, s * 1.4, s, s * 1.15, 6, 3, shade(i % 3 ? mixCol(EARTH, STONE, 0.55) : STONE, 0.72 + 0.4 * hash1(i * 7.3)), 0);
+          fieldStone(m, px * 0.985, py, pz, s * 1.4, s, s * 1.15, shade(i % 3 ? mixCol(EARTH, STONE, 0.55) : STONE, 0.72 + 0.4 * hash1(i * 7.3)));
         }
         // (thickest along the crown, where the rain stands; it leans down the bank)
         for (let i = 0; i < 64; i++) {
@@ -2082,7 +2083,7 @@ function familyGrave(m: MeshBuilder, hat: boolean): void {
   m.blob(0, 0.04, 0.95, 0.5, 0.2, 1.0, 7, 2, shade(EARTH, 0.9), 0);
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * Math.PI * 2;
-    m.blob(Math.cos(a) * 0.62, 0.05, 0.95 + Math.sin(a) * 1.15, 0.13 + rg.next() * 0.05, 0.1, 0.12, 5, 2, vary(STONE, 0.75, 0.35), 0);
+    fieldStone(m, Math.cos(a) * 0.62, 0.05, 0.95 + Math.sin(a) * 1.15, 0.13 + rg.next() * 0.05, 0.1, 0.12, vary(STONE, 0.75, 0.35));
   }
   m.push().rotate(-0.04, 0, 0.03);
   m.box(0, 0.7, 0, 0.11, 1.7, 0.07, vary(0xd8ccb4, 0.85, 0.15), 0);
@@ -2481,7 +2482,7 @@ function buildPruitt(d: Dresser, keep: KeepOut[]): void {
     const H = PRUITT_WIRE.h;
     for (const sx of [-1, 1]) {
       m.rod([sx * 1.15, -0.6, 0], [sx * 0.07, H + 0.25, 0], 0.11, 0.08, 6, vary(WOOD.dark, 0.9, 0.2), 0);
-      m.blob(sx * 1.2, 0.08, 0.25, 0.3, 0.2, 0.28, 5, 2, vary(STONE, 0.7, 0.3), 0);
+      fieldStone(m, sx * 1.2, 0.08, 0.25, 0.3, 0.2, 0.28, vary(STONE, 0.7, 0.3));
     }
     m.rod([-0.62, H * 0.5, 0], [0.62, H * 0.5, 0], 0.06, 0.06, 5, vary(WOOD.grey, 0.8, 0.2), 0);
     m.cyl(0, H - 0.2, H + 0.08, 0, 0.14, 0.14, 6, ROPE, 0);
@@ -2494,7 +2495,7 @@ function buildPruitt(d: Dresser, keep: KeepOut[]): void {
       [0.3, 3.25],
       [0, 3.4],
     ] as [number, number][])
-      m.blob(sx, 0.16, sz, 0.3, 0.2, 0.26, 5, 2, vary(STONE, 0.7, 0.3), 0);
+      fieldStone(m, sx, 0.16, sz, 0.3, 0.2, 0.26, vary(STONE, 0.7, 0.3));
     // insulators left on a stub cross-arm from when this was the company's line
     tbox(m, 0, H - 0.75, 0.03, 1.1, 0.09, 0.09, WOOD.dark);
     for (const sx of [-0.45, 0.45]) m.cyl(sx, H - 0.7, H - 0.56, 0.03, 0.04, 0.03, 5, 0x8fb0a4, 0.8);
@@ -2824,7 +2825,7 @@ function buildHollis(d: Dresser, keep: KeepOut[]): void {
   d.place(293.0, 431.6, 0.9, (m) => washLine(m, 6.2, 0.0, d.lie(293.0, 431.6, 0.9, g.heightAt(293.0, 431.6))(-2.4, 0.5, 0.2)));
   d.post(293.0 + Math.sin(0.9 + Math.PI / 2) * 3.1, g.heightAt(295, 430), 431.6 + Math.cos(0.9 + Math.PI / 2) * 3.1, 0.08, 2);
   d.place(297.8, 428.6, 0, (m) => {
-    for (let k = 0; k < 8; k++) m.blob(Math.cos(k * 0.79) * 0.5, 0.07, Math.sin(k * 0.79) * 0.5, 0.17, 0.12, 0.15, 5, 2, shade(STONE, 0.6 + 0.3 * (k % 2)), 0);
+    for (let k = 0; k < 8; k++) fieldStone(m, Math.cos(k * 0.79) * 0.5, 0.07, Math.sin(k * 0.79) * 0.5, 0.17, 0.12, 0.15, shade(STONE, 0.6 + 0.3 * (k % 2)));
     m.blob(0, 0.05, 0, 0.36, 0.06, 0.36, 7, 2, 0x2a2420, 0);
     for (let k = 0; k < 3; k++) m.rod([Math.cos(k * 2.1) * 0.3, 0.06, Math.sin(k * 2.1) * 0.3], [-Math.cos(k * 2.1) * 0.25, 0.14, -Math.sin(k * 2.1) * 0.25], 0.05, 0.04, 4, 0x1c1714, 0);
     // feathers, bottles, a pair of upturned crates

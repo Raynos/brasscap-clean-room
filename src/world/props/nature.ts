@@ -350,6 +350,16 @@ export function rock(m: MeshBuilder, rng: Rng, rx: number, ry: number, rz: numbe
   m.grainPop();
 }
 
+/**
+ * A stone somebody set at a post's foot, round a fire or on a heap: middle and half sizes as a blob's, its shape by where
+ * it lies. (As blobs of five sides they were little double pyramids.)
+ */
+export function fieldStone(m: MeshBuilder, x: number, y: number, z: number, rx: number, ry: number, rz: number, col: Col): void {
+  m.push().translate(x, y - 0.515 * ry, z);
+  rock(m, new Rng(1 + Math.round(Math.abs(x * 1310 + y * 570 + z * 3110 + rx * 9770))), rx, 1.515 * ry, rz, col, { sink: 0.32 });
+  m.pop();
+}
+
 function shapeRock(m: MeshBuilder, rng: Rng, rx: number, ry: number, rz: number, col: Col, o: RockOpts): void {
   const style = o.style ?? 'boulder';
   if (style === 'block' || style === 'slab') {

@@ -4,6 +4,7 @@
 // metres deep: the north row of buildings backs onto the cliff, the south row
 // stands half out over the drop on stilts. The sun sets down the street, so the
 // gallows pier is on the south rim where the arriving rider sees it in the sun.
+import { fieldStone } from '../props/nature';
 import { baulk, mbox, plate, quad, slab, tbox, trod } from '../props/joinery';
 import { levelOf } from '../props/packs';
 import { GHOST, lapped, mound, oldDeck, oldLeaf, oldPorch, oldRoof, oldWindow, type Hole } from './derelict';
@@ -1465,7 +1466,7 @@ function benchTrail(d: Dresser, keep: KeepOut[]): void {
   const FZ = 280.6;
   d.place(FX, FZ, 2.36, (m) => {
     m.rod([0, -0.5, 0], [0.08, 3.0, 0], 0.1, 0.08, 5, WEATHER, 0);
-    for (let k = 0; k < 5; k++) m.blob(Math.cos(k * 1.3) * 0.3, 0.07, Math.sin(k * 1.3) * 0.3, 0.2, 0.15, 0.18, 5, 2, shade(STONE, 0.8 + 0.2 * hash1(k)), 0);
+    for (let k = 0; k < 5; k++) fieldStone(m, Math.cos(k * 1.3) * 0.3, 0.07, Math.sin(k * 1.3) * 0.3, 0.2, 0.15, 0.18, shade(STONE, 0.8 + 0.2 * hash1(k)));
     m.push().translate(0.05, 2.2, 0.08).rotate(0, 0, -0.06);
     tbox(m, 0, 0, -0.03, 1.9, 0.6, 0.04, shade(ASH, 0.9));
     m.poly(
@@ -1625,7 +1626,7 @@ function coachRoad(d: Dresser, keep: KeepOut[]): void {
       m.rod([0, -0.5, 0.02], [0, -0.03, 0.4], 0.018, 0.018, 3, IRON, 0.4);
       hangLamp(d, m, 0, -0.4, 0.6, lit);
       m.pop();
-      for (let k = 0; k < 4; k++) m.blob(Math.cos(k * 1.6) * 0.28, 0.07, Math.sin(k * 1.6) * 0.28, 0.2, 0.15, 0.18, 5, 2, shade(STONE, 0.8 + 0.2 * hash1(k + x)), 0);
+      for (let k = 0; k < 4; k++) fieldStone(m, Math.cos(k * 1.6) * 0.28, 0.07, Math.sin(k * 1.6) * 0.28, 0.2, 0.15, 0.18, shade(STONE, 0.8 + 0.2 * hash1(k + x)));
     }, y);
     d.post(x, y - 0.2, z, 0.11, 2.8);
   }
@@ -1696,7 +1697,7 @@ function coachRoad(d: Dresser, keep: KeepOut[]): void {
       const r = 0.35 + rng.next() * (k < 4 ? 0.9 : 0.4);
       const a = rng.next() * Math.PI * 2;
       const q = k < 4 ? rng.next() * 0.8 : 0.8 + rng.next() * 1.9;
-      m.blob(Math.cos(a) * q, r * 0.45, Math.sin(a) * q * 0.8, r, r * 0.75, r * 0.9, 5, 3, shade(k % 3 ? STONE : SAND, 0.7 + 0.3 * rng.next()), 0);
+      fieldStone(m, Math.cos(a) * q, r * 0.45, Math.sin(a) * q * 0.8, r, r * 0.75, r * 0.9, shade(k % 3 ? STONE : SAND, 0.7 + 0.3 * rng.next()));
     }
     m.rod([-0.8, 0.3, 0.9], [1.5, 0.9, 1.5], 0.045, 0.04, 4, WEATHER, 0); // a rail post it took with it
   });

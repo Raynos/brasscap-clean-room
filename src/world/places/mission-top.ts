@@ -7,6 +7,7 @@
 // cloister's north-west corner, against the nave's south wall. West round the
 // corner is the atrium and the great west front; through its door the nave
 // runs east to the sanctuary, under the tower where the Brass Bell hangs.
+import { fieldStone } from '../props/nature';
 import { MISSION_TOP } from '../place-data';
 export { MISSION_TOP } from '../place-data';
 import * as THREE from 'three';
@@ -588,7 +589,7 @@ function atrium(d: Dresser, y: number): void {
     (m) => {
       for (let i = 0; i < 9; i++) {
         const a = (i / 9) * Math.PI * 2;
-        m.blob(Math.cos(a) * 0.8, 0.1, Math.sin(a) * 0.8, 0.2, 0.14, 0.17, 5, 2, shade(STONE_D, 0.8 + 0.3 * hash1(i)), 0);
+        fieldStone(m, Math.cos(a) * 0.8, 0.1, Math.sin(a) * 0.8, 0.2, 0.14, 0.17, shade(STONE_D, 0.8 + 0.3 * hash1(i)));
       }
       for (let i = 0; i < 4; i++) m.rod([Math.cos(i * 1.6) * 0.5, 0.08, Math.sin(i * 1.6) * 0.5], [-Math.cos(i * 1.6) * 0.3, 0.4, -Math.sin(i * 1.6) * 0.3], 0.07, 0.06, 5, SOOT, 0);
       m.blob(0, 0.2, 0, 0.42, 0.1, 0.42, 6, 2, EMBER, 0);
