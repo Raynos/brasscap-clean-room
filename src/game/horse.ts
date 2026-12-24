@@ -902,6 +902,10 @@ export class Horse implements System {
     this.skidding = false;
     this.present = true;
     this.leap = null;
+    // (nor held by a rear, or bending along a rim, from where she was)
+    this.holdT = 0;
+    this.rimT = 0;
+    this.refused = false;
     this.stride.reset();
     this.body.root.visible = true;
     this.coveredHere = false;

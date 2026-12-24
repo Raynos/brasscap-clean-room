@@ -134,7 +134,7 @@ const built = Fn(([gloss]: any) => {
   // faces and its shadow. Bare, the stone between the ties was a sheet of felt; drawn as one net of cells, crazy paving)
   If(g4.y.greaterThan(0.75), () => {
     const sun = normalize(air.sunDir.xz);
-    const near = fall(8, 26, length(positionWorld.sub(cameraPosition))).toVar();
+    const near = fall(8, 20, length(positionWorld.sub(cameraPosition))).toVar();
     const far = texture(d, q.div(1.05)).g.sub(0.5).mul(0.45).add(0.92).toVar();
     const bed = far.mul(near.mul(-0.45).add(1)).toVar(); // (between them the dark grit under them)
     If(near.greaterThan(0.002), () => {
@@ -947,18 +947,18 @@ export function terrainNode(): THREE.Material {
     });
     // Under one's boots the earth has a tooth: lumps with a lit side, and here and there a run of broken grit, each piece
     // with its faces and its shadow. (Where people stop to talk there was a blur with flat spots on it.)
-    If(gd.lessThan(13).and(up.greaterThan(0.82)).and(vMat.lessThan(3.5)), () => {
-      const k = fall(5, 13, gd).mul(flatness).mul(lie).mul(level).mul(float(1).sub(scree)).toVar();
-      const lump = (p: any) => N(p.div(1.3)).b.mul(0.6).add(N(p.div(0.61).add(0.3)).g.mul(0.4));
+    If(gd.lessThan(11).and(up.greaterThan(0.82)).and(vMat.lessThan(3.5)), () => {
+      const k = fall(5, 11, gd).mul(flatness).mul(lie).mul(level).mul(float(1).sub(scree)).toVar();
+      const lump = (p: any) => dot(N(p.div(0.95)).gb, vec2(0.4, 0.6));
       const run = smoothstep(0.44, 0.66, N(wp.xz.div(4.3).add(0.41)).g).mul(w.mul(-0.45).add(1)).toVar();
       // (rough where the grit lies, trodden smoother between: all of one roughness it was orange peel)
       alb.mulAssign(lump(wp.xz).sub(lump(wp.xz.add(sunXZ.mul(0.016)))).mul(run.mul(1.1).add(0.6)).mul(k).add(1));
-      for (const [cell, turn, seed, most] of [[0.19, 0.5, 71, 0.4], [0.085, 1.9, 83, 0.6]] as const) {
-        const st = stoneAt(wp.xz, sunXZ, cell, turn, seed, run.mul(most));
+      If(run.greaterThan(0.02), () => {
+        const st = stoneAt(wp.xz, sunXZ, 0.12, 0.5, 71, run.mul(0.6));
         const on = st.cover.mul(k).toVar();
         alb.mulAssign(st.dark.mul(k).mul(-0.42).add(1));
         alb.assign(mix(alb, alb.mul(mix(vec3(0.72, 0.68, 0.74), vec3(1.26, 1.24, 1.2), st.tone)).mul(dot(st.lean, sunXZ).mul(0.9).add(1)), on));
-      }
+      });
     });
     If(near.greaterThan(0.001).and(up.greaterThan(0.82)), () => {
       const fleck = D(wp.xz.div(6)).a.sub(0.5).mul(0.2).mul(near);

@@ -1935,9 +1935,9 @@ function scarecrow(m: MeshBuilder): void {
 
 /**
  * A washing line between two T posts, hung with the week's wash. Runs along
- * local x from -len/2 to len/2; the far post stands `dy` higher or lower.
+ * local x from -len/2 to len/2; the far post stands `dy` higher or lower, the basket on ground at `foot`.
  */
-function washLine(m: MeshBuilder, len: number, dy: number): void {
+function washLine(m: MeshBuilder, len: number, dy: number, foot = 0): void {
   const H = 2.05;
   const ends: V3[] = [
     [-len / 2, 0, 0],
@@ -1986,8 +1986,8 @@ function washLine(m: MeshBuilder, len: number, dy: number): void {
   cloth(0.14, 0.3, -0.38, 0.06, 0.86, 0xcfc3a4, 0.22);
   cloth(0.5, 0.86, -0.38, 0.06, 1.2, 0xe6dfd0, 0.36); // the other sheet
   // the basket at the foot of the near post
-  m.cyl(-len / 2 + 0.7, 0, 0.3, 0.5, 0.26, 0.33, 8, vary(0xb09060, 0.85, 0.2), 0);
-  m.blob(-len / 2 + 0.7, 0.3, 0.5, 0.26, 0.1, 0.26, 6, 2, 0xdcd4c0, 0);
+  m.cyl(-len / 2 + 0.7, foot, foot + 0.3, 0.5, 0.26, 0.33, 8, vary(0xb09060, 0.85, 0.2), 0);
+  m.blob(-len / 2 + 0.7, foot + 0.3, 0.5, 0.26, 0.1, 0.26, 6, 2, 0xdcd4c0, 0);
 }
 
 /** The hen house: a little board box on legs with a ramp, nest boxes on the back. Door faces local +z. */
@@ -2805,7 +2805,7 @@ function buildHollis(d: Dresser, keep: KeepOut[]): void {
   d.solid(289.2, 432.4, 1.9, g.heightAt(289.2, 432.4), 0.2, 0.3, 1.1, 1.1, 0.4, 0.38);
 
   // ------------------------------------------------ the yard: wash still on the line, a cold fire where the gang cooked Ruth's hens
-  d.place(293.0, 431.6, 0.9, (m) => washLine(m, 6.2, 0.0));
+  d.place(293.0, 431.6, 0.9, (m) => washLine(m, 6.2, 0.0, d.lie(293.0, 431.6, 0.9, g.heightAt(293.0, 431.6))(-2.4, 0.5, 0.2)));
   d.post(293.0 + Math.sin(0.9 + Math.PI / 2) * 3.1, g.heightAt(295, 430), 431.6 + Math.cos(0.9 + Math.PI / 2) * 3.1, 0.08, 2);
   d.place(297.8, 428.6, 0, (m) => {
     for (let k = 0; k < 8; k++) m.blob(Math.cos(k * 0.79) * 0.5, 0.07, Math.sin(k * 0.79) * 0.5, 0.17, 0.12, 0.15, 5, 2, shade(STONE, 0.6 + 0.3 * (k % 2)), 0);
@@ -2893,8 +2893,9 @@ function buildHollis(d: Dresser, keep: KeepOut[]): void {
         m.box(0.1, 1.0, -0.62, 1.5, 0.5, 0.03, 0x24262a, 0);
         d.sign(m, 'Cider 5c', 0.1, 1.0, -0.6, 1.4, 0.42, { bg: '#24262a', ink: '#e8e0d0', border: '#5a5a5a', sub: 'Apples · Eggs · Ask Ruth' });
         // empties and a full keg waiting, windfalls in a crate
-        m.cyl(1.9, 0, 0.5, 0.4, 0.2, 0.2, 8, 0x6a5038, 0);
-        for (const y of [0.1, 0.38]) m.cyl(1.9, y, y + 0.03, 0.4, 0.21, 0.21, 8, IRON, 0.4);
+        const keg = d.lie(SX, SZ, Math.PI, sy)(1.9, 0.4, 0.15);
+        m.cyl(1.9, keg, keg + 0.5, 0.4, 0.2, 0.2, 8, 0x6a5038, 0);
+        for (const y of [keg + 0.1, keg + 0.38]) m.cyl(1.9, y, y + 0.03, 0.4, 0.21, 0.21, 8, IRON, 0.4);
         crate(m, 1.25, 0.5, 0, 0.5, 0.2, WOOD.tan);
         for (let k = 0; k < 5; k++) m.blob(1.15 + (k % 3) * 0.1, 0.52, 0.42 + (k % 2) * 0.12, 0.065, 0.065, 0.065, 4, 2, k % 2 ? 0xb8402a : 0xc9a03a, 0.3);
       },
