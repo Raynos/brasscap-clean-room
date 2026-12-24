@@ -24,8 +24,8 @@ export class LegTurn {
  * nearest bend in the walk can be hidden behind the station wall. */
 export function openingTurn(yaw: number, carYaw?: number, step?: number, aim?: Aim, x = 0, z = 0): number | undefined {
   if (carYaw !== undefined) return yaw - carYaw;
-  // (the ride down to the lift, and the walk up Main Street to the sheriff)
-  if ((step !== 2 && step !== 4) || !aim || aim.remaining < 2.5) return;
+  // (the ride down to the lift, and the walk up Main Street to the sheriff, and to her)
+  if ((step !== 2 && step !== 4 && step !== 5) || !aim || aim.remaining < 2.5) return;
   return yaw - Math.atan2(aim.x - x, aim.z - z);
 }
 

@@ -25,6 +25,7 @@ it('tracks the car underfoot, then the next bend even close to the lift', () => 
   expect(openingTurn(0, undefined, 1, aim)).toBeUndefined();
   expect(openingTurn(0, undefined, 2, aim, 3, 2)).toBe(-Math.PI/2);
   expect(openingTurn(0, undefined, 4, aim, 3, 2)).toBe(-Math.PI/2);
+  expect(openingTurn(0, undefined, 5, aim, 3, 2)).toBe(-Math.PI/2);
   expect(openingTurn(0, undefined, 2, {...aim, remaining:2})).toBeUndefined();
 });
 
