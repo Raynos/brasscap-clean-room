@@ -661,7 +661,7 @@ export function terrainNode(): THREE.Material {
       const tier = floor(y.div(3.84)).toVar();
       const reach = floor(along.div(11.5).add(die(tier, float(5), 31).mul(6)).add(bit.g.sub(0.5).mul(0.06))).toVar();
       const kind = die(tier, reach, 32).toVar();
-      const tall = select(kind.lessThan(0.3), float(0.48), select(kind.lessThan(0.68), float(0.96), float(1.92))).toVar();
+      const tall = select(kind.lessThan(0.3), float(0.48), select(kind.lessThan(0.68), float(0.96), float(1.28))).toVar();
       const v = y.div(tall).add(sin(y.mul(2.7).add(reach)).mul(0.13)).add(bit.g.sub(0.5).mul(0.07)).toVar();
       const k = floor(v).toVar();
       const f = fract(v).toVar();
@@ -683,6 +683,9 @@ export function terrainNode(): THREE.Material {
       look.mulAssign(mix(vec3(0.9, 0.87, 0.92), vec3(1.24, 1.26, 1.2), tread));
       look.mulAssign(mix(vec3(1), vec3(0.42, 0.32, 0.42), foot.mul(0.85)));
       look.mulAssign(mix(vec3(1), vec3(0.48, 0.36, 0.44), fall(soft.mul(0.6), soft.mul(1.6).add(0.02), crack).mul(tread.mul(-0.5).add(1)).mul(0.85)));
+      // (the thick ones show the thin beds they are made of, no two alike)
+      const leaf = fract(f.mul(tall.mul(3.2)).add(mine.mul(0.8)).add(bit.g.mul(0.3))).toVar();
+      look.mulAssign(leaf.sub(0.5).mul(0.3).mul(step(0.9, tall)).mul(fall(20, 45, gd)).add(1));
       look.mulAssign(mix(vec3(1), vec3(0.72, 0.62, 0.68), bit.r.mul(fall(9, 26, gd)).mul(0.6)));
       rock.mulAssign(mix(vec3(1), look, bare));
       lean.assign(vec2(mine.sub(0.5).mul(0.7).add(bit.g.sub(0.5).mul(0.3)), mix(float(-0.34), float(0.42), tread).add(bit.b.sub(0.5).mul(0.3))).mul(bare));
