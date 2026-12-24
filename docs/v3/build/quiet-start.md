@@ -135,3 +135,105 @@ the GPU, simulate thermal limits or prove performance on a real phone.
 | 12 | Fast | 7,836 (5–6) | 8366 |
 | 12 | 1.6 early | 34,128 (6–5) | 35005 |
 | 12 | 1.6 late | 20,062 (5–5) | 35094 |
+
+## The ride before the country: branch `v31/opening`, not in V3.1
+
+Decided on 24 December 2026, 07:48: this branch does not go into V3.1, which
+keeps the opening of `v31/next`. The code is at `bd054ae2`. **That state has
+been in no browser**: every number below is of an earlier build, named with it.
+
+### What the branch does
+
+- A new game sets out over the line alone. A gust of the storm hides that the
+  country is missing. The country is worked out in the worker, handed over in
+  parts and put together in slices of a few ms under the running train
+  (`src/game/late-world.ts`, `src/world/handover.ts`).
+- What will be seen of it is made ready to be drawn before it is let in
+  (`readying` in `late-world.ts`).
+- Whoever reaches the tender before the country, the far rock and the people of
+  the next scene are in is held there by a fight: up to four more come over the
+  roofs. After 30 s (`HOLD_MOST` in `src/story/opening.ts`) the scene begins
+  anyway, and the old wait in black before the bank takes over.
+- On a slow line the far rock comes before the town's wardrobe (1.2 MB), and
+  nobody is put up in a country that is not there yet.
+- On a computer that has everything already, the ride is meant to begin in the
+  whole country, as it does in `v31/next`.
+
+### Numbers
+
+All on one Mac under load (17 to 32), one run each unless it says otherwise.
+"To play" counts from opening the page, with the choice made at once.
+
+Phone, 4x slower processor, 1.6 Mbit/s and 150 ms:
+
+| Build | To play | At the tender 37 s after the first picture     |
+| --- | ---: | --- |
+| `15022d95`, before | 41.4 s | not measured |
+| `1152b3ed` | 20.4 s | held 31.3 s: the limit ended it, rock not in |
+| `5bba1c2e` | 20.2 s | held 29.2 s: country and rock in |
+
+- Seven runs of the branch's builds gave 19.0 to 22.9 s to play.
+- Both runs ended soon after the scene began. The bank, the river and the old
+  wait in black after the limit were not reached.
+- In the `5bba1c2e` run there was a frame of 517 ms, and one of 250 ms, just
+  after the rock came in, while the player was being held.
+- Phone, 3 Mbit/s, `a9077580`, profiler on: to play 17.8 s, longest frame in the
+  next 54 s 195 ms, rock in 46 s after the first picture. The hold itself was
+  never run on this line; by these times it would be about 9 s.
+
+Full window, no limit on the line:
+
+| Build | To play | Longest frame in the first 12 s |
+| --- | ---: | ---: |
+| `f685dca4` | 9.5 s | 67 ms |
+| `1152b3ed` | 7.0 s | 33 ms |
+| `5bba1c2e` | 5.5 s | **1,133 ms** |
+| `v31/next`, built 07:20 | 5.5 s | log not complete |
+| the same, second run | 6.4 s | 67 ms |
+
+So on a quick line the branch gains nothing. The hash of that `v31/next` build
+was not written down; it is older than `07358937`.
+
+Continue at full window, `5bba1c2e`, in a new tab: to play 6.1 s, console empty.
+One picture, 1.5 s after the first frame, shows the rider on the train at the
+Halt with the country round them. What is on the screen before that was not
+watched.
+
+### The stall of 1,133 ms
+
+Seen once, in the one run of `5bba1c2e`. It began 0.30 s after the first picture
+and ended 1.44 s after it. (The first word of it to the lead said 1.3 s into the
+ride; that was wrong.)
+
+- One fault is found. The boot waited for the placement and then read
+  `near`, which was set a few steps later. So it set out without a country that
+  was there, and built it under the train. Mended in the code with
+  `LateWorld.known`, with a test, and not tried in a browser.
+- That this fault made the long frame is **not shown**. It explains why there was
+  work under the train, not why one piece of it took a second.
+- It was not the switch: the country was let in 2.5 s after the first picture.
+- The check takes a screenshot at that very moment, and its label leaves out the
+  first second for that reason. The other runs took the same picture with no
+  such frame, so this neither explains the stall nor can be ruled out.
+- A profile was waiting for the browser and never ran. There is no result.
+
+### What must be proved before it goes in
+
+1. Full window, quick line: several runs without a long frame, no screenshot in
+   the first seconds, and one with 20 Mbit/s, where the country does come late.
+   If the stall is there, a profile that names it.
+2. 1.6 Mbit/s: the same quick player on `v31/next` of the same day, up to the
+   river. The hold may be no longer than the wait there. This comparison was
+   never run.
+3. The limit: a run in which it ends the hold, followed until the bank stands.
+4. 3 Mbit/s with the quick player: no wait anybody notices, no black.
+5. Continue, watched from the press to the first steps, on both screens.
+6. Not looked at with this branch at all: `?ride`, the WebGL fallback, and the
+   load with and without `?nosheets`.
+
+Left over: single frames of 130 to 195 ms on the phone from the lamps' light
+being baked again (`src/base/light.ts`) and from bodies being built.
+
+Tests: 3,001 passed in a run over the folders touched, but `game.ts` was edited
+during it. At `bd054ae2` the types are clean and the 53 tests of the late world
+and the opening pass. The full run was not done.
