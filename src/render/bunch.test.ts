@@ -6,10 +6,15 @@ import { bunching, drawInBunches, drawnAs, type Bunched, type Shared } from './b
 
 type Drawn = { mesh: THREE.Mesh; runs: number[] };
 const drawn: Drawn[] = [];
+let unready = (_o: THREE.Object3D): boolean => false;
 /** As much of three's renderer as bunch.ts takes hold of: what it is told to draw is noted, stretch by stretch. */
 const renderer = {
   backend: { isWebGPUBackend: true, _draw(_ro: unknown, _i: unknown, _d: unknown, _p: unknown, _b: unknown, _v: unknown, _q: unknown, enc: { drawIndexed(): void }) { enc.drawIndexed(); } },
   _callDepth: 0,
+  _currentRenderContext: {},
+  // (all can be drawn at once but what a test says is still being made)
+  _objects: { getChainMap: () => ({ get: ([o]: THREE.Object3D[]) => o }) },
+  _pipelines: { isReady: (o: THREE.Object3D) => !unready(o) },
   _renderObjects(this: { backend: { _draw: (...a: unknown[]) => void } }, list: { object: THREE.Mesh }[]) {
     for (const { object } of list) {
       const runs: number[] = [];
@@ -41,6 +46,20 @@ describe('still pieces drawn together', () => {
     expect(bunching()).toBe(true);
     const m = new THREE.Mesh(box(0), mat);
     expect(draw([m])[0]!.mesh).toBe(m);
+  });
+
+  it('leaves no piece out while the stand-in it steps to is still being made', () => {
+    const b = new Blocks();
+    const ms = [0, 20].map((x) => new THREE.Mesh(box(x), mat));
+    for (const m of ms) b.add('cell', piece(m, bounds(m.geometry)));
+    b.build(() => ({ type: 'mesh' }));
+    const far = draw(ms, () => 50)[0]!.mesh;
+    unready = (o) => o !== far;
+    const step = draw(ms, (o) => (o === ms[0] ? 10 : 50));
+    expect(step).toHaveLength(2); // the new one, that three makes, and the old one with both still
+    expect(step.find((d) => d.mesh === far)!.runs.filter((_, i) => i % 5 === 0).reduce((x, y) => x + y)).toBe(72);
+    unready = () => false;
+    expect(draw(ms, () => 10).map((d) => d.mesh)).not.toContain(far);
   });
 
   it('draws the pieces of a block with one set-up, each its own triangles, near ones first', () => {

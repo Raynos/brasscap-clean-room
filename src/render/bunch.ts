@@ -135,7 +135,25 @@ type Stand = THREE.Mesh & {
   /** The pieces it stands for, this pass. */
   members: THREE.Object3D[];
   pass: number;
+  /** Whether three can draw it at once, or its program is still to come: asked once a pass. */
+  stood: boolean;
+  asked: number;
 };
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
+const key: any[] = [];
+/** Whether three can draw `s` this moment: a program that is new is made beside the game (render/firsts.ts), and till it is there nothing is drawn. */
+function ready(s: Stand, id: number, r: any, lights: any, passId: any): boolean {
+  if (s.asked === id) return s.stood;
+  s.asked = id;
+  key[0] = s;
+  key[1] = s.material;
+  key[2] = r._currentRenderContext;
+  key[3] = lights;
+  const ro = r._objects.getChainMap(passId ?? null).get(key);
+  return (s.stood = ro !== undefined && r._pipelines.isReady(ro));
+}
 
 interface Item {
   object: THREE.Mesh & Bunched;
@@ -159,6 +177,8 @@ function dress(s: Stand): Stand {
   s.runs = [];
   s.members = [];
   s.pass = -1;
+  s.stood = false;
+  s.asked = -1;
   return s;
 }
 
@@ -318,13 +338,11 @@ function seatOf(o: Sitter, g: THREE.BufferGeometry, m: THREE.Material): Seat | n
   return (o.seat = l.seat(o));
 }
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
-
 let pass = 0;
 const lists: Item[][] = [];
 
 /** The list with what can be drawn together put together, in the order the nearest of each stood. */
-function gather(list: Item[], depth: number, shadow: boolean, r: any, scene: THREE.Scene, camera: THREE.Camera): Item[] {
+function gather(list: Item[], depth: number, shadow: boolean, r: any, scene: THREE.Scene, camera: THREE.Camera, lights: any, passId: any): Item[] {
   const out = (lists[depth] ??= []);
   let n = 0;
   const id = ++pass;
@@ -386,19 +404,29 @@ function gather(list: Item[], depth: number, shadow: boolean, r: any, scene: THR
     const count = Math.min(range.count, it.geometry.index!.count - range.start);
     if (count <= 0) continue;
     from += range.start;
-    if (s.pass !== id) {
-      s.pass = id;
-      s.runs.length = 0;
-      s.members.length = 0;
-      s.renderOrder = o.renderOrder;
-      out[n++] = { object: s, geometry: s.geometry, material: it.material, z: it.z, group: null };
+    // It steps from one stand-in to the next as it comes nearer, and must never be gone for a frame: while three
+    // has not made the new one ready it is drawn by another over the same buffers that is (all lay it down at one depth).
+    let also: Stand | null = null;
+    if (b && !shadow && !ready(s, id, r, lights, passId))
+      for (let k = 0; !also && k < BANDS.length; k++) {
+        const t = b.stands[depth * BANDS.length + k]?.get(s.geometry);
+        if (t && t !== s && ready(t, id, r, lights, passId)) also = t;
+      }
+    for (let t: Stand | null = s; t; t = t === s ? also : null) {
+      if (t.pass !== id) {
+        t.pass = id;
+        t.runs.length = 0;
+        t.members.length = 0;
+        t.renderOrder = o.renderOrder;
+        out[n++] = { object: t, geometry: t.geometry, material: t.material as THREE.Material, z: it.z, group: null };
+      }
+      t.members.push(o);
+      const runs: number[] = t.runs;
+      const k = runs.length - 5;
+      if (k >= 0 && runs[k + 2] === base && runs[k + 3] === first && runs[k + 4] === copies && runs[k]! + runs[k + 1]! === from) runs[k + 1]! += count;
+      else if (k >= 0 && b?.all && runs[k] === from && runs[k + 1] === count && runs[k + 3]! + runs[k + 4]! === first) runs[k + 4]! += copies;
+      else runs.push(from, count, base, first, copies);
     }
-    s.members.push(o);
-    const { runs } = s;
-    const k = runs.length - 5;
-    if (k >= 0 && runs[k + 2] === base && runs[k + 3] === first && runs[k + 4] === copies && runs[k]! + runs[k + 1]! === from) runs[k + 1]! += count;
-    else if (k >= 0 && b?.all && runs[k] === from && runs[k + 1] === count && runs[k + 3]! + runs[k + 4]! === first) runs[k + 4]! += copies;
-    else runs.push(from, count, base, first, copies);
   }
   out.length = n;
   return out;
@@ -438,7 +466,7 @@ export function drawInBunches(renderer: any): void {
   const objects = renderer._renderObjects;
   renderer._renderObjects = function (list: Item[], camera: any, scene: any, lights: any, passId: any) {
     const shadow = !!scene.overrideMaterial?.isShadowPassMaterial;
-    return objects.call(this, gather(list, this._callDepth, shadow, this, scene, camera), camera, scene, lights, passId);
+    return objects.call(this, gather(list, this._callDepth, shadow, this, scene, camera, lights, passId), camera, scene, lights, passId);
   };
   const draw = be._draw;
   be._draw = function (ro: any, info: any, data: any, pipeline: any, bindings: any, buffers: any, params: any, encoder: any, sets: any, slot: any) {
