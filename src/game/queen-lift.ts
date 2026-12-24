@@ -56,6 +56,9 @@ export const LIFT = {
 /** The last shot, seconds after it: it goes up in her teeth, she falls (the music's second hit), the river has her. */
 export const SHOT = { goes: 0.12, falls: 1.1, water: 2.45, kill: 2.7, end: 4.6 } as const;
 
+/** Josiah Pell's calls, each with its answer (script.ts, 99). All seven are aboard: story/passengers.ts COACH. */
+const ROLL = [['99.23'], ['99.24', '99.01'], ['99.25', '99.10'], ['99.26', '99.06'], ['99.27', '99.03'], ['99.28', '99.04'], ['99.29', '99.09']] as const;
+
 const ease = THREE.MathUtils.smoothstep;
 const mix = THREE.MathUtils.lerp;
 const _v = new THREE.Vector3();
@@ -216,6 +219,8 @@ export class QueenLift {
     over: (m) => {
       this.g.combat.lend(null);
       this.state = 'held';
+      this.called = 0;
+      this.callT = 1;
       this.up = LIFT.high[3];
       this.slip = 0;
       this.open = 0;
@@ -384,6 +389,7 @@ export class QueenLift {
   update(dt: number, m: Mob): void {
     if (this.state === 'off' || this.state === 'turn') return;
     if (this.state === 'last') this.knock(dt);
+    else if (this.state === 'held') this.roll(dt);
     const foe = m.body;
     if (!(foe instanceof QueenFoe)) return;
     this.t += dt;
@@ -413,6 +419,17 @@ export class QueenLift {
       }
     }
     if (this.state === 'let' && this.up < 0.03) this.end();
+  }
+
+  private callT = 0;
+  private called = 0;
+  /** In the coach the schoolteacher has them answer to their names, for as long as she holds it. */
+  private roll(dt: number): void {
+    if (this.called >= ROLL.length) return;
+    this.callT -= dt;
+    if (this.callT > 0) return;
+    this.callT = this.called ? 3.6 : 4.4;
+    for (const id of ROLL[this.called++]!) bus.emit('script', { key: 'say', value: id });
   }
 
   private knockT = 0;
@@ -577,6 +594,7 @@ export class QueenLift {
   /** At once, whatever was going on: a death, a load, the end of the hunt. */
   end(): void {
     this.state = 'off';
+    if (!this.g.train.vehicles[LIFT.coach]) return;
     this.rung = false;
     const last = this.g.train.vehicles[LIFT.caboose];
     if (last) {

@@ -33,6 +33,15 @@ export function coachPlaces(room: CoachRoom) {
   return places;
 }
 
+/** She has the coach up: eleven at the windows of its left side with their hands on the frames, ten at their backs. */
+export function windowPlaces() {
+  return Array.from({ length: 21 }, (_, i) => {
+    const near = i < 11;
+    const z = near ? (i - 5) * 0.86 : (i - 15.5) * 0.92;
+    return { at: new Vector3(near ? 0.93 : 0.36, 1.2, z), yaw: Math.PI / 2 + 0.22 * Math.sin(i * 2.1), seat: 0, fine: near, turn: 0.35 * Math.sin(i * 1.7), ...(near && i % 3 !== 1 ? { wave: i % 2 ? 'L' as const : 'R' as const } : {}) };
+  });
+}
+
 const _him = new Vector3();
 
 export class Passengers {
@@ -40,6 +49,8 @@ export class Passengers {
   readonly sam: Actor;
   readonly wen: Actor;
   readonly inside: Mesh[] = [];
+  private readonly seated: Mesh;
+  private readonly pressed: Mesh;
   private readonly room: CoachRoom;
   private readonly coach: Group;
   pull = 0;
@@ -52,7 +63,10 @@ export class Passengers {
     this.room.setState('free');
     const seats = group(COACH, coachPlaces(this.room));
     coach.node.add(seats);
-    this.inside.push(seats);
+    this.pressed = group(COACH, windowPlaces());
+    this.pressed.visible = false;
+    coach.node.add(this.pressed);
+    this.inside.push((this.seated = seats), this.pressed);
     for (const [i, car] of [2, 5].entries()) {
       // Ten more in each box are invisible from outside it.
       const door = group(BOXES[i]!.slice(0, 3), [-0.51, 0.2, 0.91].map((z, j) =>
@@ -81,6 +95,11 @@ export class Passengers {
       this.sam.at(1.07, 1.19, 5.81, 1.02);
       this.wen.at(-0.61, 1.19, 5.69, 1.21);
     }
+  }
+  /** Where the twenty-one are: on the benches, or at the windows. */
+  lifted(up: boolean): void {
+    this.seated.visible = !up;
+    this.pressed.visible = up;
   }
   update(dt: number, close = false): void {
     for (const a of [this.sam, this.wen]) {
@@ -127,6 +146,7 @@ export class Boarding {
     this.platform ??= new Platform(this.g);
     this.passengers ??= new Passengers(this.g);
     for (const m of this.passengers.inside) clearView(m, null);
+    this.passengers.lifted(false);
     return { platform: this.platform, riders: this.passengers };
   }
 
@@ -163,6 +183,7 @@ export class Boarding {
       p.pull = 0;
       p.sam.root.visible = p.wen.root.visible = true;
       for (const m of p.inside) m.visible = true;
+      p.lifted(!!g.queen?.hasCoach);
       for (const m of p.inside) clearView(m, g.gfx.camera.position, _him.copy(g.player.pos).setY(g.player.pos.y + 1.4));
       p.update(dt);
     } else if (this.passengers) {

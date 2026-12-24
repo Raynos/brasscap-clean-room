@@ -204,8 +204,8 @@ describe('the count', () => {
     expect(CALLS.filter((c) => c.by === 'sato').length).toBe(11);
     // nobody answers for the eleven, and there is room to hear that
     for (const c of CALLS.filter((c) => c.who.dead)) expect(c.secs - lineSecs(c.say!), c.who.name).toBeGreaterThanOrEqual(1.3);
-    // a little over a minute: long enough to feel, short enough to stay for
-    expect(COUNT.length).toBeGreaterThan(50);
-    expect(COUNT.length).toBeLessThan(80);
+    // two minutes: fifteen who answer, and eleven who do not (count.test.ts)
+    expect(COUNT.length).toBeGreaterThan(90);
+    expect(COUNT.length).toBeLessThan(135);
   });
 });

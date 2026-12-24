@@ -181,7 +181,7 @@ export const PIECES: Record<string, string> = {
   boss_deacon: 'boss_deacon', boss_crowe: 'boss_crowe', boss_silver_queen: 'boss_queen',
 };
 /** And what the ending has besides. */
-const ENDING_PACK = 'ending';
+export const ENDING_PACK = 'ending';
 /** The recorded pieces to have here with this foe about. */
 export const piecesOf = (id: string): string[] => (PIECES[id] ? [PIECES[id]!, 'boss_hold'] : []);
 const FIGHTS: ReadonlySet<MusicState> = new Set<MusicState>(['combat', 'boss', 'flock', 'tinplate', 'queen', 'train']);

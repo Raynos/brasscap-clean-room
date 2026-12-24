@@ -20,6 +20,7 @@ import { BOSS_LEVELS } from './data/enemies';
 import type { Game, System } from './game';
 import type { Mob, MobFrame } from './mobs/mob';
 import { QueenFoe } from './mobs/queen-foe';
+import { QueenDark } from './queen-dark';
 import { QueenBrass } from './queen-brass';
 import { QueenMarks } from './queen-marks';
 import { BOSS_ON } from './boss-on';
@@ -112,6 +113,7 @@ export class QueenHunt implements System {
       g.bossStage?.intro((this.sight = new QueenSight(g)));
       g.bossStage?.finish(this.lift.finish);
     }
+    this.night = new QueenDark(g, this.brass);
     // (each place torn open is a third of what she has left to lose)
     this.lift.torn = (left) => {
       const m = this.mob;
@@ -547,6 +549,7 @@ export class QueenHunt implements System {
     this.shown = playing;
     m.unseen = true;
     this.dark = this.tunnels.some((x) => inSpan(x, tr.s, tr.path.length));
+    this.night.update(dt, this.dark);
     const d = SIGHT.from - tr.s;
     tr.hold('queen', playing || d <= 0 ? SIGHT.speed : Math.min(HUNT.run, Math.sqrt(SIGHT.speed ** 2 + 2 * HUNT.brake * 0.8 * d)));
     m.mem.blocked = 1;
@@ -560,6 +563,12 @@ export class QueenHunt implements System {
     return true;
   }
   private shown = false;
+  private night!: QueenDark;
+
+  /** The coach is off the rails, in her coils. */
+  get hasCoach(): boolean {
+    return this.lift.state !== 'off';
+  }
 
   /** What the ending is played over just now, where it is not the fight's own tune: the ear asks (audiobridge.ts). */
   get tune(): 'ending_dark' | 'ending_hum' | 'ending_lift' | 'silence' | null {
