@@ -2663,12 +2663,11 @@ function drainMouth(d: Dresser, keep: KeepOut[], spout: V3): void {
           for (const z of [ZI - LW / 2 - 0.05, ZO + LW / 2 + 0.05]) m.box(x0 + 0.7, y + yy, z, 1.4, 0.07, 0.07, shade(GREY, 1.05), 0);
         }
       }
-      // braces across the outer face and ties back into the rock
+      // braces across the outer face. (There were ties back to the rock as well, but the rock is not there: sticks in the air.)
       for (let i = 0; i < FLIGHTS; i++) {
         const y0 = -(i + 1) * RISE;
         const z = ZO + LW / 2 + 0.12;
         if (i % 2 === 0) m.rod([FX - 1.35, y0 + RISE * 1.9, z], [SX + 1.35, y0 - 0.2, z], 0.05, 0.05, 4, shade(GREY, 0.7), 0);
-        for (const x of [SX + 0.7, FX - 0.7]) m.rod([x, y0 + 0.4, ZI - LW / 2], [x, y0 + 0.9, ZI - LW / 2 - 1.6], 0.07, 0.07, 4, shade(GREY, 0.75), 0);
       }
     },
     Y0,

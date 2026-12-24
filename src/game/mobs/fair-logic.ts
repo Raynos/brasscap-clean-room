@@ -153,10 +153,10 @@ export const RISE_REACH = 4;
  * out to `reach`. Null if there is none. The rings start on the side `from`
  * (radians) is on, so a wyrm comes up on its own side of the drifter.
  */
-export function clearSpot(x: number, z: number, reach: number, from: number, ok: (x: number, z: number) => boolean): { x: number; z: number } | null {
+export function clearSpot(x: number, z: number, reach: number, from: number, ok: (x: number, z: number) => boolean, step = 0.5): { x: number; z: number } | null {
   if (ok(x, z)) return { x, z };
-  for (let r = 0.5; r <= reach + 1e-6; r += 0.5) {
-    const n = Math.max(8, Math.round((Math.PI * 2 * r) / 0.7));
+  for (let r = step; r <= reach + 1e-6; r += step) {
+    const n = Math.max(8, Math.round((Math.PI * 2 * r) / (step * 1.4)));
     for (let i = 0; i < n; i++) {
       // out from `from`, turn about: 0, +1, -1, +2, -2 ...
       const k = (i % 2 ? 1 : -1) * Math.ceil(i / 2);

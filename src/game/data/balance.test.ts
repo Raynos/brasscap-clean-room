@@ -809,7 +809,8 @@ describe('fight balance', () => {
   /**
    * How long each lasts by a person's hands, seconds. What was played (tools/bots/fight.js `person`, or its quick
    * hands made up to a person's) over what this table gives for the same fight, `by`; and the time in it when
-   * nobody can hurt them, `also`: the way down the well, Crowe behind his plate, the Queen under the ground.
+   * nobody can hurt them, `also`: the way down the well, what Crowe asks besides (his posts, his men, his pipes:
+   * crowe-length.test.ts plays it), the Queen under the ground.
    * The Deacon was played in two halves (80 s to the bell, 47 s from there, at a tenth more health).
    * The Queen (211 s), Crowe (182 s, his two guards with him) and Ma Hobb (125 s, on her deck) from full health.
    */
@@ -818,7 +819,7 @@ describe('fight balance', () => {
     // (205 s as played: left at that)
     { id: 'boss_bess', level: 11, by: 3.15, also: 0, is: [120, 210] },
     { id: 'boss_ma_hobb', level: 12, by: 2.61, also: 0, is: [120, 180] },
-    { id: 'boss_crowe', level: 16, by: 2.31, also: 25, is: [180, 240] },
+    { id: 'boss_crowe', level: 16, by: 2.31, also: 95, is: [180, 240] },
     { id: 'boss_silver_queen', level: 18, by: 1.25, also: 42, is: [180, 240] },
     { id: 'boss_old_thunder', level: 20, by: 1.66, also: 0, is: [120, 180] },
   ];

@@ -8,6 +8,9 @@ export interface Foe {
   dead: boolean;
   gone?: boolean;
   aggro: boolean;
+  /** At a blow or a shot this moment. */
+  busy?: boolean;
+  def?: { boss?: boolean };
   wpos: { x: number; y: number; z: number };
 }
 
@@ -15,9 +18,11 @@ export interface Foe {
 export const CLOSE = { flat: 24, high: 7 } as const;
 
 /**
- * Somebody after you this long (s) with no blood drawn on either side is no
- * fight: he cannot get at you, nor you at him (a snake behind a wall, a man
- * under the bridge), and he would hold the next scene back for good.
+ * Somebody after you this long (s) with no blow struck at you and no blood
+ * drawn on either side is no fight: he cannot get at you, nor you at him (a
+ * snake behind a wall, a man under the bridge), and he would hold the next
+ * scene back for good.
+ * A boss is always one: he may be under the ground, or changing his mind.
  */
 export const STAND_OFF = 20;
 
@@ -26,9 +31,9 @@ export const AT_YOUR_BACK = 'Not with them at your back.';
 export const IN_THE_SADDLE = 'Get down first.';
 
 /** Somebody after this body, and near enough to spoil a scene. */
-export function pressed(foes: readonly Foe[], p: { x: number; y: number; z: number }): boolean {
-  return foes.some((m) => m.aggro && !m.dead && !m.gone && Math.hypot(m.wpos.x - p.x, m.wpos.z - p.z) < CLOSE.flat && Math.abs(m.wpos.y - p.y) < CLOSE.high);
-}
+const after = (m: Foe, p: { x: number; y: number; z: number }): boolean =>
+  m.aggro && !m.dead && !m.gone && Math.hypot(m.wpos.x - p.x, m.wpos.z - p.z) < CLOSE.flat && Math.abs(m.wpos.y - p.y) < CLOSE.high;
+export const pressed = (foes: readonly Foe[], p: { x: number; y: number; z: number }): boolean => foes.some((m) => after(m, p));
 
 /** The fight you are in, as far as a scene that waits for its end cares. */
 export class Fight {
@@ -43,8 +48,15 @@ export class Fight {
   }
 
   update(foes: readonly Foe[], p: { x: number; y: number; z: number }, dt: number): void {
-    const after = pressed(foes, p);
-    this.idle = after ? this.idle + dt : 0;
-    this.on = after && this.idle < STAND_OFF;
+    let near = false;
+    let live = false;
+    for (const m of foes) {
+      if (!after(m, p)) continue;
+      near = true;
+      // (a shot that misses is a shot)
+      if (m.busy || m.def?.boss) live = true;
+    }
+    this.idle = near && !live ? this.idle + dt : 0;
+    this.on = near && this.idle < STAND_OFF;
   }
 }

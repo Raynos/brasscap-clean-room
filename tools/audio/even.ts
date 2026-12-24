@@ -34,8 +34,8 @@ for (const [name, p] of Object.entries(PLACES)) {
 if (!only.length || only.includes('walk')) {
   const way = ['mesa', 'street', 'mesa', 'graves', 'mesa', 'canyon', 'mine', 'canyon', 'rim', 'count', 'ending'];
   jobs.push({
-    name: 'even-walk', secs: way.length * 24,
-    events: [[0, 'ear', [0, 0, 0], [0, 0, -1]], ...way.flatMap((w, i) => [[i * 24, 'amb', soundscape({ ...OUT, ...PLACES[w]!.at })], [i * 24, 'music', PLACES[w]!.music, PLACES[w]!.push ?? 0]])],
+    name: 'even-walk', secs: way.length * 15,
+    events: [[0, 'ear', [0, 0, 0], [0, 0, -1]], ...way.flatMap((w, i) => [[i * 15, 'amb', soundscape({ ...OUT, ...PLACES[w]!.at })], [i * 15, 'music', PLACES[w]!.music, PLACES[w]!.push ?? 0]])],
   });
 }
 console.log(JSON.stringify(jobs));

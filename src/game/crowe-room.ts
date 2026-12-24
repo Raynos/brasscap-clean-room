@@ -4,10 +4,12 @@
 import * as THREE from 'three';
 import { lodeLight } from '../base/lode';
 import { MeshBuilder } from '../chars/build';
+import { B } from '../chars/humanoid';
 import { bus } from '../core/events';
 import { lights, makeLit, type PointLight } from '../render/lit';
-import { CREAKS, HALL, LAST, OPENED, POSTS, rammed } from './crowe-logic';
+import { CREAKS, HALL, keepsAt, LAST, OPENED, PIPES, POSTS, rammed, STEP } from './crowe-logic';
 import type { Game, System } from './game';
+import type { HumanBody } from './mobs/body';
 import type { Mob } from './mobs/mob';
 
 const TALL = 3.9;
@@ -18,6 +20,7 @@ const _q = new THREE.Quaternion();
 const _v = new THREE.Vector3();
 const _w = new THREE.Vector3();
 const ONE = new THREE.Vector3(1, 1, 1);
+const _s = new THREE.Vector3();
 const NONE = new THREE.Matrix4().makeScale(0, 0, 0);
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -64,6 +67,19 @@ function glass(): THREE.BufferGeometry {
   return m.geometry();
 }
 
+/** One of the pipes on his back: a collar at the plate, and an open mouth that leans away from him. Its foot is at the origin. */
+function pipe(): THREE.BufferGeometry {
+  const m = new MeshBuilder();
+  const [brass, iron] = [0x7d5226, 0x2b2624];
+  m.rod([0, -0.06, 0], [0, 0.36, 0], 0.033, 0.033, 8, brass, 0.5);
+  m.rod([0, 0.35, 0], [0, 0.46, -0.05], 0.033, 0.05, 8, brass, 0.5);
+  m.rod([0, 0.1, 0], [0, 0.14, 0], 0.046, 0.046, 8, iron, 0.5);
+  m.rod([0, 0.27, 0], [0, 0.3, 0], 0.044, 0.044, 8, iron, 0.5);
+  return m.geometry();
+}
+/** Where each stands against his breast bone, and how tall (an organ's, the middle one highest). The first to go is the last of them. */
+const ON_BACK: readonly (readonly [number, number])[] = [[0, 1], [-0.1, 0.9], [0.1, 0.9], [-0.2, 0.74], [0.2, 0.74]];
+
 interface Post {
   x: number;
   y: number;
@@ -84,6 +100,7 @@ export class CroweRoom implements System {
   private stumps: THREE.InstancedMesh | null = null;
   private tops: THREE.InstancedMesh | null = null;
   private flames: THREE.InstancedMesh | null = null;
+  private pipes: THREE.InstancedMesh | null = null;
   private crowe: Mob | null = null;
   /** 1 lit, 0 out; and the hall's lamps as they burn when they burn. */
   private lit = 1;
@@ -94,8 +111,12 @@ export class CroweRoom implements System {
   private calm = 0;
   /** Has he been told what the posts are for, this fight? */
   private word = false;
+  /** Blows from behind on the pipe that is next to go, and when the last one counted. */
+  private struck = 0;
+  private struckAt = -9;
 
   constructor(private readonly g: Game) {
+    g.mobs.pipeHit = (m, at) => this.pipe(m, at);
     g.mobs.rams = (m, dx, dz) => m.def.id === 'boss_crowe' && this.ram(m, dx, dz);
     // (after the mission's own: game.ts makes that first)
     const others = g.mobs.barred;
@@ -124,18 +145,118 @@ export class CroweRoom implements System {
       bus.emit('script', { key: 'crowe:posts' });
     }
     this.dim(shut ? 0 : 1, dt);
+    const step = c?.mem.phase ?? 1;
+    const men = on && c.mem.men === 1 ? this.men(c) : 0;
+    const pipes = on ? (c.mem.pipes ?? 0) : 0;
     // the last of him: the fire shows through what is left of his plate, and when he has run himself out he stands open
-    const last = on && !shut && (c.mem.phase ?? 1) >= 4;
-    if (last && c.mem.spent === 1) {
-      c.mem.spent = 0;
+    const last = on && step >= STEP.last;
+    if (last) this.rounds(c);
+    if (c && !c.dead) c.least = Math.ceil(c.maxHp * keepsAt(step, c.openT <= 0 && (last || shut || men > 0 || pipes > 0), c.mem.round ?? 0, c.mem.rounds ?? LAST.rounds.plain));
+    this.back(c, step < STEP.pipes ? ON_BACK.length : pipes);
+    if (pipes > 0) this.jets(pipes);
+    this.furnace((shut && c.mem.shut === 1) || last ? c : null, dt);
+    const open = !!c && c.openT > 0;
+    this.tell(
+      last ? (open ? 'He is spent. Hit him now' : 'He cannot stop. Three runs, and he is spent')
+      : shut || pipes > 0 ? (open ? 'He is open. Hit him now' : shut ? 'Get a lamp post between you and Crowe' : pipes > 1 ? `His boiler is running over. Get behind him: ${pipes} pipes` : 'One pipe left. Get behind him')
+      : men > 0 ? 'He keeps behind his plate. Put his men down first'
+      : open && step === STEP.pipes ? 'He is open. Hit him now' : null,
+    );
+    this.shake(shut ? c : null, dt);
+    this.fall(dt);
+  }
+
+  /** How many of his are still up: he waits behind them (brains.ts croweMen). */
+  private men(c: Mob): number {
+    let n = 0;
+    for (const m of this.g.mobs.list) if (m !== c && !m.dead && m.camp === c.camp && !m.leaving) n++;
+    if (c.mem.menLeft === undefined) this.g.sound.cue('whistle_long', c.center(_v), 0.9);
+    c.mem.menLeft = n;
+    return Math.max(n, 1);
+  }
+
+  /** The last of him goes in rounds: spent, he can be brought so far down, and then he is off again. */
+  private rounds(c: Mob): void {
+    const g = this.g;
+    const mem = c.mem;
+    mem.round ??= 0;
+    if (mem.spent === 1) {
+      mem.spent = 0;
+      mem.open = 1;
       c.knockOpen(LAST.spent);
       g.vfx.poof(c.center(_v), [0.9, 0.9, 0.95], 8);
       g.hud.number(c.center(_w).setY(c.wpos.y + c.body.height + 0.35), 'OPEN', 'crit');
+      return;
     }
-    this.furnace((shut && c.mem.shut === 1) || last ? c : null, dt);
-    this.tell(last ? (c.openT > 0 ? 'He is spent. Hit him now' : 'He cannot stop. Three runs, and he is spent') : !shut ? null : c.openT > 0 ? 'He is open. Hit him now' : 'Get a lamp post between you and Crowe');
-    this.shake(shut ? c : null, dt);
-    this.fall(dt);
+    if (mem.open !== 1) return;
+    const more = mem.round < (mem.rounds ?? LAST.rounds.plain) - 1;
+    const down = more && c.hp <= c.least;
+    if (!down && c.openT > 0) return;
+    mem.open = 0;
+    if (more) mem.round++;
+    if (!down) return;
+    // (he has had enough of that: up, in a ring of steam, and at them)
+    c.shut();
+    c.staggerT = 0.3;
+    mem.runAt = c.time + 0.9;
+    g.vfx.ring(_v.copy(c.wpos).setY(c.wpos.y + 0.1), 0.5, 3.4, 0.4, [6, 3, 1.2]);
+    bus.emit('sfx', { name: 'steam_burst', pos: { x: c.wpos.x, y: c.wpos.y + 1.5, z: c.wpos.z } });
+  }
+
+  /** The pipes go with his back; those that have burst are stubs. */
+  private back(c: Mob | null, whole: number): void {
+    const chest = (c?.body as HumanBody | undefined)?.human?.rig?.bones[B.chest];
+    chest?.updateWorldMatrix(true, false);
+    for (let i = 0; i < ON_BACK.length; i++) {
+      const [x, tall] = ON_BACK[i]!;
+      if (!chest) this.pipes!.setMatrixAt(i, NONE);
+      else this.pipes!.setMatrixAt(i, _m.compose(_v.set(x, 0.02, -0.235), _q.setFromAxisAngle(_w.set(1, 0, 0), -0.1), _s.set(1, i < whole ? tall : 0.3, 1)).premultiply(chest.matrixWorld));
+    }
+    this.pipes!.instanceMatrix.needsUpdate = true;
+  }
+
+  /** The mouth of one of them, in the world. */
+  private mouth(i: number, out: THREE.Vector3): THREE.Vector3 {
+    this.pipes!.getMatrixAt(i, _m);
+    return out.set(0, 0.46, -0.05).applyMatrix4(_m);
+  }
+
+  /** Those still whole blow white off his back, high enough to be seen over him from in front. */
+  private jets(n: number): void {
+    const v = this.g.vfx;
+    for (let i = 0; i < n; i++) {
+      if (Math.random() > 0.28) continue;
+      v.burst(this.mouth(i, _v), { shape: 'steam', n: 1, speed: [5, 8], dir: UP, cone: 0.16, life: [0.45, 0.85], size: [0.16, 0.3], grow: 3.2, color: [0.95, 0.95, 1], alpha: 0.5, drag: 1.6 });
+    }
+  }
+
+  /** A blow from behind while the boiler runs over: so many, and a pipe goes; the last of them opens him. */
+  private pipe(m: Mob, at: THREE.Vector3): void {
+    const g = this.g;
+    if (m.openT > 0 || m.time - this.struckAt < PIPES.gap) return;
+    if (m.time - this.struckAt > 30) this.struck = 0;
+    this.struckAt = m.time;
+    this.struck++;
+    g.sound.cue('knock_iron', at, 0.9);
+    if (this.struck < PIPES.blows) return;
+    this.struck = 0;
+    const mem = m.mem;
+    mem.pipes!--;
+    const p = this.mouth(Math.min(ON_BACK.length - 1, mem.pipes!), _v);
+    g.vfx.burst(p, { n: 16, speed: [3, 9], dir: _w.set(-Math.sin(m.yaw), 0.5, -Math.cos(m.yaw)).normalize(), cone: 0.9, life: [0.5, 1.1], size: [0.18, 0.5], grow: 2.2, color: [0.95, 0.95, 1], alpha: 0.55, drag: 1.6 });
+    g.vfx.burst(p, { n: 14, speed: [3, 8], dir: _w, cone: 1, life: [0.3, 0.8], size: [0.03, 0.08], color: [8, 3.6, 0.9], add: true, gravity: 9 });
+    bus.emit('sfx', { name: 'steam_burst', pos: { x: p.x, y: p.y, z: p.z } });
+    bus.emit('sfx', { name: 'hit_heavy' });
+    g.cam.shake(0.45);
+    g.hitstop(0.07);
+    if (mem.pipes! > 0) {
+      m.stun(1.7);
+      mem.jerk = m.time + 1.9;
+      return;
+    }
+    mem.shut = mem.turnRate = 0;
+    m.knockOpen(PIPES.open);
+    g.hud.number(m.center(_w).setY(m.wpos.y + m.body.height + 0.35), 'OPEN', 'crit');
   }
 
   /** He has only to stand near one for it to say what it is worth: it groans, and dust comes off the cap. And with the hall dark they are the lights in it. */
@@ -160,14 +281,15 @@ export class CroweRoom implements System {
       this.stumps = new THREE.InstancedMesh(timber(false), mat, POSTS.length);
       this.tops = new THREE.InstancedMesh(timber(true), mat, POSTS.length);
       this.flames = new THREE.InstancedMesh(glass(), mat, POSTS.length);
-      for (const m of [this.stumps, this.tops, this.flames]) {
+      this.pipes = new THREE.InstancedMesh(pipe(), mat, ON_BACK.length);
+      for (const m of [this.stumps, this.tops, this.flames, this.pipes]) {
         m.name = 'crowe posts';
         m.frustumCulled = false;
         m.castShadow = m !== this.flames;
         g.gfx.scene.add(m);
       }
     }
-    this.stumps!.visible = this.tops.visible = this.flames!.visible = true;
+    this.stumps!.visible = this.tops.visible = this.flames!.visible = this.pipes!.visible = true;
     this.posts = POSTS.map(({ x, z }) => ({ x, z, y: g.physics.groundY(x, HALL.y + 2, z, 5), down: true, t: 0, dir: new THREE.Vector3(1, 0, 0), col: null, lamp: null, sway: 0, creak: 0 }));
     this.mend();
   }
@@ -191,7 +313,7 @@ export class CroweRoom implements System {
     this.relight();
     this.furnace(null, 1);
     this.tell(null);
-    if (this.stumps) this.stumps.visible = this.tops!.visible = this.flames!.visible = false;
+    if (this.stumps) this.stumps.visible = this.tops!.visible = this.flames!.visible = this.pipes!.visible = false;
   }
 
   private off(q: Post): void {

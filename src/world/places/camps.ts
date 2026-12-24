@@ -4,6 +4,7 @@
 // prop stands on the baked ground at its own spot; positions are surveyed
 // against the height map and the game's spawn / chest / post tables.
 import { bankRun, freightChest, hewn, scree, towerRoll, woodpile, yardPaths } from './stockade';
+import { CAMP_YARDS } from '../roads';
 import { beam, mbox, tbox, trod } from '../props/joinery';
 import type { MeshBuilder } from '../../chars/build';
 import { shade, type Col } from '../../chars/build';
@@ -1307,34 +1308,78 @@ function robbedWagon(m: MeshBuilder): void {
   for (let i = 0; i < 6; i++) m.box(-2.6 + hash1(i * 13) * 2.2, 0.012, -1.2 + hash1(i * 7 + 2) * 1.6, 0.2, 0.01, 0.13, 0xe8e0cc, 0);
 }
 
-/** A moonshine still: copper pot on a stone hearth, the worm in a barrel, jugs. */
+/** A moonshine still: a copper pot sat in a stone firebox, its cap and arm, the worm in a barrel, jugs. */
 function still(d: Dresser, m: MeshBuilder): void {
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2;
-    m.box(Math.cos(a) * 0.62, 0.2, Math.sin(a) * 0.62, 0.42, 0.4, 0.28, i % 2 ? 0x7a655a : 0x645248, 0);
-  }
-  m.blob(0, 0.2, 0, 0.3, 0.12, 0.3, 6, 2, [5, 1.8, 0.4], 0);
+  // the firebox: two rough courses with the gaps broken, open toward the yard, black inside
+  const FIRE = Math.PI / 2;
+  for (let c = 0; c < 2; c++)
+    for (let i = 0; i < 9; i++) {
+      const a = ((i + c * 0.5) / 9) * Math.PI * 2;
+      const door = Math.abs(Math.atan2(Math.sin(a - FIRE), Math.cos(a - FIRE)));
+      if (door < 0.5) continue;
+      const k = hash1(i * 7 + c * 31);
+      m.push().translate(Math.cos(a) * 0.63, 0.12 + c * 0.25, Math.sin(a) * 0.63).rotate(0, Math.PI / 2 - a + (k - 0.5) * 0.2, 0);
+      m.box(0, 0, 0, 0.4 + k * 0.08, 0.25, 0.27 + k * 0.06, shade([0x7a655a, 0x645248, 0x857064][Math.floor(k * 3)]!, 0.86 + hash1(i * 13 + c) * 0.3), 0);
+      m.pop();
+    }
+  m.box(0, 0.45, 0.63, 0.62, 0.12, 0.26, 0x6b584e, 0); // the lintel over its mouth
+  m.cyl(0, 0.0, 0.34, 0, 0.5, 0.5, 9, 0x1c1614, 0);
+  m.blob(0, 0.08, 0.46, 0.2, 0.09, 0.16, 6, 2, [3.2, 0.9, 0.2], 0);
+  for (const [x, a] of [[-0.12, 0.3], [0.1, -0.4], [0.02, 0.1]] as const) m.rod([x, 0.06, 0.4], [x + a * 0.6, 0.05, 1.05], 0.045, 0.04, 5, 0x3a2a22, 0);
+  // the pot: hammered copper, brown with years of smoke, bright only where the cap is lifted off
+  const SMOKE = 0x3c2a24;
+  const OLD = 0x754434;
+  const RED = 0x8c5238;
   m.loft(
     [
-      { p: [0, 0.42, 0], rx: 0.5, rz: 0.5, col: 0x9a5a2e, gloss: 0.7 },
-      { p: [0, 0.95, 0], rx: 0.62, rz: 0.62, col: 0xb86a34, gloss: 0.7 },
-      { p: [0, 1.3, 0], rx: 0.45, rz: 0.45, col: 0xc27a3e, gloss: 0.7 },
-      { p: [0, 1.75, 0], rx: 0.14, rz: 0.14, col: 0xb86a34, gloss: 0.7 },
+      { p: [0, 0.36, 0], rx: 0.52, rz: 0.52, col: SMOKE, gloss: 0.1 },
+      { p: [0, 0.52, 0], rx: 0.57, rz: 0.57, col: SMOKE, gloss: 0.15 },
+      { p: [0, 0.82, 0], rx: 0.58, rz: 0.58, col: OLD, gloss: 0.4 },
+      { p: [0, 1.0, 0], rx: 0.53, rz: 0.53, col: RED, gloss: 0.45 },
+      { p: [0, 1.12, 0], rx: 0.4, rz: 0.4, col: OLD, gloss: 0.45 },
+      { p: [0, 1.2, 0], rx: 0.21, rz: 0.21, col: RED, gloss: 0.5 },
+      { p: [0, 1.34, 0], rx: 0.19, rz: 0.19, col: OLD, gloss: 0.5 },
     ],
-    8,
+    14,
   );
-  m.rod([0, 1.72, 0], [0.9, 1.95, 0.1], 0.06, 0.05, 5, 0xb86a34, 0.7);
-  m.rod([0.9, 1.95, 0.1], [1.5, 1.0, 0.15], 0.05, 0.04, 5, 0xb86a34, 0.7);
-  barrel(m, 1.55, 0.15, 0, WOOD.dark);
-  m.rod([1.75, 0.3, 0.45], [1.95, 0.22, 0.75], 0.025, 0.025, 4, 0xb86a34, 0.7);
-  for (const [x, z] of [[2.0, 0.95], [2.4, 0.6], [1.2, 1.1], [2.5, 1.2]] as [number, number][]) {
-    m.cyl(x, 0, 0.3, z, 0.15, 0.16, 6, 0xb8a888, 0.4);
-    m.cyl(x, 0.3, 0.4, z, 0.15, 0.05, 6, 0x6a4a30, 0.4);
-    m.cyl(x, 0.4, 0.46, z, 0.04, 0.04, 5, 0x6a4a30, 0.4);
+  // two riveted bands and a seam down the side; paste in the joint of the cap, green where it wept
+  for (const [y, r] of [[0.8, 0.594], [0.985, 0.548]] as const) m.cyl(0, y, y + 0.045, 0, r, r, 14, 0x5c382c, 0.4);
+  for (let i = 0; i < 14; i++) {
+    const a = ((i + 0.5) / 14) * Math.PI * 2;
+    m.box(Math.cos(a) * 0.588, 0.822, Math.sin(a) * 0.588, 0.026, 0.026, 0.026, 0xa8714a, 0.5);
   }
-  sack(m, -1.2, 0.5, 0, 0xc2b08a);
-  sack(m, -1.4, -0.2, 0, 0xb8a57c, 0.9);
-  d.lamps.push({ pos: m.xf(0, 0.5, 0.4), color: 0xff6a20, radius: 6, flicker: 0.3 });
+  m.cyl(0, 1.3, 1.37, 0, 0.225, 0.215, 12, 0x8e8468, 0);
+  m.loft(
+    [
+      { p: [0, 1.36, 0], rx: 0.2, rz: 0.2, col: OLD, gloss: 0.5 },
+      { p: [0, 1.46, 0], rx: 0.31, rz: 0.31, col: RED, gloss: 0.5 },
+      { p: [0, 1.6, 0], rx: 0.32, rz: 0.32, col: RED, gloss: 0.5 },
+      { p: [0, 1.72, 0], rx: 0.2, rz: 0.2, col: OLD, gloss: 0.5 },
+      { p: [0, 1.78, 0], rx: 0.09, rz: 0.09, col: OLD, gloss: 0.5 },
+    ],
+    12,
+  );
+  for (const [x, y, z, s] of [[0.2, 1.17, 0.16, 0.1], [-0.33, 1.1, 0.28, 0.12], [0.45, 0.9, 0.32, 0.08]] as const) m.blob(x, y, z, s, s * 0.6, s * 0.5, 5, 2, 0x5f7a66, 0.1);
+  // the arm over to the worm's barrel, the worm going down in it, and the spout with its jug
+  m.rod([0.02, 1.72, 0], [0.86, 1.86, 0.05], 0.075, 0.05, 7, RED, 0.5);
+  m.rod([0.86, 1.86, 0.05], [1.36, 1.12, 0.07], 0.05, 0.036, 7, OLD, 0.5);
+  barrel(m, 1.55, 0.15, 0, WOOD.dark);
+  let was: [number, number, number] = [1.36, 1.12, 0.07];
+  for (let i = 1; i <= 10; i++) {
+    const a = 2.8 + i * 0.63;
+    const now: [number, number, number] = [1.55 + Math.cos(a) * 0.2, 1.1 - i * 0.018, 0.15 + Math.sin(a) * 0.2];
+    m.rod(was, now, 0.026, 0.026, 5, OLD, 0.5);
+    was = now;
+  }
+  m.rod([1.75, 0.36, 0.45], [1.93, 0.31, 0.72], 0.025, 0.025, 5, RED, 0.5);
+  for (const [x, z] of [[1.97, 0.8], [2.4, 0.6], [1.2, 1.1], [2.5, 1.2]] as [number, number][]) {
+    m.cyl(x, 0, 0.21, z, 0.13, 0.135, 9, 0x9c8c70, 0.35);
+    m.cyl(x, 0.21, 0.27, z, 0.135, 0.06, 9, 0x6a4a30, 0.4);
+    m.cyl(x, 0.27, 0.33, z, 0.04, 0.048, 7, 0x6a4a30, 0.4);
+  }
+  sack(m, -1.2, 0.5, 0, 0x9a8a6c);
+  sack(m, -1.4, -0.2, 0, 0x8f8060, 0.9);
+  d.lamps.push({ pos: m.xf(0, 0.5, 0.7), color: 0xff6a20, radius: 6, flicker: 0.3 });
 }
 
 /** A prisoner cage of timber and iron bar, padlocked, somebody's hat still in it. */
@@ -1603,15 +1648,12 @@ function plunder(d: Dresser, x: number, z: number, yaw: number, seed: number): v
 
 /** The toll gate under the east trestle: a horseshoe of logs, the tall tower, a cage. */
 function buildNarrows(d: Dresser, keep: KeepOut[]): void {
-  const CX = 392;
-  const CZ = 196;
-  const R = 13.5;
-  const N = -Math.PI / 2;
+  const { x: CX, z: CZ, r: R, gate: N } = CAMP_YARDS.east;
   palisadeArc(d, CX, CZ, R, N - 1.95, N + 1.95, [N], 11);
   scree(d, 413, 175.35, -0.32, 11);
   woodpile(d, 377.78, 192.99, -1.79);
   campGate(d, CX, CZ, R, N);
-  yardPaths(d, CX, CZ, R, N, [[392.6, 205.6], [382.4, 197.4], [401.8, 198.2]]);
+  yardPaths(d, CAMP_YARDS.east);
   tinFire(d, CX, CZ, 1, 'tin_camp_east');
   // the tower inside the wall, west of the gate, its ladder toward the fire
   tower(d, 385.6, 188.4, toward(385.6, 188.4, CX, CZ), { H: 7.2, base: 3.2, top: 2.1, wood: 0x3f2e24, roof: 'plank', roofCol: 0x4a403a, lamp: true, hand: BLOOD, seed: 21 });
@@ -1661,13 +1703,10 @@ function buildNarrows(d: Dresser, keep: KeepOut[]): void {
 
 /** The loot camp on the bend: what came off the train, a robbed stage, a still. */
 function buildWidowsBend(d: Dresser, keep: KeepOut[]): void {
-  const CX = 264;
-  const CZ = 270;
-  const R = 12.6;
-  const GATE = -0.72; // north-east, toward the Needle and the footbridge
+  const { x: CX, z: CZ, r: R, gate: GATE } = CAMP_YARDS.basin; // north-east, toward the Needle and the footbridge
   palisadeArc(d, CX, CZ, R, -2.75, 0.3, [GATE], 12);
   woodpile(d, 260.48, 256.86, -2.85);
-  yardPaths(d, CX, CZ, R, GATE, [[256.2, 276.2], [266.6, 259.8], [273.6, 267.6]]);
+  yardPaths(d, CAMP_YARDS.basin);
   // Cut the beam off just beyond its lashing. The camera swings over
   // this post as the player climbs the bank outside the gate.
   campGate(d, CX, CZ, R, GATE, { leftOverhang: 0.34 });
@@ -1716,14 +1755,11 @@ function buildWidowsBend(d: Dresser, keep: KeepOut[]): void {
 
 /** The powder fort at the west ford: the biggest wall, the trestle powder dug into the rock. */
 function buildGateRock(d: Dresser, keep: KeepOut[]): void {
-  const CX = 128;
-  const CZ = 378;
-  const R = 13;
-  const GATE = -0.61; // toward Gate Rock and the ford road
+  const { x: CX, z: CZ, r: R, gate: GATE } = CAMP_YARDS.west; // toward Gate Rock and the ford road
   palisadeArc(d, CX, CZ, R, -3.6, 0.25, [GATE], 13);
   scree(d, 130.4, 390.9, -2.91, 13);
   woodpile(d, 126.9, 364.45, -3.06);
-  yardPaths(d, CX, CZ, R, GATE, [[124.2, 387.4], [119.2, 373.2], [118.6, 382.0]]);
+  yardPaths(d, CAMP_YARDS.west);
   campGate(d, CX, CZ, R, GATE);
   tinFire(d, CX, CZ, 3, 'tin_camp_west');
   tower(d, 134.4, 386.2, toward(134.4, 386.2, CX, CZ), { H: 6.4, base: 3.0, top: 2.1, wood: 0x3f2e24, roof: 'plank', roofCol: 0x4a403a, lamp: true, hand: BLOOD, seed: 23 });

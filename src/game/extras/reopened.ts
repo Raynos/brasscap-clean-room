@@ -2,28 +2,11 @@ import * as THREE from 'three';
 import { MeshBuilder } from '../../chars/build';
 import { lights } from '../../render/lit';
 import type { Ground } from '../../world/dress';
+import { RAIL_GOLD as GOLD, flag } from '../../world/props/bunting';
 import { crate, lanternBody, wagon } from '../../world/props/town';
 import { nearestTrackS, trackFrame } from '../../world/rail';
 import { haltWindows, semaphore } from '../../world/rail-fixtures';
 import type { RailSite } from './rail-sites';
-
-const GOLD = 0xefbb49;
-const GREEN = 0x147553;
-
-// Two folds, a yellow stripe and a swallowtail. The railroad flies the
-// same colours over its restored stops and on the map.
-function flag(m: MeshBuilder, x: number, z: number, h: number, yaw: number): void {
-  m.push().translate(x, 0, z).rotate(0, yaw, 0);
-  m.cyl(0, -0.15, h, 0, 0.067, 0.045, 7, 0x805033);
-  m.blob(0, h, 0, 0.09, 0.12, 0.09, 6, 3, GOLD);
-  m.translate(0, h - 0.12, 0);
-  for (const [top, bottom, col] of [[0, -0.35, GREEN], [-0.35, -0.51, GOLD], [-0.51, -0.86, GREEN]] as const) {
-    const tip = (y: number) => 1.22 + Math.abs(y + 0.43) * 0.88;
-    m.poly([[0, top, 0], [0.75, top - 0.1, 0.19], [0.75, bottom - 0.1, 0.19], [0, bottom, 0]], col, 0, 0, true);
-    m.poly([[0.75, top - 0.1, 0.19], [tip(top), top - 0.04, 0.04], [tip(bottom), bottom - 0.04, 0.04], [0.75, bottom - 0.1, 0.19]], col, 0, 0, true);
-  }
-  m.pop();
-}
 
 function caseOf(m: MeshBuilder, x: number, y: number, z: number, yaw: number, colour: number): void {
   m.push().translate(x, y, z).rotate(0, yaw, 0);

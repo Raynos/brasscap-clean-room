@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { bodyOf, handOver, newBody } from '../chars/folk/cast';
 import type { Folk } from '../chars/folk/folk';
 import { awaits, engaged, forget, goOn } from '../chars/folk/late';
+import { bringTown, townBody } from '../chars/folk/town';
 import { disposeTree } from '../render/dispose';
 import { HumanAnim } from '../chars/humanAnim';
 import { buildHumanoid, type Humanoid, type HumanLook } from '../chars/humanoid';
@@ -17,13 +18,19 @@ export class Actor {
   human: Humanoid;
   anim: HumanAnim;
   private gone = false;
-  constructor(look: HumanLook, private readonly seed: number, parent: THREE.Object3D) {
+  constructor(look: HumanLook, private readonly seed: number, parent: THREE.Object3D, noName = false) {
     // (the hat on a bone of its own: some of them take it off)
-    this.human = buildHumanoid(look, seed, true);
+    const ready = noName ? townBody(look, seed) : null;
+    this.human = ready ?? buildHumanoid(look, seed, true);
     this.anim = new HumanAnim(this.human);
     this.anim.seed = seed * 1.7;
     castsDynamic(this.human.root);
     parent.add(this.human.root);
+    if (ready) this.anim.loose = 1;
+    else if (noName) {
+      awaits(this);
+      void bringTown().then(() => this.dress(this.gone ? null : townBody(look, seed)));
+    }
   }
   readonly height = 1.8;
   private own: Humanoid | null = null;
@@ -111,7 +118,7 @@ export class Cast {
   }
   bring(key: string, look: HumanLook, seed: number, parent: THREE.Object3D, speaker?: Folk): Actor {
     this.off(key);
-    const a = new Actor(look, seed, parent);
+    const a = new Actor(look, seed, parent, !bodyOf(key) && !look.tin);
     this.on.set(key, a);
     if (this.seen && bodyOf(key)) {
       awaits(a);

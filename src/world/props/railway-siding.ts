@@ -14,7 +14,55 @@ export function sidingFrame() {
   return { ...f, halt, x: f.x + 5.8 * f.tz + 1.6 * f.tx, z: f.z - 5.8 * f.tx + 1.6 * f.tz };
 }
 
-/** A short spur off the far rail, carried by timbers across the wash. */
+/**
+ * The bank under the spur. The wash comes in under it from the butte's side, two to three metres deep, and the ties hung
+ * over a ditch one could fall into between two of them. Stone was tipped there to carry it: level under the ties, then
+ * down to the wash as steep as loose stone lies. `x` is across the line, toward the butte, `floor` the land.
+ */
+export function spurBank(floor: (x: number, z: number) => number, x: number, z: number): number {
+  const land = floor(x, z);
+  if (z < BANK.z0 || z > BANK.z1 || x < -1.7) return land;
+  const ends = Math.min(1, (z - BANK.z0) / 1.6, (BANK.z1 - z) / 1.6);
+  const over = Math.max(0, x - 1.45);
+  const rough = 0.05 * Math.sin(x * 2.9 + z * 1.7) + 0.04 * Math.sin(z * 3.7 - x * 1.3);
+  // (under the main line's own ballast on that side, not through it)
+  const top = -0.27 - Math.max(0, -1.1 - x) * 0.7 - over * 0.62 - rough * Math.min(1, over) - (1 - ends) * 0.7;
+  return Math.max(land, top);
+}
+const BANK = { z0: -13.4, z1: 21 };
+
+function layBank(d: Dresser, f: ReturnType<typeof sidingFrame>, floor: (x: number, z: number) => number): void {
+  const [nx, nz] = [13, 35];
+  const at = (i: number, j: number): [number, number] => [-1.7 + (i / (nx - 1)) * 7.7, BANK.z0 + (j / (nz - 1)) * (BANK.z1 - BANK.z0)];
+  const pos = new Float32Array(nx * nz * 3);
+  const over = new Uint8Array(nx * nz);
+  const [att, sn] = [new Uint8Array(nx * nz * 4), new Int8Array(nx * nz * 4)];
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    const [x, z] = at(i, j);
+    const k = j * nx + i;
+    const y = spurBank(floor, x, z);
+    const land = floor(x, z);
+    over[k] = y > land + 0.02 ? 1 : 0;
+    // (what lies on the land goes under it, so that the edge is where the two cross)
+    pos.set([f.x + f.tz * x + f.tx * z, f.y + (over[k] ? y : Math.min(y, spurBank(() => -99, x, z)) - 0.12), f.z - f.tx * x + f.tz * z], k * 3);
+    const e = 0.4;
+    const [dx, dz] = [(spurBank(() => -99, x + e, z) - spurBank(() => -99, x - e, z)) / (2 * e), 0];
+    const l = Math.hypot(dx, 1, dz);
+    sn.set([Math.round((-dx * f.tz / l) * 127), Math.round(127 / l), Math.round((dx * f.tx / l) * 127), 4], k * 4);
+    att.set([Math.round(225 - 45 * Math.min(1, Math.max(0, x - 1.4) / 3)), 21, 0, 96 + ((i * 37 + j * 53) % 48)], k * 4);
+  }
+  const index: number[] = [];
+  for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    const [a, b, c, e] = [j * nx + i, j * nx + i + 1, (j + 1) * nx + i, (j + 1) * nx + i + 1];
+    if (over[a]! + over[b]! + over[c]! + over[e]! === 0) continue;
+    index.push(a, c, b, b, c, e);
+  }
+  const idx = new Uint32Array(index);
+  d.aprons.push({ pos, att, sn, index: idx });
+  d.physics.addTrimesh(pos, idx);
+}
+
+/** A short spur off the far rail, on a bank of tipped stone where the wash runs in under it. */
 export function laySiding(d: Dresser) {
   const f = sidingFrame(), join = trackFrame(f.halt + 29);
   const end = new THREE.Vector2((join.x - f.x) * f.tz - (join.z - f.z) * f.tx,
@@ -34,7 +82,9 @@ export function laySiding(d: Dresser) {
     m.push().translate(0, 0, -1.2);
     bed(20.4);
     m.pop();
-    const floor = (x: number, z: number) => d.ground.heightAt(f.x + f.tz * x + f.tx * z, f.z - f.tx * x + f.tz * z) - f.y;
+    const land = (x: number, z: number) => d.ground.heightAt(f.x + f.tz * x + f.tx * z, f.z - f.tx * x + f.tz * z) - f.y;
+    const floor = (x: number, z: number) => spurBank(land, x, z);
+    layBank(d, f, land);
     haltBallast(m, f.halt, floor);
     for (const z of [-10.8, -8, -5, -2, 1, 4, 7, 9]) {
       for (const s of [-1, 1]) {

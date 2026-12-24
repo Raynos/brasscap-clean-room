@@ -1,0 +1,90 @@
+// The four stages the town, the Halt and Boot Hill go through as the story of The Count does, in one
+// table: which quest brings a stage, and what stands where from which stage to which. Everything that
+// changes reads it: the builders (world/places/street-stages.ts and its like, through `Dresser.staged`),
+// the world that shows and hides what they built, the people, the doors, the shops.
+//
+// The stage is worked out from the quests and from nothing else, so a save from any day is right.
+// Pure: no three.js, nothing of the world.
+
+export type Stage = 1 | 2 | 3 | 4;
+
+/** What each stage is called, and the quest whose hand-in brings it. */
+export const STAGES: readonly { stage: Stage; name: string; after: string | null }[] = [
+  { stage: 1, name: 'Held', after: null },
+  { stage: 2, name: 'The bell is down', after: 'mq05' },
+  { stage: 3, name: 'The line is ours', after: 'mq08' },
+  { stage: 4, name: 'They come home', after: 'mq13' },
+];
+
+/** The stage a set of quests has brought. */
+export function stageOf(quests: Readonly<Record<string, { state: string } | undefined>>): Stage {
+  let at: Stage = 1;
+  for (const { stage, after } of STAGES) if (after && quests[after]?.state === 'done') at = stage;
+  return at;
+}
+
+/** Three places change, each by itself: one that is being looked at waits. */
+export type StagePlace = 'street' | 'halt' | 'hill';
+
+/** Where each is, and how far off one must be for it to change unseen (metres; `y`: or so far over or under it). */
+export const STAGE_PLACES: Readonly<Record<StagePlace, { x: number; z: number; y: number; far: number }>> = {
+  street: { x: 228, z: 90, y: 250, far: 230 },
+  halt: { x: 260, z: 208, y: 19, far: 190 },
+  hill: { x: 140, z: 222, y: 250, far: 190 },
+};
+/** So far above or below a place, there is rock between. */
+export const STOREYS = 90;
+
+/** May `place` change while one stands at (x, y, z)? */
+export function unseenFrom(place: StagePlace, x: number, y: number, z: number): boolean {
+  const p = STAGE_PLACES[place];
+  return Math.hypot(x - p.x, z - p.z) > p.far || (Math.abs(y - p.y) > STOREYS && place !== 'halt');
+}
+
+/** From which stage of a place to which something is there. */
+export interface When {
+  place: StagePlace;
+  from: Stage;
+  to: Stage;
+}
+export const during = (w: When, stage: Stage): boolean => stage >= w.from && stage <= w.to;
+
+const span = (place: StagePlace) => <K extends string>(rows: Record<K, readonly [Stage, Stage]>): Record<K, When> =>
+  Object.fromEntries(Object.entries<readonly [Stage, Stage]>(rows).map(([k, [from, to]]) => [k, { place, from, to }])) as Record<K, When>;
+
+/** What stands when. A key is a thing somebody builds; what is always there is not in it. */
+export const STANDS = {
+  ...span('street')({
+    // the fronts, as they are shut and as they are open again
+    'hotel-shut': [1, 1],
+    'hotel-open': [2, 4],
+    'assay-shut': [1, 1],
+    'assay-open': [2, 4],
+    'bank-shut': [1, 2],
+    'bank-open': [3, 4],
+    'depot-shut': [1, 2],
+    'depot-open': [3, 4],
+    'doc-worn': [1, 1],
+    'doc-fresh': [2, 4],
+    'undertaker': [1, 3],
+    'carpenter': [4, 4],
+    // in the street itself
+    'lamps-dark': [1, 1],
+    'lamps-lit': [2, 4],
+    'held': [1, 1],
+    'mending': [2, 2],
+    'line-flags': [3, 4],
+    'line-cloth': [3, 3],
+    'freight': [3, 4],
+    'home': [4, 4],
+    // the lots
+    'lot-held': [1, 1],
+    'lot-frame': [2, 2],
+    'lot-house': [3, 4],
+    'bakery': [4, 4],
+    'bakery-lot': [3, 3],
+    'school': [4, 4],
+    'school-lot': [3, 3],
+  }),
+} satisfies Record<string, When>;
+export type StandKey = keyof typeof STANDS;

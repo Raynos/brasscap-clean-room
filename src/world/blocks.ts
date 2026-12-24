@@ -312,6 +312,8 @@ interface Node {
 /** How a group's pieces are made whole: merged meshes of one material, or one geometry's instanced batches. */
 export interface Make {
   type: 'mesh' | 'instanced';
+  /** Groups of one material with the same word here are drawn with one set-up (render/bunch.ts). */
+  share?: string;
   /** Called with each whole made (to make it cast, say, as its pieces do). */
   made?(o: THREE.Object3D): void;
   /** For copies: every shape the kind may be drawn with (its levels), to lie beside the first. */
@@ -436,6 +438,7 @@ export class Blocks {
         const like = layoutOf((all[0]!.o as THREE.InstancedMesh).geometry);
         for (const g of mk.shapes ?? []) if (layoutOf(g) === like) lot.shapes.push(g);
       }
+    const shared = new Map<string, { wholes: THREE.BufferGeometry[]; meshes: Bunched[] }>();
     for (const [group, all] of this.open) {
       const mk = how(group);
       for (const p of all) if (p.reach) banded(p.o, p.reach, this.cam);
@@ -446,8 +449,9 @@ export class Blocks {
         color: lot.color ? new THREE.InstancedBufferAttribute(new Float32Array(lot.n * 3), 3) : null,
       }, lot.shapes));
       /** The geometries whose buffers all the rest look into: each block's merged one. */
-      const wholes: THREE.BufferGeometry[] = [];
-      const meshes: Bunched[] = [];
+      const both = shared.get(mk.share ?? group) ?? { wholes: [], meshes: [] };
+      shared.set(mk.share ?? group, both);
+      const { wholes, meshes } = both;
       for (const top of bucket(all, LEVELS[0]!.size, this.storeys)) {
         const order: Piece[] = [];
         const root = nest(top, 0, order);
@@ -520,12 +524,14 @@ export class Blocks {
         fill(root);
         if (own.length) oneIndex(users, own.map((o) => o.geometry));
       }
-      // and every block of the kind in one set of buffers, to be drawn with one set-up
-      if (mk.type === 'mesh' && bunching()) {
+    }
+    // and every block of the kind in one set of buffers, to be drawn with one set-up
+    if (bunching())
+      for (const { wholes, meshes } of shared.values()) {
+        if (!meshes.length) continue;
         const bunch = Bunch.of(wholes);
         for (const m of meshes) m.bunch = bunch;
       }
-    }
     this.open.clear();
     if (!Blocks.all.includes(this)) Blocks.all.push(this);
     return made;
