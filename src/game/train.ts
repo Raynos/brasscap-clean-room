@@ -26,6 +26,7 @@ import { MOVE } from './player';
 import { CUT } from './bess-logic';
 import { HUNT, QUEEN } from './queen-logic';
 import { Holds, aloft, heldAcross, overDeck } from './train-hold';
+import { callAt, heardFrom } from './train-call';
 
 /** Query filter: platforms only. */
 const QUERY_PLATFORM = (0xffff << 16) | GROUP.PLATFORM;
@@ -115,6 +116,7 @@ export class Train implements System {
   lanternAt: THREE.Vector3 | null = null;
   private fire: PointLight;
   private whistled = -1;
+  private lap = 0;
   private whistleAt: number[] = [];
   private airborneFrom: Vehicle | null = null;
   private struck = 0;
@@ -796,6 +798,23 @@ export class Train implements System {
   /** Another whistle on her than the one she was built with (extras/wants.ts): true if it has sounded. */
   tune: ((at: THREE.Vector3) => boolean) | null = null;
 
+  /** The cord at one of her places on the line, as it is heard where the drifter is (train-call.ts). */
+  private calls(i: number, ear: THREE.Vector3): void {
+    const { g } = this;
+    this.toWorld(this.loco, _v.set(...this.loco.model.whistle!), _w);
+    const d = _w.distanceTo(ear);
+    const home = g.state.save.quests.mq13?.state === 'done';
+    const call = callAt(i, this.whistleAt.length, this.lap, d, home);
+    // (hers to pull, whoever hears it; and far off she is not heard under rock, nor into a scene)
+    if (d < 250 && call !== 'four') this.pull();
+    else if (call && !g.story?.director.scene && g.terrain.heightAt(ear.x, ear.z) - ear.y < 10) {
+      const at = heardFrom(new THREE.Vector3(), _w, ear);
+      if (call === 'four' && g.story) g.story.signal(at);
+      else g.sound.cue('whistle', at);
+    }
+    if (i === 0) g.sound.cue('train_bell', _w);
+  }
+
   /** Pull the whistle cord. */
   pull(): void {
     this.toWorld(this.loco, _v.set(...this.loco.model.whistle!), _w);
@@ -1090,8 +1109,8 @@ export class Train implements System {
       const d = this.wrap(at - s0);
       if (d <= ds + 0.001 && this.whistled !== i) {
         this.whistled = i;
-        this.pull();
-        if (i === 0) g.sound.cue('train_bell', _w);
+        if (i === 0) this.lap++;
+        this.calls(i, pl.pos);
       }
     }
 

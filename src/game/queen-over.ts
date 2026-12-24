@@ -118,6 +118,13 @@ export class QueenOver {
     else if (tail < -10) {
       path.at((((g.train.s - this.along + 14) % L) + L) % L, _p);
       _v.set(_p[0] - eye.x, 0, _p[2] - eye.z);
+    } else if (this.end.y < RAIL_Y - 1.5) {
+      // (all of her is in the ground: up the train and over to the side she comes out on next, and not at the empty place)
+      path.at((((g.train.s - this.along + 12) % L) + L) % L, _p);
+      path.tangent((((g.train.s - this.along + 12) % L) + L) % L, _t);
+      const l = Math.hypot(_t[0], _t[2]) || 1;
+      _v.set(_p[0] + (_t[2] / l) * 9 * this.side - eye.x, 0, _p[2] - (_t[0] / l) * 9 * this.side - eye.z);
+      pitch = 0;
     } else pitch = Math.max(-0.4, Math.min(0.3, Math.atan2(_v.copy(this.end).sub(eye).y, Math.hypot(_v.x, _v.z))));
     g.cam.director.follow('boss', Math.atan2(_v.x, _v.z), 5.5, dt, { pitch, after: 0.3 });
     line(head, this.under).y -= 4;
