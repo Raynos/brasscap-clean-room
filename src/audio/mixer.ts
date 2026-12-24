@@ -25,6 +25,8 @@ export const FOR_VOICE = { music: 0.4, world: 0.45, beds: 0.5, dip: -5 } as cons
 
 /** How far all that goes on by itself sinks, for a moment, before a small sound that has to be heard (8 dB). */
 export const FOR_SMALL = 0.4;
+/** And how much of that a passer-by gets who stands right here: 4 dB. Less further off, none out of earshot. */
+export const FOR_REMARK = 0.37;
 
 /** Straight up to 0.6, then bends, and never goes over the ceiling. Drawn over -4..4. */
 export function ceilingCurve(n = 4096, over = 4): Float32Array<ArrayBuffer> {
@@ -213,12 +215,12 @@ export class Mixer {
     p.setTargetAtTime(1, t + 0.25, 0.7);
   }
 
-  /** Something small is about to be heard: all that goes on by itself sinks for `secs`, and comes back. */
-  room(secs: number): void {
+  /** Something small is about to be heard: all that goes on by itself sinks to `to` for `secs`, and comes back. */
+  room(secs: number, to: number = FOR_SMALL): void {
     const now = this.ctx.currentTime;
     for (const p of this.rooms) {
       p.cancelScheduledValues(now);
-      p.setTargetAtTime(FOR_SMALL, now, 0.06);
+      p.setTargetAtTime(to, now, 0.06);
       p.setTargetAtTime(1, now + secs, 0.3);
     }
   }
