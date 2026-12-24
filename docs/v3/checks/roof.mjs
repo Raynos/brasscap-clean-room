@@ -44,13 +44,14 @@ try {
   await P.nav('');
   await P.press(`document.querySelector('[data-front="new"]')`, 'New game');
   await sleep(500);
-  await P.press(`document.querySelector('[data-drifter="0"]')`, 'the drifter');
-  const t0 = Date.now();
-  while (!(await P.eval('!!window.__bc'))) { if (Date.now() - t0 > 80000) throw new Error('no game: ' + P.lines.slice(-4).join(' | ')); await sleep(40); }
   const prof = !process.argv.includes('--noprof');
   await s('Performance.enable');
   const nav = (await s('Performance.getMetrics')).metrics.find((m) => m.name === 'NavigationStart').value * 1000;
   if (prof) { await s('Profiler.enable'); await s('Profiler.setSamplingInterval', { interval: 1000 }); await s('Profiler.start'); }
+  // (from before the ride: to start it holds the page up for a second or two)
+  await P.press(`document.querySelector('[data-drifter="0"]')`, 'the drifter');
+  const t0 = Date.now();
+  while (!(await P.eval('!!window.__bc'))) { if (Date.now() - t0 > 80000) throw new Error('no game: ' + P.lines.slice(-4).join(' | ')); await sleep(40); }
   await sleep(secs * 1000);
   const { profile } = prof ? await s('Profiler.stop') : {};
   const got = JSON.parse(await P.eval(`JSON.stringify({ rows: __r.rows, marks: performance.getEntriesByType('mark').filter((m) => m.name.startsWith('boot:')).map((m) => [m.name.slice(5), Math.round(m.startTime)]), files: performance.getEntriesByType('resource').map((r) => [r.name.split('/').pop().slice(0, 40), r.responseEnd]) })`));

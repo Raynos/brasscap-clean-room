@@ -713,7 +713,8 @@ export class Game {
       try {
         const publish = () => {
           this.physics.setTerrain(terrain.chunks);
-          this.physics.streamTerrain(this.player.pos, true);
+          // (all of what is near at once only if he stands and waits for it: at one go it was 50 ms of a frame on a slow phone)
+          this.physics.streamTerrain(this.player.pos, this.paused);
           this.gfx.shadows.farDirty = true;
         };
         if (terrain.finishTrack) {
