@@ -32,4 +32,16 @@ describe('quiet enough for a scene', () => {
     expect(on(0.1, [])).toBe(false);
     expect(on(1)).toBe(true);
   });
+
+  it('is not while a boss is after you, however long he waits, nor while anybody shoots and misses', () => {
+    const f = new Fight();
+    const on = (secs: number, foes: (t: number) => Foe[]) => {
+      for (let t = 0; t < secs; t += 0.1) f.update(foes(t), me, 0.1);
+      return f.on;
+    };
+    expect(on(120, () => [foe(6, 250, { def: { boss: true } })])).toBe(true);
+    // (a shot every quarter of a minute, wide of you)
+    expect(on(121, (t) => [foe(20, 250, { busy: t % 15 < 1 })])).toBe(true);
+    expect(on(STAND_OFF + 1, () => [foe(20)])).toBe(false);
+  });
 });
