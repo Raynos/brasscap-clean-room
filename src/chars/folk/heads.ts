@@ -45,6 +45,77 @@ const OFF_HEAD = /^(head|rough face|smooth face|crop|fringe|short hair|whole hai
 const _m = new THREE.Matrix4(), _e = new THREE.Vector3();
 let inLens: Headed | null = null;
 
+const ROUND = 16;
+const about = (x: number, z: number) => ((Math.atan2(x, z + 0.01) / (2 * Math.PI) + 1) * ROUND) % ROUND;
+/** a value kept for each part of the way round the neck, between two of them */
+const round = (v: ArrayLike<number>, a: number) => {
+  const b = (a - 0.5 + ROUND) % ROUND, i = Math.floor(b);
+  return v[i]! + (v[(i + 1) % ROUND]! - v[i]!) * (b - i);
+};
+const smooth = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+/** Between the lens and a neck there is nothing to hide how wide a collar stands: it was cut for the wardrobe's own neck, and a stout
+ * dress has a stout one. The clothes on points of their own (the wardrobe's are everybody's), and whatever stands round the neck
+ * drawn in to this one, from its foot, which stays on the dress, to its edge. */
+export function hugging(cloth: THREE.BufferGeometry, flesh: THREE.BufferGeometry): THREE.BufferGeometry {
+  const list = cloth.index!.array.slice(cloth.userData.cuts[0][0], cloth.userData.cuts[0][0] + cloth.userData.cuts[0][1]);
+  const old = [...new Set(list)], to = new Map(old.map((o, i) => [o, i]));
+  const g = new THREE.BufferGeometry();
+  for (const [k, a] of Object.entries(cloth.attributes)) {
+    const all = a.array as Float32Array, own = new (all.constructor as Float32ArrayConstructor)(old.length * a.itemSize);
+    old.forEach((o, i) => { for (let c = 0; c < a.itemSize; c++) own[i * a.itemSize + c] = all[o * a.itemSize + c]!; });
+    g.setAttribute(k, new THREE.BufferAttribute(own, a.itemSize, a.normalized));
+  }
+  g.setIndex(new THREE.BufferAttribute(Uint16Array.from(list, (o) => to.get(o)!), 1));
+  g.userData.cuts = [[0, list.length], [0, list.length]];
+  // what hangs together: a collar is a piece that lies wholly about the neck
+  const P = g.attributes.position!, up = Int32Array.from({ length: P.count }, (_, i) => i), at = new Map<string, number>();
+  const root = (i: number) => {
+    while (up[i] !== i) i = up[i] = up[up[i]!]!;
+    return i;
+  };
+  for (let i = 0; i < P.count; i++) {
+    const key = `${Math.round(P.getX(i) * 1e4)} ${Math.round(P.getY(i) * 1e4)} ${Math.round(P.getZ(i) * 1e4)}`;
+    if (at.has(key)) up[root(i)] = root(at.get(key)!);
+    else at.set(key, i);
+  }
+  const I = g.index!.array;
+  for (let i = 0; i < I.length; i += 3) {
+    up[root(I[i + 1]!)] = root(I[i]!);
+    up[root(I[i + 2]!)] = root(I[i]!);
+  }
+  const low = new Float32Array(P.count).fill(9), high = new Float32Array(P.count);
+  for (let i = 0; i < P.count; i++) {
+    const r = root(i);
+    low[r] = Math.min(low[r]!, P.getY(i));
+    high[r] = Math.max(high[r]!, P.getY(i));
+  }
+  const collar = Array.from({ length: P.count }, (_, i) => i).filter((i) => low[root(i)]! > 1.4 && high[root(i)]! > 1.54);
+  // how far out the collar's edge stands, and the neck in it
+  const stands = new Float32Array(ROUND).fill(9), neck = new Float32Array(ROUND);
+  for (const i of collar) {
+    const x = P.getX(i), z = P.getZ(i), k = Math.floor(about(x, z));
+    if (P.getY(i) > 1.538) stands[k] = Math.min(stands[k]!, Math.hypot(x, z + 0.01));
+  }
+  const F = flesh.attributes.position!;
+  for (let i = 0; i < F.count; i++) {
+    const x = F.getX(i), z = F.getZ(i), r = Math.hypot(x, z + 0.01), k = Math.floor(about(x, z));
+    if (F.getY(i) > 1.55 && F.getY(i) < 1.575 && r < 0.08) neck[k] = Math.max(neck[k]!, r);
+  }
+  const reach = Array.from(stands, (s, k) => (s < 9 && neck[k]! ? Math.max(0, s - Math.max(neck[k]!, (neck[(k + 1) % ROUND]! + neck[(k + ROUND - 1) % ROUND]!) / 2) - 0.004) : 0));
+  const eased = reach.map((v, k) => (v * 2 + reach[(k + 1) % ROUND]! + reach[(k + ROUND - 1) % ROUND]!) / 4);
+  for (const i of collar) {
+    const x = P.getX(i), z = P.getZ(i) + 0.01, r = Math.hypot(x, z);
+    const foot = 1.514 + 0.009 * (1 - z / r);
+    const k = 1 - (round(eased, about(x, z - 0.01)) * smooth(foot, foot + 0.03, P.getY(i))) / r;
+    P.setX(i, x * k);
+    P.setZ(i, z * k - 0.01);
+  }
+  return g;
+}
+
 export class Headed extends Foe {
   readonly face: Face;
   readonly h: any;
@@ -56,6 +127,7 @@ export class Headed extends Foe {
   private readonly softs: Soft[] = [];
   private readonly mats: THREE.Material[];
   private readonly whole: THREE.BufferGeometry;
+  /** what they wear without that head, its collar drawn in to their own neck */
   private readonly bare: THREE.BufferGeometry;
   private big: [THREE.Texture, THREE.Texture] | null = null;
   private asking = false;
@@ -66,8 +138,8 @@ export class Headed extends Foe {
     super(gang, TOWN, look, seed, spec);
     this.crowd = true;
     this.whole = this.mesh.geometry;
-    this.bare = gang.geometry({ ...spec, wears: spec.wears.filter((w) => !OFF_HEAD.test(w)) }).mid;
     const { info } = file;
+    this.bare = hugging(gang.geometry({ ...spec, wears: spec.wears.filter((w) => !OFF_HEAD.test(w)) }).mid, geometry(file, 'mid.flesh'));
     this.h = handles(info);
     const made: Record<string, THREE.Material> = { flesh: fleshMaterial(file, this.h) as THREE.Material, hair: hairMaterial(file, this.h, tier) as THREE.Material };
     if (info.pieces['mid.wear']) made.wear = wearMaterial(file, this.h) as THREE.Material;
@@ -86,6 +158,7 @@ export class Headed extends Foe {
       if (p.moves) this.softs.push(new Soft(file, p, geo));
     }
     this.face = new Face(info, seed);
+    this.face.stays = 0.8; // (one after another they are told to feel the same: each does it with their own face)
     this.face.update(0);
   }
 
@@ -155,6 +228,7 @@ export class Headed extends Foe {
     }
     for (const m of this.mats) m.dispose();
     this.mesh.geometry = this.whole;
+    this.bare.dispose();
     disposeTree(this.root, this.materials);
   }
 }

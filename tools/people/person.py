@@ -420,7 +420,8 @@ def shut_lips(d, apart=.3):
 
 
 def eye_shapes(info, k):
-    return [[(np.array(c) * [k / 1000, 1, 1000 / k]).tolist() for c in lid] for lid in info['lids']]
+    # (they come in metres already: divided by a thousand once more, both lids lay across the middle of the eye, and it was dark)
+    return [[(np.array(c) * [k, 1, 1 / k]).tolist() for c in lid] for lid in info['lids']]
 
 
 def main(person, kind, work, out):
