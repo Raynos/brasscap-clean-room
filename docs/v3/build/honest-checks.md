@@ -35,7 +35,7 @@ Read, not run by me. All are on `v31/next` since 04:03.
 ### Mended here, in files that came to `v31/next` this night
 
 - `tools/bots/flat.mjs`. A count that was not a number was left out without a word, and a game that stood still was "flat". Now both end 1. Seen: on the counts of the 40 minutes of run 51543104512, made level: 0; without `geometries`, 1; with the frames stopped, 1.
-- `sound-leak.mjs`. A wrong name ran nothing and ended 0, and what never sounded did not leak. Now it stops, or says SILENT and ends 1. Not proved: the build here was older than the check, and it broke off before either.
+- `sound-leak.mjs`. A wrong name ran nothing and ended 0. And **its "ok calls" had never made a call**: it stops the game's own sound update before the drifter is in his place, so the ears stayed 200 m off, and a call carries 90. Now the ears are set where he stands, and what makes fewer nodes than times it was done is SILENT, and ends 1. Seen: a wrong name, 1; the effects taken out, SILENT; the calls as they were, SILENT. In the running game calls are heard. It could also be red for nothing, when a train whistled as it counted (57 nodes): now it clears away what has ended and counts again. Seen: as it is, lines, calls and stings 0; a leak made on purpose, 1. One run of each.
 - `ending-strip.mjs`. Printed BROKE and ended 0. Now 1. Not seen to fail.
 - `hung.mjs`. With no bodies in the picture nothing was wrong. Now it says so and ends 1. Not seen to fail.
 
@@ -107,7 +107,7 @@ Still open: `unbreak.mjs`, `walks`. When a scene has him it is passed over with 
 
 Run 51543497084, the whole suite on 69201571:
 
-- `game/crowe-length.test.ts`: Crowe's fight takes 160 s on average, and is to take more than 165. The same number here and on GitHub. Mended on `v31/fights` (0c0d0a9f, 74b9a0c8), as its lane says.
+- `game/crowe-length.test.ts`: Crowe's fight takes 160 s on average, and is to take more than 165. The same number here and on GitHub. Mended since by its lane (0c0d0a9f, 74b9a0c8).
 
 - `game/crowe-room.test.ts`, in the merge of 04:13: Crowe never opened. 616cccaf, by which the river bears the foes, lifted him in the test's bare room, which lies under the river's height. Mended in dae8edd1 by its lane; the hall in the game is dry.
 - `game/queen-lift.test.ts`: two tests waited for a thing, and threw if it never came, without an `expect`. Honest, and red under the new rule. They ask aloud now.

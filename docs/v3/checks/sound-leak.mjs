@@ -3,7 +3,7 @@
 // those the browser itself still has. What does not come back leaks.
 // `all`: every kind but the music at once, when a turn in the browser is short.
 //   JUDGE_URL=http://127.0.0.1:5374/ node docs/v3/checks/sound-leak.mjs [sfx loops ..]
-// Ends 1 if a kind of thing leaves more than a node for every ten times it was done, or made none at all.
+// Ends 1 if a kind of thing leaves more than a node for every ten times it was done, or made fewer nodes than times it was done.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { LOOP_NAMES, MUSIC_STATES, SFX_NAMES } from '../../../src/audio/types.ts';
@@ -32,6 +32,8 @@ try {
   await P.open('opening=none&at=228,60&peace', { frames: 20 });
   await P.eval(`(() => { const g = __bc.game, s = g.sound; __bc.audio = s.audio; s.audio.unlock(); g.sound.update = () => {}; s.audio.music('silence'); s.audio.setTrain(null); })()`);
   await sleep(4000);
+  // (the ears where he stands by now: with the game's own update stopped they stayed 200 m off, out of reach of every call)
+  await P.eval('__bc.audio.setListener(__bc.game.player.pos, { x: 1, y: 0, z: 0 }), 1');
   const count = async () => {
     for (let i = 0; i < 3; i++) { await P.send('HeapProfiler.collectGarbage'); await sleep(120); }
     return { js: JSON.parse(await P.eval('__alive()')), has: nodes.size, kinds: [...nodes.values()].reduce((o, k) => ((o[k] = (o[k] ?? 0) + 1), o), {}), stats: JSON.parse(await P.eval('JSON.stringify(__bc.game.sound.stats())')) };
@@ -64,13 +66,25 @@ try {
     else await run(times, every, code);
     await P.eval(`(() => { const a = __bc.audio; a.music('silence'); a.setTrain(null); a.speak(null); a.sting('hold', false); a.setAmbience({ wind: 0, insects: 0, birds: 0, cave: 0, storm: 0 }, true); a.strike(true); })()`);
     await sleep(k === 'nothing' ? 500 : 5000);
-    const now = await count(), js = now.js.n - was.js.n, has = now.has - was.has;
-    const leaks = Math.max(js, has) > Math.max(8, times / 10);
+    let now, js, has, leaks;
+    // (a train that whistles just then is 57 nodes: what is only sounding is gone at the second count, what leaks is not)
+    for (let look = 0; look < 2; look++) {
+      if (look) {
+        // (and what has ended is cleared away by the engine's own update, which nobody calls here)
+        await P.eval('__bc.audio.strike(true), 1');
+        await sleep(2000);
+        await P.eval('__bc.audio.update(0.016), 1');
+        await sleep(500);
+      }
+      now = await count(), js = now.js.n - was.js.n, has = now.has - was.has;
+      leaks = Math.max(js, has) > Math.max(8, times / 10);
+      if (!leaks) break;
+    }
     // (`decode` is not ours: it says why src/audio/decode.ts keeps one context. Chrome kept all of a hundred on 24 Dec 2026)
     if (leaks && k !== 'decode') bad++;
     console.log(`${!leaks ? 'ok   ' : k === 'decode' ? 'known' : 'LEAKS'} ${k} x ${times}: ${js >= 0 ? '+' : ''}${js} held by the script, ${has >= 0 ? '+' : ''}${has} in the browser; voices ${now.stats.voices}, loops ${now.stats.loops}, music ${now.stats.music}${leaks ? '\n        ' + JSON.stringify(Object.fromEntries(Object.entries(now.kinds).map(([w, n]) => [w, n - (was.kinds[w] ?? 0)]).filter(([, n]) => n))) + '\n        ' + Object.entries(now.js.m).map(([w, n]) => [w, n - (was.js.m[w] ?? 0)]).filter(([, n]) => n > 2).sort((x, y) => y[1] - x[1]).slice(0, 7).map(([w, n]) => `${n} ${w}`).join('\n        ') : ''}`);
-    // (what never sounded leaves nothing behind either)
-    if (['sfx', 'loops', 'lines', 'calls', 'music', 'all'].includes(k) && made === before) { bad++; console.log(`SILENT ${k}: not one node was made`); }
+    // (what never sounded leaves nothing behind either. 477 sounds made 12000 nodes, 477 that were none made 57)
+    if (['sfx', 'loops', 'lines', 'calls', 'music', 'all'].includes(k) && made - before < times) { bad++; console.log(`SILENT ${k}: only ${made - before} nodes were made`); }
     was = now;
   }
   const oops = await P.eval('window.__oops ?? ""');
