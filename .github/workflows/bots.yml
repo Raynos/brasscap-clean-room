@@ -41,7 +41,7 @@ jobs:
     timeout-minutes: 90
     strategy:
       fail-fast: false
-      matrix: { quest: "${{ fromJSON(inputs.quests || '[\"05\",\"09\",\"10\",\"11\",\"12\"]') }}" }
+      matrix: { quest: "${{ fromJSON(inputs.quests || '[\"09\",\"12\",\"12b\"]') }}" }
     env:
       JUDGE_URL: http://127.0.0.1:5310/
       JUDGE_CHROME: google-chrome
@@ -59,6 +59,7 @@ jobs:
           Q=${{ matrix.quest }}
           case $Q in
             13+) WHAT="--save=public/chapters/13.json --jump=mq13.3 --also=sq_old_thunder" ;;
+            *b) WHAT="--save=public/chapters/${Q%b}.json --until=mq${Q%b} --fps=120" ;; # (the same again, at 120 frames)
             *) WHAT="--save=public/chapters/$Q.json --until=mq$Q" ;;
           esac
           node tools/bots/run.mjs --nodraw $WHAT --tag=q$Q --minutes=${{ inputs.minutes || '60' }}
