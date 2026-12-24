@@ -41,3 +41,5 @@ export const WAKES = { knocks: [0.08, 1.03, 1.43, 1.83, 2.78], wicks: 3.83, thin
 export const ABOARD = { throw: 0.58, wheels: 2, brake: 8.2, stop: 10.1, hands: 11, pull: 11.62, rear: 13, dust: 13.9, wait: 14.8, end: 16.4 } as const;
 export const RISES = { brakes: 0, swell: 1.2, breach: 2.52, sheets: 3.5, growl: 5.1 } as const;
 export const FALLS = { hit: 0, teeth: 0.23, beams: 1.25, head: 2.3, wave: 3, wash: 5.18, river: 5.35, notes: 6.28 } as const;
+/** After quest 13: where the drifter comes up on Main Street, down it from over their head, and in among them. */
+export const HOMECOMING = { you: { x: 228, z: 110, yaw: Math.PI }, tolls: [0.5, 3.4, 6.3], among: 5.2, end: 9.6 } as const;

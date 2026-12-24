@@ -234,6 +234,19 @@ export const ITEMS: ItemDef[] = [
     id: 'saddlebag_cavalry', name: 'Cavalry Saddlebags', rarity: 'epic', stack: 1, price: latePrice('saddlebag_cavalry'), value: 0, icon: 'saddlebag',
     desc: 'Army issue, double-buckled and deep, found where the army left them or bought off Reed. Eight more slots. Use to fit.',
   }),
+  // ------------------------------------------------------------ what the mare wears (tack.ts)
+  consumable({
+    id: 'tack_red', name: 'Red Trade Blanket', rarity: 'fine', stack: 1, price: 650, value: 0, icon: 'saddlebag',
+    desc: 'Red wool, a green hem and an oiled saddle to go over it. The first thing Reed has hung out in a year. Use to fit.',
+  }),
+  consumable({
+    id: 'tack_line', name: 'Silver-Mounted Rig', rarity: 'rare', stack: 1, price: 2400, value: 0, icon: 'saddlebag',
+    desc: 'Black leather, silver on every buckle, a railroad-green blanket. It came up on the first freight. Use to fit.',
+  }),
+  consumable({
+    id: 'tack_home', name: 'Homecoming Rig', rarity: 'epic', stack: 1, price: 5500, value: 0, icon: 'saddlebag',
+    desc: 'White leather, gold wool and scarlet, sewn by nine pairs of hands on Main Street. Use to fit.',
+  }),
 ];
 
 /** Bag slots each saddlebag upgrade adds when used. */

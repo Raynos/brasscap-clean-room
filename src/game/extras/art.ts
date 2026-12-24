@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { MeshBuilder, shade, type Col } from '../../chars/build';
 import { lanternPost } from '../../world/props/marks';
-import { barrel, crate, wagon, WOOD } from '../../world/props/town';
+import { barrel, cartWheel, crate, wagon, WOOD } from '../../world/props/town';
 
 const BRASS: Col = 0xd6a94e;
 const BRASS_GLOW: Col = [2.4, 1.7, 0.6];
@@ -232,31 +232,6 @@ export function gateModel(): THREE.BufferGeometry {
   return done(m);
 }
 
-/** A longhorn steer at a gallop pose; the lead wears a brass bell. */
-export function steerModel(lead: boolean): THREE.BufferGeometry {
-  const m = new MeshBuilder();
-  const hide: Col = lead ? 0x5a3a26 : 0x8a5a3a;
-  const pale: Col = 0xd8cbb0;
-  m.box(0, 1.0, 0, 0.7, 0.6, 1.5, hide, 0.1);
-  m.box(0, 1.05, -0.2, 0.72, 0.5, 0.5, pale, 0.1);
-  m.box(0, 1.15, 0.9, 0.36, 0.38, 0.5, hide, 0.1);
-  m.box(0, 1.05, 1.15, 0.3, 0.24, 0.12, pale, 0.1);
-  // the horns (the lead has only one)
-  m.rod([0.12, 1.33, 0.85], [0.75, 1.55, 0.8], 0.05, 0.02, 5, 0xe8dcc0, 0.4);
-  if (!lead) m.rod([-0.12, 1.33, 0.85], [-0.75, 1.55, 0.8], 0.05, 0.02, 5, 0xe8dcc0, 0.4);
-  else m.blob(0, 0.78, 0.82, 0.1, 0.1, 0.1, 6, 3, BRASS_GLOW, 0.9);
-  for (const [x, z, a] of [
-    [0.24, 0.55, 0.5],
-    [-0.24, 0.55, -0.3],
-    [0.24, -0.6, -0.4],
-    [-0.24, -0.6, 0.4],
-  ] as const) {
-    m.rod([x, 0.8, z], [x, 0.02, z + a * 0.5], 0.08, 0.06, 5, shade(hide, 0.8), 0);
-  }
-  m.rod([0, 1.2, -0.75], [0, 0.6, -1.05], 0.04, 0.03, 4, hide, 0);
-  return done(m);
-}
-
 /** A US Mail sack. */
 export function sackModel(): THREE.BufferGeometry {
   const m = new MeshBuilder();
@@ -287,6 +262,145 @@ export function seamModel(): THREE.BufferGeometry {
   for (let i = 0; i < 7; i++) {
     const a = i * 0.9;
     m.box(Math.cos(a) * 0.6, 0.45 + Math.sin(i * 1.7) * 0.25, Math.sin(a) * 0.5 + 0.35, 0.08, 0.3, 0.06, silver, 1);
+  }
+  return done(m);
+}
+
+// ------------------------------------------------------------------ what lies by the road (roadside.ts)
+
+/** A peddler's two-wheeled handcart tipped on its nose, one wheel off and lying by it. */
+export function handcartModel(): THREE.BufferGeometry {
+  const m = new MeshBuilder();
+  const red: Col = 0x7a3528;
+  m.push().translate(0, 0.42, 0).rotate(0.34, 0, 0.3);
+  m.box(0, 0, 0, 1.05, 0.07, 1.7, WOOD.grey, 0);
+  for (const x of [-0.52, 0.52]) for (let k = 0; k < 2; k++) m.box(x, 0.14 + k * 0.17, 0, 0.05, 0.15, 1.7, shade(red, 1 - k * 0.14), 0);
+  m.box(0, 0.22, -0.84, 1.05, 0.34, 0.05, shade(red, 0.9), 0);
+  for (const x of [-0.42, 0.42]) m.rod([x, 0, 0.8], [x * 0.9, 0.06, 1.95], 0.035, 0.03, 5, WOOD.raw, 0);
+  m.rod([-0.38, 0.06, 1.9], [0.38, 0.06, 1.9], 0.025, 0.025, 5, WOOD.raw, 0);
+  m.rod([-0.78, -0.08, 0], [0.62, -0.08, 0], 0.035, 0.035, 5, IRON, 0.4);
+  // drawers for pins, one hanging out, and a bolt of blue calico run off down the boards
+  for (let k = 0; k < 3; k++) m.box(-0.3 + k * 0.3, 0.2, -0.6 + (k === 1 ? 0.2 : 0), 0.26, 0.24, 0.36, shade(WOOD.tan, 0.9 + k * 0.08), 0);
+  m.box(0.1, 0.06, 0.5, 0.42, 0.02, 0.95, 0x4a6480, 0);
+  m.push().translate(-0.78, -0.08, 0).rotate(0, 0, 0.1);
+  cartWheel(m, 0.46, WOOD.dark, 8);
+  m.pop();
+  m.pop();
+  m.push().translate(1.25, 0.06, 0.5).rotate(0, 0, Math.PI / 2 - 0.05);
+  cartWheel(m, 0.46, WOOD.dark, 8);
+  m.pop();
+  return done(m);
+}
+
+/** A steer some days dead: down on its side, ribs showing. */
+export function carcassModel(): THREE.BufferGeometry {
+  const m = new MeshBuilder();
+  const hide: Col = 0x6a4632;
+  m.blob(0, 0.26, 0, 0.42, 0.34, 0.82, 9, 5, hide, 0.05);
+  m.blob(0.05, 0.3, 0.62, 0.32, 0.27, 0.4, 8, 4, shade(hide, 0.9), 0.05);
+  m.rod([0.05, 0.26, 0.85], [0.18, 0.16, 1.3], 0.18, 0.13, 7, shade(hide, 0.95), 0.05);
+  m.blob(0.22, 0.15, 1.42, 0.13, 0.13, 0.27, 7, 4, shade(hide, 1.1), 0.05);
+  for (const s of [-1, 1]) m.rod([0.22 + s * 0.08, 0.22, 1.3], [0.22 + s * 0.42, 0.34 + s * 0.06, 1.2], 0.035, 0.012, 5, BONE, 0.3);
+  for (const [z, d] of [[0.55, 0.1], [0.42, -0.12], [-0.5, 0.06], [-0.66, -0.14]] as const) {
+    m.rod([0.3, 0.2, z], [0.82, 0.13, z + d], 0.075, 0.05, 6, shade(hide, 0.85), 0);
+    m.rod([0.82, 0.13, z + d], [1.2, 0.06, z + d * 2.4], 0.045, 0.05, 6, shade(hide, 0.6), 0);
+  }
+  m.blob(0.1, 0.42, -0.05, 0.3, 0.2, 0.42, 8, 4, 0x4a1712, 0.35);
+  for (let k = 0; k < 5; k++) {
+    const z = -0.36 + k * 0.17;
+    m.rod([-0.12, 0.56, z], [0.2, 0.66, z + 0.02], 0.024, 0.022, 5, BONE, 0.2);
+    m.rod([0.2, 0.66, z + 0.02], [0.44, 0.46, z + 0.04], 0.022, 0.014, 5, BONE, 0.2);
+  }
+  m.rod([0, 0.3, -0.8], [0.16, 0.05, -1.25], 0.04, 0.02, 5, shade(hide, 0.7), 0);
+  return done(m);
+}
+
+/** A crate sprung open. */
+export function crateModel(): THREE.BufferGeometry {
+  const m = new MeshBuilder();
+  crate(m, 0, 0, 0, 0.6, 0.2, WOOD.grey);
+  m.box(0.62, 0.03, 0.2, 0.6, 0.03, 0.5, WOOD.tan, 0);
+  return done(m);
+}
+
+/** A black hood let fall, with its red cord. */
+export function hoodModel(): THREE.BufferGeometry {
+  const m = new MeshBuilder();
+  const cloth: Col = 0x342b2a;
+  m.blob(0, 0.06, 0, 0.42, 0.08, 0.34, 9, 3, cloth, 0);
+  m.blob(0.12, 0.17, -0.06, 0.2, 0.15, 0.18, 8, 4, shade(cloth, 1.3), 0);
+  // its mouth, turned out: the red lining
+  m.blob(0.2, 0.16, 0.08, 0.13, 0.1, 0.05, 8, 3, 0x9a3026, 0);
+  m.rod([-0.36, 0.05, 0.14], [0.12, 0.04, 0.46], 0.026, 0.026, 5, 0xa8342a, 0.1);
+  m.rod([0.12, 0.04, 0.46], [0.5, 0.04, 0.26], 0.026, 0.026, 5, 0xa8342a, 0.1);
+  return done(m);
+}
+
+/** A slant-topped counting desk, the book open on it and a candle burnt low. */
+export function ledgerModel(): THREE.BufferGeometry {
+  const m = new MeshBuilder();
+  for (const x of [-0.42, 0.42]) for (const z of [-0.25, 0.25]) m.box(x, 0.45, z, 0.07, 0.9, 0.07, WOOD.dark, 0);
+  m.box(0, 0.24, 0, 0.8, 0.05, 0.46, WOOD.dark, 0);
+  m.push().translate(0, 0.95, 0).rotate(0.2, 0, 0);
+  m.box(0, 0, 0, 1.0, 0.09, 0.64, shade(WOOD.dark, 1.15), 0.1);
+  m.box(0, 0.06, 0, 0.62, 0.03, 0.44, 0x3a1614, 0.1);
+  for (const s of [-1, 1]) {
+    m.push().translate(s * 0.145, 0.085, 0).rotate(0, 0, s * 0.09);
+    m.box(0, 0, 0, 0.28, 0.03, 0.4, 0xd8cba8, 0);
+    for (let k = 0; k < 7; k++) m.box(0, 0.017, -0.15 + k * 0.05, 0.2 - (k % 3) * 0.03, 0.003, 0.012, 0x3a2c22, 0);
+    m.pop();
+  }
+  m.pop();
+  m.cyl(0.4, 0.98, 1.1, -0.2, 0.03, 0.028, 7, 0xe6dcc0, 0.2);
+  m.blob(0.4, 1.14, -0.2, 0.014, 0.035, 0.014, 6, 3, [5, 2.8, 0.8], 0);
+  for (let k = 0; k < 5; k++) m.cyl(-0.4 + (k % 3) * 0.05, 0.99 + k * 0.008, 1.0 + k * 0.008, -0.2 + (k % 2) * 0.05, 0.022, 0.022, 8, BRASS, 0.8);
+  return done(m);
+}
+
+/** Six dinner pails in a row, lids on, on a plank; the last one is open and empty. */
+export function pailsModel(): THREE.BufferGeometry {
+  const m = new MeshBuilder();
+  m.box(0, 0.16, 0, 2.0, 0.06, 0.34, WOOD.grey, 0);
+  for (const x of [-0.8, 0.8]) m.box(x, 0.07, 0, 0.1, 0.14, 0.32, WOOD.dark, 0);
+  for (let k = 0; k < 6; k++) {
+    const x = -0.8 + k * 0.32;
+    const tin = shade(0x8d9294, 0.8 + ((k * 5) % 4) * 0.09);
+    const y = 0.19;
+    m.cyl(x, y, y + 0.24, 0, 0.1, 0.11, 10, tin, 0.55);
+    if (k === 5) {
+      m.cyl(x, y + 0.235, y + 0.242, 0, 0.09, 0.09, 10, 0x1c1a18, 0);
+      m.cyl(x + 0.03, 0, 0.02, 0.36, 0.115, 0.115, 10, tin, 0.55);
+    } else {
+      m.cyl(x, y + 0.24, y + 0.27, 0, 0.115, 0.1, 10, shade(tin, 1.1), 0.55);
+      m.cyl(x, y + 0.27, y + 0.3, 0, 0.022, 0.018, 6, IRON, 0.4);
+    }
+  }
+  return done(m);
+}
+
+/** Two standing stones, a pace apart. */
+export function stonesModel(): THREE.BufferGeometry {
+  const m = new MeshBuilder();
+  m.push().rotate(0.06, 0.3, 0.08);
+  m.cyl(-1.5, -0.3, 1.9, 0, 0.42, 0.22, 6, ROCK, 0);
+  m.pop();
+  m.push().rotate(-0.05, 1.1, -0.1);
+  m.cyl(1.0, -0.3, 1.5, 0.9, 0.46, 0.26, 6, shade(ROCK, 1.1), 0);
+  m.pop();
+  return done(m);
+}
+
+/** A small bird in the air, wings up or down (two poses, shown turn about). */
+export function birdModel(up: boolean, dark: boolean): THREE.BufferGeometry {
+  const m = new MeshBuilder();
+  const c: Col = dark ? 0x2a2622 : 0xc9c2b4;
+  m.blob(0, 0, 0, 0.055, 0.05, 0.14, 6, 4, c, 0);
+  m.blob(0, 0.03, 0.14, 0.036, 0.036, 0.045, 6, 3, shade(c, 0.85), 0);
+  m.poly([[-0.03, 0, -0.1], [0.03, 0, -0.1], [0.07, 0, -0.27], [-0.07, 0, -0.27]], shade(c, 0.8), 0, undefined, true);
+  const y = up ? 0.2 : -0.12;
+  for (const s of [-1, 1]) {
+    m.poly([[s * 0.04, 0.02, 0.09], [s * 0.2, y * 0.6, 0.1], [s * 0.2, y * 0.6, -0.07], [s * 0.04, 0.02, -0.07]], c, 0, undefined, true);
+    m.poly([[s * 0.2, y * 0.6, 0.1], [s * 0.42, y, -0.06], [s * 0.2, y * 0.6, -0.07]], shade(c, 0.75), 0, undefined, true);
   }
   return done(m);
 }

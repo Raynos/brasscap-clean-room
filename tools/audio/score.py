@@ -28,6 +28,7 @@ from pathlib import Path
 import librosa
 import numpy as np
 import soundfile as sf
+from scipy.interpolate import CubicSpline
 from scipy.ndimage import minimum_filter1d, uniform_filter1d
 from scipy.signal import butter, fftconvolve, sosfiltfilt
 
@@ -39,8 +40,15 @@ JOBS = json.loads(Path(__file__).with_name("jobs-music.json").read_text())["jobs
 RATE, FRAME = 32000, 1152
 KBIT = {"base": 96, "drums": 48}
 LUFS = -20.0
+# (takes with more flat peaks than a quiet tune can hide)
+MEND = {"canyon_iron/2", "ending_iron/2"}
+# (a tune on G, C, D and B flat, with hardly a third in it: the scale finder says G major, and it has no B. The four notes are G, B flat, C, D)
+# (and the run out sits between F and B flat major; it has more E flat than E)
+KEYS = {"ending_iron/2": (5, "G minor"), "run_iron/1": (5, "A# major"), "ending_home/1": (-2, "D# major")}
+# (phrases of two bars, where joins after every fourth bar alone are poor)
+PHRASE = {"ending_home/1": 2}
 # who carries the four notes besides the theme: the canyon, the mine, Boot Hill, the count at the end
-KIN = ("sorrow", "hollow", "boothill", "count")
+KIN = ("sorrow", "hollow", "boothill", "count", "home")
 NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 
 
@@ -73,7 +81,7 @@ def beats_of(m, sr):
     return b
 
 
-def loop_of(x, sr, longest=78.0, shortest=60.0):
+def loop_of(x, sr, longest=78.0, shortest=60.0, bars_of=4):
     """Two beats, a whole number of bars apart, with the same music on both sides of each: a minute at least, or it is
     heard as a loop. (The theme's is 53 s, from before that rule: over a minute, the same take joins badly, 0.77 for 0.96.)"""
     m = librosa.resample(x.mean(1), orig_sr=sr, target_sr=22050)
@@ -98,7 +106,7 @@ def loop_of(x, sr, longest=78.0, shortest=60.0):
             continue
         for j in range(i + 32, len(b), 4):
             span = b[j] - b[i]
-            if views[j] is None or span < shortest or span > longest or b[j] > end or (j - i) % 16:
+            if views[j] is None or span < shortest or span > longest or b[j] > end or (j - i) % (4 * bars_of):
                 continue
             (c1, m1, r1), (c2, m2, r2) = views[i], views[j]
             chroma = float((c1 * c2).sum() / (np.linalg.norm(c1) * np.linalg.norm(c2) + 1e-9))
@@ -154,8 +162,23 @@ def plain(k):
     return k.rstrip("~").partition("@")[0]
 
 
+def mended(x):
+    """A peak the model ran flat into full scale (half a thousandth of a second at most) is drawn over the top again, by the curve of the six samples on each side of it."""
+    x = x.copy()
+    for c in x.T:
+        d = np.flatnonzero(np.diff(np.concatenate([[0], (np.abs(c) >= 0.999).astype(int), [0]])))
+        for a, b in zip(d[::2], d[1::2]):
+            if b - a < 2 or a < 6 or b > len(c) - 6:
+                continue
+            t = np.r_[a - 6 : a, b : b + 6]
+            y = CubicSpline(t, c[t])(np.arange(a, b))
+            c[a:b] = np.sign(c[a]) * np.clip(np.abs(y), 1, 1.4)
+    return x
+
+
 def read(k):
     x, sr = sf.read(RAW / f"{plain(k)}.wav", always_2d=True)
+    x = mended(x) if plain(k) in MEND else x
     return played(x, sr, k), sr
 
 
@@ -187,7 +210,8 @@ def look(only):
                 m = librosa.resample(x.mean(1), orig_sr=sr, target_sr=22050)
                 i, tp, lra = lufs(x, sr)
                 key, name, sure = key_of(m, 22050)
-                seen[k] = {"track": track, "loop": loop_of(x, sr), "key": key, "keyname": name, "sure": round(sure, 3), "lufs": i, "peak": tp, "lra": lra, **faults(x, sr)}
+                key, name = KEYS.get(plain(k), (key, name))
+                seen[k] = {"track": track, "loop": loop_of(x, sr, bars_of=PHRASE.get(plain(k), 4)), "key": key, "keyname": name, "sure": round(sure, 3), "lufs": i, "peak": tp, "lra": lra, **faults(x, sr)}
                 cache.write_text(json.dumps(seen, indent=1))
             s = seen[k]
             lp = s["loop"]
@@ -315,7 +339,7 @@ def build(only):
         if d is not None and (d**2).sum() < 0.004 * (x**2).sum():
             d = None
         # (the theme's four notes: nearly alone at its head; in its kin once a turn, where they fit the chords, and not as loud)
-        x = with_signal(x, sr, s, True) if track == "mesa" else with_signal(x, sr, s, True, 1, iron if track == "hollow" else pipe, 0.75) if track in KIN else x
+        x = with_signal(x, sr, s, True) if track == "mesa" else with_signal(x, sr, s, True, 2, up=0.9, notes=3) if track == "lift" else with_signal(x, sr, s, True, 2 if track == "home" else 1, iron if track == "hollow" else pipe, 0.75) if track in KIN else x
         whole, frames = turn(x, sr, lp)
         i, peak, _ = lufs(whole, RATE)
         over = 10 ** ((LUFS - i) / 20) * 10 ** (peak / 20) / 0.89
@@ -410,13 +434,14 @@ def iron(midi, secs, sr, rng):
     return (x + 2.5 * thud) * np.clip(t / 0.002, 0, 1)
 
 
-def signal(key, short, sr, made=None):
+def signal(key, short, sr, made=None, notes=4):
     """The whistle's figure, in a small canyon: long, short, short, long, rising. `key`: semitones from D of its minor key.
+    `notes`: three, and it is broken off before its last.
     `made`: by what (a wooden pipe, or iron: down in the mine it is knocked, all on one note, as the deep crew does)."""
     made = made or pipe
     rng = np.random.default_rng(61)
     out, at = np.zeros(int((8 * short + 2.6) * sr)), 0.0
-    for deg, beats in ((0, 2), (3, 1), (5, 1), (7, 4)):
+    for deg, beats in ((0, 2), (3, 1), (5, 1), (7, 4))[:notes]:
         n = made(74 + key + (0 if made is iron else deg), beats * short * (0.94 if beats > 1 else 0.86), sr, rng)
         a = int(at * sr)
         out[a : a + len(n)] += n[: len(out) - a]
@@ -460,10 +485,10 @@ def room_for(x, sr, lp, key, short, times=2):
     return sorted((t, round(f, 2)) for f, t in got)
 
 
-def with_signal(x, sr, s, say=False, times=0, made=None, up=1.1):
+def with_signal(x, sr, s, say=False, times=0, made=None, up=1.1, notes=4):
     """The take with the figure laid into its loop: the four notes nearly alone to begin with, as the theme was chosen by; or `times` where it fits best."""
     x, short = x.copy(), pace(s["loop"])
-    y = signal(s["key"], short, sr, made)
+    y = signal(s["key"], short, sr, made, notes)
     first = not times
     for t, fit in [(s["loop"]["a"] / sr, 0)] if first else room_for(x, sr, s["loop"], s["key"], short, times):
         a = int(t * sr)

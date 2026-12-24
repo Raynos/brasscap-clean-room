@@ -22,10 +22,10 @@ it('has something for every occasion, and keeps the duel and the wins in code', 
   expect(CUES.victory.track).toBeNull();
 });
 
-it('has every recorded track whole, over a minute long but for the theme, and under a name no pack of effects has', () => {
+it('has every recorded track whole, over a minute long but for the theme and the two quiet ones of the ending, and under a name no pack of effects has', () => {
   const packs = new Set(Object.values(BANK.packs).map((p) => p.file));
   for (const [name, t] of Object.entries(SCORE.tracks)) {
-    if (name !== 'mesa') expect((t.frames * 1152) / 32000, name).toBeGreaterThanOrEqual(60);
+    if (!['mesa', 'hum', 'dark'].includes(name)) expect((t.frames * 1152) / 32000, name).toBeGreaterThanOrEqual(60);
     for (const f of [t.base, (t as { drums?: typeof t.base }).drums]) {
       if (!f) continue;
       expect(packs.has(f.file), f.file).toBe(false);

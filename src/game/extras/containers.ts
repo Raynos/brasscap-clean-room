@@ -60,7 +60,7 @@ export class Containers {
   }
 
   private available(def: ContainerDef): boolean {
-    return !def.pending || !!(this.g as unknown as Record<string, unknown>)[def.pending];
+    return !def.ifFlag || !!this.g.state.getFlag(def.ifFlag);
   }
 
   isClosed(id: string): boolean {
@@ -92,7 +92,7 @@ export class Containers {
         kind: 'pickup',
         priority: 0.1,
         enabled: () => b.closed,
-        use: () => (kind.open === 'blast' ? this.locked(b) : this.open(b.def.id)),
+        use: () => (kind.open === 'blast' ? this.locked(b) : b.def.key && !this.g.state.getFlag(b.def.key) ? this.shutFast(b) : this.open(b.def.id)),
       });
     }
     this.setClosed(b, this.ready(b.def));
@@ -102,6 +102,17 @@ export class Containers {
     b.closed = closed;
     this.shut.get(b.def.kind)!.show(b.shut, closed);
     this.opened.get(b.def.kind)!.show(b.open, !closed);
+  }
+
+  private shutFast(b: Box): void {
+    bus.emit('toast', { text: 'Locked. Somebody has the key.', kind: 'info' });
+    this.g.sound.cue('door', b.pos, 0.6);
+  }
+
+  /** Its flag was set by somebody else (what was in it has been given away): it stands open. */
+  settle(id: string): void {
+    const b = this.boxes.find((x) => x.def.id === id);
+    if (b?.placed) this.setClosed(b, this.ready(b.def));
   }
 
   private locked(b: Box): void {

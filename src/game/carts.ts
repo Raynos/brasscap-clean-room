@@ -115,7 +115,6 @@ export class Carts implements System {
     m.blob(0.18, 0.5, 0.42, 0.14, 0.09, 0.16, 5, 2, 0x6a5a52, 0);
     m.blob(-0.2, 0.49, -0.44, 0.12, 0.08, 0.12, 5, 2, 0x9a9aa8, 0.4);
     const hullMesh = new THREE.Mesh(m.geometry(), rideMaterial());
-    hullMesh.frustumCulled = false;
     this.tub.add(hullMesh);
 
     // ---- four wheels that turn
@@ -134,7 +133,6 @@ export class Carts implements System {
         const wheel = new THREE.Mesh(wheelGeo, rideMaterial());
         wheel.position.set(sx * 0.305, 0.2, sz * 0.48);
         wheel.scale.x = sx;
-        wheel.frustumCulled = false;
         this.tub.add(wheel);
         this.wheels.push(wheel);
       }

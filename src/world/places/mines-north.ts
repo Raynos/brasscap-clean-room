@@ -126,7 +126,8 @@ function ladder(m: MeshBuilder, a: V3, b: V3, nx: number, nz: number, w = 0.46):
 
 /**
  * A solid flight of steps climbing along local +z from (x, y, z). Returns its run. `rail`: the side with a hand rail
- * to look at, or 'held': one on both sides that stops a body too, for a flight with a drop beside it.
+ * to look at, or 'held': one on both sides that stops a body too, for a flight with a drop beside it
+ * (that one has no legs either: the floor is storeys below, and they ended in the air).
  */
 function flight(d: Dresser, x: number, y: number, z: number, yaw: number, rise: number, width = 1.3, rail: -1 | 0 | 1 | 'held' = 1, seed = 1): number {
   const n = Math.ceil(rise / 0.25);
@@ -137,7 +138,7 @@ function flight(d: Dresser, x: number, y: number, z: number, yaw: number, rise: 
     z,
     yaw,
     (m) => {
-      steps(m, n, RISE, RUN, width, rail === 'held' ? 2 : rail, seed);
+      steps(m, n, RISE, RUN, width, rail === 'held' ? 2 : rail, seed, rail !== 'held');
     },
     y,
   );

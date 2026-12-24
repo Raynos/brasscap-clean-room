@@ -780,7 +780,8 @@ export class Hud {
     // are what it needs to know.
     const msg = this.messages;
     msg.tick(dt, {
-      talk: !!g.rpg?.panels.isOpen, fight: (g.mobs?.inCombat ?? 0) > 0,
+      // (and nothing is said over a boss's own shot: it waits, as for a talk)
+      talk: !!g.rpg?.panels.isOpen || !!g.bossStage?.quiet, fight: (g.mobs?.inCombat ?? 0) > 0,
       // CSS animations run even while the GPU is preparing its first frame.
       holdBanners: g.player.mode !== 'dead' && (this.boot.isConnected || g.story?.page.coversBanner ||
         (!!g.story?.opening.on && (g.story.opening.waitingForCue || !!g.mobs?.focus))),

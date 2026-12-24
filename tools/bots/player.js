@@ -195,7 +195,7 @@
         const len = k & 1 ? 1.414 : 1;
         // off the edges where there is a middle, and no drops for choice
         const fall = N.ys[i] - N.ys[j];
-        go(j, len * (sides < 8 ? 1.7 : 1) + (N.hop[i] & (1 << k) ? 4 : 0) + (fall > 1 ? 3 + fall * 2 : 0));
+        go(j, len * (sides < 8 ? 1.7 : 1) + (N.hop[i] & (1 << k) ? 9 : 0) + (fall > 1 ? 3 + fall * 2 : 0));
       }
       for (const w of N.ways.get(i) ?? []) if (!locked(w)) go(w.to, w.cost, w);
     }
@@ -311,6 +311,16 @@
     return false;
   };
   /** One beat of a fight with `m`: eye on it, off the line of a blow, hit it. */
+  /** What his body and his hands are at, and where a foe is from him: for the log, when nothing he does tells. */
+  const hands_ = () => {
+    const q = g.player, c = g.combat, e = g.state.save.equipped;
+    return `mode ${q.mode} ghost ${!!q.ghost} grounded ${q.grounded} stance ${c.stance} busy ${!!c.busy} loading ${!!c.loading} ${c.gunSlot} ${e[c.gunSlot]} clips ${JSON.stringify(c.clips)} hp ${f0(g.state.hp)} heal ${tonics()} scene ${!!g.story.director.scene} page ${document.querySelector('.page.open, dialog[open]')?.id ?? ''} marks ${offMarks.on ?? 0}`;
+  };
+  const spot = (m) => {
+    const p = pl(), k = m.center(new THREE.Vector3()), e = g.gfx.camera.position, d = k.clone().sub(e), far = d.length();
+    const w = g.physics.shot(e, d.clone().normalize(), far);
+    return `he ${p.toArray().map((v) => v.toFixed(1))} foe ${m.wpos.toArray().map((v) => v.toFixed(1))} ${m.wpos.distanceTo(p).toFixed(1)} m, eye ${e.toArray().map((v) => v.toFixed(1))}, ${sees(m) ? 'seen' : 'hidden'}, a shot from the eye ${w ? `ends at ${w.dist.toFixed(1)} of ${far.toFixed(1)} m` : 'goes through'}, targetable ${m.targetable} hp ${f0(m.hp)} of ${m.maxHp}`;
+  };
   const beat = (m, o = {}) => {
     if ((m.def.boss || m.def.elite) && secs() - (P.tick ?? -9) > 1) {
       P.tick = secs();
@@ -361,7 +371,7 @@
         hands.tap('ranged');
       }
       if (Math.random() < 0.03) side = -side;
-      const k = !line || d > (coach ? 6 : 22) ? 1 : d < (coach ? 3 : 6) ? -1 : 0;
+      const k = !line || (o.close && d > 1.6) || d > (coach ? 6 : 22) ? 1 : d < (coach ? 3 : 6) ? -1 : 0;
       let [wx, wz] = [dz * side * 0.6 + dx * k, -dx * side * 0.6 + dz * k];
       if (!safe(wx, wz)) (side = -side), ([wx, wz] = [dz * side * 0.6, -dx * side * 0.6]);
       if (safe(wx, wz)) push(wx, wz, 0.8);
@@ -384,10 +394,13 @@
     let on = { uid: -1, hp: 0, t: 0 };
     while (secs() - t0 < max && !g.state.dead) {
       await sleep(20); // every turn gives the page a frame, whatever below comes back at once
+      // (a drink, also while he looks for a line on somebody: with nobody to strike he forgot it, and was shot dead with ten in the bag)
+      if (g.state.hp < g.state.maxHp * 0.55) hands.tap('heal');
       // (the Deacon goes down the well at his last third, and is not to be hurt till he is followed)
       const well = g.rpg.interact.get('deacon_well');
       if (well?.enabled?.()) {
-        await goto(well.pos, 2.4, { max: 40, until: () => picked()?.id === 'deacon_well' || !well.enabled() });
+        // (at a run, past whoever is about: a walk stops for them, and to stop for them is to come back here, for good)
+        await goto(well.pos, 2.4, { run: true, max: 40, until: () => picked()?.id === 'deacon_well' || !well.enabled() });
         await press((x) => x.id === 'deacon_well');
         continue;
       }
@@ -424,13 +437,14 @@
         // (under the boards she stands on: up to her, by whatever way there is)
         log(`goes up to ${m.def.id}: she is ${f0(m.wpos.y - pl().y)} m up`);
         still();
-        await goto(() => (m.dead ? null : { x: m.wpos.x, y: m.wpos.y, z: m.wpos.z }), 3, { run: true, max: 40, dy: 1.6 });
+        await goto(() => (m.dead ? null : { x: m.wpos.x, y: m.wpos.y, z: m.wpos.z }), 3, { run: true, max: 40, dy: 1.6, foe: m });
         on.t = secs();
         continue;
       }
       else if (secs() - on.t > 12 && !m.def.boss && !g.train.riding) {
         shy.set(m.uid, secs() + 45);
         log(`lets ${m.def.id} be: 12 s and not a scratch (${f0(m.wpos.y - pl().y)} m up)`);
+        log(`  ${hands_()} | ${spot(m)}`);
         // A man under the bridge can be within four metres. Then left()
         // deliberately keeps him in the fight. Give the frame back before
         // picking again, or neither of us can take another step.
@@ -442,12 +456,13 @@
       if (blind > 14) {
         blind = 0;
         still();
-        await goto(() => (m.dead ? null : under(m)), 3, { run: true, max: 6, dy: 4, until: () => m.dead || sees(m) });
+        await goto(() => (m.dead ? null : under(m)), 3, { run: true, max: 6, dy: 4, until: () => m.dead || sees(m), foe: m });
         if (!m.dead && !sees(m)) shy.set(m.uid, secs() + 30);
         await sleep(60);
         continue;
       }
-      beat(m);
+      // (four seconds of shots into the rail he stands behind: go to him)
+      beat(m, { close: secs() - on.t > 4 });
       await sleep(70);
     }
     still();
@@ -624,6 +639,16 @@
           }
           continue;
         }
+        // (nor for a bag that fell where nobody can walk)
+        if (o.bag && blocked >= 2) return log(`a bag lies out of reach at ${f0(to.x)},${f0(to.y)},${f0(to.z)}`), still(), false;
+        // (after a foe with no floor of the map's under it: that is no reason to press Unstuck. Its name, and on with the errand)
+        if (o.foe && blocked >= 2 && near(pl(), 3, 2.5) >= 0) {
+          const m = o.foe;
+          const seen = g.physics.lineOfSight(new THREE.Vector3(pl().x, pl().y + 1.5, pl().z), m.center(new THREE.Vector3()));
+          log(`no way on foot to ${m.def.id} at ${m.wpos.x.toFixed(1)},${m.wpos.y.toFixed(1)},${m.wpos.z.toFixed(1)} (${m.burrowed ? 'burrowed, ' : ''}${seen ? 'seen' : 'not seen'}, floor under it ${g.physics.groundY(m.wpos.x, m.wpos.y + 0.6, m.wpos.z, 30).toFixed(1)}): from ${f0(pl().x)},${f0(pl().y)},${f0(pl().z)}`);
+          shy.set(m.uid, secs() + 45);
+          return still(), false;
+        }
         if (++blocked === 3 && near(pl(), 3, 2.5) < 0) {
           await unstick('nowhere to walk to from here');
           continue;
@@ -695,6 +720,12 @@
             for (let k = i; k < Math.min(path.length, i + 3); k++) N.bad.set(path[k].n, (N.bad.get(path[k].n) ?? 0) + 12);
             break;
           }
+        }
+        // (what it wants and cannot, for whoever reads the log)
+        if (!P.rest || flat(P.rest.at, pl()) > 1.5) P.rest = { at: pl().clone(), t: secs() };
+        else if (secs() - P.rest.t > 12) {
+          P.rest = null;
+          log(`gets no further at ${pl().x.toFixed(1)},${pl().y.toFixed(1)},${pl().z.toFixed(1)}: to spot ${i} of ${path.length} at ${q.x},${q.y.toFixed(1)},${q.z}, ${stair ? 'as a stair' : 'on the flat'}, ${g.player.mode}, ${g.player.grounded ? 'on its feet' : 'in the air'}, goal ${f0(to.x)},${f0(to.y)},${f0(to.z)}`);
         }
         if (typeof goal === 'function' && secs() - planned > 2.5) break;
         await sleep(50);
@@ -906,10 +937,10 @@
       if (aggro().length) await fight();
       if (at(id) !== oi) break; // the eighth man releases the bay, not a trip back for loot
       await loot();
-      const m = foes(70).filter(is).sort((a, b) => a.wpos.distanceTo(pl()) - b.wpos.distanceTo(pl()))[0];
+      const m = foes(70).filter((x) => is(x) && !left(x)).sort((a, b) => a.wpos.distanceTo(pl()) - b.wpos.distanceTo(pl()))[0];
       if (m) {
         const seen = () => m.dead || m.gone || (m.wpos.distanceTo(pl()) < 24 && sees(m));
-        const ok = await goto(() => (m.dead ? null : under(m)), 5, { until: seen, max: 60, dy: 6 });
+        const ok = await goto(() => (m.dead ? null : under(m)), 5, { until: seen, max: 60, dy: 6, foe: m });
         for (let t = 0; t < 400 && !m.dead && !m.gone && !g.state.dead && at(id) === oi && (sees(m) || t < 20); t++) {
           beat(m);
           await sleep(70);
@@ -921,7 +952,7 @@
       // one asleep in the ground: its dust shows where, and walking over it brings it up
       const low = g.mobs.list.filter((x) => x.burrowed && !x.dead && !x.gone && is(x) && x.wpos.distanceTo(pl()) < 40).sort((a, b) => a.wpos.distanceTo(pl()) - b.wpos.distanceTo(pl()))[0];
       if (low) {
-        await goto(() => ({ x: low.wpos.x, y: low.wpos.y, z: low.wpos.z }), 1.5, { until: () => !low.burrowed || low.dead || low.aggro, max: 40, dy: 6 });
+        await goto(() => ({ x: low.wpos.x, y: low.wpos.y, z: low.wpos.z }), 1.5, { until: () => !low.burrowed || low.dead || low.aggro, max: 40, dy: 6, foe: low });
         await sleep(600);
         if (low.burrowed && !low.aggro && k++ > 6) return stall(`${low.def.id} will not come up`), false;
         continue;
@@ -975,7 +1006,7 @@
     const bags = (g.pickups.bags ?? []).filter((b) => b.live && flat(b.group.position, pl()) < 22 && Math.abs(b.group.position.y - pl().y) < 3);
     for (const b of bags.slice(0, 4)) {
       if (aggro().length) return;
-      await goto({ x: b.group.position.x, y: b.group.position.y, z: b.group.position.z }, 0.8, { max: 8, until: () => !b.live });
+      await goto({ x: b.group.position.x, y: b.group.position.y, z: b.group.position.z }, 0.8, { max: 8, until: () => !b.live, bag: true });
     }
   };
   const useProp = async (key, reach = 1.4) => {
@@ -1462,14 +1493,21 @@
           let asked = secs();
           const moved = { x: 1e9, z: 1e9, hx: 1e9, hz: 1e9, told: 0 };
           for (let t = 0; t < 700 && at(id) === oi; t++) {
+            // (a scene that has played is not one that will not start)
+            const from = secs();
             await scenes();
+            // (nor is a snake on the way)
+            if (secs() - from > 1 || aggro().length) asked = secs();
             // (a walk of a hundred and fifty metres is no stall while either of the two gets on)
             if (n) {
               if (Math.hypot(pl().x - moved.x, pl().z - moved.z) > 1.5 || Math.hypot(n.pos.x - moved.hx, n.pos.z - moved.hz) > 1.5) (asked = secs()), Object.assign(moved, { x: pl().x, z: pl().z, hx: n.pos.x, hz: n.pos.z });
               if (secs() - moved.told > 5) (moved.told = secs()), log(`with ${who}: I at ${pl().x.toFixed(1)},${pl().z.toFixed(1)}, he at ${n.pos.x.toFixed(1)},${n.pos.z.toFixed(1)}, ${flat(n.pos, pl()).toFixed(1)} m apart`);
             }
             // (whoever leads the way has gone on: after them)
-            if (n && !g.story.director.scene && flat(n.pos, pl()) > 3.5) await goto(() => ({ x: n.pos.x, y: n.pos.y, z: n.pos.z }), 2.5, { max: 60, until: () => g.story.director.scene });
+            if (n && !g.story.director.scene && flat(n.pos, pl()) > 3.5) {
+              await goto(() => ({ x: n.pos.x, y: n.pos.y, z: n.pos.z }), 2.5, { max: 60, until: () => g.story.director.scene });
+              if (Math.hypot(pl().x - moved.x, pl().z - moved.z) > 1.5) asked = secs();
+            }
             if (!g.story.director.scene && secs() - asked > 15) {
               const m = g.mobs.list.filter((x) => x.aggro && !x.dead).map((x) => `${x.def.id} ${f0(x.wpos.distanceTo(pl()))} m`);
               stall(`${key} will not start (${g.player.mode}, ${g.player.grounded ? 'standing' : 'off the ground'}, panel ${g.rpg.panels.isOpen}, after me: ${m.join(', ') || 'nobody'})`);
@@ -1538,9 +1576,22 @@
     if (taps.length > 40) taps.shift();
     return tap0(a);
   };
-  bus.on('player:damaged', (e) => taps.push([`HIT ${e.source} ${f0(e.amount)}`, secs()]));
+  let jump = null;
+  let leapt = 0;
+  bus.on('player:damaged', (e) => {
+    // (which blow it was, too: whoever of that name is in the middle of one)
+    const m = g.mobs.list.find((x) => x.def.id === e.source && x.cur);
+    taps.push([`HIT ${e.source}${m ? ` (${m.cur.name ?? m.cur.id ?? m.cur.kind}${m.cur.move ? ` ${m.cur.move}` : ''})` : ''} ${f0(e.amount)}`, secs()]);
+  });
   setInterval(() => {
     const v = g.train.riding;
+    // (asked to: over the side once on this step, to see what the game does about it)
+    if (jump && v && P.now === jump && secs() - P.since > 25 && g.player.mode === 'move' && g.player.grounded && !g.story.playing) {
+      jump = null;
+      leapt = secs();
+      log(`over the side at ${P.now}, on purpose`);
+      g.player.launch(Math.cos(v.yaw) * 9, 5, -Math.sin(v.yaw) * 9, 0.6);
+    } else if (leapt && secs() - leapt > 1.2 && (v || secs() - leapt > 40)) (log(`${v ? 'back aboard' : 'still off the train'} ${f0(secs() - leapt)} s after, health ${f0(g.state.hp)} of ${f0(g.state.maxHp)}`), (leapt = 0));
     if (v) {
       const l = g.train.toLocal(v, pl(), new THREE.Vector3());
       trail.push(`${g.train.vehicles.indexOf(v)}:${l.x.toFixed(1)},${l.y.toFixed(1)},${l.z.toFixed(1)} ${g.player.mode}`);
@@ -1554,6 +1605,7 @@
 
   P.start = async (o = {}) => {
     const giveUp = o.giveUp ?? 900;
+    jump = o.jump || null;
     // the game's own tables, bundled beside the page by serve.sh
     P.data = await import('/.shots/data.js');
     const { SPAWNS, DUNGEON_SPAWNS, LOOT, ENEMIES } = P.data;

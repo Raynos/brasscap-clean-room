@@ -130,6 +130,26 @@ const built = Fn(([gloss]: any) => {
   const where = smoothstep(0.54, 0.66, texture(c, q.div(7.3).add(0.63)).r);
   const stone = float(1).sub(D.r.mul(where).mul(0.3)).mul(float(1).add(D.g.sub(0.5).mul(0.22).mul(where.mul(0.8).add(0.2))));
   out.assign(mix(out, stone.mul(float(1).add(runs.mul(0.6))), stoneK));
+  // (a bed of broken stone, the railway's: three sizes of angular stones over one another, each a tone of its own with its
+  // faces and its shadow. Bare, the stone between the ties was a sheet of felt; drawn as one net of cells, crazy paving)
+  If(g4.y.greaterThan(0.75), () => {
+    const sun = normalize(air.sunDir.xz);
+    const near = fall(8, 20, length(positionWorld.sub(cameraPosition))).toVar();
+    const far = texture(d, q.div(1.05)).g.sub(0.5).mul(0.45).add(0.92).toVar();
+    const bed = far.mul(near.mul(-0.45).add(1)).toVar(); // (between them the dark grit under them)
+    If(near.greaterThan(0.002), () => {
+      for (const [cell, turn, seed] of [[0.1, 0.4, 3], [0.135, 1.3, 17], [0.18, 2.2, 29]] as const) {
+        const st = stoneAt(p.xz, sun, cell, turn, seed, float(1));
+        bed.mulAssign(st.dark.mul(near).mul(-0.45).add(1));
+        bed.assign(mix(bed, st.tone.mul(0.55).add(0.72).mul(dot(st.lean, sun).mul(0.8).add(1)), st.cover.mul(near)));
+      }
+    });
+    out.assign(bed);
+  }).ElseIf(g4.y.greaterThan(0.25), () => {
+    // (dust heaped by the wind: the ground's own tooth, a little finer)
+    const lump = (p: any) => texture(c, p.div(1.1)).b.mul(0.6).add(texture(c, p.div(0.53).add(0.3)).g.mul(0.4));
+    out.assign(lump(q).sub(lump(q.add(vec2(0.012, 0.01)))).mul(1.5).add(1));
+  });
   });
   return out;
 });
@@ -639,6 +659,8 @@ export function terrainNode(): THREE.Material {
     const w = float(0).toVar();
     const street = onStreet(wp).toVar();
     let own: any;
+    /** How far the ground here is broken rock on a slope: no mud cracks and no river pebbles lie on that. */
+    const scree = float(0).toVar();
     If(loose, () => {
     // flats: sand by country
     const sand = mix(srgb(140, 104, 96), srgb(186, 118, 78), smoothstep(40, 105, wp.y)).toVar();
@@ -796,6 +818,7 @@ export function terrainNode(): THREE.Material {
     // (by the facet more than by the rounded slope: where a cone meets the flat that one says level half way up it)
     const leans = mix(up, n.y, 0.65).toVar();
     const rubble = smoothstep(0.36, 0.5, leans).mul(fall(0.84, 0.93, leans)).mul(smoothstep(0.02, 0.2, flatness)).mul(step(vMat, 1.5)).mul(smoothstep(0.05, 0.3, skyVis)).toVar();
+    scree.assign(rubble);
     If(rubble.greaterThan(0.01), () => {
       const from = texture(strata, vec2(0.5, yy.add(16).div(512))).level(6).rgb.toVar();
       const wide = fall(120, 420, gd).toVar();
@@ -911,16 +934,33 @@ export function terrainNode(): THREE.Material {
     });
     If(up.greaterThan(0.8).and(gd.lessThan(STONES)).and(vMat.lessThan(3.5)), () => {
       const st = stone(8, 0, 0.005).mul(patch.mul(0.75).add(0.25)).add(cobble).add(stone(5.1, 0.27, 0.006).mul(patch)).toVar();
-      If(near.greaterThan(0.001), () => {
-        st.addAssign(stone(2.7, 0.41, 0.006).mul(near));
+      // (the smallest, till the grit under one's boots takes over from them)
+      const small = near.mul(smoothstep(6, 11, gd)).toVar();
+      If(small.greaterThan(0.001), () => {
+        st.addAssign(stone(2.7, 0.41, 0.006).mul(small));
       });
-      st.mulAssign(quiet.mul(flatness).mul(level).mul(lie).mul(stonesOf(own)).mul(1.6).mul(fall(STONES * 0.6, STONES, gd)));
+      st.mulAssign(quiet.mul(float(1).sub(scree.mul(0.85))).mul(flatness).mul(level).mul(lie).mul(stonesOf(own)).mul(1.6).mul(fall(STONES * 0.6, STONES, gd)));
       const grey = dot(alb, vec3(0.3, 0.5, 0.2));
       // (a stone in the road wears the road's own dust: grey, the evening's violet made it a lilac spot)
       const pale = mix(vec3(grey).mul(vec3(1.12, 1.04, 0.96)).add(0.03), alb.mul(1.22), w.mul(0.75));
       alb.assign(mix(alb, pale, clamp(st.x, 0, 1).mul(0.7)));
       alb.mulAssign(float(1).sub(clamp(st.y, 0, 1).mul(0.25)));
       alb.mulAssign(float(1).add(clamp(st.z, 0, 0.5).mul(0.9)).sub(clamp(st.w, 0, 0.5).mul(0.9)));
+    });
+    // Under one's boots the earth has a tooth: lumps with a lit side, and here and there a run of broken grit, each piece
+    // with its faces and its shadow. (Where people stop to talk there was a blur with flat spots on it.)
+    If(gd.lessThan(11).and(up.greaterThan(0.82)).and(vMat.lessThan(3.5)), () => {
+      const k = fall(6, 11, gd).mul(flatness).mul(lie).mul(level).mul(float(1).sub(scree)).toVar();
+      const lump = (p: any) => dot(N(p.div(0.95)).gb, vec2(0.4, 0.6));
+      const run = patch.mul(w.mul(-0.45).add(1)).toVar();
+      // (rough where the grit lies, trodden smoother between: all of one roughness it was orange peel)
+      alb.mulAssign(lump(wp.xz).sub(lump(wp.xz.add(sunXZ.mul(0.016)))).mul(run.mul(1.1).add(0.6)).mul(k).add(1));
+      If(run.greaterThan(0.02), () => {
+        const st = stoneAt(wp.xz, sunXZ, 0.12, 0.5, 71, run.mul(0.6));
+        const on = st.cover.mul(k).toVar();
+        alb.mulAssign(st.dark.mul(k).mul(-0.42).add(1));
+        alb.assign(mix(alb, alb.mul(mix(vec3(0.72, 0.68, 0.74), vec3(1.26, 1.24, 1.2), st.tone)).mul(dot(st.lean, sunXZ).mul(0.9).add(1)), on));
+      });
     });
     If(near.greaterThan(0.001).and(up.greaterThan(0.82)), () => {
       const fleck = D(wp.xz.div(6)).a.sub(0.5).mul(0.2).mul(near);
@@ -935,7 +975,7 @@ export function terrainNode(): THREE.Material {
     // (by the rounded slope: asked of the facet, a triangle that leans over a rim had half of them and its neighbour all,
     // and lay on the slickrock like a sheet of glass. Only where the facet itself is a wall are there none)
     const lies = smoothstep(0.62, 0.86, sn.y).mul(smoothstep(0.3, 0.5, n.y));
-    groundMarks(own, wp, alb, glossV, D, flatness.mul(lies).mul(float(1).sub(street)).toVar(), w, gd);
+    groundMarks(own, wp, alb, glossV, D, flatness.mul(lies).mul(float(1).sub(street)).mul(float(1).sub(scree)).toVar(), w, gd);
     });
     If(street.greaterThan(0.004), () => {
       alb.assign(streetMarks(wp, alb));

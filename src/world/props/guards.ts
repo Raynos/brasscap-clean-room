@@ -14,7 +14,7 @@ import { GROUPS_RAIL } from '../../physics/physics';
 import type { Dresser } from '../dress';
 import { RAILS, type RailKind, type RailSegment } from '../rails-data';
 import { HAND_RAILS } from '../rails-hand';
-import { UNBUILT } from '../rails-logic';
+import { clearOfDecks, UNBUILT } from '../rails-logic';
 import { baulk, endGrain, quad, rope, type V3 } from './joinery';
 import { bedColour, rock } from './nature';
 
@@ -137,13 +137,15 @@ function inside(c: Ctx): number {
 }
 
 /**
- * How far under a point of the line a post goes: a foot into the ground, and where the line runs straight over a dip or
- * the shoulder of a slope, down to it. (With one length for all, some stood with their cut feet in the air.)
+ * How far under a point of the line a post goes that would stand `deep` in level ground, when the line is `drop` over the
+ * land there: down to it, where the line runs straight over a dip or the shoulder of a slope. (With one length for all,
+ * some stood with their cut feet in the air.) Past a cliff's edge the land is a canyon's floor, and no post goes to that.
  */
-function foot(c: Ctx, p: V3, deep: number): number {
-  const drop = p[1] + c.mid[1] - c.d.ground.heightAt(p[0] + c.mid[0], p[2] + c.mid[2]);
+export function footDepth(drop: number, deep: number): number {
   return drop > 0.02 && drop < 2.6 ? drop + deep : deep;
 }
+
+const foot = (c: Ctx, p: V3, deep: number): number => footDepth(p[1] + c.mid[1] - c.d.ground.heightAt(p[0] + c.mid[0], p[2] + c.mid[2]), deep);
 
 /** A post on the line at p: sawn square, dark at the foot where the damp is, its cut top pale. */
 function post(c: Ctx, p: V3, w: number, h: number, k: number): void {
@@ -578,7 +580,11 @@ function build(d: Dresser, segs: readonly RailSegment[], i: number, mid: V3, alo
  * the same collider here.
  */
 export function buildGuards(d: Dresser): void {
-  for (const s of HAND_RAILS) d.guard(s.a, s.b);
+  // (what lies over a bridge's deck is neither solid nor drawn: rails-logic.ts `clearOfDecks`)
+  for (const h of HAND_RAILS) {
+    const s = clearOfDecks(h);
+    if (s) d.guard(s.a, s.b);
+  }
   // ?natoff=guards leaves them bare, as scatter.ts leaves a layer unsown: the before picture, and what they cost
   if (typeof location !== 'undefined' && (new URLSearchParams(location.search).get('natoff') ?? '').split(',').includes('guards')) return;
   // a far stone for the rims that stand alone (see `apart`): one block, long the way its line runs
@@ -595,5 +601,7 @@ export function buildGuards(d: Dresser): void {
     200,
     { far: true, source: 'guards' },
   );
-  dressGuards(d, [...RAILS.filter((s) => !UNBUILT.has(s.id)), ...HAND_RAILS], LEFT_BARE);
+  const all = [...RAILS.filter((s) => !UNBUILT.has(s.id)), ...HAND_RAILS];
+  const over = all.filter((s) => !clearOfDecks(s)).map((s) => s.id);
+  dressGuards(d, all.map((s) => clearOfDecks(s) ?? s), new Set([...LEFT_BARE, ...over]));
 }

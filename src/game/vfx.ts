@@ -742,6 +742,13 @@ export class Vfx {
     if (kind) this.burst(at, grit);
   }
 
+  /** What a herd throws up behind it: a few slow cuts the size of a steer. `k`: how hard they run, 0..1. */
+  trample(at: THREE.Vector3, k: number): void {
+    // (paler than the ground it comes from: of its own colour it did not show, sand on sand)
+    const l = 0.5 + 0.75 * fxLight.value;
+    this.burst(at, { shape: 'dust', n: 7, speed: [0.5, 1.4 + 1.6 * k], dir: up, cone: 1.2, life: [1.1, 2], size: [0.5 + 0.3 * k, 0.8 + 0.5 * k], grow: 2, color: [l, 0.63 * l, 0.36 * l], alpha: 0.42 + 0.26 * k, drag: 1.3, spread: 1.6, up: 0.8, gravity: -0.12 });
+  }
+
   sparks(at: THREE.Vector3, dir: THREE.Vector3, n = 8): void {
     this.burst(at, { shape: 'spark', n, speed: [2.2, 7], dir, cone: 1.22, life: [0.12, 0.34], size: [0.085, 0.24], color: [7, 2.8, 0.41], add: true, gravity: 15, drag: 1.4, up: 1.4 });
   }
@@ -845,6 +852,16 @@ export class Vfx {
     this.mark('scuff', _p0, dir, big ? 1.6 : 1.2, 8, 1);
   }
 
+  /**
+   * What a maul adds to a hit: a short broad star square to the eye where it landed, and a ring of the
+   * blow going out along the ground. (The streak of `hit` lies along the swing, and a maul's swing is
+   * straight away from the eye: the heaviest blow in the game showed the least.) `feet`: the ground under them.
+   */
+  thump(at: THREE.Vector3, feet: THREE.Vector3): void {
+    this.star(at, { n: 6, r: 0.62, w: 0.075, life: 0.11, hole: 0.2, tip: 0, add: true, c0: [3.4, 2.1, 0.95], c1: [1.5, 1.1, 0.7] });
+    this.ring(feet, 0.35, 1.7, 0.3, [2.2, 1.5, 0.85]);
+  }
+
   /** A glint off a barrel or a scope: a four-point star of light, the tell before a shot. `size` is its reach in metres. */
   glint(at: THREE.Vector3, size: number, life: number, color: Rgb): void {
     // Use coverage for red so even two overlapping refreshes stay red.
@@ -902,8 +919,8 @@ export class Vfx {
     const split = gun === 'coachgun' || (!gun && power >= 1.5);
     // (over the shoulder of whoever fires it the star's middle is a flat plate a hand across: rays alone, and small)
     const close = smoke === 'none';
-    const k = THREE.MathUtils.clamp(dist * 0.072, 0.078, 0.34) * (split ? 1.58 : close ? 0.55 : 1);
-    this.star(at, { n: 5, r: k, w: k * (rifle ? 0.077 : 0.13), life: 0.05, hole: 0.06, dir, tongue: close ? k * 0.9 : k * 1.91, core: close ? 0 : 0.23, c0: [2.1, 0.47, 0.05], c1: [4.3, 2.15, 0.54], add: true, tip: 0, near: !own });
+    const k = THREE.MathUtils.clamp(dist * 0.072, 0.078, 0.34) * (split ? 1.58 : close ? 0.55 : own && gun === 'revolvers' ? 1.4 : 1);
+    this.star(at, { n: 5, r: k, w: k * (rifle ? 0.077 : 0.13), life: 0.05, hole: 0.06, dir, tongue: close ? k * 0.9 : k * 1.91, core: close ? 0 : own ? 0.34 : 0.23, c0: [2.1, 0.47, 0.05], c1: [4.3, 2.15, 0.54], add: true, tip: 0, near: !own });
     if (split) {
       for (let s = -1; s <= 1; s += 2) {
         _p4.copy(dir).addScaledVector(_u, s * 0.245).normalize();
@@ -989,16 +1006,19 @@ export class Vfx {
   }
   explosion(at: THREE.Vector3, radius = 5): void {
     const k = radius / 5;
-    // A few solid pieces whose silhouettes collapse as they cool. No
-    // screen-sized billboards between the eye and the blast.
+    // The fire is soft cuts with a hot heart, and a ragged tongue thrown out of each; then its smoke; then
+    // the ground it took with it. (It was one or two flat orange cards.) No screen-sized billboards
+    // between the eye and the blast.
     const near = at.distanceToSquared(this.eye) < 12;
-    // Newest particles are visited first. Draw the flash over the smoke.
-    this.burst(at, { shape: 'fire', n: near ? 1 : 2, speed: [1, 4 * k], dir: up, cone: 1.24, life: [0.24, 0.38], size: [0.69 * k, 1.02 * k], grow: 1.32, color: [5, 1.35, 0.16], drag: 2.1, up: 0.6 });
-    this.burst(at, { shape: 'smoke', n: near ? 5 : 9, speed: [2.5, 8 * k], dir: up, cone: 1.45, life: [1.4, 2.2], size: [0.54 * k, 0.94 * k], grow: 2.1, color: [0.26, 0.16, 0.13], drag: 2.4, up: 4.4, gravity: -1.1 });
-    this.burst(at, { shape: 'chip', n: 15, spread: 0.39 * k, speed: [5, 16 * k], life: [0.5, 1.2], size: [0.07, 0.2], color: [0.46, 0.29, 0.17], gravity: 18, drag: 0.4, up: 5 });
-    this.burst(at, { shape: 'spark', n: 14, spread: 0.32 * k, speed: [7, 19], dir: up, cone: 1.39, life: [0.23, 0.6], size: [0.41, 1.14], color: [9, 4, 0.52], add: true, gravity: 15, up: 3 });
+    // Newest particles are visited first. Draw the fire over the smoke.
+    this.burst(at, { shape: 'fire', n: near ? 2 : 4, spread: 0.55 * k, speed: [3, 9 * k], dir: up, cone: 1.3, life: [0.26, 0.56], size: [0.4 * k, 0.72 * k], grow: 1.8, color: [1, 1, 1], drag: 5, up: 1.6 });
+    this.burst(at, { shape: 'smoke', n: near ? 4 : 5, speed: [2.5, 8 * k], dir: up, cone: 1.45, life: [1.4, 2.2], size: [0.54 * k, 0.94 * k], grow: 2.1, color: [0.26, 0.16, 0.13], drag: 2.4, up: 4.4, gravity: -1.1 });
+    this.burst(at, { shape: 'soil', n: 8, spread: 0.45 * k, speed: [4, 9 * k], dir: up, cone: 0.95, life: [0.55, 1.1], size: [0.07, 0.19], color: [0.3, 0.17, 0.09], gravity: 17, drag: 0.3, up: 3 });
+    this.burst(at, { shape: 'spark', n: 7, spread: 0.32 * k, speed: [7, 19], dir: up, cone: 1.39, life: [0.23, 0.6], size: [0.41, 1.14], color: [9, 4, 0.52], add: true, gravity: 15, up: 3 });
+    this.star(at, { n: 4, r: 1.7 * k, w: 0.2 * k, hole: 0.05, life: 0.1, c0: [7, 4.4, 1.5], c1: [6, 2.2, 0.4], add: true, tip: 0 });
+    this.mark('stain', _v.copy(at).setY(at.y + 0.3), _b.set(1, 0, 0), 0.62 * k, 9, 1.7);
     this.ring(at, 0.5, radius * 1.25, 0.32, [5, 3.4, 1.8]);
-    lights.add(_v.copy(at).setY(at.y + 1), 0xff9a3a, radius * 5, { ttl: 0.35, priority: 9, intensity: 4 });
+    lights.add(_v.copy(at).setY(at.y + 1), 0xff9a3a, radius * 3.4, { ttl: 0.42, priority: 9, intensity: 3.8 });
   }
 
   /** A puff where something vanished or appeared (loot, summons, wyrm burrow). */
@@ -1100,6 +1120,44 @@ export class Vfx {
     }
   }
 
+  /**
+   * One gout of a blast's fire: white at the start, orange as it opens, red as it goes, in the dust's soft
+   * ragged cut, with a hotter heart that is gone first and a tongue thrown out the way it flies.
+   */
+  private flame(p: P, u: number, id: number, z: number): void {
+    const thin = sstep(0.45, 1.6, z);
+    const r = Math.min(z * 0.15, p.s0 + (p.s1 - p.s0) * (1 - (1 - u) ** 2.6));
+    if (r < 0.006 || thin < 0.01) return;
+    // (fire is its own light: the soft cut is lit as dust is, so that is taken out again)
+    const own = 1 / Math.max(0.12, fxLight.value);
+    const cool = sstep(0.04, 0.4, u), dark = sstep(0.4, 0.9, u);
+    const seed = 1 + (id * 157) % 255;
+    // the skin of it, red already, with holes in it; and the heart a little over its middle, that shrinks as it cools
+    rgb(tint, own * (4.6 - 2.4 * cool - 1.5 * dark), own * (1.5 - 1.08 * cool - 0.3 * dark), own * (0.3 - 0.25 * cool));
+    this.facets.dustFan(_v, r * 1.7, p.y - 9, seed, tint, thin * (1 - sstep(0.6, 1, u)), NO_FEET, 0);
+    const heart = 1 - sstep(0.45, 0.85, u);
+    if (heart > 0.01) {
+      _p4.copy(_v).addScaledVector(_u, r * 0.16);
+      this.facets.dustFan(_p4, r * (1.25 - 0.45 * u), p.y - 9, 1 + (seed + 90) % 255, rgb(tint, own * (7 - 1.6 * cool), own * (4.6 - 2.5 * cool - 0.5 * dark), own * (1.7 - 1.5 * cool)), thin * heart * 1.15, NO_FEET, 0);
+    }
+    // the tongue
+    _a.copy(_r).multiplyScalar(p.vx * _r.x + p.vy * _r.y + p.vz * _r.z).addScaledVector(_u, p.vx * _u.x + p.vy * _u.y + p.vz * _u.z);
+    if (_a.lengthSq() < 1e-4) _a.copy(_u);
+    _a.normalize();
+    _b.copy(_a).cross(_f);
+    const lick = thin * 0.9 * (1 - sstep(0.12, 0.6, u));
+    if (lick < 0.01) return;
+    const wag = 0.3 * Math.sin(id * 2.4 + u * 9);
+    rgb(shade, 5.5 - 2 * cool, 1.9 - 0.9 * cool, 0.26);
+    for (let i = -1; i <= 1; i++) {
+      const long = r * (i ? 1.35 : 1.9) * (0.75 + 0.5 * hash(i + 2, id));
+      _p0.copy(_v).addScaledVector(_b, (0.36 * i + 0.13) * r);
+      _p1.copy(_v).addScaledVector(_b, (0.36 * i - 0.13) * r);
+      _p2.copy(_v).addScaledVector(_a, long).addScaledVector(_b, (0.75 * i + wag) * r);
+      this.facets.tri(_p0, _p1, _p2, shade, lick, lick, 0);
+    }
+  }
+
   /** One velocity-aligned facet, split along its ridge into sun and shade. */
   private cut(p: P, u: number, id: number) {
     _v.set(p.x, p.y, p.z);
@@ -1140,26 +1198,24 @@ export class Vfx {
       this.facets.dustFan(_v, r * 1.5, p.y - 9, 1 + (id * 157) % 255, rgb(tint, p.r * light + hot, p.g * light + hot * 0.36, p.b * light + hot * 0.07), a, NO_FEET, 0);
       return;
     }
+    if (p.shape === 'fire') {
+      this.flame(p, u, id, z);
+      return;
+    }
     const steam = p.shape === 'steam';
-    if (steam || p.shape === 'fire') {
-      const fire = p.shape === 'fire';
+    if (steam) {
       const r = Math.min(z * 0.128, p.s0 + (p.s1 - p.s0) * Math.min(1, u * 2.3))
         * (1 - sstep(0.43, 1, u)) * sstep(0.45, 1.22, z);
       if (r < 0.006) return;
-      const a = steam ? p.a * (1 - u) : 1;
-      const light = fire ? 1 : fxLight.value;
+      const a = p.a * (1 - u);
+      const light = fxLight.value;
       const sun = atmo.uSunDir.value;
       const sx = sun.dot(_r), sy = sun.dot(_u);
-      rgb(tint, p.r * light * 1.68, p.g * light * 1.53, p.b * light * 1.25);
-      rgb(shade, p.r * light * 0.43, p.g * light * 0.45, p.b * light * 0.53);
-      if (steam) {
-        const k = (0.19 + 0.81 * light) * p.r;
-        rgb(tint, k * 1.4, k * 1.13, k * 0.89);
-        rgb(shade, k * 0.55, k * 0.5, k * 0.73);
-      }
-      if (fire) rgb(shade, 2.4, 0.39, 0.038);
+      const k = (0.19 + 0.81 * light) * p.r;
+      rgb(tint, k * 1.4, k * 1.13, k * 0.89);
+      rgb(shade, k * 0.55, k * 0.5, k * 0.73);
       const turn = id * 2.4 + u * 0.46;
-      const h = fire ? 0.63 : 0.91;
+      const h = 0.91;
       _p0.copy(_v).addScaledVector(_r, Math.cos(turn) * r).addScaledVector(_u, Math.sin(turn) * r * h);
       for (let j = 1; j <= 6; j++) {
         const angle = turn + j * Math.PI / 3;
@@ -1167,7 +1223,7 @@ export class Vfx {
         const size = j % 2 === 0 ? r : r * 0.83;
         _p1.copy(_v).addScaledVector(_r, x * size).addScaledVector(_u, y * size * h);
         const lit = x * (sx * 0.866 - sy * 0.5) + y * (sy * 0.866 + sx * 0.5);
-        const edge = steam ? a * 0.58 : a;
+        const edge = a * 0.58;
         this.facets.tri(_v, _p0, _p1, lit > 0 ? tint : shade, a, edge, edge);
         _p0.copy(_p1);
       }
@@ -1413,7 +1469,9 @@ export class Vfx {
       for (let i = 0; i < s.n; i++) {
         const ang = fan > 0 ? a0 + ((i + 0.5 + 0.5 * (hash(i, s.seed) - 0.5)) / s.n - 0.5) * 2 * fan : s.seed * 6.2832 + ((i + 0.4 * hash(i, s.seed)) / s.n) * 6.2832;
         const reach = s.r * (0.55 + 0.45 * hash(i + 17, s.seed)) * (fan > 0 ? 1.25 - 0.5 * Math.abs((i + 0.5) / s.n - 0.5) : 1);
-        const r0 = reach * (s.hole + (0.62 - s.hole) * e);
+        // (off the drifter's own barrel, a hand from the eye, the rays keep their feet in the fire: let go of,
+        // they were five loose paper triangles about an empty middle)
+        const r0 = reach * (s.hole + (0.62 - s.hole) * e * (s.near ? 1 : 0.3));
         const r1 = reach * (0.6 + 0.4 * e);
         const hw = s.w * (1 - u * 0.9);
         const cx = Math.cos(ang);

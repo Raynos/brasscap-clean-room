@@ -3,9 +3,10 @@
 // the world for good is an NPC: game/rpg/npcs.ts.)
 import * as THREE from 'three';
 import { bodyOf, handOver, newBody } from '../chars/folk/cast';
+import { foeWithout } from '../chars/folk/foe';
 import type { Folk } from '../chars/folk/folk';
 import { awaits, engaged, forget, goOn } from '../chars/folk/late';
-import { bringTown, townBody } from '../chars/folk/town';
+import { bringTown, townBody, type TownWish } from '../chars/folk/town';
 import { disposeTree } from '../render/dispose';
 import { HumanAnim } from '../chars/humanAnim';
 import { buildHumanoid, type Humanoid, type HumanLook } from '../chars/humanoid';
@@ -18,9 +19,9 @@ export class Actor {
   human: Humanoid;
   anim: HumanAnim;
   private gone = false;
-  constructor(look: HumanLook, private readonly seed: number, parent: THREE.Object3D, noName = false) {
+  constructor(look: HumanLook, private readonly seed: number, parent: THREE.Object3D, noName?: TownWish, made?: Humanoid | null) {
     // (the hat on a bone of its own: some of them take it off)
-    const ready = noName ? townBody(look, seed) : null;
+    const ready = made ?? (noName ? townBody(look, seed, noName) : null);
     this.human = ready ?? buildHumanoid(look, seed, true);
     this.anim = new HumanAnim(this.human);
     this.anim.seed = seed * 1.7;
@@ -29,7 +30,7 @@ export class Actor {
     if (ready) this.anim.loose = 1;
     else if (noName) {
       awaits(this);
-      void bringTown().then(() => this.dress(this.gone ? null : townBody(look, seed)));
+      void bringTown().then(() => this.dress(this.gone ? null : townBody(look, seed, noName)));
     }
   }
   readonly height = 1.8;
@@ -113,14 +114,39 @@ export class Actor {
 export class Cast {
   private readonly on = new Map<string, Actor>();
   constructor(private readonly seen?: () => Seen) {}
+  private readonly made = new Map<string, Folk>();
+  /**
+   * Make somebody's own body now, for a scene that begins before long: they stand in it from the first picture. (Their
+   * files alone were not enough. The body was not made till the scene had begun, and by then the lens was on them: it
+   * is never changed while it is looked at, so Sato was one man on the bank and another a minute later at the Halt.)
+   */
+  ahead(key: string, look: HumanLook, seed: number): void {
+    if (!this.seen || !bodyOf(key) || this.on.has(key) || this.made.has(key)) return;
+    void newBody(key, look, seed, this.seen()).then((h) => {
+      if (!h) return;
+      const a = this.on.get(key);
+      // (he is on already, and has asked for one himself)
+      if (a || this.made.has(key)) h.dispose?.();
+      else this.made.set(key, h);
+    });
+  }
   get(key: string): Actor | undefined {
     return this.on.get(key);
   }
   bring(key: string, look: HumanLook, seed: number, parent: THREE.Object3D, speaker?: Folk): Actor {
     this.off(key);
-    const a = new Actor(look, seed, parent, !bodyOf(key) && !look.tin);
+    // (Crowe is a foe, with a helmet of the scene's own that opens)
+    const made = key === 'crowe' ? foeWithout('boss_crowe', ['beak helm', 'plume'], look, seed) : null;
+    const a = new Actor(look, seed, parent, bodyOf(key) || look.tin ? undefined : { sits: /^(nine|coach)\d/.test(key) }, made);
     this.on.set(key, a);
     if (this.seen && bodyOf(key)) {
+      const made = this.made.get(key);
+      this.made.delete(key);
+      if (made) {
+        a.dress(made);
+        a.change();
+        return a;
+      }
       awaits(a);
       if (speaker?.who === key) a.dress(speaker.forStage({ look, seed, tier: this.seen().tier.name }));
       else void newBody(key, look, seed, this.seen()).then((h) => a.dress(h));

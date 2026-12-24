@@ -154,7 +154,8 @@ export class HatSet extends SceneSet {
     jim.root.rotation.y += off * (1 - Math.exp(-3.5 * dt));
     const pace = (come || home) && far > 0.1 && Math.abs(off) < 1.2 ? Math.min(1.35, far * 1.6) : 0;
     this.pace += (pace - this.pace) * (1 - Math.exp(-6 * dt));
-    if (this.pace < 0.03) this.pace = 0;
+    // (only when he is to stand: at a high frame rate the first step of a stroll is smaller than this)
+    if (pace === 0 && this.pace < 0.03) this.pace = 0;
     p.x += Math.sin(jim.root.rotation.y) * this.pace * dt;
     p.z += Math.cos(jim.root.rotation.y) * this.pace * dt;
     // (nobody walks through him: he steps aside, he is not pushed along)

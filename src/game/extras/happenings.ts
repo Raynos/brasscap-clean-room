@@ -6,6 +6,8 @@
 // a card with its objective and clock on the HUD, pays out on success, emits
 // `happening:started` / `happening:ended {id, success}` and cools down.
 import * as THREE from 'three';
+import { Herd } from './herd';
+import { GATHER, GIVES, herdGone, herdStep, pace, rimPast, SHOULDER, WALKS, wheeled, WHEELS, type HerdEnd } from './herd-logic';
 import { audio, type LoopHandle } from '../../audio';
 import { bus } from '../../core/events';
 import { atmo } from '../../render/atmosphere';
@@ -19,7 +21,7 @@ import type { Mob } from '../mobs/mob';
 import { SPARES } from '../../story/small-talk';
 import { readyLines } from '../../story/voices';
 import { RaidWatch, raidAfter, raidEnd, raidStreet } from '../mobs/haven-logic';
-import { sackModel, seamModel, steerModel, wreckModel } from './art';
+import { sackModel, seamModel, wreckModel } from './art';
 import { Batch, beamGeometry, beamMaterial } from './batch';
 import { extrasMaterial, groundAt, onPlayerShot, payReward, requestSave, type ShotRay } from './common';
 import type { ExtrasHud } from './hud';
@@ -32,7 +34,6 @@ const FIRST_AUTO = 150;
 const GAP_MIN = 140;
 const GAP_MAX = 260;
 const LEAVE = 200;
-const HERD = 8;
 
 /** Quest objectives that wait on a happening: [quest id, objective index, happening id]. */
 const WANTED: [string, number, string][] = [];
@@ -70,6 +71,9 @@ interface Run {
   t: number;
   leader: Mob | null;
   route: ExtraSite[] | null;
+  /** A herd just turned: since when, and where it was; and how long somebody has ridden at the lead's shoulder. */
+  wheel?: { t: number; from: number };
+  beside?: number;
   d: number;
   pause: number;
   sacks: { x: number; y: number; z: number; i: number; got: boolean }[];
@@ -79,7 +83,10 @@ interface Run {
 
 const _v = new THREE.Vector3();
 const _w = new THREE.Vector3();
-const _along = { x: 0, z: 0, dx: 0, dz: 1 };
+const _herd = { turn: 0, gait: 0 };
+const _wheel = { d: 0, turn: 0 };
+const _end = { x: 0, z: 0, dx: 0, dz: 1 };
+const _by = { x: 0, z: 0, d: 0 };
 const _lead = { x: 0, y: 0, z: 0 };
 
 /** Seconds between the shout and the first of a wave. */
@@ -107,8 +114,7 @@ export class Happenings {
   private storm = 0;
   private quake: LoopHandle | null = null;
   private hoofT = 0;
-  private readonly herd: Batch;
-  private readonly lead: Batch;
+  private readonly herd: Herd;
   private readonly sack: Batch;
   private readonly wreck: Batch;
   private readonly seam: Batch;
@@ -122,20 +128,17 @@ export class Happenings {
   ) {
     const scene = g.gfx.scene;
     const mat = extrasMaterial();
-    this.herd = new Batch(scene, steerModel(false), mat, HERD - 1, 220);
-    this.lead = new Batch(scene, steerModel(true), mat, 1, 220);
+    this.herd = new Herd(scene, mat, (x, z) => g.terrain.heightAt(x, z));
     this.sack = new Batch(scene, sackModel(), mat, 8, 160);
     this.wreck = new Batch(scene, wreckModel(), mat, 1, 200);
     this.seam = new Batch(scene, seamModel(), mat, 1, 200);
     this.beamMat = beamMaterial(0xffc060);
     this.beams = new Batch(scene, beamGeometry(), this.beamMat, 10, 260, false);
-    for (let i = 0; i < HERD - 1; i++) this.herd.add(0, 0, 0);
-    this.lead.add(0, 0, 0);
     this.wreck.add(0, 0, 0);
     this.seam.add(0, 0, 0);
     for (let i = 0; i < 8; i++) this.sack.add(0, 0, 0);
     for (let i = 0; i < 10; i++) this.beams.add(0, 0, 0, 0, 2.5);
-    for (const b of [this.herd, this.lead, this.wreck, this.seam, this.sack, this.beams]) b.clear();
+    for (const b of [this.wreck, this.seam, this.sack, this.beams]) b.clear();
 
     this.off.push(
       bus.on('script', ({ key }) => {
@@ -328,7 +331,15 @@ export class Happenings {
     g.mobs.hush = null;
     this.run = null;
     this.hud.hideCard();
-    for (const b of [this.herd, this.lead, this.wreck, this.seam, this.sack, this.beams]) b.clear();
+    this.gone = null;
+    // (a herd is not put away with the rest: it turns off, or goes over)
+    if (run.def.kind === 'stampede' && run.phase === 1 && (success || run.d >= routeLength(run.route!) - 0.5)) {
+      const long = routeLength(run.route!);
+      const e = alongRoute(run.route!, long, _end);
+      this.gone = { d: run.d, long, speed: pace(run.d, long), won: success, t: 0, rim: rimPast((m) => g.terrain.heightAt(e.x + e.dx * m, e.z + e.dz * m)) };
+      this.goneBy = run.route!;
+    } else this.herd.clear();
+    for (const b of [this.wreck, this.seam, this.sack, this.beams]) b.clear();
     this.quake?.stop(1);
     this.quake = null;
     // A failed one's pack breaks off and goes, and is put away out of sight
@@ -350,7 +361,9 @@ export class Happenings {
       g.sound.cue('quest_progress');
     } else {
       if (this.wanted.has(def.id)) this.forceAt.set(def.id, this.time + 20);
-      if (!quiet) bus.emit('toast', { text: `${def.name}: ${why || 'it got away from you'}`, kind: 'warn' });
+      // (a herd lost is said as plainly as a herd saved: the line at the side was missed)
+      if (this.gone && !quiet) bus.emit('banner', { title: def.name, sub: 'Over the rim they went' });
+      else if (!quiet) bus.emit('toast', { text: `${def.name}: ${why || 'it got away from you'}`, kind: 'warn' });
     }
     bus.emit('happening:ended', { id: def.id, success });
     requestSave(g);
@@ -406,9 +419,10 @@ export class Happenings {
         break;
       case 'stampede': {
         const route = run.route!;
+        this.gone = null;
         run.need = run.def.count;
-        // the run takes what the clock leaves after the herd gathers
-        run.t = routeLength(route) / Math.max(10, run.def.duration - 10);
+        this.herd.clear();
+        this.quake = audio.loop('quake', { pos: s, vol: 0 });
         for (const id of run.def.enemies) this.spawn(run, id, s.x, s.y, s.z, 8, true);
         this.herdAt(run, 0);
         break;
@@ -496,7 +510,7 @@ export class Happenings {
       case 'storm':
         return 'Ride it out';
       case 'stampede':
-        return `Shoot by the lead steer ${run.n}/${run.need}`;
+        return `Ride or shoot beside the lead ${run.n}/${run.need}`;
       case 'wyrm':
         return 'Drive off the silverback';
       case 'mail':
@@ -522,13 +536,7 @@ export class Happenings {
     if (Math.hypot(_lead.x - p.x, _lead.z - p.z) > 55) return;
     const t = rayHitSphere(r.o, r.d, _lead, 4);
     if (t < 0 || t > r.far + 4) return;
-    run.n++;
-    // the herd shies off the noise and loses ground
-    run.d = Math.max(0, run.d - routeLength(run.route!) * 0.22);
-    run.pause = 1.6;
-    this.g.sound.cue('shout', run.site);
-    this.g.vfx.dust(run.site, 3);
-    if (run.n >= run.need) this.end(true);
+    this.turnHerd(run);
   }
 
   private swing(): void {
@@ -553,30 +561,77 @@ export class Happenings {
 
   // ---------------------------------------------------------------- tick
 
+  /** A herd whose stampede is over, and the way it was going (herd-logic.ts). */
+  private gone: HerdEnd | null = null;
+  private goneBy: readonly ExtraSite[] = [];
+
+  /** What a running herd does to the ground and to whoever is on it: dust at every beat, and the shake of it. */
+  private hooves(dt: number, loud: number): void {
+    const g = this.g;
+    const h = this.herd;
+    const p = g.player.pos;
+    const far = Math.hypot(h.head.x - p.x, h.head.z - p.z);
+    this.quake?.setPos(h.head);
+    this.quake?.setVol(Math.min(1, h.speed / 5) * loud);
+    if (h.speed < 0.4 || (this.hoofT -= dt) > 0) return;
+    this.hoofT = Math.max(0.2, 0.6 - h.speed * 0.08);
+    const run = Math.min(1, h.speed / 5);
+    g.sound.cue('hoof', h.head, (0.4 + 0.6 * run) * loud);
+    g.vfx.dust(_v.copy(h.head).setY(g.terrain.heightAt(h.head.x, h.head.z)), 0.6 + run);
+    g.vfx.trample(h.rear, run);
+    g.vfx.trample(_v.lerp(h.rear, 0.45), run);
+    if (far < 32) g.cam.shake(0.13 * run * (1 - far / 32));
+    // (in among them on foot: shouldered aside, and not hurt)
+    if (h.speed < 1.5 || g.horse?.mounted) return;
+    const by = h.near(p.x, p.z, 1.5, _by);
+    if (!by) return;
+    g.player.impulse.x += by.x * 5;
+    g.player.impulse.z += by.z * 5;
+    g.cam.shake(0.2);
+  }
+
+  private herdOff(h: HerdEnd, dt: number): void {
+    const p = this.g.player.pos;
+    const { turn } = herdStep(h, dt, _herd);
+    const herd = this.herd;
+    if (herdGone(h, Math.hypot(herd.head.x - p.x, herd.head.z - p.z))) {
+      this.gone = null;
+      herd.clear();
+      return;
+    }
+    // (standing: nothing to move)
+    if (h.won && h.t > WALKS + 1) return;
+    herd.pose(this.goneBy, h.d, turn, dt, h);
+    if (h.won || h.d < h.long + h.rim) this.hooves(dt, 0.8);
+  }
+
   private herdAt(run: Run, dt: number): void {
     const route = run.route!;
-    const a = alongRoute(route, run.d, _along);
-    const g = this.g;
-    run.site.set(a.x, g.terrain.heightAt(a.x, a.z), a.z);
-    const yaw = Math.atan2(a.dx, a.dz);
-    const tt = this.time * (run.phase === 1 && run.pause <= 0 ? 11 : 3);
-    this.lead.set(0, a.x, run.site.y + Math.abs(Math.sin(tt)) * 0.12, a.z, yaw, Math.sin(tt) * 0.06);
-    this.lead.show(0, true);
-    for (let i = 0; i < HERD - 1; i++) {
-      const lat = ((i % 3) - 1) * 2.4 + Math.sin(i * 7.1) * 0.6;
-      const back = 2.6 + Math.floor(i / 3) * 2.6 + Math.cos(i * 3.3) * 0.5;
-      const x = a.x + a.dz * lat - a.dx * back;
-      const z = a.z - a.dx * lat - a.dz * back;
-      const ph = tt + i * 1.7;
-      this.herd.set(i, x, g.terrain.heightAt(x, z) + Math.abs(Math.sin(ph)) * 0.12, z, yaw + Math.sin(i * 2.3) * 0.15, Math.sin(ph) * 0.06);
-      this.herd.show(i, true);
+    let turn = 0;
+    if (run.wheel) {
+      const w = wheeled((run.wheel.t += dt), run.wheel.from, routeLength(route), _wheel);
+      run.d = w.d;
+      turn = w.turn;
+      if (run.wheel.t >= WHEELS) run.wheel = undefined;
     }
-    this.beam(0, a.x, run.site.y, a.z);
-    if ((this.hoofT -= dt) <= 0) {
-      this.hoofT = run.phase === 1 ? 0.35 : 1.2;
-      g.sound.cue('hoof', run.site, run.phase === 1 ? 1 : 0.4);
-      if (run.phase === 1) g.vfx.dust(run.site, 1.4);
-    }
+    this.herd.pose(route, run.d, turn, dt, null);
+    run.site.copy(this.herd.head).setY(this.g.terrain.heightAt(this.herd.head.x, this.herd.head.z));
+    // (it shows where he is from far off; near by it stood on him, and hid the one horn he is known by)
+    const p = this.g.player.pos;
+    if (Math.hypot(run.site.x - p.x, run.site.z - p.z) > 30) this.beam(0, run.site.x, run.site.y, run.site.z);
+    else this.beams.show(0, false);
+    this.hooves(dt, 1);
+  }
+
+  /** The lead is turned, by a shot across his nose or a horse at his shoulder: they wheel, and lose ground. */
+  private turnHerd(run: Run): void {
+    run.n++;
+    run.beside = 0;
+    this.g.sound.cue('shout', run.site);
+    this.g.vfx.dust(run.site, 3);
+    if (run.n >= run.need) return this.end(true);
+    run.wheel = { t: 0, from: run.d };
+    run.pause = WHEELS;
   }
 
   private tick(run: Run, dt: number): void {
@@ -589,7 +644,9 @@ export class Happenings {
       case 'raid': {
         let dead = 0;
         let alive = 0;
-        for (const m of run.mobs) m.dead ? dead++ : alive++;
+        // (one put away for good is neither: counted as living, he kept the raid from ending)
+        for (const m of run.mobs) if (m.dead) dead++;
+        else if (!m.gone) alive++;
         run.n = dead;
         const up = run.mobs.filter((m) => !m.dead && !m.gone);
         raidAfter(p, up);
@@ -628,11 +685,20 @@ export class Happenings {
         else if (run.phase === 0) {
           // gathering, then they go
           run.d = 0;
-          if (run.def.duration - run.left > 6) {
+          if (run.def.duration - run.left > GATHER) {
             run.phase = 1;
             bus.emit('toast', { text: 'They are running for the rim!', kind: 'warn' });
           }
-        } else run.d += run.t * dt;
+        } else {
+          run.d += pace(run.d, routeLength(run.route!)) * dt;
+          // ("Ride the lead steer's shoulder and turn them off the rim": it was said, and only a shot did it)
+          const by = !!g.horse?.mounted && Math.hypot(run.site.x - p.x, run.site.z - p.z) < SHOULDER;
+          run.beside = by ? (run.beside ?? 0) + dt : 0;
+          if (run.beside > GIVES) {
+            this.turnHerd(run);
+            break;
+          }
+        }
         this.herdAt(run, dt);
         if (run.d >= routeLength(run.route!) - 0.5) return this.end(false, 'over the rim they went');
         break;
@@ -702,6 +768,7 @@ export class Happenings {
     this.time += dt;
     const p = g.player.pos;
     if (this.run) this.tick(this.run, dt);
+    if (this.gone) this.herdOff(this.gone, dt);
 
     // the storm blows in and out
     const want = this.run?.def.kind === 'storm' ? 1 : 0;
@@ -711,7 +778,7 @@ export class Happenings {
       atmo.uDust.value = this.storm;
     }
 
-    for (const b of [this.herd, this.lead, this.wreck, this.seam, this.sack, this.beams]) b.update(dt, p.x, p.y, p.z);
+    for (const b of [this.herd, this.wreck, this.seam, this.sack, this.beams]) b.update(dt, p.x, p.y, p.z);
     if (this.run) this.beamMat.uniforms.uT!.value = this.time;
 
     if ((this.checkT -= dt) <= 0) {

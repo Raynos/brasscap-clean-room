@@ -518,7 +518,8 @@ What is left, and where to start, is in `NEXT.md`.
 - Not played: Old Thunder at his present health, a jump off the train in quest
   13. A silverback that comes up in a shaft may poke through its roof.
 - In quest 8, whoever falls off the train waits up to 74 s for it at the Halt.
-- In the opening one can stand up to 0.7 m beside a flat car's deck, in the air.
+- OPEN: in the opening one can stand up to 2 m beside a car, in the air, while the
+  train curves (three rides of three, release 2). A straight train does not show it.
 - Nothing in the shops ever has to be bought, and money piles up later on.
 - Main Street looks the same at level 2 and at level 20; one cleared camp has
   visibly changed hands.
@@ -527,9 +528,8 @@ What is left, and where to start, is in `NEXT.md`.
 - The roof on the way to the Mother Lode and the drain's right wall are dark.
 - Quest 13's fight begins with a passenger's head by the gun. The Queen has not
   been fought with her new music playing.
-- Crowe falls quickly to a strong player: 52 s and 62 s to bots of level 20
-  and 19, against 182 s at level 16. The plan wants 3 to 4 minutes.
-- Hobb's eagle-eye gives 0.53 s of warning; her people may fall off her deck.
+- Crowe takes 210 s at level 16 and 142 s at level 20 to the browser's plain
+  bot (one run each; it was 182 s and 52 s). The plan wants 3 to 4 minutes.
 - Lines 28.01 and 33.20 may be mispronounced.
 - The camps' paths look like a cloth laid on the ground; one stone of the draw
   road stands over the slope; the Cistern's bell is not solid and its well neck
@@ -539,8 +539,6 @@ What is left, and where to start, is in `NEXT.md`.
   lamp in his last scene, on desktop.
 - Line 51.02 is no longer said, 51.12 is said twice.
 - People on the loading pictures fade at the edges.
-- `?gear` gives 50-health tonics at every level, so a late boss tried with it
-  looks harder than it is.
 
 ## Open
 

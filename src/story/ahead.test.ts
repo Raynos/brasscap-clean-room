@@ -1,9 +1,11 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { bodyOf } from '../chars/folk/cast';
 import { ENEMIES } from '../game/data/enemies';
 import { QUESTS } from '../game/data/quests';
 import { inVoice, isCommon, leaveLines, spotLines } from '../game/mobs/shouts';
 import { KEEP_CALLS } from '../audio/lines';
-import { linesAhead, shoutsOf, TalkAhead } from './ahead';
+import { castAhead, linesAhead, shoutsOf, TalkAhead } from './ahead';
 import { SCENES } from './scenes';
 import { lineSecs, SCRIPT } from './script';
 import { VOICED } from './voices';
@@ -11,6 +13,24 @@ import { VOICED } from './voices';
 const steps = QUESTS.flatMap((q) => q.objectives.map((_, i) => `${q.id}.${i}`));
 
 const common = SCRIPT.filter((l) => isCommon(l.id));
+
+describe('people fetched ahead', () => {
+  it('has whoever has a body of their own at hand before the step whose scene they are in', () => {
+    // who a set brings, read from the sets themselves
+    const dir = new URL('./sets/', import.meta.url);
+    const brought = new Map(readdirSync(dir).filter((f) => f.endsWith('.ts')).map((f) => [f.slice(0, -3), [...readFileSync(new URL(f, dir), 'utf8').matchAll(/\.bring\('(\w+)'/g)].map((m) => m[1]!).filter((w) => bodyOf(w))]));
+    const plays: [string, string][] = [['mq05.4', 'deacon'], ['mq08.3', 'bess'], ['mq09.3', 'hobb'], ['mq11.5', 'scales'], ['mq12.7', 'crowe'], ['mq13.2', 'aboard']];
+    for (const q of QUESTS) for (const [i, o] of q.objectives.entries()) if (o.type === 'event' && o.key?.startsWith('scene:')) plays.push([`${q.id}.${i}`, o.key.slice(6)]);
+    expect(plays.length).toBeGreaterThan(8);
+    for (const [step, id] of plays) {
+      const who = brought.get(id) ?? [];
+      const [q, n] = step.split('.');
+      for (const s of [step, ...(Number(n) ? [`${q}.${Number(n) - 1}`] : [])]) expect(castAhead(s), `${id} at ${s}`).toEqual(expect.arrayContaining(who));
+    }
+    expect(castAhead('mq12.6')).toContain('sam');
+    expect(castAhead('mq01.0')).toEqual([]);
+  });
+});
 
 describe('lines fetched ahead', () => {
   it('knows whose every shout in a fight is', () => {
@@ -41,7 +61,7 @@ describe('lines fetched ahead', () => {
     const ids = new Set(SCRIPT.map((l) => l.id));
     for (const s of steps) for (const id of linesAhead(s)) expect(ids.has(id), `${s}: ${id}`).toBe(true);
     expect(linesAhead('mq02.4')).toEqual(expect.arrayContaining(['2.22', '2.24', '2.28']));
-    expect(linesAhead('mq05.4')).toEqual(['5.21', '5.22', '5.23']);
+    expect(linesAhead('mq05.4').filter((l) => !l.startsWith('102.'))).toEqual(['5.21', '5.22', '5.23']); // (102: on the road)
     expect(linesAhead('mq09.3')).toEqual(['9.11', '9.12', '9.15']);
     expect(linesAhead('mq12.7')).toEqual(expect.arrayContaining(['12.34', '12.35', '12.36']));
   });

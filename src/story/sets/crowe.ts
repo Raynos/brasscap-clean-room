@@ -113,10 +113,9 @@ export class CroweSet extends SceneSet {
       v.transformDirection(intoArmor.copy(axis.matrixWorld).invert());
       this.shine.rotation.y = THREE.MathUtils.clamp(-0.5 * Math.atan2(v.x, v.z), -0.062, 0.062);
     }
-    const anim = this.sam.anim;
-    if (anim.acting?.name !== 'sam_winch') anim.play('sam_winch');
-    anim.scrub('sam_winch', t / 12);
-    this.g.rides.winch.turn = anim.acting?.marks.winch?.rotation.x ?? WINCH.rest;
+    // (staged, or he is too busy to change into his own body when it comes)
+    this.sam.stage('sam_winch', t / 12);
+    this.g.rides.winch.turn = this.sam.anim.acting?.marks.winch?.rotation.x ?? WINCH.rest;
 
     if (now >= CROWE.valve - 0.5 && now < CROWE.pressure && now >= this.next) {
       this.next = now + 0.038;

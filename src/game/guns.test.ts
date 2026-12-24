@@ -131,6 +131,23 @@ describe('in the hand', () => {
     expect(first).toBeLessThan(DRAW_FIRE + 0.1);
   });
 
+  it('every click is a shot, also one made before the hammer is back', () => {
+    hold('rev_navy');
+    a.run(1);
+    const c = a.combat as Any;
+    let shots = 0;
+    const was = c.shoot;
+    c.shoot = (...x: Any[]) => (shots++, was.apply(c, x));
+    // (a click in 0.25 s, a shot in 0.4)
+    for (let i = 0; i < 3; i++) {
+      a.tap('attack');
+      a.run(0.25);
+    }
+    a.run(0.8);
+    c.shoot = was;
+    expect(shots).toBe(3);
+  });
+
   it('a reload broken off keeps what is home', () => {
     hold('lever_express');
     a.run(0.8);

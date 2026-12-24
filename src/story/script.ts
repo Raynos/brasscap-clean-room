@@ -11,7 +11,8 @@
 // The rules of the writing: dry, short, human. Say a thing once. The drifter
 // stops before the feeling. Nobody ever says what the drifter is: "drifter",
 // "friend", "you".
-import { SMALL_TALK } from './small-talk';
+import { DOOR_TALK } from './door-talk';
+import { GROWN_TALK, SMALL_TALK } from './small-talk';
 import SECS from './secs.json';
 
 export interface ScriptLine {
@@ -26,6 +27,15 @@ export interface ScriptLine {
 
 /** Speakers who are not in the NPC list: bosses and voices from the cars. */
 export const VOICES: Readonly<Record<string, string>> = {
+  // (whoever is in the rooms off Main Street: door-talk.ts)
+  ivey: 'Constance Ivey',
+  pike: 'Lemuel Pike',
+  quill: 'Dorothea Quill',
+  lottie: 'Lottie Bass',
+  ned: 'Ned Oakes',
+  ansel: 'Ansel Rudd',
+  joss: 'Joss Lamb',
+  harriet: 'Harriet Coyle',
   hand: 'Tin Hand lookout',
   nettie: 'A voice in the coach',
   bess: 'Boiler Bess',
@@ -48,6 +58,24 @@ export const VOICES: Readonly<Record<string, string>> = {
   miner: 'A miner',
   woman: 'A townswoman',
   woman2: 'A townswoman',
+  // (met on the road: 102)
+  mapman: 'A man with a map',
+  novice: 'One of the flock',
+  // (those the mine bought, who answer to their names: roster.ts. here13 calls them too)
+  here1: 'Nettie Boone',
+  here2: 'Old Pete Lasker',
+  here3: 'Clara Voss',
+  here4: 'Patrick Shea',
+  here5: 'Will Sorley',
+  here6: 'Ruth Ann Tully',
+  here7: 'Annie Mackay',
+  here8: 'Big Otto Kranz',
+  here9: 'Mateo Vega',
+  here10: 'Lupe Arriaga',
+  here11: 'Kit Yarrow',
+  here12: 'Bridget Noonan',
+  here13: 'Josiah Pell',
+  here14: 'Wilhelmina Fry',
 };
 
 const L = (id: string, who: string, mood: string, text: string): ScriptLine => ({ id, who, mood, text });
@@ -488,6 +516,8 @@ export const SCRIPT: readonly ScriptLine[] = [
   L('52.11', 'bess', 'bellowing, taunting, big', 'Get past my boys first!'),
   L('52.12', 'bess', 'bellowing, proud, fierce', "You ain't touchin' my footplate!"),
   L('52.13', 'bess', 'bellowing, bossy, impatient', 'Boys! Earn your pay!'),
+  L('52.14', 'bess', 'roaring with laughter, pulling away', 'This half is mine!'),
+  L('52.15', 'bess', 'shouting, dismayed, further and further off', "No! No, no! That's MY trick!"),
   // 53. Ma Hobb
   L('53.01', 'hobb', 'sweet, false, certain', 'Honey, you come to the wrong house.'),
   L('53.10', 'hobb', 'a bright, bossy shout', 'Company, boys!'),
@@ -538,6 +568,75 @@ export const SCRIPT: readonly ScriptLine[] = [
   L('63.03', 'flock', 'calling, mild, blessing', 'Go in peace.'),
   // ------------------------------------------------------------ 71 to 94. Small talk: small-talk.ts
   ...SMALL_TALK.map((s) => L(...s)),
+  // ------------------------------------------------------------ 95 to 98. The rooms off Main Street: door-talk.ts
+  ...DOOR_TALK.map((s) => L(...s)),
+  // ------------------------------------------------------------ 99. The ending (docs/v3/build/ending.md)
+  // the answers, in the coach and at the Halt: nobody acts them
+  L('99.01', 'here1', 'plain, tired, after a breath', 'Here.'),
+  L('99.02', 'here2', 'plain, thin, after a breath', 'Here.'),
+  L('99.03', 'here3', 'plain, shy', 'Here.'),
+  L('99.04', 'here4', 'plain, rough, deep', 'Here.'),
+  L('99.05', 'here5', 'plain, close to tears', 'Here.'),
+  L('99.06', 'here6', 'plain, dry, steady', 'Here.'),
+  L('99.07', 'here7', 'plain, a breath of a laugh', 'Here.'),
+  L('99.08', 'here8', 'plain, very low, gentle', 'Here.'),
+  L('99.09', 'here9', 'plain, hoarse, nearly gone', 'Here.'),
+  L('99.10', 'here10', 'plain, level, clear', 'Here.'),
+  L('99.11', 'here11', 'plain, trying to be steady', 'Here.'),
+  L('99.12', 'here12', 'plain, warm, short of breath', 'Here.'),
+  L('99.13', 'here13', 'plain, dry, careful', 'Here.'),
+  L('99.14', 'here14', 'plain, very quiet, slow', 'Here.'),
+  // on the train: she passes beneath, and the coach goes up
+  L('99.20', 'sam', 'calling along the roofs, low, listening', "Hear the brass? She's going by underneath."),
+  L('99.21', 'nettie', 'up through a window, quick, practical', "Take these. I've no gun to put them in."),
+  L('99.22', 'sato', 'loud, exact, not believing it', 'She is lying on my track.'),
+  L('99.23', 'here13', 'a teacher over a noise, quite steady', "Not at the window. Look at me. Answer to your names."),
+  L('99.24', 'here13', 'calling a name, a teacher', 'Nettie Boone!'),
+  L('99.25', 'here13', 'calling a name, a teacher', 'Lupe Arriaga!'),
+  L('99.26', 'here13', 'calling a name, a teacher', 'Ruth Ann Tully!'),
+  L('99.27', 'here13', 'calling a name, a teacher', 'Clara Voss!'),
+  L('99.28', 'here13', 'calling a name, a teacher', 'Patrick Shea!'),
+  L('99.29', 'here13', 'calling a name, a teacher', 'Mateo Vega!'),
+  L('99.30', 'sam', 'shouting, hoarse, sure of it', 'Knock! Every car! She comes to a knock!'),
+  L('99.31', 'sam', 'shouting, fast', "Ring the caboose! There's nobody in it!"),
+  // the count: names she has not said before, for those who answer now
+  L('99.40', 'larkin', 'reading a name, giving it room', 'Ruth Ann Tully.'),
+  L('99.41', 'larkin', 'reading a name, giving it room', 'Patrick Shea.'),
+  L('99.42', 'larkin', 'reading a name, giving it room', 'Annie Mackay.'),
+  L('99.43', 'larkin', 'reading a name, giving it room', 'Big Otto Kranz.'),
+  L('99.44', 'larkin', 'reading a name, giving it room', 'Kit Yarrow.'),
+  L('99.45', 'larkin', 'reading a name, giving it room', 'Old Pete Lasker.'),
+  L('99.46', 'larkin', 'reading a name, giving it room', 'Bridget Noonan.'),
+  L('99.47', 'larkin', 'reading a name, the last of them, softer', 'Will Sorley.'),
+  L('99.48', 'wen', 'exact, dry, pleased', 'Here.'),
+  // ------------------------------------------------------------ 101. What the town says once it has grown: small-talk.ts
+  ...GROWN_TALK.map((s) => L(...s)),
+  // ------------------------------------------------------------ 102. What is met on the road (game/data/roadside.ts)
+  L('102.01', 'amos', 'stopping to watch, pleased', "Look at 'em go. Not a brand on the lot."),
+  L('102.02', 'amos', 'slowing, troubled', "That's Tapley's cart. Pins and thread. He never missed my eggs."),
+  L('102.03', 'amos', 'quiet, reaching for the book', "I'll put him down. Tapley. One P."),
+  L('102.04', 'amos', 'standing easy, looking out', "There's the Mission. Folk used to walk up there singing."),
+  L('102.05', 'amos', 'diving flat, indignant', 'Oh, now. Not on the LONG way!'),
+  L('102.06', 'amos', 'getting up, brushing his knees', "Well. That's a first. Don't tell Mags."),
+  L('102.11', 'mapman', 'calling over, too friendly', 'Friend! You look like somebody who can read a map.'),
+  L('102.12', 'mapman', 'low, quick, selling', "Money in the ground, south of here. Ten dollars. I'd dig it myself, but my back."),
+  L('102.13', 'mapman', 'pleased, already leaving', 'Two standing stones. Dig between.'),
+  L('102.14', 'mapman', 'frightened, backing off', 'I found it! On the ground! Near him. Take it, take it.'),
+  L('102.15', 'mapman', 'shrugging, not hurt', "Suit yourself. It'll keep."),
+  L('102.21', 'novice', 'a frightened whisper', "Don't shout. Please. I only carried the candles."),
+  L('102.22', 'novice', 'whispering, close to tears', 'He wrote me down for a bowl of soup, and gave me the alms key to mind. Is the stair clear?'),
+  L('102.23', 'novice', 'breathing out, getting up', "Then I'm going. Before he counts again."),
+  L('102.24', 'novice', 'flat, giving it up', 'Here. Take it. I never wanted it.'),
+  L('102.31', 'novice', 'glad, still surprised', "It's you! I walked right out. Nobody stopped me."),
+  L('102.32', 'novice', 'cool, level', 'You got your key. I got myself out.'),
+  L('102.33', 'novice', 'shy, tired', "I was one of his. I ain't now."),
+  L('102.34', 'novice', 'proud of it', 'The alms box. All of it. You take half, and I take the rest home.'),
+  L('102.35', 'novice', 'moved, brief', "That's a coach fare. Thank you."),
+  L('102.41', 'outlaw', 'getting up, gleeful', 'Folk always stop for a dead man!'),
+  // ------------------------------------------------------------ 103. The first minute
+  L('103.01', 'player', 'low, to nobody, under the wind', "Eight cars. My partner Sam's chained in the first."),
+  L('103.02', 'nettie', 'calling up through a window, urgent, hoarse', "You on the roof! The engine's up front! Move!"),
+  L('103.03', 'hand', 'shouting over wind, eager', "Froze stiff, that one! I'm coming over!"),
 ];
 
 const BY_ID: ReadonlyMap<string, ScriptLine> = new Map(SCRIPT.map((l) => [l.id, l]));

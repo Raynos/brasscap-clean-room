@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { MeshBuilder } from '../../chars/build';
 import type { Game } from '../../game/game';
 import type { Vehicle } from '../../game/train';
+import { tier } from '../../base/tier';
 import { LAYER_SHADOW_MOVE } from '../../render/shadows';
 import { disposeTree } from '../../render/dispose';
 import { lights } from '../../render/lit';
@@ -11,6 +12,19 @@ import { CarExchange, ROAD_CAR } from './railway-exchange';
 import { homeSilhouette } from './railway-car';
 import { RailwaySiding } from './railway-siding';
 import { Suspension } from './rolling-motion';
+
+const _view = new THREE.Frustum();
+const _vp = new THREE.Matrix4();
+const _car = new THREE.Sphere(new THREE.Vector3(), 16);
+/** Whether any of these places has a car in the picture. (The lens is where it was a frame ago: hence a ball wider than a car.) */
+export function anyInView(cars: readonly { pos: THREE.Vector3 }[], camera: THREE.Camera): boolean {
+  _view.setFromProjectionMatrix(_vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, (camera as THREE.PerspectiveCamera).reversedDepth);
+  for (const { pos } of cars) {
+    _car.center.copy(pos);
+    if (_view.intersectsSphere(_car)) return true;
+  }
+  return false;
+}
 
 /** Scenes that stand their own close-up boiler in the cab (story/sets/cab.ts). */
 const CLOSE_CAB: ReadonlySet<string> = new Set(['hand', 'river', 'bess', 'cord']);
@@ -109,7 +123,10 @@ export class RollingView {
     for (const v of this.cars) v.model.mesh.visible = !this.far;
     if (this.far) this.distant.mesh.layers.enable(0);
     else this.distant.mesh.layers.disable(0);
-    this.distant.pose();
+    // (far off it throws no shadow a phone draws, so out of the picture nothing asks for it)
+    const seen = !tier.trainRests || !this.far || anyInView(this.cars, this.g.gfx.camera);
+    this.distant.mesh.visible = seen;
+    if (seen) this.distant.pose();
     const interior = this.coach.model.coach!;
     const g = this.g;
     const state = g.story.opening.on ? 'bound' : g.state.save.quests.mq13 ? 'free' : 'empty';

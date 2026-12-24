@@ -6,7 +6,7 @@
 // badge: only lines meant for the drifter count.
 
 import { bus } from '../../core/events';
-import { voiceOfLook } from '../../story/small-talk';
+import { ownTalk, voiceOfLook } from '../../story/small-talk';
 import { idleOf } from '../data/npcs';
 import type { Game } from '../game';
 import type { NpcActor } from './npcs';
@@ -29,7 +29,7 @@ interface Said {
   say?: (text: string) => void;
 }
 
-type Voice = { name: string; lines: readonly string[]; dist: number; say: (text: string) => void; /** Whose recordings are theirs (story/small-talk.ts). */ voice: string; bound?: string; street?: boolean };
+type Voice = { name: string; lines: readonly string[]; dist: number; say: (text: string) => void; /** Whose recordings are theirs (story/small-talk.ts). */ voice: string; bound?: string; street?: boolean; own?: true };
 
 export class Chat {
   readonly log = new ChatLog();
@@ -79,9 +79,15 @@ export class Chat {
     }
     const p = this.game.player.pos;
     for (const f of this.town.folk) {
-      if (!f.out) continue;
+      // (a child has nobody's recorded voice, and what these say is said on Main Street)
+      if (!f.out || f.part?.child || (f.part?.place ?? 'street') !== 'street') continue;
       const dist = Math.hypot(f.pos.x - p.x, f.pos.z - p.z);
       if (dist >= HEAR) continue;
+      const own = f.part && ownTalk(f.part.id, this.game.world.dresser.stages.street);
+      if (own && !this.game.extras.talk.said(own.text)) {
+        out.push({ name: own.name, lines: [own.text], dist, own: true, voice: voiceOfLook(f.look), say: text => this.town.sayInStreet(f, text) });
+        continue;
+      }
       out.push({ name: f.look.includes('woman') ? 'A townswoman' : f.look === 'miner' ? 'A miner' : 'A townsman',
         lines: this.game.extras.talk.lines, dist, street: true, voice: voiceOfLook(f.look), say: text => this.town.sayInStreet(f, text) });
     }
@@ -92,7 +98,9 @@ export class Chat {
   update(_dt: number): void {
     // about one passing remark a minute, from someone near enough to hear
     if (this.clock.due(this.t) && !this.game.story?.hushed && !this.game.rpg.quests.quiet) {
-      const v = pickSpeaker(this.voices(), rand);
+      const near = this.voices();
+      // (whoever has something of their own to say goes first, half the time: there are few of them in a crowd)
+      const v = (rand() < 0.5 && pickSpeaker(near.filter((n) => n.own), rand)) || pickSpeaker(near, rand);
       if (v) {
         const talk = this.game.extras.talk;
         const text = v.street ? talk.street(this.game.train, rand, v.voice) : talk.say(v.lines, rand, v.voice);

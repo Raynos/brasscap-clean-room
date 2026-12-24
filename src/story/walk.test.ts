@@ -100,6 +100,18 @@ describe('Amos walks you home by the rim', () => {
     expect(w.s).toBe(length(WAY));
   });
 
+  // (at 60 frames a second one frame's worth of a stroll was under what counted as standing: once stopped he never set off again)
+  it.each([20, 30, 60, 120, 240])('sets off again from where he stopped, with you two metres off, at %i frames a second', (fps) => {
+    const w = startWalk(WAY, WAY[0]!);
+    w.s = 38.6;
+    const you = { x: 147.1, z: 99 };
+    for (let i = 0; i < 2 * fps; i++) stepWalk(w, you, 1 / fps, false);
+    expect(w.s).toBeGreaterThan(40.5);
+    // and stands, not creeping, once he is as far ahead as he goes
+    for (let i = 0; i < 20 * fps; i++) stepWalk(w, you, 1 / fps, false);
+    expect(w.speed).toBe(0);
+  });
+
   it('is beside you when the game is opened again half way, and at the end', () => {
     const half = pointAt(WAY, end / 2);
     expect(Math.abs(startWalk(WAY, half).s - end / 2)).toBeLessThan(4);
