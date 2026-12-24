@@ -5,6 +5,8 @@
 // Pure. What stands in the world for each is in extras/wants.ts; the Journal's list and the shops' rows are ui/wants-panel.ts.
 import { CAR_STAGES, railwayCarStage } from '../extras/car';
 import type { PlayerState } from '../rules/player-state';
+import { atFitchs, nextBag } from './counter';
+import { getDef, getWeapon } from './index';
 
 export interface Want {
   id: string;
@@ -130,6 +132,15 @@ export interface Rung {
   at: string;
   note: string;
   icon: string;
+  /** Not sold to a drifter below it. */
+  level?: number;
+}
+
+/** A thing out of a shop's own stock, as a line of the list. */
+const ITEM = 'item:';
+function gunRung(id: string, level: number): Rung[] {
+  const d = getDef(id);
+  return d ? [{ id: ITEM + id, name: d.name, price: d.price, at: "Under the glass, Fitch's Guns", note: d.desc, icon: 'fire', level }] : [];
 }
 
 /** Everything on show and not yet paid, the cheapest first. */
@@ -137,6 +148,13 @@ export function rungs(st: Holder): Rung[] {
   const out: Rung[] = WANTS.filter((x) => shown(st, x) && !hasWant(st, x.id));
   const car = st.save.flags.train_owned ? CAR_STAGES[railwayCarStage(st.save) + 1] : undefined;
   if (car) out.push({ id: 'car', name: `Railway car: ${car.name}`, price: car.price, at: 'The railway board', note: car.note, icon: 'train' });
+  const bag = nextBag(st);
+  if (bag) out.push({ id: ITEM + bag.id, name: bag.name, price: bag.price, at: REED, note: `${bag.slots} more slots in the saddlebags, from the hour they are paid.`, icon: 'bags', level: bag.level });
+  for (const l of atFitchs(st)) out.push(...gunRung(l.id, l.level));
+  // (one that is saved for stays on the list when it can be paid, until it is bought)
+  const id = String(st.save.flags[SAVING] ?? '');
+  const gun = id.startsWith(ITEM) && !out.some((r) => r.id === id) ? getWeapon(id.slice(ITEM.length)) : undefined;
+  if (gun && !Object.values(st.save.equipped).includes(gun.id) && !st.save.bags.some((b) => b.id === gun.id)) out.push(...gunRung(gun.id, gun.reqLevel));
   return out.sort((a, b) => a.price - b.price);
 }
 

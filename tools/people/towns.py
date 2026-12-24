@@ -72,7 +72,8 @@ def gown(g, level):
 def bodice(g, c, level, cuff='accent', roll=1.10):
     """close from the neck to the waist, its sleeves turned back below the elbow, with a standing collar"""
     top = frocks.bodice(g.t, c['coat'], c[cuff], c['brass'], level, roll=roll, every=.058)
-    return [thin(p) for p in top + [frocks.standing(g.t, c['coat'], c[cuff], level, top, high=.040, foot_of=c['coat'])]]
+    # (room: under 1 the collar's foot goes no further out than the dress does, or it stands off the chest like a shelf)
+    return [thin(p) for p in top + [frocks.standing(g.t, c['coat'], c[cuff], level, top, high=.040, foot_of=c['coat'], room=.98)]]
 
 
 def the_skirt(g):

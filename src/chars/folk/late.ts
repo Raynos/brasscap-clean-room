@@ -1,5 +1,5 @@
 // Somebody whose own body comes late (a slow line) is built in the old one, and changes when nobody can see it: while he is out
-// of the picture, in the first picture after a cut, or when he has not been in a picture yet. Never in view.
+// of the picture, in the first picture after a cut, or when he has not been in a picture yet. In view only if he is `named`.
 import * as THREE from 'three';
 import type { HumanAnim } from '../humanAnim';
 
@@ -10,6 +10,8 @@ export interface Late {
   readonly height: number;
   /** the new body is here, and he is in the middle of nothing that would be lost with the old one */
   ready(): boolean;
+  /** somebody with a name: better that he is seen to change than that he is met as he was */
+  readonly named?: boolean;
   /** put it on. He is then done here */
   change(): void;
 }
@@ -56,7 +58,7 @@ export function changeUnseen(camera: THREE.PerspectiveCamera): void {
     _ball.radius = who.height * 0.75 + 0.4;
     const far = _ball.center.distanceTo(_eye);
     const seen = !hidden(who.root) && _view.intersectsSphere(_ball) && who.height > SPECK * 2 * far * Math.tan((camera.fov * Math.PI) / 360);
-    if ((cut || !seen || !was.shown) && who.ready()) {
+    if ((cut || !seen || !was.shown || who.named) && who.ready()) {
       waiting.delete(who);
       who.change();
     } else if (seen) was.shown = true;
