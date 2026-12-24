@@ -80,6 +80,21 @@ const HALT_FROM = 200;
 /** How far past the Halt the engine stands, so that the cars are at the platform. */
 const HALT_PAST = 45;
 
+/** One car of the train as it is built, and what is known of its ends. */
+export interface Car { m: VehicleModel; front?: number; rear?: number; za?: number; zb?: number }
+
+/** The cars, from the engine back. A first ride builds them early, while whoever rides is still on their way (setting.ts). */
+export const buildCars = (): Car[] => [
+  { m: buildLoco(), front: 6.8, rear: -3.45, za: 0.25, zb: 4.15 },
+  { m: buildTender() },
+  { m: buildBoxcar(0x7a2e22, 1) },
+  { m: buildFlatcar(1) },
+  { m: buildCoach(0x2f4a3a, 1) },
+  { m: buildBoxcar(0x8a6a30, 2) },
+  { m: buildFlatcar(2) },
+  { m: buildCaboose() },
+];
+
 export class Train implements System {
   readonly vehicles: Vehicle[] = [];
   readonly path: Path;
@@ -146,16 +161,7 @@ export class Train implements System {
       this.aboard = false;
       g.player.platformVel.set(0, 0, 0);
     });
-    const consist: { m: VehicleModel; front?: number; rear?: number; za?: number; zb?: number }[] = [
-      { m: buildLoco(), front: 6.8, rear: -3.45, za: 0.25, zb: 4.15 },
-      { m: buildTender() },
-      { m: buildBoxcar(0x7a2e22, 1) },
-      { m: buildFlatcar(1) },
-      { m: buildCoach(0x2f4a3a, 1) },
-      { m: buildBoxcar(0x8a6a30, 2) },
-      { m: buildFlatcar(2) },
-      { m: buildCaboose() },
-    ];
+    const consist = g.cars ?? buildCars();
     let behind = 0;
     for (const c of consist) {
       const L = c.m.length;

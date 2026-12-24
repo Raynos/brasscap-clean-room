@@ -18,7 +18,7 @@ interface Inside {
 export const programs = (gfx: BaseGfx): number => (gfx.renderer as unknown as { _pipelines?: { caches?: Map<unknown, unknown> } })._pipelines?.caches?.size ?? 0;
 
 /** Make ready what is seen from `eye` towards `to`. Nothing is drawn, and nothing is lost if it fails: the first picture makes what it lacks. */
-export async function readySetting(gfx: BaseGfx, eye: THREE.Vector3, to: THREE.Vector3): Promise<void> {
+export async function readySetting(gfx: BaseGfx, eye: THREE.Vector3, to: THREE.Vector3, what: string): Promise<void> {
   const r = gfx.renderer;
   const inside = gfx as unknown as Inside;
   if (!(r.backend as { device?: unknown }).device || !inside.scenePass.compileAsync) return;
@@ -38,5 +38,5 @@ export async function readySetting(gfx: BaseGfx, eye: THREE.Vector3, to: THREE.V
     r.outputColorSpace = output;
     gfx.shadows.farDirty = true;
   }
-  performance.measure('startup:setting', { start, detail: programs(gfx) });
+  performance.measure('startup:setting ' + what, { start, detail: programs(gfx) });
 }

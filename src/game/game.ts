@@ -62,7 +62,7 @@ import type { Ziplines } from './zipline';
 import type { Mission } from './mission';
 import { Rides } from './rides';
 import { giveRoles } from './roles';
-import { Train } from './train';
+import { buildCars, Train, type Car } from './train';
 import { BossStage } from './boss-stage';
 import { TrainFight } from './trainfight';
 import { Rpg } from './rpg/rpg';
@@ -113,6 +113,8 @@ export class Game {
   /** Quests, NPCs, talking, menus, map, discovery, saving. */
   rpg!: Rpg;
   train!: Train;
+  /** The train's cars, if a first ride has built them ahead of the train itself. */
+  cars?: Car[];
   extras!: Extras;
   /** What the town, the Halt and Boot Hill show of the story (data/town-stages.ts). */
   townStage!: TownStage;
@@ -216,8 +218,14 @@ export class Game {
     // What the first picture needs comes together: the physics, the ground, the lamps along the line and what lays it.
     // What only the built world needs (the rest of the packs, the worker that places it) waits till that is in, and
     // then comes while the systems are made, or while the train is rolling (late-world.ts).
-    const starting = Physics.create();
+    //
+    // On a slow line they come in the order they can be worked on, two at a time so that it is never idle: the ground (its
+    // programs are made while the physics comes), the physics (the line is laid and the train built, and theirs are made
+    // while whoever rides comes), and the bodies.
+    let sendPhysics!: () => void;
+    const starting = new Promise<void>((r) => (sendPhysics = r)).then(() => Physics.create());
     void starting.catch(() => {}); // (awaited below)
+    let grounded: Promise<unknown> = Promise.resolve();
     // One build switch returns the ride to complete packs and original textures.
     const stageRide = !!entry && import.meta.env.PROD && import.meta.env.VITE_RIDE_STAGING !== '0';
     const lamps = loadPacks(undefined, stageRide, ['lamps']);
@@ -244,7 +252,8 @@ export class Game {
       void line.catch(() => {}); // (asked for again where it is needed)
       // (and first of all the rest of the rock beside the line, which the train slows down without)
       ahead = Promise.allSettled([starting, lamps, rock, line, bodies]).then(() => g.terrain.askTrack?.());
-      void fields.then(() => performance.mark('boot:fields'), () => {}); // (load() reports errors)
+      grounded = rock.catch(() => {});
+      void fields.then(() => performance.mark('boot:fields'), () => {}).then(sendPhysics); // (load() reports errors)
       surveyed = ahead.then(exact);
       void surveyed.catch(() => {});
       if (!flags.has('kit') && !flags.has('cost') && !flags.has('natoff') && !flags.has('natlog'))
@@ -253,14 +262,10 @@ export class Game {
           if (showingWorld) onWorld(f);
         }));
     }
+    if (!entry) sendPhysics();
     let here = false;
     const packs = Promise.all([lamps, ahead.then(() => loadPacks(undefined, stageRide, PACK_NAMES.filter((n) => n !== 'lamps')))]);
     void packs.then(() => (here = true));
-    const physics = await starting;
-    g.physics = physics;
-    load.done('physics');
-    performance.mark('boot:physics');
-    show();
     const answer = await entry?.answer;
     performance.mark('boot:choice ready');
     if (answer?.what === 'new') history.replaceState(null, '', rideAddress(answer.drifter));
@@ -269,9 +274,10 @@ export class Game {
     // the world. Continue still waits for a validated save before picking.
     const staged = stageRide && answer?.what === 'new' && !q.has('opening') && !q.has('oldbody');
     // The train only spawns cutthroats. Continue can start beside any foe.
-    const lookout = staged ? bringLookout() : undefined;
+    const lookout = staged ? grounded.then(() => bringLookout()) : undefined;
     const loadRider = async ({ body, look }: Drifter) => {
       try {
+        if (staged) await grounded;
         const { makeFolk } = await import('../chars/folk/folk');
         const rider = await makeFolk(body, { tier: g.gfx.tier.name, look, renderer: g.gfx.renderer,
           ride: staged });
@@ -301,6 +307,23 @@ export class Game {
     // Tool cameras expect the whole horizon on frame one. Players can start without it.
     const streamFar = bootState(location.search) !== 'play';
     if (!streamFar) g.gfx.scene.add(await createFarland(g.terrain.manifest.far));
+    // (a slow line: what he will ride through is made ready to be drawn while the rest is on its way)
+    let landed = false;
+    void starting.then(() => (landed = true), () => {});
+    await paint();
+    if (staged && g.terrain.finishGround && !landed) {
+      const way = ridePath(527);
+      const eye = new THREE.Vector3(...way[6]!).add(_roof);
+      g.gfx.resize();
+      g.terrain.cull(eye);
+      await readySetting(g.gfx, eye, new THREE.Vector3(...way[18]!).add(_roof), 'ground');
+      performance.mark('boot:ground ready');
+    }
+    const physics = await starting;
+    g.physics = physics;
+    load.done('physics');
+    performance.mark('boot:physics');
+    show();
     physics.setTerrain(g.terrain.chunks);
     performance.mark('boot:rock index');
     showingWorld = true;
@@ -372,14 +395,24 @@ export class Game {
     g.gfx.scene.add(g.world.group);
     g.gfx.shadows.farDirty = true;
 
-    // (a slow line: whoever rides is still on their way. What they will ride through is made ready to be drawn meanwhile)
+    // (whoever rides is still on their way: the line and the train they will ride on, meanwhile)
     if (laid && !dressed) {
       const way = ridePath(g.world.rail.portals.find((p) => p.out < 0)?.s ?? 527);
       const eye = new THREE.Vector3(...way[6]!).add(_roof);
       g.gfx.resize();
       g.world.dresser.cull(eye);
       g.terrain.cull(eye);
-      await readySetting(g.gfx, eye, new THREE.Vector3(...way[18]!).add(_roof));
+      const cars = new THREE.Group();
+      g.cars = buildCars();
+      g.cars.forEach(({ m }, i) => {
+        // (one behind another ahead of the lens; the train puts them where they belong)
+        const at = new THREE.Group().add(m.mesh);
+        at.position.set(...way[8 + i * 2]!);
+        cars.add(at);
+      });
+      g.gfx.scene.add(cars);
+      await readySetting(g.gfx, eye, new THREE.Vector3(...way[18]!).add(_roof), 'line');
+      g.gfx.scene.remove(cars);
       performance.mark('boot:setting');
     }
     if (staged || answer?.what === 'continue') await foes;
