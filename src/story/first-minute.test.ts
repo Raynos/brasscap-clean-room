@@ -141,7 +141,7 @@ describe('somebody at the engine before the country is in', () => {
     };
     let reached = 0;
     const step = (): void => {
-      for (const m of r.op.fighters) {
+      for (const m of r.op.fighters.filter(Boolean)) {
         if (m.legs.length && (m.u += DT) >= m.legs[0].s) { m.pos.copy(m.legs.shift().to); m.u = 0; }
         m.frame.node.localToWorld(m.wpos.copy(m.pos));
         // (and is put down as soon as he is across)
