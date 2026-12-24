@@ -9,6 +9,7 @@
 // Every picture keeps the roll's own clock (roll.ts), and row.ts has the places.
 import * as THREE from 'three';
 import { MeshBuilder } from '../../chars/build';
+import { take } from '../props/kept';
 import { MOODS } from '../../chars/folk/face';
 import { lookFor } from '../../chars/looks';
 import { makeLit } from '../../render/lit';
@@ -170,7 +171,7 @@ export class CountSet extends SceneSet {
     this.coin = twoBits();
     this.after(() => this.coin.removeFromParent());
 
-    this.steam = new Steam();
+    this.steam = take('steam', () => new Steam());
     this.steam.look.lit.value.setRGB(1.1, 0.82, 0.74);
     this.steam.look.dark.value.setRGB(0.45, 0.33, 0.42);
     this.steam.look.torn.value = 0.6;

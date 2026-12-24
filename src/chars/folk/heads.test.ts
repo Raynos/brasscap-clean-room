@@ -80,10 +80,13 @@ describe('a head of their own', () => {
       const spec = dressed(gang.info, lookOf(n), 60);
       if (!spec.wears.includes('bodice')) continue;
       const flesh = geometry(files.get(n)!, 'mid.flesh'), cloth = gang.geometry({ ...spec, wears: ['bodice'] }).mid;
-      const own = hugging(cloth, flesh);
+      const own = hugging(cloth, flesh, true);
       expect(off(own, flesh), n).toBeLessThan(0.0095);
       expect(off(own, flesh), n).toBeLessThan(off(cloth, flesh) - 0.004);
-      expect(own.index!.count).toBe(cloth.userData.cuts[0][1]);
+      // (and the hole there would be between the dress and that collar has cloth over it: going up from the dress nothing is open)
+      expect(own.index!.count).toBeGreaterThan(cloth.userData.cuts[0][1]);
+      expect(Math.max(...own.index!.array)).toBe(own.attributes.position!.count - 1);
+      for (const v of own.attributes.position!.array) expect(Number.isFinite(v)).toBe(true);
       for (const a in own.attributes) expect(own.attributes[a]!.array.constructor, a).toBe(cloth.attributes[a]!.array.constructor);
       seen++;
     }

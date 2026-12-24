@@ -5,6 +5,7 @@
 // One light from first to last: the fire in the cab. The storm behind it is
 // dust with the sun somewhere in it, and the far side of the gorge is violet.
 import * as THREE from 'three';
+import { take } from '../props/kept';
 import { MOODS } from '../../chars/folk/face';
 import { lookFor } from '../../chars/looks';
 import { B } from '../../chars/skeleton';
@@ -49,7 +50,8 @@ const glow = (): THREE.Texture => {
 
 export class HandSet extends SceneSet {
   private cab!: Cab;
-  private bess: Actor | null = null;
+  private bess!: Actor;
+  private risen = false;
   private maul!: WeaponModel;
   private tender!: THREE.Object3D;
   private steam!: Steam;
@@ -77,7 +79,13 @@ export class HandSet extends SceneSet {
     // on the courier: the same fire, coming up out of the cab
     this.onYou = [this.lamp([-0.75, 3.35, 3.3], 0xff8a34, 4.2, { on: this.tender, intensity: 1.0, flicker: 0.08 }), this.lamp([0.9, 3.1, 3.4], 0xff7a26, 5, { on: this.tender, intensity: 0.7, flicker: 0.1 })];
     this.onSam = this.lamp([-0.7, 3.5, -2.35], 0xffa050, 2.8, { on: this.cab.node, intensity: 0.5 });
-    this.steam = new Steam();
+    // (she is made with the rest of it, not in the picture she comes up in)
+    this.bess = this.bring('bess', { ...lookFor('boss_bess'), pack: undefined }, 9, this.tender);
+    this.bess.root.visible = false;
+    this.maul = buildWeapon('maul');
+    this.bess.human.sockets.handR!.add(this.maul.mesh);
+    lastWord(this.bess, () => this.shoulder(this.bess));
+    this.steam = take('steam', () => new Steam());
     this.steam.look.lit.value.setRGB(1.15, 0.62, 0.36);
     this.steam.look.dark.value.setRGB(0.26, 0.13, 0.11);
     this.steam.look.torn.value = 0.5;
@@ -166,11 +174,8 @@ export class HandSet extends SceneSet {
   }
 
   private rise(t: number): void {
-    if (!this.bess) {
-      const b = (this.bess = this.bring('bess', { ...lookFor('boss_bess'), pack: undefined }, 9, this.tender));
-      this.maul = buildWeapon('maul');
-      b.human.sockets.handR!.add(this.maul.mesh);
-      lastWord(b, () => this.shoulder(b));
+    if (!this.risen) {
+      this.risen = this.bess.root.visible = true;
       this.lamp([0.75, 4.5, 0.7], 0xff9244, 3.6, { on: this.tender, intensity: 0.95, flicker: 0.08 });
     }
     const b = this.bess;
@@ -258,7 +263,7 @@ export class HandSet extends SceneSet {
       g.train.jump(SPAN.s);
       g.train.hold('story', RUN * 0.62);
       g.train.speed = RUN * 0.62;
-      if (this.bess) this.bess.root.visible = false;
+      this.bess.root.visible = false;
     }
     // (the roof of the tender is 15 m over the water; half the speed of life until the last of it)
     const y = 8.4 - 3.2 * s - 0.25 * s * s;

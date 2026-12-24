@@ -12,12 +12,14 @@
 //   game.trainFight = new TrainFight(game);   // after game.train
 //   game.systems.push(game.trainFight);       // after game.train: pre() runs after the train's
 import * as THREE from 'three';
+import { awaited } from '../chars/folk/leaders';
 import { bus } from '../core/events';
 import type { Deck, VehicleModel } from '../world/props/rolling';
 import type { Game, System } from './game';
 import { Barrels } from './bess-barrels';
 import { BOSS_ON } from './boss-on';
 import { BessCut } from './bess-cut';
+import { getEnemy } from './data/enemies';
 import type { Mob, MobFrame, FrameSolid } from './mobs/mob';
 import type { Train } from './train';
 
@@ -432,8 +434,9 @@ export class TrainFight implements System {
         _fr.setFromProjectionMatrix(_pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
         if (!mayFill({ boot: g.time < 2.5, aboard, nearest, seen: _fr.intersectsSphere(_s), dist: _v.distanceTo(pl) })) continue;
       }
-      if (s.mob) s.mob.gone = true; // the corpse, out of sight
       const sp = s.spot;
+      if (awaited(getEnemy(sp.def)!)) continue;
+      if (s.mob) s.mob.gone = true; // the corpse, out of sight
       s.mob = g.mobs.spawn(sp.def, sp.x, s.frame.y, sp.z, sp.yaw, { frame: s.frame, camp: 'train' });
       s.diedAt = -1;
     }

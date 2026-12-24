@@ -120,5 +120,13 @@ and a jaw on the wardrobe's body. It shows when the lens is within 3.6 m; past
 - One head is about 270 KB. All of them stay under 4 MB (a test), and are fetched
   from the boarding of quest 13 on, never in the first download.
 - They use the named people's materials: no program of their own (a test).
+- The wardrobe's collars are cut for its own thick necks. `hugging` in `heads.ts`
+  draws a collar in to the head's neck, takes away the loose strip under it and
+  lays cloth from the dress's edge up to it. A new piece with a collar: look at it
+  from the front, the side and behind.
+- `rest` in `passengers.json` is the face at rest. A smile over .4 tears small
+  dark ticks into a thin cheek.
+- Lid heights in a person's file are metres. Files packed before 24 December 2026
+  hold them a thousand times too small, which darkened every eye: `unpack` mends it.
 - `bring(key, look, seed, parent, undefined, name)`: the name in the book is the key.
 - Look: `?foes=heads&first=0&many=4&dist=1.7&at=1.55&up=0&fov=50` (`&say`: mouths).

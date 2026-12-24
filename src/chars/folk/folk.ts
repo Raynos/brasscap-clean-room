@@ -478,6 +478,10 @@ export class Folk implements Humanoid {
 }
 
 export async function makeFolk(id: string, o: FolkOpts = {}): Promise<Folk> {
-  const [file] = await Promise.all([loadFolk(id, !!o.renderer?.hasFeature('texture-compression-astc'), undefined, o.ride), prepareGrain()]);
-  return new Folk(file, o);
+  return (await folkMaker(id, !!o.renderer?.hasFeature('texture-compression-astc'), o.ride))(o);
+}
+/** all that takes time in it: what comes back makes one of them, or several, at once */
+export async function folkMaker(id: string, astc: boolean, ride?: boolean): Promise<(o: FolkOpts) => Folk> {
+  const [file] = await Promise.all([loadFolk(id, astc, undefined, ride), prepareGrain()]);
+  return (o) => new Folk(file, o);
 }

@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { lookFor } from '../../chars/looks';
 import type { Mob } from '../../game/mobs/mob';
 import type { Actor } from '../actors';
+import { take } from '../props/kept';
 import { at, forge, painted, rivets } from '../props/plate';
 import { Sparks } from '../props/sparks';
 import { metal } from '../props/stuff';
@@ -55,17 +56,17 @@ export class BessSet extends SceneSet {
     if (this.foe) this.after(this.foe.waitForEntrance());
     this.after(() => this.foe && (this.foe.body.root.visible = true));
     this.her = this.bring('bess', lookFor('boss_bess'), 9, node);
-    const tools = shovel();
+    const tools = take('shovel', shovel);
     this.shovel = tools.root;
     this.coal = tools.coal;
-    this.maul = maul();
+    this.maul = take('maul', maul);
     this.after(() => {
       for (const o of [this.shovel, this.maul]) {
         o.removeFromParent();
         o.traverse((c) => (c as THREE.Mesh).geometry?.dispose());
       }
     });
-    this.sparks = new Sparks();
+    this.sparks = take('sparks', () => new Sparks());
     this.add(this.sparks.mesh, node);
     this.hideDrifter();
     // the fire on her from below as she gets up, and the evening behind her on one edge
@@ -92,8 +93,8 @@ export class BessSet extends SceneSet {
     // Only the hand and shovel are in the first picture.
     if ('pin' in this.her.human) this.her.human.pin = up ? null : 'mid';
     const a = this.her.anim;
-    if (a.acting?.name !== CLIP) a.play(CLIP);
-    a.scrub(CLIP, Math.min(0.999, t / LONG));
+    // (`stage`, not `play`: somebody who is only playing a clip never changes into a body that comes late)
+    this.her.stage(CLIP, Math.min(0.999, t / LONG));
     const marks = a.acting?.marks;
     if (marks?.shovel && this.shovel.parent !== marks.shovel) marks.shovel.add(this.shovel);
     if (marks?.maul && this.maul.parent !== marks.maul) marks.maul.add(this.maul);
@@ -139,7 +140,7 @@ export class BessSet extends SceneSet {
 }
 
 /** The grip is at the origin, the shaft along +y: the blade is from 0.62 to 0.9 up it. */
-function shovel(): { root: THREE.Group; coal: THREE.Mesh } {
+export function shovel(): { root: THREE.Group; coal: THREE.Mesh } {
   const root = new THREE.Group();
   const IRON = 0x4a443f;
   const ASH = 0x7a5534;
@@ -173,7 +174,7 @@ function shovel(): { root: THREE.Group; coal: THREE.Mesh } {
 }
 
 /** A spike maul to break doors with: the head 0.57 up from the grip. */
-function maul(): THREE.Mesh {
+export function maul(): THREE.Mesh {
   const IRON = 0x4d4a4a;
   const e = new THREE.Shape();
   // the head from its side: a waist, and two faces worn round
