@@ -394,7 +394,7 @@ export class LouRing implements System {
     if (!(m.body instanceof RiderBody)) return;
     const hand = m.body.man.human.sockets.handR.getWorldPosition(_a);
     _h.set(pl.pos.x, pl.pos.y + 1.15, pl.pos.z);
-    const rope = (this.rope ??= new RopeLine(g.gfx.scene, 0.024, TARRED));
+    const rope = (this.rope ??= new RopeLine(g.gfx.scene, 0.036, TARRED));
     const roll = pl.mode === 'roll';
     if (this.doing === 'rest') {
       if (this.atT < PULL.rest) return;
@@ -484,7 +484,7 @@ export class LouRing implements System {
     const a = this.from + this.way * u;
     this.log.position.copy(_b).setY(_b.y + 0.3 + 0.09 * Math.abs(Math.sin(this.t * 13)));
     this.log.quaternion.setFromEuler(_e.set(0.06 * Math.sin(this.t * 17), a + (this.way * Math.PI) / 2, this.t * 4, 'YXZ'));
-    this.line((this.rope ??= new RopeLine(g.gfx.scene, 0.024, TARRED)), m, _h.copy(this.log.position), 1, this.swing());
+    this.line((this.rope ??= new RopeLine(g.gfx.scene, 0.036, TARRED)), m, _h.copy(this.log.position), 1, this.swing());
     void dt;
   }
 
@@ -538,7 +538,7 @@ export class LouRing implements System {
     const sunk = 1 - down * (comes ? 0.86 : sits ? 0.75 : 0.45);
     // (and at the end of him it goes down all at once)
     const breath = this.state === 'last' ? Math.max(0, Math.min(1, (THROWN.breath + 0.45 - this.atT) / 0.45)) : 1;
-    if (this.down && this.atT > THROWN.fire) F.tongue(this.down.body.head(_b), 0.75, 0.1, 0);
+    if (this.down && this.atT > THROWN.fire) F.tongue(this.down.body.head(_b), 0.45, 0.1, 0);
     for (let i = 0; i < RING.tongues && breath > 0; i++) {
       const u = ((i + 0.5) / RING.tongues) * Math.PI * 2;
       if (u > lit) break;
@@ -637,7 +637,7 @@ export class LouRing implements System {
         const a = t * 9;
         m.body.man.human.sockets.handR.getWorldPosition(_h);
         m.body.head(_b);
-        (this.rope ??= new RopeLine(this.g.gfx.scene, 0.024, TARRED)).draw(_h, _b.set(_b.x + Math.sin(a) * 0.5, _b.y + 0.85, _b.z + Math.cos(a) * 0.5), 0.1);
+        (this.rope ??= new RopeLine(this.g.gfx.scene, 0.036, TARRED)).draw(_h, _b.set(_b.x + Math.sin(a) * 0.5, _b.y + 0.85, _b.z + Math.cos(a) * 0.5), 0.1);
       }
       const e = k * k * (3 - 2 * k);
       s.look(_a.set(p.x + sn * (3.4 + e) - c * 2.2, y + 0.8 + 0.4 * e, p.z + c * (3.4 + e) + sn * 2.2), _b.set(px, y + 1.75, pz), 46, 64, this.beat++ === 0);
@@ -808,7 +808,7 @@ export class LouRing implements System {
         this.off = 8;
         this.c.copy(p);
       }
-      this.rope ??= new RopeLine(g.gfx.scene, 0.024, TARRED);
+      this.rope ??= new RopeLine(g.gfx.scene, 0.036, TARRED);
       g.combat.lend('iron');
       this.atT = 0;
       if (this.state === 'ring') this.state = 'last';

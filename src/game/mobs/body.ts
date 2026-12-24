@@ -326,7 +326,8 @@ export class HumanBody implements Body {
     this.anim.loading.weight = 0;
     if (this.lying) {
       // (killed where he lies, he stays there)
-      this.anim.play(this.lying.clip, { mirror: this.lying.mirror, speed: 3 });
+      // (nor does he start up to fall again, if he is down already)
+      if (!this.anim.isPlaying(this.lying.clip)) this.anim.play(this.lying.clip, { mirror: this.lying.mirror, speed: 3 });
     } else {
       this.anim.stopAll();
       const r = reactionOf('fall', from, (this.anim.seed * 5.3) % 1 > 0.5, weak);
