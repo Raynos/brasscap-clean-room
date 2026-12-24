@@ -75,10 +75,12 @@ const WALKS: Record<string, HumanAnim['walk']> = {
 const MEETS = 4.6;
 /** So near, the head that is theirs is sent for (it shows from 3.6 m). */
 const KNOWN = 16;
+const OWN_WORK = new Set(['Samuel Reddick', 'Wen Li']);
 /** Those the train brought home who have no place of their own (data/town-people.ts): they are who walks the street. */
 export const WALK_HOME: readonly string[] = (() => {
   const placed = new Set(PARTS.map((p) => p.who));
-  return ROSTER.filter((r) => !r.dead && !placed.has(r.name) && homeTalk(r.name)).map((r) => r.name);
+  // (Sam and Wen are met where their own work is: data/npcs.ts)
+  return ROSTER.filter((r) => !r.dead && !placed.has(r.name) && homeTalk(r.name) && !OWN_WORK.has(r.name)).map((r) => r.name);
 })();
 /** Whose turn it is to walk the street: those the drifter has not heard yet, one after another; then each keeps their walk. */
 export class Home {

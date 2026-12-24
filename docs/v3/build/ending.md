@@ -99,7 +99,7 @@ In five words: she steals a full coach.
 10. **The walk home.** Main Street at stage 4 (`homecoming`), then the player walks.
     Sixteen of those just read out are in it, in the clothes they had in the row,
     each with a line of their own (104.01 to 104.48) as the drifter comes by; so
-    have five more at the Halt and in the street. The other 27 are who walks from
+    have five more at the Halt and in the street. The other 26 are who walks from
     door to door once everybody is home, the ones not heard yet first (`WALK_HOME`
     in `townlife.ts`). After 48 m on foot
     or 80 s, the credits go up over the street (`credits.ts`): the 61, then what it
