@@ -11,7 +11,7 @@ import { person } from './person.node';
 import { QuestLog } from './quests/questlog';
 import { Interactions } from './rpg/logic';
 
-interface Fight { secs: number; won: boolean; seen: string[]; pulls: number; deaths: number }
+interface Fight { secs: number; won: boolean; seen: string[]; deaths: number }
 
 async function fights(level: number, seeds: readonly number[]): Promise<Fight[]> {
   const a = await arena({ level });
@@ -44,13 +44,12 @@ async function fights(level: number, seeds: readonly number[]): Promise<Fight[]>
     m.alerted = true;
     const p = person(a, { seed, tonic: tonicOf(level), room: { x: 0, z: 0, r: 40 }, boss: () => (m.dead ? undefined : m) });
     const t0 = a.g.time as number;
-    const f: Fight = { secs: 0, won: false, seen: [], pulls: 0, deaths: 0 };
+    const f: Fight = { secs: 0, won: false, seen: [], deaths: 0 };
     let held = 0;
     for (let t = 0; t < 420 && !m.dead; t++)
       a.run(1, () => {
         if (stage.playing?.phase === 'hold' && stage.playing.t > 1) input.inject.tap('attack');
         if (ring.state !== f.seen[f.seen.length - 1]) f.seen.push(ring.state);
-        f.pulls = Math.max(f.pulls, ring.pulls);
         // (on the rope a person takes most of a second to read it, and then rolls, and rolls again)
         held = ring.doing === 'held' && ring.state === 'pull' ? held + 1 / 60 : 0;
         if (held > 0.8 && seed % 2 && Math.floor(held * 60) % 50 === 0) a.tap('dodge');
@@ -68,8 +67,9 @@ describe("Lou by a person's hands", () => {
   it.each([12, 13, 15])('at level %i: the ring, the rope and the last throw, every time', async (level) => {
     for (const f of await fights(level, [1, 2, 3])) {
       expect(f.won).toBe(true);
-      expect(f.pulls).toBe(3);
-      expect(f.secs).toBeGreaterThan(120);
+      expect(f.seen.filter((x) => x === 'pass').length).toBe(2);
+      expect(f.seen).toContain('pull');
+      expect(f.secs).toBeGreaterThan(150);
       expect(f.secs).toBeLessThan(270);
     }
   }, 240_000);

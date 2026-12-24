@@ -6,7 +6,7 @@ import { bus } from '../core/events';
 import { input } from '../input';
 import { arena, DT, type Arena } from './arena.node';
 import { BossStage } from './boss-stage';
-import { burnt, CLOSES, inRing, LOU_AT, PULL, RING, width } from './lou-logic';
+import { burnt, CLOSES, inRing, LOU, LOU_AT, MORE, PASS, PULL, RING, width } from './lou-logic';
 import { LouRing } from './lou-ring';
 import type { Mob } from './mobs/mob';
 import { QuestLog } from './quests/questlog';
@@ -33,7 +33,7 @@ describe("Lariat Lou's ring", () => {
       if (ok()) return t;
       step(DT, each);
     }
-    throw new Error(`not in ${most} s: ${ok} ${JSON.stringify({ ring: ring.state, t: ring.t, hp: m.hp / m.maxHp, least: m.least / m.maxHp, afoot: m.afoot, stage: stage.playing, dead: m.dead, done: ring.done, pulled: ring.pulled, at: a.player.pos.toArray(), mode: a.player.mode })}`);
+    throw new Error(`not in ${most} s: ${ok} ${JSON.stringify({ ring: ring.state, t: ring.t, hp: m.hp / m.maxHp, least: m.least / m.maxHp, afoot: m.afoot, stage: stage.playing, dead: m.dead, step: ring.step, doing: ring.doing, at: a.player.pos.toArray(), mode: a.player.mode })}`);
   };
   const hurt = () => {
     for (let i = 0; i < 40 && m.hp > m.least + 1; i++) a.mobs.damage(m, m.hp, { kind: 'bullet', dir: FWD, flat: true });
@@ -70,8 +70,8 @@ describe("Lariat Lou's ring", () => {
     expect(m.invulnerable).toBe(false);
     expect(until(() => ring.state === 'ring', 9)).toBeLessThan(6);
     expect(m.held).toBe(false);
-    until(() => ring.state === 'pull', 15, hurt);
-    until(() => ring.pulled, 40, hurt);
+    until(() => ring.state === 'pull', 70, hurt);
+    until(() => ring.step === LOU.spent, 60, hurt);
     until(() => stage.playing?.phase === 'hold', 25, hurt);
     step(15);
     expect(stage.playing?.phase).toBe('hold');
@@ -99,9 +99,9 @@ describe("Lariat Lou's ring", () => {
   const roped = (): void => void until(() => ring.doing === 'held', 8);
 
   it('over the fire he goes, and pulls them to it: three times, each with the fire nearer, and then he is out of rope', () => {
-    until(() => ring.state === 'pull', 40, hurt);
+    until(() => ring.state === 'pull', 70, hurt);
     const wide: number[] = [];
-    for (let i = 0; i < PULL.n; i++) {
+    for (let i = 0; i < PULL.n + MORE.pull; i++) {
       until(() => ring.doing === 'held', 9);
       expect(ring.pulls).toBe(i);
       const out = (): number => Math.hypot(a.player.pos.x - ring.c.x, a.player.pos.z - ring.c.z);
@@ -109,17 +109,45 @@ describe("Lariat Lou's ring", () => {
       step(0.7);
       expect(Math.hypot(a.player.pos.x - m.pos.x, a.player.pos.z - m.pos.z)).toBeLessThan(was - 0.8);
       // (whoever does nothing at all is burnt once and let go)
-      until(() => ring.pulls > i, PULL.most + 1);
+      until(() => ring.pulls > i || ring.state !== 'pull', PULL.most + 1);
       wide.push(out());
     }
-    expect(wide[2]!).toBeLessThan(wide[0]!);
-    expect(ring.pulled).toBe(true);
+    expect(wide.at(-1)!).toBeLessThan(wide[0]!);
+    expect(ring.step).toBe(LOU.again);
+    until(() => ring.state === 'ring', 30);
+    expect(ring.step).toBe(LOU.spent);
     expect(m.held).toBe(false);
-    expect(ring.state).toBe('ring');
+  });
+
+  it('he comes through where the fire has sunk, a second after it has, and a step to the side is enough', () => {
+    until(() => ring.state === 'pass', 50, hurt);
+    blows = 0;
+    let gap = 0;
+    let least = 9;
+    until(() => ring.state !== 'pass', 45, () => {
+      if (ring.doing === 'gap') gap += DT;
+      else if (gap) { least = Math.min(least, gap); gap = 0; }
+      if (ring.doing !== 'gap') return;
+      // (off the line of him, by two metres)
+      const L = (ring as unknown as { lane: { x: number; z: number; dx: number; dz: number } }).lane;
+      if (gap > 0.6) a.player.teleport(ring.c.x + L.dz * 2.4, 0, ring.c.z - L.dx * 2.4, 0);
+      else a.player.teleport(ring.c.x, 0, ring.c.z, 0);
+    });
+    expect(blows).toBe(0);
+    expect(least).toBeGreaterThan(0.9);
+    expect(ring.step).toBe(LOU.shut);
+  });
+
+  it('whoever stands still for him is ridden down, once each time', () => {
+    until(() => ring.state === 'pass', 50, hurt);
+    let n = 0;
+    a.mobs.hurtPlayer = () => { n++; return false; };
+    until(() => ring.state !== 'pass', 45, () => a.player.teleport(ring.c.x, 0, ring.c.z, 0));
+    expect(n).toBe(PASS.n[0] + MORE.pass);
   });
 
   it('two rolls slip his rope, and so does a good shot', () => {
-    until(() => ring.state === 'pull', 40, hurt);
+    until(() => ring.state === 'pull', 70, hurt);
     roped();
     let was = '';
     const rolls: number[] = [];
@@ -139,14 +167,14 @@ describe("Lariat Lou's ring", () => {
   });
 
   it('a death on the rope, and a save loaded in it: nobody is held, nothing burns, everybody is to be seen', () => {
-    until(() => ring.state === 'pull', 40, hurt);
+    until(() => ring.state === 'pull', 70, hurt);
     roped();
     a.mobs.despawn(m);
     step(6);
     expect(ring.state).toBe('none');
     m = a.foe(ID, a.player.pos.x, a.player.pos.z + 12);
     step(0.1);
-    until(() => ring.state === 'pull', 40, hurt);
+    until(() => ring.state === 'pull', 70, hurt);
     roped();
     safe = false;
     a.state.save.hp = 1;
@@ -177,8 +205,8 @@ describe("Lariat Lou's ring", () => {
   });
 
   it('a save loaded in the middle, in the shot, the ride and the ring: the fire goes out, and he can do it again', () => {
-    for (const at of ['turn', 'rides', 'ring', 'over', 'pull'] as const) {
-      until(() => ring.state === at, 35, hurt);
+    for (const at of ['turn', 'rides', 'ring', 'pass', 'over', 'pull'] as const) {
+      until(() => ring.state === at, 70, hurt);
       a.mobs.despawn(m);
       step(0.3);
       expect(stage.active).toBe(false);

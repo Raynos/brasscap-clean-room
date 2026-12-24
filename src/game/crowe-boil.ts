@@ -12,6 +12,7 @@ import { lodeLight } from '../base/lode';
 import { MeshBuilder } from '../chars/build';
 import { bus } from '../core/events';
 import { lights, makeLit, type PointLight } from '../render/lit';
+import { alone } from './boss-alone';
 import type { Finish, Intro, Stage } from './boss-stage';
 import { BOIL, beat, HALL, HEART, POSTS, rammed, sheltered, SPEARS, STEP } from './crowe-logic';
 import { often } from './frames';
@@ -159,6 +160,7 @@ export class CroweBoil {
   /** It has been past the drifter: once a beat. */
   private met = false;
   private cut = 0;
+  private key: PointLight | null = null;
   private yaw = 0;
   private who: Mob | null = null;
   private spears: Spear[] = [];
@@ -470,23 +472,31 @@ export class CroweBoil {
       const p = this.g.player.pos;
       this.yaw = Math.atan2(p.x - m.wpos.x, p.z - m.wpos.z);
       m.yaw = this.yaw;
+      // (somebody holds a lamp to him: he is black iron in a dark hall)
+      this.key ??= lights.add(_v.set(m.wpos.x + Math.sin(this.yaw - 0.7) * 3.4, m.wpos.y + 3.2, m.wpos.z + Math.cos(this.yaw - 0.7) * 3.4), 0xffc890, 8, { priority: 3, intensity: 2.2 });
     },
     frame: (m, t, dt, s) => {
       const g = this.g;
       const past = (at: number): boolean => t >= at && t - dt < at;
       const h = m.body.height;
+      alone(g, m, true);
       const k = Math.min(1, t / 1.9);
       const e = k * k * (3 - 2 * k);
       const [sn, c] = [Math.sin(this.yaw), Math.cos(this.yaw)];
       const at = (f: number, r: number, y: number, out: THREE.Vector3): THREE.Vector3 => out.set(m.wpos.x + sn * f + c * r, m.wpos.y + y, m.wpos.z + c * f - sn * r);
-      s.look(at(3.3 - 0.3 * e, -1.1 + 0.5 * e, 0.45 + 0.5 * e, _a), at(0, 0.1, h * (0.25 + 0.58 * e), _b), 44, 62, this.cut++ === 0);
+      s.look(at(3.6 + 0.9 * e, -1.2 + 0.4 * e, 0.45 + 0.75 * e, _a), at(0, 0.1, h * (0.25 + 0.4 * e), _b), 44, 62, this.cut++ === 0);
       if (past(1.25)) {
         g.sound.cue('steam_burst', m.wpos);
         g.cam.shake(0.25);
       }
       if (t > 1.25 && t < 2.1) this.blast(0.5, dt);
     },
-    over: () => this.g.cam.director.cutTo(this.yaw + Math.PI, -0.08),
+    over: (m) => {
+      alone(this.g, m, false);
+      if (this.key) lights.remove(this.key);
+      this.key = null;
+      this.g.cam.director.cutTo(this.yaw + Math.PI, -0.08);
+    },
   };
 
   private readonly turn: Intro = {
@@ -506,6 +516,7 @@ export class CroweBoil {
     frame: (m, t, dt, s) => {
       const g = this.g;
       const past = (at: number): boolean => t >= at && t - dt < at;
+      alone(g, m, true);
       const tall = m.body.height;
       this.heat = Math.min(1, t / 2.2);
       // two beats of it, on the music's, and then his maul on the floor
@@ -523,6 +534,7 @@ export class CroweBoil {
       this.shoot(t, tall, s);
     },
     over: () => {
+      alone(this.g, this.who, false);
       // (broken off, and put away already: update)
       if (this.state !== 'turn') return;
       // (tapped away before they had all come down: they are down)
@@ -551,7 +563,7 @@ export class CroweBoil {
       // from the floor, looking up at him with the silver coming down round him
       this.cut = 3;
       const k = Math.min(1, (t - BOIL.maul) / 2);
-      s.look(this.from(BOIL.stands - 1.6 + k * 0.7, -3.1, 0.55 + 0.25 * k, _a), this.from(0, 0.3, 3.3, _b), 56, 74, was !== 3);
+      s.look(this.from(5 + k * 0.6, -2, 0.45 + 0.25 * k, _a), this.from(0, 0.4, 3.1, _b), 58, 76, was !== 3);
     }
   }
 
@@ -566,7 +578,8 @@ export class CroweBoil {
       this.g.combat.setStance('melee', true);
       m.body.daze?.(true);
     },
-    hold: (_m, t, dt, _n, s) => {
+    hold: (m, t, dt, _n, s) => {
+      alone(this.g, m, true);
       lodeLight.value = 0.3 + 1.1 * beat(t);
       this.blast(0.25, dt);
       const was = this.cut;
@@ -576,6 +589,7 @@ export class CroweBoil {
     blow: (m, t, dt, _n, s) => {
       const g = this.g;
       const pl = g.player;
+      alone(g, m, true);
       const past = (at: number): boolean => t >= at && t - dt < at;
       const was = this.cut;
       if (t <= 0) pl.anim.play('heavy_1', { speed: 2.4, fadeIn: 0 });
@@ -621,6 +635,7 @@ export class CroweBoil {
     },
     over: (m, _s, done) => {
       m.body.daze?.(false);
+      alone(this.g, m, false);
       this.g.cam.director.cutTo(this.g.player.yaw, -0.1);
       if (!done && !m.dead) this.state = 'dark';
       else {
@@ -648,5 +663,5 @@ export class CroweBoil {
 
 const CHIPS = { n: 16, speed: [3, 9] as [number, number], dir: UP, cone: 1.1, life: [0.4, 1] as [number, number], size: [0.04, 0.15] as [number, number], color: [1.5, 2.2, 3.8] as V3, gravity: 14, spread: 0.3 };
 const SPARKS = { n: 22, speed: [3, 9] as [number, number], dir: UP, cone: 1.3, life: [0.3, 0.8] as [number, number], size: [0.03, 0.08] as [number, number], color: [8, 3.6, 0.9] as V3, add: true, gravity: 9 };
-const STEAM = { shape: 'steam' as const, n: 1, speed: [5, 8] as [number, number], dir: UP, cone: 0.12, life: [0.6, 1.1] as [number, number], size: [0.2, 0.36] as [number, number], grow: 3.6, color: [0.95, 0.97, 1.05] as V3, alpha: 0.55, drag: 1.1 };
+const STEAM = { shape: 'steam' as const, n: 1, speed: [5, 8] as [number, number], dir: UP, cone: 0.12, life: [0.6, 1.1] as [number, number], size: [0.2, 0.36] as [number, number], grow: 3.6, color: [1.25, 1.35, 1.7] as V3, alpha: 0.5, drag: 1.1 };
 const CLOUD = { shape: 'steam' as const, n: 26, speed: [2, 9] as [number, number], dir: UP, cone: 1.4, life: [0.9, 2] as [number, number], size: [0.5, 1] as [number, number], grow: 3, color: [0.9, 0.93, 1] as V3, alpha: 0.6, drag: 1.8 };

@@ -9,10 +9,11 @@ import * as THREE from 'three';
 import { MeshBuilder } from '../chars/build';
 import { bus } from '../core/events';
 import { makeLit } from '../render/lit';
+import { alone } from './boss-alone';
 import type { Finish, Intro } from './boss-stage';
 import { Fires } from './fires';
 import type { Game, System } from './game';
-import { burnt, CLOSES, inRing, LOU_AT, PULL, RING, width } from './lou-logic';
+import { burnt, CLOSES, inRing, keeps, LOU, LOU_AT, MORE, PAR, PASS, PULL, RING, width } from './lou-logic';
 import { RiderBody } from './mobs/body';
 import type { Mob } from './mobs/mob';
 import { RopeLine } from './rope-line';
@@ -35,7 +36,7 @@ function logShape(): THREE.BufferGeometry {
   return m.geometry();
 }
 
-type State = 'none' | 'turn' | 'rides' | 'ring' | 'over' | 'pull' | 'last' | 'dying';
+type State = 'none' | 'turn' | 'rides' | 'ring' | 'pass' | 'over' | 'pull' | 'last' | 'dying';
 
 export class LouRing implements System {
   state: State = 'none';
@@ -44,7 +45,8 @@ export class LouRing implements System {
   from = 0;
   way: 1 | -1 = 1;
   t = 0;
-  done = false;
+  /** How far he has got (lou-logic.ts `LOU`). */
+  step: number = LOU.free;
   private fires: Fires | null = null;
   private log: THREE.Mesh | null = null;
   private rope: RopeLine | null = null;
@@ -53,11 +55,16 @@ export class LouRing implements System {
   private calm = 0;
   private beat = 0;
   private yaw = 0;
-  /** The pulling: over with, how many he has had, what he is at and since when, rolls out of this one, his health when it bit. */
-  pulled = false;
+  /** Passes or pulls he has had, what he is at and since when, rolls out of this one, his health when it bit. */
   pulls = 0;
-  doing: 'rest' | 'whirl' | 'fly' | 'held' = 'rest';
+  doing: 'rest' | 'whirl' | 'fly' | 'held' | 'gap' | 'cross' = 'rest';
   private atT = 0;
+  /** The way he comes through the fire, from this angle of the world to that point, and how far along it he is, m. */
+  private lane = { a: 0, x: 0, z: 0, dx: 0, dz: 0, long: 0, on: 0, hit: false };
+  private waitT = 0;
+  /** When the fight began, and how many there are this time (lou-logic.ts PAR). */
+  private began = 0;
+  private many = 1;
   private rolls = 0;
   private rolling = false;
   private hp = 0;
@@ -92,7 +99,7 @@ export class LouRing implements System {
   }
   /** It burns all the way round. */
   private get shut(): boolean {
-    return this.state === 'ring' || this.state === 'over' || this.state === 'pull' || this.state === 'last';
+    return this.state === 'ring' || this.state === 'pass' || this.state === 'over' || this.state === 'pull' || this.state === 'last';
   }
 
   private roughT = 0;
@@ -102,17 +109,18 @@ export class LouRing implements System {
     const g = this.g;
     const m = this.foe();
     // (gone alive, a save loaded or his camp put away: what was going on is over, and not for whoever comes back)
-    if (m && m !== this.who) this.done = this.pulled = false;
+    if (m && m !== this.who) this.step = LOU.free;
+    if (m && (!m.aggro || m !== this.who)) this.began = g.time;
     if (this.who && m !== this.who && !this.who.dead) {
-      this.done = this.pulled = false;
+      this.step = LOU.free;
       if (this.state !== 'none' && this.state !== 'dying') this.out();
     }
     this.who = m;
     if (!m && this.state === 'none') return;
     this.t += dt;
     if (m) {
-      if (m.hp >= m.maxHp && this.state === 'none') this.done = this.pulled = false;
-      m.least = Math.ceil(m.maxHp * (!this.done ? LOU_AT.ring : this.pulled ? 0 : LOU_AT.pull - (this.state === 'pull' ? this.pulls + 1 : 0) * PULL.gives));
+      if (m.hp >= m.maxHp && this.state === 'none') this.step = LOU.free;
+m.least = Math.ceil(m.maxHp * keeps(this.step, (this.pulls + 1) / this.many));
     }
     if (this.state !== 'none' && this.state !== 'dying' && this.state !== 'last') {
       this.calm = m && m.aggro && !g.state.dead ? 0 : this.calm + dt;
@@ -121,31 +129,42 @@ export class LouRing implements System {
     if (this.state === 'dying' && this.t > 2.5) this.state = 'none';
     if (m && !g.bossStage.active && m.aggro && !g.state.dead) {
       // (off his horse or on it: he is in the saddle again under the first cut)
-      if (this.state === 'none' && !this.done && m.hp <= m.least + 0.5 && g.player.grounded) {
+      if (this.state === 'none' && this.step === LOU.free && m.hp <= m.least + 0.5 && g.player.grounded && this.oneLeft(m, dt)) {
         if ((this.roughT -= dt) <= 0) {
           this.roughT = 0.8;
-          
           if (this.level()) {
             this.tries = 0;
             g.bossStage.play(m, this.turn);
           }
           // (no ground here for a ring: he waits a little for some, and then fights on without)
-          else if (++this.tries > 5) this.done = this.pulled = true;
+          else if (++this.tries > 5) this.step = LOU.spent;
         }
       }
       if (this.state === 'ring') {
-        this.now = width(this.t);
-        if (!this.pulled && m.hp <= m.least + 0.5 && g.player.grounded) g.bossStage.play(m, this.leap);
+        if (this.step < LOU.spent) this.now = Math.min(this.now, width(this.t));
+        if (m.hp <= m.least + 0.5 && g.player.grounded) {
+          if (this.step === LOU.ring) this.out2(m, LOU.pass);
+          else if (this.step === LOU.shut) g.bossStage.play(m, this.leap);
+        }
       }
+      if (this.state === 'pass') this.pass(m, dt);
       if (this.state === 'pull') this.pull(m, dt);
       // (put out before he had his turn at it)
-      if (this.state === 'none' && this.done) this.pulled = true;
+      if (this.state === 'none' && this.step > LOU.free) this.step = LOU.spent;
       if (this.state === 'rides') this.rides(m, dt);
     }
     this.flames(dt, m);
   }
 
   private tries = 0;
+  /** Before he shuts them in there is only him: the hand he called for has been seen to, or has had long enough. */
+  private oneLeft(m: Mob, dt: number): boolean {
+    const was = this.waitT;
+    this.waitT += dt;
+    const hand = this.g.mobs.list.some((o) => o !== m && !o.dead && o.mem.hand === 1);
+    if (hand && was < 3 && this.waitT >= 3) bus.emit('task', { by: ID, title: 'Lariat Lou', text: 'They rope as two. Put his hand down first' });
+    return this.waitT > (hand ? PASS.hands : 3);
+  }
   /**
    * Is there room for it here, or within a few steps: a ring of ground he can ride? The one with least in its way
    * (he is met under a cliff). (Over a dip or a rock it burns all the same.)
@@ -188,9 +207,118 @@ export class LouRing implements System {
     delete m.mem.footRope;
   }
   private alone(m: Mob | null, on: boolean): void {
-    for (const o of this.g.mobs.list) if (o !== m && !o.dead && o.wpos.distanceToSquared(this.g.player.pos) < 45 * 45) o.body.root.visible = !on;
+    alone(this.g, m, on);
     const gun = m?.body instanceof RiderBody ? m.body.man.weapon : null;
     if (gun) gun.mesh.visible = !on;
+  }
+
+  // ---------------------------------------------------------------- through the fire
+
+  private more(step: number, n: number): number {
+    return this.g.time - this.began < PAR[step]! ? n : 0;
+  }
+
+  /** Over the fire and away round the outside of it: they hear him, and see him by bits. */
+  private out2(m: Mob, step: number): void {
+    this.step = step;
+    this.state = 'pass';
+    this.pulls = 0;
+    this.many = PASS.n[step === LOU.again ? 1 : 0] + this.more(step, MORE.pass);
+    this.up(m);
+    this.round = Math.atan2(m.wpos.x - this.c.x, m.wpos.z - this.c.z);
+    this.lie(this.now);
+    this.to('rest');
+    this.g.sound.cue('whinny', m.wpos);
+    bus.emit('task', { by: ID, title: 'Lariat Lou', text: 'He is coming through the fire. Watch where it sinks' });
+  }
+
+  private pass(m: Mob, dt: number): void {
+    const g = this.g;
+    const p = g.player.pos;
+    const quick = this.step === LOU.again ? 1 : 0;
+    const L = this.lane;
+    this.atT += dt;
+    this.now += Math.max(-dt, Math.min(dt * 1.5, 9.5 - this.now));
+    const far = this.now + 3.4;
+    if (this.doing === 'rest') {
+      // (from wherever he is, out to it)
+      const at = Math.hypot(m.pos.x - this.c.x, m.pos.z - this.c.z);
+      this.sit(m, at + Math.max(-dt * 14, Math.min(dt * 14, far - at)), PASS.round, dt);
+      g.vfx.dust(m.wpos, 1.2);
+      if (this.atT < PASS.rest[quick] || at < this.now + 2) return;
+      this.to('gap');
+      g.sound.cue('whinny', m.wpos);
+      L.a = this.round;
+      L.hit = false;
+      return;
+    }
+    if (this.doing === 'gap') {
+      const warn = PASS.warn[quick];
+      // turned in, and he sits there a breath: through the place where the fire has sunk he can be seen, and shot at
+      this.sit(m, far, 0, dt);
+      const [x, z] = [m.pos.x, m.pos.z];
+      const lock = this.atT - dt < warn * 0.35 && this.atT >= warn * 0.35;
+      if (this.atT < warn * 0.35 || lock) {
+        const d = Math.hypot(p.x - x, p.z - z) || 1;
+        [L.x, L.z, L.dx, L.dz] = [x, z, (p.x - x) / d, (p.z - z) / d];
+      }
+      m.yaw = Math.atan2(L.dx, L.dz);
+      if (lock) {
+        // as far as the other side of it, whichever way it lies
+        const [ox, oz] = [x - this.c.x, z - this.c.z];
+        const b = ox * L.dx + oz * L.dz;
+        L.long = -b + Math.sqrt(Math.max(1, b * b - (ox * ox + oz * oz - far * far)));
+        for (let k = 1; k <= 5; k++) {
+          const [wx, wz] = [x + (L.dx * L.long * k) / 6, z + (L.dz * L.long * k) / 6];
+          g.mobs.warn(wx, this.ground(wx, wz) + 0.05, wz, PASS.wide, warn * 0.65 + (L.long * k) / 6 / PASS.speed, null, undefined, m);
+        }
+      }
+      if (Math.random() < dt * 12) g.vfx.dust(m.wpos, 1);
+      if (this.atT < warn) return;
+      this.to('cross');
+      L.on = 0;
+      g.sound.cue('snort', m.wpos);
+      return;
+    }
+    // over it, across, and out over the far side
+    L.on += PASS.speed * dt;
+    const [x, z] = [L.x + L.dx * L.on, L.z + L.dz * L.on];
+    const y = this.ground(x, z);
+    const over = 1 - (Math.min(Math.abs(L.on - (far - this.now)), Math.abs(L.long - (far - this.now) - L.on)) / 2.8) ** 2;
+    m.held = true;
+    m.pace = PASS.speed;
+    m.put(x, y + Math.max(0, over) * 1.7, z, Math.atan2(L.dx, L.dz));
+    if (over < 0) g.vfx.dust(m.wpos, 2);
+    if (!L.hit && over < 0.4 && Math.hypot(p.x - x, p.z - z) < PASS.wide && Math.abs(p.y - y) < 2.2) {
+      L.hit = true;
+      if (g.mobs.hurtPlayer(m, PASS.mult, { kind: 'blast' })) {
+        const side = (p.x - x) * L.dz - (p.z - z) * L.dx > 0 ? 1 : -1;
+        g.player.impulse.set(L.dz * side * 8, 0, -L.dx * side * 8);
+      }
+    }
+    if (L.on < L.long) return;
+    this.round = Math.atan2(x - this.c.x, z - this.c.z);
+    this.pulls++;
+    this.to('rest');
+    if (this.pulls < this.many) return;
+    this.pulls = 0;
+    this.back(m, quick ? LOU.spent : LOU.shut, quick ? 'He has nothing left. Finish it' : 'Keep off the fire: it burns inward');
+  }
+
+  /** In the ring with them again, on his own feet or his horse's. */
+  private back(m: Mob, step: number, text: string): void {
+    this.step = step;
+    this.state = 'ring';
+    this.to('rest');
+    // (in over the fire, not left out in the dark behind it)
+    const r = this.now - 3;
+    const [x, z] = [this.c.x + Math.sin(this.round) * r, this.c.z + Math.cos(this.round) * r];
+    m.put(x, this.ground(x, z), z, this.round + Math.PI);
+    this.g.vfx.dust(m.wpos, 4);
+    m.held = false;
+    m.pace = 0;
+    this.alone(m, false);
+    bus.emit('task', { by: ID, title: 'Lariat Lou', text });
   }
 
   // ---------------------------------------------------------------- the pull
@@ -204,7 +332,7 @@ export class LouRing implements System {
     m.put(x, this.ground(x, z), z, this.round + Math.PI / 2);
   }
 
-  private to(what: 'rest' | 'whirl' | 'fly' | 'held'): void {
+  private to(what: LouRing['doing']): void {
     this.doing = what;
     this.atT = 0;
   }
@@ -218,14 +346,9 @@ export class LouRing implements System {
     g.sound.cue('lariat_snap', g.player.pos);
     if (hurt) g.vfx.dust(m.wpos, 3);
     this.to('rest');
-    if (this.pulls < PULL.n) return;
-    // back over the fire at them, and he has shot his bolt (the second time he comes off his horse: brains.ts louFight)
-    this.pulled = true;
-    this.state = 'ring';
-    m.held = false;
-    m.pace = 0;
-    this.alone(m, false);
-    bus.emit('task', { by: ID, title: 'Lariat Lou', text: 'He is out of rope. Finish it' });
+    if (this.pulls < this.many) return;
+    // he has lost his rope, and has only the horse to do it with
+    this.out2(m, LOU.again);
   }
 
   private pull(m: Mob, dt: number): void {
@@ -297,7 +420,8 @@ export class LouRing implements System {
       m.pace = 0;
       this.state = 'ring';
       this.t = 0;
-      this.done = true;
+      this.step = LOU.ring;
+      this.now = RING.r;
       this.rope?.hide();
       bus.emit('task', { by: ID, title: 'Lariat Lou', text: 'Keep off the fire: it burns inward' });
       return;
@@ -356,8 +480,11 @@ export class LouRing implements System {
       const u = ((i + 0.5) / RING.tongues) * Math.PI * 2;
       if (u > lit) break;
       const k = Math.min(1, (lit - u) * 2.2 + (this.state === 'rides' ? 0 : 1)) * (dying ? Math.max(0, 1 - this.t / 2.5) : 1);
+      // (it sinks where he is coming through)
+      const off = this.state === 'pass' && this.doing !== 'rest' ? this.from + this.way * u - this.lane.a : 9;
+      const low = Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < 0.26 ? 0.22 : 1;
       this.at(u, r + 0.35 * Math.sin(i * 2.7), _a);
-      F.tongue(_a, (1.9 + 0.8 * Math.sin(i * 1.9)) * k, 0.12, 0.6);
+      F.tongue(_a, (1.9 + 0.8 * Math.sin(i * 1.9)) * k * low, 0.12, 0.6);
     }
     if (this.log?.visible) {
       for (let i = 0; i < 3; i++) F.tongue(this.log.localToWorld(_b.set(0, 0, (i - 1) * 0.8)), 0.9, 0.7, this.log.rotation.y + Math.PI);
@@ -379,7 +506,7 @@ export class LouRing implements System {
     // (back in, or on out, whichever way he was over the middle of it)
     const d = Math.hypot(dx, dz) || 1;
     // (while he pulls it closes over whoever stands at it: in, always)
-    const s = d > r + 0.3 && this.state !== 'pull' ? 1 : -1;
+    const s = d > r + 0.3 && this.state !== 'pull' && this.state !== 'pass' ? 1 : -1;
     g.player.impulse.set((dx / d) * 9 * s, 0, (dz / d) * 9 * s);
   }
 
@@ -390,7 +517,8 @@ export class LouRing implements System {
     this.t = this.calm = 0;
     this.rope?.hide();
     this.mine?.hide();
-    this.pulls = 0;
+    this.pulls = this.waitT = 0;
+    this.many = 1;
     this.to('rest');
     const m = this.foe();
     this.alone(m, false);
@@ -567,6 +695,8 @@ export class LouRing implements System {
       if (this.state !== 'over') return;
       this.alone(m, false);
       this.state = 'pull';
+      this.step = LOU.pull;
+      this.many = PULL.n + this.more(LOU.pull, MORE.pull);
       this.lie(PULL.r[1]);
       this.to('rest');
       this.atT = PULL.rest - 0.6;
@@ -578,7 +708,7 @@ export class LouRing implements System {
 
   private readonly finish: Finish = {
     boss: ID, at: LOU_AT.last, label: 'Throw', sub: 'Your rope against his', sting: 'lou_finish', kill: 1.4, end: 3.5,
-    ready: () => this.done && this.pulled && this.g.player.grounded && this.state !== 'dying' && this.state !== 'pull',
+    ready: () => this.step === LOU.spent && this.g.player.grounded && this.state !== 'dying',
     begin: (m) => {
       const g = this.g;
       this.up(m);
