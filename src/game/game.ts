@@ -185,7 +185,7 @@ export class Game {
     now: () => performance.now() / 1000,
     name: (who) => this.nameOf(who),
     save: () => void this.rpg?.saveNow(),
-    back: (why) => comeBack(this, why),
+    back: (why, must) => void comeBack(this, why, must ? 'must' : 'may'),
   });
   /** Real seconds this frame took (Dead Eye is timed by the hand, not by the slowed world). */
   realDt = 0;
@@ -722,7 +722,12 @@ export class Game {
   /** Looks once a second whether the picture still comes, and asks for a fresh page when it does not (nets.ts). */
   private keepWatch(): void {
     const watch = new Watch();
+    const device = (this.gfx.renderer as unknown as { backend: { device?: EventTarget & { queue: { onSubmittedWorkDone(): Promise<unknown> } } } }).backend.device;
     let owes = false;
+    const paid = (): void => void (owes = false);
+    // (what the card finds wrong it says later, by itself, and drops all it was given with it)
+    let refused = 0;
+    device?.addEventListener('uncapturederror', () => refused++);
     let dots = devicePixelRatio;
     setInterval(() => {
       // (dragged to a screen of other dots the window may keep its size, and then nobody says so)
@@ -731,12 +736,13 @@ export class Game {
         this.resize();
       }
       const shown = document.visibilityState === 'visible';
-      if (watch.look(performance.now(), shown, this.pictures, owes)) comeBack(this, 'the picture');
-      const queue = (this.gfx.renderer as unknown as { backend: { device?: { queue: { onSubmittedWorkDone(): Promise<unknown> } } } }).backend.device?.queue;
-      if (owes || !shown || !queue) return;
+      const wrong = watch.look(performance.now(), shown, this.pictures, owes, refused);
+      refused = 0;
+      // (what it refuses may be a small thing: then a fresh page or two must do)
+      if (wrong) comeBack(this, `the picture: ${wrong}`, wrong === 'refused' ? 'may' : 'must');
+      if (owes || !shown || !device) return;
       owes = true;
-      const paid = () => (owes = false);
-      queue.onSubmittedWorkDone().then(paid, paid);
+      device.queue.onSubmittedWorkDone().then(paid, paid);
     }, WATCH.every);
   }
 

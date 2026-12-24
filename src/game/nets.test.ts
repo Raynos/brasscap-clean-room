@@ -54,7 +54,7 @@ it('one that keeps throwing is set aside, the game saved, and it is tried again'
 it('one that will not mend asks for a fresh page once, and rests longer and longer after that', () => {
   const w = world();
   w.run(1 + NETS.rest * 3 + 1);
-  expect(w.back).toHaveBeenCalledTimes(1);
+  expect(w.back.mock.calls).toEqual([['it', false]]);
   const n = w.bad.update.mock.calls.length;
   w.run(600);
   expect(w.back).toHaveBeenCalledTimes(1);
@@ -81,7 +81,7 @@ it('what nobody can play without asks for a fresh page after two seconds, not fo
   for (let i = 0; i < 90; i++) w.step(1 / 60), w.nets.core(hero, new Error('x'));
   expect(w.back).not.toHaveBeenCalled();
   for (let i = 0; i < 40; i++) w.step(1 / 60), w.nets.core(hero, new Error('x'));
-  expect(w.back).toHaveBeenCalledTimes(1);
+  expect(w.back.mock.calls).toEqual([['it', true]]);
 });
 
 it('a listener that throws keeps the news from nobody', () => {
@@ -127,4 +127,12 @@ it('the watch: a picture that stands still, or a card that never answers, is fou
   // (slow, but it answers now and then)
   const c = new Watch(), now = { t: 0, f: 0 };
   for (let i = 0; i < 50; i++) expect(looks(c, 5, { frames: true, owes: true }, now) + looks(c, 1, { frames: true }, now)).toBe(0);
+});
+
+it('the watch: a card that refuses every frame is found, a few complaints are not', () => {
+  const w = new Watch();
+  for (let i = 1; i <= 21; i++) expect(w.look(i * 1000, true, i * 60, false, i % 3 ? 60 : 0)).toBeNull();
+  let at = 0;
+  for (let i = 22; !at && i < 40; i++) if (w.look(i * 1000, true, i * 60, false, 120) === 'refused') at = i;
+  expect(at).toBe(21 + WATCH.refusing);
 });

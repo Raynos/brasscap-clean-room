@@ -2,9 +2,9 @@
 // the player is back in it: the same spot, what they had, and how long it took.
 //   JUDGE_URL=http://127.0.0.1:5374/ node docs/v3/checks/unbreak.mjs [throw hero draw still reload horse train scene card cardload net sizes sleep storage] [--screen=mac] [--shots]
 // The table of what each must do is docs/v3/build/unbreakable.md. Ends 1 if any fails.
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { HERE, launch, sleep } from './lib/chrome.mjs';
+import { BASE, HERE, launch, sleep } from './lib/chrome.mjs';
 
 const args = process.argv.slice(2);
 const want = args.filter((a) => !a.startsWith('--'));
@@ -27,10 +27,13 @@ const STATE = `JSON.stringify((() => { const g = window.__bc?.game, c = document
 let P;
 const state = async () => JSON.parse(await P.eval(STATE, 20000));
 /** A game that saves (no cheats in the address), well under way, on open ground in Main Street. */
-async function start({ x = 228, z = 60, extra = '' } = {}) {
+async function start({ x = 228, z = 60, extra = '', chapter = '05', stand = false } = {}) {
   P = await B.page({ screen, clock: false });
+  await P.send('Page.navigate', { url: BASE + '__dist' });
+  await sleep(400);
+  await P.eval(`localStorage.setItem('brasscap.save.v2', ${JSON.stringify(readFileSync(join(HERE, '../../../../public/chapters', chapter + '.json'), 'utf8'))}), 1`);
   await P.open('opening=none&gov', { frames: 20 });
-  await P.eval(`(() => { const g = __bc.game, s = g.state.save; s.money = 137; s.playSeconds = 99; g.player.teleport(${x}, g.terrain.heightAt(${x}, ${z}) + 0.1, ${z}, 1, true); g.cam.yaw = 1; g.state.setFlag('script:opening:hand', 1); ${extra} })()`);
+  await P.eval(`(() => { const g = __bc.game, s = g.state.save; s.money = 137; ${stand ? '' : `g.player.teleport(${x}, g.terrain.heightAt(${x}, ${z}) + 0.1, ${z}, 1, true); g.cam.yaw = 1;`} ${extra} })()`);
   await sleep(700);
   await P.eval(`__bc.game.rpg.saveNow(), 1`);
   // (from here on it is a player's page: the address says nothing, and what is broken is broken for a player)
@@ -55,6 +58,16 @@ async function backWell(name, was, t0, { far = 1, where = 'spot' } = {}) {
   if (where === 'car') say(n.car === was.car && was.car >= 0, `${name}: on car ${n.car}, was on ${was.car}`);
   say(n.money === was.money && n.quests === was.quests, `${name}: what he had ($${n.money}, was $${was.money})`);
   return n;
+}
+/** The reins are his: pushed forward for a second and a half he goes somewhere. */
+async function walks(name) {
+  const a = await state();
+  if (a.scene) return console.log(`       (${name}: the scene ${a.scene} has him)`);
+  await P.eval('__bc.input.inject.move(0, 1), 1');
+  await sleep(1500);
+  await P.eval('__bc.input.inject.move(0, 0), 1');
+  const b = await state(), far = off(a.at, b.at);
+  say(far > 0.7, `${name}: he can walk (${far.toFixed(1)} m)`);
 }
 const lines = (n = 6) => { for (const l of new Set(P.lines)) if (!/favicon/.test(l)) console.log('       ' + l.split('\n')[0].slice(0, 170)); P.lines.length = 0; };
 const goes = async (secs) => { const a = await state(); await sleep(secs * 1000); const b = await state(); return b.born === a.born ? b.pictures - a.pictures : -1; };
@@ -112,11 +125,11 @@ const TRY = {
     const t1 = Date.now(), up = await state();
     await P.send('Page.reload');
     await backWell('reload in a fall', { ...up, at: was.at }, t1, { far: 3 });
-    // a new page in a new tab, and Save & Quit, come to the title
+    await walks('after it');
     lines();
   },
   async horse() {
-    await start({ extra: `s.flags.horse_owned = 1; s.quests.mq03 = { state: 'done', objective: 9, count: 0 };` });
+    await start({ chapter: '09' });
     await P.eval(`__bc.game.horse.under(), 1`);
     await sleep(800);
     const was = await state();
@@ -128,7 +141,7 @@ const TRY = {
     lines();
   },
   async train() {
-    await start({ extra: `s.flags.train_owned = 1;` });
+    await start({ chapter: '09' });
     await P.eval(`(() => { const g = __bc.game, v = g.train.vehicles[4], d = v.model.decks[0]; g.train.seat(v, new __bc.THREE.Vector3(0, d.y + 0.05, (d.minZ + d.maxZ) / 2), g.train.s, g.train.speed); })()`);
     await sleep(2500);
     const was = await state();
@@ -137,6 +150,35 @@ const TRY = {
     const n = await backWell('reload on the train', was, t0, { where: 'car' });
     if (n) { console.log(`       the train at ${n.s.toFixed(0)}, was at ${was.s.toFixed(0)}`); await sleep(3000); say((await state()).car === was.car, '  and still on it 3 s later'); }
     lines();
+  },
+  async boss() {
+    for (const chapter of ['deacon', 'queen', 'hobb']) {
+      await start({ chapter, stand: true });
+      await sleep(3000);
+      const was = await state();
+      const t0 = Date.now();
+      await B.send('Browser.crashGpuProcess').catch(() => {});
+      const n = await backWell(`the card is lost at ${chapter}`, was, t0, was.car >= 0 ? { where: 'car' } : { far: 1.5 });
+      if (n) await walks(chapter);
+      lines();
+      await P.close();
+    }
+  },
+  async cut() {
+    for (const [chapter, id] of [['05', 'ledger'], ['queen', 'count']]) {
+      await start({ chapter, stand: true });
+      const on = await P.eval(`!!__bc.game.story.play('${id}')`);
+      await sleep(3500);
+      const was = await state();
+      say(on && was.scene === id, `the scene ${id} runs (${was.scene})`);
+      if (shots) await P.shot(join(SHOTS, `scene-${id}.jpg`), { px: 0.5 });
+      const t0 = Date.now();
+      await P.send('Page.reload');
+      const n = await backWell(`reload in the scene ${id}`, was, t0, { far: 4 });
+      if (n) { await sleep(1500); await walks(id); }
+      lines();
+      await P.close();
+    }
   },
   async card() {
     await start();

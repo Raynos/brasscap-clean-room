@@ -200,7 +200,8 @@ export function normalizeSave(raw: unknown): SaveData {
     version: SAVE_VERSION,
     level,
     xp: Math.max(0, num(raw.xp, 0)),
-    hp: Math.max(0, num(raw.hp, d.hp)),
+    // (nobody is saved dead: with no health in it he would lie there for good)
+    hp: Math.max(1, num(raw.hp, d.hp)),
     money: Math.max(0, Math.floor(num(raw.money, 0))),
     pos,
     bags: (raw.bags as unknown[])

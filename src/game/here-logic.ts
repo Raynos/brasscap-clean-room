@@ -21,6 +21,8 @@ export interface Here {
   pitch: number;
   /** On the train: which car, where on it, and where the train was. */
   car?: { i: number; at: At; s: number; speed: number };
+  /** That was on the roofs of the opening, where the story has the train. */
+  opening?: true;
   mounted?: true;
   /** Progress the browser would not store (full, or forbidden), with the stamp of its world. */
   kept?: { world: string; save: unknown };
@@ -38,6 +40,7 @@ export function readHere(state: unknown): Here | null {
   const out: Here = { run, rev, drifter, at: h.at, yaw, look, pitch };
   const c = h.car;
   if (c && num(c.i) && at(c.at) && num(c.s) && num(c.speed)) out.car = { i: c.i, at: c.at, s: c.s, speed: c.speed };
+  if (h.opening === true) out.opening = true;
   if (h.mounted === true) out.mounted = true;
   if (h.kept && typeof h.kept.world === 'string' && h.kept.save && typeof h.kept.save === 'object') out.kept = h.kept;
   return out;

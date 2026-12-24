@@ -108,6 +108,9 @@ export class Opening {
     return this.rain?.visible ? (this.on ? 1 : 1 - this.lull) : 0;
   }
 
+  /** A page begun again on the roofs (game/here.ts): the car he was on, where on it, and where the train was. */
+  from: { car: Vehicle; at: THREE.Vector3; s: number } | null = null;
+
   start(mode: OpeningMode): void {
     const g = this.g;
     const tr = g.train;
@@ -140,9 +143,17 @@ export class Opening {
     g.cam.cutArm(CLOSE.arm, CLOSE.lift);
     // The train and scenery choose detail before CameraRig's first update.
     // Seed their eye here, or frame one draws the distant train at arm's length.
+    const from = this.from;
+    if (from) {
+      tr.jump(from.s);
+      this.put(from.car, from.at);
+      if (from.car !== last) g.cam.director.cutTo(from.car.yaw, -0.12);
+    }
     g.gfx.camera.position.copy(g.player.pos);
     for (const [car, z] of LOOKOUTS) {
       const v = tr.vehicles[car]!;
+      // (whoever stood behind him he has been past already)
+      if (from && car > tr.vehicles.indexOf(from.car)) continue;
       const m = g.mobs.spawn('tin_cutthroat', 0, v.frame.y, z, Math.PI, { frame: v.frame, camp: 'opening', level: 1, rare: false });
       if (m) this.fighters.push(m);
     }

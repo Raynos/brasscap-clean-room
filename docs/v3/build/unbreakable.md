@@ -43,7 +43,7 @@ test or check that breaks it on purpose; a row without one is not proven.
 
 ## Reloaded by hand
 
-| When               | Must happen                      | Today         | Proof |
+| When              | Must happen                      | Today         | Proof |
 |--------------------|----------------------------------|---------------|-------|
 | In play            | in play, same spot, same facing  | title         |       |
 | In a cutscene      | its outcome kept, or it replays  | title         |       |

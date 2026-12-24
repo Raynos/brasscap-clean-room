@@ -48,8 +48,8 @@ export interface NetHooks {
   /** What to call it on the console (class names do not survive the build). */
   name(who: object): string;
   save(): void;
-  /** Ask for a fresh page. It may refuse: the last few did not help. */
-  back(why: string): void;
+  /** Ask for a fresh page. `must`: there is no going on without one; else it may refuse, when the last few did not help. */
+  back(why: string, must: boolean): void;
 }
 
 export interface Ticks {
@@ -142,7 +142,7 @@ export class Nets {
     f.row = 0;
     console.warn(`${this.h.name(s)} is set aside for ${rest} s`);
     if (f.asides === 1) this.save();
-    if (f.asides === NETS.asides) this.h.back(this.h.name(s));
+    if (f.asides === NETS.asides) this.h.back(this.h.name(s), false);
   }
 
   /** Something nobody can play without threw. */
@@ -151,7 +151,7 @@ export class Nets {
     if (f.row < NETS.coreRow || this.h.now() - f.since < NETS.core) return;
     // (asked again after as long, if the page did not go)
     f.row = 0;
-    this.h.back(this.h.name(who));
+    this.h.back(this.h.name(who), true);
   }
 
   /** A listener of the bus threw: named once, and never set aside. */
@@ -183,34 +183,40 @@ export const WATCH = {
   late: 3000,
   /** The graphics card has not answered for this many looks. */
   card: 15,
+  /** The card refuses what it is given, this many times a look for this many looks: nothing of it may reach the screen. */
+  refused: 10,
+  refusing: 5,
 } as const;
 
 /**
  * Is the picture still coming? Looked at by a clock and not by the frames,
  * since it is the frames that may have stopped. Told once a look: is the page
- * in front, how many pictures there have been, and whether the card still owes
- * an answer. True: nothing has come for too long.
+ * in front, how many pictures there have been, whether the card still owes an
+ * answer, and how much it has refused since the last look. What it gives back
+ * is what is wrong, or null.
  */
 export class Watch {
   private at = -1;
   private seen = -1;
   private still = 0;
   private owed = 0;
+  private refusing = 0;
 
-  look(now: number, shown: boolean, pictures: number, owes: boolean): boolean {
+  look(now: number, shown: boolean, pictures: number, owes: boolean, refused = 0): 'still' | 'card' | 'refused' | null {
     const gap = this.at < 0 ? 0 : now - this.at;
     this.at = now;
     // (nor does a clock that stands still, as the checks' own does)
     if (!shown || gap > WATCH.late || gap <= 0) {
-      this.still = this.owed = 0;
+      this.still = this.owed = this.refusing = 0;
       this.seen = pictures;
-      return false;
+      return null;
     }
     this.still = pictures === this.seen ? this.still + 1 : 0;
     this.seen = pictures;
     this.owed = owes ? this.owed + 1 : 0;
-    if (this.still < WATCH.still && this.owed < WATCH.card) return false;
-    this.still = this.owed = 0;
-    return true;
+    this.refusing = refused >= WATCH.refused ? this.refusing + 1 : 0;
+    const wrong = this.still >= WATCH.still ? 'still' : this.owed >= WATCH.card ? 'card' : this.refusing >= WATCH.refusing ? 'refused' : null;
+    if (wrong) this.still = this.owed = this.refusing = 0;
+    return wrong;
   }
 }

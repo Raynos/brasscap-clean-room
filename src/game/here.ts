@@ -43,8 +43,10 @@ export function keepHere(g: Game, kept = false): void {
     at: three(g.horse.mounted ? g.horse.pos : p.pos), yaw: r(p.yaw), look: r(g.cam.yaw), pitch: r(g.cam.pitch),
   };
   const v = g.train.riding;
-  // (in the opening, and where a set piece has the train, the story puts him where he belongs)
-  if (v && !g.train.scripted) here.car = { i: g.train.vehicles.indexOf(v), at: three(g.train.toLocal(v, p.pos, _v)), s: r(g.train.s), speed: r(g.train.speed) };
+  // (where a set piece has the train, the story puts him where he belongs; on the opening's roofs he goes on from there)
+  const roofs = g.story.opening.on && !g.story.opening.busy;
+  if (roofs) here.opening = true;
+  if (v && (roofs || !g.train.scripted)) here.car = { i: g.train.vehicles.indexOf(v), at: three(g.train.toLocal(v, p.pos, _v)), s: r(g.train.s), speed: r(g.train.speed) };
   if (g.horse.mounted) here.mounted = true;
   if (kept) here.kept = { world: g.worldStamp, save: JSON.parse(JSON.stringify({ ...g.state.save, pos: g.unstuck.spotToSave() })) };
   put(here);
@@ -80,6 +82,11 @@ export function backHere(g: Game, here: Here | null): string {
     p.iframes = Math.max(p.iframes, GRACE);
   };
   const v = here.car && g.train.vehicles[here.car.i];
+  if (here.opening) {
+    // (its first frame, story.ts `boot`, has the train and him)
+    if (here.car && v) g.story.opening.from = { car: v, at: new THREE.Vector3(...here.car.at), s: here.car.s };
+    return 'opening';
+  }
   if (here.car && v) {
     g.train.seat(v, _v.set(...here.car.at), here.car.s, here.car.speed);
     face();
