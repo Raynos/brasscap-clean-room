@@ -111,8 +111,8 @@ export async function launch({ flags = [] } = {}) {
       await sleep(200);
       rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
     },
-    /** a page: `screen` of SCREENS; `clock`: put the frame clock in; `slow`: CPU slowed this many times */
-    async page({ screen = 'phone', clock = true, slow = 1, before = '' } = {}) {
+    /** a page: `screen` of SCREENS; `clock`: put the frame clock in; `first`: code before the clock's, `before`: after it; `slow`: CPU slowed this many times */
+    async page({ screen = 'phone', clock = true, slow = 1, before = '', first = '' } = {}) {
       const F = SCREENS[screen];
       const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
       const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
@@ -130,6 +130,7 @@ export async function launch({ flags = [] } = {}) {
       await s('Emulation.setFocusEmulationEnabled', { enabled: true });
       await s('Emulation.setDeviceMetricsOverride', { width: F.w, height: F.h, deviceScaleFactor: F.dpr, mobile: F.touch });
       if (F.touch) await s('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+      if (first) await s('Page.addScriptToEvaluateOnNewDocument', { source: first });
       if (clock) await s('Page.addScriptToEvaluateOnNewDocument', { source: CLOCK });
       if (before) await s('Page.addScriptToEvaluateOnNewDocument', { source: before });
       const P = {

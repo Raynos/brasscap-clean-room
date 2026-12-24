@@ -71,6 +71,10 @@ export abstract class SceneSet {
 
   /** Before the first frame: build it, put everybody on their mark. */
   abstract enter(): void;
+  /** Then, still behind the black, whatever it has left to make, one piece in each frame: false when nothing is. */
+  piece(): boolean {
+    return false;
+  }
   /** Every frame, `t` seconds in: hands, faces, things that move. */
   update(_t: number, _dt: number): void {}
   /** One of the scene's events. True: it is dealt with here. */

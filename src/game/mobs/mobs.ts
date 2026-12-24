@@ -698,10 +698,12 @@ export class Mobs implements System, MobHost {
       if (this.shouted.has(text)) return;
       this.shouted.add(text);
       this.barks.set(m.uid, { text: scriptLine(text).text, t: 3 });
+      bus.emit('heard', { who: m.def.name, text: scriptLine(text).text });
       return bus.emit('enemy:shout', { id: text, uid: m.uid, pos: { x: m.wpos.x, y: m.wpos.y + m.height, z: m.wpos.z } });
     }
     if (scriptIds(text)) return bus.emit('script', { key: 'say', value: text });
     this.barks.set(m.uid, { text, t: 3 });
+    bus.emit('heard', { who: m.def.name, text });
   }
 
   alert(m: Mob, radius: number): void {
@@ -1123,6 +1125,7 @@ export class Mobs implements System, MobHost {
 
   mayAttack(m: Mob, a: Attack): boolean {
     const now = this.game.time;
+    if (now < (this.game.bossStage?.quietTill ?? 0)) return false;
     if (!this.unseen.may(m.uid, a, inSight(a, m.center(_a).project(this.game.gfx.camera)), now)) return false;
     this.blows.rest = restFor(this.game.state.level);
     if (!this.blows.open(now, a)) return false;
@@ -1260,6 +1263,8 @@ export class Mobs implements System, MobHost {
     }
   }
 
+  /** What rolls or runs at him by itself (Ma Hobb's kegs): out of the picture, it is pointed at like a blow. */
+  readonly coming = new Set<{ pos: THREE.Vector3; uid: number }>();
   /** Off-screen blows about to land, by bearing (radians from the view, 0 = ahead, + to the left), for the pointers. */
   readonly incoming: { uid: number; ang: number; t: number }[] = [];
   /** Blows that have just landed: where each came from, and how much of its mark is left (1..0). */
@@ -1293,12 +1298,18 @@ export class Mobs implements System, MobHost {
       for (const m of this.list) {
         if (!m.aggro || m.dead) continue;
         const t = m.landsIn();
-        if (!(t <= WARN_LEAD)) continue;
+        // (she comes from any side of a train, and as fast on the heels of her last blow: she is pointed at from the start of it)
+        const lead = m.def.id === 'boss_silver_queen' ? 1.6 : WARN_LEAD;
+        if (!(t <= lead)) continue;
         m.center(_a).project(cam);
         // (in the picture but behind a post or a rock from the lens is not to be seen either: an eagle-eye's shot came out of a wall)
         const onScreen = _a.z < 1 && _a.z > -1 && Math.abs(_a.x) < 1 && Math.abs(_a.y) < 1 && (t < 0 || g.physics.lineOfSight(cam.position, m.center(_a)));
-        if (!edgeWarn(t, onScreen)) continue;
+        if (!edgeWarn(t, onScreen, lead)) continue;
         inc.push({ uid: m.uid, ang: Math.atan2(m.wpos.x - pp.x, m.wpos.z - pp.z) - g.cam.yaw, t });
+      }
+      for (const c of this.coming) {
+        _a.copy(c.pos).project(cam);
+        if (_a.z > 1 || Math.abs(_a.x) > 1 || Math.abs(_a.y) > 1) inc.push({ uid: c.uid, ang: Math.atan2(c.pos.x - pp.x, c.pos.z - pp.z) - g.cam.yaw, t: 0.6 });
       }
       const q = this.pointed;
       if (q && !q.dead && !inc.some((i) => i.uid === q.uid)) inc.push({ uid: q.uid, ang: Math.atan2(q.wpos.x - pp.x, q.wpos.z - pp.z) - g.cam.yaw, t: WARN_LEAD });
@@ -1604,7 +1615,7 @@ export class Mobs implements System, MobHost {
     let b: Mob | null = null;
     let bd = 70 * 70;
     for (const m of this.list) {
-      if (!m.def.boss || m.dead || !m.aggro) continue;
+      if (!m.def.boss || m.dead || !m.aggro || m.unseen) continue;
       const d = m.wpos.distanceToSquared(pp);
       if (d < bd) {
         bd = d;

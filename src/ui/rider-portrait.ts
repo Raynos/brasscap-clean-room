@@ -49,8 +49,10 @@ export class RiderPortrait {
   private made: 0 | 1 | 2 = 0;
   /** Set while they are being made: what it is made of is let go of after that. */
   private making?: Promise<void>;
-  /** There is a picture on the canvas. */
-  painted = false;
+  /** There is a picture on the canvas: it comes up over the still print behind it (panels.css). */
+  get painted(): boolean {
+    return this.canvas.classList.contains('painted');
+  }
   private reduced = matchMedia('(prefers-reduced-motion: reduce)');
   private rider: ReturnType<typeof stand>;
   private mare: ReturnType<typeof stand>;
@@ -182,7 +184,7 @@ export class RiderPortrait {
       if (this.made === 2) {
         this.on(this.plate!, () => renderer.render(scene, camera));
         this.on(null, () => renderer.render(print, print.camera));
-        this.painted = true;
+        this.canvas.classList.add('painted');
       } else {
         // (seven of them: drawn at once, the picture stood for up to three seconds)
         this.made = 1;
@@ -204,7 +206,7 @@ export class RiderPortrait {
       try {
         renderer.render(scene, camera);
         this.ctx!.drawImage(src, 0, 0, w, h, 0, 0, width, height);
-        this.painted = true;
+        this.canvas.classList.add('painted');
       } finally { renderer.setViewport(this.viewport); }
     }
   }

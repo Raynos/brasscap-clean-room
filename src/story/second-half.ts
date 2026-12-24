@@ -37,11 +37,11 @@ export const RISES: SceneDef = {
 };
 
 export const FALLS: SceneDef = {
-  id: 'falls', length: 8,
+  id: 'falls', length: marks.FALLS.end,
   shots: [
-    { t: 0, frame: ['queen'], laid: { in: 'roof', hold: 0.31, from: [-3.3, 0.76, -0.91], look: [11, 2.45, -0.15], to: [4.3, 2.15, -4.45], lookTo: [12, -16.5, 1.15] }, fov: 50, tall: { fov: 69 } },
-    { t: marks.FALLS.wave, frame: ['wave'], laid: { in: 'span', from: [-5.1, 1.3, -5.6], look: [1, 1.5, -1.25], to: [-6.37, 1.35, -5.96], ease: 'even' }, fov: 50, tall: { fov: 62 } },
-    { t: marks.FALLS.river, frame: ['river'], laid: { in: 'span', from: [21, 1.43, -10.9], look: [10, 0.52, 0] }, fov: 41, tall: { fov: 53 } },
+    // over the drifter's shoulder, where she went in; and from the water, all of them up there, and nobody moves
+    { t: 0, frame: ['you'], laid: { in: 'close', from: [-1.9, 18.4, 26.5], look: [13, 1.5, -2], to: [-1.8, 18.2, 26], sway: 0.004 }, fov: 46, tall: { fov: 66 } },
+    { t: marks.FALLS.far, frame: ['train'], laid: { in: 'close', from: [40, 2.6, 34], look: [0, 12.5, 30], to: [37, 2.8, 33], ease: 'even', sway: 0.003 }, fov: 40, tall: { fov: 64 } },
   ],
 };
 

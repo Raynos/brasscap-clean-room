@@ -137,7 +137,7 @@ it('keeps the shipped face, rides on the copied bones and never edits the real c
 }, 30000);
 
 it('leaves the old clothes on when the finds cannot be fetched, on the page and in the world, and asks again', async () => {
-  const fetched = vi.fn(async (_url: string) => new Response(null, { status: 503 }));
+  const fetched = vi.fn(async (_url: string) => new Response(null, { status: 404 }));
   vi.stubGlobal('fetch', fetched);
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
   const { h, wear, disposed } = await shipped('people/away');
@@ -149,7 +149,7 @@ it('leaves the old clothes on when the finds cannot be fetched, on the page and 
   expect(kept.geometry).toBe(own);
   expect(kept.visible).toBe(true);
   close();
-  await expect(h.dress({ coat: 'coat_serape' })).rejects.toThrow('503');
+  await expect(h.dress({ coat: 'coat_serape' })).rejects.toThrow('404');
   expect(wear.geometry).toBe(own);
   expect(wear.visible).toBe(true);
   expect(disposed).not.toHaveBeenCalled();

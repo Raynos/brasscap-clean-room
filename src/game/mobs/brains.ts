@@ -6,7 +6,7 @@
 import type { EnemyDef } from '../defs';
 import { BRASS, QUEEN_LAST } from '../queen-logic';
 import { throughLanding } from '../siege-logic';
-import { LAST, LASTS, MEN, NEED, PAR, PIPES, STEP, STEPS } from '../crowe-logic';
+import { HALL, LAST, LASTS, MEN, NEED, PAR, PIPES, roundsAt, STEP, STEPS } from '../crowe-logic';
 import { WARN } from './fair-logic';
 import { habitOf, lookedAt, MARCH, MINE, PLOD, RAVES, ROUT, type Habit } from './habits';
 import { HOLD_FAR, HOLD_NEAR } from './slots-logic';
@@ -1115,6 +1115,8 @@ interface WyrmKit {
   erupt: () => Attack;
   surface: [number, number];
   track: [number, number];
+  /** Seconds under after which it comes up wherever it has got to (8, if not said). */
+  most?: number;
   moves: (m: MobView) => Move[];
   /** Hooks for bosses: each think on the surface / right after rising. */
   extra?: (m: MobView) => void;
@@ -1177,7 +1179,7 @@ function wyrmFight(k: WyrmKit): Fight {
         }
         // cannot reach them (a ledge, a roof): come up anyway so it can be fought, behind the same
         // second of warning as any rise. (It came up where it was, with no ring.)
-        if (m.stateTime > 8 && !m.player.dead && m.attack(k.erupt())) {
+        if (m.stateTime > (k.most ?? 8) && !m.player.dead && m.attack(k.erupt())) {
           mem.cd = m.time + m.def.attackEvery * rand(m, 0.6, 0.9);
           m.setState('rise');
         }
@@ -1433,8 +1435,9 @@ const deaconFight: Fight = (m) => {
   }
   if (pistolWhip(m)) return;
   if (mem.below === 1) holdRange(m, 3.5, 8, m.def.speed * 0.7, m.def.speed * 0.35);
-  // (he keeps to his church: backing off as a gunman does, he went out at the door and round the walls, and half the fight was looking for him)
-  else if (Math.abs(m.x - m.homeX + 2.8) > 6.4 || Math.abs(m.z - m.homeZ) > 3.3) m.moveTo(m.homeX - 2.8, m.homeZ, m.def.speed);
+  // (he keeps to his church, and to the open middle of it: backing off as a gunman does, he went out at the door and round
+  // the walls, or stood in behind the pillars that lie along them, and half the fight was looking for him)
+  else if (Math.abs(m.x - m.homeX + 2.8) > 4.6 || Math.abs(m.z - m.homeZ) > 2.2) m.moveTo(m.homeX - 2.8, m.homeZ, m.def.speed);
   else holdRange(m, 5, 13, m.def.speed, m.def.speed * 0.5);
 };
 
@@ -1577,7 +1580,8 @@ function croweLast(m: MobView): void {
   }
   if (m.busy || m.staggered) return;
   if (m.time < (mem.runAt ?? 0)) return m.facePlayer();
-  if (!m.los) return approach(m, m.def.speed);
+  // (whoever is behind his silver he runs at all the same: it is what they stand there for. He walked round it for 25 s)
+  if (!m.los && !(mem.silver === 1 && m.dist < 14)) return approach(m, m.def.speed);
   if (m.attack({ kind: 'charge', windup: 1.05, recover: 0.3, speed: 15, seconds: clamp((m.dist + 6) / 15, 0.8, 1.8), width: 2.4, mult: 1.4, knockback: 9 })) mem.runs--;
 }
 
@@ -1638,11 +1642,17 @@ function crowePipes(m: MobView): boolean {
   }
   if (m.time < (mem.fanAt ?? 0)) return true;
   mem.fanAt = m.time + 2.6;
-  for (const off of [-0.62, 0, 0.62])
-    for (let k = 1; k <= 3; k++) {
-      const [a, r] = [m.yaw + off, 2.7 * k];
-      m.hazard({ kind: 'steam', x: m.x + Math.sin(a) * r, z: m.z + Math.cos(a) * r, radius: 1 + 0.22 * k, delay: 1 + 0.12 * k, mult: 0.6, linger: 0.8, knockback: 4 });
-    }
+  // (three wide ones, a fan before him; nine small ones were nine rings on the floor, and none of them to be read)
+  for (const off of [-0.72, 0, 0.72]) m.hazard({ kind: 'steam', x: m.x + Math.sin(m.yaw + off) * 5.2, z: m.z + Math.cos(m.yaw + off) * 5.2, radius: 2.5, delay: 1.25, mult: 0.6, linger: 0.8, knockback: 4 });
+  return true;
+}
+
+/** To the middle of his hall, and there he stands with it beating out of him (crowe-boil.ts counts the beats). True while it has the fight. */
+function croweHeart(m: MobView): boolean {
+  if (m.mem.heart !== 1) return false;
+  m.mem.shut = 1;
+  if (m.busy || m.staggered) return true;
+  if (m.moveTo(HALL.x, HALL.z, m.def.speed * 1.6, 0.5)) m.facePlayer();
   return true;
 }
 
@@ -1651,7 +1661,7 @@ const croweFight: Fight = (m) => {
   mem.began ??= m.time;
   const step = bossPhase(m, STEPS, CROWE_LINES, (m, p) => {
     // (whatever he was at when the last of it went out of him, he is done with)
-    mem.vent = mem.shut = mem.men = mem.pipes = mem.turnRate = 0;
+    mem.vent = mem.shut = mem.men = mem.pipes = mem.turnRate = mem.heart = 0;
     const much = m.time - mem.began! < PAR[p]! ? 'more' : 'plain';
     if (NEED[p]) {
       mem.vent = NEED[p]![much];
@@ -1666,9 +1676,13 @@ const croweFight: Fight = (m) => {
       mem.pipesEnd = m.time + PIPES.most;
       mem.fanAt = m.time + 0.6;
       mem.shoveAt = m.time + 4;
-    } else if (p === STEP.last) mem.rounds = LAST.rounds[much];
+    } else if (p === STEP.last) {
+      mem.rounds = roundsAt(m.time - mem.began!);
+      // (with the silver down about them he does not run yet: crowe-boil.ts `heart`)
+      mem.heart = mem.silver === 1 ? 1 : 0;
+    }
   });
-  if (croweShut(m) || croweMen(m) || crowePipes(m)) return;
+  if (croweShut(m) || croweMen(m) || crowePipes(m) || croweHeart(m)) return;
   if (step >= STEP.last) return croweLast(m);
   // how hard he fights between: the coach gun and the steam from the first time he shuts, the roof and the slam from the second
   const ph = step >= STEP.dark ? 3 : step >= STEP.shut ? 2 : 1;
@@ -1749,8 +1763,13 @@ const queenFight: Fight = (m) => {
     m.facePlayer();
     if (mem.near === 1 && m.burrowed) m.burrow(false);
     // (the next is a breath after she has drawn back, not on the heels of it)
-    const bite: Attack = brass ? { ...BORE_BITE, at: brass, recover: BRASS.lodged } : BORE_BITE;
-    if (mem.near === 1 && mem.off !== 1 && ready(m) && fire(m, bite)) mem.cd = m.time + bite.windup + bite.recover + rand(m, 0.9, 1.7);
+    // (two in one breath, and then her head lies there to be shot at: the second is as plain in the coming, and shorter)
+    const again = !brass && mem.twice === 1;
+    const bite: Attack = brass ? { ...BORE_BITE, at: brass, recover: BRASS.lodged } : again ? { ...BORE_BITE, windup: 1.2 } : { ...BORE_BITE, recover: 0.8 };
+    if (mem.near === 1 && mem.off !== 1 && ready(m) && fire(m, bite)) {
+      mem.twice = brass || again ? 0 : 1;
+      mem.cd = m.time + bite.windup + bite.recover + (mem.twice ? 0.4 : rand(m, 0.8, 1.4));
+    }
     return;
   }
   if (mem.off === 1) {
@@ -1781,7 +1800,7 @@ const queenFight: Fight = (m) => {
   }
   m.facePlayer();
   if (!ready(m)) return;
-  const e = ph >= 3 ? 0.8 : 1;
+  const e = ph >= 3 ? 0.76 : ph === 2 ? 0.88 : 1;
   if (brass) {
     fire(m, { kind: 'aoe', anim: 'slam', windup: 1.45 * e, recover: BRASS.lodged, radius: 3.4, mult: 1.6, at: brass, knockback: 2.5, armored: true });
     return;
@@ -1802,6 +1821,14 @@ const queenFight: Fight = (m) => {
       if (!fire(m, { kind: 'aoe', anim: 'slam', windup: 1.6, recover: BRASS.lodged, radius: 3.4, mult: 1.6, at: 'player', knockback: 2.5, armored: true })) mem.turn--;
       return;
     }
+  }
+  // two that belong together: what she has just done leaves them where the next one comes down. It is told as long
+  // as any other, and it is the breath between the two that is gone
+  if (mem.then) {
+    const slam = mem.then === 1;
+    mem.then = 0;
+    if (fire(m, { kind: 'aoe', anim: slam ? 'slam' : 'below', windup: 1.3, recover: 1.3, radius: slam ? 3.4 : 3, mult: 1.5, at: 'player', knockback: slam ? 2.5 : 5, armored: true }, mem.holds === 1 ? 1.6 : 0.8)) mem.last = slam ? 1 : 3;
+    return;
   }
   // the car they are on, as the hunt has measured it (none of what is done to a whole car without one)
   const half = mem.carHalf ?? 0;
@@ -1834,7 +1861,17 @@ const queenFight: Fight = (m) => {
     { a: moves[4]!, w: w(4, ph >= 2 ? 2.5 * has : 0), max: 1e3 },
     { a: moves[5]!, w: w(5, ph >= 3 ? 3 * has : 0), max: 1e3 },
   ]);
-  if (a && fire(m, a, ph >= 3 ? 0.7 : 0.9)) mem.last = moves.indexOf(a);
+  if (!a) return;
+  const which = moves.indexOf(a);
+  // (after her silver, her head; after her head, up through the floor where they ran to; after her tail, her head)
+  let then = which === 0 ? 1 : which === 1 && ph >= 2 ? 2 : which === 2 && ph >= 2 ? 1 : 0;
+  // (with the coach in her coils there is something else to shoot at: every other one is alone, and there is time after it)
+  if (mem.holds === 1 && then && (mem.pair = 1 - (mem.pair ?? 1)) === 1) then = 0;
+  if (then && a.kind !== 'deck') a.recover = 0.5;
+  if (!fire(m, a, mem.holds === 1 ? 1.5 : ph >= 3 ? 0.5 : 0.7)) return;
+  mem.last = which;
+  mem.then = then;
+  if (then) mem.cd = m.time + a.windup + 0.5;
 };
 
 const THUNDER_LINES = ['*the mesa trembles*', '*Old Thunder bellows*', '*the High Rim cracks open*'];
@@ -1844,6 +1881,8 @@ function thunderKit(d: EnemyDef): WyrmKit {
     erupt: () => ({ kind: 'erupt', windup: 1.3, recover: 1.1, radius: 5, mult: 1.45, knockback: 9 }),
     surface: [8, 12],
     track: [1.5, 2.5],
+    // (whoever ran from him had 8.3 s with nothing to shoot at)
+    most: 3.4,
     moves: (m) => {
       const r = m.def.range;
       const ph = m.mem.phase ?? 1;
@@ -1943,7 +1982,8 @@ function duelistFight(ash: boolean): Fight {
     if (ready(m) && m.los && m.dist <= r * 1.4) {
       const fan = ph >= 3 && chance(m, 0.45);
       const a: Attack = fan
-        ? { kind: 'shot', windup: 0.75, recover: 0.9, shots: 6, interval: 0.12, spread: 7, mult: 0.65 }
+        // (half of these went by on every side of somebody who stood still, and then he owed six blows' rest for nothing: 18 s without one)
+        ? { kind: 'shot', windup: 0.75, recover: 0.9, shots: 6, interval: 0.12, spread: 7, first: 2, mult: 0.65 }
         : { kind: 'shot', windup: ash ? 0.5 : 0.55, recover: 0.45, shots: ph >= 2 ? 4 : 3, interval: 0.2, spread: 2, mult: 0.8 };
       if (fire(m, a)) return;
     }

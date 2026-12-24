@@ -34,7 +34,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 const ease = THREE.MathUtils.smoothstep;
 
 /** A soft round light. */
-const glow = (): THREE.Texture => {
+export const glow = (): THREE.Texture => {
   const n = 64;
   const d = new Uint8Array(n * n * 4);
   for (let i = 0; i < n * n; i++) {

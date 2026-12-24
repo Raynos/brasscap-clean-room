@@ -8,6 +8,7 @@ import { BellSet } from './bell';
 import { BessSet } from './bess';
 import { CatchSet, DeedSet } from './catch';
 import { CountSet } from './count';
+import { CreditsSet } from './credits';
 import { CroweSet } from './crowe';
 import { DaylightSet } from './daylight';
 import { DeaconSet } from './deacon';
@@ -22,6 +23,7 @@ import { LiftSet } from './lift';
 import { RimSet } from './rim';
 import { RiverSet } from './river';
 import { ScalesSet } from './scales';
+import { FallsSet } from './falls';
 import { TrestleSet } from './trestle';
 import { WakesSet } from './wakes';
 import type { SceneSet } from './set';
@@ -34,7 +36,7 @@ const SETS: Record<string, new (g: Game, st: Story, def: SceneDef) => SceneSet> 
   wakes: WakesSet,
   aboard: AboardSet,
   rises: TrestleSet,
-  falls: TrestleSet,
+  falls: FallsSet,
   hand: HandSet,
   river: RiverSet,
   lift: LiftSet,
@@ -50,6 +52,7 @@ const SETS: Record<string, new (g: Game, st: Story, def: SceneDef) => SceneSet> 
   knock: KnockSet,
   count: CountSet,
   homecoming: HomecomingSet,
+  credits: CreditsSet,
 };
 
 export const makeSet = (def: SceneDef, g: Game, st: Story): SceneSet | null => (SETS[def.id] ? new SETS[def.id]!(g, st, def) : null);

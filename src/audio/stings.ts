@@ -10,6 +10,7 @@ import { anvil, bowed, brass, choir, churchBell, cymbalCrash, cymbalSwell, heart
 export const STING_IDS = [
   'thunder_turn', 'thunder_finish', 'hobb_turn', 'hobb_finish', 'lou_turn', 'lou_finish', 'bess_turn', 'bess_finish',
   'deacon_turn', 'deacon_finish', 'crowe_turn', 'crowe_finish', 'queen_turn', 'queen_finish',
+  'ending_sight', 'ending_knock', 'ending_four', 'ending_four_g',
 ] as const;
 export type StingId = (typeof STING_IDS)[number];
 
@@ -29,6 +30,12 @@ export const HITS: Record<StingId, { at: readonly number[]; end: number }> = {
   crowe_finish: { at: [0, 1], end: 6.4 },
   queen_turn: { at: [0.6, 2.2], end: 4 },
   queen_finish: { at: [0], end: 6 },
+  // she is seen, whole (game/queen-sight.ts); and every car knocks: long, short, short, long
+  ending_sight: { at: [10], end: 14 },
+  ending_knock: { at: [0.06, 0.78, 1.14, 1.5], end: 3.4 },
+  // the train's four notes, alone: in C minor (Iron, the hum, the walk home) and in G minor (the count)
+  ending_four: { at: [0.05, 1.29, 1.91, 2.53], end: 5.6 },
+  ending_four_g: { at: [0.05, 1.29, 1.91, 2.53], end: 5.6 },
 };
 
 /** Everybody at once, on D or wherever `root` is. */
@@ -45,7 +52,12 @@ function climb(S: Fx, t: number, notes: readonly number[], d: number, amp: numbe
 const DARK = [0, 12, 15, 19, 24] as const;
 const BRIGHT = [0, 12, 16, 19, 24] as const;
 
+/** Long, short, short, long: the four notes on one pipe. */
+const four = (S: Fx, notes: readonly number[]): void => notes.forEach((n, i) => whistle(S, HITS.ending_four.at[i]!, mtof(n), [1.1, 0.5, 0.5, 2.4][i]!, 0.14));
+
 export const STINGS: Record<StingId, (S: Fx) => void> = {
+  ending_four: (S) => four(S, [72, 75, 77, 79]),
+  ending_four_g: (S) => four(S, [67, 70, 72, 74]),
   // the ground goes: a crack, and the stones come up under it
   thunder_turn: (S) => {
     hit(S, 0, 0.7, 26, DARK);
@@ -155,13 +167,26 @@ export const STINGS: Record<StingId, (S: Fx) => void> = {
     choir(S, 2.5, [62, 66, 69, 74], 2, 0.14, 'ah', 0.15, 1.4);
     strum(S, 3.4, [50, 57, 62, 66, 69, 74], 0.3, 'steel', 0.05);
   },
+  ending_sight: (S) => {
+    bowed(S, 0, mtof(26), 9.8, 0.12, 0.5);
+    timpRoll(S, 4, mtof(33), 5.8, 0.02, 0.6);
+    cymbalSwell(S, 6, 3.9, 0.2);
+    choir(S, 6.5, [50, 57, 62], 3.4, 0.1, 'ah', 2, 0.1);
+    hit(S, 10, 1.3, 33, DARK);
+    choir(S, 10, [57, 60, 64, 69], 2.4, 0.14, 'ah', 0.08, 1.4);
+  },
+  ending_knock: (S) => {
+    for (const t of [0.06, 0.78, 1.14, 1.5]) for (let i = 0; i < 5; i++) (i % 2 ? tom(S, t + i * 0.012, 90 + 14 * i, 0.3) : anvil(S, t + i * 0.012, 0.09));
+  },
 };
 
 /** How much of the fight's own tune is left under a piece: a finish has the air to itself. */
-export const under = (id: StingId): number => (id.endsWith('_finish') ? 0 : 0.22);
+export const under = (id: StingId): number => (id.endsWith('_finish') || id === 'ending_sight' ? 0 : 0.22);
 
 /** One bar of the held breath before a last blow: a heart, a low string, and a high one that does not move. */
 export const HOLD_BAR = 2;
+/** Bars of it in the recorded piece. */
+export const HOLD_BARS = 3;
 export function holdBar(S: Fx): void {
   for (const t of [0, 1]) heart(S, t, 0.5);
   bowed(S, 0, mtof(26), HOLD_BAR, 0.14, 0.5);
