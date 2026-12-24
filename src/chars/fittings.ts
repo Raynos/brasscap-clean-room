@@ -12,21 +12,31 @@ const points = {
   buffalo: [0.036, 0.975, 0.076, 0.02, 0.087],
 } as const;
 
-/** Where the plate lies: along the barrel, standing this far out from its middle. [y, from z, to z, out, height] */
-const PLATES = { revolvers: [0.04, 0.112, 0.25, 0.0128, 0.0135], lever: [0.034, 0.4, 0.58, 0.0118, 0.0145], coachgun: [0.03, 0.27, 0.45, 0.0285, 0.0165], buffalo: [0.036, 0.42, 0.62, 0.0205, 0.017] } as const;
+/**
+ * Where the plate lies, both sides: at the front and the back end [z, y, out from the middle], and its height. A long gun has it let
+ * into the stock, which is what the shooter sees nearest and largest; along the barrel it is seen from its end, and says nothing.
+ */
+const PLATES: Record<keyof typeof points, { front: Point; back: Point; h: number }> = {
+  revolvers: { front: [0.252, 0.038, 0.0128], back: [0.112, 0.038, 0.0128], h: 0.021 },
+  lever: { front: [-0.096, -0.0255, 0.0222], back: [-0.216, -0.0405, 0.024], h: 0.026 },
+  coachgun: { front: [-0.096, -0.0255, 0.0222], back: [-0.216, -0.0535, 0.024], h: 0.026 },
+  buffalo: { front: [-0.096, -0.0255, 0.0222], back: [-0.216, -0.0505, 0.024], h: 0.026 },
+};
+type Point = readonly [z: number, y: number, out: number];
 
-/** A silver plate let into both sides of the barrel, with a name cut in it that reads from either. */
+/** A silver plate with a name cut in it, upright from either side. */
 function named(m: MeshBuilder, cls: keyof typeof PLATES, name: string): void {
-  const [y, z0, z1, out, h] = PLATES[cls];
+  const { front, back, h } = PLATES[cls];
   const silver = 0xd4d8dc, ink = 0x14121a;
-  const mid = (z0 + z1) / 2;
-  const tall = h * 0.62;
+  const [dz, dy, dx] = [front[0] - back[0], front[1] - back[1], front[2] - back[2]];
+  const long = Math.hypot(dz, dy);
+  const tall = h * 0.6;
   for (const s of [-1, 1]) {
-    m.box(s * out, y, mid, 0.0016, h, z1 - z0, silver, 0.85);
-    for (const z of [z0 + 0.003, z1 - 0.003]) m.box(s * (out + 0.0009), y, z, 0.0004, h * 0.8, 0.0009, ink, 0.2);
-    const x = s * (out + 0.00115);
+    m.push().translate((s * (front[2] + back[2])) / 2, (front[1] + back[1]) / 2, (front[0] + back[0]) / 2).rotate(-Math.atan2(dy, dz), s * Math.atan2(dx, dz), 0);
+    m.box(0, 0, 0, 0.003, h, long, silver, 0.85);
     // (from the right hand's side the barrel points left, so there the word starts at the muzzle's end)
-    write(m, name, { tall, col: ink, most: z1 - z0 - 0.012, thick: 0.08 }, (u, v) => [x, y - tall / 2 + v, mid - s * u]);
+    write(m, name, { tall, col: ink, most: long - 0.016, thick: 0.066 }, (u, v) => [s * 0.0019, v - tall / 2, -s * u]);
+    m.pop();
   }
 }
 

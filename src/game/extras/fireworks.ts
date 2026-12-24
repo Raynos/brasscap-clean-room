@@ -19,12 +19,12 @@ interface Rocket {
   trail: number;
 }
 
-/** What goes up and when: one by one, then in pairs, then all that is left at once. The same every time but for the wind. */
+/** What goes up and when: one by one, then in pairs, then all that is left at once. They lean out over Main Street, to the north, so that
+ * whoever lights the fuse has them before the eye over the roofs and not on top of the hat. The same every time but for the wind. */
 export function programme(at: { x: number; y: number; z: number }): Omit<Rocket, 'trail'>[] {
   const out: Omit<Rocket, 'trail'>[] = [];
   const add = (t: number, i: number, big = false): void => {
-    const a = i * 2.4, r = 5 + ((i * 7) % 11);
-    out.push({ at: t, fuse: 1.15 + (i % 3) * 0.18, from: new THREE.Vector3(at.x, at.y + 0.5, at.z), to: new THREE.Vector3(at.x + Math.sin(a) * r, at.y + 27 + ((i * 5) % 12), at.z + Math.cos(a) * r), col: i % COLOURS.length, big });
+    out.push({ at: t, fuse: 1.15 + (i % 3) * 0.18, from: new THREE.Vector3(at.x, at.y + 0.5, at.z), to: new THREE.Vector3(at.x + (((i * 7) % 11) / 10 - 0.5) * 32, at.y + 19 + ((i * 5) % 12), at.z - 30 - ((i * 4) % 9) * 2), col: i % COLOURS.length, big });
   };
   let t = 2.2, i = 0;
   for (; i < 7; i++, t += 2.6) add(t, i);
