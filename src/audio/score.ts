@@ -5,7 +5,9 @@
 // can be cut out by counting, and the last frame runs into the first.
 //
 // Until a track is here, or for good if it never comes, the score written in code (music.ts) plays that occasion.
+import { steadyBytes } from '../core/steady';
 import { clamp } from './core';
+import { decoder } from './decode';
 import SCORE from './score.json';
 import type { MadeState, MusicState } from './types';
 
@@ -103,7 +105,7 @@ export function handOver(now: number, from: { t0: number; beat: number; bpm: num
 }
 
 type Fetch = (url: string) => Promise<ArrayBuffer>;
-const web: Fetch = (url) => fetch(url).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`${url}: ${r.status}`))));
+const web: Fetch = steadyBytes;
 
 /** Frames [from, from + n) of a loop, going round its end, as one run of bytes. */
 export function cutFrames(file: Uint8Array, size: number, frames: number, from: number, n: number): Uint8Array<ArrayBuffer> {
@@ -142,7 +144,7 @@ class Strip {
     this.busy = true;
     const from = n * (CHUNK - LAP) - WARM;
     const cut = cutFrames(this.file, this.info.size, this.frames, from, CHUNK + WARM + 1);
-    const p = new OfflineAudioContext(this.info.ch, 1, RATE)
+    const p = decoder(this.info.ch, RATE)
       .decodeAudioData(cut.buffer)
       .then((buf) => this.lay(buf, t0 + n * span))
       .catch(() => undefined)

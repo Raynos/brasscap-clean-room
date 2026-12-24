@@ -51,7 +51,9 @@ export function seeFarland(fr: THREE.Frustum): void {
 
 /** Start behind the haze. Keep the skyline unchanged throughout the train sequence. */
 export async function streamFarland(scene: THREE.Scene, far: FarManifest | undefined, opening: () => boolean): Promise<void> {
-  const group = await createFarland(far);
+  let group = await createFarland(far);
+  // (it did not come: the haze stands for it until it does)
+  for (; far && !group.children.length; group = await createFarland(far)) await new Promise((r) => setTimeout(r, 30_000));
   if (!group.children.length) return;
   const { horizonFade } = await import('../base/farmat');
   horizonFade.value = 0;

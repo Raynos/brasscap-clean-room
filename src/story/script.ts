@@ -116,7 +116,7 @@ export const SCRIPT: readonly ScriptLine[] = [
   K('1.43', 'player', 'dry', 'I heard you were paying.'),
   L('1.44', 'larkin', 'as if it were a warning', "A dollar a day. What's it for?"),
   L('1.45', 'player', 'stops before the rest of it', 'I owe somebody forty dollars.'),
-  K('1.46', 'larkin', 'businesslike, nearly warm', "You'll want a gun for what comes next. Gideon Fitch, across the street. Tell him I sent you; he'll grumble and do it anyway."),
+  K('1.46', 'larkin', 'businesslike, nearly warm', "You'll want a gun for what comes next. Gideon Fitch, two doors down. Tell him I sent you; he'll grumble and do it anyway."),
 
   // ------------------------------------------------------------ 2. A Dollar a Day
   K('2.01', 'fitch', 'fussy, resigned', 'Larkin sent you. Of course she did. She sends me all the strays with good teeth.'),

@@ -7,7 +7,7 @@
 import { input } from '../input';
 import type { Game, System } from './game';
 import { DESK, GOV, PHONE, type Room, govStart, govern, isPlayers, screenFrame, typical } from './governor-logic';
-import { startScale } from './lost';
+import { startScale } from './lost-card';
 
 export class Governor implements System {
   private s;

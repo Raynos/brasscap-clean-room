@@ -901,7 +901,7 @@ describe('bosses', () => {
     expect(m.burrowed).toBe(false);
   });
 
-  it('the Silver Queen in the tunnel: one bite and no other, only from close behind, a second and a half in the coming', () => {
+  it('the Silver Queen in the tunnel: bites by twos, only from close behind, each over a second in the coming, and time after the second', () => {
     const { m, b } = setup('boss_silver_queen');
     m.player.z = 12;
     m.player.y = 4;
@@ -911,14 +911,13 @@ describe('bosses', () => {
     expect(m.attacks.length).toBe(0);
     m.mem.near = 1;
     run(m, b, 30);
-    // about one every five seconds, and time between them to hit her
-    expect(m.attacks.length).toBeGreaterThan(4);
-    expect(m.attacks.length).toBeLessThan(9);
+    expect(m.attacks.length).toBeGreaterThan(5);
+    expect(m.attacks.length).toBeLessThan(12);
     for (const x of m.attacks) {
       expect(x.a).toMatchObject({ kind: 'aoe', anim: 'bite' });
-      expect(x.a.windup).toBeGreaterThanOrEqual(1.5);
-      expect(x.a.recover).toBeGreaterThan(2);
+      expect(x.a.windup).toBeGreaterThanOrEqual(1.2);
     }
+    for (const [i, x] of m.attacks.entries()) if (i % 2) expect(x.a.recover).toBeGreaterThan(2);
   });
 
   it('the Silver Queen goes for the brass that was rung, not for the drifter, and her teeth stay in it longer', () => {

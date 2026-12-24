@@ -3,6 +3,7 @@
 // the subtitle comes up is heard a third of a second after it. So: when a quest's step begins, whatever that step and the
 // next may call for.
 import { TOWN } from '../chars/folk/ready';
+import { LEARNT } from '../game/data/learnt';
 import { QUESTS } from '../game/data/quests';
 import { HEARD } from './heard';
 import { CALLS, COUNT, type Call } from './roll';
@@ -43,7 +44,7 @@ const OVER: Readonly<Record<string, readonly string[]>> = {
   'mq10.1': ['10.12'],
   'mq11.6': ['11.10'],
   'mq12.7': ['12.34', '12.36'],
-  'mq13.2': ['13.07', '13.10', '13.11', '13.12', '13.13'],
+  'mq13.2': ['13.07', '13.10', '13.11'],
   // the Queen: what is called along the roofs, and the roll in the coach she holds up, with the six who answer it
   'mq13.3': SCRIPT.filter((l) => /^99\.(0[13469]|10|2[03-9])/.test(l.id)).map((l) => l.id),
   // the count: the first half of the names in the book, and who answers; countRest() has the others
@@ -54,7 +55,7 @@ const OVER: Readonly<Record<string, readonly string[]>> = {
 
 /** What is said far into a step: fetched as that step begins, and not a step before it. */
 const LATER: Readonly<Record<string, readonly string[]>> = {
-  'mq13.3': ['99.21', '99.22', '99.30', '99.31'],
+  'mq13.3': ['13.12', '13.13', '99.21', '99.22', '99.30', '99.31'],
 };
 
 /** Whose shouts are whose: the number each boss's begin with. They are fetched when he is near, whatever the quests say: he
@@ -66,7 +67,9 @@ const SHOUTS: Readonly<Record<string, string>> = {
 export const HAILS = 65;
 export function shoutsOf(defId: string): string[] {
   const n = SHOUTS[defId];
-  return n ? SCRIPT.filter((l) => l.id.startsWith(`${n}.`)).map((l) => l.id) : [];
+  // (and what the drifter has learnt of him, said after a third fall)
+  const learnt = LEARNT[defId];
+  return [...(n ? SCRIPT.filter((l) => l.id.startsWith(`${n}.`)).map((l) => l.id) : []), ...(learnt ? [learnt] : [])];
 }
 
 const nextOf = (step: string): string => {
