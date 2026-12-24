@@ -231,7 +231,8 @@
     return { x: m.wpos.x, y: y > -1e4 ? y : m.wpos.y, z: m.wpos.z };
   };
   /** Given up for now (on a ledge there is no way to): let be, unless he comes to hand. */
-  const left = (m) => (shy.get(m.uid) ?? 0) > secs() && m.wpos.distanceTo(pl()) > 4;
+  // (one on the stair overhead stays within four metres for good: after four tries he is walked away from as well)
+  const left = (m) => (shy.get(m.uid) ?? 0) > secs() && (m.wpos.distanceTo(pl()) > 4 || ((far.get(m.uid) ?? 0) > 3 && Math.abs(m.wpos.y - pl().y) > 2));
   const aggro = (r = 34) => foes(r).filter((m) => m.aggro && Math.abs(m.wpos.y - pl().y) < 14 && !left(m));
   const sees = (m) => {
     const c = m.center(new THREE.Vector3());
@@ -470,7 +471,7 @@
         // (twice from here is enough: up to him, and the blade)
         const tries = (far.get(m.uid) ?? 0) + 1;
         far.set(m.uid, tries);
-        if (tries % 3 === 2 && Math.abs(m.wpos.y - pl().y) < 3) {
+        if (tries % 3 === 2 && Math.abs(m.wpos.y - pl().y) < 9) {
           log(`goes up to ${m.def.id}: no shot has told on him | ${hands_()} | ${spot(m)}`);
           still();
           await goto(() => (m.dead ? null : { x: m.wpos.x, y: m.wpos.y, z: m.wpos.z }), sees(m) ? 1.8 : 0.6, { run: true, max: sees(m) ? 15 : 40, dy: 1.6, foe: m });
