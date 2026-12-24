@@ -1503,7 +1503,10 @@
               if (secs() - moved.told > 5) (moved.told = secs()), log(`with ${who}: I at ${pl().x.toFixed(1)},${pl().z.toFixed(1)}, he at ${n.pos.x.toFixed(1)},${n.pos.z.toFixed(1)}, ${flat(n.pos, pl()).toFixed(1)} m apart`);
             }
             // (whoever leads the way has gone on: after them)
-            if (n && !g.story.director.scene && flat(n.pos, pl()) > 3.5) await goto(() => ({ x: n.pos.x, y: n.pos.y, z: n.pos.z }), 2.5, { max: 60, until: () => g.story.director.scene });
+            if (n && !g.story.director.scene && flat(n.pos, pl()) > 3.5) {
+              await goto(() => ({ x: n.pos.x, y: n.pos.y, z: n.pos.z }), 2.5, { max: 60, until: () => g.story.director.scene });
+              if (Math.hypot(pl().x - moved.x, pl().z - moved.z) > 1.5) asked = secs();
+            }
             if (!g.story.director.scene && secs() - asked > 15) {
               const m = g.mobs.list.filter((x) => x.aggro && !x.dead).map((x) => `${x.def.id} ${f0(x.wpos.distanceTo(pl()))} m`);
               stall(`${key} will not start (${g.player.mode}, ${g.player.grounded ? 'standing' : 'off the ground'}, panel ${g.rpg.panels.isOpen}, after me: ${m.join(', ') || 'nobody'})`);
