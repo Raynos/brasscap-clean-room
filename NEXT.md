@@ -15,8 +15,8 @@ page this replaces, of V3, is in git: `ccebc9c8:NEXT.md`.
 npm run dev -- --port 5330     # then http://localhost:5330/
 ```
 
-`/chapters/index.html` opens any chapter or boss, and replaces the saved game
-in that browser.
+`/chapters/index.html` opens any chapter or boss. Your own game is put aside,
+and one button there brings it back.
 
 ## 1. Only a person can do these
 

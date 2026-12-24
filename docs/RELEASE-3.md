@@ -6,8 +6,8 @@
 2. **Click first:** http://localhost:5359/ and New Game. Ten minutes: the
    roofs, the storm, the fall, Amos.
 3. **Then:** http://localhost:5359/chapters/index.html, the Silver Queen's
-   chapter, and play on to the last picture. It replaces the save in that
-   browser at that address, so do it after your own game.
+   chapter, then Continue, and play on to the last picture. Your own game is
+   put aside; the button "Back to my own game" brings it back.
 4. **Broken or unfinished:** about 32 frames a second on a simulated phone, no
    real iPhone yet. On slow internet the start takes 42 seconds. Old Thunder and Crowe are still the old fights. Bess,
    the Deacon and Ma Hobb are over too soon with the best gear. All ten known faults:
