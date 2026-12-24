@@ -2,6 +2,7 @@
 // lamps he puts out, and his furnace showing through the plate as he comes.
 // (The rules: crowe-logic.ts.)
 import * as THREE from 'three';
+import { often } from './frames';
 import { lodeLight } from '../base/lode';
 import { MeshBuilder } from '../chars/build';
 import { B } from '../chars/humanoid';
@@ -153,7 +154,7 @@ export class CroweRoom implements System {
     if (last) this.rounds(c);
     if (c && !c.dead) c.least = Math.ceil(c.maxHp * keepsAt(step, c.openT <= 0 && (last || shut || men > 0 || pipes > 0), c.mem.round ?? 0, c.mem.rounds ?? LAST.rounds.plain));
     this.back(c, step < STEP.pipes ? ON_BACK.length : pipes);
-    if (pipes > 0) this.jets(pipes);
+    if (pipes > 0) this.jets(pipes, dt);
     this.furnace((shut && c.mem.shut === 1) || last ? c : null, dt);
     const open = !!c && c.openT > 0;
     this.tell(
@@ -222,10 +223,10 @@ export class CroweRoom implements System {
   }
 
   /** Those still whole blow white off his back, high enough to be seen over him from in front. */
-  private jets(n: number): void {
+  private jets(n: number, dt: number): void {
     const v = this.g.vfx;
     for (let i = 0; i < n; i++) {
-      if (Math.random() > 0.28) continue;
+      if (Math.random() > often(0.28, dt)) continue;
       v.burst(this.mouth(i, _v), { shape: 'steam', n: 1, speed: [5, 8], dir: UP, cone: 0.16, life: [0.45, 0.85], size: [0.16, 0.3], grow: 3.2, color: [0.95, 0.95, 1], alpha: 0.5, drag: 1.6 });
     }
   }
@@ -267,7 +268,7 @@ export class CroweRoom implements System {
       const near = !!c && !q.down && Math.hypot(c.wpos.x - q.x, c.wpos.z - q.z) < CREAKS;
       q.sway += ((near ? 1 : 0) - q.sway) * Math.min(1, dt * 5);
       if (!near) continue;
-      if (Math.random() < 0.3) g.vfx.burst(_v.set(q.x + Math.random() - 0.5, q.y + TALL, q.z + Math.random() - 0.5), { n: 2, speed: [0.1, 0.8], life: [0.6, 1.2], size: [0.06, 0.16], color: [0.55, 0.42, 0.3], alpha: 0.6, gravity: 5 });
+      if (Math.random() < often(0.3, dt)) g.vfx.burst(_v.set(q.x + Math.random() - 0.5, q.y + TALL, q.z + Math.random() - 0.5), { n: 2, speed: [0.1, 0.8], life: [0.6, 1.2], size: [0.06, 0.16], color: [0.55, 0.42, 0.3], alpha: 0.6, gravity: 5 });
       if (g.time - q.creak < 1.3) continue;
       q.creak = g.time;
       g.sound.cue('creak', _v.set(q.x, q.y + 2, q.z), 1.2);
@@ -410,8 +411,8 @@ export class CroweRoom implements System {
     this.glow.pos.copy(_v);
     this.glow.intensity = 0.4 + 2.6 * this.hot;
     const v = this.g.vfx;
-    if (Math.random() < 0.25 + this.hot * 0.6) v.burst(_v, { n: coming ? 3 : 1, speed: [0.5, 3], dir: UP, cone: 0.9, life: [0.2, 0.6], size: [0.03, 0.09], color: [8, 3, 0.7], add: true, gravity: -2 });
-    if (coming && Math.random() < 0.6) v.burst(_v.setY(_v.y + 0.6), { n: 1, speed: [2, 5], dir: UP, cone: 0.4, life: [0.4, 0.9], size: [0.25, 0.5], grow: 2, color: [0.9, 0.9, 0.95], alpha: 0.35, drag: 1.4 });
+    if (Math.random() < often(0.25 + this.hot * 0.6, dt)) v.burst(_v, { n: coming ? 3 : 1, speed: [0.5, 3], dir: UP, cone: 0.9, life: [0.2, 0.6], size: [0.03, 0.09], color: [8, 3, 0.7], add: true, gravity: -2 });
+    if (coming && Math.random() < often(0.6, dt)) v.burst(_v.setY(_v.y + 0.6), { n: 1, speed: [2, 5], dir: UP, cone: 0.4, life: [0.4, 0.9], size: [0.25, 0.5], grow: 2, color: [0.9, 0.9, 0.95], alpha: 0.35, drag: 1.4 });
   }
 
   private tell(text: string | null): void {

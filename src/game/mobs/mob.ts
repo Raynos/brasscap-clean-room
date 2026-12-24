@@ -1,6 +1,7 @@
 // A living enemy: the body, the numbers, and the machinery that turns a
 // brain's intentions (types.ts) into movement, telegraphed attacks and hurt.
 import * as THREE from 'three';
+import { coast, fall } from '../frames';
 import { bus } from '../../core/events';
 import type { Impact } from '../../chars/impact';
 import { Rng } from '../../core/noise';
@@ -122,6 +123,8 @@ export function keepOnFrame(f: MobFrame, x: number, z: number, r: number, out: {
   return Math.abs(nx - x) > 1e-6 || Math.abs(nz - z) > 1e-6;
 }
 
+/** How far a body slides for each metre a second it was sent off at, against one that keeps its feet. */
+const SLID = Math.exp(-5 / 60);
 const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
 const _c = new THREE.Vector3();
@@ -958,8 +961,8 @@ export class Mob implements MobView {
     if (this.dead) {
       this.deadT += dt;
       // slide to rest, then sink into the dust
+      this.pos.addScaledVector(this.push, coast(5, dt) * SLID);
       this.push.multiplyScalar(Math.exp(-dt * 5));
-      this.pos.addScaledVector(this.push, dt);
       if (this.frame && !this.flying) {
         // fall on the deck, not off the side of it
         keepOnFrame(this.frame, this.pos.x, this.pos.z, this.body.radius * 0.5, _xz);
@@ -1119,7 +1122,9 @@ export class Mob implements MobView {
         this.vel.x += (ex / el) * rate;
         this.vel.z += (ez / el) * rate;
       }
-      this.step(dt, this.vel.x + this.push.x, this.vel.z + this.push.z);
+      // (as far at any frame rate)
+      const far = coast(6, dt) / dt;
+      this.step(dt, this.vel.x + this.push.x * far, this.vel.z + this.push.z * far);
       this.push.multiplyScalar(Math.exp(-dt * 6));
     }
 
@@ -1568,7 +1573,7 @@ export class Mob implements MobView {
   private settle(gy: number, dt: number): void {
     if (this.pos.y > gy + 0.02) {
       this.vel.y -= 26 * dt;
-      this.pos.y = Math.max(gy, this.pos.y + this.vel.y * dt);
+      this.pos.y = Math.max(gy, this.pos.y + this.vel.y * dt + fall(26, dt));
     } else {
       this.vel.y = 0;
       this.pos.y += (gy - this.pos.y) * Math.min(1, dt * 18);

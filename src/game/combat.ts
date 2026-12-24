@@ -3,6 +3,7 @@
 import { RIVER_Y } from '../world/layout';
 import { askew, BUFFER, closeSpeed, contactOf, FINISH, gunHold, HEAVY, heavyMult, HIT_AT, REPRIEVE } from './blows-logic';
 import * as THREE from 'three';
+import { often } from './frames';
 import { disposeTree } from '../render/dispose';
 import { castsDynamic } from '../render/shadows';
 import { bus } from '../core/events';
@@ -1210,7 +1211,7 @@ export class Combat implements System {
         pl.lunge = 0;
         this.endSwing();
       }
-      if (Math.random() < 0.6) g.vfx.dust(pl.pos, 0.8);
+      if (Math.random() < often(0.6, dt)) g.vfx.dust(pl.pos, 0.8);
     }
     if (this.multi && w) {
       const m = this.multi;
@@ -1420,7 +1421,7 @@ export class Combat implements System {
       this.cds.dyn_bundle = bundle.cooldown;
       bus.emit('toast', { text: 'Three wired together', kind: 'info' });
     }
-    if (c.t > SKILL.dyn_cook!.params.holdFrom! && Math.random() < 0.6) {
+    if (c.t > SKILL.dyn_cook!.params.holdFrom! && Math.random() < often(0.6, dt)) {
       g.player.human.sockets.handR.getWorldPosition(_a);
       g.vfx.burst(_a, { n: 1, speed: [0.5, 2.5], life: [0.12, 0.3], size: [0.03, 0.06], color: [9, 5, 1.6], add: true, gravity: 6 });
     }

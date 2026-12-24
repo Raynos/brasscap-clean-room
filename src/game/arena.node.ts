@@ -87,8 +87,9 @@ export interface Arena {
 const noop = (): void => {};
 export const DT = 1 / 60;
 
-/** Build one. `physics` and `heightAt`: the built world instead of a bare floor; `floor`: how high the bare one is (the river runs at 8.2, and a horse will not go into it), `at` the middle of it. */
-export async function arena(o: { level?: number; gear?: string[]; floor?: number; at?: { x: number; z: number }; physics?: Physics; heightAt?: (x: number, z: number) => number } = {}): Promise<Arena> {
+/** Build one. `physics` and `heightAt`: the built world instead of a bare floor; `floor`: how high the bare one is (the river runs at 8.2, and a horse will not go into it), `at` the middle of it; `fps`: how long a frame is (60 a second). */
+export async function arena(o: { level?: number; gear?: string[]; floor?: number; at?: { x: number; z: number }; physics?: Physics; heightAt?: (x: number, z: number) => number; fps?: number } = {}): Promise<Arena> {
+  const DT = 1 / (o.fps ?? 60);
   const el = stubBrowser();
   await RAPIER.init();
   const physics = o.physics ?? (await Physics.create());
