@@ -6,8 +6,9 @@ import { input } from '../input';
 import { room } from '../world/mission';
 import { arena, DT, type Arena } from './arena.node';
 import { BossStage } from './boss-stage';
+import { outlivesFire } from './fired-at.node';
 import { DeaconFall, FALL } from './deacon-fall';
-import { DEACON_LAST, DROWN, FLOOD, flooded, lampOver, LAST, lip, tipping } from './deacon-last';
+import { DEACON_LAST, DROWN, FLOOD, flooded, lampOver, LAST, lip, SHINE, tipping, waterShape } from './deacon-last';
 import type { Mob } from './mobs/mob';
 import { QuestLog } from './quests/questlog';
 import { Interactions } from './rpg/logic';
@@ -165,6 +166,7 @@ describe("the Deacon's bell", () => {
     until(() => shots().drowning === 'deep', 8, hurt);
     until(() => shots().drowning === 'gone', DROWN.most + 1);
     until(() => stage.playing?.phase === 'hold', 12, hurt);
+    outlivesFire(m, stage, a.mobs, step);
   });
 
   it('dead in the water: they have their gun again, and it can come again', () => {
@@ -266,5 +268,12 @@ describe('the water and the lamps over it', () => {
       }
     }
     expect(lampOver(0.9, 0)).toBe(1);
+  });
+
+  // (the glow src/base/mat.ts gives a face underground that is seen edge on, as all still water is: it was over 4)
+  it('does not glow white by itself, seen flat across the room', () => {
+    const c = waterShape().getAttribute('color');
+    for (let i = 0; i < c.count; i++) for (const k of [c.getX(i), c.getY(i), c.getZ(i)]) expect((k * 3 + 0.12) * c.getW(i) * 6).toBeLessThan(0.85);
+    expect(SHINE).toBeGreaterThan(0);
   });
 });

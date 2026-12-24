@@ -75,7 +75,9 @@ const BANGS = [
   { at: 2.2, x: -2.6, y: 2.3, z: -2.6, r: 7.5 }, { at: 2.36, x: 2.4, y: 2.8, z: -2.4, r: 8 }, { at: 2.62, x: 0, y: 3.4, z: -2.6, r: 12 },
 ] as const;
 /** And when the lens leaves it and goes round to him. */
-const SEES = 3.5;
+const SEES = 3.9;
+/** What burns there after: how many flames, how wide (m), how long (s). */
+const BLAZE = { n: 18, wide: 9, lasts: 24 } as const;
 
 export class HobbWharf implements System {
   state: State = 'none';
@@ -231,10 +233,13 @@ export class HobbWharf implements System {
     this.g.player.impulse.set(((to.x - p.x) / d) * speed, 0, ((to.z - p.z) / d) * speed);
   }
 
+  /** Seconds since everything she had stacked went up, or 0. */
+  private blast = 0;
+
   private burning(dt: number, m: Mob | null): void {
     const g = this.g;
     if (!this.gone) return;
-    const F = (this.fires ??= new Fires(g.gfx.scene, 60, 'wharf fire'));
+    const F = (this.fires ??= new Fires(g.gfx.scene, 52 + BLAZE.n, 'wharf fire'));
     F.begin(dt);
     for (let k = 0; k < this.gone; k++) {
       const r = ROWS[k]!;
@@ -249,6 +254,17 @@ export class HobbWharf implements System {
         F.tongue(_a.set(x, DECK.y, z), 0.6 + 1.5 * Math.min(1, edge) * (0.7 + 0.3 * Math.sin(i * 5.1)), 0.18, 1.2);
       }
       F.reek(g.vfx, _b.set(r.x0 + ((this.t * 3.7) % 1) * (r.x1 - r.x0), DECK.y + 0.4, r.z0 + ((this.t * 2.3) % 1) * (r.z1 - r.z0)), 1.8, 0.12);
+    }
+    if (this.blast > 0) {
+      // what she had stacked goes on burning behind where she stood
+      this.blast += dt;
+      const k = Math.min(1, this.blast / 0.5) * THREE.MathUtils.clamp((BLAZE.lasts - this.blast) / 6, 0, 1);
+      for (let i = 0; i < BLAZE.n; i++) {
+        const u = (i + 0.5) / BLAZE.n;
+        const v = (i * 0.618034) % 1;
+        F.tongue(_a.set(SHE.x + (u - 0.5) * BLAZE.wide, DECK.y, SHE.z - 1.5 - v * 2), (1.9 + 1.9 * Math.sin(u * Math.PI)) * (0.8 + 0.2 * Math.sin(i * 4.3)) * k, 0.12, 1.2);
+      }
+      if (k > 0.3) F.reek(g.vfx, _b.set(SHE.x + (((this.t * 3.1) % 1) - 0.5) * BLAZE.wide, DECK.y + 1, SHE.z - 2.4), 3.2, 0.07);
     }
     F.end();
     if (!m || g.bossStage.active || g.state.dead || !this.onDeck) return;
@@ -266,7 +282,7 @@ export class HobbWharf implements System {
   private set(): void {
     const g = this.g;
     this.state = 'set';
-    this.gone = this.blown = this.calm = 0;
+    this.gone = this.blown = this.calm = this.blast = 0;
     this.lit = -1;
     if (!this.kegs) {
       this.kegs = new THREE.InstancedMesh(kegShape(), makeLit({}), KEGS);
@@ -429,6 +445,7 @@ export class HobbWharf implements System {
         return;
       }
       this.one!.visible = false;
+      if (!this.blast) this.blast = 0.001;
       // hers, and then everything she had stacked behind her: along the back of the deck, higher each time, and the last over all of it
       for (const [i, b] of BANGS.entries()) {
         if (!past(b.at)) continue;

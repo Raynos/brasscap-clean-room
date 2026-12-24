@@ -30,7 +30,7 @@ export function flameMaterial(): THREE.Material {
   m.transparent = true;
   m.depthWrite = false;
   m.side = THREE.DoubleSide;
-  const own = attribute('own', 'vec2'); // (a number of its own, and its size in metres)
+  const own = attribute('own', 'vec3'); // (a number of its own, its size in metres, and how much of it there is so near the lens)
   const p = uv();
   const q = p.x.mul(2).sub(1);
   const wide = q.mul(q);
@@ -51,7 +51,7 @@ export function flameMaterial(): THREE.Material {
   col = mix(col, vec3(3.4, 1.25, 0.16), smoothstep(0.58, 0.86, heat));
   col = mix(col, vec3(4.1, 2.2, 0.46), smoothstep(1.06, 1.36, heat));
   m.colorNode = col;
-  m.opacityNode = smoothstep(0.02, 0.14, body).mul(smoothstep(0, 0.1, p.y.sub(wide.mul(0.07)))).mul(float(1).sub(smoothstep(0.35, 0.95, p.y).mul(0.5)));
+  m.opacityNode = smoothstep(0.02, 0.14, body).mul(smoothstep(0, 0.1, p.y.sub(wide.mul(0.07)))).mul(float(1).sub(smoothstep(0.35, 0.95, p.y).mul(0.5))).mul(own.z);
   shared = m as unknown as THREE.Material;
   return shared;
 }
@@ -59,7 +59,7 @@ export function flameMaterial(): THREE.Material {
 /** `most` sheets in one draw. */
 export function flameSheets(most: number): THREE.InstancedMesh {
   const card = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
-  card.setAttribute('own', new THREE.InstancedBufferAttribute(new Float32Array(most * 2), 2).setUsage(THREE.DynamicDrawUsage));
+  card.setAttribute('own', new THREE.InstancedBufferAttribute(new Float32Array(most * 3), 3).setUsage(THREE.DynamicDrawUsage));
   return new THREE.InstancedMesh(card, flameMaterial(), most);
 }
 
@@ -68,14 +68,14 @@ export class Fires {
   private n = 0;
   private t = 0;
   private smoke = 0;
-  /** Each sheet as it is asked for: foot (3), up (3), across (3), own number, size; and how far from the lens. */
+  /** Each sheet as it is asked for: foot (3), up (3), across (3), own number, size, how much of it; and how far from the lens. */
   private readonly put: Float32Array;
   private readonly far: Float32Array;
   private readonly order: Uint16Array;
 
   constructor(scene: THREE.Object3D, readonly most: number, name: string) {
     this.mesh = flameSheets(most);
-    this.put = new Float32Array(most * 11);
+    this.put = new Float32Array(most * 12);
     this.far = new Float32Array(most);
     this.order = new Uint16Array(most);
     this.mesh.name = name;
@@ -97,19 +97,22 @@ export class Fires {
   /** One at `p`, `size` metres tall, blown `lean` radians toward heading `to`. */
   tongue(p: THREE.Vector3, size: number, lean = 0, to = 0): void {
     if (this.n >= this.most || size < 0.05) return;
+    const [dx, dz] = [fireLens.x - p.x, fireLens.z - p.z];
+    const d = Math.hypot(dx, dz) || 1;
+    // (right at the lens a flame is an orange smear over the picture: it is gone by the time the lens is in it)
+    const there = THREE.MathUtils.smoothstep(d, 1.3, 3);
+    if (there < 0.02) return;
     const i = this.n++;
     const t = this.t * (3 + (i % 5) * 0.4) + i * 2.4;
     const h = size * (1.12 + 0.08 * Math.sin(t));
     const w = size * WIDE * (1 + 0.05 * Math.sin(t * 1.3 + 1));
     // up it, blown over; across it, square to the lens; its foot a little in the ground
     const [s, c] = [Math.sin(lean) * h, Math.cos(lean) * h];
-    const [dx, dz] = [fireLens.x - p.x, fireLens.z - p.z];
-    const d = Math.hypot(dx, dz) || 1;
     // (never two in one plane: every other one is turned a little further)
     const a = 0.22 * Math.sin(i * 2.3);
     const [fx, fz] = [(dx * Math.cos(a) + dz * Math.sin(a)) / d, (dz * Math.cos(a) - dx * Math.sin(a)) / d];
     const P = this.put;
-    const o = i * 11;
+    const o = i * 12;
     P[o] = p.x;
     P[o + 1] = p.y - 0.05 * h;
     P[o + 2] = p.z;
@@ -121,6 +124,7 @@ export class Fires {
     P[o + 8] = -fx * w;
     P[o + 9] = (i * 1.7) % 31;
     P[o + 10] = size;
+    P[o + 11] = there;
     this.far[i] = d;
   }
 
@@ -144,7 +148,7 @@ export class Fires {
     const M = this.mesh.instanceMatrix.array as Float32Array;
     const own = this.mesh.geometry.getAttribute('own') as THREE.InstancedBufferAttribute;
     for (let k = 0; k < n; k++) {
-      const o = order[k]! * 11;
+      const o = order[k]! * 12;
       const m = k * 16;
       M[m] = put[o + 6]!;
       M[m + 1] = 0;
@@ -160,7 +164,7 @@ export class Fires {
       M[m + 14] = put[o + 2]!;
       M[m + 3] = M[m + 7] = M[m + 11] = 0;
       M[m + 15] = 1;
-      own.setXY(k, put[o + 9]!, put[o + 10]!);
+      own.setXYZ(k, put[o + 9]!, put[o + 10]!, put[o + 11]!);
     }
     this.mesh.count = n;
     this.mesh.visible = n > 0;
