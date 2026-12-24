@@ -965,7 +965,7 @@ export class Story implements System, Stage {
         g.duels.soon('act_duel_dandy_jim');
       }
     }
-    if (this.jimShown && this.step('mq01') === 5 && !this.seen('hat') && !this.director.scene && g.player.grounded && this.jimFaces()) this.play('hat');
+    if (this.jimShown && this.step('mq01') === 5 && !this.seen('hat') && !this.director.scene && g.player.grounded && this.jimFaces() && this.jimSeen()) this.play('hat');
     if (!want && this.jimShown && !this.director.scene && !this.jimSeen()) {
       this.jimShown = false;
       this.cast.off('jim');
@@ -973,7 +973,7 @@ export class Story implements System, Stage {
   }
 
   private jimStreet = false;
-  /** Would he be seen to go? */
+  /** Is he before the lens? Then he is not taken away; and only then does he shoot (somebody who looked at a shop heard a shot and never knew whose). */
   private jimSeen(): boolean {
     const p = this.cast.get('jim')?.root.position;
     if (!p) return false;

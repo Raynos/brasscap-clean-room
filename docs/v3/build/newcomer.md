@@ -53,6 +53,13 @@ hash, or left, with the reason. The times are seconds of play.
 
 ## The town
 
+- **165 to 189, three cards of places found, one for the lift just ridden.**
+  Mended (v31/welcome): what stands in town is a line at the side, not a card.
+- **163 to 181, the diamond jumps.** Left. It leads round corners, and a run
+  off its way makes a new one. With Amos in front of you there is no search.
+- **246, the hat goes and nobody saw who shot.** Mended (v31/welcome): Jim
+  waits until he is before the lens.
+- **268, "a gun for what comes next", with one on the hip.** Left: recorded.
 - **150, "Take the coffee".** Mended (v31/welcome): "Speak to Deputy Amos
   Clay", and he stands before you at the foot of Main Street, cup in hand. He
   had been left by the lift, a hundred feet behind.

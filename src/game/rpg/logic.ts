@@ -558,9 +558,12 @@ export function inDiscoverRange(px: number, py: number, pz: number, x: number, y
   return dx * dx + dz * dz <= DISCOVER_RADIUS * DISCOVER_RADIUS && Math.abs(py - y) <= DISCOVER_HEIGHT;
 }
 
-/** Discoveries worth a banner (shops and trailheads only toast). */
-export function discoveryBanner(kind: Poi['kind']): boolean {
-  return kind !== 'shop' && kind !== 'trailhead';
+/** Main Street, from its middle to the lift and the depot, metres. */
+const STREET = { x: 228, z: 92, r: 75 } as const;
+
+/** Discoveries worth a banner. Shops and trailheads only toast, and so does what stands in town: its own name has just been up (three cards came one after the other, one of them for the lift just ridden). */
+export function discoveryBanner(poi: Pick<Poi, 'kind' | 'x' | 'z'>): boolean {
+  return poi.kind !== 'shop' && poi.kind !== 'trailhead' && (poi.kind === 'mine' || Math.hypot(poi.x - STREET.x, poi.z - STREET.z) > STREET.r);
 }
 
 /**
