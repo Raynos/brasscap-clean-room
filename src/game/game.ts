@@ -7,6 +7,7 @@ import { newGfx, type BaseGfx } from '../base/gfx';
 import { tier } from '../base/tier';
 import { SUN_DIR } from '../render/atmosphere';
 import { B } from '../chars/skeleton';
+import { readySteeds } from '../chars/steed';
 import { lights } from '../render/lit';
 import { FpsCounter } from '../ui/fps';
 import { Hud } from '../ui/hud';
@@ -487,6 +488,7 @@ export class Game {
     g.handcar = new Handcar(g);
     g.systems.push(g.handcar);
     g.horse = new Horse(g);
+    readySteeds();
     g.systems.push(g.horse);
     g.vfx.dustFeet = (out) => {
       const bones = g.player.human.rig.bones;

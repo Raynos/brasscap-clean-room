@@ -142,6 +142,8 @@ export function shortLists(renderer: any, scene: Object3D): void {
       }
       next: for (let i = 0; i < h.things.length; i++) {
         const { o: thing, by } = h.things[i]!;
+        // (most of what hangs on a body is put away)
+        if (!thing.visible) continue;
         for (let k = 0; k < by.length; k++) if (!by[k]!.visible) continue next;
         this.project(thing, camera, order, list, clip);
       }

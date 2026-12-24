@@ -2,6 +2,7 @@
 // static props, moving platforms, a character controller and ray / shape casts.
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
+import { tier } from '../base/tier';
 import type { TerrainChunk } from '../world/terrain';
 import { strikesFence, type Fence } from './fence';
 import { RockColumns } from './rock';
@@ -111,6 +112,8 @@ export class Physics {
     return added;
   }
 
+  /** Steps to go before the next far piece. */
+  private wait = 0;
   private readonly streamed = new THREE.Vector3(Infinity, 0, 0);
   /**
    * Make sure rock near `pos` is solid. `blocking` builds everything within
@@ -120,6 +123,8 @@ export class Physics {
     const drop = far + 60;
     // (nothing left to build, and he has not gone three metres since: nothing to do)
     if (!blocking && !this.pending.length && this.streamed.distanceToSquared(pos) < 9) return;
+    // (on a phone the rock that is far off is made solid a piece at a time, and not in every step)
+    if (!blocking && this.pending.length && this.wait-- > 0) return;
     this.streamed.copy(pos);
     this.pending.length = 0;
     for (const c of this.chunks) {
@@ -139,7 +144,7 @@ export class Physics {
       this.pending.sort((a, b) => a.center.distanceToSquared(pos) - b.center.distanceToSquared(pos));
       // (rock close by first, three at a time; what is far off waits, with so many triangles a step: the
       // largest take 5 ms each, and three of those in one step were a dropped frame)
-      const most = Math.min(this.pending.length, blocking ? 6 : 3);
+      const most = Math.min(this.pending.length, blocking ? 6 : tier.rockMost);
       let n = 0;
       for (let tris = 0; n < most; n++) {
         const c = this.pending[n]!;
@@ -148,6 +153,8 @@ export class Physics {
         tris += c.indices.length / 3;
       }
       this.pending.splice(0, n);
+      const next = this.pending[0];
+      this.wait = next && next.center.distanceTo(pos) - next.radius > near ? tier.rockWait : 0;
     }
     if (blocking) this.world.step();
   }

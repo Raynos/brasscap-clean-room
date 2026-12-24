@@ -105,11 +105,11 @@ export abstract class Base implements Creature {
   protected headBone = 0;
   protected headOff = new THREE.Vector3();
 
-  protected finish(m: MeshBuilder, bones: BoneDef[], tint = 0.7): void {
+  protected finish(m: MeshBuilder | THREE.BufferGeometry, bones: BoneDef[], tint = 0.7): void {
     this.rig = new Rig(bones);
     this.material = makeLit({ wrap: 0.2, rim: 0.4, side: THREE.DoubleSide });
     this.material.uniforms.uTint!.value.setScalar(tint);
-    this.mesh = new THREE.SkinnedMesh(m.geometry({ skinned: true }), this.material);
+    this.mesh = new THREE.SkinnedMesh(m instanceof THREE.BufferGeometry ? m : m.geometry({ skinned: true }), this.material);
     this.mesh.frustumCulled = false;
     this.root.add(this.rig.root);
     this.root.add(this.mesh);

@@ -66,6 +66,22 @@ export const STEEDS: Record<string, SteedSpec> = {
   horse_wild: { col: 0x8a5a34, back: 0x74482a, belly: 0x9a6a42, points: 0x2a1c14, mane: 0x2a1c14, muzzle: 0x2e2018, hoof: 0x241c16, socks: 9 },
 };
 
+type Shapes = [THREE.BufferGeometry?, THREE.BufferGeometry?, THREE.BufferGeometry?];
+const shapes = new WeakMap<SteedSpec, Shapes>();
+const shared = new WeakSet<THREE.BufferGeometry>();
+/** A horse's shape at a distance: made once for all horses of one spec. (All three take a slow phone 20 ms.) */
+function steedShape(spec: SteedSpec, level: 0 | 1 | 2): THREE.BufferGeometry {
+  let all = shapes.get(spec);
+  if (!all) shapes.set(spec, (all = []));
+  let g = all[level];
+  if (!g) shared.add((g = all[level] = mareMesh(spec, level, STEED.stirrup).geometry({ skinned: true })));
+  return g;
+}
+/** Make every coat's shapes now, before anybody plays: one came to the forge as he walked by, and that frame was 19 ms longer. */
+export function readySteeds(): void {
+  for (const spec of Object.values(STEEDS)) for (const level of [0, 1, 2] as const) steedShape(spec, level);
+}
+
 /** Where things are on her, in model space (x left, y up, z forward, metres). */
 export const STEED = {
   /** Withers. */
@@ -1066,13 +1082,12 @@ export class Steed extends Base {
     this.st = this.legacy ? new Stride(seed * 0.37) : new MareStride(seed * 0.37);
     this.restT = 2 + ((seed * 7) % 5);
     this.selfSnort = 6 + ((seed * 3) % 7);
-    this.finish(this.legacy ? legacyMesh(spec) : mareMesh(spec, 0, STEED.stirrup), steedBones(this.legacy), 0.7);
+    this.finish(this.legacy ? legacyMesh(spec) : steedShape(spec, 0), steedBones(this.legacy), 0.7);
     if (!this.legacy) {
       const lod = new THREE.LOD();
       lod.addLevel(this.mesh, 0);
       for (const level of [1, 2] as const) {
-        const geo = mareMesh(spec, level, STEED.stirrup).geometry({ skinned: true });
-        const mesh = new THREE.SkinnedMesh(geo, this.material);
+        const mesh = new THREE.SkinnedMesh(steedShape(spec, level), this.material);
         mesh.bind(this.rig.skeleton, this.mesh.bindMatrix);
         mesh.frustumCulled = false;
         mesh.visible = false;
@@ -1098,7 +1113,8 @@ export class Steed extends Base {
     const lod = this.mesh.parent as THREE.LOD;
     lod.levels.forEach(({ object }, level) => {
       const mesh = object as THREE.SkinnedMesh;
-      mesh.geometry.dispose();
+      // (the one she came in is every such horse's)
+      if (!shared.has(mesh.geometry)) mesh.geometry.dispose();
       mesh.geometry = mareMesh(this.spec, level as 0 | 1 | 2, STEED.stirrup).geometry({ skinned: true });
     });
   }
