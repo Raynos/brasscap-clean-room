@@ -234,6 +234,53 @@ export const BARN_PATH: Road = {
   pts: [[430, 237], [429.3, 245], [429.1, 251], [428.6, 255.5], [427.2, 259.7], [424.1, 264.3], [422.2, 267.8]],
 };
 
+/**
+ * The Tin Hand's three yards in the canyon: the fire's place, the wall's radius, which way the gate lies, and the tents.
+ * Their floors and the ways across them are painted in the mask below, so they are the canyon's own mud, trodden, with
+ * its cracks closing under the boots. (Laid over it as strips of their own they were a cloth on the ground.)
+ */
+export interface CampYard {
+  x: number;
+  z: number;
+  r: number;
+  gate: number;
+  tents: [number, number][];
+}
+export const CAMP_YARDS: Record<'east' | 'basin' | 'west', CampYard> = {
+  east: { x: 392, z: 196, r: 13.5, gate: -Math.PI / 2, tents: [[392.6, 205.6], [382.4, 197.4], [401.8, 198.2]] },
+  basin: { x: 264, z: 270, r: 12.6, gate: -0.72, tents: [[256.2, 276.2], [266.6, 259.8], [273.6, 267.6]] },
+  west: { x: 128, z: 378, r: 13, gate: -0.61, tents: [[124.2, 387.4], [119.2, 373.2], [118.6, 382.0]] },
+};
+
+/** One way in a yard, from the gate or a tent (t = 0) to the ring round the fire (t = `length`). */
+export interface CampWay {
+  /** Which way it leaves the fire, and how far out it begins. */
+  a: number;
+  outer: number;
+  length: number;
+  width: number;
+  seed: number;
+  /** How far its middle lies to the side at `t`: nobody walks a straight line. */
+  side(t: number): number;
+}
+export function campWays(y: CampYard): CampWay[] {
+  const way = (a: number, outer: number, seed: number, width: number, bend: number): CampWay => {
+    const length = outer - 1.22;
+    return { a, outer, length, width, seed, side: (t) => -0.14 * Math.sin(t * 1.45) + bend * Math.sin((t / length) * Math.PI) - (seed === 708 ? Math.max(0, 2.5 - t) * 0.24 : 0) };
+  };
+  return [
+    way(y.gate, y.r + 3.5, 708, 1, -0.23),
+    ...y.tents.map(([tx, tz], i) => way(Math.atan2(tz - y.z, tx - y.x), Math.hypot(tx - y.x, tz - y.z) - 1.35, 719 + i, i === 0 ? 0.86 : 0.68, i === 0 ? 0.46 : -0.64)),
+  ];
+}
+/** A place on a way: `t` metres in from its outer end, `off` metres to the side of its middle. */
+export function onWay(y: CampYard, w: CampWay, t: number, off = 0): [number, number] {
+  const u = Math.cos(w.a);
+  const v = Math.sin(w.a);
+  const s = w.side(t) + off;
+  return [y.x + (w.outer - t) * u + s * v, y.z + (w.outer - t) * v - s * u];
+}
+
 export function buildRoadMask(heightAt: (x: number, z: number) => number): THREE.CanvasTexture {
   const S = 1024;
   const cv = document.createElement('canvas');
@@ -275,6 +322,29 @@ export function buildRoadMask(heightAt: (x: number, z: number) => number): THREE
     ctx.beginPath();
     ctx.arc(p.x * k, p.z * k, p.r * k, 0, Math.PI * 2);
     ctx.fill();
+  }
+  // the camps in the canyon: a floor trodden all round the fire, and the ways to the gate and the tents
+  for (const y of Object.values(CAMP_YARDS)) {
+    const g = Math.round((heightAt(y.x, y.z) / 512) * 255);
+    const grad = ctx.createRadialGradient(y.x * k, y.z * k, 2 * k, y.x * k, y.z * k, y.r * 0.95 * k);
+    grad.addColorStop(0, `rgb(150,${g},0)`);
+    grad.addColorStop(0.55, `rgb(92,${g},0)`);
+    grad.addColorStop(1, `rgb(0,${g},0)`);
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(y.x * k, y.z * k, y.r * 0.95 * k, 0, Math.PI * 2);
+    ctx.fill();
+    for (const w of campWays(y))
+      for (const [wide, red] of [[2.6, 60], [1.7, 120], [0.9, 190]] as const) {
+        ctx.strokeStyle = `rgb(${red},${g},0)`;
+        ctx.lineWidth = wide * w.width * k;
+        ctx.beginPath();
+        for (let t = 0; t <= w.length; t += 0.5) {
+          const [px, pz] = onWay(y, w, t);
+          ctx.lineTo(px * k, pz * k);
+        }
+        ctx.stroke();
+      }
   }
   // wagon roads: a ramp across each one, so the shader knows how far off the centre line it is
   const cv2 = document.createElement('canvas');
