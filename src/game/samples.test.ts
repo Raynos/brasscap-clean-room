@@ -54,17 +54,17 @@ describe('what is laid out ahead', () => {
 const at = (quest: string, step: number) => (q: string) => (q === quest ? step : -1);
 
 describe('what the scenes are made of', () => {
-  it('is asked for a step before the scene, and only then', () => {
-    expect(scenesDue(at('mq01', 0), () => false)).toEqual(['hand', 'river']);
-    expect(scenesDue(at('mq11', 3), () => false)).toEqual([]);
-    expect(scenesDue(at('mq11', 4), () => false)).toEqual(['scales']);
+  it('is asked for two steps before the scene, and only then', () => {
+    expect(scenesDue(at('mq01', 0), () => false)).toEqual(['hand', 'river', 'lift']);
+    expect(scenesDue(at('mq11', 2), () => false)).toEqual([]);
+    expect(scenesDue(at('mq11', 3), () => false)).toEqual(['scales']);
     expect(scenesDue(at('mq11', 5), () => false)).toEqual(['scales']);
     expect(scenesDue(at('mq11', 6), () => false)).toEqual([]);
     expect(scenesDue(at('mq11', 5), (id) => id === 'scales')).toEqual([]);
     expect(scenesDue(() => -1, () => false)).toEqual([]);
   });
-  it('names every scene there is, but the two that have nothing of their own', () => {
-    expect(SCENES.map((s) => s.id).filter((id) => !NEEDS[id]).sort()).toEqual(['catch', 'deed']);
+  it('names every scene there is, but the three that have nothing of their own', () => {
+    expect(SCENES.map((s) => s.id).filter((id) => !NEEDS[id]).sort()).toEqual(['catch', 'deed', 'homecoming']);
   });
   it('has each at the step its quest asks for it', () => {
     for (const q of QUESTS)

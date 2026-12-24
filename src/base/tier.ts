@@ -48,8 +48,8 @@ const phone: Numbers = {
   idleRate: 8,
   idleRoom: 0,
   stageEvery: 5,
-  sceneEvery: 10,
-  sceneStage: 3,
+  sceneEvery: 2,
+  sceneStage: 2,
   solidCars: 120,
 };
 

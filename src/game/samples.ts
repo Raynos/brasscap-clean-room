@@ -271,12 +271,12 @@ export const NEEDS: Readonly<Record<string, readonly [quest: string, from: numbe
   count: ['mq13', 5, 5, [...HANDS, ...CAST, 'hide', 'glaze', 'metal', 'paper', 'steam', 'shade']],
 };
 
-/** The scenes to be ready for, with this quest at this step (-1: not under way): what begins in it, or in the next. */
+/** The scenes to be ready for, with this quest at this step (-1: not under way): what begins in it, or in the next two. */
 export function scenesDue(step: (quest: string) => number, seen: (id: string) => boolean): string[] {
   return Object.keys(NEEDS).filter((id) => {
     const [quest, from, to] = NEEDS[id]!;
     const at = step(quest);
-    return at >= 0 && at >= from - 1 && at <= to && !seen(id);
+    return at >= 0 && at >= from - 2 && at <= to && !seen(id);
   });
 }
 
