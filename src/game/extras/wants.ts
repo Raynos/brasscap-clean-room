@@ -390,7 +390,6 @@ export class Wants {
     if ((this.look -= dt) > 0) return;
     this.look = 0.25;
     for (const p of PLACES) this.stand(p);
-    this.counters();
     // it plays by itself now and then, for whoever is near the doors and not in a fight
     if (this.quiet <= 0 && hasWant(g.state, 'piano') && g.mobs.inCombat <= 0 && !g.story?.director.scene && g.player.pos.distanceToSquared(this.pianoAt) < 26 ** 2) this.play();
   }
@@ -474,15 +473,6 @@ export class Wants {
     else d.z += Math.sign(d.z - z || 1) * oz;
     d.applyAxisAngle(UP, yaw).add(at);
     pl.teleport(d.x, pl.pos.y + 0.03, d.z, pl.yaw);
-  }
-
-  /** Coming up to a keeper, or to the trunk: the sheet is made ready before it is asked for. */
-  private counters(): void {
-    const g = this.g;
-    if (g.mobs.inCombat > 0 || g.story?.director.scene) return;
-    const keeper = g.rpg.npcs.list.find((a) => a.def.shop && a.dist < 7);
-    if (keeper) g.rpg.panels.prepare(keeper.def.shop!, keeper.def.id);
-    else if (hasWant(g.state, 'bed') && this.spot(HOUSE.x, HOUSE.z, HOUSE.yaw, TRUNK.x, UPSTAIRS + 0.6, TRUNK.z).distanceToSquared(g.player.pos) < 49) g.rpg.panels.prepare('trunk', '');
   }
 
   /** (while the game is held by the shop's sheet) */

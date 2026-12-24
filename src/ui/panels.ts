@@ -9,7 +9,6 @@ import './signs.css';
 import './paper.css';
 import './talk.css';
 import './trade.css';
-import { paintUnseen } from './first-paint';
 import { artFor, loadItemArt, painting, receipt } from './item-art';
 import './bugle.css';
 import { BUGLE, cutUrl, issues } from '../game/extras/editions';
@@ -680,34 +679,6 @@ export class Panels {
   }
 
   // ================================================================== public
-
-  private painted = false;
-
-  /** Somebody walks up to a counter, or to the trunk: its sheet is painted once, unseen, so that opening it holds nothing up. Once is enough for all of them. */
-  prepare(shopId: string, npcId: string): void {
-    if (this.painted || this.wasOpen || this.isOpen) return;
-    this.painted = true;
-    loadItemArt(this.ui);
-    const copy = this.root.cloneNode(true) as HTMLElement;
-    const put = (at: string, html: string): void => void (copy.querySelector(at)!.innerHTML = html);
-    const was = [this.mode, this.shop, this.qty] as const;
-    // (what it would say with the first thing picked; all in this one breath, so nobody finds it half open)
-    [this.mode, this.shop, this.qty] = ['shop', { id: shopId, npc: npcId, tab: 'sell', sel: '0' }, 1];
-    try {
-      put('.pn-tabs', this.tabsHtml([['buy', 'Buy', -1], ['sell', 'Sell', -1]], 'sell'));
-      put('.pn-title', 'Brasscap');
-      put('.pn-sub', 'Brasscap');
-      put('.pn-body', this.shopHtml());
-    } finally {
-      [this.mode, this.shop, this.qty] = was;
-    }
-    (copy.querySelector('.pn-sheet') as HTMLElement).dataset.panel = 'shop';
-    copy.querySelector('.pn-sheet')!.classList.add('nonav');
-    copy.querySelector('.pn-split')?.classList.add('sel');
-    copy.querySelector('.pn-modal')!.classList.add('on');
-    copy.classList.add('open', 'at-once');
-    void paintUnseen(copy, this.root, () => this.isOpen).catch((e) => console.warn('panels: not painted ahead', e));
-  }
 
   /** The shop whose counter is being looked at. */
   get atShop(): string | null {
