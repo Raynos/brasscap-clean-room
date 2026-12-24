@@ -88,6 +88,8 @@ export interface Folk {
   /** One with a place in the street (data/town-people.ts), and whether they are at it or on their way to or from a door. */
   part?: Part;
   there?: boolean;
+  /** The day's run was open, or a foe of it alive, when the drifter was last by: they come once the drifter has been away. */
+  kept?: boolean;
   /** They went in from something, and come out by the door again; and are on their way back to their place. */
   fled?: boolean;
   back?: boolean;
@@ -252,9 +254,14 @@ export class TownLife {
       if (!place || place === 'street') continue;
       const at = STAGE_PLACES[place];
       const here = Math.abs(p.y - (f.part!.y ?? PLACE_Y[place])) < AWAY.high && Math.hypot(p.x - at.x, p.z - at.z) < AWAY.r;
-      if (!here || (scene && !scene.free) || !during({ ...f.part!, place }, g.world.dresser.stages[place]) || (f.part!.daily && g.rpg.daily.open(f.part!.daily))) {
+      if (!here || (scene && !scene.free) || !during({ ...f.part!, place }, g.world.dresser.stages[place])) {
         if (f.out) this.goIn(f);
+        if (!here) f.kept = false;
         continue;
+      }
+      if (f.part!.daily && !f.out) {
+        f.kept ||= g.rpg.daily.open(f.part!.daily) || this.foeBy(f.part!);
+        if (f.kept) continue;
       }
       if (!f.out) {
         if (!townSettled() || (built && !f.human)) continue;
@@ -273,6 +280,11 @@ export class TownLife {
         this.atPlace(f, dt);
       }
     }
+  }
+
+  /** Is one of the day's run left alive near where they would stand? */
+  private foeBy(part: Part): boolean {
+    return this.game.mobs.list.some((m) => !m.dead && m.camp.startsWith(`${part.daily}.`) && Math.hypot(m.wpos.x - part.at.x, m.wpos.y - part.y!, m.wpos.z - part.at.z) < FIGHT_NEAR);
   }
 
   /** The doors a body can walk out of: ground under the step and a clear line to the lane. */
