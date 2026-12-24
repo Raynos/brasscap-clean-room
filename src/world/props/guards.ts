@@ -14,7 +14,7 @@ import { GROUPS_RAIL } from '../../physics/physics';
 import type { Dresser } from '../dress';
 import { RAILS, type RailKind, type RailSegment } from '../rails-data';
 import { HAND_RAILS } from '../rails-hand';
-import { UNBUILT } from '../rails-logic';
+import { clearOfDecks, UNBUILT } from '../rails-logic';
 import { baulk, endGrain, quad, rope, type V3 } from './joinery';
 import { bedColour, rock } from './nature';
 
@@ -580,7 +580,11 @@ function build(d: Dresser, segs: readonly RailSegment[], i: number, mid: V3, alo
  * the same collider here.
  */
 export function buildGuards(d: Dresser): void {
-  for (const s of HAND_RAILS) d.guard(s.a, s.b);
+  // (what lies over a bridge's deck is neither solid nor drawn: rails-logic.ts `clearOfDecks`)
+  for (const h of HAND_RAILS) {
+    const s = clearOfDecks(h);
+    if (s) d.guard(s.a, s.b);
+  }
   // ?natoff=guards leaves them bare, as scatter.ts leaves a layer unsown: the before picture, and what they cost
   if (typeof location !== 'undefined' && (new URLSearchParams(location.search).get('natoff') ?? '').split(',').includes('guards')) return;
   // a far stone for the rims that stand alone (see `apart`): one block, long the way its line runs
@@ -597,5 +601,7 @@ export function buildGuards(d: Dresser): void {
     200,
     { far: true, source: 'guards' },
   );
-  dressGuards(d, [...RAILS.filter((s) => !UNBUILT.has(s.id)), ...HAND_RAILS], LEFT_BARE);
+  const all = [...RAILS.filter((s) => !UNBUILT.has(s.id)), ...HAND_RAILS];
+  const over = all.filter((s) => !clearOfDecks(s)).map((s) => s.id);
+  dressGuards(d, all.map((s) => clearOfDecks(s) ?? s), new Set([...LEFT_BARE, ...over]));
 }

@@ -12,6 +12,8 @@ const early = new Set([
   'barrel', 'bench', 'crate', 'lantern', 'street_lamp', 'hitch', 'saddle', 'skull',
   // The camera can pass these while looking back from the last coach.
   'pear_1', 'pear_2', 'pear_3', 'skirt',
+  // The camp and the weeds beside the Halt (halt-stages.ts).
+  'weeds', 'fire_stones', 'fire_logs', 'fire_coals',
   ...instancePieces.values(),
 ]);
 

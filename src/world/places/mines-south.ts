@@ -2194,30 +2194,9 @@ function motherLode(d: Dresser): void {
         0,
       );
     };
-    const crack = (a0: number, r0: number, r1: number, seed: number, w: number) => {
-      let a = a0;
-      let prev: V3 = [CX + Math.cos(a) * r0, Y, CZ + Math.sin(a) * r0];
-      let r = r0;
-      let k = 0;
-      while (r < r1) {
-        // (short steps that jink: in strides of a metre or two a seam was a ruler line across the floor)
-        const step = 0.35 + 0.6 * R(seed * 3 + k);
-        r = Math.min(r1, r + step);
-        a += ((R(seed * 5 + k * 1.7) - 0.5) * 1.1) / Math.max(r, 2);
-        const p: V3 = [CX + Math.cos(a) * r, Y, CZ + Math.sin(a) * r];
-        const u = (r - r0) / (r1 - r0);
-        // (it thins and dims to nothing as it runs out)
-        const wide = 0.6 + 0.9 * R(seed * 11 + k * 2.3);
-        strip(prev, p, w * wide * (1 - u * 0.9) + 0.006, w * wide * (1 - Math.min(1, u + 0.12) * 0.9) + 0.006, mixCol(SEAM, [0.2, 0.24, 0.42], Math.min(1, u * 1.15)));
-        if (w > 0.03 && R(seed * 7 + k) < 0.12 && r < r1 - 3) crack(a + (R(seed + k) < 0.5 ? 0.5 : -0.5), r, Math.min(r1, r + 2.5 + 3 * R(seed * 9 + k)), seed * 13 + k, w * 0.5);
-        prev = p;
-        k++;
-      }
-    };
-    // (short, from the socket only: run out to the walls as bright strips of one width, they were lines
-    // ruled on a dark floor. The rock's own plates part and hold the light now: base/lode.ts)
-    for (let i = 0; i < 9; i++) crack((i / 9) * Math.PI * 2 + R(i) * 0.5, 1.2 + 1.4 * R(i * 3), 3.2 + 2.6 * R(i * 5), i + 1, 0.05);
-    // the socket they run from: a ring of light directly under the point
+    // (No seams of light run out from it: as strips of one colour, however short, they were ribbons laid on the floor.
+    // The rock's own plates part and hold the light: base/lode.ts)
+    // the socket: a ring of light directly under the point
     for (let i = 0; i < 10; i++) {
       const a0 = (i / 10) * Math.PI * 2;
       const a1 = ((i + 0.7) / 10) * Math.PI * 2;

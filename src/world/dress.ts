@@ -9,13 +9,14 @@ import type { Stock } from '../chars/creaturesHerd';
 import type { Fence } from '../physics/fence';
 import { GROUPS_LENS, GROUPS_RAIL, GROUPS_WORLD, type Physics } from '../physics/physics';
 import { makeLit } from '../render/lit';
+import { casting } from '../chars/cast';
 import { castsDynamic, castsFarOnly, castsStatic } from '../render/shadows';
 import { Blocks, piece, type BoxBand, type Piece } from './blocks';
 import { holdsStanding, stands } from '../render/standing';
 import { bySize } from './small';
 import { cellKey, inRock, mesaHidden, MESA_TOP, rockSeen } from './cull-logic';
 import { RAILS } from './rails-data';
-import { guardSolid, UNBUILT } from './rails-logic';
+import { guardSolid, clearOfDecks, UNBUILT } from './rails-logic';
 import { PackField } from './props/field';
 import { PIECES, shapeOf } from './props/packs';
 import { instancePieces } from './props/instance-pieces';
@@ -105,6 +106,9 @@ export interface SignStyle {
   border?: string;
   sub?: string;
 }
+
+/** A room casts for a camera this near its bounds, in metres. */
+const ROOM_CASTS = 3;
 
 export class Dresser {
   readonly retire = new Retire();
@@ -405,7 +409,7 @@ export class Dresser {
    * A railing or a fence on level ground: `solid` to a body, but a bullet meets only its rails, `heights` over
    * the foot of the box and `half` thick each way, which run the long way of it (physics/fence.ts).
    */
-  rails(x: number, z: number, yaw: number, y: number, cx: number, cy: number, cz: number, hx: number, hy: number, hz: number, heights: readonly number[], half = 0.05): void {
+  rails(x: number, z: number, yaw: number, y: number, cx: number, cy: number, cz: number, hx: number, hy: number, hz: number, heights: readonly number[], half = 0.05, groups = GROUPS_WORLD): void {
     const s = Math.sin(yaw);
     const c = Math.cos(yaw);
     const end = (k: number): [number, number, number] => {
@@ -413,7 +417,7 @@ export class Dresser {
       const lz = cz + (hx > hz ? 0 : k * hz);
       return [x + lx * c + lz * s, y + cy - hy, z - lx * s + lz * c];
     };
-    this.solid(x, z, yaw, y, cx, cy, cz, hx, hy, hz, { a: end(-1), b: end(1), rails: heights.map((h) => [h, h, half] as const), stakes: [] });
+    this.solid(x, z, yaw, y, cx, cy, cz, hx, hy, hz, { a: end(-1), b: end(1), rails: heights.map((h) => [h, h, half] as const), stakes: [] }, groups);
   }
 
   /** A solid box in the local frame of (x, z, yaw): centre (cx, cy, cz), half extents. `fence`: what a bullet meets of it, if not all. `groups`: GROUPS_RAIL for a guard nobody vaults. */
@@ -617,8 +621,8 @@ export class Dresser {
   /** The guards along the deadly drops (rails-data.ts): colliders only, the art lane dresses them. */
   guards(): void {
     for (const s of RAILS) {
-      if (UNBUILT.has(s.id)) continue;
-      this.guard(s.a, s.b);
+      const left = UNBUILT.has(s.id) ? null : clearOfDecks(s);
+      if (left) this.guard(left.a, left.b);
     }
   }
 
@@ -855,7 +859,7 @@ export class Dresser {
           ? { type: 'mesh', made: casts, share: 'cells' }
         : group.startsWith('cell:')
           ? { type: 'mesh', made: (o) => (casts(o), (o.userData.source = group.slice(5))) }
-          : { type: 'instanced', made: this.kinds.get(group.slice(5))!.shadow ? casts : undefined },
+          : { type: 'instanced', made: this.kinds.get(group.slice(5))!.shadow ? casts : undefined, shapes: this.kinds.get(group.slice(5))!.levels },
     )) {
       const geo = (whole as THREE.Mesh).geometry;
       whole.userData.cost = whole.userData.source ?? 'props';
@@ -911,6 +915,22 @@ export class Dresser {
 
   cull(cam: THREE.Vector3): void {
     const sky = this.ground.skyAt ? this.ground.skyAt(cam.x, cam.y, cam.z) : 1;
+    // (asked again once the camera has gone half a step, and now and then: every distance here is tens of metres)
+    if (this.culledAt.distanceToSquared(cam) > 0.16 || sky !== this.culledSky || ++this.culledFor > 20) {
+      this.culledAt.copy(cam);
+      this.culledSky = sky;
+      this.culledFor = 0;
+      this.want(cam, sky);
+    }
+    this.packs.update(cam, sky);
+    // then each block is shown whole or by its pieces, as they want
+    this.blocks.update(cam);
+  }
+  private readonly culledAt = new THREE.Vector3(Infinity, 0, 0);
+  private culledSky = -1;
+  private culledFor = 0;
+
+  private want(cam: THREE.Vector3, sky: number): void {
     for (const f of this.watched) {
       const dist = f.c.distanceTo(cam);
       const want = (!f.when || this.now(f.when)) && dist - f.r < f.d && (!f.rock || rockSeen(dist, f.r));
@@ -918,14 +938,15 @@ export class Dresser {
       if (f.p) {
         f.p.want = want;
         f.p.sees = sees;
-      } else f.o.visible = want;
+      } else {
+        f.o.visible = want;
+        // (a room lies in the shade of its house: what it casts is seen from inside it, or at its door)
+        if (f.d < Infinity && f.o.userData.cost === 'rooms') casting(f.o, dist - f.r < ROOM_CASTS);
+      }
     }
     for (const { o, box, k } of this.stepped) {
       const g = levelAt(k, box.distanceToPoint(cam), this.packs.reach);
       if (o.geometry !== g) o.geometry = g;
     }
-    this.packs.update(cam, sky);
-    // then each block is shown whole or by its pieces, as they want
-    this.blocks.update(cam);
   }
 }

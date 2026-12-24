@@ -1,7 +1,8 @@
 // The people of Brasscap Mesa. `poi` is where they stand (src/world/pois.ts);
 // quest scripts may move them (Wen Li starts captive in the Hanging Houses).
 
-import { talkOf } from '../../story/small-talk';
+import { ownTalk, talkOf } from '../../story/small-talk';
+import { STAGES } from './town-stages';
 import type { NpcDef } from '../defs';
 
 export const NPCS: NpcDef[] = [
@@ -183,10 +184,17 @@ const STALE: Readonly<Record<string, readonly [quest: string, step: number]>> = 
   'My crew went down the Consolidated shaft and did not come up. I would like to know why.': ['mq12', 1],
   'The freight comes up on the lift now, when Crowe lets it.': ['mq12', 8],
   'Forty years on this range. Crowe thinks a piece of paper makes it his.': ['mq12', 8],
+  "Crowe's got the railroad, the mines and half the canyon. I've got you.": ['mq12', 8],
+  'Dot, dash, dot. That is the sound of nobody coming to help.': ['mq08', 6],
+  'Feel that? Ground hums when they move. Getting louder every year.': ['mq13', 5],
+  'Twelve men on my shift last spring. Count us now.': ['mq13', 5],
 };
 
 /** What somebody says with nothing else to say, less what the story has overtaken. */
 export function idleOf(npc: NpcDef, past: (quest: string, step: number) => boolean): string[] {
-  return npc.idle.filter((t) => !(t in STALE) || !past(...STALE[t]!));
+  const said = npc.idle.filter((t) => !(t in STALE) || !past(...STALE[t]!));
+  const stage = STAGES.findLast((s) => !s.after || past(s.after, 99))?.stage ?? 1;
+  const own = ownTalk(npc.id, stage);
+  return own ? [own.text, ...said] : said;
 }
 export const STALE_LINES: readonly string[] = Object.keys(STALE);

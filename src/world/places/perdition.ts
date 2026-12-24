@@ -1794,19 +1794,22 @@ function leavings(d: Dresser, keep: KeepOut[]): void {
     for (const sx of [-0.75, 0.75]) m.rod([sx, 0, -0.1], [sx * 0.93, 0.75, -0.05], 0.025, 0.02, 4, WEATHER, 0);
     m.rod([-0.74, 0.72, -0.05], [0.74, 0.72, -0.05], 0.014, 0.014, 3, IRON, 0.4);
     // bedrolls, saddlebags, rifles stacked
+    const lie = d.lie(166, 278, 0, d.ground.heightAt(166, 278));
+    const stack = lie(-1.4, 0.9, 0.2);
+    const box = lie(1.4, -1.0, 0.3, 0.2);
     for (const [bx, bz, yaw, col] of [
       [-1.9, -1.1, 0.4, 0x7a3a2c],
       [1.8, 1.5, -0.7, 0x4f6478],
       [-1.2, 1.9, 1.3, 0x6a6a4c],
     ] as [number, number, number, number][]) {
-      m.push().translate(bx, 0, bz).rotate(0, yaw, 0);
+      m.push().translate(bx, lie(bx, bz, 0.4), bz).rotate(0, yaw, 0);
       tbox(m, 0, 0.035, 0, 0.75, 0.07, 1.8, shade(col, 0.8));
       m.rod([-0.36, 0.15, -0.8], [0.36, 0.15, -0.8], 0.14, 0.14, 6, col, 0);
       m.pop();
     }
-    for (let k = 0; k < 3; k++) m.rod([-1.4 + Math.cos(k * 2.1) * 0.3, 0, 0.9 + Math.sin(k * 2.1) * 0.3], [-1.4, 1.2, 0.9], 0.02, 0.016, 4, k ? 0x3a2c22 : IRON, 0.3);
-    tbox(m, 1.4, 0.2, -1.0, 0.6, 0.4, 0.45, shade(WEATHER, 1.15));
-    for (let k = 0; k < 4; k++) m.cyl(1.2 + (k % 2) * 0.3, 0.4, 0.66, -1.1 + Math.floor(k / 2) * 0.2, 0.04, 0.03, 5, k % 2 ? 0x4a5a3a : 0x6a4a2a, 0.7);
+    for (let k = 0; k < 3; k++) m.rod([-1.4 + Math.cos(k * 2.1) * 0.3, stack, 0.9 + Math.sin(k * 2.1) * 0.3], [-1.4, stack + 1.2, 0.9], 0.02, 0.016, 4, k ? 0x3a2c22 : IRON, 0.3);
+    tbox(m, 1.4, box + 0.2, -1.0, 0.6, 0.4, 0.45, shade(WEATHER, 1.15));
+    for (let k = 0; k < 4; k++) m.cyl(1.2 + (k % 2) * 0.3, box + 0.4, box + 0.66, -1.1 + Math.floor(k / 2) * 0.2, 0.04, 0.03, 5, k % 2 ? 0x4a5a3a : 0x6a4a2a, 0.7);
     // a tarp off the assay office's deck
     m.poly(
       [

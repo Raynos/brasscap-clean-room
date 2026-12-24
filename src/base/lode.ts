@@ -113,10 +113,13 @@ export const lodeRock = (s: { wp: any; n: any; D: (p: any) => any }) => {
   const litB = smoothstep(0.12, 0.4, N(wp.xz.div(57).add(0.43)).g).mul(level);
   // (a hair in one stretch and a hand's breadth in the next, and dying out where the light does)
   const gape = N(wp.xz.div(7).add(0.2)).g;
-  const open = mix(float(0.92), float(0.5), smoothstep(0.3, 0.7, gape));
+  // (thin by being faint, not by asking for the line's very peak: that is a texel here and none there, a row of dashes)
+  const wideHere = smoothstep(0.3, 0.7, gape);
+  const open = mix(float(0.7), float(0.5), wideHere);
+  const faint = mix(float(0.3), float(1), wideHere);
   const crack = max(
-    max(smoothstep(open.sub(0.15), 0.97, plateB.r).mul(litB), smoothstep(open, 0.97, plate.r).mul(lit)),
-    smoothstep(0.8, 0.98, chip.r).mul(lit).mul(smoothstep(0.55, 0.75, gape)).mul(0.6),
+    max(smoothstep(open.sub(0.15), 0.97, plateB.r).mul(litB), smoothstep(open, 0.97, plate.r).mul(lit)).mul(faint),
+    smoothstep(0.6, 0.98, chip.r).mul(lit).mul(smoothstep(0.55, 0.75, gape)).mul(0.45),
   );
   const crackHalo = max(D(fw.div(121).add(0.29)).bias(2.6).r.mul(litB), D(fw.div(47).add(0.61)).bias(2.6).r.mul(lit).mul(0.8));
   const silver = max(core, crack).mul(nFine.mul(0.5).add(0.75));

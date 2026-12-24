@@ -21,7 +21,7 @@ import { stamp } from '../../ui/stamp';
 import { MINI_SPAN } from '../../ui/minimap';
 import { liftWalk } from '../../ui/map/long-drop';
 import { Panels } from '../../ui/panels';
-import { POIS, type Poi } from '../../world/pois';
+import { LOOKOUTS, POIS, type Poi } from '../../world/pois';
 import type { Game, System } from '../game';
 import { QuestLog } from '../quests/questlog';
 import { Autosave, defaultStorage, deleteSave } from '../rules/save';
@@ -668,7 +668,8 @@ export class Rpg implements System {
     const p = g.player.pos;
     for (const poi of POIS) {
       if (this.discovered.has(poi.id) || !findable(poi.id, (id) => this.quests.stateOf(id))) continue;
-      if (!inDiscoverRange(p.x, p.y, p.z, poi.x, this.poiY.get(poi.id)!, poi.z)) continue;
+      const l = LOOKOUTS[poi.id];
+      if (!inDiscoverRange(p.x, p.y, p.z, poi.x, this.poiY.get(poi.id)!, poi.z) && !(l && inDiscoverRange(p.x, p.y, p.z, l.x, l.y, l.z))) continue;
       this.discover(poi);
     }
   }

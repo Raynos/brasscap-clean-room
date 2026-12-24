@@ -359,7 +359,7 @@ function headframe(d: Dresser, s: MineShaft, top: number, head: number, keep: Ke
   // what stands in the yard stands on its own ground, not on the hoist house's
   const lie = d.lie(s.x, s.z, yaw, top);
   const at = {
-    bin: lie(-7.4, 2.0, 1.5, 1.3), full: lie(-4.6, 4.6, 0.4, 0.6), empty: lie(-4.2, 6.6, 0.4, 0.6),
+    bin: lie(-7.4, 2.0, 1.5, 1.3), full: lie(-4.6, 5.9, 0.4, 0.6), empty: lie(-4.2, 7.7, 0.4, 0.6),
     stack: lie(5.54, -0.95, 0.5, 2.3), barrel: lie(4.6, 5.2, 0.3), crate: lie(5.6, 5.0, 0.4),
   };
   d.place(
@@ -415,6 +415,7 @@ function headframe(d: Dresser, s: MineShaft, top: number, head: number, keep: Ke
       hang(d, m, 1.9, 3.0, -2.2, 15);
       hang(d, m, 0, HY - 0.9, 0.9, 12);
       // ---- the yard: ore bin, a couple of carts on a spur, timber stack
+      // (a horse's width between the bin and the first cart: with less the mare jumped the cart and was caught against the bin)
       m.push().translate(-7.4, at.bin, 2.0);
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) tbox(m, sx * 1.5, 1.3, sz * 1.3, 0.22, 2.6, 0.22, TIM);
       m.taper(0, 1.5, 0, 2.2, 1.9, 2.2, 1.55, 1.4, shade(PLANK, 0.8), 0);
@@ -423,8 +424,8 @@ function headframe(d: Dresser, s: MineShaft, top: number, head: number, keep: Ke
       for (const sx of [-1, 1]) tbox(m, sx * 1.62, 2.42, 0, 0.14, 0.16, 3.1, TIM_D);
       m.blob(0, 2.36, 0, 1.45, 0.5, 1.3, 7, 2, 0x6a5a52, 0);
       m.pop();
-      oreCart(m, -4.6, at.full, 4.6, 0.25, true);
-      oreCart(m, -4.2, at.empty, 6.6, 0.25, false);
+      oreCart(m, -4.6, at.full, 5.9, 0.25, true);
+      oreCart(m, -4.2, at.empty, 7.7, 0.25, false);
       for (let i = 0; i < 7; i++) tbox(m, 5.2 + (i % 3) * 0.34, at.stack + 0.14 + Math.floor(i / 3) * 0.27, -1.0 + (i % 2) * 0.1, 0.3, 0.25, 4.6, shade(TIM, 0.8 + 0.35 * hash1(i * 2.7)));
       barrel(m, 4.6, 5.2, at.barrel);
       crate(m, 5.6, 5.0, at.crate, 0.8, 0.3);
@@ -447,8 +448,8 @@ function headframe(d: Dresser, s: MineShaft, top: number, head: number, keep: Ke
   d.solid(s.x, s.z, yaw, top + at.stack, 5.54, 0.41, -0.95, 0.5, 0.41, 2.35);
   const yard = (lx: number, lz: number): [number, number] => [s.x + lx * c + lz * sn, s.z - lx * sn + lz * c];
   for (const [lx, lz, on] of [
-    [-4.6, 4.6, at.full],
-    [-4.2, 6.6, at.empty],
+    [-4.6, 5.9, at.full],
+    [-4.2, 7.7, at.empty],
   ] as [number, number, number][]) {
     const [x, z] = yard(lx, lz);
     d.solid(x, z, yaw + 0.25, top + on, 0, 0.62, 0, 0.4, 0.62, 0.7);
