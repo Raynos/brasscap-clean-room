@@ -90,6 +90,15 @@ try {
           const S = g.bossStage?.playing;
           ${SPEED && WILD[name] ? `const Y = ${PIECE[name]}; D.did ??= {}; ${Object.entries(WILD[name]).map(([k, on]) => `if (!D.did.${k} && (${on})) { D.did.${k} = 1; D.wild = '${k}'; return false; }`).join(' ')}` : ''}
           if (S) { D.stage ??= []; const n = S.boss + ':' + S.phase; if (D.stage.at(-1)?.[0] !== n) D.stage.push([n, +(D.T - D.t0).toFixed(1)]); D.wait = 0; if (S.phase === 'hold' && S.t > 1.5) __bc.input.inject.tap('attack'); return; }
+          // Bess has knocked him over the side: along the edge out from under the maul (a person sees it late), and up when it is stuck
+          const V = g.trainFight?.cut?.side;
+          if (V?.busy) {
+            D.lostT = (D.lostT ?? 0) + dt; D.wait = 0;
+            D.sees = V.blowT > (${PERSON} ? 0.4 : 0.15) ? D.sees ?? (V.mark > -0.3 ? V.mark - 1.1 : V.mark + 1.1) : undefined;
+            __bc.input.inject.move(D.sees === undefined ? 0 : Math.max(-1, Math.min(1, (V.hands - D.sees) * 5)), 0);
+            if (V.state === 'stuck' && V.t > 1) g.rpg.interact.get('bess:up').use();
+            return;
+          }
           const rope = ['bess:rope', 'thunder:rope', 'deacon_well'].map((id) => g.rpg.interact.get(id)).find((r) => r?.enabled());
           if (rope?.enabled()) { D.rope = (D.rope ?? 0) + 1; rope.use(); }
           if (g.state.dead) { if (!D.was) { D.deaths++; D.was = true; D.dmg.push('DIED ' + D.T.toFixed(0)); } return; }

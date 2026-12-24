@@ -81,7 +81,15 @@ try {
     if (FROM !== 'finish') { await shot('rope'); await P.eval(`__bc.game.rpg.interact.get('bess:rope').use()`); await film('zip', [0.2, 0.45, 0.65, 0.85, 1.05, 1.5, 1.9, 2.3, 3.5]); }
     else { await P.eval(`(async () => { __bc.game.rpg.interact.get('bess:rope').use(); await __s.until(() => __bc.game.trainFight.cut.state === 'won', 4); await __s.run(3); return 1; })()`); }
     if (FROM !== 'cross') {
-      await P.eval(`(async () => { __s.hurt('boss_bess', 0); await __s.until(() => __bc.game.bossStage.playing?.phase === 'hold', 6); return 1; })()`);
+      await P.eval(`(async () => { const V = __bc.game.trainFight.cut.side; if (!V) return 0; await __s.until(() => { __s.hurt('boss_bess', 0); return V.state === 'knocked'; }, 8); return 1; })()`);
+      await film('knock', [0.4, 0.75, 1, 1.4, 2]);
+      await P.eval(`(async () => { const V = __bc.game.trainFight.cut.side; await __s.until(() => V.state === 'hangs', 5); return 1; })()`);
+      await film('hangs', [0.8, 1.7, 2.2]);
+      await P.eval(`(async () => { const V = __bc.game.trainFight.cut.side; await __s.until(() => { const to = V.mark > -0.3 ? V.mark - 1.1 : V.mark + 1.1; __bc.input.inject.move(Math.max(-1, Math.min(1, (V.hands - to) * 5)), 0); return V.state === 'stuck'; }, 16); __bc.input.inject.move(0, 0); return 1; })()`);
+      await film('stuck', [0.4]);
+      await P.eval(`(async () => { __bc.game.rpg.interact.get('bess:up').use(); return 1; })()`);
+      await film('climbs', [0.3, 0.8]);
+      await P.eval(`(async () => { await __s.until(() => { __s.hurt('boss_bess', 0); return __bc.game.bossStage.playing?.phase === 'hold'; }, 9); return 1; })()`);
       await film('hold', [0.9, 1.6]);
       await P.eval(`__bc.input.inject.tap('attack')`);
       await film('last', [0.45, 0.9, 1.4, 2, 2.6, 3, 3.3, 4, 5, 8]);
