@@ -92,8 +92,9 @@ describe('taking turns on a phone', () => {
     for (let i = 0; i < 300; i++) {
       (root as { asleep?: number }).asleep = 0;
       const t = turn(who, 1 / 60, dist, 2, root, at, now);
-      expect(isAsleep(root)).toBe(t === 0);
-      if (t) turns++;
+      expect(isAsleep(root)).toBe(t < 0);
+      if (t < 0) continue;
+      turns++;
       time += t;
     }
     return { turns, time };
@@ -132,7 +133,7 @@ describe('taking turns on a phone', () => {
       const root = new THREE.Object3D();
       lookFrom(camera(0, 0, Math.PI));
       for (let i = 0; i < 13; i++) turn(who, 1 / 60, 30, 0, root, front(30));
-      expect(turn(who, 1 / 60, 30, 0, root, front(30))).toBe(0);
+      expect(turn(who, 1 / 60, 30, 0, root, front(30))).toBe(-1);
       lookFrom(camera());
       expect(turn(who, 1 / 60, 30, 0, root, front(30))).toBeGreaterThan(0);
     } finally {

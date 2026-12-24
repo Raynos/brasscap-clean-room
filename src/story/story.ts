@@ -35,7 +35,8 @@ import { getScene } from './scenes';
 import { heldSecs } from './held';
 import { scriptLine } from './script';
 import { DialogueMotion } from '../chars/dialogueMotion';
-import { linesAhead } from './ahead';
+import { comesOn } from '../chars/folk/cast';
+import { castAhead, linesAhead } from './ahead';
 import { HEARD, idleTalk, scriptIds } from './heard';
 import { callAt } from './roll';
 import { readyLines, speak } from './voices';
@@ -43,7 +44,7 @@ import { recap } from './recap';
 import { atEnd, HOME_BY_THE_RIM, SAID_AT, startWalk, stepWalk, type Step, type Walk } from './walk';
 import { Hat, HAT_LIES, under } from './props/hat';
 import { makeSet } from './sets';
-import { FALLS, KNOCK } from './sets/marks';
+import { FALLS, HOMECOMING, KNOCK } from './sets/marks';
 import { inNave } from './sets/deacon';
 import { hatLies } from './sets/dollar';
 import { onLanding } from './sets/hobb';
@@ -177,6 +178,7 @@ export class Story implements System, Stage {
     bus.on('npc:talked', ({ npcId }) => {
       if (npcId === 'amos' && g.state.getFlag('name') === undefined) this.wantName = true;
     });
+    bus.on('quest:completed', ({ questId }) => { if (questId === 'mq13') this.wantHome = true; });
     bus.on('mount:changed', ({ mounted }) => { if (mounted) this.page.hush('mount'); });
     bus.on('player:damaged', () => (this.quiet = 0));
     bus.on('quest:objective', ({ questId, objective }) => {
@@ -214,6 +216,8 @@ export class Story implements System, Stage {
     });
   }
   private wantName = false;
+  /** Ada has paid for all of it, and the street has not been seen yet. */
+  private wantHome = false;
   private dropping = false;
 
   // ------------------------------------------------------------ for the rest
@@ -238,8 +242,14 @@ export class Story implements System, Stage {
     readyLines(ids, Number(this.g.state.getFlag('drifter') ?? 0));
   }
 
+  /** What a step may call for: its lines, and who is in its scene. */
+  private comes(step: string): void {
+    this.ready(linesAhead(step));
+    for (const who of castAhead(step)) comesOn(who, this.g.gfx);
+  }
+
   private heard(on: string): void {
-    if (on.startsWith('mq')) this.ready(linesAhead(on));
+    if (on.startsWith('mq')) this.comes(on);
     for (const h of HEARD) if (h.on === on && !(h.unless && getScene(h.unless))) this.later(h.wait, () => h.say.forEach((id) => this.bark(id)));
   }
 
@@ -752,7 +762,7 @@ export class Story implements System, Stage {
   /** The first frame of play: the opening, or a page for somebody who was here before it. */
   private boot(): void {
     const g = this.g;
-    for (const [q, e] of Object.entries(g.state.save.quests)) if (e.state === 'active') this.ready(linesAhead(`${q}.${e.objective}`));
+    for (const [q, e] of Object.entries(g.state.save.quests)) if (e.state === 'active') this.comes(`${q}.${e.objective}`);
     const seen = !!g.state.getFlag('script:opening:hand');
     const mode = seen ? null : openingFor(this.address, this.step('mq01'));
     if (mode) this.opening.start(mode);
@@ -876,6 +886,10 @@ export class Story implements System, Stage {
     if (this.wantRecap) {
       this.wantRecap = false;
       return void this.recapPage();
+    }
+    if (this.wantHome) {
+      this.wantHome = false;
+      return this.homecoming();
     }
     if (this.wantName) {
       this.wantName = false;
@@ -1063,6 +1077,20 @@ export class Story implements System, Stage {
     this.beside('larkin');
     this.later(0.5, () => this.page.black(0, 1.2));
     this.later(14, () => g.train.hold('story', null));
+  }
+
+  /** Black, and up on Main Street with everybody home: it changed for the last time in the dark. */
+  private homecoming(): void {
+    const g = this.g;
+    if (!this.fadeTo('homecoming', 2.4, () => {
+      const { x, z, yaw } = HOMECOMING.you;
+      g.player.teleport(x, g.terrain.heightAt(x, z) + 0.05, z, yaw);
+      g.cam.yaw = yaw;
+      g.cam.pitch = 0.04;
+      g.townStage.cut();
+      this.page.black(0, 1.4);
+    })) return;
+    this.page.black(1, 0.9);
   }
 
   // ------------------------------------------------------------ pages

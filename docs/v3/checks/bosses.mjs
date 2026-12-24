@@ -4,7 +4,8 @@
 // do" is a stretch in which neither the boss nor any of its people can be hit
 // from where he stands or walked to (under the ground, shut to blows, gone, or
 // out of sight past 45 m).
-//   node docs/v3/checks/bosses.mjs [deacon|bess|hobb|crowe|thunder|lou|queen ...] [--screen=phone] [--roll=0.5] [--max=300] [--lvl=20]
+//   node docs/v3/checks/bosses.mjs [deacon|bess|hobb|crowe|thunder|lou|queen ...] [--screen=phone] [--roll=0.5] [--max=300] [--lvl=20] [--alone]
+// --alone: Bess with nobody else aboard, from the red boxcar (the way up the train is its own fight, and longer than a seat).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { HERE, launch, load } from './lib/chrome.mjs';
@@ -26,7 +27,7 @@ const FOES = {
   deacon: { id: 'boss_deacon', lvl: 7, at: [84, 336.2, 219.2, 1.57], story: 'mq05', leash: [90, 219, 9] },
   hobb: { id: 'boss_ma_hobb', lvl: 12, at: [84.6, 18.5, 346, 3.14], story: 'mq09' },
   crowe: { id: 'boss_crowe', lvl: 16, at: [384, 6.3, 422, 1.57], story: 'mq12' },
-  thunder: { id: 'boss_old_thunder', lvl: 20, at: [436, 372.3, 462, 1.57], flags: ['script:queen:wakes'] },
+  thunder: { id: 'boss_old_thunder', lvl: 20, at: [334, 251, 412, 1.57], flags: ['script:queen:wakes'] },
   lou: { id: 'elite_lariat_lou', lvl: 10, at: [309, 17.4, 233, 1.57], story: 'mq06' },
   bess: { id: 'boss_bess', lvl: 11, train: 7, story: 'mq08', steps: 2, crew: true },
   queen: { id: 'boss_silver_queen', lvl: 17, train: 5, story: 'mq13', steps: 3 },
@@ -37,10 +38,11 @@ for (const s of ['SIGINT', 'SIGTERM']) process.on(s, async () => { await B.close
 try {
   for (const name of want.length ? want : Object.keys(FOES)) {
     const F = { ...FOES[name] };
+    if (args.includes('--alone') && F.crew) Object.assign(F, { train: 2, steps: 3, crew: false, alone: true });
     if (opt('lvl')) F.lvl = Number(opt('lvl'));
     const P = await B.page({ screen: SCREEN });
     try {
-      await P.open(`play&opening=none&lvl=${F.lvl}&gear`);
+      await P.open(`play&bosses=all&opening=none&lvl=${F.lvl}&gear`);
       await P.eval(KIT);
       await P.eval(STORY);
       await P.eval(`(() => { const g = __bc.game; ${F.story ? `__story('${F.story}', true); for (let i = 0; i < ${F.steps ?? 0}; i++) g.rpg.quests.advance('${F.story}');` : ''} for (const f of ${JSON.stringify(F.flags ?? [])}) g.state.setFlag(f, 1); g.state.save.level = ${F.lvl}; g.state.revive(1); g.state.giveItem('tonic_small', 6); window.__D = { t0: 0, T: 0, wait: 0, longest: 0, waitAt: '', dead: false, deaths: 0, min: 1, kinds: {}, up: 0, seen: 0, under: 0, shut: 0, hits: 0, dmg: [], falls: 0, waits: [], hp: [] }; return 1; })()`);
@@ -52,6 +54,11 @@ try {
           const dt = 1 / 60; D.T += dt;
           const b = D.boss(), p = g.player.pos;
           if (b && !D.on) { D.on = true; D.t0 = D.T; b.setAggro(true); b.alerted = true; }
+          // the bosses' own shots (game/boss-stage.ts): an intro is watched, and the last blow is pressed as somebody new would
+          const S = g.bossStage?.playing;
+          if (S) { D.stage ??= []; const n = S.boss + ':' + S.phase; if (D.stage.at(-1)?.[0] !== n) D.stage.push([n, +(D.T - D.t0).toFixed(1)]); D.wait = 0; if (S.phase === 'hold' && S.t > 1.5) __bc.input.inject.tap('attack'); return; }
+          const rope = g.rpg.interact.get('bess:rope');
+          if (rope?.enabled()) { D.rope = (D.rope ?? 0) + 1; rope.use(); }
           if (g.state.dead) { if (!D.was) { D.deaths++; D.was = true; D.dmg.push('DIED ' + D.T.toFixed(0)); } return; }
           // sent to town by a death: back to the fight, and the boss starts again
           if (D.was) { D.was = false; const A = ${JSON.stringify(F.at ?? null)}; if (A) { k.at(...A); D.wait = 0; D.again = (D.again ?? 0) + 1; const x = D.boss(); if (x) { x.setAggro(true); x.alerted = true; } } }
@@ -87,17 +94,20 @@ try {
           if (L && Math.hypot(p.x - L[0], p.z - L[1]) > L[2]) { const y = g.cam.yaw, dx = L[0] - p.x, dz = L[1] - p.z, n = Math.hypot(dx, dz); __bc.input.inject.move(-(dx * Math.cos(y) - dz * Math.sin(y)) / n, (dx * Math.sin(y) + dz * Math.cos(y)) / n); }
         };
         return 1; })()`);
+      if (F.alone) await P.eval(`(async () => { const g = __bc.game; await __k.run(1.5); for (const m of [...g.mobs.list]) if (m.def.id !== '${F.id}' && m.frame) g.mobs.despawn(m); return 1; })()`);
       let shots = 0, res;
       const t0 = Date.now();
       for (let t = 0; t < MAX; t += 5) {
-        res = JSON.parse(await P.eval(`(async () => { await __k.run(5, __D.tick); const D = __D, b = D.boss(), g = __bc.game; return JSON.stringify({ on: D.on, dead: D.dead, secs: +(D.T - D.t0).toFixed(0), deaths: D.deaths, falls: D.falls, longest: +Math.max(D.longest, D.wait).toFixed(1), waitAt: D.waitAt, waits: D.waits, underShare: +(D.under / Math.max(1, D.T - D.t0)).toFixed(2), shutShare: +(D.shut / Math.max(1, D.T - D.t0)).toFixed(2), sightShare: +(D.seen / Math.max(1, D.T - D.t0)).toFixed(2), kinds: D.kinds, hp: D.hp, hero: g.state.hp + '/' + g.state.maxHp, bossHp: b ? +(b.hp / b.maxHp).toFixed(2) : null, blows: __k.hits.length, unwarned: __k.hits.filter((h) => h.warned < 0.5).length, at: g.player.pos.toArray().map(Math.round), rolls: __k.B.rolls, log: __k.log.slice(-6) }); })()`));
+        res = JSON.parse(await P.eval(`(async () => { await __k.run(5, __D.tick); const D = __D, b = D.boss(), g = __bc.game; return JSON.stringify({ on: D.on, dead: D.dead, secs: +(D.T - D.t0).toFixed(0), deaths: D.deaths, falls: D.falls, longest: +Math.max(D.longest, D.wait).toFixed(1), waitAt: D.waitAt, waits: D.waits, underShare: +(D.under / Math.max(1, D.T - D.t0)).toFixed(2), shutShare: +(D.shut / Math.max(1, D.T - D.t0)).toFixed(2), sightShare: +(D.seen / Math.max(1, D.T - D.t0)).toFixed(2), kinds: D.kinds, stage: D.stage, rope: D.rope, hp: D.hp, hero: g.state.hp + '/' + g.state.maxHp, bossHp: b ? +(b.hp / b.maxHp).toFixed(2) : null, blows: __k.hits.length, unwarned: __k.hits.filter((h) => h.warned < 0.5).length, at: g.player.pos.toArray().map(Math.round), rolls: __k.B.rolls, log: __k.log.slice(-6) }); })()`));
         if (t % 15 === 0 && shots < 14) { shots++; await P.shot(join(OUT, 'bosses', `${name}-${String(t).padStart(3, '0')}.jpg`), { px: 1, quality: 72 }); }
+        // (kept as it goes: a long fight may run out of its seat)
+        put(name + (SCREEN === 'phone' ? '' : '_' + SCREEN), { ...res, wall: Math.round((Date.now() - t0) / 1000) });
         if (res.dead || res.deaths >= 3 || (!res.on && t > 40)) break;
       }
       res.wall = Math.round((Date.now() - t0) / 1000); res.load = load(); res.lines = P.lines.filter((l) => !/favicon|index count of 0|solid crowds/.test(l)).slice(0, 5);
       put(name + (SCREEN === 'phone' ? '' : '_' + SCREEN), res);
       console.log(name, JSON.stringify(res));
-    } catch (e) { console.log(name, 'BROKE', e.message); put(name, { broke: e.message.slice(0, 300) }); }
+    } catch (e) { console.log(name, 'BROKE', e.message); const had = existsSync(FILE) ? JSON.parse(readFileSync(FILE, 'utf8'))[name] : null; put(name, { ...had, broke: e.message.slice(0, 300) }); if (had) console.log('so far', JSON.stringify(had)); }
     await P.close();
   }
 } finally { await B.close(); }

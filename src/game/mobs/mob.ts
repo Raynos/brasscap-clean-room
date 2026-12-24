@@ -14,7 +14,7 @@ import type { Vfx } from '../vfx';
 import { strikeSurface } from '../vfx-surface';
 import { buildBody, type Body } from './body';
 import { blindToTrain, landsIn } from './slots-logic';
-import { clearGround } from './clear-ground';
+import { clearGround, underRock } from './clear-ground';
 import { DOOR, headroom, WayRound } from './way-round';
 import { cameFrom, closeSpeed, MEND, MEND_AFTER, OPEN } from '../blows-logic';
 import { armourFactor, plateOf } from './foe-logic';
@@ -172,6 +172,8 @@ let looking: Mob | null = null;
 const TREAD = 6;
 /** Seconds under the ground with no clear place to come up before it takes any floor there is. */
 const ANY_FLOOR = 12;
+/** ... and before it takes one among the posts of a gallery, s. */
+const ANY_PLACE = 19;
 /** And how far along it will go for one with height enough, m. */
 const FAR_FLOOR = 14;
 
@@ -529,6 +531,10 @@ export class Mob implements MobView {
   /** Where it will come up next, and when it may look for a place again (looking is a few hundred rays). */
   private rise = new THREE.Vector3();
   private riseAt = -1;
+  /** The room round that place and over it that it was chosen for, m. */
+  private riseRoom = CLEAR;
+  private riseOver = 6;
+  private riseBuilt = CLEAR;
 
   /**
    * A place to come up: the nearest to the drifter with room round it, on the
@@ -542,11 +548,15 @@ export class Mob implements MobView {
     const clear = Math.max(CLEAR, this.body.radius + 1);
     const head = Math.max(6, this.body.height * 1.3);
     let y = 0;
-    const seek = (x: number, py: number, z: number, reach: number, room = clear, over = head, step?: number) => {
+    const seek = (x: number, py: number, z: number, reach: number, room = clear, over = head, step?: number, built = room) => {
       const ok = (cx: number, cz: number) => {
-        const g = clearGround(ph, cx, py, cz, room, over);
-        if (g !== null) y = g;
-        return g !== null;
+        const g = clearGround(ph, cx, py, cz, room, over, built);
+        if (g === null) return false;
+        y = g;
+        this.riseRoom = room;
+        this.riseOver = over;
+        this.riseBuilt = built;
+        return true;
       };
       return clearSpot(x, z, reach, Math.atan2(this.pos.x - x, this.pos.z - z), ok, step);
     };
@@ -562,11 +572,18 @@ export class Mob implements MobView {
   /**
    * ... with a roof it can stand up under, though it be a way along the gallery. (A silverback stands 5.8 m:
    * where the roof was 4 m up its head went into the rock.) Only where there is none at all, any floor.
+   * Between walls of rock, that is: a wyrmling came up between the rails of a plank walk. (A boss waits longer as it is.)
    */
-  private anyFloor(seek: (x: number, y: number, z: number, reach: number, room: number, over: number, step?: number) => { x: number; z: number } | null): { x: number; z: number } | null {
+  private anyFloor(seek: (x: number, y: number, z: number, reach: number, room: number, over: number, step?: number, built?: number) => { x: number; z: number } | null): { x: number; z: number } | null {
     const { x, y, z } = this.pos;
     const tall = this.body.height + 0.2;
-    return seek(x, y, z, RISE_REACH, 0.8, tall) ?? seek(x, y, z, FAR_FLOOR, 0.8, tall, 1) ?? seek(x, y, z, RISE_REACH, 0.8, 2.2);
+    // (rock overhead: in a gallery there may be posts everywhere. Under the sky it goes on below, and never comes up between walls)
+    const late = !!this.def.boss || (this.stateTime > ANY_PLACE && underRock(this.host.physics, x, y, z));
+    const built = late ? 0.8 : CLEAR;
+    const near = seek(x, y, z, RISE_REACH, 0.8, tall, undefined, built);
+    // (a small one has no need of a higher roof, so none to go looking for one)
+    if (near || tall <= 2.2) return near;
+    return seek(x, y, z, FAR_FLOOR, 0.8, tall, 1, built) ?? (late ? seek(x, y, z, RISE_REACH, 0.8, 2.2, undefined, built) : null);
   }
 
   hazard(h: Hazard): void {
@@ -768,6 +785,47 @@ export class Mob implements MobView {
     _c.copy(dir).setY(0).normalize();
     if (this.frame) _c.applyQuaternion(this.frame.node.getWorldQuaternion(_q).invert());
     this.push.addScaledVector(_c, speed * (1 - this.poise * 0.8));
+  }
+
+  /** A boss's own shot has it (boss-stage.ts): it breathes, and that is all. It is still in its fight, so its bar and its music stay. */
+  held = false;
+  /** How fast whoever holds him is taking him along, m/s, for his legs or his horse's. */
+  pace = 0;
+  /** Its death is played by somebody else: no slowing of the clock over it. */
+  staged = false;
+  /** Whatever it was at, it is no longer at it: on its feet, hands down, standing still. */
+  hush(): void {
+    this.callOff();
+    this.staggerT = 0;
+    this.shut();
+    if (this.down) {
+      this.down = false;
+      this.body.rise?.();
+    }
+    this.body.aim(0, 0);
+    this.body.setAir(false);
+    this.legs = [];
+    this.hop = null;
+    this.vel.set(0, 0, 0);
+    this.push.set(0, 0, 0);
+  }
+
+  /** Set down somewhere by a piece that has it (its home stays where it was). */
+  put(x: number, y: number, z: number, yaw = this.yaw): void {
+    this.pos.set(x, y, z);
+    this.yaw = yaw;
+    this.vel.set(0, 0, 0);
+    this.sync();
+  }
+
+  /** Set down on another deck, in the middle of whatever it was at. */
+  board(f: MobFrame, x: number, z: number, yaw: number): void {
+    this.hop = null;
+    this.frame = f;
+    f.node.add(this.body.root);
+    this.home.set(x, f.y, z);
+    this.put(x, f.y, z, yaw);
+    this.body.setAir(false);
   }
 
   private waitingForEntrance = false;
@@ -976,6 +1034,13 @@ export class Mob implements MobView {
       this.body.setMove(0, 0, 0);
       this.body.update(dt);
       this.sync();
+      return;
+    }
+
+    if (this.held) {
+      this.body.setMove(this.pace, 0, 0);
+      this.sync();
+      this.body.update(dt, this.dist);
       return;
     }
 
@@ -1783,6 +1848,12 @@ export class Mob implements MobView {
           return 'scripted';
         }
         if (!this.fired) {
+          // (asked once more: a gate may have shut or a car rolled in since the ring was painted. Then it stays under)
+          if (clearGround(host.physics, this.to.x, this.to.y, this.to.z, this.riseRoom, this.riseOver, this.riseBuilt) === null) {
+            this.riseAt = this.time + 0.4;
+            this.end();
+            return 'hold';
+          }
           this.fired = true;
           this.pos.copy(this.to);
           // (it was still going at the pace it had under the ground, and slid out of its own ring)

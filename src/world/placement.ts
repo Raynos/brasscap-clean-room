@@ -5,10 +5,10 @@ import type { MeshBuilder } from '../chars/build';
 import { lighting } from '../render/lit';
 import { Dresser } from './dress';
 import type { When } from '../game/data/town-stages';
-import { Solids } from './solids';
+import { Solids, type Solid } from './solids';
 import { BUILT_PLANTS } from './lens-logic';
 import { ROOM_BOXES } from './places/rooms';
-import { WORK_SPOTS } from './places/spots';
+import { ROOM_MARKS, WORK_SPOTS } from './places/spots';
 import { giveShapes } from './props/packs';
 import { PrintPage } from './props/prints';
 import type { survey } from './assemble';
@@ -57,8 +57,10 @@ export function construct(input: ReturnType<typeof survey>, progress: (f: number
   return {
     meshes, batches, count: d.count, kinds, portals, spans, mouths: lighting.uMouths.value.toArray(),
     lamps: d.lamps, fires: d.fires, aprons: d.aprons, stock: d.stock, signs: signs.commands, solids: solids.list, stagedSolids: d.stagedSolids,
+    // (which of the solids go at the first stage, by their place in the list: dress.ts `stampOnly`)
+    passing: d.passing.map((s) => solids.list.indexOf(s as Solid)),
     placed: d.packs.placed.map(({ def, ...p }) => p),
-    rooms: ROOM_BOXES, spots: WORK_SPOTS, plants: BUILT_PLANTS,
+    rooms: ROOM_BOXES, spots: WORK_SPOTS, marks: ROOM_MARKS, plants: BUILT_PLANTS,
   };
 }
 export type Placement = ReturnType<typeof construct>;

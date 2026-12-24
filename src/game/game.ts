@@ -64,6 +64,11 @@ import { Mission } from './mission';
 import { Rides } from './rides';
 import { giveRoles } from './roles';
 import { Train } from './train';
+import { BossStage } from './boss-stage';
+import { BOSS_ON } from './boss-on';
+import { HobbWharf } from './hobb-wharf';
+import { LouRing } from './lou-ring';
+import { ThunderRide } from './thunder';
 import { TrainFight } from './trainfight';
 import { Rpg } from './rpg/rpg';
 import { PlayerState, defaultStorage, deleteSave, newGame, nukeLegacySaves, readMark, readSave, type SaveMark } from './rules';
@@ -128,6 +133,8 @@ export class Game {
   dog!: TownDog;
   /** The Tin Hand crew aboard, Boiler Bess, and the capture. */
   trainFight!: TrainFight;
+  /** The bosses' own shots: how they come in, and the last blow. */
+  bossStage!: BossStage;
   /** The Count: scenes, the opening, the chase, the ending (src/story). */
   story!: Story;
   /** Level, health, bags, quests: everything that is saved. */
@@ -449,6 +456,7 @@ export class Game {
     g.systems.push({ update: (dt) => gauge.update(dt, g.player.pos) });
     g.extras = new Extras(g);
     g.systems.push(g.extras, g.townStage);
+    g.bossStage = new BossStage(g);
     g.trainFight = new TrainFight(g);
     g.systems.push(g.trainFight);
     g.rides = new Rides(g);
@@ -471,6 +479,11 @@ export class Game {
     g.systems.push(new LouRope(g));
     const bells = new DeaconBells(g);
     g.systems.push(bells, new DeaconFall(g, bells));
+    if (BOSS_ON.thunder) g.systems.push(new ThunderRide(g));
+    if (BOSS_ON.hobb) g.systems.push(new HobbWharf(g));
+    if (BOSS_ON.lou) g.systems.push(new LouRing(g));
+    // (after every boss's own system: it plays what they ask for)
+    g.systems.push(g.bossStage);
     g.handcar = new Handcar(g);
     g.systems.push(g.handcar);
     g.horse = new Horse(g);
@@ -556,7 +569,8 @@ export class Game {
     const made = firsts();
     if (made) made.room = () => g.room();
     // (and the browser's own programs for the map, the bags and the rest of the sheets, meanwhile)
-    await Promise.all([made?.settle(SETTLE), hud.rehearse().then(() => performance.mark('boot:rehearsed'))]);
+    // (the sheets' rehearsal, hud.rehearse(), waits for the version that reaches them all at full size: ?rehearse)
+    await Promise.all([made?.settle(SETTLE), q.has('rehearse') && hud.rehearse().then(() => performance.mark('boot:rehearsed'))]);
     g.gfx['draw'](performance.now());
     g.gfx['meter']();
     if (made) made.missed.length = 0;

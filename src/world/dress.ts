@@ -144,6 +144,7 @@ export class Dresser {
     readonly ground: Ground,
     prints?: PrintPage,
   ) {
+    this.first = physics;
     this.packs = new PackField(this, prints);
     this.propMat.uniforms.uTint!.value.setScalar(0.78);
     this.leafMat.uniforms.uTint!.value.setScalar(0.8);
@@ -163,6 +164,45 @@ export class Dresser {
   /** Keys built, for the test that the table and the builders agree. */
   readonly stagedKeys = new Set<StandKey>();
   private staging = '';
+  private standing: When | null = null;
+  /** Solids of the first build that are there for the world's stamp and no longer (`stampOnly`): the first stage takes them down. */
+  readonly passing: unknown[] = [];
+  /** The physics the world is built into, whatever a coat puts in its place for a while. */
+  private readonly first: StaticSolids;
+
+  /**
+   * What a house was solid as before there was a room in it. The world's stamp is of its solids as they were first
+   * put up, and a save keeps its exact spot only while the stamp is the same (physics/stamp.ts): so they are put up
+   * as ever, and go when the place is first set to its stage (world-view.ts), with the room's own walls in their stead.
+   */
+  stampOnly(fn: () => void): void {
+    if (this.physics !== this.first) return; // (a second coat)
+    const { first, passing } = this;
+    const note = (made: unknown): unknown => (passing.push(made), made);
+    this.physics = {
+      addBox: (...a) => note(first.addBox(...a)), addHull: (...a) => note(first.addHull(...a)),
+      addCylinder: (...a) => note(first.addCylinder(...a)), addTrimesh: (...a) => note(first.addTrimesh(...a)),
+    };
+    try {
+      fn();
+    } finally {
+      this.physics = first;
+    }
+  }
+
+  /** Inside a staged coat: solids that come and go with it, though the rest of the coat's are there always, or left out. */
+  withCoat(fn: () => void): void {
+    if (!this.standing) throw new Error('withCoat outside a staged thing');
+    const real = this.physics;
+    const own = new Solids();
+    this.physics = own;
+    try {
+      fn();
+    } finally {
+      this.physics = real;
+    }
+    if (own.list.length) this.stagedSolids.push({ when: this.standing, list: own.list });
+  }
 
   /**
    * Build a thing that is there only while the table says so (game/data/town-stages.ts `STANDS`). `fn` builds as
@@ -178,6 +218,7 @@ export class Dresser {
     const real = this.physics;
     const own = new Solids();
     const lamp = this.lamps.length;
+    this.standing = when;
     this.staging = `@${when.place}${when.from}-${when.to}|`;
     this.packs.prints.when = when;
     if (solids !== 'always') this.physics = own;
@@ -185,6 +226,7 @@ export class Dresser {
       fn();
     } finally {
       this.staging = '';
+      this.standing = null;
       this.packs.prints.when = null;
       this.physics = real;
     }
@@ -234,9 +276,13 @@ export class Dresser {
     const cast = new MeshBuilder().setMatrix(m.matrix());
     fn(m, cast);
     m.pop();
-    this.inner.push({ name, m, sight, cast });
+    this.inner.push({ name, m, sight, cast, when: this.standing });
   }
-  private inner: { name: string; m: MeshBuilder; sight: number; cast: MeshBuilder }[] = [];
+  private inner: { name: string; m: MeshBuilder; sight: number; cast: MeshBuilder; when: When | null }[] = [];
+  /** The stages the thing being built stands at, or null for what is always there. */
+  get stagedNow(): When | null {
+    return this.standing;
+  }
 
   /**
    * A far level for what is modelled into the cells: everything `fn` models
@@ -690,8 +736,8 @@ export class Dresser {
     const cells = Array.from(this.preparedCells());
     const moving = Array.from(this.moving, ([name, m]) => ({ name, shape: m.count ? packGeometry(m.geometry()) : null }));
     this.moving.clear();
-    const inner = this.inner.splice(0).map(({ name, m, sight, cast }) => ({
-      name, sight, shape: packGeometry(m.geometry()),
+    const inner = this.inner.splice(0).map(({ name, m, sight, cast, when }) => ({
+      name, sight, when, shape: packGeometry(m.geometry()),
       shadow: cast.count ? { pos: new Float32Array(cast.pos), index: new Uint32Array(cast.idx) } : null,
     }));
     return { cells, moving, inner };
@@ -755,7 +801,7 @@ export class Dresser {
       this.movers.set(name, mesh);
       tris += shape.indices.length / 3;
     }
-    for (const { name, sight, shape, shadow } of data.inner) {
+    for (const { name, sight, when, shape, shadow } of data.inner) {
       const mesh = new THREE.Mesh(unpackGeometry(shape), this.propMat);
       mesh.name = name;
       mesh.userData.cost = 'rooms';
@@ -773,7 +819,7 @@ export class Dresser {
         mesh.add(proxy); // same sight cut as the room
         tris += shadow.index.length / 3;
       } else castsDynamic(mesh);
-      this.watch(mesh, null, mesh.geometry.boundingSphere!, mesh.geometry.boundingBox!, sight, false);
+      this.watch(mesh, null, mesh.geometry.boundingSphere!, mesh.geometry.boundingBox!, sight, false, when);
       this.group.add(mesh);
       tris += shape.indices.length / 3;
     }

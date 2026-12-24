@@ -107,7 +107,7 @@ export class ShopWorkers {
       // Hold the job clock and both tool grips while the worker ducks.
       person.anim.shelter = alarm;
       const t = turn(person, dt, Math.sqrt(d2), i, person.root, person.root.position, !!alarm);
-      if (!t) continue;
+      if (t < 0) continue;
       const step = person.pace.step(t, Math.sqrt(d2), person.root.position, person.root, !!alarm);
       if (step >= 0 && (!fighting || alarm)) person.anim.update(alarm ? 0 : step, alarm ? undefined : eye);
     }

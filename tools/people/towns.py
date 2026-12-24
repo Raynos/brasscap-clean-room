@@ -84,6 +84,21 @@ def skirt(g, c, level, dye='trousers'):
     return [thin(the_skirt(g).cloth(g.t, c[dye], level))]
 
 
+def lap_skirt(g, c, level, dye='trousers'):
+    """for whoever sits: narrower, and it goes with the thighs and the shins, so that it lies over the knees and falls from them"""
+    k = frocks.Skirt(foes.legs_of(g), top=1.062, low=.13, side=.215, ahead=.185, behind=.185, folds=.010, many=8)
+    p = k.cloth(g.t, c[dye], level)
+    y, az = p.P[:, 1], np.arctan2(p.P[:, 0], p.P[:, 2] + .01)
+    left = step(-.55, .55, np.sin(az))
+    down, shin = step(1.03, .88, y), step(.60, .44, y)
+    w = np.zeros((len(p.P), 28))
+    w[:, HIPS] = 1 - down
+    for b, s in ((11, left), (14, 1 - left)):
+        w[:, b], w[:, b + 1] = down * (1 - shin) * s, down * shin * s
+    p.more['W'] = w
+    return [thin(p)]
+
+
 def hem_band(g, c, level, at=((.155, .180), (.120, .132))):
     """braid sewn round the foot of a skirt"""
     k, out = the_skirt(g), []

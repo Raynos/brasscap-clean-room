@@ -160,6 +160,7 @@ function* early(g: Game): Generator<THREE.Object3D | null> {
   // ---- built things that come and go: a rope, a bag, a bell, a cask
   for (const o of [{ rim: 0.5, side: THREE.DoubleSide }, { rim: 0.5 }, {}, { side: THREE.DoubleSide }]) yield new THREE.Mesh(s, makeLit(o));
   yield new THREE.InstancedMesh(s, makeLit({}), 1);
+  yield new THREE.InstancedMesh(s, new THREE.MeshBasicMaterial({ vertexColors: true }), 1); // (tongues of fire: fires.ts)
   if (g.cam.plants) yield* g.cam.plants.samples();
   // (the one foe with a hide of his own)
   yield buildCreature('boss_old_thunder')!.root;

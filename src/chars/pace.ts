@@ -83,7 +83,7 @@ export interface Turns {
 }
 
 /**
- * The seconds to think, move and be posed for in this frame, or 0: not their turn, and nothing of theirs is touched. On a desk it is
+ * The seconds to think, move and be posed for in this frame, or -1: not their turn, and nothing of theirs is touched. On a desk it is
  * everybody's turn in every frame. `now`: they talk, or are hit, or go beside the drifter.
  */
 export function turn(who: Turns, dt: number, dist: number, index: number, root: THREE.Object3D | null, at: THREE.Vector3, now = false): number {
@@ -96,7 +96,7 @@ export function turn(who: Turns, dt: number, dist: number, index: number, root: 
   who.late = (who.late ?? (rate ? (index % 5) / 5 / rate : 0)) + dt;
   if (rate && who.late < 1 / rate) {
     if (root) asleep(root, true);
-    return 0;
+    return -1;
   }
   const t = Math.min(LONGEST, who.late);
   // (what is over goes to the next: they walk as far as on a desk)

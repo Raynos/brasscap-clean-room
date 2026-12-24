@@ -12,6 +12,7 @@ import { Music } from './music';
 import { Score } from './score';
 import { CALL, REMARK, SFX, type SfxDef } from './sfx';
 import type { Space } from './space';
+import { HITS, HOLD_BAR, holdBar, STINGS, under, type StingId } from './stings';
 import { TrainVoice } from './train';
 import type { Ambience, LoopHandle, LoopName, MusicState, PlayOpts, SfxName, TrainSound, V3 } from './types';
 
@@ -112,6 +113,10 @@ export class Engine {
   private echo: Echo;
   private music: Music;
   readonly score: Score;
+  /** The score and the code-made music, which step back for a hit of music (`sting`); and those hits. */
+  private tune: GainNode;
+  private hits: GainNode;
+  private hitsHall: GainNode;
   private amb: AmbienceMgr;
   private train_: TrainVoice;
   private trainNow: TrainSound | null = null;
@@ -168,8 +173,15 @@ export class Engine {
     hall.connect(hallRet);
     hallRet.connect(mix.music);
 
-    this.music = new Music(core, mix.music, hallIn);
-    this.score = new Score(ctx, mix.music, (st) => this.music.set(st, this.ctx.currentTime));
+    this.tune = g(1);
+    this.tune.connect(mix.music);
+    this.hits = g(1.5);
+    this.hits.connect(mix.music);
+    this.hitsHall = g(0.4);
+    this.hits.connect(this.hitsHall);
+    this.hitsHall.connect(hallIn);
+    this.music = new Music(core, this.tune, hallIn);
+    this.score = new Score(ctx, this.tune, (st) => this.music.set(st, this.ctx.currentTime));
     this.train_ = new TrainVoice(core, mix.goesOn, this.sendIn);
     this.amb = new AmbienceMgr(core, mix.beds, (n, o) => this.play(n, o), (a, b, dy) => this.around(a, b, dy), (p) => this.spatial(p, 120, 9));
   }
@@ -477,6 +489,66 @@ export class Engine {
     this.score.set(st, push, this.ctx.currentTime);
   }
 
+  // ------------------------------------------------------------ hits of music (stings.ts)
+
+  private sung: Fx | null = null;
+  private held: { S: Fx; next: number } | null = null;
+
+  /** A boss's hit of music, over the last one. A recorded clip of its name is taken before the one made in code. */
+  sting(id: StingId): void {
+    const now = this.ctx.currentTime;
+    this.hold(false);
+    this.cutFx(this.sung, now, 0.05);
+    const S = (this.sung = new Fx(this.core, null, now + 0.005));
+    S.con(S.out, this.hits);
+    this.dying.push(S);
+    try {
+      STINGS[id](S);
+    } catch (e) {
+      report(e);
+    }
+    this.stepBack(under(id), now, HITS[id].end);
+  }
+
+  /** The held breath before a last blow; off, it stops dead. */
+  hold(on: boolean): void {
+    const now = this.ctx.currentTime;
+    if (!on) {
+      if (!this.held) return;
+      this.cutFx(this.held.S, now, 0.012);
+      this.held = null;
+      this.stepBack(1, now, 0);
+      return;
+    }
+    if (this.held) return;
+    this.held = { S: this.breath(now), next: now + HOLD_BAR };
+    this.stepBack(0, now, Infinity);
+  }
+
+  private breath(at: number): Fx {
+    const S = new Fx(this.core, null, at + 0.005);
+    S.con(S.out, this.hits);
+    this.dying.push(S);
+    holdBar(S);
+    return S;
+  }
+
+  private cutFx(S: Fx | null, now: number, secs: number): void {
+    if (!S || S.end < now) return;
+    const p = (S.out as GainNode).gain;
+    p.cancelScheduledValues(now);
+    p.setTargetAtTime(0, now, secs / 3);
+    S.end = Math.min(S.end, now + secs * 2);
+  }
+
+  /** The tune goes down to `k` at once, and comes back after `secs`. */
+  private stepBack(k: number, now: number, secs: number): void {
+    const p = this.tune.gain;
+    p.cancelScheduledValues(now);
+    p.setTargetAtTime(k, now, k < 1 ? 0.04 : 0.5);
+    if (k < 1 && secs < Infinity) p.setTargetAtTime(1, now + secs, 0.5);
+  }
+
   setVolumes(v: Volumes): void {
     this.mix.volumes(v);
     this.aloud = (v.voice ?? 1) > 0;
@@ -533,6 +605,7 @@ export class Engine {
     this.score.weather(this.ambience.storm, this.trainNow?.riding ? this.trainNow.bore : 0, now);
     this.score.update(now);
     this.music.update(now);
+    if (this.held && now > this.held.next - 0.25) this.held = { S: this.breath(this.held.next), next: this.held.next + HOLD_BAR };
     this.amb.update(now);
     try {
       this.train_.update(now, this.trainNow, this.lis, { x: this.lis.rx, z: this.lis.rz });

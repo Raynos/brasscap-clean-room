@@ -1,0 +1,128 @@
+// Lariat Lou's ring of fire and the two ropes: with the real drifter, the real
+// rider and his horse on a level floor.
+import * as THREE from 'three';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { bus } from '../core/events';
+import { input } from '../input';
+import { arena, DT, type Arena } from './arena.node';
+import { BossStage } from './boss-stage';
+import { burnt, CLOSES, inRing, LOU_AT, RING, width } from './lou-logic';
+import { LouRing } from './lou-ring';
+import type { Mob } from './mobs/mob';
+import { QuestLog } from './quests/questlog';
+import { Interactions } from './rpg/logic';
+
+const ID = 'elite_lariat_lou';
+const FWD = new THREE.Vector3(0, 0, 1);
+
+describe("Lariat Lou's ring", () => {
+  let a: Arena;
+  let ring: LouRing;
+  let stage: BossStage;
+  let m: Mob;
+  let safe = true;
+  let blows = 0;
+  const step = (seconds: number, each?: () => void) =>
+    a.run(seconds, () => {
+      each?.();
+      if (a.state.save.hp < a.state.maxHp) blows++;
+      if (safe && !a.state.dead) a.state.save.hp = a.state.maxHp;
+    });
+  const until = (ok: () => boolean, most: number, each?: () => void): number => {
+    for (let t = 0; t < most; t += DT) {
+      if (ok()) return t;
+      step(DT, each);
+    }
+    throw new Error(`not in ${most} s: ${ok} ${JSON.stringify({ ring: ring.state, t: ring.t, hp: m.hp / m.maxHp, least: m.least / m.maxHp, afoot: m.afoot, stage: stage.playing, dead: m.dead })}`);
+  };
+  const hurt = () => {
+    for (let i = 0; i < 40 && m.hp > m.least + 1; i++) a.mobs.damage(m, m.hp, { kind: 'bullet', dir: FWD, flat: true });
+  };
+
+  beforeEach(async () => {
+    bus.clear();
+    safe = true;
+    blows = 0;
+    a = await arena({ level: 13 });
+    a.g.rpg.interact = new Interactions();
+    a.g.rpg.quests = new QuestLog(a.state);
+    a.g.rpg.props = { travelSpot: () => null };
+    a.g.bossStage = stage = new BossStage(a.game);
+    ring = new LouRing(a.game);
+    const foes = a.mobs.update.bind(a.mobs);
+    a.mobs.update = (dt: number) => {
+      foes(dt);
+      ring.update(dt);
+      stage.update(dt);
+    };
+    m = a.foe(ID, 0, 12);
+    step(0.2);
+  }, 60_000);
+  afterEach(() => {
+    bus.clear();
+    input.inject.move(0, 0);
+    a.physics.world.free();
+  });
+
+  it('is ridden shut in a few seconds, can be shot at meanwhile, and ends rope against rope, by hand', () => {
+    until(() => ring.state === 'rides', 25, hurt);
+    expect(m.held).toBe(true);
+    expect(m.invulnerable).toBe(false);
+    expect(until(() => ring.state === 'ring', 9)).toBeLessThan(6);
+    expect(m.held).toBe(false);
+    until(() => stage.playing?.phase === 'hold', 25, hurt);
+    step(15);
+    expect(stage.playing?.phase).toBe('hold');
+    expect(m.dead).toBe(false);
+    input.inject.tap('attack');
+    until(() => m.dead, 3);
+    until(() => !stage.active, 4);
+    expect(a.player.mode).toBe('move');
+    step(4);
+    expect(ring.state).toBe('none');
+  });
+
+  it('the fire hurts whoever runs into it, and throws him back', () => {
+    until(() => ring.state === 'ring', 35, hurt);
+    step(1);
+    blows = 0;
+    const r = width(ring.t);
+    a.player.teleport(ring.c.x, 0, ring.c.z + r, 0);
+    step(1.5);
+    expect(blows).toBeGreaterThan(0);
+    expect(Math.abs(Math.hypot(a.player.pos.x - ring.c.x, a.player.pos.z - ring.c.z) - width(ring.t))).toBeGreaterThan(0.6);
+  });
+
+  it('where there is no ground for a ring he fights on without one', () => {
+    (ring as unknown as { level(): boolean }).level = () => false;
+    until(() => m.hp < m.maxHp * (LOU_AT.ring - 0.05), 30, hurt);
+    expect(ring.state).toBe('none');
+  });
+
+  it('a death puts the fire out, and nobody holds him', () => {
+    until(() => ring.state === 'rides', 25, hurt);
+    step(1);
+    safe = false;
+    a.state.save.hp = 1;
+    a.state.damage(1e6, ID);
+    a.player.mode = 'dead';
+    step(8);
+    expect(ring.state).toBe('none');
+    expect(m.held).toBe(false);
+  });
+});
+
+describe('the numbers of it', () => {
+  it('burns behind the log, all the way round, and inward with room left', () => {
+    expect(burnt(0)).toBe(0);
+    expect(burnt(CLOSES + 1)).toBeCloseTo(Math.PI * 2);
+    expect(CLOSES).toBeLessThan(6);
+    expect(width(1e4)).toBe(RING.least);
+    expect(LOU_AT.last).toBeLessThan(LOU_AT.ring);
+  });
+  it('is only hot where it has burnt', () => {
+    expect(inRing(0, RING.r, RING.r, 1, 0, 1)).toBe(true);
+    expect(inRing(0, -RING.r, RING.r, 1, 0, 1)).toBe(false);
+    expect(inRing(0, RING.r - 3, RING.r, 1, 0, 1)).toBe(false);
+  });
+});

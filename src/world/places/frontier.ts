@@ -9,8 +9,9 @@ import type { Dresser } from '../dress';
 import { SHINGLE, TIN_ROOF, baulk, quad, roofPlane, slab } from '../props/joinery';
 import { CASING, DOOR, GLASS_DIM, GLASS_LIT, STEP, batwings, blindFoot, cornice, doorHole, doorIn, drift, eave, falseBack, holeOf, patch, plinth, raking, wall as boardUp, windowIn, type DoorKind, type Hole, type WindowSpec } from './facade';
 import { WOOD, lanternBody, wallLamp } from '../props/town';
+import { oldRoom } from './old-rooms';
 import { boardwalk, porch as raisePorch, settle, treads, type Cover, type Finish, type PorchMade } from './porch';
-import { backHoles, flueOf, gableSolid, hollow, hollowSolids, realSides, shell, type HollowSpec, type RoomKind } from './rooms';
+import { backHoles, backWay, flueOf, gableSolid, hollow, hollowSolids, realSides, shell, type HollowSpec, type RoomKind } from './rooms';
 import { bellFront, porchShade } from './bell-front';
 
 const IRON = 0x33302e;
@@ -39,6 +40,11 @@ export interface BuildingSpec {
   door?: DoorKind;
   /** A real room behind the front (rooms.ts), its door a way in. */
   room?: RoomKind;
+  /**
+   * The room is not the same at every stage of the town (street-stages.ts): it is handed over here and not put in.
+   * The house was solid all through when V3's saves were made, and is still when the world's stamp is taken.
+   */
+  insides?: (s: HollowSpec) => void;
   /** Windows on the front, ground floor (split either side of the door). */
   windows?: number;
   /** The name of a pair of shutters that works (dress.ts `hinges`), on the first window to the right of the door. */
@@ -73,7 +79,7 @@ function lantern(d: Dresser, m: MeshBuilder, x: number, y: number, z: number, li
 export const HELD = { bg: '#d9d2bf', ink: '#1c1614', border: '#7a1f18' } as const;
 
 /** Boards nailed over a window, or (`cross`) two over a door and one along its foot; (x, y) is its middle, in the front's frame. */
-function boardedUp(m: MeshBuilder, x: number, y: number, w: number, h: number, seed: number, cross = false): void {
+function boardedUp(m: MeshBuilder, x: number, y: number, w: number, h: number, seed: number, cross = false, gap = false): void {
   const rng = new Rng(seed);
   const board = (cy: number, len: number, tilt: number, z: number): void => {
     m.push().translate(x + (rng.next() - 0.5) * 0.08, cy, z).rotate(0, 0, tilt);
@@ -90,7 +96,7 @@ function boardedUp(m: MeshBuilder, x: number, y: number, w: number, h: number, s
     return;
   }
   const n = Math.max(3, Math.round(h / 0.34));
-  for (let i = 0; i < n; i++) if (i !== n - 2 || rng.chance(0.5)) board(y - h / 2 + ((i + 0.5) * h) / n, w + 0.26 + rng.next() * 0.2, (rng.next() - 0.5) * 0.09, 0.13);
+  for (let i = 0; i < n; i++) if (i !== n - 2 || (!gap && rng.chance(0.5))) board(y - h / 2 + ((i + 0.5) * h) / n, w + 0.26 + rng.next() * 0.2, (rng.next() - 0.5) * 0.09, 0.13);
 }
 
 /** A whole building. Adds its collision and returns nothing: it is part of the town now. */
@@ -107,7 +113,9 @@ export function building(d: Dresser, x: number, z: number, yaw: number, s: Build
   const doorHalf = doorKind === 'none' ? 0 : DOOR[doorKind].w / 2 + CASING + 0.08;
   // a front with any pride has two treads down to the street, wider than its door; a shack has a step
   const flight = s.front ? 2 : 1;
-  const stepW = Math.min(w, doorHalf * 2 + (flight === 2 ? 1.2 : 0.9));
+  // (its treads are in the world's stamp: a house that was given a room keeps those of the door it had)
+  const stepHalf = s.insides ? DOOR[s.door ?? 'single'].w / 2 + CASING + 0.08 : doorHalf;
+  const stepW = Math.min(w, stepHalf * 2 + (flight === 2 ? 1.2 : 0.9));
   const lit = s.shut ? 0 : (s.lit ?? 1);
   const roofCol = s.roof ?? SHINGLE;
   const tinRoof = roofCol === TIN_ROOF;
@@ -120,7 +128,7 @@ export function building(d: Dresser, x: number, z: number, yaw: number, s: Build
     return mixCol(mixCol(c, [l, l, l], k), 0x9c8468, k * 0.4);
   };
   /** What a building one can walk into needs to know of its own walls (filled in as they are built). */
-  const inside: HollowSpec | null = s.room ? { kind: s.room, x, z, yaw, gy, w, dep, h, fl, front: [], doors: [], left: [], right: [], leaf: 0, leaves: doorKind === 'double' ? 2 : doorKind === 'shop' ? 1 : 0, flue: flueOf(s.room, w, dep), seed: (s.seed ?? 1) * 7 } : null;
+  const inside: HollowSpec | null = s.room ? { kind: s.room, x, z, yaw, gy, w, dep, h, fl, front: [], doors: [], left: [], right: [], leaf: 0, leaves: doorKind === 'double' ? 2 : doorKind === 'shop' ? 1 : 0, flue: flueOf(s.room, w, dep), seed: (s.seed ?? 1) * 7, shut: !!s.shut } : null;
   const bleach = (c: Col): [number, number, number] => mixCol(aged(c, 0.1 + 0.42 * (s.bleached ?? 0)), 0xb09a7c, 0.34 * (s.bleached ?? 0));
   const trim = bleach(s.trim);
   const wall = bleach(s.wall);
@@ -189,9 +197,9 @@ export function building(d: Dresser, x: number, z: number, yaw: number, s: Build
       const start = m.count;
       boardUp(m, { w, y0: fl, y1: top, crown: stepped ? 'stepped' : peak || !s.front ? 'peak' : undefined, rise: crownH, col: wall, style: clad, holes, seed, flakes: (s.flakes ?? 0) * 0.6 });
       for (const o of wins) windowIn(m, o, near);
-      if (s.shut) wins.forEach((o, i) => (o.y < 3 || i % 2 ? boardedUp(m, o.x, o.y, o.w, o.h, seed * 7 + i) : 0));
+      if (s.shut) wins.forEach((o, i) => (o.y < 3 || i % 2 ? boardedUp(m, o.x, o.y, o.w, o.h, seed * 7 + i, false, !!inside) : 0));
       const leafCol = aged(s.doorCol ?? (doorKind === 'barn' ? s.wall : WOOD.dark), 0.1);
-      doorIn(m, { kind: doorKind, x: 0, y: fl, trim, col: leafCol, glow: lit > 0 ? GLASS_DIM : null, finish: fin, over: overDoor, open: !!inside }, near);
+      doorIn(m, { kind: doorKind, x: 0, y: fl, trim, col: leafCol, glow: lit > 0 ? GLASS_DIM : null, finish: fin, over: overDoor, open: !!inside && !s.shut }, near);
       if (s.shut && doorKind !== 'none') {
         const { w: dw, h: dh } = DOOR[doorKind];
         boardedUp(m, 0, fl + dh * 0.5, dw, dh, seed * 7 + 91, true);
@@ -274,7 +282,9 @@ export function building(d: Dresser, x: number, z: number, yaw: number, s: Build
       }
       m.push().translate(0, 0, -dep).rotate(0, Math.PI, 0);
       const hb = inside ? backHoles(inside.kind) : [];
-      boardUp(m, { w, y0: fl, y1: h, crown: 'peak', rise: ridge - h, col: shade(wall, 0.86), style: clad, holes: hb, rough: true, seed: seed + 60, flakes: s.flakes });
+      const way = inside ? backWay(inside.kind, fl) : null;
+      boardUp(m, { w, y0: fl, y1: h, crown: 'peak', rise: ridge - h, col: shade(wall, 0.86), style: clad, holes: way ? [...hb, { ...way, x0: -way.x1, x1: -way.x0 }] : hb, rough: true, seed: seed + 60, flakes: s.flakes });
+      if (way) doorIn(m, { kind: 'shop', open: true, x: -(way.x0 + way.x1) / 2, y: fl, trim, col: WOOD.dark, glow: null, finish: 'sawn', over: false }, near);
       for (const o of hb) windowIn(m, { x: (o.x0 + o.x1) / 2, y: (o.y0 + o.y1) / 2, w: o.x1 - o.x0, h: o.y1 - o.y0, trim, glow: null, finish: 'sawn', open: true, seed: 1 }, near);
       plinth(m, -w / 2 - 0.03, w / 2 + 0.03, fl, (lx) => lie(-lx, -dep), seed + 5);
       m.pop();
@@ -366,7 +376,7 @@ export function building(d: Dresser, x: number, z: number, yaw: number, s: Build
         const kind = balcony ? 'balcony' : 'roof';
         const head = two ? 2.98 : Math.min(2.52, h - 0.8);
         const cover = s.cover ?? (tinRoof ? 'tin' : pr.pick(['shingle', 'shingle', 'board', 'tin'] as const));
-        made = raisePorch(b, { w, deck, fl, head, kind, post: s.porchCol === undefined ? trim : aged(s.porchCol, 0.1), finish: fin, cover, roof: cover === 'shingle' ? roofCol : undefined, seed: s.seed ?? 1 });
+        made = raisePorch(b, { w, deck, fl, head, kind, post: s.porchCol === undefined ? trim : aged(s.porchCol, 0.1), finish: fin, cover, roof: cover === 'shingle' ? roofCol : undefined, seed: s.seed ?? 1, bays: s.insides ? 3 : undefined });
         const [l, r, top] = [-w / 2 - 0.34, w / 2 + 0.34, kind === 'balcony' ? made.edgeY : made.wallY - 0.1];
         d.awning(x, z, yaw, gy, [l, r, top], [l, r, made.edgeY], made.edgeZ);
         settle(b, -w / 2, w / 2, fl + 0.4, fl + head, kind === 'balcony' ? 0.03 : 0.035 + 0.05 * pr.next(), (pr.next() - 0.5) * 0.012);
@@ -404,19 +414,28 @@ export function building(d: Dresser, x: number, z: number, yaw: number, s: Build
     gy,
   );
   // ---- collision: the body (or its walls, and the room in them), the boardwalk
-  if (inside) {
+  const body = (): void => {
+    d.solid(x, z, yaw, gy, 0, (h - 1) / 2, -dep / 2, w / 2, (h + 1) / 2, dep / 2);
+    gableSolid(d, x, z, yaw, gy, w, dep, h, h - 0.3);
+  };
+  const hollowed = (): void => {
+    if (!inside) return;
     hollowSolids(d, inside);
-    hollow(d, inside);
     if (two && s.porch === 'balcony') {
       // its balcony can be walked out on: a floor, and the rail round it
       d.solid(x, z, yaw, gy, 0, BALCONY_Y - 0.09, deck / 2, w / 2 + 0.3, 0.09, deck / 2);
       d.rails(x, z, yaw, gy, 0, BALCONY_Y + 0.5, deck - 0.05, w / 2 + 0.3, 0.5, 0.06, [0.14, 0.94], 0.04);
       for (const sx of [-1, 1]) d.rails(x, z, yaw, gy, sx * (w / 2 + 0.24), BALCONY_Y + 0.5, deck / 2, 0.06, 0.5, deck / 2, [0.14, 0.94], 0.04);
     }
-  } else {
-    d.solid(x, z, yaw, gy, 0, (h - 1) / 2, -dep / 2, w / 2, (h + 1) / 2, dep / 2);
-    gableSolid(d, x, z, yaw, gy, w, dep, h, h - 0.3);
-  }
+  };
+  if (inside && s.insides) {
+    d.stampOnly(body);
+    d.withCoat(hollowed);
+    s.insides(inside);
+  } else if (inside) {
+    hollowed();
+    oldRoom(d, inside, hollow(d, inside));
+  } else body();
   if (s.front) {
     // the false front stands up past the roof: a wall to its top, and its crown
     const top = h + s.front;

@@ -492,6 +492,8 @@ function writeWear(info, h, opts) {
 export const DYES = ['shirt', 'trousers', 'coat', 'hat', 'accent', 'tin', 'skin'];
 /** how much lighter than its dye a place may be (gang.py ROOM) */
 const DYE_ROOM = 1.6;
+/** a dye as it goes to the card (kept as the picture's own numbers, as the points are: a product of two such is the product of the lights) */
+export const dyeOn = (hex = '808080') => [16, 8, 0].map((s) => Math.min(1, (((parseInt(hex, 16) >> s) & 255) / 255) * DYE_ROOM ** (1 / 2.4)));
 const foeNodes = {};
 
 /** One foe's material. All foes have one set of nodes between them, so the card has one program for every gang and a newcomer
@@ -502,8 +504,7 @@ export function foeMaterial(dyes, caster = false) {
     uFlash: { value: 0 }, uFlashCol: { value: new THREE.Color(3, 1.9, 1.1) }, uTint: { value: new THREE.Color(1, 1, 1) }, uOpacity: { value: 1 }, uWet: { value: 0 },
     ...keyHandles(),
   };
-  // (kept as the picture's own numbers, as the points are: a product of two such is the product of the lights)
-  for (const d of DYES) h[`dye_${d}`] = { value: new THREE.Vector3(...[16, 8, 0].map((s) => Math.min(1, (((parseInt(dyes[d] ?? '808080', 16) >> s) & 255) / 255) * DYE_ROOM ** (1 / 2.4)))) };
+  for (const d of DYES) h[`dye_${d}`] = { value: new THREE.Vector3(...dyeOn(dyes[d])) };
   let first = foeNodes[caster];
   if (!first) {
     const u = {};

@@ -5,6 +5,7 @@
 import { ease } from './frames';
 import * as THREE from 'three';
 import { audio, SFX_NAMES, type LoopHandle, type LoopName, type MusicState, type SfxName } from '../audio';
+import { HITS, type StingId } from '../audio/stings';
 import { bus, type V3 } from '../core/events';
 import { hushOf, isUnder, soundscape, type Threat } from '../audio/place';
 import { echoes, feel } from '../audio/space';
@@ -142,6 +143,8 @@ export interface MusicInputs {
   dead: boolean;
   /** Seconds of victory sting left (boss kill). */
   victory: number;
+  /** Seconds left of a boss's own finish (audio/stings.ts): it has the air to itself, and no fight tune comes back after it. */
+  finish?: number;
   /** A boss or elite is fighting the player. */
   boss: boolean;
   /** Any enemy is fighting the player. */
@@ -188,6 +191,7 @@ export const COMBAT_HOLD = 4;
 export function decideMusic(i: MusicInputs): MusicState {
   if (i.dead) return 'silence';
   if (i.duel) return 'duel';
+  if ((i.finish ?? 0) > 0) return 'silence';
   if (i.victory > 0) return 'victory';
   if (i.boss) return THEIRS[i.bossId ?? ''] ?? 'boss';
   if (i.story && i.story !== 'theme') return i.story;
@@ -267,6 +271,7 @@ export class AudioBridge implements System {
   private pushed = 0;
   private sinceCombat = 99;
   private victory = 0;
+  private finish = 0;
   private dead = false;
   private underground = false;
   private overhead = 0;
@@ -439,6 +444,7 @@ export class AudioBridge implements System {
     if (mobs && mobs.inCombat > 0) this.sinceCombat = 0;
     else this.sinceCombat += dt;
     if (this.victory > 0) this.victory -= dt;
+    if (this.finish > 0) this.finish -= dt;
     if (this.hushed > 0) this.hushed -= dt;
     else if (this.ending > 0) this.ending -= dt;
     this.foley();
@@ -609,6 +615,7 @@ export class AudioBridge implements System {
       prev: this.music,
       dead: this.dead,
       victory: this.victory,
+      finish: this.finish,
       boss,
       combat: !!g.mobs && g.mobs.inCombat > 0,
       sinceCombat: this.sinceCombat,
@@ -905,6 +912,13 @@ export class AudioBridge implements System {
     const on = this.offs;
     const g = this.game;
     on.push(bus.on('sfx', ({ name, pos, vol }) => this.cue(name, pos, vol ?? 1)));
+    on.push(
+      bus.on('music:hit', ({ id, on: up }) => {
+        audio.sting(id, up ?? true);
+        if (id.endsWith('_finish')) this.finish = (HITS[id as StingId]?.end ?? 6) + 0.5;
+        this.envT = 0;
+      }),
+    );
 
     // ---- body
     on.push(
@@ -992,7 +1006,9 @@ export class AudioBridge implements System {
           this.play(v.name, { pos, vol: v.vol, pitch: v.pitch });
         }
         if (boss) {
-          this.victory = 8;
+          // (one with a finish of its own has had its music)
+          if (this.finish > 0) this.sinceCombat = 99;
+          else this.victory = 8;
           this.envT = 0;
         }
       }),
