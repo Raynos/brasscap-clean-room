@@ -31,7 +31,10 @@ export function openingTurn(yaw: number, carYaw?: number, step?: number, aim?: A
 
 /** How far round from the middle of the picture the way on lies; nothing when one stands at it. */
 export function pointing(yaw: number, aim: Aim | undefined, x: number, z: number): number | undefined {
-  return aim && aim.remaining >= 2.5 ? yaw - Math.atan2(aim.x - x, aim.z - z) : undefined;
+  if (!aim || aim.remaining < 2.5) return undefined;
+  // (the next bend may be two steps off, and swings round as one walks up to it: the one after it is the way)
+  const to = aim.ahead ?? aim;
+  return yaw - Math.atan2(to.x - x, to.z - z);
 }
 
 export function bearing(dx: number, dz: number, yaw: number, range = Math.hypot(dx, dz)) {

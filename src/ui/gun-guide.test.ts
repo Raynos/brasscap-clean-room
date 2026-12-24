@@ -41,5 +41,7 @@ it('the sign points at a goal near by and behind, and at none one stands on', ()
   const aim = {x:0,y:0,z:-8,last:true,remaining:8};
   expect(Math.abs(pointing(0, aim, 0, 0)!)).toBeCloseTo(Math.PI);
   expect(pointing(0, {...aim, remaining:2}, 0, 0)).toBeUndefined();
+  // a bend a step to the left, and the way straight on behind it
+  expect(pointing(0, {...aim, x:1, z:0, ahead:{x:0,y:0,z:9}}, 0, 0)).toBeCloseTo(0);
   expect(pointing(0, undefined, 0, 0)).toBeUndefined();
 });
