@@ -6,15 +6,18 @@ import { alongAt, CALLS, COUNT } from '../roll';
 
 /** Metres along the platform (+ the way the train runs) and off the line (- the platform), in the Halt's frame. */
 export const ROW = {
-  /** The first of them, and metres to the next: the living stand close, the places of the eleven are a man wide. */
-  from: 13.4,
-  step: 0.38,
-  gap: 0.72,
+  /**
+   * The first of them, and metres to the next: the living stand close, three deep, the places of the eleven are a man
+   * wide. All of it is between the crates at one end of the platform and the barrow at the other (z 9.4 to -9.4).
+   */
+  from: 9,
+  step: 0.21,
+  gap: 0.66,
   /** Those who are read out stand a step nearer than the rest. */
-  front: -3.5,
-  back: [-2.85, -2.2],
+  front: -3.4,
+  back: [-2.8, -2.2],
   /** The lens. */
-  lens: -6.2,
+  lens: -5.9,
   high: 1.52,
 } as const;
 

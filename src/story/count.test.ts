@@ -48,8 +48,8 @@ describe('the count', () => {
 
   it('has room on the platform for all of them, and Sato past the last', () => {
     for (let i = 1; i < 59; i++) expect(placeOf(i)).toBeLessThan(placeOf(i - 1));
-    expect(placeOf(0)).toBeLessThan(15);
-    expect(SATO_AT).toBeGreaterThan(-15);
+    expect(placeOf(0)).toBeLessThan(9.4);
+    expect(SATO_AT).toBeGreaterThan(-9.6);
     expect(ROW.front).toBeLessThan(Math.min(...ROW.back));
   });
 
