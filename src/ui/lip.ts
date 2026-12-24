@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import type { Game, System } from '../game/game';
 import { lipOf, lipText } from './lip-logic';
+import { windowHeight, windowWidth } from './window-size';
 
 const _p = new THREE.Vector3();
 /** Kept this far from the edges of the screen, shares of it: clear of the name plate over and the thumbs under. */
@@ -53,8 +54,8 @@ export class LipMark implements System {
     }
     this.t += dt;
     _p.set(this.at.x, this.at.y + 0.1, this.at.z).project(g.gfx.camera);
-    const w = innerWidth;
-    const h = innerHeight;
+    const w = windowWidth();
+    const h = windowHeight();
     const x = THREE.MathUtils.clamp((_p.z < 1 ? _p.x : 0) * 0.5 + 0.5, IN.x, 1 - IN.x) * w;
     const y = THREE.MathUtils.clamp(_p.z < 1 ? 0.5 - _p.y * 0.5 : 0.5, IN.top, 1 - IN.bottom) * h + Math.sin(this.t * 5) * 3;
     this.el.style.opacity = this.alpha.toFixed(2);

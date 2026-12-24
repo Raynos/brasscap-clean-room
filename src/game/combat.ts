@@ -31,6 +31,7 @@ import { Viewmodel } from './viewmodel';
 import { BodyDraw } from './body-draw';
 import { CROWE_LEDGE, UNDERHALT_STRIP, wakesAtCrowe, wakesAtUnderhalt } from './rpg/logic';
 import { wakePost } from './rpg/posts';
+import { windowHeight } from '../ui/window-size';
 
 const SKILL: Record<string, SkillDef> = Object.fromEntries(SKILLS.map((s) => [s.id, s]));
 const DEG = Math.PI / 180;
@@ -970,7 +971,7 @@ export class Combat implements System {
       if (!pl.grounded) spread += 3;
     }
     const cg = g.gfx.camera;
-    hud.setSpread((Math.tan(spread * DEG) / Math.tan((cg.fov * DEG) / 2)) * (innerHeight / 2));
+    hud.setSpread((Math.tan(spread * DEG) / Math.tan((cg.fov * DEG) / 2)) * (windowHeight() / 2));
 
     // ---- trigger
     const auto = w.cls === 'revolvers';

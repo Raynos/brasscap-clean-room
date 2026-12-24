@@ -1,3 +1,4 @@
+import { windowHeight, windowWidth } from '../window-size';
 import { Vector3, type Camera } from 'three';
 import type { Aim, Sign } from './marker';
 
@@ -32,8 +33,8 @@ export class Waymark {
     }
     const el = this.el;
     el.hidden = false;
-    el.style.left = ((1+at.x)*50).toFixed(2)+'%';
-    el.style.top = ((1-at.y)*50).toFixed(2)+'%';
+    // (moved, not laid out afresh)
+    el.style.transform = `translate3d(${((1+at.x)/2*windowWidth()).toFixed(1)}px,${((1-at.y)/2*windowHeight()).toFixed(1)}px,0) translate(-50%,-100%)`;
     if (this.sign !== aim.sign) {
       this.sign = aim.sign;
       el.dataset.sign = this.sign ?? '';
