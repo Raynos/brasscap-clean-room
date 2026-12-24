@@ -138,6 +138,7 @@ export function mergeShared(geos: THREE.BufferGeometry[]): { whole: THREE.Buffer
     p.setIndex(whole.index);
     p.setDrawRange(ranges[i]![0], ranges[i]![1]);
     p.userData.base = bases[i]!;
+    p.userData.range = ranges[i]!;
     p.boundingBox = g.boundingBox!.clone();
     p.boundingSphere = g.boundingSphere!.clone();
     box.union(p.boundingBox);
@@ -153,6 +154,16 @@ export function mergeShared(geos: THREE.BufferGeometry[]): { whole: THREE.Buffer
  * index: that goes to whichever of its bands is in view, at every look: `banded`.)
  */
 export const firstCorner = (g: THREE.BufferGeometry): number => (g.userData.base as number | undefined) ?? 0;
+
+/**
+ * All the triangles a mesh ever draws, as a start and a count in its index: a piece's index is its whole block's, and what
+ * it draws of its own at the moment goes by who looked last (`banded`).
+ */
+export function ownRange(g: THREE.BufferGeometry): [number, number] {
+  const n = g.index ? g.index.count : g.attributes.position!.count;
+  const [start, count] = (g.userData.range as [number, number] | undefined) ?? [g.drawRange.start, g.drawRange.count];
+  return [start, Math.max(0, Math.min(count, n - start))];
+}
 
 /** One instanced batch holding every instance of the given batches (same geometry and material). */
 export function mergeInstanced(ims: THREE.InstancedMesh[]): THREE.InstancedMesh {
@@ -265,6 +276,7 @@ function oneIndex(users: THREE.BufferGeometry[], own: THREE.BufferGeometry[]): v
     const { start, count } = g.drawRange;
     at += g.index!.count;
     g.setDrawRange(at - g.index!.count + start, count);
+    g.userData.range = [g.drawRange.start, count];
     g.setIndex(index);
   }
   for (const g of users) g.setIndex(index);

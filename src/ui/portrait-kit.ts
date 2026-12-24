@@ -4,6 +4,7 @@ import { buildHat } from '../chars/hats';
 import { B, buildHumanoid, HEAD_SCALE, type HatStyle, type HumanLook, type Humanoid } from '../chars/humanoid';
 import { buildWeapon, weaponMaterial } from '../chars/weapons';
 import { getDef, getGear } from '../game/data';
+import { coatOn, LONG_COAT } from '../game/data/wants';
 import type { SaveData } from '../game/defs';
 import { fittedGun, fittings } from '../game/extras/fittings';
 import type { EquipSlot } from '../game/rules/inventory';
@@ -139,6 +140,8 @@ export function dressPortrait(model: Dresser, copy: THREE.Group, bones: Record<s
   const owned: Resource[] = [];
   const slots = slot && id ? trialSlots(save.equipped, slot, id) : save.equipped;
   const pieces = gearLook(slots);
+  // (the coat made to measure goes over any other, but not over one that is being tried on)
+  if (slot !== 'coat' && coatOn(save.flags)) pieces.coat = LONG_COAT;
   const d = id && slot && slots[slot] === id ? getDef(id) : undefined;
   if (d?.type === 'weapon') {
     // A paused draw can leave a second weapon in either fist or on the back.

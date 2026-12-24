@@ -774,10 +774,13 @@ export class Train implements System {
     } else this.throttle = CRUISE;
   }
 
+  /** Another whistle on her than the one she was built with (extras/wants.ts): true if it has sounded. */
+  tune: ((at: THREE.Vector3) => boolean) | null = null;
+
   /** Pull the whistle cord. */
   pull(): void {
     this.toWorld(this.loco, _v.set(...this.loco.model.whistle!), _w);
-    this.g.sound.cue('whistle', _w);
+    if (!this.tune?.(_w)) this.g.sound.cue('whistle', _w);
     this.g.vfx.burst(_w, { shape: 'steam', n: 14, speed: [2, 6], dir: _up, cone: 0.3, life: [0.6, 1.4], size: [0.22, 0.44], grow: 4, color: [1, 0.97, 0.94], alpha: 0.33, drag: 1.5, gravity: -1.2 });
   }
 

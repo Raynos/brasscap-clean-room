@@ -31,6 +31,7 @@ import { built, DrawnNear } from './drawn';
 import { PlantLens } from './lens';
 import { programs, readySetting } from './setting';
 import { layBodies, layFirst, laySamples, type Samples } from './samples';
+import { sheetsOnTitle } from '../ui/sheets-on-title';
 import { Combat } from './combat';
 import { DUNGEON_SPAWNS } from './data/dungeon-spawns';
 import { kitIds, progress, tonicOf, wellGeared } from './data/kit';
@@ -75,6 +76,7 @@ import { SetBack } from './setback';
 import { harm } from './setback-logic';
 import { Unstuck } from './unstuck';
 import { Wardrobe } from './wardrobe';
+import { seenOn } from './data/wants';
 import { bringGangs, bringLookout, rankFoes } from '../chars/folk/foe';
 import { bringTown } from '../chars/folk/town';
 import { bringLeaders } from '../chars/folk/leaders';
@@ -235,6 +237,8 @@ export class Game {
     /** One of those who ride is here. Nobody, until it is known who. */
     let someone: Promise<unknown> | undefined;
     void entry?.answer.then(() => (answered = true));
+    // (while the title waits, the browser writes its own programs for what will slide and fade in play)
+    if (entry) void sheetsOnTitle(ui, () => answered).catch((e) => console.warn('sheets on the title:', e));
     // One build switch returns the ride to complete packs and original textures.
     const stageRide = !!entry && import.meta.env.PROD && import.meta.env.VITE_RIDE_STAGING !== '0';
     const lamps = loadPacks(undefined, stageRide, ['lamps']);
@@ -656,9 +660,7 @@ export class Game {
     // (then what the lens turns to next, and what the first picture leaves to the second: the shade in corners, the light meter)
     const made = firsts();
     if (made) made.room = () => g.room();
-    // (and the browser's own programs for the map, the bags and the rest of the sheets, meanwhile)
-    // (the sheets' rehearsal, hud.rehearse(), waits for the version that reaches them all at full size: ?rehearse)
-    await Promise.all([made?.settle(SETTLE), q.has('rehearse') && hud.rehearse().then(() => performance.mark('boot:rehearsed'))]);
+    await made?.settle(SETTLE);
     g.gfx['draw'](performance.now());
     g.gfx['meter']();
     if (made) made.missed.length = 0;
@@ -851,7 +853,7 @@ export class Game {
     const partner = this.rpg.talkPartner;
     (this.gfx as { portrait?: THREE.Vector3 | null }).portrait = partner ? this.face.copy(partner.pos).setY(partner.pos.y + 1.6) : null;
     this.terrain.cull(this.gfx.camera.position);
-    this.wardrobe.follow(this.player.human, this.state.save.equipped);
+    this.wardrobe.follow(this.player.human, seenOn(this.state.save));
     this.player.human.update?.(dt, this.gfx.camera);
     giveRoles(this.player.human.material, this.horse.body.material, this.player.mode === 'ride', this.mobs.list, this.mobs.focus);
     return dt;

@@ -4,12 +4,11 @@ import { canineBones } from './creaturesCoyote';
 import { sections, sides, tau, type Slice } from './creaturesLod';
 import { PawRig } from './creaturesPaws';
 
-const brown = 0xa65326,
-  liver = 0x753615,
-  cream = 0xffedcf,
-  black = 0x241817;
+/** Its coat, its ears and back, its white, its eyes and nose. */
+export type DogCoat = readonly [coat: Col, back: Col, white: Col, eyes: Col];
+const STREET: DogCoat = [0xa65326, 0x753615, 0xffedcf, 0x241817];
 const { sin } = Math;
-function dogCoat() {
+function dogCoat([brown, liver, cream, black]: DogCoat) {
   const m = new MeshBuilder();
   const fur = (rows: [number, number, number, number, Skin, Col][], n = 10) =>
     hide(
@@ -107,9 +106,9 @@ export class TownDogBody extends PawRig {
   wag = 0;
   tilt = 0;
   hide = 0;
-  constructor() {
+  constructor(coat = STREET) {
     super();
-    this.finish(dogCoat(), canineBones(), 0.85);
+    this.finish(dogCoat(coat), canineBones(), 0.85);
     this.root.name = 'Brasscap dog';
     this.root.scale.setScalar(0.8);
     this.headBone = 2;

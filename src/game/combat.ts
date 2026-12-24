@@ -178,6 +178,11 @@ export class Combat implements System {
   private vm: Viewmodel;
   private readonly cycle = new GunCycle();
   private clips: Record<string, number> = {};
+  /** Every chamber full, and whatever was being loaded is home: a contest begins. */
+  refill(): void {
+    this.clips = {};
+    this.loading = null;
+  }
   private fireCd = 0;
   private bloom = 0;
   /** A reload under way: the plan of it, seconds into it, and rounds already home. */
