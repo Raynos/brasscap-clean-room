@@ -15,6 +15,7 @@
 // It reaches into three's inside (as lean.ts), and wants WebGPU: a draw there can begin at any
 // instance. Elsewhere every piece is drawn on its own as before (`?nobunch` too).
 import * as THREE from 'three';
+import { tier } from '../base/tier';
 import { SUN_DIR } from './atmosphere';
 import { roomsAt } from './shadows';
 
@@ -209,10 +210,6 @@ interface Item {
  * (A phone's chip finds what is hidden before it shades anything, whatever the order: one band is enough there.)
  */
 const BANDS = [25, 80, Infinity];
-/** What is different on a phone; base/gfx.ts says which tier it is. */
-export const small = { on: false };
-/** On a phone a loose thing that is fewer dots high than this is not drawn. */
-const DOTS = 3;
 
 let on = false;
 /** Whether pieces are drawn in bunches: ask before giving things up that only a draw of its own needs. */
@@ -490,7 +487,7 @@ const TURN = 3;
 
 /** For a map of what moves: whether the picture's view is there to go by. */
 function byView(r: any, scene: THREE.Scene, camera: THREE.Camera): boolean {
-  return small.on && viewed && scene.name === 'Shadow Map / moving' && (camera as THREE.OrthographicCamera).isOrthographicCamera && !r.wholeShadows;
+  return tier.phone && viewed && scene.name === 'Shadow Map / moving' && (camera as THREE.OrthographicCamera).isOrthographicCamera && !r.wholeShadows;
 }
 function noteView(camera: THREE.PerspectiveCamera): void {
   view.setFromProjectionMatrix(_m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth);
@@ -506,6 +503,7 @@ function tells(o: THREE.Mesh): boolean {
   if (!own || !(own.radius > 0)) return true;
   _s.copy(own).applyMatrix4(o.matrixWorld);
   const { center: c, radius } = _s;
+  if (c.distanceTo(eye) - radius > tier.castTo) return false;
   // what is inside four walls the lens is not near throws none that is seen
   // (but a room's own walls and goods, which have their shadows on the floor that is seen through its door)
   if (o.userData.cost !== 'rooms' && roomsAt(c, eye)) return false;
@@ -519,6 +517,43 @@ function tells(o: THREE.Mesh): boolean {
     if (Math.max(n.x * c.x + n.y * c.y + n.z * c.z, n.x * x + n.y * y + n.z * z) + constant < -radius - TURN) return false;
   }
   return true;
+}
+
+// ---- whether anything in the map has moved since it was drawn
+/** What was drawn into the map of what moves the last time, and where it was then. */
+const casts: { o: THREE.Mesh; at: number[] }[] = [];
+let casting = 0;
+/** Less than the breadth of a dot of the map, m. */
+const STIR = 0.02;
+const BONES = 8;
+/** Where `o` is, as a few numbers: of a body some of its bones. */
+function whereabouts(o: THREE.Mesh, out: number[]): number {
+  let n = 0;
+  const { bones } = (o as THREE.SkinnedMesh).skeleton ?? {};
+  if (bones) {
+    for (let i = 0; i < BONES; i++) {
+      const e = bones[Math.floor((i * (bones.length - 1)) / (BONES - 1))]!.matrixWorld.elements;
+      for (let k = 12; k < 15; k++) out[n++] = e[k]!;
+    }
+  } else {
+    const e = o.matrixWorld.elements;
+    for (let k = 12; k < 15; k++) out[n++] = e[k]!;
+    for (let k = 0; k < 3; k++) (out[n++] = e[k]!), (out[n++] = e[8 + k]!);
+    const im = o as unknown as THREE.InstancedMesh;
+    if (im.isInstancedMesh) (out[n++] = im.count), (out[n++] = im.instanceMatrix.version);
+  }
+  return n;
+}
+const now: number[] = [];
+/** Whether anything that is in the map of what moves has moved by so much as shows, since that was drawn. */
+export function stirred(): boolean {
+  if (!on) return true;
+  for (let i = 0; i < casting; i++) {
+    const { o, at } = casts[i]!;
+    const n = whereabouts(o, now);
+    for (let k = 0; k < n; k++) if (Math.abs(now[k]! - at[k]!) > STIR) return true;
+  }
+  return false;
 }
 
 const box = new THREE.Frustum();
@@ -572,11 +607,12 @@ function gather(list: Item[], depth: number, shadow: boolean, r: any, scene: THR
   const id = ++pass;
   if (!depth) sweep();
   const moving = shadow && byView(r, scene, camera);
+  if (moving) casting = 0;
   if (moving) box.setFromProjectionMatrix(_m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth);
   // (the picture itself, whose view has just been noted)
-  const seen = small.on && !shadow && depth === picture && (camera as THREE.PerspectiveCamera).isPerspectiveCamera;
+  const seen = tier.phone && !shadow && depth === picture && (camera as THREE.PerspectiveCamera).isPerspectiveCamera;
   // (what `it.z` is divided by for a thing's height in dots)
-  const dots = seen ? camera.projectionMatrix.elements[5]! * (r._currentRenderContext?.height ?? 0) : 0;
+  const dots = seen && tier.dots ? camera.projectionMatrix.elements[5]! * (r._currentRenderContext?.height ?? 0) : 0;
   for (let i = 0; i < list.length; i++) {
     const it = list[i]!;
     const o = it.object;
@@ -588,6 +624,11 @@ function gather(list: Item[], depth: number, shadow: boolean, r: any, scene: THR
     }
     if (shadow && (!o.castShadow || (moving && (outside(o, it.material, box) || !tells(o))))) continue;
     if (seen && outside(o, it.material, view)) continue;
+    if (moving && tier.castsRest) {
+      const c = (casts[casting++] ??= { o, at: [] });
+      c.o = o;
+      whereabouts(o, c.at);
+    }
     let s: Stand;
     let from = 0;
     let base = 0;
@@ -604,7 +645,7 @@ function gather(list: Item[], depth: number, shadow: boolean, r: any, scene: THR
         if (!copies) continue;
         seat.of.putMany(seat, (o as unknown as THREE.InstancedMesh).instanceMatrix);
       } else {
-        if (dots && it.geometry.boundingSphere && it.geometry.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis() * dots < DOTS * it.z) continue;
+        if (dots && it.geometry.boundingSphere && it.geometry.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis() * dots < tier.dots * it.z) continue;
         seat.of.put(seat, o.matrixWorld);
       }
       s = seat.of.stand(depth);
@@ -622,8 +663,7 @@ function gather(list: Item[], depth: number, shadow: boolean, r: any, scene: THR
       // it may choose its stretch by who is looking (world/blocks.ts `banded`)
       o.onBeforeRender(r, scene, camera, it.geometry, it.material, null as never);
       let band = 0;
-      // (a phone's chip finds what is hidden before it shades anything, whatever the order: one band does there)
-      if (!shadow && !small.on) while (it.z > BANDS[band]!) band++;
+      if (!shadow && tier.nearFirst) while (it.z > BANDS[band]!) band++;
       s = standFor(b, depth * BANDS.length + band, w.geo, it.material);
     }
     const range = it.geometry.drawRange;

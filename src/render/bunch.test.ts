@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { MeshStandardNodeMaterial } from 'three/webgpu';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Blocks, piece } from '../world/blocks';
-import { bunching, drawInBunches, drawnAs, small, type Bunched, type Shared } from './bunch';
+import { bunching, drawInBunches, drawnAs, stirred, type Bunched, type Shared } from './bunch';
+import { setTier, tier } from '../base/tier';
 import { ROOFED } from './shadows';
 
 type Drawn = { mesh: THREE.Mesh; runs: number[] };
@@ -492,14 +493,14 @@ describe.each([1, 2])('on a phone, the picture %i deep', (deep) => {
     return drawn.flatMap(({ runs }) => runs.filter((_, i) => i % 5 === 1)).reduce((a, c) => a + c, 0);
   };
   beforeAll(() => {
-    small.on = true;
+    setTier(true);
     renderer._callDepth = deep;
     (renderer as unknown as { _currentRenderContext: object })._currentRenderContext = { height: 874 };
     look.updateMatrixWorld();
     look.updateProjectionMatrix();
   });
   afterAll(() => {
-    small.on = false;
+    setTier(false);
     renderer._callDepth = 0;
     ROOFED.length = 0;
   });
@@ -513,9 +514,9 @@ describe.each([1, 2])('on a phone, the picture %i deep', (deep) => {
   it('leaves out a loose thing under three dots high, and only there', () => {
     const [near, far] = [thing(0, 0, -20), thing(0, 0, -900)];
     expect(shown([near, far], look, {})).toBe(1);
-    small.on = false;
+    tier.dots = 0;
     expect(shown([near, far], look, {})).toBe(2);
-    small.on = true;
+    tier.dots = 3;
   });
 
   it('leaves out a rigid thing out of the picture that says it is never to be asked, unless its shape changes', () => {
@@ -542,11 +543,24 @@ describe.each([1, 2])('on a phone, the picture %i deep', (deep) => {
     const ahead = thing(0, 0, -20);
     const behind = thing(0, 0, 60);
     // out of the picture on the sun's side: its shadow falls into it
-    const west = thing(-16, 0, -20);
+    const west = thing(-10, 0, -14);
     const east = thing(40, 0, -20);
     expect([ahead, behind, west, east].map((o) => shown([o], sun, moving))).toEqual([1, 0, 1, 0]);
     // the kept map, which outlasts the view, has them all
     expect(shown([ahead, behind, west, east], sun, { ...moving, name: 'Shadow Map / still' })).toBe(4);
+    // too far off for a shadow to be made out: the blot under it does
+    expect(shown([thing(0, 0, -24)], sun, moving)).toBe(0);
+    // it is drawn again only when something in it has moved by so much as shows
+    shown([ahead], sun, moving);
+    expect(stirred()).toBe(false);
+    ahead.position.y = 0.01;
+    ahead.updateMatrixWorld();
+    expect(stirred()).toBe(false);
+    ahead.position.y = 0.05;
+    ahead.updateMatrixWorld();
+    expect(stirred()).toBe(true);
+    ahead.position.y = 0;
+    ahead.updateMatrixWorld();
     // in a room the lens is not near: none; from its door: yes
     ROOFED.push({ mid: new THREE.Vector3(0, 0, -20), half: new THREE.Vector3(4, 3, 4) });
     expect(shown([ahead], sun, moving)).toBe(0);
