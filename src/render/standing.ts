@@ -8,7 +8,10 @@
 //
 // A body's bones are never drawn either, only what is held in a hand or worn on a head: of some seventy to a body three
 // asks each one in every pass. Here a body's first bone knows what hangs on any of them.
-import { Object3D } from 'three';
+//
+// Of the rest nearly all the time went on asking things of some fifty makes what they are (a group? a light? a mesh?). What
+// never changes of the answer is kept in a `Look`, all of one make (as places.ts keeps where they are).
+import { Object3D, Vector4 } from 'three';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -36,6 +39,27 @@ const groups: Standing[] = [];
 /** Goes up when something is hung on a bone or taken off one. */
 let hung = 0;
 let minded = false;
+
+/** What a thing is, for a pass: nothing to draw itself, a group, something with a shape, or what three has its own way with. */
+const NONE = 0;
+const GROUP = 1;
+const SHAPE = 2;
+const OTHER = 3;
+class Look {
+  readonly kind: number;
+  readonly bone: boolean;
+  /** the list `kids` was made from, and how long it was; -1: make it again */
+  list: Object3D[] | null = null;
+  count = -1;
+  kids: Look[] = [];
+  constructor(readonly o: any) {
+    this.bone = o.isBone === true;
+    if (o.isLOD || o.isLight || o.isSprite || o.isLineLoop || o.isBundleGroup || o.isClippingGroup) this.kind = OTHER;
+    else this.kind = o.isGroup ? GROUP : o.isMesh || o.isLine || o.isPoints ? SHAPE : NONE;
+  }
+}
+const lookOf = (o: any): Look => (o.keptLook ??= new Look(o));
+const _z = new Vector4();
 /** What hangs on a bone and those below it, and the bones it hangs by. */
 interface Hung {
   at: number;
@@ -55,6 +79,7 @@ function mindBones(): void {
     const own = all[way];
     all[way] = function (this: any, ...a: any[]) {
       if (this.isBone === true) hung++;
+      if (this.keptLook !== undefined) this.keptLook.count = -1;
       return own.apply(this, a);
     };
   }
@@ -131,22 +156,61 @@ export function shortLists(renderer: any, scene: Object3D): void {
   if (line.project) {
     mindBones();
     const project = line.project;
+    const show = (k: Look, camera: any, order: number, list: any, clip: any): void => {
+      const o = k.o;
+      if (o.visible === false) return;
+      if (k.kind === OTHER) return project.call(line, o, camera, order, list, clip);
+      if (k.bone) {
+        const h: Hung = (o.hung ??= { at: -1, things: [] });
+        if (h.at !== hung) {
+          h.at = hung;
+          h.things.length = 0;
+          gather(o, [], h.things);
+        }
+        next: for (let i = 0; i < h.things.length; i++) {
+          const { o: thing, by } = h.things[i]!;
+          // (most of what hangs on a body is put away)
+          if (!thing.visible) continue;
+          for (let n = 0; n < by.length; n++) if (!by[n]!.visible) continue next;
+          show(lookOf(thing), camera, order, list, clip);
+        }
+        return;
+      }
+      if (k.kind !== NONE && (o.layers.mask & camera.layers.mask) !== 0) {
+        if (k.kind === GROUP) order = o.renderOrder;
+        else if (line.isCulled(o, camera) === false) {
+          const { geometry, material } = o;
+          if (line.renderer.sortObjects === true) {
+            if (geometry.boundingSphere === null) geometry.computeBoundingSphere();
+            _z.copy(geometry.boundingSphere.center).applyMatrix4(o.matrixWorld).applyMatrix4(line._projScreenMatrix);
+          }
+          if (Array.isArray(material)) {
+            for (const part of geometry.groups) {
+              const m = material[part.materialIndex];
+              if (m && m.visible) line.pushRenderItem(list, o, geometry, m, order, _z.z, part, clip);
+            }
+          } else if (material.visible) line.pushRenderItem(list, o, geometry, material, order, _z.z, null, clip);
+        }
+      }
+      const { children } = o;
+      const n = children.length;
+      if (!n) return;
+      // (a short list is another in every pass)
+      if (o.standing !== undefined) {
+        for (let i = 0; i < n; i++) show(lookOf(children[i]), camera, order, list, clip);
+        return;
+      }
+      if (k.list !== children || k.count !== n) {
+        k.list = children;
+        k.count = n;
+        k.kids = children.map(lookOf);
+      }
+      const { kids } = k;
+      for (let i = 0; i < n; i++) show(kids[i]!, camera, order, list, clip);
+    };
     line.project = function (o: any, camera: any, order: any, list: any, clip: any) {
-      if (o.isBone !== true || !walks.on) return project.call(this, o, camera, order, list, clip);
-      if (!o.visible) return;
-      const h: Hung = (o.hung ??= { at: -1, things: [] });
-      if (h.at !== hung) {
-        h.at = hung;
-        h.things.length = 0;
-        gather(o, [], h.things);
-      }
-      next: for (let i = 0; i < h.things.length; i++) {
-        const { o: thing, by } = h.things[i]!;
-        // (most of what hangs on a body is put away)
-        if (!thing.visible) continue;
-        for (let k = 0; k < by.length; k++) if (!by[k]!.visible) continue next;
-        this.project(thing, camera, order, list, clip);
-      }
+      if (walks.on) show(lookOf(o), camera, order, list, clip);
+      else project.call(this, o, camera, order, list, clip);
     };
   }
   const finish = line.finishRenderList;
