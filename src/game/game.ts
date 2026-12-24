@@ -29,7 +29,7 @@ import { PlantLens } from './lens';
 import { layFirst, laySamples } from './samples';
 import { Combat } from './combat';
 import { DUNGEON_SPAWNS } from './data/dungeon-spawns';
-import { kitIds, progress, wellGeared } from './data/kit';
+import { kitIds, progress, tonicOf, wellGeared } from './data/kit';
 import { SPAWNS } from './data/spawns';
 import { Extras } from './extras';
 import { Mobs } from './mobs/mobs';
@@ -404,7 +404,7 @@ export class Game {
         g.state.equip(id);
       }
       g.state.giveItem('dynamite_stick', 12);
-      g.state.giveItem('tonic_small', 5);
+      g.state.giveItem(tonicOf(level), 5);
       g.state.addMoney(Math.max(250, Math.round(progress().money[level] ?? 0)));
     }
     if (q.has('lvl') || q.has('gear')) g.state.revive(1);
