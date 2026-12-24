@@ -8,6 +8,7 @@ import type { Humanoid } from '../humanoid';
 import type { HumanLook } from '../humanoid';
 import { castsDynamic } from '../../render/shadows';
 import { buildWeapon } from '../weapons';
+import { placeNow } from '../../render/places';
 import { Face, slackAt, Soft } from './face';
 import { changes, choice, joined, loadGear, sources, type GearFile, type Worn } from './gear';
 import { prepareGrain } from './grain';
@@ -409,7 +410,7 @@ export class Folk implements Humanoid {
       return;
     }
     const head = this.rig.bones[B.head]!;
-    this.root.updateWorldMatrix(true, true);
+    placeNow(this.root);
     const carrying = this.holds && !this.root.userData.drawing;
     this.hang?.update(dt, this.root, this.holds && (!carrying || this.sockets.handR.userData.gripCurl !== undefined));
     if (this.heard !== lips.n) {
