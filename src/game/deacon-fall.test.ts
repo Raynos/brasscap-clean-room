@@ -94,6 +94,27 @@ describe("the Deacon's last bell", () => {
     ring();
     expect(m.openT).toBeCloseTo(FALL.listens, 1);
   });
+  it('the bell in the pool is solid while it lies there, and a bullet that stops at it rings it', () => {
+    const middle = (fall as unknown as { gong: { pos: THREE.Vector3; deep: number } }).gong;
+    const across = (): number => {
+      a.g.physics.step();
+      return a.g.physics.raycast(middle.pos.clone().add(new THREE.Vector3(0, 0, 5)), new THREE.Vector3(0, 0, -1), 5)?.dist ?? 99;
+    };
+    const solid = (): boolean => (fall as unknown as { solid: { isEnabled(): boolean } | null }).solid?.isEnabled() ?? false;
+    expect(solid()).toBe(false);
+    run(0.2);
+    hit(m.maxHp * 5);
+    run(8);
+    expect(solid()).toBe(true);
+    const face = across();
+    expect(face).toBeLessThan(4.7);
+    // (a bullet rings a gong whose middle is no further behind its face than this)
+    expect(5 - face).toBeLessThan(middle.deep);
+    // (and it goes with the bell when he is met in the nave again)
+    a.clear();
+    run(0.1);
+    expect(solid()).toBe(false);
+  });
   it('waits till they stand at the bottom, and the fall costs nothing', () => {
     run(0.2);
     hit(m.maxHp * 5);
