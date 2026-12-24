@@ -74,7 +74,7 @@ Still open there:
 - `long.mjs`, `phone.mjs`. "Ride" was measured on foot when he had not mounted. Now it stops. Not seen to fail.
 - `long.mjs`, `leak.mjs`. A tour of no camps showed no growth. Now five at least. Not seen to fail.
 - `still.mjs`. Printed "3 differ" and ended 0; a part with nothing to try said "all the same". Now ends 1, and a port that another build has is refused. Seen: with a change that changes nothing, 1; as it is, "all the same, 4 looks", 0.
-- `sound.mjs`. "No sound", "the rule is off, the rest proves nothing" and no Continue all ended 0. Now 1. Seen: with the ear stopped, NOT HEARD and 1.
+- `sound.mjs`. "No sound", "the rule is off, the rest proves nothing" and no Continue all ended 0. Now 1. Seen: with the ear stopped, NOT HEARD and 1; as it is, heard in 34 of 35 looks, 0.
 - `first-lit.mjs`, `profile.mjs`, `chipcost.mjs`, `chippair.mjs`, `govlive.mjs`. Gave a time or a cost when the screen was never seen dark, no frame ran, the chip had no clock, or he was not in play. Now refused. Not seen to fail.
 - `tools/bots/reload.mjs`. Always ended 0, whatever it found. Now 1 if there is anything to look at or no save was loaded. Seen: with no saves, 1; with a good one, 0. A bad save not seen to fail.
 - `tools/budget.sh`. A view that could not be measured was left out, and so under every ceiling. Now ends 1. Not seen to fail.
