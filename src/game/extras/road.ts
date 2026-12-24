@@ -172,7 +172,9 @@ export class Road {
         enabled: () => !!it.person && !it.person.done && this.open(r) && this.calm(),
         use: () => {
           const said = (p.by && p.lines[String(g.state.getFlag(p.by) ?? '')]) || p.lines['']!;
-          g.rpg.panels.openAside(p.name, said.map((id) => ({ id, text: scriptLine(id).text })), this.answers(it, p.choices));
+          // (who kneels only looks round)
+          const kneels = p.clip === 'dazed';
+          g.rpg.aside(p.name, said.map((id) => ({ id, text: scriptLine(id).text })), this.answers(it, p.choices), kneels ? { pos: it.at, yaw: it.person!.human.root.rotation.y, low: true } : { pos: it.at });
         },
       });
     } else if (p.t === 'ambush' && p.open === 'dead') {

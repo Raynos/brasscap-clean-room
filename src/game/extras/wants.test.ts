@@ -34,7 +34,7 @@ function around(state: PlayerState, x: number, z: number) {
     state, player, time: 0, train: { tune: null }, rides: { lifts: [] }, mobs: { inCombat: 0 },
     horse: { present: false, mounted: false, body: { root: new THREE.Group(), update: () => undefined }, become(body: object) { this.body = body as never; } }, sound: { cue: () => undefined }, gfx: { scene },
     terrain: { heightAt: () => 250 }, physics: { addBox: () => { const c = {}; solids.add(c); return c; }, drop: (c: object) => solids.delete(c), groundY: () => 250 },
-    rpg: { interact: { add: () => undefined }, panels: { prepare: () => undefined }, npcs: { list: [] } }, uiSystems: [], world: { dresser: { propMat: new THREE.MeshBasicMaterial() } },
+    rpg: { interact: { add: () => undefined }, panels: {}, npcs: { list: [] } }, uiSystems: [], world: { dresser: { propMat: new THREE.MeshBasicMaterial() } },
   } as unknown as Game;
   return { g, player, solids, bought: () => scene.children.filter((o) => o.name === 'bought') as THREE.Mesh[] };
 }
