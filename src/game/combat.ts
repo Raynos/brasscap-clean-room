@@ -116,6 +116,8 @@ export interface Gong {
   pos: THREE.Vector3;
   radius: number;
   struck: () => void;
+  /** How far behind its own face its middle lies (m), for one that is solid: a bullet stops at the face. */
+  deep?: number;
 }
 
 export class Combat implements System {
@@ -1118,7 +1120,7 @@ export class Combat implements System {
       for (const q of [...this.gongs.values()]) {
         _a.subVectors(q.pos, eye);
         const on = _a.dot(dir);
-        if (on > 0 && on < end + 0.3 && _a.lengthSq() - on * on < q.radius * q.radius) q.struck();
+        if (on > 0 && on < end + (q.deep ?? 0.3) && _a.lengthSq() - on * on < q.radius * q.radius) q.struck();
       }
       _c.copy(eye).addScaledVector(dir, end);
       if (i < 5) g.vfx.tracer(muzzle, _c, special ? 0.05 : 0.028, special ? [8, 6, 3] : [6, 4.2, 2], true);

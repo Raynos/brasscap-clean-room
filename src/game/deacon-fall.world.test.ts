@@ -28,6 +28,8 @@ describe.skipIf(!hasBake())('the way down the well', () => {
       let down: { enabled?: () => boolean; use: () => void } | undefined;
       const g = {
         player: pl,
+        physics: w.physics,
+        world: { dresser: { hinges: { show() {} } } },
         cam: { yaw: 0 },
         state: { getFlag: () => 0 },
         mobs: { list: [m], markAt: new Map() },
@@ -35,6 +37,7 @@ describe.skipIf(!hasBake())('the way down the well', () => {
       };
       const fall = new DeaconFall(g as unknown as Game, { stop() {} });
       fall.state = 'below';
+      (fall as unknown as { show(on: boolean): void }).show(true); // the bell is in the pool, and solid
       pl.teleport(x, MISSION.top + 0.1, z);
       const run = (secs: number, done?: () => boolean): number => {
         let t = 0;

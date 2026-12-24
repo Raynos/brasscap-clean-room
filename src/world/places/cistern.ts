@@ -10,7 +10,7 @@ import { hash1 } from '../../core/noise';
 import type { Dresser } from '../dress';
 import type { Hinges } from '../hinges';
 import { MISSION, OCULUS, room } from '../mission';
-import { BELL, WELL_BROKEN, WELL_WHOLE, brassBell } from '../mission-bell';
+import { BELL, WELL_BROKEN, WELL_WHOLE, brassBell, lyingBell } from '../mission-bell';
 import { IRON_DARK, hoop, mbox, rope, type V3 } from '../props/joinery';
 import { turned } from './furniture';
 import { BRASS, CLOTH, STONE, STONE_D, STONE_L, TIMBER, TORCH, candle } from './mission';
@@ -325,7 +325,8 @@ function hanging(m: MeshBuilder, y: number, z: number): void {
 /** Fallen through the roof and lying in the pool, its mouth to the south-east, with what came down with it. */
 function fallen(m: MeshBuilder): void {
   // (on its side, the crown sunk lower than the lip)
-  m.push().translate(-0.1, 0.8, -0.1).rotate(0, -0.35, 0).rotate(0, 0, Math.PI / 2 + 0.15).translate(0, -0.95, 0);
+  m.push();
+  m.setMatrix(m.matrix().clone().multiply(lyingBell()));
   brassBell(m);
   m.pop();
   // its rope, come down after it: off the crown, across the water and over the stones
