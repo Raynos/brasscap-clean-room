@@ -2593,7 +2593,13 @@ function trailHeads(d: Dresser, keep: KeepOut[]): void {
     m.cyl(0.9, 2.3, 3.2, -1.4, 0.07, 0.07, 6, IRON, 0.4);
     // a wreath left against the post by someone going through
     const lay = d.lie(7.4, 244.6, 0, g.heightAt(7.4, 244.6))(-2.6, 2.5, 0.2);
-    for (let k = 0; k < 8; k++) m.blob(-2.6 + Math.cos(k * 0.79) * 0.28, lay + 0.36 + Math.sin(k * 0.79) * 0.28, 2.5, 0.09, 0.09, 0.06, 4, 2, k % 3 ? 0x4f6b54 : 0xd8ccb4, 0);
+    m.push().translate(-2.6, lay + 0.33, 2.5);
+    const ring = (k: number): V3 => [Math.cos((k * Math.PI) / 6) * 0.28, Math.sin((k * Math.PI) / 6) * 0.28, 0];
+    for (let k = 0; k < 12; k++) {
+      m.rod(ring(k), ring(k + 1), 0.05, 0.05, 5, shade(0x4f6b54, k % 2 ? 0.7 : 0.85), 0);
+      m.blob(...ring(k), 0.09, 0.085, 0.07, 5, 2, k % 3 ? shade(0x4f6b54, 0.8 + 0.3 * hash1(k * 3.1)) : 0xd8ccb4, 0);
+    }
+    m.pop();
   });
   keep.push({ x: 3.4, z: 250.5, r: 0, hx: 1.4, hz: 4.8, yaw: 0 });
   keep.push({ x: 7.4, z: 243.6, r: 2.4 });

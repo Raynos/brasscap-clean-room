@@ -7,7 +7,7 @@ beforeAll(() => {
   vi.stubGlobal('location', { search: '' }); // (horse.ts reads its cheat switch there)
 });
 
-it('put down somewhere else, the mare is not held by a rear from where she was', async () => {
+it('put down somewhere else, the mare starts afresh: no rear holds her, no wall from before turns her', async () => {
   const ph = await Physics.create();
   ph.addBox(new THREE.Vector3(0, 249.5, 0), new THREE.Vector3(60, 0.5, 60));
   ph.step();
@@ -19,6 +19,10 @@ it('put down somewhere else, the mare is not held by a rear from where she was',
   };
   const fresh = run();
   expect(fresh).toBeGreaterThan(1);
-  (mare.horse as unknown as { rear(): void }).rear();
+  const her = mare.horse as unknown as { rear(): void; veerT: number; veerBy: number; lean: number };
+  her.rear();
+  her.veerT = 5;
+  her.veerBy = 120;
+  her.lean = 5;
   expect(run()).toBeCloseTo(fresh, 1);
 });
