@@ -38,6 +38,16 @@ function emittedCues(): string[] {
 }
 
 describe('cue resolution', () => {
+  it('a ball is heard to land after the shot, and the one that kills after that', () => {
+    const [hit, head, kill] = ['hit_bullet', 'hit_head', 'kill_shot'].map((c) => resolveCue(c)!);
+    expect(hit!.delay).toBeGreaterThan(0.04);
+    expect(head!.delay).toBe(hit!.delay);
+    expect(kill!.delay).toBeGreaterThan(hit!.delay!);
+    expect(kill!.delay).toBeLessThan(0.15);
+    // a blade is its own report: at once
+    expect(resolveCue('hit_blade')!.delay).toBeUndefined();
+  });
+
   it('finds the cues the game emits', () => {
     const cues = emittedCues();
     for (const c of ['draw', 'holster', 'swing', 'swing_heavy', 'hit_blade', 'hit_heavy', 'reload_open', 'load_round', 'shot_revolvers', 'coin', 'enemy_shot', 'explosion']) {
@@ -119,7 +129,8 @@ describe('music state', () => {
     expect(m({ combat: true, riding: true })).toBe('train');
     expect(m({ combat: true, boss: true, bossId: 'boss_deacon' })).toBe('flock');
     expect(m({ combat: true, boss: true, bossId: 'boss_silver_queen', story: 'count' })).toBe('queen');
-    expect(m({ combat: true, boss: true, bossId: 'boss_ma_hobb' })).toBe('boss');
+    for (const bossId of ['boss_ma_hobb', 'boss_old_thunder', 'elite_lariat_lou']) expect(m({ combat: true, boss: true, bossId })).toBe('thunder_fight');
+    expect(m({ combat: true, boss: true, bossId: 'boss_hanged_judge' })).toBe('boss');
     expect(m({ story: 'run', combat: true, overhead: 60 })).toBe('run');
     expect(m({ prev: 'queen', sinceCombat: 2 })).toBe('queen');
     // the main theme: over the place, under a fight

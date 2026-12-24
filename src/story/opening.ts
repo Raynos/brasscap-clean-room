@@ -3,6 +3,7 @@
 // It is the real train on the real loop, held at one speed with its own crew
 // kept off. Until the hand on the cord has been seen nobody dies and nobody
 // leaves: a fall is caught. Then Bess, the river, and Sato's bank.
+import { ease } from '../game/frames';
 import { comesOn } from '../chars/folk/cast';
 import * as THREE from 'three';
 import { disposeTree, retire } from '../render/dispose';
@@ -204,7 +205,7 @@ export class Opening {
     const pl = g.player;
     const dark =g.world.rail.kindAt(g.train.s - 30) === 'tunnel' && !this.wet;
     const want = dark ? 1 : 0;
-    this.boring += (want - this.boring) * 0.06;
+    this.boring += (want - this.boring) * ease(0.06, this.g.realDt);
     const yaw = (g.train.riding ?? g.train.loco).yaw;
     const cam = g.gfx.camera.position;
     const [rim, fill] = this.bore as [PointLight, PointLight];

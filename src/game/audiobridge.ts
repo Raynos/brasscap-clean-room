@@ -2,6 +2,7 @@
 // the procedural audio engine (src/audio), and drives the listener, music
 // state, ambience beds, positioned loops (river, campfires) and the
 // low-health heartbeat from where the player is.
+import { ease } from './frames';
 import * as THREE from 'three';
 import { audio, SFX_NAMES, type LoopHandle, type LoopName, type MusicState, type SfxName } from '../audio';
 import { bus, type V3 } from '../core/events';
@@ -29,6 +30,8 @@ export interface CueSpec {
   name: SfxName;
   vol?: number;
   pitch?: number;
+  /** Seconds after it is asked for. */
+  delay?: number;
 }
 export type CueEntry = SfxName | SfxName[] | CueSpec;
 
@@ -37,6 +40,7 @@ export interface Resolved {
   name: SfxName;
   vol: number;
   pitch: number;
+  delay?: number;
 }
 
 const SFX = new Set<string>(SFX_NAMES);
@@ -53,8 +57,10 @@ export const CUES: Record<string, CueEntry> = {
   hit_heavy: 'hit_blunt',
   // guns (shot_${cls}: the class is 'revolvers', the sound 'shot_revolver')
   shot_revolvers: 'shot_revolver',
-  hit_bullet: 'impact_flesh',
-  hit_head: { name: 'impact_flesh', pitch: 1.3, vol: 1.25 },
+  // (a moment after the shot, in its tail: on the same instant the report hid them. The one that puts a man down has weight.)
+  hit_bullet: { name: 'impact_flesh', vol: 1.15, delay: 0.06 },
+  hit_head: { name: 'impact_flesh', pitch: 1.3, vol: 1.35, delay: 0.06 },
+  kill_shot: { name: 'hit_blunt', pitch: 0.72, vol: 0.85, delay: 0.11 },
   enemy_shot: { name: 'shot_revolver', vol: 0.85 },
   // abilities & items
   skill: { name: 'swing_heavy', pitch: 1.35, vol: 0.8 },
@@ -82,7 +88,7 @@ export const missingCues = new Set<string>();
 function pickEntry(e: CueEntry): Resolved {
   if (typeof e === 'string') return { name: e, vol: 1, pitch: 1 };
   if (Array.isArray(e)) return { name: e[Math.floor(Math.random() * e.length)]!, vol: 1, pitch: 1 };
-  return { name: e.name, vol: e.vol ?? 1, pitch: e.pitch ?? 1 };
+  return { name: e.name, vol: e.vol ?? 1, pitch: e.pitch ?? 1, delay: e.delay };
 }
 
 /**
@@ -161,7 +167,9 @@ export interface MusicInputs {
 }
 
 /** Bosses with a track of their own. Boiler Bess has the train's. */
-const THEIRS: Record<string, MusicState> = { boss_deacon: 'flock', boss_crowe: 'tinplate', boss_silver_queen: 'queen', boss_old_thunder: 'queen', boss_bess: 'train' };
+const THEIRS: Record<string, MusicState> = { boss_deacon: 'flock', boss_crowe: 'tinplate', boss_silver_queen: 'queen', boss_bess: 'train',
+  // (they had none of their own: the Queen's was lent to one, the raiders' to the others)
+  boss_old_thunder: 'thunder_fight', boss_ma_hobb: 'thunder_fight', elite_lariat_lou: 'thunder_fight' };
 /** Who has pieces of music of their own for the turn and the end of the fight: the pack they are in (tools/audio/stings.py). */
 export const PIECES: Record<string, string> = {
   boss_old_thunder: 'boss_thunder', boss_ma_hobb: 'boss_hobb', elite_lariat_lou: 'boss_lou', boss_bess: 'boss_bess',
@@ -367,11 +375,11 @@ export class AudioBridge implements System {
     if (name === 'death' && !pos) r.pitch *= OWN_CRY[Number(g.state.getFlag('drifter') ?? 0)] ?? 1;
     // the bullet / blade landed: tin men clang instead of thud
     const tin = nowSec() - this.lastHit.at < 0.1 && this.lastHit.armored;
-    if (name === 'hit_bullet' && tin) {
+    if ((name === 'hit_bullet' || name === 'hit_head') && tin) {
       r.name = 'impact_tin';
-      if (Math.random() < 0.3) this.play('ricochet', { vol: 0.5, delay: 0.05 });
+      if (Math.random() < 0.3) this.play('ricochet', { vol: 0.5, delay: 0.1 });
     } else if ((name === 'hit_blade' || name === 'hit_heavy') && tin) this.play('impact_tin', { vol: 0.6 });
-    this.play(r.name, { pos, vol: r.vol * vol, pitch: r.pitch });
+    this.play(r.name, { pos, vol: r.vol * vol, pitch: r.pitch, delay: r.delay });
     if (name === 'enemy_shot' && pos) this.whiz(pos);
   }
 
@@ -718,8 +726,8 @@ export class AudioBridge implements System {
     r.level = worldIn(this.scene.id, this.scene.t);
     const rail = g.world.rail;
     const in_ = r.riding && rail.kindAt(tr.s - car.off) === 'tunnel' ? 1 : 0;
-    r.bore += (in_ - r.bore) * 0.12;
-    r.hid += ((rail.kindAt(tr.s) === 'tunnel' ? 1 : 0) - r.hid) * 0.08;
+    r.bore += (in_ - r.bore) * ease(0.12, g.realDt);
+    r.hid += ((rail.kindAt(tr.s) === 'tunnel' ? 1 : 0) - r.hid) * ease(0.08, g.realDt);
     const up = g.player.pos.y - car.pos.y;
     r.open = up > 3 || car.model.kind === 'flatcar' ? 1 : car.model.kind === 'coach' ? 0.25 : 0.7;
     return r;
