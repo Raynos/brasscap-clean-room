@@ -22,8 +22,9 @@ let hush = (): void => {};
 // (before any other code is sent for: it is small, and three seconds of a slow phone's work are done in it meanwhile)
 const surfaces = entry && prepareSurfaces();
 const painted = entry ? new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))) : Promise.resolve();
-// (what is looked at comes before what is not: the code waits for the title's picture, a second on a slow line, and no longer)
-const seen = entry ? Promise.race([entry.screen.drawn, new Promise<void>((r) => setTimeout(r, 1500))]) : undefined;
+// (what is looked at comes before what is not: the title's picture and the three faces have the line to themselves for the
+// second they take on a slow one. The code is asked for a moment before their end, so that the line is never idle)
+const seen = entry ? Promise.race([entry.screen.drawn, new Promise<void>((r) => setTimeout(r, 600))]) : undefined;
 const base = Promise.all([painted, seen]).then(async () => {
   performance.mark('boot:paint');
   if (entry) hush = watchLine((share) => entry.screen.wait(LOAD_STAGES[0]!.label, share * LOAD_STAGES[0]!.weight));

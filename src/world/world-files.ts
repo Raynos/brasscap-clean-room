@@ -57,6 +57,8 @@ interface Ground {
   track?: () => Promise<Chunk[]>;
   /** Fetch what `track` unpacks, ahead of it. */
   askTrack?: () => Promise<unknown>;
+  /** The same for `remainder`. */
+  askGround?: () => Promise<unknown>;
   remainder?: () => Promise<Chunk[]>;
 }
 
@@ -129,11 +131,14 @@ export async function loadGround(
     await unpackMesh(chunks, buffers, new Uint8Array(await fetchWorld(name, true)));
     if (stage) settled(chunks);
   };
+  let land: Promise<ArrayBuffer> | undefined;
+  const askLand = () => (land ??= fetchPart('land'));
+  const askGround = async () => void (stage && !complete && (await askLand().catch(() => {})));
   const remainder = async () => {
     if (complete) return away;
     if (stage) {
       try {
-        await unpackRock(away, buffers, new Uint8Array(await fetchPart('land')));
+        await unpackRock(away, buffers, new Uint8Array(await askLand()));
         return away;
       } catch { /* The bake's own file of it, below. */ }
     }
@@ -170,7 +175,7 @@ export async function loadGround(
   const [, { chunks, track, askTrack }] = await Promise.all([maps, start()]);
   onRock?.();
   if (complete) return { manifest, buffers, chunks: all };
-  if (await opening) return { manifest, buffers, chunks, track, askTrack, remainder };
+  if (await opening) return { manifest, buffers, chunks, track, askTrack, askGround, remainder };
   await track?.();
   await remainder();
   return { manifest, buffers, chunks: all };

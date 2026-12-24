@@ -259,7 +259,7 @@ export class Story implements System, Stage {
     if (headsFrom(step)) void headsAhead();
   }
 
-  /** The people of the first ride's two scenes, one after another, on whatever line there is: once the country stands, never before. */
+  /** The people of the first ride's two scenes, one after another, on whatever line there is: once the country's files are here, never before. */
   async bringFirst(scenes = ['hand', 'river']): Promise<void> {
     for (const who of new Set(scenes.flatMap(castOf))) await sendFor([who], this.g.gfx, true);
   }

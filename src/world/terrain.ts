@@ -129,6 +129,8 @@ export class Terrain {
   finishTrack?: () => Promise<void>;
   /** Send for what `finishTrack` builds, before anything else that comes while he rides: the train slows down without it. */
   askTrack?: () => Promise<unknown>;
+  /** Send for what `finishGround` builds. */
+  askGround?: () => Promise<unknown>;
   finishGround?: () => Promise<void>;
 
   private requested?: ReturnType<typeof loadGround>;
@@ -192,8 +194,9 @@ export class Terrain {
 
   async load(onProgress?: (f: number) => void): Promise<void> {
     onProgress?.(0.1);
-    const { manifest: m, buffers, chunks, track, remainder, askTrack } = await (this.requested ?? loadGround());
+    const { manifest: m, buffers, chunks, track, remainder, askTrack, askGround } = await (this.requested ?? loadGround());
     this.askTrack = askTrack;
+    this.askGround = askGround;
     this.requested = undefined;
     this.manifest = m;
     const hBuf = buffers['height.bin']!;

@@ -676,15 +676,18 @@ export class Game {
     g.last = performance.now();
     requestAnimationFrame(g.frame);
     performance.mark('boot:ready');
-    if (g.late) {
-      g.late.seen = true;
-      g.late.begin();
-    }
+    g.late?.shown();
     // (on a slow line the country comes before whoever is in it)
     const stands = arriving?.catch(() => {}) ?? Promise.resolve();
-    // (and whoever is in the scenes this ride ends in come before the far rock: nobody is filmed in a stand-in's body)
-    const filmed = stands.then(() => (g.story.opening.on ? g.story.bringFirst() : undefined)).catch(() => {});
-    if (streamFar) void g.finishLandscape(filmed);
+    // (and whoever is in the scenes this ride ends in come before the far rock: nobody is filmed in a stand-in's body. The
+    // country's files are in when it is known where everything stands; while it is put together, half a minute on a slow
+    // phone, the line is theirs, and the rock's after them)
+    const known = g.late ? placement?.then(() => {}, () => stands) ?? stands : stands;
+    const filmed = known.then(() => (g.story.opening.on ? g.story.bringFirst() : undefined)).catch(() => {});
+    if (streamFar) {
+      void filmed.then(() => g.terrain.askGround?.());
+      void g.finishLandscape(Promise.all([stands, filmed]).then(() => {}));
+    }
     void filmed.then(() => {
       void body?.finishLocks();
       if (staged) void bringGangs();

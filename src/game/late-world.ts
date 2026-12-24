@@ -20,8 +20,11 @@ import { built } from './drawn';
 import type { Game } from './game';
 import { PlantLens } from './lens';
 
-/** The most work between two frames, ms; and while there is no picture yet. */
+/** The most work between two frames, ms, and once the first things of the ride are over: at the end of it, half a minute on, a scene
+ *  and the bank are waiting. And while there is no picture yet. */
 const SLICE = 4;
+const LATER = 7;
+const EASY = 12_000;
 const UNSEEN = 40;
 /** How long the gust takes to blow itself out, s. */
 const LULL = 7;
@@ -37,8 +40,8 @@ export class LateWorld {
   solid = false;
   /** Where everything stands is known: it is being put together. */
   near = false;
-  /** The game is on the screen: no more than a little at a time from now on. */
-  seen = false;
+  private seen = false;
+  private since = Infinity;
   private go!: () => void;
   private readonly leaveGiven = new Promise<void>((r) => (this.go = r));
   /** Pieces still to be let in, once it is there. */
@@ -60,7 +63,7 @@ export class LateWorld {
     const { g, line } = this;
     const { terrain, physics } = g;
     const ground = (x: number, z: number): number => terrain.heightAt(x, z);
-    const slice = (): number => (this.seen ? SLICE : UNSEEN);
+    const slice = (): number => (!this.seen ? UNSEEN : performance.now() - this.since < EASY ? SLICE : LATER);
     const packet = await placement;
     this.near = true;
     performance.mark('boot:worker ready');
@@ -104,6 +107,13 @@ export class LateWorld {
   /** It may be put together: before the first picture, if it was there in time; or else once that is on the screen. */
   begin(): void {
     this.go();
+  }
+
+  /** The game is on the screen: no more than a little at a time from now on. */
+  shown(): void {
+    this.seen = true;
+    this.since = performance.now();
+    this.begin();
   }
 
   /** Every frame, also while the game is stopped. */
