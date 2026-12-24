@@ -56,8 +56,9 @@ mended are the arrow in town, the signpost to the farm, the snakes behind the
 bottles, the wait for the raid, the weak first gun, Continue after the train,
 the nameless start and the second Kenji. Not mended on 5390: the camera with a
 living enemy beside or behind me (1), and the air beside the red boxcar (4).
-The lead has mended the turn from a roof to the man below since; I have not
-seen that build.
+Both are mended in the build of 07:22 (5393), seen in two new games; what is
+left there is that the picture turns round to a man behind me once I stand
+still.
 
 ## The three best, which must not be touched
 
@@ -469,6 +470,94 @@ it.
 - **134-143** | After the talk the picture stands inside the station: dotted
   wall over half of it | ugly | the two of us on the bench | **4** |
   `rd03/0138.1`
+
+## The big screen, build of 07:22 (port 5393)
+
+Two new games for the train; the first goes on from there.
+
+- **0-35** | W alone, up the ladder, past two bandits, under the tunnel, to
+  the engine; the picture stays ahead | delight: mended, and the opening the
+  game promises | nothing better | **-** | `re01/0017.0a`
+- **6-7.2** | W let go with a bandit behind me; the picture still turns right
+  round to him, and W then leads back | annoyed | an arrow for him, and my
+  view kept | **3** | `re02/0006.4`
+- **17-21** | the roof fight, both of us in every picture, he falls, the view
+  goes back to the engine | delight | nothing better | **-** | `re01/0018.6b`
+- **27-32** | Held at both edges of the red boxcar | delight: mended | nothing
+  better | **-** | `re01/0029.7`
+- **38-62** | Closed 3 s into the engine scene; Continue: the red boxcar, a
+  bandit alive, "Eight cars..." once more | confused | the scene from its
+  start | **2** | `re03/0050.4`
+- **39-62** | "W A S D to walk" stands over the fight for 24 s | annoyed |
+  gone once I have walked | **2** | `re03/0050.4`
+- **74-96** | The engine scene; "You're late." has a face now | delight |
+  nothing better | **-** | `re03/0084.5`
+- **74-93** | The words in the scene are small and white over a white collar |
+  annoyed | the dark band the words have in play | **3** | `re03/0083.1`
+- **101** | A post half dissolved between Kenji and me on the bench | ugly |
+  the two of us, nothing between | **2** | `re03/0101.3`
+- **117** | I speak, and Kenji's head turns until I see the back of it | ugly
+  | a man looking at me | **2** | `re03/0116.9`
+- **135-136** | After the talk the picture stands inside the station wall for
+  a second | ugly | the bench from the front | **3** | `re03/0135.8`
+- **137-143** | W alone: platform, arrow on the rail, steps, cage, lever in 6
+  s | delight | nothing better | **-** | `re03/0139.8`
+- **146-160** | The lift: face, gorge, evening sky at the top | delight |
+  nothing better | **-** | `re03/0152.0`
+- **185.6** | The first picture of the town: a woman in green walks through
+  it, as tall as the picture | ugly | an empty street for those three seconds
+  | **3** | `re04/0185.6`
+- **187-191** | Amos stands in the picture as I step out of the cage; two
+  steps and I talk | delight: mended | nothing better | **-** | `re04/0189.6`
+- **222.3** | The deputy's book: "no hat to speak of"; I have a hat on |
+  confused | true words, or no hat | **2** | `re04/0222.7`
+- **223-234** | "Go up Main Street", and the picture looks at the
+  undertaker's; W runs me against the wall, the mark shines through it | lost
+  | the street in front of me when the talk ends | **4** | `re04/0228.8`
+- **223.8** | The task's words lie across DOC HALLORAN's sign | ugly | the
+  dark band behind them | **1** | `re04/0223.8`
+- **234-251** | I turn right to the street; W takes me round the doctor's back
+  wall to the stable; the mark stays on walls behind me | lost: 28 s for a
+  street that was ten steps off | the arrow to say "that way", not "here" |
+  **4** | `re04/0242.4`
+- **252-258** | Still no street: I land in Quint's store; a real shop with a
+  counter, shelves and lamps | lost, and a little delighted | the street
+  first, the shop later | **2** | `re04/0254.4`
+
+## The big screen, build of 07:42 (port 5395)
+
+Goes on from my own save at the foot of the lift, from 160 s.
+
+- **161-167** | W from the bench to the lever once more, 6 s, the sign turning
+  with the way | delight | nothing better | **-** | `rf01/0164.1`
+- **203-212** | Same talk from the same side; now the street lies in front of
+  me and W takes me to the sheriff's in 8 s | delight: mended | nothing better
+  | **-** | `rf01/0207.9`
+- **210** | "Now that is a tired hat. Hold still. It won't feel a thing." |
+  delight: who said that? | nothing better | **-** | `rf01/0209.9`
+- **209-214** | I run past the sheriff; the sign beside the task is a diamond
+  and does not turn me round | confused | the arrow the way to the lift has |
+  **2** | `rf01/0211.9`
+- **214-222** | Dandy Jim shoots my hat off; "Nobody? Not a hand?" "Jim.
+  That's a customer." | delight: the best thing in the town | nothing better |
+  **-** | `rf02/0218.2`
+- **223-230** | The sheriff is behind me; the sign stays a diamond; I end up
+  behind the baths | lost | an arrow back to the sheriff | **3** |
+  `rf02/0226.5`
+- **230-247** | Twenty-five seconds round the sheriff's office, the goal 10 to
+  25 m off, the sign a diamond all the time | lost | left, right or back,
+  however near | **4** | `rf02/0238.8`
+- **248-271** | The sheriff: "Judge says the notes stand. I need proof."
+  "What's it for?" "I owe somebody forty dollars." Quest 1 done at 271 s |
+  delight | nothing better | **-** | `rf02/0259.9`
+- **272** | "A Dollar a Day", a woodcut of the lift with me in front of it |
+  delight | nothing better | **-** | `rf02/0272.1`
+- **276-285** | "See Gideon Fitch"; the mark stands at a barrel beside me, the
+  sign is a diamond; W ends at the wall of the baths | lost | the mark over
+  the gunsmith, two doors down | **3** | `rf02/0280.3`
+- **286-288** | From the street Gideon stands under his own mark, "A gun is a
+  promise" | delight: that is how all marks should be | nothing better | **-**
+  | `rf02/0287.1`
 
 ## What I think this game is about, and what I would do next
 
