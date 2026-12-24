@@ -136,6 +136,7 @@ export const PARTS: readonly Part[] = [
   { id: 'gang-fire', place: 'halt', from: 2, to: 2, look: HAND!, wears: 0x5e6a42, at: on(-19.4, 9.6), yaw: DOWN + 0.5, act: 'talk' },
   { id: 'gang-fire-too', place: 'halt', from: 2, to: 2, look: HE!, wears: 0xa07a34, at: on(-17.2, 12.4), yaw: HOUSE + 0.5, act: 'lean' },
   { id: 'gang-carries', place: 'halt', from: 2, to: 2, look: HAND!, wears: 0xc9bda0, at: on(-3.2, 0), way: [on(-3.2, -12.2), on(-3.2, 9.4)], pace: 1.25, phase: 0.2, load: 'board' },
+  { id: 'gang-roof', place: 'halt', from: 2, to: 2, look: HE!, wears: 0xe0d5b8, at: on(-9.35, -2.6), yaw: HOUSE, up: 7.83, act: 'paint' },
   // the line's own: freight going aboard, and people to go with it
   { id: 'halt-freight', place: 'halt', from: 3, to: 3, look: HIM!, wears: 0x41666a, at: on(-3.2, 0), way: [on(-5.5, -9.6), on(-3.2, -8), on(-3.2, 9.6)], pace: 1.2, load: 'crate' },
   { id: 'halt-traveller', place: 'halt', from: 3, to: 3, look: HER!, wears: 0x556b8a, at: on(-4.9, 9.2), yaw: RAILS + 0.4, act: 'talk', waves: true },

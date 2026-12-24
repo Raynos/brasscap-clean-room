@@ -7,8 +7,9 @@ import type { Dresser } from '../dress';
 import { PLATFORM } from '../place-data';
 import { RAIL_GOLD, RAIL_GREEN, flag, flowerBox, flowerTub, lanterns, pennants } from '../props/bunting';
 import { baulk, planks, slab, wire } from '../props/joinery';
+import { haltArm } from '../props/rolling-stops';
 import { WOOD, barrel, bench, campfire, crate, lampPost, tent } from '../props/town';
-import type { trackFrame } from '../rail';
+import { nearestTrackS, type trackFrame } from '../rail';
 import { CLOTH, hoarding } from './street-stages';
 import { trunk } from './used';
 
@@ -42,6 +43,37 @@ export function haltStages(d: Dresser, f: Frame): void {
   });
   d.staged('halt-lamps-dark', () => ends(false), 'none');
   d.staged('halt-lamps-lit', () => ends(true), 'none');
+
+  // ---- the signal, and the roof a player sees from the river, the rails and the lift alike
+  const s0 = nearestTrackS(f.x, f.z);
+  d.staged('halt-signal-stop', () => haltArm(d, s0, false), 'none');
+  d.staged('halt-signal-clear', () => haltArm(d, s0, true), 'none');
+  /** In the station house's frame (canyon.ts): x along its front, z out to the rails, y from under its floor. */
+  const house = (fn: (m: MeshBuilder) => void): void => here((m) => {
+    m.push().translate(-8.3, DECK - 0.3, -0.8).rotate(0, Math.PI / 2, 0);
+    fn(m);
+    m.pop();
+  });
+  /** New red paint between the seams, from x a to b, front and back. */
+  const tin = (m: MeshBuilder, a: number, b: number): void => {
+    for (let x = a, i = 0; x < b - 0.1; x += 0.72, i++) {
+      const [l, r] = [x + 0.03, Math.min(b, x + 0.69)];
+      const c = shade(0xc8452c, 0.95 + 0.05 * (i % 3));
+      m.poly([[l, 3.56, 0.12], [r, 3.56, 0.12], [r, 5.555, -3.18], [l, 5.555, -3.18]], c, 0.25);
+      m.poly([[r, 3.56, -6.52], [l, 3.56, -6.52], [l, 5.555, -3.22], [r, 5.555, -3.22]], shade(c, 0.94), 0.25);
+      m.poly([[l, 3.19, 2.05], [r, 3.19, 2.05], [r, 3.55, 0], [l, 3.55, 0]], c, 0.25);
+    }
+  };
+  d.staged('halt-roof', () => house((m) => tin(m, -5.76, 5.8)), 'none');
+  d.staged('halt-roof-half', () => house((m) => {
+    tin(m, 0.72, 5.8);
+    // a plank on brackets to stand on, a pot of paint, and the ladder up
+    for (const x of [0.6, 3.4]) baulk(m, [x, 3.9, -0.45], [x, 4.36, -1.25], 0.07, 0.07, WOOD.raw, { caps: 3, seed: x });
+    planks(m, [0.2, 4.36, -1.3], [0, 0, 0.62], [3.6, 0, 0], 0xb98a52, 6, { bw: 0.3, ends: 3, th: 0.05 });
+    m.cyl(2.9, 4.38, 4.62, -1.0, 0.13, 0.12, 9, 0x8a3a26, 0.3);
+    for (const s of [-0.23, 0.23]) baulk(m, [4.6 + s, 0.3, 3.0], [4.6 + s, 4.0, 1.85], 0.05, 0.08, 0xc99a5c, { caps: 3, seed: s });
+    for (let i = 1; i < 11; i++) baulk(m, [4.37, 0.3 + 0.33 * i, 3.0 - 0.103 * i], [4.83, 0.3 + 0.33 * i, 3.0 - 0.103 * i], 0.03, 0.045, 0xb98a52, { caps: 0, seed: i });
+  }), 'none');
 
   // ================================================================ 1. held
   d.staged('halt-held', () => {
@@ -139,11 +171,10 @@ export function haltStages(d: Dresser, f: Frame): void {
     const gay: readonly Col[] = [RAIL_GREEN, RAIL_GOLD, 0xb8402c, 0xe6dcc6, 0x3a6c96];
     here((m) => {
       const Y = DECK + 4.6;
-      const far: V3 = [-2.45, Y, 11.2];
-      m.cyl(far[0], DECK - 0.1, Y + 0.1, far[2], 0.07, 0.05, 8, RAIL_GREEN);
+      const far: V3 = [-6.35, Y + 0.3, 12.8];
       lanterns(m, [GATE.b, Y + 0.1, GATE.z], far, 1.1, 2.1);
       pennants(m, [-6.35, Y + 0.3, -14.7], [GATE.b, Y + 0.2, GATE.z], 0.5, gay);
-      pennants(m, far, [-6.35, Y + 0.3, 12.8], 0.4, gay);
+      pennants(m, [-6.35, Y + 0.3, 8.9], far, 0.4, gay);
       lanterns(m, [-6.35, Y, 8.9], [-15.35, Y, 10.1], 0.9, 1.8);
       lanterns(m, [-15.35, Y, -10.2], [-6.35, Y, -10.9], 0.9, 1.8);
       bench(m, -6.0, 11.0, Math.PI / 2, DECK);
@@ -154,7 +185,6 @@ export function haltStages(d: Dresser, f: Frame): void {
       // (over the yard's rail, on its inner side)
       for (const [i, x] of [-13.4, -10.6, -7.9].entries()) flowerBox(m, x, DECK + 0.86, -10.12, 1.6, i + 11);
     });
-    post(-2.45, 11.2);
     box(-6.0, DECK + 0.3, 11.0, 0.3, 0.3, 0.9);
     box(-5.9, DECK + 0.5, -8.7, 0.35, 0.5, 0.5);
     for (const [x, z] of [[-6.15, -12.4], [-6.15, 9.7], [-2.75, 13.4], [-14.9, -4.2]] as const) post(x, z, DECK, 0.32, 0.7);
