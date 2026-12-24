@@ -52,6 +52,7 @@ is a window of the phone's size on a computer, not a phone in a hand.
 | On the roofs of the opening | on the same roof              | U scene        |
 | In a boss fight             | same spot, step kept          | not yet        |
 | In a fall                   | on the ground he left         | U reload       |
+| Placed by the game, no step | where he was placed           | U raid         |
 | In a talk or a shop         | beside them, nothing lost     | U talk         |
 | In the saddle               | in the saddle                 | U horse        |
 | On the moving train         | on the same car               | U train        |
