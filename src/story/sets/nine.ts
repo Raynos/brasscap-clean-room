@@ -109,7 +109,7 @@ export function floorShade(room: CoachRoom): THREE.Mesh {
 
 /** Everybody on the benches, built one at a time while the pictures before theirs are up. */
 export class Nine {
-  private readonly who: { a: Actor; clip: string | null }[] = [];
+  private readonly who: { a: Actor; clip: string | null; felt?: object }[] = [];
   private readonly bound: boolean;
   private shown = false;
 
@@ -128,14 +128,14 @@ export class Nine {
     const i = this.who.length;
     const s = NINE[i]!;
     const seat = this.room.seats[i]!;
-    const a = this.set.bring(`nine${i}`, s.look, 60 + i, this.node);
+    // (their own heads are for the count: the first night nobody is that near, and nobody waits for a file)
+    const a = this.set.bring(`nine${i}`, s.look, 60 + i, this.node, undefined, this.bound ? undefined : s.name);
     a.at(seat.x, seat.y - BENCH, seat.z, seat.yaw);
     a.anim.seat = { y: BENCH, z: 0 };
     // (chained, the acting has their wrists: one after another they see that somebody is at the glass)
     const clip = this.bound ? COACH_ACTING[i]! : null;
     if (clip) a.anim.play(clip);
     else a.anim.play(s.sit, { exclusive: false, fadeIn: 0 });
-    feel(a.human, s.asleep ? { ...MOODS.plain, blinkL: 1, blinkR: 1 } : MOODS[s.mood]!, s.eyes ?? [0, -0.1]);
     a.root.visible = this.shown;
     this.who.push({ a, clip });
   }
@@ -144,6 +144,13 @@ export class Nine {
   update(t: number, on: number): void {
     const up = on >= 0;
     while (this.who.length < NINE.length && (up || t > this.who.length * EVERY)) this.bring();
+    // (once for each body they get: a head of their own comes a little later)
+    for (const [i, w] of this.who.entries()) {
+      if (w.felt === w.a.human) continue;
+      w.felt = w.a.human;
+      const s = NINE[i]!;
+      feel(w.a.human, s.asleep ? { ...MOODS.plain, blinkL: 1, blinkR: 1 } : MOODS[s.mood]!, s.eyes ?? [0, -0.1]);
+    }
     if (up !== this.shown) {
       this.shown = up;
       for (const w of this.who) w.a.root.visible = up;

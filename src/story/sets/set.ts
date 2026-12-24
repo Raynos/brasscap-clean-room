@@ -173,8 +173,8 @@ export abstract class SceneSet {
   }
 
   /** Somebody who is only here for this. */
-  bring(key: string, look: HumanLook, seed: number, to: THREE.Object3D = this.g.gfx.scene, speaker?: Folk): Actor {
-    const a = this.st.cast.bring(key, look, seed, to, speaker);
+  bring(key: string, look: HumanLook, seed: number, to: THREE.Object3D = this.g.gfx.scene, speaker?: Folk, name?: string): Actor {
+    const a = this.st.cast.bring(key, look, seed, to, speaker, name);
     // (they do what the scene says and nothing else)
     a.anim.still = true;
     this.after(() => {

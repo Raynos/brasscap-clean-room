@@ -1,0 +1,44 @@
+{
+ "all": {
+  "head only": true, "shut": true, "outfit": "plain shirt", "quality": 80,
+  "shape": {},
+  "colours": { "shirt": "8a7a64", "hat": "4a3a2c", "band": "2c221b", "brass": "b98f4d" },
+  "look": { "iris": [0.09, 0.05, 0.022], "ring": [0.02, 0.013, 0.009], "hairRoot": [0.03, 0.024, 0.02], "hairTip": [0.11, 0.09, 0.075], "grey": [0.42, 0.40, 0.37], "gloss": 0.4 },
+  "rest": { "press": 0.05 },
+  "levels": [{ "flesh": 8500, "hair": 5200, "wear": 1900 }]
+ },
+ "nettie": {
+  "from": { "bess": 0.5, "hobb": 0.3, "wen": 0.2 }, "paint": { "bess": 0.55, "hobb": 0.45 }, "strong": 1.0, "hairline": 31, "flush": 1.5, "tone": [0.50, 0.215, 0.13],
+  "root": [0.16, 0.045, 0.018], "brows": [0.13, 0.045, 0.02],
+  "hair": { "loose": 9, "seed": 91, "curl": 2.2, "grey": 0.05, "full": 1.2, "shell": true },
+  "lashes": { "upper": 20, "lower": 6, "length": 5.5 },
+  "look": { "iris": [0.12, 0.17, 0.11], "ring": [0.03, 0.04, 0.03], "hairRoot": [0.16, 0.045, 0.016], "hairTip": [0.40, 0.135, 0.05], "grey": [0.5, 0.34, 0.22] },
+  "rest": { "browDownL": 0.2, "browDownR": 0.15, "press": 0.14, "smileL": 0.1 }
+ },
+ "pell": {
+  "from": { "tobias": 0.5, "doc": 0.3, "sam": 0.2 }, "paint": { "odalys": 0.55, "rosa": 0.45 }, "strong": 1.12, "flush": 0.5, "tone": [0.215, 0.08, 0.042], "marks": 0.85,
+  "root": [0.02, 0.016, 0.014], "hairline": 60,
+  "hat": "bowler", "colours": { "hat": "2c2c34", "band": "17171b" }, "spectacles": "b08a48",
+  "hair": { "cut": "curling", "many": 150, "grey": 0.02, "curl": 3.4, "low": [-14, -30], "start": 66, "seed": 93, "full": 0.45 },
+  "look": { "hairRoot": [0.012, 0.010, 0.009], "hairTip": [0.045, 0.036, 0.03], "grey": [0.12, 0.10, 0.09], "gloss": 0.2 },
+  "rest": { "browUp": 0.2, "smileL": 0.12, "smileR": 0.08 }
+ },
+ "lupe": {
+  "from": { "rosa": 0.4, "wen": 0.35, "odalys": 0.25 }, "paint": { "wen": 0.45, "rosa": 0.3, "odalys": 0.25 }, "strong": 0.95, "flush": 1.2, "tone": [0.345, 0.135, 0.07],
+  "root": [0.012, 0.008, 0.007],
+  "hat": "vaquera", "colours": { "hat": "b08a4a", "band": "a8322a" },
+  "hair": { "cut": "curling", "many": 170, "grey": 0.02, "curl": 1.6, "low": [-59, -69], "start": 45, "seed": 95, "full": 1.2 },
+  "lashes": { "upper": 24, "lower": 8, "length": 6.0 },
+  "look": { "iris": [0.10, 0.05, 0.018], "hairRoot": [0.008, 0.005, 0.004], "hairTip": [0.045, 0.026, 0.018], "gloss": 0.55 },
+  "rest": { "browUp": 0.5, "smileL": 0.14, "smileR": 0.16 }
+ },
+ "tully": {
+  "from": { "pruitt": 0.55, "odalys": 0.25, "mags": 0.2 }, "paint": { "pruitt": 0.6, "hobb": 0.4 }, "strong": 1.05, "hairline": 31, "flush": 0.7, "tone": [0.30, 0.118, 0.062], "marks": 0.95,
+  "root": [0.36, 0.34, 0.31], "brows": [0.30, 0.28, 0.25],
+  "hair": { "cut": "tied_back", "seed": 97, "size": 1.05, "loose": 8, "grey": 1.0, "curl": 1.8, "full": 1.15, "shell": true },
+  "spectacles": "9a7a3c",
+  "lashes": { "upper": 16, "lower": 5, "length": 4.5 },
+  "look": { "hairRoot": [0.36, 0.34, 0.31], "hairTip": [0.56, 0.53, 0.48], "grey": [0.68, 0.65, 0.60], "gloss": 0.3 },
+  "rest": { "smileL": 0.12, "smileR": 0.14, "browUp": 0.12, "squint": 0.12 }
+ }
+}
