@@ -44,9 +44,11 @@ LUFS = -20.0
 MEND = {"canyon_iron/2", "ending_iron/2"}
 # (a tune on G, C, D and B flat, with hardly a third in it: the scale finder says G major, and it has no B. The four notes are G, B flat, C, D)
 # (and the run out sits between F and B flat major; it has more E flat than E)
-KEYS = {"ending_iron/2": (5, "G minor"), "run_iron/1": (5, "A# major")}
+KEYS = {"ending_iron/2": (5, "G minor"), "run_iron/1": (5, "A# major"), "ending_home/1": (-2, "D# major")}
+# (phrases of two bars, where joins after every fourth bar alone are poor)
+PHRASE = {"ending_home/1": 2}
 # who carries the four notes besides the theme: the canyon, the mine, Boot Hill, the count at the end
-KIN = ("sorrow", "hollow", "boothill", "count")
+KIN = ("sorrow", "hollow", "boothill", "count", "home")
 NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 
 
@@ -79,7 +81,7 @@ def beats_of(m, sr):
     return b
 
 
-def loop_of(x, sr, longest=78.0, shortest=60.0):
+def loop_of(x, sr, longest=78.0, shortest=60.0, bars_of=4):
     """Two beats, a whole number of bars apart, with the same music on both sides of each: a minute at least, or it is
     heard as a loop. (The theme's is 53 s, from before that rule: over a minute, the same take joins badly, 0.77 for 0.96.)"""
     m = librosa.resample(x.mean(1), orig_sr=sr, target_sr=22050)
@@ -104,7 +106,7 @@ def loop_of(x, sr, longest=78.0, shortest=60.0):
             continue
         for j in range(i + 32, len(b), 4):
             span = b[j] - b[i]
-            if views[j] is None or span < shortest or span > longest or b[j] > end or (j - i) % 16:
+            if views[j] is None or span < shortest or span > longest or b[j] > end or (j - i) % (4 * bars_of):
                 continue
             (c1, m1, r1), (c2, m2, r2) = views[i], views[j]
             chroma = float((c1 * c2).sum() / (np.linalg.norm(c1) * np.linalg.norm(c2) + 1e-9))
@@ -209,7 +211,7 @@ def look(only):
                 i, tp, lra = lufs(x, sr)
                 key, name, sure = key_of(m, 22050)
                 key, name = KEYS.get(plain(k), (key, name))
-                seen[k] = {"track": track, "loop": loop_of(x, sr), "key": key, "keyname": name, "sure": round(sure, 3), "lufs": i, "peak": tp, "lra": lra, **faults(x, sr)}
+                seen[k] = {"track": track, "loop": loop_of(x, sr, bars_of=PHRASE.get(plain(k), 4)), "key": key, "keyname": name, "sure": round(sure, 3), "lufs": i, "peak": tp, "lra": lra, **faults(x, sr)}
                 cache.write_text(json.dumps(seen, indent=1))
             s = seen[k]
             lp = s["loop"]
@@ -337,7 +339,7 @@ def build(only):
         if d is not None and (d**2).sum() < 0.004 * (x**2).sum():
             d = None
         # (the theme's four notes: nearly alone at its head; in its kin once a turn, where they fit the chords, and not as loud)
-        x = with_signal(x, sr, s, True) if track == "mesa" else with_signal(x, sr, s, True, 2, up=0.9, notes=3) if track == "lift" else with_signal(x, sr, s, True, 1, iron if track == "hollow" else pipe, 0.75) if track in KIN else x
+        x = with_signal(x, sr, s, True) if track == "mesa" else with_signal(x, sr, s, True, 2, up=0.9, notes=3) if track == "lift" else with_signal(x, sr, s, True, 2 if track == "home" else 1, iron if track == "hollow" else pipe, 0.75) if track in KIN else x
         whole, frames = turn(x, sr, lp)
         i, peak, _ = lufs(whole, RATE)
         over = 10 ** ((LUFS - i) / 20) * 10 ** (peak / 20) / 0.89

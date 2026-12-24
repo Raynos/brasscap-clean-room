@@ -97,6 +97,9 @@ class GameLens implements Lens {
 
 /** The script each scene's outcome is sent as; the rest are `scene:<id>`. */
 const KEY: Record<string, string> = { hand: 'opening:hand', catch: 'foreman:caught' };
+/** The longest a scene stays black before it begins, for what it is made of to be made ready, s; and what that takes of a frame, ms. */
+const WAIT = 2;
+const WORK = 40;
 /** A scene that has thrown this often is told in words. */
 export const CRASHES = 3;
 /** What still happens in a scene told in words. */
@@ -325,6 +328,10 @@ export class Story implements System, Stage {
   }
 
   private fading = false;
+  /** What the black is falling for. */
+  private next = '';
+  /** A scene that is on, and black, until what it is made of is ready. */
+  private soon: { id: string; begin: () => void; left: number } | null = null;
   /** How often each scene has thrown, since this page was opened. */
   private readonly crashes = new Map<string, number>();
   /** The scene that is on is told in words alone (it would not play). */
@@ -342,6 +349,7 @@ export class Story implements System, Stage {
   fadeTo(id: string, seconds: number, place: () => void): boolean {
     if (this.fading || this.director.scene || this.dead() || this.seen(id) || !getScene(id)) return false;
     this.fading = true;
+    this.next = id;
     try {
       this.hold(true);
     } catch (error) {
@@ -375,14 +383,22 @@ export class Story implements System, Stage {
     if ((this.crashes.get(id) ?? 0) >= CRASHES) return this.tell(def);
     try {
       if (!this.director.play(def)) return false;
-      this.page.hush();
-      this.set = makeSet(def, this.g, this);
-      if (id !== 'rises') this.g.combat.putAway();
-      this.ready((def.lines ?? []).map((l) => l.id));
-      // everybody in it stands still for it, whatever work they were about
-      this.still = this.g.rpg.npcs.list.filter((n) => def.shots.some((s) => s.frame.some((m) => m.split('+')[0] === n.def.id)));
-      for (const n of this.still) n.talking = true;
-      this.set?.begin();
+      const begin = (): void => {
+        this.page.hush();
+        this.set = makeSet(def, this.g, this);
+        if (id !== 'rises') this.g.combat.putAway();
+        this.ready((def.lines ?? []).map((l) => l.id));
+        // everybody in it stands still for it, whatever work they were about
+        this.still = this.g.rpg.npcs.list.filter((n) => def.shots.some((s) => s.frame.some((m) => m.split('+')[0] === n.def.id)));
+        for (const n of this.still) n.talking = true;
+        this.set?.begin();
+      };
+      // (mostly it is: laid when the step before this one began. A free scene has no black to wait behind)
+      if (def.free || (this.g.samples?.ready(id) ?? true)) begin();
+      else {
+        this.soon = { id, begin, left: WAIT };
+        this.page.black(1, this.page.dark ? 0 : 0.2);
+      }
       return true;
     } catch (error) {
       this.abort(error);
@@ -410,11 +426,24 @@ export class Story implements System, Stage {
     return true;
   }
 
+  /** Black, with a scene to begin: true until it has. Its own clock has not started. */
+  private waits(): boolean {
+    const s = this.soon;
+    if (!s) return false;
+    s.left -= this.g.realDt;
+    if (s.left > 0 && !(this.page.dark && this.g.samples!.hasten(s.id, WORK))) return true;
+    this.soon = null;
+    this.page.black(0, 0.3);
+    s.begin();
+    return false;
+  }
+
   /** An exception is not an outcome. Return the controls before touching the set. */
   private abort(error: unknown): void {
     const id = this.director.scene?.id;
     if (id) this.crashed(id, error);
     this.bare = false;
+    this.soon = null;
     this.hold(false);
     this.director.cancel();
     this.page.subtitle(null);
@@ -580,8 +609,9 @@ export class Story implements System, Stage {
   private after(id: string): void {
     this.inserting = undefined;
     const g = this.g;
-    if (this.bare) this.page.black(0, 0.8);
+    if (this.bare || this.soon) this.page.black(0, 0.8);
     this.bare = false;
+    this.soon = null;
     for (const n of this.still) n.talking = false;
     this.still = [];
     const set = this.set;
@@ -665,6 +695,7 @@ export class Story implements System, Stage {
     this.advance(dt);
     for (let i = this.going.length - 1; i >= 0; i--) if (!this.going[i]!.update(dt)) this.going.splice(i, 1)[0]!.dispose();
     if (g.state.getFlag('opening:bank') && !this.fading && !this.director.scene && !this.dead() && !this.seen('river')) this.opening.bank();
+    if (this.fading && this.page.dark) g.samples?.hasten(this.next, WORK);
     this.cast.update(dt);
     this.opening.update(dt);
     if (!this.opening.on && !this.fading) {
@@ -686,8 +717,10 @@ export class Story implements System, Stage {
       // with the hold on the eye). A free one goes with the cage it is about, and that is on the game's time.
       const own = this.director.scene && !this.director.scene.free;
       const sceneDt = own ? g.realDt : dt;
-      this.set?.tick(this.director.t, sceneDt);
-      this.director.update(sceneDt, g.gfx.camera.aspect);
+      if (!this.waits()) {
+        this.set?.tick(this.director.t, sceneDt);
+        this.director.update(sceneDt, g.gfx.camera.aspect);
+      }
     } catch (error) {
       this.abort(error);
       this.finishInsert(error);

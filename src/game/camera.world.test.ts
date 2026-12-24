@@ -13,7 +13,7 @@ import { BodyLens } from './bodies';
 import { CameraRig } from './camera';
 import { built, DrawnNear } from './drawn';
 import { STAGE_PLACES, type Stage, type StagePlace } from './data/town-stages';
-import { lensRuns, TIGHT, type LensWorld } from './lensruns.node';
+import { lensRuns, STAGED, TIGHT, type LensWorld } from './lensruns.node';
 import { Player } from './player';
 
 describe.skipIf(!hasBake())('the camera in tight places', () => {
@@ -60,6 +60,15 @@ describe.skipIf(!hasBake())('the camera in tight places', () => {
     stage(1);
     expect(r.frames).toBeGreaterThan(400);
     expect(r.filled, r.bad.join('\n')).toBe(0);
+    expect(r.longest, r.lost).toBeLessThan(0.1);
+  }, 3_600_000);
+
+  it.each(([1, 2, 3, 4] as const).flatMap((n) => [[n, 'on a phone', 402 / 874], [n, 'on a desktop', 1440 / 900]] as const))('nor at the Halt or on Boot Hill at stage %i, %s', (n, _, aspect) => {
+    stage(n);
+    const r = lensRuns(w, pl, aspect, STAGED);
+    stage(1);
+    expect(r.frames).toBeGreaterThan(400);
+    expect(r.filled - r.rock, r.bad.join('\n')).toBe(0);
     expect(r.longest, r.lost).toBeLessThan(0.1);
   }, 3_600_000);
 
