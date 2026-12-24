@@ -17,6 +17,8 @@ export interface GameEvents {
   'enemy:aggro': { uid: number; defId: string };
   /** A common foe calls out: a line of the script, from where he stands. */
   'enemy:shout': { id: string; uid: number; pos: { x: number; y: number; z: number } };
+  /** Words called out near the drifter, over a head or in a subtitle: the Talk sheet keeps them (game/rpg/chat.ts). */
+  'heard': { who: string; text: string };
   /** Somebody says a line of the small talk (story/small-talk.ts) to nobody in particular, from where they stand. */
   'remark': { id: string; pos: { x: number; y: number; z: number } };
   'player:damaged': { amount: number; source: string; pos?: V3 };

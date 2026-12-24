@@ -120,6 +120,7 @@ export class NpcActor {
     this.bark = text;
     this.barkLeft = remarkSecs(id, seconds);
     if (id) bus.emit('remark', { id, pos: { x: this.pos.x, y: this.pos.y + 1.6, z: this.pos.z } });
+    else if (text) bus.emit('heard', { who: this.def.name, text });
     const loud = id && voiceOf(id, 0);
     if (text && !this.fight) this.anim?.say(loud ? { who: this.def.id, text, seconds: loud.secs, loudAt: (t) => loudAt(id, 0, t) } : { who: this.def.id, text, seconds });
   }

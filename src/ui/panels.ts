@@ -114,6 +114,8 @@ export interface ChatDeps {
   readonly log: ChatLog;
   /** Bumped on every new line. */
   readonly revision: number;
+  /** Who is within earshot, in words. */
+  readonly near?: string;
   quick(id: string): void;
   setOpen(on: boolean): void;
 }
@@ -1669,7 +1671,7 @@ export class Panels {
       case 'chat': {
         const chat = this.deps.chat;
         title = 'Talk';
-        sub = 'Folk within earshot';
+        sub = chat?.near ?? 'Folk within earshot';
         if (chat) {
           this.chatRev = chat.revision;
           tabs = this.tabsHtml([
@@ -1873,7 +1875,7 @@ export class Panels {
     const lines = chat.log.tab(this.chatTab).slice().reverse();
     if (!lines.length) {
       return this.chatTab === 'talk'
-        ? this.emptyHtml('chat', 'Quiet', 'Nobody has said anything yet. Folk nearby talk now and then; say howdy.')
+        ? this.emptyHtml('chat', 'Quiet', 'What is called out near you is written down here. Say howdy, and see who answers.')
         : this.emptyHtml('bags', 'Nothing yet', 'Loot and money picked up on the road are written down here.');
     }
     const rows = lines
@@ -1887,7 +1889,7 @@ export class Panels {
       })
       .join('');
     // (a short log does not leave the page looking unfinished: a line says that is all of it)
-    const end = this.chatTab === 'talk' ? 'That is all anyone has said. Folk nearby talk now and then.' : 'That is all you have picked up so far.';
+    const end = this.chatTab === 'talk' ? 'What is called out near you is written down here.' : 'That is all you have picked up so far.';
     return `<div class="rows">${rows}</div><p class="ct-end">${end}</p>`;
   }
 
