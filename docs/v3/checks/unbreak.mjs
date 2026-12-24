@@ -349,6 +349,31 @@ const TRY = {
     if (shots) await P.shot(join(SHOTS, 'last-scene-again.jpg'), { px: 0.5 });
     lines();
   },
+  async raid() {
+    // shot the bottles from the line he was put on, not a step since, and the rustlers are in the yard: the page is closed, and Continue
+    await start();
+    const quest = () => P.eval(`(() => { const q = __bc.game.state.save.quests.mq02; return q ? q.state + ' ' + q.objective : 'none'; })()`);
+    const now = await P.eval(`(() => { const g = __bc.game, q = g.state.save.quests, a = Object.values(q)[0]; q.mq02 = { ...structuredClone(a), state: 'active', objective: 3, counts: [], count: 0 }; for (const id of Object.keys(q)) if (/^mq0[3-9]|^mq1/.test(id)) delete q[id]; g.player.teleport(148, g.terrain.heightAt(148, 74) + 0.1, 74, 0, true); return g.extras.activities.start('act_bottles'); })()`);
+    await sleep(2500);
+    await P.eval(`(() => { const x = __bc.game.extras.activities; x.run = null; __bc.bus.emit('activity:finished', { activityId: 'act_bottles', score: 4.5, best: true }); __bc.game.player.iframes = 60; })()`);
+    await sleep(3000);
+    const was = await state(), q = await quest();
+    say(now && /^active 4/.test(q), `the bottles are shot from the line, and the raid is on (mq02 ${q}), he at ${was.at.map((n) => n.toFixed(0))}`);
+    for (const [name, code] of [['Continue in the raid', '1'], ['Continue in the raid, by the save alone', `localStorage.removeItem('brasscap.here'), 1`]]) {
+      await P.send('Page.navigate', { url: BASE + '__dist' });
+      await sleep(400);
+      await P.eval(code);
+      await P.close();
+      P = await page();
+      await P.nav('');
+      await P.press(`document.querySelector('[data-front="continue"]')`, 'Continue');
+      const t0 = Date.now(), n = await again(was, t0).then(async (x) => { for (; x?.title && Date.now() - t0 < 40000 * SLOW; await sleep(100)) x = await state().catch(() => x); return x; });
+      say(!!n && !n.title && off(n.at, was.at) < 1, `${name}: ${n ? off(n.at, was.at).toFixed(2) : '?'} m from where he stood, mq02 ${await quest()}`);
+      if (shots) await P.shot(join(SHOTS, `${name.replace(/\W+/g, '-')}.jpg`), { px: 0.5 });
+      if (nodraw) await sleep(500);
+    }
+    lines();
+  },
   async quit() {
     await start();
     const was = await state();
@@ -441,7 +466,7 @@ const TRY = {
   async hidden() {
     // behind another tab, for as long as a turn allows; or, where that does not hide it, in a window put away
     await start({ before: EAR });
-    await P.eval(`(() => { const a = (window.__a = __bc.game.sound.audio); a.unlock(); a.readySpeech(['voice/1_01.mp3']); })()`);
+    await P.eval(`(() => { const a = (window.__a = __bc.game.sound.audio); a.unlock(); __bc.game.sound.setVolumes(1, 0, 0, 1); a.readySpeech(['voice/1_01.mp3']); })()`);
     await sleep(1500);
     const heard = await loud(`__a.speak('voice/1_01.mp3')`);
     const was = await state();
@@ -472,7 +497,7 @@ const TRY = {
     const n = await goes(2), s = await state();
     say(n > FEW && s.born === was.born && off(s.at, was.at) < 0.5, `back in front: ${n} pictures in 2 s, the same page: ${s.born === was.born}, ${off(s.at, was.at).toFixed(2)} m away`);
     const quiet = await loud('__a.speak(null)'), voice = await loud(`__a.speak('voice/1_01.mp3')`);
-    say(voice > 0.01 && voice > heard / 4, `  and the sound: ${JSON.stringify(await P.eval('__ear.context.state'))}, a line at ${voice} (before ${heard}, between lines ${quiet})`);
+    say(voice > 0.01 && voice > heard / 4 && voice > quiet * 3 && heard > 0.01, `  and the sound: ${JSON.stringify(await P.eval('__ear.context.state'))}, a line at ${voice} (before ${heard}, between lines ${quiet})`);
     lines();
   },
   async voices() {

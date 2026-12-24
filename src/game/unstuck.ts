@@ -65,10 +65,15 @@ export class Unstuck implements System {
     return this.posts?.(post.id) ?? travelSpotAt(post.id, this.probe.heightAt)!;
   }
 
-  /** The spot a save writes: the last safe spot, else the post he would wake at. */
+  /**
+   * The spot a save writes: the last safe spot, else the post he would wake at. Between the two: set down by a
+   * teleport and not gone a step since (the line of the bottles, and then a raid), the open ground he stands on, if
+   * there is a way off it. The post was 102 m from the farm.
+   */
   spotToSave(): [number, number, number] {
     const p = this.g.player.pos;
-    return this.safe.toSave(this.postSpot(p));
+    const s = this.safe.get() ? null : this.safe.pending();
+    return this.safe.toSave(s && wayOn(this.probe, s, ON_FOOT, new Set(), BY_LADDER) ? s : this.postSpot(p));
   }
 
   // ------------------------------------------------------------ reach
