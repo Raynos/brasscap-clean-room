@@ -12,15 +12,15 @@ what it proves is that the game can be finished, not how it looks.
 
 | Run | Drifter | fps | Code | Quests done | Min | Deaths | Unstuck |
 |---|---|---|---|---|---|---|---|
-| A0 | 0 | 60 | c3e20333 | 1-4 | 25 | 0 | 0 |
-| A1 | 1 | 60 | c3e20333 | 1-4 | 25 | 0 | 0 |
-| A2 | 2 | 60 | c3e20333 | 1-4 | 20 | 1 | 2 |
-| A3 | 0 | 120 | c3e20333 | 1-4 | 21 | 1 | 0 |
+| A0 | 0 | 60 | efd4ae13 | 1-4 | 24 | 0 | 0 |
+| A1 | 1 | 60 | efd4ae13 | 1-4 | 25 | 0 | 0 |
+| A2 | 2 | 60 | efd4ae13 | 1-4 | 20 | 1 | 2 |
+| A3 | 0 | 120 | efd4ae13 | 1-4 | 21 | 1 | 0 |
 | B0 | 0 | 60 | 5931a413 | playing | | | |
 | B1 | 1 | 60 | 5931a413 | playing | | | |
 | B2 | 2 | 60 | 5931a413 | playing | | | |
 | B3 | 0 | 120 | 5931a413 | playing | | | |
-| C1 | 1 | 120 | newest | playing | | | |
+| C1 | 1 | 120 | 63e139f8 | playing | | | |
 
 Runs A were stopped by hand in quest 5, for B: the code they had could not
 get through quests 10 and 12 (below).
