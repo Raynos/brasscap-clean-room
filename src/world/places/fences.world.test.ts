@@ -96,8 +96,8 @@ describe.skipIf(!hasBake())('fences and railings', () => {
       const foot = f.a[1] + (f.b[1] - f.a[1]) * u;
       for (let y = foot + 0.08; y < top + 0.1; y += 0.02) {
         const hit = w.physics.shot(from.set(x - nx * 0.4, y, z - nz * 0.4), dir, 0.8);
-        // (another thing standing against the fence is not the fence)
-        if (hit && hit.collider.handle !== handle && !w.physics.fences.has(hit.collider.handle)) continue;
+        // (another thing standing against the fence is not the fence, nor is the rail of the next stair a foot away)
+        if (hit && hit.collider.handle !== handle && (!w.physics.fences.has(hit.collider.handle) || Math.abs(hit.dist - 0.4) > 0.15)) continue;
         shots++;
         const stopped = !!hit;
         const near = [-0.05, -0.025, 0, 0.025, 0.05].some((k) => drawn(x, y + k, z, nx, nz));

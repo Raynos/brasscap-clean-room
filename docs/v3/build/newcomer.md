@@ -60,6 +60,18 @@ hash, or left, with the reason. The times are seconds of play.
 - **246, the hat goes and nobody saw who shot.** Mended (v31/welcome): Jim
   waits until he is before the lens.
 - **268, "a gun for what comes next", with one on the hip.** Left: recorded.
+- **324, the card of a job runs out of its box.** Mended (v31/welcome): at a
+  desk it may take two thirds of the height, so its rewards are on the glass.
+- **333, how do I fire, how do I reload?** Mended (v31/welcome): the hint says
+  both. Aiming stays a click on and a click off.
+- **351 to 358, caught on a fence, and awake behind it.** Mended (v31/welcome).
+  It is the fence at the end of the country. Walking on went over it, and past
+  it one hung against nothing. Now nobody goes over it.
+- **367, every third click fires nothing.** Mended (v31/welcome): a click before
+  the hammer is back is that shot, a moment later. The guns fire no faster.
+- **374, two counters for one coyote.** Mended (v31/welcome): the day's poster
+  counts in silence while a job counts the same beasts.
+- **370, nine bullets for a coyote.** Left: the balance of fights is not mine.
 - **150, "Take the coffee".** Mended (v31/welcome): "Speak to Deputy Amos
   Clay", and he stands before you at the foot of Main Street, cup in hand. He
   had been left by the lift, a hundred feet behind.
