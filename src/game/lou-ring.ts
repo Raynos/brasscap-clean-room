@@ -502,15 +502,21 @@ export class LouRing implements System {
     const dying = this.state === 'dying';
     const lit = dying ? Math.PI * 2 : this.lit;
     const r = dying ? this.yaw : this.r;
+    // It sinks where he is coming through; and before him while he sits beyond it: whoever has a rope on them is to see
+    // who has the other end, and have him to shoot at.
+    const comes = this.state === 'pass' && this.doing !== 'rest';
+    const sits = this.state === 'pull' || this.state === 'over' || this.state === 'last';
+    const gap = comes ? this.lane.a : this.state === 'last' ? this.yaw : this.round;
+    const wide = comes ? 0.26 : sits ? 0.42 : 0;
+    const sunk = comes ? 0.22 : 0.3;
     for (let i = 0; i < RING.tongues; i++) {
       const u = ((i + 0.5) / RING.tongues) * Math.PI * 2;
       if (u > lit) break;
       const k = Math.min(1, (lit - u) * 2.2 + (this.state === 'rides' ? 0 : 1)) * (dying ? Math.max(0, 1 - this.t / 2.5) : 1);
-      // (it sinks where he is coming through)
-      const off = this.state === 'pass' && this.doing !== 'rest' ? this.from + this.way * u - this.lane.a : 9;
-      const low = Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < 0.26 ? 0.22 : 1;
+      const off = this.from + this.way * u - gap;
+      const low = wide && Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < wide ? sunk : 1;
       this.at(u, r + 0.35 * Math.sin(i * 2.7), _a);
-      F.tongue(_a, (2.5 + 0.75 * Math.sin(i * 1.9)) * k * low, 0.12, 0.6);
+      F.tongue(_a, (2.9 + 0.8 * Math.sin(i * 1.9)) * k * low, 0.12, 0.6);
     }
     if (this.log?.visible) {
       for (let i = 0; i < 3; i++) F.tongue(this.log.localToWorld(_b.set(0, 0, (i - 1) * 0.8)), 1.5, 0.7, this.log.rotation.y + Math.PI);
@@ -521,6 +527,7 @@ export class LouRing implements System {
     const u = ((this.t * 5.3) % 1) * lit;
     F.reek(g.vfx, this.at(u, r, _b).setY(_b.y + 1), 3.2, 0.06);
     F.end();
+    if (this.shut) this.keepOut(m, r);
     // ---- whoever runs into it, on foot or behind it
     if (!m || dying || g.bossStage.active || g.state.dead) return;
     const p = g.player.pos;
@@ -535,6 +542,19 @@ export class LouRing implements System {
     // (while he pulls it closes over whoever stands at it: in, always)
     const s = d > r + 0.3 && this.state !== 'pull' && this.state !== 'pass' ? 1 : -1;
     g.player.impulse.set((dx / d) * 9 * s, 0, (dz / d) * 9 * s);
+  }
+
+  /** It is him and them in there: whoever else has a mind to come in is kept on the other side of the fire. */
+  private keepOut(m: Mob | null, r: number): void {
+    for (const o of this.g.mobs.list) {
+      if (o === m || o.dead || o.held) continue;
+      const [dx, dz] = [o.wpos.x - this.c.x, o.wpos.z - this.c.z];
+      const d = Math.hypot(dx, dz);
+      if (d > r + 1.6 || Math.abs(o.wpos.y - this.c.y) > 3) continue;
+      const k = (r + 1.7) / (d || 1);
+      const [x, z] = [this.c.x + (d ? dx : 1) * k, this.c.z + dz * k];
+      o.put(x, this.ground(x, z), z);
+    }
   }
 
   /** It burns itself out. */
@@ -626,7 +646,6 @@ export class LouRing implements System {
     frame: (m, t, dt, s) => {
       const g = this.g;
       const past = (at: number) => t >= at && t - dt < at;
-      const [sn, c] = [Math.sin(this.from), Math.cos(this.from)];
       const p = this.c;
       const went = Math.max(0, t - 1.5);
       const u = (went * RING.pace * Math.min(1, 0.4 + went * 0.6)) / RING.r;
@@ -650,7 +669,7 @@ export class LouRing implements System {
       for (let i = 0; i < RING.tongues; i++) {
         const w = ((i + 0.5) / RING.tongues) * Math.PI * 2;
         if (w > lit) break;
-        F.tongue(this.at(w, RING.r, _b), Math.min(2.5 + 0.75 * Math.sin(i * 1.9), (lit - w) * 5 + 0.4), 0.12, 0.6);
+        F.tongue(this.at(w, RING.r, _b), Math.min(2.9 + 0.8 * Math.sin(i * 1.9), (lit - w) * 5 + 0.4), 0.12, 0.6);
       }
       F.end();
       const was = this.beat;
@@ -662,12 +681,12 @@ export class LouRing implements System {
         s.look(_a.setY(_a.y + 0.7), _b.setY(_b.y + 1.7), 46, 62, was !== 1);
       } else {
         this.beat = 2;
-        // low inside the ring, further round: he comes at the lens with the fire running after him, and by
         const a = this.from + u * 0.8;
-        this.at(1.2, RING.r - 5, _a);
-        this.at(Math.max(0.12, u - 0.05), RING.r, _b);
-        s.look(_a.setY(_a.y + 0.75), _b.setY(_b.y + 1.75), 44, 64, was !== 2);
+        // (over the drifter's shoulder, who turns with him)
         g.player.yaw = a;
+        this.at(Math.max(0.12, u - 0.05), RING.r, _b);
+        const [ds, dc] = [Math.sin(a), Math.cos(a)];
+        s.look(_a.set(p.x - ds * 2.3 - dc * 0.95, p.y + 1.75, p.z - dc * 2.3 + ds * 0.95), _b.setY(_b.y + 1.5), 40, 62, was !== 2);
       }
       this.yaw = u;
     },

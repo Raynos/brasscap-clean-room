@@ -94,6 +94,16 @@ describe("Lariat Lou's ring", () => {
     expect(m.hp).toBeGreaterThan(m.maxHp * 0.5);
   });
 
+  it('is between him and them: a man of his who was in there with them is put out of it, and stays out', () => {
+    const man = a.foe('tin_shotgunner', 2, 3);
+    until(() => ring.state === 'ring', 60, hurt);
+    for (let i = 0; i < 20; i++) {
+      step(0.25);
+      if (ring.state === 'none' || man.dead) break;
+      expect(Math.hypot(man.wpos.x - ring.c.x, man.wpos.z - ring.c.z)).toBeGreaterThan(ring.now + 1);
+    }
+  });
+
   it('the fire hurts whoever runs into it, and throws him back', () => {
     until(() => ring.state === 'ring', 35, hurt);
     step(1);
