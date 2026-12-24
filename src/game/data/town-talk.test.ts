@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { GROWN_TALK, numberOf, ownTalk, voiceOfLook } from '../../story/small-talk';
+import { GROWN_TALK, homeTalk, numberOf, ownTalk, voiceOfLook } from '../../story/small-talk';
+import { ROSTER } from '../../story/roster';
 import { getNpc, idleOf } from './npcs';
 import { PARTS } from './town-people';
 import { STAGES, type Stage } from './town-stages';
@@ -24,4 +25,15 @@ it('at the third and fourth stages has six things to say that are somebody’s o
   }
   expect(GROWN_TALK).toHaveLength(12);
   expect(idleOf(getNpc('tobias')!, () => false)).toEqual(getNpc('tobias')!.idle);
+});
+
+it('those the train brought home each have a line of their own, eight words at most, and every one of them who is met in town says theirs', () => {
+  const home = ROSTER.filter((r) => !r.dead && r.name !== 'Samuel Reddick').map((r) => homeTalk(r.name));
+  expect(home.filter((h) => !h)).toEqual([]);
+  expect(new Set(home.map((h) => h!.text)).size).toBe(48);
+  for (const h of home) {
+    expect(h!.id).toMatch(/^104\.\d\d$/);
+    expect(h!.text.split(/\s+/).length, h!.text).toBeLessThanOrEqual(8);
+  }
+  for (const r of ROSTER) if (r.dead) expect(homeTalk(r.name)).toBeUndefined();
 });

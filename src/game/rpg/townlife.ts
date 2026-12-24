@@ -23,7 +23,7 @@ import { STEED, STEEDS, Steed } from '../../chars/steed';
 import { castsDynamic } from '../../render/shadows';
 import { ROADS } from '../../world/roads';
 import type { Game } from '../game';
-import { numberOf, voiceOfLook } from '../../story/small-talk';
+import { homeTalk, numberOf, voiceOfLook } from '../../story/small-talk';
 import { clothes } from '../../story/passengers';
 import { ROSTER, type Bought } from '../../story/roster';
 import { remarkSecs } from '../../story/voices';
@@ -204,22 +204,21 @@ export class TownLife {
 
   sayFor(d: Drifter, text: string): void {
     d.tag.bark = text;
-    d.barkLeft = this.remark(d.def.look, text, d.pos, 4);
+    d.barkLeft = this.remark(numberOf(voiceOfLook(d.def.look), text), d.pos, 4);
     d.barkCd = 25 + rand() * 25;
   }
 
-  sayInStreet(f: Folk, text: string, name = 'Main Street'): void {
+  sayInStreet(f: Folk, text: string, name = 'Main Street', id = numberOf(voiceOfLook(f.look), text)): void {
     if (!f.out) return;
     this.speaker.call(name);
     this.speaking = f;
     this.speaker.pos = f.pos;
     this.speaker.bark = text;
-    this.until = this.game.time + this.remark(f.look, text, f.pos, 4.5);
+    this.until = this.game.time + this.remark(id, f.pos, 4.5);
   }
 
-  /** Heard as well, if there is a recording of these words in the voice of that look. How long they stay up. */
-  private remark(look: string, text: string, pos: THREE.Vector3, least: number): number {
-    const id = numberOf(voiceOfLook(look), text);
+  /** Heard as well, if the words have a number and are recorded. How long they stay up. */
+  private remark(id: string | null, pos: THREE.Vector3, least: number): number {
     if (id) bus.emit('remark', { id, pos: { x: pos.x, y: pos.y + 1.6, z: pos.z } });
     return remarkSecs(id, least);
   }
@@ -551,7 +550,8 @@ export class TownLife {
     const bought = level && near < MEETS && !f.met && !this.speaking && !g.rpg.talkPartner && !g.story?.director.scene ? boughtBy(part.who) : undefined;
     if (bought) {
       f.met = true;
-      this.sayInStreet(f, bought.line, bought.name);
+      const own = homeTalk(bought.name);
+      this.sayInStreet(f, own?.text ?? bought.line, bought.name, own?.id ?? null);
     }
     const waving = part.waves && g.time - f.waving < 3 && g.time >= f.waving;
     if (part.waves && !waving) a.stop('wave');

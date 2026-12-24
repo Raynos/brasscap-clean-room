@@ -7,7 +7,7 @@ import { inVoice, isCommon, leaveLines, spotLines } from '../game/mobs/shouts';
 import { KEEP_CALLS } from '../audio/lines';
 import { castAhead, COUNTED, countRest, headsFrom, linesAhead, REST_AT, shoutsOf, TalkAhead } from './ahead';
 import { SCENES } from './scenes';
-import { GROWN_TALK, SMALL_TALK } from './small-talk';
+import { GROWN_TALK, HOME_TALK, SMALL_TALK } from './small-talk';
 import { lineSecs, SCRIPT } from './script';
 import { VOICED } from './voices';
 
@@ -55,7 +55,7 @@ describe('lines fetched ahead', () => {
     // (and what is shouted in a fight, as whoever shouts it comes near: audiobridge.ts, hail)
     const ahead = new Set(['14.01', ...linesAhead('shout:14.01'), ...steps.flatMap(linesAhead), ...countRest(), ...ENEMIES.flatMap((d) => shoutsOf(d.id)), ...common.map((l) => l.id)]);
     // (small talk is fetched from right in front of whoever says it: TalkAhead)
-    for (const [id] of [...SMALL_TALK, ...GROWN_TALK]) ahead.add(id);
+    for (const [id] of [...SMALL_TALK, ...GROWN_TALK, ...HOME_TALK]) ahead.add(id);
     const late = SCRIPT.filter((l) => VOICED[l.id.replace('.', '_')] ?? VOICED[`${l.id.replace('.', '_')}-0`])
       .map((l) => l.id)
       .filter((id) => !talked.has(id) && !staged.has(id) && !ahead.has(id));
