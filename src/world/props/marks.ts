@@ -18,5 +18,22 @@ const joined = (a: THREE.BufferGeometry | null, b: THREE.BufferGeometry | null):
 /** Post and lantern as one shape. */
 export const lanternPost = (lod: number): THREE.BufferGeometry | null => joined(markPost(lod), markLantern(lod));
 
+/**
+ * The rail without the red earth that is heaped at its feet: it also stands on the Halt's boards and in Boot Hill's black
+ * soil, and there each foot was in an orange saucer.
+ */
+export function bareFoot(g: THREE.BufferGeometry | null): THREE.BufferGeometry | null {
+  const [p, c, i] = [g?.attributes.position, g?.attributes.color, g?.index];
+  if (!g || !p || !c || !i) return g;
+  const earth = (v: number): boolean => p.getY(v) < 0.05 && c.getX(v) > 0.2 && c.getX(v) > c.getY(v) * 2.2;
+  const keep: number[] = [];
+  for (let k = 0; k < i.count; k += 3) {
+    const t = [i.getX(k), i.getX(k + 1), i.getX(k + 2)];
+    if (!t.every(earth)) keep.push(...t);
+  }
+  g.setIndex(keep);
+  return g;
+}
+
 /** A rail along x, 2.6 m between its posts, the horseshoe at its middle. */
-export const travelRail = (lod: number): THREE.BufferGeometry | null => joined(shapeOf('hitch', lod)?.scale(0.867, 1, 1) ?? null, shapeOf('marker_shoe', lod)?.translate(0, 0.875, -0.07) ?? null);
+export const travelRail = (lod: number): THREE.BufferGeometry | null => joined(bareFoot(shapeOf('hitch', lod))?.scale(0.867, 1, 1) ?? null, shapeOf('marker_shoe', lod)?.translate(0, 0.875, -0.07) ?? null);

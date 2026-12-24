@@ -130,6 +130,13 @@ const built = Fn(([gloss]: any) => {
   const where = smoothstep(0.54, 0.66, texture(c, q.div(7.3).add(0.63)).r);
   const stone = float(1).sub(D.r.mul(where).mul(0.3)).mul(float(1).add(D.g.sub(0.5).mul(0.22).mul(where.mul(0.8).add(0.2))));
   out.assign(mix(out, stone.mul(float(1).add(runs.mul(0.6))), stoneK));
+  // (a bed of broken stone, the railway's: fist-sized pieces, each a tone of its own, dark where they part. Bare, the
+  // stone between the ties was a sheet of felt)
+  If(g4.y.greaterThan(0.5), () => {
+    const some = step(0.5, texture(c, q.div(1.9).add(0.17)).b);
+    const bit = texture(d, q.add(some.mul(0.37)).div(mix(1.15, 1.7, some)));
+    out.assign(bit.g.sub(0.5).mul(1.1).add(1).mul(float(1).sub(bit.r.mul(0.62))));
+  });
   });
   return out;
 });
@@ -924,6 +931,20 @@ export function terrainNode(): THREE.Material {
       alb.assign(mix(alb, pale, clamp(st.x, 0, 1).mul(0.7)));
       alb.mulAssign(float(1).sub(clamp(st.y, 0, 1).mul(0.25)));
       alb.mulAssign(float(1).add(clamp(st.z, 0, 0.5).mul(0.9)).sub(clamp(st.w, 0, 0.5).mul(0.9)));
+    });
+    // Under one's boots the earth has a tooth: lumps with a lit side, and here and there a run of broken grit, each piece
+    // with its faces and its shadow. (Where people stop to talk there was a blur with flat spots on it.)
+    If(gd.lessThan(13).and(up.greaterThan(0.82)).and(vMat.lessThan(3.5)), () => {
+      const k = fall(5, 13, gd).mul(flatness).mul(lie).mul(level).mul(float(1).sub(scree)).toVar();
+      const lump = (p: any) => N(p.div(1.3)).b.mul(0.6).add(N(p.div(0.61).add(0.3)).g.mul(0.4));
+      alb.mulAssign(lump(wp.xz).sub(lump(wp.xz.add(sunXZ.mul(0.016)))).mul(1.9).mul(k).add(1));
+      const run = smoothstep(0.44, 0.66, N(wp.xz.div(4.3).add(0.41)).g).mul(w.mul(-0.45).add(1)).toVar();
+      for (const [cell, turn, seed, most] of [[0.19, 0.5, 71, 0.4], [0.085, 1.9, 83, 0.6]] as const) {
+        const st = stoneAt(wp.xz, sunXZ, cell, turn, seed, run.mul(most));
+        const on = st.cover.mul(k).toVar();
+        alb.mulAssign(st.dark.mul(k).mul(-0.42).add(1));
+        alb.assign(mix(alb, alb.mul(mix(vec3(0.72, 0.68, 0.74), vec3(1.26, 1.24, 1.2), st.tone)).mul(dot(st.lean, sunXZ).mul(0.9).add(1)), on));
+      }
     });
     If(near.greaterThan(0.001).and(up.greaterThan(0.82)), () => {
       const fleck = D(wp.xz.div(6)).a.sub(0.5).mul(0.2).mul(near);

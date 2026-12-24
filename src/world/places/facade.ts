@@ -1129,7 +1129,7 @@ export function drift(m: MeshBuilder, ax: number, az: number, bx: number, bz: nu
     const v = noise(t * len * 0.42 + seed * 5.3, seed * 1.7);
     const end = Math.min(1, Math.min(i, n - i) / 1.2);
     const h = deep * Math.pow(Math.max(0, v - 0.4) / 0.6, 1.2) * 1.5 * end;
-    const r = 0.06 + h * (2.6 + 2.2 * noise(t * len * 0.7 + seed * 3.1, seed * 2.9));
+    const r = 0.06 + h * (1.8 + 1.4 * noise(t * len * 0.7 + seed * 3.1, seed * 2.9));
     const at = (d: number, y: number): V3 => {
       const px = x + ox * d;
       const pz = z + oz * d;
@@ -1137,7 +1137,9 @@ export function drift(m: MeshBuilder, ax: number, az: number, bx: number, bz: nu
     };
     return { w: at(-0.02, h), k: at(r * 0.42, h * 0.5), f: at(r, -0.02), h };
   });
-  const c = (y: number, k: number): Col => shade(0x96502f, k * (0.92 + 0.5 * y));
+  // (the street's own earth, with grit in it: darker and redder than that, each was a plate laid on the ground)
+  const c = (y: number, k: number): Col => shade(0xa66c4e, k * (0.92 + 0.5 * y));
+  m.grainPush(3);
   for (let i = 0; i < n; i++) {
     const p = ring[i]!;
     const q = ring[i + 1]!;
@@ -1146,4 +1148,5 @@ export function drift(m: MeshBuilder, ax: number, az: number, bx: number, bz: nu
     quad(m, p.k, q.k, q.w, p.w, c(p.h, 0.96 * j), c(q.h, 0.96 * j), c(q.h, 0.8 * j), c(p.h, 0.8 * j));
     quad(m, p.f, q.f, q.k, p.k, c(0, 0.98), c(0, 0.98), c(q.h, 1.02 * j), c(p.h, 1.02 * j));
   }
+  m.grainPop();
 }
