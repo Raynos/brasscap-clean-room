@@ -119,13 +119,22 @@ const stormCol = (k: any, d: any, sun: any = null) => {
   return (sun ? mix(vec3(0.36, 0.2, 0.33), lit, sun) : lit).mul(roll.r.mul(0.7).add(roll.g.mul(0.3)).mul(0.62).add(0.7));
 };
 
+/** `c` with the storm laid over it, and no look at the storm on a clear evening. */
+const stormed = (c: any, k: any, d: any) => {
+  const out = vec3(c).toVar();
+  If(air.dust.greaterThan(0.001), () => {
+    out.assign(mix(out, stormCol(k, d), air.dust.mul(0.85)));
+  });
+  return out;
+};
+
 /** Colour of the sky right at the horizon in direction d. */
 export const horizon = Fn(([d]: any) => {
   const az = sunAz(d);
   const c = mix(vec3(0.4, 0.25, 0.4), vec3(0.95, 0.44, 0.33), smoothstep(0.05, 0.62, az)).toVar();
   // (the gold keeps close about the sun: spread a quarter of the way round it was a yellow strip)
   c.assign(mix(c, vec3(1.5, 0.74, 0.27), pow(az, 7)));
-  return mix(c, stormCol(az.mul(az), d), air.dust.mul(0.85));
+  return stormed(c, az.mul(az), d);
 });
 
 /** Sky radiance for a direction (no sun disc, clouds or far country). */
@@ -143,7 +152,7 @@ export const skyCol = Fn(([d]: any) => {
   // the glow round the sun stays orange: any brighter and the tone curve bleaches a quarter of the sky to cream
   c.addAssign(vec3(1.4, 0.52, 0.14).mul(pow(sd, 7)).mul(0.12));
   c.addAssign(vec3(2.4, 0.95, 0.24).mul(pow(sd, 60)).mul(0.3));
-  return mix(c, stormCol(az.mul(az).add(pow(sd, 3).mul(0.4)), d), air.dust.mul(0.85));
+  return stormed(c, az.mul(az).add(pow(sd, 3).mul(0.4)), d);
 });
 
 /** The way the storm goes over the ground (the game's puffs and smoke drift the same way), and across it. */
@@ -186,7 +195,7 @@ const billows = (cam: any, d: any, dist: any, dust: any = air.dust) => {
  * layers placed by hand (world/haze.ts); gold where the sun reaches it, violet where a mesa stands
  * between it and the sun, so the great shadows are seen in the air as well as on the ground.
  */
-export const fogAmount = Fn(([wp, cam]: any) => {
+const fogOf = Fn(([wp, cam]: any) => {
   const v = wp.sub(cam);
   const dist = length(v).toVar();
   const d = v.div(max(dist, 1e-4)).toVar();
@@ -210,7 +219,9 @@ export const fogAmount = Fn(([wp, cam]: any) => {
   const gold = mix(vec3(0.7, 0.4, 0.25), vec3(1.0, 0.54, 0.2), pow(az, 2.2)).toVar();
   const col = mix(mix(vec3(0.34, 0.165, 0.215), vec3(0.44, 0.27, 0.32), sun), gold, lit.mul(az.mul(0.7).add(0.3))).toVar();
   col.addAssign(vec3(1.3, 0.65, 0.2).mul(pow(sd, 12)).mul(0.3).mul(lit));
-  col.assign(mix(col, horizon(d).mul(0.92).mul(mix(vec3(0.86, 0.62, 0.72), vec3(1), sun)), smoothstep(350, 2600, dist)));
+  If(dist.greaterThan(350), () => {
+    col.assign(mix(col, horizon(d).mul(0.92).mul(mix(vec3(0.86, 0.62, 0.72), vec3(1), sun)), smoothstep(350, 2600, dist)));
+  });
   // The layers laid by hand. Each is a flattened round heap, and what of it lies along the way has an
   // exact answer: no marching. (`tanh` stands in for the error function, two parts in a hundred off.)
   const thick = od.toVar();
@@ -225,11 +236,15 @@ export const fogAmount = Fn(([wp, cam]: any) => {
     // (held to 4: past that the answer is 1, and some GPUs' own `tanh` of a big number is not a number)
     const upTo = (x: any) => tanh(clamp(x.mul(s).mul(1.2), -4, 4));
     const runs = max(upTo(dist.add(b)).sub(upTo(b)), 0);
-    const heart = cam.add(d.mul(clamp(b.negate(), 0, dist)));
-    const drift = C(heart.xz.div(170).add(vec2(air.time.mul(0.0016), i * 0.23))).level(0).r.mul(1.5).add(0.25);
-    const tau = exp(max(dot(o, o).sub(b.mul(b).mul(a)), 0).negate()).mul(runs).mul(Math.sqrt(Math.PI) / 2).div(s).mul(at.w).mul(inv.w).mul(drift);
-    thick.addAssign(tau);
-    sum.addAssign(mix(vec3(0.34, 0.17, 0.25), mix(vec3(1.0, 0.44, 0.24), vec3(1.4, 0.6, 0.25), az.mul(az)), max(airLit(heart), held)).mul(tau));
+    const much = exp(max(dot(o, o).sub(b.mul(b).mul(a)), 0).negate()).mul(runs).mul(Math.sqrt(Math.PI) / 2).div(s).mul(at.w).mul(inv.w).toVar();
+    // (most of the picture has only one or two of the layers before it: the rest are not looked up)
+    If(much.greaterThan(0.0004), () => {
+      const heart = cam.add(d.mul(clamp(b.negate(), 0, dist)));
+      const drift = C(heart.xz.div(170).add(vec2(air.time.mul(0.0016), i * 0.23))).level(0).r.mul(1.5).add(0.25);
+      const tau = much.mul(drift);
+      thick.addAssign(tau);
+      sum.addAssign(mix(vec3(0.34, 0.17, 0.25), mix(vec3(1.0, 0.44, 0.24), vec3(1.4, 0.6, 0.25), az.mul(az)), max(airLit(heart), held)).mul(tau));
+    });
   }
   col.assign(sum.div(max(thick, 1e-5)));
   // (never whole: the far side of a chasm or a mesa on the skyline keeps a little of its own red and
@@ -253,6 +268,10 @@ export const fogAmount = Fn(([wp, cam]: any) => {
   });
   return vec4(col, f);
 });
+
+/** The haze before the surface being drawn, worked out once a pixel: the colour and the occlusion pass's veil both ask for it. */
+const fogHere = fogOf(positionWorld, cameraPosition).toVar('fogHere');
+export const fogAmount = (wp: any, cam: any) => (wp === positionWorld && cam === cameraPosition ? fogHere : fogOf(wp, cam));
 
 /**
  * What a solid surface writes for the occlusion pass: its normal, veiled by the haze in front of
@@ -283,8 +302,9 @@ export const cloudShade = Fn(([wp]: any) => {
 /** The whole sky as a background node: sun, streaked cloud, stars. (The far mesas are real: farmat.ts.) */
 export const skyBackground = Fn(() => {
   const d = normalize(normalWorldGeometry);
-  const az = sunAz(d);
-  const col = skyCol(d).toVar();
+  const az = sunAz(d).toVar();
+  const clear = skyCol(d).toVar();
+  const col = clear.toVar();
   // stars, only high and away from the sun
   const sp = d.mul(190);
   const cell = floor(sp);
@@ -298,6 +318,11 @@ export const skyBackground = Fn(() => {
   const disc = smoothstep(0.99966, 0.9998, sd);
   col.addAssign(vec3(34, 20, 7).mul(disc));
   col.addAssign(vec3(5, 2.4, 0.7).mul(pow(max(sd, 0), 900)));
+  const den = float(0).toVar();
+  const light = float(1).toVar();
+  const th = 0.48;
+  const cover = smoothstep(th, th + 0.09, den);
+  const body = smoothstep(th + 0.02, th + 0.22, den);
   // Evening cloud in two decks. The low deck is separate puffs with hard, torn edges, a little
   // longer along the wind; the sun, almost level, lights the side of each puff that faces it and
   // its thin fringe, and leaves the body mauve. The high deck is thin fibres that only catch colour.
@@ -317,27 +342,31 @@ export const skyBackground = Fn(() => {
   };
   // (drawn out across the line to the sun, four times as long as deep: evening cloud lies in thin
   // bars, and as round puffs with dark hearts it read as blots)
-  const uv = deck(0.4, 0.8, 0.33, 1, 0);
-  const den = field(uv);
-  const th = 0.48;
-  const cover = smoothstep(th, th + 0.09, den);
-  const body = smoothstep(th + 0.02, th + 0.22, den);
+  // (each kind of cloud is looked up only where in the sky it can stand, and lit only where there is some)
+  If(d.y.greaterThan(0.008), () => {
+  const uv = deck(0.4, 0.8, 0.33, 1, 0).toVar();
+  den.assign(field(uv));
   // how much cloud lies between this point and the sun: two more looks at the field, nearer the
   // sun. The side toward it is thin that way and takes the gold; the heart and the far side are
   // behind the whole mass and stay mauve. (Lit by a single step it was all one cream, a paper shape.)
+  If(den.greaterThan(th), () => {
   const thick = max(field(uv.add(vec2(0.03, 0.0))).sub(th), 0).add(max(field(uv.add(vec2(0.085, 0.006))).sub(th), 0));
-  const light = exp(thick.mul(-22)).mul(float(1).sub(body.mul(0.35)));
+  light.assign(exp(thick.mul(-22)).mul(float(1).sub(body.mul(0.35))));
+  });
+  });
   const glow = pow(max(sd, 0), 6);
   // (the paintings' clouds average 241,168,132; ours, all rose, 196,123,139)
   const litC = mix(vec3(1.15, 0.6, 0.52), vec3(1.75, 0.95, 0.46), pow(az, 1.2));
-  const darkC = mix(mix(vec3(0.3, 0.2, 0.42), vec3(0.62, 0.29, 0.38), pow(az, 1.2)), skyCol(d), 0.3);
+  const darkC = mix(mix(vec3(0.3, 0.2, 0.42), vec3(0.62, 0.29, 0.38), pow(az, 1.2)), clear, 0.3);
   const cl = mix(darkC, litC, light).add(vec3(2.4, 1.1, 0.35).mul(glow).mul(float(1).sub(body)));
   // high fibres
   // (short and broken: drawn ten times longer than wide they ran ruler-straight across a phone's tall
   // sky and read as searchlight beams)
+  If(d.y.greaterThan(0.03), () => {
   const hi = C(deck(0.22, 0.11, 0.24, 0.6, 0.4)).g.mul(0.55).add(C(deck(0.22, 0.3, 0.66, 0.8, 0.7)).g.mul(0.45));
   const hiA = smoothstep(0.52, 0.84, hi).mul(smoothstep(0.03, 0.25, d.y)).mul(0.46);
   col.assign(mix(col, mix(vec3(0.8, 0.34, 0.5), vec3(1.7, 0.75, 0.36), pow(az, 2)), hiA));
+  });
   // Evening cumulus in three ranks toward the horizon. Each cloud is a heap of round lobes standing
   // on one level base: a lobe's crown takes the low sun as cream and gold, its underside and the
   // base stay mauve. The paintings' skies are built of these; with only the torn puffs overhead
@@ -352,6 +381,8 @@ export const skyBackground = Fn(() => {
     const N = [120, 80, 48][k];
     const w = (2 * Math.PI) / N;
     const y0 = [0.05, 0.105, 0.2][k];
+    // (no heap of this rank reaches higher)
+    If(d.y.lessThan([0.14, 0.31, 0.55][k]).and(d.y.greaterThan(-0.002)), () => {
     const u = brg.mul(N).add(t.mul(N * 0.02 * (1 + k * 0.5))).add(k * 13.7);
     const c0 = floor(u);
     const best = float(-1).toVar();
@@ -384,6 +415,7 @@ export const skyBackground = Fn(() => {
     // (a little noise on the edge, so a heap is lumpy and not a row of clean circles; and no bright
     // line round each lobe: outlined, they were soap bubbles)
     // (and the noise as much finer as the rank is smaller: at one grain for all, the far heaps kept their clean domes)
+    If(best.greaterThan(-0.45), () => {
     const fine = [3, 1.5, 1][k];
     const lump = C0(vec2(brg.mul(24 * fine).add(t.mul(0.5)), d.y.mul(4 * fine).add(k * 0.37))).r.sub(0.5).mul(0.6)
       .add(C0(vec2(brg.mul(72 * fine).add(t.mul(0.9)), d.y.mul(12 * fine).add(k * 0.61))).r.sub(0.5).mul(mix(float(0.85), float(0.3), smoothstep(0.3, 0.85, full))));
@@ -398,13 +430,18 @@ export const skyBackground = Fn(() => {
     const mid = mix(vec3(0.98, 0.47, 0.46), vec3(1.3, 0.6, 0.4), warm);
     const top = mix(vec3(1.48, 0.8, 0.46), vec3(1.9, 1.0, 0.42), warm);
     const heap = mix(mix(under, mid, smoothstep(0, 0.5, lightK)), top, smoothstep(0.45, 1, lightK));
-    col.assign(mix(col, mix(heap, stormCol(az.mul(az), d), air.dust.mul(0.85)), inside.mul(0.95).mul(float(1).sub(disc.mul(0.6)))));
+    col.assign(mix(col, stormed(heap, az.mul(az), d), inside.mul(0.95).mul(float(1).sub(disc.mul(0.6)))));
+    });
+    });
   }
   const clA = cover.mul(smoothstep(0.008, 0.1, d.y)).mul(0.96);
   // (in a storm a cloud is a paler or darker patch of the same dust)
-  const clS = mix(cl, stormCol(az.mul(az), d).mul(light.mul(0.3).add(0.85)), air.dust.mul(0.85));
+  const clS = vec3(cl).toVar();
+  If(air.dust.greaterThan(0.001), () => {
+    clS.assign(mix(cl, stormCol(az.mul(az), d).mul(light.mul(0.3).add(0.85)), air.dust.mul(0.85)));
+  });
   col.assign(mix(col, clS, clA.mul(float(1).sub(disc.mul(0.6)))));
-  const hz = horizon(d);
+  const hz = horizon(d).toVar();
   const el = d.y;
   // below the horizon: the desert floor lost in dust
   const floorCol = mix(hz.mul(vec3(0.62, 0.5, 0.56)), hz.mul(vec3(0.3, 0.22, 0.34)), fall(-0.4, 0.0, el));

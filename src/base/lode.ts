@@ -3,7 +3,7 @@
 // A cave in the painting is ledges of blue-black stone with bright veins through
 // them, and each vein lights the rock beside it. Drawn as one dark tone with
 // hard white lines it was a void with lines.
-import { Fn, If, abs, atan, clamp, dot, float, floor, fract, length, max, min, mix, normalWorldGeometry, positionWorld, sin, smoothstep, step, uniform, vec2, vec3 } from 'three/tsl';
+import { abs, atan, clamp, dot, float, floor, fract, length, max, min, mix, sin, smoothstep, step, uniform, vec2, vec3 } from 'three/tsl';
 import { N, fall, srgb } from './air';
 
 /** How brightly the veins burn: 1, but for the while Crowe has the hall dark (game/crowe-room.ts). */
@@ -130,20 +130,6 @@ export const lodeRock = (s: { wp: any; n: any; D: (p: any) => any }) => {
     glow: glow.mul(lodeLight),
   };
 };
-
-/**
- * The light of the lode's veins, for the ground material's own light: nothing but on the lode's
- * rock. (It is worked out again here from the start. Handed over from the colour in a variable it
- * arrived as nothing: the veins were white paint, and lit no rock.)
- */
-export const lodeGlow = (mat: any, D: (p: any) => any) =>
-  Fn(() => {
-    const e = vec3(0).toVar();
-    If(mat.greaterThan(3.5).and(mat.lessThan(4.5)), () => {
-      e.assign(lodeRock({ wp: positionWorld, n: normalWorldGeometry, D }).glow);
-    });
-    return e;
-  })();
 
 /**
  * What a hewn wall of the mines is, as a tone to multiply its rock by: blocks the shots left, each
