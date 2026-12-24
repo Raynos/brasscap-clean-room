@@ -336,8 +336,9 @@ export function laySamples(g: Game, lot: THREE.Group): Samples {
   let met = false;
   const laid = new Map<Stuff, THREE.Object3D[]>();
   const due: Stuff[] = [];
-  const put = (some: THREE.Object3D[]): THREE.Object3D[] => {
+  const put = (some: THREE.Object3D[], later = false): THREE.Object3D[] => {
     const all = some.flatMap((o) => [o, ...bothWays(o)]);
+    if (later) for (const o of all) o.userData.later = true;
     lot.add(...all);
     return all;
   };
@@ -346,9 +347,7 @@ export function laySamples(g: Game, lot: THREE.Group): Samples {
     if (all) return all;
     laid.set(k, (all = []));
     try {
-      const some = STUFF[k]() as THREE.Object3D[];
-      for (const o of some) o.userData.later = true;
-      all.push(...put(some));
+      all.push(...put(STUFF[k](), true));
     } catch (e) {
       console.warn('samples:', e);
     }
