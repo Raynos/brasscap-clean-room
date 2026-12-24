@@ -414,7 +414,6 @@ const coming = new Map<string, Promise<Gang>>();
 
 const people = `${import.meta.env?.BASE_URL ?? '/'}people`;
 
-
 async function readGang(url: string) {
   const { info, data } = await unpack(await steadyBytes(url));
   return new Gang(info as unknown as GangInfo, data);
@@ -453,7 +452,7 @@ export function loadGang(name: string, dir = people): Promise<Gang> {
     if (early?.info.early) {
       p = finishGang(early, base);
     } else {
-      p = gangBytes(base + '.gang').then(Gang.bring).then(g => {
+      p = steadyBytes(base + '.gang').then(Gang.bring).then(g => {
         here.set(name, g);
         return g;
       });
