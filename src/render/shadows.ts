@@ -64,7 +64,9 @@ const _wb = new THREE.Box3();
 const _lb = new THREE.Box3();
 const _p = new THREE.Vector3();
 
-/** Mark a moving object as a caster in the near range only. */
+/** Mark a moving object as a caster in the near range only. (A part with `userData.casts` false has another that casts for it.) */
 export function castsDynamic(o: THREE.Object3D): void {
-  o.traverse((c) => c.layers.enable(LAYER_SHADOW_MOVE));
+  o.traverse((c) => {
+    if (c.userData.casts !== false) c.layers.enable(LAYER_SHADOW_MOVE);
+  });
 }
