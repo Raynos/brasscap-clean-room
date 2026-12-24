@@ -30,6 +30,9 @@ export const SHOPS: ShopDef[] = [
       s('rev_nickel', 13),
       s('sabre_presentation', 14),
       s('lever_high_rim', 14),
+      // (always one a level or two above: what the next poster is ridden for)
+      s('buffalo_lookout', 15),
+      s('coach_howdah', 16),
       // dear: the last money a drifter makes has somewhere to go
       s('lever_centennial', 18),
       s('rev_cattle_baron', 19),

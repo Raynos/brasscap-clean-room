@@ -221,6 +221,8 @@ interface Person {
   human?: ReturnType<typeof buildHumanoid>;
   anim?: HumanAnim;
   clip: string;
+  /** Not posed for so long, seconds. */
+  rest: number;
 }
 
 /** Who has come to look on: they stand about, clap while somebody is at it, and watch him go. */
@@ -229,7 +231,7 @@ export class Onlookers {
   private t = 0;
 
   constructor(private readonly g: Game, defs: readonly ActivityDef[]) {
-    this.people = defs.flatMap((d) => (d.onlookers ?? []).map((who, i) => ({ who, of: d.id, seed: 210 + i, at: new THREE.Vector3(who.x, 0, who.z), clip: '' })));
+    this.people = defs.flatMap((d) => (d.onlookers ?? []).map((who, i) => ({ who, of: d.id, seed: 210 + i, at: new THREE.Vector3(who.x, 0, who.z), clip: '', rest: 0 })));
   }
 
   update(dt: number, on: string | null): void {
@@ -263,11 +265,16 @@ export class Onlookers {
         if (clip) p.anim!.play(clip);
         p.clip = clip;
       }
+      // (from Main Street, somebody by the gallery is a few dots high: ten poses a second do)
+      p.rest += dt;
+      if (d > 26 && p.rest < 0.1) continue;
+      const passed = p.rest;
+      p.rest = 0;
       const to = d < 26 ? Math.atan2(you.x - p.at.x, you.z - p.at.z) : p.who.yaw;
       const turn = Math.atan2(Math.sin(to - root.rotation.y), Math.cos(to - root.rotation.y));
-      root.rotation.y += THREE.MathUtils.clamp(turn, -2.4 * dt, 2.4 * dt);
+      root.rotation.y += THREE.MathUtils.clamp(turn, -2.4 * passed, 2.4 * passed);
       p.anim!.lookYaw = d < 26 ? THREE.MathUtils.clamp(turn, -1, 1) : 0;
-      p.anim!.update(dt, you);
+      p.anim!.update(passed, you);
     }
   }
 }

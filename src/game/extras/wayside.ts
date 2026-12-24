@@ -14,6 +14,9 @@ import { waysideModel } from './wayside-art';
 /** Drawn within this at most, metres (tier.findsTo). */
 export const WAYSIDE_CULL = 54;
 const REACH = 2.4;
+/** Looked over so often, seconds; and at once when the drifter is this far from where he was, metres. */
+const STEP = 0.2;
+const JUMP = 5;
 const LOOKED = 1;
 const TAKEN = 2;
 
@@ -24,6 +27,7 @@ interface Thing {
   text: WaysideText;
   at: THREE.Vector3;
   batch: Batch;
+  kind: { d2: number };
   i: number;
   settled: boolean;
 }
@@ -39,7 +43,9 @@ export class Wayside {
   readonly things: Thing[] = [];
   /** Set by the facade: something else is on. */
   busy: () => boolean = () => false;
-  private readonly batches: Batch[] = [];
+  /** Of each kind its shape, how far off its nearest is (m, squared), and whether any of it may be drawn. */
+  private readonly kinds: { batch: Batch; d2: number; on: boolean }[] = [];
+  private readonly from = new THREE.Vector3(Infinity, 0, 0);
   private near: Thing | null = null;
   private lookT = 0;
 
@@ -53,14 +59,16 @@ export class Wayside {
       if (!batch) {
         batch = new Batch(g.gfx.scene, waysideModel(kind), mat, PLACES.filter((q) => q[0] === kind).length, tier.findsTo, tier.findsCast);
         by.set(kind, batch);
-        this.batches.push(batch);
+        // (it stands at the middle of the world for good: nothing to work out each frame)
+        batch.mesh.matrixAutoUpdate = false;
+        this.kinds.push({ batch, d2: Infinity, on: false });
       }
       const h = (dx: number, dz: number) => g.terrain.heightAt(x + dx, z + dz);
       const on = lie(turn, (h(0.6, 0) - h(-0.6, 0)) / 1.2, (h(0, 0.6) - h(0, -0.6)) / 1.2, !!def.upright || kind === 'bench');
       const at = new THREE.Vector3(x, y0 ?? h(0, 0), z);
       const i = batch.add(x, at.y, z, on.yaw);
       batch.set(i, x, at.y, z, on.yaw, on.tilt);
-      this.things.push({ p, id: waysideId(p), def, text: def.texts[n]!, at, batch, i, settled: false });
+      this.things.push({ p, id: waysideId(p), def, text: def.texts[n]!, at, batch, kind: this.kinds.find((k) => k.batch === batch)!, i, settled: false });
     }
     // one prompt, moved to the nearest
     const self = this;
@@ -118,10 +126,12 @@ export class Wayside {
 
   update(dt: number): void {
     const p = this.g.player.pos;
-    for (const b of this.batches) b.update(dt, p.x, p.y, p.z);
+    // nothing here moves: five times a second is enough, and at once after a jump
     this.lookT -= dt;
-    if (this.lookT > 0) return;
-    this.lookT = 0.2;
+    if (this.lookT > 0 && p.distanceToSquared(this.from) < JUMP * JUMP) return;
+    this.lookT = STEP;
+    this.from.copy(p);
+    for (const k of this.kinds) k.d2 = Infinity;
     let best = 10 * 10;
     this.near = null;
     for (const t of this.things) {
@@ -132,9 +142,16 @@ export class Wayside {
         t.at.y = groundAt(this.g, t.at.x, t.at.z, t.p[5]);
         t.batch.setY(t.i, t.at.y);
       }
+      if (d < t.kind.d2) t.kind.d2 = d;
       if (d >= best || Math.abs(t.at.y - p.y) > 12) continue;
       best = d;
       this.near = t;
+    }
+    // a kind with none of it in reach is left alone, but for the once that puts the last of it away
+    for (const k of this.kinds) {
+      const on = k.d2 < tier.findsTo * tier.findsTo;
+      if (on || k.on) k.batch.update(1, p.x, p.y, p.z);
+      k.on = on;
     }
   }
 }

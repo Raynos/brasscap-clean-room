@@ -211,6 +211,52 @@ describe('nothing new holds a frame up', () => {
       vi.useRealTimers();
     }
   });
+  it('shows three the same lights as the scene has, without going through the scene for them each time', async () => {
+    const s = stand();
+    const seen: string[][] = [];
+    Object.assign(s.r, {
+      setRenderTarget() {}, setMRT() {}, _createObjectPipeline() {},
+      compileAsync(_lot: THREE.Object3D, _c: THREE.Camera, scene: THREE.Scene) {
+        const lights = (from: { traverseVisible: THREE.Object3D['traverseVisible'] }) => {
+          const all: string[] = [];
+          from.traverseVisible.call(scene, (o) => void ((o as THREE.Light).isLight && all.push(o.name)));
+          return all;
+        };
+        expect(lights(scene)).toEqual(lights(THREE.Object3D.prototype));
+        seen.push(lights(scene));
+        return Promise.resolve();
+      },
+    });
+    const lamp = (name: string) => Object.assign(new THREE.PointLight(), { name });
+    const post = new THREE.Group();
+    post.add(lamp('post'));
+    s.scene.add(lamp('sun'), post);
+    s.F.on = true;
+    s.draw(s.mesh('one', -5));
+    const more = async (name: string) => {
+      s.mesh(name, -30);
+      for (let i = 0; i < 6; i++) {
+        s.r._nodes.nodeFrame.frameId++;
+        s.F.ahead(2);
+        for (let k = 0; k < 5; k++) await Promise.resolve();
+      }
+    };
+    await more('two');
+    expect(seen.at(-1)).toEqual(['sun', 'post']);
+    post.visible = false;
+    await more('three');
+    expect(seen.at(-1)).toEqual(['sun']);
+    post.visible = true;
+    const cart = new THREE.Group();
+    cart.add(new THREE.Group().add(lamp('cart')));
+    s.scene.add(cart);
+    await more('four');
+    expect(seen.at(-1)).toEqual(['sun', 'post', 'cart']);
+    s.scene.remove(post);
+    await more('five');
+    expect(seen.at(-1)).toEqual(['sun', 'cart']);
+    expect(Object.hasOwn(s.scene, 'traverseVisible')).toBe(false);
+  });
   it('has an end: with all made it asks nothing more of the scene, until something is put in or the lens has gone on', async () => {
     const s = stand();
     const made: string[] = [];

@@ -7,6 +7,7 @@
 // wall, z out from the wall to the street, and y is over the boards. The street
 // has a place of its own, where the hat came to rest.
 import * as THREE from 'three';
+import { take } from '../props/kept';
 import { MOODS } from '../../chars/folk/face';
 import type { Humanoid } from '../../chars/humanoid';
 import { lookFor } from '../../chars/looks';
@@ -202,7 +203,7 @@ export class DollarSet extends SceneSet {
     gun.rotation.set(0, 2.2, Math.PI / 2);
     gun.position.set(TABLE[0] + 0.13, 0.785, TABLE[2] + 0.2);
     this.gun = this.add(gun, this.porch);
-    this.smoke = new Steam();
+    this.smoke = take('steam', () => new Steam());
     this.smoke.look.lit.value.setRGB(0.95, 0.72, 0.56);
     this.smoke.look.dark.value.setRGB(0.44, 0.33, 0.29);
     this.smoke.look.torn.value = 0.75;

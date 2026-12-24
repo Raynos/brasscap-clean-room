@@ -244,6 +244,7 @@ export class Activities {
     const mesh = new THREE.Mesh(geo, extrasMaterial());
     geo.computeBoundingSphere();
     castsDynamic(mesh);
+    mesh.matrixAutoUpdate = false;
     this.g.gfx.scene.add(mesh);
     this.statics.push(mesh);
   }

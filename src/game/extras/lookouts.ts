@@ -46,6 +46,8 @@ class Lookout {
   private anim?: HumanAnim;
   private at: THREE.Vector3;
   private mirror: THREE.Vector3;
+  /** Where whoever keeps it stands. */
+  readonly sitter: THREE.Vector3;
   private yaw: number;
   private pulse = -1;
   private reply = 0;
@@ -56,6 +58,8 @@ class Lookout {
     const other = rims[id === 'north' ? 1 : 0];
     this.yaw = Math.atan2(other.x - x, other.z - z);
     this.mirror = this.local(.5, 1.25, .38);
+    this.sitter = this.local(-.18, 0, -.89);
+    this.sitter.y = g.terrain.heightAt(this.sitter.x, this.sitter.z);
     g.rpg.interact.add({
       id: 'draughts:' + id, pos: this.at, radius: 2.8, label: 'Talk to ' + name, kind: 'npc',
       enabled: () => !!g.state.getFlag(MIRRORS),
@@ -72,11 +76,13 @@ class Lookout {
     const { state, rpg } = this.g;
     const stage = state.getFlag(MIRRORS);
     const north = id === 'north';
-    if (stage === 'both') return rpg.panels.openAside(name, [north ? 'Another draw. We start again Tuesday.' : 'Tuesday I play black. Best wear my good hat.']);
-    if (stage === id) return rpg.panels.openAside(name, [north ? 'Nell’s on the far rim, just north of the Lazy K.' : 'Lew’s across the gorge. East of the Longrope.']);
+    // (they lean over their board, and look across the gorge)
+    const who = { pos: this.sitter, yaw: this.yaw };
+    if (stage === 'both') return rpg.aside(name, [north ? 'Another draw. We start again Tuesday.' : 'Tuesday I play black. Best wear my good hat.'], [], who);
+    if (stage === id) return rpg.aside(name, [north ? 'Nell’s on the far rim, just north of the Lazy K.' : 'Lew’s across the gorge. East of the Longrope.'], [], who);
     const last = stage !== 'heard';
     const line = last ? 'Two quick flashes. A king apiece. Ask for a draw, would you?' : move;
-    rpg.panels.openAside(name, [intro, line], [{
+    rpg.aside(name, [intro, line], [{
       label: last ? 'Offer a draw' : 'Flash the move',
       choose: () => {
         if (!flash(state.save, id)) return;
@@ -86,7 +92,7 @@ class Lookout {
         const answer = north ? 'Nell flashes back from the Lazy K rim.' : 'Lew answers from east of the Longrope.';
         this.g.hud.toast(last ? 'One long flash in reply. A draw.' : answer);
       },
-    }]);
+    }], who);
   }
 
   private glint(): void {
@@ -112,8 +118,7 @@ class Lookout {
         hatCol: south ? 0x32221d : 0xbd9055, shirt: south ? 0xa6402e : 0x5f8790,
         bandana: south ? 0xe34928 : 0xd6a34c }, south ? 93 : 105);
       const root = this.actor.root;
-      root.position.copy(this.local(-.18, 0, -.89));
-      root.position.y = g.terrain.heightAt(root.position.x, root.position.z);
+      root.position.copy(this.sitter);
       root.rotation.y = this.yaw;
       this.anim = new HumanAnim(this.actor);
       this.anim.loose = 1;

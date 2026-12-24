@@ -5,7 +5,8 @@
 import * as THREE from 'three';
 import { audio, type LoopHandle } from '../../audio';
 import { bus } from '../../core/events';
-import { buildHumanoid, type HumanLook } from '../../chars/humanoid';
+import { someone, townSettled } from '../../chars/folk/town';
+import type { Humanoid, HumanLook } from '../../chars/humanoid';
 import { HumanAnim } from '../../chars/humanAnim';
 import { LOOKS } from '../../chars/looks';
 import { Steed, STEEDS } from '../../chars/steed';
@@ -56,7 +57,7 @@ export function along(path: readonly P2[], s: number): { x: number; z: number; y
 }
 
 interface Person {
-  human: ReturnType<typeof buildHumanoid>;
+  human: Humanoid;
   anim: HumanAnim;
   /** Said all they had to: they go when nobody looks. */
   done: boolean;
@@ -164,7 +165,9 @@ export class Road {
         enabled: () => !!it.person && !it.person.done && this.open(r) && this.calm(),
         use: () => {
           const said = (p.by && p.lines[String(g.state.getFlag(p.by) ?? '')]) || p.lines['']!;
-          g.rpg.panels.openAside(p.name, said.map((id) => ({ id, text: scriptLine(id).text })), this.answers(it, p.choices));
+          // (who kneels only looks round)
+          const kneels = p.clip === 'dazed';
+          g.rpg.aside(p.name, said.map((id) => ({ id, text: scriptLine(id).text })), this.answers(it, p.choices), kneels ? { pos: it.at, yaw: it.person!.human.root.rotation.y, low: true } : { pos: it.at });
         },
       });
     } else if (p.t === 'ambush' && p.open === 'dead') {
@@ -379,7 +382,7 @@ export class Road {
       const p = r.play;
       if (p.t === 'stranger') {
         // (nobody is made for a drifter who is down a mine under them)
-        if (open && !it.person && d < SET && dy < 40 && this.unseen(it.at)) this.bring(it, p);
+        if (open && !it.person && townSettled() && d < SET && dy < 40 && this.unseen(it.at)) this.bring(it, p);
         else if (it.person && (it.person.done || !open) && d > 14 && this.unseen(it.at)) this.leave(it);
         if (open && hush && it.person && !it.hailed && p.hail && d < r.r && dy < 4) {
           it.hailed = true;
@@ -406,7 +409,7 @@ export class Road {
   // ---------------------------------------------------------------- people
 
   private bring(it: Item, p: Extract<RoadPlay, { t: 'stranger' }>): void {
-    const human = buildHumanoid(PEOPLE[p.look]!, 60 + this.items.indexOf(it));
+    const human = someone(PEOPLE[p.look]!, 60 + this.items.indexOf(it));
     const anim = new HumanAnim(human);
     if (p.clip === 'dazed') anim.play('dazed');
     it.at.y = groundAt(this.g, it.r.x, it.r.z, it.r.y);

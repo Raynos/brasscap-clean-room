@@ -14,6 +14,7 @@ import { Hand, type HandLook, type HandPose, type PoseName } from '../props/hand
 import { HANDS } from '../hands-ahead';
 import { at, forge, painted, pipe, plate, rivets } from '../props/plate';
 import { cloth, fire, glaze, metal } from '../props/stuff';
+import { take } from '../props/kept';
 import { Chain, cuff, rope } from '../props/things';
 import { CORD } from './marks';
 import type { SceneSet } from './set';
@@ -25,7 +26,7 @@ const _w = new THREE.Vector3();
 const _q = new THREE.Quaternion();
 
 /** The boiler's face: riveted plate, the fire behind an arched door, brass, a glass. */
-function boiler(): { root: THREE.Group; fire: THREE.Mesh } {
+export function boiler(): { root: THREE.Group; fire: THREE.Mesh } {
   const root = new THREE.Group();
   const IRON = 0x241f1e;
   const BRASS = 0xb98a3c;
@@ -76,6 +77,9 @@ function boiler(): { root: THREE.Group; fire: THREE.Mesh } {
   return { root, fire: f };
 }
 
+/** The whistle's. */
+export const cord = (): THREE.Mesh => rope(1.35);
+
 export class Cab {
   readonly firebox: THREE.Group;
   readonly node: THREE.Object3D;
@@ -93,9 +97,9 @@ export class Cab {
     space = 'cab',
   ) {
     this.node = set.car(0, space).node;
-    const b = boiler();
+    const b = take('boiler', boiler);
     this.firebox = set.add(b.root, this.node);
-    this.cord = rope(1.35);
+    this.cord = take('cord', cord);
     this.cord.position.set(CORD.x, 3.62, CORD.z);
     set.add(this.cord, this.node);
     // the fire, thrown back into the cab; the lantern by the door; a little of the storm's own light
