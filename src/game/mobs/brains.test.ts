@@ -526,8 +526,8 @@ describe('attacks', () => {
     expect(Math.max(...firsts) - Math.min(...firsts)).toBeGreaterThan(0.2);
   });
 
-  it('melee mobs in a crowd sometimes circle before stepping in', () => {
-    const { m, b } = setup('rustler');
+  it('a man with no habit of his own, in a crowd, sometimes circles before stepping in', () => {
+    const { m, b } = setup(ENEMIES.find((d) => d.elite && d.brain === 'melee')!.id);
     m.allies = 3;
     m.player.z = 6;
     run(m, b, 30);
@@ -684,6 +684,14 @@ describe('leash', () => {
     expect(m.aggro).toBe(false);
   });
 
+  it('the Deacon preaches each line of his sermon once in a fight, and not twice', () => {
+    const { m, b } = setup('boss_deacon');
+    m.player.z = 10;
+    run(m, b, 200);
+    const said = m.barks.filter((l) => /^51\.1[1-9]$/.test(l));
+    expect([...said].sort()).toEqual(['51.11', '51.12', '51.13', '51.14']);
+  });
+
   it('gives up when the player dies, and never attacks a corpse', () => {
     const { m, b } = setup('tin_cutthroat');
     m.player.z = 3;
@@ -719,7 +727,7 @@ describe('bosses', () => {
       run(m, b, T, (mm) => {
         mm.hp = Math.max(0.02, 1 - mm.time / (T * 0.9));
       });
-      expect(m.phases()).toEqual(def.id === 'boss_crowe' || def.id === 'boss_silver_queen' ? [1, 2, 3, 4] : [1, 2, 3]);
+      expect(m.phases()).toEqual(def.id === 'boss_crowe' ? [1, 2, 3, 4, 5, 6] : def.id === 'boss_silver_queen' ? [1, 2, 3, 4] : [1, 2, 3]);
       expect(m.barks.length).toBeGreaterThanOrEqual(3);
       expect(m.attacks.length).toBeGreaterThan(5);
       expect(m.errors).toEqual([]);
@@ -806,7 +814,7 @@ describe('bosses', () => {
     const { m, b } = setup('boss_crowe');
     run(m, b, 80, (mm) => {
       // (his shut spells are crowe-room.test.ts: here he is opened as soon as he shuts)
-      mm.mem.vent = 0;
+      mm.mem.vent = mm.mem.men = mm.mem.pipes = 0;
       mm.hp = Math.max(0.05, 1 - mm.time / 60);
       // the player backs off now and then, into coach gun range
       mm.player.z = mm.z + (mm.time % 8 < 4 ? 2.5 : 7);

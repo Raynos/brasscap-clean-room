@@ -126,6 +126,8 @@ describe("the Deacon's last bell", () => {
     // (no Cistern under this bare floor: put on the stones by hand)
     a.g.physics.addBox(new THREE.Vector3(92, 324.97, 248), new THREE.Vector3(8, 0.5, 8));
     a.player.teleport(92, 325.5, 249, Math.PI / 2, false);
+    const said: string[] = [];
+    const off = bus.on('script', ({ key, value }) => void (key === 'say' && said.push(String(value))));
     let hurtBy = -1;
     let stood = -1;
     const t0 = a.real;
@@ -133,6 +135,9 @@ describe("the Deacon's last bell", () => {
       if (stood < 0 && m.mem.met === 1) stood = a.real - t0;
       if (hurtBy < 0 && m.busy) hurtBy = a.real - t0;
     });
+    off();
+    // (nobody was there to hear his last third begin: he says it to them here, once)
+    expect(said.filter((l) => l === '51.02')).toHaveLength(1);
     expect(stood).toBeGreaterThan(FALL.stands - 0.1);
     expect(stood).toBeLessThan(FALL.stands + 0.8);
     if (hurtBy >= 0) expect(hurtBy).toBeGreaterThanOrEqual(stood);

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { spread } from './firsts';
 
 interface Drawn { object: THREE.Object3D; material: { uuid: string }; scene: THREE.Scene; camera: THREE.Camera }
@@ -171,6 +171,44 @@ describe('nothing new holds a frame up', () => {
     expect(s.asked).toHaveLength(0);
     s.pipelines.isReady({ object: s.mesh('gun', -1), material, scene, camera });
     expect(s.asked).toEqual([null]);
+  });
+  it('makes a body that has just come ready before all that stands about', async () => {
+    vi.useFakeTimers({ toFake: ['performance'] });
+    try {
+      const s = stand();
+      const made: string[] = [];
+      Object.assign(s.r, {
+        setRenderTarget() {}, setMRT() {}, _createObjectPipeline() {},
+        compileAsync(lot: THREE.Object3D) {
+          made.push(...lot.children.map((o) => o.name));
+          return Promise.resolve();
+        },
+      });
+      const paint = new THREE.MeshBasicMaterial();
+      const rock = (i: number) => Object.assign(s.mesh('rock' + i, -30 - i), { material: paint });
+      for (let i = 0; i < 40; i++) rock(i);
+      s.F.on = true;
+      s.draw(rock(99));
+      const step = async () => {
+        s.r._nodes.nodeFrame.frameId++;
+        vi.advanceTimersByTime(20);
+        s.F.ahead(0.01);
+        for (let i = 0; i < 5; i++) await Promise.resolve();
+      };
+      for (let i = 0; i < 6; i++) await step();
+      expect(made[0]).toBe('rock0'); // (the nearest of them)
+      const foe = Object.assign(new THREE.SkinnedMesh(new THREE.BoxGeometry(), new THREE.MeshNormalMaterial()), { name: 'foe' });
+      foe.position.z = -90;
+      foe.visible = false;
+      s.scene.add(foe);
+      const before = made.length;
+      vi.advanceTimersByTime(1500);
+      for (let i = 0; i < 6; i++) await step();
+      expect(made.slice(before, before + 2)).toContain('foe');
+      expect(made.length).toBeLessThan(30);
+    } finally {
+      vi.useRealTimers();
+    }
   });
   it('writes the shader of what has not been met a stage a frame, and gives the renderer back in between', () => {
     const s = stand();

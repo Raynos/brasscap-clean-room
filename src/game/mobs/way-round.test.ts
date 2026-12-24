@@ -95,6 +95,27 @@ describe('somebody up a stair', () => {
     expect(up).toBeLessThan(20);
   });
 
+  // (one start in twelve never got up, and as many took a quarter of a minute: the way went against the end of a rail)
+  it.each(['tin_bruiser', 'tinplate_guard'])('a %s set down anywhere under the flight is up it in eight seconds', (id) => {
+    const at = { x: 0, y: H + 0.05, z: -RUN - 0.75 };
+    const slow: string[] = [];
+    for (let i = 0; i < 10; i++) {
+      a.clear();
+      a.player.teleport(at.x, at.y, at.z, 0);
+      const [x, z] = [1.3 + i * 0.05, i % 2 ? -1.9 : -1.6];
+      const m = a.foe(id, x, z);
+      m.pos.set(x, 0, z);
+      let up = false;
+      a.run(8, () => {
+        a.state.save.hp = a.state.maxHp;
+        a.player.teleport(at.x, at.y, at.z, 0);
+        up ||= Math.abs(m.pos.y - at.y) < 1.6 && m.dist < 3;
+      });
+      if (!up) slow.push(`${x.toFixed(2)}, ${z}`);
+    }
+    expect(slow).toEqual([]);
+  });
+
   it.each(['tin_bruiser', 'coyote', 'tin_shotgunner'])('with no way up, a %s draws back to where it can be seen, and strikes at nothing', (id) => {
     a.clear();
     a.player.teleport(60, 3.45, 0, 0);

@@ -10,6 +10,8 @@ export interface PieceInfo {
   tris: number;
   points: number;
   index: Run;
+  /** the same part in fewer triangles, for a wardrobe (squeeze.mjs) */
+  fewer?: Run;
   attributes: Record<string, Run>;
   moves?: Record<string, MoveRun>;
 }

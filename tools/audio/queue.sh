@@ -17,7 +17,10 @@ else
   PY="$HOME/ml/music/minimax-music3/.venv/bin/python"; GEN="$ROOT/tools/audio/gen_music.py"
 fi
 FAILS=0
+PAUSE="${GEN_PAUSE:-}"
 while :; do
+  # (somebody is measuring: wait till they are done)
+  while [ -n "$PAUSE" ] && [ -e "$PAUSE" ]; do sleep 10; done
   # the owner's own gate for starting a model on this Mac (swap, memory pressure): shut means wait, however long
   until bash "$HOME/ml/music/mem-ok2.sh" >> "$LOG" 2>&1; do sleep 60; done
   : > "$LOG.last"

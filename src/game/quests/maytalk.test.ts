@@ -28,6 +28,9 @@ describe('the voices to have at hand before a talk', () => {
       for (const npc of people) {
         const before = JSON.stringify(state.save.quests);
         const may = new Set(log.mayTalk(npc));
+        // (nothing to do with a quest: one line of small talk, settled as they come close)
+        const small = log.maySay(npc);
+        if (small) may.add(small);
         expect(JSON.stringify(state.save.quests), `${name} ${npc}`).toBe(before);
         for (const l of log.talk(npc).lines) {
           if (!l.id) continue;

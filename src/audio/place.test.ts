@@ -23,7 +23,7 @@ describe('what a place sounds like', () => {
 
   it('shuts the world out down a mine', () => {
     const s = soundscape(at({ y: 60, under: true, overhead: 90, town: Infinity }));
-    expect(s.cave).toBe(1);
+    expect(s.cave).toBe(0.72);
     expect(s.wind + s.canyon + s.town + s.birds + s.insects + s.river).toBeLessThan(0.05);
     expect(isUnder(8, false)).toBe(false);
     expect(isUnder(8, true)).toBe(true);

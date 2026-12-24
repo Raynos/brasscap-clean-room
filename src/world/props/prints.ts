@@ -13,6 +13,7 @@ import { SIGN_H, SIGN_ROOM, letterSign } from '../signs';
 import { lineWidth, set, type Face } from './letters';
 import { PRINTS, type Painter } from './bills';
 import { JOBS } from './jobs';
+import type { When } from '../../game/data/town-stages';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -224,6 +225,9 @@ export class PrintPage {
   /** The prints fixed to the world come first, then those on things, each with the thing's number. */
   private loose: { q: number; owner: number }[] = [];
   private idx: THREE.BufferAttribute | null = null;
+  /** Set while something is built that is there from one stage of the story to another (dress.ts `staged`). */
+  when: When | null = null;
+  private whens = new Map<number, When>();
   private dense: Density = DENSE.desktop;
   /** (sizes are asked for before the tier is known in a test, so the density is set once, first) */
   setDensity(d: Density): void {
@@ -249,6 +253,7 @@ export class PrintPage {
     this.tone.push(...tone);
     this.of.push(cell);
     if (owner >= 0) this.loose.push({ q, owner });
+    else if (this.when) this.whens.set(q, this.when);
   }
 
   /** Every distinct painted board in the zone, for a check that its words fit it (signs.world.test.ts). */
@@ -388,7 +393,7 @@ export class PrintPage {
   }
 
   /** Make the list again: everything fixed to the world, and what is on the things `near` says are close. */
-  show(near: (owner: number) => boolean): void {
+  show(near: (owner: number) => boolean, now: (w: When) => boolean = () => true): void {
     if (!this.idx) return;
     const out = this.idx.array as Uint32Array;
     let n = 0;
@@ -407,7 +412,10 @@ export class PrintPage {
       if (o && o.q === q) {
         l++;
         if (near(o.owner)) put(q);
-      } else put(q);
+      } else {
+        const w = this.whens.get(q);
+        if (!w || now(w)) put(q);
+      }
     }
     this.idx.addUpdateRange(0, n);
     this.idx.needsUpdate = true;

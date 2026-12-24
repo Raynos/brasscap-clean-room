@@ -7,6 +7,10 @@ import { lookFor } from './looks';
 import { JOBS } from './workTools';
 import { occupation, type WorkSpot } from './townWork';
 import { ShopWorkers } from './shopWorkers';
+import { bringTown } from './folk/town';
+
+// (the old bodies: no wardrobe comes)
+await bringTown(true);
 
 it('puts all ten jobs on named rounds', () => {
   const jobs = new Set(['larkin','fitch','mags','odalys','tobias','wicks','doc'].flatMap(id =>

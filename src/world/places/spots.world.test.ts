@@ -4,6 +4,7 @@
 // without it.
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { STAGES, during } from '../../game/data/town-stages';
 import { QUERY_WORLD_ONLY, RAPIER, type Physics } from '../../physics/physics';
 import { hasBake, headlessWorld, type HeadlessWorld } from '../headless.node';
 import { WORK_SPOTS, type JobName, type WorkSpot } from './spots';
@@ -18,7 +19,7 @@ const WANT: Record<keyof typeof WORK_SPOTS, JobName[]> = {
   guns: ['wipe', 'sweep', 'hammer'],
   store: ['wipe', 'sweep', 'crate'],
   telegraph: ['paper', 'sweep'],
-  street: ['smoke', 'smoke', 'smoke', 'sweep', 'sweep', 'pump', 'hammer', 'saw', 'crate', 'crate', 'crate', 'crate', 'horse', 'paper'],
+  street: ['smoke', 'smoke', 'smoke', 'sweep', 'sweep', 'sweep', 'sweep', 'pump', 'hammer', 'saw', 'saw', 'saw', 'crate', 'crate', 'crate', 'crate', 'horse', 'paper'],
 };
 
 describe.skipIf(!hasBake())('places to work', () => {
@@ -35,9 +36,12 @@ describe.skipIf(!hasBake())('places to work', () => {
 
   const all = (): [string, WorkSpot][] => Object.entries(WORK_SPOTS).flatMap(([place, list]) => list.map((s): [string, WorkSpot] => [place, s]));
   /** Every spot that is wrong, and how: one line each. */
-  const wrong = (check: (s: WorkSpot) => string | null): string[] => all().flatMap(([place, s]) => {
-    const why = check(s);
-    return why ? [`${place} ${s.id}: ${why}`] : [];
+  const wrong = (check: (s: WorkSpot) => string | null): string[] => STAGES.flatMap(({ stage }) => {
+    world.stage(stage);
+    return all().flatMap(([place, s]) => {
+      const why = s.when && !during(s.when, stage) ? null : check(s);
+      return why ? [`${place} ${s.id}, at stage ${stage}: ${why}`] : [];
+    });
   });
   /** A point beside the boots: `aside` to the left, `ahead` in front, `up` over the floor. */
   const by = (s: WorkSpot, aside: number, ahead: number, up: number) => ({

@@ -149,7 +149,8 @@ export class Messages {
   banner(b: Banner): void {
     const key = `b:${b.title}|${b.sub ?? ''}`;
     if (this.saidWithin(key, SAID_BANNER) || this.bq.some((x) => x.title === b.title && (x.soft || x.sub === b.sub))) return;
-    if (this.now?.kind === 'banner' && this.now.banner.title === b.title) return;
+    // (the same card, or a place's. "Done, paid" under a name still on screen is news: it was lost with the rest)
+    if (this.now?.kind === 'banner' && this.now.banner.title === b.title && (b.soft || this.now.banner.sub === b.sub)) return;
     // A single payout emits a level event for every threshold crossed.
     // Only its final level belongs beside the quest on the card.
     if (b.level) {

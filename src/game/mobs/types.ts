@@ -17,6 +17,8 @@ export interface PlayerSense {
   vy: number;
   vz: number;
   dead: boolean;
+  /** Which way they look (the lens), radians. */
+  facing?: number;
   /** On a horse (fast, sits higher). */
   mounted: boolean;
   /** Mid dodge-roll (attacks started now will miss). */

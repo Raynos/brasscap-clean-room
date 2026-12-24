@@ -9,6 +9,7 @@ import { cameFrom, PARRY, PERFECT, reactionOf, REPRIEVE, strainOf } from '../blo
 import * as THREE from 'three';
 import { bus } from '../../core/events';
 import { Rng } from '../../core/noise';
+import { isDeck } from '../data/dungeon-spawns';
 import { getEnemy, raresOf } from '../data/enemies';
 import { getItem } from '../data/items';
 import type { EnemyDef } from '../defs';
@@ -280,9 +281,10 @@ export class Mobs implements System, MobHost {
       // now and then, the mean one
       for (const r of raresOf(def.id)) if (this.rng.chance(r.rareChance ?? 0.06)) def = r;
     }
-    const level = o.level ?? rollEnemyLevel(def, this.rand);
+    const level = o.level ?? rollEnemyLevel(def, this.rand, this.game.state.level);
     const m = new Mob(def, level, brainFor(def), this, Math.floor(this.rng.next() * 1e6) + 1, o.body);
     m.camp = o.camp ?? '';
+    m.deck = isDeck(m.camp);
     m.place(x, y, z, yaw, o.frame ?? null);
     if (!o.frame) this.game.gfx.scene.add(m.body.root);
     this.list.push(m);
@@ -505,6 +507,9 @@ export class Mobs implements System, MobHost {
         g.combat?.answer(REPRIEVE.counter);
         g.hud.number(_a, 'PERFECT', 'crit');
         g.cam.fovPunch = 3;
+        // (a beat held, and a pale ring off their boots: on a phone the word alone was over the foe's own number)
+        g.hitstop(0.05);
+        this.vfx.ring(pl.pos, 0.4, 2.3, 0.3, [2, 2.5, 3]);
         bus.emit('sfx', { name: 'skill' });
       } else if (this.reprieve <= 0) g.hud.number(_a, 'DODGE', 'miss');
       return false;
@@ -643,6 +648,11 @@ export class Mobs implements System, MobHost {
   }
 
   spawnAdd(m: Mob, defId: string, x: number, z: number): Mob | null {
+    // (called in to a deck, they come up on it: nearer to who called, if where they were wanted is over the side)
+    for (let i = 0; i < 6 && m.deck && !(this.physics.groundY(x, m.pos.y + 1, z, 3) > m.home.y - 0.9); i++) {
+      x += (m.pos.x - x) * 0.3;
+      z += (m.pos.z - z) * 0.3;
+    }
     const add = this.spawn(defId, x, m.pos.y, z, m.yaw, { camp: m.camp, frame: m.frame ?? undefined, level: Math.max(1, m.level - 1), rare: false });
     if (!add) return null;
     // called in under the day's rule, it fights under it
@@ -829,7 +839,7 @@ export class Mobs implements System, MobHost {
    * Land a blow. `stagger` is the weapon's shove (0..1), `dir` the direction it
    * travels. Does the numbers, the sparks, the loot. Returns true on a kill.
    */
-  damage(m: Mob, amount: number, o: { crit?: boolean; stagger?: number; staggerMult?: number; dir: THREE.Vector3; point?: THREE.Vector3; kind?: 'melee' | 'bullet' | 'blast'; head?: boolean; pierceArmor?: number; push?: number; flat?: boolean; finish?: boolean }): boolean {
+  damage(m: Mob, amount: number, o: { crit?: boolean; stagger?: number; staggerMult?: number; dir: THREE.Vector3; point?: THREE.Vector3; kind?: 'melee' | 'bullet' | 'blast'; head?: boolean; pierceArmor?: number; push?: number; flat?: boolean; finish?: boolean; blunt?: boolean }): boolean {
     if (m.dead) return false;
     const g = this.game;
     const point = o.point ?? m.center(_c);
@@ -843,6 +853,14 @@ export class Mobs implements System, MobHost {
       return false;
     }
     const shut = m.shutTo(o.dir);
+    if (m.mem.pipes! > 0 && !shut) this.pipeHit?.(m, point);
+    // (as far down as he goes till what he is at has been played: his plate rings, and no number lies about it)
+    if (m.hp <= m.least) {
+      this.vfx.clang(point, _n.copy(o.dir).multiplyScalar(-1));
+      g.sound.cue('knock_iron', point, 0.8);
+      m.hitAt = m.time;
+      return false;
+    }
     amount = Math.max(1, Math.round(amount * m.through(o.pierceArmor, o.dir)));
     const shove = resolveStagger({ stagger: o.stagger ?? 0.2, poise: m.poise, mult: o.staggerMult, crit: o.crit });
     if (o.flat && !shove.knockdown && !m.def.boss) Object.assign(shove, { flinch: true, knockdown: true, seconds: Math.max(1.4, shove.seconds) });
@@ -864,7 +882,8 @@ export class Mobs implements System, MobHost {
       this.vfx.clang(point, _n);
       g.sound.cue('knock_iron', point, 0.8);
     } else if (m.body.armored && !o.head && o.kind === 'bullet') this.vfx.clang(point, _n);
-    else this.vfx.hit(point, o.dir, !!o.crit || killed, false, !!o.finish);
+    else this.vfx.hit(point, o.dir, !!o.crit || killed || !!o.blunt, false, !!o.finish);
+    if (o.blunt) this.vfx.thump(point, _b.copy(m.wpos).setY(m.wpos.y + 0.05));
     bus.emit('enemy:damaged', { uid: m.uid, defId: m.def.id, amount, crit: !!o.crit, pos: { x: point.x, y: point.y, z: point.z }, killed });
     if (killed) this.killed(m);
     return killed;
@@ -995,6 +1014,7 @@ export class Mobs implements System, MobHost {
     s.mounted = pl.mode === 'ride';
     s.rolling = pl.mode === 'roll';
     s.aiming = g.cam.fpTarget > 0.5;
+    s.facing = g.cam.yaw;
     s.sheltered = this.atPost(pl.pos);
     s.haven = inHaven(pl.pos, g.state.save.quests?.mq01?.state === 'active' || g.state.save.quests?.mq01?.state === 'ready');
     s.aboard = this.lineBlind && !!g.trainFight?.aboard;
@@ -1077,6 +1097,9 @@ export class Mobs implements System, MobHost {
 
   /** A set piece's own say in a charge (crowe-room.ts). */
   rams: ((m: Mob, dx: number, dz: number) => boolean) | undefined;
+
+  /** A blow has got round Crowe's plate while his boiler runs over (crowe-room.ts). */
+  pipeHit: ((m: Mob, at: THREE.Vector3) => void) | undefined;
 
   /** Hauled along behind Lou's horse, as far as arm's length. */
   haul(m: Mob, pull: number): void {
@@ -1235,7 +1258,8 @@ export class Mobs implements System, MobHost {
         const t = m.landsIn();
         if (!(t <= WARN_LEAD)) continue;
         m.center(_a).project(cam);
-        const onScreen = _a.z < 1 && _a.z > -1 && Math.abs(_a.x) < 1 && Math.abs(_a.y) < 1;
+        // (in the picture but behind a post or a rock from the lens is not to be seen either: an eagle-eye's shot came out of a wall)
+        const onScreen = _a.z < 1 && _a.z > -1 && Math.abs(_a.x) < 1 && Math.abs(_a.y) < 1 && (t < 0 || g.physics.lineOfSight(cam.position, m.center(_a)));
         if (!edgeWarn(t, onScreen)) continue;
         inc.push({ uid: m.uid, ang: Math.atan2(m.wpos.x - pp.x, m.wpos.z - pp.z) - g.cam.yaw, t });
       }

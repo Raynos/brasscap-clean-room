@@ -1,7 +1,7 @@
 // The drifter's hands: blade combos in third person, guns in first person
 // with a proper view model, skills, dynamite, dying and getting back up.
 import { RIVER_Y } from '../world/layout';
-import { askew, BUFFER, closeSpeed, contactOf, FINISH, HEAVY, heavyMult, HIT_AT, REPRIEVE } from './blows-logic';
+import { askew, BUFFER, closeSpeed, contactOf, FINISH, gunHold, HEAVY, heavyMult, HIT_AT, REPRIEVE } from './blows-logic';
 import * as THREE from 'three';
 import { disposeTree } from '../render/dispose';
 import { castsDynamic } from '../render/shadows';
@@ -339,7 +339,10 @@ export class Combat implements System {
     pl.anim.gunsOut = !guns.some((x) => x?.cls === 'revolvers') ? 2 : w?.cls === 'revolvers' ? 1 : 0;
     const slung = guns.find((x) => x && x !== w && x.cls !== 'revolvers');
     stowOnBack(pl.human, slung ? slung.cls : null, fittings(slung), slung);
-    this.vm.set(this.stance === 'gun' && w ? w.cls : null, fittings(w), w);
+    // (the gun that comes out next waits with its hands on it: made in the frame of the draw they cost it 28 ms)
+    const next = this.stance === 'gun' ? w : guns[0];
+    this.vm.set(next?.cls ?? null, fittings(next), next);
+    if (this.stance !== 'gun') this.vm.set(null);
     this.cycle.equip(this.held);
     if (this.held) this.trail.reset(pl.pos);
   }
@@ -641,7 +644,7 @@ export class Combat implements System {
       _dir.set(m.wpos.x - pl.pos.x, 0, m.wpos.z - pl.pos.z).normalize();
       m.center(_b);
       this.touch(m, _b);
-      if (g.mobs.damage(m, r.damage, { crit: r.crit, stagger: o.stagger ?? w.stagger, staggerMult: mult, dir: _dir.clone(), point: _b.clone(), kind: 'melee', pierceArmor: o.pierceArmor, finish: end, flat: end })) kill = true;
+      if (g.mobs.damage(m, r.damage, { crit: r.crit, stagger: o.stagger ?? w.stagger, staggerMult: mult, dir: _dir.clone(), point: _b.clone(), kind: 'melee', pierceArmor: o.pierceArmor, finish: end, flat: end, blunt: w.cls === 'maul' })) kill = true;
       else o.on?.(m, r.damage);
       crit ||= r.crit;
       n++;
@@ -1124,9 +1127,11 @@ export class Combat implements System {
       if (end === wallDist && wallN) g.vfx.impact(_c, wallN, surface, dir);
     }
     if (hits) g.hud.hitMarker(kills > 0);
-    if (kills) g.hitstop(0.03);
+    const hold = gunHold({ cls: w.cls, hits, head, kill: kills > 0 });
+    if (hold) g.hitstop(hold);
     bus.emit('sfx', { name: `shot_${w.cls}` });
     if (hits) bus.emit('sfx', { name: head ? 'hit_head' : 'hit_bullet' });
+    if (kills) bus.emit('sfx', { name: 'kill_shot' });
     if (kick) {
       const rc = (w.recoil ?? 2) * DEG * (1 - cam.ads * 0.35) * (this.rapidT > 0 ? SKILL.lever_rapid!.params.recoilMult! : 1);
       cam.kick(rc * 0.3, (this.rng.next() - 0.5) * rc * 0.2);

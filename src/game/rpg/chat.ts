@@ -6,6 +6,7 @@
 // badge: only lines meant for the drifter count.
 
 import { bus } from '../../core/events';
+import { voiceOfLook } from '../../story/small-talk';
 import { idleOf } from '../data/npcs';
 import type { Game } from '../game';
 import type { NpcActor } from './npcs';
@@ -28,7 +29,7 @@ interface Said {
   say?: (text: string) => void;
 }
 
-type Voice = { name: string; lines: readonly string[]; dist: number; say: (text: string) => void; bound?: string; street?: boolean };
+type Voice = { name: string; lines: readonly string[]; dist: number; say: (text: string) => void; /** Whose recordings are theirs (story/small-talk.ts). */ voice: string; bound?: string; street?: boolean };
 
 export class Chat {
   readonly log = new ChatLog();
@@ -70,11 +71,11 @@ export class Chat {
     const out: Voice[] = [];
     for (const a of this.people()) {
       if (!a.built || !a.free || a.talking || a.dist >= HEAR) continue;
-      out.push({ name: a.def.name, lines: idleOf(a.def, this.game.rpg.quests.past), dist: a.dist, say: (text) => a.say(text) });
+      out.push({ name: a.def.name, lines: idleOf(a.def, this.game.rpg.quests.past), dist: a.dist, say: (text) => a.say(text), voice: a.def.id });
     }
     for (const d of this.town.drifters) {
       if (!d.shown || d.dist >= HEAR) continue;
-      out.push({ name: d.def.name, lines: d.def.idle, dist: d.dist, say: (text) => this.town.sayFor(d as Drifter, text), bound: d.def.bound });
+      out.push({ name: d.def.name, lines: d.def.idle, dist: d.dist, say: (text) => this.town.sayFor(d as Drifter, text), voice: voiceOfLook(d.def.look), bound: d.def.bound });
     }
     const p = this.game.player.pos;
     for (const f of this.town.folk) {
@@ -82,7 +83,7 @@ export class Chat {
       const dist = Math.hypot(f.pos.x - p.x, f.pos.z - p.z);
       if (dist >= HEAR) continue;
       out.push({ name: f.look.includes('woman') ? 'A townswoman' : f.look === 'miner' ? 'A miner' : 'A townsman',
-        lines: this.game.extras.talk.lines, dist, street: true, say: text => this.town.sayInStreet(f, text) });
+        lines: this.game.extras.talk.lines, dist, street: true, voice: voiceOfLook(f.look), say: text => this.town.sayInStreet(f, text) });
     }
     return out;
   }
@@ -94,7 +95,7 @@ export class Chat {
       const v = pickSpeaker(this.voices(), rand);
       if (v) {
         const talk = this.game.extras.talk;
-        const text = v.street ? talk.street(this.game.train, rand) : talk.say(v.lines, rand);
+        const text = v.street ? talk.street(this.game.train, rand, v.voice) : talk.say(v.lines, rand, v.voice);
         if (text) {
           v.say(text);
           this.add({ who: v.name, text, channel: 'say', forYou: false });

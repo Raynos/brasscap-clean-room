@@ -9,6 +9,8 @@ import { lighting } from '../render/lit';
 import { sunLine } from './haze';
 import { castsStatic } from '../render/shadows';
 import { Blocks, piece, type Piece } from './blocks';
+import { breather, roundedNormals } from './round-normals';
+import { holdsStanding, stands } from '../render/standing';
 
 import type { FarManifest } from './farland';
 import { loadGround } from './world-files';
@@ -97,60 +99,6 @@ export const terrainBase: { far: Record<number, number> | null; make?: () => THR
  * whole or in pieces, without a crack. The pieces stay full: only what is drawn from afar changes.
  * The baked chunks repeat a vertex where two meet; welded first, so a seam inside a block is free to go.
  */
-/**
- * The ground's rounded normals, one to a vertex (x, y, z in a signed byte each): the mean of the
- * faces that meet there, by area. The rock is drawn by its true facets; these are for what is not
- * faceted in life, loose sand and scree, and for telling ground from wall without the answer
- * jumping from one triangle to the next. The baked chunks repeat a vertex where two meet, so the
- * sums are pooled by place first: no seam shows at a chunk's edge.
- */
-function roundedNormals(pos: Float32Array, idx: Uint16Array, chunks: { vo: number; v: number; io: number; i: number }[]): Int8Array {
-  const n = pos.length / 3;
-  const acc = new Float32Array(n * 3);
-  for (const c of chunks) {
-    for (let t = c.io; t < c.io + c.i; t += 3) {
-      const a = c.vo + idx[t]!;
-      const b = c.vo + idx[t + 1]!;
-      const d = c.vo + idx[t + 2]!;
-      const ax = pos[a * 3]!, ay = pos[a * 3 + 1]!, az = pos[a * 3 + 2]!;
-      const ux = pos[b * 3]! - ax, uy = pos[b * 3 + 1]! - ay, uz = pos[b * 3 + 2]! - az;
-      const vx = pos[d * 3]! - ax, vy = pos[d * 3 + 1]! - ay, vz = pos[d * 3 + 2]! - az;
-      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-      for (const k of [a, b, d]) {
-        acc[k * 3] += nx;
-        acc[k * 3 + 1] += ny;
-        acc[k * 3 + 2] += nz;
-      }
-    }
-  }
-  // pool the sums of vertices that stand at one place (to a sixteenth of a metre)
-  const first = new Map<number, number>();
-  const rep = new Uint32Array(n);
-  for (let i = 0; i < n; i++) {
-    const key = (Math.round(pos[i * 3]! * 16) + 8192) * 1073741824 + (Math.round(pos[i * 3 + 1]! * 16) + 4096) * 32768 + (Math.round(pos[i * 3 + 2]! * 16) + 8192);
-    const j = first.get(key);
-    if (j === undefined) {
-      first.set(key, i);
-      rep[i] = i;
-    } else {
-      rep[i] = j;
-      acc[j * 3] += acc[i * 3]!;
-      acc[j * 3 + 1] += acc[i * 3 + 1]!;
-      acc[j * 3 + 2] += acc[i * 3 + 2]!;
-    }
-  }
-  const out = new Int8Array(n * 4);
-  for (let i = 0; i < n; i++) {
-    const j = rep[i]!;
-    const x = acc[j * 3]!, y = acc[j * 3 + 1]!, z = acc[j * 3 + 2]!;
-    const l = Math.hypot(x, y, z) || 1;
-    out[i * 4] = Math.round((x / l) * 127);
-    out[i * 4 + 1] = Math.round((y / l) * 127);
-    out[i * 4 + 2] = Math.round((z / l) * 127);
-  }
-  return out;
-}
-
 async function coarsen(wholes: THREE.Object3D[], far: Record<number, number>): Promise<number> {
   // @ts-expect-error three ships the simplifier without types
   const { MeshoptSimplifier: S } = await import('three/addons/libs/meshopt_simplifier.module.js');
@@ -288,33 +236,36 @@ export class Terrain {
 
     // installBase already has the material. A second import made startup depend on a 48-byte re-export.
     this.material = terrainBase.make!() as THREE.ShaderMaterial;
-    await this.addGround(buffers, chunks);
+    await this.addGround(buffers, chunks, Infinity);
     if (track) this.finishTrack = async () => {
       const rest = await track();
       probe.needsUpdate = true;
-      await this.addGround(buffers, rest);
+      await this.addGround(buffers, rest, 4);
       this.finishTrack = undefined;
     };
     if (remainder) this.finishGround = async () => {
       await this.finishTrack?.();
       const rest = await remainder();
-      await this.addGround(buffers, rest);
+      await this.addGround(buffers, rest, 4);
       this.chunks.sort((a, b) => a.positions.byteOffset - b.positions.byteOffset);
       this.finishGround = undefined;
     };
     onProgress?.(1);
   }
 
-  private async addGround(buffers: Record<string, ArrayBuffer>, chunks: TerrainManifest['chunks']): Promise<void> {
+  /** `slice`: the most ms to work before a frame is let through. The country comes in while he plays. */
+  private async addGround(buffers: Record<string, ArrayBuffer>, chunks: TerrainManifest['chunks'], slice: number): Promise<void> {
+    const breathe = breather(slice);
     const pos = new Float32Array(buffers['terrain.pos.bin']!);
     const att = new Uint8Array(buffers['terrain.att.bin']!);
     const idx = new Uint16Array(buffers['terrain.idx.bin']!);
     const t0 = performance.now();
-    const sn = roundedNormals(pos, idx, chunks);
+    const sn = await roundedNormals(pos, idx, chunks, breathe);
     // the fourth byte of the normal: how much of the bright quarter of the sky the point sees
     const west = new Uint8Array(buffers['terrain.west.bin']!);
-    for (let i = 0; i < west.length; i++) sn[i * 4 + 3] = west[i]!;
-    console.info(`terrain: rounded normals for ${pos.length / 3} vertices in ${Math.round(performance.now() - t0)} ms`);
+    for (const c of chunks) for (let i = c.vo; i < c.vo + c.v; i++) sn[i * 4 + 3] = west[i]!;
+    console.info(`terrain: rounded normals for ${chunks.reduce((n, c) => n + c.v, 0)} vertices in ${Math.round(performance.now() - t0)} ms`);
+    const made: { c: TerrainManifest['chunks'][number]; mesh: THREE.Mesh; positions: Float32Array; indices: Uint16Array; center: THREE.Vector3; radius: number }[] = [];
     for (const c of chunks) {
       const positions = pos.subarray(c.vo * 3, (c.vo + c.v) * 3);
       const indices = idx.subarray(c.io, c.io + c.i);
@@ -330,6 +281,13 @@ export class Terrain {
       const radius = min.distanceTo(max) / 2;
       geo.boundingSphere = new THREE.Sphere(center, radius);
       const mesh = new THREE.Mesh(geo, this.material);
+      made.push({ c, mesh, positions, indices, center, radius });
+      const wait = breathe();
+      if (wait) await wait;
+    }
+    // (these join all at once: what is in the scene but in no block yet is drawn by itself, and that is another program)
+    for (const { c, mesh, positions, indices, center, radius } of made) {
+      const box = mesh.geometry.boundingBox!, sphere = mesh.geometry.boundingSphere!;
       mesh.matrixAutoUpdate = false;
       mesh.userData.cost = c.g === 0 ? 'terrain' : 'terrain inside';
       if (c.g === 1) mesh.userData.deep = true; // (render/letgo.ts)
@@ -337,10 +295,11 @@ export class Terrain {
       // cannot be seen (shadows.ts); the inside of the mines casts nothing: its walls see no sky,
       // and with no sky there is no sun to shadow (base/light.ts), while from outside the rock over them
       // is nearer the sun
-      if (c.g === 0) castsStatic(mesh, geo.boundingSphere);
-      if (c.g === 0) this.blocks.add('ground', piece(mesh, geo.boundingBox));
+      if (c.g === 0) castsStatic(mesh, sphere);
+      if (c.g === 0) this.blocks.add('ground', piece(mesh, box));
+      stands(mesh);
       this.group.add(mesh);
-      const inner = c.g === 1 ? piece(mesh, geo.boundingBox) : null;
+      const inner = c.g === 1 ? piece(mesh, box) : null;
       if (inner) this.blocks.alone(inner), this.inside.push(inner);
       this.chunks.push({ mesh, interior: c.g === 1, center, radius, positions, indices });
     }
@@ -349,8 +308,12 @@ export class Terrain {
     if (!new URLSearchParams(location.search).has('nohide')) Blocks.land = (x, z) => this.heightAt(x, z);
     for (const whole of wholes) {
       whole.userData.cost = 'terrain';
+      stands(whole);
       this.group.add(whole);
     }
+    holdsStanding(this.group);
+    // (and what is done with them, their colliders first, has a frame to itself)
+    if (slice < Infinity) await new Promise((r) => setTimeout(r));
     if (terrainBase.far) {
       const t0 = performance.now();
       try {

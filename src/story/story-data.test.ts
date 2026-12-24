@@ -1,12 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { getNpc } from '../game/data/npcs';
+import { getNpc, NPCS } from '../game/data/npcs';
+import { DRIFTERS } from '../game/rpg/townlife-logic';
 import { QUESTS } from '../game/data/quests';
 import { COAT_NAME, cleanName, ROSTER, rollOrder } from './roster';
 import SECS from './secs.json';
 import { HEARD } from './heard';
 import { CALLS } from './roll';
 import { lineSecs, SCRIPT, scriptLine, VOICES } from './script';
+import { AFTER, BEFORE, GREY_HINT, MIRRORS_HINT, numberOf, SMALL_TALK, SPARES, TALES, TOWN_VOICES, voiceOfLook } from './small-talk';
 
 describe('the book', () => {
   it('holds sixty names: forty-nine alive, eleven of the section crew', () => {
@@ -77,8 +79,26 @@ describe('the spoken script', () => {
     const places = ['./scenes.ts', './opening.ts', './chase.ts', './story.ts', './heard.ts', '../game/mobs/brains.ts', '../game/queen.ts', '../game/data/quests.ts', '../game/mobs/shouts.ts', '../game/trainfight.ts', '../game/deacon-bells.ts'].map(src).join('\n');
     const heard = new Set([...places.matchAll(/\b\d+\.\d\d\b/g)].map((m) => m[0]));
     for (const c of CALLS) if (c.say) heard.add(c.say);
-    expect(SCRIPT.filter((l) => !heard.has(l.id)).map((l) => l.id)).toEqual([]);
+    // (small talk is asked for by who says it and what: below)
+    expect(SCRIPT.filter((l) => !heard.has(l.id) && Number(l.id) < 71).map((l) => l.id)).toEqual([]);
     for (const h of HEARD) for (const id of h.say) expect(() => scriptLine(id)).not.toThrow();
+  });
+
+  it('has a number and a voice for all the small talk, and none that nobody says', () => {
+    const said = new Set<string>();
+    const say = (who: string, text: string): void => {
+      expect(numberOf(who, text), `${who}: ${text}`).toBeTruthy();
+      said.add(numberOf(who, text)!);
+    };
+    for (const n of NPCS) for (const t of n.idle) say(n.id, t);
+    for (const d of DRIFTERS) for (const t of d.idle) say(voiceOfLook(d.look), t);
+    for (const t of [...BEFORE, ...AFTER, ...Object.values(TALES)]) say(TOWN_VOICES.find((v) => numberOf(v, t)) ?? 'nobody', t);
+    for (const t of [MIRRORS_HINT, GREY_HINT]) for (const v of TOWN_VOICES) say(v, t);
+    // (whoever rides by in a raid)
+    for (const d of DRIFTERS.filter((x) => x.ride)) for (const t of SPARES) say(voiceOfLook(d.look), t);
+    expect(SMALL_TALK.map((s) => s[0]).filter((id) => !said.has(id))).toEqual([]);
+    // each voice of the street has something for the train coming, or gone, or for a quiet hour, early and late
+    for (const set of [BEFORE, AFTER]) for (const v of TOWN_VOICES) expect(set.slice(8).filter((t) => numberOf(v, t)).length, v).toBeGreaterThanOrEqual(5);
   });
 
   it('says every name that is read aloud at the Halt, and gives it the time', () => {

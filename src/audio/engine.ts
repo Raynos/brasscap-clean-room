@@ -7,10 +7,10 @@ import { Bank } from './bank';
 import { clamp, Core, Fx, report } from './core';
 import { Echo } from './echo';
 import { LOOPS, type LoopDef, type LoopImpl } from './loops';
-import { Mixer, type Volumes } from './mixer';
+import { FOR_REMARK, Mixer, type Volumes } from './mixer';
 import { Music } from './music';
 import { Score } from './score';
-import { CALL, SFX, type SfxDef } from './sfx';
+import { CALL, REMARK, SFX, type SfxDef } from './sfx';
 import type { Space } from './space';
 import { TrainVoice } from './train';
 import type { Ambience, LoopHandle, LoopName, MusicState, PlayOpts, SfxName, TrainSound, V3 } from './types';
@@ -238,6 +238,23 @@ export class Engine {
     return this.one({ ...CALL, fn: (S) => void S.con(S.buf(buf, 0), S.out) }, { pos, vol });
   }
 
+  /** Small talk from where they stand: one at a time, never over a line of the story, and broken off when one begins. */
+  remark(buf: AudioBuffer, pos: V3, vol = 1): boolean {
+    if (this.speech || !this.aloud || (this.passing && this.passing.S.end > this.ctx.currentTime)) return false;
+    if (!this.one({ ...REMARK, fn: (S) => void S.con(S.buf(buf, 0), S.out) }, { pos, vol })) return false;
+    this.passing = this.voices.at(-1)!;
+    this.mix.room(buf.duration, 1 - FOR_REMARK * Math.min(1, 1.3 * (this.spatial(pos, REMARK.range, REMARK.ref)?.att ?? 0)));
+    return true;
+  }
+  private passing: Voice | null = null;
+
+  private fade(v: Voice, now: number): void {
+    v.head.gain.cancelScheduledValues(now);
+    v.head.gain.setTargetAtTime(0, now, 0.03);
+    v.S.end = now + 0.2;
+    this.dying.push(v.S);
+  }
+
   private one(def: SfxDef, opts: PlayOpts): boolean {
     const ctx = this.ctx;
     const now = ctx.currentTime;
@@ -311,11 +328,8 @@ export class Engine {
     for (let i = this.voices.length - 1; i >= 0; i--) {
       const v = this.voices[i];
       if (!v.scene && !everything) continue;
-      v.head.gain.cancelScheduledValues(now);
-      v.head.gain.setTargetAtTime(0, now, 0.03);
-      v.S.end = now + 0.2;
       this.voices.splice(i, 1);
-      this.dying.push(v.S);
+      this.fade(v, now);
     }
   }
 
@@ -483,6 +497,12 @@ export class Engine {
       this.mix.hush();
       return;
     }
+    const at = this.passing ? this.voices.indexOf(this.passing) : -1;
+    if (at >= 0) {
+      this.fade(this.voices.splice(at, 1)[0]!, now);
+      this.mix.room(0, 1);
+    }
+    this.passing = null;
     const src = this.ctx.createBufferSource();
     const g = this.ctx.createGain();
     src.buffer = buf;
