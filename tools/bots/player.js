@@ -1663,6 +1663,8 @@
         }
         if (id !== 'mq01') await dress();
         if (id !== 'mq01' && !g.state.dead && !aggro().length) await provision();
+        // (the step can be done, or the quest ready, by the time the shopping is)
+        if (Q.stateOf(id) !== s) continue;
         const oi = at(id);
         if (g.train.riding && !g.story.opening.on && (s !== 'active' || !(['mq08', 'mq13'].includes(id) || key === 'mq12.2'))) await leaveTrain();
         if (s === 'active') await step(id, oi, def.objectives[oi]);
