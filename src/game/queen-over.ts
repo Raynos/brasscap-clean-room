@@ -97,6 +97,12 @@ export class QueenOver {
       this.said = 1;
       g.sound.cue('queen_roar', line(0, _v).clone(), 1.2);
     }
+    // (a hand that is still has the view turned to where she comes from, and up along her as she goes over)
+    if (head < -4) {
+      const eye = g.gfx.camera.position;
+      line(0, _v).sub(eye);
+      g.cam.director.follow('boss', Math.atan2(_v.x, _v.z), 5, dt, { pitch: Math.min(0.55, Math.max(0.1, Math.atan2(_v.y, Math.hypot(_v.x, _v.z)))), after: 0.3 });
+    }
     if (this.said === 1 && head > -3) {
       this.said = 2;
       // (they duck: nobody has to be told to)

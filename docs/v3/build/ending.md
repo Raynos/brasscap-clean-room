@@ -40,6 +40,23 @@ done to her, and does not fall before it: 190 s for somebody who hits very hard,
 198 s for one who does a ninth of that, with grips torn open quickly. A person needs
 about half a minute more for those.
 
+## How she fights
+
+- Six to nine blows in a whole fight for a careful person of the right level, a
+  sixth of their health each; at the worst a third left, or less. One in three
+  dies once. `queen-person.test.ts` plays three of them.
+- She strikes by twos: silver and then her head, her head and then up through the
+  roof, two bites in one breath. Each is 1.2 s or more in the coming. The pointer
+  at the edge has her from the start of a blow; her plates are heard then, and the
+  air 0.85 s before it lands.
+- Driven off at the mouth of the bore she goes over the train and not under it, a
+  hand above the hat (`queen-over.ts`). It hurts nobody. The lamps in the coach go
+  out, and come back one by one.
+- While she has the coach she stands beyond it: both are in one picture.
+- Whoever dies wakes on the roof with the bottles they had: past the place where
+  she is first seen, or out of the bore, or before the high trestle. The quiet run
+  is ridden once.
+
 ## What is there, what is missing
 
 1. **The dark run.** Now: she shows first *behind* you in the tunnel, a common
