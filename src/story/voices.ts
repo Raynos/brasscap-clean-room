@@ -9,12 +9,14 @@ import RECORDED from './voiced.json';
 import { lineSecs, scriptLine } from './script';
 import { VOICE_SET } from './voice-set';
 
-/** One recording: its length, the words it says, and how loud it is, 0 to 1, LOUD_RATE times a second. */
+/** One recording: its length, the words it says, and how loud it is, LOUD_RATE times a second, a letter of LOUD_STEPS each
+ *  (0 is a shut mouth, _ the loudest syllable). */
 export interface Voiced {
   secs: number;
   text: string;
-  loud: readonly number[];
+  loud: string;
 }
+export const LOUD_STEPS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_';
 export const LOUD_RATE = 20;
 export const VOICED: Readonly<Record<string, Voiced>> = RECORDED;
 
@@ -30,14 +32,16 @@ export function voiceOf(id: string, drifter: number): Voiced | null {
   return v && v.text === scriptLine(id).text ? v : null;
 }
 
+const loudOf = (loud: string, i: number): number => (i >= 0 && i < loud.length ? LOUD_STEPS.indexOf(loud[i]!) / (LOUD_STEPS.length - 1) : 0);
+
 /** How wide a mouth is `t` seconds into a line: 0 shut to 1, eased between readings. 0 before it, after it, or with no recording. */
 export function loudAt(id: string, drifter: number, t: number): number {
   const v = voiceOf(id, drifter);
   if (!v || t < 0 || t >= v.secs) return 0;
   const at = t * LOUD_RATE - 0.5;
   const i = Math.floor(at);
-  const a = v.loud[i] ?? 0;
-  return a + ((v.loud[i + 1] ?? 0) - a) * (at - i);
+  const a = loudOf(v.loud, i);
+  return a + (loudOf(v.loud, i + 1) - a) * (at - i);
 }
 
 /** The file for a line, or null if it has none. `drifter`: which of the three is being played. */

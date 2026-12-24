@@ -276,10 +276,12 @@ PIPE = re.compile(r"through a pipe|speaking tube")
 PIPED = "highpass=f=330:p=2,lowpass=f=3300:p=2,equalizer=f=870:t=q:w=4:g=6,equalizer=f=1740:t=q:w=5:g=5,aecho=0.9:0.8:13|26:0.32|0.16,"
 
 RATE = 20
+# (a reading is one letter, as in src/story/voices.ts LOUD_STEPS: a list of numbers was 170 kB of the game's first download)
+STEPS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_"
 
 
 def loudness(mp3):
-    """How loud the finished file is, 0 to 1, RATE times a second: what a mouth and a hand can follow. And its length (s)."""
+    """How loud the finished file is, RATE times a second: what a mouth and a hand can follow. And its length (s)."""
     import numpy as np
     sr = 16000
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", mp3, "-ar", str(sr), "-ac", "1", "-f", "f32le", "-"], check=True, capture_output=True).stdout
@@ -289,7 +291,7 @@ def loudness(mp3):
     db = 20 * np.log10(np.sqrt((pad**2).mean(1)) + 1e-9)
     # the loudest syllable is 1, and 36 dB under it is a shut mouth
     v = np.clip((db - db.max() + 36) / 36, 0, 1)
-    return [round(float(a), 2) for a in v], round(len(x) / sr, 2)
+    return "".join(STEPS[round(float(a) * 63)] for a in v), round(len(x) / sr, 2)
 
 
 def cut(kind, to=None, *only):
