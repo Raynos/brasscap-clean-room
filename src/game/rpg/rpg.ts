@@ -354,6 +354,11 @@ export class Rpg implements System {
     return true;
   }
 
+  /** The browser does not keep the save (game/here.ts carries it from page to page then). */
+  get unsaved(): boolean {
+    return this.autosave?.unsaved ?? false;
+  }
+
   /** Write the save now (Save & Quit). */
   saveNow(): string | null {
     return this.autosave ? this.autosave.saveNow() : 'Saving is disabled in this session.';

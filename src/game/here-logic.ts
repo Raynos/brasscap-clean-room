@@ -50,6 +50,16 @@ export function readHere(state: unknown): Here | null {
 export const goesWith = (h: Here, mark: { run: string; rev: number }): boolean => h.run === mark.run && h.rev === mark.rev;
 
 /**
+ * The progress it carries, if that is newer than what the slot holds: the slot
+ * stayed behind (full), or there is none (forbidden: each page then has only
+ * its own memory).
+ */
+export function carries(h: Here | null, mark: { run: string; rev: number }): Here['kept'] {
+  if (!h?.kept) return undefined;
+  return (h.run === mark.run && h.rev >= mark.rev) || (!mark.run && !mark.rev) ? h.kept : undefined;
+}
+
+/**
  * A page opened with a bare address (or one that only forces the touch layout):
  * where it goes if he was in play in this tab. Null: to the title, as ever, or
  * wherever a tool's address says.

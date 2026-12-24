@@ -28,7 +28,7 @@ function put(here: Here | null): void {
 export const forgetHere = (): void => put(null);
 
 /** Keep where he is now. `kept`: the progress goes along too, since the browser would not store it. */
-export function keepHere(g: Game, kept = false): void {
+export function keepHere(g: Game, kept = g.rpg?.unsaved): void {
   if (!inPlay() || !g.rpg) return;
   const p = g.player;
   const mark = g.loaded.mark ?? { run: '', rev: 0 };

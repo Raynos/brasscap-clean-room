@@ -51,7 +51,7 @@ import { FightCam } from './fightcam';
 import { Gauge } from './gauge';
 import { cleanAddress, comeBack, guardDevice } from './lost';
 import { backHere, watchHere } from './here';
-import { goesWith, readHere } from './here-logic';
+import { carries, readHere } from './here-logic';
 import { WorldKeep } from '../render/letgo';
 import { firsts } from '../render/firsts';
 import { Governor } from './governor';
@@ -360,7 +360,13 @@ export class Game {
     // back on a fresh page, in the same tab: where he stood, and what the browser would not store
     const here = q.has('back') ? readHere(history.state) : null;
     cleanAddress();
-    if (here?.kept && goesWith(here, mark)) saved = readKept(here.kept, g.worldStamp) ?? saved;
+    const kept = carries(here, mark);
+    const carried = kept && readKept(kept, g.worldStamp);
+    if (here && carried) {
+      saved = carried;
+      mark.run = here.run;
+      mark.rev = here.rev;
+    }
     if (answer?.what === 'continue' && !saved?.data) {
       location.replace(location.pathname);
       return g;

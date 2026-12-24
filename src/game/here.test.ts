@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { bootState } from './front-logic';
-import { goesOn, goesWith, readHere, type Here } from './here-logic';
-import { newGame, readKept } from './rules';
+import { carries, goesOn, goesWith, readHere, type Here } from './here-logic';
+import { Autosave, MemoryStorage, newGame, readKept } from './rules';
 
 const here: Here = { run: 'abc', rev: 7, drifter: 2, at: [228.12, 251, 60.5], yaw: 1.2, look: 1.1, pitch: -0.2 };
 
@@ -33,8 +33,31 @@ describe('where he is, kept in the tab', () => {
     const save = { ...newGame(), money: 137, playSeconds: 60, pos: [228, 251, 60] as [number, number, number] };
     const h = readHere(JSON.parse(JSON.stringify({ here: { ...here, kept: { world: 'w1', save } } })))!;
     expect(goesOn('/', '', h, false)).toBe('/?back=1');
+    // the slot stayed behind, or there is none; but never over a game that went on elsewhere
+    expect(carries(h, { run: 'abc', rev: 3 })).toBe(h.kept);
+    expect(carries(h, { run: '', rev: 0 })).toBe(h.kept);
+    expect(carries(h, { run: 'abc', rev: 8 })).toBeUndefined();
+    expect(carries(h, { run: 'new', rev: 1 })).toBeUndefined();
+    expect(carries(here, { run: 'abc', rev: 7 })).toBeUndefined();
     expect(readKept(h.kept!, 'w1')).toMatchObject({ data: { money: 137 }, spot: [228, 251, 60], stale: false });
     expect(readKept(h.kept!, 'w2')).toMatchObject({ spot: null, stale: true });
     expect(readKept({ world: 'w1', save: { level: 'x' } }, 'w1')).toBeNull();
+  });
+  it('knows when the browser does not keep the save', () => {
+    const map = new Map<string, string>();
+    let full = false;
+    const storage = { getItem: (k: string) => map.get(k) ?? null, removeItem: (k: string) => void map.delete(k), setItem: (k: string, v: string) => { if (full) throw new Error('quota'); map.set(k, v); } };
+    const get = newGame();
+    const a = new Autosave({ storage, world: 'w', get: () => get });
+    a.flush(true);
+    expect(a.unsaved).toBe(false);
+    full = true;
+    get.money = 137;
+    a.flush(true);
+    expect(a.unsaved).toBe(true);
+    full = false;
+    a.flush(true);
+    expect(a.unsaved).toBe(false);
+    expect(new Autosave({ storage: new MemoryStorage(), world: 'w', get: () => get }).unsaved).toBe(true);
   });
 });
