@@ -49,14 +49,14 @@ export const MEN = {
 } as const;
 
 /**
- * Whoever fell to him finds him as they left him, near enough: a step back from the furthest they had him, and never
- * further on than behind his men. `reached` is that step; it gives the share of his health he starts with, and the step before the one it starts at. (With the gear
- * of four levels under, a person's hands had him down to 43 in the 100 in 150 s, fell, and had all of it to do again, three times over.)
- * Whoever has fallen to him twice and more finds him at that step itself.
+ * Whoever fell to him finds him as they left him: at the furthest step they had him to, though never further on than
+ * where the silver comes down. `reached` is that step; it gives the share of his health he starts with, and the step
+ * before the one it starts at. (With the gear of four levels under, a person's hands had him down to 9 in the 100, fell,
+ * and he stood there again at 59: two minutes of it to do once more.)
  */
-export function limps(reached: number, falls = 1): { hp: number; from: number } | null {
+export function limps(reached: number): { hp: number; from: number } | null {
   if (reached < STEP.men) return null;
-  const at = falls > 1 ? Math.min(STEP.dark, reached) : Math.min(STEP.men, reached - 1);
+  const at = Math.min(STEP.dark, reached);
   return { hp: STEPS[at - 2]! - 0.005, from: at - 1 };
 }
 
