@@ -42,6 +42,28 @@ export function padButtonDown(was: boolean, value: number, pressedFlag: boolean,
   return was ? value > t * 0.7 : value > t;
 }
 
+const NONE: readonly (Gamepad | null)[] = [];
+/** Whether there may be a pad: once at the start (one held before the page was there), and from when the browser says so till none is left. */
+let maybe = true;
+let told = false;
+/** The pads there are. The browser is not asked while it has told of none: it makes a fresh list at every asking. */
+export function pads(): readonly (Gamepad | null)[] {
+  if (!told && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    told = true;
+    window.addEventListener('gamepadconnected', () => (maybe = true));
+  }
+  if (!maybe) return NONE;
+  let list = NONE;
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.getGamepads === 'function') list = navigator.getGamepads();
+  } catch {
+    // (blocked by permissions policy)
+  }
+  // (where nothing will tell, it is asked every time)
+  if (told) maybe = Array.prototype.some.call(list, (p: Gamepad | null) => !!p?.connected);
+  return list;
+}
+
 interface PadState {
   /** button index -> action held (null = none) */
   held: Map<number, Action | null>;
@@ -64,12 +86,10 @@ export class PadInput {
     this.moveX = 0;
     this.moveY = 0;
     this.sprint = false;
-    const nav = typeof navigator !== 'undefined' ? navigator : null;
-    let list: readonly (Gamepad | null)[] = [];
-    try {
-      list = nav && typeof nav.getGamepads === 'function' ? nav.getGamepads() : [];
-    } catch {
-      list = []; // blocked by permissions policy
+    const list = pads();
+    if (!list.length && !this.pads.size) {
+      this.connected = false;
+      return;
     }
     const seen = new Set<number>();
     for (const gp of list) {

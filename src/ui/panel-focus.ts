@@ -1,6 +1,7 @@
 // Read the layout only on a navigation step. The gameplay input hub owns
 // confirm, cancel and the panel hotkeys. Its disabled state filters D-pad
 // gameplay actions, so read only directions here, only inside a panel.
+import { pads } from '../input/gamepad';
 export class PanelFocus {
   private direction = '';
   private repeat = 0;
@@ -53,8 +54,7 @@ export class PanelFocus {
   }
 
   poll(dt: number): void {
-    let pad;
-    try { pad = navigator.getGamepads?.().find(p => p?.connected); } catch { return; }
+    const pad = pads().find((p) => p?.connected);
     if (!pad) return;
     const x = pad.axes[0] ?? 0;
     const y = pad.axes[1] ?? 0;
