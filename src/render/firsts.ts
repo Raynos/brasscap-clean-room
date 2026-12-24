@@ -11,6 +11,7 @@
 //
 // Reaches into three's inside, so it holds for the one release it was read against (as render/lean.ts does).
 import * as THREE from 'three';
+import { tier as numbers } from '../base/tier';
 import { quickSpheres } from './spheres';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -30,8 +31,8 @@ const KIND = -1e6;
 const STEP = 12;
 /** After everything by distance: the first of a kind that only a scene to come has (`userData.later`, game/samples.ts). Made in idle moments. */
 const LATER = 1e7;
-/** One of those is begun after this many frames, whether there is time to spare or not. */
-const TURNS = 30;
+/** After what stands near: the first of a kind that nobody can see from here, where a frame has little to spare (base/tier.ts `stageEvery`). */
+const ASIDE = 9e6;
 /** Programs kept after the last thing that used them has gone. */
 const KEPT = 600;
 
@@ -287,6 +288,9 @@ export function spread(renderer: any): Firsts {
   const eye = new THREE.Vector3();
   let asked = 0;
   let turn = 0;
+  let beat = 0;
+  /** What is being written now can wait: ASIDE or LATER, or 0. */
+  let slow = 0;
   if (!hooked) {
     hooked = true;
     quickSpheres();
@@ -303,6 +307,12 @@ export function spread(renderer: any): Firsts {
   const isLater = (o: any): boolean => {
     for (; o; o = o.parent) if (o.userData.later) return true;
     return false;
+  };
+  /** Nobody waits for it: one of the samples (game/samples.ts), or a thing hidden or far off. */
+  const aside = (o: any): boolean => {
+    if (numbers.stageEvery < 2) return false;
+    for (let p = o; p; p = p.parent) if (p.name === 'samples') return true;
+    return !o.isSkinnedMesh && (standing(o) !== 2 || size(o, eye).d > round);
   };
   /** In the scene, and nothing above it hidden: 2. In it: 1. */
   const standing = (o: any): 0 | 1 | 2 => {
@@ -331,7 +341,7 @@ export function spread(renderer: any): Firsts {
         if (known.has(o)) kinds.add(kind);
         else if (!kinds.has(kind) && !met.has(kind)) {
           met.add(kind);
-          queue(F.drawnAs?.(o) ?? o, isLater(o) ? LATER : o.isSkinnedMesh ? 2 * KIND : KIND, kind); // (bodies first: they are never held back)
+          queue(F.drawnAs?.(o) ?? o, isLater(o) ? LATER : aside(o) ? ASIDE : o.isSkinnedMesh ? 2 * KIND : KIND, kind); // (bodies first: they are never held back)
         } else {
           rest.push({ o, kind });
           if (gone && standing(o) === 2) close(o, known);
@@ -364,6 +374,11 @@ export function spread(renderer: any): Firsts {
     }
     asked = 0;
     from.copy(eye);
+    for (const n of near)
+      if (n.d === ASIDE && !aside(n.o)) {
+        n.d = KIND;
+        sorted = false;
+      }
   };
   function ahead(ms: number): number {
     F.waiting = near.length + walk.length + (writing ? 1 : 0) + coming;
@@ -372,13 +387,19 @@ export function spread(renderer: any): Firsts {
       owed.clear();
     }
     turn++;
-    if (writing) return on(ms);
+    // (what is written now, or comes next, nobody waits for: a stage of it every so often)
+    beat++;
+    if (writing) {
+      const every = slow === LATER ? numbers.sceneStage : slow ? numbers.stageEvery : 1;
+      return ms <= 0 && beat % every && !(near.length && near[near.length - 1]!.d < ASIDE) ? 0 : on(ms);
+    }
+    const idle = ms <= 0 && beat % numbers.stageEvery !== 0;
     if (!picture) return 0;
     eye.setFromMatrixPosition(picture.camera.matrixWorld);
     const moved = asked > 0 || (gone && !(from.distanceToSquared(eye) < STEP * STEP));
     if (gone && !walk.length && !near.length && !moved) return 0;
     // (what a scene to come needs: one in each frame with time to spare, and one every so often without)
-    const due = gone && !walk.length && sorted && near.length > 0 && near[0]!.d === LATER && (ms > 0 || turn >= TURNS);
+    const due = gone && !walk.length && sorted && near.length > 0 && near[0]!.d === LATER && (ms > 0 || turn >= numbers.sceneEvery);
     const late = !due && sorted && near.length > 0 && near[near.length - 1]!.d === LATER;
     if (late && !walk.length && !moved) return 0;
     // (a frame that had new things of its own has done its share)
@@ -397,7 +418,7 @@ export function spread(renderer: any): Firsts {
     }
     if (!sorted) near.sort((a, b) => b.d - a.d);
     sorted = true;
-    if (!due && near.length && near[near.length - 1]!.d === LATER) return 0;
+    if (!due && near.length && (near[near.length - 1]!.d === LATER || (idle && near[near.length - 1]!.d === ASIDE))) return 0;
     if (due) turn = 0;
     const some: any[] = [];
     let own: string | undefined;
@@ -418,6 +439,7 @@ export function spread(renderer: any): Firsts {
       }
       if (kind) kinds.add(kind);
       if (known.has(o)) continue;
+      slow = d >= ASIDE ? d : 0;
       own = kind;
       known.add(o);
       o.receiveShadow = true;

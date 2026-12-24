@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { setTier } from '../base/tier';
 import { spread } from './firsts';
 
 interface Drawn { object: THREE.Object3D; material: { uuid: string }; scene: THREE.Scene; camera: THREE.Camera }
@@ -297,7 +298,9 @@ describe('nothing new holds a frame up', () => {
     expect(s.F.ready(table)).toBe(true);
     expect(made.at(-1)).toBe('table');
   });
-  it('writes the shader of what has not been met a stage a frame, and gives the renderer back in between', () => {
+  it.each([false, true])('writes the shader of what has not been met a stage a frame, and gives the renderer back in between (on a phone, what is out of sight: %s)', (phone) => {
+    setTier(phone);
+    onTestFinished(() => setTier(false));
     const s = stand();
     const r = s.r as unknown as Record<string, unknown> & { _nodes: Record<string, unknown> };
     const did: string[] = [];
@@ -333,14 +336,20 @@ describe('nothing new holds a frame up', () => {
     hidden.material = new THREE.MeshNormalMaterial() as never;
     hidden.visible = false;
     // (as a body's plainest level is while it is near: off the lens's layer, casting its shadow)
-    Object.assign(hidden, { isSkinnedMesh: true });
-    hidden.layers.disable(0);
+    if (!phone) {
+      Object.assign(hidden, { isSkinnedMesh: true });
+      hidden.layers.disable(0);
+    }
     const mask = hidden.layers.mask;
     let most = 0;
-    for (let i = 0; i < 40 && s.asked.length < 2; i++) {
+    let last = 0;
+    for (let i = 0; i < 120 && s.asked.length < 2; i++) {
       const before = did.length;
-      s.F.ahead(2);
+      s.F.ahead(phone ? 0 : 2);
       most = Math.max(most, did.length - before);
+      if (did.length === before) continue;
+      if (phone && last) expect(i - last).toBeGreaterThanOrEqual(5);
+      last = i;
     }
     expect(did).toEqual(['prebuild', 'build', 'build', 'build', 'build', 'flow', 'flow', 'code']);
     expect(most).toBe(1);

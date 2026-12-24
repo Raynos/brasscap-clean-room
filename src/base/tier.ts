@@ -24,6 +24,11 @@ const desk = {
   idleRate: 0,
   /** While he stands about, what a frame may spend on getting ready what is to come, ms. */
   idleRoom: 10,
+  /** Of a program nothing in sight waits for, one stage is written in this many frames (render/firsts.ts). */
+  stageEvery: 1,
+  /** Of what a scene to come needs, which comes before that: one is begun after this many frames, and a stage of it written in so many. */
+  sceneEvery: 30,
+  sceneStage: 1,
   /** Cars further than this from the drifter are only drawn: nothing can touch them, metres. */
   solidCars: 1e9,
 };
@@ -42,6 +47,9 @@ const phone: Numbers = {
   cullEvery: 0.25,
   idleRate: 8,
   idleRoom: 0,
+  stageEvery: 5,
+  sceneEvery: 10,
+  sceneStage: 3,
   solidCars: 120,
 };
 
