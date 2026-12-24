@@ -29,6 +29,7 @@ import {
   RegionMap,
   TOWN_SPOTS,
   type Interactable,
+  wakeYaw,
 } from './logic';
 import { NPC_LOOKS } from './looks';
 
@@ -425,4 +426,14 @@ it('only announces places reached on foot or horseback, with warnings three leve
   expect(regionWarning('sorrow', 7)).toBe('Lv 10–12');
   expect(regionWarning('sorrow', 8)).toBeUndefined();
   expect(regionWarning('brasscap', 1)).toBeUndefined();
+});
+
+it('wakes looking toward the next thing to do, with room for the lens behind', () => {
+  const me = { x: 10, z: 10 };
+  expect(wakeYaw(me, { x: 60, z: 10 }, () => true)).toBeCloseTo(Math.PI / 2);
+  // a wall behind: a little to one side of it
+  expect(wakeYaw(me, { x: 60, z: 10 }, (a) => a > Math.PI / 2 + 0.3)).toBeCloseTo(Math.PI / 2 + 0.35);
+  // walled in all round: toward it all the same; and already there: as they are
+  expect(wakeYaw(me, { x: 60, z: 10 }, () => false)).toBeCloseTo(Math.PI / 2);
+  expect(wakeYaw(me, { x: 11, z: 10 }, () => true)).toBeNull();
 });

@@ -255,10 +255,10 @@ export const GREY_HINT = 'A loose grey grazes north of the Lazy K.';
 const HINTS = street(94, [MIRRORS_HINT, GREY_HINT].flatMap((t) => TOWN_VOICES.map((v) => [v, 'low, confiding', t] as const)));
 
 /**
- * What the town makes of its third and fourth stages (game/data/town-stages.ts), each somebody's own: the id is a
+ * What the town makes of its third and fourth stages, and the two strongholds of being won (game/data/town-stages.ts), each somebody's own: the id is a
  * place in game/data/town-people.ts, in the voice of their look, or one of the cast.
  */
-const GROWN: readonly (readonly [part: string, from: 3 | 4, name: string, who: string, mood: string, text: string])[] = [
+const GROWN: readonly (readonly [part: string, from: 2 | 3 | 4, name: string, who: string, mood: string, text: string])[] = [
   ['tobias', 3, 'Tobias Reed', 'tobias', 'easy, dry', 'The railway buys my oats now. The mares have stopped speaking to me.'],
   ['bank-second', 3, 'A woman at the bank', 'woman2', 'dry, quietly proud', 'Paid in full. The clerk had to hunt for the stamp.'],
   ['store-hand', 3, 'The store hand', 'man2', 'out of breath, cheerful', 'Eleven crates today. Last month it was one, and empty.'],
@@ -271,6 +271,8 @@ const GROWN: readonly (readonly [part: string, from: 3 | 4, name: string, who: s
   ['fiddler', 4, 'The fiddler', 'miner', 'gruff, happy', 'I know four tunes. They keep asking for the fifth.'],
   ['comes-him', 4, 'A man off the train', 'man2', 'low, amazed', 'They called my name at Underhalt. I’d half lost it.'],
   ['at-the-rail-too', 4, 'A man at the rail', 'man', 'dry, sheepish', 'I said you’d be dead by Tuesday. I owe Mags a dollar.'],
+  ['rim-cook', 2, 'A cook on the rim', 'woman', 'dry, warm', 'You went down all six ladders shooting. I’ve done two, with a kettle.'],
+  ['gate-keeper', 2, 'The gate’s new keeper', 'man2', 'low, pleased', 'The best sound that bell ever made was you stopping it.'],
 ];
 /** (after the rooms off Main Street in the script, by their number) */
 export const GROWN_TALK: readonly Said[] = street(101, GROWN.map(([, , , who, mood, text]) => [who, mood, text] as const));

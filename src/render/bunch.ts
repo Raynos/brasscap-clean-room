@@ -549,6 +549,14 @@ function tells(o: THREE.Mesh): boolean {
 }
 
 const box = new THREE.Frustum();
+/** A shape's corners as they were counted when it was first asked for. (One moved into place as it was made has a count too.) */
+const firstVersion = new WeakMap<THREE.BufferGeometry, number>();
+/** Whether its corners have been written again since. */
+function reshaped(g: THREE.BufferGeometry, position: THREE.BufferAttribute): boolean {
+  const was = firstVersion.get(g);
+  if (was === undefined) firstVersion.set(g, position.version);
+  return was !== undefined && was !== position.version;
+}
 /**
  * Whether `o` lies outside `f`, for a thing three was told not to ask that of. (Many a cart and door says so
  * and yet never bends: it was drawn, and into the shadow map too, from the other end of the country.)
@@ -556,7 +564,7 @@ const box = new THREE.Frustum();
 function outside(o: THREE.Mesh, m: THREE.Material, f: THREE.Frustum): boolean {
   if (o.frustumCulled || (o as THREE.SkinnedMesh).isSkinnedMesh || (o as unknown as THREE.InstancedMesh).isInstancedMesh || o.onBeforeRender !== plain) return false;
   const { position } = o.geometry.attributes;
-  if (!(m as { isMeshStandardNodeMaterial?: boolean }).isMeshStandardNodeMaterial || (m as { positionNode?: unknown }).positionNode || o.morphTargetInfluences || !position || (position as THREE.BufferAttribute).version) return false;
+  if (!(m as { isMeshStandardNodeMaterial?: boolean }).isMeshStandardNodeMaterial || (m as { positionNode?: unknown }).positionNode || o.morphTargetInfluences || !position || reshaped(o.geometry, position as THREE.BufferAttribute)) return false;
   if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
   _s.copy(o.geometry.boundingSphere!).applyMatrix4(o.matrixWorld);
   return _s.radius > 0 && !f.intersectsSphere(_s);

@@ -10,11 +10,13 @@ import { HALT_FRAME, PARTS, PLACE_Y, standAt, wayLength } from '../../game/data/
 import { QUESTS, QUESTS_BY_ID } from '../../game/data/quests';
 import { SHOPS } from '../../game/data/shops';
 import { VISTAS } from '../../game/data/vistas';
+import { SPOTS } from '../../game/data/want-spots';
 import { SCRIPT_SPOTS, TOWN_SPOTS } from '../../game/rpg/logic';
 import { DOORS, doorOpens, roundFor } from '../../game/rpg/townlife-logic';
 import { QUERY_WORLD_ONLY, RAPIER } from '../../physics/physics';
 import { hasBake, headlessWorld, type HeadlessWorld } from '../headless.node';
 import { PLATFORM } from '../place-data';
+import { LAMPS } from './brasscap';
 import { POIS, poi } from '../pois';
 import { nearestTrackS, trackFrame } from '../rail';
 
@@ -74,6 +76,8 @@ function needs(box = BOX): Need[] {
   // the rider who comes in while the town is first seen (story/sets/street.ts), and the dog's round (game/townDog.ts)
   for (const [x, z] of [[229.6, 76], [228.4, 97], [231.4, 109], [233.4, 113.6]] as const) add('the rider in', { x, z }, 1, 1);
   for (const [x, z] of [[230.05, 57.4], [223.55, 59.1], [220.95, 82.25], [228.1, 82.45], [235.15, 81.85]] as const) add('the dog', { x, z });
+  // what the player's money puts up (game/extras/wants.ts): bought from close by, and the pump worked from beside it
+  for (const id of ['trough', 'count', 'clock', 'fireworks'] as const) add(`bought: ${id}`, SPOTS[id], 1, 4, 1.7);
   // the stones the ossuary's lockets and the altar's key are taken up at (game/rpg/posts.ts), and the travel post
   for (const [what, x, z] of [['the ossuary', 143, 228], ['the key', 142.3, 230.4], ['the hill\u2019s post', 146, 232], ['under the arch', 125, 200]] as const) add(what, { x, z }, 1, 4, 1);
   return out;
@@ -114,12 +118,19 @@ describe.skipIf(!hasBake())('the town at each stage', () => {
   beforeAll(async () => {
     w = await headlessWorld();
     for (const [x, z, r] of [[228, 90, 110], [146, 226, 70], [258, 206, 40]] as const) w.physics.streamTerrain(new THREE.Vector3(x, w.heightAt(x, z), z), true, r);
+    // (the two strongholds: rim, alcove and wharf, gate and top; added to the rest, which streaming there would drop)
+    for (const [x, y, z] of [[102, 260, 275], [96, 211, 279], [87, 18, 335], [128, 265, 238], [80, 336, 226]] as const) w.physics.ensureTerrain({ x, y, z }, 25);
     const body = new RAPIER.Cylinder(0.55, 0.3);
     // (past the notice board to the back stair is a lane as wide as a body)
     const slim = new RAPIER.Cylinder(0.55, 0.24);
     const empty = (x: number, y: number, z: number, as = body): boolean => !w.physics.world.intersectionWithShape({ x, y: y + 0.62 + 0.55, z }, { x: 0, y: 0, z: 0, w: 1 }, as, undefined, QUERY_WORLD_ONLY);
     for (const stage of [0, 1, 2, 3, 4] as const) {
       if (stage) w.stage(stage);
+      // (all that can be bought is up from the first stage on: worse than it can ever be)
+      if (stage === 1) for (const p of Object.values(SPOTS)) for (const [lx, ly, lz, hx, hy, hz] of p.solids) {
+        const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), p.yaw);
+        w.physics.addBox(new THREE.Vector3(lx, ly, lz).applyQuaternion(q).add(new THREE.Vector3(p.x, w.heightAt(p.x, p.z), p.z)), new THREE.Vector3(hx, hy, hz), q);
+      }
       w.physics.step();
       for (const [name, box] of [['street', BOX], ['hill', HILL]] as const) {
         // (over a boardwalk and its treads: what is up to the knee is stepped on)
@@ -200,10 +211,10 @@ describe.skipIf(!hasBake())('the town at each stage', () => {
         for (let t = 0; t <= secs; t += 0.4) {
           const s = standAt(p, t);
           const ground = w.heightAt(s.x, s.z);
-          // (the platform's boards are the floor there, for whoever is not down behind it)
+          // (the platform's boards are the floor there, for whoever is not down behind it; at the Mission, its gate's terrace)
           const over = p.place === 'halt' ? w.physics.groundY(s.x, PLACE_Y.halt + 1.5, s.z, 2) : -Infinity;
-          const land = over > -Infinity ? over : ground;
-          const y = p.up ? land + p.up : w.physics.groundY(s.x, land + 2.6, s.z, 6);
+          const land = p.y ?? (p.place === 'mission' ? w.heightAt(126.6, 238) : over > -Infinity ? over : ground);
+          const y = p.up ? land + p.up : w.physics.groundY(s.x, land + (p.y ? 1 : 2.6), s.z, 6);
           const at = p.id + ' at ' + s.x.toFixed(1) + ', ' + s.z.toFixed(1);
           if (!p.up && (y < land - 0.1 || y > land + 0.6)) wrong.add(at + ' stands ' + (y - land).toFixed(1) + ' m up');
           else if (w.physics.world.intersectionWithShape({ x: s.x, y: y + 1.05, z: s.z }, { x: 0, y: 0, z: 0, w: 1 }, body, undefined, QUERY_WORLD_ONLY)) wrong.add(at + ' is in something');
@@ -211,6 +222,24 @@ describe.skipIf(!hasBake())('the town at each stage', () => {
       }
     }
     expect([...wrong]).toEqual([]);
+  });
+
+  it('what the player pays for stands clear of the street lamps', () => {
+    const near = Object.entries(SPOTS).flatMap(([id, p]) => LAMPS.filter(([x, z]) => Math.hypot(x - p.x, z - p.z) < 1.6).map(([x, z]) => `${id} by the lamp at ${x}, ${z}`));
+    expect(near).toEqual([]);
+  });
+
+  it('a fire burns while its place has it, and is out with its pot and its logs', () => {
+    const { fires, stagedFires } = w;
+    expect(stagedFires.map((f) => f.when.place).sort()).toEqual(['halt', 'houses', 'houses']);
+    const always = fires.filter((f) => !stagedFires.some((s) => s.at === f)).length;
+    for (const { stage } of [...STAGES, STAGES[0]!]) {
+      w.stage(stage);
+      const due = stagedFires.filter((s) => during(s.when, stage));
+      expect(fires.filter((f) => stagedFires.some((s) => s.at === f)).length, `stage ${stage}`).toBe(due.length);
+      for (const s of due) expect(fires, `stage ${stage}`).toContain(s.at);
+      expect(fires).toHaveLength(always + due.length);
+    }
   });
 
   it('a door that opens can be stepped out of', () => {

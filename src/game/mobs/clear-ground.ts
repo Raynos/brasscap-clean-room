@@ -25,6 +25,8 @@ let drum: RAPIER.Cylinder | null = null;
 export function clearGround(ph: Physics, x: number, y: number, z: number, clear: number, head: number, built = clear): number | null {
   const gy = ph.groundY(x, y + 1.4, z, 4);
   if (gy === -Infinity || Math.abs(gy - y) > 1.8) return null;
+  // (rock is hollow to a ray: on the upper side of a gallery's roof no wall was met, so there was the most room of all)
+  if (ph.rock.inside(x, gy + 0.4, z)) return null;
   // the sky
   if (ph.raycast(_o.set(x, gy + 0.3, z), UP, head)) return null;
   // the lie of the land round it, and walls of rock (a trimesh is hollow: rays find its faces)
