@@ -2,6 +2,7 @@
 // the procedural audio engine (src/audio), and drives the listener, music
 // state, ambience beds, positioned loops (river, campfires) and the
 // low-health heartbeat from where the player is.
+import { COUNT } from '../story/roll';
 import { ease } from './frames';
 import * as THREE from 'three';
 import { audio, SFX_NAMES, type LoopHandle, type LoopName, type MusicState, type SfxName } from '../audio';
@@ -166,7 +167,7 @@ export interface MusicInputs {
   /** Horizontal metres to Boot Hill or the mission, whichever is nearer. */
   gravesDist?: number;
   /** What the story is doing: everybody out of the mine, the count at the halt, or a place for the main theme. */
-  story?: 'run' | 'count' | 'theme' | 'silence' | null;
+  story?: 'run' | 'count' | 'theme' | 'silence' | 'ending_home' | null;
   /** The ending on the train, which has pieces of its own even over the fight (queen.ts `tune`). */
   ending?: MusicState | null;
 }
@@ -199,7 +200,7 @@ export function decideMusic(i: MusicInputs): MusicState {
   if ((i.finish ?? 0) > 0) return 'silence';
   if (i.victory > 0) return 'victory';
   if (i.boss) return THEIRS[i.bossId ?? ''] ?? 'boss';
-  if (i.story && i.story !== 'theme') return i.story;
+  if (i.story && i.story !== 'theme' && i.story !== 'ending_home') return i.story;
   if (i.combat) return i.riding ? 'train' : 'combat';
   if (FIGHTS.has(i.prev) && i.sinceCombat < COMBAT_HOLD) return i.prev;
   if (i.story) return i.story;
@@ -213,9 +214,9 @@ export function decideMusic(i: MusicInputs): MusicState {
 }
 
 /** Under the living there is a tune; under Sato's eleven, Sam and you there is none; and with the morning, the way home. */
-export function countTune(t: number): 'count' | 'silence' | 'theme' {
+export function countTune(t: number): 'count' | 'silence' | 'ending_home' {
   if (t < COUNT.dead - 1.2) return 'count';
-  return t < COUNT.length + COUNT.face + COUNT.nothing ? 'silence' : 'theme';
+  return t < COUNT.length + COUNT.face + COUNT.nothing ? 'silence' : 'ending_home';
 }
 
 /**
@@ -699,7 +700,7 @@ export class AudioBridge implements System {
   }
 
   /** The two stretches of the story that have music of their own, wherever they happen. */
-  private storyBeat(): 'run' | 'count' | 'theme' | 'silence' | null {
+  private storyBeat(): 'run' | 'count' | 'theme' | 'silence' | 'ending_home' | null {
     const g = this.game;
     if (this.hushed > 0 || g.story?.stopped || NO_MUSIC.has(g.story?.director.scene?.id ?? '')) return 'silence';
     const q = g.state.save.quests;
@@ -710,7 +711,8 @@ export class AudioBridge implements System {
     if (end?.state === 'active' && end.objective === 5) return countTune(g.story?.director.scene?.id === 'count' ? g.story.director.t : 0);
     // the opening (it rains there and nowhere else; a tunnel stops the rain, not the tune), and the ending
     const opening = (g.story?.opening.blowing ?? 0) > 0 || (this.music === 'theme' && !!g.train?.riding);
-    return opening || this.ending > 0 ? 'theme' : null;
+    // (and the way home, until it has been played: score.ts)
+    return opening ? 'theme' : this.ending > 0 ? 'ending_home' : null;
   }
 
   /** The train as the ear has it (null: too far off, or none). */
