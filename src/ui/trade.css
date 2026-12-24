@@ -203,3 +203,7 @@
 #ui[data-items="ready"] .painting.sombrero { background: url('./sombrero.svg?inline') center / contain no-repeat; }
 #ui[data-items="ready"] .rw-m .painting { width: 27px; vertical-align: middle; margin-right: 4px; }
 #ui .ct-row .it { width: 40px; height: 40px; }
+
+/* Fitch's shelf has two parts: what is under the glass, and the rack. */
+#ui .paper .shop .rows > .pn-h { margin: 12px 6px 4px; color: #4d321e; letter-spacing: .11em; }
+#ui .paper .shop .rows > .pn-h::after { background: #6b462b66; }

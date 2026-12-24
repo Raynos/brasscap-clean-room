@@ -47,7 +47,8 @@ export class GunGuide {
     const id = root.classList.contains('fp') && !root.classList.contains('desktop')
       ? root.querySelector<HTMLElement>('.tracker [data-q]')?.dataset.q : undefined;
     const to = id && points.find(w => w.questId === id);
-    const guide = to && bearing(to.x - pos.x, to.z - pos.z, yaw, to === points[0] ? aim?.remaining : undefined);
+    const on = to === points[0] ? aim?.ahead ?? to : to;
+    const guide = on && bearing(on.x - pos.x, on.z - pos.z, yaw, to === points[0] ? aim?.remaining : undefined);
     this.show(root, guide || undefined, false);
   }
 
