@@ -12,6 +12,10 @@ import { HumanAnim } from '../../chars/humanAnim';
 import { roomStaff, type ShopWorkers } from '../../chars/shopWorkers';
 import { B, type Humanoid } from '../../chars/humanoid';
 import { someone, townSettled } from '../../chars/folk/town';
+import { handOver } from '../../chars/folk/cast';
+import { headed, headOf } from '../../chars/folk/heads';
+import { goOn } from '../../chars/folk/late';
+import { disposeTree } from '../../render/dispose';
 import { lookFor } from '../../chars/looks';
 import { STEED, STEEDS, Steed } from '../../chars/steed';
 import { castsDynamic } from '../../render/shadows';
@@ -65,6 +69,8 @@ const WALKS: Record<string, HumanAnim['walk']> = {
 
 /** So near, somebody the train brought home has a word for the drifter. */
 const MEETS = 4.6;
+/** So near, the head that is theirs is sent for (it shows from 3.6 m). */
+const KNOWN = 16;
 const boughtBy = (name: string | undefined): Bought | undefined => (name ? ROSTER.find((r) => r.name === name) : undefined);
 
 const _a = new THREE.Vector3();
@@ -87,6 +93,8 @@ export interface Folk {
   yaw: number;
   groundY: number;
   groundT: number;
+  /** Their own head was sent for. */
+  faced?: boolean;
   /** Seconds stood behind the drifter. */
   held?: number;
   /** One with a place in the street (data/town-people.ts), and whether they are at it or on their way to or from a door. */
@@ -441,7 +449,7 @@ export class TownLife {
       const wears = bought || part?.wears === undefined ? {} : own.female ? { coatCol: part.wears } : { shirt: part.wears };
       // (a child: a big head for the body, no whiskers, and nobody's working hat)
       const small = part?.child ? { height: part.child, bulk: 0.92, beard: false, moustache: false, hat: 'none' as const } : {};
-      const h = someone(part ? { ...own, ...wears, ...small, lean: true } : own, bought?.lamp ?? f.seed, { vary: !part?.child });
+      const h = someone(part ? { ...own, ...wears, ...small, lean: true } : own, bought?.lamp ?? f.seed, { vary: !part?.child && !bought });
       f.human = h;
       f.anim = new HumanAnim(h);
       f.anim.seed = f.seed * 0.37;
@@ -549,6 +557,38 @@ export class TownLife {
     root.rotation.y = f.yaw;
     const every = near < 30 ? 1 : near < 60 ? 2 : 4;
     if ((this.frame + f.seed) % every === 0) a.update(dt * every);
+    if (near < KNOWN && !f.faced && !this.facing && part.who) this.ownHead(f, part.who);
+    f.human!.update?.(dt, g.gfx.camera, null);
+  }
+  private facing = false;
+
+  /** Somebody who was read out at the Halt has here the face they had there. One at a time, and only once they are come near to. */
+  private ownHead(f: Folk, who: string): void {
+    f.faced = true;
+    const bought = boughtBy(who);
+    if (!bought || !headOf(who) || f.load || f.part?.act === 'fiddle') return;
+    const { gfx } = this.game;
+    this.facing = true;
+    void headed(who, clothes(bought), bought.lamp, {}, gfx.tier.name).then((h) => {
+      this.facing = false;
+      const [old, was] = [f.human, f.anim];
+      if (!h) return;
+      if (!old?.root.parent || !was) return h.dispose();
+      h.root.position.copy(old.root.position);
+      h.root.rotation.copy(old.root.rotation);
+      h.root.visible = old.root.visible;
+      gfx.scene.add(h.root);
+      handOver(old, h);
+      f.human = h;
+      const now = (f.anim = new HumanAnim(h));
+      now.seed = was.seed;
+      now.loose = was.loose;
+      now.walk = was.walk;
+      goOn(was, now);
+      const does = f.part?.dance ? 'dance' : f.part?.act;
+      if (does && f.there && !now.isPlaying(does)) now.play(does, { fadeIn: 0 });
+      disposeTree(old.root, [old.material]);
+    });
   }
 
   private goOut(f: Folk, doors: number[]): void {
