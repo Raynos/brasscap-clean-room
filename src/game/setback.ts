@@ -1,6 +1,6 @@
 // A fall from a rim is no death: the picture goes black, and he comes to a few metres in from the edge he went over,
 // his back to it, on the ground and getting up, a quarter of his health gone. No trip to Boot Hill, none on the
-// count, and the mare stays where she was. Everything stays as it was where a fall is part of it: with a boss, on
+// count, and the mare stays where she was. Everything stays as it was where a fall is part of it: with a boss (but for one whose ground ends in a cliff), on
 // the train, in a scene, off a lift or a rope or a horse, and down a shaft.
 import { bus } from '../core/events';
 import { input } from '../input';
@@ -10,6 +10,8 @@ import type { Game, System } from './game';
 import { inShaft } from './ride-solids';
 import { awayFrom, Footing, price, SETBACK, setsBack, type At } from './setback-logic';
 
+/** Bosses fought by a rim that is no part of the fight: a roll too far there is a quarter of his health, not his death. */
+const ON_A_RIM = new Set(['boss_old_thunder']);
 /** So near a shaft's axis its own fall is meant, metres past its block. */
 const SHAFT = 2;
 /** In from the edge there is ground all round this far off, and no more than this under him. */
@@ -65,7 +67,7 @@ export class SetBack implements System {
   private may(): boolean {
     const g = this.g;
     const boss = g.mobs.boss;
-    return !g.state.dead && !(boss && !boss.dead) && !g.train?.riding && !input.heldBy('scene') && !g.story?.director.scene;
+    return !g.state.dead && !(boss && !boss.dead && !ON_A_RIM.has(boss.def.id)) && !g.train?.riding && !input.heldBy('scene') && !g.story?.director.scene;
   }
 
   /** In from the edge the way he came: open ground with ground all round it, else any that is open, else the nearest. */
