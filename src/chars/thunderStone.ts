@@ -63,5 +63,9 @@ export function shaleSurface(material: ShaderMaterial) {
   const joint = blocks.r.mul(smoothstep(0.27, 0.62, fleck.r));
   const tone = blocks.g.sub(0.5).mul(0.35).add(blocks.a.sub(0.5).mul(0.31)).add(fleck.b.sub(0.5).mul(0.32)).add(1);
   const shade = mix(vec3(1), vec3(0.52, 0.44, 0.68), joint).mul(tone);
-  m.colorNode = (m.colorNode as Node<'vec4'>).mul(vec4(mix(vec3(1), shade, float(rock)), 1));
+  // The same two pictures, looked up once, are the grain of his hide: scuffs, and grit in the cracks.
+  const hide = bone.greaterThan(0.5).and(bone.lessThan(12.5));
+  const worn = fleck.b.sub(0.5).mul(0.55).add(blocks.a.sub(0.5).mul(0.3)).add(1);
+  const skin = mix(vec3(1), vec3(0.58, 0.4, 0.34), blocks.r.mul(smoothstep(0.35, 0.7, fleck.g)).mul(0.8)).mul(worn);
+  m.colorNode = (m.colorNode as Node<'vec4'>).mul(vec4(mix(mix(vec3(1), skin, float(hide)), shade, float(rock)), 1));
 }
