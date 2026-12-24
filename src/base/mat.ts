@@ -639,6 +639,8 @@ export function terrainNode(): THREE.Material {
     const w = float(0).toVar();
     const street = onStreet(wp).toVar();
     let own: any;
+    /** How far the ground here is broken rock on a slope: no mud cracks and no river pebbles lie on that. */
+    const scree = float(0).toVar();
     If(loose, () => {
     // flats: sand by country
     const sand = mix(srgb(140, 104, 96), srgb(186, 118, 78), smoothstep(40, 105, wp.y)).toVar();
@@ -796,6 +798,7 @@ export function terrainNode(): THREE.Material {
     // (by the facet more than by the rounded slope: where a cone meets the flat that one says level half way up it)
     const leans = mix(up, n.y, 0.65).toVar();
     const rubble = smoothstep(0.36, 0.5, leans).mul(fall(0.84, 0.93, leans)).mul(smoothstep(0.02, 0.2, flatness)).mul(step(vMat, 1.5)).mul(smoothstep(0.05, 0.3, skyVis)).toVar();
+    scree.assign(rubble);
     If(rubble.greaterThan(0.01), () => {
       const from = texture(strata, vec2(0.5, yy.add(16).div(512))).level(6).rgb.toVar();
       const wide = fall(120, 420, gd).toVar();
@@ -914,7 +917,7 @@ export function terrainNode(): THREE.Material {
       If(near.greaterThan(0.001), () => {
         st.addAssign(stone(2.7, 0.41, 0.006).mul(near));
       });
-      st.mulAssign(quiet.mul(flatness).mul(level).mul(lie).mul(stonesOf(own)).mul(1.6).mul(fall(STONES * 0.6, STONES, gd)));
+      st.mulAssign(quiet.mul(float(1).sub(scree.mul(0.85))).mul(flatness).mul(level).mul(lie).mul(stonesOf(own)).mul(1.6).mul(fall(STONES * 0.6, STONES, gd)));
       const grey = dot(alb, vec3(0.3, 0.5, 0.2));
       // (a stone in the road wears the road's own dust: grey, the evening's violet made it a lilac spot)
       const pale = mix(vec3(grey).mul(vec3(1.12, 1.04, 0.96)).add(0.03), alb.mul(1.22), w.mul(0.75));
@@ -935,7 +938,7 @@ export function terrainNode(): THREE.Material {
     // (by the rounded slope: asked of the facet, a triangle that leans over a rim had half of them and its neighbour all,
     // and lay on the slickrock like a sheet of glass. Only where the facet itself is a wall are there none)
     const lies = smoothstep(0.62, 0.86, sn.y).mul(smoothstep(0.3, 0.5, n.y));
-    groundMarks(own, wp, alb, glossV, D, flatness.mul(lies).mul(float(1).sub(street)).toVar(), w, gd);
+    groundMarks(own, wp, alb, glossV, D, flatness.mul(lies).mul(float(1).sub(street)).mul(float(1).sub(scree)).toVar(), w, gd);
     });
     If(street.greaterThan(0.004), () => {
       alb.assign(streetMarks(wp, alb));
