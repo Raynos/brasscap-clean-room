@@ -470,7 +470,8 @@ describe('a room of small things that fills up', () => {
   });
 });
 
-describe('on a phone', () => {
+// (the phone's picture is drawn inside two passes, the desktop's inside one)
+describe.each([1, 2])('on a phone, the picture %i deep', (deep) => {
   const look = new THREE.PerspectiveCamera(50, 0.5, 0.1, 1000);
   const sun = new THREE.OrthographicCamera();
   const moving = { name: 'Shadow Map / moving', overrideMaterial: { isShadowPassMaterial: true } };
@@ -492,7 +493,7 @@ describe('on a phone', () => {
   };
   beforeAll(() => {
     small.on = true;
-    renderer._callDepth = 1;
+    renderer._callDepth = deep;
     (renderer as unknown as { _currentRenderContext: object })._currentRenderContext = { height: 874 };
     look.updateMatrixWorld();
     look.updateProjectionMatrix();
@@ -501,6 +502,12 @@ describe('on a phone', () => {
     small.on = false;
     renderer._callDepth = 0;
     ROOFED.length = 0;
+  });
+
+  it('says what will draw a thing in that picture', () => {
+    const o = thing(0, 0, -20);
+    shown([o], look, {});
+    expect(drawnAs(o)).toBe(drawn[0]!.mesh);
   });
 
   it('leaves out a loose thing under three dots high, and only there', () => {

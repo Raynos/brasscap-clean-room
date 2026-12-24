@@ -574,7 +574,7 @@ function gather(list: Item[], depth: number, shadow: boolean, r: any, scene: THR
   const moving = shadow && byView(r, scene, camera);
   if (moving) box.setFromProjectionMatrix(_m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth);
   // (the picture itself, whose view has just been noted)
-  const seen = small.on && !shadow && depth === PICTURE && (camera as THREE.PerspectiveCamera).isPerspectiveCamera;
+  const seen = small.on && !shadow && depth === picture && (camera as THREE.PerspectiveCamera).isPerspectiveCamera;
   // (what `it.z` is divided by for a thing's height in dots)
   const dots = seen ? camera.projectionMatrix.elements[5]! * (r._currentRenderContext?.height ?? 0) : 0;
   for (let i = 0; i < list.length; i++) {
@@ -710,8 +710,8 @@ function say(what: string, e: unknown): void {
   console.error(`render/bunch.ts: ${what}`, e);
 }
 
-/** How deep the picture itself is drawn: inside the pass that puts it on the screen. */
-const PICTURE = 1;
+/** How deep the picture itself is drawn: inside the pass that puts it on the screen, and on a phone inside one more. Noted as it is drawn. */
+let picture = 1;
 
 /**
  * What would draw this in the picture: a stand-in, made if it is not there yet, or null for a thing drawn
@@ -735,10 +735,10 @@ function standInOf(o: THREE.Object3D): THREE.Mesh | null {
   const mat = m.material as THREE.Material;
   if (!m.bunch) {
     // (asked of all that stands within a furlong: only what is drawn is given a seat)
-    return (looseOf(m, m.geometry, mat)?.stand(PICTURE) as unknown as THREE.Mesh | undefined) ?? null;
+    return (looseOf(m, m.geometry, mat)?.stand(picture) as unknown as THREE.Mesh | undefined) ?? null;
   }
   const geo = m.bunch.all ? m.geometry : m.bunch.windows.get(m.geometry.index!)?.geo;
-  return geo ? (standFor(m.bunch, PICTURE * BANDS.length, geo, mat) as unknown as THREE.Mesh) : null;
+  return geo ? (standFor(m.bunch, picture * BANDS.length, geo, mat) as unknown as THREE.Mesh) : null;
 }
 
 /** Call once the renderer is up, and before the world is built. */
@@ -757,7 +757,10 @@ export function drawInBunches(renderer: any): void {
   renderer._renderObjects = function (list: Item[], camera: any, scene: any, lights: any, passId: any) {
     const shadow = !!scene.overrideMaterial?.isShadowPassMaterial;
     const depth = this._callDepth;
-    if (!shadow && depth === PICTURE && camera?.isPerspectiveCamera) noteView(camera);
+    if (!shadow && depth > 0 && camera?.isPerspectiveCamera) {
+      picture = depth;
+      noteView(camera);
+    }
     if (apart.has(list)) return objects.call(this, singly(list, depth, shadow, this, scene, camera), camera, scene, lights, passId);
     const over = shadow ? scene.overrideMaterial : null;
     const was = over && OVER.map((k) => over[k]);
