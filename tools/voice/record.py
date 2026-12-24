@@ -30,16 +30,21 @@ RUN = "bin/speech/run.sh"
 VOX = "--model ~/projects/weights/store/voxcpm2-mlx"
 TAKES = {"vox": 3, "drama": 3}
 # the quests whose words are final: only these are listened to, recorded and cut
-QUESTS = (*range(1, 15), *range(21, 36), *range(41, 45), *range(51, 58), *range(61, 64), *range(71, 102))
-# what is recorded first: the ending's new lines (99); the story; then the rooms off Main Street, the Assay Office (97) after the rest, what is said over things bought (100); then small talk
+QUESTS = (*range(1, 15), *range(21, 36), *range(41, 45), *range(51, 58), *range(61, 64), *range(71, 103))
+# what is recorded first: the ending's new lines (99); the story; then the rooms off Main Street, the Assay Office (97) after the rest, what is said over things bought (100) and along the road (102); then small talk
 def turn(n):
-    return -1 if n == 99 else 0 if n < 71 else 1 if n in (95, 96, 98) else 2 if n == 97 else 3 if n == 100 else 9
+    return -1 if n == 99 else 0 if n < 71 else 1 if n in (95, 96, 98) else 2 if n == 97 else 3 if n in (100, 102) else 9
 
 
 # (words that wait for something)
 NOT_YET = ()
 # said in a shot that is over so many seconds later (src/story/held.test.ts)
-ROOM = {"4.11": 1.6, "5.20": 3.1, "8.10": 2.45, "9.10": 2.5, "12.32": 3.9, "12.33": 1.6, "52.14": 2.2, "52.15": 2.3}
+ROOM = {"4.11": 1.6, "5.20": 3.1, "8.10": 2.45, "9.10": 2.5, "12.32": 3.9, "12.33": 1.6, "52.14": 2.2, "52.15": 2.3,
+        # (Amos on the road, and a dead man who gets up)
+        "102.01": 4.5, "102.02": 6, "102.04": 4.5, "102.05": 2.8, "102.41": 2.8}
+# (the ending: a name and its answer are over before the next name)
+ROOM |= {f"99.{n:02}": 0.9 for n in (*range(1, 15), 48)} | {f"99.{n}": 1.7 for n in range(24, 30)} | {f"99.{n}": 1.9 for n in range(40, 48)}
+ROOM |= {"99.20": 3.5, "99.21": 3.5, "99.22": 2, "99.23": 3.9, "99.30": 3.2, "99.31": 2.6}
 # (what a model is told instead of the script's own direction, where that took somebody out of their voice or their shot)
 HOW = {"5.21": "low, warm, slow, pleased", "9.10": "quick and low, sweet", "9.22": "calm, plain, slow", "12.43": "low, quiet, very slow", "13.05": "low, thoughtful, slow",
        "13.30": "low, even, slow, reading a name", "13.35": "low, even, slow and clear, reading a name", "13.51": "low, calm, plain, slow", "23.03": "low, flat, a question", "41.01": "dry, slow, very clear", "41.02": "low, dry, unhurried"}
@@ -323,8 +328,8 @@ AF = ("highpass=f=75:p=2,highpass=f=75:p=2,silenceremove=start_periods=1:start_t
 LUFS = -17
 # the fourteen who each say "Here.", with nothing under them: the quiet round the word stays, no breath is pumped up, and they are not as loud as talk
 CALLED = re.compile(r"99[._](0\d|1[0-4]|48)$")
-AF_CALLED = ("highpass=f=75:p=2,highpass=f=75:p=2,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.3,afade=t=in:d=0.12,"
-             "areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.4,afade=t=in:d=0.2,areverse")
+AF_CALLED = ("highpass=f=75:p=2,highpass=f=75:p=2,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.15,afade=t=in:d=0.08,"
+             "areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.3,afade=t=in:d=0.18,areverse")
 
 
 def level(path):

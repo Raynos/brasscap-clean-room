@@ -856,7 +856,7 @@ export class Dresser {
           ? { type: 'mesh', made: casts, share: 'cells' }
         : group.startsWith('cell:')
           ? { type: 'mesh', made: (o) => (casts(o), (o.userData.source = group.slice(5))) }
-          : { type: 'instanced', made: this.kinds.get(group.slice(5))!.shadow ? casts : undefined },
+          : { type: 'instanced', made: this.kinds.get(group.slice(5))!.shadow ? casts : undefined, shapes: this.kinds.get(group.slice(5))!.levels },
     )) {
       const geo = (whole as THREE.Mesh).geometry;
       whole.userData.cost = whole.userData.source ?? 'props';
@@ -923,6 +923,22 @@ export class Dresser {
       this.asked.copy(cam);
     }
     const sky = this.ground.skyAt ? this.ground.skyAt(cam.x, cam.y, cam.z) : 1;
+    // (asked again once the camera has gone half a step, and now and then: every distance here is tens of metres)
+    if (this.culledAt.distanceToSquared(cam) > 0.16 || sky !== this.culledSky || ++this.culledFor > 20) {
+      this.culledAt.copy(cam);
+      this.culledSky = sky;
+      this.culledFor = 0;
+      this.want(cam, sky);
+    }
+    this.packs.update(cam, sky);
+    // then each block is shown whole or by its pieces, as they want
+    this.blocks.update(cam);
+  }
+  private readonly culledAt = new THREE.Vector3(Infinity, 0, 0);
+  private culledSky = -1;
+  private culledFor = 0;
+
+  private want(cam: THREE.Vector3, sky: number): void {
     for (const f of this.watched) {
       const dist = f.c.distanceTo(cam);
       const want = (!f.when || this.now(f.when)) && dist - f.r < f.d && (!f.rock || rockSeen(dist, f.r));
@@ -936,8 +952,5 @@ export class Dresser {
       const g = levelAt(k, box.distanceToPoint(cam), this.packs.reach);
       if (o.geometry !== g) o.geometry = g;
     }
-    this.packs.update(cam, sky);
-    // then each block is shown whole or by its pieces, as they want
-    this.blocks.update(cam);
   }
 }

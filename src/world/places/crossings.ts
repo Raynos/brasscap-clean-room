@@ -2483,7 +2483,8 @@ function trailGate(d: Dresser, x: number, z: number, yaw: number, hw: number, te
         for (let k = 0; k < n; k++) m.rod([-hw - 0.9 + ((2 * hw + 0.9) * k) / n, 1.02, 0.3], [-hw - 0.9 + ((2 * hw + 0.9) * (k + 1)) / n, 1.02, 0.3], 0.06, 0.06, 6, k % 2 ? 0xa83a2a : 0xd8ccb4, 0);
         m.box(-hw - 1.0, 1.0, 0.3, 0.5, 0.5, 0.4, IRON, 0.4);
         for (const u of [-hw - 0.2, hw - 0.15]) {
-          for (const sz of [0.18, 0.42]) m.box(u, 0.55, sz, 0.08, 1.1, 0.06, shade(col, 0.9), 0);
+          const low = d.lie(x, z, yaw, gy)(u, 0.3, 0.05, 0.15) - 0.1;
+          for (const sz of [0.18, 0.42]) m.box(u, (1.1 + low) / 2, sz, 0.08, 1.1 - low, 0.06, shade(col, 0.9), 0);
         }
       }
     },
@@ -2591,7 +2592,14 @@ function trailHeads(d: Dresser, keep: KeepOut[]): void {
     for (let k = 0; k < 7; k++) m.box(0.62 + (k % 4) * 0.09, 1.7 - Math.floor(k / 4) * 0.2, 0.012, 0.012, 0.14, 0.004, 0xd8ccb4, 0);
     m.cyl(0.9, 2.3, 3.2, -1.4, 0.07, 0.07, 6, IRON, 0.4);
     // a wreath left against the post by someone going through
-    for (let k = 0; k < 8; k++) m.blob(-2.6 + Math.cos(k * 0.79) * 0.28, 0.5 + Math.sin(k * 0.79) * 0.28, 2.5, 0.09, 0.09, 0.06, 4, 2, k % 3 ? 0x4f6b54 : 0xd8ccb4, 0);
+    const lay = d.lie(7.4, 244.6, 0, g.heightAt(7.4, 244.6))(-2.6, 2.5, 0.2);
+    m.push().translate(-2.6, lay + 0.33, 2.5);
+    const ring = (k: number): V3 => [Math.cos((k * Math.PI) / 6) * 0.28, Math.sin((k * Math.PI) / 6) * 0.28, 0];
+    for (let k = 0; k < 12; k++) {
+      m.rod(ring(k), ring(k + 1), 0.05, 0.05, 5, shade(0x4f6b54, k % 2 ? 0.7 : 0.85), 0);
+      m.blob(...ring(k), 0.09, 0.085, 0.07, 5, 2, k % 3 ? shade(0x4f6b54, 0.8 + 0.3 * hash1(k * 3.1)) : 0xd8ccb4, 0);
+    }
+    m.pop();
   });
   keep.push({ x: 3.4, z: 250.5, r: 0, hx: 1.4, hz: 4.8, yaw: 0 });
   keep.push({ x: 7.4, z: 243.6, r: 2.4 });
