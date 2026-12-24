@@ -1,0 +1,107 @@
+# Checks that could be green without the thing they claim
+
+Looked at in the night of 24 December 2026, after 8 of 10 boss fights were green
+on GitHub although the bot had not won. Each line says what the check claimed,
+how it could be green without it, what was changed, and how it was seen to fail.
+"Not seen to fail" means just that: the change is read and parsed, not proved.
+
+Three rules came out of it, and are built in:
+
+- **A bot's run ends 0 only if the game's own quest log says it is done**
+  (`tools/bots/verdict.ts`).
+- **A test that asked nothing fails**: no `expect` reached, skipped on GitHub,
+  or no baked world there (`tools/honest-tests.ts`, `vite.config.ts`).
+- **A check says which build it measured in its first line, and gives no number
+  when the game was not in play** (`build` and `inPlay` in
+  `docs/v3/checks/lib/chrome.mjs`).
+
+## 1. Jobs on GitHub
+
+- `tools/bots/run.mjs` (bots, whole, long). Claimed: the quest was played. It always ended 0: out of time, given up, page gone. Now ends 1 with every reason, read from the quest log at the start and the end. Seen: six tests in `src/checks/verdict.test.ts`, one of them for each way to fall short. @@BOTS@@
+- `whole.yml`, last step. Claimed: all thirteen quests played. It asked only that the file `run.done` was there. Now the file holds what the bot ended with, and the step ends with that. Seen: the step's own lines run here with 0, 1, 143, an empty file and none: only 0 is green. Not yet run on GitHub.
+- `whole.yml`, the list. Claimed: every run on the list is played. An empty or missing list gave no jobs, and green. Now that fails. Seen: `[]` ends 5.
+- `tests.yml`. Claimed: the tests passed. Tests that need the baked world were skipped, and green, when it was missing. Now it stops before the first test and names the files. Seen: world taken away, `CI=1`: ends 1 and names four files.
+
+### In files that live on other branches (changes sent, not made here)
+
+- `bosses.yml`, the matrix step: `echo "matrix=$(jq ..)"` hides that jq failed. `M=$(jq -ce 'if length > 0 then . else error("empty") end' docs/v3/checks/bosses-ci.json); echo "matrix=$M" >> "$GITHUB_OUTPUT"`.
+- `bosses.mjs`: a fight not won fails since cbd6a9ae. Still green: a `--speed` run in which no wild moment came, and a win in which the check itself put the bot back on its feet after falls. Say the falls in the last line, and end 1 when `speed` is empty.
+- `boss-strip.mjs`: its `catch` prints BROKE and ends 0, and last time's pictures stay. Add `process.exitCode = 1` there, and take the old pictures away first.
+- `long.yml`, `flat.mjs`: "two hours" can be 26 minutes, for 16 counts are enough, and a bot standing still counts as play. Pass `--soak` to `run.mjs`; give `flat.mjs` the minutes asked, and end 1 if the counts do not cover them, if a count is no number, or if no quest step went on.
+- `unbreak.mjs`: a name it does not know runs nothing and says "all well". Use `known(want, Object.keys(TRY))` from `lib/chrome.mjs`.
+- `unbreak.mjs hidden`: never asks whether the page was hidden. Keep `document.visibilityState` while the other tab is in front, and `say(false)` if it is not `hidden`.
+- `unbreak.mjs net`: passes when the page had loaded before the line was cut. Ask that `mid.pictures` is 0 while it is cut.
+- `unbreak.mjs sleep`: never asks whether the page stood still. Ask that `frames` did not go on while it was frozen.
+- `unbreak.mjs talk`: prints whether the talk is open. Make it a `say`.
+- `unbreak.mjs boss`: never asks whether the fight is on. `say(__bc.game.bossStage ..)` or a foe that is roused, before the card is lost.
+- `unbreak.mjs walks`: passes over it without a mark when a scene has him. After `boss` and `talk` that is a fault: `say(false)`.
+
+## 2. `npm test`
+
+- Every test. A test whose loop ran over nothing, or that returned early, was green. Now a test in which no `expect` was reached fails (`requireAssertions`). Seen: a test with an empty loop failed.
+- Every skipped test. On GitHub a skip was green. Now it is named, and ends 1 there; here it is only named. Seen: one skip with `CI=1` ends 1, without it 0. Three that only print tables are let off by name.
+- `world/rails.test.ts`, `mobs/rock.test.ts`. Without the bake they returned at once, and were green. Now they are skipped, which GitHub does not let pass. Seen: world taken away.
+- `chars/folk/folk.test.ts`, hats. Claimed: the hat sits whole on its bone **at every distance**. The place of the hat is written in the first file only, so all 29 close-up files were passed over. Now they are looked at with it. Seen: the first try failed for drifter, spike and survey, which have a hat in the close file. All are right.
+- `chars/folk/folk.test.ts`, pictures. No pictures at all was green. Now there must be one a person or more. Not seen to fail.
+- `data/activities.test.ts`, `data/quests.test.ts`, `data/integrity.test.ts`. Claimed: everything named in DESIGN.md is in the game. A heading or a quote mark changed there would have left an empty list, and green. Now the lists have a least length. Seen: a floor set too high failed in the first two.
+- `data/quests.test.ts`, missing items. The list is empty today, so nothing was asked. Now it is compared whole. Seen: failed under the new rule.
+- `data/hunts.test.ts`. A hunt at a place that does not exist was passed over. Now it is a fault. Seen: failed with the places' names spoiled.
+- `story/ahead.test.ts`. If no scene's people could be read from the source, it was green. Now more than three scenes must bring somebody. Seen: failed with the word it looks for changed.
+- `game/frames.test.ts`. "The same at every frame rate" was true of 0 at every rate. Now the measure must not be 0. Not seen to fail.
+- `gatestair`, `liftstair`, `minestair` and `runs` (world tests). Claimed: nobody falls off. Whoever is stuck in rock where he is put falls off nothing. Now he must get somewhere from every start. Seen: with a runner who does not move, all three stairs fail; before, those tests were green so. `runs` not seen to fail.
+- `places/roofs.world.test.ts`. Claimed: no way up onto a roof. With no free ground, or nothing on it, there was no way up. Now there must be both. Seen: failed with the roofs out of the ray's reach.
+- `chars/speaking.test.ts`, `data/balance.test.ts`, `data/pacing.test.ts`: printers without a question. Each has one now.
+
+## 3. The checks we quote numbers from
+
+- All that open a page (`lib/chrome.mjs`). Nothing said which build was measured, and with `JUDGE_URL` forgotten they measured whatever stood on port 5310. Now the commit, what was changed and not committed, and the time it was built come first; a build of another folder is refused if no address was given. Seen: refused another agent's build that stood there tonight, and refused when nothing was served.
+- All that ask for `play` (`P.open`). A page that stood at the title was measured. Now refused. @@TITLE@@
+- `fps.mjs`. Gave a number whether he was dead, in a menu, stopped, or 100 m off. Now refused before and after each spot. @@FPS@@
+- `script.mjs`. A place it did not know was measured as `stand` under the name typed; a ride not in the saddle, a walk against a wall and a fight with nobody counted; 0.00 ms when every stretch was left out. Each now ends 1. @@SCRIPT@@
+- `panels.mjs`. Never asked whether the sheet asked for was the one that opened. Now it does, and each miss is BAD. @@PANELS@@
+- `arrivals.mjs`. Always ended 0; a foe, a talk, a scene or a saddle that never came was only printed. Now NOT DONE, and ends 1. Not seen to fail.
+- `hitches.mjs`. The same for the walk, the shop, the sheets, the ride, the fight and the scenes. Not seen to fail.
+- `early.mjs`. Counted frames for a gun that was not drawn and a mare not mounted. Not seen to fail.
+- `menus.mjs`. A menu that did not open had no faults in it. Now it stops. Not seen to fail.
+- `live.mjs`. Named parts it no longer has, which ran nothing. No fight at any camp gave "0 bad". Now both stop it. Seen: a wrong name stops it.
+- `long.mjs`, `gallery.mjs`, `takes.mjs`, `phone.mjs`, `menus.mjs`, `world.ts`. A wrong name ran nothing and ended 0. Seen: each stops at a wrong name.
+- `long.mjs`, `phone.mjs`. "Ride" was measured on foot when he had not mounted. Now it stops. Not seen to fail.
+- `long.mjs`, `leak.mjs`. A tour of no camps showed no growth. Now five at least. Not seen to fail.
+- `still.mjs`. Printed "3 differ" and ended 0; a part with nothing to try said "all the same". Now ends 1. Not seen to fail.
+- `sound.mjs`. "No sound", "the rule is off, the rest proves nothing" and no Continue all ended 0. Now 1. Not seen to fail.
+- `first-lit.mjs`, `profile.mjs`, `chipcost.mjs`, `chippair.mjs`, `govlive.mjs`. Gave a time or a cost when the screen was never seen dark, no frame ran, the chip had no clock, or he was not in play. Now refused. Not seen to fail.
+- `tools/bots/reload.mjs`. Always ended 0, whatever it found. Now 1 if there is anything to look at or no save was loaded. Not seen to fail.
+- `tools/budget.sh`. A view that could not be measured was left out, and so under every ceiling. Now ends 1. Not seen to fail.
+
+## Looked at and found honest
+
+`first-frame`, `ride-stream`, `startup`, `title-save`, `ledger-skip`,
+`street-uploads`, `bake-order`, `quiet`, `workers-proof`, and the other steps of
+`tests.yml`. Tests: `heard`, `packs`, `foe`, `gear`, `placement.world`,
+`fences.world`, `roots.world`, `halt.world`, `signs.world`, `camera.world`,
+`bodies`, `under.world`, `unseen`, `way-round`, `held-rooms.world`,
+`town-stages.world`, `quests-complete`, `save`.
+
+## Known, and not closed
+
+- `data/dungeon-spawns.test.ts` takes the floor of the built places from the plan of the props, not from the world as built.
+- `world/rails.test.ts`: where there is no rock at a rail's feet it is taken to be a deck, and nobody asks whether the deck is there.
+- `mobs/fair.test.ts`: that a foe strikes at all is asked only against a drifter who stands still.
+- A test that looks at many things and passes over some says nothing of those. All that end in "the list of faults is empty" were listed (64), and about half were read.
+- `gallery`, `stops`, `takes` and `boss-strip` make pictures. That somebody looked at them no check can say.
+
+## Results of the night that do not say what they seemed to
+
+| Run         | Was   | What was really done                          |
+|-------------|-------|-----------------------------------------------|
+| 51521935816 | green | 05, 09, 10, 11 done; 12 stopped at mq12.5     |
+| 51518658892 | green | 13 done; Old Thunder never begun              |
+| 51508532380 | green | 05 to 08, 11, 13 done; 09, 10, 12 not         |
+| 51523306496 | green | neither whole run ended (mq07.ready, mq06.5)  |
+| 51525531245 | green | Thunder right and strong won; the other 10 not|
+| 51524831095 | green | Crowe right and strong won; Lou, Crowe below  |
+|             |       | not                                           |
+| 51526715805 | green | true: the Queen beaten three times, no deaths |
+| 51529404628 | red   | Hobb's two wins had 10 and 7 falls            |
+| 51518640886 | red   | two of its runs played 69 and 61 minutes, not |
+|             |       | 135                                           |

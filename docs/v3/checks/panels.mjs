@@ -31,6 +31,12 @@ try {
   console.log(`${screen}, load ${load()}; ready ${m.ready}: ${m.ready - m['warm start']} after the warm start, ${m.ready - m['gpu ready']} after the first picture`);
   /** Is that sheet the one that is up? ('': none.) Without this an unopened sheet was the smoothest of all. */
   const up = async (mode) => (await P.eval('__bc.game.rpg.panels.current ?? ""')) === mode;
+  /** Until that sheet is up and a frame has been drawn after it, 15 s at most: else a stop is written down to the next sheet. */
+  const settle = async (mode) => {
+    for (let i = 0; i < 150 && !(await up(mode)); i++) await sleep(100);
+    const t = await now();
+    for (let i = 0; i < 150 && !(await P.eval(`__gaps.some((g) => g[0] > ${t})`)); i++) await sleep(100);
+  };
   await P.inPlay('the sheets');
   const frames = async (a, b) => JSON.parse(await P.eval(`JSON.stringify(__gaps.filter(([t, d]) => t + d > ${a} && t < ${b}).map((g) => g[1]))`)).map(Math.round);
   const shut = Math.max(...(await frames(quiet, await now())));
@@ -42,6 +48,7 @@ try {
       if (code) await tap(code);
       else await P.eval(`__bc.game.rpg.panels.openShop('shop_general', ''), 1`);
       await sleep(900);
+      await settle(MODE[what]);
       const wrong = [];
       if (!(await up(MODE[what]))) wrong.push('IT DID NOT OPEN');
       let there = '';
@@ -55,6 +62,7 @@ try {
       const c = await now();
       await tap(code || 'Escape');
       await sleep(600);
+      await settle('');
       const [open, close] = [await frames(a, b), await frames(c, await now())];
       if (!(await up(''))) wrong.push('IT DID NOT SHUT');
       if (!open.length || !close.length) wrong.push('NO FRAMES');

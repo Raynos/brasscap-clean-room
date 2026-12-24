@@ -156,11 +156,15 @@ describe.skipIf(!hasBake())('straight runs from every post, in the world as buil
 
     it('at Perdition there is no way off the edge between the hotel and the livery', () => {
       const fell: string[] = [];
-      for (const [x, z] of [[197, 279], [198.6, 278.6], [197, 281.4]] as const)
+      for (const [x, z] of [[197, 279], [198.6, 278.6], [197, 281.4]] as const) {
+        let went = 0;
         for (let deg = 0; deg < 360; deg += 15) {
           const r = walk(x, w.heightAt(x, z), z, deg, 2.2);
+          went = Math.max(went, Math.hypot(r.at.x - x, r.at.z - z));
           if (r.low < 118 && r.at.x > 196 && r.at.x < 203) fell.push(`from ${x}, ${z} heading ${deg}: at ${r.at.toArray().map((v) => v.toFixed(1))}`);
         }
+        expect(went, `from ${x}, ${z} he gets nowhere`).toBeGreaterThan(1);
+      }
       expect(fell).toEqual([]);
     }, 120_000);
   });

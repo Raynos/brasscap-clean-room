@@ -24,6 +24,7 @@ function same(what: string, v: number[], give: number, abs = false): void {
   got[what] = v;
   if (process.env.FRAMES) return;
   const at60 = v[2]!;
+  expect(Math.abs(at60), `${what}: nothing came of it at any rate`).toBeGreaterThan(0.001);
   v.forEach((x, i) => expect(Math.abs(x - at60), `${what} at ${RATES[i]} frames a second: ${x.toFixed(3)}, and ${at60.toFixed(3)} at 60`).toBeLessThanOrEqual(abs ? give : Math.abs(at60) * give));
 }
 const each = async (f: (fps: number) => Promise<number> | number): Promise<number[]> => {
