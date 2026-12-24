@@ -7,7 +7,7 @@ import { Bank } from './bank';
 import { clamp, Core, Fx, report } from './core';
 import { Echo } from './echo';
 import { LOOPS, type LoopDef, type LoopImpl } from './loops';
-import { Mixer, type Volumes } from './mixer';
+import { FOR_REMARK, Mixer, type Volumes } from './mixer';
 import { Music } from './music';
 import { Score } from './score';
 import { CALL, REMARK, SFX, type SfxDef } from './sfx';
@@ -243,6 +243,7 @@ export class Engine {
     if (this.speech || !this.aloud || (this.passing && this.passing.S.end > this.ctx.currentTime)) return false;
     if (!this.one({ ...REMARK, fn: (S) => void S.con(S.buf(buf, 0), S.out) }, { pos, vol })) return false;
     this.passing = this.voices.at(-1)!;
+    this.mix.room(buf.duration, 1 - FOR_REMARK * Math.min(1, 1.3 * (this.spatial(pos, REMARK.range, REMARK.ref)?.att ?? 0)));
     return true;
   }
   private passing: Voice | null = null;
@@ -497,7 +498,10 @@ export class Engine {
       return;
     }
     const at = this.passing ? this.voices.indexOf(this.passing) : -1;
-    if (at >= 0) this.fade(this.voices.splice(at, 1)[0]!, now);
+    if (at >= 0) {
+      this.fade(this.voices.splice(at, 1)[0]!, now);
+      this.mix.room(0, 1);
+    }
     this.passing = null;
     const src = this.ctx.createBufferSource();
     const g = this.ctx.createGain();
