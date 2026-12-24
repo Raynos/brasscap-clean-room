@@ -6,16 +6,15 @@ import { hash1 } from '../../core/noise';
 import { IRON_DARK, baulk, pane, quad, slab, wire, type V3 } from '../props/joinery';
 import { WOOD, made } from '../props/town';
 import { cup, papers, put, turned } from './furniture';
+import { face3, sheet } from '../props/furnishings';
+
+export { bedding, boot, boots, trunk } from '../props/furnishings';
 
 const PAPER: Col = 0xe0d2ae;
 const INK: Col = 0x3a3036;
 const CHALK: Col = 0xd8d2c4;
 const LEATHER: Col = 0x6a3a22;
 const BRASS: Col = 0xb8893a;
-
-const face3 = (m: MeshBuilder, a: V3, b: V3, c: V3, col: Col, gloss = 0): void => {
-  m.tri(m.vert(a[0], a[1], a[2], col, gloss), m.vert(b[0], b[1], b[2], col, gloss), m.vert(c[0], c[1], c[2], col, gloss));
-};
 
 // ------------------------------------------------------------------ stone
 
@@ -290,164 +289,7 @@ export function towel(m: MeshBuilder, x: number, y: number, col: Col = 0xb8ac94)
 
 // ------------------------------------------------------------------ slept in
 
-/** A cloth or a cushion from a height at each point: `nu` by `nv` cells over x0..x1, z0..z1, coloured by the cell. */
-function sheet(m: MeshBuilder, x0: number, x1: number, z0: number, z1: number, nu: number, nv: number, at: (u: number, v: number) => V3, col: (u: number, v: number) => Col): void {
-  const P = (i: number, j: number): V3 => {
-    const [u, v] = [i / nu, j / nv];
-    const [dx, y, dz] = at(u, v);
-    return [x0 + (x1 - x0) * u + dx, y, z0 + (z1 - z0) * v + dz];
-  };
-  for (let i = 0; i < nu; i++)
-    for (let j = 0; j < nv; j++) {
-      const [a, b, c, d] = [P(i, j + 1), P(i + 1, j + 1), P(i + 1, j), P(i, j)];
-      // (which way it leans is its tone: a fold reads in the lamplight's shade too)
-      const lean = (b[1] - a[1] + c[1] - d[1]) * 1.6 + (d[1] - a[1]) * 1.2;
-      quad(m, a, b, c, d, shade(col((i + 0.5) / nu, (j + 0.5) / nv), Math.min(1.25, Math.max(0.62, 1 + lean * 4))));
-    }
-}
-
-/**
- * A bed as it was left: a tick in its stripes, a pillow with a head's dent in it, a blanket thrown back in folds with one
- * edge down over the side. Along x, the head at -x; `w` wide, its tick lying on y = 0. `made`: drawn up and tucked in.
- */
-export function bedding(m: MeshBuilder, L: number, w: number, seed: number, col: Col, tidy = false): void {
-  const r = (k: number): number => hash1(seed * 11.3 + k * 6.1);
-  const T = 0.1;
-  const tick: Col = 0xb0a68c;
-  for (let i = 0; i < 6; i++) {
-    const z0 = -w / 2 + (i * w) / 6;
-    quad(m, [-L / 2, T, z0 + w / 6], [L / 2, T, z0 + w / 6], [L / 2, T, z0], [-L / 2, T, z0], i % 2 ? 0x6a7082 : tick);
-  }
-  slab(m, 0, T / 2, 0, L, T, w, shade(tick, 0.7), 'xXzZ');
-  // the pillow
-  const [px, pw, pl] = [-L / 2 + 0.21, w * 0.66, 0.34];
-  const dent = (r(1) - 0.5) * 0.3;
-  sheet(m, px - pl / 2, px + pl / 2, -pw / 2, pw / 2, 4, 5, (u, v) => {
-    const [a, b] = [u * 2 - 1, v * 2 - 1];
-    const full = (1 - Math.abs(a) ** 3) * (1 - Math.abs(b) ** 3);
-    return [a * 0.025 * Math.abs(b), T + 0.012 + 0.1 * full - 0.055 * Math.exp(-((a - 0.1) ** 2 + (b - dent) ** 2) * 5), b * 0.03 * Math.abs(a)];
-  }, () => 0xc4baa2);
-  // the blanket: from the foot up to where it was thrown back, a doubled roll at that end
-  const back = tidy ? -L / 2 + 0.44 : -L / 2 + 0.62 + 0.35 * r(2);
-  const side = r(3) < 0.5 ? 1 : -1;
-  const over = tidy ? 0.09 : 0.16 + 0.1 * r(4);
-  const slip = tidy ? 0 : 0.16 * (r(5) - 0.5);
-  const nu = 8;
-  sheet(m, back, L / 2 + 0.012, -w / 2 - 0.015, w / 2 + 0.015, nu, 7, (u, v) => {
-    const e = side > 0 ? v : 1 - v;
-    const roll = Math.max(0, 1 - Math.abs(u - 0.09) / 0.12) * (tidy ? 0.025 : 0.07);
-    const fold = tidy ? 0.012 * Math.sin(u * 9 + v * 4 + seed) + 0.006 : 0.03 * Math.sin(u * 11 + v * 5 * side + seed) * (1 - 0.6 * u) + 0.018 * Math.sin(v * 13 - u * 6 + seed * 2);
-    // (the last strip on one side hangs down over the edge)
-    const hang = e > 0.99 ? 1 : 0;
-    const x = hang ? 0 : slip * (1 - u) * v;
-    return [x, hang ? T - over : T + 0.028 + roll + Math.max(-0.012, fold), hang ? side * 0.012 : 0];
-  }, (u) => (u > 0.12 && u < 0.24 ? shade(mixCol(col, 0xd0c4a4, 0.6), 1) : col));
-}
-
-/** One boot, its shaft gone soft at the top; the toe toward +z. */
-export function boot(m: MeshBuilder, x: number, y: number, z: number, yaw: number, col: Col = 0x3a261c, over = false): void {
-  m.push().translate(x, y, z).rotate(0, yaw, 0);
-  if (over) m.translate(0, 0.05, 0).rotate(0, 0, Math.PI / 2);
-  const ring = (cy: number, cz: number, rx: number, rz: number, tilt = 0): V3[] => Array.from({ length: 7 }, (_, i): V3 => {
-    const a = (i / 7) * 6.283;
-    return [Math.sin(a) * rx, cy + Math.cos(a) * rz * tilt, cz + Math.cos(a) * rz];
-  });
-  const tube = (rings: V3[][], c: Col): void => {
-    for (let k = 0; k < rings.length - 1; k++) for (let i = 0; i < 7; i++) quad(m, rings[k]![i]!, rings[k]![(i + 1) % 7]!, rings[k + 1]![(i + 1) % 7]!, rings[k + 1]![i]!, shade(c, 0.82 + 0.05 * k), shade(c, 0.82 + 0.05 * k), shade(c, 0.9 + 0.05 * k), shade(c, 0.9 + 0.05 * k), 0.12);
-  };
-  tube([ring(0.025, 0.05, 0.05, 0.135), ring(0.07, 0.035, 0.048, 0.115, -0.12), ring(0.115, -0.01, 0.045, 0.07, -0.3), ring(0.22, -0.035, 0.05, 0.055), ring(0.31, -0.03, 0.056, 0.06, 0.3)], col);
-  tube([ring(0.31, -0.03, 0.05, 0.054, 0.3), ring(0.2, -0.035, 0.044, 0.05)].map((r) => r.slice().reverse()), shade(col, 0.4));
-  slab(m, 0, 0.012, 0.05, 0.09, 0.024, 0.25, shade(col, 0.5), 'xXzZ');
-  m.pop();
-}
-/** A pair, stepped out of. */
-export function boots(m: MeshBuilder, x: number, y: number, z: number, yaw: number, seed: number, col?: Col): void {
-  m.push().translate(x, y, z).rotate(0, yaw, 0);
-  boot(m, -0.075, 0, 0, 0.14, col);
-  boot(m, 0.085, 0, 0.05 * hash1(seed), -0.12 - 0.4 * hash1(seed * 3), col, hash1(seed * 7) > 0.6);
-  m.pop();
-}
-
 // ------------------------------------------------------------------ on the floor
-
-/**
- * A travelling trunk set down in a hurry: slats, iron at the corners, a round lid. One strap is buckled, the other
- * hangs open to the boards, and a sleeve is shut in the lid. Its front faces +z; 0.92 wide, 0.5 deep, 0.62 high.
- */
-export function trunk(m: MeshBuilder, x: number, y: number, z: number, yaw: number, col: Col = 0x5a6a5c): void {
-  m.push().translate(x, y, z).rotate(0, yaw, 0);
-  const [W, D, H] = [0.92, 0.5, 0.4];
-  const slat = 0x8a5c38;
-  const iron = 0x4a3c34;
-  slab(m, 0, H / 2 + 0.03, 0, W, H, D, col, 'xXzZ', 0.08);
-  slab(m, 0, 0.018, 0, W - 0.04, 0.036, D - 0.04, shade(slat, 0.6), 'xXzZ');
-  // the lid: five flats over
-  const lid: [number, number][] = [[D / 2 + 0.008, 0], [D / 2 + 0.008, 0.07], [D * 0.34, 0.15], [0, 0.185], [-D * 0.34, 0.15], [-D / 2 - 0.008, 0.07], [-D / 2 - 0.008, 0]];
-  const y0 = H + 0.03;
-  const LW = W / 2 + 0.006;
-  const band = (a: number, b: number, off: number, c: Col, gloss = 0.08): void => {
-    for (let i = 0; i < lid.length - 1; i++) {
-      const [z0, h0] = lid[i]!;
-      const [z1, h1] = lid[i + 1]!;
-      const [nz, ny] = [h1 - h0, z0 - z1];
-      const l = Math.hypot(nz, ny);
-      const [oz, oy] = [(nz / l) * off, (ny / l) * off];
-      const t = [0.86, 1.0, 1.12, 1.08, 0.9, 0.8][i]!;
-      quad(m, [a, y0 + h0 + oy, z0 + oz], [b, y0 + h0 + oy, z0 + oz], [b, y0 + h1 + oy, z1 + oz], [a, y0 + h1 + oy, z1 + oz], shade(c, t), shade(c, t), shade(c, t), shade(c, t), gloss);
-    }
-  };
-  band(-LW, LW, 0, col);
-  for (const s of [-1, 1]) for (let i = 1; i < lid.length - 1; i++) {
-    const [a, b] = [lid[i]!, lid[i + 1]!];
-    const P = (p: [number, number]): V3 => [s * LW, y0 + p[1], p[0]];
-    if (s > 0) face3(m, P(lid[0]!), P(b), P(a), shade(col, 0.86));
-    else face3(m, P(lid[0]!), P(a), P(b), shade(col, 0.86));
-  }
-  // slats along the lid and round the box, iron bound at the ends
-  m.grainPush(1, 1, 0, 0);
-  for (const [u, h, t] of [[D * 0.18, 0.176, 0.24], [-D * 0.18, 0.176, -0.24]] as const) {
-    m.push().translate(0, y0 + h, u).rotate(t, 0, 0);
-    slab(m, 0, 0, 0, W + 0.012, 0.016, 0.055, slat, 'xXYzZ', 0.12);
-    m.pop();
-  }
-  for (const yy of [0.075, 0.24, 0.405]) for (const s of [-1, 1]) slab(m, 0, yy, s * (D / 2 + 0.006), W + 0.012, 0.045, 0.014, shade(slat, 0.96), s > 0 ? 'xXyYZ' : 'xXyYz', 0.12);
-  m.grainPop();
-  for (const s of [-1, 1]) {
-    for (const f of [-1, 1]) slab(m, s * (W / 2 - 0.02), H / 2 + 0.03, f * (D / 2 + 0.011), 0.052, H + 0.004, 0.014, iron, s * f > 0 ? 'xXZz' : 'xXZz', 0.35);
-    for (const f of [-1, 1]) for (const yy of [0.07, 0.41]) pane2(m, s * (W / 2 - 0.02), yy, f * (D / 2 + 0.0185), f, BRASS);
-    band(s > 0 ? LW - 0.05 : -LW - 0.004, s > 0 ? LW + 0.004 : -LW + 0.05, 0.007, iron, 0.35);
-    // a leather handle on each end
-    wire(m, [s * (W / 2 + 0.005), 0.27, -0.09], [s * (W / 2 + 0.035), 0.235, 0], 0.012, LEATHER, 0.15);
-    wire(m, [s * (W / 2 + 0.035), 0.235, 0], [s * (W / 2 + 0.005), 0.27, 0.09], 0.012, LEATHER, 0.15);
-  }
-  // the hasp
-  slab(m, 0, H + 0.005, D / 2 + 0.02, 0.075, 0.13, 0.016, BRASS, 'xXyYZ', 0.8);
-  pane(m, -0.008, 0.008, H - 0.03, H - 0.002, D / 2 + 0.0285, 0x1a1210);
-  // the strap that is done up, its tongue through the keeper
-  const strap = (u: number): void => band(u - 0.024, u + 0.024, 0.02, LEATHER, 0.2);
-  strap(-0.27);
-  slab(m, -0.27, 0.25, D / 2 + 0.024, 0.048, 0.38, 0.008, LEATHER, 'xXZ', 0.2);
-  slab(m, -0.27, 0.33, D / 2 + 0.031, 0.068, 0.056, 0.008, BRASS, 'xXyYZ', 0.8);
-  // and the one that is not: thrown back over the lid, its end down on the boards
-  strap(0.27);
-  quad(m, [0.262, 0.1, D / 2 + 0.05], [0.31, 0.1, D / 2 + 0.044], [0.294, y0 + 0.004, D / 2 + 0.03], [0.246, y0 + 0.004, D / 2 + 0.03], shade(LEATHER, 0.8), shade(LEATHER, 0.8), LEATHER, LEATHER, 0.2);
-  quad(m, [0.3, 0.006, D / 2 + 0.15], [0.342, 0.006, D / 2 + 0.128], [0.31, 0.1, D / 2 + 0.044], [0.262, 0.1, D / 2 + 0.05], shade(LEATHER, 1.1), shade(LEATHER, 1.1), shade(LEATHER, 0.8), shade(LEATHER, 0.8), 0.2);
-  quad(m, [0.36, 0.007, D / 2 + 0.27], [0.4, 0.007, D / 2 + 0.246], [0.342, 0.006, D / 2 + 0.128], [0.3, 0.006, D / 2 + 0.15], shade(LEATHER, 1.15), shade(LEATHER, 1.15), shade(LEATHER, 1.1), shade(LEATHER, 1.1), 0.2);
-  slab(m, 0.27, 0.13, D / 2 + 0.018, 0.048, 0.14, 0.008, LEATHER, 'xXyYZ', 0.2);
-  for (const [a, b] of [[[0.238, 0.2], [0.302, 0.2]], [[0.302, 0.2], [0.302, 0.25]], [[0.302, 0.25], [0.238, 0.25]], [[0.238, 0.25], [0.238, 0.2]]] as const) wire(m, [a[0], a[1], D / 2 + 0.03], [b[0], b[1], D / 2 + 0.036], 0.005, BRASS, 0.8);
-  // the sleeve shut in it, and a label from the last hotel
-  const cloth = 0xb8b0a0;
-  quad(m, [0.04, 0.3, D / 2 + 0.03], [0.15, 0.285, D / 2 + 0.03], [0.17, y0 + 0.006, D / 2 + 0.016], [0.07, y0 + 0.006, D / 2 + 0.016], shade(cloth, 0.8), cloth, cloth, shade(cloth, 0.8));
-  quad(m, [0.15, 0.285, D / 2 + 0.03], [0.2, 0.31, D / 2 + 0.022], [0.2, y0 + 0.006, D / 2 + 0.012], [0.17, y0 + 0.006, D / 2 + 0.016], shade(cloth, 0.7), shade(cloth, 0.6), shade(cloth, 0.7), cloth);
-  quad(m, [-0.15, 0.13, D / 2 + 0.0145], [-0.02, 0.137, D / 2 + 0.0145], [-0.025, 0.215, D / 2 + 0.0145], [-0.155, 0.208, D / 2 + 0.0145], shade(PAPER, 0.86));
-  quad(m, [-0.13, 0.155, D / 2 + 0.0155], [-0.045, 0.159, D / 2 + 0.0155], [-0.047, 0.175, D / 2 + 0.0155], [-0.132, 0.171, D / 2 + 0.0155], 0x8a3a2e);
-  m.pop();
-}
-const pane2 = (m: MeshBuilder, x: number, y: number, z: number, f: number, col: Col): void => {
-  const r = 0.008;
-  if (f > 0) pane(m, x - r, x + r, y - r, y + r, z, col, col, 0.7);
-  else quad(m, [x - r, y - r, z], [x - r, y + r, z], [x + r, y + r, z], [x + r, y - r, z], col, col, col, col, 0.7);
-};
 
 /** A rocking chair: bent runners, a slatted back that leans, arms worn pale at their ends. */
 export function rocker(m: MeshBuilder, x: number, y: number, z: number, yaw: number, col: Col = WOOD.raw): void {

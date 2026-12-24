@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { MeshBuilder, shade, type Col } from '../../chars/build';
 import { lanternPost } from '../../world/props/marks';
-import { barrel, crate, wagon, WOOD } from '../../world/props/town';
+import { barrel, cartWheel, crate, wagon, WOOD } from '../../world/props/town';
 
 const BRASS: Col = 0xd6a94e;
 const BRASS_GLOW: Col = [2.4, 1.7, 0.6];
@@ -171,24 +171,52 @@ export function startPostModel(): THREE.BufferGeometry {
 
 export type TinKind = 'duck' | 'outlaw' | 'deacon';
 
-/** A tin shooting-gallery target on a stick, pivot at ground level on the stick. */
+/** A tin shooting-gallery target on a stick, cut out and painted; pivot at ground level on the stick. The middle of its ring is at 1.2. */
 export function tinModel(kind: TinKind): THREE.BufferGeometry {
   const m = new MeshBuilder();
   // the stick runs a metre into the ground so raised tins still stand on it
-  m.box(0, 0, -0.02, 0.05, 2, 0.04, IRON, 0.3);
+  m.box(0, 0, -0.03, 0.05, 2, 0.04, IRON, 0.3);
+  let z = 0;
+  /** A flat piece of paint over the last one. */
+  const cut = (pts: [number, number][], col: Col, gloss = 0.35) => {
+    z += 0.006;
+    m.poly(pts.map(([x, y]) => [x, y, z] as [number, number, number]), col, gloss, 0, true);
+  };
+  const disc = (x: number, y: number, r: number, col: Col, n = 12) => cut(Array.from({ length: n }, (_, i) => [x + Math.cos((i / n) * 6.283) * r, y + Math.sin((i / n) * 6.283) * r]), col, 0.4);
+  const ring = (x: number, y: number, r: number) => {
+    disc(x, y, r, [1.5, 1.4, 1.2]);
+    disc(x, y, r * 0.68, [1.9, 0.32, 0.2]);
+    disc(x, y, r * 0.34, [1.6, 1.5, 1.25]);
+  };
   if (kind === 'duck') {
-    m.box(0, 1.15, 0, 0.5, 0.28, 0.02, [1.6, 1.25, 0.3], 0.6);
-    m.box(0.18, 1.36, 0, 0.18, 0.18, 0.02, [1.6, 1.25, 0.3], 0.6);
-    m.box(0.3, 1.34, 0, 0.1, 0.05, 0.02, 0xd8442c, 0.4);
+    // a drake: brown breast, white collar, green head, his tail up
+    cut([[-0.56, 1.42], [-0.5, 1.12], [-0.28, 0.98], [0.2, 0.98], [0.4, 1.1], [0.42, 1.3], [0.2, 1.38], [-0.24, 1.36]], [1.35, 1.12, 0.78]);
+    cut([[0.12, 0.98], [0.28, 1.0], [0.42, 1.12], [0.42, 1.32], [0.22, 1.36]], 0x7a3f24);
+    cut([[0.2, 1.3], [0.44, 1.28], [0.42, 1.42], [0.22, 1.42]], [1.4, 1.35, 1.2]);
+    disc(0.33, 1.56, 0.165, 0x1f7a4c);
+    cut([[0.45, 1.6], [0.7, 1.54], [0.7, 1.48], [0.44, 1.48]], [1.9, 1.05, 0.2]);
+    disc(0.38, 1.61, 0.032, 0x0e0c0a, 6);
+    cut([[-0.5, 1.3], [-0.36, 1.12], [0.06, 1.1], [-0.08, 1.32]], 0x4a6a86);
+    ring(-0.02, 1.2, 0.17);
   } else {
-    const body: Col = kind === 'deacon' ? 0x1e1a18 : 0x5a5650;
-    m.box(0, 1.2, 0, 0.42, 0.55, 0.02, body, 0.6);
-    m.box(0, 1.6, 0, 0.22, 0.24, 0.02, body, 0.6);
-    m.box(0, 1.76, 0, kind === 'deacon' ? 0.2 : 0.36, kind === 'deacon' ? 0.18 : 0.06, 0.02, body, 0.6);
-    if (kind === 'deacon') m.box(0, 1.46, 0.012, 0.1, 0.05, 0.01, 0xf0ead8, 0.3);
-    // the bullseye
-    m.cyl(0, 1.2, 1.2, 0.012, 0.1, 0.1, 10, [2.4, 0.5, 0.25], 0.4);
-    m.box(0, 1.2, 0.014, 0.1, 0.1, 0.004, [2.4, 0.5, 0.25], 0.4);
+    const coat: Col = kind === 'deacon' ? 0x1c181c : 0x6e4a2c;
+    const skin: Col = kind === 'deacon' ? 0xd9cfc0 : 0xc98a62;
+    // shoulders and coat, the face over them, and what he wears on it
+    cut([[-0.36, 0.86], [0.36, 0.86], [0.42, 1.34], [0.24, 1.5], [-0.24, 1.5], [-0.42, 1.34]], coat);
+    cut([[-0.1, 0.86], [0.1, 0.86], [0.13, 1.5], [-0.13, 1.5]], kind === 'deacon' ? 0x3a1418 : 0xd9c9a4);
+    disc(0, 1.64, 0.175, skin);
+    if (kind === 'deacon') {
+      cut([[-0.1, 1.44], [0.1, 1.44], [0.09, 1.53], [-0.09, 1.53]], [1.5, 1.45, 1.3]);
+      cut([[-0.32, 1.72], [0.32, 1.72], [0.32, 1.78], [-0.32, 1.78]], 0x0f0d10);
+      cut([[-0.17, 1.78], [0.17, 1.78], [0.2, 2.1], [-0.2, 2.1]], 0x0f0d10);
+      cut([[-0.172, 1.79], [0.172, 1.79], [0.176, 1.86], [-0.176, 1.86]], [2.0, 1.4, 0.4]);
+    } else {
+      cut([[-0.18, 1.62], [0.18, 1.62], [0.1, 1.44], [0, 1.38], [-0.1, 1.44]], [1.5, 0.26, 0.18]);
+      cut([[-0.4, 1.77], [0.4, 1.77], [0.34, 1.71], [-0.34, 1.71]], 0x3a2616);
+      cut([[-0.19, 1.77], [0.19, 1.77], [0.14, 2.0], [0, 1.95], [-0.14, 2.0]], 0x4a3220);
+    }
+    for (const x of [-0.065, 0.065]) disc(x, 1.68, 0.024, 0x0e0c0a, 6);
+    ring(0, 1.2, 0.19);
   }
   return done(m);
 }
@@ -220,15 +248,25 @@ export function kegModel(): THREE.BufferGeometry {
   return done(m);
 }
 
-/** A course gate: two posts and a lantern bar. */
+/** A course gate: two striped posts, a painted cloth between them with an arrow through, and little flags. Read from sixty metres. */
 export function gateModel(): THREE.BufferGeometry {
   const m = new MeshBuilder();
+  const [RED, CREAM, GOLD]: Col[] = [0xb8402e, [1.3, 1.22, 1.0], [1.9, 1.35, 0.5]];
   for (const x of [-2.2, 2.2]) {
-    m.cyl(x, 0, 2.6, 0, 0.1, 0.08, 6, WOOD.grey, 0);
-    m.blob(x, 2.7, 0, 0.13, 0.16, 0.13, 6, 3, [3, 2, 0.7], 0.6);
+    for (let i = 0; i < 5; i++) m.cyl(x, i ? i * 0.68 : -0.4, (i + 1) * 0.68, 0, 0.1, 0.1, 6, i % 2 ? CREAM : RED, 0);
+    m.blob(x, 3.55, 0, 0.14, 0.17, 0.14, 6, 3, [3, 2, 0.7], 0.6);
   }
-  m.rod([-2.2, 2.45, 0], [2.2, 2.45, 0], 0.05, 0.05, 5, WOOD.dark, 0);
-  m.box(0, 2.15, 0, 0.6, 0.4, 0.04, [1.9, 1.35, 0.5], 0.5);
+  m.rod([-2.2, 3.32, 0], [2.2, 3.32, 0], 0.045, 0.045, 5, WOOD.dark, 0);
+  // (cloth on both faces: a gate is run at from either side)
+  for (const s of [-1, 1]) {
+    const on = (pts: [number, number][], z: number, col: Col) => m.poly((s > 0 ? pts : [...pts].reverse()).map(([x, y]) => [x, y, s * z] as [number, number, number]), col, 0);
+    on([[-2.05, 2.66], [2.05, 2.66], [2.05, 3.28], [-2.05, 3.28]], 0.012, CREAM);
+    for (let i = 0; i < 6; i++) if (i !== 2 && i !== 3) on([[-2.05 + i * 0.683, 2.66], [-2.05 + (i + 0.5) * 0.683, 2.66], [-2.05 + (i + 0.5) * 0.683, 3.28], [-2.05 + i * 0.683, 3.28]], 0.016, RED);
+    // the way is through and on: an arrow up
+    on([[-0.13, 2.7], [0.13, 2.7], [0.13, 2.96], [-0.13, 2.96]], 0.02, RED);
+    on([[-0.34, 2.94], [0.34, 2.94], [0, 3.24]], 0.02, RED);
+  }
+  for (const [i, x] of [-1.75, -1.25, 1.25, 1.75].entries()) m.poly([[x - 0.2, 2.66, 0], [x + 0.2, 2.66, 0], [x, 2.3, 0.04]], i % 2 ? RED : GOLD, 0, 0, true);
   return done(m);
 }
 
@@ -262,6 +300,145 @@ export function seamModel(): THREE.BufferGeometry {
   for (let i = 0; i < 7; i++) {
     const a = i * 0.9;
     m.box(Math.cos(a) * 0.6, 0.45 + Math.sin(i * 1.7) * 0.25, Math.sin(a) * 0.5 + 0.35, 0.08, 0.3, 0.06, silver, 1);
+  }
+  return done(m);
+}
+
+// ------------------------------------------------------------------ what lies by the road (roadside.ts)
+
+/** A peddler's two-wheeled handcart tipped on its nose, one wheel off and lying by it. */
+export function handcartModel(): THREE.BufferGeometry {
+  const m = new MeshBuilder();
+  const red: Col = 0x7a3528;
+  m.push().translate(0, 0.42, 0).rotate(0.34, 0, 0.3);
+  m.box(0, 0, 0, 1.05, 0.07, 1.7, WOOD.grey, 0);
+  for (const x of [-0.52, 0.52]) for (let k = 0; k < 2; k++) m.box(x, 0.14 + k * 0.17, 0, 0.05, 0.15, 1.7, shade(red, 1 - k * 0.14), 0);
+  m.box(0, 0.22, -0.84, 1.05, 0.34, 0.05, shade(red, 0.9), 0);
+  for (const x of [-0.42, 0.42]) m.rod([x, 0, 0.8], [x * 0.9, 0.06, 1.95], 0.035, 0.03, 5, WOOD.raw, 0);
+  m.rod([-0.38, 0.06, 1.9], [0.38, 0.06, 1.9], 0.025, 0.025, 5, WOOD.raw, 0);
+  m.rod([-0.78, -0.08, 0], [0.62, -0.08, 0], 0.035, 0.035, 5, IRON, 0.4);
+  // drawers for pins, one hanging out, and a bolt of blue calico run off down the boards
+  for (let k = 0; k < 3; k++) m.box(-0.3 + k * 0.3, 0.2, -0.6 + (k === 1 ? 0.2 : 0), 0.26, 0.24, 0.36, shade(WOOD.tan, 0.9 + k * 0.08), 0);
+  m.box(0.1, 0.06, 0.5, 0.42, 0.02, 0.95, 0x4a6480, 0);
+  m.push().translate(-0.78, -0.08, 0).rotate(0, 0, 0.1);
+  cartWheel(m, 0.46, WOOD.dark, 8);
+  m.pop();
+  m.pop();
+  m.push().translate(1.25, 0.06, 0.5).rotate(0, 0, Math.PI / 2 - 0.05);
+  cartWheel(m, 0.46, WOOD.dark, 8);
+  m.pop();
+  return done(m);
+}
+
+/** A steer some days dead: down on its side, ribs showing. */
+export function carcassModel(): THREE.BufferGeometry {
+  const m = new MeshBuilder();
+  const hide: Col = 0x6a4632;
+  m.blob(0, 0.26, 0, 0.42, 0.34, 0.82, 9, 5, hide, 0.05);
+  m.blob(0.05, 0.3, 0.62, 0.32, 0.27, 0.4, 8, 4, shade(hide, 0.9), 0.05);
+  m.rod([0.05, 0.26, 0.85], [0.18, 0.16, 1.3], 0.18, 0.13, 7, shade(hide, 0.95), 0.05);
+  m.blob(0.22, 0.15, 1.42, 0.13, 0.13, 0.27, 7, 4, shade(hide, 1.1), 0.05);
+  for (const s of [-1, 1]) m.rod([0.22 + s * 0.08, 0.22, 1.3], [0.22 + s * 0.42, 0.34 + s * 0.06, 1.2], 0.035, 0.012, 5, BONE, 0.3);
+  for (const [z, d] of [[0.55, 0.1], [0.42, -0.12], [-0.5, 0.06], [-0.66, -0.14]] as const) {
+    m.rod([0.3, 0.2, z], [0.82, 0.13, z + d], 0.075, 0.05, 6, shade(hide, 0.85), 0);
+    m.rod([0.82, 0.13, z + d], [1.2, 0.06, z + d * 2.4], 0.045, 0.05, 6, shade(hide, 0.6), 0);
+  }
+  m.blob(0.1, 0.42, -0.05, 0.3, 0.2, 0.42, 8, 4, 0x4a1712, 0.35);
+  for (let k = 0; k < 5; k++) {
+    const z = -0.36 + k * 0.17;
+    m.rod([-0.12, 0.56, z], [0.2, 0.66, z + 0.02], 0.024, 0.022, 5, BONE, 0.2);
+    m.rod([0.2, 0.66, z + 0.02], [0.44, 0.46, z + 0.04], 0.022, 0.014, 5, BONE, 0.2);
+  }
+  m.rod([0, 0.3, -0.8], [0.16, 0.05, -1.25], 0.04, 0.02, 5, shade(hide, 0.7), 0);
+  return done(m);
+}
+
+/** A crate sprung open. */
+export function crateModel(): THREE.BufferGeometry {
+  const m = new MeshBuilder();
+  crate(m, 0, 0, 0, 0.6, 0.2, WOOD.grey);
+  m.box(0.62, 0.03, 0.2, 0.6, 0.03, 0.5, WOOD.tan, 0);
+  return done(m);
+}
+
+/** A black hood let fall, with its red cord. */
+export function hoodModel(): THREE.BufferGeometry {
+  const m = new MeshBuilder();
+  const cloth: Col = 0x342b2a;
+  m.blob(0, 0.06, 0, 0.42, 0.08, 0.34, 9, 3, cloth, 0);
+  m.blob(0.12, 0.17, -0.06, 0.2, 0.15, 0.18, 8, 4, shade(cloth, 1.3), 0);
+  // its mouth, turned out: the red lining
+  m.blob(0.2, 0.16, 0.08, 0.13, 0.1, 0.05, 8, 3, 0x9a3026, 0);
+  m.rod([-0.36, 0.05, 0.14], [0.12, 0.04, 0.46], 0.026, 0.026, 5, 0xa8342a, 0.1);
+  m.rod([0.12, 0.04, 0.46], [0.5, 0.04, 0.26], 0.026, 0.026, 5, 0xa8342a, 0.1);
+  return done(m);
+}
+
+/** A slant-topped counting desk, the book open on it and a candle burnt low. */
+export function ledgerModel(): THREE.BufferGeometry {
+  const m = new MeshBuilder();
+  for (const x of [-0.42, 0.42]) for (const z of [-0.25, 0.25]) m.box(x, 0.45, z, 0.07, 0.9, 0.07, WOOD.dark, 0);
+  m.box(0, 0.24, 0, 0.8, 0.05, 0.46, WOOD.dark, 0);
+  m.push().translate(0, 0.95, 0).rotate(0.2, 0, 0);
+  m.box(0, 0, 0, 1.0, 0.09, 0.64, shade(WOOD.dark, 1.15), 0.1);
+  m.box(0, 0.06, 0, 0.62, 0.03, 0.44, 0x3a1614, 0.1);
+  for (const s of [-1, 1]) {
+    m.push().translate(s * 0.145, 0.085, 0).rotate(0, 0, s * 0.09);
+    m.box(0, 0, 0, 0.28, 0.03, 0.4, 0xd8cba8, 0);
+    for (let k = 0; k < 7; k++) m.box(0, 0.017, -0.15 + k * 0.05, 0.2 - (k % 3) * 0.03, 0.003, 0.012, 0x3a2c22, 0);
+    m.pop();
+  }
+  m.pop();
+  m.cyl(0.4, 0.98, 1.1, -0.2, 0.03, 0.028, 7, 0xe6dcc0, 0.2);
+  m.blob(0.4, 1.14, -0.2, 0.014, 0.035, 0.014, 6, 3, [5, 2.8, 0.8], 0);
+  for (let k = 0; k < 5; k++) m.cyl(-0.4 + (k % 3) * 0.05, 0.99 + k * 0.008, 1.0 + k * 0.008, -0.2 + (k % 2) * 0.05, 0.022, 0.022, 8, BRASS, 0.8);
+  return done(m);
+}
+
+/** Six dinner pails in a row, lids on, on a plank; the last one is open and empty. */
+export function pailsModel(): THREE.BufferGeometry {
+  const m = new MeshBuilder();
+  m.box(0, 0.16, 0, 2.0, 0.06, 0.34, WOOD.grey, 0);
+  for (const x of [-0.8, 0.8]) m.box(x, 0.07, 0, 0.1, 0.14, 0.32, WOOD.dark, 0);
+  for (let k = 0; k < 6; k++) {
+    const x = -0.8 + k * 0.32;
+    const tin = shade(0x8d9294, 0.8 + ((k * 5) % 4) * 0.09);
+    const y = 0.19;
+    m.cyl(x, y, y + 0.24, 0, 0.1, 0.11, 10, tin, 0.55);
+    if (k === 5) {
+      m.cyl(x, y + 0.235, y + 0.242, 0, 0.09, 0.09, 10, 0x1c1a18, 0);
+      m.cyl(x + 0.03, 0, 0.02, 0.36, 0.115, 0.115, 10, tin, 0.55);
+    } else {
+      m.cyl(x, y + 0.24, y + 0.27, 0, 0.115, 0.1, 10, shade(tin, 1.1), 0.55);
+      m.cyl(x, y + 0.27, y + 0.3, 0, 0.022, 0.018, 6, IRON, 0.4);
+    }
+  }
+  return done(m);
+}
+
+/** Two standing stones, a pace apart. */
+export function stonesModel(): THREE.BufferGeometry {
+  const m = new MeshBuilder();
+  m.push().rotate(0.06, 0.3, 0.08);
+  m.cyl(-1.5, -0.3, 1.9, 0, 0.42, 0.22, 6, ROCK, 0);
+  m.pop();
+  m.push().rotate(-0.05, 1.1, -0.1);
+  m.cyl(1.0, -0.3, 1.5, 0.9, 0.46, 0.26, 6, shade(ROCK, 1.1), 0);
+  m.pop();
+  return done(m);
+}
+
+/** A small bird in the air, wings up or down (two poses, shown turn about). */
+export function birdModel(up: boolean, dark: boolean): THREE.BufferGeometry {
+  const m = new MeshBuilder();
+  const c: Col = dark ? 0x2a2622 : 0xc9c2b4;
+  m.blob(0, 0, 0, 0.055, 0.05, 0.14, 6, 4, c, 0);
+  m.blob(0, 0.03, 0.14, 0.036, 0.036, 0.045, 6, 3, shade(c, 0.85), 0);
+  m.poly([[-0.03, 0, -0.1], [0.03, 0, -0.1], [0.07, 0, -0.27], [-0.07, 0, -0.27]], shade(c, 0.8), 0, undefined, true);
+  const y = up ? 0.2 : -0.12;
+  for (const s of [-1, 1]) {
+    m.poly([[s * 0.04, 0.02, 0.09], [s * 0.2, y * 0.6, 0.1], [s * 0.2, y * 0.6, -0.07], [s * 0.04, 0.02, -0.07]], c, 0, undefined, true);
+    m.poly([[s * 0.2, y * 0.6, 0.1], [s * 0.42, y, -0.06], [s * 0.2, y * 0.6, -0.07]], shade(c, 0.75), 0, undefined, true);
   }
   return done(m);
 }

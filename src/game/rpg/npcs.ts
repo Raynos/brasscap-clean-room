@@ -4,6 +4,7 @@
 // now and then say something to nobody in particular.
 
 import * as THREE from 'three';
+import { isAsleep, lookFrom, Pace, turn, type Turns } from '../../chars/pace';
 import { bodyOf, newBody } from '../../chars/folk/cast';
 import { HumanAnim } from '../../chars/humanAnim';
 import { occupation, workLabel } from '../../chars/townWork';
@@ -75,7 +76,8 @@ export class NpcActor {
   private settleTries = 0;
   private baseY = 0;
   private collider: Collider | null = null;
-  private acc = 0;
+  private readonly pace: Pace;
+  readonly turns: Turns = {};
   /** Their work round (station 0 is home); fewer than two means they stand at home. */
   round: Station[] = [];
   private roundSt: RoundState | null = null;
@@ -98,6 +100,7 @@ export class NpcActor {
   constructor(def: NpcDef, index: number) {
     this.def = def;
     this.index = index;
+    this.pace = new Pace(index);
     const h = NPC_LOOKS[def.look]?.height ?? 1;
     this.tagHeight = 1.95 * h + 0.42;
     this.barkCd = 6 + ((index * 7.3) % 14);
@@ -178,6 +181,20 @@ export class NpcActor {
     h.root.position.copy(this.pos);
     h.root.rotation.y = this.yaw;
     game.gfx.scene.add(h.root);
+  }
+
+  /** `seen`, but for somebody out of the picture only when they are posed or have something to say. */
+  seenTo(dt: number, game: Game): void {
+    this.late += dt;
+    if (this.human && isAsleep(this.human.root) && !this.speaks) return;
+    this.seen(this.late, game);
+    this.late = 0;
+  }
+  private late = 0;
+
+  /** There is something for them to say, or they are saying it. */
+  get speaks(): boolean {
+    return !!(this.human as (Humanoid & { speaks?: boolean }) | null)?.speaks;
   }
 
   /** Tell a body of V3 where it is seen from, once it is posed: its level, its face, and whom it looks at. */
@@ -329,15 +346,12 @@ export class NpcActor {
     }
     if (this.fight || game?.duels?.active) anim.say(null);
 
+    // far ones, and those out of the picture, are posed at a share of the frames
+    const step = this.pace.step(dt, this.dist, this.pos, human.root, !game || this.talking || this.beckon || this.sits);
+    if (step < 0 && !this.pace.seen) return;
     human.root.position.copy(this.pos);
     human.root.rotation.y = this.yaw;
-    // far ones animate at a fraction of the frame rate
-    this.acc += dt;
-    const step = this.dist < 30 ? 1 : this.dist < 60 ? 2 : 4;
-    if ((frame + this.index) % step === 0) {
-      anim.update(this.acc, game?.player?.pos);
-      this.acc = 0;
-    }
+    if (step >= 0) anim.update(step, game?.player?.pos);
   }
 
   /** Count down the bark; true when it may start a new one. */
@@ -382,6 +396,54 @@ const DOOR_SEEN = 90;
 const LINGER_NEAR = 15;
 /** Wen is out of her cage once nobody is looking, or from this far off. */
 const CAGE_SEEN = 60;
+
+/**
+ * Keep the stations a body can walk to: on ground near home's height, with
+ * a clear line from the station before and back home again (so the round
+ * never walks through a wall, a rail or a post).
+ */
+export function clearRound(ph: Game['physics'], stations: Station[], y: number): Station[] {
+  const keep: Station[] = stations.slice(0, 1);
+  const groundAt = (s: Station) => ph.groundY(s.x, y + 1.6, s.z, 4);
+  const clear = (a: Station, ay: number, b: Station, by: number) => {
+    _a.set(a.x, ay + 0.9, a.z);
+    _b.set(b.x, by + 0.9, b.z);
+    if (!ph.lineOfSight(_a, _b)) return false;
+    // and no step on the way bigger than a boardwalk's
+    for (let k = 1; k < 8; k++) {
+      const t = k / 8;
+      const gy = ph.groundY(a.x + (b.x - a.x) * t, y + 1.6, a.z + (b.z - a.z) * t, 4);
+      if (!(gy > -Infinity) || Math.abs(gy - (ay + (by - ay) * t)) > 0.5) return false;
+    }
+    return true;
+  };
+  const home = stations[0];
+  if (!home) return keep;
+  // (the ground probe can miss where they stand on a deck or a ledge: their own height will do)
+  const gh = groundAt(home);
+  const hy = gh > -Infinity ? gh : y;
+  let prev = home;
+  let py = hy;
+  const tryAdd = (s: Station) => {
+    const sy = groundAt(s);
+    if (!(sy > -Infinity) || Math.abs(sy - hy) > 0.8) return;
+    if (!clear(prev, py, s, sy) || !clear(s, sy, home, hy)) return;
+    keep.push(s);
+    prev = s;
+    py = sy;
+  };
+  for (const s of stations.slice(1)) tryAdd(s);
+  // the written stops would not fit here: find a couple of spots a few steps out that do
+  if (keep.length < 2) {
+    for (const s of ringStations(home)) {
+      if (keep.length >= 3) break;
+      tryAdd(s);
+    }
+  }
+  // nowhere to walk to: a round on the spot, turning to other work
+  if (keep.length < 2) keep.push(turnStation(home));
+  return keep;
+}
 
 export class NpcActors {
   readonly list: NpcActor[] = [];
@@ -484,61 +546,12 @@ export class NpcActors {
       // a round at home only (a captive or a guest keeps still), and only along clear lines
       if (place === a.def.poi || place === 'sam_halt') { // (once it is all over Sam lives and works at the Halt)
         this.homes.set(a, { spot, y });
-        a.setRound(this.clearRound(roundFor(a.def.id, spot), y));
+        a.setRound(clearRound(this.game.physics, roundFor(a.def.id, spot), y));
       } else {
         this.homes.delete(a);
         a.setRound([]);
       }
     }
-  }
-
-  /**
-   * Keep the stations a body can walk to: on ground near home's height, with
-   * a clear line from the station before and back home again (so the round
-   * never walks through a wall, a rail or a post).
-   */
-  private clearRound(stations: Station[], y: number): Station[] {
-    const ph = this.game.physics;
-    const keep: Station[] = stations.slice(0, 1);
-    const groundAt = (s: Station) => ph.groundY(s.x, y + 1.6, s.z, 4);
-    const clear = (a: Station, ay: number, b: Station, by: number) => {
-      _a.set(a.x, ay + 0.9, a.z);
-      _b.set(b.x, by + 0.9, b.z);
-      if (!ph.lineOfSight(_a, _b)) return false;
-      // and no step on the way bigger than a boardwalk's
-      for (let k = 1; k < 8; k++) {
-        const t = k / 8;
-        const gy = ph.groundY(a.x + (b.x - a.x) * t, y + 1.6, a.z + (b.z - a.z) * t, 4);
-        if (!(gy > -Infinity) || Math.abs(gy - (ay + (by - ay) * t)) > 0.5) return false;
-      }
-      return true;
-    };
-    const home = stations[0];
-    if (!home) return keep;
-    // (the ground probe can miss where they stand on a deck or a ledge: their own height will do)
-    const gh = groundAt(home);
-    const hy = gh > -Infinity ? gh : y;
-    let prev = home;
-    let py = hy;
-    const tryAdd = (s: Station) => {
-      const sy = groundAt(s);
-      if (!(sy > -Infinity) || Math.abs(sy - hy) > 0.8) return;
-      if (!clear(prev, py, s, sy) || !clear(s, sy, home, hy)) return;
-      keep.push(s);
-      prev = s;
-      py = sy;
-    };
-    for (const s of stations.slice(1)) tryAdd(s);
-    // the written stops would not fit here: find a couple of spots a few steps out that do
-    if (keep.length < 2) {
-      for (const s of ringStations(home)) {
-        if (keep.length >= 3) break;
-        tryAdd(s);
-      }
-    }
-    // nowhere to walk to: a round on the spot, turning to other work
-    if (keep.length < 2) keep.push(turnStation(home));
-    return keep;
   }
 
   /**
@@ -583,6 +596,7 @@ export class NpcActors {
     const p = g.player.pos;
     const eye = g.gfx.camera.position;
     this.frame++;
+    lookFrom(g.gfx.camera);
     this.barkGap -= dt;
     for (const a of this.list) {
       if (a.linger <= 0 || a.talking) continue;
@@ -619,7 +633,7 @@ export class NpcActors {
         a.build(g);
         // the world round them is solid now: their round is checked against it again
         const h = this.homes.get(a);
-        if (h) a.setRound(this.clearRound(roundFor(a.def.id, h.spot), h.y));
+        if (h) a.setRound(clearRound(this.game.physics, roundFor(a.def.id, h.spot), h.y));
       }
       if (!a.human) {
         // (their body is still on its way: whoever is led goes on all the same)
@@ -627,19 +641,22 @@ export class NpcActors {
         continue;
       }
       // a face filling the lens is no picture: someone the camera has backed into steps out of it
-      const inLens = Math.hypot(eye.x - a.pos.x, eye.z - a.pos.z) < 1.25 && eye.y > a.pos.y - 0.3 && eye.y < a.pos.y + 2.2;
+      // (but whoever is being talked to is the picture: a talk's shot stands as near as 0.96 m)
+      const inLens = Math.hypot(eye.x - a.pos.x, eye.z - a.pos.z) < (a.talking ? 0.55 : 1.25) && eye.y > a.pos.y - 0.3 && eye.y < a.pos.y + 2.2;
       if (a.human.root.visible === inLens) a.human.root.visible = !inLens;
       if (!a.isSettled && (this.frame + a.index) % 6 === 0) a.settle(g);
+      const t = turn(a.turns, dt, a.dist, a.index, a.human.root, a.pos, a.talking || a.beckon || a.sits || !!a.led || a.speaks);
+      if (t < 0) continue;
       a.fight = fighting && a.dist < FIGHT_RANGE;
-      if (a.tickBark(dt) && !fighting && a.dist < BARK_RANGE && a.dist > 2.2 && !a.talking && this.barkGap <= 0 && !g.story?.hushed && !g.rpg.quests.quiet) {
+      if (a.tickBark(t) && !fighting && a.dist < BARK_RANGE && a.dist > 2.2 && !a.talking && this.barkGap <= 0 && !g.story?.hushed && !g.rpg.quests.quiet) {
         const idle = idleOf(a.def, g.rpg.quests.past);
         const line = g.extras.talk.say(idle, Math.random, a.def.id);
         if (line) a.say(line);
         a.resetBark();
         if (line) this.barkGap = 9;
       }
-      a.update(dt, p.x, p.y, p.z, this.frame, g);
-      a.seen(dt, g);
+      a.update(t, p.x, p.y, p.z, this.frame, g);
+      a.seenTo(t, g);
       casting(a.human.root, a.dist < CAST_FAR);
     }
   }

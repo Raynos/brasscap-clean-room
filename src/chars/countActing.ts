@@ -34,6 +34,8 @@ export const COUNT_CLIPS: Record<string,ClipDef>={
     pose(3.4,[.064,-.03,0],-.053,.083,-.077,-.099,.224,.049),
   ]),
 };
+/** From the spine of the small book to where a fist closes on its edge (story/props/count-things.ts: a leaf is 0.118). */
+export const EDGE=.128;
 const descent=['careful','helped','look'];
 for (const [i,style] of descent.entries()) {
   const wait=i===2?.69:i===0?.31:0;
@@ -133,11 +135,13 @@ export class CountActing {
       const last=n==='ada_wait',book=a.node('book');
       const raise=last?ease(t,2.59,3.39):ease(t,.32,.74)*(1-ease(t,1.19,1.61));
       const breath=last?Math.sin(Math.max(0,t-5.6)*1.92):0;
-      book.position.set(.011,1.266-.061*raise+.009*breath,.368-.042*raise);
+      // (she looks up from it and it sinks a little; it never comes in against her, where half of it stood in her vest)
+      book.position.set(.011,1.266-(last?.061:.03)*raise+.009*breath,.368-(last?.042:0)*raise);
       book.rotation.x=.58-.16*raise;
       const point=last?ease(t,.51,1.27):0;
-      r.position.set(-.185+.239*point,-.046-.053*point,-.012-.036*point).applyQuaternion(book.quaternion).add(book.position);
-      l.position.set(.19,-.037,-.012).applyQuaternion(book.quaternion).add(book.position);
+      // a fist on each edge of it: the leaves end EDGE from the spine (they hung 6 cm clear of it, and the book in the air)
+      r.position.set(-EDGE+(.054+EDGE)*point,-.046-.053*point,-.012-.036*point).applyQuaternion(book.quaternion).add(book.position);
+      l.position.set(EDGE,-.037,-.012).applyQuaternion(book.quaternion).add(book.position);
       r.rotation.x=l.rotation.x=book.rotation.x;
       a.hand('R',r);a.hand('L',l);
       h.sockets.handR.userData.gripCurl=.58-.3*point;
@@ -171,11 +175,16 @@ export class CountActing {
       const rest=ease(u,1.32,1.99);
       r.position.x+=[0,.094,.155,-.13][i]*rest;
       r.position.y+=[0,-.09,.129,-.177][i]*rest;
+      // (an arm's bend further out while it passes the chin of somebody who bows)
+      r.position.z+=.07*Math.sin(Math.PI*ease(u,1.15,2.1));
       a.hand('R',r);
       h.sockets.handR.userData.gripCurl=.21+.44*ease(u,.41,.64);
       const band=a.node('hat');
-      band.position.copy(r.position).add(tmp.set(.153,.034,-.084));
-      band.rotation.x=-1.19*rest;
+      // (the crown away from him, and turned so before it comes down past his face: tipped the other
+      // way the brim went through his nose and the crown into his chest)
+      const turn=ease(u,.83,1.3);
+      band.position.copy(r.position).add(tmp.set(.153,.034*(1-turn),-.084+.034*turn));
+      band.rotation.x=1.32*turn;
       band.rotation.z=.23*rest;
       this.lift=ease(u,.64,.83);
     }

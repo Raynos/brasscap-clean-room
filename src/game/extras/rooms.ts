@@ -15,7 +15,7 @@ import * as D from '../data/doors';
 import type { Stage } from '../data/town-stages';
 import type { Game } from '../game';
 import { dayKey } from '../rpg/daily-logic';
-import type { Interactable } from '../rpg/logic';
+import type { Interactable, Speaker } from '../rpg/logic';
 import { extrasMaterial, payReward, requestSave } from './common';
 import type { TownTalk } from './town-talk';
 
@@ -127,8 +127,8 @@ export class Rooms {
     return ROOM_MARKS.find((m) => m.id === id && (!m.when || this.g.world.dresser.now(m.when)));
   }
 
-  private say(name: string, lines: (string | { id: string; text: string })[], choices: Choice[] = []): void {
-    this.g.rpg.panels.openAside(name, lines, choices.length ? [...choices, { label: 'Not now', choose: () => {} }] : []);
+  private say(name: string, lines: (string | { id: string; text: string })[], choices: Choice[] = [], who?: Speaker): void {
+    this.g.rpg.aside(name, lines, choices.length ? [...choices, { label: 'Not now', choose: () => {} }] : [], who);
   }
 
   /** Money over the counter; says so if there is too little. */
@@ -145,8 +145,14 @@ export class Rooms {
     const { g } = this;
     const lines = D.speak(g.state.save, room, this.stage);
     if (!lines.length) return;
-    this.say(TELLERS[room].name, lines.map((text) => ({ text, id: doorLine(TELLERS[room].who, text) })), this.offers(room));
+    this.say(TELLERS[room].name, lines.map((text) => ({ text, id: doorLine(TELLERS[room].who, text) })), this.offers(room), this.keeper(room));
     requestSave(g);
+  }
+
+  /** Whoever is there: behind the counter they stay as they stand. */
+  private keeper(room: Room): Speaker | undefined {
+    const m = this.mark(room in STAFF ? `staff:${STAFF[room as keyof typeof STAFF]}` : `${room}:keeper`);
+    return m && { pos: m.at, yaw: m.yaw };
   }
 
   /** What else can be had of whoever is there. */
@@ -160,8 +166,9 @@ export class Rooms {
       if (left.length) out.push({ label: 'What was left for me?', choose: () => this.fetch(left, today) });
       const next = D.nextDebt(flags);
       if (next) out.push({ label: `Tear up ${next.whose}’s paper · $${next.owed}`, choose: () => this.tear(next) });
-      return out;
+      return [...out, ...g.extras.wants.offers(room, TELLERS[room].name)];
     }
+    if (room === 'hotel') return g.extras.wants.offers(room, TELLERS[room].name);
     if (room === 'assay') {
       const next = D.nextSheet(flags, this.stage);
       return next ? [{ label: `Buy ${next.name} · $${next.cost}`, choose: () => this.buySheet(next) }] : [];
@@ -194,8 +201,9 @@ export class Rooms {
     this.was.soaked = D.BATH.lasts;
   }
 
-  private sleep(): void {
-    if (this.g.mobs.inCombat || !this.pay(D.BED.cost)) return;
+  /** In the house's bed, or in one's own (extras/wants.ts), which costs nothing. */
+  sleep(cost: number = D.BED.cost): void {
+    if (this.g.mobs.inCombat || (cost && !this.pay(cost))) return;
     D.begin(this.g.state.save, D.BED);
     this.night(2.2);
     this.g.state.heal(this.g.state.maxHp);

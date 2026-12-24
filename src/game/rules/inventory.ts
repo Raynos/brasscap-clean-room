@@ -2,7 +2,7 @@
 // a SaveData, so the save is always current.
 
 import type { AnyItemDef, ItemKind, SaveData } from '../defs';
-import { getDef, RARITY_RANK, stackSize } from '../data';
+import { BAG_UPGRADE_SLOTS, getDef, RARITY_RANK, stackSize } from '../data';
 
 export type Bags = SaveData['bags'];
 export type Equipped = SaveData['equipped'];
@@ -61,11 +61,20 @@ function sortKey(def: AnyItemDef | undefined): [number, number, number, string] 
 
 /** Ordinary goods that a job asks for (questlog.test.ts checks every job). */
 const ASKED = new Set(['wyrm_tooth']);
-/** Takes no room: what a quest needs, and the caps and novels that nobody buys. */
-const roomless = (id: string): boolean => {
+/** Not to be parted with by mistake: what a quest needs, and the caps and novels that nobody buys. */
+const kept = (id: string): boolean => {
   const d = getDef(id);
   return d?.type === 'item' && (d.kind === 'quest' || d.kind === 'collectible' || ASKED.has(id));
 };
+/** Pelts, teeth, scrap and trinkets, which are only there to be sold: they hang from the saddle and fill no slot. */
+const small = (id: string): boolean => {
+  const d = getDef(id);
+  return d?.type === 'item' && (d.kind === 'material' || d.kind === 'junk');
+};
+/** Takes no room. (Nor does a saddlebag that is not on the saddle yet: full bags could never be made bigger.) */
+export const roomless = (id: string): boolean => kept(id) || small(id) || BAG_UPGRADE_SLOTS[id] !== undefined;
+/** An ordinary thing, that no job asks for. */
+export const ordinary = (id: string): boolean => !kept(id);
 
 export class Inventory {
   constructor(
@@ -74,7 +83,7 @@ export class Inventory {
     public capacity: number = BASE_BAG_SLOTS,
   ) {}
 
-  /** Slots in use. What a quest needs takes none: it always fits, or full bags could stop the story. */
+  /** Slots in use. What a quest needs takes none: it always fits, or full bags could stop the story. Small goods take none either. */
   get used(): number {
     return this.bags.reduce((n, s) => n + (roomless(s.id) ? 0 : 1), 0);
   }
@@ -97,6 +106,7 @@ export class Inventory {
   spaceFor(id: string): number {
     const max = stackSize(id);
     if (max <= 0) return 0;
+    if (roomless(id)) return 9999;
     let room = this.free * max;
     for (const s of this.bags) if (s.id === id) room += Math.max(0, max - s.count);
     return room;

@@ -255,10 +255,10 @@ export const GREY_HINT = 'A loose grey grazes north of the Lazy K.';
 const HINTS = street(94, [MIRRORS_HINT, GREY_HINT].flatMap((t) => TOWN_VOICES.map((v) => [v, 'low, confiding', t] as const)));
 
 /**
- * What the town makes of its third and fourth stages (game/data/town-stages.ts), each somebody's own: the id is a
+ * What the town makes of its third and fourth stages, and the two strongholds of being won (game/data/town-stages.ts), each somebody's own: the id is a
  * place in game/data/town-people.ts, in the voice of their look, or one of the cast.
  */
-const GROWN: readonly (readonly [part: string, from: 3 | 4, name: string, who: string, mood: string, text: string])[] = [
+const GROWN: readonly (readonly [part: string, from: 2 | 3 | 4, name: string, who: string, mood: string, text: string])[] = [
   ['tobias', 3, 'Tobias Reed', 'tobias', 'easy, dry', 'The railway buys my oats now. The mares have stopped speaking to me.'],
   ['bank-second', 3, 'A woman at the bank', 'woman2', 'dry, quietly proud', 'Paid in full. The clerk had to hunt for the stamp.'],
   ['store-hand', 3, 'The store hand', 'man2', 'out of breath, cheerful', 'Eleven crates today. Last month it was one, and empty.'],
@@ -271,9 +271,73 @@ const GROWN: readonly (readonly [part: string, from: 3 | 4, name: string, who: s
   ['fiddler', 4, 'The fiddler', 'miner', 'gruff, happy', 'I know four tunes. They keep asking for the fifth.'],
   ['comes-him', 4, 'A man off the train', 'man2', 'low, amazed', 'They called my name at Underhalt. I’d half lost it.'],
   ['at-the-rail-too', 4, 'A man at the rail', 'man', 'dry, sheepish', 'I said you’d be dead by Tuesday. I owe Mags a dollar.'],
+  ['rim-cook', 2, 'A cook on the rim', 'woman', 'dry, warm', 'You went down all six ladders shooting. I’ve done two, with a kettle.'],
+  ['gate-keeper', 2, 'The gate’s new keeper', 'man2', 'low, pleased', 'The best sound that bell ever made was you stopping it.'],
 ];
 /** (after the rooms off Main Street in the script, by their number) */
 export const GROWN_TALK: readonly Said[] = street(101, GROWN.map(([, , , who, mood, text]) => [who, mood, text] as const));
+
+/**
+ * Those the train brought home, at work of their own (game/data/town-people.ts `who`): what each says to the drifter who
+ * comes by, and nobody else would. By their name in the book, the most met first; Sam has a place and talk of his own.
+ */
+const HOME: readonly (readonly [name: string, who: string, mood: string, text: string])[] = [
+  ['Nettie Boone', 'here1', 'firm, pleased', 'I wash nothing grey. I told them so.'],
+  ['Clara Voss', 'here3', 'quick, light', 'My finger taps in my sleep. Good news.'],
+  ['Will Sorley', 'here5', 'shy, proud', 'Eleven dollars. I weigh more than that now.'],
+  ['Annie Mackay', 'here7', 'warm, out of breath', 'Same tune I hummed. It’s bigger up here.'],
+  ['Big Otto Kranz', 'here8', 'booming, wounded', 'That stew fought back. I’ve had easier shifts.'],
+  ['Josiah Pell', 'here13', 'low, moved', 'Ezekiel read me a whole label. Twice.'],
+  ['Kit Yarrow', 'here11', 'quick, innocent', 'I’m walking this one. Walking. Ask anybody.'],
+  ['Mateo Vega', 'here9', 'amused, sure', 'My cousin sold you that mule? My mule.'],
+  ['Ruth Ann Tully', 'here6', 'brisk, proud', 'Born Tuesday. Seven pounds. Loud. Note that.'],
+  ['Bridget Noonan', 'here12', 'dry, soft at the end', 'Forty-nine beds made. They all slept outside.'],
+  ['Lupe Arriaga', 'here10', 'quiet, busy', 'The hem’s full. I’ve started on the sleeve.'],
+  ['Hanna Lindqvist', 'woman2', 'plain, very happy', 'I found the cow. Her name is Astrid.'],
+  ['Hattie Rusk', 'woman', 'soft, amazed', 'Four sunsets now. They don’t even charge.'],
+  ['Old Pete Lasker', 'here2', 'sly, low', 'Found something shiny Monday. Buried it again.'],
+  ['Patrick Shea', 'here4', 'firm, dry', 'Digging a cellar. Four foot. Not one more.'],
+  ['Wilhelmina Fry', 'here14', 'crisp, content', 'Sixty dollars in. Sixty out. Beautiful.'],
+  ['Isaac Freeman', 'miner', 'low, warm', 'Hinges, today. Things that open.'],
+  ['Mercy Oduya', 'woman', 'kind, firm', 'You’re favouring the left. Sit down.'],
+  ['Moses Abbott', 'man2', 'easy, low', 'River’s up two inches. It asked after you.'],
+  ['Tilda Horne', 'woman', 'defiant, happy', 'Red, yellow, red. Let anybody stop me.'],
+  ['Abel Greer', 'man', 'mild, rueful', 'I mend chairs now. People forgive a chair.'],
+  ['Ezekiel Marsh', 'man', 'surprised, plain', 'This one’s watertight. It feels strange.'],
+  ['Tom Ballou', 'man2', 'dry, rueful', 'Won the stew. Tried to lose it back.'],
+  ['Chen Bao', 'man', 'eager, exact', 'Salt. Taste it. No, taste it again.'],
+  ['Walker Dunne', 'miner', 'gruff, fond', 'Both mules got hats. I’m still waiting.'],
+  ['Wen Li', 'wen', 'quiet, pleased', 'I drew a house. It is mostly windows.'],
+  ['Silvester Crane', 'man2', 'cheerful, busy', 'Eleven keys gone. I play around them.'],
+  ['Sofia Petrakis', 'woman', 'brisk, content', 'Four o’clock. I know without looking now.'],
+  ['Dolores Quintana', 'woman2', 'soft, insisting', 'Lavender. Smell my hands. Go on.'],
+  ['Joe Two Rivers', 'man', 'quiet, sure', 'Every morning I walk up. Just up.'],
+  ['Solomon Weiss', 'man', 'small, moved', 'Ten past, it says. And it is.'],
+  ['Cyrus Tate', 'man2', 'gleeful', 'I found scissors. Nobody’s been safe since.'],
+  ['Ramon Ibarra', 'man2', 'very quiet', 'She lets me stand near her. Since noon.'],
+  ['Pearl Jessup', 'woman', 'fierce, low', 'First bean’s up. I own that bean.'],
+  ['Fanny Dupree', 'woman2', 'grand, delighted', 'They clapped, darling. I’d only bought an onion.'],
+  ['Jonah Whitlow', 'miner', 'slow, relieved', 'It’s a porch. Nothing sits on top.'],
+  ['Refugio Salas', 'mapman', 'under the breath, counting', 'Thirty-one. Thirty-one. Thirty-one. Good.'],
+  ['Lin Mei', 'woman2', 'soft, surprised', 'Mint. It came up by itself.'],
+  ['Benito Cruz', 'miner', 'low, fond', 'Feel this wall. It kept the sun.'],
+  ['Elias Good', 'man', 'firm, gentle', 'One pencil left. It’s not for sale.'],
+  ['Henry Little Elk', 'mapman', 'dry, warm', 'Five languages. Every one has breakfast in it.'],
+  ['Lau Wing', 'novice', 'proud, careful', 'Read me the sign. Yes. Lau first.'],
+  ['Ysabel Montoya', 'woman2', 'hushed', 'This was a mine prop. Now listen.'],
+  ['Daniel Osei', 'man', 'wry', 'Fort Mercy was left. I’ll try right.'],
+  ['Gus Hallam', 'miner', 'gruff, doubtful', 'Somebody wants a well. I’m thinking it over.'],
+  ['Leander Cobb', 'miner', 'level, satisfied', 'I sent the bill. A hundred and four.'],
+  ['Virgil Stokes', 'man', 'fussy, content', 'I measured the street. It’s long enough.'],
+  ['Amparo Leal', 'woman2', 'dry, proud', 'That clay makes a good cup. Stubborn.'],
+];
+/** (the last of the script, by their number) */
+export const HOME_TALK: readonly Said[] = street(104, HOME.map(([, who, mood, text]) => [who, mood, text] as const));
+/** Theirs, by their name in the book: its number, and the words. */
+export const homeTalk = (name: string): { id: string; text: string } | undefined => {
+  const i = HOME.findIndex(([n]) => n === name);
+  return i < 0 ? undefined : { id: HOME_TALK[i]![0], text: HOME[i]![3] };
+};
 
 /** All of it, in the order of its numbers. */
 export const SMALL_TALK: readonly Said[] = [...PEOPLE.flat(), ...ROAD, ...EARLY, ...LATE, ...DEEDS, ...HINTS];

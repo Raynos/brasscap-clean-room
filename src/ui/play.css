@@ -39,6 +39,16 @@
 #ui.portrait:not(.story-soft):has(.target.on, .bossbar.on) #story:not(.held) .hint.on + .sub {
   top: calc(var(--st) + var(--row-say, 205px) + 84px);
 }
+/* At a desk the drifter stands in the lower half, and the line was read off
+   his trousers. Up in the sky, under a foe's card and what to press. */
+#ui.desktop:not(.story-soft) #story:not(.held) .sub {
+  top: calc(var(--st) + 84px);
+  bottom: auto;
+  padding: 5px 0 7px;
+  background: linear-gradient(90deg, transparent, #190e09b8 22% 78%, transparent);
+  text-wrap: balance;
+  font-size: 21px;
+}
 /* Pause the card's fade along with its time in the HUD queue. */
 #ui .banner.held { visibility: hidden; animation-play-state: paused; }
 #ui.ph.portrait:not(.story-soft, .fallen):has(.target.on, .bossbar.on):has(#story:not(.held) .sub.on) > :is(.feed, .coach) {
@@ -195,12 +205,17 @@
 #ui.desktop .actions .btn .cd { border-radius: inherit; }
 #ui.desktop .actions .btn .cdn { bottom: 16px; }
 #ui.desktop .actions .btn:hover { border-color: #ffe9ac; }
-#ui.desktop.bar-idle :is(.actions, .menu):not(:has(:focus-visible)) {
+/* Away (moves.ts): on the road with nobody near. They fade where they stand;
+   nothing is taken out of the page, so nothing else moves. */
+#ui.desktop :is(.actions, .menu).away:not(:has(:focus-visible)) {
   opacity: 0;
   visibility: hidden;
-  transition: opacity .24s, visibility 0s linear .24s;
+  transition: opacity .45s, visibility 0s linear .45s;
 }
-#ui.desktop.bar-idle :is(.actions, .menu):not(:has(:focus-visible)) button { pointer-events: none; }
+#ui.desktop > .xp { transition: opacity .45s; }
+#ui.desktop > .xp.away { opacity: 0; }
+/* On a phone the discs stay under the thumbs, as many and as large, and only grow quiet. */
+#ui.ph:not(.desktop) .actions.away .btn:not(.off, .wi, [data-down]) { opacity: .5; }
 #ui.desktop :is(.actions .btn, .menu .mb):focus-visible { outline: 3px solid #fff1ae; }
 #ui.desktop:has(> .pn.talking) > :is(.actions, .menu, .plate, .ammo, .rider-fx, .foe-fx) {
   visibility: hidden;

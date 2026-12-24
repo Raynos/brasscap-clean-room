@@ -149,6 +149,28 @@ const built = Fn(([gloss]: any) => {
     // (dust heaped by the wind: the ground's own tooth, a little finer)
     const lump = (p: any) => texture(c, p.div(1.1)).b.mul(0.6).add(texture(c, p.div(0.53).add(0.3)).g.mul(0.4));
     out.assign(lump(q).sub(lump(q.add(vec2(0.012, 0.01)))).mul(1.5).add(1));
+  }).ElseIf(g4.x.greaterThan(0.5), () => {
+    // (hay: straws lying three ways over one another, the top ones pale, and the dark of the heap between them. In one
+    // flat colour a stack was a boulder)
+    const lay = (turn: number, k: number) => {
+      const [cs, sn] = [Math.cos(turn), Math.sin(turn)];
+      return texture(c, vec2(q.x.mul(cs).add(q.y.mul(sn)).mul(0.6).add(k), q.y.mul(cs).sub(q.x.mul(sn)).mul(6.5))).g;
+    };
+    const top = smoothstep(0.46, 0.66, lay(0.35, 0.1));
+    const mid = smoothstep(0.42, 0.62, lay(-0.6, 0.43));
+    const low = smoothstep(0.36, 0.6, lay(1.5, 0.71));
+    const wisp = texture(c, q.div(2.1)).r.sub(0.5).mul(0.5).add(1);
+    out.assign(max(max(low.mul(0.8), mid.mul(1.0)), top.mul(1.22)).mul(0.46).add(0.66).mul(wisp));
+  }).ElseIf(g4.x.lessThan(-0.5), () => {
+    // (a loose rock is a piece of the cliff: beds a hand or two thick, tipped as it came to rest, each a tone of its own
+    // with a dark parting; hairline cracks and the flakes between them. With one colour to a face it was a box)
+    const v = p.y.add(dot(p.xz, vec2(0.23, -0.17))).add(texture(c, q.div(4.1)).r.sub(0.5).mul(0.14)).toVar();
+    const bed = texture(c, vec2(0.37, v.mul(0.55))).g.sub(0.5);
+    const f = fract(v.mul(3.1)).toVar();
+    const part = smoothstep(0.0, 0.05, f).mul(float(1).sub(smoothstep(0.05, 0.16, f))).mul(smoothstep(0.42, 0.6, texture(c, q.div(2.7).add(0.3)).b));
+    const flake = texture(d, q.div(5.3).add(0.19)).toVar();
+    const steep = select(flat, float(0.35), float(1)); // (a top shows one bed, and dust)
+    out.assign(bed.mul(1.3).mul(steep).add(1).mul(part.mul(steep).mul(-0.42).add(1)).mul(flake.r.mul(steep).mul(-0.14).add(1)).mul(flake.g.sub(0.5).mul(0.34).add(1.06)));
   });
   });
   return out;
@@ -259,6 +281,37 @@ export function litNode(opts: any = {}): THREE.Material {
     Object.assign(m, nodes);
     if (opts.lens) m.maskNode = lensMask(false);
     m.side = opts.side ?? THREE.FrontSide;
+    m.depthWrite = opts.depthWrite ?? true;
+    m.uniforms = h;
+    return m;
+  }
+  // (a plant fading at the lens has a stuff of its own, and with nodes of its own each was a program or two more to write in play)
+  if (opts.transparent && !opts.map && !opts.grain && !opts.hand && !opts.lens) {
+    const h = {
+      uTint: { value: new THREE.Color(opts.color ?? 0xffffff) },
+      uGloss: { value: opts.gloss ?? 0 },
+      uEmissive: { value: new THREE.Color(opts.emissive ?? 0x000000).multiplyScalar(opts.emissiveStrength ?? 1) },
+      uFlashCol: { value: new THREE.Color(3, 1.9, 1.1) },
+      uFlash: { value: 0 },
+      uOpacity: { value: 1, node: bodyOpacity },
+      uWrap: { value: opts.wrap ?? 0 },
+      uRim: { value: opts.rim ?? 0 },
+      uWind: { value: opts.wind ?? 0 },
+    };
+    const kind = `clear ${!!opts.smooth} ${!!opts.wrap} ${!!opts.rim} ${!!opts.wind}`;
+    let nodes: any = bodies.get(kind);
+    if (!nodes) {
+      const u: any = {};
+      for (const [k, v] of Object.entries(h)) u[k] = k === 'uOpacity' ? bodyOpacity : ofBody(k, (v.value as THREE.Color).clone ? (v.value as THREE.Color).clone() : v.value);
+      const first: any = new THREE.MeshStandardNodeMaterial();
+      litNodes(first, opts, u);
+      const { colorNode, roughnessNode, metalnessNode, emissiveNode, positionNode } = first;
+      bodies.set(kind, (nodes = { colorNode, roughnessNode, metalnessNode, emissiveNode, positionNode }));
+    }
+    Object.assign(m, nodes);
+    m.side = opts.side ?? THREE.FrontSide;
+    m.transparent = true;
+    m.opacityNode = bodyOpacity;
     m.depthWrite = opts.depthWrite ?? true;
     m.uniforms = h;
     return m;
@@ -432,7 +485,10 @@ export function terrainNode(): THREE.Material {
   const att = attribute('att', 'vec4');
   const vAo = rockAtt.x;
   const vTone = rockAtt.w;
-  const vMat = varying(floor(att.z.mul(255).add(0.5))).setInterpolation('flat');
+  // (with it, in the fraction, a triangle's share of its block's tone in five steps: the same all over the triangle)
+  const vWhat = varying(floor(att.z.mul(255).add(0.5)).add(floor(att.w.mul(4.99)).div(6))).setInterpolation('flat');
+  const vMat = floor(vWhat.add(0.01));
+  const vCut = fract(vWhat.add(0.01));
   const vEarth = varying(max(float(1).sub(abs(att.z.mul(255).sub(1))), 0));
   // The ground's rounded normal (terrain.ts): what tells ground from wall, and what loose sand is
   // lit by. Asked of the facet, each triangle of a slope answered for itself, and a bank of scree
@@ -459,6 +515,11 @@ export function terrainNode(): THREE.Material {
     // (A value that is read outside the branch it was made in has to be a `toVar`.)
     const gd = length(wp.sub(cameraPosition)).toVar();
     skyVis.toVar(); // (looked up here once, for every branch below)
+    // The country's own rock and earth: 0 and 1, and the river's channel, 5. (All that is drawn close by was asked of the
+    // first two alone, and every bank of the Sorrow was one smear of grain from the water to its rim.)
+    const channel = step(4.5, vMat).mul(step(vMat, 5.5)).toVar();
+    const wild = step(vMat, 1.5).add(channel).toVar();
+    const riverBed = () => mix(srgb(84, 66, 54), srgb(138, 116, 90), nGrain.mul(0.4).add(0.34)).mul(mix(0.55, 1.0, smoothstep(4, 9, wp.y)));
     const nMid = N(wp.xz.div(46)).g.toVar();
     const cliffUv = vec2(wp.x.add(wp.z), wp.y);
     // The fine grain is laid the way the surface lies: on the map for ground, along the wall and up
@@ -522,8 +583,11 @@ export function terrainNode(): THREE.Material {
       // three beds together, mauve, ochre, mauve, that rise and dip and are broken at each joint; then plain red again
       const bed = fract(yy.add(sin(along.div(23)).mul(1.3)).add(N(vec2(along.div(210), 0.43)).g.sub(0.5).mul(9)).add(vTone.sub(0.5).mul(1.1)).div(47));
       const mauve = smoothstep(0.3, 0.306, bed).mul(fall(0.5, 0.506, bed));
+      // (hardly any of it low in the canyon where the wall looks west: under that gold mauve is salmon pink, and it lay in a
+      // patch on the cliff's foot by the track at the Halt)
+      const gilt = smoothstep(0.45, 0.75, sn.x.negate()).mul(fall(60, 110, wp.y)).mul(-0.9).add(1);
       const ochre = smoothstep(0.36, 0.366, bed).mul(fall(0.43, 0.436, bed));
-      rock.assign(mix(rock, mix(srgb(132, 82, 86), srgb(190, 118, 62), ochre), mauve.mul(LOOK.bands).mul(loud).mul(step(vMat, 1.5))));
+      rock.assign(mix(rock, mix(srgb(132, 82, 86), srgb(190, 118, 62), ochre), mauve.mul(LOOK.bands).mul(loud).mul(step(vMat, 1.5)).mul(gilt)));
     }
     if (LOOK.hue) rock.mulAssign(mix(vec3(1), mix(vec3(1.14, 1.12, 0.84), vec3(0.84, 0.74, 1.12), smoothstep(0.2, 0.8, vTone)), loud.mul(LOOK.hue)));
     rock.mulAssign(vTone.sub(0.5).mul(0.3 * LOOK.tone).add(1));
@@ -531,15 +595,42 @@ export function terrainNode(): THREE.Material {
     rock.mulAssign(nFine.mul(0.28).add(0.86));
     // Within a few paces a wall has a grain: chips and hairline cracks in patches, lying the way the beds lie. (On the
     // road under a bank there was nothing in the picture but a blur.)
-    If(gd.lessThan(16).and(vMat.lessThan(1.5)), () => {
-      const k = fall(6, 16, gd).toVar();
-      const q = grainUv.mul(select(n.y.greaterThan(0.6), vec2(1), vec2(1, 2.2))).add(N(grainUv.div(1.9)).rg.sub(0.5).mul(0.3)).toVar();
+    // (and it is broken: slabs as long as an arm and flakes the size of a hand, each with a lean of its own that the light
+    // finds, a lit upper edge and the dark of the one above. With tone alone the wall was a print of a wall)
+    const faces = vec2(0).toVar();
+    If(gd.lessThan(26).and(wild.greaterThan(0.5)).and(flatness.lessThan(0.97)), () => { // (not under earth)
+      const k = fall(9, 26, gd).toVar();
+      // (by the tone each block of the wall was given in the bake, a turn and a size of its own: laid one way and at one size
+      // over everything they were tiles)
+      const turn = vCut.sub(0.33).mul(1.7).toVar();
+      const size = fract(vCut.mul(3.7)).mul(0.9).add(0.6).toVar();
+      const laid = vec2(grainUv.x.mul(cos(turn)).add(grainUv.y.mul(sin(turn))), grainUv.y.mul(cos(turn)).sub(grainUv.x.mul(sin(turn)))).toVar();
+      const q = laid.mul(select(n.y.greaterThan(0.6), vec2(1), vec2(1, 2.2))).div(size).add(N(grainUv.div(1.9)).rg.sub(0.5).mul(0.3)).toVar();
       const chips = D(q.div(6.1).add(0.37)).toVar();
       const grit = D(q.div(1.7).add(0.11)).toVar();
       const some = smoothstep(0.42, 0.6, N(grainUv.div(6.3).add(0.2)).g).toVar();
-      rock.mulAssign(chips.g.sub(0.5).mul(0.3).mul(k).mul(some.mul(0.7).add(0.3)).add(1));
-      rock.mulAssign(mix(vec3(1), vec3(0.55, 0.45, 0.52), chips.r.mul(some).mul(k).mul(0.7)));
+      const slab = some.mul(0.5).add(0.5).mul(k).toVar();
+      rock.mulAssign(chips.g.sub(0.5).mul(0.34).mul(slab).add(1));
+      const under = chips.g.sub(D(q.add(vec2(0.02, 0.055)).div(6.1).add(0.37)).g).toVar();
+      rock.mulAssign(under.mul(0.95).mul(slab).add(1).clamp(0.5, 1.45));
+      faces.assign(vec2(chips.g.sub(0.5), sin(chips.g.mul(23)).mul(0.5)).mul(0.62).mul(slab));
+      // (not on rock that leans back: over its slabs, below, the net of cracks was dried mud)
+      const leansBack = smoothstep(0, 0.18, up).mul(fall(0.6, 0.76, up));
+      rock.mulAssign(mix(vec3(1), vec3(0.55, 0.45, 0.52), chips.r.mul(some).mul(k).mul(0.7).mul(leansBack.mul(-0.8).add(1))));
       rock.mulAssign(grit.g.sub(0.5).mul(0.16).add(grit.a.sub(0.5).mul(0.22)).mul(k).add(1));
+      // (and at arm's length: flakes the size of a hand, each a little higher or lower than the next, so that one edge of it
+      // takes the light and the other is dark; hairlines; and the stone's own grit. There was nothing here but blur)
+      If(gd.lessThan(9), () => {
+        const kk = fall(3.5, 9, gd).toVar();
+        const h = vec2(laid.x.add(laid.y.mul(0.35)), laid.y.mul(1.6).sub(laid.x.mul(0.3))).div(size.mul(1.3).add(0.15)).add(chips.b.sub(0.5).mul(0.1)).toVar();
+        const a = D(h.div(1.7)).toVar();
+        const step2 = a.g.sub(D(h.add(vec2(0.011, 0.02)).div(1.7)).g);
+        const sand = N(grainUv.div(0.31)).b.sub(N(grainUv.add(vec2(0.004, 0.006)).div(0.31)).b);
+        const bareHere = some.mul(0.65).add(0.35).mul(kk).toVar();
+        rock.mulAssign(step2.mul(0.8).add(a.g.sub(0.5).mul(0.24)).mul(bareHere).add(sand.mul(smoothstep(0.4, 0.62, chips.b).mul(0.5).add(0.12)).mul(kk)).add(1).clamp(0.55, 1.5));
+        rock.mulAssign(mix(vec3(1), vec3(0.58, 0.48, 0.54), a.r.mul(bareHere).mul(0.55)));
+        faces.addAssign(vec2(sin(a.g.mul(17)).mul(0.5), a.g.sub(0.5)).mul(0.5).mul(bareHere));
+      });
     });
     // The wall is built of beds (the sibling study's recipe 2, from Signal Dunes): thin pale and dark
     // leaves about a metre apart in some beds and not others. They run along the strata, so the eye reads laid rock, not paving.
@@ -623,15 +714,22 @@ export function terrainNode(): THREE.Material {
     // scree and too flat for the clefts above, it was one smooth sheet of a colour at arm's length. It is the same beds,
     // broken small and stepped: each slab has a face to the front, a back that lies flatter and holds the dust, and the
     // dark of its own foot on the slab below. (Drawn as patches with wandering edges it was marble.)
-    const broken = smoothstep(0.1, 0.3, up).mul(fall(0.6, 0.76, up)).mul(step(vMat, 1.5)).mul(smoothstep(0.05, 0.3, skyVis)).mul(fall(60, 150, gd)).toVar();
+    const broken = smoothstep(0, 0.18, up).mul(fall(0.6, 0.76, up)).mul(wild).mul(smoothstep(0.05, 0.3, skyVis)).mul(fall(60, 150, gd)).mul(fall(0.8, 0.97, flatness)).toVar();
     If(broken.greaterThan(0.004), () => {
       const soft = gd.mul(0.0014).add(0.012).toVar();
       const bit = D(vec2(along.div(6.1), wp.y.div(4.7)).add(0.61)).toVar();
-      const y = wp.y.add(N(vec2(along.div(41), wp.y.div(67))).g.sub(0.5).mul(2.4)).toVar();
-      const v = y.div(0.64).add(sin(y.mul(2.7)).mul(0.24)).add(bit.g.sub(0.5).mul(0.07)).toVar();
+      // (all but level: let wander by two metres the steps hung in swags, like cloth)
+      const y = wp.y.add(N(vec2(along.div(97), wp.y.div(131))).g.sub(0.5).mul(0.9)).toVar();
+      // (in reaches a few metres tall and a dozen long, each broken fine, in middling slabs or in great ones, and their
+      // ends shift from reach to reach: with one height of course all over, a butte's foot was laid brick)
+      const tier = floor(y.div(3.84)).toVar();
+      const reach = floor(along.div(11.5).add(die(tier, float(5), 31).mul(6)).add(bit.g.sub(0.5).mul(0.06))).toVar();
+      const kind = die(tier, reach, 32).toVar();
+      const tall = select(kind.lessThan(0.3), float(0.48), select(kind.lessThan(0.68), float(0.96), float(1.28))).toVar();
+      const v = y.div(tall).add(sin(y.mul(2.7).add(reach)).mul(0.13)).add(bit.g.sub(0.5).mul(0.07)).toVar();
       const k = floor(v).toVar();
       const f = fract(v).toVar();
-      const u = along.div(1.7).add(die(k, float(0), 21).mul(9)).add(f.sub(0.5).mul(die(k, float(3), 22).sub(0.5)).mul(0.5)).add(bit.g.sub(0.5).mul(0.03)).toVar();
+      const u = along.div(tall.mul(1.5).add(0.9)).add(die(k, reach, 21).mul(9)).add(f.sub(0.5).mul(die(k, float(3), 22).sub(0.5)).mul(0.5)).add(bit.g.sub(0.5).mul(0.03)).toVar();
       const id = floor(u).toVar();
       const g = fract(u).toVar();
       const r = die(id, k, 23).toVar();
@@ -643,16 +741,20 @@ export function terrainNode(): THREE.Material {
       const back = float(0.5).add(mine.mul(0.36)).toVar();
       const tread = smoothstep(back.sub(soft), back.add(soft), f).toVar();
       const foot = fall(0.0, mine.mul(0.16).add(0.09), f).toVar();
-      const bare = smoothstep(0.3, 0.52, N(vec2(along.div(27), wp.y.div(31)).add(0.4)).g).mul(0.7).add(0.3).mul(broken).toVar(); // here and there it is worn smooth
-      const look = vec3(mine.sub(0.5).mul(0.34).add(1)).toVar();
+      const bare = smoothstep(0.3, 0.52, N(vec2(along.div(27), wp.y.div(31)).add(0.4)).g).mul(0.45).add(0.55).mul(broken).toVar(); // here and there it is a little worn (at a third, the foot of the cliff by the Halt's track was a smooth bulge with cracks drawn on)
+      const look = vec3(mine.sub(0.5).mul(0.42).add(1)).toVar();
       look.mulAssign(bit.g.sub(0.5).mul(0.24).add(1));
-      look.mulAssign(mix(vec3(1), vec3(1.16, 1.18, 1.16), tread));
+      look.mulAssign(mix(vec3(0.9, 0.87, 0.92), vec3(1.24, 1.26, 1.2), tread));
       look.mulAssign(mix(vec3(1), vec3(0.42, 0.32, 0.42), foot.mul(0.85)));
       look.mulAssign(mix(vec3(1), vec3(0.48, 0.36, 0.44), fall(soft.mul(0.6), soft.mul(1.6).add(0.02), crack).mul(tread.mul(-0.5).add(1)).mul(0.85)));
+      // (the thick ones show the thin beds they are made of, no two alike)
+      const leaf = fract(f.mul(tall.mul(3.2)).add(mine.mul(0.8)).add(bit.g.mul(0.3))).toVar();
+      look.mulAssign(leaf.sub(0.5).mul(0.3).mul(step(0.9, tall)).mul(fall(20, 45, gd)).add(1));
       look.mulAssign(mix(vec3(1), vec3(0.72, 0.62, 0.68), bit.r.mul(fall(9, 26, gd)).mul(0.6)));
       rock.mulAssign(mix(vec3(1), look, bare));
       lean.assign(vec2(mine.sub(0.5).mul(0.7).add(bit.g.sub(0.5).mul(0.3)), mix(float(-0.34), float(0.42), tread).add(bit.b.sub(0.5).mul(0.3))).mul(bare));
     });
+    lean.addAssign(faces.mul(float(1).sub(flatness)));
     });
     const alb = rock.toVar();
     // what the road asks of the ground round it, for the marks that lie on both
@@ -812,12 +914,20 @@ export function terrainNode(): THREE.Material {
     const earthK = smoothstep(0.32, 0.68, packed.add(N(wp.xz.div(9).add(0.17)).g.sub(0.5).mul(0.5)));
     alb.assign(mix(alb, soilOf(own, srgb(176, 128, 92), 0.75).mul(nGrain.mul(0.26).add(0.86)), earthK.mul(flatness.mul(smoothstep(0.7, 0.95, up).mul(0.7).add(0.3)))));
     });
+    // (laid last of all it covered every stone and grain of the bank with one blot of colour)
+    If(wp.y.lessThan(RIVER_Y + 2.6).and(wild.greaterThan(0.5)), () => {
+      alb.assign(mix(alb, riverBed(), fall(RIVER_Y + 0.3, RIVER_Y + 2.6, wp.y).mul(flatness)));
+    });
     // Scree: what lies on a slope no sand would stay on is the wall's own rubble. Blocks a metre across and hand-sized
     // ones between, the big ones low down; chutes where it still runs, darker, and pale tongues of what came last.
     // (Painted as earth, the cone behind the Halt was one flat sheet, paler than any wall round it.)
     // (by the facet more than by the rounded slope: where a cone meets the flat that one says level half way up it)
     const leans = mix(up, n.y, 0.65).toVar();
-    const rubble = smoothstep(0.36, 0.5, leans).mul(fall(0.84, 0.93, leans)).mul(smoothstep(0.02, 0.2, flatness)).mul(step(vMat, 1.5)).mul(smoothstep(0.05, 0.3, skyVis)).toVar();
+    // (and by the rounded one too, off the roads: a level triangle at a wall's foot lay there bare and pale among the
+    // stones of its neighbours, like a sheet of glass)
+    const byFacet = smoothstep(0.36, 0.5, leans).mul(fall(0.84, 0.93, leans));
+    const byLand = smoothstep(0.36, 0.5, up).mul(fall(0.85, 0.94, up)).mul(smoothstep(0.55, 0.7, n.y)).mul(float(1).sub(w.min(1))).mul(0.9);
+    const rubble = max(byFacet, byLand).mul(smoothstep(0.02, 0.2, flatness)).mul(wild).mul(smoothstep(0.05, 0.3, skyVis)).toVar();
     scree.assign(rubble);
     If(rubble.greaterThan(0.01), () => {
       const from = texture(strata, vec2(0.5, yy.add(16).div(512))).level(6).rgb.toVar();
@@ -842,18 +952,19 @@ export function terrainNode(): THREE.Material {
           const st = stoneAt(grainUv, toSun, cell, turn, k, fill);
           const cover = st.cover.mul(seen).toVar();
           look.mulAssign(st.dark.mul(seen).mul(-0.55).add(1));
-          look.assign(mix(look, mix(vec3(0.8, 0.74, 0.8), vec3(1.24, 1.2, 1.14), st.tone), cover));
+          look.assign(mix(look, mix(vec3(0.7, 0.63, 0.7), vec3(1.32, 1.28, 1.2), st.tone), cover));
           tilt.assign(mix(tilt, st.lean, cover));
         };
-        lay(0.4, 0.7, 31, float(0.78), fall(12, 30, gd));
-        lay(1.05, 2.25, 51, mix(float(0.62), float(0.12), run), close);
+        If(gd.lessThan(9), () => lay(0.17, 1.4, 71, float(0.5), fall(4.5, 9, gd)));
+        lay(0.4, 0.7, 31, float(0.78).sub(channel.mul(0.34)), fall(12, 30, gd)); // (a river's bank is earth with stones in it)
+        If(channel.lessThan(0.5), () => lay(1.05, 2.25, 51, mix(float(0.62), float(0.12), run), close));
         const w = select(flat, vec3(tilt.x, 0, tilt.y), lineX.mul(tilt.x).add(vec3(0, tilt.y, 0))).toVar();
         const side = normalize(vec3(sn.z, 0, sn.x.negate()).add(vec3(1e-4, 0, 0)));
         lean.addAssign(vec2(dot(w, side), dot(w, cross(sn, side))).mul(rubble));
       });
       look.mulAssign(mix(vec3(1), vec3(0.74, 0.66, 0.74), run));
       look.mulAssign(mix(vec3(1), vec3(1.22, 1.14, 1.04), fall(0.3, 0.42, chute)));
-      alb.assign(mix(alb, from.mul(1.12).mul(look), rubble.mul(0.92)));
+      alb.assign(mix(alb, mix(from.mul(1.12), alb.mul(1.08), max(channel.mul(0.55), byLand.sub(byFacet).clamp(0, 1).mul(0.85))).mul(look), rubble.mul(0.92)));
     });
     });
     const worked = float(0).toVar();
@@ -927,12 +1038,12 @@ export function terrainNode(): THREE.Material {
     If(gd.lessThan(170), () => {
       const clod = D(wp.xz.div(7).add(0.13)).toVar();
       const plate = D(wp.xz.div(23).add(0.57));
-      const clods = clod.g.sub(0.5).mul(0.1).add(plate.g.sub(0.5).mul(0.1)).sub(clod.r.mul(0.035)).mul(2.4).mul(mid2).mul(flatness).mul(lie).mul(step(vMat, 1.5));
+      const clods = clod.g.sub(0.5).mul(0.1).add(plate.g.sub(0.5).mul(0.1)).sub(clod.r.mul(0.035)).mul(2.4).mul(mid2).mul(flatness).mul(lie).mul(wild);
       alb.mulAssign(clods.add(1));
       // cobbles: stones a hand or two across, lying in drifts, each with its lit edge and its shadow
       cobble.assign(stone(21, 0.63, 0.004).mul(patch.mul(0.85).add(0.15)).mul(mid2));
     });
-    If(up.greaterThan(0.8).and(gd.lessThan(STONES)).and(vMat.lessThan(3.5)), () => {
+    If(up.greaterThan(0.8).and(gd.lessThan(STONES)).and(vMat.lessThan(3.5).or(channel.greaterThan(0.5))), () => {
       const st = stone(8, 0, 0.005).mul(patch.mul(0.75).add(0.25)).add(cobble).add(stone(5.1, 0.27, 0.006).mul(patch)).toVar();
       // (the smallest, till the grit under one's boots takes over from them)
       const small = near.mul(smoothstep(6, 11, gd)).toVar();
@@ -949,12 +1060,13 @@ export function terrainNode(): THREE.Material {
     });
     // Under one's boots the earth has a tooth: lumps with a lit side, and here and there a run of broken grit, each piece
     // with its faces and its shadow. (Where people stop to talk there was a blur with flat spots on it.)
-    If(gd.lessThan(11).and(up.greaterThan(0.82)).and(vMat.lessThan(3.5)), () => {
-      const k = fall(6, 11, gd).mul(flatness).mul(lie).mul(level).mul(float(1).sub(scree)).toVar();
+    If(gd.lessThan(11).and(up.greaterThan(0.6)).and(vMat.lessThan(3.5).or(channel.greaterThan(0.5))), () => {
+      // (up a bank too: the lumps stopped at its foot, and the bank stood over them like a sheet of glass. Its stones are its own, above)
+      const k = fall(6, 11, gd).mul(flatness).mul(lie).toVar();
       const lump = (p: any) => dot(N(p.div(0.95)).gb, vec2(0.4, 0.6));
-      const run = patch.mul(w.mul(-0.45).add(1)).toVar();
+      const run = patch.mul(w.mul(-0.45).add(1)).mul(level).mul(float(1).sub(scree)).toVar();
       // (rough where the grit lies, trodden smoother between: all of one roughness it was orange peel)
-      alb.mulAssign(lump(wp.xz).sub(lump(wp.xz.add(sunXZ.mul(0.016)))).mul(run.mul(1.1).add(0.6)).mul(k).add(1));
+      alb.mulAssign(lump(wp.xz).sub(lump(wp.xz.add(sunXZ.mul(0.016)))).mul(run.mul(1.1).add(0.45)).mul(k).add(1));
       If(run.greaterThan(0.02), () => {
         const st = stoneAt(wp.xz, sunXZ, 0.12, 0.5, 71, run.mul(0.6));
         const on = st.cover.mul(k).toVar();
@@ -984,11 +1096,10 @@ export function terrainNode(): THREE.Material {
     If(nearHollow(wp), () => {
       alb.mulAssign(hollowBed(wp));
     });
-    // the river bed, wet and dark near the waterline
+    // the river bed, wet and dark near the waterline (its earth is laid above, under the stones)
     If(wp.y.lessThan(RIVER_Y + 2.6).and(vMat.lessThan(1.5).or(vMat.greaterThan(4.5))), () => {
       const wet = fall(RIVER_Y + 0.3, RIVER_Y + 2.6, wp.y);
-      const bed = mix(srgb(84, 66, 54), srgb(138, 116, 90), nGrain).mul(mix(0.55, 1.0, smoothstep(4, 9, wp.y)));
-      alb.assign(mix(alb, bed, wet));
+      alb.assign(mix(alb, riverBed(), wet.mul(float(1).sub(flatness))));
       glossV.assign(max(glossV, wet.mul(0.25)));
     });
     return vec4(alb, 1);

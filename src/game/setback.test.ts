@@ -49,7 +49,7 @@ async function table(deep: number, more: Record<string, unknown> = {}, in_ = 9, 
     },
   };
   const g = {
-    physics: ph, player: pl, state, mobs: { boss: null }, train: null, story: null,
+    physics: ph, player: pl, state, mobs: { boss: null, overlook: () => undefined }, train: null, story: null,
     unstuck: { probe: { physics: ph, heightAt: () => TOP + 20 }, nearest: () => null },
     rpg: { blackout: (on: boolean) => log.push(on ? 'black' : 'light') },
     sound: { cue: () => undefined },
@@ -125,13 +125,21 @@ describe('a fall from a rim', () => {
   }, 60_000);
 
   it.each<[string, Record<string, unknown>]>([
-    ['with a boss', { mobs: { boss: { dead: false } } }],
+    ['with a boss', { mobs: { boss: { dead: false, def: { id: 'boss_deacon' } } } }],
     ['on the train', { train: { riding: {} } }],
     ['in a scene', { story: { director: { scene: 'x' } } }],
   ])('%s everything stays as it was', async (_, more) => {
     const { log, run } = await table(40, more);
     run(6, 1, () => log.includes('died'));
     expect(log).toEqual(['took 100', 'died']);
+  }, 60_000);
+
+  it('off the rim of Old Thunder\'s meadow, with him alive: back from the edge, not dead', async () => {
+    const { log, run, state } = await table(40, { mobs: { boss: { dead: false, def: { id: 'boss_old_thunder' } }, overlook: () => undefined } });
+    run(6, 1, () => log.includes('died') || log.includes('gets up'));
+    expect(log).toContain('gets up');
+    expect(log).not.toContain('died');
+    expect(state.hp).toBeGreaterThan(0);
   }, 60_000);
 
   it('off something that carried him, or off a horse or a rope, everything stays as it was', async () => {
@@ -195,3 +203,17 @@ describe('a fall from a rim', () => {
     expect(n).toBeLessThan(3);
   }, 60_000);
 });
+
+it('nobody who had not seen the drifter falls on them as they get up, and then they may', async () => {
+  const { arena } = await import('./arena.node');
+  const a = await arena({ level: 3 });
+  const m = a.mobs.spawn('coyote', 0, 0.05, 9, Math.PI, { level: 2, rare: false })!;
+  a.run(0.1);
+  if (m.aggro) m.setAggro(false);
+  m.setState('idle');
+  a.mobs.overlook(5);
+  a.run(4.5);
+  expect(m.aggro).toBe(false);
+  a.run(4);
+  expect(m.aggro).toBe(true);
+}, 60_000);

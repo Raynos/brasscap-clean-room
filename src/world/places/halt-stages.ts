@@ -180,7 +180,7 @@ export function haltStages(d: Dresser, f: Frame): void {
       bench(m, -6.0, 11.0, Math.PI / 2, DECK);
       trunk(m, -5.9, DECK, -8.7, 1.5, 0x7a3a2c);
       trunk(m, -5.9, DECK + 0.56, -8.7, 1.4, 0x39485a);
-      trunk(m, -5.6, DECK, 13.7, 0.3, 0x5a6a5c);
+      trunk(m, -7.3, DECK, 13.7, 0.3, 0x5a6a5c);
       for (const [i, [x, z]] of ([[-6.15, -12.4], [-6.15, 9.7], [-2.75, 13.4], [-14.9, -4.2]] as const).entries()) flowerTub(m, x, DECK, z, i + 3);
       // (over the yard's rail, on its inner side)
       for (const [i, x] of [-13.4, -10.6, -7.9].entries()) flowerBox(m, x, DECK + 0.86, -10.12, 1.6, i + 11);

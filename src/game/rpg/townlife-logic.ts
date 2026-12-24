@@ -397,6 +397,19 @@ export function chainRoads(ids: readonly string[], roads: readonly { id: string;
   return line;
 }
 
+/** How near a walker at `from`, with the corners of `line` from `leg` on still to go, will come to `p`. */
+export function passesAt(from: P, line: readonly P[], leg: number, p: P): number {
+  let near = Math.hypot(from.x - p.x, from.z - p.z);
+  let a = from;
+  for (const b of line.slice(leg)) {
+    const [dx, dz] = [b.x - a.x, b.z - a.z];
+    const k = Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+    near = Math.min(near, Math.hypot(a.x + dx * k - p.x, a.z + dz * k - p.z));
+    a = b;
+  }
+  return near;
+}
+
 export function lineLength(line: readonly P[]): number {
   let L = 0;
   for (let i = 1; i < line.length; i++) L += dist(line[i - 1]!, line[i]!);

@@ -1,6 +1,7 @@
 // A living enemy: the body, the numbers, and the machinery that turns a
 // brain's intentions (types.ts) into movement, telegraphed attacks and hurt.
 import * as THREE from 'three';
+import { type Turns } from '../../chars/pace';
 import { coast, fall } from '../frames';
 import { bus } from '../../core/events';
 import type { Impact } from '../../chars/impact';
@@ -696,6 +697,12 @@ export class Mob implements MobView {
     this.splitUntil = this.time + seconds;
   }
 
+  /** Something great has gone up beside it: off its feet, away from (x, z). */
+  thrown(x: number, z: number, seconds: number): void {
+    if (this.dead || this.invulnerable) return;
+    this.knock(wrap(Math.atan2(x - this.wpos.x, z - this.wpos.z) - this.yaw), seconds);
+  }
+
   /** Off its feet, away from a blow that came from `from`, and up again when `seconds` are nearly out. */
   private knock(from: number, seconds: number): void {
     this.callOff();
@@ -723,9 +730,10 @@ export class Mob implements MobView {
   whistle(): void {
     this.body.whistle?.();
   }
-  remount(): boolean {
-    if (this.dead || this.busy || this.staggered) return false;
-    const yaw = this.body.remount?.(_a);
+  /** `now`: under a cut, wherever the horse has got to. */
+  remount(now = false): boolean {
+    if (this.dead || (!now && (this.busy || this.staggered))) return false;
+    const yaw = this.body.remount?.(_a, now);
     if (yaw === undefined || yaw === null) return false;
     this.pos.copy(_a);
     this.yaw = yaw;
@@ -854,6 +862,7 @@ export class Mob implements MobView {
     this.setState('idle');
     this.vel.set(0, 0, 0);
     this.waitingForEntrance = true;
+    this.body.dressNow?.();
     return () => { this.waitingForEntrance = false; };
   }
 
@@ -868,6 +877,11 @@ export class Mob implements MobView {
     this.body.setAir(false);
   }
 
+  readonly turns: Turns = {};
+  /** Nothing has happened to it that cannot wait a tenth of a second. */
+  get calm(): boolean {
+    return !this.aggro && !this.dead && !this.alerted && !this.hurt && !this.cur && !this.frame && !this.def.boss && !this.waitingForEntrance && !this.hop && !this.legs.length && this.staggerT <= 0;
+  }
   /** What it has bled since last asked (0 most frames): the manager takes it off and shows it. */
   bled(dt: number): number {
     // (behind a shield or under the ground an old wound waits)
@@ -2061,7 +2075,7 @@ export class Mob implements MobView {
     // aim at the chest, in the world
     const chest = _b.set(s.x, s.y + (s.mounted ? 1.9 : 1.15), s.z);
     const sp = Math.hypot(s.vx, s.vz);
-    const spread = a.spread + (sp > 3 ? 1.6 : 0) + (sp > 6.5 ? 1.6 : 0) + (s.rolling ? 14 : 0) + (s.mounted ? 2.5 : 0);
+    const spread = (this.shots === 1 ? (a.first ?? a.spread) : a.spread) + (sp > 3 ? 1.6 : 0) + (sp > 6.5 ? 1.6 : 0) + (s.rolling ? 14 : 0) + (s.mounted ? 2.5 : 0);
     // an aimed shot goes where the sights settled, not where the drifter is now
     const base = _c.subVectors(a.sight && this.locked ? this.aimAt : chest, muzzle);
     const range = base.length();

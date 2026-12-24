@@ -12,7 +12,8 @@
 // stops before the feeling. Nobody ever says what the drifter is: "drifter",
 // "friend", "you".
 import { DOOR_TALK } from './door-talk';
-import { GROWN_TALK, SMALL_TALK } from './small-talk';
+import { WANT_TALK } from './want-talk';
+import { GROWN_TALK, HOME_TALK, SMALL_TALK } from './small-talk';
 import SECS from './secs.json';
 
 export interface ScriptLine {
@@ -58,6 +59,9 @@ export const VOICES: Readonly<Record<string, string>> = {
   miner: 'A miner',
   woman: 'A townswoman',
   woman2: 'A townswoman',
+  // (met on the road: 102)
+  mapman: 'A man with a map',
+  novice: 'One of the flock',
   // (those the mine bought, who answer to their names: roster.ts. here13 calls them too)
   here1: 'Nettie Boone',
   here2: 'Old Pete Lasker',
@@ -112,7 +116,7 @@ export const SCRIPT: readonly ScriptLine[] = [
   K('1.43', 'player', 'dry', 'I heard you were paying.'),
   L('1.44', 'larkin', 'as if it were a warning', "A dollar a day. What's it for?"),
   L('1.45', 'player', 'stops before the rest of it', 'I owe somebody forty dollars.'),
-  K('1.46', 'larkin', 'businesslike, nearly warm', "You'll want a gun for what comes next. Gideon Fitch, across the street. Tell him I sent you; he'll grumble and do it anyway."),
+  K('1.46', 'larkin', 'businesslike, nearly warm', "You'll want a gun for what comes next. Gideon Fitch, two doors down. Tell him I sent you; he'll grumble and do it anyway."),
 
   // ------------------------------------------------------------ 2. A Dollar a Day
   K('2.01', 'fitch', 'fussy, resigned', 'Larkin sent you. Of course she did. She sends me all the strays with good teeth.'),
@@ -537,6 +541,14 @@ export const SCRIPT: readonly ScriptLine[] = [
   L('57.01', 'lou', 'shouting, startled, falling', 'Whoa! WHOA!'),
   L('57.02', 'lou', 'shouting, outraged, winded', 'You put me in the DIRT?'),
   L('57.03', 'lou', 'shouting, urgent, bossy', "Tully! Get a rope on 'em!"),
+  // 58. What the drifter says to themselves, up again after a third fall to one of the great ones (game/boss-again.ts)
+  L('58.01', 'player', 'low, working it out', 'She runs with the front half. Rope over to her, then shoot.'),
+  L('58.02', 'player', 'low, working it out', 'That rope on his horn. Catch it, and steer him into his own stones.'),
+  L('58.03', 'player', 'low, working it out', 'Keep off her rings, and shoot the kegs while they are beside her.'),
+  L('58.04', 'player', 'low, working it out', 'It is the bells. Stop the last one, and he stands and listens.'),
+  L('58.05', 'player', 'low, working it out', 'When he ropes me: shoot him, or let his fire burn it through.'),
+  L('58.06', 'player', 'low, working it out', 'Keep something solid between us. A lamp post, or his own fallen silver.'),
+  L('58.07', 'player', 'low, working it out', 'Ring the brass on the far side. Shoot while her teeth are stuck.'),
   // 61. The Tin Hand
   L('61.01', 'hand', 'a rough, rousing shout', "Tin Hand! Up and at 'em!"),
   L('61.02', 'hand', 'shouting, greedy, glad', 'Double pay for this one!'),
@@ -606,8 +618,38 @@ export const SCRIPT: readonly ScriptLine[] = [
   L('99.46', 'larkin', 'reading a name, giving it room', 'Bridget Noonan.'),
   L('99.47', 'larkin', 'reading a name, the last of them, softer', 'Will Sorley.'),
   L('99.48', 'wen', 'exact, dry, pleased', 'Here.'),
+  // ------------------------------------------------------------ 100. What money buys: want-talk.ts
+  ...WANT_TALK.map((s) => L(...s)),
   // ------------------------------------------------------------ 101. What the town says once it has grown: small-talk.ts
   ...GROWN_TALK.map((s) => L(...s)),
+  // ------------------------------------------------------------ 102. What is met on the road (game/data/roadside.ts)
+  L('102.01', 'amos', 'stopping to watch, pleased', "Look at 'em go. Not a brand on the lot."),
+  L('102.02', 'amos', 'slowing, troubled', "That's Tapley's cart. Pins and thread. He never missed my eggs."),
+  L('102.03', 'amos', 'quiet, reaching for the book', "I'll put him down. Tapley. One P."),
+  L('102.04', 'amos', 'standing easy, looking out', "There's the Mission. Folk used to walk up there singing."),
+  L('102.05', 'amos', 'diving flat, indignant', 'Oh, now. Not on the LONG way!'),
+  L('102.06', 'amos', 'getting up, brushing his knees', "Well. That's a first. Don't tell Mags."),
+  L('102.11', 'mapman', 'calling over, too friendly', 'Friend! You look like somebody who can read a map.'),
+  L('102.12', 'mapman', 'low, quick, selling', "Money in the ground, south of here. Ten dollars. I'd dig it myself, but my back."),
+  L('102.13', 'mapman', 'pleased, already leaving', 'Two standing stones. Dig between.'),
+  L('102.14', 'mapman', 'frightened, backing off', 'I found it! On the ground! Near him. Take it, take it.'),
+  L('102.15', 'mapman', 'shrugging, not hurt', "Suit yourself. It'll keep."),
+  L('102.21', 'novice', 'a frightened whisper', "Don't shout. Please. I only carried the candles."),
+  L('102.22', 'novice', 'whispering, close to tears', 'He wrote me down for a bowl of soup, and gave me the alms key to mind. Is the stair clear?'),
+  L('102.23', 'novice', 'breathing out, getting up', "Then I'm going. Before he counts again."),
+  L('102.24', 'novice', 'flat, giving it up', 'Here. Take it. I never wanted it.'),
+  L('102.31', 'novice', 'glad, still surprised', "It's you! I walked right out. Nobody stopped me."),
+  L('102.32', 'novice', 'cool, level', 'You got your key. I got myself out.'),
+  L('102.33', 'novice', 'shy, tired', "I was one of his. I ain't now."),
+  L('102.34', 'novice', 'proud of it', 'The alms box. All of it. You take half, and I take the rest home.'),
+  L('102.35', 'novice', 'moved, brief', "That's a coach fare. Thank you."),
+  L('102.41', 'outlaw', 'getting up, gleeful', 'Folk always stop for a dead man!'),
+  // ------------------------------------------------------------ 103. The first minute
+  L('103.01', 'player', 'low, to nobody, under the wind', "Eight cars. My partner Sam's chained in the first."),
+  L('103.02', 'nettie', 'calling up through a window, urgent, hoarse', "You on the roof! The engine's up front! Move!"),
+  L('103.03', 'hand', 'shouting over wind, eager', "Froze stiff, that one! I'm coming over!"),
+  // ------------------------------------------------------------ 104. Those the train brought home, in town
+  ...HOME_TALK.map((s) => L(...s)),
 ];
 
 const BY_ID: ReadonlyMap<string, ScriptLine> = new Map(SCRIPT.map((l) => [l.id, l]));

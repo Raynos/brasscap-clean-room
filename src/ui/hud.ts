@@ -2,7 +2,8 @@
 // landscape phone and desktop. Panels (bags, map, quests ...) live elsewhere.
 import * as THREE from 'three';
 import { bus } from '../core/events';
-import { deskIdle, hudShow, LINGER, type HudShow } from './quiet-logic';
+import { hudShow, type HudShow } from './quiet-logic';
+import { MoveBar } from './moves';
 import { getSkill } from '../game/data/skills';
 import { Messages, TOAST_HOLD, type Banner } from './messages-logic';
 import { clearDamage, fightBand } from './fight-labels';
@@ -77,7 +78,7 @@ const SKILL_ICON: Record<string, string> = {
   hatchet_flurry: 'sprint',
 };
 
-/** Buttons whose cooldown keeps the quiet desktop HUD up. */
+/** Buttons whose cooldown keeps the plate and the moves up. */
 const STIRS = new Set(['skill1', 'skill2', 'heal', 'dynamite', 'lariat']);
 
 const ACTION_NAMES: Partial<Record<Action, string>> = {
@@ -188,8 +189,8 @@ export class Hud {
   private readonly riderFx = el('div', 'rider-fx');
   private readonly foeFx = el('div', 'foe-fx');
   private effectT = 0;
-  private awakeUntil = 0;
-  private idle = false;
+  /** The moves and the sheet buttons: when they show (moves.ts). */
+  readonly bar: MoveBar;
 
   constructor(root: HTMLElement) {
     this.root = root;
@@ -222,7 +223,7 @@ export class Hud {
     const plate = el(
       'div',
       'plate',
-      `<div class="lvl">1</div><div class="bars"><div class="bar-hp"><b></b><i></i><span></span></div><div class="pips"><i></i><i></i><i></i><div class="money">${icon('coin')}<span>0</span></div></div></div>`,
+      `<div class="lvl">1</div><div class="bars"><div class="bar-hp"><b></b><i></i><span></span></div><div class="pips"><i></i><i></i><i></i><div class="money">${icon('cash')}<span>0</span></div></div></div>`,
     );
     this.lvl = plate.querySelector('.lvl')!;
     this.hpFill = plate.querySelector('.bar-hp i')!;
@@ -255,11 +256,6 @@ export class Hud {
     this.tGhost = this.target.querySelector('.bar-hp b')!;
     root.append(this.tracker, this.target);
     root.append(this.riderFx, this.foeFx);
-    const wake = () => { this.awakeUntil = performance.now() + LINGER * 1000; };
-    for (const event of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'focusin']) {
-      window.addEventListener(event, wake, { passive: true });
-    }
-    wake();
 
     // ---- feed, banner, prompt, crosshair, ammo
     this.feed = el('div', 'feed');
@@ -302,6 +298,7 @@ export class Hud {
     const xp = el('div', 'xp', '<i></i>');
     this.xp = xp.firstElementChild as HTMLElement;
     root.append(xp);
+    this.bar = new MoveBar(actions, menu, xp, this.btns, () => (this.layoutKind === 'desktop' ? desktopScale(windowWidth(), windowHeight()) : 1));
 
     this.panels = el('div', 'panels');
     root.append(this.panels);
@@ -327,11 +324,6 @@ export class Hud {
   // ------------------------------------------------------------ boot
   loading(f: number, msg: string): void {
     this.progress(f, msg);
-  }
-
-  /** While the ticket covers all: each sheet painted once (panels.ts `rehearse`). */
-  rehearse(): Promise<void> {
-    return this.game?.rpg.panels.rehearse(this.boot) ?? Promise.resolve();
   }
 
   loaded(): void {
@@ -501,7 +493,10 @@ export class Hud {
     const was = this.badge(b);
     if (was.cd !== cd) b.style.setProperty('--cd', (was.cd = cd));
     // a skill, a tonic or a stick of dynamite used: the hotbar stays up while it comes back
-    if (frac > 0.001 && STIRS.has(name)) this.stirT = 0;
+    if (frac > 0.001 && STIRS.has(name)) {
+      this.stirT = 0;
+      this.bar.stir();
+    }
     if (was.left !== left) (b.querySelector('.cdn') as HTMLElement).textContent = was.left = left;
   }
 
@@ -660,7 +655,7 @@ export class Hud {
     this.sinceMount += dt;
     // The key still works at speed. Only put away the reminder.
     const quietRide = this.layoutKind === 'desktop' && this.promptIc === 'mount' && !!g.horse?.mounted &&
-      (g.story?.page.speaking || (this.sinceMount > 3 && g.horse.gait !== 'stand' && g.horse.gait !== 'walk'));
+      (g.story?.page.speaking || (this.sinceMount > 3 && g.horse.gait !== 'stand'));
     if (quietRide !== this.quietRide) {
       this.quietRide = quietRide;
       this.promptEl.classList.toggle('ride-quiet', quietRide);
@@ -675,15 +670,7 @@ export class Hud {
       this.portrait = canvas ? new RiderPortrait(g, canvas) : undefined;
     }
     this.portrait?.draw(dt);
-    if (this.layoutKind === 'desktop') {
-      const now = performance.now();
-      if (input.moveX || input.moveY || input.lookX || input.lookY) this.awakeUntil = now + LINGER * 1000;
-      const idle = deskIdle(now, this.awakeUntil, !!g.mobs?.inCombat, this.stirT);
-      if (idle !== this.idle) {
-        this.idle = idle;
-        this.root.classList.toggle('bar-idle', idle);
-      }
-    }
+    this.bar.update(dt, g, this.layoutKind === 'desktop');
     if ((this.effectT -= dt) <= 0) {
       this.effectT = 0.1;
       const own = riderEffects(g.state.buffs, this.layoutKind === 'desktop');

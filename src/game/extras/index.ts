@@ -16,12 +16,15 @@ import { Containers } from './containers';
 import { Happenings, happeningDoneFlag } from './happenings';
 import { ExtrasHud } from './hud';
 import { Railway } from './railway';
+import { Road } from './road';
 import { Payroll } from './payroll';
 import { Bugle } from './bugle';
 import { Grey } from './grey';
 import { Lookouts } from './lookouts';
 import { Rooms } from './rooms';
 import { TownTalk } from './town-talk';
+import { Wayside } from './wayside';
+import { Wants } from './wants';
 import { formatScore, medalFor, type Medal } from './logic';
 
 export interface JournalSet {
@@ -59,16 +62,20 @@ export class Extras implements System {
   readonly lookouts: Lookouts;
   readonly rooms: Rooms;
   readonly grey: Grey;
+  readonly wants: Wants;
   readonly hud: ExtrasHud;
   readonly collect: Collect;
   readonly containers: Containers;
   readonly happenings: Happenings;
   readonly activities: Activities;
+  readonly road: Road;
+  readonly wayside: Wayside;
 
   constructor(private readonly g: Game) {
     this.talk = new TownTalk(g.state.save);
     this.talk.listen();
     this.grey = new Grey(g);
+    this.wants = new Wants(g);
     this.lookouts = new Lookouts(g, this.talk);
     this.rooms = new Rooms(g, this.talk);
     this.railway = new Railway(g);
@@ -84,6 +91,10 @@ export class Extras implements System {
     g.rpg.quests.hush = () => this.happenings.run?.def.kind === 'raid';
     this.happenings.talking = () => g.rpg.npcs.list.some((n) => n.talking);
     this.happenings.carried = () => !!g.train.riding || g.rides.lifts.some((l) => l.riding);
+    this.road = new Road(g);
+    this.road.busy = () => this.payroll.active || !!this.activities.run || this.happenings.talking() || this.happenings.carried();
+    this.wayside = new Wayside(g);
+    this.wayside.busy = this.road.busy;
     this.activities.busy = () => {
       const last = this.payroll.active && g.train.vehicles.at(-1);
       return last ? { name: 'Silver payroll', x: last.pos.x, z: last.pos.z } : this.happenings.where();
@@ -103,10 +114,13 @@ export class Extras implements System {
     this.lookouts.update(dt);
     this.rooms.update(dt);
     this.grey.update(dt);
+    this.wants.update(dt);
     this.payroll.update(dt);
     this.collect.update(dt);
     this.containers.update(dt);
     this.happenings.update(dt);
+    this.road.update(dt);
+    this.wayside.update(dt);
     this.point();
     this.activities.update(dt);
     if (this.g.mobs.inCombat || this.g.story?.director.scene) this.hud.hurry();

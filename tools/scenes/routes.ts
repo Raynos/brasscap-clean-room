@@ -56,6 +56,8 @@ for (let r = 1; r < 4; r++) {
 }
 /** How much worse than the middle of a road: 0 to 2. */
 const rough = (n: number): number => {
+  // (the river is a way out for whoever is in it, no road: the arrow led from Perdition to the Halt by swimming)
+  if (ys[n]! < RIVER_Y - 1 && Math.abs(world.heightAt(xs[n]!, zs[n]!) - ys[n]!) < 1) return 2;
   const road = Math.abs(world.heightAt(xs[n]!, zs[n]!) - ys[n]!) < 1.5 && roadEdge(xs[n]!, zs[n]!) <= 0;
   return (road ? 0 : 0.5) + [1.4, 0.7, 0.25, 0.08, 0][room[n]!]!;
 };

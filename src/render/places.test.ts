@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { expect, it } from 'vitest';
-import { keepPlaces, placeNow } from './places';
+import { keepPlaces, placeBelow, placeNow } from './places';
 
 /** Two scenes alike, one walked three's way and one ours. */
 function pair(n: number) {
@@ -32,7 +32,7 @@ it('stands everything where three does, whatever is done to it between', () => {
     for (let k = 0; k < 4; k++) {
       const i = Math.floor(r() * 300);
       const j = Math.floor(r() * 300);
-      const what = Math.floor(r() * 11);
+      const what = Math.floor(r() * 13);
       const v = r();
       for (const w of [a, b]) {
         const o = w.all[i]!;
@@ -52,9 +52,22 @@ it('stands everything where three does, whatever is done to it between', () => {
           o.position.y = 9;
           o.updateWorldMatrix(true, true);
           o.position.y = was;
-        } else if (what === 7) o.updateMatrixWorld();
+        } else if (what === 7) (w === b ? placeBelow : (x: THREE.Object3D) => x.updateMatrixWorld())(o);
         else if (what === 9) o.updateWorldMatrix(true, false);
         else if (what === 10) placeNow(o);
+        else if (what === 11) {
+          let under = false;
+          for (let p: THREE.Object3D | null = other; p; p = p.parent) if (p === o) under = true;
+          if (!under) other.attach(o);
+        } else if (what === 12 && o.children.length) {
+          // one off and another on: as many as before
+          const gone = o.children[0]!;
+          o.remove(gone);
+          let under = false;
+          for (let p: THREE.Object3D | null = o; p; p = p.parent) if (p === other) under = true;
+          if (!under) o.attach(other);
+          w.scene.add(gone);
+        }
         else {
           // pinned where it is, and let go again
           o.matrixWorldAutoUpdate = !o.matrixWorldAutoUpdate;
@@ -65,4 +78,27 @@ it('stands everything where three does, whatever is done to it between', () => {
     b.scene.updateMatrixWorld();
     for (let i = 0; i < 300; i++) if (root(a.all[i]!, a.scene)) expect(b.all[i]!.matrixWorld.elements, `frame ${f}, thing ${i}`).toEqual(a.all[i]!.matrixWorld.elements);
   }
+});
+
+it('walks once for a picture and the passes inside it, and again for whatever comes after', () => {
+  const scene = new THREE.Scene();
+  const o = new THREE.Object3D();
+  scene.add(o);
+  const renderer = { _callDepth: -1, _nodes: { nodeFrame: { frameId: 1 } } };
+  keepPlaces(scene, renderer);
+  let x = 0;
+  /** Moves it, and says whether a pass so deep in this frame saw that. */
+  const sees = (depth: number, frame: number): boolean => {
+    o.position.x = ++x;
+    renderer._callDepth = depth;
+    renderer._nodes.nodeFrame.frameId = frame;
+    scene.updateMatrixWorld();
+    return o.matrixWorld.elements[12] === x;
+  };
+  expect(sees(-1, 1)).toBe(true); // (made ready, before the picture)
+  expect(sees(1, 1)).toBe(true);
+  expect(sees(2, 1)).toBe(false); // (a shadow map, in the middle of it)
+  expect(sees(3, 1)).toBe(false);
+  expect(sees(1, 1)).toBe(true); // (a second picture in the same frame)
+  expect(sees(2, 2)).toBe(true); // (the next frame, whatever was left behind by the last)
 });

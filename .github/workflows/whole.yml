@@ -19,7 +19,10 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - { id: ask, run: 'echo "runs=$(jq -c . tools/bots/whole.json)" >> "$GITHUB_OUTPUT"' }
+      - id: ask # (a list that is empty or not there fails here: echo alone hides what jq ended with)
+        run: |
+          RUNS=$(jq -ce 'if length > 0 then . else error("no run asked for") end' tools/bots/whole.json)
+          echo "runs=$RUNS" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - run: npm ci
@@ -89,5 +92,10 @@ jobs:
       - { if: "env.DONE != '1'", uses: ./.github/actions/leg, with: { n: '20', tag: "${{ env.TAG }}" } }
       - { if: "env.DONE != '1'", uses: ./.github/actions/leg, with: { n: '21', tag: "${{ env.TAG }}" } }
       - { if: "env.DONE != '1'", uses: ./.github/actions/leg, with: { n: '22', tag: "${{ env.TAG }}" } }
-      # (green only if the thirteen are finished: a run that stopped, or ran out of time, is red)
-      - { if: always(), run: 'tail -40 run.log; test "$(cat run.done)" = 0' }
+      # (run.done holds what the bot ended with: 0 only if all thirteen are done. No run.done: it was still at it when the legs ran out)
+      - name: were all thirteen played
+        if: always()
+        run: |
+          tail -40 run.log
+          test -s run.done || { echo 'still playing when the time was up: go on from its last save'; exit 1; }
+          exit "$(cat run.done)"

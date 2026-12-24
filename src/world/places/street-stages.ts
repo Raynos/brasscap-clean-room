@@ -14,7 +14,7 @@ import { building, type BuildingSpec } from './frontier';
 import { SAW_CUT, SAW_TOP, brassBell, chair, cot, desk, sawBench } from './furniture';
 import { REACH, addSpot, type JobName } from './spots';
 import { hollow, type HollowSpec, type LivingRoom } from './rooms';
-import { bedding, trunk } from './used';
+import { bedding, tiedSack, trunk } from './used';
 
 const E = Math.PI / 2;
 const W = -Math.PI / 2;
@@ -223,6 +223,19 @@ export function streetStages(d: Dresser): void {
     });
     d.solid(WEST_X, 78, E, g(WEST_X, 78), 3.4, WALK + 0.45, 1.1, 1.15, 0.45, 0.85);
     d.solid(WEST_X, 78, E, g(WEST_X, 78), -3.6, WALK + 0.5, 0.75, 1.3, 0.5, 0.45);
+  });
+  d.staged('held', () => {
+    // a household put out in the road by the wagon that is to take it (its people: game/data/town-people.ts `packs`)
+    // (short of its tail and west of the road's middle: the well and the notice are seen past it from the lift)
+    d.place(223.9, 107.5, -0.35, (m) => {
+      trunk(m, 0.55, 0, 0.1, 0.25, 0x7a3a2c);
+      trunk(m, 0.5, 0.6, 0.08, -0.12);
+      tiedSack(m, -0.35, 0, 0.35, 0xa8906a, 1.1);
+      m.push().translate(-0.45, 0, -0.45).rotate(0, 0.6, 0);
+      chair(m);
+      m.pop();
+    });
+    box(223.9, 107.5, -0.35, 0.2, 0.5, 0, 0.95, 0.5, 0.45);
   });
   d.staged('held', () => {
     // and the board one reads from the middle of the street, whichever end one came in at

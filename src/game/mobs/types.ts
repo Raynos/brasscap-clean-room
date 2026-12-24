@@ -62,6 +62,8 @@ export type Attack =
       interval: number;
       /** Cone half-angle in degrees; the runtime adds more against a moving or rolling target. */
       spread: number;
+      /** The first shot's own cone, if it is not the rest's: that one goes at them. */
+      first?: number;
       mult: number;
       /** Pellets per shot (coach gun). */
       pellets?: number;

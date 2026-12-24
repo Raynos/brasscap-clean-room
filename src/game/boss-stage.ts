@@ -33,7 +33,7 @@ const CSS = `
 .bstage .name i{display:block;font-style:normal;font-family:var(--f-title);font-size:clamp(12px,3.6vw,18px);letter-spacing:.3em;text-indent:.3em;text-transform:uppercase;color:#f0d9ae;margin-top:9px;text-shadow:0 1px 0 #000,0 0 12px #000}
 .bstage .skip{position:absolute;right:16px;bottom:calc(2.6vh + var(--sb,0px));font-family:var(--f-title);font-size:13px;letter-spacing:.12em;color:#cdb690;opacity:0;transition:opacity .4s}
 .bstage .skip.on{opacity:.9}
-.bstage .press{position:absolute;left:50%;top:74%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;opacity:0;transition:opacity .18s}
+.bstage .press{position:absolute;left:50%;top:77%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;opacity:0;transition:opacity .18s}
 .bstage .press.on{opacity:1}
 .bstage .press .disc{position:relative;display:flex;align-items:center;justify-content:center;width:clamp(116px,31vw,150px);height:clamp(116px,31vw,150px);border-radius:50%;border:3px solid #ffe2a0;background:radial-gradient(circle at 50% 38%,rgba(150,52,22,.95),rgba(58,16,8,.95));box-shadow:0 0 0 3px rgba(30,8,0,.8),0 0 34px rgba(255,130,50,.75);font-family:var(--f-title);font-size:clamp(21px,6.2vw,30px);line-height:1.05;letter-spacing:.03em;text-align:center;color:#fff3cf;text-shadow:0 2px 0 #3a0e04}
 .bstage .press .disc::before{content:'';position:absolute;inset:-6px;border-radius:50%;border:4px solid #ffcf70;animation:bstagePulse 1.15s cubic-bezier(.2,.6,.4,1) infinite}
@@ -46,18 +46,25 @@ const CSS = `
 .bstage .white{position:absolute;inset:0;background:#fff3d6;opacity:0}
 .bstage .white.go{animation:bstageWhite .34s ease-out}
 @keyframes bstageWhite{0%{opacity:.4}100%{opacity:0}}
+.bstage .white.all{animation:bstageAll .55s ease-out}
+@keyframes bstageAll{0%,18%{opacity:1}100%{opacity:0}}
+/* (what is said in the last of one is over the button, not across it) */
+#ui.bstage-fin #story .sub{top:calc(12vh + 10px);bottom:auto!important}
 #ui.portrait.bstage-on #story .sub{bottom:calc(9vh + var(--sb,0px) + 12px)}
 .bstage-on>*:not(.bstage):not(#story){opacity:0!important;pointer-events:none!important;transition:opacity .2s}
-@media (orientation:landscape){.bstage .press{top:66%}.bstage .name{bottom:calc(12vh + var(--sb,0px))}}
+@media (orientation:landscape){.bstage .press{top:76%}.bstage .name{bottom:calc(12vh + var(--sb,0px))}}
 `;
+
+/** Seconds without a new blow from anybody: after the last of a boss, and after any other piece. */
+export const QUIET = { last: 3, other: 0.8 } as const;
 
 /** Everything a piece may ask of the stage. */
 export interface Stage {
   readonly g: Game;
   /** A picture laid out by hand: the lens at `from`, looking at `at`. `cut`: a new picture, not the same one moving. */
   look(from: THREE.Vector3, at: THREE.Vector3, fov: number, fovTall: number, cut?: boolean): void;
-  /** A white frame, under a blow. */
-  white(): void;
+  /** A white frame, under a blow. `whole`: nothing else is to be seen for a moment. */
+  white(whole?: boolean): void;
 }
 
 export interface Intro {
@@ -91,6 +98,10 @@ export interface Finish {
   /** Seconds after the last press: his death goes through, and the drifter has the reins again. */
   kill: number;
   end: number;
+  /** Another press, once the last blow has been seen to land, takes them to his death at once. */
+  skips?: boolean;
+  /** Not for this one of him at all: he dies as anybody does (the Deacon met again another day). */
+  when?(m: Mob): boolean;
   /** More than worn down: he has to be where it is played (Old Thunder ridden, Bess on her tender). */
   ready?(m: Mob): boolean;
   begin(m: Mob, s: Stage): void;
@@ -108,6 +119,8 @@ interface Run {
   intro?: Intro;
   fin?: Finish;
   n: number;
+  /** When the button was last pressed under the last blow, s after it. */
+  hit: number;
   phase: 'hold' | 'blow';
   killed: boolean;
   others: Mob[];
@@ -115,6 +128,9 @@ interface Run {
 
 /** The button takes no press for this long after it comes up: whoever was hammering the trigger sees it first. */
 export const LOOK_FIRST = 0.55;
+/** A last blow can be skipped so long after it, by a press that has none before it for so long, s. */
+const SKIP_FROM = 1;
+const SKIP_ALONE = 0.6;
 export const introFlag = (boss: string): string => `boss:met:${boss}`;
 
 const _d = new THREE.Vector3();
@@ -165,6 +181,8 @@ export class BossStage implements System, Stage {
     return !!this.run || this.g.time - this.endedAt < 3.5;
   }
   private endedAt = -99;
+  /** Game time till which nobody begins a blow: whoever comes out of one of these has a moment to see where they are. */
+  quietTill = -99;
   /** Which, for tests and checks. */
   get playing(): { boss: string; phase: 'intro' | 'hold' | 'blow'; t: number } | null {
     const r = this.run;
@@ -183,11 +201,11 @@ export class BossStage implements System, Stage {
     this.g.cam.director.ask('boss-stage', this.view);
   }
 
-  white(): void {
+  white(whole = false): void {
     const w = this.el.white;
     w.className = 'white';
     void w.offsetWidth;
-    w.classList.add('go');
+    w.classList.add(whole ? 'all' : 'go');
   }
 
   // ------------------------------------------------------------------ frame
@@ -199,7 +217,8 @@ export class BossStage implements System, Stage {
     if (this.run) return this.step(this.run, real);
     for (const m of g.mobs.list) {
       if (m.dead) continue;
-      const f = this.finishes.get(m.def.id);
+      let f = this.finishes.get(m.def.id);
+      if (f?.when?.(m) === false) f = undefined;
       if (f) {
         // (it cannot be given him from where they are, and has not been for a while: then any ball will do)
         const down = m.hp <= Math.ceil(f.at * m.maxHp) + 0.5;
@@ -231,12 +250,15 @@ export class BossStage implements System, Stage {
     const g = this.g;
     const pl = g.player;
     if (g.horse?.mounted) g.horse.dismount();
-    this.run = { m, t: 0, intro, fin, n: 0, phase: 'hold', killed: false, others: [] };
+    this.run = { m, t: 0, intro, fin, n: 0, hit: 0, phase: 'hold', killed: false, others: [] };
     this.tapped = false;
     this.view = null;
     // everybody else stands where he is and watches
     for (const o of g.mobs.list) {
       if (o === m || o.dead || o.held || (!o.aggro && o.wpos.distanceToSquared(m.wpos) > 45 * 45)) continue;
+      // (whatever they were at is off: a stick thrown before it was in the air for the first picture after it)
+      o.hush();
+      g.mobs.douse(o);
       o.held = true;
       this.run.others.push(o);
     }
@@ -253,8 +275,7 @@ export class BossStage implements System, Stage {
       if (this.intros.get(m.def.id) === intro) g.state.setFlag(introFlag(m.def.id), 1);
       this.el.name.querySelector('b')!.textContent = intro.name;
       this.el.name.querySelector('i')!.textContent = intro.sub;
-      this.el.skip.textContent = this.touch() ? 'Tap to go on' : input.device === 'pad' ? 'Press A to go on' : 'Click to go on';
-      this.el.skip.classList.add('on');
+      this.offer();
       intro.begin(m, this);
     } else if (fin) {
       this.el.press.querySelector('span')!.textContent = fin.label;
@@ -264,9 +285,15 @@ export class BossStage implements System, Stage {
       bus.emit('music:hit', { id: 'hold', on: true });
       this.white();
       g.cam.shake(0.3);
+      g.hud.root.classList.add('bstage-fin');
       fin.begin(m, this);
     }
     this.step(this.run, 0);
+  }
+
+  private offer(): void {
+    this.el.skip.textContent = this.touch() ? 'Tap to go on' : input.device === 'pad' ? 'Press A to go on' : 'Click to go on';
+    this.el.skip.classList.add('on');
   }
 
   private touch(): boolean {
@@ -296,6 +323,10 @@ export class BossStage implements System, Stage {
     // broken off: he is gone (left behind, loaded over), or the drifter is
     if (g.state.dead || (!r.killed && (m.gone || m.dead || !g.mobs.list.includes(m)))) return this.stop(false);
     r.t += real;
+    // (whatever his own system says of it, and it says it every frame: balls are in the air, his men's powder lies about, and
+    // only the last blow kills him. This runs after all of theirs, so it holds till the next frame's blows are in.)
+    const fin = r.fin ?? this.finishes.get(m.def.id);
+    if (!r.killed && fin && (r.fin || fin.when?.(m) !== false)) m.least = Math.max(m.least, Math.ceil(fin.at * m.maxHp));
     g.player.iframes = Math.max(g.player.iframes, 0.3);
     g.player.vel.set(0, g.player.vel.y, 0);
     const press = this.pressed();
@@ -324,6 +355,13 @@ export class BossStage implements System, Stage {
         bus.emit('music:hit', { id: 'hold', on: false });
         bus.emit('music:hit', { id: f.sting });
       }
+    }
+    if (f.skips && last && !r.killed) {
+      // (not for whoever is still hammering the button from the fight: a press by itself, a second after the last blow or later)
+      if (r.t > SKIP_FROM && !this.el.skip.classList.contains('on')) this.offer();
+      const alone = r.t - r.hit > SKIP_ALONE;
+      if (press) r.hit = r.t;
+      if (press && alone && r.t > SKIP_FROM) r.t = Math.max(r.t, f.kill);
     }
     if (r.phase === 'hold') f.hold(m, r.t, real, r.n, this);
     else f.blow(m, r.t, real, r.n, this);
@@ -358,7 +396,8 @@ export class BossStage implements System, Stage {
     this.endedAt = g.time;
     if (r.fin) bus.emit('music:hit', { id: 'hold', on: false });
     this.root.classList.remove('on');
-    g.hud.root.classList.remove('bstage-on');
+    g.hud.root.classList.remove('bstage-on', 'bstage-fin');
+    this.quietTill = g.time + (r.fin ? QUIET.last : QUIET.other);
     this.el.name.classList.remove('on');
     this.el.press.classList.remove('on');
     this.el.skip.classList.remove('on');

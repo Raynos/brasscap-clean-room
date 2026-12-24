@@ -16,6 +16,9 @@ import './timetable.css';
 import { dailyNotice } from './notices';
 import { hintDevice } from './hint-device';
 import { PanelFocus } from './panel-focus';
+import { WantsPanel } from './wants-panel';
+import { inOrder } from '../game/data/counter';
+import { inTrunk, stow, stowable, trunkRoom, trunkUsed, unstow } from '../game/data/trunk';
 import { GunGuide } from './gun-guide';
 import { bus } from '../core/events';
 import { railMask } from '../game/extras/rail-sites';
@@ -27,7 +30,7 @@ import { liftWalk } from './map/long-drop';
 import { PAYROLL, type Payroll } from '../game/extras/payroll';
 import { PORTRAITS } from '../world/props/portraits';
 import { buyCarStage, CAR_STAGES, railwayCarStage } from '../game/extras/car';
-import { buyFit, FITS, fitName, fittings, fittedGun } from '../game/extras/fittings';
+import { buyFit, FITS, fitName, fittings, fittedGun, nameOf } from '../game/extras/fittings';
 import { formatClock } from '../game/extras/logic';
 import type { AnyItemDef, GearDef, ItemDef, WeaponClass, WeaponDef } from '../game/defs';
 import { tackOf } from '../game/data/tack';
@@ -36,7 +39,7 @@ import { BAG_UPGRADE_SLOTS, getDef, getNpc, getShop, getSkill, RARITY_COLOR, RAR
 import { sheets } from '../game/data/doors';
 import type { Conversation, IQuestLog, QuestView, Waypoint } from '../game/quests/types';
 import { armorReduction, weaponBaseHit, weaponDps } from '../game/rules/combat';
-import { slotsFor, type EquipSlot } from '../game/rules/inventory';
+import { roomless, slotsFor, type EquipSlot } from '../game/rules/inventory';
 import { levelColor, type LevelColor } from '../game/rules/leveling';
 import type { PlayerState } from '../game/rules/player-state';
 import { buy, sell, sellValue, shopStock } from '../game/rules/shop';
@@ -68,6 +71,8 @@ function stockSummary(def: AnyItemDef, st: PlayerState): string {
 
 export type PanelName = 'map' | 'bags' | 'quests' | 'character' | 'chat' | 'pause';
 type Mode = PanelName | 'shop';
+/** A shop of one's own: the sheet of a shop, and nothing is paid. */
+const TRUNK = 'trunk';
 
 export interface PanelDeps {
   payroll?: () => Payroll;
@@ -87,6 +92,8 @@ export interface PanelDeps {
   play(sfx: string): void;
   /** Volume sliders, each 0..1. Called on change and once at start if saved settings exist. */
   onFps?: (on: boolean) => void;
+  /** The moves and the sheet buttons never leave the glass. */
+  onBar?: (always: boolean) => void;
   onVolume?: (master: number, music: number, sfx: number, voice: number) => void;
   /** Say a script line (its number) as it comes up in a talk, or hush (null). */
   say?: (id: string | null, words?: { who: string; text: string }) => void;
@@ -247,7 +254,7 @@ function fmtInt(n: number): string {
 }
 
 function coin(n: number, cls = ''): string {
-  return `<span class="cn ${cls}">${icon('coin')}<b>${fmtInt(n)}</b></span>`;
+  return `<span class="cn ${cls}">${icon('cash')}<b>${fmtInt(n)}</b></span>`;
 }
 
 function hexA(hex: string, a: number): string {
@@ -437,6 +444,7 @@ interface Prefs {
   invertY: boolean;
   gyro: boolean;
   fps: boolean;
+  bar: boolean;
   master: number;
   music: number;
   sfx: number;
@@ -445,7 +453,7 @@ interface Prefs {
 const PREFS_KEY = 'brasscap.prefs';
 
 function loadPrefs(): { prefs: Prefs; saved: boolean } {
-  const prefs: Prefs = { look: 1, mouse: 1, invertY: input.settings.invertY, gyro: input.settings.gyro, fps: true, master: 0.8, music: 0.6, sfx: 0.9, voice: 1 };
+  const prefs: Prefs = { look: 1, mouse: 1, invertY: input.settings.invertY, gyro: input.settings.gyro, fps: true, bar: false, master: 0.8, music: 0.6, sfx: 0.9, voice: 1 };
   try {
     const raw = localStorage.getItem(PREFS_KEY);
     if (raw) {
@@ -509,7 +517,8 @@ export class Panels {
   riderCanvas?: HTMLCanvasElement;
   private cTab: 'gear' | 'skills' | 'records' = 'gear';
   private selRec: RecordSection | null = null;
-  private qTab: 'active' | 'available' | 'done' = 'active';
+  private qTab: 'active' | 'available' | 'done' | 'saving' = 'active';
+  private readonly wants: WantsPanel;
   private edition = -1;
   private chatTab: ChatTab = 'talk';
   private chatRev = -1;
@@ -559,12 +568,25 @@ export class Panels {
   private cueSeen = false;
   private readonly focus: PanelFocus;
 
+  private readonly offs: (() => void)[] = [];
+  private readonly gone = new AbortController();
+
   constructor(deps: PanelDeps) {
+    const { signal } = this.gone;
     this.deps = deps;
     this.root = deps.root;
+    this.wants = new WantsPanel({
+      state: deps.state,
+      play: (sfx) => deps.play(sfx),
+      flash: (text, bad) => this.flash(text, bad),
+      confirm: (title, text, ok, fn) => this.confirm(title, text, ok, fn),
+      render: () => (this.talk && !this.mode ? this.showStep() : this.render(false)),
+      clear: () => (this.shop.sel = null),
+      save: () => deps.requestSave?.(),
+    });
     this.ui = (deps.root.closest('#ui') as HTMLElement | null) ?? deps.root;
     this.map = new MapRenderer(deps.terrain);
-    bus.on('poi:discovered', ({ poiId }) => this.map.survey.found(poiId));
+    this.offs.push(bus.on('poi:discovered', ({ poiId }) => this.map.survey.found(poiId)));
     this.root.classList.add('pn');
     const query = new URLSearchParams(location.search);
     const trim = query.get('trim');
@@ -575,7 +597,7 @@ export class Panels {
     this.prefs = lp.prefs;
     this.applyPrefs(lp.saved);
     this.ctlDevice = hintDevice(input.device, this.ui);
-    trackRecords(deps.state);
+    this.offs.push(trackRecords(deps.state));
 
     this.root.insertAdjacentHTML(
       'beforeend',
@@ -608,7 +630,7 @@ export class Panels {
       if (this.talk) return this.dlgEl;
       if (this.mode && this.layout() === 'portrait' && this.hasSelection()) return this.body.querySelector('.pn-detail');
       return this.mode ? this.sheet : null;
-    });
+    }, signal);
     this.nav.innerHTML = NAV.map(
       (n) => `<button type="button" class="nv nv-${n.id}" data-act="nav" data-arg="${n.id}">${icon(n.ic)}<span>${n.label}</span><kbd>${n.key}</kbd></button>`,
     ).join('');
@@ -628,7 +650,7 @@ export class Panels {
     this.view = { cx: p.pos.x, cz: p.pos.z, scale: 1, dpr: 1, player: p, pois: this.marks, waypoints: this.wps, pins: this.pins, selected: null, corner: { w: 64, h: 170 } };
     this.bindMap();
     // (the sheet's two pictures are fetched and cut out in a quiet moment, not when it is first opened)
-    const fetchSheet = (): void => this.map.survey.load(() => { this.mapDirty = true; });
+    const fetchSheet = (): void => { if (!this.gone.signal.aborted) this.map.survey.load(() => { this.mapDirty = true; }); };
     setTimeout(() => (window.requestIdleCallback ? window.requestIdleCallback(fetchSheet, { timeout: 5000 }) : fetchSheet()), 9000);
 
     // A chat or inventory event must never replace a button between
@@ -639,14 +661,14 @@ export class Panels {
     const release = (e: PointerEvent) => {
       if (e.pointerId === this.heldPointer) this.heldPointer = null;
     };
-    window.addEventListener('pointerup', release);
-    window.addEventListener('pointercancel', release);
-    window.addEventListener('blur', () => { this.heldPointer = null; });
+    window.addEventListener('pointerup', release, { signal });
+    window.addEventListener('pointercancel', release, { signal });
+    window.addEventListener('blur', () => { this.heldPointer = null; }, { signal });
     window.addEventListener('resize', () => {
       // The portrait changes columns, and the wide pause page has a
       // second pane. Rebuild once on rotation, after HUD.layout has run.
       if (this.mode === 'character' || this.mode === 'pause') this.dirty = true;
-    });
+    }, { signal });
     this.root.addEventListener('click', this.onClick);
     this.root.addEventListener('pointerdown', this.onSliderDown);
     this.root.addEventListener('keydown', this.onKey);
@@ -655,11 +677,16 @@ export class Panels {
 
     const touch = () => (this.dirty = true);
     for (const ev of ['item:gained', 'item:lost', 'item:equipped', 'item:used', 'money:changed', 'xp:gained', 'player:levelup', 'poi:discovered', 'quest:accepted', 'quest:progress', 'quest:completed'] as const) {
-      bus.on(ev, touch);
+      this.offs.push(bus.on(ev, touch));
     }
   }
 
   // ================================================================== public
+
+  /** The shop whose counter is being looked at. */
+  get atShop(): string | null {
+    return this.mode === 'shop' ? this.shop.id : null;
+  }
 
   get isOpen(): boolean {
     return this.mode !== null || this.talk !== null;
@@ -705,53 +732,45 @@ export class Panels {
   }
 
   /**
-   * Every sheet painted once behind the loading screen, `cover`. The browser writes itself a program for each new way of
-   * painting (a rounded corner, a soft shadow, the blur behind the sheet), and the first opening of the map waited 200 to
-   * 600 ms for them, that of the bags 200 more.
+   * Every sheet painted once, unseen, for sheets-on-title.ts: held halfway in for a moment, and then all the way, as it
+   * will be. Never of the sheets the game has: to it one would be open meanwhile.
    */
-  async rehearse(cover: HTMLElement, most = 1500): Promise<void> {
-    if (!cover.isConnected || cover.classList.contains('front') || this.isOpen) return;
-    const end = performance.now() + most;
-    const painted = () => new Promise<void>((r) => {
-      const late = setTimeout(r, 400); // (a page nobody looks at paints nothing)
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        clearTimeout(late);
-        setTimeout(r);
-      }));
-    });
-    // (what lies under something solid is not painted at all: a thousandth short of it, and nobody can see that;
-    // and at once, since the cover fades by a transition of its own)
-    cover.style.transition = 'none';
-    cover.style.opacity = '0.999';
-    this.root.inert = true;
-    try {
-      this.root.classList.add('open');
-      for (const m of ['map', 'bags', 'character', 'quests', 'pause'] as const) {
-        this.mode = m;
-        this.render(true);
-        if (m === 'map') {
-          this.mapFit = this.mapDirty = true;
-          this.drawMap();
-        }
-        await painted();
-        if (performance.now() > end) break;
+  async rehearse(stop: () => boolean): Promise<void> {
+    const { classList } = this.root;
+    this.map.survey.load(() => {});
+    this.shop = { id: 'shop_general', npc: '', tab: 'buy', sel: null };
+    // (the map last: its two pictures are on their way)
+    for (const m of ['bags', 'character', 'shop', 'quests', 'pause', 'map'] as const) {
+      classList.add('open', 'halfway');
+      // (only for as long as it is written down: a key on the title is not for a sheet)
+      this.mode = m;
+      this.render(true);
+      if (m === 'map') {
+        this.mapFit = this.mapDirty = true;
+        this.drawMap();
       }
-    } catch (e) {
-      console.warn('panels: not rehearsed', e);
-    } finally {
+      // (something in the rider's frame, which is laid over the sheet by itself)
+      const frame = this.riderCanvas;
+      if (frame) {
+        frame.width = 800;
+        frame.height = 660;
+        frame.getContext('2d')?.fillRect(9, 9, 700, 600);
+      }
       this.mode = null;
       this.riderCanvas = undefined;
-      this.body.replaceChildren();
-      // (gone at once: fading as it goes, it would be seen when the screen lifts)
-      this.root.classList.add('at-once');
-      this.root.classList.remove('open');
-      void this.sheet.offsetWidth;
-      this.root.classList.remove('at-once');
-      this.root.inert = false;
-      cover.style.opacity = '';
-      void cover.offsetWidth;
-      cover.style.transition = '';
+      this.swapped();
+      for (let i = 0; i < 6; i++) {
+        await new Promise((r) => requestAnimationFrame(r));
+        if (stop()) return;
+        if (i === 2) classList.remove('halfway');
+      }
     }
+  }
+
+  dispose(): void {
+    this.gone.abort();
+    for (const off of this.offs) off();
+    this.root.remove();
   }
 
   openShop(shopId: string, npcId: string): void {
@@ -765,10 +784,10 @@ export class Panels {
   }
 
   /** `lines`: words, or a line of the script by its number, which is heard once it is recorded. */
-  openAside(name: string, lines: readonly (string | { id: string; text: string })[], choices: Aside['choices'] = []): void {
+  openAside(name: string, lines: readonly (string | { id: string; text: string })[], choices: Aside['choices'] = [], done = () => {}): void {
     if (this.isOpen || !this.mayOpen('quests')) return;
     this.openDialogue({ npc: 'passer', lines: lines.map(l => typeof l === 'string' ? { who: 'passer', text: l } : { who: 'passer', ...l }), offers: [], turnIns: [] },
-      () => {}, { name, choices });
+      done, { name, choices });
   }
 
   openDialogue(conv: Conversation, done: () => void, aside?: Aside): void {
@@ -931,7 +950,7 @@ export class Panels {
 
   /** Harness/debug: switch the sub-tab (active|available|done, buy|sell, gear|skills|records). */
   setTab(tab: string): void {
-    if (tab === 'active' || tab === 'available' || tab === 'done') this.qTab = tab;
+    if (tab === 'active' || tab === 'available' || tab === 'done' || tab === 'saving') this.qTab = tab;
     if (tab === 'gear' || tab === 'skills' || tab === 'records') {
       this.cTab = tab;
       this.tryOn = null;
@@ -962,12 +981,17 @@ export class Panels {
     this.qty = 1;
   }
 
-  private show(fresh: boolean): void {
-    this.snack.classList.remove('on');
-    this.render(true);
+  /** What is on the sheet slides in. */
+  private swapped(): void {
     this.body.classList.remove('swap');
     void this.body.offsetWidth;
     this.body.classList.add('swap');
+  }
+
+  private show(fresh: boolean): void {
+    this.snack.classList.remove('on');
+    this.render(true);
+    this.swapped();
     if (fresh) {
       this.root.classList.add('open');
       this.deps.play('ui_open');
@@ -1024,7 +1048,8 @@ export class Panels {
       case 'character':
         return this.cTab === 'records' ? this.selRec !== null : this.selSlot !== null;
       case 'quests':
-        return this.selQuest !== null;
+        // (on a wide screen the Saving page always has one thing picked)
+        return this.selQuest !== null || (this.qTab === 'saving' && this.layout() !== 'portrait');
       case 'shop':
         return this.shop.sel !== null;
       case 'map':
@@ -1127,6 +1152,7 @@ export class Panels {
 
   private act(a: string, arg: string): void {
     const st = this.deps.state;
+    if (this.wants.act(a, arg)) return;
     switch (a) {
       // ---- chrome
       case 'close':
@@ -1404,7 +1430,7 @@ export class Panels {
         this.render(false);
         return;
       case 'toggle': {
-        const k = arg as 'invertY' | 'gyro' | 'fps';
+        const k = arg as 'invertY' | 'gyro' | 'fps' | 'bar';
         this.prefs[k] = !this.prefs[k];
         if (k === 'gyro' && this.prefs.gyro) void input.requestGyroPermission().then((ok) => {
           if (!ok) {
@@ -1587,8 +1613,9 @@ export class Panels {
           ['active', 'Active', na],
           ['available', 'Available', nv],
           ['done', 'Done', nd],
+          ['saving', 'Saving', -1],
         ], this.qTab);
-        html = this.questsHtml();
+        html = this.qTab === 'saving' ? this.split(this.wants.journal(this.selQuest, this.layout() !== 'portrait')) : this.questsHtml();
         break;
       }
       case 'map': {
@@ -1601,11 +1628,11 @@ export class Panels {
       case 'shop': {
         const shop = getShop(this.shop.id);
         const npc = getNpc(this.shop.npc);
-        title = shop?.name ?? 'Store';
-        sub = npc ? `${npc.name} · ${npc.role}` : '';
+        title = this.shop.id === TRUNK ? 'Your trunk' : shop?.name ?? 'Store';
+        sub = this.shop.id === TRUNK ? 'Room nine, the Mesa House' : npc ? `${npc.name} · ${npc.role}` : '';
         tabs = this.tabsHtml([
-          ['buy', 'Buy', -1],
-          ['sell', 'Sell', -1],
+          ['buy', this.shop.id === TRUNK ? 'In the trunk' : 'Buy', -1],
+          ['sell', this.shop.id === TRUNK ? 'In your bags' : 'Sell', -1],
           ...(this.shop.id === 'shop_gunsmith' ? [['fit', 'Fit gun', -1] as [string, string, number]] : []),
         ], this.shop.tab);
         html = this.shopHtml();
@@ -1689,6 +1716,9 @@ export class Panels {
 
   private itemCard(def: AnyItemDef, o: { count?: number; compare?: EquipSlot | null; price?: string; equippedIn?: EquipSlot }): string {
     const st = this.deps.state;
+    // (a gun Fitch has cut a name in goes by it)
+    const cut = def.type === 'weapon' ? nameOf(fittings(fittedGun(def, st.save))) : '';
+    if (cut) def = { ...def, name: `“${cut}” ${def.name}` };
     const lvl = reqLevel(def);
     const stats = statsOf(def, st);
     const both = o.compare && slotsFor(def).length === 2;
@@ -1752,19 +1782,17 @@ export class Panels {
     const st = this.deps.state;
     const bags = st.save.bags;
     if (this.selBag >= bags.length) this.selBag = -1;
-    let grid = '';
-    for (let i = 0; i < st.inv.capacity; i++) {
-      const s = bags[i];
-      const def = s ? getDef(s.id) : undefined;
-      if (s && def) {
-        grid += `<button type="button" class="slotb ${i === this.selBag ? 'on' : ''}" data-act="pick" data-arg="${i}" aria-label="${esc(def.name)}">${tile(def, { count: s.count, level: st.level })}</button>`;
-      } else grid += `<span class="slotb empty"><span class="it"></span></span>`;
-    }
-    for (let i = st.inv.capacity; i < bags.length; i++) {
-      const s = bags[i]!;
+    let [grid, small, n] = ['', '', 0];
+    bags.forEach((s, i) => {
       const def = getDef(s.id);
-      if (def) grid += `<button type="button" class="slotb over ${i === this.selBag ? 'on' : ''}" data-act="pick" data-arg="${i}">${tile(def, { count: s.count, level: st.level })}</button>`;
-    }
+      if (!def) return;
+      const free = roomless(s.id);
+      const cell = `<button type="button" class="slotb ${!free && n >= st.inv.capacity ? 'over' : ''} ${i === this.selBag ? 'on' : ''}" data-act="pick" data-arg="${i}" aria-label="${esc(def.name)}">${tile(def, { count: s.count, level: st.level })}</button>`;
+      if (free) small += cell;
+      else [grid, n] = [grid + cell, n + 1];
+    });
+    for (; n < st.inv.capacity; n++) grid += `<span class="slotb empty"><span class="it"></span></span>`;
+    if (small) grid += `<h5 class="pn-h">Takes no room</h5>${small}`;
     const used = st.inv.used;
     const cap = st.inv.capacity;
     const top = `<div class="bg-cap"><span class="lbl">Slots</span><b>${used}</b><span class="of">/ ${cap}</span><i class="bar"><i style="transform:scaleX(${Math.min(1, used / cap).toFixed(3)})"></i></i></div>${coin(
@@ -1824,7 +1852,7 @@ export class Panels {
         const text = l.emote ? `<i>${esc(l.text)}</i>` : esc(l.text);
         const tint = l.color ? ` style="color:${esc(l.color)}"` : '';
         const item = l.channel === 'loot' ? receipt(l.text, l.color) : undefined;
-        const picture = item ? tile(item) : l.channel === 'money' ? `<span class="it purse">${painting('coin-purse')}${icon('coin')}</span>` : '';
+        const picture = item ? tile(item) : l.channel === 'money' ? `<span class="it purse">${painting('coin-purse')}${icon('cash')}</span>` : '';
         return `<div class="row ct-row${l.forYou ? ' you' : ''}">${picture}<span class="rw-t">${who}<small${tint}>${text}</small></span></div>`;
       })
       .join('');
@@ -2049,6 +2077,7 @@ export class Panels {
   }
 
   private questsHtml(): string {
+    if (this.qTab === 'saving') return '';
     const ql = this.deps.quests;
     const st = this.deps.state;
     const list = this.qTab === 'active' ? [...ql.list('ready'), ...ql.list('active')] : ql.list(this.qTab);
@@ -2492,6 +2521,7 @@ export class Panels {
 
   private qtyMax(): number {
     const st = this.deps.state;
+    if (this.shop.id === TRUNK) return 1;
     const sel = this.shop.sel;
     if (!sel) return 1;
     if (this.shop.tab === 'buy') {
@@ -2527,7 +2557,45 @@ export class Panels {
       <div class="rows">${list || this.emptyHtml('hat', 'No gun in hand', 'Equip a gun, then bring it to Fitch.')}</div></div>`;
   }
 
+  /** The trunk in room nine: what is in it, what is in the bags, and a stack goes from the one to the other. */
+  private trunkHtml(): string {
+    const st = this.deps.state;
+    const out = this.shop.tab === 'buy';
+    const from = out ? inTrunk(st) : st.save.bags;
+    const list = from.map((s, i) => {
+      const def = getDef(s.id);
+      if (!def) return '';
+      const no = !out && !stowable(s.id);
+      return `<button type="button" class="row stk ${no ? 'locked' : ''} ${this.shop.sel === String(i) ? 'on' : ''}" data-act="stock" data-arg="${i}">${tile(def, { count: s.count })}<span class="rw-t"><b style="color:${RARITY_COLOR[def.rarity]}">${esc(def.name)}</b><small>${typeLine(def)}</small></span>${no ? '<span class="lv">Keep it by you</span>' : ''}</button>`;
+    }).join('') || (out ? this.emptyHtml('bags', 'An empty trunk', 'Put in what you want to keep and not carry.') : this.emptyHtml('bags', 'Empty saddlebags', 'Nothing to put in.'));
+    const s = this.shop.sel !== null ? from[Number(this.shop.sel)] : undefined;
+    const def = s && getDef(s.id);
+    const can = !!s && (out || stowable(s.id));
+    return this.split({
+      cls: 'shop',
+      top: `<div class="bg-cap"><span class="lbl">Trunk</span><b>${trunkUsed(st)}</b><span class="of">/ ${trunkRoom(st)}</span></div><div class="bg-cap"><span class="lbl">Bags</span><b>${st.inv.used}</b><span class="of">/ ${st.inv.capacity}</span></div>`,
+      list: `<div class="rows">${list}</div>`,
+      detail: s && def ? this.itemCard(def, { count: s.count, compare: targetSlot(def, st) }) : '',
+      key: s ? `t${this.shop.tab}${this.shop.sel}:${s.id}` : '',
+      foot: s && def ? `<button type="button" class="pb pri grow" data-act="${out ? 'buy' : 'sell'}" data-arg="${s.id}" ${can ? '' : 'disabled'}>${out ? 'Take it out' : can ? 'Put it in' : 'Keep it by you'}</button>` : '',
+      empty: this.emptyHtml('bags', 'Your trunk', out ? 'Pick something to take out.' : 'Pick something from your saddlebags to put in.'),
+    });
+  }
+
+  private moveTrunk(): void {
+    const st = this.deps.state;
+    const out = this.shop.tab === 'buy';
+    if (this.shop.sel === null) return;
+    const n = (out ? unstow : stow)(st, Number(this.shop.sel));
+    if (n) this.shop.sel = null;
+    this.deps.play(n ? 'loot' : 'ui_click');
+    if (!n) this.flash(out ? 'Your saddlebags are full' : 'The trunk is full', true);
+    else this.deps.requestSave?.();
+    this.render(false);
+  }
+
   private shopHtml(): string {
+    if (this.shop.id === TRUNK) return this.trunkHtml();
     const st = this.deps.state;
     const tab = this.shop.tab;
     if (tab === 'fit') return this.fitList();
@@ -2538,16 +2606,22 @@ export class Panels {
     const receipt = (n: number, unit: number) =>
       `<div class="receipt"><span>${n} × $${Math.abs(unit)}</span><b>$${st.money} → $${st.money + unit * n}</b></div>`;
     if (tab === 'buy') {
-      const stock = shopStock(this.shop.id, st.level, true, stageOf(st.save.quests));
-      for (const l of stock) {
+      const stock = shopStock(this.shop.id, st.level, true, stageOf(st.save.quests), st.save.flags);
+      const want = this.wants.shelf(this.shop.id, this.shop.sel);
+      if (want) [list, detail, foot, key] = [want.list, want.detail, want.foot, want.key];
+      // (Fitch's best stands at the head of the shelf with its price, and what is worse than the gun in hand at its foot)
+      const { glass, rest } = this.shop.id === 'shop_gunsmith' ? inOrder(st, stock) : { glass: [], rest: stock };
+      for (const l of [...glass, ...rest]) {
         const cant = l.price > st.money;
+        const shown = glass.includes(l);
+        if (glass.length && (l === glass[0] || l === rest[0])) list += `<h5 class="pn-h">${shown ? 'Under the glass' : 'On the rack'}</h5>`;
         list += `<button type="button" class="row stk ${l.locked ? 'locked' : ''} ${cant ? 'cant' : ''} ${this.shop.sel === l.id ? 'on' : ''}" data-act="stock" data-arg="${l.id}">${tile(l.def, {
           level: st.level,
-        })}<span class="rw-t"><b style="color:${RARITY_COLOR[l.def.rarity]}">${esc(l.def.name)}</b><small>${stockSummary(l.def, st)}</small></span>${
-          l.locked ? `<span class="lv">${icon('lock')}${l.wait ? 'Later' : `Lv ${l.level}`}</span>` : coin(l.price, cant ? 'bad' : '')
+        })}<span class="rw-t"><b style="color:${RARITY_COLOR[l.def.rarity]}">${esc(l.def.name)}</b><small>${stockSummary(l.def, st)}${shown && l.locked ? ` · Level ${l.level}` : ''}</small></span>${
+          l.locked && !shown ? `<span class="lv">${icon('lock')}${l.wait ? 'Later' : `Lv ${l.level}`}</span>` : coin(l.price, cant ? 'bad' : '')
         }</button>`;
       }
-      if (!stock.length) list = this.emptyHtml('coin', 'Sold out', 'Nothing for sale today.');
+      if (!stock.length && !list) list = this.emptyHtml('coin', 'Sold out', 'Nothing for sale today.');
       const line = stock.find((l) => l.id === this.shop.sel);
       if (line) {
         key = line.id;
@@ -2563,7 +2637,7 @@ export class Panels {
               ? 'Saddlebags full'
               : '';
         foot =
-          (why ? '' : receipt(n, -line.price)) + (stack ? this.stepper(n) : '') +
+          (why ? '' : receipt(n, -line.price)) + (stack ? this.stepper(n) : '') + this.wants.saveItem(line.id) +
           `<button type="button" class="pb pri grow" data-act="buy" ${why ? 'disabled' : ''}>${why || `Buy ${n > 1 ? `${n} ` : ''}· ${coin(total)}`}</button>`;
       }
     } else {
@@ -2606,6 +2680,7 @@ export class Panels {
   }
 
   private doBuy(): void {
+    if (this.shop.id === TRUNK) return this.moveTrunk();
     const st = this.deps.state;
     const id = this.shop.sel;
     if (!id) return;
@@ -2624,6 +2699,7 @@ export class Panels {
   }
 
   private doSell(): void {
+    if (this.shop.id === TRUNK) return this.moveTrunk();
     const st = this.deps.state;
     if (this.shop.sel === null) return;
     const i = Number(this.shop.sel);
@@ -2678,7 +2754,7 @@ export class Panels {
     return `<div class="set"><label>${label}</label><output>${out}</output><div class="sl" data-sl="${id}" tabindex="0" role="slider" aria-label="${label}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(v * 100)}" aria-valuetext="${out}" style="--v:${v.toFixed(3)}"><i></i><b></b></div></div>`;
   }
 
-  private toggle(id: 'invertY' | 'gyro' | 'fps', label: string, note = ''): string {
+  private toggle(id: 'invertY' | 'gyro' | 'fps' | 'bar', label: string, note = ''): string {
     const on = this.prefs[id];
     return `<button type="button" class="set tg ${on ? 'on' : ''}" data-act="toggle" data-arg="${id}" role="switch" aria-checked="${on}"><span><b>${label}</b>${note ? `<small>${note}</small>` : ''}</span><i></i></button>`;
   }
@@ -2697,6 +2773,7 @@ export class Panels {
       ${touch ? this.toggle('gyro', 'Gyro aim', 'Tilt the phone to fine-tune your aim') : ''}
       <h5 class="pn-h">Picture</h5>
       ${this.toggle('fps', 'Frame counter', 'Frames a second, in the corner')}
+      ${this.toggle('bar', 'Always show the moves', 'Off: they come when a foe does, or a key is pressed')}
       <h5 class="pn-h">Sound</h5>
       ${this.slider('master', 'Master volume', p.master, `${Math.round(p.master * 100)}%`)}
       ${this.slider('music', 'Music', p.music, `${Math.round(p.music * 100)}%`)}
@@ -2842,6 +2919,7 @@ export class Panels {
     s.invertY = p.invertY;
     s.gyro = p.gyro;
     this.deps.onFps?.(p.fps);
+    this.deps.onBar?.(p.bar);
     if (volumes) this.deps.onVolume?.(p.master, p.music, p.sfx, p.voice);
   }
 
@@ -2865,7 +2943,7 @@ export class Panels {
     const board = t.conv.npc === 'board';
     const name = t.aside?.name ?? (me ? 'You' : (who?.name ?? npc?.name ?? (board ? 'Bounty Board' : '')));
     const role = me ? '' : (who?.role ?? (board && s.k === 'line' ? (this.payrollSheet ? 'SILVER PAYROLL' : 'TODAY') : ''));
-    const trade = t.conv.shop ? `<button type="button" class="pb ghost sm" data-act="trade">${icon('coin')}<span>Trade</span></button>` : '';
+    const trade = t.conv.shop ? `<button type="button" class="pb ghost sm" data-act="trade">${icon('cash')}<span>Trade</span></button>` : '';
     let body = '';
     let acts = '';
     if (board && s.k === 'line') {
@@ -2879,12 +2957,13 @@ export class Panels {
         ? `<button type="button" class="poster" data-act="buy-car" data-arg="${i}" ${st.money < stage.price ? 'disabled' : ''}>
           <small>YOUR RAILWAY CAR · ${i + 1} / 5</small>${icon('train')}<strong>${stage.name}</strong>
           <span>${stage.note}</span><span>In hand $${st.money}</span><b>$${stage.price}</b></button>` : '';
-      body = `<div class="dl-card notices">${daily}${car}${jobs || (!daily && !car ? `<p>${esc(s.text)}</p>` : '')}</div>`;
+      const wants = this.wants.posters();
+      body = `<div class="dl-card notices">${daily}${car}${wants}${jobs || (!daily && !car && !wants ? `<p>${esc(s.text)}</p>` : '')}</div>`;
       acts = `<button type="button" class="pb pri grow" data-act="dlgnext">${jobs ? 'Read poster' : 'Done'}</button>`;
       const run = this.deps.payroll?.();
       if (run?.available && this.payrollSheet) {
         body = `<div class="dl-card notices">${PAYROLL.map((q, i) =>
-          `<button type="button" class="poster" data-act="run-take" data-arg="${i}"><small>PAYROLL</small>${icon('coin')}<strong>${q.name}</strong><span>${q.spots.length} guard${i ? 's' : ''} · Rear cars</span><span>Board at the Halt</span><b>$${q.pay}</b></button>`).join('')}</div>`;
+          `<button type="button" class="poster" data-act="run-take" data-arg="${i}"><small>PAYROLL</small>${icon('cash')}<strong>${q.name}</strong><span>${q.spots.length} guard${i ? 's' : ''} · Rear cars</span><span>Board at the Halt</span><b>$${q.pay}</b></button>`).join('')}</div>`;
         acts = '<button type="button" class="pb grow" data-act="run-list">Back to posters</button>';
       } else if (run?.available) {
         const label = run.active ? 'Call off run' : run.wait ? 'Payroll in ' + formatClock(run.wait) : 'Silver payroll';

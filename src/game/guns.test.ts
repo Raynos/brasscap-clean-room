@@ -131,6 +131,23 @@ describe('in the hand', () => {
     expect(first).toBeLessThan(DRAW_FIRE + 0.1);
   });
 
+  it('every click is a shot, also one made before the hammer is back', () => {
+    hold('rev_navy');
+    a.run(1);
+    const c = a.combat as Any;
+    let shots = 0;
+    const was = c.shoot;
+    c.shoot = (...x: Any[]) => (shots++, was.apply(c, x));
+    // (a click in 0.25 s, a shot in 0.4)
+    for (let i = 0; i < 3; i++) {
+      a.tap('attack');
+      a.run(0.25);
+    }
+    a.run(0.8);
+    c.shoot = was;
+    expect(shots).toBe(3);
+  });
+
   it('a reload broken off keeps what is home', () => {
     hold('lever_express');
     a.run(0.8);
@@ -147,6 +164,32 @@ describe('in the hand', () => {
     a.run(0.1);
     expect(c.loading).toBeNull();
     expect(c.clips.lever_express).toBe(n - 1);
+  });
+
+  it('asked to aim while the guns are open, they come up when they are shut', () => {
+    hold('rev_navy');
+    a.run(1);
+    const c = a.combat as Any;
+    c.clips.rev_navy = 1;
+    a.tap('reload');
+    a.run(0.2);
+    a.tap('aim');
+    a.run(0.1);
+    expect(c.loading).not.toBeNull();
+    expect(c.adsOn).toBe(false);
+    a.run(4);
+    expect(c.loading).toBeNull();
+    expect(c.adsOn).toBe(true);
+    // (and a second click in that time takes it back)
+    c.adsOn = false;
+    c.clips.rev_navy = 1;
+    a.tap('reload');
+    a.run(0.2);
+    a.tap('aim');
+    a.run(0.1);
+    a.tap('aim');
+    a.run(4);
+    expect(c.adsOn).toBe(false);
   });
 
   it('left alone the aim comes home after a string; fought, it stays put through it', () => {

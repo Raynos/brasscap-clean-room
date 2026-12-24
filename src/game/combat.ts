@@ -162,12 +162,18 @@ export class Combat implements System {
   private vm: Viewmodel;
   private readonly cycle = new GunCycle();
   private clips: Record<string, number> = {};
+  /** Every chamber full, and whatever was being loaded is home: a contest begins. */
+  refill(): void {
+    this.clips = {};
+    this.loading = null;
+  }
   private fireCd = 0;
   private bloom = 0;
   /** A reload under way: the plan of it, seconds into it, and rounds already home. */
   private loading: { plan: Reload; t: number; home: number; from: number } | null = null;
   private climb = new Climb();
   private adsOn = false;
+  private aimNext = false;
   private snapT = 0;
   private assist: Mob | null = null;
   // --- skills & tools
@@ -407,7 +413,7 @@ export class Combat implements System {
     this.loading = null;
     this.climb.clear();
     this.vm.cancelReload();
-    this.adsOn = false;
+    this.adsOn = this.aimNext = false;
     this.burst = null;
     bus.emit('sfx', { name: s === 'gun' ? 'draw' : 'holster' });
     this.refreshHands(true);
@@ -492,7 +498,7 @@ export class Combat implements System {
     if (gunOut && w) this.updateGun(dt, w, busy);
     else {
       cam.adsTarget = 0;
-      this.adsOn = false;
+      this.adsOn = this.aimNext = false;
       input.setLookScale(1);
       if (w && !riding) this.updateMelee(dt, w, busy);
     }
@@ -936,8 +942,16 @@ export class Combat implements System {
     // ---- aim down sights: a click or a tap toggles it (the camera rule); a pad's trigger is held
     if (input.device !== 'pad') {
       if (input.pressed('aim')) {
-        this.adsOn = !this.adsOn;
-        if (this.adsOn) this.snapT = 0.2;
+        // (asked for with the guns open: they come up as soon as they are shut. It was ignored, and nothing said so)
+        if (this.loading) this.aimNext = !this.aimNext;
+        else {
+          this.adsOn = !this.adsOn;
+          if (this.adsOn) this.snapT = 0.2;
+        }
+      } else if (this.aimNext && !this.loading && !busy) {
+        this.aimNext = false;
+        this.adsOn = true;
+        this.snapT = 0.2;
       }
     } else {
       const on = input.down('aim');
@@ -1041,9 +1055,10 @@ export class Combat implements System {
 
     // ---- trigger
     const auto = w.cls === 'revolvers';
-    if (input.pressed('attack') && !this.vm.ready) this.kept = BUFFER;
+    // (a click before the hammer is back is that shot, a moment later: it was thrown away, and one click in three did nothing)
+    if (input.pressed('attack') && (!this.vm.ready || this.fireCd > 0)) this.kept = BUFFER;
     this.kept -= dt;
-    const kept = this.kept > 0 && this.vm.ready;
+    const kept = this.kept > 0 && this.vm.ready && this.fireCd <= 0;
     if (kept) this.kept = 0;
     const want = this.eye ? false : kept || auto ? kept || input.down('attack') : input.pressed('attack') || (input.down('attack') && this.fireCd < -TRIGGER_REPEAT);
     const interval = 60 / ((w.rpm ?? 120) * (this.rapidT > 0 ? SKILL.lever_rapid!.params.rpmMult! : 1));
@@ -1374,6 +1389,7 @@ export class Combat implements System {
   }
 
   // ================================================================ tonic, dynamite
+  private noStickT = 0;
   private noTonicT = 0;
   private updateTools(dt: number, busy: boolean): void {
     const g = this.game;
@@ -1397,6 +1413,10 @@ export class Combat implements System {
     const thrown = st.weapon('thrown');
     const range = g.extras?.activities?.powder;
     if (!this.cook) {
+      if (!thrown && input.pressed('dynamite') && !busy && g.time > this.noStickT) {
+        bus.emit('toast', { text: 'No dynamite to throw', kind: 'warn' });
+        this.noStickT = g.time + 4;
+      }
       if (thrown && input.pressed('dynamite') && !busy && this.throwCd <= 0) {
         if (!(range?.sticks ?? st.inv.count(DYNAMITE_ITEM))) {
           bus.emit('toast', { text: 'Out of dynamite', kind: 'warn' });

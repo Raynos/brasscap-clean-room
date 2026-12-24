@@ -17,7 +17,7 @@ describe('the opening', () => {
     const train = {riding:car,vehicles:[null,null,car],path:{length:900},s:70,
       toLocal: (_v:unknown,_p:unknown,out:{y:number;z:number}) => Object.assign(out,{y,z:0})};
     const opening: Opening = Object.assign(Object.create(Opening.prototype), {
-      on:true,waitingFrom:null,t:20,wasZ:0,gain:0,mouth:100,
+      on:true,walked:true,fighters:[],waitingFrom:null,t:20,wasZ:0,gain:0,mouth:100,
       g:{player:{},rpg:{},state:{save:{hp:10},maxHp:10},train},
       st:{director:{},page:{hint,hush},bark,keyName:()=> 'Roll now'},
       weather() {}, lamplight() {}, behind() {}, fall() {},
@@ -52,7 +52,7 @@ describe('the opening', () => {
     const hush = vi.fn(), hint = vi.fn();
     const car = { model: { kind:'flatcar' } };
     const opening: Opening = Object.assign(Object.create(Opening.prototype), {
-      on:true, through:true, waitingFrom:null, stopped:1, t:20, tellAt:0, gain:0, wasZ:2,
+      on:true, walked:true, fighters:[], through:true, waitingFrom:null, stopped:1, t:20, tellAt:0, gain:0, wasZ:2,
       g: { player:{}, rpg:{climbOffered:true}, state:{save:{hp:10},maxHp:10},
         train:{riding:car, vehicles:[null,null,null,car], toLocal:()=>({z:2})} },
       st: { director:{}, page:{names,hush,hint} },
@@ -73,7 +73,7 @@ describe('the opening', () => {
         player: { pos }, gfx: { camera: { position: { copy } } }, cam: { cutArm }, terrain: {}, mobs: { spawn() {} },
         hud: { root: { classList: {contains: () => true} } },
       },
-      st: { signal() {}, page: { black, hint() {} }, later, cast: { bring: () => ({ at: () => ({ anim: { play() {} } }) }) } },
+      st: { signal() {}, keyName: () => 'Walk', page: { black, hint() {} }, later, bringFirst: async () => {}, cast: { bring: () => ({ at: () => ({ anim: { play() {} } }) }) } },
       put() {}, hang() {}, storm() {},
     });
     opening.start(mode);

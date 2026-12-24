@@ -109,6 +109,7 @@ describe('objectives', () => {
     log.accept('k');
     kill('rattler');
     expect(log.view('k')!.objectives[0]!.count).toBe(0);
+    expect([log.counting('coyote'), log.counting('rattler')]).toEqual([true, false]);
     kill('coyote');
     kill('ghost_coyote');
     expect(log.view('k')!.current).toBe(1);
@@ -294,22 +295,22 @@ describe('turn-in, rewards and scripts', () => {
   it('full bags never block a hand-in: the reward is held and arrives when there is room', () => {
     const st = stateAt(1);
     st.inv.capacity = st.inv.used;
-    const log = new QuestLog(st, [base({ id: 't', objectives: [{ type: 'interact', id: 'x', text: 'x' }], rewards: { xp: 1, money: 0, items: [{ id: 'lever_brass', count: 1 }, { id: 'coyote_pelt', count: 2 }] } })]);
+    const log = new QuestLog(st, [base({ id: 't', objectives: [{ type: 'interact', id: 'x', text: 'x' }], rewards: { xp: 1, money: 0, items: [{ id: 'lever_brass', count: 1 }, { id: 'dynamite_stick', count: 2 }] } })]);
     log.accept('t');
     bus.emit('interact', { id: 'x', kind: 'x' });
     expect(log.turnIn('t')).toBe(true);
     expect(log.view('t')!.state).toBe('done');
     expect(emitted('toast').some((t) => t.kind === 'warn')).toBe(true);
-    expect(st.owed()).toEqual([{ id: 'lever_brass', count: 1 }, { id: 'coyote_pelt', count: 2 }]);
+    expect(st.owed()).toEqual([{ id: 'lever_brass', count: 1 }, { id: 'dynamite_stick', count: 2 }]);
     // held in the save, so a reload keeps it
     expect(st.save.flags['owed:lever_brass']).toBe(1);
     st.inv.capacity += 1;
     st.update(1);
     expect(st.inv.count('lever_brass')).toBe(1);
-    expect(st.owed()).toEqual([{ id: 'coyote_pelt', count: 2 }]);
+    expect(st.owed()).toEqual([{ id: 'dynamite_stick', count: 2 }]);
     st.inv.capacity += 1;
     st.update(1);
-    expect(st.inv.count('coyote_pelt')).toBe(2);
+    expect(st.inv.count('dynamite_stick')).toBe(2);
     expect(st.owed()).toEqual([]);
   });
 

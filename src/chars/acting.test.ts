@@ -138,6 +138,24 @@ it('returns the hat to its band after every cut and bows when there is no hat bo
   expect(a.acting!.marks.hat).toBeUndefined();
 });
 
+it('takes the hat down in front of the face, the crown away from the chest', async()=>{
+  // (Wicks drew it through his own head, and the crown went into his shirt)
+  const h=await actor('wicks'), a=new HumanAnim(h);
+  const hat=h.rig.bones[h.rig.index.hat], head=h.rig.bones[B.head], p=new Vector3(), c=new Vector3();
+  for(const name of HATS){
+    a.play(name);a.update(0);
+    for(let t=1.7;t<4;t+=.05){
+      a.scrub(name,t/4);a.update(0);h.root.updateMatrixWorld(true);
+      head.localToWorld(c.set(0,.1,.02));
+      let near=9;
+      for(let i=0;i<16;i++) near=Math.min(near,hat.localToWorld(p.set(Math.cos(i*Math.PI/8)*.14,0,Math.sin(i*Math.PI/8)*.16)).distanceTo(c));
+      expect(near,name+' '+t).toBeGreaterThan(.075);
+    }
+    expect(hat.localToWorld(p.set(0,.1,0)).z-hat.getWorldPosition(c).z,name).toBeGreaterThan(.06);
+    a.stopAll();
+  }
+});
+
 it('gives every crew member a tag and keeps the last empty line open for the player', async()=>{
   const h=await actor('drifter'),a=new HumanAnim(h);
   const events:string[]=[];
@@ -282,3 +300,27 @@ it('leaves the coffee pot behind from Steady until the gun is put away', async (
   a.weapon = null;
   expect(frame()).toBeGreaterThan(.9);
 });
+
+it('Ada holds the small book by its two edges all the time she reads from it, clear of herself', async()=>{
+  const { W } = await import('../story/props/count-things');
+  const h=await actor('larkin'),a=new HumanAnim(h);
+  a.loose=1;
+  a.play('ada_read');
+  const p=new Vector3(),chest=new Vector3();
+  for(const u of [.02,.2,.35,.5,.65,.8,.95]) {
+    a.scrub('ada_read',u);a.update(0);
+    h.root.updateMatrixWorld(true);
+    const book=a.acting!.marks.book;
+    for(const [side,sign] of [['handL',1],['handR',-1]] as const) {
+      const fist=h.sockets[side].children.find((c)=>c.type==='Object3D')!;
+      book.worldToLocal(fist.getWorldPosition(p));
+      expect(p.x*sign,`${side} at ${u}`).toBeGreaterThan(W-.005);
+      expect(p.x*sign,`${side} at ${u}`).toBeLessThan(W+.03);
+      expect(Math.abs(p.y),`${side} at ${u}`).toBeLessThan(.08);
+    }
+    // (the lower edge of it is well out from the breastbone)
+    h.rig.bones[B.chest].getWorldPosition(chest);
+    book.localToWorld(p.set(0,-.086,0));
+    expect(p.z-chest.z,`${u}`).toBeGreaterThan(.2);
+  }
+},60000);

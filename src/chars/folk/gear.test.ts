@@ -1,4 +1,5 @@
 // Everything a drifter can wear maps to something that ships, in its own colours, inside the budget.
+import { LONG_COAT } from '../../game/data/wants';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GEAR } from '../../game/data/gear';
@@ -20,7 +21,7 @@ describe('worn gear', () => {
   });
 
   it('names nothing that is not in the catalogue', () => {
-    const known = new Set(clothes.flatMap((d) => [d.id, d.look]));
+    const known = new Set([LONG_COAT, ...clothes.flatMap((d) => [d.id, d.look])]);
     expect(Object.keys(OUTFITS).filter((k) => !known.has(k))).toEqual([]);
   });
 

@@ -6,27 +6,34 @@ said here, and then one more run goes from the start on that code without a
 stop. The bot plays with real inputs, on GitHub's machines, with no picture:
 what it proves is that the game can be finished, not how it looks.
 
-**No finish yet.**
+**Two finishes, each in two legs with a mend in between. None yet in one run on
+one code.**
 
 ## The runs
 
-| Drifter | fps | Quests done | Min | Deaths | Unstuck | Now (24 Dec, 03:15) |
+| Drifter | fps | Quests done | Min | Deaths | Unstuck | State (24 Dec, 04:00) |
 |---|---|---|---|---|---|---|
-| 0 | 60 | 1-10 | 73 | 0 | 0 | in 11, playing |
-| 2 | 120 | 1-7 | 70 | 0 | 0 | in 8, playing |
-| 1 | 120 | 1-11 | 130 | 2 | 0 | 12 again, leg 2 |
-| 1, copy | 120 | 1-11 | 88 | 2 | 0 | in 12, playing |
-| 0, fresh | 60 | 1-4 | 15 | 0 | 0 | in 5, playing |
-| 1, fresh | 120 | 1-4 | 15 | 0 | 0 | in 5, playing |
+| 1 | 120 | 1-13, the end | 132 | 3 | 0 | two legs, two codes |
+| 0 | 60 | 1-13, the end | 99 | 2 | 0 | two legs, two codes |
+| 2 | 120 | 1-10 | - | 2 | 0 | in 11, playing |
+| 0, fresh | 60 | 1-8 | 42 | 0 | 2 | in 9; does not count |
+| 1, fresh | 120 | 1-4 | 20 | 0 | 0 | stopped in 5 (the bot) |
+| 1, again | 120 | - | - | - | - | from a new game, 0360dc79 |
 | 0 | 60 | 1-9 | 108 | 8 | 2 | stopped in 10 (the bot) |
 | 2 | 60 | 1-8 | 72 | 5 | 1 | stopped in 9 |
 | 0 | 120 | 1-8 | 67 | 3 | 1 | stopped in 9 |
 
-The two marked "fresh" began from a new game on fb423993, with every mend up to
-the ladder at Ma Hobb's wharf. The others took newer code from leg to leg:
-drifter 1 changed code inside quest 12 (63e139f8, then a7551e73), 2 at 120
-inside quest 6 (then d7aeacc9). "1, copy" goes on from drifter 1's save after
-quest 7. Drifter 0 at 60 with no death began on 51f795c9 and is still on it.
+**The first finish: drifter 1 at 120 frames**, 2 h 12 min of play, level 20,
+3 deaths (a bruiser in quest 6, a claim jumper in 10, the Queen in 13), never
+Unstuck. **The second: drifter 0 at 60**, 1 h 39 min, 2 deaths, both by the
+Queen, never Unstuck. Each is two legs: both stood before the same old wyrm in
+quest 12 (63e139f8 and 51f795c9), which would not come up, and went on from
+their own save on the mended game (a7551e73 and 68b7b3e6). The minutes lost at
+the wyrm are not counted. One run on one code, from the start to the end, is
+still to come: it starts on the code of release 3.
+
+The two marked "fresh" began from a new game on fb423993. Drifter 2 at 120
+changed code inside quest 6 (to d7aeacc9) and has been on one code since.
 
 Five earlier runs (efd4ae13, 5931a413) were stopped in quest 5 or 6: two by
 hand, for a newer code, and one by the Deacon (three deaths; the bot stood
@@ -41,7 +48,9 @@ What stopped the others:
 | Quest 9 | Off Ma Hobb's wharf: no way back up | the game |
 | Quest 10 | Asked for a step already done | the bot |
 | Quest 12 | A silverback in the rock over its tunnel | the game |
-| Quest 12 | Crowe, with no medicine: 7 and 12 deaths | open |
+| Quest 12 | Crowe, with no medicine: 7 and 12 deaths | the fights lane |
+| Quest 5 | A foe on the stair right overhead: 900 s | the bot |
+| Quest 7 | In the river: Unstuck; foes walked on its bed | both |
 | Quest 9 | A foe 1.6 m off behind a thin wall | the bot |
 
 ## Each quest alone, from its own save (8444657e, before the mends)
@@ -83,5 +92,10 @@ The same again on 853ea7a8 (9 also on 74c42918):
 | Quest 6: the three wyrms lie clear of the bank | 527484ec |
 | Quest 9: a ladder beside Ma Hobb's wharf | fb423993 |
 | Ledges one falls to, and is put back on | 279b145b |
+| Two more ladders, at the river's ends | a9471f05 |
+| The river bears the foes: 15 counted ones could | 616cccaf |
+| go along its bed, unseen | |
+| The arrow: ropes, river ladders, holes, hatches | 507dcc8b |
+| Boots on the drawn roof of a car, to its edge | 7453db48 |
 | The bot: a step done while it shopped | d7aeacc9 |
 | The bot: Crowe's last runs, medicine, walls | fb423993 |

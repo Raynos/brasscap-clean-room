@@ -19,6 +19,7 @@ import {
   countPoster,
   countsFor,
   DAILY_DUNGEONS,
+  dailyOpen,
   dailyPosters,
   dayKey,
   dungeonPaidKey,
@@ -73,6 +74,13 @@ export class Daily {
     return reopensToday(s, this.flags);
   }
 
+  /** Is the day's run of a stronghold the story has won open: do its foes stand there again? */
+  open(dungeonId: string): boolean {
+    this.today();
+    const d = DAILY_DUNGEONS.find((x) => x.id === dungeonId);
+    return !!d && dailyOpen(this.flags, d);
+  }
+
   /** For the spawner: the rule over a camp's foes right now (a daily dungeon the story has cleared), or null. */
   ruleOverCamp(camp: string | undefined): DungeonRule | null {
     this.today();
@@ -85,7 +93,8 @@ export class Daily {
     for (const p of this.posters()) {
       if (!countsFor(p, defId, look, camp) || posterCount(this.flags, p) >= p.need) continue;
       const n = countPoster(this.flags, p);
-      bus.emit('toast', { text: n >= p.need ? `${p.name}: done. The board pays.` : `${p.name} ${n}/${p.need}`, kind: 'quest' });
+      if (n >= p.need) bus.emit('toast', { text: `${p.name}: done. The board pays.`, kind: 'quest' });
+      else if (!this.game.rpg.quests.counting(defId)) bus.emit('toast', { text: `${p.name} ${n}/${p.need}`, kind: 'quest' });
     }
     const dg = DAILY_DUNGEONS.find((d) => d.boss === defId);
     if (dg && claimDungeon(this.flags, dg.id)) {

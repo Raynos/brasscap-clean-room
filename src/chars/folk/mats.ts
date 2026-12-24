@@ -6,12 +6,13 @@ import * as THREE from 'three/webgpu';
 import {
   Fn, If, abs, atan, min, attribute, cameraPosition, cameraWorldMatrix, clamp, cross, dFdx, dFdy, diffuseColor, dot, faceDirection, float, floor, fract, fwidth, length, max, mix, mx_noise_float,
   normalLocal, normalView, normalViewGeometry, normalWorld, normalize, positionGeometry, positionLocal, positionView, positionViewDirection, positionWorld, pow, reflect, screenCoordinate, select, sin, smoothstep, sqrt,
-  step, texture, transformNormalToView, uniform, uv, varying, vec2, vec3, vec4,
+  step, texture, transformNormalToView, uniform, uniformArray, uv, varying, vec2, vec3, vec4,
 } from 'three/tsl';
 import { air, skyCol } from '../../base/air';
 import { skyVis } from '../../base/light';
 import { keyFall, keyRim } from '../../base/rim';
 import { keyHandles } from '../../render/key';
+import { ROW } from '../../render/crowd';
 import { fabric } from './grain';
 
 /** A number, colour or picture of whoever is being drawn: `start` is only what the program is written with. */
@@ -419,6 +420,8 @@ class WearMaterial extends THREE.MeshPhysicalNodeMaterial {
 export function wearMaterial(file, mine, opts = {}) {
   const { info } = file;
   const m = new WearMaterial({ side: opts.side ?? THREE.DoubleSide });
+  // (painted scrollwork and flat planes are sums the crowd's program has not got)
+  if (opts.caster && !info.planes && !info.braid && !info.print) m.crowd = PLAIN;
   return like(`wear ${!!info.planes} ${!!info.braid} ${!!info.print} ${!!opts.caster}`, m, mine, (h) => writeWear(info, h, opts));
 }
 function writeWear(info, h, opts) {
@@ -449,16 +452,16 @@ function writeWear(info, h, opts) {
   // sun and dust: paler where it rubs, darker in the weave
   let cc = lin.mul(g.b.sub(0.5).mul(0.55).mul(near).add(1)).mul(blot.mul(0.13).add(1));
   cc = mix(cc, cc.mul(0.55).add(vec3(0.16, 0.075, 0.04).mul(0.55)), clamp(worn.add(blot.mul(0.3).mul(worn)), 0, 0.8));
-  // water in the cloth: darker, and it shines
+  // water in the cloth: darker, and it shines a little, in patches (all over and as smooth as a hide's, wet wool was a rubber suit)
   const line = h.uWet.mul(1.95).sub(0.3);
   const wet = smoothstep(line.sub(0.22), line.add(0.12), at.y.add(blot.mul(0.07))).oneMinus().mul(smoothstep(0, 0.06, h.uWet)).mul(metal.oneMinus()).toVar();
   cc = cc.mul(wet.mul(-0.52).add(1));
   // (the evening sun is fierce: cloth is dyed darker than the painting so that it lands on the painting)
   // (a lining is darker than the cloth it lines)
   m.colorNode = cc.mul(h.uTint).mul(keyFall(h.uKeyDir, h.uKeyCol)).mul(mix(faceDirection.mul(0.14).add(0.46), float(1), metal));
-  m.roughnessNode = mix(clamp(rough.add(g.b.sub(0.5).mul(-0.25)), 0.12, 1), float(0.3), wet.mul(0.85));
+  m.roughnessNode = mix(clamp(rough.add(g.b.sub(0.5).mul(-0.25)), 0.12, 1), smoothstep(0.55, 0.85, rough).mul(blot.mul(-0.12).add(0.3)).add(0.32), wet.mul(0.85));
   m.metalnessNode = metal;
-  m.specularIntensityNode = mix(sky.mul(wet.mul(0.5).add(0.5)), float(1), metal);
+  m.specularIntensityNode = mix(sky.mul(wet.mul(0.25).add(0.5)), float(1), metal);
   m.aoNode = sky;
   const slope = g.rg.sub(0.5).mul(1.1).mul(near).mul(info.planes ? 0 : 1);
   m.normalNode = Fn(() => {
@@ -476,7 +479,7 @@ function writeWear(info, h, opts) {
   const Rv = reflect(normalize(positionWorld.sub(cameraPosition)), normalWorld);
   const mirror = mix(air.groundCol, skyCol(vec3(Rv.x, max(Rv.y, 0.02), Rv.z)), smoothstep(-0.2, 0.2, Rv.y)).mul(cc).mul(metal).mul(skyVis.mul(0.8).add(0.12)).mul(sky);
   m.emissiveNode = mix(mirror.add(edgeOn(h, sky, cc.mul(h.uTint).mul(0.6))), h.uFlashCol.mul(edge.mul(0.9).add(0.015)), h.uFlash);
-  m.wear = new WearLight(opts.dyes ? () => float(1) : kept(h, { brim: 0.85, head: 0.8 }), smoothstep(0.75, 1, rough));
+  m.wear = new WearLight(opts.dyes || opts.bare ? () => float(1) : kept(h, { brim: 0.85, head: 0.8 }), smoothstep(0.75, 1, rough));
   // (a shadow is cast by a plainer body than the one it falls on: drawn in by a centimetre, it leaves no blotches there)
   // (and by three where the hair is: the plain body's is a thicker cap, and put her own silver locks in the dark)
   if (opts.caster) {
@@ -516,5 +519,18 @@ export function foeMaterial(dyes, caster = false) {
   for (const n of ['colorNode', 'roughnessNode', 'metalnessNode', 'specularIntensityNode', 'aoNode', 'normalNode', 'emissiveNode', 'castShadowPositionNode', 'wear']) m[n] = first[n];
   h.uOpacity.node = first.faint;
   m.uniforms = h;
+  if (caster) m.crowd = DYED;
+  return m;
+}
+const DYED = { dyes: DYES }, PLAIN = { dyes: [] };
+
+/** The one material of all who are drawn together far off (render/crowd.ts). `rows`: ROW fours for each place, `each`: bones a
+ *  body has. The sums are everybody's own; only where a person's numbers come from is different, and no hat's shade is reckoned. */
+export function crowdMaterial(rows, each) {
+  const all = uniformArray(rows, 'vec4');
+  const place = varying(float(attribute('skinIndex', 'uvec4').x).div(each).floor()).setInterpolation('flat').add(0.5).toInt().mul(ROW);
+  const a = all.element(place), b = all.element(place.add(1)), c = all.element(place.add(2));
+  const m = writeWear({}, { uTint: a.xyz, uFlash: a.w, uFlashCol: vec3(3, 1.9, 1.1), uWet: b.w, uKeyDir: b.xyz, uKeyCol: c.xyz }, { bare: true });
+  m.name = 'crowd';
   return m;
 }

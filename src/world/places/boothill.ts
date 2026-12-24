@@ -19,7 +19,8 @@ import { mbox, quad, tbox, type V3 } from '../props/joinery';
 import * as THREE from 'three';
 import type { MeshBuilder } from '../../chars/build';
 import { mixCol, shade, type Col } from '../../chars/build';
-import { fbm2, hash1, hash2, noise2 } from '../../core/noise';
+import { fbm2, hash1, hash2, noise2, Rng } from '../../core/noise';
+import { bedColour, rock } from '../props/nature';
 import { GROUPS_WORLD } from '../../physics/physics';
 import { CELL, type Dresser } from '../dress';
 import { crag } from './crag';
@@ -188,18 +189,29 @@ const WAX: Col = 0xe6dabd;
 
 // ---------------------------------------------------------------- small parts
 
-/** A low faceted grave mound running along local +z from z0 to z1 (6 tris). */
+/**
+ * A grave mound along local +z from z0 to z1: earth thrown up by the spade, higher at the head, no side of it a plane
+ * (40 tris). (It was a tent of six triangles in one flat brown, the one plain thing on ground with grit in it.)
+ */
 function mound(m: MeshBuilder, z0: number, z1: number, w: number, h: number, col: Col): void {
-  const a = m.vert(-w, -0.05, z0, shade(col, 0.85), 0);
-  const b = m.vert(w, -0.05, z0, shade(col, 0.85), 0);
-  const c = m.vert(w, -0.05, z1, shade(col, 0.8), 0);
-  const d = m.vert(-w, -0.05, z1, shade(col, 0.8), 0);
-  const r0 = m.vert(0, h, z0 + 0.35, shade(col, 1.08), 0);
-  const r1 = m.vert(0, h * 0.9, z1 - 0.35, col, 0);
-  m.tri(a, r0, b); // head
-  m.tri(c, r1, d); // foot
-  m.quadI(b, r0, r1, c); // +x slope
-  m.quadI(d, r1, r0, a); // -x slope
+  const wob = (i: number): number => hash1(i * 5.7 + w * 91 + h * 37) - 0.5;
+  m.grainPush(4);
+  const rings = [0, 0.14, 0.42, 0.74, 0.93].map((t, i) => {
+    const full = [0.5, 0.94, 1, 0.9, 0.5][i]!;
+    const top = [0.3, 0.96, 1.06, 0.88, 0.3][i]!;
+    const z = z0 + (z1 - z0) * t;
+    return [-1, -0.62, -0.08, 0.6, 1].map((u, k) => {
+      const lift = [-0.05, 0.6, 1, 0.64, -0.05][k]!;
+      const y = lift < 0 ? lift : h * lift * top * (1 + 0.3 * wob(i * 5 + k));
+      return m.vert(w * full * (u + 0.16 * wob(i * 7 + k + 40)), y, z + 0.1 * wob(i * 3 + k + 80), shade(col, (lift < 0 ? 0.82 : 0.95 + 0.12 * lift) + 0.08 * wob(i + k * 11)), 0);
+    });
+  });
+  const end = m.vert(0, -0.05, z1, shade(col, 0.8), 0);
+  const head = m.vert(0, -0.05, z0 - 0.06, shade(col, 0.82), 0);
+  for (let i = 1; i < rings.length; i++) for (let k = 1; k < 5; k++) m.quadI(rings[i - 1]![k]!, rings[i - 1]![k - 1]!, rings[i]![k - 1]!, rings[i]![k]!);
+  const [a, b] = [rings[0]!, rings[rings.length - 1]!];
+  for (let k = 1; k < 5; k++) m.tri(a[k - 1]!, a[k]!, head).tri(b[k]!, b[k - 1]!, end);
+  m.grainPop();
 }
 
 /** A plank cross, base at the origin, facing +z (24 tris). */
@@ -971,7 +983,13 @@ function sowTheDead(d: Dresser, keep: KeepOut[]): void {
     if (pathDist(x, z) < 3 || cleared(x, z, 1.5)) continue;
     const y = Math.min(d.ground.heightAt(x, z), under(x, z, 0.8 * s) + 0.2 * high);
     if (y > 262 || y < 248) continue;
-    d.put(i % 3 === 0 ? 'boulder_c' : i % 3 === 1 ? 'boulder_a' : 'boulder_b', x, y - 0.3, z, rnd(i * 2.3) * 6.28, s, 0.85 + 0.25 * rnd(i * 9.1));
+    const tone = 0.85 + 0.25 * rnd(i * 9.1);
+    // (the big ones at their own size: a small one drawn three times as large had its cracks and beds three times as wide)
+    if (s > 1.5) {
+      const c = bedColour(y + 4);
+      const [w, h, l] = i % 3 === 0 ? [0.74, 1.12, 0.78] : i % 3 === 1 ? [0.92, 0.84, 0.74] : [1.2, 0.6, 0.9];
+      d.place(x, z, rnd(i * 2.3) * 6.28, (m) => rock(m, new Rng(700 + i), w * s, h * s, l * s, [c[0] * 0.92 * tone, c[1] * 0.68 * tone, c[2] * 0.62 * tone], { style: 'block' }), y - 0.3);
+    } else d.put(i % 3 === 0 ? 'boulder_c' : i % 3 === 1 ? 'boulder_a' : 'boulder_b', x, y - 0.3, z, rnd(i * 2.3) * 6.28, s, tone);
     if (s > 1.5) d.post(x, y - 0.3, z, 0.55 * s, 0.8 * s);
   }
   // the dead cottonwoods: a broken ring where the full rows end, a few among them
@@ -1732,9 +1750,8 @@ function buildMissionGate(d: Dresser): void {
       d.lamps.push({ pos: m.xf(2.75, 1.5, 0.6), color: 0xffa040, radius: 9, flicker: 0.24 });
       candles(m, -2.4, 0.02, 0.3, 4, 63, 0.3, 0.14);
 
-      // ---- the warning
+      // ---- the board, and what it says (won.ts, once the Mission is won)
       m.box(-2.75, 2.05, 0.06, 1.74, 0.62, 0.05, DARKWOOD, 0);
-      d.sign(m, 'Turn back', -2.75, 2.05, 0.09, 1.66, 0.54, { bg: '#d9cdb0', ink: '#6a1a14', border: '#3a2a20', sub: 'The bell tolls for the Deacon now' });
       for (const sx of [-1, 1]) m.box(-2.75 + sx * 0.76, 2.26, 0.12, 0.04, 0.04, 0.03, IRON, 0.5);
       // the cross's lost arm, where it landed
       m.push().translate(1.1, 0.12, 2.3).rotate(0.2, 0.8, 0.1);
@@ -1743,6 +1760,7 @@ function buildMissionGate(d: Dresser): void {
     },
     T,
   );
+  d.staged('mission-held', () => d.place(GX, GZ, YAW, (m) => d.sign(m, 'Turn back', -2.75, 2.05, 0.09, 1.66, 0.54, { bg: '#d9cdb0', ink: '#6a1a14', border: '#3a2a20', sub: 'The bell tolls for the Deacon now' }), T));
   // piers, the wall over the arch, the terrace, the hanging leaf
   for (const sx of [-1, 1]) d.solid(GX, GZ, YAW, T, sx * 2.75, 2.2, ZC, 0.95, 3.8, TH / 2);
   d.solid(GX, GZ, YAW, T, 0, 6.6, ZC, HALF, 1.6, TH / 2);
