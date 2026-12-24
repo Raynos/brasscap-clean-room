@@ -237,7 +237,8 @@ export class Game {
       const { fields, rock, exact } = g.terrain.prime(entry.answer.then(a => a.what === 'new' && !flags.has('opening')));
       line = import('../world/ride-world');
       void line.catch(() => {}); // (asked for again where it is needed)
-      ahead = Promise.allSettled([starting, lamps, rock, line, bodies]);
+      // (and first of all the rest of the rock beside the line, which the train slows down without)
+      ahead = Promise.allSettled([starting, lamps, rock, line, bodies]).then(() => g.terrain.askTrack?.());
       void fields.then(() => performance.mark('boot:fields'), () => {}); // (load() reports errors)
       surveyed = ahead.then(exact);
       void surveyed.catch(() => {});

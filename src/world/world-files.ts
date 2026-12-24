@@ -55,6 +55,8 @@ interface Ground {
   buffers: Buffers;
   chunks: Chunk[];
   track?: () => Promise<Chunk[]>;
+  /** Fetch what `track` unpacks, ahead of it. */
+  askTrack?: () => Promise<unknown>;
   remainder?: () => Promise<Chunk[]>;
 }
 
@@ -152,21 +154,23 @@ export async function loadGround(
         const chunks = near.filter((_, i) => mask[i]);
         const rest = near.filter((_, i) => !mask[i]);
         await unpackRock(chunks, buffers, data.subarray(mask.length));
+        let along: Promise<ArrayBuffer> | undefined;
+        const ask = () => (along ??= fetchPart('along'));
         const track = async () => {
-          try { await unpackRock(rest, buffers, new Uint8Array(await fetchPart('along'))); }
+          try { await unpackRock(rest, buffers, new Uint8Array(await ask())); }
           catch { await corridor(); }
           return rest;
         };
-        return { chunks, track };
+        return { chunks, track, askTrack: () => ask().catch(() => {}) };
       } catch { /* Retry with the intact corridor below. */ }
     }
     await corridor();
-    return { chunks: near, track: undefined };
+    return { chunks: near, track: undefined, askTrack: undefined };
   };
-  const [, { chunks, track }] = await Promise.all([maps, start()]);
+  const [, { chunks, track, askTrack }] = await Promise.all([maps, start()]);
   onRock?.();
   if (complete) return { manifest, buffers, chunks: all };
-  if (await opening) return { manifest, buffers, chunks, track, remainder };
+  if (await opening) return { manifest, buffers, chunks, track, askTrack, remainder };
   await track?.();
   await remainder();
   return { manifest, buffers, chunks: all };

@@ -170,6 +170,8 @@ export class Terrain {
 
   /** Only a new game on the train can start before the rest of the rock arrives. */
   finishTrack?: () => Promise<void>;
+  /** Send for what `finishTrack` builds, before anything else that comes while he rides: the train slows down without it. */
+  askTrack?: () => Promise<unknown>;
   finishGround?: () => Promise<void>;
 
   private requested?: ReturnType<typeof loadGround>;
@@ -194,16 +196,47 @@ export class Terrain {
     });
     // (what a first ride starts with is rounded: `exact` makes the fields the bake's own, for whoever places things by them)
     let whole: Promise<void> | undefined;
-    const exact = () => (whole ??= fields.then(() => rest()).then(() => {
-      // (the card's copy of the light, if it has one yet)
+    const exact = () => (whole ??= fields.then(() => rest()).then(async () => {
+      // (what was made of the rounded ones, if anything has been yet: the card's copy of the light, and in a turn of its
+      // own the shade of the country)
       if (lighting.uProbe.value) lighting.uProbe.value.needsUpdate = true;
+      await new Promise((r) => setTimeout(r));
+      if (this.shaded) this.shade();
     }));
     return { fields, rock, exact };
   }
 
+  /** Where the sun reaches down to over each column, from the heights as they are now (base/air.ts). */
+  private shade(): void {
+    const { nx, nz, cell, x0, z0 } = this.manifest.height;
+    const line = sunLine(this.heights, nx, nz, cell, SUN_DIR);
+    const two = new Uint16Array(nx * nz * 2);
+    for (let i = 0; i < line.length; i++) {
+      two[i * 2] = THREE.DataUtils.toHalfFloat(line[i]!);
+      // (the ground there for sand to run over, or far below where it is a wall)
+      const h = this.heights[i]!;
+      let steep = 0;
+      for (const j of [i - 1, i + 1, i - nx, i + nx]) steep = Math.max(steep, Math.abs((this.heights[j] ?? h) - h));
+      two[i * 2 + 1] = THREE.DataUtils.toHalfFloat(steep > 1.6 ? -1000 : h);
+    }
+    if (this.shaded) {
+      (this.shaded.image.data as Uint16Array).set(two);
+      this.shaded.needsUpdate = true;
+      return;
+    }
+    const map = (this.shaded = new THREE.DataTexture(two, nx, nz, THREE.RGFormat, THREE.HalfFloatType));
+    map.minFilter = map.magFilter = THREE.LinearFilter;
+    map.needsUpdate = true;
+    lighting.uSunLine.value = map;
+    lighting.uSunLineO.value.set(x0 - cell / 2, z0 - cell / 2);
+    lighting.uSunLineInv.value.set(1 / (nx * cell), 1 / (nz * cell));
+  }
+  private shaded?: THREE.DataTexture;
+
   async load(onProgress?: (f: number) => void): Promise<void> {
     onProgress?.(0.1);
-    const { manifest: m, buffers, chunks, track, remainder } = await (this.requested ?? loadGround());
+    const { manifest: m, buffers, chunks, track, remainder, askTrack } = await (this.requested ?? loadGround());
+    this.askTrack = askTrack;
     this.requested = undefined;
     this.manifest = m;
     const hBuf = buffers['height.bin']!;
@@ -211,25 +244,7 @@ export class Terrain {
     onProgress?.(0.6);
     this.heights = new Float32Array(hBuf);
     this.sky = new Uint8Array(probeBuf);
-    {
-      const { nx, nz, cell, x0, z0 } = m.height;
-      const line = sunLine(this.heights, nx, nz, cell, SUN_DIR);
-      const two = new Uint16Array(nx * nz * 2);
-      for (let i = 0; i < line.length; i++) {
-        two[i * 2] = THREE.DataUtils.toHalfFloat(line[i]!);
-        // (the ground there for sand to run over, or far below where it is a wall)
-        const h = this.heights[i]!;
-        let steep = 0;
-        for (const j of [i - 1, i + 1, i - nx, i + nx]) steep = Math.max(steep, Math.abs((this.heights[j] ?? h) - h));
-        two[i * 2 + 1] = THREE.DataUtils.toHalfFloat(steep > 1.6 ? -1000 : h);
-      }
-      const map = new THREE.DataTexture(two, nx, nz, THREE.RGFormat, THREE.HalfFloatType);
-      map.minFilter = map.magFilter = THREE.LinearFilter;
-      map.needsUpdate = true;
-      lighting.uSunLine.value = map;
-      lighting.uSunLineO.value.set(x0 - cell / 2, z0 - cell / 2);
-      lighting.uSunLineInv.value.set(1 / (nx * cell), 1 / (nz * cell));
-    }
+    this.shade();
 
     // the probes: sky seen, and sunlight bounced three ways (base/light.ts reads them)
     const p = m.probe;
