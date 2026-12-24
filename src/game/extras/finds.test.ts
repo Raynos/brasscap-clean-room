@@ -40,7 +40,10 @@ it('every find of every set can be taken by walking up to it', () => {
 });
 
 it('every chest stands there shut, to be opened', () => {
-  const c = new Containers(world().g);
+  const { g } = world();
+  // (two are not there until a map is bought or the pumps run)
+  for (const b of CONTAINERS) if (b.ifFlag) g.state.setFlag(b.ifFlag, 1);
+  const c = new Containers(g);
   expect(CONTAINERS.map((b) => b.id).filter((id) => !c.isClosed(id))).toEqual([]);
   for (const b of CONTAINERS) expect(c.nearest(b.x, b.z)?.id).toBe(b.id);
 });

@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { bothWays, fadedThings } from './samples';
+import { SCENES } from '../story/scenes';
+import { QUESTS } from './data/quests';
+import { bothWays, fadedThings, NEEDS, scenesDue } from './samples';
 
 /** A material as the render base makes them: those are what small things are drawn together by. */
 const stuff = () => Object.assign(new THREE.MeshStandardMaterial(), { isMeshStandardNodeMaterial: true });
@@ -45,5 +47,34 @@ describe('what is laid out ahead', () => {
     expect(material).not.toBe(iron);
     expect(material.uniforms).toBe(iron.uniforms);
     expect([material.transparent, iron.transparent]).toEqual([true, false]);
+  });
+});
+
+/** A save with one quest under way, at this step. */
+const at = (quest: string, step: number) => (q: string) => (q === quest ? step : -1);
+
+describe('what the scenes are made of', () => {
+  it('is asked for two steps before the scene, and only then', () => {
+    expect(scenesDue(at('mq01', 0), () => false)).toEqual(['hand', 'river', 'lift']);
+    expect(scenesDue(at('mq11', 2), () => false)).toEqual([]);
+    expect(scenesDue(at('mq11', 3), () => false)).toEqual(['scales']);
+    expect(scenesDue(at('mq11', 5), () => false)).toEqual(['scales']);
+    expect(scenesDue(at('mq11', 6), () => false)).toEqual([]);
+    expect(scenesDue(at('mq11', 5), (id) => id === 'scales')).toEqual([]);
+    expect(scenesDue(() => -1, () => false)).toEqual([]);
+  });
+  it('names every scene there is, but the three that have nothing of their own', () => {
+    expect(SCENES.map((s) => s.id).filter((id) => !NEEDS[id]).sort()).toEqual(['catch', 'deed', 'homecoming']);
+  });
+  it('has each at the step its quest asks for it', () => {
+    for (const q of QUESTS)
+      q.objectives.forEach((o, i) => {
+        const id = 'key' in o && o.key?.startsWith('scene:') ? o.key.slice(6) : null;
+        if (!id) return;
+        const [quest, from, to] = NEEDS[id]!;
+        expect([id, quest]).toEqual([id, q.id]);
+        expect(i, id).toBeGreaterThanOrEqual(from);
+        expect(i, id).toBeLessThanOrEqual(to);
+      });
   });
 });

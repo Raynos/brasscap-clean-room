@@ -1,0 +1,119 @@
+// The first minute, for somebody who has never played: told how to walk until they have walked, told who
+// they are, and never left standing on a roof with nothing happening.
+import * as THREE from 'three';
+import { describe, expect, it, vi } from 'vitest';
+import { input } from '../input';
+import { buildBoxcar, buildCaboose, buildCoach, buildFlatcar } from '../world/props/rolling';
+import { Opening } from './opening';
+import { IDLE } from './opening-logic';
+
+const DT = 1 / 20;
+
+function roof(how = () => 'W A S D') {
+  const hints: string[] = [];
+  const barks: string[] = [];
+  const flags: Record<string, number> = {};
+  let left = 0;
+  let kind: string | undefined;
+  const page = {
+    names: null as null | string,
+    get hinting() { return left > 0; },
+    hint(a: string, b: string, secs: number, names: string | null = null, k?: string) { hints.push(`${a}. ${b}`); left = secs; kind = k; page.names = names; },
+    hush(only?: string) { if (!only || only === kind) { left = 0; page.names = null; } },
+  };
+  const models = [null, null, buildBoxcar(), buildFlatcar(1), buildCoach(), buildBoxcar(), buildFlatcar(2), buildCaboose()];
+  let z = 0;
+  const cars = models.map((m) => {
+    const L = m?.length ?? 8;
+    const node = new THREE.Group();
+    node.position.z = -(z + L / 2);
+    z += L + 0.7;
+    node.updateMatrixWorld(true);
+    return { node, model: m ?? { kind: 'tender', decks: [{ y: 2.7, minX: -1.3, maxX: 1.3, minZ: -3, maxZ: 2 }] }, off: 0 } as any;
+  });
+  const frames = cars.map((c) => ({ node: c.node, ...c.model.decks[0], minX: -0.9, maxX: 0.9 }));
+  const local = (v: any, p: THREE.Vector3, out: THREE.Vector3) => v.node.worldToLocal(out.copy(p));
+  const world = (v: any, p: THREE.Vector3, out: THREE.Vector3) => v.node.localToWorld(out.copy(p));
+  const pos = world(cars[7], new THREE.Vector3(0, 3.5, 2.3), new THREE.Vector3());
+  const op: any = Object.assign(Object.create(Opening.prototype), {
+    on: true, through: true, waitingFrom: null, t: 0, gain: 0, wasZ: 0, stood: 0, told: '', urged: false, comer: null, leapt: -1, walked: false, fighters: [],
+    g: {
+      player: { pos, grounded: true, anim: { play() {} } }, rpg: {}, state: { save: { hp: 100 }, maxHp: 100, setFlag: (k: string, n: number) => (flags[k] = n) },
+      train: { vehicles: cars, riding: cars[7], toLocal: local, toWorld: world, path: { length: 900 }, s: 0 },
+      mobs: { deckUnder: (p: THREE.Vector3) => frames.find((_, i) => Math.abs(local(cars[i], p, new THREE.Vector3()).z) < cars[i].model.length / 2) ?? null },
+    },
+    st: { director: {}, page, bark: (id: string) => barks.push(id), keyName: how },
+    weather() {}, lamplight() {}, behind() {}, fall() {}, hand() {},
+  });
+  const run = (secs: number, each?: () => void) => { for (let t = 0; t < secs; t += DT) { left -= DT; op.update(DT); each?.(); } };
+  return { op, hints, barks, flags, page, cars, frames, run };
+}
+
+describe('the first steps', () => {
+  it('says how to walk until they have walked, over whatever else was said, and not again after', () => {
+    const r = roof();
+    r.run(20);
+    expect(r.hints).toEqual(['Get to Sam on the engine. W A S D']);
+    r.page.hint('Not yet', '', 1.4);
+    r.run(3);
+    expect(r.hints.slice(-1)).toEqual(['Get to Sam on the engine. W A S D']);
+    const go = vi.spyOn(input, 'moveY', 'get').mockReturnValue(1);
+    try {
+      r.run(1);
+    } finally { go.mockRestore(); }
+    expect(r.page.hinting).toBe(false);
+    expect(r.flags['coach:move']).toBe(1);
+    const n = r.hints.length;
+    r.run(5);
+    expect(r.hints.length).toBe(n);
+  });
+
+  it('says it for the hand that is on the game now', () => {
+    let how = 'W A S D';
+    const r = roof(() => how);
+    r.run(1);
+    how = 'Left thumb';
+    r.run(1);
+    expect(r.hints.slice(-1)).toEqual(['Get to Sam on the engine. Left thumb']);
+  });
+});
+
+describe('somebody who stands still', () => {
+  it('is called to, and then a lookout comes over the roofs to them inside fifteen seconds or so', () => {
+    const r = roof();
+    // (a body that does as it is told: legs one after another, and a jump on to the next deck)
+    const m: any = { frame: r.frames[5], pos: new THREE.Vector3(0, r.frames[5]!.y, 0.5), wpos: new THREE.Vector3(), dead: false, gone: false, legs: [], u: 0, aggro: false,
+      get going() { return this.legs.length > 0; },
+      go(l: any[]) { this.legs = [...l]; this.u = 0; },
+      setAggro(on: boolean) { this.aggro = on; },
+      hopTo(f: any, x: number, z: number) { this.frame = f; this.pos.set(x, f.y, z); return true; } };
+    r.op.fighters = [m];
+    let came = 0, t = 0, low = Infinity;
+    r.run(IDLE.come + 9, () => {
+      t += DT;
+      if (m.legs.length && (m.u += DT) >= m.legs[0].s) { m.pos.copy(m.legs.shift().to); m.u = 0; }
+      m.frame.node.localToWorld(m.wpos.copy(m.pos));
+      low = Math.min(low, m.pos.y - m.frame.y);
+      if (!came && m.frame === r.frames[7]) came = t;
+    });
+    expect(r.barks).toEqual(['103.02', '103.03']);
+    expect(came).toBeGreaterThan(IDLE.come);
+    expect(came).toBeLessThan(IDLE.come + 7);
+    expect(low).toBeGreaterThan(-0.01);
+    expect(m.aggro).toBe(true);
+    // (and there he stays: nobody hops to and fro)
+    expect(m.going).toBe(false);
+  });
+
+  it('is left alone while they walk or somebody is at them', () => {
+    const r = roof();
+    const go = vi.spyOn(input, 'moveX', 'get').mockReturnValue(1);
+    try {
+      r.run(20);
+    } finally { go.mockRestore(); }
+    expect(r.barks).toEqual([]);
+    r.op.fighters = [{ dead: false, gone: false, wpos: r.op.g.player.pos, frame: r.frames[7] }];
+    r.run(20);
+    expect(r.barks).toEqual([]);
+  });
+});

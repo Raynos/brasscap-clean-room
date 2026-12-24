@@ -226,6 +226,9 @@ const TRY = {
   async scene() {
     // a new game: on the roofs, some cars forward
     P = await B.page({ screen, clock: false });
+    await P.send('Page.navigate', { url: BASE + '__dist' });
+    await sleep(400);
+    await P.eval('localStorage.clear(), 1');
     await P.open('ride&drifter=0', { frames: 20 });
     const WHERE = `JSON.stringify((() => { const g = __bc.game, v = g.train.riding, o = g.story.opening; return { on: o.on, busy: o.busy, car: v ? g.train.vehicles.indexOf(v) : -1, z: v ? g.train.toLocal(v, g.player.pos, new __bc.THREE.Vector3()).z : 0, s: g.train.s, foes: g.mobs.list.filter((m) => !m.dead && !m.gone && m.def.id === 'tin_cutthroat' && m.wpos.distanceTo(g.player.pos) < 90).length }; })())`;
     await sleep(6000);

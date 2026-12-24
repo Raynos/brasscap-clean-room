@@ -63,6 +63,12 @@ export function lost(o: { riding: boolean; offFor: number; under: number; ground
   return o.offFor > CAUGHT.secs || (o.over == null ? o.under > CAUGHT.under : o.over < -CAUGHT.past);
 }
 
+/**
+ * Somebody who has not moved since the picture came up, or stands with nobody near: a voice from the coach at
+ * `call` seconds, and at `come` the nearest of the lookouts sets out for them over the roofs.
+ */
+export const IDLE = { call: 6.5, come: 10 } as const;
+
 export type OpeningMode = 'roof' | 'river';
 /** Which opening a page gets: the roof, or straight to the bank with `?opening=river`. Null: none, a tool wants the world. */
 export function openingFor(search: string, step: number): OpeningMode | null {
