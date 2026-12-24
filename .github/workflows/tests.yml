@@ -1,0 +1,42 @@
+# Every test, on GitHub's machines instead of somebody's laptop. The world is baked first: some tests pass
+# silently without it.
+name: tests
+on:
+  push:
+    branches: ['v3/fps-next', 'v31/**', 'ci/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  bake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm run bake
+      - run: ls public/world | wc -l && du -sh public/world
+      - uses: actions/upload-artifact@v4
+        with: { name: world, path: public/world, retention-days: 1, if-no-files-found: error }
+      - run: npx vite build
+  test:
+    needs: bake
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix: { shard: [1, 2, 3, 4, 5, 6] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with: { name: world, path: public/world }
+      - run: npx vitest run --dir src --shard=${{ matrix.shard }}/6 --testTimeout 900000 --hookTimeout 900000
