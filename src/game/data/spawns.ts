@@ -208,7 +208,7 @@ export const SPAWN_REGIONS: SpawnRegion[] = [
     pack('chimney_rattlers', 172, 8, [RAT, RAT, RAT], { r: 6 }),
     // (well off the bottle fence, and out of the line of the shots at it: the misses woke them behind it, and they
     // broke up the shooting match. And off the way Amos walks you home by)
-    pack('cellar_rattlers', 134, 113, [RAT, RAT, RAT], { r: 4 }),
+    pack('cellar_rattlers', 136, 104, [RAT, RAT, RAT], { r: 4 }),
   ]),
 
   // ======================================================== The Needles, 4-6
