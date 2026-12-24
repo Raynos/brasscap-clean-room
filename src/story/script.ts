@@ -12,7 +12,7 @@
 // stops before the feeling. Nobody ever says what the drifter is: "drifter",
 // "friend", "you".
 import { DOOR_TALK } from './door-talk';
-import { SMALL_TALK } from './small-talk';
+import { GROWN_TALK, SMALL_TALK } from './small-talk';
 import SECS from './secs.json';
 
 export interface ScriptLine {
@@ -609,6 +609,8 @@ export const SCRIPT: readonly ScriptLine[] = [
   L('99.46', 'larkin', 'reading a name, giving it room', 'Bridget Noonan.'),
   L('99.47', 'larkin', 'reading a name, the last of them, softer', 'Will Sorley.'),
   L('99.48', 'wen', 'exact, dry, pleased', 'Here.'),
+  // ------------------------------------------------------------ 101. What the town says once it has grown: small-talk.ts
+  ...GROWN_TALK.map((s) => L(...s)),
   // ------------------------------------------------------------ 102. What is met on the road (game/data/roadside.ts)
   L('102.01', 'amos', 'stopping to watch, pleased', "Look at 'em go. Not a brand on the lot."),
   L('102.02', 'amos', 'slowing, troubled', "That's Tapley's cart. Pins and thread. He never missed my eggs."),
