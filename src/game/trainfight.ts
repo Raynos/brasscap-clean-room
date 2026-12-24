@@ -11,6 +11,7 @@
 //
 //   game.trainFight = new TrainFight(game);   // after game.train
 //   game.systems.push(game.trainFight);       // after game.train: pre() runs after the train's
+import { placeBelow } from '../render/places';
 import * as THREE from 'three';
 import { awaited } from '../chars/folk/leaders';
 import { bus } from '../core/events';
@@ -347,7 +348,7 @@ export class TrainFight implements System {
 
   /** After the train has moved its cars: bring the crew's world positions with them before anyone swings or shoots. */
   pre(_dt: number): void {
-    for (const v of this.train.vehicles) if (!v.away) v.node.updateMatrixWorld();
+    for (const v of this.train.vehicles) if (!v.away) placeBelow(v.node);
     for (const m of this.g.mobs.list) {
       if (!this.isCrew(m)) continue;
       m.frame!.node.localToWorld(m.wpos.copy(m.pos));

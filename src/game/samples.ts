@@ -293,19 +293,22 @@ export const NEEDS: Readonly<Record<string, readonly [quest: string, from: numbe
   knock: ['mq10', 1, 2, HANDS],
   scales: ['mq11', 5, 5, [...LAMP, 'sump', 'drops']],
   crowe: ['mq12', 7, 7, ['flesh', 'glass', 'metal', 'pane', 'steam']],
-  wakes: ['mq12', 10, 10, ['iris', 'lid0', 'lid1', 'eye', 'silver', ...LAMP, ...HANDS, 'glaze']],
+  wakes: ['mq12', 10, 10, ['iris', 'lid0', 'lid1', 'eye', 'silver', ...LAMP, ...HANDS, 'glaze', 'body']],
   aboard: ['mq13', 2, 2, [...LAMP, 'passenger']],
   rises: ['mq13', 4, 4, ['surge', 'foam', 'windows']],
   falls: ['mq13', 5, 5, ['surge', 'foam', 'windows']],
   count: ['mq13', 5, 5, [...HANDS, ...CAST, 'hide', 'glaze', 'metal', 'paper', 'steam', 'shade']],
 };
 
+/** Told of sooner than two steps before, by so many: from Crowe dead to the scene that follows is half a minute, and `wakes` takes a phone longer. */
+const SOONER: Readonly<Record<string, number>> = { wakes: 5 };
+
 /** The scenes to be ready for, with this quest at this step (-1: not under way): what begins in it, or in the next two. */
 export function scenesDue(step: (quest: string) => number, seen: (id: string) => boolean): string[] {
   return Object.keys(NEEDS).filter((id) => {
     const [quest, from, to] = NEEDS[id]!;
     const at = step(quest);
-    return at >= 0 && at >= from - 2 && at <= to && !seen(id);
+    return at >= 0 && at >= from - (SOONER[id] ?? 2) && at <= to && !seen(id);
   });
 }
 
