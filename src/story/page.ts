@@ -347,7 +347,8 @@ export class StoryPage {
     up!.className = `up${call?.by ? '' : ' soft'}${call?.who.dead ? ' quiet' : ''}`;
     up!.textContent = call ? call.who.name : '';
     // (the dead get their own line from Sato, under the name, when the name has been said)
-    trade!.textContent = !call ? '' : call.who.dead ? (t > call.t + 0.7 ? call.who.line : '') : call.who.trade;
+    const here = !!call?.answer && t > call.t + call.answer.at;
+    trade!.textContent = !call ? '' : here ? 'Here.' : call.who.dead ? (t > call.t + 0.7 ? call.who.line : '') : call.who.trade;
     n!.textContent = k ? `${k} of ${COUNT.names}` : '';
   }
 }

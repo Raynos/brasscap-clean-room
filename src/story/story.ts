@@ -39,7 +39,7 @@ import { comesOn } from '../chars/folk/cast';
 import { castAhead, headsFrom, linesAhead } from './ahead';
 import { headsAhead } from '../chars/folk/heads';
 import { HEARD, idleTalk, scriptIds } from './heard';
-import { callAt } from './roll';
+import { saidAt } from './roll';
 import { readyLines, speak } from './voices';
 import { recap } from './recap';
 import { atEnd, HOME_BY_THE_RIM, SAID_AT, startWalk, stepWalk, type Step, type Walk } from './walk';
@@ -568,8 +568,11 @@ export class Story implements System, Stage {
       case 'roll':
         this.rollFrom = this.clock;
         return;
+      case 'nothing':
+        return this.page.black(1, 0.6);
       case 'here':
         this.page.roll(null);
+        this.page.black(0, 2);
         return this.signal();
     }
   }
@@ -696,7 +699,7 @@ export class Story implements System, Stage {
       const on = this.director.scene?.id === 'count' && !this.director.tapped;
       this.page.roll(on ? this.director.t : null, this.name);
       // the names that are said: they are on the screen already, so there is no subtitle
-      const say = on ? (callAt(this.director.t).call?.say ?? null) : null;
+      const say = on ? saidAt(this.director.t) : null;
       if (say && say !== this.called) this.voice(say);
       this.called = say;
       if (!on) this.rollFrom = -1;

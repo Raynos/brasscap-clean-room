@@ -50,6 +50,9 @@ const mix = THREE.MathUtils.lerp;
 const _p: [number, number, number] = [0, 0, 0];
 const _t: [number, number, number] = [0, 0, 0];
 
+/** 0 to 1 at an uneven pace: a third as fast at four tenths of the way. */
+const lingers = (u: number): number => u - (0.66 / (2 * Math.PI)) * (Math.sin(2 * Math.PI * (u - 0.42)) + Math.sin(2 * Math.PI * 0.42));
+
 /** How far along the line her head is at `t`. */
 export function headAt(t: number): number {
   const { breaks, hit, first, last } = SIGHT;
@@ -183,7 +186,8 @@ export class QueenSight implements Intro {
       stage.look(this.from, this.to, 46, 62, cut);
     } else if (n === 1) {
       // with her head as far as the coach, and then back along her, car after car, while she goes on coming
-      const go = ease(t, S.back, S.hit - 0.2);
+      // (slowest at the coach: the faces at its windows, and her behind them)
+      const go = lingers(ease(t, S.back, S.hit - 0.2));
       const by = t < S.back ? mix(head - 2, s - 30, ease(t, S.breaks, S.back)) : s - mix(30, 76, go);
       this.by(by - 5, 9.5, RAIL_Y + 7.2, this.from);
       this.by(by + 4, -9, RAIL_Y + 3.6, this.to);
@@ -191,9 +195,10 @@ export class QueenSight implements Intro {
     } else {
       // from before the engine: the train on one side of the picture, all of her on the other
       const u = (t - S.hit) / (S.long - S.hit);
-      this.by(S.poster, -5.5, RAIL_Y + 1.8 - 0.3 * u, this.from);
-      this.by(s - 4, -6, RAIL_Y + 7.6 + u, this.to);
-      stage.look(this.from, this.to, 50, 74, cut);
+      // (the lens goes back before them, so that all of her head stays in the picture while the name is on it)
+      this.by(S.poster + 0.8 * S.speed * (t - S.hit), -5.5, RAIL_Y + 1.8 - 0.3 * u, this.from);
+      this.by(s - 4, -6, RAIL_Y + 8.6 + 0.6 * u, this.to);
+      stage.look(this.from, this.to, 54, 78, cut);
     }
   }
 

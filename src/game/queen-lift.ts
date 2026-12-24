@@ -38,8 +38,9 @@ export const LIFT = {
   /** To the right of the train, where the sun is; her head is on the other side. */
   side: -1 as -1 | 1,
   size: 1.2,
-  /** How often she goes round it. */
-  turns: 1.4,
+  /** How often she goes round the near end of it, and where the two ends are, m from its middle. */
+  turns: 1.15,
+  ends: [5.7, 4.6] as const,
   /** Hits to tear a grip open, and seconds before the next can be. */
   hits: 5,
   next: 1.6,
@@ -64,18 +65,28 @@ const _t: [number, number, number] = [0, 0, 0];
 
 /** The line her tail lies on, from the tip: round the coach, off its outer side, and down into the river. In the coach's own frame. */
 export function coil(out: THREE.Vector3[], open: number, down: number): number {
-  const { size, turns, side } = LIFT;
+  const { size, turns, side, ends } = LIFT;
   const step = 0.7;
-  let a = Math.PI / 2 - Math.PI * 2 * turns;
-  let z = -3.9;
+  // round the end the drifter stands at, where she is thin; along the roof; and off behind: the windows are clear
+  let a = -Math.PI * 2 * turns;
+  let z = -ends[0];
   let n = 0;
   const put = (x: number, y: number, zz: number): void => {
     (out[n++] ??= new THREE.Vector3()).set(x, y, zz);
   };
-  while (a < Math.PI / 2) {
+  const over = Math.PI / 2;
+  while (a < over) {
     const thick = thickAt(n * step, size);
     const r = (1.95 + thick * 0.92) * (1 + open);
     put(side * r * Math.sin(a), 2.55 + r * Math.cos(a), z);
+    const far = ends[1] - thick * 0.9;
+    if (a >= 0 && a < 0.35 && z < far) {
+      // (over the roof she goes a little across it, so that the turns do not begin square)
+      a += 0.35 * (step / (far + ends[0]));
+      z += step * 0.98;
+      if (z >= far) a = 0.36;
+      continue;
+    }
     // (each turn beside the last: she is as wide as she is thick there)
     const axial = (thick * 1.75) / (Math.PI * 2);
     const da = step / Math.hypot(r, axial);
@@ -216,6 +227,8 @@ export class QueenLift {
         this.arm();
       }
       this.place();
+      // (the coach is ahead of the car they stand on, and up)
+      this.g.cam.director.cutTo(this.g.train.vehicles[LIFT.stand]!.yaw, 0.12);
     },
   };
   private shot = -1;
@@ -296,16 +309,16 @@ export class QueenLift {
       this.by(g.train.s + 26, 0, RAIL_Y + 3, this.to);
       stage.look(this.from, this.to, 50, 74, cut);
     } else if (n === 1) {
-      // from out over the river, on the side she comes up: the lit windows, and her round them
-      this.by(L.over - 11 + (t - L.round) * 0.7, L.side * 17, RAIL_Y + 2.2, this.from);
-      this.by(L.over, L.side * 1, RAIL_Y + 2.4 + this.up * 0.4, this.to);
+      // from the side she does not come up on: the lit windows, and her round them
+      this.by(L.over - 7 + (t - L.round) * 0.6, -L.side * 15.5, RAIL_Y + 1.6, this.from);
+      this.by(L.over, 0, RAIL_Y + 2.6 + this.up * 0.5, this.to);
       stage.look(this.from, this.to, 48, 70, cut);
     } else {
-      // from below: the coach against the sky
+      // from below, side on: the whole row of windows going up against the sky
       const u = (t - L.under) / (L.long - L.under);
-      this.by(L.over - 17 + u * 2, L.side * 7.5, RAIL_Y - 1.4, this.from);
+      this.by(L.over - 9 + u * 3, -L.side * 12.5, RAIL_Y + 0.4, this.from);
       this.to.copy(c.position);
-      this.to.y += 1.4;
+      this.to.y += 1.7;
       stage.look(this.from, this.to, 46, 70, cut);
     }
   }
@@ -329,7 +342,8 @@ export class QueenLift {
   /** The three places that can be hurt, each of them turned to the drifter. */
   private arm(): void {
     this.disarm();
-    for (const d of [24, 16.5, 10]) {
+    // (all three on the loop at the drifter's end: over the roof, on the side of the windows, and under it)
+    for (const d of [20, 14.5, 7]) {
       const spot = { d, pos: new THREE.Vector3(0, -999, 0), radius: 1.15, struck: () => this.hit() };
       this.spots.push(spot);
     }
