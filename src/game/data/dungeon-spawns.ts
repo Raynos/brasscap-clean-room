@@ -138,7 +138,8 @@ export const MINE_SOUTH_SPAWNS: SpawnDef[] = [
   ]),
   // what crawls in up the gulch adit
   ...pack('deep_workings.adit', [[DEEP, 380.3, 160, 416.0, -0.69], [DEEP, 381.9, 160, 415.5, -0.69], [SILVER, 381.4, 160, 413.3, -0.69]]),
-  ...pack('deep_workings.winze_one', [[SILVER, 359.68, 131.4, 467.05, 1.34], [DEEP, 362, 132.58, 468.48, 1.42], [DEEP, 357.51, 130.24, 465.38, 1.26]]),
+  // (no silverback on the first winze: the gallery is 4 m high there and a silverback stands 5.8)
+  ...pack('deep_workings.winze_one', [[DEEP, 359.68, 131.4, 467.05, 1.34], [DEEP, 362, 132.58, 468.48, 1.42], [DEEP, 357.51, 130.24, 465.38, 1.26]]),
   ...pack('deep_workings.third', [[DEEP, 366.5, 80, 444, -1.81], [SILVER, 367, 79.25, 441.5, -1.66]]),
   ...pack('deep_workings.widowmaker', [['elite_widowmaker', 355, 40, 439, -0.43], [DEEP, 352.5, 40, 439, -0.22], [DEEP, 355, 40, 436.5, -0.35]]),
 

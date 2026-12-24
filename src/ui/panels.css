@@ -104,9 +104,31 @@
   transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s;
 }
 
-/* (put away unseen, after the rehearsal behind the loading screen) */
-#ui .pn.at-once :is(.pn-scrim, .pn-sheet) {
+/* (painted once over the title, too faint to be seen: held halfway in, and then all the way. panels.ts `rehearse`) */
+#ui .pn.halfway :is(.pn-scrim, .pn-sheet) {
   transition: none;
+}
+#ui .pn.unseen {
+  opacity: 0.004 !important;
+  visibility: visible !important;
+  pointer-events: none;
+  z-index: 92 !important;
+}
+/* (truly moving, if slowly: what stands still is painted anew at its size, and that is another program) */
+#ui .pn.halfway :is(.pn-scrim, .pn-sheet) {
+  animation: pnHalfScrim 6s linear both;
+}
+#ui .pn.halfway .pn-sheet {
+  animation-name: pnHalf;
+}
+#ui.desktop .pn.halfway .pn-sheet {
+  animation-name: pnHalfDesk;
+}
+@keyframes pnHalfScrim { from { opacity: 0.4; } to { opacity: 0.7; } }
+@keyframes pnHalf { from { opacity: 0.4; transform: translateY(18px); } to { opacity: 0.7; transform: translateY(4px); } }
+@keyframes pnHalfDesk {
+  from { opacity: 0.4; transform: translate(-50%, calc(-50% + 14px)) scale(0.987); }
+  to { opacity: 0.7; transform: translate(-50%, calc(-50% + 4px)) scale(0.996); }
 }
 
 /* grid placement */

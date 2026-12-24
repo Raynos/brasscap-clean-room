@@ -1,3 +1,4 @@
+import { FarmRaid } from './raid';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Object3D, PerspectiveCamera, Vector3 } from 'three';
 import { bus } from '../core/events';
@@ -41,7 +42,7 @@ function road(you: { x: number; z: number }) {
   npcs.placeAll((id) => save.quests[id]?.state ?? 'locked');
   const st: Story = Object.assign(Object.create(Story.prototype), {
     g, page: { held: noop, subtitle: noop, hush: noop, black: noop, closeSheet: noop, roll: noop, sheetUp: false },
-    crashes: new Map(), barks: [], queue: [], clock: 0, still: [], held: false, ending: 0, quiet: 0, fight: new Fight(),
+    crashes: new Map(), barks: [], queue: [], clock: 0, still: [], held: false, ending: 0, quiet: 0, fight: new Fight(), raid: new FarmRaid(),
     walk: null, chair: false, lying: null, jimShown: false, fading: false, wantRecap: false, wantName: false,
     act: noop, say: noop, signal: noop,
   });

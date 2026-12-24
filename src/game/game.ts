@@ -28,6 +28,7 @@ import { CameraRig } from './camera';
 import { built, DrawnNear } from './drawn';
 import { PlantLens } from './lens';
 import { layFirst, laySamples, type Samples } from './samples';
+import { sheetsOnTitle } from '../ui/sheets-on-title';
 import { Combat } from './combat';
 import { DUNGEON_SPAWNS } from './data/dungeon-spawns';
 import { kitIds, progress, tonicOf, wellGeared } from './data/kit';
@@ -244,6 +245,10 @@ export class Game {
           if (showingWorld) onWorld(f);
         });
     }
+    // (while the title waits, the browser writes its own programs for what will slide and fade in play)
+    let answered = false;
+    void entry?.answer.then(() => { answered = true; });
+    if (entry) void sheetsOnTitle(ui, () => answered).catch((e) => console.warn('sheets on the title:', e));
     const answer = await entry?.answer;
     performance.mark('boot:choice ready');
     if (answer?.what === 'new') history.replaceState(null, '', rideAddress(answer.drifter));
@@ -568,9 +573,7 @@ export class Game {
     // (then what the lens turns to next, and what the first picture leaves to the second: the shade in corners, the light meter)
     const made = firsts();
     if (made) made.room = () => g.room();
-    // (and the browser's own programs for the map, the bags and the rest of the sheets, meanwhile)
-    // (the sheets' rehearsal, hud.rehearse(), waits for the version that reaches them all at full size: ?rehearse)
-    await Promise.all([made?.settle(SETTLE), q.has('rehearse') && hud.rehearse().then(() => performance.mark('boot:rehearsed'))]);
+    await made?.settle(SETTLE);
     g.gfx['draw'](performance.now());
     g.gfx['meter']();
     if (made) made.missed.length = 0;
