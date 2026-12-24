@@ -642,7 +642,8 @@ export class NpcActors {
         continue;
       }
       // a face filling the lens is no picture: someone the camera has backed into steps out of it
-      const inLens = Math.hypot(eye.x - a.pos.x, eye.z - a.pos.z) < 1.25 && eye.y > a.pos.y - 0.3 && eye.y < a.pos.y + 2.2;
+      // (but whoever is being talked to is the picture: a talk's shot stands as near as 0.96 m)
+      const inLens = Math.hypot(eye.x - a.pos.x, eye.z - a.pos.z) < (a.talking ? 0.55 : 1.25) && eye.y > a.pos.y - 0.3 && eye.y < a.pos.y + 2.2;
       if (a.human.root.visible === inLens) a.human.root.visible = !inLens;
       if (!a.isSettled && (this.frame + a.index) % 6 === 0) a.settle(g);
       const t = turn(a.turns, dt, a.dist, a.index, a.human.root, a.pos, a.talking || a.beckon || a.sits || !!a.led || a.speaks);

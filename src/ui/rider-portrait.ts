@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { float, renderOutput, select, texture, vec4, vertexIndex } from 'three/tsl';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import type { Game } from '../game/game';
 import type { Rig } from '../chars/rig';
@@ -30,6 +31,10 @@ export class RiderPortrait {
   private camera = new THREE.OrthographicCamera(-2, 2, 1, -1, .1, 20);
   private observer: ResizeObserver;
   private target?: THREE.CanvasTarget;
+  /** Drawn here first, and then to the canvas in the screen's own colours. The renderer does the same by itself, but
+   *  writes the program of that second step only as it draws: 230 ms. */
+  private plate?: THREE.RenderTarget;
+  private print?: THREE.QuadMesh;
   private ctx?: CanvasRenderingContext2D;
   private turn = 0;
   private riderYaw = .32;
@@ -39,6 +44,7 @@ export class RiderPortrait {
   private clothes?: THREE.Mesh;
   private drawnClothes?: THREE.BufferGeometry;
   private sized = false;
+  private gone = false;
   /** Its programs: not asked for, being made, made. Lamps of its own, so none of the game's will do. */
   private made: 0 | 1 | 2 = 0;
   private reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -83,8 +89,17 @@ export class RiderPortrait {
       blob.scale.set(.46, m === this.mare ? 1.15 : .36, 1);
       m.copy.add(blob);
     }
-    if (g.gfx.stat.backend === 'webgpu') this.target = new THREE.CanvasTarget(canvas);
-    else this.ctx = canvas.getContext('2d')!;
+    if (g.gfx.stat.backend === 'webgpu') {
+      const { renderer } = g.gfx;
+      this.target = new THREE.CanvasTarget(canvas);
+      this.plate = new THREE.RenderTarget(1, 1, { type: THREE.HalfFloatType, samples: renderer.samples });
+      const ink = new THREE.NodeMaterial();
+      ink.name = 'portrait print';
+      ink.fragmentNode = renderOutput(texture(this.plate.texture), renderer.toneMapping, renderer.outputColorSpace);
+      // (`QuadMesh.render` lends this to its material for the length of the draw: a program made before it is another one)
+      ink.vertexNode = vec4(select(vertexIndex.equal(2), float(3), float(-1)), select(vertexIndex.equal(0), float(3), float(-1)), 0, 1);
+      this.print = new THREE.QuadMesh(ink);
+    } else this.ctx = canvas.getContext('2d')!;
     this.observer = new ResizeObserver(entries => {
       const { width, height } = entries[0]!.contentRect;
       if (!width || !height) return;
@@ -97,6 +112,7 @@ export class RiderPortrait {
         renderer.setCanvasTarget(this.target);
         try { this.target.setSize(w, h, false); }
         finally { renderer.setCanvasTarget(prev); }
+        this.plate!.setSize(w, h);
       } else { canvas.width = w; canvas.height = h; }
       this.sized = true;
       // The taller desktop frame is width-limited. Keep a hand of room
@@ -124,6 +140,10 @@ export class RiderPortrait {
       this.turn += Math.PI / 4;
       this.dirty = true;
     };
+  }
+
+  get ready(): boolean {
+    return this.made === 2;
   }
 
   draw(dt: number): void {
@@ -154,19 +174,19 @@ export class RiderPortrait {
     mare.bones.tail1!.rotation.z = Math.sin(t * 2.4) * .16;
     const renderer = this.g.gfx.renderer;
     if (this.target) {
-      const prev = renderer.getCanvasTarget();
-      renderer.setCanvasTarget(this.target);
-      try {
-        if (this.made === 2) renderer.render(scene, camera);
-        else {
-          // (seven of them: drawn at once, the picture stood for up to three seconds)
-          this.made = 1;
-          this.dirty = true;
-          const done = () => { this.made = 2; };
-          renderer.compileAsync(scene, camera).then(done, done);
-        }
+      const print = this.print!;
+      if (this.made === 2) {
+        this.on(this.plate!, () => renderer.render(scene, camera));
+        this.on(null, () => renderer.render(print, print.camera));
+      } else {
+        // (seven of them: drawn at once, the picture stood for up to three seconds)
+        this.made = 1;
+        this.dirty = true;
+        const done = () => { this.made = 2; };
+        this.on(this.plate!, () => renderer.compileAsync(scene, camera))
+          .then(() => (this.gone ? undefined : this.on(null, () => renderer.compileAsync(print, print.camera))))
+          .then(done, done);
       }
-      finally { renderer.setCanvasTarget(prev); }
     } else {
       // WebGL can only draw to its original canvas. Copy the small viewport
       // before the main render replaces it, in this same animation frame.
@@ -183,9 +203,29 @@ export class RiderPortrait {
     }
   }
 
+  /** Something done with the renderer on the plate, or on the canvas (null), and the renderer as it was after. */
+  private on<T>(plate: THREE.RenderTarget | null, act: () => T): T {
+    const { renderer } = this.g.gfx;
+    const was = renderer.getCanvasTarget(), to = renderer.getRenderTarget(), { toneMapping, outputColorSpace } = renderer;
+    renderer.setCanvasTarget(this.target!);
+    renderer.setRenderTarget(plate);
+    renderer.toneMapping = THREE.NoToneMapping;
+    renderer.outputColorSpace = THREE.ColorManagement.workingColorSpace;
+    try { return act(); }
+    finally {
+      renderer.toneMapping = toneMapping;
+      renderer.outputColorSpace = outputColorSpace;
+      renderer.setRenderTarget(to);
+      renderer.setCanvasTarget(was);
+    }
+  }
+
   dispose(): void {
+    this.gone = true;
     this.observer.disconnect();
     this.target?.dispose();
+    this.plate?.dispose();
+    (this.print?.material as THREE.Material | undefined)?.dispose();
     retire(this.scene);
     this.undress();
     this.scene.traverse(o => { if (o instanceof THREE.SkinnedMesh) o.skeleton.dispose(); });

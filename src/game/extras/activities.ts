@@ -66,6 +66,9 @@ const _d = new THREE.Vector3();
 const GLASS: Burst = { n: 10, speed: [1.5, 3.5], life: [0.35, 0.6], size: [0.03, 0.07], color: [0.5, 1.4, 0.5], gravity: 9, up: 1 };
 const _c: P3 = { x: 0, y: 0, z: 0 };
 
+/** A bottle hit from no further than this from the line starts the contest (m). */
+const CALLS = 16;
+
 export class Activities {
   run: Run | null = null;
 
@@ -251,7 +254,10 @@ export class Activities {
   // ================================================================ runs
 
   private open(def: ActivityDef): boolean {
-    return def.id !== 'act_horse_race' || !besieged(this.g.state.save.quests.mq03);
+    const q = this.g.state.save.quests;
+    // (nor does anybody shoot bottles while the rustlers are in the yard)
+    if (def.id === 'act_bottles') return !(q.mq02?.state === 'active' && q.mq02.objective === 4);
+    return def.id !== 'act_horse_race' || !besieged(q.mq03);
   }
 
   /** Start a run (the prompt's use, or the console). */
@@ -282,6 +288,12 @@ export class Activities {
     // face what is to be shot (the drifter was left facing whoever they had been talking to, the bottles behind them)
     if ((def.kind === 'bottles' || def.kind === 'gallery') && run.targets.length) {
       const p = g.player;
+      // to the line, with full guns (from beside the post its lantern hung in the picture, and the first gun was half empty)
+      if (def.kind === 'bottles') {
+        const { x, z } = def.start;
+        p.teleport(x, groundAt(g, x, z, p.pos.y) + 0.03, z);
+        g.combat.refill();
+      }
       const mid = run.targets.reduce((a, t) => ((a.x += t.x / run.targets.length), (a.z += t.z / run.targets.length), a), { x: 0, z: 0 });
       p.yaw = Math.atan2(mid.x - p.pos.x, mid.z - p.pos.z);
       g.cam.director.cutTo(p.yaw, 0.02);
@@ -399,7 +411,8 @@ export class Activities {
 
   private shot(r: ShotRay): void {
     const run = this.run;
-    if (!run || run.phase !== 'run') return;
+    if (!run) return this.called(r);
+    if (run.phase !== 'run') return;
     const k = run.def.kind;
     if (k !== 'gallery' && k !== 'bottles' && k !== 'train_bottles') return;
     const radius = k === 'gallery' ? 0.36 : k === 'bottles' ? 0.31 : 0.42;
@@ -436,6 +449,27 @@ export class Activities {
       if (run.targets.every((t) => t.hit)) {
         if (k === 'bottles') this.finish(run.t);
         else this.finish(run.score);
+      }
+    }
+  }
+
+  /** Nobody has started it, and there goes a bottle: it breaks, and that is the start of it. (Six shots at them did nothing, and nobody said why.) */
+  private called(r: ShotRay): void {
+    const g = this.g;
+    for (const def of ACTIVITIES) {
+      if (def.kind !== 'bottles' || !this.open(def) || g.mobs.inCombat || this.busy()) continue;
+      if (Math.hypot(g.player.pos.x - def.start.x, g.player.pos.z - def.start.z) > CALLS) continue;
+      for (const { t } of this.props.get(def.id) ?? []) {
+        _c.x = t.x;
+        _c.y = t.y + 0.22;
+        _c.z = t.z;
+        const d = rayHitSphere(r.o, r.d, _c, 0.31);
+        if (d < 0 || d >= r.far) continue;
+        _v.set(t.x, t.y + 0.22, t.z);
+        g.sound.cue('glass_break', _v);
+        g.vfx.burst(_v, GLASS);
+        this.start(def.id);
+        return;
       }
     }
   }
