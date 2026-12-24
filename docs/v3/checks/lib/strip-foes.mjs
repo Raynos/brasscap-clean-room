@@ -25,7 +25,11 @@ export const STRIPS = {
     await go(P, `await S.until(() => { if (!g.bossStage.active) S.hurt('${F.id}', 0); return g.rpg.interact.get('thunder:rope').enabled(); }, 60)`);
     await film('bow', [0.1]);
     await go(P, `g.rpg.interact.get('thunder:rope').use()`);
-    await film('ride', [0.3, 0.8, 1.5, 2.5, 3.5, 4.5, 6]);
+    await film('ride', [0.5, 1.1]);
+    for (const n of [1, 2]) {
+      await go(P, `await S.until(() => (g.systems.find((s) => s.crashes !== undefined)?.crashes ?? 9) >= ${n}, 30)`);
+      await film(`crash${n}`, [0.1, 0.35, 0.7]);
+    }
     await go(P, `await S.until(() => ${playing('hold')}, 60)`);
     await last(P, film, [0.2, 0.5, 0.9, 1.4, 2, 3, 4.5, 7]);
   },

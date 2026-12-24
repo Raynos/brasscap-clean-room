@@ -8,14 +8,16 @@
 //
 // Nothing is lost by missing the rope or being thrown: his head comes down again.
 import * as THREE from 'three';
-import { MeshBuilder, mixCol, shade } from '../chars/build';
+import { MeshBuilder, mixCol, shade, type Col } from '../chars/build';
 import type { Wyrm } from '../chars/creatures';
 import { bus } from '../core/events';
 import { Rng } from '../core/noise';
 import { input } from '../input';
 import { atmo } from '../render/atmosphere';
 import { makeLit } from '../render/lit';
-import { bedColour, rock } from '../world/props/nature';
+import { bedAt, BEDS } from '../world/beds';
+import { fracture } from '../world/props/fracture';
+import { rock } from '../world/props/nature';
 import type { Finish, Intro, Stage } from './boss-stage';
 import type { Shot } from './director-logic';
 import type { Game, System } from './game';
@@ -59,61 +61,104 @@ const KINDS = [
   { seed: 83, lean: 0.27, broken: true },
 ] as const;
 
+/** The rock at a height, as the walls round the meadow show it (world/places/crag.ts bandAt), and a little further from the red of the ground. */
+function bandAt(y: number, hard: boolean): Col {
+  const c = mixCol(BEDS[bedAt(y)]!.c, 0x7a3428, 0.4);
+  return hard ? mixCol(c, 0xc58a5c, 0.5) : mixCol(c, 0x5a3440, 0.45);
+}
+
+/** A block broken from a bed, its corners clipped and a seam cut into it (props/fracture.ts), set down in `m` where `m` is. */
+function broken(m: MeshBuilder, rng: Rng, rx: number, ry: number, rz: number, col: Col): void {
+  const one = new MeshBuilder();
+  rock(one, rng, rx, ry, rz, col, { style: 'block', sink: 0.16 });
+  const cut = fracture(one, rng.int(1, 9999), Math.min(rx, ry) * 1.5, col);
+  m.grainPush(2);
+  const first = m.count;
+  for (let i = 0; i < cut.count; i++) m.vert(cut.pos[i * 3]!, cut.pos[i * 3 + 1]!, cut.pos[i * 3 + 2]!, [cut.col[i * 4]!, cut.col[i * 4 + 1]!, cut.col[i * 4 + 2]!], 0);
+  for (let i = 0; i < cut.idx.length; i += 3) m.tri(first + cut.idx[i]!, first + cut.idx[i + 1]!, first + cut.idx[i + 2]!);
+  m.grainPop();
+}
+
 /**
- * A tooth of the rock under the meadow, a metre tall: the land's own beds (props/nature.ts), one on another, each broken
- * its own way, hard ones standing proud of the soft; it leans in, runs to a point or has lost it, and stands in the wet
- * dark earth it came up through.
+ * A tooth of the rock under the meadow, a metre tall: one tall shard broken along its joints, the land's own beds running
+ * through it, hard ones standing a little proud of the soft; it leans in, runs to a point or has lost it, and stands in the
+ * wet dark earth it came up through.
  */
 function toothShape(kind: (typeof KINDS)[number]): THREE.BufferGeometry {
   const m = new MeshBuilder();
   const rng = new Rng(kind.seed);
-  const Y = 250;
-  // from the root up: thickness, half width, hard?
-  const beds: [number, number, boolean][] = [[0.13, 0.25, false], [0.07, 0.265, true], [0.13, 0.205, false], [0.055, 0.225, true], [0.12, 0.17, false], [0.05, 0.18, true], [0.11, 0.125, false], [0.045, 0.13, true], [0.1, 0.085, false], [0.09, 0.055, true], [0.1, 0.026, true]];
-  const n = kind.broken ? 7 : beds.length;
-  let y = -0.1;
-  for (let i = 0; i < n; i++) {
-    const [t, w, hard] = beds[i]!;
-    const th = t * rng.range(0.9, 1.12) * 1.02;
-    const u = Math.max(0, y);
-    // (the bed's own colour, further down the wall than the meadow lies: never the colour of the ground it stands on)
-    const col = shade(mixCol(bedColour(Y - 40 - 26 * i), hard ? 0xc99a72 : 0x54261f, hard ? 0.4 : 0.45), rng.range(0.86, 1.1));
-    m.push().translate(rng.range(-0.02, 0.02), y, -kind.lean * u * u - rng.range(0, 0.015)).rotate(-kind.lean * u * 1.1 + rng.range(-0.05, 0.05), 0, rng.range(-0.06, 0.06));
-    rock(m, rng, w * rng.range(0.92, 1.1), th, w * rng.range(0.78, 0.98), col, { style: 'block', sink: 0.16 });
-    // a chip or a flake standing off it
-    if (hard && i < 8) {
-      const a = rng.range(0, 6.3);
-      m.push().translate(Math.sin(a) * w * 0.86, th * 0.1, Math.cos(a) * w * 0.74).rotate(rng.range(-0.3, 0.3), a, rng.range(-0.3, 0.3));
-      rock(m, rng, w * 0.32, th * 1.5, w * 0.26, shade(col, 0.82), { style: 'block', sink: 0.2 });
-      m.pop();
-    }
-    m.pop();
-    y += th * 0.94;
+  const N = 7;
+  // its joints: the same corners all the way up, so that it is one stone
+  const corner = Array.from({ length: N }, (_, k) => ({ a: ((k + rng.range(-0.28, 0.28)) / N) * Math.PI * 2, r: rng.range(0.78, 1.16) }));
+  const top = kind.broken ? rng.range(0.66, 0.78) : 1;
+  const wide = (y: number) => 0.185 * (1 - 0.93 * Math.max(0, y) ** 1.35);
+  // from the root up: foot of the bed, its own set back, its colour
+  const rings: { y: number; k: number; bed: number }[] = [];
+  let y = -0.12;
+  for (let bed = 0; y < top; bed++) {
+    const hard = bed % 2 === 1;
+    const to = Math.min(top, y + (hard ? rng.range(0.045, 0.075) : rng.range(0.085, 0.15)));
+    const k = hard ? rng.range(1.05, 1.13) : rng.range(0.9, 0.99);
+    rings.push({ y, k, bed }, { y: to, k: k * 0.97, bed });
+    y = to;
   }
-  if (kind.broken) {
-    // split where it broke: two shards of the next bed left standing
-    for (const x of [-0.055, 0.06]) {
-      m.push().translate(x, y - 0.02, -kind.lean * y * y).rotate(rng.range(-0.2, 0.2), rng.range(0, 3), x * 5);
-      rock(m, rng, 0.055, rng.range(0.07, 0.14), 0.05, shade(bedColour(Y - 230), 0.9), { style: 'block', sink: 0.2 });
-      m.pop();
+  const at = (ring: { y: number; k: number }, c: number, end: boolean): [number, number, number] => {
+    const { a, r } = corner[c % N]!;
+    const w = wide(ring.y) * ring.k * r;
+    // (a broken top is a slope with a tooth or two of its own)
+    const up = end && kind.broken ? 0.09 * Math.sin(a + kind.seed) + 0.05 * (c % 2) : 0;
+    const h = ring.y + up;
+    return [Math.sin(a) * w + 0.012 * Math.sin(h * 17 + kind.seed), h, Math.cos(a) * w * 0.86 - kind.lean * Math.max(0, h) ** 2];
+  };
+  const tri = (p: [number, number, number], q: [number, number, number], t: [number, number, number], col: Col): void => {
+    const f = m.count;
+    for (const v of [p, q, t]) m.vert(v[0], v[1], v[2], v[1] < 0.06 ? shade(mixCol(col, 0x2e1712, 0.65), 0.9) : col, 0);
+    m.tri(f, f + 1, f + 2);
+  };
+  m.grainPush(2);
+  for (let i = 0; i + 1 < rings.length; i++) {
+    const [lo, hi] = [rings[i]!, rings[i + 1]!];
+    const end = i + 2 === rings.length;
+    const bed = bandAt(250 + Math.max(0, lo.y) * TEETH.tall, lo.bed % 2 === 1);
+    for (let c = 0; c < N; c++) {
+      const [A, B, C, D] = [at(lo, c, false), at(lo, c + 1, false), at(hi, c + 1, end), at(hi, c, end)];
+      const tone = 0.86 + 0.26 * Math.abs(Math.sin(c * 2.9 + i * 0.7 + kind.seed));
+      // (the ledge between two beds holds dust, or lies in the shade of the one over it)
+      const col = shade(lo.bed === hi.bed ? bed : mixCol(bed, 0xd8a878, lo.k > hi.k ? 0.4 : 0), tone);
+      tri(A, B, C, col);
+      tri(A, C, D, shade(col, 0.95));
     }
+  }
+  // the end of it: a point, or the fresh pale break
+  const last = rings.at(-1)!;
+  const mid: [number, number, number] = [0, last.y + (kind.broken ? -0.015 : 0.03), -kind.lean * last.y ** 2];
+  for (let c = 0; c < N; c++) tri(at(last, c, true), at(last, c + 1, true), mid, shade(0xd09a6e, 0.9 + 0.15 * (c % 2)));
+  // flakes split off it and still leaning on it
+  for (let i = 0; i < 3; i++) {
+    const a = i * 2.1 + rng.range(-0.4, 0.4);
+    m.push().translate(Math.sin(a) * 0.17, -0.04, Math.cos(a) * 0.15).rotate(-0.2 * Math.cos(a), a, 0.2 * Math.sin(a));
+    broken(m, rng, 0.06, rng.range(0.14, 0.3), 0.035, shade(bandAt(252, i % 2 === 0), 0.9));
+    m.pop();
   }
   // what it threw up: wet earth, dark, and clods of its own rock round the hole
-  for (let i = 0; i < 11; i++) {
-    const a = (i / 11) * Math.PI * 2 + rng.range(-0.2, 0.2);
-    const out = rng.range(0.27, 0.4);
-    const wet = i % 3 !== 0;
+  for (let i = 0; i < 13; i++) {
+    const a = (i / 13) * Math.PI * 2 + rng.range(-0.2, 0.2);
+    const out = rng.range(0.2, 0.33);
     m.push().translate(Math.sin(a) * out, -0.01, Math.cos(a) * out).rotate(rng.range(-0.5, 0.5), a, rng.range(-0.5, 0.5));
-    rock(m, rng, rng.range(0.05, 0.12), rng.range(0.03, 0.08), rng.range(0.05, 0.1), wet ? 0x2e1712 : 0x7d4430, { cheap: true });
+    rock(m, rng, rng.range(0.03, 0.09), rng.range(0.02, 0.06), rng.range(0.03, 0.07), i % 3 ? 0x2e1712 : 0x7d4430, { cheap: true });
     m.pop();
   }
+  m.grainPop();
   return m.geometry();
 }
 
 /** One lump of it, half a metre across, for when it bursts. */
 function lumpShape(): THREE.BufferGeometry {
   const m = new MeshBuilder();
-  rock(m, new Rng(5), 0.5, 0.8, 0.42, 0xa5623f, { style: 'block', sink: 0.5 });
+  // (about its own middle, which it turns by)
+  m.push().translate(0, -0.35, 0);
+  broken(m, new Rng(5), 0.5, 0.8, 0.42, bandAt(254, true));
+  m.pop();
   return m.geometry();
 }
 const LUMPS = 22;
@@ -306,7 +351,7 @@ export class ThunderRide implements System {
     k.solid = null;
     this.bursts(k, this.state === 'ride' ? 7 : 0);
     _a.set(k.x, k.y + 0.6, k.z);
-    this.broken(_a, 2);
+    this.breach(_a, 2);
     _a.y += TEETH.tall * 0.45;
     g.vfx.burst(_a, COLUMN);
     g.vfx.burst(_a, RUBBLE);
@@ -316,7 +361,7 @@ export class ThunderRide implements System {
   }
 
   /** The ground breaks at `at`; `big`: a tooth's worth is 1. */
-  private broken(at: THREE.Vector3, big: number): void {
+  private breach(at: THREE.Vector3, big: number): void {
     const { vfx } = this.g;
     vfx.burst(at, COLUMN);
     vfx.burst(at, CLODS);
@@ -337,7 +382,7 @@ export class ThunderRide implements System {
       this.teeth.push({ ...at, y: Number.isFinite(y) ? y : g.terrain.heightAt(at.x, at.z), up: true, out: 0, solid: null });
     }
     if (!this.kinds.length) {
-      const mat = makeLit({});
+      const mat = makeLit({ rim: 0.25, grain: true });
       const add = (shape: THREE.BufferGeometry, n: number, name: string) => {
         const o = new THREE.InstancedMesh(shape, mat, n);
         o.name = name;
@@ -418,9 +463,9 @@ export class ThunderRide implements System {
       const a = i * 2.4;
       const w = 1.7 * (1 - h);
       c.p.set(k.x + Math.sin(a) * w, k.y + 0.6 + h * top * 0.9, k.z + Math.cos(a) * w);
-      const out = 3.5 + 5 * ((i * 0.618) % 1);
-      c.v.set(Math.sin(a) * out + Math.sin(this.yaw) * go, 4 + 7 * ((i * 0.37) % 1), Math.cos(a) * out + Math.cos(this.yaw) * go);
-      c.size = (1.7 - 1.1 * h) * (0.75 + 0.5 * ((i * 0.77) % 1));
+      const out = 2.5 + 5 * ((i * 0.618) % 1);
+      c.v.set(Math.sin(a) * out + Math.sin(this.yaw) * go, 7 + 9 * ((i * 0.37) % 1), Math.cos(a) * out + Math.cos(this.yaw) * go);
+      c.size = (2.5 - 1.5 * h) * (0.75 + 0.5 * ((i * 0.77) % 1));
       c.spin = 3 + ((i * 1.7) % 6);
       c.t = 2.2 + 0.8 * ((i * 0.43) % 1);
     }
@@ -656,13 +701,13 @@ export class ThunderRide implements System {
       const y = g.physics.groundY(x, p.y + 6, z, 30);
       m.put(x, Number.isFinite(y) ? y : p.y, z, this.dir + Math.PI);
       if (t < up) {
-        if (Math.floor(t * 9) !== Math.floor((t - dt) * 9)) this.broken(_c.copy(m.wpos).setY(m.wpos.y + 0.3), 1);
+        if (Math.floor(t * 9) !== Math.floor((t - dt) * 9)) this.breach(_c.copy(m.wpos).setY(m.wpos.y + 0.3), 1);
         g.cam.shake(0.06 + t * 0.05);
       }
       if (past(0.02)) bus.emit('sfx', { name: 'wyrm_rumble', pos: { x, y: p.y, z } });
       if (past(up)) {
         m.burrow(false);
-        this.broken(_c.copy(m.wpos).setY(m.wpos.y + 0.5), 2);
+        this.breach(_c.copy(m.wpos).setY(m.wpos.y + 0.5), 2);
         bus.emit('sfx', { name: 'explosion', pos: { x, y: p.y, z }});
         g.cam.shake(0.9);
       }
@@ -703,9 +748,9 @@ export class ThunderRide implements System {
         const y = g.physics.groundY(x, 262, z, 40);
         return _a.set(x, Number.isFinite(y) ? y : g.terrain.heightAt(x, z), z);
       };
-      put(-1);
+      put(0.5);
       m.put(_a.x, _a.y, _a.z, this.dir + Math.PI);
-      put(-10.5);
+      put(-8);
       g.player.carry(_a.x, _a.y + 0.03, _a.z, 0);
       g.player.yaw = this.dir;
       m.body.attack({ kind: 'aoe', anim: 'slam', windup: 0.9, recover: 0.6, radius: 1, mult: 0, at: 'self' });
@@ -723,7 +768,7 @@ export class ThunderRide implements System {
         k.out = risen(i, t);
         if (!past(cameUp(i))) return;
         _c.set(k.x, k.y + 0.3, k.z);
-        this.broken(_c, 1);
+        this.breach(_c, 1);
         g.cam.shake(0.35);
         bus.emit('sfx', { name: 'explosion', pos: { x: k.x, y: k.y, z: k.z }, vol: 0.45 });
      });
@@ -732,7 +777,7 @@ export class ThunderRide implements System {
       if (t < 1.35) {
         this.beat = 1;
         // at the drifter's back, and him coming down on the ground
-        this.lens(s, m, [1.9, 1.5, 14.2 - t * 0.5], [-0.2, 3.7, 0], 56, 76, was !== 1);
+        this.lens(s, m, [1.9, 1.5, 13 - t * 0.5], [-0.2, 3.7, 0], 56, 76, was !== 1);
       } else if (t < 3.4) {
         this.beat = 3;
         this.pose(m, { rear: 0.4, gape: 1 }, Math.min(1, dt * 7));
@@ -747,7 +792,7 @@ export class ThunderRide implements System {
       } else {
         this.beat = 2;
         this.pose(m, {}, Math.min(1, dt * 7));
-        this.lens(s, m, [2.6, 1.7, 13.5 - (t - 3.4) * 0.7], [0, 6.4, 0], 52, 72, was !== 2);
+        this.lens(s, m, [2.4, 1.7, 11 - (t - 3.4) * 0.6], [0, 6.4, 0], 52, 72, was !== 2);
       }
     },
     over: (m) => {
@@ -804,8 +849,10 @@ export class ThunderRide implements System {
       }
       if (past(0.15)) {
         this.skull(m, _c);
-        _c.lerp(pl.pos, 0.35);
-        g.vfx.explosion(_c, 4);
+        _c.x += Math.sin(m.yaw) * 1.4;
+        _c.y += 1;
+        _c.z += Math.cos(m.yaw) * 1.4;
+        g.vfx.explosion(_c, 4.5);
         s.white();
         g.cam.shake(0.7);
         bus.emit('sfx', { name: 'growl', pos: { x: _c.x, y: _c.y, z: _c.z }, vol: 1 });

@@ -160,6 +160,13 @@ function* all(g: Game): Generator<THREE.Object3D | null> {
   // ---- built things that come and go: a rope, a bag, a bell, a cask
   for (const o of [{ rim: 0.5, side: THREE.DoubleSide }, { rim: 0.5 }, {}, { side: THREE.DoubleSide }]) yield new THREE.Mesh(s, makeLit(o));
   yield new THREE.InstancedMesh(s, makeLit({}), 1);
+  // (Old Thunder's stones: thunder.ts)
+  const stone = shape();
+  stone.deleteAttribute('uv');
+  stone.setAttribute('grain', new THREE.BufferAttribute(new Int8Array(stone.attributes.position!.count * 4).fill(-127), 4, true));
+  const tooth = new THREE.InstancedMesh(stone, makeLit({ rim: 0.25, grain: true }), 1);
+  tooth.castShadow = tooth.receiveShadow = true;
+  yield tooth;
   if (g.cam.plants) yield* g.cam.plants.samples();
   // ---- the scenes' stuff
   for (const m of [flesh(), hide(), cloth(), metal(), glaze(), hemp(), glass(), ember(0xffffff, 1), flame(), fire()]) yield new THREE.Mesh(s, m);
