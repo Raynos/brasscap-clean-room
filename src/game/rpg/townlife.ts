@@ -268,7 +268,7 @@ export class TownLife {
     this.alarm.tick(dt, fighting && inTown ? p : undefined);
     const alarm = inTown && this.alarm.remaining ? this.alarm : undefined;
     this.workers ??= roomStaff();
-    this.workers?.update(g.gfx.scene, p, dt, !!alarm, alarm, g.world?.dresser.hinges, (w) => g.world.dresser.now(w));
+    this.workers?.update(g.gfx.scene, p, dt, !!alarm, alarm, g.world?.dresser.hinges, (w) => g.world.dresser.now(w), (at) => g.rpg?.gaze?.(at) ?? null);
     this.frame++;
     this.updateFolk(dt, inTown, !!alarm);
     this.updateAway(dt, fighting);

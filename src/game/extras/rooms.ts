@@ -15,7 +15,7 @@ import * as D from '../data/doors';
 import type { Stage } from '../data/town-stages';
 import type { Game } from '../game';
 import { dayKey } from '../rpg/daily-logic';
-import type { Interactable, Speaker } from '../rpg/logic';
+import { neckTurn, type Interactable, type Speaker } from '../rpg/logic';
 import { extrasMaterial, payReward, requestSave } from './common';
 import type { TownTalk } from './town-talk';
 
@@ -396,6 +396,8 @@ export class Rooms {
       // (not with the lens in their hat)
       root.visible = !!root.userData.there && d < NEAR && !(d < 0.55 && Math.abs(eye.y - root.position.y - 1) < 1.1);
       if (!root.visible) continue;
+      const to = g.rpg.gaze(root.position);
+      anim.attend = to ? neckTurn(root.rotation.y, Math.atan2(to.x - root.position.x, to.z - root.position.z)) : null;
       anim.update(dt);
       casting(root, d < CAST_INDOORS);
     }
