@@ -120,6 +120,14 @@ hash, or left, with the reason. The times are seconds of play.
 - **581, the rustlers have whole health after Continue.** Left: no save holds a
   fight half done.
 
+## Home by the rim
+
+- **674, set down after a fall, and four coyotes at once.** Mended
+  (v31/welcome): whoever had not seen the drifter lets them get up first.
+- **673, off the edge with W held.** Left: the newcomer called it fair.
+- **674 to 684, the camera swings by itself again.** The mend above for 89 and
+  425 was not yet in the game they played.
+
 ## The title
 
 The still picture, the bar that stands still after the choice, and the cards
