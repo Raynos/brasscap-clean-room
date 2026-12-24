@@ -438,11 +438,12 @@ export class ThunderRide implements System {
   private stones(dt: number): void {
     this.flying(dt);
     if (!this.kinds[0]?.visible) return;
-    this.teeth.forEach((k, i) => {
+    for (let i = 0; i < this.teeth.length; i++) {
+      const k = this.teeth[i]!;
       const s = TEETH.tall * k.size;
       _e.set(0, k.turn, 0);
       this.kinds[i % KINDS.length]!.setMatrixAt(Math.floor(i / KINDS.length), _m.compose(_a.set(k.x, k.y - s * (1 - k.out) * 1.02, k.z), _q.setFromEuler(_e), _s.set(s * 0.95, s, s * 0.95)));
-    });
+    }
     for (const o of this.kinds) o.instanceMatrix.needsUpdate = true;
   }
 
@@ -451,7 +452,8 @@ export class ThunderRide implements System {
     const M = this.lumps;
     if (!M?.visible) return;
     let live = 0;
-    this.chunks.forEach((c, i) => {
+    for (let i = 0; i < this.chunks.length; i++) {
+      const c = this.chunks[i]!;
       c.t -= dt;
       if (c.t > 0) {
         live++;
@@ -467,7 +469,7 @@ export class ThunderRide implements System {
       }
       _e.set(c.turn, i, c.turn * 0.7);
       M.setMatrixAt(i, _m.compose(c.p, _q.setFromEuler(_e), _s.setScalar(c.size * Math.min(1, Math.max(0, c.t) * 1.6))));
-    });
+    }
     M.visible = live > 0;
     M.instanceMatrix.needsUpdate = true;
   }
