@@ -1481,7 +1481,11 @@
           let asked = secs();
           const moved = { x: 1e9, z: 1e9, hx: 1e9, hz: 1e9, told: 0 };
           for (let t = 0; t < 700 && at(id) === oi; t++) {
+            // (a scene that has played is not one that will not start)
+            const from = secs();
             await scenes();
+            // (nor is a snake on the way)
+            if (secs() - from > 1 || aggro().length) asked = secs();
             // (a walk of a hundred and fifty metres is no stall while either of the two gets on)
             if (n) {
               if (Math.hypot(pl().x - moved.x, pl().z - moved.z) > 1.5 || Math.hypot(n.pos.x - moved.hx, n.pos.z - moved.hz) > 1.5) (asked = secs()), Object.assign(moved, { x: pl().x, z: pl().z, hx: n.pos.x, hz: n.pos.z });
