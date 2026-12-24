@@ -51,6 +51,15 @@ of the lift, off the cliff.
 Close behind: Kenji and the woman of "TICKET!" as cardboard dolls in the best
 scene of the game, on the phone (37-49).
 
+**In the build of 03:54, as far as I got (phone, 506 to 618 s):** the arrow in
+town, the signpost to the farm, the snakes behind the bottles and the long wait
+for the raid are mended; the first gun bites (about eight hits a rustler). Not
+looked at again yet: the camera (1), Continue on the train (3), the air beside
+the train (4). Still there or new: aim help that takes a passing coyote for the
+man I aim at (615), Continue that sets me down in town, 102 m from the raid I
+was in (575), and an arrow that points through the wall of the duck gallery
+(588-596).
+
 ## The three best, which must not be touched
 
 1. **The scene on the engine**: the shackled hand on the whistle, "Sam!",
@@ -381,6 +390,28 @@ there. Several faults were already mended in this build.
   contest, but nothing in sight says where to stand; I run past it into the
   pumpkins | lost | the mark on the ground, seen from the yard | **3** |
   `ra02/0552.9b`
+- **557-567** | The bottles: no snake, no pull; three misses of my own, then
+  six for six in 4.5 s, silver, "There goes my dollar" | delight: mended |
+  nothing better | **-** | `ra03/0561.5`
+- **567-573** | "MIND MY FENCE!", and a gunman at the fence six seconds after
+  the last bottle (48 s before) | delight: mended | nothing better | **-** |
+  `ra03/0569.9`
+- **574.9** | Closed in the raid; Continue: at the hitching post in town, 102
+  m from the farm, "Keep them off the Pruitt place 0/6" on the screen |
+  annoyed, and 23 s of walking | the farm's gate | **4** | `ra04/0574.9`
+- **578** | The map: parchment, river, railway, "?" for what I have not seen |
+  delight | nothing better | **-** | `ra04/0577.8`
+- **588-596** | At the duck gallery the arrow says left, then right, then
+  straight through the painted wall, with the sign PRUITT plain to the right |
+  confused | the way round the wall | **3** | `ra04/0592.5`
+- **606-614** | Over the garden fence by itself; three rustlers behind the
+  pumpkins; 21 to 23 a bullet, one down after about eight hits | delight: now
+  it is a fight | nothing better | **-** | `ra05/0609.8b`
+- **607-618** | Three gunmen at 16 m and my health stays full for eleven
+  seconds | bored | to be hit when I stand still | **3** | `ra05/0612.3b`
+- **615-618** | My cross is on a rustler; bar and numbers (2, 6) go to a Ghost
+  Coyote running past | annoyed | the bullets for the man I aim at | **4** |
+  `ra05/0616.5b`
 
 ## What I think this game is about, and what I would do next
 
