@@ -1115,6 +1115,8 @@ interface WyrmKit {
   erupt: () => Attack;
   surface: [number, number];
   track: [number, number];
+  /** Seconds under after which it comes up wherever it has got to (8, if not said). */
+  most?: number;
   moves: (m: MobView) => Move[];
   /** Hooks for bosses: each think on the surface / right after rising. */
   extra?: (m: MobView) => void;
@@ -1177,7 +1179,7 @@ function wyrmFight(k: WyrmKit): Fight {
         }
         // cannot reach them (a ledge, a roof): come up anyway so it can be fought, behind the same
         // second of warning as any rise. (It came up where it was, with no ring.)
-        if (m.stateTime > 8 && !m.player.dead && m.attack(k.erupt())) {
+        if (m.stateTime > (k.most ?? 8) && !m.player.dead && m.attack(k.erupt())) {
           mem.cd = m.time + m.def.attackEvery * rand(m, 0.6, 0.9);
           m.setState('rise');
         }
@@ -1433,8 +1435,9 @@ const deaconFight: Fight = (m) => {
   }
   if (pistolWhip(m)) return;
   if (mem.below === 1) holdRange(m, 3.5, 8, m.def.speed * 0.7, m.def.speed * 0.35);
-  // (he keeps to his church: backing off as a gunman does, he went out at the door and round the walls, and half the fight was looking for him)
-  else if (Math.abs(m.x - m.homeX + 2.8) > 6.4 || Math.abs(m.z - m.homeZ) > 3.3) m.moveTo(m.homeX - 2.8, m.homeZ, m.def.speed);
+  // (he keeps to his church, and to the open middle of it: backing off as a gunman does, he went out at the door and round
+  // the walls, or stood in behind the pillars that lie along them, and half the fight was looking for him)
+  else if (Math.abs(m.x - m.homeX + 2.8) > 4.6 || Math.abs(m.z - m.homeZ) > 2.2) m.moveTo(m.homeX - 2.8, m.homeZ, m.def.speed);
   else holdRange(m, 5, 13, m.def.speed, m.def.speed * 0.5);
 };
 
@@ -1844,6 +1847,8 @@ function thunderKit(d: EnemyDef): WyrmKit {
     erupt: () => ({ kind: 'erupt', windup: 1.3, recover: 1.1, radius: 5, mult: 1.45, knockback: 9 }),
     surface: [8, 12],
     track: [1.5, 2.5],
+    // (whoever ran from him had 8.3 s with nothing to shoot at)
+    most: 3.4,
     moves: (m) => {
       const r = m.def.range;
       const ph = m.mem.phase ?? 1;

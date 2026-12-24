@@ -65,6 +65,7 @@ import { Mission } from './mission';
 import { Rides } from './rides';
 import { giveRoles } from './roles';
 import { Train } from './train';
+import { BossAgain } from './boss-again';
 import { BossStage } from './boss-stage';
 import { BOSS_ON } from './boss-on';
 import { HobbWharf } from './hobb-wharf';
@@ -137,6 +138,7 @@ export class Game {
   trainFight!: TrainFight;
   /** The bosses' own shots: how they come in, and the last blow. */
   bossStage!: BossStage;
+  bossAgain!: BossAgain;
   /** The Count: scenes, the opening, the chase, the ending (src/story). */
   story!: Story;
   /** Level, health, bags, quests: everything that is saved. */
@@ -483,10 +485,16 @@ export class Game {
     g.systems.push(g.queen);
     g.systems.push(new CroweRoom(g));
     g.systems.push(new LouRope(g));
+    const again = (g.bossAgain = new BossAgain(g));
     const bells = new DeaconBells(g);
     g.systems.push(bells, new DeaconFall(g, bells));
     if (BOSS_ON.thunder) g.systems.push(new ThunderRide(g));
-    if (BOSS_ON.hobb) g.systems.push(new HobbWharf(g));
+    if (BOSS_ON.hobb) {
+      const wharf = new HobbWharf(g);
+      again.also('boss_ma_hobb', (s) => wharf.again(s.from));
+      g.systems.push(wharf);
+    }
+    g.systems.push(again);
     if (BOSS_ON.lou) g.systems.push(new LouRing(g));
     // (after every boss's own system: it plays what they ask for)
     g.systems.push(g.bossStage);

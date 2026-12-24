@@ -33,7 +33,7 @@ export async function coarser({ pos, blocks }: Lot): Promise<Uint32Array[]> {
   return blocks.map(({ idx, err }) => S.simplify(idx.map((i) => weld[i]!), pos, 3, 0, err, ['LockBorder', 'ErrorAbsolute'])[0]);
 }
 
-/** In a worker, one lot at a time; here, if there is none to be had. */
+/** In a worker, one lot at a time; here, if there is none to be had. Only the answer to the lot that was sent last is taken, and that once. */
 async function beside(lots: (() => Lot)[], each: (n: number, out: Uint32Array[]) => void): Promise<void> {
   let done = 0;
   try {
@@ -43,17 +43,19 @@ async function beside(lots: (() => Lot)[], each: (n: number, out: Uint32Array[])
         const next = () => {
           if (done === lots.length) return resolve();
           const lot = lots[done]!();
-          worker.postMessage(lot, [lot.pos.buffer, ...lot.blocks.map((b) => b.idx.buffer)]);
+          worker.postMessage([done, lot], [lot.pos.buffer, ...lot.blocks.map((b) => b.idx.buffer)]);
         };
         worker.onerror = worker.onmessageerror = reject;
-        worker.onmessage = ({ data }: MessageEvent<Uint32Array[] | null>) => {
-          if (!data) return reject(new Error('the worker could not'));
-          each(done++, data);
+        worker.onmessage = ({ data: [n, out] }: MessageEvent<[number, Uint32Array[] | null]>) => {
+          if (n !== done) return;
+          if (!out) return reject(new Error('the worker could not'));
+          each(done++, out);
           next();
         };
         next();
       });
     } finally {
+      worker.onmessage = null;
       worker.terminate();
     }
   } catch {
@@ -77,16 +79,28 @@ export async function coarsen(wholes: THREE.Object3D[], far: Record<number, numb
   }
   const all = [...byPos.values()];
   let saved = 0;
-  if (all.length) await beside(all.map((blocks) => () => ({
-    // (copies: these are windows on lists that all the blocks share, and a window is sent with the whole of its list)
-    pos: (blocks[0]!.geo.attributes.position!.array as Float32Array).slice(),
-    blocks: blocks.map(({ geo, err }) => {
-      const { start, count } = geo.drawRange;
-      return { idx: Uint32Array.from(geo.index!.array.subarray(start, start + count)), err };
-    }),
-  })), (n, out) => out.forEach((idx, i) => {
-    const { geo } = all[n]![i]!;
-    saved += (geo.drawRange.count - idx.length) / 3;
+  /** What each block of the lot was when it was sent. */
+  let sent: { pos: THREE.BufferAttribute; from: number; version: number; index: THREE.BufferAttribute; start: number; count: number }[] = [];
+  if (all.length) await beside(all.map((blocks) => () => {
+    sent = blocks.map(({ geo }) => {
+      const pos = geo.attributes.position as THREE.BufferAttribute;
+      return { pos, from: pos.count, version: pos.version, index: geo.index!, ...geo.drawRange };
+    });
+    return {
+      // (copies: these are windows on lists that all the blocks share, and a window is sent with the whole of its list)
+      pos: (blocks[0]!.geo.attributes.position!.array as Float32Array).slice(),
+      blocks: blocks.map(({ geo, err }) => {
+        const { start, count } = geo.drawRange;
+        return { idx: Uint32Array.from(geo.index!.array.subarray(start, start + count)), err };
+      }),
+    };
+  }), (n, out) => out.forEach((idx, i) => {
+    const { geo } = all[n]![i]!, was = sent[i]!;
+    // (made again, or moved, while the worker was at it: this list is not for these corners)
+    const pos = geo.attributes.position as THREE.BufferAttribute | undefined;
+    if (!pos || pos !== was.pos || pos.count !== was.from || pos.version !== was.version || geo.index !== was.index || geo.drawRange.start !== was.start || geo.drawRange.count !== was.count) return;
+    saved += (was.count - idx.length) / 3;
+    // (both in one go: no picture is drawn between the two)
     geo.setIndex(new THREE.BufferAttribute(idx, 1));
     geo.setDrawRange(0, Infinity);
   }));

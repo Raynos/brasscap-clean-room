@@ -84,7 +84,7 @@
   const inView = (m) => { v.set(m.wpos.x, m.wpos.y + m.height * 0.6, m.wpos.z); const clear = g.physics.lineOfSight(cam.position.clone(), v.clone()); v.project(cam); return clear && v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1; };
   const hurt = g.mobs.hurtPlayer.bind(g.mobs);
   let by = null;
-  g.mobs.hurtPlayer = (m, k, o) => { by = m; const r = hurt(m, k, o); by = null; if (r) { const w = (K.seen.get(m) ?? []).filter((e) => g.time - e.t < 1.5); const sum = (q) => +w.filter((e) => e[q]).reduce((a, e) => a + e.dt, 0).toFixed(2); K.hits.push({ t: +g.time.toFixed(1), id: m.def.id, inPicture: sum('see'), warned: sum('any'), kind: o?.kind }); } return r; };
+  g.mobs.hurtPlayer = (m, k, o) => { by = m; const r = hurt(m, k, o); by = null; if (r) { const w = (K.seen.get(m) ?? []).filter((e) => g.time - e.t < 1.5); const sum = (q) => +w.filter((e) => e[q]).reduce((a, e) => a + e.dt, 0).toFixed(2); K.hits.push({ t: +g.time.toFixed(1), id: m.def.id, inPicture: sum('see'), warned: sum('any'), kind: o?.kind, mult: k, me: [+g.player.pos.x.toFixed(1), +g.player.pos.z.toFixed(1)] }); } return r; };
   K.watch = (dt) => {
     const marked = new Set(g.mobs.incoming.map((i) => i.uid));
     for (const m of g.mobs.list) {
@@ -124,6 +124,8 @@
     if (g.state.hp < g.state.maxHp * 0.5) input.inject.tap('heal');
     // a ring under his feet: out of it
     if (g.mobs.underBlow && how.roll) { const a = g.cam.yaw + 1.57 * B.side; push(Math.sin(a), Math.cos(a)); if (g.time - (B.rt ?? -9) > 0.7) { B.rt = g.time; input.inject.tap('dodge'); B.rolls++; } return foe; }
+    // a place to run to, with nothing in his hand
+    if (how.run) { push(how.run.x - p.x, how.run.z - p.z); return foe; }
     if (!foe) { input.inject.move(0, 0); return null; }
     const dx = foe.wpos.x - p.x, dz = foe.wpos.z - p.z, d = Math.hypot(dx, dz);
     if (how.roll) for (const x of g.mobs.list) {
@@ -141,8 +143,19 @@
       return foe;
     }
     if (how.thumb || !how.blade) {
-      const m = foe.center(new T.Vector3()), e = cam.position;
-      const yaw = Math.atan2(m.x - e.x, m.z - e.z), pitch = Math.atan2(m.y - e.y, Math.hypot(m.x - e.x, m.z - e.z));
+      let m = how.aim?.clone() ?? foe.center(new T.Vector3());
+      const e = cam.position;
+      if (how.person) { // (a person's hands, as tools/bots/fight.js has them: at where he was 0.4 s ago, and two shots in five go wide)
+        if (B.whom !== foe.uid) { B.whom = foe.uid; B.seen = []; }
+        // (on the train he follows them on the train: the place in the world is 5 m behind by then, and one shot in 1,351 landed)
+        const car = g.train?.riding;
+        if (B.car !== car) { B.car = car; B.seen = []; }
+        B.seen.push([g.time, car ? g.train.toLocal(car, m, new T.Vector3()) : m]);
+        while (B.seen.length > 1 && B.seen[1][0] <= g.time - 0.4) B.seen.shift();
+        m = car ? g.train.toWorld(car, B.seen[0][1], new T.Vector3()) : B.seen[0][1];
+      }
+      const wide = how.person ? (B.wide ?? 0) * Math.atan2((foe.radius ?? 0.5) * 1.5 + 0.5, Math.max(3, d)) : 0;
+      const yaw = Math.atan2(m.x - e.x, m.z - e.z) + wide, pitch = Math.atan2(m.y - e.y, Math.hypot(m.x - e.x, m.z - e.z));
       const lim = 0.12;
       input.inject.look(-Math.max(-lim, Math.min(lim, wrap(yaw - g.cam.yaw))), Math.max(-lim, Math.min(lim, pitch - g.cam.pitch)));
       B.off = Math.abs(wrap(yaw - g.cam.yaw));
@@ -159,7 +172,7 @@
       // no shooting at a name seen through a wall: he goes round for a clear line
       const e = cam.position, open = !how.sight || g.physics.lineOfSight(new T.Vector3(e.x, e.y, e.z), foe.center(new T.Vector3()));
       if (!open) push(dz * B.side + dx, -dx * B.side + dz);
-      if (open && B.off < 0.1 && g.time - B.was > 0.12) { B.was = g.time; B.shots++; input.inject.tap('attack'); }
+      if (open && B.off < 0.1 && g.time - B.was > 0.12) { B.was = g.time; B.shots++; input.inject.tap('attack'); B.wide = rand() < 0.4 ? (rand() < 0.5 ? -1 : 1) : 0; }
     }
     return foe;
   };

@@ -3,6 +3,7 @@
 // It is the world's and not the scene's: it goes on when the lens is given
 // back, and puts itself away when nobody is looking.
 import * as THREE from 'three';
+import { take } from '../props/kept';
 import { HumanAnim } from '../../chars/humanAnim';
 import { B } from '../../chars/humanoid';
 import { someone } from '../../chars/folk/town';
@@ -33,7 +34,7 @@ const _w = new THREE.Vector3();
 export class TownAtDusk {
   private t = 0;
   private tolled = 0;
-  private readonly smoke = new Steam();
+  private readonly smoke = take('steam', () => new Steam());
   private readonly due = FLUES.map((_, i) => i * 0.13);
   private readonly horse: Steed;
   private readonly rider: ReturnType<typeof someone>;

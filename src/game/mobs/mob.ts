@@ -690,6 +690,12 @@ export class Mob implements MobView {
     this.splitUntil = this.time + seconds;
   }
 
+  /** Something great has gone up beside it: off its feet, away from (x, z). */
+  thrown(x: number, z: number, seconds: number): void {
+    if (this.dead || this.invulnerable) return;
+    this.knock(wrap(Math.atan2(x - this.wpos.x, z - this.wpos.z) - this.yaw), seconds);
+  }
+
   /** Off its feet, away from a blow that came from `from`, and up again when `seconds` are nearly out. */
   private knock(from: number, seconds: number): void {
     this.callOff();
@@ -848,6 +854,7 @@ export class Mob implements MobView {
     this.setState('idle');
     this.vel.set(0, 0, 0);
     this.waitingForEntrance = true;
+    this.body.dressNow?.();
     return () => { this.waitingForEntrance = false; };
   }
 

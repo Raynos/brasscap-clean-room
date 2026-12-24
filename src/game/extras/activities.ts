@@ -17,6 +17,7 @@ import { bottleModel, gateModel, kegModel, postModel, startPostModel, tinModel, 
 import { Batch, beamGeometry, beamMaterial } from './batch';
 import { extrasMaterial, groundAt, onExplosion, onPlayerShot, payReward, requestSave, type ShotRay } from './common';
 import type { ExtrasHud } from './hud';
+import { boothWall, Onlookers, standFor } from './stands';
 import { beats, CourseRun, dynamitePoints, earnsPay, formatScore, formatTime, GALLERY_POINTS, galleryPick, mathRandom, medalFor, rayHitSphere, whereabouts, type P3 } from './logic';
 
 const TINS: TinKind[] = ['duck', 'outlaw', 'deacon'];
@@ -63,6 +64,7 @@ interface Post {
 
 const _v = new THREE.Vector3();
 const _d = new THREE.Vector3();
+const _m = new THREE.Vector3();
 const GLASS: Burst = { n: 10, speed: [1.5, 3.5], life: [0.35, 0.6], size: [0.03, 0.07], color: [0.5, 1.4, 0.5], gravity: 9, up: 1 };
 const _c: P3 = { x: 0, y: 0, z: 0 };
 
@@ -89,6 +91,7 @@ export class Activities {
   private readonly beams: Batch;
   private readonly beamMat: THREE.ShaderMaterial;
   private readonly statics: THREE.Mesh[] = [];
+  private readonly onlookers: Onlookers;
   /** Standing props per activity: the fence's bottles, the trackside bottles, the kegs. */
   private readonly props = new Map<string, { batch: Batch; i: number; t: Target }[]>();
   private readonly off: (() => void)[] = [];
@@ -126,6 +129,7 @@ export class Activities {
       this.posts.push({ def, pos, i, placed: false });
       this.buildProps(def);
     }
+    this.onlookers = new Onlookers(g, ACTIVITIES);
     this.place();
 
     this.off.push(
@@ -175,6 +179,14 @@ export class Activities {
   private buildProps(def: ActivityDef): void {
     const g = this.g;
     const list: { batch: Batch; i: number; t: Target }[] = [];
+    const stand = standFor(def, (x, z) => g.terrain.heightAt(x, z));
+    if (stand) this.addStatic(stand);
+    if (def.kind === 'gallery') {
+      // (nobody walks through the painted wall)
+      const w = boothWall(def);
+      const y = g.terrain.heightAt(w.x, w.z);
+      g.physics.addBox(new THREE.Vector3(w.x, y + 1.6, w.z), new THREE.Vector3(w.half, 2.4, 0.12), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), w.yaw));
+    }
     const target = (x: number, y: number, z: number, yaw: number): Target => ({ x, y, z, yaw, tin: null, up: 0, stay: 0, hit: false });
     if (def.kind === 'bottles') {
       // the fence they stand on, posts following the ground
@@ -232,6 +244,7 @@ export class Activities {
     const mesh = new THREE.Mesh(geo, extrasMaterial());
     geo.computeBoundingSphere();
     castsDynamic(mesh);
+    mesh.matrixAutoUpdate = false;
     this.g.gfx.scene.add(mesh);
     this.statics.push(mesh);
   }
@@ -286,7 +299,7 @@ export class Activities {
     run.targets = [...new Set((this.props.get(def.id) ?? []).map((p) => p.t))];
     this.resetProps(def, 'down');
     // face what is to be shot (the drifter was left facing whoever they had been talking to, the bottles behind them)
-    if ((def.kind === 'bottles' || def.kind === 'gallery') && run.targets.length) {
+    if ((def.kind === 'bottles' || def.kind === 'gallery' || def.kind === 'dynamite') && run.targets.length) {
       const p = g.player;
       // to the line, with full guns (from beside the post its lantern hung in the picture, and the first gun was half empty)
       if (def.kind === 'bottles') {
@@ -304,6 +317,13 @@ export class Activities {
         def.needs === 'horse' ? 6.5 : 4.5,
       );
       this.showGates(run);
+      // the first gate straight ahead (it was behind them for eight seconds, and the card said "Gate 1 of 5")
+      const to = run.course.gates[0]!;
+      if (!def.needs || def.needs === 'horse') {
+        const yaw = Math.atan2(to.x - g.player.pos.x, to.z - g.player.pos.z);
+        if (!def.needs) g.player.yaw = yaw;
+        g.cam.director.cutTo(yaw, 0.05);
+      }
     }
     if (def.kind === 'train_roof' || def.kind === 'train_bottles') {
       run.phase = 'wait';
@@ -327,14 +347,41 @@ export class Activities {
       case 'bottles':
         return `Break the bottles ${run.targets.filter((t) => t.hit).length}/${run.targets.length}`;
       case 'course':
-        return `Gate ${Math.min(run.course!.next + 1, run.course!.gates.length)}/${run.course!.gates.length}`;
+        if (this.mount(run)) return d.mount!.say;
+        return `Gate ${Math.min(run.course!.next + 1, run.course!.gates.length)}/${run.course!.gates.length}  ·  ${this.away(run)} m`;
       case 'dynamite':
         return `Sticks ${Math.max(0, STICKS - run.blasts)}  ·  ${run.score} pts`;
       case 'train_roof':
-        return run.phase === 'wait' ? 'Board the caboose as she slows' : 'Run the roofs to the engine';
+        return run.phase === 'wait' ? this.due('Board the caboose as she slows') : 'Run the roofs to the engine';
       case 'train_bottles':
-        return run.phase === 'wait' ? 'Board the train as she slows' : `Bottles ${run.score}`;
+        return run.phase === 'wait' ? this.due('Board the train as she slows') : `Bottles ${run.score}`;
     }
+  }
+
+  /** Where that is which is to be got on first, or null when it has been, or there is no such thing. */
+  private mount(run: Run): THREE.Vector3 | null {
+    const m = run.def.mount;
+    if (!m || this.g.player.mode === 'ride') return null;
+    const at = this.g.rpg.interact.get(m.id)?.pos;
+    return at ? _m.set(at.x, at.y, at.z) : null;
+  }
+
+  /** Metres to the next gate, by fives further off. */
+  private away(run: Run): number {
+    const n = run.course!.gates[run.course!.next];
+    const p = this.g.player.pos;
+    const d = n ? Math.hypot(n.x - p.x, n.z - p.z) : 0;
+    return d > 20 ? Math.round(d / 5) * 5 : Math.round(d);
+  }
+
+  /** How long until the train is in, while she is not (it said "as she slows" to an empty line for two minutes). */
+  private due(then: string): string {
+    const t = this.g.train;
+    const long = t.path.length;
+    const left = (((t.haltS - t.s) % long) + long) % long;
+    // (at the platform, or going out of it)
+    if (left < 70 || left > long - 90) return then;
+    return `She is in in ${formatTime(Math.ceil((left / 11.5) / 5) * 5).replace(/\.\d+$/, '')}`;
   }
 
   private showGates(run: Run): void {
@@ -547,6 +594,7 @@ export class Activities {
 
     run.t += dt;
     if (g.state.dead) return this.fail('You went down');
+    this.point(run);
     if (this.strayed(run)) return this.fail('You left the line');
     switch (def.kind) {
       case 'gallery': {
@@ -634,6 +682,29 @@ export class Activities {
     }
   }
 
+  /** The light stands on what comes next: the tub or the wire to be taken, the bottle ahead of the train. */
+  private point(run: Run): void {
+    const g = this.g;
+    if (run.def.mount) {
+      const at = this.mount(run) ?? run.course!.gates[run.course!.next];
+      if (at) this.beams.set(0, at.x, at.y, at.z, 0, 0, 3);
+    } else if (run.def.kind === 'train_bottles') {
+      const v = g.train.riding;
+      const p = g.player.pos;
+      let best: Target | null = null;
+      let near = 90;
+      for (const t of run.targets) {
+        const [dx, dz] = [t.x - p.x, t.z - p.z];
+        const d = Math.hypot(dx, dz);
+        if (t.hit || d >= near || !v || dx * Math.sin(v.yaw) + dz * Math.cos(v.yaw) < 2) continue;
+        near = d;
+        best = t;
+      }
+      if (best) this.beams.set(0, best.x, best.y, best.z, 0, 0, 2);
+      this.beams.show(0, !!best);
+    }
+  }
+
   /** A stationary run called off when the shooter walks away from the line. */
   private strayed(run: Run): boolean {
     const s = run.def.stay;
@@ -647,6 +718,7 @@ export class Activities {
     const p = g.player.pos;
     this.time += dt;
     if (this.run) this.tick(this.run, dt);
+    this.onlookers.update(dt, this.run?.def.id ?? null);
     this.postBatch.update(dt, p.x, p.y, p.z);
     for (const b of this.tins.values()) b.update(dt, p.x, p.y, p.z);
     this.bottles.update(dt, p.x, p.y, p.z);

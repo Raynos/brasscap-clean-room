@@ -40,7 +40,9 @@ P, N, T, tint, uvs, kinds, extra = [], [], [], [], [], [], []
 at = 0
 SPAN = dict(flesh=2, hair=8, wear=64)
 for k, kind in enumerate(('flesh', 'hair', 'wear')):
-    p = meta['pieces'][f'near.{kind}']
+    p = meta['pieces'].get(f'near.{kind}') or meta['pieces'].get(f'mid.{kind}')
+    if not p:
+        continue  # (a bare head)
     a = p['attributes']
     q = run(a['position'])[:, :3]
     for m, much in meta['rest'].items():

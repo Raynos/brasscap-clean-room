@@ -9,11 +9,19 @@ import { getEnemy } from '../game/data/enemies';
 import { HumanBody } from '../game/mobs/body';
 import { Actor, Cast } from './actors';
 import { bellGloves } from './props/bell-gloves';
+import { portrait } from './props/portrait';
 
 const roles = [
   ['boss_deacon', 'deacon', 'deacon_count', 'rope'],
   ['boss_ma_hobb', 'hobb', 'hobb_fuse', 'cigar'],
 ] as const;
+
+// (they are painted from the first frame now: what was made for the old body's face threw on them, and the Deacon's count was never seen)
+it.each(roles)('%s has a face of their own, and the old one’s paint is not put on it', async (_id, name) => {
+  const h = await rider(name + '-h');
+  expect(() => portrait(h)(0.5)).not.toThrow();
+  h.dispose();
+});
 
 it('fits the bell gloves to the rope without cutting the fighter’s hands out of the shared file', async () => {
   const fighter = await rider('deacon-h');
@@ -86,8 +94,7 @@ it.each(roles)('%s keeps the fight capsule, height and weapon when dressed', asy
   const cast = new Cast(() => ({ camera: new PerspectiveCamera(), renderer: {}, tier: { name: 'phone' } }));
   const actor = cast.bring(name, { ...lookFor(id), height: 1, pack: undefined }, 51, new Group(), body.speaker());
   actor.stage(clip, .36);
-  expect(actor.ready(), 'the fighter already has the file').toBe(true);
-  actor.changeAtCut();
+  expect('forStage' in actor.human, 'the fighter already has the file').toBe(true);
   expect(actor.human.rig).not.toBe(h.rig);
   expect(actor.root.scale.y).toBe(1);
   if (name === 'hobb') {

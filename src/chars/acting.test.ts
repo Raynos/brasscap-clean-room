@@ -138,6 +138,24 @@ it('returns the hat to its band after every cut and bows when there is no hat bo
   expect(a.acting!.marks.hat).toBeUndefined();
 });
 
+it('takes the hat down in front of the face, the crown away from the chest', async()=>{
+  // (Wicks drew it through his own head, and the crown went into his shirt)
+  const h=await actor('wicks'), a=new HumanAnim(h);
+  const hat=h.rig.bones[h.rig.index.hat], head=h.rig.bones[B.head], p=new Vector3(), c=new Vector3();
+  for(const name of HATS){
+    a.play(name);a.update(0);
+    for(let t=1.7;t<4;t+=.05){
+      a.scrub(name,t/4);a.update(0);h.root.updateMatrixWorld(true);
+      head.localToWorld(c.set(0,.1,.02));
+      let near=9;
+      for(let i=0;i<16;i++) near=Math.min(near,hat.localToWorld(p.set(Math.cos(i*Math.PI/8)*.14,0,Math.sin(i*Math.PI/8)*.16)).distanceTo(c));
+      expect(near,name+' '+t).toBeGreaterThan(.075);
+    }
+    expect(hat.localToWorld(p.set(0,.1,0)).z-hat.getWorldPosition(c).z,name).toBeGreaterThan(.06);
+    a.stopAll();
+  }
+});
+
 it('gives every crew member a tag and keeps the last empty line open for the player', async()=>{
   const h=await actor('drifter'),a=new HumanAnim(h);
   const events:string[]=[];

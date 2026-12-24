@@ -11,13 +11,16 @@
 //
 //   game.trainFight = new TrainFight(game);   // after game.train
 //   game.systems.push(game.trainFight);       // after game.train: pre() runs after the train's
+import { placeBelow } from '../render/places';
 import * as THREE from 'three';
+import { awaited } from '../chars/folk/leaders';
 import { bus } from '../core/events';
 import type { Deck, VehicleModel } from '../world/props/rolling';
 import type { Game, System } from './game';
 import { Barrels } from './bess-barrels';
 import { BOSS_ON } from './boss-on';
 import { BessCut } from './bess-cut';
+import { getEnemy } from './data/enemies';
 import type { Mob, MobFrame, FrameSolid } from './mobs/mob';
 import type { Train } from './train';
 
@@ -230,6 +233,8 @@ interface Slot {
   mob: Mob | null;
   /** When it fell (game time), or -1. */
   diedAt: number;
+  /** Waits for nothing but their body (chars/folk/leaders.ts `awaited`). */
+  due?: boolean;
 }
 
 const _l = new THREE.Vector3();
@@ -269,7 +274,7 @@ export class TrainFight implements System {
   private bessAt: number;
   private keyAt: number;
 
-  constructor(g: Game) {
+  constructor(g: Game, more?: boolean) {
     this.g = g;
     this.barrels = new Barrels(g);
     this.train = g.train;
@@ -281,7 +286,7 @@ export class TrainFight implements System {
     }
     for (const spot of CREW) this.slots.push({ spot, frame: this.byCar[spot.car]![spot.deck]!, mob: null, diedAt: -1 });
     this.crew = this.slots;
-    this.cut = new BessCut(g, (car) => this.byCar[car]![0]!, () => this.watch.aboard);
+    this.cut = new BessCut(g, (car) => this.byCar[car]![0]!, () => this.watch.aboard, more);
 
     const q = g.rpg.quests.def(QUEST);
     this.bessAt = q ? q.objectives.findIndex((o) => o.type === 'kill' && (Array.isArray(o.enemy) ? o.enemy.includes(BESS) : o.enemy === BESS)) : -1;
@@ -343,7 +348,7 @@ export class TrainFight implements System {
 
   /** After the train has moved its cars: bring the crew's world positions with them before anyone swings or shoots. */
   pre(_dt: number): void {
-    for (const v of this.train.vehicles) if (!v.away) v.node.updateMatrixWorld();
+    for (const v of this.train.vehicles) if (!v.away) placeBelow(v.node);
     for (const m of this.g.mobs.list) {
       if (!this.isCrew(m)) continue;
       m.frame!.node.localToWorld(m.wpos.copy(m.pos));
@@ -422,7 +427,7 @@ export class TrainFight implements System {
       if (done) continue;
       if (s.diedAt >= 0 && g.time - s.diedAt < RESPAWN) continue;
       gate ??= mayCrew({ aboard, nearest, inView: this.inView(), hidden: this.hidden() });
-      if (!gate) {
+      if (!gate && !s.due) {
         // nobody saw this one fall: they may come up out of the camera's eye
         if (s.diedAt >= 0) continue;
         s.frame.node.localToWorld(_v.set(s.spot.x, s.frame.y + 1, s.spot.z));
@@ -432,8 +437,10 @@ export class TrainFight implements System {
         _fr.setFromProjectionMatrix(_pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
         if (!mayFill({ boot: g.time < 2.5, aboard, nearest, seen: _fr.intersectsSphere(_s), dist: _v.distanceTo(pl) })) continue;
       }
-      if (s.mob) s.mob.gone = true; // the corpse, out of sight
       const sp = s.spot;
+      // (put in as soon as her body is here, wherever one looks: her place was free when it was asked for)
+      if ((s.due = awaited(getEnemy(sp.def)!))) continue;
+      if (s.mob) s.mob.gone = true; // the corpse, out of sight
       s.mob = g.mobs.spawn(sp.def, sp.x, s.frame.y, sp.z, sp.yaw, { frame: s.frame, camp: 'train' });
       s.diedAt = -1;
     }
@@ -467,6 +474,10 @@ export class TrainFight implements System {
     const train = this.train;
     // her guards first, while the job still counts them
     const shield = !!b && bessShielded(q);
+    // (he has fought his way to her once he stands on the roof she looks along, not only on the coal beside her:
+    // shot at from there she took nothing, and only said something rude)
+    const on = this.train.riding;
+    if (shield && q.objective === q.bessAt - 1 && on && this.train.vehicles.indexOf(on) <= CAR.boxcar1) bus.emit('script', { key: 'train:engine' });
     if (b) {
       const w = this.wounds.step({ now: g.time, frac: b.hp / b.maxHp, phase: b.mem.phase ?? 1, aggro: b.aggro, dead: g.state.dead });
       if (w !== null) {
