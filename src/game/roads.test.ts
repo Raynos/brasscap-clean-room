@@ -24,7 +24,7 @@ const KINDS: RoadKind[] = ['ambush', 'wreck', 'wildlife', 'stranger', 'view', 'l
 /** The six the Judge timed, by the steps they lie on. */
 const SIX = ['mq02.5', 'mq03.0', 'mq05.4', 'mq05.5', 'mq05.back', 'mq06.3', 'mq06.4'];
 /** On a train, in a chase, at a siege or a duel, in a talk before a table: nothing of ours. */
-const KEPT = /^mq(01\..*|02\.[0-4]|03\.[23]|04\.[12]|08\.[1-6]|09\.1|12\.[27]|13\..*)$/;
+const KEPT = /^mq(01\..*|02\.[0-4]|03\.[23]|04\.[12]|08\.[1-6]|09\.1|12\.([27]|10)|13\..*)$/;
 
 describe.skipIf(!ready)('the roads of the main quest', () => {
   const all = ready ? legs() : [];

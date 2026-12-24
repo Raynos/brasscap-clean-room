@@ -384,7 +384,8 @@ export class Road {
       const open = this.open(r);
       const p = r.play;
       if (p.t === 'stranger') {
-        if (open && !it.person && d < SET && this.unseen(it.at)) this.bring(it, p);
+        // (nobody is made for a drifter who is down a mine under them)
+        if (open && !it.person && d < SET && dy < 40 && this.unseen(it.at)) this.bring(it, p);
         else if (it.person && (it.person.done || !open) && d > 14 && this.unseen(it.at)) this.leave(it);
         if (open && calm && it.person && !it.hailed && p.hail && d < r.r && dy < 4) {
           it.hailed = true;

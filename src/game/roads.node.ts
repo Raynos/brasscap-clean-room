@@ -123,8 +123,8 @@ const ARRIVE: Record<string, Position> = {
   'mq12.3': { x: 330, y: 20, z: 470 },
   'mq13.5': { x: 261, y: 21.75, z: 209 },
 };
-/** Steps that are not a road: on the train, in a chase, in a fight on a spot. */
-const NO_ROAD = /^(mq01\.0|mq03\.3|mq08\.[1-6]|mq11\.0|mq12\.2|mq13\.[2-5])$/;
+/** Steps that are not a road: on the train, in a chase, in a fight on a spot, or a scene goes the whole way (the waking, 12.10). */
+const NO_ROAD = /^(mq01\.0|mq03\.3|mq08\.[1-6]|mq11\.0|mq12\.(2|10)|mq13\.[2-5])$/;
 
 /** Every step of the main quest that is walked, in order, with all that is new on it. */
 export function legs(only?: (key: string) => boolean): Leg[] {

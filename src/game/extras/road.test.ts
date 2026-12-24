@@ -135,6 +135,13 @@ describe('a choice by the road', () => {
     choices[1]!.choose();
     expect([w.g.state.money, w.flags['road:map_seller'], w.flags['road:map']]).toEqual([20, 'shamed', 1]);
   });
+  it('nobody is made for a drifter down a mine under them', () => {
+    const w = game(['mq03', 0], 285, 60);
+    w.look(Math.PI);
+    w.g.player.pos.y = 60;
+    w.run(1);
+    expect(w.use.get('road:map_seller')!.enabled()).toBe(false);
+  });
   it('nobody is set down in plain sight', () => {
     const w = game(['mq03', 0], 285, 60);
     w.look(0);
