@@ -620,27 +620,29 @@ export class Game {
         this.uiSystems.splice(this.uiSystems.indexOf(gate), 1);
       } };
       this.uiSystems.push(gate);
-      try {
-        const publish = () => {
-          this.physics.setTerrain(terrain.chunks);
-          this.physics.streamTerrain(this.player.pos, true);
-          this.gfx.shadows.farDirty = true;
-        };
-        if (terrain.finishTrack) {
-          await terrain.finishTrack();
+      const publish = () => {
+        this.physics.setTerrain(terrain.chunks);
+        this.physics.streamTerrain(this.player.pos, true);
+        this.gfx.shadows.farDirty = true;
+      };
+      // (asked for until it is here: what has come stays, and the gate holds the edge of it meanwhile)
+      for (; terrain.finishGround; ) {
+        try {
+          if (terrain.finishTrack) {
+            await terrain.finishTrack();
+            publish();
+            performance.mark('boot:track');
+          }
+          void finishPacks().then(() => performance.mark('boot:detail'));
+          await terrain.finishGround();
           publish();
-          performance.mark('boot:track');
+          performance.mark('boot:country');
+          this.gfx.keep = new WorldKeep(this.world.group, terrain.group);
+        } catch (error) {
+          console.warn('The rest of the country did not come; asking again', error);
+          if (this.stops.has('terrain')) this.hud.showBanner('Riding in the maps', 'The connection is slow. Still trying');
+          await new Promise((r) => setTimeout(r, 5000));
         }
-        void finishPacks().then(() => performance.mark('boot:detail'));
-        await terrain.finishGround();
-        publish();
-        performance.mark('boot:country');
-        this.gfx.keep = new WorldKeep(this.world.group, terrain.group);
-      } catch (error) {
-        console.error(error);
-        this.stop('terrain', true);
-        this.hud.showBanner('The maps could not load', 'Reconnect and reload to continue', true);
-        return;
       }
       const i = this.uiSystems.indexOf(gate);
       if (i !== -1) this.uiSystems.splice(i, 1);

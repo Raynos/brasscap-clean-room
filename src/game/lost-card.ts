@@ -3,6 +3,7 @@
 // not come: it knows nothing of the game.
 
 import '../ui/lost.css';
+import { waitingForNet } from '../core/steady';
 import { comesBack, LOST, LOST_KEY, lossesFrom, scaleAfter } from './lost-logic';
 
 /** Fresh pages for any other reason than a lost card: those say nothing about how much the card can take. */
@@ -52,6 +53,25 @@ export function showCard(text: string, go: (() => void) | null): void {
     card.append(b);
   }
   document.body.append(card);
+}
+
+/** While it loads: say so when it only waits for the connection (core/steady.ts). In play the game has its own words for it. */
+export function sayWhenWaiting(): void {
+  let note: HTMLElement | null = null;
+  const look = setInterval(() => {
+    const wait = waitingForNet() > 0;
+    const playing = !!(window as unknown as { __bc?: unknown }).__bc;
+    if (wait && !playing && !note) {
+      note = document.createElement('p');
+      note.className = 'lost-note';
+      note.textContent = 'No connection. The game goes on as soon as it is back.';
+      document.body.append(note);
+    } else if ((!wait || playing) && note) {
+      note.remove();
+      note = null;
+    }
+    if (playing) clearInterval(look);
+  }, 1000);
 }
 
 /** Go after `ms`, but never while nobody is looking: a page in the background would only lose the card again. */

@@ -39,3 +39,17 @@
   border: 0;
   border-radius: 26px;
 }
+/* The loading waits for the connection. */
+.lost-note {
+  position: fixed;
+  left: 50%;
+  bottom: 12%;
+  z-index: 60;
+  margin: 0;
+  padding: 10px 18px;
+  transform: translateX(-50%);
+  font: 16px/1.4 'Avenir Next Condensed', 'Avenir Next', 'Segoe UI', 'Helvetica Neue', system-ui, sans-serif;
+  text-align: center;
+  color: #f3e2bd;
+  background: rgba(26, 15, 11, 0.88);
+}

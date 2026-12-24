@@ -1,5 +1,6 @@
 // Reads a person that tools/people made: a file for the far and middle levels, one for talk, and the pictures.
 // Metres, Y up, facing +Z, in the rest pose of the game's skeleton (src/chars/skeleton.ts).
+import { steadily, steadyBytes } from '../../core/steady';
 import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
@@ -118,11 +119,7 @@ export async function unpack(raw: ArrayBuffer, into?: ArrayBuffer): Promise<{ in
   return { info, data };
 }
 
-async function got(url: string): Promise<ArrayBuffer> {
-  const r = await fetch(url);
-  if (!r.ok) throw new Error(`${url}: ${r.status}`);
-  return r.arrayBuffer();
-}
+const got = steadyBytes;
 
 /** the level for talk, brought only when somebody comes near (Folk.update) */
 export async function loadNear(file: FolkFile): Promise<FolkFile> {
@@ -162,12 +159,16 @@ const textures = new THREE.TextureLoader();
 const pictures = new Map<string, Promise<THREE.Texture>>();
 async function fresh(url: string, colour: boolean, astc: boolean): Promise<THREE.Texture> {
   if (astc) return blocks(await unzipped(await got(`${url}.ktx2`)), colour);
-  return setup(await textures.loadAsync(`${url}.webp`), colour);
+  return setup(await steadily(() => textures.loadAsync(`${url}.webp`)), colour);
 }
 /** one copy of a picture, whoever asks */
 function picture(url: string, colour: boolean, astc: boolean): Promise<THREE.Texture> {
   let p = pictures.get(url);
-  if (!p) pictures.set(url, (p = fresh(url, colour, astc)));
+  if (!p) {
+    pictures.set(url, (p = fresh(url, colour, astc)));
+    // (not to be had now is not never: whoever asks next asks again)
+    p.catch(() => pictures.delete(url));
+  }
   return p;
 }
 /** Only the opening rider owns the small texture. Everyone shares the full one. */

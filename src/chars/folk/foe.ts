@@ -1,5 +1,6 @@
 // The gangs of V3: one file for each gang (tools/people/gang.py), whose parts lie once on the card. A foe is a skeleton, a list of
 // the triangles they wear, and their dyes: one draw for the body and one for its shadow, whatever they have on.
+import { steadyBytes } from '../../core/steady';
 import * as THREE from 'three';
 import { LAYER_SHADOW_MOVE } from '../../render/shadows';
 import type { HumanLook, Humanoid } from '../humanoid';
@@ -396,14 +397,9 @@ const coming = new Map<string, Promise<Gang>>();
 
 const people = `${import.meta.env?.BASE_URL ?? '/'}people`;
 
-async function gangBytes(url: string) {
-  const r = await fetch(url);
-  if (!r.ok) throw Error(`${url}: ${r.status}`);
-  return r.arrayBuffer();
-}
 
 async function readGang(url: string) {
-  const { info, data } = await unpack(await gangBytes(url));
+  const { info, data } = await unpack(await steadyBytes(url));
   return new Gang(info as unknown as GangInfo, data);
 }
 
@@ -424,9 +420,9 @@ export async function bringLookout(dir = people): Promise<void> {
 
 async function finishGang(gang: Gang, base: string) {
   try {
-    await gang.complete(await gangBytes(base + '.detail.gang'));
+    await gang.complete(await steadyBytes(base + '.detail.gang'));
   } catch {
-    await gang.complete(await gangBytes(base + '.gang'));
+    await gang.complete(await steadyBytes(base + '.gang'));
   }
   return gang;
 }
