@@ -51,6 +51,8 @@ interface StickState {
   bind: StickBinding;
   baseX: number;
   baseY: number;
+  lastX: number;
+  lastY: number;
   restRingX: number;
   restRingY: number;
   restKnobX: number;
@@ -280,7 +282,10 @@ export class TouchInput {
     const onDown = (e: PointerEvent) => {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       if (this.owners.has(e.pointerId)) return;
-      if (!this.core.enabled) return;
+      if (!this.core.enabled) {
+        this.waits ??= { id: e.pointerId, bind, fromX: e.clientX, fromY: e.clientY, x: e.clientX, y: e.clientY, touch: isTouchLike(e) };
+        return;
+      }
       for (const o of this.owners.values()) {
         if (o.kind === 'stick') {
           // Stick already has a thumb: an extra finger here looks instead.
@@ -295,12 +300,32 @@ export class TouchInput {
     zone.addEventListener('pointerdown', onDown, { passive: false });
     return () => {
       zone.removeEventListener('pointerdown', onDown);
+      if (this.waits?.bind === bind) this.waits = null;
       for (const [id, o] of this.owners) {
         if (o.kind === 'stick' && o.st.bind === bind) this.end(id);
         else if (o.el === zone) this.end(id);
       }
       unguard();
     };
+  }
+
+  /** The thumb on the stick's side while a talk, a card or a scene has the input: it walks as soon as that is over, without a second press. */
+  private waits: { id: number; bind: StickBinding; fromX: number; fromY: number; x: number; y: number; touch: boolean } | null = null;
+
+  /** The game has the input again. */
+  resume(): void {
+    const w = this.waits;
+    this.waits = null;
+    if (!w || this.owners.has(w.id)) return;
+    for (const o of this.owners.values()) if (o.kind === 'stick') return;
+    const st = this.startStick(w.bind, w.fromX, w.fromY);
+    this.owners.set(w.id, { kind: 'stick', el: w.bind.zone, st, touch: w.touch });
+    try {
+      w.bind.zone.setPointerCapture(w.id);
+    } catch {
+      /* window listeners still see it */
+    }
+    this.updateStick(st, w.x, w.y);
   }
 
   private startStick(bind: StickBinding, x: number, y: number): StickState {
@@ -321,6 +346,8 @@ export class TouchInput {
       bind,
       baseX: clampSpawn(x, 0, vw, inset),
       baseY: clampSpawn(y, 0, vh, inset),
+      lastX: x,
+      lastY: y,
       restRingX: rr.left + rr.width / 2,
       restRingY: rr.top + rr.height / 2,
       restKnobX: kr.left + kr.width / 2,
@@ -341,6 +368,8 @@ export class TouchInput {
     const f = stickFollow(st.baseX, st.baseY, x, y, R);
     st.baseX = f.baseX;
     st.baseY = f.baseY;
+    st.lastX = x;
+    st.lastY = y;
     // Screen y grows downwards; stick y = forward.
     const out = stickResponse(f.dx / R, -f.dy / R, s.stickDeadZone, s.stickCurve);
     this.moveX = out.x;
@@ -441,6 +470,10 @@ export class TouchInput {
   // --- global pointer routing ----------------------------------------------
 
   private onMove = (e: PointerEvent) => {
+    if (this.waits?.id === e.pointerId) {
+      this.waits.x = e.clientX;
+      this.waits.y = e.clientY;
+    }
     const o = this.owners.get(e.pointerId);
     if (!o) return;
     if (o.kind === 'stick') {
@@ -453,6 +486,7 @@ export class TouchInput {
   };
 
   private onUp = (e: PointerEvent) => {
+    if (this.waits?.id === e.pointerId) this.waits = null;
     if (!this.owners.has(e.pointerId)) return;
     const o = this.owners.get(e.pointerId)!;
     if (o.kind === 'stick') this.updateStick(o.st, e.clientX, e.clientY);
@@ -466,6 +500,7 @@ export class TouchInput {
   private onTouchEnd = (e: TouchEvent) => {
     if (e.touches.length > 0) return;
     // No fingers left on the glass: anything touch-owned is stale.
+    if (this.waits?.touch) this.waits = null;
     for (const [id, o] of this.owners) if (o.touch) this.end(id);
   };
 
@@ -505,12 +540,14 @@ export class TouchInput {
 
   /** Drop every tracked finger (orientation change, app hidden, ...). */
   cancelAll(): void {
+    this.waits = null;
     for (const id of [...this.owners.keys()]) this.end(id);
   }
 
   /** Drop stick and look fingers but keep buttons (menu opened). */
   cancelGameplay(): void {
     for (const [id, o] of [...this.owners]) {
+      if (o.kind === 'stick') this.waits = { id, bind: o.st.bind, fromX: o.st.baseX, fromY: o.st.baseY, x: o.st.lastX, y: o.st.lastY, touch: o.touch };
       if (o.kind === 'stick' || o.kind === 'look') this.end(id);
       else if (o.kind === 'button' && o.look) o.look = null;
     }

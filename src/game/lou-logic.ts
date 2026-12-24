@@ -51,6 +51,12 @@ export const PULL = { n: 3, r: [8.5, 7.3, 6.2], rest: 2.2, whirl: 1.1, fly: 0.45
 /** Shut in with them he strays if he is `far` m beyond the fire, or `low` m above or below it, for `wait` s; and he comes in again if nobody has hit him for `idle` s. */
 export const STRAY = { far: 7, low: 3.5, wait: 2.5, idle: 14 } as const;
 
+/** How long it has burnt at that place, s, while he still rides round with the log. */
+export function stood(dx: number, dz: number, lit: number, from: number, way: 1 | -1): number {
+  const a = (Math.atan2(dx, dz) - from) * way;
+  return Math.max(0, ((lit - (((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2))) * RING.r) / RING.pace);
+}
+
 /** Seconds he takes to close it. */
 export const CLOSES = (Math.PI * 2 * RING.r) / RING.pace;
 

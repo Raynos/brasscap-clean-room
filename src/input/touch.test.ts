@@ -363,6 +363,46 @@ describe('touch', () => {
     u2();
   });
 
+  it('a thumb on the stick while a talk is open walks when it closes, and one that has left does not', () => {
+    const zone = new FakeEl();
+    const ring = new FakeEl({ left: 40, top: 700, width: 112, height: 112 });
+    const u = input.bindStick(zone as unknown as HTMLElement, ring as unknown as HTMLElement, new FakeEl() as unknown as HTMLElement);
+    const walks = () => {
+      const f = frame();
+      end();
+      return f.my;
+    };
+    // set down and pushed during the talk
+    input.setEnabled(false);
+    fire(zone, 'pointerdown', P(30, 150, 600));
+    fire(zone, 'pointermove', P(30, 150, 540));
+    expect(walks()).toBe(0);
+    input.setEnabled(true);
+    expect(walks()).toBeCloseTo(1);
+    // held on through the next one
+    input.setEnabled(false);
+    expect(walks()).toBe(0);
+    input.setEnabled(true);
+    expect(walks()).toBeCloseTo(1);
+    fire(zone, 'pointerup', P(30, 150, 540));
+    expect(walks()).toBe(0);
+    // lifted during the talk
+    input.setEnabled(false);
+    fire(zone, 'pointerdown', P(31, 150, 600));
+    fire(zone, 'pointermove', P(31, 150, 540));
+    fire(zone, 'pointerup', P(31, 150, 540));
+    input.setEnabled(true);
+    expect(walks()).toBe(0);
+    // only resting there
+    input.setEnabled(false);
+    fire(zone, 'pointerdown', P(32, 150, 600));
+    input.setEnabled(true);
+    expect(walks()).toBe(0);
+    fire(zone, 'pointerup', P(32, 150, 600));
+    expect(ring.style['opacity']).toBe('');
+    u();
+  });
+
   it('orientation change drops active fingers', () => {
     const look = new FakeEl();
     const btn = new FakeEl();

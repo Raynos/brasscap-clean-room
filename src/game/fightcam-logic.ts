@@ -60,6 +60,18 @@ export function leaving(x: number, y: number, off: number): boolean {
   return Math.hypot(x, y) > 0.3 && Math.abs(wrap(off - Math.atan2(-x, y))) > AWAY;
 }
 
+/**
+ * On another floor than his: `up` metres above or under him and `d` away. Up on a boxcar's roof, the man left down on the
+ * flatcar is no fight, and in a new game's first seconds the view went half round to him, so that forward led back to the
+ * tail. (A slope is no floor: it rises with the way there.)
+ */
+export function otherFloor(up: number, d: number): boolean {
+  return Math.abs(up) > Math.max(1.9, d * 0.8);
+}
+
+/** The same on a train, where a car's roof is a floor however far along it he stands. */
+export const ROOF = 1.6;
+
 /** Extra boom and lift for a foe this tall and this wide (a man is about 1.8 by 0.4). */
 export function frameFor(height: number, radius: number, dist: number): { back: number; up: number } {
   const big = Math.max(0, height - 2.2) * 0.85 + Math.max(0, radius - 0.7) * 1.5;
