@@ -139,6 +139,8 @@ export const PARTS: readonly Part[] = [
   { id: 'gang-roof', place: 'halt', from: 2, to: 2, look: HE!, wears: 0xe0d5b8, at: on(-9.35, -2.6), yaw: HOUSE, up: 7.83, act: 'paint' },
   // the line's own: freight going aboard, and people to go with it
   { id: 'halt-freight', place: 'halt', from: 3, to: 3, look: HIM!, wears: 0x41666a, at: on(-3.2, 0), way: [on(-5.5, -9.6), on(-3.2, -8), on(-3.2, 9.6)], pace: 1.2, load: 'crate' },
+  { id: 'halt-early', place: 'halt', from: 3, to: 3, look: SHE!, wears: 0x8a4a34, at: on(-5.6, -12.6), yaw: RAILS - 0.5, act: 'talk', waves: true },
+  { id: 'halt-early-too', place: 'halt', from: 3, to: 3, look: HE!, wears: 0x46505a, at: on(-4.8, -13.3), yaw: HOUSE + 0.6, act: 'lean' },
   { id: 'halt-traveller', place: 'halt', from: 3, to: 3, look: HER!, wears: 0x556b8a, at: on(-4.9, 9.2), yaw: RAILS + 0.4, act: 'talk', waves: true },
   { id: 'halt-traveller-too', place: 'halt', from: 3, to: 3, look: HE!, wears: 0x46505a, at: on(-4.0, 9.9), yaw: UP - 0.5, act: 'lean' },
   { id: 'stall-keeper', place: 'halt', from: 3, to: 4, look: SHE!, wears: 0xd8ccb4, at: on(-11.7, 5.55), yaw: DOWN, act: 'talk', waves: true },
