@@ -179,7 +179,7 @@ export function waits(a: Actor, seed: number): void {
   lastWord(a, () => {
     (['L', 'R'] as const).forEach((side, i) => {
       const [x, y, z] = at[i]!;
-      handTo(h, side, fromChest(h, x, y, z, _to), _near[side], 0.94);
+      handTo(h, side, fromChest(h, x, y, z + 0.06, _to), _near[side], 0.94);
     });
     clearHands(h);
   });

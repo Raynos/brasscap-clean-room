@@ -73,10 +73,10 @@ function row(said: number): Map<string, { a: Body; tris: Tri[]; why: string }> {
     });
     bodies.set(c.who.name, a);
   }
-  // (the others by the scene's own loop, all of them at once)
+  // (the others by the scene's own loop, all of them at once; one step back and two, in turns)
   for (let k = 0; k < back.length; k += 4) {
     const who = back.slice(k, k + 4);
-    s.lots.push({ who, places: who.map((c, j) => s.spot(placeOf(CALLS.indexOf(c)), ROW.back[(k / 4 + j) % 2]!)), mesh: { visible: true }, live: [], on: false, z: 0 });
+    s.lots.push({ who, places: who.map((c, j) => s.spot(placeOf(CALLS.indexOf(c)), ROW.back[j % 2]!)), mesh: { visible: true }, live: [], on: false, z: 0 });
   }
   const t = CALLS[20]!.t;
   for (let i = 0; i < 90; i++) {
@@ -117,30 +117,28 @@ function hides(tris: Tri[], { x, y, z }: THREE.Vector3): boolean {
   return n.every((k) => k > 0);
 }
 
-/** Whose hand is more than half lost, and in whom. */
+/** Whose hand is lost, and in whom; and whose forearm goes through a neighbour, so that the hand comes out of them by itself. */
 function lost(all: ReturnType<typeof row>): string[] {
   const out: string[] = [];
   const place = new Map([...all].map(([k, v]) => [k, v.a.root.getWorldPosition(new THREE.Vector3())]));
-  for (const [name, { tris }] of all) for (const [side, bone] of [['left', B.handL], ['right', B.handR]] as const) {
-    const hand = tris.filter((t) => t.bone.filter((b) => b === bone).length > 1).filter((_, i) => i % 3 === 0).map((t) => t.now[0]!);
-    const low = Math.min(...hand.map((p) => p.y)), high = Math.max(...hand.map((p) => p.y));
+  for (const [name, { tris }] of all) for (const [part, bone] of [['left hand', B.handL], ['right hand', B.handR], ['left forearm', B.foreL], ['right forearm', B.foreR]] as const) {
+    const of = tris.filter((t) => t.bone.filter((b) => b === bone).length > 1).filter((_, i) => i % 3 === 0).map((t) => t.now[0]!);
+    const low = Math.min(...of.map((p) => p.y)), high = Math.max(...of.map((p) => p.y));
     const by = [...all].filter(([o]) => place.get(o)!.distanceTo(place.get(name)!) < 1.1)
       .map(([o, v]) => [o, v.tris.filter(({ now: [a, b, c] }) => Math.min(a!.y, b!.y, c!.y) <= high && Math.max(a!.y, b!.y, c!.y) >= low)] as const);
-    const where = new Map<string, number>();
-    let inside = 0;
-    for (const p of hand) {
-      const o = by.find(([, v]) => hides(v, p));
-      if (!o) continue;
-      inside++;
-      where.set(o[0], (where.get(o[0]) ?? 0) + 1);
+    const hand = part.endsWith('hand');
+    for (const [o, v] of by) {
+      // (a forearm lies in the folds of its own sleeves and skirt; a few fingertips in a trouser leg are let be)
+      if (o === name && !hand) continue;
+      const share = of.filter((p) => hides(v, p)).length / of.length;
+      if (share > (o === name || !hand ? 0.5 : 0.25)) out.push(`${name}'s ${part} is ${Math.round(100 * share)}% in ${o === name ? 'their own clothes' : o}`);
     }
-    if (inside > hand.length / 2) out.push(`${name}'s ${side} hand is ${Math.round((100 * inside) / hand.length)}% in ${[...where.keys()].map((o) => (o === name ? 'their own clothes' : o)).join(' and ')}`);
   }
   return out;
 }
 
 describe('the row at the Halt', () => {
-  it.each([['before their names', -4], ['as they answer', 0.3], ['after it', 3]] as const)('is whole, and every hand of it is to be seen, %s', (_, said) => {
+  it.each([['before their names', -4], ['as the hats come off', -2.9], ['as they answer', 0.3], ['after it', 3]] as const)('is whole, and every hand of it is to be seen, %s', (_, said) => {
     const all = row(said);
     expect(all.size).toBe(LIVING.length);
     expect([...all].filter(([, v]) => v.why).map(([k, v]) => `${k}: ${v.why}`)).toEqual([]);
