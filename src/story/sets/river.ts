@@ -3,6 +3,7 @@
 // the hand on the cord; and then the nine it was said of, on their one chain,
 // long enough to be counted before Sato says the number.
 import * as THREE from 'three';
+import { take } from '../props/kept';
 import { MOODS } from '../../chars/folk/face';
 import { lookFor } from '../../chars/looks';
 import type { Actor } from '../actors';
@@ -87,7 +88,7 @@ export class RiverSet extends SceneSet {
       ...room.lamps.map((l) => ({ l: this.lamp([l.position.x * 0.72, l.position.y - 0.42, l.position.z], 0xffa24a, 3.3, { on: coach.node, intensity: 0, flicker: 0.07 }), k: 1.05 })),
       { l: this.lamp([0, 2.35, 0.2], 0xffc080, 2.6, { on: coach.node, intensity: 0 }), k: 0.4 },
     ];
-    this.steam = new Steam();
+    this.steam = take('steam', () => new Steam());
     this.steam.look.lit.value.setRGB(1.15, 0.62, 0.36);
     this.steam.look.dark.value.setRGB(0.26, 0.13, 0.11);
     this.steam.look.torn.value = 0.5;

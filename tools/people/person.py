@@ -226,6 +226,8 @@ class File:
 # how far a picture place may be from 0: kept as a fraction of this (src/chars/folk/mats.ts multiplies it back)
 SPAN = dict(flesh=2, hair=8, wear=64, far=64)
 # what a face still does past talking distance
+# (a head by itself is seen for a second or two, and says a word: src/chars/folk/heads.ts)
+BRIEF = ('blinkL', 'blinkR', 'lidsDown', 'squint', 'browDownL', 'browDownR', 'browUp', 'jaw', 'close', 'funnel', 'smileL', 'smileR', 'frown', 'press', 'wide')
 AFAR = ('blinkL', 'blinkR', 'jaw', 'close', 'smileL', 'smileR', 'browUp', 'browDown', 'gripL', 'gripR')
 
 
@@ -328,6 +330,14 @@ heads.CAPS.add("dishcap")
 heads.STYLES["dishcap"] = shift.dish_cap
 
 
+def plain_shirt(t, c, level):
+    """for a head by itself: something light under the chin, so that its shade is right. It is not kept."""
+    return wear.shirt(t, c['shirt'])
+
+
+OUTFITS['plain shirt'] = plain_shirt
+
+
 def parted(pieces):
     """what an outfit gives: the clothes as one piece, and any long hair that hangs over them (the hair's own mesh takes it)"""
     long_ = [p for p in pieces if 'plait' in p.more]
@@ -410,7 +420,8 @@ def shut_lips(d, apart=.3):
 
 
 def eye_shapes(info, k):
-    return [[(np.array(c) * [k / 1000, 1, 1000 / k]).tolist() for c in lid] for lid in info['lids']]
+    # (they come in metres already: divided by a thousand once more, both lids lay across the middle of the eye, and it was dark)
+    return [[(np.array(c) * [k, 1, 1 / k]).tolist() for c in lid] for lid in info['lids']]
 
 
 def main(person, kind, work, out):
@@ -468,7 +479,7 @@ def main(person, kind, work, out):
         for level, fine in enumerate((1., .5, .25)):
             worn, cap = [], heads.STYLES[gear](skull, hexa(int(who['colours']['hat'], 16)), hexa(int(who['colours']['band'], 16)), fine) if gear else []
             if who.get('spectacles') and fine > .25:  # (a wire that thin is less than a pixel, far off)
-                worn = heads.spectacles(info, hexa(int(who['spectacles'], 16)), fine, crack=not hatted)
+                worn = heads.spectacles(info, hexa(int(who['spectacles'], 16)), fine, crack=not hatted and not who.get('head only'))
             # Spectacles stay on the head when the hat comes off. Append to this
             # distance's pieces, even if a brim already supplied all three levels.
             if len(felt) <= level:
@@ -526,9 +537,9 @@ def main(person, kind, work, out):
     f = keep_above(f, lambda P: np.minimum(P[:, 1] - 1.49, np.interp(P[:, 1], [1.5, 1.555, 1.58, 1.60], [.074, .074, .088, 1.]) - np.hypot(P[:, 0], P[:, 2] + .01)))
     file, pieces = File(), {}
     gear_file, gear_pieces = File(), {}
-    levels = who['levels']
+    levels, alone = who['levels'], who.get('head only')  # (alone: a head that goes on a body of the wardrobe, in one level, called mid)
     skin_at = [.5 + .42, .93]
-    for level, lod in enumerate(('lod2', 'lod3', 'lod4')):
+    for level, lod in enumerate(('lod2', 'lod3', 'lod4')[:1 if alone else 3]):
         P, T, W, G = body(f"{work}/mhr/a/{lod}.npz", f"{work}/mhr/a/rig.npz", {int(k): v for k, v in who['shape'].items()})
         t = t_near if level == 0 else Tailor(P, T, W)
         t.neck, t.neck_drum = neck, t_near.neck_drum
@@ -555,7 +566,7 @@ def main(person, kind, work, out):
         bare.more['part'][bare.P[:, 1] > 1.45, 1] = .85  # (as the neck above it)
         bare.more['part'][:, 2] = .25
         worn.more['color'][:, 3] = np.maximum(.42, s2.open(worn.P, worn.N, off=1.5) ** .8)  # (never black: a point under a collar would draw its dark out into the open)
-        name = ('near', 'mid', 'far')[level]
+        name = 'mid' if alone else ('near', 'mid', 'far')[level]
         n = levels[level]
         if level == 0:
             flesh = f if planes else f
@@ -564,6 +575,25 @@ def main(person, kind, work, out):
             flesh = slim(f, n['flesh'], moves=level == 1)
             strands = joined([thin_out(locks, n['hair'], level), lash]) if level == 1 else thin_out(locks, n['hair'], level)
             strands = joined([strands] + plait) if plait else strands
+        if alone:
+            f_ = slim(f, n['flesh'])
+            f_.moves = {k: v for k, v in f_.moves.items() if k in BRIEF}
+            # the throat and the root of the neck, down into whatever collar the body wears: without it a lens at a metre sees in
+            r = np.hypot(P[:, 0], P[:, 2] + .01)
+            yoke = take(Piece(P, T, normals(P, T), W=W, part=head.part(0, len(P))), (r < .118) & (P[:, 1] > 1.462) & (P[:, 1] < 1.565) & (W[:, 5:11].sum(1) < .3))
+            low = np.nonzero((f.P[:, 1] < 1.56) & (np.round(f.more['part'][:, 0] * 255) == 0))[0]
+            yoke.U = f.U[low[cKDTree(f.P[low]).query(yoke.P * [1, 0, 1] + [0, 1.525, 0])[1]]]
+            yoke.more['part'][:, 1], yoke.more['part'][:, 2] = .8, .25
+            yoke.P = yoke.P - yoke.N * (.0015 + .010 * step(1.515, 1.475, yoke.P[:, 1]) + .014 * step(.058, .085, np.hypot(yoke.P[:, 0], yoke.P[:, 2] + .01)))[:, None]   # (under the thinnest blouse too)
+            f_ = joined([f_, slim(yoke, 420, moves=False)])
+            strands = joined([thin_out(locks, n['hair'], 0), lash])
+            pieces['mid.flesh'] = write(file, f_, 'flesh', small=2e-4)
+            pieces['mid.hair'] = write(file, strands, 'hair', small=2e-4)
+            if felt:
+                cap_ = tidy_cloth(slim(joined(felt[0]), n['wear'], moves=False), 0)
+                pieces['mid.wear'] = write(file, cap_, 'wear')
+            print(kind, 'a head alone', {k: p['tris'] for k, p in pieces.items()})
+            continue
         if who.get('changes'):  # what comes off is a piece of its own: the game joins them again, so it costs no draw
             all_ = len(worn.T)
             shed = {k: only(worn, k) for k in dict.fromkeys(worn.slot)}
@@ -595,7 +625,7 @@ def main(person, kind, work, out):
     e = info['eyes'] * size / 1000 + EYES
     j = 1.61
     meta = dict(name=who['name'], eyes=e.tolist(), radius=float(info['radius'] * size / 1000), lids=eye_shapes(info, size), mouth=(info['seam'] * size / 1000 + EYES).tolist(), pieces=pieces, planes=planes,
-                look=who['look'], rest=who['rest'], voice=who.get('voice'), parts=who.get('parts', {}))
+                look=who['look'], rest=who['rest'], voice=who.get('voice'), parts=who.get('parts', {}), **({'alone': True} if alone else {}))
     if b:
         k = size / 1000
         meta['brim'] = dict(y=EYES[1] + b['y'] * k - j, z=EYES[2] + b['z'] * k, rx=b['rx'] * k, rz=b['rz'] * k, dip=0)
@@ -628,8 +658,8 @@ def main(person, kind, work, out):
             im.convert('RGB').resize((s, s), Image.LANCZOS).save(f'{work}/out/{name}-{x}-{s}.png')
         # The same two distances on cards without ASTC.
         for s, suffix in ((512, ''), (1024, '-close')):
-            im.convert('RGB').resize((s, s), Image.LANCZOS).save(f'{out}/{name}-{x}{suffix}.webp', quality=88, method=6)
-    locks_png = f'{work}/tmp/locks.png'
+            im.convert('RGB').resize((s, s), Image.LANCZOS).save(f'{out}/{name}-{x}{suffix}.webp', quality=who.get('quality', 88), method=6)
+    locks_png = f'{work}/tmp/locks.png' if not alone else ''
     if os.path.exists(locks_png):
         im = Image.open(locks_png)
         im.save(f'{out}/locks.webp', quality=86, method=6)

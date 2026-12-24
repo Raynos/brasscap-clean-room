@@ -70,15 +70,22 @@ const DOWN = S + HALT_FRAME.yaw;
 const ring = (x: number, z: number, r: number, n = 10): Spot[] => Array.from({ length: n }, (_, i) => ({ x: x + r * Math.sin((i / n) * 2 * Math.PI), z: z + r * Math.cos((i / n) * 2 * Math.PI) }));
 
 export const PARTS: readonly Part[] = [
-  // ---- 1. held: three who have nothing to do, and look at the ground while they do it
-  { id: 'reads-board', from: 1, to: 1, look: HAND!, at: { x: 232.7, z: 92.9 }, yaw: 2.72, act: 'bowed' },
-  { id: 'reads-board-too', from: 1, to: 1, look: SHE!, wears: 0x6a5a4c, at: { x: 225.3, z: 114.4 }, yaw: S + 0.5, act: 'bowed' },
+  // ---- 1. held. This is the town as it is first seen, from the head of the lift (story/scenes.ts `lift`): the lens
+  // looks up the street from (222.6, 120.5), and between the wagon and the Company's board are two who quarrel at
+  // the notice, a household put out in the road and its people packing, and two children who wait at the well
+  { id: 'reads-board', from: 1, to: 1, look: HAND!, at: { x: 232.5, z: 93.3 }, yaw: E - 0.2, act: 'talk' },
+  { id: 'quarrels', from: 1, to: 1, look: HER!, wears: 0x7a3a34, at: { x: 233.9, z: 93.7 }, yaw: W - 0.2, act: 'talk' },
+  { id: 'packs', from: 1, to: 1, look: HIM!, wears: 0x6a5a4c, at: { x: 226.1, z: 105 }, way: [{ x: 225.9, z: 107.3 }, { x: 226.0, z: 102.7 }], pace: 0.95, load: 'trunk' },
+  { id: 'packs-too', from: 1, to: 1, look: SHE!, wears: 0x46505a, at: { x: 224.5, z: 104.0 }, yaw: N, act: 'haul' },
+  { id: 'at-the-well', from: 1, to: 3, look: HER!, wears: 0x8a7a5c, child: 0.7, at: { x: 230.5, z: 89.6 }, yaw: S - 0.4, act: 'lean', waves: true },
+  { id: 'at-the-well-too', from: 1, to: 3, look: HE!, wears: 0x5e6a72, child: 0.62, at: { x: 229.9, z: 90.5 }, yaw: E + 0.4, act: 'bowed' },
+  { id: 'reads-board-too', from: 1, to: 1, look: SHE!, wears: 0x6a5a4c, at: { x: 228.6, z: 115.2 }, yaw: S + 0.5, act: 'bowed' },
   { id: 'turned-out', from: 1, to: 1, look: HER!, wears: 0x5c5a5e, at: { x: 222.9, z: 76.2 }, yaw: E - 0.3, act: 'bowed' },
 
   // ---- 2. mending: everybody who can hold a hammer
   { id: 'painter', from: 2, to: 2, look: HE!, wears: 0xe0d5b8, at: { x: 220.85, z: 82.5 }, yaw: W, up: 3.13, act: 'paint' },
   { id: 'boards-up', from: 2, to: 2, look: HIM!, wears: 0x8a4a34, at: { x: 229, z: 92 }, way: [{ x: 230.2, z: 119.5 }, { x: 226.8, z: 104 }, { x: 226.8, z: 98 }, { x: 225.9, z: 92 }, { x: 225.8, z: 82 }, { x: 226.6, z: 60 }, { x: 222.6, z: 49.6 }], pace: 1.35, phase: 0.3, load: 'board' },
-  { id: 'boards-up-too', from: 2, to: 2, look: HAND!, wears: 0x5e6a42, at: { x: 229, z: 92 }, way: [{ x: 230.9, z: 120.5 }, { x: 228.4, z: 105 }, { x: 227.6, z: 97 }, { x: 230.4, z: 91.6 }, { x: 230.4, z: 83 }, { x: 228.5, z: 60 }, { x: 222.8, z: 47.8 }], pace: 1.25, phase: 0.62, load: 'board' },
+  { id: 'boards-up-too', from: 2, to: 2, look: HAND!, wears: 0x5e6a42, at: { x: 229, z: 92 }, way: [{ x: 230.9, z: 120.5 }, { x: 228.4, z: 105 }, { x: 227.6, z: 97 }, { x: 231.7, z: 92 }, { x: 231.7, z: 86 }, { x: 228.5, z: 60 }, { x: 222.8, z: 47.8 }], pace: 1.25, phase: 0.62, load: 'board' },
   { id: 'frame-hammer', from: 2, to: 2, look: HIM!, wears: 0xa07a34, at: { x: 218.5, z: 44.2 }, yaw: W, act: 'work' },
   { id: 'frame-owner', from: 2, to: 2, look: SHE!, at: { x: 223.4, z: 45.4 }, yaw: W + 0.4, act: 'talk' },
   { id: 'frame-owner-too', from: 2, to: 2, look: HE!, wears: 0x6f8494, at: { x: 225.4, z: 113.4 }, yaw: E - 0.4, act: 'lean', waves: true },
@@ -96,7 +103,7 @@ export const PARTS: readonly Part[] = [
   { id: 'bank-first', from: 3, to: 3, look: HE!, at: { x: 235.7, z: 63.3 }, yaw: N, act: 'lean' },
   { id: 'bank-second', from: 3, to: 3, look: HER!, wears: 0x556b8a, at: { x: 235.6, z: 64.5 }, yaw: N + 0.1, act: 'talk' },
   { id: 'bank-third', from: 3, to: 3, look: HIM!, wears: 0x7a8a6a, at: { x: 235.7, z: 65.6 }, yaw: N - 0.1, act: 'talk' },
-  { id: 'off-the-train', from: 3, to: 3, look: SHE!, wears: 0x8a4a34, at: { x: 229, z: 118 }, way: [{ x: 228.4, z: 127 }, { x: 228.2, z: 95.5 }, { x: 231.4, z: 86 }, { x: 229, z: 56 }, { x: 223.2, z: 46.6 }], pace: 1.3, phase: 0.2, load: 'trunk' },
+  { id: 'off-the-train', from: 3, to: 3, look: SHE!, wears: 0x8a4a34, at: { x: 229, z: 118 }, way: [{ x: 228.4, z: 127 }, { x: 228.2, z: 95.5 }, { x: 231.7, z: 91.6 }, { x: 231.7, z: 86 }, { x: 229, z: 56 }, { x: 223.2, z: 46.6 }], pace: 1.3, phase: 0.2, load: 'trunk' },
   { id: 'house-guest', from: 3, to: 3, look: HER!, wears: 0xa8763f, at: { x: 223.2, z: 43.6 }, yaw: E - 0.5, act: 'talk', waves: true },
   { id: 'house-guest-too', from: 3, to: 3, look: HE!, wears: 0x5c5a6a, at: { x: 225.6, z: 112.6 }, yaw: E - 0.4, act: 'lean', waves: true },
 
@@ -172,7 +179,7 @@ export const PARTS: readonly Part[] = [
 
   // ================================================================ the Hanging Houses, won: on the rim always, below while nobody is there to fight
   { id: 'rim-cook', place: 'houses', from: 2, to: 4, look: SHE!, wears: 0x8a4a34, at: { x: 109.2, z: 273.0 }, yaw: W - 0.3, act: 'talk', waves: true },
-  { id: 'rim-idler', place: 'houses', from: 2, to: 4, look: HAND!, wears: 0x5e6a42, at: { x: 106.9, z: 273.2 }, yaw: E + 0.5, act: 'lean', waves: true },
+  { id: 'rim-idler', place: 'houses', from: 2, to: 4, look: HAND!, wears: 0x5e6a42, at: { x: 107.6, z: 273.9 }, yaw: E + 0.5, act: 'lean', waves: true },
   { id: 'rim-carries', place: 'houses', from: 2, to: 4, look: HIM!, wears: 0xa07a34, at: { x: 106, z: 275 }, way: [{ x: 109.0, z: 270.6 }, { x: 105.4, z: 274.6 }, { x: 101.2, z: 276.4 }, { x: 95.5, z: 276.1 }], pace: 1.15, load: 'crate' },
   { id: 'alcove-fire', place: 'houses', daily: 'hanging_houses', from: 2, to: 4, look: HER!, wears: 0x41666a, at: { x: 90.4, z: 280.2 }, y: 211.5, yaw: E, act: 'talk', waves: true },
   { id: 'alcove-mends', place: 'houses', daily: 'hanging_houses', from: 2, to: 4, look: HE!, wears: 0xc9bda0, at: { x: 100.6, z: 279.1 }, y: 211.5, yaw: N, act: 'work' },

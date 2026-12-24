@@ -2,6 +2,8 @@
 // begins; but nobody walks up to a boss's words or to Amos's on the way home, and on a phone's network a file asked for as
 // the subtitle comes up is heard a third of a second after it. So: when a quest's step begins, whatever that step and the
 // next may call for.
+import { TOWN } from '../chars/folk/ready';
+import { LEARNT } from '../game/data/learnt';
 import { QUESTS } from '../game/data/quests';
 import { HEARD } from './heard';
 import { CALLS, COUNT, type Call } from './roll';
@@ -42,7 +44,7 @@ const OVER: Readonly<Record<string, readonly string[]>> = {
   'mq10.1': ['10.12'],
   'mq11.6': ['11.10'],
   'mq12.7': ['12.34', '12.36'],
-  'mq13.2': ['13.07', '13.10', '13.11', '13.12', '13.13'],
+  'mq13.2': ['13.07', '13.10', '13.11'],
   // the Queen: what is called along the roofs, and the roll in the coach she holds up, with the six who answer it
   'mq13.3': SCRIPT.filter((l) => /^99\.(0[13469]|10|2[03-9])/.test(l.id)).map((l) => l.id),
   // the count: the first half of the names in the book, and who answers; countRest() has the others
@@ -53,7 +55,7 @@ const OVER: Readonly<Record<string, readonly string[]>> = {
 
 /** What is said far into a step: fetched as that step begins, and not a step before it. */
 const LATER: Readonly<Record<string, readonly string[]>> = {
-  'mq13.3': ['99.21', '99.22', '99.30', '99.31'],
+  'mq13.3': ['13.12', '13.13', '99.21', '99.22', '99.30', '99.31'],
 };
 
 /** Whose shouts are whose: the number each boss's begin with. They are fetched when he is near, whatever the quests say: he
@@ -65,7 +67,9 @@ const SHOUTS: Readonly<Record<string, string>> = {
 export const HAILS = 65;
 export function shoutsOf(defId: string): string[] {
   const n = SHOUTS[defId];
-  return n ? SCRIPT.filter((l) => l.id.startsWith(`${n}.`)).map((l) => l.id) : [];
+  // (and what the drifter has learnt of him, said after a third fall)
+  const learnt = LEARNT[defId];
+  return [...(n ? SCRIPT.filter((l) => l.id.startsWith(`${n}.`)).map((l) => l.id) : []), ...(learnt ? [learnt] : [])];
 }
 
 const nextOf = (step: string): string => {
@@ -84,14 +88,18 @@ export function linesAhead(step: string): string[] {
   return [...out];
 }
 
-/** Who has a body of their own in a scene (sets/*.ts `bring`): their files are here before it opens, or they stand in it as the old
- *  faceted people until they come (Sam did, at Crowe's winch). */
+/** Everybody a scene brings (sets/*.ts `bring`; TOWN: somebody out of the town's wardrobe). All that they are made of is here before it
+ *  begins, or it waits behind its black (story.ts `rolls`): Boiler Bess stood in her own entrance as a grey faceted doll. */
 const IN_SCENE: Readonly<Record<string, readonly string[]>> = {
-  rim: ['amos'], dollar: ['jim', 'third', 'amos'], bell: ['larkin'], deacon: ['deacon'], bess: ['bess'], hobb: ['hobb', 'wen'], scales: ['pim'],
-  crowe: ['sam'], aboard: ['sato', 'sam', 'wen'], count: ['larkin', 'sato', 'sam'],
+  hand: ['bess', 'sam'], river: ['sato_bank', 'sam', TOWN], lift: [TOWN], hat: ['jim'],
+  rim: ['amos'], dollar: ['jim', 'third', 'amos'], ledger: ['larkin', 'wicks', 'mags', 'doc'], deacon: ['deacon'], bess: ['bess'], hobb: ['hobb', 'wen'],
+  scales: ['pim'], crowe: ['crowe', 'sam', TOWN], wakes: ['sam', TOWN], aboard: ['sato', 'sam', 'wen', TOWN], count: ['larkin', 'sato', 'sam', TOWN],
 };
 /** The scenes no objective names (story.ts `entrance`), by the step they open in. */
-const ENTERS: Readonly<Record<string, string>> = { 'mq05.4': 'deacon', 'mq08.3': 'bess', 'mq09.3': 'hobb', 'mq11.5': 'scales', 'mq12.7': 'crowe', 'mq13.2': 'aboard' };
+const ENTERS: Readonly<Record<string, string>> = { 'mq01.4': 'hat', 'mq05.4': 'deacon', 'mq08.3': 'bess', 'mq09.3': 'hobb', 'mq11.5': 'scales', 'mq12.7': 'crowe', 'mq12.10': 'wakes', 'mq13.2': 'aboard' };
+
+/** Who has to be here before this scene can begin. */
+export const castOf = (scene: string): readonly string[] => IN_SCENE[scene] ?? [];
 
 /** Whose bodies to have at hand from the moment a step begins: those of its own scene and of the next step's. */
 export function castAhead(step: string): string[] {
@@ -102,6 +110,9 @@ export function castAhead(step: string): string[] {
   };
   return [...new Set([step, nextOf(step)].flatMap((s) => IN_SCENE[at(s)] ?? []))];
 }
+
+/** From the boarding on, the faces of the count (chars/folk/heads.ts) come in behind the fight: nobody else needs them. */
+export const headsFrom = (step: string): boolean => /^mq13\.[2-5]$/.test(step);
 
 /** From here the nearest person with something to say has the first of it fetched, from here all of it, and out here they
  *  are forgotten (others may have taken the room). A sprint is three seconds from the first to their face. */
