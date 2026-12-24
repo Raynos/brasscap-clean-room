@@ -167,6 +167,8 @@ export interface MusicInputs {
   gravesDist?: number;
   /** What the story is doing: everybody out of the mine, the count at the halt, or a place for the main theme. */
   story?: 'run' | 'count' | 'theme' | 'silence' | null;
+  /** The ending on the train, which has pieces of its own even over the fight (queen.ts `tune`). */
+  ending?: MusicState | null;
 }
 
 /** Bosses with a track of their own. Boiler Bess has the train's. */
@@ -178,6 +180,8 @@ export const PIECES: Record<string, string> = {
   boss_old_thunder: 'boss_thunder', boss_ma_hobb: 'boss_hobb', elite_lariat_lou: 'boss_lou', boss_bess: 'boss_bess',
   boss_deacon: 'boss_deacon', boss_crowe: 'boss_crowe', boss_silver_queen: 'boss_queen',
 };
+/** And what the ending has besides. */
+const ENDING_PACK = 'ending';
 /** The recorded pieces to have here with this foe about. */
 export const piecesOf = (id: string): string[] => (PIECES[id] ? [PIECES[id]!, 'boss_hold'] : []);
 const FIGHTS: ReadonlySet<MusicState> = new Set<MusicState>(['combat', 'boss', 'flock', 'tinplate', 'queen', 'train']);
@@ -191,6 +195,7 @@ export const COMBAT_HOLD = 4;
 export function decideMusic(i: MusicInputs): MusicState {
   if (i.dead) return 'silence';
   if (i.duel) return 'duel';
+  if (i.ending) return i.ending;
   if ((i.finish ?? 0) > 0) return 'silence';
   if (i.victory > 0) return 'victory';
   if (i.boss) return THEIRS[i.bossId ?? ''] ?? 'boss';
@@ -611,6 +616,7 @@ export class AudioBridge implements System {
       y: p.y,
       gravesDist: Math.min(flat(this.mission), flat(this.graves)),
       story: this.storyBeat(),
+      ending: this.game.queen?.tune,
       duel: !!this.game.duels?.active,
       prev: this.music,
       dead: this.dead,
@@ -680,6 +686,7 @@ export class AudioBridge implements System {
     for (const m of g.mobs.list) {
       if (m.dead || Math.abs(m.wpos.x - g.player.pos.x) > 110 || Math.abs(m.wpos.z - g.player.pos.z) > 110) continue;
       for (const p of piecesOf(m.def.id)) kinds.add(p);
+      if (m.def.id === 'boss_silver_queen') kinds.add(ENDING_PACK);
       kinds.add(m.def.id === 'boss_silver_queen' ? 'queen' : m.def.rig === 'humanoid' ? 'people' : /wyrm|thunder/.test(m.def.id) ? 'wyrm' : 'beasts');
     }
     return [...out, ...kinds];

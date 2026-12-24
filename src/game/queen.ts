@@ -535,6 +535,7 @@ export class QueenHunt implements System {
     }
     this.shown = playing;
     m.unseen = true;
+    this.dark = this.tunnels.some((x) => inSpan(x, tr.s, tr.path.length));
     const d = SIGHT.from - tr.s;
     tr.hold('queen', playing || d <= 0 ? SIGHT.speed : Math.min(HUNT.run, Math.sqrt(SIGHT.speed ** 2 + 2 * HUNT.brake * 0.8 * d)));
     m.mem.blocked = 1;
@@ -548,6 +549,18 @@ export class QueenHunt implements System {
     return true;
   }
   private shown = false;
+
+  /** What the ending is played over just now, where it is not the fight's own tune: the ear asks (audiobridge.ts). */
+  get tune(): 'ending_dark' | 'ending_hum' | 'ending_lift' | 'silence' | null {
+    const m = this.mob;
+    if (this.fellT >= 0) return 'silence';
+    if (!m || !BOSS_ON.queen) return null;
+    if (this.lift.state !== 'off') return 'ending_lift';
+    if (!m.unseen) return null;
+    // (in the dark, almost nothing; and out by the river somebody has a harmonica, until she comes)
+    return this.shown ? 'silence' : this.dark ? 'ending_dark' : 'ending_hum';
+  }
+  private dark = false;
 
   /** Sato's hand for the last of it: to the second trestle, with the coach over the middle of the river. */
   private toLift(m: Mob, L: number): { speed: number; on: boolean } {

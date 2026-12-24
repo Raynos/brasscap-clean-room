@@ -99,7 +99,7 @@ export class QueenSight implements Intro {
     const foe = m.body;
     if (foe instanceof QueenFoe) foe.root.scale.setScalar(SIGHT.size);
     this.g.combat.lend('bare');
-    bus.emit('music:hit', { id: 'queen_turn' });
+    bus.emit('music:hit', { id: 'ending_sight' });
   }
 
   /** A point by the line: `s` along it, `lat` off it (+ to the train's left), `y` up. */
