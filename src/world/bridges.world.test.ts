@@ -1,12 +1,17 @@
 // No guard of the rims lies across a bridge or a road. hand-draw-13 and -14 (rails-hand.ts) stood over the planks at the
 // Boot Hill end of the coach bridge: on foot and in the saddle one was stopped there, on the only road, and got by only
-// with a jump. The walks need the bake.
+// with a jump. And the draw road's west end went along a bank nobody could stand on, with the scan's rocks over it: it
+// has a timber shelf now (crossings.ts `drawShelf`). The walks need the bake.
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { footRunner } from '../game/footrunner.node';
 import { mareRunner } from '../game/marerunner.node';
 import type { Runner } from '../game/runs.node';
 import { RAPIER } from '../physics/physics';
+import { RouteMap } from '../ui/map/route';
 import { hasBake, headlessWorld, type HeadlessWorld } from './headless.node';
+import { SHELF } from './places/crossings';
 import { RAILS } from './rails-data';
 import { HAND_RAILS } from './rails-hand';
 import { clearOfDecks, UNBUILT } from './rails-logic';
@@ -26,13 +31,7 @@ describe('the guards at the bridges', () => {
   });
 });
 
-/**
- * Rim rocks of the scan that lie over the painted line of the draw road's west end, where it goes along a steep bank:
- * looked at by numbers only. Not settled yet whether they shut it; no new one may join them.
- */
-const OPEN_QUESTION = ['draw-19', 'draw-20', 'draw-38'];
-
-describe.skipIf(!hasBake())('the coach bridge', () => {
+describe.skipIf(!hasBake())('the coach bridge and the draw road', () => {
   let w: HeadlessWorld;
   beforeAll(async () => {
     vi.stubGlobal('location', { search: '' }); // (horse.ts reads its cheat switch there)
@@ -68,11 +67,58 @@ describe.skipIf(!hasBake())('the coach bridge', () => {
       expect(Object.entries(got).filter(([, v]) => v !== 'there')).toEqual([]);
     }, 600_000);
 
-  it('no other guard crosses the middle of a marked road or trail', () => {
+  /** From point to point with the stick held; how it ended. */
+  const along = (r: Runner, pts: readonly (readonly [number, number])[]): string => {
+    const [x0, z0] = pts[0]!;
+    w.physics.ensureTerrain({ x: x0, y: w.heightAt(x0, z0), z: z0 });
+    r.place(x0, w.heightAt(x0, z0) + 0.2, z0, Math.atan2(pts[1]![0] - x0, pts[1]![1] - z0));
+    for (const [x, z] of pts)
+      for (let f = 0; Math.hypot(x - r.pos.x, z - r.pos.z) > 1.1; f++) {
+        if (f % 30 === 0) w.physics.ensureTerrain(r.pos);
+        r.frame(1 / 60, Math.atan2(x - r.pos.x, z - r.pos.z), true);
+        if (f > 420 || r.pos.y < 249) return `${r.pos.y < 249 ? 'fell' : 'stopped'} on the way to ${x}, ${z}: at ${r.pos.x.toFixed(1)}, ${r.pos.y.toFixed(1)}, ${r.pos.z.toFixed(1)}`;
+      }
+    return 'there';
+  };
+
+  for (const [who, make] of [
+    ['the drifter', () => footRunner(w.physics)],
+    ['the mare', () => mareRunner(w.physics, w.heightAt)],
+  ] as const)
+    it(`${who} gets along the west end of the draw road both ways, by the paint and by the map's marker, and not over its edge`, () => {
+      const r = make();
+      const map = new RouteMap(Uint8Array.from(gunzipSync(readFileSync(new URL('../../public/map/routes.bin', import.meta.url)))).buffer);
+      const at = (x: number, z: number) => ({ x, y: w.heightAt(x, z), z });
+      const lines: Record<string, [number, number][]> = {
+        paint: ROADS.find((q) => q.id === 'draw_road')!.pts.filter(([x]) => x < 90),
+        marker: map.path(at(82, 67), at(35, 38), () => true)!.pts.map((p): [number, number] => [p.x, p.z]),
+      };
+      const got: Record<string, string> = {};
+      for (const [k, pts] of Object.entries(lines)) {
+        got[`${k}, west`] = along(r, pts);
+        got[`${k}, east`] = along(r, [...pts].reverse());
+      }
+      // held against the outer edge for two seconds, straight out and slantwise
+      for (let i = 0; i + 1 < SHELF.length; i++)
+        for (const t of [0, 0.33, 0.66])
+          for (const turn of [0, 0.7, -0.7]) {
+            const [a, b] = [SHELF[i]!, SHELF[i + 1]!];
+            const [x, z] = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+            if (x > 60 || x < 38) continue;
+            const yaw = Math.atan2(b[1] - a[1], a[0] - b[0]) + turn;
+            r.place(x, w.physics.groundY(x, w.heightAt(x, z) + 7, z, 9) + 0.1, z, yaw);
+            for (let f = 0; f < 120; f++) r.frame(1 / 60, yaw, true);
+            if (r.pos.y < 249) got[`out at ${x.toFixed(1)}, ${z.toFixed(1)}, ${turn}`] = 'fell';
+          }
+      r.leave?.();
+      expect(Object.entries(got).filter(([, v]) => v !== 'there')).toEqual([]);
+    }, 600_000);
+
+  it('no guard crosses the middle of a marked road or trail', () => {
     const over: string[] = [];
     for (const g of GUARDS) {
       const s = clearOfDecks(g);
-      if (!s || OPEN_QUESTION.includes(s.id)) continue;
+      if (!s) continue;
       const [ax, az, bx, bz] = [s.a[0]!, s.a[2]!, s.b[0]!, s.b[2]!];
       for (const r of ROADS)
         for (let i = 0; i + 1 < r.pts.length; i++) {

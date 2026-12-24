@@ -685,6 +685,81 @@ function coachBridge(d: Dresser, keep: KeepOut[]): void {
   }
 }
 
+/** The middle of the draw road where it goes along the bank, from the flat by the hill's foot to the flat in the west. */
+export const SHELF: readonly (readonly [number, number])[] = [[73, 67], [67.5, 67.2], [62, 66.6], [56.3, 62.3], [52.4, 58.8], [48.5, 55.4], [43.6, 49], [39.7, 43.3], [35.5, 39.2], [32, 36]];
+
+/**
+ * The draw road's west end: a timber shelf along a bank too steep to stand on (45 degrees, over a fall of 17 m and
+ * more). Its inner edge lies in the bank; posts carry the outer one, with a rail. It climbs one in three at most.
+ */
+function drawShelf(d: Dresser, keep: KeepOut[]): void {
+  const g = d.ground;
+  const HW = 1.7;
+  const GRADE = 0.33;
+  const curve = new THREE.CatmullRomCurve3(SHELF.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal');
+  const n = Math.round(curve.getLength());
+  const mid = curve.getSpacedPoints(n);
+  // to the walker's left going west, which is down the bank
+  const out = mid.map((_, i) => {
+    const [a, b] = [mid[Math.max(0, i - 1)]!, mid[Math.min(n, i + 1)]!];
+    const l = Math.hypot(b.x - a.x, b.z - a.z);
+    return [(b.z - a.z) / l, -(b.x - a.x) / l] as const;
+  });
+  const under = (i: number, o: number): number => g.heightAt(mid[i]!.x + out[i]![0] * o, mid[i]!.z + out[i]![1] * o);
+  // as high as the bank a foot in from its inner edge, and no steeper than a horse likes
+  const need = mid.map((_, i) => Math.max(under(i, -1.4), under(i, 0), under(i, 1.4)) + 0.06);
+  const y = mid.map((_, i) => need.reduce((top, v, k) => Math.max(top, v - GRADE * Math.abs(i - k)), -1e9));
+  // it begins and ends where it comes down to the flat
+  let i0 = 0;
+  while (y[i0 + 1]! - under(i0 + 1, 0) < 0.2) i0++;
+  let i1 = n;
+  while (y[i1 - 1]! - under(i1 - 1, 0) < 0.2) i1--;
+  const at = (i: number, o: number, up = 0): V3 => [mid[i]!.x + out[i]![0] * o, y[i]! + up, mid[i]!.z + out[i]![1] * o];
+  const tcol = (s: number): Col => shade(TIMBER, 0.8 + 0.4 * hash1(s));
+  d.place(
+    0,
+    0,
+    0,
+    (m) => {
+      for (let i = i0; i < i1; i++) {
+        // three planks to the metre, runners for the wheels, a baulk under either edge
+        for (let k = 0; k < 3; k++) {
+          const t = (k + 0.5) / 3;
+          const p = (o: number): V3 => {
+            const [a, b] = [at(i, o, -0.035), at(i + 1, o, -0.035)];
+            return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+          };
+          const more = 0.1 * hash1(i * 5.3 + k);
+          beam(m, p(-HW - more), p(HW + 0.05 + more), 0.36, 0.07, shade(PLANK, 0.7 + 0.36 * hash1(i * 7.1 + k * 3.7)), 0);
+        }
+        for (const o of [-HW + 0.15, HW - 0.15]) beam(m, at(i, o, -0.18), at(i + 1, o, -0.18), 0.16, 0.2, tcol(i + o), 0);
+        slab(d, at(i, 0), at(i + 1, 0), HW, 0.3, 0.12);
+      }
+      for (let i = i0 + 1; i < i1; i += 3) {
+        // a cap across, a post in the bank, a knee out to the edge
+        const o = 0.9;
+        const drop = y[i]! - under(i, o);
+        if (drop < 0.5) continue;
+        beam(m, at(i, -HW, -0.36), at(i, HW + 0.1, -0.36), 0.2, 0.2, tcol(i * 3), 0);
+        beam(m, at(i, o, -0.4), at(i, o, -drop - 0.5), 0.2, 0.2, tcol(i * 3 + 1), 0);
+        if (drop > 1.6) beam(m, at(i, o, -1.5), at(i, HW, -0.42), 0.12, 0.12, tcol(i * 3 + 2), 0);
+      }
+      // the rail, wherever a step off the edge is a fall
+      let from = -1;
+      for (let i = i0; i <= i1; i++) {
+        const falls = i < i1 && y[i]! - Math.min(under(i, HW + 0.6), under(i, HW + 1.6)) > 0.7;
+        if (falls && from < 0) from = i;
+        if (from >= 0 && (!falls || i - from === 3)) {
+          guard(d, m, at(from, HW - 0.05), at(i, HW - 0.05));
+          from = falls ? i : -1;
+        }
+      }
+    },
+    0,
+  );
+  for (let i = i0; i <= i1; i += 2) keep.push({ x: mid[i]!.x, z: mid[i]!.z, r: HW + 0.8 });
+}
+
 // ====================================================================== Gulch Bridge
 
 const RAGS: Col[] = [0xa83a2a, 0xc9973a, 0x4f6478, 0xd8ccb4, 0x4f6b54, 0x7a3a5a, 0xb8683a];
@@ -2783,6 +2858,7 @@ function rangeFence(d: Dresser): void {
 export const PIECES: Record<string, (d: Dresser, keep: KeepOut[]) => void> = {
   coach: coachBridge,
   gulch: gulchBridge,
+  drawShelf,
   hillStair,
   telegraphLine,
   longrope,
