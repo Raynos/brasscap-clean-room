@@ -73,6 +73,16 @@ class Place {
   }
 }
 
+/** What was hung on anything since `newcomers` was last asked; more than so many, and it is quicker to look at everything. */
+let hung: Object3D[] = [];
+const MANY = 4000;
+/** Whatever has been hung on something since this was last asked, in the scene or not; null: nobody kept count, look at everything. */
+export function newcomers(): Object3D[] | null {
+  const all = hung;
+  hung = [];
+  return patched && all.length < MANY ? all : null;
+}
+
 const placeOf = (o: any): Place => (o.keptPlace ??= new Place(o));
 
 /**
@@ -91,7 +101,10 @@ export function keepPlaces(scene: Object3D, renderer?: any): void {
       if (k !== undefined && !k.same()) k.px = NaN;
     };
     Object3D.prototype.add = function (this: any, ...many: any[]) {
-      for (const o of many) if (o?.keptPlace !== undefined) o.keptPlace.px = NaN;
+      for (const o of many) {
+        if (o?.keptPlace !== undefined) o.keptPlace.px = NaN;
+        if (o && hung.length < MANY) hung.push(o);
+      }
       if (this.standing !== undefined) this.standing.count = -1;
       if (this.keptPlace !== undefined) this.keptPlace.count = -1;
       return add.apply(this, many as [Object3D]);
@@ -99,6 +112,7 @@ export function keepPlaces(scene: Object3D, renderer?: any): void {
     // (one taken off and another hung on so: as many as before)
     Object3D.prototype.attach = function (this: any, o: any) {
       if (o?.keptPlace !== undefined) o.keptPlace.px = NaN;
+      if (o && hung.length < MANY) hung.push(o);
       if (this.standing !== undefined) this.standing.count = -1;
       if (this.keptPlace !== undefined) this.keptPlace.count = -1;
       return attach.call(this, o);
