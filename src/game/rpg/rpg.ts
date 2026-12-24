@@ -17,6 +17,7 @@ import { bus, type GameEvents } from '../../core/events';
 import { input } from '../../input';
 import { lights, type PointLight } from '../../render/lit';
 import { afterTalk } from '../director-logic';
+import { stamp } from '../../ui/stamp';
 import { MINI_SPAN } from '../../ui/minimap';
 import { liftWalk } from '../../ui/map/long-drop';
 import { Panels } from '../../ui/panels';
@@ -842,9 +843,6 @@ export class Rpg implements System {
     const r = Math.max(5, size * 0.055);
     const lim = R - r - 2;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.font = `700 ${Math.round(r * 1.5)}px Georgia, serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
     ctx.lineWidth = Math.max(1, r * 0.22);
     for (const [a, tag] of this.npcTags) this.miniMark(ctx, tag.marker, a.pos.x - pl.x, a.pos.z - pl.z, a.pos.y - pl.y, R, s, r, lim);
     this.miniMark(ctx, this.boardMk, this.boardPos.x - pl.x, this.boardPos.z - pl.z, this.boardPos.y - pl.y, R, s, r, lim);
@@ -863,7 +861,7 @@ export class Rpg implements System {
     ctx.strokeStyle = '#2a160d';
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = '#2a160d';
-    ctx.fillText(m.glyph, x, y + r * 0.08);
+    const px = Math.round(r * 1.5);
+    stamp(ctx, m.glyph, `700 ${px}px Georgia, serif`, px, '#2a160d', x, y + r * 0.08);
   }
 }
