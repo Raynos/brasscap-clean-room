@@ -361,7 +361,7 @@
         hands.tap('ranged');
       }
       if (Math.random() < 0.03) side = -side;
-      const k = !line || d > (coach ? 6 : 22) ? 1 : d < (coach ? 3 : 6) ? -1 : 0;
+      const k = !line || (o.close && d > 1.6) || d > (coach ? 6 : 22) ? 1 : d < (coach ? 3 : 6) ? -1 : 0;
       let [wx, wz] = [dz * side * 0.6 + dx * k, -dx * side * 0.6 + dz * k];
       if (!safe(wx, wz)) (side = -side), ([wx, wz] = [dz * side * 0.6, -dx * side * 0.6]);
       if (safe(wx, wz)) push(wx, wz, 0.8);
@@ -391,6 +391,8 @@
         await press((x) => x.id === 'deacon_well');
         continue;
       }
+      // (a drink, also while he looks for a line on somebody: with nobody to strike he forgot it, and was shot dead with ten in the bag)
+      if (g.state.hp < g.state.maxHp * 0.55) hands.tap('heal');
       const list = aggro()
         // (aboard, the ones two cars off are for when he gets there)
         .filter((m) => m.def.boss || !g.train.riding || g.train.speed < 3 || m.wpos.distanceTo(pl()) < 12)
@@ -447,7 +449,8 @@
         await sleep(60);
         continue;
       }
-      beat(m);
+      // (four seconds of shots into the rail he stands behind: go to him)
+      beat(m, { close: secs() - on.t > 4 });
       await sleep(70);
     }
     still();
@@ -705,6 +708,12 @@
             for (let k = i; k < Math.min(path.length, i + 3); k++) N.bad.set(path[k].n, (N.bad.get(path[k].n) ?? 0) + 12);
             break;
           }
+        }
+        // (what it wants and cannot, for whoever reads the log)
+        if (!P.rest || flat(P.rest.at, pl()) > 1.5) P.rest = { at: pl().clone(), t: secs() };
+        else if (secs() - P.rest.t > 12) {
+          P.rest = null;
+          log(`gets no further at ${pl().x.toFixed(1)},${pl().y.toFixed(1)},${pl().z.toFixed(1)}: to spot ${i} of ${path.length} at ${q.x},${q.y.toFixed(1)},${q.z}, ${stair ? 'as a stair' : 'on the flat'}, ${g.player.mode}, ${g.player.grounded ? 'on its feet' : 'in the air'}, goal ${f0(to.x)},${f0(to.y)},${f0(to.z)}`);
         }
         if (typeof goal === 'function' && secs() - planned > 2.5) break;
         await sleep(50);
