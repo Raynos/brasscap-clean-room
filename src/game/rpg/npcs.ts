@@ -397,6 +397,54 @@ const LINGER_NEAR = 15;
 /** Wen is out of her cage once nobody is looking, or from this far off. */
 const CAGE_SEEN = 60;
 
+/**
+ * Keep the stations a body can walk to: on ground near home's height, with
+ * a clear line from the station before and back home again (so the round
+ * never walks through a wall, a rail or a post).
+ */
+export function clearRound(ph: Game['physics'], stations: Station[], y: number): Station[] {
+  const keep: Station[] = stations.slice(0, 1);
+  const groundAt = (s: Station) => ph.groundY(s.x, y + 1.6, s.z, 4);
+  const clear = (a: Station, ay: number, b: Station, by: number) => {
+    _a.set(a.x, ay + 0.9, a.z);
+    _b.set(b.x, by + 0.9, b.z);
+    if (!ph.lineOfSight(_a, _b)) return false;
+    // and no step on the way bigger than a boardwalk's
+    for (let k = 1; k < 8; k++) {
+      const t = k / 8;
+      const gy = ph.groundY(a.x + (b.x - a.x) * t, y + 1.6, a.z + (b.z - a.z) * t, 4);
+      if (!(gy > -Infinity) || Math.abs(gy - (ay + (by - ay) * t)) > 0.5) return false;
+    }
+    return true;
+  };
+  const home = stations[0];
+  if (!home) return keep;
+  // (the ground probe can miss where they stand on a deck or a ledge: their own height will do)
+  const gh = groundAt(home);
+  const hy = gh > -Infinity ? gh : y;
+  let prev = home;
+  let py = hy;
+  const tryAdd = (s: Station) => {
+    const sy = groundAt(s);
+    if (!(sy > -Infinity) || Math.abs(sy - hy) > 0.8) return;
+    if (!clear(prev, py, s, sy) || !clear(s, sy, home, hy)) return;
+    keep.push(s);
+    prev = s;
+    py = sy;
+  };
+  for (const s of stations.slice(1)) tryAdd(s);
+  // the written stops would not fit here: find a couple of spots a few steps out that do
+  if (keep.length < 2) {
+    for (const s of ringStations(home)) {
+      if (keep.length >= 3) break;
+      tryAdd(s);
+    }
+  }
+  // nowhere to walk to: a round on the spot, turning to other work
+  if (keep.length < 2) keep.push(turnStation(home));
+  return keep;
+}
+
 export class NpcActors {
   readonly list: NpcActor[] = [];
   private readonly byId = new Map<string, NpcActor>();
@@ -498,61 +546,12 @@ export class NpcActors {
       // a round at home only (a captive or a guest keeps still), and only along clear lines
       if (place === a.def.poi || place === 'sam_halt') { // (once it is all over Sam lives and works at the Halt)
         this.homes.set(a, { spot, y });
-        a.setRound(this.clearRound(roundFor(a.def.id, spot), y));
+        a.setRound(clearRound(this.game.physics, roundFor(a.def.id, spot), y));
       } else {
         this.homes.delete(a);
         a.setRound([]);
       }
     }
-  }
-
-  /**
-   * Keep the stations a body can walk to: on ground near home's height, with
-   * a clear line from the station before and back home again (so the round
-   * never walks through a wall, a rail or a post).
-   */
-  private clearRound(stations: Station[], y: number): Station[] {
-    const ph = this.game.physics;
-    const keep: Station[] = stations.slice(0, 1);
-    const groundAt = (s: Station) => ph.groundY(s.x, y + 1.6, s.z, 4);
-    const clear = (a: Station, ay: number, b: Station, by: number) => {
-      _a.set(a.x, ay + 0.9, a.z);
-      _b.set(b.x, by + 0.9, b.z);
-      if (!ph.lineOfSight(_a, _b)) return false;
-      // and no step on the way bigger than a boardwalk's
-      for (let k = 1; k < 8; k++) {
-        const t = k / 8;
-        const gy = ph.groundY(a.x + (b.x - a.x) * t, y + 1.6, a.z + (b.z - a.z) * t, 4);
-        if (!(gy > -Infinity) || Math.abs(gy - (ay + (by - ay) * t)) > 0.5) return false;
-      }
-      return true;
-    };
-    const home = stations[0];
-    if (!home) return keep;
-    // (the ground probe can miss where they stand on a deck or a ledge: their own height will do)
-    const gh = groundAt(home);
-    const hy = gh > -Infinity ? gh : y;
-    let prev = home;
-    let py = hy;
-    const tryAdd = (s: Station) => {
-      const sy = groundAt(s);
-      if (!(sy > -Infinity) || Math.abs(sy - hy) > 0.8) return;
-      if (!clear(prev, py, s, sy) || !clear(s, sy, home, hy)) return;
-      keep.push(s);
-      prev = s;
-      py = sy;
-    };
-    for (const s of stations.slice(1)) tryAdd(s);
-    // the written stops would not fit here: find a couple of spots a few steps out that do
-    if (keep.length < 2) {
-      for (const s of ringStations(home)) {
-        if (keep.length >= 3) break;
-        tryAdd(s);
-      }
-    }
-    // nowhere to walk to: a round on the spot, turning to other work
-    if (keep.length < 2) keep.push(turnStation(home));
-    return keep;
   }
 
   /**
@@ -634,7 +633,7 @@ export class NpcActors {
         a.build(g);
         // the world round them is solid now: their round is checked against it again
         const h = this.homes.get(a);
-        if (h) a.setRound(this.clearRound(roundFor(a.def.id, h.spot), h.y));
+        if (h) a.setRound(clearRound(this.game.physics, roundFor(a.def.id, h.spot), h.y));
       }
       if (!a.human) {
         // (their body is still on its way: whoever is led goes on all the same)

@@ -19,6 +19,7 @@ import { whenPacks } from '../../world/props/packs';
 import { hitchingPost, WOOD } from '../../world/props/town';
 import { POIS, type Poi } from '../../world/pois';
 import { itemName } from '../data';
+import { fullWord } from '../data/counter';
 import { QUESTS } from '../data/quests';
 import type { Game } from '../game';
 import type { QuestLog } from '../quests/questlog';
@@ -325,7 +326,7 @@ export class RpgProps {
     if (!pk) return;
     const rest = this.game.state.giveItem(item, pk.count);
     if (rest >= pk.count) {
-      bus.emit('toast', { text: 'Saddlebags full', kind: 'warn' });
+      bus.emit('toast', { text: fullWord(this.game.state), kind: 'warn' });
       return;
     }
     bus.emit('toast', { text: `${itemName(item)}${pk.count - rest > 1 ? ` ×${pk.count - rest}` : ''}`, kind: 'loot', color: '#f4b93e' });

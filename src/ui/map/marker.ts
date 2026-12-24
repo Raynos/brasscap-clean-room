@@ -18,8 +18,55 @@ export interface Aim extends Step {
   exit?: Step;
   /** A nearby entrance or visible objective may carry the pin itself. */
   pin?: Position;
+  /** Where the walk leads from here, some metres on: for an arrow, which must not swing back to a foothold run past at arm's length. */
+  ahead?: Position;
 }
 const distance = (a: Position, b: Position) => Math.hypot(a.x-b.x,a.z-b.z,a.y-b.y);
+
+/** How far along the walk an arrow looks, m. */
+const LOOK = 9;
+
+/** The farthest place on the walk that lies straight ahead: from the leg nearest to the drifter on, as long as the straight way there keeps
+ * to the walk. Where it bends, that is the bend, and just before the bend the leg after it. */
+export function leadOn(path: readonly Step[], at: number, from: Position): Position | undefined {
+  let near = Infinity;
+  let start = -1;
+  for (let i = at; i < path.length && i < at + 16; i++) {
+    const p = path[i]!;
+    if (p.by) break;
+    const q = path[i + 1];
+    if (Math.abs(p.y - from.y) > 2) continue;
+    // the leg from this foothold to the next, or this foothold alone if one climbs or rides from here
+    const dx = q && !q.by ? q.x - p.x : 0;
+    const dz = q && !q.by ? q.z - p.z : 0;
+    const len = dx * dx + dz * dz;
+    const t = len ? Math.max(0, Math.min(1, ((from.x - p.x) * dx + (from.z - p.z) * dz) / len)) : 0;
+    const d = Math.hypot(p.x + dx * t - from.x, p.z + dz * t - from.z);
+    if (d < near - 0.05) {
+      near = d;
+      start = t > 0 ? i + 1 : i;
+    }
+  }
+  if (start < 0 || near > 6) return undefined;
+  const wide = Math.max(1, near + 0.3);
+  let best: Position | undefined;
+  for (let j = start; j < path.length && !path[j]!.by; j++) {
+    const to = path[j]!;
+    const dx = to.x - from.x;
+    const dz = to.z - from.z;
+    const len = Math.hypot(dx, dz);
+    if (len < 2) continue;
+    if (best && len > LOOK) break;
+    let straight = true;
+    for (let k = start; k < j && straight; k++) {
+      const p = path[k]!;
+      straight = Math.abs((p.x - from.x) * dz - (p.z - from.z) * dx) / len <= wide;
+    }
+    if (best && !straight) break;
+    best = to;
+  }
+  return best;
+}
 
 // A height query through the mouth of a shaft hits the bottom.
 export function destination(wp: Waypoint, save: SaveData, heightAt: (x:number,z:number)=>number): Position {
@@ -106,6 +153,6 @@ export class TrailMarker {
     const pin = door && remaining < 24
       ? {x:door.x, y:door.y ?? this.heightAt(door.x,door.z), z:door.z}
       : remaining < 14 ? target : undefined;
-    return {...aim,...(jump ? {by:'hop' as const} : {}),last,remaining,sign,pin};
+    return {...aim,...(jump ? {by:'hop' as const} : {}),last,remaining,sign,pin,ahead: last ? undefined : leadOn(this.path, this.at, from)};
   }
 }

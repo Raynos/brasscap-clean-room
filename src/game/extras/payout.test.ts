@@ -1,3 +1,4 @@
+import { roomless } from '../rules/inventory';
 import { Scene, Vector3 } from 'three';
 import { afterEach, expect, it, vi } from 'vitest';
 import { bus } from '../../core/events';
@@ -52,7 +53,9 @@ it.each(COLLECT_SETS)('pays $id before leaving, even if the last find fills the 
   expect(loaded.getFlag(setDoneFlag(set.id))).toBe(1);
   expect(loaded.money).toBeGreaterThan(money);
   for (const item of set.reward.items ?? []) {
-    expect(loaded.owed()).toContainEqual(item);
+    // (a saddlebag and what is only there to be sold need no room: they are there at once)
+    if (roomless(item.id)) expect(loaded.owed()).toEqual([]);
+    else expect(loaded.owed()).toContainEqual(item);
     loaded.deliverOwed();
     loaded.deliverOwed();
     expect(loaded.inv.count(item.id)).toBe(item.count);
@@ -109,7 +112,7 @@ it('saves one-shot and train loot, with the coin and pickup cues, but lets repea
   const g = Object.assign(world(), { trainFight: { isCrew: (m: { aboard?: boolean }) => m.aboard } });
   g.state.inv.capacity = g.state.inv.used;
   const money = g.state.money;
-  const drops = [{ id: '$', count: 10 }, { id: 'saddlebag_cavalry', count: 1 }];
+  const drops = [{ id: '$', count: 10 }, { id: 'hat_silverbelly', count: 1 }];
   const at = new Vector3();
   const once = [
     { def: { boss: true } }, { def: {}, aboard: true },
@@ -120,7 +123,7 @@ it('saves one-shot and train loot, with the coin and pickup cues, but lets repea
   expect(g.pickups.drop).not.toHaveBeenCalled();
   const loaded = reload(g.state);
   expect(loaded.money).toBe(money + once.length * 10);
-  expect(loaded.owed()).toEqual([{ id: 'saddlebag_cavalry', count: once.length }]);
+  expect(loaded.owed()).toEqual([{ id: 'hat_silverbelly', count: once.length }]);
   expect(sounds).toContain('coin');
   expect(sounds).toContain('pickup');
   expect(g.vfx.glitter).toHaveBeenCalledWith(at, 16);
