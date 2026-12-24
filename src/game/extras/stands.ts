@@ -36,8 +36,9 @@ function chalk(m: MeshBuilder, h: Ground, a: [number, number], b: [number, numbe
   for (let i = 0; i < n; i++) m.poly([at(i / n, -1), at(i / n, 1), at((i + 1) / n, 1), at((i + 1) / n, -1)], CHALK, 0, 0, true);
 }
 
-/** The start of a race: a chalk line, two poles with flags between them, and a roped lane that points at the first gate. */
-export function raceStart(m: MeshBuilder, h: Ground, from: { x: number; z: number }, to: { x: number; z: number }, wide: number, lane: number): void {
+/** The start of a race: a chalk line, two poles with flags between them, and a roped lane that points at the first gate. Tells where its poles are. */
+export function raceStart(m: MeshBuilder, h: Ground, from: { x: number; z: number }, to: { x: number; z: number }, wide: number, lane: number): { x: number; z: number }[] {
+  const poles: { x: number; z: number }[] = [];
   const l = Math.hypot(to.x - from.x, to.z - from.z) || 1;
   const [dx, dz] = [(to.x - from.x) / l, (to.z - from.z) / l];
   /** `on` metres ahead of the start and `side` to the right. */
@@ -48,6 +49,8 @@ export function raceStart(m: MeshBuilder, h: Ground, from: { x: number; z: numbe
   };
   const pole = (on: number, side: number, up: number, r: number, col: Col) => {
     m.rod(p(on, side, -0.3), p(on, side, up), r, r * 0.8, 6, col, 0);
+    const [x, , z] = p(on, side);
+    poles.push({ x, z });
   };
   const [a, b] = [p(1.6, -wide), p(1.6, wide)];
   chalk(m, h, [a[0], a[2]], [b[0], b[2]]);
@@ -65,6 +68,7 @@ export function raceStart(m: MeshBuilder, h: Ground, from: { x: number; z: numbe
     }
   }
   pennants(m, p(1.6, -wide, high - 0.1), p(1.6, wide, high - 0.1), 0.35, FLAGS, 0.6, 0.5);
+  return poles;
 }
 
 /** Two rings of chalk where a stick should land. (Inside the small one is a bullseye: logic.ts `dynamitePoints`.) */
@@ -183,6 +187,9 @@ export function booth(m: MeshBuilder, h: Ground, def: ActivityDef): void {
   m.pop();
 }
 
+/** No rope beyond this at the Lazy K, m: the stampede comes by there (herd.world.test.ts). */
+export const RIDERS_LANE = 4;
+
 /** All that stands about a contest, or null. */
 export function standFor(def: ActivityDef, h: Ground): THREE.BufferGeometry | null {
   const m = new MeshBuilder();
@@ -193,7 +200,7 @@ export function standFor(def: ActivityDef, h: Ground): THREE.BufferGeometry | nu
       keep(m, h, t.x, t.z, def.start);
     }
   } else if (def.kind === 'bottles') overRow(m, h, def.targets!);
-  else if (def.kind === 'course' && (!def.needs || def.needs === 'horse')) raceStart(m, h, def.start, def.checkpoints![0]!, def.needs ? 4.2 : 2.6, def.needs ? 12 : 9.6);
+  else if (def.kind === 'course' && (!def.needs || def.needs === 'horse')) raceStart(m, h, def.start, def.checkpoints![0]!, def.needs ? 4.2 : 2.6, def.needs ? RIDERS_LANE : 9.6);
   else return null;
   return m.geometry();
 }
