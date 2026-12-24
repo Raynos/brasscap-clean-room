@@ -11,6 +11,7 @@
 // The rules of the writing: dry, short, human. Say a thing once. The drifter
 // stops before the feeling. Nobody ever says what the drifter is: "drifter",
 // "friend", "you".
+import { DOOR_TALK } from './door-talk';
 import { SMALL_TALK } from './small-talk';
 import SECS from './secs.json';
 
@@ -26,6 +27,15 @@ export interface ScriptLine {
 
 /** Speakers who are not in the NPC list: bosses and voices from the cars. */
 export const VOICES: Readonly<Record<string, string>> = {
+  // (whoever is in the rooms off Main Street: door-talk.ts)
+  ivey: 'Constance Ivey',
+  pike: 'Lemuel Pike',
+  quill: 'Dorothea Quill',
+  lottie: 'Lottie Bass',
+  ned: 'Ned Oakes',
+  ansel: 'Ansel Rudd',
+  joss: 'Joss Lamb',
+  harriet: 'Harriet Coyle',
   hand: 'Tin Hand lookout',
   nettie: 'A voice in the coach',
   bess: 'Boiler Bess',
@@ -540,6 +550,8 @@ export const SCRIPT: readonly ScriptLine[] = [
   L('63.03', 'flock', 'calling, mild, blessing', 'Go in peace.'),
   // ------------------------------------------------------------ 71 to 94. Small talk: small-talk.ts
   ...SMALL_TALK.map((s) => L(...s)),
+  // ------------------------------------------------------------ 95 to 98. The rooms off Main Street: door-talk.ts
+  ...DOOR_TALK.map((s) => L(...s)),
 ];
 
 const BY_ID: ReadonlyMap<string, ScriptLine> = new Map(SCRIPT.map((l) => [l.id, l]));

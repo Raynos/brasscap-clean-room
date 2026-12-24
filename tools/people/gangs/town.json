@@ -15,7 +15,7 @@
     "a": { "from": { "amos": 0.4 } },
     "b": { "from": { "sam": 0.45, "fitch": 0.2 }, "face": { "squint": 0.2 } }
    },
-   "has": ["rough face", "crop", "short hair", "fringe", "beard", "moustache", "hands", "shirt", "sleeves", "chest", "collar", "kerchief", "waistcoat", "braces", "leather apron", "work trousers", "work boots", "belt"] },
+   "has": ["rough face", "crop", "short hair", "beard", "moustache", "hands", "shirt", "sleeves", "chest", "collar", "kerchief", "waistcoat", "braces", "leather apron", "work trousers", "work boots", "belt"] },
   "woman": { "shape": { "0": -2.0, "1": 1.0 }, "neck": 1.435, "headsize": 0.96, "laced": [0.022, 0.022], "face": { "smileL": 0.15, "smileR": 0.2, "browUp": 0.15 },
    "faces": {
     "a": { "from": { "larkin": 0.55 }, "not": ["spectacles", "headscarf"] },
@@ -23,13 +23,13 @@
     "c": { "from": { "wen": 0.7 }, "not": ["spectacles", "headscarf"] },
     "old": { "from": { "pruitt": 0.75 }, "face": { "smileL": 0.2, "smileR": 0.2, "squint": 0.25 } }
    },
-   "has": ["smooth face", "whole hair", "bun", "long hair", "spectacles", "hands", "bodice", "skirt", "hem band", "waistband", "linen apron", "shawl", "headscarf", "shoes", "shirt", "kerchief", "waistcoat", "work trousers", "work boots", "belt"] },
+   "has": ["smooth face", "whole hair", "bun", "long hair", "spectacles", "hands", "bodice", "skirt", "lap skirt", "hem band", "waistband", "linen apron", "shawl", "headscarf", "shoes", "shirt", "kerchief", "waistcoat", "work trousers", "work boots", "belt"] },
   "stout": { "shape": { "0": 0.9, "1": 0.9 }, "neck": 1.435, "headsize": 0.99, "laced": [0.030, 0.006], "face": { "smileL": 0.3, "smileR": 0.3, "browUp": 0.15 },
    "faces": {
     "a": { "from": { "agnes": 0.6 } },
     "old": { "from": { "mags": 0.35, "hobb": 0.0, "pruitt": 0.3 }, "face": { "smileL": 0.3, "smileR": 0.3, "squint": 0.2 } }
    },
-   "has": ["smooth face", "whole hair", "bun", "hands", "bodice", "skirt", "waistband", "linen apron", "shawl", "headscarf", "shoes"] }
+   "has": ["smooth face", "whole hair", "bun", "hands", "bodice", "skirt", "lap skirt", "waistband", "linen apron", "shawl", "headscarf", "shoes"] }
  },
  "colours": {
   "leather": "5a3b28", "belt": "583a24", "boots": "4c3526", "black": "2b2726", "brass": "b8862f", "iron": "3a3a3c", "wood": "6b4526", "pale": "d8ccb4",
@@ -37,9 +37,9 @@
  },
  "dyed": { "hair": "tin" },
  "parts": {
-  "head": { "make": "face", "facial": true, "stubble": 0.25, "hair": false, "tris": [1450, 230] },
-  "rough face": { "make": "face", "facial": true, "stubble": 0.5, "hair": false, "tris": [1450, 230] },
-  "smooth face": { "make": "face", "facial": true, "stubble": 0.0, "flush": 1.3, "hair": false, "tris": [1450, 230] },
+  "head": { "make": "face", "facial": true, "stubble": 0.25, "hair": false, "tris": [1380, 230] },
+  "rough face": { "make": "face", "facial": true, "stubble": 0.5, "hair": false, "tris": [1380, 230] },
+  "smooth face": { "make": "face", "facial": true, "stubble": 0.0, "flush": 1.3, "hair": false, "tris": [1380, 230] },
   "crop": { "facial": true, "tris": [260, 60] },
   "fringe": { "make": "crop", "facial": true, "full": 11.0, "tris": [260, 60] },
   "short hair": { "make": "whole_hair", "facial": true, "up": 7.0, "low": -14.0, "tris": [500, 100] },
@@ -55,7 +55,7 @@
   "sleeves": { "tris": [560, 130] },
   "chest": { "make": "body_cloth", "low": 1.03, "tris": [360, 100] },
   "waistcoat": { "tris": [820, 150] },
-  "jacket": { "tris": [1500, 340] },
+  "jacket": { "tris": [1420, 330] },
   "poncho": { "tris": [700, 180] },
   "braces": { "tris": [420, 90] },
   "leather apron": { "tris": [420, 90] },
@@ -70,6 +70,7 @@
   "one gun": { "make": "holsters", "many": 1, "tris": [260, 50] },
   "bodice": { "tris": [1400, 280] },
   "skirt": { "tris": [760, 112] },
+  "lap skirt": { "tris": [620, 150] },
   "hem band": { "tris": [160, 28] },
   "waistband": { "tris": [160, 40] },
   "linen apron": { "tris": [320, 50] },
@@ -98,7 +99,7 @@
    "dyes": { "shirt": "a07a34", "trousers": "3e3d44", "hat": "8a6a42", "accent": "7a2c22", "skin": "744a30", "tin": "3a3430" } },
   "smith": { "body": "big", "wears": ["rough face@b", "short hair@b", "moustache@b", "hands", "shirt", "collar", "waistcoat", "work trousers", "work boots"],
    "dyes": { "shirt": "8a4a34", "trousers": "3e3d44", "coat": "3a3430", "hat": "8a6a42", "accent": "7a2c22", "skin": "b87a54", "tin": "6a3a20" } },
-  "seamstress": { "body": "woman", "wears": ["smooth face@a", "whole hair@a", "bun@a", "hands", "bodice", "skirt", "hem band", "waistband", "shoes"],
+  "seamstress": { "body": "woman", "wears": ["smooth face@a", "whole hair@a", "bun@a", "hands", "bodice", "skirt", "lap skirt", "hem band", "waistband", "shoes"],
    "dyes": { "trousers": "8a3a2c", "coat": "8a3a2c", "accent": "c9b48c", "skin": "b07a54", "tin": "2a1c14" } },
   "teacher": { "body": "woman", "wears": ["smooth face@old", "whole hair@old", "bun@old", "spectacles@old", "hands", "bodice", "skirt", "waistband", "shawl", "shoes", "boater"],
    "dyes": { "trousers": "4c5468", "coat": "4c5468", "accent": "8a8478", "hat": "c8ac74", "skin": "c79474", "tin": "a8a298" } },

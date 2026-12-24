@@ -9,7 +9,7 @@ import type { When } from '../../game/data/town-stages';
 
 /** The jobs, by the names chars/workTools.ts gives them. */
 export type JobName = 'sweep' | 'crate' | 'wipe' | 'smoke' | 'paper' | 'hammer' | 'saw' | 'pump' | 'cards' | 'horse';
-export type SpotPlace = 'saloon' | 'sheriff' | 'guns' | 'store' | 'telegraph' | 'street';
+export type SpotPlace = 'saloon' | 'sheriff' | 'guns' | 'store' | 'telegraph' | 'hotel' | 'bank' | 'assay' | 'street';
 
 export interface WorkSpot {
   /** Its own name: `saloon-bar`, `depot-wagon`. */
@@ -28,7 +28,7 @@ export interface WorkSpot {
 }
 
 /** One list for each room, and one for the street with its porches. */
-export const WORK_SPOTS: Record<SpotPlace, WorkSpot[]> = { saloon: [], sheriff: [], guns: [], store: [], telegraph: [], street: [] };
+export const WORK_SPOTS: Record<SpotPlace, WorkSpot[]> = { saloon: [], sheriff: [], guns: [], store: [], telegraph: [], hotel: [], bank: [], assay: [], street: [] };
 
 /** How far ahead of the boots each job has its work (chars/townWork.ts poses the hands there). */
 export const REACH = {
@@ -42,7 +42,20 @@ export const REACH = {
   table: 0.85,
 } as const;
 
+/** A thing in a room that the game does something with (game/extras/rooms.ts): written down by what builds it, for the stages it is there. */
+export interface RoomMark {
+  id: string;
+  at: { x: number; y: number; z: number };
+  yaw: number;
+  when?: When;
+}
+export const ROOM_MARKS: RoomMark[] = [];
+export function addMark(id: string, at: { x: number; y: number; z: number }, yaw: number, when?: When): void {
+  ROOM_MARKS.push({ id, at: { x: at.x, y: at.y, z: at.z }, yaw: Math.atan2(Math.sin(yaw), Math.cos(yaw)), ...(when && { when }) });
+}
+
 export function clearSpots(): void {
+  ROOM_MARKS.length = 0;
   for (const list of Object.values(WORK_SPOTS)) list.length = 0;
 }
 

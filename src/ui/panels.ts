@@ -30,7 +30,10 @@ import { buyCarStage, CAR_STAGES, railwayCarStage } from '../game/extras/car';
 import { buyFit, FITS, fitName, fittings, fittedGun } from '../game/extras/fittings';
 import { formatClock } from '../game/extras/logic';
 import type { AnyItemDef, GearDef, ItemDef, WeaponClass, WeaponDef } from '../game/defs';
+import { tackOf } from '../game/data/tack';
+import { stageOf } from '../game/data/town-stages';
 import { BAG_UPGRADE_SLOTS, getDef, getNpc, getShop, getSkill, RARITY_COLOR, RARITY_NAME } from '../game/data';
+import { sheets } from '../game/data/doors';
 import type { Conversation, IQuestLog, QuestView, Waypoint } from '../game/quests/types';
 import { armorReduction, weaponBaseHit, weaponDps } from '../game/rules/combat';
 import { slotsFor, type EquipSlot } from '../game/rules/inventory';
@@ -397,6 +400,7 @@ function effectLines(d: ItemDef): string[] {
   }
   const bag = BAG_UPGRADE_SLOTS[d.id];
   if (bag) out.push(`Adds <b>${bag}</b> saddlebag slots`);
+  if (tackOf(d.id)) out.push('Worn by the mare, for all to see');
   if (d.cooldown) out.push(`Cooldown ${d.cooldown} s`);
   return out;
 }
@@ -760,9 +764,10 @@ export class Panels {
     this.show(was === null);
   }
 
-  openAside(name: string, lines: string[], choices: Aside['choices'] = []): void {
+  /** `lines`: words, or a line of the script by its number, which is heard once it is recorded. */
+  openAside(name: string, lines: readonly (string | { id: string; text: string })[], choices: Aside['choices'] = []): void {
     if (this.isOpen || !this.mayOpen('quests')) return;
-    this.openDialogue({ npc: 'passer', lines: lines.map(text => ({ who: 'passer', text })), offers: [], turnIns: [] },
+    this.openDialogue({ npc: 'passer', lines: lines.map(l => typeof l === 'string' ? { who: 'passer', text: l } : { who: 'passer', ...l }), offers: [], turnIns: [] },
       () => {}, { name, choices });
   }
 
@@ -1780,7 +1785,7 @@ export class Panels {
           : `<button type="button" class="pb ghost" data-act="drop" data-arg="${this.selBag}">Drop</button>`;
       if (def.type === 'item') {
         const usable = def.kind === 'consumable' || BAG_UPGRADE_SLOTS[def.id] !== undefined;
-        const lbl = BAG_UPGRADE_SLOTS[def.id] !== undefined ? 'Fit to saddle' : 'Use';
+        const lbl = BAG_UPGRADE_SLOTS[def.id] !== undefined ? 'Fit to saddle' : tackOf(def.id) ? 'Put on her' : 'Use';
         foot = drop + (usable ? `<button type="button" class="pb pri grow" data-act="use" data-arg="${def.id}">${lbl}</button>` : `<p class="note grow">${def.kind === 'quest' ? 'Needed for a quest' : 'Sell it to a trader'}</p>`);
       } else {
         const lock = reqLevel(def) > st.level;
@@ -2164,7 +2169,7 @@ export class Panels {
     }
     // pins follow the quest log, finds, places and level (bests and kills: on opening the map)
     const save = this.deps.state.save;
-    const n = save.collected.length + disc.length + save.level * 4096;
+    const n = save.collected.length + disc.length + save.level * 4096 + sheets(save.flags).length * 0.1;
     if (n !== this.pinsN) {
       this.pinsN = n;
       buildPins(save, this.deps.quests, this.pins);
@@ -2258,7 +2263,7 @@ export class Panels {
       case 'activity':
         return `<div class="poi">${head('activity', icon('aim'), pin.name, 'Pastime')}${where}<p class="poi-t">${esc(pin.note)}</p>${this.bestHtml(pin.id.slice(4))}</div>`;
       case 'find':
-        return `<div class="poi">${head('find', icon(pin.glyph), pin.name, 'Found')}${where}<p class="poi-t read">${esc(pin.note)}</p></div>`;
+        return `<div class="poi">${head('find', icon(pin.glyph), pin.name, pin.id.startsWith('sheet:') ? 'On your survey sheet' : 'Found')}${where}<p class="poi-t read">${esc(pin.note)}</p></div>`;
       case 'foe':
         return `<div class="poi">${head('foe', icon('poster'), pin.name, 'Named enemy')}${where}<p class="poi-t">${esc(pin.note.replace(/^./, (ch) => ch.toUpperCase()))}. The likes of this one do not stay buried long.</p></div>`;
       default: {
@@ -2533,13 +2538,13 @@ export class Panels {
     const receipt = (n: number, unit: number) =>
       `<div class="receipt"><span>${n} × $${Math.abs(unit)}</span><b>$${st.money} → $${st.money + unit * n}</b></div>`;
     if (tab === 'buy') {
-      const stock = shopStock(this.shop.id, st.level, true);
+      const stock = shopStock(this.shop.id, st.level, true, stageOf(st.save.quests));
       for (const l of stock) {
         const cant = l.price > st.money;
         list += `<button type="button" class="row stk ${l.locked ? 'locked' : ''} ${cant ? 'cant' : ''} ${this.shop.sel === l.id ? 'on' : ''}" data-act="stock" data-arg="${l.id}">${tile(l.def, {
           level: st.level,
         })}<span class="rw-t"><b style="color:${RARITY_COLOR[l.def.rarity]}">${esc(l.def.name)}</b><small>${stockSummary(l.def, st)}</small></span>${
-          l.locked ? `<span class="lv">${icon('lock')}Lv ${l.level}</span>` : coin(l.price, cant ? 'bad' : '')
+          l.locked ? `<span class="lv">${icon('lock')}${l.wait ? 'Later' : `Lv ${l.level}`}</span>` : coin(l.price, cant ? 'bad' : '')
         }</button>`;
       }
       if (!stock.length) list = this.emptyHtml('coin', 'Sold out', 'Nothing for sale today.');
@@ -2551,7 +2556,7 @@ export class Panels {
         const stack = line.def.type === 'item' && line.def.stack > 1;
         detail = this.itemCard(line.def, { compare: targetSlot(line.def, st), price: `<span>Price ${coin(line.price)}${stack ? ' each' : ''}</span>` });
         const why = line.locked
-          ? `Level ${line.level} needed`
+          ? line.wait ?? `Level ${line.level} needed`
           : total > st.money
             ? 'Not enough money'
             : st.inv.spaceFor(line.id) < n
