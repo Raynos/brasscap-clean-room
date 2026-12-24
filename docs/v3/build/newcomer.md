@@ -925,3 +925,34 @@ or how shooting six rustlers brings me nearer to Sam. Next I would walk home
 with Amos to tell the sheriff, but only because I like the sheriff; what I
 want, and have not been offered in eleven minutes, is a horse and the sound of
 Sam's whistle.
+
+## Second section: where the three worst probably lie
+
+Written after the list. I read the source at commit 546c382c, which may not be
+the build I played on 5401 to the letter. Nothing here was tried out.
+
+1. **The foreman.**
+   - Two signs, two points. The sign beside the task looks along the walk
+     (`ahead` in `src/ui/map/marker.ts`, used by `pointing` in
+     `src/ui/gun-guide.ts`). The little map (`guidePoints` in
+     `src/ui/panels.ts`) and the mark in the world (`src/ui/map/waymark.ts`)
+     take the next foothold, which can lie behind a rider. That fits what I saw
+     at 945-948, 612-616 and 550-565.
+   - His place is read anew every sixth time the signs are drawn, and the walk
+     is worked out afresh when he has moved 2 m (`TrailMarker.aim`). He rides
+     at up to 9.5 m/s, so the walk is a new one nearly every time.
+   - He rides a closed lap of about 205 m round barn and yard
+     (`src/story/chase-logic.ts`, `RUN`). So "back, right, back" can be true
+     each time and still help nobody. The light that stands over his horse
+     afterwards, set on him while he rides, would.
+2. **Posts and corners.** The gate, the fence and the tower's legs of the
+   Longrope are in `src/world/places/crossings.ts` (`longrope`). I did not find
+   which piece holds me, nor the one behind the bunkhouse.
+3. **The sword.** `faceTarget` in `src/game/combat.ts` takes the nearest foe in
+   an arc of 150 degrees. With no key held, the arc is about where the body
+   faces and not where I look. One weighed by the middle of the picture would
+   hit whom I mean. The rail I cannot explain from this.
+
+The gunman on the cliff: `ground` in `src/game/mobs/mob.ts` looks for a floor
+from 1.3 m over his feet, so a foe can step up rock higher than his knee. That
+is a guess.
