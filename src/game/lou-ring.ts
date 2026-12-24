@@ -122,7 +122,7 @@ export class LouRing implements System {
     this.t += dt;
     if (m) {
       if (m.hp >= m.maxHp && this.state === 'none') this.step = LOU.free;
-m.least = Math.ceil(m.maxHp * keeps(this.step, (this.pulls + 1) / this.many));
+      m.least = Math.ceil(m.maxHp * keeps(this.step, (this.pulls + 1) / this.many));
     }
     if (this.state !== 'none' && this.state !== 'dying' && this.state !== 'last') {
       this.calm = m && m.aggro && !g.state.dead ? 0 : this.calm + dt;
@@ -180,12 +180,14 @@ m.least = Math.ceil(m.maxHp * keeps(this.step, (this.pulls + 1) / this.many));
     for (let k = home && Math.hypot(home.x - p.x, home.z - p.z) < 60 ? -1 : 0; k < 25 && best > 2; k++) {
       const d = k > 0 ? 8 * Math.ceil(k / 8) : 0;
       const [x, z] = k < 0 ? [home!.x, home!.z] : [p.x + Math.sin(k * 0.785) * d, p.z + Math.cos(k * 0.785) * d];
-      const y = k < 0 ? this.ground(x, z, home!.y) : d ? this.ground(x, z, p.y) : p.y;
-      if (k >= 0 && Math.abs(y - p.y) > 1.6) continue;
+      const near = k < 0 ? home!.y : p.y;
+      const y = d || k < 0 ? this.g.physics.groundY(x, near + 3.5, z, 9) : p.y;
+      if (!(Math.abs(y - near) <= 1.6)) continue;
       let bad = d * 0.12;
       for (let i = 0; i < 24; i++) {
         const a = (i / 24) * Math.PI * 2;
-        const h = Math.abs(this.ground(x + Math.sin(a) * RING.r, z + Math.cos(a) * RING.r, y) - y);
+        // (nothing to stand on, or inside a rock: Infinity)
+        const h = Math.abs(this.g.physics.groundY(x + Math.sin(a) * RING.r, y + 3.5, z + Math.cos(a) * RING.r, 9) - y);
         if (h > 2.2) bad += 2;
         else if (h > 1) bad += 0.5;
         // (and room behind that for the lens to stand off at his shoulder: no wall at the edge of it)

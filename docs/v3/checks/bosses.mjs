@@ -33,7 +33,7 @@ const FOES = {
   hobb: { id: 'boss_ma_hobb', lvl: 12, at: [84.6, 18.5, 346, 3.14], story: 'mq09' },
   crowe: { id: 'boss_crowe', lvl: 16, at: [384, 6.3, 422, 1.57], story: 'mq12' },
   thunder: { id: 'boss_old_thunder', lvl: 20, at: [334, 251, 412, 1.57], flags: ['script:queen:wakes'] },
-  lou: { id: 'elite_lariat_lou', lvl: 13, at: [400, 19, 172, 1.2], story: 'mq06' },
+  lou: { id: 'elite_lariat_lou', lvl: 13, at: [370, 18, 226, 2.8], story: 'mq06' },
   bess: { id: 'boss_bess', lvl: 11, train: 7, story: 'mq08', steps: 2, crew: true },
   queen: { id: 'boss_silver_queen', lvl: 17, train: 5, story: 'mq13', steps: 3 },
 };

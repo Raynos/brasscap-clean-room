@@ -7,7 +7,7 @@ export const PLACES = {
   deacon: { id: 'boss_deacon', lvl: 8, at: [90.4, 336.2, 219.2, 1.57], story: 'mq05', flags: ['scene:deacon'] },
   hobb: { id: 'boss_ma_hobb', lvl: 12, at: [84.6, 18.5, 340, 3.14], story: 'mq09' },
   crowe: { id: 'boss_crowe', lvl: 16, at: [384, 6.3, 422, 1.57], story: 'mq12' },
-  lou: { id: 'elite_lariat_lou', lvl: 13, at: [400, 19, 172, 1.2], story: 'mq06' },
+  lou: { id: 'elite_lariat_lou', lvl: 13, at: [370, 18, 226, 2.8], story: 'mq06' },
 };
 
 const wake = (P, F) => go(P, `await S.until(() => S.boss('${F.id}'), 8); const b = S.boss('${F.id}'); b.setAggro(true); b.alerted = true`);

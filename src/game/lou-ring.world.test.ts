@@ -1,4 +1,4 @@
-// There is room for Lou's ring where he is met (the open ground of the Narrows): whichever side they come at him from, it finds a
+// There is room for Lou's ring where he is met (the bench below the Narrows): whichever side they come at him from, it finds a
 // place within a few steps that the drifter can be stood in the middle of, and that he can ride round.
 import { describe, expect, it } from 'vitest';
 import { hasBake, headlessWorld } from '../world/headless.node';
