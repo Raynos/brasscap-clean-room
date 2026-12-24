@@ -17,23 +17,28 @@ At the Halt the same people are called by name, and answer.
 
 ## The beats
 
-Seconds from the points at Underhalt, by reckoning: not yet timed in one run. The
-rail sets the clock: a lap is 1150 m; Underhalt is s 775, in the bore, which runs
-from s 532 round to s 24; the trestles are s 104-144 and s 312-372; the river runs
-beside the line at s 364-500.
+Seconds from the last coupler out of Underhalt, played through without a picture
+on the real line (`queen-lift.test.ts`). The rail is the clock: a lap is 1150 m;
+the bore runs from s 532 round to s 24; the river runs beside the line at
+s 364-500; the coach goes up at s 342.
 
 | Time | Where | Beat | One feels |
 |---|---|---|---|
 | 0:00 | bore | 1. The dark run: the brass rings | Something is under us |
-| 0:30 | open | 2. The calm: hands, a harmonica | They are all here |
-| 1:05 | s 413 | 3. First sight | As long as the train |
-| 1:20 | river, bore | 4. The fight, among the cars | I can do this |
-| 2:25 | open | 5. The quiet before | It will be bad |
-| 2:45 | s 342 | 6. The coach goes up | No. Not them |
-| 3:45 | s 342 | 7. The caboose, one shot | They chose this |
-| 4:00 | s 342 | 8. She falls; no sound; whistle | Is it over? |
-| 4:15 | Halt | 9. The count, two minutes | Here |
-| 6:20 | street | 10. The walk home | What it was for |
+| 0:16 | open | 2. The calm: hands, a harmonica | They are all here |
+| 1:14 | s 413 | 3. First sight | As long as the train |
+| 1:28 | river, bore | 4. The fight, among the cars | I can do this |
+| 2:20 | open | 5. Out by the portal, she is hurt | One more run |
+| 2:35 | s 342 | 6. The coach goes up | No. Not them |
+| 3:20 | s 342 | 7. She drags it out; the caboose | They chose this |
+| 3:40 | s 342 | 8. She falls; no sound; whistle | Is it over? |
+| 4:00 | Halt | 9. The count, two minutes | Here |
+| 6:10 | street | 10. The walk home | What it was for |
+
+She takes the coach the next time they come to the high trestle, whatever has been
+done to her, and does not fall before it: 190 s for somebody who hits very hard,
+198 s for one who does a ninth of that, with grips torn open quickly. A person needs
+about half a minute more for those.
 
 ## What is there, what is missing
 
@@ -79,7 +84,8 @@ beside the line at s 364-500.
 ## No dead end
 
 - Part 2 begins when the train reaches trestle 2, however much she has left; a floor
-  holds her health until then. If she is not hurt enough, she is one grip stronger.
+  holds her health until the caboose has been rung. Nobody shoots for 42 s: those
+  aboard tear the grip open themselves, and ring the caboose.
 - A death in either part puts you back at the start of that part, the coach on its
   rails. Every V3 save at any step of quest 13 loads into a part that can be played.
 - Nobody aboard can be shot, crushed or left behind.
