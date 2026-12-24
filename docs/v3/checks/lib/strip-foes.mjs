@@ -146,8 +146,8 @@ export const STRIPS = {
       await film('burnt', [0.1, 0.5]);
       return;
     }
-    await go(P, `await S.until(() => { g.state.save.hp = g.state.maxHp; S.hurt('${F.id}', 0); return ${playing('hold')}; }, 90)`);
-    await last(P, film, [0.2, 0.6, 1, 1.6, 2.4, 3.4, 5]);
+    await go(P, `await S.until(() => { g.state.save.hp = g.state.maxHp; if (${playing('hold')}) return true; S.hurt('${F.id}', 0); return false; }, 90)`);
+    await last(P, film, [0.1, 0.25, 0.45, 0.6, 0.75, 0.95, 1.2, 1.45, 1.8, 2.1, 2.5, 2.9, 3.2, 3.7, 4.3, 5.2]);
   },
 };
 

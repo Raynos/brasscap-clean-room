@@ -22,6 +22,7 @@ import { RopeLine } from './rope-line';
 const ID = 'elite_lariat_lou';
 const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
+const _c = new THREE.Vector3();
 const _h = new THREE.Vector3();
 const _e = new THREE.Euler();
 
@@ -37,6 +38,8 @@ function logShape(): THREE.BufferGeometry {
   return m.geometry();
 }
 
+/** His last fall, seconds after the shot; and how far off them he comes to lie, m. */
+const THROWN = { off: 0.5, fire: 0.72, lands: 1.4, grey: 2, breath: 2.75, at: 1.9 } as const;
 /** His rope: tarred, and dark, not the drifter's new hemp. */
 const TARRED = new THREE.Color(0x8a6238);
 
@@ -54,7 +57,6 @@ export class LouRing implements System {
   private fires: Fires | null = null;
   private log: THREE.Mesh | null = null;
   private rope: RopeLine | null = null;
-  private mine: RopeLine | null = null;
   private burnT = 0;
   private calm = 0;
   private beat = 0;
@@ -126,7 +128,9 @@ export class LouRing implements System {
     this.t += dt;
     if (m) {
       if (m.hp >= m.maxHp && this.state === 'none') this.step = LOU.free;
-      m.least = Math.ceil(m.maxHp * keeps(this.step, (this.pulls + 1) / this.many));
+      // (what was in the air when the last of it began does not take him before the last shot has)
+      const keep = Math.max(keeps(this.step, (this.pulls + 1) / this.many), g.bossStage.active ? LOU_AT.last : 0);
+      m.least = Math.ceil(m.maxHp * keep);
     }
     if (this.state !== 'none' && this.state !== 'dying' && this.state !== 'last') {
       this.calm = m && m.aggro && !g.state.dead ? 0 : this.calm + dt;
@@ -218,7 +222,10 @@ export class LouRing implements System {
   private lie(r: number = RING.r): void {
     for (let i = 0; i < RING.tongues; i++) {
       const a = this.from + this.way * ((i + 0.5) / RING.tongues) * Math.PI * 2;
-      this.heights[i] = this.ground(this.c.x + Math.sin(a) * r, this.c.z + Math.cos(a) * r);
+      const h = this.ground(this.c.x + Math.sin(a) * r, this.c.z + Math.cos(a) * r);
+      // (not up on a trestle or the roof of a lean-to: the log flew over them)
+      const was = i ? this.heights[i - 1]! : this.c.y;
+      this.heights[i] = Math.abs(h - was) > 0.7 ? was + Math.max(-0.12, Math.min(0.12, h - was)) : h;
     }
   }
 
@@ -523,16 +530,19 @@ export class LouRing implements System {
     // who has the other end, and have him to shoot at.
     const comes = this.state === 'pass' && this.doing !== 'rest';
     const sits = this.state === 'pull' || this.state === 'over' || this.state === 'last';
-    const gap = comes ? this.lane.a : this.state === 'last' ? this.yaw : this.round;
-    // (and for the last of it it is up again as he is hauled through it)
+    const gap = comes ? this.lane.a : this.state === 'last' && this.atT < THROWN.grey ? this.yaw : this.round;
+    // (and for the last of it it stands again as he is thrown through it)
     // (and a little wherever he is behind it: his shoulders and his hat go round over the top of it)
     const wide = comes ? 0.34 : sits ? 0.42 : this.state === 'pass' ? 0.24 : 0;
-    const down = this.state === 'over' ? Math.max(0, Math.min(1, (this.atT - 0.95) * 4)) : this.state === 'last' ? Math.max(0, Math.min(1, (1.6 - this.atT) * 4)) : 1;
+    const down = this.state === 'over' ? Math.max(0, Math.min(1, (this.atT - 0.95) * 4)) : this.state === 'last' ? (this.atT < 0.6 ? Math.min(1, (0.6 - this.atT) * 6) : Math.max(0, Math.min(1, (this.atT - 1.6) * 5))) : 1;
     const sunk = 1 - down * (comes ? 0.86 : sits ? 0.75 : 0.45);
-    for (let i = 0; i < RING.tongues; i++) {
+    // (and at the end of him it goes down all at once)
+    const breath = this.state === 'last' ? Math.max(0, Math.min(1, (THROWN.breath + 0.45 - this.atT) / 0.45)) : 1;
+    if (this.down && this.atT > THROWN.fire) F.tongue(this.down.body.head(_b), 0.75, 0.1, 0);
+    for (let i = 0; i < RING.tongues && breath > 0; i++) {
       const u = ((i + 0.5) / RING.tongues) * Math.PI * 2;
       if (u > lit) break;
-      const k = Math.min(1, (lit - u) * 2.2 + (this.state === 'rides' ? 0 : 1)) * (dying ? Math.max(0, 1 - this.t / 2.5) : 1);
+      const k = Math.min(1, (lit - u) * 2.2 + (this.state === 'rides' ? 0 : 1)) * breath * (dying ? Math.max(0, 1 - this.t / 2.5) : 1);
       const off = this.from + this.way * u - gap;
       const low = wide ? sunk + (1 - sunk) * Math.max(0, Math.min(1, (Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) - wide) * 7)) : 1;
       this.at(u, r + 0.35 * Math.sin(i * 2.7), _a);
@@ -583,7 +593,6 @@ export class LouRing implements System {
     this.state = 'dying';
     this.t = this.calm = 0;
     this.rope?.hide();
-    this.mine?.hide();
     this.pulls = this.waitT = 0;
     this.many = 1;
     this.to('rest');
@@ -774,12 +783,18 @@ export class LouRing implements System {
     },
   };
 
+  /**
+   * The last of him, by the clock (seconds after the shot): it parts his rope; the end of it comes back at him like a whip and has him out
+   * of the saddle; through the standing fire he comes, down at the drifter's boots with his hat alight; his grey stops and
+   * looks round; and the fire goes down in one breath. Only then is he counted dead (`kill`).
+   */
   private readonly finish: Finish = {
-    boss: ID, at: LOU_AT.last, label: 'Throw', sub: 'Your rope against his', sting: 'lou_finish', kill: 2.15, end: 4.4,
+    boss: ID, at: LOU_AT.last, label: 'Shoot', sub: 'Cut his rope', sting: 'lou_finish', kill: 3.5, end: 4.5, skips: true,
     ready: () => this.step === LOU.spent && this.g.player.grounded && this.state !== 'dying',
     begin: (m) => {
       const g = this.g;
       this.up(m);
+      this.down = m;
       this.beat = 0;
       const p = g.player.pos;
       this.yaw = Math.atan2(m.wpos.x - p.x, m.wpos.z - p.z);
@@ -789,97 +804,132 @@ export class LouRing implements System {
         this.lie(this.now);
         g.player.carry(this.c.x, this.c.y + 0.02, this.c.z, 0);
         this.off = this.now + 2.6;
-      } else this.off = 8;
-      this.c.y = p.y;
+      } else {
+        this.off = 8;
+        this.c.copy(p);
+      }
       this.rope ??= new RopeLine(g.gfx.scene, 0.024, TARRED);
-      this.mine ??= new RopeLine(g.gfx.scene, 0.028);
-      g.combat.lend('bare');
-      g.player.anim.play('lasso_spin', { exclusive: false });
+      g.combat.lend('iron');
       this.atT = 0;
       if (this.state === 'ring') this.state = 'last';
+      g.sound.cue('lariat_snap', p);
     },
     hold: (m, t, dt, _n, s) => {
-      // round and round beyond the fire at a canter, the loop over his head
+      // round beyond the fire at a canter with his rope on them, and they lean on it and take aim
       this.yaw += (dt * 6.5) / this.off;
       this.circle(m, this.off, 6.5);
       this.alone(m, true);
+      this.aims();
+      const pl = this.g.player.pos;
+      this.line(this.rope!, m, _b.set(pl.x, pl.y + 1.2, pl.z), Math.min(1, 0.2 + t / 0.25), 0.04 + 0.03 * Math.sin(t * 31));
       this.behind(s, t <= 0);
     },
     blow: (m, t, dt, _n, s) => {
       const g = this.g;
       const pl = g.player;
+      const p = pl.pos;
       this.atT = t;
+      this.alone(m, true);
       const past = (at: number) => t >= at && t - dt < at;
-      if (past(0.02)) g.sound.cue('lariat_throw', pl.pos);
-      if (past(0.5)) {
-        // both of them bite at once, and it is the man on the ground who is standing still
+      const [sn, c] = [Math.sin(this.yaw), Math.cos(this.yaw)];
+      if (t < THROWN.off) {
+        this.aims();
+        this.circle(m, this.off, 6.5 * (1 - t));
+        // the end of it, from where it parted, back at him
+        const k = Math.min(1, t / 0.32);
+        m.center(_c);
+        _b.set(p.x, p.y + 1.2, p.z).lerp(_c, 0.3 + 0.7 * k * k);
+        _b.y += 1.1 * Math.sin(k * Math.PI);
+        if (t <= 0) {
+          pl.human.sockets.handR.getWorldPosition(_a);
+          g.vfx.tracer(_a.clone(), _b.clone(), 0.05);
+          g.vfx.muzzle(_a.clone(), _h.subVectors(_b, _a).normalize().clone(), 1.6);
+          pl.anim.fire(1.3);
+          g.sound.cue('shot_revolver', _a);
+          g.vfx.burst(_b, SNAP);
+          g.cam.shake(0.35);
+        }
+        this.line(this.rope!, m, _b, 1, 1.6 * (1 - k) + 0.2);
+        this.behind(s, false);
+        return;
+      }
+      if (m.body instanceof RiderBody && !m.body.afoot) {
+        // (skipped to the end of it, he is down there all the same)
         g.sound.cue('lariat_snap', m.wpos);
+        g.sound.cue('whinny', m.wpos);
         g.cam.shake(0.6);
         g.hitstop(0.08);
         s.white();
-        pl.anim.stop('lasso_spin');
-        pl.anim.play('haul');
+        m.unseat();
+        this.rope!.hide();
       }
-      if (t < 1.4) {
-        const slow = t < 0.5 ? 1 : 0.35;
-        this.yaw += (dt * 6.5 * slow) / this.off;
-        this.circle(m, this.off, 6.5 * slow);
-        pl.human.sockets.handR.getWorldPosition(_h);
-        const out = Math.min(1, t / 0.45);
-        // his to me, mine to him
-        this.line(this.rope!, m, _b.set(pl.pos.x, pl.pos.y + 1.2, pl.pos.z), out);
-        m.center(_b);
-        this.mine!.draw(_h, _b, out < 1 ? 0.6 : 0.02, out);
-        this.behind(s, false);
-      } else {
-        // out of the saddle, and through the fire to the drifter's boots on the end of the drifter's own rope
-        const was = this.beat;
+      m.body.fall?.(0);
+      const u = Math.min(1, (t - THROWN.off) / (THROWN.lands - THROWN.off));
+      const slid = Math.min(1, Math.max(0, t - THROWN.lands) / 0.3);
+      const r = this.off + (THROWN.at + 0.7 - this.off) * u - 0.7 * (1 - (1 - slid) ** 2);
+      const [x, z] = [p.x + sn * r, p.z + c * r];
+      m.put(x, this.ground(x, z, p.y) + 1.3 * (1 - u) + 6.4 * u * (1 - u), z, this.yaw + Math.PI);
+      if (past(THROWN.fire)) {
+        g.vfx.explosion(m.center(_b), 1.6);
+        g.sound.cue('explosion_far', _b);
+      }
+      if (t > THROWN.fire && u < 1) g.vfx.burst(m.center(_b), SNAP);
+      if (past(THROWN.lands)) {
+        g.vfx.dust(m.wpos, 8);
+        g.cam.shake(0.9);
+        g.hitstop(0.06);
+        bus.emit('sfx', { name: 'hit_heavy', pos: { x: m.wpos.x, y: m.wpos.y, z: m.wpos.z } });
+      }
+      // (she is whistled for, and nobody whistled: she stops, turns, and comes back for him)
+      if (past(THROWN.lands)) m.whistle();
+      if (past(THROWN.breath)) {
+        g.sound.cue('wind_gust', p);
+        for (let i = 0; i < 18; i++) g.vfx.dust(this.at((i / 18) * Math.PI * 2, this.now, _b), 3);
+      }
+      const was = this.beat;
+      if (t < THROWN.grey) {
+        // from the side of it, low: him out of the saddle, the fire, and through it at their boots
         this.beat = 2;
-        const p = pl.pos;
-        const [sn, c] = [Math.sin(this.yaw), Math.cos(this.yaw)];
-        if (past(1.4)) {
-          m.unseat();
-          g.vfx.dust(m.wpos, 5);
-          g.cam.shake(0.5);
-          g.sound.cue('whinny', m.wpos);
-          this.rope!.hide();
-        }
-        const u = Math.min(1, (t - 1.4) / 0.7);
-        const r = this.off + (2.6 - this.off) * u;
-        if (t < 2.15) {
-          const [x, z] = [p.x + sn * r, p.z + c * r];
-          m.put(x, this.ground(x, z, p.y) + 5.2 * u * (1 - u) + 0.5 * (1 - u), z, this.yaw + Math.PI);
-          if (r < this.off - 1.6) g.vfx.burst(m.center(_b), SNAP);
-        }
-        if (past(1.72)) g.vfx.explosion(m.center(_b), 1.6);
-        if (past(2.1)) {
-          g.vfx.dust(m.wpos, 8);
-          g.cam.shake(0.9);
-          g.hitstop(0.06);
-          bus.emit('sfx', { name: 'hit_heavy', pos: { x: m.wpos.x, y: m.wpos.y, z: m.wpos.z } });
-          pl.anim.stop('haul');
-        }
-        m.center(_b);
-        pl.human.sockets.handR.getWorldPosition(_h);
-        this.mine!.draw(_h, _b, 0.1);
-        // from the side of it, low: the rope, the fire, and him coming through it
-        const k = Math.min(1, (t - 1.4) / 2.5);
-        s.look(_a.set(p.x + sn * (1.6 - 0.6 * k) + c * (4.6 - 0.8 * k), p.y + 0.75, p.z + c * (1.6 - 0.6 * k) - sn * (4.6 - 0.8 * k)), _b.set(p.x + sn * (3.4 - 1.6 * k), p.y + 1.35 - 0.3 * k, p.z + c * (3.4 - 1.6 * k)), 54, 74, was !== 2);
+        const k = (t - THROWN.off) / (THROWN.grey - THROWN.off);
+        s.look(_a.set(p.x + sn * (2.2 - 0.6 * k) + c * (5.4 - 1.2 * k), p.y + 0.7, p.z + c * (2.2 - 0.6 * k) - sn * (5.4 - 1.2 * k)), _b.set(p.x + sn * (4.6 - 2.6 * k), p.y + 1.7 - 0.9 * k, p.z + c * (4.6 - 2.6 * k)), 56, 76, was !== 2);
+        return;
       }
+      // over him where he lies, to the grey beyond the fire; and it goes down, and there is only her
+      this.beat = 3;
+      const grey = m.body instanceof RiderBody ? m.body.horse.root.getWorldPosition(_c) : _c.copy(m.wpos);
+      if (was !== 3) this.round = Math.atan2(grey.x - this.c.x, grey.z - this.c.z);
+      const [gs, gc] = [Math.sin(this.round), Math.cos(this.round)];
+      const k = Math.min(1, (t - THROWN.grey) / (4.5 - THROWN.grey));
+      s.look(_a.set(p.x - gs * (2.5 + 0.8 * k) + gc * 1.25, p.y + 1.7 + 0.25 * k, p.z - gc * (2.5 + 0.8 * k) - gs * 1.25), _b.set(p.x + gs * 6, p.y + 0.95, p.z + gc * 6), 44, 66, was !== 3);
     },
     over: (m, _s, done) => {
       const g = this.g;
       this.alone(m, false);
       this.rope?.hide();
-      this.mine?.hide();
       g.combat.lend(null);
-      g.player.anim.stop('lasso_spin');
-      g.player.anim.stop('haul');
-      g.cam.director.cutTo(g.player.yaw, -0.1);
-      if (done) this.out();
-      else if (this.state === 'last') this.state = 'ring';
+      g.player.anim.aim = 0;
+      g.cam.director.cutTo(this.atT > THROWN.grey ? this.round : g.player.yaw, -0.1);
+      this.down = null;
+      if (!done) {
+        if (this.state === 'last') this.state = 'ring';
+        return;
+      }
+      // (it has burnt down already)
+      const down = this.atT > THROWN.breath;
+      this.out();
+      if (down) this.state = 'none';
     },
   };
+
+  /** Who is having the last of it: his hat burns, and goes on burning when he is dead. */
+  private down: Mob | null = null;
+
+  private aims(): void {
+    const a = this.g.player.anim;
+    a.aim = 1;
+    a.aimYaw = 0;
+    a.aimPitch = 0.04;
+  }
 
   private circle(m: Mob, r: number, pace: number): void {
     const p = this.g.player.pos;

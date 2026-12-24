@@ -75,8 +75,18 @@ describe("Lariat Lou's ring", () => {
     until(() => stage.playing?.phase === 'hold', 25, hurt);
     step(15);
     expect(stage.playing?.phase).toBe('hold');
+    // (a ball that was in the air when it began)
+    hurt();
+    for (let i = 0; i < 5; i++) a.mobs.damage(m, m.maxHp, { kind: 'bullet', dir: FWD, flat: true });
+    step(0.5);
     expect(m.dead).toBe(false);
+    expect(stage.playing?.phase).toBe('hold');
+    // his rope is shot through: out of the saddle, over the fire, and down at their boots, alive till it has burnt down
     input.inject.tap('attack');
+    until(() => m.afoot, 1);
+    until(() => stage.playing!.t > 1.8, 3);
+    expect(Math.hypot(m.wpos.x - a.player.pos.x, m.wpos.z - a.player.pos.z)).toBeLessThan(2.3);
+    expect(m.dead).toBe(false);
     until(() => m.dead, 3);
     until(() => !stage.active, 4);
     expect(a.player.mode).toBe('move');
@@ -102,6 +112,20 @@ describe("Lariat Lou's ring", () => {
       if (ring.state === 'none' || man.dead) break;
       expect(Math.hypot(man.wpos.x - ring.c.x, man.wpos.z - ring.c.z)).toBeGreaterThan(ring.now + 1);
     }
+  });
+
+  it('his last fall can be skipped, and he is as dead, at their boots, with the fire out', () => {
+    until(() => stage.playing?.phase === 'hold', 200, hurt);
+    step(1);
+    input.inject.tap('attack');
+    step(0.75);
+    expect(m.dead).toBe(false);
+    input.inject.tap('attack');
+    until(() => m.dead, 0.2);
+    expect(Math.hypot(m.wpos.x - a.player.pos.x, m.wpos.z - a.player.pos.z)).toBeLessThan(2.3);
+    until(() => !stage.active, 1.5);
+    expect(ring.state).toBe('none');
+    expect(a.player.mode).toBe('move');
   });
 
   it('the fire hurts whoever runs into it, and throws him back', () => {

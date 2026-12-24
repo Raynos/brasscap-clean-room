@@ -10,7 +10,7 @@ import { bus } from '../core/events';
 import { lights, makeLit, type PointLight } from '../render/lit';
 import { BOSS_ON } from './boss-on';
 import { CroweBoil } from './crowe-boil';
-import { CREAKS, HALL, keepsAt, LAST, OPENED, PIPES, POSTS, rammed, STEP } from './crowe-logic';
+import { BOIL, CREAKS, HALL, keepsAt, LAST, OPENED, PIPES, POSTS, rammed, STEP } from './crowe-logic';
 import { tonicOf } from './data/kit';
 import type { Game, System } from './game';
 import type { HumanBody } from './mobs/body';
@@ -167,6 +167,8 @@ export class CroweRoom implements System {
     const last = on && step >= STEP.last;
     if (last) this.rounds(c);
     if (c && !c.dead) c.least = Math.ceil(c.maxHp * keepsAt(step, c.openT <= 0 && (last || shut || men > 0 || pipes > 0 || c.mem.heart === 1), c.mem.round ?? 0, c.mem.rounds ?? LAST.rounds.plain));
+    // (what was in the air when the last of it began does not take him before the last blow has)
+    if (c && !c.dead && g.bossStage?.active) c.least = Math.max(c.least, Math.ceil(c.maxHp * BOIL.last));
     this.back(c, step < STEP.pipes || boil?.state === 'turn' ? ON_BACK.length : pipes);
     if (pipes > 0) this.jets(pipes, dt);
     this.furnace((shut && c.mem.shut === 1) || last || (c && !c.dead && boil?.dark) ? c : null, dt);
