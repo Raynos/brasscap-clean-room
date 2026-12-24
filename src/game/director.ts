@@ -17,7 +17,7 @@ import * as THREE from 'three';
 import { tier } from '../base/tier';
 import { QUERY_SOLID, type Physics } from '../physics/physics';
 import { atmo } from '../render/atmosphere';
-import { isSet, JUDGE, judgeRays, passes, rankOf, shotSpot, THUMB, topShot, TRIES, worth, type P3, type Rank, type Seen, type Shot } from './director-logic';
+import { besideMe, covers, FACES, isSet, JUDGE, judgeRays, passes, rankOf, shotSpot, TALKS, THUMB, topShot, TRIES, worth, type P3, type Rank, type Seen, type Shot } from './director-logic';
 import { clear, type DrawnNear } from './drawn';
 
 interface Ask {
@@ -32,6 +32,8 @@ export interface Pose {
   at: THREE.Vector3;
   fov: number;
   shot?: Shot;
+  /** A talk: the drifter is out of the picture (the lens stands where he does, or there is no other place for it), or in it, whole. */
+  alone?: boolean;
   /** Only in a shot set the old way (camera.ts `cine =`). */
   blend?: number;
   out?: number;
@@ -46,6 +48,7 @@ const _f = new THREE.Vector3();
 const _r = new THREE.Vector3();
 const _u = new THREE.Vector3();
 const _d = new THREE.Vector3();
+const _was = new THREE.Vector3();
 const _s = { x: 0, y: 0, z: 0 };
 const _up = new THREE.Vector3(0, 1, 0);
 
@@ -205,6 +208,10 @@ export class Director {
     this.liveAsk = a;
     if (!a) {
       this.lean = this.leanUp = 0;
+      this.held.set(0, 0);
+      this.alone = false;
+      this.edge = 0;
+      this.talkOut = null;
       return null;
     }
     const s = a.shot;
@@ -221,15 +228,22 @@ export class Director {
         this.place(s, this.at, this.pose);
         this.look(this.pose.from, this.pose.at, this.pose.fov, this.points(s));
         const ok = passes(this.seen);
-        this.bad = ok ? 0 : this.bad + JUDGE.every;
+        this.bad = ok ? Math.min(0, this.bad) : this.bad + JUDGE.every;
         if (this.bad > JUDGE.patience && !s.fixed) {
           this.bad = 0;
           const now = worth(this.seen);
           const was = this.at;
+          const alone = this.alone;
+          const edge = this.edge;
           const to = this.pick(s);
           // (moved only for a clearly better spot)
-          if (worth(this.seen) < now + 0.3) this.at = was;
-          else this.at = to;
+          if (worth(this.seen) < now + 0.3) {
+            this.at = was;
+            this.alone = alone;
+            this.edge = edge;
+            // (a talk tries many places: where none is good it is not asked for again at once)
+            if (s.facing !== undefined) this.bad = -2;
+          } else this.at = to;
         }
         this.want();
       }
@@ -241,22 +255,151 @@ export class Director {
       this.lean *= k;
       this.leanUp *= k;
     }
+    // (in a talk the drifter is in the picture or out of it from the cut to the end: a thumb cannot lean the lens to where
+    // he would come before the face, or go)
+    const talk = s.facing !== undefined;
+    if (talk) this.talkEye.copy(this.pose.from);
+    const out = talk && (this.alone || besideMe(this.hero, this.pose.from));
     if (Math.abs(this.lean) + Math.abs(this.leanUp) > 1e-3) {
-      _d.subVectors(this.pose.from, this.pose.at);
-      const flat = Math.hypot(_d.x, _d.z);
-      const el = Math.max(-0.5, Math.min(1.2, Math.atan2(_d.y, flat) + this.leanUp));
-      const len = _d.length();
-      const h = Math.atan2(_d.x, _d.z) + this.lean;
-      this.pose.from.set(this.pose.at.x + Math.sin(h) * Math.cos(el) * len, this.pose.at.y + Math.sin(el) * len, this.pose.at.z + Math.cos(h) * Math.cos(el) * len);
+      _was.copy(this.pose.from);
+      this.leaned(this.pose);
+      if (talk && !out && (besideMe(this.hero, this.pose.from) || this.mine(this.pose.from, s))) {
+        this.lean = this.held.x;
+        this.leanUp = this.held.y;
+        this.pose.from.copy(_was);
+        this.leaned(this.pose);
+      }
     }
+    this.held.set(this.lean, this.leanUp);
+    this.pose.alone = out;
+    this.talkOut = talk ? out : null;
     return this.pose;
   }
 
+  /** Where the lens of the talk on the screen stands, no thumb on it. */
+  readonly talkEye = new THREE.Vector3();
+  /** Is the drifter out of that picture? Null: there is no talk on the screen. */
+  talkOut: boolean | null = null;
+  /** The last lean there was room for. */
+  private held = new THREE.Vector2();
+  /** Turn the lens of `p` round what it looks at, as far as the thumb has it. */
+  private leaned(p: Pose): void {
+    _d.subVectors(p.from, p.at);
+    const flat = Math.hypot(_d.x, _d.z);
+    const el = Math.max(-0.5, Math.min(1.2, Math.atan2(_d.y, flat) + this.leanUp));
+    const len = _d.length();
+    const h = Math.atan2(_d.x, _d.z) + this.lean;
+    p.from.set(p.at.x + Math.sin(h) * Math.cos(el) * len, p.at.y + Math.sin(el) * len, p.at.z + Math.cos(h) * Math.cos(el) * len);
+  }
+
+  /** In a talk: the drifter is not in the picture. */
+  private alone = false;
+  /** Does the drifter stand before the face (and a hand round it) shot `s` is of, seen from `eye`? */
+  private mine(eye: THREE.Vector3, s: Shot): boolean {
+    if (besideMe(this.hero, eye)) return false;
+    const f = s.subject!;
+    const flat = Math.hypot(f.x - eye.x, f.z - eye.z) || 1;
+    for (let k = 0; k < 9; k++) {
+      const o = ((k % 3) - 1) * 0.24;
+      _d.set(f.x - ((f.z - eye.z) / flat) * o - eye.x, f.y + ((k / 3) | 0) * 0.22 - 0.2 - eye.y, f.z + ((f.x - eye.x) / flat) * o - eye.z);
+      const far = _d.length();
+      _d.divideScalar(far);
+      if (covers(this.hero, eye, _d.x, _d.y, _d.z, far - 0.1)) return true;
+    }
+    return false;
+  }
+  /** How much of the picture the drifter fills, seen from `eye` (by the rays `look` has just cast). */
+  private mySize(eye: THREE.Vector3): number {
+    if (besideMe(this.hero, eye)) return 0;
+    let n = 0;
+    const all = JUDGE.long * JUDGE.short;
+    for (let i = 0; i < all; i++) if (covers(this.hero, eye, this.rays[i * 3]!, this.rays[i * 3 + 1]!, this.rays[i * 3 + 2]!, 2.5)) n++;
+    return n / all;
+  }
+  private rays = new Float32Array(JUDGE.long * JUDGE.short * 3);
+
+  /**
+   * The place for a talk. With the whole face free, before anything else; then the less of the picture something near
+   * fills, the more from before the face, and the drifter in it, the better. From nowhere the whole face: the best there is.
+   */
+  private pickFace(s: Shot): number {
+    const pose = this.tryPose;
+    let best = 0;
+    let bestCost = Infinity;
+    this.edge = 0;
+    // (those with the drifter off the face first: it is quickly told, and most often the first of them will do)
+    for (let i = 0; i < FACES.length * 2; i++) {
+      const t = i % FACES.length;
+      this.place(s, t, pose);
+      let crossed = this.mine(pose.from, s);
+      if (crossed !== (i >= FACES.length)) continue;
+      // (it could not be better than what there is)
+      if (bestCost <= this.tried.turn * 3 + (crossed ? 2 : 0)) continue;
+      const seen = this.look(pose.from, pose.at, this.pose.fov, this.points(s));
+      crossed ||= this.mySize(pose.from) > TALKS.me;
+      const before = Math.max(seen.soon, seen.built) + seen.rockSoon;
+      const cost = (passes(seen) ? 0 : 100 - worth(seen) * 10) + before * 12 + (crossed ? 2 : 0) + this.tried.turn * 3 + i * 0.001;
+      if (cost < bestCost) {
+        bestCost = cost;
+        best = t;
+        this.alone = crossed;
+      }
+    }
+    this.place(s, best, pose);
+    this.look(pose.from, pose.at, this.pose.fov, this.points(s));
+    if (s.beside && this.camera.aspect > 1) this.besides(s, best, pose);
+    this.want();
+    return best;
+  }
+
+  /** How far to one side of whoever speaks the lens looks, + with them on the right of the picture: a share of its distance to them. */
+  private edge = 0;
+  /** What stands beside them, a post of the porch, no nearer than they are, goes out at the edge of a wide picture: they stand at a third of it. */
+  private besides(s: Shot, i: number, pose: { from: THREE.Vector3; at: THREE.Vector3 }): void {
+    const far = Math.fround(pose.from.distanceTo(pose.at));
+    // the upper half of it, the left and the right of that
+    const { long, short } = JUDGE;
+    const n = (long * short) / 2;
+    this.some.set(this.rays.subarray(n * 3, n * 6));
+    this.drawn?.cast(pose.from, this.some, n, far, this.out);
+    let side = 0;
+    for (let k = 0; this.drawn && k < n; k++) if (this.out[k]! < far) side += k % long < long / 2 ? -1 : 1;
+    if (!side) return;
+    this.edge = Math.sign(side) * TALKS.edge;
+    this.place(s, i, pose);
+    this.look(pose.from, pose.at, this.pose.fov, this.points(s));
+    // (not if that brings the drifter's back in, or something nearer)
+    if ((!this.alone && this.mySize(pose.from) > TALKS.me / 2) || !passes(this.seen)) {
+      this.edge = 0;
+      this.place(s, i, pose);
+      this.look(pose.from, pose.at, this.pose.fov, this.points(s));
+    }
+  }
+
+  /** The place of a talk last tried (`FACES`, no further round than is good). */
+  private tried = { turn: 0, mirror: false, k: 1, up: 0 };
   /** Where the lens stands and looks for shot `s` on try `i`. */
   private place(s: Shot, i: number, p: { from: THREE.Vector3; at: THREE.Vector3 }): void {
     const subject = s.subject ?? s.from!;
     const to = s.toward ?? this.hero;
     p.at.set(subject.x, subject.y, subject.z);
+    if (s.facing !== undefined) {
+      _d.set(subject.x + Math.sin(s.facing), subject.y, subject.z + Math.cos(s.facing));
+      const f = FACES[i]!;
+      const side = s.side ?? 0.2;
+      // (never so far round that it is a picture of an ear)
+      this.tried.mirror = f.mirror;
+      this.tried.turn = Math.min(f.turn, TALKS.round - Math.abs(side) * (Math.PI / 2));
+      this.tried.k = f.k;
+      this.tried.up = f.up;
+      shotSpot(subject, _d, s.dist ?? 1.7, s.height ?? 0.1, side, this.tried, _s);
+      p.from.set(_s.x, _s.y, _s.z);
+      p.at.y += this.camera.aspect < 1 ? (s.aimTall ?? s.aim ?? 0) : (s.aim ?? 0);
+      // (to one side of them: `edge`)
+      p.at.x -= (p.from.z - subject.z) * this.edge;
+      p.at.z += (p.from.x - subject.x) * this.edge;
+      return;
+    }
     const t = TRIES[i]!;
     if (s.from) {
       if (i === 0) p.from.set(s.from.x, s.from.y, s.from.z);
@@ -289,13 +432,34 @@ export class Director {
   private points(s: Shot): P3[] {
     const p = this.pts;
     p.length = 0;
+    this.hand = s.facing === undefined ? 0.16 : 0.09;
+    this.across = s.facing === undefined ? 3 : 5;
+    this.soon = s.facing === undefined ? JUDGE.soon : Math.fround(Math.min(JUDGE.soon, (s.dist ?? 1.7) * this.tried.k - 0.35));
     if (s.subject) p.push(s.subject);
     if (s.subject && s.share && s.toward) p.push(s.toward);
+    // (a face is more than its middle: the brow, and the chest under it)
+    if (s.subject && s.facing !== undefined) {
+      this.brow.x = this.chest.x = s.subject.x;
+      this.brow.z = this.chest.z = s.subject.z;
+      this.brow.y = s.subject.y + 0.22;
+      this.chest.y = s.subject.y - 0.3;
+      p.push(this.brow, this.chest);
+    }
     return p;
   }
 
+  /** How many places across a point must be free, and how far apart, metres (a face behind the bars of a bank asks for more). */
+  private across = 3;
+  private hand = 0.16;
+  /** What is nearer the lens than this may be in the way, metres: in a talk only what is before the one who speaks, not the bench they sit on. */
+  private soon: number = JUDGE.soon;
+  private brow = { x: 0, y: 0, z: 0 };
+  private chest = { x: 0, y: 0, z: 0 };
+
   /** The first try that passes, or the best of them; the picture it found is left in `seen`. */
   private pick(s: Shot): number {
+    this.alone = false;
+    if (s.facing !== undefined) return this.pickFace(s);
     const pose = this.tryPose;
     let best = 0;
     let bestW = -Infinity;
@@ -350,6 +514,7 @@ export class Director {
       _d.copy(_f).addScaledVector(_r, q.x * h).addScaledVector(_u, q.y * v).normalize().toArray(this.dirs, n * 3);
       n++;
     }
+    if (set) this.rays.set(this.dirs.subarray(0, n * 3));
     // (every cast of this picture is from the one spot: what stands near it is found once)
     let most: number = JUDGE.soon;
     for (let k = 0; k < points.length; k++) most = Math.max(most, Math.hypot(points[k]!.x - eye.x, points[k]!.y - eye.y, points[k]!.z - eye.z) + 0.2);
@@ -373,16 +538,17 @@ export class Director {
     }
     // the points that matter, and a hand to either side of each, stopping short of the body they are in
     let open = 0;
+    const many = this.across;
     const { sides } = this.fan;
-    const whole = turns === 1 || sides.length !== points.length * 3;
-    sides.length = points.length * 3;
-    for (let k = 0; k < points.length * 3; k++) {
+    const whole = turns === 1 || sides.length !== points.length * many;
+    sides.length = points.length * many;
+    for (let k = 0; k < points.length * many; k++) {
       if (!whole && (k + this.fan.turn) % 3) {
         if (sides[k]) open++;
         continue;
       }
-      const p = points[(k / 3) | 0]!;
-      const o = ((k % 3) - 1) * 0.16;
+      const p = points[(k / many) | 0]!;
+      const o = ((k % many) - (many - 1) / 2) * this.hand;
       _d.set(p.x + _r.x * o - eye.x, p.y - eye.y, p.z + _r.z * o - eye.z);
       const far = _d.length() - 0.45;
       _d.normalize();
@@ -401,7 +567,7 @@ export class Director {
       if (ok) open++;
     }
     this.drawn?.letGo();
-    seen.sight = points.length ? open / (points.length * 3) : 1;
+    seen.sight = points.length ? open / (points.length * this.across) : 1;
     seen.inside = this.physics.sphereCast(eye, _up, 0.1, 0.02, QUERY_SOLID, true) < 1e-3;
     return seen;
   }
@@ -422,19 +588,19 @@ export class Director {
       for (let k = 0; k < 3; k++) some[n * 3 + k] = this.dirs[i * 3 + k]!;
       n++;
     }
-    if (this.drawn) this.drawn.cast(eye, some, n, JUDGE.soon, this.out);
-    else this.out.fill(JUDGE.soon);
+    if (this.drawn) this.drawn.cast(eye, some, n, this.soon, this.out);
+    else this.out.fill(this.soon);
     let built = 0;
     let rock = 0;
     let soon = 0;
     let rockSoon = 0;
     // (a ray into the solid world costs a kilobyte of wrappers: none are cast where no rock is that near)
-    const rocky = this.physics.rockWithin(eye, JUDGE.soon);
+    const rocky = this.physics.rockWithin(eye, this.soon);
     for (let i = 0; i < n; i++) {
       const at = (this.fan.turn % turns) + i * turns;
-      const hit = rocky ? this.physics.raycast(eye, _d.fromArray(some, i * 3), JUDGE.soon, QUERY_SOLID) : null;
+      const hit = rocky ? this.physics.raycast(eye, _d.fromArray(some, i * 3), this.soon, QUERY_SOLID) : null;
       if (hit && this.physics.terrainHandles.has(hit.collider.handle) && hit.dist < this.out[i]!) met[at] = hit.dist < JUDGE.near ? 12 : 8;
-      else met[at] = (this.out[i]! < JUDGE.near ? 1 : 0) | (this.out[i]! < JUDGE.soon ? 2 : 0);
+      else met[at] = (this.out[i]! < Math.min(JUDGE.near, this.soon) ? 1 : 0) | (this.out[i]! < this.soon ? 2 : 0);
     }
     for (let i = 0; i < all; i++) {
       const m = met[i]!;
@@ -462,6 +628,9 @@ export class Director {
     this.armT -= dt;
     if (this.armT > 0) return;
     this.armT = JUDGE.every;
+    this.hand = 0.16;
+    this.across = 3;
+    this.soon = JUDGE.soon;
     const s = this.look(this.camera.position, at, fov, points, false);
     this.want();
     const step = JUDGE.every;

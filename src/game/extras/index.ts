@@ -1,7 +1,7 @@
 // The zone's optional content layer, as one system: collectible sets,
 // containers, happenings and activities, plus their HUD. game.ts makes one
 // after the train and ticks it. Console: __bc.game.extras (see goto / journal).
-import { ACTIVITIES, getActivity } from '../data/activities';
+import { ACTIVITIES, aimOf, getActivity } from '../data/activities';
 import { loadPortraits } from '../../world/props/portraits';
 import { loadCuts } from '../../world/props/jobs';
 import { FARO_BILL } from '../../world/props/bills';
@@ -23,6 +23,7 @@ import { Grey } from './grey';
 import { Lookouts } from './lookouts';
 import { Rooms } from './rooms';
 import { TownTalk } from './town-talk';
+import { Wayside } from './wayside';
 import { Wants } from './wants';
 import { formatScore, medalFor, type Medal } from './logic';
 
@@ -68,6 +69,7 @@ export class Extras implements System {
   readonly happenings: Happenings;
   readonly activities: Activities;
   readonly road: Road;
+  readonly wayside: Wayside;
 
   constructor(private readonly g: Game) {
     this.talk = new TownTalk(g.state.save);
@@ -91,6 +93,8 @@ export class Extras implements System {
     this.happenings.carried = () => !!g.train.riding || g.rides.lifts.some((l) => l.riding);
     this.road = new Road(g);
     this.road.busy = () => this.payroll.active || !!this.activities.run || this.happenings.talking() || this.happenings.carried();
+    this.wayside = new Wayside(g);
+    this.wayside.busy = this.road.busy;
     this.activities.busy = () => {
       const last = this.payroll.active && g.train.vehicles.at(-1);
       return last ? { name: 'Silver payroll', x: last.pos.x, z: last.pos.z } : this.happenings.where();
@@ -116,6 +120,7 @@ export class Extras implements System {
     this.containers.update(dt);
     this.happenings.update(dt);
     this.road.update(dt);
+    this.wayside.update(dt);
     this.point();
     this.activities.update(dt);
     if (this.g.mobs.inCombat || this.g.story?.director.scene) this.hud.hurry();
@@ -163,8 +168,17 @@ export class Extras implements System {
    * or happening's first site (`goto('brass_cap_07')`, `goto('act_gallery')`).
    */
   goto(id: string): boolean {
+    const contest = getActivity(id);
+    if (contest) {
+      // on its line, looking the way it goes
+      const { x, z, y } = contest.start;
+      this.g.player.teleport(x, groundAt(this.g, x, z, y) + 0.03, z);
+      this.g.player.yaw = aimOf(contest);
+      this.g.cam.director.cutTo(this.g.player.yaw, 0.02);
+      return true;
+    }
     const at =
-      getCollectible(id) ?? getContainer(id) ?? getActivity(id)?.start ?? (getHappening(id) ? (HAPPENING_SITES[getHappening(id)!.sites] ?? HAPPENING_SITES[getHappening(id)!.regions[0]!])?.[0] : undefined);
+      getCollectible(id) ?? getContainer(id) ?? (getHappening(id) ? (HAPPENING_SITES[getHappening(id)!.sites] ?? HAPPENING_SITES[getHappening(id)!.regions[0]!])?.[0] : undefined);
     if (!at) return false;
     const y = groundAt(this.g, at.x + 2, at.z + 2, at.y);
     this.g.player.teleport(at.x + 2, y + 0.3, at.z + 2);

@@ -7,6 +7,21 @@
  */
 export const BESS_AT = { tears: 0.55, waits: 0.2, apart: 0.16, last: 0.06 } as const;
 
+/** The same where she also knocks him over the side (bess-side.ts): there is more of her left to do it with. */
+export const BESS_MORE = { waits: 0.36, apart: 0.32 } as const;
+
+/**
+ * Over the side of her tender. `at`: her health as she does it. The edge he hangs from (x, y, and how far either way of
+ * the middle), how far under his hands his boots are, how fast he goes along it (m/s). Her blows: seconds between two,
+ * the warning, how wide, what one costs him, how fast she walks over him before it. `dodges` of them missed, or `most`
+ * in all, and the maul is stuck for `stuck` seconds; the climb takes `climbs`, and she is open for `open` after it.
+ */
+export const SIDE = {
+  at: 0.17, x: 1.56, y: 2.75, end: 2.4, reach: 2.02, shimmy: 1.7,
+  between: 1, warns: 1.15, wide: 0.65, hurts: 0.55, walks: 2.4, stands: 0.78,
+  dodges: 2, most: 4, stuck: 5, climbs: 0.55, open: 4, waits: 8,
+} as const;
+
 export const CUT = {
   /** Metres between the tender and the red boxcar as the drifter gets his feet back, the least and the most of it after that, and the seconds of one breath of it. */
   least: 4.4,

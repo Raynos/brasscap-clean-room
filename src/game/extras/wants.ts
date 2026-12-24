@@ -307,7 +307,7 @@ export class Wants {
   /** A word, once, when what is being saved for comes within the purse. */
   private paid(delta: number, total: number): void {
     const want = saving(this.g.state);
-    if (!want || delta <= 0 || total < want.price || total - delta >= want.price) return;
+    if (!want || delta <= 0 || total < want.price || total - delta >= want.price || (want.level ?? 0) > this.g.state.level) return;
     bus.emit('toast', { text: `You can pay for it now. ${want.name}: ${want.at}.`, kind: 'quest', key: 'want-saving' });
   }
 
@@ -323,7 +323,7 @@ export class Wants {
     const x = getWant(id)!;
     const no = whyNot(st, x);
     const on = st.getFlag(SAVING) === id;
-    this.g.rpg.panels.openAside(who, [`${x.name}. ${x.note} $${x.price}.`], [
+    this.g.rpg.aside(who, [`${x.name}. ${x.note} $${x.price}.`], [
       no ? { label: `$${x.price}: ${no}`, choose: () => undefined } : { label: `Pay $${x.price}`, choose: () => this.pay(id, who) },
       { label: on ? 'Stop saving for it' : 'Save for it', choose: () => (saveFor(st, id), requestSave(this.g)) },
     ]);
@@ -338,7 +338,7 @@ export class Wants {
     requestSave(g);
     // (off a card on a chair nobody says anything)
     const words = SOLD_WORDS[id];
-    if (words && (words[1] === 'june' ? 'June' : VOICES[words[1]]) === who) g.rpg.panels.openAside(who, [said(words)]);
+    if (words && (words[1] === 'june' ? 'June' : VOICES[words[1]]) === who) g.rpg.aside(who, [said(words)]);
   }
 
   /** On the bench until the stick is touched, looking at the canyon. */
@@ -372,7 +372,7 @@ export class Wants {
       this.g.sound.cue('coin', this.g.player.pos, 0.8);
       bus.emit('toast', { text: `Your tenth: $${n}.`, kind: 'loot' });
       requestSave(this.g);
-      this.g.rpg.panels.openAside(who, [said(TENTH)]);
+      this.g.rpg.aside(who, [said(TENTH)]);
     } }];
   }
 
@@ -402,7 +402,6 @@ export class Wants {
     if ((this.look -= dt) > 0) return;
     this.look = 0.25;
     for (const p of PLACES) this.stand(p);
-    this.counters();
     // it plays by itself now and then, for whoever is near the doors and not in a fight
     if (this.quiet <= 0 && hasWant(g.state, 'piano') && g.mobs.inCombat <= 0 && !g.story?.director.scene && g.player.pos.distanceToSquared(this.pianoAt) < 26 ** 2) this.play();
   }
@@ -486,15 +485,6 @@ export class Wants {
     else d.z += Math.sign(d.z - z || 1) * oz;
     d.applyAxisAngle(UP, yaw).add(at);
     pl.teleport(d.x, pl.pos.y + 0.03, d.z, pl.yaw);
-  }
-
-  /** Coming up to a keeper, or to the trunk: the sheet is made ready before it is asked for. */
-  private counters(): void {
-    const g = this.g;
-    if (g.mobs.inCombat > 0 || g.story?.director.scene) return;
-    const keeper = g.rpg.npcs.list.find((a) => a.def.shop && a.dist < 7);
-    if (keeper) g.rpg.panels.prepare(keeper.def.shop!, keeper.def.id);
-    else if (hasWant(g.state, 'bed') && this.spot(HOUSE.x, HOUSE.z, HOUSE.yaw, TRUNK.x, UPSTAIRS + 0.6, TRUNK.z).distanceToSquared(g.player.pos) < 49) g.rpg.panels.prepare('trunk', '');
   }
 
   /** (while the game is held by the shop's sheet) */

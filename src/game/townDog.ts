@@ -14,10 +14,15 @@ const walk: Stop[] = [
   [220.95, 82.25, 'sit'],
   [223.55, 82.2],
   [228.1, 82.45, 'sniff'],
+  [225.2, 89.2],
+  [229.2, 91.9, 'sniff'], // (the children at the well: game/data/town-people.ts)
+  [225.2, 89.2],
+  [228.1, 82.45],
   [232.7, 81.85],
   [235.15, 81.85, 'sit'],
   [232.7, 81.85],
 ];
+const FIRST = 7;
 const dens: Stop[][] = [
   [
     [223.55, 82.2],
@@ -40,7 +45,8 @@ const ease = (v: number, target: number, dt: number) => T.MathUtils.damp(v, targ
 export class TownDog implements System {
   readonly body = new TownDogBody();
   readonly pos = this.body.root.position;
-  private next = 1;
+  /** Off to the children first: the town is first seen from the head of the lift, and he is in the picture. */
+  private next = FIRST + 1;
   private pause = 0;
   private affection = 0;
   private alarm = 0;
@@ -58,7 +64,8 @@ export class TownDog implements System {
   }
   private readonly prompt = new T.Vector3();
   constructor(private readonly g: Game) {
-    this.pos.set(walk[0][0], g.terrain.heightAt(walk[0][0], walk[0][1]), walk[0][1]);
+    const [x, z] = walk[FIRST]!;
+    this.pos.set(x, g.terrain.heightAt(x, z), z);
     this.body.root.rotation.y = -Math.PI / 2;
     this.body.root.visible = false;
     g.gfx.scene.add(this.body.root);

@@ -5,7 +5,7 @@ import { QueenFoe } from '../../game/mobs/queen-foe';
 import { HUNT } from '../../game/queen-logic';
 import { RIVER_Y } from '../../world/layout';
 import { Surge } from '../props/surge';
-import { FALLS, RISES } from './marks';
+import { RISES } from './marks';
 import { SceneSet } from './set';
 
 const ease = THREE.MathUtils.smoothstep;
@@ -15,8 +15,6 @@ export class TrestleSet extends SceneSet {
   private readonly surge = new Surge();
   private windows?: THREE.InstancedMesh;
   private foe?: QueenFoe;
-  private falling = false;
-  private start = 0;
   private off = false;
   private puff = 0;
 
@@ -28,12 +26,8 @@ export class TrestleSet extends SceneSet {
     const p = mob?.frame?.node.position;
     const span = this.space('span', p ? p.x - Math.cos(yaw) * HUNT.lateral : car.pos.x, RIVER_Y,
       p ? p.z + Math.sin(yaw) * HUNT.lateral : car.pos.z, yaw);
-    this.falling = this.def.id === 'falls';
     span.add(this.surge.root);
-    if (this.falling) {
-      const pl = g.player.pos ?? car.pos;
-      this.space('roof', pl.x, pl.y, pl.z, p ? Math.atan2(pl.z - p.z, p.x - pl.x) : yaw);
-    } else {
+    {
       // The fight tracks whichever car the player chose. The cutaway
       // belongs to the coach even when the drifter is up by the engine.
       const coach = g.train.vehicles.find(c => c.model?.coach) ?? car;
@@ -48,13 +42,8 @@ export class TrestleSet extends SceneSet {
     }
     if (mob?.body instanceof QueenFoe) {
       const foe = this.foe = mob.body;
-      this.start = foe.p.t;
       foe.body.soak(RIVER_Y);
-      if (this.falling) foe.body.fracture(3);
-      this.after(() => {
-        foe.body.pose(foe.p);
-        if (this.falling) foe.body.mesh.visible = false;
-      });
+      this.after(() => foe.body.pose(foe.p));
     }
   }
 
@@ -67,12 +56,9 @@ export class TrestleSet extends SceneSet {
 
   override update(t: number, dt: number): void {
     if (this.off) return;
-    const fall = this.falling;
-    const age = t - (fall ? FALLS.head : RISES.breach);
-    const front = 11 - 6.73 * age;
-    const h = fall ? 3.4 * ease(age, -0.4, 0.84) * (1 - ease(t, FALLS.wash - 0.24, FALLS.river))
-      : (0.39 + 3.39 * ease(t, RISES.swell - 0.72, RISES.breach)) * (1 - ease(t, RISES.breach + 0.18, RISES.growl - 0.45));
-    this.surge.update(t, h, fall ? front : undefined);
+    const age = t - RISES.breach;
+    const h = (0.39 + 3.39 * ease(t, RISES.swell - 0.72, RISES.breach)) * (1 - ease(t, RISES.breach + 0.18, RISES.growl - 0.45));
+    this.surge.update(t, h, undefined);
     if (this.windows && t < this.cut(2)) {
       // The broad shadow of the rising skull crosses each brass mullion.
       const leading = -2.7 + ease(t, RISES.breach, RISES.sheets) * 9.2;
@@ -85,40 +71,21 @@ export class TrestleSet extends SceneSet {
     }
     if (!this.foe) return;
     const { body, p } = this.foe;
-    if (fall) {
-      // The kill already counted. Let the release run all the way down
-      // the live skeleton before cutting away from the roof.
-      body.mesh.visible = t < FALLS.wave;
-      if (body.mesh.visible) body.pose({ ...p, t: this.start + t, raised: 1, limp: ease(t, 0.76, FALLS.wave),
-        snap: 0.34 * (1 - ease(t, FALLS.hit, FALLS.beams)), aim: v.set(0, 16, HUNT.lateral - 1.3),
-        jaw: 0.1 + 0.47 * ease(t, 0.14, 1.1), toss: 0.43 * Math.sin(3.3 * t) * (1 - ease(t, 1.2, 2.5)) });
-      body.eyeLight.value = 1 - ease(t, FALLS.teeth, 0.97);
-    } else if (t > RISES.sheets && !p.bore) {
+    if (t > RISES.sheets && !p.bore) {
       const watch = ease(t, 4.58, 5.84);
       body.pose({ ...p, raised: ease(p.raised, 0, 1), snap: 0.49 * watch, aim: v.set(0, 16, HUNT.lateral - 1.3),
         jaw: 0.34 * ease(t, 3.7, 4.43) - 0.27 * watch });
     }
     // The first pose after burrowing can advance the skin clock by many
     // seconds. Wet the newly exposed scales after that advance.
-    if (fall ? t < FALLS.wave : age >= 0 && t <= RISES.sheets + 0.6) body.soak(RIVER_Y);
+    if (age >= 0 && t <= RISES.sheets + 0.6) body.soak(RIVER_Y);
     this.puff -= dt;
     if (this.puff > 0 || !this.g.vfx) return;
     this.puff = 0.07;
-    if (fall && t >= FALLS.wave && t < FALLS.wash) {
-      for (let i = -2; i <= 2; i++) {
-        const z = i * 2.52 + Math.sin(t * 22 + i);
-        this.place('span', [front - 0.92 + z * z * 0.011, h * 0.92, z], v);
-        this.g.vfx.burst(v, { shape: 'drop', n: 5, spread: 0.58, speed: [0.4, 2.6], up: 2.1,
-          life: [0.26, 0.61], size: [0.034, 0.105], color: [1.1, 1.6, 1.54], gravity: 13, alpha: 0.89 });
-      }
-      if (Math.abs(front) < 2.3) {
-        this.place('span', [front, 0, 3.3 * Math.sin(t * 24)], v);
-        this.g.vfx.queenWake(v, true, 1);
-      }
-    } else if (body.mesh.visible && body.wakeAt(v, RIVER_Y, t * 19)) {
+    if (body.mesh.visible && body.wakeAt(v, RIVER_Y, t * 19)) {
       body.dripAt(jaw, Math.sin(t * 38));
       this.g.vfx.queenWake(v, true, 1, jaw.y > RIVER_Y ? jaw : undefined, body.breach);
-      if (!fall && jaw.y > RIVER_Y) this.g.vfx.burst(jaw, {
+      if (jaw.y > RIVER_Y) this.g.vfx.burst(jaw, {
         shape: 'drop', n: 7, spread: 0.53, speed: [0.18, 1.2], up: -2.8,
         life: [0.54, 1.1], size: [0.056, 0.15], color: [0.78, 1.52, 1.83], gravity: 13, alpha: 0.85,
       });

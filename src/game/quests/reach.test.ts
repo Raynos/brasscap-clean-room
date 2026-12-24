@@ -8,12 +8,15 @@
 // left out: they only help. So are two ways nobody should have to find: down
 // through the Hanging Houses before quest 9 sends them, and down the Hollis
 // shaft (open, 400 m south of town, into the level 16 mines) before quest 12.
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { hasBake, headlessWorld } from '../../world/headless.node';
+import { hasBake, headlessWorld, type HeadlessWorld } from '../../world/headless.node';
 import { LADDERS } from '../../world/houses';
 import { LARIAT_ANCHORS } from '../../world/lariat';
 import { LOOKOUTS, POIS } from '../../world/pois';
-import { trackPath } from '../../world/layout';
+import { RIVER_Y, trackPath } from '../../world/layout';
 import { walkMap, type WalkMap } from '../../world/walk.node';
 import { ZIPS } from '../zipline';
 import { ACTIVITIES } from '../data/activities';
@@ -29,6 +32,11 @@ import type { SaveData } from '../defs';
 import { LIFTS } from '../ride-solids';
 import { getNpc } from '../data/npcs';
 import { DISCOVER_RADIUS, findable, npcFlag, npcPlace, npcSpot, recordWorldScript } from '../rpg/logic';
+import { quarry } from '../mobs/won-logic';
+import { accessible } from '../../ui/map/directions';
+import { destination } from '../../ui/map/marker';
+import { RouteMap } from '../../ui/map/route';
+import { boardsAt } from './marks';
 import { homePost, travelSpotAt, wakePost } from '../rpg/posts';
 import { newGame, PlayerState } from '../rules';
 import { QuestLog, REACH_HEIGHT, REACH_RADIUS } from './questlog';
@@ -81,6 +89,7 @@ describe('where you can wake', () => {
 describe.skipIf(!hasBake())('every step can be got to from wherever you are set down', () => {
   let map: WalkMap;
   let heightAt: (x: number, z: number) => number;
+  let ph: HeadlessWorld['physics'];
   /** Who can step to each spot, and the joins that are not steps. */
   let from: number[][];
   const spots = new Map<string, number[]>();
@@ -103,6 +112,7 @@ describe.skipIf(!hasBake())('every step can be got to from wherever you are set 
   beforeAll(async () => {
     const w = await headlessWorld();
     heightAt = w.heightAt;
+    ph = w.physics;
     map = walkMap(w);
     from = map.xs.map(() => []);
     map.to.forEach((row, n) => row.forEach((m) => m >= 0 && from[m]!.push(n)));
@@ -188,8 +198,161 @@ describe.skipIf(!hasBake())('every step can be got to from wherever you are set 
     expect(cut).toEqual([]);
   }, 600_000);
 
+  // The arrow follows the shipped graph (public/map/routes.bin, tools/scenes/routes.ts). From wherever a step can find
+  // you, on the train or thrown off it, there is a way to the mark, and the walk map of today joins every leg of it: the
+  // graph is a file, and one made before a fence was set leads through the fence.
+  it('and the arrow leads there, over ground one can walk, from wherever a step can find you', () => {
+    const graph = new RouteMap(Uint8Array.from(gunzipSync(readFileSync(new URL('../../../public/map/routes.bin', import.meta.url)))).buffer);
+    const none: string[] = [];
+    const short = new Set<string>();
+    const broken = new Set<string>();
+    const under = new Set<string>();
+    const legs = new Set<string>();
+    /** The bed under a wader: the walk map goes along it. */
+    const bed = (v: { x: number; y: number; z: number }): At => [v.x, v.y < RIVER_Y ? Math.min(v.y, Math.max(heightAt(v.x, v.z), v.y - 4)) : v.y, v.z];
+    const show = (v: { x: number; y: number; z: number }) => [v.x, v.y, v.z].map((n) => n.toFixed(1)).join(',');
+    /** Is b walked to from a without going far round? */
+    const joined = (a: At, b: At): boolean => {
+      const goal = new Set(at(b, 1.5));
+      const seen = new Set(at(a, 1.5));
+      const [mx, mz, r] = [(a[0] + b[0]) / 2, (a[2] + b[2]) / 2, Math.hypot(a[0] - b[0], a[2] - b[2]) / 2 + 4];
+      const next = [...seen];
+      while (next.length) {
+        const n = next.pop()!;
+        if (goal.has(n)) return true;
+        for (const k of map.to[n]!) {
+          if (k < 0 || seen.has(k) || Math.hypot(map.xs[k]! - mx, map.zs[k]! - mz) > r) continue;
+          seen.add(k);
+          next.push(k);
+        }
+      }
+      return false;
+    };
+    // (thrown off the train: every 25 m of the line where one can stand beside it)
+    const line: At[] = [];
+    const rail = trackPath();
+    const p: At = [0, 0, 0];
+    for (let m = 0; m < rail.length; m += 25) {
+      rail.at(m, p);
+      const n = map.near(p[0], p[1], p[2]);
+      if (n.d < 6) line.push([map.xs[n.n]!, map.ys[n.n]!, map.zs[n.n]!]);
+    }
+    for (const q of MAINS) {
+      let was: At | null = null;
+      for (let i = 0; i <= q.objectives.length; i++) {
+        const save = saveAt(q.id, i);
+        const st = new PlayerState(save);
+        const log = new QuestLog(st);
+        log.markWorld = { ashore: () => true };
+        log.npcAt = (id) => {
+          const npc = getNpc(id)!;
+          const s = npcSpot(npc, npcPlace(npc, st.getFlag(npcFlag(id)), (x) => log.stateOf(x)), (x) => POIS.find((k) => k.id === x), []);
+          return s ? { x: s.x, y: s.y ?? heightAt(s.x, s.z), z: s.z } : undefined;
+        };
+        const w = log.waypoints().find((x) => x.questId === q.id);
+        log.dispose?.();
+        const o = q.objectives[i];
+        const words = `${q.id}.${i} "${o?.text ?? 'hand it in'}"`;
+        // (the opening is on the train from end to end)
+        if (!w && q.id === 'mq01' && i === 0) continue;
+        if (!w) {
+          none.push(`${words}: no mark at all`);
+          continue;
+        }
+        const to = destination(w, save, heightAt);
+        const home = homePost(save);
+        const froms: [string, At][] = [];
+        for (const k of POIS) {
+          if (!k.travel || (k.id !== home && (home !== 'brasscap' || !findable(k.id, (id) => log.stateOf(id))))) continue;
+          const s = travelSpotAt(k.id, heightAt)!;
+          froms.push([`the post at ${k.id}`, [s.x, s.y, s.z]]);
+        }
+        if (was) froms.push(['the mark before', was]);
+        if (q.id === 'mq07') froms.push(['the top of the bluff', [...LARIAT_ANCHORS[0]!.top] as At]);
+        if (o && boardsAt(o)) froms.push(...line.map((l): [string, At] => [`beside the line at ${l.map((v) => v.toFixed(0))}`, l]));
+        was = [to.x, to.y, to.z];
+        for (const [name, f] of froms) {
+          const way = graph.path({ x: f[0], y: f[1], z: f[2] }, to, (l, up) => accessible(save, l, up));
+          if (!way) {
+            if (Math.hypot(f[0] - to.x, f[2] - to.z) > 5) none.push(`${words}: from ${name}`);
+            continue;
+          }
+          const end = way.pts[way.pts.length - 1]!;
+          // (a lift's mark is the cage: its last few metres are the winding house's own floor)
+          const near = o?.type === 'reach' ? Math.max(9, o.radius ?? 12) : o?.type === 'event' && o.event === 'ride:ended' ? 11 : 9;
+          if (Math.hypot(end.x - to.x, end.z - to.z) > near || Math.abs(end.y - to.y) > 5) short.add(`${words}: ends at ${show(end)}, the mark is at ${show(to)}`);
+          for (let k = 1; k < way.pts.length; k++) {
+            const [a, b] = [way.pts[k - 1]!, way.pts[k]!];
+            const key = `${show(a)} to ${show(b)}`;
+            // (a point on the bed is never come to: the river bears one three metres over it)
+            if (b.y < RIVER_Y - 1.2 && heightAt(b.x, b.z) < b.y + 1) under.add(`${words}: ${show(b)}`);
+            if (b.by || legs.has(key)) continue;
+            legs.add(key);
+            if (!joined(bed(a), bed(b))) broken.add(`${words}, from ${name}: ${key}`);
+          }
+        }
+      }
+    }
+    expect({ none, short: [...short], under: [...under], broken: [...broken] }).toEqual({ none: [], short: [], under: [], broken: [] });
+    expect(line.length).toBeGreaterThan(20);
+    expect(legs.size).toBeGreaterThan(300);
+  }, 600_000);
+
   // Not only the thirteen: every place anything in the game sends you to, or
   // keeps a boss in, can be got to from town by the end of the story.
+  // From where the drifter can walk to, a shot arrives at everybody a step counts, with a pistol and with a rifle, and
+  // his at the drifter: nobody stands where he can only shoot, or only be waited for.
+  it('and everybody a step counts can be shot from somewhere, and shoots back', () => {
+    const save = saveAt('mq13', 0);
+    const out = new Map<number, number[]>();
+    for (const [n, list] of joins(save, true)) for (const m of list) out.set(m, [...(out.get(m) ?? []), n]);
+    const ok = new Uint8Array(map.xs.length);
+    const stack = at([224, 250.4, 90]);
+    for (const n of stack) ok[n] = 1;
+    while (stack.length) {
+      const m = stack.pop()!;
+      for (const k of [...map.to[m]!, ...(out.get(m) ?? [])]) if (k >= 0 && !ok[k]) (ok[k] = 1), stack.push(k);
+    }
+    const [eye, to, d] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    const seen = new Set<string>();
+    const bad: string[] = [];
+    let few = '';
+    for (const q of QUESTS)
+      for (const o of q.objectives)
+        for (const { id } of quarry(o)) {
+          if (seen.has(id)) continue;
+          seen.add(id);
+          const s = [...DUNGEON_SPAWNS, ...SPAWNS].find((x) => x.id === id);
+          if (!s) continue;
+          const def = getEnemy(s.def)!;
+          const y = s.y ?? heightAt(s.x, s.z);
+          const tall = def.rig === 'flyer' ? 2.5 : def.rig === 'humanoid' ? 1.75 * def.scale : 0.9 * def.scale;
+          ph.ensureTerrain({ x: s.x, y, z: s.z }, 45);
+          // (on a slope one is set down over it, and drops)
+          const floor = ph.groundY(s.x, y + 1.3, s.z, 6);
+          if (def.rig !== 'flyer' && !(floor < y + 0.7 && floor > y - 3 && !ph.rock.inside(s.x, floor + 0.4, s.z))) bad.push(`${id} ${s.def} at ${s.x}, ${y.toFixed(1)}, ${s.z}: the ground is at ${floor.toFixed(1)}`);
+          const n = { pistol: 0, rifle: 0, his: 0 };
+          for (let i = 0; i < map.xs.length; i++) {
+            const far = ok[i] ? Math.hypot(map.xs[i]! - s.x, map.zs[i]! - s.z) : 99;
+            if (far > 35 || far < 2 || Math.abs(map.ys[i]! - y) > 15) continue;
+            eye.set(map.xs[i]!, map.ys[i]! + 1.6, map.zs[i]!);
+            to.set(s.x, y + tall * 0.55, s.z);
+            d.subVectors(to, eye);
+            const l = d.length();
+            if (Math.asin(d.y / l) > 1 || ph.shot(eye, d.divideScalar(l), l - 0.35)) continue;
+            n.rifle++;
+            if (l < 18) n.pistol++;
+            if (ph.clearShot(to.setY(y + tall * 0.85), eye.setY(eye.y - 0.4))) n.his++;
+            if (n.pistol > 12 && n.his > 12) break;
+          }
+          if (Math.min(n.pistol, n.his) < 4) bad.push(`${id} ${s.def} at ${s.x}, ${y.toFixed(1)}, ${s.z}: ${n.pistol} places for a pistol, ${n.rifle} for a rifle, ${n.his} he can hit`);
+          else if (n.pistol <= 12) few += `${id} ${n.pistol}; `;
+        }
+    console.log(`${seen.size} counted; with few places: ${few || 'none'}`);
+    expect(seen.size).toBeGreaterThan(100);
+    expect(bad).toEqual([]);
+  }, 600_000);
+
   it('and so can every side quest, bounty, happening, match, duel and lair', () => {
     const save = saveAt('mq13', 0);
     const on = new Map<number, number[]>();

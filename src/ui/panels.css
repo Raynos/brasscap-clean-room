@@ -443,6 +443,7 @@
   font-size: var(--caption);
 }
 #ui.desktop .nv .ic {
+  flex: none;
   width: 18px;
   height: 18px;
 }
@@ -1084,6 +1085,10 @@
   grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
   gap: 7px;
 }
+.bg-grid > .pn-h {
+  grid-column: 1 / -1;
+  margin: 8px 0 0;
+}
 .slotb {
   position: relative;
   display: block;
@@ -1459,7 +1464,7 @@ button.row:active {
   display: block;
   width: 100%;
   padding: 0;
-  background: #32190f;
+  background: #eabd83;
   position: relative;
   height: 100%;
   overflow: hidden;
@@ -1467,7 +1472,14 @@ button.row:active {
   border-radius: 5px;
   isolation: isolate;
 }
-.ch-portrait canvas { width: 100%; height: 100%; display: block; touch-action: pan-y; cursor: grab; }
+/* The picture takes a second to be made. Until then its own paper lies there, with a rider printed faintly on it. */
+.ch-portrait i { position: absolute; inset: 0; display: grid; place-items: center; color: #7a4a28; opacity: 0.34; }
+.ch-portrait i svg { width: auto; height: 58%; }
+.ch-portrait canvas { position: relative; width: 100%; height: 100%; display: block; touch-action: pan-y; cursor: grab; opacity: 0; transition: opacity 0.25s; }
+.ch-portrait canvas.painted { opacity: 1; }
+/* (over the title it is painted once for the browser's sake, and what cannot be seen at all is left out) */
+#ui .pn.unseen .ch-portrait canvas { opacity: 1; transition: none; }
+@media (prefers-reduced-motion: reduce) { .ch-portrait canvas { transition: none; } }
 .ch-portrait canvas:active { cursor: grabbing; }
 .ch-portrait::after {
   content: '';

@@ -541,6 +541,14 @@ export const SCRIPT: readonly ScriptLine[] = [
   L('57.01', 'lou', 'shouting, startled, falling', 'Whoa! WHOA!'),
   L('57.02', 'lou', 'shouting, outraged, winded', 'You put me in the DIRT?'),
   L('57.03', 'lou', 'shouting, urgent, bossy', "Tully! Get a rope on 'em!"),
+  // 58. What the drifter says to themselves, up again after a third fall to one of the great ones (game/boss-again.ts)
+  L('58.01', 'player', 'low, working it out', 'She runs with the front half. Rope over to her, then shoot.'),
+  L('58.02', 'player', 'low, working it out', 'That rope on his horn. Catch it, and steer him into his own stones.'),
+  L('58.03', 'player', 'low, working it out', 'Keep off her rings, and shoot the kegs while they are beside her.'),
+  L('58.04', 'player', 'low, working it out', 'It is the bells. Stop the last one, and he stands and listens.'),
+  L('58.05', 'player', 'low, working it out', 'When he ropes me: shoot him, or let his fire burn it through.'),
+  L('58.06', 'player', 'low, working it out', 'Keep something solid between us. A lamp post, or his own fallen silver.'),
+  L('58.07', 'player', 'low, working it out', 'Ring the brass on the far side. Shoot while her teeth are stuck.'),
   // 61. The Tin Hand
   L('61.01', 'hand', 'a rough, rousing shout', "Tin Hand! Up and at 'em!"),
   L('61.02', 'hand', 'shouting, greedy, glad', 'Double pay for this one!'),

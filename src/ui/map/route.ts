@@ -12,7 +12,7 @@ export interface Link {
   /** Lifts and ladders go both ways from lower a to upper b. Other crossings go a to b only. */
   a: number;
   b: number;
-  kind: 'lift' | 'ladder' | 'hop' | 'step' | 'wire';
+  kind: 'lift' | 'ladder' | 'hop' | 'step' | 'wire' | 'rope';
   id: string;
 }
 

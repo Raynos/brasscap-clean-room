@@ -92,6 +92,8 @@ export class QueenFoe implements Body {
   readonly struck = { n: 0, move: 'sweep' as QueenMove };
   /** Which way along the train she works from: it changes every time. */
   private way: 1 | -1 = 1;
+  /** From this end only (the coach hangs there, and she is to be seen with it); 0: from either. */
+  only: 0 | 1 | -1 = 0;
   /** The drop at her lips before she spits. */
   private readonly drop = silverBead();
   private hurt = 0;
@@ -169,7 +171,7 @@ export class QueenFoe implements Body {
     const s = Math.sin(yaw);
     this.p.aim.set(dx * c - dz * s, at.y - pos.y, dx * s + dz * c);
     // (the train runs along the frame's z)
-    this.way = way ?? (-this.way as 1 | -1);
+    this.way = way ?? (this.only || (-this.way as 1 | -1));
     this.p.rail.set(-s * this.way, 0, c * this.way);
   }
 

@@ -1,6 +1,7 @@
 // Ways across and things on the skyline: the bridges, the telegraph line, the
 // trail heads, the vistas. Everything here stands on the mesa tops (y ~250 and
 // up) and is surveyed against the baked ground at build time.
+import { fieldStone } from '../props/nature';
 import { PRUITT_LINE, LONGROPE } from '../place-data';
 export { PRUITT_LINE, LONGROPE } from '../place-data';
 import { baulk, beam, mbox, plate, tbox, trod } from '../props/joinery';
@@ -863,7 +864,7 @@ function gulchBridge(d: Dresser, keep: KeepOut[]): void {
         }
         // a flat stone to step up by
         const zs = seed === 1 ? z0 - 0.45 : z1 + 0.45;
-        m.blob(0.05, gAt(0, zs) - Y0 + 0.02, zs, 0.6, 0.12, 0.42, 6, 2, shade(STONE, 0.9), 0);
+        fieldStone(m, 0.05, gAt(0, zs) - Y0 + 0.02, zs, 0.6, 0.12, 0.42, shade(STONE, 0.9));
         // the sill log the ropes bear on, at the brink
         const zb = seed === 1 ? z1 : z0;
         trod(m, [-1.15, y - 0.12, zb], [1.15, y - 0.12, zb], 0.13, 0.13, shade(TIMBER, 0.75));
@@ -945,7 +946,7 @@ function gulchBridge(d: Dresser, keep: KeepOut[]): void {
           // stones wedged round the foot
           for (let k = 0; k < 5; k++) {
             const a = k * 1.3 + seed;
-            m.blob(px + Math.cos(a) * 0.34, gy + 0.08, zp + Math.sin(a) * 0.34, 0.2, 0.16, 0.18, 5, 2, shade(k % 2 ? STONE : STONE_DK, 0.85 + 0.2 * hash1(k + seed)), 0);
+            fieldStone(m, px + Math.cos(a) * 0.34, gy + 0.08, zp + Math.sin(a) * 0.34, 0.2, 0.16, 0.18, shade(k % 2 ? STONE : STONE_DK, 0.85 + 0.2 * hash1(k + seed)));
           }
           // rope turns where the hand rope and the guys make off
           for (const yy of [yl + HP, yl + 4.15]) {
@@ -961,7 +962,7 @@ function gulchBridge(d: Dresser, keep: KeepOut[]): void {
           trod(m, [dx - 0.6, dgy + 0.22, dz - out * 0.1], [dx + 0.6, dgy + 0.3, dz + out * 0.1], 0.13, 0.13, shade(TIMBER, 0.7));
           for (let k = 0; k < 6; k++) {
             const a = k * 1.05 + seed * 2 + sx;
-            m.blob(dx + Math.cos(a) * 0.42, dgy + 0.12 + (k % 2) * 0.16, dz + Math.sin(a) * 0.36 + out * 0.2, 0.3, 0.2, 0.26, 5, 2, shade(k % 2 ? STONE : STONE_DK, 0.8 + 0.25 * hash1(k * 3 + seed + sx)), 0);
+            fieldStone(m, dx + Math.cos(a) * 0.42, dgy + 0.12 + (k % 2) * 0.16, dz + Math.sin(a) * 0.36 + out * 0.2, 0.3, 0.2, 0.26, shade(k % 2 ? STONE : STONE_DK, 0.8 + 0.25 * hash1(k * 3 + seed + sx)));
           }
           // a string of rags from the post head down to the hand rope
           const zr = zp - out * 9;
@@ -1008,7 +1009,7 @@ function gulchBridge(d: Dresser, keep: KeepOut[]): void {
           if (gy < -2.5) continue;
           m.rod([sx * 0.62, deck(zq) - 0.08, zq], [lx, gy + 0.25, zl], 0.022, 0.022, 3, shade(ROPE, 0.8), 0);
           trod(m, [lx - sx * 0.12, gy - 0.3, zl], [lx + sx * 0.14, gy + 0.5, zl], 0.06, 0.045, shade(TIMBER, 0.8));
-          m.blob(lx - sx * 0.25, gy + 0.08, zl + 0.2, 0.26, 0.18, 0.22, 5, 2, STONE_DK, 0);
+          fieldStone(m, lx - sx * 0.25, gy + 0.08, zl + 0.2, 0.26, 0.18, 0.22, STONE_DK);
         }
       }
 
@@ -1028,7 +1029,7 @@ function gulchBridge(d: Dresser, keep: KeepOut[]): void {
         let y = 0;
         for (let k = 0; k < 6; k++) {
           const r = (0.46 - k * 0.06) * s;
-          m.blob((hash1(k * 3.1 + cx) - 0.5) * 0.08, y + r * 0.35, (hash1(k * 5.3 + cz) - 0.5) * 0.08, r, r * 0.42, r * 0.9, 5, 2, shade(k % 2 ? STONE : STONE_DK, 0.82 + 0.26 * hash1(k * 7 + cx)), 0);
+          fieldStone(m, (hash1(k * 3.1 + cx) - 0.5) * 0.08, y + r * 0.35, (hash1(k * 5.3 + cz) - 0.5) * 0.08, r, r * 0.42, r * 0.9, shade(k % 2 ? STONE : STONE_DK, 0.82 + 0.26 * hash1(k * 7 + cx)));
           y += r * 0.62;
         }
         m.rod([0, y - 0.1, 0], [0.06, y + 1.1, 0], 0.02, 0.014, 4, WOOD.grey, 0);
@@ -1194,7 +1195,7 @@ function hillStair(d: Dresser, keep: KeepOut[]): void {
       if (y + 1.15 - gy < 0.6) continue;
       m.box(x, (gy - 0.7 + y + 1.15) / 2, z, 0.17, y + 1.15 - gy + 0.7, 0.17, tcol(x * 7 + j * 13), 0);
       // a stone under each foot
-      m.blob(x, gy + 0.05, z, 0.34, 0.2, 0.34, 6, 2, shade(STONE_DK, 0.85 + 0.2 * hash1(x + j)), 0);
+      fieldStone(m, x, gy + 0.05, z, 0.34, 0.2, 0.34, shade(STONE_DK, 0.85 + 0.2 * hash1(x + j)));
     }
     // ---------------------------------------------------- the tower: ring beams at every landing, diagonals in every panel
     const zN = ZE(0);
@@ -1540,7 +1541,7 @@ function telegraphLine(d: Dresser, keep: KeepOut[]): void {
     (m) => {
       m.rod([0, -1.4, 0], [0, MH, 0], 0.23, 0.11, 7, shade(TIMBER, 0.95), 0);
       // stones wedged round the foot
-      for (let k = 0; k < 7; k++) m.blob(Math.cos(k * 0.9) * 0.5, 0.1, Math.sin(k * 0.9) * 0.5, 0.26, 0.2, 0.24, 5, 2, shade(k % 2 ? STONE : STONE_DK, 0.85 + 0.2 * hash1(k)), 0);
+      for (let k = 0; k < 7; k++) fieldStone(m, Math.cos(k * 0.9) * 0.5, 0.1, Math.sin(k * 0.9) * 0.5, 0.26, 0.2, 0.24, shade(k % 2 ? STONE : STONE_DK, 0.85 + 0.2 * hash1(k)));
       for (const [ay, half, ins] of [
         [MH - 0.7, 1.3, [-1.15, -0.7, -0.3, 0.3, 0.7, 1.15]],
         [MH - 1.5, 1.1, [-0.9, -0.4, 0.4, 0.9]],
@@ -1595,7 +1596,7 @@ function telegraphLine(d: Dresser, keep: KeepOut[]): void {
       const py = g.heightAt(px, pz);
       m.rod([MX, my + 11.6, MZ], [px, py + 0.25, pz], 0.014, 0.014, 3, CABLE, 0.3);
       m.rod([px - Math.cos(a) * 0.12, py - 0.2, pz - Math.sin(a) * 0.12], [px + Math.cos(a) * 0.1, py + 0.4, pz + Math.sin(a) * 0.1], 0.035, 0.03, 4, IRON, 0.5);
-      m.blob(px + 0.25, py + 0.08, pz + 0.1, 0.24, 0.16, 0.22, 5, 2, STONE_DK, 0);
+      fieldStone(m, px + 0.25, py + 0.08, pz + 0.1, 0.24, 0.16, 0.22, STONE_DK);
     }
   });
   const mastPt = (off: number, lower = false): V3 => [MX + off * Math.cos(myaw) + 0.12 * Math.sin(myaw), my + MH - (lower ? 1.5 : 0.7) + 0.24, MZ - off * Math.sin(myaw) + 0.12 * Math.cos(myaw)];
@@ -1676,7 +1677,7 @@ function telegraphLine(d: Dresser, keep: KeepOut[]): void {
     m.pop();
     m.cyl(-2.3, 0, 0.1, 0.5, 0.36, 0.34, 8, CABLE, 0.3);
     m.cyl(-2.3, 0.1, 0.18, 0.5, 0.32, 0.3, 8, shade(CABLE, 1.3), 0.3);
-    if (!fireRing(m, -0.6, 0, 2.4, 0.85)) for (let k = 0; k < 6; k++) m.blob(-0.6 + Math.cos(k * 1.05) * 0.42, 0.07, 2.4 + Math.sin(k * 1.05) * 0.42, 0.16, 0.11, 0.14, 5, 2, shade(k % 2 ? STONE : STONE_DK, 0.9), 0);
+    if (!fireRing(m, -0.6, 0, 2.4, 0.85)) for (let k = 0; k < 6; k++) fieldStone(m, -0.6 + Math.cos(k * 1.05) * 0.42, 0.07, 2.4 + Math.sin(k * 1.05) * 0.42, 0.16, 0.11, 0.14, shade(k % 2 ? STONE : STONE_DK, 0.9));
     coffeePot(m, -0.6, 0.04, 3.2, 0.8);
     crate(m, -2.2, -0.9, 0, 0.6, 0.3);
     // a low wall of cap rock on the weather side
@@ -1769,7 +1770,7 @@ function telegraphLine(d: Dresser, keep: KeepOut[]): void {
     (m) => {
       const h = zy - zg;
       m.rod([0, -1.2, 0], [0, h + 0.5, 0], 0.19, 0.11, 7, shade(TIMBER, 0.9), 0);
-      for (let k = 0; k < 6; k++) m.blob(Math.cos(k * 1.05) * 0.42, 0.08, Math.sin(k * 1.05) * 0.42, 0.24, 0.18, 0.22, 5, 2, shade(k % 2 ? STONE : STONE_DK, 0.9), 0);
+      for (let k = 0; k < 6; k++) fieldStone(m, Math.cos(k * 1.05) * 0.42, 0.08, Math.sin(k * 1.05) * 0.42, 0.24, 0.18, 0.22, shade(k % 2 ? STONE : STONE_DK, 0.9));
       // a back stay against the pull of the long wire, and a strut
       m.rod([0, h, 0], [0, 0.1, -4.4], 0.016, 0.016, 3, CABLE, 0.3);
       m.rod([0, 0.4, -4.3], [0, -0.3, -4.5], 0.04, 0.035, 4, IRON, 0.5);
@@ -2014,7 +2015,7 @@ function longrope(d: Dresser, keep: KeepOut[]): void {
       m.rod(mid, top, 0.196, 0.15, 11, shade(post, 1.08), 0);
       for (let k = 0; k < 5; k++) {
         const a = k * 1.3 + out;
-        m.blob(px + Math.cos(a) * 0.36, gy + 0.08, zp + Math.sin(a) * 0.36, 0.22, 0.17, 0.2, 5, 2, shade(k % 2 ? STONE : STONE_DK, 0.85 + 0.2 * hash1(k + out)), 0);
+        fieldStone(m, px + Math.cos(a) * 0.36, gy + 0.08, zp + Math.sin(a) * 0.36, 0.22, 0.17, 0.2, shade(k % 2 ? STONE : STONE_DK, 0.85 + 0.2 * hash1(k + out)));
       }
       // an iron collar with a bolt through it where the hand rope makes off, and the turns of rope under it
       m.cyl(mid[0], mid[1] - 0.02, mid[1] + 0.12, zp, 0.214, 0.212, 11, mixCol(IRON, 0x5a3a2a, 0.35), 0.35);
@@ -2040,7 +2041,7 @@ function longrope(d: Dresser, keep: KeepOut[]): void {
       if (ly > y - 2.5) {
         m.rod([sx * 0.64, deck(zq) - 0.08, zq], [lx, ly + 0.25, lz], 0.022, 0.022, 3, CABLE, 0.2);
         m.rod([lx - sx * 0.12, ly - 0.3, lz], [lx + sx * 0.14, ly + 0.5, lz], 0.06, 0.045, 5, IRON, 0.4);
-        m.blob(lx - sx * 0.25, ly + 0.08, lz + 0.2, 0.28, 0.2, 0.24, 5, 2, STONE_DK, 0);
+        fieldStone(m, lx - sx * 0.25, ly + 0.08, lz + 0.2, 0.28, 0.2, 0.24, STONE_DK);
       }
     }
     // the lintel with the name under it, a lantern on the canyon side
@@ -2079,7 +2080,7 @@ function longrope(d: Dresser, keep: KeepOut[]): void {
       for (const lz of [LZS, LZN]) {
         const gy = gAt(sx * LEGX, lz);
         trod(m, [sx * LEGX, gy - 0.9, lz], [sx * LEGX, TD + 1.15, lz], 0.19, 0.14, shade(TIMBER, 0.8 + 0.2 * hash1(sx * 3 + lz)));
-        for (let k = 0; k < 5; k++) m.blob(sx * LEGX + Math.cos(k * 1.3) * 0.38, gy + 0.1, lz + Math.sin(k * 1.3) * 0.38, 0.24, 0.2, 0.22, 5, 2, shade(k % 2 ? STONE : STONE_DK, 0.85 + 0.2 * hash1(k + lz)), 0);
+        for (let k = 0; k < 5; k++) fieldStone(m, sx * LEGX + Math.cos(k * 1.3) * 0.38, gy + 0.1, lz + Math.sin(k * 1.3) * 0.38, 0.24, 0.2, 0.22, shade(k % 2 ? STONE : STONE_DK, 0.85 + 0.2 * hash1(k + lz)));
       }
     }
     for (let L = 0; L < 4; L++) {
@@ -2153,7 +2154,7 @@ function longrope(d: Dresser, keep: KeepOut[]): void {
       const a: V3 = [sx * 3.8, gAt(sx * 3.8, -12.6) + 0.3, -12.6];
       m.rod([0, APEX[1], APEX[2]], a, 0.022, 0.022, 3, CABLE, 0.3);
       trod(m, [a[0] - 0.6, a[1] - 0.08, a[2] - 0.1], [a[0] + 0.6, a[1], a[2] + 0.1], 0.14, 0.14, shade(TIMBER, 0.7));
-      for (let k = 0; k < 6; k++) m.blob(a[0] + Math.cos(k * 1.05 + sx) * 0.44, a[1] - 0.18 + (k % 2) * 0.16, a[2] + Math.sin(k * 1.05 + sx) * 0.38 - 0.2, 0.32, 0.22, 0.28, 5, 2, shade(k % 2 ? STONE : STONE_DK, 0.8 + 0.25 * hash1(k * 3 + sx)), 0);
+      for (let k = 0; k < 6; k++) fieldStone(m, a[0] + Math.cos(k * 1.05 + sx) * 0.44, a[1] - 0.18 + (k % 2) * 0.16, a[2] + Math.sin(k * 1.05 + sx) * 0.38 - 0.2, 0.32, 0.22, 0.28, shade(k % 2 ? STONE : STONE_DK, 0.8 + 0.25 * hash1(k * 3 + sx)));
     }
     // the main anchor: a crib of logs loaded with rock
     for (let k = 0; k < 4; k++) {
@@ -2161,7 +2162,7 @@ function longrope(d: Dresser, keep: KeepOut[]): void {
       if (k % 2) for (const sz of [-0.7, 0.7]) trod(m, [-1.1, y, ANCH[2] + sz], [1.1, y, ANCH[2] + sz], 0.11, 0.11, shade(TIMBER, 0.7 + 0.1 * k));
       else for (const sx of [-0.8, 0.8]) trod(m, [sx, y, ANCH[2] - 1.0], [sx, y, ANCH[2] + 1.0], 0.11, 0.11, shade(TIMBER, 0.75 + 0.1 * k));
     }
-    for (let k = 0; k < 9; k++) m.blob(Math.cos(k * 2.1) * 0.45, ANCH[1] + 0.2 + (k % 3) * 0.12, ANCH[2] + Math.sin(k * 1.7) * 0.5, 0.34, 0.24, 0.3, 5, 2, shade(k % 2 ? STONE : STONE_DK, 0.8 + 0.25 * hash1(k * 3.3)), 0);
+    for (let k = 0; k < 9; k++) fieldStone(m, Math.cos(k * 2.1) * 0.45, ANCH[1] + 0.2 + (k % 3) * 0.12, ANCH[2] + Math.sin(k * 1.7) * 0.5, 0.34, 0.24, 0.3, shade(k % 2 ? STONE : STONE_DK, 0.8 + 0.25 * hash1(k * 3.3)));
     // a pennant staff at the apex
     trod(m, [0, APEX[1], APEX[2]], [0, APEX[1] + 2.0, APEX[2]], 0.035, 0.02, TIMBER);
     m.poly(
@@ -2220,7 +2221,7 @@ function longrope(d: Dresser, keep: KeepOut[]): void {
     let y = 0;
     for (let k = 0; k < 6; k++) {
       const r = 0.42 - k * 0.055;
-      m.blob((hash1(k * 3.1) - 0.5) * 0.08, y + r * 0.35, (hash1(k * 5.3) - 0.5) * 0.08, r, r * 0.42, r * 0.9, 5, 2, shade(k % 2 ? STONE : STONE_DK, 0.82 + 0.26 * hash1(k * 7)), 0);
+      fieldStone(m, (hash1(k * 3.1) - 0.5) * 0.08, y + r * 0.35, (hash1(k * 5.3) - 0.5) * 0.08, r, r * 0.42, r * 0.9, shade(k % 2 ? STONE : STONE_DK, 0.82 + 0.26 * hash1(k * 7)));
       y += r * 0.62;
     }
     m.rod([0, y - 0.1, 0], [0.06, y + 1.2, 0], 0.02, 0.014, 4, WOOD.grey, 0);
@@ -2378,7 +2379,7 @@ export function stairTower(d: Dresser, x: number, z: number, yaw: number, s: Sta
         const gy = gl(lx, lz);
         if (gy > topY - 1) continue;
         baulk(m, [lx, gy - 0.9, lz], [lx, topY, lz], 0.32, 0.32, shade(TIMBER, 0.8 + 0.2 * hash1(lx * 3 + lz + x)), { arris: true, k0: 0.66, k1: 1.08, caps: 2 });
-        for (let k = 0; k < 5; k++) m.blob(lx + Math.cos(k * 1.3) * 0.38, gy + 0.1, lz + Math.sin(k * 1.3) * 0.38, 0.24, 0.2, 0.22, 5, 2, shade(k % 2 ? STONE : STONE_DK, 0.85 + 0.2 * hash1(k + lz)), 0);
+        for (let k = 0; k < 5; k++) fieldStone(m, lx + Math.cos(k * 1.3) * 0.38, gy + 0.1, lz + Math.sin(k * 1.3) * 0.38, 0.24, 0.2, 0.22, shade(k % 2 ? STONE : STONE_DK, 0.85 + 0.2 * hash1(k + lz)));
       }
       const clear = (lx: number, lz: number, y: number) => gl(lx, lz) < y - 0.3;
       for (let L = L0; L <= s.n; L++) {
@@ -2538,7 +2539,7 @@ function trailGate(d: Dresser, x: number, z: number, yaw: number, hw: number, te
         const [wx, wz] = loc(f, sx * hw, 0);
         const py = g.heightAt(wx, wz) - gy;
         m.rod([sx * hw, py - 0.9, 0], [sx * hw, H + 0.5, 0], 0.2, 0.13, 6, shade(col, 0.85 + 0.15 * sx), 0);
-        for (let k = 0; k < 6; k++) m.blob(sx * hw + Math.cos(k * 1.05) * 0.4, py + 0.1, Math.sin(k * 1.05) * 0.4, 0.26, 0.2, 0.24, 5, 2, shade(k % 2 ? STONE : STONE_DK, 0.85 + 0.2 * hash1(k + x)), 0);
+        for (let k = 0; k < 6; k++) fieldStone(m, sx * hw + Math.cos(k * 1.05) * 0.4, py + 0.1, Math.sin(k * 1.05) * 0.4, 0.26, 0.2, 0.24, shade(k % 2 ? STONE : STONE_DK, 0.85 + 0.2 * hash1(k + x)));
         beam(m, [sx * hw, H - 1.3, 0], [sx * (hw - 1.3), H, 0], 0.09, 0.12, TIMBER_LT, 0);
       }
       m.rod([-hw - 0.5, H, 0], [hw + 0.5, H + 0.06, 0], 0.13, 0.12, 6, shade(col, 0.9), 0);
@@ -2609,7 +2610,13 @@ function trailHeads(d: Dresser, keep: KeepOut[]): void {
     m.box(2.16, 1.6, 0, 0.04, 0.7, 0.5, 0xd8ccb4, 0);
     for (let k = 0; k < 5; k++) m.box(2.185, 1.82 - k * 0.11, 0, 0.004, 0.02, 0.38, 0x3a3431, 0);
     barrel(m, 2.9, -1.2);
-    block(m, -2.9, 0.2, 0.6, 0.8, 0.4, 0.6, 3);
+    // (the block to mount from is two steps of plank with iron over the edge: as one bare stone it looked like a thing left unpainted)
+    for (const [y, z, dep] of [[0.4, 0.46, 0.38], [0.2, 0.82, 0.34]] as const) {
+      for (const sx of [-0.33, 0.33]) tbox(m, -2.9 + sx, y / 2 - 0.08, z, 0.07, y + 0.1, dep - 0.05, TIMBER);
+      tbox(m, -2.9, y / 2 - 0.05, z + dep / 2 - 0.06, 0.62, y, 0.04, shade(PLANK, 0.75));
+      for (const k of [-1, 1]) tbox(m, -2.9, y, z + (k * dep) / 4, 0.84, 0.06, dep / 2 - 0.012, shade(PLANK, k > 0 ? 1.08 : 0.92));
+      for (const sx of [-0.27, 0.27]) m.box(-2.9 + sx, y + 0.004, z, 0.05, 0.066, dep + 0.012, IRON, 0.4);
+    }
   });
   d.solid(243.2, 8.6, Math.PI / 2, g.heightAt(243.2, 8.6), 0, 0.3, -1.7, 1.6, 0.3, 0.22);
   d.place(256.2, 6.6, -0.3, (m) => {
@@ -2699,7 +2706,7 @@ function trailHeads(d: Dresser, keep: KeepOut[]): void {
       for (let k = 0; k < 3; k++) {
         const a = k * 2.094 + 0.4;
         trod(m, [Math.cos(a) * 2.3, -0.3, Math.sin(a) * 2.3], [Math.cos(a) * 0.08, 7.4, Math.sin(a) * 0.08], 0.11, 0.06, shade(TIMBER, 0.85 + 0.1 * k));
-        m.blob(Math.cos(a) * 2.3, 0.1, Math.sin(a) * 2.3 + 0.2, 0.3, 0.22, 0.26, 5, 2, STONE_DK, 0);
+        fieldStone(m, Math.cos(a) * 2.3, 0.1, Math.sin(a) * 2.3 + 0.2, 0.3, 0.22, 0.26, STONE_DK);
       }
       m.cyl(0, 6.9, 7.2, 0, 0.16, 0.16, 6, shade(ROPE, 0.8), 0);
       trod(m, [0, 7.2, 0], [0, 9.2, 0], 0.045, 0.03, TIMBER);
@@ -2713,7 +2720,7 @@ function trailHeads(d: Dresser, keep: KeepOut[]): void {
       let y = 0;
       for (let k = 0; k < 7; k++) {
         const r = 0.7 - k * 0.08;
-        m.blob((hash1(k * 3.1) - 0.5) * 0.1, y + r * 0.35, (hash1(k * 5.3) - 0.5) * 0.1, r, r * 0.42, r * 0.9, 5, 2, shade(k % 2 ? STONE : STONE_DK, 0.82 + 0.26 * hash1(k * 7)), 0);
+        fieldStone(m, (hash1(k * 3.1) - 0.5) * 0.1, y + r * 0.35, (hash1(k * 5.3) - 0.5) * 0.1, r, r * 0.42, r * 0.9, shade(k % 2 ? STONE : STONE_DK, 0.82 + 0.26 * hash1(k * 7)));
         y += r * 0.6;
       }
       m.cyl(0, y - 0.05, y + 0.02, 0, 0.11, 0.11, 8, BRASS, 0.8);
@@ -2775,7 +2782,7 @@ function trailHeads(d: Dresser, keep: KeepOut[]): void {
       [0.45, 5.0, 0xd8ccb4],
     ] as [number, number, number][])
       m.box(qx, qy, 0, 0.9, 0.9, 0.04, c, 0);
-    for (let k = 0; k < 5; k++) m.blob(Math.cos(k * 1.26) * 0.5, 0.2, Math.sin(k * 1.26) * 0.5, 0.42, 0.3, 0.38, 5, 2, shade(k % 2 ? STONE : STONE_DK, 0.9), 0);
+    for (let k = 0; k < 5; k++) fieldStone(m, Math.cos(k * 1.26) * 0.5, 0.2, Math.sin(k * 1.26) * 0.5, 0.42, 0.3, 0.38, shade(k % 2 ? STONE : STONE_DK, 0.9));
     for (let k = 0; k < 3; k++) m.rod([0, 4.4, 0], [Math.cos(k * 2.094) * 2.2, 0, Math.sin(k * 2.094) * 2.2], 0.012, 0.012, 3, ROPE, 0);
   });
 }

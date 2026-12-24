@@ -200,7 +200,8 @@ export function normalizeSave(raw: unknown): SaveData {
     version: SAVE_VERSION,
     level,
     xp: Math.max(0, num(raw.xp, 0)),
-    hp: Math.max(0, num(raw.hp, d.hp)),
+    // (nobody is saved dead: with no health in it he would lie there for good)
+    hp: Math.max(1, num(raw.hp, d.hp)),
     money: Math.max(0, Math.floor(num(raw.money, 0))),
     pos,
     bags: (raw.bags as unknown[])
@@ -382,6 +383,16 @@ export function readSave(storage: StorageLike, key = SAVE_KEY, world?: string): 
   return { data: null, source: 'none', error };
 }
 
+/** Progress carried from page to page because it could not be stored (game/here.ts): read as a save is, or null. */
+export function readKept(kept: { world: string; save: unknown }, world: string): LoadResult | null {
+  try {
+    const data = normalizeSave(kept.save);
+    return { data, source: 'main', spot: kept.world === world ? data.pos : null, stale: kept.world !== world };
+  } catch {
+    return null;
+  }
+}
+
 /** The saved game, or a new one if there is none (or none readable). */
 export function loadOrNew(storage: StorageLike, key = SAVE_KEY): SaveData {
   return readSave(storage, key).data ?? newGame();
@@ -482,12 +493,19 @@ export class Autosave {
     }
   }
 
+  /** The last write did not reach a store that outlives the page: full since, or forbidden from the start. */
+  get unsaved(): boolean {
+    return this.opts.storage instanceof MemoryStorage || this.refused;
+  }
+  private refused = false;
+
   /** Write now (if anything is pending, or `force`). */
   flush(force = false): boolean {
     return this.write(force, false);
   }
 
   private failed(manual: boolean): false {
+    this.refused = true;
     if (!manual && this.warning === 'unused') {
       this.warning = 'pending';
       if (!this.hidden) this.resume();
@@ -511,6 +529,7 @@ export class Autosave {
       if (text === this.wrote && this.opts.storage.getItem(key) !== null) return true;
       if (!writeSave(this.opts.storage, data, this.opts.world, key, this.mark)) return this.failed(manual);
       this.wrote = text;
+      this.refused = false;
     } catch {
       return this.failed(manual);
     }

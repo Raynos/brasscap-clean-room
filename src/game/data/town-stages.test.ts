@@ -2,7 +2,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { QUESTS_BY_ID } from './quests';
-import { STAGES, STAGE_PLACES, STANDS, during, stageOf, unseenFrom, type Stage, type StandKey } from './town-stages';
+import { STAGES, STAGE_PLACES, STANDS, during, stageAt, stageOf, unseenFrom, type Stage, type StandKey } from './town-stages';
 
 const CHAPTERS = new URL('../../../public/chapters/', import.meta.url);
 const WANT: Record<string, Stage> = { '02': 1, '03': 1, '04': 1, '05': 1, deacon: 1, '06': 2, '07': 2, '08': 2, bess: 2, '09': 3, hobb: 3, '10': 3, '11': 3, '12': 3, crowe: 3, '13': 3, queen: 3 };
@@ -15,6 +15,17 @@ describe('the stages of the town', () => {
       return [f.replace('.json', ''), stageOf(save.quests ?? {})];
     }));
     expect(got).toEqual(WANT);
+  });
+  it('the strongholds are won with their own quests, in every chapter: the Mission after 5, the Hanging Houses after 9', () => {
+    const won = (place: 'houses' | 'mission') => Object.keys(WANT).filter((f) => {
+      const save = JSON.parse(readFileSync(new URL(`${f}.json`, CHAPTERS), 'utf8')) as { quests: Parameters<typeof stageOf>[0] };
+      const n = stageAt(place, save.quests);
+      const at = Object.entries(STANDS).filter(([, w]) => w.place === place && during(w, n)).map(([k]) => k);
+      expect(at, `${place} in ${f}`).toHaveLength(1);
+      return at[0] === `${place}-won`;
+    }).sort();
+    expect(won('mission')).toEqual(['06', '07', '08', '09', '10', '11', '12', '13', 'bess', 'crowe', 'hobb', 'queen']);
+    expect(won('houses')).toEqual(['10', '11', '12', '13', 'crowe', 'queen']);
   });
   it('a new game finds it held, and the end of the story brings them home', () => {
     expect(stageOf({})).toBe(1);

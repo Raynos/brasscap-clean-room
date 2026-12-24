@@ -91,6 +91,8 @@ export interface Firsts {
   ready(o: THREE.Object3D): boolean;
   /** These are wanted now, whatever they were marked. */
   first(some: readonly THREE.Object3D[]): void;
+  /** All of these, wherever they are and whatever hides them, made ready to be drawn, for about `ms`. True once they are. */
+  prime(some: readonly THREE.Object3D[], ms: number): boolean;
   /** For checks: what was new, when it was drawn first and what it took. */
   log: ((what: { name: string; kind: string; pass: string; ms: number; /** programs compiled for it */ programs: number }) => void) | null;
   /** Things put off to a later frame, in all. */
@@ -134,7 +136,7 @@ export function spread(renderer: any): Firsts {
   /** how the scene itself is drawn, for `ahead` to make things ready the same way */
   let picture: any = null;
 
-  const F: Firsts = (made = { on: false, ahead, settle, room: () => 2, ready: isMade, first, log: null, putOff: 0, waiting: 0, drawnAs: null, making: false, missed: [] });
+  const F: Firsts = (made = { on: false, ahead, settle, room: () => 2, ready: isMade, first, prime, log: null, putOff: 0, waiting: 0, drawnAs: null, making: false, missed: [] });
 
   // ---- a program once made is kept
   const releasePipeline = pipelines._releasePipeline;
@@ -277,7 +279,7 @@ export function spread(renderer: any): Firsts {
     return kinds.has(kind) && !doing.has(kind);
   }
   function first(some: readonly any[]): void {
-    for (const o of some) o.userData.later = false;
+    for (const o of some) for (let p = o; p; p = p.parent) if (p.userData.later) p.userData.later = false;
     for (const n of near)
       if (n.d === LATER && !isLater(n.o)) {
         n.d = KIND;
@@ -303,6 +305,8 @@ export function spread(renderer: any): Firsts {
     };
   }
   added = (some) => {
+    // (whatever comes may bring one with it)
+    if (lamps) for (const o of some) if (o && ((o as any).isLight || o.children.length)) o.traverse((p) => void ((p as any).isLight && (lamps = null)));
     // (before the scene has been gone through, that finds them)
     if (gone) for (const o of some) if (o && !(o as any).isLight) walk.push(o);
   };
@@ -471,6 +475,33 @@ export function spread(renderer: any): Firsts {
   }
   /** nobody is looking yet: more at a time */
   let hurry = false;
+  function prime(some: readonly any[], ms: number): boolean {
+    if (!picture) return true;
+    const t0 = performance.now();
+    const known = knownIn(picture.context);
+    const asked = new Set(near.map((n) => n.o));
+    let left = 0;
+    for (const root of some)
+      root.traverse((o: any) => {
+        if (!o.isMesh || Array.isArray(o.material) || !o.material?.visible || !o.geometry?.attributes.position) return;
+        const as = F.drawnAs?.(o) ?? o;
+        if (known.has(as)) return;
+        left++;
+        if (!asked.has(as)) queue(as, 2 * KIND);
+        asked.add(as);
+      });
+    if (!left && !writing) return true;
+    hurry = true;
+    try {
+      do {
+        spent = 0;
+        ahead(8);
+      } while ((writing || (near.length && near[near.length - 1]!.d <= KIND)) && performance.now() - t0 < ms);
+    } finally {
+      hurry = false;
+    }
+    return false;
+  }
   async function settle(ms: number): Promise<void> {
     const t0 = performance.now();
     const more = () => !!writing || !gone || walk.length > 0 || !sorted || (near.length > 0 && near[near.length - 1]!.d !== LATER);
@@ -489,6 +520,16 @@ export function spread(renderer: any): Firsts {
       hurry = false;
     }
   }
+  /** Every light in the scene, in the order three comes to them; null: one was hung on something since. */
+  let lamps: any[] | null = null;
+  /** For whoever looks for lights: three goes through all that is in the scene for them each time that something is made, 4 ms on a phone. */
+  const lit = function (this: any, see: (o: any) => void): void {
+    if (!lamps) {
+      const all: any[] = (lamps = []);
+      this.traverse((o: any) => void (o.isLight && all.push(o)));
+    }
+    for (const l of lamps) if (standing(l) === 2) see(l);
+  };
   const batch: any = new THREE.Object3D();
   batch.matrixWorldAutoUpdate = false;
   /** the same road as the picture's own first draw: its target, its depth of calls, its colour space */
@@ -512,6 +553,8 @@ export function spread(renderer: any): Firsts {
     batch.children = some;
     calls++;
     F.making = true;
+    // (that is the first thing three does, and all that it asks the scene in this way)
+    picture.scene.traverseVisible = lit;
     try {
       r.outputColorSpace = picture.space;
       r.setRenderTarget(picture.target);
@@ -521,6 +564,7 @@ export function spread(renderer: any): Firsts {
       r.compileAsync(batch, picture.camera, picture.scene).catch((e: unknown) => console.warn('firsts: made on first sight instead', e)).finally(() => calls--);
     } finally {
       F.making = false;
+      delete picture.scene.traverseVisible;
       r._createObjectPipeline = queue;
       r._callDepth = was.depth;
       r.contextNode = was.node;

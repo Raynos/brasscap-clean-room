@@ -2,13 +2,15 @@
 // to a page in the background, or when memory runs short. Everything drawn is
 // gone then and only a fresh page brings it all back. What to do about it, as
 // rules: save, come straight back to where he stood, and if it keeps
-// happening ask for less of the chip, and stop trying of itself.
+// happening ask for less of the chip, and wait longer between tries.
 
 export const LOST = {
   /** Losses further back than this are forgotten, ms. */
   memory: 5 * 60_000,
-  /** This many within that time: no more coming back unasked (a page that loads and dies for ever is worse than a button). */
+  /** This many within that time: no more coming back at once (a page that loads and dies for ever is worse than a button). */
   asks: 3,
+  /** After that a lost card is asked for again this much later, ms. */
+  wait: 12_000,
   /** The picture's scale after one loss, two, and more. */
   scale: [1, 0.8, 0.65, 0.6],
 } as const;

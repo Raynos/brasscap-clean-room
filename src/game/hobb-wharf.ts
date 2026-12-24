@@ -4,16 +4,18 @@
 // the deck goes, keg by keg; by two thirds, to the second, in the open fight,
 // with the spark there to be seen for as long as it runs. What has gone burns
 // for the rest of it, and nobody can stand there.
-//
-// Her last keg is rolled at the drifter's feet. He gives it back.
+// The end of her is hobb-last.ts.
 import * as THREE from 'three';
-import { MeshBuilder } from '../chars/build';
 import { bus } from '../core/events';
+import { GROUPS_RAIL } from '../physics/physics';
 import { makeLit } from '../render/lit';
-import type { Finish, Intro, Stage } from './boss-stage';
+import type { Intro } from './boss-stage';
 import { Fires } from './fires';
 import type { Game, System } from './game';
-import { DECK, goes, HOBB_AT, inStrip, MATCH, offFire, ROWS } from './hobb-logic';
+import { CAGE, DECK, goes, HOBB_AT, inStrip, MATCH, offFire, ROWS } from './hobb-logic';
+import { BLAZE, FIZZ, HobbLast, SHE } from './hobb-last';
+import { kegShape, railShape, RAILS, ruinShape } from './hobb-shapes';
+import { HobbTricks } from './hobb-tricks';
 import type { Mob } from './mobs/mob';
 
 const ID = 'boss_ma_hobb';
@@ -26,46 +28,6 @@ const _s = new THREE.Vector3(1, 1, 1);
 const _e = new THREE.Euler();
 const UP = new THREE.Vector3(0, 1, 0);
 const KEGS = ROWS[0]!.kegs.length + ROWS[1]!.kegs.length;
-/** Where the two of them stand for the last of it, and the keg between them. */
-const SHE = { x: 84.1, z: 332.3 } as const;
-const HE = { x: 84.1, z: 337.9 } as const;
-
-function kegShape(): THREE.BufferGeometry {
-  const m = new MeshBuilder();
-  m.cyl(0, 0, 0.2, 0, 0.25, 0.29, 12, 0x7a4a2a, 0.2);
-  m.cyl(0, 0.2, 0.52, 0, 0.29, 0.29, 12, 0x8a5631, 0.2);
-  m.cyl(0, 0.52, 0.72, 0, 0.29, 0.25, 12, 0x7a4a2a, 0.2);
-  for (const y of [0.05, 0.2, 0.52, 0.67]) m.cyl(0, y - 0.025, y + 0.025, 0, y < 0.1 || y > 0.6 ? 0.27 : 0.3, y < 0.1 || y > 0.6 ? 0.27 : 0.3, 12, 0x2a2624, 0.5);
-  // (her mark on it, red, so that nobody takes it for a barrel of nails)
-  m.box(0, 0.36, 0.285, 0.26, 0.2, 0.04, 0xa8281c, 0.1);
-  m.box(0, 0.36, -0.285, 0.26, 0.2, 0.04, 0xa8281c, 0.1);
-  m.cyl(0, 0.7, 0.72, 0, 0.24, 0.24, 12, 0x5a3a24, 0.1);
-  m.rod([0, 0.7, 0], [0.05, 0.84, 0.03], 0.016, 0.014, 5, 0xd8c8a0, 0);
-  return m.geometry();
-}
-
-/** What is left of a strip: a black hole with the burnt ends of planks across it. */
-function ruinShape(k: number): THREE.BufferGeometry {
-  const r = ROWS[k]!;
-  const m = new MeshBuilder();
-  const [w, d] = [r.x1 - r.x0, r.z1 - r.z0];
-  m.box(0, 0.012, 0, w - 0.1, 0.024, d - 0.1, 0x070404, 0);
-  const h = (i: number) => Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1;
-  const n = Math.round(d / 0.42);
-  for (let i = 0; i < n; i++) {
-    const z = -d / 2 + (i + 0.5) * (d / n);
-    // (the planks run across the deck: stubs from both sides, some still whole, all of them charcoal)
-    const left = w * (0.12 + 0.34 * h(i));
-    const right = w * (0.08 + 0.3 * h(i + 50));
-    for (const [x, len, s] of [[-w / 2 + left / 2, left, 1], [w / 2 - right / 2, right, -1]] as const) {
-      m.push().translate(x, 0.05, z).rotate(0.12 * (h(i + 9) - 0.5), 0.1 * (h(i + 20) - 0.5), -s * 0.1 * h(i + 33));
-      m.box(0, 0, 0, len, 0.07, (d / n) * 0.72, h(i + 70) > 0.6 ? 0x3a241c : 0x1c1412, 0.05);
-      m.pop();
-    }
-  }
-  return m.geometry();
-}
-
 type State = 'none' | 'set' | 'last' | 'burnt';
 
 export class HobbWharf implements System {
@@ -83,10 +45,20 @@ export class HobbWharf implements System {
   private kegs: THREE.InstancedMesh | null = null;
   private fires: Fires | null = null;
   private ruins: THREE.Mesh[] = [];
-  private one: THREE.Mesh | null = null;
+  /** What she does besides (hobb-tricks.ts), and whether she has. */
+  readonly tricks: HobbTricks;
+  /** And the end of her (hobb-last.ts). */
+  readonly last: HobbLast;
+  private rolled = false;
+  private chained = false;
 
   constructor(private readonly g: Game) {
-    g.bossStage.finish(this.finish);
+    this.tricks = new HobbTricks(g, kegShape);
+    this.last = new HobbLast(g, {
+      ready: () => this.gone > 1 && this.lit < 0 && this.onDeck && this.chained && this.tricks.now === 'none',
+      begins: () => (this.state = 'last'),
+      ends: (done) => (this.state = done ? 'burnt' : 'set'),
+    });
   }
 
   private foe(): Mob | null {
@@ -100,6 +72,9 @@ export class HobbWharf implements System {
   update(dt: number): void {
     const g = this.g;
     const m = this.foe();
+    // (gone alive, a save loaded or her camp put away: whoever comes back has a whole wharf; beaten, it stays burnt till there is another of her)
+    if (this.who && m !== this.who && (!this.who.dead || (m && !m.dead)) && this.state !== 'none') this.clear();
+    this.who = m ?? this.who;
     const far = Math.hypot(g.player.pos.x - 87, g.player.pos.z - 335) > 90;
     if (this.state === 'none') {
       if (!m || far) return;
@@ -114,6 +89,7 @@ export class HobbWharf implements System {
     }
     if (!m && this.state === 'set') this.state = 'burnt';
     if (m && this.state === 'set') this.fight(m, dt);
+    this.tricks.update(m, dt);
     this.burning(dt, m);
     this.kegsNow();
   }
@@ -121,7 +97,12 @@ export class HobbWharf implements System {
   private fight(m: Mob, dt: number): void {
     const g = this.g;
     const stage = g.bossStage;
-    m.least = Math.ceil(m.maxHp * (this.gone < 1 ? HOBB_AT.first : this.gone < 2 ? HOBB_AT.second : 0));
+    m.least = Math.ceil(m.maxHp * (this.gone < 1 ? HOBB_AT.first : !this.rolled ? HOBB_AT.rolls : this.gone < 2 ? HOBB_AT.second : !this.chained ? HOBB_AT.chain : 0));
+    // (dead, or run off, with it round their ankle: it is off)
+    if (this.tricks.now !== 'none' && !stage.active && (g.state.dead || !m.aggro || !this.onDeck)) {
+      this.tricks.off();
+      m.held = false;
+    }
     // (nobody of hers stands in the fire)
     if (this.gone) for (const o of g.mobs.list) {
       if (o.dead || o.camp !== m.camp || o.frame || Math.abs(o.pos.y - DECK.y) > 2) continue;
@@ -129,13 +110,23 @@ export class HobbWharf implements System {
       o.pos.x = to.x;
       o.pos.z = to.z;
     }
+    this.keeps(m, dt);
     if (stage.active) return;
     if (this.lit >= 0) return this.spark(dt);
+    if (this.tricks.now !== 'none') return;
     const spent = !g.state.dead && m.aggro && m.hp <= m.least + 0.5;
     // (fought from the bank, it goes up all the same, with nobody on it)
     this.offT = spent && !this.onDeck ? this.offT + dt : 0;
     if (!spent || (!this.onDeck && this.offT < 3)) return;
-    if (!this.onDeck) this.light(MATCH.runs);
+    const from = this.gone === 1 && !this.rolled ? 'rolls' : this.gone > 1 && !this.chained ? 'chain' : 'row';
+    if (from === 'rolls') {
+      if (this.onDeck && (m.staggered || m.openT > 0)) return;
+      this.rolled = true;
+      if (this.onDeck) this.tricks.roll(m);
+    } else if (from === 'chain') {
+      if (!this.onDeck) this.chained = true;
+      else if (g.player.grounded && stage.play(m, this.tricks.shackle)) this.chained = true;
+    } else if (!this.onDeck) this.light(MATCH.runs);
     else if (this.gone === 0) stage.play(m, this.turn);
     else if (this.gone === 1) {
       // in the open fight: the spark is the warning
@@ -145,7 +136,47 @@ export class HobbWharf implements System {
     }
   }
 
+  /** She stays on her own floor, and whoever is under it is told the way back up. */
+  private keeps(m: Mob, dt: number): void {
+    const g = this.g;
+    const p = g.player.pos;
+    if (m.aggro && !m.held && Math.abs(m.pos.y - DECK.y) < 1.5) {
+      m.pos.x = THREE.MathUtils.clamp(m.pos.x, DECK.x0 + 0.7, DECK.x1 - 0.7);
+      m.pos.z = THREE.MathUtils.clamp(m.pos.z, DECK.z0 + 0.7, DECK.z1 - 0.7);
+    }
+    const under = m.aggro && !g.state.dead && !g.bossStage.active && p.y < DECK.y - 1.6 && Math.hypot(p.x - 87, p.z - 336) < 26;
+    this.underT = under ? this.underT + dt : 0;
+    const told = this.underT > 1.2;
+    if (told === this.told) return;
+    this.told = told;
+    bus.emit('task', { by: 'hobb-under', title: 'Ma Hobb', text: told ? 'Climb back up: the ladder by the lantern, east along the water' : null });
+  }
+  private underT = 0;
+  private told = false;
+  private rail: THREE.Mesh | null = null;
+
+  /** A rope rail where there is a drop: it holds the drifter, and lets every shot through. */
+  private fence(): void {
+    const g = this.g;
+    this.rail = new THREE.Mesh(railShape(), makeLit({}));
+    this.rail.name = 'wharf rail';
+    this.rail.position.y = DECK.y;
+    this.rail.castShadow = this.rail.receiveShadow = true;
+    g.gfx.scene.add(this.rail);
+    for (const r of RAILS) {
+      _a.set((r.x0 + r.x1) / 2, DECK.y + 1.5, (r.z0 + r.z1) / 2);
+      _b.set(Math.abs(r.x1 - r.x0) / 2 + 0.06, 1.5, Math.abs(r.z1 - r.z0) / 2 + 0.06);
+      g.physics.addBox(_a, _b, undefined, GROUPS_RAIL);
+    }
+    // (the cage's door, ajar in the picture: its walls stop every shot, and nobody of hers goes in, so nobody sits this out in there)
+    const door = CAGE.x + 0.95;
+    g.physics.addBox(_a.set(door, DECK.y + 1.2, CAGE.z), _b.set(0.06, 1.2, 0.95), undefined, GROUPS_RAIL);
+    const p = g.player.pos;
+    if (Math.abs(p.y - DECK.y) < 2 && Math.abs(p.x - CAGE.x) < 1.4 && Math.abs(p.z - CAGE.z) < 1) g.player.teleport(door + 0.8, DECK.y + 0.02, CAGE.z, Math.PI / 2);
+  }
+
   private offT = 0;
+  private who: Mob | null = null;
 
   private light(runs: number): void {
     this.lit = 0;
@@ -201,7 +232,7 @@ export class HobbWharf implements System {
   private burning(dt: number, m: Mob | null): void {
     const g = this.g;
     if (!this.gone) return;
-    const F = (this.fires ??= new Fires(g.gfx.scene, 60, 'wharf fire'));
+    const F = (this.fires ??= new Fires(g.gfx.scene, 52 + BLAZE.n, 'wharf fire'));
     F.begin(dt);
     for (let k = 0; k < this.gone; k++) {
       const r = ROWS[k]!;
@@ -209,18 +240,21 @@ export class HobbWharf implements System {
       for (let i = 0; i < n; i++) {
         const u = (i * 0.618034) % 1;
         const v = (i + 0.5) / n;
-        const [x, z] = k ? [r.x0 + 0.4 + v * (r.x1 - r.x0 - 0.8), r.z0 + 0.35 + u * (r.z1 - r.z0 - 0.7)] : [r.x0 + 0.35 + u * (r.x1 - r.x0 - 0.7), r.z0 + 0.4 + v * (r.z1 - r.z0 - 0.8)];
+        const x = k ? r.x0 + 0.4 + v * (r.x1 - r.x0 - 0.8) : r.x0 + 0.35 + u * (r.x1 - r.x0 - 0.7);
+        const z = k ? r.z0 + 0.35 + u * (r.z1 - r.z0 - 0.7) : r.z0 + 0.4 + v * (r.z1 - r.z0 - 0.8);
         // (low along the edge that is stood at, so that the river side can be seen over it)
         const edge = k ? (z - r.z0) / 3 : (x - r.x0) / 4.4;
         F.tongue(_a.set(x, DECK.y, z), 0.6 + 1.5 * Math.min(1, edge) * (0.7 + 0.3 * Math.sin(i * 5.1)), 0.18, 1.2);
       }
       F.reek(g.vfx, _b.set(r.x0 + ((this.t * 3.7) % 1) * (r.x1 - r.x0), DECK.y + 0.4, r.z0 + ((this.t * 2.3) % 1) * (r.z1 - r.z0)), 1.8, 0.12);
     }
+    this.last.update(dt, F);
     F.end();
     if (!m || g.bossStage.active || g.state.dead || !this.onDeck) return;
     const p = g.player.pos;
     const inIt = ROWS.some((r, k) => k < this.gone && inStrip(r, p.x, p.z, -0.35)) && p.y < DECK.y + 0.7;
-    this.burnT = inIt ? this.burnT - dt : 0.25;
+    // (a second to see where they stand and step off, before the first of it hurts)
+    this.burnT = inIt ? this.burnT - dt : 1;
     if (this.burnT > 0) return;
     this.burnT = 0.6;
     g.mobs.hurtPlayer(m, 0.35, { kind: 'blast' });
@@ -241,7 +275,7 @@ export class HobbWharf implements System {
       this.kegs.frustumCulled = false;
       g.gfx.scene.add(this.kegs);
       ROWS.forEach((r, k) => {
-        const ruin = new THREE.Mesh(ruinShape(k), makeLit({}));
+        const ruin = new THREE.Mesh(ruinShape(r), makeLit({}));
         ruin.name = `wharf ruin ${k}`;
         ruin.position.set((r.x0 + r.x1) / 2, DECK.y, (r.z0 + r.z1) / 2);
         ruin.receiveShadow = true;
@@ -249,12 +283,30 @@ export class HobbWharf implements System {
         g.gfx.scene.add(ruin);
      });
     }
+    if (!this.rail) this.fence();
+    this.rolled = this.chained = false;
+    this.tricks.build();
+    this.last.build();
+    this.last.clear();
     this.kegs.visible = true;
     this.ruin();
+    if (this.asked < 1) this.again(this.asked);
   }
 
   private ruin(): void {
     this.ruins.forEach((r, k) => (r.visible = k < this.gone));
+  }
+
+  private asked = 1;
+
+  /** Somebody back for another try, with her at `share` of herself: what had gone by then has gone. */
+  again(share: number): void {
+    // (she may be met before the wharf is laid, by whoever comes at her from far off: then it is laid that way)
+    this.asked = this.state === 'none' ? share : 1;
+    if (this.state !== 'set' || this.gone || share > HOBB_AT.rolls) return;
+    this.gone = share > HOBB_AT.second ? 1 : 2;
+    this.rolled = true;
+    this.ruin();
   }
 
   private kegsNow(): void {
@@ -262,14 +314,16 @@ export class HobbWharf implements System {
     if (!this.kegs) return;
     this.kegs.visible = this.g.story?.director?.scene?.id !== 'hobb';
     let i = 0;
-    ROWS.forEach((r, k) =>
-      r.kegs.forEach((q, n) => {
+    for (let k = 0; k < ROWS.length; k++) {
+      const kegs = ROWS[k]!.kegs;
+      for (let n = 0; n < kegs.length; n++) {
+        const q = kegs[n]!;
         const stands = k > this.gone || (k === this.gone && (this.lit < 0 || n >= this.blown));
         const shake = k === this.gone && this.lit >= 0 ? 0.05 * Math.sin(this.t * 60 + n) : 0;
         _e.set(shake, n * 2.4, 0);
         this.kegs!.setMatrixAt(i++, _m.compose(_a.set(q.x, DECK.y, q.z), _q.setFromEuler(_e), _s.setScalar(stands ? 1 : 0)));
-     }),
-    );
+      }
+    }
     this.kegs.instanceMatrix.needsUpdate = true;
   }
 
@@ -279,7 +333,11 @@ export class HobbWharf implements System {
     this.lit = -1;
     this.ruin();
     if (this.kegs) this.kegs.visible = false;
-    if (this.one) this.one.visible = false;
+    this.last.clear();
+    this.tricks.off(true);
+    this.underT = 0;
+    if (this.told) bus.emit('task', { by: 'hobb-under', text: null });
+    this.told = false;
     if (this.fires) {
       this.fires.begin(0);
       this.fires.end();
@@ -331,6 +389,8 @@ export class HobbWharf implements System {
       }
     },
     over: () => {
+      // (broken off, and put away already: update)
+      if (this.state !== 'set') return;
       // (skipped: it has gone all the same)
       while (this.lit >= 0) this.spark(0.2);
       this.g.cam.director.cutTo(Math.atan2(SHE.x - this.g.player.pos.x, SHE.z - this.g.player.pos.z), -0.15);
@@ -338,97 +398,6 @@ export class HobbWharf implements System {
     },
   };
 
-  private readonly finish: Finish = {
-    boss: ID, at: HOBB_AT.last, label: 'Kick it', sub: 'Return to sender', sting: 'hobb_finish', kill: 1.7, end: 5,
-    ready: () => this.gone > 1 && this.lit < 0 && this.onDeck,
-    begin: (m) => {
-      const g = this.g;
-      this.state = 'last';
-      this.beat = 0;
-      this.put(m, SHE, HE);
-      this.stand(HE, SHE);
-      g.combat.lend('bare');
-      if (!this.one) {
-        this.one = new THREE.Mesh(kegShape(), makeLit({}));
-        this.one.name = 'her last keg';
-        this.one.castShadow = true;
-        g.gfx.scene.add(this.one);
-      }
-      this.one.visible = true;
-      m.body.attack({ kind: 'throw', windup: 0.3, recover: 0.8, fuse: 9, radius: 0, mult: 0 });
-    },
-    hold: (_m, t, _dt, _n, s) => {
-      // rolled across to him, and it stops against his boot with the match still in it
-      const u = Math.min(1, t / 0.75);
-      const k = 1 - (1 - u) ** 2;
-      const z = THREE.MathUtils.lerp(SHE.z + 0.8, HE.z - 0.75, k);
-      this.keg(SHE.x, DECK.y + 0.29, z, -(z - HE.z) / 0.29);
-      this.g.vfx.burst(this.one!.localToWorld(_a.set(0, 0.86, 0)), FIZZ);
-      this.stand(HE, SHE);
-      this.view(s, t, t <= 0);
-    },
-    blow: (m, t, dt, _n, s) => {
-      const g = this.g;
-      const past = (at: number) => t >= at && t - dt < at;
-      if (t <= 0) g.player.anim.play('keg_kick');
-      if (past(0.3)) {
-        g.sound.cue('hit_heavy', g.player.pos);
-        g.cam.shake(0.5);
-        g.hitstop(0.05);
-        g.vfx.dust(g.player.pos, 2);
-      }
-      if (t < 1.7) {
-        const u = Math.max(0, (t - 0.3) / 1.4);
-        const z = THREE.MathUtils.lerp(HE.z - 0.75, SHE.z + 0.45, u);
-        this.keg(SHE.x, DECK.y + 0.29 + 5.2 * u * (1 - u) + 0.8 * u, z, u * 9);
-        g.vfx.burst(this.one!.localToWorld(_a.set(0, 0.86, 0)), FIZZ);
-        this.view(s, t, false);
-        // she has time to see what it is
-        if (past(1)) m.body.stagger(0);
-        return;
-      }
-      if (this.one!.visible) {
-        this.one!.visible = false;
-        _a.set(SHE.x, DECK.y + 0.9, SHE.z);
-        g.vfx.explosion(_a, 6.5);
-        g.vfx.burst(_a, PLANKS);
-        bus.emit('sfx', { name: 'explosion', pos: { x: SHE.x, y: DECK.y, z: SHE.z } });
-        g.cam.shake(1);
-        s.white();
-      }
-      // up over the smoke, and down on her own boards
-      const u = t - 1.7;
-      if (u < 0.95) m.pos.y = DECK.y + Math.max(0, 9.4 * u - 10 * u * u);
-      const was = this.beat;
-      this.beat = 3;
-      // from behind her end: him walking out of it, his back to nothing, the river side burning
-      const k = Math.min(1, u / 3);
-      s.look(_a.set(80.9 + k * 0.5, DECK.y + 1.5, 331.6 + k * 0.4), _b.set(HE.x + 1.2, DECK.y + 1.35, HE.z), 46, 62, was !== 3);
-    },
-    over: (m, _s, done) => {
-      const g = this.g;
-      if (this.one) this.one.visible = false;
-      g.combat.lend(null);
-      g.player.anim.stop('keg_kick');
-      g.cam.director.cutTo(g.player.yaw, -0.12);
-      this.state = done || m.dead ? 'burnt' : 'set';
-    },
-  };
-
-  /** Low behind him: his boots, the keg, and her at the other end of it. */
-  private view(s: Stage, t: number, cut: boolean): void {
-    s.look(_a.set(HE.x + 1.25, DECK.y + 0.95 + 0.04 * Math.sin(t), HE.z + 2.9), _b.set(SHE.x - 0.1, DECK.y + 1.15, SHE.z), 42, 58, cut);
-  }
-
-  /** The last keg on its side, rolled `turn` radians toward him. */
-  private keg(x: number, y: number, z: number, turn: number): void {
-    const k = this.one!;
-    k.position.set(x + 0.36, y, z);
-    _e.set(turn, 0, 0);
-    k.quaternion.setFromEuler(_e).multiply(_q.setFromAxisAngle(_v.set(0, 0, 1), Math.PI / 2));
-    k.updateMatrixWorld();
-  }
 }
 
-const FIZZ = { n: 2, speed: [0.6, 2.6] as [number, number], dir: UP, cone: 1.2, life: [0.15, 0.4] as [number, number], size: [0.02, 0.05] as [number, number], color: [7, 4.2, 1.2] as [number, number, number], gravity: 5 };
 const PLANKS = { n: 9, speed: [5, 13] as [number, number], dir: UP, cone: 0.8, life: [0.8, 1.7] as [number, number], size: [0.1, 0.34] as [number, number], grow: 0.9, color: [0.34, 0.2, 0.12] as [number, number, number], vary: 0.4, gravity: 15, spread: 0.8 };

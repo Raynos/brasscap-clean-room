@@ -5,10 +5,10 @@ import { ENEMIES } from '../game/data/enemies';
 import { QUESTS } from '../game/data/quests';
 import { inVoice, isCommon, leaveLines, spotLines } from '../game/mobs/shouts';
 import { KEEP_CALLS } from '../audio/lines';
-import { castAhead, COUNTED, countRest, linesAhead, REST_AT, shoutsOf, TalkAhead } from './ahead';
+import { castAhead, COUNTED, countRest, headsFrom, linesAhead, REST_AT, shoutsOf, TalkAhead } from './ahead';
 import { SCENES } from './scenes';
 import { DOOR_TALK } from './door-talk';
-import { GROWN_TALK, SMALL_TALK } from './small-talk';
+import { GROWN_TALK, HOME_TALK, SMALL_TALK } from './small-talk';
 import { WANT_TALK } from './want-talk';
 import { lineSecs, SCRIPT } from './script';
 import { VOICED } from './voices';
@@ -24,7 +24,7 @@ describe('people fetched ahead', () => {
     // who a set brings, read from the sets themselves
     const dir = new URL('./sets/', import.meta.url);
     const brought = new Map(readdirSync(dir).filter((f) => f.endsWith('.ts')).map((f) => [f.slice(0, -3), [...readFileSync(new URL(f, dir), 'utf8').matchAll(/\.bring\('(\w+)'/g)].map((m) => m[1]!).filter((w) => bodyOf(w))]));
-    const plays: [string, string][] = [['mq05.4', 'deacon'], ['mq08.3', 'bess'], ['mq09.3', 'hobb'], ['mq11.5', 'scales'], ['mq12.7', 'crowe'], ['mq13.2', 'aboard']];
+    const plays: [string, string][] = [['mq05.4', 'deacon'], ['mq08.3', 'bess'], ['mq09.3', 'hobb'], ['mq11.5', 'scales'], ['mq12.7', 'crowe'], ['mq12.10', 'wakes'], ['mq13.2', 'aboard']];
     for (const q of QUESTS) for (const [i, o] of q.objectives.entries()) if (o.type === 'event' && o.key?.startsWith('scene:')) plays.push([`${q.id}.${i}`, o.key.slice(6)]);
     expect(plays.length).toBeGreaterThan(8);
     for (const [step, id] of plays) {
@@ -40,7 +40,8 @@ describe('people fetched ahead', () => {
 describe('lines fetched ahead', () => {
   it('knows whose every shout in a fight is', () => {
     const bosses = new Set(ENEMIES.flatMap((d) => shoutsOf(d.id)));
-    expect(SCRIPT.filter((l) => /^5\d\./.test(l.id) && !bosses.has(l.id)).map((l) => l.id)).toEqual([]);
+    // (58 is what the drifter says to themselves after a third fall, whoever it was: boss-again.ts)
+    expect(SCRIPT.filter((l) => /^5[0-79]\./.test(l.id) && !bosses.has(l.id)).map((l) => l.id)).toEqual([]);
     // (a common foe's are those of his voice: it is all fetched when he is near, and two voices of them are kept)
     const men = ENEMIES.filter((d) => d.rig === 'humanoid' && !d.boss && !shoutsOf(d.id).length);
     const near = new Set(men.flatMap((def) => [0, 1, 2, 3].flatMap((x) => [...inVoice([...spotLines(def), ...leaveLines(def)], { def, homeX: x, homeZ: 0 })])));
@@ -57,7 +58,7 @@ describe('lines fetched ahead', () => {
     // (and what is shouted in a fight, as whoever shouts it comes near: audiobridge.ts, hail)
     const ahead = new Set(['14.01', ...linesAhead('shout:14.01'), ...steps.flatMap(linesAhead), ...countRest(), ...ENEMIES.flatMap((d) => shoutsOf(d.id)), ...common.map((l) => l.id)]);
     // (small talk is fetched from right in front of whoever says it: TalkAhead)
-    for (const [id] of [...SMALL_TALK, ...GROWN_TALK]) ahead.add(id);
+    for (const [id] of [...SMALL_TALK, ...GROWN_TALK, ...HOME_TALK]) ahead.add(id);
     // (indoors: as you come in, and while a price is read: extras/rooms.ts `ready`, extras/wants.ts)
     for (const [id] of [...DOOR_TALK, ...WANT_TALK]) ahead.add(id);
     const late = SCRIPT.filter((l) => VOICED[l.id.replace('.', '_')] ?? VOICED[`${l.id.replace('.', '_')}-0`])
@@ -158,5 +159,12 @@ describe('a talk fetched ahead', () => {
     w.ada.dist = 10;
     w.step(2);
     expect(w.asked.length).toBe(3);
+  });
+});
+
+describe('the faces of the count', () => {
+  it('come in from the boarding on, and are no part of any earlier step', () => {
+    const steps = Array.from({ length: 13 }, (_, q) => Array.from({ length: 8 }, (_, i) => `mq${String(q + 1).padStart(2, '0')}.${i}`)).flat();
+    expect(steps.filter(headsFrom)).toEqual(['mq13.2', 'mq13.3', 'mq13.4', 'mq13.5']);
   });
 });

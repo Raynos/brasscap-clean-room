@@ -6,10 +6,13 @@ import * as THREE from 'three';
 import { bus } from '../core/events';
 import { MeshBuilder } from '../chars/build';
 import { lights, makeLit } from '../render/lit';
+import { RIVER_Y } from '../world/layout';
 import { RARITY_COLOR, RARITY_RANK, getDef, getItem, itemName } from './data';
+import { fullWord } from './data/counter';
 import type { Rarity } from './defs';
 import type { Game, System } from './game';
 import { Facets } from './vfx';
+import { borne } from './wade-logic';
 
 const MAX_COINS = 96;
 /** Seconds a bag is in the air between the body and where it lands. */
@@ -103,10 +106,16 @@ export class Pickups implements System {
     return this.bags.find((b) => b.live && b.items.some((i) => i.id === item))?.group.position;
   }
 
+  /** What a thing dropped there comes to lie on. (Over the river's bed it floats: four metres down nobody could see it, or reach it from the top.) */
+  private lies(x: number, y: number, z: number): number {
+    const lie = this.game.physics.groundY(x, y + 1.5, z, 12);
+    return lie < RIVER_Y && borne(lie, this.game.terrain.heightAt(x, z), RIVER_Y) > lie ? RIVER_Y - 0.12 : lie;
+  }
+
   /** Scatter a kill's loot at a point. */
   drop(pos: THREE.Vector3, drops: { id: string; count: number }[]): void {
     const g = this.game;
-    const floor = Math.max(g.physics.groundY(pos.x, pos.y + 1.5, pos.z, 12), pos.y - 6);
+    const floor = Math.max(this.lies(pos.x, pos.y, pos.z), pos.y - 6);
     const items: { id: string; count: number }[] = [];
     for (const d of drops) {
       if (d.id === '$') {
@@ -175,7 +184,7 @@ export class Pickups implements System {
     const reach = Math.min(0.9, Math.max(0, d - 0.9));
     const tx = pos.x + (dx * Math.cos(turn) - dz * Math.sin(turn)) * reach;
     const tz = pos.z + (dx * Math.sin(turn) + dz * Math.cos(turn)) * reach;
-    const lie = g.physics.groundY(tx, pos.y + 1.5, tz, 12);
+    const lie = this.lies(tx, pos.y, tz);
     const ok = lie > -Infinity && Math.abs(lie - (floor > -Infinity ? floor : pos.y)) < 1.2;
     bag.group.visible = true;
     bag.group.position.set(ok ? tx : pos.x, ok ? lie : floor > -Infinity ? floor : pos.y, ok ? tz : pos.z);
@@ -395,7 +404,7 @@ export class Pickups implements System {
           b.items = left;
           if (b.warned <= 0) {
             b.warned = 4;
-            bus.emit('toast', { text: 'Saddlebags full', kind: 'warn' });
+            bus.emit('toast', { text: fullWord(g.state), kind: 'warn' });
           }
         } else {
           b.live = false;

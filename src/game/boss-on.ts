@@ -5,10 +5,18 @@ const all = typeof location !== 'undefined' && new URLSearchParams(location.sear
 export const BOSS_ON = {
   /** She tears the train in two (bess-cut.ts). */
   bess: true,
+  /** And knocks him off her tender, to hang by his hands under the maul (bess-side.ts). */
+  bessSide: all,
   /** He is ridden (thunder.ts). */
   thunder: all,
   /** Her wharf goes up in rows (hobb-wharf.ts). */
-  hobb: all,
+  hobb: true,
+  /** His own bell comes down over him (deacon-last.ts). */
+  deacon: true,
+  /** She is seen whole by the river, and takes the coach (queen-sight.ts, queen-lift.ts). */
+  queen: true,
   /** The ring of fire (lou-ring.ts). */
-  lou: all,
+  lou: true,
+  /** He shuts his own valve, and the silver comes down (crowe-boil.ts). */
+  crowe: all,
 };

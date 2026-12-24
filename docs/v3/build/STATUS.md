@@ -517,8 +517,11 @@ What is left, and where to start, is in `NEXT.md`.
 - Not played: Old Thunder at his present health, a jump off the train in quest
   13. A silverback that comes up in a shaft may poke through its roof.
 - In quest 8, whoever falls off the train waits up to 74 s for it at the Halt.
-- OPEN: in the opening one can stand up to 2 m beside a car, in the air, while the
-  train curves (three rides of three, release 2). A straight train does not show it.
+- OPEN until it is seen in the picture: in the opening one could stand up to 2 m
+  beside a car, in the air, while the train curves (three rides of three, release
+  2). Mended in 7453db48: the boots stand on the drawn roof and are held at its
+  edge, tested along the sharpest bend at 60 and 120 frames. The earlier mend's
+  test measured from the solid car and never looked at the drawn roof.
 - Nothing in the shops ever has to be bought, and money piles up later on.
 - Main Street looks the same at level 2 and at level 20; one cleared camp has
   visibly changed hands.

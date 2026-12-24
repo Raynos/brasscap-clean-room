@@ -6,6 +6,7 @@ import type { V3 } from '../../core/events';
 import type { NpcDef } from '../defs';
 import type { Conversation, IQuestLog, QuestMarker, QuestView } from '../quests/types';
 import type { Poi } from '../../world/pois';
+import type { Shot } from '../director-logic';
 import { SPAWN_REGIONS } from '../data/spawns';
 import { SAM_WINCH } from '../../world/props/hands-on';
 import { MINE_REGIONS } from './region-label';
@@ -180,6 +181,8 @@ export const EXTRA_ANCHORS: readonly Anchor[] = [
   { region: 'stage_road', x: 200, z: 14 },
   { region: 'brasscap', x: 228, z: 70 },
   { region: 'brasscap', x: 228, z: 110 },
+  // the field south of Hester's fence, where the cellar rattlers had their hole: a rustler shot down there is one of hers
+  { region: 'telegraph_hill', x: 153.6, z: 113.6 },
   // the Hanging Houses: the alcove and the Walk down the face (world/houses.ts); the Landing below is the Sorrow's
   { region: 'hanging_houses', x: 96, z: 276, y: 216 },
   { region: 'hanging_houses', x: 101.5, z: 285, y: 190 },
@@ -425,11 +428,11 @@ export const SCRIPT_SPOTS: Record<string, { poi: string; dx: number; dz: number;
   amos_home: { poi: 'pruitt_homestead', dx: 5.5, dz: 1.5 },
   amos_rim: { poi: 'cliff_lift_top', dx: -6, dz: 3 },
   amos_office: { poi: 'sheriff_office', dx: 7.5, dz: 0 },
-  amos_porch: { poi: 'saloon', dx: -6.5, dz: 1.5 },
+  amos_porch: { poi: 'saloon', dx: -6.65, dz: 1.5 },
   // Sam at the winch in the cavern, on the Underhalt platform, and home at the Halt; Sato and Ada beside them
   sam_winch: { poi: 'mother_lode', dx: -4, dz: 3, yaw: SAM_WINCH.yaw },
   // (on the trackside strip, clear of its edge and of both stairs: docs/v3/build/underhalt.md)
-  sam_platform: { poi: 'underhalt', dx: -7.8, dz: 4.2, y: 21.75, yaw: 2.74 },
+  sam_platform: { poi: 'underhalt', dx: -7.5, dz: 3.9, y: 21.75, yaw: 2.74 },
   sato_platform: { poi: 'underhalt', dx: -9.4, dz: 5.1, y: 21.75, yaw: 2.41 },
   wen_platform: { poi: 'underhalt', dx: -12, dz: 2.4, y: 21.75, yaw: 1.57 },
   sam_halt: { poi: 'brasscap_halt', dx: -5.5, dz: 4.5, y: 21.75 },
@@ -598,29 +601,61 @@ export function talkHolds(t: { moved: number; apart: number; hurt: boolean; figh
   return !t.dead && !t.hurt && !t.fight && t.moved <= TALK.slip && t.apart <= TALK.apart;
 }
 
-/**
- * Side by side on a bench the drifter's shoulder shows an ear: the lens is laid by hand, before the bench and off the
- * far side from the drifter, wherever they stand. (It went straight away from them, so for one who stood before the
- * bench it was pushed back into him, and he was taken out of his own picture.)
- */
-export function seatedLens(him: P3, yaw: number, me: { x: number; z: number }, sees?: (from: P3, to: P3) => boolean): P3 {
-  const [s, c] = [Math.sin(yaw), Math.cos(yaw)];
-  const [dx, dz] = [me.x - him.x, me.z - him.z];
-  const lens = (side: number): P3 => ({ x: him.x + s * 1.45 + c * side, y: him.y + 1.22, z: him.z + c * 1.45 - s * side });
-  // (one behind the bench has it on their own side, or they would look over his shoulder)
-  const away = (dx * c - dz * s >= 0 ? -1 : 1) * (dx * s + dz * c < -0.5 ? -1 : 1);
-  // a post of the porch stands at one end of the bench: the first from which nothing crosses him, half a metre to either side
-  const open = (l: P3): boolean => {
-    const [ax, az] = [l.x - him.x, l.z - him.z];
-    const d = Math.hypot(ax, az);
-    return [-0.5, 0, 0.5].every((o) => sees!(l, { x: him.x + (ax * 0.4 + az * o) / d, y: him.y + 1.15, z: him.z + (az * 0.4 - ax * o) / d }));
-  };
-  const all = [0.85, 0.45, -0.85, -0.45].map((k) => lens(away * k));
-  return (sees && all.find(open)) || all[0]!;
+/** Somebody who speaks: their feet; which way they look, if they do not turn to the drifter; and whether they sit or kneel. */
+export interface Speaker {
+  pos: P3;
+  yaw?: number;
+  low?: boolean;
+  /** Turn them this way at once, as the picture is cut to them (whoever can turn). */
+  turn?: (yaw: number) => void;
 }
+
+/**
+ * The picture of a talk, one rule for everybody the drifter can speak with: the lens is laid before the speaker's face,
+ * and the director goes round it until nothing is before that face, not the drifter either (director.ts `pickFace`).
+ * Whoever turns to the drifter is seen from there. One who does not is seen from before them, off the side away from
+ * the drifter (a drifter behind them has it on their own side, or they would look over a shoulder). `at` is the face: keep it.
+ */
+export function talkShot(who: Speaker, me: { x: number; z: number }, at: P3): Shot {
+  const him = who.pos;
+  const [dx, dz] = [me.x - him.x, me.z - him.z];
+  at.x = him.x;
+  at.y = him.y + (who.low ? 1.1 : 1.5);
+  at.z = him.z;
+  const look = { rank: 'talk', subject: at, aimTall: -0.23, fov: 34, fovTall: 54 } as const;
+  if (who.yaw === undefined) return { ...look, facing: Math.hypot(dx, dz) > 0.05 ? Math.atan2(dx, dz) : 0, dist: Math.max(1.55, Math.min(1.9, Math.hypot(dx, dz) + 0.2)), height: 0.1, side: 0.2 };
+  const [s, c] = [Math.sin(who.yaw), Math.cos(who.yaw)];
+  const away = (dx * c - dz * s >= 0 ? -1 : 1) * (dx * s + dz * c < -0.5 ? -1 : 1);
+  return { ...look, facing: who.yaw, dist: 1.68, height: 0.12, side: away * (who.low ? 0.34 : 0.2), beside: who.low };
+}
+
+/** How far to the drifter's side of the lens one looks who speaks, radians: with the drifter out of the picture, and in it. And how far a head turns on its shoulders. */
+export const GAZE = { out: 0.15, both: 0.2, neck: 1.1 } as const;
+
+/**
+ * Which way they look who speak to the drifter: the drifter is where the picture has them, by the lens and a little to
+ * their own side of it. (They looked to where the drifter stood: with the lens gone round a post that was out of the
+ * picture, and one saw an ear.) `at` is who speaks, `me` the drifter, `eye` the lens, `out`: the drifter is not in the picture.
+ */
+export function gazeYaw(at: { x: number; z: number }, me: { x: number; z: number }, eye: { x: number; z: number }, out: boolean): number {
+  const lens = Math.atan2(eye.x - at.x, eye.z - at.z);
+  const off = Math.atan2(me.x - at.x, me.z - at.z) - lens;
+  const most = out ? GAZE.out : GAZE.both;
+  return lens + Math.max(-most, Math.min(most, Math.atan2(Math.sin(off), Math.cos(off))));
+}
+/** The turn of a head, from a body that looks toward `yaw`, to look toward `to`. */
+export const neckTurn = (yaw: number, to: number): number => Math.max(-GAZE.neck, Math.min(GAZE.neck, Math.atan2(Math.sin(to - yaw), Math.cos(to - yaw))));
 
 interface P3 {
   x: number;
   y: number;
   z: number;
+}
+
+/** Which way one looks who wakes at `me` with the next thing to do at `to`: toward it, or as near to that as leaves the lens room behind them. Null: they are there already. */
+export function wakeYaw(me: { x: number; z: number }, to: { x: number; z: number }, room: (yaw: number) => boolean): number | null {
+  const [dx, dz] = [to.x - me.x, to.z - me.z];
+  if (Math.hypot(dx, dz) < 3) return null;
+  const yaw = Math.atan2(dx, dz);
+  return yaw + ([0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05].find((a) => room(yaw + a)) ?? 0);
 }

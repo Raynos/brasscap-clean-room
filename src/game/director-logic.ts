@@ -53,6 +53,14 @@ export interface Shot {
   side?: number;
   /** Whoever stands on the lens's side of the subject (the other half of a two-shot). Default: the drifter. */
   toward?: P3;
+  /**
+   * A talk: the subject is a face, turned this way (radians), and it is the picture. The lens goes round it (`side`
+   * first, then `FACES`) until the whole of it is free of the drifter's body, of posts and of other people; where no
+   * place is, the drifter is left out of the picture, never the one who speaks.
+   */
+  facing?: number;
+  /** A talk: something stands close beside them (a porch over a bench), and is put out at the edge of a wide picture. */
+  beside?: boolean;
   /** How much of the way from the subject to `toward` it looks at, 0..1: 0.5 holds both. */
   share?: number;
   /** Or: the lens stands exactly here (a shot laid out by hand). Judged like the rest, unless `fixed`. */
@@ -168,6 +176,32 @@ export const TRIES: readonly { turn: number; mirror: boolean; k: number; up: num
   { turn: 0, mirror: false, k: 0.62, up: 0.2 },
   { turn: 0, mirror: true, k: 0.62, up: 0.2 },
 ];
+
+/** And those of a talk, the most from before the face first: both sides of each, then nearer, then a little from above. */
+export const FACES: readonly (typeof TRIES)[number][] = [
+  [1, 0],
+  [0.8, 0.02],
+  [0.9, 0.3],
+].flatMap(([k, up]) => [0, 0.2, 0.4, 0.6, 0.75].flatMap((turn) => [false, true].map((mirror) => ({ turn, mirror, k: k!, up: up! }))));
+
+/** What the judge of a talk asks besides: how much of the picture the drifter may fill, how near him the lens stands in his place, metres, how far round the face it goes, radians, and how far to one side of it it looks past a post beside it. */
+export const TALKS = { me: 0.34, near: 0.95, round: 1.08, edge: 0.25 } as const;
+
+/** How wide the drifter is `up` metres over the ground, from the middle, metres: coat, neck, and the brim of the hat. */
+export const girth = (up: number): number => (up < 0 || up > 2 ? 0 : up < 1.5 ? 0.42 : up < 1.6 ? 0.36 : 0.52);
+
+/** Does the drifter, standing at `me`, cover what lies `far` metres from `eye` along (dx, dy, dz)? */
+export function covers(me: P3, eye: P3, dx: number, dy: number, dz: number, far: number): boolean {
+  for (let t = 0; t < far; t += 0.05) {
+    const r = girth(eye.y + dy * t - me.y);
+    const x = eye.x + dx * t - me.x;
+    const z = eye.z + dz * t - me.z;
+    if (x * x + z * z < r * r) return true;
+  }
+  return false;
+}
+/** Is a lens at `eye` so near the drifter that he is gone from the picture (camera-logic.ts `heroAlpha`)? */
+export const besideMe = (me: P3, eye: P3): boolean => eye.y > me.y - 0.6 && eye.y < me.y + 2.4 && Math.hypot(eye.x - me.x, eye.z - me.z) < TALKS.near;
 
 /** Where the lens stands for try `t` of a shot of `s` seen from the side of `to`. */
 export function shotSpot(s: P3, to: P3, dist: number, height: number, side: number, t: (typeof TRIES)[number], out: P3): P3 {

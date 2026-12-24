@@ -1,6 +1,7 @@
 // Procedural animation for people: a locomotion cycle driven by speed, air
 // and landing poses, aiming, authored key-pose clips (attacks, rolls, deaths)
 // layered on top, plus cloth springs. No baked animation data anywhere.
+import { placeBelow } from '../render/places';
 import type { FallGround } from './fallGround';
 import { RollHat } from './rollHat';
 import { FlyingHat } from './flyingHat';
@@ -928,6 +929,11 @@ export class HumanAnim {
 
   /** A subtitle can remain on screen indefinitely after the voice stops. */
   inDialogue = false;
+  /** While they speak to somebody: how far round from their body that one is, radians. The head is held to it, whatever the
+   * rest of them does (idle, it looks about by up to 40 degrees). Null: it is free. */
+  attend: number | null = null;
+  private attended = 0;
+  private attendYaw = 0;
   private speech: Speaking | null = null;
   /** Null cuts the previous cue immediately. A target makes this actor listen. */
   say(line: SpokenLine | null, target?: HumanAnim): void {
@@ -1692,10 +1698,25 @@ export class HumanAnim {
     if (this.seated > 0.001) seatLegs(rot, off, this.seated, this.post, this.forward);
 
     // ---------------------------------------------------- head look
-    rot[B.neck * 3 + 1] += this.yawSm * 0.4;
-    rot[B.head * 3 + 1] += this.yawSm * 0.45;
-    rot[B.neck * 3] += -this.pitchSm * 0.3;
-    rot[B.head * 3] += -this.pitchSm * 0.4;
+    // (a talk opens on a cut: the head is there at once, and goes back to its own ways by and by)
+    this.attended = this.attend === null ? this.attended * Math.exp(-dt * 5) : 1;
+    if (this.attend !== null) this.attendYaw = THREE.MathUtils.clamp(this.attend, -1.1, 1.1);
+    const own = 1 - this.attended;
+    rot[B.neck * 3 + 1] += this.yawSm * 0.4 * own;
+    rot[B.head * 3 + 1] += this.yawSm * 0.45 * own;
+    rot[B.neck * 3] += -this.pitchSm * 0.3 * own;
+    rot[B.head * 3] += -this.pitchSm * 0.4 * own;
+    if (this.attended > 0.001) {
+      const sum = (axis: number) => rot[B.hips * 3 + axis]! + rot[B.spine * 3 + axis]! + rot[B.chest * 3 + axis]! + rot[B.neck * 3 + axis]! + rot[B.head * 3 + axis]!;
+      // (nods and small shakes stay as they are: only what goes past them is taken back, all of it)
+      const past = (v: number, free: number) => Math.sign(v) * Math.max(0, Math.abs(v) - free);
+      const round = past(this.attendYaw - sum(1), 0.1) * this.attended;
+      const up = THREE.MathUtils.clamp(past(-sum(0), 0.16), -1, 1) * this.attended;
+      rot[B.neck * 3 + 1] += round * 0.45;
+      rot[B.head * 3 + 1] += round * 0.55;
+      rot[B.neck * 3] += up * 0.4;
+      rot[B.head * 3] += up * 0.6;
+    }
 
     if (this.speech) {
       const free = !this.work && !this.weapon && this.carry === 'none' && !this.seated && !this.aim &&
@@ -1946,7 +1967,7 @@ export class HumanAnim {
     const root = this.human.root;
     root.updateWorldMatrix(true, false);
     const hips = bones[B.hips]!;
-    hips.updateMatrixWorld(true);
+    placeBelow(hips, true);
     _floor.copy(root.matrixWorld).invert();
     const k = root.matrixWorld.getMaxScaleOnAxis();
     const base = root.matrixWorld.elements[13];
@@ -1971,7 +1992,7 @@ export class HumanAnim {
     }
     if (low !== 0) {
       hips.position.y -= low;
-      hips.updateMatrixWorld(true);
+      placeBelow(hips, true);
     }
     _fu.set(0, 1, 0);
     if (!this.surface?.fitted) _fu.transformDirection(root.matrixWorld);
@@ -1998,7 +2019,7 @@ export class HumanAnim {
       _fq.setFromAxisAngle(_fx, Math.asin(to) - Math.asin(THREE.MathUtils.clamp(up, -1, 1)));
       b.parent!.getWorldQuaternion(_fr);
       b.quaternion.premultiply(_fr).premultiply(_fq).premultiply(_fr.invert());
-      b.updateMatrixWorld(true);
+      placeBelow(b, true);
     }
   }
 
@@ -2077,7 +2098,7 @@ export class HumanAnim {
     if (this.seated < 0.002) return;
     const root = this.human.root;
     const bones = this.rig.bones;
-    root.updateMatrixWorld(true);
+    placeBelow(root, true);
     if (this.stirrup) {
       root.getWorldQuaternion(_wq);
       for (const side of [1, -1]) {
@@ -2110,7 +2131,7 @@ export class HumanAnim {
     const human = this.human;
     const root = human.root;
     const bones = this.rig.bones;
-    root.updateMatrixWorld(true);
+    placeBelow(root, true);
     const sc = root.scale.x;
     const chest = bones[B.chest]!;
     if (aimW >= 0.002) {
@@ -2134,7 +2155,7 @@ export class HumanAnim {
       _o.copy(sock.position).multiplyScalar(sc).applyQuaternion(_hq);
       _g.sub(_o);
       solveLimb(chest, bones[B.armR]!, bones[B.foreR]!, bones[B.handR]!, _g, POLE_R, _hq, aimW);
-      bones[B.armR]!.updateMatrixWorld(true);
+      placeBelow(bones[B.armR]!, true);
       if (this.off) {
         const kick = this.recoil - back;
         _e.set(-this.aimPitch - kick * 0.22, yaw, 0, 'YXZ');
@@ -2150,7 +2171,7 @@ export class HumanAnim {
         _o.copy(left.position).multiplyScalar(sc).applyQuaternion(_hq);
         _g.sub(_o);
         solveLimb(chest, bones[B.armL]!, bones[B.foreL]!, bones[B.handL]!, _g, POLE_L, _hq, aimW);
-        bones[B.armL]!.updateMatrixWorld(true);
+        placeBelow(bones[B.armL]!, true);
       }
     }
     const support = this.supportW * (1 - (this.fight?.release ?? this.gang?.free ?? 0));

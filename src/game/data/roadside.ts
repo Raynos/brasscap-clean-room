@@ -119,8 +119,30 @@ export const ROADSIDE: readonly Roadside[] = [
     id: 'needles_carcass', kind: 'wildlife', on: ['mq03.0', 'mq03.1'], x: 322, z: 69.5, r: 13, props: [['carcass', 322, 69.5, 0.8]],
     play: { t: 'feed', def: 'coyote', n: 3 },
   },
-  { id: 'needles_cache', kind: 'loot', on: ['mq03.0+'], x: 303, z: 92, r: 16, props: [['stones', 304.6, 93.6, 0.5]], play: { t: 'loot', box: 'tapley_cache' } },
+  // (two stones as tall as a man, seen from the road's far side as well)
+  { id: 'needles_cache', kind: 'loot', on: ['mq03.0+'], x: 303, z: 92, r: 20, props: [['stones', 304.6, 93.6, 0.5]], play: { t: 'loot', box: 'tapley_cache' } },
   // ---------------------------------------------------------------- quest 5: up through the Mission, and home again
+  {
+    // (off the hanging tree while all of it is in view, and low along the lip of the draw; in the yard past the arch the vultures would be first)
+    id: 'hanging_crows', kind: 'wildlife', on: ['mq05.3'], x: 104, z: 186, r: 9,
+    play: { t: 'burst', from: [109.5, 255, 181.5], to: [130, 254, 184], n: 12, dark: true },
+  },
+  {
+    // (under the butte, past the arch: the last of the robbers has let it fall)
+    id: 'graves_haul', kind: 'wreck', on: ['mq05.3+'], late: true, x: 136.8, z: 211, r: 9,
+    props: [['crate', 136.8, 211, 0.9], ['sack', 137.7, 212.2, 0.3], ['sack', 136.9, 209.6, 2.1]],
+    play: {
+      t: 'read', label: 'Look in the crate', title: 'What the robbers dug up',
+      lines: [
+        'Rings, a set of teeth, eleven brass buttons, all tipped in together, with the clay still on them.',
+        'A watch, stopped. Inside the lid: AMBROSE. COME HOME FOR SUPPER. YOUR DOT.',
+      ],
+      choices: [
+        { label: 'Bury it again', value: 'buried', reward: { xp: 0.04 }, toast: 'Back in the ground, with a stone on it.' },
+        { label: 'Take the rings', value: 'took', reward: { money: 26 } },
+      ],
+    },
+  },
   {
     id: 'mission_book', kind: 'wreck', on: ['mq05.4+'], x: 75.8, z: 242.6, y: 291, r: 8, props: [['ledger', 75.8, 242.6, W]],
     play: {
@@ -199,6 +221,12 @@ export const ROADSIDE: readonly Roadside[] = [
     id: 'tower_swifts', kind: 'wildlife', on: ['mq07.to'], x: 222, z: 274, y: 72, r: 7,
     // (up the open side of the tower, beside whoever is climbing)
     play: { t: 'burst', from: [226.6, 68.5, 283], to: [227.2, 76, 262], n: 14 },
+  },
+  // ---------------------------------------------------------------- quest 9: from Rosa's camp to the Long Drop, dry-shod
+  {
+    id: 'bend_doves', kind: 'wildlife', on: ['mq09.0'], x: 266, z: 250, y: 17, r: 8,
+    // (off the foot of the cliff ahead, and out over the bench toward the river)
+    play: { t: 'burst', from: [264.5, 17.8, 239], to: [250, 28, 236], n: 14 },
   },
   // ---------------------------------------------------------------- quest 11: under Candlewick
   {

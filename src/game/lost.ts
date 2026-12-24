@@ -1,80 +1,79 @@
-// The graphics chip was taken away (rules in lost-logic.ts): save, put up a
-// card, and come back to the same spot on a fresh page.
+// The page has to begin again: the graphics card was taken away, or something
+// in the game keeps failing (nets.ts), or no picture comes any more. Whatever
+// it was, the same thing is done (rules in lost-logic.ts): save, say so on a
+// card (lost-card.ts), and come back to the same spot on a fresh page.
 
-import '../ui/lost.css';
+import { inPlay } from './front';
 import type { Game } from './game';
-import { backTo, comesBack, LOST_KEY, lossesFrom, scaleAfter } from './lost-logic';
+import { keepHere } from './here';
+import { countLoss, goWhenSeen, losses, showCard } from './lost-card';
+import { backTo, comesBack, LOST } from './lost-logic';
 
 interface LossInfo {
-  api: string;
   message: string;
   reason: string | null;
 }
 
-const stored = (): string | null => {
-  try {
-    return sessionStorage.getItem(LOST_KEY);
-  } catch {
-    return null;
-  }
-};
+/**
+ * How badly a fresh page is needed. `may`: something that can be done without
+ * keeps failing. `must`: there is no playing on as it is. `card`: the graphics
+ * card is gone.
+ */
+export type Need = 'may' | 'must' | 'card';
 
-/** The sharpness to start at: less after a loss a minute ago. */
-export const startScale = (): number => scaleAfter(lossesFrom(stored(), Date.now()));
+let going = false;
 
-const back = (): void => location.replace(backTo(location.pathname, location.search));
-
-/** What happened, and a button if the page will not come back of itself. */
-function showCard(text: string, button: boolean): void {
-  document.querySelector('.lost-card')?.remove();
-  const card = document.createElement('div');
-  card.className = 'lost-card';
-  card.innerHTML = `<h2>The dust came up</h2><p>${text}</p>${button ? '<button type="button">Ride on</button>' : ''}`;
-  card.querySelector('button')?.addEventListener('click', back);
-  document.body.append(card);
+/** (Not `replace`: what the tab keeps of the game, here-logic.ts, goes with the entry, and a new address by itself has none.) */
+function back(): void {
+  history.replaceState(history.state, '', backTo(location.pathname, location.search));
+  location.reload();
 }
 
 /**
- * The game could not start. Soon after a loss that is most likely the browser
- * still refusing the chip: true, and the card is up, with a button to try
- * again. False: some other fault, for main.ts to show.
+ * Begin again on a fresh page. False: it only `may`, and that has been tried
+ * too often just now, so what still works goes on. The other two come back
+ * every time, after a longer wait once it was a few times running.
  */
-export function lostAtBoot(): boolean {
-  if (!lossesFrom(stored(), Date.now()).length) return false;
-  showCard('The browser is not giving the picture back yet. You are saved where you stood. Wait a moment, or close the page and open it again.', true);
+export function comeBack(game: Game, why: string, need: Need): boolean {
+  if (going) return true;
+  if (need === 'may' && !comesBack([...losses(), 0])) return false;
+  going = true;
+  console.warn(`A fresh page: ${why}`);
+  const playing = inPlay() && !!game.rpg;
+  game.stop('lost', true);
+  let saved = '';
+  if (playing) {
+    try {
+      keepHere(game, game.rpg.saveNow() !== null);
+      saved = 'Saved where you stood. ';
+    } catch (e) {
+      console.error('Not everything could be saved', e);
+    }
+  }
+  const soon = comesBack(countLoss(need === 'card'));
+  // (at the title it comes to the title; while loading, the same address loads again)
+  const go = playing ? back : game.frames ? () => location.replace(location.pathname) : () => location.reload();
+  const again = need === 'card' ? 'The picture was taken away again.' : 'That has not mended it yet.';
+  showCard(soon ? `${saved}Riding back in.` : `${again} ${saved}Trying once more in a moment.`, soon ? null : go);
+  goWhenSeen(go, soon ? 600 : LOST.wait);
   return true;
 }
 
+/** From the first moment there is a renderer, the loading too. */
 export function guardDevice(game: Game): void {
-  // (back from a loss: the address is made clean, so a reload by hand comes to the title as ever)
-  const q = new URLSearchParams(location.search);
-  if (q.has('back')) {
-    q.delete('back');
-    history.replaceState(null, '', location.pathname + (q.size ? `?${q}` : ''));
-  }
   const renderer = game.gfx.renderer as unknown as { onDeviceLost: (i: LossInfo) => void; _isDeviceLost: boolean };
-  let gone = false;
-  renderer.onDeviceLost = (info) => {
-    if (gone) return;
-    gone = true;
+  const gone = (info: LossInfo): void => {
     renderer._isDeviceLost = true; // (what three's own handler does: it stops drawing)
-    console.warn(`the graphics device was lost (${info.reason ?? 'no reason'}): ${info.message}`);
-    game.paused = true;
-    game.rpg?.saveNow();
-    const losses = [...lossesFrom(stored(), Date.now()), Date.now()];
-    try {
-      sessionStorage.setItem(LOST_KEY, JSON.stringify(losses));
-    } catch {
-      /* private windows: every loss is then the first */
-    }
-    const again = comesBack(losses);
-    showCard(again ? 'Saved where you stood. Riding back in.' : 'The picture was taken away again. You are saved where you stood.', !again);
-    if (!again) return;
-    // a page nobody is looking at waits until it is looked at: it would only be taken again
-    if (document.visibilityState === 'visible') setTimeout(back, 600);
-    else
-      document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') back();
-      });
+    comeBack(game, `the graphics device was lost (${info.reason ?? 'no reason'}): ${info.message}`, 'card');
   };
+  if (renderer._isDeviceLost) return gone({ reason: null, message: 'before the game was there' });
+  renderer.onDeviceLost = gone;
+}
+
+/** Back from a loss: the address is made clean, and what the tab keeps stays with it. */
+export function cleanAddress(): void {
+  const q = new URLSearchParams(location.search);
+  if (!q.has('back')) return;
+  q.delete('back');
+  history.replaceState(history.state, '', location.pathname + (q.size ? `?${q}` : ''));
 }
