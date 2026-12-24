@@ -11,6 +11,8 @@ import { photograph } from '../../ui/photograph';
 import { SPOTS, type Solid } from '../data/want-spots';
 import { stageOf } from '../data/town-stages';
 import { BED, worth } from '../data/doors';
+import { VOICES } from '../../story/script';
+import { CUP_WORDS, SOLD_WORDS, TENTH } from '../../story/want-talk';
 import { requestSave } from './common';
 import { Fireworks } from './fireworks';
 import { Major } from './major';
@@ -183,12 +185,7 @@ const TUNE = [['whistle_short', 0.55], ['whistle_long', 1.2], ['whistle_short', 
 const ROLL = 11;
 const REST = 75;
 
-const CUP_WORDS = [
-  'Your cup, your coffee. Mind the chip.',
-  'Nobody touched it. I looked at them.',
-  'That one is on the house. The cup was not.',
-  'You drink it standing up. My mother did that.',
-];
+const said = ([id, , , text]: (typeof CUP_WORDS)[number]): { id: string; text: string } => ({ id, text });
 
 export class Wants {
   private readonly made = new Map<Place, { key: string; mesh: THREE.Mesh | null; at: THREE.Vector3; stops: unknown[] }>();
@@ -277,7 +274,7 @@ export class Wants {
       enabled: () => hasWant(g.state, 'cup'),
       use: () => {
         g.sound.cue('glasses', g.player.pos, 0.5);
-        g.rpg.panels.openAside('Mags', [CUP_WORDS[this.word++ % CUP_WORDS.length]!]);
+        g.rpg.panels.openAside('Mags', [said(CUP_WORDS[this.word++ % CUP_WORDS.length]!)]);
       },
     });
     it.add({
@@ -320,18 +317,21 @@ export class Wants {
     const no = whyNot(st, x);
     const on = st.getFlag(SAVING) === id;
     this.g.rpg.panels.openAside(who, [`${x.name}. ${x.note} $${x.price}.`], [
-      no ? { label: `$${x.price}: ${no}`, choose: () => undefined } : { label: `Pay $${x.price}`, choose: () => this.pay(id) },
+      no ? { label: `$${x.price}: ${no}`, choose: () => undefined } : { label: `Pay $${x.price}`, choose: () => this.pay(id, who) },
       { label: on ? 'Stop saving for it' : 'Save for it', choose: () => (saveFor(st, id), requestSave(this.g)) },
     ]);
   }
 
-  private pay(id: string): void {
+  private pay(id: string, who: string): void {
     const g = this.g;
     if (!buyWant(g.state, id)) return;
     g.sound.cue('coin', g.player.pos, 0.8);
     bus.emit('toast', { text: getWant(id)!.got, kind: 'quest' });
     this.look = 0;
     requestSave(g);
+    // (off a card on a chair nobody says anything)
+    const words = SOLD_WORDS[id];
+    if (words && (words[1] === 'june' ? 'June' : VOICES[words[1]]) === who) g.rpg.panels.openAside(who, [said(words)]);
   }
 
   /** On the bench until the stick is touched, looking at the canyon. */
@@ -357,6 +357,7 @@ export class Wants {
       this.g.sound.cue('coin', this.g.player.pos, 0.8);
       bus.emit('toast', { text: `Your tenth: $${n}.`, kind: 'loot' });
       requestSave(this.g);
+      this.g.rpg.panels.openAside(who, [said(TENTH)]);
     } }];
   }
 
