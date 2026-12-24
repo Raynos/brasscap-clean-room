@@ -1922,7 +1922,7 @@ export class Panels {
     const slot = this.compareSlot ?? this.selSlot;
     const trial = preview && slot && slotsFor(preview).includes(slot);
     const attrs = trial ? ` data-preview="${preview.id}" data-slot="${slot}"` : '';
-    const portrait = `<button type="button" class="ch-portrait" aria-label="Turn your rider and mare"><i>${icon('character')}</i><canvas${attrs}></canvas><span>Drag to turn</span></button>`;
+    const portrait = `<button type="button" class="ch-portrait" aria-label="Turn your rider and mare"><i>${icon('hat')}</i><canvas${attrs}></canvas><span>Drag to turn</span></button>`;
     const upright = this.layout() === 'portrait';
     if (trial) {
       const locked = reqLevel(preview) > st.level;
