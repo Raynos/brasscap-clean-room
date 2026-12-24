@@ -275,7 +275,7 @@ export const NEEDS: Readonly<Record<string, readonly [quest: string, from: numbe
   aboard: ['mq13', 2, 2, [...LAMP, 'passenger']],
   rises: ['mq13', 4, 4, ['surge', 'foam', 'windows']],
   falls: ['mq13', 5, 5, ['surge', 'foam', 'windows']],
-  count: ['mq13', 5, 5, [...HANDS, ...CAST, 'hide', 'glaze', 'metal', 'paper', 'steam', 'shade']],
+  count: ['mq13', 5, 5, [...HANDS, 'passenger', ...CAST, 'hide', 'glaze', 'metal', 'paper', 'steam', 'shade']],
 };
 
 /** The scenes to be ready for, with this quest at this step (-1: not under way): what begins in it, or in the next two. */
