@@ -766,6 +766,27 @@ export class Mob implements MobView {
     this.push.addScaledVector(_c, speed * (1 - this.poise * 0.8));
   }
 
+  /** A boss's own shot has it (boss-stage.ts): it breathes, and that is all. It is still in its fight, so its bar and its music stay. */
+  held = false;
+  /** Its death is played by somebody else: no slowing of the clock over it. */
+  staged = false;
+  /** Whatever it was at, it is no longer at it: on its feet, hands down, standing still. */
+  hush(): void {
+    this.callOff();
+    this.staggerT = 0;
+    this.shut();
+    if (this.down) {
+      this.down = false;
+      this.body.rise?.();
+    }
+    this.body.aim(0, 0);
+    this.body.setAir(false);
+    this.legs = [];
+    this.hop = null;
+    this.vel.set(0, 0, 0);
+    this.push.set(0, 0, 0);
+  }
+
   private waitingForEntrance = false;
 
   /** A scene has a stand-in for this fighter. An attack begun before
@@ -967,6 +988,13 @@ export class Mob implements MobView {
       this.body.setMove(0, 0, 0);
       this.body.update(dt);
       this.sync();
+      return;
+    }
+
+    if (this.held) {
+      this.body.setMove(0, 0, 0);
+      this.sync();
+      this.body.update(dt, this.dist);
       return;
     }
 
