@@ -53,7 +53,8 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: game }
       - run: tar xf game.tar && rm game.tar
-      - run: |
+      - shell: bash # (with pipefail: a fight not won fails)
+        run: |
           node docs/v3/checks/lib/serve.mjs > serve.log 2>&1 &
           sleep 2
           node docs/v3/checks/bosses.mjs ${{ matrix.boss }} --nodraw --screen=small --kit=${{ matrix.kit }} --hands=${{ matrix.hands }} --max=420 | tee fight.txt
