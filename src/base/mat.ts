@@ -263,6 +263,37 @@ export function litNode(opts: any = {}): THREE.Material {
     m.uniforms = h;
     return m;
   }
+  // (a plant fading at the lens has a stuff of its own, and with nodes of its own each was a program or two more to write in play)
+  if (opts.transparent && !opts.map && !opts.grain && !opts.hand && !opts.lens) {
+    const h = {
+      uTint: { value: new THREE.Color(opts.color ?? 0xffffff) },
+      uGloss: { value: opts.gloss ?? 0 },
+      uEmissive: { value: new THREE.Color(opts.emissive ?? 0x000000).multiplyScalar(opts.emissiveStrength ?? 1) },
+      uFlashCol: { value: new THREE.Color(3, 1.9, 1.1) },
+      uFlash: { value: 0 },
+      uOpacity: { value: 1, node: bodyOpacity },
+      uWrap: { value: opts.wrap ?? 0 },
+      uRim: { value: opts.rim ?? 0 },
+      uWind: { value: opts.wind ?? 0 },
+    };
+    const kind = `clear ${!!opts.smooth} ${!!opts.wrap} ${!!opts.rim} ${!!opts.wind}`;
+    let nodes: any = bodies.get(kind);
+    if (!nodes) {
+      const u: any = {};
+      for (const [k, v] of Object.entries(h)) u[k] = k === 'uOpacity' ? bodyOpacity : ofBody(k, (v.value as THREE.Color).clone ? (v.value as THREE.Color).clone() : v.value);
+      const first: any = new THREE.MeshStandardNodeMaterial();
+      litNodes(first, opts, u);
+      const { colorNode, roughnessNode, metalnessNode, emissiveNode, positionNode } = first;
+      bodies.set(kind, (nodes = { colorNode, roughnessNode, metalnessNode, emissiveNode, positionNode }));
+    }
+    Object.assign(m, nodes);
+    m.side = opts.side ?? THREE.FrontSide;
+    m.transparent = true;
+    m.opacityNode = bodyOpacity;
+    m.depthWrite = opts.depthWrite ?? true;
+    m.uniforms = h;
+    return m;
+  }
   const u = {
     uTint: uniform(new THREE.Color(opts.color ?? 0xffffff)),
     uGloss: uniform(opts.gloss ?? 0),

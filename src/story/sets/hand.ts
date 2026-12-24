@@ -5,6 +5,7 @@
 // One light from first to last: the fire in the cab. The storm behind it is
 // dust with the sun somewhere in it, and the far side of the gorge is violet.
 import * as THREE from 'three';
+import { take } from '../props/kept';
 import { MOODS } from '../../chars/folk/face';
 import { lookFor } from '../../chars/looks';
 import { B } from '../../chars/skeleton';
@@ -77,7 +78,7 @@ export class HandSet extends SceneSet {
     // on the courier: the same fire, coming up out of the cab
     this.onYou = [this.lamp([-0.75, 3.35, 3.3], 0xff8a34, 4.2, { on: this.tender, intensity: 1.0, flicker: 0.08 }), this.lamp([0.9, 3.1, 3.4], 0xff7a26, 5, { on: this.tender, intensity: 0.7, flicker: 0.1 })];
     this.onSam = this.lamp([-0.7, 3.5, -2.35], 0xffa050, 2.8, { on: this.cab.node, intensity: 0.5 });
-    this.steam = new Steam();
+    this.steam = take('steam', () => new Steam());
     this.steam.look.lit.value.setRGB(1.15, 0.62, 0.36);
     this.steam.look.dark.value.setRGB(0.26, 0.13, 0.11);
     this.steam.look.torn.value = 0.5;

@@ -7,6 +7,7 @@
 // where the drifter is stood for it, and left. One who beat him at the bottom
 // of the well is put back there: what he dropped lies at their feet.
 import * as THREE from 'three';
+import { take } from '../props/kept';
 import { MOODS } from '../../chars/folk/face';
 import { lookFor } from '../../chars/looks';
 import { MISSION, OCULUS, room as rooms } from '../../world/mission';
@@ -38,6 +39,10 @@ const _v = new THREE.Vector3();
 const _w = new THREE.Vector3();
 const ease = THREE.MathUtils.smoothstep;
 
+/** The water under the bell, and the light down on it. */
+export const bellPool = (): Pool => new Pool(2.27);
+export const bellShaft = (): THREE.Mesh => shaft(0.85, 1.05, 5, [1.3, 0.95, 0.6]);
+
 export class BellSet extends SceneSet {
   private pool!: Pool;
   private folk: { a: Actor; clip: string }[] = [];
@@ -61,7 +66,7 @@ export class BellSet extends SceneSet {
     hinges.show('cistern-bell', false);
     this.after(() => hinges.show('cistern-bell', down));
     const pond = this.space('cistern', OCULUS.x, c.floorY + 0.43, OCULUS.z, 0);
-    this.pool = new Pool(2.27);
+    this.pool = take('pool', bellPool);
     this.add(this.pool.mesh, pond);
     const b = bell();
     const mouth = _v.set(...LIES.mouth).normalize();
@@ -72,7 +77,7 @@ export class BellSet extends SceneSet {
     pond.localToWorld(_v.set(LIES.at[0], LIES.at[1], LIES.at[2]));
     this.pool.thing.value.set(_v.x, _v.y, _v.z, 0.42);
     this.pool.hole.value.set(OCULUS.x, OCULUS.y0, OCULUS.z, OCULUS.r * 0.8);
-    const light = shaft(0.85, 1.05, 5, [1.3, 0.95, 0.6]);
+    const light = take('shaft', bellShaft);
     light.position.y = 2.5;
     this.add(light, pond);
     this.inWater = [this.lamp([0.3, 2.3, 0.35], 0xffcf90, 3.4, { on: pond, intensity: 0 }), this.lamp([-1.7, 0.7, -1.5], 0xff9a48, 3, { on: pond, intensity: 0, flicker: 0.12 })];
