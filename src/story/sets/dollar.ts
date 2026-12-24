@@ -137,6 +137,7 @@ export class DollarSet extends SceneSet {
   private next!: THREE.Mesh;
   private third!: Actor;
   private street!: THREE.Group;
+  private sun!: ReturnType<SceneSet['lamp']>;
   private bang!: ReturnType<SceneSet['lamp']>;
   private low!: ReturnType<SceneSet['lamp']>;
   private readonly was = { at: new THREE.Vector3(), yaw: 0 };
@@ -217,7 +218,7 @@ export class DollarSet extends SceneSet {
 
     // the last of the sun down the street, and the porch lantern
     this.lamp([1.4, 2.2, 0.5], 0xffc58e, 4.6, { on: this.porch, intensity: 0.22, flicker: 0.05 });
-    this.lamp([1.6, 1.8, 3.2], 0xffb888, 4.2, { on: this.porch, intensity: 0.45 });
+    this.sun = this.lamp([1.6, 1.8, 3.2], 0xffb888, 4.2, { on: this.porch, intensity: 0.45 });
     // Jim's side of the table, for as long as it takes
     this.bang = this.lamp([JIM.x - 0.25, 0.92, JIM.z - 0.1], 0xffc070, 3.6, { on: this.porch, intensity: 0 });
     // and the sun, along the ground
@@ -259,6 +260,8 @@ export class DollarSet extends SceneSet {
 
     // (the saloon's own lantern hangs a hand from their face when they say it)
     this.world(t >= him && t < post ? 0.3 : 1);
+    // (nor may the scene's own burn out Amos's face, a metre from it)
+    this.sun.light.intensity = t >= him && t < post ? 0.2 : 0.45;
 
     // ---- Amos: at the end of the table; the hat; the steps; and then not
     const go = t - post;
