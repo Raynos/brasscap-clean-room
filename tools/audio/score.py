@@ -39,6 +39,8 @@ JOBS = json.loads(Path(__file__).with_name("jobs-music.json").read_text())["jobs
 RATE, FRAME = 32000, 1152
 KBIT = {"base": 96, "drums": 48}
 LUFS = -20.0
+# who carries the four notes besides the theme: the canyon, the mine, Boot Hill, the count at the end
+KIN = ("sorrow", "hollow", "boothill", "count")
 NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 
 
@@ -312,7 +314,9 @@ def build(only):
         d = played(sf.read(df, always_2d=True)[0], sr, k, sf.read(RAW / f"{plain(k)}.wav", always_2d=True)[0]) if df.exists() else None
         if d is not None and (d**2).sum() < 0.004 * (x**2).sum():
             d = None
-        whole, frames = turn(with_signal(x, sr, s, True) if track == "mesa" else x, sr, lp)
+        # (the theme's four notes: nearly alone at its head; in its kin once a turn, where they fit the chords, and not as loud)
+        x = with_signal(x, sr, s, True) if track == "mesa" else with_signal(x, sr, s, True, 1, iron if track == "hollow" else pipe, 0.75) if track in KIN else x
+        whole, frames = turn(x, sr, lp)
         i, peak, _ = lufs(whole, RATE)
         over = 10 ** ((LUFS - i) / 20) * 10 ** (peak / 20) / 0.89
         if over > 1 and d is None:
@@ -397,12 +401,23 @@ def pipe(midi, secs, sr, rng):
     return x * np.clip(t / 0.045, 0, 1) * np.clip((secs + 0.12 - t) / 0.12, 0, 1)
 
 
-def signal(key, short, sr):
-    """The whistle's figure, in a small canyon: long, short, short, long, rising. `key`: semitones from D of its minor key."""
+def iron(midi, secs, sr, rng):
+    """One blow on a pipe down in the rock: a dull stroke, and what a tube rings with, which is no scale's."""
+    t = np.arange(int(1.6 * sr)) / sr
+    f = 440 * 2 ** ((midi - 12 - 69) / 12)
+    x = sum(a * np.sin(2 * np.pi * f * k * t + p) * np.exp(-t / d) for k, a, d, p in ((1, 1, 0.5, 0), (2.76, 0.6, 0.32, 1), (5.4, 0.35, 0.17, 2), (8.93, 0.18, 0.08, 3)))
+    thud = sosfiltfilt(butter(2, [120, 900], "bandpass", fs=sr, output="sos"), rng.standard_normal(len(t))) * np.exp(-t / 0.02)
+    return (x + 2.5 * thud) * np.clip(t / 0.002, 0, 1)
+
+
+def signal(key, short, sr, made=None):
+    """The whistle's figure, in a small canyon: long, short, short, long, rising. `key`: semitones from D of its minor key.
+    `made`: by what (a wooden pipe, or iron: down in the mine it is knocked, all on one note, as the deep crew does)."""
+    made = made or pipe
     rng = np.random.default_rng(61)
     out, at = np.zeros(int((8 * short + 2.6) * sr)), 0.0
     for deg, beats in ((0, 2), (3, 1), (5, 1), (7, 4)):
-        n = pipe(74 + key + deg, beats * short * (0.94 if beats > 1 else 0.86), sr, rng)
+        n = made(74 + key + (0 if made is iron else deg), beats * short * (0.94 if beats > 1 else 0.86), sr, rng)
         a = int(at * sr)
         out[a : a + len(n)] += n[: len(out) - a]
         at += beats * short
@@ -445,10 +460,10 @@ def room_for(x, sr, lp, key, short, times=2):
     return sorted((t, round(f, 2)) for f, t in got)
 
 
-def with_signal(x, sr, s, say=False, times=0):
+def with_signal(x, sr, s, say=False, times=0, made=None, up=1.1):
     """The take with the figure laid into its loop: the four notes nearly alone to begin with, as the theme was chosen by; or `times` where it fits best."""
     x, short = x.copy(), pace(s["loop"])
-    y = signal(s["key"], short, sr)
+    y = signal(s["key"], short, sr, made)
     first = not times
     for t, fit in [(s["loop"]["a"] / sr, 0)] if first else room_for(x, sr, s["loop"], s["key"], short, times):
         a = int(t * sr)
@@ -456,7 +471,7 @@ def with_signal(x, sr, s, say=False, times=0):
         under = np.sqrt((x[a : a + n] ** 2).mean())
         # (the band steps back for it, and comes back as its last note dies)
         k = np.interp(np.arange(n) / sr, [0, 0.12, 6 * short, 8 * short + 0.6], [1, 0.28, 0.4, 1] if first else [1, 0.55, 0.6, 1])[:, None]
-        x[a : a + n] = x[a : a + n] * k + y[:n] * under * 1.1
+        x[a : a + n] = x[a : a + n] * k + y[:n] * under * up
         if say:
             print(f"  the figure is laid in at {t - s['loop']['a'] / sr:.1f} s of the loop, fit {fit:+.2f}")
     return x

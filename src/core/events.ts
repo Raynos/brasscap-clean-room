@@ -17,6 +17,8 @@ export interface GameEvents {
   'enemy:aggro': { uid: number; defId: string };
   /** A common foe calls out: a line of the script, from where he stands. */
   'enemy:shout': { id: string; uid: number; pos: { x: number; y: number; z: number } };
+  /** Somebody says a line of the small talk (story/small-talk.ts) to nobody in particular, from where they stand. */
+  'remark': { id: string; pos: { x: number; y: number; z: number } };
   'player:damaged': { amount: number; source: string; pos?: V3 };
   'player:healed': { amount: number };
   'player:died': { source: string };

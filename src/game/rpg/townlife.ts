@@ -16,6 +16,8 @@ import { STEED, STEEDS, Steed } from '../../chars/steed';
 import { castsDynamic } from '../../render/shadows';
 import { ROADS } from '../../world/roads';
 import type { Game } from '../game';
+import { numberOf, voiceOfLook } from '../../story/small-talk';
+import { remarkSecs } from '../../story/voices';
 import { streetLimit } from '../extras/town-talk';
 import { riderPost } from '../horse-logic';
 import type { Tag, Tags } from './tags';
@@ -156,7 +158,7 @@ export class TownLife {
 
   sayFor(d: Drifter, text: string): void {
     d.tag.bark = text;
-    d.barkLeft = 4;
+    d.barkLeft = this.remark(d.def.look, text, d.pos, 4);
     d.barkCd = 25 + rand() * 25;
   }
 
@@ -165,7 +167,14 @@ export class TownLife {
     this.speaking = f;
     this.speaker.pos = f.pos;
     this.speaker.bark = text;
-    this.until = this.game.time + 4.5;
+    this.until = this.game.time + this.remark(f.look, text, f.pos, 4.5);
+  }
+
+  /** Heard as well, if there is a recording of these words in the voice of that look. How long they stay up. */
+  private remark(look: string, text: string, pos: THREE.Vector3, least: number): number {
+    const id = numberOf(voiceOfLook(look), text);
+    if (id) bus.emit('remark', { id, pos: { x: pos.x, y: pos.y + 1.6, z: pos.z } });
+    return remarkSecs(id, least);
   }
 
   /** Townsfolk out in the street now. */

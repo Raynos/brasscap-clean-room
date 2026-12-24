@@ -16,7 +16,7 @@ import { MISSION_TOP } from '../world/place-data';
 import type { DeaconBells } from './deacon-bells';
 import type { Game, System } from './game';
 import type { Mob } from './mobs/mob';
-import { DEACON_FALL } from './mobs/shouts';
+import { DEACON_BELOW, DEACON_FALL } from './mobs/shouts';
 import { aheadFlag } from './quests/questlog';
 
 const SILENCED = 'script:mission:bell_silenced';
@@ -242,6 +242,9 @@ export class DeaconFall implements System {
       else {
         m.mem.met = 1;
         m.mem.cd = m.time + 0.6;
+        // (his third part began on the way down, with nobody there to hear it)
+        g.mobs.bark(m, DEACON_BELOW);
+        m.mem.sermon = m.time + 12;
       }
     }
     this.tell(this.rings <= 0 ? 'The bell still rings. Shoot it, and he stops to listen' : 'Bring down The Deacon');
