@@ -16,6 +16,7 @@ import { Containers } from './containers';
 import { Happenings, happeningDoneFlag } from './happenings';
 import { ExtrasHud } from './hud';
 import { Railway } from './railway';
+import { Road } from './road';
 import { Payroll } from './payroll';
 import { Bugle } from './bugle';
 import { Grey } from './grey';
@@ -64,6 +65,7 @@ export class Extras implements System {
   readonly containers: Containers;
   readonly happenings: Happenings;
   readonly activities: Activities;
+  readonly road: Road;
 
   constructor(private readonly g: Game) {
     this.talk = new TownTalk(g.state.save);
@@ -84,6 +86,8 @@ export class Extras implements System {
     g.rpg.quests.hush = () => this.happenings.run?.def.kind === 'raid';
     this.happenings.talking = () => g.rpg.npcs.list.some((n) => n.talking);
     this.happenings.carried = () => !!g.train.riding || g.rides.lifts.some((l) => l.riding);
+    this.road = new Road(g);
+    this.road.busy = () => this.payroll.active || !!this.activities.run || this.happenings.talking() || this.happenings.carried();
     this.activities.busy = () => {
       const last = this.payroll.active && g.train.vehicles.at(-1);
       return last ? { name: 'Silver payroll', x: last.pos.x, z: last.pos.z } : this.happenings.where();
@@ -107,6 +111,7 @@ export class Extras implements System {
     this.collect.update(dt);
     this.containers.update(dt);
     this.happenings.update(dt);
+    this.road.update(dt);
     this.point();
     this.activities.update(dt);
     if (this.g.mobs.inCombat || this.g.story?.director.scene) this.hud.hurry();

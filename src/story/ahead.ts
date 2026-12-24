@@ -6,15 +6,20 @@ import { QUESTS } from '../game/data/quests';
 import { HEARD } from './heard';
 import { SCRIPT } from './script';
 
+const road = (ten: string): string[] => SCRIPT.filter((l) => l.id.startsWith(`102.${ten}`)).map((l) => l.id);
+
 /** What a step may call for that heard.ts does not name by its step: a fight's words, a chase's, a walk's; and the lines
  *  that open a scene in its first half second. */
 const OVER: Readonly<Record<string, readonly string[]>> = {
   'mq01.0': ['1.01', '1.02', '1.03'],
   'mq02.3': ['2.20', '2.21'],
-  'mq02.5': ['2.25', '2.26', '2.27', '2.28'],
+  // (102: what is met on the road, extras/road.ts)
+  'mq02.5': ['2.25', '2.26', '2.27', '2.28', ...road('0')],
+  'mq03.0': road('1'),
   'mq03.3': ['3.10', '3.11', '3.12', '3.13'],
   'mq04.1': ['4.05'],
-  'mq05.5': ['5.21', '5.22', '5.23'],
+  'mq05.4': road('2'),
+  'mq05.5': ['5.21', '5.22', '5.23', ...road('3'), ...road('4')],
   'mq08.3': ['8.10', '8.11', '8.12'],
   'mq09.3': ['9.11', '9.12'],
   'mq09.4': ['9.15'],
