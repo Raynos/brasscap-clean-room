@@ -1010,6 +1010,7 @@ export class Mobs implements System, MobHost {
     s.mounted = pl.mode === 'ride';
     s.rolling = pl.mode === 'roll';
     s.aiming = g.cam.fpTarget > 0.5;
+    s.facing = g.cam.yaw;
     s.sheltered = this.atPost(pl.pos);
     s.haven = inHaven(pl.pos, g.state.save.quests?.mq01?.state === 'active' || g.state.save.quests?.mq01?.state === 'ready');
     s.aboard = this.lineBlind && !!g.trainFight?.aboard;
