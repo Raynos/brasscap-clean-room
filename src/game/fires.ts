@@ -68,6 +68,8 @@ export function flameSheets(most: number): THREE.InstancedMesh {
 export class Fires {
   readonly mesh: THREE.InstancedMesh;
   private n = 0;
+  /** How many were asked for this frame, seen or not: a sheet's looks go by this, or all of them jumped whenever one went out. */
+  private asked = 0;
   private t = 0;
   private smoke = 0;
   /** Each sheet as it is asked for: foot (3), up (3), across (3), own number, size, how much of it; and how far from the lens. */
@@ -93,18 +95,18 @@ export class Fires {
   begin(dt: number): void {
     this.t += dt;
     this.smoke -= dt;
-    this.n = 0;
+    this.n = this.asked = 0;
   }
 
-  /** One at `p`, `size` metres tall, blown `lean` radians toward heading `to`. */
-  tongue(p: THREE.Vector3, size: number, lean = 0, to = 0): void {
+  /** One at `p`, `size` metres tall, blown `lean` radians toward heading `to`; `much`: how much of it there is, 1 as a rule (more: it stays longer as the lens comes near). */
+  tongue(p: THREE.Vector3, size: number, lean = 0, to = 0, much = 1): void {
+    const i = this.asked++;
     if (this.n >= this.most || size < 0.05) return;
     const [dx, dz] = [fireLens.x - p.x, fireLens.z - p.z];
     const d = Math.hypot(dx, dz) || 1;
     // (right at the lens a flame is an orange smear over the picture: it is gone by the time the lens is in it)
-    const there = THREE.MathUtils.smoothstep(d, 1.3, 3);
+    const there = THREE.MathUtils.smoothstep(d, 1.3, 3) * much;
     if (there < 0.02) return;
-    const i = this.n++;
     const t = this.t * (3 + (i % 5) * 0.4) + i * 2.4;
     const h = size * (1.12 + 0.08 * Math.sin(t));
     const w = size * WIDE * (1 + 0.05 * Math.sin(t * 1.3 + 1));
@@ -114,7 +116,7 @@ export class Fires {
     const a = 0.22 * Math.sin(i * 2.3);
     const [fx, fz] = [(dx * Math.cos(a) + dz * Math.sin(a)) / d, (dz * Math.cos(a) - dx * Math.sin(a)) / d];
     const P = this.put;
-    const o = i * 12;
+    const o = this.n * 12;
     P[o] = p.x;
     P[o + 1] = p.y - 0.05 * h;
     P[o + 2] = p.z;
@@ -126,8 +128,8 @@ export class Fires {
     P[o + 8] = -fx * w;
     P[o + 9] = (i * 1.7) % 31;
     P[o + 10] = size;
-    P[o + 11] = there;
-    this.far[i] = d;
+    P[o + 11] = Math.min(1, there);
+    this.far[this.n++] = d;
   }
 
   /** Smoke and sparks off one of them now and then, `every` seconds over them all. */
