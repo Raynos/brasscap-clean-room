@@ -448,6 +448,12 @@ export class Player {
       this.pos.x += m.x;
       this.pos.y += m.y;
       this.pos.z += m.z;
+      // The controller now and then lets one who stands on a floor through it by the whole of the step down that keeps
+      // him on it, for a frame: 3 cm at sixty a second, 6 at thirty, and his feet with it. Back on it.
+      if (wasGrounded && this.grounded && !this.ghost && m.y < 0 && m.y <= _delta.y * 0.9) {
+        const y = this.physics.groundY(this.pos.x, this.pos.y + 0.4, this.pos.z, 0.4);
+        if (y > this.pos.y) this.pos.y = y;
+      }
       // hit a ceiling
       if (this.vel.y > 0 && m.y < _delta.y * 0.5) this.vel.y = 0;
       // the river bears him at the chest
