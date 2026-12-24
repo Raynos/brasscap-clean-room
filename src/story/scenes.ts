@@ -243,7 +243,7 @@ export const SCENES: readonly SceneDef[] = [
   // 13. The train stops at the Halt (sets/count.ts). Sixty names, then yours
   {
     id: 'count',
-    length: COUNT.length + COUNT.face + COUNT.nothing + 9,
+    length: COUNT.length + COUNT.face + COUNT.nothing + 12.5,
     shots: [
       // the wheel, and it stops; everybody, in one row; and Ada opens the book
       { t: 0, frame: ['train'], laid: { in: 'engine', from: [-2.4, 0.5, 3.0], look: [-0.95, 1.0, -1.5], sway: 0.003 }, fov: 40, tall: { fov: 56 } },
@@ -261,7 +261,7 @@ export const SCENES: readonly SceneDef[] = [
       { t: COUNT.more - 0.1, frame: ['book'], laid: { in: 'page', from: [-0.03, -0.005, -0.34], look: [-0.05, -0.02, 0], to: [-0.045, -0.045, -0.26], lookTo: [-0.055, -0.052, 0], sway: 0.002 }, fov: 32, focus: 'book', open: 0.12, tall: { fov: 46 } },
       { t: COUNT.you, frame: ['you+1.5'], laid: { in: 'halt', from: [-5.95, 2.83, 2.05], look: [-4.8, 2.83, 2.7], to: [-5.72, 2.83, 2.18], sway: 0.003 }, fov: 21, focus: 'you+1.6', open: 1, tall: { fov: 27 } },
       // nothing at all; then back over the river, and up: the Halt, all of the wall, and what stands on it
-      { t: COUNT.length + COUNT.face + COUNT.nothing - 0.2, frame: ['train'], laid: { in: 'world', from: [262, 24, 234], look: [262, 21, 204], to: [250, 264, 376], lookTo: [254, 166, 172], fovTo: 64 }, fov: 50, tall: { laid: { fovTo: 76 }, fov: 58 } },
+      { t: COUNT.length + COUNT.face + COUNT.nothing - 0.2, frame: ['train'], laid: { in: 'world', from: [262, 24, 234], look: [262, 21, 204], to: [250, 264, 376], lookTo: [240, 226, 118], fovTo: 48 }, fov: 50, tall: { laid: { fovTo: 60 }, fov: 58 } },
     ],
     lines: [{ t: COUNT.sam + COUNT.samHere, id: '13.46' }, { t: COUNT.more, id: '13.50' }, { t: COUNT.length + 0.1, id: '13.51' }],
     events: [{ t: 0, do: 'hush' }, { t: 0, do: 'roll' }, { t: COUNT.length + COUNT.face, do: 'nothing' }, { t: COUNT.length + COUNT.face + COUNT.nothing, do: 'here' }],

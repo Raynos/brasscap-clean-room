@@ -65,9 +65,16 @@ beside the line at s 364-500.
    places left open, a lamp and a tag at each, 2.5 s of nothing after each name,
    Sato at the end with his hat off. Then Sam; then you. After the last "Here" the
    face, then 3 s of nothing, then the morning.
-10. **The walk home.** Now: three crane shots with banners. Missing: Main Street at
-    stage 4, walked by the player, everybody in the place they went home to; then the
-    credits; and the game goes on.
+    While the lens goes by, everybody is a living body: they shift their weight, look
+    at whoever is called and at their neighbour, and each of the fifteen has one
+    thing of their own before the "Here." (`sets/manner.ts`). Nobody else is on the
+    platform, and the tune stops before the first of the eleven.
+10. **The walk home.** Main Street at stage 4 (`homecoming`), then the player walks.
+    Sixteen of those just read out are in it, in the clothes they had in the row,
+    each with their line from the book as the drifter comes by. After 48 m on foot
+    or 80 s, the credits go up over the street (`credits.ts`): the 61, then what it
+    is made with. The same list is under Settings. The line for a name is empty
+    until the owner says what stands there. Then the game goes on.
 
 ## No dead end
 
