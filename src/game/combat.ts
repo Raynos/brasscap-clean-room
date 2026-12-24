@@ -356,6 +356,41 @@ export class Combat implements System {
     this.refreshHands(true);
   }
 
+  /** What a boss's own shot has put in his hands (boss-stage.ts): nothing, or a revolver in the right one, whatever he owns. */
+  private lent: 'bare' | 'iron' | null = null;
+  private loan: WeaponModel | null = null;
+  /** Null gives his hands back to him. */
+  lend(what: 'bare' | 'iron' | null): void {
+    if (what === this.lent) return;
+    const pl = this.game.player;
+    if (this.loan) {
+      disposeTree(this.loan.mesh, []);
+      this.loan = null;
+    }
+    if (what && !this.lent) {
+      if (this.stance === 'gun') this.setStance('melee');
+      this.endSwing();
+      this.endEye();
+      this.burst = null;
+    }
+    this.lent = what;
+    this.refreshHands(true);
+    if (!what) return;
+    if (this.held) this.held.mesh.visible = false;
+    pl.anim.weapon = null;
+    pl.anim.carry = 'none';
+    if (what === 'bare') return;
+    const own = this.gun();
+    const w = own?.cls === 'revolvers' ? own : undefined;
+    this.loan = buildWeapon('revolvers', undefined, fittings(w), w);
+    castsDynamic(this.loan.mesh);
+    this.loan.mesh.traverse((o) => (o.layers.mask = pl.human.root.layers.mask));
+    pl.human.sockets.handR.add(this.loan.mesh);
+    pl.anim.weapon = this.loan;
+    pl.anim.carry = 'pistol';
+    pl.anim.gunsOut = 1;
+  }
+
   setStance(s: Stance, empty = false): void {
     if (s === 'gun' && !this.gun()) {
       bus.emit('toast', { text: 'No gun. Fitch the gunsmith sells them.', kind: 'warn' });
@@ -411,6 +446,17 @@ export class Combat implements System {
       q.run();
     }
     this.updateStuck(dt);
+
+    if (this.lent) {
+      cam.fpTarget = 0;
+      cam.adsTarget = 0;
+      pl.strafe = false;
+      pl.anim.aim = 0;
+      this.vm.update(dt, { on: false, ads: 0, speed: 0, lookX: 0, lookY: 0, sprint: false, air: false });
+      this.trail.on = false;
+      this.trail.update(dt, _a, _a);
+      return;
+    }
 
     const busy = pl.mode === 'roll' || pl.mode === 'dead' || pl.rising > 0;
     // in the saddle blades swing and skills work; at a train's throttle they do not

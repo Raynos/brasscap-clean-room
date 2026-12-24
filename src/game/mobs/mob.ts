@@ -787,6 +787,14 @@ export class Mob implements MobView {
     this.push.set(0, 0, 0);
   }
 
+  /** Set down somewhere by a piece that has it (its home stays where it was). */
+  put(x: number, y: number, z: number, yaw = this.yaw): void {
+    this.pos.set(x, y, z);
+    this.yaw = yaw;
+    this.vel.set(0, 0, 0);
+    this.sync();
+  }
+
   private waitingForEntrance = false;
 
   /** A scene has a stand-in for this fighter. An attack begun before
