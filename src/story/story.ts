@@ -101,6 +101,8 @@ const KEY: Record<string, string> = { hand: 'opening:hand', catch: 'foreman:caug
 /** The longest a scene stays black before it begins, for what it is made of to be made ready, s; and what that takes of a frame, ms. */
 const WAIT = 2;
 const WORK = 40;
+/** And at most this long to make what it has put up ready to be drawn, seconds. */
+const SHOW = 0.5;
 /** A scene that has thrown this often is told in words. */
 export const CRASHES = 3;
 /** What still happens in a scene told in words. */
@@ -333,7 +335,7 @@ export class Story implements System, Stage {
   /** What the black is falling for. */
   private next = '';
   /** A scene that is on, and black, until what it is made of is ready. */
-  private soon: { id: string; begin: () => void; left: number } | null = null;
+  private soon: { id: string; steps: (() => void)[]; left: number; made: boolean; frames: number } | null = null;
   /** How often each scene has thrown, since this page was opened. */
   private readonly crashes = new Map<string, number>();
   /** The scene that is on is told in words alone (it would not play). */
@@ -385,9 +387,11 @@ export class Story implements System, Stage {
     if ((this.crashes.get(id) ?? 0) >= CRASHES) return this.tell(def);
     try {
       if (!this.director.play(def)) return false;
-      const begin = (): void => {
+      const build = (): void => {
         this.page.hush();
         this.set = makeSet(def, this.g, this);
+      };
+      const enter = (): void => {
         if (id !== 'rises') this.g.combat.putAway();
         this.ready((def.lines ?? []).map((l) => l.id));
         // everybody in it stands still for it, whatever work they were about
@@ -395,11 +399,14 @@ export class Story implements System, Stage {
         for (const n of this.still) n.talking = true;
         this.set?.begin();
       };
-      // (mostly it is: laid when the step before this one began. A free scene has no black to wait behind)
-      if (def.free || (this.g.samples?.ready(id) ?? true)) begin();
-      else {
-        this.soon = { id, begin, left: WAIT };
-        this.page.black(1, this.page.dark ? 0 : 0.2);
+      // Behind a short black it is built, put on its marks and drawn once, a piece in each frame: all in the one frame that
+      // showed it first, that was a picture held for half a second. (A free scene has no black to wait behind.)
+      if (def.free || !this.g.samples) {
+        build();
+        enter();
+      } else {
+        this.soon = { id, steps: [build, enter], left: WAIT, made: false, frames: 2 };
+        this.page.black(1, this.page.dark ? 0 : 0.1);
       }
       return true;
     } catch (error) {
@@ -428,16 +435,26 @@ export class Story implements System, Stage {
     return true;
   }
 
-  /** Black, with a scene to begin: true until it has. Its own clock has not started. */
-  private waits(): boolean {
+  /** How the scene's clock runs: 1, or 0 for a picture of it nobody sees; null behind black, with a scene still to begin. */
+  private rolls(): 0 | 1 | null {
     const s = this.soon;
-    if (!s) return false;
+    if (!s) return 1;
     s.left -= this.g.realDt;
-    if (s.left > 0 && !(this.page.dark && this.g.samples!.hasten(s.id, WORK))) return true;
+    if (!this.page.dark && s.left > 0) return null;
+    const { samples } = this.g;
+    // (mostly they are made: asked for when the step before this one began)
+    if (!s.made && s.left > 0 && !(s.made = samples!.hasten(s.id, WORK))) return null;
+    if (s.steps.length) {
+      s.steps.shift()!();
+      if (!s.steps.length) s.left = SHOW;
+      return null;
+    }
+    if (s.left > 0 && this.set && !samples!.show(this.set.up, WORK)) return null;
+    // (the first pictures of a place are the dearest: with its clock stopped, and still behind black)
+    if (s.frames-- > 0) return 0;
     this.soon = null;
-    this.page.black(0, 0.3);
-    s.begin();
-    return false;
+    this.page.black(0, 0.25);
+    return 1;
   }
 
   /** An exception is not an outcome. Return the controls before touching the set. */
@@ -719,9 +736,10 @@ export class Story implements System, Stage {
       // with the hold on the eye). A free one goes with the cage it is about, and that is on the game's time.
       const own = this.director.scene && !this.director.scene.free;
       const sceneDt = own ? g.realDt : dt;
-      if (!this.waits()) {
-        this.set?.tick(this.director.t, sceneDt);
-        this.director.update(sceneDt, g.gfx.camera.aspect);
+      const runs = this.rolls();
+      if (runs !== null) {
+        this.set?.tick(this.director.t, sceneDt * runs);
+        this.director.update(sceneDt * runs, g.gfx.camera.aspect);
       }
     } catch (error) {
       this.abort(error);

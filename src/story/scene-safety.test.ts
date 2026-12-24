@@ -78,7 +78,7 @@ it('a scene whose things are not made waits for them behind black, with its cloc
   let asked = 0;
   const black: number[] = [];
   const begun = vi.fn();
-  Object.assign(st['g'], { samples: { ready: () => made, hasten: () => (asked++, made) }, realDt: 0.1, gfx: { camera: { aspect: 1 } }, train: { loco: { model: { cab: [0, 0, 0] } }, toWorld: noop } });
+  Object.assign(st['g'], { samples: { ready: () => made, hasten: () => (asked++, made), show: () => true }, realDt: 0.1, gfx: { camera: { aspect: 1 } }, train: { loco: { model: { cab: [0, 0, 0] } }, toWorld: noop } });
   Object.assign(st['g'].player, { iframes: 0 });
   Object.assign(st.page, { hush: begun, soft: noop, black: (to: number) => { black.push(to); Object.assign(st.page, { dark: to === 1 }); } });
   Object.assign(st, { going: [], anchor: new Vector3(), cast: { update: noop }, opening: { on: true, update: noop }, rollFrom: -1 });
@@ -88,16 +88,19 @@ it('a scene whose things are not made waits for them behind black, with its cloc
   run(5);
   expect([black, asked, st.director.t, begun.mock.calls.length]).toEqual([[1], 5, 0, 0]);
   made = true;
+  // (built, put on its marks, and two pictures of it with its clock stopped, all behind black)
+  run(4);
+  expect(begun).toHaveBeenCalledOnce();
+  expect([black, st.director.t]).toEqual([[1], 0]);
   run(1);
   expect(black).toEqual([1, 0]);
-  expect(begun).toHaveBeenCalledOnce();
   expect(st.director.t).toBeCloseTo(0.1);
   st.director.stop('skip');
 
   // never made: it begins all the same
   made = false;
   st.play('crowe');
-  run(25);
+  run(30);
   expect(st.director.t).toBeGreaterThan(0);
   st.director.stop('skip');
 

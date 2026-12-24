@@ -7,6 +7,7 @@
 // Every picture keeps the roll's own clock (roll.ts): whoever is up on the
 // screen by name is who is moving in it.
 import * as THREE from 'three';
+import { take } from '../props/kept';
 import { MOODS } from '../../chars/folk/face';
 import { lookFor } from '../../chars/looks';
 import type { HumanLook } from '../../chars/humanoid';
@@ -128,7 +129,7 @@ export class CountSet extends SceneSet {
     this.coin = twoBits();
     this.after(() => this.coin.removeFromParent());
 
-    this.steam = new Steam();
+    this.steam = take('steam', () => new Steam());
     this.steam.look.lit.value.setRGB(1.1, 0.82, 0.74);
     this.steam.look.dark.value.setRGB(0.45, 0.33, 0.42);
     this.steam.look.torn.value = 0.6;

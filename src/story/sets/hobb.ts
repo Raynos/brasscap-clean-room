@@ -7,6 +7,7 @@
 // the cage and the kegs are the world's. The rocker is the scene's own, because
 // it rocks. The acting is Motion's (chars/acting.ts, hobb_fuse).
 import * as THREE from 'three';
+import { take } from '../props/kept';
 import { MOODS } from '../../chars/folk/face';
 import { lookFor } from '../../chars/looks';
 import type { Mob } from '../../game/mobs/mob';
@@ -96,9 +97,9 @@ export class HobbSet extends SceneSet {
         o.traverse((c) => (c as THREE.Mesh).geometry?.dispose());
       }
     });
-    this.sparks = new Sparks();
+    this.sparks = take('sparks', () => new Sparks());
     this.add(this.sparks.mesh, deck);
-    this.steam = new Steam();
+    this.steam = take('steam', () => new Steam());
     this.steam.look.lit.value.setRGB(0.95, 0.7, 0.58);
     this.steam.look.dark.value.setRGB(0.3, 0.22, 0.27);
     this.steam.look.torn.value = 0.8;
