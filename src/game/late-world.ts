@@ -96,7 +96,8 @@ export class LateWorld {
     const met = await inSlices(countrySystems(g), slice, 'country');
     g.systems.splice(g.systems.indexOf(g.bossStage), 0, ...met);
 
-    const made = firsts();
+    // (in time for the first picture: that is made ready as a whole, behind the title)
+    const made = this.seen ? firsts() : null;
     if (made) await inSlices(readying(world, made, () => this.unseen(), () => g.gfx.camera.position), slice, 'ready');
 
     terrain.setRoadMask(roads);
