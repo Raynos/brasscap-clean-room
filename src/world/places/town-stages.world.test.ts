@@ -69,7 +69,7 @@ function needs(): Need[] {
   for (const [x, z] of [[229.6, 76], [228.4, 97], [231.4, 109], [233.4, 113.6]] as const) add('the rider in', { x, z }, 1, 1);
   for (const [x, z] of [[230.05, 57.4], [223.55, 59.1], [220.95, 82.25], [228.1, 82.45], [235.15, 81.85]] as const) add('the dog', { x, z });
   // what the player's money puts up (game/extras/wants.ts): bought from close by, and the pump worked from beside it
-  for (const id of ['trough', 'count'] as const) add(`bought: ${id}`, SPOTS[id], 1, 4, 1.7);
+  for (const id of ['trough', 'count', 'clock', 'fireworks'] as const) add(`bought: ${id}`, SPOTS[id], 1, 4, 1.7);
   return out;
 }
 

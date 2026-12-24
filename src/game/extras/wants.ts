@@ -11,9 +11,10 @@ import { photograph } from '../../ui/photograph';
 import { SPOTS, type Solid } from '../data/want-spots';
 import { stageOf } from '../data/town-stages';
 import { requestSave } from './common';
+import { Fireworks } from './fireworks';
 import { Major } from './major';
 import { Pup } from './pup';
-import { brassPlate, coatStand, cupOnBar, framed, isPlate, jimsGrave, longCoat, mareBell, rimBench, stake, stoneTrough, townBoard } from './want-shapes';
+import { brassPlate, coatStand, cupOnBar, framed, isPlate, jimsGrave, longCoat, mareBell, rimBench, rocketCrate, stake, stoneTrough, townBoard, townClock } from './want-shapes';
 
 /** The saloon and the store stand on this side of Main Street, their fronts to the west (world/places/brasscap.ts). */
 const EAST_X = 238.6;
@@ -21,12 +22,14 @@ const WEST = -Math.PI / 2;
 const UP = new THREE.Vector3(0, 1, 0);
 const FLOOR = 0.34;
 /** In the saloon's frame (world/places/rooms.ts): the bar's face and top, and the back wall the piano is against. */
+/** The inside of the saloon's back wall: thirteen metres deep, less the wall. */
+const BACK = -13 + 0.16;
 const BAR = { x: 2.18, z: -6.5, top: FLOOR + 1.09 };
 
 /** The Mercantile's window, in the store's frame. */
 const GLASS = { x: -3, z: -0.62, up: 0.58 };
 
-const { bench: RIM, marker: HILL, trough: WATER, count: BOARD } = SPOTS;
+const { bench: RIM, marker: HILL, trough: WATER, count: BOARD, clock: CLOCK, fireworks: CRATE } = SPOTS;
 /** Its seat over the ground, and how far before the middle of it the feet stand (as on the platform, story/sets/bench.ts). */
 const SEAT = { top: 0.49, feet: 0.52 };
 /** Who lives in Brasscap at each stage of the town, by its own count. */
@@ -57,12 +60,12 @@ const PLACES: Place[] = [
       }
       const plate = state.getFlag(wantFlag('photo'));
       if (isPlate(plate)) {
-        m.push().translate(-2.95, FLOOR + 2.08, -10.98).rotate(0.05, 0, 0);
+        m.push().translate(-2.95, FLOOR + 2.02, BACK + 0.01).rotate(0.05, 0, 0);
         framed(m, plate);
         m.pop();
       }
       if (hasWant(state, 'piano')) {
-        m.push().translate(-3, FLOOR, -11.0);
+        m.push().translate(-3, FLOOR, BACK);
         brassPlate(m);
         m.pop();
       }
@@ -119,7 +122,32 @@ const PLACES: Place[] = [
       if (shown(state, getWant('marker')!)) jimsGrave(m, hasWant(state, 'marker'));
     },
   },
+  {
+    // (it goes by the clock of whoever is playing: to the minute, and a new one is made when the minute is over)
+    x: CLOCK.x, z: CLOCK.z, yaw: 0, far: 120,
+    state: ({ state }) => {
+      const now = new Date();
+      return hasWant(state, 'clock') ? `${now.getHours()}:${now.getMinutes()}` : `${shown(state, getWant('clock')!)}`;
+    },
+    build(m, { state }) {
+      const now = new Date();
+      if (hasWant(state, 'clock')) townClock(m, now.getHours(), now.getMinutes());
+      else if (shown(state, getWant('clock')!)) stake(m, ['Wanted', 'the time']);
+    },
+    solids: ({ state }) => (hasWant(state, 'clock') ? SPOTS.clock.solids : []),
+  },
+  {
+    x: CRATE.x, z: CRATE.z, yaw: CRATE.yaw, far: 60,
+    state: ({ state }) => `${hasWant(state, 'fireworks')}`,
+    build(m, { state }) {
+      if (hasWant(state, 'fireworks')) rocketCrate(m);
+    },
+    solids: ({ state }) => (hasWant(state, 'fireworks') ? SPOTS.fireworks.solids : []),
+  },
 ];
+
+/** Three notes of her own, and the gap after each, seconds. (Sam's four are Sam's: story/story.ts.) */
+const TUNE = [['whistle_short', 0.55], ['whistle_long', 1.2], ['whistle_short', 0]] as const;
 
 /** Seconds the piano's roll lasts, and the least between two of its own accord. */
 const ROLL = 11;
@@ -149,11 +177,19 @@ export class Wants {
   private sat: THREE.Vector3 | null = null;
   private posing = false;
   private pumped = -9;
+  private readonly rockets: Fireworks;
+  private hour = new Date().getHours();
+  private strokes = 0;
+  private stroke = 0;
+  /** What is left of the tune on the whistle: the note to come, and in how long. */
+  private note = -1;
+  private noteT = 0;
+  private readonly noteAt = new THREE.Vector3();
 
   constructor(private readonly g: Game) {
     const it = g.rpg.interact;
     // (here and not beside its declaration: `g` is not there yet when the fields are set)
-    this.pianoAt = this.spot(EAST_X, 75.2, WEST, -3, 0.9, -9.6);
+    this.pianoAt = this.spot(EAST_X, 75.2, WEST, -3, 0.9, BACK + 1.2);
     this.mare = g.horse.body;
     this.major = new Major(g, () => this.offer('horse', 'Reed’s yard'));
     this.pup = new Pup(g, () => this.offer('pup', 'June'));
@@ -168,10 +204,16 @@ export class Wants {
       enabled: () => shown(g.state, getWant('marker')!) && !hasWant(g.state, 'marker'),
       use: () => this.offer('marker', 'A bare grave'),
     });
-    for (const [id, p, who] of [['trough', WATER, 'A stake in the street'], ['count', BOARD, 'A stake in the street']] as const) it.add({
+    for (const [id, p, who] of [['trough', WATER, 'A stake in the street'], ['count', BOARD, 'A stake in the street'], ['clock', CLOCK, 'A stake in the street']] as const) it.add({
       id: `want:${id}`, pos: at(p.x, p.z), radius: 1.9, label: 'The stake', icon: 'town',
       enabled: () => shown(g.state, getWant(id)!) && !hasWant(g.state, id) && !g.horse.mounted,
       use: () => this.offer(id, who),
+    });
+    this.rockets = new Fireworks(g, at(CRATE.x, CRATE.z));
+    it.add({
+      id: 'want:rockets', pos: at(CRATE.x, CRATE.z), radius: 1.7, label: 'Light the fuse', icon: 'fire',
+      enabled: () => hasWant(g.state, 'fireworks') && !this.rockets.going && !g.horse.mounted && g.mobs.inCombat <= 0,
+      use: () => this.rockets.light(),
     });
     it.add({
       id: 'want:pump', pos: at(WATER.x, WATER.z - 1.37, 0.9), radius: 1.6, label: 'Work the pump', icon: 'horseshoe',
@@ -194,6 +236,12 @@ export class Wants {
       enabled: () => hasWant(g.state, 'piano') && this.playing <= 0,
       use: () => this.play(),
     });
+    g.train.tune = (p) => {
+      if (!hasWant(g.state, 'whistle') || g.story?.director.scene) return false;
+      this.noteAt.copy(p);
+      this.note = this.noteT = 0;
+      return true;
+    };
     bus.on('money:changed', ({ delta, total }) => this.paid(delta, total));
   }
 
@@ -262,6 +310,14 @@ export class Wants {
     this.pup.update(dt);
     this.major.update(dt);
     this.rest();
+    this.rockets.update(dt);
+    this.toll(dt);
+    if (this.note >= 0 && (this.noteT -= dt) <= 0) {
+      const [cue, gap] = TUNE[this.note]!;
+      g.sound.cue(cue, this.noteAt);
+      this.noteT = gap;
+      this.note = this.note + 1 < TUNE.length ? this.note + 1 : -1;
+    }
     if (g.state.getFlag(wantFlag('photo')) === 1 && !this.posing && g.mobs.inCombat <= 0) this.pose();
     // (four times a second is soon enough to see something come up or go out of sight)
     if ((this.look -= dt) > 0) return;
@@ -300,6 +356,21 @@ export class Wants {
     was.mesh.castShadow = false;
     was.mesh.receiveShadow = true;
     g.gfx.scene.add(was.mesh);
+  }
+
+  /** The clock strikes the hours for whoever is in the street. */
+  private toll(dt: number): void {
+    const g = this.g;
+    const hour = new Date().getHours();
+    if (hour !== this.hour) {
+      this.hour = hour;
+      const near = Math.hypot(g.player.pos.x - CLOCK.x, g.player.pos.z - CLOCK.z) < 90;
+      if (near && hasWant(g.state, 'clock') && g.mobs.inCombat <= 0 && !g.story?.director.scene) this.strokes = hour % 12 || 12;
+    }
+    if (this.strokes <= 0 || (this.stroke -= dt) > 0) return;
+    this.strokes--;
+    this.stroke = 1.9;
+    g.sound.cue('bell_toll', new THREE.Vector3(CLOCK.x, g.terrain.heightAt(CLOCK.x, CLOCK.z) + 3.4, CLOCK.z), 0.35);
   }
 
   /** Whoever paid stands where it goes up: a step out of it, by the shorter way. */

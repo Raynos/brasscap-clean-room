@@ -60,6 +60,9 @@ describe('the shelves and the Journal', () => {
 
   it('puts nothing on show that is not in the world yet', () => {
     const { p, state } = panel(13, 99999);
+    expect(p.posters()).toBe('');
+    state.setFlag('train_owned', 1);
+    expect(p.posters()).toContain('want-buy" data-arg="whistle"');
     const page = p.journal(null, true);
     for (const x of WANTS) expect(page.list.includes(`want:${x.id}"`), x.id).toBe(!x.soon && !hasWant(state, x.id));
   });

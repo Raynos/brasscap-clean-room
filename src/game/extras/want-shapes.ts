@@ -4,6 +4,8 @@ import { lettered } from '../../chars/strokes';
 import { baulk, face, pane, slab, turned, wire, type V3 } from '../../world/props/joinery';
 import { bench } from '../../world/props/town';
 
+/** White glass with a lamp behind it: its middle and its rim. */
+const LAMP: V3 = [2.1, 1.65, 1.0], GLOW: V3 = [1.25, 0.95, 0.58];
 const BRASS = 0xc9973a;
 
 /** Blue enamel with a dark rim and one chip, coffee in it, standing at the origin with its handle to the right. */
@@ -222,4 +224,55 @@ export function townBoard(m: MeshBuilder, souls: number): void {
     face(m, s > 0 ? eave : [...eave].reverse(), [shade(red, 0.8), shade(red, 0.8), red, red]);
     face(m, (s > 0 ? [...eave].reverse() : eave).map(([x, y, z]): V3 => [x, y - 0.02, z]), shade(post, 0.6));
   }
+}
+
+/** The town clock: an iron column on a stone foot, and a drum with a dial to the north and one to the south. `h`, `min`: what they show. */
+export function townClock(m: MeshBuilder, h: number, min: number): void {
+  const iron = 0x24403a, stone = 0xa8755a, ink = 0x1c1414;
+  slab(m, 0, 0.14, 0, 0.72, 0.36, 0.72, stone, 'xXYzZ', 0.04);
+  turned(m, [[0.24, 0.3], [0.2, 0.42], [0.12, 0.5], [0.1, 1.0], [0.125, 1.04], [0.1, 1.1], [0.085, 2.55], [0.15, 2.66], [0.2, 2.78]], 12, iron, 0.35);
+  // the drum lies on its side, its axis along z
+  const [y, r, d] = [3.36, 0.6, 0.2];
+  const n = 28;
+  const at = (i: number, rr: number, z: number): V3 => [Math.sin((i / n) * Math.PI * 2) * rr, y + Math.cos((i / n) * Math.PI * 2) * rr, z];
+  for (let i = 0; i < n; i++) {
+    face(m, [at(i, r, d), at(i, r, -d), at(i + 1, r, -d), at(i + 1, r, d)], shade(iron, 0.8 + 0.5 * Math.max(0, Math.cos((i / n) * Math.PI * 2))));
+    for (const s of [1, -1]) {
+      const rim: V3[] = [at(i, r, s * d), at(i + 1, r, s * d), at(i + 1, r - 0.07, s * (d + 0.02)), at(i, r - 0.07, s * (d + 0.02))];
+      face(m, s > 0 ? rim.reverse() : rim, BRASS);
+      const dial: V3[] = [[0, y, s * (d + 0.012)], at(i, r - 0.068, s * (d + 0.012)), at(i + 1, r - 0.068, s * (d + 0.012))];
+      // (a lamp behind white glass, brightest in the middle)
+      face(m, s > 0 ? [dial[0]!, dial[2]!, dial[1]!] : dial, s > 0 ? [LAMP, GLOW, GLOW] : [LAMP, GLOW, GLOW]);
+    }
+  }
+  slab(m, 0, y + r + 0.05, 0, 0.3, 0.12, 0.3, iron, 'xXyYzZ', 0.3);
+  turned(m, [[0.12, y + r + 0.1], [0.05, y + r + 0.2], [0.075, y + r + 0.27], [0.02, y + r + 0.36], [0.004, y + r + 0.55]], 10, BRASS, 0.8);
+  for (const s of [1, -1]) {
+    m.push().translate(0, y, 0).rotate(0, s > 0 ? 0 : Math.PI, 0).translate(0, 0, d + 0.02);
+    const mark = (a: number, r0: number, r1: number, w: number, z: number): void => {
+      const [sx, cy] = [Math.sin(a), Math.cos(a)];
+      const p = (rr: number, k: number): V3 => [sx * rr + cy * k, cy * rr - sx * k, z];
+      face(m, [p(r0, w), p(r1, w * 0.7), p(r1, -w * 0.7), p(r0, -w)], ink);
+    };
+    for (let i = 0; i < 12; i++) mark((i / 12) * Math.PI * 2, i % 3 ? 0.43 : 0.38, 0.49, i % 3 ? 0.009 : 0.018, 0);
+    mark(((h % 12) + min / 60) * (Math.PI / 6), -0.07, 0.28, 0.024, 0.006);
+    mark((min / 60) * Math.PI * 2, -0.09, 0.43, 0.016, 0.012);
+    m.pop();
+  }
+}
+
+/** The rocket crate by the board: its lid off, the sticks standing in straw. */
+export function rocketCrate(m: MeshBuilder): void {
+  const wood = 0xb08a58;
+  for (const [x, z, w, d] of [[0, 0.27, 0.62, 0.03], [0, -0.27, 0.62, 0.03], [0.295, 0, 0.03, 0.51], [-0.295, 0, 0.03, 0.51]] as const) slab(m, x, 0.2, z, w, 0.44, d, shade(wood, x ? 0.88 : 1), 'xXyYzZ', 0.04);
+  slab(m, 0, 0.31, 0, 0.56, 0.02, 0.5, 0xd0a850, 'Y');
+  for (let i = 0; i < 9; i++) {
+    const [x, z] = [-0.18 + (i % 3) * 0.18 + 0.02 * ((i * 5) % 3), -0.15 + Math.floor(i / 3) * 0.15];
+    const [tx, tz] = [x * 1.25, z * 1.25];
+    const col = [0xb0342a, 0x2f5f8a, 0xe0c27a][i % 3]!;
+    m.rod([x, 0.2, z], [tx, 0.62 + (i % 2) * 0.05, tz], 0.008, 0.008, 4, 0xcdb48a);
+    m.rod([tx, 0.56 + (i % 2) * 0.05, tz], [tx * 1.08, 0.78 + (i % 2) * 0.05, tz * 1.08], 0.032, 0.032, 7, col, 0.1);
+    m.rod([tx * 1.08, 0.78 + (i % 2) * 0.05, tz * 1.08], [tx * 1.1, 0.86 + (i % 2) * 0.05, tz * 1.1], 0.04, 0.002, 7, shade(col, 0.7), 0.1);
+  }
+  lettered(m, 'Rockets', 0, 0.16, 0.2865, { tall: 0.11, col: 0x6a1a14, most: 0.54 });
 }

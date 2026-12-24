@@ -20,6 +20,8 @@ export interface Want {
   flag?: string;
   /** Over whose counter: it stands at the head of this shop's list. */
   shop?: string;
+  /** Posted on the railway board, beside the car. */
+  board?: true;
   /** Who has it and where, for somebody who is saving. */
   at: string;
   /** What it is, in a line. */
@@ -58,11 +60,11 @@ export const WANTS: readonly Want[] = [
   w('bed', 470, 'mq08', 'A brass bed and a trunk', 'tent', HOUSE, 'A quilt on the one and a good lock on the other. What goes in the trunk stays in it.', 'The bed is made, and the trunk is at its foot.', { needs: 'room', ...SOON }),
   w('wall', 1300, 'mq08', 'A wall for your trophies', 'skull', HOUSE, 'Walnut boards and brass hooks for what you brought down.', 'The wall is up.', { needs: 'room', ...SOON }),
   w('tune', 700, 'mq13', 'A tune of your own', 'star', 'Annie Mackay, Main Street', 'They took the fiddle. A new one, and a tune on it that nobody else has.', 'Annie has your tune.', SOON),
-  w('clock', 1600, 'mq07', 'The town clock', 'watch', 'The stakes on Main Street, by the Mesa House', 'Two dials, lit at dusk. The whole street gets up by it.', 'The clock is running.', SOON),
+  w('clock', 1600, 'mq07', 'The town clock', 'watch', 'The stakes on Main Street, by the Mesa House', 'Two dials with a lamp behind them. It keeps your time, and strikes the hours.', 'The clock is running.'),
   w('horse', 1850, 'mq03', 'Major, the tall black', 'mount', REED, 'White blaze, Company brand. He threw the officer who had him, and is not sure of you.', 'He is yours. He does not know it yet.', LIVERY),
   w('stake', 6000, 'mq08', 'A stake in the bank', 'coin', 'The bank', 'A tenth of the bank. It pays you back a little at a time.', 'Your name is on the glass.', SOON),
-  w('whistle', 2700, 'mq12', 'The whistle, cut to your tune', 'train', 'The railway board', 'Four new pipes. The whole Mesa hears who is home.', 'Listen for her at the bend.', { flag: 'train_owned', ...SOON }),
-  w('fireworks', 1500, 'mq13', 'A sky full of fireworks', 'flag', 'Odalys, Quint Mercantile', 'One crate. One night. The street comes out to look.', 'Look up.', { shop: 'shop_general', ...SOON }),
+  w('whistle', 2700, 'mq12', 'The whistle, cut to your tune', 'train', 'The railway board', 'Four new pipes. The whole Mesa hears who is home.', 'Listen for her at the bend.', { flag: 'train_owned', board: true }),
+  w('fireworks', 1500, 'mq13', 'A sky full of fireworks', 'flag', 'Odalys, Quint Mercantile', 'A crate of rockets, set down by the town board. Light it when you like.', 'The crate is by the town board.', { shop: 'shop_general' }),
 ];
 
 const BY_ID = new Map(WANTS.map((x) => [x.id, x]));

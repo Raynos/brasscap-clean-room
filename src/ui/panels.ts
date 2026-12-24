@@ -565,7 +565,7 @@ export class Panels {
       play: (sfx) => deps.play(sfx),
       flash: (text, bad) => this.flash(text, bad),
       confirm: (title, text, ok, fn) => this.confirm(title, text, ok, fn),
-      render: () => this.render(false),
+      render: () => (this.talk && !this.mode ? this.showStep() : this.render(false)),
       clear: () => (this.shop.sel = null),
       save: () => deps.requestSave?.(),
     });
@@ -2894,7 +2894,8 @@ export class Panels {
         ? `<button type="button" class="poster" data-act="buy-car" data-arg="${i}" ${st.money < stage.price ? 'disabled' : ''}>
           <small>YOUR RAILWAY CAR · ${i + 1} / 5</small>${icon('train')}<strong>${stage.name}</strong>
           <span>${stage.note}</span><span>In hand $${st.money}</span><b>$${stage.price}</b></button>` : '';
-      body = `<div class="dl-card notices">${daily}${car}${jobs || (!daily && !car ? `<p>${esc(s.text)}</p>` : '')}</div>`;
+      const wants = this.wants.posters();
+      body = `<div class="dl-card notices">${daily}${car}${wants}${jobs || (!daily && !car && !wants ? `<p>${esc(s.text)}</p>` : '')}</div>`;
       acts = `<button type="button" class="pb pri grow" data-act="dlgnext">${jobs ? 'Read poster' : 'Done'}</button>`;
       const run = this.deps.payroll?.();
       if (run?.available && this.payrollSheet) {

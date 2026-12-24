@@ -125,6 +125,13 @@ export class WantsPanel {
     };
   }
 
+  /** On the railway board, beside the car: what is sold by nobody but the railway. */
+  posters(): string {
+    const st = this.d.state;
+    return WANTS.filter((x) => x.board && shown(st, x) && !hasWant(st, x.id)).map((x) => `<button type="button" class="poster" data-act="want-buy" data-arg="${x.id}" ${whyNot(st, x) ? 'disabled' : ''}>
+      <small>THE RAILWAY</small>${icon(x.icon)}<strong>${x.name}</strong><span>${x.note}</span><span>In hand $${st.money}</span><b>$${x.price}</b></button>`).join('');
+  }
+
   // ------------------------------------------------------------------ what is pressed
 
   act(a: string, arg: string): boolean {
