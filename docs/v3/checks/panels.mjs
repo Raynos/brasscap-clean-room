@@ -29,8 +29,9 @@ try {
   const m = JSON.parse(await P.eval(`JSON.stringify(Object.fromEntries(performance.getEntriesByType('mark').filter((m) => m.name.startsWith('boot:')).map((m) => [m.name.slice(5), Math.round(m.startTime)])))`));
   console.log(`${screen}, load ${load()}; ready ${m.ready}: ${m.ready - m['warm start']} after the warm start, ${m.ready - m['gpu ready']} after the first picture`);
   const frames = async (a, b) => JSON.parse(await P.eval(`JSON.stringify(__gaps.filter(([t, d]) => t + d > ${a} && t < ${b}).map((g) => g[1]))`)).map(Math.round);
-  const shut = Math.max(...(await frames(quiet, await now())));
-  console.log(`sheets shut: longest ${shut}`);
+  // (its usual long frame, one in twenty: a single stall of the game must not excuse a sheet)
+  const own = (await frames(quiet, await now())).sort((x, y) => x - y), shut = own[Math.floor(own.length * 0.95)] ?? 17;
+  console.log(`sheets shut: one frame in twenty is ${shut} or longer, the longest ${own.at(-1)}`);
   for (const time of ['first', 'second']) {
     for (const [what, code] of [['map', 'KeyM'], ['bags', 'KeyB'], ['rider', 'KeyK'], ['shop', '']]) {
       const a = await now();
