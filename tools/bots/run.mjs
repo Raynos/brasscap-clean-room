@@ -1,8 +1,8 @@
 // The honest bot (player.js) in a browser of its own, with a diary: the same
 // run as player.sh, by the checks' own Chrome (docs/v3/checks/lib/chrome.mjs),
 // so it can be small, muted, and stopped by its PID.
-//   JUDGE_URL=http://127.0.0.1:5365/ node tools/bots/run.mjs [--minutes=240] [--save=file] [--tag=whole] [--screen=small|phone]
-// Without --save it is a new game from the title. In .shots/run/<tag>/: log.txt (what the bot says, the page's
+//   JUDGE_URL=http://127.0.0.1:5365/ node tools/bots/run.mjs [--minutes=240] [--save=file] [--tag=whole] [--screen=small|phone] [--also=sq_old_thunder]
+// --also: side quests to do after the thirteenth. Without --save it is a new game from the title. In .shots/run/<tag>/: log.txt (what the bot says, the page's
 // own console, everything new a player met), <step>.json (the game's save at each new step), stall-*.jpg.
 // At the end: a table of the quests, and every gap over a minute with nothing new in it.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -63,7 +63,8 @@ async function sum() {
 /** Into the game: from the title, or from a save. */
 async function begin(save) {
   if (B) await B.close().catch(() => {});
-  B = await launch();
+  // (nobody presses a real key here: without this the browser keeps the sound back and complains of it every second)
+  B = await launch({ flags: ['--autoplay-policy=no-user-gesture-required'] });
   P = await B.page({ screen, clock: false });
   conTold = 0;
   if (save) {
@@ -75,6 +76,7 @@ async function begin(save) {
   say(`== ${new Date().toLocaleString('sv')} ${save ?? 'a new game'} on ${await (await fetch(BASE + '__dist')).text()}, browser ${B.pid}`);
   if (P.touch) await P.eval(THUMBS);
   await P.eval(DIARY + ', 1').catch(() => P.eval(DIARY));
+  await P.eval(`window.__plo = ${JSON.stringify({ also: arg('also', '').split(',').filter(Boolean) })}, 1`);
   await P.eval(BOT);
   begun = secs();
 }
@@ -82,6 +84,7 @@ async function begin(save) {
 const LOOK = `(() => { const p = JSON.parse(__pl.poll()); p.fresh = __new.splice(0); p.stalled = __pl.stalls.reduce((n, s) => n + s.times, 0); if (window.__plk !== p.now) { window.__plk = p.now; __bc.game.rpg.saveNow(); p.save = localStorage.getItem('brasscap.save.v2'); } p.frames = __bc.game.frames; return JSON.stringify(p); })()`;
 
 await begin(arg('save', null));
+const heard = new Map();
 let was, lost = 0, still = { at: [0, 0, 0], t: 0, told: false }, shots = 0, polled = 0;
 while (Date.now() < END) {
   await sleep(1500);
@@ -100,7 +103,11 @@ while (Date.now() < END) {
   const t = secs();
   for (const l of v.out) say(`${t.toFixed(0).padStart(6)} |${l}`);
   for (const w of v.fresh) { news.push([t, w]); say(`${t.toFixed(0).padStart(6)} |            new: ${w}`); }
-  for (const l of P.lines.slice(conTold)) say(`${t.toFixed(0).padStart(6)} |CONSOLE ${l}`);
+  for (const l of P.lines.slice(conTold)) {
+    const n = (heard.get(l) ?? 0) + 1;
+    heard.set(l, n);
+    if (n === 1 || n === 10 || n % 100 === 0) say(`${t.toFixed(0).padStart(6)} |CONSOLE ${n > 1 ? `(${n} times) ` : ''}${l}`);
+  }
   conTold = P.lines.length;
   if (v.save && v.now) for (const n of [v.now, 'last']) writeFileSync(join(DIR, n + '.json'), v.save);
   // stood on one spot for half a minute: a picture of it, and what it is about
