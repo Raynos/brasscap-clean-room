@@ -25,6 +25,27 @@ export interface Manner {
 }
 
 const sad = { ...MOODS.sad! };
+/** What is in a face when it says it, eyes open to the lens; and it stays there a while. */
+const SAYS = {
+  proud: { wide: 0.3, browOutL: 0.35, browOutR: 0.35, press: 0.12, smileL: 0.1, smileR: 0.1 },
+  tired: { wide: 0.22, browUp: 0.45, frown: 0.2 },
+  tears: { wide: 0.3, browUp: 0.95, frown: 0.45, press: 0.3 },
+  glad: { wide: 0.25, browUp: 0.35, smileL: 0.7, smileR: 0.65 },
+} as const satisfies Record<string, Record<string, number>>;
+/** Whose is which. */
+const FACE: Readonly<Record<string, keyof typeof SAYS>> = {
+  'Nettie Boone': 'proud', 'Lupe Arriaga': 'tears', 'Josiah Pell': 'proud', 'Ruth Ann Tully': 'tired', 'Mateo Vega': 'glad', 'Wen Li': 'proud', 'Patrick Shea': 'tired',
+  'Clara Voss': 'tears', 'Annie Mackay': 'glad', 'Big Otto Kranz': 'glad', 'Kit Yarrow': 'tears', 'Wilhelmina Fry': 'proud', 'Old Pete Lasker': 'tired', 'Bridget Noonan': 'glad', 'Will Sorley': 'tears',
+};
+const OPEN = { wide: 0.12 } as const;
+
+/** What is in somebody's face `said` seconds after their answer. */
+export function faceOf(name: string, said: number): Record<string, number> {
+  if (said < -0.55) return { ...OPEN, ...MANNERS[name]?.mood };
+  const f = SAYS[FACE[name] ?? 'tired'];
+  if (said > 0.75) return f;
+  return { ...f, jaw: 0.24 * Math.max(0, 1 - Math.abs(said - 0.32) / 0.3) };
+}
 export const MANNERS: Readonly<Record<string, Manner>> = {
   // (the lye is still on them)
   'Nettie Boone': { l: [0.05, -0.3, 0.27], r: [-0.04, -0.28, 0.3], move: 'rub', look: [0, -0.32], mood: MOODS.hard },

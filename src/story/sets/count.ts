@@ -25,7 +25,7 @@ import { Steam } from '../props/steam';
 import { callAt, CALLS, COUNT, type Call } from '../roll';
 import { scriptLine } from '../script';
 import { feel, fingerOn } from './pose';
-import { doffed, looks, manner, MANNERS, stands } from './manner';
+import { doffed, faceOf, looks, manner, MANNERS, stands } from './manner';
 import { lensAt, placeOf, ROW, SATO_AT } from './row';
 import { SceneSet } from './set';
 
@@ -43,6 +43,9 @@ const LOT = 4;
 
 const LIVING = CALLS.filter((c) => !c.who.dead && c.t < COUNT.sam);
 const CREW = CALLS.filter((c) => c.who.dead);
+/** The faces of those who are not heard: eyes open. */
+const OPEN = { wide: 0.12 };
+const GLAD = { wide: 0.15, smileL: 0.45, smileR: 0.4, browUp: 0.2 };
 const _v = new THREE.Vector3();
 const _w = new THREE.Vector3();
 const _m = new THREE.Matrix4();
@@ -262,6 +265,7 @@ export class CountSet extends SceneSet {
     this.lens.rotateY(0.34 * open);
     this.lens.updateWorldMatrix(true, false);
     const alone = t >= sam && t < more;
+    const { call } = callAt(t);
     for (const w of this.answers) {
       const s = t - w.c.t;
       const said = s - w.c.answer!.at;
@@ -273,16 +277,16 @@ export class CountSet extends SceneSet {
       w.a.root.visible = Math.abs(placeOf(CALLS.indexOf(w.c)) - z) < 7 || t < first || t >= you;
       const m = MANNERS[w.c.who.name];
       const own = looks(said);
-      const mouth = Math.max(0, 1 - Math.abs(said - 0.32) / 0.3);
-      const mood = own > 0.5 ? m?.mood ?? MOODS.plain! : said < 0.7 ? { browUp: 0.35, jaw: 0.22 * mouth } : MOODS.warm!;
       if (m?.hat && w.a.root.visible) this.on(w.a, m.hat, doffed(m.hat, said));
       w.hands(manner(m, said), t);
-      // (their eyes are on whatever is theirs, then on the book, and a moment on whoever is looking)
-      const yaw2 = (m?.look?.[0] ?? 0) * own;
+      // their eyes are on whatever is theirs; then they lift them to whoever is looking, to say it; then to the next who is called
+      const to = Math.atan2(z - placeOf(CALLS.indexOf(w.c)), 2.4) * ease(said, -0.7, -0.15) * (1 - ease(said, 1.6, 2.6));
+      const next = call && !call.who.dead && said > 1.6 ? 0.5 * ease(said, 1.8, 2.8) * Math.atan2(placeOf(CALLS.indexOf(call)) - placeOf(CALLS.indexOf(w.c)), 1.2) : 0;
+      const yaw2 = (m?.look?.[0] ?? 0) * own + to + next;
       const pitch = (m?.look?.[1] ?? -0.08) * own;
       w.a.anim.lookYaw = yaw2;
       w.a.anim.lookPitch = pitch;
-      feel(w.a.human, mood, [yaw2 * 0.4 + 0.1 * Math.sin(t * 0.5 + w.c.t), pitch * 0.4]);
+      feel(w.a.human, faceOf(w.c.who.name, said), [yaw2 * 0.25 + 0.06 * Math.sin(t * 0.5 + w.c.t), pitch * 0.4]);
     }
     this.people(t, z);
     if (t > dead - 12 && t < sam + 1) this.flicker(t);
@@ -379,7 +383,7 @@ export class CountSet extends SceneSet {
         const named = s > -0.2 && s < c.secs + 0.5;
         a!.anim.lookYaw = named ? 0 : to * 0.62 * heed + glance;
         a!.anim.lookPitch = at === null && t > COUNT.dead ? -0.3 : named ? 0.08 : -0.06 - 0.22 * (n % 3 === 0 ? 1 - heed : 0);
-        feel(a!.human, named ? { browUp: 0.3 } : n % 5 === 0 ? MOODS.sad! : heed > 0.5 && n % 3 === 1 ? MOODS.warm! : MOODS.plain!, [a!.anim.lookYaw * 0.3, 0]);
+        feel(a!.human, named ? { browUp: 0.3 } : n % 5 === 0 ? MOODS.sad! : heed > 0.5 && n % 3 === 1 ? GLAD : OPEN, [a!.anim.lookYaw * 0.3, 0]);
       });
     }
   }

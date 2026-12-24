@@ -26,7 +26,7 @@ const QUIET = 2.5;
 /** His name, and "Here." */
 const SAM = 5.2;
 /** The first name: Ada has opened the book, and looked up once. */
-const FIRST = 6.4;
+const FIRST = 7.6;
 
 /** Who answers aloud, and in whose voice (script.ts, 99). */
 const ANSWERS: Readonly<Record<string, string>> = {
