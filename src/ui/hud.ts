@@ -5,7 +5,6 @@ import { bus } from '../core/events';
 import { hudShow, type HudShow } from './quiet-logic';
 import { MoveBar } from './moves';
 import { getSkill } from '../game/data/skills';
-import { levelGave } from './level-card';
 import { Messages, TOAST_HOLD, type Banner } from './messages-logic';
 import { clearDamage, fightBand } from './fight-labels';
 import { GunGuide, LegTurn, openingTurn } from './gun-guide';
@@ -410,17 +409,6 @@ export class Hud {
     const card = { title, sub, now, soft, level };
     if (this.game?.player.mode === 'dead' && !level && !soft) this.messages.fall(card);
     else this.messages.banner(card);
-  }
-
-  private levels = { at: -1, from: 0 };
-  /** Level `level`, and what it gave (level-card.ts). One payout can cross several: the last is the one shown,
-   * and it counts from the first. */
-  levelUp(level: number): void {
-    const g = this.game!;
-    if (this.levels.at !== g.frames) this.levels = { at: g.frames, from: level - 1 };
-    const keys = this.layoutKind === 'desktop' && input.device !== 'pad';
-    const { sub, short } = levelGave(g.state.save, this.levels.from, level, (id) => g.rpg.quests.view(id)?.state === 'available', keys);
-    this.messages.banner({ title: `Level ${level}`, sub, short, now: true, level: true });
   }
 
   /**

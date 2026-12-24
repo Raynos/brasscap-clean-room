@@ -2,7 +2,7 @@
 // moment it is useful (the first steps, the first fight, the first time the
 // health runs low, the first gun). A line leaves as soon as the drifter has
 // done the thing, or after a few seconds. Flags `coach:<id>` keep them from
-// coming back, and what the save shows done already is never taught. Styles: extras/extras.css (.coach).
+// coming back. Styles: extras/extras.css (.coach).
 //
 // A lesson is one of the things the HUD says (ui/messages-logic.ts): it
 // speaks only into quiet, and gives way to a banner or a line that waits. A
@@ -11,7 +11,6 @@
 import { bus } from '../core/events';
 import { input, type Device } from '../input';
 import { hintDevice } from '../ui/hint-device';
-import { tried } from '../ui/moves-logic';
 import { getEnemy } from './data/enemies';
 import type { Game, System } from './game';
 
@@ -22,16 +21,10 @@ interface Lesson {
   keys: string;
   /** Time to speak? */
   when: (g: Game, c: Coach) => boolean;
-  /** Done before, in this save: there is nothing to teach. (`tried` is what the glass has counted; a save from
-   * before it counted is judged by how far its story has come.) */
-  known: (g: Game) => boolean;
   /** Learned: take the line down early. */
   done?: (g: Game, c: Coach) => boolean;
   secs?: number;
 }
-
-const did = (g: Game, ...ids: string[]): boolean => ids.some((id) => tried(g.state.save.flags, id));
-const past = (g: Game, quest: string): boolean => g.state.save.quests[quest]?.state === 'done';
 
 const near = (g: Game, r: number): boolean => {
   const p = g.player.pos;
@@ -47,7 +40,6 @@ export const LESSONS: Lesson[] = [
     id: 'move',
     touch: 'Left thumb walks. Right thumb looks around.',
     keys: 'W A S D to walk, the mouse to look, Shift to run.',
-    known: (g) => did(g, 'walk') || !!g.state.getFlag('script:scene:river') || past(g, 'mq01'),
     when: (g, c) => c.age > 2.5 && g.state.level === 1 && c.walked < 3,
     done: (_g, c) => c.walked > 8,
     secs: 9,
@@ -56,7 +48,6 @@ export const LESSONS: Lesson[] = [
     id: 'fight',
     touch: 'Tap the blade to strike.',
     keys: 'Click to strike. C rolls you clear when a blow winds up.',
-    known: (g) => (did(g, 'attack', 'fire') && did(g, 'dodge')) || past(g, 'mq01'),
     when: (g) => g.combat.stance === 'melee' && g.mobs.list.some(m => !m.dead &&
       Math.hypot(m.wpos.x - g.player.pos.x, m.wpos.y - g.player.pos.y, m.wpos.z - g.player.pos.z) < 12),
     secs: 7,
@@ -66,7 +57,6 @@ export const LESSONS: Lesson[] = [
     id: 'underfire',
     touch: 'Under fire, keep moving. A gunman shoots wide of a running mark, and wider of a roll.',
     keys: 'Under fire, keep moving. A gunman shoots wide of a running mark, and wider of a roll.',
-    known: (g) => past(g, 'mq05'),
     when: (_g, c) => c.shotStill >= 3 && c.age - c.shotAt < 10,
     secs: 8,
   },
@@ -74,7 +64,6 @@ export const LESSONS: Lesson[] = [
     id: 'tonic',
     touch: 'Hurt: tap the bottle to drink a tonic.',
     keys: 'Hurt: H drinks a tonic.',
-    known: (g) => did(g, 'heal') || past(g, 'mq03'),
     when: (g) => !g.state.dead && g.state.hp < g.state.maxHp * 0.45 && !!g.state.bestTonic(),
     done: (g) => g.state.hp > g.state.maxHp * 0.6 || !g.state.bestTonic(),
     secs: 8,
@@ -83,7 +72,6 @@ export const LESSONS: Lesson[] = [
     id: 'gun',
     touch: 'You have a gun. Press the wheel and slide up to draw it.',
     keys: 'You have a gun. X draws it, click to fire, R to reload. Right-click aims, and again to stop.',
-    known: (g) => did(g, 'fire') || past(g, 'mq03'),
     when: (g) => g.combat.stance === 'melee' && !!g.state.weapon('ranged') && !near(g, 14),
     done: (g) => g.combat.stance === 'gun',
     secs: 9,
@@ -92,7 +80,6 @@ export const LESSONS: Lesson[] = [
     id: 'map',
     touch: 'Tap the round map for the whole mesa, your bags and everything else.',
     keys: 'M opens the map of the whole mesa and where the work is.',
-    known: (g) => did(g, 'map') || past(g, 'mq03'),
     when: (g, c) => c.age > 40 && g.state.level >= 2 && !mapHidden(g) && !near(g, 20),
     done: mapHidden,
     secs: 7,
@@ -180,7 +167,7 @@ export class Coach implements System {
         this.rest = 4;
         return;
       }
-      if (busy || this.left <= 0 || this.now.done?.(g, this) || this.now.known(g)) {
+      if (busy || this.left <= 0 || this.now.done?.(g, this)) {
         this.show(null);
         msg.hintEnd();
         // a breath between lessons
@@ -194,7 +181,7 @@ export class Coach implements System {
     if (busy || this.rest > 0 || this.checkT > 0 || this.age < 3) return;
     this.checkT = 0.5;
     for (const l of LESSONS) {
-      if (g.state.getFlag(`coach:${l.id}`) || l.known(g) || !l.when(g, this)) continue;
+      if (g.state.getFlag(`coach:${l.id}`) || !l.when(g, this)) continue;
       // one thing said at a time: the lesson waits for quiet
       if (!g.hud.messages.hintStart()) return;
       g.state.setFlag(`coach:${l.id}`, 1);

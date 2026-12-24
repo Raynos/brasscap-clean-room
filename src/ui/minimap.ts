@@ -6,11 +6,9 @@ import { hash2, noise2 } from '../core/noise';
 import type { SaveData } from '../game/defs';
 import { openFlag, siteByPoi } from '../game/extras/rail-sites';
 import type { Waypoint } from '../game/quests/types';
-import { trackPath } from '../world/layout';
 import { POIS, type PoiKind } from '../world/pois';
 import { doors, fitScale, hasCut, inkGround, northScale, level, localLevel, placeLevel, sameFloor, seeTrain, Survey, trail, workings, type Layer } from './map/survey';
 import type { Route } from './map/route';
-import { placeNames, type Box, type Name } from './map/names';
 import { icon } from './icons';
 import { stamp } from './stamp';
 import { PIN_GLYPHS, type MapPin, type PinKind } from './mappins';
@@ -129,19 +127,6 @@ export function poiGlyph(m: { kind: PoiKind; travel: boolean }): string {
   return m.travel ? 'horseshoe' : KIND_GLYPH[m.kind];
 }
 
-/** The line, every four metres: names keep off it where they have the choice. */
-let railPoints: [number, number][] | undefined;
-function railway(): [number, number][] {
-  if (railPoints) return railPoints;
-  const rail = trackPath();
-  railPoints = [];
-  for (let d = 0; d < rail.length; d += 4) {
-    const [x, , z] = rail.at(d);
-    railPoints.push([x, z]);
-  }
-  return railPoints;
-}
-
 /** Shops crowd the town; only show them zoomed in. */
 function visibleAt(m: MapMark, scale: number): boolean {
   if (m.kind === 'shop') return m.named && scale >= 2.4;
@@ -214,10 +199,8 @@ export class MapRenderer {
   private glyphs = new Map<string, Glyph>();
   private vignette: CanvasGradient | null = null;
   private vignetteSize = 0;
-  /** What no name may lie on, and the names put down, this draw (the tests read them). */
-  readonly solid: Box[] = [];
-  readonly named: { id: string; x: number; y: number; w: number }[] = [];
-  private readonly widths = new Map<string, number>();
+  /** Label boxes placed this draw (x0, y0, x1, y1). */
+  private boxes = new Float32Array(4 * 160);
   /** Quest pins kept this draw (x, y). */
   private kept = new Float32Array(2 * 48);
 
@@ -779,9 +762,7 @@ export class MapRenderer {
 
     const pois = view.pois;
     const k = Math.max(0.85, Math.min(1.25, 0.8 + s * 0.12));
-    const solid = this.solid;
-    solid.length = 0;
-    const round = (x: number, y: number, r: number) => solid.push({ x0: x - r, y0: y - r, x1: x + r, y1: y + r });
+    let nb = 0;
     // marks first (labels after, so glyphs never hide text)
     for (let i = 0; i < pois.length; i++) {
       const m = pois[i]!;
@@ -797,8 +778,6 @@ export class MapRenderer {
         c.stroke();
       }
       this.mark(c, m, x, y, k);
-      // (a disc's corners are empty: names may come that near)
-      round(x, y, m.named || !hasCut(m.id) ? glyphRadius(m) * k * 0.9 + 1 : 6);
     }
 
     // pins: finds and foes under, then pastimes, then who has work. Quest
@@ -813,7 +792,6 @@ export class MapRenderer {
         const y = oy + p.z * ns;
         if (x < -30 || y < -30 || x > w + 30 || y > h + 30) continue;
         this.pin(c, p, x, y, k, p.id === view.selected);
-        round(x, y, pinRadius(p) * k * 0.9 + 1);
       }
       // best first (the list ends with hand-ins), so a "?" beats a "!" in a crowd
       for (let i = pins.length - 1; i >= 0; i--) {
@@ -837,19 +815,16 @@ export class MapRenderer {
           nk++;
         }
         this.questPin(c, p.kind, x, y, k, p.id === view.selected);
-        round(x, y - PIN_RISE * k, PIN_HEAD * k);
       }
     }
 
-    if (view.locomotive && (layer === 'All' || layer === 'Floor')) {
-      this.engine(c, view.locomotive, ox, oy, s, 11, ns);
-      round(ox + view.locomotive.pos.x * s, oy + view.locomotive.pos.z * ns, 12);
-    }
+    if (view.locomotive && (layer === 'All' || layer === 'Floor')) this.engine(c, view.locomotive, ox, oy, s, 11, ns);
     const wps = view.waypoints;
     const p = view.player;
     const px = ox + p.pos.x * s, py = oy + p.pos.z * ns;
     let slip: ReturnType<typeof goalSlip> | undefined;
-    round(px, py, 15);
+    this.boxes.set([px - 17, py - 17, px + 17, py + 17]);
+    nb++;
     c.font = WP_FONT;
     c.textAlign = 'center';
     c.textBaseline = 'top';
@@ -859,7 +834,6 @@ export class MapRenderer {
       const y = oy + wp.z * ns;
       if (i || x < 0 || x > w || y < 0 || y > h) {
         this.diamond(c, x, y, i ? 9 : 11);
-        round(x, y, 9);
         continue;
       }
       const pin = goalSlip(x, y, px, py, w, h, Math.min(w - 36, c.measureText(wp.label).width + 20));
@@ -868,50 +842,70 @@ export class MapRenderer {
         c.strokeStyle = INK; c.lineWidth = 1.5; c.stroke();
       }
       this.diamond(c, pin.x, pin.y, 11);
-      round(pin.x, pin.y, 12);
+      this.boxes.set([pin.x-12,pin.y-13,pin.x+12,pin.y+13], nb++ * 4);
       if (w <= h && !view.selected) {
         slip = pin;
-        solid.push({ x0: pin.left - 5, y0: pin.top - 5, x1: pin.left + pin.width + 5, y1: pin.top + 32 });
+        this.boxes.set([pin.left-5,pin.top-5,pin.left+pin.width+5,pin.top+32], nb++ * 4);
       }
     }
 
-    // the names, each where it lies on nothing (map/names.ts): the chosen place first, then where one can
-    // ride to, then the ways in and out, then the rest; of two alike the nearer
-    if (view.corner) {
-      const { w: cw, h: ch, bottom } = view.corner;
-      solid.push({ x0: w - cw, y0: bottom ? h - ch : 0, x1: w, y1: bottom ? h : ch });
-      // (at a desk the line about the wheel and the mouse, on a phone the legend's button)
-      solid.push(bottom ? { x0: 0, y0: h - 64, x1: 116, y1: h } : { x0: 0, y0: h - 45, x1: 312, y1: h });
-    }
-    const shown: MapMark[] = [], names: Name[] = [];
-    for (const m of pois) {
-      if (!m.named || !visibleAt(m, s)) continue;
-      const rank = m.id === view.selected ? 0 : m.kind === 'town' ? 1 : m.travel ? 2 : m.kind === 'trailhead' || m.kind === 'dungeon' ? 3 : 4;
-      if (rank === 4 && s < 1.25) continue;
-      const x = ox + m.x * s;
-      const y = oy + m.z * ns;
-      if (x < -30 || y < -30 || x > w + 30 || y > h + 30) continue;
-      shown.push(m);
-      names.push({ x, y, r: glyphRadius(m) * k, w: this.width(c, m), rank, far: Math.hypot(x - px, y - py) });
-    }
-    const lines: number[] = [];
-    if (layer === 'All' || layer === 'Floor') for (const [x, z] of railway()) lines.push(ox + x * s, oy + z * ns);
-    if (view.route && (layer === 'All' || view.selected || view.waypoints.length)) for (const p of view.route.pts) lines.push(ox + p.x * s, oy + p.z * ns);
-    this.named.length = 0;
+    // labels, decluttered: selected and travel points first, then the rest
+    const cw = view.corner ? w - view.corner.w : w;
+    const ch = view.corner ? view.corner.h : 0;
     c.textAlign = 'left';
     c.textBaseline = 'middle';
     c.lineJoin = 'round';
-    placeNames(names, solid, lines, w, h).forEach((at, i) => {
-      if (!at) return;
-      const m = shown[i]!;
-      this.named.push({ id: m.id, x: at.x, y: at.y, w: names[i]!.w });
-      c.font = m.kind === 'town' ? LABEL_FONT_BIG : LABEL_FONT;
-      c.strokeStyle = '#ffebbe';
-      c.lineWidth = 3.5;
-      c.strokeText(m.name, at.x, at.y + 0.5);
-      c.fillStyle = m.id === view.selected ? '#851e10' : INK;
-      c.fillText(m.name, at.x, at.y + 0.5);
-    });
+    for (let pass = 0; pass < 3; pass++) {
+      for (let i = 0; i < pois.length; i++) {
+        const m = pois[i]!;
+        if (!m.named || !visibleAt(m, s)) continue;
+        const pri = m.id === view.selected ? 0 : m.travel || m.kind === 'town' ? 1 : 2;
+        if (pri !== pass) continue;
+        if (pass === 2 && s < 1.25 && m.kind !== 'trailhead' && m.kind !== 'dungeon') continue;
+        const x = ox + m.x * s;
+        const y = oy + m.z * ns;
+        if (x < -200 || y < -30 || x > w + 30 || y > h + 30) continue;
+        const big = m.kind === 'town';
+        c.font = big ? LABEL_FONT_BIG : LABEL_FONT;
+        const tw = c.measureText(m.name).width;
+        const r = glyphRadius(m) * k;
+        let lx = x + r + 5;
+        const edge = (view.corner?.bottom ? y > h - ch - 9 : y < ch + 9) ? cw : w;
+        if (lx + tw > edge - 4 && x - r - 5 - tw > 4) lx = x - r - 5 - tw;
+        if (view.corner && !view.corner.bottom && y > h - 45 && lx < 312) continue;
+        if (lx < 3 || lx + tw > edge - 3 || y < 11 || y > h - 11) continue;
+        const x0 = lx - 4;
+        const x1 = lx + tw + 4;
+        let ly = y;
+        let hit = true;
+        for (const dy of [0, 24, -24]) {
+          ly = y + dy;
+          hit = ly < 11 || ly > h - 11;
+          for (let b = 0; b < nb && !hit; b++) {
+            const o = b * 4;
+            const bx = this.boxes;
+            if (x0 < bx[o + 2]! && x1 > bx[o]! && ly - 11 < bx[o + 3]! && ly + 11 > bx[o + 1]!) hit = true;
+          }
+          if (!hit) break;
+        }
+        if (hit) continue;
+        const y0 = ly - 11;
+        const y1 = ly + 11;
+        if (nb < 160) {
+          const o = nb * 4;
+          this.boxes[o] = x0;
+          this.boxes[o + 1] = y0;
+          this.boxes[o + 2] = x1;
+          this.boxes[o + 3] = y1;
+          nb++;
+        }
+        c.strokeStyle = '#ffebbe';
+        c.lineWidth = 3.5;
+        c.strokeText(m.name, lx, ly + 0.5);
+        c.fillStyle = m.id === view.selected ? '#851e10' : INK;
+        c.fillText(m.name, lx, ly + 0.5);
+      }
+    }
 
     // Ink on a slip of laid paper, tied to its diamond.
     c.font = WP_FONT;
@@ -929,16 +923,6 @@ export class MapRenderer {
     }
 
     this.arrow(c, px, py, Math.atan2(Math.sin(p.yaw)*s,Math.cos(p.yaw)*ns), 13, true);
-  }
-
-  /** A name's width in its own letters, measured once. */
-  private width(c: CanvasRenderingContext2D, m: MapMark): number {
-    let w = this.widths.get(m.name);
-    if (w === undefined) {
-      c.font = m.kind === 'town' ? LABEL_FONT_BIG : LABEL_FONT;
-      this.widths.set(m.name, (w = c.measureText(m.name).width));
-    }
-    return w;
   }
 
   /** The place or pin under a tap at CSS px (sx, sy), or null. A pin wins a tie: it is drawn on top. */

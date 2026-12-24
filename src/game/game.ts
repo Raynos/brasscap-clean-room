@@ -527,7 +527,7 @@ export class Game {
     bus.on('player:roll', () => g.vfx.dust(feet.copy(g.player.pos), 1.6, undefined, g.player.forward, 'dodge'));
     bus.on('player:jump', () => g.vfx.dust(feet.copy(g.player.pos), 0.6));
     bus.on('player:levelup', ({ level }) => {
-      g.hud.levelUp(level);
+      g.hud.showBanner(`Level ${level}`, 'You feel the mesa give a little', true);
       // XP arrives on the killing blow, one tick before the director takes
       // the roof. Leave the reward intact without a ring across the shot.
       if (g.state.sceneHeld || g.story.director.filming || g.queen.mob?.dead) return;

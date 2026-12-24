@@ -148,9 +148,9 @@ describe('one queue for what the HUD says', () => {
   it('folds what lands in one breath: a level into its quest, a second quest into a line', () => {
     const m = new Messages();
     m.banner({ title: 'End of the Line', sub: 'Quest complete' });
-    m.banner({ title: 'Level 2', sub: '+11 health · new work offered: J', short: '+11 health', now: true, level: true });
+    m.banner({ title: 'Level 2', sub: 'You feel the mesa give a little', now: true, level: true });
     m.banner({ title: 'A Dollar a Day', sub: 'Main quest accepted' });
-    expect(run(m, 12)).toEqual(['b:End of the Line / Quest complete · Level 2, +11 health', 't:A Dollar a Day: main quest accepted']);
+    expect(run(m, 12)).toEqual(['b:End of the Line / Quest complete · Level 2', 't:A Dollar a Day: main quest accepted']);
     expect(m.banners).toBe(1);
   });
 

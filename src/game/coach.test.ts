@@ -24,7 +24,7 @@ describe('coach lines follow the device in hand', () => {
     let aboard = true;
     const g = {cam:{},player:{pos:{x:1,z:1}},rpg:{panels:{}},mobs:{list:[]},
       rides:{lifts:[{riding:false,aboard:()=>aboard}]},combat:{stance:'melee'},
-      state:{level:4,save:{flags:{},quests:{}},weapon:()=>true,getFlag:(key:string)=>key!=='coach:gun',setFlag() {}},
+      state:{level:4,weapon:()=>true,getFlag:(key:string)=>key!=='coach:gun',setFlag() {}},
       hud:{root:{classList:{contains:()=>false}},messages:{hintStart:()=>true}}} as unknown as Game;
     const coach = new Coach(g);
     coach.update(5);
@@ -49,36 +49,5 @@ describe('coach lines follow the device in hand', () => {
   it('desktop aim is taught as a toggle, not a hold', () => {
     expect(gun.keys).not.toMatch(/\bhold\b/i);
     expect(gun.keys).toMatch(/right-click/i);
-  });
-});
-
-describe('only what has not been done yet is taught', () => {
-  const at = (flags: Record<string, number>, quests: Record<string, { state: string }> = {}) => ({
-    state: { save: { flags, quests }, getFlag: (k: string) => flags[k] },
-  }) as unknown as Game;
-  const taught = (g: Game) => LESSONS.filter((l) => !l.known(g)).map((l) => l.id);
-
-  it('a new drifter is taught everything', () => {
-    expect(taught(at({}))).toEqual(LESSONS.map((l) => l.id));
-  });
-
-  it('a game loaded at the Halt, the train fight behind it, does not say how to walk (judge, release 2, U11)', () => {
-    expect(taught(at({ 'script:opening:hand': 1, 'script:scene:river': 1, 'coach:fight': 1 }, { mq01: { state: 'active' } }))).not.toContain('move');
-  });
-
-  it('what was done by hand is not taught: a step, a blow and a roll, a drink, a shot, the map', () => {
-    expect(taught(at({ 'move:walk': 1 }))).not.toContain('move');
-    expect(taught(at({ 'move:attack': 1 }))).toContain('fight');
-    expect(taught(at({ 'move:attack': 1, 'move:dodge': 2 }))).not.toContain('fight');
-    expect(taught(at({ 'move:heal': 1 }))).not.toContain('tonic');
-    expect(taught(at({ 'move:fire': 3 }))).not.toContain('gun');
-    expect(taught(at({ 'move:map': 1 }))).not.toContain('map');
-    // (named on the bar and never used is not done)
-    expect(taught(at({ 'move:heal': 30 }))).toContain('tonic');
-  });
-
-  it('a save far into the story, kept before anything was counted, is taught nothing', () => {
-    const done = Object.fromEntries(['mq01', 'mq02', 'mq03', 'mq04', 'mq05'].map((q) => [q, { state: 'done' }]));
-    expect(taught(at({}, done))).toEqual([]);
   });
 });
