@@ -3,6 +3,7 @@
 // dialogue is a separate bottom sheet over the game. #ui's layout class
 // (portrait | landscape | desktop) decides the arrangement.
 
+import { strips } from './ways';
 import { stepsShown } from './quest-steps';
 import './panels.css';
 import './signs.css';
@@ -623,9 +624,8 @@ export class Panels {
     const p = deps.player;
     this.view = { cx: p.pos.x, cz: p.pos.z, scale: 1, dpr: 1, player: p, pois: this.marks, waypoints: this.wps, pins: this.pins, selected: null, corner: { w: 64, h: 170 } };
     this.bindMap();
-    // (the sheet's two pictures are fetched and cut out in a quiet moment, not when it is first opened)
-    const fetchSheet = (): void => this.map.survey.load(() => { this.mapDirty = true; });
-    setTimeout(() => (window.requestIdleCallback ? window.requestIdleCallback(fetchSheet, { timeout: 5000 }) : fetchSheet()), 9000);
+    // (its pictures are here for the rehearsal: 90 KB, unpacked and cut out beside the game)
+    this.map.survey.load(() => { this.mapDirty = true; });
 
     // A chat or inventory event must never replace a button between
     // pointerdown and click. Release before click, after this event task.
@@ -700,50 +700,83 @@ export class Panels {
     this.show(was === null);
   }
 
+  private curtain = Infinity;
+  /** The game is ready: the rehearsal has this long left, ms. */
+  hurry(ms: number): void {
+    this.curtain = Math.min(this.curtain, performance.now() + ms);
+  }
+
   /**
-   * Every sheet painted once behind the loading screen, `cover`. The browser writes itself a program for each new way of
-   * painting (a rounded corner, a soft shadow, the blur behind the sheet), and the first opening of the map waited 200 to
-   * 600 ms for them, that of the bags 200 more.
+   * Every sheet painted behind the loading screen, `cover`. The browser writes itself a program for each new way of
+   * painting (a rounded corner, a soft shadow, a sheet half faded in), and the first opening of each sheet waited 200 to
+   * 300 ms for one or two of them. So each is held halfway in, and then all the way, as it will be seen.
+   * `portrait` puts the rider on theirs.
    */
-  async rehearse(cover: HTMLElement, most = 1500): Promise<void> {
-    if (!cover.isConnected || cover.classList.contains('front') || this.isOpen) return;
-    const end = performance.now() + most;
+  async rehearse(cover: HTMLElement, portrait?: (canvas: HTMLCanvasElement) => { draw(dt: number): void; dispose(): void; readonly ready: boolean }): Promise<void> {
+    if (!cover.isConnected || cover.classList.contains('front') || this.isOpen || document.hidden) return;
+    this.curtain = performance.now() + 4000;
     const painted = () => new Promise<void>((r) => {
-      const late = setTimeout(r, 400); // (a page nobody looks at paints nothing)
+      const late = setTimeout(r, 1200); // (a page that is put away meanwhile paints nothing)
       requestAnimationFrame(() => requestAnimationFrame(() => {
         clearTimeout(late);
         setTimeout(r);
       }));
     });
+    const { root } = this;
+    let rider: ReturnType<NonNullable<typeof portrait>> | undefined;
+    let canvas: HTMLCanvasElement | undefined;
     // (what lies under something solid is not painted at all: a thousandth short of it, and nobody can see that;
     // and at once, since the cover fades by a transition of its own)
     cover.style.transition = 'none';
     cover.style.opacity = '0.999';
-    this.root.inert = true;
+    root.inert = true;
+    const lot = strips();
+    root.after(lot);
     try {
-      this.root.classList.add('open');
-      for (const m of ['map', 'bags', 'character', 'quests', 'pause'] as const) {
+      root.classList.add('open', 'halfway');
+      this.shop = { id: 'shop_general', npc: '', tab: 'buy', sel: null };
+      for (const m of ['character', 'bags', 'shop', 'map', 'character', 'quests', 'pause'] as const) {
+        const again = m === 'character' && !!canvas;
+        if (again && !rider?.ready) continue; // (its programs are not made yet)
         this.mode = m;
         this.render(true);
+        this.swapped();
         if (m === 'map') {
           this.mapFit = this.mapDirty = true;
           this.drawMap();
+        } else if (again) {
+          this.riderCanvas?.replaceWith(canvas!);
+          rider!.draw(0);
+        } else if (m === 'character' && portrait && this.riderCanvas) {
+          canvas = this.riderCanvas;
+          rider = portrait(canvas);
         }
         await painted();
-        if (performance.now() > end) break;
+        if (rider && !again && m === 'character') {
+          rider.draw(0); // (asks for them, now that it has its size)
+          continue;
+        }
+        if (performance.now() > this.curtain) break;
+        root.classList.remove('halfway');
+        await painted();
+        if (performance.now() > this.curtain) break;
+        root.classList.add('halfway');
       }
     } catch (e) {
       console.warn('panels: not rehearsed', e);
     } finally {
       this.mode = null;
       this.riderCanvas = undefined;
+      this.shop = { id: '', npc: '', tab: 'buy', sel: null };
       this.body.replaceChildren();
+      rider?.dispose();
+      lot.remove();
       // (gone at once: fading as it goes, it would be seen when the screen lifts)
-      this.root.classList.add('at-once');
-      this.root.classList.remove('open');
+      root.classList.add('at-once');
+      root.classList.remove('open', 'halfway');
       void this.sheet.offsetWidth;
-      this.root.classList.remove('at-once');
-      this.root.inert = false;
+      root.classList.remove('at-once');
+      root.inert = false;
       cover.style.opacity = '';
       void cover.offsetWidth;
       cover.style.transition = '';
@@ -957,12 +990,17 @@ export class Panels {
     this.qty = 1;
   }
 
-  private show(fresh: boolean): void {
-    this.snack.classList.remove('on');
-    this.render(true);
+  /** What is on the sheet slides in. */
+  private swapped(): void {
     this.body.classList.remove('swap');
     void this.body.offsetWidth;
     this.body.classList.add('swap');
+  }
+
+  private show(fresh: boolean): void {
+    this.snack.classList.remove('on');
+    this.render(true);
+    this.swapped();
     if (fresh) {
       this.root.classList.add('open');
       this.deps.play('ui_open');

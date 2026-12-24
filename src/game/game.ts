@@ -545,11 +545,14 @@ export class Game {
     input.endFrame();
     performance.mark('boot:warm start');
     const lot = layFirst(g);
+    // (and the browser's own programs for the map, the bags and the rest of the sheets, while the chip has the first picture)
+    const sheets = hud.rehearse().then(() => performance.mark('boot:rehearsed'));
     await g.gfx.firstRender(dt, g.time + g.drift);
     // (then what the lens turns to next, and what the first picture leaves to the second: the shade in corners, the light meter)
     const made = firsts();
-    // (and the browser's own programs for the map, the bags and the rest of the sheets, meanwhile)
-    await Promise.all([made?.settle(700), hud.rehearse().then(() => performance.mark('boot:rehearsed'))]);
+    await made?.settle(700);
+    g.rpg.panels.hurry(200);
+    await sheets;
     g.gfx['draw'](performance.now());
     g.gfx['meter']();
     if (made) made.missed.length = 0;
