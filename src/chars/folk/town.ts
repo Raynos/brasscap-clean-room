@@ -9,6 +9,8 @@ type Body = 'man' | 'big' | 'woman' | 'stout';
 export interface TownWish {
   /** not this very person but somebody like them: their own colours, hat and coat, by the seed */
   vary?: boolean;
+  /** they sit through what they are there for: a skirt that lies over the knees */
+  sits?: boolean;
 }
 
 const hex = (c: number) => c.toString(16).padStart(6, '0');
@@ -73,7 +75,7 @@ const HAT: Record<string, string> = {
 };
 
 /** What this look is in the new wardrobe. The same look and seed give the same person each time. */
-export function dressed(info: Pick<GangInfo, 'pieces' | 'kit'>, asked: HumanLook, seed: number, { vary = false }: TownWish = {}): FoeSpec {
+export function dressed(info: Pick<GangInfo, 'pieces' | 'kit'>, asked: HumanLook, seed: number, { vary = false, sits = false }: TownWish = {}): FoeSpec {
   const look = vary ? varied(asked, seed) : asked;
   const d = dice(seed * 13 + 5);
   const has = (body: string, part: string) => `mid.${body}.${part}` in info.pieces;
@@ -123,12 +125,12 @@ export function dressed(info: Pick<GangInfo, 'pieces' | 'kit'>, asked: HumanLook
       dyes.coat = hex(look.coat === 'dress' ? look.coatCol ?? look.shirt : look.shirt);
       dyes.accent = hex(look.coatTrim ?? look.bandana ?? 0xd8ccb4);
       on('bodice');
-      on('skirt');
+      on(...(sits ? ['lap skirt', 'skirt'] : ['skirt']));
       on('waistband');
       const more = d();
       if (look.mantle !== undefined) on('shawl');
-      else if (more < 0.4) on('linen apron');
-      if (more > 0.6) on('hem band');
+      else if (more < 0.4 && !sits) on('linen apron');
+      if (more > 0.6 && !sits) on('hem band');
       on('shoes');
     } else {
       dyes.coat = hex(look.coatCol ?? 0x5a4030);
@@ -143,7 +145,7 @@ export function dressed(info: Pick<GangInfo, 'pieces' | 'kit'>, asked: HumanLook
     if (hat) on(hat);
   } else {
     on(look.stubble || d() < 0.35 ? 'rough face' : 'head', 'head', 'rough face');
-    if (look.hairStyle === 'bald') on('fringe');
+    if (look.hairStyle === 'bald') on('fringe', 'crop');
     else on(...(hat ? ['crop', 'fringe'] : ['short hair', 'fringe', 'crop']));
     if (look.beard) on('beard', 'moustache');
     else if (look.moustache) on('moustache');
@@ -186,7 +188,7 @@ export function dressed(info: Pick<GangInfo, 'pieces' | 'kit'>, asked: HumanLook
     on(work ? 'work boots' : 'shoes');
     if (hat) on(hat);
   }
-  const spec: FoeSpec = { body, wears, dyes, parts: { skirt: frock } };
+  const spec: FoeSpec = { body, wears, dyes, parts: { skirt: frock && !wears.includes('lap skirt') } };
   const seat = hat && (info.kit?.[body]?.[hat] ?? info.kit?.man?.[hat]);
   if (seat) spec.hat = seat;
   return spec;

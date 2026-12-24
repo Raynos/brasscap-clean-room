@@ -467,6 +467,13 @@ export function foeReady(id: string): boolean {
   return !!here.get(GANG_OF[id] ?? '')?.info.foes[id];
 }
 
+/** the same enemy without some of what they wear, for a scene that has its own; null if their gang is not here */
+export function foeWithout(id: string, off: readonly string[], look: HumanLook, seed: number): Foe | null {
+  const gang = here.get(GANG_OF[id] ?? ''), spec = gang?.info.foes[id];
+  // (the ready lists of the plainer levels have it on)
+  return spec ? new Foe(gang!, id, look, seed, { ...spec, wears: spec.wears.filter((w) => !off.includes(w)), half: undefined, least: undefined }) : null;
+}
+
 /** this enemy's V3 body, if they have one and it is here */
 export function foeFor(id: string, look: HumanLook, seed: number): Foe | null {
   const gang = here.get(GANG_OF[id] ?? '');
