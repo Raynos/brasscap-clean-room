@@ -14,52 +14,95 @@ import { keyFall, keyRim } from '../../base/rim';
 import { keyHandles } from '../../render/key';
 import { fabric } from './grain';
 
-const edgeHandles = () => {
-  const k = keyHandles();
-  return { uRole: k.uRole, uKeyDir: uniform(k.uKeyDir.value), uKeyCol: uniform(k.uKeyCol.value) };
+/** A number, colour or picture of whoever is being drawn: `start` is only what the program is written with. */
+const own = (node, name) => node.onObjectUpdate((f) => f.object?.material?.uniforms?.[name]?.value);
+const ofWhom = (name, start) => own(uniform(start), name);
+const pictureOf = (name, start, at) => {
+  const t = own(texture(start, at), name);
+  t.mergeable = false; // (two of them may be the same picture just now)
+  return t;
+};
+/** One set of handles for everybody, read from the person's own as they are drawn. Written with each person's numbers in it, a
+ *  program was one person's: four for each of thirty people, and the first sight of each held the picture for half a second. */
+let everyone = null;
+const shared = (h) => {
+  if (everyone) return everyone;
+  everyone = {};
+  for (const [k, { value: v }] of Object.entries(h)) if (!v?.isTexture) everyone[k] = ofWhom(k, v?.clone ? v.clone() : v);
+  everyone.eyes = [everyone.eye0, everyone.eye1];
+  return everyone;
+};
+/** by what a program must differ in: the first material written that way, whose nodes the rest take */
+const written = new Map();
+const NODES = ['colorNode', 'roughnessNode', 'metalnessNode', 'specularIntensityNode', 'aoNode', 'normalNode', 'emissiveNode', 'maskNode', 'maskShadowNode', 'opacityNode', 'castShadowPositionNode', 'flesh', 'hairs', 'wear'];
+const like = (key, m, h, write) => {
+  let first = written.get(key);
+  if (!first) written.set(key, (first = write(shared(h))));
+  for (const n of NODES) if (first[n] !== undefined) m[n] = first[n];
+  m.uniforms = h;
+  h.uOpacity.node = everyone.uOpacity;
+  return m;
 };
 /** that edge on this surface, in its own colour; a fold that hardly sees the sky hardly sees the light */
 const edgeOn = (h, sky, body) => keyRim(h.uKeyDir, h.uKeyCol, body).mul(smoothstep(0.1, 0.6, sky));
 
-/** what a person's materials ask of the person each frame */
+/** what a person's materials ask of the person each frame, and who the person is */
 export function handles(info) {
-  const eye = (i) => uniform(new THREE.Vector4(...(info.eyes[i] ?? [0, 0, 0]), info.radius));
+  const is = (value) => ({ value });
+  const eye = (i) => is(new THREE.Vector4(...(info.eyes[i] ?? [0, 0, 0]), info.radius ?? 0));
+  const colour = (c) => is(new THREE.Vector3(...(c ?? [0, 0, 0])));
+  const { brim: b, look = {} } = info;
   return {
     /** the world as the head sees it: metres from the head joint */
-    toHead: uniform(new THREE.Matrix4()),
+    toHead: is(new THREE.Matrix4()),
     /** how far each eye is shut */
-    shut: uniform(new THREE.Vector2()),
+    shut: is(new THREE.Vector2()),
     /** heights of the lids over each ball in its middle: left upper, left lower, right upper, right lower */
-    lids: uniform(new THREE.Vector4()),
+    lids: is(new THREE.Vector4()),
     /** how far the lips are apart */
-    open: uniform(0),
+    open: is(0),
     /** 1 while the hat sits on the head: its brim shades the face */
-    hatOn: uniform(1),
+    hatOn: is(1),
     /** a blow, as the base's own materials show it */
-    uFlash: uniform(0),
-    uFlashCol: uniform(new THREE.Color(3, 1.9, 1.1)),
-    uTint: uniform(new THREE.Color(1, 1, 1)),
-    uOpacity: uniform(1),
+    uFlash: is(0),
+    uFlashCol: is(new THREE.Color(3, 1.9, 1.1)),
+    uTint: is(new THREE.Color(1, 1, 1)),
+    uOpacity: is(1),
     /** 1: out of the river just now, wet to the shoulders; it drains and dries from the top down */
-    uWet: uniform(0),
+    uWet: is(0),
     /** the edge the sun or the nearest lamp draws, and how much of it this person has (render/key.ts) */
-    ...edgeHandles(),
-    eyes: [eye(0), eye(1)],
-    clay: uniform(0),
+    ...keyHandles(),
+    clay: is(0),
+    // who it is: what never changes (file.ts FolkInfo)
+    eye0: eye(0),
+    eye1: eye(1),
+    /** the brim: its height, the middle of it front to back, and its half width and depth; and 1 if there is one */
+    brim: is(b ? new THREE.Vector4(b.y, b.z, b.rx, b.rz) : new THREE.Vector4(0, 0, 1, 1)),
+    brimmed: is(b ? 1 : 0),
+    mouthZ: is(info.mouth?.[2] ?? 0),
+    ring: colour(look.ring),
+    iris: colour(look.iris),
+    hairRoot: colour(look.hairRoot),
+    hairTip: colour(look.hairTip),
+    grey: colour(look.grey),
+    gloss: is(look.gloss ?? 1),
+    braid: colour(info.braid),
+    print: colour(info.print),
+    /** 1: the close-up pictures are all in (Folk.keepNear) */
+    focus: is(1),
   };
 }
 
 const HEAD_JOINT = new THREE.Vector3(0, 1.61, 0);
 
 /** what a hat's brim, the nose and the head itself keep from this place: a soft answer without a shadow map */
-function kept(h, info, parts) {
+function kept(h, parts) {
   const p = h.toHead.mul(vec4(positionWorld, 1)).xyz.toVar();
-  const o = (a) => vec3(...a);
-  const eyeY = info.eyes[0][1] - HEAD_JOINT.y;
-  const eyeZ = info.eyes[0][2];
+  const eyeY = h.eyes[0].y.sub(HEAD_JOINT.y);
+  const eyeZ = h.eyes[0].z;
   const globe = (l, c, r, soft) => {
-    const q = p.sub(o(c)).div(o(r));
-    const k = l.div(o(r));
+    const q = p.sub(c).div(vec3(...r));
+    const k = l.div(vec3(...r));
     const t = dot(q, k).negate().div(max(dot(k, k), 1e-6));
     const near = length(q.add(k.mul(max(t, 0))));
     return smoothstep(1.0 + soft, 1.0 - soft, near).mul(smoothstep(0.0, 0.004, t)).mul(smoothstep(0.98, 1.12, length(q)));
@@ -67,18 +110,19 @@ function kept(h, info, parts) {
   return (L) => {
     const l = normalize(h.toHead.mul(cameraWorldMatrix.mul(vec4(L, 0))).xyz).toVar();
     const lit = float(1).toVar();
-    if (info.brim && parts.brim) {
-      const b = info.brim;
-      const t = float(b.y).sub(p.y).div(max(l.y, 0.02));
+    const hat = h.hatOn.mul(h.brimmed);
+    if (parts.brim) {
+      const b = h.brim; // (y, z, rx, rz)
+      const t = b.x.sub(p.y).div(max(l.y, 0.02));
       const at = p.add(l.mul(t));
-      const d = length(vec2(at.x.div(b.rx), at.z.sub(b.z).div(b.rz)));
+      const d = length(vec2(at.x.div(b.z), at.z.sub(b.y).div(b.w)));
       const soft = clamp(t.mul(0.6), 0.03, 0.3);
-      lit.mulAssign(float(1).sub(smoothstep(float(1).add(soft), float(1).sub(soft), d).mul(smoothstep(0.02, 0.14, l.y)).mul(step(p.y, b.y)).mul(h.hatOn).mul(parts.brim)));
+      lit.mulAssign(float(1).sub(smoothstep(float(1).add(soft), float(1).sub(soft), d).mul(smoothstep(0.02, 0.14, l.y)).mul(step(p.y, b.x)).mul(hat).mul(parts.brim)));
     }
     // (and the low sun that comes in under a brim still leaves the brow in its half shade, down to the upper lids)
-    if (info.brim && parts.brow) lit.mulAssign(float(1).sub(smoothstep(eyeY + 0.006, eyeY + 0.046, p.y).mul(smoothstep(-0.02, 0.03, p.z)).mul(h.hatOn).mul(parts.brow)));
-    if (parts.nose) lit.mulAssign(float(1).sub(globe(l, [0, eyeY - 0.03, eyeZ + 0.017], [0.0095, 0.021, 0.0165], 0.28).mul(parts.nose)));
-    if (parts.head) lit.mulAssign(float(1).sub(globe(l, [0, eyeY - 0.022, eyeZ - 0.085], [0.072, 0.108, 0.088], 0.22).mul(parts.head)));
+    if (parts.brow) lit.mulAssign(float(1).sub(smoothstep(eyeY.add(0.006), eyeY.add(0.046), p.y).mul(smoothstep(-0.02, 0.03, p.z)).mul(hat).mul(parts.brow)));
+    if (parts.nose) lit.mulAssign(float(1).sub(globe(l, vec3(0, eyeY.sub(0.03), eyeZ.add(0.017)), [0.0095, 0.021, 0.0165], 0.28).mul(parts.nose)));
+    if (parts.head) lit.mulAssign(float(1).sub(globe(l, vec3(0, eyeY.sub(0.022), eyeZ.sub(0.085)), [0.072, 0.108, 0.088], 0.22).mul(parts.head)));
     return lit;
   };
 }
@@ -126,8 +170,15 @@ const amount = (x) => clamp(varying(x).setInterpolation('perspective', 'centroid
 const askew = (n, v) => float(1).sub(clamp(dot(n, v), 0, 1));
 
 /** attribute `part`: x which part (0 skin, 1 his left eye, 2 his right eye, 3 teeth, 4 gums, tongue and throat), y open to the sky, z how thin, w spare */
-export function fleshMaterial(file, h) {
+export function fleshMaterial(file, mine) {
   const { info } = file;
+  Object.assign(mine, { small: { value: file.color }, smallLines: { value: file.detail }, face: { value: file.color }, lines: { value: file.detail } });
+  const m = new FleshMaterial();
+  m.metalness = 0;
+  m.ior = 1.42;
+  return like(`flesh ${!!info.planes}`, m, mine, (h) => writeFlesh(info, h, file));
+}
+function writeFlesh(info, h, file) {
   const place = uv().mul(SPAN.flesh);
   const m = new FleshMaterial();
   const part = attribute('part', 'vec4');
@@ -147,21 +198,19 @@ export function fleshMaterial(file, h) {
   // At rest each channel costs one sample. Only the speaker's first few frames
   // with a new pair need both. Keep the two bindings distinct even when they
   // point at the same small picture during shader compilation.
-  const small = texture(file.color, place);
-  const smallLines = texture(file.detail, place);
-  m.face = texture(file.color, place);
-  m.lines = texture(file.detail, place);
-  m.face.mergeable = m.lines.mergeable = false;
-  m.focus = uniform(1);
+  const small = pictureOf('small', file.color, place);
+  const smallLines = pictureOf('smallLines', file.detail, place);
+  const face = pictureOf('face', file.color, place);
+  const lines = pictureOf('lines', file.detail, place);
   const sharpen = (first, current) => Fn(() => {
     const value = current.rgb.toVar();
-    If(m.focus.lessThan(1), () => {
-      value.assign(mix(first.rgb, value, smoothstep(0, 1, m.focus)));
+    If(h.focus.lessThan(1), () => {
+      value.assign(mix(first.rgb, value, smoothstep(0, 1, h.focus)));
     });
     return value;
   })();
-  const map = sharpen(small, m.face);
-  const detail = sharpen(smallLines, m.lines);
+  const map = sharpen(small, face);
+  const detail = sharpen(smallLines, lines);
   const pores = fabric(place.mul(vec2(34, 34)), 0);
   const near = smoothstep(1.5, 0.35, length(positionView));
   const mottled = mx_noise_float(at.mul(90)).mul(0.6).add(mx_noise_float(at.mul(260)).mul(0.4));
@@ -177,13 +226,13 @@ export function fleshMaterial(file, h) {
   }
   col = mix(col, vec3(0.42, 0.4, 0.38), h.clay);
   // --- the inside of the mouth: the deeper the darker
-  const deep = smoothstep(-0.026, 0.004, at.z.sub(info.mouth[2]));
+  const deep = smoothstep(-0.026, 0.004, at.z.sub(h.mouthZ));
   const mouthCol = mix(vec3(0.3, 0.075, 0.06), vec3(0.62, 0.54, 0.42), isTooth).mul(deep.mul(0.8).add(0.24)).mul(mix(0.6, 1.15, h.open)).mul(mix(sky.mul(0.4).add(0.8), sky.mul(0.25).add(0.75), isTooth));
   // --- eyes: an iris behind a wet cornea
   const side = step(1.5, id);
   const ball = mix(h.eyes[0], h.eyes[1], side);
   const q = at.sub(ball.xyz);
-  const R = info.radius;
+  const R = h.eyes[0].w;
   const IRIS = 0.0059;
   // where the look goes in below the cornea: the ball's own surface numbers turned into a frame
   const euv = place.sub(0.5).mul(0.04); // metres across the unturned ball
@@ -205,7 +254,7 @@ export function fleshMaterial(file, h) {
       const round = vec3(sin(a), sin(a.add(1.5708)), 0);
       const fibre = mx_noise_float(round.mul(8).add(vec3(0, 0, r.mul(1.6)))).mul(0.6).add(mx_noise_float(round.mul(21).add(vec3(0, 0, r.mul(2.8)))).mul(0.55)).mul(0.5).add(0.5);
       const collar = smoothstep(0.64, 0.46, r).mul(smoothstep(0.32, 0.44, r));
-      const iris = mix(vec3(...info.look.ring), vec3(...info.look.iris), clamp(fibre.mul(1.35).mul(smoothstep(1.02, 0.5, r)).add(collar.mul(0.4)), 0, 1))
+      const iris = mix(h.ring, h.iris, clamp(fibre.mul(1.35).mul(smoothstep(1.02, 0.5, r)).add(collar.mul(0.4)), 0, 1))
         .mul(smoothstep(1.0, 0.8, r).mul(0.72).add(0.28))
         .mul(smoothstep(0.33, 0.41, r))
         .mul(smoothstep(0.004, -0.005, hit.y).mul(0.8).add(0.7));
@@ -221,8 +270,6 @@ export function fleshMaterial(file, h) {
   })();
   const albedo = mix(mix(col, mouthCol, isMouth), eyeCol, isEye);
   m.colorNode = albedo;
-  m.metalness = 0;
-  m.ior = 1.42;
   const rough = clamp(detail.b.add(pores.b.sub(0.5).mul(0.22).mul(near)), 0.26, 1);
   m.roughnessNode = mix(mix(rough, float(0.28), isMouth), smoothstep(0.9, 1.15, out).mul(0.1).add(0.09), isEye);
   // the face's own folds, and pores over them
@@ -256,8 +303,7 @@ export function fleshMaterial(file, h) {
   const edge = pow(askew(normalView, V), 2.6);
   const lit = glass.add(edgeOn(h, sky, albedo).mul(float(1).sub(isEye)).mul(float(1).sub(isMouth)).mul(0.8));
   m.emissiveNode = mix(lit, h.uFlashCol.mul(edge.mul(0.9).add(0.015)), h.uFlash);
-  m.flesh = new FleshLight(skin.mul(float(1).sub(shell)).mul(info.planes ? 0.55 : 1), thinV.mul(skin), kept(h, info, { brim: 0.72, brow: 0.62, nose: info.planes ? 0 : 0.7, head: 0.85 }));
-  m.uniforms = h;
+  m.flesh = new FleshLight(skin.mul(float(1).sub(shell)).mul(info.planes ? 0.55 : 1), thinV.mul(skin), kept(h, { brim: 0.72, brow: 0.62, nose: info.planes ? 0 : 0.7, head: 0.85 }));
   return m;
 }
 
@@ -293,9 +339,16 @@ class HairMaterial extends THREE.MeshPhysicalNodeMaterial {
 }
 
 /** attribute `lock`: x which column of the picture / 8, y a number of its own, z open to the sky, w how grey; `along`: the way the hair runs */
-export function hairMaterial(file, h, tier) {
+export function hairMaterial(file, mine, tier) {
   const { info } = file;
+  mine.locks = { value: file.locks };
   const m = new HairMaterial({ side: info.planes ? THREE.FrontSide : THREE.DoubleSide, metalness: 0 });
+  // (four samples a pixel carry the half tones of a hair's edge)
+  if (!info.planes && tier === 'phone') m.alphaToCoverage = true;
+  return like(`hair ${!!info.planes} ${tier === 'phone'}`, m, mine, (h) => writeHair(info, h, tier, file));
+}
+function writeHair(info, h, tier, file) {
+  const m = new HairMaterial();
   const lock = attribute('lock', 'vec4');
   const had = amount(lock.yzw); // (together, as the skin's)
   const own = had.x, sky = had.y, grey = had.z;
@@ -304,8 +357,7 @@ export function hairMaterial(file, h, tier) {
   const solid = step(7.5, col); // the shell under the locks, and hair cut in planes
   const brow = step(6.5, col).mul(step(col, 7.5));
   const st = vec2(min(col, 7).add(s.x.mul(0.96).add(0.02)).div(8), s.y);
-  const lockTex = texture(file.locks, st);
-  m.locks = lockTex;
+  const lockTex = pictureOf('locks', file.locks, st);
   const along = normalize(transformNormalToView(varying(attribute('along', 'vec3'))));
   const strands = info.planes ? float(0.5) : fabric(vec2(s.x.mul(9), s.y.mul(0.5)), 6).r;
   const bright = mix(lockTex.r, mix(0.25, 0.8, strands), solid);
@@ -313,17 +365,14 @@ export function hairMaterial(file, h, tier) {
   const hairNo = mix(lockTex.b, strands, solid);
   // grey comes lock by lock more than hair by hair: streaks that sweep back from the brow
   const isGrey = smoothstep(float(0.86).sub(grey), float(1.3).sub(grey), hairNo.mul(0.35).add(own.mul(0.65))).mul(0.85);
-  const base = mix(vec3(...info.look.hairRoot), vec3(...info.look.hairTip), smoothstep(0.05, 0.9, s.y).mul(0.6).add(own.mul(0.4)));
-  const hue = info.planes ? mix(base, vec3(...info.look.grey), grey) : mix(base, vec3(...info.look.grey), isGrey);
-  m.colorNode = mix(hue.mul(bright.mul(bright).mul(1.2).add(0.18)).mul(deep.mul(0.6).add(0.4)), vec3(...info.look.hairRoot).mul(0.9), brow).mul(h.uTint);
+  const base = mix(h.hairRoot, h.hairTip, smoothstep(0.05, 0.9, s.y).mul(0.6).add(own.mul(0.4)));
+  const hue = info.planes ? mix(base, h.grey, grey) : mix(base, h.grey, isGrey);
+  m.colorNode = mix(hue.mul(bright.mul(bright).mul(1.2).add(0.18)).mul(deep.mul(0.6).add(0.4)), h.hairRoot.mul(0.9), brow).mul(h.uTint);
   // a hair thinner than a pixel fades from the small copies of the picture: give it back what they lost
   const small = max(fwidth(st.x).mul(1024), fwidth(st.y).mul(1024)).max(1).log2();
   const alpha = mix(clamp(lockTex.a.mul(small.mul(0.55).add(1)), 0, 1), 1, solid);
   if (!info.planes) {
     if (tier === 'phone') {
-      // four samples a pixel carry the half tones of a hair's edge
-      m.alphaToCoverage = true;
-      m.alphaTestNode = null;
       m.opacityNode = smoothstep(0.16, max(fwidth(alpha), 0.001).add(0.42), alpha);
       m.maskNode = alpha.greaterThan(0.1);
     } else {
@@ -331,10 +380,6 @@ export function hairMaterial(file, h, tier) {
       m.maskNode = alpha.greaterThan(noise.mul(0.5).add(0.2));
     }
     m.maskShadowNode = alpha.greaterThan(0.45);
-    // (whoever fades a body hands its materials an opacity and takes it away again: a hair keeps its own under it)
-    const edge = m.opacityNode;
-    let fade = null;
-    Object.defineProperty(m, 'opacityNode', { enumerable: true, configurable: true, get: () => (fade && edge ? edge.mul(fade) : (fade ?? edge)), set: (v) => void (fade = v) });
   }
   m.roughnessNode = float(0.62);
   m.specularIntensityNode = float(0.2);
@@ -343,9 +388,8 @@ export function hairMaterial(file, h, tier) {
   m.emissiveNode = h.uFlashCol.mul(rimmed).mul(h.uFlash).add(edgeOn(h, sky, m.colorNode).mul(0.45));
   m.hairs = new HairLight({
     along, shift: hairNo.sub(0.5).mul(0.34).add(own.sub(0.5).mul(0.22)), open: sky.mul(0.85).add(0.15),
-    gloss: info.planes ? float(0.25) : pow(bright, 2).mul(2.2 * (info.look.gloss ?? 1)).add(0.15).mul(float(1).sub(brow.mul(0.7))), keep: kept(h, info, { brim: 0.92, head: 0.5 }),
+    gloss: info.planes ? float(0.25) : pow(bright, 2).mul(h.gloss.mul(2.2)).add(0.15).mul(float(1).sub(brow.mul(0.7))), keep: kept(h, { brim: 0.92, head: 0.5 }),
   });
-  m.uniforms = h;
   return m;
 }
 
@@ -372,8 +416,12 @@ class WearMaterial extends THREE.MeshPhysicalNodeMaterial {
 }
 
 /** attribute `color`: the cloth's colour, alpha open to the sky; `stuff`: x which weave (see grain.ts), y roughness, z metal, w how worn; uv in metres of cloth */
-export function wearMaterial(file, h, opts = {}) {
+export function wearMaterial(file, mine, opts = {}) {
   const { info } = file;
+  const m = new WearMaterial({ side: opts.side ?? THREE.DoubleSide });
+  return like(`wear ${!!info.planes} ${!!info.braid} ${!!info.print} ${!!opts.caster}`, m, mine, (h) => writeWear(info, h, opts));
+}
+function writeWear(info, h, opts) {
   const place = uv().mul(SPAN.wear);
   const m = new WearMaterial({ side: opts.side ?? THREE.DoubleSide });
   const c = attribute('color', 'vec4');
@@ -396,8 +444,8 @@ export function wearMaterial(file, h, opts = {}) {
   const blot = mx_noise_float(at.mul(9)).mul(0.6).add(mx_noise_float(at.mul(31)).mul(0.4));
   let lin = col.mul(col).mul(col.mul(0.305).add(0.683)).add(col.mul(0.0125)); // (the file's colours are sRGB)
   // gold laid on as paint, or the same lines woven into silk, tone on tone
-  if (gilt) lin = mix(lin.mul(mix(vec3(1), vec3(0.62, 0.55, 0.42), g.a.mul(step(8.5, weave)))), vec3(...info.braid), gilt);
-  if (sprigged) lin = mix(lin, vec3(...info.print), g.a.mul(sprigged).mul(0.8));
+  if (gilt) lin = mix(lin.mul(mix(vec3(1), vec3(0.62, 0.55, 0.42), g.a.mul(step(8.5, weave)))), h.braid, gilt);
+  if (sprigged) lin = mix(lin, h.print, g.a.mul(sprigged).mul(0.8));
   // sun and dust: paler where it rubs, darker in the weave
   let cc = lin.mul(g.b.sub(0.5).mul(0.55).mul(near).add(1)).mul(blot.mul(0.13).add(1));
   cc = mix(cc, cc.mul(0.55).add(vec3(0.16, 0.075, 0.04).mul(0.55)), clamp(worn.add(blot.mul(0.3).mul(worn)), 0, 0.8));
@@ -428,7 +476,7 @@ export function wearMaterial(file, h, opts = {}) {
   const Rv = reflect(normalize(positionWorld.sub(cameraPosition)), normalWorld);
   const mirror = mix(air.groundCol, skyCol(vec3(Rv.x, max(Rv.y, 0.02), Rv.z)), smoothstep(-0.2, 0.2, Rv.y)).mul(cc).mul(metal).mul(skyVis.mul(0.8).add(0.12)).mul(sky);
   m.emissiveNode = mix(mirror.add(edgeOn(h, sky, cc.mul(h.uTint).mul(0.6))), h.uFlashCol.mul(edge.mul(0.9).add(0.015)), h.uFlash);
-  m.wear = new WearLight(opts.dyes ? () => float(1) : kept(h, info, { brim: 0.85, head: 0.8 }), smoothstep(0.75, 1, rough));
+  m.wear = new WearLight(opts.dyes ? () => float(1) : kept(h, { brim: 0.85, head: 0.8 }), smoothstep(0.75, 1, rough));
   // (a shadow is cast by a plainer body than the one it falls on: drawn in by a centimetre, it leaves no blotches there)
   // (and by three where the hair is: the plain body's is a thicker cap, and put her own silver locks in the dark)
   if (opts.caster) {
@@ -436,7 +484,6 @@ export function wearMaterial(file, h, opts = {}) {
     const hair = step(1.5, g.y).mul(step(g.y, 1.735)).mul(step(length(g.xz), 0.15));
     m.castShadowPositionNode = positionLocal.sub(normalLocal.mul(hair.mul(0.022).add(0.01)));
   }
-  m.uniforms = h;
   return m;
 }
 
@@ -445,8 +492,6 @@ export function wearMaterial(file, h, opts = {}) {
 export const DYES = ['shirt', 'trousers', 'coat', 'hat', 'accent', 'tin', 'skin'];
 /** how much lighter than its dye a place may be (gang.py ROOM) */
 const DYE_ROOM = 1.6;
-/** a handle of whichever foe is being drawn */
-const ofFoe = (name, start) => uniform(start).onObjectUpdate((f) => f.object?.material?.uniforms?.[name]?.value);
 const foeNodes = {};
 
 /** One foe's material. All foes have one set of nodes between them, so the card has one program for every gang and a newcomer
@@ -462,8 +507,8 @@ export function foeMaterial(dyes, caster = false) {
   let first = foeNodes[caster];
   if (!first) {
     const u = {};
-    for (const [k, v] of Object.entries(h)) u[k] = ofFoe(k, v.value?.clone ? v.value.clone() : v.value);
-    first = foeNodes[caster] = wearMaterial({ info: { eyes: [] } }, u, { caster, dyes: DYES.map((d) => u[`dye_${d}`]) });
+    for (const [k, v] of Object.entries(h)) u[k] = ofWhom(k, v.value?.clone ? v.value.clone() : v.value);
+    first = foeNodes[caster] = writeWear({}, u, { caster, dyes: DYES.map((d) => u[`dye_${d}`]) });
     first.uniforms = null;
     first.faint = u.uOpacity;
   }

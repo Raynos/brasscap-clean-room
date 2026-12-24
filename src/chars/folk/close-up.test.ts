@@ -33,7 +33,7 @@ it('keeps passers-by small and lends one pair for the entire conversation, start
   const make = () => Object.assign(Object.create(Folk.prototype), {
     root: { visible: true }, face: {}, near: 'here', level: 'near', facing: 1, away: 0,
     file: { color: new Texture(), detail: new Texture() },
-    mats: { flesh: { face: {}, lines: {}, focus: { value: 1 } } },
+    h: { face: {}, lines: {}, focus: { value: 1 } },
   });
   const partner = make(), other = make();
   const pair: [Texture, Texture] = [new Texture(), new Texture()];
@@ -71,7 +71,7 @@ it.each(['success', 'failure'])('a stale close-up %s cannot take a new requestâ€
   const color = new Texture(), detail = new Texture();
   const actor = Object.assign(Object.create(Folk.prototype), {
     root: { visible: true }, file: { info: { name: 'test' }, color, detail }, face: {}, near: 'here',
-    level: 'near', facing: 1, away: 0, mats: { flesh: { face, lines: {}, focus } },
+    level: 'near', facing: 1, away: 0, h: { face, lines: {}, focus },
   });
   const old: [Texture, Texture] = [new Texture(), new Texture()];
   const fresh: [Texture, Texture] = [new Texture(), new Texture()];
@@ -96,5 +96,5 @@ it.each(['success', 'failure'])('a stale close-up %s cannot take a new requestâ€
   }
   for (const t of fresh) expect(t.dispose).toHaveBeenCalledOnce();
   expect(face.value).toBe(color);
-  expect(actor.mats.flesh.lines.value).toBe(detail);
+  expect(actor.h.lines.value).toBe(detail);
 });
