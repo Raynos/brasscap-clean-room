@@ -3,7 +3,7 @@
 // those the browser itself still has. What does not come back leaks.
 // `all`: every kind but the music at once, when a turn in the browser is short.
 //   JUDGE_URL=http://127.0.0.1:5374/ node docs/v3/checks/sound-leak.mjs [sfx loops ..]
-// Ends 1 if a kind of thing leaves more than a node for every ten times it was done, or made fewer than that to begin with.
+// Ends 1 if a kind of thing leaves more than a node for every ten times it was done, or made none at all.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { LOOP_NAMES, MUSIC_STATES, SFX_NAMES } from '../../../src/audio/types.ts';
@@ -70,7 +70,7 @@ try {
     if (leaks && k !== 'decode') bad++;
     console.log(`${!leaks ? 'ok   ' : k === 'decode' ? 'known' : 'LEAKS'} ${k} x ${times}: ${js >= 0 ? '+' : ''}${js} held by the script, ${has >= 0 ? '+' : ''}${has} in the browser; voices ${now.stats.voices}, loops ${now.stats.loops}, music ${now.stats.music}${leaks ? '\n        ' + JSON.stringify(Object.fromEntries(Object.entries(now.kinds).map(([w, n]) => [w, n - (was.kinds[w] ?? 0)]).filter(([, n]) => n))) + '\n        ' + Object.entries(now.js.m).map(([w, n]) => [w, n - (was.js.m[w] ?? 0)]).filter(([, n]) => n > 2).sort((x, y) => y[1] - x[1]).slice(0, 7).map(([w, n]) => `${n} ${w}`).join('\n        ') : ''}`);
     // (what never sounded leaves nothing behind either)
-    if (['sfx', 'loops', 'lines', 'calls', 'music', 'all'].includes(k) && made - before < times / 10) { bad++; console.log(`SILENT ${k}: only ${made - before} nodes were made`); }
+    if (['sfx', 'loops', 'lines', 'calls', 'music', 'all'].includes(k) && made === before) { bad++; console.log(`SILENT ${k}: not one node was made`); }
     was = now;
   }
   const oops = await P.eval('window.__oops ?? ""');

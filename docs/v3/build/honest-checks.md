@@ -22,21 +22,24 @@ Three rules came out of it, and are built in:
 - `whole.yml`, the list. Claimed: every run on the list is played. An empty or missing list gave no jobs, and green. Now that fails. Seen: `[]` ends 5.
 - `tests.yml`. Claimed: the tests passed. Tests that need the baked world were skipped, and green, when it was missing. Now it stops before the first test and names the files. Seen: world taken away, `CI=1`: ends 1 and names four files.
 
-### In files that live on other branches
+### Mended by their owners, on what this search told them
 
-Told to their owners and mended there, as read at 03:45 (not run by me):
+Read, not run by me. All are on `v31/next` since 04:03.
 
-- `bosses.yml`, the matrix step: `echo "matrix=$(jq ..)"` hid that jq failed, and an empty list was green. Mended on `ci/bosses`; `ci/bosses-queen` still has the old line.
-- `bosses.mjs`: a fight not won was green. Since cbd6a9ae it fails, and since then a win with more than one fall, where the check itself puts the bot back on its feet, fails too. Still green: a `--speed` run in which no wild moment came.
-- `boss-strip.mjs`: printed BROKE and ended 0, and left the last build's pictures lying. Mended on `v31/boss`, not on `v31/next` until that is merged.
+- `bosses.yml`, the matrix step: `echo "matrix=$(jq ..)"` hid that jq failed, and an empty list was green.
+- `bosses.mjs`: a fight not won was green. Since cbd6a9ae it fails, and so does a win with more than one fall, where the check itself puts the bot back on its feet. Still green: a `--speed` run in which no wild moment came.
+- `boss-strip.mjs`: printed BROKE and ended 0, and left the last build's pictures lying.
 - `long.yml`, `flat.mjs`: "two hours" could be 26 minutes. Now the minutes are asked for, and it fails under them.
 - `unbreak.mjs`: a name it does not know said "all well"; `hidden` never asked whether the page was hidden; `talk` only printed whether the talk was open. All three ask now.
 
-Still open there:
+### Mended here, in files that came to `v31/next` this night
 
-- `flat.mjs` (`ci/long`): a count that is not a number is left out without a word. In its loop: `{ bad++; console.log(k + ': not counted'); continue; }`.
-- `flat.mjs` (`ci/long`): the bot's own end is thrown away (`|| true` in `long.yml`), and nothing asks whether the game went on. Frames or steps that stand still should fail.
-- `unbreak.mjs` (`ci/unbreak`), `walks`: when a scene has him it is passed over with a line in brackets. After `boss` and `talk` that is a fault: `say(false, ..)`.
+- `tools/bots/flat.mjs`. A count that was not a number was left out without a word, and a game that stood still was "flat". Now both end 1. Seen: on the counts of the 40 minutes of run 51543104512, made level: 0; without `geometries`, 1; with the frames stopped, 1.
+- `sound-leak.mjs`. A wrong name ran nothing and ended 0, and what never sounded did not leak. Now it stops, or says SILENT and ends 1. Not proved: the build here was older than the check, and it broke off before either.
+- `ending-strip.mjs`. Printed BROKE and ended 0. Now 1. Not seen to fail.
+- `hung.mjs`. With no bodies in the picture nothing was wrong. Now it says so and ends 1. Not seen to fail.
+
+Still open: `unbreak.mjs`, `walks`. When a scene has him it is passed over with a line in brackets. After `boss` and `talk` that is a fault: `say(false, ..)`. Its lane is at work in the file, so it is left to them.
 
 ## 2. `npm test`
 
@@ -103,6 +106,10 @@ Still open there:
 Run 51543497084, the whole suite on 69201571:
 
 - `game/crowe-length.test.ts`: Crowe's fight takes 160 s on average, and is to take more than 165. The same number here and on GitHub. Mended on `v31/fights` (0c0d0a9f, 74b9a0c8), as its lane says.
+
+- `game/crowe-room.test.ts`, in the merge of 04:13: Crowe never opened. 616cccaf, by which the river bears the foes, lifted him in the test's bare room, which lies under the river's height. Mended in dae8edd1 by its lane; the hall in the game is dry.
+- `game/queen-lift.test.ts`: two tests waited for a thing, and threw if it never came, without an `expect`. Honest, and red under the new rule. They ask aloud now.
+- `long`, the 40 minutes of run 51543104512: red by its own rule, and rightly shown so: the things in the scene and their looks climb (7007 to 8091, 309 to 391). Not looked into.
 
 ## Results of the night that do not say what they seemed to
 
