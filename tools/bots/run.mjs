@@ -46,8 +46,10 @@ const DIARY = `(() => {
   setInterval(() => { const c = g.story.director.scene; if (c) first('scene ' + c.id); }, 300);
 })()`;
 
+// (what it set out for is done: the thirteen, or --until. Anything else ends red: a bot that stood still for a quarter of an hour ended green)
+let reached = false;
 let B = null, P = null, conTold = 0, begun = 0;
-const stop = async (why) => { say(`-- ${why}`); try { await sum(); } catch (e) { say(`(no sum: ${e.message})`); } try { await B?.close(); } catch { /* gone */ } process.exit(0); };
+const stop = async (why) => { say(`-- ${why}`); try { await sum(); } catch (e) { say(`(no sum: ${e.message})`); } try { await B?.close(); } catch { /* gone */ } process.exit(reached ? 0 : 1); };
 for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { setTimeout(() => process.exit(1), 4000); void stop('stopped from outside'); });
 
 const news = []; // [secs, what]
@@ -126,7 +128,8 @@ while (Date.now() < END) {
     polled = t;
     was = v.frames;
   }
-  if (v.done || (until && v.now && !v.now.startsWith(until) && [...met].some((k) => k.startsWith(until)))) break;
+  reached = v.done ? String(v.done).startsWith('finished') : !!(until && v.now && !v.now.startsWith(until) && [...met].some((k) => k.startsWith(until)));
+  if (v.done || reached) break;
   met.add(v.now ?? '');
 }
 await stop(`the end, ${((secs() - begun) / 60).toFixed(1)} minutes of play`);
