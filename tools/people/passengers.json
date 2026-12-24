@@ -13,7 +13,7 @@
   "hair": { "cut": "piled", "seed": 91, "high": 15, "wide": 11, "ringlets": 5, "curl": 1.9, "grey": 0.05, "streak": [200, 201] },
   "lashes": { "upper": 20, "lower": 6, "length": 5.5 },
   "look": { "iris": [0.12, 0.17, 0.11], "ring": [0.03, 0.04, 0.03], "hairRoot": [0.16, 0.045, 0.016], "hairTip": [0.40, 0.135, 0.05], "grey": [0.5, 0.34, 0.22] },
-  "rest": { "wide": 0.7, "browUp": 0.35, "smileL": 0.5, "smileR": 0.42 }
+  "rest": { "wide": 0.7, "browUp": 0.35, "smileL": 0.4, "smileR": 0.4 }
  },
  "pell": {
   "from": { "tobias": 0.5, "doc": 0.3, "sam": 0.2 }, "paint": { "odalys": 0.55, "rosa": 0.45 }, "strong": 1.12, "flush": 0.5, "tone": [0.215, 0.08, 0.042], "marks": 0.85,
@@ -56,7 +56,7 @@
   "hair": { "cut": "piled", "seed": 105, "high": 17, "wide": 13, "ringlets": 9, "curl": 2.4, "grey": 0.03, "streak": [200, 201] },
   "lashes": { "upper": 24, "lower": 8, "length": 6.0 },
   "look": { "iris": [0.07, 0.035, 0.015], "hairRoot": [0.014, 0.009, 0.007], "hairTip": [0.06, 0.036, 0.026], "grey": [0.12, 0.10, 0.09], "gloss": 0.45 },
-  "rest": { "wide": 0.55, "browUp": 0.25, "smileL": 0.55, "smileR": 0.62 }
+  "rest": { "wide": 0.55, "browUp": 0.25, "smileL": 0.4, "smileR": 0.4 }
  },
  "patrick": {
   "from": { "survey": 0.45, "amos": 0.3, "jim": 0.25 }, "paint": { "survey": 0.55, "amos": 0.45 }, "strong": 1.15, "hairline": 50, "flush": 1.7, "tone": [0.49, 0.235, 0.145],
@@ -71,7 +71,7 @@
   "hair": { "cut": "piled", "seed": 113, "high": 12, "wide": 9, "ringlets": 6, "curl": 1.5, "grey": 0.05, "streak": [200, 201] },
   "lashes": { "upper": 22, "lower": 7, "length": 6.0 },
   "look": { "iris": [0.07, 0.12, 0.15], "ring": [0.025, 0.035, 0.045], "hairRoot": [0.018, 0.012, 0.010], "hairTip": [0.075, 0.052, 0.042], "grey": [0.2, 0.17, 0.15], "gloss": 0.45 },
-  "rest": { "wide": 0.6, "browUp": 0.5, "smileL": 0.6, "smileR": 0.55 }
+  "rest": { "wide": 0.6, "browUp": 0.5, "smileL": 0.4, "smileR": 0.4 }
  },
  "will": {
   "from": { "pim": 0.65, "survey": 0.35 }, "paint": { "pim": 0.6, "survey": 0.4 }, "strong": 0.95, "hairline": 48, "flush": 1.5, "tone": [0.49, 0.225, 0.13],
@@ -87,7 +87,7 @@
   "hair": { "cut": "curling", "many": 120, "grey": 0.1, "curl": 1.6, "low": [-14, -36], "start": 64, "seed": 121, "full": 0.8 },
   "full beard": { "grey": 0.12, "many": 620, "long": [18, 48], "side": true, "back": 60, "seed": 122 },
   "look": { "iris": [0.085, 0.05, 0.022], "hairRoot": [0.022, 0.012, 0.009], "hairTip": [0.095, 0.055, 0.036], "grey": [0.3, 0.25, 0.2] },
-  "rest": { "wide": 0.35, "browUp": 0.3, "smileL": 0.65, "smileR": 0.65 }
+  "rest": { "wide": 0.35, "browUp": 0.3, "smileL": 0.4, "smileR": 0.4 }
  },
  "bridget": {
   "from": { "mags": 0.4, "bess": 0.35, "pruitt": 0.25 }, "paint": { "hobb": 0.55, "pruitt": 0.45 }, "strong": 1.0, "hairline": 48, "flush": 1.7, "tone": [0.52, 0.235, 0.15],
@@ -95,7 +95,7 @@
   "hair": { "cut": "piled", "seed": 125, "high": 21, "wide": 15, "ringlets": 7, "curl": 1.8, "grey": 0.3, "streak": [40, 76] },
   "lashes": { "upper": 20, "lower": 6, "length": 5.5 },
   "look": { "iris": [0.08, 0.14, 0.09], "ring": [0.025, 0.035, 0.028], "hairRoot": [0.105, 0.024, 0.011], "hairTip": [0.32, 0.085, 0.036], "grey": [0.42, 0.33, 0.27], "gloss": 0.45 },
-  "rest": { "wide": 0.55, "browUp": 0.6, "smileL": 0.55, "press": 0.15 }
+  "rest": { "wide": 0.55, "browUp": 0.6, "smileL": 0.4, "press": 0.15 }
  },
  "kit": {
   "from": { "survey": 0.4, "sato": 0.3, "pim": 0.3 }, "paint": { "survey": 0.6, "tobias": 0.4 }, "strong": 1.1, "hairline": 48, "flush": 1.0, "tone": [0.40, 0.165, 0.085],
@@ -103,7 +103,7 @@
   "hair": { "cut": "short", "seed": 129, "part": 26, "high": 12, "long": [40, 62], "curl": 1.4, "grey": 0.02, "side": 10 },
   "full beard": { "grey": 0.02, "many": 560, "long": [6, 13], "side": true, "back": 66, "seed": 130 },
   "look": { "iris": [0.08, 0.05, 0.02], "hairRoot": [0.020, 0.011, 0.008], "hairTip": [0.085, 0.048, 0.032], "grey": [0.2, 0.16, 0.13] },
-  "rest": { "wide": 0.5, "browDownL": 0.2, "smileR": 0.6 }
+  "rest": { "wide": 0.5, "browDownL": 0.2, "smileR": 0.4 }
  },
  "pete": {
   "from": { "jubal": 0.35, "spike": 0.4, "deacon": 0.25 }, "paint": { "spike": 0.55, "amos": 0.45 }, "strong": 1.1, "hairline": 62, "flush": 0.5, "tone": [0.165, 0.062, 0.035], "marks": 0.9,

@@ -46,6 +46,8 @@ const _m = new THREE.Matrix4(), _e = new THREE.Vector3();
 let inLens: Headed | null = null;
 
 const ROUND = 16;
+/** the cloth between a dress and its collar: so many parts round, and rows of points up */
+const HEM = 32, RINGS = 5;
 const about = (x: number, z: number) => ((Math.atan2(x, z + 0.01) / (2 * Math.PI) + 1) * ROUND) % ROUND;
 /** a value kept for each part of the way round the neck, between two of them */
 const round = (v: ArrayLike<number>, a: number) => {
@@ -58,41 +60,60 @@ const smooth = (a: number, b: number, x: number) => {
 };
 /** Between the lens and a neck there is nothing to hide how wide a collar stands: it was cut for the wardrobe's own neck, and a stout
  * dress has a stout one. The clothes on points of their own (the wardrobe's are everybody's), and whatever stands round the neck
- * drawn in to this one, from its foot, which stays on the dress, to its edge. */
-export function hugging(cloth: THREE.BufferGeometry, flesh: THREE.BufferGeometry): THREE.BufferGeometry {
+ * drawn in to this one. `dress`: it is a dress's standing collar, which goes in from its foot to its edge (a shirt's leaves lie on the
+ * shirt, so only its fold does). `yoke`: what is then open between the dress and the collar is closed with cloth of the dress. */
+export function hugging(cloth: THREE.BufferGeometry, flesh: THREE.BufferGeometry, dress = false, yoke = dress): THREE.BufferGeometry {
   const list = cloth.index!.array.slice(cloth.userData.cuts[0][0], cloth.userData.cuts[0][0] + cloth.userData.cuts[0][1]);
-  const old = [...new Set(list)], to = new Map(old.map((o, i) => [o, i]));
+  const old = [...new Set(list)], to = new Map(old.map((o, i) => [o, i])), more = yoke ? HEM * RINGS : 0;
   const g = new THREE.BufferGeometry();
   for (const [k, a] of Object.entries(cloth.attributes)) {
-    const all = a.array as Float32Array, own = new (all.constructor as Float32ArrayConstructor)(old.length * a.itemSize);
+    const all = a.array as Float32Array, own = new (all.constructor as Float32ArrayConstructor)((old.length + more) * a.itemSize);
     old.forEach((o, i) => { for (let c = 0; c < a.itemSize; c++) own[i * a.itemSize + c] = all[o * a.itemSize + c]!; });
     g.setAttribute(k, new THREE.BufferAttribute(own, a.itemSize, a.normalized));
   }
-  g.setIndex(new THREE.BufferAttribute(Uint16Array.from(list, (o) => to.get(o)!), 1));
-  g.userData.cuts = [[0, list.length], [0, list.length]];
+  const I = new Uint16Array(list.length + (yoke ? HEM * (RINGS - 1) * 6 : 0));
+  list.forEach((o, i) => { I[i] = to.get(o)!; });
+  g.setIndex(new THREE.BufferAttribute(I, 1));
+  g.userData.cuts = [[0, I.length], [0, I.length]];
   // what hangs together: a collar is a piece that lies wholly about the neck
-  const P = g.attributes.position!, up = Int32Array.from({ length: P.count }, (_, i) => i), at = new Map<string, number>();
+  const P = g.attributes.position!, count = old.length, up = Int32Array.from({ length: count }, (_, i) => i), at = new Map<string, number>();
   const root = (i: number) => {
     while (up[i] !== i) i = up[i] = up[up[i]!]!;
     return i;
   };
-  for (let i = 0; i < P.count; i++) {
+  for (let i = 0; i < count; i++) {
     const key = `${Math.round(P.getX(i) * 1e4)} ${Math.round(P.getY(i) * 1e4)} ${Math.round(P.getZ(i) * 1e4)}`;
     if (at.has(key)) up[root(i)] = root(at.get(key)!);
     else at.set(key, i);
   }
-  const I = g.index!.array;
-  for (let i = 0; i < I.length; i += 3) {
+  for (let i = 0; i < list.length; i += 3) {
     up[root(I[i + 1]!)] = root(I[i]!);
     up[root(I[i + 2]!)] = root(I[i]!);
   }
-  const low = new Float32Array(P.count).fill(9), high = new Float32Array(P.count);
-  for (let i = 0; i < P.count; i++) {
+  const low = new Float32Array(count).fill(9), high = new Float32Array(count);
+  for (let i = 0; i < count; i++) {
     const r = root(i);
     low[r] = Math.min(low[r]!, P.getY(i));
     high[r] = Math.max(high[r]!, P.getY(i));
   }
-  const collar = Array.from({ length: P.count }, (_, i) => i).filter((i) => low[root(i)]! > 1.4 && high[root(i)]! > 1.54);
+  const gone = new Set<number>();
+  if (dress) {
+    // (the strips that carried the collar's foot out onto the dress are pieces by themselves, and would hang in the air now)
+    const left = new Float32Array(count).fill(9), right = new Float32Array(count).fill(-9);
+    for (let i = 0; i < count; i++) {
+      const r = root(i);
+      left[r] = Math.min(left[r]!, P.getX(i));
+      right[r] = Math.max(right[r]!, P.getX(i));
+    }
+    for (let i = 0; i < list.length; i += 3) {
+      const r = root(I[i]!);
+      if (low[r]! < 1.44 || high[r]! > 1.54 || right[r]! - left[r]! < 0.05) continue;
+      gone.add(r);
+      I[i + 1] = I[i + 2] = I[i]!;
+    }
+  }
+  const about_ = (i: number) => low[root(i)]! > 1.4 && high[root(i)]! > 1.54;
+  const collar = Array.from({ length: count }, (_, i) => i).filter(about_);
   // how far out the collar's edge stands, and the neck in it
   const stands = new Float32Array(ROUND).fill(9), neck = new Float32Array(ROUND);
   for (const i of collar) {
@@ -105,16 +126,72 @@ export function hugging(cloth: THREE.BufferGeometry, flesh: THREE.BufferGeometry
     if (F.getY(i) > 1.55 && F.getY(i) < 1.575 && r < 0.08) neck[k] = Math.max(neck[k]!, r);
   }
   const reach = Array.from(stands, (s, k) => (s < 9 && neck[k]! ? Math.max(0, s - Math.max(neck[k]!, (neck[(k + 1) % ROUND]! + neck[(k + ROUND - 1) % ROUND]!) / 2) - 0.004) : 0));
+  const edge = Array.from(stands, (s, k) => (s < 9 ? s : stands[(k + 1) % ROUND]!));
   const eased = reach.map((v, k) => (v * 2 + reach[(k + 1) % ROUND]! + reach[(k + ROUND - 1) % ROUND]!) / 4);
   for (const i of collar) {
     const x = P.getX(i), z = P.getZ(i) + 0.01, r = Math.hypot(x, z);
     const foot = 1.514 + 0.009 * (1 - z / r);
-    const k = 1 - (round(eased, about(x, z - 0.01)) * smooth(foot, foot + 0.03, P.getY(i))) / r;
-    P.setX(i, x * k);
-    P.setZ(i, z * k - 0.01);
+    const a = about(x, z - 0.01), y = P.getY(i);
+    const in_ = round(eased, a);
+    // (a standing collar's foot was laid out on the dress: here it goes straight down behind the dress's edge)
+    const to_ = dress ? Math.min(r - in_, y < foot + 0.005 ? round(edge, a) - in_ + 0.002 : 9) : r - in_ * smooth(foot, foot + 0.03, y);
+    P.setX(i, (x * to_) / r);
+    P.setZ(i, (z * to_) / r - 0.01);
+  }
+  if (!yoke) return g;
+  // the dress's own edge, all the way round
+  const rim = new Int32Array(HEM).fill(-1);
+  const far = (i: number) => Math.hypot(P.getX(i), P.getZ(i) + 0.01);
+  for (let i = 0; i < count; i++) {
+    if (P.getY(i) < 1.475 || about_(i) || gone.has(root(i)) || far(i) > 0.13) continue;
+    const k = Math.floor((about(P.getX(i), P.getZ(i)) / ROUND) * HEM) % HEM;
+    if (rim[k]! < 0 || far(i) < far(rim[k]!)) rim[k] = i;
+  }
+  const next = (k: number, d: number) => {
+    for (let n = 1; n < HEM; n++) if (rim[(k + d * n + HEM * n) % HEM]! >= 0) return rim[(k + d * n + HEM * n) % HEM]!;
+    return 0;
+  };
+  const has = Array.from(rim, (i, k) => (i >= 0 ? i : next(k, 1)));
+  // (evened out: it was cut to be hidden, and goes up and down like a saw)
+  const even = (of: (i: number) => number) => has.map((_, k) => [-3, -2, -1, 0, 1, 2, 3].reduce((n, d) => n + of(has[(k + d + HEM) % HEM]!), 0) / 7);
+  const wide = even(far), tall = even((i) => P.getY(i));
+  const line: [number, number, number, number][] = [];
+  for (let k = 0; k < HEM; k++) {
+    const a = ((k + 0.5) / HEM) * 2 * Math.PI, ahead = 0.5 + 0.5 * Math.cos(a), i = has[k]!;
+    const r0 = wide[k]! + 0.004 + 0.006 * (1 - ahead) - 0.006 * ahead ** 12, y0 = tall[k]! - 0.004;
+    const r1 = round(neck, ((k + 0.5) / HEM) * ROUND) + 0.001, y1 = Math.min(1.544 + 0.02 * (1 - ahead), Math.max(1.538 + 0.012 * (1 - ahead), y0 + 0.016));
+    line.push([r0, y0, r1, y1]);
+    for (let j = 0; j < RINGS; j++) {
+      const at_ = count + k * RINGS + j, t = Math.max(0, j - 1) / (RINGS - 2);
+      // (its lowest row goes well down inside the dress, which may be cut to a point in front)
+      const r = r0 + (r1 - r0) * t + (j ? 0 : -0.008 - 0.012 * ahead);
+      for (const b of Object.values(g.attributes)) for (let c = 0; c < b.itemSize; c++) (b.array as Float32Array)[at_ * b.itemSize + c] = (b.array as Float32Array)[i * b.itemSize + c]!;
+      P.setXYZ(at_, Math.sin(a) * r, y0 + (y1 - y0) * (t * 0.7 + t * t * 0.3) - (j ? 0 : 0.036 + 0.014 * ahead), Math.cos(a) * r - 0.01);
+      if (j === RINGS - 1) continue;
+      const o = list.length + (k * (RINGS - 1) + j) * 6, m = count + ((k + 1) % HEM) * RINGS + j;
+      I.set([at_, m, at_ + 1, at_ + 1, m, m + 1], o);
+    }
+  }
+  // and what of the dress's edge stands up over that cloth is pressed down onto it
+  for (let i = 0; i < count; i++) {
+    const r = far(i);
+    if (P.getY(i) < 1.49 || r > 0.14 || about_(i) || gone.has(root(i))) continue;
+    const [r0, y0, r1, y1] = line[Math.floor((about(P.getX(i), P.getZ(i)) / ROUND) * HEM) % HEM]!;
+    if (r > r0 + 0.022) continue;
+    P.setY(i, Math.min(P.getY(i), y0 + ((y1 - y0) * (r0 - r)) / (r0 - r1) + 0.002));
   }
   return g;
 }
+
+/** The foot of the neck, when there is cloth over it all the way round: it only came through a thin dress. */
+export function covered(flesh: THREE.BufferGeometry): THREE.BufferGeometry {
+  const P = flesh.attributes.position!, I = flesh.index!.array;
+  const hid = (i: number) => P.getY(i) < 1.505 || (P.getY(i) < 1.558 && Math.hypot(P.getX(i), P.getZ(i) + 0.01) > 0.076);
+  const out: number[] = [];
+  for (let i = 0; i < I.length; i += 3) if (!(hid(I[i]!) && hid(I[i + 1]!) && hid(I[i + 2]!))) out.push(I[i]!, I[i + 1]!, I[i + 2]!);
+  return flesh.setIndex(new THREE.BufferAttribute(Uint16Array.from(out), 1));
+}
+const hasYoke = (spec: FoeSpec): boolean => spec.wears.some((w) => w === 'bodice' || w === 'collar');
 
 export class Headed extends Foe {
   readonly face: Face;
@@ -139,13 +216,14 @@ export class Headed extends Foe {
     this.crowd = true;
     this.whole = this.mesh.geometry;
     const { info } = file;
-    this.bare = hugging(gang.geometry({ ...spec, wears: spec.wears.filter((w) => !OFF_HEAD.test(w)) }).mid, geometry(file, 'mid.flesh'));
+    this.bare = hugging(gang.geometry({ ...spec, wears: spec.wears.filter((w) => !OFF_HEAD.test(w)) }).mid, geometry(file, 'mid.flesh'), spec.wears.includes('bodice'), hasYoke(spec));
     this.h = handles(info);
     const made: Record<string, THREE.Material> = { flesh: fleshMaterial(file, this.h) as THREE.Material, hair: hairMaterial(file, this.h, tier) as THREE.Material };
     if (info.pieces['mid.wear']) made.wear = wearMaterial(file, this.h) as THREE.Material;
     this.mats = Object.values(made);
     for (const [name, p] of Object.entries(info.pieces)) {
       const geo = geometry(file, name);
+      if (name === 'mid.flesh' && hasYoke(spec)) covered(geo);
       const m = new THREE.SkinnedMesh(geo, made[name.split('.')[1]!]!);
       m.name = `${info.name}.${name}`;
       m.frustumCulled = false;
