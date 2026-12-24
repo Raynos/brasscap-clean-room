@@ -292,12 +292,15 @@ export const NEEDS: Readonly<Record<string, readonly [quest: string, from: numbe
   count: ['mq13', 5, 5, [...HANDS, ...CAST, 'hide', 'glaze', 'metal', 'paper', 'steam', 'shade']],
 };
 
+/** Told of sooner than two steps before, by so many: from Crowe dead to the scene that follows is half a minute, and `wakes` takes a phone longer. */
+const SOONER: Readonly<Record<string, number>> = { wakes: 5 };
+
 /** The scenes to be ready for, with this quest at this step (-1: not under way): what begins in it, or in the next two. */
 export function scenesDue(step: (quest: string) => number, seen: (id: string) => boolean): string[] {
   return Object.keys(NEEDS).filter((id) => {
     const [quest, from, to] = NEEDS[id]!;
     const at = step(quest);
-    return at >= 0 && at >= from - 2 && at <= to && !seen(id);
+    return at >= 0 && at >= from - (SOONER[id] ?? 2) && at <= to && !seen(id);
   });
 }
 
