@@ -42,6 +42,8 @@ export interface TitleOpts {
 export interface Title {
   readonly el: HTMLElement;
   readonly page: TitlePage;
+  /** Its picture is here, or will not come. */
+  readonly drawn: Promise<void>;
   /** The live world is drawing behind this (or has stopped). */
   live(on: boolean): void;
   /** What is being waited for, and how much of it is done (0..1). */
@@ -83,6 +85,9 @@ export function openTitle(o: TitleOpts): Title {
   const picture = $<HTMLImageElement>('img');
   // (every time it loads: a phone that is turned sends for the other one. And should it not come, the soft one stays)
   picture.addEventListener('load', () => picture.classList.add('whole'));
+  const drawn = new Promise<void>((r) => {
+    for (const e of ['load', 'error']) picture.addEventListener(e, () => r(), { once: true });
+  });
   picture.src = still.d;
   $('.msg').textContent = o.msg ?? '';
   const upright = matchMedia('(orientation: portrait)');
@@ -93,8 +98,6 @@ export function openTitle(o: TitleOpts): Title {
   });
   hang();
   upright.addEventListener('change', hang);
-  // (nobody without a save goes anywhere but to the three: their prints come next after the picture)
-  if (!o.hasSave) picture.addEventListener('load', () => hangPrints(), { once: true });
   const cont = $<HTMLButtonElement>('[data-front="continue"]');
   const fresh = $<HTMLButtonElement>('[data-front="new"]');
   const cards = new URLSearchParams(location.search).get('cards');
@@ -132,6 +135,9 @@ export function openTitle(o: TitleOpts): Title {
       b.prepend(photo);
     }
   };
+  // (nobody without a save goes anywhere but to the three, and it is by the face that one chooses: asked for beside the
+  // picture, before any of the code. Behind it they were sharp two seconds after the cards were up, on a slow line)
+  if (!o.hasSave) hangPrints();
 
   /** Put on the page what the logic now says. */
   const show = (): void => {
@@ -203,6 +209,7 @@ export function openTitle(o: TitleOpts): Title {
 
   return {
     el,
+    drawn,
     get page() {
       return logic.page;
     },
