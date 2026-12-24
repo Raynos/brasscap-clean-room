@@ -22,11 +22,12 @@ ship beside the files: `public/people/LICENSE-MHR.txt`, `public/people/NOTICE.tx
 Mika Suominen). CC0, stated on each pack's page. Used for head M only. If M is
 not chosen, nothing of it ships.
 
-**VoxCPM2** (OpenBMB). Apache 2.0. Run on this Mac; the voice line it spoke
-ships as sound. The voice was described in words, not copied from a person.
+**VoxCPM2** (OpenBMB). Apache 2.0. Run on this Mac. It made the first clip of
+each person from a description in words, not copied from anybody. Since 24
+December no line it spoke is in the game; it keeps its place in the credits.
 
 **Fish Audio Drama 3** (Fish Audio). Fish Audio Community License 1.0, read
-below under "Voices". Run on this Mac; the lines it spoke ship as sound, with
+below under "Voices". Run on this Mac; it speaks every recorded line, with
 "Built with Fish Audio" in the game's credits. Every voice it acts with was
 first made by VoxCPM2 from a description in words.
 

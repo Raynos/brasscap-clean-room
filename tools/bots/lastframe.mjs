@@ -11,6 +11,7 @@ const SCENE = arg('scene', 'homecoming');
 const OUT = arg('out', '.shots/end');
 const KEEP = Number(arg('keep', 6));
 const FROM = Number(arg('from', 0)); // (seconds of the scene's own clock before the first frame)
+const TO = Number(arg('to', 1e9)); // (and the last one)
 const END = Date.now() + Number(arg('secs', 140)) * 1000;
 mkdirSync(OUT, { recursive: true });
 const B = await launch({ flags: ['--autoplay-policy=no-user-gesture-required'] });
@@ -38,6 +39,10 @@ try {
       if (at.t < FROM) {
         await sleep(100);
         continue;
+      }
+      if (at.t > TO) {
+        code = 0;
+        break;
       }
       times.push(at.t.toFixed(1));
       const f = join(OUT, `${SCENE}-${String(++n).padStart(3, '0')}.jpg`);

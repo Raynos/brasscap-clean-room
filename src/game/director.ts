@@ -211,6 +211,7 @@ export class Director {
       this.held.set(0, 0);
       this.alone = false;
       this.edge = 0;
+      this.talkOut = null;
       return null;
     }
     const s = a.shot;
@@ -257,6 +258,7 @@ export class Director {
     // (in a talk the drifter is in the picture or out of it from the cut to the end: a thumb cannot lean the lens to where
     // he would come before the face, or go)
     const talk = s.facing !== undefined;
+    if (talk) this.talkEye.copy(this.pose.from);
     const out = talk && (this.alone || besideMe(this.hero, this.pose.from));
     if (Math.abs(this.lean) + Math.abs(this.leanUp) > 1e-3) {
       _was.copy(this.pose.from);
@@ -270,9 +272,14 @@ export class Director {
     }
     this.held.set(this.lean, this.leanUp);
     this.pose.alone = out;
+    this.talkOut = talk ? out : null;
     return this.pose;
   }
 
+  /** Where the lens of the talk on the screen stands, no thumb on it. */
+  readonly talkEye = new THREE.Vector3();
+  /** Is the drifter out of that picture? Null: there is no talk on the screen. */
+  talkOut: boolean | null = null;
   /** The last lean there was room for. */
   private held = new THREE.Vector2();
   /** Turn the lens of `p` round what it looks at, as far as the thumb has it. */
