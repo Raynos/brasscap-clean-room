@@ -80,11 +80,11 @@ In the order it is priced to be bought:
 | The piano, mended             |   390 | mq05        |
 | A pump and a stone trough     |   360 | mq06        |
 | The town board                |   450 | mq06        |
-| Room nine                     |   890 | mq07        |
+| Room nine                     |   850 | mq07        |
 | A brass bed and a trunk       |   470 | mq08        |
-| A wall for your trophies      |  1100 | mq08        |
+| A wall for your trophies      |   950 | mq08        |
 | A tune of your own            |   700 | mq13        |
-| The town clock                |  1400 | mq07        |
+| The town clock                |  1600 | mq07        |
 | Major, the tall black         |  1850 | mq03        |
 | A stake in the bank           |  6000 | mq08        |
 | The whistle, cut to your tune |  2700 | mq12        |
@@ -113,11 +113,11 @@ Road:
 | mq08  |  394 | pup      |   480 |  0.6 |
 | mq09  |  246 | piano    |   390 |  0.8 |
 | mq10  |   37 | count    |   450 |  2.3 |
-| mq11  |  327 | room     |   890 |  3.0 |
-| mq12  |  743 | room     |   890 |  0.6 |
-| mq13  |  540 | tune     |   700 |  0.2 |
+| mq11  |  327 | room     |   850 |  2.8 |
+| mq12  |  743 | room     |   850 |  0.4 |
+| mq13  |   30 | clock    |  1600 |  1.7 |
 
-Bought: mq01 cup; mq03 bell; mq04 photo; mq05 marker, bench; mq07 gun; mq08 longcoat; mq09 pup, tack_red; mq10 piano, trough; mq11 count; mq13 room, bed, wall.
+Bought: mq01 cup; mq03 bell; mq04 photo; mq05 marker, bench; mq07 gun; mq08 longcoat; mq09 pup, tack_red; mq10 piano, trough; mq11 count; mq13 room, bed, wall, tune.
 
 Most:
 
@@ -129,14 +129,14 @@ Most:
 | mq04  |   47 | bench   |   200 |  2.7 |
 | mq05  |  177 | pup     |   480 |  3.2 |
 | mq06  |  237 | trough  |   360 |  0.8 |
-| mq07  |  401 | room    |   890 |  2.9 |
-| mq08  |   52 | bed     |   470 |  2.3 |
-| mq09  |  784 | wall    |  1100 |  1.8 |
-| mq10  | 1060 | clock   |  1400 |  1.4 |
-| mq11  | 1042 | clock   |  1400 |  1.4 |
-| mq12  |  412 | horse   |  1850 |  1.5 |
-| mq13  | 4072 | stake   |  6000 |  1.7 |
-| after | 2137 | whistle |  2700 |  0.5 |
+| mq07  |  401 | room    |   850 |  2.7 |
+| mq08  |   92 | bed     |   470 |  2.1 |
+| mq09  |  824 | wall    |   950 |  0.7 |
+| mq10  | 1250 | clock   |  1600 |  1.4 |
+| mq11  | 1232 | clock   |  1600 |  1.4 |
+| mq12  |  402 | horse   |  1850 |  1.5 |
+| mq13  | 4062 | stake   |  6000 |  1.7 |
+| after | 2127 | whistle |  2700 |  0.5 |
 
 Bought: mq01 cup; mq03 bell; mq04 photo, marker; mq05 bench, gun, longcoat; mq06 pup, tack_red, piano; mq07 trough, count; mq08 room; mq09 bed; mq10 wall; mq12 clock; mq13 tune, horse; after stake, tack_line.
 
