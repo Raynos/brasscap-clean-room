@@ -35,7 +35,8 @@ import { getScene } from './scenes';
 import { heldSecs } from './held';
 import { scriptLine } from './script';
 import { DialogueMotion } from '../chars/dialogueMotion';
-import { linesAhead } from './ahead';
+import { comesOn } from '../chars/folk/cast';
+import { castAhead, linesAhead } from './ahead';
 import { HEARD, idleTalk, scriptIds } from './heard';
 import { callAt } from './roll';
 import { readyLines, speak } from './voices';
@@ -235,8 +236,14 @@ export class Story implements System, Stage {
     readyLines(ids, Number(this.g.state.getFlag('drifter') ?? 0));
   }
 
+  /** What a step may call for: its lines, and who is in its scene. */
+  private comes(step: string): void {
+    this.ready(linesAhead(step));
+    for (const who of castAhead(step)) comesOn(who, this.g.gfx);
+  }
+
   private heard(on: string): void {
-    if (on.startsWith('mq')) this.ready(linesAhead(on));
+    if (on.startsWith('mq')) this.comes(on);
     for (const h of HEARD) if (h.on === on && !(h.unless && getScene(h.unless))) this.later(h.wait, () => h.say.forEach((id) => this.bark(id)));
   }
 
@@ -719,7 +726,7 @@ export class Story implements System, Stage {
   /** The first frame of play: the opening, or a page for somebody who was here before it. */
   private boot(): void {
     const g = this.g;
-    for (const [q, e] of Object.entries(g.state.save.quests)) if (e.state === 'active') this.ready(linesAhead(`${q}.${e.objective}`));
+    for (const [q, e] of Object.entries(g.state.save.quests)) if (e.state === 'active') this.comes(`${q}.${e.objective}`);
     const seen = !!g.state.getFlag('script:opening:hand');
     const mode = seen ? null : openingFor(this.address, this.step('mq01'));
     if (mode) this.opening.start(mode);
