@@ -175,11 +175,13 @@ m.least = Math.ceil(m.maxHp * keeps(this.step, (this.pulls + 1) / this.many));
     const p = this.g.player.pos;
     let best = Infinity;
     let [bx, by, bz] = [p.x, p.y, p.z];
-    for (let k = 0; k < 25; k++) {
-      const d = k ? 8 * Math.ceil(k / 8) : 0;
-      const [x, z] = [p.x + Math.sin(k * 0.785) * d, p.z + Math.cos(k * 0.785) * d];
-      const y = d ? this.ground(x, z, p.y) : p.y;
-      if (Math.abs(y - p.y) > 1.6) continue;
+    // (his own ground first: it is the most open there is along the river, and if they are anywhere near it, it is there: k -1)
+    const home = this.who?.home;
+    for (let k = home && Math.hypot(home.x - p.x, home.z - p.z) < 60 ? -1 : 0; k < 25 && best > 2; k++) {
+      const d = k > 0 ? 8 * Math.ceil(k / 8) : 0;
+      const [x, z] = k < 0 ? [home!.x, home!.z] : [p.x + Math.sin(k * 0.785) * d, p.z + Math.cos(k * 0.785) * d];
+      const y = k < 0 ? this.ground(x, z, home!.y) : d ? this.ground(x, z, p.y) : p.y;
+      if (k >= 0 && Math.abs(y - p.y) > 1.6) continue;
       let bad = d * 0.12;
       for (let i = 0; i < 24; i++) {
         const a = (i / 24) * Math.PI * 2;

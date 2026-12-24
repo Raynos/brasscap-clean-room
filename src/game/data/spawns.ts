@@ -335,7 +335,8 @@ export const SPAWN_REGIONS: SpawnRegion[] = [
     // round Brasscap Halt and Widow's Bend
     pack('halt_wyrms', 326, 160, [DWY, DWY], { y: 18, r: 3 }),
     // (Lou and the rail guards keep HALT_CLEAR off the Halt: the hub stays safe)
-    named('lariat_lou', 319, 233, 'elite_lariat_lou', [RID, RID], { y: 17, r: 4 }),
+    // (at the Narrows, where his poster says: open ground, for he fights in a ring of it. He was on a shelf ten metres wide)
+    named('lariat_lou', 408, 176, 'elite_lariat_lou', [RID, RID], { y: 18.8, r: 4 }),
     line('rail_guards', 323, 194, 326, 204, [SHO, SHO], { y: 17, yaw: SW }),
     camp('widows_bend', 264, 270, [BRU, SHO, BRU, LOO], { y: 17 }),
     pack('bend_riders', 318, 316, [RID, RID, RID], { y: 17.9 }),
