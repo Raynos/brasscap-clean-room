@@ -637,8 +637,9 @@ export class CroweBoil {
       if (past(BOIL.bells.at(-1)! + 0.2)) this.state = 'broke';
       if (t < 1) {
         this.cut = 2;
-        // (from the side: the blow, and all of it going up)
-        s.look(this.from(1.2, -6.2, 0.6, _a), this.from(0.4, 0, 3 + 1.3 * t, _b), 54, 74, was !== 2);
+        // (from the side: the blow first, both of them whole; then up after it, and he stays in the picture)
+        const up = THREE.MathUtils.smoothstep(t, 0.3, 1);
+        s.look(this.from(1.2, -6.8, 0.7, _a), this.from(0.9, 0, 1.7 + 1.1 * up, _b), 54, 74, was !== 2);
       } else {
         this.cut = 3;
         const k = Math.min(1, (t - 1) / 4);
