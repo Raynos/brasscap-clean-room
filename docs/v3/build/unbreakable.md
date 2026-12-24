@@ -13,7 +13,7 @@ is a window of the phone's size on a computer, not a phone in a hand.
 
 | What happens                | What must happen              | Proof          |
 |-----------------------------|-------------------------------|----------------|
-| Hidden 10 s                 | goes on, the sound too        | not yet        |
+| Hidden 10 s                 | goes on, the sound too        | picture only   |
 | Hidden 10 minutes           | the same                      | not yet        |
 | Hidden over an hour         | the same, or comes back alone | not yet        |
 | Tab thrown out by Chrome    | in play again, not the title  | not yet        |
@@ -36,8 +36,8 @@ is a window of the phone's size on a computer, not a phone in a hand.
 |-----------------------------|-------------------------------|----------------|
 | On the street               | same spot, what he had        | U card         |
 | In a boss fight             | same spot, same quest step    | U boss         |
-| In a cutscene               | in play, its outcome kept     | not yet        |
-| On the train                | on the same car               | not yet        |
+| In a cutscene               | in play, its outcome kept     | U bess         |
+| On the train                | on the same car               | U bess         |
 | While it loads              | loads again by itself         | U cardload     |
 | Twice in a row              | comes back, a little softer   | U card         |
 | Three times or more         | comes back after 12 s         | U card         |
@@ -49,7 +49,7 @@ is a window of the phone's size on a computer, not a phone in a hand.
 |-----------------------------|-------------------------------|----------------|
 | In play                     | same spot, same facing        | U reload       |
 | In a cutscene               | outcome kept, or it replays   | U cut          |
-| On the roofs of the opening | on the same roof              | not yet        |
+| On the roofs of the opening | on the same roof              | U scene        |
 | In a boss fight             | same spot, step kept          | not yet        |
 | In a fall                   | on the ground he left         | U reload       |
 | In a talk or a shop         | beside them, nothing lost     | not yet        |
@@ -77,7 +77,7 @@ is a window of the phone's size on a computer, not a phone in a hand.
 | What happens                | What must happen              | Proof          |
 |-----------------------------|-------------------------------|----------------|
 | A late piece does not come  | asked for until it is here    | steady.test    |
-| No net at the start         | says so, goes on when back    | not yet        |
+| No net at the start         | says so, goes on when back    | U net          |
 | A file is not there at all  | a stand-in, play goes on      | gear-look.test |
 | Code of an older build gone | loads afresh by itself        | not yet        |
 | A system throws once        | picture goes on, named once   | nets.test      |
@@ -87,7 +87,7 @@ is a window of the phone's size on a computer, not a phone in a hand.
 | All drawing throws          | comes back by itself          | U draw         |
 | An upload throws            | that list waits, rest drawn   | lean.test      |
 | The card refuses each frame | comes back by itself          | nets.test      |
-| No frame for 6 seconds      | comes back by itself          | not yet        |
+| No frame for 6 seconds      | comes back by itself          | U still        |
 
 ## Two hours
 
