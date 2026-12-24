@@ -371,7 +371,9 @@
         hands.tap('ranged');
       }
       if (Math.random() < 0.03) side = -side;
-      const k = !line || (o.close && d > 1.6) || d > (coach ? 6 : 22) ? 1 : d < (coach ? 3 : 6) ? -1 : 0;
+      // (right under him no camera tilts so far up: back, till the sight comes on him. He stood there and shot nothing)
+      const steep = Math.atan2(ey, Math.hypot(dx, dz)) > 0.9;
+      const k = steep ? -1 : !line || (o.close && d > 1.6) || d > (coach ? 6 : 22) ? 1 : d < (coach ? 3 : 6) ? -1 : 0;
       let [wx, wz] = [dz * side * 0.6 + dx * k, -dx * side * 0.6 + dz * k];
       if (!safe(wx, wz)) (side = -side), ([wx, wz] = [dz * side * 0.6, -dx * side * 0.6]);
       if (safe(wx, wz)) push(wx, wz, 0.8);
