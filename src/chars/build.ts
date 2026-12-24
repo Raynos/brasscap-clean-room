@@ -49,7 +49,7 @@ export class MeshBuilder {
   nrm: number[] = [];
   /**
    * What each vertex's piece is made of, for the surface the material draws on it: the way the
-   * grain runs (x, y, z, each -127..127) and 127 for timber, -127 for masonry, 0 for neither.
+   * grain runs (x, y, z, each -127..127) and 127 for timber, -127 for masonry (with y 127: broken stone, 64: heaped dust), 0 for neither.
    */
   grn: number[] = [];
   si: number[] = [];
@@ -138,13 +138,13 @@ export class MeshBuilder {
   private gStack: [number, number, number, number, boolean][] = [];
   /**
    * Say what the vertices that follow are made of, until `grainPop`: timber (1) with its grain
-   * along (x, y, z) in the builder's frame, or masonry (2). For helpers that lay their own
+   * along (x, y, z) in the builder's frame, masonry (2), a bed of broken stone (3) or heaped dust (4). For helpers that lay their own
    * vertices; the builder's own primitives judge for themselves unless one of these holds.
    */
-  grainPush(kind: 1 | 2, x = 0, y = 1, z = 0): this {
+  grainPush(kind: 1 | 2 | 3 | 4, x = 0, y = 1, z = 0): this {
     this.gStack.push([this.g[0], this.g[1], this.g[2], this.g[3], this.gHeld]);
     this.gHeld = true;
-    if (kind === 2) this.g = [0, 0, 0, -127];
+    if (kind !== 1) this.g = [0, kind === 3 ? 127 : kind === 4 ? 64 : 0, 0, -127];
     else {
       const e = this.m.elements;
       const ax = e[0]! * x + e[4]! * y + e[8]! * z;
