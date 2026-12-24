@@ -11,9 +11,10 @@ const CELL = 0.6;
 const REACH = 15;
 const MOST = 1400;
 /** Tried a frame, of the eight ways off a spot. */
-const EDGES = 24;
+const EDGES = 20;
 /** What a walker takes in its stride, up and down, over a third of a cell (mob.ts: KNEE, and its drop). */
 const KNEE = 0.55;
+const CHEST = 0.95;
 const UP = 0.4;
 const DOWN = 1.2;
 /** Low rock a foe may still pass under with its head bent, m: a tall one goes through a door a man goes through. */
@@ -44,6 +45,8 @@ interface Node extends Spot {
   done: boolean;
   /** How much is over it here, up to as tall as it is. */
   room: number;
+  /** And how much is beside it, up to what it needs. */
+  wide: number;
 }
 
 const WAYS: readonly [number, number][] = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
@@ -57,6 +60,8 @@ export class WayRound {
   private at: Node | null = null;
   /** What `walk` found over the end of it. */
   private room = 0;
+  private wide = 0;
+  private readonly need: number;
   private k = 0;
 
   constructor(
@@ -67,7 +72,9 @@ export class WayRound {
     height: number,
   ) {
     this.tall = Math.min(height, DOOR);
-    const n: Node = { x: from.x, y: from.y, z: from.z, g: 0, f: 0, from: null, done: false, room: headroom(ph, from.x, from.y, from.z, this.tall) };
+    // (a stair is a metre and a half between its rails, and the grid falls on it as it likes: no more than leaves it a lane)
+    this.need = Math.min(0.3, radius * 0.6);
+    const n: Node = { x: from.x, y: from.y, z: from.z, g: 0, f: 0, from: null, done: false, room: headroom(ph, from.x, from.y, from.z, this.tall), wide: 0 };
     this.open.push(n);
     this.seen.set(this.key(0, 0, n.y), n);
   }
@@ -118,15 +125,16 @@ export class WayRound {
     const y = this.walk(n, x, z);
     if (y === null) return;
     const room = this.room;
+    const wide = this.wide;
     const g = n.g + Math.hypot(x - n.x, y - n.y, z - n.z);
     const key = this.key(i, j, y);
     const was = this.seen.get(key);
     if (was && (was.done || was.g <= g)) return;
     // (height counts for more than it is: under them is not near them)
     const f = g + Math.hypot(this.to.x - x, this.to.z - z) + Math.abs(this.to.y - y) * 1.5;
-    if (was) Object.assign(was, { x, y, z, g, f, from: n, room });
+    if (was) Object.assign(was, { x, y, z, g, f, from: n, room, wide });
     else {
-      const m: Node = { x, y, z, g, f, from: n, done: false, room };
+      const m: Node = { x, y, z, g, f, from: n, done: false, room, wide };
       this.seen.set(key, m);
       this.open.push(m);
     }
@@ -142,7 +150,18 @@ export class WayRound {
       const ox = n.x + ((x - n.x) * (s - 1)) / 3;
       const oz = n.z + ((z - n.z) * (s - 1)) / 3;
       const h = this.ph.raycast(_o.set(ox, y + KNEE, oz), _d.set((x - n.x) / L, 0, (z - n.z) / L), L / 3 + this.radius);
-      if (h && h.normal.y < 0.6) return null;
+      if (h && h.normal.y < 0.6) {
+        // (the edge of a landing, seen from down the flight: its top is at the knee, and is a step by the time
+        // it is reached. A wide one took it for a wall, three metres up)
+        // (read off before the next ray: the hit is one record, used over)
+        const dist = h.dist;
+        const far = dist + 0.06;
+        const top = this.ph.groundY(ox + _d.x * far, y + 1.3, oz + _d.z * far, 1.3) - y;
+        if (dist < L / 3 || !(top > KNEE - 0.1 && top < KNEE + 0.1)) return null;
+      }
+      // (and at the chest: the end of a rail hangs over the knee, between one third and the next)
+      const chest = Math.min(CHEST, room - 0.1);
+      if (chest > KNEE && this.ph.raycast(_o.set(ox, y + chest, oz), _d, L / 3 + 0.1)) return null;
       const px = n.x + ((x - n.x) * s) / 3;
       const pz = n.z + ((z - n.z) * s) / 3;
       let gy = this.ph.groundY(px, y + 1.3, pz, 1.3 + DOWN);
@@ -157,8 +176,19 @@ export class WayRound {
       room = Math.max(room, over);
       y = gy;
     }
+    // (and beside it: the way went two centimetres past the end of a stair's rail, felt for only ahead, and
+    // whoever took it stood there against the rail for good)
+    const wide = Math.min(this.beside(x, y, z, (z - n.z) / L, (n.x - x) / L), this.beside(x, y, z, (n.z - z) / L, (x - n.x) / L));
+    if (wide < n.wide - 0.02) return null;
     this.room = room;
+    this.wide = wide;
     return y;
+  }
+
+  /** How far it is clear at the knee toward (dx, dz), up to what it needs. */
+  private beside(x: number, y: number, z: number, dx: number, dz: number): number {
+    const h = this.ph.raycast(_o.set(x, y + KNEE, z), _d.set(dx, 0, dz), this.need);
+    return h && h.normal.y < 0.6 ? h.dist : this.need;
   }
 
   private back(n: Node): Spot[] {

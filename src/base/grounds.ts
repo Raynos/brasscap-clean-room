@@ -65,8 +65,9 @@ export function groundMarks(g: any, wp: any, alb: any, gloss: any, D: any, flat:
   on(g.stage, () => {
     const k = g.stage.mul(flat).toVar();
     // tracks: each wagon took its own way, so they part and meet all over the flat, along the road (it runs west to east)
-    const lane = wp.z.add(N(vec2(wp.x.div(140), wp.z.div(400))).g.sub(0.5).mul(16)).toVar();
-    const cell = lane.div(4.6).add(N(wp.xz.div(97).add(0.13)).r.mul(0.9)).toVar();
+    // (in long bends: a team pulls straight. By the noise they wriggled like worms, a bend to every two paces)
+    const lane = wp.z.add(sin(wp.x.mul(0.047)).mul(2.4)).add(sin(wp.x.mul(0.019).add(1.1)).mul(4)).toVar();
+    const cell = lane.div(4.6).add(sin(wp.x.mul(0.033).add(wp.z.mul(0.06))).mul(0.3)).toVar();
     const off = fract(cell).sub(0.5).mul(4.6);
     const track = abs(abs(off).sub(0.74));
     const some = smoothstep(0.3, 0.48, N(vec2(wp.x.div(47), floor(cell).mul(0.37))).g);

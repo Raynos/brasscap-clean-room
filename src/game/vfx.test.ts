@@ -141,6 +141,22 @@ describe('bullet strikes', () => {
 });
 
 describe('blade and body cues', () => {
+  it('a maul shows more than a blade: a star square to the eye and a ring on the ground, for under a hundred triangles', () => {
+    const { fx, step, count } = stage();
+    const most = (act: () => void) => {
+      let n = 0;
+      act();
+      for (let i = 0; i < 20; i++) { step(1 / 60); n = Math.max(n, count()); }
+      step(3);
+      return n;
+    };
+    const blade = most(() => fx.hit(at, along, true));
+    const maul = most(() => { fx.hit(at, along, true); fx.thump(at, new THREE.Vector3(at.x, 0, at.z)); });
+    expect(maul).toBeGreaterThan(blade + 5);
+    expect(maul).toBeLessThan(blade + 100);
+    expect(fx['rings'].filter((r) => r.live)).toHaveLength(0);
+  });
+
   it('shares the blade batch, narrowing to the tip and expiring after 85 ms', () => {
     const { scene, fx, step, count, mesh } = stage();
     const trail = new Trail(scene);
@@ -251,6 +267,8 @@ describe('travel and blast', () => {
     fx.explosion(at);
     step(0.08);
     expect(count()).toBeGreaterThan(90);
+    // (what the flat orange card and its chips cost at their most)
+    expect(count()).toBeLessThanOrEqual(172);
     expect(points.geometry.drawRange.count).toBe(0);
     step(2.2);
     expect(count()).toBe(0);
