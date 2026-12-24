@@ -131,6 +131,9 @@ const SAID: Readonly<Record<string, readonly [string, string, number]>> = {
   '8.10': ['bess', 'mq08', 3], '12.32': ['crowe', 'mq12', 7], '12.33': ['crowe', 'mq12', 7],
 };
 
+/** The middle of Main Street, as far up it as the saloon and the sheriff's. */
+const UP_THE_STREET = { x: 228, z: 74 } as const;
+
 export class Story implements System, Stage {
   readonly boarding: Boarding;
   readonly page: StoryPage;
@@ -1185,6 +1188,9 @@ export class Story implements System, Stage {
 
   private async namePage(): Promise<void> {
     const g = this.g;
+    // (his talk ended on the undertaker's front, wherever they had come from to talk to him: "up the street" is what is seen past his page)
+    const { x, z } = g.player.pos;
+    if (this.step('mq01') === 4 && Math.hypot(x - UP_THE_STREET.x, z - UP_THE_STREET.z) < 60) g.cam.director.cutTo(Math.atan2(UP_THE_STREET.x - x, UP_THE_STREET.z - z), -0.04);
     this.sheet(true);
     const n = await this.page.book(this.name);
     g.state.setFlag('name', n);
