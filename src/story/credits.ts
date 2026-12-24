@@ -39,8 +39,12 @@ export function creditLines(): { cls: string; words: string }[] {
  * street alone again. Then from below Sam's four notes, the last that is heard; and black.
  */
 export const CREDITS = { up: 2.2, down: 45, four: 46.6, black: 52, end: 54 } as const;
-/** They come once somebody has walked through the town: this far on foot in all, or this long in it, and still in it. */
-export const STROLL = { metres: 48, secs: 80, street: { x: 228, z: 92, r: 75 } } as const;
+/**
+ * They come once somebody has walked through the town: this far on foot, and not before `least` (what people say on the
+ * way is the point of it, and at a run it was over in eight seconds); or, for who stands and looks, this long in it. At
+ * the end of the street (`edge`) nobody is kept waiting.
+ */
+export const STROLL = { metres: 80, least: 25, secs: 80, street: { x: 228, z: 92, r: 75 }, edge: 58 } as const;
 
 /** One step of that walk; true when it is time. */
 export function strolled(w: { m: number; s: number }, moved: number, dt: number, away: number): boolean {
@@ -48,5 +52,5 @@ export function strolled(w: { m: number; s: number }, moved: number, dt: number,
   // (a leap is not a walk)
   if (moved < 3) w.m += moved;
   w.s += dt;
-  return w.m >= STROLL.metres || w.s >= STROLL.secs;
+  return (w.m >= STROLL.metres && (w.s >= STROLL.least || away > STROLL.edge)) || w.s >= STROLL.secs;
 }
