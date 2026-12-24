@@ -156,8 +156,8 @@ def patch(g, where, up, colour, weave, rough, folds=0., ends=6.):
     return g.neck(g.placed(p))
 
 
-def beard(g, c, level, full=13., long_=0.):
-    q = patch(g, lambda P: np.minimum.reduce([(-40 - P[:, 1]) * .8 + 26 * np.exp(-((np.abs(P[:, 0]) - 66) / 14) ** 2), P[:, 2] + 66, P[:, 1] + 138, np.hypot(P[:, 0] / 1.5, P[:, 1] - g.seam) - 6.5]), full, c['hair'], 'strands', .85, folds=3.)
+def beard(g, c, level, full=13., long_=0., colour='hair'):
+    q = patch(g, lambda P: np.minimum.reduce([(-40 - P[:, 1]) * .8 + 26 * np.exp(-((np.abs(P[:, 0]) - 66) / 14) ** 2), P[:, 2] + 66, P[:, 1] + 138, np.hypot(P[:, 0] / 1.5, P[:, 1] - g.seam) - 6.5]), full, c[colour], 'strands', .85, folds=3.)
     return [q]
 
 

@@ -64,7 +64,13 @@
   "keg": { "tris": [760, 170] },
   "bedroll": { "tris": [560, 130] },
   "dynamite": { "tris": [330, 70] },
-  "skirt plates": { "make": "skirt_plates", "tris": [620, 150] }
+  "skirt plates": { "make": "skirt_plates", "tris": [620, 150] },
+  "moustache": { "tris": [90, 20] },
+  "eye patch": { "tris": [90, 20] },
+  "top hat": { "make": "hat", "style": "top", "tris": [520, 130] },
+  "coil": { "tris": [220, 32] },
+  "cape": { "tris": [520, 110] },
+  "star": { "tris": [20, 0] }
  },
  "foes": {
   "tin_cutthroat": { "body": "lean", "wears": ["head", "crop", "hands", "shirt", "trousers", "russet boots", "belt", "mask", "outlaw hat", "breastplate", "one pauldron", "sash"],
@@ -84,6 +90,28 @@
   "tin_lookout": { "body": "lean", "wears": ["head", "crop", "hands", "sleeves", "full trousers", "low boots", "puttees", "belt", "mask", "sombrero", "poncho"],
    "dyes": { "shirt": "4a4038", "trousers": "94804f", "coat": "66503c", "hat": "644a32", "accent": "7c2721", "tin": "70716c", "skin": "96603c" }, "parts": { "guns": 0, "skirt": true } },
   "tin_sergeant": { "body": "lean", "wears": ["bare face", "hands", "shirt", "full trousers", "red seam", "knee plates", "black boots", "belt", "crested helm", "breastplate", "pauldrons", "sash"],
-   "dyes": { "shirt": "6a2c24", "trousers": "343f55", "accent": "7c2721", "tin": "82847e", "skin": "a06a44" }, "parts": { "guns": 0 } }
+   "dyes": { "shirt": "6a2c24", "trousers": "343f55", "accent": "7c2721", "tin": "82847e", "skin": "a06a44" }, "parts": { "guns": 0 } },
+  "tin_deadeye": { "body": "lean", "wears": ["head", "crop", "hands", "chest", "trousers", "black boots", "shell belt", "mask", "outlaw hat", "long coat", "two guns"],
+   "dyes": { "shirt": "8d8676", "trousers": "383436", "coat": "5c2f2a", "hat": "7a2a24", "accent": "cfc6b0", "tin": "9aa0a4", "skin": "a8704a" }, "parts": { "guns": 2, "tails": true } },
+  "tin_sharpshooter": { "body": "lean", "wears": ["head", "crop", "hands", "shirt", "full trousers", "low boots", "puttees", "mask", "outlaw hat", "pauldrons", "bandolier", "sash"],
+   "dyes": { "shirt": "7a7056", "trousers": "555a48", "hat": "7a2a24", "accent": "b23a2a", "tin": "9aa0a4", "skin": "96603c" }, "parts": { "guns": 0 } },
+  "tin_powderman": { "body": "heavy", "wears": ["bare face", "moustache", "crop", "gloves", "shirt", "loose trousers", "low boots", "belt", "top hat", "keg", "dynamite", "sash"],
+   "dyes": { "shirt": "8a3a28", "trousers": "3c4454", "hat": "3a322d", "accent": "b23a2a", "tin": "9aa0a4", "skin": "b87a54" }, "parts": { "guns": 0 } },
+  "tin_breacher": { "body": "heavy", "wears": ["hands", "trousers", "yellow seam", "black boots", "shell belt", "great helm", "guard coat", "breastplate over"],
+   "dyes": { "trousers": "4c4e54", "coat": "5a2a26", "accent": "cfc6b0", "tin": "8f949a", "skin": "a8704a" }, "parts": { "guns": 0, "tails": true } },
+  "tin_eagle_eye": { "body": "lean", "wears": ["head", "crop", "hands", "sleeves", "full trousers", "low boots", "puttees", "belt", "mask", "sombrero", "poncho", "bandolier"],
+   "dyes": { "shirt": "6a5a44", "trousers": "6a6048", "coat": "7a3226", "hat": "3c3029", "accent": "d8c49a", "tin": "9aa0a4", "skin": "96603c" }, "parts": { "guns": 0, "skirt": true } },
+  "ironmonger": { "body": "heavy", "wears": ["gloves", "padded sleeves", "padded chest", "full trousers", "boots", "greaves", "belt", "great helm", "great plate", "great pauldrons", "skirt plates", "sash"],
+   "dyes": { "trousers": "3e3a36", "coat": "54463a", "accent": "b23a2a", "tin": "4c4f56", "skin": "96603c" }, "parts": { "guns": 0 } },
+  "roughrider_captain": { "body": "lean", "wears": ["head", "hands", "shirt", "hidden trousers", "low boots", "chaps", "belt", "mask", "crested helm", "plume", "breastplate", "cape"],
+   "dyes": { "shirt": "5a2a24", "trousers": "4a3a30", "accent": "b23a2a", "tin": "9aa0a4", "skin": "96603c" }, "parts": { "guns": 0, "cape": true } },
+  "elite_three_finger_hale": { "body": "lean", "wears": ["bare face", "moustache", "crop", "gloves", "chest", "trousers", "black boots", "shell belt", "flat hat", "long coat", "two guns"],
+   "dyes": { "shirt": "a89a80", "trousers": "383436", "coat": "6a4c34", "hat": "5c4431", "accent": "d8b45a", "tin": "70716c", "skin": "b87a54" }, "parts": { "guns": 2, "tails": true } },
+  "elite_one_eyed_ezra": { "body": "lean", "wears": ["bare face", "beard", "eye patch", "crop", "hands", "shirt", "full trousers", "low boots", "puttees", "belt", "outlaw hat", "pauldrons", "bandolier", "bedroll"],
+   "dyes": { "shirt": "66563f", "trousers": "5a5844", "hat": "42403c", "accent": "d8b45a", "tin": "8f949a", "skin": "a8704a" }, "parts": { "guns": 0 } },
+  "elite_lariat_lou": { "body": "lean", "wears": ["head", "hands", "chest", "hidden trousers", "low boots", "chaps", "belt", "mask", "crested helm", "plume", "long coat", "coil"],
+   "dyes": { "shirt": "c4b393", "trousers": "4a3a30", "coat": "735a42", "accent": "d0a63c", "tin": "9aa0a4", "skin": "96603c" }, "parts": { "guns": 0, "tails": true } },
+  "elite_tin_marshal": { "body": "heavy", "wears": ["gloves", "padded sleeves", "padded chest", "full trousers", "boots", "greaves", "belt", "kettle helm", "bare face", "moustache", "great plate", "great pauldrons", "star", "cape"],
+   "dyes": { "trousers": "4a4e58", "coat": "7c8288", "accent": "7a1f1c", "tin": "8f969e", "skin": "a8704a" }, "parts": { "guns": 0, "cape": true } }
  }
 }

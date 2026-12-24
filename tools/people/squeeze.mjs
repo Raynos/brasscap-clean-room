@@ -38,7 +38,7 @@ function thinner(foes, made, lay) {
     for (const [key, level, tris, off] of [['half', 'mid', 4000, 0.02], ['least', 'far', 1300, 0.04]]) {
       const { P, from } = of[level];
       const whole = Uint32Array.from(foe.wears.flatMap((w) => { const k = `${level}.${foe.body}.${w}`; return made[k] ? [...made[k].I].map((i) => i + from[k]) : []; }));
-      const [I, e] = S.simplify(whole, P, 3, tris * 3, off, ['Sparse', 'ErrorAbsolute']);
+      const [I, e] = S.simplify(whole, P, 3, Math.min(tris * 3, whole.length), off, ['Sparse', 'ErrorAbsolute']);
       said.push(`${key} ${whole.length / 3} to ${I.length / 3}, ${(e * 1000).toFixed(0)} mm off`);
       out[key] = lay(new Uint8Array(Uint16Array.from(I).buffer), I.length, 2, 'i', { size: 1, kind: 'u16' });
     }

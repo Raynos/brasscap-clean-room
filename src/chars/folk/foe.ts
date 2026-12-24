@@ -34,9 +34,12 @@ export interface FoeSpec {
 export interface GangInfo { early?: string[]; name: string; gang: true; pieces: Record<string, PieceInfo>; foes: Record<string, FoeSpec>; /** a wardrobe (town.ts): by body, where each hat sits */ kit?: Record<string, Record<string, [number, number, number]>> }
 
 /** which gang's file holds whom (foe.test.ts holds this to the files). Whoever is not here keeps the V2 body. */
-export const GANG_OF: Record<string, string> = Object.fromEntries(
-  ['tin_cutthroat', 'tin_gunhand', 'tin_rifleman', 'tin_dynamiter', 'tin_bruiser', 'tin_rider', 'tin_shotgunner', 'tin_lookout', 'tin_sergeant'].map((id) => [id, 'tin-hand']),
-);
+const GANGS: Record<string, string> = {
+  'tin-hand': 'tin_cutthroat tin_gunhand tin_rifleman tin_dynamiter tin_bruiser tin_rider tin_shotgunner tin_lookout tin_sergeant tin_deadeye tin_sharpshooter tin_powderman tin_breacher tin_eagle_eye ironmonger roughrider_captain elite_three_finger_hale elite_one_eyed_ezra elite_lariat_lou elite_tin_marshal',
+  outlaws: 'rustler rustler_gun grave_robber acolyte claim_jumper blast_sapper rustler_foreman rustler_pistolero body_snatcher bell_ringer claim_boss master_sapper elite_coyote_kate elite_whitlock_cain elite_whitlock_abel elite_sawbones_mccready elite_mule_kick_malone boss_hanged_judge boss_gentleman_ash',
+  'crowes-own': 'tinplate_guard tinplate_marksman tinplate_captain tinplate_sniper elite_iron_voss boss_crowe',
+};
+export const GANG_OF: Record<string, string> = Object.fromEntries(Object.entries(GANGS).flatMap(([gang, who]) => who.split(' ').map((id) => [id, gang])));
 
 const FEW = { position: 3, normal: 4, uv: 2, color: 4, stuff: 4, skinIndex: 4, skinWeight: 4 } as const;
 
@@ -447,9 +450,13 @@ export function loadGang(name: string, dir = people): Promise<Gang> {
   return p;
 }
 
-/** Before the first fight. Until a gang is in, and for whoever is in none, the V2 bodies stand in. */
+/** Before the first fight, which is always the Tin Hand's; the others come after them and are not waited for. Until a gang is in, and for
+ *  whoever is in none, the V2 bodies stand in. */
 export async function bringGangs(): Promise<void> {
-  await Promise.all([...new Set(Object.values(GANG_OF))].map(n => loadGang(n).catch(e => missing(n, e))));
+  const [first, ...rest] = Object.keys(GANGS);
+  const bring = (n: string) => loadGang(n).then(() => {}, e => missing(n, e));
+  await bring(first!);
+  void (async () => { for (const n of rest) await bring(n); })();
 }
 
 /** a gang whose file is in */

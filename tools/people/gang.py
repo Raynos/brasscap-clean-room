@@ -17,6 +17,7 @@ from scipy.spatial import cKDTree
 
 import foes
 import frocks
+import outlaws
 import hair
 import head
 import towns
@@ -40,6 +41,7 @@ class Cut:
         o = who['bodies'][name]
         self.name, self.level, self.kept, self.skin, self.work, self.o = name, level, {}, skin, work, o
         P, T, W, G = body(f"{work}/mhr/a/{('', 'lod3', 'lod4')[level]}.npz", f"{work}/mhr/a/rig.npz", {int(k): v for k, v in o['shape'].items()})
+        self.town = 'has' in o
         self.t, self.grip, self.broad = Tailor(P, T, W), G, o.get('broad', 0.)
         self.wear_face(o)
         P_ = self.t.P, self.t.T
@@ -136,12 +138,21 @@ def marked(p):
     return p
 
 
+def maker(g, make):
+    """the function that makes a part. A gang's hats and waistcoats fit the gang; `towns:hat` asks for the town's"""
+    where, _, name = make.rpartition(':')
+    for m in {'towns': (towns,), 'foes': (foes,)}.get(where, (towns, foes, outlaws) if g.town else (outlaws, foes, towns)):
+        if hasattr(m, name):
+            return getattr(m, name)
+    raise KeyError(make)
+
+
 def one(g, name, spec, c):
     o = dict(spec)
     make, tris = o.pop('make', name).replace(' ', '_'), o.pop('tris')
     for k in ('on', 'facial'):
         o.pop(k, None)
-    q = [marked(p) for p in (getattr(towns, make, None) or getattr(foes, make))(g, c, g.level, **o) if len(p.T)]
+    q = [marked(p) for p in maker(g, make)(g, c, g.level, **o) if len(p.T)]
     if not q or not tris[g.level - 1]:  # (too small to be seen from there)
         return None
     p = joined(q)
@@ -169,8 +180,8 @@ def main(spec, work, only=()):
             faces = who['bodies'][body_].get('faces')
             # (what is cut from the head itself is cut for every face: "beard@old")
             if faces:
-                many = [(f'{n}@{f}', n, f) for f in faces for n in need if who['parts'][n].get('facial') and n not in faces[f].get('not', [])]
-                order = [(n, n, None) for n in need if not who['parts'][n].get('facial')] + many
+                many = [(f'{n}@{f}', n, f) for f in faces for n in need if 'has' in who['bodies'][body_] and '@' not in n and who['parts'][n].get('facial') and n not in faces[f].get('not', [])]
+                order = [(n, n, None) for n in need if '@' not in n and not (many and who['parts'][n].get('facial'))] + many + sorted(((n, *n.split('@')) for n in need if '@' in n), key=lambda q: q[2])
             else:
                 order = [(n, n, None) for n in need]
             now = None

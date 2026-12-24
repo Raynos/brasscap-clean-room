@@ -226,7 +226,7 @@ def spectacles(g, c, level):
     return out + [g.placed(made(P, T, N, U * .02, c['brass'], 'plain', .3, bone((HEAD, 1)), metal=1.))]
 
 
-def long_hair(g, c, level):
+def long_hair(g, c, level, colour='hair'):
     """loose hair from behind the ears down between the shoulders"""
     n, k = (18, 7) if level < 2 else (8, 3)
     u = np.linspace(-1, 1, n + 1)
@@ -243,7 +243,7 @@ def long_hair(g, c, level):
         rows.append(np.stack([np.sin(a) * r, y, np.cos(a) * r - .012], 1))
         shade.append(1 + .20 * np.sin(u * 15 + v * 3 + 1.4) - .12 * v)
         W.append(bone((HEAD, 1)) * (1 - w)[:, None] + bone((CHEST, .8), (HEAD, .2)) * w[:, None])
-    return [town.outward(sheet(rows, c['hair'], 'strands', .72, g.t, both=True, shade=np.concatenate(shade), W=np.concatenate(W)))]
+    return [town.outward(sheet(rows, c[colour], 'strands', .72, g.t, both=True, shade=np.concatenate(shade), W=np.concatenate(W)))]
 
 
 def headscarf(g, c, level):

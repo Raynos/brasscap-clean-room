@@ -40,7 +40,10 @@ describe('the gangs that ship', () => {
       const { mid: near, far: plain } = g.geometry(id);
       for (const x of [near, plain]) expect(Math.max(...x.index!.array), `${id}: a triangle past the points`).toBeLessThan(x.attributes.position!.count);
     }
-    expect(g.memory()).toBeLessThan(2.5 * 1048576);
+    // (the points of all of them, and the lists of as many as are ever met in one place)
+    const met = new Gang(info, data);
+    for (const id of Object.keys(info.foes).slice(0, 9)) met.geometry(id);
+    expect(met.memory()).toBeLessThan(3.2 * 1048576);
     expect(bytes).toBeLessThan(1.2 * 1048576);
   });
 
