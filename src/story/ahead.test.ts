@@ -5,7 +5,7 @@ import { ENEMIES } from '../game/data/enemies';
 import { QUESTS } from '../game/data/quests';
 import { inVoice, isCommon, leaveLines, spotLines } from '../game/mobs/shouts';
 import { KEEP_CALLS } from '../audio/lines';
-import { castAhead, linesAhead, shoutsOf, TalkAhead } from './ahead';
+import { castAhead, linesAhead, shoutsOf, TalkAhead, headsFrom } from './ahead';
 import { SCENES } from './scenes';
 import { lineSecs, SCRIPT } from './script';
 import { VOICED } from './voices';
@@ -19,7 +19,7 @@ describe('people fetched ahead', () => {
     // who a set brings, read from the sets themselves
     const dir = new URL('./sets/', import.meta.url);
     const brought = new Map(readdirSync(dir).filter((f) => f.endsWith('.ts')).map((f) => [f.slice(0, -3), [...readFileSync(new URL(f, dir), 'utf8').matchAll(/\.bring\('(\w+)'/g)].map((m) => m[1]!).filter((w) => bodyOf(w))]));
-    const plays: [string, string][] = [['mq05.4', 'deacon'], ['mq08.3', 'bess'], ['mq09.3', 'hobb'], ['mq11.5', 'scales'], ['mq12.7', 'crowe'], ['mq13.2', 'aboard']];
+    const plays: [string, string][] = [['mq05.4', 'deacon'], ['mq08.3', 'bess'], ['mq09.3', 'hobb'], ['mq11.5', 'scales'], ['mq12.7', 'crowe'], ['mq12.10', 'wakes'], ['mq13.2', 'aboard']];
     for (const q of QUESTS) for (const [i, o] of q.objectives.entries()) if (o.type === 'event' && o.key?.startsWith('scene:')) plays.push([`${q.id}.${i}`, o.key.slice(6)]);
     expect(plays.length).toBeGreaterThan(8);
     for (const [step, id] of plays) {
@@ -133,5 +133,12 @@ describe('a talk fetched ahead', () => {
     w.ada.dist = 10;
     w.step(2);
     expect(w.asked.length).toBe(3);
+  });
+});
+
+describe('the faces of the count', () => {
+  it('come in from the boarding on, and are no part of any earlier step', () => {
+    const steps = Array.from({ length: 13 }, (_, q) => Array.from({ length: 8 }, (_, i) => `mq${String(q + 1).padStart(2, '0')}.${i}`)).flat();
+    expect(steps.filter(headsFrom)).toEqual(['mq13.2', 'mq13.3', 'mq13.4', 'mq13.5']);
   });
 });

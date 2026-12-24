@@ -6,7 +6,7 @@ export class PanelFocus {
   private direction = '';
   private repeat = 0;
 
-  constructor(private root: HTMLElement, private layer: () => HTMLElement | null) {
+  constructor(private root: HTMLElement, private layer: () => HTMLElement | null, signal: AbortSignal) {
     root.addEventListener('pointerdown', () => root.classList.remove('pad'));
     document.addEventListener('keydown', (e) => {
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -20,7 +20,7 @@ export class PanelFocus {
         e.stopPropagation();
         if (!e.repeat) this.activate();
       }
-    });
+    }, { signal });
   }
 
   private current(): HTMLElement | null {

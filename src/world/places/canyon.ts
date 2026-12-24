@@ -42,9 +42,10 @@ function loc(f: { x: number; z: number; yaw: number }, lx: number, lz: number): 
 /**
  * A flight of steps from (x, z) at height yTop, going down along `yaw` until
  * it meets the ground. Solid, between two stringers, with a hand rail either side
- * (`held`: the hand rails stop a body too, for a stair one is led to along a rail).
+ * (`held`: the hand rails stop a body too, and nobody vaults them, for a stair one is led to along a rail; `cut`: the
+ * one on the left, as one looks down, ends this far short of the foot, clear of what stands there).
  */
-export function stairs(d: Dresser, x: number, z: number, yaw: number, yTop: number, width = 2, maxSteps = 40, { held = false, rise: RISE = 0.24 } = {}): void {
+export function stairs(d: Dresser, x: number, z: number, yaw: number, yTop: number, width = 2, maxSteps = 40, { held = false, rise: RISE = 0.24, cut = 0 } = {}): void {
   const RUN = 0.34;
   const g = d.ground;
   const fr = { x, z, yaw };
@@ -86,14 +87,15 @@ export function stairs(d: Dresser, x: number, z: number, yaw: number, yTop: numb
         baulk(m, [rx, -0.16, -0.05], [rx, yEnd - 0.16, zEnd], 0.08, 0.3, shade(STRINGER, 0.96), { seed: 5 + sx, caps: 3 });
         baulk(m, [rx, yEnd - 0.5, zEnd * 0.5], [rx, yEnd / 2 - 0.28, zEnd * 0.5], 0.12, 0.12, shade(STRINGER, 0.8), { seed: 8 + sx, caps: 0 });
         // a hand rail each side, its newels bolted to the stringer
-        const posts = Math.max(1, Math.round(zEnd / 1.5));
+        const far = zEnd - (sx < 0 ? cut : 0);
+        const posts = Math.max(1, Math.round(far / 1.5));
         for (let i = 0; i <= posts; i++) {
-          const z = 0.1 + ((zEnd - 0.2) * i) / posts;
+          const z = 0.1 + ((far - 0.2) * i) / posts;
           baulk(m, [rx, z * slope - 0.24, z], [rx, z * slope + 1.02, z], 0.1, 0.1, STRINGER, { seed: 11 + i, up: [0, 0, 1], arris: true, caps: 2, k0: 0.76, k1: 1.1 });
           plate(m, [rx + sx * 0.052, z * slope - 0.14, z], [sx, 0, 0], [0, 0, 1], 0.08, 0.14, 2);
         }
-        baulk(m, [rx, 0.94, 0.02], [rx, yEnd + 0.94, zEnd + 0.02], 0.07, 0.11, shade(STRINGER, 1.14), { seed: 17 + sx, caps: 3 });
-        baulk(m, [rx, 0.44, 0.1], [rx, yEnd + 0.44, zEnd - 0.1], 0.045, 0.1, shade(STRINGER, 0.96), { seed: 19 + sx, caps: 0 });
+        baulk(m, [rx, 0.94, 0.02], [rx, far * slope + 0.94, far + 0.02], 0.07, 0.11, shade(STRINGER, 1.14), { seed: 17 + sx, caps: 3 });
+        baulk(m, [rx, 0.44, 0.1], [rx, far * slope + 0.44, far - 0.1], 0.045, 0.1, shade(STRINGER, 0.96), { seed: 19 + sx, caps: 0 });
       }
     },
     yTop,
@@ -103,10 +105,12 @@ export function stairs(d: Dresser, x: number, z: number, yaw: number, yTop: numb
   const turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.atan2(RISE, RUN), yaw, 0, 'YXZ'));
   for (const sx of [-1, 1]) {
     const at = (z: number): [number, number] => loc(fr, (sx * width) / 2, z);
-    const [[ax, az], [rx, rz], [ex, ez]] = [at(0), at((n * RUN) / 2), at(n * RUN)];
-    d.physics.addBox(new THREE.Vector3(rx, yTop - (n * RISE) / 2 + 0.48, rz), new THREE.Vector3(0.05, 0.42, (n * Math.hypot(RISE, RUN)) / 2), turn, GROUPS_WORLD, {
+    const far = n * RUN - (sx < 0 ? cut : 0);
+    const low = (far * RISE) / RUN;
+    const [[ax, az], [rx, rz], [ex, ez]] = [at(0), at(far / 2), at(far)];
+    d.physics.addBox(new THREE.Vector3(rx, yTop - low / 2 + 0.48, rz), new THREE.Vector3(0.05, 0.42, Math.hypot(far, low) / 2), turn, GROUPS_GUARD_FENCE, {
       a: [ax, yTop, az],
-      b: [ex, yTop - n * RISE, ez],
+      b: [ex, yTop - low, ez],
       rails: [[0.5, 0.38, 0.05], [0.95, 0.95, 0.055]],
       stakes: [],
     });
@@ -200,7 +204,8 @@ export function buildHalt(d: Dresser, keep: KeepOut[]): void {
 
   // ---- ways down: off the back toward the Long Drop, and off the south end
   let [sx, sz] = loc(f, X0, -6);
-  stairs(d, sx, sz, f.yaw - Math.PI / 2, top, 2.2);
+  // (to the landing of the lift's own stair, LIFT_LANDING, and no further: the two ran through each other)
+  stairs(d, sx, sz, f.yaw - Math.PI / 2, top, 2.2, 5, { held: true, rise: (top - LONG_DROP.bottom - LIFT_LANDING.y) / 6, cut: 0.4 });
   // (nearly four metres down: two easy flights, and a landing between them)
   const down = { held: true, rise: 0.21 };
   const [N1, LAND, W] = [9, 1.2, 2.2];
@@ -293,6 +298,14 @@ export function buildLineLamps(d: Dresser, rail: Railroad): void {
     if (k !== 'trestle') d.post(x, y, z, 0.14, 3);
   }
 }
+
+/**
+ * Where the stair from the platform's back and the stair up to the cage meet, from the middle of the lift's foot: a
+ * landing with a rail round it, and a third flight from it down to the ground. The two flights crossed in the air,
+ * each with its hand rails drawn across the other, and one walked through them all: a newcomer stepped off the side
+ * and was half a minute under the platform finding the way up.
+ */
+const LIFT_LANDING = { x0: -1.95, x1: 1.25, z0: 2.3 + 8 * 0.34, z1: 6.62, y: -9 * 0.24, down: -1.15, width: 1.6 } as const;
 
 export function buildLongDrop(d: Dresser, keep: KeepOut[]): void {
   const g = d.ground;
@@ -436,11 +449,13 @@ export function buildLongDrop(d: Dresser, keep: KeepOut[]): void {
       }
       // buffers the cage settles onto
       for (const sx of [-1, 1]) m.box(sx * 0.7, 0.1, 0, 0.3, 0.2, 2.2, 0x3b2a20, 0);
-      // rails on three sides; open to the south, toward the station
+      // rails all round but for the stair on the south, toward the station
       railing(m, -HW + 0.06, 0, -HW, HW);
       railing(m, HW - 0.06, 0, -HW, HW);
       m.push().rotate(0, Math.PI / 2, 0);
       railing(m, HW - 0.06, 0, -HW, HW);
+      // (and on either side of the head of the stair)
+      for (const s of [-1, 1]) railing(m, 0.06 - HW, 0, s * 1.25, s * HW);
       m.pop();
       lampPost(d, m.push().translate(HW + 0.4, -0.4, HW + 0.2), 0, 0, true, DEEP_LAMP), m.pop();
       m.push().translate(-HW - 0.2, 0, HW + 0.4).rotate(0, 0.35, 0);
@@ -453,9 +468,31 @@ export function buildLongDrop(d: Dresser, keep: KeepOut[]): void {
     by,
   );
   d.solid(X, LONG_DROP.z, 0, by, 0, -0.15, 0, 2.3, 0.15, 2.3);
-  d.rails(X, LONG_DROP.z, 0, by, -2.24, 0.55, 0, 0.07, 0.55, 2.3, [0.525, 1.05], 0.04);
-  d.rails(X, LONG_DROP.z, 0, by, 2.24, 0.55, 0, 0.07, 0.55, 2.3, [0.525, 1.05], 0.04);
-  d.rails(X, LONG_DROP.z, 0, by, 0, 0.55, -2.24, 2.3, 0.55, 0.07, [0.525, 1.05], 0.04);
-  stairs(d, X, LONG_DROP.z + 2.3, 0, by, 2.4);
+  d.rails(X, LONG_DROP.z, 0, by, -2.24, 0.55, 0, 0.07, 0.55, 2.3, [0.525, 1.05], 0.04, GROUPS_GUARD_FENCE);
+  d.rails(X, LONG_DROP.z, 0, by, 2.24, 0.55, 0, 0.07, 0.55, 2.3, [0.525, 1.05], 0.04, GROUPS_GUARD_FENCE);
+  d.rails(X, LONG_DROP.z, 0, by, 0, 0.55, -2.24, 2.3, 0.55, 0.07, [0.525, 1.05], 0.04, GROUPS_GUARD_FENCE);
+  for (const s of [-1, 1]) d.rails(X, LONG_DROP.z, 0, by, s * 1.775, 0.55, 2.24, 0.525, 0.55, 0.07, [0.525, 1.05], 0.04, GROUPS_GUARD_FENCE);
+  stairs(d, X, LONG_DROP.z + 2.3, 0, by, 2.4, 8, { held: true });
+  // ---- the landing half way down, where the stair from the platform comes in, and the flight on to the ground
+  const L = LIFT_LANDING;
+  const ly = by + L.y;
+  const legs = [[L.x0 + 0.12, L.z0 + 0.12], [L.x0 + 0.12, L.z1 - 0.12], [L.x1 - 0.12, L.z0 + 0.12], [L.x1 - 0.12, L.z1 - 0.12]] as const;
+  d.place(
+    X,
+    LONG_DROP.z,
+    0,
+    (m) => {
+      planks(m, [L.x0, 0, L.z0], [0, 0, L.z1 - L.z0], [L.x1 - L.x0, 0, 0], TREAD, 37, { bw: 0.24, gap: 0.015, th: 0.06, ends: 3, edges: true, under: true });
+      for (const [i, z] of [L.z0 + 0.05, L.z1 - 0.05].entries()) baulk(m, [L.x0, -0.15, z], [L.x1, -0.15, z], 0.09, 0.2, STRINGER, { seed: 51 + i, caps: 3 });
+      for (const [i, [x, z]] of legs.entries()) baulk(m, [x, g.heightAt(X + x, LONG_DROP.z + z) - ly - 0.3, z], [x, -0.06, z], 0.16, 0.16, shade(STRINGER, 0.9), { seed: 53 + i, up: [0, 0, 1], arris: true, caps: 0 });
+      deckRail(m, [L.x0 + 0.06, L.z0], [L.x0 + 0.06, L.z1], 0);
+      deckRail(m, [L.x0 + 0.06, L.z0 + 0.04], [-1.2, L.z0 + 0.04], 0);
+    },
+    ly,
+  );
+  d.solid(X, LONG_DROP.z, 0, ly, (L.x0 + L.x1) / 2, -0.15, (L.z0 + L.z1) / 2, (L.x1 - L.x0) / 2, 0.15, (L.z1 - L.z0) / 2);
+  d.rails(X, LONG_DROP.z, 0, ly, L.x0 + 0.06, 0.55, (L.z0 + L.z1) / 2, 0.07, 0.55, (L.z1 - L.z0) / 2, [0.52, 0.99], 0.065, GROUPS_GUARD_FENCE);
+  d.rails(X, LONG_DROP.z, 0, ly, (L.x0 - 1.2) / 2, 0.55, L.z0 + 0.04, (-1.2 - L.x0) / 2, 0.55, 0.07, [0.52, 0.99], 0.065, GROUPS_GUARD_FENCE);
+  stairs(d, X + L.down, LONG_DROP.z + L.z1, 0, ly, L.width, 40, { held: true });
   keep.push({ x: X, z: LONG_DROP.z + 2, r: 7 });
 }
