@@ -9,7 +9,10 @@ import { ROOM_MARKS } from './spots';
 describe('the houses that were held, with none of them open', () => {
   let w: Awaited<ReturnType<typeof headlessWorld>>;
   let stamp = '';
+  let opened = '';
   beforeAll(async () => {
+    const open = await headlessWorld();
+    opened = brasscapStamp(open.physics, open.heightAt);
     WHOLE.clear();
     w = await headlessWorld();
     stamp = brasscapStamp(w.physics, w.heightAt);
@@ -33,6 +36,7 @@ describe('the houses that were held, with none of them open', () => {
   });
 
   it('leave the stamp of the world as it is with them open', () => {
-    expect(stamp).toBe('c72b0e0e161d982b');
+    expect(stamp).toBe(opened);
+    expect(stamp).toHaveLength(16);
   });
 });
