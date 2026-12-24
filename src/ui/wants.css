@@ -1,0 +1,17 @@
+/* The Journal's "Saving" page and the dear things at the head of a shelf (wants-panel.ts). The rows are the shop's own. */
+#ui .pn .want .wt-ic { display: grid; place-items: center; }
+#ui .pn .want .wt-ic .ic { width: 24px; height: 24px; color: #f2c879; }
+#ui .pn .want em { font-style: normal; font-weight: 700; color: #86251b; }
+#ui .pn .want .lv { display: inline-flex; align-items: center; gap: 4px; }
+#ui .paper .wants .rows > .pn-h { margin: 10px 6px 2px; }
+#ui .pn .wt-card h4 { margin: 0 0 6px; font: bold 21px/1.2 Georgia, serif; }
+#ui .pn .wt-card p { margin: 0 0 10px; line-height: 1.4; }
+#ui .pn .wt-at { display: flex; align-items: center; gap: 7px; font-weight: 600; }
+#ui .pn .wt-at .ic { flex: none; width: 18px; height: 18px; }
+#ui .pn .wt-bar { height: 12px; border: 1px solid #67422e; border-radius: 3px; background: #0002; overflow: hidden; }
+#ui .pn .wt-bar i { display: block; height: 100%; background: #b0763c; }
+#ui .pn .wt-card .wt-sum { margin: 6px 0 0; }
+#ui .pn .wt-names { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+#ui .pn .wt-names .ct-chip { min-height: 44px; padding-inline: 14px; }
+#ui .pn .wt-names .ct-chip.on { background: #762418; color: #fff2ca; border-color: #762418; }
+#ui .pn .wt-none { padding: 18px 14px; line-height: 1.45; }

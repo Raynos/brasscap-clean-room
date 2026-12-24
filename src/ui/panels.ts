@@ -16,6 +16,7 @@ import './timetable.css';
 import { dailyNotice } from './notices';
 import { hintDevice } from './hint-device';
 import { PanelFocus } from './panel-focus';
+import { WantsPanel } from './wants-panel';
 import { GunGuide } from './gun-guide';
 import { bus } from '../core/events';
 import { railMask } from '../game/extras/rail-sites';
@@ -27,7 +28,7 @@ import { liftWalk } from './map/long-drop';
 import { PAYROLL, type Payroll } from '../game/extras/payroll';
 import { PORTRAITS } from '../world/props/portraits';
 import { buyCarStage, CAR_STAGES, railwayCarStage } from '../game/extras/car';
-import { buyFit, FITS, fitName, fittings, fittedGun } from '../game/extras/fittings';
+import { buyFit, FITS, fitName, fittings, fittedGun, nameOf } from '../game/extras/fittings';
 import { formatClock } from '../game/extras/logic';
 import type { AnyItemDef, GearDef, ItemDef, WeaponClass, WeaponDef } from '../game/defs';
 import { BAG_UPGRADE_SLOTS, getDef, getNpc, getShop, getSkill, RARITY_COLOR, RARITY_NAME } from '../game/data';
@@ -505,7 +506,8 @@ export class Panels {
   riderCanvas?: HTMLCanvasElement;
   private cTab: 'gear' | 'skills' | 'records' = 'gear';
   private selRec: RecordSection | null = null;
-  private qTab: 'active' | 'available' | 'done' = 'active';
+  private qTab: 'active' | 'available' | 'done' | 'saving' = 'active';
+  private readonly wants: WantsPanel;
   private edition = -1;
   private chatTab: ChatTab = 'talk';
   private chatRev = -1;
@@ -558,6 +560,15 @@ export class Panels {
   constructor(deps: PanelDeps) {
     this.deps = deps;
     this.root = deps.root;
+    this.wants = new WantsPanel({
+      state: deps.state,
+      play: (sfx) => deps.play(sfx),
+      flash: (text, bad) => this.flash(text, bad),
+      confirm: (title, text, ok, fn) => this.confirm(title, text, ok, fn),
+      render: () => this.render(false),
+      clear: () => (this.shop.sel = null),
+      save: () => deps.requestSave?.(),
+    });
     this.ui = (deps.root.closest('#ui') as HTMLElement | null) ?? deps.root;
     this.map = new MapRenderer(deps.terrain);
     bus.on('poi:discovered', ({ poiId }) => this.map.survey.found(poiId));
@@ -926,7 +937,7 @@ export class Panels {
 
   /** Harness/debug: switch the sub-tab (active|available|done, buy|sell, gear|skills|records). */
   setTab(tab: string): void {
-    if (tab === 'active' || tab === 'available' || tab === 'done') this.qTab = tab;
+    if (tab === 'active' || tab === 'available' || tab === 'done' || tab === 'saving') this.qTab = tab;
     if (tab === 'gear' || tab === 'skills' || tab === 'records') {
       this.cTab = tab;
       this.tryOn = null;
@@ -1122,6 +1133,7 @@ export class Panels {
 
   private act(a: string, arg: string): void {
     const st = this.deps.state;
+    if (this.wants.act(a, arg)) return;
     switch (a) {
       // ---- chrome
       case 'close':
@@ -1582,8 +1594,9 @@ export class Panels {
           ['active', 'Active', na],
           ['available', 'Available', nv],
           ['done', 'Done', nd],
+          ['saving', 'Saving', -1],
         ], this.qTab);
-        html = this.questsHtml();
+        html = this.qTab === 'saving' ? this.split(this.wants.journal(this.selQuest, this.layout() !== 'portrait')) : this.questsHtml();
         break;
       }
       case 'map': {
@@ -1684,6 +1697,9 @@ export class Panels {
 
   private itemCard(def: AnyItemDef, o: { count?: number; compare?: EquipSlot | null; price?: string; equippedIn?: EquipSlot }): string {
     const st = this.deps.state;
+    // (a gun Fitch has cut a name in goes by it)
+    const cut = def.type === 'weapon' ? nameOf(fittings(fittedGun(def, st.save))) : '';
+    if (cut) def = { ...def, name: `“${cut}” ${def.name}` };
     const lvl = reqLevel(def);
     const stats = statsOf(def, st);
     const both = o.compare && slotsFor(def).length === 2;
@@ -2044,6 +2060,7 @@ export class Panels {
   }
 
   private questsHtml(): string {
+    if (this.qTab === 'saving') return '';
     const ql = this.deps.quests;
     const st = this.deps.state;
     const list = this.qTab === 'active' ? [...ql.list('ready'), ...ql.list('active')] : ql.list(this.qTab);
@@ -2534,6 +2551,8 @@ export class Panels {
       `<div class="receipt"><span>${n} × $${Math.abs(unit)}</span><b>$${st.money} → $${st.money + unit * n}</b></div>`;
     if (tab === 'buy') {
       const stock = shopStock(this.shop.id, st.level, true);
+      const want = this.wants.shelf(this.shop.id, this.shop.sel);
+      if (want) [list, detail, foot, key] = [want.list, want.detail, want.foot, want.key];
       for (const l of stock) {
         const cant = l.price > st.money;
         list += `<button type="button" class="row stk ${l.locked ? 'locked' : ''} ${cant ? 'cant' : ''} ${this.shop.sel === l.id ? 'on' : ''}" data-act="stock" data-arg="${l.id}">${tile(l.def, {
@@ -2542,7 +2561,7 @@ export class Panels {
           l.locked ? `<span class="lv">${icon('lock')}Lv ${l.level}</span>` : coin(l.price, cant ? 'bad' : '')
         }</button>`;
       }
-      if (!stock.length) list = this.emptyHtml('coin', 'Sold out', 'Nothing for sale today.');
+      if (!stock.length && !list) list = this.emptyHtml('coin', 'Sold out', 'Nothing for sale today.');
       const line = stock.find((l) => l.id === this.shop.sel);
       if (line) {
         key = line.id;

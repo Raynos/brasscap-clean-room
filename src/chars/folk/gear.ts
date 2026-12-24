@@ -47,6 +47,8 @@ export const OUTFITS: Record<string, Outfit | null> = {
   coat_longrider: coat('trunk duster', '7a6a58'),
   coat_boiler_plate: coat(`${OVER} plate`, '2c2a2a', '8a2f28', '55585a'),
   coat_silver_serape: coat(`${OVER} poncho`, '6f7f86', 'c4cdd0'),
+  // (made to measure: worn over the rest, game/data/wants.ts)
+  coat_measured: coat('trunk duster', '6a1f26', '2a1c1c', 'c9a25a'),
   coat_vest: coat(`${OVER} vest`, '5a4a3a'),
   coat_duster: coat('trunk duster', 'b8935c'),
   coat_poncho: coat(`${OVER} poncho`, '9a3526', 'c9a25a'),

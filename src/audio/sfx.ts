@@ -4,8 +4,33 @@ import { Fx } from './core';
 import { REC, recorded } from './recorded';
 import type { SfxName } from './types';
 import {
-  brass, churchBell, cymbalCrash, heart, mtof, pluck, strum, timpani, timpRoll, tom, tubular, whistle, choir,
+  brass, churchBell, cymbalCrash, heart, mtof, piano, pluck, strum, timpani, timpRoll, tom, tubular, whistle, choir,
 } from './instruments';
+
+/** When, which note, how long, how loud: stride bass in the left hand, a tune in the right that comes round to where it began. */
+const PIANO_ROLL: readonly (readonly [number, number, number, number])[] = (() => {
+  const beat = 0.29;
+  const out: [number, number, number, number][] = [];
+  // root, and the chord over it, two beats each
+  const bass: [number, number[]][] = [[36, [60, 64, 67]], [43, [59, 62, 65]], [45, [60, 64, 69]], [40, [59, 64, 67]], [41, [60, 65, 69]], [36, [60, 64, 67]], [38, [60, 62, 66]], [43, [59, 62, 65]]];
+  const tune: (readonly [number, number])[][] = [
+    [[76, 0], [79, 0.5], [76, 1], [72, 1.5], [74, 2.5], [76, 3]], [[74, 0], [71, 0.5], [74, 1.5], [79, 2], [77, 3]],
+    [[76, 0], [72, 0.5], [69, 1], [72, 1.5], [76, 2.5], [81, 3]], [[79, 0], [76, 1], [71, 1.5], [76, 2], [79, 3]],
+    [[81, 0], [77, 0.5], [81, 1], [84, 1.5], [81, 2.5], [77, 3]], [[79, 0], [76, 0.5], [72, 1.5], [76, 2], [79, 3]],
+    [[78, 0], [74, 0.5], [78, 1], [81, 1.5], [78, 2.5], [74, 3]], [[79, 0], [77, 0.5], [74, 1], [71, 1.5], [72, 2.5]],
+  ];
+  bass.forEach(([root, chord], bar) => {
+    const at = bar * 4 * beat;
+    for (const [k, low] of [[0, root], [2, root + 7 > 48 ? root - 5 : root + 7]] as const) {
+      out.push([at + k * beat, low, 0.3, 0.22]);
+      for (const n of chord) out.push([at + (k + 1) * beat, n, 0.18, 0.07]);
+    }
+    for (const [n, k] of tune[bar]!) out.push([at + k * beat + 0.006, n, 0.26, 0.2]);
+  });
+  const end = 32 * beat;
+  for (const n of [36, 48, 64, 67, 72]) out.push([end, n, 0.9, 0.16]);
+  return out;
+})();
 
 type Recipe = (S: Fx) => void;
 
@@ -582,6 +607,13 @@ const R: Record<SfxName, Recipe> = {
     S.nz({ ft: 'bandpass', f: S.r(1300, 1900), q: 2, a: 0.0008, d: 0.035, amp: 0.6 });
     S.nz({ k: 'brown', ft: 'bandpass', f: 230 * plank, q: 5, d: 0.13, amp: 0.25 });
   },
+  // the brass bell on her breast strap: bought (game/data/wants.ts), and heard at each of her strides
+  mare_bell: (S) => {
+    S.metal({ f: S.r(2050, 2130), r: [1, 1.52, 2.74, 4.1], amps: [0.5, 0.3, 0.2, 0.08], amp: 0.13, d: 0.42, click: 0.05 });
+    S.metal({ t: S.r(0.09, 0.13), f: S.r(2080, 2160), r: [1, 1.52, 2.74], amps: [0.5, 0.25, 0.12], amp: 0.05, d: 0.3 });
+  },
+  // the Brass Bell's piano with a paper roll in it: eight bars of a rag, ours, a little out of tune
+  piano_roll: (S) => PIANO_ROLL.forEach(([t, note, len, amp]) => piano(S, t, mtof(note) * (1 + 0.0025 * Math.sin(note * 7.3)), len, amp)),
   whinny: (S) => {
     vox(S, {
       c: [[0, 500], [0.12, 950], [0.35, 860], [1.25, 360]], d: 1.35, amp: 0.4,
@@ -1318,6 +1350,7 @@ const META: Partial<Record<SfxName, Meta>> = {
   step_water: { ...STEP, vol: 0.8 },
   hoof: { ...STEP, prio: 3, range: 60, ref: 4, vol: 0.8 }, hoof_rock: { ...STEP, prio: 3, range: 80, ref: 4, vol: 0.8, send: 0.12 }, hoof_wood: { ...STEP, prio: 3, range: 80, ref: 4, vol: 0.85, send: 0.1 },
   whinny: { ...CREATURE, range: 120 }, snort: { ...CREATURE, range: 40, ref: 3 }, mount: { ...MECH, range: 30 },
+  mare_bell: { ...STEP, prio: 2, range: 34, ref: 3, vol: 0.7, pv: 0.01, send: 0.1 }, piano_roll: { prio: 6, range: 44, ref: 5, send: 0.2, pv: 0, loose: 0, vol: 0.8 },
   tack: { ...STEP, prio: 1, range: 14 }, breath: { ...STEP, prio: 1, range: 18, pv: 0.12 },
   whistle_long: { prio: 9, range: 250, ref: 40, send: 0.9, pv: 0, duck: 0.15, loose: 0, vol: 0.8 },
   whistle_short: { prio: 9, range: 250, ref: 40, send: 0.9, pv: 0, duck: 0.1, loose: 0, vol: 0.8 },

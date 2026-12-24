@@ -21,6 +21,7 @@ import { Bugle } from './bugle';
 import { Grey } from './grey';
 import { Lookouts } from './lookouts';
 import { TownTalk } from './town-talk';
+import { Wants } from './wants';
 import { formatScore, medalFor, type Medal } from './logic';
 
 export interface JournalSet {
@@ -57,6 +58,7 @@ export class Extras implements System {
   readonly talk: TownTalk;
   readonly lookouts: Lookouts;
   readonly grey: Grey;
+  readonly wants: Wants;
   readonly hud: ExtrasHud;
   readonly collect: Collect;
   readonly containers: Containers;
@@ -67,6 +69,7 @@ export class Extras implements System {
     this.talk = new TownTalk(g.state.save);
     this.talk.listen();
     this.grey = new Grey(g);
+    this.wants = new Wants(g);
     this.lookouts = new Lookouts(g, this.talk);
     this.railway = new Railway(g);
     this.hud = new ExtrasHud(g.hud.root);
@@ -99,6 +102,7 @@ export class Extras implements System {
     this.bugle.update(dt);
     this.lookouts.update(dt);
     this.grey.update(dt);
+    this.wants.update(dt);
     this.payroll.update(dt);
     this.collect.update(dt);
     this.containers.update(dt);

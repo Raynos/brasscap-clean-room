@@ -72,6 +72,7 @@ import { SetBack } from './setback';
 import { harm } from './setback-logic';
 import { Unstuck } from './unstuck';
 import { Wardrobe } from './wardrobe';
+import { seenOn } from './data/wants';
 import { bringGangs, bringLookout, rankFoes } from '../chars/folk/foe';
 import { bringTown } from '../chars/folk/town';
 import { bringLeaders } from '../chars/folk/leaders';
@@ -710,7 +711,7 @@ export class Game {
     const partner = this.rpg.talkPartner;
     (this.gfx as { portrait?: THREE.Vector3 | null }).portrait = partner ? this.face.copy(partner.pos).setY(partner.pos.y + 1.6) : null;
     this.terrain.cull(this.gfx.camera.position);
-    this.wardrobe.follow(this.player.human, this.state.save.equipped);
+    this.wardrobe.follow(this.player.human, seenOn(this.state.save));
     this.player.human.update?.(dt, this.gfx.camera);
     giveRoles(this.player.human.material, this.horse.body.material, this.player.mode === 'ride', this.mobs.list, this.mobs.focus);
     return dt;

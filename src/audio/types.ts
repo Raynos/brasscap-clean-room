@@ -21,7 +21,7 @@ export const SFX_NAMES = [
   // lariat
   'lariat_throw', 'lariat_snap',
   // horse
-  'hoof', 'hoof_rock', 'hoof_wood', 'whinny', 'snort', 'mount', 'tack', 'breath',
+  'hoof', 'hoof_rock', 'hoof_wood', 'whinny', 'snort', 'mount', 'tack', 'breath', 'mare_bell',
   // train
   'whistle', 'whistle_long', 'whistle_short', 'knock_iron', 'train_bell', 'brake_screech', 'coupler_clank', 'steam_burst',
   // creatures
@@ -33,7 +33,7 @@ export const SFX_NAMES = [
   'grunt', 'pain', 'death', 'shout',
   // world
   'bell_toll', 'crow', 'wind_gust', 'thunder_far', 'creak', 'pick_clink',
-  'drip', 'rockfall', 'door', 'batwing', 'chest_open', 'glass_break', 'target_ding',
+  'drip', 'rockfall', 'door', 'batwing', 'piano_roll', 'chest_open', 'glass_break', 'target_ding',
   // one scene each (game/foley.ts)
   'wicks', 'seam_open', 'plates_move', 'glasses', 'intake',
   'rope', 'knot', 'bell_held', 'firebox', 'shovel', 'coal', 'cigar', 'fuse_run', 'cage',
