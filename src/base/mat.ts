@@ -164,13 +164,13 @@ const built = Fn(([gloss]: any) => {
   }).ElseIf(g4.x.lessThan(-0.5), () => {
     // (a loose rock is a piece of the cliff: beds a hand or two thick, tipped as it came to rest, each a tone of its own
     // with a dark parting; hairline cracks and the flakes between them. With one colour to a face it was a box)
-    const v = p.y.add(dot(p.xz, vec2(0.23, -0.17))).add(texture(c, q.div(4.1)).r.sub(0.5).mul(0.5)).toVar();
+    const v = p.y.add(dot(p.xz, vec2(0.23, -0.17))).add(texture(c, q.div(4.1)).r.sub(0.5).mul(0.14)).toVar();
     const bed = texture(c, vec2(0.37, v.mul(0.55))).g.sub(0.5);
     const f = fract(v.mul(3.1)).toVar();
     const part = smoothstep(0.0, 0.05, f).mul(float(1).sub(smoothstep(0.05, 0.16, f))).mul(smoothstep(0.42, 0.6, texture(c, q.div(2.7).add(0.3)).b));
     const flake = texture(d, q.div(5.3).add(0.19)).toVar();
     const steep = select(flat, float(0.35), float(1)); // (a top shows one bed, and dust)
-    out.assign(bed.mul(1.7).mul(steep).add(1).mul(part.mul(steep).mul(-0.42).add(1)).mul(flake.r.mul(steep).mul(-0.3).add(1)).mul(flake.g.sub(0.5).mul(0.34).add(1.06)));
+    out.assign(bed.mul(1.3).mul(steep).add(1).mul(part.mul(steep).mul(-0.42).add(1)).mul(flake.r.mul(steep).mul(-0.14).add(1)).mul(flake.g.sub(0.5).mul(0.34).add(1.06)));
   });
   });
   return out;
@@ -656,10 +656,16 @@ export function terrainNode(): THREE.Material {
       const bit = D(vec2(along.div(6.1), wp.y.div(4.7)).add(0.61)).toVar();
       // (all but level: let wander by two metres the steps hung in swags, like cloth)
       const y = wp.y.add(N(vec2(along.div(97), wp.y.div(131))).g.sub(0.5).mul(0.9)).toVar();
-      const v = y.div(0.64).add(sin(y.mul(2.7)).mul(0.24)).add(bit.g.sub(0.5).mul(0.07)).toVar();
+      // (in reaches a few metres tall and a dozen long, each broken fine, in middling slabs or in great ones, and their
+      // ends shift from reach to reach: with one height of course all over, a butte's foot was laid brick)
+      const tier = floor(y.div(3.84)).toVar();
+      const reach = floor(along.div(11.5).add(die(tier, float(5), 31).mul(6)).add(bit.g.sub(0.5).mul(0.06))).toVar();
+      const kind = die(tier, reach, 32).toVar();
+      const tall = select(kind.lessThan(0.3), float(0.48), select(kind.lessThan(0.68), float(0.96), float(1.92))).toVar();
+      const v = y.div(tall).add(sin(y.mul(2.7).add(reach)).mul(0.13)).add(bit.g.sub(0.5).mul(0.07)).toVar();
       const k = floor(v).toVar();
       const f = fract(v).toVar();
-      const u = along.div(1.7).add(die(k, float(0), 21).mul(9)).add(f.sub(0.5).mul(die(k, float(3), 22).sub(0.5)).mul(0.5)).add(bit.g.sub(0.5).mul(0.03)).toVar();
+      const u = along.div(tall.mul(1.5).add(0.9)).add(die(k, reach, 21).mul(9)).add(f.sub(0.5).mul(die(k, float(3), 22).sub(0.5)).mul(0.5)).add(bit.g.sub(0.5).mul(0.03)).toVar();
       const id = floor(u).toVar();
       const g = fract(u).toVar();
       const r = die(id, k, 23).toVar();
@@ -671,8 +677,8 @@ export function terrainNode(): THREE.Material {
       const back = float(0.5).add(mine.mul(0.36)).toVar();
       const tread = smoothstep(back.sub(soft), back.add(soft), f).toVar();
       const foot = fall(0.0, mine.mul(0.16).add(0.09), f).toVar();
-      const bare = smoothstep(0.3, 0.52, N(vec2(along.div(27), wp.y.div(31)).add(0.4)).g).mul(0.3).add(0.7).mul(broken).toVar(); // here and there it is a little worn (at a third of it, the foot of the cliff by the Halt's track was a smooth bulge with cracks drawn on)
-      const look = vec3(mine.sub(0.5).mul(0.5).add(1)).toVar();
+      const bare = smoothstep(0.3, 0.52, N(vec2(along.div(27), wp.y.div(31)).add(0.4)).g).mul(0.45).add(0.55).mul(broken).toVar(); // here and there it is a little worn (at a third, the foot of the cliff by the Halt's track was a smooth bulge with cracks drawn on)
+      const look = vec3(mine.sub(0.5).mul(0.42).add(1)).toVar();
       look.mulAssign(bit.g.sub(0.5).mul(0.24).add(1));
       look.mulAssign(mix(vec3(0.9, 0.87, 0.92), vec3(1.24, 1.26, 1.2), tread));
       look.mulAssign(mix(vec3(1), vec3(0.42, 0.32, 0.42), foot.mul(0.85)));

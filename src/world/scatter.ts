@@ -20,7 +20,7 @@ import { COLLECTIBLES } from '../game/data/collectibles';
 import { CONTAINERS } from '../game/data/containers';
 import { SPAWNS } from '../game/data/spawns';
 import { dressHerd, type Stock } from '../chars/creaturesHerd';
-import type { MeshBuilder } from '../chars/build';
+import { MeshBuilder } from '../chars/build';
 import { mixCol, rgb, shade } from '../chars/build';
 import type { Dresser } from './dress';
 import { RIVER_Y, ZONE } from './layout';
@@ -67,7 +67,7 @@ const DUST_FLOOR = rgb(0xc59a88);
  * as if the sun were on it alone.
  */
 // (0.38, 0.31, 0.46 till the walls were painted brighter: from then on every loose rock was a dark violet box on orange sand)
-const fallen = (c: RGB): RGB => [c[0] * 0.66, c[1] * 0.5, c[2] * 0.52];
+const fallen = (c: RGB): RGB => [c[0] * 0.92, c[1] * 0.68, c[2] * 0.62];
 
 /** How far outside a keep-out a point is (0 or less: inside it). */
 function keepDist(k: KeepOut, x: number, z: number): number {
@@ -470,6 +470,12 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
     d.put('stones', x, y - 0.01 - sl * 0.04, z, yaw, s, rockCol(k, y, 0.7), s * R(0.8, 1.4), 0, sl > 0.06 ? Math.atan(sl) * (flip ? -1 : 1) : 0);
     count('stones');
   };
+  /** Where a small stone `r` across lies: low enough for its lower side, or null on the lip of a drop. */
+  const bedOf = (x: number, z: number, y: number, r: number): number | null => {
+    let low = y;
+    for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) low = Math.min(low, g.heightAt(x + i * r, z + j * r));
+    return y - low > r * 1.6 ? null : low + r * 0.12;
+  };
   const putStone = (x: number, z: number, big = 1): void => {
     if (!open(x, z, 0.5)) return;
     const k = at(x, z);
@@ -478,7 +484,8 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
     // modelled into the cell, not a kind of its own: a still thing costs no draw there
     const col = rockCol(k, y, 0.3);
     const flat = rng.chance(0.6);
-    build(x, z, y - F.SL[k]! * 0.15, (m) => rock(m, rng, 0.34 * s, (flat ? 0.16 : 0.27) * s * R(0.8, 1.25), 0.27 * s, col, { style: flat && !clumped ? 'slab' : 'boulder', sink: 0.35, cheap: true }), 0.7);
+    const bed = bedOf(x, z, y, 0.3 * s);
+    build(x, z, Math.min(y - F.SL[k]! * 0.15, bed ?? y), (m) => rock(bed === null ? new MeshBuilder() : m, rng, 0.34 * s, (flat ? 0.16 : 0.27) * s * R(0.8, 1.25), 0.27 * s, col, { style: flat && !clumped ? 'slab' : 'boulder', sink: 0.35, cheap: true }), 0.7);
     count('stone');
   };
   const putBunch = (x: number, z: number): void => {
@@ -613,9 +620,10 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
     }
     d.hull(x, z, 0, y, pts);
   };
-  const putRock = (x: number, z: number, r: number, o: RockOpts & { flat?: number; col?: RGB; solid?: boolean } = {}): void => {
+  const putRock = (x0: number, z0: number, r: number, o: RockOpts & { flat?: number; col?: RGB; solid?: boolean } = {}): void => {
+    let [x, z] = [x0, z0];
     const k = at(x, z);
-    const y = g.heightAt(x, z);
+    let y = g.heightAt(x, z);
     const sl = F.SL[k]!;
     const style = o.style ?? 'boulder';
     const ry = r * (o.flat ?? (style === 'slab' ? R(0.3, 0.5) : style === 'block' ? R(0.8, 1.5) : style === 'cobble' ? R(0.7, 1.0) : R(0.95, 1.6)));
@@ -623,8 +631,34 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
     // half in the air like a shelf.) Never more than half its height deeper, and never left out: one by the Needles is all that
     // stands between a runner and the edge (rails.world.test.ts).
     let low = y;
-    for (let i = 0; i < 8; i++) low = Math.min(low, g.heightAt(x + Math.cos(i * 0.785) * r * 0.85, z + Math.sin(i * 0.785) * r * 0.85));
-    const lie = Math.max(Math.min(y - sl * r * 0.5, low + 0.28 * ry), y - sl * r * 0.5 - ry * 0.5);
+    /** How many of eight points round its foot have nothing under them, and which way they lie. */
+    const over = { n: 0, x: 0, z: 0 };
+    const feel = (): number => {
+      low = y;
+      const under: number[] = [];
+      for (let i = 0; i < 8; i++) low = Math.min(low, (under[i] = g.heightAt(x + Math.cos(i * 0.785) * r * 0.85, z + Math.sin(i * 0.785) * r * 0.85)));
+      const set = Math.max(Math.min(y - sl * r * 0.5, low + 0.28 * ry), y - sl * r * 0.5 - ry * 0.5);
+      over.n = over.x = over.z = 0;
+      under.forEach((h, i) => {
+        if (h > set - 0.32 * ry - 0.1) return;
+        over.n++;
+        over.x += Math.cos(i * 0.785);
+        over.z += Math.sin(i * 0.785);
+      });
+      return set;
+    };
+    let lie = feel();
+    // (On the lip of a drop it hung over it, whole boulders of it in the air. One nobody can stand on is drawn back to where
+    // the ground carries it; and one that has no such place is not drawn. All it draws from the stream is drawn all the same.)
+    const firm = !!o.solid && r >= 0.95;
+    for (let i = 0; i < 3 && over.n && !firm; i++) {
+      const l = Math.hypot(over.x, over.z) || 1;
+      x -= (over.x / l) * r * 0.6;
+      z -= (over.z / l) * r * 0.6;
+      y = g.heightAt(x, z);
+      lie = feel();
+    }
+    const gone = !firm && (over.n > 2 || (x !== x0 && (roadEdge(x, z) < 1.5 + r || keep.some((q) => keepDist(q, x, z) < r))));
     const col = o.col ?? rockCol(k, y, r < 0.4 ? 0.4 : r < 0.8 ? 0.15 : 0);
     const drawn: { m: MeshBuilder | null; from: number } = { m: null, from: 0 };
     build(
@@ -635,11 +669,11 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
         drawn.m = m;
         drawn.from = m.idx.length;
         m.rotate(R(-0.16, 0.16), 0, R(-0.16, 0.16));
-        rock(m, rng, r * R(0.85, 1.2), ry, r * R(0.75, 1.1), col, { style, sink: o.sink ?? 0.32, cheap: o.cheap ?? r < 0.4, seam: o.seam ?? (r > 0.7 && rng.chance(0.3) ? 0xdcb08a : undefined) });
+        rock(gone ? new MeshBuilder() : m, rng, r * R(0.85, 1.2), ry, r * R(0.75, 1.1), col, { style, sink: o.sink ?? 0.32, cheap: o.cheap ?? r < 0.4, seam: o.seam ?? (r > 0.7 && rng.chance(0.3) ? 0xdcb08a : undefined) });
       },
       0.7,
     );
-    claim(x, z, r * 0.9);
+    claim(x0, z0, r * 0.9);
     if (o.solid && r >= 0.95 && ry > 0.9 && drawn.m) rockSolid(drawn.m, drawn.from, x, y, z, r * 0.78);
     count(r < 0.4 ? 'scree' : 'rock');
   };
@@ -1108,7 +1142,8 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
       const r = R(0.14, 0.27);
       const c = rockCol(k, y, 0.35);
       const col: RGB = [c[0], c[1] * 1.04, c[2] * 1.25];
-      build(qx, qz, y - F.SL[k]! * 0.1, (m) => rock(m, rng, r * R(0.95, 1.35), r * R(0.6, 0.9), r * R(0.8, 1.1), col, { style: 'boulder', sink: 0.35, cheap: true }), 0.7);
+      const bed = bedOf(qx, qz, y, r);
+      build(qx, qz, Math.min(y - F.SL[k]! * 0.1, bed ?? y), (m) => rock(bed === null ? new MeshBuilder() : m, rng, r * R(0.95, 1.35), r * R(0.6, 0.9), r * R(0.8, 1.1), col, { style: 'boulder', sink: 0.35, cheap: true }), 0.7);
       count('stone');
     }
     if (rng.chance(0.6)) putStones(...to(R(-1, 1.2), R(0.5, 0.9)), 0.9);

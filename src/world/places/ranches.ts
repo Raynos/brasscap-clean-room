@@ -1052,14 +1052,8 @@ function buildLazyK(d: Dresser, keep: KeepOut[]): void {
   d.solid(427.6, 233.4, 0.08, g.heightAt(427.6, 233.4), 0, 0.7, 0, 1.3, 0.8, 0.6);
   d.place(434.8, 232.2, 0, (m) => {
     saltLick(m, 0, 0);
-    // trodden straw and dung
-    for (const [dx, dz, r] of [
-      [-2.6, 1.6, 1.3],
-      [-7.5, -0.2, 1.0],
-      [-4.6, 2.4, 0.8],
-      [-10.6, 2.2, 1.1],
-    ] as [number, number, number][])
-      m.grainPush(5).blob(dx, 0.01, dz, r, 0.05, r * 0.8, 7, 2, vary(HAY, 0.7, 0.2), 0), m.grainPop();
+    // dung (the trodden straw is the ground's own, mat.ts: flat discs of it lay here like mats)
+    skip(4);
     for (const [dx, dz] of [
       [-3.4, 0.2],
       [-8.6, 1.8],
