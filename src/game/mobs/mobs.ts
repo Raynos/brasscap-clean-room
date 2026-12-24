@@ -507,6 +507,9 @@ export class Mobs implements System, MobHost {
         g.combat?.answer(REPRIEVE.counter);
         g.hud.number(_a, 'PERFECT', 'crit');
         g.cam.fovPunch = 3;
+        // (a beat held, and a pale ring off their boots: on a phone the word alone was over the foe's own number)
+        g.hitstop(0.05);
+        this.vfx.ring(pl.pos, 0.4, 2.3, 0.3, [2, 2.5, 3]);
         bus.emit('sfx', { name: 'skill' });
       } else if (this.reprieve <= 0) g.hud.number(_a, 'DODGE', 'miss');
       return false;

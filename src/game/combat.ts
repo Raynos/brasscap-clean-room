@@ -1,7 +1,7 @@
 // The drifter's hands: blade combos in third person, guns in first person
 // with a proper view model, skills, dynamite, dying and getting back up.
 import { RIVER_Y } from '../world/layout';
-import { askew, BUFFER, closeSpeed, contactOf, FINISH, HEAVY, heavyMult, HIT_AT, REPRIEVE } from './blows-logic';
+import { askew, BUFFER, closeSpeed, contactOf, FINISH, gunHold, HEAVY, heavyMult, HIT_AT, REPRIEVE } from './blows-logic';
 import * as THREE from 'three';
 import { disposeTree } from '../render/dispose';
 import { castsDynamic } from '../render/shadows';
@@ -1125,9 +1125,11 @@ export class Combat implements System {
       if (end === wallDist && wallN) g.vfx.impact(_c, wallN, surface, dir);
     }
     if (hits) g.hud.hitMarker(kills > 0);
-    if (kills) g.hitstop(0.03);
+    const hold = gunHold({ cls: w.cls, hits, head, kill: kills > 0 });
+    if (hold) g.hitstop(hold);
     bus.emit('sfx', { name: `shot_${w.cls}` });
     if (hits) bus.emit('sfx', { name: head ? 'hit_head' : 'hit_bullet' });
+    if (kills) bus.emit('sfx', { name: 'kill_shot' });
     if (kick) {
       const rc = (w.recoil ?? 2) * DEG * (1 - cam.ads * 0.35) * (this.rapidT > 0 ? SKILL.lever_rapid!.params.recoilMult! : 1);
       cam.kick(rc * 0.3, (this.rng.next() - 0.5) * rc * 0.2);
