@@ -53,13 +53,13 @@ interface Tooth {
   solid: unknown;
 }
 
-/** How the teeth differ: a seed, how far they lean over, and whether the point has broken off. */
-const KINDS = [
-  { seed: 11, lean: 0.2, broken: false },
-  { seed: 29, lean: 0.34, broken: false },
-  { seed: 47, lean: 0.12, broken: true },
-  { seed: 83, lean: 0.27, broken: true },
-] as const;
+/** How the teeth differ: a seed, how far they lean over, and the slabs each is made of: place, half width, height, all in its own height. */
+const KINDS: { seed: number; lean: number; slabs: [x: number, z: number, r: number, h: number][] }[] = [
+  { seed: 11, lean: 0.24, slabs: [[0, -0.02, 0.15, 1], [0.15, 0.05, 0.1, 0.62], [-0.13, 0.07, 0.09, 0.36]] },
+  { seed: 29, lean: 0.38, slabs: [[0.02, 0, 0.135, 0.94], [-0.14, 0.01, 0.11, 0.7], [0.12, 0.1, 0.08, 0.27]] },
+  { seed: 47, lean: 0.13, slabs: [[-0.04, 0, 0.17, 0.72], [0.14, -0.02, 0.12, 0.52], [0.02, 0.15, 0.09, 0.24]] },
+  { seed: 83, lean: 0.3, slabs: [[0.07, -0.02, 0.12, 0.83], [-0.09, 0, 0.13, 0.56], [-0.2, 0.06, 0.07, 0.3], [0.17, 0.08, 0.07, 0.4]] },
+];
 
 /** The rock at a height, as the walls round the meadow show it (world/places/crag.ts bandAt), and a little further from the red of the ground. */
 function bandAt(y: number, hard: boolean): Col {
@@ -80,72 +80,84 @@ function broken(m: MeshBuilder, rng: Rng, rx: number, ry: number, rz: number, co
 }
 
 /**
- * A tooth of the rock under the meadow, a metre tall: one tall shard broken along its joints, the land's own beds running
- * through it, hard ones standing a little proud of the soft; it leans in, runs to a point or has lost it, and stands in the
- * wet dark earth it came up through.
+ * A tooth of the rock under the meadow, a metre tall: slabs of it broken along the joints and standing together, unequal,
+ * the land's own beds running through them all on one slant, each slab with its top snapped off askew; it leans in, and
+ * stands in the wet dark earth it came up through.
  */
 function toothShape(kind: (typeof KINDS)[number]): THREE.BufferGeometry {
+  type P = [number, number, number];
   const m = new MeshBuilder();
   const rng = new Rng(kind.seed);
-  const N = 7;
-  // its joints: the same corners all the way up, so that it is one stone
-  const corner = Array.from({ length: N }, (_, k) => ({ a: ((k + rng.range(-0.28, 0.28)) / N) * Math.PI * 2, r: rng.range(0.78, 1.16) }));
-  const top = kind.broken ? rng.range(0.66, 0.78) : 1;
-  const wide = (y: number) => 0.185 * (1 - 0.93 * Math.max(0, y) ** 1.35);
-  // from the root up: foot of the bed, its own set back, its colour
-  const rings: { y: number; k: number; bed: number }[] = [];
-  let y = -0.12;
-  for (let bed = 0; y < top; bed++) {
-    const hard = bed % 2 === 1;
-    const to = Math.min(top, y + (hard ? rng.range(0.045, 0.075) : rng.range(0.085, 0.15)));
-    const k = hard ? rng.range(1.05, 1.13) : rng.range(0.9, 0.99);
-    rings.push({ y, k, bed }, { y: to, k: k * 0.97, bed });
-    y = to;
+  // the beds, uneven: where each ends, and whether it is hard
+  const beds: { to: number; hard: boolean }[] = [];
+  for (let y = -0.02, hard = false; y < 1.3; hard = !hard) {
+    y += hard ? rng.range(0.03, 0.11) : rng.range(0.09, 0.27);
+    beds.push({ to: y, hard });
   }
-  const at = (ring: { y: number; k: number }, c: number, end: boolean): [number, number, number] => {
-    const { a, r } = corner[c % N]!;
-    const w = wide(ring.y) * ring.k * r;
-    // (a broken top is a slope with a tooth or two of its own)
-    const up = end && kind.broken ? 0.09 * Math.sin(a + kind.seed) + 0.05 * (c % 2) : 0;
-    const h = ring.y + up;
-    return [Math.sin(a) * w + 0.012 * Math.sin(h * 17 + kind.seed), h, Math.cos(a) * w * 0.86 - kind.lean * Math.max(0, h) ** 2];
-  };
-  const tri = (p: [number, number, number], q: [number, number, number], t: [number, number, number], col: Col): void => {
+  const dip = [rng.range(-0.35, 0.35), rng.range(0.1, 0.4)] as const;
+  const tri = (p: P, q: P, t: P, col: Col): void => {
     const f = m.count;
-    for (const v of [p, q, t]) m.vert(v[0], v[1], v[2], v[1] < 0.06 ? shade(mixCol(col, 0x2e1712, 0.65), 0.9) : col, 0);
+    for (const v of [p, q, t]) m.vert(v[0], v[1], v[2], v[1] < 0.08 ? mixCol(col, 0x2e1712, 0.7) : col, 0);
     m.tri(f, f + 1, f + 2);
   };
   m.grainPush(2);
-  for (let i = 0; i + 1 < rings.length; i++) {
-    const [lo, hi] = [rings[i]!, rings[i + 1]!];
-    const end = i + 2 === rings.length;
-    const bed = bandAt(250 + Math.max(0, lo.y) * TEETH.tall, lo.bed % 2 === 1);
-    for (let c = 0; c < N; c++) {
-      const [A, B, C, D] = [at(lo, c, false), at(lo, c + 1, false), at(hi, c + 1, end), at(hi, c, end)];
-      const tone = 0.86 + 0.26 * Math.abs(Math.sin(c * 2.9 + i * 0.7 + kind.seed));
-      // (the ledge between two beds holds dust, or lies in the shade of the one over it)
-      const col = shade(lo.bed === hi.bed ? bed : mixCol(bed, 0xd8a878, lo.k > hi.k ? 0.4 : 0), tone);
-      tri(A, B, C, col);
-      tri(A, C, D, shade(col, 0.95));
+  for (const [cx, cz, r, h] of kind.slabs) {
+    const N = rng.int(5, 6);
+    const flat = rng.range(0.62, 0.85);
+    const yaw = rng.range(-0.5, 0.5);
+    const corner = Array.from({ length: N }, (_, k) => ({ a: ((k + rng.range(-0.3, 0.3)) / N) * Math.PI * 2, r: rng.range(0.82, 1.15) }));
+    // the break: a plane, steep, falling to one side
+    const [bx, bz] = [rng.range(-1.7, 1.7), rng.range(0.4, 1.5)];
+    const put = (x: number, y: number, z: number): P => [cx + x, y, cz + z - kind.lean * (0.45 * Math.max(0, y) + 0.55 * Math.max(0, y) ** 2)];
+    const ring = (y: number, wide: number, last: boolean): P[] =>
+      corner.map((c) => {
+        const u = Math.max(0, y) / h;
+        const w = r * c.r * wide * (1 - 0.42 * u ** 1.6) * rng.range(0.95, 1.05);
+        const [x, z] = [Math.sin(c.a + yaw) * w, Math.cos(c.a + yaw) * w * flat];
+        return put(x, last ? h + bx * x + bz * z : y + dip[0] * (cx + x) + dip[1] * (cz + z), z);
+      });
+    let low = ring(-0.14, 1.04, false);
+    let k = 0;
+    for (const b of beds) {
+      const last = b.to > h - 0.13;
+      const col = shade(bandAt(250 + (b.to + 0.05) * TEETH.tall, b.hard), rng.range(0.9, 1.08));
+      const top = ring(b.to, b.hard ? 1.04 : 0.97, last);
+      for (let c = 0; c < N; c++) {
+        const d = (c + 1) % N;
+        const tone = 0.88 + 0.2 * Math.abs(Math.sin(c * 2.9 + k * 1.3 + kind.seed));
+        tri(low[c]!, low[d]!, top[d]!, shade(col, tone));
+        tri(low[c]!, top[d]!, top[c]!, shade(col, tone * 0.95));
+      }
+      low = top;
+      k++;
+      if (!last) {
+        // (the next bed starts a little in from this one, or a little out over it)
+        const next = ring(b.to + 0.004, b.hard ? 0.95 : 1.05, false);
+        for (let c = 0; c < N; c++) {
+          const d = (c + 1) % N;
+          const lip = shade(b.hard ? 0xb98058 : 0x4a2622, 0.95);
+          tri(low[c]!, low[d]!, next[d]!, lip);
+          tri(low[c]!, next[d]!, next[c]!, lip);
+        }
+        low = next;
+        continue;
+      }
+      // the fresh break, paler than anything the weather has been at
+      const mid: P = [0, 0, 0];
+      for (const v of low) for (const a of [0, 1, 2] as const) mid[a] += v[a] / N;
+      mid[1] -= 0.012;
+      for (let c = 0; c < N; c++) tri(low[c]!, low[(c + 1) % N]!, mid, shade(0xc08a62, 0.9 + 0.16 * (c % 2)));
+      break;
     }
   }
-  // the end of it: a point, or the fresh pale break
-  const last = rings.at(-1)!;
-  const mid: [number, number, number] = [0, last.y + (kind.broken ? -0.015 : 0.03), -kind.lean * last.y ** 2];
-  for (let c = 0; c < N; c++) tri(at(last, c, true), at(last, c + 1, true), mid, shade(0xd09a6e, 0.9 + 0.15 * (c % 2)));
-  // flakes split off it and still leaning on it
-  for (let i = 0; i < 3; i++) {
-    const a = i * 2.1 + rng.range(-0.4, 0.4);
-    m.push().translate(Math.sin(a) * 0.17, -0.04, Math.cos(a) * 0.15).rotate(-0.2 * Math.cos(a), a, 0.2 * Math.sin(a));
-    broken(m, rng, 0.06, rng.range(0.14, 0.3), 0.035, shade(bandAt(252, i % 2 === 0), 0.9));
-    m.pop();
-  }
-  // what it threw up: wet earth, dark, and clods of its own rock round the hole
-  for (let i = 0; i < 13; i++) {
-    const a = (i / 13) * Math.PI * 2 + rng.range(-0.2, 0.2);
-    const out = rng.range(0.2, 0.33);
-    m.push().translate(Math.sin(a) * out, -0.01, Math.cos(a) * out).rotate(rng.range(-0.5, 0.5), a, rng.range(-0.5, 0.5));
-    rock(m, rng, rng.range(0.03, 0.09), rng.range(0.02, 0.06), rng.range(0.03, 0.07), i % 3 ? 0x2e1712 : 0x7d4430, { cheap: true });
+  // what it threw up: wet earth, dark, and blocks of its own rock tipped out round the hole
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2 + rng.range(-0.2, 0.2);
+    const out = rng.range(0.2, 0.36);
+    const own = i % 4 === 0;
+    m.push().translate(Math.sin(a) * out, own ? 0 : -0.012, Math.cos(a) * out).rotate(rng.range(-0.5, 0.5), a, rng.range(-0.5, 0.5));
+    if (own) broken(m, rng, rng.range(0.05, 0.08), rng.range(0.05, 0.09), rng.range(0.04, 0.06), bandAt(251 + i, i % 8 === 0));
+    else rock(m, rng, rng.range(0.05, 0.1), rng.range(0.035, 0.07), rng.range(0.05, 0.09), i % 3 ? 0x2e1712 : 0x4a271c, { cheap: true });
     m.pop();
   }
   m.grainPop();
