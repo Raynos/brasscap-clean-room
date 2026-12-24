@@ -26,7 +26,7 @@ export function mareGame(ph: Physics, heightAt: (x: number, z: number) => number
     train: { riding: null, driving: false, vehicles: [] },
     mobs: { inCombat: 0, list: [] },
     rpg: { interact: { add: () => nop } },
-    state: { dead: false, getFlag: (k: string) => (k === 'has_horse' ? 1 : 0) },
+    state: { dead: false, getFlag: (k: string) => (k === 'has_horse' ? 1 : 0), save: { flags: {} } },
     time: 0,
   };
   return g as unknown as Game;
