@@ -77,7 +77,7 @@ export const CUES: Record<MusicState, Cue> = {
   // Old Thunder, Lariat Lou and Ma Hobb, who had none of their own
   thunder_fight: { track: 'thunder', drums: [0.7, 1], gain: 1.05, in: 0.5, made: 'boss', top: true },
   run: { track: 'everybodyout', drums: [0.8, 1], gain: 1.05, in: 0.6, made: 'combat', top: true },
-  count: { track: 'count', drums: [1, 1], gain: 1, in: 1.5, made: 'explore', top: true },
+  count: { track: 'count', drums: [1, 1], gain: 0.76, in: 1.5, made: 'explore', top: true },
   // (the lift and the walk home have the fight's and the theme's until their own are recorded)
   ending_lift: { track: 'queen', drums: [0.7, 1], gain: 1.1, in: 0.8, made: 'boss' },
   ending_hum: { track: 'hum', drums: [0, 0], gain: 0.5, in: 1.5, made: 'silence', top: true },
