@@ -12,7 +12,7 @@ import { makeLit } from '../render/lit';
 import type { Intro } from './boss-stage';
 import { Fires } from './fires';
 import type { Game, System } from './game';
-import { DECK, goes, HOBB_AT, inStrip, MATCH, offFire, ROWS } from './hobb-logic';
+import { CAGE, DECK, goes, HOBB_AT, inStrip, MATCH, offFire, ROWS } from './hobb-logic';
 import { BLAZE, FIZZ, HobbLast, SHE } from './hobb-last';
 import { kegShape, railShape, RAILS, ruinShape } from './hobb-shapes';
 import { HobbTricks } from './hobb-tricks';
@@ -168,6 +168,11 @@ export class HobbWharf implements System {
       _b.set(Math.abs(r.x1 - r.x0) / 2 + 0.06, 1.5, Math.abs(r.z1 - r.z0) / 2 + 0.06);
       g.physics.addBox(_a, _b, undefined, GROUPS_RAIL);
     }
+    // (the cage's door, ajar in the picture: its walls stop every shot, and nobody of hers goes in, so nobody sits this out in there)
+    const door = CAGE.x + 0.95;
+    g.physics.addBox(_a.set(door, DECK.y + 1.2, CAGE.z), _b.set(0.06, 1.2, 0.95), undefined, GROUPS_RAIL);
+    const p = g.player.pos;
+    if (Math.abs(p.y - DECK.y) < 2 && Math.abs(p.x - CAGE.x) < 1.4 && Math.abs(p.z - CAGE.z) < 1) g.player.teleport(door + 0.8, DECK.y + 0.02, CAGE.z, Math.PI / 2);
   }
 
   private offT = 0;
