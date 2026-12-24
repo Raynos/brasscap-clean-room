@@ -5,6 +5,8 @@ const all = typeof location !== 'undefined' && new URLSearchParams(location.sear
 export const BOSS_ON = {
   /** She tears the train in two (bess-cut.ts). */
   bess: true,
+  /** And knocks him off her tender, to hang by his hands under the maul (bess-side.ts). */
+  bessSide: all,
   /** He is ridden (thunder.ts). */
   thunder: all,
   /** Her wharf goes up in rows (hobb-wharf.ts). */

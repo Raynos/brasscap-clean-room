@@ -269,7 +269,7 @@ export class TrainFight implements System {
   private bessAt: number;
   private keyAt: number;
 
-  constructor(g: Game) {
+  constructor(g: Game, more?: boolean) {
     this.g = g;
     this.barrels = new Barrels(g);
     this.train = g.train;
@@ -281,7 +281,7 @@ export class TrainFight implements System {
     }
     for (const spot of CREW) this.slots.push({ spot, frame: this.byCar[spot.car]![spot.deck]!, mob: null, diedAt: -1 });
     this.crew = this.slots;
-    this.cut = new BessCut(g, (car) => this.byCar[car]![0]!, () => this.watch.aboard);
+    this.cut = new BessCut(g, (car) => this.byCar[car]![0]!, () => this.watch.aboard, more);
 
     const q = g.rpg.quests.def(QUEST);
     this.bessAt = q ? q.objectives.findIndex((o) => o.type === 'kill' && (Array.isArray(o.enemy) ? o.enemy.includes(BESS) : o.enemy === BESS)) : -1;

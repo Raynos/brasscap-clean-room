@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bus } from '../core/events';
 import { input } from '../input';
 import { arena, DT, type Arena } from './arena.node';
-import { BESS_AT, CUT, DROPS, draw, FIRE, fireAt, gapAt, overDrop, PLACE } from './bess-logic';
+import { BESS_AT, CUT, DROPS, draw, FIRE, fireAt, gapAt, overDrop, PLACE, SIDE } from './bess-logic';
 import { BossStage } from './boss-stage';
 import type { Mob } from './mobs/mob';
 import { QuestLog } from './quests/questlog';
@@ -35,7 +35,7 @@ interface Ride {
   safe: boolean;
 }
 
-async function ride(from?: unknown): Promise<Ride> {
+async function ride(from?: unknown, more = false): Promise<Ride> {
   bus.clear();
   const a = await arena({ level: 11 });
   const { Train } = await import('./train');
@@ -55,7 +55,7 @@ async function ride(from?: unknown): Promise<Ride> {
   const tr: Train = (g.train = new Train(a.game));
   tr.quiet = true;
   const stage: BossStage = (g.bossStage = new BossStage(a.game));
-  const fight: TrainFight = (g.trainFight = new TrainFight(a.game));
+  const fight: TrainFight = (g.trainFight = new TrainFight(a.game, more));
   const pl = a.player;
   const step = () => {
     a.real += DT;
@@ -325,7 +325,119 @@ describe('Bess tears the train in two', () => {
   });
 });
 
+describe('Bess knocks him over the side', () => {
+  let r: Ride;
+  beforeEach(async () => {
+    r = await ride(undefined, true);
+  }, 60_000);
+  afterEach(() => {
+    bus.clear();
+    input.inject.move(0, 0);
+    r.a.physics.world.free();
+  });
+  const side = () => r.fight.cut.side!;
+  /** Across, and over the side with both hands to the edge. */
+  const over = () => {
+    torn(r);
+    r.fight.cut.done = true;
+    r.stand(CAR.tender, -1);
+    r.until(() => r.fight.cut.state === 'won', 2);
+    r.until(() => side().state === 'knocked', 8, () => r.hurtTo(0));
+    r.until(() => side().state === 'hangs', 5);
+  };
+  /** Out from under it, whichever way there is more edge. */
+  const dodge = () => {
+    const to = side().mark > -0.3 ? side().mark - 1.1 : side().mark + 1.1;
+    input.inject.move(Math.max(-1, Math.min(1, (side().hands - to) * 5)), 0);
+  };
+
+  it('there is more of her left for it, and he hangs outside the tender with his boots clear of the ballast', () => {
+    over();
+    expect(r.bess().hp / r.bess().maxHp).toBeCloseTo(SIDE.at, 1);
+    r.run(0.2);
+    const f = feet(r, CAR.tender);
+    expect(f.x).toBeGreaterThan(1.45);
+    expect(f.y).toBeGreaterThan(0.5);
+    expect(f.y).toBeLessThan(1);
+    expect(r.tr.riding).toBe(r.tr.vehicles[CAR.tender]);
+  });
+
+  it('moved along, nothing touches him, her maul sticks, and he climbs up to find her open; then the last blow', () => {
+    over();
+    r.safe = false;
+    const hp = r.a.g.state.save.hp;
+    r.until(() => side().state === 'stuck', 12, dodge);
+    expect(r.a.g.state.save.hp).toBeGreaterThanOrEqual(hp);
+    input.inject.move(0, 0);
+    const up = r.a.g.rpg.interact.get('bess:up');
+    expect(up.enabled()).toBe(true);
+    up.use();
+    r.until(() => side().state === 'did', 2);
+    r.safe = true;
+    expect(r.a.player.mode).toBe('move');
+    expect(r.bess().openT).toBeGreaterThan(2);
+    r.run(0.6);
+    expect(feet(r, CAR.tender).y).toBeCloseTo(2.77, 1);
+    r.until(() => r.stage.playing?.phase === 'hold', 6, () => r.hurtTo(0));
+  });
+
+  it('every blow has more than a second of warning at the place it lands', () => {
+    over();
+    let [still, was, blows] = [0, side().mark, 0];
+    const hp = () => r.a.g.state.save.hp;
+    r.until(() => side().state === 'stuck', 20, () => {
+      if (hp() < r.a.g.state.maxHp) {
+        blows++;
+        expect(still).toBeGreaterThan(1);
+      }
+      still = side().mark === was ? still + DT : 0;
+      was = side().mark;
+    });
+    expect(blows).toBeGreaterThan(0);
+  });
+
+  it('one who does nothing is hurt, not killed, and one who does not climb is asked again', () => {
+    over();
+    r.safe = false;
+    r.a.g.state.save.hp = r.a.g.state.maxHp;
+    r.until(() => side().state === 'stuck', 20);
+    expect(r.a.g.state.dead).toBe(false);
+    expect(r.a.g.state.save.hp).toBeLessThan(r.a.g.state.maxHp);
+    r.safe = true;
+    r.until(() => side().state === 'hangs', SIDE.stuck + 1);
+    r.until(() => side().state === 'stuck', 20);
+    input.inject.tap('jump');
+    r.until(() => side().state === 'did', 2);
+  });
+
+  it('killed at it, or she is gone: he has his hands and his feet back, and nothing is left of it', () => {
+    over();
+    r.safe = false;
+    r.a.g.state.damage(1e6, 'boss_bess');
+    r.a.player.mode = 'dead';
+    r.run(0.2);
+    expect(side().state).toBe('no');
+    expect((r.a.combat as unknown as { lent: string | null }).lent).toBeNull();
+    r.until(() => r.fight.cut.state === 'whole', 40);
+  });
+
+  it('taken away from under it by a loaded save', () => {
+    over();
+    r.a.mobs.despawn(r.bess());
+    r.run(0.2);
+    expect(side().busy).toBe(false);
+    expect(r.a.player.mode).toBe('move');
+  });
+});
+
 describe('the numbers of it', () => {
+  it('from any place on the edge there is time to get out from under the maul', () => {
+    // (a third of a second to see it)
+    for (let z = -SIDE.end; z <= SIDE.end - 0.6; z += 0.1) {
+      const room = Math.max(SIDE.end - 0.6 - z, z + SIDE.end);
+      expect(Math.min(room, SIDE.shimmy * (SIDE.warns - 0.35))).toBeGreaterThan(SIDE.wide);
+    }
+  });
   it('there is a leap in every breath of the gap, and a rope for the rest', () => {
     let can = 0;
     for (let t = 0; t < CUT.breath; t += 0.05) {
