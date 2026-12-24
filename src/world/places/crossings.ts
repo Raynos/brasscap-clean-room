@@ -714,6 +714,10 @@ function drawShelf(d: Dresser, keep: KeepOut[]): void {
   while (y[i0 + 1]! - under(i0 + 1, 0) < 0.2) i0++;
   let i1 = n;
   while (y[i1 - 1]! - under(i1 - 1, 0) < 0.2) i1--;
+  // (the last plank at either end dives into the sand)
+  i0 = Math.max(0, i0 - 1);
+  i1 = Math.min(n, i1 + 1);
+  for (const i of [i0, i1]) y[i] = Math.min(under(i, -HW), under(i, 0), under(i, HW)) - 0.12;
   const at = (i: number, o: number, up = 0): V3 => [mid[i]!.x + out[i]![0] * o, y[i]! + up, mid[i]!.z + out[i]![1] * o];
   const tcol = (s: number): Col => shade(TIMBER, 0.8 + 0.4 * hash1(s));
   d.place(
