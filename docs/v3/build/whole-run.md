@@ -2,9 +2,10 @@
 
 What counts: one drifter, from a new game to the end of quest 13, in legs
 from its own saves, without help. Unstuck is help. A mend made in between is
-said here. One more run from the start, on one code without a stop, was planned
-and has not been made: the long runs were ended on 24 December. The bot plays with real inputs, on GitHub's machines, with no picture:
-what it proves is that the game can be finished, not how it looks.
+said here. One more run from the start, on one code without a stop, was
+planned and has not been made: the long runs were ended on 24 December. The
+bot plays with real inputs, on GitHub's machines, with no picture: what it
+proves is that the game can be finished, not how it looks.
 
 **Two finishes, each in two legs with a mend in between. None yet in one run on
 one code.**
