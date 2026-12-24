@@ -14,9 +14,9 @@ The rooms are described in `town.md`, the newcomer's list with its hashes in
   a real phone, with a thumb leaning the lens.
 - **What a talk costs at its cut.** The lens tries up to thirty places in one
   frame, and stops asking once none can be better. It was timed only in a test
-  on a busy machine, 6 to 9 ms on average, which says little. Measure it on a phone; if
-  it shows, spread the search over the frames before the talk, while the
-  prompt is up.
+  on a busy machine, 6 to 9 ms on average, which says little. Measure it on a
+  phone; if it shows, spread the search over the frames before the talk, while
+  the prompt is up.
 - **What the rooms cost from the street.** The first comparison was void. It
   should be rooms open against rooms shut, twice each, at one spot.
 
@@ -29,6 +29,9 @@ The rooms are described in `town.md`, the newcomer's list with its hashes in
   head alone would do.
 - **The bank keeper from the side.** The bars leave no better place. A teller's
   window as wide as a face would.
+- **The green post at the bench.** From the seat and from before it the post is
+  at the edge of the picture. With the drifter behind the bench, or right
+  beside it, it still stands right of the middle.
 - **The diamond.** It leads round corners, and a run off its way makes a new
   one, so it jumps. It should keep its corner until that is passed.
 - **A fight half done is not saved.** After Continue the rustlers at the farm
