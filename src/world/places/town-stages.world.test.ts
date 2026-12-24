@@ -72,8 +72,8 @@ function needs(box = BOX): Need[] {
   // the scenes that stand somebody in the street (story/sets, story/scenes.ts)
   for (const [what, x, z] of [['the lift scene', 222.5, 115.5], ['the bell', 223.6, 98], ['Ada at the bell', 218.55, 62.1], ['the hat', 231, 80], ['the duel, one end', 228, 59], ['the duel, the other', 228, 72], ['travel post', 221.7, 81.6]] as const) add(what, { x, z }, 1, 4, 1.2);
   // the rider who comes in while the town is first seen (story/sets/street.ts), and the dog's round (game/townDog.ts)
-  for (const [x, z] of [[229.6, 76], [228.4, 97], [231.4, 109], [233.4, 113.6]] as const) add('the rider in', { x, z }, 1, 1);
-  for (const [x, z] of [[230.05, 57.4], [223.55, 59.1], [220.95, 82.25], [228.1, 82.45], [235.15, 81.85]] as const) add('the dog', { x, z });
+  for (const [x, z] of [[229.6, 76], [231.0, 87.5], [229.6, 98], [231.4, 109], [233.4, 113.6]] as const) add('the rider in', { x, z }, 1, 1);
+  for (const [x, z] of [[230.05, 57.4], [223.55, 59.1], [220.95, 82.25], [228.1, 82.45], [230.1, 90.9], [235.15, 81.85]] as const) add('the dog', { x, z });
   // the stones the ossuary's lockets and the altar's key are taken up at (game/rpg/posts.ts), and the travel post
   for (const [what, x, z] of [['the ossuary', 143, 228], ['the key', 142.3, 230.4], ['the hill\u2019s post', 146, 232], ['under the arch', 125, 200]] as const) add(what, { x, z }, 1, 4, 1);
   return out;

@@ -17,8 +17,8 @@ import { Steam } from '../props/steam';
 
 /** Where smoke goes up: the telegraph office and the stage office (beside the water tower, from the lens), the sheriff's stove, Fitch's, the cook's behind the saloon. Metres over the ground. */
 const FLUES: readonly [x: number, z: number, up: number][] = [[243.2, 52, 6.4], [247.6, 39, 6.2], [212.6, 56.2, 7.1], [212, 88, 6.8], [246.6, 64, 7.4]];
-/** Somebody riding in: down the middle of the street, and to the rail before the depot. */
-const IN: readonly [number, number][] = [[229.6, 76], [228.4, 97], [231.4, 109], [233.4, 113.6]];
+/** Somebody riding in: down the street, east of the well and of who stands at it, and to the rail before the depot. */
+const IN: readonly [number, number][] = [[229.6, 76], [231.0, 87.5], [229.6, 98], [231.4, 109], [233.4, 113.6]];
 const TROT = 3;
 /** The fires are fed for so long (s), and the tolls of the bell. */
 const FIRES = 75;

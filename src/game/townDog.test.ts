@@ -30,15 +30,18 @@ function street() {
 it('trots clear of the well and the trough, sniffs the road and sits on both sides', () => {
   const { dog } = street();
   let sniff = 0,
+    children = 100,
     crossing = false,
     eastTrough = 100,
     west = false,
     east = false,
     closest = 100,
     trough = 100;
-  for (let j = 0; j < 30 * 56; j++) {
+  // (one whole round; the first thing he does, in the town as it is first seen, is go to the children at the well)
+  for (let j = 0; j < 30 * 72; j++) {
     dog.update(1 / 30);
     const { x, z } = dog.pos;
+    if (j < 30 * 6 && dog.body.sniff > 0.85) children = Math.min(children, Math.hypot(x - 228.8, z - 90));
     crossing ||= x > 229 && x < 231 && z < 60 && dog.body.sniff > 0.85;
     eastTrough = Math.min(eastTrough, Math.hypot(x - 234.2, Math.max(0, Math.abs(z - 68.5) - 1.15)));
     closest = Math.min(closest, Math.hypot(x - 228, z - 88));
@@ -49,6 +52,7 @@ it('trots clear of the well and the trough, sniffs the road and sits on both sid
       east ||= x > 235;
     }
   }
+  expect(children).toBeLessThan(1.8);
   expect(closest).toBeGreaterThan(2);
   expect(trough).toBeGreaterThan(0.65);
   expect(eastTrough).toBeGreaterThan(0.65);
