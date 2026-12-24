@@ -4,11 +4,11 @@
 // body was lifted into it; and sliding along one face it went into the next.
 // Either way it stood in the rock from then on (the report: "their entire body
 // merges into the mesa and they stay stuck").
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { Physics, RAPIER } from '../../physics/physics';
-import { BAKE_DIR, loadHeightField } from '../../world/heightfield.node';
+import { BAKE_DIR, hasBake, loadHeightField } from '../../world/heightfield.node';
 import { getEnemy } from '../data';
 import { SPAWNS } from '../data/spawns';
 import { brainFor } from './brains';
@@ -95,8 +95,7 @@ describe('a walker and the rock', () => {
 });
 
 /** The baked rock, as the game collides with it (world/terrain.ts, physics.ts). */
-async function bakedRock(): Promise<Physics | null> {
-  if (!existsSync(join(BAKE_DIR, 'terrain.pos.bin'))) return null;
+async function bakedRock(): Promise<Physics> {
   const ph = await Physics.create();
   const m = JSON.parse(readFileSync(join(BAKE_DIR, 'manifest.json'), 'utf8')) as { chunks: { v: number; i: number; vo: number; io: number }[] };
   const pb = readFileSync(join(BAKE_DIR, 'terrain.pos.bin'));
@@ -112,10 +111,9 @@ describe('the camps under the rock', () => {
   // the camps where, before the fix, someone chasing the drifter ended inside the rock
   const CAMPS = ['boot_hill.north_camp', 'draw.mouth_ledge', 'draw.mouth_riflemen', 'draw.head_cougars', 'draw.bridge_riflemen', 'gulch.mouth_dynamiters', 'gulch.upper_cougars', 'gulch.lower_scorpions', 'perdition.west_end', 'perdition.ledge_cougar', 'high_rim.rim_cougars', 'lazy_k.south_camp'];
 
-  it('nobody chasing the drifter round them stands inside the rock', async () => {
+  it.skipIf(!hasBake())('nobody chasing the drifter round them stands inside the rock', async () => {
     const ph = await bakedRock();
-    const hf = loadHeightField();
-    if (!ph || !hf) return; // no bake in this checkout
+    const hf = loadHeightField()!;
     const up = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 1, z: 0 });
     // inside closed rock a ray straight up crosses its surface an odd number of times
     const inside = (x: number, y: number, z: number): boolean => {

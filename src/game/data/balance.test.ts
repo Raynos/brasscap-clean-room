@@ -738,7 +738,9 @@ export function tables(): string {
 
 describe('fight balance', () => {
   it.runIf(!!process.env.BALANCE)('prints the tables (BALANCE=1, or BALANCE=kinds for every kind)', () => {
-    console.log(process.env.BALANCE === 'kinds' ? kindTable() : tables());
+    const text = process.env.BALANCE === 'kinds' ? kindTable() : tables();
+    console.log(text);
+    expect(text).toBeTruthy();
   });
 
   it('the tables fit in 80 columns', () => {
