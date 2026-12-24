@@ -15,7 +15,7 @@ export const TEETH = {
 export function toothAt(i: number): { x: number; z: number; turn: number; size: number } {
   const a = (i / TEETH.n) * Math.PI * 2 + 0.16 * Math.sin(i * 7.3);
   const r = TEETH.out + 1.1 * Math.sin(i * 4.1);
-  return { x: TEETH.x + Math.sin(a) * r, z: TEETH.z + Math.cos(a) * r, turn: a + 0.4 * Math.sin(i * 2.9), size: 0.88 + 0.2 * Math.abs(Math.sin(i * 5.7)) };
+  return { x: TEETH.x + Math.sin(a) * r, z: TEETH.z + Math.cos(a) * r, turn: a + 0.4 * Math.sin(i * 2.9), size: 0.74 + 0.4 * Math.abs(Math.sin(i * 5.7)) };
 }
 
 /** Seconds into the turn at which tooth `i` breaks the ground, and how far out it is (0..1, over by a little and back) `t` seconds in. */

@@ -8,12 +8,14 @@
 //
 // Nothing is lost by missing the rope or being thrown: his head comes down again.
 import * as THREE from 'three';
-import { MeshBuilder } from '../chars/build';
+import { MeshBuilder, mixCol, shade } from '../chars/build';
 import type { Wyrm } from '../chars/creatures';
 import { bus } from '../core/events';
+import { Rng } from '../core/noise';
 import { input } from '../input';
 import { atmo } from '../render/atmosphere';
 import { makeLit } from '../render/lit';
+import { bedColour, rock } from '../world/props/nature';
 import type { Finish, Intro, Stage } from './boss-stage';
 import type { Shot } from './director-logic';
 import type { Game, System } from './game';
@@ -49,30 +51,79 @@ interface Tooth {
   solid: unknown;
 }
 
-/** A tooth of the rock under the meadow, a metre tall: dark and broad at the root, bone pale at the point, two smaller ones leaning off it. */
-function toothShape(): THREE.BufferGeometry {
+/** How the teeth differ: a seed, how far they lean over, and whether the point has broken off. */
+const KINDS = [
+  { seed: 11, lean: 0.2, broken: false },
+  { seed: 29, lean: 0.34, broken: false },
+  { seed: 47, lean: 0.12, broken: true },
+  { seed: 83, lean: 0.27, broken: true },
+] as const;
+
+/**
+ * A tooth of the rock under the meadow, a metre tall: the land's own beds (props/nature.ts), one on another, each broken
+ * its own way, hard ones standing proud of the soft; it leans in, runs to a point or has lost it, and stands in the wet
+ * dark earth it came up through.
+ */
+function toothShape(kind: (typeof KINDS)[number]): THREE.BufferGeometry {
   const m = new MeshBuilder();
-  const spire = (sides: number, bend: number, seed: number) => {
-    const R: [number, number, number][] = [[-0.12, 0.25, 0x3a1717], [0.08, 0.235, 0x4c1f1b], [0.26, 0.2, 0x6b2a20], [0.44, 0.165, 0x8c3d27], [0.62, 0.125, 0xb5653c], [0.79, 0.08, 0xe0aa72], [0.92, 0.04, 0xf6dcae], [1, 0.006, 0xfff0cc]];
-    m.loft(R.map(([y, w, col], k) => {
-      const rough = 1 + 0.16 * Math.sin(k * 2.7 + seed);
-      return { p: [0.03 * Math.sin(k * 1.9 + seed), y, -bend * y * y] as [number, number, number], rx: w * rough, rz: w * (0.84 / rough), twist: k * 0.17 + seed, col, gloss: 0.1 };
-    }), sides, false, true);
-  };
-  spire(5, 0.2, 0);
-  for (const [x, z, lean, roll, size, seed] of [[0.24, 0.05, 0.16, -0.42, 0.5, 1.3], [-0.21, 0.1, 0.24, 0.36, 0.36, 2.9], [0.02, 0.25, 0.5, 0.05, 0.27, 4.1]] as const) {
-    m.push().translate(x, -0.02, z).rotate(lean, 0, roll).scale(size, size, size);
-    spire(5, 0.1, seed);
+  const rng = new Rng(kind.seed);
+  const Y = 250;
+  // from the root up: thickness, half width, hard?
+  const beds: [number, number, boolean][] = [[0.13, 0.25, false], [0.07, 0.265, true], [0.13, 0.205, false], [0.055, 0.225, true], [0.12, 0.17, false], [0.05, 0.18, true], [0.11, 0.125, false], [0.045, 0.13, true], [0.1, 0.085, false], [0.09, 0.055, true], [0.1, 0.026, true]];
+  const n = kind.broken ? 7 : beds.length;
+  let y = -0.1;
+  for (let i = 0; i < n; i++) {
+    const [t, w, hard] = beds[i]!;
+    const th = t * rng.range(0.9, 1.12) * 1.02;
+    const u = Math.max(0, y);
+    // (the bed's own colour, further down the wall than the meadow lies: never the colour of the ground it stands on)
+    const col = shade(mixCol(bedColour(Y - 40 - 26 * i), hard ? 0xc99a72 : 0x54261f, hard ? 0.4 : 0.45), rng.range(0.86, 1.1));
+    m.push().translate(rng.range(-0.02, 0.02), y, -kind.lean * u * u - rng.range(0, 0.015)).rotate(-kind.lean * u * 1.1 + rng.range(-0.05, 0.05), 0, rng.range(-0.06, 0.06));
+    rock(m, rng, w * rng.range(0.92, 1.1), th, w * rng.range(0.78, 0.98), col, { style: 'block', sink: 0.16 });
+    // a chip or a flake standing off it
+    if (hard && i < 8) {
+      const a = rng.range(0, 6.3);
+      m.push().translate(Math.sin(a) * w * 0.86, th * 0.1, Math.cos(a) * w * 0.74).rotate(rng.range(-0.3, 0.3), a, rng.range(-0.3, 0.3));
+      rock(m, rng, w * 0.32, th * 1.5, w * 0.26, shade(col, 0.82), { style: 'block', sink: 0.2 });
+      m.pop();
+    }
     m.pop();
+    y += th * 0.94;
   }
-  // the slabs that came up with it
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2 + 0.4;
-    m.push().translate(Math.sin(a) * 0.33, -0.03, Math.cos(a) * 0.31).rotate(0.6 * Math.cos(a), a, -0.6 * Math.sin(a));
-    m.taper(0, 0.05, 0, 0.17, 0.15 + 0.05 * Math.sin(i * 3), 0.07, 0.6, 0.6, i % 2 ? 0x7a3524 : 0x964430, 0.06);
+  if (kind.broken) {
+    // split where it broke: two shards of the next bed left standing
+    for (const x of [-0.055, 0.06]) {
+      m.push().translate(x, y - 0.02, -kind.lean * y * y).rotate(rng.range(-0.2, 0.2), rng.range(0, 3), x * 5);
+      rock(m, rng, 0.055, rng.range(0.07, 0.14), 0.05, shade(bedColour(Y - 230), 0.9), { style: 'block', sink: 0.2 });
+      m.pop();
+    }
+  }
+  // what it threw up: wet earth, dark, and clods of its own rock round the hole
+  for (let i = 0; i < 11; i++) {
+    const a = (i / 11) * Math.PI * 2 + rng.range(-0.2, 0.2);
+    const out = rng.range(0.27, 0.4);
+    const wet = i % 3 !== 0;
+    m.push().translate(Math.sin(a) * out, -0.01, Math.cos(a) * out).rotate(rng.range(-0.5, 0.5), a, rng.range(-0.5, 0.5));
+    rock(m, rng, rng.range(0.05, 0.12), rng.range(0.03, 0.08), rng.range(0.05, 0.1), wet ? 0x2e1712 : 0x7d4430, { cheap: true });
     m.pop();
   }
   return m.geometry();
+}
+
+/** One lump of it, half a metre across, for when it bursts. */
+function lumpShape(): THREE.BufferGeometry {
+  const m = new MeshBuilder();
+  rock(m, new Rng(5), 0.5, 0.8, 0.42, 0xa5623f, { style: 'block', sink: 0.5 });
+  return m.geometry();
+}
+const LUMPS = 22;
+interface Lump {
+  p: THREE.Vector3;
+  v: THREE.Vector3;
+  size: number;
+  spin: number;
+  turn: number;
+  t: number;
 }
 
 type State = 'none' | 'turn' | 'ring' | 'bow' | 'ride' | 'last' | 'sinking';
@@ -82,7 +133,9 @@ export class ThunderRide implements System {
   /** Stones he has been ridden into. */
   crashes = 0;
   readonly teeth: Tooth[] = [];
-  private mesh: THREE.InstancedMesh | null = null;
+  private readonly kinds: THREE.InstancedMesh[] = [];
+  private lumps: THREE.InstancedMesh | null = null;
+  private readonly chunks: Lump[] = [];
   private rope: RopeLine | null = null;
   private t = 0;
   private bowAt = 0;
@@ -154,7 +207,7 @@ export class ThunderRide implements System {
       if (this.t > SINKS) this.gone();
     }
     this.flyRope(m, dt);
-    this.stones();
+    this.stones(dt);
   }
 
   private fight(m: Mob, dt: number, on: boolean): void {
@@ -251,9 +304,12 @@ export class ThunderRide implements System {
     k.out = 0.2;
     if (k.solid) g.physics.drop(k.solid);
     k.solid = null;
-    _a.set(k.x, k.y + 1.6, k.z);
+    this.bursts(k, this.state === 'ride' ? 7 : 0);
+    _a.set(k.x, k.y + 0.6, k.z);
+    this.broken(_a, 2);
+    _a.y += TEETH.tall * 0.45;
+    g.vfx.burst(_a, COLUMN);
     g.vfx.burst(_a, RUBBLE);
-    g.vfx.poof(_a, [0.85, 0.5, 0.34], 3.2);
     g.vfx.dust(_a.setY(k.y + 0.1), 6);
     bus.emit('sfx', { name: 'explosion', pos: { x: k.x, y: k.y, z: k.z }, vol: 0.9 });
     g.cam.shake(0.7);
@@ -280,14 +336,21 @@ export class ThunderRide implements System {
       const y = g.physics.groundY(at.x, 262, at.z, 40);
       this.teeth.push({ ...at, y: Number.isFinite(y) ? y : g.terrain.heightAt(at.x, at.z), up: true, out: 0, solid: null });
     }
-    if (!this.mesh) {
-      this.mesh = new THREE.InstancedMesh(toothShape(), makeLit({}), TEETH.n);
-      this.mesh.name = 'thunder teeth';
-      this.mesh.frustumCulled = false;
-      this.mesh.castShadow = this.mesh.receiveShadow = true;
-      g.gfx.scene.add(this.mesh);
+    if (!this.kinds.length) {
+      const mat = makeLit({});
+      const add = (shape: THREE.BufferGeometry, n: number, name: string) => {
+        const o = new THREE.InstancedMesh(shape, mat, n);
+        o.name = name;
+        o.frustumCulled = false;
+        o.castShadow = o.receiveShadow = true;
+        g.gfx.scene.add(o);
+        return o;
+      };
+      for (const k of KINDS) this.kinds.push(add(toothShape(k), TEETH.n / KINDS.length, 'thunder teeth'));
+      this.lumps = add(lumpShape(), LUMPS, 'thunder rubble');
+      this.lumps.visible = false;
     }
-    this.mesh.visible = true;
+    for (const o of this.kinds) o.visible = true;
   }
 
   private solidify(): void {
@@ -307,14 +370,61 @@ export class ThunderRide implements System {
     }
   }
 
-  private stones(): void {
-    if (!this.mesh?.visible) return;
+  private stones(dt: number): void {
+    this.flying(dt);
+    if (!this.kinds[0]?.visible) return;
     this.teeth.forEach((k, i) => {
       const s = TEETH.tall * k.size;
       _e.set(0, k.turn, 0);
-      this.mesh!.setMatrixAt(i, _m.compose(_a.set(k.x, k.y - s * (1 - k.out) * 1.02, k.z), _q.setFromEuler(_e), _s.set(s * 0.95, s, s * 0.95)));
-   });
-    this.mesh.instanceMatrix.needsUpdate = true;
+      this.kinds[i % KINDS.length]!.setMatrixAt(Math.floor(i / KINDS.length), _m.compose(_a.set(k.x, k.y - s * (1 - k.out) * 1.02, k.z), _q.setFromEuler(_e), _s.set(s * 0.95, s, s * 0.95)));
+    });
+    for (const o of this.kinds) o.instanceMatrix.needsUpdate = true;
+  }
+
+  /** The lumps of a burst stone, till they lie still and have sunk away. */
+  private flying(dt: number): void {
+    const M = this.lumps;
+    if (!M?.visible) return;
+    let live = 0;
+    this.chunks.forEach((c, i) => {
+      c.t -= dt;
+      if (c.t > 0) {
+        live++;
+        c.v.y -= 19 * dt;
+        c.p.addScaledVector(c.v, dt);
+        const floor = this.teeth[0]?.y ?? c.p.y;
+        if (c.p.y < floor + c.size * 0.25 && c.v.y < 0) {
+          c.p.y = floor + c.size * 0.25;
+          c.v.set(c.v.x * 0.45, c.v.y < -4 ? -c.v.y * 0.28 : 0, c.v.z * 0.45);
+          c.spin *= 0.4;
+        }
+        c.turn += c.spin * dt;
+      }
+      _e.set(c.turn, i, c.turn * 0.7);
+      M.setMatrixAt(i, _m.compose(c.p, _q.setFromEuler(_e), _s.setScalar(c.size * Math.min(1, Math.max(0, c.t) * 1.6))));
+    });
+    M.visible = live > 0;
+    M.instanceMatrix.needsUpdate = true;
+  }
+
+  /** It goes to pieces, and the pieces go on the way he was going. */
+  private bursts(k: Tooth, go: number): void {
+    const M = this.lumps;
+    if (!M) return;
+    const top = TEETH.tall * k.size;
+    for (let i = 0; i < LUMPS; i++) {
+      const c = (this.chunks[i] ??= { p: new THREE.Vector3(), v: new THREE.Vector3(), size: 1, spin: 0, turn: 0, t: 0 });
+      const h = (i + 0.5) / LUMPS;
+      const a = i * 2.4;
+      const w = 1.7 * (1 - h);
+      c.p.set(k.x + Math.sin(a) * w, k.y + 0.6 + h * top * 0.9, k.z + Math.cos(a) * w);
+      const out = 3.5 + 5 * ((i * 0.618) % 1);
+      c.v.set(Math.sin(a) * out + Math.sin(this.yaw) * go, 4 + 7 * ((i * 0.37) % 1), Math.cos(a) * out + Math.cos(this.yaw) * go);
+      c.size = (1.7 - 1.1 * h) * (0.75 + 0.5 * ((i * 0.77) % 1));
+      c.spin = 3 + ((i * 1.7) % 6);
+      c.t = 2.2 + 0.8 * ((i * 0.43) % 1);
+    }
+    M.visible = true;
   }
 
   private sink(): void {
@@ -334,7 +444,8 @@ export class ThunderRide implements System {
     this.crashes = this.own = 0;
     this.last = false;
     this.teeth.length = 0;
-    if (this.mesh) this.mesh.visible = false;
+    for (const o of this.kinds) o.visible = false;
+    if (this.lumps) this.lumps.visible = false;
   }
 
   // ---------------------------------------------------------------- the rope, and the ride
@@ -428,7 +539,7 @@ export class ThunderRide implements System {
       m.put(x, Number.isFinite(y) ? y : m.wpos.y, z, this.yaw);
       this.pose(m, { ride: 1 }, Math.min(1, dt * 7));
       g.vfx.dust(_c.copy(m.wpos), 1.6);
-      const i = struck(m.wpos.x, m.wpos.z, this.teeth);
+      const i = this.meets(m);
       if (i >= 0) this.crash(m, i);
       else if (this.t > RIDE.long) return this.thrown(m, true);
     }
@@ -440,6 +551,13 @@ export class ThunderRide implements System {
     pl.vel.set(0, 0, 0);
     pl.iframes = Math.max(pl.iframes, 0.4);
     this.follow(m, real);
+  }
+
+  /** The stone he has come to: with his head, that is well out before him, or his neck. */
+  private meets(m: Mob): number {
+    this.skull(m, _c);
+    const i = struck(_c.x, _c.z, this.teeth);
+    return i >= 0 ? i : struck(m.wpos.x, m.wpos.z, this.teeth);
   }
 
   private crash(m: Mob, i: number): void {
@@ -666,9 +784,9 @@ export class ThunderRide implements System {
       this.pose(m, { rear: 1, gape: 1.05 }, t <= 0 ? 1 : Math.min(1, dt * 6));
       this.skull(m, _c);
       // (he hangs there as long as it takes)
-      const h = 5.4 + 0.25 * Math.sin(t * 1.1);
+      const h = 3.9 + 0.2 * Math.sin(t * 1.1);
       this.float(m, h);
-      this.down(m, s, t <= 0);
+      this.down(m, s, t, t <= 0);
     },
     blow: (m, t, dt, _n, s) => {
       const g = this.g;
@@ -702,9 +820,9 @@ export class ThunderRide implements System {
       // where he comes down: beside where the head will lie, his back to it
       const [lx, lz] = [m.wpos.x + sn * 13.5 + c * 4.6, m.wpos.z + c * 13.5 - sn * 4.6];
       if (t < 1.1) {
-        this.float(m, 5.4 - t * 0.6);
+        this.float(m, 3.9 - t * 0.3);
         this.fall.copy(pl.pos);
-        this.down(m, s, false);
+        this.down(m, s, t, false);
         return;
       }
       const ly = g.physics.groundY(lx, m.wpos.y + 5, lz, 14);
@@ -777,13 +895,14 @@ export class ThunderRide implements System {
   }
   private from = 0;
 
-  /** From over the drifter's head, straight past him and down into it: he hangs in the top of the picture, the mouth is under him. */
-  private down(m: Mob, s: Stage, cut: boolean): void {
+  /** From over the drifter's shoulder, down: he hangs in the top of the picture, the mouth is open under his boots, and the land lies beyond it. */
+  private down(m: Mob, s: Stage, t: number, cut: boolean): void {
+    void m;
     const p = this.g.player.pos;
-    this.skull(m, _c);
-    const [sn, c] = [Math.sin(m.yaw), Math.cos(m.yaw)];
-    const [ox, oz] = [c * 0.8 - sn * 0.6, -sn * 0.8 - c * 0.6];
-    s.look(_a.set(p.x + ox * 3, p.y + 5.4, p.z + oz * 3), _b.set(p.x - ox * 0.35, _c.y + 1.2, p.z - oz * 0.35), 58, 72, cut);
+    const a = this.from + 0.16 * Math.sin(t * 0.5);
+    const [ox, oz] = [Math.sin(a), Math.cos(a)];
+    // (34 degrees down)
+    s.look(_a.set(p.x + ox * 6.8, p.y + 3.5, p.z + oz * 6.8), _b.set(p.x - ox * 3.2, p.y + 3.5 - 6.7, p.z - oz * 3.2), 74, 84, cut);
   }
 
   /** The way across the ring with the most broken stones in it. */

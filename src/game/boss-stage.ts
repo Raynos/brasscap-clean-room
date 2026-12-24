@@ -33,7 +33,7 @@ const CSS = `
 .bstage .name i{display:block;font-style:normal;font-family:var(--f-title);font-size:clamp(12px,3.6vw,18px);letter-spacing:.3em;text-indent:.3em;text-transform:uppercase;color:#f0d9ae;margin-top:9px;text-shadow:0 1px 0 #000,0 0 12px #000}
 .bstage .skip{position:absolute;right:16px;bottom:calc(2.6vh + var(--sb,0px));font-family:var(--f-title);font-size:13px;letter-spacing:.12em;color:#cdb690;opacity:0;transition:opacity .4s}
 .bstage .skip.on{opacity:.9}
-.bstage .press{position:absolute;left:50%;top:69%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;opacity:0;transition:opacity .18s}
+.bstage .press{position:absolute;left:50%;top:74%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;opacity:0;transition:opacity .18s}
 .bstage .press.on{opacity:1}
 .bstage .press .disc{position:relative;display:flex;align-items:center;justify-content:center;width:clamp(116px,31vw,150px);height:clamp(116px,31vw,150px);border-radius:50%;border:3px solid #ffe2a0;background:radial-gradient(circle at 50% 38%,rgba(150,52,22,.95),rgba(58,16,8,.95));box-shadow:0 0 0 3px rgba(30,8,0,.8),0 0 34px rgba(255,130,50,.75);font-family:var(--f-title);font-size:clamp(21px,6.2vw,30px);line-height:1.05;letter-spacing:.03em;text-align:center;color:#fff3cf;text-shadow:0 2px 0 #3a0e04}
 .bstage .press .disc::before{content:'';position:absolute;inset:-6px;border-radius:50%;border:4px solid #ffcf70;animation:bstagePulse 1.15s cubic-bezier(.2,.6,.4,1) infinite}
