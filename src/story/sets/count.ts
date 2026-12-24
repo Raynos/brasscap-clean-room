@@ -33,7 +33,7 @@ const ROLLS = 2.7;
 const STOPS = 2.1;
 /** Where things are in the Halt's own frame: +z the way the train runs, the platform on the -x side. */
 const DECK = 1.15;
-const ADA = { x: -7.3, z: 1.4, yaw: Math.PI / 2 - 0.15 } as const;
+const ADA = { x: -7.3, z: -0.6, yaw: Math.PI / 2 - 0.15 } as const;
 const SAM = { x: -6.4, z: -3.6, yaw: Math.PI / 2 + 0.5 } as const;
 const YOU = { x: -4.8, z: 2.7, yaw: -Math.PI / 2 - 0.5 } as const;
 /** Bodies are made this many seconds apart, so that no frame has to make them all; and so many of the still ones at once. */
@@ -83,7 +83,9 @@ export class CountSet extends SceneSet {
     const halt = this.spaces.get('halt')!;
     halt.updateWorldMatrix(true, false);
     this.hideDrifter();
-    this.away('larkin', 'sam', 'sato', 'wen');
+    // (nobody else is on the platform)
+    this.away(...g.rpg.npcs.list.map((n) => n.def.id));
+    this.noWalkers();
 
     // ---- the row: whoever answers is a body of their own, in front; the rest stand behind them by fours
     const rest: Call[] = [];
@@ -112,7 +114,7 @@ export class CountSet extends SceneSet {
     const lamps = new MeshBuilder();
     CREW.forEach((_c, i) => {
       const { at } = this.spot(placeOf(LIVING.length + i), ROW.front);
-      lanternBody(lamps, at.x, at.y + 0.24, at.z, true, 0, 1.25);
+      lanternBody(lamps, at.x, at.y + 0.24, at.z, false, 0, 1.25);
       const t = this.add(tag(i), halt);
       t.scale.setScalar(2.4);
       t.position.set(at.x - 0.17, at.y + 0.2, at.z);
@@ -129,14 +131,14 @@ export class CountSet extends SceneSet {
     // (the last line of it is seen by itself: the book where she has it, a hand made to be looked at, and nobody's
     // shoulder. `page` has the book's own axes; `flat`, in it, is the page lying down, y up off it)
     this.page = this.add(new THREE.Group(), halt);
-    this.page.position.set(ADA.x + 0.37, 2.4, 1.45);
+    this.page.position.set(ADA.x + 0.37, 2.4, ADA.z + 0.05);
     this.page.rotation.set(0.5, ADA.yaw, 0, 'YXZ');
     this.spaces.set('page', this.page);
     this.flat.quaternion.setFromRotationMatrix(new THREE.Matrix4().set(-1, 0, 0, 0, 0, 0, -1, 0, 0, -1, 0, 0, 0, 0, 0, 1));
     this.page.add(this.flat);
     this.finger = new Hand(HANDS.count());
     this.add(this.finger.root, this.flat);
-    this.onAda = [this.lamp([ADA.x + 1.7, 3.0, 0.2], 0xffb070, 4, { on: halt, intensity: 0 }), this.lamp([ADA.x - 0.9, 3.2, 2.4], 0xff8a5a, 3.4, { on: halt, intensity: 0 })];
+    this.onAda = [this.lamp([ADA.x + 1.7, 3.0, ADA.z - 1.2], 0xffb070, 4, { on: halt, intensity: 0 }), this.lamp([ADA.x - 0.9, 3.2, ADA.z + 1], 0xff8a5a, 3.4, { on: halt, intensity: 0 })];
 
     // ---- Sam
     this.sam = this.bring('sam', SAM_ABOARD, 212, halt).at(SAM.x, DECK, SAM.z, SAM.yaw);
@@ -148,7 +150,9 @@ export class CountSet extends SceneSet {
     this.steam.look.dark.value.setRGB(0.45, 0.33, 0.42);
     this.steam.look.torn.value = 0.6;
     this.add(this.steam.mesh);
-    this.grade({ eye: 1 });
+    // morning: a whiter sun, a bluer sky, and the platform's own lamps nearly out
+    this.worldLamps(halt.position, 30)(0.12);
+    this.grade({ eye: 1, exposure: 0.94, dust: 0, bloom: 0.25, sun: [4.5, 3.5, 2.3], sky: [0.44, 0.52, 0.82], ground: [0.56, 0.42, 0.36] });
   }
 
   /** A place on the line, `s` along it. */
@@ -244,7 +248,7 @@ export class CountSet extends SceneSet {
     this.finger.root.visible = near;
     // (down to the last line, and it stays there)
     if (near) fingerOn(this.finger, _v.set(0.074, 0.005 + 0.03 * (1 - ease(t, more + 0.3, more + 1.1)), 0.086 - 0.05 * (1 - ease(t, more + 0.2, more + 1.1))), this.flat);
-    this.onAda.forEach((l, i) => (l.light.intensity = reads || near ? (i ? 0.8 : 1.1) : 0));
+    this.onAda.forEach((l, i) => (l.light.intensity = near ? (i ? 0.8 : 1.1) : reads ? 0.4 : 0));
 
     // ---- Sam, and what came down
     this.sam.root.visible = alone;

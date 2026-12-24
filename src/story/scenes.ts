@@ -246,11 +246,11 @@ export const SCENES: readonly SceneDef[] = [
     shots: [
       // the wheel, and it stops; everybody, in one row; and Ada opens the book
       { t: 0, frame: ['train'], laid: { in: 'engine', from: [-2.4, 0.5, 3.0], look: [-0.95, 1.0, -1.5], sway: 0.003 }, fov: 40, tall: { fov: 56 } },
-      { t: 2.3, frame: ['row'], laid: { in: 'halt', from: [-9.6, 4.1, 15.5], look: [-3.2, 1.9, 0], to: [-9.2, 3.7, 14], sway: 0.003 }, fov: 42, tall: { fov: 60 } },
-      { t: COUNT.first - 1.7, frame: ['larkin+1.5'], laid: { in: 'halt', from: [-4.95, 2.62, 2.2], look: [-7.3, 2.55, 1.4], to: [-5.1, 2.62, 2.1], sway: 0.004 }, fov: 30, focus: 'larkin+1.6', open: 0.5, tall: { fov: 42 } },
+      { t: 2.3, frame: ['row'], laid: { in: 'halt', from: [-6, 4.4, 14.5], look: [-3.3, 1.5, 0], to: [-5.9, 4, 13], sway: 0.003 }, fov: 42, tall: { fov: 60 } },
+      { t: COUNT.first - 1.7, frame: ['larkin+1.5'], laid: { in: 'halt', from: [-4.95, 2.62, 0.2], look: [-7.3, 2.55, -0.6], to: [-5.1, 2.62, 0.1], sway: 0.004 }, fov: 30, focus: 'larkin+1.6', open: 0.5, tall: { fov: 42 } },
       // along the row, as they are called: the lens is in a place of its own that goes with the names (sets/row.ts)
       { t: COUNT.first + 0.8, frame: ['row'], laid: { ...ALONG }, fov: 36, tall: { fov: 48 } },
-      { t: COUNT.eyes, frame: ['larkin+1.5'], laid: { in: 'halt', from: [-5.75, 2.66, 0.55], look: [-7.3, 2.62, 1.42], to: [-5.95, 2.66, 0.65], sway: 0.003 }, fov: 30, focus: 'larkin+1.6', open: 0.6, tall: { fov: 42 } },
+      { t: COUNT.eyes, frame: ['larkin+1.5'], laid: { in: 'halt', from: [-5.75, 2.66, -1.45], look: [-7.3, 2.62, -0.58], to: [-5.95, 2.66, -1.35], sway: 0.003 }, fov: 30, focus: 'larkin+1.6', open: 0.6, tall: { fov: 42 } },
       // and from here without a cut: the last of the living, and the eleven places
       { t: COUNT.back, frame: ['row'], laid: { ...ALONG }, fov: 36, tall: { fov: 48 } },
       // the coin; and, as it goes in the pocket, his face from the side he turns to

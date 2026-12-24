@@ -277,7 +277,7 @@ export class QueenLift {
     this.shot = n;
     // ---- her tail, up out of the river and round it; then she takes the weight
     this.slip = mix(80, 0, ease(t, L.round - 0.3, L.lifts - 0.7));
-    this.open = 0.9 * (1 - ease(t, L.lifts - 1.3, L.lifts - 0.2));
+    this.open = 0.4 * (1 - ease(t, L.lifts - 1.3, L.lifts - 0.2));
     const go = ease(t, L.lifts, L.long - 1);
     this.up = L.high[3] * go;
     this.hang();
@@ -319,7 +319,7 @@ export class QueenLift {
       stage.look(this.from, this.to, 50, 74, cut);
     } else if (n === 1) {
       // from the side she does not come up on: the lit windows, and her round them
-      this.by(L.over - 7 + (t - L.round) * 0.6, -L.side * 15.5, RAIL_Y + 1.6, this.from);
+      this.by(L.over - 7 + (t - L.round) * 0.6, -L.side * 18, RAIL_Y + 1.8, this.from);
       this.by(L.over, 0, RAIL_Y + 2.6 + this.up * 0.5, this.to);
       stage.look(this.from, this.to, 48, 70, cut);
     } else {
