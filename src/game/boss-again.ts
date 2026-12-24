@@ -19,7 +19,8 @@ import { THUNDER_AT } from './thunder-logic';
 export interface Step { past: number; from: number }
 
 export const AGAIN: Record<string, { name: string; steps: readonly Step[] }> = {
-  boss_ma_hobb: { name: 'Ma Hobb', steps: [{ past: HOBB_AT.second, from: HOBB_AT.rolls - 0.02 }, { past: HOBB_AT.first, from: HOBB_AT.first + 0.08 }] },
+  // (from the keg on the ankle on, both strips have burnt: whoever had her nearly down does not fight half of it again)
+  boss_ma_hobb: { name: 'Ma Hobb', steps: [{ past: HOBB_AT.chain, from: HOBB_AT.chain + 0.08 }, { past: HOBB_AT.second, from: HOBB_AT.rolls - 0.02 }, { past: HOBB_AT.first, from: HOBB_AT.first + 0.08 }] },
   // (his stones come up again first: the ring is where all the rest of him happens)
   boss_old_thunder: { name: 'Old Thunder', steps: [{ past: THUNDER_AT.draws[0], from: THUNDER_AT.teeth + 0.04 }] },
   boss_deacon: { name: 'The Deacon', steps: [{ past: FALL.at, from: FALL.at + 0.06 }] },

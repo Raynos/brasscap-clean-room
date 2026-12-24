@@ -285,16 +285,21 @@ export class HobbWharf implements System {
     this.last.clear();
     this.kegs.visible = true;
     this.ruin();
+    if (this.asked < 1) this.again(this.asked);
   }
 
   private ruin(): void {
     this.ruins.forEach((r, k) => (r.visible = k < this.gone));
   }
 
+  private asked = 1;
+
   /** Somebody back for another try, with her at `share` of herself: what had gone by then has gone. */
   again(share: number): void {
+    // (she may be met before the wharf is laid, by whoever comes at her from far off: then it is laid that way)
+    this.asked = this.state === 'none' ? share : 1;
     if (this.state !== 'set' || this.gone || share > HOBB_AT.rolls) return;
-    this.gone = 1;
+    this.gone = share > HOBB_AT.second ? 1 : 2;
     this.rolled = true;
     this.ruin();
   }
