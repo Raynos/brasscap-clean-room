@@ -45,19 +45,19 @@ Most:
 | After | Lv | Jobs | Kills | Found | Fun |   All | Food | Gear |  Left | Side |
 |-------|----|------|-------|-------|-----|-------|------|------|-------|------|
 | mq01  |  2 |    1 |    30 |    71 |  17 |   124 |   30 |   40 |    54 |   18 |
-| mq02  |  4 |    7 |    42 |   178 |  10 |   361 |   89 |   40 |   232 |   51 |
-| mq03  |  5 |   34 |   157 |     0 | 109 |   661 |  164 |  390 |   107 |   56 |
-| mq04  |  5 |  103 |   144 |     0 |  72 |   980 |  244 |  390 |   347 |   56 |
-| mq05  |  8 |  260 |   639 |   525 | 175 |  2580 |  334 |  750 |  1497 |   94 |
-| mq06  | 10 |  480 |   329 |   588 | 273 |  4251 |  424 |  750 |  3077 |  148 |
-| mq07  | 11 |  445 |   485 |     0 | 134 |  5314 |  514 |  750 |  4051 |  166 |
-| mq08  | 13 |  620 |  1036 |   254 | 222 |  7446 |  604 | 3400 |  3442 |  179 |
-| mq09  | 13 |  450 |   692 |     0 | 149 |  8737 |  694 | 3400 |  4644 |  179 |
-| mq10  | 15 |  685 |   363 |   214 | 204 | 10203 |  784 | 5300 |  4120 |  244 |
-| mq11  | 16 |  730 |   758 |   457 | 213 | 12360 |  874 | 7385 |  4102 |  259 |
-| mq12  | 18 |  600 |  2394 |     0 | 231 | 15586 |  964 | 7385 |  7237 |  948 |
-| mq13  | 19 | 1620 |  3492 |   948 | 240 | 21886 | 1054 | 7385 | 13447 | 1118 |
-| after | 20 | 1350 |  4410 |     0 | 795 | 28441 | 1144 | 7385 | 19912 | 1118 |
+| mq02  |  4 |    7 |    42 |   266 |  10 |   448 |  111 |   40 |   298 |   51 |
+| mq03  |  5 |   34 |   157 |     0 | 109 |   749 |  186 |  390 |   173 |   56 |
+| mq04  |  5 |  103 |   144 |     0 |  72 |  1068 |  266 |  390 |   412 |   56 |
+| mq05  |  8 |  260 |   639 |   525 | 175 |  2668 |  356 |  750 |  1562 |   94 |
+| mq06  | 10 |  480 |   329 |   588 | 273 |  4338 |  446 |  750 |  3142 |  148 |
+| mq07  | 11 |  445 |   485 |     0 | 134 |  5402 |  536 |  750 |  4116 |  166 |
+| mq08  | 13 |  620 |  1036 |   368 | 222 |  7648 |  626 | 3400 |  3622 |  179 |
+| mq09  | 13 |  450 |   692 |     0 | 149 |  8939 |  716 | 3400 |  4824 |  179 |
+| mq10  | 15 |  685 |   363 |   214 | 204 | 10405 |  806 | 5300 |  4300 |  244 |
+| mq11  | 16 |  730 |   758 |   457 | 213 | 12562 |  896 | 7385 |  4282 |  259 |
+| mq12  | 18 |  600 |  2394 |     0 | 231 | 15788 |  986 | 7385 |  7417 |  948 |
+| mq13  | 19 | 1620 |  3492 |   948 | 240 | 22088 | 1076 | 7385 | 13627 | 1118 |
+| after | 20 | 1350 |  4410 |     0 | 795 | 28643 | 1166 | 7385 | 20092 | 1118 |
 
 The purse of the real runs, on taking on quests 2 to 13: $18, $76, $127, $212, $813, $1125, $1528, $2315, $3144, $3590, $4304, $6499.
 From quest 5 on the model (what is left, and the gear) is within about 12% of
@@ -80,9 +80,9 @@ In the order it is priced to be bought:
 | The piano, mended             |   390 | mq05        |
 | A pump and a stone trough     |   360 | mq06        |
 | The town board                |   450 | mq06        |
-| Room nine                     |   850 | mq07        |
-| A brass bed and a trunk       |   470 | mq08        |
-| A wall for your trophies      |   950 | mq08        |
+| Room nine                     |   900 | mq07        |
+| A brass bed and a trunk       |   520 | mq08        |
+| A wall for your trophies      |  1050 | mq08        |
 | A tune of your own            |   700 | mq13        |
 | The town clock                |  1600 | mq07        |
 | Major, the tall black         |  1850 | mq03        |
@@ -113,30 +113,30 @@ Road:
 | mq08  |  394 | pup      |   480 |  0.6 |
 | mq09  |  246 | piano    |   390 |  0.8 |
 | mq10  |   37 | count    |   450 |  2.3 |
-| mq11  |  327 | room     |   850 |  2.8 |
-| mq12  |  743 | room     |   850 |  0.4 |
-| mq13  |   30 | clock    |  1600 |  1.7 |
+| mq11  |  327 | room     |   900 |  3.0 |
+| mq12  |  743 | room     |   900 |  0.6 |
+| mq13  |  530 | tune     |   700 |  0.2 |
 
-Bought: mq01 cup; mq03 bell; mq04 photo; mq05 marker, bench; mq07 gun; mq08 longcoat; mq09 pup, tack_red; mq10 piano, trough; mq11 count; mq13 room, bed, wall, tune.
+Bought: mq01 cup; mq03 bell; mq04 photo; mq05 marker, bench; mq07 gun; mq08 longcoat; mq09 pup, tack_red; mq10 piano, trough; mq11 count; mq13 room, bed, wall.
 
 Most:
 
 | After | Left | Next    | Price | Jobs |
 |-------|------|---------|-------|------|
 | mq01  |   39 | bell    |    90 |  2.8 |
-| mq02  |  217 | bell    |    90 | -2.5 |
-| mq03  |    2 | photo   |   130 |  2.3 |
-| mq04  |   47 | bench   |   200 |  2.7 |
-| mq05  |  177 | pup     |   480 |  3.2 |
-| mq06  |  237 | trough  |   360 |  0.8 |
-| mq07  |  401 | room    |   850 |  2.7 |
-| mq08  |   92 | bed     |   470 |  2.1 |
-| mq09  |  824 | wall    |   950 |  0.7 |
-| mq10  | 1250 | clock   |  1600 |  1.4 |
-| mq11  | 1232 | clock   |  1600 |  1.4 |
-| mq12  |  402 | horse   |  1850 |  1.5 |
-| mq13  | 4062 | stake   |  6000 |  1.7 |
-| after | 2127 | whistle |  2700 |  0.5 |
+| mq02  |  283 | bell    |    90 | -3.8 |
+| mq03  |   68 | photo   |   130 |  1.1 |
+| mq04  |  112 | bench   |   200 |  1.6 |
+| mq05  |  242 | pup     |   480 |  2.5 |
+| mq06  |  302 | trough  |   360 |  0.4 |
+| mq07  |  466 | room    |   900 |  2.6 |
+| mq08  |  222 | bed     |   520 |  1.7 |
+| mq09  |  904 | wall    |  1050 |  0.8 |
+| mq10  | 1230 | clock   |  1600 |  1.5 |
+| mq11  | 1212 | clock   |  1600 |  1.5 |
+| mq12  |  382 | horse   |  1850 |  1.5 |
+| mq13  | 4042 | stake   |  6000 |  1.8 |
+| after | 2107 | whistle |  2700 |  0.5 |
 
 Bought: mq01 cup; mq03 bell; mq04 photo, marker; mq05 bench, gun, longcoat; mq06 pup, tack_red, piano; mq07 trough, count; mq08 room; mq09 bed; mq10 wall; mq12 clock; mq13 tune, horse; after stake, tack_line.
 
