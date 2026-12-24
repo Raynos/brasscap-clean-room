@@ -1,5 +1,10 @@
 # V3 build status
 
+**V3.1, 24 December 2026.** Built on `v31/next`, released to `main`. What is
+in it: `docs/RELEASE-3.md`. Every goal with its proof, and the known faults:
+`docs/v3.1-DONE.md`. What is left and how to go on: `NEXT.md`. V2 stays the
+live game until Jake says otherwise. Everything below is V3's own history.
+
 Progress page, with Jake's picks: https://claude.ai/artifact/1rM5uYmi8Zd9AXtA7MAU78
 (slug `06e3d281-fd50-4f53-9f8d-bd293a7ace57`).
 
