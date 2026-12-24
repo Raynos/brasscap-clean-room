@@ -328,6 +328,10 @@ export function spread(renderer: any): Firsts {
     sorted = false;
   };
   let sorted = true;
+  const order = (): void => {
+    near.sort((a, b) => b.d - a.d);
+    sorted = true;
+  };
   const look = (known: WeakSet<object>, until: number): void => {
     let n = 0;
     while (walk.length) {
@@ -399,7 +403,10 @@ export function spread(renderer: any): Firsts {
     const moved = asked > 0 || (gone && !(from.distanceToSquared(eye) < STEP * STEP));
     if (gone && !walk.length && !near.length && !moved) return 0;
     // (what a scene to come needs: one in each frame with time to spare, and one every so often without)
-    const due = gone && !walk.length && sorted && near.length > 0 && near[0]!.d === LATER && (ms > 0 || turn >= numbers.sceneEvery);
+    const chance = ms > 0 || turn >= numbers.sceneEvery;
+    // (walking, something new comes near in most frames)
+    if (chance && !sorted) order();
+    const due = chance && gone && !walk.length && near.length > 0 && near[0]!.d === LATER;
     const late = !due && sorted && near.length > 0 && near[near.length - 1]!.d === LATER;
     if (late && !walk.length && !moved) return 0;
     // (a frame that had new things of its own has done its share)
@@ -416,8 +423,7 @@ export function spread(renderer: any): Firsts {
       survey(known, t0 + ms);
       return performance.now() - t0;
     }
-    if (!sorted) near.sort((a, b) => b.d - a.d);
-    sorted = true;
+    if (!sorted) order();
     if (!due && near.length && (near[near.length - 1]!.d === LATER || (idle && near[near.length - 1]!.d === ASIDE))) return 0;
     if (due) turn = 0;
     const some: any[] = [];
