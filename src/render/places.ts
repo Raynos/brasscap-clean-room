@@ -152,13 +152,34 @@ export function placeNow(o: Object3D): void {
   else o.updateMatrixWorld(true);
 }
 
+/**
+ * `o.updateMatrixWorld(force)`, the quicker way: the train in the middle of a frame, a body whose hands are being put on something.
+ * Same matrices; who sleeps in it still does at the walk before the picture.
+ */
+export function placeBelow(o: Object3D, force = false): void {
+  if (!patched || o.updateMatrixWorld !== base) {
+    o.updateMatrixWorld(force);
+    return;
+  }
+  const was = early;
+  early = true;
+  try {
+    walk(placeOf(o), force);
+  } finally {
+    early = was;
+  }
+}
+let early = false;
+
 /** Which walk this is, for what sleeps: several passes of one frame are one walk. */
 let round = 2;
 
 function walk(k: Place, force: boolean): void {
   const o = k.o;
   // (a body nobody sees, not posed since the last walk: chars/pace.ts says so afresh every frame)
-  if (o.asleep) {
+  if (o.asleep && early) {
+    if (o.asleep === 1 && !force) return;
+  } else if (o.asleep) {
     if (o.asleep === 1) o.asleep = round;
     else if (o.asleep !== round) o.asleep = 0;
     if (o.asleep && !force) return;
