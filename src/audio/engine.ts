@@ -12,7 +12,7 @@ import { Music } from './music';
 import { Score } from './score';
 import { CALL, REMARK, SFX, type SfxDef } from './sfx';
 import type { Space } from './space';
-import { HITS, HOLD_BAR, holdBar, STINGS, under, type StingId } from './stings';
+import { HITS, HOLD_BAR, HOLD_BARS, holdBar, STINGS, under, type StingId } from './stings';
 import { TrainVoice } from './train';
 import type { Ambience, LoopHandle, LoopName, MusicState, PlayOpts, SfxName, TrainSound, V3 } from './types';
 
@@ -492,7 +492,7 @@ export class Engine {
   // ------------------------------------------------------------ hits of music (stings.ts)
 
   private sung: Fx | null = null;
-  private held: { S: Fx; next: number } | null = null;
+  private held: { S: Fx; next: number; bar: number } | null = null;
 
   /** A boss's hit of music, over the last one. A recorded clip of its name is taken before the one made in code. */
   sting(id: StingId): void {
@@ -503,7 +503,7 @@ export class Engine {
     S.con(S.out, this.hits);
     this.dying.push(S);
     try {
-      STINGS[id](S);
+      if (!S.smp(id, { out: 0.01 })) STINGS[id](S);
     } catch (e) {
       report(e);
     }
@@ -521,15 +521,16 @@ export class Engine {
       return;
     }
     if (this.held) return;
-    this.held = { S: this.breath(now), next: now + HOLD_BAR };
+    this.held = { S: this.breath(now, 0), next: now + HOLD_BAR, bar: 0 };
     this.stepBack(0, now, Infinity);
   }
 
-  private breath(at: number): Fx {
+  /** Bar `n` of the held breath: out of the recorded one, three bars long and round again, or made in code. */
+  private breath(at: number, n: number): Fx {
     const S = new Fx(this.core, null, at + 0.005);
     S.con(S.out, this.hits);
     this.dying.push(S);
-    holdBar(S);
+    if (!S.smp('hold', { from: (n % HOLD_BARS) * HOLD_BAR, d: HOLD_BAR + 0.03 })) holdBar(S);
     return S;
   }
 
@@ -605,7 +606,7 @@ export class Engine {
     this.score.weather(this.ambience.storm, this.trainNow?.riding ? this.trainNow.bore : 0, now);
     this.score.update(now);
     this.music.update(now);
-    if (this.held && now > this.held.next - 0.25) this.held = { S: this.breath(this.held.next), next: this.held.next + HOLD_BAR };
+    if (this.held && now > this.held.next - 0.25) this.held = { S: this.breath(this.held.next, this.held.bar + 1), next: this.held.next + HOLD_BAR, bar: this.held.bar + 1 };
     this.amb.update(now);
     try {
       this.train_.update(now, this.trainNow, this.lis, { x: this.lis.rx, z: this.lis.rz });

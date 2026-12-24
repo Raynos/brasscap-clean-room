@@ -81,10 +81,17 @@ export class LouRing implements System {
   }
 
   private roughT = 0;
+  private who: Mob | null = null;
 
   update(dt: number): void {
     const g = this.g;
     const m = this.foe();
+    // (gone alive, a save loaded or his camp put away: what was going on is over, and not for whoever comes back)
+    if (this.who && m !== this.who && !this.who.dead) {
+      this.done = false;
+      if (this.state !== 'none' && this.state !== 'dying') this.out();
+    }
+    this.who = m;
     if (!m && this.state === 'none') return;
     this.t += dt;
     if (m) {
@@ -305,6 +312,8 @@ export class LouRing implements System {
       this.yaw = u;
     },
     over: (m) => {
+      // (broken off, and put away already: update)
+      if (this.state !== 'turn') return;
       this.state = 'rides';
       // (on from wherever he had got to)
       this.t = (Math.max(this.yaw, 0) * RING.r) / RING.pace;

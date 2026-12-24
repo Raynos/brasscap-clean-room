@@ -15,6 +15,7 @@ import {
   LEASH,
   leash,
   lineLength,
+  passesAt,
   MAIN_STREET,
   mayGoOut,
   PASS_ROOM,
@@ -379,4 +380,11 @@ describe('a town with hours: giving the drifter room', () => {
     expect(giveWay(0, 1, 2, 3)).toEqual({ x: 0, z: 1, wait: false });
     expect(giveWay(0, 1, 0, -2)).toEqual({ x: 0, z: 1, wait: false });
   });
+});
+
+it('knows how near a walker will come, from the way still to go and not from the way behind', () => {
+  const line = [{ x: 0, z: 0 }, { x: 0, z: 10 }, { x: 10, z: 10 }];
+  expect(passesAt({ x: 0, z: 2 }, line, 1, { x: 3, z: 5 })).toBeCloseTo(3);
+  expect(passesAt({ x: 6, z: 10 }, line, 2, { x: 0, z: 5 })).toBeCloseTo(Math.hypot(6, 5));
+  expect(passesAt({ x: 6, z: 10 }, line, 3, { x: 6, z: 14 })).toBeCloseTo(4);
 });

@@ -35,16 +35,20 @@ export function ofPaint<T>(node: T, handle: string): T {
   return node;
 }
 
-/** One of three's nodes that is the same for everything in a pass, and the pass it was last brought up to date in: many shaders share it. */
+/** One of three's nodes that is the same for everything in a pass: many shaders share it. */
 interface Once {
   node: any;
+  /** The stretch of a pass (`stretchOf`) it was last brought up to date in. */
   at: number;
+  /** For one that goes before (a shadow map is drawn): the pass it last did so in. */
+  ran: number;
 }
 
 /** What one shader (three's `NodeBuilderState`) reads, and whether that has changed. */
 interface Reads {
   /** Goes up when a number or a picture of its own changed. */
   version: number;
+  /** The stretch of a pass it was last looked at in. */
   at: number;
   /** Why its things are never still; empty when they can be. */
   why: string;
@@ -142,13 +146,24 @@ export function still(renderer: any, release: string, place: object[] = [], matr
   const note = (s: string): void => void stat.why.set(s, (stat.why.get(s) ?? 0) + 1);
   const stat = { on: true, ask: false, drawn: 0, whole: 0, why: new Map<string, number>() };
 
+  /**
+   * A shadow map is drawn inside the picture, when the first thing that takes shade asks for it, and what the shaders share (the
+   * camera above all) is the sun's by then. Three tells by the pass's number that it has to be set again. Here what had been
+   * brought up to date before the map was taken to be so still: the far country (no shade) had seen to the camera, the map held
+   * nothing still, and the rock and the houses were drawn as the sun sees them, for one picture. So it is not the pass that
+   * counts but a stretch of it: from one pass drawn inside it to the next.
+   */
+  let inside = -1;
+  let stretch = 0;
+  const stretchOf = (id: number): number => (id === inside ? stretch : ((inside = id), ++stretch));
+
   // ---- a shader's reads
 
   const readsOf = new WeakMap<object, Reads>();
   const onces = new WeakMap<object, Once>();
   const once = (node: any): Once => {
     let o = onces.get(node);
-    if (!o) onces.set(node, (o = { node, at: -1 }));
+    if (!o) onces.set(node, (o = { node, at: -1, ran: -1 }));
     return o;
   };
   const read = (ro: any): Reads => {
@@ -223,19 +238,21 @@ export function still(renderer: any, release: string, place: object[] = [], matr
 
   /** Once a pass: keep up what the shader reads for the whole pass, and see whether anything of its own changed. */
   const tick = (r: Reads, ro: any, id: number): void => {
-    r.at = id;
+    r.at = stretchOf(id);
     const f = nodes.getNodeFrameForRender(ro);
     for (let i = 0; i < r.before.length; i++) {
       const o = r.before[i]!;
-      if (o.at === id) continue;
-      o.at = id;
+      if (o.ran === id) continue;
+      o.ran = id;
       nodes.getNodeFrameForRender(ro).updateBeforeNode(o.node);
     }
     nodes.getNodeFrameForRender(ro);
+    // (a map may have been drawn just now)
+    const now = (r.at = stretchOf(id));
     for (let i = 0; i < r.during.length; i++) {
       const o = r.during[i]!;
-      if (o.at === id) continue;
-      o.at = id;
+      if (o.at === now) continue;
+      o.at = now;
       f.updateNode(o.node);
     }
     const groups = ro.getBindings();
@@ -367,7 +384,7 @@ export function still(renderer: any, release: string, place: object[] = [], matr
       k.reads = read(ro);
       k.names.length = 0;
     }
-    if (k.reads.at !== id) tick(k.reads, ro, id);
+    if (k.reads.at !== stretchOf(id)) tick(k.reads, ro, id);
     k.readsVersion = k.reads.version;
     k.look = look;
     k.lookVersion = look.version;
@@ -391,6 +408,9 @@ export function still(renderer: any, release: string, place: object[] = [], matr
 
   const own = renderer._renderObjectDirect;
   renderer._renderObjectDirect = function (o: any, material: any, scene: any, camera: any, lights: any, group: any, clip: any, pass: any) {
+    // (first of all, for a body too: a pass of nothing but bodies is a pass)
+    const id: number = nodes.nodeFrame.renderId;
+    stretchOf(id);
     if (!stat.on || this._currentRenderBundle !== null || o.isMesh !== true || o.isSkinnedMesh === true || o.isBatchedMesh === true || o.isQuadMesh === true || o.morphTargetInfluences || material.transparent === true || group !== null || pass || camera.isArrayCamera) {
       stat.whole++;
       if (stat.ask) stat.why.set(o.isSkinnedMesh ? 'a body' : material.transparent ? 'see-through' : 'another kind', (stat.why.get(o.isSkinnedMesh ? 'a body' : material.transparent ? 'see-through' : 'another kind') ?? 0) + 1);
@@ -398,7 +418,6 @@ export function still(renderer: any, release: string, place: object[] = [], matr
     }
     const ctx = this._currentRenderContext;
     const source = this._currentSourceMaterial;
-    const id: number = nodes.nodeFrame.renderId;
     const shadow = material.isShadowPassMaterial === true;
     const epoch = passAt(ctx, scene, lights, clip, shadow, id);
     const look = lookAt(source ?? material, id);
@@ -414,7 +433,7 @@ export function still(renderer: any, release: string, place: object[] = [], matr
     if (k !== undefined && k.calm >= CALM && k.epoch === epoch && k.look === look && k.lookVersion === look.version && k.shaded === o.receiveShadow && id - k.full < AGAIN * 8 + (o.id & 255) && samePlace(k, o) && sameShape(k, o)) {
       const ro = k.ro;
       ro.camera = camera;
-      if (k.reads.at !== id) tick(k.reads, ro, id);
+      if (k.reads.at !== stretchOf(id)) tick(k.reads, ro, id);
       if (k.readsVersion === k.reads.version) {
         ro.drawRange = o.geometry.drawRange;
         ro.group = group;

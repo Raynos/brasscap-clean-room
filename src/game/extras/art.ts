@@ -171,24 +171,52 @@ export function startPostModel(): THREE.BufferGeometry {
 
 export type TinKind = 'duck' | 'outlaw' | 'deacon';
 
-/** A tin shooting-gallery target on a stick, pivot at ground level on the stick. */
+/** A tin shooting-gallery target on a stick, cut out and painted; pivot at ground level on the stick. The middle of its ring is at 1.2. */
 export function tinModel(kind: TinKind): THREE.BufferGeometry {
   const m = new MeshBuilder();
   // the stick runs a metre into the ground so raised tins still stand on it
-  m.box(0, 0, -0.02, 0.05, 2, 0.04, IRON, 0.3);
+  m.box(0, 0, -0.03, 0.05, 2, 0.04, IRON, 0.3);
+  let z = 0;
+  /** A flat piece of paint over the last one. */
+  const cut = (pts: [number, number][], col: Col, gloss = 0.35) => {
+    z += 0.006;
+    m.poly(pts.map(([x, y]) => [x, y, z] as [number, number, number]), col, gloss, 0, true);
+  };
+  const disc = (x: number, y: number, r: number, col: Col, n = 12) => cut(Array.from({ length: n }, (_, i) => [x + Math.cos((i / n) * 6.283) * r, y + Math.sin((i / n) * 6.283) * r]), col, 0.4);
+  const ring = (x: number, y: number, r: number) => {
+    disc(x, y, r, [1.5, 1.4, 1.2]);
+    disc(x, y, r * 0.68, [1.9, 0.32, 0.2]);
+    disc(x, y, r * 0.34, [1.6, 1.5, 1.25]);
+  };
   if (kind === 'duck') {
-    m.box(0, 1.15, 0, 0.5, 0.28, 0.02, [1.6, 1.25, 0.3], 0.6);
-    m.box(0.18, 1.36, 0, 0.18, 0.18, 0.02, [1.6, 1.25, 0.3], 0.6);
-    m.box(0.3, 1.34, 0, 0.1, 0.05, 0.02, 0xd8442c, 0.4);
+    // a drake: brown breast, white collar, green head, his tail up
+    cut([[-0.56, 1.42], [-0.5, 1.12], [-0.28, 0.98], [0.2, 0.98], [0.4, 1.1], [0.42, 1.3], [0.2, 1.38], [-0.24, 1.36]], [1.35, 1.12, 0.78]);
+    cut([[0.12, 0.98], [0.28, 1.0], [0.42, 1.12], [0.42, 1.32], [0.22, 1.36]], 0x7a3f24);
+    cut([[0.2, 1.3], [0.44, 1.28], [0.42, 1.42], [0.22, 1.42]], [1.4, 1.35, 1.2]);
+    disc(0.33, 1.56, 0.165, 0x1f7a4c);
+    cut([[0.45, 1.6], [0.7, 1.54], [0.7, 1.48], [0.44, 1.48]], [1.9, 1.05, 0.2]);
+    disc(0.38, 1.61, 0.032, 0x0e0c0a, 6);
+    cut([[-0.5, 1.3], [-0.36, 1.12], [0.06, 1.1], [-0.08, 1.32]], 0x4a6a86);
+    ring(-0.02, 1.2, 0.17);
   } else {
-    const body: Col = kind === 'deacon' ? 0x1e1a18 : 0x5a5650;
-    m.box(0, 1.2, 0, 0.42, 0.55, 0.02, body, 0.6);
-    m.box(0, 1.6, 0, 0.22, 0.24, 0.02, body, 0.6);
-    m.box(0, 1.76, 0, kind === 'deacon' ? 0.2 : 0.36, kind === 'deacon' ? 0.18 : 0.06, 0.02, body, 0.6);
-    if (kind === 'deacon') m.box(0, 1.46, 0.012, 0.1, 0.05, 0.01, 0xf0ead8, 0.3);
-    // the bullseye
-    m.cyl(0, 1.2, 1.2, 0.012, 0.1, 0.1, 10, [2.4, 0.5, 0.25], 0.4);
-    m.box(0, 1.2, 0.014, 0.1, 0.1, 0.004, [2.4, 0.5, 0.25], 0.4);
+    const coat: Col = kind === 'deacon' ? 0x1c181c : 0x6e4a2c;
+    const skin: Col = kind === 'deacon' ? 0xd9cfc0 : 0xc98a62;
+    // shoulders and coat, the face over them, and what he wears on it
+    cut([[-0.36, 0.86], [0.36, 0.86], [0.42, 1.34], [0.24, 1.5], [-0.24, 1.5], [-0.42, 1.34]], coat);
+    cut([[-0.1, 0.86], [0.1, 0.86], [0.13, 1.5], [-0.13, 1.5]], kind === 'deacon' ? 0x3a1418 : 0xd9c9a4);
+    disc(0, 1.64, 0.175, skin);
+    if (kind === 'deacon') {
+      cut([[-0.1, 1.44], [0.1, 1.44], [0.09, 1.53], [-0.09, 1.53]], [1.5, 1.45, 1.3]);
+      cut([[-0.32, 1.72], [0.32, 1.72], [0.32, 1.78], [-0.32, 1.78]], 0x0f0d10);
+      cut([[-0.17, 1.78], [0.17, 1.78], [0.2, 2.1], [-0.2, 2.1]], 0x0f0d10);
+      cut([[-0.172, 1.79], [0.172, 1.79], [0.176, 1.86], [-0.176, 1.86]], [2.0, 1.4, 0.4]);
+    } else {
+      cut([[-0.18, 1.62], [0.18, 1.62], [0.1, 1.44], [0, 1.38], [-0.1, 1.44]], [1.5, 0.26, 0.18]);
+      cut([[-0.4, 1.77], [0.4, 1.77], [0.34, 1.71], [-0.34, 1.71]], 0x3a2616);
+      cut([[-0.19, 1.77], [0.19, 1.77], [0.14, 2.0], [0, 1.95], [-0.14, 2.0]], 0x4a3220);
+    }
+    for (const x of [-0.065, 0.065]) disc(x, 1.68, 0.024, 0x0e0c0a, 6);
+    ring(0, 1.2, 0.19);
   }
   return done(m);
 }
@@ -220,15 +248,25 @@ export function kegModel(): THREE.BufferGeometry {
   return done(m);
 }
 
-/** A course gate: two posts and a lantern bar. */
+/** A course gate: two striped posts, a painted cloth between them with an arrow through, and little flags. Read from sixty metres. */
 export function gateModel(): THREE.BufferGeometry {
   const m = new MeshBuilder();
+  const [RED, CREAM, GOLD]: Col[] = [0xb8402e, [1.3, 1.22, 1.0], [1.9, 1.35, 0.5]];
   for (const x of [-2.2, 2.2]) {
-    m.cyl(x, 0, 2.6, 0, 0.1, 0.08, 6, WOOD.grey, 0);
-    m.blob(x, 2.7, 0, 0.13, 0.16, 0.13, 6, 3, [3, 2, 0.7], 0.6);
+    for (let i = 0; i < 5; i++) m.cyl(x, i ? i * 0.68 : -0.4, (i + 1) * 0.68, 0, 0.1, 0.1, 6, i % 2 ? CREAM : RED, 0);
+    m.blob(x, 3.55, 0, 0.14, 0.17, 0.14, 6, 3, [3, 2, 0.7], 0.6);
   }
-  m.rod([-2.2, 2.45, 0], [2.2, 2.45, 0], 0.05, 0.05, 5, WOOD.dark, 0);
-  m.box(0, 2.15, 0, 0.6, 0.4, 0.04, [1.9, 1.35, 0.5], 0.5);
+  m.rod([-2.2, 3.32, 0], [2.2, 3.32, 0], 0.045, 0.045, 5, WOOD.dark, 0);
+  // (cloth on both faces: a gate is run at from either side)
+  for (const s of [-1, 1]) {
+    const on = (pts: [number, number][], z: number, col: Col) => m.poly((s > 0 ? pts : [...pts].reverse()).map(([x, y]) => [x, y, s * z] as [number, number, number]), col, 0);
+    on([[-2.05, 2.66], [2.05, 2.66], [2.05, 3.28], [-2.05, 3.28]], 0.012, CREAM);
+    for (let i = 0; i < 6; i++) if (i !== 2 && i !== 3) on([[-2.05 + i * 0.683, 2.66], [-2.05 + (i + 0.5) * 0.683, 2.66], [-2.05 + (i + 0.5) * 0.683, 3.28], [-2.05 + i * 0.683, 3.28]], 0.016, RED);
+    // the way is through and on: an arrow up
+    on([[-0.13, 2.7], [0.13, 2.7], [0.13, 2.96], [-0.13, 2.96]], 0.02, RED);
+    on([[-0.34, 2.94], [0.34, 2.94], [0, 3.24]], 0.02, RED);
+  }
+  for (const [i, x] of [-1.75, -1.25, 1.25, 1.75].entries()) m.poly([[x - 0.2, 2.66, 0], [x + 0.2, 2.66, 0], [x, 2.3, 0.04]], i % 2 ? RED : GOLD, 0, 0, true);
   return done(m);
 }
 

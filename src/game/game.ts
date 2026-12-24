@@ -65,6 +65,7 @@ import type { Mission } from './mission';
 import { Rides } from './rides';
 import { giveRoles } from './roles';
 import { Train, type Car } from './train';
+import type { BossAgain } from './boss-again';
 import { BossStage } from './boss-stage';
 import { Solids, standingSolids } from '../world/solids';
 import type { RideWorld } from '../world/ride-world';
@@ -143,6 +144,7 @@ export class Game {
   trainFight!: TrainFight;
   /** The bosses' own shots: how they come in, and the last blow. */
   bossStage!: BossStage;
+  bossAgain!: BossAgain;
   /** The Count: scenes, the opening, the chase, the ending (src/story). */
   story!: Story;
   /** Level, health, bags, quests: everything that is saved. */

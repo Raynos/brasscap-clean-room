@@ -17,8 +17,6 @@ const desk = {
   walkers: 99,
   /** The arm's picture is judged by all its rays at once, or by one in this many, in turn, the others' last answers kept. */
   rayTurns: 1,
-  /** What stands near the lens for the first time is cut into boxes for its rays, so many triangles in one asking; the rest in the next ones. */
-  cutMost: Infinity,
   /** The lens has not moved if it is within this many metres (and as many radians) of where the picture was last judged. */
   lensStep: 1e-4,
   /** What the town shows is asked again when the lens has gone this far, metres (0: every frame), or after this long, seconds. */
@@ -51,6 +49,9 @@ const desk = {
   // ---- the sun's shadow (base/light.ts)
   /** What moves throws a shadow within this many metres of the lens. Beyond, a body has the soft blot under it alone. */
   castTo: Infinity,
+  /** The small finds off the road throw one too (extras/wayside.ts), and are drawn within this many metres. */
+  findsCast: true,
+  findsTo: 54,
   /** Five reads of the maps for a dot of the picture, three near and two far, and not five of each. */
   fewReads: false,
 
@@ -69,7 +70,6 @@ const phone: Numbers = {
   faceEvery: 0.2,
   walkers: 4,
   rayTurns: 4,
-  cutMost: 20000,
   lensStep: 0.02,
   cullStep: 0.5,
   cullEvery: 0.25,
@@ -85,6 +85,8 @@ const phone: Numbers = {
   trainRests: true,
   dots: 3,
   castTo: 20,
+  findsCast: false,
+  findsTo: 40,
   fewReads: true,
   shortGlow: true,
 };

@@ -9,6 +9,7 @@ import '../story/voiced-rest';
 import { Spur } from '../world/props/railway-spur';
 import type { Slices } from '../world/slices';
 import { BessCut } from './bess-cut';
+import { BossAgain } from './boss-again';
 import { BOSS_ON } from './boss-on';
 import { Carts } from './carts';
 import { CroweRoom } from './crowe-room';
@@ -53,11 +54,17 @@ export function* countrySystems(g: Game): Slices<System[]> {
   yield;
   // (after the mission's own: each asks the one before it who is barred)
   all.push(new CroweRoom(g), new LouRope(g));
+  const again = (g.bossAgain = new BossAgain(g));
   const bells = new DeaconBells(g);
   all.push(bells, new DeaconFall(g, bells));
   yield;
   if (BOSS_ON.thunder) all.push(new ThunderRide(g));
-  if (BOSS_ON.hobb) all.push(new HobbWharf(g));
+  if (BOSS_ON.hobb) {
+    const wharf = new HobbWharf(g);
+    again.also('boss_ma_hobb', (s) => wharf.again(s.from));
+    all.push(wharf);
+  }
+  all.push(again);
   if (BOSS_ON.lou) all.push(new LouRing(g));
   yield;
   all.push((g.handcar = new Handcar(g)));

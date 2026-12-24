@@ -11,6 +11,7 @@
 //
 //   game.trainFight = new TrainFight(game);   // after game.train
 //   game.systems.push(game.trainFight);       // after game.train: pre() runs after the train's
+import { placeBelow } from '../render/places';
 import * as THREE from 'three';
 import { awaited } from '../chars/folk/leaders';
 import { bus } from '../core/events';
@@ -349,7 +350,7 @@ export class TrainFight implements System {
 
   /** After the train has moved its cars: bring the crew's world positions with them before anyone swings or shoots. */
   pre(_dt: number): void {
-    for (const v of this.train.vehicles) if (!v.away) v.node.updateMatrixWorld();
+    for (const v of this.train.vehicles) if (!v.away) placeBelow(v.node);
     for (const m of this.g.mobs.list) {
       if (!this.isCrew(m)) continue;
       m.frame!.node.localToWorld(m.wpos.copy(m.pos));
@@ -475,6 +476,10 @@ export class TrainFight implements System {
     const train = this.train;
     // her guards first, while the job still counts them
     const shield = !!b && bessShielded(q);
+    // (he has fought his way to her once he stands on the roof she looks along, not only on the coal beside her:
+    // shot at from there she took nothing, and only said something rude)
+    const on = this.train.riding;
+    if (shield && q.objective === q.bessAt - 1 && on && this.train.vehicles.indexOf(on) <= CAR.boxcar1) bus.emit('script', { key: 'train:engine' });
     if (b) {
       const w = this.wounds.step({ now: g.time, frac: b.hp / b.maxHp, phase: b.mem.phase ?? 1, aggro: b.aggro, dead: g.state.dead });
       if (w !== null) {

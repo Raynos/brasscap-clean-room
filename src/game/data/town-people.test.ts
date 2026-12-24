@@ -5,13 +5,28 @@ import { LOOKS } from '../../chars/looks';
 import { PARTS, partsAt, standAt, wayLength } from './town-people';
 
 describe('who has a place in town', () => {
-  it.each(['street', 'halt', 'hill'] as const)('has more of them at each stage in the %s, and children only once they come home', (place) => {
+  it.each(['street', 'halt', 'hill'] as const)('has more of them at each stage in the %s', (place) => {
     const n = ([1, 2, 3, 4] as const).map((s) => partsAt(s).filter((p) => (p.place ?? 'street') === place).length);
     for (let i = 1; i < 4; i++) expect(n[i]).toBeGreaterThan(n[i - 1]!);
-    expect(n[0]).toBeLessThanOrEqual(3);
+    // (nine in the street: the first sight of the town is what decides whether one stays)
+    expect(n[0]).toBeLessThanOrEqual(place === 'street' ? 9 : 3);
     // (a body is a draw, and one more in the sun's map)
     expect(n[3]).toBeLessThanOrEqual(30);
-    expect(PARTS.filter((p) => p.child && p.from < 4)).toEqual([]);
+  });
+
+  it('has two children wait at the well until they come home, and all the others only then', () => {
+    expect(PARTS.filter((p) => p.child && p.from < 4).map((p) => [p.id, p.from, p.to])).toEqual([['at-the-well', 1, 3], ['at-the-well-too', 1, 3]]);
+  });
+
+  it('puts the knot of life where the town is first seen from, and nobody between the lens and the drifter', () => {
+    // (story/scenes.ts `lift`, its last picture: 24 degrees either side of 8 east of north, on a wide screen)
+    const lens = { x: 222.6, z: 120.5 };
+    const seen = partsAt(1).filter((p) => (p.place ?? 'street') === 'street').filter((p) => {
+      const off = Math.atan2(p.at.x - lens.x, lens.z - p.at.z) - 0.14;
+      return Math.abs(off) < 0.42 && lens.z - p.at.z < 32;
+    });
+    expect(seen.map((p) => p.id).sort()).toEqual(['at-the-well', 'at-the-well-too', 'packs', 'packs-too', 'quarrels', 'reads-board']);
+    for (const p of seen) for (const s of [p.at, ...(p.way ?? [])]) expect(Math.hypot(s.x - 222.5, s.z - 115.5), p.id).toBeGreaterThan(7);
   });
 
   it('puts three on the rim over the Houses and two at the gate of the Mission whatever the day, and the rest only while no foe is back', () => {
