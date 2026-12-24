@@ -221,7 +221,7 @@ export class HumanBody implements Body {
     const was = this.anim, old = this.human;
     const { root } = old;
     h.root.position.copy(root.position);
-    h.root.quaternion.copy(root.quaternion);
+    h.root.rotation.copy(root.rotation);
     h.root.scale.multiplyScalar(this.def.scale);
     h.root.visible = root.visible;
     root.parent?.add(h.root);

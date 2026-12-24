@@ -118,7 +118,9 @@ export function boundMovers(scene: THREE.Scene, frame: number, dt = 1 / 60): voi
     const now: THREE.SkinnedMesh[] = [];
     for (const root of some) root.traverse((o) => {
       const m = o as THREE.SkinnedMesh;
-      if (!m.isSkinnedMesh || m.frustumCulled || bodies.has(m) || !m.skeleton) return;
+      // (the crowd has no bones of its own, stands nowhere and hangs straight on the scene: taken for a body, it wore every
+      // small thing in the country, and on a phone fires and ropes went whenever 0, 0, 0 was out of the picture)
+      if (!m.isSkinnedMesh || m.frustumCulled || bodies.has(m) || !m.skeleton?.bones.length) return;
       now.push(m);
       const g = m.geometry;
       if (!g.boundingSphere) g.computeBoundingSphere();
