@@ -1,0 +1,121 @@
+// The honest bot (player.js) in a browser of its own, with a diary: the same
+// run as player.sh, by the checks' own Chrome (docs/v3/checks/lib/chrome.mjs),
+// so it can be small, muted, and stopped by its PID.
+//   JUDGE_URL=http://127.0.0.1:5365/ node tools/bots/run.mjs [--minutes=240] [--save=file] [--tag=whole] [--screen=small|phone]
+// Without --save it is a new game from the title. In .shots/run/<tag>/: log.txt (what the bot says, the page's
+// own console, everything new a player met), <step>.json (the game's save at each new step), stall-*.jpg.
+// At the end: a table of the quests, and every gap over a minute with nothing new in it.
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { BASE, launch, sleep } from '../../docs/v3/checks/lib/chrome.mjs';
+
+const arg = (k, d) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
+const ROOT = join(import.meta.dirname, '../..');
+const tag = arg('tag', 'whole');
+const DIR = join(ROOT, '.shots/run', tag);
+const screen = arg('screen', 'small');
+const END = Date.now() + Number(arg('minutes', 240)) * 60000;
+mkdirSync(DIR, { recursive: true });
+const say = (s) => { console.log(s); appendFileSync(join(DIR, 'log.txt'), s + '\n'); };
+const BOT = readFileSync(join(ROOT, 'tools/bots/player.js'), 'utf8');
+const THUMBS = readFileSync(join(ROOT, 'tools/bots/thumbs.js'), 'utf8');
+/** What a player meets for the first time, by the game's own news. */
+const DIARY = `(() => {
+  const { bus, game: g } = __bc, seen = new Set(), out = (window.__new = []);
+  const first = (k, what) => { if (!seen.has(k)) { seen.add(k); out.push(what ?? k); } };
+  const on = (e, f) => bus.on(e, (p) => { const k = f(p); if (k) first(k); });
+  on('enemy:killed', (p) => (p.boss || p.elite ? 'beat ' : 'killed a ') + p.defId);
+  on('enemy:aggro', (p) => 'met a ' + p.defId);
+  on('item:gained', (p) => 'got ' + p.itemId);
+  on('region:entered', (p) => 'came to ' + p.regionId);
+  on('poi:discovered', (p) => 'found ' + p.poiId);
+  on('npc:talked', (p) => 'talked to ' + p.npcId + ' in ' + __pl.now);
+  on('happening:started', (p) => 'happening ' + p.id);
+  on('chest:opened', (p) => 'opened ' + p.id);
+  on('collectible:found', (p) => 'found ' + p.id);
+  on('ride:started', (p) => 'rode ' + p.id);
+  on('player:levelup', (p) => 'level ' + p.level);
+  on('quest:objective', (p) => 'did ' + p.questId + '.' + p.objective);
+  on('quest:accepted', (p) => 'took ' + p.questId);
+  on('quest:completed', (p) => 'handed in ' + p.questId);
+  on('script', (p) => p.key === 'say' || p.key === 'shout' ? 'heard ' + p.value : null);
+  const s = g.story, bark = s.bark.bind(s);
+  s.bark = (id) => { first('heard ' + id); return bark(id); };
+  setInterval(() => { const c = g.story.director.scene; if (c) first('scene ' + c.id); }, 300);
+})()`;
+
+let B = null, P = null, conTold = 0, begun = 0;
+const stop = async (why) => { say(`-- ${why}`); try { await sum(); } catch (e) { say(`(no sum: ${e.message})`); } try { await B?.close(); } catch { /* gone */ } process.exit(0); };
+for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { setTimeout(() => process.exit(1), 4000); void stop('stopped from outside'); });
+
+const news = []; // [secs, what]
+const T0 = Date.now();
+const secs = () => (Date.now() - T0) / 1000;
+let last = {};
+async function sum() {
+  if (P) last = JSON.parse(await Promise.race([P.eval('JSON.stringify({ done: __pl.done, now: __pl.now, deaths: __pl.deaths, unstuck: __pl.unstuck ?? 0, stalls: __pl.stalls, steps: __pl.steps })'), sleep(2500).then(() => JSON.stringify(last))]));
+  say(JSON.stringify(last));
+  const gaps = news.map(([t, w], i) => [t - (news[i - 1]?.[0] ?? 0), news[i - 1]?.[1] ?? 'the start', w, t]).filter(([d]) => d > 60);
+  say(`gaps over a minute with nothing new: ${gaps.length ? '' : 'none'}`);
+  for (const [d, a, b, t] of gaps) say(`  ${d.toFixed(0)} s, to ${t.toFixed(0)} s: after "${a}", before "${b}"`);
+}
+
+/** Into the game: from the title, or from a save. */
+async function begin(save) {
+  if (B) await B.close().catch(() => {});
+  B = await launch();
+  P = await B.page({ screen, clock: false });
+  conTold = 0;
+  if (save) {
+    await P.send('Page.navigate', { url: BASE + '__dist' });
+    await sleep(700);
+    await P.eval(`localStorage.setItem('brasscap.save.v2', ${JSON.stringify(readFileSync(save, 'utf8'))}), 1`);
+    await P.open('opening=none', { frames: 20 });
+  } else await P.front({ hold: false });
+  say(`== ${new Date().toLocaleString('sv')} ${save ?? 'a new game'} on ${await (await fetch(BASE + '__dist')).text()}, browser ${B.pid}`);
+  if (P.touch) await P.eval(THUMBS);
+  await P.eval(DIARY + ', 1').catch(() => P.eval(DIARY));
+  await P.eval(BOT);
+  begun = secs();
+}
+
+const LOOK = `(() => { const p = JSON.parse(__pl.poll()); p.fresh = __new.splice(0); p.stalled = __pl.stalls.reduce((n, s) => n + s.times, 0); if (window.__plk !== p.now) { window.__plk = p.now; __bc.game.rpg.saveNow(); p.save = localStorage.getItem('brasscap.save.v2'); } p.frames = __bc.game.frames; return JSON.stringify(p); })()`;
+
+await begin(arg('save', null));
+let was, lost = 0, still = { at: [0, 0, 0], t: 0, told: false }, shots = 0, polled = 0;
+while (Date.now() < END) {
+  await sleep(1500);
+  let v;
+  try {
+    v = JSON.parse(await P.eval(LOOK, 20000));
+    lost = 0;
+  } catch (e) {
+    if (++lost < 4) continue;
+    say(`-- the page went away (${e.message.slice(0, 120)}): on from the last save`);
+    lost = 0;
+    const s = join(DIR, 'last.json');
+    await begin(existsSync(s) ? s : arg('save', null));
+    continue;
+  }
+  const t = secs();
+  for (const l of v.out) say(`${t.toFixed(0).padStart(6)} |${l}`);
+  for (const w of v.fresh) { news.push([t, w]); say(`${t.toFixed(0).padStart(6)} |            new: ${w}`); }
+  for (const l of P.lines.slice(conTold)) say(`${t.toFixed(0).padStart(6)} |CONSOLE ${l}`);
+  conTold = P.lines.length;
+  if (v.save && v.now) for (const n of [v.now, 'last']) writeFileSync(join(DIR, n + '.json'), v.save);
+  // stood on one spot for half a minute: a picture of it, and what it is about
+  if (Math.hypot(...v.pos.map((x, i) => x - still.at[i])) > 3) still = { at: v.pos, t, told: false };
+  else if (t - still.t > 30 && !still.told) {
+    still.told = true;
+    const f = join(DIR, `stall-${String(++shots).padStart(2, '0')}-${v.now}.jpg`);
+    await P.shot(f).catch(() => {});
+    say(`${t.toFixed(0).padStart(6)} |STOOD 30 s at ${v.pos} on ${v.now}, health ${v.hp}: ${f}`);
+  }
+  if (t - polled > 300) {
+    if (polled) say(`${t.toFixed(0).padStart(6)} |(${((v.frames - (was ?? v.frames)) / (t - polled) || 0).toFixed(0)} frames a second, ${v.now} at ${v.pos})`);
+    polled = t;
+    was = v.frames;
+  }
+  if (v.done) break;
+}
+await stop(`the end, ${((secs() - begun) / 60).toFixed(1)} minutes of play`);
