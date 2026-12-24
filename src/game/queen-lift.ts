@@ -15,17 +15,18 @@ import { QueenTail, thickAt } from '../chars/queenTail';
 import { count } from '../chars/queenShell';
 import { bus } from '../core/events';
 import { RAIL_Y, RIVER_Y } from '../world/layout';
-import type { Intro, Stage } from './boss-stage';
+import type { Finish, Intro, Stage } from './boss-stage';
 import type { Game } from './game';
 import type { Mob } from './mobs/mob';
 import { QueenFoe } from './mobs/queen-foe';
-import { QUEEN } from './queen-logic';
+import { QUEEN, QUEEN_LAST } from './queen-logic';
 import type { Vehicle } from './train';
 
 export const LIFT = {
-  /** The coach, and the car the drifter fights from behind it. */
+  /** The coach, the car the drifter fights from behind it, and the one with nobody in it. */
   coach: 4,
   stand: 5,
+  caboose: 7,
   /** Where along the line the coach stops: the middle of the second trestle. */
   over: 342,
   /** Metres before the stop where she is seen across the rails. */
@@ -47,7 +48,12 @@ export const LIFT = {
   lifts: 6.6,
   under: 8.2,
   long: 13,
+  /** Every car knocks, this often while she will not let go, s. */
+  knocks: 5.5,
 } as const;
+
+/** The last shot, seconds after it: it goes up in her teeth, she falls (the music's second hit), the river has her. */
+export const SHOT = { goes: 0.12, falls: 1.1, water: 2.45, kill: 2.7, end: 4.6 } as const;
 
 const ease = THREE.MathUtils.smoothstep;
 const mix = THREE.MathUtils.lerp;
@@ -106,10 +112,17 @@ export function alongRow(pts: readonly THREE.Vector3[], n: number, d: number, ou
 }
 
 export class QueenLift {
-  /** off: she has not got it. turn: it is being shown. held: the fight for it. let: it is on its way down. */
-  state: 'off' | 'turn' | 'held' | 'let' = 'off';
+  /**
+   * off: she has not got it. turn: it is being shown. held: the fight for it. last: torn open three times, and she
+   * keeps what she has: only brass will take her off it. let: it is on its way down.
+   */
+  state: 'off' | 'turn' | 'held' | 'last' | 'let' = 'off';
+  /** The plate on the caboose has been rung, and she has gone for it. */
+  rung = false;
   /** Grips left. */
   grips = 3;
+  /** A grip has been torn open, and this many are left: the hunt takes it out of her health. */
+  torn: ((left: number) => void) | null = null;
   private struck = 0;
   private waitT = 0;
   private up = 0;
@@ -177,6 +190,7 @@ export class QueenLift {
     named: LIFT.under + 1.6,
     begin: (m) => {
       this.state = 'turn';
+      this.rung = false;
       this.grips = 3;
       this.up = 0;
       this.slip = 90;
@@ -343,6 +357,8 @@ export class QueenLift {
     g.combat.gongs.delete(this.spots[3 - this.grips]!);
     this.grips--;
     this.struck = 0;
+    this.torn?.(this.grips);
+    if (this.grips === 0) this.keep();
     this.waitT = LIFT.next;
     g.cam.shake(0.7);
     g.hitstop(0.08);
@@ -352,7 +368,8 @@ export class QueenLift {
 
   /** Every frame of the fight after the turn. */
   update(dt: number, m: Mob): void {
-    if (this.state !== 'held' && this.state !== 'let') return;
+    if (this.state === 'off' || this.state === 'turn') return;
+    if (this.state === 'last') this.knock(dt);
     const foe = m.body;
     if (!(foe instanceof QueenFoe)) return;
     this.t += dt;
@@ -384,6 +401,159 @@ export class QueenLift {
     if (this.state === 'let' && this.up < 0.03) this.end();
   }
 
+  private knockT = 0;
+  private told = 0;
+  /** She will not let go: Sam has them all knock, and then he thinks of the caboose. */
+  private knock(dt: number): void {
+    this.knockT -= dt;
+    if (this.knockT > 0) return;
+    this.knockT = LIFT.knocks;
+    bus.emit('music:hit', { id: 'ending_knock' });
+    this.g.cam.shake(0.12);
+    if (this.told < 2) bus.emit('script', { key: 'say', value: this.told++ ? '99.31' : '99.30' });
+  }
+
+  /** Torn open for the last time: from here it is the brass on the caboose. */
+  private keep(): void {
+    this.state = 'last';
+    this.knockT = 0.9;
+    this.told = 0;
+    this.disarm();
+  }
+
+  /** The empty car has been rung. */
+  ring(): void {
+    if (this.state !== 'last') return;
+    this.rung = true;
+    this.letDown();
+  }
+
+  private readonly jaws: THREE.Vector3[] = Array.from({ length: 41 }, () => new THREE.Vector3());
+  private readonly curve = new THREE.CatmullRomCurve3(Array.from({ length: 6 }, () => new THREE.Vector3()), false, 'centripetal');
+  /** Her head over the rails with the caboose across her teeth; `up`: how high she has it; `fall`: how far she is gone. */
+  private bite(foe: QueenFoe, up: number, fall: number, jaw: number, toss: number): void {
+    const { train: tr } = this.g;
+    const v = tr.vehicles[LIFT.caboose]!;
+    const s = tr.s - v.off;
+    const S = 1.45;
+    const side = -LIFT.side;
+    const drop = 34 * fall * fall;
+    const p = this.curve.points;
+    // from the hinge of her jaw back: out over the side, a high neck, and down into the river
+    this.by(s, side * (5.2 + 9 * fall), RAIL_Y + 3.2 + up - drop, p[0]!);
+    this.by(s + 1, side * (12 + 10 * fall), RAIL_Y + 6.5 + up - drop * 0.9, p[1]!);
+    this.by(s + 4, side * (19 + 9 * fall), RAIL_Y + 5 + up * 0.6 - drop * 0.8, p[2]!);
+    this.by(s + 8, side * (23 + 7 * fall), RAIL_Y - 5 - drop * 0.6, p[3]!);
+    this.by(s + 11, side * 26, RIVER_Y - 8 - drop * 0.5, p[4]!);
+    this.by(s + 12, side * 27, RIVER_Y - 70, p[5]!);
+    this.curve.updateArcLengths();
+    for (let i = 0; i < 41; i++) this.curve.getPoint(i / 40, this.jaws[i]!);
+    layAlong((d, out) => alongRow(this.jaws, 41, d, out), S, this.body);
+    foe.root.scale.setScalar(S);
+    const { mesh } = foe.body;
+    mesh.visible = true;
+    mesh.updateWorldMatrix(true, false);
+    for (const q of this.body) mesh.worldToLocal(q);
+    foe.p.laid = this.body;
+    foe.body.soak(RIVER_Y);
+    foe.body.pose({ ...foe.p, laid: this.body, limp: fall, jaw, toss, look: 0 });
+    // the car goes where her teeth go
+    const a = v.aloft;
+    a.up = up + 1.1 - drop;
+    a.out = side * 9 * fall;
+    a.roll = 0.16 * Math.sin(this.t * 2.3) * (1 - fall);
+    a.turn = 0.12 * Math.sin(this.t * 1.7);
+  }
+
+  /** The drifter at the back of the car they stand on, their face to her. */
+  private turnBack(): void {
+    const { train: tr, player: pl } = this.g;
+    const v = tr.vehicles[LIFT.stand]!;
+    const deck = v.model.decks[0]!;
+    tr.toWorld(v, _v.set(-0.35, deck.y + 0.05, deck.minZ + 1.6), _w);
+    pl.placeUnchecked(_w.x, _w.y, _w.z);
+    pl.yaw = v.yaw + Math.PI;
+    pl.human.root.rotation.set(0, pl.yaw, 0);
+  }
+
+  private past = 0;
+  /** The last blow of the game: one ball, into a car with nobody in it. */
+  readonly finish: Finish = {
+    boss: QUEEN, at: QUEEN_LAST, label: 'Fire', sub: 'There is nobody in it', sting: 'queen_finish',
+    kill: SHOT.kill, end: SHOT.end,
+    ready: () => this.rung,
+    begin: () => {
+      this.shot = -1;
+      this.past = 0;
+      this.g.combat.lend('iron');
+      this.turnBack();
+    },
+    hold: (m, t, dt, _n, s) => {
+      this.t += dt;
+      const foe = m.body;
+      if (!(foe instanceof QueenFoe)) return;
+      this.turnBack();
+      const up = 5.4 * ease(t, 0, 1.6) + 0.35 * Math.sin(this.t * 1.3);
+      this.bite(foe, up, 0, 0.62 + 0.05 * Math.sin(this.t * 11), 0.12 * Math.sin(this.t * 2.1));
+      this.aimed(s, 0, this.shot !== 0);
+      this.shot = 0;
+    },
+    blow: (m, t, dt, _n, s) => {
+      this.t += dt;
+      const g = this.g;
+      const foe = m.body;
+      if (!(foe instanceof QueenFoe)) return;
+      this.turnBack();
+      const v = g.train.vehicles[LIFT.caboose]!;
+      const fall = ease(t, SHOT.falls, SHOT.water + 0.2);
+      this.bite(foe, 5.4, fall, 0.62 + 0.5 * ease(t, 0, 0.4), 0.9 * ease(t, SHOT.goes, 0.6) * (1 - 0.6 * fall));
+      foe.body.eyeLight.value = 1 - ease(t, 0.6, 1.4);
+      if (this.past === 0) {
+        this.past = 1;
+        g.player.anim.play('duel_draw');
+        bus.emit('sfx', { name: 'shot_revolver' });
+      }
+      if (this.past === 1 && t >= SHOT.goes) {
+        this.past = 2;
+        v.node.visible = false;
+        foe.head(_v);
+        g.vfx.explosion(_v, 11);
+        g.vfx.poof(_v, [0.95, 0.75, 0.5], 4);
+        for (let i = 0; i < 3; i++) g.vfx.burst(_v, { n: 26, spread: 2, speed: [6, 22], dir: _w.set(0, 1, 0), cone: 1.5, life: [0.9, 2.2], size: [0.14, 0.6], color: i ? [0.5, 0.14, 0.09] : [1.6, 1.9, 2.5], gravity: 13 });
+        bus.emit('sfx', { name: 'explosion', pos: { x: _v.x, y: _v.y, z: _v.z } });
+        g.cam.shake(1);
+        s.white();
+      }
+      if (this.past === 2 && t >= SHOT.water) {
+        this.past = 3;
+        g.cam.shake(0.8);
+        for (let i = 0; i < 6; i++) {
+          this.by(g.train.s - v.off + (i - 2.5) * 3, -LIFT.side * (13 + 2 * i), RIVER_Y, _v);
+          g.vfx.queenWake(_v, true, 1);
+          g.vfx.burst(_v, { shape: 'drop', n: 20, spread: 2, speed: [8, 19], dir: _w.set(0, 1, 0), cone: 0.5, life: [0.9, 1.8], size: [0.2, 0.6], color: [1.1, 1.6, 1.8], gravity: 14, alpha: 0.9 });
+        }
+      }
+      this.aimed(s, t, false);
+    },
+    over: (m) => {
+      this.g.combat.lend(null);
+      this.g.player.anim.stop('duel_draw');
+      if (m.body instanceof QueenFoe && m.dead) m.body.body.mesh.visible = false;
+    },
+  };
+
+  /** Over their shoulder, down the last two cars, at her with the caboose in her teeth. */
+  private aimed(s: Stage, t: number, cut: boolean): void {
+    const { train: tr } = this.g;
+    const v = tr.vehicles[LIFT.stand]!;
+    const deck = v.model.decks[0]!;
+    const back = ease(t, SHOT.falls, SHOT.end);
+    tr.toWorld(v, _v.set(LIFT.side * 1.5, deck.y + 1.9 + back, deck.minZ + 4.9), this.from);
+    const c = tr.vehicles[LIFT.caboose]!;
+    this.by(tr.s - c.off, -LIFT.side * (2.5 + 5 * back), RAIL_Y + 7.2 - 7 * back, this.to);
+    s.look(this.from, this.to, 46, 72, cut);
+  }
+
   /** She lets it down, and it is a coach on its rails again. */
   letDown(): void {
     this.disarm();
@@ -393,6 +563,12 @@ export class QueenLift {
   /** At once, whatever was going on: a death, a load, the end of the hunt. */
   end(): void {
     this.state = 'off';
+    this.rung = false;
+    const last = this.g.train.vehicles[LIFT.caboose];
+    if (last) {
+      Object.assign(last.aloft, { up: 0, out: 0, turn: 0, roll: 0 });
+      last.node.visible = true;
+    }
     this.up = 0;
     this.hang();
     this.disarm();

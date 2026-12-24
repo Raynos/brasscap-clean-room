@@ -9,7 +9,7 @@ import { HERE, launch } from './lib/chrome.mjs';
 
 const args = process.argv.slice(2);
 const part = args.find((a) => !a.startsWith('--')) ?? 'board';
-const opt = (n, d) => args.find((a) => a.startsWith(`--${n}=`))?.split('=')[1] ?? d;
+const opt = (n, d) => args.find((a) => a.startsWith(`--${n}=`))?.split('=').slice(1).join('=') ?? d;
 const OUT = join(HERE, '../../../../.shots/ending');
 const KIT = readFileSync(join(HERE, 'kit.js'), 'utf8');
 const EVERY = Number(opt('every', 2.5));
@@ -71,8 +71,16 @@ for (const SCREEN of opt('screen', 'both') === 'both' ? ['phone', 'mac'] : [opt(
     if (opt('js', '')) await P.eval(`(async () => { const g = __bc.game; ${opt('js', '')}; return 1; })()`);
     const boarded = { done: part !== 'board' };
     let t = 0;
+    // (`--do=12:code~20.5:code`: done at those seconds, with the game as `g`)
+    const acts = opt('do', '').split('~').filter(Boolean).map((x) => [Number(x.slice(0, x.indexOf(':'))), x.slice(x.indexOf(':') + 1)]);
     for (const at of AT) {
-      await P.eval(`__s.run(${at - t}, ${part !== 'board' && !args.includes('--idle')}).then(() => 1)`);
+      while (acts.length && acts[0][0] <= at) {
+        const [when, code] = acts.shift();
+        await P.eval(`__s.run(${Math.max(0.02, when - t)}, false).then(() => 1)`);
+        t = Math.max(t, when);
+        await P.eval(`(() => { const g = __bc.game; ${code}; return 1; })()`);
+      }
+      if (at > t) await P.eval(`__s.run(${at - t}, ${part !== 'board' && !args.includes('--idle')}).then(() => 1)`);
       t = at;
       if (!boarded.done && t > 18) { boarded.done = true; await P.eval(`(async () => { const g = __bc.game; const it = g.rpg.interact.get('train:4'); if (it.enabled()) it.use(); else { const v = g.train.vehicles[5]; g.player.teleport(v.pos.x, v.pos.y + 4.2, v.pos.z, v.yaw, true); } return 1; })()`); }
       const f = join(DIR, `${String(files.length).padStart(2, '0')}.jpg`);

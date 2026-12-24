@@ -108,7 +108,17 @@ export class QueenHunt implements System {
     this.g = g;
     this.brass = new QueenBrass(g);
     this.lift = new QueenLift(g);
-    if (BOSS_ON.queen) g.bossStage?.intro((this.sight = new QueenSight(g)));
+    if (BOSS_ON.queen) {
+      g.bossStage?.intro((this.sight = new QueenSight(g)));
+      g.bossStage?.finish(this.lift.finish);
+    }
+    // (each place torn open is a third of what she has left to lose)
+    this.lift.torn = (left) => {
+      const m = this.mob;
+      if (!m) return;
+      const floor = Math.ceil(QUEEN_LAST * m.maxHp);
+      m.hp = Math.max(floor, Math.round(floor + ((m.hp - floor) * left) / (left + 1)));
+    };
     this.frame = { node: this.node, y: 0, minX: -1, maxX: 1, minZ: -1, maxZ: 1, vel: this.vel };
     g.gfx.scene.add(this.node);
     this.glow = lights.add(new THREE.Vector3(0, -9999, 0), 0xb8c8ff, 24, { priority: 3, moves: true });
@@ -466,7 +476,8 @@ export class QueenHunt implements System {
     if (this.lift.state !== 'off') m.mem.carHalf = 0;
     this.call(m);
     // (standing on the trestle too: with the errand written over it nobody was told to jump her tail)
-    if (this.lift.state === 'held') this.job(this.lift.target ? 'Shoot her where she is torn open' : 'She is slipping. Keep your feet');
+    if (this.lift.state === 'last') this.job('Ring the brass on the caboose');
+    else if (this.lift.state === 'held') this.job(this.lift.target ? 'Shoot her where she is torn open' : 'She is slipping. Keep your feet');
     else if (this.stood && !m.busy && !this.brass.called() && !(m.burrowed && (m.mem.phase ?? 1) >= 4)) this.job('Finish her while she is out of the river');
     else if (m.burrowed && (m.mem.phase ?? 1) >= 4) this.job('She is going round the train. Turn about');
     else this.job(m.burrowed ? null : this.todo(m, m.body instanceof QueenFoe ? m.body.lunge : 0));
@@ -580,11 +591,12 @@ export class QueenHunt implements System {
     if (lift.state !== 'turn') this.lifted = true;
     m.mem.side = -LIFT.side;
     m.least = Math.max(m.least, Math.ceil(QUEEN_LAST * m.maxHp));
+    const last = lift.state === 'last';
     lift.update(dt, m);
-    if (lift.state === 'held' && lift.grips === 0) {
-      lift.letDown();
-      m.least = 0;
-    }
+    if (lift.state !== 'last') return;
+    const empty = this.g.train.vehicles[LIFT.caboose]!;
+    if (!last) this.brass.mend(empty);
+    if (this.brass.rungOn(empty)) lift.ring();
   }
 
   /**

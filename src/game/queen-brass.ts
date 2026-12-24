@@ -102,6 +102,21 @@ export class QueenBrass {
     g.hitstop(0.03);
   }
 
+  /** Is a plate of this car the one she was called to? */
+  rungOn(v: Vehicle): boolean {
+    return this.called()?.v === v;
+  }
+
+  /** The plates of a car are whole again: they are wanted. */
+  mend(v: Vehicle): void {
+    this.lure.clear();
+    for (const p of this.plates) {
+      if (p.v !== v || !p.gone) continue;
+      p.gone = false;
+      this.g.combat.gongs.set(p, { pos: p.pos, radius: R + 0.12, struck: () => this.ring(p) });
+    }
+  }
+
   /** The plate she has been called to, or null. */
   called(): Plate | null {
     const i = this.lure.target(this.g.time);
