@@ -9,7 +9,7 @@ import { BossStage, introFlag } from './boss-stage';
 import type { Mob } from './mobs/mob';
 import { QuestLog } from './quests/questlog';
 import { Interactions } from './rpg/logic';
-import { ThunderRide } from './thunder';
+import { ThunderRide, toothShape } from './thunder';
 import { holds, rein, RIDE, risen, struck, TEETH, THUNDER_AT, toothAt } from './thunder-logic';
 
 const Y = 250;
@@ -198,6 +198,25 @@ describe('Old Thunder', () => {
 });
 
 describe('the numbers of it', () => {
+  it('each stone is ground, as the slopes are: whole, upright, and its walls lie as broken rock', () => {
+    for (let i = 0; i < TEETH.n; i++) {
+      const g = toothShape(i);
+      const { position, att, sn } = g.attributes;
+      expect([att!.count, sn!.count]).toEqual([position!.count, position!.count]);
+      expect(Array.from(position!.array).every(Number.isFinite)).toBe(true);
+      g.computeBoundingBox();
+      const { min, max } = g.boundingBox!;
+      expect(max.y).toBeGreaterThan(3.5);
+      expect(max.y).toBeLessThan(TEETH.tall * 1.3);
+      // (its foot is well under the grass, and it takes no more room than its place in the ring)
+      expect(min.y).toBeLessThan(-0.5);
+      expect(Math.max(max.x, -min.x, max.z, -min.z)).toBeLessThan(5.2);
+      let walls = 0;
+      for (let v = 0; v < sn!.count; v++) if (sn!.getY(v) > 0.3 && sn!.getY(v) < 0.6) walls++;
+      expect(walls / sn!.count).toBeGreaterThan(0.6);
+    }
+  });
+
   it('the teeth stand apart, round a ring with room in it', () => {
     const T = Array.from({ length: TEETH.n }, (_, i) => toothAt(i));
     for (const [i, t] of T.entries()) {

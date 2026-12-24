@@ -59,34 +59,73 @@ const KINDS: { seed: number; lean: number; blocks: [x: number, z: number, r: num
   { seed: 83, lean: 0.21, blocks: [[0.8, -0.2, 1.3, 4.2], [0.8, -0.2, 1.05, 3.2, true], [-1, 0, 1.35, 5], [-2.3, 0.6, 0.95, 2.4]] },
 ];
 
-/** A tooth of the ring, in metres: the largest blocks of the slopes' own broken rock (world/props/talus-block.ts) stood up on end together, and more of it thrown out round the hole. */
-function toothShape(kind: (typeof KINDS)[number]): THREE.BufferGeometry {
+/**
+ * Tooth `i` of the ring, in metres about its foot, turned and sized as it stands: the largest blocks of the slopes' own
+ * broken rock (world/props/talus-block.ts) stood up on end together, and more of it thrown out round the hole. It is
+ * ground, in the ground's own material, with what the bake would have said of it (world/places/talus.ts `bank` does the
+ * same): its walls are said to lie as a slope of broken rock does, and so they are painted as one (base/mat.ts `broken`).
+ */
+export function toothShape(i: number): THREE.BufferGeometry {
+  const kind = KINDS[i % KINDS.length]!;
+  const { turn, size } = toothAt(i);
   const m = new MeshBuilder();
-  const rng = new Rng(kind.seed);
-  const rockOf = slopeColour(250 + kind.seed);
-  m.grainPush(2);
+  const rng = new Rng(kind.seed + i * 101);
+  /** Where each block's triangles end, its tone, and how much of the sky it sees. */
+  const parts: { end: number; tone: number; open: number }[] = [];
+  const block = (style: 'block' | 'boulder', r: number, high: number, main: boolean, open: number): void => {
+    talusBlock(m, rng.int(1, 999999), style, r, high, r * rng.range(0.66, 0.91), 0x808080, main);
+    parts.push({ end: m.idx.length, tone: rng.range(0.25, 0.75), open });
+  };
+  m.push().rotate(0, turn, 0).scale(size, size, size);
   m.push().rotate(-kind.lean, 0, 0);
   let top = 0;
   for (const [x, z, r, h, on] of kind.blocks) {
     const y = on ? top - 0.25 : -1.2;
+    const high = h + (on ? 0 : 1.2);
     m.push().translate(x, y, z).rotate(rng.range(-0.05, 0.05), rng.range(-0.5, 0.5), rng.range(-0.07, 0.07));
-    talusBlock(m, rng.int(1, 999999), 'block', r, h + (on ? 0 : 1.2), r * rng.range(0.7, 0.91), weather(rockOf, rng, true), true);
+    block('block', r, high, true, 0.9);
     m.pop();
-    top = y + h + (on ? 0 : 1.2);
+    top = y + high;
   }
   m.pop();
-  for (let i = 0; i < 15; i++) {
-    const a = (i / 15) * Math.PI * 2 + rng.range(-0.2, 0.2);
+  for (let k = 0; k < 15; k++) {
+    const a = (k / 15) * Math.PI * 2 + rng.range(-0.2, 0.2);
     const out = rng.range(1.9, 3.3);
-    const r = i % 4 ? rng.range(0.25, 0.5) : rng.range(0.6, 0.9);
-    const col = weather(rockOf, rng, false);
+    const r = k % 4 ? rng.range(0.25, 0.5) : rng.range(0.6, 0.9);
     m.push().translate(Math.sin(a) * out, -0.1, Math.cos(a) * out).rotate(rng.range(-0.36, 0.36), rng.range(-3, 3), rng.range(-0.38, 0.38));
     // (up out of the wet earth: dark with it, more or less)
-    talusBlock(m, rng.int(1, 999999), i % 3 ? 'boulder' : 'block', r, r * rng.range(0.64, 0.94), r * rng.range(0.58, 0.87), mixCol(col, 0x2e1712, i % 3 ? 0.55 : 0.15), false);
+    block(k % 3 ? 'boulder' : 'block', r, r * rng.range(0.64, 0.94), false, k % 3 ? 0.35 : 0.7);
     m.pop();
   }
-  m.grainPop();
-  return m.geometry();
+  m.pop();
+  const n = m.idx.length;
+  const pos = new Float32Array(n * 3);
+  const att = new Uint8Array(n * 4);
+  const sn = new Int8Array(n * 4);
+  const [A, B, C] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  let part = 0;
+  for (let t = 0; t < n; t += 3) {
+    while (t >= parts[part]!.end) part++;
+    const { tone, open } = parts[part]!;
+    A.fromArray(m.pos, m.idx[t]! * 3);
+    B.fromArray(m.pos, m.idx[t + 1]! * 3);
+    C.fromArray(m.pos, m.idx[t + 2]! * 3);
+    [A, B, C].forEach((v, k) => v.toArray(pos, (t + k) * 3));
+    const face = B.sub(A).cross(C.sub(A)).normalize();
+    // (a top holds the dust, as the slabs of a slope do)
+    if (face.y < 0.72) face.setY(0).normalize().multiplyScalar(0.9).setY(0.43);
+    for (let k = t; k < t + 3; k++) {
+      att.set([Math.round(open * 255), 70, 0, Math.round(tone * 255)], k * 4);
+      sn.set([Math.round(face.x * 127), Math.round(face.y * 127), Math.round(face.z * 127), 14], k * 4);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('att', new THREE.BufferAttribute(att, 4, true));
+  g.setAttribute('sn', new THREE.BufferAttribute(sn, 4, true));
+  g.setIndex(Array.from({ length: n }, (_, k) => k));
+  g.computeBoundingSphere();
+  return g;
 }
 
 /** One lump of it, a metre across, for when it bursts. */
@@ -117,7 +156,7 @@ export class ThunderRide implements System {
   /** Stones he has been ridden into. */
   crashes = 0;
   readonly teeth: Tooth[] = [];
-  private readonly kinds: THREE.InstancedMesh[] = [];
+  private readonly stands: THREE.Mesh[] = [];
   private lumps: THREE.InstancedMesh | null = null;
   private readonly chunks: Lump[] = [];
   private rope: RopeLine | null = null;
@@ -336,21 +375,8 @@ export class ThunderRide implements System {
       const y = g.physics.groundY(at.x, 262, at.z, 40);
       this.teeth.push({ ...at, y: Number.isFinite(y) ? y : g.terrain.heightAt(at.x, at.z), up: true, out: 0, solid: null });
     }
-    if (!this.kinds.length) {
-      const mat = makeLit({ rim: 0.25, grain: true });
-      const add = (shape: THREE.BufferGeometry, n: number, name: string) => {
-        const o = new THREE.InstancedMesh(shape, mat, n);
-        o.name = name;
-        o.frustumCulled = false;
-        o.castShadow = o.receiveShadow = true;
-        g.gfx.scene.add(o);
-        return o;
-      };
-      for (const k of KINDS) this.kinds.push(add(toothShape(k), TEETH.n / KINDS.length, 'thunder teeth'));
-      this.lumps = add(lumpShape(), LUMPS, 'thunder rubble');
-      this.lumps.visible = false;
-    }
-    for (const o of this.kinds) o.visible = true;
+    while (this.stands.length < TEETH.n) this.make();
+    for (const o of this.stands) o.visible = true;
   }
 
   private solidify(): void {
@@ -370,16 +396,33 @@ export class ThunderRide implements System {
     }
   }
 
+  /** One more of them, out of sight: one a frame from when he is met, so that no frame has to make them all. */
+  private make(): void {
+    const g = this.g;
+    if (!this.lumps) {
+      this.lumps = new THREE.InstancedMesh(lumpShape(), makeLit({ rim: 0.25, grain: true }), LUMPS);
+      this.lumps.name = 'thunder rubble';
+      this.lumps.frustumCulled = false;
+      this.lumps.castShadow = this.lumps.receiveShadow = true;
+      this.lumps.visible = false;
+      g.gfx.scene.add(this.lumps);
+    }
+    const o = new THREE.Mesh(toothShape(this.stands.length), g.terrain.material ?? makeLit({}));
+    o.name = 'thunder tooth';
+    o.castShadow = o.receiveShadow = true;
+    o.visible = false;
+    this.stands.push(o);
+    g.gfx.scene.add(o);
+  }
+
   private stones(dt: number): void {
+    if (this.stands.length < TEETH.n) this.make();
     this.flying(dt);
-    if (!this.kinds[0]?.visible) return;
+    if (!this.stands[0]?.visible) return;
     for (let i = 0; i < this.teeth.length; i++) {
       const k = this.teeth[i]!;
-      const s = k.size;
-      _e.set(0, k.turn, 0);
-      this.kinds[i % KINDS.length]!.setMatrixAt(Math.floor(i / KINDS.length), _m.compose(_a.set(k.x, k.y - TEETH.tall * s * (1 - k.out) * 1.05, k.z), _q.setFromEuler(_e), _s.setScalar(s)));
+      this.stands[i]!.position.set(k.x, k.y - TEETH.tall * k.size * (1 - k.out) * 1.05, k.z);
     }
-    for (const o of this.kinds) o.instanceMatrix.needsUpdate = true;
   }
 
   /** The lumps of a burst stone, till they lie still and have sunk away. */
@@ -446,7 +489,7 @@ export class ThunderRide implements System {
     this.crashes = this.own = 0;
     this.last = false;
     this.teeth.length = 0;
-    for (const o of this.kinds) o.visible = false;
+    for (const o of this.stands) o.visible = false;
     if (this.lumps) this.lumps.visible = false;
   }
 
