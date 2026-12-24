@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Object3D, PerspectiveCamera, Vector3 } from 'three';
+import { bus } from '../core/events';
 import type { Game } from '../game/game';
 import { QUESTS } from '../game/data/quests';
 import { HIDE_RANGE, NpcActor, NpcActors } from '../game/rpg/npcs';
 import { newGame, PlayerState } from '../game/rules/player-state';
 import { POIS } from '../world/pois';
+import { Fight } from './calm';
 import { SceneDirector } from './director';
 import { Story } from './story';
 import { atEnd, HOME_BY_THE_RIM as WAY, length, pointAt } from './walk';
@@ -39,7 +41,7 @@ function road(you: { x: number; z: number }) {
   npcs.placeAll((id) => save.quests[id]?.state ?? 'locked');
   const st: Story = Object.assign(Object.create(Story.prototype), {
     g, page: { held: noop, subtitle: noop, hush: noop, black: noop, closeSheet: noop, roll: noop, sheetUp: false },
-    crashes: new Map(), barks: [], queue: [], clock: 0, still: [], held: false, ending: 0, quiet: 0,
+    crashes: new Map(), barks: [], queue: [], clock: 0, still: [], held: false, ending: 0, quiet: 0, fight: new Fight(),
     walk: null, chair: false, lying: null, jimShown: false, fading: false, wantRecap: false, wantName: false,
     act: noop, say: noop, signal: noop,
   });
@@ -68,7 +70,7 @@ function road(you: { x: number; z: number }) {
   const wait = (secs: number) => {
     for (let t = 0; t < secs && !played.length; t += DT) frame();
   };
-  return { npcs, amos, player, played, go, wait, frame, state };
+  return { npcs, amos, player, played, go, wait, frame, state, mobs: g.mobs };
 }
 
 beforeEach(() => {
@@ -149,6 +151,89 @@ describe('Amos gets to the rim, whatever the drifter does on the way (quest 2, s
     expect(played).toEqual([]);
     expect(amos.pos.distanceTo(from)).toBeLessThan(8);
   });
+});
+
+describe('after a stop or an ambush on the way he goes on, and the talk begins (quest 2, step 5)', () => {
+  /** Half way with him; then whatever stops them. */
+  const half = () => {
+    const r = road(WAY[0]!);
+    for (let s = 2; s < length(WAY) / 2; s += 2) r.go(pointAt(WAY, s), 3);
+    return r;
+  };
+  const onward = (r: ReturnType<typeof half>) => {
+    for (let s = length(WAY) / 2; s < length(WAY); s += 2) r.go(pointAt(WAY, s), 3);
+    r.go(END, 3);
+    r.wait(30);
+  };
+  /** On with him to the last twenty metres. */
+  const upTo = (r: ReturnType<typeof half>) => {
+    for (let s = length(WAY) / 2; s < length(WAY) - 20; s += 2) r.go(pointAt(WAY, s), 3);
+  };
+  const foe = (r: ReturnType<typeof half>, at: { x: number; z: number }) => {
+    const m = { dead: false, gone: false, aggro: true, wpos: new Vector3(at.x, 0, at.z), def: { id: 'rattler' } };
+    (r.mobs.list as unknown[]).push(m);
+    r.mobs.inCombat = 1;
+    return m;
+  };
+
+  it('a fight of a minute in one place, won', () => {
+    const r = half();
+    const m = foe(r, { x: r.player.pos.x + 6, z: r.player.pos.z });
+    for (let t = 0; t < 60; t += DT) {
+      if (Math.floor(t * 30) % 60 === 0) bus.emit('enemy:damaged', { uid: 1, defId: 'rattler', amount: 1, crit: false, pos: m.wpos, killed: false });
+      r.frame();
+    }
+    m.dead = true;
+    r.mobs.inCombat = 0;
+    onward(r);
+    expect(r.played).toEqual(['rim']);
+  });
+
+  it('something else took him by the arm on the way, and let him go', () => {
+    const r = half();
+    const at = r.amos.pos.clone();
+    r.amos.led = () => ({ x: at.x, z: at.z, yaw: 0, speed: 0 });
+    r.wait(10);
+    expect(r.amos.pos.distanceTo(at)).toBeLessThan(0.1);
+    r.amos.led = null;
+    onward(r);
+    expect(r.played).toEqual(['rim']);
+  });
+
+  it('a foe that can neither get at you nor be got at does not hold the talk up for good', () => {
+    const r = half();
+    upTo(r);
+    foe(r, { x: END.x + 10, z: END.z });
+    r.go(END, 3);
+    for (let t = 0; t < 10; t += DT) r.frame();
+    expect(r.played, 'a fight that has only just begun').toEqual([]);
+    for (let t = 0; t < 10; t += DT) r.frame();
+    expect(r.played).toEqual(['rim']);
+  });
+
+  it('but one that is still drawing blood does, however long it takes', () => {
+    const r = half();
+    upTo(r);
+    const m = foe(r, { x: END.x + 10, z: END.z });
+    r.go(END, 3);
+    for (let t = 0; t < 90; t += DT) {
+      if (Math.floor(t * 30) % 300 === 0) bus.emit(t < 45 ? 'player:damaged' : 'enemy:damaged', (t < 45 ? { amount: 2, source: 'rattler' } : { uid: 1, defId: 'rattler', amount: 1, crit: false, pos: m.wpos, killed: false }) as never);
+      r.frame();
+    }
+    expect(r.played).toEqual([]);
+  });
+});
+
+it('whoever is led is led before their body is there to be seen (a slow line, or 95 m off)', () => {
+  const { npcs, player, frame } = road(WAY[0]!);
+  const a = npcs.get('kessler')!;
+  a.moveTo(0, 0, 0, 0, npcs['game']);
+  let x = 0;
+  a.led = (dt) => ({ x: (x += 1 * dt), z: 0, yaw: 0, speed: 1 });
+  player.pos.set(97, 0, 0);
+  for (let i = 0; i < 90; i++) frame();
+  expect(a.human).toBeNull();
+  expect(a.pos.x).toBeCloseTo(3, 0);
 });
 
 it('anybody who is led is, seen or not, and finds the floor again when the drifter is near', () => {

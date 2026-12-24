@@ -5,6 +5,7 @@ import { QUESTS } from '../game/data/quests';
 import { npcSpot } from '../game/rpg/logic';
 import { newGame, PlayerState } from '../game/rules/player-state';
 import { POIS } from '../world/pois';
+import { Fight } from './calm';
 import { SceneDirector } from './director';
 import { Story } from './story';
 import { atEnd, HOME_BY_THE_RIM as WAY, length, nearestOn, pointAt, stepWalk } from './walk';
@@ -39,7 +40,7 @@ function yard(you: { x: number; z: number }) {
   };
   const st: Story = Object.assign(Object.create(Story.prototype), {
     g, page: { held: noop, subtitle: noop, hush: noop, black: noop, closeSheet: noop, roll: noop, sheetUp: false },
-    crashes: new Map(), barks: [], queue: [], clock: 0, still: [], held: false, ending: 0, quiet: 0,
+    crashes: new Map(), barks: [], queue: [], clock: 0, still: [], held: false, ending: 0, quiet: 0, fight: new Fight(),
     walk: null, chair: false, lying: null, jimShown: false, fading: false, wantRecap: false, wantName: false,
     act: noop, say: noop, signal: noop,
   });

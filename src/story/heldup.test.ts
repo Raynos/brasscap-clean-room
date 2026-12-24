@@ -6,7 +6,7 @@ import { MISSION_SPAWNS } from '../game/data/dungeon-spawns';
 import { QUESTS } from '../game/data/quests';
 import { Mission } from '../game/mission';
 import { QuestLog } from '../game/quests/questlog';
-import { AT_YOUR_BACK, IN_THE_SADDLE, pressed } from './calm';
+import { AT_YOUR_BACK, Fight, IN_THE_SADDLE, pressed } from './calm';
 import { Story } from './story';
 
 afterEach(() => bus.clear());
@@ -23,11 +23,19 @@ describe('a scene that waits for a fight', () => {
       player: { pos: new Vector3() }, mobs: { list: foes }, horse: { mounted: false },
       rpg: { quests: { def: (id: string) => QUESTS.find((q) => q.id === id) } },
     };
-    const st = Object.assign(Object.create(Story.prototype), { g, director: { scene: null }, heldFor: 0, told: null, toldAt: 0 });
+    const st = Object.assign(Object.create(Story.prototype), { g, director: { scene: null }, fight: new Fight(), heldFor: 0, told: null, toldAt: 0 });
     st.step = (q: string) => (q === quest ? +objective : -1);
     const said: { title?: string; text: string | null }[] = [];
+    let clock = 0;
     const off = bus.on('task', (t) => void said.push({ title: t.title, text: t.text }));
-    return { g, st, said, off, run: (secs: number) => { for (let t = 0; t < secs; t += 1 / 30) st.heldUp(1 / 30); } };
+    return { g, st, said, off, run: (secs: number) => {
+      for (let t = 0; t < secs; t += 1 / 30) {
+        // (a real one: he hits you every ten seconds)
+        if ((clock += 1 / 30) > 10) (clock = 0), bus.emit('player:damaged', { amount: 1, source: 'acolyte' });
+        st.fight.update(foes, g.player.pos, 1 / 30);
+        st.heldUp(1 / 30);
+      }
+    } };
   };
   const foe = (x = 5) => ({ dead: false, aggro: true, wpos: { x, y: 0, z: 0 } });
 

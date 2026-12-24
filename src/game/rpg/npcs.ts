@@ -613,7 +613,11 @@ export class NpcActors {
         const h = this.homes.get(a);
         if (h) a.setRound(this.clearRound(roundFor(a.def.id, h.spot), h.y));
       }
-      if (!a.human) continue;
+      if (!a.human) {
+        // (their body is still on its way: whoever is led goes on all the same)
+        a.ledUnseen(dt, g);
+        continue;
+      }
       // a face filling the lens is no picture: someone the camera has backed into steps out of it
       const inLens = Math.hypot(eye.x - a.pos.x, eye.z - a.pos.z) < 1.25 && eye.y > a.pos.y - 0.3 && eye.y < a.pos.y + 2.2;
       if (a.human.root.visible === inLens) a.human.root.visible = !inLens;
