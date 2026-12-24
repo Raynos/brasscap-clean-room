@@ -6,6 +6,16 @@ import { RiderPortrait } from './rider-portrait';
 
 const frame = (): Promise<number> => new Promise((ok) => requestAnimationFrame(ok));
 
+/** The powder goes off: white, and gone in under a second. The compositor runs it, so it is smooth while the plate is being made behind it. */
+function powder(): void {
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const flash = document.createElement('div');
+  flash.style.cssText = 'position:fixed;inset:0;background:#fff6e2;pointer-events:none;z-index:40;opacity:0;will-change:opacity';
+  document.body.append(flash);
+  const gone = flash.animate([{ opacity: still ? 0.25 : 0.92 }, { opacity: still ? 0.2 : 0.7, offset: 0.35 }, { opacity: 0 }], { duration: 900, easing: 'ease-out' });
+  gone.onfinish = gone.oncancel = () => flash.remove();
+}
+
 /** Hold still. Null when it did not come out (no canvas to read, or nothing on it). */
 export async function photograph(g: Game): Promise<string | null> {
   const box = document.createElement('div');
@@ -14,6 +24,9 @@ export async function photograph(g: Game): Promise<string | null> {
   canvas.style.cssText = 'width:264px;height:336px';
   box.append(canvas);
   document.body.append(box);
+  powder();
+  await frame();
+  await frame();
   const sheet = new RiderPortrait(g, canvas);
   try {
     // (its size is told it by the page, and a coat may still be on its way to it)
