@@ -30,13 +30,13 @@ const DOWN = 0.95;
 const SEEN = 95;
 const ANKLE = new THREE.Vector3(...STEED.ankle);
 
-/** What she says (story/script.ts 104): before it, the first time and after; and how it went. */
+/** What she says (story/script.ts 106): before it, the first time and after; and how it went. */
 const WORDS = {
-  first: '104.01',
-  again: '104.02',
-  beaten: ['104.11', '104.12'],
-  won: ['104.21', '104.22'],
-  near: '104.23',
+  first: '106.01',
+  again: '106.02',
+  beaten: ['106.11', '106.12'],
+  won: ['106.21', '106.22'],
+  near: '106.23',
 } as const;
 
 type State = 'home' | 'line' | 'race' | 'stand' | 'back' | 'down';

@@ -40,10 +40,11 @@ const noise = (k: any, o = 0) => mx_noise_float(P.mul(k).add(o));
 
 const handles = () => ({ uTint: uniform(new THREE.Color(1, 1, 1)), uOpacity: uniform(1), uFlash: uniform(0), uFlashCol: uniform(new THREE.Color(3, 1.9, 1.1)), uEmissive: uniform(new THREE.Color(0, 0, 0)) });
 
+const NONE = float(0);
 function base(o: any = {}): any {
   const m = new THREE.MeshStandardNodeMaterial();
   m.side = o.side ?? THREE.FrontSide;
-  m.metalnessNode = float(0);
+  m.metalnessNode = NONE;
   m.uniforms = handles();
   return m;
 }
@@ -70,6 +71,30 @@ let made: Record<string, any> = {};
 const once = (k: string, f: () => any) => {
   const m = made[k] ??= f();
   m.userData.kept = true;
+  return m;
+};
+
+/** Three knows a program by the nodes it was made of: with nodes of its own every lantern's glass was written out anew, half a
+ *  second on a phone, in the frame that first showed it. Here all of a kind have the first one's nodes, and those read the numbers,
+ *  colours and pictures (`uniforms`) of whichever is being drawn. */
+const written = new Map<string, any>();
+const PARTS = ['normalNode', 'colorNode', 'opacityNode', 'roughnessNode', 'emissiveNode'] as const;
+const ofDrawn = (node: any, name: string): any => node.onObjectUpdate((f: any) => f.object?.material?.uniforms?.[name]?.value);
+const alike = (kind: string, m: any, has: Record<string, any>, write: (m: any, u: any) => void): any => {
+  let nodes = written.get(kind);
+  if (!nodes) {
+    const u: any = {};
+    for (const [k, v] of Object.entries(has)) {
+      if (v?.isTexture) (u[k] = ofDrawn(texture(v, uv()), k)).mergeable = false; // (two may have the same picture just now)
+      else u[k] = ofDrawn(uniform(v?.clone ? v.clone() : v), k);
+    }
+    const first: any = {};
+    write(first, u);
+    written.set(kind, (nodes = first));
+  }
+  for (const n of PARTS) if (nodes[n]) m[n] = nodes[n];
+  m.uniforms = { ...m.uniforms };
+  for (const [k, value] of Object.entries(has)) m.uniforms[k] = { value };
   return m;
 };
 
@@ -132,11 +157,10 @@ export const hemp = (): any =>
   });
 
 /** Iron, steel, silver and brass by their paint and gloss: dark in themselves, and what they mirror on top. */
-export const metal = (o: { scale?: number; own?: boolean } = {}): any => {
-  const make = () => {
-    const m = base();
+export const metal = (o: { scale?: number; own?: boolean; /** What else shines on it, and the name of the kind that makes. */ lit?: { kind: string; by: () => any } } = {}): any => {
+  const write = (m: any, u: any) => {
     const c = vertexColor();
-    const k = uniform(o.scale ?? 1);
+    const k = u.uScale;
     const pit = noise(k.mul(260)).mul(0.6).add(noise(k.mul(640), 9).mul(0.4));
     const stain = smoothstep(0.05, 0.6, noise(k.mul(48), 5).add(pit.mul(0.3)));
     m.normalNode = relief(pit.mul(float(0.00035).div(k)).mul(near).mul(float(1.15).sub(c.a)));
@@ -145,10 +169,18 @@ export const metal = (o: { scale?: number; own?: boolean } = {}): any => {
     m.colorNode = vec4(col.mul(0.62), 1);
     m.roughnessNode = rough;
     const spec = mix(c.rgb, vec3(0.6), 0.25).mul(2.1);
-    m.emissiveNode = mirror(rough).mul(spec).mul(c.a.mul(0.9).add(0.25)).add(m.uniforms.uEmissive);
-    return m;
+    m.emissiveNode = mirror(rough).mul(spec).mul(c.a.mul(0.9).add(0.25)).add(u.uEmissive);
+    if (o.lit) m.emissiveNode = m.emissiveNode.add(o.lit.by());
   };
-  return o.own ? make() : once(`metal${o.scale ?? 1}`, make);
+  const has = { uScale: o.scale ?? 1, uEmissive: new THREE.Color(0, 0, 0) };
+  if (o.own) {
+    const m = base();
+    m.uniforms.uScale = uniform(has.uScale);
+    write(m, m.uniforms);
+    return m;
+  }
+  const kind = `metal${o.lit?.kind ?? ''}`;
+  return once(`${kind}${o.scale ?? 1}`, () => alike(kind, base(), has, write));
 };
 
 /** Hard glazed things: enamel, china, ivory, a card's face; gloss from alpha. */
@@ -167,16 +199,15 @@ export const glaze = (): any =>
 
 /** Paper with something written on it (a canvas the scene draws). */
 export const paper = (map: THREE.Texture, o: { rough?: number; /** How white: a card in the low sun is not a lamp. */ white?: number } = {}): any => {
-  const m = base({ side: THREE.DoubleSide });
-  const t = texture(map, uv());
-  const ink = pow(t.rgb, vec3(2.2)).mul(uniform(o.white ?? 1));
+  return alike(`paper ${map.colorSpace}`, base({ side: THREE.DoubleSide }), { uSheet: map, uWhite: o.white ?? 1, uRough: o.rough ?? 0.93 }, (m, u) => {
+  const ink = pow(u.uSheet.rgb, vec3(2.2)).mul(u.uWhite);
   const fib = noise(300).mul(0.5).add(noise(900, 3).mul(0.5));
   m.normalNode = relief(fib.mul(0.00022).mul(near));
   const col = ink.mul(fib.mul(0.08).add(1));
   m.colorNode = vec4(col, 1);
-  m.roughnessNode = uniform(o.rough ?? 0.93);
+  m.roughnessNode = u.uRough;
   m.emissiveNode = fill(col, 0.12);
-  return m;
+  });
 };
 
 /** Glass: thin, with the room in it. Drawn over what is behind. */
@@ -185,26 +216,25 @@ export const glass = (tint = 0xbfd0c8, k = 1): any => {
   m.transparent = true;
   m.depthWrite = false;
   m.side = THREE.DoubleSide;
-  const c = uniform(new THREE.Color(tint));
+  return alike('glass', m, { uGlass: new THREE.Color(tint), uMuch: k }, (m, u) => {
+  const c = u.uGlass;
   const edge = pow(float(1).sub(abs(dot(normalView, positionViewDirection))), 2.2);
   m.colorNode = vec4(c.mul(0.16).add(mirror(float(0.12)).mul(1.6)).add(room.warm.mul(edge).mul(0.18)).add(room.cool.mul(edge).mul(0.5)), 1);
-  m.opacityNode = clamp(edge.mul(0.62).add(0.07).add(dot(mirror(float(0.12)), vec3(0.4))), 0, 0.92).mul(uniform(k));
-  return m;
+  m.opacityNode = clamp(edge.mul(0.62).add(0.07).add(dot(mirror(float(0.12)), vec3(0.4))), 0, 0.92).mul(u.uMuch);
+  });
 };
 
 /** Something that burns: `heat` over 1 blooms. */
 export const ember = (color: number, heat = 3): any => {
   const m = new THREE.MeshBasicNodeMaterial();
-  const c = uniform(new THREE.Color(color).multiplyScalar(heat));
-  m.uniforms = { uHeat: uniform(1) };
-  m.colorNode = vec4(c.mul(m.uniforms.uHeat), 1);
-  return m;
+  return alike('ember', m, { uGlow: new THREE.Color(color).multiplyScalar(heat), uHeat: 1 }, (m, u) => {
+    m.colorNode = vec4(u.uGlow.mul(u.uHeat), 1);
+  });
 };
 
 /** A bed of coals and the flames over it, on a plane whose uv runs 0..1 up it. */
 export const fire = (heat = 3): any => {
-  const m = new THREE.MeshBasicNodeMaterial();
-  m.uniforms = { uHeat: uniform(1) };
+  return alike('fire', new THREE.MeshBasicNodeMaterial(), { uHot: heat, uHeat: 1 }, (m, u) => {
   const p = uv();
   const t = air.time;
   const n1 = mx_noise_float(vec3(p.x.mul(5), p.y.mul(3).sub(t.mul(2.6)), t.mul(0.7)));
@@ -212,8 +242,8 @@ export const fire = (heat = 3): any => {
   const tongue = n1.mul(0.6).add(n2.mul(0.4)).mul(0.5).add(0.5);
   const h = clamp(float(1.12).sub(p.y).add(tongue.sub(0.5).mul(1.1)), 0, 1.4);
   const col = mix(mix(vec3(0.35, 0.03, 0.005), vec3(1.0, 0.26, 0.03), smoothstep(0.25, 0.65, h)), vec3(1.0, 0.66, 0.24), smoothstep(0.68, 1.15, h));
-  m.colorNode = vec4(col.mul(uniform(heat)).mul(m.uniforms.uHeat).mul(tongue.mul(0.5).add(0.75)), 1);
-  return m;
+  m.colorNode = vec4(col.mul(u.uHot).mul(u.uHeat).mul(tongue.mul(0.5).add(0.75)), 1);
+  });
 };
 
 /** One flame: a teardrop of light, standing on its own billboard. `lean` bends it sideways (uniform on the material). */
@@ -223,17 +253,17 @@ export const flame = (heat = 4): any => {
   m.depthWrite = false;
   m.blending = THREE.AdditiveBlending;
   m.side = THREE.DoubleSide;
-  m.uniforms = { uLean: uniform(0), uHeat: uniform(1), uSeed: uniform(0) };
+  return alike('flame', m, { uLean: 0, uHeat: 1, uSeed: 0, uHot: heat }, (m, u) => {
   const p = uv();
-  const t = air.time.add(m.uniforms.uSeed);
-  const sway = m.uniforms.uLean.mul(p.y).mul(p.y).add(mx_noise_float(vec3(p.y.mul(2.4).sub(t.mul(2.2)), t.mul(0.8), 1)).mul(0.07).mul(p.y));
+  const t = air.time.add(u.uSeed);
+  const sway = u.uLean.mul(p.y).mul(p.y).add(mx_noise_float(vec3(p.y.mul(2.4).sub(t.mul(2.2)), t.mul(0.8), 1)).mul(0.07).mul(p.y));
   const x = p.x.sub(0.5).sub(sway).mul(2);
   const w = p.y.mul(3.6).clamp(0, 1).sqrt().mul(float(1).sub(p.y).clamp(0, 1).pow(0.8)).mul(0.42).add(0.001);
   const d = abs(x).div(w);
   const body = smoothstep(1, 0.25, d);
   const core = smoothstep(0.75, 0, d).mul(smoothstep(0.75, 0.1, p.y));
   const col = mix(vec3(1.0, 0.36, 0.06), vec3(1.0, 0.8, 0.42), core);
-  m.colorNode = vec4(col.mul(uniform(heat)).mul(m.uniforms.uHeat).mul(body), 1);
+  m.colorNode = vec4(col.mul(u.uHot).mul(u.uHeat).mul(body), 1);
   m.opacityNode = body;
-  return m;
+  });
 };

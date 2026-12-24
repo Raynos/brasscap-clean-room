@@ -153,7 +153,7 @@ describe("June's line on the ranch", () => {
     expect(gap).toBeLessThan(4.2);
     expect(Math.hypot(mare.pos.x - 413, mare.pos.z - 262)).toBeLessThan(2.4);
     expect(june.free, 'nobody chats to a rider in a race').toBe(false);
-    expect(said).toEqual(['104.01']);
+    expect(said).toEqual(['106.01']);
     her.go();
     mare.horse.letGo();
     const marks = gateMarks(loop, GATES);
@@ -177,13 +177,13 @@ describe("June's line on the ranch", () => {
     expect(end.won, 'a canter does not beat her').toBe(false);
     expect(end.secs).toBeGreaterThan(0.5);
     for (let i = 0; i < 120; i++) tick(0, false);
-    expect(said[1]).toMatch(/^104\.2/);
+    expect(said[1]).toMatch(/^106\.2/);
     // another go at once, called off in the middle of it: she is at the line again, and then home
     for (let i = 0; i < 90; i++) tick(0, false);
     expect(her.begin(true)).toBe(true);
     for (let s = 0; s < START; s += 1 / 60) tick(2.3, false);
     expect(Math.hypot(hips.x - 413, hips.z - 262)).toBeLessThan(2.6);
-    expect(said.at(-1)).toBe('104.02');
+    expect(said.at(-1)).toBe('106.02');
     her.go();
     mare.horse.letGo();
     for (let i = 0; i < 180; i++) tick(2.3, false);
