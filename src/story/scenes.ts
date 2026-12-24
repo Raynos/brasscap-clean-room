@@ -276,7 +276,8 @@ export const SCENES: readonly SceneDef[] = [
     length: HOMECOMING.end,
     shots: [
       { t: 0, frame: ['you'], laid: { in: 'world', from: [226.8, 254.5, 115.7], look: [228.2, 251.4, 92], to: [227.4, 253.0, 114.2], lookTo: [228.4, 251.2, 90], sway: 0.004 }, fov: 48, tall: { fov: 66 } },
-      { t: HOMECOMING.among, frame: ['you'], laid: { in: 'world', from: [226.0, 251.5, 104.4], look: [229.4, 251.1, 97.8], to: [225.6, 251.5, 101.6], lookTo: [229.4, 251.1, 97.4], ease: 'even', sway: 0.005 }, fov: 40, tall: { fov: 56 } },
+      // (over the hats of the ring, down on the two pairs and the fiddler: from among them it ended on somebody's back)
+      { t: HOMECOMING.among, frame: ['you'], laid: { in: 'world', from: [226.7, 254.2, 107.4], look: [229.2, 250.9, 98.2], to: [227.3, 253.4, 104.9], lookTo: [229.4, 251, 97.6], ease: 'both', sway: 0.004 }, fov: 42, tall: { fov: 58 } },
     ],
   },
   // and when they have walked through it: the names, over the street from the roofs (sets/credits.ts)
