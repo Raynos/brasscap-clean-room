@@ -262,8 +262,9 @@ export const SCENES: readonly SceneDef[] = [
       // the last line in the book; and whose it is
       { t: COUNT.more - 0.1, frame: ['book'], laid: { in: 'page', from: [-0.03, -0.005, -0.34], look: [-0.05, -0.02, 0], to: [-0.045, -0.045, -0.26], lookTo: [-0.055, -0.052, 0], sway: 0.002 }, fov: 32, focus: 'book', open: 0.12, tall: { fov: 46 } },
       { t: COUNT.you, frame: ['you+1.5'], laid: { in: 'halt', from: [-5.95, 2.79, 2.05], look: [-4.8, 2.76, 2.7], to: [-5.76, 2.79, 2.16], sway: 0.003 }, fov: 21, focus: 'you+1.6', open: 1, tall: { fov: 27 } },
-      // nothing at all; then up over the edge of the mesa, from where the Halt lies below it: and there is the town
-      { t: COUNT.length + COUNT.face + COUNT.nothing - 0.2, frame: ['train'], laid: { in: 'world', from: [246, 239, 206], look: [234, 246, 120], to: [236, 264, 159], lookTo: [228, 251, 82], ease: 'both' }, fov: 44, tall: { fov: 58 } },
+      // nothing at all; then up over the edge of the mesa, from where the Halt lies below it, over the last roofs, and there
+      // is the street with everybody home: the lens stands over it where the walk down it begins (sets/homecoming.ts)
+      { t: COUNT.length + COUNT.face + COUNT.nothing - 0.2, frame: ['train'], laid: { in: 'world', from: [246, 239, 206], look: [234, 246, 120], by: [239, 277, 172], to: [225.8, 262, 130], lookTo: [228.6, 251, 86], ease: 'both' }, fov: 44, tall: { fov: 58 } },
     ],
     lines: [{ t: COUNT.sam + COUNT.samHere, id: '13.46' }, { t: COUNT.more, id: '13.50' }, { t: COUNT.length + 0.1, id: '13.51' }],
     events: [{ t: 0, do: 'hush' }, { t: 0, do: 'roll' }, { t: COUNT.length + COUNT.face, do: 'nothing' }, { t: COUNT.length + COUNT.face + COUNT.nothing, do: 'here' }, { t: COUNT.length + COUNT.face + COUNT.nothing + 0.3, do: 'whistle' }],

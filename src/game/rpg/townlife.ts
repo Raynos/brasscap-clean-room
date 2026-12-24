@@ -261,7 +261,7 @@ export class TownLife {
     const p = g.player.pos;
     lookFrom(g.gfx.camera);
     const fighting = (g.mobs?.inCombat ?? 0) > 0;
-    const inTown = Math.abs(p.y - TOWN.y) < 30 && Math.hypot(p.x - TOWN.x, p.z - TOWN.z) < TOWN.r;
+    const inTown = this.watched || Math.abs(p.y - TOWN.y) < 30 && Math.hypot(p.x - TOWN.x, p.z - TOWN.z) < TOWN.r;
     this.alarm.tick(dt, fighting && inTown ? p : undefined);
     const alarm = inTown && this.alarm.remaining ? this.alarm : undefined;
     this.workers ??= roomStaff();
@@ -281,6 +281,8 @@ export class TownLife {
 
   // ------------------------------------------------------------------ townsfolk
 
+  /** A scene looks at the street while the drifter is somewhere else (story/sets/count.ts). */
+  watched = false;
   private ducks = 0;
   private frame = 0;
   /** Those with a place at the Halt or on Boot Hill: no doors there, so from a fight they get down where they are. A scene there brings its own people. */
@@ -333,7 +335,7 @@ export class TownLife {
 
   /** The seconds one who is out thinks and moves for in this frame, under 0 when it is not their turn (chars/pace.ts). */
   private turnOf(f: Folk, dt: number, now = false): number {
-    const p = this.game.player.pos;
+    const p = this.watched ? this.game.gfx.camera.position : this.game.player.pos;
     return turn(f, dt, Math.hypot(p.x - f.pos.x, p.z - f.pos.z), f.seed, f.human!.root, f.pos, now);
   }
 

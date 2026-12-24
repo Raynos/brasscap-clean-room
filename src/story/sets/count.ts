@@ -209,6 +209,8 @@ export class CountSet extends SceneSet {
   }
   private readonly gone = new Set<THREE.Object3D>();
   private built = false;
+  /** Seconds until some of them are on their way from door to door. */
+  private goers = 0;
   private dawn!: ReturnType<CountSet['lamp']>;
 
   /** A place on the line, `s` along it. */
@@ -347,7 +349,15 @@ export class CountSet extends SceneSet {
     if (!this.built && t >= length + COUNT.face + 0.4) {
       this.built = true;
       g.townStage?.cut(4, ['street']);
+      // (and the people in it, though the drifter is still down here)
+      const { town } = g.rpg;
+      if (town) {
+        town.watched = true;
+        this.after(() => (town.watched = false));
+        this.goers = 0.6;
+      }
     }
+    if (this.goers > 0 && (this.goers -= dt) <= 0) g.rpg.town.peopled(7);
     this.stand(this.spaces.get('halt')!, [YOU.x, DECK, YOU.z], YOU.yaw);
     // (not the face of the fights: the brow lets go, a breath, the word, and after it what comes up into the eyes by itself)
     if (mine) {
