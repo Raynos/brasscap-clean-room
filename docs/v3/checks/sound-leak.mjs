@@ -62,8 +62,9 @@ try {
     await sleep(k === 'nothing' ? 500 : 5000);
     const now = await count(), js = now.js.n - was.js.n, has = now.has - was.has;
     const leaks = Math.max(js, has) > Math.max(8, times / 10);
-    if (leaks) bad++;
-    console.log(`${leaks ? 'LEAKS' : 'ok   '} ${k} x ${times}: ${js >= 0 ? '+' : ''}${js} held by the script, ${has >= 0 ? '+' : ''}${has} in the browser; voices ${now.stats.voices}, loops ${now.stats.loops}, music ${now.stats.music}${leaks ? '\n        ' + JSON.stringify(Object.fromEntries(Object.entries(now.kinds).map(([w, n]) => [w, n - (was.kinds[w] ?? 0)]).filter(([, n]) => n))) + '\n        ' + Object.entries(now.js.m).map(([w, n]) => [w, n - (was.js.m[w] ?? 0)]).filter(([, n]) => n > 2).sort((x, y) => y[1] - x[1]).slice(0, 7).map(([w, n]) => `${n} ${w}`).join('\n        ') : ''}`);
+    // (`decode` is not ours: it says why src/audio/decode.ts keeps one context. Chrome kept all of a hundred on 24 Dec 2026)
+    if (leaks && k !== 'decode') bad++;
+    console.log(`${!leaks ? 'ok   ' : k === 'decode' ? 'known' : 'LEAKS'} ${k} x ${times}: ${js >= 0 ? '+' : ''}${js} held by the script, ${has >= 0 ? '+' : ''}${has} in the browser; voices ${now.stats.voices}, loops ${now.stats.loops}, music ${now.stats.music}${leaks ? '\n        ' + JSON.stringify(Object.fromEntries(Object.entries(now.kinds).map(([w, n]) => [w, n - (was.kinds[w] ?? 0)]).filter(([, n]) => n))) + '\n        ' + Object.entries(now.js.m).map(([w, n]) => [w, n - (was.js.m[w] ?? 0)]).filter(([, n]) => n > 2).sort((x, y) => y[1] - x[1]).slice(0, 7).map(([w, n]) => `${n} ${w}`).join('\n        ') : ''}`);
     was = now;
   }
   const oops = await P.eval('window.__oops ?? ""');
