@@ -1,15 +1,16 @@
 // The frame-rate governor, as rules. A machine that cannot hold the frame rate
 // at full sharpness gets a slightly softer picture rather than a slow one: the
 // render scale steps down when frames run long for a while, and climbs back,
-// more carefully. It aims at the screen's own rate, up to 120 a second. A softer
-// picture only helps where the graphics chip is behind, so it steps down only
-// then, and takes a step back that turned out to gain nothing. No three.js, no DOM.
+// more carefully. It wants the screen's own rate, or 75 a second where the screen
+// is faster: past that, sharpness is worth more. A softer picture only helps where
+// the graphics chip is behind, so it steps down only then, and takes a step back
+// that turned out to gain nothing. No three.js, no DOM.
 
 /** What a kind of machine may give up. */
 export interface Room {
   /** Shares of the full size, sharpest first. */
   scales: readonly number[];
-  /** The softest (which of `scales`) for a frame rate that is short of the screen's own but not poor. */
+  /** The softest (which of `scales`) for a frame rate that is not good enough but not poor. */
   mild: number;
 }
 /** A phone's whole picture is drawn smaller. */
@@ -20,8 +21,11 @@ export const DESK: Room = { scales: [1, 0.85, 0.72], mild: 1 };
 export const GOV = {
   /** Seconds of frames judged at a time. */
   window: 1.5,
-  /** The shortest frame asked for, ms: 120 a second. */
-  best: 1000 / 120,
+  /**
+   * The longest frame that is still good enough, ms, however fast the screen: 75 a second. Sharp at 90
+   * is worth more than soft at 120, so a fast screen's own rate is not chased.
+   */
+  fine: 1000 / 75,
   /** Typical frame, in frames of the screen, over which it is too slow. */
   over: 1.1,
   /** Typical frame, ms, over which every step is worth it (under some 54 a second). */
@@ -32,8 +36,9 @@ export const GOV = {
   slowRuns: 2,
   /** A step down must take this share off the frame to have been worth it. */
   gain: 0.05,
-  /** Windows without a step after steps that did nothing (a minute). */
+  /** Windows without a step after steps that did nothing (a minute); twice as many after each such. */
   barred: 40,
+  barredMost: 640,
   /**
    * Good windows before a try sharper. A screen's frames come no faster than it shows them, so they
    * never say there is room to spare: it has to be tried. Twice as many after each try that failed.
@@ -51,6 +56,8 @@ export interface GovState {
   good: number;
   wait: number;
   barred: number;
+  /** How long the next such rest is. */
+  bar: number;
   /** Windows since a step sharper that is still on trial; -1: none. */
   tried: number;
   /** Where a run of steps down that has shown no gain yet began, and its frame then. */
@@ -60,7 +67,7 @@ export interface GovState {
 /** `scale`: what the page starts at (less after the graphics chip was taken away). */
 export const govStart = (room: Room, scale = 1): GovState => {
   const i = room.scales.findIndex((s) => s <= scale + 1e-6);
-  return { at: i < 0 ? room.scales.length - 1 : i, slow: 0, good: 0, wait: GOV.wait, barred: 0, tried: -1, from: null };
+  return { at: i < 0 ? room.scales.length - 1 : i, slow: 0, good: 0, wait: GOV.wait, barred: 0, bar: GOV.barred, tried: -1, from: null };
 };
 
 /** One window: its typical frame and the page's own work in one, and the screen's own frame, ms. */
@@ -72,7 +79,7 @@ export interface Window {
 
 /** One window in; the state after it. */
 export function govern(s: GovState, { ms, script, screen }: Window, room: Room): GovState {
-  const enough = Math.max(GOV.best, screen) * GOV.over;
+  const enough = Math.max(GOV.fine, screen * GOV.over);
   const n: GovState = { ...s, barred: Math.max(0, s.barred - 1), tried: s.tried < 0 || s.tried >= GOV.trial ? -1 : s.tried + 1 };
   if (ms <= enough) {
     n.from = null;
@@ -81,18 +88,21 @@ export function govern(s: GovState, { ms, script, screen }: Window, room: Room):
     return n.at > 0 && n.good >= n.wait ? { ...n, at: n.at - 1, good: 0, tried: 0 } : n;
   }
   n.good = 0;
-  if (n.from && ms <= n.from.ms * (1 - GOV.gain)) n.from = null; // (it helped)
+  if (n.from && ms <= n.from.ms * (1 - GOV.gain)) {
+    n.from = null; // (it helped)
+    n.bar = GOV.barred;
+  }
   if (script >= ms * GOV.script) {
     // the script is behind: nothing given up here would come back as speed, nor is any of it needed
     n.slow = 0;
-    if (n.from) return { ...n, at: n.from.at, from: null, barred: GOV.barred };
+    if (n.from) return { ...n, at: n.from.at, from: null, barred: n.bar, bar: Math.min(GOV.barredMost, n.bar * 2) };
     return n;
   }
   if (n.barred || ++n.slow < GOV.slowRuns) return n;
   n.slow = 0;
   if (n.tried >= 0) return { ...n, at: n.at + 1, tried: -1, wait: Math.min(GOV.waitMost, n.wait * 2) };
   if (n.at < (ms > GOV.poor ? room.scales.length - 1 : room.mild)) return { ...n, at: n.at + 1, from: n.from ?? { at: n.at, ms } };
-  return n.from ? { ...n, at: n.from.at, from: null, barred: GOV.barred } : n;
+  return n.from ? { ...n, at: n.from.at, from: null, barred: n.bar, bar: Math.min(GOV.barredMost, n.bar * 2) } : n;
 }
 
 /** The typical one of a window: the mean without the longest tenth, so a hitch does not count as slowness. */

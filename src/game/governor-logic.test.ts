@@ -17,7 +17,7 @@ describe.each([['a phone', PHONE], ['a desk', DESK]])('frame-rate governor: %s',
   it('leaves a machine that keeps up alone, on any screen', () => {
     expect(run(room, () => 9, 200).steps).toBe(0);
     expect(run(room, () => 6, 200, { hz: 120 }).steps).toBe(0);
-    expect(run(room, () => 6, 200, { hz: 240 }).steps).toBe(0); // (120 is enough)
+    expect(run(room, () => 6, 200, { hz: 240 }).steps).toBe(0);
   });
 
   it('steps down after two slow windows in a row, not one', () => {
@@ -43,6 +43,10 @@ describe.each([['a phone', PHONE], ['a desk', DESK]])('frame-rate governor: %s',
     const r = run(room, () => 25, 30);
     expect(r.last).toBe(0);
     expect(r.steps).toBe(room.scales.length);
+    // (and asks again ever more seldom: half an hour of it)
+    const long = run(room, () => 25, 1200);
+    expect(long.at.filter((a) => a > 0).length).toBeLessThan(60);
+    expect(long.steps).toBeLessThanOrEqual(5 * room.scales.length);
   });
 
   it('climbs back at 60 a second, where no frame ever says there is room', () => {
@@ -57,9 +61,17 @@ describe.each([['a phone', PHONE], ['a desk', DESK]])('frame-rate governor: %s',
     expect(r.s.wait).toBe(GOV.waitMost);
   });
 
-  it('goes only a little softer for the rate of a fast screen', () => {
-    expect(run(room, (at) => 11 - at * 3, 12, { hz: 120 }).last).toBe(1);
-    expect(run(room, (at) => 16 - at * 1.5, 12, { hz: 120 }).softest).toBe(room.mild);
+  it('stays sharp at 90 on a fast screen: it does not chase 120', () => {
+    expect(run(room, (at) => 11 - at * 3, 1200, { hz: 120 }).steps).toBe(0);
+    expect(run(room, () => 13, 1200, { hz: 120 }).steps).toBe(0); // (77)
+  });
+
+  it('goes only a little softer under 75 on a fast screen, and stays there but for a rare try', () => {
+    const r = run(room, (at) => 15 - at * 3, 1200, { hz: 120 });
+    expect(r.softest).toBe(1);
+    expect(r.steps).toBeLessThan(16);
+    expect(r.at.filter((a) => a === 0).length).toBeLessThan(40); // (of half an hour's 1200 windows)
+    expect(run(room, (at) => 17 - at * 1.2, 12, { hz: 120 }).softest).toBe(room.mild);
   });
 
   it('starts softer after the chip was taken away', () => {

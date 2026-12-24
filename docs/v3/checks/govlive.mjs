@@ -1,14 +1,24 @@
 // The frame-rate governor at a desk, live and at the screen's own rate: a dummy pass keeps the graphics
 // chip busy until frames are missed; the governor must soften the scene, hold there, and sharpen again
 // once the dummy is gone. Then a slow script, for which it must do nothing.
-//   JUDGE_URL=http://127.0.0.1:5341/ node docs/v3/checks/govlive.mjs [--part=chip|long|script] [--screen=phone]
+//   JUDGE_URL=http://127.0.0.1:5341/ node docs/v3/checks/govlive.mjs [--part=chip|long|script|steps] [--screen=phone] [--hz=120 [--fps=90]]
 // long: the chip stays busy for a minute and a half, to see how often it tries to sharpen in vain
+// steps: the size changed by hand, chip free, and the frames about each change.
+// --hz=120: a screen of 120 a second. The browser runs free, and the page's frames are let through only at
+// that screen's own beats: a frame that is late waits for the next, as on the real thing, and no more than
+// two are under way at once (left alone, the page waited for the chip inside its own script). With --fps the
+// dummy is raised until the page runs at about that many a second, and is then left alone for 80 s.
 import { launch, load, sleep } from './lib/chrome.mjs';
 const part = process.argv.find((a) => a.startsWith('--part='))?.slice(7) ?? 'chip';
 const screen = process.argv.find((a) => a.startsWith('--screen='))?.slice(9) ?? 'mac';
-const B = await launch();
+const HZ = Number(process.argv.find((a) => a.startsWith('--hz='))?.slice(5) ?? 0);
+const FPS = Number(process.argv.find((a) => a.startsWith('--fps='))?.slice(6) ?? 0);
+const BEAT = HZ ? `(() => { const raf = requestAnimationFrame.bind(window), beat = ${1000 / HZ}; let queue = [], asked = false, shown = 0, busy = 0;
+  const look = (t) => { const now = performance.now(), slot = Math.floor(now / beat); if (slot <= shown || busy > 1) return raf(look); shown = slot; asked = false; const q = queue; queue = []; for (const f of q) f(slot * beat); const dev = window.__bc?.game?.gfx?.renderer?.backend?.device; if (dev) { busy++; dev.queue.onSubmittedWorkDone().finally(() => busy--); } };
+  window.requestAnimationFrame = (f) => { queue.push(f); if (!asked) { asked = true; raf(look); } return queue.length; }; })();` : '';
+const B = await launch(HZ ? { flags: ['--disable-gpu-vsync', '--disable-frame-rate-limit'] } : {});
 try {
-  const P = await B.page({ screen, clock: false });
+  const P = await B.page({ screen, clock: false, before: BEAT });
   await P.open('play&gov&opening=none&lvl=8', { hold: false, frames: 30 });
   await P.eval(`(() => {
     const g = __bc.game;
@@ -34,7 +44,27 @@ try {
   if (screen === 'phone') for (const type of ['touchStart', 'touchEnd']) await P.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchStart' ? [{ x: 200, y: 300 }] : [] });
   await sleep(9000);
   await say('as it is');
-  if (part === 'chip') {
+  if (part === 'steps') {
+    await P.eval('__gv.player = false, 1'); // (the governor itself keeps still)
+    for (let i = 0; i < 12; i++) {
+      const to = [0.85, 0.72, 0.85, 1][i % 4];
+      const r = JSON.parse(await P.eval(`new Promise((done) => { __gaps.length = 0; setTimeout(() => { const n = __gaps.length, t = performance.now(); __bc.game.gfx.resScale = ${to}; __bc.game.gfx.resize(); const took = performance.now() - t; setTimeout(() => done(JSON.stringify({ took, before: Math.max(...__gaps.slice(0, n)), after: __gaps.slice(n, n + 6), rest: Math.max(...__gaps.slice(n + 6)) })), 1200); }, 1200); })`));
+      console.log(`to ${to}: resize ${r.took.toFixed(1)} ms; longest before ${r.before.toFixed(0)}, the six after ${r.after.map((x) => x.toFixed(0)).join(' ')}, longest later ${r.rest.toFixed(0)}`);
+    }
+  } else if (FPS) {
+    // (up to that rate while the governor looks away, then its turn)
+    await P.eval('__gv.player = false, 1');
+    let burn = 1000;
+    for (let i = 0; i < 14; i++) {
+      await P.eval(`__burn = ${Math.round(burn)}, __gaps.length = 0, 1`);
+      await sleep(1500);
+      const now = 1000 / (await say(`burn ${Math.round(burn)}`)).mean;
+      if (Math.abs(now - FPS) < 4) break;
+      burn *= now > FPS ? 1.35 : 0.85;
+    }
+    await P.eval('__gv.player = true, 1');
+    for (let i = 0; i < 20; i++) { await sleep(4000); await say(`left at ${FPS}, ${4 * (i + 1)} s`); }
+  } else if (part === 'chip') {
     let burn = 0;
     // (each amount for a second and a half: short of the two slow windows that make a step)
     for (burn = 5000; burn < 200000; burn = Math.round(burn * 1.3)) {
