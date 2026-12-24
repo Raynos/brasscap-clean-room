@@ -2668,7 +2668,13 @@ function drainMouth(d: Dresser, keep: KeepOut[], spout: V3): void {
         const y0 = -(i + 1) * RISE;
         const z = ZO + LW / 2 + 0.12;
         if (i % 2 === 0) m.rod([FX - 1.35, y0 + RISE * 1.9, z], [SX + 1.35, y0 - 0.2, z], 0.05, 0.05, 4, shade(GREY, 0.7), 0);
-        for (const x of [SX + 0.7, FX - 0.7]) m.rod([x, y0 + 0.4, ZI - LW / 2], [x, y0 + 0.9, ZI - LW / 2 - 1.6], 0.07, 0.07, 4, shade(GREY, 0.75), 0);
+        // (from a post, to where the rock is: set between two posts, some were sticks in the air)
+        for (const x of [SX + 1.35, FX - 1.35]) {
+          const z0 = ZI - LW / 2 - 0.1;
+          let into = 0.4;
+          while (into < 3 && G(x, z0 - into) < y0 + 0.4 + into * 0.3) into += 0.2;
+          if (into < 3) m.rod([x, y0 + 0.4, z0], [x, y0 + 0.4 + into * 0.3, z0 - into - 0.3], 0.07, 0.07, 4, shade(GREY, 0.75), 0);
+        }
       }
     },
     Y0,

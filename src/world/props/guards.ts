@@ -322,11 +322,11 @@ function bankStone(c: Ctx, x: number, y: number, z: number, yaw: number, w: numb
   // (past the lip the ground is the canyon's: what lies more than a man's height under the stone is not its bed)
   const bed = (a: number, o: number): number | null => seat(c, x + ux * a + uz * o, y, z + uz * a - ux * o, 1.5);
   const [up, down] = [bed(hx * 0.8, 0) ?? y, bed(-hx * 0.8, 0) ?? y];
-  const lean = Math.max(-0.75, Math.min(0.75, (up - down) / (hx * 1.6)));
+  const lean = Math.max(-1.25, Math.min(1.25, (up - down) / (hx * 1.6)));
   let gap = 0;
   for (const a of [-0.85, 0, 0.85]) for (const o of [-1, 1]) {
     const g = bed(a * hx, o * w);
-    gap = Math.max(gap, g === null ? 0.35 : y + lean * a * hx - g);
+    gap = Math.max(gap, g === null ? 0.5 : y + lean * a * hx - g);
   }
   const col = shade(mixCol(bandAt(c.mid[1] + y, 0), ROCK_TAN, r.range(0.12, 0.34)), r.range(0.86, 1.1));
   c.m.push();
@@ -334,7 +334,7 @@ function bankStone(c: Ctx, x: number, y: number, z: number, yaw: number, w: numb
   c.m.rotate(0, yaw, 0);
   c.m.rotate(-Math.atan(lean) + r.range(-0.12, 0.12), 0, r.range(-0.12, 0.12));
   c.m.scale(w * 1.18, 1, hx);
-  rock(c.m, r, 1, h, 1, col, { style: 'boulder', sink: Math.min(1.4, Math.max(0.3, (gap + 0.14) / h)) });
+  rock(c.m, r, 1, h, 1, col, { style: 'boulder', sink: Math.min(1.8, Math.max(0.3, (gap + 0.14) / h)) });
   c.m.pop();
 }
 

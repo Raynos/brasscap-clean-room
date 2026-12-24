@@ -497,11 +497,14 @@ function rubble(d: Dresser, cx: number, cz: number, r: number, n: number, seed: 
     const x = cx + Math.cos(a) * rr;
     const z = cz + Math.sin(a) * rr;
     const s = size * (0.5 + rnd(seed + i * 8.3));
+    // (on the gate's steep talus a block set at the height under its middle had half of itself in the air)
+    const y = g.heightAt(x, z);
+    const sunk = y + 0.7 * d.lie(x, z, 0, y)(0, 0, s * 0.6);
     d.place(x, z, rnd(seed + i * 6.1) * 6.28, (m) => {
       m.push().rotate((rnd(seed + i * 2.7) - 0.5) * 0.9, 0, (rnd(seed + i * 3.1) - 0.5) * 0.9);
       m.box(0, s * 0.2, 0, s * 1.5, s * 0.8, s, shade(col, 0.74 + 0.36 * rnd(seed + i * 9.9)), 0);
       m.pop();
-    });
+    }, sunk);
   }
 }
 
