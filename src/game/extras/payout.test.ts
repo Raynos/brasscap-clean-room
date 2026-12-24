@@ -10,7 +10,7 @@ import { Collect, setDoneFlag } from './collect';
 import { Containers } from './containers';
 import { payEnemyLoot } from '../payout';
 import { DUELS } from '../duel-logic';
-import { DUNGEON_SPAWNS } from '../data/dungeon-spawns';
+import { DUNGEON_SPAWNS, HOUSES_SPAWNS } from '../data/dungeon-spawns';
 import { SPAWNS } from '../data/spawns';
 
 afterEach(() => bus.clear());
@@ -114,7 +114,7 @@ it('saves one-shot and train loot, with the coin and pickup cues, but lets repea
   const once = [
     { def: { boss: true } }, { def: {}, aboard: true },
     ...DUELS.map(d => ({ def: { id: d.enemy } })),
-    ...[...SPAWNS, ...DUNGEON_SPAWNS].filter(s => s.respawn === 0 || s.unlessFlag).map(s => ({ def: {}, spawnId: s.id })),
+    ...[...SPAWNS, ...DUNGEON_SPAWNS].filter(s => (s.respawn === 0 || s.unlessFlag) && !HOUSES_SPAWNS.includes(s)).map(s => ({ def: {}, spawnId: s.id })),
   ];
   for (const m of once) payEnemyLoot(g as never, { ...m, wpos: at } as never, drops);
   expect(g.pickups.drop).not.toHaveBeenCalled();
@@ -129,4 +129,11 @@ it('saves one-shot and train loot, with the coin and pickup cues, but lets repea
   }
   expect(g.pickups.drop).toHaveBeenCalledTimes(2);
   expect(g.state.money).toBe(loaded.money);
+});
+
+it('lets the gang in the Houses drop what they carry: a flag sends them away, but until then they come back', () => {
+  expect(HOUSES_SPAWNS.filter(s => s.respawn === 0)).toEqual([]);
+  const g = world();
+  for (const s of HOUSES_SPAWNS) payEnemyLoot(g as never, { def: {}, spawnId: s.id, wpos: new Vector3() } as never, [{ id: '$', count: 10 }]);
+  expect(g.pickups.drop).toHaveBeenCalledTimes(HOUSES_SPAWNS.length);
 });
