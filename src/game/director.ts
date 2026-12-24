@@ -327,11 +327,11 @@ export class Director {
       let crossed = this.mine(pose.from, s);
       if (crossed !== (i >= FACES.length)) continue;
       // (it could not be better than what there is)
-      if (bestCost <= this.facing_.turn * 3 + (crossed ? 2 : 0)) continue;
+      if (bestCost <= this.tried.turn * 3 + (crossed ? 2 : 0)) continue;
       const seen = this.look(pose.from, pose.at, this.pose.fov, this.points(s));
       crossed ||= this.mySize(pose.from) > TALKS.me;
       const before = Math.max(seen.soon, seen.built) + seen.rockSoon;
-      const cost = (passes(seen) ? 0 : 100 - worth(seen) * 10) + before * 12 + (crossed ? 2 : 0) + this.facing_.turn * 3 + i * 0.001;
+      const cost = (passes(seen) ? 0 : 100 - worth(seen) * 10) + before * 12 + (crossed ? 2 : 0) + this.tried.turn * 3 + i * 0.001;
       if (cost < bestCost) {
         bestCost = cost;
         best = t;
@@ -369,7 +369,8 @@ export class Director {
     }
   }
 
-  private facing_ = { turn: 0, mirror: false, k: 1, up: 0 };
+  /** The place of a talk last tried (`FACES`, no further round than is good). */
+  private tried = { turn: 0, mirror: false, k: 1, up: 0 };
   /** Where the lens stands and looks for shot `s` on try `i`. */
   private place(s: Shot, i: number, p: { from: THREE.Vector3; at: THREE.Vector3 }): void {
     const subject = s.subject ?? s.from!;
@@ -380,11 +381,11 @@ export class Director {
       const f = FACES[i]!;
       const side = s.side ?? 0.2;
       // (never so far round that it is a picture of an ear)
-      this.facing_.mirror = f.mirror;
-      this.facing_.turn = Math.min(f.turn, TALKS.round - Math.abs(side) * (Math.PI / 2));
-      this.facing_.k = f.k;
-      this.facing_.up = f.up;
-      shotSpot(subject, _d, s.dist ?? 1.7, s.height ?? 0.1, side, this.facing_, _s);
+      this.tried.mirror = f.mirror;
+      this.tried.turn = Math.min(f.turn, TALKS.round - Math.abs(side) * (Math.PI / 2));
+      this.tried.k = f.k;
+      this.tried.up = f.up;
+      shotSpot(subject, _d, s.dist ?? 1.7, s.height ?? 0.1, side, this.tried, _s);
       p.from.set(_s.x, _s.y, _s.z);
       p.at.y += this.camera.aspect < 1 ? (s.aimTall ?? s.aim ?? 0) : (s.aim ?? 0);
       // (to one side of them: `edge`)
@@ -426,7 +427,7 @@ export class Director {
     p.length = 0;
     this.hand = s.facing === undefined ? 0.16 : 0.09;
     this.across = s.facing === undefined ? 3 : 5;
-    this.soon = s.facing === undefined ? JUDGE.soon : Math.fround(Math.min(JUDGE.soon, (s.dist ?? 1.7) * this.facing_.k - 0.35));
+    this.soon = s.facing === undefined ? JUDGE.soon : Math.fround(Math.min(JUDGE.soon, (s.dist ?? 1.7) * this.tried.k - 0.35));
     if (s.subject) p.push(s.subject);
     if (s.subject && s.share && s.toward) p.push(s.toward);
     // (a face is more than its middle: the brow, and the chest under it)
