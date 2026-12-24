@@ -2,10 +2,10 @@
 // named people's own kinds (or each would be a program of its own), and far off they are the wardrobe's.
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { DataTexture, Matrix4, PerspectiveCamera } from 'three';
+import { type BufferGeometry, DataTexture, Matrix4, PerspectiveCamera } from 'three';
 import { clothes, HELP, WAITING } from '../../story/passengers';
 import { floats, geometry, unpack, view, type FolkFile } from './file';
-import { Headed, headOf, HEAD_STEPS, WITH_HEADS } from './heads';
+import { Headed, headOf, HEAD_STEPS, hugging, WITH_HEADS } from './heads';
 import { fleshMaterial, hairMaterial, handles, wearMaterial } from './mats';
 import { dressed, bringTown } from './town';
 import type { Gang } from './foe';
@@ -58,6 +58,43 @@ describe('a head of their own', () => {
     };
     const theirs = keys(sam);
     for (const [n, f] of files) expect(keys(f), n).toEqual(theirs);
+  });
+
+  it('has a collar that lies on that neck', () => {
+    // how far the edge of the collar stands off the neck, in the middle of what there is all the way round
+    const off = (cloth: BufferGeometry, flesh: BufferGeometry) => {
+      const near = (g: BufferGeometry, lo: number, hi: number, best: (a: number, b: number) => number, from: number) => {
+        const v = new Array<number>(12).fill(from), P = g.attributes.position!;
+        for (const i of new Set(g.index!.array)) {
+          const x = P.getX(i), z = P.getZ(i) + 0.01, r = Math.hypot(x, z), k = Math.floor((Math.atan2(x, z) / (2 * Math.PI) + 1) * 12) % 12;
+          if (P.getY(i) > lo && P.getY(i) < hi && r < 0.1) v[k] = best(v[k]!, r);
+        }
+        return v;
+      };
+      const c = near(cloth, 1.55, 1.6, Math.min, 9), n = near(flesh, 1.55, 1.575, (a, b) => (b < 0.08 ? Math.max(a, b) : a), 0);
+      const gaps = c.map((r, i) => r - n[i]!).filter((d) => d < 1).sort((a, b) => a - b);
+      return gaps[gaps.length >> 1]!;
+    };
+    let seen = 0;
+    for (const n of WITH_HEADS) {
+      const spec = dressed(gang.info, lookOf(n), 60);
+      if (!spec.wears.includes('bodice')) continue;
+      const flesh = geometry(files.get(n)!, 'mid.flesh'), cloth = gang.geometry({ ...spec, wears: ['bodice'] }).mid;
+      const own = hugging(cloth, flesh);
+      expect(off(own, flesh), n).toBeLessThan(0.0095);
+      expect(off(own, flesh), n).toBeLessThan(off(cloth, flesh) - 0.004);
+      expect(own.index!.count).toBe(cloth.userData.cuts[0][1]);
+      for (const a in own.attributes) expect(own.attributes[a]!.array.constructor, a).toBe(cloth.attributes[a]!.array.constructor);
+      seen++;
+    }
+    expect(seen).toBeGreaterThan(5);
+  });
+
+  it('knows where its lids are, as everybody does', async () => {
+    for (const f of [await load('public/people/larkin-h.bin'), await load('public/people/sam-h.bin'), ...files.values()]) for (const eye of f.info.lids) {
+      expect(eye[0]![0] - eye[1]![0], f.info.name).toBeGreaterThan(0.004);
+      expect(eye[0]![0] - eye[1]![0], f.info.name).toBeLessThan(0.013);
+    }
   });
 
   it('can blink and say a word', () => {

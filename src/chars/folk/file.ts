@@ -115,8 +115,14 @@ export async function unpack(raw: ArrayBuffer, into?: ArrayBuffer): Promise<{ in
     else MeshoptDecoder.decodeIndexSequence(target, count, stride, source);
     from += bytes;
   }
+  if (info.lids) info.lids = metres(info.lids);
   return { info, data };
 }
+
+/** The files made before the 24th of December 2026 have their lids' heights a thousand times too small: no lid is a hundredth of a
+ * millimetre from the middle of the eye, and no lid's edge bends that sharply. */
+const metres = (lids: FolkInfo['lids']): FolkInfo['lids'] =>
+  lids.map((eye) => eye.map(([a, b, c]) => (Math.abs(c) > 1000 ? [a * 1000, b, c / 1000] : [a, b, c]) as [number, number, number]));
 
 async function got(url: string): Promise<ArrayBuffer> {
   const r = await fetch(url);

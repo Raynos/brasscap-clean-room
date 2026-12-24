@@ -249,11 +249,14 @@ export class Face {
     this.blinkT = 0;
   }
 
+  /** how much of their own face is left in whatever they feel */
+  stays = 0.35;
+
   update(dt: number): void {
     const { w, held, info } = this;
     const ease = 1 - Math.exp(-dt * 7);
     const { mood } = this;
-    const rest = none(mood) ? 1 : 0.35;
+    const rest = none(mood) ? 1 : this.stays;
     // (no lists made: this is every face near by, every frame)
     for (const k in info.rest) held[k] ??= 0;
     for (const k in mood) held[k] ??= 0;
