@@ -19,6 +19,7 @@ import {
   countPoster,
   countsFor,
   DAILY_DUNGEONS,
+  dailyOpen,
   dailyPosters,
   dayKey,
   dungeonPaidKey,
@@ -71,6 +72,13 @@ export class Daily {
   reopens(s: { camp?: string; unlessFlag?: string }): boolean {
     this.today();
     return reopensToday(s, this.flags);
+  }
+
+  /** Is the day's run of a stronghold the story has won open: do its foes stand there again? */
+  open(dungeonId: string): boolean {
+    this.today();
+    const d = DAILY_DUNGEONS.find((x) => x.id === dungeonId);
+    return !!d && dailyOpen(this.flags, d);
   }
 
   /** For the spawner: the rule over a camp's foes right now (a daily dungeon the story has cleared), or null. */

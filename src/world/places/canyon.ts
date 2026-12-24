@@ -155,7 +155,8 @@ export function buildHalt(d: Dresser, keep: KeepOut[]): void {
       bench(m, -7.6, -6.05, Math.PI / 2, DECK);
       bench(m, -7.6, 4.6, Math.PI / 2, DECK);
       crate(m, -11.3, 9.5, DECK, 0.9, 0.2);
-      crate(m, -10.2, 9.7, DECK, 0.7, -0.3);
+      // (small, and close by its neighbours: the gang's ties and the line's goods are stacked from -10.1 on)
+      crate(m, -10.45, 9.7, DECK, 0.5, 0.1);
       crate(m, -11.1, 9.6, DECK + 0.9, 0.6, 0.5);
       barrel(m, -12.4, 9.7, DECK);
       barrel(m, -12.3, 8.9, DECK);

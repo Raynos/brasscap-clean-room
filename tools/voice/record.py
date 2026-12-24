@@ -70,6 +70,8 @@ TEMPO = {"9.10": 1.15, "13.05": 1.08, "99.30": 1.05}
 # (Ada reads eight more names just as she reads the others; and a teacher calls six in a coach that hangs in the air)
 HOW |= {f"99.{n}": "low, even, slow, reading a name" for n in range(40, 47)} | {"99.47": "low, even, slow, softer, reading a name"}
 HOW |= {"99.23": "frightened, holding himself steady for the others, firm"} | {f"99.{n}": "calling out a name, frightened, holding himself steady" for n in range(24, 30)}
+HOW |= {"12.42": "easy, warm, unhurried", "12.45": "brisk, warm, every word clear"}
+HOW |= {"2.21": "low, slow, quietly amazed", "2.23": "a low hoarse call", "2.28": "low, easy, dry", "1.06": "a deep loud call", "12.10": "reading numbers off a list, exact, even"}
 LOUD = re.compile(r"\bloud\b|shout|yell|bellow|whoop|brassy|big, flat|urgent")
 
 
@@ -184,8 +186,9 @@ first_of = lambda r: f"{Path(r['ref']).stem.split('__')[0]}:{r['id'].split('_')[
 def parts(rnd, rows):
     """The lines that have not all their takes yet, PART at a time: tools/voice/queue.sh runs them till it says there are none."""
     out, seed = OUT / f"drama-{rnd}", int(rnd) * 10 + 1
-    # (small talk and the rooms: two takes; the ending: four)
-    takes = lambda r: 4 if (n := int(r["id"].split("_")[0])) == 99 else 2 if n > 70 else TAKES["drama"]
+    # (the ending: four takes; whoever is wanted first: three; the others two, and what fails is said again)
+    early = {ref(w)[0].name for w in FIRST}
+    takes = lambda r: 4 if r["id"].startswith("99_") else TAKES["drama"] if Path(r["ref"]).name in early else 2
     left = [r for r in rows if not all((out / f"{r['id']}__t{seed + t}.wav").exists() for t in range(takes(r)))]
     if not left:
         print("QUEUE EMPTY")
@@ -223,7 +226,7 @@ def norm(s):
     s = re.sub(r"\$(\d+)", r"\1 dollars", s)
     s = re.sub(r"[-–—:]", " ", s)
     s = re.sub(r"\d+", lambda m: f" {words(int(m.group()))} ", s)
-    return " ".join(SAME.get(w, w) for w in re.sub(r"[^a-z0-9 ]", "", s).replace("a round", "around").split()).split()
+    return " ".join(SAME.get(w, w) for w in re.sub(r"[^a-z0-9 ]", "", s).replace("a round", "around").replace("mags as whiskey", "magss whiskey").split()).split()
 
 
 def errors(a, b):

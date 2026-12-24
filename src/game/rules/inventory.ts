@@ -66,6 +66,8 @@ const roomless = (id: string): boolean => {
   const d = getDef(id);
   return d?.type === 'item' && (d.kind === 'quest' || d.kind === 'collectible' || ASKED.has(id));
 };
+/** An ordinary thing, that has a slot of its own (and that no job asks for). */
+export const takesRoom = (id: string): boolean => !roomless(id);
 
 export class Inventory {
   constructor(

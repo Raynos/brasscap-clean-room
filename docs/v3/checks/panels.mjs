@@ -39,9 +39,10 @@ try {
   };
   await P.inPlay('the sheets');
   const frames = async (a, b) => JSON.parse(await P.eval(`JSON.stringify(__gaps.filter(([t, d]) => t + d > ${a} && t < ${b}).map((g) => g[1]))`)).map(Math.round);
-  const shut = Math.max(...(await frames(quiet, await now())));
-  if (!(shut > 0)) throw new Error('no number for the sheets: no frame was drawn with them shut');
-  console.log(`sheets shut: longest ${shut}`);
+  // (its usual long frame, one in twenty: a single stall of the game must not excuse a sheet)
+  const own = (await frames(quiet, await now())).sort((x, y) => x - y), shut = own[Math.floor(own.length * 0.95)];
+  if (!own.length) throw new Error('no number for the sheets: no frame was drawn with them shut');
+  console.log(`sheets shut: one frame in twenty is ${shut} or longer, the longest ${own.at(-1)}`);
   for (const time of ['first', 'second']) {
     for (const [what, code] of [['map', 'KeyM'], ['bags', 'KeyB'], ['rider', 'KeyK'], ['shop', '']]) {
       const a = await now();

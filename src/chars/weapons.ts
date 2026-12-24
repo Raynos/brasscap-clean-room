@@ -102,7 +102,7 @@ export function buildWeapon(cls: WeaponClass, accent: number = BRASS, fittings =
       break;
     }
   }
-  if (fittings) addFittings(m, cls, cls === 'coachgun' ? fittings & 4 : fittings);
+  if (fittings) addFittings(m, cls, cls === 'coachgun' ? fittings & ~3 : fittings);
   const near = m.idx.length;
   m.push();
   if (!ranged && cls !== 'lariat' && cls !== 'dynamite') m.rotate(TILT, 0, 0);
