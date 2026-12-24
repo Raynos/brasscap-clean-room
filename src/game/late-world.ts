@@ -49,6 +49,11 @@ export class LateWorld {
   private gone = false;
   private gust = 1;
 
+  /** The most that may be built between two frames now, ms. */
+  get slice(): number {
+    return !this.seen || this.g.waiting ? UNSEEN : performance.now() - this.since < EASY ? SLICE : LATER;
+  }
+
   /** `line`: what the ride set out over. */
   constructor(
     private readonly g: Game,
@@ -63,7 +68,7 @@ export class LateWorld {
     const { g, line } = this;
     const { terrain, physics } = g;
     const ground = (x: number, z: number): number => terrain.heightAt(x, z);
-    const slice = (): number => (!this.seen || g.waiting ? UNSEEN : performance.now() - this.since < EASY ? SLICE : LATER);
+    const slice = (): number => this.slice;
     const packet = await placement;
     this.near = true;
     performance.mark('boot:worker ready');
