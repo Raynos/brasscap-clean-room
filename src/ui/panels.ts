@@ -1030,7 +1030,8 @@ export class Panels {
       case 'character':
         return this.cTab === 'records' ? this.selRec !== null : this.selSlot !== null;
       case 'quests':
-        return this.selQuest !== null;
+        // (on a wide screen the Saving page always has one thing picked)
+        return this.selQuest !== null || (this.qTab === 'saving' && this.layout() !== 'portrait');
       case 'shop':
         return this.shop.sel !== null;
       case 'map':

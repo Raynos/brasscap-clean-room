@@ -3,7 +3,8 @@
 #ui .pn .want .wt-ic .ic { width: 24px; height: 24px; color: #f2c879; }
 #ui .pn .want em { font-style: normal; font-weight: 700; color: #86251b; }
 #ui .pn .want .lv { display: inline-flex; align-items: center; gap: 4px; }
-#ui .paper .wants .rows > .pn-h { margin: 10px 6px 2px; }
+#ui .paper .wants .rows > .pn-h { margin: 10px 6px 4px; color: #4d321e; letter-spacing: .11em; }
+#ui .paper .wants .rows > .pn-h::after { background: #6b462b66; }
 #ui .pn .wt-card h4 { margin: 0 0 6px; font: bold 21px/1.2 Georgia, serif; }
 #ui .pn .wt-card p { margin: 0 0 10px; line-height: 1.4; }
 #ui .pn .wt-at { display: flex; align-items: center; gap: 7px; font-weight: 600; }

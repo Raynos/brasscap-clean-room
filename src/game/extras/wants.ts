@@ -11,8 +11,9 @@ import { photograph } from '../../ui/photograph';
 import { SPOTS, type Solid } from '../data/want-spots';
 import { stageOf } from '../data/town-stages';
 import { requestSave } from './common';
+import { Major } from './major';
 import { Pup } from './pup';
-import { brassPlate, cupOnBar, framed, isPlate, jimsGrave, longCoat, mareBell, rimBench, stake, stoneTrough, townBoard } from './want-shapes';
+import { brassPlate, coatStand, cupOnBar, framed, isPlate, jimsGrave, longCoat, mareBell, rimBench, stake, stoneTrough, townBoard } from './want-shapes';
 
 /** The saloon and the store stand on this side of Main Street, their fronts to the west (world/places/brasscap.ts). */
 const EAST_X = 238.6;
@@ -21,6 +22,9 @@ const UP = new THREE.Vector3(0, 1, 0);
 const FLOOR = 0.34;
 /** In the saloon's frame (world/places/rooms.ts): the bar's face and top, and the back wall the piano is against. */
 const BAR = { x: 2.18, z: -6.5, top: FLOOR + 1.09 };
+
+/** The Mercantile's window, in the store's frame. */
+const GLASS = { x: -3, z: -0.62, up: 0.58 };
 
 const { bench: RIM, marker: HILL, trough: WATER, count: BOARD } = SPOTS;
 /** Its seat over the ground, and how far before the middle of it the feet stand (as on the platform, story/sets/bench.ts). */
@@ -69,10 +73,14 @@ const PLACES: Place[] = [
     state: ({ state }) => `${shown(state, getWant('longcoat')!) && !hasWant(state, 'longcoat')}`,
     build(m, { state }) {
       if (!shown(state, getWant('longcoat')!) || hasWant(state, 'longcoat')) return;
-      m.push().translate(-4.7, FLOOR, -1.5).rotate(0, 0.25, 0);
+      // (up on a stand right behind the glass of the window left of the door, where one who walks by has it before him)
+      m.push().translate(GLASS.x, FLOOR, GLASS.z);
+      coatStand(m, GLASS.up);
+      m.translate(0, GLASS.up, 0).rotate(0, 0.22, 0);
       longCoat(m);
       m.pop();
     },
+    solids: ({ state }) => (shown(state, getWant('longcoat')!) && !hasWant(state, 'longcoat') ? [[GLASS.x, FLOOR + 0.9, GLASS.z, 0.33, 0.9, 0.3]] : []),
   },
   {
     x: RIM.x, z: RIM.z, yaw: 0, far: 90,
@@ -135,6 +143,9 @@ export class Wants {
   private look = 0;
 
   private readonly pup: Pup;
+  private readonly major: Major;
+  /** The mare herself, whichever horse is out: the bell is hers. */
+  private readonly mare: Game['horse']['body'];
   private sat: THREE.Vector3 | null = null;
   private posing = false;
   private pumped = -9;
@@ -143,6 +154,8 @@ export class Wants {
     const it = g.rpg.interact;
     // (here and not beside its declaration: `g` is not there yet when the fields are set)
     this.pianoAt = this.spot(EAST_X, 75.2, WEST, -3, 0.9, -9.6);
+    this.mare = g.horse.body;
+    this.major = new Major(g, () => this.offer('horse', 'Reed’s yard'));
     this.pup = new Pup(g, () => this.offer('pup', 'June'));
     const at = (x: number, z: number, up = 0.4) => new THREE.Vector3(x, g.terrain.heightAt(x, z) + up, z);
     it.add({
@@ -247,6 +260,7 @@ export class Wants {
     this.quiet -= dt;
     this.ring();
     this.pup.update(dt);
+    this.major.update(dt);
     this.rest();
     if (g.state.getFlag(wantFlag('photo')) === 1 && !this.posing && g.mobs.inCombat <= 0) this.pose();
     // (four times a second is soon enough to see something come up or go out of sight)
@@ -297,7 +311,7 @@ export class Wants {
     if (ox < oz) d.x += Math.sign(d.x - x || 1) * ox;
     else d.z += Math.sign(d.z - z || 1) * oz;
     d.applyAxisAngle(UP, yaw).add(at);
-    pl.teleport(d.x, g.terrain.heightAt(d.x, d.z) + 0.05, d.z, pl.yaw);
+    pl.teleport(d.x, pl.pos.y + 0.03, d.z, pl.yaw);
   }
 
   /** Sit still: the plate is made on the day it is paid for (and again another time, if it did not come out). */
@@ -330,7 +344,7 @@ export class Wants {
   private ring(): void {
     const g = this.g;
     const mare = g.horse;
-    if (!mare.present || !hasWant(g.state, 'bell')) {
+    if (!mare.present || mare.body !== this.mare || !hasWant(g.state, 'bell')) {
       if (this.bell) this.bell.visible = false;
       return;
     }

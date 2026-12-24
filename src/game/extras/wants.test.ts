@@ -23,7 +23,7 @@ function around(state: PlayerState, x: number, z: number) {
   };
   const g = {
     state, player, time: 0, train: {}, rides: { lifts: [] }, mobs: { inCombat: 0 },
-    horse: { present: false, mounted: false }, sound: { cue: () => undefined }, gfx: { scene },
+    horse: { present: false, mounted: false, body: { root: new THREE.Group(), update: () => undefined }, become(body: object) { this.body = body as never; } }, sound: { cue: () => undefined }, gfx: { scene },
     terrain: { heightAt: () => 250 }, physics: { addBox: () => { const c = {}; solids.add(c); return c; }, drop: (c: object) => solids.delete(c), groundY: () => 250 },
     rpg: { interact: { add: () => undefined }, panels: {} }, world: { dresser: { propMat: new THREE.MeshBasicMaterial() } },
   } as unknown as Game;
@@ -72,5 +72,44 @@ describe('what money puts up', () => {
   it('a photograph is a grey for each point of the plate', () => {
     expect(isPlate('a'.repeat(PLATE.w * PLATE.h))).toBe(true);
     for (const no of [1, '', 'a', 'g'.repeat(PLATE.w * PLATE.h), undefined]) expect(isPlate(no)).toBe(false);
+  });
+});
+
+describe('Major', () => {
+  const swap = (w: ReturnType<typeof around>, wants: Wants) => ((wants as unknown as { major: { swap(): void } }).major.swap(), w.g.horse.body);
+
+  it('changes places with the mare and back again, and is out after a reload', () => {
+    const st = owner();
+    const w = around(st, 207, 125);
+    const mare = w.g.horse.body;
+    const wants = new Wants(w.g);
+    expect(w.g.horse.body).toBe(mare);
+    const major = swap(w, wants);
+    expect(major).not.toBe(mare);
+    wants.update(0.1);
+    // she stands in the yard
+    expect(mare.root.visible).toBe(true);
+    bus.clear();
+    const again = around(new PlayerState(normalizeSave(JSON.parse(JSON.stringify(st.save)))), 207, 125);
+    const hers = again.g.horse.body;
+    new Wants(again.g);
+    expect(again.g.horse.body).not.toBe(hers);
+    expect(swap(w, wants)).toBe(mare);
+  });
+
+  it('will not be ridden before he has been stood by, but never refuses in a fight', () => {
+    const st = owner();
+    const w = around(st, 209.4, 123.6);
+    const wants = new Wants(w.g);
+    swap(w, wants);
+    const horse = w.g.horse as unknown as { wary(): boolean; present: boolean; pos: THREE.Vector3 };
+    horse.present = true;
+    horse.pos = new THREE.Vector3(209.4, 250, 125);
+    expect(horse.wary()).toBe(true);
+    (w.g.mobs as { inCombat: number }).inCombat = 1;
+    expect(horse.wary()).toBe(false);
+    (w.g.mobs as { inCombat: number }).inCombat = 0;
+    for (let i = 0; i < 15; i++) wants.update(0.1);
+    expect(horse.wary()).toBe(false);
   });
 });

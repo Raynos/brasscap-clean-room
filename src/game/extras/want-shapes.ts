@@ -53,6 +53,14 @@ export function mareBell(m: MeshBuilder): void {
   m.pop();
 }
 
+/** What the coat is shown on: a stand so high, and the pole and neck of a form over it. */
+export function coatStand(m: MeshBuilder, h: number): void {
+  slab(m, 0, h / 2, 0, 0.66, h, 0.56, 0x5a2c1c, 'xXYzZ', 0.25);
+  slab(m, 0, h - 0.02, 0, 0.74, 0.05, 0.64, 0x7a4428, 'xXyYzZ', 0.35);
+  turned(m, [[0.17, h], [0.03, h + 0.04], [0.025, h + 0.3]], 8, 0x3a2218, 0.3);
+  turned(m, [[0.07, h + 1.46], [0.055, h + 1.52], [0.05, h + 1.6], [0.035, h + 1.64]], 9, 0xb8a880, 0.1);
+}
+
 /** Oxblood broadcloth on the Mercantile's dress form, buttoned, its collar up and its skirts to the boot. */
 export function longCoat(m: MeshBuilder): void {
   const cloth: Col = 0x6a1f26;
