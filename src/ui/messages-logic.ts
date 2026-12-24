@@ -229,9 +229,15 @@ export class Messages {
     }
   }
 
-  /** The coach asks to speak: yes into silence, with nothing waiting and not in a talk. */
-  hintStart(): boolean {
-    if (this.now || this.waiting || this.talking || this.quiet < HINT_QUIET) return false;
+  /** The coach asks to speak: yes into silence, with nothing waiting and not in a talk. `first`: ahead of the lines and the
+   *  place cards, which wait till it is read; a quest's card it lets pass. */
+  hintStart(first = false): boolean {
+    if (this.talking) return false;
+    if (first) {
+      if (this.bq.some((b) => !b.soft) || (this.now?.kind === 'banner' && !this.now.banner.soft)) return false;
+      if (this.now) this.end('cut');
+    } else if (this.now || this.waiting || this.quiet < HINT_QUIET) return false;
+    this.hintFirst = first;
     this.put({ kind: 'hint' }, Infinity);
     this.onShow?.('hint', '');
     return true;
@@ -246,6 +252,7 @@ export class Messages {
     if (this.now?.kind === 'hint') this.end('fade');
   }
 
+  private hintFirst = false;
   private put(s: Shown, secs: number): void {
     this.now = s;
     this.age = 0;
@@ -290,7 +297,9 @@ export class Messages {
       this.left -= dt;
       if (this.now.kind === 'hint') {
         // a hint is the least of these: a banner waiting takes its place, a line once it has been read
-        if (this.bq.length || (this.tq.length && this.age >= HINT_MIN)) this.end('cut');
+        // (one that goes first is read by then, and only a quest's card is worth more)
+        const out = this.hintFirst ? this.age >= HINT_MIN && this.bq.some((b) => !b.soft) : this.bq.length || (this.tq.length && this.age >= HINT_MIN);
+        if (out) this.end('cut');
         else return;
       } else {
         if (this.now.kind === 'toast' && this.waiting && this.left > TOAST_HURRY) this.left = TOAST_HURRY;

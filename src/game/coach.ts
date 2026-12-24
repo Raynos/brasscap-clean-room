@@ -24,6 +24,8 @@ interface Lesson {
   /** Learned: take the line down early. */
   done?: (g: Game, c: Coach) => boolean;
   secs?: number;
+  /** Said as soon as nobody speaks, ahead of what else waits; and once each time the game is opened, until it is learned. */
+  first?: boolean;
 }
 
 const near = (g: Game, r: number): boolean => {
@@ -36,6 +38,16 @@ const near = (g: Game, r: number): boolean => {
 const mapHidden = (g: Game): boolean => g.cam.fpTarget > .5 && g.hud.root.classList.contains('ph');
 
 export const LESSONS: Lesson[] = [
+  {
+    // (before any other, and before the lines that wait: it came two minutes after the gun, with three coyotes shot by then)
+    id: 'gun',
+    first: true,
+    touch: 'You have a gun. Press the wheel and slide up to draw it.',
+    keys: 'You have a gun. X draws it, click to fire, R to reload. Right-click aims, and again to stop.',
+    when: (g, c) => !c.drawn && !!g.state.weapon('ranged') && !near(g, 14),
+    done: (_g, c) => c.drawn,
+    secs: 9,
+  },
   {
     id: 'move',
     touch: 'Left thumb walks. Right thumb looks around.',
@@ -67,14 +79,6 @@ export const LESSONS: Lesson[] = [
     when: (g) => !g.state.dead && g.state.hp < g.state.maxHp * 0.45 && !!g.state.bestTonic(),
     done: (g) => g.state.hp > g.state.maxHp * 0.6 || !g.state.bestTonic(),
     secs: 8,
-  },
-  {
-    id: 'gun',
-    touch: 'You have a gun. Press the wheel and slide up to draw it.',
-    keys: 'You have a gun. X draws it, click to fire, R to reload. Right-click aims, and again to stop.',
-    when: (g) => g.combat.stance === 'melee' && !!g.state.weapon('ranged') && !near(g, 14),
-    done: (g) => g.combat.stance === 'gun',
-    secs: 9,
   },
   {
     id: 'map',
@@ -141,16 +145,19 @@ export class Coach implements System {
   /** The device the line on screen was worded for. */
   private shownFor: Device = 'touch';
 
-  /** On a phone a gun is in the wheel, and the large button stays a blade: the wheel is lit from the moment there is one till it has been drawn. */
+  /** Has the gun been in the hand? The lesson and the light on the wheel both go by it. On a phone a gun is in the wheel, and the large button stays a blade: the wheel is lit from the moment there is one till it has been drawn. */
   private unwornGun(): void {
     const { state, combat, hud } = this.g;
     if (this.drawn) return;
-    this.drawn = combat.stance === 'gun' || !!state.getFlag('coach:drawn');
+    // (in the hand once, whichever way: a slide, a tap, a key. A save from before this was asked: the job that lends the gun is done)
+    this.drawn = combat.stance === 'gun' || !!state.getFlag('coach:drawn') || state.save.quests.mq02?.state === 'done';
     if (this.drawn) state.setFlag('coach:drawn', 1);
     const lit = !this.drawn && !!state.weapon('ranged');
     if (lit !== this.lit) hud.root.classList.toggle('gun-new', (this.lit = lit));
   }
-  private drawn = false;
+  drawn = false;
+  /** What `first` lessons have been said since the game was opened. */
+  private readonly told = new Set<string>();
   private lit = false;
 
   update(dt: number): void {
@@ -175,7 +182,10 @@ export class Coach implements System {
       if (!msg.hintUp) {
         // something waiting took the slot: a lesson not yet read comes back another time
         // (not one cut by a death: "keep moving under fire" is not for the town he wakes in)
-        if ((this.now.secs ?? 7) - this.left < HINT_READ && !g.state.dead) g.state.setFlag(`coach:${this.now.id}`, 0);
+        if ((this.now.secs ?? 7) - this.left < HINT_READ && !g.state.dead) {
+          g.state.setFlag(`coach:${this.now.id}`, 0);
+          this.told.delete(this.now.id);
+        }
         this.show(null);
         this.rest = 4;
         return;
@@ -191,13 +201,15 @@ export class Coach implements System {
     this.rest -= dt;
     this.checkT -= dt;
     // nothing in the first breaths: let the place land first
-    if (busy || this.rest > 0 || this.checkT > 0 || this.age < 3) return;
+    if (busy || this.checkT > 0 || this.age < 3) return;
     this.checkT = 0.5;
     for (const l of LESSONS) {
-      if (g.state.getFlag(`coach:${l.id}`) || !l.when(g, this)) continue;
+      if (!l.first && this.rest > 0) return;
+      if ((l.first ? this.told.has(l.id) : g.state.getFlag(`coach:${l.id}`)) || !l.when(g, this)) continue;
       // one thing said at a time: the lesson waits for quiet
-      if (!g.hud.messages.hintStart()) return;
+      if (!g.hud.messages.hintStart(l.first)) return;
       g.state.setFlag(`coach:${l.id}`, 1);
+      this.told.add(l.id);
       this.left = l.secs ?? 7;
       this.show(l);
       return;
