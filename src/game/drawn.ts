@@ -8,6 +8,8 @@ import { PLANT_KIND } from '../world/lens-logic';
 
 /** Triangles to a clump (they are laid down object by object, so a clump is a small thing or part of one). */
 const CLUMP = 32;
+/** And to a pinch, a quarter of a clump, with a box of its own: most rays that enter a clump's box miss most of what is in it. */
+const PINCH = 8;
 
 interface Drawn {
   mesh: THREE.Mesh;
@@ -16,6 +18,8 @@ interface Drawn {
   tris: number;
   /** Clump boxes, six numbers each; made the first time the lens comes near. */
   boxes: Float32Array | null;
+  /** The boxes of its pinches. */
+  fine: Float32Array | null;
   /** The whole mesh, in its own space. */
   centre: THREE.Vector3;
   radius: number;
@@ -47,6 +51,8 @@ export class DrawnNear {
   private list: Drawn[] = [];
   /** Rays being cast, in the mesh's own space: direction, and the nearest hit so far. */
   private dir = new Float32Array(3 * 64);
+  /** One over each direction, for the boxes. */
+  private inv = new Float64Array(3 * 64);
   private best = new Float32Array(64);
   /** Where they set out, in the mesh's space (kept in an array: a number with a fraction handed from function to function is a thing thrown away, and this ran to 48 KB a frame in town). */
   private from = new Float64Array(3);
@@ -69,6 +75,7 @@ export class DrawnNear {
         index: g.index ? g.index.array : null,
         tris: (g.index ? g.index.count : p.count) / 3,
         boxes: null,
+        fine: null,
         centre: g.boundingSphere!.center,
         radius: g.boundingSphere!.radius,
         double: mat.side === THREE.DoubleSide,
@@ -82,7 +89,12 @@ export class DrawnNear {
   }
 
   private cut(d: Drawn): Float32Array {
-    const n = Math.ceil(d.tris / CLUMP);
+    d.fine = this.boxes(d, PINCH);
+    return (d.boxes = this.boxes(d, CLUMP));
+  }
+
+  private boxes(d: Drawn, size: number): Float32Array {
+    const n = Math.ceil(d.tris / size);
     const b = new Float32Array(n * 6);
     const p = d.pos;
     for (let c = 0; c < n; c++) {
@@ -92,8 +104,8 @@ export class DrawnNear {
       let x1 = -Infinity;
       let y1 = -Infinity;
       let z1 = -Infinity;
-      const to = Math.min(d.tris, (c + 1) * CLUMP) * 3;
-      for (let i = c * CLUMP * 3; i < to; i++) {
+      const to = Math.min(d.tris, (c + 1) * size) * 3;
+      for (let i = c * size * 3; i < to; i++) {
         const v = (d.index ? d.index[i]! : i) * 3;
         const x = p[v]!;
         const y = p[v + 1]!;
@@ -107,7 +119,61 @@ export class DrawnNear {
       }
       b.set([x0, y0, z0, x1, y1, z1], c * 6);
     }
-    return (d.boxes = b);
+    return b;
+  }
+
+  /** What stands within `reach` of `held`, found once for several casts from one spot; `n` of them. */
+  private near: { d: Drawn; at: THREE.Matrix4; own: THREE.Matrix4 }[] = [];
+  private n = 0;
+  private readonly held = new THREE.Vector3();
+  private reach = -1;
+
+  /**
+   * Find what stands within `far` of `eye` now, for the casts from there that follow, until `letGo`. (A picture is
+   * judged with some ten casts, and each asked every mesh in the world whether it was near.)
+   */
+  hold(eye: THREE.Vector3, far: number): void {
+    this.n = 0;
+    this.held.copy(eye);
+    this.reach = far;
+    for (let q = 0; q < this.list.length; q++) {
+      const d = this.list[q]!;
+      const m = d.mesh;
+      if (d.moves) {
+        // (the whole train is asked for its place only when it was near by when last drawn)
+        const e = m.matrixWorld.elements;
+        const far2 = far + d.radius * 2 + 40;
+        if ((e[12]! - eye.x) ** 2 + (e[13]! - eye.y) ** 2 + (e[14]! - eye.z) ** 2 > far2 * far2 || !shown(m)) continue;
+        m.updateWorldMatrix(true, false);
+      }
+      const im = m as THREE.InstancedMesh;
+      if (im.isInstancedMesh) {
+        if (!shown(m)) continue;
+        const a = im.instanceMatrix.array;
+        const r = far + d.radius * 3 + 4;
+        for (let i = 0; i < im.count; i++) {
+          const k = i * 16;
+          // (near enough by its own origin, before anything is worked out)
+          const dx = a[k + 12]! - eye.x;
+          const dy = a[k + 13]! - eye.y;
+          const dz = a[k + 14]! - eye.z;
+          if (dx * dx + dy * dy + dz * dz > r * r) continue;
+          const at = this.take(d);
+          at.at = at.own.fromArray(a, k).premultiply(m.matrixWorld);
+          if (!touches(d, at.at, eye, far)) this.n--;
+        }
+      } else if (touches(d, m.matrixWorld, eye, far) && (d.moves || shown(m))) this.take(d).at = m.matrixWorld;
+    }
+  }
+
+  private take(d: Drawn): { d: Drawn; at: THREE.Matrix4; own: THREE.Matrix4 } {
+    const e = (this.near[this.n++] ??= { d, at: IDENTITY, own: new THREE.Matrix4() });
+    e.d = d;
+    return e;
+  }
+
+  letGo(): void {
+    this.reach = -1;
   }
 
   /**
@@ -118,30 +184,15 @@ export class DrawnNear {
   cast(eye: THREE.Vector3, dirs: ArrayLike<number>, n: number, far: number, out: Float32Array): void {
     if (n > this.best.length) {
       this.dir = new Float32Array(3 * n);
+      this.inv = new Float64Array(3 * n);
       this.best = new Float32Array(n);
     }
     for (let i = 0; i < n; i++) out[i] = far;
     this.looked = 0;
-    for (const d of this.list) {
-      const m = d.mesh;
-      if (!shown(m)) continue;
-      if (d.moves) m.updateWorldMatrix(true, false);
-      const im = m as THREE.InstancedMesh;
-      if (im.isInstancedMesh) {
-        const a = im.instanceMatrix.array;
-        for (let i = 0; i < im.count; i++) {
-          const k = i * 16;
-          // (near enough by its own origin, before anything is worked out)
-          const dx = a[k + 12]! - eye.x;
-          const dy = a[k + 13]! - eye.y;
-          const dz = a[k + 14]! - eye.z;
-          const r = far + d.radius * 3 + 4;
-          if (dx * dx + dy * dy + dz * dz > r * r) continue;
-          _m.fromArray(a, k).premultiply(m.matrixWorld);
-          this.castAt(d, _m, eye, dirs, n, out);
-        }
-      } else this.castAt(d, m.matrixWorld, eye, dirs, n, out);
-    }
+    const own = far > this.reach || !this.held.equals(eye);
+    if (own) this.hold(eye, far);
+    for (let i = 0; i < this.n; i++) this.castAt(this.near[i]!.d, this.near[i]!.at, eye, dirs, n, out);
+    if (own) this.letGo();
   }
 
   private castAt(d: Drawn, at: THREE.Matrix4, eye: THREE.Vector3, dirs: ArrayLike<number>, n: number, out: Float32Array): void {
@@ -170,6 +221,7 @@ export class DrawnNear {
         q[i * 3 + 2] = (v[2]! * x + v[6]! * y + v[10]! * z) * scale;
       }
     }
+    for (let i = 0; i < n * 3; i++) this.inv[i] = 1 / (q[i]! || 1e-12);
     for (let i = 0; i < n; i++) best[i] = out[i]! / scale;
     const reach = far / scale;
     const b = d.boxes ?? this.cut(d);
@@ -197,6 +249,12 @@ export class DrawnNear {
 
   /** Ray `i` against the triangles of clump `c` (Moller and Trumbore; a face turned away is not drawn). */
   private clump(d: Drawn, c: number, i: number): void {
+    const f = d.fine!;
+    const last = Math.min(f.length / 6, ((c + 1) * CLUMP) / PINCH);
+    for (let q = (c * CLUMP) / PINCH; q < last; q++) if (this.hitsBox(i, f, q * 6)) this.pinch(d, q, i);
+  }
+
+  private pinch(d: Drawn, c: number, i: number): void {
     const ox = this.from[0]!;
     const oy = this.from[1]!;
     const oz = this.from[2]!;
@@ -205,8 +263,8 @@ export class DrawnNear {
     const dx = this.dir[i * 3]!;
     const dy = this.dir[i * 3 + 1]!;
     const dz = this.dir[i * 3 + 2]!;
-    const to = Math.min(d.tris, (c + 1) * CLUMP) * 3;
-    for (let t = c * CLUMP * 3; t < to; t += 3) {
+    const to = Math.min(d.tris, (c + 1) * PINCH) * 3;
+    for (let t = c * PINCH * 3; t < to; t += 3) {
       this.looked++;
       const a = (ix ? ix[t]! : t) * 3;
       const u = (ix ? ix[t + 1]! : t + 1) * 3;
@@ -246,28 +304,36 @@ export class DrawnNear {
     const ox = this.from[0]!;
     const oy = this.from[1]!;
     const oz = this.from[2]!;
-    const dx = this.dir[i * 3]!;
-    const dy = this.dir[i * 3 + 1]!;
-    const dz = this.dir[i * 3 + 2]!;
     let t0 = 0;
     let t1 = this.best[i]!;
-    const ix = 1 / (dx || 1e-12);
+    const ix = this.inv[i * 3]!;
     let a = (b[k]! - ox) * ix;
     let c = (b[k + 3]! - ox) * ix;
     t0 = Math.max(t0, Math.min(a, c));
     t1 = Math.min(t1, Math.max(a, c));
     if (t0 > t1) return false;
-    const iy = 1 / (dy || 1e-12);
+    const iy = this.inv[i * 3 + 1]!;
     a = (b[k + 1]! - oy) * iy;
     c = (b[k + 4]! - oy) * iy;
     t0 = Math.max(t0, Math.min(a, c));
     t1 = Math.min(t1, Math.max(a, c));
     if (t0 > t1) return false;
-    const iz = 1 / (dz || 1e-12);
+    const iz = this.inv[i * 3 + 2]!;
     a = (b[k + 2]! - oz) * iz;
     c = (b[k + 5]! - oz) * iz;
     return Math.max(t0, Math.min(a, c)) <= Math.min(t1, Math.max(a, c));
   }
+}
+
+/** Is any of it within `far` of `eye`, by its ball? */
+function touches(d: Drawn, at: THREE.Matrix4, eye: THREE.Vector3, far: number): boolean {
+  const e = at.elements;
+  const c = d.centre;
+  const dx = e[0]! * c.x + e[4]! * c.y + e[8]! * c.z + e[12]! - eye.x;
+  const dy = e[1]! * c.x + e[5]! * c.y + e[9]! * c.z + e[13]! - eye.y;
+  const dz = e[2]! * c.x + e[6]! * c.y + e[10]! * c.z + e[14]! - eye.z;
+  const r = d.radius * (Math.sqrt(e[0]! * e[0]! + e[1]! * e[1]! + e[2]! * e[2]!) || 1) + far;
+  return dx * dx + dy * dy + dz * dz <= r * r;
 }
 
 function shown(o: THREE.Object3D | null): boolean {
