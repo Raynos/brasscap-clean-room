@@ -610,7 +610,7 @@ export class Activities {
 
   /** The lantern posts where they start, in the picture or out of it (a scene on ground where one stands). */
   showPosts(on: boolean): void {
-    this.postBatch.mesh.scale.setScalar(on ? 1 : 0.0001);
+    this.postBatch.putAway(!on);
   }
 
   update(dt: number): void {

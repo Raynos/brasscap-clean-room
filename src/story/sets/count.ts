@@ -178,9 +178,11 @@ export class CountSet extends SceneSet {
     // Morning. The canyon has no sun in it yet, but the sky over it is white: it comes down on their faces, from over the
     // lens's shoulder, and goes along the row with it. The Halt's own lamps are nearly out.
     this.worldLamps(halt.position, 30)(0.1);
-    this.lamp([ROW.lens - 1.6, DECK + 4.4, 2.6], 0xf2f4ff, 13, { on: this.lens, intensity: 1.05 });
+    this.lamp([ROW.lens - 1.6, DECK + 4.4, 2.6], 0xf2f4ff, 13, { on: this.lens, intensity: 1.35 });
     this.lamp([ROW.lens - 0.6, DECK + 3.4, -3.4], 0xb8d0ff, 11, { on: this.lens, intensity: 0.6 });
-    this.grade({ eye: 1, exposure: 1.06, dust: 0, bloom: 0.12, desat: 0.08, sun: [4.6, 4.7, 4.6], sky: [0.86, 1.16, 1.78], ground: [0.56, 0.64, 0.78] });
+    // (the sun on the one face at the end, under the brim)
+    this.dawn = this.lamp([YOU.x - 1.25, 2.72, YOU.z - 0.95], 0xffe2b8, 3.4, { on: halt, intensity: 0 });
+    this.grade({ eye: 1, exposure: 1.2, dust: 0, bloom: 0.12, desat: 0.05, sun: [5.6, 5.3, 4.6], sky: [1.05, 1.35, 1.9], ground: [0.66, 0.7, 0.8] });
   }
 
   /**
@@ -204,6 +206,7 @@ export class CountSet extends SceneSet {
     for (const o of this.gone) o.scale.setScalar(0.0001);
   }
   private readonly gone = new Set<THREE.Object3D>();
+  private dawn!: ReturnType<CountSet['lamp']>;
 
   /** A place on the line, `s` along it. */
   private line(name: string, s: number): THREE.Group {
@@ -277,7 +280,7 @@ export class CountSet extends SceneSet {
       w.a.root.visible = Math.abs(placeOf(CALLS.indexOf(w.c)) - z) < 7 || t < first || t >= you;
       const m = MANNERS[w.c.who.name];
       const own = looks(said);
-      if (m?.hat && w.a.root.visible) this.on(w.a, m.hat, doffed(m.hat, said));
+      if (m?.hat && w.a.root.visible) this.on(w.a, m.hat, doffed(said));
       w.hands(manner(m, said), t);
       // their eyes are on whatever is theirs; then they lift them to whoever is looking, to say it; then to the next who is called
       const to = Math.atan2(z - placeOf(CALLS.indexOf(w.c)), 2.4) * ease(said, -0.7, -0.15) * (1 - ease(said, 1.6, 2.6));
@@ -324,12 +327,13 @@ export class CountSet extends SceneSet {
     const pl = g.player;
     const mine = t >= you && t < length + COUNT.face + COUNT.nothing;
     pl.human.root.visible = mine;
+    this.dawn.light.intensity = mine ? 1.1 : 0;
     this.stand(this.spaces.get('halt')!, [YOU.x, DECK, YOU.z], YOU.yaw);
     // (not the face of the fights: the brow lets go, a breath, the word, and after it what comes up into the eyes by itself)
     if (mine) {
       const after = ease(t, length + 0.7, length + 2.1);
       const up = ease(t, you + 0.5, you + 1.5);
-      feel(pl.human, { browDownL: -0.75, browDownR: -0.75, frown: -0.3, browUp: 0.5 + 0.2 * after, browOutL: -0.15, browOutR: -0.15, wide: 0.1 * up, press: 0.12 * (1 - ease(t, length, length + 0.2)), smileL: 0.42 * after, smileR: 0.36 * after, squint: 0.3 * after }, [0, -0.16 + 0.2 * up]);
+      feel(pl.human, { browDownL: -1.1, browDownR: -1.1, frown: -0.6, browUp: 0.95 + 0.15 * after, browOutL: -0.65, browOutR: -0.65, wide: 0.1 * up, press: 0.12 * (1 - ease(t, length, length + 0.2)), smileL: 0.42 * after, smileR: 0.36 * after, squint: 0.3 * after }, [0, -0.16 + 0.2 * up]);
     }
   }
 

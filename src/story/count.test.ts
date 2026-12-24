@@ -87,7 +87,7 @@ describe('the count', () => {
       expect(manner(m, -5), w.name).toBe(1);
       expect(manner(m, 0.1), w.name).toBe(m.keeps ? 1 : 0);
     }
-    expect(doffed('hat_off_heart', -5)).toBe(0);
-    for (let t = -4; t < 3; t += 0.05) expect(Math.abs(doffed('hat_off_slow', t + 0.05) - doffed('hat_off_slow', t))).toBeLessThan(0.06);
+    expect(doffed(-5)).toBe(0);
+    for (let t = -4; t < 3; t += 0.05) expect(Math.abs(doffed(t + 0.05) - doffed(t))).toBeLessThan(0.06);
   });
 });

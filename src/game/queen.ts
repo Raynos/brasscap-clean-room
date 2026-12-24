@@ -439,6 +439,11 @@ export class QueenHunt implements System {
     }
 
     const last = stage === 2 || (m.mem.phase ?? 1) >= 3;
+    // ---- she does not fall before the trestle, however well they shoot: not till the empty car has been rung
+    if (BOSS_ON.queen && !this.lift.rung) {
+      m.least = Math.max(m.least, Math.ceil(QUEEN_LAST * m.maxHp));
+      m.mem.unfit = 0;
+    }
     // ---- nobody has seen her yet: she keeps under until the river, and is seen there whole (queen-sight.ts)
     if (stage === 1 && this.unseen(m, dt)) return;
     if (this.underRock(m, car, s, last, dt)) return;

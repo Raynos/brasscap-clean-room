@@ -92,15 +92,12 @@ export function moved(m: Manner, side: 'L' | 'R', t: number): P3 {
   }
 }
 
-/** When a hat comes off, of the seconds before their "Here."; and the part of the clip at which the head is up again with it in the hand. */
+/** When a hat comes off, of the seconds before their "Here.". */
 const DOFF = 3.4;
-const UP: Readonly<Record<NonNullable<Manner['hat']>, number>> = { hat_off: 0.31, hat_off_slow: 0.42, hat_off_heart: 0.36, hat_off_side: 0.48 };
 
-/** How far through taking it off somebody is, `said` seconds after their answer (before it: less than 0): down with the head, and up to say it. */
-export function doffed(hat: NonNullable<Manner['hat']>, said: number): number {
-  const off = Math.max(0, Math.min(1, (said + DOFF) / (DOFF - 0.7)));
-  const up = THREE.MathUtils.smoothstep(said, -0.7, 0.05);
-  return off * 0.92 + (UP[hat] - 0.92) * up;
+/** How far through taking it off somebody is, `said` seconds after their answer (before it: less than 0). The head goes down with it, and comes up to say it (`stands`). */
+export function doffed(said: number): number {
+  return 0.92 * Math.max(0, Math.min(1, (said + DOFF) / (DOFF - 0.7)));
 }
 
 /** How much of their manner there is, `said` seconds after their answer: all of it until they lift their head, and none after unless it is one to keep. */
@@ -128,6 +125,12 @@ export function stands(a: Actor, m: Manner | undefined, seed: number): (k: numbe
       const out = 4 * u * (1 - u) * 0.12;
       fromChest(h, r[0] + (at[0] + by[0]! - r[0]) * u, r[1] + (at[1] + by[1]! - r[1]) * u, r[2] + (at[2] + by[2]! - r[2]) * u + out, _to);
       handTo(h, side, _to, _pole[side], 0.94);
+    }
+    else {
+      // (the hat is off and stays at the breast; the face comes up out of the bow to answer)
+      const up = 1 - k;
+      h.rig.bones[B.neck]!.quaternion.multiply(_q.setFromEuler(_e.set(-0.26 * up, 0, 0)));
+      h.rig.bones[B.head]!.quaternion.multiply(_q.setFromEuler(_e.set(-0.5 * up, 0, 0)));
     }
     // a breath, and the weight from one foot to the other
     const chest = h.rig.bones[B.chest]!;

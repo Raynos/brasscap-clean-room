@@ -55,7 +55,7 @@
 #story .roll .up { font: 600 40px/1.15 var(--f-title); min-height: 1.25em; }
 #story .roll .up.quiet { color: #b9b0a2; }
 #story .roll .up.soft { font-size: 27px; opacity: .85; }
-#story .roll .trade { font-size: 19px; color: var(--dim); min-height: 1.4em; }
+#story .roll .trade { font-size: 23px; color: var(--dim); min-height: 1.4em; }
 #story .roll .n { margin-top: 4px; font-size: 14px; letter-spacing: .12em; color: var(--brass-hi); }
 .story-soft:not(.at-title) > *:not(#story):not(.pn.open):not(.banner) { opacity: 0 !important; transition: opacity .4s; }
 /* (a card only when the scene has put it up) */
