@@ -52,7 +52,16 @@ export const STRIPS = {
     await go(P, `await S.until(() => g.rpg.interact.get('deacon_well').enabled(), 9)`);
     await film('well', [0.3]);
     await go(P, `g.rpg.interact.get('deacon_well').use(); await S.until(() => S.boss('${F.id}').mem.met === 1, 9)`);
-    await film('below', [0.5, 12, 30]);
+    await film('below', [0.5, 8]);
+    const N = `const S0 = g.rpg.interact.get('deacon_bell'), wade = () => { const p = g.player.pos, y = g.cam.yaw, dx = 92 - p.x, dz = 243.4 - p.z, n = Math.hypot(dx, dz) || 1; inj.move(-(dx * Math.cos(y) - dz * Math.sin(y)) / n, (dx * Math.sin(y) + dz * Math.cos(y)) / n); if (S0.enabled() && n < 3.9) S0.use(); };`;
+    await go(P, `await S.until(() => { S.hurt('${F.id}', 0); return ${playing('intro')}; }, 20)`);
+    await film('water', [0.6, 1.4, 2.4, 3.2]);
+    await go(P, `await S.until(() => !g.bossStage.active, 6)`);
+    await film('deep', [0.4]);
+    await go(P, `${N} await S.run(4, wade)`);
+    await film('toll', [0.1]);
+    await go(P, `${N} await S.until(() => { wade(); return g.combat.lent === null; }, 40); inj.move(0, 0)`);
+    await film('drained', [0.1]);
     await go(P, `await S.until(() => { S.hurt('${F.id}', 0); return ${playing('hold')}; }, 40)`);
     await last(P, film, [0.2, 0.8, 1.2, 1.5, 1.7, 2.3, 3.2, 3.8, 4.1, 4.4, 5, 6.5]);
     await film('after', [2]);
@@ -62,7 +71,16 @@ export const STRIPS = {
     await go(P, `await S.until(() => !g.state.sceneHeld && !g.bossStage.active, 20); await S.until(() => { S.hurt('${F.id}', 0); return ${playing('intro')}; }, 20)`);
     await film('turn', [0.4, 1, 1.6, 2, 2.3, 2.6, 3.2]);
     await go(P, `await S.until(() => !g.bossStage.active, 9)`);
+    const Y = `const W = g.systems.find((s) => s.tricks !== undefined), T = W.tricks, water = () => { const p = g.player.pos, t = T.butt, y = g.cam.yaw, dx = t.x - p.x, dz = t.z - p.z, n = Math.hypot(dx, dz) || 1; inj.move(-(dx * Math.cos(y) - dz * Math.sin(y)) / n, (dx * Math.sin(y) + dz * Math.cos(y)) / n); };`;
     await film('fire', [0.4, 1.5]);
+    await go(P, `${Y} await S.until(() => { S.hurt('${F.id}', 0); return T.now === 'rolls'; }, 20)`);
+    await film('rolls', [1.6, 2.6, 3.4]);
+    await go(P, `${Y} await S.until(() => { if (T.now === 'none' && !g.bossStage.active) S.hurt('${F.id}', 0); return T.now === 'chained'; }, 50)`);
+    await film('chain', [0.6, 1, 1.6, 2.3, 3]);
+    await go(P, `${Y} await S.until(() => !g.bossStage.active, 6); await S.run(1.2, water)`);
+    await film('drags', [0.1]);
+    await go(P, `${Y} await S.until(() => { water(); return T.now === 'none'; }, 16); inj.move(0, 0)`);
+    await film('drowned', [0.1]);
     await go(P, `await S.until(() => { S.hurt('${F.id}', 0); return ${playing('hold')}; }, 40)`);
     await last(P, film, [0.2, 0.5, 0.9, 1.4, 2, 3, 5]);
   },

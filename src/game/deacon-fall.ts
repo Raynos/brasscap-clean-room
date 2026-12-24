@@ -136,6 +136,8 @@ export class DeaconFall implements System {
     if (this.who && m !== this.who && !this.who.dead && this.state !== 'nave') this.leave();
     this.who = m;
     this.shots?.flood(dt);
+    // (dead, or gone up again, or he is: the water is no more over anybody)
+    if (this.shots && this.shots.drowning !== 'no' && (!m || m.dead || this.state !== 'below' || g.state.dead || this.above)) this.shots.dry('no');
     if (this.past) {
       this.show(true);
       if (this.state !== 'nave') this.leave();
@@ -274,6 +276,11 @@ export class DeaconFall implements System {
         g.mobs.bark(m, DEACON_BELOW);
         m.mem.sermon = m.time + 12;
       }
+    }
+    if (m.mem.met === 1) this.shots?.drown(m, dt);
+    if (this.shots && (this.shots.drowning === 'comes' || this.shots.drowning === 'deep')) {
+      this.told = null;
+      return;
     }
     this.tell(this.rings <= 0 ? 'The bell still rings. Shoot it, and he stops to listen' : 'Bring down The Deacon');
   }

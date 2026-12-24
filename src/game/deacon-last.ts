@@ -9,7 +9,10 @@
 //   it comes down over him; and when it goes over on its side, he falls out of it.
 //
 // And the padres' water, which comes up over the floor all the while they fight:
-// there is a ton and a half of bronze in the drain.
+// there is a ton and a half of bronze in the drain. Between the two shots he
+// brings the rest of it down on them: to the chest, and the powder is wet. The
+// way out of that is the bell again, rung by hand: three times, wading back to
+// it each time, and the floor under it gives.
 import * as THREE from 'three';
 import { MeshBuilder } from '../chars/build';
 import { bus } from '../core/events';
@@ -22,6 +25,8 @@ import type { HumanBody } from './mobs/body';
 import type { Mob } from './mobs/mob';
 
 export const DEACON_LAST = 0.05;
+/** Where his health stands when he lets the water in; how deep it gets, what each toll takes off that, how many it takes, seconds between two, the share of their pace it takes from whoever wades, and the most seconds of it. */
+export const DROWN = { at: 0.18, deep: 1.15, drops: 0.24, tolls: 3, again: 2.6, heavy: 0.45, most: 40, reach: 3.9 } as const;
 /** The turn, by the bell's own clock (deacon-fall.ts FALL): when the lens goes round to the well, and when it is over. */
 const TURN = { cut: 3.05, long: 6.2 } as const;
 /** The last blow, on the beats of `deacon_finish` (audio/stings.ts): the chain slips, parts, the bell is over him; he beats on it; it goes over. */
@@ -46,7 +51,7 @@ export const FLOOD = { most: 0.4, up: 0.008, down: 0.12 } as const;
 
 /** How high the water stands after `dt` more. */
 export function flooded(level: number, rising: boolean, dt: number): number {
-  return rising ? Math.min(FLOOD.most, level + FLOOD.up * dt) : Math.max(0, level - FLOOD.down * dt);
+  return rising ? Math.max(level - FLOOD.down * dt, Math.min(FLOOD.most, level + FLOOD.up * dt)) : Math.max(0, level - FLOOD.down * dt);
 }
 
 /** Where the bell's lip is over the pool's floor, `t` seconds after the shot, till it is down. */
@@ -124,6 +129,13 @@ export class DeaconLast {
   private cord: THREE.Mesh | null = null;
   private water: THREE.Mesh | null = null;
   private level = 0;
+  /** The water is over them: 'no', 'comes' (its shot), 'deep', and 'gone' when they have rung it out. */
+  drowning: 'no' | 'comes' | 'deep' | 'gone' = 'no';
+  private tolls = 0;
+  private tollT = 0;
+  private deepT = 0;
+  private bare = false;
+  private readonly swirl = new THREE.Vector3();
   private beat = 0;
   private pull = 0;
   private wallY = TOP + 1.2;
@@ -135,6 +147,11 @@ export class DeaconLast {
     private readonly f: Falls,
   ) {
     g.bossStage?.finish(this.finish);
+    g.rpg?.interact.add({
+      id: 'deacon_bell', pos: { x: POOL.x, y: Y + 1, z: POOL.z }, radius: DROWN.reach, label: 'Ring the bell', icon: 'interact', kind: 'quest', priority: 6,
+      enabled: () => this.drowning === 'deep' && this.tollT <= 0,
+      use: () => this.toll(),
+    });
   }
 
   /** Made while the bell is still on its way down, so that nothing has to be made at the bottom. */
@@ -162,7 +179,10 @@ export class DeaconLast {
   flood(dt: number): void {
     const rising = this.f.met;
     if (!rising && this.level <= 0) return;
-    this.level = flooded(this.level, rising, dt);
+    if (this.drowning === 'comes' || this.drowning === 'deep') {
+      const to = DROWN.deep - this.tolls * DROWN.drops;
+      this.level += THREE.MathUtils.clamp(to - this.level, -0.5 * dt, 0.42 * dt);
+    } else this.level = flooded(this.level, rising, dt);
     const w = this.water;
     if (!w) return;
     w.visible = this.level > 0;
@@ -172,6 +192,134 @@ export class DeaconLast {
   get depth(): number {
     return this.level;
   }
+
+  // ------------------------------------------------------------------ and all of the water
+
+  /** Every frame at the bottom: he has gone as low as he will before it, and then it is over them till the bell has rung it out. */
+  drown(m: Mob, dt: number): void {
+    const g = this.g;
+    if (this.drowning === 'gone') return;
+    if (this.drowning === 'no') {
+      m.least = Math.ceil(m.maxHp * DROWN.at);
+      if (m.hp <= m.least + 0.5 && !m.busy && g.player.grounded && !g.bossStage?.active) g.bossStage?.play(m, this.comes);
+      return;
+    }
+    if (this.drowning !== 'deep') return;
+    m.least = Math.ceil(m.maxHp * DROWN.at);
+    this.deepT += dt;
+    this.tollT -= dt;
+    const pl = g.player;
+    // (a push dies away six times a second: this much of it takes that share off their pace)
+    if (pl.mode === 'move' && pl.grounded) {
+      const k = DROWN.heavy * 6 * dt * Math.min(1, this.level / 0.6);
+      pl.impulse.x += (this.swirl.x - pl.vel.x) * k;
+      pl.impulse.z += (this.swirl.z - pl.vel.z) * k;
+    }
+    this.swirl.multiplyScalar(Math.exp(-dt * 1.8));
+    if (Math.floor(this.deepT * 1.2) !== Math.floor((this.deepT - dt) * 1.2) && this.tollT <= 0) g.vfx.ring(_a.copy(POOL).setY(Y + 1.6), 0.5, 2, 0.8, [3, 1.9, 0.6]);
+    if (this.tolls >= DROWN.tolls || this.deepT > DROWN.most) this.drained(m);
+  }
+
+  private toll(): void {
+    const g = this.g;
+    if (this.drowning !== 'deep' || this.tollT > 0) return;
+    const pl = g.player;
+    this.tolls++;
+    this.tollT = DROWN.again;
+    pl.yaw = Math.atan2(POOL.x - pl.pos.x, POOL.z - pl.pos.z);
+    pl.anim.play('slash_1');
+    g.sound.cue('bell_toll', POOL, 1.8);
+    this.wave(0.8);
+    g.vfx.ring(_a.copy(POOL).setY(Y + 1.4), 0.6, 6, 1, [3, 1.9, 0.6]);
+    g.cam.shake(0.5);
+    // it goes round with what is running out, and takes them along
+    const [dx, dz] = [pl.pos.x - POOL.x, pl.pos.z - POOL.z];
+    const d = Math.hypot(dx, dz) || 1;
+    if (this.tolls < DROWN.tolls) this.swirl.set((dx * 0.8 - dz) / d, 0, (dz * 0.8 + dx) / d).multiplyScalar(9);
+    const m = g.mobs.list.find((o) => o.def.id === 'boss_deacon' && !o.dead);
+    if (m) m.knockOpen(1.6);
+    if (this.tolls < DROWN.tolls) this.say(`It gives! Ring it again: ${DROWN.tolls - this.tolls}`);
+  }
+
+  private say(text: string): void {
+    bus.emit('task', { by: 'deacon-fall', title: 'The Deacon', text });
+  }
+
+  private drained(m: Mob): void {
+    const g = this.g;
+    this.dry('gone');
+    m.least = 0;
+    g.sound.cue('bell_crash', POOL, 1.2);
+    g.cam.shake(0.7);
+    this.wave(1.4);
+    m.knockOpen(4);
+    g.mobs.opened(m);
+    if (g.combat.stance !== 'gun') g.combat.setStance('gun');
+  }
+
+  /** The gun is dry again; `to`: whether it can come again. */
+  dry(to: 'no' | 'gone'): void {
+    this.drowning = to;
+    this.tolls = 0;
+    this.swirl.set(0, 0, 0);
+    if (!this.bare) return;
+    this.bare = false;
+    this.g.combat.lend(null);
+  }
+
+  /** He pulls the last stone out of the wall, and it all comes at once. */
+  private readonly comes: Intro = {
+    boss: 'boss_deacon', name: '', sub: '', long: 3.4, named: Infinity,
+    begin: (m) => {
+      const g = this.g;
+      this.drowning = 'comes';
+      this.tolls = this.deepT = this.tollT = 0;
+      m.put(POOL.x - 1.2, Y + 0.6, POOL.z + 2.15, Math.atan2(4, 1.6));
+      g.player.carry(HERE.x + 0.6, Y + 0.02, HERE.z + 0.7, 0);
+      g.player.yaw = Math.atan2(m.wpos.x - g.player.pos.x, m.wpos.z - g.player.pos.z);
+      g.sound.cue('bell_shaft', POOL, 1.4);
+    },
+    frame: (m, t, dt, s) => {
+      const g = this.g;
+      const past = (at: number): boolean => t >= at && t - dt < at;
+      // up on the stones of the pool, his arms wide to it, and it comes down the well and out of the walls
+      m.put(POOL.x - 1.2, Y + 0.6, POOL.z + 2.15, m.yaw);
+      this.arms(m, 0.75, 1.95);
+      if (Math.floor(t * 14) !== Math.floor((t - dt) * 14) && t > 0.4) {
+        for (let i = 0; i < 3; i++) {
+          const a = t * 9 + i * 2.1;
+          _b.set(POOL.x + Math.sin(a) * 1.1, OCULUS.y0 + 0.2, POOL.z + Math.cos(a) * 1.1);
+          g.vfx.burst(_b, FALLS);
+          _b.y = Y + this.level;
+          g.vfx.burst(_b, SPLASH);
+        }
+        g.cam.shake(0.14);
+      }
+      if (past(0.5) || past(1.5) || past(2.4)) bus.emit('sfx', { name: 'splash', pos: { x: POOL.x, y: Y + 1, z: POOL.z }, vol: 1 });
+      if (past(2.2)) {
+        this.bare = true;
+        g.combat.lend('bare');
+      }
+      // low over the floor, and the lens has to go up with it
+      const k = Math.min(1, t / 3.2);
+      s.look(_a.set(96.4 - 0.6 * k, Y + 0.75 + this.level * 0.75, 247.6 - 0.4 * k), _b.set(POOL.x - 0.4, Y + 1.9, POOL.z + 1.1), 58, 76, t <= 0);
+    },
+    over: (m) => {
+      this.letGo(m);
+      if (this.drowning !== 'comes') return;
+      const g = this.g;
+      this.drowning = 'deep';
+      this.level = Math.max(this.level, DROWN.deep * 0.8);
+      if (!this.bare) {
+        this.bare = true;
+        g.combat.lend('bare');
+      }
+      m.put(POOL.x - 3.6, Y, POOL.z + 2.4, m.yaw);
+      m.mem.cd = m.time + 1.5;
+      g.cam.director.cutTo(Math.atan2(POOL.x - g.player.pos.x, POOL.z - g.player.pos.z), -0.12);
+      this.say('Your powder is wet. Wade to the bell and ring it by hand');
+    },
+  };
 
   // ------------------------------------------------------------------ the turn
 
@@ -289,7 +437,7 @@ export class DeaconLast {
   private readonly finish: Finish = {
     boss: 'boss_deacon', at: DEACON_LAST, label: 'Shoot', sub: 'The chain', sting: 'deacon_finish', kill: LAST.kill, end: LAST.end,
     when: () => !this.f.past,
-    ready: () => this.f.met,
+    ready: () => this.f.met && this.drowning === 'gone',
     begin: (m) => {
       const g = this.g;
       this.build();
@@ -427,5 +575,6 @@ export class DeaconLast {
 }
 
 const SPLASH = { n: 7, speed: [2.5, 6.5] as [number, number], dir: UP, cone: 0.7, life: [0.45, 1] as [number, number], size: [0.06, 0.22] as [number, number], color: [0.55, 0.8, 0.72] as [number, number, number], gravity: 13, spread: 0.3 };
+const FALLS = { n: 5, speed: [4, 7] as [number, number], dir: new THREE.Vector3(0, -1, 0), cone: 0.12, life: [0.5, 0.8] as [number, number], size: [0.14, 0.42] as [number, number], color: [0.55, 0.8, 0.74] as [number, number, number], gravity: 12, spread: 0.3 };
 const DRIP = { n: 1, speed: [0, 0.4] as [number, number], dir: UP, cone: 1, life: [0.4, 0.7] as [number, number], size: [0.02, 0.05] as [number, number], color: [0.6, 0.85, 0.78] as [number, number, number], gravity: 12 };
 const SPARKS = { n: 14, speed: [2, 8] as [number, number], dir: UP, cone: 2.4, life: [0.2, 0.6] as [number, number], size: [0.03, 0.08] as [number, number], color: [7, 3.6, 0.9] as [number, number, number], add: true, gravity: 12 };

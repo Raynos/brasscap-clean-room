@@ -7,7 +7,7 @@ import { room } from '../world/mission';
 import { arena, DT, type Arena } from './arena.node';
 import { BossStage } from './boss-stage';
 import { DeaconFall, FALL } from './deacon-fall';
-import { DEACON_LAST, FLOOD, flooded, LAST, lip, tipping } from './deacon-last';
+import { DEACON_LAST, DROWN, FLOOD, flooded, LAST, lip, tipping } from './deacon-last';
 import type { Mob } from './mobs/mob';
 import { QuestLog } from './quests/questlog';
 import { Interactions } from './rpg/logic';
@@ -37,6 +37,23 @@ describe("the Deacon's bell", () => {
   };
   const hurt = () => {
     for (let i = 0; i < 40 && m.hp > m.least + 1; i++) a.mobs.damage(m, m.hp, { kind: 'bullet', dir: FWD, flat: true });
+  };
+  const shots = () => (fall as unknown as { shots: { depth: number; drowning: string } }).shots;
+  const wade = (x: number, z: number) => {
+    const [dx, dz, y] = [x - a.player.pos.x, z - a.player.pos.z, a.g.cam.yaw];
+    const n = Math.hypot(dx, dz) || 1;
+    input.inject.move(-(dx * Math.cos(y) - dz * Math.sin(y)) / n, (dx * Math.sin(y) + dz * Math.cos(y)) / n);
+  };
+  /** All of the water, and the bell rung by hand till it is gone. */
+  const drowned = () => {
+    until(() => shots().drowning === 'deep', 8, hurt);
+    const bell = a.g.rpg.interact.get('deacon_bell');
+    until(() => shots().drowning === 'gone', DROWN.most, () => {
+      wade(92, 243.4);
+      const p = a.player.pos;
+      if (bell.enabled!() && Math.hypot(p.x - 92, p.z - 243.4) < DROWN.reach) bell.use();
+    });
+    input.inject.move(0, 0);
   };
   /** To the bottom, both of them on their feet there. */
   const below = () => {
@@ -84,9 +101,10 @@ describe("the Deacon's bell", () => {
     until(() => fall.state === 'below', 3);
     a.player.teleport(92, BELOW, 249, Math.PI, false);
     until(() => m.mem.met === 1, 4);
+    drowned();
     hurt();
     expect(m.hp / m.maxHp).toBeCloseTo(DEACON_LAST, 1);
-    until(() => stage.playing?.phase === 'hold', 2);
+    until(() => stage.playing?.phase === 'hold', 8);
     expect(shown.get('cistern-bell')).toBe(false);
     // it waits as long as he likes
     step(15);
@@ -129,10 +147,41 @@ describe("the Deacon's bell", () => {
     expect(depth()).toBe(0);
   });
 
+  it('all of the water: to the chest, no gun, and the bell rung three times by hand lets it out', () => {
+    below();
+    until(() => shots().drowning === 'deep', 8, hurt);
+    expect(shots().depth).toBeGreaterThan(0.9);
+    expect(shots().depth).toBeLessThan(1.3);
+    expect((a.combat as unknown as { lent: string | null }).lent).toBe('bare');
+    drowned();
+    expect((a.combat as unknown as { lent: string | null }).lent).toBeNull();
+    expect(m.openT).toBeGreaterThan(2);
+    step(6);
+    expect(shots().depth).toBeLessThan(0.45);
+  });
+
+  it('nobody rings it: it runs out by itself in the end, and the fight goes on', () => {
+    below();
+    until(() => shots().drowning === 'deep', 8, hurt);
+    until(() => shots().drowning === 'gone', DROWN.most + 1);
+    until(() => stage.playing?.phase === 'hold', 12, hurt);
+  });
+
+  it('dead in the water: they have their gun again, and it can come again', () => {
+    below();
+    until(() => shots().drowning === 'deep', 8, hurt);
+    a.state.save.hp = 0;
+    a.player.mode = 'dead';
+    a.run(0.2);
+    expect((a.combat as unknown as { lent: string | null }).lent).toBeNull();
+    expect(shots().drowning).toBe('no');
+  });
+
   it('they die of it at the last: the bell is back in the pool, and he is there to be fought', () => {
     below();
+    drowned();
     hurt();
-    until(() => stage.playing?.phase === 'hold', 2);
+    until(() => stage.playing?.phase === 'hold', 8);
     a.state.save.hp = 0;
     a.player.mode = 'dead';
     a.run(0.2);
@@ -150,8 +199,9 @@ describe("the Deacon's bell", () => {
       step(1);
     } else below();
     if (when === 'the last') {
+      drowned();
       hurt();
-      until(() => stage.playing?.phase === 'hold', 2);
+      until(() => stage.playing?.phase === 'hold', 8);
     }
     a.mobs.despawn(m);
     a.player.teleport(92, FLOOR, 219, 0);

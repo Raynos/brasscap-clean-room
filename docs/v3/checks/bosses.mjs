@@ -121,11 +121,15 @@ try {
             if (b) { D.had = true; D.hpLast = b.hp; }
           }
           const L = ${JSON.stringify(F.leash ?? null)};
+          const bell = g.rpg.interact.get('deacon_bell');
+          if (bell?.enabled() && Math.hypot(p.x - 92, p.z - 243.4) < 3.8) { D.bell = (D.bell ?? 0) + 1; bell.use(); }
           // Old Thunder: down his throat, once the line on the glass has been read; and after the gun when he has it
-          const H = ${name === 'thunder'} ? ${PIECE.thunder} : null, how = {};
+          const H = ${name === 'thunder' || name === 'hobb'} ? ${PIECE[name] ?? 'null'} : null, how = {};
           D.mawT = H?.state === 'draw' ? (D.mawT ?? 0) + dt : 0;
           if (D.mawT > ${PERSON ? 1 : 0.4}) how.aim = H.hunt.maw;
           if (H?.state === 'lost') { how.run = H.hunt.gunAt; D.lostT = (D.lostT ?? 0) + dt; }
+          if (H?.tricks?.now === 'chained') { how.run = H.tricks.butt; D.lostT = (D.lostT ?? 0) + dt; }
+          if (${name === 'deacon'} && g.combat.lent === 'bare') { how.run = { x: 92, z: 243.4 }; D.lostT = (D.lostT ?? 0) + dt; }
           if (H && H.state !== D.st) { D.st = H.state; (D.states ??= []).push([H.state, +(D.T - D.t0).toFixed(1), g.state.hp]); }
           k.fight({ ...how, boss: '${F.id}', roll: ${ROLL}, person: ${PERSON}, sight: ${F.train === undefined}, stand: 16, stay: ${F.train !== undefined && !F.crew}, far: 70, first: ${!F.crew} });
           ${F.crew ? `// forward along the roofs, when nobody is near
@@ -138,7 +142,7 @@ try {
       const speed = {};
       const t0 = Date.now();
       for (let t = 0; t < MAX; t += 5) {
-        res = JSON.parse(await P.eval(`(async () => { await __jc.step(300, { draw: 4, each: () => { __k.watch(1 / 60); return __D.tick(); } }); const D = __D, b = D.boss(), g = __bc.game; return JSON.stringify({ on: D.on, dead: D.dead, secs: +(D.T - D.t0).toFixed(0), deaths: D.deaths, falls: D.falls, longest: +Math.max(D.longest, D.wait).toFixed(1), waitAt: D.waitAt, waits: D.waits, underShare: +(D.under / Math.max(1, D.T - D.t0)).toFixed(2), shutShare: +(D.shut / Math.max(1, D.T - D.t0)).toFixed(2), sightShare: +(D.seen / Math.max(1, D.T - D.t0)).toFixed(2), kinds: D.kinds, stage: D.stage, rope: D.rope, states: D.states, hp: D.hp, hero: g.state.hp + '/' + g.state.maxHp, bossHp: b ? +(b.hp / b.maxHp).toFixed(2) : null, blows: __k.hits.length, unwarned: __k.hits.filter((h) => h.warned < 0.5).length, at: g.player.pos.toArray().map(Math.round), rolls: __k.B.rolls, log: __k.log.slice(-6) }); })()`));
+        res = JSON.parse(await P.eval(`(async () => { await __jc.step(300, { draw: 4, each: () => { __k.watch(1 / 60); return __D.tick(); } }); const D = __D, b = D.boss(), g = __bc.game; return JSON.stringify({ on: D.on, dead: D.dead, secs: +(D.T - D.t0).toFixed(0), deaths: D.deaths, falls: D.falls, longest: +Math.max(D.longest, D.wait).toFixed(1), waitAt: D.waitAt, waits: D.waits, underShare: +(D.under / Math.max(1, D.T - D.t0)).toFixed(2), shutShare: +(D.shut / Math.max(1, D.T - D.t0)).toFixed(2), sightShare: +(D.seen / Math.max(1, D.T - D.t0)).toFixed(2), kinds: D.kinds, stage: D.stage, rope: D.rope, bell: D.bell, lost: +(D.lostT ?? 0).toFixed(1), states: D.states, hp: D.hp, hero: g.state.hp + '/' + g.state.maxHp, bossHp: b ? +(b.hp / b.maxHp).toFixed(2) : null, blows: __k.hits.length, unwarned: __k.hits.filter((h) => h.warned < 0.5).length, at: g.player.pos.toArray().map(Math.round), rolls: __k.B.rolls, log: __k.log.slice(-6) }); })()`));
         const wild = SPEED && await P.eval('__D.wild ?? null');
         if (wild) {
           await P.eval('__D.wild = null, __fr.at.length = 0, __fr.on = true, __jc.go(), 1');
