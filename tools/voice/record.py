@@ -36,6 +36,10 @@ def turn(n):
     return -1 if n == 99 else 0 if n < 71 or n == 103 else 1 if n in (95, 96, 98) else 2 if n == 97 else 3 if n in (100, 102) else 9
 
 
+# those without whom the names at the Halt would be half read: whole, and before anybody else, their main quests first
+FIRST = ("larkin", "sam", "sato", "nettie")
+
+
 # (words that wait for something)
 NOT_YET = ()
 # said in a shot that is over so many seconds later (src/story/held.test.ts)
@@ -59,7 +63,7 @@ AGAIN = {"33.20"}
 # (made with a voice, or a spelling, that was thought better of)
 OTHER_VOICE = {"drama-20/99_11", "drama-20/99_47"}
 # (how a line is spelled for the model, where it stumbles over the script's own spelling)
-SPELL = {"33.20": "He rests. I said, a Mass, for him. Someone should have, the first time.", "99.47": "Will Sorely."}
+SPELL = {"33.20": "He rests. I said, a Mass, for him. Someone should have, the first time.", "99.47": "Will Sorly."}
 # said so much faster in the cut, at the same pitch: every take was a little longer than its shot
 TEMPO = {"9.10": 1.15, "13.05": 1.08, "99.30": 1.05}
 # (Ada reads eight more names just as she reads the others; and a teacher calls six in a coach that hangs in the air)
@@ -163,7 +167,8 @@ def jobs(kind, rnd="1", *who):
         r = {"id": l["file"], "ref": str(wav)}
         # a direction is how, not what: the business after a semicolon stays off the page
         mood = re.split(r"[;:]", l["mood"])[0].strip()
-        first[l["file"]] = (turn(int(l["id"].split(".")[0])), met(l["voice"]), l["voice"])
+        n, v = int(l["id"].split(".")[0]), l["voice"]
+        first[l["file"]] = (-2, FIRST.index(v), "", not (n < 15 or n > 70)) if v in FIRST else (turn(n), met(v), v, False)
         rows.append({**r, "text": l["text"], "instruct": HOW.get(l["id"], mood)} if kind == "vox" else {**r, "text": f"[{HOW.get(l['id'], mood)}] {SPELL.get(l['id'], l['text'])}", "ref_text": warm})
     if kind == "drama":
         # (hours of it: a part at a time, so that others get their turn at the model between)
@@ -195,7 +200,7 @@ def parts(rnd, rows):
 ONES = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
 TENS = "zero ten twenty thirty forty fifty sixty seventy eighty ninety".split()
 # the same sounds, spelled another way by the listener
-SAME = {"hear": "here", "mckay": "mackay", "krantz": "kranz", "sorely": "sorley", "wyrm": "worm", "wyrms": "worms", "spoor": "spore", "reata": "riata", "riatta": "riata", "matteo": "mateo", "wen": "when", "crowe": "crow", "seto": "sato", "alright": "all right", "practicing": "practising", "pharaoh": "faro", "scattergun": "scatter gun", "longrope": "long rope", "lampposts": "lamp posts", "grey": "gray", "ok": "okay",
+SAME = {"hear": "here", "mckay": "mackay", "krantz": "kranz", "sorely": "sorley", "sorly": "sorley", "sorrley": "sorley", "wyrm": "worm", "wyrms": "worms", "spoor": "spore", "reata": "riata", "riatta": "riata", "matteo": "mateo", "wen": "when", "crowe": "crow", "seto": "sato", "alright": "all right", "practicing": "practising", "pharaoh": "faro", "scattergun": "scatter gun", "longrope": "long rope", "lampposts": "lamp posts", "grey": "gray", "ok": "okay",
         "li": "lee", "bored": "board", "past": "pass", "mahob": "ma hobb", "mahab": "ma hobb", "mahop": "ma hobb",
         "crowes": "crows", "patience": "patients", "mourning": "morning", "u": "you", "wens": "when", "breaks": "brakes", "ore": "or", "pym": "pim", "pyms": "pims", "underholt": "underhalt",
         "armour": "armor", "ive": "i", "silvester": "sylvester", "sing": "singh", "kentamori": "kenta mori", "em": "him", "ten": "tin", "wrote": "rode", "jinglebobs": "jingle bobs", "wyrmlings": "wormlings", "hisself": "his self", "ha": "", "pas": "pause", "witch": "which", "woodpile": "wood pile"}
