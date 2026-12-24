@@ -15,6 +15,10 @@ const desk = {
   faceEvery: 0.05,
   /** Walkers on Main Street at most. */
   walkers: 99,
+  /** Longhorns in a stampede, the lead among them. */
+  herd: 40,
+  /** Of how many coats, beside the lead's. */
+  herdCoats: 5,
   /** The arm's picture is judged by all its rays at once, or by one in this many, in turn, the others' last answers kept. */
   rayTurns: 1,
   /** The lens has not moved if it is within this many metres (and as many radians) of where the picture was last judged. */
@@ -69,6 +73,8 @@ const phone: Numbers = {
   unseenRate: 0,
   faceEvery: 0.2,
   walkers: 4,
+  herd: 20,
+  herdCoats: 2,
   rayTurns: 4,
   lensStep: 0.02,
   cullStep: 0.5,

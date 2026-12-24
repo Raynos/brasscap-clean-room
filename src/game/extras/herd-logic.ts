@@ -31,7 +31,7 @@ export const WHEEL = 1.8;
 export const WALKS = 13;
 export const WALK = 2.6;
 /** How far the last of them is behind the lead, m, and the seconds he needs to fall out of sight. */
-const TAIL = 10;
+export const TAIL = 30;
 const FALLS = 1.8;
 const FALL = 14;
 

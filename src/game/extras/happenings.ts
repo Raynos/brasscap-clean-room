@@ -6,8 +6,9 @@
 // a card with its objective and clock on the HUD, pays out on success, emits
 // `happening:started` / `happening:ended {id, success}` and cools down.
 import * as THREE from 'three';
-import { Herd } from './herd';
-import { GATHER, GIVES, herdGone, herdStep, pace, rimPast, SHOULDER, WALKS, wheeled, WHEELS, type HerdEnd } from './herd-logic';
+import { Herd, wayAt } from './herd';
+import { unseen } from './sight';
+import { GATHER, GIVES, herdGone, herdStep, pace, rimPast, SHOULDER, TAIL, WALKS, wheeled, WHEELS, type HerdEnd } from './herd-logic';
 import { audio, type LoopHandle } from '../../audio';
 import { bus } from '../../core/events';
 import { atmo } from '../../render/atmosphere';
@@ -83,6 +84,8 @@ interface Run {
 
 const _v = new THREE.Vector3();
 const _w = new THREE.Vector3();
+/** A herd set down this far off is no surprise, m. */
+const HERD_SPECK = 100;
 const _herd = { turn: 0, gait: 0 };
 const _wheel = { d: 0, turn: 0 };
 const _end = { x: 0, z: 0, dx: 0, dz: 1 };
@@ -260,15 +263,23 @@ export class Happenings {
     const g = this.g;
     const p = g.player.pos;
     const h = (x: number, z: number) => g.terrain.heightAt(x, z);
+    /** Where a herd stands before it goes: its lead, its middle and its last. */
+    const gathers = (r: ExtraSite[]) => [0, TAIL / 2, TAIL].map((back) => {
+      const w = wayAt(r, routeLength(r), -back, { x: 0, z: 0, dx: 0, dz: 1 });
+      return new THREE.Vector3(w.x, h(w.x, w.z), w.z);
+    });
     let site: ExtraSite | null = null;
     let route: ExtraSite[] | null = null;
     const sacks: Run['sacks'] = [];
     if (def.sites === 'stampede') {
       const ok = STAMPEDE_ROUTES.filter((r) => {
         const d = Math.hypot(r[0]!.x - p.x, r[0]!.z - p.z);
-        return d > 25 && d < 160 && Math.abs((r[0]!.y ?? h(r[0]!.x, r[0]!.z)) - p.y) < SAME_LEVEL;
+        return d < 160 && gathers(r).every((q) => Math.hypot(q.x - p.x, q.z - p.z) > 25) && Math.abs((r[0]!.y ?? h(r[0]!.x, r[0]!.z)) - p.y) < SAME_LEVEL;
       });
-      route = ok[Math.floor(mathRandom.next() * ok.length)] ?? null;
+      // (forty longhorns do not come out of the air before his eyes: by chance only where he is not looking, for a quest there if it can be)
+      const away = ok.filter((r) => gathers(r).every((q) => unseen(g, q, 1.4, HERD_SPECK)));
+      const from = away.length || !forced ? away : ok;
+      route = from[Math.floor(mathRandom.next() * from.length)] ?? null;
       site = route?.[0] ?? null;
     } else if (def.sites === 'track') {
       const near = TRACKSIDE.filter(([, x, z, y]) => {
@@ -570,7 +581,6 @@ export class Happenings {
     const g = this.g;
     const h = this.herd;
     const p = g.player.pos;
-    const far = Math.hypot(h.head.x - p.x, h.head.z - p.z);
     this.quake?.setPos(h.head);
     this.quake?.setVol(Math.min(1, h.speed / 5) * loud);
     if (h.speed < 0.4 || (this.hoofT -= dt) > 0) return;
@@ -579,8 +589,10 @@ export class Happenings {
     g.sound.cue('hoof', h.head, (0.4 + 0.6 * run) * loud);
     g.vfx.dust(_v.copy(h.head).setY(g.terrain.heightAt(h.head.x, h.head.z)), 0.6 + run);
     g.vfx.trample(h.rear, run);
-    g.vfx.trample(_v.lerp(h.rear, 0.45), run);
-    if (far < 32) g.cam.shake(0.13 * run * (1 - far / 32));
+    // (a wall of it over all of them, thickest behind)
+    for (let k = 0; k < 3; k++) g.vfx.trample(h.at(Math.floor(Math.random() * (h.behind + 1)), _v), run);
+    const close = h.near(p.x, p.z, 32, _by);
+    if (close) g.cam.shake(0.13 * run * (1 - close.d / 32));
     // (in among them on foot: shouldered aside, and not hurt)
     if (h.speed < 1.5 || g.horse?.mounted) return;
     const by = h.near(p.x, p.z, 1.5, _by);

@@ -1,5 +1,5 @@
 // The stampede's cattle: the ranch's own longhorn (chars/creaturesHerd.ts) as one plain shape, in the
-// material every happening's prop is drawn with, and its four legs swung here. (They were eight boxes on
+// material every happening's prop is drawn with, and its four legs, its neck and its tail swung here. (They were eight boxes on
 // sticks beside a pen of real ones. A skin with bones of its own would be a program of its own, compiled
 // as the bell rings: this is a few hundred numbers written, and only while they are out.)
 import * as THREE from 'three';
@@ -10,6 +10,9 @@ const HIP = 0.88;
 const KNEE = 0.56;
 /** Where in the stride each leg is (left fore, left hind, right fore, right hind): the fores nearly together, the hinds after. */
 const BEAT = [0, 2.7, 0.7, 3.4];
+/** What the neck and the tail turn about: height, and fore and aft. */
+const NECK = [0.98, 0.5] as const;
+const TAIL = [1.18, -0.63] as const;
 const BRASS: Col = [2.4, 1.7, 0.6];
 
 export class Steer {
@@ -18,6 +21,9 @@ export class Steer {
   readonly legs: [number, number][] = [];
   private readonly rest: Float32Array;
   private readonly feet: number[] = [];
+  /** The points of the neck and head, and of the tail: which, and how much each goes with it (0..1). */
+  private readonly neck: [number, number][] = [];
+  private readonly tail: [number, number][] = [];
 
   /** The lead is dark, wears a brass bell, and has one horn: his left is the side to ride on (story/script.ts, 23.10). */
   constructor(lead: boolean, hide = 0xa65b34, pattern: Stock['pattern'] = 0) {
@@ -39,9 +45,18 @@ export class Steer {
       }
       this.feet.push(z / Math.max(1, n));
     }
+    // (the tail is what is made after the last leg, but for the lead's bell)
+    const last = this.legs[this.legs.length - 1]![1];
+    for (let i = 0; i < p.count; i++) {
+      if (this.legs.some(([a, b]) => i >= a && i < b)) continue;
+      const y = this.rest[i * 3 + 1]!;
+      const z = this.rest[i * 3 + 2]!;
+      if (i >= last && z < 0) this.tail.push([i, Math.min(1, Math.hypot(y - TAIL[0], z - TAIL[1]) / 0.3)]);
+      else if (z > 0.62) this.neck.push([i, Math.min(1, (z - 0.62) / 0.36)]);
+    }
   }
 
-  /** The legs at `phase` of the stride, radians; `reach` is how far they swing, radians (0 stands). */
+  /** The legs at `phase` of the stride, radians; `reach` is how far they swing, radians (0 stands). The head goes low and nods with them, and the tail is up. */
   stride(phase: number, reach: number): void {
     const p = this.geometry.attributes.position as THREE.BufferAttribute;
     const out = p.array as Float32Array;
@@ -73,6 +88,21 @@ export class Steer {
         out[i * 3 + 2] = z0 + dz * Math.cos(s) - dy * Math.sin(s);
       }
     }
+    const run = Math.min(1, reach / 0.62);
+    this.turn(out, this.neck, NECK, run * (0.16 + 0.17 * Math.sin(phase + 0.9)));
+    this.turn(out, this.tail, TAIL, run * (0.95 + 0.22 * Math.sin(phase * 2 + 0.4)));
     p.needsUpdate = true;
+  }
+
+  /** What hangs forward goes down by `by` radians about `at`, and what hangs down goes back. */
+  private turn(out: Float32Array, points: readonly [number, number][], at: readonly [number, number], by: number): void {
+    for (const [i, w] of points) {
+      const dy = this.rest[i * 3 + 1]! - at[0];
+      const dz = this.rest[i * 3 + 2]! - at[1];
+      const c = Math.cos(by * w);
+      const s = Math.sin(by * w);
+      out[i * 3 + 1] = at[0] + dy * c - dz * s;
+      out[i * 3 + 2] = at[1] + dz * c + dy * s;
+    }
   }
 }
