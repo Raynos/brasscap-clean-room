@@ -4,7 +4,7 @@
 // now and then say something to nobody in particular.
 
 import * as THREE from 'three';
-import { isAsleep, lookFrom, Pace } from '../../chars/pace';
+import { isAsleep, lookFrom, Pace, turn, type Turns } from '../../chars/pace';
 import { bodyOf, newBody } from '../../chars/folk/cast';
 import { HumanAnim } from '../../chars/humanAnim';
 import { occupation, workLabel } from '../../chars/townWork';
@@ -74,6 +74,7 @@ export class NpcActor {
   private baseY = 0;
   private collider: Collider | null = null;
   private readonly pace: Pace;
+  readonly turns: Turns = {};
   /** Their work round (station 0 is home); fewer than two means they stand at home. */
   round: Station[] = [];
   private roundSt: RoundState | null = null;
@@ -182,12 +183,16 @@ export class NpcActor {
   /** `seen`, but for somebody out of the picture only when they are posed or have something to say. */
   seenTo(dt: number, game: Game): void {
     this.late += dt;
-    const h = this.human as (Humanoid & { speaks?: boolean }) | null;
-    if (h && isAsleep(h.root) && !h.speaks) return;
+    if (this.human && isAsleep(this.human.root) && !this.speaks) return;
     this.seen(this.late, game);
     this.late = 0;
   }
   private late = 0;
+
+  /** There is something for them to say, or they are saying it. */
+  get speaks(): boolean {
+    return !!(this.human as (Humanoid & { speaks?: boolean }) | null)?.speaks;
+  }
 
   /** Tell a body of V3 where it is seen from, once it is posed: its level, its face, and whom it looks at. */
   seen(dt: number, game: Game): void {
@@ -637,16 +642,18 @@ export class NpcActors {
       const inLens = Math.hypot(eye.x - a.pos.x, eye.z - a.pos.z) < 1.25 && eye.y > a.pos.y - 0.3 && eye.y < a.pos.y + 2.2;
       if (a.human.root.visible === inLens) a.human.root.visible = !inLens;
       if (!a.isSettled && (this.frame + a.index) % 6 === 0) a.settle(g);
+      const t = turn(a.turns, dt, a.dist, a.index, a.human.root, a.pos, a.talking || a.beckon || a.sits || !!a.led || a.speaks);
+      if (!t) continue;
       a.fight = fighting && a.dist < FIGHT_RANGE;
-      if (a.tickBark(dt) && !fighting && a.dist < BARK_RANGE && a.dist > 2.2 && !a.talking && this.barkGap <= 0 && !g.story?.hushed && !g.rpg.quests.quiet) {
+      if (a.tickBark(t) && !fighting && a.dist < BARK_RANGE && a.dist > 2.2 && !a.talking && this.barkGap <= 0 && !g.story?.hushed && !g.rpg.quests.quiet) {
         const idle = idleOf(a.def, g.rpg.quests.past);
         const line = g.extras.talk.say(idle, Math.random, a.def.id);
         if (line) a.say(line);
         a.resetBark();
         if (line) this.barkGap = 9;
       }
-      a.update(dt, p.x, p.y, p.z, this.frame, g);
-      a.seenTo(dt, g);
+      a.update(t, p.x, p.y, p.z, this.frame, g);
+      a.seenTo(t, g);
     }
   }
 }

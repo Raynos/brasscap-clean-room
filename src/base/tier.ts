@@ -4,12 +4,45 @@
 
 const desk = {
   phone: false,
+
+  // ---- the script's share
+  /** Beyond 20 m and beyond 40 m, how often a person or a calm beast thinks, moves and is posed, times a second (0: a share of the frames, as chars/pace.ts has it). */
+  midRate: 0,
+  farRate: 0,
+  /** Somebody out of the picture is posed as often as this; 0: not at all, they only go their way. */
+  unseenRate: 8,
+  /** Walkers on Main Street at most. */
+  walkers: 99,
+  /** The arm's picture is judged by all its rays at once, or by one in this many, in turn, the others' last answers kept. */
+  rayTurns: 1,
+  /** The lens has not moved if it is within this many metres (and as many radians) of where the picture was last judged. */
+  lensStep: 1e-4,
+  /** What the town shows is asked again when the lens has gone this far, metres (0: every frame), or after this long, seconds. */
+  cullStep: 0,
+  cullEvery: 0,
+  /** The mare standing by herself feels for the ground this often, times a second (0: every frame). */
+  idleRate: 0,
+  /** While he stands about, what a frame may spend on getting ready what is to come, ms. */
+  idleRoom: 10,
+  /** Cars further than this from the drifter are only drawn: nothing can touch them, metres. */
+  solidCars: 1e9,
 };
 
 export type Numbers = { -readonly [K in keyof typeof desk]: (typeof desk)[K] extends boolean ? boolean : (typeof desk)[K] extends number ? number : (typeof desk)[K] };
 
 const phone: Numbers = {
   phone: true,
+  midRate: 10,
+  farRate: 5,
+  unseenRate: 0,
+  walkers: 4,
+  rayTurns: 4,
+  lensStep: 0.02,
+  cullStep: 0.5,
+  cullEvery: 0.25,
+  idleRate: 8,
+  idleRoom: 0,
+  solidCars: 120,
 };
 
 /** The numbers in force: the desk's till `setTier` says otherwise (base/gfx.ts, before anything is built or drawn). */

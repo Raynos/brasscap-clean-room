@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { inSight, isAsleep, lookFrom, Pace } from './pace';
+import { setTier } from '../base/tier';
+import { inSight, isAsleep, lookFrom, Pace, turn, type Turns } from './pace';
 import { keepPlaces } from '../render/places';
 
 const camera = (x = 0, z = 0, yaw = 0) => {
@@ -79,5 +80,63 @@ describe('how often somebody is posed', () => {
     expect(bone.matrixWorld.elements[12]).toBe(0);
     scene.updateMatrixWorld();
     expect(bone.matrixWorld.elements[12]).toBe(1);
+  });
+});
+
+describe('taking turns on a phone', () => {
+  const run = (dist: number, at: THREE.Vector3, now = false) => {
+    const who: Turns = {};
+    const root = new THREE.Object3D();
+    let turns = 0;
+    let time = 0;
+    for (let i = 0; i < 300; i++) {
+      (root as { asleep?: number }).asleep = 0;
+      const t = turn(who, 1 / 60, dist, 2, root, at, now);
+      expect(isAsleep(root)).toBe(t === 0);
+      if (t) turns++;
+      time += t;
+    }
+    return { turns, time };
+  };
+  const front = (d: number) => new THREE.Vector3(0, 0, -d);
+
+  it('is everybody in every frame on a desk', () => {
+    setTier(false);
+    lookFrom(camera());
+    expect(turn({}, 1 / 60, 90, 1, null, front(90))).toBe(1 / 60);
+  });
+
+  it('is 10 a second beyond 20 m, 5 beyond 40 m or out of the picture, and no time is lost', () => {
+    setTier(true);
+    try {
+      lookFrom(camera());
+      expect(run(10, front(10)).turns).toBe(300);
+      const mid = run(30, front(30));
+      const far = run(60, front(60));
+      const behind = run(10, new THREE.Vector3(0, 0, 14));
+      expect(mid.turns).toBeGreaterThan(40);
+      expect(mid.turns).toBeLessThan(56);
+      expect(far.turns).toBeLessThan(28);
+      expect(behind.turns).toBeLessThan(28);
+      for (const r of [mid, far, behind]) expect(Math.abs(r.time - 5)).toBeLessThan(0.35);
+      expect(run(60, front(60), true).turns).toBe(300);
+    } finally {
+      setTier(false);
+    }
+  });
+
+  it('is theirs at once when they come into the picture', () => {
+    setTier(true);
+    try {
+      const who: Turns = {};
+      const root = new THREE.Object3D();
+      lookFrom(camera(0, 0, Math.PI));
+      for (let i = 0; i < 13; i++) turn(who, 1 / 60, 30, 0, root, front(30));
+      expect(turn(who, 1 / 60, 30, 0, root, front(30))).toBe(0);
+      lookFrom(camera());
+      expect(turn(who, 1 / 60, 30, 0, root, front(30))).toBeGreaterThan(0);
+    } finally {
+      setTier(false);
+    }
   });
 });

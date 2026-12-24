@@ -4,6 +4,7 @@ import { bus } from '../core/events';
 import { input } from '../input';
 import { Physics } from '../physics/physics';
 import { newGfx, type BaseGfx } from '../base/gfx';
+import { tier } from '../base/tier';
 import { SUN_DIR } from '../render/atmosphere';
 import { B } from '../chars/skeleton';
 import { lights } from '../render/lit';
@@ -660,7 +661,8 @@ export class Game {
       this.rested.from = performance.now();
     }
     // (nobody plays just now: a page is open, somebody talks, he has stood a while)
-    if (this.paused || this.rpg.panels.isOpen || performance.now() - this.rested.from > 2500) return 10;
+    if (this.paused || this.rpg.panels.isOpen) return 10;
+    if (performance.now() - this.rested.from > 2500 && tier.idleRoom) return tier.idleRoom;
     // (a frame that is done early has the time anyway)
     return this.ms < 8 ? 2 : 0;
   }

@@ -9,7 +9,8 @@ import { bus } from '../../core/events';
 import { StreetAlarm } from '../../chars/shelter';
 import { forwardSeat } from '../../chars/gait';
 import { HumanAnim } from '../../chars/humanAnim';
-import { lookFrom, Pace } from '../../chars/pace';
+import { tier } from '../../base/tier';
+import { lookFrom, Pace, turn, type Turns } from '../../chars/pace';
 import { roomStaff, type ShopWorkers } from '../../chars/shopWorkers';
 import { B, type Humanoid } from '../../chars/humanoid';
 import { someone, townSettled } from '../../chars/folk/town';
@@ -61,7 +62,7 @@ const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
 const rand = () => Math.random();
 
-export interface Folk {
+export interface Folk extends Turns {
   look: string;
   seed: number;
   human: Humanoid | null;
@@ -82,7 +83,7 @@ export interface Folk {
   paced?: Pace;
 }
 
-export interface Drifter {
+export interface Drifter extends Turns {
   def: DrifterDef;
   line: P[];
   L: number;
@@ -240,7 +241,7 @@ export class TownLife {
     return ok;
   }
 
-  private updateFolk(dt: number, inTown: boolean, fight: boolean): void {
+  private updateFolk(gone: number, inTown: boolean, fight: boolean): void {
     const g = this.game;
     if (!inTown) {
       // nobody about while the drifter is away: everyone indoors, bodies hidden
@@ -252,8 +253,10 @@ export class TownLife {
     const doors = this.openDoors();
     if (doors.length < 2) return;
     const p = g.player.pos;
-    const limit = streetLimit(g.train, this.stage);
+    const limit = Math.min(tier.walkers, streetLimit(g.train, this.stage));
     for (const f of this.folk) {
+      const dt = f.out ? turn(f, gone, Math.hypot(p.x - f.pos.x, p.z - f.pos.z), f.seed, f.human!.root, f.pos, fight || !!this.clear) : gone;
+      if (!dt) continue;
       if (!f.out) {
         // Keep returns staggered even if the last shot came long after the first.
         if (fight) f.wait = .24 * ((f.seed-401) % 13);
@@ -372,7 +375,7 @@ export class TownLife {
     if (!townSettled()) return;
     const doors = this.openDoors();
     if (doors.length < 2) return;
-    const most = Math.min(n, streetLimit(this.game.train, this.stage));
+    const most = Math.min(n, tier.walkers, streetLimit(this.game.train, this.stage));
     for (const f of this.folk) {
       if (f.out) continue;
       if (this.outCount >= most) return;
@@ -423,19 +426,21 @@ export class TownLife {
 
   // ------------------------------------------------------------------ drifters
 
-  private updateDrifters(dt: number, fighting: boolean): void {
+  private updateDrifters(gone: number, fighting: boolean): void {
     const g = this.game;
     const p = g.player.pos;
     for (const d of this.drifters) {
       d.dist = Math.abs(p.y - d.pos.y) > 40 ? Infinity : Math.hypot(p.x - d.pos.x, p.z - d.pos.z);
     }
-    this.showT -= dt;
+    this.showT -= gone;
     if (this.showT <= 0) {
       this.showT = 0.5;
       const on = drifterShown(this.drifters.map((d) => d.dist));
       this.drifters.forEach((d, i) => this.show(d, on[i]!));
     }
     for (const d of this.drifters) {
+      const dt = turn(d, gone, d.dist, d.def.level, d.root, d.pos, !!this.clear);
+      if (!dt) continue;
       // they step round the drifter in their way and stop only when right on them, or while a fight is near;
       // otherwise they keep going, seen or not
       const hold = d.dist < PASS_STOP || (fighting && d.dist < FIGHT_NEAR);

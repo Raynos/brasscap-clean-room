@@ -3,12 +3,16 @@
 // nothing of theirs is touched: `asleep` on their root keeps the walk over the scene and the box about their bones
 // (render/places.ts, render/movers.ts) from working out again what has not changed.
 import * as THREE from 'three';
+import { tier } from '../base/tier';
 import { SUN_DIR } from '../render/atmosphere';
 
 /** Seconds between two poses of somebody nobody can see. */
 export const UNSEEN = 0.12;
 /** The longest step a pose is given: the springs in it are not for longer ones. */
-const LONGEST = 0.17;
+const LONGEST = 0.2;
+/** From here on, metres, a phone has them think and move at `tier.midRate` and `tier.farRate`. */
+const MID = 20;
+const FAR = 40;
 
 const frustum = new THREE.Frustum();
 const _m = new THREE.Matrix4();
@@ -57,15 +61,47 @@ export class Pace {
   step(dt: number, dist: number, at: THREE.Vector3, root: THREE.Object3D, always = false): number {
     this.gone += dt;
     this.n++;
+    const was = this.seen;
     this.seen = always || inSight(at);
-    const due = this.fresh || always || (this.seen ? this.n % (dist < 20 ? 1 : dist < 45 ? 2 : 4) === 0 : this.gone >= UNSEEN - (this.index % 4) * 0.01);
-    asleep(root, !this.seen && !due);
+    const came = this.seen && !was;
+    // (on a phone whoever is far off is asked for only when it is their turn: `turn`)
+    const inTurn = tier.midRate > 0;
+    const due = this.fresh || always || came || (this.seen ? inTurn || this.n % (dist < 20 ? 1 : dist < 45 ? 2 : 4) === 0 : tier.unseenRate > 0 && this.gone >= UNSEEN - (this.index % 4) * 0.01);
+    asleep(root, !due && (inTurn || !this.seen));
     if (!due) return -1;
     const t = Math.min(LONGEST, this.gone);
     this.gone = 0;
     this.fresh = false;
     return t;
   }
+}
+
+/** Who takes turns: the time gone by since their last, and whether they were in the picture. */
+export interface Turns {
+  late?: number;
+  sees?: boolean;
+}
+
+/**
+ * The seconds to think, move and be posed for in this frame, or 0: not their turn, and nothing of theirs is touched. On a desk it is
+ * everybody's turn in every frame. `now`: they talk, or are hit, or go beside the drifter.
+ */
+export function turn(who: Turns, dt: number, dist: number, index: number, root: THREE.Object3D | null, at: THREE.Vector3, now = false): number {
+  if (!tier.midRate) return dt;
+  const seen = now || inSight(at);
+  const came = seen && who.sees === false;
+  who.sees = seen;
+  const rate = now || came ? 0 : !seen || dist > FAR ? tier.farRate : dist > MID ? tier.midRate : 0;
+  // (not all of them in the same frame)
+  who.late = (who.late ?? (rate ? (index % 5) / 5 / rate : 0)) + dt;
+  if (rate && who.late < 1 / rate) {
+    if (root) asleep(root, true);
+    return 0;
+  }
+  const t = Math.min(LONGEST, who.late);
+  // (what is over goes to the next: they walk as far as on a desk)
+  who.late = Math.min(LONGEST, who.late - t);
+  return t;
 }
 
 /** Nothing under `root` moves in this frame. Said again every frame: the next walk that does not hear it goes in. */
