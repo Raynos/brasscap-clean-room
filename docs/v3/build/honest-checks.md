@@ -39,6 +39,8 @@ Read, not run by me. All are on `v31/next` since 04:03.
 - `ending-strip.mjs`. Printed BROKE and ended 0. Now 1. Not seen to fail.
 - `hung.mjs`. With no bodies in the picture nothing was wrong. Now it says so and ends 1. Not seen to fail.
 
+Still open: `bosses.mjs`, the last line of a fight. A lost fight ends 1, and `bosses.yml` passes that on (`shell: bash` there sets pipefail). But no line says it was lost: there is only `"dead":false`, which is the boss, `"deaths":3`, which is the drifter, and `"lost":0`, which is seconds without sight of the boss and reads like the opposite. For later, right before `process.exitCode` is set: `console.log(`${tag}: ${res.dead ? (res.falls > 1 ? 'NOT WON, put back up ' + res.falls + ' times' : 'WON') : 'LOST'} in ${res.secs} s, the drifter died ${res.deaths} times`)`, and `lost` renamed `unseenSecs`.
+
 Still open: `unbreak.mjs`, `walks`. When a scene has him it is passed over with a line in brackets. After `boss` and `talk` that is a fault: `say(false, ..)`. Its lane is at work in the file, so it is left to them.
 
 ## 2. `npm test`
