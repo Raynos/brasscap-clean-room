@@ -19,6 +19,18 @@ describe('a mouth made from words', () => {
     expect(line.keys[line.keys.length - 1]!.slice(1).every((v) => v === 0)).toBe(true);
   });
 
+  it('says "Here." with a small mouth and no pout: sixty people do, close by', () => {
+    const here = mouth('Here.', 0.8);
+    for (let t = 0; t < 0.8; t += 0.01) {
+      const o = at(here, t);
+      expect((o.pucker ?? 0) + (o.funnel ?? 0)).toBe(0);
+      expect(o.jaw ?? 0).toBeLessThan(0.31);
+    }
+    expect(at(here, 0.35).jaw).toBeGreaterThan(0.2);
+    // (that word and no other)
+    expect(mouth('There.', 0.8).keys.some((k) => k[1 + mouth('There.').moves.indexOf('pucker')]! > 0)).toBe(true);
+  });
+
   it('opens and shuts many times, and shuts its lips for a b, an m and a p', () => {
     let opens = 0;
     let was = 0;
