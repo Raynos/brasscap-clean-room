@@ -94,6 +94,12 @@ export class TownTalk {
     return this.say(topical, rand, voice) ?? this.say(set.slice(8), rand, voice);
   }
 
+  /** Has this been said in the last ten minutes? */
+  said(line: string): boolean {
+    const at = this.heard.get(line);
+    return at !== undefined && this.save.playSeconds - at < AGAIN;
+  }
+
   rumour(): string | undefined {
     const clue = nextRumour(this.save);
     if (!clue) return;

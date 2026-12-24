@@ -11,6 +11,7 @@ import { APRON, ZONE } from '../world/layout';
 import { air, cloudShade, fall } from './air';
 import { onStreet } from './street';
 import { bakePools, poolLight, poolTier } from './pools';
+import { tier } from './tier';
 import { wide } from './wide';
 
 // ------------------------------------------------------------ sky visibility
@@ -385,6 +386,8 @@ class KeptShadow extends THREE.ShadowNode {
   private left = { draws: 0, tris: 0 };
   /** Draw the map that is read, this time. */
   live = false;
+  /** Where the map is read for a place, if not there (see SharedMapShadow). */
+  slide: ((p: any) => any) | null = null;
   /** Sees what stands still, as the shadow's own camera sees what moves. */
   readonly cam = new THREE.OrthographicCamera();
 
@@ -395,6 +398,11 @@ class KeptShadow extends THREE.ShadowNode {
   setupRenderTarget(sh: any, builder: any) {
     if (!this.pool) return short(super.setupRenderTarget(sh, builder));
     return (this.pool.rt ??= short(super.setupRenderTarget(sh, builder)));
+  }
+  setupShadowPosition(builder: any) {
+    if (!this.slide) return super.setupShadowPosition(builder);
+    const { context, material } = builder;
+    shadowPositionWorld.assign(this.slide(material.receivedShadowPositionNode || context.shadowPositionWorld || positionWorld));
   }
   get busy(): boolean {
     return this.pose !== null;
@@ -606,8 +614,8 @@ const GLOW_OPEN = 0.45;
 const ASLANT = vec3(0.22, 0.6, 1.5);
 /** Frames a kept map may stand before it is drawn again though the hero has not moved on: a door, a thing taken. */
 const STILL_FOR = 600;
-/** Five points of a Vogel disk. */
-const DISK = Array.from({ length: 5 }, (_, i) => [Math.cos(i * 2.399963229728653) * Math.sqrt((i + 0.5) / 5), Math.sin(i * 2.399963229728653) * Math.sqrt((i + 0.5) / 5)]);
+/** `n` points of a Vogel disk. */
+const disk = (n: number) => Array.from({ length: n }, (_, i) => [Math.cos(i * 2.399963229728653) * Math.sqrt((i + 0.5) / n), Math.sin(i * 2.399963229728653) * Math.sqrt((i + 0.5) / n)]);
 const _c = new THREE.Vector3();
 const _z = new THREE.Vector3();
 
@@ -644,7 +652,7 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
       sh.normalBias = def.normalBias;
       sh.autoUpdate = false;
       sh.needsUpdate = false;
-      sh.filterNode = this.filter;
+      sh.filterNode = this.filter(tier.fewReads ? (def.radius ? 3 : 2) : 5);
       lw.shadow = sh;
       const kept = !def.radius || def.moving !== 0;
       sh.camera.layers.set(def.radius ? LAYER_SHADOW_MOVE : LAYER_SHADOW_FAR);
@@ -658,25 +666,32 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
       if (!t.def.reach || !t.def.radius) continue;
       const span = t.def.reach + (t.def.behind ?? 60);
       // the receiver slid toward the sun onto the map's front face, 2 m short of it (an overlap, not a gap)
-      t.beyond = new SharedMapShadow(zone.lw, zone.lw.shadow, this.zoneMap, (p: any) =>
-        p.add(SUN.mul(clamp(t.mat.mul(vec4(p, 1)).z, 0, 1).mul(span).sub(2).max(0))),
-      );
+      const past = (p: any) => SUN.mul(clamp(t.mat.mul(vec4(p, 1)).z, 0, 1).mul(span).sub(2).max(0));
+      // (few reads: the zone map is read once, here or there)
+      if (tier.fewReads && this.tiers.length === 2) {
+        this.few = true;
+        zone.node.slide = (p: any) => p.add(select(this.nearer.greaterThan(0.5), past(p), vec3(0)));
+      } else t.beyond = new SharedMapShadow(zone.lw, zone.lw.shadow, this.zoneMap, (p: any) => p.add(past(p)));
     }
   }
   /** The zone map, drawn by its own node and read by the twins. */
   private zoneMap: { rt: any } = { rt: null };
   /** How the filter's five taps are turned at this pixel, as (cos, sin): worked out once for all the maps. */
   private spin = property('vec2', 'sunSpin');
-  /** three's own soft filter (ShadowFilterNode.js PCFShadowFilter: five taps on a turned Vogel disk), with its turn handed in. */
-  private filter = ({ depthTexture, shadowCoord, shadow }: any) => {
+  /** Two maps, and each dot of the picture read by one rule of two: near him the near map and the zone's past it, elsewhere the zone's. */
+  private few = false;
+  /** 1 where the first of those rules holds. */
+  private nearer = property('float', 'sunNearer');
+  /** three's own soft filter (ShadowFilterNode.js PCFShadowFilter: taps on a turned Vogel disk), with its turn handed in. */
+  private filter = (taps: number) => ({ depthTexture, shadowCoord, shadow }: any) => {
     const texel = float(1).div(shadow.mapSize.x);
     let sum: any = null;
-    for (const [x, y] of DISK) {
+    for (const [x, y] of disk(taps)) {
       const at = vec2(this.spin.x.mul(x).sub(this.spin.y.mul(y)), this.spin.y.mul(x).add(this.spin.x.mul(y)));
       const tap = texture(depthTexture, shadowCoord.xy.add(at.mul(texel))).compare(shadowCoord.z);
       sum = sum ? sum.add(tap) : tap;
     }
-    return sum.mul(1 / 5);
+    return sum.mul(1 / taps);
   };
 
   build(builder: any) {
@@ -704,7 +719,7 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
       this.spin.assign(vec2(cos(phi), sin(phi)));
       // (Every pixel reads every map. Branches round the reads, so that a map was read only where it told,
       // gained nothing: at the ranch, full size, 9.33 ms of chip time a frame with them and 9.19 without.)
-      const k = this.tiers.map((t, i) => (i === n - 1 ? inside(t.mat, false, 0.975) : inside(t.mat, !!t.beyond)).toVar());
+      const k = this.tiers.map((t, i) => (i === n - 1 ? inside(t.mat, false, 0.975) : inside(t.mat, !!t.beyond || this.few)).toVar());
       const read = (i: number) => {
         const t = this.tiers[i]!;
         if (i === n - 1) {
@@ -724,7 +739,14 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
         lit.assign(mix(lit, near.mul(vec4(t.beyond)), k[i]));
         local.assign(mix(local, near, k[i]));
       };
-      read(0);
+      if (this.few) {
+        // (where the near map ends the two rules are mixed dot by dot, by chance, so that no dot takes both)
+        const [t, zone] = this.tiers;
+        this.nearer.assign(select(k[0].greaterThan(interleavedGradientNoise(screenCoordinate.xy.add(37)).mul(0.98).add(0.01)), float(1), float(0)));
+        const near = mix(vec4(1), vec4(t.node), this.nearer).toVar();
+        lit.assign(mix(vec4(1), vec4(zone.node), k[1]).mul(near));
+        local.assign(near);
+      } else read(0);
       // The evening glow. A place in a mesa's shadow is not lit evenly: the bright sky round the low
       // sun still shines on it from the sun's side, a broad soft key in rose. So where a far cliff
       // hides the sun a part of its light still comes, from the same quarter, and what stands close
@@ -822,7 +844,8 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
         this.place(t, true, this.focus, t.def.radius, 560, now);
         busy = true;
       }
-      if (due) this.place(t, false, this.focus, t.def.radius, 560);
+      if (!due) return;
+      this.place(t, false, this.focus, t.def.radius, 560);
     });
   }
 
