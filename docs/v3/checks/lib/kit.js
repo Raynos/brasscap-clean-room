@@ -120,6 +120,9 @@
       const d = m.wpos.distanceTo(p) + (m.def.id === how.boss ? (how.first ? -100 : 3) : 0);
       if (d < best && d < (how.far ?? 45)) { best = d; foe = m; }
     }
+    // (how.gongs: something that is shot at and is nobody, the Queen's grips on the coach, comes before anybody)
+    const gong = how.gongs && [...g.combat.gongs.values()][0];
+    if (gong) foe = { uid: 'gong', wpos: gong.pos, radius: gong.radius, center: (v) => v.copy(gong.pos) };
     const push = (wx, wz, k = 1) => { const y = g.cam.yaw, n = Math.hypot(wx, wz) || 1; input.inject.move((-(wx * Math.cos(y) - wz * Math.sin(y)) / n) * k, ((wx * Math.sin(y) + wz * Math.cos(y)) / n) * k); };
     if (g.state.hp < g.state.maxHp * 0.5) input.inject.tap('heal');
     // a ring under his feet: out of it
@@ -141,8 +144,16 @@
       return foe;
     }
     if (how.thumb || !how.blade) {
-      const m = foe.center(new T.Vector3()), e = cam.position;
-      const yaw = Math.atan2(m.x - e.x, m.z - e.z), pitch = Math.atan2(m.y - e.y, Math.hypot(m.x - e.x, m.z - e.z));
+      let m = foe.center(new T.Vector3());
+      const e = cam.position;
+      if (how.person) { // (a person's hands, as tools/bots/fight.js has them: at where he was 0.4 s ago, and two shots in five go wide)
+        if (B.whom !== foe.uid) { B.whom = foe.uid; B.seen = []; }
+        B.seen.push([g.time, m]);
+        while (B.seen.length > 1 && B.seen[1][0] <= g.time - 0.4) B.seen.shift();
+        m = B.seen[0][1];
+      }
+      const wide = how.person ? (B.wide ?? 0) * Math.atan2((foe.radius ?? 0.5) * 1.5 + 0.5, Math.max(3, d)) : 0;
+      const yaw = Math.atan2(m.x - e.x, m.z - e.z) + wide, pitch = Math.atan2(m.y - e.y, Math.hypot(m.x - e.x, m.z - e.z));
       const lim = 0.12;
       input.inject.look(-Math.max(-lim, Math.min(lim, wrap(yaw - g.cam.yaw))), Math.max(-lim, Math.min(lim, pitch - g.cam.pitch)));
       B.off = Math.abs(wrap(yaw - g.cam.yaw));
@@ -159,7 +170,7 @@
       // no shooting at a name seen through a wall: he goes round for a clear line
       const e = cam.position, open = !how.sight || g.physics.lineOfSight(new T.Vector3(e.x, e.y, e.z), foe.center(new T.Vector3()));
       if (!open) push(dz * B.side + dx, -dx * B.side + dz);
-      if (open && B.off < 0.1 && g.time - B.was > 0.12) { B.was = g.time; B.shots++; input.inject.tap('attack'); }
+      if (open && B.off < 0.1 && g.time - B.was > 0.12) { B.was = g.time; B.shots++; input.inject.tap('attack'); B.wide = rand() < 0.4 ? (rand() < 0.5 ? -1 : 1) : 0; }
     }
     return foe;
   };

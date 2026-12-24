@@ -333,11 +333,11 @@ export class StoryPage {
   /** The credits, `u` of the way by (0 to 1), over whatever is in the picture; null puts them away. */
   credits(u: number | null, you = ''): void {
     if (u === null) {
-      this.names?.remove();
-      this.names = null;
+      this.bill?.remove();
+      this.bill = null;
       return;
     }
-    if (!this.names) {
+    if (!this.bill) {
       const add = (to: HTMLElement, tag: string, cls: string, text = ''): HTMLElement => {
         const e = document.createElement(tag);
         e.className = cls;
@@ -360,14 +360,14 @@ export class StoryPage {
       const m = add(col, 'div', 'made');
       for (const l of MADE_WITH) add(m, 'p', '', l);
       this.root.prepend(box);
-      this.names = box;
+      this.bill = box;
     }
-    const col = this.names.firstElementChild as HTMLElement;
-    const all = this.names.clientHeight + col.offsetHeight;
-    col.style.transform = `translate3d(0,${(this.names.clientHeight - all * u).toFixed(1)}px,0)`;
-    this.names.style.opacity = String(Math.min(1, u * 25, (1 - u) * 25));
+    const col = this.bill.firstElementChild as HTMLElement;
+    const all = this.bill.clientHeight + col.offsetHeight;
+    col.style.transform = `translate3d(0,${(this.bill.clientHeight - all * u).toFixed(1)}px,0)`;
+    this.bill.style.opacity = String(Math.min(1, u * 25, (1 - u) * 25));
   }
-  private names: HTMLElement | null = null;
+  private bill: HTMLElement | null = null;
 
   /** The count, `t` seconds in; null puts it away. */
   roll(t: number | null, name = ''): void {
