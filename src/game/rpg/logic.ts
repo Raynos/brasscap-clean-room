@@ -601,22 +601,30 @@ export function talkHolds(t: { moved: number; apart: number; hurt: boolean; figh
   return !t.dead && !t.hurt && !t.fight && t.moved <= TALK.slip && t.apart <= TALK.apart;
 }
 
+/** Somebody who speaks: their feet; which way they look, if they do not turn to the drifter; and whether they sit or kneel. */
+export interface Speaker {
+  pos: P3;
+  yaw?: number;
+  low?: boolean;
+}
+
 /**
  * The picture of a talk, one rule for everybody the drifter can speak with: the lens is laid before the speaker's face,
  * and the director goes round it until nothing is before that face, not the drifter either (director.ts `pickFace`).
- * Whoever stands has turned to the drifter; whoever `sits` looks where the seat does, and is seen from the far side of
- * it (one behind the bench has it on their own side, or they would look over a shoulder). `at` is the face: keep it.
+ * Whoever turns to the drifter is seen from there. One who does not is seen from before them, off the side away from
+ * the drifter (a drifter behind them has it on their own side, or they would look over a shoulder). `at` is the face: keep it.
  */
-export function talkShot(him: P3, me: { x: number; z: number }, sits: number | null, at: P3): Shot {
+export function talkShot(who: Speaker, me: { x: number; z: number }, at: P3): Shot {
+  const him = who.pos;
   const [dx, dz] = [me.x - him.x, me.z - him.z];
   at.x = him.x;
-  at.y = him.y + (sits === null ? 1.5 : 1.1);
+  at.y = him.y + (who.low ? 1.1 : 1.5);
   at.z = him.z;
   const look = { rank: 'talk', subject: at, aimTall: -0.23, fov: 34, fovTall: 54 } as const;
-  if (sits === null) return { ...look, facing: Math.hypot(dx, dz) > 0.05 ? Math.atan2(dx, dz) : 0, dist: Math.max(1.55, Math.min(1.9, Math.hypot(dx, dz) + 0.2)), height: 0.1, side: 0.2 };
-  const [s, c] = [Math.sin(sits), Math.cos(sits)];
+  if (who.yaw === undefined) return { ...look, facing: Math.hypot(dx, dz) > 0.05 ? Math.atan2(dx, dz) : 0, dist: Math.max(1.55, Math.min(1.9, Math.hypot(dx, dz) + 0.2)), height: 0.1, side: 0.2 };
+  const [s, c] = [Math.sin(who.yaw), Math.cos(who.yaw)];
   const away = (dx * c - dz * s >= 0 ? -1 : 1) * (dx * s + dz * c < -0.5 ? -1 : 1);
-  return { ...look, facing: sits, dist: 1.68, height: 0.12, side: away * 0.34 };
+  return { ...look, facing: who.yaw, dist: 1.68, height: 0.12, side: away * (who.low ? 0.34 : 0.2) };
 }
 
 interface P3 {

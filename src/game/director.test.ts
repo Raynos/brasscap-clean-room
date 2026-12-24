@@ -5,7 +5,9 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { Physics } from '../physics/physics';
 import { atmo } from '../render/atmosphere';
 import { BASE, Director } from './director';
+import { besideMe, covers } from './director-logic';
 import { DrawnNear } from './drawn';
+import { talkShot } from './rpg/logic';
 
 const DT = 1 / 60;
 let ph: Physics;
@@ -164,6 +166,58 @@ describe('a set shot', () => {
     d.drawn = null;
     run(1);
     expect(atmo.uLensFade.value.y).toBe(0);
+  });
+
+  describe('a talk', () => {
+    const talk = (z: number) => {
+      d.hero = { x: 0, y: 0, z };
+      d.ask('talk', talkShot({ pos: { x: 0, y: 0, z: 0 } }, d.hero, { x: 0, y: 0, z: 0 }));
+    };
+    /** Does the drifter, where he is in the picture at all, stand before the face? */
+    const hidden = (p: { from: THREE.Vector3; alone?: boolean }) => {
+      const far = p.from.distanceTo(new THREE.Vector3(0, 1.6, 0));
+      return !p.alone && !besideMe(d.hero, p.from) && covers(d.hero, p.from, -p.from.x / far, (1.6 - p.from.y) / far, -p.from.z / far, far - 0.1);
+    };
+
+    it.each([402 / 874, 16 / 9])('is a picture of whoever speaks, however near the drifter stands (%f)', (aspect) => {
+      cam.aspect = aspect;
+      built();
+      for (let z = 0.5; z < 5; z += 0.07) {
+        talk(z);
+        expect(hidden(d.setShot(DT)!), `${z}`).toBe(false);
+        d.drop('talk');
+        d.setShot(DT);
+      }
+    });
+
+    it('takes the drifter out of the picture, not the speaker, where walls leave no other place', () => {
+      // an alley no wider than the two of them
+      wall(-0.75, 1.5, 0, 0.1, 6, 12);
+      wall(0.75, 1.5, 0, 0.1, 6, 12);
+      built();
+      talk(0.7);
+      const p = run(0.3)!;
+      expect(d.seen.sight).toBe(1);
+      expect(Math.abs(p.from.x)).toBeLessThan(0.7);
+      expect(hidden(p)).toBe(false);
+    });
+
+    it('and when a thumb leans the lens round behind them', () => {
+      built();
+      talk(1);
+      let out = false;
+      for (let i = 0; i < 60; i++) {
+        d.thumb(DT, i < 30 ? 0.05 : -0.05, 0);
+        const p = d.setShot(DT)!;
+        expect(hidden(p)).toBe(false);
+        out ||= !!p.alone;
+      }
+      expect(out).toBe(true);
+      d.drop('talk');
+      d.setShot(DT);
+      talk(3);
+      expect(d.setShot(DT)!.alone).toBe(false);
+    });
   });
 
   it('a shot laid out by hand moves as it was drawn', () => {

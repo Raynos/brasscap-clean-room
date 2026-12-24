@@ -12,11 +12,14 @@ import { buildWorld } from '../world/world';
 import type { World } from '../world/world-view';
 import { heroAlpha, segDist } from './camera-logic';
 import { NPCS } from './data/npcs';
-import { STAGE_PLACES, type Stage, type StagePlace } from './data/town-stages';
+import { during, STAGE_PLACES, type Stage, type StagePlace } from './data/town-stages';
 import { Director } from './director';
 import { built, clear, DrawnNear } from './drawn';
 import { Player } from './player';
 import { npcSpot, SCRIPT_SPOTS, talkShot } from './rpg/logic';
+import { ROOM_MARKS, WORK_SPOTS } from '../world/places/spots';
+import { TELLERS } from '../story/door-talk';
+import { rims } from './extras/trails';
 import { clearRound } from './rpg/npcs';
 import { roundFor } from './rpg/townlife-logic';
 
@@ -75,7 +78,7 @@ describe.skipIf(!hasBake())('every talk', () => {
     me.add(body, () => true, true);
   }, 900_000);
 
-  interface Who { name: string; x: number; y: number; z: number; sits: number | null }
+  interface Who { name: string; x: number; y: number; z: number; yaw?: number; low?: boolean; stages?: readonly Stage[] }
   /** Everybody who can be spoken with, wherever they come to stand. */
   function everybody(): Who[] {
     const out: Who[] = [];
@@ -83,7 +86,7 @@ describe.skipIf(!hasBake())('every talk', () => {
       ph.ensureTerrain({ x, y, z });
       ph.step();
       const hit = ph.raycast(new THREE.Vector3(x, y + 2.4, z), DOWN, 9);
-      if (hit) out.push({ name, x, y: hit.point.y, z, sits: null });
+      if (hit) out.push({ name, x, y: hit.point.y, z });
     };
     for (const n of NPCS) {
       const s = npcSpot(n, n.poi, (id) => POIS.find((p) => p.id === id), NPCS.filter((o) => o.poi === n.poi).map((o) => o.id));
@@ -106,7 +109,22 @@ describe.skipIf(!hasBake())('every talk', () => {
     ph.ensureTerrain({ x: 264, y: 22, z: 206 });
     ph.step();
     OnTheBench.sit({ physics: ph, state: { dead: false }, cam: { yaw: 0, pitch: 0 }, rpg: { panels: { isOpen: false } }, player: { pos, mode: 'move', anim, teleport: (x: number, y: number, z: number) => pos.set(x, y, z) } } as never, him as never);
-    out.push({ name: 'sato on the bench', x: him.pos.x, y: him.pos.y, z: him.pos.z, sits: him.homeYaw });
+    out.push({ name: 'sato on the bench', x: him.pos.x, y: him.pos.y, z: him.pos.z, yaw: him.homeYaw, low: true });
+    // whoever keeps a room off Main Street, behind their counter, and who works in the old three
+    for (const [room, t] of Object.entries(TELLERS)) {
+      const stages = ([1, 2, 3, 4] as const).filter((n) => t.at[n].length > 0);
+      for (const n of stages) {
+        const m = ROOM_MARKS.find((k) => k.id === `${room}:keeper` && (!k.when || during(k.when, n)));
+        if (m) out.push({ name: `keeper ${room}`, x: m.at.x, y: m.at.y, z: m.at.z, yaw: m.yaw, stages: [n] });
+      }
+    }
+    for (const w of Object.values(WORK_SPOTS).flat()) if (/^(saloon-bar|sheriff-floor|guns-bench|store-stock|telegraph-bench)$/.test(w.id)) out.push({ name: w.id, x: w.position.x, y: w.position.y, z: w.position.z, yaw: w.facing });
+    // and the two over their board of draughts, one on each rim
+    for (const k of rims) {
+      const yaw = Math.atan2(rims.find((o) => o !== k)!.x - k.x, rims.find((o) => o !== k)!.z - k.z);
+      const p = new THREE.Vector3(-0.18, 0, -0.89).applyAxisAngle(THREE.Object3D.DEFAULT_UP, yaw);
+      out.push({ name: k.name, x: k.x + p.x, y: heightAt(k.x + p.x, k.z + p.z), z: k.z + p.z, yaw });
+    }
     return out;
   }
 
@@ -116,7 +134,7 @@ describe.skipIf(!hasBake())('every talk', () => {
     const d = new Director({ yaw: 0, pitch: 0 }, ph, cam);
     d.drawn = drawn;
     d.hero = p;
-    const shot = talkShot(w, p, w.sits, { x: 0, y: 0, z: 0 });
+    const shot = talkShot({ pos: w, yaw: w.yaw, low: w.low }, p, { x: 0, y: 0, z: 0 });
     d.ask('talk', shot);
     const t0 = performance.now();
     let pose = d.setShot(1 / 60)!;
@@ -143,7 +161,7 @@ describe.skipIf(!hasBake())('every talk', () => {
       const r = ph.raycast(eye, v, far);
       return r && ph.terrainHandles.has(r.collider.handle) ? 2 : 0;
     };
-    const head = { x: w.x, y: w.y + (w.sits === null ? 1.62 : 1.2), z: w.z };
+    const head = { x: w.x, y: w.y + (w.low ? 1.2 : 1.62), z: w.z };
     const [ax, az] = [eye.x - head.x, eye.z - head.z];
     const flat = Math.hypot(ax, az);
     const n = [0, 0, 0];
@@ -179,10 +197,11 @@ describe.skipIf(!hasBake())('every talk', () => {
     const all = { talks: 0, there: 0, ms: 0, worst: 0, mine: 0, before: 0 };
     const people = everybody();
     expect(people.length).toBeGreaterThan(40);
-    for (const n of [1, 4] as const) {
+    for (const n of [1, 2, 3, 4] as const) {
       stage(n);
-      const who = n === 1 ? people : people.filter((w) => Math.hypot(w.x - 228, w.z - 70) < 90);
+      const who = (n === 1 ? people : people.filter((w) => Math.hypot(w.x - 228, w.z - 70) < 90)).filter((w) => !w.stages || w.stages.includes(n));
       for (const w of who) {
+        if (process.env.TALKS_ONLY && !w.name.includes(process.env.TALKS_ONLY)) continue;
         ph.ensureTerrain(w);
         ph.step();
         for (let a = 0; a < 8; a++)
