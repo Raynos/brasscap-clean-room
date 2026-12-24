@@ -329,11 +329,6 @@ export class Hud {
     this.progress(f, msg);
   }
 
-  /** While the ticket covers all: each sheet painted once (panels.ts `rehearse`). */
-  rehearse(): Promise<void> {
-    return this.game?.rpg.panels.rehearse(this.boot) ?? Promise.resolve();
-  }
-
   loaded(): void {
     if (!this.game) return;
     if (this.game.frames === 0) {
