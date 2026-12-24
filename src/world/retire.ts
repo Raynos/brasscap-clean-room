@@ -1,5 +1,6 @@
 import type { Mesh } from 'three';
 import type { MeshBuilder } from '../chars/build';
+import { firstCorner } from './blocks';
 
 // Shutters, old flags and signal arms start life in the town's existing
 // batches. Hide them permanently without adding a draw or copying a cell.
@@ -26,14 +27,13 @@ export class Retire {
 
   bindSpans(spans: ReturnType<Retire['spans']>, mesh: Mesh): void {
     if (!spans) return;
-    // The far block merge rebases all indices by the same amount and
-    // shares its position buffer with the near piece. Keep no builder.
-    const first = mesh.geometry.index!.getX(0);
+    // The far block merge moves all of a piece's corners by the same amount
+    // and shares its position buffer with the near piece. Keep no builder.
     for (const { key, start, end } of spans) {
       const jobs = this.jobs.get(key) ?? [];
       jobs.push(() => {
         const g = mesh.geometry;
-        const base = g.index!.getX(g.drawRange.start) - first;
+        const base = firstCorner(g);
         const p = g.getAttribute('position');
         const a = base + start;
         for (let i = a + 1; i < base + end; i++) p.setXYZ(i, p.getX(a), p.getY(a), p.getZ(a));

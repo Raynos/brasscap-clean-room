@@ -20,7 +20,10 @@ export type Stock = {
   pattern?: 0 | 1 | 2 | 3;
 };
 
-function steer(m: MeshBuilder, s: Stock, b: number, far: boolean) {
+/** For a herd that runs (game/extras/steer.ts): told which vertices each leg is, first and past the last; and a horn may be off (-1 his right, 1 his left). */
+export type SteerParts = { legs: [number, number][]; hornless?: number };
+
+export function steer(m: MeshBuilder, s: Stock, b: number, far: boolean, parts?: SteerParts) {
   const lie = s.pose === 'lie',
     old = s.old;
   const coat = old ? 0xd9bda1 : s.hide,
@@ -119,7 +122,7 @@ function steer(m: MeshBuilder, s: Stock, b: number, far: boolean) {
       .rotate(0, (d * Math.PI) / 2, 0)
       .scale(old ? 1.14 : 1);
     // A long horn sweeps down outside the ear, then hooks back up to a dark point.
-    tube(
+    if (d !== parts?.hornless) tube(
       [
         [[0, 0, 0], 0.086, 0.094, 0xa07a55, head],
         [[0, 0.023, 0.164], 0.08, 0.081, 0xf6d9a1, head],
@@ -174,8 +177,10 @@ function steer(m: MeshBuilder, s: Stock, b: number, far: boolean) {
           [[x, 0, z + step + 0.035], 0.083, 0.102, dark, b],
         ];
         if (fore && !far) shin.splice(2, 0, [[d * 0.212, 0.675, 0.481], 0.133, 0.132, bib ? shade(white, 0.72) : coat, body]);
+        const top = m.count;
         tube(far ? shin.filter((_, i) => i === 0 || i === 3 || i === 6 || i === 7) : shin, 4);
         for (let i = m.count - (far ? 3 : 4); i < m.count; i++) m.pos[3 * i + 1] = 0;
+        parts?.legs.push([top, m.count]);
       }
     }
   }
