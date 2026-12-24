@@ -28,7 +28,7 @@ import { Steam } from '../props/steam';
 import { callAt, CALLS, COUNT, FOUR, type Call } from '../roll';
 import { scriptLine } from '../script';
 import { feel, fingerOn, lastWord, setPose } from './pose';
-import { doffed, faceOf, looks, manner, MANNERS, stands } from './manner';
+import { doffed, faceOf, looks, manner, MANNERS, stands, waits } from './manner';
 import { lensAt, placeOf, ROW, SATO_AT } from './row';
 import { SceneSet } from './set';
 
@@ -425,6 +425,7 @@ export class CountSet extends SceneSet {
       lot.live.forEach((a, j) => {
         const c = lot.who[j]!;
         const n = c.who.lamp;
+        waits(a!, n);
         const mine = placeOf(CALLS.indexOf(c));
         const s = t - c.t;
         // (to their left is + along the platform; those behind see less of a turn)
