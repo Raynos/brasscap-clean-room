@@ -8,6 +8,7 @@ import { BRASS, QUEEN_LAST } from '../queen-logic';
 import { throughLanding } from '../siege-logic';
 import { LAST, LASTS, MEN, NEED, PAR, PIPES, STEP, STEPS } from '../crowe-logic';
 import { WARN } from './fair-logic';
+import { habitOf, lookedAt, MARCH, MINE, PLOD, RAVES, ROUT, type Habit } from './habits';
 import { HOLD_FAR, HOLD_NEAR } from './slots-logic';
 import { inVoice, leaveLines, spotLines } from './shouts';
 import type { Attack, Hazard, MobBrain, MobView } from './types';
@@ -229,6 +230,8 @@ interface Spec {
   /** Entering the fight (after setState(start)). */
   onFight?: (m: MobView) => void;
   onReturn?: (m: MobView) => void;
+  /** What this kind does that no other does (habits.ts). */
+  habit?: Habit | null;
 }
 
 const KEEP = new Set(['ready', 'off', 'alt', 'letGo', 'struck', 'mend']);
@@ -280,9 +283,28 @@ class Core implements MobBrain {
           m.putHome();
           m.mem.seen = m.time;
         }
+        if (this.routs(m)) return;
         if (waiting(m)) holdOff(m);
         else this.s.fight(m, dt);
     }
+  }
+
+  /** He has had enough: he turns and runs a little way, once, and then has it out. */
+  private routs(m: MobView): boolean {
+    const at = this.s.habit?.breaks ?? 0;
+    const mem = m.mem;
+    if (m.state === 'rout') {
+      if (m.staggered) return true;
+      flee(m, m.def.speed);
+      if (m.stateTime < ROUT && !(m.blocked && m.stateTime > 0.5) && homeDist(m) < m.def.leash * 0.9) return true;
+      m.setState(this.s.start);
+      mem.cd = Math.max(mem.cd ?? 0, m.time + 0.5);
+      return false;
+    }
+    if (m.hpFrac >= at || mem.broke === 1 || m.busy || m.staggered || mem.siegeGate || m.player.dead) return false;
+    mem.broke = 1;
+    m.setState('rout');
+    return true;
   }
 
   private setup(m: MobView): void {
@@ -519,20 +541,13 @@ function meleeMoves(d: EnemyDef): Move[] {
   }
 }
 
-function meleeFight(moves: Move[]): Fight {
-  return (m) => {
+function meleeFight(moves: Move[], habit: Habit | null): Fight {
+  const way = habit?.way;
+  return (m, dt) => {
     const mem = m.mem;
     const r = m.def.range;
-    const sp = m.def.speed;
-    if (m.attackEnded) {
-      if (chance(m, 0.35)) {
-        m.setState('backstep');
-        mem.bt = rand(m, 0.3, 0.55);
-      } else if (m.allies >= 2 && chance(m, 0.35)) {
-        m.setState('circle');
-        mem.ct = rand(m, 1, 2);
-      }
-    }
+    const sp = m.def.speed * (m.hpFrac < (habit?.raves ?? 0) ? RAVES : 1);
+    if (m.attackEnded) afterBlow(m, way);
     if (m.busy || m.staggered) return;
     if (mem.siegeGate && throughLanding(m)) {
       // Keep the usual blade and cooldown, but no sidestep on a plank.
@@ -552,9 +567,17 @@ function meleeFight(moves: Move[]): Fight {
         retreat(m, sp * 0.7);
         if (m.stateTime >= mem.bt) m.setState('close');
         return;
+      case 'out':
+        // out of reach, and round: a dart at a run, a prowler backing off with his point on them
+        if (way === 'prowl') {
+          if (m.dist < r + 1.2) retreat(m, sp * 0.8, 0.4);
+          else orbit(m, r + 1.6, sp * 0.42);
+        } else orbit(m, r + 3, sp, m.dist > r + 2);
+        if (m.stateTime >= mem.ct || m.blocked) m.setState('close');
+        return;
       default: {
         // in a crowd, now and then hang back before stepping in
-        if (m.allies >= 2 && m.time >= (mem.hang ?? 0) && m.dist < r * 3) {
+        if (!way && m.allies >= 2 && m.time >= (mem.hang ?? 0) && m.dist < r * 3) {
           mem.hang = m.time + rand(m, 3, 6);
           if (chance(m, 0.5)) {
             m.setState('circle');
@@ -566,12 +589,96 @@ function meleeFight(moves: Move[]): Fight {
           const a = choose(m, moves);
           if (a && fire(m, a)) return;
         }
-        maybeFlip(m, 1.5, 3);
-        if (m.dist > r * 0.9) approach(m, sp, m.dist < r * 3 ? 0.25 : 0);
-        else strafe(m, sp * 0.35);
+        comeOn(m, way, r, sp, dt);
       }
     }
   };
+}
+
+/** What he does with himself when his blow is spent. */
+function afterBlow(m: MobView, way: Habit['way'] | undefined): void {
+  const mem = m.mem;
+  switch (way) {
+    case 'dart':
+      m.setState('out');
+      mem.side = chance(m, 0.5) ? 1 : -1;
+      mem.ct = rand(m, 0.9, 1.6);
+      return;
+    case 'prowl':
+      m.setState('out');
+      mem.ct = rand(m, 1, 1.5);
+      return;
+    case 'feint':
+      mem.feinted = 0;
+      m.setState('close');
+      return;
+    case 'creep':
+    case 'rush':
+    case 'plod':
+    case 'march':
+      m.setState('close');
+      return;
+    default:
+      if (chance(m, 0.35)) {
+        m.setState('backstep');
+        mem.bt = rand(m, 0.3, 0.55);
+      } else if (m.allies >= 2 && chance(m, 0.35)) {
+        m.setState('circle');
+        mem.ct = rand(m, 1, 2);
+      }
+  }
+}
+
+/** How he comes, while there is no blow to strike. */
+function comeOn(m: MobView, way: Habit['way'] | undefined, r: number, sp: number, dt: number): void {
+  const mem = m.mem;
+  const near = m.dist <= r * 0.9;
+  switch (way) {
+    case 'prowl':
+      // (a lunge is good from r + 2: the ring is just inside that)
+      maybeFlip(m, 3, 5);
+      if (m.dist > r + 3.5) approach(m, sp, 0);
+      else orbit(m, r + 1.5, sp * 0.42);
+      return;
+    case 'creep': {
+      // he stops when they look round, for as long as his patience lasts, and then comes a few steps anyway
+      const p = m.player;
+      const seen = p.facing !== undefined && m.dist > r * 1.4 && m.dist < 14 && lookedAt(m.x, m.z, p.x, p.z, p.facing);
+      if (!seen) mem.still = 0;
+      else mem.still = (mem.still ?? 0) + dt;
+      if (seen && mem.still! % 2.8 < 1.4) return m.facePlayer();
+      if (near) strafe(m, sp * 0.25);
+      else approach(m, sp * (seen ? 0.6 : 1.3), 0);
+      return;
+    }
+    case 'plod':
+      mem.behind = m.dist > PLOD.far ? (mem.behind ?? 0) + dt : m.dist > r + 1 && mem.behind! > PLOD.after ? mem.behind! : 0;
+      if (near) m.facePlayer();
+      else approach(m, sp * (mem.behind! > PLOD.after ? PLOD.run : PLOD.walk), 0);
+      return;
+    case 'march':
+      if (near || (m.time + mem.off) % (MARCH.step + MARCH.halt) > MARCH.step) m.facePlayer();
+      else approach(m, sp * MARCH.pace, 0);
+      return;
+    case 'rush':
+      if (near) m.facePlayer();
+      else approach(m, sp, 0);
+      return;
+    case 'feint':
+      if (mem.feinted !== 1 && m.dist < r + 1.4) {
+        mem.feinted = 1;
+        mem.bt = 0.5;
+        m.setState('backstep');
+        return;
+      }
+      if (near) strafe(m, sp * 0.35);
+      else approach(m, sp, 0.25);
+      return;
+    default:
+      maybeFlip(m, 1.5, 3);
+      if (!near) approach(m, sp, m.dist < r * 3 ? (way === 'dart' ? 0.6 : 0.25) : 0);
+      else strafe(m, sp * 0.35);
+  }
 }
 
 // ------------------------------------------------------------------ gunner
@@ -602,32 +709,53 @@ function pistolWhip(m: MobView): boolean {
   return true;
 }
 
-const gunnerFight: Fight = (m) => {
+const gunnerFight = (way: Habit['way'] | undefined): Fight => (m) => {
   const mem = m.mem;
   const w = m.def.weapon;
   const r = m.def.range;
   const sp = m.def.speed;
   const buffalo = w === 'buffalo';
-  const hi = w === 'coachgun' ? Math.min(r * 1.1, 8.5) : r * 1.2;
+  const hi = way === 'press' ? 6 : w === 'coachgun' ? Math.min(r * 1.1, 8.5) : r * 1.2;
   const maxFire = w === 'coachgun' ? 9 : r * 1.3;
   if (m.attackEnded) {
     if (m.lastAttack === 'melee') {
+      mem.bt = 0.8;
       m.setState('backstep');
-    } else if (buffalo && m.lastAttack === 'shot') {
-      // a marksman never fires twice from the same spot
-      const a = m.rng() * Math.PI * 2;
-      const d = Math.min(6, m.def.leash * 0.5);
-      mem.rx = m.homeX + Math.sin(a) * rand(m, 2, d);
-      mem.rz = m.homeZ + Math.cos(a) * rand(m, 2, d);
-      m.setState('relocate');
+    } else if (m.lastAttack === 'shot') {
+      if (way === 'scatter') {
+        mem.side = -side(m);
+        m.setState('scatter');
+      } else if (way === 'advance' && m.dist > 6) m.setState('advance');
+      else if (way === 'press') {
+        mem.bt = 1.4;
+        m.setState('backstep');
+      } else if (buffalo && way !== 'hold') {
+        // a marksman never fires twice from the same spot
+        const a = m.rng() * Math.PI * 2;
+        const d = Math.min(6, m.def.leash * 0.5);
+        mem.rx = m.homeX + Math.sin(a) * rand(m, 2, d);
+        mem.rz = m.homeZ + Math.cos(a) * rand(m, 2, d);
+        m.setState('relocate');
+      }
     }
   }
   if (m.busy || m.staggered) return;
   if (pistolWhip(m)) return;
   switch (m.state) {
     case 'backstep':
-      retreat(m, sp, 0.3);
-      if (m.stateTime > 0.8) m.setState('hold');
+      retreat(m, sp * (way === 'press' ? 0.75 : 1), 0.3);
+      if (m.stateTime > (mem.bt ?? 0.8)) m.setState('hold');
+      return;
+    case 'scatter': {
+      // his back half turned, and his feet under him
+      const [ux, uz] = toPlayer(m);
+      m.move(-uz * side(m) - ux * 0.15, ux * side(m) - uz * 0.15, sp);
+      if (m.stateTime > 1.1 || m.blocked) m.setState('hold');
+      return;
+    }
+    case 'advance':
+      approach(m, sp * 0.45, 0);
+      if (m.stateTime > 1.3 || m.dist < 6) m.setState('hold');
       return;
     case 'relocate':
       if (m.moveTo(mem.rx, mem.rz, sp, 0.7) || m.stateTime > 3 || m.blocked) m.setState('hold');
@@ -637,12 +765,15 @@ const gunnerFight: Fight = (m) => {
   if (ready(m) && m.los && m.dist <= maxFire && m.dist >= 2.5) {
     if (fire(m, gunShot(m))) return;
   }
-  holdRange(m, r * 0.4, hi, sp, buffalo ? 0 : sp * 0.55);
+  // (he stood three seconds for every two steps, like any other: he is the one who keeps on coming)
+  if (way === 'advance' && m.los && m.dist > 6 && m.dist <= hi) return approach(m, sp * 0.3, 0);
+  const still = buffalo || way === 'plant' || way === 'advance';
+  holdRange(m, way === 'plant' ? r * 0.5 : way === 'hold' || way === 'advance' ? 5 : r * 0.4, hi, sp, still ? 0 : sp * 0.55);
 };
 
 // ------------------------------------------------------------------ thrower
 
-const throwerFight: Fight = (m) => {
+const throwerFight = (way: Habit['way'] | undefined): Fight => (m) => {
   const mem = m.mem;
   const sp = m.def.speed;
   if (m.attackEnded && m.lastAttack === 'melee') m.setState('flee');
@@ -657,6 +788,11 @@ const throwerFight: Fight = (m) => {
     mem.ft = rand(m, 1.2, 1.8);
     mem.fcd = m.time + 4;
     m.setState('flee');
+    if (way === 'mine' && m.time >= (mem.mine ?? 0) && m.los) {
+      // (painted on the ground as every blast is, and it is at his feet, not theirs)
+      mem.mine = m.time + MINE.every;
+      m.hazard({ kind: 'blast', x: m.x, z: m.z, radius: MINE.radius, delay: MINE.delay, mult: 0.9, knockback: 6 });
+    }
     return;
   }
   if (ready(m) && m.los && m.dist >= 5 && m.dist <= 24) {
@@ -1198,13 +1334,14 @@ const SPECS = {
 };
 
 function specFor(d: EnemyDef): Spec {
+  const habit = habitOf(d);
   switch (d.brain) {
     case 'melee':
-      return { fight: meleeFight(meleeMoves(d)), start: 'close', idle: 'wander', barks: spotLines(d) };
+      return { fight: meleeFight(meleeMoves(d), habit), start: 'close', idle: 'wander', barks: spotLines(d), habit };
     case 'gunner':
-      return { fight: gunnerFight, start: 'hold', idle: d.weapon === 'buffalo' ? 'sentry' : 'wander', barks: spotLines(d) };
+      return { fight: gunnerFight(habit?.way), start: 'hold', idle: d.weapon === 'buffalo' ? 'sentry' : 'wander', barks: spotLines(d), habit };
     case 'thrower':
-      return { fight: d.id === 'elite_mule_kick_malone' ? maloneFight : throwerFight, start: 'hold', idle: 'wander', barks: spotLines(d) };
+      return { fight: d.id === 'elite_mule_kick_malone' ? maloneFight : throwerFight(habit?.way), start: 'hold', idle: 'wander', barks: spotLines(d), habit };
     case 'rider':
       return { fight: d.id === 'elite_lariat_lou' ? louFight : handFight, start: 'gallop', idle: 'wander', barks: spotLines(d) };
     case 'beast':
