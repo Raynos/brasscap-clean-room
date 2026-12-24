@@ -5,15 +5,29 @@ import * as THREE from 'three';
 import { MeshBuilder } from '../../chars/build';
 import { bus } from '../../core/events';
 import type { Game } from '../game';
-import { hasWant, getWant, rungs, saving, shown } from '../data/wants';
-import { brassPlate, cupOnBar, longCoat, mareBell } from './want-shapes';
+import { buyWant, getWant, hasWant, rungs, SAVING, saveFor, saving, shown, wantFlag, whyNot } from '../data/wants';
+import { input } from '../../input';
+import { photograph } from '../../ui/photograph';
+import { SPOTS, type Solid } from '../data/want-spots';
+import { stageOf } from '../data/town-stages';
+import { requestSave } from './common';
+import { Pup } from './pup';
+import { brassPlate, cupOnBar, framed, isPlate, jimsGrave, longCoat, mareBell, rimBench, stake, stoneTrough, townBoard } from './want-shapes';
 
 /** The saloon and the store stand on this side of Main Street, their fronts to the west (world/places/brasscap.ts). */
 const EAST_X = 238.6;
 const WEST = -Math.PI / 2;
+const UP = new THREE.Vector3(0, 1, 0);
 const FLOOR = 0.34;
 /** In the saloon's frame (world/places/rooms.ts): the bar's face and top, and the back wall the piano is against. */
 const BAR = { x: 2.18, z: -6.5, top: FLOOR + 1.09 };
+
+const { bench: RIM, marker: HILL, trough: WATER, count: BOARD } = SPOTS;
+/** Its seat over the ground, and how far before the middle of it the feet stand (as on the platform, story/sets/bench.ts). */
+const SEAT = { top: 0.49, feet: 0.52 };
+/** Who lives in Brasscap at each stage of the town, by its own count. */
+const SOULS = { 1: 61, 2: 74, 3: 96, 4: 131 } as const;
+const souls = (g: Game): number => SOULS[stageOf(g.state.save.quests)] + (hasWant(g.state, 'pup') ? 1 : 0);
 
 interface Place {
   x: number;
@@ -24,16 +38,23 @@ interface Place {
   /** What it looks like now, as a key: built again when that changes. */
   state(g: Game): string;
   build(m: MeshBuilder, g: Game): void;
+  solids?(g: Game): readonly Solid[];
 }
 
 const PLACES: Place[] = [
   {
     x: EAST_X, z: 75.2, yaw: WEST, far: 46,
-    state: ({ state }) => `${hasWant(state, 'cup')}${hasWant(state, 'piano')}`,
+    state: ({ state }) => `${hasWant(state, 'cup')}${hasWant(state, 'piano')}${isPlate(state.getFlag(wantFlag('photo')))}`,
     build(m, { state }) {
       if (hasWant(state, 'cup')) {
         m.push().translate(BAR.x + 0.15, BAR.top, BAR.z - 0.35);
         cupOnBar(m);
+        m.pop();
+      }
+      const plate = state.getFlag(wantFlag('photo'));
+      if (isPlate(plate)) {
+        m.push().translate(-2.95, FLOOR + 2.08, -10.98).rotate(0.05, 0, 0);
+        framed(m, plate);
         m.pop();
       }
       if (hasWant(state, 'piano')) {
@@ -53,6 +74,43 @@ const PLACES: Place[] = [
       m.pop();
     },
   },
+  {
+    x: RIM.x, z: RIM.z, yaw: 0, far: 90,
+    state: ({ state }) => `${shown(state, getWant('bench')!)}${hasWant(state, 'bench')}`,
+    build(m, { state }) {
+      if (hasWant(state, 'bench')) rimBench(m);
+      else if (shown(state, getWant('bench')!)) {
+        m.rotate(0, Math.PI, 0);
+        stake(m, ['Room for', 'a bench']);
+      }
+    },
+    solids: ({ state }) => (hasWant(state, 'bench') ? SPOTS.bench.solids : []),
+  },
+  {
+    x: WATER.x, z: WATER.z, yaw: WATER.yaw, far: 110,
+    state: ({ state }) => `${shown(state, getWant('trough')!)}${hasWant(state, 'trough')}`,
+    build(m, { state }) {
+      if (hasWant(state, 'trough')) stoneTrough(m);
+      else if (shown(state, getWant('trough')!)) stake(m, ['Wanted', 'water']);
+    },
+    solids: ({ state }) => (hasWant(state, 'trough') ? SPOTS.trough.solids : []),
+  },
+  {
+    x: BOARD.x, z: BOARD.z, yaw: 0, far: 130,
+    state: (g) => `${shown(g.state, getWant('count')!)}${hasWant(g.state, 'count') && souls(g)}`,
+    build(m, g) {
+      if (hasWant(g.state, 'count')) townBoard(m, souls(g));
+      else if (shown(g.state, getWant('count')!)) stake(m, ['Wanted', 'a board']);
+    },
+    solids: ({ state }) => (hasWant(state, 'count') ? SPOTS.count.solids : []),
+  },
+  {
+    x: HILL.x, z: HILL.z, yaw: HILL.yaw, far: 90,
+    state: ({ state }) => `${shown(state, getWant('marker')!)}${hasWant(state, 'marker')}`,
+    build(m, { state }) {
+      if (shown(state, getWant('marker')!)) jimsGrave(m, hasWant(state, 'marker'));
+    },
+  },
 ];
 
 /** Seconds the piano's roll lasts, and the least between two of its own accord. */
@@ -67,17 +125,49 @@ const CUP_WORDS = [
 ];
 
 export class Wants {
-  private readonly made = new Map<Place, { key: string; mesh: THREE.Mesh | null; at: THREE.Vector3 }>();
+  private readonly made = new Map<Place, { key: string; mesh: THREE.Mesh | null; at: THREE.Vector3; stops: unknown[] }>();
   private bell: THREE.Mesh | null = null;
   private readonly v = new THREE.Vector3();
-  private readonly pianoAt = this.spot(EAST_X, 75.2, WEST, -3, 0.9, -9.6);
+  private readonly pianoAt: THREE.Vector3;
   private playing = 0;
   private quiet = 12;
   private word = 0;
   private look = 0;
 
+  private readonly pup: Pup;
+  private sat: THREE.Vector3 | null = null;
+  private posing = false;
+  private pumped = -9;
+
   constructor(private readonly g: Game) {
     const it = g.rpg.interact;
+    // (here and not beside its declaration: `g` is not there yet when the fields are set)
+    this.pianoAt = this.spot(EAST_X, 75.2, WEST, -3, 0.9, -9.6);
+    this.pup = new Pup(g, () => this.offer('pup', 'June'));
+    const at = (x: number, z: number, up = 0.4) => new THREE.Vector3(x, g.terrain.heightAt(x, z) + up, z);
+    it.add({
+      id: 'want:bench', pos: at(RIM.x, RIM.z), radius: 1.7, label: 'The bench', icon: 'peak',
+      enabled: () => !this.sat && !g.horse.mounted && g.mobs.inCombat <= 0 && shown(g.state, getWant('bench')!),
+      use: () => (hasWant(g.state, 'bench') ? this.sit() : this.offer('bench', 'A stake on the rim')),
+    });
+    it.add({
+      id: 'want:marker', pos: at(HILL.x, HILL.z), radius: 1.9, label: 'A bare grave', icon: 'cross',
+      enabled: () => shown(g.state, getWant('marker')!) && !hasWant(g.state, 'marker'),
+      use: () => this.offer('marker', 'A bare grave'),
+    });
+    for (const [id, p, who] of [['trough', WATER, 'A stake in the street'], ['count', BOARD, 'A stake in the street']] as const) it.add({
+      id: `want:${id}`, pos: at(p.x, p.z), radius: 1.9, label: 'The stake', icon: 'town',
+      enabled: () => shown(g.state, getWant(id)!) && !hasWant(g.state, id) && !g.horse.mounted,
+      use: () => this.offer(id, who),
+    });
+    it.add({
+      id: 'want:pump', pos: at(WATER.x, WATER.z - 1.37, 0.9), radius: 1.6, label: 'Work the pump', icon: 'horseshoe',
+      enabled: () => hasWant(g.state, 'trough') && !g.horse.mounted && g.time - this.pumped > 1.2,
+      use: () => {
+        this.pumped = g.time;
+        g.sound.cue('splash', this.v.set(WATER.x, g.terrain.heightAt(WATER.x, WATER.z) + 0.6, WATER.z), 0.4);
+      },
+    });
     it.add({
       id: 'want:cup', pos: this.spot(EAST_X, 75.2, WEST, BAR.x - 0.55, FLOOR, BAR.z - 0.35), radius: 1.1, label: 'Your cup', icon: 'mug', priority: 0.1,
       enabled: () => hasWant(g.state, 'cup'),
@@ -113,6 +203,39 @@ export class Wants {
     this.g.sound.cue('piano_roll', this.pianoAt, 1);
   }
 
+  /** Something that stands for itself, with nobody's shop behind it: what it is, what it costs, and the two things to do about it. */
+  private offer(id: string, who: string): void {
+    const st = this.g.state;
+    const x = getWant(id)!;
+    const no = whyNot(st, x);
+    const on = st.getFlag(SAVING) === id;
+    this.g.rpg.panels.openAside(who, [`${x.name}. ${x.note} $${x.price}.`], [
+      no ? { label: `$${x.price}: ${no}`, choose: () => undefined } : { label: `Pay $${x.price}`, choose: () => this.pay(id) },
+      { label: on ? 'Stop saving for it' : 'Save for it', choose: () => (saveFor(st, id), requestSave(this.g)) },
+    ]);
+  }
+
+  private pay(id: string): void {
+    const g = this.g;
+    if (!buyWant(g.state, id)) return;
+    g.sound.cue('coin', g.player.pos, 0.8);
+    bus.emit('toast', { text: getWant(id)!.got, kind: 'quest' });
+    this.look = 0;
+    requestSave(g);
+  }
+
+  /** On the bench until the stick is touched, looking at the canyon. */
+  private sit(): void {
+    const g = this.g, pl = g.player;
+    const [x, z] = [RIM.x - 0.4, RIM.z + SEAT.feet];
+    const y = g.terrain.heightAt(x, z);
+    g.combat.putAway();
+    pl.teleport(x, y + 0.03, z, 0);
+    pl.anim.stopAll();
+    this.sat = new THREE.Vector3(x, y, z);
+    g.cam.yaw = 0.25;
+  }
+
   /** What a keeper has of this for a talk (world/places' rooms with somebody at a desk): nothing yet. */
   offers(_room: 'bank' | 'hotel' | 'saloon'): { label: string; choose(): void }[] {
     return [];
@@ -123,6 +246,9 @@ export class Wants {
     this.playing = Math.max(0, this.playing - dt);
     this.quiet -= dt;
     this.ring();
+    this.pup.update(dt);
+    this.rest();
+    if (g.state.getFlag(wantFlag('photo')) === 1 && !this.posing && g.mobs.inCombat <= 0) this.pose();
     // (four times a second is soon enough to see something come up or go out of sight)
     if ((this.look -= dt) > 0) return;
     this.look = 0.25;
@@ -134,7 +260,7 @@ export class Wants {
   private stand(p: Place): void {
     const g = this.g;
     let was = this.made.get(p);
-    if (!was) this.made.set(p, (was = { key: '', mesh: null, at: this.spot(p.x, p.z, p.yaw, 0, 0, 0) }));
+    if (!was) this.made.set(p, (was = { key: '', mesh: null, at: this.spot(p.x, p.z, p.yaw, 0, 0, 0), stops: [] }));
     const near = was.at.distanceToSquared(g.player.pos) < p.far ** 2;
     if (was.mesh) was.mesh.visible = near;
     const key = p.state(g);
@@ -143,6 +269,13 @@ export class Wants {
     was.mesh?.removeFromParent();
     was.mesh?.geometry.dispose();
     was.mesh = null;
+    for (const c of was.stops.splice(0)) g.physics.drop(c);
+    const q = new THREE.Quaternion().setFromAxisAngle(UP, p.yaw);
+    for (const [x, y, z, hx, hy, hz] of p.solids?.(g) ?? []) {
+      const at = this.v.set(x, y, z).applyQuaternion(q).add(was.at);
+      was.stops.push(g.physics.addBox(at.clone(), new THREE.Vector3(hx, hy, hz), q));
+      this.aside(x, z, hx, hz, p.yaw, was.at);
+    }
     const m = new MeshBuilder();
     p.build(m, g);
     if (!m.idx.length) return;
@@ -153,6 +286,44 @@ export class Wants {
     was.mesh.castShadow = false;
     was.mesh.receiveShadow = true;
     g.gfx.scene.add(was.mesh);
+  }
+
+  /** Whoever paid stands where it goes up: a step out of it, by the shorter way. */
+  private aside(x: number, z: number, hx: number, hz: number, yaw: number, at: THREE.Vector3): void {
+    const g = this.g, pl = g.player;
+    const d = pl.pos.clone().sub(at).applyAxisAngle(UP, -yaw);
+    const [ox, oz] = [hx + 0.5 - Math.abs(d.x - x), hz + 0.5 - Math.abs(d.z - z)];
+    if (ox <= 0 || oz <= 0 || Math.abs(d.y) > 2.5 || pl.mode !== 'move') return;
+    if (ox < oz) d.x += Math.sign(d.x - x || 1) * ox;
+    else d.z += Math.sign(d.z - z || 1) * oz;
+    d.applyAxisAngle(UP, yaw).add(at);
+    pl.teleport(d.x, g.terrain.heightAt(d.x, d.z) + 0.05, d.z, pl.yaw);
+  }
+
+  /** Sit still: the plate is made on the day it is paid for (and again another time, if it did not come out). */
+  private pose(): void {
+    this.posing = true;
+    void photograph(this.g).then((plate) => {
+      if (plate && this.g.state.getFlag(wantFlag('photo')) === 1) {
+        this.g.state.setFlag(wantFlag('photo'), plate);
+        requestSave(this.g);
+      }
+      setTimeout(() => (this.posing = false), plate ? 0 : 60000);
+    });
+  }
+
+  private rest(): void {
+    if (!this.sat) return;
+    const g = this.g, pl = g.player, a = pl.anim;
+    const moved = Math.hypot(pl.pos.x - this.sat.x, pl.pos.z - this.sat.z) > 0.25 || Math.abs(pl.pos.y - this.sat.y) > 0.6;
+    const asked = Math.hypot(input.moveX, input.moveY) > 0.2 || (['jump', 'dodge', 'attack', 'aim'] as const).some((k) => input.down(k));
+    if (moved || asked || pl.mode !== 'move' || g.state.dead || g.mobs.inCombat > 0) {
+      this.sat = a.seat = null;
+      a.stop('sit');
+      return;
+    }
+    a.seat ??= { y: SEAT.top, z: -SEAT.feet };
+    if (!a.isPlaying('sit')) a.play('sit', { exclusive: false });
   }
 
   /** The bell hangs from her breast strap, swings with her chest, and is heard when a forefoot comes down. */

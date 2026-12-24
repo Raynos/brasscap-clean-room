@@ -9,6 +9,7 @@ import { NPCS } from '../../game/data/npcs';
 import { QUESTS, QUESTS_BY_ID } from '../../game/data/quests';
 import { SHOPS } from '../../game/data/shops';
 import { VISTAS } from '../../game/data/vistas';
+import { SPOTS } from '../../game/data/want-spots';
 import { SCRIPT_SPOTS, TOWN_SPOTS } from '../../game/rpg/logic';
 import { DOORS, doorOpens, roundFor } from '../../game/rpg/townlife-logic';
 import { QUERY_WORLD_ONLY, RAPIER } from '../../physics/physics';
@@ -67,6 +68,8 @@ function needs(): Need[] {
   // the rider who comes in while the town is first seen (story/sets/street.ts), and the dog's round (game/townDog.ts)
   for (const [x, z] of [[229.6, 76], [228.4, 97], [231.4, 109], [233.4, 113.6]] as const) add('the rider in', { x, z }, 1, 1);
   for (const [x, z] of [[230.05, 57.4], [223.55, 59.1], [220.95, 82.25], [228.1, 82.45], [235.15, 81.85]] as const) add('the dog', { x, z });
+  // what the player's money puts up (game/extras/wants.ts): bought from close by, and the pump worked from beside it
+  for (const id of ['trough', 'count'] as const) add(`bought: ${id}`, SPOTS[id], 1, 4, 1.7);
   return out;
 }
 
@@ -82,6 +85,11 @@ describe.skipIf(!hasBake())('Main Street at each stage', () => {
     const body = new RAPIER.Cylinder(0.55, 0.3);
     for (const stage of [0, 1, 2, 3, 4] as const) {
       if (stage) w.stage(stage);
+      // (all that can be bought is up from the first stage on: worse than it can ever be)
+      if (stage === 1) for (const p of Object.values(SPOTS)) for (const [lx, ly, lz, hx, hy, hz] of p.solids) {
+        const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), p.yaw);
+        w.physics.addBox(new THREE.Vector3(lx, ly, lz).applyQuaternion(q).add(new THREE.Vector3(p.x, w.heightAt(p.x, p.z), p.z)), new THREE.Vector3(hx, hy, hz), q);
+      }
       const free = (i: number, j: number): boolean => {
         const [x, z] = [BOX.x0 + i * STEP, BOX.z0 + j * STEP];
         if (!inTown({ x, z })) return false;

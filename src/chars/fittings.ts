@@ -1,5 +1,6 @@
 import type { MeshBuilder } from './build';
 import { GUN_NAMES } from '../game/data/wants';
+import { write } from './strokes';
 import type { WeaponClass } from '../game/defs';
 
 // Contact points on the four models in weapons.ts, in grip space (+Z forward).
@@ -11,13 +12,6 @@ const points = {
   buffalo: [0.036, 0.975, 0.076, 0.02, 0.087],
 } as const;
 
-/** Letters as an engraver cuts them: strokes on a grid two wide and four high, a pair of numbers a point, only those the names need. */
-const CUTS: Record<string, readonly string[]> = {
-  A: ['00142420', '0222'], B: ['00041423221202', '22212000'], C: ['24040020'], D: ['00041423211000'], E: ['24040020', '0212'],
-  I: ['1014'], K: ['0004', '240220'], L: ['040020'], N: ['00042024'], O: ['0004242000'], P: ['0004242202'], R: ['0004242202', '1220'],
-  S: ['240402222000'], T: ['0424', '1410'], U: ['04002024'], W: ['0400122024'], Y: ['041224', '1210'],
-};
-
 /** Where the plate lies: along the barrel, standing this far out from its middle. [y, from z, to z, out, height] */
 const PLATES = { revolvers: [0.04, 0.112, 0.25, 0.0128, 0.0135], lever: [0.034, 0.4, 0.58, 0.0118, 0.0145], coachgun: [0.03, 0.27, 0.45, 0.0285, 0.0165], buffalo: [0.036, 0.42, 0.62, 0.0205, 0.017] } as const;
 
@@ -26,23 +20,13 @@ function named(m: MeshBuilder, cls: keyof typeof PLATES, name: string): void {
   const [y, z0, z1, out, h] = PLATES[cls];
   const silver = 0xd4d8dc, ink = 0x14121a;
   const mid = (z0 + z1) / 2;
-  const word = name.toUpperCase();
-  const step = Math.min((z1 - z0 - 0.012) / word.length, h * 0.86);
-  const tall = h * 0.62, wide = step * 0.62, thick = h * 0.05;
+  const tall = h * 0.62;
   for (const s of [-1, 1]) {
     m.box(s * out, y, mid, 0.0016, h, z1 - z0, silver, 0.85);
     for (const z of [z0 + 0.003, z1 - 0.003]) m.box(s * (out + 0.0009), y, z, 0.0004, h * 0.8, 0.0009, ink, 0.2);
     const x = s * (out + 0.00115);
     // (from the right hand's side the barrel points left, so there the word starts at the muzzle's end)
-    const at = (i: number, u: number, v: number): [number, number, number] => [x, y + (v / 4 - 0.5) * tall, mid - s * ((i - (word.length - 1) / 2) * step + (u / 2 - 0.5) * wide)];
-    [...word].forEach((ch, i) => {
-      for (const line of CUTS[ch] ?? []) for (let k = 2; k < line.length; k += 2) {
-        const a = at(i, Number(line[k - 2]), Number(line[k - 1])), b = at(i, Number(line[k]), Number(line[k + 1]));
-        const dy = b[1] - a[1], dz = b[2] - a[2], l = Math.hypot(dy, dz) || 1;
-        const [ny, nz] = [(-dz / l) * thick, (dy / l) * thick];
-        m.poly([[x, a[1] + ny, a[2] + nz], [x, a[1] - ny, a[2] - nz], [x, b[1] - ny, b[2] - nz], [x, b[1] + ny, b[2] + nz]], ink, 0.15, 0, true);
-      }
-    });
+    write(m, name, { tall, col: ink, most: z1 - z0 - 0.012, thick: 0.08 }, (u, v) => [x, y - tall / 2 + v, mid - s * u]);
   }
 }
 

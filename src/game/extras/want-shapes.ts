@@ -1,6 +1,8 @@
 // The shapes of what the money buys (wants.ts stands them up). Vertex colours only, each a few hundred triangles.
 import { shade, type Col, type MeshBuilder } from '../../chars/build';
-import { face, pane, slab, turned, wire, type V3 } from '../../world/props/joinery';
+import { lettered } from '../../chars/strokes';
+import { baulk, face, pane, slab, turned, wire, type V3 } from '../../world/props/joinery';
+import { bench } from '../../world/props/town';
 
 const BRASS = 0xc9973a;
 
@@ -96,4 +98,120 @@ export function longCoat(m: MeshBuilder): void {
   for (const y of [0.012, -0.004]) pane(m, -0.034, 0.034, y, y + 0.006, 0.001, 0x3a2a20);
   pane(m, -0.02, 0.02, -0.024, -0.014, 0.001, 0x8a2f28);
   m.pop();
+}
+
+/** A stake with a small board on it, to say what could stand here. */
+export function stake(m: MeshBuilder, words: readonly string[]): void {
+  baulk(m, [0, -0.2, 0], [0.02, 1.02, 0], 0.07, 0.06, 0x7a5a3a, { caps: 2, seed: 3 });
+  m.push().translate(0.02, 0.86, 0.05).rotate(-0.06, 0, 0.03);
+  slab(m, 0, 0, 0, 0.72, 0.36, 0.026, 0xcdb48a, 'xXyYzZ', 0.05);
+  words.forEach((w, i) => lettered(m, w, 0, 0.08 - i * 0.135 - (words.length === 1 ? 0.09 : 0), 0.0145, { tall: 0.082, col: 0x3a2018, most: 0.64 }));
+  m.pop();
+}
+
+/** The bench where Amos sat, looking out over the drop (+z), with his name on its back for whoever comes up to it. */
+export function rimBench(m: MeshBuilder): void {
+  bench(m, 0, 0, 0);
+  // the plate is on the back rail, leaning with it, and reads from behind
+  m.push().translate(0, 0.83, -0.29).rotate(0, Math.PI, 0).rotate(-0.155, 0, 0);
+  slab(m, 0, 0, 0, 0.78, 0.17, 0.016, shade(BRASS, 0.9), 'xXyYzZ', 0.8);
+  lettered(m, 'Amos Clay', 0, -0.012, 0.0092, { tall: 0.07, col: 0x2a1a10, most: 0.68 });
+  pane(m, -0.3, 0.3, -0.05, -0.046, 0.0092, 0x2a1a10);
+  m.pop();
+}
+
+/** Dandy Jim's: a mound with a bare stick at its head, or a pine board with his name. The head is at -z, the board faces +z. */
+export function jimsGrave(m: MeshBuilder, marked: boolean): void {
+  m.blob(0, -0.04, 0.15, 0.46, 0.24, 1.02, 11, 4, 0x8a6244, 0);
+  for (const [x, z, r] of [[0.42, 0.7, 0.1], [-0.44, 0.2, 0.12], [0.45, -0.3, 0.09], [-0.36, 0.95, 0.08], [0.1, 1.15, 0.1]] as const) m.blob(x, 0.04, z, r, r * 0.7, r * 0.9, 6, 3, 0x94796a, 0);
+  if (!marked) {
+    m.rod([0, -0.1, -0.95], [0.05, 0.62, -0.98], 0.022, 0.014, 5, 0x6a5038);
+    return;
+  }
+  m.push().translate(0, 0, -0.98).rotate(-0.05, 0, 0.02);
+  const pine = 0xc79c62;
+  slab(m, 0, 0.42, 0, 0.62, 1.1, 0.045, pine, 'xXyzZ', 0.03);
+  // its head is sawn round
+  const top: V3[] = Array.from({ length: 9 }, (_, i): V3 => [Math.cos((i / 8) * Math.PI) * 0.31, 0.97 + Math.sin((i / 8) * Math.PI) * 0.2, 0.0225]);
+  face(m, top, shade(pine, 1.02));
+  face(m, top.map(([x, y]): V3 => [-x, y, -0.0225]), shade(pine, 0.8));
+  for (let i = 1; i < top.length; i++) {
+    const [a, b] = [top[i - 1]!, top[i]!];
+    face(m, [a, [a[0], a[1], -0.0225], [b[0], b[1], -0.0225], b], shade(pine, 1.15));
+  }
+  const ink = { col: 0x2a1712, most: 0.52 };
+  lettered(m, 'J. Pettibone', 0, 0.9, 0.024, { ...ink, tall: 0.085 });
+  lettered(m, 'Never lost', 0, 0.7, 0.024, { ...ink, tall: 0.06 });
+  lettered(m, 'but once', 0, 0.6, 0.024, { ...ink, tall: 0.06 });
+  m.pop();
+}
+
+/** How many points a photograph has across and down. */
+export const PLATE = { w: 44, h: 56 } as const;
+/** Is this a photograph (a grey, 0 to f, for each point)? */
+export const isPlate = (v: unknown): v is string => typeof v === 'string' && v.length === PLATE.w * PLATE.h && /^[0-9a-f]+$/.test(v);
+
+/** The photograph in its frame, back to the wall at z = 0. Its points are the corners of one fine net: no picture to load and no draw of its own. */
+export function framed(m: MeshBuilder, plate: string): void {
+  const [W, H] = [0.44, 0.56];
+  const dark: V3 = [0.022, 0.012, 0.007], pale: V3 = [0.8, 0.6, 0.37];
+  m.grid(Array.from({ length: PLATE.h }, (_, j) => Array.from({ length: PLATE.w }, (_, i) => {
+    const k = (parseInt(plate[j * PLATE.w + i]!, 16) / 15) ** 1.9;
+    return { p: [(i / (PLATE.w - 1) - 0.5) * W, (0.5 - j / (PLATE.h - 1)) * H, 0.024] as V3, col: [0, 1, 2].map((c) => dark[c]! + (pale[c]! - dark[c]!) * k) as V3, gloss: 0.15 };
+  })), false, true);
+  const wood = 0x4a2818;
+  for (const [x, y, w, h] of [[0, H / 2 + 0.03, W + 0.12, 0.06], [0, -H / 2 - 0.03, W + 0.12, 0.06], [-W / 2 - 0.03, 0, 0.06, H], [W / 2 + 0.03, 0, 0.06, H]] as const) slab(m, x, y, 0.02, w, h, 0.04, wood, 'xXyYZ', 0.4);
+  for (const [x, y, w, h] of [[0, H / 2, W, 0.01], [0, -H / 2, W, 0.01], [-W / 2, 0, 0.01, H], [W / 2, 0, 0.01, H]] as const) slab(m, x, y, 0.036, w, h, 0.012, BRASS, 'xXyYZ', 0.8);
+}
+
+/** A trough hollowed out of red sandstone with an iron pump at its end, long side along x, and a small board to say who gave it. */
+export function stoneTrough(m: MeshBuilder): void {
+  const rock = 0xa8755a, [L, W, H, t] = [2.3, 0.82, 0.62, 0.12];
+  for (const [x, z, w, d, k] of [[0, W / 2 - t / 2, L, t, 1], [0, -W / 2 + t / 2, L, t, 0.92], [L / 2 - t / 2, 0, t, W - 2 * t, 0.96], [-L / 2 + t / 2, 0, t, W - 2 * t, 0.94]] as const) slab(m, x, H / 2 - 0.05, z, w, H + 0.1, d, shade(rock, k), 'xXYzZ', 0.03);
+  // the lip is worn pale, and the inside is dark and wet down to the water
+  for (const [x, z, w, d] of [[0, W / 2 - t / 2, L + 0.05, t + 0.05], [0, -W / 2 + t / 2, L + 0.05, t + 0.05], [L / 2 - t / 2, 0, t + 0.05, W], [-L / 2 + t / 2, 0, t + 0.05, W]] as const) slab(m, x, H + 0.02, z, w, 0.07, d, shade(rock, 1.22), 'xXYzZy', 0.04);
+  const [a, b, y] = [L / 2 - t, W / 2 - t, H - 0.09];
+  face(m, [[-a, y, b], [a, y, b], [a, y, -b], [-a, y, -b]], [0x2c4852, 0x35565f, 0x5f6f86, 0x3c5a66]);
+  // the pump: a cast column, its spout over the water, and the long handle
+  const iron = 0x2f4a3c;
+  m.push().translate(L / 2 + 0.22, 0, 0);
+  slab(m, 0, 0.05, 0, 0.42, 0.14, 0.46, shade(rock, 0.85), 'xXYzZ', 0.03);
+  turned(m, [[0.12, 0.1], [0.085, 0.16], [0.075, 0.9], [0.11, 0.93], [0.115, 1.12], [0.07, 1.2], [0.03, 1.27]], 10, iron, 0.35);
+  m.rod([-0.06, 1.0, 0], [-0.34, 0.98, 0], 0.036, 0.034, 8, iron, 0.35);
+  m.rod([-0.33, 0.99, 0], [-0.37, 0.87, 0], 0.036, 0.042, 8, iron, 0.35);
+  m.rod([0.02, 1.2, 0], [0.3, 1.32, 0.02], 0.018, 0.016, 6, iron, 0.4);
+  m.rod([0.3, 1.32, 0.02], [0.52, 0.86, 0.03], 0.016, 0.02, 6, 0x8a8478, 0.6);
+  m.pop();
+  // the board stands behind it, and reads from the street on both sides
+  for (const s of [1, -1]) {
+    m.push().rotate(0, s > 0 ? 0 : Math.PI, 0).translate(s * -0.72, 0, 0);
+    if (s > 0) baulk(m, [0, H - 0.1, 0], [0, 1.42, 0], 0.06, 0.05, 0x5a3c26, { caps: 2, seed: 7 });
+    m.translate(0, 1.22, 0.028);
+    slab(m, 0, 0, 0, 0.8, 0.36, 0.022, 0xd6c096, 'xXyYZ', 0.05);
+    lettered(m, 'Sweet water', 0, 0.03, 0.0125, { tall: 0.09, col: 0x5a1a14, most: 0.7 });
+    lettered(m, 'from the drifter', 0, -0.11, 0.0125, { tall: 0.058, col: 0x2a1a12, most: 0.68 });
+    m.pop();
+  }
+}
+
+/** The town board: two posts, a painted board under a little shingled cap, facing +z. `souls` is how many live here. */
+export function townBoard(m: MeshBuilder, souls: number): void {
+  const post = 0x5a3c26, blue = 0x24404c, cream = 0xf0dfb8, red = 0xa83a24;
+  for (const x of [-0.98, 0.98]) baulk(m, [x, -0.2, 0], [x, 2.28, 0], 0.13, 0.13, post, { caps: 2, seed: 4 });
+  slab(m, 0, 1.52, 0, 1.86, 1.12, 0.05, blue, 'xXyYzZ', 0.12);
+  for (const s of [1, -1]) {
+    m.push().translate(0, 1.52, 0).rotate(0, s > 0 ? 0 : Math.PI, 0).translate(0, 0, 0.0265);
+    for (const [y, h] of [[0.52, 0.03], [-0.52, 0.03]] as const) pane(m, -0.88, 0.88, y - h / 2, y + h / 2, 0, cream);
+    for (const x of [-0.88, 0.85]) pane(m, x, x + 0.03, -0.505, 0.505, 0, cream);
+    m.translate(0, 0, 0.001);
+    lettered(m, 'Brasscap', 0, 0.2, 0, { tall: 0.25, col: cream, most: 1.6, thick: 0.085 });
+    lettered(m, `${souls}`, 0, -0.17, 0, { tall: 0.3, col: 0xf2b84a, most: 0.9, thick: 0.1 });
+    lettered(m, 'and everybody counts', 0, -0.41, 0, { tall: 0.105, col: cream, most: 1.6 });
+    m.pop();
+  }
+  for (const s of [1, -1]) {
+    const eave: V3[] = [[-1.2, 2.2, s * 0.3], [1.2, 2.2, s * 0.3], [1.2, 2.46, 0], [-1.2, 2.46, 0]];
+    face(m, s > 0 ? eave : [...eave].reverse(), [shade(red, 0.8), shade(red, 0.8), red, red]);
+    face(m, (s > 0 ? [...eave].reverse() : eave).map(([x, y, z]): V3 => [x, y - 0.02, z]), shade(post, 0.6));
+  }
 }
