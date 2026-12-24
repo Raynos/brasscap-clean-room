@@ -33,7 +33,7 @@ function card() {
   vi.stubGlobal('location', { search: '?firsts=0' });
   lean(renderer);
   vi.unstubAllGlobals();
-  return { attributes: attributes as unknown as { update(a: object, type: number): void }, wrote, calls: () => calls };
+  return { attributes: attributes as unknown as { update(a: object, type: number): void }, wrote, calls: () => calls, unsent: () => (renderer as unknown as { unsent: { times: number } }).unsent.times };
 }
 
 describe('a list three cannot send', () => {
@@ -46,7 +46,7 @@ describe('a list three cannot send', () => {
   afterEach(() => void vi.restoreAllMocks());
 
   it('is named once and sent whole, and the draws go on', () => {
-    const { attributes, wrote, calls } = card();
+    const { attributes, wrote, calls, unsent } = card();
     const a = new THREE.BufferAttribute(new Float32Array(30), 3);
     a.name = 'the bad one';
     attributes.update(a, 1);
@@ -62,6 +62,7 @@ describe('a list three cannot send', () => {
     a.needsUpdate = true;
     attributes.update(a, 1);
     expect(wrote).toHaveLength(2);
+    expect(unsent()).toBe(2);
     expect(said).toHaveBeenCalledTimes(1);
     expect(said.mock.calls[0]![0]).toMatch(/the bad one.*Float32Array, 30 long, 10 of 3; changed: 33\+3/);
   });

@@ -39,7 +39,9 @@ const told = new WeakSet<object>();
  * throws at every draw from then on and the picture stands still for good. So the list is named, once, and sent
  * whole; one the page has let go of (letgo.ts) has nothing to send, and what the card has of it stays.
  */
-function whole(backend: any, a: any, e: unknown): void {
+function whole(renderer: any, a: any, e: unknown): void {
+  const { backend } = renderer;
+  renderer.unsent.times++;
   if (!told.has(a)) {
     told.add(a);
     const parts = (a.updateRanges ?? []).slice(0, 4).map((r: any) => `${r.start}+${r.count}`).join(', ');
@@ -94,6 +96,8 @@ export function lean(renderer: any): string[] {
   if (attributes?.update && attributes.get) {
     did.push('attributes');
     const own = attributes.update;
+    /** How often a list could not be sent, for whoever watches over the picture. */
+    renderer.unsent = { times: 0 };
     attributes.update = function (a: any, type: number) {
       const data = this.get(a);
       if (data.version === undefined) return own.call(this, a, type);
@@ -101,7 +105,7 @@ export function lean(renderer: any): string[] {
         try {
           this.backend.updateAttribute(a);
         } catch (e) {
-          whole(this.backend, a, e);
+          whole(renderer, a, e);
         }
         data.version = a.version;
       }
