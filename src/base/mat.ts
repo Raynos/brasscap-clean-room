@@ -136,7 +136,7 @@ const built = Fn(([gloss]: any) => {
     const sun = normalize(air.sunDir.xz);
     const near = fall(8, 26, length(positionWorld.sub(cameraPosition))).toVar();
     const far = texture(d, q.div(1.05)).g.sub(0.5).mul(0.45).add(0.92).toVar();
-    const bed = mix(far, float(0.5), near).toVar();
+    const bed = far.mul(near.mul(-0.45).add(1)).toVar(); // (between them the dark grit under them)
     If(near.greaterThan(0.002), () => {
       for (const [cell, turn, seed] of [[0.1, 0.4, 3], [0.135, 1.3, 17], [0.18, 2.2, 29]] as const) {
         const st = stoneAt(p.xz, sun, cell, turn, seed, float(1));
