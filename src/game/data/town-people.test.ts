@@ -25,8 +25,8 @@ describe('who has a place in town', () => {
       const off = Math.atan2(p.at.x - lens.x, lens.z - p.at.z) - 0.14;
       return Math.abs(off) < 0.42 && lens.z - p.at.z < 32;
     });
-    expect(seen.length).toBeGreaterThanOrEqual(7);
-    for (const p of seen) for (const s of [p.at, ...(p.way ?? [])]) expect(Math.hypot(s.x - 222.5, s.z - 115.5), p.id).toBeGreaterThan(2.5);
+    expect(seen.map((p) => p.id).sort()).toEqual(['at-the-well', 'at-the-well-too', 'packs', 'packs-too', 'quarrels', 'reads-board']);
+    for (const p of seen) for (const s of [p.at, ...(p.way ?? [])]) expect(Math.hypot(s.x - 222.5, s.z - 115.5), p.id).toBeGreaterThan(7);
   });
 
   it('puts three on the rim over the Houses and two at the gate of the Mission whatever the day, and the rest only while no foe is back', () => {

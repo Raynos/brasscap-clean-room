@@ -226,7 +226,8 @@ export function streetStages(d: Dresser): void {
   });
   d.staged('held', () => {
     // a household put out in the road by the wagon that is to take it (its people: game/data/town-people.ts `packs`)
-    d.place(225.7, 108.7, -0.35, (m) => {
+    // (short of its tail and west of the road's middle: the well and the notice are seen past it from the lift)
+    d.place(223.9, 107.5, -0.35, (m) => {
       trunk(m, 0.55, 0, 0.1, 0.25, 0x7a3a2c);
       trunk(m, 0.5, 0.6, 0.08, -0.12);
       tiedSack(m, -0.35, 0, 0.35, 0xa8906a, 1.1);
@@ -237,7 +238,7 @@ export function streetStages(d: Dresser): void {
       chair(m, 0x5a3420);
       m.pop();
     });
-    box(225.7, 108.7, -0.35, 0.2, 0.5, 0, 0.95, 0.5, 0.45);
+    box(223.9, 107.5, -0.35, 0.2, 0.5, 0, 0.95, 0.5, 0.45);
   });
   d.staged('held', () => {
     // and the board one reads from the middle of the street, whichever end one came in at

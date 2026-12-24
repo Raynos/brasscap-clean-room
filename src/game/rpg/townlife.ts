@@ -46,6 +46,7 @@ import {
   TOWNSFOLK,
   TOWNSFOLK_LOOKS,
   passBy,
+  passesAt,
   turnToward,
   WALK,
   type DrifterDef,
@@ -56,6 +57,8 @@ import {
 const TOWN = { x: 228, z: 88, y: 250, r: 120 };
 /** A drifter on the road stops for the drifter this close, and for a fight this close. */
 const PASS_STOP = 1.6;
+/** In a cut nobody's way comes this near the drifter: they would fill the picture, or walk through an elbow. */
+const CLEAR_OF_LENS = 7;
 /** The Halt and Boot Hill have people about while the drifter is this near, and they stay down this long after a fight. */
 const AWAY = { r: 90, high: 30, down: 5, fight: 60 };
 const FIGHT_NEAR = 40;
@@ -613,18 +616,22 @@ export class TownLife {
     for (const f of this.folk) {
       if (f.out || f.part) continue;
       if (this.outCount >= most) return;
-      this.goOut(f, doors);
-      let left = lineLength(f.path) * (0.15 + 0.55 * rand());
-      while (f.leg < f.path.length) {
-        const to = f.path[f.leg]!;
-        const d = Math.hypot(to.x - f.pos.x, to.z - f.pos.z);
-        const k = Math.min(1, left / (d || 1));
-        f.yaw = Math.atan2(to.x - f.pos.x, to.z - f.pos.z);
-        f.pos.x += (to.x - f.pos.x) * k;
-        f.pos.z += (to.z - f.pos.z) * k;
-        left -= d;
-        if (k < 1) break;
-        f.leg++;
+      // (a cut has a picture: another way is taken when this one goes by whoever stands in the front of it)
+      for (let k = 0; k < 8; k++) {
+        this.goOut(f, doors);
+        let left = lineLength(f.path) * (0.15 + 0.55 * rand());
+        while (f.leg < f.path.length) {
+          const to = f.path[f.leg]!;
+          const d = Math.hypot(to.x - f.pos.x, to.z - f.pos.z);
+          const k = Math.min(1, left / (d || 1));
+          f.yaw = Math.atan2(to.x - f.pos.x, to.z - f.pos.z);
+          f.pos.x += (to.x - f.pos.x) * k;
+          f.pos.z += (to.z - f.pos.z) * k;
+          left -= d;
+          if (k < 1) break;
+          f.leg++;
+        }
+        if (passesAt(f.pos, f.path, f.leg, this.game.player.pos) > CLEAR_OF_LENS) break;
       }
       f.groundY = f.pos.y = this.game.terrain.heightAt(f.pos.x, f.pos.z);
       f.groundT = 0;

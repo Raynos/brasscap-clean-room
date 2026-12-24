@@ -75,11 +75,11 @@ export const PARTS: readonly Part[] = [
   // the notice, a household put out in the road and its people packing, and two children who wait at the well
   { id: 'reads-board', from: 1, to: 1, look: HAND!, at: { x: 232.5, z: 93.3 }, yaw: E - 0.2, act: 'talk' },
   { id: 'quarrels', from: 1, to: 1, look: HER!, wears: 0x7a3a34, at: { x: 233.9, z: 93.7 }, yaw: W - 0.2, act: 'talk' },
-  { id: 'packs', from: 1, to: 1, look: HIM!, wears: 0x6a5a4c, at: { x: 226.2, z: 105 }, way: [{ x: 226.3, z: 107.0 }, { x: 226.0, z: 102.7 }], pace: 0.95, load: 'trunk' },
+  { id: 'packs', from: 1, to: 1, look: HIM!, wears: 0x6a5a4c, at: { x: 226.1, z: 105 }, way: [{ x: 225.9, z: 107.3 }, { x: 226.0, z: 102.7 }], pace: 0.95, load: 'trunk' },
   { id: 'packs-too', from: 1, to: 1, look: SHE!, wears: 0x46505a, at: { x: 224.5, z: 104.0 }, yaw: N, act: 'haul' },
   { id: 'at-the-well', from: 1, to: 3, look: HER!, wears: 0x8a7a5c, child: 0.7, at: { x: 228.8, z: 90.0 }, yaw: S + 0.3, act: 'lean', waves: true },
   { id: 'at-the-well-too', from: 1, to: 3, look: HE!, wears: 0x5e6a72, child: 0.62, at: { x: 227.9, z: 90.2 }, yaw: E - 0.4, act: 'bowed' },
-  { id: 'reads-board-too', from: 1, to: 1, look: SHE!, wears: 0x6a5a4c, at: { x: 225.3, z: 114.4 }, yaw: S + 0.5, act: 'bowed' },
+  { id: 'reads-board-too', from: 1, to: 1, look: SHE!, wears: 0x6a5a4c, at: { x: 228.6, z: 115.2 }, yaw: S + 0.5, act: 'bowed' },
   { id: 'turned-out', from: 1, to: 1, look: HER!, wears: 0x5c5a5e, at: { x: 222.9, z: 76.2 }, yaw: E - 0.3, act: 'bowed' },
 
   // ---- 2. mending: everybody who can hold a hammer
