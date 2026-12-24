@@ -17,6 +17,8 @@ const desk = {
   walkers: 99,
   /** The arm's picture is judged by all its rays at once, or by one in this many, in turn, the others' last answers kept. */
   rayTurns: 1,
+  /** What stands near the lens for the first time is cut into boxes for its rays, so many triangles in one asking; the rest in the next ones. */
+  cutMost: Infinity,
   /** The lens has not moved if it is within this many metres (and as many radians) of where the picture was last judged. */
   lensStep: 1e-4,
   /** What the town shows is asked again when the lens has gone this far, metres (0: every frame), or after this long, seconds. */
@@ -70,14 +72,15 @@ const phone: Numbers = {
   faceEvery: 0.2,
   walkers: 4,
   rayTurns: 4,
+  cutMost: 20000,
   lensStep: 0.02,
   cullStep: 0.5,
   cullEvery: 0.25,
   idleRate: 8,
   idleRoom: 0,
   stageEvery: 5,
-  sceneEvery: 2,
-  sceneStage: 2,
+  sceneEvery: 1,
+  sceneStage: 1,
   solidCars: 120,
   nearFirst: false,
   crowdFrom: 20,
