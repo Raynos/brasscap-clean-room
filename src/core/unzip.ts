@@ -13,6 +13,7 @@ const here = (raw: ArrayBuffer): Promise<ArrayBuffer> => new Response(new Blob([
 
 let worker: Worker | null | undefined;
 let asked = 0;
+let idle: ReturnType<typeof setTimeout> | undefined;
 const waiting = new Map<number, (out: ArrayBuffer | null) => void>();
 
 function hire(): Worker | null {
@@ -23,6 +24,11 @@ function hire(): Worker | null {
     w.onmessage = ({ data: [n, out] }: MessageEvent<[number, ArrayBuffer | null]>) => {
       waiting.get(n)?.(out);
       waiting.delete(n);
+      // (what it has unpacked stays in its memory till it goes)
+      if (!waiting.size) idle = setTimeout(() => {
+        w.terminate();
+        worker = undefined;
+      }, 2000);
     };
     w.onerror = w.onmessageerror = () => {
       worker = null;
@@ -37,6 +43,7 @@ function hire(): Worker | null {
 
 /** `raw` stays as it was. Rejects if it is no gzip. */
 export async function unzip(raw: ArrayBuffer): Promise<ArrayBuffer> {
+  clearTimeout(idle);
   if (worker === undefined) worker = hire();
   const w = worker;
   const out = w && (await new Promise<ArrayBuffer | null>((give) => {
