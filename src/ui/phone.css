@@ -268,9 +268,15 @@
   pointer-events: auto;
 }
 #ui.ph:not(.desktop) > .plate .lvl,
-#ui.ph:not(.desktop) > .plate .pips,
-#ui.ph:not(.desktop).calm > .plate {
+#ui.ph:not(.desktop) > .plate .pips {
   display: none;
+}
+/* (it fades, and the job slides into its row: neither pops, and neither has the page laid out again) */
+#ui.ph:not(.desktop) > .plate { transition: opacity .35s ease, visibility 0s; }
+#ui.ph:not(.desktop).calm > .plate {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .35s ease, visibility 0s linear .35s;
 }
 /* the painted heart */
 #ui.ph:not(.desktop) > .plate::before {
@@ -358,9 +364,10 @@
   text-align: left;
   gap: 4px;
 }
-#ui.ph:not(.desktop).calm .tracker.rpg {
-  top: calc(13px + var(--st));
-}
+#ui.ph:not(.desktop) .tracker.rpg { transition: opacity .25s ease, translate .35s ease; }
+#ui.ph:not(.desktop).calm .tracker.rpg { translate: 0 -25px; }
+/* (gone before a banner's letters are up: hud.css) */
+#ui.ph:not(.desktop).bn .tracker.rpg { transition: opacity .1s ease, translate .35s ease; }
 #ui.ph:not(.desktop) .tracker.rpg .q,
 #ui.ph:not(.desktop) .tracker.rpg .q.main {
   position: relative;
