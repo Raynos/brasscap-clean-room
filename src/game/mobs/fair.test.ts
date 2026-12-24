@@ -243,6 +243,33 @@ describe.skipIf(!hasBake())('wyrms in the real places', () => {
   }, 900_000);
 });
 
+describe('a wyrm whose place is taken while its ring is on the ground', () => {
+  it('stays under, and comes up somewhere clear', async () => {
+    const a = await arena({ level: 12 });
+    a.player.teleport(0, 0, 0, 0);
+    a.state.damage = () => 0;
+    const m = a.foe('wyrmling', 6, 2);
+    let box: { x: number; z: number } | null = null;
+    let up: { x: number; z: number } | null = null;
+    const warn = a.mobs.warn.bind(a.mobs);
+    a.mobs.warn = (...o: Parameters<typeof warn>) => {
+      if (!box) {
+        box = { x: o[0], z: o[2] };
+        a.physics.addBox(a.player.pos.clone().set(o[0] + 1, 1.5, o[2]), a.player.pos.clone().set(0.1, 1.5, 1));
+      }
+      return warn(...o);
+    };
+    let was = m.burrowed;
+    a.run(40, () => {
+      if (was && !m.burrowed && box) up ??= { x: m.pos.x, z: m.pos.z };
+      was = m.burrowed;
+    });
+    expect(box).not.toBeNull();
+    expect(up).not.toBeNull();
+    expect(Math.hypot(up!.x - box!.x - 1, up!.z - box!.z)).toBeGreaterThan(CLEAR - 0.1);
+  });
+});
+
 describe('a happening beside a camp', () => {
   it('is not staged at a living camp, and a camp further off stays out of it unless it is shot at', async () => {
     const a = await arena({ level: 6 });
