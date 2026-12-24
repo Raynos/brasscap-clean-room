@@ -249,7 +249,8 @@ export class DrawnNear {
         if (this.hitsBox(i, b, k)) this.clump(d, c, i);
       }
     }
-    for (let i = 0; i < n; i++) out[i] = Math.min(out[i]!, best[i]! * scale);
+    // (only what was met: `far` taken into a scaled mesh's space and back comes out a hair short, and a clear ray read as stopped)
+    for (let i = 0; i < n; i++) if (best[i]! < Math.fround(out[i]! / scale)) out[i] = Math.min(out[i]!, best[i]! * scale);
   }
 
   /** Ray `i` against the triangles of clump `c` (Moller and Trumbore; a face turned away is not drawn). */
