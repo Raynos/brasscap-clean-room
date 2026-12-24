@@ -584,6 +584,16 @@ export const SCRIPT: readonly ScriptLine[] = [
   L('99.29', 'here13', 'calling a name, a teacher', 'Mateo Vega!'),
   L('99.30', 'sam', 'shouting, hoarse, sure of it', 'Knock! Every car! She comes to a knock!'),
   L('99.31', 'sam', 'shouting, fast', "Ring the caboose! There's nobody in it!"),
+  // the count: names she has not said before, for those who answer now
+  L('99.40', 'larkin', 'reading a name, giving it room', 'Ruth Ann Tully.'),
+  L('99.41', 'larkin', 'reading a name, giving it room', 'Patrick Shea.'),
+  L('99.42', 'larkin', 'reading a name, giving it room', 'Annie Mackay.'),
+  L('99.43', 'larkin', 'reading a name, giving it room', 'Big Otto Kranz.'),
+  L('99.44', 'larkin', 'reading a name, giving it room', 'Kit Yarrow.'),
+  L('99.45', 'larkin', 'reading a name, giving it room', 'Old Pete Lasker.'),
+  L('99.46', 'larkin', 'reading a name, giving it room', 'Bridget Noonan.'),
+  L('99.47', 'larkin', 'reading a name, the last of them, softer', 'Will Sorley.'),
+  L('99.48', 'wen', 'exact, dry, pleased', 'Here.'),
 ];
 
 const BY_ID: ReadonlyMap<string, ScriptLine> = new Map(SCRIPT.map((l) => [l.id, l]));
