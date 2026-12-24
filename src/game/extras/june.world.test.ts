@@ -176,10 +176,32 @@ describe("June's line on the ranch", () => {
     const end = her.finish()!;
     expect(end.won, 'a canter does not beat her').toBe(false);
     expect(end.secs).toBeGreaterThan(0.5);
-    let back = 0;
-    for (; back < 60 && june.saddled; back += 1 / 60) tick(0, false);
-    expect(back, 'home by herself').toBeLessThan(45);
+    for (let i = 0; i < 120; i++) tick(0, false);
     expect(said[1]).toMatch(/^104\.2/);
+    // another go at once, called off in the middle of it: she is at the line again, and then home
+    for (let i = 0; i < 90; i++) tick(0, false);
+    expect(her.begin(true)).toBe(true);
+    for (let s = 0; s < START; s += 1 / 60) tick(2.3, false);
+    expect(Math.hypot(hips.x - 413, hips.z - 262)).toBeLessThan(2.6);
+    expect(said.at(-1)).toBe('104.02');
+    her.go();
+    mare.horse.letGo();
+    for (let i = 0; i < 180; i++) tick(2.3, false);
+    her.off();
+    expect(her.lead).toBe(null);
+    let back = 0;
+    const box = new RAPIER.Cuboid(0.42, 0.85, 1.1);
+    const through = new Set<string>();
+    for (; back < 60 && june.saddled; back += 1 / 60) {
+      tick(0, false);
+      const p = (her as unknown as { pos: THREE.Vector3; yaw: number });
+      const q = { x: 0, y: Math.sin(p.yaw / 2), z: 0, w: Math.cos(p.yaw / 2) };
+      const hit = w.physics.world.intersectionWithShape({ x: p.pos.x, y: p.pos.y + 1.4, z: p.pos.z }, q, box, undefined, GROUPS_PLAYER, undefined, undefined, (c) => (c.shape.type as number) !== 6 && !c.parent()?.isKinematic());
+      if (hit) through.add(`${p.pos.x.toFixed(1)}, ${p.pos.z.toFixed(1)}`);
+    }
+    expect([...through], 'round what stands in the yard').toEqual([]);
+    expect(back, 'home by herself').toBeLessThan(45);
+    expect(said).toHaveLength(3);
     for (let i = 0; i < 900 && june.led; i++) tick(0, false);
     expect(Math.hypot(june.pos.x - 412, june.pos.z - 258.6)).toBeLessThan(0.5);
     expect(june.free).toBe(true);

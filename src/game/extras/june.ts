@@ -16,8 +16,8 @@ import { farOf, gateMarks, JuneRide, Loop, type Rival } from './june-logic';
 
 /** Where the palomino stands while nobody races: by the hitching rail in the yard, her head over it. */
 const RAIL = { x: 409.3, z: 262.6, yaw: -1.35 };
-/** From where she pulls up, back past the end of the rope to the rail. */
-const HOME: readonly (readonly [x: number, z: number])[] = [[418.5, 262], [413, 260.6], [RAIL.x, RAIL.z]];
+/** From where she pulls up, back down the roped lane (stands.ts) to the rail. */
+const HOME: readonly (readonly [x: number, z: number])[] = [[418.6, 257.4], [413.4, 261.6], [RAIL.x, RAIL.z]];
 /** Side by side at the line: she has the inside, m from the middle of the lane (+ is to the right). */
 const HERS = 1.8;
 const YOURS = -1.6;
@@ -70,6 +70,7 @@ export class June {
   private wordIn = 0;
   private count = 0;
   private waited = 0;
+  private atLine = false;
 
   constructor(
     private readonly g: Game,
@@ -95,6 +96,7 @@ export class June {
     if (!this.here) return false;
     this.state = 'line';
     this.t = 0;
+    this.atLine = false;
     this.word = '';
     this.count++;
     this.g.rpg.blackout(true);
@@ -104,6 +106,7 @@ export class June {
 
   private toLine(): void {
     const { g, loop } = this;
+    this.atLine = true;
     this.up();
     this.ride = new JuneRide(loop, HERS);
     this.him.far = this.him.v = 0;
@@ -123,7 +126,7 @@ export class June {
   /** Go. */
   go(): void {
     if (this.state !== 'line') return;
-    if (!this.ride) this.toLine();
+    if (!this.atLine) this.toLine();
     this.state = 'race';
     this.t = 0;
   }
@@ -160,7 +163,7 @@ export class June {
   }
 
   private leave(): void {
-    if (!this.ride) {
+    if (!this.actor?.saddled) {
       this.state = 'home';
       return;
     }
@@ -259,7 +262,7 @@ export class June {
     const g = this.g;
     this.t += dt;
     if (this.state === 'line') {
-      if (!this.ride && this.t >= DARK) this.toLine();
+      if (!this.atLine && this.t >= DARK) this.toLine();
       return;
     }
     const ride = this.ride!;
