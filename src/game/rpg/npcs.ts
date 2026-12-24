@@ -21,7 +21,7 @@ import type { NpcDef } from '../defs';
 import type { Game } from '../game';
 import { crossing, traveller } from '../boarding-logic';
 import { besieged } from '../siege-logic';
-import { GONE, npcFlag, npcPlace, npcSpot } from './logic';
+import { GONE, neckTurn, npcFlag, npcPlace, npcSpot } from './logic';
 import { NPC_LOOKS } from './looks';
 import { ATTEND, BECKON, ringStations, roundFor, startRound, stepRound, turnStation, type Act, type RoundState, type Station } from './townlife-logic';
 
@@ -205,7 +205,7 @@ export class NpcActor {
     // Scripted scenes hold several actors still at once. Only the open dialogue
     // has one partner who keeps the close pictures between lines.
     const shot = game.rpg?.talkPartner === this ? 'talk' : this.talking ? undefined : 'street';
-    h.update(dt, game.gfx.camera, h.root.visible && this.dist < 11 ? _a.copy(game.player.pos).setY(game.player.pos.y + 1.6) : null, shot);
+    h.update(dt, game.gfx.camera, h.root.visible && this.dist < 11 ? (game.rpg?.gaze?.(this.pos) ?? _a.copy(game.player.pos).setY(game.player.pos.y + 1.6)) : null, shot);
   }
 
   /** Put the feet on whatever is solid under the spot (boardwalks, mine floors). */
@@ -330,15 +330,18 @@ export class NpcActor {
     const speed = game && !this.sits ? this.work(dt, game, frame) : 0;
     anim.speed = speed;
     anim.moveAngle = 0;
-    const dx = px - this.pos.x;
-    const dz = pz - this.pos.z;
+    // (whoever speaks looks to the lens, a little to the drifter's side of it)
+    const to = game?.rpg?.gaze?.(this.pos);
+    const dx = (to ? to.x : px) - this.pos.x;
+    const dz = (to ? to.z : pz) - this.pos.z;
     const near = !this.sits && ((!this.led && this.dist < Math.max(FACE_RANGE, ATTEND)) || this.talking || (this.beckon && this.dist < BECKON));
     const toPlayer = Math.atan2(dx, dz);
     const target = near ? toPlayer : this.homeYaw;
     this.yaw = wrap(this.yaw + wrap(target - this.yaw) * Math.min(1, dt * (near ? 3.2 : speed > 0 ? 6 : 1.2)));
-    const look = this.dist < 11 ? Math.max(-1.1, Math.min(1.1, wrap(toPlayer - this.yaw))) : 0;
+    const look = this.dist < 11 ? neckTurn(this.yaw, toPlayer) : 0;
     anim.lookYaw = look;
-    anim.lookPitch = this.dist < 11 ? Math.max(-0.4, Math.min(0.4, Math.atan2(py - this.pos.y, Math.max(1, this.dist)))) : 0;
+    anim.attend = to ? neckTurn(this.yaw, toPlayer) : null;
+    anim.lookPitch = !to && this.dist < 11 ? Math.max(-0.4, Math.min(0.4, Math.atan2(py - this.pos.y, Math.max(1, this.dist)))) : 0;
 
     if (this.talking || this.barkLeft > 0) {
       anim.setJob(null);

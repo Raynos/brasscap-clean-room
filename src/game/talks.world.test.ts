@@ -16,7 +16,7 @@ import { Director } from './director';
 import { passes } from './director-logic';
 import { built, clear, DrawnNear } from './drawn';
 import { Player } from './player';
-import { npcSpot, SCRIPT_SPOTS, talkShot } from './rpg/logic';
+import { gazeYaw, neckTurn, npcSpot, SCRIPT_SPOTS, talkShot } from './rpg/logic';
 import { ROOM_MARKS, WORK_SPOTS } from '../world/places/spots';
 import { TELLERS } from '../story/door-talk';
 import { rims } from './extras/trails';
@@ -51,7 +51,36 @@ function still(pl: Player): THREE.Mesh {
   return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
 }
 
+/** A face is to the lens within this, radians: 35 degrees. For everybody, whoever they are and wherever they sit or stand. */
+const FACED = (35 * Math.PI) / 180;
+const turned = (a: number, b: number): number => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+
+/** How far a head comes round on its shoulders when they who speak look `k * 0.05` to the side, by the real body: from
+ * -1.1 to 1.1, the least and the most of eight seconds each (it nods, breathes and looks about). */
+function necks(pl: Player): [number, number][] {
+  const { human, anim } = pl;
+  human.root.position.set(0, 0, 0);
+  human.root.rotation.y = 0;
+  const out: [number, number][] = [];
+  for (let k = 0; k <= 44; k++) {
+    anim.attend = -1.1 + k * 0.05;
+    const seen: [number, number] = [Infinity, -Infinity];
+    for (let i = 0; i < 160; i++) {
+      anim.update(1 / 20);
+      human.root.updateMatrixWorld(true);
+      const m = human.sockets.head.matrixWorld.elements;
+      const yaw = Math.atan2(m[8]!, m[10]!);
+      seen[0] = Math.min(seen[0], yaw);
+      seen[1] = Math.max(seen[1], yaw);
+    }
+    out.push(seen);
+  }
+  anim.attend = null;
+  return out;
+}
+
 describe.skipIf(!hasBake())('every talk', () => {
+  let neck: [number, number][];
   let world: World;
   let ph: Physics;
   let drawn: DrawnNear;
@@ -73,6 +102,7 @@ describe.skipIf(!hasBake())('every talk', () => {
     heightAt = h.heightAt;
     drawn = new DrawnNear();
     drawn.add(world.group, built);
+    neck = necks(new Player(ph, new THREE.Scene()));
     body = still(new Player(ph, new THREE.Scene()));
     me = new DrawnNear();
     me.add(body, () => true, true);
@@ -188,13 +218,17 @@ describe.skipIf(!hasBake())('every talk', () => {
         if (m === 1) mine++;
         else if (m) before++;
       }
-    const turned = Math.atan2(ax, az) - shot.facing!;
-    return { free: n[0]! / 49, me: n[1]! / 49, built: n[2]! / 49, mine: mine / 144, before: before / 144, turned: Math.abs(Math.atan2(Math.sin(turned), Math.cos(turned))), there, ms };
+    // where their face is: whoever can turn has turned to the lens at the cut, the others bring round their head
+    const lens = Math.atan2(eye.x - w.x, eye.z - w.z);
+    const to = gazeYaw(w, p, d.talkEye, d.talkOut!);
+    const stands = w.yaw ?? to;
+    const off = Math.max(...neck[Math.round((neckTurn(stands, to) + 1.1) / 0.05)]!.map((n) => turned(stands + n, lens)));
+    return { free: n[0]! / 49, me: n[1]! / 49, built: n[2]! / 49, mine: mine / 144, before: before / 144, turned: turned(Math.atan2(ax, az), shot.facing!), off, there, ms };
   }
 
   it('has the whole face of whoever speaks, wherever the drifter stands', () => {
     const bad: string[] = [];
-    const all = { talks: 0, there: 0, ms: 0, worst: 0, mine: 0, before: 0 };
+    const all = { off: 0, talks: 0, there: 0, ms: 0, worst: 0, mine: 0, before: 0 };
     const people = everybody();
     expect(people.length).toBeGreaterThan(40);
     for (const n of [1, 2, 3, 4] as const) {
@@ -218,7 +252,8 @@ describe.skipIf(!hasBake())('every talk', () => {
               all.worst = Math.max(all.worst, s.ms);
               all.mine = Math.max(all.mine, s.mine);
               all.before = Math.max(all.before, s.before);
-              if (s.free < 1 || s.mine > 0.4 || s.before > 0.25 || s.turned > 1.2) bad.push(`${w.name} (${w.x.toFixed(1)}, ${w.z.toFixed(1)}) stage ${n} ${screen}, from ${a * 45} at ${r} m, ${(c.y - w.y).toFixed(2)} up: free ${s.free.toFixed(2)} (drifter ${s.me.toFixed(2)}, built ${s.built.toFixed(2)}), of the picture drifter ${s.mine.toFixed(2)} built ${s.before.toFixed(2)}, turned ${s.turned.toFixed(2)}`);
+              all.off = Math.max(all.off, s.off);
+              if (s.off > FACED || s.free < 1 || s.mine > 0.4 || s.before > 0.25 || s.turned > 1.2) bad.push(`${w.name} (${w.x.toFixed(1)}, ${w.z.toFixed(1)}) stage ${n} ${screen}, from ${a * 45} at ${r} m, ${(c.y - w.y).toFixed(2)} up: free ${s.free.toFixed(2)} (drifter ${s.me.toFixed(2)}, built ${s.built.toFixed(2)}), of the picture drifter ${s.mine.toFixed(2)} built ${s.before.toFixed(2)}, turned ${s.turned.toFixed(2)}, the face ${((s.off * 180) / Math.PI).toFixed(0)} degrees off the lens`);
             }
           }
       }

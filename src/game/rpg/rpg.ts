@@ -30,6 +30,7 @@ import {
   boardConversation,
   boardMarker,
   buildConversation,
+  gazeYaw,
   talkShot,
   type Speaker,
   wakeYaw,
@@ -580,12 +581,31 @@ export class Rpg implements System {
   private frameTalk(a: NpcActor): void {
     const g = this.game;
     const p = g.player.pos;
-    g.cam.director.ask('talk', talkShot(a.sits ? { pos: a.pos, yaw: a.homeYaw, low: true } : { pos: a.pos }, p, this.talkAt));
+    this.shoot(a.sits ? { pos: a.pos, yaw: a.homeYaw, low: true } : { pos: a.pos, turn: (yaw) => (a.yaw = yaw) });
     // under the rock a face is a shadow under a hat brim: a lamp from the eye's side picks it out
     if (!this.talkKey && g.terrain.heightAt(a.pos.x, a.pos.z) - a.pos.y > 10) {
       _aim.set(p.x, p.y + 1.95, p.z).lerp(this.talkAt, 0.45);
       this.talkKey = lights.add(_aim, 0xffd9a8, 4.2, { priority: 6, intensity: 0.85 });
     }
+  }
+
+  /** Cut to `who`, and turn them to the lens in the same cut. */
+  private shoot(who: Speaker): void {
+    const { cam, player } = this.game;
+    cam.director.ask('talk', talkShot(who, player.pos, this.talkAt));
+    // (the place is found now: whoever speaks is turned to it before the first picture)
+    cam.director.setShot(0);
+    const to = this.gaze(who.pos);
+    if (to) who.turn?.(Math.atan2(to.x - who.pos.x, to.z - who.pos.z));
+  }
+
+  private gazeAt = new THREE.Vector3();
+  /** The point they look at who stand at `pos`, if they are the ones who speak in the picture: null, wherever they like. */
+  gaze(pos: { x: number; y: number; z: number }): THREE.Vector3 | null {
+    const { player, cam: { director: d } } = this.game;
+    if (d.talkOut === null || Math.hypot(this.talkAt.x - pos.x, this.talkAt.z - pos.z) > 0.3 || Math.abs(this.talkAt.y - pos.y) > 2) return null;
+    const yaw = gazeYaw(pos, player.pos, d.talkEye, d.talkOut);
+    return this.gazeAt.set(pos.x + Math.sin(yaw) * 1.6, d.talkEye.y, pos.z + Math.cos(yaw) * 1.6);
   }
 
   /** Who spoke last in passing: what follows on a choice is said by them too. */
@@ -604,7 +624,7 @@ export class Rpg implements System {
       if (cam.director.live('talk')) cam.director.cutTo(afterTalk(cam.yaw, Math.atan2(who.pos.x - player.pos.x, who.pos.z - player.pos.z)));
       cam.director.drop('talk');
     });
-    if (who && this.panels.isOpen) cam.director.ask('talk', talkShot(who, player.pos, this.talkAt));
+    if (who && this.panels.isOpen) this.shoot(who);
   }
 
   private readBoard(): void {

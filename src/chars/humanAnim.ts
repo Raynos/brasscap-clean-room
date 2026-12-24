@@ -929,6 +929,11 @@ export class HumanAnim {
 
   /** A subtitle can remain on screen indefinitely after the voice stops. */
   inDialogue = false;
+  /** While they speak to somebody: how far round from their body that one is, radians. The head is held to it, whatever the
+   * rest of them does (idle, it looks about by up to 40 degrees). Null: it is free. */
+  attend: number | null = null;
+  private attended = 0;
+  private attendYaw = 0;
   private speech: Speaking | null = null;
   /** Null cuts the previous cue immediately. A target makes this actor listen. */
   say(line: SpokenLine | null, target?: HumanAnim): void {
@@ -1693,10 +1698,25 @@ export class HumanAnim {
     if (this.seated > 0.001) seatLegs(rot, off, this.seated, this.post, this.forward);
 
     // ---------------------------------------------------- head look
-    rot[B.neck * 3 + 1] += this.yawSm * 0.4;
-    rot[B.head * 3 + 1] += this.yawSm * 0.45;
-    rot[B.neck * 3] += -this.pitchSm * 0.3;
-    rot[B.head * 3] += -this.pitchSm * 0.4;
+    // (a talk opens on a cut: the head is there at once, and goes back to its own ways by and by)
+    this.attended = this.attend === null ? this.attended * Math.exp(-dt * 5) : 1;
+    if (this.attend !== null) this.attendYaw = THREE.MathUtils.clamp(this.attend, -1.1, 1.1);
+    const own = 1 - this.attended;
+    rot[B.neck * 3 + 1] += this.yawSm * 0.4 * own;
+    rot[B.head * 3 + 1] += this.yawSm * 0.45 * own;
+    rot[B.neck * 3] += -this.pitchSm * 0.3 * own;
+    rot[B.head * 3] += -this.pitchSm * 0.4 * own;
+    if (this.attended > 0.001) {
+      const sum = (axis: number) => rot[B.hips * 3 + axis]! + rot[B.spine * 3 + axis]! + rot[B.chest * 3 + axis]! + rot[B.neck * 3 + axis]! + rot[B.head * 3 + axis]!;
+      // (nods and small shakes stay as they are: only what goes past them is taken back)
+      const past = (v: number, free: number, most: number) => THREE.MathUtils.clamp(Math.sign(v) * Math.max(0, Math.abs(v) - free), -most, most);
+      const round = past(this.attendYaw - sum(1), 0.1, 1.3) * this.attended;
+      const up = past(-sum(0), 0.16, 0.5) * this.attended;
+      rot[B.neck * 3 + 1] += round * 0.45;
+      rot[B.head * 3 + 1] += round * 0.55;
+      rot[B.neck * 3] += up * 0.4;
+      rot[B.head * 3] += up * 0.6;
+    }
 
     if (this.speech) {
       const free = !this.work && !this.weapon && this.carry === 'none' && !this.seated && !this.aim &&

@@ -167,7 +167,7 @@ export class Road {
           const said = (p.by && p.lines[String(g.state.getFlag(p.by) ?? '')]) || p.lines['']!;
           // (who kneels only looks round)
           const kneels = p.clip === 'dazed';
-          g.rpg.aside(p.name, said.map((id) => ({ id, text: scriptLine(id).text })), this.answers(it, p.choices), kneels ? { pos: it.at, yaw: it.person!.human.root.rotation.y, low: true } : { pos: it.at });
+          g.rpg.aside(p.name, said.map((id) => ({ id, text: scriptLine(id).text })), this.answers(it, p.choices), kneels ? { pos: it.at, yaw: it.person!.human.root.rotation.y, low: true } : { pos: it.at, turn: (yaw) => (it.person!.human.root.rotation.y = yaw) });
         },
       });
     } else if (p.t === 'ambush' && p.open === 'dead') {
@@ -426,7 +426,8 @@ export class Road {
   private live(it: Item, dt: number): void {
     const { human, anim, done } = it.person!;
     const p = it.r.play as Extract<RoadPlay, { t: 'stranger' }>;
-    const you = this.g.player.pos;
+    const spoken = this.g.rpg.gaze(it.at);
+    const you = spoken ?? this.g.player.pos;
     const d = Math.hypot(you.x - it.at.x, you.z - it.at.z);
     human.root.visible = d < 70 && Math.abs(you.y - it.at.y) < 25;
     if (!human.root.visible) return;
@@ -437,6 +438,7 @@ export class Road {
     if (!kneels) human.root.rotation.y += turn * Math.min(1, dt * 3);
     if (done && p.clip === 'dazed') anim.stop('dazed');
     anim.lookYaw = d < 12 ? THREE.MathUtils.clamp(turn, -1, 1) : 0;
+    anim.attend = spoken ? Math.atan2(Math.sin(to - human.root.rotation.y), Math.cos(to - human.root.rotation.y)) : null;
     anim.update(dt, you);
   }
 
