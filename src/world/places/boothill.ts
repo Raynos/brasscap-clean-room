@@ -1593,6 +1593,31 @@ function buildChapel(d: Dresser): void {
 
 // ================================================================ the Mission Gate
 
+/**
+ * The trail up the butte from the gate, where the scan's rails (rails-data.ts `mission-6` to `-59`) leave its outer
+ * edge open: one walked off it on to a ledge under it, and from there no way leads up again. Here and not in
+ * rails-hand.ts, which the bake reads.
+ */
+export const TRAIL_RAILS: readonly (readonly V3[])[] = [
+  // the south-west corner, round the end of the balustrade
+  [[67.8, 289.9, 246.2], [70.5, 289.9, 248.6], [72, 289.1, 251.2], [72.5, 288.9, 253.6], [73.8, 288.4, 255.2], [74.8, 288.5, 256.1], [76.3, 287.2, 257.1]],
+  // its other end, to the first of the scan's
+  [[67.3, 291.6, 232.3], [68.1, 291.5, 231.7], [69.21, 292.35, 229.21]],
+  // the north-west corner
+  [[69.21, 293.4, 225.71], [69.71, 294.56, 224.21]],
+  [[71.21, 295.26, 221.71], [72.2, 296.7, 220.6]],
+  // the north side, between two rocks
+  [[96.4, 306.9, 211.2], [99.8, 307.9, 211.9]],
+];
+function railTrail(d: Dresser): void {
+  const segs = TRAIL_RAILS.flatMap((l, i) => l.slice(1).map((b, k): RailSegment => ({ id: `trail-${i}-${k}`, place: 'mission', a: l[k]!, b, kind: 'rail', why: 'edge of the trail up Mission Butte, 15 m fall' })));
+  // (solid half a metre over their tops as well, as the stair's are: at a run one gets up on a rail, and over)
+  for (const { a, b } of segs) for (const up of [0, 0.5]) d.guard([a[0], a[1] + up, a[2]], [b[0], b[1] + up, b[2]]);
+  // (and over the first length of the balustrade: off the end of the rail beside it one got on to its top)
+  d.guard([67.5, 292, 232.2], [67.5, 292, 235]);
+  dressGuards(d, segs);
+}
+
 function buildMissionGate(d: Dresser): void {
   const g = d.ground;
   const GX = 126.5; // the gate's east face
@@ -2306,6 +2331,7 @@ export function buildBootHill(d: Dresser, keep: KeepOut[]): void {
   buildBellPost(d);
   buildChapel(d);
   buildMissionGate(d);
+  railTrail(d);
   buildFamilyPlot(d);
   buildAngel(d);
   buildChildGrave(d);
