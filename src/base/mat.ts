@@ -567,7 +567,7 @@ export function terrainNode(): THREE.Material {
     // (and it is broken: slabs as long as an arm and flakes the size of a hand, each with a lean of its own that the light
     // finds, a lit upper edge and the dark of the one above. With tone alone the wall was a print of a wall)
     const faces = vec2(0).toVar();
-    If(gd.lessThan(26).and(wild.greaterThan(0.5)), () => {
+    If(gd.lessThan(26).and(wild.greaterThan(0.5)).and(flatness.lessThan(0.97)), () => { // (not under earth)
       const k = fall(9, 26, gd).toVar();
       // (by the tone each block of the wall was given in the bake, a turn and a size of its own: laid one way and at one size
       // over everything they were tiles)
@@ -683,7 +683,7 @@ export function terrainNode(): THREE.Material {
     // scree and too flat for the clefts above, it was one smooth sheet of a colour at arm's length. It is the same beds,
     // broken small and stepped: each slab has a face to the front, a back that lies flatter and holds the dust, and the
     // dark of its own foot on the slab below. (Drawn as patches with wandering edges it was marble.)
-    const broken = smoothstep(0, 0.18, up).mul(fall(0.6, 0.76, up)).mul(wild).mul(smoothstep(0.05, 0.3, skyVis)).mul(fall(60, 150, gd)).toVar();
+    const broken = smoothstep(0, 0.18, up).mul(fall(0.6, 0.76, up)).mul(wild).mul(smoothstep(0.05, 0.3, skyVis)).mul(fall(60, 150, gd)).mul(fall(0.8, 0.97, flatness)).toVar();
     If(broken.greaterThan(0.004), () => {
       const soft = gd.mul(0.0014).add(0.012).toVar();
       const bit = D(vec2(along.div(6.1), wp.y.div(4.7)).add(0.61)).toVar();
@@ -892,7 +892,11 @@ export function terrainNode(): THREE.Material {
     // (Painted as earth, the cone behind the Halt was one flat sheet, paler than any wall round it.)
     // (by the facet more than by the rounded slope: where a cone meets the flat that one says level half way up it)
     const leans = mix(up, n.y, 0.65).toVar();
-    const rubble = smoothstep(0.36, 0.5, leans).mul(fall(0.84, 0.93, leans)).mul(smoothstep(0.02, 0.2, flatness)).mul(wild).mul(smoothstep(0.05, 0.3, skyVis)).toVar();
+    // (and by the rounded one too, off the roads: a level triangle at a wall's foot lay there bare and pale among the
+    // stones of its neighbours, like a sheet of glass)
+    const byFacet = smoothstep(0.36, 0.5, leans).mul(fall(0.84, 0.93, leans));
+    const byLand = smoothstep(0.36, 0.5, up).mul(fall(0.85, 0.94, up)).mul(smoothstep(0.55, 0.7, n.y)).mul(float(1).sub(w.min(1))).mul(0.9);
+    const rubble = max(byFacet, byLand).mul(smoothstep(0.02, 0.2, flatness)).mul(wild).mul(smoothstep(0.05, 0.3, skyVis)).toVar();
     scree.assign(rubble);
     If(rubble.greaterThan(0.01), () => {
       const from = texture(strata, vec2(0.5, yy.add(16).div(512))).level(6).rgb.toVar();
@@ -920,16 +924,16 @@ export function terrainNode(): THREE.Material {
           look.assign(mix(look, mix(vec3(0.7, 0.63, 0.7), vec3(1.32, 1.28, 1.2), st.tone), cover));
           tilt.assign(mix(tilt, st.lean, cover));
         };
-        If(gd.lessThan(11), () => lay(0.17, 1.4, 71, float(0.5), fall(5, 11, gd)));
+        If(gd.lessThan(9), () => lay(0.17, 1.4, 71, float(0.5), fall(4.5, 9, gd)));
         lay(0.4, 0.7, 31, float(0.78).sub(channel.mul(0.34)), fall(12, 30, gd)); // (a river's bank is earth with stones in it)
-        lay(1.05, 2.25, 51, mix(float(0.62), float(0.12), run).mul(channel.mul(-0.5).add(1)), close);
+        If(channel.lessThan(0.5), () => lay(1.05, 2.25, 51, mix(float(0.62), float(0.12), run), close));
         const w = select(flat, vec3(tilt.x, 0, tilt.y), lineX.mul(tilt.x).add(vec3(0, tilt.y, 0))).toVar();
         const side = normalize(vec3(sn.z, 0, sn.x.negate()).add(vec3(1e-4, 0, 0)));
         lean.addAssign(vec2(dot(w, side), dot(w, cross(sn, side))).mul(rubble));
       });
       look.mulAssign(mix(vec3(1), vec3(0.74, 0.66, 0.74), run));
       look.mulAssign(mix(vec3(1), vec3(1.22, 1.14, 1.04), fall(0.3, 0.42, chute)));
-      alb.assign(mix(alb, mix(from.mul(1.12), alb.mul(1.08), channel.mul(0.55)).mul(look), rubble.mul(0.92)));
+      alb.assign(mix(alb, mix(from.mul(1.12), alb.mul(1.08), max(channel.mul(0.55), byLand.sub(byFacet).clamp(0, 1).mul(0.85))).mul(look), rubble.mul(0.92)));
     });
     });
     const worked = float(0).toVar();
