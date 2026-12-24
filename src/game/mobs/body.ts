@@ -118,6 +118,8 @@ export class HumanBody implements Body {
   readonly radius: number;
   materials: THREE.ShaderMaterial[];
   readonly armored: boolean;
+  /** (late.ts) */
+  readonly named: boolean;
   human: Humanoid;
   anim: HumanAnim;
   readonly weapon: WeaponModel | null;
@@ -138,7 +140,8 @@ export class HumanBody implements Body {
 
   constructor(private readonly def: EnemyDef, private readonly seed: number) {
     const look = lookForEnemy(def);
-    this.human = foeFor(def.id, look, seed) ?? buildHumanoid(look, seed, true);
+    this.named = !!(def.boss || def.elite);
+    this.human = foeFor(def.id, look, seed) ?? leaderNow(def.id, look, seed) ?? buildHumanoid(look, seed, true);
     this.root = this.human.root;
     this.root.scale.multiplyScalar(def.scale);
     this.anim = new HumanAnim(this.human);
@@ -156,7 +159,7 @@ export class HumanBody implements Body {
     this.radius = 0.36 * def.scale * (look.bulk ?? 1);
     this.materials = (this.human as Partial<Foe>).materials ?? [this.human.material];
     this.armored = (look.tin ?? 0) >= 2;
-    if (LEADERS[def.id]) this.own = 'no';
+    if (LEADERS[def.id]) this.own = 'forStage' in this.human ? 'on' : 'no';
     else if (GANG_OF[def.id] && !(this.human as Partial<Foe>).materials) this.own = 'gang';
     if (this.own !== 'on') awaits(this);
     castsDynamic(this.root);
@@ -170,14 +173,20 @@ export class HumanBody implements Body {
     return 'forStage' in h ? h as Folk : undefined;
   }
   private gone = false;
+  /** when his files may be asked for once more, ms */
+  private again = 0;
 
   /** Send for the body of somebody who has one of their own. Asked twice it does nothing. */
   bring(): void {
-    if (this.own !== 'no' || !leads(this.def.id)) return;
+    if (this.own !== 'no' || performance.now() < this.again || !leads(this.def.id)) return;
     this.own = 'coming';
     void leaderFor(this.def.id, lookForEnemy(this.def), this.seed).then((h) => {
-      if (!h) return forget(this);
-      if (this.gone || this.own !== 'coming') return h.dispose();
+      if (this.gone || this.own !== 'coming') return h?.dispose();
+      if (!h) {
+        this.own = 'no';
+        this.again = performance.now() + 10_000;
+        return;
+      }
       this.own = h;
     });
   }
