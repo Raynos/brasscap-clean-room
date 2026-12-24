@@ -300,3 +300,27 @@ it('leaves the coffee pot behind from Steady until the gun is put away', async (
   a.weapon = null;
   expect(frame()).toBeGreaterThan(.9);
 });
+
+it('Ada holds the small book by its two edges all the time she reads from it, clear of herself', async()=>{
+  const { W } = await import('../story/props/count-things');
+  const h=await actor('larkin'),a=new HumanAnim(h);
+  a.loose=1;
+  a.play('ada_read');
+  const p=new Vector3(),chest=new Vector3();
+  for(const u of [.02,.2,.35,.5,.65,.8,.95]) {
+    a.scrub('ada_read',u);a.update(0);
+    h.root.updateMatrixWorld(true);
+    const book=a.acting!.marks.book;
+    for(const [side,sign] of [['handL',1],['handR',-1]] as const) {
+      const fist=h.sockets[side].children.find((c)=>c.type==='Object3D')!;
+      book.worldToLocal(fist.getWorldPosition(p));
+      expect(p.x*sign,`${side} at ${u}`).toBeGreaterThan(W-.005);
+      expect(p.x*sign,`${side} at ${u}`).toBeLessThan(W+.03);
+      expect(Math.abs(p.y),`${side} at ${u}`).toBeLessThan(.08);
+    }
+    // (the lower edge of it is well out from the breastbone)
+    h.rig.bones[B.chest].getWorldPosition(chest);
+    book.localToWorld(p.set(0,-.086,0));
+    expect(p.z-chest.z,`${u}`).toBeGreaterThan(.2);
+  }
+},60000);

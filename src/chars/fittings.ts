@@ -1,4 +1,6 @@
 import type { MeshBuilder } from './build';
+import { GUN_NAMES } from '../game/data/wants';
+import { write } from './strokes';
 import type { WeaponClass } from '../game/defs';
 
 // Contact points on the four models in weapons.ts, in grip space (+Z forward).
@@ -10,10 +12,55 @@ const points = {
   buffalo: [0.036, 0.975, 0.076, 0.02, 0.087],
 } as const;
 
+type Point = readonly [z: number, y: number, out: number];
+interface Plate { front: Point; back: Point; h: number }
+/** Where a plate lies on the side: at the front and the back end [z, y, out from the middle], and its height. */
+const PLATES: Record<keyof typeof points, Plate> = {
+  revolvers: { front: [0.252, 0.038, 0.0128], back: [0.112, 0.038, 0.0128], h: 0.021 },
+  lever: { front: [-0.096, -0.0255, 0.0222], back: [-0.216, -0.0405, 0.024], h: 0.026 },
+  coachgun: { front: [-0.096, -0.0255, 0.0222], back: [-0.216, -0.0535, 0.024], h: 0.026 },
+  buffalo: { front: [-0.096, -0.0255, 0.0222], back: [-0.216, -0.0505, 0.024], h: 0.026 },
+};
+/**
+ * A long gun has a second one for the shooter, on the slope of the stock that faces the eye: [z, the height of the ridge there]. Along the
+ * barrel a name is seen from its end and says nothing, and on the side it lies under the count of the rounds and the row of keys.
+ */
+const COMBS: Partial<Record<keyof typeof points, readonly [readonly [number, number], readonly [number, number]]>> = {
+  lever: [[-0.14, 0.0164], [-0.232, 0.0045]],
+  coachgun: [[-0.146, 0.0148], [-0.238, -0.0062]],
+  buffalo: [[-0.143, 0.0155], [-0.235, -0.0046]],
+};
+const silver = 0xd4d8dc, ink = 0x14121a;
+
+/** A silver plate with a name cut in it. */
+function named(m: MeshBuilder, cls: keyof typeof PLATES, name: string): void {
+  const { front, back, h } = PLATES[cls];
+  const [dz, dy, dx] = [front[0] - back[0], front[1] - back[1], front[2] - back[2]];
+  const long = Math.hypot(dz, dy);
+  const comb = COMBS[cls];
+  for (const s of comb ? [-1] : [-1, 1]) {
+    const tall = h * 0.6;
+    m.push().translate((s * (front[2] + back[2])) / 2, (front[1] + back[1]) / 2, (front[0] + back[0]) / 2).rotate(-Math.atan2(dy, dz), s * Math.atan2(dx, dz), 0);
+    m.box(0, 0, 0, 0.003, h, long, silver, 0.85);
+    // (from the right hand's side the barrel points left, so there the word starts at the muzzle's end)
+    write(m, name, { tall, col: ink, most: long - 0.016, thick: 0.066 }, (u, v) => [s * 0.0019, v - tall / 2, -s * u]);
+    m.pop();
+  }
+  if (!comb) return;
+  const [[z0, y0], [z1, y1]] = comb;
+  const l = Math.hypot(z0 - z1, y0 - y1), w = 0.0205, tall = w * 0.62;
+  m.push().translate(0.0142, (y0 + y1) / 2 - 0.0028, (z0 + z1) / 2).rotate(-Math.atan2(y0 - y1, z0 - z1), 0, 0).rotate(0, 0, -0.62);
+  m.box(0, 0, 0, w, 0.004, l, silver, 0.85);
+  write(m, name, { tall, col: ink, most: l - 0.012, thick: 0.066 }, (u, v) => [tall / 2 - v, 0.0024, -u]);
+  m.pop();
+}
+
 export function addFittings(m: MeshBuilder, cls: WeaponClass, mask: number): void {
   if (cls !== 'revolvers' && cls !== 'lever' && cls !== 'coachgun' && cls !== 'buffalo') return;
   const [axis, z, y, lock, gate] = points[cls];
   const brass = 0xe7ac48, steel = 0xabb8b8, ebony = 0x29242a;
+  const name = mask & 8 ? GUN_NAMES[mask >> 4] : undefined;
+  if (name) named(m, cls, name);
   if ((mask & 1) && cls === 'coachgun') {
     // Tight collars on the two bores, below the existing bead.
     for (const x of [-0.014, 0.014]) {

@@ -27,6 +27,7 @@ import { BlowClock, GLINT, HAZARD_TICK, Unseen, WARN, attackersFor, bladeReaches
 import { inHaven } from './haven-logic';
 import { isCommon } from './shouts';
 import { Siege } from './siege';
+import { Lost } from './lost-logic';
 import { BACK, FALLEN, behindHim, counted, mayRise, readFallen, writeFallen, type Fallen } from './fallen-logic';
 import { wonGround } from './won-logic';
 import type { Attack, Hazard, PlayerSense } from './types';
@@ -298,7 +299,10 @@ export class Mobs implements System, MobHost {
   }
 
   /** Whom a quest keeps down, and whom one is short of (fallen-logic.ts), looked up again when the log or the dead change. */
-  private tally: { held: Set<string>; wanted: Set<string> } = { held: new Set(), wanted: new Set() };
+  private tally: ReturnType<typeof counted> = { held: new Set(), wanted: new Set(), asked: new Set() };
+  /** Whom a step asks for and nobody has seen for a minute (lost-logic.ts). */
+  private readonly lost = new Lost();
+  private scanned = 0;
   private tallyAt = '';
   /** Whom a finished step has counted: a boss among them never stands again, though the quest is still to be handed in. */
   private won = new Set<string>();
@@ -345,7 +349,9 @@ export class Mobs implements System, MobHost {
     const daily = g.rpg?.daily;
     if (!this.recalled) this.recall();
     this.recount();
-    const { held, wanted } = this.tally;
+    const { held, wanted, asked } = this.tally;
+    const since = Math.min(1, now - this.scanned);
+    this.scanned = now;
     const played = g.state.save.playSeconds;
     const here = this.fallen.size ? g.rpg?.regions?.at(p) : undefined;
     // ground the story has its own people on: nobody comes back to it, and whoever is on it goes
@@ -375,6 +381,9 @@ export class Mobs implements System, MobHost {
           this.remove(st.mob);
           st.mob = null;
           st.away = true;
+        } else if (asked.has(s.id) && !st.mob.frame && !this.sense.sheltered && !this.sense.haven && !this.sense.dead) {
+          const m = st.mob;
+          if (this.lost.look(m.uid, { far: d, rise: p.y - y, seen: !m.burrowed && m.los, hp: m.hp }, since)) m.startAgain();
         }
         continue;
       }
