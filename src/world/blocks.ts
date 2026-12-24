@@ -9,9 +9,9 @@
 import * as THREE from 'three';
 import { LAYER_SHADOW_FAR, LAYER_SHADOW_NEAR } from '../render/shadows';
 import { agreed, blockKey, drawnRange, LEVELS, type Band, type PieceWant, type Reach } from './blocks-logic';
-import { clear, standFor, underRock, type HeightAt } from './unseen';
+import { blockedAt, standFor, underRock, type HeightAt } from './unseen';
 import { hideOutside } from './room-view';
-import { Bunch, bunching, type Bunched } from '../render/bunch';
+import { Bunch, bunching, layoutOf, type Bunched } from '../render/bunch';
 
 /** A band of what is not drawn far (blocks-logic.ts `Reach`), with the box of its triangles. */
 export interface BoxBand extends Band {
@@ -33,6 +33,8 @@ export interface Piece extends PieceWant {
   reach?: BoxReach;
   /** Points of it that stand for the whole, and whether the land hides every one from the camera (unseen.ts). */
   pts?: Float32Array;
+  /** How far along each point's line the rock was that hid it when last asked; 0: none. */
+  by?: Float32Array;
   hid?: boolean;
   tris?: number;
 }
@@ -323,6 +325,8 @@ export interface Make {
   share?: string;
   /** Called with each whole made (to make it cast, say, as its pieces do). */
   made?(o: THREE.Object3D): void;
+  /** For copies: every shape the kind may be drawn with (its levels), to lie beside the first. */
+  shapes?: THREE.BufferGeometry[];
 }
 
 function show(o: THREE.Object3D, on: boolean, sees: boolean): void {
@@ -422,21 +426,37 @@ export class Blocks {
       if (!kids.length) order.push(...pieces);
       return { box: boxOf(pieces), near: LEVELS[level]!.near, pieces: kids.length ? kids.flatMap((k) => k.pieces) : pieces, whole: null, kids, shut: false };
     };
+    // Kinds of one material and one layout are drawn from one set of shapes and one list of copies.
+    const lots = new Map<string, { n: number; color: boolean; shapes: THREE.BufferGeometry[]; bunch: Bunch | null; used: number }>();
+    const lotOf = (all: Piece[]) => {
+      const im = all[0]!.o as THREE.InstancedMesh;
+      return `${(im.material as THREE.Material).id} ${!!im.instanceColor} ${layoutOf(im.geometry)}`;
+    };
+    if (bunching())
+      for (const [group, all] of this.open) {
+        const mk = how(group);
+        if (mk.type !== 'instanced') continue;
+        const k = lotOf(all);
+        let lot = lots.get(k);
+        if (!lot) lots.set(k, (lot = { n: 0, color: !!(all[0]!.o as THREE.InstancedMesh).instanceColor, shapes: [], bunch: null, used: 0 }));
+        for (const p of all) {
+          lot.n += (p.o as THREE.InstancedMesh).count;
+          lot.shapes.push((p.o as THREE.InstancedMesh).geometry);
+        }
+        // (a level laid out in another way is drawn from its own)
+        const like = layoutOf((all[0]!.o as THREE.InstancedMesh).geometry);
+        for (const g of mk.shapes ?? []) if (layoutOf(g) === like) lot.shapes.push(g);
+      }
     const shared = new Map<string, { wholes: THREE.BufferGeometry[]; meshes: Bunched[] }>();
     for (const [group, all] of this.open) {
       const mk = how(group);
       for (const p of all) if (p.reach) banded(p.o, p.reach, this.cam);
       // every copy of the kind in one list, for its batches and far blocks to be drawn from together
-      let kind: Bunch | null = null;
-      let copies = 0;
-      if (mk.type === 'instanced' && bunching()) {
-        const ims = all.map((p) => p.o as THREE.InstancedMesh);
-        const n = ims.reduce((s, im) => s + im.count, 0);
-        kind = new Bunch({
-          matrix: new THREE.InstancedBufferAttribute(new Float32Array(n * 16), 16),
-          color: ims[0]!.instanceColor ? new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3) : null,
-        });
-      }
+      const lot = mk.type === 'instanced' && bunching() ? lots.get(lotOf(all))! : null;
+      const kind = lot && (lot.bunch ??= new Bunch({
+        matrix: new THREE.InstancedBufferAttribute(new Float32Array(lot.n * 16), 16),
+        color: lot.color ? new THREE.InstancedBufferAttribute(new Float32Array(lot.n * 3), 3) : null,
+      }, lot.shapes));
       /** The geometries whose buffers all the rest look into: each block's merged one. */
       const both = shared.get(mk.share ?? group) ?? { wholes: [], meshes: [] };
       shared.set(mk.share ?? group, both);
@@ -452,10 +472,10 @@ export class Blocks {
           for (const p of order) {
             const im = p.o as THREE.InstancedMesh;
             const { matrix, color } = kind.all!;
-            (matrix.array as Float32Array).set((im.instanceMatrix.array as Float32Array).subarray(0, im.count * 16), copies * 16);
-            if (color && im.instanceColor) (color.array as Float32Array).set((im.instanceColor.array as Float32Array).subarray(0, im.count * 3), copies * 3);
-            from.set(p, copies);
-            copies += im.count;
+            (matrix.array as Float32Array).set((im.instanceMatrix.array as Float32Array).subarray(0, im.count * 16), lot!.used * 16);
+            if (color && im.instanceColor) (color.array as Float32Array).set((im.instanceColor.array as Float32Array).subarray(0, im.count * 3), lot!.used * 3);
+            from.set(p, lot!.used);
+            lot!.used += im.count;
             windowOn(kind, from.get(p)!, im.count, im);
           }
         if (!kind) meshes.push(...order.map((p) => p.o as Bunched));
@@ -529,8 +549,10 @@ export class Blocks {
   /** Show each block whole or by what is in it, as its pieces' own culls want, for a camera at `cam`. */
   update(cam: THREE.Vector3): void {
     this.hide(cam);
+    // (where every picture is looked at with its view just before it is drawn, `see` does this better: once is enough)
+    if (!this.framed || this.cam.distanceToSquared(cam) > 36) for (const n of this.roots) this.visit(n, cam, null);
+    this.framed = false;
     this.cam.copy(cam);
-    for (const n of this.roots) this.visit(n, cam, null);
     for (const p of this.lone) show(p.o, p.want, p.sees && !p.hid);
   }
 
@@ -568,12 +590,24 @@ export class Blocks {
       const far = p.box.distanceToPoint(cam) > LEVELS[LEVELS.length - 1]!.near;
       let hid = far;
       const q = p.pts!;
-      for (let i = 0; hid && i < q.length; i += 3) if (clear(h, cam.x, cam.y, cam.z, q[i]!, q[i + 1]!, q[i + 2]!)) hid = false;
+      const by = (p.by ??= new Float32Array(q.length / 3));
+      for (let i = 0; hid && i < q.length; i += 3) {
+        const x = q[i]!;
+        const y = q[i + 1]!;
+        const z = q[i + 2]!;
+        if ((by[i / 3] = blockedAt(h, cam.x, cam.y, cam.z, x, y, z, by[i / 3]!)) > 0) continue;
+        hid = false;
+        // (asked first the next time: a step on, what was in view mostly still is)
+        for (let k = 0; i > 0 && k < 3; k++) q[i + k] = q[k]!;
+        if (i > 0) (q[0] = x), (q[1] = y), (q[2] = z), (by[i / 3] = by[0]!), (by[0] = 0);
+      }
       p.hid = hid;
     }
     this.next = (this.next + n) % this.all.length;
   }
 
+  /** `see` has been round since the last update. */
+  private framed = false;
   /** Where the camera stood at the last update. */
   private readonly cam = new THREE.Vector3();
 
@@ -619,6 +653,7 @@ export class Blocks {
    * sphere, which for a block 200 m across reaches far past what a tall phone screen takes in.)
    */
   see(fr: THREE.Frustum): void {
+    this.framed = true;
     for (let i = 0; i < this.roots.length; i++) this.visit(this.roots[i]!, this.cam, fr);
     hideOutside(fr, this.cam, this.roots);
   }
