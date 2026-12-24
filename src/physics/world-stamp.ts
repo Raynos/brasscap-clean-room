@@ -105,16 +105,31 @@ function colliderHash(c: StampCollider): string {
  * `salt`: bump only to force every saved position out on purpose (rarely needed).
  * `skip`: colliders that are not the world (the hero's own controller collider, a mob's).
  */
-export function worldStamp(world: StampWorld, opts: { fields?: StampField[]; salt?: string; skip?: (c: StampCollider) => boolean } = {}): string {
+export function worldStamp(world: StampWorld, opts: StampOpts = {}): string {
+  const work = stamping(world, opts);
+  for (;;) {
+    const r = work.next();
+    if (r.done) return r.value;
+  }
+}
+export interface StampOpts { fields?: StampField[]; salt?: string; skip?: (c: StampCollider) => boolean }
+
+/** The same, with a stop after every hundred or so of its parts, for a game already under way. */
+export function* stamping(world: StampWorld, opts: StampOpts = {}): Generator<void, string> {
   const parts: string[] = [];
-  world.colliders.forEach((c) => {
-    if (c.isSensor() || !c.isEnabled()) return;
+  const all: StampCollider[] = [];
+  world.colliders.forEach((c) => all.push(c));
+  let n = 0;
+  for (const c of all) {
+    if (!(++n % 100)) yield;
+    if (c.isSensor() || !c.isEnabled()) continue;
     const body = c.parent();
-    if (body && !body.isFixed()) return;
-    if (opts.skip?.(c)) return;
+    if (body && !body.isFixed()) continue;
+    if (opts.skip?.(c)) continue;
     parts.push(colliderHash(c));
-  });
+  }
   parts.sort(); // creation order does not shape the world
+  yield;
   const h = new Hash();
   h.str(opts.salt ?? '');
   h.int(parts.length);
@@ -122,8 +137,9 @@ export function worldStamp(world: StampWorld, opts: { fields?: StampField[]; sal
   for (const f of opts.fields ?? []) {
     const n = f.n ?? 64;
     h.cm(f.minX); h.cm(f.maxX); h.cm(f.minZ); h.cm(f.maxZ); h.int(n);
-    for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) {
-      h.cm(f.sample(f.minX + ((f.maxX - f.minX) * i) / n, f.minZ + ((f.maxZ - f.minZ) * j) / n));
+    for (let i = 0; i <= n; i++) {
+      for (let j = 0; j <= n; j++) h.cm(f.sample(f.minX + ((f.maxX - f.minX) * i) / n, f.minZ + ((f.maxZ - f.minZ) * j) / n));
+      yield;
     }
   }
   return h.hex();

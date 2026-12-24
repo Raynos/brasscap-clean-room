@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { atmo } from '../render/atmosphere';
 import { makeLit } from '../render/lit';
 import type { Dresser } from '../world/dress';
+import { atOnce, type Slices } from '../world/slices';
 import { BUILT_PLANTS, fitShape, holdAt, inShape, placeShape, PLANT_KIND, ShapeGrid, sweepShape, type LensShape } from '../world/lens-logic';
 
 interface Ref {
@@ -59,6 +60,8 @@ export class PlantLens {
   constructor(
     private world: THREE.Object3D,
     dresser: Dresser,
+    /** Its plants are still to be counted, by `counting` (game/late-world.ts). */
+    later = false,
   ) {
     const tint = (m: THREE.ShaderMaterial, from: THREE.Material) => {
       const u = (from as THREE.ShaderMaterial).uniforms?.uTint?.value as THREE.Color | undefined;
@@ -72,15 +75,20 @@ export class PlantLens {
       [dresser.stiffMat, () => tint(makeLit({ wind: 0.006, wrap: 0.3, rim: 0.3, transparent: true }), dresser.stiffMat)],
       [dresser.propMat, () => tint(makeLit({ rim: 0.25, transparent: true }), dresser.propMat)],
     ]);
+    if (!later) atOnce(this.counting());
+  }
+
+  /** Note every plant there is, a batch at a time. */
+  *counting(): Slices<void> {
     for (const s of BUILT_PLANTS) this.grid.add(s);
     this.counts.built = BUILT_PLANTS.length;
     const fits = new Map<THREE.BufferGeometry, LensShape | null>();
     const seen = new Set<string>();
-    world.traverse((o) => {
-      const im = o as THREE.InstancedMesh;
-      if (!im.isInstancedMesh) return;
+    const all: THREE.InstancedMesh[] = [];
+    this.world.traverse((o) => void ((o as THREE.InstancedMesh).isInstancedMesh && all.push(o as THREE.InstancedMesh)));
+    for (const im of all) {
       const cost = String(im.userData.cost ?? '');
-      if (!cost.startsWith('kind:') || !PLANT_KIND.test(cost.slice(5))) return;
+      if (!cost.startsWith('kind:') || !PLANT_KIND.test(cost.slice(5))) continue;
       // (a made plant is known by its near shape, whichever level it is drawn at: world/dress.ts)
       const geo = (im.geometry.userData.near as THREE.BufferGeometry | undefined) ?? im.geometry;
       let fit = fits.get(geo);
@@ -89,7 +97,7 @@ export class PlantLens {
         fits.set(geo, (fit = p ? fitShape(p.array) : null));
       }
       // (a tuft lower than this is never in the way: the lens looks over it)
-      if (!fit || fit.hi < LOW) return;
+      if (!fit || fit.hi < LOW) continue;
       const a = im.instanceMatrix.array;
       for (let i = 0; i < im.count; i++) {
         const s = placeShape(fit, a.subarray(i * 16, i * 16 + 16));
@@ -100,7 +108,8 @@ export class PlantLens {
         this.grid.add(s, { mesh: im, index: i });
         this.counts.instanced++;
       }
-    });
+      yield;
+    }
   }
 
   /**

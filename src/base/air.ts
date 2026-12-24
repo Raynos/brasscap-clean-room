@@ -26,6 +26,9 @@ export const air = {
   /** How far dust that no sun reaches is violet, and not the storm's amber (atmosphere.ts `uDustCool`). */
   dustCool: wide(0),
   fogDensity: wide(0.00046),
+  /** The gust (atmosphere.ts `uGust`), and the same where the eye is. */
+  gust: wide(0),
+  gustHere: wide(0),
   /** game time, seconds */
   time: wide(0),
   /** the lens (w: 1 while it follows the drifter) and his chest: timbers on the line between them are not drawn */
@@ -92,6 +95,8 @@ export function syncAir(open = 1): void {
   air.dust.value = atmo.uDust.value;
   air.dustHere.value = atmo.uDust.value * open;
   air.dustCool.value = atmo.uDustCool.value;
+  air.gust.value = atmo.uGust.value;
+  air.gustHere.value = atmo.uGust.value * open;
   air.fogDensity.value = atmo.uFogDensity.value;
   air.time.value = atmo.uTime.value;
 }
@@ -124,7 +129,7 @@ const stormCol = (k: any, d: any, sun: any = null) => {
 const stormed = (c: any, k: any, d: any) => {
   const out = vec3(c).toVar();
   If(air.dust.greaterThan(0.001), () => {
-    out.assign(mix(out, stormCol(k, d), air.dust.mul(0.85)));
+    out.assign(mix(out, stormCol(k, d), max(air.dust.mul(0.85), air.gust.mul(0.98))));
   });
   return out;
 };
@@ -262,6 +267,10 @@ const fogOf = Fn(([wp, cam]: any) => {
     col.assign(mix(col, base, air.dustHere.mul(0.85)));
     col.assign(mix(col, base.mul(1.18), sand.div(max(sand.add(f), 1e-4))));
     f.assign(float(1).sub(float(1).sub(f).mul(float(1).sub(sand))));
+    // (the gust: past forty metres it is a wall, of the sky's own colour there)
+    const wall = float(1).sub(exp(max(dist.sub(9), 0).mul(-0.11).mul(air.gustHere)));
+    col.assign(mix(col, base, wall));
+    f.assign(max(f, wall));
     const b = billows(cam, d, dist, air.dustHere);
     const all = float(1).sub(b.a.mul(float(1).sub(f)));
     col.assign(b.rgb.add(col.mul(f).mul(b.a)).div(max(all, 1e-4)));

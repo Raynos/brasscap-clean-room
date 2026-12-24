@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import type { Fence } from '../physics/fence';
 import type { StaticSolids } from './dress';
+import { atOnce, type Slices } from './slices';
 
 export type Solid = { at: number[]; group?: number } & (
   { half: number[]; turn?: number[]; fence?: Fence } | { points: Float32Array; turn?: number[] } | { height: number; radius: number } | { mesh: Float32Array; index: Uint32Array }
@@ -31,12 +32,22 @@ export class Solids implements StaticSolids {
 
 /** Stand a list up. Returns what `to` made of each (the live physics gives its colliders). */
 export function standSolids(list: readonly Solid[], to: StaticSolids): unknown[] {
+  return atOnce(standingSolids(list, to));
+}
+/** The same, one at a time. */
+export function* standingSolids(list: readonly Solid[], to: StaticSolids): Slices<unknown[]> {
   const pos = new THREE.Vector3(), half = new THREE.Vector3(), turn = new THREE.Quaternion();
-  return list.map((s) => {
+  const one = (s: Solid): unknown => {
     pos.fromArray(s.at);
     if ('mesh' in s) return to.addTrimesh(s.mesh, s.index, s.group);
     if ('half' in s) return to.addBox(pos, half.fromArray(s.half), s.turn ? turn.fromArray(s.turn) : undefined, s.group, s.fence);
     if ('points' in s) return to.addHull(pos, s.points, s.turn ? turn.fromArray(s.turn) : undefined, s.group);
     return to.addCylinder(pos, s.height, s.radius, s.group);
-  });
+  };
+  const stood: unknown[] = [];
+  for (const s of list) {
+    stood.push(one(s));
+    yield;
+  }
+  return stood;
 }

@@ -3,6 +3,7 @@
 // the channel goes dark; the surface throws the sunset back at you.
 import * as THREE from 'three';
 import { RIVER_POOLS, RIVER_Y, riverPath } from './layout';
+import type { Slices } from './slices';
 
 /** The bed texture stores ground height from BED_ABOVE over the water down to BED_RANGE below that. */
 const BED_ABOVE = 1.5;
@@ -18,13 +19,14 @@ function halfWidth(x: number, z: number): number {
   return w;
 }
 
-export function buildRiver(heightAt: (x: number, z: number) => number): THREE.Mesh {
+export function* buildRiver(heightAt: (x: number, z: number) => number): Slices<THREE.Mesh> {
   // ground height near the waterline, as a texture the shader can read smoothly
   const BN = 720;
   const bx0 = -110;
   const bsize = 720;
   const bedData = new Uint8Array(BN * BN);
   for (let j = 0; j < BN; j++) {
+    if (!(j % 40)) yield;
     for (let i = 0; i < BN; i++) {
       const h = heightAt(bx0 + ((i + 0.5) / BN) * bsize, bx0 + ((j + 0.5) / BN) * bsize);
       bedData[j * BN + i] = Math.round(255 * THREE.MathUtils.clamp((h - (RIVER_Y + BED_ABOVE - BED_RANGE)) / BED_RANGE, 0, 1));

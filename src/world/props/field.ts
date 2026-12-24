@@ -21,6 +21,7 @@ import { clear, underRock } from '../unseen';
 import { smallBase } from '../small';
 import { PIECES, availableLevel, levelOf, packRevision, packsLoaded, type PieceDef } from './packs';
 import { DENSE, PrintPage } from './prints';
+import { atOnce, type Slices } from '../slices';
 import type { When } from '../../game/data/town-stages';
 
 export interface Quality {
@@ -63,6 +64,8 @@ export interface Placed {
   readonly low: boolean;
   /** There only from one stage of the story to another (dress.ts `staged`). */
   readonly when?: When;
+  /** It waits till nobody sees it come (`hold`). */
+  held?: boolean;
   /** The level written in the mesh now (-1 none), and where. */
   lod: number;
   at: number;
@@ -188,6 +191,7 @@ const _p = new THREE.Vector3();
 const _s = new THREE.Vector3();
 const _up = new THREE.Vector3(0, 1, 0);
 const _d = new THREE.Vector3();
+const _b = new THREE.Box3();
 const _m2 = new THREE.Matrix4();
 
 export class PackField {
@@ -303,12 +307,15 @@ export class PackField {
 
   /** Make the meshes. Without the packs' shapes (most tests) there is nothing to draw, and nothing is made. */
   build(): THREE.Group {
+    return atOnce(this.building());
+  }
+  *building(): Slices<THREE.Group> {
     this.group.name = 'packs';
-    const page = this.prints.build();
+    const page = yield* this.prints.building();
     if (page) this.group.add(page);
     if (!packsLoaded() || !this.placed.length) return this.group;
     this.q = smallBase.per > 500 ? DESKTOP : PHONE;
-    this.cast();
+    yield* this.cast();
     const n = this.q.corners;
     this.room = new Stretches(n);
     // DynamicDrawUsage forces a full upload on every unchanged pass in
@@ -323,6 +330,7 @@ export class PackField {
     this.col = dyn(this.colours.attr);
     this.gloss = Float32Array.from({ length: 256 }, (_, i) => this.colours.of(Math.min(1, i / 250)));
     this.grn = dyn(new THREE.BufferAttribute(new Int8Array(n * 4), 4, true));
+    yield;
     this.idx = dyn(new THREE.BufferAttribute(new Uint32Array(this.q.tris * 3 + 3000), 1));
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', this.pos);
@@ -359,7 +367,7 @@ export class PackField {
 
   // ------------------------------------------------------------ what it casts
   /** The lightest level of everything, for the sun's maps and the camera's rays: static, by big squares. */
-  private cast(): void {
+  private *cast(): Slices<void> {
     const by = new Map<string, Placed[]>();
     for (const p of this.placed) {
       if (p.low) continue;
@@ -410,7 +418,28 @@ export class PackField {
       mesh.layers.disable(0);
       if (key.endsWith(',r')) castsFarOnly(mesh);
       this.group.add(mesh);
+      yield;
     }
+  }
+
+  private held: Placed[] = [];
+  /** Hold back every piece till `admit` lets it in; what is lettered comes with the last of them. */
+  hold(): void {
+    for (const p of this.placed) p.held = true;
+    this.held = this.placed.slice();
+    if (this.prints.mesh) this.prints.mesh.visible = false;
+  }
+  /** Let in what `unseen` says nobody sees come. Returns how many still wait. */
+  admit(unseen: (box: THREE.Box3) => boolean): number {
+    let n = 0;
+    for (const p of this.held) {
+      if (unseen(_b.setFromCenterAndSize(p.c, _s.setScalar(p.r * 2)))) p.held = false;
+      else this.held[n++] = p;
+    }
+    // (look again, though the camera has stood still)
+    if (n < this.held.length) this.owing = true;
+    if (!n && this.prints.mesh) this.prints.mesh.visible = true;
+    return (this.held.length = n);
   }
 
   private folds: (() => void)[] = [];
@@ -575,7 +604,7 @@ export class PackField {
     // (an eye in the open does not see into a mine through the rock over it: unseen.ts)
     const land = Blocks.land && !underRock(Blocks.land, cam.x, cam.y, cam.z) ? Blocks.land : null;
     for (const p of this.placed) {
-      if (p.when && !this.d.now(p.when)) {
+      if (p.held || (p.when && !this.d.now(p.when))) {
         this.drop(p);
         continue;
       }

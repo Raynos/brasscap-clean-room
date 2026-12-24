@@ -14,6 +14,7 @@ import { lineWidth, set, type Face } from './letters';
 import { PRINTS, type Painter } from './bills';
 import { JOBS } from './jobs';
 import type { When } from '../../game/data/town-stages';
+import { atOnce, type Slices } from '../slices';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -320,6 +321,10 @@ export class PrintPage {
   }
 
   build(): THREE.Mesh | null {
+    return atOnce(this.building());
+  }
+  /** The same, a print at a time. */
+  *building(): Slices<THREE.Mesh | null> {
     // (no document, as in a test: nothing to paint the letters on, and things stand unlettered)
     if (!this.of.length || typeof document === 'undefined') return null;
     const area = [...this.cells.values()].reduce((s, c) => s + (c.w + 3) * (c.h + 3), 0);
@@ -345,7 +350,11 @@ export class PrintPage {
       q.paint(c, q.w, q.h);
       c.restore();
     };
-    if (typeof Path2D !== 'undefined') for (const q of this.cells.values()) paint(q);
+    if (typeof Path2D !== 'undefined')
+      for (const q of this.cells.values()) {
+        paint(q);
+        yield;
+      }
     const tex = new THREE.CanvasTexture(canvas);
     this.reprint = (prefix, replace) => {
       for (const [key, q] of this.cells) if (key.startsWith('print:' + prefix)) {

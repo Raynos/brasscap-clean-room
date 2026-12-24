@@ -11,6 +11,7 @@ import { LAYER_SHADOW_FAR, LAYER_SHADOW_NEAR } from '../render/shadows';
 import { agreed, blockKey, drawnRange, LEVELS, type Band, type PieceWant, type Reach } from './blocks-logic';
 import { clear, standFor, underRock, type HeightAt } from './unseen';
 import { hideOutside } from './room-view';
+import { atOnce, type Slices } from './slices';
 import { Bunch, bunching, type Bunched } from '../render/bunch';
 
 /** A band of what is not drawn far (blocks-logic.ts `Reach`), with the box of its triangles. */
@@ -34,6 +35,8 @@ export interface Piece extends PieceWant {
   /** Points of it that stand for the whole, and whether the land hides every one from the camera (unseen.ts). */
   pts?: Float32Array;
   hid?: boolean;
+  /** It has come while somebody was looking on, and waits till nobody sees it come (`hold`). */
+  held?: boolean;
   tris?: number;
 }
 
@@ -406,6 +409,9 @@ export class Blocks {
    * A mesh piece's geometry is swapped for its range of the merged one.
    */
   build(how: (group: string) => Make): THREE.Object3D[] {
+    return atOnce(this.building(how));
+  }
+  *building(how: (group: string) => Make): Slices<THREE.Object3D[]> {
     const made: THREE.Object3D[] = [];
     // pieces into blocks within blocks; a block's pieces end up side by side in `order`
     const nest = (pieces: Piece[], level: number, order: Piece[]): Node => {
@@ -503,13 +509,14 @@ export class Blocks {
         };
         fill(root);
         if (own.length) oneIndex(users, own.map((o) => o.geometry));
+        yield;
       }
     }
     // and every block of the kind in one set of buffers, to be drawn with one set-up
     if (bunching())
       for (const { wholes, meshes } of shared.values()) {
         if (!meshes.length) continue;
-        const bunch = Bunch.of(wholes);
+        const bunch = yield* Bunch.making(wholes);
         for (const m of meshes) m.bunch = bunch;
       }
     this.open.clear();
@@ -523,6 +530,27 @@ export class Blocks {
     this.cam.copy(cam);
     for (const n of this.roots) this.visit(n, cam, null);
     for (const p of this.lone) show(p.o, p.want, p.sees && !p.hid);
+  }
+
+  private held: Piece[] = [];
+  /** Hold back every piece that is wanted, till `admit` lets it in. */
+  hold(): void {
+    for (const p of this.all) [p.held, p.want] = [true, false];
+    this.held = this.all.slice();
+  }
+  /** Let in what `unseen` says nobody sees come. Returns how many still wait. */
+  admit(unseen: (box: THREE.Box3) => boolean): number {
+    let n = 0;
+    for (const p of this.held) {
+      if (unseen(p.box)) [p.held, p.want] = [false, true];
+      else this.held[n++] = p;
+    }
+    return (this.held.length = n);
+  }
+  /** Taken out of the world: nothing asks after them any more. */
+  leave(): void {
+    const i = Blocks.all.indexOf(this);
+    if (i >= 0) Blocks.all.splice(i, 1);
   }
 
   /** The land's height (terrain.ts), set once the rock is loaded: with it, what the land hides is not drawn. */

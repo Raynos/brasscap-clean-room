@@ -10,20 +10,30 @@ import { ROOM_MARKS, WORK_SPOTS, type SpotPlace } from './places/spots';
 import { packShapes, PIECES } from './props/packs';
 import { trackKinds } from './rail';
 import { smallBase } from './small';
-import { standSolids } from './solids';
+import { atOnce, type Slices } from './slices';
+import { standingSolids } from './solids';
 import type { Terrain } from './terrain';
-import { finishWorld } from './world-view';
+import { finishingWorld, type World } from './world-view';
 
 export function survey(terrain: Terrain) {
   return { fields: terrain.fields(), packs: packShapes(), per: smallBase.per };
 }
 
 /** Called once, only after the worker has delivered the complete placement. */
-export function assemble(p: Placement, terrain: Terrain, physics: StaticSolids, progress: (f: number) => void) {
-  const d = new Dresser(physics, terrain);
+export function assemble(p: Placement, terrain: Terrain, physics: StaticSolids, progress: (f: number) => void): World {
+  return atOnce(assembling(p, terrain, physics, progress)).world;
+}
+
+/**
+ * The same, in slices: the first ride is under way while its country is put up (game/late-world.ts). `solids`: what
+ * the world's stamp is taken of. `like`: the stretch the ride set out with, whose materials it takes over, so that
+ * nothing it draws needs a program made for it again.
+ */
+export function* assembling(p: Placement, terrain: Terrain, physics: StaticSolids, progress: (f: number) => void, like?: Dresser): Slices<{ world: World; solids: unknown[] }> {
+  const d = new Dresser(physics, terrain, undefined, like);
   d.count = p.count;
   d.installBatches(p.batches);
-  const stood = standSolids(p.solids, physics);
+  const stood = yield* standingSolids(p.solids, physics);
   for (const i of p.passing) d.passing.push(stood[i]);
   d.stagedSolids.push(...p.stagedSolids);
   for (const l of p.lamps) d.lamps.push({ ...l, pos: new THREE.Vector3().copy(l.pos) });
@@ -42,11 +52,13 @@ export function assemble(p: Placement, terrain: Terrain, physics: StaticSolids, 
     else d.packs.prints.print(mat, ...s.args);
   }
   d.packs.prints.when = null;
+  yield;
   for (const place of Object.keys(p.spots) as SpotPlace[]) WORK_SPOTS[place].splice(0, Infinity, ...p.spots[place]);
   ROOM_MARKS.splice(0, Infinity, ...p.marks);
   ROOM_BOXES.splice(0, Infinity, ...p.rooms);
   BUILT_PLANTS.splice(0, Infinity, ...p.plants);
   lighting.uMouths.value.fromArray(p.mouths);
   const rail = { kinds: p.kinds, spans: p.spans, portals: p.portals, kindAt: trackKinds(p.kinds) };
-  return finishWorld(terrain, d, rail, d.finish(p.meshes), progress);
+  const group = yield* d.finishing(p.meshes);
+  return { world: yield* finishingWorld(terrain, d, rail, group, progress), solids: stood };
 }

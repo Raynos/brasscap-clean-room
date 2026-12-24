@@ -15,6 +15,7 @@
 // It reaches into three's inside (as lean.ts), and wants WebGPU: a draw there can begin at any
 // instance. Elsewhere every piece is drawn on its own as before (`?nobunch` too).
 import * as THREE from 'three';
+import { atOnce, type Slices } from '../world/slices';
 
 /** The release this was read against. */
 const FOR = '188';
@@ -44,6 +45,10 @@ export class Bunch {
    * on the shared ones: what reads or changes a place in them (a door, world/hinges.ts) goes on as it did.
    */
   static of(geos: THREE.BufferGeometry[]): Bunch {
+    return atOnce(Bunch.making(geos));
+  }
+  /** The same, a geometry at a time. (Until it is done, what has been moved draws from the shared list all the same.) */
+  static *making(geos: THREE.BufferGeometry[]): Slices<Bunch> {
     const b = new Bunch();
     const sets = new Map<string, THREE.BufferGeometry[]>();
     for (const g of geos) {
@@ -67,6 +72,7 @@ export class Bunch {
           (a as Shared).shared = all;
           b.parts.push({ a, all, at, seen: a.version });
           at += len;
+          yield;
         }
         geo.setAttribute(name, all);
       }
@@ -82,6 +88,7 @@ export class Bunch {
         b.windows.set(a, { geo, from, base });
         from += a.count;
         base += g.attributes.position!.count;
+        yield;
       }
     }
     return b;

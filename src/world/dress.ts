@@ -23,6 +23,7 @@ import type { Board, PrintPage } from './props/prints';
 import { packGeometry, unpackGeometry, unpackReach } from './geometry-packet';
 import { during, STANDS, type Stage, type StagePlace, type StandKey, type When } from '../game/data/town-stages';
 import { Solids, type Solid } from './solids';
+import { atOnce, type Slices } from './slices';
 
 export const CELL = 50;
 
@@ -115,15 +116,15 @@ export class Dresser {
   /** What of each cell is not drawn far (see `far`): by cell, by distance, its triangles' indices. */
   private tails = new Map<string, Map<number, number[]>>();
   private kinds = new Map<string, ScatterKind>();
-  readonly propMat = makeLit({ rim: 0.25, grain: true });
-  readonly leafMat = makeLit({ wind: 0.035, wrap: 0.35, rim: 0.3, side: THREE.DoubleSide });
-  readonly stiffMat = makeLit({ wind: 0.006, wrap: 0.3, rim: 0.3 });
+  readonly propMat: THREE.ShaderMaterial;
+  readonly leafMat: THREE.ShaderMaterial;
+  readonly stiffMat: THREE.ShaderMaterial;
   /**
    * Grass and scrub: the leaves' material with the wind turned up. The sway goes by the square of a
    * plant's height, and the leaves' share is set for a cottonwood: by it a half-metre tuft moved four
    * millimetres, and the grass stood still.
    */
-  readonly grassMat = makeLit({ wind: 0.5, wrap: 0.35, rim: 0.3, side: THREE.DoubleSide });
+  readonly grassMat: THREE.ShaderMaterial;
   /** Fixed lights to register once the scene is built (lanterns, fires). */
   readonly lamps: { pos: THREE.Vector3; color: number; radius: number; flicker: number; intensity?: number; haloScale?: number; when?: When }[] = [];
   /** Where flames burn (the effects system puts fire and smoke here). */
@@ -142,8 +143,14 @@ export class Dresser {
     public physics: StaticSolids,
     readonly ground: Ground,
     prints?: PrintPage,
+    /** One whose materials it shares (game/late-world.ts). */
+    like?: Dresser,
   ) {
     this.first = physics;
+    this.propMat = like?.propMat ?? makeLit({ rim: 0.25, grain: true });
+    this.leafMat = like?.leafMat ?? makeLit({ wind: 0.035, wrap: 0.35, rim: 0.3, side: THREE.DoubleSide });
+    this.stiffMat = like?.stiffMat ?? makeLit({ wind: 0.006, wrap: 0.3, rim: 0.3 });
+    this.grassMat = like?.grassMat ?? makeLit({ wind: 0.5, wrap: 0.35, rim: 0.3, side: THREE.DoubleSide });
     this.packs = new PackField(this, prints);
     this.propMat.uniforms.uTint!.value.setScalar(0.78);
     this.leafMat.uniforms.uTint!.value.setScalar(0.8);
@@ -728,8 +735,9 @@ export class Dresser {
     this.spans.clear();
   }
 
-  prepare() {
-    this.guards();
+  /** `guards`: with the guards of the whole country's drops (not for the first stretch of line: ride-world.ts). */
+  prepare(guards = true) {
+    if (guards) this.guards();
     this.bakeStill();
     this.sortRock();
     const cells = Array.from(this.preparedCells());
@@ -768,6 +776,10 @@ export class Dresser {
 
   /** Build everything into meshes on the render thread. */
   finish(data = this.prepare()): THREE.Group {
+    return atOnce(this.finishing(data));
+  }
+  /** The same, a cell or a batch at a time. */
+  *finishing(data: ReturnType<Dresser['prepare']>): Slices<THREE.Group> {
     let tris = 0;
     const blocks = this.blocks;
     for (const { key, shape, reach: raw, spans, leaves } of data.cells) {
@@ -791,6 +803,7 @@ export class Dresser {
       stands(mesh);
       this.group.add(mesh);
       tris += shape.indices.length / 3;
+      yield;
     }
     for (const { name, shape } of data.moving) {
       if (!shape) continue;
@@ -821,6 +834,7 @@ export class Dresser {
       this.watch(mesh, null, mesh.geometry.boundingSphere!, mesh.geometry.boundingBox!, sight, false, when);
       this.group.add(mesh);
       tris += shape.indices.length / 3;
+      yield;
     }
     for (const [name, k] of this.kinds) {
       for (const [key, cell] of k.cells) {
@@ -843,12 +857,13 @@ export class Dresser {
         stands(im);
         this.group.add(im);
         tris += (k.geo.index!.count / 3) * n;
+        yield;
       }
       k.cells.clear();
     }
     // far blocks: a block of cells, or of one kind's batches, drawn as one when all of it is far
     const casts = (o: THREE.Object3D) => castsStatic(o, (o as THREE.InstancedMesh).boundingSphere ?? (o as THREE.Mesh).geometry.boundingSphere!);
-    for (const whole of blocks.build((group) =>
+    for (const whole of yield* blocks.building((group) =>
       group === 'cell' || group === 'cell far'
         ? { type: 'mesh', made: casts, share: group === 'cell' ? 'cells' : undefined }
         : group.startsWith('@')
@@ -868,7 +883,8 @@ export class Dresser {
       stands(whole);
       this.group.add(whole);
     }
-    this.group.add(this.packs.build());
+    this.group.add(yield* this.packs.building());
+    yield;
     this.tris = tris;
     holdsStanding(this.group);
     return this.group;
@@ -903,10 +919,23 @@ export class Dresser {
     for (const f of this.watched) {
       if (!f.when) continue;
       const there = this.now(f.when);
-      if (f.p) f.p.want = there;
-      f.o.visible = there;
+      if (f.p) f.p.want = there && !f.p.held;
+      f.o.visible = there && !f.p?.held && !this.heldRooms.has(f.o);
     }
     this.packs.restage();
+  }
+
+  private readonly heldRooms = new Set<THREE.Object3D>();
+  /** What has come while somebody was looking on waits, piece by piece, till nobody sees it come (`admit`). */
+  hold(): void {
+    this.blocks.hold();
+    this.packs.hold();
+    for (const f of this.watched) if (!f.p) this.heldRooms.add(f.o);
+  }
+  /** Let in what `unseen` says nobody sees come. Returns how many still wait. */
+  admit(unseen: (box: THREE.Box3) => boolean): number {
+    for (const o of this.heldRooms) if (unseen((o as THREE.Mesh).geometry.boundingBox!)) this.heldRooms.delete(o);
+    return this.blocks.admit(unseen) + this.packs.admit(unseen) + this.heldRooms.size;
   }
 
   cull(cam: THREE.Vector3): void {
@@ -916,9 +945,9 @@ export class Dresser {
       const want = (!f.when || this.now(f.when)) && dist - f.r < f.d && (!f.rock || rockSeen(dist, f.r));
       const sees = !f.mesa || !mesaHidden(f.minY, cam.y, sky);
       if (f.p) {
-        f.p.want = want;
+        f.p.want = want && !f.p.held;
         f.p.sees = sees;
-      } else f.o.visible = want;
+      } else f.o.visible = want && !this.heldRooms.has(f.o);
     }
     for (const { o, box, k } of this.stepped) {
       const g = levelAt(k, box.distanceToPoint(cam), this.packs.reach);

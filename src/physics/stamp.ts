@@ -8,7 +8,7 @@
 // Take it once, right after buildWorld and before a save is read.
 import { APRON, ZONE } from '../world/layout';
 import type { Physics } from './physics';
-import { worldStamp, type StampCollider, type StampWorld } from './world-stamp';
+import { stamping, worldStamp, type StampCollider, type StampField, type StampWorld } from './world-stamp';
 
 /** Bump only to throw every saved position out on purpose (the world stamp does it by itself). */
 export const STAMP_SALT = 'brasscap-1';
@@ -44,9 +44,13 @@ export function brasscapStamp(physics: Physics, heightAt: (x: number, z: number)
     const h = (c as unknown as { handle: number }).handle;
     return physics.terrainHandles.has(h) || physics.people.has(h);
   };
-  return worldStamp(physics.world as unknown as StampWorld, {
-    skip,
-    salt: `${salt}:rock:${rock}`,
-    fields: [{ minX: -APRON, maxX: ZONE + APRON, minZ: -APRON, maxZ: ZONE + APRON, n: 128, sample: heightAt }],
-  });
+  return worldStamp(physics.world as unknown as StampWorld, { skip, salt: `${salt}:rock:${rock}`, fields: fieldsOf(heightAt) });
 }
+const fieldsOf = (sample: (x: number, z: number) => number): StampField[] => [{ minX: -APRON, maxX: ZONE + APRON, minZ: -APRON, maxZ: ZONE + APRON, n: 128, sample }];
+
+/**
+ * The same stamp, taken in slices of `solids` alone: what the world is made of, where the game that goes on meanwhile
+ * has stood things up of its own (game/late-world.ts). None of them may be taken down until it is done.
+ */
+export const stampingOf = (solids: readonly unknown[], heightAt: (x: number, z: number) => number, rock: string, salt = STAMP_SALT): Generator<void, string> =>
+  stamping({ colliders: { forEach: (f) => (solids as StampCollider[]).forEach(f) } }, { salt: `${salt}:rock:${rock}`, fields: fieldsOf(heightAt) });

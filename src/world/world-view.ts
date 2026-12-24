@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { lights, type PointLight } from '../render/lit';
 import { during, type Stage, type StagePlace, type When } from '../game/data/town-stages';
+import { atOnce, type Slices } from './slices';
 import { standSolids } from './solids';
 import { LonghornHerd } from '../chars/creaturesHerd';
 import { castsStatic } from '../render/shadows';
@@ -32,6 +33,8 @@ export interface World {
   group: THREE.Group;
   /** `pumps`: the Consolidated's pumps are running, so the Sump stands dry. */
   update(dt: number, cam: THREE.Vector3, pumps?: boolean): void;
+  /** Its lamps go out: another world stands in its place (game/late-world.ts). */
+  douse(): void;
   /**
    * Set a changing place to a stage of the story (game/data/town-stages.ts): what stands there, what is solid, which
    * lamps burn. Call once for each place before the first picture and after the world's stamp is taken; after
@@ -44,11 +47,19 @@ export interface World {
 export type LiveSolids = StaticSolids & { drop(collider: unknown): void };
 
 export function finishWorld(terrain: Terrain, d: Dresser, rail: Railroad, group: THREE.Group, onProgress: (f: number) => void): World {
-  group.add(buildRiver((x, z) => terrain.heightAt(x, z)));
-  for (const a of d.aprons) group.add(apronMesh(a, terrain.material));
+  return atOnce(finishingWorld(terrain, d, rail, group, onProgress));
+}
+/** The same, in slices. `river`: whether the river is laid with it (the stretch under the first ride has none: ride-world.ts). */
+export function* finishingWorld(terrain: Terrain, d: Dresser, rail: Railroad, group: THREE.Group, onProgress: (f: number) => void, river = true): Slices<World> {
+  if (river) group.add(yield* buildRiver((x, z) => terrain.heightAt(x, z)));
+  for (const a of d.aprons) {
+    group.add(apronMesh(a, terrain.material));
+    yield;
+  }
   if (d.stock.length) group.add(new LonghornHerd(d.stock, terrain));
+  yield;
   const light = (l: Dresser['lamps'][number]) => lights.add(l.pos, l.color, l.radius, { flicker: l.flicker, intensity: l.intensity ?? 1, haloScale: l.haloScale });
-  for (const l of d.lamps) if (!l.when) light(l);
+  const lit = d.lamps.filter((l) => !l.when).map(light);
   /** The lamps and the solids of what comes and goes, while they are there. */
   const burning = new Map<Dresser['lamps'][number], PointLight>();
   const standing = new Map<Dresser['stagedSolids'][number], unknown[]>();
@@ -61,6 +72,7 @@ export function finishWorld(terrain: Terrain, d: Dresser, rail: Railroad, group:
     dresser: d,
     rail,
     group,
+    douse: () => lit.splice(0).forEach((l) => lights.remove(l)),
     stage(place, stage, physics) {
       d.stages[place] = stage;
       // (what a house was solid as before it had a room in it: dress.ts `stampOnly`)
