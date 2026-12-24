@@ -27,7 +27,14 @@ export const GUARD = {
  * edge of the steps, where they took half the lane and were a step up over the stair's own rail (mines-north.ts
  * `flight`, 'held'). They stay in rails-data.ts, which the bake reads.
  */
-export const UNBUILT: ReadonlySet<string> = new Set([127, 128, 131, 133, 134, 135, 136, 137, 140, 141, 142, 143, 144].map((n) => `sorrow-${n}`));
+const DRAIN_STAIR = [127, 128, 131, 133, 134, 135, 136, 137, 140, 141, 142, 143, 144].map((n) => `sorrow-${n}`);
+/**
+ * And on the draw road's west end, along the bank over the Draw: the scan took the middle of the bank for its rim, and
+ * its rocks lay over the road, so that neither the drifter nor the mare got along it. The road goes there on a timber
+ * shelf now, with a rail of its own (places/crossings.ts `drawShelf`).
+ */
+const DRAW_ROAD = [18, 19, 20, 24, 25, 26, 27, 28, 29, 33, 35, 36, 37, 38].map((n) => `draw-${n}`);
+export const UNBUILT: ReadonlySet<string> = new Set([...DRAIN_STAIR, ...DRAW_ROAD]);
 
 /**
  * The decks of the bridges on the rims (places/crossings.ts has them): the line down the middle from end to end, half
