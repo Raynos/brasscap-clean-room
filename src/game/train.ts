@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { boxcarRise, trainClimb } from '../chars/trainClimb';
 import { bus } from '../core/events';
 import { input } from '../input';
-import { GROUP, GROUPS_PLATFORM, RAPIER } from '../physics/physics';
+import { GROUP, GROUPS_PLATFORM, QUERY_WORLD_ONLY, RAPIER } from '../physics/physics';
 import { lights, type PointLight } from '../render/lit';
 import { RollingView } from '../world/props/rolling-view';
 import { stackPuff, stackSparks, steamJet } from '../world/props/rolling-exhaust';
@@ -23,7 +23,7 @@ import type { Game, System } from './game';
 import type { MobFrame } from './mobs/mob';
 import { MOVE } from './player';
 import { HUNT, QUEEN } from './queen-logic';
-import { Holds, aloft, overDeck } from './train-hold';
+import { Holds, aloft, heldAcross, overDeck } from './train-hold';
 
 /** Query filter: platforms only. */
 const QUERY_PLATFORM = (0xffff << 16) | GROUP.PLATFORM;
@@ -550,12 +550,17 @@ export class Train implements System {
       if (d.y < this.safe.y - 0.6 && _v.z > d.minZ - 0.15 && _v.z < d.maxZ + 0.15 && _v.x > d.minX + 0.4 && _v.x < d.maxX - 0.4) return null;
     }
     // past the end of the deck they stood on, it is the end that holds, at the corner too
-    const l = this.safe;
-    const deck = v.model.decks.find((d) => Math.abs(d.y - l.y) < 0.5 && l.z > d.minZ - 0.4 && l.z < d.maxZ + 0.4);
+    const deck = this.deckOf(v);
     if (deck && (_v.z > deck.maxZ || _v.z < deck.minZ)) return 'end';
     if (Math.abs(_v.x) > 0.9 && Math.abs(_v.x) >= Math.abs(this.safe.x)) return 'side';
     // off an end without the stride for the gap (knocked back, or the last car): the end holds too
     return 'end';
+  }
+
+  /** The deck of a car the rider last stood on. */
+  private deckOf(v: Vehicle) {
+    const l = this.safe;
+    return v.model.decks.find((d) => Math.abs(d.y - l.y) < 0.5 && l.z > d.minZ - 0.4 && l.z < d.maxZ + 0.4);
   }
 
   /**
@@ -567,7 +572,7 @@ export class Train implements System {
     const pl = this.g.player;
     if (this.speed < 3 || this.driving || pl.mode !== 'move' || (!pl.grounded && how === 'deck')) return false;
     const l = this.safe;
-    const deck = v.model.decks.find((d) => Math.abs(d.y - l.y) < 0.5 && l.z > d.minZ - 0.4 && l.z < d.maxZ + 0.4);
+    const deck = this.deckOf(v);
     if (!deck) return false;
     // their own speed along the car, toward its head (+) or its tail (-)
     const along = pl.vel.x * Math.sin(v.yaw) + pl.vel.z * Math.cos(v.yaw);
@@ -792,18 +797,26 @@ export class Train implements System {
     }
     if (on && how) {
       this.toLocal(on, pl.pos, _v);
-      this.toWorld(on, how === 'side' ? _v.set(this.safe.x, this.safe.y, _v.z) : _v.set(_v.x, this.safe.y, this.safe.z), _w);
+      // (along an end as far as the deck goes and no further: past its corner he walked on over nothing)
+      this.toWorld(on, how === 'side' ? _v.set(this.safe.x, this.safe.y, _v.z) : _v.set(heldAcross(_v.x, this.safe.x, this.deckOf(on)), this.safe.y, this.safe.z), _w);
       pl.carry(_w.x, _w.y, _w.z, 0);
       pl.vel.y = 0;
       pl.impulse.set(0, 0, 0);
       pl.grounded = true;
     }
-    if (!on && pl.grounded) {
+    // (on the ground beside her, or on a platform as high as a deck, he is nobody's rider, however close he stands)
+    if (!on && pl.grounded && !this.g.physics.raycast(_v.set(pl.pos.x, pl.pos.y + 0.5, pl.pos.z), _down, 0.8, QUERY_WORLD_ONLY)) {
       // boots on a coupling, a ledge or a gap the ray fell through: go by where they stand
       for (const v of this.vehicles) {
         this.toLocal(v, pl.pos, _v);
         if (_v.y > 0.9 && _v.y < 5 && Math.abs(_v.x) < 1.75 && _v.z > v.rear - 0.35 && _v.z < v.front + 0.35) {
           on = v;
+          // (hung on the lip of a deck by his side, boots over nothing: in with him)
+          const d = this.speed < 3 ? undefined : v.model.decks.find((d) => Math.abs(d.y - _v.y) < 0.4 && _v.z > d.minZ && _v.z < d.maxZ && (_v.x > d.maxX || _v.x < d.minX));
+          if (d) {
+            this.toWorld(v, _v.setX(THREE.MathUtils.clamp(_v.x, d.minX, d.maxX) * 0.2 + _v.x * 0.8), _w);
+            pl.carry(_w.x, _w.y, _w.z, 0);
+          }
           break;
         }
       }
