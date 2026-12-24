@@ -78,6 +78,8 @@ def slim(p, keep, moves=True):
     w = w.ravel()
     Q, F = p.P[first], w[p.T]
     F = F[(F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2])]
+    if keep >= len(F):  # (what was flat is all that was too many)
+        return p
     q, f = fast_simplification.simplify((Q * 8).astype(np.float32), F.astype(np.int32), target_count=int(keep), agg=5)
     q, f = q.astype(float) / 8, f.astype(int)
     c = q[f].mean(1)
