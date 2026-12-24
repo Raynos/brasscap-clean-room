@@ -23,7 +23,8 @@ interface Col {
   minZ: number;
   maxZ: number;
   maxY: number;
-  grid: number[][] | null;
+  /** The triangles of every column in one list, and where each column's begin in it (and, last, where they end). */
+  grid: { of: Uint32Array; at: Uint32Array } | null;
   nx: number;
   nz: number;
 }
@@ -52,20 +53,53 @@ export class RockColumns {
     }
   }
 
-  private gridOf(c: Col): number[][] {
+  /** Counted, then filled: an array to a column, grown a triangle at a time, took a slow phone 68 ms of one frame. */
+  private gridOf(c: Col): { of: Uint32Array; at: Uint32Array } {
     if (c.grid) return c.grid;
-    const g: number[][] = Array.from({ length: c.nx * c.nz }, () => []);
+    const { nx, nz, minX, minZ } = c;
     const p = c.m.positions;
     const ix = c.m.indices;
-    const cx = (x: number) => Math.min(c.nx - 1, Math.max(0, Math.floor((x - c.minX) / CELL)));
-    const cz = (z: number) => Math.min(c.nz - 1, Math.max(0, Math.floor((z - c.minZ) / CELL)));
-    for (let t = 0; t < ix.length; t += 3) {
-      const a = ix[t]! * 3, b = ix[t + 1]! * 3, d = ix[t + 2]! * 3;
-      const x0 = cx(Math.min(p[a]!, p[b]!, p[d]!)), x1 = cx(Math.max(p[a]!, p[b]!, p[d]!));
-      const z0 = cz(Math.min(p[a + 2]!, p[b + 2]!, p[d + 2]!)), z1 = cz(Math.max(p[a + 2]!, p[b + 2]!, p[d + 2]!));
-      for (let j = z0; j <= z1; j++) for (let i = x0; i <= x1; i++) g[j * c.nx + i]!.push(t);
+    const n = ix.length;
+    // the columns each triangle lies over: first and last each way
+    const over = new Uint16Array((n / 3) * 4);
+    const at = new Uint32Array(nx * nz + 1);
+    for (let t = 0, o = 0; t < n; t += 3, o += 4) {
+      const a = ix[t]! * 3;
+      const b = ix[t + 1]! * 3;
+      const d = ix[t + 2]! * 3;
+      let x0 = p[a]!;
+      let x1 = x0;
+      let z0 = p[a + 2]!;
+      let z1 = z0;
+      const bx = p[b]!;
+      const bz = p[b + 2]!;
+      const dx = p[d]!;
+      const dz = p[d + 2]!;
+      if (bx < x0) x0 = bx;
+      else if (bx > x1) x1 = bx;
+      if (dx < x0) x0 = dx;
+      else if (dx > x1) x1 = dx;
+      if (bz < z0) z0 = bz;
+      else if (bz > z1) z1 = bz;
+      if (dz < z0) z0 = dz;
+      else if (dz > z1) z1 = dz;
+      // (never below 0: no point is under the chunk's least)
+      const i0 = (over[o] = Math.min(nx - 1, (x0 - minX) / CELL));
+      const i1 = (over[o + 1] = Math.min(nx - 1, (x1 - minX) / CELL));
+      const j0 = (over[o + 2] = Math.min(nz - 1, (z0 - minZ) / CELL));
+      const j1 = (over[o + 3] = Math.min(nz - 1, (z1 - minZ) / CELL));
+      for (let j = j0 | 0; j <= j1; j++) for (let i = i0 | 0; i <= i1; i++) at[j * nx + i + 1]!++;
     }
-    return (c.grid = g);
+    for (let k = 0; k < nx * nz; k++) at[k + 1]! += at[k]!;
+    const of = new Uint32Array(at[nx * nz]!);
+    const next = at.slice();
+    for (let t = 0, o = 0; t < n; t += 3, o += 4) {
+      const i0 = over[o]!;
+      const i1 = over[o + 1]!;
+      const j1 = over[o + 3]!;
+      for (let j = over[o + 2]!; j <= j1; j++) for (let i = i0; i <= i1; i++) of[next[j * nx + i]!++] = t;
+    }
+    return (c.grid = { of, at });
   }
 
   /** The first rock surface straight above (x, y, z): its height, and whether it faces up (rock under it). */
@@ -75,12 +109,13 @@ export class RockColumns {
     let up = false;
     for (const c of this.cols) {
       if (x < c.minX || x > c.maxX || z < c.minZ || z > c.maxZ || c.maxY <= y) continue;
-      const g = this.gridOf(c);
+      const { of, at } = this.gridOf(c);
       const i = Math.min(c.nx - 1, Math.floor((x - c.minX) / CELL));
       const j = Math.min(c.nz - 1, Math.floor((z - c.minZ) / CELL));
       const p = c.m.positions;
       const ix = c.m.indices;
-      for (const t of g[j * c.nx + i]!) {
+      for (let k = at[j * c.nx + i]!, end = at[j * c.nx + i + 1]!; k < end; k++) {
+        const t = of[k]!;
         const a = ix[t]! * 3, b = ix[t + 1]! * 3, d = ix[t + 2]! * 3;
         const ax = p[a]!, az = p[a + 2]!, bx = p[b]!, bz = p[b + 2]!, dx = p[d]!, dz = p[d + 2]!;
         // where the vertical through (x, z) meets the triangle, by barycentrics in plan
