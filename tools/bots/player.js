@@ -311,6 +311,16 @@
     return false;
   };
   /** One beat of a fight with `m`: eye on it, off the line of a blow, hit it. */
+  /** What his body and his hands are at, and where a foe is from him: for the log, when nothing he does tells. */
+  const hands_ = () => {
+    const q = g.player, c = g.combat, e = g.state.save.equipped;
+    return `mode ${q.mode} ghost ${!!q.ghost} grounded ${q.grounded} stance ${c.stance} busy ${!!c.busy} loading ${!!c.loading} ${c.gunSlot} ${e[c.gunSlot]} clips ${JSON.stringify(c.clips)} hp ${f0(g.state.hp)} heal ${tonics()} scene ${!!g.story.director.scene} page ${document.querySelector('.page.open, dialog[open]')?.id ?? ''} marks ${offMarks.on ?? 0}`;
+  };
+  const spot = (m) => {
+    const p = pl(), k = m.center(new THREE.Vector3()), e = g.gfx.camera.position, d = k.clone().sub(e), far = d.length();
+    const w = g.physics.shot(e, d.clone().normalize(), far);
+    return `he ${p.toArray().map((v) => v.toFixed(1))} foe ${m.wpos.toArray().map((v) => v.toFixed(1))} ${m.wpos.distanceTo(p).toFixed(1)} m, eye ${e.toArray().map((v) => v.toFixed(1))}, ${sees(m) ? 'seen' : 'hidden'}, a shot from the eye ${w ? `ends at ${w.dist.toFixed(1)} of ${far.toFixed(1)} m` : 'goes through'}, targetable ${m.targetable} hp ${f0(m.hp)} of ${m.maxHp}`;
+  };
   const beat = (m, o = {}) => {
     if ((m.def.boss || m.def.elite) && secs() - (P.tick ?? -9) > 1) {
       P.tick = secs();
@@ -384,15 +394,16 @@
     let on = { uid: -1, hp: 0, t: 0 };
     while (secs() - t0 < max && !g.state.dead) {
       await sleep(20); // every turn gives the page a frame, whatever below comes back at once
+      // (a drink, also while he looks for a line on somebody: with nobody to strike he forgot it, and was shot dead with ten in the bag)
+      if (g.state.hp < g.state.maxHp * 0.55) hands.tap('heal');
       // (the Deacon goes down the well at his last third, and is not to be hurt till he is followed)
       const well = g.rpg.interact.get('deacon_well');
       if (well?.enabled?.()) {
-        await goto(well.pos, 2.4, { max: 40, until: () => picked()?.id === 'deacon_well' || !well.enabled() });
+        // (at a run, past whoever is about: a walk stops for them, and to stop for them is to come back here, for good)
+        await goto(well.pos, 2.4, { run: true, max: 40, until: () => picked()?.id === 'deacon_well' || !well.enabled() });
         await press((x) => x.id === 'deacon_well');
         continue;
       }
-      // (a drink, also while he looks for a line on somebody: with nobody to strike he forgot it, and was shot dead with ten in the bag)
-      if (g.state.hp < g.state.maxHp * 0.55) hands.tap('heal');
       const list = aggro()
         // (aboard, the ones two cars off are for when he gets there)
         .filter((m) => m.def.boss || !g.train.riding || g.train.speed < 3 || m.wpos.distanceTo(pl()) < 12)
@@ -433,6 +444,7 @@
       else if (secs() - on.t > 12 && !m.def.boss && !g.train.riding) {
         shy.set(m.uid, secs() + 45);
         log(`lets ${m.def.id} be: 12 s and not a scratch (${f0(m.wpos.y - pl().y)} m up)`);
+        log(`  ${hands_()} | ${spot(m)}`);
         // A man under the bridge can be within four metres. Then left()
         // deliberately keeps him in the fight. Give the frame back before
         // picking again, or neither of us can take another step.
@@ -1481,14 +1493,21 @@
           let asked = secs();
           const moved = { x: 1e9, z: 1e9, hx: 1e9, hz: 1e9, told: 0 };
           for (let t = 0; t < 700 && at(id) === oi; t++) {
+            // (a scene that has played is not one that will not start)
+            const from = secs();
             await scenes();
+            // (nor is a snake on the way)
+            if (secs() - from > 1 || aggro().length) asked = secs();
             // (a walk of a hundred and fifty metres is no stall while either of the two gets on)
             if (n) {
               if (Math.hypot(pl().x - moved.x, pl().z - moved.z) > 1.5 || Math.hypot(n.pos.x - moved.hx, n.pos.z - moved.hz) > 1.5) (asked = secs()), Object.assign(moved, { x: pl().x, z: pl().z, hx: n.pos.x, hz: n.pos.z });
               if (secs() - moved.told > 5) (moved.told = secs()), log(`with ${who}: I at ${pl().x.toFixed(1)},${pl().z.toFixed(1)}, he at ${n.pos.x.toFixed(1)},${n.pos.z.toFixed(1)}, ${flat(n.pos, pl()).toFixed(1)} m apart`);
             }
             // (whoever leads the way has gone on: after them)
-            if (n && !g.story.director.scene && flat(n.pos, pl()) > 3.5) await goto(() => ({ x: n.pos.x, y: n.pos.y, z: n.pos.z }), 2.5, { max: 60, until: () => g.story.director.scene });
+            if (n && !g.story.director.scene && flat(n.pos, pl()) > 3.5) {
+              await goto(() => ({ x: n.pos.x, y: n.pos.y, z: n.pos.z }), 2.5, { max: 60, until: () => g.story.director.scene });
+              if (Math.hypot(pl().x - moved.x, pl().z - moved.z) > 1.5) asked = secs();
+            }
             if (!g.story.director.scene && secs() - asked > 15) {
               const m = g.mobs.list.filter((x) => x.aggro && !x.dead).map((x) => `${x.def.id} ${f0(x.wpos.distanceTo(pl()))} m`);
               stall(`${key} will not start (${g.player.mode}, ${g.player.grounded ? 'standing' : 'off the ground'}, panel ${g.rpg.panels.isOpen}, after me: ${m.join(', ') || 'nobody'})`);

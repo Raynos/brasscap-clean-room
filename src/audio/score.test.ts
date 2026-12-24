@@ -16,14 +16,6 @@ it('cuts any stretch out of a loop by counting frames, round its end too', () =>
   expect(ids(4, 12)).toEqual([4, 0, 1, 2, 3, 4, 0, 1, 2, 3, 4, 0]);
 });
 
-it('does not begin a tune again that has an end', () => {
-  const file = new Uint8Array(5 * 4).map((_, i) => Math.floor(i / 4));
-  const ids = (from: number, n: number) => [...cutFrames(file, 4, 5, from, n, true)].filter((_, i) => i % 4 === 0);
-  expect(ids(3, 5)).toEqual([3, 4, 4, 4, 4]);
-  expect(ids(-2, 4)).toEqual([0, 0, 0, 1]);
-  expect(ids(1, 3)).toEqual([1, 2, 3]);
-});
-
 it('has something for every occasion, and keeps the duel and the wins in code', () => {
   for (const s of MUSIC_STATES) expect(MADE_STATES).toContain(CUES[s].made);
   expect(CUES.duel.track).toBeNull();

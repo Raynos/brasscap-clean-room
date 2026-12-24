@@ -1,0 +1,15 @@
+# A quarter of an hour of a run that goes on in the background, and then its log and saves so far put where they can be fetched.
+name: leg
+inputs:
+  n: { description: 'which quarter', required: true }
+  tag: { description: 'the run', required: true }
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        until [ -e run.done ] || [ $SECONDS -gt 900 ]; do sleep 5; done
+        tail -5 ".shots/run/${{ inputs.tag }}/log.txt" | cut -c1-300 || true
+        if [ -e run.done ]; then echo DONE=1 >> "$GITHUB_ENV"; fi
+    - uses: actions/upload-artifact@v4
+      with: { name: "${{ inputs.tag }}-p${{ inputs.n }}", path: .shots/run, retention-days: 14, include-hidden-files: true }

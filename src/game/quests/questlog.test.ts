@@ -109,6 +109,7 @@ describe('objectives', () => {
     log.accept('k');
     kill('rattler');
     expect(log.view('k')!.objectives[0]!.count).toBe(0);
+    expect([log.counting('coyote'), log.counting('rattler')]).toEqual([true, false]);
     kill('coyote');
     kill('ghost_coyote');
     expect(log.view('k')!.current).toBe(1);

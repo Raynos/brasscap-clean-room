@@ -7,6 +7,7 @@
 // the sky and the buttons at the foot, and hands the game a slow camera.
 import * as THREE from 'three';
 import { defaultStorage, readSave } from './rules/save';
+import { welcomeBack } from './rules/slot';
 import { input } from '../input';
 import { openTitle, type TitleAnswer } from '../title/title';
 import { bootState, frontNext, type FrontEvent, type FrontState } from './front-logic';
@@ -132,7 +133,7 @@ export function openFrontDoor(game: Game, continuing = false): void {
   }
   const hasSave = readSave(defaultStorage()).source !== 'none';
   game.paused = true;
-  showTitle(game, { msg: hasSave ? 'Your horse is saddled' : 'A long way from Fort Mercy', hasSave }, (c) => choose(game, c, hasSave));
+  showTitle(game, { msg: hasSave ? welcomeBack(game.state.save.flags) : 'A long way from Fort Mercy', hasSave }, (c) => choose(game, c, hasSave));
 }
 
 /** Is the title up (for tests and bots). */
