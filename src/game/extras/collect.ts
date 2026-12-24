@@ -1,7 +1,7 @@
 // Collectible sets: walk up to one and it is yours. Each find goes in
 // save.collected, hands over its item and a little XP, toasts "Cap 3 / 20",
 // and finishing a set pays the set's reward once. Unfound ones glint now and
-// then when you are close. Mine rows wait until game.mines exists.
+// then when you are close. Mine rows stand on the mines' own floors.
 import * as THREE from 'three';
 import { bus } from '../../core/events';
 import { COLLECT_SETS, COLLECTIBLES, collectiblesOf, type CollectKind, type CollectSet, type CollectSpot } from '../data/collectibles';

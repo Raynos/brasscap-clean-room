@@ -438,6 +438,8 @@ export class QuestLog implements IQuestLog {
       const beat = beatOf(d.progress, npcId);
       if (beat.length) {
         conv.lines.push(...beat);
+        // (told for the first time, it is no moment for his wares: ask him again)
+        if (owed?.has(d.id) || this.talkTarget(d) === npcId) delete conv.shop;
         break;
       }
     }
@@ -477,7 +479,9 @@ export class QuestLog implements IQuestLog {
     this.bump();
     bus.emit('quest:accepted', { questId: def.id });
     bus.emit('toast', { text: `New quest: ${def.name}`, kind: 'quest' });
-    bus.emit('banner', { title: def.name, sub: def.kind === 'main' ? 'Main quest accepted' : def.kind === 'bounty' ? 'Bounty taken' : 'Quest accepted' });
+    // (the first of all is there from the first picture, and its name comes up over the black at the end of the ride:
+    // the card stood in front of the first of them as he struck)
+    if (def.id !== 'mq01') bus.emit('banner', { title: def.name, sub: def.kind === 'main' ? 'Main quest accepted' : def.kind === 'bounty' ? 'Bounty taken' : 'Quest accepted' });
     this.scripts(def.onAccept);
     this.settle(def.id);
   }
