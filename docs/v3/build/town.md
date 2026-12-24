@@ -29,6 +29,14 @@
 - **Roofs** are solid where they are drawn (0.15 m), with no way up by
   jumping (`roofs.world.test.ts`).
 
+- What moves in the town's cells (hinges.ts, retire.ts) rewrites its own
+  corners in one list that the blocks share. Where they begin is
+  `firstCorner(geometry)` (blocks.ts), never the index at `drawRange.start`:
+  that range is moved at every look. Read from it, the Cistern's bell was
+  written past the end of the list and the picture stood still for good.
+- A list that cannot be sent to the card is named on the console and counted
+  in `renderer.unsent.times` (render/lean.ts); the picture goes on.
+
 ## Rooms off Main Street (v3.1)
 - Five were always open: the Brass Bell, the sheriff, Fitch's, Quint's and the
   telegraph (places/rooms.ts). Three were held for debt: Mesa House, the bank

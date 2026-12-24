@@ -155,6 +155,11 @@ export class StoryPage {
     this.clearOf();
   }
 
+  /** Are big words up? */
+  get hinting(): boolean {
+    return this.hintLeft > 0;
+  }
+
   /** Whatever was being said to the player before a scene began is gone when it does. */
   hush(only?: 'mount' | 'move'): void {
     if (only && only !== this.hintKind) return;
@@ -207,6 +212,11 @@ export class StoryPage {
     this.carded = null;
   }
   private carded: HTMLElement | null = null;
+
+  /** Nothing of the world can be seen. */
+  get dark(): boolean {
+    return this.blackNow === 1;
+  }
 
   /** Fade to black (1) or out of it (0) over `secs`. */
   black(to: number, secs = 0.4): void {

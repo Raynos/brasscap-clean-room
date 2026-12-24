@@ -5,6 +5,7 @@ import type { Hinges } from '../world/hinges';
 import { SHUTTERS, ShutterRun } from './shutters';
 import { HumanAnim } from './humanAnim';
 import { someone, townSettled } from './folk/town';
+import { Pace, turn, type Turns } from './pace';
 import { lookFor } from './looks';
 import { castsDynamic } from '../render/shadows';
 import { CAST_INDOORS, casting } from './cast';
@@ -33,7 +34,7 @@ const clothes: Record<Job, string> = {
   sweep:'townsman_a', horse:'townsman_a',
 };
 
-type Worker = { root: Object3D; anim: HumanAnim };
+type Worker = Turns & { root: Object3D; anim: HumanAnim; pace: Pace };
 
 export class ShopWorkers {
   private readonly staff = new Map<WorkSpot,Worker>();
@@ -94,7 +95,7 @@ export class ShopWorkers {
         anim.workAt(spot);
         castsDynamic(h.root);
         parent.add(h.root);
-        this.staff.set(spot, person = { root:h.root, anim });
+        this.staff.set(spot, person = { root:h.root, anim, pace: new Pace(i) });
         built = true;
       }
       person.root.visible = true;
@@ -106,8 +107,11 @@ export class ShopWorkers {
       }
       // Hold the job clock and both tool grips while the worker ducks.
       person.anim.shelter = alarm;
-      if (!fighting || alarm) person.anim.update(alarm ? 0 : dt, alarm ? undefined : eye);
       if (!(WORK_SPOTS.street as readonly WorkSpot[]).includes(spot)) casting(person.root, d2 < CAST_INDOORS ** 2);
+      const t = turn(person, dt, Math.sqrt(d2), i, person.root, person.root.position, !!alarm);
+      if (t < 0) continue;
+      const step = person.pace.step(t, Math.sqrt(d2), person.root.position, person.root, !!alarm);
+      if (step >= 0 && (!fighting || alarm)) person.anim.update(alarm ? 0 : step, alarm ? undefined : eye);
     }
   }
 }

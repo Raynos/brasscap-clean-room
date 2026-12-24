@@ -85,12 +85,13 @@ export class Soft {
 
   /**
    * Bring the mesh to these weights; false if it was there already, or so near that nobody could see it
-   * (`slack` times a fiftieth of a millimetre: more for a face further off, see `slackAt`).
+   * (`slack` times a fiftieth of a millimetre: more for a face further off, see `slackAt`). `turned`: the camera
+   * is behind the head, so only the hands count, which are in the same mesh.
    */
-  set(w: Record<string, number>, yaw: [number, number], pitch: number, slack = 1): boolean {
+  set(w: Record<string, number>, yaw: [number, number], pitch: number, slack = 1, turned = false): boolean {
     let same = true;
-    for (const k in this.moves) if (Math.abs((w[k] ?? 0) - (this.on[k] ?? 0)) > 0.002 * slack) same = false;
-    for (let i = 0; i < this.balls.length; i++) {
+    for (const k in this.moves) if ((!turned || k === 'gripL' || k === 'gripR') && Math.abs((w[k] ?? 0) - (this.on[k] ?? 0)) > 0.002 * slack) same = false;
+    for (let i = 0; !turned && i < this.balls.length; i++) {
       const b = this.balls[i]!;
       if (Math.abs(b.yaw - yaw[i]!) > 0.001 * slack || Math.abs(b.pitch - pitch) > 0.001 * slack) same = false;
     }
@@ -179,9 +180,9 @@ export class Soft {
 export const slackAt = (far: number, fov: number): number => Math.min(30, Math.max(1, 3 * far * (Math.tan((fov * Math.PI) / 360) / 0.577)));
 
 /** What the face does now, on its points and in the numbers its materials read (`handles` in mats.ts). */
-export function showFace(f: Face, info: FolkInfo, h: any, softs: readonly Soft[], slack: number): void {
+export function showFace(f: Face, info: FolkInfo, h: any, softs: readonly Soft[], slack: number, turned = false): void {
   const { w } = f;
-  for (const s of softs) s.set(w, f.yaw, f.pitch, slack);
+  for (const s of softs) s.set(w, f.yaw, f.pitch, slack, turned);
   h.shut.value.set(w.blinkL ?? 0, w.blinkR ?? 0);
   const open = (s: number, up: boolean) => {
     const lid = info.lids[s]![up ? 0 : 1]![0]!;

@@ -7,6 +7,7 @@ import { scriptIds } from '../../story/heard';
 import { scriptLine } from '../../story/script';
 import { cameFrom, PARRY, PERFECT, reactionOf, REPRIEVE, strainOf } from '../blows-logic';
 import * as THREE from 'three';
+import { turn } from '../../chars/pace';
 import { fall, often } from '../frames';
 import { bus } from '../../core/events';
 import { Rng } from '../../core/noise';
@@ -1033,8 +1034,11 @@ export class Mobs implements System, MobHost {
     const L = this.list;
     for (let i = 0; i < L.length; i++) {
       const m = L[i]!;
-      m.update(dt);
-      const drip = m.bled(dt);
+      // (on a phone a calm one far off, or out of the picture, takes its turn: chars/pace.ts)
+      const t = turn(m.turns, dt, m.dist, i, m.body.root, m.wpos, !m.calm);
+      if (t < 0) continue;
+      m.update(t);
+      const drip = m.bled(t);
       if (drip > 0) this.bleed(m, drip);
       if (m.aggro && !m.dead) fighting++;
     }

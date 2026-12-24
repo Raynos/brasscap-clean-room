@@ -118,6 +118,22 @@ const SITS = /^(nine|coach)\d/;
 export class Cast {
   private readonly on = new Map<string, Actor>();
   constructor(private readonly seen?: () => Seen) {}
+  private readonly made = new Map<string, Folk>();
+  /**
+   * Make somebody's own body now, for a scene that begins before long: they stand in it from the first picture. (Their
+   * files alone were not enough. The body was not made till the scene had begun, and by then the lens was on them: it
+   * is never changed while it is looked at, so Sato was one man on the bank and another a minute later at the Halt.)
+   */
+  ahead(key: string, look: HumanLook, seed: number): void {
+    if (!this.seen || !bodyOf(key) || this.on.has(key) || this.made.has(key)) return;
+    void newBody(key, look, seed, this.seen()).then((h) => {
+      if (!h) return;
+      const a = this.on.get(key);
+      // (he is on already, and has asked for one himself)
+      if (a || this.made.has(key)) h.dispose?.();
+      else this.made.set(key, h);
+    });
+  }
   get(key: string): Actor | undefined {
     return this.on.get(key);
   }
@@ -136,6 +152,13 @@ export class Cast {
       });
     }
     if (this.seen && bodyOf(key)) {
+      const made = this.made.get(key);
+      this.made.delete(key);
+      if (made) {
+        a.dress(made);
+        a.change();
+        return a;
+      }
       awaits(a);
       if (speaker?.who === key) a.dress(speaker.forStage({ look, seed, tier: this.seen().tier.name }));
       else void newBody(key, look, seed, this.seen()).then((h) => a.dress(h));
