@@ -100,6 +100,8 @@ export interface System {
 
 /** How long a first ride waits for its world when all of it is on this side of the line already, ms. */
 const MOMENT = 1500;
+/** And so long is waited for it before the ride is laid by itself, where it may be there at once, ms. */
+const WHOLE = 2500;
 /** The eyes of somebody on a carriage roof, over the rails. */
 const _roof = new THREE.Vector3(0, 5.5, 0);
 /** The most the title waits, once the first picture is out, for what is met next to be made ready, ms. */
@@ -349,7 +351,11 @@ export class Game {
     const streamFar = bootState(location.search) !== 'play';
     if (!streamFar) g.gfx.scene.add(await createFarland(g.terrain.manifest.far));
     // A new drifter sets out over the line alone, and the country comes after (late-world.ts).
-    const laid = answer?.what === 'new' && g.terrain.finishGround && placement ? await line?.catch(() => undefined) : undefined;
+    // (not where all of it has come already and the machine is quick: the country is placed in a moment there, and to set out
+    // over the line first cost more than it saved)
+    const whole = answer?.what === 'new' && packed && g.gfx.tier.name === 'desktop' && placement
+      ? await Promise.race([placement.then(Boolean), new Promise<boolean>((r) => setTimeout(r, WHOLE, false))]) : false;
+    const laid = !whole && answer?.what === 'new' && g.terrain.finishGround && placement ? await line?.catch(() => undefined) : undefined;
     const country = laid ? undefined : import('./country-systems');
     void country?.catch(() => {}); // (awaited below)
     let early: { first: RideWorld; list: Solids } | undefined;
