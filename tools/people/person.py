@@ -577,6 +577,14 @@ def main(person, kind, work, out):
         if alone:
             f_ = slim(f, n['flesh'])
             f_.moves = {k: v for k, v in f_.moves.items() if k in BRIEF}
+            # the throat and the root of the neck, down into whatever collar the body wears: without it a lens at a metre sees in
+            r = np.hypot(P[:, 0], P[:, 2] + .01)
+            yoke = take(Piece(P, T, normals(P, T), W=W, part=head.part(0, len(P))), (r < .118) & (P[:, 1] > 1.462) & (P[:, 1] < 1.565) & (W[:, 5:11].sum(1) < .3))
+            low = np.nonzero((f.P[:, 1] < 1.56) & (np.round(f.more['part'][:, 0] * 255) == 0))[0]
+            yoke.U = f.U[low[cKDTree(f.P[low]).query(yoke.P * [1, 0, 1] + [0, 1.525, 0])[1]]]
+            yoke.more['part'][:, 1], yoke.more['part'][:, 2] = .8, .25
+            yoke.P = yoke.P - yoke.N * (.0015 + .010 * step(1.515, 1.475, yoke.P[:, 1]))[:, None]   # (under the thinnest blouse too)
+            f_ = joined([f_, slim(yoke, 420, moves=False)])
             strands = joined([thin_out(locks, n['hair'], 0), lash])
             pieces['mid.flesh'] = write(file, f_, 'flesh', small=2e-4)
             pieces['mid.hair'] = write(file, strands, 'hair', small=2e-4)

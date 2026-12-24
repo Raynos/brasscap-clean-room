@@ -20,6 +20,16 @@ const HEADS: Readonly<Record<string, string>> = {
   'Josiah Pell': 'pell-h',
   'Lupe Arriaga': 'lupe-h',
   'Ruth Ann Tully': 'tully-h',
+  'Mateo Vega': 'mateo-h',
+  'Clara Voss': 'clara-h',
+  'Patrick Shea': 'patrick-h',
+  'Annie Mackay': 'annie-h',
+  'Will Sorley': 'will-h',
+  'Big Otto Kranz': 'otto-h',
+  'Bridget Noonan': 'bridget-h',
+  'Kit Yarrow': 'kit-h',
+  'Old Pete Lasker': 'pete-h',
+  'Wilhelmina Fry': 'fry-h',
 };
 export const WITH_HEADS = Object.keys(HEADS);
 export const headOf = (name: string): string | null => HEADS[name] ?? null;
@@ -30,7 +40,7 @@ export const HEAD_STEPS = { on: 3.6, off: 4.2 } as const;
 /** From here the one face in the lens has its picture at twice the size. */
 const CLOSE = 2.2;
 /** what a head replaces of what the wardrobe has on them */
-const OFF_HEAD = /^(head|rough face|smooth face|crop|fringe|short hair|whole hair|bun|beard|moustache|spectacles|headscarf|bowler|flat hat|outlaw hat|straw hat|sombrero|boater|lamp cap|rail cap)(@|$)/;
+const OFF_HEAD = /^(head|rough face|smooth face|crop|fringe|short hair|whole hair|long hair|bun|beard|moustache|spectacles|headscarf|bowler|flat hat|outlaw hat|straw hat|sombrero|boater|lamp cap|rail cap)(@|$)/;
 
 const _m = new THREE.Matrix4(), _e = new THREE.Vector3();
 let inLens: Headed | null = null;
