@@ -75,7 +75,8 @@ describe.skipIf(!hasBake())('the coach bridge and the draw road', () => {
     w.physics.ensureTerrain({ x: x0, y: w.heightAt(x0, z0), z: z0 });
     r.place(x0, w.heightAt(x0, z0) + 0.2, z0, Math.atan2(pts[1]![0] - x0, pts[1]![1] - z0));
     for (const [x, z] of pts)
-      for (let f = 0; Math.hypot(x - r.pos.x, z - r.pos.z) > 1.1; f++) {
+      // (at a canter she takes a corner wide)
+      for (let f = 0; Math.hypot(x - r.pos.x, z - r.pos.z) > (r.radius > 0.45 ? 2.5 : 1.1); f++) {
         if (f % 30 === 0) w.physics.ensureTerrain(r.pos);
         r.frame(1 / 60, Math.atan2(x - r.pos.x, z - r.pos.z), true);
         if (f > 420 || r.pos.y < 249) return `${r.pos.y < 249 ? 'fell' : 'stopped'} on the way to ${x}, ${z}: at ${r.pos.x.toFixed(1)}, ${r.pos.y.toFixed(1)}, ${r.pos.z.toFixed(1)}`;

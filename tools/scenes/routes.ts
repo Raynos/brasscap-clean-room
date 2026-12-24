@@ -9,7 +9,11 @@ import { LONGROPE, PRUITT_LINE } from '../../src/world/places/crossings.ts';
 import { LIFTS } from '../../src/game/ride-solids.ts';
 import { encode, RouteMap, type Link } from '../../src/ui/map/route.ts';
 import { headlessWorld } from '../../src/world/headless.node.ts';
-import { LADDERS } from '../../src/world/houses.ts';
+import { CLIMBABLE } from '../../src/world/bank-ladders.ts';
+import { HATCH_Z, hatchX, HOUSES } from '../../src/world/houses.ts';
+import { LARIAT_ANCHORS } from '../../src/world/lariat.ts';
+import { RIVER_Y } from '../../src/world/layout.ts';
+import { borne } from '../../src/game/wade-logic.ts';
 import { POIS } from '../../src/world/pois.ts';
 import { roadEdge } from '../../src/world/roads.ts';
 import { walkMap } from '../../src/world/walk.node.ts';
@@ -27,10 +31,20 @@ console.log(`${N} spots (${secs()})`);
 const ALL = [0, 1, 2, 3, 4, 5, 6, 7];
 const back = (k: number) => (k + 4) % 8;
 const side = new Int32Array(N * 8).fill(-1);
+// (the open hatches of the cliff walk lie between the spots: a straight line over one is a fall to the next deck)
+const HATCHES = [HOUSES.floor, ...HOUSES.walk.ys].slice(0, -1).map((y, i) => ({ x: hatchX(i), y, z: HATCH_Z }));
+const HOLE = 0.56 + 0.25;
+function overHatch(n: number, m: number): boolean {
+  return HATCHES.some((h) => {
+    if (Math.abs(ys[n]! - h.y) > 1) return false;
+    for (let u = 0; u <= 1; u += 0.1) if (Math.abs(xs[n]! + (xs[m]! - xs[n]!) * u - h.x) < HOLE && Math.abs(zs[n]! + (zs[m]! - zs[n]!) * u - h.z) < HOLE) return true;
+    return false;
+  });
+}
 for (let n = 0; n < N; n++)
   for (const k of ALL) {
     const m = to[n]![k]!;
-    if (m >= 0 && walk[n]! & (1 << k) && to[m]![back(k)] === n && walk[m]! & (1 << back(k))) side[n * 8 + k] = m;
+    if (m >= 0 && walk[n]! & (1 << k) && to[m]![back(k)] === n && walk[m]! & (1 << back(k)) && !overHatch(n, m)) side[n * 8 + k] = m;
   }
 
 // ---- room about each spot: rings until something is in the way, 0 to 4
@@ -80,6 +94,27 @@ for (let s = 0; s < N; s++) {
 }
 console.log(`${heart.length} cells (${secs()})`);
 
+const column = new Map<number, number[]>();
+for (let n = 0; n < N; n++) {
+  const k = Math.round(xs[n]!) * 4096 + Math.round(zs[n]!);
+  const c = column.get(k);
+  if (c) c.push(n);
+  else column.set(k, [n]);
+}
+// (never down into a hole a body does not fit: the slot under a platform's edge or between two crates, a lone spot with no
+// way on but up. One stood over it, and the arrow pointed at one's boots)
+const lone = new Uint8Array(N);
+for (let n = 0; n < N; n++)
+  lone[n] = Number(ALL.every((k) => side[n * 8 + k]! < 0 && (to[n]![k]! < 0 || ys[to[n]![k]!]! > ys[n]! + 0.6)));
+/** Is there such a hole within a step of here? A body cuts its corners, and drops in. */
+function byHole(x: number, z: number, y: number): boolean {
+  for (let i = -1; i <= 1; i++)
+    for (let j = -1; j <= 1; j++)
+      for (const n of column.get((Math.round(x) + i) * 4096 + Math.round(z) + j) ?? [])
+        if (lone[n] && ys[n]! < y - 0.6 && ys[n]! > y - 3 && Math.hypot(xs[n]! - x, zs[n]! - z) < 1.1) return true;
+  return false;
+}
+
 /** The spots under a straight line, if it can be walked. */
 function straight(a: number, b: number): number[] | null {
   const out = [a];
@@ -99,7 +134,7 @@ function straight(a: number, b: number): number[] | null {
         on = m;
       }
     }
-    if (q > 0.8) return null;
+    if (q > 0.8 || byHole(x, z, ys[on]!)) return null;
     if (on !== n) out.push((n = on));
   }
   return n === b ? out : null;
@@ -129,16 +164,21 @@ function edge(a: number, b: number, line: number[]): void {
 function around(a: number, b: number): void {
   const ga = group[a]!;
   const gb = group[b]!;
-  const from = new Map<number, number>([[a, -1]]);
-  const list = [a];
-  for (let i = 0; i < list.length && !from.has(b); i++)
-    for (const k of ALL) {
-      const m = side[list[i]! * 8 + k]!;
-      if (m >= 0 && !from.has(m) && (group[m] === ga || group[m] === gb)) {
-        from.set(m, list[i]!);
-        list.push(m);
+  let from = new Map<number, number>();
+  // (clear of the holes, if there is such a way)
+  for (const clear of [true, false]) {
+    if (from.has(b)) break;
+    from = new Map([[a, -1]]);
+    const list = [a];
+    for (let i = 0; i < list.length && !from.has(b); i++)
+      for (const k of ALL) {
+        const m = side[list[i]! * 8 + k]!;
+        if (m >= 0 && !from.has(m) && (group[m] === ga || group[m] === gb) && !(clear && m !== b && byHole(xs[m]!, zs[m]!, ys[m]!))) {
+          from.set(m, list[i]!);
+          list.push(m);
+        }
       }
-    }
+  }
   if (!from.has(b)) return;
   const way: number[] = [];
   for (let n = b; n >= 0; n = from.get(n)!) way.push(n);
@@ -190,7 +230,7 @@ for (let n = 0; n < N; n++) {
 const crossing = new Map<number, [number, number, number]>();
 for (let n = 0; n < N; n++) for (const k of ALL) {
   const m = to[n]![k]!;
-  if (m < 0 || island[n] === island[m]) continue;
+  if (m < 0 || island[n] === island[m] || lone[m] || overHatch(n, m)) continue;
   const key = island[n]! * N + island[m]!;
   const cost = Math.abs(ys[n]! - ys[m]!) + (walk[n]! & (1 << k) ? 0 : 2);
   if (!crossing.has(key) || cost < crossing.get(key)![2]) crossing.set(key, [n, m, cost]);
@@ -199,12 +239,12 @@ for (const [n, m, cost] of crossing.values()) {
   for (const t of [n, m]) around(t, heart[group[t]!]!);
   links.push({ a: nodeAt(n), b: nodeAt(m), kind: cost >= 2 && ys[m]! > ys[n]! ? 'hop' : 'step', id: '' });
 }
-function join2(kind: Link['kind'], id: string, lo: readonly number[], hi: readonly number[]): void {
+function join2(kind: Link['kind'], id: string, lo: readonly number[], hi: readonly number[], reach = 5): void {
   const ends = [lo, hi].map(([x, y, z]) => {
     let best = -1;
     // The wire is above the rider. Its foot is on the ground below it.
     const wire = kind === 'wire';
-    let bd = 5;
+    let bd = reach;
     for (let i = 0; i < spots.length; i++) {
       const n = spots[i]!;
       const dy = y! - ys[n]!;
@@ -215,6 +255,11 @@ function join2(kind: Link['kind'], id: string, lo: readonly number[], hi: readon
         best = i;
       }
     }
+    // (a bench as steep as a roof has no spot of the walk map's: the end of the rope is one)
+    if (best < 0 && kind === 'rope') {
+      xs.push(x!), ys.push(y!), zs.push(z!);
+      return nodeAt(xs.length - 1);
+    }
     if (best < 0) console.log(`  ${kind} ${id}: nothing to stand on near ${x}, ${y}, ${z}`);
     return best;
   });
@@ -224,7 +269,15 @@ for (const l of LIFTS) {
   const landing = (i: number) => [l.x, l.stops[i]!, l.z + (l.sides[i] ?? 0) * 2.6];
   for (let i = 0; i + 1 < l.stops.length; i++) join2('lift', l.id, landing(i), landing(i + 1));
 }
-for (const l of LADDERS) join2('ladder', l.id, l.bottom, l.top);
+// (a ladder in the river stands on its bed, and is stepped on from the water)
+for (const l of CLIMBABLE) {
+  const [x, y, z] = l.bottom;
+  // (its foot is out in the stream, where the spots are far between)
+  if (y < RIVER_Y) join2('ladder', l.id, [x, Math.min(y, world.heightAt(x, z)), z], l.top, 9);
+  else join2('ladder', l.id, l.bottom, l.top);
+}
+// (hauled up one's own rope: down the same way, and that is the only way off the bench)
+for (const a of LARIAT_ANCHORS) join2('rope', a.id, a.top, a.foot);
 
 join2('wire', 'pruitt_wire', PRUITT_LINE.top, PRUITT_LINE.bottom);
 join2('wire', 'longrope', LONGROPE.top, LONGROPE.bottom);
@@ -241,7 +294,7 @@ function find(i: number): number {
 for (const [a, b] of edges.values()) root[find(a)] = find(b);
 for (const l of links) root[find(l.a)] = find(l.b);
 const weigh = new Map<number, number>();
-spots.forEach((n, i) => weigh.set(find(i), (weigh.get(find(i)) ?? 0) + size[group[n]!]!));
+spots.forEach((n, i) => weigh.set(find(i), (weigh.get(find(i)) ?? 0) + (size[group[n]!] ?? 0)));
 const wanted = new Set([...weigh].filter(([, w]) => w > 400).map(([r]) => r));
 for (const p of POIS) spots.forEach((n, i) => Math.hypot(xs[n]! - p.x, zs[n]! - p.z) < 5 && wanted.add(find(i)));
 const keep = spots.map((_, i) => wanted.has(find(i)));
@@ -250,7 +303,8 @@ const nodes: number[] = [];
 spots.forEach((n, i) => {
   if (!keep[i]) return;
   now[i] = nodes.length / 3;
-  nodes.push(xs[n]!, ys[n]!, zs[n]!);
+  // (where the feet are: in the river that is the chest's depth under its face, not its bed)
+  nodes.push(xs[n]!, borne(ys[n]!, world.heightAt(xs[n]!, zs[n]!), RIVER_Y), zs[n]!);
 });
 const flat = [...edges.values()].filter(([a]) => keep[a]).flatMap(([a, b, w]) => [now[a]!, now[b]!, w]);
 const file = encode({ nodes, edges: flat, links: links.filter((l) => keep[l.a] && keep[l.b]).map((l) => ({ ...l, a: now[l.a]!, b: now[l.b]! })) });

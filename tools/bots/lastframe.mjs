@@ -33,6 +33,8 @@ try {
     if (at.scene === SCENE) {
       if (!on) console.log(`${SCENE} begins: ${JSON.stringify(at)}`);
       on = true;
+      // (--skip: the long middle is passed over by the scene's own clock, as its makers do for their films)
+      if (at.t > 6 && at.t < FROM - 4 && process.argv.includes('--skip')) await P.eval(`__bc.game.story.director.t = ${FROM - 3}, 1`);
       if (at.t < FROM) {
         await sleep(100);
         continue;
