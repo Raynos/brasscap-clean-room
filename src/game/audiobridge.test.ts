@@ -119,7 +119,8 @@ describe('music state', () => {
     expect(m({ combat: true, riding: true })).toBe('train');
     expect(m({ combat: true, boss: true, bossId: 'boss_deacon' })).toBe('flock');
     expect(m({ combat: true, boss: true, bossId: 'boss_silver_queen', story: 'count' })).toBe('queen');
-    expect(m({ combat: true, boss: true, bossId: 'boss_ma_hobb' })).toBe('boss');
+    for (const bossId of ['boss_ma_hobb', 'boss_old_thunder', 'elite_lariat_lou']) expect(m({ combat: true, boss: true, bossId })).toBe('thunder_fight');
+    expect(m({ combat: true, boss: true, bossId: 'boss_hanged_judge' })).toBe('boss');
     expect(m({ story: 'run', combat: true, overhead: 60 })).toBe('run');
     expect(m({ prev: 'queen', sinceCombat: 2 })).toBe('queen');
     // the main theme: over the place, under a fight
