@@ -26,7 +26,7 @@ import {
   DOORS,
   DRIFTERS,
   drifterShown,
-  giveWay, stepAside,
+  apart, giveWay, stepAside,
   passDog,
   BERTH,
   lineLength,
@@ -228,6 +228,7 @@ export class TownLife {
     if (doors.length < 2) return;
     const p = g.player.pos;
     const limit = streetLimit(g.train);
+    const abroad = this.folk.filter((f) => f.out).map((f) => f.pos);
     for (const f of this.folk) {
       if (!f.out) {
         // Keep returns staggered even if the last shot came long after the first.
@@ -288,6 +289,10 @@ export class TownLife {
         f.pos.x += way.x * step;
         f.pos.z += way.z * step;
       }
+      const sidle = apart(abroad, abroad.indexOf(f.pos), dt);
+      f.pos.x += sidle.x;
+      f.pos.z += sidle.z;
+      const sidles = Math.hypot(sidle.x, sidle.z) / Math.max(dt, 1e-4);
       if (pace) f.yaw = turnToward(f.yaw, Math.atan2(way.x, way.z), 7, dt);
       f.groundT -= dt;
       if (f.groundT <= 0) {
@@ -298,8 +303,8 @@ export class TownLife {
       f.pos.y += (f.groundY - f.pos.y) * Math.min(1, dt * 10);
       const h = f.human!;
       const a = f.anim!;
-      a.speed = step > 0 ? pace : 0;
-      a.moveAngle = 0;
+      a.speed = step > 0 ? pace : sidles > 0.15 ? sidles : 0;
+      a.moveAngle = step > 0 || sidles <= 0.15 ? 0 : Math.atan2(sidle.x, sidle.z) - f.yaw;
       const dist = Math.hypot(px, pz);
       // far ones animate at a fraction of the frame rate
       const every = dist < 30 ? 1 : dist < 60 ? 2 : 4;

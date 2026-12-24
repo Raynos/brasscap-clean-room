@@ -511,6 +511,34 @@ export function stepAside(tx: number, tz: number, px: number, pz: number): Retur
   return { x: side * tz, z: -side * tx, wait: false };
 }
 
+/** Metres between two walkers' middles, and how fast they make that room (m/s). */
+export const ELBOWS = { room: 0.72, speed: 0.8 } as const;
+
+/**
+ * Two of the street in the same place make room, whether they walk or wait: how far to move `i` in this step. (Held up by one drifter,
+ * or come out of two doors at once, they stood one inside the other.) Right on top of each other, they part by their numbers.
+ */
+export function apart(all: readonly P[], i: number, dt: number): P {
+  const me = all[i]!;
+  let x = 0, z = 0;
+  for (let j = 0; j < all.length; j++) {
+    if (j === i) continue;
+    const dx = me.x - all[j]!.x, dz = me.z - all[j]!.z;
+    const d = Math.hypot(dx, dz);
+    if (d >= ELBOWS.room) continue;
+    const k = 1 - d / ELBOWS.room;
+    if (d > 0.02) {
+      x += (dx / d) * k;
+      z += (dz / d) * k;
+    } else x += i < j ? -k : k;
+  }
+  const l = Math.hypot(x, z);
+  if (l < 1e-4) return { x: 0, z: 0 };
+  // (never further than the room that is wanting)
+  const step = Math.min(ELBOWS.speed * dt * Math.min(1, 3 * l), (l * ELBOWS.room) / 2);
+  return { x: (x / l) * step, z: (z / l) * step };
+}
+
 /** Pass the kneeling pair together. Otherwise allow a shorter step round the dog. */
 export function passDog(way: ReturnType<typeof giveWay>, at: P, dog: P): ReturnType<typeof giveWay> {
   const x = dog.x - at.x, z = dog.z - at.z;

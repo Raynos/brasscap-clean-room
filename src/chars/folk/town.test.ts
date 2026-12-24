@@ -1,8 +1,8 @@
 // The people with no name: everybody the game asks for can be put together from the wardrobe that ships, neighbours are no twins, and
 // nobody costs more than the gangs' bodies do.
 import { readFileSync, statSync } from 'node:fs';
-import { beforeAll, describe, expect, it } from 'vitest';
-import { PerspectiveCamera } from 'three';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { PerspectiveCamera, Vector3 } from 'three';
 import { TOWNSFOLK_LOOKS } from '../../game/rpg/townlife-logic';
 import { BOXES, clothes, COACH } from '../../story/passengers';
 import { NINE } from '../../story/sets/nine';
@@ -28,6 +28,63 @@ const riders = [...COACH, ...BOXES[0]!, ...BOXES[1]!].map((p) => ({ look: clothe
 const nine = NINE.map((s, i) => ({ look: s.look, seed: 60 + i, vary: false }));
 const plain = ['townsman_a', 'townsman_b', 'townswoman_a', 'townswoman_b', 'miner'].map((k, i) => ({ look: LOOKS[k]! as HumanLook, seed: i, vary: false }));
 const wear = (w: { look: HumanLook; seed: number; vary: boolean }) => dressed(info, w.look, w.seed, w);
+
+describe('a still group', () => {
+  it('is one body of the gangs\' own kinds, everybody where they were put', async () => {
+    const { stillGroup } = await import('./still');
+    const { bringTown } = await import('./town');
+    expect(stillGroup([{ look: riders[0]!.look, seed: 1, at: new Vector3(), yaw: 0, seat: 0 }])).toBeNull();
+    const file = readFileSync(path);
+    vi.stubGlobal('fetch', async () => new Response(file));
+    await bringTown();
+    vi.unstubAllGlobals();
+    const crowd = riders.slice(0, 21).map((w, i) => ({ look: w.look, seed: w.seed, at: new Vector3(i * 2, 1, 0), yaw: i, seat: i < 9 ? 0.46 : 0 }));
+    const lay = () => {
+      const from = performance.now();
+      const laid = stillGroup(crowd)!;
+      console.log(`21 people laid in one in ${(performance.now() - from).toFixed(0)} ms, ${laid.geometry.index!.count / 3} triangles`);
+      return laid;
+    };
+    lay();
+    const m = lay();
+    const own = gang.geometry(wear(riders[0]!)).far.attributes;
+    for (const [k, a] of Object.entries(own)) {
+      const b = m.geometry.attributes[k]!;
+      expect([b.array.constructor.name, b.itemSize, b.normalized], k).toEqual([a.array.constructor.name, a.itemSize, a.normalized]);
+    }
+    const P = m.geometry.attributes.position!;
+    const box = Array.from({ length: 21 }, () => [Infinity, -Infinity, 0]);
+    for (let i = 0; i < P.count; i++) {
+      const b = box[Math.round(P.getX(i) / 2)]!;
+      b[0] = Math.min(b[0]!, P.getY(i));
+      b[1] = Math.max(b[1]!, P.getY(i));
+      b[2]!++;
+    }
+    for (const [i, b] of box.entries()) {
+      expect(b[2], `${i} is there`).toBeGreaterThan(300);
+      expect(b[0], `${i}'s feet`).toBeGreaterThan(0.9);
+      expect(b[0], `${i}'s feet`).toBeLessThan(1.1);
+      expect(b[1]! - 1, `${i} stands or sits`).toBeGreaterThan(i < 9 ? 0.95 : 1.4);
+      expect(b[1]! - 1, `${i} stands or sits`).toBeLessThan(i < 9 ? 1.75 : 2.3);
+    }
+    expect(m.geometry.index!.count / 3 / 21).toBeLessThan(2200);
+    // whoever stands before the lens, or between it and the drifter, is left out for as long
+    const { clearView } = await import('./still');
+    const drawn = () => {
+      const at = new Set<number>();
+      const list = m.geometry.index!.array;
+      for (let i = 0; i < list.length; i += 3) if (list[i] !== list[i + 1]) at.add(Math.round(P.getX(list[i]!) / 2));
+      return [...at].sort((a, b) => a - b);
+    };
+    const all = drawn();
+    expect(all.length).toBe(21);
+    clearView(m, new Vector3(20, 2.5, 0.8), new Vector3(24, 2.5, 0.2));
+    expect(drawn()).toEqual(all.filter((i) => i < 10 || i > 11));
+    clearView(m, new Vector3(20, 6, 0.8), new Vector3(24, 6, 0.2));
+    expect(drawn()).toEqual(all);
+    expect(m.geometry.index!.count % 2).toBe(0);
+  });
+});
 
 describe('the wardrobe', () => {
   it('dresses everybody whole: a face, hands, something above, something below, something on the feet', () => {
