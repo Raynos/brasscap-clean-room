@@ -18,8 +18,8 @@ const E = Math.PI / 2;
 const POLE = 0x805033;
 const pole = (m: MeshBuilder, x: number, y: number, z: number, h: number): void => baulk(m, [x, y - 0.3, z], [x, y + h, z], 0.09, 0.09, POLE, { caps: 2, seed: x + z });
 
-/** `lipZ`: where the alcove's floor ends; `hung`: the houses on the face, and where the face is behind each. */
-export function housesWon(d: Dresser, lipZ: (x: number) => number, hung: readonly { x: number; y: number; z: number }[]): void {
+/** `lipZ`: where the alcove's floor ends; `hung`: the houses on the face, where the face is behind each, and the room under its front edge. */
+export function housesWon(d: Dresser, lipZ: (x: number) => number, hung: readonly { x: number; y: number; z: number; room: number }[]): void {
   const g = (x: number, z: number): number => d.ground.heightAt(x, z);
   const floor = HOUSES.floor;
   d.staged('houses-won', () => {
@@ -76,6 +76,17 @@ export function housesWon(d: Dresser, lipZ: (x: number) => number, hung: readonl
       if (i % 2) return;
       d.place(0, 0, 0, (m) => washing(m, [x - 2.2, y + 2.15, z + 3.2], [x + 2.2, y + 2.15, z + 3.2], 20 + i), 0);
     });
+
+    // the face itself, for whoever goes by on the river or the line: great cloths off the lower houses' front edges, and
+    // lanterns as big as a door from house to house (clear of the hoist's way down)
+    for (const i of [2, 6, 8, 9, 10, 11]) {
+      const { x, y, z, room } = hung[i]!;
+      if (room > 5) d.place(x, z + 3.55, 0, (m) => drop(m, 4.4, room - 1, i), y - 0.1);
+    }
+    d.place(0, 0, 0, (m) => {
+      const edge = (i: number, side: number): [number, number, number] => [hung[i]!.x + side * 2.6, hung[i]!.y + 0.6, hung[i]!.z + 3.7];
+      for (const [a, b, side] of [[2, 3, -1], [8, 10, -1], [6, 7, 1], [9, 11, 1]] as const) lanterns(m, edge(a, side), edge(b, side), 1.2, 3.4, 3.4);
+    }, 0);
 
     // ---- the Landing: the mast has another flag, and the river may tie up
     const L = HOUSES.wharf;

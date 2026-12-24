@@ -996,5 +996,11 @@ export function buildHouses(d: Dresser, keep: KeepOut[]): void {
   buildRim(d);
   buildLanding(d);
   d.staged('houses-held', () => rags(d));
-  housesWon(d, lipZ, H.hung.map(([x, y]) => ({ x, y, z: Math.max(faceZ(d, x - 1.5, y), faceZ(d, x + 1.5, y), faceZ(d, x, y - 3)) })));
+  housesWon(d, lipZ, H.hung.map(([x, y]) => {
+    const z = Math.max(faceZ(d, x - 1.5, y), faceZ(d, x + 1.5, y), faceZ(d, x, y - 3));
+    // (how far down a cloth can hang off the deck's front edge before it meets rock)
+    let room = 0;
+    while (room < 20 && [-2, 0, 2].every((k) => faceZ(d, x + k, y - room - 1) < z + 3.2)) room++;
+    return { x, y, z, room };
+  }));
 }

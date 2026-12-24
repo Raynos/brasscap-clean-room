@@ -91,7 +91,7 @@ export function drop(m: MeshBuilder, w: number, h: number, seed = 1): void {
 
 /** Paper lanterns along a hanging line: they glow, and light nothing. `size`: bigger ones, to be seen from far off. */
 export function lanterns(m: MeshBuilder, a: V3, b: V3, sag: number, step = 1.9, size = 1): void {
-  const n = Math.max(3, Math.round(Math.hypot(b[0] - a[0], b[2] - a[2]) / step));
+  const n = Math.max(3, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / step));
   const p = hang(a, b, sag, n);
   const glow: Col[] = [[2.3, 1.2, 0.42], [2.1, 0.72, 0.3], [2.4, 1.55, 0.72]];
   for (let i = 0; i < n; i++) {
