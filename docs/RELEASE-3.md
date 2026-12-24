@@ -9,7 +9,7 @@
    chapter, and play on to the last picture. It replaces the save in that
    browser at that address, so do it after your own game.
 4. **Broken or unfinished:** about 32 frames a second on a simulated phone, no
-   real iPhone yet. Old Thunder and Crowe are still the old fights. Bess,
+   real iPhone yet. On slow internet the start takes 42 seconds. Old Thunder and Crowe are still the old fights. Bess,
    the Deacon and Ma Hobb are over too soon with the best gear. All ten known faults:
    `docs/v3.1-DONE.md`.
 5. **Needs you:** your ears. Nobody has listened to the voices or the music.
