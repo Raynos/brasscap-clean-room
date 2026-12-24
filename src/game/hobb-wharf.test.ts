@@ -152,6 +152,28 @@ describe("Ma Hobb's wharf", () => {
     expect(w.gone).toBe(0);
   });
 
+  it('is not laid for somebody who rides by on the train, till they step off or she has seen them', () => {
+    const [x, z] = [a.player.pos.x, a.player.pos.z];
+    a.player.teleport(x + 120, DECK.y, z, 0);
+    step(0.2);
+    expect(w.state).toBe('none');
+    a.g.train = { ...(a.g.train ?? {}), riding: {} };
+    a.player.teleport(x, DECK.y, z, 0);
+    m.setAggro(false);
+    w.update(DT);
+    expect(w.state).toBe('none');
+    m.setAggro(true);
+    w.update(DT);
+    expect(w.state).toBe('set');
+    a.player.teleport(x + 120, DECK.y, z, 0);
+    w.update(DT);
+    m.setAggro(false);
+    a.g.train.riding = null;
+    a.player.teleport(x, DECK.y, z, 0);
+    w.update(DT);
+    expect(w.state).toBe('set');
+  });
+
   it('nobody walks into the cage while she fights: nothing of hers reaches them in there, and shots go in and out of its door as before', () => {
     const p = a.player.pos;
     const push = (x: number, z: number) => {

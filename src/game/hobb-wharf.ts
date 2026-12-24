@@ -77,7 +77,9 @@ export class HobbWharf implements System {
     this.who = m ?? this.who;
     const far = Math.hypot(g.player.pos.x - 87, g.player.pos.z - 335) > 90;
     if (this.state === 'none') {
-      if (!m || far) return;
+      // (nor for whoever rides by on the train, as everybody does in a new game's first minute: laid then, with its fire
+      // and its shaders, the picture stood still for most of a second)
+      if (!m || far || (g.train?.riding && !m.aggro)) return;
       this.set();
     }
     this.t += dt;
