@@ -35,7 +35,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: ['throw hero still', 'reload horse quit', 'train', 'scene', 'boss', 'cut', 'talk tabs empty', 'end', 'card storage', 'net sizes', 'hidden sleep clock']
+        what: ['throw hero still', 'reload horse quit', 'train', 'scene', 'boss', 'bess', 'cut', 'talk tabs empty', 'end', 'card storage', 'net sizes', 'hidden sleep clock']
     env:
       JUDGE_URL: http://127.0.0.1:5310/
       JUDGE_CHROME: google-chrome

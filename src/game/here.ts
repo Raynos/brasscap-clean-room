@@ -38,7 +38,8 @@ export function keepHere(g: Game, kept = g.rpg?.unsaved, beside = false): void {
   // (where a set piece has the train, the story puts him where he belongs; on the opening's roofs he goes on from there)
   const roofs = g.story.opening.on && !g.story.opening.busy;
   if (roofs) here.opening = true;
-  if (v && (roofs || !g.train.scripted)) here.car = { i: g.train.vehicles.indexOf(v), at: three(g.train.toLocal(v, p.pos, _v)), s: r(g.train.s), speed: r(g.train.speed) };
+  // (Bess in her cab only borrows the train: he stands on it before and after)
+  if (v && (roofs || !g.train.scripted || g.story.director.scene?.id === 'bess')) here.car = { i: g.train.vehicles.indexOf(v), at: three(g.train.toLocal(v, p.pos, _v)), s: r(g.train.s), speed: r(g.train.speed) };
   if (g.horse.mounted) here.mounted = true;
   if (kept) here.kept = { world: g.worldStamp, save: JSON.parse(JSON.stringify({ ...g.state.save, pos: g.unstuck.spotToSave() })) };
   toTab(here);

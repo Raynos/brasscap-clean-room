@@ -173,11 +173,13 @@ const TRY = {
     say(!!m && m.car === was.car && m.money === was.money, `Continue in another tab: on car ${m?.car}, was on ${was.car}, after ${((Date.now() - t1) / 1000).toFixed(1)} s`);
     lines();
   },
-  async boss() {
-    for (const chapter of ['bess', 'deacon', 'queen', 'hobb']) {
+  // (while she gets up from the fire, and in the fight after it)
+  bess: () => TRY.boss([['bess', 3000], ['bess', 9000]]),
+  async boss(those = [['deacon', 3000], ['queen', 3000], ['hobb', 3000]]) {
+    for (const [chapter, wait] of those) {
       await start({ chapter, stand: true });
       if (chapter === 'bess') await P.eval(SEAT(1));
-      await sleep(3000);
+      await sleep(wait);
       if (shots) await P.shot(join(SHOTS, `fight-${chapter}.jpg`), { px: 0.5 });
       const was = await state();
       const t0 = Date.now();
