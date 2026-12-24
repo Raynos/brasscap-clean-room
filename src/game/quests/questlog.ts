@@ -732,6 +732,14 @@ export class QuestLog implements IQuestLog {
     return this.region === region || nearestPoi(pos)?.region === region;
   }
 
+  /** Is a job under way that counts these? (Then no poster counts them aloud beside it: "1/3" and "1/8" for one coyote.) */
+  counting(defId: string): boolean {
+    return this.activeIds().some((id) => {
+      const o = this.current(id)?.o;
+      return o?.type === 'kill' && enemyMatches(o.enemy, defId);
+    });
+  }
+
   private onKill(defId: string, pos: V3): void {
     for (const id of this.activeIds()) {
       const c = this.current(id);

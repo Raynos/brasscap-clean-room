@@ -71,7 +71,7 @@ export const LESSONS: Lesson[] = [
   {
     id: 'gun',
     touch: 'You have a gun. Press the wheel and slide up to draw it.',
-    keys: 'You have a gun. X draws it; right-click to aim, and again to stop.',
+    keys: 'You have a gun. X draws it, click to fire, R to reload. Right-click aims, and again to stop.',
     when: (g) => g.combat.stance === 'melee' && !!g.state.weapon('ranged') && !near(g, 14),
     done: (g) => g.combat.stance === 'gun',
     secs: 9,

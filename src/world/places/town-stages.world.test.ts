@@ -10,11 +10,13 @@ import { HALT_FRAME, PARTS, PLACE_Y, standAt, wayLength } from '../../game/data/
 import { QUESTS, QUESTS_BY_ID } from '../../game/data/quests';
 import { SHOPS } from '../../game/data/shops';
 import { VISTAS } from '../../game/data/vistas';
+import { SPOTS } from '../../game/data/want-spots';
 import { SCRIPT_SPOTS, TOWN_SPOTS } from '../../game/rpg/logic';
 import { DOORS, doorOpens, roundFor } from '../../game/rpg/townlife-logic';
 import { QUERY_WORLD_ONLY, RAPIER } from '../../physics/physics';
 import { hasBake, headlessWorld, type HeadlessWorld } from '../headless.node';
 import { PLATFORM } from '../place-data';
+import { LAMPS } from './brasscap';
 import { POIS, poi } from '../pois';
 import { nearestTrackS, trackFrame } from '../rail';
 
@@ -74,6 +76,8 @@ function needs(box = BOX): Need[] {
   // the rider who comes in while the town is first seen (story/sets/street.ts), and the dog's round (game/townDog.ts)
   for (const [x, z] of [[229.6, 76], [228.4, 97], [231.4, 109], [233.4, 113.6]] as const) add('the rider in', { x, z }, 1, 1);
   for (const [x, z] of [[230.05, 57.4], [223.55, 59.1], [220.95, 82.25], [228.1, 82.45], [235.15, 81.85]] as const) add('the dog', { x, z });
+  // what the player's money puts up (game/extras/wants.ts): bought from close by, and the pump worked from beside it
+  for (const id of ['trough', 'count', 'clock', 'fireworks'] as const) add(`bought: ${id}`, SPOTS[id], 1, 4, 1.7);
   // the stones the ossuary's lockets and the altar's key are taken up at (game/rpg/posts.ts), and the travel post
   for (const [what, x, z] of [['the ossuary', 143, 228], ['the key', 142.3, 230.4], ['the hill\u2019s post', 146, 232], ['under the arch', 125, 200]] as const) add(what, { x, z }, 1, 4, 1);
   return out;
@@ -120,6 +124,11 @@ describe.skipIf(!hasBake())('the town at each stage', () => {
     const empty = (x: number, y: number, z: number, as = body): boolean => !w.physics.world.intersectionWithShape({ x, y: y + 0.62 + 0.55, z }, { x: 0, y: 0, z: 0, w: 1 }, as, undefined, QUERY_WORLD_ONLY);
     for (const stage of [0, 1, 2, 3, 4] as const) {
       if (stage) w.stage(stage);
+      // (all that can be bought is up from the first stage on: worse than it can ever be)
+      if (stage === 1) for (const p of Object.values(SPOTS)) for (const [lx, ly, lz, hx, hy, hz] of p.solids) {
+        const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), p.yaw);
+        w.physics.addBox(new THREE.Vector3(lx, ly, lz).applyQuaternion(q).add(new THREE.Vector3(p.x, w.heightAt(p.x, p.z), p.z)), new THREE.Vector3(hx, hy, hz), q);
+      }
       w.physics.step();
       for (const [name, box] of [['street', BOX], ['hill', HILL]] as const) {
         // (over a boardwalk and its treads: what is up to the knee is stepped on)
@@ -211,6 +220,11 @@ describe.skipIf(!hasBake())('the town at each stage', () => {
       }
     }
     expect([...wrong]).toEqual([]);
+  });
+
+  it('what the player pays for stands clear of the street lamps', () => {
+    const near = Object.entries(SPOTS).flatMap(([id, p]) => LAMPS.filter(([x, z]) => Math.hypot(x - p.x, z - p.z) < 1.6).map(([x, z]) => `${id} by the lamp at ${x}, ${z}`));
+    expect(near).toEqual([]);
   });
 
   it('a door that opens can be stepped out of', () => {

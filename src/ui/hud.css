@@ -499,9 +499,8 @@
   padding-left: 2px;
 }
 #ui .money .ic {
-  width: 12px;
-  height: 12px;
-  color: #dfe3e8;
+  width: 15px;
+  height: 15px;
 }
 /* At rest (calm: full health, no fight) a phone puts the bar and the dodge pips away, and the purse
    draws in beside the badge so the two are one piece, not a badge and a coin 150 px apart. The
@@ -577,8 +576,8 @@
   gap: 5px;
 }
 #ui.desktop > .plate .money .ic {
-  width: 17px;
-  height: 17px;
+  width: 19px;
+  height: 19px;
 }
 /* (#ui > .xp: the bar only. A floating "+45 XP" is a span.xp in .nums, and took this rule's
    track with it: a dark line the width of the screen at the height of every kill.) */
@@ -1664,12 +1663,12 @@
   }
 }
 
-/* the frame counter (fps.ts): over everything, in nobody's way */
+/* the frame counter (fps.ts): in the one corner where nothing stands, on every screen, and gone while a sheet or a
+   talk is open (it lay across the names of the tab bar and under the Buy button, and at a desk under the action bar) */
 .fps {
   position: absolute;
-  left: 50%;
-  bottom: calc(var(--sb, 0px) + 2px);
-  transform: translateX(-50%);
+  left: calc(var(--sl, 0px) + 6px);
+  bottom: calc(var(--sb, 0px) + 6px);
   z-index: 60;
   pointer-events: none;
   padding: 1px 7px;
@@ -1680,7 +1679,8 @@
   white-space: nowrap;
 }
 .fps:empty,
-.fps[hidden] {
+.fps[hidden],
+#ui:has(> .pn.open) > .fps {
   display: none;
 }
 .fps[data-pace='good'] {

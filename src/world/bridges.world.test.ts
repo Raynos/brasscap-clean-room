@@ -22,7 +22,7 @@ const GUARDS = [...RAILS.filter((s) => !UNBUILT.has(s.id)), ...HAND_RAILS];
 describe('the guards at the bridges', () => {
   it('leaves out what lies over a deck, and nothing else', () => {
     const cut = GUARDS.filter((s) => clearOfDecks(s) !== s).map((s) => s.id);
-    expect(cut).toEqual(['hand-draw-13', 'hand-draw-14']);
+    expect(cut).toEqual(['hand-draw-13', 'hand-draw-14', 'hand-lazy_k-5']);
     // what is left beside the deck still shuts the rim
     const left = clearOfDecks(HAND_RAILS.find((s) => s.id === 'hand-draw-13')!)!;
     expect(left.a).toEqual([102.4, 250.05, 174.2]);
@@ -80,6 +80,32 @@ describe.skipIf(!hasBake())('the coach bridge and the draw road', () => {
       }
     return 'there';
   };
+
+  // hand-lazy_k-5 lay across its south landing: in quest 3 everybody ran into a fence at the end of the bridge, and only a jump helped
+  it('the drifter gets over the Longrope both ways without a jump', () => {
+    const r = footRunner(w.physics);
+    const line: [number, number][] = [[375.6, 76.9], [391.5, 115.9], [406.6, 152.8], [421.7, 189.8], [432.9, 217.3], [437.6, 228.9]];
+    const got: string[] = [];
+    for (const way of [line, [...line].reverse()]) {
+      const [x0, z0] = way[0]!;
+      w.physics.ensureTerrain({ x: x0, y: 251, z: z0 }, 60);
+      r.place(x0, w.physics.groundY(x0, 252.5, z0, 8), z0, 0);
+      let at = 'there';
+      for (const [x, z] of way.slice(1)) {
+        for (let f = 0; Math.hypot(x - r.pos.x, z - r.pos.z) > 0.6; f++) {
+          if (f % 30 === 0) w.physics.ensureTerrain(r.pos);
+          r.frame(1 / 60, Math.atan2(x - r.pos.x, z - r.pos.z), true);
+          if (f < 700 && r.pos.y > 235) continue;
+          at = `stopped on the way to ${x}, ${z}: at ${r.pos.x.toFixed(1)}, ${r.pos.y.toFixed(1)}, ${r.pos.z.toFixed(1)}`;
+          break;
+        }
+        if (at !== 'there') break;
+      }
+      got.push(at);
+    }
+    r.leave?.();
+    expect(got).toEqual(['there', 'there']);
+  }, 600_000);
 
   for (const [who, make] of [
     ['the drifter', () => footRunner(w.physics)],

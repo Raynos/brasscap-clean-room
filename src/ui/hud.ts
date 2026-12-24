@@ -222,7 +222,7 @@ export class Hud {
     const plate = el(
       'div',
       'plate',
-      `<div class="lvl">1</div><div class="bars"><div class="bar-hp"><b></b><i></i><span></span></div><div class="pips"><i></i><i></i><i></i><div class="money">${icon('coin')}<span>0</span></div></div></div>`,
+      `<div class="lvl">1</div><div class="bars"><div class="bar-hp"><b></b><i></i><span></span></div><div class="pips"><i></i><i></i><i></i><div class="money">${icon('cash')}<span>0</span></div></div></div>`,
     );
     this.lvl = plate.querySelector('.lvl')!;
     this.hpFill = plate.querySelector('.bar-hp i')!;
@@ -327,11 +327,6 @@ export class Hud {
   // ------------------------------------------------------------ boot
   loading(f: number, msg: string): void {
     this.progress(f, msg);
-  }
-
-  /** While the ticket covers all: each sheet painted once (panels.ts `rehearse`). */
-  rehearse(): Promise<void> {
-    return this.game?.rpg.panels.rehearse(this.boot) ?? Promise.resolve();
   }
 
   loaded(): void {
