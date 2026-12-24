@@ -96,13 +96,13 @@ export class Fires {
     this.n = 0;
   }
 
-  /** One at `p`, `size` metres tall, blown `lean` radians toward heading `to`. */
-  tongue(p: THREE.Vector3, size: number, lean = 0, to = 0): void {
+  /** One at `p`, `size` metres tall, blown `lean` radians toward heading `to`; `much`: how much of it there is, 0 to 1. */
+  tongue(p: THREE.Vector3, size: number, lean = 0, to = 0, much = 1): void {
     if (this.n >= this.most || size < 0.05) return;
     const [dx, dz] = [fireLens.x - p.x, fireLens.z - p.z];
     const d = Math.hypot(dx, dz) || 1;
     // (right at the lens a flame is an orange smear over the picture: it is gone by the time the lens is in it)
-    const there = THREE.MathUtils.smoothstep(d, 1.3, 3);
+    const there = THREE.MathUtils.smoothstep(d, 1.3, 3) * much;
     if (there < 0.02) return;
     const i = this.n++;
     const t = this.t * (3 + (i % 5) * 0.4) + i * 2.4;
