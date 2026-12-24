@@ -898,7 +898,11 @@ export class QueenHunt implements System {
   /** Out in the open too nobody stands in her head: it lies across the car, so the way off is along it. */
   private clear(m: Mob, yaw: number): void {
     const foe = m.body;
-    if (!(foe instanceof QueenFoe) || foe.act?.kind !== 'slam' || foe.lunge < 0.5) return; // (before she is down: the lens is not for an instant between her jaws)
+    if (!(foe instanceof QueenFoe) || !foe.act) return;
+    const { kind, t, windup } = foe.act;
+    // (a slam: before she is down, so that the lens is not for an instant between her jaws. Up through the roof: when she is
+    // through it, or there is nothing to see but the side of her neck)
+    if (kind === 'slam' ? foe.lunge < 0.5 : kind !== 'below' || t < windup || t > windup + 0.7) return;
     const pl = this.g.player;
     this.node.worldToLocal(_v.copy(pl.pos));
     if (Math.abs(_v.y - foe.mark.y) > 2) return;
@@ -1056,7 +1060,12 @@ export class QueenHunt implements System {
   update(dt: number): void {
     const foe = this.mob?.body;
     if (foe instanceof QueenFoe) foe.body.lod(foe.head(_v).distanceTo(this.g.gfx.camera.position));
-    if (this.over.on && this.mob) this.over.update(dt, this.mob);
+    if (this.over.on && this.mob) {
+      this.over.update(dt, this.mob);
+      this.glow.pos.copy(this.over.under);
+      this.glow.intensity = this.over.on ? 1.2 : 0;
+      if (!this.over.on) this.glow.pos.set(0, -9999, 0);
+    }
     if (this.rollT >= 0) this.roll(dt);
     // keep what is left of her, in case the drifter comes off the train
     if (this.mob && !this.mob.dead) this.hp = this.mob.hp / this.mob.maxHp;

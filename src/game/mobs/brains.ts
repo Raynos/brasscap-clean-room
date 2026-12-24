@@ -1813,7 +1813,7 @@ const queenFight: Fight = (m) => {
   if (mem.then) {
     const slam = mem.then === 1;
     mem.then = 0;
-    if (fire(m, { kind: 'aoe', anim: slam ? 'slam' : 'below', windup: 1.3, recover: 1.3, radius: slam ? 3.4 : 3, mult: 1.5, at: 'player', knockback: slam ? 2.5 : 5, armored: true }, mem.holds === 1 ? 1.2 : 0.8)) mem.last = slam ? 1 : 3;
+    if (fire(m, { kind: 'aoe', anim: slam ? 'slam' : 'below', windup: 1.3, recover: 1.3, radius: slam ? 3.4 : 3, mult: 1.5, at: 'player', knockback: slam ? 2.5 : 5, armored: true }, mem.holds === 1 ? 1.6 : 0.8)) mem.last = slam ? 1 : 3;
     return;
   }
   // the car they are on, as the hunt has measured it (none of what is done to a whole car without one)
@@ -1854,7 +1854,7 @@ const queenFight: Fight = (m) => {
   // (with the coach in her coils there is something else to shoot at: every other one is alone, and there is time after it)
   if (mem.holds === 1 && then && (mem.pair = 1 - (mem.pair ?? 1)) === 1) then = 0;
   if (then && a.kind !== 'deck') a.recover = 0.5;
-  if (!fire(m, a, mem.holds === 1 ? 1.15 : ph >= 3 ? 0.5 : 0.7)) return;
+  if (!fire(m, a, mem.holds === 1 ? 1.5 : ph >= 3 ? 0.5 : 0.7)) return;
   mem.last = which;
   mem.then = then;
   if (then) mem.cd = m.time + a.windup + 0.5;
