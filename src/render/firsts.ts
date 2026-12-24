@@ -29,6 +29,8 @@ const KIND = -1e6;
 const STEP = 12;
 /** After everything by distance: the first of a kind that only a scene to come has (`userData.later`, game/samples.ts). Made in idle moments. */
 const LATER = 1e7;
+/** One of those is begun after this many frames, whether there is time to spare or not. */
+const TURNS = 30;
 /** Programs kept after the last thing that used them has gone. */
 const KEPT = 600;
 
@@ -283,6 +285,7 @@ export function spread(renderer: any): Firsts {
   const from = new THREE.Vector3(Infinity, 0, 0);
   const eye = new THREE.Vector3();
   let asked = 0;
+  let turn = 0;
   if (!hooked) {
     hooked = true;
     const { add } = THREE.Object3D.prototype;
@@ -366,13 +369,16 @@ export function spread(renderer: any): Firsts {
       for (const t of owed) t.drawn = false;
       owed.clear();
     }
-    if (writing) return pause && ms <= 0 && !walk.length && (!near.length || (sorted && near[near.length - 1]!.d === LATER)) ? 0 : on(ms);
+    turn++;
+    if (writing) return on(ms);
     if (!picture) return 0;
     eye.setFromMatrixPosition(picture.camera.matrixWorld);
     const moved = asked > 0 || (gone && !(from.distanceToSquared(eye) < STEP * STEP));
     if (gone && !walk.length && !near.length && !moved) return 0;
-    const late = sorted && near.length > 0 && near[near.length - 1]!.d === LATER;
-    if (late && ms <= 0 && !walk.length && !moved) return 0;
+    // (what a scene to come needs: one in each frame with time to spare, and one every so often without)
+    const due = gone && !walk.length && sorted && near.length > 0 && near[0]!.d === LATER && (ms > 0 || turn >= TURNS);
+    const late = !due && sorted && near.length > 0 && near[near.length - 1]!.d === LATER;
+    if (late && !walk.length && !moved) return 0;
     // (a frame that had new things of its own has done its share)
     if (calls > (hurry ? 12 : 1) || (spent > 1 && renderer._nodes.nodeFrame.frameId === frame)) return 0;
     const t0 = performance.now();
@@ -383,18 +389,20 @@ export function spread(renderer: any): Firsts {
       look(known, t0 + ms);
       return performance.now() - t0;
     }
-    if (moved && !(near.length && near[near.length - 1]!.d <= KIND)) {
+    if (moved && !due && !(near.length && near[near.length - 1]!.d <= KIND)) {
       survey(known, t0 + ms);
       return performance.now() - t0;
     }
     if (!sorted) near.sort((a, b) => b.d - a.d);
     sorted = true;
-    if (ms <= 0 && near.length && near[near.length - 1]!.d === LATER) return 0;
+    if (!due && near.length && near[near.length - 1]!.d === LATER) return 0;
+    if (due) turn = 0;
     const some: any[] = [];
     let own: string | undefined;
     const n = Math.min(24, Math.max(1, Math.floor(ms / each)));
     while (some.length < n && near.length) {
-      const { o, d, kind } = near.pop()!;
+      // (the first of its kind among bodies and things that stand here goes before a scene's)
+      const { o, d, kind } = due && near[near.length - 1]!.d > KIND ? near.shift()! : near.pop()!;
       if (kind) met.delete(kind);
       // (one that has left the scene meanwhile was not made: the next of its kind is)
       if (!o.parent && !o.runs) {
@@ -412,7 +420,6 @@ export function spread(renderer: any): Firsts {
       known.add(o);
       o.receiveShadow = true;
       some.push(o);
-      pause = d === LATER;
       if (kind) break; // (a program to write: by itself)
     }
     if (some.length) {
@@ -491,8 +498,6 @@ export function spread(renderer: any): Firsts {
 
   /** A shader being written, a piece at a time: 20 to 60 ms in one go. */
   let writing: Generator<void, void> | null = null;
-  /** What is being written can wait for an idle moment. */
-  let pause = false;
   let wrote = '';
   function on(ms: number): number {
     const t0 = performance.now();

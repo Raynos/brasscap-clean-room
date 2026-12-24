@@ -661,14 +661,10 @@ export class Game {
     }
     // (nobody plays just now: a page is open, somebody talks, he has stood a while)
     if (this.paused || this.rpg.panels.isOpen || performance.now() - this.rested.from > 2500) return 10;
-    // (a frame that is done early has the time anyway; where none is, a little twice a second, or a scene that
-    // cannot begin behind black would find nothing made)
-    if (this.ms < 8) return 2;
-    if (performance.now() - this.rested.gave < 500) return 0;
-    this.rested.gave = performance.now();
-    return 0.1;
+    // (a frame that is done early has the time anyway)
+    return this.ms < 8 ? 2 : 0;
   }
-  private readonly rested = { at: new THREE.Vector3(), way: 0, from: performance.now(), gave: 0 };
+  private readonly rested = { at: new THREE.Vector3(), way: 0, from: performance.now() };
 
   private advance(now: number): number {
     const real = Math.min(0.05, Math.max(0.0005, (now - this.last) / 1000));

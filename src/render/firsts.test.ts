@@ -272,7 +272,7 @@ describe('nothing new holds a frame up', () => {
     s.F.on = true;
     s.draw(s.mesh('seen', -5));
     const run = async (ms: number) => {
-      for (let i = 0; i < 20; i++) {
+      for (let i = 0; i < 12; i++) {
         s.r._nodes.nodeFrame.frameId++;
         s.F.ahead(ms);
         for (let k = 0; k < 5; k++) await Promise.resolve();
@@ -284,7 +284,8 @@ describe('nothing new holds a frame up', () => {
     Object.assign(s.mesh('barrel', -900), { material: new THREE.MeshLambertMaterial() });
     await run(0);
     expect(made).toEqual(['barrel']);
-    await run(2);
+    // (without any it gets one in thirty frames)
+    await run(0);
     expect(made).toEqual(['barrel', 'prop']);
     // (and one that is wanted now goes before the rest, spare time or not)
     const table = Object.assign(s.mesh('table', -900), { material: new THREE.MeshToonMaterial() });
