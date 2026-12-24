@@ -112,7 +112,7 @@ export const STRIPS = {
       await film('open', [0.8, 1.6, 2.4, 2.9, 3.2]);
       return;
     }
-    await go(P, `await S.until(() => { const b = S.boss('${F.id}'), k = b.mem; const R = g.systems.find((s) => s.boil && s.posts).boil; R.heartT = Infinity; if (!${playing('hold')}) { k.round = (k.rounds ?? 3) - 1; k.spent = 1; } if (b.openT > 0) S.hurt('${F.id}', 0); return ${playing('hold')}; }, 60)`);
+    await go(P, `await S.until(() => { const b = S.boss('${F.id}'), k = b.mem; const R = g.systems.find((s) => s.boil && s.posts).boil; if (${playing('hold')}) return true; if (k.heart !== 1) { k.round = (k.rounds ?? 3) - 1; k.spent = 1; } if (b.openT > 0) S.hurt('${F.id}', 0); return ${playing('hold')}; }, 60)`);
     await last(P, film, [0.12, 0.5, 0.9, 1.05, 1.3, 1.8, 2.4, 3.4, 4.8]);
   },
   async lou(P, F, film, from) {

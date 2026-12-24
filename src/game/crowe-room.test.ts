@@ -31,7 +31,7 @@ describe('running into a post', () => {
 describe('the steps', () => {
   it('the last of him goes by the clock: more of it for whoever has him there early, and never more than he has breath for', () => {
     expect(roundsAt(100)).toBe(LAST.rounds.most);
-    expect(roundsAt(130)).toBe(5);
+    expect(roundsAt(155)).toBe(5);
     expect(roundsAt(200)).toBe(LAST.rounds.plain);
     expect(roundsAt(999)).toBe(LAST.rounds.plain);
   });

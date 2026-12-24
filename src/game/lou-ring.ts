@@ -178,6 +178,8 @@ export class LouRing implements System {
 
   private tries = 0;
   private rushed = false;
+  /** The drifter is in the ring, and stays there. */
+  private within = false;
   /** Before he shuts them in there is only him: the hand he called for has been seen to, or has had long enough. */
   private oneLeft(m: Mob, dt: number): boolean {
     const was = this.waitT;
@@ -562,13 +564,26 @@ export class LouRing implements System {
     if (!m || dying || g.bossStage.active || g.state.dead) return;
     const p = g.player.pos;
     const [dx, dz] = [p.x - this.c.x, p.z - this.c.z];
+    // (once it is shut nobody rolls out through it: whoever was in there is thrown back in. The bot was out in the river while he
+    // rode through an empty ring for 40 s)
+    const d = Math.hypot(dx, dz) || 1;
+    if (!this.shut || d > r + 5) this.within = this.shut ? false : d < r;
+    else if (d < r - 0.5) this.within = true;
+    if (this.within && this.shut && d > r + 0.3 && p.y < this.c.y + 3.5) {
+      const k = (r - 0.9) / d;
+      const [x, z] = [this.c.x + dx * k, this.c.z + dz * k];
+      g.player.carry(x, this.ground(x, z) + 0.05, z, 0);
+      g.player.impulse.set((-dx / d) * 9, 0, (-dz / d) * 9);
+      g.vfx.burst(_b.set(p.x, p.y + 1, p.z), SNAP);
+      if (g.player.iframes > 0) return;
+      this.burnT = 0;
+    }
     const hot = p.y < this.c.y + 2.4 && inRing(dx, dz, r, lit, this.from, this.way);
     this.burnT = hot ? this.burnT - dt : 0.12;
     if (this.burnT > 0) return;
     this.burnT = 0.6;
     g.mobs.hurtPlayer(m, this.state === 'pull' ? 0.5 : 0.35, { kind: 'blast' });
     // (back in, or on out, whichever way he was over the middle of it)
-    const d = Math.hypot(dx, dz) || 1;
     // (while he pulls it closes over whoever stands at it: in, always)
     const s = d > r + 0.3 && this.state !== 'pull' && this.state !== 'pass' ? 1 : -1;
     g.player.impulse.set((dx / d) * 9 * s, 0, (dz / d) * 9 * s);
