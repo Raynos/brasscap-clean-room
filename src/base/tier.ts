@@ -10,6 +10,8 @@ const desk = {
   nearFirst: true,
   /** From this many metres off people are drawn together, as one (render/crowd.ts). */
   crowdFrom: Infinity,
+  /** In how many calls all blocks are asked whether the land hides them. (A phone calls every half metre, not every frame: world/dress.ts `cull`.) */
+  hideIn: 16,
   /** The far train is neither posed nor drawn while none of it is in the view (world/props/rolling-view.ts). */
   trainRests: false,
   /** A small loose thing fewer dots high than this is not drawn. */
@@ -32,6 +34,7 @@ const phone: Numbers = {
   phone: true,
   nearFirst: false,
   crowdFrom: 20,
+  hideIn: 4,
   trainRests: true,
   dots: 3,
   castTo: 20,
