@@ -8,7 +8,7 @@ import type { Humanoid } from '../humanoid';
 import type { HumanLook } from '../humanoid';
 import { castsDynamic } from '../../render/shadows';
 import { buildWeapon } from '../weapons';
-import { Face, Soft } from './face';
+import { Face, slackAt, Soft } from './face';
 import { changes, choice, joined, loadGear, sources, type GearFile, type Worn } from './gear';
 import { prepareGrain } from './grain';
 import { closeUp, geometry, loadFolk, loadNear, type FolkFile } from './file';
@@ -419,7 +419,8 @@ export class Folk implements Humanoid {
     // a hand hangs half curled, and shuts on what it is given
     const q = 1 - Math.exp(-dt * 40);
     const curl = .28 + .54 * (this.root.userData.runningGrip ?? 0);
-    for (const [i, s] of [this.sockets.handL, this.sockets.handR].entries()) {
+    for (let i = 0; i < 2; i++) {
+      const s = i ? this.sockets.handR : this.sockets.handL;
       const target = s.userData.gripCurl ?? (s.userData.hammer ? .60 : s.children.length || (i && carrying) ? 1 : curl);
       this.face.grip[i] += (target - this.face.grip[i]!) * (dt ? q : 1);
     }
@@ -449,7 +450,8 @@ export class Folk implements Humanoid {
       f.lookPitch = Math.atan2(_v.y, Math.hypot(_v.x, _v.z));
     }
     f.update(dt);
-    for (const s of this.softs[this.level]) s.set(f.w, f.yaw, f.pitch);
+    const slack = this.pin ? 1 : slackAt(far, (camera as THREE.PerspectiveCamera).fov ?? 60);
+    for (const s of this.softs[this.level]) s.set(f.w, f.yaw, f.pitch, slack);
     const { h } = this;
     h.shut.value.set(f.w.blinkL ?? 0, f.w.blinkR ?? 0);
     const open = (s: number, up: boolean) => {

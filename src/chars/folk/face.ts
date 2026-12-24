@@ -75,22 +75,37 @@ export class Soft {
         this.from = Math.min(this.from, ids[0]!);
         this.to = Math.max(this.to, ids[ids.length - 1]!);
       }
+    const all = new Set<number>();
+    for (const k in this.moves) for (const i of this.moves[k]!.ids) all.add(i);
+    for (const b of this.balls) for (const i of b.ids) all.add(i);
+    this.touched = Uint32Array.from([...all].sort((a, b) => a - b));
   }
+  /** Every point that any of it can move: a third or so of those from `from` to `to`. */
+  private touched: Uint32Array;
 
-  /** bring the mesh to these weights; false if it was there already */
-  set(w: Record<string, number>, yaw: [number, number], pitch: number): boolean {
+  /**
+   * Bring the mesh to these weights; false if it was there already, or so near that nobody could see it
+   * (`slack` times a fiftieth of a millimetre: more for a face further off, see `slackAt`).
+   */
+  set(w: Record<string, number>, yaw: [number, number], pitch: number, slack = 1): boolean {
     let same = true;
-    for (const k in this.moves) if (Math.abs((w[k] ?? 0) - (this.on[k] ?? 0)) > 0.002) same = false;
-    this.balls.forEach((b, i) => {
-      if (Math.abs(b.yaw - yaw[i]!) > 0.001 || Math.abs(b.pitch - pitch) > 0.001) same = false;
-    });
+    for (const k in this.moves) if (Math.abs((w[k] ?? 0) - (this.on[k] ?? 0)) > 0.002 * slack) same = false;
+    for (let i = 0; i < this.balls.length; i++) {
+      const b = this.balls[i]!;
+      if (Math.abs(b.yaw - yaw[i]!) > 0.001 * slack || Math.abs(b.pitch - pitch) > 0.001 * slack) same = false;
+    }
     if (same) return false;
     const P = this.geo.attributes.position!.array as Float32Array;
-    const N = this.N;
-    const a = this.from * 3;
-    const z = (this.to + 1) * 3;
-    P.set(this.P0.subarray(a, z), a);
-    N.set(this.N0.subarray(a, z), a);
+    const { N, P0, N0, touched } = this;
+    for (let i = 0; i < touched.length; i++) {
+      const o = touched[i]! * 3;
+      P[o] = P0[o]!;
+      P[o + 1] = P0[o + 1]!;
+      P[o + 2] = P0[o + 2]!;
+      N[o] = N0[o]!;
+      N[o + 1] = N0[o + 1]!;
+      N[o + 2] = N0[o + 2]!;
+    }
     for (const k in this.moves) {
       const v = w[k] ?? 0;
       this.on[k] = v;
@@ -106,43 +121,76 @@ export class Soft {
         N[o + 2] = N[o + 2]! + turn[j + 2]! * v;
       }
     }
-    this.balls.forEach((b, side) => {
+    const cx = Math.cos(-pitch);
+    const sx = Math.sin(-pitch);
+    for (let side = 0; side < this.balls.length; side++) {
+      const b = this.balls[side]!;
       b.yaw = yaw[side]!;
       b.pitch = pitch;
       const cy = Math.cos(b.yaw);
       const sy = Math.sin(b.yaw);
-      const cx = Math.cos(-pitch);
-      const sx = Math.sin(-pitch);
-      for (const i of b.ids) {
-        for (const [A, A0, c] of [[P, this.P0, b.c], [N, this.N0, [0, 0, 0]]] as const) {
-          const x = A0[i * 3]! - c[0]!;
-          const y = A0[i * 3 + 1]! - c[1]!;
-          const zz = A0[i * 3 + 2]! - c[2]!;
-          const y1 = y * cx - zz * sx;
-          const z1 = y * sx + zz * cx;
-          A[i * 3] = c[0]! + x * cy + z1 * sy;
-          A[i * 3 + 1] = c[1]! + y1;
-          A[i * 3 + 2] = c[2]! - x * sy + z1 * cy;
-        }
+      const [mx, my, mz] = b.c;
+      for (let q = 0; q < b.ids.length; q++) {
+        const o = b.ids[q]! * 3;
+        let x = P0[o]! - mx;
+        let y = P0[o + 1]! - my;
+        let z = P0[o + 2]! - mz;
+        let z1 = y * sx + z * cx;
+        P[o] = mx + x * cy + z1 * sy;
+        P[o + 1] = my + y * cx - z * sx;
+        P[o + 2] = mz - x * sy + z1 * cy;
+        x = N0[o]!;
+        y = N0[o + 1]!;
+        z = N0[o + 2]!;
+        z1 = y * sx + z * cx;
+        N[o] = x * cy + z1 * sy;
+        N[o + 1] = y * cx - z * sx;
+        N[o + 2] = -x * sy + z1 * cy;
       }
-    });
+    }
     const small = this.geo.attributes.normal!.array as Int8Array;
-    for (let i = this.from; i <= this.to; i++) {
-      const o = i * 3;
-      const k = 127 / (Math.hypot(N[o]!, N[o + 1]!, N[o + 2]!) || 1);
-      small[i * 4] = Math.round(N[o]! * k);
-      small[i * 4 + 1] = Math.round(N[o + 1]! * k);
-      small[i * 4 + 2] = Math.round(N[o + 2]! * k);
+    for (let i = 0; i < touched.length; i++) {
+      const at = touched[i]!;
+      const x = N[at * 3]!;
+      const y = N[at * 3 + 1]!;
+      const z = N[at * 3 + 2]!;
+      const k = 127 / (Math.sqrt(x * x + y * y + z * z) || 1);
+      small[at * 4] = Math.round(x * k);
+      small[at * 4 + 1] = Math.round(y * k);
+      small[at * 4 + 2] = Math.round(z * k);
     }
-    for (const [k, w] of [['position', 3], ['normal', 4]] as const) {
-      const at = this.geo.attributes[k] as THREE.BufferAttribute;
-      at.clearUpdateRanges();
-      at.addUpdateRange(this.from * w, (this.to + 1 - this.from) * w);
-      at.needsUpdate = true;
-    }
+    this.send('position', 3);
+    this.send('normal', 4);
     return true;
   }
+
+  private send(name: string, w: number): void {
+    const at = this.geo.attributes[name] as THREE.BufferAttribute;
+    at.clearUpdateRanges();
+    at.addUpdateRange(this.from * w, (this.to + 1 - this.from) * w);
+    at.needsUpdate = true;
+  }
 }
+
+/**
+ * How much of a move of the face is let go by (`Soft.set`) at `far` metres through a lens of `fov` degrees: a
+ * seventh of a dot on a screen two thousand dots high.
+ */
+export const slackAt = (far: number, fov: number): number => Math.min(30, Math.max(1, 3 * far * (Math.tan((fov * Math.PI) / 360) / 0.577)));
+
+/** The parts of a mood that the mouth takes back while it speaks. */
+const MOUTH = /^(smile|press|frown|jaw|close|stretch)/;
+const mouths = new Map<string, boolean>();
+const ofMouth = (k: string): boolean => {
+  let v = mouths.get(k);
+  if (v === undefined) mouths.set(k, (v = MOUTH.test(k)));
+  return v;
+};
+const none = (o: Record<string, number>): boolean => {
+  for (const _ in o) return false;
+  return true;
+};
+const cl = (v: number, m: number): number => Math.max(-m, Math.min(m, v));
 
 /** decides what a face does: rest, mood, blink, look and speech, eased so nothing snaps */
 export class Face {
@@ -159,6 +207,7 @@ export class Face {
   line: Line | null = null;
   lineT = 0;
   private held: Record<string, number> = {};
+  private talk: Record<string, number> = {};
   private blinkIn = 1.4;
   private blinkT = -1;
   private busy = 0;
@@ -188,13 +237,19 @@ export class Face {
   update(dt: number): void {
     const { w, held, info } = this;
     const ease = 1 - Math.exp(-dt * 7);
-    for (const k of new Set([...Object.keys(held), ...Object.keys(info.rest), ...Object.keys(this.mood)])) {
-      const to = (info.rest[k] ?? 0) * (Object.keys(this.mood).length ? 0.35 : 1) + (this.mood[k] ?? 0);
-      held[k] = (held[k] ?? 0) + (to - (held[k] ?? 0)) * ease;
+    const { mood } = this;
+    const rest = none(mood) ? 1 : 0.35;
+    // (no lists made: this is every face near by, every frame)
+    for (const k in info.rest) held[k] ??= 0;
+    for (const k in mood) held[k] ??= 0;
+    for (const k in held) {
+      const to = (info.rest[k] ?? 0) * rest + (mood[k] ?? 0);
+      held[k] = held[k]! + (to - held[k]!) * ease;
     }
     for (const k in w) w[k] = 0;
     // the mouth's own share of a mood steps back while it speaks
-    let talk: Record<string, number> = {};
+    const { talk } = this;
+    for (const k in talk) talk[k] = 0;
     if (this.line) {
       this.lineT += dt;
       spoken(this.line, this.lineT, talk);
@@ -203,7 +258,7 @@ export class Face {
     }
     // (held between the sounds, so the smile does not flicker back at every closed one)
     const busy = (this.busy += ((this.line ? 1 : 0) - this.busy) * (1 - Math.exp(-dt * 9)));
-    for (const k in held) w[k] = held[k]! * (/^(smile|press|frown|jaw|close|stretch)/.test(k) ? 1 - 0.85 * busy : 1);
+    for (const k in held) w[k] = held[k]! * (ofMouth(k) ? 1 - 0.85 * busy : 1);
     for (const k in talk) w[k] = (w[k] ?? 0) + talk[k]!;
     // stress lifts the brows a little, as it does in anyone
     w.browUp = (w.browUp ?? 0) + Math.max(0, (talk.jaw ?? 0) - 0.6) * 0.5;
@@ -215,7 +270,6 @@ export class Face {
       this.dy = (this.rand() - 0.5) * 0.03;
     }
     const q = 1 - Math.exp(-dt * 34);
-    const cl = (v: number, m: number) => Math.max(-m, Math.min(m, v));
     const yaw = cl(this.lookYaw + this.dx, 0.6);
     this.yaw[0] += (yaw - this.yaw[0]) * q;
     this.yaw[1] = this.yaw[0];
@@ -233,10 +287,16 @@ export class Face {
       const t = this.blinkT;
       const shut = t < 0.075 ? t / 0.075 : t < 0.115 ? 1 : 1 - (t - 0.115) / 0.17;
       if (shut <= 0) this.blinkT = -1;
-      else for (const k of ['blinkL', 'blinkR']) w[k] = Math.max(w[k] ?? 0, shut * shut * (3 - 2 * shut));
+      else {
+        const k = shut * shut * (3 - 2 * shut);
+        w.blinkL = Math.max(w.blinkL ?? 0, k);
+        w.blinkR = Math.max(w.blinkR ?? 0, k);
+      }
     }
     const shut = Math.max(w.blinkL ?? 0, w.blinkR ?? 0);
-    for (const k of ['wide', 'lidsDown', 'squint']) if (w[k]) w[k] = w[k]! * (1 - shut);
+    if (w.wide) w.wide *= 1 - shut;
+    if (w.lidsDown) w.lidsDown *= 1 - shut;
+    if (w.squint) w.squint *= 1 - shut;
     w.gripL = this.grip[0];
     w.gripR = this.grip[1];
     for (const k in w) w[k] = cl(w[k]!, 1.15);
