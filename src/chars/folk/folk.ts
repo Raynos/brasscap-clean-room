@@ -13,6 +13,7 @@ import { placeNow } from '../../render/places';
 import { Face, slackAt, Soft } from './face';
 import { changes, choice, joined, loadGear, sources, type GearFile, type Worn } from './gear';
 import { prepareGrain } from './grain';
+import { breather } from '../../world/round-normals';
 import { closeUp, geometry, loadFolk, loadNear, type FolkFile } from './file';
 import { lips } from './lips';
 import { fleshMaterial, hairMaterial, handles, wearMaterial } from './mats';
@@ -251,11 +252,19 @@ export class Folk implements Humanoid {
     };
   }
 
-  private build(file: FolkFile): void {
-    for (const [name, p] of Object.entries(file.info.pieces)) {
+  /** One piece to put on: its shape, and its soft face or hands. */
+  private cut(file: FolkFile, name: string): { geo: THREE.BufferGeometry; soft: Soft | null } {
+    const geo = changes(file, name) ? joined(sources(file, name, this.gear, this.pick)) : geometry(file, name);
+    const p = file.info.pieces[name]!;
+    return { geo, soft: p.moves ? new Soft(file, p, geo) : null };
+  }
+
+  /** `ready`: pieces cut already. */
+  private build(file: FolkFile, ready?: Map<string, ReturnType<Folk['cut']>>): void {
+    for (const name of Object.keys(file.info.pieces)) {
       const [level, piece, part] = name.split('.') as [Level, string, string?];
       if (part) continue; // (joined to the piece it is worn over)
-      const geo = changes(file, name) ? joined(sources(file, name, this.gear, this.pick)) : geometry(file, name);
+      const { geo, soft } = ready?.get(name) ?? this.cut(file, name);
       const mesh = new THREE.SkinnedMesh(geo, this.mats[piece]!);
       mesh.name = `${file.info.name}.${name}`;
       mesh.frustumCulled = false;
@@ -267,8 +276,30 @@ export class Folk implements Humanoid {
       if (this.unseen) mesh.layers.disable(0);
       this.root.add(mesh);
       this.levels[level].push(mesh);
-      if (p.moves) this.softs[level].push(new Soft(file, p, geo));
+      if (soft) this.softs[level].push(soft);
     }
+  }
+
+  /** The near level is cut a piece at a time, with frames let through between, and put on in one go. */
+  private async bringNear(): Promise<void> {
+    const breathe = breather(4);
+    const f = await loadNear(this.file, breathe);
+    const { pick, gear } = this;
+    const ready = new Map<string, ReturnType<Folk['cut']>>();
+    for (const name of Object.keys(f.info.pieces)) {
+      if (this.gone) break;
+      if (name.split('.').length > 2) continue;
+      ready.set(name, this.cut(f, name));
+      await breathe();
+    }
+    // (other clothes were put on meanwhile: cut again, in those)
+    const same = pick === this.pick && gear === this.gear;
+    if (this.gone || !same) for (const { geo } of ready.values()) geo.dispose();
+    if (this.gone) return;
+    this.nearFile = f;
+    this.build(f, same ? ready : undefined);
+    this.near = 'here';
+    this.show();
   }
 
   /** Out of the picture whole: the camera (showHero) and game/bodies.ts take the root and all that is under it off its layer. */
@@ -294,13 +325,7 @@ export class Folk implements Humanoid {
     const want = seen && (this.pin === 'near' || (!this.pin && (far < BRING.at || this.shot === 'talk' || !!this.face.line)));
     if (want && this.near === 'none') {
       this.near = 'coming';
-      loadNear(this.file).then((f) => {
-        if (this.gone) return;
-        this.nearFile = f;
-        this.build(f);
-        this.near = 'here';
-        this.show();
-      }, (e: unknown) => console.warn(`${this.file.info.name} stays at the middle level`, e));
+      this.bringNear().catch((e: unknown) => console.warn(`${this.file.info.name} stays at the middle level`, e));
     }
     this.away = want || (seen && far < BRING.gone) ? 0 : this.away + dt;
     if (this.near === 'here' && this.away > BRING.after) {
